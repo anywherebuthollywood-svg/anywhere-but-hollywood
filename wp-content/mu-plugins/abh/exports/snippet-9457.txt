@@ -1,0 +1,58 @@
+TITLE: menu-context
+TYPE: 
+META: Array
+(
+    [_wpcode_auto_insert] => Array
+        (
+            [0] => 1
+        )
+
+    [_wpcode_auto_insert_number] => Array
+        (
+            [0] => 1
+        )
+
+    [_wpcode_conditional_logic_enabled] => Array
+        (
+            [0] => 
+        )
+
+    [_wpcode_priority] => Array
+        (
+            [0] => 10
+        )
+
+    [_wpcode_note] => Array
+        (
+            [0] => 
+        )
+
+    [_wpcode_location_extra] => Array
+        (
+            [0] => 
+        )
+
+    [_wpcode_shortcode_attributes] => Array
+        (
+            [0] => a:0:{}
+        )
+
+    [_edit_lock] => Array
+        (
+            [0] => 1780590261:4
+        )
+
+    [_wpcode_conditional_logic] => Array
+        (
+            [0] => a:0:{}
+        )
+
+)
+
+----
+add_filter('wp_nav_menu_items', function ($items, $args) {
+    if ($args->theme_location === 'primary') {
+        $items .= '<li class="menu-context-wrap"><span class="menu-context"></span></li>';
+    }
+    return $items;
+}, 10, 2);

@@ -1,0 +1,62 @@
+{
+    "post": {
+        "ID": 7325,
+        "post_title": "Movie Collection (Recent)",
+        "post_name": "my-saved-movies-recent",
+        "post_content": "[{\"box\":0,\"content\":\"<div class=\\\"movie-tile\\\" id=\\\"frm_container_[id]\\\">\\n  <a href=\\\"[detaillink]\\\" class=\\\"poster-link\\\">\\n    <img src=\\\"[249]\\\" alt=\\\"[292] ([291])\\\" />\\n  </a>\\n</div>\",\"style\":{\"borderStyle\":\"none\",\"backgroundColor\":\"#ffffff\",\"borderColor\":\"#ffffff\"}}]",
+        "post_status": "private",
+        "post_type": "frm_display"
+    },
+    "meta": {
+        "frm_form_id": "12",
+        "frm_view_type": "grid",
+        "frm_show_count": "dynamic",
+        "frm_options": {
+            "date_field_id": "",
+            "edate_field_id": "",
+            "repeat_event_field_id": "",
+            "repeat_edate_field_id": "",
+            "before_content": "",
+            "after_content": "",
+            "empty_msg": "",
+            "limit": "",
+            "page_size": "48",
+            "offset": "",
+            "no_rt": 0,
+            "ajax_pagination": "0",
+            "ajax_refresh": 0,
+            "custom_css": "",
+            "where": [
+                "288"
+            ],
+            "where_is": [
+                "="
+            ],
+            "where_val": [
+                "current_user"
+            ],
+            "where_or": [
+                0
+            ],
+            "where_group": [
+                0
+            ],
+            "where_group_or": [
+                0
+            ],
+            "order_by": [
+                "created_at"
+            ],
+            "order": [
+                "DESC"
+            ],
+            "grid_column_count": 6,
+            "grid_row_gap": "10",
+            "grid_column_gap": "0",
+            "grid_classes": "",
+            "grid_responsive": 1
+        },
+        "frm_param": "entry",
+        "frm_dyncontent": "[{\"box\":0,\"content\":\"\"},{\"box\":1,\"content\":\"<!-- Poster --> <a href=\\\"[286]\\\"> <img style=\\\"width: 100%; height: auto; border-radius: 8px;\\\" src=\\\"[249]\\\" alt=\\\"[292] [291]\\\" />\\n<p>Title: [292] ([291])<br />[249]</p><p>[315]</p><p>[316]</p>\\n<p style=\\\"text-align: center; margin-bottom: 20px;\\\">[frmmodal-content class=\\\"frm_submit button\\\" label=\\\"Edit Journal\\\"][formidable id=12 entry_id=[id]][/frmmodal-content] <button type=\\\"button\\\" class=\\\"library-remove-link abh-remove-library\\\" data-entry-id=\\\"[id]\\\">Remove from Library</button></p>\\n\"},{\"box\":2,\"content\":\"[292][291][248][249]\\n\\n[314][315][316]\\n\\n\\nEntry ID: [id]\"},{\"box\":4,\"content\":\"<div class=\\\"movie-details\\\"><div class=\\\"poster-hero\\\" style=\\\"--poster-bg: url('[249]');\\\"><a href=\\\"[286]\\\"><img src=\\\"[249]\\\" alt=\\\"[292] ([291]) poster\\\" /></a></div>\\n<p style=\\\"text-align: center; margin-bottom: 20px;\\\">[frmmodal-content class=\\\"frm_submit button\\\" label=\\\"Edit Journal\\\"][formidable id=12 entry_id=[id]][/frmmodal-content] <button type=\\\"button\\\" class=\\\"library-remove-link abh-remove-library\\\" data-entry-id=\\\"[id]\\\">Remove from Library</button></p>\\n<h2 class=\\\"movie-title\\\">[292] <span class=\\\"movie-year\\\">([291])</span></h1>\\n<div class=\\\"movie-credits\\\">Notes: [314]<br>\\nDate(s) Watched: [325]<br>\\n[316 html=1]</div>\\n</div>\"},{\"box\":6,\"content\":\"<div class=\\\"saved-movie-card\\\">\\n<div class=\\\"poster-hero\\\" style=\\\"--poster-bg: url('[249]');\\\"><a href=\\\"[286]\\\"><img src=\\\"[249]\\\" alt=\\\"[292] ([291]) poster\\\" /></a></div>\\n</div>\"},{\"box\":7,\"content\":\"<!-- MOVIE DETAILS -->\\n<div class=\\\"movie-details\\\">\\n<h1 class=\\\"movie-title\\\">[292] <span class=\\\"movie-year\\\">([291])</span></h1>\\n<div class=\\\"movie-credits\\\">Notes: [314]<br>\\nWatched: [325]<br>\\n[316 html=1]</div>\\n</div>\\n<p style=\\\"text-align: center; margin-bottom: 20px;\\\">[frmmodal-content class=\\\"frm_submit button\\\" label=\\\"Edit Journal\\\"][formidable id=12 entry_id=[id]][/frmmodal-content] <button type=\\\"button\\\" class=\\\"library-remove-link abh-remove-library\\\" data-entry-id=\\\"[id]\\\">Remove from Library</button></p>\\n\"},{\"box\":9,\"content\":\"<div class=\\\"saved-movie-card\\\">\\n  <div class=\\\"saved-movie-poster\\\">\\n    <a href=\\\"[286]\\\">\\n      <img src=\\\"[249]\\\" alt=\\\"[292] poster\\\" />\\n    </a>\\n  </div>\\n  <div class=\\\"saved-movie-details\\\">\\n    <p class=\\\"movie-title\\\">\\n      <a href=\\\"[286]\\\">[292] <span class=\\\"movie-year\\\">([291])</span></a>\\n    </p>\\n    <div class=\\\"journal-meta\\\">\\n      [if 313 not_equal=\\\"\\\"]\\n      <p class=\\\"journal-status journal-status-watched\\\">Watched</p>\\n      [/if 313]\\n      [if 313 equals=\\\"\\\"]\\n      <p class=\\\"journal-status\\\">Not Watched</p>\\n      [/if 313]\\n      [if 316 not_equal=\\\"\\\"]\\n      <div class=\\\"movie-rating\\\">[316 html=1]</div>\\n      [/if 316]\\n    </div>\\n    [if 350 not_equal=\\\"\\\"]\\n    <div class=\\\"journal-formats\\\">[350 html=1]</div>\\n    [/if 350]\\n    [if 314 not_equal=\\\"\\\"]\\n    <div class=\\\"movie-notes\\\">\\n      <strong>Notes</strong>\\n      <div class=\\\"movie-notes-text\\\">[314 html=1]</div>\\n    </div>\\n    [/if 314]\\n    <div class=\\\"movie-actions\\\">\\n      [frmmodal-content class=\\\"frm_submit button\\\" label=\\\"Edit Journal\\\"][formidable id=12 entry_id=[id]][/frmmodal-content]\\n      <button type=\\\"button\\\" class=\\\"library-remove-link abh-remove-library\\\" data-entry-id=\\\"[id]\\\">Remove from Library</button>\\n    </div>\\n  </div>\\n</div>\\n\"}]"
+    }
+}

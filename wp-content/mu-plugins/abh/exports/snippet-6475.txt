@@ -1,0 +1,59 @@
+TITLE: Next Movie link
+TYPE: 
+META: Array
+(
+    [_wpcode_auto_insert] => Array
+        (
+            [0] => 1
+        )
+
+    [_wpcode_auto_insert_number] => Array
+        (
+            [0] => 1
+        )
+
+    [_wpcode_conditional_logic_enabled] => Array
+        (
+            [0] => 
+        )
+
+    [_wpcode_priority] => Array
+        (
+            [0] => 10
+        )
+
+    [_wpcode_note] => Array
+        (
+            [0] => 
+        )
+
+    [_wpcode_location_extra] => Array
+        (
+            [0] => 
+        )
+
+    [_wpcode_shortcode_attributes] => Array
+        (
+            [0] => a:0:{}
+        )
+
+    [_edit_lock] => Array
+        (
+            [0] => 1763684513:4
+        )
+
+    [_wpcode_conditional_logic] => Array
+        (
+            [0] => a:0:{}
+        )
+
+)
+
+----
+add_filter( 'next_post_link', function( $output ) {
+    return str_replace( 'Next post', 'Next', $output );
+});
+
+add_filter( 'previous_post_link', function( $output ) {
+    return str_replace( 'Previous post', 'Previous', $output );
+});

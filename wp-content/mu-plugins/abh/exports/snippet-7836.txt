@@ -1,0 +1,73 @@
+TITLE: Disable Widget Blocks (use Classic Widgets)
+TYPE: 
+META: Array
+(
+    [_wpcode_auto_insert] => Array
+        (
+            [0] => 1
+        )
+
+    [_wpcode_auto_insert_number] => Array
+        (
+            [0] => 1
+        )
+
+    [_wpcode_conditional_logic_enabled] => Array
+        (
+            [0] => 
+        )
+
+    [_wpcode_conditional_logic] => Array
+        (
+            [0] => a:0:{}
+        )
+
+    [_wpcode_priority] => Array
+        (
+            [0] => 10
+        )
+
+    [_wpcode_library_id] => Array
+        (
+            [0] => 35
+        )
+
+    [_wpcode_library_version] => Array
+        (
+            [0] => 1.0.0
+        )
+
+    [_wpcode_note] => Array
+        (
+            [0] => Use the classic interface instead of Blocks to manage Widgets.
+        )
+
+    [_wpcode_location_extra] => Array
+        (
+            [0] => 
+        )
+
+    [_wpcode_shortcode_attributes] => Array
+        (
+            [0] => a:0:{}
+        )
+
+    [_wpcode_compiled_code] => Array
+        (
+            [0] => 
+        )
+
+    [_wpcode_snippet_version] => Array
+        (
+            [0] => 1.0.0
+        )
+
+    [_edit_lock] => Array
+        (
+            [0] => 1764818694:4
+        )
+
+)
+
+----
+add_filter( 'use_widgets_block_editor', '__return_false' );

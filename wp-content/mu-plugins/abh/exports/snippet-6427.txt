@@ -1,0 +1,100 @@
+TITLE: detect whether post exists before creating
+TYPE: 
+META: Array
+(
+    [_wpcode_auto_insert] => Array
+        (
+            [0] => 1
+        )
+
+    [_wpcode_auto_insert_number] => Array
+        (
+            [0] => 1
+        )
+
+    [_wpcode_conditional_logic_enabled] => Array
+        (
+            [0] => 
+        )
+
+    [_wpcode_priority] => Array
+        (
+            [0] => 10
+        )
+
+    [_wpcode_note] => Array
+        (
+            [0] => 
+        )
+
+    [_wpcode_location_extra] => Array
+        (
+            [0] => 
+        )
+
+    [_wpcode_shortcode_attributes] => Array
+        (
+            [0] => a:0:{}
+        )
+
+    [_edit_lock] => Array
+        (
+            [0] => 1765140807:4
+        )
+
+    [_wpcode_conditional_logic] => Array
+        (
+            [0] => a:0:{}
+        )
+
+)
+
+----
+/**
+ * ---------------------------------------------------------------------------
+ * FORMIDABLE MOVIE DETAILS — DUPLICATE PREVENTION + VALIDATION + REDIRECT
+ * ---------------------------------------------------------------------------
+ */
+add_filter('frm_validate_entry', function($errors, $values){
+    // Only for Movie Details form
+    if ($values['form_id'] != 6) return $errors;
+
+    $is_edit = !empty($values['id']); // entry ID exists → editing
+
+    // TMDB ID field
+    $tmdb_id = isset($values['item_meta'][53]) ? trim(sanitize_text_field($values['item_meta'][53])) : '';
+
+    // Require TMDB ID only on NEW submissions
+    if (!$is_edit && empty($tmdb_id)) {
+        $errors['field53'] = 'Please select a movie before submitting.';
+        return $errors;
+    }
+
+    // Duplicate check ONLY on NEW submissions
+    if (!$is_edit) {
+        $existing_post = get_page_by_path($tmdb_id, OBJECT, 'movie');
+
+        if ($existing_post) {
+            // Send user to existing post
+            wp_redirect(get_permalink($existing_post->ID));
+            exit;
+        }
+    }
+
+    return $errors;
+}, 9, 2);
+
+
+
+/**
+ * 3️⃣ ENFORCE TMDB ID AS SLUG (prevents "-2" suffixes)
+ */
+add_filter('frm_post_taxonomy', function($post, $entry, $form) {
+    if ($form->id != 6) return $post;
+
+    if (!empty($entry->metas[53])) {
+        $post['post_name'] = sanitize_title($entry->metas[53]);
+    }
+
+    return $post;
+}, 10, 3);

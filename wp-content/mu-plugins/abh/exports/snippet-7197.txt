@@ -1,0 +1,363 @@
+TITLE: tmdb search (with numerical titles)
+TYPE: 
+META: Array
+(
+    [_wpcode_auto_insert] => Array
+        (
+            [0] => 1
+        )
+
+    [_wpcode_auto_insert_number] => Array
+        (
+            [0] => 1
+        )
+
+    [_wpcode_conditional_logic_enabled] => Array
+        (
+            [0] => 
+        )
+
+    [_wpcode_priority] => Array
+        (
+            [0] => 10
+        )
+
+    [_wpcode_note] => Array
+        (
+            [0] => 
+        )
+
+    [_wpcode_location_extra] => Array
+        (
+            [0] => 
+        )
+
+    [_wpcode_shortcode_attributes] => Array
+        (
+            [0] => a:0:{}
+        )
+
+    [_edit_lock] => Array
+        (
+            [0] => 1765129074:4
+        )
+
+    [_wpcode_conditional_logic] => Array
+        (
+            [0] => a:0:{}
+        )
+
+)
+
+----
+add_action('wp_footer', function () { ?>
+<script>
+(function() {
+  const API_KEY = 'YOUR_TMDB_API_KEY';
+  const IMG_BASE = 'https://image.tmdb.org/t/p/w500';
+  const IMG_BACKDROP = 'https://image.tmdb.org/t/p/w1280';
+
+  // ---- Helper Functions ----
+  function getField(id) {
+    return document.querySelector(`#field_${id}`) || null;
+  }
+
+  function setVal(field, value) {
+    if (!field) return;
+    // Preserve 0 and false, convert undefined/null to ''
+    if (value === undefined || value === null) {
+      field.value = '';
+    } else {
+      field.value = value;
+    }
+  }
+
+  // ---- Wait for Formidable to load ----
+  const observer = new MutationObserver(() => {
+    if (initTmdbSearch()) observer.disconnect();
+  });
+  observer.observe(document.body, { childList: true, subtree: true });
+
+  function initTmdbSearch() {
+    const input = document.querySelector('#field_movie_search');
+    if (!input) return false;
+	  
+    // ---- Disable browser autocomplete ----
+    input.setAttribute('autocomplete', 'off');
+    input.setAttribute('autocorrect', 'off');
+    input.setAttribute('autocapitalize', 'off');
+    input.setAttribute('spellcheck', 'false');
+
+    // ---- Field Map ----
+    const fields = {
+      tmdb_id: getField('tmdb_id'),
+      imdb_id: getField('imdb_id'),
+      title: getField('title'),
+      original_title: getField('original_title'),
+      tagline: getField('tagline'),
+      overview: getField('overview'),
+      status: getField('status'),
+      release_date: getField('release_date'),
+      release_year: getField('release_year'),
+      runtime: getField('runtime'),
+      budget: getField('budget'),
+      revenue: getField('revenue'),
+      popularity: getField('popularity'),
+      vote_average: getField('vote_average'),
+      vote_count: getField('vote_count'),
+      homepage: getField('homepage'),
+      original_language: getField('original_language'),
+      origin_country: getField('origin_country'),
+      video: getField('video'),
+      adult: getField('adult'),
+
+      // Images
+      poster_path: getField('poster_path'),
+      poster_url: getField('poster_url'),
+      backdrop_path: getField('backdrop_path'),
+      backdrop_url: getField('backdrop_url'),
+
+      // Collection
+      collection_name: getField('collection_name'),
+      collection_id: getField('collection_id'),
+      collection_poster_url: getField('collection_poster_url'),
+      collection_backdrop_url: getField('collection_backdrop_url'),
+
+      // Lists
+      genres: getField('genres'),
+      genre_ids: getField('genre_ids'),
+      production_companies: getField('production_companies'),
+      production_countries: getField('production_countries'),
+      spoken_languages: getField('spoken_languages'),
+
+      // Simplified cast & crew
+      director_name: getField('director_name'),
+      writer_names: getField('writer_names'),
+      cast_names: getField('cast_names'),
+
+      // Full detail fields
+      crew_detail: getField('crew_detail'),
+      cast_detail: getField('cast_detail'),
+
+      // Raw JSON
+      tmdb_raw: getField('tmdb_raw')
+    };
+
+    // ---- Dropdown setup ----
+    let dropdown = document.createElement('div');
+    dropdown.className = 'tmdb-dropdown';
+    document.body.appendChild(dropdown);
+
+    function positionDropdown() {
+      const rect = input.getBoundingClientRect();
+      dropdown.style.left = rect.left + window.scrollX + 'px';
+      dropdown.style.top = rect.bottom + window.scrollY + 'px';
+      dropdown.style.width = rect.width + 'px';
+    }
+    window.addEventListener('resize', positionDropdown);
+    window.addEventListener('scroll', positionDropdown);
+
+    let timeout = null, activeIndex = -1, movies = [];
+
+    input.addEventListener('input', function() {
+      const query = input.value.trim();
+      positionDropdown();
+      if (!query) { dropdown.innerHTML = ''; activeIndex = -1; return; }
+
+      clearTimeout(timeout);
+      timeout = setTimeout(() => {
+// Detect optional 4-digit year only if there's other title text
+const yearMatch = query.match(/\b(19|20)\d{2}\b/);
+
+// Only strip year if there's meaningful text left
+let baseQuery = query;
+let yearParam = '';
+
+if (yearMatch) {
+  const temp = query.replace(/\b(19|20)\d{2}\b/, '').trim();
+  if (temp.length > 0) {
+    baseQuery = temp;
+    yearParam = `&year=${yearMatch[0]}`;
+  }
+}
+
+      fetch(`https://api.themoviedb.org/3/search/movie?api_key=${API_KEY}&query=${encodeURIComponent(baseQuery)}${yearParam}&include_adult=false`)
+		  .then(res => res.json())
+          .then(data => {
+            dropdown.innerHTML = '';
+            activeIndex = -1;
+            movies = (data.results || []).slice(0, 20);
+
+            movies.forEach((movie, index) => {
+              const item = document.createElement('div');
+              item.textContent = `${movie.title} (${(movie.release_date || '').slice(0,4)})`;
+              item.dataset.index = index;
+              item.addEventListener('mousedown', e => {
+                e.preventDefault();
+                selectMovie(movie);
+              });
+              dropdown.appendChild(item);
+            });
+          })
+          .catch(err => console.error('TMDb search error:', err));
+      }, 300);
+    });
+
+    // ---- Keyboard navigation ----
+    input.addEventListener('keydown', e => {
+      const items = dropdown.querySelectorAll('div');
+      if (!items.length) return;
+      if (e.key === 'ArrowDown') {
+        e.preventDefault();
+        activeIndex = (activeIndex + 1) % items.length;
+        updateActive(items);
+      } else if (e.key === 'ArrowUp') {
+        e.preventDefault();
+        activeIndex = (activeIndex - 1 + items.length) % items.length;
+        updateActive(items);
+      } else if (e.key === 'Enter') {
+        e.preventDefault();
+        if (activeIndex >= 0 && activeIndex < movies.length) {
+          selectMovie(movies[activeIndex]);
+        }
+      }
+    });
+
+    function updateActive(items) {
+      items.forEach((el, i) => {
+        el.classList.toggle('active', i === activeIndex);
+        if (i === activeIndex) el.scrollIntoView({ block: 'nearest' });
+      });
+    }
+
+    // ---- Select Movie ----
+    function selectMovie(movie) {
+      input.value = movie.title;
+      dropdown.innerHTML = '';
+
+      fetch(`https://api.themoviedb.org/3/movie/${movie.id}?api_key=${API_KEY}&language=en-US&append_to_response=credits`)
+        .then(r => r.json())
+        .then(details => {
+          // --- Core metadata ---
+          setVal(fields.tmdb_id, movie.id);
+          setVal(fields.imdb_id, details.imdb_id);
+          setVal(fields.title, details.title);
+          setVal(fields.original_title, details.original_title);
+          setVal(fields.tagline, details.tagline);
+          setVal(fields.overview, details.overview);
+          setVal(fields.status, details.status);
+          setVal(fields.release_date, details.release_date);
+          setVal(fields.release_year, details.release_date ? details.release_date.slice(0,4) : '');
+          setVal(fields.runtime, details.runtime ?? '');
+          setVal(fields.budget, details.budget ?? '');
+          setVal(fields.revenue, details.revenue ?? '');
+          setVal(fields.popularity, details.popularity ?? '');
+          setVal(fields.vote_average, details.vote_average ?? '');
+          setVal(fields.vote_count, details.vote_count ?? '');
+          setVal(fields.homepage, details.homepage ?? '');
+          setVal(fields.original_language, details.original_language ?? '');
+          setVal(fields.origin_country, (details.origin_country || []).join(', '));
+          // Explicit boolean string conversion
+          setVal(fields.video, details.video ? 'true' : 'false');
+          setVal(fields.adult, details.adult ? 'true' : 'false');
+
+          // --- Images ---
+          setVal(fields.poster_path, details.poster_path ?? '');
+          setVal(fields.backdrop_path, details.backdrop_path ?? '');
+          setVal(fields.poster_url, details.poster_path ? IMG_BASE + details.poster_path : '');
+          setVal(fields.backdrop_url, details.backdrop_path ? IMG_BACKDROP + details.backdrop_path : '');
+
+          // --- Collection ---
+          if (details.belongs_to_collection) {
+            const col = details.belongs_to_collection;
+            setVal(fields.collection_name, col.name);
+            setVal(fields.collection_id, col.id);
+            setVal(fields.collection_poster_url, col.poster_path ? IMG_BASE + col.poster_path : '');
+            setVal(fields.collection_backdrop_url, col.backdrop_path ? IMG_BACKDROP + col.backdrop_path : '');
+          } else {
+            setVal(fields.collection_name, '');
+            setVal(fields.collection_id, '');
+          }
+
+          // --- Lists ---
+          setVal(fields.genres, (details.genres || []).map(g => g.name).join(', '));
+          setVal(fields.genre_ids, (details.genres || []).map(g => g.id).join(', '));
+          setVal(fields.production_companies, (details.production_companies || []).map(c => c.name).join(', '));
+          setVal(fields.production_countries, (details.production_countries || []).map(c => c.name).join(', '));
+          setVal(fields.spoken_languages, (details.spoken_languages || []).map(l => l.english_name).join(', '));
+
+          // --- Credits ---
+          const crew = details.credits?.crew || [];
+          const cast = details.credits?.cast || [];
+
+          const directors = crew.filter(c => c.job === 'Director').map(c => c.name).join(', ');
+          const writers = crew
+            .filter(c => ['Writer', 'Screenplay', 'Author', 'Story', 'Novel'].includes(c.job))
+            .map(c => c.name)
+            .join(', ');
+          const topCast = cast
+            .slice(0, 10)
+            .map(c => `${c.name}${c.character ? ' (' + c.character + ')' : ''}`)
+            .join(', ');
+
+          setVal(fields.director_name, directors);
+          setVal(fields.writer_names, writers);
+          setVal(fields.cast_names, topCast);
+
+          // --- Full crew/cast for debugging or export ---
+          const crewDetail = crew.map(c => `${c.name} - ${c.job} [${c.department}]`).join('; ');
+          const castDetail = cast.map(c => `${c.name} as ${c.character || ''}`).join('; ');
+          setVal(fields.crew_detail, crewDetail);
+          setVal(fields.cast_detail, castDetail);
+
+          // --- Raw JSON ---
+          setVal(fields.tmdb_raw, JSON.stringify(details));
+
+          // --- Poster Preview ---
+          const posterPreview = document.querySelector('#poster_preview');
+          if (posterPreview) {
+            posterPreview.innerHTML = details.poster_path
+              ? `<img src="${IMG_BASE + details.poster_path}" alt="${details.title}"
+                 style="max-width:200px;border-radius:6px;box-shadow:0 2px 6px rgba(0,0,0,0.3);margin-top:10px;display:block">`
+              : '';
+          }
+        })
+        .catch(err => console.error('TMDb detail fetch error:', err));
+    }
+
+    // ---- Close dropdown on outside click ----
+    document.addEventListener('click', e => {
+      if (!dropdown.contains(e.target) && e.target !== input) dropdown.innerHTML = '';
+    });
+
+    // ---- Styles ----
+    const style = document.createElement('style');
+    style.textContent = `
+      .tmdb-dropdown {
+        position: absolute;
+        z-index: 99999 !important;
+        background: #fff;
+        color: #000;
+        border: 1px solid #ccc;
+        border-radius: 4px;
+        box-shadow: 0 4px 8px rgba(0,0,0,0.2);
+        max-height: 500px;
+        overflow-y: auto;
+        font-family: sans-serif;
+      }
+      .tmdb-dropdown div {
+        padding: 6px 10px;
+        cursor: pointer;
+      }
+      .tmdb-dropdown div:hover,
+      .tmdb-dropdown div.active {
+        background: #0073aa;
+        color: #fff;
+      }
+    `;
+    document.head.appendChild(style);
+    return true;
+  }
+})();
+</script>
+<?php });

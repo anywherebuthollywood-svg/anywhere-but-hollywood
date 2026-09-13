@@ -1,0 +1,142 @@
+<?php
+/**
+ * Plugin Name: ABH site extras
+ * Description: Movie CPT, classic editor, recent posts widget, library app, update guards.
+ */
+
+if ( ! defined( "ABSPATH" ) ) {
+	exit;
+}
+
+require_once __DIR__ . "/abh/updates.php";
+require_once __DIR__ . "/abh/fields.php";
+require_once __DIR__ . "/abh/movie-create.php";
+require_once __DIR__ . "/abh/library.php";
+require_once __DIR__ . "/abh/library-actions.php";
+require_once __DIR__ . "/abh/movie-page.php";
+require_once __DIR__ . "/abh/justwatch.php";
+
+add_action(
+	"init",
+	function () {
+		register_post_type(
+			"movie",
+			array(
+				"labels"              => array(
+					"name"          => "Movies",
+					"singular_name" => "Movie",
+				),
+				"public"              => true,
+				"publicly_queryable"  => true,
+				"show_ui"             => true,
+				"show_in_nav_menus"   => true,
+				"show_in_rest"        => true,
+				"exclude_from_search" => true,
+				"has_archive"         => false,
+				"hierarchical"        => false,
+				"capability_type"     => "post",
+				"rewrite"             => array(
+					"slug"       => "movie",
+					"with_front" => true,
+				),
+				"query_var"           => true,
+				"supports"            => array(
+					"title",
+					"editor",
+					"thumbnail",
+					"excerpt",
+					"trackbacks",
+					"custom-fields",
+					"comments",
+					"revisions",
+					"author",
+					"page-attributes",
+					"post-formats",
+				),
+				"menu_icon"           => "dashicons-video-alt2",
+			)
+		);
+	},
+	0
+);
+
+add_filter( "use_block_editor_for_post", "__return_false", 100 );
+add_filter( "use_block_editor_for_post_type", "__return_false", 100 );
+
+class ABH_Recent_Posts_Widget extends WP_Widget {
+	public function __construct() {
+		parent::__construct(
+			"abh_recent_posts",
+			"ABH Recent Posts",
+			array( "description" => "Recent posts with thumbnails." )
+		);
+	}
+
+	public function widget( $args, $instance ) {
+		$title  = isset( $instance["title"] ) ? $instance["title"] : "Recent Posts";
+		$number = isset( $instance["number"] ) ? (int) $instance["number"] : 5;
+		$query  = new WP_Query(
+			array(
+				"post_type"           => "post",
+				"post_status"         => "publish",
+				"posts_per_page"      => max( 1, min( 10, $number ) ),
+				"ignore_sticky_posts" => true,
+				"no_found_rows"       => true,
+				"post__not_in"        => is_singular() ? array( get_queried_object_id() ) : array(),
+			)
+		);
+		echo $args["before_widget"];
+		if ( $title !== "" ) {
+			echo $args["before_title"] . esc_html( $title ) . $args["after_title"];
+		}
+		if ( $query->have_posts() ) {
+			echo '<ul class="abh-recent-posts">';
+			while ( $query->have_posts() ) {
+				$query->the_post();
+				echo "<li>";
+				echo '<a href="' . esc_url( get_permalink() ) . '">';
+				if ( has_post_thumbnail() ) {
+					the_post_thumbnail( "thumbnail", array( "alt" => get_the_title() ) );
+				}
+				echo '<span class="abh-recent-posts-text">' . esc_html( get_the_title() );
+				echo '<span class="abh-recent-posts-date">' . esc_html( get_the_date() ) . "</span>";
+				echo "</span></a></li>";
+			}
+			echo "</ul>";
+			wp_reset_postdata();
+		}
+		echo $args["after_widget"];
+	}
+
+	public function form( $instance ) {
+		$title  = isset( $instance["title"] ) ? $instance["title"] : "Recent Posts";
+		$number = isset( $instance["number"] ) ? (int) $instance["number"] : 5;
+		echo '<p><label>Title <input class="widefat" name="' . esc_attr( $this->get_field_name( "title" ) ) . '" value="' . esc_attr( $title ) . '" /></label></p>';
+		echo '<p><label>Number <input class="tiny-text" type="number" min="1" max="10" name="' . esc_attr( $this->get_field_name( "number" ) ) . '" value="' . esc_attr( (string) $number ) . '" /></label></p>';
+	}
+
+	public function update( $new, $old ) {
+		return array(
+			"title"  => sanitize_text_field( $new["title"] ?? "Recent Posts" ),
+			"number" => max( 1, min( 10, (int) ( $new["number"] ?? 5 ) ) ),
+		);
+	}
+}
+
+add_action(
+	"widgets_init",
+	function () {
+		register_widget( "ABH_Recent_Posts_Widget" );
+	}
+);
+
+add_action(
+	"wp_head",
+	function () {
+		if ( ! is_active_widget( false, false, "abh_recent_posts", true ) ) {
+			return;
+		}
+		echo '<style id="abh-recent-posts">.abh-recent-posts{list-style:none;margin:0;padding:0}.abh-recent-posts li{margin:0 0 12px}.abh-recent-posts a{display:flex;gap:10px;align-items:flex-start;text-decoration:none}.abh-recent-posts img{width:64px;height:64px;object-fit:cover;flex:0 0 64px}.abh-recent-posts-text{display:flex;flex-direction:column;gap:4px;line-height:1.3}.abh-recent-posts-date{font-size:12px;opacity:.7}</style>' . "\n";
+	},
+	40
+);

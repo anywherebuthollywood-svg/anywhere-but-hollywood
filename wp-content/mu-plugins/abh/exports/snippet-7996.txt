@@ -1,0 +1,73 @@
+TITLE: sign in/sign out
+TYPE: 
+META: Array
+(
+    [_wpcode_auto_insert] => Array
+        (
+            [0] => 1
+        )
+
+    [_wpcode_auto_insert_number] => Array
+        (
+            [0] => 1
+        )
+
+    [_wpcode_conditional_logic_enabled] => Array
+        (
+            [0] => 
+        )
+
+    [_wpcode_priority] => Array
+        (
+            [0] => 10
+        )
+
+    [_wpcode_note] => Array
+        (
+            [0] => 
+        )
+
+    [_wpcode_location_extra] => Array
+        (
+            [0] => 
+        )
+
+    [_wpcode_shortcode_attributes] => Array
+        (
+            [0] => a:0:{}
+        )
+
+    [_edit_lock] => Array
+        (
+            [0] => 1765117271:4
+        )
+
+    [_wpcode_conditional_logic] => Array
+        (
+            [0] => a:0:{}
+        )
+
+)
+
+----
+add_filter('wp_nav_menu_objects', function($items) {
+
+    foreach ($items as $item) {
+        
+        // Replace 7990 with your actual menu item ID
+        if ($item->ID == 7990) {
+
+            if (is_user_logged_in()) {
+                // User logged in → show Sign Out
+                $item->title = 'Sign Out';
+                $item->url   = wp_logout_url(home_url());
+            } else {
+                // User not logged in → show Sign In
+                $item->title = 'Sign In';
+                $item->url   = wp_login_url(home_url());
+            }
+        }
+    }
+
+    return $items;
+});

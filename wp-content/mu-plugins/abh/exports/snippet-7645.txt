@@ -1,0 +1,63 @@
+TITLE: url param shortcode
+TYPE: 
+META: Array
+(
+    [_wpcode_auto_insert] => Array
+        (
+            [0] => 1
+        )
+
+    [_wpcode_auto_insert_number] => Array
+        (
+            [0] => 1
+        )
+
+    [_wpcode_conditional_logic_enabled] => Array
+        (
+            [0] => 
+        )
+
+    [_wpcode_priority] => Array
+        (
+            [0] => 10
+        )
+
+    [_wpcode_note] => Array
+        (
+            [0] => 
+        )
+
+    [_wpcode_location_extra] => Array
+        (
+            [0] => 
+        )
+
+    [_wpcode_shortcode_attributes] => Array
+        (
+            [0] => a:0:{}
+        )
+
+    [_edit_lock] => Array
+        (
+            [0] => 1764540496:4
+        )
+
+    [_wpcode_conditional_logic] => Array
+        (
+            [0] => a:0:{}
+        )
+
+)
+
+----
+add_shortcode('if_get', function($atts, $content = null) {
+    $key = isset($atts['key']) ? $atts['key'] : '';
+    $value = isset($_GET[$key]) ? sanitize_text_field($_GET[$key]) : '';
+
+    // If no expected value is specified, just check if param exists
+    if (isset($atts['equals'])) {
+        return ($value == $atts['equals']) ? do_shortcode($content) : '';
+    } else {
+        return $value ? do_shortcode($content) : '';
+    }
+});
