@@ -221,6 +221,70 @@ function abh_avg_rating_markup( $tmdb = "" ) {
 }
 }
 
+add_filter(
+	"document_title_parts",
+	function ( $parts ) {
+		if ( ! is_singular( "movie" ) ) {
+			return $parts;
+		}
+		$title = abh_movie_cf( "movie_name" );
+		$year  = abh_movie_cf( "release_year" );
+		if ( $title === "" ) {
+			return $parts;
+		}
+		$parts["title"] = $year !== "" ? $title . " (" . $year . ")" : $title;
+		return $parts;
+	}
+);
+
+add_action(
+	"wp_head",
+	function () {
+		if ( ! is_singular( "movie" ) ) {
+			return;
+		}
+		$title = abh_movie_cf( "movie_name" );
+		$year  = abh_movie_cf( "release_year" );
+		$desc = abh_movie_editorial();
+		if ( $desc === "" ) {
+			$desc = abh_movie_cf( "tagline" );
+		}
+		if ( $desc === "" ) {
+			$desc = abh_movie_cf( "overview" );
+		}
+		if ( $desc !== "" ) {
+			$desc = wp_trim_words( $desc, 40, "…" );
+		}
+		$label = $title;
+		if ( $title !== "" && $year !== "" ) {
+			$label = $title . " (" . $year . ")";
+		}
+		$url    = get_permalink();
+		$image  = abh_movie_cf( "poster_url" );
+		$site   = get_bloginfo( "name", "display" );
+		echo '<meta property="og:type" content="video.movie" />' . "\n";
+		echo '<meta property="og:site_name" content="' . esc_attr( $site ) . '" />' . "\n";
+		if ( $url ) {
+			echo '<meta property="og:url" content="' . esc_url( $url ) . '" />' . "\n";
+		}
+		if ( $label !== "" ) {
+			echo '<meta property="og:title" content="' . esc_attr( $label ) . '" />' . "\n";
+			echo '<meta name="twitter:title" content="' . esc_attr( $label ) . '" />' . "\n";
+		}
+		if ( $desc !== "" ) {
+			echo '<meta name="description" content="' . esc_attr( $desc ) . '" />' . "\n";
+			echo '<meta property="og:description" content="' . esc_attr( $desc ) . '" />' . "\n";
+			echo '<meta name="twitter:description" content="' . esc_attr( $desc ) . '" />' . "\n";
+		}
+		if ( $image !== "" ) {
+			echo '<meta property="og:image" content="' . esc_url( $image ) . '" />' . "\n";
+			echo '<meta name="twitter:card" content="summary_large_image" />' . "\n";
+			echo '<meta name="twitter:image" content="' . esc_url( $image ) . '" />' . "\n";
+		}
+	},
+	5
+);
+
 add_shortcode( "abh_avg_rating", function () {
 	return abh_avg_rating_markup();
 } );
@@ -229,6 +293,38 @@ if ( ! function_exists( 'abh_movie_cf' ) ) {
 function abh_movie_cf( $key ) {
 	$v = get_post_meta( get_the_ID(), "cf_" . $key, true );
 	return is_string( $v ) ? trim( $v ) : "";
+}
+}
+
+if ( ! function_exists( 'abh_movie_poster_url' ) ) {
+function abh_movie_poster_url() {
+	$thumb_id = get_post_thumbnail_id();
+	if ( $thumb_id ) {
+		$from_thumb = wp_get_attachment_image_url( $thumb_id, "full" );
+		if ( is_string( $from_thumb ) && $from_thumb !== "" ) {
+			return $from_thumb;
+		}
+	}
+	return abh_movie_cf( "poster_url" );
+}
+}
+
+if ( ! function_exists( 'abh_movie_poster_hero_markup' ) ) {
+function abh_movie_poster_hero_markup( $url = "" ) {
+	$url = $url !== "" ? $url : abh_movie_poster_url();
+	if ( $url === "" ) {
+		return "";
+	}
+	$alt = abh_movie_cf( "movie_name" );
+	$wh  = "";
+	$tid = get_post_thumbnail_id();
+	if ( $tid ) {
+		$meta = wp_get_attachment_image_src( $tid, "full" );
+		if ( is_array( $meta ) && ! empty( $meta[1] ) && ! empty( $meta[2] ) ) {
+			$wh = ' width="' . (int) $meta[1] . '" height="' . (int) $meta[2] . '"';
+		}
+	}
+	return '<div class="poster-hero" style="--poster-bg: url(\'' . esc_url( $url ) . '\');"><img src="' . esc_url( $url ) . '" alt="' . esc_attr( $alt ) . '"' . $wh . " /></div>";
 }
 }
 
@@ -241,6 +337,27 @@ function abh_movie_credit_row( $label, $value ) {
 }
 }
 
+if ( ! function_exists( 'abh_movie_cast_names' ) ) {
+function abh_movie_cast_names( $cast ) {
+	$cast = is_string( $cast ) ? trim( $cast ) : "";
+	if ( $cast === "" ) {
+		return array();
+	}
+	$names = array();
+	foreach ( array_map( "trim", explode( ",", $cast ) ) as $part ) {
+		$prev = "";
+		while ( $part !== $prev ) {
+			$prev = $part;
+			$part = trim( preg_replace( "/\s*\([^()]*\)/", "", $part ) );
+		}
+		if ( $part !== "" ) {
+			$names[] = $part;
+		}
+	}
+	return $names;
+}
+}
+
 if ( ! function_exists( 'abh_movie_page_body' ) ) {
 function abh_movie_page_body() {
 	$title   = abh_movie_cf( "movie_name" );
@@ -249,6 +366,8 @@ function abh_movie_page_body() {
 	$over    = abh_movie_cf( "overview" );
 	$runtime = abh_movie_cf( "runtime" );
 	$html    = '<div class="movie-page-layout">';
+	$library = function_exists( "abh_library_actions_markup" ) ? abh_library_actions_markup() : "";
+	$html   .= $library;
 	if ( $title !== "" ) {
 		$html .= '<h1 class="movie-page-title">' . esc_html( $title );
 		if ( $year !== "" ) {
@@ -256,60 +375,109 @@ function abh_movie_page_body() {
 		}
 		$html .= "</h1>";
 	}
-	$html .= abh_avg_rating_markup();
+	$html   .= abh_avg_rating_markup();
+
+	$editorial     = function_exists( "abh_movie_editorial_html" ) ? abh_movie_editorial_html() : "";
+	$fb_images     = function_exists( "abh_movie_fb_images_html" ) ? abh_movie_fb_images_html( 0, 4 ) : "";
+	$has_editorial = ( $editorial !== "" );
+	$has_fb        = ( $has_editorial || $fb_images !== "" );
+
+	$fb = "";
+	if ( $has_editorial ) {
+		$fb .= '<div class="movie-editorial">' . $editorial . "</div>";
+	}
+	if ( $fb_images !== "" ) {
+		$fb .= $fb_images;
+	}
+
+	$tmdb = "";
 	if ( $tagline !== "" ) {
-		$html .= '<p class="movie-page-tagline">' . esc_html( $tagline ) . "</p>";
+		$tmdb .= '<p class="movie-page-tagline">' . esc_html( $tagline ) . "</p>";
 	}
-	if ( $over !== "" ) {
-		$html .= '<div class="movie-overview"><p>' . esc_html( $over ) . "</p></div>";
+	if ( $over !== "" && ! $has_editorial ) {
+		$tmdb .= '<div class="movie-overview"><p>' . esc_html( $over ) . "</p></div>";
 	}
-	$credits  = "";
-	$credits .= abh_movie_credit_row( "Genres", abh_movie_cf( "genres" ) );
-	if ( $runtime !== "" && $runtime !== "0" ) {
-		$credits .= abh_movie_credit_row( "Runtime", $runtime . " minutes" );
-	}
-	$credits .= abh_movie_credit_row( "Language", abh_movie_cf( "spoken_languages" ) );
-	$credits .= abh_movie_credit_row( "Country", abh_movie_cf( "production_countries" ) );
-	$credits .= abh_movie_credit_row( "Studios", abh_movie_cf( "production_companies" ) );
-	$credits .= abh_movie_credit_row( "Directed by", abh_movie_cf( "director" ) );
-	$credits .= abh_movie_credit_row( "Written by", abh_movie_cf( "writers" ) );
-	$credits .= abh_movie_credit_row( "Starring", abh_movie_cf( "cast" ) );
+
 	$released = abh_movie_cf( "release_date" );
 	if ( $released !== "" ) {
-		$ts = strtotime( $released );
-		$credits .= abh_movie_credit_row( "Released", $ts ? date_i18n( "F j, Y", $ts ) : $released );
+		$ts       = strtotime( $released );
+		$released = $ts ? date_i18n( "F j, Y", $ts ) : $released;
+	} elseif ( $year !== "" ) {
+		$released = $year;
 	}
-	if ( $credits !== "" ) {
-		$html .= '<dl class="movie-page-credits">' . $credits . "</dl>";
+	$cast_names = abh_movie_cast_names( abh_movie_cf( "cast" ) );
+	$cast_head  = array_slice( $cast_names, 0, 5 );
+	$cast_rest  = array_slice( $cast_names, 5 );
+
+	$primary  = "";
+	$primary .= abh_movie_credit_row( "Directed by", abh_movie_cf( "director" ) );
+	if ( $runtime !== "" && $runtime !== "0" ) {
+		$primary .= abh_movie_credit_row( "Runtime", $runtime . " minutes" );
 	}
+	$primary .= abh_movie_credit_row( "Released", $released );
+	$primary .= abh_movie_credit_row( "Country", abh_movie_cf( "production_countries" ) );
+	$primary .= abh_movie_credit_row( "Starring", implode( ", ", $cast_head ) );
+
+	$more  = "";
+	$more .= abh_movie_credit_row( "Genres", abh_movie_cf( "genres" ) );
+	$more .= abh_movie_credit_row( "Language", abh_movie_cf( "spoken_languages" ) );
+	$more .= abh_movie_credit_row( "Studios", abh_movie_cf( "production_companies" ) );
+	$more .= abh_movie_credit_row( "Written by", abh_movie_cf( "writers" ) );
+	$more .= abh_movie_credit_row( "Also starring", implode( ", ", $cast_rest ) );
+
+	if ( $primary !== "" || $more !== "" ) {
+		if ( $primary !== "" ) {
+			$tmdb .= '<dl class="movie-page-credits">' . $primary . "</dl>";
+		}
+		if ( $more !== "" ) {
+			$tmdb .= '<details class="movie-credits-more"><summary>More credits</summary>';
+			$tmdb .= '<dl class="movie-page-credits movie-page-credits--more">' . $more . "</dl></details>";
+		}
+	}
+
+	if ( function_exists( "abh_justwatch_markup" ) ) {
+		$tmdb .= abh_justwatch_markup( abh_movie_tmdb_id(), $title );
+	}
+
+	if ( $tmdb !== "" ) {
+		$tmdb = '<h2 class="movie-page-about">About the film</h2>' . $tmdb;
+	}
+
+	if ( $has_fb && $tmdb !== "" ) {
+		$html .= '<div class="movie-page-columns">';
+		$html .= '<div class="movie-page-fb">' . $fb . "</div>";
+		$html .= '<div class="movie-page-tmdb">' . $tmdb . "</div>";
+		$html .= "</div>";
+	} elseif ( $has_fb ) {
+		$html .= '<div class="movie-page-columns movie-page-columns--fb-only">';
+		$html .= '<div class="movie-page-fb">' . $fb . "</div>";
+		$html .= "</div>";
+	} elseif ( $tmdb !== "" ) {
+		$html .= '<div class="movie-page-tmdb movie-page-tmdb--solo">' . $tmdb . "</div>";
+	}
+
 	$html .= "</div>";
 	return $html;
 }
 }
 
 add_filter( "the_content", function ( $content ) {
-	if ( ! is_singular( "movie" ) || strpos( $content, "movie-page-layout" ) !== false ) {
+	if ( ! is_singular( "movie" ) ) {
 		return $content;
 	}
-	$poster = "";
-	if ( preg_match( '#<div class="poster-hero"[\s\S]*?</div>#', $content, $m ) ) {
+	$poster = abh_movie_poster_hero_markup();
+	if ( $poster === "" && preg_match( '#<div class="poster-hero"[\s\S]*?</div>#', $content, $m ) && preg_match( '#src="https?://#i', $m[0] ) ) {
 		$poster = $m[0];
 	}
-	$library = "";
-	if ( preg_match( '#<div class="abh-library-actions"[\s\S]*?</div>#', $content, $m ) ) {
-		$library = $m[0];
-	} elseif ( preg_match( '#<div style="text-align:\s*center;">[\s\S]*?</div>#', $content, $m ) ) {
-		$library = $m[0];
+	if ( $poster !== "" && preg_match( '#<div class="poster-hero"[\s\S]*?</div>#', $content ) ) {
+		$content = preg_replace( '#<div class="poster-hero"[\s\S]*?</div>#', $poster, $content, 1 );
+	} elseif ( $poster !== "" && strpos( $content, "poster-hero" ) === false ) {
+		$content = $poster . '<div class="movie-form-spacer"></div>' . $content;
 	}
-	if ( $poster === "" && $library === "" ) {
-		$html = abh_avg_rating_markup();
-		if ( $html === "" ) {
-			return $content;
-		}
-		$updated = preg_replace( "#</i></b>(<br\\s*/?>)?#i", '$0' . $html, $content, 1 );
-		return is_string( $updated ) ? $updated : $content;
+	if ( strpos( $content, "movie-page-layout" ) !== false ) {
+		return $content;
 	}
-	return $poster . '<div class="movie-form-spacer"></div>' . $library . abh_movie_page_body();
+	return $poster . '<div class="movie-form-spacer"></div>' . abh_movie_page_body();
 }, 18 );
 
 if ( ! function_exists( 'abh_library_keep_field_ids' ) ) {

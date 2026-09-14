@@ -9,12 +9,20 @@ if ( ! defined( "ABSPATH" ) ) {
 }
 
 require_once __DIR__ . "/abh/updates.php";
+require_once __DIR__ . "/abh/admin-access.php";
+require_once __DIR__ . "/abh/login-url.php";
+require_once __DIR__ . "/abh/register.php";
 require_once __DIR__ . "/abh/fields.php";
 require_once __DIR__ . "/abh/movie-create.php";
 require_once __DIR__ . "/abh/library.php";
 require_once __DIR__ . "/abh/library-actions.php";
 require_once __DIR__ . "/abh/movie-page.php";
 require_once __DIR__ . "/abh/justwatch.php";
+require_once __DIR__ . "/abh/movie-ensure.php";
+require_once __DIR__ . "/abh/formidable-backfill.php";
+require_once __DIR__ . "/abh/editorial.php";
+require_once __DIR__ . "/abh/facebook-sync.php";
+require_once __DIR__ . "/abh/home-loop.php";
 
 add_action(
 	"init",
@@ -58,6 +66,18 @@ add_action(
 		);
 	},
 	0
+);
+
+add_filter(
+	"get_default_comment_status",
+	function ( $status, $post_type, $comment_type ) {
+		if ( $post_type === "movie" && $comment_type === "comment" ) {
+			return "open";
+		}
+		return $status;
+	},
+	10,
+	3
 );
 
 add_filter( "use_block_editor_for_post", "__return_false", 100 );

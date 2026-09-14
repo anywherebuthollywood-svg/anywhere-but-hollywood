@@ -27,6 +27,10 @@
   margin-top: 20px;
 }
 
+body.single-movie .movie-form-spacer {
+  margin-top: 12px;
+}
+
 #unique_movie_error {
   text-align: center;
   margin: 16px auto 20px;
@@ -38,6 +42,10 @@
 }
 
 header#masthead {
+  margin-top: 0;
+}
+
+body.admin-bar header#masthead {
   margin-top: -50px;
 }
 
@@ -50,12 +58,18 @@ header#masthead {
 /* ============================================================
    POSTER HERO
 ============================================================ */
-.poster-hero {
+.poster-hero,
+body.single-movie .entry-content > .poster-hero {
   position: relative;
   overflow: hidden;
-  display: flex;
+  display: flex !important;
+  visibility: visible !important;
+  opacity: 1 !important;
   justify-content: center;
   align-items: center;
+  clear: both;
+  width: 100%;
+  min-height: 220px;
   padding: 0;
   background:
     radial-gradient(circle at center, #ffffff10, #000000 100%),
@@ -76,11 +90,16 @@ header#masthead {
   z-index: 0;
 }
 
-.poster-hero img {
+.poster-hero img,
+body.single-movie .entry-content > .poster-hero img {
   position: relative;
   z-index: 1;
+  display: block !important;
+  visibility: visible !important;
   box-shadow: 0 0 40px rgba(0, 0, 0, 0.4);
   max-height: 400px;
+  width: auto;
+  height: auto;
   object-fit: contain;
 }
 
@@ -160,6 +179,13 @@ header#masthead {
   margin: 20px auto;
   max-height: 400px;
   object-fit: contain;
+}
+
+/* Magazinely featured slot is a body-level sibling of #page with
+   img.wp-post-image. Do not use a descendant .post-thumbnail selector —
+   that must never match .poster-hero. */
+body.single-movie > .post-thumbnail:has(> img.wp-post-image) {
+  display: none !important;
 }
 
 /* ============================================================
@@ -384,6 +410,11 @@ header#masthead {
 .single h1.entry-title {
   margin-top: 20px;
   text-align: center !important;
+}
+
+.single-movie .entry-header,
+.single-movie h1.entry-title {
+  display: none !important;
 }
 
 .single-movie .entry-content,
@@ -674,6 +705,19 @@ button.frm_submit.button:active {
   display: none !important;
 }
 
+body.single-movie .abh-library-actions {
+  display: block;
+  float: none !important;
+  width: 100%;
+  margin: 0 0 14px;
+  text-align: center;
+}
+
+body.single-movie .abh-library-actions a.frm_submit.button,
+body.single-movie .abh-library-actions button.frm_submit.button {
+  border-radius: 999px !important;
+}
+
 .frm_pro_max_limit_desc {
   margin-top: 4px;
   font-size: 0.75rem;
@@ -709,24 +753,79 @@ button.frm_submit.button:disabled {
 }
 
 .abh-confirm-card {
+  position: relative;
   width: 100%;
-  max-width: 440px;
+  max-width: 400px;
   background: #fff;
   border-radius: 16px;
-  padding: 28px 26px 24px;
+  padding: 32px 28px 24px;
   box-shadow: 0 18px 50px rgba(0, 0, 0, 0.28);
+  float: none !important;
 }
 
-.abh-confirm-card h2 {
-  margin: 0 0 12px;
+.abh-login-card {
+  text-align: center;
+}
+
+.abh-confirm-card h2,
+.abh-confirm-card .abh-login-title {
+  float: none !important;
+  display: block;
+  width: auto !important;
+  max-width: none !important;
+  margin: 0 0 10px;
+  padding: 0 24px 0 0;
   font-size: 1.35rem;
+  font-weight: 700;
+  line-height: 1.25;
   color: #2A4657;
 }
 
 .abh-confirm-card p {
-  margin: 0 0 22px;
+  float: none !important;
+  margin: 0 0 18px;
   line-height: 1.5;
   color: #304657;
+}
+
+.abh-confirm-card .abh-login-copy {
+  margin-bottom: 22px;
+}
+
+.abh-confirm-close {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border: 0 !important;
+  border-radius: 50%;
+  background: transparent !important;
+  box-shadow: none !important;
+  color: #6b7c86 !important;
+  font-size: 28px;
+  font-weight: 400;
+  line-height: 1;
+  cursor: pointer;
+  appearance: none;
+  -webkit-appearance: none;
+  outline: none !important;
+}
+
+.abh-confirm-close:hover,
+.abh-confirm-close:focus,
+.abh-confirm-close:focus-visible,
+.abh-confirm-close:active {
+  background: transparent !important;
+  box-shadow: none !important;
+  color: #2A4657 !important;
+  outline: none !important;
+}
+
+.abh-confirm-close:focus-visible {
+  outline: 2px solid #2A4657 !important;
+  outline-offset: 2px;
 }
 
 .abh-confirm-actions {
@@ -734,6 +833,7 @@ button.frm_submit.button:disabled {
   align-items: center;
   justify-content: flex-end;
   gap: 16px;
+  flex-wrap: wrap;
 }
 
 .abh-confirm-cancel {
@@ -750,6 +850,145 @@ button.frm_submit.button:disabled {
 .abh-confirm-cancel:focus {
   color: #2A4657;
   text-decoration: underline;
+}
+
+.abh-login-social {
+  margin: 0 0 14px;
+}
+
+.abh-login-social .oneall_social_login,
+.abh-login-social .nsl-container,
+.abh-login-social .nsl-container-buttons {
+  margin: 0 auto;
+  width: 100% !important;
+  max-width: 100% !important;
+}
+
+.abh-login-social .nsl-container .nsl-button,
+.abh-login-social .nsl-container a {
+  display: flex !important;
+  justify-content: center;
+  width: 100% !important;
+  max-width: 100% !important;
+  box-sizing: border-box;
+}
+
+.abh-login-divider {
+  margin: 0 0 14px;
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: #6b7c86;
+}
+
+.abh-login-links {
+  display: flex;
+  justify-content: center;
+  gap: 22px;
+  margin: 0 !important;
+}
+
+.abh-login-links a {
+  color: #2A4657;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.abh-login-links a:hover,
+.abh-login-links a:focus {
+  color: #D48B1F;
+  text-decoration: underline;
+}
+
+.page-id-2112 .entry-header,
+.page-id-2112 h1.entry-title {
+  display: none !important;
+}
+
+.abh-register {
+  max-width: 420px;
+  margin: 36px auto 64px;
+  padding: 32px 28px 28px;
+  background: #fff;
+  border-radius: 16px;
+  box-shadow: 0 18px 50px rgba(0, 0, 0, 0.12);
+  text-align: center;
+  float: none !important;
+}
+
+.abh-register .abh-login-title,
+.abh-register .abh-login-copy,
+.abh-register .abh-login-divider,
+.abh-register .abh-login-links {
+  float: none !important;
+}
+
+.abh-register-form {
+  text-align: left;
+}
+
+.abh-register-form p {
+  float: none !important;
+  margin: 0 0 14px;
+}
+
+.abh-register-form label {
+  display: block;
+  margin: 0 0 6px;
+  font-weight: 600;
+  color: #2A4657;
+}
+
+.abh-register-form input[type="text"],
+.abh-register-form input[type="email"],
+.abh-register-form input[type="password"] {
+  width: 100%;
+  box-sizing: border-box;
+  height: 44px;
+  padding: 8px 12px;
+  border: 1px solid #c5d0d6;
+  border-radius: 8px;
+}
+
+.abh-register-form input:focus {
+  outline: 2px solid #2A4657;
+  outline-offset: 1px;
+}
+
+.abh-register-submit {
+  margin: 18px 0 8px !important;
+  text-align: center;
+}
+
+.abh-register-submit .frm_submit.button {
+  width: 100%;
+}
+
+.abh-register-errors {
+  list-style: none;
+  margin: 0 0 16px;
+  padding: 10px 12px;
+  background: #fdecea;
+  color: #8a1f11;
+  border-radius: 8px;
+  text-align: left;
+}
+
+.abh-register-errors li {
+  margin: 0;
+}
+
+.abh-register .abh-hp {
+  position: absolute;
+  left: -9999px;
+  height: 0;
+  overflow: hidden;
+}
+
+.abh-register-note {
+  text-align: center;
+  margin: 40px 0;
 }
 
 /* ============================================================
@@ -842,39 +1081,52 @@ body.admin-bar .saved-movie-poster {
   overflow: hidden;
 }
 
+.movie-page-tmdb .abh-justwatch {
+  margin: 14px 0 0;
+  padding: 12px 0 0;
+  background: transparent;
+  border-radius: 0;
+  border: 0;
+  border-top: 1px solid rgba(0, 0, 0, 0.08);
+}
+
 .abh-justwatch-title,
 .abh-justwatch h2 {
   display: block !important;
   float: none !important;
   clear: both !important;
   width: 100% !important;
-  margin: 0 0 14px;
-  font-size: 1.1rem;
+  margin: 0 0 8px;
+  font-size: 1rem;
   font-weight: 700;
   color: #2A4657;
 }
 
 .abh-watch-group {
-  display: block !important;
+  display: grid !important;
+  grid-template-columns: 4.75rem minmax(0, 1fr);
+  column-gap: 8px;
+  align-items: start;
   float: none !important;
   width: 100% !important;
   overflow: hidden;
 }
 
 .abh-watch-group + .abh-watch-group {
-  margin-top: 14px;
+  margin-top: 7px;
 }
 
 .abh-watch-label,
 .abh-watch-group h3 {
   display: block !important;
   float: none !important;
-  clear: both !important;
-  width: 100% !important;
-  margin: 0 0 8px;
-  font-size: 0.8rem;
+  clear: none !important;
+  width: auto !important;
+  margin: 8px 0 0;
+  font-size: 0.68rem;
   font-weight: 700;
   letter-spacing: 0.04em;
+  line-height: 1.25;
   text-transform: uppercase;
   color: #6b7c86;
 }
@@ -885,7 +1137,7 @@ body.admin-bar .saved-movie-poster {
   flex-wrap: wrap !important;
   justify-content: flex-start !important;
   align-items: flex-start !important;
-  gap: 10px;
+  gap: 6px 8px;
   float: none !important;
   width: 100% !important;
   max-width: 100%;
@@ -908,25 +1160,25 @@ body.admin-bar .saved-movie-poster {
   display: flex !important;
   flex-direction: column;
   align-items: center;
-  gap: 6px;
+  gap: 3px;
   float: none !important;
-  width: 72px;
+  width: 52px;
   margin: 0 !important;
   text-decoration: none;
   color: #2A4657;
-  font-size: 11px;
+  font-size: 10px;
   font-weight: 600;
-  line-height: 1.2;
+  line-height: 1.15;
   text-align: center;
 }
 
 .abh-watch-providers img {
   float: none !important;
   display: block;
-  width: 46px;
-  height: 46px;
+  width: 36px;
+  height: 36px;
   margin: 0 !important;
-  border-radius: 10px;
+  border-radius: 8px;
   background: #f3f5f6;
   object-fit: cover;
 }
@@ -938,8 +1190,8 @@ body.admin-bar .saved-movie-poster {
 }
 
 .abh-justwatch-more {
-  margin: 12px 0 0;
-  font-size: 0.85rem;
+  margin: 8px 0 0;
+  font-size: 0.75rem;
   font-weight: 600;
 }
 
@@ -1060,18 +1312,283 @@ body.admin-bar .saved-movie-poster {
   font-weight: 400;
 }
 
+/* Movie singles: hide the Magazinely widget sidebar so FB/TMDB
+   columns have room. Library and blog templates are unchanged. */
+body.single-movie #secondary,
+body.single-movie aside.widget-area,
+body.single-movie #primary ~ #secondary {
+  display: none !important;
+}
+
+body.single-movie #primary,
+body.single-movie #primary.large-8,
+body.single-movie #primary.medium-8,
+body.single-movie #primary.content-area,
+body.single-movie .content-area {
+  width: 100% !important;
+  max-width: 100% !important;
+  flex: 0 0 100% !important;
+  flex-basis: 100% !important;
+  float: none !important;
+}
+
 .movie-page-layout {
   display: flex;
   flex-direction: column;
   align-items: stretch;
-  max-width: 720px;
-  margin: 8px auto 32px;
+  max-width: 1080px;
+  margin: 0 auto 24px;
   text-align: left;
+  float: none !important;
+  width: 100%;
+}
+
+.movie-page-layout h1,
+.movie-page-layout h2,
+.movie-page-title,
+.movie-page-about {
+  float: none !important;
+  display: block !important;
+  clear: none !important;
+  width: 100% !important;
 }
 
 .movie-page-layout .abh-avg-rating {
-  margin: 10px 0 14px;
+  margin: 6px 0 10px;
   width: 100%;
+}
+
+.movie-page-columns {
+  display: grid !important;
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.85fr);
+  gap: 24px 32px;
+  align-items: start;
+  width: 100%;
+  float: none !important;
+}
+
+.movie-page-columns--fb-only,
+.movie-page-columns--tmdb-only {
+  grid-template-columns: 1fr !important;
+  max-width: none;
+}
+
+.movie-page-tmdb--solo {
+  float: none !important;
+  clear: both;
+  width: 100% !important;
+  max-width: 100%;
+}
+
+.movie-page-fb,
+.movie-page-tmdb {
+  min-width: 0;
+  float: none !important;
+  width: auto !important;
+  max-width: 100%;
+  display: block !important;
+  overflow: hidden;
+}
+
+body.single-movie .comments-area {
+  clear: both;
+  float: none !important;
+  width: 100%;
+}
+
+body.single-movie .header-promo-area,
+body.single-movie .header-promo-sample {
+  display: none !important;
+}
+
+body.single-movie #wpdcom {
+  margin-top: 8px;
+}
+
+body.single-movie #wpdcom .wpd-form-head {
+  padding: 4px 0 8px;
+  background: transparent;
+  border: 0;
+}
+
+body.single-movie #wpdcom .wpd-sbs-toggle,
+body.single-movie #wpdcom .wpd-sbs-title {
+  font-size: 11px;
+  font-weight: 500;
+  color: #9aa7af;
+}
+
+body.single-movie #wpdcom .wpd-sbs-toggle i {
+  font-size: 11px;
+  opacity: 0.55;
+}
+
+body.single-movie #wpdcom .wpd-auth,
+body.single-movie #wpdcom .wpd-login {
+  font-size: 11px;
+  color: #9aa7af;
+}
+
+body.single-movie #wpdcom .ql-editor.ql-blank::before {
+  color: #b0bac0 !important;
+  font-style: italic;
+  font-size: 0.85rem !important;
+  opacity: 0.7;
+}
+
+body.single-movie #wpdcom .wpd-form-foot,
+body.single-movie #wpdcom .ql-toolbar,
+body.single-movie #wpdcom .wpd-editor-toolbar,
+body.single-movie #wpdcom .wpdiscuz-button-actions {
+  opacity: 0.28;
+}
+
+body.single-movie #wpdcom .wpd-form-wrap:focus-within .wpd-form-foot,
+body.single-movie #wpdcom .wpd-form-wrap:focus-within .ql-toolbar,
+body.single-movie #wpdcom .wpd-form-wrap:focus-within .wpd-editor-toolbar,
+body.single-movie #wpdcom .wpd-form-wrap:focus-within .wpdiscuz-button-actions,
+body.single-movie #wpdcom .wpd-form-foot:hover,
+body.single-movie #wpdcom .ql-toolbar:hover,
+body.single-movie #wpdcom .wpd-editor-toolbar:hover,
+body.single-movie #wpdcom .wpdiscuz-button-actions:hover {
+  opacity: 1;
+}
+
+body.single-movie #wpdcom .wpd-thread-head,
+body.single-movie #wpdcom .wpd-thread-info {
+  font-size: 0.95rem;
+  color: #6b7c86;
+}
+
+.movie-editorial,
+.single-movie .movie-editorial {
+  margin: 0 0 16px;
+  font-size: 1.12rem;
+  line-height: 1.72;
+  color: #1f2d36;
+}
+
+.movie-editorial p,
+.single-movie .movie-editorial p,
+.single-movie .entry-content .movie-editorial p {
+  float: none !important;
+  margin: 0 0 1em;
+  color: #1f2d36;
+}
+
+.movie-editorial p:last-child {
+  margin-bottom: 0;
+}
+
+.movie-editorial-images {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  margin: 4px 0 0;
+}
+
+.movie-page-fb .movie-editorial,
+.single-movie .movie-page-fb .movie-editorial {
+  margin-bottom: 16px;
+}
+
+.movie-page-fb .movie-editorial-images {
+  margin-bottom: 0;
+}
+
+.movie-page-fb .movie-editorial-thumb:nth-child(n+5),
+.movie-editorial-images .movie-editorial-thumb[hidden] {
+  display: none !important;
+}
+
+.movie-editorial-thumb {
+  display: block;
+  aspect-ratio: 1 / 1;
+  overflow: hidden;
+  border-radius: 10px;
+  background: #1f3442;
+  line-height: 0;
+}
+
+.movie-editorial-images img,
+.movie-editorial-image {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  border-radius: 0;
+}
+
+.abh-lightbox {
+  position: fixed;
+  inset: 0;
+  z-index: 100001;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 48px 56px;
+  background: rgba(15, 24, 31, 0.88);
+}
+
+.abh-lightbox[hidden] {
+  display: none !important;
+}
+
+.abh-lightbox-img {
+  max-width: min(1100px, 100%);
+  max-height: calc(100vh - 80px);
+  width: auto;
+  height: auto;
+  object-fit: contain;
+  border-radius: 8px;
+}
+
+.abh-lightbox-close,
+.abh-lightbox-prev,
+.abh-lightbox-next {
+  position: absolute;
+  border: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  color: #fff !important;
+  cursor: pointer;
+  appearance: none;
+  -webkit-appearance: none;
+  outline: none !important;
+  line-height: 1;
+}
+
+.abh-lightbox-close {
+  top: 12px;
+  right: 16px;
+  width: 44px;
+  height: 44px;
+  font-size: 32px;
+}
+
+.abh-lightbox-prev,
+.abh-lightbox-next {
+  top: 50%;
+  transform: translateY(-50%);
+  width: 48px;
+  height: 48px;
+  font-size: 42px;
+}
+
+.abh-lightbox-prev { left: 8px; }
+.abh-lightbox-next { right: 8px; }
+
+.movie-synopsis-label {
+  display: none;
+}
+
+.movie-page-about {
+  margin: 0 0 10px;
+  font-size: 1.25rem;
+  line-height: 1.25;
+  font-weight: 700;
+  color: #2A4657;
+  letter-spacing: -0.02em;
 }
 
 .movie-page-title {
@@ -1086,31 +1603,71 @@ body.admin-bar .saved-movie-poster {
   letter-spacing: -0.02em;
 }
 
-.movie-page-tagline {
-  margin: 0 0 16px;
-  font-size: 1.05rem;
+.movie-page-tagline,
+.single-movie .movie-page-tagline {
+  margin: 0 0 12px;
+  font-size: 1.12rem;
   font-style: italic;
-  color: #6b7c86;
+  color: #4a5d68;
 }
 
-.movie-overview p {
-  margin: 0;
-  font-size: 1.05rem;
+.movie-overview p,
+.movie-page-tmdb .movie-overview p {
+  margin: 0 0 12px;
+  font-size: 1.12rem;
   line-height: 1.65;
   color: #304657;
 }
 
 .movie-page-credits {
-  margin: 28px 0 0;
+  margin: 14px 0 0;
   display: grid;
-  gap: 12px;
+  gap: 10px;
+}
+
+.movie-page-credits--more {
+  margin-top: 10px;
+}
+
+.movie-credits-more {
+  margin: 10px 0 0;
+}
+
+.movie-credits-more summary {
+  cursor: pointer;
+  display: inline-block;
+  font-size: 0.88rem;
+  font-weight: 600;
+  color: #6b7c86;
+  list-style: none;
+}
+
+.movie-credits-more summary::-webkit-details-marker {
+  display: none;
+}
+
+.movie-credits-more summary:hover,
+.movie-credits-more summary:focus {
+  color: #D48B1F;
+}
+
+.movie-page-tmdb .movie-page-credits dd {
+  font-size: 1.05rem;
 }
 
 .movie-page-credits > div {
-  display: grid;
-  grid-template-columns: 110px 1fr;
+  display: grid !important;
+  grid-template-columns: 110px minmax(0, 1fr);
   gap: 8px 16px;
   align-items: start;
+  float: none !important;
+  width: 100%;
+}
+
+.movie-page-credits dt,
+.movie-page-credits dd {
+  float: none !important;
+  width: auto !important;
 }
 
 .movie-page-credits dt {
@@ -1660,6 +2217,42 @@ body.logged-in.page-id-9240 .controls-bar .left-controls {
   box-shadow: 0 14px 34px rgba(0, 0, 0, 0.18);
 }
 
+/* Home movie cards: Magazinely only prints entry-title for post_type=post.
+   Titles/dates are injected into .entry-content; crop portrait posters to match posts.
+   Keep this off .single-movie so the poster-hero and hidden entry-title stay intact. */
+.blog main article.type-movie > a img.wp-post-image {
+  width: 100%;
+  height: 210px;
+  object-fit: cover;
+  object-position: center 20%;
+  display: block;
+}
+
+.blog main article.type-movie .entry-header:empty {
+  display: none;
+}
+
+.blog main article.type-movie .entry-content h2.entry-title {
+  font-size: 19px;
+  line-height: 150%;
+  margin: 0;
+  float: none;
+  display: block;
+  width: 100%;
+  font-weight: 900;
+  color: #000;
+}
+
+.blog main article.type-movie .entry-content .entry-meta,
+.blog main article.type-movie .entry-content .entry-meta * {
+  color: #b99266;
+  font-size: 14px;
+  font-family: "Lato", helvetica, "helvetica neue", arial, sans-serif;
+  font-style: normal;
+  font-weight: bold;
+  margin-bottom: 10px;
+}
+
 /* ============================================================
    MOVIE GRID + TILE
 ============================================================ */
@@ -1860,6 +2453,10 @@ body.library-entry .frm-grid-view .frm12 {
     border-radius: 999px !important;
   }
 
+  .movie-page-title {
+    font-size: 1.55rem;
+  }
+
   .nav-movie-search .frm_submit.frm_flex {
     width: auto !important;
     margin: 0 !important;
@@ -1962,6 +2559,14 @@ body.library-entry .frm-grid-view .frm12 {
   .watch-filter-opt {
     flex: 1 1 0;
     padding: 0 8px;
+  }
+
+  .movie-page-columns,
+  .movie-page-columns--fb-only,
+  .movie-page-columns--tmdb-only {
+    grid-template-columns: 1fr;
+    gap: 24px;
+    max-width: none;
   }
 }
 

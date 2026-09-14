@@ -38,9 +38,13 @@ function abh_library_entry_ids_for_path( $path ) {
 
 if ( ! function_exists( 'abh_library_actions_markup' ) ) {
 function abh_library_actions_markup() {
+	if ( ! is_user_logged_in() ) {
+		$add = '<button type="button" class="frm_submit button abh-library-login">Add to Library</button>';
+		return '<div class="abh-library-actions is-ready"><span class="abh-library-add-wrap">' . $add . "</span></div>";
+	}
 	$add    = do_shortcode( '[frmmodal-content class="frm_submit button" label="Add to Library"][formidable id=' . abh_frm_form_id( "saved-movies-form" ) . '][/frmmodal-content]' );
 	$button = '<button type="button" class="frm_submit button abh-remove-library">Remove from Library</button>';
-	return '<div class="abh-library-actions" style="text-align: center;"><span class="abh-library-add-wrap">' . $add . '</span><span class="abh-library-remove-wrap" hidden>' . $button . "</span></div>";
+	return '<div class="abh-library-actions"><span class="abh-library-add-wrap">' . $add . '</span><span class="abh-library-remove-wrap" hidden>' . $button . "</span></div>";
 }
 }
 
@@ -97,7 +101,7 @@ add_filter( "the_content", function ( $content ) {
 		return str_replace( $m[0], $m[0] . '<div class="movie-form-spacer"></div>' . $actions, $content );
 	}
 	return $content;
-}, 16 );
+}, 20 );
 
 add_action( "wp_footer", function () {
 	if ( ! is_user_logged_in() ) {
@@ -254,6 +258,97 @@ document.addEventListener("DOMContentLoaded", function () {
     } else if (window.confirm("This permanently deletes your notes, rating, and watched status for this movie. Remove it anyway?")) {
       runRemove(btn);
     }
+  });
+});
+</script>
+	<?php
+}, 99 );
+
+add_filter( "registration_redirect", function ( $redirect ) {
+	if ( empty( $_REQUEST["redirect_to"] ) ) {
+		return $redirect;
+	}
+	return wp_validate_redirect( wp_unslash( $_REQUEST["redirect_to"] ), $redirect );
+} );
+
+add_action( "register_form", function () {
+	if ( empty( $_REQUEST["redirect_to"] ) ) {
+		return;
+	}
+	echo '<input type="hidden" name="redirect_to" value="' . esc_attr( wp_unslash( $_REQUEST["redirect_to"] ) ) . '" />';
+} );
+
+add_action( "wp_footer", function () {
+	if ( is_user_logged_in() || is_admin() ) {
+		return;
+	}
+	$here = home_url( "/" );
+	if ( ! empty( $_SERVER["REQUEST_URI"] ) ) {
+		$here = home_url( wp_unslash( $_SERVER["REQUEST_URI"] ) );
+	}
+	$login    = wp_login_url( $here );
+	$register = get_permalink( 2112 );
+	$register = $register ? add_query_arg( "redirect_to", rawurlencode( $here ), $register ) : add_query_arg( "redirect_to", rawurlencode( $here ), wp_registration_url() );
+	$facebook = shortcode_exists( "nextend_social_login" ) ? do_shortcode( "[nextend_social_login]" ) : "";
+	$title    = "Add to your library";
+	$copy     = "Create a free account to save movies with notes, ratings, and where you watched them.";
+	if ( is_singular( "movie" ) && function_exists( "abh_movie_cf" ) ) {
+		$name = abh_movie_cf( "movie_name" );
+		if ( $name !== "" ) {
+			$copy = sprintf( "Save %s to your library with notes, ratings, and where you watched it.", $name );
+		}
+	}
+	?>
+<div id="abh-login-prompt" class="abh-confirm" hidden>
+  <div class="abh-confirm-card abh-login-card" role="dialog" aria-modal="true" aria-labelledby="abh-login-title">
+    <button type="button" class="abh-confirm-close" aria-label="Close">&times;</button>
+    <p class="abh-login-title" id="abh-login-title"><?php echo esc_html( $title ); ?></p>
+    <p class="abh-login-copy"><?php echo esc_html( $copy ); ?></p>
+    <?php if ( $facebook !== "" ) : ?>
+    <div class="abh-login-social"><?php echo $facebook; ?></div>
+    <p class="abh-login-divider">or</p>
+    <?php endif; ?>
+    <p class="abh-login-links">
+      <a href="<?php echo esc_url( $login ); ?>">Sign in with email</a>
+      <a href="<?php echo esc_url( $register ); ?>">Create account</a>
+    </p>
+  </div>
+</div>
+<script>
+document.addEventListener("DOMContentLoaded", function () {
+  var prompt = document.getElementById("abh-login-prompt");
+  if (!prompt) return;
+  function closePrompt() {
+    prompt.hidden = true;
+    document.body.style.overflow = "";
+  }
+  function openPrompt(e) {
+    if (e) e.preventDefault();
+    prompt.hidden = false;
+    document.body.style.overflow = "hidden";
+  }
+  function isLibraryGate(el) {
+    if (!el || !el.closest) return false;
+    if (el.closest(".abh-library-login")) return true;
+    if (el.closest("form.library-search")) return true;
+    if (el.id === "library-search") return true;
+    return false;
+  }
+  document.addEventListener("click", function (e) {
+    if (isLibraryGate(e.target)) {
+      openPrompt(e);
+      return;
+    }
+    if (e.target === prompt || e.target.closest("#abh-login-prompt .abh-confirm-close")) {
+      e.preventDefault();
+      closePrompt();
+    }
+  });
+  document.addEventListener("submit", function (e) {
+    if (isLibraryGate(e.target)) openPrompt(e);
+  });
+  document.addEventListener("keydown", function (e) {
+    if (e.key === "Escape" && !prompt.hidden) closePrompt();
   });
 });
 </script>

@@ -51,3 +51,39 @@ add_filter('frm_post_taxonomy', function($post, $entry, $form) {
 
     return $post;
 }, 10, 3);
+
+add_filter(
+	"frm_new_post",
+	function ( $post ) {
+		if ( ( $post["post_type"] ?? "" ) !== "movie" ) {
+			return $post;
+		}
+		if ( empty( $post["post_author"] ) ) {
+			$post["post_author"] = 4;
+		}
+		$post["comment_status"] = "open";
+		return $post;
+	},
+	10,
+	1
+);
+
+add_filter(
+	"frm_skip_form_action",
+	function ( $skip, $args ) {
+		if ( ! empty( $skip ) ) {
+			return $skip;
+		}
+		$action = isset( $args["action"] ) ? $args["action"] : null;
+		$form   = isset( $args["form"] ) ? $args["form"] : null;
+		if ( ! $action || ! $form ) {
+			return $skip;
+		}
+		if ( (int) $form->id === abh_frm_form_id( "movie-details" ) && $action->post_excerpt === "email" ) {
+			return true;
+		}
+		return $skip;
+	},
+	10,
+	2
+);

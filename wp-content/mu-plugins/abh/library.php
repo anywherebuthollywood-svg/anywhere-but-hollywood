@@ -328,7 +328,7 @@ add_filter( "the_content", function ( $content ) {
 	}
 	if ( abh_library_is_entry() ) {
 		$back = '<a class="library-back" href="' . esc_url( abh_library_back_url() ) . '">My Library</a>';
-		return $back . $content . abh_library_justwatch_section();
+		return $back . $content;
 	}
 	$q        = abh_library_search_query();
 	$back     = "";
