@@ -1,10 +1,2 @@
-# This repo tracks custom ABH code only, not the full WordPress site.
-/*
-!/.gitignore
-!/README.md
-!/wp-content/
-/wp-content/*
-!/wp-content/mu-plugins/
-/wp-content/mu-plugins/*
-!/wp-content/mu-plugins/abh-site.php
-!/wp-content/mu-plugins/abh/
+# Keep ignore rules in .git/info/exclude.
+# DevKinsta push treats .gitignore as an rsync filter; a /* rule wipes staging.
