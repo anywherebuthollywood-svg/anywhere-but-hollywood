@@ -18,23 +18,72 @@ function abh_tmdb_get_json( $path, $args = array() ) {
 	return is_array( $data ) ? $data : null;
 }
 
+function abh_tmdb_normalize_title( $title ) {
+	if ( function_exists( 'abh_normalize_movie_title' ) ) {
+		return abh_normalize_movie_title( $title );
+	}
+	return strtolower( (string) $title );
+}
+
+function abh_tmdb_row_matches_title( $row, $title ) {
+	$want = abh_tmdb_normalize_title( $title );
+	if ( $want === '' || ! is_array( $row ) ) {
+		return false;
+	}
+	$cands = array(
+		isset( $row['title'] ) ? $row['title'] : '',
+		isset( $row['original_title'] ) ? $row['original_title'] : '',
+	);
+	foreach ( $cands as $cand ) {
+		if ( $cand !== '' && abh_tmdb_normalize_title( $cand ) === $want ) {
+			return true;
+		}
+	}
+	return false;
+}
+
+function abh_tmdb_pick_result( $results, $title, $year ) {
+	$named = array();
+	foreach ( (array) $results as $row ) {
+		if ( abh_tmdb_row_matches_title( $row, $title ) ) {
+			$named[] = $row;
+		}
+	}
+	if ( ! $named ) {
+		return null;
+	}
+	$year = (string) $year;
+	if ( $year !== '' ) {
+		foreach ( $named as $row ) {
+			$rd = isset( $row['release_date'] ) ? substr( (string) $row['release_date'], 0, 4 ) : '';
+			if ( $rd === $year ) {
+				return $row;
+			}
+		}
+	}
+	return $named[0];
+}
+
 function abh_tmdb_search_movie( $title, $year ) {
 	$title = trim( (string) $title );
 	$year  = (string) $year;
 	if ( $title === '' ) {
 		return null;
 	}
-	$data = abh_tmdb_get_json(
-		'search/movie',
-		array(
-			'query'         => $title,
-			'year'          => $year,
-			'include_adult' => 'false',
-		)
-	);
-	$results = isset( $data['results'] ) && is_array( $data['results'] ) ? $data['results'] : array();
-	if ( $results ) {
-		return $results[0];
+	if ( $year !== '' ) {
+		$data = abh_tmdb_get_json(
+			'search/movie',
+			array(
+				'query'         => $title,
+				'year'          => $year,
+				'include_adult' => 'false',
+			)
+		);
+		$results = isset( $data['results'] ) && is_array( $data['results'] ) ? $data['results'] : array();
+		$hit     = abh_tmdb_pick_result( $results, $title, $year );
+		if ( $hit ) {
+			return $hit;
+		}
 	}
 	$data = abh_tmdb_get_json(
 		'search/movie',
@@ -44,26 +93,7 @@ function abh_tmdb_search_movie( $title, $year ) {
 		)
 	);
 	$all = isset( $data['results'] ) && is_array( $data['results'] ) ? $data['results'] : array();
-	if ( ! $all ) {
-		return null;
-	}
-	$want = function_exists( 'abh_normalize_movie_title' ) ? abh_normalize_movie_title( $title ) : strtolower( $title );
-	$named = array();
-	foreach ( $all as $row ) {
-		$got = isset( $row['title'] ) ? $row['title'] : '';
-		$norm = function_exists( 'abh_normalize_movie_title' ) ? abh_normalize_movie_title( $got ) : strtolower( $got );
-		if ( $norm === $want ) {
-			$named[] = $row;
-		}
-	}
-	$pool = $named ? $named : $all;
-	foreach ( $pool as $row ) {
-		$rd = isset( $row['release_date'] ) ? substr( (string) $row['release_date'], 0, 4 ) : '';
-		if ( $rd === $year ) {
-			return $row;
-		}
-	}
-	return $named ? $named[0] : null;
+	return abh_tmdb_pick_result( $all, $title, $year );
 }
 
 function abh_tmdb_movie_payload( $tmdb_id ) {
@@ -251,6 +281,168 @@ function abh_ensure_movie_page( $title, $year ) {
 	return (int) $post_id;
 }
 
+function abh_movie_poster_hero_html( $name, $poster ) {
+	if ( $poster === '' ) {
+		return '';
+	}
+	return '<div class="poster-hero" style="--poster-bg: url(\'' . esc_url( $poster ) . '\');"><img src="' . esc_url( $poster ) . '" alt="' . esc_attr( $name ) . '" /></div>';
+}
+
+function abh_replace_movie_path_refs( $old_slug, $new_slug ) {
+	global $wpdb;
+	$old_slug = preg_match( '/^[0-9]+$/', (string) $old_slug ) ? (string) $old_slug : '';
+	$new_slug = preg_match( '/^[0-9]+$/', (string) $new_slug ) ? (string) $new_slug : '';
+	if ( $old_slug === '' || $new_slug === '' || $old_slug === $new_slug ) {
+		return 0;
+	}
+	$olds = array(
+		'/movie/' . $old_slug,
+		'/movie/' . $old_slug . '/',
+	);
+	$n = 0;
+	foreach ( $olds as $old ) {
+		$new = preg_replace( '#/movie/' . preg_quote( $old_slug, '#' ) . '/?$#', '/movie/' . $new_slug . '/', $old );
+		$n  += (int) $wpdb->query(
+			$wpdb->prepare(
+				"UPDATE {$wpdb->prefix}frm_item_metas SET meta_value = %s WHERE meta_value = %s",
+				$new,
+				$old
+			)
+		);
+	}
+	return $n;
+}
+
+function abh_apply_tmdb_to_movie_post( $post_id, $tmdb_id, $replace_poster = true ) {
+	$post_id = (int) $post_id;
+	$tmdb_id = (string) (int) $tmdb_id;
+	$post    = get_post( $post_id );
+	if ( ! $post || $post->post_type !== 'movie' ) {
+		return new WP_Error( 'not_movie', 'Not a movie post.' );
+	}
+	$details = abh_tmdb_movie_payload( $tmdb_id );
+	if ( ! $details ) {
+		return new WP_Error( 'tmdb', 'Could not load TMDB movie ' . $tmdb_id );
+	}
+	$meta   = abh_movie_meta_from_tmdb( $details );
+	$name   = $meta['cf_movie_name'] !== '' ? $meta['cf_movie_name'] : $post->post_title;
+	$poster = $meta['cf_poster_url'];
+	$update = array(
+		'ID'         => $post_id,
+		'post_title' => $name,
+		'post_name'  => $tmdb_id,
+	);
+	$content = (string) $post->post_content;
+	if ( $poster !== '' && ( $content === '' || strpos( $content, 'poster-hero' ) !== false ) ) {
+		$update['post_content'] = abh_movie_poster_hero_html( $name, $poster );
+	}
+	$saved = wp_update_post( $update, true );
+	if ( is_wp_error( $saved ) ) {
+		return $saved;
+	}
+	foreach ( $meta as $key => $value ) {
+		update_post_meta( $post_id, $key, $value );
+	}
+	if ( $replace_poster ) {
+		delete_post_thumbnail( $post_id );
+		abh_attach_movie_poster( $post_id );
+	}
+	if ( function_exists( 'abh_frm6_sync_entry_for_movie' ) ) {
+		abh_frm6_sync_entry_for_movie( $post_id );
+	}
+	clean_post_cache( $post_id );
+	wp_cache_delete( 'abh_movie_id_' . $tmdb_id, 'abh' );
+	return $post_id;
+}
+
+function abh_merge_movie_into( $from_id, $into_id ) {
+	$from_id = (int) $from_id;
+	$into_id = (int) $into_id;
+	$from    = get_post( $from_id );
+	$into    = get_post( $into_id );
+	if ( ! $from || ! $into || $from->post_type !== 'movie' || $into->post_type !== 'movie' ) {
+		return new WP_Error( 'not_movie', 'Both posts must be movies.' );
+	}
+	$old_slug  = $from->post_name;
+	$new_slug  = $into->post_name;
+	$copy_keys = array(
+		'abh_editorial',
+		'abh_fb_post_id',
+		'abh_fb_post_url',
+		'abh_fb_post_time',
+		'abh_fb_image_ids',
+		'abh_fb_physical_notes',
+		'abh_editorial_manual',
+	);
+	foreach ( $copy_keys as $key ) {
+		if ( get_post_meta( $into_id, $key, true ) ) {
+			continue;
+		}
+		$val = get_post_meta( $from_id, $key, true );
+		if ( $val !== '' && $val !== false && $val !== null ) {
+			update_post_meta( $into_id, $key, $val );
+		}
+	}
+	$kids = get_children(
+		array(
+			'post_parent' => $from_id,
+			'post_type'   => 'abh_disc',
+			'numberposts' => -1,
+		)
+	);
+	foreach ( $kids as $kid ) {
+		wp_update_post(
+			array(
+				'ID'          => $kid->ID,
+				'post_parent' => $into_id,
+			)
+		);
+	}
+	add_post_meta( $into_id, '_wp_old_slug', $old_slug );
+	abh_replace_movie_path_refs( $old_slug, $new_slug );
+	wp_trash_post( $from_id );
+	clean_post_cache( $into_id );
+	return $into_id;
+}
+
+function abh_retarget_movie_tmdb( $old_slug, $new_tmdb ) {
+	$old_slug = (string) $old_slug;
+	$new_tmdb = (string) (int) $new_tmdb;
+	$from_id  = function_exists( 'abh_movie_post_id_from_tmdb' ) ? abh_movie_post_id_from_tmdb( $old_slug ) : 0;
+	if ( ! $from_id ) {
+		return new WP_Error( 'missing', 'No movie at /movie/' . $old_slug . '/' );
+	}
+	$into_id = function_exists( 'abh_movie_post_id_from_tmdb' ) ? abh_movie_post_id_from_tmdb( $new_tmdb ) : 0;
+	if ( $into_id && $into_id !== $from_id ) {
+		$filled = abh_apply_tmdb_to_movie_post( $into_id, $new_tmdb, true );
+		if ( is_wp_error( $filled ) ) {
+			return $filled;
+		}
+		$merged = abh_merge_movie_into( $from_id, $into_id );
+		if ( is_wp_error( $merged ) ) {
+			return $merged;
+		}
+		return array(
+			'action'  => 'merged',
+			'post_id' => $into_id,
+			'from'    => $old_slug,
+			'to'      => $new_tmdb,
+		);
+	}
+	$applied = abh_apply_tmdb_to_movie_post( $from_id, $new_tmdb, true );
+	if ( is_wp_error( $applied ) ) {
+		return $applied;
+	}
+	abh_replace_movie_path_refs( $old_slug, $new_tmdb );
+	wp_cache_delete( 'abh_movie_id_' . $old_slug, 'abh' );
+	return array(
+		'action'  => 'retargeted',
+		'post_id' => $from_id,
+		'from'    => $old_slug,
+		'to'      => $new_tmdb,
+	);
+}
+
 if ( defined( 'WP_CLI' ) && WP_CLI ) {
 	WP_CLI::add_command(
 		'abh attach-posters',
@@ -288,6 +480,24 @@ if ( defined( 'WP_CLI' ) && WP_CLI ) {
 				}
 			}
 			WP_CLI::success( 'Attached ' . $attached . ', skipped ' . $skipped . ', failed ' . $failed . '.' );
+		}
+	);
+	WP_CLI::add_command(
+		'abh retarget-tmdb',
+		function ( $args ) {
+			if ( count( $args ) < 2 || count( $args ) % 2 !== 0 ) {
+				WP_CLI::error( 'Usage: wp abh retarget-tmdb <old-slug> <tmdb-id> [<old-slug> <tmdb-id> ...]' );
+			}
+			for ( $i = 0, $n = count( $args ); $i < $n; $i += 2 ) {
+				$result = abh_retarget_movie_tmdb( $args[ $i ], $args[ $i + 1 ] );
+				if ( is_wp_error( $result ) ) {
+					WP_CLI::warning( $args[ $i ] . ' -> ' . $args[ $i + 1 ] . ': ' . $result->get_error_message() );
+					continue;
+				}
+				WP_CLI::log( $result['action'] . ' ' . $result['from'] . ' -> ' . $result['to'] . ' (post ' . $result['post_id'] . ')' );
+			}
+			wp_cache_flush();
+			WP_CLI::success( 'Done.' );
 		}
 	);
 }

@@ -1,2 +1,2 @@
-# Keep ignore rules in .git/info/exclude.
-# DevKinsta push treats .gitignore as an rsync filter; a /* rule wipes staging.
+# Do not add catch-all ignore rules in this file or in .git/info/exclude.
+# DevKinsta push uses git ignore files as an rsync filter; /* would wipe staging.

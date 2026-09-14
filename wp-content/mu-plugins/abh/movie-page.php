@@ -438,6 +438,9 @@ function abh_movie_page_body() {
 	if ( function_exists( "abh_justwatch_markup" ) ) {
 		$tmdb .= abh_justwatch_markup( abh_movie_tmdb_id(), $title );
 	}
+	if ( function_exists( "abh_disc_markup" ) ) {
+		$tmdb .= abh_disc_markup( get_the_ID() );
+	}
 
 	if ( $tmdb !== "" ) {
 		$tmdb = '<h2 class="movie-page-about">About the film</h2>' . $tmdb;

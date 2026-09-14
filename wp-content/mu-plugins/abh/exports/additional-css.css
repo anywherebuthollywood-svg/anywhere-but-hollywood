@@ -434,13 +434,57 @@ body.single-movie > .post-thumbnail:has(> img.wp-post-image) {
   color: #fff !important;
 }
 
-.menu-item-7990 {
+.menu-item-abh-account {
   margin-left: auto !important;
+  position: relative;
 }
 
-.menu-item-7990 a {
+.menu-item-abh-account > a {
   display: flex;
   align-items: center;
+}
+
+.menu-item-abh-account > .sub-menu {
+  display: none !important;
+  left: auto;
+  right: 0;
+  min-width: 13.5rem;
+  width: 13.5rem;
+  text-align: left;
+}
+
+.menu-item-abh-user {
+  pointer-events: none;
+}
+
+.abh-account-user {
+  display: block;
+  padding: 10px 16px 8px;
+  color: #b7c2c8;
+  font-size: 0.8rem;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+}
+
+.menu-item-abh-account:hover > .sub-menu,
+.menu-item-abh-account.focus > .sub-menu,
+.menu-item-abh-account:focus-within > .sub-menu {
+  display: block !important;
+  left: auto !important;
+  right: 0;
+}
+
+@media screen and (max-width: 63.9375em) {
+  .iot-menu-left-ul .menu-item-abh-account {
+    margin-left: 0 !important;
+  }
+  .iot-menu-left-ul .menu-item-abh-account > .sub-menu {
+    display: block !important;
+    position: static;
+    width: auto;
+    left: auto !important;
+  }
 }
 
 .page-template-page-fullwidth #primary,
@@ -1204,6 +1248,368 @@ body.admin-bar .saved-movie-poster {
 .abh-justwatch-more a:focus {
   color: #D48B1F;
   text-decoration: underline;
+}
+
+.abh-discs {
+  display: block !important;
+  float: none !important;
+  clear: both !important;
+  width: 100% !important;
+  margin: 14px 0 0;
+  padding: 12px 0 0;
+  border-top: 1px solid rgba(0, 0, 0, 0.08);
+}
+
+.abh-discs-title {
+  margin: 0 0 8px;
+  font-size: 1rem;
+  font-weight: 700;
+  color: #2A4657;
+}
+
+.abh-disc-fb-notes {
+  margin: 0 0 12px;
+  color: #2A4657;
+  font-size: 0.95rem;
+  line-height: 1.45;
+}
+
+.abh-disc-fb-notes p {
+  margin: 0 0 0.6em;
+}
+
+.abh-disc-fb-notes p:last-child {
+  margin-bottom: 0;
+}
+
+.abh-disc-notice--error {
+  color: #8a3b2b;
+}
+
+.abh-disc-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 0 0 12px;
+}
+
+.abh-disc-card {
+  margin: 0;
+  padding: 12px 14px;
+  background: #f7f8f9;
+  border-radius: 12px;
+}
+
+.single .site-content .entry-content .abh-disc-card .abh-disc-format,
+.page .site-content .entry-content .abh-disc-card .abh-disc-format {
+  margin: 0;
+  font-size: 1.12rem;
+  font-weight: 800;
+  letter-spacing: 0.01em;
+  line-height: 1.2;
+  color: #2A4657;
+}
+
+.single .site-content .entry-content .abh-disc-card .abh-disc-meta,
+.single .site-content .entry-content .abh-disc-card .abh-disc-edition,
+.single .site-content .entry-content .abh-disc-card .abh-disc-upc,
+.page .site-content .entry-content .abh-disc-card .abh-disc-meta,
+.page .site-content .entry-content .abh-disc-card .abh-disc-edition,
+.page .site-content .entry-content .abh-disc-card .abh-disc-upc {
+  margin: 4px 0 0;
+  color: #2A4657;
+  font-size: 1rem;
+  line-height: 1.35;
+}
+
+.single .site-content .entry-content .abh-disc-card .abh-disc-edition,
+.page .site-content .entry-content .abh-disc-card .abh-disc-edition {
+  font-weight: 700;
+}
+
+.single .site-content .entry-content .abh-disc-card .abh-disc-upc,
+.page .site-content .entry-content .abh-disc-card .abh-disc-upc {
+  font-size: 0.95rem;
+}
+
+.single .site-content .entry-content .abh-disc-card .abh-disc-notes,
+.single .site-content .entry-content .abh-disc-card .abh-disc-by,
+.page .site-content .entry-content .abh-disc-card .abh-disc-notes,
+.page .site-content .entry-content .abh-disc-card .abh-disc-by {
+  margin: 8px 0 0;
+  color: #919191;
+  font-size: 0.82rem;
+  line-height: 1.35;
+}
+
+.abh-disc-by a {
+  color: inherit;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.abh-disc-by a:hover,
+.abh-disc-by a:focus {
+  color: #D48B1F;
+}
+
+.abh-disc-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: baseline;
+  margin: 6px 0 0;
+}
+
+.abh-disc-edit {
+  margin: 0;
+}
+
+.abh-disc-edit[open] {
+  flex: 1 1 100%;
+}
+
+.abh-disc-edit summary {
+  cursor: pointer;
+  display: inline-block;
+  padding: 0;
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: #6b7c86;
+  list-style: none;
+}
+
+.abh-disc-edit summary::-webkit-details-marker {
+  display: none;
+}
+
+.abh-disc-edit summary:hover,
+.abh-disc-edit summary:focus {
+  color: #D48B1F;
+}
+
+.abh-discs:has(.abh-disc-edit[open]) .abh-disc-edit > summary {
+  display: none;
+}
+
+.abh-disc-edit .abh-disc-form {
+  margin-top: 10px;
+}
+
+.abh-disc-remove {
+  margin: 0;
+}
+
+.abh-disc-remove button {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: #6b7c86;
+  font-size: 0.8rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.abh-disc-remove button:hover,
+.abh-disc-remove button:focus {
+  color: #8a3b2b;
+}
+
+.abh-disc-add {
+  margin: 4px 0 0;
+  overflow: visible;
+}
+
+.abh-disc-add summary {
+  cursor: pointer;
+  display: inline-block;
+  font-size: 0.88rem;
+  font-weight: 600;
+  color: #6b7c86;
+  list-style: none;
+}
+
+.abh-disc-add summary::-webkit-details-marker {
+  display: none;
+}
+
+.abh-disc-add summary:hover,
+.abh-disc-add summary:focus {
+  color: #D48B1F;
+}
+
+.abh-disc-form {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px 12px;
+  margin: 12px 0 0;
+}
+
+.abh-disc-field {
+  margin: 0;
+}
+
+.abh-disc-field--wide,
+.abh-disc-label-field,
+.abh-disc-submit {
+  grid-column: 1 / -1;
+}
+
+.abh-disc-submit {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+
+.abh-disc-cancel {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: #6b7c86;
+  font-size: 0.88rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.abh-disc-cancel:hover,
+.abh-disc-cancel:focus {
+  color: #2A4657;
+}
+
+.abh-disc-field label {
+  display: block;
+  margin: 0 0 4px;
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: #2A4657;
+}
+
+.abh-disc-field label span {
+  font-weight: 500;
+  color: #6b7c86;
+}
+
+.abh-disc-field input,
+.abh-disc-field select,
+.abh-disc-field textarea {
+  width: 100%;
+  max-width: 100%;
+  box-sizing: border-box;
+  padding: 8px 10px;
+  border: 1px solid rgba(0, 0, 0, 0.14);
+  border-radius: 8px;
+  font-size: 0.95rem;
+}
+
+.abh-disc-label-combo {
+  position: relative;
+  display: block;
+}
+
+.abh-disc-label-hint {
+  display: block;
+  margin: 4px 0 0;
+  font-size: 0.72rem;
+  font-weight: 500;
+  color: #6b7c86;
+}
+
+.abh-disc-label-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 8px 0 0;
+}
+
+.abh-disc-label-chip {
+  display: inline-flex;
+  align-items: stretch;
+  overflow: hidden;
+  border: 1px solid rgba(0, 0, 0, 0.12);
+  border-radius: 999px;
+  background: #f7f8f9;
+}
+
+.abh-disc-label-tag {
+  margin: 0;
+  padding: 4px 8px 4px 10px;
+  border: 0;
+  background: transparent;
+  color: #2A4657;
+  font-size: 0.8rem;
+  line-height: 1.2;
+  cursor: pointer;
+}
+
+.abh-disc-label-chip:hover,
+.abh-disc-label-chip:focus-within {
+  border-color: #D48B1F;
+  background: rgba(212, 139, 31, 0.12);
+}
+
+.abh-disc-label-remove {
+  margin: 0;
+  padding: 4px 8px 4px 6px;
+  border: 0;
+  border-left: 1px solid rgba(0, 0, 0, 0.1);
+  background: transparent;
+  color: #6b7c86;
+  font-size: 1rem;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.abh-disc-label-remove:hover,
+.abh-disc-label-remove:focus {
+  color: #8a3b2b;
+  background: rgba(138, 59, 43, 0.08);
+}
+
+.abh-disc-label-suggest {
+  position: absolute;
+  z-index: 8;
+  left: 0;
+  right: 0;
+  top: calc(100% + 4px);
+  margin: 0;
+  padding: 4px 0;
+  max-height: 12rem;
+  overflow: auto;
+  list-style: none;
+  background: #fff;
+  border: 1px solid rgba(0, 0, 0, 0.14);
+  border-radius: 8px;
+  box-shadow: 0 8px 24px rgba(20, 36, 45, 0.12);
+}
+
+.abh-disc-label-suggest li {
+  padding: 7px 10px;
+  cursor: pointer;
+  font-size: 0.92rem;
+  color: #2A4657;
+}
+
+.abh-disc-label-suggest li:hover,
+.abh-disc-label-suggest li[aria-selected="true"] {
+  background: rgba(212, 139, 31, 0.14);
+}
+
+.abh-disc-honeypot {
+  position: absolute;
+  left: -9999px;
+  height: 0;
+  overflow: hidden;
+}
+
+.abh-discs-login {
+  margin: 8px 0 0;
+}
+
+.abh-discs-login .frm_submit.button {
+  padding: 10px 18px !important;
+  font-size: 14px !important;
 }
 
 .saved-movie-details .movie-title {
@@ -2502,6 +2908,10 @@ body.library-entry .frm-grid-view .frm12 {
   .abh-justwatch {
     padding: 16px 14px 12px;
     border-radius: 16px;
+  }
+
+  .abh-disc-form {
+    grid-template-columns: 1fr;
   }
 
   .saved-movie-details .movie-title {

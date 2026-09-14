@@ -9,6 +9,7 @@ if ( ! defined( "ABSPATH" ) ) {
 }
 
 require_once __DIR__ . "/abh/updates.php";
+require_once __DIR__ . "/abh/domain.php";
 require_once __DIR__ . "/abh/admin-access.php";
 require_once __DIR__ . "/abh/login-url.php";
 require_once __DIR__ . "/abh/register.php";
@@ -16,8 +17,11 @@ require_once __DIR__ . "/abh/fields.php";
 require_once __DIR__ . "/abh/movie-create.php";
 require_once __DIR__ . "/abh/library.php";
 require_once __DIR__ . "/abh/library-actions.php";
+require_once __DIR__ . "/abh/nav.php";
 require_once __DIR__ . "/abh/movie-page.php";
 require_once __DIR__ . "/abh/justwatch.php";
+require_once __DIR__ . "/abh/discs.php";
+require_once __DIR__ . "/abh/disc-import.php";
 require_once __DIR__ . "/abh/movie-ensure.php";
 require_once __DIR__ . "/abh/formidable-backfill.php";
 require_once __DIR__ . "/abh/editorial.php";

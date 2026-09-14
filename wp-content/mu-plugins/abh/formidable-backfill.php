@@ -163,6 +163,85 @@ function abh_frm6_insert_entry_for_movie( $post, $form_id, $field_ids ) {
 	return $item_id;
 }
 
+function abh_frm6_sync_entry_for_movie( $post_id ) {
+	global $wpdb;
+	$post_id = (int) $post_id;
+	$post    = get_post( $post_id );
+	if ( ! $post || $post->post_type !== 'movie' ) {
+		return 0;
+	}
+	$form_id = function_exists( 'abh_frm_form_id' ) ? (int) abh_frm_form_id( 'movie-details' ) : 6;
+	$item_id = (int) $wpdb->get_var(
+		$wpdb->prepare(
+			"SELECT id FROM {$wpdb->prefix}frm_items WHERE form_id = %d AND post_id = %d LIMIT 1",
+			$form_id,
+			$post_id
+		)
+	);
+	if ( $item_id < 1 ) {
+		return 0;
+	}
+	$name = get_post_meta( $post_id, 'cf_movie_name', true );
+	if ( ! is_string( $name ) || $name === '' ) {
+		$name = $post->post_title;
+	}
+	$wpdb->update(
+		$wpdb->prefix . 'frm_items',
+		array(
+			'name'       => $name,
+			'updated_at' => current_time( 'mysql' ),
+		),
+		array( 'id' => $item_id ),
+		array( '%s', '%s' ),
+		array( '%d' )
+	);
+	foreach ( abh_frm6_backfill_field_map() as $key => $source ) {
+		$fid = abh_frm6_backfill_field_id( $key );
+		if ( $fid < 1 ) {
+			continue;
+		}
+		$value = abh_frm6_backfill_field_value( $post, $source );
+		$have  = $wpdb->get_var(
+			$wpdb->prepare(
+				"SELECT id FROM {$wpdb->prefix}frm_item_metas WHERE item_id = %d AND field_id = %d LIMIT 1",
+				$item_id,
+				$fid
+			)
+		);
+		if ( $value === '' ) {
+			if ( $have ) {
+				$wpdb->delete(
+					$wpdb->prefix . 'frm_item_metas',
+					array( 'id' => (int) $have ),
+					array( '%d' )
+				);
+			}
+			continue;
+		}
+		if ( $have ) {
+			$wpdb->update(
+				$wpdb->prefix . 'frm_item_metas',
+				array( 'meta_value' => $value ),
+				array( 'id' => (int) $have ),
+				array( '%s' ),
+				array( '%d' )
+			);
+		} else {
+			$wpdb->insert(
+				$wpdb->prefix . 'frm_item_metas',
+				array(
+					'meta_value' => $value,
+					'field_id'   => $fid,
+					'item_id'    => $item_id,
+					'created_at' => current_time( 'mysql' ),
+				),
+				array( '%s', '%d', '%d', '%s' )
+			);
+		}
+	}
+	return $item_id;
+}
+
 if ( defined( 'WP_CLI' ) && WP_CLI ) {
 	WP_CLI::add_command(
 		'abh backfill-frm-entries',

@@ -322,14 +322,22 @@ document.addEventListener("DOMContentLoaded", function () {
     prompt.hidden = true;
     document.body.style.overflow = "";
   }
+  var titleEl = document.getElementById("abh-login-title");
+  var copyEl = prompt.querySelector(".abh-login-copy");
+  var origTitle = titleEl ? titleEl.textContent : "";
+  var origCopy = copyEl ? copyEl.textContent : "";
   function openPrompt(e) {
     if (e) e.preventDefault();
+    var gate = e && e.target && e.target.closest ? e.target.closest(".abh-login-gate") : null;
+    if (titleEl) titleEl.textContent = (gate && gate.getAttribute("data-login-title")) || origTitle;
+    if (copyEl) copyEl.textContent = (gate && gate.getAttribute("data-login-copy")) || origCopy;
     prompt.hidden = false;
     document.body.style.overflow = "hidden";
   }
   function isLibraryGate(el) {
     if (!el || !el.closest) return false;
     if (el.closest(".abh-library-login")) return true;
+    if (el.closest(".abh-login-gate")) return true;
     if (el.closest("form.library-search")) return true;
     if (el.id === "library-search") return true;
     return false;

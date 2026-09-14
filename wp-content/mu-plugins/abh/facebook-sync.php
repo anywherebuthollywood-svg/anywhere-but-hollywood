@@ -264,7 +264,7 @@ function abh_fb_graph_get( $url ) {
 }
 
 function abh_fb_posts_fields() {
-	return 'id,message,created_time,permalink_url,full_picture,attachments{media,type,subattachments{media,type}}';
+	return 'id,message,created_time,permalink_url,full_picture,attachments{media,type,subattachments{media,type}},comments.order(chronological).limit(8){message,from{id,name},created_time}';
 }
 
 function abh_fb_fetch_page_posts( $limit = 25 ) {
@@ -439,12 +439,18 @@ function abh_fb_apply_post_to_movie( $fb_post ) {
 	$fb_id  = isset( $fb_post['id'] ) ? (string) $fb_post['id'] : '';
 	$manual = get_post_meta( $movie_id, 'abh_editorial_manual', true );
 	if ( $manual === '1' ) {
+		if ( function_exists( 'abh_fb_apply_physical_comment' ) ) {
+			abh_fb_apply_physical_comment( $movie_id, $fb_post );
+		}
 		return array( 'status' => 'skip', 'reason' => 'manual writeup', 'movie_id' => $movie_id );
 	}
 	$have_time = get_post_meta( $movie_id, 'abh_fb_post_time', true );
 	$new_time  = ! empty( $fb_post['created_time'] ) ? strtotime( (string) $fb_post['created_time'] ) : 0;
 	$old_time  = $have_time ? strtotime( (string) $have_time ) : 0;
 	if ( $old_time && $new_time && $old_time > $new_time && get_post_meta( $movie_id, 'abh_editorial', true ) ) {
+		if ( function_exists( 'abh_fb_apply_physical_comment' ) ) {
+			abh_fb_apply_physical_comment( $movie_id, $fb_post );
+		}
 		return array( 'status' => 'skip', 'reason' => 'newer writeup already saved', 'movie_id' => $movie_id );
 	}
 	update_post_meta( $movie_id, 'abh_editorial', $message );
@@ -462,6 +468,9 @@ function abh_fb_apply_post_to_movie( $fb_post ) {
 		update_post_meta( $movie_id, 'abh_fb_image_ids', $image_ids );
 	}
 	delete_post_meta( $movie_id, 'abh_editorial_manual' );
+	if ( function_exists( 'abh_fb_apply_physical_comment' ) ) {
+		abh_fb_apply_physical_comment( $movie_id, $fb_post );
+	}
 	return array(
 		'status'   => 'ok',
 		'movie_id' => $movie_id,
@@ -637,6 +646,14 @@ function abh_fb_settings_page() {
 			echo '<div class="updated"><p>Imported ' . esc_html( (string) count( $out ) ) . ' posts since April 2026. Applied ' . esc_html( (string) $ok ) . ' (created ' . esc_html( (string) $cr ) . ' pages), unmatched ' . esc_html( (string) $un ) . '.</p></div>';
 		}
 	}
+	if ( isset( $_POST['abh_fb_discs'] ) && check_admin_referer( 'abh_fb_settings' ) ) {
+		$out = abh_fb_import_physical_comments();
+		if ( is_wp_error( $out ) ) {
+			echo '<div class="error"><p>' . esc_html( $out->get_error_message() ) . '</p></div>';
+		} else {
+			echo '<div class="updated"><p>Read first comments on ' . esc_html( (string) $out['posts'] ) . ' matched movies. Saved viewing notes on ' . esc_html( (string) $out['notes'] ) . ' and added ' . esc_html( (string) $out['added'] ) . ' disc editions.</p></div>';
+		}
+	}
 	if ( isset( $_POST['abh_fb_sync'] ) && check_admin_referer( 'abh_fb_settings' ) ) {
 		$out = abh_fb_sync_posts();
 		if ( is_wp_error( $out ) ) {
@@ -672,6 +689,8 @@ function abh_fb_settings_page() {
 	submit_button( 'Sync now', 'secondary', 'abh_fb_sync', false );
 	echo ' ';
 	submit_button( 'Import since April 2026', 'secondary', 'abh_fb_import', false );
+	echo ' ';
+	submit_button( 'Import disc notes from comments', 'secondary', 'abh_fb_discs', false );
 	echo '</form>';
 	if ( $last ) {
 		echo '<p>Last sync: ' . esc_html( wp_date( 'Y-m-d H:i', $last ) ) . '</p>';
@@ -700,6 +719,16 @@ if ( defined( 'WP_CLI' ) && WP_CLI ) {
 				WP_CLI::error( $out->get_error_message() );
 			}
 			WP_CLI::success( 'Processed ' . count( $out ) . ' posts.' );
+		}
+	);
+	WP_CLI::add_command(
+		'abh import-discs',
+		function () {
+			$out = abh_fb_import_physical_comments();
+			if ( is_wp_error( $out ) ) {
+				WP_CLI::error( $out->get_error_message() );
+			}
+			WP_CLI::success( 'Movies ' . $out['posts'] . ', notes ' . $out['notes'] . ', editions ' . $out['added'] . '.' );
 		}
 	);
 	WP_CLI::add_command(
