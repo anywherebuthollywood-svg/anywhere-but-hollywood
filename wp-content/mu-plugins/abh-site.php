@@ -18,6 +18,7 @@ require_once __DIR__ . "/abh/movie-create.php";
 require_once __DIR__ . "/abh/library.php";
 require_once __DIR__ . "/abh/library-actions.php";
 require_once __DIR__ . "/abh/nav.php";
+require_once __DIR__ . "/abh/profile.php";
 require_once __DIR__ . "/abh/movie-page.php";
 require_once __DIR__ . "/abh/justwatch.php";
 require_once __DIR__ . "/abh/discs.php";

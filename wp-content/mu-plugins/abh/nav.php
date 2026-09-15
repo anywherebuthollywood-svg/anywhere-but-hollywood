@@ -69,18 +69,25 @@ add_filter(
 			}
 			$kept[] = $item;
 		}
-		$parent_id = 910001;
-		$user_id   = 910004;
-		$lib_id    = 910002;
-		$out_id    = 910003;
+		$parent_id  = 910001;
+		$user_id    = 910004;
+		$lib_id     = 910002;
+		$profile_id = 910005;
+		$out_id     = 910003;
 		if ( is_user_logged_in() ) {
 			$me       = wp_get_current_user();
 			$username = trim( (string) $me->user_login );
 			if ( $username === "" ) {
 				$username = "Signed in";
 			}
-			$library = abh_nav_library_url();
-			$on_lib  = function_exists( "abh_library_pages" ) && is_page( abh_library_pages() );
+			$library    = abh_nav_library_url();
+			$profile    = function_exists( "abh_profile_url" ) ? abh_profile_url( $me ) : home_url( "/" );
+			$on_lib     = function_exists( "abh_library_pages" ) && is_page( abh_library_pages() );
+			$on_profile = function_exists( "abh_profile_is_request" ) && abh_profile_is_request() && function_exists( "abh_profile_queried_user" );
+			if ( $on_profile ) {
+				$seen = abh_profile_queried_user();
+				$on_profile = $seen instanceof WP_User && (int) $seen->ID === (int) $me->ID;
+			}
 			$parent  = abh_nav_make_item(
 				$parent_id,
 				"My Account",
@@ -109,17 +116,37 @@ add_filter(
 				$parent_id,
 				array( "menu-item", "menu-item-type-custom", "menu-item-object-custom", "menu-item-abh-signout" )
 			);
-			if ( $on_lib ) {
+			$social_on = function_exists( "abh_social_enabled" ) && abh_social_enabled();
+			if ( ! $social_on ) {
+				$on_profile = false;
+			}
+			if ( $on_lib || $on_profile ) {
 				$parent->current_item_ancestor = true;
 				$parent->current_item_parent   = true;
 				$parent->classes[]             = "current-menu-ancestor";
 				$parent->classes[]             = "current-menu-parent";
-				$lib->current                  = true;
-				$lib->classes[]                = "current-menu-item";
+			}
+			if ( $on_lib ) {
+				$lib->current   = true;
+				$lib->classes[] = "current-menu-item";
 			}
 			$kept[] = $parent;
 			$kept[] = $user;
 			$kept[] = $lib;
+			if ( $social_on ) {
+				$prof = abh_nav_make_item(
+					$profile_id,
+					"Profile",
+					$profile,
+					$parent_id,
+					array( "menu-item", "menu-item-type-custom", "menu-item-object-custom", "menu-item-abh-profile" )
+				);
+				if ( $on_profile ) {
+					$prof->current   = true;
+					$prof->classes[] = "current-menu-item";
+				}
+				$kept[] = $prof;
+			}
 			$kept[] = $out;
 		} else {
 			$kept[] = abh_nav_make_item(

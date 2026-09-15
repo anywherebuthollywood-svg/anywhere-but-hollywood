@@ -222,14 +222,11 @@ function abh_disc_countries() {
 		"ZW" => "Zimbabwe",
 	);
 	asort( $list, SORT_STRING );
-	$list = array( "XX" => "Unknown" ) + $list;
 	return $list;
 }
 
 function abh_disc_country_aliases() {
 	return array(
-		"unknown"                     => "XX",
-		"n/a"                         => "XX",
 		"us"                          => "US",
 		"usa"                         => "US",
 		"u.s."                        => "US",
@@ -269,7 +266,7 @@ function abh_disc_country_aliases() {
 
 function abh_disc_match_country( $value ) {
 	$value = trim( (string) $value );
-	if ( $value === "" ) {
+	if ( $value === "" || strtoupper( $value ) === "XX" || strcasecmp( $value, "Unknown" ) === 0 || strcasecmp( $value, "N/A" ) === 0 ) {
 		return "";
 	}
 	$countries = abh_disc_countries();
@@ -303,7 +300,10 @@ function abh_disc_country_label( $stored ) {
 	}
 	$countries = abh_disc_countries();
 	$code      = abh_disc_match_country( $stored );
-	if ( $code !== "" && isset( $countries[ $code ] ) ) {
+	if ( $code === "" ) {
+		return "";
+	}
+	if ( isset( $countries[ $code ] ) ) {
 		return $countries[ $code ];
 	}
 	return $stored;

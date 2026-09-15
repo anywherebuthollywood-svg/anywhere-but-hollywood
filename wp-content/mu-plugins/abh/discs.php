@@ -96,6 +96,9 @@ add_filter(
 		if ( (int) $post->post_author === (int) $user_id ) {
 			return array( "read" );
 		}
+		if ( $user_id && function_exists( "abh_disc_is_imported" ) && abh_disc_is_imported( $post ) ) {
+			return array( "read" );
+		}
 		return $caps;
 	},
 	10,
@@ -115,8 +118,9 @@ function abh_disc_title_from_fields( $fields ) {
 	if ( ! empty( $fields["label"] ) ) {
 		$parts[] = $fields["label"];
 	}
-	if ( ! empty( $fields["country"] ) ) {
-		$parts[] = function_exists( "abh_disc_country_label" ) ? abh_disc_country_label( $fields["country"] ) : $fields["country"];
+	$country_label = function_exists( "abh_disc_country_label" ) ? abh_disc_country_label( $fields["country"] ) : (string) $fields["country"];
+	if ( $country_label !== "" ) {
+		$parts[] = $country_label;
 	}
 	$title = implode( " · ", $parts );
 	return $title !== "" ? $title : "Disc edition";
@@ -136,9 +140,6 @@ function abh_disc_sanitize_fields( $src ) {
 		$format = "";
 	}
 	$country = abh_disc_match_country( abh_disc_raw_field( $src, "country" ) );
-	if ( $country === "" ) {
-		$country = "XX";
-	}
 	$region  = abh_disc_match_region( abh_disc_raw_field( $src, "region" ) );
 	$label   = abh_disc_canonical_label( abh_disc_raw_field( $src, "label" ) );
 	$year_raw = abh_disc_raw_field( $src, "release_year" );
@@ -192,10 +193,9 @@ function abh_disc_validate_fields( $fields, $raw = array() ) {
 	}
 	if ( $fields["country"] === "" ) {
 		$submitted = abh_disc_raw_field( $raw, "country" );
-		if ( $submitted !== "" ) {
+		if ( $submitted !== "" && strtoupper( $submitted ) !== "XX" && ! abh_disc_placeholder_text( $submitted ) ) {
 			return "Choose a real country of release.";
 		}
-		return "Choose a country of release.";
 	}
 	$region_raw = abh_disc_raw_field( $raw, "region" );
 	if ( $region_raw !== "" && $fields["region"] === "" ) {
@@ -531,6 +531,14 @@ function abh_disc_redirect( $movie_id, $args = array() ) {
 	exit;
 }
 
+function abh_disc_is_imported( $disc ) {
+	if ( ! ( $disc instanceof WP_Post ) ) {
+		return false;
+	}
+	$source = abh_disc_meta( $disc->ID, "abh_disc_source" );
+	return $source === "facebook" || $source === "import";
+}
+
 function abh_disc_can_manage( $disc ) {
 	if ( ! ( $disc instanceof WP_Post ) || $disc->post_type !== "abh_disc" ) {
 		return false;
@@ -538,7 +546,13 @@ function abh_disc_can_manage( $disc ) {
 	if ( current_user_can( "manage_options" ) ) {
 		return true;
 	}
-	return is_user_logged_in() && (int) $disc->post_author === get_current_user_id();
+	if ( ! is_user_logged_in() ) {
+		return false;
+	}
+	if ( (int) $disc->post_author === get_current_user_id() ) {
+		return true;
+	}
+	return abh_disc_is_imported( $disc );
 }
 
 function abh_disc_can_remove( $disc ) {
@@ -691,6 +705,14 @@ function abh_disc_notice_html() {
 	return '<p class="' . esc_attr( $class ) . '" role="status">' . esc_html( $msg ) . "</p>";
 }
 
+function abh_disc_placeholder_text( $value ) {
+	$value = trim( (string) $value );
+	if ( $value === "" ) {
+		return true;
+	}
+	return strcasecmp( $value, "Unknown" ) === 0 || strcasecmp( $value, "N/A" ) === 0 || strcasecmp( $value, "XX" ) === 0;
+}
+
 function abh_disc_card_html( $disc, $movie_id ) {
 	$format  = abh_disc_format_label( abh_disc_meta( $disc->ID, "abh_disc_format" ) );
 	$country = abh_disc_country_label( abh_disc_meta( $disc->ID, "abh_disc_country" ) );
@@ -701,32 +723,36 @@ function abh_disc_card_html( $disc, $movie_id ) {
 	$author = get_userdata( $disc->post_author );
 	$when   = get_the_date( "n/j/Y", $disc );
 
-	$meta_bits = array();
-	if ( $country !== "" ) {
-		$meta_bits[] = esc_html( $country );
+	if ( abh_disc_placeholder_text( $country ) ) {
+		$country = "";
 	}
-	if ( $region !== "" ) {
-		$meta_bits[] = "Region " . esc_html( $region );
+	if ( abh_disc_placeholder_text( $label ) ) {
+		$label = "";
+	}
+	if ( abh_disc_placeholder_text( $region ) ) {
+		$region = "";
 	}
 
-	$html  = '<article class="abh-disc-card">';
-	$html .= '<p class="abh-disc-format">' . esc_html( $format !== "" ? $format : "Disc" ) . "</p>";
-	if ( $meta_bits ) {
-		$html .= '<p class="abh-disc-meta">' . implode( " · ", $meta_bits ) . "</p>";
-	}
-	$line = array();
+	$bits = array();
+	$bits[] = '<span class="abh-disc-format">' . esc_html( $format !== "" ? $format : "Disc" ) . "</span>";
 	if ( $label !== "" ) {
-		$line[] = "Label: " . esc_html( $label );
+		$bits[] = '<span class="abh-disc-label">' . esc_html( $label ) . "</span>";
+	}
+	if ( $country !== "" ) {
+		$bits[] = '<span class="abh-disc-country">' . esc_html( $country ) . "</span>";
+	}
+	if ( $region !== "" ) {
+		$bits[] = '<span class="abh-disc-region">Region ' . esc_html( $region ) . "</span>";
 	}
 	if ( $year !== "" ) {
-		$line[] = esc_html( $year );
-	}
-	if ( $line ) {
-		$html .= '<p class="abh-disc-edition">' . implode( " · ", $line ) . "</p>";
+		$bits[] = '<span class="abh-disc-year">' . esc_html( $year ) . "</span>";
 	}
 	if ( $upc !== "" ) {
-		$html .= '<p class="abh-disc-upc">UPC ' . esc_html( $upc ) . "</p>";
+		$bits[] = '<span class="abh-disc-upc">UPC ' . esc_html( $upc ) . "</span>";
 	}
+
+	$html  = '<div class="abh-disc-card">';
+	$html .= '<p class="abh-disc-main">' . implode( '<span class="abh-disc-sep" aria-hidden="true">·</span>', $bits ) . "</p>";
 	$html .= '<p class="abh-disc-by">' . abh_disc_mention_html( $author ) . " added " . esc_html( $when );
 	$editor_id = (int) get_post_meta( $disc->ID, "abh_disc_edited_by", true );
 	$edited_at = (int) get_post_meta( $disc->ID, "abh_disc_edited_at", true );
@@ -758,14 +784,14 @@ function abh_disc_card_html( $disc, $movie_id ) {
 		$html     .= "</form>";
 		$html     .= "</div>";
 	}
-	$html .= "</article>";
+	$html .= "</div>";
 	return $html;
 }
 
 function abh_disc_form_values( $disc = null ) {
 	$values = array(
 		"format"  => "",
-		"country" => "XX",
+		"country" => "",
 		"region"  => "",
 		"label"   => "",
 		"year"    => "",
@@ -776,7 +802,7 @@ function abh_disc_form_values( $disc = null ) {
 	}
 	$country           = abh_disc_match_country( abh_disc_meta( $disc->ID, "abh_disc_country" ) );
 	$values["format"]  = abh_disc_meta( $disc->ID, "abh_disc_format" );
-	$values["country"] = $country !== "" ? $country : "XX";
+	$values["country"] = $country;
 	$values["region"]  = abh_disc_match_region( abh_disc_meta( $disc->ID, "abh_disc_region" ) );
 	$values["label"]   = abh_disc_meta( $disc->ID, "abh_disc_label" );
 	$values["year"]    = abh_disc_meta( $disc->ID, "abh_disc_year" );
@@ -809,8 +835,9 @@ function abh_disc_form_html( $movie_id, $disc = null ) {
 	}
 	$html .= "</select></p>";
 
-	$html .= '<p class="abh-disc-field"><label for="' . esc_attr( $uid ) . '-country">Country</label>';
-	$html .= '<select id="' . esc_attr( $uid ) . '-country" name="country" required>';
+	$html .= '<p class="abh-disc-field"><label for="' . esc_attr( $uid ) . '-country">Country <span>(optional)</span></label>';
+	$html .= '<select id="' . esc_attr( $uid ) . '-country" name="country">';
+	$html .= '<option value="">Country</option>';
 	foreach ( abh_disc_countries() as $code => $name ) {
 		$html .= '<option value="' . esc_attr( $code ) . '"' . selected( $values["country"], $code, false ) . ">" . esc_html( $name ) . "</option>";
 	}
@@ -1046,9 +1073,9 @@ add_action(
 				}
 				echo "</select></label></p>";
 				echo '<p><label>Country<br /><select name="abh_disc_country">';
-				$country = $fields["country"] !== "" ? $fields["country"] : "XX";
+				echo '<option value="">Country</option>';
 				foreach ( abh_disc_countries() as $code => $name ) {
-					echo '<option value="' . esc_attr( $code ) . '"' . selected( $country, $code, false ) . ">" . esc_html( $name ) . "</option>";
+					echo '<option value="' . esc_attr( $code ) . '"' . selected( $fields["country"], $code, false ) . ">" . esc_html( $name ) . "</option>";
 				}
 				echo "</select></label></p>";
 				echo '<p><label>Region<br /><select name="abh_disc_region">';
