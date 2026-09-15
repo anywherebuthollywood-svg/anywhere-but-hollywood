@@ -382,8 +382,7 @@ function abh_profile_movies( $user_id, $paged = 1 ) {
 	$user_id = (int) $user_id;
 	$paged   = max( 1, (int) $paged );
 	$per     = ABH_PROFILE_MOVIES_PER_PAGE;
-	$offset  = ( $paged - 1 ) * $per;
-	if ( ! $user_id || ! function_exists( "abh_frm_form_id" ) ) {
+	if ( ! $user_id || ! function_exists( "abh_library_query" ) ) {
 		return array(
 			"items" => array(),
 			"total" => 0,
@@ -391,91 +390,30 @@ function abh_profile_movies( $user_id, $paged = 1 ) {
 			"paged" => 1,
 		);
 	}
-	global $wpdb;
-	$form = (int) abh_frm_form_id( "saved-movies-form" );
-	$sql  = $wpdb->prepare(
-		"SELECT COUNT(*) FROM {$wpdb->prefix}frm_items e WHERE e.form_id = %d AND e.user_id = %d AND e.is_draft = 0",
-		$form,
-		$user_id
-	);
-	$total = (int) $wpdb->get_var( $sql );
-	$pages = $total ? (int) ceil( $total / $per ) : 0;
-	$items = array();
-	if ( $total < 1 ) {
-		return array(
-			"items" => $items,
-			"total" => $total,
-			"pages" => $pages,
-			"paged" => $paged,
-		);
-	}
-	$ids = $wpdb->get_col(
-		$wpdb->prepare(
-			"SELECT e.id FROM {$wpdb->prefix}frm_items e WHERE e.form_id = %d AND e.user_id = %d AND e.is_draft = 0 ORDER BY e.created_at DESC LIMIT %d OFFSET %d",
-			$form,
-			$user_id,
-			$per,
-			$offset
+	$data  = abh_library_query(
+		array(
+			"user_id"  => $user_id,
+			"sort"     => "recent",
+			"page"     => $paged,
+			"per_page" => $per,
 		)
 	);
-	$ids = array_values( array_filter( array_map( "intval", (array) $ids ) ) );
-	if ( ! $ids ) {
-		return array(
-			"items" => $items,
-			"total" => $total,
-			"pages" => $pages,
-			"paged" => $paged,
+	$items = array();
+	foreach ( $data["items"] as $row ) {
+		$items[] = array(
+			"poster" => isset( $row["poster"] ) ? (string) $row["poster"] : "",
+			"title"  => isset( $row["title"] ) ? (string) $row["title"] : "",
+			"year"   => isset( $row["year"] ) ? (string) $row["year"] : "",
+			"rating" => $row["rating"] ? (string) $row["rating"] : "",
+			"tmdb"   => isset( $row["tmdb_id"] ) ? (string) $row["tmdb_id"] : "",
+			"url"    => isset( $row["permalink"] ) ? (string) $row["permalink"] : "",
 		);
-	}
-	$poster = (int) abh_frm_field_id( "xyeb92" );
-	$title  = (int) abh_frm_field_id( "tzsf2" );
-	$year   = (int) abh_frm_field_id( "v0y1r" );
-	$rating = (int) abh_frm_field_id( "je8io" );
-	$tmdb   = (int) abh_frm_field_id( "n64z" );
-	$url    = (int) abh_frm_field_id( "zl6lj2" );
-	$in     = implode( ",", $ids );
-	$fids   = implode( ",", array( $poster, $title, $year, $rating, $tmdb, $url ) );
-	$rows   = $wpdb->get_results(
-		"SELECT item_id, field_id, meta_value FROM {$wpdb->prefix}frm_item_metas WHERE item_id IN ({$in}) AND field_id IN ({$fids})",
-		ARRAY_A
-	);
-	$map = array();
-	foreach ( $ids as $id ) {
-		$map[ $id ] = array(
-			"poster" => "",
-			"title"  => "",
-			"year"   => "",
-			"rating" => "",
-			"tmdb"   => "",
-			"url"    => "",
-		);
-	}
-	$keys = array(
-		$poster => "poster",
-		$title  => "title",
-		$year   => "year",
-		$rating => "rating",
-		$tmdb   => "tmdb",
-		$url    => "url",
-	);
-	foreach ( (array) $rows as $row ) {
-		$id  = (int) $row["item_id"];
-		$fid = (int) $row["field_id"];
-		if ( ! isset( $map[ $id ], $keys[ $fid ] ) ) {
-			continue;
-		}
-		$map[ $id ][ $keys[ $fid ] ] = (string) $row["meta_value"];
-	}
-	foreach ( $ids as $id ) {
-		$row       = $map[ $id ];
-		$row["tmdb"] = abh_profile_tmdb_from_row( $row );
-		$items[]   = $row;
 	}
 	return array(
 		"items" => $items,
-		"total" => $total,
-		"pages" => $pages,
-		"paged" => $paged,
+		"total" => (int) $data["total"],
+		"pages" => (int) $data["pages"],
+		"paged" => (int) $data["page"],
 	);
 }
 

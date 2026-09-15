@@ -48,37 +48,10 @@ function abh_tmdb_from_movie_path( $path ) {
 
 if ( ! function_exists( 'abh_movie_avg_rating_query' ) ) {
 function abh_movie_avg_rating_query( $tmdb ) {
-	global $wpdb;
-	$path       = "/movie/" . $tmdb;
-	$candidates = array_unique( array( $path, trailingslashit( $path ), untrailingslashit( $path ) ) );
-	$in         = implode( ",", array_fill( 0, count( $candidates ), "%s" ) );
-	$row        = $wpdb->get_row(
-		$wpdb->prepare(
-			"SELECT AVG(x.rating) AS avg_rating, COUNT(*) AS rating_count FROM (
-				SELECT CAST(SUBSTRING_INDEX(GROUP_CONCAT(r.meta_value ORDER BY e.id DESC), ',', 1) AS DECIMAL(4,2)) AS rating
-				FROM {$wpdb->prefix}frm_items e
-				INNER JOIN {$wpdb->prefix}frm_item_metas r ON r.item_id = e.id AND r.field_id = %d
-				INNER JOIN {$wpdb->prefix}frm_item_metas url ON url.item_id = e.id AND url.field_id = %d
-				WHERE e.form_id = %d AND e.is_draft = 0
-					AND r.meta_value IN ('1','2','3','4','5')
-					AND url.meta_value IN ($in)
-				GROUP BY CASE WHEN e.user_id > 0 THEN e.user_id ELSE -e.id END
-			) x",
-			array_merge(
-				array( abh_frm_field_id( "je8io" ), abh_frm_field_id( "zl6lj2" ), abh_frm_form_id( "saved-movies-form" ) ),
-				$candidates
-			)
-		),
-		ARRAY_A
-	);
-	$count = isset( $row["rating_count"] ) ? (int) $row["rating_count"] : 0;
-	if ( $count < 1 ) {
-		return array( "avg" => 0, "count" => 0 );
+	if ( function_exists( 'abh_library_avg_rating_query' ) ) {
+		return abh_library_avg_rating_query( $tmdb );
 	}
-	return array(
-		"avg"   => round( (float) $row["avg_rating"], 1 ),
-		"count" => $count,
-	);
+	return array( "avg" => 0, "count" => 0 );
 }
 }
 

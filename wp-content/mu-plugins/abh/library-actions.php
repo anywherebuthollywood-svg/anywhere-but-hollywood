@@ -24,15 +24,50 @@ function abh_movie_path_candidates( $path ) {
 
 if ( ! function_exists( 'abh_library_entry_ids_for_path' ) ) {
 function abh_library_entry_ids_for_path( $path ) {
-	$candidates = abh_movie_path_candidates( $path );
-	if ( ! $candidates || ! is_user_logged_in() ) {
+	if ( ! is_user_logged_in() || ! function_exists( 'abh_library_tmdb_from_path' ) ) {
 		return array();
 	}
-	global $wpdb;
-	$in   = implode( ",", array_fill( 0, count( $candidates ), "%s" ) );
-	$sql  = "SELECT e.id FROM {$wpdb->prefix}frm_items e INNER JOIN {$wpdb->prefix}frm_item_metas m ON m.item_id = e.id AND m.field_id = %d WHERE e.form_id = %d AND e.user_id = %d AND e.is_draft = 0 AND m.meta_value IN ($in)";
-	$args = array_merge( array( abh_frm_field_id( "zl6lj2" ), abh_frm_form_id( "saved-movies-form" ), get_current_user_id() ), $candidates );
-	return array_map( "intval", (array) $wpdb->get_col( $wpdb->prepare( $sql, $args ) ) );
+	$tmdb = abh_library_tmdb_from_path( $path );
+	if ( $tmdb === '' ) {
+		foreach ( abh_movie_path_candidates( $path ) as $cand ) {
+			$tmdb = abh_library_tmdb_from_path( $cand );
+			if ( $tmdb !== '' ) {
+				break;
+			}
+		}
+	}
+	return function_exists( 'abh_library_ids_for_tmdb' ) ? abh_library_ids_for_tmdb( get_current_user_id(), $tmdb ) : array();
+}
+}
+
+if ( ! function_exists( 'abh_library_journal_form_markup' ) ) {
+function abh_library_journal_form_markup( $row = null, $context = 'add' ) {
+	$watched = $row && ! empty( $row['watched'] );
+	$rating  = $row && $row['rating'] ? (int) $row['rating'] : 0;
+	$notes   = $row ? (string) $row['notes'] : '';
+	$formats = $row && is_array( $row['formats'] ) ? $row['formats'] : array();
+	$choices = function_exists( 'abh_library_format_choices' ) ? abh_library_format_choices() : array();
+	$id      = $row ? (int) $row['id'] : 0;
+	$html    = '<form class="abh-library-journal" data-context="' . esc_attr( $context ) . '" data-entry-id="' . esc_attr( (string) $id ) . '">';
+	$html   .= '<label class="abh-library-watched"><input type="checkbox" name="watched" value="1"' . ( $watched ? ' checked' : '' ) . ' /> Watched</label>';
+	$html   .= '<fieldset class="abh-library-rating"><legend>Rating</legend>';
+	for ( $i = 1; $i <= 5; $i++ ) {
+		$html .= '<label><input type="radio" name="rating" value="' . $i . '"' . ( $rating === $i ? ' checked' : '' ) . ' /> ' . $i . '</label>';
+	}
+	$html .= '<label><input type="radio" name="rating" value=""' . ( $rating < 1 ? ' checked' : '' ) . ' /> None</label>';
+	$html .= '</fieldset>';
+	$html .= '<label class="abh-library-notes">Notes<textarea name="notes" rows="3" maxlength="1000" placeholder="Optional">' . esc_textarea( $notes ) . '</textarea></label>';
+	$html .= '<fieldset class="abh-library-formats"><legend>Format</legend>';
+	foreach ( $choices as $choice ) {
+		if ( $choice === 'Other' ) {
+			continue;
+		}
+		$html .= '<label><input type="checkbox" name="formats[]" value="' . esc_attr( $choice ) . '"' . ( in_array( $choice, $formats, true ) ? ' checked' : '' ) . ' /> ' . esc_html( $choice ) . '</label>';
+	}
+	$html .= '</fieldset>';
+	$html .= '<button type="submit" class="frm_submit button">' . ( $context === 'edit' ? 'Save' : 'Add to Library' ) . '</button>';
+	$html .= '</form>';
+	return $html;
 }
 }
 
@@ -42,7 +77,7 @@ function abh_library_actions_markup() {
 		$add = '<button type="button" class="frm_submit button abh-library-login">Add to Library</button>';
 		return '<div class="abh-library-actions is-ready"><span class="abh-library-add-wrap">' . $add . "</span></div>";
 	}
-	$add    = do_shortcode( '[frmmodal-content class="frm_submit button" label="Add to Library"][formidable id=' . abh_frm_form_id( "saved-movies-form" ) . '][/frmmodal-content]' );
+	$add    = '<button type="button" class="frm_submit button abh-library-add">Add to Library</button>';
 	$button = '<button type="button" class="frm_submit button abh-remove-library">Remove from Library</button>';
 	return '<div class="abh-library-actions"><span class="abh-library-add-wrap">' . $add . '</span><span class="abh-library-remove-wrap" hidden>' . $button . "</span></div>";
 }
@@ -67,8 +102,8 @@ add_action( "wp_ajax_abh_remove_from_library", function () {
 	$ids = array();
 	$entry_id = isset( $_POST["entry_id"] ) ? absint( $_POST["entry_id"] ) : 0;
 	if ( $entry_id ) {
-		$entry = FrmEntry::getOne( $entry_id );
-		if ( ! $entry || (int) $entry->form_id !== abh_frm_form_id( "saved-movies-form" ) || (int) $entry->user_id !== get_current_user_id() ) {
+		$row = function_exists( 'abh_library_get' ) ? abh_library_get( $entry_id, get_current_user_id() ) : null;
+		if ( ! $row ) {
 			wp_send_json_error( array( "message" => "Not found." ), 403 );
 		}
 		$ids[] = $entry_id;
@@ -81,10 +116,72 @@ add_action( "wp_ajax_abh_remove_from_library", function () {
 		wp_send_json_success( array( "removed" => 0 ) );
 	}
 	foreach ( $ids as $id ) {
-		FrmEntry::destroy( $id );
+		abh_library_delete_row( $id, get_current_user_id() );
 	}
 	wp_send_json_success( array( "removed" => count( $ids ) ) );
 } );
+
+add_action(
+	'wp_ajax_abh_save_library',
+	function () {
+		check_ajax_referer( 'abh_library', 'nonce' );
+		if ( ! is_user_logged_in() ) {
+			wp_send_json_error( array( 'message' => 'Please sign in.' ), 401 );
+		}
+		$tmdb = isset( $_POST['tmdb_id'] ) ? sanitize_text_field( wp_unslash( $_POST['tmdb_id'] ) ) : '';
+		if ( $tmdb === '' && ! empty( $_POST['path'] ) ) {
+			$tmdb = function_exists( 'abh_library_tmdb_from_path' ) ? abh_library_tmdb_from_path( wp_unslash( $_POST['path'] ) ) : '';
+		}
+		$tmdb = function_exists( 'abh_normalize_tmdb_id' ) ? abh_normalize_tmdb_id( $tmdb ) : preg_replace( '/[^0-9]/', '', $tmdb );
+		if ( $tmdb === '' ) {
+			wp_send_json_error( array( 'message' => 'Missing movie.' ), 400 );
+		}
+		$formats = array();
+		if ( isset( $_POST['formats'] ) ) {
+			$raw = wp_unslash( $_POST['formats'] );
+			if ( is_string( $raw ) ) {
+				$try = json_decode( $raw, true );
+				$formats = is_array( $try ) ? $try : array_map( 'trim', explode( ',', $raw ) );
+			} elseif ( is_array( $raw ) ) {
+				$formats = $raw;
+			}
+		}
+		$row = abh_library_save(
+			get_current_user_id(),
+			array(
+				'tmdb_id' => $tmdb,
+				'rating'  => isset( $_POST['rating'] ) ? wp_unslash( $_POST['rating'] ) : '',
+				'notes'   => isset( $_POST['notes'] ) ? wp_unslash( $_POST['notes'] ) : '',
+				'watched' => ! empty( $_POST['watched'] ),
+				'formats' => $formats,
+			)
+		);
+		if ( is_wp_error( $row ) ) {
+			wp_send_json_error( array( 'message' => $row->get_error_message() ), 500 );
+		}
+		wp_send_json_success(
+			array(
+				'item' => function_exists( 'abh_library_item_payload' ) ? abh_library_item_payload( $row ) : $row,
+			)
+		);
+	}
+);
+
+add_action(
+	'wp_ajax_abh_library_entry',
+	function () {
+		check_ajax_referer( 'abh_library', 'nonce' );
+		if ( ! is_user_logged_in() ) {
+			wp_send_json_error( array( 'message' => 'Please sign in.' ), 401 );
+		}
+		$id  = isset( $_POST['entry_id'] ) ? absint( $_POST['entry_id'] ) : 0;
+		$row = $id ? abh_library_enrich( abh_library_get( $id, get_current_user_id() ) ) : null;
+		if ( ! $row ) {
+			wp_send_json_error( array( 'message' => 'Not found.' ), 404 );
+		}
+		wp_send_json_success( array( 'item' => abh_library_item_payload( $row ) ) );
+	}
+);
 
 add_filter( "the_content", function ( $content ) {
 	if ( ! is_singular( "movie" ) ) {
@@ -112,10 +209,17 @@ add_action( "wp_footer", function () {
 	}
 	$ajax  = admin_url( "admin-ajax.php" );
 	$nonce = wp_create_nonce( "abh_library" );
+	$tmdb  = function_exists( 'abh_movie_tmdb_id' ) ? abh_movie_tmdb_id() : '';
 	?>
 <style>
 .logged-in .abh-library-actions:not(.is-ready) .abh-library-add-wrap,
 .logged-in .abh-library-actions:not(.is-ready) .abh-library-remove-wrap { visibility: hidden; }
+.abh-library-journal{display:flex;flex-direction:column;gap:12px;margin:0;}
+.abh-library-journal label,.abh-library-journal fieldset{margin:0;font-weight:600;color:#2A4657;}
+.abh-library-journal textarea{width:100%;min-height:72px;margin-top:6px;padding:8px;border:1px solid #c5d0d6;border-radius:6px;}
+.abh-library-rating,.abh-library-formats{display:flex;flex-wrap:wrap;gap:8px 12px;border:0;padding:0;}
+.abh-library-rating legend,.abh-library-formats legend{font-weight:700;margin-bottom:4px;padding:0;}
+.abh-library-journal label{font-weight:500;}
 </style>
 <div id="abh-remove-confirm" class="abh-confirm" hidden>
   <div class="abh-confirm-card" role="dialog" aria-modal="true" aria-labelledby="abh-remove-title">
@@ -127,29 +231,15 @@ add_action( "wp_footer", function () {
     </div>
   </div>
 </div>
+<div id="abh-library-journal-modal" class="abh-confirm" hidden>
+  <div class="abh-confirm-card" role="dialog" aria-modal="true" aria-labelledby="abh-journal-title">
+    <button type="button" class="abh-confirm-close" aria-label="Close">&times;</button>
+    <h2 id="abh-journal-title">Add to Library</h2>
+    <?php echo abh_library_journal_form_markup( null, 'add' ); ?>
+  </div>
+</div>
 <script>
 document.addEventListener("DOMContentLoaded", function () {
-  var modal = document.getElementById("frm-modal-0");
-  if (modal) {
-    var notes = modal.querySelector("#field_t0fci");
-    if (notes) {
-      notes.rows = 3;
-      notes.setAttribute("maxlength", "1000");
-      if (!notes.getAttribute("placeholder")) notes.setAttribute("placeholder", "Optional");
-    }
-    var ratingLabel = modal.querySelector("#field_je8io_label");
-    if (ratingLabel) {
-      ratingLabel.childNodes.forEach(function (node) {
-        if (node.nodeType === 3 && node.textContent.indexOf("Star") !== -1) node.textContent = "Rating ";
-      });
-    }
-    var submit = modal.querySelector(".frm_button_submit");
-    if (submit) {
-      var heading = modal.querySelector(".modal-title");
-      heading = heading ? heading.textContent.replace(/\s+/g, " ").trim() : "";
-      submit.textContent = heading === "Edit Journal" ? "Save" : "Add to Library";
-    }
-  }
   var title = document.querySelector(".saved-movie-details .movie-title");
   if (title && document.body.classList.contains("library-entry")) {
     var name = title.innerText.replace(/\s+/g, " ").trim();
@@ -157,7 +247,9 @@ document.addEventListener("DOMContentLoaded", function () {
   }
   var ajax = <?php echo wp_json_encode( $ajax ); ?>;
   var nonce = <?php echo wp_json_encode( $nonce ); ?>;
+  var pageTmdb = <?php echo wp_json_encode( $tmdb ); ?>;
   var dialog = document.getElementById("abh-remove-confirm");
+  var journalModal = document.getElementById("abh-library-journal-modal");
   var pendingBtn = null;
 
   function setLibraryState(inLibrary) {
@@ -168,6 +260,124 @@ document.addEventListener("DOMContentLoaded", function () {
     if (removeWrap) removeWrap.hidden = !inLibrary;
     if (box) box.classList.add("is-ready");
   }
+
+  function closeJournal() {
+    if (journalModal) journalModal.hidden = true;
+    document.body.style.overflow = "";
+  }
+
+  function fillJournal(item, context) {
+    if (!journalModal) return;
+    var form = journalModal.querySelector("form.abh-library-journal");
+    var heading = document.getElementById("abh-journal-title");
+    if (heading) heading.textContent = context === "edit" ? "Edit Journal" : "Add to Library";
+    if (!form) return;
+    form.setAttribute("data-context", context || "add");
+    form.setAttribute("data-entry-id", item && item.entry_id ? String(item.entry_id) : "");
+    var watched = form.querySelector('input[name="watched"]');
+    if (watched) watched.checked = !!(item && item.watched);
+    var ratingVal = item && item.rating ? String(item.rating) : "";
+    form.querySelectorAll('input[name="rating"]').forEach(function (radio) {
+      radio.checked = radio.value === ratingVal;
+    });
+    var notes = form.querySelector('textarea[name="notes"]');
+    if (notes) notes.value = item && item.notes ? item.notes : "";
+    var selected = {};
+    (item && item.formats ? item.formats : []).forEach(function (fmt) { selected[fmt] = true; });
+    form.querySelectorAll('input[name="formats[]"]').forEach(function (box) {
+      box.checked = !!selected[box.value];
+    });
+    var submit = form.querySelector("button[type=submit]");
+    if (submit) submit.textContent = context === "edit" ? "Save" : "Add to Library";
+  }
+
+  function openJournal(context, item) {
+    fillJournal(item || null, context || "add");
+    if (!journalModal) return;
+    journalModal.hidden = false;
+    document.body.style.overflow = "hidden";
+  }
+
+  if (journalModal) {
+    journalModal.addEventListener("click", function (e) {
+      if (e.target === journalModal || e.target.closest(".abh-confirm-close")) {
+        e.preventDefault();
+        closeJournal();
+      }
+    });
+    var journalForm = journalModal.querySelector("form.abh-library-journal");
+    if (journalForm) {
+      journalForm.addEventListener("submit", function (e) {
+        e.preventDefault();
+        var body = new URLSearchParams();
+        body.set("action", "abh_save_library");
+        body.set("nonce", nonce);
+        body.set("path", window.location.pathname);
+        if (pageTmdb) body.set("tmdb_id", pageTmdb);
+        var watched = journalForm.querySelector('input[name="watched"]');
+        if (watched && watched.checked) body.set("watched", "1");
+        var rating = journalForm.querySelector('input[name="rating"]:checked');
+        body.set("rating", rating ? rating.value : "");
+        var notes = journalForm.querySelector('textarea[name="notes"]');
+        body.set("notes", notes ? notes.value : "");
+        var formats = [];
+        journalForm.querySelectorAll('input[name="formats[]"]:checked').forEach(function (box) {
+          formats.push(box.value);
+        });
+        body.set("formats", JSON.stringify(formats));
+        var submit = journalForm.querySelector("button[type=submit]");
+        if (submit) submit.disabled = true;
+        fetch(ajax, {
+          method: "POST",
+          credentials: "same-origin",
+          headers: { "Content-Type": "application/x-www-form-urlencoded; charset=UTF-8" },
+          body: body.toString()
+        }).then(function (res) { return res.json(); }).then(function (data) {
+          if (submit) submit.disabled = false;
+          if (!data || !data.success) return;
+          closeJournal();
+          if (document.body.classList.contains("library-entry")) {
+            window.location.reload();
+            return;
+          }
+          setLibraryState(true);
+        }).catch(function () {
+          if (submit) submit.disabled = false;
+        });
+      });
+    }
+  }
+
+  document.addEventListener("click", function (e) {
+    var addBtn = e.target.closest(".abh-library-add");
+    if (addBtn) {
+      e.preventDefault();
+      openJournal("add", null);
+      return;
+    }
+    var editBtn = e.target.closest(".abh-library-edit");
+    if (!editBtn) return;
+    e.preventDefault();
+    var entryId = editBtn.getAttribute("data-entry-id");
+    if (!entryId) {
+      openJournal("edit", null);
+      return;
+    }
+    var body = new URLSearchParams();
+    body.set("action", "abh_library_entry");
+    body.set("nonce", nonce);
+    body.set("entry_id", entryId);
+    fetch(ajax, {
+      method: "POST",
+      credentials: "same-origin",
+      headers: { "Content-Type": "application/x-www-form-urlencoded; charset=UTF-8" },
+      body: body.toString()
+    }).then(function (res) { return res.json(); }).then(function (data) {
+      openJournal("edit", data && data.success && data.data ? data.data.item : null);
+    }).catch(function () {
+      openJournal("edit", null);
+    });
+  });
 
   if (document.body.classList.contains("single-movie")) {
     var body = new URLSearchParams();
@@ -243,7 +453,9 @@ document.addEventListener("DOMContentLoaded", function () {
     }
   }
   document.addEventListener("keydown", function (e) {
-    if (e.key === "Escape" && dialog && !dialog.hidden) closeConfirm();
+    if (e.key !== "Escape") return;
+    if (dialog && !dialog.hidden) closeConfirm();
+    if (journalModal && !journalModal.hidden) closeJournal();
   });
   document.addEventListener("click", function (e) {
     var btn = e.target.closest(".abh-remove-library");

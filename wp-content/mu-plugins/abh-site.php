@@ -15,7 +15,9 @@ require_once __DIR__ . "/abh/login-url.php";
 require_once __DIR__ . "/abh/register.php";
 require_once __DIR__ . "/abh/fields.php";
 require_once __DIR__ . "/abh/movie-create.php";
+require_once __DIR__ . "/abh/movie-search.php";
 require_once __DIR__ . "/abh/movie-index.php";
+require_once __DIR__ . "/abh/library-store.php";
 require_once __DIR__ . "/abh/library.php";
 require_once __DIR__ . "/abh/library-actions.php";
 require_once __DIR__ . "/abh/nav.php";
@@ -29,6 +31,7 @@ require_once __DIR__ . "/abh/formidable-backfill.php";
 require_once __DIR__ . "/abh/editorial.php";
 require_once __DIR__ . "/abh/facebook-sync.php";
 require_once __DIR__ . "/abh/home-loop.php";
+require_once __DIR__ . "/abh/rest-api.php";
 
 add_action(
 	"init",

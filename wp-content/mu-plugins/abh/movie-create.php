@@ -4,10 +4,11 @@ if ( ! defined( 'ABSPATH' ) ) {
 }
 
 /**
- * Form 6 (Movie Details) header search is UI only. New movie pages are
+ * Header search is a custom form (abh-movie-search). New movie pages are
  * created/found by TMDB id via abh_ensure_movie_page_from_tmdb(), not the
  * Formidable Create Post action. Guests may create the CPT (author 4);
- * library add still requires login.
+ * library add still requires login. Form 6 intercepts remain as a safety
+ * net if that form is ever re-published.
  */
 function abh_movie_details_tmdb_from_values( $values ) {
 	$fid = function_exists( 'abh_frm_field_id' ) ? abh_frm_field_id( 'tmdb_id' ) : 53;
@@ -135,88 +136,3 @@ function abh_ajax_ensure_movie() {
 
 add_action( 'wp_ajax_abh_ensure_movie', 'abh_ajax_ensure_movie' );
 add_action( 'wp_ajax_nopriv_abh_ensure_movie', 'abh_ajax_ensure_movie' );
-
-add_action(
-	'wp_footer',
-	function () {
-		if ( is_admin() ) {
-			return;
-		}
-		$ajax  = admin_url( 'admin-ajax.php' );
-		$nonce = wp_create_nonce( 'abh_ensure_movie' );
-		?>
-<script>
-(function () {
-  var ajax = <?php echo wp_json_encode( $ajax ); ?>;
-  var nonce = <?php echo wp_json_encode( $nonce ); ?>;
-  var pending = '';
-
-  function tmdbField() {
-    return document.querySelector('#frm_form_6_container #field_tmdb_id');
-  }
-
-  function isMovieSearchForm(el) {
-    if (!el || !el.closest) return false;
-    return !!el.closest('#frm_form_6_container');
-  }
-
-  function ensureAndGo(tmdbId) {
-    tmdbId = String(tmdbId || '').replace(/\D/g, '');
-    if (!tmdbId || tmdbId === pending) return;
-    pending = tmdbId;
-    var body = new URLSearchParams();
-    body.set('action', 'abh_ensure_movie');
-    body.set('nonce', nonce);
-    body.set('tmdb_id', tmdbId);
-    fetch(ajax, {
-      method: 'POST',
-      credentials: 'same-origin',
-      headers: { 'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8' },
-      body: body.toString()
-    }).then(function (res) { return res.json(); }).then(function (data) {
-      if (data && data.success && data.data && data.data.url) {
-        window.location.href = data.data.url;
-        return;
-      }
-      pending = '';
-    }).catch(function () {
-      pending = '';
-    });
-  }
-
-  function watchTmdbField() {
-    var field = tmdbField();
-    if (!field || field.getAttribute('data-abh-ensure-watch')) return;
-    field.setAttribute('data-abh-ensure-watch', '1');
-    var last = field.value;
-    setInterval(function () {
-      var next = field.value;
-      if (next && next !== last && /^\d+$/.test(next)) {
-        last = next;
-        ensureAndGo(next);
-      }
-    }, 250);
-  }
-
-  document.addEventListener('submit', function (e) {
-    if (!isMovieSearchForm(e.target)) return;
-    var field = tmdbField();
-    var tmdbId = field ? field.value : '';
-    if (!tmdbId || !/^\d+$/.test(tmdbId)) return;
-    e.preventDefault();
-    e.stopPropagation();
-    ensureAndGo(tmdbId);
-  }, true);
-
-  if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', watchTmdbField);
-  } else {
-    watchTmdbField();
-  }
-  setTimeout(watchTmdbField, 500);
-})();
-</script>
-		<?php
-	},
-	80
-);

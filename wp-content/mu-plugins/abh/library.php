@@ -82,82 +82,42 @@ function abh_library_search_query() {
 }
 }
 
-if ( ! function_exists( 'abh_library_search_sql' ) ) {
-function abh_library_search_sql() {
-	global $wpdb;
-	$q = abh_library_search_query();
-	if ( $q === "" ) {
-		return array(
-			"join"  => "",
-			"where" => "",
-			"args"  => array(),
-		);
+if ( ! function_exists( 'abh_library_query_filters' ) ) {
+function abh_library_query_filters() {
+	$watched = '';
+	if ( abh_library_is_watched_filter() ) {
+		$watched = '1';
+	} elseif ( abh_library_is_unwatched_filter() ) {
+		$watched = 'unwatched';
 	}
-	$title = (int) abh_frm_field_id( "tzsf2" );
-	$year  = (int) abh_frm_field_id( "v0y1r" );
-	$notes = (int) abh_frm_field_id( "t0fci" );
+	$sort = isset( $_GET['sort'] ) ? sanitize_title( wp_unslash( $_GET['sort'] ) ) : 'recent';
+	if ( $sort === '' ) {
+		$sort = 'recent';
+	}
+	$page = 1;
+	if ( isset( $_GET['pg'] ) ) {
+		$page = (int) $_GET['pg'];
+	} elseif ( get_query_var( 'paged' ) ) {
+		$page = (int) get_query_var( 'paged' );
+	}
 	return array(
-		"join"  => " INNER JOIN {$wpdb->prefix}frm_item_metas s ON s.item_id = e.id AND s.field_id IN ({$title},{$year},{$notes})",
-		"where" => " AND s.meta_value LIKE %s",
-		"args"  => array( "%" . $wpdb->esc_like( $q ) . "%" ),
+		'user_id'  => get_current_user_id(),
+		'q'        => abh_library_search_query(),
+		'watched'  => $watched,
+		'sort'     => $sort,
+		'page'     => max( 1, $page ),
+		'per_page' => 48,
 	);
-}
-}
-
-if ( ! function_exists( 'abh_library_search_entry_ids' ) ) {
-function abh_library_search_entry_ids() {
-	if ( ! is_user_logged_in() ) {
-		return array( 0 );
-	}
-	$q = abh_library_search_query();
-	if ( $q === "" ) {
-		return array();
-	}
-	global $wpdb;
-	$ids = $wpdb->get_col(
-		$wpdb->prepare(
-			"SELECT DISTINCT e.id FROM {$wpdb->prefix}frm_items e INNER JOIN {$wpdb->prefix}frm_item_metas s ON s.item_id = e.id AND s.field_id IN (%d,%d,%d) WHERE e.form_id = %d AND e.user_id = %d AND e.is_draft = 0 AND s.meta_value LIKE %s",
-			abh_frm_field_id( "tzsf2" ),
-			abh_frm_field_id( "v0y1r" ),
-			abh_frm_field_id( "t0fci" ),
-			abh_frm_form_id( "saved-movies-form" ),
-			get_current_user_id(),
-			"%" . $wpdb->esc_like( $q ) . "%"
-		)
-	);
-	$ids = array_values( array_filter( array_map( "intval", (array) $ids ) ) );
-	return $ids ? $ids : array( 0 );
 }
 }
 
 if ( ! function_exists( 'abh_library_entry_count' ) ) {
 function abh_library_entry_count() {
-	if ( ! is_user_logged_in() ) {
+	if ( ! is_user_logged_in() || ! function_exists( 'abh_library_query' ) ) {
 		return 0;
 	}
-	global $wpdb;
-	$uid    = get_current_user_id();
-	$search = abh_library_search_sql();
-	$all    = (int) $wpdb->get_var(
-		$wpdb->prepare(
-			"SELECT COUNT(DISTINCT e.id) FROM {$wpdb->prefix}frm_items e{$search["join"]} WHERE e.form_id = %d AND e.user_id = %d AND e.is_draft = 0{$search["where"]}",
-			array_merge( array( abh_frm_form_id( "saved-movies-form" ), $uid ), $search["args"] )
-		)
-	);
-	$watched_args = array_merge( array( abh_frm_field_id( "lfov1" ), abh_frm_form_id( "saved-movies-form" ), $uid, "%Watched%" ), $search["args"] );
-	$watched      = (int) $wpdb->get_var(
-		$wpdb->prepare(
-			"SELECT COUNT(DISTINCT e.id) FROM {$wpdb->prefix}frm_items e INNER JOIN {$wpdb->prefix}frm_item_metas m ON m.item_id = e.id AND m.field_id = %d{$search["join"]} WHERE e.form_id = %d AND e.user_id = %d AND e.is_draft = 0 AND m.meta_value LIKE %s{$search["where"]}",
-			$watched_args
-		)
-	);
-	if ( abh_library_is_watched_filter() ) {
-		return $watched;
-	}
-	if ( abh_library_is_unwatched_filter() ) {
-		return max( 0, $all - $watched );
-	}
-	return $all;
+	$data = abh_library_query( array_merge( abh_library_query_filters(), array( 'count_only' => true ) ) );
+	return isset( $data['total'] ) ? (int) $data['total'] : 0;
 }
 }
 
@@ -243,17 +203,6 @@ function abh_format_chips_html( $value ) {
 }
 }
 
-add_filter( "frm_display_value", function ( $value, $field ) {
-	$id = is_object( $field ) ? (int) $field->id : 0;
-	if ( $id === abh_frm_field_id( "t0fci" ) && abh_library_is_entry() ) {
-		return abh_format_notes_html( $value );
-	}
-	if ( $id === abh_frm_field_id( "vc4fh" ) && abh_library_is_entry() ) {
-		return abh_format_chips_html( $value );
-	}
-	return $value;
-}, 20, 2 );
-
 add_filter( "body_class", function ( $classes ) {
 	if ( abh_library_is_entry() ) {
 		$classes[] = "library-entry";
@@ -261,66 +210,197 @@ add_filter( "body_class", function ( $classes ) {
 	return $classes;
 } );
 
-add_filter( "frm_filter_view", function ( $view ) {
-	$library_views = array( 7325, 7714, 7635, 7658, 7700, 7709 );
-	if ( empty( $view->ID ) || ! in_array( (int) $view->ID, $library_views, true ) ) {
-		return $view;
+add_action(
+	'init',
+	function () {
+		add_rewrite_tag( '%entry%', '([^&]+)' );
+		$slugs = array( 'library', 'library-2', 'my-library' );
+		foreach ( $slugs as $slug ) {
+			add_rewrite_rule(
+				'^' . $slug . '/entry/([0-9]+)/?$',
+				'index.php?pagename=' . $slug . '&entry=$matches[1]',
+				'top'
+			);
+		}
+	},
+	20
+);
+
+if ( ! function_exists( 'abh_library_entry_url' ) ) {
+function abh_library_entry_url( $id ) {
+	$id = (int) $id;
+	$base = get_permalink();
+	if ( ! $base ) {
+		$base = home_url( '/library/' );
 	}
-	if ( abh_library_is_entry() ) {
-		return $view;
-	}
-	$view->frm_page_size = 48;
-	$sort                = isset( $_GET["sort"] ) ? sanitize_title( wp_unslash( $_GET["sort"] ) ) : "recent";
-	if ( $sort === "" ) {
-		$sort = "recent";
-	}
-	$orders = array(
-		"recent"             => array( array( "created_at" ), array( "DESC" ) ),
-		"alpha-a-z"          => array( array( (string) abh_frm_field_id( "tzsf2" ) ), array( "ASC" ) ),
-		"alpha-z-a"          => array( array( (string) abh_frm_field_id( "tzsf2" ) ), array( "DESC" ) ),
-		"random"             => array( array( "rand" ), array( "DESC" ) ),
-		"release-date-down"  => array( array( (string) abh_frm_field_id( "kcpb52" ) ), array( "DESC" ) ),
-		"release-date-up"    => array( array( (string) abh_frm_field_id( "kcpb52" ) ), array( "ASC" ) ),
+	return add_query_arg(
+		array_filter(
+			array(
+				'sort'      => isset( $_GET['sort'] ) ? sanitize_title( wp_unslash( $_GET['sort'] ) ) : '',
+				'watched'   => isset( $_GET['watched'] ) ? sanitize_text_field( wp_unslash( $_GET['watched'] ) ) : '',
+				'unwatched' => isset( $_GET['unwatched'] ) ? sanitize_text_field( wp_unslash( $_GET['unwatched'] ) ) : '',
+				'q'         => abh_library_search_query(),
+			)
+		),
+		trailingslashit( $base ) . 'entry/' . $id . '/'
 	);
-	if ( isset( $orders[ $sort ] ) ) {
-		$view->frm_order_by = $orders[ $sort ][0];
-		$view->frm_order    = $orders[ $sort ][1];
+}
+}
+
+if ( ! function_exists( 'abh_library_grid_markup' ) ) {
+function abh_library_grid_markup( $items ) {
+	if ( ! $items ) {
+		return '';
 	}
-	$watched   = isset( $_GET["watched"] ) && (string) $_GET["watched"] === "1";
-	$unwatched = isset( $_GET["unwatched"] ) && (string) $_GET["unwatched"] === "1";
-	$q         = abh_library_search_query();
-	if ( $watched && $unwatched ) {
-		$unwatched = false;
+	$html = '<div class="abh-library-grid movie-grid">';
+	foreach ( $items as $row ) {
+		$title = trim( (string) $row['title'] );
+		$year  = trim( (string) $row['year'] );
+		$label = $title !== '' ? $title : 'Movie';
+		if ( $title !== '' && $year !== '' ) {
+			$label = $title . ' (' . $year . ')';
+		}
+		$href   = abh_library_entry_url( $row['id'] );
+		$poster = isset( $row['poster'] ) ? (string) $row['poster'] : '';
+		$html  .= '<div class="movie-tile" id="abh-library-' . (int) $row['id'] . '">';
+		$html  .= '<a href="' . esc_url( $href ) . '" class="poster-link">';
+		if ( $poster !== '' ) {
+			$html .= '<img src="' . esc_url( $poster ) . '" alt="' . esc_attr( $label ) . '" loading="lazy" />';
+		}
+		$html .= '</a></div>';
 	}
-	if ( ! $watched && ! $unwatched && $q === "" ) {
-		return $view;
+	$html .= '</div>';
+	return $html;
+}
+}
+
+if ( ! function_exists( 'abh_library_entry_markup' ) ) {
+function abh_library_entry_markup( $row ) {
+	$title = trim( (string) $row['title'] );
+	$year  = trim( (string) $row['year'] );
+	$label = $title !== '' ? $title : 'Movie';
+	$poster = isset( $row['poster'] ) ? (string) $row['poster'] : '';
+	$movie  = isset( $row['permalink'] ) ? (string) $row['permalink'] : '';
+	$notes  = function_exists( 'abh_format_notes_html' ) ? abh_format_notes_html( $row['notes'] ) : esc_html( $row['notes'] );
+	$chips  = function_exists( 'abh_format_chips_html' ) ? abh_format_chips_html( $row['formats'] ) : '';
+	$rating = $row['rating'] ? (int) $row['rating'] : 0;
+	$html   = '<div class="saved-movie-card">';
+	$html  .= '<div class="saved-movie-poster">';
+	if ( $movie !== '' ) {
+		$html .= '<a href="' . esc_url( $movie ) . '">';
 	}
-	$keys = array( "frm_where", "frm_where_is", "frm_where_val", "frm_where_or", "frm_where_group", "frm_where_group_or" );
-	foreach ( $keys as $key ) {
-		if ( ! isset( $view->$key ) || ! is_array( $view->$key ) ) {
-			$view->$key = array();
+	if ( $poster !== '' ) {
+		$html .= '<img src="' . esc_url( $poster ) . '" alt="' . esc_attr( $label ) . ' poster" />';
+	}
+	if ( $movie !== '' ) {
+		$html .= '</a>';
+	}
+	$html .= '</div><div class="saved-movie-details">';
+	$html .= '<p class="movie-title">';
+	if ( $movie !== '' ) {
+		$html .= '<a href="' . esc_url( $movie ) . '">' . esc_html( $title );
+		if ( $year !== '' ) {
+			$html .= ' <span class="movie-year">(' . esc_html( $year ) . ')</span>';
+		}
+		$html .= '</a>';
+	} else {
+		$html .= esc_html( $label );
+	}
+	$html .= '</p><div class="journal-meta">';
+	if ( ! empty( $row['watched'] ) ) {
+		$html .= '<p class="journal-status journal-status-watched">Watched</p>';
+	} else {
+		$html .= '<p class="journal-status">Not Watched</p>';
+	}
+	if ( $rating && function_exists( 'abh_profile_stars_markup' ) ) {
+		$html .= '<div class="movie-rating">' . abh_profile_stars_markup( $rating ) . '</div>';
+	} elseif ( $rating ) {
+		$html .= '<div class="movie-rating">' . esc_html( (string) $rating ) . ' / 5</div>';
+	}
+	$html .= '</div>';
+	if ( $chips !== '' ) {
+		$html .= '<div class="journal-formats">' . $chips . '</div>';
+	}
+	if ( $notes !== '' ) {
+		$html .= '<div class="movie-notes"><strong>Notes</strong><div class="movie-notes-text">' . $notes . '</div></div>';
+	}
+	$html .= '<div class="movie-actions">';
+	$html .= '<button type="button" class="frm_submit button abh-library-edit" data-entry-id="' . (int) $row['id'] . '">Edit Journal</button> ';
+	$html .= '<button type="button" class="library-remove-link abh-remove-library" data-entry-id="' . (int) $row['id'] . '">Remove from Library</button>';
+	$html .= '</div></div></div>';
+	return $html;
+}
+}
+
+if ( ! function_exists( 'abh_library_shortcode' ) ) {
+function abh_library_shortcode() {
+	if ( ! is_user_logged_in() ) {
+		return '<p class="library-search-empty">Sign in to see your movie library.</p>';
+	}
+	if ( ! function_exists( 'abh_library_query' ) ) {
+		return '';
+	}
+	$entry_id = get_query_var( 'entry' );
+	if ( $entry_id === '' && isset( $_GET['entry'] ) ) {
+		$entry_id = sanitize_text_field( wp_unslash( $_GET['entry'] ) );
+	}
+	if ( $entry_id !== '' && preg_match( '/^[0-9]+$/', (string) $entry_id ) ) {
+		$row = abh_library_enrich( abh_library_get( (int) $entry_id, get_current_user_id() ) );
+		if ( ! $row ) {
+			return '<p class="library-search-empty">That journal entry was not found. <a href="' . esc_url( abh_library_listing_url() ) . '">Return to My Library</a></p>';
+		}
+		return abh_library_entry_markup( $row );
+	}
+	$data = abh_library_query( abh_library_query_filters() );
+	$html = abh_library_grid_markup( $data['items'] );
+	if ( $data['pages'] > 1 ) {
+		$links = paginate_links(
+			array(
+				'base'      => esc_url_raw( add_query_arg( 'pg', '%#%' ) ),
+				'format'    => '',
+				'current'   => max( 1, $data['page'] ),
+				'total'     => $data['pages'],
+				'type'      => 'list',
+				'prev_text' => 'Previous',
+				'next_text' => 'Next',
+			)
+		);
+		if ( $links ) {
+			$html .= '<nav class="abh-library-pages" aria-label="Library pages">' . $links . '</nav>';
 		}
 	}
-	$watched_field = (string) abh_frm_field_id( "lfov1" );
-	if ( ( $watched || $unwatched ) && ! in_array( $watched_field, $view->frm_where, true ) && ! in_array( (int) $watched_field, $view->frm_where, true ) ) {
-		$view->frm_where[]          = $watched_field;
-		$view->frm_where_is[]       = $watched ? "LIKE" : "not LIKE";
-		$view->frm_where_val[]      = "Watched";
-		$view->frm_where_or[]       = 0;
-		$view->frm_where_group[]    = 0;
-		$view->frm_where_group_or[] = 0;
+	return $html;
+}
+}
+add_shortcode( 'abh_library', 'abh_library_shortcode' );
+
+add_action(
+	'wp_enqueue_scripts',
+	function () {
+		if ( ! function_exists( 'abh_library_pages' ) || ! is_page( abh_library_pages() ) ) {
+			return;
+		}
+		$css = '.abh-library-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:16px;margin:0;padding:0;}';
+		wp_register_style( 'abh-library', false, array(), '1.0' );
+		wp_enqueue_style( 'abh-library' );
+		wp_add_inline_style( 'abh-library', $css );
 	}
-	if ( $q !== "" && ! in_array( "id", $view->frm_where, true ) ) {
-		$ids                        = abh_library_search_entry_ids();
-		$view->frm_where[]          = "id";
-		$view->frm_where_is[]       = "=";
-		$view->frm_where_val[]      = implode( ",", $ids );
-		$view->frm_where_or[]       = 0;
-		$view->frm_where_group[]    = 0;
-		$view->frm_where_group_or[] = 0;
-	}
-	return $view;
-} );
+);
+
+add_filter(
+	'the_content',
+	function ( $content ) {
+		if ( ! is_page( abh_library_pages() ) || ! in_the_loop() || ! is_main_query() ) {
+			return $content;
+		}
+		if ( strpos( $content, 'display-frm-data' ) !== false || strpos( $content, '[formidable' ) !== false ) {
+			$content = preg_replace( '/\[display-frm-data[^\]]*\]/', '[abh_library]', $content );
+			$content = preg_replace( '/\[formidable[^\]]*\]/', '', $content );
+		}
+		return $content;
+	},
+	5
+);
 
 add_filter( "the_content", function ( $content ) {
 	if ( ! is_page( abh_library_pages() ) || ! in_the_loop() || ! is_main_query() ) {
