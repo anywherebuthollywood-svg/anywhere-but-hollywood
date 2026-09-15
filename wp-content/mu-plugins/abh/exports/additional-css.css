@@ -2528,6 +2528,167 @@ body.single-movie #wpdcom .wpd-thread-info {
 }
 
 /* ============================================================
+   CUSTOM LIBRARY JOURNAL MODAL
+============================================================ */
+#abh-library-journal-modal .abh-journal-card {
+  max-width: 420px;
+  padding: 16px 20px 20px;
+  border-radius: 16px;
+  box-shadow: 0 24px 60px rgba(16, 32, 42, 0.28);
+  overflow: hidden;
+}
+
+#abh-library-journal-modal .abh-journal-card h2 {
+  margin: 0 0 14px;
+  padding: 0 28px 0 0;
+  font-size: 1.15rem;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  color: #2A4657;
+}
+
+.abh-library-journal {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  margin: 0;
+}
+
+.abh-library-watched {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  width: fit-content;
+  margin: 0;
+  padding: 8px 12px;
+  border: 1px solid #d5dde2;
+  border-radius: 8px;
+  font-size: 0.95rem;
+  font-weight: 600;
+  color: #2A4657;
+  cursor: pointer;
+  user-select: none;
+}
+
+.abh-library-journal.is-watched .abh-library-watched,
+.abh-library-watched:has(input:checked) {
+  background: #2A4657;
+  border-color: #2A4657;
+  color: #fff;
+}
+
+.abh-library-watched input {
+  position: absolute !important;
+  opacity: 0 !important;
+  width: 0 !important;
+  height: 0 !important;
+  margin: 0 !important;
+  pointer-events: none;
+}
+
+.abh-library-watched-fields[hidden] {
+  display: none !important;
+}
+
+.abh-library-watched-fields {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.abh-library-rating,
+.abh-library-formats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  border: 0;
+  margin: 0;
+  padding: 0;
+  min-width: 0;
+}
+
+.abh-library-rating legend,
+.abh-library-formats legend,
+.abh-library-notes {
+  display: block;
+  width: 100%;
+  margin: 0 0 6px;
+  padding: 0;
+  font-size: 0.82rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  color: #6b7c86;
+}
+
+.abh-library-rating label,
+.abh-library-formats label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  padding: 7px 12px;
+  border: 1px solid #d5dde2;
+  border-radius: 999px;
+  font-size: 13px;
+  font-weight: 600;
+  text-transform: none;
+  letter-spacing: 0;
+  color: #2A4657;
+  cursor: pointer;
+  user-select: none;
+}
+
+.abh-library-rating label:has(input:checked),
+.abh-library-formats label:has(input:checked) {
+  background: #2A4657;
+  border-color: #2A4657;
+  color: #fff;
+}
+
+.abh-library-rating input,
+.abh-library-formats input {
+  position: absolute !important;
+  opacity: 0 !important;
+  width: 0 !important;
+  height: 0 !important;
+  margin: 0 !important;
+  pointer-events: none;
+}
+
+.abh-library-notes textarea {
+  display: block;
+  width: 100%;
+  min-height: 72px;
+  max-height: 120px;
+  margin-top: 6px;
+  padding: 10px 12px;
+  border: 1px solid #d5dde2;
+  border-radius: 8px;
+  color: #2A4657;
+  font-size: 0.95rem;
+  line-height: 1.45;
+  resize: vertical;
+  box-shadow: none;
+}
+
+.abh-library-notes textarea:focus {
+  border-color: #F4C15A;
+  box-shadow: 0 0 0 2px rgba(244, 193, 90, 0.25);
+  outline: none;
+}
+
+#abh-library-journal-modal .frm_submit.button {
+  width: auto !important;
+  min-width: 160px;
+  height: auto !important;
+  padding: 10px 22px !important;
+  font-size: 15px !important;
+  line-height: 1.2 !important;
+  border-radius: 10px !important;
+}
+
+/* ============================================================
    FORMIDABLE VIEW TOOLBAR
 ============================================================ */
 .controls-bar {

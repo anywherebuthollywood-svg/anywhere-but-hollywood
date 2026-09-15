@@ -48,8 +48,9 @@ function abh_library_journal_form_markup( $row = null, $context = 'add' ) {
 	$formats = $row && is_array( $row['formats'] ) ? $row['formats'] : array();
 	$choices = function_exists( 'abh_library_format_choices' ) ? abh_library_format_choices() : array();
 	$id      = $row ? (int) $row['id'] : 0;
-	$html    = '<form class="abh-library-journal" data-context="' . esc_attr( $context ) . '" data-entry-id="' . esc_attr( (string) $id ) . '">';
+	$html    = '<form class="abh-library-journal' . ( $watched ? ' is-watched' : '' ) . '" data-context="' . esc_attr( $context ) . '" data-entry-id="' . esc_attr( (string) $id ) . '">';
 	$html   .= '<label class="abh-library-watched"><input type="checkbox" name="watched" value="1"' . ( $watched ? ' checked' : '' ) . ' /> Watched</label>';
+	$html   .= '<div class="abh-library-watched-fields"' . ( $watched ? '' : ' hidden' ) . '>';
 	$html   .= '<fieldset class="abh-library-rating"><legend>Rating</legend>';
 	for ( $i = 1; $i <= 5; $i++ ) {
 		$html .= '<label><input type="radio" name="rating" value="' . $i . '"' . ( $rating === $i ? ' checked' : '' ) . ' /> ' . $i . '</label>';
@@ -65,6 +66,7 @@ function abh_library_journal_form_markup( $row = null, $context = 'add' ) {
 		$html .= '<label><input type="checkbox" name="formats[]" value="' . esc_attr( $choice ) . '"' . ( in_array( $choice, $formats, true ) ? ' checked' : '' ) . ' /> ' . esc_html( $choice ) . '</label>';
 	}
 	$html .= '</fieldset>';
+	$html .= '</div>';
 	$html .= '<button type="submit" class="frm_submit button">' . ( $context === 'edit' ? 'Save' : 'Add to Library' ) . '</button>';
 	$html .= '</form>';
 	return $html;
@@ -136,8 +138,9 @@ add_action(
 		if ( $tmdb === '' ) {
 			wp_send_json_error( array( 'message' => 'Missing movie.' ), 400 );
 		}
+		$watched = ! empty( $_POST['watched'] );
 		$formats = array();
-		if ( isset( $_POST['formats'] ) ) {
+		if ( $watched && isset( $_POST['formats'] ) ) {
 			$raw = wp_unslash( $_POST['formats'] );
 			if ( is_string( $raw ) ) {
 				$try = json_decode( $raw, true );
@@ -150,9 +153,9 @@ add_action(
 			get_current_user_id(),
 			array(
 				'tmdb_id' => $tmdb,
-				'rating'  => isset( $_POST['rating'] ) ? wp_unslash( $_POST['rating'] ) : '',
-				'notes'   => isset( $_POST['notes'] ) ? wp_unslash( $_POST['notes'] ) : '',
-				'watched' => ! empty( $_POST['watched'] ),
+				'rating'  => $watched && isset( $_POST['rating'] ) ? wp_unslash( $_POST['rating'] ) : '',
+				'notes'   => $watched && isset( $_POST['notes'] ) ? wp_unslash( $_POST['notes'] ) : '',
+				'watched' => $watched,
 				'formats' => $formats,
 			)
 		);
@@ -214,12 +217,7 @@ add_action( "wp_footer", function () {
 <style>
 .logged-in .abh-library-actions:not(.is-ready) .abh-library-add-wrap,
 .logged-in .abh-library-actions:not(.is-ready) .abh-library-remove-wrap { visibility: hidden; }
-.abh-library-journal{display:flex;flex-direction:column;gap:12px;margin:0;}
-.abh-library-journal label,.abh-library-journal fieldset{margin:0;font-weight:600;color:#2A4657;}
-.abh-library-journal textarea{width:100%;min-height:72px;margin-top:6px;padding:8px;border:1px solid #c5d0d6;border-radius:6px;}
-.abh-library-rating,.abh-library-formats{display:flex;flex-wrap:wrap;gap:8px 12px;border:0;padding:0;}
-.abh-library-rating legend,.abh-library-formats legend{font-weight:700;margin-bottom:4px;padding:0;}
-.abh-library-journal label{font-weight:500;}
+.abh-library-watched-fields[hidden]{display:none!important;}
 </style>
 <div id="abh-remove-confirm" class="abh-confirm" hidden>
   <div class="abh-confirm-card" role="dialog" aria-modal="true" aria-labelledby="abh-remove-title">
@@ -231,8 +229,8 @@ add_action( "wp_footer", function () {
     </div>
   </div>
 </div>
-<div id="abh-library-journal-modal" class="abh-confirm" hidden>
-  <div class="abh-confirm-card" role="dialog" aria-modal="true" aria-labelledby="abh-journal-title">
+<div id="abh-library-journal-modal" class="abh-confirm abh-journal-modal" hidden>
+  <div class="abh-confirm-card abh-journal-card" role="dialog" aria-modal="true" aria-labelledby="abh-journal-title">
     <button type="button" class="abh-confirm-close" aria-label="Close">&times;</button>
     <h2 id="abh-journal-title">Add to Library</h2>
     <?php echo abh_library_journal_form_markup( null, 'add' ); ?>
@@ -266,6 +264,15 @@ document.addEventListener("DOMContentLoaded", function () {
     document.body.style.overflow = "";
   }
 
+  function syncWatchedFields(form) {
+    if (!form) return;
+    var watched = form.querySelector('input[name="watched"]');
+    var extra = form.querySelector(".abh-library-watched-fields");
+    var on = !!(watched && watched.checked);
+    if (extra) extra.hidden = !on;
+    form.classList.toggle("is-watched", on);
+  }
+
   function fillJournal(item, context) {
     if (!journalModal) return;
     var form = journalModal.querySelector("form.abh-library-journal");
@@ -289,6 +296,7 @@ document.addEventListener("DOMContentLoaded", function () {
     });
     var submit = form.querySelector("button[type=submit]");
     if (submit) submit.textContent = context === "edit" ? "Save" : "Add to Library";
+    syncWatchedFields(form);
   }
 
   function openJournal(context, item) {
@@ -307,6 +315,11 @@ document.addEventListener("DOMContentLoaded", function () {
     });
     var journalForm = journalModal.querySelector("form.abh-library-journal");
     if (journalForm) {
+      journalForm.addEventListener("change", function (e) {
+        if (e.target && e.target.name === "watched") {
+          syncWatchedFields(journalForm);
+        }
+      });
       journalForm.addEventListener("submit", function (e) {
         e.preventDefault();
         var body = new URLSearchParams();
@@ -315,15 +328,21 @@ document.addEventListener("DOMContentLoaded", function () {
         body.set("path", window.location.pathname);
         if (pageTmdb) body.set("tmdb_id", pageTmdb);
         var watched = journalForm.querySelector('input[name="watched"]');
-        if (watched && watched.checked) body.set("watched", "1");
+        var isWatched = !!(watched && watched.checked);
+        if (isWatched) body.set("watched", "1");
         var rating = journalForm.querySelector('input[name="rating"]:checked');
-        body.set("rating", rating ? rating.value : "");
         var notes = journalForm.querySelector('textarea[name="notes"]');
-        body.set("notes", notes ? notes.value : "");
         var formats = [];
-        journalForm.querySelectorAll('input[name="formats[]"]:checked').forEach(function (box) {
-          formats.push(box.value);
-        });
+        if (isWatched) {
+          body.set("rating", rating ? rating.value : "");
+          body.set("notes", notes ? notes.value : "");
+          journalForm.querySelectorAll('input[name="formats[]"]:checked').forEach(function (box) {
+            formats.push(box.value);
+          });
+        } else {
+          body.set("rating", "");
+          body.set("notes", "");
+        }
         body.set("formats", JSON.stringify(formats));
         var submit = journalForm.querySelector("button[type=submit]");
         if (submit) submit.disabled = true;
