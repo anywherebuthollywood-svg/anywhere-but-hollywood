@@ -59,7 +59,7 @@ function abh_parse_fb_movie_mention( $message ) {
 			'year'  => $year,
 		);
 	};
-	if ( preg_match( '/(?<![\p{L}])([\p{Lu}][\p{Lu}0-9][\p{Lu}0-9 .,:\'’!&\/-]{0,80}?)(?:\s*\([^)]+\))?\s*\((' . $year_re . ')\)/u', $message, $m ) ) {
+	if ( preg_match( '/(?<![\p{L}])([\p{Lu}][\'’]?[\p{Lu}0-9][\p{Lu}0-9 .,:\'’!&\/-]{0,80}?)(?:\s*\([^)]+\))?\s*\((' . $year_re . ')\)/u', $message, $m ) ) {
 		$hit = $pack( $m[1], $m[2] );
 		if ( $hit && mb_strlen( $hit['title'] ) < 80 ) {
 			return $hit;
@@ -729,6 +729,17 @@ if ( defined( 'WP_CLI' ) && WP_CLI ) {
 				WP_CLI::error( $out->get_error_message() );
 			}
 			WP_CLI::success( 'Movies ' . $out['posts'] . ', notes ' . $out['notes'] . ', editions ' . $out['added'] . '.' );
+		}
+	);
+	WP_CLI::add_command(
+		'abh collapse-editions',
+		function ( $args, $assoc ) {
+			$movie = isset( $assoc['movie'] ) ? (int) $assoc['movie'] : 0;
+			if ( $movie < 1 ) {
+				WP_CLI::error( 'Pass --movie=<id>' );
+			}
+			$trashed = abh_collapse_edition_duplicates( $movie );
+			WP_CLI::success( 'Trashed ' . count( $trashed ) . ' duplicate edition(s) on movie ' . $movie . '.' );
 		}
 	);
 	WP_CLI::add_command(

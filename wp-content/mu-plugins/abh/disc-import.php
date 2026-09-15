@@ -309,7 +309,7 @@ function abh_fb_apply_physical_comment( $movie_id, $fb_post ) {
 	}
 	$added = 0;
 	foreach ( abh_fb_parse_physical_editions( $text ) as $fields ) {
-		$id = abh_disc_create(
+		$id = abh_add_edition(
 			$movie_id,
 			$fields,
 			array(

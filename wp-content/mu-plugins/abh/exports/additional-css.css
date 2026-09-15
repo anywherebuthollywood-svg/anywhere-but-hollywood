@@ -1144,6 +1144,7 @@ body.admin-bar .saved-movie-poster {
   font-size: 1rem;
   font-weight: 700;
   color: #2A4657;
+  text-transform: none;
 }
 
 .abh-watch-group {
@@ -1171,7 +1172,6 @@ body.admin-bar .saved-movie-poster {
   font-weight: 700;
   letter-spacing: 0.04em;
   line-height: 1.25;
-  text-transform: uppercase;
   color: #6b7c86;
 }
 
@@ -1269,6 +1269,7 @@ body.admin-bar .saved-movie-poster {
   font-size: 1rem;
   font-weight: 700;
   color: #2A4657;
+  text-transform: none;
 }
 
 .abh-disc-fb-notes {
@@ -1465,6 +1466,7 @@ body.admin-bar .saved-movie-poster {
   font-weight: 600;
   color: #6b7c86;
   list-style: none;
+  text-transform: none;
 }
 
 .abh-disc-add summary::-webkit-details-marker {
@@ -2037,6 +2039,7 @@ body.single-movie #wpdcom .wpd-thread-info {
   font-weight: 700;
   color: #2A4657;
   letter-spacing: -0.02em;
+  text-transform: none;
 }
 
 .movie-page-title {
@@ -2088,6 +2091,7 @@ body.single-movie #wpdcom .wpd-thread-info {
   font-weight: 600;
   color: #6b7c86;
   list-style: none;
+  text-transform: none;
 }
 
 .movie-credits-more summary::-webkit-details-marker {
@@ -2123,7 +2127,6 @@ body.single-movie #wpdcom .wpd-thread-info {
   font-size: 0.72rem;
   font-weight: 700;
   letter-spacing: 0.04em;
-  text-transform: uppercase;
   color: #6b7c86;
   padding-top: 3px;
 }

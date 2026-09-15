@@ -371,29 +371,155 @@ function abh_disc_query( $movie_id ) {
 	);
 }
 
-function abh_disc_is_duplicate( $movie_id, $fields, $ignore_id = 0 ) {
-	$posts = abh_disc_query( $movie_id );
-	foreach ( $posts as $post ) {
+function abh_edition_norm_label( $label ) {
+	$label = trim( preg_replace( "/\s+/", " ", (string) $label ) );
+	if ( $label === "" ) {
+		return "";
+	}
+	return function_exists( "mb_strtolower" ) ? mb_strtolower( $label ) : strtolower( $label );
+}
+
+function abh_edition_identity( $fields ) {
+	$fields = abh_disc_sanitize_fields( $fields );
+	return array(
+		"format"  => $fields["format"],
+		"year"    => $fields["year"],
+		"country" => $fields["country"],
+		"label"   => abh_edition_norm_label( $fields["label"] ),
+		"upc"     => $fields["upc"],
+	);
+}
+
+function abh_edition_identity_from_post( $disc_id ) {
+	$disc_id = (int) $disc_id;
+	return array(
+		"format"  => abh_disc_meta( $disc_id, "abh_disc_format" ),
+		"year"    => abh_disc_meta( $disc_id, "abh_disc_year" ),
+		"country" => abh_disc_match_country( abh_disc_meta( $disc_id, "abh_disc_country" ) ),
+		"label"   => abh_edition_norm_label( abh_disc_meta( $disc_id, "abh_disc_label" ) ),
+		"upc"     => abh_disc_meta( $disc_id, "abh_disc_upc" ),
+	);
+}
+
+function abh_edition_identities_match( $have, $want, $subset = true ) {
+	if ( $have["format"] !== $want["format"] ) {
+		return false;
+	}
+	if ( $have["year"] !== $want["year"] ) {
+		return false;
+	}
+	if ( $have["label"] !== $want["label"] ) {
+		return false;
+	}
+	if ( $have["country"] === $want["country"] ) {
+		return true;
+	}
+	if ( $subset && ( $have["country"] === "" || $want["country"] === "" ) ) {
+		return true;
+	}
+	return false;
+}
+
+function abh_edition_list( $movie_id ) {
+	$movie_id = (int) $movie_id;
+	if ( $movie_id < 1 ) {
+		return array();
+	}
+	return get_posts(
+		array(
+			"post_type"      => "abh_disc",
+			"post_parent"    => $movie_id,
+			"post_status"    => "publish",
+			"posts_per_page" => -1,
+			"orderby"        => "date",
+			"order"          => "ASC",
+			"no_found_rows"  => true,
+		)
+	);
+}
+
+function abh_edition_exists( $movie_id, $fields, $ignore_id = 0 ) {
+	$movie_id = (int) $movie_id;
+	if ( $movie_id < 1 ) {
+		return false;
+	}
+	$want = abh_edition_identity( $fields );
+	if ( $want["format"] === "" ) {
+		return false;
+	}
+	foreach ( abh_edition_list( $movie_id ) as $post ) {
 		if ( $ignore_id && (int) $post->ID === (int) $ignore_id ) {
 			continue;
 		}
-		$format = abh_disc_meta( $post->ID, "abh_disc_format" );
-		if ( $format !== $fields["format"] ) {
-			continue;
-		}
-		$upc = abh_disc_meta( $post->ID, "abh_disc_upc" );
-		if ( $fields["upc"] !== "" && $upc !== "" && $upc === $fields["upc"] ) {
+		$have = abh_edition_identity_from_post( $post->ID );
+		if ( $want["upc"] !== "" && $have["upc"] !== "" && $want["upc"] === $have["upc"] ) {
 			return true;
 		}
-		$same  = abh_disc_match_country( abh_disc_meta( $post->ID, "abh_disc_country" ) ) === $fields["country"];
-		$same  = $same && strtolower( abh_disc_meta( $post->ID, "abh_disc_label" ) ) === strtolower( $fields["label"] );
-		$same  = $same && abh_disc_meta( $post->ID, "abh_disc_year" ) === $fields["year"];
-		$same  = $same && abh_disc_match_region( abh_disc_meta( $post->ID, "abh_disc_region" ) ) === $fields["region"];
-		if ( $same ) {
+		if ( abh_edition_identities_match( $have, $want, true ) ) {
 			return true;
 		}
 	}
 	return false;
+}
+
+function abh_disc_is_duplicate( $movie_id, $fields, $ignore_id = 0 ) {
+	return abh_edition_exists( $movie_id, $fields, $ignore_id );
+}
+
+function abh_add_edition( $movie_id, $fields, $args = array() ) {
+	$movie_id = (int) $movie_id;
+	if ( $movie_id < 1 ) {
+		return 0;
+	}
+	$fields = abh_disc_sanitize_fields( $fields );
+	if ( $fields["format"] === "" ) {
+		return 0;
+	}
+	if ( abh_edition_exists( $movie_id, $fields ) ) {
+		return 0;
+	}
+	$author  = isset( $args["author"] ) ? (int) $args["author"] : get_current_user_id();
+	$source  = isset( $args["source"] ) ? sanitize_key( $args["source"] ) : "member";
+	$disc_id = wp_insert_post(
+		array(
+			"post_type"              => "abh_disc",
+			"post_status"            => "publish",
+			"post_parent"            => $movie_id,
+			"post_author"            => $author ? $author : 0,
+			"post_title"             => abh_disc_title_from_fields( $fields ),
+			"post_content"           => "",
+			"abh_allow_disc_publish" => true,
+		),
+		true
+	);
+	if ( is_wp_error( $disc_id ) || ! $disc_id ) {
+		return 0;
+	}
+	abh_disc_write_fields( $disc_id, $fields );
+	update_post_meta( $disc_id, "abh_disc_source", $source !== "" ? $source : "member" );
+	return (int) $disc_id;
+}
+
+function abh_collapse_edition_duplicates( $movie_id ) {
+	$trashed = array();
+	$kept    = array();
+	foreach ( abh_edition_list( $movie_id ) as $post ) {
+		$have   = abh_edition_identity_from_post( $post->ID );
+		$is_dup = false;
+		foreach ( $kept as $kept_id ) {
+			if ( abh_edition_identities_match( abh_edition_identity_from_post( $kept_id ), $have, false ) ) {
+				$is_dup = true;
+				break;
+			}
+		}
+		if ( $is_dup ) {
+			wp_trash_post( $post->ID );
+			$trashed[] = (int) $post->ID;
+			continue;
+		}
+		$kept[] = (int) $post->ID;
+	}
+	return $trashed;
 }
 
 function abh_disc_user_over_limit( $user_id ) {
@@ -418,37 +544,7 @@ function abh_disc_user_over_limit( $user_id ) {
 }
 
 function abh_disc_create( $movie_id, $fields, $args = array() ) {
-	$movie_id = (int) $movie_id;
-	if ( $movie_id < 1 ) {
-		return 0;
-	}
-	$fields = abh_disc_sanitize_fields( $fields );
-	if ( $fields["format"] === "" ) {
-		return 0;
-	}
-	if ( abh_disc_is_duplicate( $movie_id, $fields ) ) {
-		return 0;
-	}
-	$author = isset( $args["author"] ) ? (int) $args["author"] : get_current_user_id();
-	$source = isset( $args["source"] ) ? sanitize_key( $args["source"] ) : "member";
-	$disc_id = wp_insert_post(
-		array(
-			"post_type"              => "abh_disc",
-			"post_status"            => "publish",
-			"post_parent"            => $movie_id,
-			"post_author"            => $author ? $author : 0,
-			"post_title"             => abh_disc_title_from_fields( $fields ),
-			"post_content"           => "",
-			"abh_allow_disc_publish" => true,
-		),
-		true
-	);
-	if ( is_wp_error( $disc_id ) || ! $disc_id ) {
-		return 0;
-	}
-	abh_disc_write_fields( $disc_id, $fields );
-	update_post_meta( $disc_id, "abh_disc_source", $source !== "" ? $source : "member" );
-	return (int) $disc_id;
+	return abh_add_edition( $movie_id, $fields, $args );
 }
 
 function abh_disc_write_fields( $disc_id, $fields ) {
@@ -843,7 +939,7 @@ function abh_disc_form_html( $movie_id, $disc = null ) {
 	}
 	$html .= "</select></p>";
 
-	$html .= '<p class="abh-disc-field"><label for="' . esc_attr( $uid ) . '-region">Disc region <span>(optional)</span></label>';
+	$html .= '<p class="abh-disc-field"><label for="' . esc_attr( $uid ) . '-region">Disc Region <span>(optional)</span></label>';
 	$html .= '<select id="' . esc_attr( $uid ) . '-region" name="region">';
 	$html .= '<option value="">None</option>';
 	foreach ( abh_disc_regions() as $key => $name ) {
@@ -872,13 +968,13 @@ function abh_disc_form_html( $movie_id, $disc = null ) {
 	}
 	$html .= '<span class="abh-disc-label-hint">Pick a saved label or type a new one. Use × to remove a name from the shared list.</span></p>';
 
-	$html .= '<p class="abh-disc-field"><label for="' . esc_attr( $uid ) . '-year">Release year <span>(optional)</span></label>';
+	$html .= '<p class="abh-disc-field"><label for="' . esc_attr( $uid ) . '-year">Release Year <span>(optional)</span></label>';
 	$html .= '<input id="' . esc_attr( $uid ) . '-year" name="release_year" type="text" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" autocomplete="off" value="' . esc_attr( $values["year"] ) . '" /></p>';
 
-	$html .= '<p class="abh-disc-field"><label for="' . esc_attr( $uid ) . '-upc">UPC / barcode <span>(optional)</span></label>';
+	$html .= '<p class="abh-disc-field"><label for="' . esc_attr( $uid ) . '-upc">UPC / Barcode <span>(optional)</span></label>';
 	$html .= '<input id="' . esc_attr( $uid ) . '-upc" name="upc" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="14" autocomplete="off" value="' . esc_attr( $values["upc"] ) . '" /></p>';
 
-	$html .= '<p class="abh-disc-submit"><button type="submit" class="frm_submit button">' . ( $is_edit ? "Save changes" : "Add edition" ) . "</button>";
+	$html .= '<p class="abh-disc-submit"><button type="submit" class="frm_submit button">' . ( $is_edit ? "Save Changes" : "Add Edition" ) . "</button>";
 	if ( $is_edit ) {
 		$html .= '<button type="button" class="abh-disc-cancel">Cancel</button>';
 	}
@@ -970,8 +1066,8 @@ function abh_disc_markup( $movie_id = 0 ) {
 	$discs  = abh_disc_query( $movie_id );
 	$code   = ! empty( $_GET["abh_disc"] ) ? sanitize_key( wp_unslash( $_GET["abh_disc"] ) ) : "";
 	$open   = ( ( $code === "error" && abh_disc_request_id() < 1 ) || $code === "label_hidden" ) ? " open" : "";
-	$html   = '<section class="abh-discs" id="abh-discs" aria-label="Physical editions">';
-	$html  .= '<p class="abh-discs-title">Physical editions</p>';
+	$html   = '<section class="abh-discs" id="abh-discs" aria-label="Physical Editions">';
+	$html  .= '<p class="abh-discs-title">Physical Editions</p>';
 	$html  .= abh_disc_notice_html();
 	$notes  = get_post_meta( $movie_id, "abh_fb_physical_notes", true );
 	$notes  = is_string( $notes ) ? trim( $notes ) : "";
@@ -991,11 +1087,11 @@ function abh_disc_markup( $movie_id = 0 ) {
 	}
 	if ( is_user_logged_in() ) {
 		$html .= '<details class="abh-disc-add"' . $open . ">";
-		$html .= "<summary>Add an edition</summary>";
+		$html .= "<summary>Add an Edition</summary>";
 		$html .= abh_disc_form_html( $movie_id );
 		$html .= "</details>";
 	} else {
-		$html .= '<p class="abh-discs-login"><button type="button" class="abh-login-gate frm_submit button" data-login-title="Add a disc edition" data-login-copy="Create a free account to list DVD, Blu-ray, and other physical releases you own.">Sign in to add a disc</button></p>';
+		$html .= '<p class="abh-discs-login"><button type="button" class="abh-login-gate frm_submit button" data-login-title="Add a Disc Edition" data-login-copy="Create a free account to list DVD, Blu-ray, and other physical releases you own.">Sign In to Add a Disc</button></p>';
 	}
 	$html .= "</section>";
 	$html .= abh_disc_label_script();

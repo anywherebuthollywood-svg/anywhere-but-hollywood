@@ -42,7 +42,7 @@ function abh_tmdb_watch_providers( $tmdb, $country = "US" ) {
 		$labels      = array(
 			"flatrate" => "Stream",
 			"free"     => "Free",
-			"ads"      => "With ads",
+			"ads"      => "With Ads",
 			"rent"     => "Rent",
 			"buy"      => "Buy",
 		);
@@ -77,8 +77,8 @@ function abh_tmdb_watch_providers( $tmdb, $country = "US" ) {
 function abh_watch_provider_short_name( $name ) {
 	$map = array(
 		"Amazon Prime Video"              => "Prime",
-		"Amazon Prime Video with Ads"     => "Prime ads",
-		"Amazon Prime Video Free with Ads" => "Prime ads",
+		"Amazon Prime Video with Ads"     => "Prime Ads",
+		"Amazon Prime Video Free with Ads" => "Prime Ads",
 		"The Roku Channel"                => "Roku",
 		"Plex Channel"                    => "Plex",
 		"Google Play Movies"              => "Play",
@@ -96,8 +96,8 @@ function abh_justwatch_markup( $tmdb, $title = "" ) {
 	}
 	$data = abh_tmdb_watch_providers( $tmdb, "US" );
 	$link = $data["link"] !== "" ? $data["link"] : "https://www.justwatch.com/us/search?q=" . rawurlencode( $title );
-	$html = '<section class="abh-justwatch" aria-label="Streaming options">';
-	$html .= '<p class="abh-justwatch-title">Where to watch</p>';
+	$html = '<section class="abh-justwatch" aria-label="Streaming Options">';
+	$html .= '<p class="abh-justwatch-title">Where to Watch</p>';
 	if ( empty( $data["groups"] ) ) {
 		$html .= '<p class="abh-justwatch-empty">No US streaming, rental, or purchase options listed right now.</p>';
 	} else {

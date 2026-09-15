@@ -410,7 +410,7 @@ function abh_movie_page_body() {
 	$cast_rest  = array_slice( $cast_names, 5 );
 
 	$primary  = "";
-	$primary .= abh_movie_credit_row( "Directed by", abh_movie_cf( "director" ) );
+	$primary .= abh_movie_credit_row( "Directed By", abh_movie_cf( "director" ) );
 	if ( $runtime !== "" && $runtime !== "0" ) {
 		$primary .= abh_movie_credit_row( "Runtime", $runtime . " minutes" );
 	}
@@ -422,15 +422,15 @@ function abh_movie_page_body() {
 	$more .= abh_movie_credit_row( "Genres", abh_movie_cf( "genres" ) );
 	$more .= abh_movie_credit_row( "Language", abh_movie_cf( "spoken_languages" ) );
 	$more .= abh_movie_credit_row( "Studios", abh_movie_cf( "production_companies" ) );
-	$more .= abh_movie_credit_row( "Written by", abh_movie_cf( "writers" ) );
-	$more .= abh_movie_credit_row( "Also starring", implode( ", ", $cast_rest ) );
+	$more .= abh_movie_credit_row( "Written By", abh_movie_cf( "writers" ) );
+	$more .= abh_movie_credit_row( "Also Starring", implode( ", ", $cast_rest ) );
 
 	if ( $primary !== "" || $more !== "" ) {
 		if ( $primary !== "" ) {
 			$tmdb .= '<dl class="movie-page-credits">' . $primary . "</dl>";
 		}
 		if ( $more !== "" ) {
-			$tmdb .= '<details class="movie-credits-more"><summary>More credits</summary>';
+			$tmdb .= '<details class="movie-credits-more"><summary>More Credits</summary>';
 			$tmdb .= '<dl class="movie-page-credits movie-page-credits--more">' . $more . "</dl></details>";
 		}
 	}
@@ -443,7 +443,7 @@ function abh_movie_page_body() {
 	}
 
 	if ( $tmdb !== "" ) {
-		$tmdb = '<h2 class="movie-page-about">About the film</h2>' . $tmdb;
+		$tmdb = '<h2 class="movie-page-about">About the Film</h2>' . $tmdb;
 	}
 
 	if ( $has_fb && $tmdb !== "" ) {
