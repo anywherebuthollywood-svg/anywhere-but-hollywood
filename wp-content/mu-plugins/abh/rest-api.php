@@ -211,27 +211,6 @@ function abh_rest_library_form_ready() {
 	return function_exists( 'abh_library_table_ready' ) && abh_library_table_ready();
 }
 
-function abh_rest_library_meta( $entry, $key ) {
-	$fid = abh_frm_field_id( $key );
-	if ( ! $fid || ! isset( $entry->metas[ $fid ] ) ) {
-		return '';
-	}
-	return maybe_unserialize( $entry->metas[ $fid ] );
-}
-
-function abh_rest_library_tmdb( $entry ) {
-	$raw = abh_rest_library_meta( $entry, 'n64z' );
-	$tmdb = function_exists( 'abh_normalize_tmdb_id' ) ? abh_normalize_tmdb_id( $raw ) : preg_replace( '/[^0-9]/', '', (string) $raw );
-	if ( $tmdb !== '' ) {
-		return $tmdb;
-	}
-	if ( function_exists( 'abh_library_entry_tmdb' ) ) {
-		return abh_library_entry_tmdb( (int) $entry->id, $entry );
-	}
-	$url = abh_rest_library_meta( $entry, 'zl6lj2' );
-	return function_exists( 'abh_tmdb_from_movie_path' ) ? abh_tmdb_from_movie_path( is_string( $url ) ? $url : '' ) : '';
-}
-
 function abh_rest_is_watched_value( $value ) {
 	if ( is_array( $value ) ) {
 		foreach ( $value as $item ) {
@@ -244,102 +223,38 @@ function abh_rest_is_watched_value( $value ) {
 	return stripos( (string) $value, 'Watched' ) !== false;
 }
 
-function abh_rest_notes_text( $value ) {
-	if ( function_exists( 'abh_unwrap_notes' ) ) {
-		return abh_unwrap_notes( is_string( $value ) ? $value : (string) $value );
+function abh_rest_library_lookup( $entry_id ) {
+	$entry_id = (int) $entry_id;
+	if ( $entry_id < 1 || ! function_exists( 'abh_library_get' ) ) {
+		return null;
 	}
-	return trim( wp_strip_all_tags( (string) $value ) );
-}
-
-function abh_rest_library_item_from_map( $entry_id, $row, $created_at = '' ) {
-	$tmdb = '';
-	if ( ! empty( $row['tmdb'] ) ) {
-		$tmdb = function_exists( 'abh_normalize_tmdb_id' ) ? abh_normalize_tmdb_id( $row['tmdb'] ) : preg_replace( '/[^0-9]/', '', (string) $row['tmdb'] );
+	$row = abh_library_get( $entry_id );
+	if ( $row ) {
+		return $row;
 	}
-	if ( $tmdb === '' && ! empty( $row['url'] ) && function_exists( 'abh_tmdb_from_movie_path' ) ) {
-		$tmdb = abh_tmdb_from_movie_path( (string) $row['url'] );
+	if ( ! function_exists( 'abh_library_table' ) ) {
+		return null;
 	}
-	$rating = isset( $row['rating'] ) ? trim( (string) $row['rating'] ) : '';
-	$rating = preg_match( '/^[1-5]$/', $rating ) ? (int) $rating : null;
-	$permalink = '';
-	if ( $tmdb !== '' ) {
-		$permalink = home_url( user_trailingslashit( 'movie/' . $tmdb ) );
-	} elseif ( ! empty( $row['url'] ) ) {
-		$path = (string) $row['url'];
-		$permalink = ( strpos( $path, 'http://' ) === 0 || strpos( $path, 'https://' ) === 0 ) ? $path : home_url( $path );
-	}
-	return array(
-		'entry_id'   => (int) $entry_id,
-		'tmdb'       => $tmdb !== '' ? (int) $tmdb : 0,
-		'title'      => isset( $row['title'] ) ? (string) $row['title'] : '',
-		'year'       => isset( $row['year'] ) ? (string) $row['year'] : '',
-		'poster'     => isset( $row['poster'] ) ? (string) $row['poster'] : '',
-		'permalink'  => $permalink,
-		'rating'     => $rating,
-		'notes'      => abh_rest_notes_text( isset( $row['notes'] ) ? $row['notes'] : '' ),
-		'watched'    => abh_rest_is_watched_value( isset( $row['watched'] ) ? $row['watched'] : '' ),
-		'created_at' => $created_at,
+	global $wpdb;
+	$found = $wpdb->get_row(
+		$wpdb->prepare(
+			'SELECT * FROM ' . abh_library_table() . ' WHERE frm_entry_id = %d LIMIT 1',
+			$entry_id
+		),
+		ARRAY_A
 	);
-}
-
-function abh_rest_library_item_from_entry( $entry ) {
-	$watched = abh_rest_library_meta( $entry, 'lfov1' );
-	$row     = array(
-		'tmdb'    => abh_rest_library_meta( $entry, 'n64z' ),
-		'url'     => abh_rest_library_meta( $entry, 'zl6lj2' ),
-		'title'   => abh_rest_library_meta( $entry, 'tzsf2' ),
-		'year'    => abh_rest_library_meta( $entry, 'v0y1r' ),
-		'poster'  => abh_rest_library_meta( $entry, 'xyeb92' ),
-		'rating'  => abh_rest_library_meta( $entry, 'je8io' ),
-		'notes'   => abh_rest_library_meta( $entry, 't0fci' ),
-		'watched' => $watched,
-	);
-	$created = isset( $entry->created_at ) ? (string) $entry->created_at : '';
-	return abh_rest_library_item_from_map( $entry->id, $row, $created );
+	return function_exists( 'abh_library_decode_row' ) ? abh_library_decode_row( $found ) : null;
 }
 
 function abh_rest_own_library_entry( $entry_id ) {
-	$entry_id = (int) $entry_id;
-	if ( $entry_id < 1 || ! function_exists( 'abh_library_get' ) ) {
-		return new WP_Error( 'abh_not_found', 'Not found.', array( 'status' => 404 ) );
-	}
-	$row = abh_library_enrich( abh_library_get( $entry_id, get_current_user_id() ) );
+	$row = abh_rest_library_lookup( $entry_id );
 	if ( ! $row ) {
 		return new WP_Error( 'abh_not_found', 'Not found.', array( 'status' => 404 ) );
 	}
-	return $row;
-}
-
-function abh_rest_library_entry_ids_for_tmdb( $tmdb_id ) {
-	$tmdb_id = function_exists( 'abh_normalize_tmdb_id' ) ? abh_normalize_tmdb_id( $tmdb_id ) : (string) (int) $tmdb_id;
-	if ( $tmdb_id === '' || ! is_user_logged_in() ) {
-		return array();
+	if ( (int) $row['user_id'] !== get_current_user_id() ) {
+		return new WP_Error( 'abh_forbidden', 'Not found.', array( 'status' => 403 ) );
 	}
-	$path = '/movie/' . $tmdb_id . '/';
-	if ( function_exists( 'abh_library_entry_ids_for_path' ) ) {
-		$ids = abh_library_entry_ids_for_path( $path );
-		if ( $ids ) {
-			return $ids;
-		}
-	}
-	global $wpdb;
-	$tmdb_field = (int) abh_frm_field_id( 'n64z' );
-	if ( ! $tmdb_field ) {
-		return array();
-	}
-	$sql = "SELECT e.id FROM {$wpdb->prefix}frm_items e INNER JOIN {$wpdb->prefix}frm_item_metas m ON m.item_id = e.id AND m.field_id = %d WHERE e.form_id = %d AND e.user_id = %d AND e.is_draft = 0 AND m.meta_value = %s";
-	return array_map(
-		'intval',
-		(array) $wpdb->get_col(
-			$wpdb->prepare(
-				$sql,
-				$tmdb_field,
-				abh_frm_form_id( 'saved-movies-form' ),
-				get_current_user_id(),
-				$tmdb_id
-			)
-		)
-	);
+	return function_exists( 'abh_library_enrich' ) ? abh_library_enrich( $row ) : $row;
 }
 
 function abh_rest_list_library( $request ) {
@@ -393,8 +308,10 @@ function abh_rest_sanitize_rating( $value ) {
 }
 
 function abh_rest_sanitize_notes( $value ) {
-	$notes = is_string( $value ) ? $value : (string) $value;
-	$notes = sanitize_textarea_field( $notes );
+	if ( function_exists( 'abh_library_sanitize_notes' ) ) {
+		return abh_library_sanitize_notes( $value );
+	}
+	$notes = sanitize_textarea_field( is_string( $value ) ? $value : (string) $value );
 	if ( function_exists( 'abh_unwrap_notes' ) ) {
 		$notes = abh_unwrap_notes( $notes );
 	}
@@ -404,53 +321,21 @@ function abh_rest_sanitize_notes( $value ) {
 	return $notes;
 }
 
-function abh_rest_library_item_meta_for_movie( $post_id, $tmdb_id, $extra = array() ) {
-	$post_id = (int) $post_id;
-	$title   = trim( (string) get_post_meta( $post_id, 'cf_movie_name', true ) );
-	if ( $title === '' ) {
-		$title = trim( wp_strip_all_tags( get_the_title( $post_id ) ) );
+function abh_rest_sanitize_formats( $value ) {
+	if ( function_exists( 'abh_library_normalize_formats' ) ) {
+		return abh_library_normalize_formats( $value );
 	}
-	$year = trim( (string) get_post_meta( $post_id, 'cf_release_year', true ) );
-	$date = trim( (string) get_post_meta( $post_id, 'cf_release_date', true ) );
-	if ( $year === '' && $date !== '' ) {
-		$year = substr( $date, 0, 4 );
+	if ( ! is_array( $value ) ) {
+		return array();
 	}
-	$poster = function_exists( 'abh_movie_poster_source_url' ) ? abh_movie_poster_source_url( $post_id ) : '';
-	$meta   = array();
-	$map    = array(
-		'tzsf2'  => $title,
-		'v0y1r'  => $year,
-		'kcpb52' => $date,
-		'xyeb92' => $poster,
-		'n64z'   => $tmdb_id,
-		'zl6lj2' => '/movie/' . $tmdb_id . '/',
-		'3fwyg2' => (string) get_current_user_id(),
-	);
-	foreach ( $map as $key => $value ) {
-		$fid = (int) abh_frm_field_id( $key );
-		if ( $fid && $value !== '' ) {
-			$meta[ $fid ] = $value;
+	$out = array();
+	foreach ( $value as $item ) {
+		$item = trim( wp_strip_all_tags( (string) $item ) );
+		if ( $item !== '' ) {
+			$out[] = $item;
 		}
 	}
-	if ( array_key_exists( 'rating', $extra ) && $extra['rating'] !== '' ) {
-		$fid = (int) abh_frm_field_id( 'je8io' );
-		if ( $fid ) {
-			$meta[ $fid ] = $extra['rating'];
-		}
-	}
-	if ( array_key_exists( 'notes', $extra ) && $extra['notes'] !== '' ) {
-		$fid = (int) abh_frm_field_id( 't0fci' );
-		if ( $fid ) {
-			$meta[ $fid ] = $extra['notes'];
-		}
-	}
-	if ( ! empty( $extra['watched'] ) ) {
-		$fid = (int) abh_frm_field_id( 'lfov1' );
-		if ( $fid ) {
-			$meta[ $fid ] = array( 'Watched' );
-		}
-	}
-	return $meta;
+	return $out;
 }
 
 function abh_rest_add_library( $request ) {
@@ -491,7 +376,7 @@ function abh_rest_add_library( $request ) {
 		$data['watched'] = rest_sanitize_boolean( $request->get_param( 'watched' ) );
 	}
 	if ( $request->has_param( 'formats' ) ) {
-		$data['formats'] = $request->get_param( 'formats' );
+		$data['formats'] = abh_rest_sanitize_formats( $request->get_param( 'formats' ) );
 	}
 	$row = abh_library_save( get_current_user_id(), $data );
 	if ( is_wp_error( $row ) ) {
@@ -529,7 +414,7 @@ function abh_rest_update_library_entry( $request ) {
 		$changed         = true;
 	}
 	if ( $request->has_param( 'formats' ) ) {
-		$data['formats'] = $request->get_param( 'formats' );
+		$data['formats'] = abh_rest_sanitize_formats( $request->get_param( 'formats' ) );
 		$changed         = true;
 	}
 	if ( ! $changed ) {
