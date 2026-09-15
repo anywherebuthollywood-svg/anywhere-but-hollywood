@@ -210,6 +210,66 @@ function abh_fb_attachment_by_key( $key ) {
 	return (int) $id;
 }
 
+function abh_fb_attachment_file_ok( $att_id ) {
+	$att_id = (int) $att_id;
+	if ( $att_id < 1 ) {
+		return false;
+	}
+	$post = get_post( $att_id );
+	if ( ! $post || $post->post_type !== 'attachment' ) {
+		return false;
+	}
+	$file = get_attached_file( $att_id );
+	return is_string( $file ) && $file !== '' && file_exists( $file );
+}
+
+function abh_fb_restore_attachment_file( $att_id, $url ) {
+	$att_id = (int) $att_id;
+	$rel    = get_post_meta( $att_id, '_wp_attached_file', true );
+	if ( ! is_string( $rel ) || $rel === '' ) {
+		return new WP_Error( 'abh_fb_no_path', 'Attachment has no file path.' );
+	}
+	$uploads = wp_get_upload_dir();
+	if ( ! empty( $uploads['error'] ) ) {
+		return new WP_Error( 'abh_fb_uploads', (string) $uploads['error'] );
+	}
+	$dest = trailingslashit( $uploads['basedir'] ) . ltrim( str_replace( '\\', '/', $rel ), '/' );
+	$dir  = dirname( $dest );
+	if ( ! wp_mkdir_p( $dir ) ) {
+		return new WP_Error( 'abh_fb_mkdir', 'Could not create upload directory.' );
+	}
+	$tmp = download_url( $url, 25 );
+	if ( is_wp_error( $tmp ) ) {
+		return $tmp;
+	}
+	$copied = copy( $tmp, $dest );
+	if ( file_exists( $tmp ) ) {
+		wp_delete_file( $tmp );
+	}
+	if ( ! $copied || ! file_exists( $dest ) ) {
+		return new WP_Error( 'abh_fb_copy', 'Could not save image file.' );
+	}
+	require_once ABSPATH . 'wp-admin/includes/image.php';
+	$meta = wp_generate_attachment_metadata( $att_id, $dest );
+	if ( is_array( $meta ) && $meta ) {
+		wp_update_attachment_metadata( $att_id, $meta );
+	}
+	return $att_id;
+}
+
+function abh_fb_delete_broken_attachment( $att_id ) {
+	$att_id = (int) $att_id;
+	if ( $att_id < 1 ) {
+		return;
+	}
+	$file = get_attached_file( $att_id );
+	if ( is_string( $file ) && $file !== '' && file_exists( $file ) ) {
+		delete_post_meta( $att_id, '_wp_attached_file' );
+		delete_post_meta( $att_id, '_wp_attachment_metadata' );
+	}
+	wp_delete_attachment( $att_id, true );
+}
+
 function abh_fb_sideload_images( $movie_id, $urls ) {
 	if ( empty( $urls ) || ! $movie_id ) {
 		return array();
@@ -225,20 +285,114 @@ function abh_fb_sideload_images( $movie_id, $urls ) {
 		}
 		$key = abh_fb_image_key( $clean );
 		$had = abh_fb_attachment_by_key( $key );
-		if ( $had ) {
+		if ( $had && abh_fb_attachment_file_ok( $had ) ) {
 			$ids[] = $had;
 			continue;
 		}
+		if ( $had ) {
+			$restored = abh_fb_restore_attachment_file( $had, $clean );
+			if ( ! is_wp_error( $restored ) ) {
+				update_post_meta( $had, 'abh_fb_source', $clean );
+				$ids[] = $had;
+				continue;
+			}
+		}
 		$att = media_sideload_image( $clean, $movie_id, '', 'id' );
 		if ( is_wp_error( $att ) ) {
+			if ( $had ) {
+				$ids[] = $had;
+			}
 			continue;
 		}
 		$att = (int) $att;
+		if ( $had && $had !== $att ) {
+			delete_post_meta( $had, 'abh_fb_image_key' );
+			abh_fb_delete_broken_attachment( $had );
+		}
 		update_post_meta( $att, 'abh_fb_image_key', $key );
 		update_post_meta( $att, 'abh_fb_source', $clean );
 		$ids[] = $att;
 	}
 	return array_values( array_unique( array_filter( $ids ) ) );
+}
+
+function abh_fb_movie_image_urls( $movie_id, $ids ) {
+	$urls  = array();
+	$fb_id = (string) get_post_meta( $movie_id, 'abh_fb_post_id', true );
+	if ( $fb_id !== '' ) {
+		$fb_post = abh_fb_fetch_single_post( $fb_id );
+		if ( is_array( $fb_post ) ) {
+			$urls = abh_fb_collect_image_urls( $fb_post );
+		}
+	}
+	if ( $urls ) {
+		return $urls;
+	}
+	foreach ( (array) $ids as $id ) {
+		$src = get_post_meta( (int) $id, 'abh_fb_source', true );
+		if ( is_string( $src ) && $src !== '' ) {
+			$urls[] = $src;
+		}
+	}
+	return $urls;
+}
+
+function abh_fb_repair_movie_images( $movie_id ) {
+	$movie_id = (int) $movie_id;
+	$ids      = get_post_meta( $movie_id, 'abh_fb_image_ids', true );
+	if ( ! is_array( $ids ) ) {
+		$ids = array();
+	}
+	$missing = false;
+	foreach ( $ids as $id ) {
+		if ( ! abh_fb_attachment_file_ok( (int) $id ) ) {
+			$missing = true;
+			break;
+		}
+	}
+	if ( ! $missing && $ids ) {
+		return array(
+			'status' => 'ok',
+			'reason' => 'files present',
+			'ids'    => $ids,
+		);
+	}
+	$urls = abh_fb_movie_image_urls( $movie_id, $ids );
+	if ( ! $urls ) {
+		return array(
+			'status' => 'skip',
+			'reason' => $ids ? 'no source urls' : 'no images',
+		);
+	}
+	$new_ids = abh_fb_sideload_images( $movie_id, $urls );
+	if ( $new_ids ) {
+		update_post_meta( $movie_id, 'abh_fb_image_ids', $new_ids );
+		return array(
+			'status' => 'repaired',
+			'ids'    => $new_ids,
+		);
+	}
+	return array(
+		'status' => 'fail',
+		'reason' => 'sideload failed',
+	);
+}
+
+function abh_fb_repair_missing_images( $movie_id = 0 ) {
+	global $wpdb;
+	$movie_id = (int) $movie_id;
+	if ( $movie_id > 0 ) {
+		$ids = array( $movie_id );
+	} else {
+		$ids = $wpdb->get_col(
+			"SELECT DISTINCT post_id FROM {$wpdb->postmeta} WHERE meta_key = 'abh_fb_image_ids'"
+		);
+	}
+	$out = array();
+	foreach ( (array) $ids as $id ) {
+		$out[ (int) $id ] = abh_fb_repair_movie_images( (int) $id );
+	}
+	return $out;
 }
 
 function abh_fb_graph_get( $url ) {
@@ -676,7 +830,7 @@ function abh_fb_settings_page() {
 	$unmatched = get_option( 'abh_fb_unmatched', array() );
 	$last      = (int) get_option( 'abh_fb_last_sync', 0 );
 	echo '<div class="wrap"><h1>Facebook writeups</h1>';
-	echo '<p>Sync reads Page posts, looks for a film title in <code>TITLE (1973)</code> form, then creates the movie page from TMDB if needed and copies the writeup and photos onto it. Photos are saved in the media library. Manual edits in the movie editor are left alone.</p>';
+	echo '<p>Sync reads Page posts, looks for a film title in <code>TITLE (1973)</code> form, then creates the movie page from TMDB if needed and copies the writeup and photos onto it. Photos are saved in the media library (relative <code>wp-content/uploads</code> paths). Sync re-downloads a photo if the media row exists but the file is missing — needed after a database copy without uploads. Manual edits in the movie editor are left alone.</p>';
 	echo '<form method="post">';
 	wp_nonce_field( 'abh_fb_settings' );
 	echo '<table class="form-table"><tr><th><label for="abh_fb_page_id">Facebook Page ID</label></th><td>';
@@ -719,6 +873,35 @@ if ( defined( 'WP_CLI' ) && WP_CLI ) {
 				WP_CLI::error( $out->get_error_message() );
 			}
 			WP_CLI::success( 'Processed ' . count( $out ) . ' posts.' );
+		}
+	);
+	WP_CLI::add_command(
+		'abh repair-fb-images',
+		function ( $args, $assoc ) {
+			$movie = isset( $assoc['movie'] ) ? (int) $assoc['movie'] : 0;
+			$out   = abh_fb_repair_missing_images( $movie );
+			$ok    = 0;
+			$fix   = 0;
+			$fail  = 0;
+			foreach ( $out as $id => $row ) {
+				$status = isset( $row['status'] ) ? $row['status'] : '';
+				$reason = isset( $row['reason'] ) ? $row['reason'] : $status;
+				$name   = get_post_meta( (int) $id, 'cf_movie_name', true );
+				$label  = $name !== '' ? $name : ( 'movie ' . $id );
+				if ( $status === 'repaired' ) {
+					$fix++;
+					WP_CLI::log( 'repaired: ' . $label . ' (' . $id . ')' );
+				} elseif ( $status === 'fail' ) {
+					$fail++;
+					WP_CLI::warning( $label . ' (' . $id . '): ' . $reason );
+				} elseif ( $status === 'skip' && $reason === 'no source urls' ) {
+					$fail++;
+					WP_CLI::warning( $label . ' (' . $id . '): ' . $reason );
+				} else {
+					$ok++;
+				}
+			}
+			WP_CLI::success( 'Checked ' . count( $out ) . ', repaired ' . $fix . ', already ok ' . $ok . ', failed ' . $fail . '.' );
 		}
 	);
 	WP_CLI::add_command(

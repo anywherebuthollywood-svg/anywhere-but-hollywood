@@ -41,27 +41,20 @@ function abh_movie_fb_images_html( $post_id = 0, $max_visible = 0 ) {
 		if ( $id < 1 ) {
 			continue;
 		}
-		$full = wp_get_attachment_image_url( $id, 'large' );
-		$thumb = wp_get_attachment_image(
-			$id,
-			'medium_large',
-			false,
-			array(
-				'class'    => 'movie-editorial-image',
-				'loading'  => 'lazy',
-				'decoding' => 'async',
-			)
-		);
-		if ( ! $full || ! $thumb ) {
+		$full = function_exists( 'abh_usable_attachment_url' ) ? abh_usable_attachment_url( $id, 'large' ) : '';
+		$thumb_url = function_exists( 'abh_usable_attachment_url' ) ? abh_usable_attachment_url( $id, 'medium_large' ) : '';
+		if ( $full === '' || $thumb_url === '' ) {
 			continue;
 		}
 		$alt = get_post_meta( $id, '_wp_attachment_image_alt', true );
+		$alt = is_string( $alt ) ? $alt : '';
+		$thumb = '<img class="movie-editorial-image" src="' . esc_url( $thumb_url ) . '" alt="' . esc_attr( $alt ) . '" loading="lazy" decoding="async" />';
 		$extra = '';
 		$visible++;
 		if ( $max_visible > 0 && $visible > $max_visible ) {
 			$extra = ' hidden';
 		}
-		$items[] = '<a class="movie-editorial-thumb" href="' . esc_url( $full ) . '" data-full="' . esc_url( $full ) . '"' . ( $alt ? ' aria-label="' . esc_attr( $alt ) . '"' : '' ) . $extra . '>' . $thumb . '</a>';
+		$items[] = '<a class="movie-editorial-thumb" href="' . esc_url( $full ) . '" data-full="' . esc_url( $full ) . '"' . ( $alt !== '' ? ' aria-label="' . esc_attr( $alt ) . '"' : '' ) . $extra . '>' . $thumb . '</a>';
 	}
 	if ( ! $items ) {
 		return '';

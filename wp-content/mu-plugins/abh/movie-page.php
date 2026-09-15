@@ -296,35 +296,148 @@ function abh_movie_cf( $key ) {
 }
 }
 
+if ( ! function_exists( 'abh_url_host' ) ) {
+function abh_url_host( $url ) {
+	if ( ! is_string( $url ) || $url === '' ) {
+		return '';
+	}
+	$host = wp_parse_url( $url, PHP_URL_HOST );
+	return is_string( $host ) ? strtolower( $host ) : '';
+}
+}
+
+if ( ! function_exists( 'abh_is_fbcdn_url' ) ) {
+function abh_is_fbcdn_url( $url ) {
+	$host = abh_url_host( $url );
+	if ( $host === '' ) {
+		return false;
+	}
+	if ( $host === 'fbcdn.net' || substr( $host, -10 ) === '.fbcdn.net' ) {
+		return true;
+	}
+	if ( $host === 'facebook.com' || substr( $host, -13 ) === '.facebook.com' ) {
+		return true;
+	}
+	return strpos( $host, 'fbcdn' ) !== false;
+}
+}
+
+if ( ! function_exists( 'abh_is_local_only_host' ) ) {
+function abh_is_local_only_host( $host ) {
+	$host = strtolower( (string) $host );
+	return $host !== '' && ( substr( $host, -6 ) === '.local' || substr( $host, -12 ) === '.localhost' );
+}
+}
+
+if ( ! function_exists( 'abh_frontend_image_url' ) ) {
+function abh_frontend_image_url( $url ) {
+	if ( ! is_string( $url ) ) {
+		return '';
+	}
+	$url = trim( $url );
+	if ( $url === '' || abh_is_fbcdn_url( $url ) ) {
+		return '';
+	}
+	$host = abh_url_host( $url );
+	$home = abh_url_host( home_url() );
+	if ( $host === 'image.tmdb.org' ) {
+		return $url;
+	}
+	if ( $host === '' || $home === '' ) {
+		return '';
+	}
+	if ( abh_is_local_only_host( $host ) && $host !== $home ) {
+		return '';
+	}
+	$norm_host = preg_replace( '/^www\./', '', $host );
+	$norm_home = preg_replace( '/^www\./', '', $home );
+	if ( $norm_host === $norm_home ) {
+		return $url;
+	}
+	return '';
+}
+}
+
+if ( ! function_exists( 'abh_upload_url_to_path' ) ) {
+function abh_upload_url_to_path( $url ) {
+	if ( ! is_string( $url ) || $url === '' ) {
+		return '';
+	}
+	$q = strpos( $url, '?' );
+	if ( $q !== false ) {
+		$url = substr( $url, 0, $q );
+	}
+	$uploads = wp_get_upload_dir();
+	if ( empty( $uploads['baseurl'] ) || empty( $uploads['basedir'] ) ) {
+		return '';
+	}
+	$baseurl = untrailingslashit( $uploads['baseurl'] );
+	if ( strpos( $url, $baseurl . '/' ) !== 0 ) {
+		return '';
+	}
+	return $uploads['basedir'] . substr( $url, strlen( $baseurl ) );
+}
+}
+
+if ( ! function_exists( 'abh_usable_attachment_url' ) ) {
+function abh_usable_attachment_url( $attachment_id, $size = 'full' ) {
+	$attachment_id = (int) $attachment_id;
+	if ( $attachment_id < 1 ) {
+		return '';
+	}
+	$path = get_attached_file( $attachment_id );
+	if ( ! is_string( $path ) || $path === '' || ! file_exists( $path ) ) {
+		return '';
+	}
+	$orig = abh_frontend_image_url( (string) wp_get_attachment_url( $attachment_id ) );
+	if ( $orig === '' ) {
+		return '';
+	}
+	if ( $size === 'full' ) {
+		return $orig;
+	}
+	$src = wp_get_attachment_image_src( $attachment_id, $size );
+	if ( ! is_array( $src ) || empty( $src[0] ) ) {
+		return $orig;
+	}
+	$sized = abh_frontend_image_url( $src[0] );
+	$spath = $sized !== '' ? abh_upload_url_to_path( $sized ) : '';
+	if ( $sized !== '' && $spath !== '' && file_exists( $spath ) ) {
+		return $sized;
+	}
+	return $orig;
+}
+}
+
 if ( ! function_exists( 'abh_movie_poster_url' ) ) {
 function abh_movie_poster_url() {
 	$thumb_id = get_post_thumbnail_id();
 	if ( $thumb_id ) {
-		$from_thumb = wp_get_attachment_image_url( $thumb_id, "full" );
-		if ( is_string( $from_thumb ) && $from_thumb !== "" ) {
+		$from_thumb = abh_usable_attachment_url( $thumb_id, 'full' );
+		if ( $from_thumb !== '' ) {
 			return $from_thumb;
 		}
 	}
-	return abh_movie_cf( "poster_url" );
+	return abh_frontend_image_url( abh_movie_cf( 'poster_url' ) );
 }
 }
 
 if ( ! function_exists( 'abh_movie_poster_hero_markup' ) ) {
-function abh_movie_poster_hero_markup( $url = "" ) {
-	$url = $url !== "" ? $url : abh_movie_poster_url();
-	if ( $url === "" ) {
-		return "";
+function abh_movie_poster_hero_markup( $url = '' ) {
+	$url = $url !== '' ? abh_frontend_image_url( $url ) : abh_movie_poster_url();
+	if ( $url === '' ) {
+		return '';
 	}
-	$alt = abh_movie_cf( "movie_name" );
-	$wh  = "";
+	$alt = abh_movie_cf( 'movie_name' );
+	$wh  = '';
 	$tid = get_post_thumbnail_id();
-	if ( $tid ) {
-		$meta = wp_get_attachment_image_src( $tid, "full" );
+	if ( $tid && abh_usable_attachment_url( $tid, 'full' ) === $url ) {
+		$meta = wp_get_attachment_image_src( $tid, 'full' );
 		if ( is_array( $meta ) && ! empty( $meta[1] ) && ! empty( $meta[2] ) ) {
 			$wh = ' width="' . (int) $meta[1] . '" height="' . (int) $meta[2] . '"';
 		}
 	}
-	return '<div class="poster-hero" style="--poster-bg: url(\'' . esc_url( $url ) . '\');"><img src="' . esc_url( $url ) . '" alt="' . esc_attr( $alt ) . '"' . $wh . " /></div>";
+	return '<div class="poster-hero" style="--poster-bg: url(\'' . esc_url( $url ) . '\');"><img src="' . esc_url( $url ) . '" alt="' . esc_attr( $alt ) . '"' . $wh . ' /></div>';
 }
 }
 
@@ -469,8 +582,10 @@ add_filter( "the_content", function ( $content ) {
 		return $content;
 	}
 	$poster = abh_movie_poster_hero_markup();
-	if ( $poster === "" && preg_match( '#<div class="poster-hero"[\s\S]*?</div>#', $content, $m ) && preg_match( '#src="https?://#i', $m[0] ) ) {
-		$poster = $m[0];
+	if ( $poster === "" && preg_match( '#<div class="poster-hero"[\s\S]*?</div>#', $content, $m ) && preg_match( '#src=["\'](https?://[^"\']+)#i', $m[0], $src ) ) {
+		if ( abh_frontend_image_url( $src[1] ) !== "" ) {
+			$poster = $m[0];
+		}
 	}
 	if ( $poster !== "" && preg_match( '#<div class="poster-hero"[\s\S]*?</div>#', $content ) ) {
 		$content = preg_replace( '#<div class="poster-hero"[\s\S]*?</div>#', $poster, $content, 1 );
