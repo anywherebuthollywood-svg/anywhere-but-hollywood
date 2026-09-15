@@ -6,7 +6,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 /**
  * Field key => source for Form 6 Movie Details backfill.
  * Sources are post meta keys, except __tmdb_id__ (movie post_name)
- * and __user_id__ (always 4 so Movie Index view 6435 matches Adam).
+ * and __user_id__ (always 4, Adam; leftover from the retired Movie Index view).
  *
  * Mapping taken from form 6 Create Post action 6392 custom fields
  * plus field 144 (User ID) and collection fields stored on real entries.
