@@ -233,6 +233,64 @@ add_action(
 	20
 );
 
+function abh_normalize_tmdb_id( $tmdb_id ) {
+	$tmdb_id = (string) $tmdb_id;
+	if ( ! preg_match( '/^[0-9]+$/', $tmdb_id ) ) {
+		return '';
+	}
+	$tmdb_id = (string) (int) $tmdb_id;
+	return $tmdb_id === '0' ? '' : $tmdb_id;
+}
+
+function abh_ensure_movie_page_from_tmdb( $tmdb_id ) {
+	$tmdb_id = abh_normalize_tmdb_id( $tmdb_id );
+	if ( $tmdb_id === '' ) {
+		return 0;
+	}
+	$existing = function_exists( 'abh_movie_post_id_from_tmdb' ) ? abh_movie_post_id_from_tmdb( $tmdb_id ) : 0;
+	if ( $existing ) {
+		return $existing;
+	}
+	$by_path = get_page_by_path( $tmdb_id, OBJECT, 'movie' );
+	if ( $by_path ) {
+		return (int) $by_path->ID;
+	}
+	$details = abh_tmdb_movie_payload( $tmdb_id );
+	if ( ! $details ) {
+		return 0;
+	}
+	$meta    = abh_movie_meta_from_tmdb( $details );
+	$name    = $meta['cf_movie_name'] !== '' ? $meta['cf_movie_name'] : ( isset( $details['title'] ) ? $details['title'] : '' );
+	$poster  = $meta['cf_poster_url'];
+	$content = function_exists( 'abh_movie_poster_hero_html' ) ? abh_movie_poster_hero_html( $name, $poster ) : '';
+	if ( $content === '' && $poster !== '' ) {
+		$content = '<div class="poster-hero" style="--poster-bg: url(\'' . esc_url( $poster ) . '\');"><img src="' . esc_url( $poster ) . '" alt="' . esc_attr( $name ) . '" /></div>';
+	}
+	$post_id = wp_insert_post(
+		array(
+			'post_type'      => 'movie',
+			'post_status'    => 'publish',
+			'post_author'    => 4,
+			'post_title'     => $name,
+			'post_name'      => $tmdb_id,
+			'post_content'   => $content,
+			'comment_status' => 'open',
+		),
+		true
+	);
+	if ( is_wp_error( $post_id ) || ! $post_id ) {
+		$again = function_exists( 'abh_movie_post_id_from_tmdb' ) ? abh_movie_post_id_from_tmdb( $tmdb_id ) : 0;
+		return $again ? $again : 0;
+	}
+	foreach ( $meta as $key => $value ) {
+		update_post_meta( $post_id, $key, $value );
+	}
+	abh_attach_movie_poster( (int) $post_id );
+	clean_post_cache( $post_id );
+	wp_cache_delete( 'abh_movie_id_' . $tmdb_id, 'abh' );
+	return (int) $post_id;
+}
+
 function abh_ensure_movie_page( $title, $year ) {
 	$existing = abh_find_movie_post_by_title_year( $title, $year );
 	if ( $existing ) {
@@ -242,43 +300,7 @@ function abh_ensure_movie_page( $title, $year ) {
 	if ( ! $hit || empty( $hit['id'] ) ) {
 		return 0;
 	}
-	$tmdb = (string) (int) $hit['id'];
-	$by_slug = function_exists( 'abh_movie_post_id_from_tmdb' ) ? abh_movie_post_id_from_tmdb( $tmdb ) : 0;
-	if ( $by_slug ) {
-		return $by_slug;
-	}
-	$details = abh_tmdb_movie_payload( $tmdb );
-	if ( ! $details ) {
-		return 0;
-	}
-	$meta   = abh_movie_meta_from_tmdb( $details );
-	$name   = $meta['cf_movie_name'] !== '' ? $meta['cf_movie_name'] : $title;
-	$poster = $meta['cf_poster_url'];
-	$content = '';
-	if ( $poster !== '' ) {
-		$content = '<div class="poster-hero" style="--poster-bg: url(\'' . esc_url( $poster ) . '\');"><img src="' . esc_url( $poster ) . '" alt="' . esc_attr( $name ) . '" /></div>';
-	}
-	$post_id = wp_insert_post(
-		array(
-			'post_type'      => 'movie',
-			'post_status'    => 'publish',
-			'post_author'    => 4,
-			'post_title'     => $name,
-			'post_name'      => $tmdb,
-			'post_content'   => $content,
-			'comment_status' => 'open',
-		),
-		true
-	);
-	if ( is_wp_error( $post_id ) || ! $post_id ) {
-		return 0;
-	}
-	foreach ( $meta as $key => $value ) {
-		update_post_meta( $post_id, $key, $value );
-	}
-	abh_attach_movie_poster( (int) $post_id );
-	clean_post_cache( $post_id );
-	return (int) $post_id;
+	return abh_ensure_movie_page_from_tmdb( $hit['id'] );
 }
 
 function abh_movie_poster_hero_html( $name, $poster ) {
