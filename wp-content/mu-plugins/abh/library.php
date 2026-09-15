@@ -194,7 +194,7 @@ function abh_format_chips_html( $value ) {
 	$html = "";
 	foreach ( $items as $item ) {
 		$item = trim( wp_strip_all_tags( (string) $item ) );
-		if ( $item === "" || $item === "Other" ) {
+		if ( $item === "" || $item === "other_6" ) {
 			continue;
 		}
 		$html .= '<span class="journal-format-chip">' . esc_html( $item ) . "</span>";

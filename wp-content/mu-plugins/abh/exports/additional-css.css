@@ -2647,13 +2647,48 @@ body.single-movie #wpdcom .wpd-thread-info {
 }
 
 .abh-library-rating input,
-.abh-library-formats input {
+.abh-library-formats input[type="checkbox"],
+.abh-library-formats input[type="radio"] {
   position: absolute !important;
   opacity: 0 !important;
   width: 0 !important;
   height: 0 !important;
   margin: 0 !important;
   pointer-events: none;
+}
+
+.abh-library-format-other {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.abh-library-format-other:has(input[value="Other"]:checked) {
+  flex: 1 1 100%;
+}
+
+.abh-library-other-input {
+  display: none;
+  width: 100%;
+  margin: 0;
+  padding: 8px 10px;
+  border: 1px solid #d5dde2;
+  border-radius: 8px;
+  color: #2A4657;
+  font-size: 0.95rem;
+  line-height: 1.45;
+  box-shadow: none;
+}
+
+.abh-library-format-other:has(input[value="Other"]:checked) .abh-library-other-input {
+  display: block;
+}
+
+.abh-library-other-input:focus {
+  border-color: #F4C15A;
+  box-shadow: 0 0 0 2px rgba(244, 193, 90, 0.25);
+  outline: none;
 }
 
 .abh-library-notes textarea {

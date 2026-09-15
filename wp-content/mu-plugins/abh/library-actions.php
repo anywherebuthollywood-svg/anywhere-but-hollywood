@@ -45,9 +45,11 @@ function abh_library_journal_form_markup( $row = null, $context = 'add' ) {
 	$watched = $row && ! empty( $row['watched'] );
 	$rating  = $row && $row['rating'] ? (int) $row['rating'] : 0;
 	$notes   = $row ? (string) $row['notes'] : '';
-	$formats = $row && is_array( $row['formats'] ) ? $row['formats'] : array();
-	$choices = function_exists( 'abh_library_format_choices' ) ? abh_library_format_choices() : array();
-	$id      = $row ? (int) $row['id'] : 0;
+	$formats    = $row && is_array( $row['formats'] ) ? $row['formats'] : array();
+	$choices    = function_exists( 'abh_library_format_choices' ) ? abh_library_format_choices() : array();
+	$other_text = function_exists( 'abh_library_other_format_text' ) ? abh_library_other_format_text( $formats ) : '';
+	$has_other  = $other_text !== '' || in_array( 'Other', $formats, true );
+	$id         = $row ? (int) $row['id'] : 0;
 	$html    = '<form class="abh-library-journal' . ( $watched ? ' is-watched' : '' ) . '" data-context="' . esc_attr( $context ) . '" data-entry-id="' . esc_attr( (string) $id ) . '">';
 	$html   .= '<label class="abh-library-watched"><input type="checkbox" name="watched" value="1"' . ( $watched ? ' checked' : '' ) . ' /> Watched</label>';
 	$html   .= '<div class="abh-library-watched-fields"' . ( $watched ? '' : ' hidden' ) . '>';
@@ -61,6 +63,10 @@ function abh_library_journal_form_markup( $row = null, $context = 'add' ) {
 	$html .= '<fieldset class="abh-library-formats"><legend>Format</legend>';
 	foreach ( $choices as $choice ) {
 		if ( $choice === 'Other' ) {
+			$html .= '<div class="abh-library-format-other">';
+			$html .= '<label><input type="checkbox" name="formats[]" value="Other"' . ( $has_other ? ' checked' : '' ) . ' /> Other</label>';
+			$html .= '<input type="text" name="format_other" class="abh-library-other-input" maxlength="80" placeholder="Other format" value="' . esc_attr( $other_text ) . '" />';
+			$html .= '</div>';
 			continue;
 		}
 		$html .= '<label><input type="checkbox" name="formats[]" value="' . esc_attr( $choice ) . '"' . ( in_array( $choice, $formats, true ) ? ' checked' : '' ) . ' /> ' . esc_html( $choice ) . '</label>';
@@ -148,6 +154,10 @@ add_action(
 			} elseif ( is_array( $raw ) ) {
 				$formats = $raw;
 			}
+		}
+		$other_text = $watched && isset( $_POST['format_other'] ) ? sanitize_text_field( wp_unslash( $_POST['format_other'] ) ) : '';
+		if ( $other_text !== '' && in_array( 'Other', $formats, true ) ) {
+			$formats[] = $other_text;
 		}
 		$row = abh_library_save(
 			get_current_user_id(),
@@ -289,11 +299,24 @@ document.addEventListener("DOMContentLoaded", function () {
     });
     var notes = form.querySelector('textarea[name="notes"]');
     if (notes) notes.value = item && item.notes ? item.notes : "";
+    var standard = { Theatrical: 1, DVD: 1, "Blu-Ray": 1, "4K UHD": 1, "Digital File": 1, Streaming: 1, "Broadcast/Cable": 1 };
     var selected = {};
-    (item && item.formats ? item.formats : []).forEach(function (fmt) { selected[fmt] = true; });
+    var otherText = "";
+    (item && item.formats ? item.formats : []).forEach(function (fmt) {
+      if (fmt === "Other") {
+        selected.Other = true;
+      } else if (standard[fmt]) {
+        selected[fmt] = true;
+      } else if (fmt) {
+        selected.Other = true;
+        otherText = fmt;
+      }
+    });
     form.querySelectorAll('input[name="formats[]"]').forEach(function (box) {
       box.checked = !!selected[box.value];
     });
+    var otherInput = form.querySelector('input[name="format_other"]');
+    if (otherInput) otherInput.value = otherText;
     var submit = form.querySelector("button[type=submit]");
     if (submit) submit.textContent = context === "edit" ? "Save" : "Add to Library";
     syncWatchedFields(form);
@@ -339,6 +362,8 @@ document.addEventListener("DOMContentLoaded", function () {
           journalForm.querySelectorAll('input[name="formats[]"]:checked').forEach(function (box) {
             formats.push(box.value);
           });
+          var otherInput = journalForm.querySelector('input[name="format_other"]');
+          if (otherInput) body.set("format_other", otherInput.value);
         } else {
           body.set("rating", "");
           body.set("notes", "");

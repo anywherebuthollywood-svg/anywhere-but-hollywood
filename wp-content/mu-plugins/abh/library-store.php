@@ -88,6 +88,22 @@ add_action(
 	1
 );
 
+function abh_library_standard_formats() {
+	return array_values( array_diff( abh_library_format_choices(), array( 'Other' ) ) );
+}
+
+function abh_library_other_format_text( $formats ) {
+	$standard = array_flip( abh_library_standard_formats() );
+	foreach ( (array) $formats as $item ) {
+		$item = trim( wp_strip_all_tags( (string) $item ) );
+		if ( $item === '' || $item === 'Other' || $item === 'other_6' || isset( $standard[ $item ] ) ) {
+			continue;
+		}
+		return $item;
+	}
+	return '';
+}
+
 function abh_library_normalize_formats( $value ) {
 	$items = array();
 	if ( is_string( $value ) && $value !== '' ) {
@@ -102,16 +118,32 @@ function abh_library_normalize_formats( $value ) {
 	if ( ! is_array( $value ) ) {
 		return array();
 	}
-	$allowed = array_flip( abh_library_format_choices() );
+	$standard  = array_flip( abh_library_standard_formats() );
+	$chosen    = array();
+	$other     = '';
+	$has_other = false;
 	foreach ( $value as $item ) {
 		$item = trim( wp_strip_all_tags( (string) $item ) );
-		if ( $item === '' || $item === 'Other' ) {
+		if ( $item === '' || $item === 'other_6' ) {
 			continue;
 		}
-		$items[] = $item;
+		if ( $item === 'Other' ) {
+			$has_other = true;
+			continue;
+		}
+		if ( isset( $standard[ $item ] ) ) {
+			$chosen[] = $item;
+			continue;
+		}
+		$other     = $item;
+		$has_other = true;
 	}
-	unset( $allowed );
-	return array_values( array_unique( $items ) );
+	if ( $other !== '' ) {
+		$chosen[] = $other;
+	} elseif ( $has_other ) {
+		$chosen[] = 'Other';
+	}
+	return array_values( array_unique( $chosen ) );
 }
 
 function abh_library_formats_json( $value ) {
