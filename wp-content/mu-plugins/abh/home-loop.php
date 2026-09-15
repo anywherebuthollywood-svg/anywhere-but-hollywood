@@ -5,7 +5,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 
 /**
  * Front page uses Settings → Reading "Your latest posts" (is_home + is_front_page).
- * Mix published posts with movie writeups so new Facebook movies appear in the Magazinely loop.
+ * The main home query is movie CPT only (not blog posts). Movies still need abh_editorial.
  */
 
 function abh_is_home_main_query( $query ) {
@@ -42,7 +42,7 @@ add_action(
 		if ( ! abh_is_home_main_query( $query ) ) {
 			return;
 		}
-		$query->set( 'post_type', array( 'post', 'movie' ) );
+		$query->set( 'post_type', 'movie' );
 		$query->set( 'post_status', 'publish' );
 	}
 );
@@ -69,9 +69,7 @@ add_filter(
 		}
 		global $wpdb;
 		$where .= $wpdb->prepare(
-			" AND ( {$wpdb->posts}.post_type = %s OR ( {$wpdb->posts}.post_type = %s AND EXISTS ( SELECT 1 FROM {$wpdb->postmeta} abh_home_ed WHERE abh_home_ed.post_id = {$wpdb->posts}.ID AND abh_home_ed.meta_key = %s AND abh_home_ed.meta_value <> '' ) ) )",
-			'post',
-			'movie',
+			" AND EXISTS ( SELECT 1 FROM {$wpdb->postmeta} abh_home_ed WHERE abh_home_ed.post_id = {$wpdb->posts}.ID AND abh_home_ed.meta_key = %s AND abh_home_ed.meta_value <> '' )",
 			'abh_editorial'
 		);
 		return $where;
