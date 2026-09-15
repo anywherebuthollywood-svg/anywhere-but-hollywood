@@ -80,6 +80,7 @@ function abh_library_journal_form_markup( $row = null, $context = 'add' ) {
 	}
 	$html .= '</fieldset>';
 	$html .= '</div>';
+	$html .= '<p class="abh-journal-error" hidden role="alert"></p>';
 	$html .= '<button type="submit" class="frm_submit button">' . ( $context === 'edit' ? 'Save' : 'Add to Library' ) . '</button>';
 	$html .= '</form>';
 	return $html;
@@ -143,13 +144,22 @@ add_action(
 		if ( ! is_user_logged_in() ) {
 			wp_send_json_error( array( 'message' => 'Please sign in.' ), 401 );
 		}
-		$tmdb = isset( $_POST['tmdb_id'] ) ? sanitize_text_field( wp_unslash( $_POST['tmdb_id'] ) ) : '';
+		$entry_id = isset( $_POST['entry_id'] ) ? absint( $_POST['entry_id'] ) : 0;
+		$tmdb     = isset( $_POST['tmdb_id'] ) ? sanitize_text_field( wp_unslash( $_POST['tmdb_id'] ) ) : '';
+		if ( $entry_id ) {
+			$owned = function_exists( 'abh_library_get' ) ? abh_library_get( $entry_id, get_current_user_id() ) : null;
+			if ( ! $owned ) {
+				wp_send_json_error( array( 'message' => 'Journal entry not found.' ), 404 );
+			}
+			$tmdb = $owned['tmdb_id'];
+		}
 		if ( $tmdb === '' && ! empty( $_POST['path'] ) ) {
 			$tmdb = function_exists( 'abh_library_tmdb_from_path' ) ? abh_library_tmdb_from_path( wp_unslash( $_POST['path'] ) ) : '';
 		}
 		$tmdb = function_exists( 'abh_normalize_tmdb_id' ) ? abh_normalize_tmdb_id( $tmdb ) : preg_replace( '/[^0-9]/', '', $tmdb );
 		if ( $tmdb === '' ) {
-			wp_send_json_error( array( 'message' => 'Missing movie.' ), 400 );
+			error_log( 'abh_save_library: missing movie for path=' . ( isset( $_POST['path'] ) ? wp_unslash( $_POST['path'] ) : '' ) . ' entry_id=' . $entry_id );
+			wp_send_json_error( array( 'message' => 'Missing movie. Reload the page and try again.' ), 400 );
 		}
 		$watched = ! empty( $_POST['watched'] );
 		$formats = array();
@@ -177,6 +187,7 @@ add_action(
 			)
 		);
 		if ( is_wp_error( $row ) ) {
+			error_log( 'abh_save_library: ' . $row->get_error_message() );
 			wp_send_json_error( array( 'message' => $row->get_error_message() ), 500 );
 		}
 		wp_send_json_success(
@@ -235,6 +246,8 @@ add_action( "wp_footer", function () {
 .logged-in .abh-library-actions:not(.is-ready) .abh-library-add-wrap,
 .logged-in .abh-library-actions:not(.is-ready) .abh-library-remove-wrap { visibility: hidden; }
 .abh-library-watched-fields[hidden]{display:none!important;}
+.abh-journal-error{margin:0;color:#b42318;font-size:0.9rem;}
+.abh-journal-error[hidden]{display:none!important;}
 </style>
 <div id="abh-remove-confirm" class="abh-confirm" hidden>
   <div class="abh-confirm-card" role="dialog" aria-modal="true" aria-labelledby="abh-remove-title">
@@ -328,6 +341,12 @@ document.addEventListener("DOMContentLoaded", function () {
     if (!form) return;
     form.setAttribute("data-context", context || "add");
     form.setAttribute("data-entry-id", item && item.entry_id ? String(item.entry_id) : "");
+    form.setAttribute("data-tmdb-id", item && item.tmdb ? String(item.tmdb) : "");
+    var err = form.querySelector(".abh-journal-error");
+    if (err) {
+      err.hidden = true;
+      err.textContent = "";
+    }
     var watched = form.querySelector('input[name="watched"]');
     if (watched) watched.checked = !!(item && item.watched);
     setJournalRating(form, item && item.rating ? item.rating : 0);
@@ -402,11 +421,28 @@ document.addEventListener("DOMContentLoaded", function () {
       }
       journalForm.addEventListener("submit", function (e) {
         e.preventDefault();
+        var err = journalForm.querySelector(".abh-journal-error");
+        function showJournalError(msg) {
+          if (!err) return;
+          err.textContent = msg || "Could not save journal.";
+          err.hidden = false;
+        }
+        if (err) {
+          err.hidden = true;
+          err.textContent = "";
+        }
         var body = new URLSearchParams();
         body.set("action", "abh_save_library");
         body.set("nonce", nonce);
         body.set("path", window.location.pathname);
-        if (pageTmdb) body.set("tmdb_id", pageTmdb);
+        var entryId = journalForm.getAttribute("data-entry-id") || "";
+        if (!entryId) {
+          var pathMatch = window.location.pathname.match(/\/entry\/(\d+)/);
+          if (pathMatch) entryId = pathMatch[1];
+        }
+        if (entryId) body.set("entry_id", entryId);
+        var tmdb = journalForm.getAttribute("data-tmdb-id") || pageTmdb || "";
+        if (tmdb) body.set("tmdb_id", tmdb);
         var watched = journalForm.querySelector('input[name="watched"]');
         var isWatched = !!(watched && watched.checked);
         if (isWatched) body.set("watched", "1");
@@ -433,9 +469,20 @@ document.addEventListener("DOMContentLoaded", function () {
           credentials: "same-origin",
           headers: { "Content-Type": "application/x-www-form-urlencoded; charset=UTF-8" },
           body: body.toString()
-        }).then(function (res) { return res.json(); }).then(function (data) {
+        }).then(function (res) {
+          return res.json().then(function (data) {
+            return { ok: res.ok, data: data };
+          }).catch(function () {
+            return { ok: false, data: { success: false, data: { message: "Could not save journal." } } };
+          });
+        }).then(function (result) {
           if (submit) submit.disabled = false;
-          if (!data || !data.success) return;
+          var data = result.data;
+          if (!data || !data.success) {
+            var msg = data && data.data && data.data.message ? data.data.message : "Could not save journal.";
+            showJournalError(msg);
+            return;
+          }
           closeJournal();
           if (document.body.classList.contains("library-entry")) {
             window.location.reload();
@@ -444,6 +491,7 @@ document.addEventListener("DOMContentLoaded", function () {
           setLibraryState(true);
         }).catch(function () {
           if (submit) submit.disabled = false;
+          showJournalError("Could not save journal.");
         });
       });
     }
@@ -459,7 +507,11 @@ document.addEventListener("DOMContentLoaded", function () {
     var editBtn = e.target.closest(".abh-library-edit");
     if (!editBtn) return;
     e.preventDefault();
-    var entryId = editBtn.getAttribute("data-entry-id");
+    var entryId = editBtn.getAttribute("data-entry-id") || "";
+    if (!entryId) {
+      var editMatch = window.location.pathname.match(/\/entry\/(\d+)/);
+      if (editMatch) entryId = editMatch[1];
+    }
     if (!entryId) {
       openJournal("edit", null);
       return;
@@ -474,9 +526,10 @@ document.addEventListener("DOMContentLoaded", function () {
       headers: { "Content-Type": "application/x-www-form-urlencoded; charset=UTF-8" },
       body: body.toString()
     }).then(function (res) { return res.json(); }).then(function (data) {
-      openJournal("edit", data && data.success && data.data ? data.data.item : null);
+      var item = data && data.success && data.data ? data.data.item : null;
+      openJournal("edit", item || { entry_id: parseInt(entryId, 10) || 0 });
     }).catch(function () {
-      openJournal("edit", null);
+      openJournal("edit", { entry_id: parseInt(entryId, 10) || 0 });
     });
   });
 

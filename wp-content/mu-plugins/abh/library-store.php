@@ -265,10 +265,20 @@ function abh_library_ids_for_tmdb( $user_id, $tmdb_id ) {
 }
 
 function abh_library_tmdb_from_path( $path ) {
+	$path = (string) $path;
 	if ( function_exists( 'abh_tmdb_from_movie_path' ) ) {
-		return abh_tmdb_from_movie_path( $path );
+		$tmdb = abh_tmdb_from_movie_path( $path );
+		if ( $tmdb !== '' ) {
+			return $tmdb;
+		}
+	} elseif ( preg_match( '#/movie/([0-9]+)#', $path, $m ) ) {
+		return $m[1];
 	}
-	return preg_match( '#/movie/([0-9]+)#', (string) $path, $m ) ? $m[1] : '';
+	if ( preg_match( '#/entry/([0-9]+)#', $path, $m ) && is_user_logged_in() ) {
+		$row = abh_library_get( (int) $m[1], get_current_user_id() );
+		return $row && ! empty( $row['tmdb_id'] ) ? (string) $row['tmdb_id'] : '';
+	}
+	return '';
 }
 
 function abh_library_resolve_movie_post_id( $tmdb_id ) {
@@ -309,13 +319,18 @@ function abh_library_save( $user_id, $data ) {
 		$row['frm_entry_id'] = (int) $data['frm_entry_id'];
 	}
 	if ( $existing ) {
-		$wpdb->update(
+		$ok = $wpdb->update(
 			abh_library_table(),
 			$row,
 			array(
 				'id' => (int) $existing['id'],
 			)
 		);
+		if ( false === $ok ) {
+			$err = $wpdb->last_error ? $wpdb->last_error : 'Could not save journal.';
+			error_log( 'abh_library_save update failed: ' . $err );
+			return new WP_Error( 'abh_update_failed', $err );
+		}
 		$id = (int) $existing['id'];
 	} else {
 		$row['created_at'] = ! empty( $data['created_at'] ) ? $data['created_at'] : $now;
