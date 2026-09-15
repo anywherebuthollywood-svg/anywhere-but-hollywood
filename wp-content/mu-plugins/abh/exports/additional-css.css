@@ -196,65 +196,6 @@ body.single-movie > .post-thumbnail:has(> img.wp-post-image) {
 }
 
 /* ============================================================
-   MOVIE INDEX (CPT TABLE)
-============================================================ */
-.abh-movie-index {
-  width: 100%;
-  margin: 0 0 2em;
-}
-
-.abh-movie-index-hint {
-  caption-side: top;
-  text-align: left;
-  font-style: italic;
-  margin: 0 0 0.75em;
-}
-
-.abh-movie-index-table {
-  width: 100%;
-  border-collapse: collapse;
-}
-
-.abh-movie-index-table th,
-.abh-movie-index-table td {
-  padding: 8px 10px;
-  border-bottom: 1px solid rgba(0, 0, 0, 0.08);
-  vertical-align: middle;
-  text-align: left;
-}
-
-.abh-movie-index-table th[data-sort]:not([data-sort="poster"]) {
-  cursor: pointer;
-  user-select: none;
-}
-
-.abh-movie-index-table th.is-asc::after,
-.abh-movie-index-table th.is-desc::after {
-  font-size: 0.7em;
-  margin-left: 0.35em;
-}
-
-.abh-movie-index-table th.is-asc::after {
-  content: "\25B2";
-}
-
-.abh-movie-index-table th.is-desc::after {
-  content: "\25BC";
-}
-
-.abh-movie-index-poster img {
-  width: 50px;
-  height: auto;
-  border-radius: 8px;
-  display: block;
-}
-
-.abh-movie-index-title a {
-  font-weight: 700;
-  text-decoration: none;
-}
-
-/* ============================================================
    MENU-BAR MOVIE SEARCH
    Header widget shows Movie Details (form 6). Compact version
    sits in Magazinely's black menu bar.
@@ -748,10 +689,7 @@ body.library-entry .entry-header {
   display: block !important;
 }
 
-.comments-area,
-#wpdcom,
-.wpd-comment-wrapper,
-.wpd-form-wrapper {
+.comments-area {
   max-width: 100% !important;
   width: 100% !important;
 }
@@ -1899,10 +1837,12 @@ body.single-movie .content-area {
   overflow: visible;
 }
 
-body.single-movie .comments-area {
+body.single-movie .comments-area,
+body.single-movie #comments {
   clear: both;
   float: none !important;
   width: 100%;
+  margin-top: 20px;
 }
 
 body.single-movie .header-promo-area,
@@ -1910,63 +1850,227 @@ body.single-movie .header-promo-sample {
   display: none !important;
 }
 
-body.single-movie #wpdcom {
-  margin-top: 8px;
+/* Native WordPress comments */
+.single-movie #comments,
+.comments-area {
+  color: #2A4657;
 }
 
-body.single-movie #wpdcom .wpd-form-head {
-  padding: 4px 0 8px;
-  background: transparent;
-  border: 0;
+.single-movie #comments .comments-title,
+.single-movie #comments .comment-reply-title,
+.comments-area .comments-title,
+.comments-area .comment-reply-title {
+  color: #2A4657;
+  font-size: 1.35rem;
+  font-weight: 700;
+  line-height: 1.3;
+  margin: 0 0 16px;
+  padding: 0 0 10px;
+  border-top: 0;
+  border-bottom: 1px solid rgba(42, 70, 87, 0.12);
+  font-family: inherit;
 }
 
-body.single-movie #wpdcom .wpd-sbs-toggle,
-body.single-movie #wpdcom .wpd-sbs-title {
-  font-size: 11px;
-  font-weight: 500;
-  color: #9aa7af;
+.comment-list,
+.comments-area ol.comment-list {
+  list-style: none;
+  margin: 0 0 24px;
+  padding: 0;
+  float: none;
+  display: block;
+  width: 100%;
 }
 
-body.single-movie #wpdcom .wpd-sbs-toggle i {
-  font-size: 11px;
-  opacity: 0.55;
+.comment-list .comment,
+.comments-area .comment-list > li {
+  display: block;
+  float: none;
+  width: 100%;
+  margin: 0 0 18px;
+  padding: 0;
 }
 
-body.single-movie #wpdcom .wpd-auth,
-body.single-movie #wpdcom .wpd-login {
-  font-size: 11px;
-  color: #9aa7af;
+.comment-list .comment-body,
+.comments-area .comment-body {
+  position: relative;
+  padding: 14px 0 8px;
+  border-bottom: 1px solid rgba(42, 70, 87, 0.08);
 }
 
-body.single-movie #wpdcom .ql-editor.ql-blank::before {
-  color: #b0bac0 !important;
-  font-style: italic;
-  font-size: 0.85rem !important;
-  opacity: 0.7;
+.comment-list .avatar,
+.comments-area img.avatar {
+  float: left;
+  width: 48px;
+  height: 48px;
+  margin: 0 14px 8px 0;
+  border-radius: 50%;
 }
 
-body.single-movie #wpdcom .wpd-form-foot,
-body.single-movie #wpdcom .ql-toolbar,
-body.single-movie #wpdcom .wpd-editor-toolbar,
-body.single-movie #wpdcom .wpdiscuz-button-actions {
-  opacity: 0.28;
+.comment-list .fn,
+.comments-area b.fn,
+.comments-area b.fn * {
+  color: #2A4657;
+  font-weight: 700;
 }
 
-body.single-movie #wpdcom .wpd-form-wrap:focus-within .wpd-form-foot,
-body.single-movie #wpdcom .wpd-form-wrap:focus-within .ql-toolbar,
-body.single-movie #wpdcom .wpd-form-wrap:focus-within .wpd-editor-toolbar,
-body.single-movie #wpdcom .wpd-form-wrap:focus-within .wpdiscuz-button-actions,
-body.single-movie #wpdcom .wpd-form-foot:hover,
-body.single-movie #wpdcom .ql-toolbar:hover,
-body.single-movie #wpdcom .wpd-editor-toolbar:hover,
-body.single-movie #wpdcom .wpdiscuz-button-actions:hover {
-  opacity: 1;
-}
-
-body.single-movie #wpdcom .wpd-thread-head,
-body.single-movie #wpdcom .wpd-thread-info {
-  font-size: 0.95rem;
+.comment-list .comment-metadata,
+.comments-area .comment-metadata,
+.comments-area .comment-metadata time {
+  float: none;
+  display: block;
   color: #6b7c86;
+  font-size: 0.8rem;
+  margin: 2px 0 0;
+}
+
+.comment-list .comment-content,
+.comments-area .comment-content {
+  float: none;
+  width: auto;
+  margin: 10px 0 0;
+  padding: 0 0 0 62px;
+  color: #1f2d36;
+}
+
+.comment-list .reply,
+.comments-area .reply {
+  position: static;
+  margin: 8px 0 0 62px;
+  font-size: 0.85rem;
+}
+
+.comment-list .comment-reply-link {
+  color: #2A4657;
+  font-weight: 600;
+}
+
+.comment-list .children,
+.comments-area ol.children {
+  list-style: none;
+  margin: 12px 0 0 28px;
+  padding: 0;
+}
+
+.comment-respond,
+#respond.comment-respond {
+  text-align: left;
+  margin: 8px 0 0;
+  padding: 8px 0 0;
+  clear: both;
+}
+
+.comment-respond .comment-notes,
+.comment-respond .logged-in-as,
+.comment-respond p.comment-notes {
+  float: none;
+  width: 100%;
+  text-align: left;
+  margin: 0 0 14px;
+  color: #6b7c86;
+  font-size: 0.9rem;
+}
+
+.comment-respond label {
+  display: block;
+  float: none;
+  width: 100%;
+  text-align: left;
+  margin: 0 0 6px;
+  font-weight: 600;
+  color: #2A4657;
+}
+
+.comment-form p,
+.comment-respond p.comment-form-author,
+.comment-respond p.comment-form-email,
+.comment-respond p.comment-form-url,
+.comment-respond p.comment-form-comment {
+  float: none;
+  width: 100%;
+  max-width: 100%;
+  margin: 0 0 14px;
+}
+
+.comment-respond input[type="text"],
+.comment-respond input[type="email"],
+.comment-respond input[type="url"],
+.comment-respond textarea,
+#comments textarea,
+#commentform input[type="text"],
+#commentform input[type="email"],
+#commentform input[type="url"],
+#commentform textarea {
+  width: 100%;
+  max-width: 100%;
+  box-sizing: border-box;
+  background: #fff;
+  border: 1px solid #c5d0d6;
+  border-radius: 8px;
+  padding: 10px 12px;
+  color: #2A4657;
+  box-shadow: none;
+}
+
+.comment-respond textarea,
+#comments textarea,
+#commentform textarea {
+  min-height: 140px;
+  padding: 12px;
+}
+
+.comment-respond input:focus,
+.comment-respond textarea:focus,
+#commentform input:focus,
+#commentform textarea:focus {
+  outline: 2px solid #2A4657;
+  outline-offset: 1px;
+  border-color: #2A4657;
+  background: #fff;
+}
+
+.comment-form .form-submit,
+p.form-submit {
+  text-align: left;
+  margin: 8px 0 0;
+}
+
+.comment-form .form-submit input[type="submit"],
+#respond input[type="submit"],
+#commentform input[type="submit"] {
+  background: linear-gradient(180deg, #F4C15A 0%, #D48B1F 100%) !important;
+  color: #2A4657 !important;
+  border: 2px solid #B67818 !important;
+  padding: 12px 22px !important;
+  font-size: 16px !important;
+  font-weight: 700;
+  border-radius: 10px !important;
+  cursor: pointer;
+  transition: all 0.25s ease;
+}
+
+.comment-form .form-submit input[type="submit"]:hover,
+#respond input[type="submit"]:hover,
+#commentform input[type="submit"]:hover {
+  background: linear-gradient(180deg, #FFD67A 0%, #E1A33B 100%) !important;
+  border-color: #C98C28 !important;
+  transform: translateY(-2px);
+  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.15);
+}
+
+.comment-form-cookies-consent,
+#respond .comment-form-cookies-consent {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  max-width: 100%;
+}
+
+#respond .comment-form-cookies-consent label {
+  width: auto;
+  float: none;
+  margin: 0;
+  text-align: left;
+  font-weight: 500;
 }
 
 .movie-editorial,
@@ -2600,7 +2704,6 @@ body.single-movie #wpdcom .wpd-thread-info {
 .abh-library-formats {
   display: flex;
   flex-wrap: wrap;
-  align-items: center;
   gap: 8px;
   border: 0;
   margin: 0;
@@ -2622,71 +2725,7 @@ body.single-movie #wpdcom .wpd-thread-info {
   color: #6b7c86;
 }
 
-.abh-library-stars {
-  display: flex;
-  align-items: center;
-  gap: 2px;
-  line-height: 0;
-}
-
-.abh-library-star {
-  appearance: none;
-  -webkit-appearance: none;
-  background: transparent;
-  border: 0;
-  padding: 0;
-  margin: 0;
-  cursor: pointer;
-  line-height: 0;
-  color: inherit;
-}
-
-.abh-library-star svg {
-  width: 22px;
-  height: 22px;
-  display: block;
-  flex: 0 0 22px;
-}
-
-.abh-library-star svg path {
-  fill: #d5dde2;
-}
-
-.abh-library-star.is-on svg path,
-.abh-library-star.is-hover svg path {
-  fill: #C98C28;
-}
-
-.abh-library-star:focus-visible {
-  outline: 2px solid #C98C28;
-  outline-offset: 2px;
-  border-radius: 2px;
-}
-
-.abh-library-rating-clear {
-  appearance: none;
-  -webkit-appearance: none;
-  background: transparent;
-  border: 0;
-  padding: 0;
-  margin: 0;
-  font-size: 12px;
-  font-weight: 600;
-  color: #6b7c86;
-  cursor: pointer;
-  text-decoration: underline;
-  text-underline-offset: 2px;
-}
-
-.abh-library-rating-clear:hover,
-.abh-library-rating-clear:focus-visible {
-  color: #2A4657;
-}
-
-.abh-library-rating-clear[hidden] {
-  display: none !important;
-}
-
+.abh-library-rating label,
 .abh-library-formats label {
   display: inline-flex;
   align-items: center;
@@ -2704,12 +2743,14 @@ body.single-movie #wpdcom .wpd-thread-info {
   user-select: none;
 }
 
+.abh-library-rating label:has(input:checked),
 .abh-library-formats label:has(input:checked) {
   background: #2A4657;
   border-color: #2A4657;
   color: #fff;
 }
 
+.abh-library-rating input,
 .abh-library-formats input[type="checkbox"],
 .abh-library-formats input[type="radio"] {
   position: absolute !important;
@@ -3587,6 +3628,14 @@ body.abh-profile .content-area {
   .abh-profile-head {
     flex-direction: column;
     gap: 12px;
+  }
+
+  .comment-list .comment-content,
+  .comments-area .comment-content,
+  .comment-list .reply,
+  .comments-area .reply {
+    padding-left: 0;
+    margin-left: 0;
   }
 }
 
