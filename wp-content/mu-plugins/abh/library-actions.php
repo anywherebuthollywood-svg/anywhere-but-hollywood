@@ -53,11 +53,18 @@ function abh_library_journal_form_markup( $row = null, $context = 'add' ) {
 	$html    = '<form class="abh-library-journal' . ( $watched ? ' is-watched' : '' ) . '" data-context="' . esc_attr( $context ) . '" data-entry-id="' . esc_attr( (string) $id ) . '">';
 	$html   .= '<label class="abh-library-watched"><input type="checkbox" name="watched" value="1"' . ( $watched ? ' checked' : '' ) . ' /> Watched</label>';
 	$html   .= '<div class="abh-library-watched-fields"' . ( $watched ? '' : ' hidden' ) . '>';
+	$star_svg = function_exists( 'abh_star_svg' ) ? abh_star_svg() : '<svg viewBox="0 0 20 20" aria-hidden="true" focusable="false"><path d="m10 .5 2.64 6.36 6.87.55-5.23 4.48 1.6 6.7L10 15l-5.88 3.59 1.6-6.7L.49 7.41l6.86-.55L10 .5Z"/></svg>';
 	$html   .= '<fieldset class="abh-library-rating"><legend>Rating</legend>';
+	$html   .= '<div class="abh-library-stars" role="radiogroup" aria-label="Rating">';
+	$html   .= '<input type="hidden" name="rating" value="' . ( $rating >= 1 ? esc_attr( (string) $rating ) : '' ) . '" />';
 	for ( $i = 1; $i <= 5; $i++ ) {
-		$html .= '<label><input type="radio" name="rating" value="' . $i . '"' . ( $rating === $i ? ' checked' : '' ) . ' /> ' . $i . '</label>';
+		$on      = $rating >= $i ? ' is-on' : '';
+		$checked = $rating === $i ? 'true' : 'false';
+		$label   = $i === 1 ? '1 star' : $i . ' stars';
+		$html   .= '<button type="button" class="abh-library-star' . $on . '" role="radio" data-rating="' . $i . '" aria-label="' . esc_attr( $label ) . '" aria-checked="' . $checked . '">' . $star_svg . '</button>';
 	}
-	$html .= '<label><input type="radio" name="rating" value=""' . ( $rating < 1 ? ' checked' : '' ) . ' /> None</label>';
+	$html .= '</div>';
+	$html .= '<button type="button" class="abh-library-rating-clear"' . ( $rating < 1 ? ' hidden' : '' ) . '>Clear</button>';
 	$html .= '</fieldset>';
 	$html .= '<label class="abh-library-notes">Notes<textarea name="notes" rows="3" maxlength="1000" placeholder="Optional">' . esc_textarea( $notes ) . '</textarea></label>';
 	$html .= '<fieldset class="abh-library-formats"><legend>Format</legend>';
@@ -283,6 +290,36 @@ document.addEventListener("DOMContentLoaded", function () {
     form.classList.toggle("is-watched", on);
   }
 
+  function journalRatingValue(form) {
+    var input = form ? form.querySelector('input[name="rating"]') : null;
+    var n = input && input.value ? parseInt(input.value, 10) : 0;
+    return n >= 1 && n <= 5 ? n : 0;
+  }
+
+  function paintJournalStars(form, hover) {
+    if (!form) return;
+    var value = journalRatingValue(form);
+    var preview = hover == null ? value : (parseInt(hover, 10) || 0);
+    form.querySelectorAll(".abh-library-star").forEach(function (btn) {
+      var n = parseInt(btn.getAttribute("data-rating"), 10);
+      var filled = hover == null ? n <= value : n <= preview;
+      btn.classList.toggle("is-on", filled);
+      btn.classList.toggle("is-hover", hover != null && n <= preview);
+      btn.setAttribute("aria-checked", n === value ? "true" : "false");
+    });
+    var clear = form.querySelector(".abh-library-rating-clear");
+    if (clear) clear.hidden = value < 1;
+  }
+
+  function setJournalRating(form, rating) {
+    if (!form) return;
+    var n = parseInt(rating, 10) || 0;
+    if (n < 1 || n > 5) n = 0;
+    var input = form.querySelector('input[name="rating"]');
+    if (input) input.value = n ? String(n) : "";
+    paintJournalStars(form, null);
+  }
+
   function fillJournal(item, context) {
     if (!journalModal) return;
     var form = journalModal.querySelector("form.abh-library-journal");
@@ -293,10 +330,7 @@ document.addEventListener("DOMContentLoaded", function () {
     form.setAttribute("data-entry-id", item && item.entry_id ? String(item.entry_id) : "");
     var watched = form.querySelector('input[name="watched"]');
     if (watched) watched.checked = !!(item && item.watched);
-    var ratingVal = item && item.rating ? String(item.rating) : "";
-    form.querySelectorAll('input[name="rating"]').forEach(function (radio) {
-      radio.checked = radio.value === ratingVal;
-    });
+    setJournalRating(form, item && item.rating ? item.rating : 0);
     var notes = form.querySelector('textarea[name="notes"]');
     if (notes) notes.value = item && item.notes ? item.notes : "";
     var standard = { Theatrical: 1, DVD: 1, "Blu-Ray": 1, "4K UHD": 1, "Digital File": 1, Streaming: 1, "Broadcast/Cable": 1 };
@@ -343,6 +377,29 @@ document.addEventListener("DOMContentLoaded", function () {
           syncWatchedFields(journalForm);
         }
       });
+      journalForm.addEventListener("click", function (e) {
+        var star = e.target.closest(".abh-library-star");
+        if (star) {
+          e.preventDefault();
+          var next = parseInt(star.getAttribute("data-rating"), 10) || 0;
+          setJournalRating(journalForm, next === journalRatingValue(journalForm) ? 0 : next);
+          return;
+        }
+        if (e.target.closest(".abh-library-rating-clear")) {
+          e.preventDefault();
+          setJournalRating(journalForm, 0);
+        }
+      });
+      var starGroup = journalForm.querySelector(".abh-library-stars");
+      if (starGroup) {
+        starGroup.addEventListener("mouseover", function (e) {
+          var star = e.target.closest(".abh-library-star");
+          if (star) paintJournalStars(journalForm, star.getAttribute("data-rating"));
+        });
+        starGroup.addEventListener("mouseleave", function () {
+          paintJournalStars(journalForm, null);
+        });
+      }
       journalForm.addEventListener("submit", function (e) {
         e.preventDefault();
         var body = new URLSearchParams();
@@ -353,7 +410,7 @@ document.addEventListener("DOMContentLoaded", function () {
         var watched = journalForm.querySelector('input[name="watched"]');
         var isWatched = !!(watched && watched.checked);
         if (isWatched) body.set("watched", "1");
-        var rating = journalForm.querySelector('input[name="rating"]:checked');
+        var rating = journalForm.querySelector('input[name="rating"]');
         var notes = journalForm.querySelector('textarea[name="notes"]');
         var formats = [];
         if (isWatched) {

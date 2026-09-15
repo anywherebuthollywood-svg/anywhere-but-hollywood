@@ -2600,6 +2600,7 @@ body.single-movie #wpdcom .wpd-thread-info {
 .abh-library-formats {
   display: flex;
   flex-wrap: wrap;
+  align-items: center;
   gap: 8px;
   border: 0;
   margin: 0;
@@ -2621,7 +2622,71 @@ body.single-movie #wpdcom .wpd-thread-info {
   color: #6b7c86;
 }
 
-.abh-library-rating label,
+.abh-library-stars {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  line-height: 0;
+}
+
+.abh-library-star {
+  appearance: none;
+  -webkit-appearance: none;
+  background: transparent;
+  border: 0;
+  padding: 0;
+  margin: 0;
+  cursor: pointer;
+  line-height: 0;
+  color: inherit;
+}
+
+.abh-library-star svg {
+  width: 22px;
+  height: 22px;
+  display: block;
+  flex: 0 0 22px;
+}
+
+.abh-library-star svg path {
+  fill: #d5dde2;
+}
+
+.abh-library-star.is-on svg path,
+.abh-library-star.is-hover svg path {
+  fill: #C98C28;
+}
+
+.abh-library-star:focus-visible {
+  outline: 2px solid #C98C28;
+  outline-offset: 2px;
+  border-radius: 2px;
+}
+
+.abh-library-rating-clear {
+  appearance: none;
+  -webkit-appearance: none;
+  background: transparent;
+  border: 0;
+  padding: 0;
+  margin: 0;
+  font-size: 12px;
+  font-weight: 600;
+  color: #6b7c86;
+  cursor: pointer;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.abh-library-rating-clear:hover,
+.abh-library-rating-clear:focus-visible {
+  color: #2A4657;
+}
+
+.abh-library-rating-clear[hidden] {
+  display: none !important;
+}
+
 .abh-library-formats label {
   display: inline-flex;
   align-items: center;
@@ -2639,14 +2704,12 @@ body.single-movie #wpdcom .wpd-thread-info {
   user-select: none;
 }
 
-.abh-library-rating label:has(input:checked),
 .abh-library-formats label:has(input:checked) {
   background: #2A4657;
   border-color: #2A4657;
   color: #fff;
 }
 
-.abh-library-rating input,
 .abh-library-formats input[type="checkbox"],
 .abh-library-formats input[type="radio"] {
   position: absolute !important;
