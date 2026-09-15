@@ -196,6 +196,65 @@ body.single-movie > .post-thumbnail:has(> img.wp-post-image) {
 }
 
 /* ============================================================
+   MOVIE INDEX (CPT TABLE)
+============================================================ */
+.abh-movie-index {
+  width: 100%;
+  margin: 0 0 2em;
+}
+
+.abh-movie-index-hint {
+  caption-side: top;
+  text-align: left;
+  font-style: italic;
+  margin: 0 0 0.75em;
+}
+
+.abh-movie-index-table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.abh-movie-index-table th,
+.abh-movie-index-table td {
+  padding: 8px 10px;
+  border-bottom: 1px solid rgba(0, 0, 0, 0.08);
+  vertical-align: middle;
+  text-align: left;
+}
+
+.abh-movie-index-table th[data-sort]:not([data-sort="poster"]) {
+  cursor: pointer;
+  user-select: none;
+}
+
+.abh-movie-index-table th.is-asc::after,
+.abh-movie-index-table th.is-desc::after {
+  font-size: 0.7em;
+  margin-left: 0.35em;
+}
+
+.abh-movie-index-table th.is-asc::after {
+  content: "\25B2";
+}
+
+.abh-movie-index-table th.is-desc::after {
+  content: "\25BC";
+}
+
+.abh-movie-index-poster img {
+  width: 50px;
+  height: auto;
+  border-radius: 8px;
+  display: block;
+}
+
+.abh-movie-index-title a {
+  font-weight: 700;
+  text-decoration: none;
+}
+
+/* ============================================================
    MENU-BAR MOVIE SEARCH
    Header widget shows Movie Details (form 6). Compact version
    sits in Magazinely's black menu bar.

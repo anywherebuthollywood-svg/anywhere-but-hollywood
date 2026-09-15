@@ -15,6 +15,7 @@ require_once __DIR__ . "/abh/login-url.php";
 require_once __DIR__ . "/abh/register.php";
 require_once __DIR__ . "/abh/fields.php";
 require_once __DIR__ . "/abh/movie-create.php";
+require_once __DIR__ . "/abh/movie-index.php";
 require_once __DIR__ . "/abh/library.php";
 require_once __DIR__ . "/abh/library-actions.php";
 require_once __DIR__ . "/abh/nav.php";
