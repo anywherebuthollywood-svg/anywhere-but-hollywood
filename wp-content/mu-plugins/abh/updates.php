@@ -4,28 +4,16 @@ if ( ! defined( "ABSPATH" ) ) {
 }
 
 /**
- * Formidable, WPCode, Superb, and login add-ons should be updated on
- * staging, not overnight. Akismet and ShortPixel may still auto-update.
+ * Theme/helper plugins should be updated on staging, not overnight.
+ * Akismet and ShortPixel may still auto-update.
  */
 function abh_plugin_auto_update_blocked( $plugin_file ) {
 	$plugin_file = (string) $plugin_file;
 	$blocked     = array(
-		"formidable/",
-		"formidable-pro/",
-		"formidable-views/",
-		"formidable-modal/",
-		"formidable-dates/",
-		"formidable-registration/",
-		"formidable-acf/",
-		"formidable-api/",
-		"formidable-bootstrap/",
-		"insert-headers-and-footers/",
 		"superb-blocks/",
 		"superb-helper/",
 		"superb-helper-pro/",
-		"justwatch-partner-integrations/",
 		"login-customizer/",
-		"oa-social-login/",
 		"secure-custom-fields/",
 	);
 	foreach ( $blocked as $prefix ) {

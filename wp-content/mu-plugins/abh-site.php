@@ -9,6 +9,7 @@ if ( ! defined( "ABSPATH" ) ) {
 }
 
 require_once __DIR__ . "/abh/updates.php";
+require_once __DIR__ . "/abh/snippets.php";
 require_once __DIR__ . "/abh/domain.php";
 require_once __DIR__ . "/abh/admin-access.php";
 require_once __DIR__ . "/abh/login-url.php";
