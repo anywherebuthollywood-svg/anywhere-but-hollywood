@@ -3,21 +3,96 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
+/**
+ * Guests must register/sign in to comment. Website/URL field is unused.
+ */
+add_filter(
+	'pre_option_comment_registration',
+	function () {
+		return '1';
+	}
+);
+
+add_filter(
+	'comment_form_default_fields',
+	function ( $fields ) {
+		unset( $fields['url'] );
+		return $fields;
+	}
+);
+
+add_filter(
+	'comment_form_fields',
+	function ( $fields ) {
+		unset( $fields['url'] );
+		return $fields;
+	}
+);
+
 add_filter(
 	'comment_form_defaults',
 	function ( $defaults ) {
-		if ( ! is_singular( 'movie' ) ) {
-			return $defaults;
-		}
 		$defaults['comment_field'] = preg_replace(
 			'/\srows="\d+"/i',
 			' rows="3"',
 			(string) ( $defaults['comment_field'] ?? '' )
 		);
-		if ( $defaults['comment_field'] === '' || ! preg_match( '/\srows=/i', $defaults['comment_field'] ) ) {
-			$defaults['comment_field'] = '<p class="comment-form-comment"><label for="comment">' . _x( 'Comment', 'noun' ) . ' <span class="required">*</span></label> <textarea id="comment" name="comment" cols="45" rows="3" maxlength="65525" required></textarea></p>';
+		if ( is_singular( 'movie' ) ) {
+			if ( $defaults['comment_field'] === '' || ! preg_match( '/\srows=/i', $defaults['comment_field'] ) ) {
+				$defaults['comment_field'] = '<p class="comment-form-comment"><label for="comment">' . _x( 'Comment', 'noun' ) . ' <span class="required">*</span></label> <textarea id="comment" name="comment" cols="45" rows="3" maxlength="65525" required></textarea></p>';
+			}
 		}
+
+		if ( ! is_user_logged_in() ) {
+			$here = get_permalink();
+			if ( ! $here && ! empty( $_SERVER['REQUEST_URI'] ) ) {
+				$here = home_url( wp_unslash( $_SERVER['REQUEST_URI'] ) );
+			}
+			$login    = wp_login_url( $here );
+			$register = get_permalink( 2112 );
+			$register = $register
+				? add_query_arg( 'redirect_to', rawurlencode( $here ), $register )
+				: add_query_arg( 'redirect_to', rawurlencode( $here ), wp_registration_url() );
+			$facebook = shortcode_exists( 'nextend_social_login' )
+				? do_shortcode( '[nextend_social_login]' )
+				: '';
+
+			$html  = '<div class="abh-comment-login">';
+			$html .= '<p class="abh-comment-login-copy">Sign in to join the discussion.</p>';
+			if ( $facebook !== '' ) {
+				$html .= '<div class="abh-comment-login-social">' . $facebook . '</div>';
+				$html .= '<p class="abh-comment-login-divider">or</p>';
+			}
+			$html .= '<p class="abh-comment-login-links">';
+			$html .= '<a class="frm_submit button" href="' . esc_url( $login ) . '">Sign in with email</a> ';
+			$html .= '<a class="abh-comment-login-register" href="' . esc_url( $register ) . '">Create account</a>';
+			$html .= '</p></div>';
+			$defaults['must_log_in'] = $html;
+		}
+
 		return $defaults;
+	}
+);
+
+add_action(
+	'wp_enqueue_scripts',
+	function () {
+		if ( is_user_logged_in() || ! is_singular() ) {
+			return;
+		}
+		$css  = '.comment-form-url{display:none!important}';
+		$css .= '.abh-comment-login{max-width:22rem;margin:0 0 1rem;padding:.85rem .95rem;border:1px solid #d5dee3;border-radius:10px;background:#f7f9fa}';
+		$css .= '.abh-comment-login-copy{margin:0 0 .7rem;color:#304657;font-weight:600;font-size:.95rem}';
+		$css .= '.abh-comment-login-social{margin:0 0 .45rem}';
+		$css .= '.abh-comment-login-social .nsl-container{margin:0}';
+		$css .= '.abh-comment-login-social .nsl-button{width:100%;box-sizing:border-box}';
+		$css .= '.abh-comment-login-divider{margin:.2rem 0 .55rem;color:#5c6f7c;font-size:.85rem;text-align:center}';
+		$css .= '.abh-comment-login-links{display:flex;flex-wrap:wrap;gap:.5rem .75rem;align-items:center;margin:0}';
+		$css .= '.abh-comment-login-links a.button{margin:0}';
+		$css .= '.abh-comment-login-register{color:#a5874c;font-weight:600;text-decoration:underline;text-underline-offset:2px}';
+		wp_register_style( 'abh-comment-login', false, array(), '1.1' );
+		wp_enqueue_style( 'abh-comment-login' );
+		wp_add_inline_style( 'abh-comment-login', $css );
 	}
 );
 
