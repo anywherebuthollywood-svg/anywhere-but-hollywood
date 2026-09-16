@@ -72,17 +72,29 @@ add_filter(
 		$parent_id  = 910001;
 		$user_id    = 910004;
 		$lib_id     = 910002;
+		$lib_top_id = 910006;
 		$profile_id = 910005;
 		$out_id     = 910003;
+		$library    = abh_nav_library_url();
+		$on_lib     = function_exists( "abh_library_pages" ) && is_page( abh_library_pages() );
+		$lib_top    = abh_nav_make_item(
+			$lib_top_id,
+			"My Library",
+			is_user_logged_in() ? $library : wp_login_url( $library ),
+			0,
+			array( "menu-item", "menu-item-type-custom", "menu-item-object-custom", "menu-item-abh-library-top" )
+		);
+		if ( $on_lib && is_user_logged_in() ) {
+			$lib_top->current   = true;
+			$lib_top->classes[] = "current-menu-item";
+		}
 		if ( is_user_logged_in() ) {
 			$me       = wp_get_current_user();
 			$username = trim( (string) $me->user_login );
 			if ( $username === "" ) {
 				$username = "Signed in";
 			}
-			$library    = abh_nav_library_url();
 			$profile    = function_exists( "abh_profile_url" ) ? abh_profile_url( $me ) : home_url( "/" );
-			$on_lib     = function_exists( "abh_library_pages" ) && is_page( abh_library_pages() );
 			$on_profile = function_exists( "abh_profile_is_request" ) && abh_profile_is_request() && function_exists( "abh_profile_queried_user" );
 			if ( $on_profile ) {
 				$seen = abh_profile_queried_user();
@@ -102,13 +114,6 @@ add_filter(
 				$parent_id,
 				array( "menu-item", "menu-item-type-custom", "menu-item-object-custom", "menu-item-abh-user" )
 			);
-			$lib     = abh_nav_make_item(
-				$lib_id,
-				"My Movie Library",
-				$library,
-				$parent_id,
-				array( "menu-item", "menu-item-type-custom", "menu-item-object-custom", "menu-item-abh-library" )
-			);
 			$out     = abh_nav_make_item(
 				$out_id,
 				"Sign Out",
@@ -126,13 +131,9 @@ add_filter(
 				$parent->classes[]             = "current-menu-ancestor";
 				$parent->classes[]             = "current-menu-parent";
 			}
-			if ( $on_lib ) {
-				$lib->current   = true;
-				$lib->classes[] = "current-menu-item";
-			}
+			$kept[] = $lib_top;
 			$kept[] = $parent;
 			$kept[] = $user;
-			$kept[] = $lib;
 			if ( $social_on ) {
 				$prof = abh_nav_make_item(
 					$profile_id,
@@ -149,6 +150,7 @@ add_filter(
 			}
 			$kept[] = $out;
 		} else {
+			$kept[] = $lib_top;
 			$kept[] = abh_nav_make_item(
 				$parent_id,
 				"Sign In",

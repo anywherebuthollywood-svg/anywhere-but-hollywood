@@ -171,7 +171,7 @@ body.single-movie .entry-content > .poster-hero img {
   padding: 0 !important;
   text-align: center;
   max-width: 100% !important;
-  background: #304657;
+  background: #111315;
 }
 
 .single-post .post-thumbnail img {
@@ -440,8 +440,25 @@ body.single-movie .post-thumbnail {
   color: #fff !important;
 }
 
-.menu-item-abh-account {
+.menu-item-abh-library-top {
   margin-left: auto !important;
+  position: relative;
+}
+
+.menu-item-abh-library-top > a {
+  /* Match sibling nav links; gold text only for a light accent */
+  color: #e2c06a !important;
+  font-weight: 700 !important;
+}
+
+.menu-item-abh-library-top > a:hover,
+.menu-item-abh-library-top > a:focus,
+.menu-item-abh-library-top.current-menu-item > a {
+  color: #f0d48a !important;
+}
+
+.menu-item-abh-account {
+  margin-left: 0 !important;
   position: relative;
 }
 
@@ -483,6 +500,9 @@ body.single-movie .post-thumbnail {
 
 @media screen and (max-width: 63.9375em) {
   .iot-menu-left-ul .menu-item-abh-account {
+    margin-left: 0 !important;
+  }
+  .iot-menu-left-ul .menu-item-abh-library-top {
     margin-left: 0 !important;
   }
   .iot-menu-left-ul .menu-item-abh-account > .sub-menu {
@@ -1747,6 +1767,49 @@ details.abh-disc-edit[open] > .abh-disc-form {
   font-size: 0.85rem;
   text-transform: uppercase;
   letter-spacing: 0.03em;
+}
+
+.abh-library-movie-facts {
+  width: 100%;
+  margin: 0.25rem 0 0;
+}
+
+.movie-facts-list {
+  display: grid;
+  gap: 0.45rem 0.85rem;
+  margin: 0 0 0.75rem;
+  padding: 0;
+}
+
+.movie-fact {
+  display: grid;
+  grid-template-columns: 6.5rem minmax(0, 1fr);
+  gap: 0.35rem 0.75rem;
+  margin: 0;
+  align-items: baseline;
+}
+
+.movie-fact dt {
+  margin: 0;
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: #5c6f7c;
+}
+
+.movie-fact dd {
+  margin: 0;
+  color: #304657;
+  font-size: 0.98rem;
+  line-height: 1.4;
+}
+
+.abh-library-movie-facts .movie-overview {
+  margin: 0.15rem 0 0;
+  color: #304657;
+  font-size: 1rem;
+  line-height: 1.55;
 }
 
 .movie-notes {
@@ -4356,5 +4419,149 @@ body.single-movie .comments-area ol.comment-list {
   clear: both !important;
   position: relative !important;
   z-index: 1;
+}
+
+/* ============================================================
+   BLOG POSTS (regular post type) — readable long-form
+   Scoped to body.single-post so movie singles stay untouched.
+============================================================ */
+body.single-post .post-thumbnail {
+  background: #111315;
+  margin: 0 !important;
+  padding: 0 !important;
+}
+
+body.single-post .post-thumbnail img {
+  display: block;
+  margin: 0 auto;
+  max-height: min(420px, 52vh);
+  width: auto;
+  max-width: 100%;
+  object-fit: contain;
+}
+
+body.single-post #primary.content-area,
+body.single-post .entry-header,
+body.single-post .entry-content,
+body.single-post .entry-footer,
+body.single-post .comments-area {
+  max-width: 42rem;
+  margin-left: auto;
+  margin-right: auto;
+}
+
+body.single-post .entry-header {
+  padding: 1.75rem 1.25rem 0.35rem;
+  text-align: left;
+}
+
+body.single-post h1.entry-title {
+  text-align: left !important;
+  color: #2a4657 !important;
+  font-size: clamp(1.7rem, 3.6vw, 2.35rem);
+  line-height: 1.2;
+  letter-spacing: -0.01em;
+  margin: 0 0 0.55rem;
+  float: none !important;
+  width: auto !important;
+}
+
+body.single-post .entry-meta,
+body.single-post .entry-meta a,
+body.single-post .entry-meta * {
+  color: #5c6f7c !important;
+  font-size: 0.92rem;
+  font-weight: 600;
+}
+
+body.single-post .entry-content {
+  padding: 0.5rem 1.25rem 2.75rem;
+  color: #304657;
+  font-size: 1.05rem;
+  line-height: 1.65;
+}
+
+body.single-post .site-content .entry-content,
+body.single-post .site-content .entry-content p,
+body.single-post .site-content .entry-content li,
+body.single-post .site-content .entry-content div,
+body.single-post .site-content .entry-content cite {
+  color: #304657 !important;
+}
+
+body.single-post .entry-content p {
+  margin: 0 0 1.15rem;
+}
+
+body.single-post .entry-content h2,
+body.single-post .entry-content h3,
+body.single-post .entry-content h4 {
+  color: #2a4657 !important;
+  float: none !important;
+  clear: both;
+  width: auto !important;
+  margin: 1.85rem 0 0.7rem;
+  line-height: 1.25;
+}
+
+body.single-post .entry-content h2 {
+  font-size: 1.35rem;
+}
+
+body.single-post .entry-content h3 {
+  font-size: 1.15rem;
+}
+
+body.single-post .entry-content ul,
+body.single-post .entry-content ol {
+  margin: 0.35rem 0 1.35rem;
+  padding-left: 1.35rem;
+}
+
+body.single-post .entry-content li {
+  margin: 0.45rem 0;
+  line-height: 1.5;
+  font-size: 1rem;
+}
+
+body.single-post .entry-content li + li {
+  margin-top: 0.55rem;
+}
+
+body.single-post .entry-content hr {
+  border: 0;
+  border-top: 1px solid #d5dee3;
+  margin: 1.85rem 0;
+}
+
+body.single-post .entry-content a {
+  color: #a5874c;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 2px;
+}
+
+body.single-post .entry-content a:hover {
+  color: #8f7139;
+}
+
+body.single-post .entry-content .wp-block-audio,
+body.single-post .entry-content .wp-block-embed,
+body.single-post .entry-content figure,
+body.single-post .entry-content .wp-block-image {
+  margin: 1.5rem 0 1.75rem;
+}
+
+body.single-post .entry-footer {
+  padding: 0 1.25rem 2rem;
+  color: #5c6f7c;
+}
+
+body.single-post .about-the-author,
+body.single-post .related-posts {
+  max-width: 42rem;
+  margin-left: auto;
+  margin-right: auto;
+  padding-left: 1.25rem;
+  padding-right: 1.25rem;
 }
 

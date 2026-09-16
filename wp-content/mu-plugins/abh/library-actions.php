@@ -93,10 +93,17 @@ function abh_library_actions_markup() {
 		$add = '<button type="button" class="frm_submit button abh-library-login">Add to Library</button>';
 		return '<div class="abh-library-actions is-ready"><span class="abh-library-add-wrap">' . $add . "</span></div>";
 	}
-	$library_url = function_exists( 'abh_nav_library_url' ) ? abh_nav_library_url() : home_url( '/library/' );
+	$entry_url = function_exists( 'abh_nav_library_url' ) ? abh_nav_library_url() : home_url( '/library/' );
+	$tmdb      = function_exists( 'abh_movie_tmdb_id' ) ? abh_movie_tmdb_id() : '';
+	if ( $tmdb !== '' && function_exists( 'abh_library_get_by_tmdb' ) ) {
+		$row = abh_library_get_by_tmdb( get_current_user_id(), $tmdb );
+		if ( $row && ! empty( $row['id'] ) && function_exists( 'abh_library_entry_url' ) ) {
+			$entry_url = abh_library_entry_url( $row['id'] );
+		}
+	}
 	$add    = '<button type="button" class="frm_submit button abh-library-add">Add to Library</button>';
 	$button = '<button type="button" class="frm_submit button abh-remove-library">Remove from Library</button>';
-	$visit  = '<a class="frm_submit button abh-visit-library" href="' . esc_url( $library_url ) . '">Visit Library</a>';
+	$visit  = '<a class="frm_submit button abh-visit-library" href="' . esc_url( $entry_url ) . '">View Library Entry</a>';
 	return '<div class="abh-library-actions"><span class="abh-library-add-wrap">' . $add . '</span><span class="abh-library-remove-wrap" hidden>' . $button . $visit . "</span></div>";
 }
 }
@@ -108,7 +115,14 @@ add_action( "wp_ajax_abh_library_status", function () {
 	}
 	$path = isset( $_POST["path"] ) ? wp_unslash( $_POST["path"] ) : "";
 	$ids  = abh_library_entry_ids_for_path( $path );
-	wp_send_json_success( array( "in_library" => ! empty( $ids ) ) );
+	$entry_id = ! empty( $ids ) ? (int) $ids[0] : 0;
+	wp_send_json_success(
+		array(
+			"in_library" => $entry_id > 0,
+			"entry_id"   => $entry_id,
+			"entry_url"  => $entry_id && function_exists( "abh_library_entry_url" ) ? abh_library_entry_url( $entry_id ) : "",
+		)
+	);
 } );
 
 add_action( "wp_ajax_abh_remove_from_library", function () {
@@ -282,12 +296,14 @@ document.addEventListener("DOMContentLoaded", function () {
   var journalModal = document.getElementById("abh-library-journal-modal");
   var pendingBtn = null;
 
-  function setLibraryState(inLibrary) {
+  function setLibraryState(inLibrary, entryUrl) {
     var addWrap = document.querySelector(".abh-library-add-wrap");
     var removeWrap = document.querySelector(".abh-library-remove-wrap");
     var box = document.querySelector(".abh-library-actions");
+    var visit = document.querySelector(".abh-visit-library");
     if (addWrap) addWrap.hidden = !!inLibrary;
     if (removeWrap) removeWrap.hidden = !inLibrary;
+    if (visit && entryUrl) visit.setAttribute("href", entryUrl);
     if (box) box.classList.add("is-ready");
   }
 
@@ -490,7 +506,8 @@ document.addEventListener("DOMContentLoaded", function () {
             window.location.reload();
             return;
           }
-          setLibraryState(true);
+          var item = data.data && data.data.item ? data.data.item : null;
+          setLibraryState(true, item && item.entry_url ? item.entry_url : "");
         }).catch(function () {
           if (submit) submit.disabled = false;
           showJournalError("Could not save journal.");
@@ -546,7 +563,11 @@ document.addEventListener("DOMContentLoaded", function () {
       headers: { "Content-Type": "application/x-www-form-urlencoded; charset=UTF-8" },
       body: body.toString()
     }).then(function (res) { return res.json(); }).then(function (data) {
-      setLibraryState(data && data.success && data.data && data.data.in_library);
+      var payload = data && data.success && data.data ? data.data : null;
+      setLibraryState(
+        !!(payload && payload.in_library),
+        payload && payload.entry_url ? payload.entry_url : ""
+      );
     }).catch(function () {
       setLibraryState(false);
     });

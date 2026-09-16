@@ -447,6 +447,7 @@ function abh_library_item_payload( $row ) {
 		'year'       => isset( $row['year'] ) ? (string) $row['year'] : '',
 		'poster'     => isset( $row['poster'] ) ? (string) $row['poster'] : '',
 		'permalink'  => isset( $row['permalink'] ) ? (string) $row['permalink'] : '',
+		'entry_url'  => function_exists( 'abh_library_entry_url' ) ? abh_library_entry_url( $row['id'] ) : '',
 		'rating'     => $row['rating'],
 		'notes'      => function_exists( 'abh_unwrap_notes' ) ? abh_unwrap_notes( $row['notes'] ) : $row['notes'],
 		'watched'    => ! empty( $row['watched'] ),
