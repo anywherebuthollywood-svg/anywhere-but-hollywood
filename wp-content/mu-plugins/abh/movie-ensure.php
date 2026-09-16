@@ -339,6 +339,32 @@ add_action(
 	20
 );
 
+/**
+ * DB-only pushes leave thumbnail IDs whose upload files never arrived.
+ * Repair on first front-end view so staging recovers without WP-CLI.
+ */
+add_action(
+	'template_redirect',
+	function () {
+		if ( is_admin() || ! is_singular( 'movie' ) ) {
+			return;
+		}
+		$post_id = (int) get_queried_object_id();
+		if ( $post_id < 1 ) {
+			return;
+		}
+		$thumb = (int) get_post_thumbnail_id( $post_id );
+		if ( $thumb && abh_movie_attachment_file_ok( $thumb ) ) {
+			return;
+		}
+		if ( abh_movie_poster_source_url( $post_id ) === '' ) {
+			return;
+		}
+		abh_attach_movie_poster( $post_id );
+	},
+	5
+);
+
 function abh_normalize_tmdb_id( $tmdb_id ) {
 	$tmdb_id = (string) $tmdb_id;
 	if ( ! preg_match( '/^[0-9]+$/', $tmdb_id ) ) {
