@@ -2704,6 +2704,7 @@ p.form-submit {
 .abh-library-formats {
   display: flex;
   flex-wrap: wrap;
+  align-items: center;
   gap: 8px;
   border: 0;
   margin: 0;
@@ -2725,7 +2726,93 @@ p.form-submit {
   color: #6b7c86;
 }
 
-.abh-library-rating label,
+.abh-library-stars {
+  display: flex;
+  align-items: center;
+  flex: 0 0 auto;
+  gap: 2px;
+  line-height: 0;
+}
+
+#abh-library-journal-modal .abh-library-star,
+.abh-library-star {
+  appearance: none;
+  -webkit-appearance: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  min-width: 22px;
+  min-height: 22px;
+  max-width: 22px;
+  padding: 0;
+  margin: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent !important;
+  background-image: none !important;
+  box-shadow: none;
+  line-height: 0;
+  color: inherit;
+  cursor: pointer;
+}
+
+#abh-library-journal-modal .abh-library-star:hover,
+.abh-library-star:hover {
+  background: transparent !important;
+}
+
+.abh-library-star svg {
+  width: 22px;
+  height: 22px;
+  display: block;
+  flex: 0 0 22px;
+  overflow: visible;
+}
+
+.abh-library-star svg path {
+  fill: #d5dde2;
+}
+
+.abh-library-star.is-on svg path,
+.abh-library-star.is-hover svg path {
+  fill: #C98C28;
+}
+
+.abh-library-star:focus-visible {
+  outline: 2px solid #C98C28;
+  outline-offset: 2px;
+  border-radius: 2px;
+}
+
+#abh-library-journal-modal .abh-library-rating-clear,
+.abh-library-rating-clear {
+  appearance: none;
+  -webkit-appearance: none;
+  background: transparent !important;
+  border: 0;
+  box-shadow: none;
+  padding: 0;
+  margin: 0;
+  font-size: 12px;
+  font-weight: 600;
+  color: #6b7c86;
+  cursor: pointer;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.abh-library-rating-clear:hover,
+.abh-library-rating-clear:focus-visible {
+  color: #2A4657;
+  background: transparent !important;
+}
+
+.abh-library-rating-clear[hidden] {
+  display: none !important;
+}
+
 .abh-library-formats label {
   display: inline-flex;
   align-items: center;
@@ -2743,14 +2830,12 @@ p.form-submit {
   user-select: none;
 }
 
-.abh-library-rating label:has(input:checked),
 .abh-library-formats label:has(input:checked) {
   background: #2A4657;
   border-color: #2A4657;
   color: #fff;
 }
 
-.abh-library-rating input,
 .abh-library-formats input[type="checkbox"],
 .abh-library-formats input[type="radio"] {
   position: absolute !important;
