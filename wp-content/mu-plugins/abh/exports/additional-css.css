@@ -184,9 +184,15 @@ body.single-movie .entry-content > .poster-hero img {
 /* Magazinely featured slot is a body-level sibling of #page with
    img.wp-post-image. Do not use a descendant .post-thumbnail selector —
    that must never match .poster-hero. */
-body.single-movie > .post-thumbnail:has(> img.wp-post-image) {
+body.single-movie > .post-thumbnail,
+body.single-movie .post-thumbnail {
   display: none !important;
+  height: 0 !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  overflow: hidden !important;
 }
+
 
 /* ============================================================
    SAVED MOVIES — FIELD SPACING
@@ -747,16 +753,56 @@ button.frm_submit.button:active {
 }
 
 body.single-movie .abh-library-actions {
-  display: block;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  gap: 10px;
   float: none !important;
   width: 100%;
   margin: 0 0 14px;
   text-align: center;
 }
 
+body.single-movie .abh-library-add-wrap,
+body.single-movie .abh-library-remove-wrap {
+  display: inline-flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  gap: 10px;
+}
+
 body.single-movie .abh-library-actions a.frm_submit.button,
 body.single-movie .abh-library-actions button.frm_submit.button {
   border-radius: 999px !important;
+  text-decoration: none !important;
+}
+
+body.single-movie .abh-library-actions button.abh-remove-library {
+  background: #fff !important;
+  color: #2A4657 !important;
+  border: 1px solid rgba(42, 70, 87, 0.28) !important;
+  box-shadow: none !important;
+}
+
+body.single-movie .abh-library-actions button.abh-remove-library:hover,
+body.single-movie .abh-library-actions button.abh-remove-library:focus {
+  border-color: #C98C28 !important;
+  color: #2A4657 !important;
+}
+
+body.single-movie .abh-library-actions a.abh-visit-library {
+  background: linear-gradient(180deg, #f0c15a 0%, #d49b35 100%) !important;
+  color: #1a1a1a !important;
+  border: 1px solid rgba(0, 0, 0, 0.12) !important;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.12) !important;
+}
+
+body.single-movie .abh-library-actions a.abh-visit-library:hover,
+body.single-movie .abh-library-actions a.abh-visit-library:focus {
+  filter: brightness(1.03);
+  color: #1a1a1a !important;
 }
 
 .frm_pro_max_limit_desc {
@@ -1475,6 +1521,23 @@ body.admin-bar .saved-movie-poster {
   color: #D48B1F;
 }
 
+/* Only show disc forms when their <details> is open. Author `display`
+   otherwise overrides the UA rule that hides closed-details children,
+   which left a tall invisible form overlaying the comments below. */
+details.abh-disc-add:not([open]) > *:not(summary),
+details.abh-disc-edit:not([open]) > *:not(summary),
+details.movie-credits-more:not([open]) > *:not(summary) {
+  display: none !important;
+}
+
+details.abh-disc-add[open] > .abh-disc-form,
+details.abh-disc-edit[open] > .abh-disc-form {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px 12px;
+  margin: 12px 0 0;
+}
+
 .abh-disc-form {
   display: grid;
   grid-template-columns: 1fr 1fr;
@@ -1832,17 +1895,19 @@ body.single-movie .content-area {
   overflow: hidden;
 }
 
-.movie-page-fb:has(.abh-discs),
-.movie-page-tmdb:has(.abh-discs) {
+/* Allow open edition forms to spill; keep closed layout clipped. */
+.movie-page-fb:has(details[open]),
+.movie-page-tmdb:has(details[open]) {
   overflow: visible;
 }
 
 body.single-movie .comments-area,
 body.single-movie #comments {
-  clear: both;
+  clear: none !important;
   float: none !important;
   width: 100%;
-  margin-top: 20px;
+  margin-top: 8px !important;
+  padding-top: 0 !important;
 }
 
 body.single-movie .header-promo-area,
@@ -1851,59 +1916,117 @@ body.single-movie .header-promo-sample {
 }
 
 /* Native WordPress comments */
-.single-movie #comments,
-.comments-area {
+body.single-movie .about-the-author {
+  display: none !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  border: 0 !important;
+  height: 0 !important;
+  overflow: hidden !important;
+}
+
+body.single-movie .movie-page-layout {
+  margin-bottom: 0 !important;
+}
+
+body.single-movie #comments,
+body.single-movie .comments-area,
+.single-movie #comments {
+  clear: none !important;
+  float: none !important;
+  display: block !important;
+  width: 100% !important;
+  max-width: 100%;
   color: #2A4657;
+  box-sizing: border-box;
+  margin-top: 8px !important;
+  padding-top: 0 !important;
 }
 
 .single-movie #comments .comments-title,
 .single-movie #comments .comment-reply-title,
-.comments-area .comments-title,
-.comments-area .comment-reply-title {
-  color: #2A4657;
-  font-size: 1.35rem;
+body.single-movie .comments-area .comments-title,
+body.single-movie .comments-area .comment-reply-title {
+  color: #2A4657 !important;
+  font-size: 1.25rem !important;
   font-weight: 700;
-  line-height: 1.3;
-  margin: 0 0 16px;
-  padding: 0 0 10px;
-  border-top: 0;
-  border-bottom: 1px solid rgba(42, 70, 87, 0.12);
-  font-family: inherit;
+  line-height: 1.25;
+  margin: 0 0 10px !important;
+  padding: 12px 0 8px !important;
+  border-top: 1px solid rgba(42, 70, 87, 0.14) !important;
+  border-bottom: 0 !important;
+  font-family: inherit !important;
 }
+
+.comments-area {
+  color: #2A4657;
+  box-sizing: border-box;
+}
+
 
 .comment-list,
 .comments-area ol.comment-list {
   list-style: none;
-  margin: 0 0 24px;
-  padding: 0;
-  float: none;
-  display: block;
-  width: 100%;
+  margin: 0 0 16px !important;
+  padding: 0 !important;
+  float: none !important;
+  display: block !important;
+  width: 100% !important;
 }
 
 .comment-list .comment,
-.comments-area .comment-list > li {
-  display: block;
-  float: none;
-  width: 100%;
-  margin: 0 0 18px;
-  padding: 0;
+.comments-area .comment-list > li,
+.comments-area li {
+  display: block !important;
+  float: none !important;
+  width: 100% !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  box-sizing: border-box;
 }
 
 .comment-list .comment-body,
 .comments-area .comment-body {
+  position: relative !important;
+  display: block !important;
+  overflow: hidden;
+  padding: 8px 0 6px !important;
+  margin: 0 !important;
+  border-bottom: 1px solid rgba(42, 70, 87, 0.1);
+  min-height: 0;
+}
+
+.comment-list .comment-meta,
+.comments-area .comment-meta {
+  display: block !important;
+  margin: 0 0 4px !important;
+  padding: 0 0 0 50px !important;
+  min-height: 40px;
   position: relative;
-  padding: 14px 0 8px;
-  border-bottom: 1px solid rgba(42, 70, 87, 0.08);
+  line-height: 1.25;
+}
+
+.comment-list .comment-author.vcard,
+.comments-area .comment-author.vcard {
+  display: block !important;
+  margin: 0 !important;
+  padding: 0 !important;
 }
 
 .comment-list .avatar,
 .comments-area img.avatar {
-  float: left;
-  width: 48px;
-  height: 48px;
-  margin: 0 14px 8px 0;
+  position: absolute !important;
+  left: 0 !important;
+  top: 0 !important;
+  float: none !important;
+  display: block !important;
+  width: 40px !important;
+  height: 40px !important;
+  margin: 0 !important;
   border-radius: 50%;
+  box-shadow: 0 0 0 1px rgba(42, 70, 87, 0.1);
+  background: #1c3a4a;
+  object-fit: cover;
 }
 
 .comment-list .fn,
@@ -1911,52 +2034,306 @@ body.single-movie .header-promo-sample {
 .comments-area b.fn * {
   color: #2A4657;
   font-weight: 700;
+  font-size: 0.9rem;
+  line-height: 1.25;
+}
+
+.comment-list .says,
+.comments-area .says {
+  display: none !important;
+}
+
+.abh-mention-author {
+  color: #2A4657;
+  font-weight: 700;
+  text-decoration: none;
+  border-bottom: 1px solid rgba(42, 70, 87, 0.28);
+  cursor: pointer;
+}
+
+.abh-mention-author:hover,
+.abh-mention-author:focus {
+  color: #C98C28;
+  border-bottom-color: #C98C28;
+}
+
+.abh-comment-mention {
+  color: #2A4657;
+  font-weight: 700;
+  text-decoration: none;
+  border-bottom: 1px solid rgba(212, 139, 31, 0.55);
+}
+
+.abh-comment-mention:hover,
+.abh-comment-mention:focus {
+  color: #C98C28;
+  border-bottom-color: #C98C28;
+}
+
+.abh-comment-like {
+  display: inline-block;
+  margin-left: 12px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: #C98C28;
+  font: inherit;
+  font-size: inherit;
+  font-weight: 600;
+  line-height: inherit;
+  cursor: pointer;
+  vertical-align: baseline;
+}
+
+.abh-comment-like:hover,
+.abh-comment-like:focus {
+  color: #2A4657;
+  outline: none;
+}
+
+.abh-comment-like.is-liked .abh-comment-like-label {
+  color: #2A4657;
+}
+
+.abh-comment-like-count {
+  margin-left: 4px;
+  color: #7a8b95;
+  font-weight: 600;
+}
+
+body.single-movie .abh-comment-like {
+  font-size: 0.75rem;
+}
+
+.abh-comment-edit,
+.abh-comment-delete {
+  display: inline-block;
+  margin-left: 12px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: #9aa8b0;
+  font: inherit;
+  font-size: inherit;
+  font-weight: 600;
+  line-height: inherit;
+  cursor: pointer;
+  vertical-align: baseline;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.abh-comment-edit:hover,
+.abh-comment-edit:focus,
+.abh-comment-delete:hover,
+.abh-comment-delete:focus {
+  color: #2A4657;
+  outline: none;
+}
+
+.abh-comment-delete:hover,
+.abh-comment-delete:focus {
+  color: #8a3b2b;
+}
+
+body.single-movie .abh-comment-edit,
+body.single-movie .abh-comment-delete {
+  font-size: 0.75rem;
+}
+
+.comment-content.is-editing {
+  margin-top: 6px;
+}
+
+.abh-comment-edit-input {
+  display: block;
+  width: 100%;
+  min-height: 72px;
+  box-sizing: border-box;
+  margin: 0 0 8px;
+  padding: 10px 12px;
+  border: 1px solid #c5d0d6;
+  border-radius: 8px;
+  color: #2A4657;
+  font: inherit;
+  line-height: 1.45;
+  resize: vertical;
+}
+
+.abh-comment-edit-actions {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+}
+
+.abh-comment-edit-save,
+.abh-comment-edit-cancel {
+  appearance: none;
+  border-radius: 6px;
+  font: inherit;
+  font-size: 0.85rem;
+  font-weight: 700;
+  cursor: pointer;
+  padding: 6px 12px;
+}
+
+.abh-comment-edit-save {
+  border: 0;
+  background: linear-gradient(180deg, #f0c15a 0%, #d49b35 100%);
+  color: #1a1a1a;
+}
+
+.abh-comment-edit-cancel {
+  border: 1px solid #c5d0d6;
+  background: #fff;
+  color: #2A4657;
+}
+
+.abh-fb-author-id {
+  color: #7a8b95;
+  font-weight: 600;
+  font-size: 0.82em;
+  letter-spacing: 0.02em;
 }
 
 .comment-list .comment-metadata,
-.comments-area .comment-metadata,
+.comments-area .comment-metadata {
+  float: none !important;
+  display: block !important;
+  margin: 1px 0 0 !important;
+  padding: 0 !important;
+  line-height: 1.2;
+}
+
+.comment-list .comment-metadata time,
 .comments-area .comment-metadata time {
-  float: none;
-  display: block;
-  color: #6b7c86;
-  font-size: 0.8rem;
-  margin: 2px 0 0;
+  float: none !important;
+  display: inline !important;
+  color: #7a8b95 !important;
+  font-size: 0.72rem !important;
+  margin: 0 !important;
+}
+
+.comment-list .comment-metadata a,
+.comments-area .comment-metadata a {
+  color: inherit;
+  text-decoration: none;
+}
+
+.comment-list .comment-metadata a:hover,
+.comments-area .comment-metadata a:hover {
+  color: #2A4657;
+}
+
+.comment-list .edit-link,
+.comments-area .edit-link {
+  display: inline !important;
+  margin: 0 0 0 8px !important;
+  font-size: 0.72rem;
+  position: static !important;
+}
+
+.comment-list .edit-link a,
+.comments-area .edit-link a,
+.comment-list .comment-edit-link,
+.comments-area .comment-edit-link,
+.comments-area a.comment-edit-link {
+  position: static !important;
+  top: auto !important;
+  left: auto !important;
+  right: auto !important;
+  color: #9aa8b0 !important;
+  border: 0 !important;
+  background: none !important;
+  padding: 0 !important;
+  font-weight: 500;
+  font-size: 0.72rem !important;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  border-radius: 0 !important;
 }
 
 .comment-list .comment-content,
 .comments-area .comment-content {
-  float: none;
-  width: auto;
-  margin: 10px 0 0;
-  padding: 0 0 0 62px;
-  color: #1f2d36;
+  float: none !important;
+  clear: none !important;
+  display: block !important;
+  width: auto !important;
+  max-width: 100%;
+  margin: 0 0 2px 50px !important;
+  padding: 0 !important;
+  color: #24343d;
+  line-height: 1.45;
+  font-size: 0.92rem;
+  box-sizing: border-box;
+}
+
+.comment-list .comment-content p,
+.comments-area .comment-content p {
+  float: none !important;
+  width: auto !important;
+  margin: 0 0 0.3em !important;
+  padding: 0 !important;
+}
+
+.comment-list .comment-content p:last-child,
+.comments-area .comment-content p:last-child {
+  margin-bottom: 0 !important;
 }
 
 .comment-list .reply,
 .comments-area .reply {
-  position: static;
-  margin: 8px 0 0 62px;
-  font-size: 0.85rem;
+  position: static !important;
+  top: auto !important;
+  right: auto !important;
+  display: block !important;
+  margin: 0 0 0 50px !important;
+  padding: 0 !important;
+  font-size: 0.78rem;
+  line-height: 1.2;
 }
 
 .comment-list .comment-reply-link {
   color: #2A4657;
-  font-weight: 600;
+  font-weight: 650;
+  text-decoration: none;
+  border-bottom: 1px solid rgba(42, 70, 87, 0.28);
+}
+
+.comment-list .comment-reply-link:hover {
+  border-bottom-color: #2A4657;
 }
 
 .comment-list .children,
 .comments-area ol.children {
   list-style: none;
-  margin: 12px 0 0 28px;
-  padding: 0;
+  margin: 0 0 0 18px !important;
+  padding: 0 0 0 12px !important;
+  border-left: 2px solid rgba(42, 70, 87, 0.12);
+  float: none !important;
+  width: auto !important;
+  display: block !important;
+}
+
+.comment-list .children .comment-body,
+.comments-area .children .comment-body {
+  padding-top: 6px !important;
+  padding-bottom: 6px !important;
+}
+
+.abh-fb-comment--guest .avatar {
+  box-shadow: 0 0 0 1px rgba(212, 160, 23, 0.28);
 }
 
 .comment-respond,
 #respond.comment-respond {
   text-align: left;
-  margin: 8px 0 0;
-  padding: 8px 0 0;
-  clear: both;
+  margin: 6px 0 0;
+  padding: 6px 0 0;
+  clear: both !important;
+  float: none !important;
+  width: 100% !important;
+  display: block !important;
 }
 
 .comment-respond .comment-notes,
@@ -1965,9 +2342,9 @@ body.single-movie .header-promo-sample {
   float: none;
   width: 100%;
   text-align: left;
-  margin: 0 0 14px;
+  margin: 0 0 10px;
   color: #6b7c86;
-  font-size: 0.9rem;
+  font-size: 0.85rem;
 }
 
 .comment-respond label {
@@ -1975,7 +2352,7 @@ body.single-movie .header-promo-sample {
   float: none;
   width: 100%;
   text-align: left;
-  margin: 0 0 6px;
+  margin: 0 0 4px;
   font-weight: 600;
   color: #2A4657;
 }
@@ -1988,7 +2365,7 @@ body.single-movie .header-promo-sample {
   float: none;
   width: 100%;
   max-width: 100%;
-  margin: 0 0 14px;
+  margin: 0 0 10px;
 }
 
 .comment-respond input[type="text"],
@@ -2014,8 +2391,19 @@ body.single-movie .header-promo-sample {
 .comment-respond textarea,
 #comments textarea,
 #commentform textarea {
-  min-height: 140px;
-  padding: 12px;
+  min-height: 72px;
+  height: 72px;
+  padding: 10px 12px;
+  resize: vertical;
+}
+
+body.single-movie .comment-respond textarea,
+body.single-movie #comments textarea,
+body.single-movie #commentform textarea {
+  min-height: 72px !important;
+  height: 72px;
+  max-height: 280px;
+  padding: 10px 12px !important;
 }
 
 .comment-respond input:focus,
@@ -2031,7 +2419,7 @@ body.single-movie .header-promo-sample {
 .comment-form .form-submit,
 p.form-submit {
   text-align: left;
-  margin: 8px 0 0;
+  margin: 6px 0 0;
 }
 
 .comment-form .form-submit input[type="submit"],
@@ -3715,12 +4103,26 @@ body.abh-profile .content-area {
     gap: 12px;
   }
 
+  .comment-list .comment-meta,
+  .comments-area .comment-meta,
   .comment-list .comment-content,
   .comments-area .comment-content,
   .comment-list .reply,
   .comments-area .reply {
-    padding-left: 0;
-    margin-left: 0;
+    padding-left: 44px !important;
+    margin-left: 0 !important;
+  }
+
+  .comment-list .avatar,
+  .comments-area img.avatar {
+    width: 34px !important;
+    height: 34px !important;
+  }
+
+  .comment-list .children,
+  .comments-area ol.children {
+    margin-left: 8px !important;
+    padding-left: 8px !important;
   }
 }
 
@@ -3728,5 +4130,231 @@ body.abh-profile .content-area {
   .movie-grid {
     grid-template-columns: 1fr;
   }
+}
+
+/* ABH movie comments density */
+body.single-movie .about-the-author {
+  display: none !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  border: 0 !important;
+  height: 0 !important;
+  min-height: 0 !important;
+  overflow: hidden !important;
+  position: absolute !important;
+  left: -9999px !important;
+}
+
+body.single-movie .movie-page-layout {
+  margin-bottom: 0 !important;
+  padding-bottom: 0 !important;
+}
+
+body.single-movie article.post,
+body.single-movie .entry-content,
+body.single-movie .entry-footer {
+  margin-bottom: 0 !important;
+  padding-bottom: 0 !important;
+}
+
+body.single-movie #comments,
+body.single-movie .comments-area {
+  clear: none !important;
+  float: none !important;
+  width: 100% !important;
+  margin: 4px 0 0 !important;
+  padding: 0 !important;
+}
+
+body.single-movie #comments .comments-title,
+body.single-movie .comments-area .comments-title {
+  margin: 0 0 6px !important;
+  padding: 10px 0 6px !important;
+  font-size: 1.15rem !important;
+  line-height: 1.2 !important;
+  border-top: 1px solid rgba(42, 70, 87, 0.14) !important;
+  border-bottom: 0 !important;
+}
+
+body.single-movie .comment-list,
+body.single-movie .comments-area ol.comment-list,
+body.single-movie .comments-area ol.children {
+  display: block !important;
+  float: none !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  width: 100% !important;
+}
+
+body.single-movie .comments-area li,
+body.single-movie .comment-list .comment {
+  display: block !important;
+  float: none !important;
+  width: 100% !important;
+  margin: 0 !important;
+  padding: 0 !important;
+}
+
+body.single-movie .comment-list .comment-body,
+body.single-movie .comments-area .comment-body {
+  padding: 5px 0 4px !important;
+  margin: 0 !important;
+  overflow: visible !important;
+  border-bottom: 1px solid rgba(42, 70, 87, 0.1);
+  min-height: 0 !important;
+  clear: both !important;
+}
+
+body.single-movie .comment-list .comment-meta,
+body.single-movie .comments-area .comment-meta {
+  display: block !important;
+  margin: 0 !important;
+  padding: 0 0 0 44px !important;
+  min-height: 0 !important;
+  line-height: 1.2 !important;
+}
+
+body.single-movie .comment-list .comment-author.vcard,
+body.single-movie .comments-area .comment-author.vcard {
+  display: inline !important;
+  margin: 0 !important;
+  padding: 0 !important;
+}
+
+body.single-movie .comment-list .avatar,
+body.single-movie .comments-area img.avatar {
+  position: absolute !important;
+  left: 0 !important;
+  top: 5px !important;
+  width: 34px !important;
+  height: 34px !important;
+  margin: 0 !important;
+  float: none !important;
+}
+
+body.single-movie .comment-list .fn,
+body.single-movie .comments-area b.fn {
+  display: inline !important;
+  font-size: 0.88rem !important;
+  margin: 0 6px 0 0 !important;
+  padding: 0 !important;
+}
+
+body.single-movie .comment-list .comment-metadata,
+body.single-movie .comments-area .comment-metadata {
+  display: inline !important;
+  float: none !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  font-size: 0.7rem !important;
+}
+
+body.single-movie .comment-list .comment-metadata time,
+body.single-movie .comments-area .comment-metadata time {
+  display: inline !important;
+  float: none !important;
+  margin: 0 !important;
+  font-size: 0.7rem !important;
+}
+
+body.single-movie .comment-list .edit-link,
+body.single-movie .comments-area .edit-link,
+body.single-movie .comments-area a.comment-edit-link {
+  display: inline !important;
+  position: static !important;
+  margin-left: 6px !important;
+  font-size: 0.7rem !important;
+}
+
+body.single-movie .comment-list .comment-content,
+body.single-movie .comments-area .comment-content {
+  float: none !important;
+  width: auto !important;
+  margin: 2px 0 0 44px !important;
+  padding: 0 !important;
+  font-size: 0.9rem !important;
+  line-height: 1.4 !important;
+}
+
+body.single-movie .comment-list .comment-content p,
+body.single-movie .comments-area .comment-content p {
+  margin: 0 !important;
+  padding: 0 !important;
+  float: none !important;
+}
+
+body.single-movie .comment-list .reply,
+body.single-movie .comments-area .reply {
+  position: static !important;
+  margin: 1px 0 0 44px !important;
+  padding: 0 !important;
+  font-size: 0.75rem !important;
+  line-height: 1.2 !important;
+}
+
+body.single-movie .comment-list .children,
+body.single-movie .comments-area ol.children {
+  margin: 0 0 0 14px !important;
+  padding: 0 0 0 10px !important;
+  border-left: 2px solid rgba(42, 70, 87, 0.12);
+}
+
+body.single-movie .comment-respond,
+body.single-movie #respond {
+  margin-top: 8px !important;
+  padding-top: 4px !important;
+}
+
+body.single-movie .comments-area .reply,
+body.single-movie .comment-list .reply {
+  position: static !important;
+  top: auto !important;
+  right: auto !important;
+  float: none !important;
+}
+
+body.single-movie .comments-area .comment-content,
+body.single-movie .comment-list .comment-content {
+  float: none !important;
+  clear: both !important;
+  width: auto !important;
+  max-width: 100% !important;
+  box-sizing: border-box !important;
+}
+
+body.single-movie .comments-area ol.comment-list,
+body.single-movie .comments-area ol.children,
+body.single-movie .comments-area li {
+  float: none !important;
+  display: block !important;
+  width: 100% !important;
+}
+
+body.single-movie #main::after,
+body.single-movie .entry-content::after,
+body.single-movie .movie-page-layout::after {
+  content: "";
+  display: table;
+  clear: both;
+}
+
+/* Magazinely floats every heading; keep Comments in normal flow so the
+   list cannot slide up underneath / beside the title. */
+body.single-movie #comments .comments-title,
+body.single-movie .comments-area .comments-title,
+body.single-movie #comments .comment-reply-title {
+  float: none !important;
+  display: block !important;
+  clear: both !important;
+  width: 100% !important;
+  position: relative !important;
+  z-index: 1;
+}
+
+body.single-movie .comments-area ol.comment-list {
+  float: none !important;
+  clear: both !important;
+  position: relative !important;
+  z-index: 1;
 }
 

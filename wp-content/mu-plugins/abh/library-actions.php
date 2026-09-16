@@ -93,9 +93,11 @@ function abh_library_actions_markup() {
 		$add = '<button type="button" class="frm_submit button abh-library-login">Add to Library</button>';
 		return '<div class="abh-library-actions is-ready"><span class="abh-library-add-wrap">' . $add . "</span></div>";
 	}
+	$library_url = function_exists( 'abh_nav_library_url' ) ? abh_nav_library_url() : home_url( '/library/' );
 	$add    = '<button type="button" class="frm_submit button abh-library-add">Add to Library</button>';
 	$button = '<button type="button" class="frm_submit button abh-remove-library">Remove from Library</button>';
-	return '<div class="abh-library-actions"><span class="abh-library-add-wrap">' . $add . '</span><span class="abh-library-remove-wrap" hidden>' . $button . "</span></div>";
+	$visit  = '<a class="frm_submit button abh-visit-library" href="' . esc_url( $library_url ) . '">Visit Library</a>';
+	return '<div class="abh-library-actions"><span class="abh-library-add-wrap">' . $add . '</span><span class="abh-library-remove-wrap" hidden>' . $button . $visit . "</span></div>";
 }
 }
 

@@ -230,6 +230,9 @@ function abh_fb_parse_physical_editions( $text ) {
 			}
 		}
 	}
+	if ( function_exists( "abh_editions_prefer_richer" ) ) {
+		return abh_editions_prefer_richer( $editions );
+	}
 	return $editions;
 }
 

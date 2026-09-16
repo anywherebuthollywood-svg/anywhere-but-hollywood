@@ -565,13 +565,13 @@ function abh_fb_posts_from_insights_csv( $path ) {
 function abh_fb_fetch_post_comments( $fb_post_id, $max = 100 ) {
 	$token      = abh_fb_page_token();
 	$fb_post_id = preg_replace( '/[^0-9_]/', '', (string) $fb_post_id );
-	$max        = max( 1, min( 100, (int) $max ) );
+	$max        = max( 1, min( 500, (int) $max ) );
 	if ( $token === '' || $fb_post_id === '' ) {
 		return new WP_Error( 'abh_fb_missing', 'Facebook Page access token or post ID is missing.' );
 	}
 	$url = add_query_arg(
 		array(
-			'fields'       => 'id,from{name,id},message,created_time,parent',
+			'fields'       => 'id,from{name,id},message,created_time,parent,is_hidden',
 			'filter'       => 'stream',
 			'order'        => 'chronological',
 			'limit'        => 50,
@@ -663,6 +663,101 @@ function abh_fb_comment_dates( $created_time ) {
 	);
 }
 
+function abh_fb_comment_is_hidden( $fb_comment ) {
+	if ( ! is_array( $fb_comment ) ) {
+		return false;
+	}
+	if ( array_key_exists( 'is_hidden', $fb_comment ) ) {
+		return (bool) $fb_comment['is_hidden'];
+	}
+	return false;
+}
+
+function abh_fb_trash_comment_by_graph_id( $fb_comment_id ) {
+	$have = abh_fb_comment_id_by_graph_id( $fb_comment_id );
+	if ( $have < 1 ) {
+		return false;
+	}
+	$deleted = wp_delete_comment( $have, true );
+	return (bool) $deleted;
+}
+
+function abh_fb_staff_user_id() {
+	$id = (int) get_option( 'abh_fb_staff_user_id', 0 );
+	if ( $id > 0 && get_userdata( $id ) ) {
+		return $id;
+	}
+	return 0;
+}
+
+function abh_fb_anonymous_author_name( $fb_comment_id, $from_id = '' ) {
+	$seed = $from_id !== '' ? ( 'u:' . $from_id ) : ( 'c:' . $fb_comment_id );
+	$seed = preg_replace( '/[^0-9a-zA-Z:_]/', '', (string) $seed );
+	if ( $seed === '' || $seed === 'u:' || $seed === 'c:' ) {
+		return 'Facebook user';
+	}
+	return 'Facebook user ' . substr( md5( $seed ), 0, 8 );
+}
+
+function abh_fb_comment_author_fields( $fb_comment ) {
+	$email   = 'noreply@facebook.local';
+	$url     = '';
+	$user_id = 0;
+	$fb_cid  = isset( $fb_comment['id'] ) ? (string) $fb_comment['id'] : '';
+	$from_name = '';
+	$from_id   = '';
+	if ( ! empty( $fb_comment['from']['name'] ) && is_string( $fb_comment['from']['name'] ) ) {
+		$from_name = sanitize_text_field( $fb_comment['from']['name'] );
+	}
+	if ( ! empty( $fb_comment['from']['id'] ) ) {
+		$from_id = preg_replace( '/[^0-9]/', '', (string) $fb_comment['from']['id'] );
+	}
+	$page_id  = preg_replace( '/[^0-9]/', '', (string) abh_fb_page_id() );
+	$staff_id = abh_fb_staff_user_id();
+	$is_page  = ( $page_id !== '' && $from_id !== '' && $from_id === $page_id )
+		|| ( $from_name !== '' && strcasecmp( $from_name, 'Anywhere But Hollywood' ) === 0 );
+
+	$author = abh_fb_anonymous_author_name( $fb_cid, $from_id );
+	if ( $from_name !== '' && ! $is_page ) {
+		$author = $from_name;
+	}
+	if ( $is_page && $staff_id > 0 ) {
+		$user = get_userdata( $staff_id );
+		if ( $user && ! is_wp_error( $user ) ) {
+			$user_id = (int) $user->ID;
+			$author  = $user->display_name !== '' ? $user->display_name : ( $from_name !== '' ? $from_name : $author );
+			$email   = $user->user_email !== '' ? $user->user_email : $email;
+			if ( function_exists( 'abh_social_enabled' ) && abh_social_enabled() && function_exists( 'abh_profile_url' ) ) {
+				$url = abh_profile_url( $user );
+			} else {
+				$url = get_author_posts_url( $user_id );
+			}
+		} elseif ( $from_name !== '' ) {
+			$author = $from_name;
+		}
+	} elseif ( $is_page && $from_name !== '' ) {
+		$author = $from_name;
+	}
+	return array(
+		'author'  => $author,
+		'email'   => $email,
+		'url'     => $url,
+		'user_id' => $user_id,
+	);
+}
+
+function abh_fb_resolve_comment_parent( $fb_comment ) {
+	if ( empty( $fb_comment['parent']['id'] ) ) {
+		return 0;
+	}
+	$parent_fb = (string) $fb_comment['parent']['id'];
+	if ( $parent_fb === '' ) {
+		return 0;
+	}
+	$parent_wp = abh_fb_comment_id_by_graph_id( $parent_fb );
+	return $parent_wp > 0 ? $parent_wp : -1;
+}
+
 function abh_fb_upsert_movie_comment( $movie_id, $fb_comment ) {
 	$movie_id = (int) $movie_id;
 	$fb_cid   = isset( $fb_comment['id'] ) ? (string) $fb_comment['id'] : '';
@@ -670,34 +765,47 @@ function abh_fb_upsert_movie_comment( $movie_id, $fb_comment ) {
 	if ( $movie_id < 1 || $fb_cid === '' || $message === '' ) {
 		return 'skip';
 	}
+	if ( abh_fb_comment_is_hidden( $fb_comment ) ) {
+		return abh_fb_trash_comment_by_graph_id( $fb_cid ) ? 'deleted' : 'skip';
+	}
 	$content = sanitize_textarea_field( $message );
 	if ( $content === '' ) {
 		return 'skip';
 	}
-	$author = 'Facebook user';
-	if ( ! empty( $fb_comment['from']['name'] ) && is_string( $fb_comment['from']['name'] ) ) {
-		$from = sanitize_text_field( $fb_comment['from']['name'] );
-		if ( $from !== '' ) {
-			$author = $from;
-		}
+	$parent = abh_fb_resolve_comment_parent( $fb_comment );
+	if ( $parent < 0 ) {
+		return 'defer';
 	}
+	$fields = abh_fb_comment_author_fields( $fb_comment );
+	$author = $fields['author'];
+	$email  = $fields['email'];
+	$url    = $fields['url'];
+	$user_id = (int) $fields['user_id'];
 	$have = abh_fb_comment_id_by_graph_id( $fb_cid );
 	if ( $have > 0 ) {
 		$existing = get_comment( $have );
 		if ( $existing && ! is_wp_error( $existing ) ) {
 			$changed = (string) $existing->comment_content !== $content
 				|| (string) $existing->comment_author !== $author
-				|| (int) $existing->comment_post_ID !== $movie_id;
+				|| (string) $existing->comment_author_email !== $email
+				|| (string) $existing->comment_author_url !== $url
+				|| (int) $existing->user_id !== $user_id
+				|| (int) $existing->comment_post_ID !== $movie_id
+				|| (int) $existing->comment_parent !== $parent;
 			if ( ! $changed ) {
 				return 'skip';
 			}
 			$updated = wp_update_comment(
 				array(
-					'comment_ID'       => $have,
-					'comment_post_ID'  => $movie_id,
-					'comment_content'  => $content,
-					'comment_author'   => $author,
-					'comment_approved' => 1,
+					'comment_ID'           => $have,
+					'comment_post_ID'      => $movie_id,
+					'comment_content'      => $content,
+					'comment_author'       => $author,
+					'comment_author_email' => $email,
+					'comment_author_url'   => $url,
+					'comment_parent'       => $parent,
+					'user_id'              => $user_id,
+					'comment_approved'     => 1,
 				)
 			);
 			return is_wp_error( $updated ) ? 'skip' : 'updated';
@@ -709,15 +817,15 @@ function abh_fb_upsert_movie_comment( $movie_id, $fb_comment ) {
 			'comment_post_ID'      => $movie_id,
 			'comment_content'      => $content,
 			'comment_author'       => $author,
-			'comment_author_email' => 'noreply@facebook.local',
-			'comment_author_url'   => '',
+			'comment_author_email' => $email,
+			'comment_author_url'   => $url,
 			'comment_author_IP'    => '',
 			'comment_date'         => $local,
 			'comment_date_gmt'     => $gmt,
 			'comment_approved'     => 1,
 			'comment_type'         => 'comment',
-			'comment_parent'       => 0,
-			'user_id'              => 0,
+			'comment_parent'       => $parent,
+			'user_id'              => $user_id,
 			'comment_agent'        => 'abh-facebook-sync',
 		)
 	);
@@ -742,6 +850,7 @@ function abh_fb_sync_comments_for_movie( $movie_id, $fb_post ) {
 		'inserted' => 0,
 		'updated'  => 0,
 		'skipped'  => 0,
+		'deleted'  => 0,
 	);
 	if ( $movie_id < 1 || $fb_id === '' ) {
 		$empty['reason'] = 'no movie or Facebook post';
@@ -752,7 +861,7 @@ function abh_fb_sync_comments_for_movie( $movie_id, $fb_post ) {
 		$empty['reason'] = 'not a movie';
 		return $empty;
 	}
-	$comments = abh_fb_fetch_post_comments( $fb_id, 100 );
+	$comments = abh_fb_fetch_post_comments( $fb_id, 500 );
 	if ( is_wp_error( $comments ) ) {
 		return array(
 			'status'   => 'error',
@@ -760,41 +869,75 @@ function abh_fb_sync_comments_for_movie( $movie_id, $fb_post ) {
 			'inserted' => 0,
 			'updated'  => 0,
 			'skipped'  => 0,
+			'deleted'  => 0,
 		);
 	}
 	$inserted         = 0;
 	$updated          = 0;
 	$skipped          = 0;
+	$deleted          = 0;
 	$skipped_physical = false;
+	$queue            = array();
 	foreach ( $comments as $comment ) {
+		if ( abh_fb_comment_is_hidden( $comment ) ) {
+			$fb_cid = isset( $comment['id'] ) ? (string) $comment['id'] : '';
+			if ( $fb_cid !== '' && abh_fb_trash_comment_by_graph_id( $fb_cid ) ) {
+				$deleted++;
+			} else {
+				$skipped++;
+			}
+			continue;
+		}
 		$message = isset( $comment['message'] ) ? trim( (string) $comment['message'] ) : '';
 		if ( $message === '' || abh_fb_comment_is_header_only( $message ) ) {
 			$skipped++;
 			continue;
 		}
-		if ( ! empty( $comment['parent']['id'] ) ) {
-			$skipped++;
-			continue;
-		}
-		if ( ! $skipped_physical && abh_fb_comment_is_disc_notes( $message, $movie_id ) ) {
+		$is_reply = ! empty( $comment['parent']['id'] );
+		if ( ! $is_reply && ! $skipped_physical && abh_fb_comment_is_disc_notes( $message, $movie_id ) ) {
 			$skipped_physical = true;
 			$skipped++;
 			continue;
 		}
-		$action = abh_fb_upsert_movie_comment( $movie_id, $comment );
-		if ( $action === 'inserted' ) {
-			$inserted++;
-		} elseif ( $action === 'updated' ) {
-			$updated++;
-		} else {
-			$skipped++;
+		$queue[] = $comment;
+	}
+	$passes = 0;
+	while ( $queue !== array() && $passes < 8 ) {
+		$passes++;
+		$next     = array();
+		$progress = false;
+		foreach ( $queue as $comment ) {
+			$action = abh_fb_upsert_movie_comment( $movie_id, $comment );
+			if ( $action === 'defer' ) {
+				$next[] = $comment;
+				continue;
+			}
+			$progress = true;
+			if ( $action === 'inserted' ) {
+				$inserted++;
+			} elseif ( $action === 'updated' ) {
+				$updated++;
+			} elseif ( $action === 'deleted' ) {
+				$deleted++;
+			} else {
+				$skipped++;
+			}
 		}
+		if ( ! $progress ) {
+			$skipped += count( $next );
+			break;
+		}
+		$queue = $next;
+	}
+	if ( $queue !== array() && $passes >= 8 ) {
+		$skipped += count( $queue );
 	}
 	return array(
 		'status'   => 'ok',
 		'inserted' => $inserted,
 		'updated'  => $updated,
 		'skipped'  => $skipped,
+		'deleted'  => $deleted,
 	);
 }
 
@@ -810,6 +953,7 @@ function abh_fb_summarize_comment_sync( $results ) {
 	$inserted = 0;
 	$updated  = 0;
 	$skipped  = 0;
+	$deleted  = 0;
 	$errors   = array();
 	foreach ( (array) $results as $row ) {
 		if ( empty( $row['comments'] ) || ! is_array( $row['comments'] ) ) {
@@ -819,6 +963,7 @@ function abh_fb_summarize_comment_sync( $results ) {
 		$inserted += isset( $comments['inserted'] ) ? (int) $comments['inserted'] : 0;
 		$updated  += isset( $comments['updated'] ) ? (int) $comments['updated'] : 0;
 		$skipped  += isset( $comments['skipped'] ) ? (int) $comments['skipped'] : 0;
+		$deleted  += isset( $comments['deleted'] ) ? (int) $comments['deleted'] : 0;
 		if ( ! empty( $comments['error'] ) ) {
 			$errors[] = (string) $comments['error'];
 		}
@@ -827,6 +972,7 @@ function abh_fb_summarize_comment_sync( $results ) {
 		'inserted' => $inserted,
 		'updated'  => $updated,
 		'skipped'  => $skipped,
+		'deleted'  => $deleted,
 		'errors'   => array_values( array_unique( $errors ) ),
 	);
 }
@@ -1102,6 +1248,8 @@ function abh_fb_settings_page() {
 		if ( isset( $_POST['abh_fb_page_token'] ) && $_POST['abh_fb_page_token'] !== '' ) {
 			update_option( 'abh_fb_page_token', sanitize_text_field( wp_unslash( $_POST['abh_fb_page_token'] ) ), false );
 		}
+		$staff = isset( $_POST['abh_fb_staff_user_id'] ) ? (int) $_POST['abh_fb_staff_user_id'] : 0;
+		update_option( 'abh_fb_staff_user_id', $staff > 0 ? $staff : 0, false );
 		echo '<div class="updated"><p>Saved.</p></div>';
 	}
 	if ( isset( $_POST['abh_fb_import'] ) && check_admin_referer( 'abh_fb_settings' ) ) {
@@ -1171,7 +1319,20 @@ function abh_fb_settings_page() {
 	echo '<input class="regular-text" id="abh_fb_page_id" name="abh_fb_page_id" value="' . esc_attr( abh_fb_page_id() ) . '" /></td></tr>';
 	echo '<tr><th><label for="abh_fb_page_token">Page access token</label></th><td>';
 	echo '<input class="regular-text" type="password" id="abh_fb_page_token" name="abh_fb_page_token" value="" autocomplete="off" placeholder="' . ( $has_token ? 'Token saved — paste to replace' : 'Paste Page token' ) . '" />';
-	echo '<p class="description">Graph API Explorer: user or Page token with <code>pages_read_engagement</code> and <code>pages_read_user_content</code> (needed to read comment authors and text). Not the Facebook Login app token used for Sign In.</p></td></tr></table>';
+	echo '<p class="description">Graph API Explorer: user or Page token with <code>pages_read_engagement</code> and <code>pages_read_user_content</code> (needed to read comment authors and text). Not the Facebook Login app token used for Sign In.</p></td></tr>';
+	echo '<tr><th><label for="abh_fb_staff_user_id">Staff WordPress user</label></th><td>';
+	wp_dropdown_users(
+		array(
+			'name'              => 'abh_fb_staff_user_id',
+			'id'                => 'abh_fb_staff_user_id',
+			'selected'          => abh_fb_staff_user_id(),
+			'show_option_none'  => '— none —',
+			'option_none_value' => '0',
+			'who'               => '',
+			'role__in'          => array( 'administrator', 'editor', 'author' ),
+		)
+	);
+	echo '<p class="description">Comments from the Facebook Page (or author name “Anywhere But Hollywood”) are attributed to this user so the name links to their account.</p></td></tr></table>';
 	submit_button( 'Save', 'primary', 'abh_fb_save', false );
 	echo ' ';
 	submit_button( 'Sync now', 'secondary', 'abh_fb_sync', false );
@@ -1220,6 +1381,7 @@ if ( defined( 'WP_CLI' ) && WP_CLI ) {
 			$out   = abh_fb_sync_existing_movie_comments( $movie );
 			$ins   = 0;
 			$upd   = 0;
+			$del   = 0;
 			$err   = 0;
 			foreach ( $out as $id => $row ) {
 				$status = isset( $row['status'] ) ? $row['status'] : '';
@@ -1227,14 +1389,15 @@ if ( defined( 'WP_CLI' ) && WP_CLI ) {
 				$label  = $name !== '' ? $name : ( 'movie ' . $id );
 				$ins   += isset( $row['inserted'] ) ? (int) $row['inserted'] : 0;
 				$upd   += isset( $row['updated'] ) ? (int) $row['updated'] : 0;
+				$del   += isset( $row['deleted'] ) ? (int) $row['deleted'] : 0;
 				if ( $status === 'error' ) {
 					$err++;
 					WP_CLI::warning( $label . ' (' . $id . '): ' . ( isset( $row['error'] ) ? $row['error'] : 'Facebook comment error' ) );
-				} elseif ( $status === 'ok' && ( ! empty( $row['inserted'] ) || ! empty( $row['updated'] ) ) ) {
-					WP_CLI::log( $label . ' (' . $id . '): inserted ' . (int) $row['inserted'] . ', updated ' . (int) $row['updated'] );
+				} elseif ( $status === 'ok' && ( ! empty( $row['inserted'] ) || ! empty( $row['updated'] ) || ! empty( $row['deleted'] ) ) ) {
+					WP_CLI::log( $label . ' (' . $id . '): inserted ' . (int) $row['inserted'] . ', updated ' . (int) $row['updated'] . ', deleted ' . (int) $row['deleted'] );
 				}
 			}
-			WP_CLI::success( 'Movies ' . count( $out ) . ', inserted ' . $ins . ', updated ' . $upd . ', errors ' . $err . '.' );
+			WP_CLI::success( 'Movies ' . count( $out ) . ', inserted ' . $ins . ', updated ' . $upd . ', deleted ' . $del . ', errors ' . $err . '.' );
 		}
 	);
 	WP_CLI::add_command(
