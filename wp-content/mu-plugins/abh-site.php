@@ -13,6 +13,7 @@ require_once __DIR__ . "/abh/snippets.php";
 require_once __DIR__ . "/abh/domain.php";
 require_once __DIR__ . "/abh/admin-access.php";
 require_once __DIR__ . "/abh/login-url.php";
+require_once __DIR__ . "/abh/login-brand.php";
 require_once __DIR__ . "/abh/register.php";
 require_once __DIR__ . "/abh/fields.php";
 require_once __DIR__ . "/abh/movie-create.php";

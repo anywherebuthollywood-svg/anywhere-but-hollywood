@@ -13,7 +13,6 @@ function abh_plugin_auto_update_blocked( $plugin_file ) {
 		"superb-blocks/",
 		"superb-helper/",
 		"superb-helper-pro/",
-		"login-customizer/",
 		"secure-custom-fields/",
 	);
 	foreach ( $blocked as $prefix ) {
