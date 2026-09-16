@@ -163,7 +163,22 @@ function abh_movie_poster_source_url( $post_id ) {
 	$post_id = (int) $post_id;
 	$url     = get_post_meta( $post_id, 'cf_poster_url', true );
 	if ( is_string( $url ) && $url !== '' ) {
-		return esc_url_raw( $url );
+		$host = function_exists( 'abh_url_host' ) ? abh_url_host( $url ) : wp_parse_url( $url, PHP_URL_HOST );
+		// Prefer TMDB (or any remote) over a local uploads URL that may be missing after a DB-only push.
+		if ( is_string( $host ) && $host === 'image.tmdb.org' ) {
+			return esc_url_raw( $url );
+		}
+		if ( is_string( $host ) && $host !== '' && function_exists( 'abh_frontend_image_url' ) ) {
+			$ok = abh_frontend_image_url( $url );
+			if ( $ok !== '' ) {
+				$path = function_exists( 'abh_upload_url_to_path' ) ? abh_upload_url_to_path( $ok ) : '';
+				if ( $path === '' || file_exists( $path ) ) {
+					return esc_url_raw( $ok );
+				}
+			}
+		} elseif ( is_string( $url ) && ( strpos( $url, 'http://' ) === 0 || strpos( $url, 'https://' ) === 0 ) ) {
+			return esc_url_raw( $url );
+		}
 	}
 	$path = get_post_meta( $post_id, 'cf_poster_path', true );
 	if ( is_string( $path ) && $path !== '' ) {
@@ -174,9 +189,83 @@ function abh_movie_poster_source_url( $post_id ) {
 	}
 	$content = get_post_field( 'post_content', $post_id );
 	if ( is_string( $content ) && preg_match( '/class=["\']poster-hero["\'][^>]*>\s*<img[^>]+src=["\']([^"\']+)/', $content, $m ) ) {
-		return esc_url_raw( $m[1] );
+		$src = $m[1];
+		if ( strpos( $src, 'image.tmdb.org' ) !== false ) {
+			return esc_url_raw( $src );
+		}
+		if ( function_exists( 'abh_frontend_image_url' ) ) {
+			$ok = abh_frontend_image_url( $src );
+			if ( $ok !== '' ) {
+				return esc_url_raw( $ok );
+			}
+		}
 	}
 	return '';
+}
+
+/**
+ * True when an attachment row points at a real file on disk.
+ *
+ * @param int $attachment_id Attachment ID.
+ * @return bool
+ */
+function abh_movie_attachment_file_ok( $attachment_id ) {
+	$attachment_id = (int) $attachment_id;
+	if ( $attachment_id < 1 ) {
+		return false;
+	}
+	$post = get_post( $attachment_id );
+	if ( ! $post || $post->post_type !== 'attachment' ) {
+		return false;
+	}
+	$file = get_attached_file( $attachment_id );
+	return is_string( $file ) && $file !== '' && file_exists( $file );
+}
+
+/**
+ * Re-download a missing attachment file from $url into its existing path.
+ *
+ * @param int    $att_id Attachment ID.
+ * @param string $url    Source URL.
+ * @return int|WP_Error Attachment ID on success.
+ */
+function abh_movie_restore_attachment_file( $att_id, $url ) {
+	$att_id = (int) $att_id;
+	$url    = is_string( $url ) ? trim( $url ) : '';
+	if ( $att_id < 1 || $url === '' ) {
+		return new WP_Error( 'abh_poster_bad_args', 'Missing attachment or URL.' );
+	}
+	$rel = get_post_meta( $att_id, '_wp_attached_file', true );
+	if ( ! is_string( $rel ) || $rel === '' ) {
+		return new WP_Error( 'abh_poster_no_path', 'Attachment has no file path.' );
+	}
+	$uploads = wp_get_upload_dir();
+	if ( ! empty( $uploads['error'] ) ) {
+		return new WP_Error( 'abh_poster_uploads', (string) $uploads['error'] );
+	}
+	$dest = trailingslashit( $uploads['basedir'] ) . ltrim( str_replace( '\\', '/', $rel ), '/' );
+	$dir  = dirname( $dest );
+	if ( ! wp_mkdir_p( $dir ) ) {
+		return new WP_Error( 'abh_poster_mkdir', 'Could not create upload directory.' );
+	}
+	require_once ABSPATH . 'wp-admin/includes/file.php';
+	$tmp = download_url( $url, 25 );
+	if ( is_wp_error( $tmp ) ) {
+		return $tmp;
+	}
+	$copied = copy( $tmp, $dest );
+	if ( file_exists( $tmp ) ) {
+		wp_delete_file( $tmp );
+	}
+	if ( ! $copied || ! file_exists( $dest ) ) {
+		return new WP_Error( 'abh_poster_copy', 'Could not save poster file.' );
+	}
+	require_once ABSPATH . 'wp-admin/includes/image.php';
+	$meta = wp_generate_attachment_metadata( $att_id, $dest );
+	if ( is_array( $meta ) && $meta ) {
+		wp_update_attachment_metadata( $att_id, $meta );
+	}
+	return $att_id;
 }
 
 function abh_attach_movie_poster( $post_id ) {
@@ -184,18 +273,34 @@ function abh_attach_movie_poster( $post_id ) {
 	if ( $post_id < 1 ) {
 		return 0;
 	}
+	$url = abh_movie_poster_source_url( $post_id );
 	$existing = (int) get_post_thumbnail_id( $post_id );
-	if ( $existing ) {
+	if ( $existing && abh_movie_attachment_file_ok( $existing ) ) {
 		return $existing;
 	}
-	$url = abh_movie_poster_source_url( $post_id );
+	// Thumbnail row exists but file is gone (common after DB-only staging push).
+	if ( $existing && $url !== '' ) {
+		$restored = abh_movie_restore_attachment_file( $existing, $url );
+		if ( ! is_wp_error( $restored ) && abh_movie_attachment_file_ok( $existing ) ) {
+			return $existing;
+		}
+		delete_post_thumbnail( $post_id );
+		$existing = 0;
+	}
 	if ( $url === '' ) {
 		return 0;
 	}
-	$local = attachment_url_to_postid( $url );
-	if ( $local ) {
+	$local = (int) attachment_url_to_postid( $url );
+	if ( $local && abh_movie_attachment_file_ok( $local ) ) {
 		set_post_thumbnail( $post_id, $local );
-		return (int) $local;
+		return $local;
+	}
+	if ( $local && ! abh_movie_attachment_file_ok( $local ) ) {
+		$restored = abh_movie_restore_attachment_file( $local, $url );
+		if ( ! is_wp_error( $restored ) && abh_movie_attachment_file_ok( $local ) ) {
+			set_post_thumbnail( $post_id, $local );
+			return $local;
+		}
 	}
 	require_once ABSPATH . 'wp-admin/includes/file.php';
 	require_once ABSPATH . 'wp-admin/includes/media.php';
@@ -225,7 +330,8 @@ add_action(
 		if ( get_post_status( $post_id ) !== 'publish' ) {
 			return;
 		}
-		if ( get_post_thumbnail_id( $post_id ) ) {
+		$thumb = (int) get_post_thumbnail_id( $post_id );
+		if ( $thumb && abh_movie_attachment_file_ok( $thumb ) ) {
 			return;
 		}
 		abh_attach_movie_poster( (int) $post_id );
@@ -468,40 +574,54 @@ function abh_retarget_movie_tmdb( $old_slug, $new_tmdb ) {
 if ( defined( 'WP_CLI' ) && WP_CLI ) {
 	WP_CLI::add_command(
 		'abh attach-posters',
-		function () {
-			$ids = get_posts(
-				array(
-					'post_type'      => 'movie',
-					'post_status'    => 'publish',
-					'posts_per_page' => -1,
-					'fields'         => 'ids',
-					'no_found_rows'  => true,
-				)
-			);
+		function ( $args, $assoc ) {
+			$movie = isset( $assoc['movie'] ) ? (int) $assoc['movie'] : 0;
+			$ids   = array();
+			if ( $movie > 0 ) {
+				$ids = array( $movie );
+			} else {
+				$ids = get_posts(
+					array(
+						'post_type'      => 'movie',
+						'post_status'    => 'publish',
+						'posts_per_page' => -1,
+						'fields'         => 'ids',
+						'no_found_rows'  => true,
+					)
+				);
+			}
 			$attached = 0;
+			$repaired = 0;
 			$skipped  = 0;
 			$failed   = 0;
 			foreach ( $ids as $id ) {
-				$id = (int) $id;
-				if ( get_post_thumbnail_id( $id ) ) {
+				$id    = (int) $id;
+				$thumb = (int) get_post_thumbnail_id( $id );
+				if ( $thumb && abh_movie_attachment_file_ok( $thumb ) ) {
 					$skipped++;
 					continue;
 				}
 				if ( abh_movie_poster_source_url( $id ) === '' ) {
 					$skipped++;
-					WP_CLI::log( 'skip (no poster): ' . $id );
+					WP_CLI::log( 'skip (no poster source): ' . $id . ' ' . get_the_title( $id ) );
 					continue;
 				}
-				$att = abh_attach_movie_poster( $id );
-				if ( $att ) {
-					$attached++;
-					WP_CLI::log( 'attached ' . $att . ' to ' . $id );
+				$had_broken = ( $thumb > 0 && ! abh_movie_attachment_file_ok( $thumb ) );
+				$att        = abh_attach_movie_poster( $id );
+				if ( $att && abh_movie_attachment_file_ok( $att ) ) {
+					if ( $had_broken ) {
+						$repaired++;
+						WP_CLI::log( 'repaired ' . $att . ' on ' . $id . ' ' . get_the_title( $id ) );
+					} else {
+						$attached++;
+						WP_CLI::log( 'attached ' . $att . ' to ' . $id . ' ' . get_the_title( $id ) );
+					}
 				} else {
 					$failed++;
-					WP_CLI::warning( 'failed: ' . $id );
+					WP_CLI::warning( 'failed: ' . $id . ' ' . get_the_title( $id ) );
 				}
 			}
-			WP_CLI::success( 'Attached ' . $attached . ', skipped ' . $skipped . ', failed ' . $failed . '.' );
+			WP_CLI::success( 'Attached ' . $attached . ', repaired ' . $repaired . ', skipped ' . $skipped . ', failed ' . $failed . '.' );
 		}
 	);
 	WP_CLI::add_command(

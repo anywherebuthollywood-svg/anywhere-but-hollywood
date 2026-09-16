@@ -391,7 +391,23 @@ function abh_movie_poster_url() {
 			return $from_thumb;
 		}
 	}
-	return abh_frontend_image_url( abh_movie_cf( 'poster_url' ) );
+	$from_meta = abh_frontend_image_url( abh_movie_cf( 'poster_url' ) );
+	if ( $from_meta !== '' ) {
+		return $from_meta;
+	}
+	if ( function_exists( 'abh_movie_poster_source_url' ) ) {
+		$source = abh_movie_poster_source_url( get_the_ID() );
+		if ( $source !== '' ) {
+			$filtered = abh_frontend_image_url( $source );
+			if ( $filtered !== '' ) {
+				return $filtered;
+			}
+			if ( strpos( $source, 'image.tmdb.org' ) !== false ) {
+				return $source;
+			}
+		}
+	}
+	return '';
 }
 }
 
