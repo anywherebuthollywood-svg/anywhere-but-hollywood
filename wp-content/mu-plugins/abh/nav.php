@@ -176,3 +176,224 @@ add_filter(
 	10,
 	2
 );
+
+/**
+ * Magazinely's mobile drawer clones #primary-menu and strips id/class from
+ * every li/a. Tag My Library / parent items with data attributes that survive
+ * the clone, pin My Library to the top, and accordion nested menus.
+ */
+add_filter(
+	"nav_menu_link_attributes",
+	function ( $atts, $item ) {
+		$classes = isset( $item->classes ) ? (array) $item->classes : array();
+		if ( in_array( "menu-item-abh-library-top", $classes, true ) ) {
+			$atts["data-abh-library"] = "1";
+		}
+		if ( in_array( "menu-item-has-children", $classes, true ) ) {
+			$atts["data-abh-parent"] = "1";
+			$atts["aria-expanded"]   = "false";
+		}
+		return $atts;
+	},
+	10,
+	2
+);
+
+add_action(
+	"wp_footer",
+	function () {
+		if ( is_admin() ) {
+			return;
+		}
+		$library = abh_nav_library_url();
+		$url     = is_user_logged_in() ? $library : wp_login_url( $library );
+		echo '<template id="abh-mobile-library-item"><li class="abh-mobile-library"><a href="' . esc_url( $url ) . '" data-abh-library="1">My Library</a></li></template>';
+	},
+	5
+);
+
+/**
+ * Magazinely pins #iot-menu-left at top:0. With the WP admin bar the first
+ * drawer item (My Library) sits underneath it and looks "missing".
+ */
+add_action(
+	"wp_enqueue_scripts",
+	function () {
+		if ( is_admin() ) {
+			return;
+		}
+		$css = <<<'CSS'
+body.admin-bar #iot-menu-left {
+  top: 32px !important;
+  height: calc(100% - 32px) !important;
+}
+@media screen and (max-width: 782px) {
+  body.admin-bar #iot-menu-left {
+    top: 46px !important;
+    height: calc(100% - 46px) !important;
+  }
+}
+.iot-menu-left-ul > li.abh-mobile-library,
+.iot-menu-left-ul > li:has(> a[data-abh-library="1"]) {
+  display: list-item !important;
+  visibility: visible !important;
+  clear: both !important;
+}
+.iot-menu-left-ul a[data-abh-library="1"] {
+  color: #e2c06a !important;
+  font-weight: 700 !important;
+  display: block !important;
+  float: left !important;
+  width: 100% !important;
+}
+CSS;
+		$handle = "magazinely-style";
+		if ( ! wp_style_is( $handle, "enqueued" ) && ! wp_style_is( $handle, "registered" ) ) {
+			$handle = "bloggers-magazinely-parent-style";
+		}
+		if ( wp_style_is( $handle, "registered" ) || wp_style_is( $handle, "enqueued" ) ) {
+			wp_enqueue_style( $handle );
+			wp_add_inline_style( $handle, $css );
+		} else {
+			wp_register_style( "abh-mobile-nav", false, array(), null );
+			wp_enqueue_style( "abh-mobile-nav" );
+			wp_add_inline_style( "abh-mobile-nav", $css );
+		}
+	},
+	30
+);
+
+add_action(
+	"wp_enqueue_scripts",
+	function () {
+		if ( is_admin() ) {
+			return;
+		}
+		$library = abh_nav_library_url();
+		$config  = wp_json_encode(
+			array(
+				"url"   => is_user_logged_in() ? $library : wp_login_url( $library ),
+				"label" => "My Library",
+			)
+		);
+		$js      = <<<'JS'
+jQuery(function ($) {
+  function abhMakeLibraryItem(href, label) {
+    var li = document.createElement("li");
+    li.className = "abh-mobile-library";
+    var a = document.createElement("a");
+    a.href = href;
+    a.setAttribute("data-abh-library", "1");
+    a.textContent = label;
+    a.style.color = "#e2c06a";
+    a.style.fontWeight = "700";
+    li.appendChild(a);
+    return li;
+  }
+
+  function abhEnsureMobileLibrary() {
+    var drawer = document.querySelector("#iot-menu-left > ul.iot-menu-left-ul") ||
+      document.querySelector("ul.iot-menu-left-ul");
+    if (!drawer) return;
+
+    var found = [];
+    Array.prototype.forEach.call(drawer.children, function (li) {
+      if (li.nodeType !== 1) return;
+      var a = li.querySelector(":scope > a");
+      if (!a) return;
+      var isLib = a.getAttribute("data-abh-library") === "1" ||
+        (a.textContent || "").replace(/\s+/g, " ").trim() === "My Library";
+      if (isLib) found.push(li);
+    });
+
+    var href = (window.abhLibraryNav && window.abhLibraryNav.url) || "";
+    var label = (window.abhLibraryNav && window.abhLibraryNav.label) || "My Library";
+    if (!href) {
+      var src = document.querySelector("#primary-menu a[data-abh-library='1']");
+      if (src) {
+        href = src.getAttribute("href") || "";
+        label = (src.textContent || "").replace(/\s+/g, " ").trim() || label;
+      }
+    }
+
+    var item = found[0] || null;
+    for (var i = 1; i < found.length; i++) {
+      found[i].parentNode.removeChild(found[i]);
+    }
+
+    if (!item) {
+      if (!href) return;
+      var tpl = document.getElementById("abh-mobile-library-item");
+      if (tpl && tpl.content) {
+        var cloned = tpl.content.cloneNode(true).querySelector("li");
+        if (cloned) item = cloned;
+      }
+      if (!item) item = abhMakeLibraryItem(href, label);
+    }
+
+    var a = item.querySelector(":scope > a") || item.querySelector("a");
+    if (a) {
+      a.setAttribute("data-abh-library", "1");
+      a.style.color = "#e2c06a";
+      a.style.fontWeight = "700";
+      if (href) a.setAttribute("href", href);
+      if (!(a.textContent || "").trim()) a.textContent = label;
+    }
+    item.classList.add("abh-mobile-library");
+
+    if (drawer.firstElementChild !== item) {
+      drawer.insertBefore(item, drawer.firstElementChild);
+    }
+  }
+
+  function abhMobileSubmenus() {
+    var $menu = $("ul.iot-menu-left-ul");
+    if (!$menu.length || $menu.data("abh-accordion")) return;
+    $menu.data("abh-accordion", 1);
+    $menu.children("li").children("ul").hide();
+    $menu.on("click", "a[data-abh-parent='1']", function (e) {
+      e.preventDefault();
+      var $a = $(this);
+      var $li = $a.closest("li");
+      var $sub = $li.children("ul");
+      if (!$sub.length) return;
+      var open = $sub.is(":visible");
+      $li.siblings("li").children("ul").slideUp(160);
+      $li.siblings("li").children("a[data-abh-parent='1']").attr("aria-expanded", "false").removeClass("is-open");
+      if (open) {
+        $sub.slideUp(160);
+        $a.attr("aria-expanded", "false").removeClass("is-open");
+      } else {
+        $sub.slideDown(160);
+        $a.attr("aria-expanded", "true").addClass("is-open");
+      }
+    });
+  }
+
+  function abhInitMobileNav() {
+    abhEnsureMobileLibrary();
+    abhMobileSubmenus();
+  }
+
+  // Print config before Magazinely clone when possible.
+  abhInitMobileNav();
+  $(document).on("click", ".iot-menu-left-open", function () {
+    setTimeout(abhInitMobileNav, 0);
+  });
+  setTimeout(abhInitMobileNav, 50);
+  setTimeout(abhInitMobileNav, 300);
+});
+JS;
+		$handle = "magazinely-custom-js-jquery";
+		$boot   = "window.abhLibraryNav=" . $config . ";";
+		if ( wp_script_is( $handle, "registered" ) || wp_script_is( $handle, "enqueued" ) ) {
+			wp_enqueue_script( $handle );
+			// before: available when child custom.js clones the drawer
+			wp_add_inline_script( $handle, $boot, "before" );
+			wp_add_inline_script( $handle, $js, "after" );
+		} else {
+			wp_add_inline_script( "jquery", $boot . $js, "after" );
+		}
+	},
+	100
+);

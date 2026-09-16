@@ -445,7 +445,8 @@ body.single-movie .post-thumbnail {
   position: relative;
 }
 
-.menu-item-abh-library-top > a {
+.menu-item-abh-library-top > a,
+.iot-menu-left-ul a[data-abh-library="1"] {
   /* Match sibling nav links; gold text only for a light accent */
   color: #e2c06a !important;
   font-weight: 700 !important;
@@ -453,7 +454,9 @@ body.single-movie .post-thumbnail {
 
 .menu-item-abh-library-top > a:hover,
 .menu-item-abh-library-top > a:focus,
-.menu-item-abh-library-top.current-menu-item > a {
+.menu-item-abh-library-top.current-menu-item > a,
+.iot-menu-left-ul a[data-abh-library="1"]:hover,
+.iot-menu-left-ul a[data-abh-library="1"]:focus {
   color: #f0d48a !important;
 }
 
@@ -498,18 +501,68 @@ body.single-movie .post-thumbnail {
   right: 0;
 }
 
+/* Keep the off-canvas drawer below the WP admin bar (My Library is first). */
+body.admin-bar #iot-menu-left {
+  top: 32px !important;
+  height: calc(100% - 32px) !important;
+}
+@media screen and (max-width: 782px) {
+  body.admin-bar #iot-menu-left {
+    top: 46px !important;
+    height: calc(100% - 46px) !important;
+  }
+}
+
 @media screen and (max-width: 63.9375em) {
   .iot-menu-left-ul .menu-item-abh-account {
     margin-left: 0 !important;
   }
-  .iot-menu-left-ul .menu-item-abh-library-top {
+  .iot-menu-left-ul .menu-item-abh-library-top,
+  .iot-menu-left-ul > li:has(> a[data-abh-library="1"]) {
     margin-left: 0 !important;
+    margin-top: 0.35rem;
+    margin-bottom: 0.55rem;
   }
-  .iot-menu-left-ul .menu-item-abh-account > .sub-menu {
+  .iot-menu-left-ul a[data-abh-library="1"] {
+    color: #e2c06a !important;
+    font-weight: 700 !important;
+    font-size: 1.05rem !important;
     display: block !important;
-    position: static;
-    width: auto;
-    left: auto !important;
+    visibility: visible !important;
+    opacity: 1 !important;
+  }
+  .iot-menu-left-ul > li:has(> a[data-abh-library="1"]),
+  .iot-menu-left-ul > li.abh-mobile-library {
+    display: list-item !important;
+    visibility: visible !important;
+    margin-left: 0 !important;
+    margin-top: 0.35rem;
+    margin-bottom: 0.55rem;
+  }
+  /* Accordion: nested menus closed until parent is tapped */
+  .iot-menu-left-ul > li > ul {
+    display: none;
+    margin: 0.15rem 0 0.55rem 0.85rem;
+    padding: 0;
+  }
+  .iot-menu-left-ul a[data-abh-parent="1"] {
+    position: relative;
+    padding-right: 1.5rem !important;
+  }
+  .iot-menu-left-ul a[data-abh-parent="1"]::after {
+    content: "";
+    position: absolute;
+    right: 0.35rem;
+    top: 50%;
+    width: 0.45rem;
+    height: 0.45rem;
+    border-right: 2px solid rgba(255, 255, 255, 0.75);
+    border-bottom: 2px solid rgba(255, 255, 255, 0.75);
+    transform: translateY(-65%) rotate(45deg);
+    transition: transform 0.15s ease;
+  }
+  .iot-menu-left-ul a[data-abh-parent="1"].is-open::after {
+    transform: translateY(-25%) rotate(225deg);
   }
 }
 
