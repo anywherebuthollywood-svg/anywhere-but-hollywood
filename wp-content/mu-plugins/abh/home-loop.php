@@ -4,22 +4,24 @@ if ( ! defined( 'ABSPATH' ) ) {
 }
 
 /**
- * Front page uses Settings → Reading "Your latest posts" (is_home + is_front_page).
- * The main home query is movie CPT only (not blog posts). Movies still need abh_editorial.
+ * Front page ("Your latest posts": is_home + is_front_page) lists movie CPT
+ * writeups only. Regular blog posts live on the Blog page via [abh_blog_index],
+ * not by paging the front page or by category alone.
  */
 
-function abh_is_home_main_query( $query ) {
+function abh_is_front_movies_query( $query ) {
 	if ( ! $query instanceof WP_Query || is_admin() || ! $query->is_main_query() ) {
 		return false;
 	}
 	if ( $query->is_feed() ) {
 		return false;
 	}
-	return (bool) $query->is_home();
+	// Only the site front when Reading is "Your latest posts".
+	return (bool) ( $query->is_home() && $query->is_front_page() );
 }
 
-function abh_is_home_listing() {
-	return ! is_admin() && is_home();
+function abh_is_front_movies_listing() {
+	return ! is_admin() && is_home() && is_front_page();
 }
 
 function abh_movie_listing_title( $post_id ) {
@@ -39,7 +41,7 @@ function abh_movie_listing_title( $post_id ) {
 add_action(
 	'pre_get_posts',
 	function ( $query ) {
-		if ( ! abh_is_home_main_query( $query ) ) {
+		if ( ! abh_is_front_movies_query( $query ) ) {
 			return;
 		}
 		$query->set( 'post_type', 'movie' );
@@ -47,10 +49,36 @@ add_action(
 	}
 );
 
+/**
+ * Regular post archives (category, tag, date, author, search, posts page):
+ * 6 per page. Movie front keeps the Reading setting (12).
+ */
+add_action(
+	'pre_get_posts',
+	function ( $query ) {
+		if ( ! $query instanceof WP_Query || is_admin() || ! $query->is_main_query() ) {
+			return;
+		}
+		if ( abh_is_front_movies_query( $query ) ) {
+			return;
+		}
+		$is_posts_feed = $query->is_home()
+			|| $query->is_category()
+			|| $query->is_tag()
+			|| $query->is_date()
+			|| $query->is_author()
+			|| $query->is_search();
+		if ( ! $is_posts_feed ) {
+			return;
+		}
+		$query->set( 'posts_per_page', 6 );
+	}
+);
+
 add_filter(
 	'posts_join',
 	function ( $join, $query ) {
-		if ( ! abh_is_home_main_query( $query ) ) {
+		if ( ! abh_is_front_movies_query( $query ) ) {
 			return $join;
 		}
 		global $wpdb;
@@ -64,7 +92,7 @@ add_filter(
 add_filter(
 	'posts_where',
 	function ( $where, $query ) {
-		if ( ! abh_is_home_main_query( $query ) ) {
+		if ( ! abh_is_front_movies_query( $query ) ) {
 			return $where;
 		}
 		global $wpdb;
@@ -81,7 +109,7 @@ add_filter(
 add_filter(
 	'posts_orderby',
 	function ( $orderby, $query ) {
-		if ( ! abh_is_home_main_query( $query ) ) {
+		if ( ! abh_is_front_movies_query( $query ) ) {
 			return $orderby;
 		}
 		global $wpdb;
@@ -94,7 +122,7 @@ add_filter(
 add_filter(
 	'posts_groupby',
 	function ( $groupby, $query ) {
-		if ( ! abh_is_home_main_query( $query ) ) {
+		if ( ! abh_is_front_movies_query( $query ) ) {
 			return $groupby;
 		}
 		global $wpdb;
@@ -107,7 +135,7 @@ add_filter(
 add_filter(
 	'the_title',
 	function ( $title, $post_id ) {
-		if ( ! abh_is_home_listing() || ! in_the_loop() ) {
+		if ( ! abh_is_front_movies_listing() || ! in_the_loop() ) {
 			return $title;
 		}
 		$fallback = abh_movie_listing_title( $post_id );
@@ -148,7 +176,7 @@ add_filter(
 add_filter(
 	'get_the_date',
 	function ( $the_date, $format, $post ) {
-		if ( ! abh_is_home_listing() || ! $post instanceof WP_Post || $post->post_type !== 'movie' ) {
+		if ( ! abh_is_front_movies_listing() || ! $post instanceof WP_Post || $post->post_type !== 'movie' ) {
 			return $the_date;
 		}
 		$fb = get_post_meta( $post->ID, 'abh_fb_post_time', true );
@@ -175,7 +203,7 @@ add_filter(
 add_filter(
 	'the_excerpt',
 	function ( $excerpt ) {
-		if ( ! abh_is_home_listing() || ! in_the_loop() || get_post_type() !== 'movie' ) {
+		if ( ! abh_is_front_movies_listing() || ! in_the_loop() || get_post_type() !== 'movie' ) {
 			return $excerpt;
 		}
 		$title = get_the_title();
@@ -190,4 +218,131 @@ add_filter(
 		return $html . $excerpt;
 	},
 	14
+);
+
+/**
+ * Regular blog posts listing for the Blog page (not the front movie feed).
+ */
+function abh_blog_index_shortcode( $atts ) {
+	$atts = shortcode_atts(
+		array(
+			'per_page' => 6,
+		),
+		$atts,
+		'abh_blog_index'
+	);
+	$per_page = max( 1, min( 50, (int) $atts['per_page'] ) );
+	$paged    = max( 1, (int) get_query_var( 'paged' ), (int) get_query_var( 'page' ) );
+	if ( isset( $_GET['pg'] ) ) {
+		$paged = max( 1, (int) $_GET['pg'] );
+	}
+	$q = new WP_Query(
+		array(
+			'post_type'           => 'post',
+			'post_status'         => 'publish',
+			'posts_per_page'      => $per_page,
+			'paged'               => $paged,
+			'ignore_sticky_posts' => true,
+			'no_found_rows'       => false,
+		)
+	);
+	if ( ! $q->have_posts() ) {
+		return '<p class="abh-blog-empty">No blog posts yet.</p>';
+	}
+	ob_start();
+	echo '<div class="abh-blog-index">';
+	while ( $q->have_posts() ) {
+		$q->the_post();
+		$title = get_the_title();
+		$url   = get_permalink();
+		$date  = get_the_date();
+		$ex    = has_excerpt() ? get_the_excerpt() : wp_trim_words( wp_strip_all_tags( get_the_content( null, false ) ), 28, '…' );
+		echo '<article class="abh-blog-card">';
+		if ( has_post_thumbnail() ) {
+			echo '<a class="abh-blog-thumb" href="' . esc_url( $url ) . '">';
+			the_post_thumbnail( 'medium' );
+			echo '</a>';
+		}
+		echo '<div class="abh-blog-body">';
+		echo '<h2 class="entry-title"><a href="' . esc_url( $url ) . '">' . esc_html( $title ) . '</a></h2>';
+		echo '<div class="entry-meta">' . esc_html( $date ) . '</div>';
+		if ( $ex !== '' ) {
+			echo '<div class="abh-blog-excerpt">' . esc_html( $ex ) . '</div>';
+		}
+		echo '</div></article>';
+	}
+	wp_reset_postdata();
+	if ( (int) $q->max_num_pages > 1 ) {
+		$links = paginate_links(
+			array(
+				'base'      => esc_url_raw( add_query_arg( 'pg', '%#%' ) ),
+				'format'    => '',
+				'current'   => $paged,
+				'total'     => (int) $q->max_num_pages,
+				'type'      => 'list',
+				'prev_text' => 'Previous',
+				'next_text' => 'Next',
+			)
+		);
+		if ( $links ) {
+			echo '<nav class="abh-blog-pages" aria-label="Blog pages">' . $links . '</nav>';
+		}
+	}
+	echo '</div>';
+	echo '<style>
+.abh-blog-index{display:flex;flex-direction:column;gap:1.25rem;margin:0 0 1.5rem}
+.abh-blog-card{display:grid;grid-template-columns:140px minmax(0,1fr);gap:1rem;align-items:start}
+.abh-blog-thumb img{display:block;width:140px;height:100px;object-fit:cover;border-radius:8px}
+.abh-blog-body .entry-title{margin:0 0 .35rem;font-size:1.15rem;float:none!important;width:auto!important}
+.abh-blog-body .entry-meta{margin:0 0 .5rem;color:#b99266;font-size:.9rem;font-weight:700}
+.abh-blog-excerpt{margin:0;color:#304657;line-height:1.45}
+.abh-blog-pages{margin:1.25rem 0 0}
+.abh-blog-pages .page-numbers{display:flex;flex-wrap:wrap;gap:.4rem;justify-content:center;list-style:none;margin:0;padding:0}
+.abh-blog-pages .page-numbers li{margin:0;list-style:none}
+.abh-blog-pages a.page-numbers,.abh-blog-pages span.page-numbers{display:inline-block;padding:.4rem .75rem;border:1px solid #c5d0d6;border-radius:8px;text-decoration:none;color:#2a4657;background:#fff}
+.abh-blog-pages span.current{background:#2a4657;border-color:#2a4657;color:#fff}
+@media(max-width:640px){.abh-blog-card{grid-template-columns:1fr}.abh-blog-thumb img{width:100%;height:160px}}
+</style>';
+	return ob_get_clean();
+}
+
+add_shortcode( 'abh_blog_index', 'abh_blog_index_shortcode' );
+
+/**
+ * Blog/archive feed layout:
+ * - Category/archives/search: one post preview per row in the 2/3 column
+ *   (child theme defaults to a 2-column flex grid; no Customizer toggle).
+ * - Movie front page: keep Magazinely's full-width 3-column card grid.
+ */
+add_action(
+	'wp_head',
+	function () {
+		echo '<style id="abh-blog-feed-layout">
+.archive main,
+.search-results main,
+.blog:not(.home) main{
+	display:block;
+}
+.archive main article,
+.search-results main article,
+.blog:not(.home) main article{
+	flex:0 0 100%!important;
+	max-width:100%!important;
+	width:100%;
+	float:none;
+}
+</style>';
+		if ( ! abh_is_front_movies_listing() ) {
+			return;
+		}
+		echo '<style id="abh-front-movie-grid">
+.home .fp-blog-grid{width:100%!important;max-width:100%!important}
+.home #secondary{display:none}
+.home main{display:flex;flex-wrap:wrap;justify-content:space-between}
+.home main article{flex:0 0 32%;max-width:32%}
+@media screen and (max-width:900px){.home main article{flex:0 0 48%;max-width:48%}}
+@media screen and (max-width:700px){.home main article{flex:0 0 100%;max-width:100%;display:inline-block;float:left;width:100%}}
+</style>';
+	},
+	40
 );

@@ -507,6 +507,11 @@ function abh_movie_page_body() {
 	} elseif ( $year !== "" ) {
 		$released = $year;
 	}
+	$theatrical = abh_movie_cf( "theatrical_release" );
+	if ( $theatrical !== "" ) {
+		$tts = strtotime( $theatrical );
+		$theatrical = $tts ? date_i18n( "F j, Y", $tts ) : $theatrical;
+	}
 	$cast_names = abh_movie_cast_names( abh_movie_cf( "cast" ) );
 	$cast_head  = array_slice( $cast_names, 0, 5 );
 	$cast_rest  = array_slice( $cast_names, 5 );
@@ -517,15 +522,32 @@ function abh_movie_page_body() {
 		$primary .= abh_movie_credit_row( "Runtime", $runtime . " minutes" );
 	}
 	$primary .= abh_movie_credit_row( "Released", $released );
+	if ( $theatrical !== "" ) {
+		$primary .= abh_movie_credit_row( "US Theatrical", $theatrical );
+	}
+	$primary .= abh_movie_credit_row( "Certification", abh_movie_cf( "certification" ) );
 	$primary .= abh_movie_credit_row( "Country", abh_movie_cf( "production_countries" ) );
 	$primary .= abh_movie_credit_row( "Starring", implode( ", ", $cast_head ) );
 
 	$more  = "";
 	$more .= abh_movie_credit_row( "Genres", abh_movie_cf( "genres" ) );
 	$more .= abh_movie_credit_row( "Language", abh_movie_cf( "spoken_languages" ) );
+	$more .= abh_movie_credit_row( "Origin", abh_movie_cf( "origin_country" ) );
 	$more .= abh_movie_credit_row( "Studios", abh_movie_cf( "production_companies" ) );
+	$more .= abh_movie_credit_row( "Collection", abh_movie_cf( "collection_name" ) );
 	$more .= abh_movie_credit_row( "Written By", abh_movie_cf( "writers" ) );
+	$more .= abh_movie_credit_row( "Produced By", abh_movie_cf( "producers" ) );
+	$more .= abh_movie_credit_row( "Cinematography", abh_movie_cf( "cinematography" ) );
+	$more .= abh_movie_credit_row( "Music", abh_movie_cf( "music" ) );
 	$more .= abh_movie_credit_row( "Also Starring", implode( ", ", $cast_rest ) );
+	$budget  = abh_movie_cf( "budget" );
+	$revenue = abh_movie_cf( "revenue" );
+	if ( $budget !== "" && (int) $budget > 0 ) {
+		$more .= abh_movie_credit_row( "Budget", '$' . number_format_i18n( (int) $budget ) );
+	}
+	if ( $revenue !== "" && (int) $revenue > 0 ) {
+		$more .= abh_movie_credit_row( "Box Office", '$' . number_format_i18n( (int) $revenue ) );
+	}
 
 	if ( $primary !== "" || $more !== "" ) {
 		if ( $primary !== "" ) {

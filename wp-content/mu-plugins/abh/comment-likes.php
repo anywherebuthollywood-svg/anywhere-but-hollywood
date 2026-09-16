@@ -60,6 +60,30 @@ function abh_comment_like_count( $comment_id ) {
 }
 
 /**
+ * Imported Facebook like count (not individual ABH users).
+ *
+ * @param int $comment_id Comment ID.
+ * @return int
+ */
+function abh_comment_fb_like_count( $comment_id ) {
+	$comment_id = (int) $comment_id;
+	if ( $comment_id < 1 ) {
+		return 0;
+	}
+	return max( 0, (int) get_comment_meta( $comment_id, 'abh_fb_like_count', true ) );
+}
+
+/**
+ * Site likes plus imported Facebook like count for display.
+ *
+ * @param int $comment_id Comment ID.
+ * @return int
+ */
+function abh_comment_like_display_count( $comment_id ) {
+	return abh_comment_like_count( $comment_id ) + abh_comment_fb_like_count( $comment_id );
+}
+
+/**
  * @param int $comment_id Comment ID.
  * @param int $user_id    User ID.
  * @return bool
@@ -117,7 +141,7 @@ function abh_comment_like_toggle( $comment_id, $user_id ) {
 		);
 		return array(
 			'liked'   => false,
-			'count'   => abh_comment_like_count( $comment_id ),
+			'count'   => abh_comment_like_display_count( $comment_id ),
 			'changed' => true,
 		);
 	}
@@ -135,7 +159,7 @@ function abh_comment_like_toggle( $comment_id, $user_id ) {
 		// Race: treat as already liked.
 		return array(
 			'liked'   => true,
-			'count'   => abh_comment_like_count( $comment_id ),
+			'count'   => abh_comment_like_display_count( $comment_id ),
 			'changed' => false,
 		);
 	}
@@ -144,7 +168,7 @@ function abh_comment_like_toggle( $comment_id, $user_id ) {
 
 	return array(
 		'liked'   => true,
-		'count'   => abh_comment_like_count( $comment_id ),
+		'count'   => abh_comment_like_display_count( $comment_id ),
 		'changed' => true,
 	);
 }
@@ -217,11 +241,18 @@ function abh_comment_like_markup( $comment ) {
 		return '';
 	}
 	$cid   = (int) $comment->comment_ID;
-	$count = abh_comment_like_count( $cid );
+	$count = abh_comment_like_display_count( $cid );
 	$uid   = get_current_user_id();
 	$liked = $uid > 0 && abh_comment_user_liked( $cid, $uid );
 	$label      = $liked ? 'Unlike' : 'Like';
-	$count_span = '<span class="abh-comment-like-count"' . ( $count > 0 ? '' : ' hidden' ) . '>' . esc_html( (string) $count ) . '</span>';
+	$title      = $count > 0
+		? sprintf(
+			'%1$d on Facebook, %2$d on site',
+			abh_comment_fb_like_count( $cid ),
+			abh_comment_like_count( $cid )
+		)
+		: '';
+	$count_span = '<span class="abh-comment-like-count"' . ( $count > 0 ? '' : ' hidden' ) . ( $title !== '' ? ' title="' . esc_attr( $title ) . '"' : '' ) . '>' . esc_html( (string) $count ) . '</span>';
 	$inner      = '<span class="abh-comment-like-label">' . esc_html( $label ) . '</span>' . $count_span;
 
 	if ( ! is_user_logged_in() ) {

@@ -571,7 +571,7 @@ function abh_fb_fetch_post_comments( $fb_post_id, $max = 100 ) {
 	}
 	$url = add_query_arg(
 		array(
-			'fields'       => 'id,from{name,id},message,created_time,parent,is_hidden',
+			'fields'       => 'id,from{name,id},message,created_time,parent,is_hidden,like_count',
 			'filter'       => 'stream',
 			'order'        => 'chronological',
 			'limit'        => 50,
@@ -758,6 +758,22 @@ function abh_fb_resolve_comment_parent( $fb_comment ) {
 	return $parent_wp > 0 ? $parent_wp : -1;
 }
 
+function abh_fb_comment_like_count_from_payload( $fb_comment ) {
+	if ( ! is_array( $fb_comment ) || ! array_key_exists( 'like_count', $fb_comment ) ) {
+		return null;
+	}
+	return max( 0, (int) $fb_comment['like_count'] );
+}
+
+function abh_fb_store_comment_like_count( $comment_id, $fb_comment ) {
+	$comment_id = (int) $comment_id;
+	$count      = abh_fb_comment_like_count_from_payload( $fb_comment );
+	if ( $comment_id < 1 || $count === null ) {
+		return;
+	}
+	update_comment_meta( $comment_id, 'abh_fb_like_count', $count );
+}
+
 function abh_fb_upsert_movie_comment( $movie_id, $fb_comment ) {
 	$movie_id = (int) $movie_id;
 	$fb_cid   = isset( $fb_comment['id'] ) ? (string) $fb_comment['id'] : '';
@@ -785,6 +801,7 @@ function abh_fb_upsert_movie_comment( $movie_id, $fb_comment ) {
 	if ( $have > 0 ) {
 		$existing = get_comment( $have );
 		if ( $existing && ! is_wp_error( $existing ) ) {
+			abh_fb_store_comment_like_count( $have, $fb_comment );
 			$changed = (string) $existing->comment_content !== $content
 				|| (string) $existing->comment_author !== $author
 				|| (string) $existing->comment_author_email !== $email
@@ -833,6 +850,7 @@ function abh_fb_upsert_movie_comment( $movie_id, $fb_comment ) {
 		return 'skip';
 	}
 	update_comment_meta( (int) $comment_id, 'abh_fb_comment_id', $fb_cid );
+	abh_fb_store_comment_like_count( (int) $comment_id, $fb_comment );
 	return 'inserted';
 }
 

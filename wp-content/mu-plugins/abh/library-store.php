@@ -505,9 +505,13 @@ function abh_library_query( $args = array() ) {
 	if ( $q !== '' ) {
 		$join .= " LEFT JOIN {$wpdb->posts} p ON p.ID = l.movie_post_id
 			LEFT JOIN {$wpdb->postmeta} mt ON mt.post_id = l.movie_post_id AND mt.meta_key = 'cf_movie_name'
-			LEFT JOIN {$wpdb->postmeta} my ON my.post_id = l.movie_post_id AND my.meta_key = 'cf_release_year'";
-		$where[] = '(l.notes LIKE %s OR mt.meta_value LIKE %s OR my.meta_value LIKE %s OR p.post_title LIKE %s)';
+			LEFT JOIN {$wpdb->postmeta} my ON my.post_id = l.movie_post_id AND my.meta_key = 'cf_release_year'
+			LEFT JOIN {$wpdb->postmeta} mc ON mc.post_id = l.movie_post_id AND mc.meta_key IN (
+				'cf_director','cf_writers','cf_producers','cf_cinematography','cf_music','cf_cast'
+			)";
+		$where[] = '(l.notes LIKE %s OR mt.meta_value LIKE %s OR my.meta_value LIKE %s OR p.post_title LIKE %s OR mc.meta_value LIKE %s)';
 		$like    = '%' . $wpdb->esc_like( $q ) . '%';
+		$vals[]  = $like;
 		$vals[]  = $like;
 		$vals[]  = $like;
 		$vals[]  = $like;

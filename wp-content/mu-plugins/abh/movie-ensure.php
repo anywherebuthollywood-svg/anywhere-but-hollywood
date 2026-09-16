@@ -101,26 +101,123 @@ function abh_tmdb_movie_payload( $tmdb_id ) {
 		'movie/' . (int) $tmdb_id,
 		array(
 			'language'           => 'en-US',
-			'append_to_response' => 'credits',
+			'append_to_response' => 'credits,release_dates',
 		)
 	);
 	return is_array( $data ) && ! empty( $data['id'] ) ? $data : null;
 }
 
+/**
+ * Prefer US theatrical certification; fall back to any US cert, then first non-empty.
+ */
+function abh_tmdb_certification( $details, $prefer_country = 'US' ) {
+	$results = isset( $details['release_dates']['results'] ) && is_array( $details['release_dates']['results'] )
+		? $details['release_dates']['results']
+		: array();
+	if ( ! $results ) {
+		return '';
+	}
+	$pick_from = function ( $rows ) {
+		$theatrical = '';
+		$any        = '';
+		foreach ( (array) $rows as $row ) {
+			$cert = isset( $row['certification'] ) ? trim( (string) $row['certification'] ) : '';
+			if ( $cert === '' ) {
+				continue;
+			}
+			$type = isset( $row['type'] ) ? (int) $row['type'] : 0;
+			if ( $any === '' ) {
+				$any = $cert;
+			}
+			// 2 = limited theatrical, 3 = theatrical.
+			if ( in_array( $type, array( 2, 3 ), true ) && $theatrical === '' ) {
+				$theatrical = $cert;
+			}
+		}
+		return $theatrical !== '' ? $theatrical : $any;
+	};
+
+	$fallback = '';
+	foreach ( $results as $country ) {
+		$code = isset( $country['iso_3166_1'] ) ? strtoupper( (string) $country['iso_3166_1'] ) : '';
+		$hit  = $pick_from( isset( $country['release_dates'] ) ? $country['release_dates'] : array() );
+		if ( $hit === '' ) {
+			continue;
+		}
+		if ( $code === strtoupper( $prefer_country ) ) {
+			return $hit;
+		}
+		if ( $fallback === '' ) {
+			$fallback = $hit;
+		}
+	}
+	return $fallback;
+}
+
+/**
+ * US theatrical release date (Y-m-d) when present and different enough to keep.
+ */
+function abh_tmdb_theatrical_release( $details, $prefer_country = 'US' ) {
+	$results = isset( $details['release_dates']['results'] ) && is_array( $details['release_dates']['results'] )
+		? $details['release_dates']['results']
+		: array();
+	foreach ( $results as $country ) {
+		$code = isset( $country['iso_3166_1'] ) ? strtoupper( (string) $country['iso_3166_1'] ) : '';
+		if ( $code !== strtoupper( $prefer_country ) ) {
+			continue;
+		}
+		foreach ( (array) ( isset( $country['release_dates'] ) ? $country['release_dates'] : array() ) as $row ) {
+			$type = isset( $row['type'] ) ? (int) $row['type'] : 0;
+			if ( ! in_array( $type, array( 2, 3 ), true ) ) {
+				continue;
+			}
+			$raw = isset( $row['release_date'] ) ? (string) $row['release_date'] : '';
+			if ( $raw === '' ) {
+				continue;
+			}
+			$ts = strtotime( $raw );
+			return $ts ? gmdate( 'Y-m-d', $ts ) : substr( $raw, 0, 10 );
+		}
+	}
+	return '';
+}
+
+function abh_tmdb_crew_names( $crew, $jobs ) {
+	$names = array();
+	$jobs  = array_fill_keys( (array) $jobs, true );
+	foreach ( (array) $crew as $c ) {
+		$job = isset( $c['job'] ) ? (string) $c['job'] : '';
+		if ( ! isset( $jobs[ $job ] ) ) {
+			continue;
+		}
+		$name = isset( $c['name'] ) ? trim( (string) $c['name'] ) : '';
+		if ( $name !== '' ) {
+			$names[] = $name;
+		}
+	}
+	return array_values( array_unique( $names ) );
+}
+
 function abh_movie_meta_from_tmdb( $details ) {
 	$crew = isset( $details['credits']['crew'] ) ? $details['credits']['crew'] : array();
 	$cast = isset( $details['credits']['cast'] ) ? $details['credits']['cast'] : array();
-	$directors = array();
-	$writers   = array();
-	foreach ( $crew as $c ) {
-		$job = isset( $c['job'] ) ? $c['job'] : '';
-		if ( $job === 'Director' ) {
-			$directors[] = $c['name'];
-		}
-		if ( in_array( $job, array( 'Writer', 'Screenplay', 'Author', 'Story', 'Novel' ), true ) ) {
-			$writers[] = $c['name'];
-		}
-	}
+	$directors = abh_tmdb_crew_names( $crew, array( 'Director' ) );
+	$writers   = abh_tmdb_crew_names(
+		$crew,
+		array( 'Writer', 'Screenplay', 'Author', 'Story', 'Novel' )
+	);
+	$producers = abh_tmdb_crew_names(
+		$crew,
+		array( 'Producer', 'Executive Producer' )
+	);
+	$camera = abh_tmdb_crew_names(
+		$crew,
+		array( 'Director of Photography', 'Cinematography' )
+	);
+	$music = abh_tmdb_crew_names(
+		$crew,
+		array( 'Original Music Composer', 'Music', 'Music Score' )
+	);
 	$top_cast = array();
 	foreach ( array_slice( $cast, 0, 10 ) as $c ) {
 		$top_cast[] = $c['name'] . ( ! empty( $c['character'] ) ? ' (' . $c['character'] . ')' : '' );
@@ -128,34 +225,60 @@ function abh_movie_meta_from_tmdb( $details ) {
 	$poster = ! empty( $details['poster_path'] ) ? 'https://image.tmdb.org/t/p/w500' . $details['poster_path'] : '';
 	$back   = ! empty( $details['backdrop_path'] ) ? 'https://image.tmdb.org/t/p/w1280' . $details['backdrop_path'] : '';
 	$year   = ! empty( $details['release_date'] ) ? substr( $details['release_date'], 0, 4 ) : '';
+	$coll   = ( ! empty( $details['belongs_to_collection'] ) && is_array( $details['belongs_to_collection'] ) )
+		? $details['belongs_to_collection']
+		: array();
+	$coll_poster = ! empty( $coll['poster_path'] ) ? 'https://image.tmdb.org/t/p/w500' . $coll['poster_path'] : '';
+	$coll_back   = ! empty( $coll['backdrop_path'] ) ? 'https://image.tmdb.org/t/p/w1280' . $coll['backdrop_path'] : '';
+	$origin      = isset( $details['origin_country'] ) && is_array( $details['origin_country'] )
+		? implode( ', ', $details['origin_country'] )
+		: '';
+	$theatrical  = abh_tmdb_theatrical_release( $details );
+	$primary_rd  = isset( $details['release_date'] ) ? (string) $details['release_date'] : '';
+	if ( $theatrical !== '' && $theatrical === $primary_rd ) {
+		$theatrical = '';
+	}
+
 	return array(
-		'cf_movie_name'            => isset( $details['title'] ) ? $details['title'] : '',
-		'cf_original_title'        => isset( $details['original_title'] ) ? $details['original_title'] : '',
-		'cf_imdb_id'               => isset( $details['imdb_id'] ) ? $details['imdb_id'] : '',
-		'cf_overview'              => isset( $details['overview'] ) ? $details['overview'] : '',
-		'cf_tagline'               => isset( $details['tagline'] ) ? $details['tagline'] : '',
-		'cf_status'                => isset( $details['status'] ) ? $details['status'] : '',
-		'cf_release_date'          => isset( $details['release_date'] ) ? $details['release_date'] : '',
-		'cf_release_year'          => $year,
-		'cf_runtime'               => isset( $details['runtime'] ) ? (string) $details['runtime'] : '',
-		'cf_poster_path'           => isset( $details['poster_path'] ) ? $details['poster_path'] : '',
-		'cf_poster_url'            => $poster,
-		'cf_backdrop_path'         => isset( $details['backdrop_path'] ) ? $details['backdrop_path'] : '',
-		'cf_backdrop_url'          => $back,
-		'cf_genres'                => implode( ', ', wp_list_pluck( isset( $details['genres'] ) ? $details['genres'] : array(), 'name' ) ),
-		'cf_production_companies'  => implode( ', ', wp_list_pluck( isset( $details['production_companies'] ) ? $details['production_companies'] : array(), 'name' ) ),
-		'cf_production_countries'  => implode( ', ', wp_list_pluck( isset( $details['production_countries'] ) ? $details['production_countries'] : array(), 'name' ) ),
-		'cf_spoken_languages'      => implode( ', ', wp_list_pluck( isset( $details['spoken_languages'] ) ? $details['spoken_languages'] : array(), 'english_name' ) ),
-		'cf_original_language'     => isset( $details['original_language'] ) ? $details['original_language'] : '',
-		'cf_director'              => implode( ', ', array_unique( $directors ) ),
-		'cf_writers'               => implode( ', ', array_unique( $writers ) ),
-		'cf_cast'                  => implode( ', ', $top_cast ),
-		'cf_vote_average'          => isset( $details['vote_average'] ) ? (string) $details['vote_average'] : '',
-		'cf_vote_count'            => isset( $details['vote_count'] ) ? (string) $details['vote_count'] : '',
-		'cf_popularity'            => isset( $details['popularity'] ) ? (string) $details['popularity'] : '',
-		'cf_budget'                => isset( $details['budget'] ) ? (string) $details['budget'] : '',
-		'cf_revenue'               => isset( $details['revenue'] ) ? (string) $details['revenue'] : '',
-		'cf_homepage'              => isset( $details['homepage'] ) ? $details['homepage'] : '',
+		'cf_movie_name'               => isset( $details['title'] ) ? $details['title'] : '',
+		'cf_original_title'           => isset( $details['original_title'] ) ? $details['original_title'] : '',
+		'cf_imdb_id'                  => isset( $details['imdb_id'] ) ? $details['imdb_id'] : '',
+		'cf_overview'                 => isset( $details['overview'] ) ? $details['overview'] : '',
+		'cf_tagline'                  => isset( $details['tagline'] ) ? $details['tagline'] : '',
+		'cf_status'                   => isset( $details['status'] ) ? $details['status'] : '',
+		'cf_release_date'             => $primary_rd,
+		'cf_release_year'             => $year,
+		'cf_theatrical_release'       => $theatrical,
+		'cf_certification'            => abh_tmdb_certification( $details ),
+		'cf_runtime'                  => isset( $details['runtime'] ) ? (string) $details['runtime'] : '',
+		'cf_poster_path'              => isset( $details['poster_path'] ) ? $details['poster_path'] : '',
+		'cf_poster_url'               => $poster,
+		'cf_backdrop_path'            => isset( $details['backdrop_path'] ) ? $details['backdrop_path'] : '',
+		'cf_backdrop_url'             => $back,
+		'cf_genres'                   => implode( ', ', wp_list_pluck( isset( $details['genres'] ) ? $details['genres'] : array(), 'name' ) ),
+		'cf_production_companies'     => implode( ', ', wp_list_pluck( isset( $details['production_companies'] ) ? $details['production_companies'] : array(), 'name' ) ),
+		'cf_production_countries'     => implode( ', ', wp_list_pluck( isset( $details['production_countries'] ) ? $details['production_countries'] : array(), 'name' ) ),
+		'cf_spoken_languages'         => implode( ', ', wp_list_pluck( isset( $details['spoken_languages'] ) ? $details['spoken_languages'] : array(), 'english_name' ) ),
+		'cf_original_language'        => isset( $details['original_language'] ) ? $details['original_language'] : '',
+		'cf_origin_country'           => $origin,
+		'cf_adult'                    => ! empty( $details['adult'] ) ? '1' : '0',
+		'cf_video'                    => ! empty( $details['video'] ) ? '1' : '0',
+		'cf_director'                 => implode( ', ', $directors ),
+		'cf_writers'                  => implode( ', ', $writers ),
+		'cf_producers'                => implode( ', ', $producers ),
+		'cf_cinematography'           => implode( ', ', $camera ),
+		'cf_music'                    => implode( ', ', $music ),
+		'cf_cast'                     => implode( ', ', $top_cast ),
+		'cf_vote_average'             => isset( $details['vote_average'] ) ? (string) $details['vote_average'] : '',
+		'cf_vote_count'               => isset( $details['vote_count'] ) ? (string) $details['vote_count'] : '',
+		'cf_popularity'               => isset( $details['popularity'] ) ? (string) $details['popularity'] : '',
+		'cf_budget'                   => isset( $details['budget'] ) ? (string) $details['budget'] : '',
+		'cf_revenue'                  => isset( $details['revenue'] ) ? (string) $details['revenue'] : '',
+		'cf_homepage'                 => isset( $details['homepage'] ) ? $details['homepage'] : '',
+		'cf_collection_id'            => ! empty( $coll['id'] ) ? (string) (int) $coll['id'] : '',
+		'cf_collection_name'          => isset( $coll['name'] ) ? (string) $coll['name'] : '',
+		'cf_collection_poster_url'    => $coll_poster,
+		'cf_collection_backdrop_url'  => $coll_back,
 	);
 }
 
@@ -648,6 +771,52 @@ if ( defined( 'WP_CLI' ) && WP_CLI ) {
 				}
 			}
 			WP_CLI::success( 'Attached ' . $attached . ', repaired ' . $repaired . ', skipped ' . $skipped . ', failed ' . $failed . '.' );
+		}
+	);
+	WP_CLI::add_command(
+		'abh refresh-tmdb',
+		function ( $args, $assoc ) {
+			$movie = isset( $assoc['movie'] ) ? (int) $assoc['movie'] : 0;
+			$ids   = array();
+			if ( $movie > 0 ) {
+				$ids = array( $movie );
+			} elseif ( ! empty( $args[0] ) && preg_match( '/^[0-9]+$/', (string) $args[0] ) ) {
+				$by = function_exists( 'abh_movie_post_id_from_tmdb' ) ? abh_movie_post_id_from_tmdb( $args[0] ) : 0;
+				if ( ! $by ) {
+					WP_CLI::error( 'No movie post for TMDB ' . $args[0] );
+				}
+				$ids = array( $by );
+			} else {
+				$ids = get_posts(
+					array(
+						'post_type'      => 'movie',
+						'post_status'    => 'publish',
+						'posts_per_page' => -1,
+						'fields'         => 'ids',
+						'no_found_rows'  => true,
+					)
+				);
+			}
+			$ok   = 0;
+			$fail = 0;
+			foreach ( $ids as $id ) {
+				$id   = (int) $id;
+				$tmdb = get_post_field( 'post_name', $id );
+				if ( ! preg_match( '/^[0-9]+$/', (string) $tmdb ) ) {
+					$fail++;
+					WP_CLI::warning( 'skip (bad tmdb slug): ' . $id );
+					continue;
+				}
+				$result = abh_apply_tmdb_to_movie_post( $id, $tmdb, false );
+				if ( is_wp_error( $result ) ) {
+					$fail++;
+					WP_CLI::warning( $id . ' ' . get_the_title( $id ) . ': ' . $result->get_error_message() );
+					continue;
+				}
+				$ok++;
+				WP_CLI::log( 'refreshed ' . $id . ' ' . get_the_title( $id ) . ' cert=' . get_post_meta( $id, 'cf_certification', true ) );
+			}
+			WP_CLI::success( 'Refreshed ' . $ok . ', failed ' . $fail . '.' );
 		}
 	);
 	WP_CLI::add_command(
