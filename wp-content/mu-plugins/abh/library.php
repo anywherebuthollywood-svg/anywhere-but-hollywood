@@ -694,11 +694,14 @@ add_action(
 		$css .= '.abh-viewing-title a{color:#2a4657;text-decoration:none;font-weight:600;}';
 		$css .= '.abh-viewing-title a:hover,.abh-viewing-title a:focus{color:#d48b1f;}';
 		$css .= '@media (max-width:640px){.abh-library-viewings-table thead{display:none;}.abh-library-viewings-table,.abh-library-viewings-table tbody,.abh-library-viewings-table tr,.abh-library-viewings-table td{display:block;width:100%;max-width:none;}.abh-library-viewings-table tr{margin:0 0 .85rem;padding:.75rem .85rem;border:1px solid #e2e8ec;border-radius:12px;background:#fff;}.abh-library-viewings-table td{padding:.2rem 0;border:0;}.abh-library-viewings-table td::before{content:attr(data-label);display:block;font-size:.68rem;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:#7a8b95;margin:0 0 .1rem;}.abh-library-viewings-table .abh-viewing-date,.abh-library-viewings-table .abh-viewing-added,.abh-library-viewings-table .abh-viewing-format,.abh-library-viewings-table .abh-viewing-title{width:auto;max-width:none;white-space:normal;overflow:visible;padding-left:0;padding-right:0;}}';
-		$css .= '#sort-dropdown{flex:0 0 auto;width:auto!important;min-width:11.5rem;max-width:100%;height:40px;padding:0 2.75rem 0 1rem!important;border:1px solid #1f3442!important;border-radius:999px;background-color:#2A4657!important;background-image:url("data:image/svg+xml,%3Csvg xmlns=\'http://www.w3.org/2000/svg\' width=\'20\' height=\'20\' viewBox=\'0 0 20 20\' fill=\'white\'%3E%3Cpath d=\'M5 7l5 5 5-5\'/%3E%3C/svg%3E")!important;background-repeat:no-repeat!important;background-position:right .85rem center!important;background-size:14px 14px!important;color:#fff!important;font-size:14px;font-weight:600;line-height:38px;cursor:pointer;appearance:none!important;-webkit-appearance:none!important;-moz-appearance:none!important;}';
+		$css .= '#sort-dropdown{display:block;box-sizing:border-box!important;width:auto!important;min-width:0;max-width:100%;height:40px;margin:0;padding:0 2.75rem 0 1rem!important;border:1px solid #1f3442!important;border-radius:999px;background:#2A4657!important;background-image:none!important;color:#fff!important;font-size:14px;font-weight:600;line-height:38px;cursor:pointer;appearance:none!important;-webkit-appearance:none!important;-moz-appearance:none!important;}';
 		$css .= '#sort-dropdown::-ms-expand{display:none;}';
-		$css .= '#sort-dropdown:hover,#sort-dropdown:focus{border-color:#2A4657;box-shadow:0 0 0 3px rgba(42,70,87,.12);outline:none;}';
+		$css .= '.library-sort{position:relative;display:inline-flex;flex:0 0 auto;align-items:center;max-width:100%;}';
+		$css .= '.library-sort::after{content:"";position:absolute;right:14px;top:50%;width:12px;height:12px;margin-top:-2px;transform:translateY(-50%);pointer-events:none;z-index:1;background:url("data:image/svg+xml,%3Csvg xmlns=\'http://www.w3.org/2000/svg\' width=\'20\' height=\'20\' viewBox=\'0 0 20 20\' fill=\'white\'%3E%3Cpath d=\'M5 7l5 5 5-5\'/%3E%3C/svg%3E") center/12px 12px no-repeat;}';
+		$css .= '.library-sort:focus-within{border-radius:999px;box-shadow:0 0 0 3px rgba(42,70,87,.12);}';
+		$css .= '#sort-dropdown:hover,#sort-dropdown:focus{border-color:#2A4657;outline:none;}';
 		$css .= '#sort-dropdown option{background-color:#2A4657;color:#fff;}';
-		wp_register_style( 'abh-library', false, array(), '2.0' );
+		wp_register_style( 'abh-library', false, array(), '2.2' );
 		wp_enqueue_style( 'abh-library' );
 		wp_add_inline_style( 'abh-library', $css );
 	}
@@ -755,16 +758,16 @@ add_filter( "the_content", function ( $content ) {
 	$toolbar .= '<button type="submit" class="library-search-submit"' . ( $q === "" ? " disabled" : "" ) . ">Search</button>";
 	$toolbar .= '</form>';
 	if ( $viewings ) {
-		$toolbar .= '<select id="sort-dropdown"><option value="date-down">Date Viewed ↓</option><option value="date-up">Date Viewed ↑</option><option value="added-down">Date Added ↓</option><option value="added-up">Date Added ↑</option><option value="alpha-a-z">Title A-Z</option><option value="alpha-z-a">Title Z-A</option><option value="note-a-z">Notes A-Z</option><option value="note-z-a">Notes Z-A</option></select>';
+		$toolbar .= '<div class="library-sort"><select id="sort-dropdown"><option value="date-down">Date Viewed ↓</option><option value="date-up">Date Viewed ↑</option><option value="added-down">Date Added ↓</option><option value="added-up">Date Added ↑</option><option value="alpha-a-z">Title A-Z</option><option value="alpha-z-a">Title Z-A</option><option value="note-a-z">Notes A-Z</option><option value="note-z-a">Notes Z-A</option></select></div>';
 	} else {
 		$has_ratings = ! abh_library_is_unwatched_filter()
 			&& function_exists( 'abh_library_user_has_ratings' )
 			&& abh_library_user_has_ratings();
-		$toolbar    .= '<select id="sort-dropdown"><option value="recent">Recently Added</option><option value="alpha-a-z">Alphabetical A-Z</option><option value="alpha-z-a">Alphabetical Z-A</option><option value="release-date-down">Release Date ↓</option><option value="release-date-up">Release Date ↑</option>';
+		$toolbar    .= '<div class="library-sort"><select id="sort-dropdown"><option value="recent">Recently Added</option><option value="alpha-a-z">Alphabetical A-Z</option><option value="alpha-z-a">Alphabetical Z-A</option><option value="release-date-down">Release Date ↓</option><option value="release-date-up">Release Date ↑</option>';
 		if ( $has_ratings ) {
 			$toolbar .= '<option value="rating-down">My Rating ↓</option><option value="rating-up">My Rating ↑</option>';
 		}
-		$toolbar .= '<option value="random">Random</option></select>';
+		$toolbar .= '<option value="random">Random</option></select></div>';
 	}
 	$toolbar .= '</div>';
 	$empty = "";
@@ -788,6 +791,22 @@ document.addEventListener("DOMContentLoaded", function () {
   if (!dropdown && !radios.length && !searchForm) return;
   var params = new URLSearchParams(window.location.search);
   if (dropdown && params.get("sort")) dropdown.value = params.get("sort");
+  function fitSortDropdown() {
+    if (!dropdown) return;
+    var opt = dropdown.options[dropdown.selectedIndex];
+    if (!opt) return;
+    var probe = document.createElement("span");
+    var cs = window.getComputedStyle(dropdown);
+    probe.textContent = opt.text;
+    probe.style.cssText = "position:absolute;left:-99999px;top:0;white-space:nowrap;visibility:hidden;font-size:" + cs.fontSize + ";font-weight:" + cs.fontWeight + ";font-family:" + cs.fontFamily + ";letter-spacing:" + cs.letterSpacing + ";text-transform:" + cs.textTransform + ";";
+    document.body.appendChild(probe);
+    var textW = probe.getBoundingClientRect().width;
+    document.body.removeChild(probe);
+    var pad = (parseFloat(cs.paddingLeft) || 0) + (parseFloat(cs.paddingRight) || 0);
+    var border = (parseFloat(cs.borderLeftWidth) || 0) + (parseFloat(cs.borderRightWidth) || 0);
+    dropdown.style.width = Math.ceil(textW + pad + border + 4) + "px";
+  }
+  if (dropdown) fitSortDropdown();
   if (searchInput && params.get("q") && !searchInput.value) searchInput.value = params.get("q");
   var current = params.get("watched") === "1" ? "watched" : (params.get("unwatched") === "1" ? "unwatched" : "all");
   radios.forEach(function (radio) {
