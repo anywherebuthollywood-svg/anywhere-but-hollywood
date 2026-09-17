@@ -335,9 +335,9 @@ add_action( "wp_footer", function () {
 #abh-library-journal-modal .abh-journal-card{max-width:460px;width:100%;max-height:calc(100vh - 40px);margin:auto;padding:20px 18px 14px;border-radius:18px;display:flex;flex-direction:column;overflow:hidden;background:#fff;}
 #abh-library-journal-modal .abh-library-journal{flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;gap:16px;padding-bottom:8px;}
 #abh-library-journal-modal .abh-library-journal > button.frm_submit,
-#abh-library-journal-modal .abh-library-journal > button[type="submit"]{position:sticky;bottom:0;z-index:2;width:100%;margin-top:8px;padding:12px 18px!important;border:0!important;border-radius:10px!important;background:#2A4657!important;color:#fff!important;font-weight:700!important;box-shadow:0 -14px 18px rgba(255,255,255,.96);}
+#abh-library-journal-modal .abh-library-journal > button[type="submit"]{position:sticky;bottom:0;z-index:2;width:100%;margin-top:8px;padding:12px 18px!important;border:2px solid #B67818!important;border-radius:999px!important;background:linear-gradient(180deg,#F4C15A 0%,#D48B1F 100%)!important;color:#2A4657!important;font-weight:700!important;box-shadow:0 -14px 18px rgba(255,255,255,.96);}
 #abh-library-journal-modal .abh-library-journal > button.frm_submit:hover,
-#abh-library-journal-modal .abh-library-journal > button[type="submit"]:hover{background:#1f3442!important;color:#fff!important;}
+#abh-library-journal-modal .abh-library-journal > button[type="submit"]:hover{background:linear-gradient(180deg,#FFD67A 0%,#E1A33B 100%)!important;border-color:#C98C28!important;color:#2A4657!important;}
 .abh-library-viewing{display:grid!important;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr) 28px;grid-template-areas:"date-label format-label remove" "date-input format-input remove" "other other other" "note-label note-label note-label" "note-input note-input note-input";column-gap:12px;row-gap:4px;align-items:center;padding:10px 10px 10px 12px;border:1px solid #e2e8ec;border-radius:12px;background:#fbfcfd;float:none!important;width:100%!important;}
 .abh-library-viewing>*{float:none!important;clear:none!important;max-width:none!important;}
 .abh-library-viewing-date-label{grid-area:date-label;}

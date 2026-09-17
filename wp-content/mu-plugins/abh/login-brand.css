@@ -149,7 +149,7 @@ body.login .button-primary,
 body.login .wp-core-ui .button-primary {
 	background: linear-gradient(180deg, var(--abh-gold-hi) 0%, var(--abh-gold) 100%) !important;
 	border: 2px solid var(--abh-gold-line) !important;
-	border-radius: 10px !important;
+	border-radius: 999px !important;
 	box-shadow: none !important;
 	color: var(--abh-slate) !important;
 	font-weight: 700 !important;
@@ -232,7 +232,7 @@ body.login .nsl-container-buttons {
 
 body.login .nsl-container .nsl-button,
 body.login .nsl-container a {
-	border-radius: 10px !important;
+	border-radius: 999px !important;
 	width: 100% !important;
 	max-width: none !important;
 	justify-content: center !important;

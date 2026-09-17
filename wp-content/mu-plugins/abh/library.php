@@ -573,9 +573,9 @@ function abh_library_entry_markup( $row ) {
 	$html .= abh_library_movie_facts_markup( $row );
 	$html .= '<div class="journal-meta">';
 	if ( ! empty( $row['watched'] ) ) {
-		$html .= '<p class="journal-status journal-status-watched">Watched</p>';
+		$html .= '<p class="journal-status journal-status-watched" role="status">Watched</p>';
 	} else {
-		$html .= '<p class="journal-status">Unwatched</p>';
+		$html .= '<p class="journal-status" role="status">Unwatched</p>';
 	}
 	if ( $rating && function_exists( 'abh_profile_stars_markup' ) ) {
 		$html .= '<div class="movie-rating">' . abh_profile_stars_markup( $rating ) . '</div>';
@@ -594,7 +594,7 @@ function abh_library_entry_markup( $row ) {
 	}
 	$html .= '<div class="movie-actions">';
 	$html .= '<button type="button" class="frm_submit button abh-library-edit" data-entry-id="' . (int) $row['id'] . '">Edit Log</button> ';
-	$html .= '<button type="button" class="library-remove-link abh-remove-library" data-entry-id="' . (int) $row['id'] . '">Remove from Library</button>';
+	$html .= '<button type="button" class="frm_submit button abh-remove-library" data-entry-id="' . (int) $row['id'] . '">Remove from Library</button>';
 	$html .= '</div></div></div>';
 	return $html;
 }
@@ -680,6 +680,13 @@ add_action(
 		$css .= '.movie-fact dt{margin:0;font-size:.78rem;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:#5c6f7c}';
 		$css .= '.movie-fact dd{margin:0;color:#304657;font-size:.98rem;line-height:1.4}';
 		$css .= '.abh-library-movie-facts .movie-overview{margin:.15rem 0 0;color:#304657;font-size:1rem;line-height:1.55}';
+		$css .= '.journal-meta{display:flex;flex-wrap:wrap;align-items:center;gap:10px 16px;width:100%;margin:1rem 0 0;}';
+		$css .= '.journal-status{display:inline-flex!important;float:none!important;align-items:center;margin:0;padding:.4rem .9rem;border:1px solid #c5d0d6;border-radius:999px;background:#eef2f4;font-size:.72rem;font-weight:700;letter-spacing:.06em;text-transform:uppercase;line-height:1.2;color:#5c6f7c!important;}';
+		$css .= '.journal-status.journal-status-watched{border-color:#2A4657!important;background:#2A4657!important;color:#fff!important;}';
+		$css .= '.movie-actions{display:flex;align-items:center;justify-content:flex-start;gap:12px;flex-wrap:wrap;margin-top:22px;padding-top:16px;border-top:1px solid rgba(0,0,0,.08);width:100%;}';
+		$css .= '.movie-actions button.frm_submit.button{border-radius:999px!important;}';
+		$css .= '.movie-actions button.frm_submit.button.abh-remove-library{background:#fff!important;color:#2A4657!important;border:1px solid rgba(42,70,87,.28)!important;box-shadow:none!important;transform:none!important;}';
+		$css .= '.movie-actions button.frm_submit.button.abh-remove-library:hover,.movie-actions button.frm_submit.button.abh-remove-library:focus{border-color:#C98C28!important;color:#2A4657!important;background:#fff!important;box-shadow:none!important;transform:none!important;}';
 		$css .= '.library-toolbar-modes{display:inline-flex;align-items:center;gap:14px;flex:0 0 auto;padding-right:12px;margin-right:2px;border-right:1px solid #e2e8ec;}';
 		$css .= '.library-view-toggle{display:inline-flex;align-items:stretch;gap:0;border:0;border-radius:0;overflow:visible;background:transparent;flex:0 0 auto;height:40px;box-shadow:inset 0 -2px 0 #e7eef2;}';
 		$css .= '.library-view-opt{display:inline-flex;align-items:center;padding:0 .85rem;height:100%;font-size:.78rem;font-weight:700;letter-spacing:.06em;text-transform:uppercase;text-decoration:none;color:#7a8b95;line-height:1.2;border-bottom:2px solid transparent;box-sizing:border-box;}';
@@ -696,20 +703,20 @@ add_action(
 		$css .= '.abh-library-viewings-table-wrap{width:100%;overflow-x:auto;margin:0;padding:0;}';
 		$css .= '.abh-library-viewings-table{width:100%;border-collapse:collapse;table-layout:fixed;font-size:.98rem;color:#304657;}';
 		$css .= '.abh-library-viewings-table th{text-align:left;font-size:.72rem;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:#5c6f7c;padding:.55rem .5rem;border-bottom:2px solid #d7e0e6;}';
-		$css .= '.abh-library-viewings-table td{padding:.7rem .5rem;border-bottom:1px solid #e7eef2;vertical-align:top;word-wrap:break-word;}';
+		$css .= '.abh-library-viewings-table td{padding:.7rem .5rem;border-bottom:1px solid #e7eef2;vertical-align:middle;word-wrap:break-word;}';
 		$css .= '.abh-library-viewings-table tbody tr:hover{background:#f7fafb;}';
 		$css .= '.abh-library-viewings-table tr.abh-viewings-divider,.abh-library-viewings-table tr.abh-viewings-divider:hover{background:transparent;}';
-		$css .= '.abh-library-viewings-table tr.abh-viewings-divider td{padding:1.1rem .5rem .45rem;border-bottom:0;color:#7a8b95;font-size:.72rem;font-weight:700;letter-spacing:.06em;text-transform:uppercase;}';
+		$css .= '.abh-library-viewings-table tr.abh-viewings-divider td{padding:1.1rem .5rem .45rem;border-bottom:0;color:#7a8b95;font-size:.72rem;font-weight:700;letter-spacing:.06em;text-transform:uppercase;vertical-align:bottom;}';
 		$css .= '.abh-library-viewings-table tr.abh-viewings-divider span{display:inline-block;padding:.15rem 0;border-bottom:1px solid #d7e0e6;}';
-		$css .= '.abh-library-viewings-table .abh-viewing-date,.abh-library-viewings-table .abh-viewing-added{width:6.4rem;max-width:6.4rem;white-space:nowrap;overflow:hidden;text-overflow:clip;color:#2a4657;font-variant-numeric:tabular-nums;font-size:.9rem;box-sizing:border-box;}';
+		$css .= '.abh-library-viewings-table .abh-viewing-date,.abh-library-viewings-table .abh-viewing-added{width:6.4rem;max-width:6.4rem;white-space:nowrap;overflow:hidden;text-overflow:clip;color:#2a4657;font-variant-numeric:tabular-nums;font-size:.9rem;line-height:1.3;box-sizing:border-box;}';
 		$css .= '.abh-library-viewings-table .abh-viewing-date{padding-left:.65rem;padding-right:.2rem;}';
 		$css .= '.abh-library-viewings-table .abh-viewing-added{padding-left:.2rem;padding-right:.5rem;}';
-		$css .= '.abh-library-viewings-table .abh-viewing-format{width:5.75rem;max-width:5.75rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:.9rem;box-sizing:border-box;}';
-		$css .= '.abh-library-viewings-table .abh-viewing-title{width:28%;}';
-		$css .= '.abh-viewing-notes{color:#5c6f7c;font-size:.92rem;line-height:1.35;}';
+		$css .= '.abh-library-viewings-table .abh-viewing-format{width:5.75rem;max-width:5.75rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:.9rem;line-height:1.3;box-sizing:border-box;}';
+		$css .= '.abh-library-viewings-table .abh-viewing-title{width:28%;font-size:.9rem;line-height:1.3;}';
+		$css .= '.abh-viewing-notes{color:#5c6f7c;font-size:.9rem;line-height:1.3;}';
 		$css .= '.abh-viewing-title a{color:#2a4657;text-decoration:none;font-weight:600;}';
 		$css .= '.abh-viewing-title a:hover,.abh-viewing-title a:focus{color:#d48b1f;}';
-		$css .= '@media (max-width:640px){.abh-library-viewings-table thead{display:none;}.abh-library-viewings-table,.abh-library-viewings-table tbody,.abh-library-viewings-table tr,.abh-library-viewings-table td{display:block;width:100%;max-width:none;}.abh-library-viewings-table tr{margin:0 0 .85rem;padding:.75rem .85rem;border:1px solid #e2e8ec;border-radius:12px;background:#fff;}.abh-library-viewings-table tr.abh-viewings-divider{margin:0 0 .5rem;padding:.35rem 0;border:0;background:transparent;border-radius:0;}.abh-library-viewings-table tr.abh-viewings-divider td{padding:.2rem 0;}.abh-library-viewings-table tr.abh-viewings-divider td::before{display:none;}.abh-library-viewings-table td{padding:.2rem 0;border:0;}.abh-library-viewings-table td::before{content:attr(data-label);display:block;font-size:.68rem;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:#7a8b95;margin:0 0 .1rem;}.abh-library-viewings-table .abh-viewing-date,.abh-library-viewings-table .abh-viewing-added,.abh-library-viewings-table .abh-viewing-format,.abh-library-viewings-table .abh-viewing-title{width:auto;max-width:none;white-space:normal;overflow:visible;padding-left:0;padding-right:0;}}';
+		$css .= '@media (max-width:640px){.abh-library-viewings-table thead{display:none;}.abh-library-viewings-table,.abh-library-viewings-table tbody,.abh-library-viewings-table tr,.abh-library-viewings-table td{display:block;width:100%;max-width:none;}.abh-library-viewings-table tr{margin:0 0 .85rem;padding:.75rem .85rem;border:1px solid #e2e8ec;border-radius:12px;background:#fff;}.abh-library-viewings-table tr.abh-viewings-divider{margin:0 0 .5rem;padding:.35rem 0;border:0;background:transparent;border-radius:0;}.abh-library-viewings-table tr.abh-viewings-divider td{padding:.2rem 0;}.abh-library-viewings-table tr.abh-viewings-divider td::before{display:none;}.abh-library-viewings-table td{padding:.2rem 0;border:0;vertical-align:top;}.abh-library-viewings-table td::before{content:attr(data-label);display:block;font-size:.68rem;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:#7a8b95;margin:0 0 .1rem;}.abh-library-viewings-table .abh-viewing-date,.abh-library-viewings-table .abh-viewing-added,.abh-library-viewings-table .abh-viewing-format,.abh-library-viewings-table .abh-viewing-title{width:auto;max-width:none;white-space:normal;overflow:visible;padding-left:0;padding-right:0;}}';
 		$css .= '#sort-dropdown{display:block;box-sizing:border-box!important;width:auto!important;min-width:0;max-width:100%;height:40px;margin:0;padding:0 2.75rem 0 1rem!important;border:1px solid #1f3442!important;border-radius:999px;background:#2A4657!important;background-image:none!important;color:#fff!important;font-size:14px;font-weight:600;line-height:38px;cursor:pointer;appearance:none!important;-webkit-appearance:none!important;-moz-appearance:none!important;}';
 		$css .= '#sort-dropdown::-ms-expand{display:none;}';
 		$css .= '.library-sort{position:relative;display:inline-flex;flex:0 0 auto;align-items:center;max-width:100%;}';
@@ -717,7 +724,7 @@ add_action(
 		$css .= '.library-sort:focus-within{border-radius:999px;box-shadow:0 0 0 3px rgba(42,70,87,.12);}';
 		$css .= '#sort-dropdown:hover,#sort-dropdown:focus{border-color:#2A4657;outline:none;}';
 		$css .= '#sort-dropdown option{background-color:#2A4657;color:#fff;}';
-		wp_register_style( 'abh-library', false, array(), '2.4' );
+		wp_register_style( 'abh-library', false, array(), '3.0' );
 		wp_enqueue_style( 'abh-library' );
 		wp_add_inline_style( 'abh-library', $css );
 	}
