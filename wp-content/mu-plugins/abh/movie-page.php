@@ -482,7 +482,6 @@ function abh_movie_page_body() {
 	$editorial     = function_exists( "abh_movie_editorial_html" ) ? abh_movie_editorial_html() : "";
 	$fb_images     = function_exists( "abh_movie_fb_images_html" ) ? abh_movie_fb_images_html( 0, 4 ) : "";
 	$has_editorial = ( $editorial !== "" );
-	$has_fb        = ( $has_editorial || $fb_images !== "" );
 
 	$fb = "";
 	if ( $has_editorial ) {
@@ -492,12 +491,9 @@ function abh_movie_page_body() {
 		$fb .= $fb_images;
 	}
 
-	$tmdb = "";
+	$about = "";
 	if ( $tagline !== "" ) {
-		$tmdb .= '<p class="movie-page-tagline">' . esc_html( $tagline ) . "</p>";
-	}
-	if ( $over !== "" && ! $has_editorial ) {
-		$tmdb .= '<div class="movie-overview"><p>' . esc_html( $over ) . "</p></div>";
+		$about .= '<p class="movie-page-tagline">' . esc_html( $tagline ) . "</p>";
 	}
 
 	$released = abh_movie_cf( "release_date" );
@@ -509,7 +505,7 @@ function abh_movie_page_body() {
 	}
 	$theatrical = abh_movie_cf( "theatrical_release" );
 	if ( $theatrical !== "" ) {
-		$tts = strtotime( $theatrical );
+		$tts        = strtotime( $theatrical );
 		$theatrical = $tts ? date_i18n( "F j, Y", $tts ) : $theatrical;
 	}
 	$cast_names = abh_movie_cast_names( abh_movie_cf( "cast" ) );
@@ -551,36 +547,52 @@ function abh_movie_page_body() {
 
 	if ( $primary !== "" || $more !== "" ) {
 		if ( $primary !== "" ) {
-			$tmdb .= '<dl class="movie-page-credits">' . $primary . "</dl>";
+			$about .= '<dl class="movie-page-credits">' . $primary . "</dl>";
 		}
 		if ( $more !== "" ) {
-			$tmdb .= '<details class="movie-credits-more"><summary>More Credits</summary>';
-			$tmdb .= '<dl class="movie-page-credits movie-page-credits--more">' . $more . "</dl></details>";
+			$about .= '<details class="movie-credits-more"><summary>More Credits</summary>';
+			$about .= '<dl class="movie-page-credits movie-page-credits--more">' . $more . "</dl></details>";
 		}
 	}
+	if ( $about !== "" ) {
+		$about = '<h2 class="movie-page-about">About the Film</h2>' . $about;
+	}
 
+	$aside = "";
 	if ( function_exists( "abh_justwatch_markup" ) ) {
-		$tmdb .= abh_justwatch_markup( abh_movie_tmdb_id(), $title );
+		$aside .= abh_justwatch_markup( abh_movie_tmdb_id(), $title );
 	}
 	if ( function_exists( "abh_disc_markup" ) ) {
-		$tmdb .= abh_disc_markup( get_the_ID() );
+		$aside .= abh_disc_markup( get_the_ID() );
 	}
 
-	if ( $tmdb !== "" ) {
-		$tmdb = '<h2 class="movie-page-about">About the Film</h2>' . $tmdb;
+	if ( $has_editorial ) {
+		// Synced: editorial left, about + watch/discs right.
+		$tmdb = $about . $aside;
+	} else {
+		// Unsynced: synopsis + about left, watch/discs right.
+		if ( $over !== "" ) {
+			$fb .= '<div class="movie-overview"><p>' . esc_html( $over ) . "</p></div>";
+		}
+		$fb  .= $about;
+		$tmdb = $aside;
 	}
 
-	if ( $has_fb && $tmdb !== "" ) {
+	$has_left  = ( $fb !== "" );
+	$has_right = ( $tmdb !== "" );
+	if ( $has_left && $has_right ) {
 		$html .= '<div class="movie-page-columns">';
 		$html .= '<div class="movie-page-fb">' . $fb . "</div>";
 		$html .= '<div class="movie-page-tmdb">' . $tmdb . "</div>";
 		$html .= "</div>";
-	} elseif ( $has_fb ) {
+	} elseif ( $has_left ) {
 		$html .= '<div class="movie-page-columns movie-page-columns--fb-only">';
 		$html .= '<div class="movie-page-fb">' . $fb . "</div>";
 		$html .= "</div>";
-	} elseif ( $tmdb !== "" ) {
-		$html .= '<div class="movie-page-tmdb movie-page-tmdb--solo">' . $tmdb . "</div>";
+	} elseif ( $has_right ) {
+		$html .= '<div class="movie-page-columns movie-page-columns--tmdb-only">';
+		$html .= '<div class="movie-page-tmdb">' . $tmdb . "</div>";
+		$html .= "</div>";
 	}
 
 	$html .= "</div>";

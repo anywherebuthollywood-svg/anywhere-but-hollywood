@@ -81,14 +81,14 @@ add_action(
 	function () {
 		$css = '
 .abh-movie-search{margin:0;padding:0;width:100%;}
-.abh-movie-search-box{position:relative;display:flex;align-items:center;background:#fff;border:2px solid #F4C15A;border-radius:6px;box-shadow:0 1px 3px rgba(0,0,0,.25);min-height:34px;box-sizing:border-box;}
-.abh-movie-search-box:focus-within{box-shadow:0 0 0 2px rgba(244,193,90,.45),0 1px 3px rgba(0,0,0,.25);}
-.abh-movie-search input[type="search"]{flex:1 1 auto;min-width:0;background:transparent;border:0;border-radius:0;padding:0 86px 0 12px;font-size:14px;line-height:30px;height:30px;width:100%;color:#2A4657;font-weight:600;box-shadow:none;outline:none;margin:0;box-sizing:border-box;}
-.abh-movie-search input[type="search"]::placeholder{color:#6b7c86;font-weight:500;opacity:1;}
-.abh-movie-search-submit{position:absolute;right:3px;top:50%;transform:translateY(-50%);z-index:4;padding:0 12px;font-size:12px;line-height:26px;height:26px;border-radius:4px;margin:0;border:2px solid #B67818;background:linear-gradient(180deg,#F4C15A 0%,#D48B1F 100%);color:#2A4657;font-weight:700;cursor:pointer;}
-.abh-movie-search-submit:hover,.abh-movie-search-submit:focus{filter:brightness(1.05);outline:none;}
-.abh-movie-search-submit:disabled{opacity:.45;cursor:not-allowed;filter:grayscale(.25);}
-.abh-movie-search-results{position:absolute;left:0;right:0;top:calc(100% + 4px);z-index:40;margin:0;padding:6px 0;list-style:none;background:#fff;border:1px solid rgba(0,0,0,.12);border-radius:8px;box-shadow:0 12px 28px rgba(0,0,0,.18);max-height:340px;overflow:auto;}
+.abh-movie-search-box{position:relative;display:flex;align-items:center;background:#fff;border:1px solid #c5d0d6;border-radius:999px!important;box-shadow:none;min-height:40px;height:40px;box-sizing:border-box;overflow:hidden;}
+.abh-movie-search-box:focus-within{border-color:#2A4657;box-shadow:0 0 0 3px rgba(42,70,87,.12);}
+.abh-movie-search input[type="search"]{flex:1 1 auto;min-width:0;background:transparent;border:0;border-radius:0;padding:0 88px 0 14px;font-size:14px;line-height:38px;height:38px;width:100%;color:#2A4657;font-weight:500;box-shadow:none;outline:none;margin:0;box-sizing:border-box;}
+.abh-movie-search input[type="search"]::placeholder{color:#7a8b95;font-weight:500;opacity:1;}
+.abh-movie-search-submit{position:absolute;right:5px;top:50%;transform:translateY(-50%);z-index:4;padding:0 12px!important;font-size:12px!important;line-height:26px!important;height:26px!important;border-radius:999px!important;margin:0!important;border:0!important;background:#2A4657!important;color:#fff!important;font-weight:700!important;cursor:pointer;box-shadow:none!important;}
+.abh-movie-search-submit:hover,.abh-movie-search-submit:focus{background:#1f3442!important;filter:none;outline:none;}
+.abh-movie-search-submit:disabled{opacity:.4;cursor:not-allowed;filter:none;}
+.abh-movie-search-results{position:absolute;left:0;right:0;top:calc(100% + 4px);z-index:40;margin:0;padding:6px 0;list-style:none;background:#fff;border:1px solid rgba(0,0,0,.12);border-radius:12px;box-shadow:0 12px 28px rgba(0,0,0,.18);max-height:340px;overflow:auto;}
 .abh-movie-search-results li button{display:flex;align-items:center;gap:10px;width:100%;padding:8px 12px;border:0;background:transparent;text-align:left;cursor:pointer;color:#2A4657;}
 .abh-movie-search-results li button:hover,.abh-movie-search-results li.is-active button{background:#f6f1e6;}
 .abh-movie-search-results img{width:32px;height:48px;object-fit:cover;border-radius:3px;background:#1f3442;flex:0 0 32px;}
@@ -97,7 +97,7 @@ add_action(
 .abh-movie-search-results .abh-movie-search-year{font-size:12px;color:#6b7c86;}
 .abh-movie-search-empty,.abh-movie-search-status{padding:10px 12px;font-size:13px;color:#6b7c86;}
 ';
-		wp_register_style( 'abh-movie-search', false, array(), '1.0' );
+		wp_register_style( 'abh-movie-search', false, array(), '1.3' );
 		wp_enqueue_style( 'abh-movie-search' );
 		wp_add_inline_style( 'abh-movie-search', $css );
 	}

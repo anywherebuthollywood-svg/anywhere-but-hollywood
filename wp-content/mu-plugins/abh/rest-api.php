@@ -375,6 +375,12 @@ function abh_rest_add_library( $request ) {
 	if ( $request->has_param( 'watched' ) ) {
 		$data['watched'] = rest_sanitize_boolean( $request->get_param( 'watched' ) );
 	}
+	if ( $request->has_param( 'viewings' ) ) {
+		$data['viewings'] = $request->get_param( 'viewings' );
+	}
+	if ( $request->has_param( 'watched_at' ) ) {
+		$data['watched_at'] = $request->get_param( 'watched_at' );
+	}
 	if ( $request->has_param( 'formats' ) ) {
 		$data['formats'] = abh_rest_sanitize_formats( $request->get_param( 'formats' ) );
 	}
@@ -412,6 +418,14 @@ function abh_rest_update_library_entry( $request ) {
 	if ( $request->has_param( 'watched' ) ) {
 		$data['watched'] = rest_sanitize_boolean( $request->get_param( 'watched' ) );
 		$changed         = true;
+	}
+	if ( $request->has_param( 'viewings' ) ) {
+		$data['viewings'] = $request->get_param( 'viewings' );
+		$changed          = true;
+	}
+	if ( $request->has_param( 'watched_at' ) ) {
+		$data['watched_at'] = $request->get_param( 'watched_at' );
+		$changed            = true;
 	}
 	if ( $request->has_param( 'formats' ) ) {
 		$data['formats'] = abh_rest_sanitize_formats( $request->get_param( 'formats' ) );
@@ -559,6 +573,14 @@ add_action(
 							'required' => false,
 							'type'     => 'boolean',
 						),
+						'viewings' => array(
+							'required' => false,
+						),
+						'watched_at' => array(
+							'required'          => false,
+							'type'              => 'string',
+							'sanitize_callback' => 'sanitize_text_field',
+						),
 						'formats' => array(
 							'required' => false,
 						),
@@ -603,6 +625,14 @@ add_action(
 						'watched'  => array(
 							'required' => false,
 							'type'     => 'boolean',
+						),
+						'viewings' => array(
+							'required' => false,
+						),
+						'watched_at' => array(
+							'required'          => false,
+							'type'              => 'string',
+							'sanitize_callback' => 'sanitize_text_field',
 						),
 						'formats'  => array(
 							'required' => false,
