@@ -19,7 +19,7 @@ if ( ! defined( 'ABSPATH' ) ) {
  *   lfov1 / 313  Watched checkbox
  *   vc4fh / 350  Format checkbox
  */
-define( 'ABH_LIBRARY_DB_VERSION', 4 );
+define( 'ABH_LIBRARY_DB_VERSION', 5 );
 
 function abh_library_table() {
 	global $wpdb;
@@ -65,7 +65,7 @@ function abh_library_install_table() {
 		rating tinyint(3) unsigned DEFAULT NULL,
 		notes text,
 		watched tinyint(1) NOT NULL DEFAULT 0,
-		watched_at date DEFAULT NULL,
+		watched_at varchar(10) DEFAULT NULL,
 		formats longtext,
 		created_at datetime NOT NULL,
 		updated_at datetime NOT NULL,
@@ -78,6 +78,7 @@ function abh_library_install_table() {
 	) {$charset};";
 	dbDelta( $sql );
 	abh_library_ensure_watched_at_column();
+	abh_library_ensure_partial_watched_at();
 	abh_library_install_viewings_table();
 	abh_library_migrate_legacy_viewings();
 	update_option( 'abh_library_db_version', ABH_LIBRARY_DB_VERSION, true );
@@ -229,7 +230,7 @@ function abh_library_ensure_watched_at_column() {
 	if ( is_array( $columns ) && in_array( 'watched_at', $columns, true ) ) {
 		return;
 	}
-	$wpdb->query( "ALTER TABLE {$table} ADD COLUMN watched_at date DEFAULT NULL AFTER watched" );
+	$wpdb->query( "ALTER TABLE {$table} ADD COLUMN watched_at varchar(10) DEFAULT NULL AFTER watched" );
 	$indexes = $wpdb->get_results( "SHOW INDEX FROM {$table}", ARRAY_A );
 	$has_key = false;
 	foreach ( (array) $indexes as $index ) {
@@ -243,34 +244,107 @@ function abh_library_ensure_watched_at_column() {
 	}
 }
 
+function abh_library_ensure_partial_watched_at() {
+	global $wpdb;
+	$tables = array();
+	if ( abh_library_table_ready() ) {
+		$tables[] = abh_library_table();
+	}
+	if ( abh_library_viewings_table_ready() ) {
+		$tables[] = abh_library_viewings_table();
+	}
+	foreach ( $tables as $table ) {
+		$col = $wpdb->get_row( $wpdb->prepare( "SHOW COLUMNS FROM {$table} LIKE %s", 'watched_at' ), ARRAY_A );
+		if ( ! $col || empty( $col['Type'] ) ) {
+			continue;
+		}
+		$type = strtolower( (string) $col['Type'] );
+		if ( strpos( $type, 'varchar' ) !== false ) {
+			continue;
+		}
+		$wpdb->query( "ALTER TABLE {$table} MODIFY watched_at varchar(10) DEFAULT NULL" );
+	}
+}
+
+function abh_library_watched_at_max_year() {
+	return (int) wp_date( 'Y' );
+}
+
 function abh_library_sanitize_watched_at( $value ) {
 	if ( $value === null || $value === false ) {
 		return null;
 	}
 	$value = trim( (string) $value );
-	if ( $value === '' ) {
+	if ( $value === '' || $value === '0000-00-00' ) {
 		return null;
+	}
+	$max_year = abh_library_watched_at_max_year();
+	$min_year = 1888;
+	if ( preg_match( '/^(\d{4})$/', $value, $m ) ) {
+		$y = (int) $m[1];
+		if ( $y < $min_year || $y > $max_year ) {
+			return null;
+		}
+		return sprintf( '%04d', $y );
+	}
+	if ( preg_match( '/^(\d{4})-(\d{2})$/', $value, $m ) ) {
+		$y  = (int) $m[1];
+		$mo = (int) $m[2];
+		if ( $y < $min_year || $y > $max_year || $mo < 1 || $mo > 12 ) {
+			return null;
+		}
+		if ( $y === $max_year && $mo > (int) wp_date( 'n' ) ) {
+			return null;
+		}
+		return sprintf( '%04d-%02d', $y, $mo );
 	}
 	if ( preg_match( '/^(\d{4})-(\d{2})-(\d{2})$/', $value, $m ) ) {
-		$y = (int) $m[1];
+		$y  = (int) $m[1];
 		$mo = (int) $m[2];
-		$d = (int) $m[3];
-		if ( checkdate( $mo, $d, $y ) ) {
-			return sprintf( '%04d-%02d-%02d', $y, $mo, $d );
+		$d  = (int) $m[3];
+		if ( $y < $min_year || $y > $max_year || ! checkdate( $mo, $d, $y ) ) {
+			return null;
 		}
-		return null;
+		$stamp = sprintf( '%04d-%02d-%02d', $y, $mo, $d );
+		if ( $stamp > wp_date( 'Y-m-d' ) ) {
+			return null;
+		}
+		return $stamp;
 	}
-	$ts = strtotime( $value );
-	if ( ! $ts ) {
-		return null;
+	return null;
+}
+
+function abh_library_parse_watched_at_parts( $value ) {
+	$date = abh_library_sanitize_watched_at( $value );
+	if ( ! $date ) {
+		return array(
+			'year'  => '',
+			'month' => '',
+			'day'   => '',
+		);
 	}
-	return wp_date( 'Y-m-d', $ts );
+	$bits = explode( '-', $date );
+	return array(
+		'year'  => isset( $bits[0] ) ? $bits[0] : '',
+		'month' => isset( $bits[1] ) ? $bits[1] : '',
+		'day'   => isset( $bits[2] ) ? $bits[2] : '',
+	);
 }
 
 function abh_library_format_watched_at( $value, $compact = false ) {
 	$date = abh_library_sanitize_watched_at( $value );
 	if ( ! $date ) {
 		return '';
+	}
+	if ( preg_match( '/^\d{4}$/', $date ) ) {
+		return $date;
+	}
+	if ( preg_match( '/^(\d{4})-(\d{2})$/', $date, $m ) ) {
+		$ts = strtotime( $date . '-01 12:00:00' );
+		if ( ! $ts ) {
+			return $date;
+		}
+		return date_i18n( $compact ? 'M Y' : 'F Y', $ts );
 	}
 	$ts = strtotime( $date . ' 12:00:00' );
 	if ( ! $ts ) {
@@ -306,7 +380,7 @@ function abh_library_install_viewings_table() {
 	$sql     = "CREATE TABLE {$table} (
 		id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
 		library_id bigint(20) unsigned NOT NULL,
-		watched_at date DEFAULT NULL,
+		watched_at varchar(10) DEFAULT NULL,
 		format varchar(80) NOT NULL DEFAULT '',
 		note varchar(160) NOT NULL DEFAULT '',
 		sort_order smallint(5) unsigned NOT NULL DEFAULT 0,
@@ -316,6 +390,7 @@ function abh_library_install_viewings_table() {
 		KEY watched_at (watched_at)
 	) {$charset};";
 	dbDelta( $sql );
+	abh_library_ensure_partial_watched_at();
 	return abh_library_viewings_table_ready();
 }
 
@@ -366,13 +441,25 @@ function abh_library_normalize_viewings( $value ) {
 		if ( ! is_array( $item ) ) {
 			continue;
 		}
-		$date   = abh_library_sanitize_watched_at( isset( $item['watched_at'] ) ? $item['watched_at'] : ( isset( $item['date'] ) ? $item['date'] : null ) );
+		$date = null;
+		if ( isset( $item['watched_at'] ) || isset( $item['date'] ) ) {
+			$date = abh_library_sanitize_watched_at( isset( $item['watched_at'] ) ? $item['watched_at'] : $item['date'] );
+		} elseif ( isset( $item['year'] ) && (string) $item['year'] !== '' ) {
+			$composed = (string) $item['year'];
+			if ( ! empty( $item['month'] ) ) {
+				$composed .= '-' . sprintf( '%02d', (int) $item['month'] );
+				if ( ! empty( $item['day'] ) ) {
+					$composed .= '-' . sprintf( '%02d', (int) $item['day'] );
+				}
+			}
+			$date = abh_library_sanitize_watched_at( $composed );
+		}
 		$format = abh_library_sanitize_viewing_format(
 			isset( $item['format'] ) ? $item['format'] : '',
 			isset( $item['format_other'] ) ? $item['format_other'] : ''
 		);
 		$note = abh_library_sanitize_viewing_note( isset( $item['note'] ) ? $item['note'] : ( isset( $item['notes'] ) ? $item['notes'] : '' ) );
-		if ( $date === null && $format === '' ) {
+		if ( $date === null && $format === '' && $note === '' ) {
 			continue;
 		}
 		$out[] = array(
@@ -462,7 +549,7 @@ function abh_library_replace_viewings( $library_id, $viewings ) {
 			abh_library_viewings_table(),
 			array(
 				'library_id' => $library_id,
-				'watched_at' => $viewing['watched_at'],
+				'watched_at' => ! empty( $viewing['watched_at'] ) ? $viewing['watched_at'] : null,
 				'format'     => $viewing['format'],
 				'note'       => isset( $viewing['note'] ) ? $viewing['note'] : '',
 				'sort_order' => (int) $i,
@@ -1002,22 +1089,37 @@ function abh_library_viewings_query( $args = array() ) {
 		)
 	);
 	$user_id = (int) $args['user_id'];
-	if ( $user_id < 1 || ! abh_library_table_ready() || ! abh_library_viewings_table_ready() ) {
+	if ( $user_id < 1 || ! abh_library_table_ready() ) {
 		return array(
-			'items' => array(),
-			'total' => 0,
-			'pages' => 0,
-			'page'  => 1,
+			'items'       => array(),
+			'total'       => 0,
+			'dated_total' => 0,
+			'pages'       => 0,
+			'page'        => 1,
+		);
+	}
+	if ( ! abh_library_viewings_table_ready() ) {
+		abh_library_install_viewings_table();
+	}
+	if ( ! abh_library_viewings_table_ready() ) {
+		return array(
+			'items'       => array(),
+			'total'       => 0,
+			'dated_total' => 0,
+			'pages'       => 0,
+			'page'        => 1,
 		);
 	}
 	$args['page']     = max( 1, (int) $args['page'] );
 	$args['per_page'] = max( 1, min( 100, (int) $args['per_page'] ) );
 	$vtable           = abh_library_viewings_table();
 	$ltable           = abh_library_table();
-	$join             = " FROM {$vtable} v INNER JOIN {$ltable} l ON l.id = v.library_id";
-	$where            = array( 'l.user_id = %d' );
+	// One row per viewing, plus one row for each watched film with no viewing yet.
+	$join             = " FROM {$ltable} l LEFT JOIN {$vtable} v ON v.library_id = l.id";
+	$where            = array( 'l.user_id = %d', 'l.watched = 1' );
 	$vals             = array( $user_id );
 	$q                = trim( (string) $args['q'] );
+	$q                = str_replace( array( '%', '_' ), '', $q );
 	if ( $q !== '' ) {
 		$join   .= " LEFT JOIN {$wpdb->posts} p ON p.ID = l.movie_post_id";
 		$join   .= " LEFT JOIN {$wpdb->postmeta} mt ON mt.post_id = l.movie_post_id AND mt.meta_key = 'cf_movie_name'";
@@ -1029,65 +1131,82 @@ function abh_library_viewings_query( $args = array() ) {
 		$vals[]  = $like;
 		$vals[]  = $like;
 	}
-	$sql_where = ' WHERE ' . implode( ' AND ', $where );
-	$total     = (int) $wpdb->get_var( $wpdb->prepare( 'SELECT COUNT(v.id)' . $join . $sql_where, $vals ) );
+	$sql_where   = ' WHERE ' . implode( ' AND ', $where );
+	$undated_sql = '(v.watched_at IS NULL OR v.watched_at = \'\' OR v.watched_at = \'0000-00-00\')';
+	$total       = (int) $wpdb->get_var( $wpdb->prepare( 'SELECT COUNT(*)' . $join . $sql_where, $vals ) );
+	$dated_total = (int) $wpdb->get_var(
+		$wpdb->prepare(
+			'SELECT COUNT(*)' . $join . $sql_where . ' AND v.id IS NOT NULL AND NOT ' . $undated_sql,
+			$vals
+		)
+	);
 	if ( ! empty( $args['count_only'] ) ) {
 		return array(
-			'items' => array(),
-			'total' => $total,
-			'pages' => $total ? (int) ceil( $total / $args['per_page'] ) : 0,
-			'page'  => $args['page'],
+			'items'       => array(),
+			'total'       => $total,
+			'dated_total' => $dated_total,
+			'pages'       => $total ? (int) ceil( $total / $args['per_page'] ) : 0,
+			'page'        => $args['page'],
 		);
 	}
-	$sort  = (string) $args['sort'];
-	$order = 'v.watched_at DESC, v.id DESC';
+	$sort     = (string) $args['sort'];
+	$undated  = "CASE WHEN v.id IS NULL OR {$undated_sql} THEN 1 ELSE 0 END ASC";
+	$order    = $undated . ', v.watched_at DESC, l.created_at DESC, COALESCE(v.id, 0) DESC';
 	if ( $sort === 'date-up' ) {
-		$order = 'v.watched_at ASC, v.id ASC';
+		$order = $undated . ', v.watched_at ASC, l.created_at ASC, COALESCE(v.id, 0) ASC';
 	} elseif ( $sort === 'added-down' ) {
-		$order = 'l.created_at DESC, v.id DESC';
+		$order = $undated . ', l.created_at DESC, v.watched_at DESC, COALESCE(v.id, 0) DESC';
 	} elseif ( $sort === 'added-up' ) {
-		$order = 'l.created_at ASC, v.id ASC';
+		$order = $undated . ', l.created_at ASC, v.watched_at ASC, COALESCE(v.id, 0) ASC';
 	} elseif ( $sort === 'alpha-a-z' || $sort === 'alpha-z-a' ) {
 		$join .= " LEFT JOIN {$wpdb->postmeta} st ON st.post_id = l.movie_post_id AND st.meta_key = 'cf_movie_name'";
 		$order = $sort === 'alpha-z-a'
-			? 'st.meta_value DESC, v.watched_at DESC, v.id DESC'
-			: 'st.meta_value ASC, v.watched_at DESC, v.id DESC';
+			? $undated . ', st.meta_value DESC, v.watched_at DESC, COALESCE(v.id, 0) DESC'
+			: $undated . ', st.meta_value ASC, v.watched_at DESC, COALESCE(v.id, 0) DESC';
 	} elseif ( $sort === 'note-a-z' || $sort === 'note-z-a' ) {
 		$order = $sort === 'note-z-a'
-			? 'v.note DESC, v.watched_at DESC, v.id DESC'
-			: 'v.note ASC, v.watched_at DESC, v.id DESC';
+			? $undated . ', v.note DESC, l.created_at DESC, COALESCE(v.id, 0) DESC'
+			: $undated . ', v.note ASC, l.created_at DESC, COALESCE(v.id, 0) DESC';
 	}
 	$offset = ( $args['page'] - 1 ) * $args['per_page'];
 	$rows   = $wpdb->get_results(
 		$wpdb->prepare(
-			'SELECT v.id AS viewing_id, v.watched_at, v.format, v.note, v.library_id, l.tmdb_id, l.movie_post_id, l.created_at' . $join . $sql_where . ' ORDER BY ' . $order . ' LIMIT %d OFFSET %d',
+			'SELECT v.id AS viewing_id, v.watched_at, v.format, v.note, l.id AS library_id, l.tmdb_id, l.movie_post_id, l.created_at' . $join . $sql_where . ' ORDER BY ' . $order . ' LIMIT %d OFFSET %d',
 			array_merge( $vals, array( $args['per_page'], $offset ) )
 		),
 		ARRAY_A
 	);
 	$items = array();
 	foreach ( (array) $rows as $row ) {
+		$watched_at = function_exists( 'abh_library_sanitize_watched_at' )
+			? abh_library_sanitize_watched_at( isset( $row['watched_at'] ) ? $row['watched_at'] : null )
+			: null;
+		$has_date   = ( $watched_at !== null && $watched_at !== '' );
+		// Divider once, immediately before the first undated row in the full result set.
+		$divider    = ( ! $has_date && $dated_total > 0 && ( $offset + count( $items ) ) === $dated_total );
 		$display = abh_library_movie_display( $row['tmdb_id'], (int) $row['movie_post_id'] );
 		$items[] = array(
-			'viewing_id' => (int) $row['viewing_id'],
-			'library_id' => (int) $row['library_id'],
-			'watched_at' => (string) $row['watched_at'],
-			'created_at' => isset( $row['created_at'] ) ? (string) $row['created_at'] : '',
-			'format'     => (string) $row['format'],
-			'note'       => function_exists( 'abh_library_sanitize_viewing_note' )
+			'viewing_id'     => ! empty( $row['viewing_id'] ) ? (int) $row['viewing_id'] : 0,
+			'library_id'     => (int) $row['library_id'],
+			'watched_at'     => $has_date ? (string) $watched_at : '',
+			'created_at'     => isset( $row['created_at'] ) ? (string) $row['created_at'] : '',
+			'format'         => isset( $row['format'] ) ? (string) $row['format'] : '',
+			'note'           => function_exists( 'abh_library_sanitize_viewing_note' )
 				? abh_library_sanitize_viewing_note( isset( $row['note'] ) ? $row['note'] : '' )
 				: trim( (string) ( isset( $row['note'] ) ? $row['note'] : '' ) ),
-			'tmdb_id'    => (string) $row['tmdb_id'],
-			'title'      => isset( $display['title'] ) ? (string) $display['title'] : '',
-			'year'       => isset( $display['year'] ) ? (string) $display['year'] : '',
-			'permalink'  => isset( $display['permalink'] ) ? (string) $display['permalink'] : '',
+			'tmdb_id'        => (string) $row['tmdb_id'],
+			'title'          => isset( $display['title'] ) ? (string) $display['title'] : '',
+			'year'           => isset( $display['year'] ) ? (string) $display['year'] : '',
+			'permalink'      => isset( $display['permalink'] ) ? (string) $display['permalink'] : '',
+			'divider_before' => $divider,
 		);
 	}
 	return array(
-		'items' => $items,
-		'total' => $total,
-		'pages' => $total ? (int) ceil( $total / $args['per_page'] ) : 0,
-		'page'  => $args['page'],
+		'items'       => $items,
+		'total'       => $total,
+		'dated_total' => $dated_total,
+		'pages'       => $total ? (int) ceil( $total / $args['per_page'] ) : 0,
+		'page'        => $args['page'],
 	);
 }
 

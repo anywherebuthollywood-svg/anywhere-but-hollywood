@@ -154,7 +154,7 @@ document.addEventListener("DOMContentLoaded", function () {
     if (submit) {
       var heading = modal.querySelector(".modal-title");
       heading = heading ? heading.textContent.replace(/\s+/g, " ").trim() : "";
-      submit.textContent = heading === "Edit Journal" ? "Save" : "Add to Library";
+      submit.textContent = heading === "Edit Log" ? "Save" : "Add to Library";
     }
   }
   var title = document.querySelector(".saved-movie-details h1.movie-title");

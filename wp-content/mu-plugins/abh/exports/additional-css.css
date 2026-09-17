@@ -3322,7 +3322,7 @@ p.form-submit {
 
 .abh-library-viewing {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 28px;
+  grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr) 28px;
   grid-template-areas:
     "date-label format-label remove"
     "date-input format-input remove"
@@ -3380,6 +3380,38 @@ p.form-submit {
 
 .abh-library-viewing-date-input {
   grid-area: date-input;
+  display: flex !important;
+  gap: 6px;
+  align-items: stretch;
+  min-width: 0;
+  width: 100% !important;
+  min-height: 0;
+  margin: 0 !important;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+.abh-library-viewing-date-input select {
+  flex: 1 1 0;
+  min-width: 0;
+  width: auto !important;
+  min-height: 38px;
+  margin: 0 !important;
+  padding: 6px 4px;
+  border: 1px solid #d7e0e6;
+  border-radius: 8px;
+  font-size: 0.82rem;
+  font-weight: 500;
+  color: #2A4657;
+  background: #fff;
+}
+
+.abh-library-viewing-date-input select:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+  background: #f3f6f8;
 }
 
 .abh-library-viewing-format-input {
@@ -3390,7 +3422,6 @@ p.form-submit {
   grid-area: note-input;
 }
 
-.abh-library-viewing-date-input,
 .abh-library-viewing-format-input,
 .abh-library-viewing-note-input,
 .abh-library-viewing .abh-library-other-input {
@@ -3411,7 +3442,7 @@ p.form-submit {
   box-shadow: none;
 }
 
-.abh-library-viewing-date-input:focus,
+.abh-library-viewing-date-input select:focus,
 .abh-library-viewing-format-input:focus,
 .abh-library-viewing-note-input:focus,
 .abh-library-viewing .abh-library-other-input:focus {
@@ -3477,6 +3508,13 @@ p.form-submit {
   text-decoration: underline;
 }
 
+.abh-library-viewing-add:disabled,
+.abh-library-viewing-add[aria-disabled="true"] {
+  opacity: 0.4;
+  cursor: not-allowed;
+  text-decoration: none;
+}
+
 .abh-library-viewing-add::before {
   content: "+";
   display: inline-block;
@@ -3490,7 +3528,7 @@ p.form-submit {
 
 .journal-viewings strong {
   display: block;
-  margin-bottom: 6px;
+  margin-bottom: 8px;
   font-size: 0.75rem;
   font-weight: 700;
   text-transform: uppercase;
@@ -3499,17 +3537,40 @@ p.form-submit {
 }
 
 .journal-viewings-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
-.journal-viewings-list li {
-  margin: 0 0 0.35rem;
-  padding: 0;
+.journal-viewings-list li,
+.journal-viewing {
+  margin: 0;
+  padding: 0.55rem 0.75rem;
+  border: 1px solid #e2e8ec;
+  border-radius: 10px;
+  background: #f7fafb;
   color: #2A4657;
   font-size: 0.95rem;
+  line-height: 1.35;
+}
+
+.journal-viewing-meta {
   font-weight: 600;
+  color: #2A4657;
+}
+
+.journal-viewing-note {
+  margin: 0.15rem 0 0;
+  font-weight: 500;
+  color: #5c6f7c;
+  font-size: 0.92rem;
+}
+
+.journal-viewing-meta + .journal-viewing-note {
+  margin-top: 0.25rem;
 }
 
 @media (max-width: 560px) {
@@ -3517,7 +3578,7 @@ p.form-submit {
     grid-template-columns: 1fr 28px;
     grid-template-areas:
       "date-label remove"
-      "date-input remove"
+      "date-input date-input"
       "format-label format-label"
       "format-input format-input"
       "other other"
@@ -3850,6 +3911,27 @@ p.form-submit {
   background: #f7fafb;
 }
 
+.abh-library-viewings-table tr.abh-viewings-divider,
+.abh-library-viewings-table tr.abh-viewings-divider:hover {
+  background: transparent;
+}
+
+.abh-library-viewings-table tr.abh-viewings-divider td {
+  padding: 1.1rem 0.5rem 0.45rem;
+  border-bottom: 0;
+  color: #7a8b95;
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.abh-library-viewings-table tr.abh-viewings-divider span {
+  display: inline-block;
+  padding: 0.15rem 0;
+  border-bottom: 1px solid #d7e0e6;
+}
+
 .abh-library-viewings-table .abh-viewing-date,
 .abh-library-viewings-table .abh-viewing-added {
   width: 6.4rem;
@@ -3923,6 +4005,22 @@ p.form-submit {
     border: 1px solid #e2e8ec;
     border-radius: 12px;
     background: #fff;
+  }
+
+  .abh-library-viewings-table tr.abh-viewings-divider {
+    margin: 0 0 0.5rem;
+    padding: 0.35rem 0;
+    border: 0;
+    background: transparent;
+    border-radius: 0;
+  }
+
+  .abh-library-viewings-table tr.abh-viewings-divider td {
+    padding: 0.2rem 0;
+  }
+
+  .abh-library-viewings-table tr.abh-viewings-divider td::before {
+    display: none;
   }
 
   .abh-library-viewings-table td {
