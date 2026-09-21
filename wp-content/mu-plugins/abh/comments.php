@@ -225,6 +225,64 @@ function abh_movie_avatar_data_uri( $seed, $size = 96 ) {
 	return 'data:image/svg+xml;charset=utf-8,' . rawurlencode( $svg );
 }
 
+function abh_avatar_url_is_generic( $url ) {
+	$url = (string) $url;
+	if ( $url === '' ) {
+		return true;
+	}
+	if ( strpos( $url, 'data:image/' ) === 0 ) {
+		return false;
+	}
+	return (bool) preg_match( '/gravatar\.com\/avatar\/.*[?&]d=(mm|mp|mystery|blank)(?:&|$)/i', $url );
+}
+
+function abh_avatar_user_id_from( $id_or_email ) {
+	if ( is_numeric( $id_or_email ) ) {
+		return (int) $id_or_email;
+	}
+	if ( $id_or_email instanceof WP_User ) {
+		return (int) $id_or_email->ID;
+	}
+	if ( $id_or_email instanceof WP_Comment ) {
+		return (int) $id_or_email->user_id;
+	}
+	if ( is_object( $id_or_email ) && isset( $id_or_email->user_id ) ) {
+		return (int) $id_or_email->user_id;
+	}
+	if ( is_string( $id_or_email ) && strpos( $id_or_email, '@' ) !== false ) {
+		$user = get_user_by( 'email', $id_or_email );
+		return $user ? (int) $user->ID : 0;
+	}
+	return 0;
+}
+
+function abh_avatar_request_matches_comment( $id_or_email, $comment ) {
+	if ( ! ( $comment instanceof WP_Comment ) ) {
+		return false;
+	}
+	if ( $id_or_email instanceof WP_Comment ) {
+		return (int) $id_or_email->comment_ID === (int) $comment->comment_ID;
+	}
+	if ( is_object( $id_or_email ) && isset( $id_or_email->comment_ID ) ) {
+		return (int) $id_or_email->comment_ID === (int) $comment->comment_ID;
+	}
+	if ( is_string( $id_or_email ) && strpos( $id_or_email, '@' ) !== false ) {
+		return (string) $comment->comment_author_email === (string) $id_or_email;
+	}
+	return false;
+}
+
+function abh_logged_in_avatar_html( $size = 36 ) {
+	$user_id = get_current_user_id();
+	if ( $user_id < 1 ) {
+		return '';
+	}
+	$user = get_userdata( $user_id );
+	$alt  = $user ? (string) $user->display_name : '';
+	$html = get_avatar( $user_id, max( 24, min( 128, (int) $size ) ), '', $alt );
+	return is_string( $html ) ? $html : '';
+}
+
 function abh_comment_from_avatar_id( $id_or_email ) {
 	if ( $id_or_email instanceof WP_Comment ) {
 		return $id_or_email;
@@ -299,20 +357,22 @@ add_filter(
 		$comment = abh_comment_from_avatar_id( $id_or_email );
 		if ( ! $comment && isset( $GLOBALS['comment'] ) && $GLOBALS['comment'] instanceof WP_Comment ) {
 			$maybe = $GLOBALS['comment'];
-			if ( abh_comment_is_facebook( $maybe ) && (int) $maybe->user_id === 0 ) {
+			if ( abh_comment_is_facebook( $maybe ) && (int) $maybe->user_id === 0 && abh_avatar_request_matches_comment( $id_or_email, $maybe ) ) {
 				$comment = $maybe;
 			}
 		}
-		if ( ! $comment || ! abh_comment_is_facebook( $comment ) ) {
+		$size = isset( $args['size'] ) ? (int) $args['size'] : 96;
+		if ( $comment && abh_comment_is_facebook( $comment ) && (int) $comment->user_id === 0 ) {
+			$args['url']          = abh_movie_avatar_data_uri( abh_comment_avatar_seed( $comment ), $size );
+			$args['found_avatar'] = true;
 			return $args;
 		}
-		if ( (int) $comment->user_id > 0 ) {
-			return $args;
+		$user_id = abh_avatar_user_id_from( $id_or_email );
+		$url     = isset( $args['url'] ) ? (string) $args['url'] : '';
+		if ( $user_id > 0 && abh_avatar_url_is_generic( $url ) ) {
+			$args['url']          = abh_movie_avatar_data_uri( 'user:' . $user_id, $size );
+			$args['found_avatar'] = true;
 		}
-		$seed                 = abh_comment_avatar_seed( $comment );
-		$size                 = isset( $args['size'] ) ? (int) $args['size'] : 96;
-		$args['url']          = abh_movie_avatar_data_uri( $seed, $size );
-		$args['found_avatar'] = true;
 		return $args;
 	},
 	20,
@@ -628,6 +688,107 @@ function abh_mention_notify_users( $comment_id, $approved = 1 ) {
 }
 
 add_action( 'comment_post', 'abh_mention_notify_users', 20, 2 );
+
+add_filter(
+	'comments_template',
+	function ( $template ) {
+		if ( ! is_singular( 'movie' ) ) {
+			return $template;
+		}
+		$custom = __DIR__ . '/templates/comments.php';
+		return file_exists( $custom ) ? $custom : $template;
+	},
+	99
+);
+
+add_action(
+	'wp_enqueue_scripts',
+	function () {
+		if ( ! is_singular( 'movie' ) || ! comments_open() ) {
+			return;
+		}
+		$css  = '.abh-comment-jump-wrap{float:none!important;clear:both;display:block;width:100%;box-sizing:border-box;position:sticky;top:0;z-index:6;margin:0 0 .85rem;padding:8px 0 10px;background:#fff}';
+		$css .= 'body.admin-bar .abh-comment-jump-wrap{top:32px}';
+		$css .= '@media (max-width:782px){body.admin-bar .abh-comment-jump-wrap{top:46px}}';
+		$css .= '.abh-comment-jump{display:flex;align-items:center;gap:10px;position:relative;width:100%;box-sizing:border-box;padding:8px 14px;border:1px solid #d5dee3;border-radius:999px;background:#f7f9fa;color:#5c6f7c!important;text-decoration:none!important;font-weight:600;font-size:.95rem;line-height:1.3;box-shadow:0 4px 14px rgba(42,70,87,.06)}';
+		$css .= '.abh-comment-jump:hover,.abh-comment-jump:focus{border-color:#a5874c;color:#2A4657!important;background:#fff}';
+		$css .= '.abh-comment-jump:focus-visible{outline:2px solid #a5874c;outline-offset:2px}';
+		$css .= '.abh-comment-jump-avatar{position:relative;flex:0 0 32px;width:32px;height:32px;overflow:hidden;border-radius:50%}';
+		$css .= 'body.single-movie .comments-area .abh-comment-jump img.avatar,.abh-comment-jump img.avatar{position:static!important;left:auto!important;top:auto!important;float:none!important;display:block!important;width:32px!important;height:32px!important;margin:0!important;border-radius:50%}';
+		$css .= '.abh-comment-jump-icon{display:flex;align-items:center;justify-content:center;width:32px;height:32px;border-radius:50%;background:#2A4657;color:#e8c27a;font-size:1.25rem;line-height:1;flex:0 0 32px}';
+		$css .= '.abh-comment-jump-text{position:relative;z-index:1;min-width:0;color:inherit}';
+		$css .= 'body.single-movie #respond{scroll-margin-top:88px}';
+		wp_register_style( 'abh-comment-jump', false, array(), '1.1' );
+		wp_enqueue_style( 'abh-comment-jump' );
+		wp_add_inline_style( 'abh-comment-jump', $css );
+
+		$js = <<<'JS'
+(function () {
+  function formEl() {
+    return document.getElementById("respond") || document.getElementById("commentform");
+  }
+
+  function focusComposer() {
+    var ta = document.getElementById("comment");
+    if (ta && typeof ta.focus === "function") {
+      try { ta.focus({ preventScroll: true }); } catch (e) { ta.focus(); }
+      return;
+    }
+    var login = document.querySelector(".abh-comment-login a, .abh-comment-login button, .abh-comment-login .nsl-button");
+    if (login && typeof login.focus === "function") {
+      try { login.focus({ preventScroll: true }); } catch (e) { login.focus(); }
+    }
+  }
+
+  function jumpToForm() {
+    var form = formEl();
+    if (!form) return;
+    var reduce = false;
+    try {
+      reduce = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    } catch (e) {}
+    if (typeof form.scrollIntoView === "function") {
+      form.scrollIntoView({ behavior: reduce ? "auto" : "smooth", block: "center" });
+    }
+    window.setTimeout(focusComposer, reduce ? 0 : 280);
+  }
+
+  function watchForm(wrap) {
+    var form = formEl();
+    if (!form || !("IntersectionObserver" in window)) return;
+    var io = new IntersectionObserver(function (entries) {
+      entries.forEach(function (entry) {
+        wrap.hidden = entry.isIntersecting;
+      });
+    }, { threshold: 0.35, rootMargin: "0px 0px -12% 0px" });
+    io.observe(form);
+  }
+
+  function init() {
+    var wrap = document.querySelector("#comments .abh-comment-jump-wrap");
+    if (!wrap) return;
+    watchForm(wrap);
+    wrap.addEventListener("click", function (e) {
+      var a = e.target.closest("a.abh-comment-jump");
+      if (!a) return;
+      e.preventDefault();
+      jumpToForm();
+    });
+  }
+
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", init);
+  } else {
+    init();
+  }
+})();
+JS;
+		wp_register_script( 'abh-comment-jump', false, array(), '1.0', true );
+		wp_enqueue_script( 'abh-comment-jump' );
+		wp_add_inline_script( 'abh-comment-jump', $js );
+	},
+	41
+);
 
 add_action(
 	'wp_enqueue_scripts',

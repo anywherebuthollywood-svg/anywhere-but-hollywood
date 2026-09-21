@@ -660,6 +660,9 @@ function abh_merge_movie_into( $from_id, $into_id ) {
 			update_post_meta( $into_id, $key, $val );
 		}
 	}
+	if ( function_exists( 'abh_edition_merge_rejected' ) ) {
+		abh_edition_merge_rejected( $from_id, $into_id );
+	}
 	$kids = get_children(
 		array(
 			'post_parent' => $from_id,

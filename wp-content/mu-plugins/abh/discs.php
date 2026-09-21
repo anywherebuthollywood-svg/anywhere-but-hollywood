@@ -408,6 +408,140 @@ function abh_edition_identity_from_post( $disc_id ) {
 	return abh_edition_identity( abh_edition_fields_from_post( $disc_id ) );
 }
 
+function abh_edition_reject_key( $fields ) {
+	$ident = abh_edition_identity( $fields );
+	return $ident["format"] . "\n" . $ident["year"] . "\n" . $ident["country"] . "\n" . $ident["label"] . "\n" . $ident["upc"];
+}
+
+function abh_edition_matches( $have_fields, $want_fields ) {
+	$have_fields = abh_disc_sanitize_fields( $have_fields );
+	$want_fields = abh_disc_sanitize_fields( $want_fields );
+	$have        = abh_edition_identity( $have_fields );
+	$want        = abh_edition_identity( $want_fields );
+	if ( $want["upc"] !== "" && $have["upc"] !== "" && $want["upc"] === $have["upc"] ) {
+		return true;
+	}
+	return abh_edition_same_family( $have_fields, $want_fields );
+}
+
+function abh_edition_rejected_list( $movie_id ) {
+	$movie_id = (int) $movie_id;
+	if ( $movie_id < 1 ) {
+		return array();
+	}
+	$raw = get_post_meta( $movie_id, "abh_edition_rejected", true );
+	if ( ! is_array( $raw ) ) {
+		return array();
+	}
+	$out = array();
+	foreach ( $raw as $row ) {
+		if ( ! is_array( $row ) ) {
+			continue;
+		}
+		$fields = abh_disc_sanitize_fields( $row );
+		if ( $fields["format"] === "" ) {
+			continue;
+		}
+		$out[] = $fields;
+	}
+	return $out;
+}
+
+function abh_edition_rejected_save( $movie_id, $rows ) {
+	$movie_id = (int) $movie_id;
+	if ( $movie_id < 1 ) {
+		return;
+	}
+	$uniq = array();
+	foreach ( (array) $rows as $fields ) {
+		$fields = abh_disc_sanitize_fields( $fields );
+		if ( $fields["format"] === "" ) {
+			continue;
+		}
+		$uniq[ abh_edition_reject_key( $fields ) ] = $fields;
+	}
+	if ( $uniq ) {
+		update_post_meta( $movie_id, "abh_edition_rejected", array_values( $uniq ) );
+		return;
+	}
+	delete_post_meta( $movie_id, "abh_edition_rejected" );
+}
+
+function abh_edition_is_rejected( $movie_id, $fields ) {
+	$fields = abh_disc_sanitize_fields( $fields );
+	if ( $fields["format"] === "" ) {
+		return false;
+	}
+	foreach ( abh_edition_rejected_list( $movie_id ) as $have_fields ) {
+		if ( abh_edition_matches( $have_fields, $fields ) ) {
+			return true;
+		}
+	}
+	return false;
+}
+
+function abh_edition_reject( $movie_id, $fields ) {
+	$movie_id = (int) $movie_id;
+	$fields   = abh_disc_sanitize_fields( $fields );
+	if ( $movie_id < 1 || $fields["format"] === "" ) {
+		return false;
+	}
+	$rows   = abh_edition_rejected_list( $movie_id );
+	$rows[] = $fields;
+	abh_edition_rejected_save( $movie_id, $rows );
+	return true;
+}
+
+function abh_edition_clear_rejected( $movie_id, $fields ) {
+	$movie_id = (int) $movie_id;
+	$fields   = abh_disc_sanitize_fields( $fields );
+	if ( $movie_id < 1 || $fields["format"] === "" ) {
+		return;
+	}
+	$keep = array();
+	foreach ( abh_edition_rejected_list( $movie_id ) as $have_fields ) {
+		if ( abh_edition_matches( $have_fields, $fields ) ) {
+			continue;
+		}
+		$keep[] = $have_fields;
+	}
+	abh_edition_rejected_save( $movie_id, $keep );
+}
+
+function abh_edition_merge_rejected( $from_id, $into_id ) {
+	abh_edition_rejected_save(
+		$into_id,
+		array_merge(
+			abh_edition_rejected_list( $into_id ),
+			abh_edition_rejected_list( $from_id )
+		)
+	);
+}
+
+function abh_edition_trashed_match( $movie_id, $fields ) {
+	$movie_id = (int) $movie_id;
+	$fields   = abh_disc_sanitize_fields( $fields );
+	if ( $movie_id < 1 || $fields["format"] === "" ) {
+		return 0;
+	}
+	$trashed = get_posts(
+		array(
+			"post_type"      => "abh_disc",
+			"post_parent"    => $movie_id,
+			"post_status"    => "trash",
+			"posts_per_page" => -1,
+			"no_found_rows"  => true,
+		)
+	);
+	foreach ( $trashed as $post ) {
+		$have_fields = abh_edition_fields_from_post( $post->ID );
+		if ( abh_edition_matches( $have_fields, $fields ) ) {
+			return (int) $post->ID;
+		}
+	}
+	return 0;
+}
+
 function abh_edition_country_is_generic( $country ) {
 	$country = abh_disc_match_country( $country );
 	if ( $country === "" ) {
@@ -629,6 +763,14 @@ function abh_add_edition( $movie_id, $fields, $args = array() ) {
 	if ( $fields["format"] === "" ) {
 		return 0;
 	}
+	$author = isset( $args["author"] ) ? (int) $args["author"] : get_current_user_id();
+	$source = isset( $args["source"] ) ? sanitize_key( $args["source"] ) : "member";
+	if ( $source === "" ) {
+		$source = "member";
+	}
+	if ( $source !== "member" && abh_edition_is_rejected( $movie_id, $fields ) ) {
+		return 0;
+	}
 	$want_ident = abh_edition_identity( $fields );
 	$cover_id   = 0;
 	$sparse_ids = array();
@@ -667,10 +809,19 @@ function abh_add_edition( $movie_id, $fields, $args = array() ) {
 			wp_trash_post( (int) $drop );
 		}
 		abh_collapse_edition_duplicates( $movie_id );
+		if ( $source === "member" ) {
+			abh_edition_clear_rejected( $movie_id, $fields );
+		}
 		return $keep;
 	}
-	$author  = isset( $args["author"] ) ? (int) $args["author"] : get_current_user_id();
-	$source  = isset( $args["source"] ) ? sanitize_key( $args["source"] ) : "member";
+	if ( $source !== "member" ) {
+		$trashed_id = abh_edition_trashed_match( $movie_id, $fields );
+		if ( $trashed_id ) {
+			abh_edition_reject( $movie_id, abh_edition_fields_from_post( $trashed_id ) );
+			abh_edition_reject( $movie_id, $fields );
+			return 0;
+		}
+	}
 	$disc_id = wp_insert_post(
 		array(
 			"post_type"              => "abh_disc",
@@ -688,6 +839,9 @@ function abh_add_edition( $movie_id, $fields, $args = array() ) {
 	}
 	abh_disc_write_fields( $disc_id, $fields );
 	update_post_meta( $disc_id, "abh_disc_source", $source !== "" ? $source : "member" );
+	if ( $source === "member" ) {
+		abh_edition_clear_rejected( $movie_id, $fields );
+	}
 	return (int) $disc_id;
 }
 
@@ -1036,6 +1190,7 @@ add_action(
 			if ( ! isset( $_POST["abh_disc_nonce"] ) || ! wp_verify_nonce( wp_unslash( $_POST["abh_disc_nonce"] ), "abh_remove_disc_" . $disc_id ) ) {
 				abh_disc_redirect( $movie_id, array( "abh_disc" => "error", "abh_disc_msg" => "Please try again." ) );
 			}
+			abh_edition_reject( $movie_id, abh_edition_fields_from_post( $disc_id ) );
 			wp_trash_post( $disc_id );
 			abh_disc_redirect( $movie_id, array( "abh_disc" => "removed" ) );
 		}
