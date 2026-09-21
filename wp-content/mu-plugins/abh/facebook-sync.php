@@ -1111,6 +1111,10 @@ function abh_fb_apply_post_to_movie( $fb_post ) {
 	if ( function_exists( 'abh_fb_apply_physical_comment' ) ) {
 		abh_fb_apply_physical_comment( $movie_id, $fb_post );
 	}
+	// Meta-only writeups skip save_post, so guest page cache would stay stale.
+	if ( function_exists( 'abh_schedule_listing_cache_purge' ) ) {
+		abh_schedule_listing_cache_purge( $movie_id );
+	}
 	return abh_fb_attach_comment_sync(
 		array(
 			'status'   => 'ok',
@@ -1337,7 +1341,7 @@ function abh_fb_settings_page() {
 	echo '<input class="regular-text" id="abh_fb_page_id" name="abh_fb_page_id" value="' . esc_attr( abh_fb_page_id() ) . '" /></td></tr>';
 	echo '<tr><th><label for="abh_fb_page_token">Page access token</label></th><td>';
 	echo '<input class="regular-text" type="password" id="abh_fb_page_token" name="abh_fb_page_token" value="" autocomplete="off" placeholder="' . ( $has_token ? 'Token saved — paste to replace' : 'Paste Page token' ) . '" />';
-	echo '<p class="description">Graph API Explorer: user or Page token with <code>pages_read_engagement</code> and <code>pages_read_user_content</code> (needed to read comment authors and text). Not the Facebook Login app token used for Sign In.</p></td></tr>';
+	echo '<p class="description">Graph API Explorer: Page token with <code>pages_read_engagement</code> and <code>pages_read_user_content</code> (read/sync), plus <code>pages_manage_posts</code> to publish from Compose writeup. Not the Facebook Login app token used for Sign In.</p></td></tr>';
 	echo '<tr><th><label for="abh_fb_staff_user_id">Staff WordPress user</label></th><td>';
 	wp_dropdown_users(
 		array(

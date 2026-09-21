@@ -174,5 +174,12 @@ add_action(
 		$text = isset( $_POST['abh_editorial'] ) ? sanitize_textarea_field( wp_unslash( $_POST['abh_editorial'] ) ) : '';
 		update_post_meta( $post_id, 'abh_editorial', $text );
 		update_post_meta( $post_id, 'abh_editorial_manual', '1' );
+		if ( $text !== '' && ! get_post_meta( $post_id, 'abh_fb_post_time', true ) ) {
+			update_post_meta( $post_id, 'abh_fb_post_time', gmdate( 'Y-m-d\TH:i:sO' ) );
+		}
+		// Belt-and-suspenders: ensure homepage guest cache drops after writeup edits.
+		if ( function_exists( 'abh_schedule_listing_cache_purge' ) ) {
+			abh_schedule_listing_cache_purge( (int) $post_id );
+		}
 	}
 );

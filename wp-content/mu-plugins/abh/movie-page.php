@@ -477,6 +477,9 @@ function abh_movie_page_body() {
 		}
 		$html .= "</h1>";
 	}
+	if ( function_exists( "abh_movie_categories_markup" ) ) {
+		$html .= abh_movie_categories_markup();
+	}
 	$html   .= abh_avg_rating_markup();
 
 	$editorial     = function_exists( "abh_movie_editorial_html" ) ? abh_movie_editorial_html() : "";

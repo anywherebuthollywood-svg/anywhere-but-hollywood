@@ -24,6 +24,23 @@ function abh_is_front_movies_listing() {
 	return ! is_admin() && is_home() && is_front_page();
 }
 
+/**
+ * Homepage or movie-category archive (writeup card feed).
+ */
+function abh_home_is_writeup_listing() {
+	if ( function_exists( 'abh_is_movie_writeup_listing' ) ) {
+		return abh_is_movie_writeup_listing();
+	}
+	return abh_is_front_movies_listing();
+}
+
+function abh_home_is_writeup_query( $query ) {
+	if ( function_exists( 'abh_is_movie_writeup_query' ) ) {
+		return abh_is_movie_writeup_query( $query );
+	}
+	return abh_is_front_movies_query( $query );
+}
+
 function abh_movie_listing_title( $post_id ) {
 	$post_id = (int) $post_id;
 	$post    = $post_id ? get_post( $post_id ) : null;
@@ -78,7 +95,7 @@ add_action(
 add_filter(
 	'posts_join',
 	function ( $join, $query ) {
-		if ( ! abh_is_front_movies_query( $query ) ) {
+		if ( ! abh_home_is_writeup_query( $query ) ) {
 			return $join;
 		}
 		global $wpdb;
@@ -92,7 +109,7 @@ add_filter(
 add_filter(
 	'posts_where',
 	function ( $where, $query ) {
-		if ( ! abh_is_front_movies_query( $query ) ) {
+		if ( ! abh_home_is_writeup_query( $query ) ) {
 			return $where;
 		}
 		global $wpdb;
@@ -109,7 +126,7 @@ add_filter(
 add_filter(
 	'posts_orderby',
 	function ( $orderby, $query ) {
-		if ( ! abh_is_front_movies_query( $query ) ) {
+		if ( ! abh_home_is_writeup_query( $query ) ) {
 			return $orderby;
 		}
 		global $wpdb;
@@ -122,7 +139,7 @@ add_filter(
 add_filter(
 	'posts_groupby',
 	function ( $groupby, $query ) {
-		if ( ! abh_is_front_movies_query( $query ) ) {
+		if ( ! abh_home_is_writeup_query( $query ) ) {
 			return $groupby;
 		}
 		global $wpdb;
@@ -135,7 +152,7 @@ add_filter(
 add_filter(
 	'the_title',
 	function ( $title, $post_id ) {
-		if ( ! abh_is_front_movies_listing() || ! in_the_loop() ) {
+		if ( ! abh_home_is_writeup_listing() || ! in_the_loop() ) {
 			return $title;
 		}
 		$fallback = abh_movie_listing_title( $post_id );
@@ -176,7 +193,7 @@ add_filter(
 add_filter(
 	'get_the_date',
 	function ( $the_date, $format, $post ) {
-		if ( ! abh_is_front_movies_listing() || ! $post instanceof WP_Post || $post->post_type !== 'movie' ) {
+		if ( ! abh_home_is_writeup_listing() || ! $post instanceof WP_Post || $post->post_type !== 'movie' ) {
 			return $the_date;
 		}
 		$fb = get_post_meta( $post->ID, 'abh_fb_post_time', true );
@@ -203,7 +220,7 @@ add_filter(
 add_filter(
 	'the_excerpt',
 	function ( $excerpt ) {
-		if ( ! abh_is_front_movies_listing() || ! in_the_loop() || get_post_type() !== 'movie' ) {
+		if ( ! abh_home_is_writeup_listing() || ! in_the_loop() || get_post_type() !== 'movie' ) {
 			return $excerpt;
 		}
 		$title = get_the_title();

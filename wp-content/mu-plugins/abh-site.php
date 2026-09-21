@@ -32,11 +32,15 @@ require_once __DIR__ . "/abh/disc-import.php";
 require_once __DIR__ . "/abh/movie-ensure.php";
 require_once __DIR__ . "/abh/formidable-backfill.php";
 require_once __DIR__ . "/abh/editorial.php";
+require_once __DIR__ . "/abh/cache-purge.php";
+require_once __DIR__ . "/abh/writeup-compose.php";
 require_once __DIR__ . "/abh/facebook-sync.php";
+require_once __DIR__ . "/abh/facebook-publish.php";
 require_once __DIR__ . "/abh/comments.php";
 require_once __DIR__ . "/abh/comment-likes.php";
 require_once __DIR__ . "/abh/comment-manage.php";
 require_once __DIR__ . "/abh/home-loop.php";
+require_once __DIR__ . "/abh/movie-categories.php";
 require_once __DIR__ . "/abh/rest-api.php";
 
 add_action(

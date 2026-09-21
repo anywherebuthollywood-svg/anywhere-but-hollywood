@@ -1,0 +1,71 @@
+<?php
+if ( ! defined( 'ABSPATH' ) ) {
+	exit;
+}
+
+/**
+ * Queue a guest-facing listing cache purge (homepage + related URLs).
+ * Debounced to once per request via shutdown — FB sync often writes many metas.
+ *
+ * @param int $post_id Movie post that changed (optional; helps selective Kinsta purge).
+ */
+function abh_schedule_listing_cache_purge( $post_id = 0 ) {
+	$post_id = (int) $post_id;
+	if ( $post_id > 0 ) {
+		if ( ! isset( $GLOBALS['abh_purge_movie_ids'] ) || ! is_array( $GLOBALS['abh_purge_movie_ids'] ) ) {
+			$GLOBALS['abh_purge_movie_ids'] = array();
+		}
+		$GLOBALS['abh_purge_movie_ids'][] = $post_id;
+	}
+
+	static $queued = false;
+	if ( $queued ) {
+		return;
+	}
+	$queued = true;
+	add_action( 'shutdown', 'abh_run_listing_cache_purge', 5 );
+}
+
+/**
+ * Purge Kinsta page/CDN cache and Breeze HTML so logged-out visitors see new writeups.
+ */
+function abh_run_listing_cache_purge() {
+	$ids = array();
+	if ( isset( $GLOBALS['abh_purge_movie_ids'] ) && is_array( $GLOBALS['abh_purge_movie_ids'] ) ) {
+		$ids = array_values( array_unique( array_filter( array_map( 'intval', $GLOBALS['abh_purge_movie_ids'] ) ) ) );
+	}
+
+	foreach ( $ids as $id ) {
+		clean_post_cache( $id );
+	}
+
+	$primary = $ids ? (int) $ids[0] : 0;
+
+	global $kinsta_cache;
+	$kinsta_purge = ( isset( $kinsta_cache ) && is_object( $kinsta_cache ) && isset( $kinsta_cache->kinsta_cache_purge ) )
+		? $kinsta_cache->kinsta_cache_purge
+		: null;
+
+	if ( $kinsta_purge && is_object( $kinsta_purge ) ) {
+		$did = false;
+		if ( $primary > 0 && method_exists( $kinsta_purge, 'initiate_purge' ) ) {
+			$result = $kinsta_purge->initiate_purge( $primary );
+			$did    = ( $result !== null && $result !== false );
+		}
+		// Full purge if selective was skipped (autopurge off / post controller disabled).
+		if ( ! $did && method_exists( $kinsta_purge, 'purge_complete_caches' ) ) {
+			$kinsta_purge->purge_complete_caches( true );
+		}
+	}
+
+	/*
+	 * Breeze's per-post purge intentionally omits the homepage; guests need that URL.
+	 * Hourly sync + rare imports: a full Breeze clear is acceptable.
+	 */
+	if ( has_action( 'breeze_clear_all_cache' ) ) {
+		do_action( 'breeze_clear_all_cache' );
+	} elseif ( class_exists( 'Breeze_PurgeCache' ) && method_exists( 'Breeze_PurgeCache', 'breeze_cache_flush' ) ) {
+		// Don't flush Object Cache Pro — meta invalidation already happened.
+		Breeze_PurgeCache::breeze_cache_flush( true, false, true );
+	}
+}
