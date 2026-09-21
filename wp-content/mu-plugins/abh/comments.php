@@ -38,8 +38,21 @@ add_filter(
 			(string) ( $defaults['comment_field'] ?? '' )
 		);
 		if ( is_singular( 'movie' ) ) {
-			if ( $defaults['comment_field'] === '' || ! preg_match( '/\srows=/i', $defaults['comment_field'] ) ) {
-				$defaults['comment_field'] = '<p class="comment-form-comment"><label for="comment">' . _x( 'Comment', 'noun' ) . ' <span class="required">*</span></label> <textarea id="comment" name="comment" cols="45" rows="3" maxlength="65525" required></textarea></p>';
+			$defaults['title_reply']          = '';
+			$defaults['title_reply_to']       = 'Replying to %s';
+			$defaults['cancel_reply_link']    = 'Cancel';
+			$defaults['label_submit']         = 'Post';
+			$defaults['comment_notes_before'] = '';
+			$defaults['comment_notes_after']  = '';
+			$defaults['class_form']           = trim( ( $defaults['class_form'] ?? 'comment-form' ) . ' abh-comment-form' );
+			$defaults['class_container']      = trim( ( $defaults['class_container'] ?? 'comment-respond' ) . ' abh-comment-respond' );
+			$defaults['comment_field']        = '<p class="comment-form-comment"><label class="abh-visually-hidden" for="comment">Comment</label><textarea id="comment" name="comment" cols="45" rows="3" maxlength="65525" required placeholder="What did you think?"></textarea></p>';
+			if ( is_user_logged_in() ) {
+				$user = wp_get_current_user();
+				$defaults['logged_in_as'] = '<p class="logged-in-as abh-composer-who">'
+					. '<span class="abh-composer-avatar">' . abh_logged_in_avatar_html( 40 ) . '</span>'
+					. '<span class="abh-visually-hidden">Posting as ' . esc_html( $user->display_name ) . '</span>'
+					. '</p>';
 			}
 		}
 
@@ -704,28 +717,66 @@ add_filter(
 add_action(
 	'wp_enqueue_scripts',
 	function () {
-		if ( ! is_singular( 'movie' ) || ! comments_open() ) {
+		if ( ! is_singular( 'movie' ) ) {
 			return;
 		}
-		$css  = '.abh-comment-jump-wrap{float:none!important;clear:both;display:block;width:100%;box-sizing:border-box;position:sticky;top:0;z-index:6;margin:0 0 .85rem;padding:8px 0 10px;background:#fff}';
-		$css .= 'body.admin-bar .abh-comment-jump-wrap{top:32px}';
-		$css .= '@media (max-width:782px){body.admin-bar .abh-comment-jump-wrap{top:46px}}';
-		$css .= '.abh-comment-jump{display:flex;align-items:center;gap:10px;position:relative;width:100%;box-sizing:border-box;padding:8px 14px;border:1px solid #d5dee3;border-radius:999px;background:#f7f9fa;color:#5c6f7c!important;text-decoration:none!important;font-weight:600;font-size:.95rem;line-height:1.3;box-shadow:0 4px 14px rgba(42,70,87,.06)}';
+		$css  = '.abh-visually-hidden{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}';
+		$css .= 'body.single-movie #primary,body.single-movie #main,body.single-movie article,body.single-movie .comments-area,body.single-movie #comments{overflow:visible!important}';
+		$css .= '.abh-comment-jump-anchor{display:block;width:100%}';
+		$css .= '.abh-comment-jump-wrap{float:none!important;clear:both;display:flex;align-items:center;gap:8px;width:100%;box-sizing:border-box;position:relative;z-index:6;margin:0 0 .85rem;padding:8px 0 10px;background:#fff}';
+		$css .= '.abh-comment-jump-wrap.is-stuck{position:fixed;z-index:120;margin:0;box-shadow:0 8px 18px rgba(42,70,87,.1)}';
+		$css .= '.abh-comment-jump{display:flex;align-items:center;gap:10px;position:relative;flex:1 1 auto;min-width:0;box-sizing:border-box;padding:8px 14px;border:1px solid #d5dee3;border-radius:999px;background:#f7f9fa;color:#5c6f7c!important;text-decoration:none!important;font-weight:600;font-size:.95rem;line-height:1.3;box-shadow:0 4px 14px rgba(42,70,87,.06)}';
 		$css .= '.abh-comment-jump:hover,.abh-comment-jump:focus{border-color:#a5874c;color:#2A4657!important;background:#fff}';
 		$css .= '.abh-comment-jump:focus-visible{outline:2px solid #a5874c;outline-offset:2px}';
 		$css .= '.abh-comment-jump-avatar{position:relative;flex:0 0 32px;width:32px;height:32px;overflow:hidden;border-radius:50%}';
 		$css .= 'body.single-movie .comments-area .abh-comment-jump img.avatar,.abh-comment-jump img.avatar{position:static!important;left:auto!important;top:auto!important;float:none!important;display:block!important;width:32px!important;height:32px!important;margin:0!important;border-radius:50%}';
 		$css .= '.abh-comment-jump-icon{display:flex;align-items:center;justify-content:center;width:32px;height:32px;border-radius:50%;background:#2A4657;color:#e8c27a;font-size:1.25rem;line-height:1;flex:0 0 32px}';
 		$css .= '.abh-comment-jump-text{position:relative;z-index:1;min-width:0;color:inherit}';
-		$css .= 'body.single-movie #respond{scroll-margin-top:88px}';
-		wp_register_style( 'abh-comment-jump', false, array(), '1.1' );
+		$css .= '.abh-back-top{display:none;align-items:center;justify-content:center;flex:0 0 48px;width:48px;height:48px;border:1px solid #d5dee3;border-radius:50%;background:#2A4657;color:#e8c27a!important;text-decoration:none!important;box-shadow:0 4px 14px rgba(42,70,87,.12)}';
+		$css .= '.abh-comment-jump-wrap.is-stuck .abh-back-top{display:flex}';
+		$css .= '.abh-back-top:hover,.abh-back-top:focus{background:#1f3542;border-color:#a5874c;color:#f3d79a!important}';
+		$css .= '.abh-back-top:focus-visible{outline:2px solid #a5874c;outline-offset:2px}';
+		$css .= 'body.single-movie #respond,body.single-movie #masthead{scroll-margin-top:88px}';
+		$css .= 'body.single-movie #comments #respond.comment-respond{margin:12px 0 0!important;padding:12px 14px 12px!important;border:1px solid #d5dee3;border-radius:16px;background:#f7f9fa;box-shadow:0 4px 14px rgba(42,70,87,.06);box-sizing:border-box}';
+		$css .= 'body.single-movie #comments #respond .comment-reply-title{float:none!important;display:none!important;width:auto!important;margin:0 0 10px!important;padding:0!important;border:0!important;font-size:.9rem!important;font-weight:600;line-height:1.3;color:#2A4657}';
+		$css .= 'body.single-movie #comments #respond .comment-reply-title:has(#cancel-comment-reply-link:not([style*="display:none"])){display:flex!important;align-items:center;justify-content:space-between;gap:8px}';
+		$css .= 'body.single-movie #comments #respond .comment-reply-title small,body.single-movie #comments #respond #cancel-comment-reply-link{float:none!important;margin:0;font-size:.8rem;font-weight:600;color:#a5874c!important;text-decoration:none}';
+		$css .= 'body.single-movie #comments #respond .comment-notes,body.single-movie #comments #respond .comment-form-cookies-consent,body.single-movie #comments #respond .comment-form-comment label{display:none!important}';
+		$css .= 'body.single-movie #comments #respond .abh-comment-form{display:grid;grid-template-columns:40px minmax(0,1fr);column-gap:12px;row-gap:8px;align-items:start;margin:0}';
+		$css .= 'body.single-movie #comments #respond .abh-comment-form:not(:has(.abh-composer-who)){grid-template-columns:minmax(0,1fr)}';
+		$css .= 'body.single-movie #comments #respond .abh-comment-form:not(:has(.abh-composer-who)) .comment-form-comment,body.single-movie #comments #respond .abh-comment-form:not(:has(.abh-composer-who)) .form-submit{grid-column:1}';
+		$css .= 'body.single-movie #comments #respond .abh-composer-who{grid-column:1;grid-row:1 / span 2;display:block!important;width:auto!important;margin:2px 0 0!important;padding:0!important;float:none!important}';
+		$css .= 'body.single-movie #comments #respond .abh-composer-avatar{display:block;width:36px;height:36px;overflow:hidden;border-radius:50%}';
+		$css .= 'body.single-movie .comments-area #respond img.avatar,body.single-movie #comments #respond .abh-composer-avatar img.avatar{position:static!important;left:auto!important;top:auto!important;float:none!important;display:block!important;width:36px!important;height:36px!important;margin:0!important;border-radius:50%}';
+		$css .= 'body.single-movie #comments #respond .comment-form-comment{grid-column:2;grid-row:1;margin:0!important;padding:0!important;width:auto!important;float:none!important}';
+		$css .= 'body.single-movie #comments #respond textarea,body.single-movie #comments #respond #comment{display:block;width:100%!important;max-width:100%;min-height:76px!important;height:auto!important;margin:0;padding:10px 12px!important;border:1px solid #d5dee3!important;border-radius:12px!important;background:#fff!important;color:#2A4657;font:inherit;line-height:1.45;box-shadow:none!important;outline:none!important;resize:vertical}';
+		$css .= 'body.single-movie #comments #respond textarea:focus,body.single-movie #comments #respond #comment:focus{outline:none!important;border-color:#a5874c!important;box-shadow:0 0 0 3px rgba(165,135,76,.22)!important}';
+		$css .= 'body.single-movie #comments #respond .form-submit{grid-column:2;grid-row:2;display:flex;justify-content:flex-end;margin:0!important;padding:0!important;width:auto!important;text-align:right}';
+		$css .= 'body.single-movie #comments #respond input[type="submit"]{appearance:none;-webkit-appearance:none;margin:0;padding:8px 18px!important;border:1px solid #b67818!important;border-radius:999px!important;background:linear-gradient(180deg,#F4C15A 0%,#D48B1F 100%)!important;color:#2A4657!important;font-size:.9rem!important;font-weight:700;line-height:1.2;cursor:pointer;box-shadow:none;transform:none}';
+		$css .= 'body.single-movie #comments #respond input[type="submit"]:hover,body.single-movie #comments #respond input[type="submit"]:focus{border-color:#C98C28!important;background:linear-gradient(180deg,#FFD67A 0%,#E1A33B 100%)!important;transform:none;box-shadow:none}';
+		$css .= 'body.single-movie #comments #respond:has(.abh-comment-login){padding:14px!important}';
+		$css .= 'body.single-movie #comments #respond .abh-comment-login{max-width:none;margin:0;padding:0;border:0;background:transparent;border-radius:0}';
+		wp_register_style( 'abh-comment-jump', false, array(), '1.4' );
 		wp_enqueue_style( 'abh-comment-jump' );
 		wp_add_inline_style( 'abh-comment-jump', $css );
 
 		$js = <<<'JS'
 (function () {
+  function prefersReduce() {
+    try {
+      return window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    } catch (e) {
+      return false;
+    }
+  }
+
   function formEl() {
     return document.getElementById("respond") || document.getElementById("commentform");
+  }
+
+  function topOffset() {
+    if (!document.body.classList.contains("admin-bar")) return 0;
+    return window.innerWidth > 782 ? 32 : 46;
   }
 
   function focusComposer() {
@@ -743,36 +794,87 @@ add_action(
   function jumpToForm() {
     var form = formEl();
     if (!form) return;
-    var reduce = false;
-    try {
-      reduce = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    } catch (e) {}
+    var reduce = prefersReduce();
     if (typeof form.scrollIntoView === "function") {
       form.scrollIntoView({ behavior: reduce ? "auto" : "smooth", block: "center" });
     }
     window.setTimeout(focusComposer, reduce ? 0 : 280);
   }
 
-  function watchForm(wrap) {
-    var form = formEl();
-    if (!form || !("IntersectionObserver" in window)) return;
-    var io = new IntersectionObserver(function (entries) {
-      entries.forEach(function (entry) {
-        wrap.hidden = entry.isIntersecting;
-      });
-    }, { threshold: 0.35, rootMargin: "0px 0px -12% 0px" });
-    io.observe(form);
+  function jumpToTop() {
+    var reduce = prefersReduce();
+    var topEl = document.getElementById("masthead") || document.getElementById("page");
+    if (topEl && typeof topEl.scrollIntoView === "function") {
+      topEl.scrollIntoView({ behavior: reduce ? "auto" : "smooth", block: "start" });
+      return;
+    }
+    try {
+      window.scrollTo({ top: 0, behavior: reduce ? "auto" : "smooth" });
+    } catch (e) {
+      window.scrollTo(0, 0);
+    }
   }
 
   function init() {
     var wrap = document.querySelector("#comments .abh-comment-jump-wrap");
     if (!wrap) return;
-    watchForm(wrap);
+    var anchor = wrap.parentNode;
+    var comments = document.getElementById("comments");
+    var ticking = false;
+
+    function unpin() {
+      wrap.classList.remove("is-stuck");
+      wrap.style.top = "";
+      wrap.style.left = "";
+      wrap.style.width = "";
+      if (anchor) anchor.style.height = "";
+    }
+
+    function update() {
+      if (!anchor || !comments) return;
+      var offset = topOffset();
+      var height = wrap.offsetHeight;
+      var aRect = anchor.getBoundingClientRect();
+      var cRect = comments.getBoundingClientRect();
+      var shouldStick = aRect.top <= offset && cRect.bottom > offset + height + 16;
+      if (!shouldStick) {
+        unpin();
+        return;
+      }
+      if (!wrap.classList.contains("is-stuck")) {
+        anchor.style.height = height + "px";
+        wrap.classList.add("is-stuck");
+      }
+      wrap.style.top = offset + "px";
+      wrap.style.left = aRect.left + "px";
+      wrap.style.width = aRect.width + "px";
+    }
+
+    function onScroll() {
+      if (ticking) return;
+      ticking = true;
+      window.requestAnimationFrame(function () {
+        ticking = false;
+        update();
+      });
+    }
+
+    window.addEventListener("scroll", onScroll, { passive: true });
+    window.addEventListener("resize", update);
+    update();
+
     wrap.addEventListener("click", function (e) {
-      var a = e.target.closest("a.abh-comment-jump");
-      if (!a) return;
-      e.preventDefault();
-      jumpToForm();
+      var toForm = e.target.closest("a.abh-comment-jump");
+      if (toForm) {
+        e.preventDefault();
+        jumpToForm();
+        return;
+      }
+      var toTop = e.target.closest("a.abh-back-top");
+      if (toTop) {
+        e.preventDefault();
+        jumpToTop();
+      }
     });
   }
 
@@ -783,7 +885,7 @@ add_action(
   }
 })();
 JS;
-		wp_register_script( 'abh-comment-jump', false, array(), '1.0', true );
+		wp_register_script( 'abh-comment-jump', false, array(), '1.4', true );
 		wp_enqueue_script( 'abh-comment-jump' );
 		wp_add_inline_script( 'abh-comment-jump', $js );
 	},
