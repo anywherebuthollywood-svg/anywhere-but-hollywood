@@ -1,0 +1,8 @@
+#!/bin/sh
+# Keep Mac uploads in sync with Docker before every git push so a following
+# DevKinsta Files push includes media PHP wrote locally.
+#
+# Install once: cp .githooks/pre-push .git/hooks/pre-push && chmod +x .git/hooks/pre-push
+cat >/dev/null
+ROOT="$(git rev-parse --show-toplevel)"
+exec "$ROOT/wp-content/mu-plugins/abh/sync-uploads.sh"
