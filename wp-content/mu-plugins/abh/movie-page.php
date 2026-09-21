@@ -563,7 +563,7 @@ function abh_movie_page_body() {
 
 	$aside = "";
 	if ( function_exists( "abh_justwatch_markup" ) ) {
-		$aside .= abh_justwatch_markup( abh_movie_tmdb_id(), $title );
+		$aside .= abh_justwatch_markup( abh_movie_tmdb_id(), $title, $year );
 	}
 	if ( function_exists( "abh_disc_markup" ) ) {
 		$aside .= abh_disc_markup( get_the_ID() );

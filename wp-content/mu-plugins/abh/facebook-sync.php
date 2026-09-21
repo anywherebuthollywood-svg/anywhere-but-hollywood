@@ -13,6 +13,63 @@ function abh_fb_page_token() {
 	return is_string( $token ) ? trim( $token ) : '';
 }
 
+/**
+ * Scopes on the saved Page token (from Graph debug_token). Empty if unknown.
+ *
+ * @return string[]
+ */
+function abh_fb_token_scopes() {
+	$token = abh_fb_page_token();
+	if ( $token === '' ) {
+		return array();
+	}
+	$ver = function_exists( 'abh_fb_graph_api_version' ) ? abh_fb_graph_api_version() : 'v19.0';
+	$url = add_query_arg(
+		array(
+			'input_token'  => $token,
+			'access_token' => $token,
+		),
+		'https://graph.facebook.com/' . $ver . '/debug_token'
+	);
+	$res = wp_remote_get( $url, array( 'timeout' => 15 ) );
+	if ( is_wp_error( $res ) ) {
+		return array();
+	}
+	$body = json_decode( wp_remote_retrieve_body( $res ), true );
+	$scopes = isset( $body['data']['scopes'] ) ? $body['data']['scopes'] : array();
+	if ( ! is_array( $scopes ) ) {
+		return array();
+	}
+	$out = array();
+	foreach ( $scopes as $scope ) {
+		$scope = sanitize_key( (string) $scope );
+		if ( $scope !== '' ) {
+			$out[] = $scope;
+		}
+	}
+	return $out;
+}
+
+/**
+ * Permissions still needed to publish a Page post and first comment.
+ *
+ * @return string[]
+ */
+function abh_fb_token_missing_publish_scopes() {
+	$need = array( 'pages_manage_posts', 'pages_read_engagement', 'pages_manage_engagement' );
+	$have = abh_fb_token_scopes();
+	if ( ! $have ) {
+		return $need;
+	}
+	$missing = array();
+	foreach ( $need as $perm ) {
+		if ( ! in_array( $perm, $have, true ) ) {
+			$missing[] = $perm;
+		}
+	}
+	return $missing;
+}
+
 function abh_normalize_movie_title( $title ) {
 	$title = (string) $title;
 	if ( function_exists( 'remove_accents' ) ) {
@@ -1029,6 +1086,7 @@ function abh_fb_sync_existing_movie_comments( $movie_id = 0 ) {
 		}
 		$out[ $id ] = abh_fb_sync_comments_for_movie( $id, array( 'id' => $fb_id ) );
 	}
+	update_option( 'abh_fb_last_comment_sync', time(), false );
 	return $out;
 }
 
@@ -1232,17 +1290,18 @@ function abh_fb_sync_posts() {
 }
 
 add_action(
-	'abh_fb_sync_cron',
+	'abh_fb_comments_cron',
 	function () {
-		abh_fb_sync_posts();
+		abh_fb_sync_existing_movie_comments();
 	}
 );
 
 add_action(
 	'init',
 	function () {
-		if ( ! wp_next_scheduled( 'abh_fb_sync_cron' ) ) {
-			wp_schedule_event( time() + HOUR_IN_SECONDS, 'hourly', 'abh_fb_sync_cron' );
+		wp_clear_scheduled_hook( 'abh_fb_sync_cron' );
+		if ( ! wp_next_scheduled( 'abh_fb_comments_cron' ) ) {
+			wp_schedule_event( time() + HOUR_IN_SECONDS, 'hourly', 'abh_fb_comments_cron' );
 		}
 	}
 );
@@ -1330,18 +1389,53 @@ function abh_fb_settings_page() {
 			}
 		}
 	}
+	if ( isset( $_POST['abh_fb_sync_comments'] ) && check_admin_referer( 'abh_fb_settings' ) ) {
+		$out = abh_fb_sync_existing_movie_comments();
+		$ins = 0;
+		$upd = 0;
+		$del = 0;
+		$err = 0;
+		foreach ( (array) $out as $row ) {
+			$ins += isset( $row['inserted'] ) ? (int) $row['inserted'] : 0;
+			$upd += isset( $row['updated'] ) ? (int) $row['updated'] : 0;
+			$del += isset( $row['deleted'] ) ? (int) $row['deleted'] : 0;
+			if ( isset( $row['status'] ) && $row['status'] === 'error' ) {
+				$err++;
+			}
+		}
+		echo '<div class="updated"><p>Comment sync: ' . esc_html( (string) count( (array) $out ) ) . ' linked movies, inserted ' . esc_html( (string) $ins ) . ', updated ' . esc_html( (string) $upd ) . ', deleted ' . esc_html( (string) $del );
+		if ( $err ) {
+			echo ', errors ' . esc_html( (string) $err );
+		}
+		echo '.</p></div>';
+	}
 	$has_token = abh_fb_page_token() !== '';
 	$unmatched = get_option( 'abh_fb_unmatched', array() );
 	$last      = (int) get_option( 'abh_fb_last_sync', 0 );
+	$last_comments = (int) get_option( 'abh_fb_last_comment_sync', 0 );
 	echo '<div class="wrap"><h1>Facebook writeups</h1>';
-	echo '<p>Sync reads Page posts, looks for a film title in <code>TITLE (1973)</code> form, then creates the movie page from TMDB if needed and copies the writeup, photos, and public comments onto it. Photos are saved in the media library (relative <code>wp-content/uploads</code> paths). Sync re-downloads a photo if the media row exists but the file is missing — needed after a database copy without uploads. Manual edits in the movie editor are left alone. Facebook comments are imported as native WordPress comments and skipped if already saved.</p>';
+	echo '<p>The site is the source of truth. Compose a writeup on the movie page, then post to the Facebook Page when ready. Writeup import from Facebook is <strong>manual only</strong> (backup below) — it no longer runs on a schedule. Public comments on posts we already published still sync hourly onto the matching movie page.</p>';
+	echo '<p><a class="button" href="' . esc_url( admin_url( 'edit.php?post_type=movie&page=abh-compose-writeup' ) ) . '">Compose writeup</a></p>';
 	echo '<form method="post">';
 	wp_nonce_field( 'abh_fb_settings' );
 	echo '<table class="form-table"><tr><th><label for="abh_fb_page_id">Facebook Page ID</label></th><td>';
 	echo '<input class="regular-text" id="abh_fb_page_id" name="abh_fb_page_id" value="' . esc_attr( abh_fb_page_id() ) . '" /></td></tr>';
 	echo '<tr><th><label for="abh_fb_page_token">Page access token</label></th><td>';
 	echo '<input class="regular-text" type="password" id="abh_fb_page_token" name="abh_fb_page_token" value="" autocomplete="off" placeholder="' . ( $has_token ? 'Token saved — paste to replace' : 'Paste Page token' ) . '" />';
-	echo '<p class="description">Graph API Explorer: Page token with <code>pages_read_engagement</code> and <code>pages_read_user_content</code> (read/sync), plus <code>pages_manage_posts</code> to publish from Compose writeup. Not the Facebook Login app token used for Sign In.</p></td></tr>';
+	echo '<p class="description">Graph API Explorer: Page token with <code>pages_read_engagement</code> and <code>pages_read_user_content</code> (comments), plus <code>pages_manage_posts</code> and <code>pages_manage_engagement</code> to publish the Page post and first comment. Not the Facebook Login app token used for Sign In.</p>';
+	if ( $has_token && function_exists( 'abh_fb_token_missing_publish_scopes' ) ) {
+		$missing = abh_fb_token_missing_publish_scopes();
+		if ( $missing ) {
+			$bits = array();
+			foreach ( $missing as $perm ) {
+				$bits[] = '<code>' . esc_html( $perm ) . '</code>';
+			}
+			echo '<p style="color:#b32d2e">This token cannot publish yet. Missing: ' . implode( ', ', $bits ) . '. In Graph API Explorer, add those permissions, switch the token type to the Page (not User), then paste the new token here.</p>';
+		} else {
+			echo '<p style="color:#1e7e34">Token can publish to the Page.</p>';
+		}
+	}
+	echo '</td></tr>';
 	echo '<tr><th><label for="abh_fb_staff_user_id">Staff WordPress user</label></th><td>';
 	wp_dropdown_users(
 		array(
@@ -1356,15 +1450,28 @@ function abh_fb_settings_page() {
 	);
 	echo '<p class="description">Comments from the Facebook Page (or author name “Anywhere But Hollywood”) are attributed to this user so the name links to their account.</p></td></tr></table>';
 	submit_button( 'Save', 'primary', 'abh_fb_save', false );
-	echo ' ';
-	submit_button( 'Sync now', 'secondary', 'abh_fb_sync', false );
+	echo '</form>';
+	echo '<h2>Comments</h2>';
+	echo '<p class="description">Hourly job copies public comments from linked Page posts onto the matching movie page. Run it now if you do not want to wait.</p>';
+	echo '<form method="post">';
+	wp_nonce_field( 'abh_fb_settings' );
+	submit_button( 'Sync comments now', 'secondary', 'abh_fb_sync_comments', false );
+	echo '</form>';
+	if ( $last_comments ) {
+		echo '<p>Last comment sync: ' . esc_html( wp_date( 'Y-m-d H:i', $last_comments ) ) . '</p>';
+	}
+	echo '<h2>Manual import (backup)</h2>';
+	echo '<p class="description">Use these only if something was posted on Facebook first and needs to be copied onto the site. Saving settings will not run these.</p>';
+	echo '<form method="post">';
+	wp_nonce_field( 'abh_fb_settings' );
+	submit_button( 'Sync recent Page posts', 'secondary', 'abh_fb_sync', false );
 	echo ' ';
 	submit_button( 'Import since April 2026', 'secondary', 'abh_fb_import', false );
 	echo ' ';
 	submit_button( 'Import disc notes from comments', 'secondary', 'abh_fb_discs', false );
 	echo '</form>';
 	if ( $last ) {
-		echo '<p>Last sync: ' . esc_html( wp_date( 'Y-m-d H:i', $last ) ) . '</p>';
+		echo '<p>Last manual writeup import: ' . esc_html( wp_date( 'Y-m-d H:i', $last ) ) . '</p>';
 	}
 	if ( is_array( $unmatched ) && $unmatched ) {
 		echo '<h2>Unmatched posts</h2><p>TMDB did not find the film, or the post did not include a title and year.</p><ul>';

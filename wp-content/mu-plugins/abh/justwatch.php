@@ -89,13 +89,26 @@ function abh_watch_provider_short_name( $name ) {
 	return isset( $map[ $name ] ) ? $map[ $name ] : $name;
 }
 
-function abh_justwatch_markup( $tmdb, $title = "" ) {
+function abh_justwatch_search_url( $title, $year = "" ) {
+	$title = trim( wp_strip_all_tags( (string) $title ) );
+	$year  = preg_replace( "/[^0-9]/", "", (string) $year );
+	if ( strlen( $year ) !== 4 ) {
+		$year = "";
+	}
+	if ( $title === "" ) {
+		return "";
+	}
+	$query = $year !== "" ? $title . " " . $year : $title;
+	return "https://www.justwatch.com/us/search?q=" . rawurlencode( $query );
+}
+
+function abh_justwatch_markup( $tmdb, $title = "", $year = "" ) {
 	$tmdb = preg_match( "/^[0-9]+$/", (string) $tmdb ) ? (string) $tmdb : "";
 	if ( $tmdb === "" ) {
 		return "";
 	}
 	$data = abh_tmdb_watch_providers( $tmdb, "US" );
-	$link = $data["link"] !== "" ? $data["link"] : "https://www.justwatch.com/us/search?q=" . rawurlencode( $title );
+	$link = ( ! empty( $data["link"] ) && is_string( $data["link"] ) ) ? $data["link"] : abh_justwatch_search_url( $title, $year );
 	$html = '<section class="abh-justwatch" aria-label="Streaming Options">';
 	$html .= '<p class="abh-justwatch-title">Where to Watch</p>';
 	if ( empty( $data["groups"] ) ) {

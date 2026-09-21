@@ -3,6 +3,14 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
+function abh_writeup_hold_until( $post_id ) {
+	return (int) get_post_meta( (int) $post_id, 'abh_writeup_hold_until', true );
+}
+
+function abh_writeup_is_held( $post_id ) {
+	return abh_writeup_hold_until( $post_id ) > time();
+}
+
 function abh_movie_editorial( $post_id = 0 ) {
 	$post_id = $post_id ? (int) $post_id : get_the_ID();
 	if ( ! $post_id ) {
@@ -12,6 +20,9 @@ function abh_movie_editorial( $post_id = 0 ) {
 	$text = is_string( $text ) ? trim( $text ) : '';
 	if ( $text !== '' && function_exists( 'abh_fb_clean_writeup' ) ) {
 		$text = abh_fb_clean_writeup( $text );
+	}
+	if ( $text !== '' && abh_writeup_is_held( $post_id ) && ! current_user_can( 'edit_post', $post_id ) ) {
+		return '';
 	}
 	return $text;
 }
@@ -27,6 +38,9 @@ function abh_movie_editorial_html( $post_id = 0 ) {
 function abh_movie_fb_images_html( $post_id = 0, $max_visible = 0 ) {
 	$post_id = $post_id ? (int) $post_id : get_the_ID();
 	if ( ! $post_id ) {
+		return '';
+	}
+	if ( function_exists( 'abh_writeup_is_held' ) && abh_writeup_is_held( $post_id ) && ! current_user_can( 'edit_post', $post_id ) ) {
 		return '';
 	}
 	$ids = get_post_meta( $post_id, 'abh_fb_image_ids', true );
@@ -164,12 +178,61 @@ add_action(
 			'Page writeup',
 			function ( $post ) {
 				wp_nonce_field( 'abh_editorial', 'abh_editorial_nonce' );
-				$text   = abh_movie_editorial( $post->ID );
-				$source = get_post_meta( $post->ID, 'abh_fb_post_url', true );
-				echo '<p>Shown at the top of the movie page. Facebook sync fills this when it can match a post; saving here keeps your version.</p>';
+				$text    = abh_movie_editorial( $post->ID );
+				$notes   = get_post_meta( $post->ID, 'abh_fb_physical_notes', true );
+				$notes   = is_string( $notes ) ? $notes : '';
+				$source  = get_post_meta( $post->ID, 'abh_fb_post_url', true );
+				$fb_id   = (string) get_post_meta( $post->ID, 'abh_fb_post_id', true );
+				$can_fb  = function_exists( 'abh_fb_can_push' ) && abh_fb_can_push();
+				$error   = (string) get_post_meta( $post->ID, 'abh_fb_push_error', true );
+				echo '<p>Shown at the top of the movie page. The site is the source of truth — Facebook no longer overwrites this automatically.</p>';
 				echo '<textarea name="abh_editorial" rows="12" style="width:100%">' . esc_textarea( $text ) . '</textarea>';
-				if ( is_string( $source ) && $source !== '' ) {
-					echo '<p><a href="' . esc_url( $source ) . '" target="_blank" rel="noopener">Facebook post</a></p>';
+				echo '<p><label for="abh_physical_notes"><strong>Viewing options</strong> (Facebook first comment)</label></p>';
+				echo '<textarea name="abh_physical_notes" id="abh_physical_notes" rows="5" style="width:100%" placeholder="2018, Arrow Video Blu-ray (limited edition).">' . esc_textarea( $notes ) . '</textarea>';
+				echo '<p class="description">Saved as disc editions when the text includes them. Facebook prepends VIEWING OPTIONS. Add a JustWatch (or other) link here if you want one on the comment.</p>';
+				$want_footer = function_exists( 'abh_fb_want_viewing_footer' ) ? abh_fb_want_viewing_footer( $post->ID ) : ( trim( $notes ) !== '' );
+				echo '<p><label><input type="checkbox" name="abh_fb_footer_viewing_options" id="abh_fb_footer_viewing_options" value="1" ' . checked( $want_footer, true, false ) . ' /> Viewing options in first comment</label></p>';
+				echo '<p class="description">Adds this line to the Facebook post when viewing options has text. Uncheck to omit it. Update the movie to save this before posting to Facebook.</p>';
+				echo '<script>(function(){var n=document.getElementById("abh_physical_notes"),f=document.getElementById("abh_fb_footer_viewing_options");if(!n||!f)return;function has(){return n.value.replace(/\\s+/g,"").length>0;}var had=has();function s(){var on=has();f.disabled=!on;if(!on)f.checked=false;else if(!had)f.checked=true;had=on;}n.addEventListener("input",s);n.addEventListener("change",s);s();})();</script>';
+				$hold = function_exists( 'abh_writeup_hold_until' ) ? abh_writeup_hold_until( $post->ID ) : 0;
+				if ( $hold > time() ) {
+					echo '<p><strong>Scheduled:</strong> writeup goes live ' . esc_html( wp_date( 'Y-m-d H:i', $hold ) ) . '.</p>';
+					if ( get_post_meta( $post->ID, 'abh_fb_push_when_live', true ) === '1' ) {
+						echo '<p class="description">Facebook will post at the same time.</p>';
+					}
+				}
+				if ( $fb_id !== '' && is_string( $source ) && $source !== '' ) {
+					echo '<p>Facebook: <a href="' . esc_url( $source ) . '" target="_blank" rel="noopener">view Page post</a></p>';
+					echo '<p class="description">Public comments on that post still copy onto this page hourly.</p>';
+				} elseif ( $fb_id !== '' ) {
+					echo '<p>Linked Facebook post id: <code>' . esc_html( $fb_id ) . '</code></p>';
+					echo '<p class="description">Public comments on that post still copy onto this page hourly.</p>';
+				} else {
+					echo '<p>Not posted to Facebook yet.</p>';
+				}
+				if ( $error !== '' ) {
+					echo '<p style="color:#b32d2e">Last Facebook error: ' . esc_html( $error ) . '</p>';
+				}
+				if ( $can_fb && trim( $text ) !== '' ) {
+					$url = wp_nonce_url(
+						admin_url( 'admin-post.php?action=abh_fb_push_movie&movie_id=' . (int) $post->ID ),
+						'abh_fb_push_movie_' . (int) $post->ID
+					);
+					$held = function_exists( 'abh_writeup_is_held' ) && abh_writeup_is_held( $post->ID );
+					if ( $held ) {
+						if ( get_post_meta( $post->ID, 'abh_fb_push_when_live', true ) === '1' ) {
+							echo '<p class="description">Facebook will post when this writeup goes live. It cannot go out before the site.</p>';
+						} else {
+							echo '<p class="description">Post to Facebook after this writeup is live on the homepage.</p>';
+						}
+					} elseif ( $fb_id === '' ) {
+						echo '<p><a class="button" href="' . esc_url( $url ) . '">Post to Facebook Page</a></p>';
+						echo '<p class="description">Update the movie first if you just changed the writeup. This posts the saved version.</p>';
+					} elseif ( trim( $notes ) !== '' && ! get_post_meta( $post->ID, 'abh_fb_physical_comment_id', true ) ) {
+						echo '<p><a class="button" href="' . esc_url( $url ) . '">Post viewing options to Facebook</a></p>';
+					}
+				} elseif ( ! $can_fb ) {
+					echo '<p class="description">Set Page ID and token under <a href="' . esc_url( admin_url( 'options-general.php?page=abh-facebook' ) ) . '">Settings → Facebook writeups</a>.</p>';
 				}
 			},
 			'movie',
@@ -196,6 +259,12 @@ add_action(
 		update_post_meta( $post_id, 'abh_editorial_manual', '1' );
 		if ( $text !== '' && ! get_post_meta( $post_id, 'abh_fb_post_time', true ) ) {
 			update_post_meta( $post_id, 'abh_fb_post_time', gmdate( 'Y-m-d\TH:i:sO' ) );
+		}
+		if ( isset( $_POST['abh_physical_notes'] ) && function_exists( 'abh_apply_physical_notes' ) ) {
+			abh_apply_physical_notes( (int) $post_id, wp_unslash( $_POST['abh_physical_notes'] ), 'staff' );
+		}
+		if ( function_exists( 'abh_fb_save_footer_flag' ) ) {
+			abh_fb_save_footer_flag( (int) $post_id, ! empty( $_POST['abh_fb_footer_viewing_options'] ) );
 		}
 		// Belt-and-suspenders: ensure homepage guest cache drops after writeup edits.
 		if ( function_exists( 'abh_schedule_listing_cache_purge' ) ) {

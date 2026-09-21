@@ -39,6 +39,7 @@ function abh_fb_label_names() {
 function abh_fb_physical_text_from_comment( $message ) {
 	$message = html_entity_decode( (string) $message, ENT_QUOTES, "UTF-8" );
 	$message = preg_replace( "#https?://(?:www\.)?justwatch\.com\\S*#i", "", $message );
+	$message = preg_replace( "#https?://(?:www\.)?themoviedb\.org/movie/\\d+/watch\\S*#i", "", $message );
 	$message = trim( preg_replace( "/[ \t]+/", " ", $message ) );
 	if ( $message === "" ) {
 		return "";
@@ -282,6 +283,81 @@ function abh_fb_staff_comment_message( $fb_post ) {
 	return "";
 }
 
+function abh_apply_physical_notes( $movie_id, $text, $source = "staff" ) {
+	$movie_id = (int) $movie_id;
+	$text     = is_string( $text ) ? trim( wp_unslash( $text ) ) : "";
+	$text     = sanitize_textarea_field( $text );
+	if ( $movie_id < 1 ) {
+		return array(
+			"notes" => false,
+			"added" => 0,
+		);
+	}
+	if ( $text !== "" && function_exists( "abh_fb_physical_text_from_comment" ) ) {
+		$extracted = abh_fb_physical_text_from_comment( $text );
+		if ( $extracted !== "" ) {
+			$text = $extracted;
+		}
+	}
+	if ( function_exists( "abh_fb_normalize_comment_notes" ) ) {
+		$text = abh_fb_normalize_comment_notes( $text );
+	}
+	update_post_meta( $movie_id, "abh_fb_physical_notes", $text );
+	if ( $text === "" ) {
+		return array(
+			"notes" => false,
+			"added" => 0,
+		);
+	}
+	$source = sanitize_key( (string) $source );
+	if ( $source === "" ) {
+		$source = "staff";
+	}
+	$author = 0;
+	if ( function_exists( "abh_fb_staff_user_id" ) ) {
+		$author = (int) abh_fb_staff_user_id();
+	}
+	if ( $author < 1 ) {
+		$author = get_current_user_id();
+	}
+	if ( $author < 1 ) {
+		$admins = get_users(
+			array(
+				"role"   => "administrator",
+				"number" => 1,
+				"fields" => "ID",
+			)
+		);
+		if ( $admins ) {
+			$author = (int) $admins[0];
+		}
+	}
+	$added = 0;
+	if ( ! function_exists( "abh_fb_parse_physical_editions" ) || ! function_exists( "abh_add_edition" ) ) {
+		return array(
+			"notes" => true,
+			"added" => 0,
+		);
+	}
+	foreach ( abh_fb_parse_physical_editions( $text ) as $fields ) {
+		$id = abh_add_edition(
+			$movie_id,
+			$fields,
+			array(
+				"author" => $author,
+				"source" => $source,
+			)
+		);
+		if ( $id ) {
+			$added++;
+		}
+	}
+	return array(
+		"notes" => true,
+		"added" => $added,
+	);
+}
+
 function abh_fb_apply_physical_comment( $movie_id, $fb_post ) {
 	$movie_id = (int) $movie_id;
 	if ( $movie_id < 1 ) {
@@ -298,36 +374,7 @@ function abh_fb_apply_physical_comment( $movie_id, $fb_post ) {
 			"added" => 0,
 		);
 	}
-	update_post_meta( $movie_id, "abh_fb_physical_notes", $text );
-	$author = 0;
-	$admins = get_users(
-		array(
-			"role"   => "administrator",
-			"number" => 1,
-			"fields" => "ID",
-		)
-	);
-	if ( $admins ) {
-		$author = (int) $admins[0];
-	}
-	$added = 0;
-	foreach ( abh_fb_parse_physical_editions( $text ) as $fields ) {
-		$id = abh_add_edition(
-			$movie_id,
-			$fields,
-			array(
-				"author" => $author,
-				"source" => "facebook",
-			)
-		);
-		if ( $id ) {
-			$added++;
-		}
-	}
-	return array(
-		"notes" => true,
-		"added" => $added,
-	);
+	return abh_apply_physical_notes( $movie_id, $text, "facebook" );
 }
 
 function abh_fb_import_physical_comments() {

@@ -117,6 +117,11 @@ add_filter(
 			" AND EXISTS ( SELECT 1 FROM {$wpdb->postmeta} abh_home_ed WHERE abh_home_ed.post_id = {$wpdb->posts}.ID AND abh_home_ed.meta_key = %s AND abh_home_ed.meta_value <> '' )",
 			'abh_editorial'
 		);
+		$where .= $wpdb->prepare(
+			" AND NOT EXISTS ( SELECT 1 FROM {$wpdb->postmeta} abh_home_hold WHERE abh_home_hold.post_id = {$wpdb->posts}.ID AND abh_home_hold.meta_key = %s AND CAST(abh_home_hold.meta_value AS UNSIGNED) > %d )",
+			'abh_writeup_hold_until',
+			time()
+		);
 		return $where;
 	},
 	10,
