@@ -69,6 +69,9 @@ add_action(
 			return;
 		}
 		?>
+<style>
+body.single-movie .poster-hero img{cursor:zoom-in}
+</style>
 <div id="abh-image-lightbox" class="abh-lightbox" hidden>
   <button type="button" class="abh-lightbox-close" aria-label="Close">&times;</button>
   <button type="button" class="abh-lightbox-prev" aria-label="Previous">&#8249;</button>
@@ -77,24 +80,35 @@ add_action(
 </div>
 <script>
 document.addEventListener("DOMContentLoaded", function () {
-  var gallery = document.querySelector(".movie-editorial-images");
   var box = document.getElementById("abh-image-lightbox");
-  if (!gallery || !box) return;
-  var thumbs = Array.prototype.slice.call(gallery.querySelectorAll("a.movie-editorial-thumb"));
-  if (!thumbs.length) return;
+  if (!box) return;
+  var items = [];
+  var poster = document.querySelector(".single-movie .poster-hero img");
+  if (poster) {
+    items.push({ el: poster, url: poster.currentSrc || poster.src, alt: poster.alt || "" });
+  }
+  var gallery = document.querySelector(".movie-editorial-images");
+  var thumbs = gallery ? Array.prototype.slice.call(gallery.querySelectorAll("a.movie-editorial-thumb")) : [];
+  thumbs.forEach(function (a) {
+    items.push({
+      el: a,
+      url: a.getAttribute("data-full") || a.href,
+      alt: a.getAttribute("aria-label") || ""
+    });
+  });
+  if (!items.length) return;
   var prev = box.querySelector(".abh-lightbox-prev");
   var next = box.querySelector(".abh-lightbox-next");
-  if (thumbs.length < 2) {
+  if (items.length < 2) {
     prev.hidden = true;
     next.hidden = true;
   }
   var img = box.querySelector(".abh-lightbox-img");
   var index = 0;
   function openAt(i) {
-    index = (i + thumbs.length) % thumbs.length;
-    var href = thumbs[index].getAttribute("data-full") || thumbs[index].href;
-    img.src = href;
-    img.alt = thumbs[index].getAttribute("aria-label") || "";
+    index = (i + items.length) % items.length;
+    img.src = items[index].url;
+    img.alt = items[index].alt;
     box.hidden = false;
     document.body.style.overflow = "hidden";
   }
@@ -103,25 +117,31 @@ document.addEventListener("DOMContentLoaded", function () {
     img.src = "";
     document.body.style.overflow = "";
   }
-  gallery.addEventListener("click", function (e) {
+  document.addEventListener("click", function (e) {
+    var posterImg = e.target.closest(".poster-hero img");
+    if (posterImg && poster && posterImg === poster) {
+      e.preventDefault();
+      openAt(0);
+      return;
+    }
     var a = e.target.closest("a.movie-editorial-thumb");
     if (!a) return;
+    var thumbIndex = thumbs.indexOf(a);
+    if (thumbIndex < 0) return;
     e.preventDefault();
-    openAt(thumbs.indexOf(a));
+    openAt((poster ? 1 : 0) + thumbIndex);
   });
   box.querySelector(".abh-lightbox-close").addEventListener("click", close);
-  box.querySelector(".abh-lightbox-prev").addEventListener("click", function (e) {
+  prev.addEventListener("click", function (e) {
     e.stopPropagation();
     openAt(index - 1);
   });
-  box.querySelector(".abh-lightbox-next").addEventListener("click", function (e) {
+  next.addEventListener("click", function (e) {
     e.stopPropagation();
     openAt(index + 1);
   });
   box.addEventListener("click", function (e) {
-    if (e.target === box || e.target === img) {
-      if (e.target === box) close();
-    }
+    if (e.target === box) close();
   });
   document.addEventListener("keydown", function (e) {
     if (box.hidden) return;

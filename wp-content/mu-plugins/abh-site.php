@@ -39,8 +39,10 @@ require_once __DIR__ . "/abh/facebook-publish.php";
 require_once __DIR__ . "/abh/comments.php";
 require_once __DIR__ . "/abh/comment-likes.php";
 require_once __DIR__ . "/abh/comment-manage.php";
+require_once __DIR__ . "/abh/comment-sort.php";
 require_once __DIR__ . "/abh/home-loop.php";
 require_once __DIR__ . "/abh/movie-categories.php";
+require_once __DIR__ . "/abh/blog-single.php";
 require_once __DIR__ . "/abh/rest-api.php";
 
 add_action(

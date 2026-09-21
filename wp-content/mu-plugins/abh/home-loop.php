@@ -335,14 +335,14 @@ add_action(
 	'wp_head',
 	function () {
 		echo '<style id="abh-blog-feed-layout">
-.archive main,
+.archive:not(.tax-movie_category) main,
 .search-results main,
-.blog:not(.home) main{
+body.blog:not(.home) main{
 	display:block;
 }
-.archive main article,
+.archive:not(.tax-movie_category) main article,
 .search-results main article,
-.blog:not(.home) main article{
+body.blog:not(.home) main article{
 	flex:0 0 100%!important;
 	max-width:100%!important;
 	width:100%;
@@ -355,10 +355,11 @@ add_action(
 		echo '<style id="abh-front-movie-grid">
 .home .fp-blog-grid{width:100%!important;max-width:100%!important}
 .home #secondary{display:none}
-.home main{display:flex;flex-wrap:wrap;justify-content:space-between}
-.home main article{flex:0 0 32%;max-width:32%}
-@media screen and (max-width:900px){.home main article{flex:0 0 48%;max-width:48%}}
-@media screen and (max-width:700px){.home main article{flex:0 0 100%;max-width:100%;display:inline-block;float:left;width:100%}}
+.home main{display:flex;flex-wrap:wrap;justify-content:flex-start;column-gap:2%}
+.home main article{flex:0 0 calc((100% - 4%) / 3);max-width:calc((100% - 4%) / 3)}
+.home main .navigation.pagination{width:100%;flex:0 0 100%;max-width:100%}
+@media screen and (max-width:900px){.home main article{flex:0 0 calc((100% - 2%) / 2);max-width:calc((100% - 2%) / 2)}}
+@media screen and (max-width:700px){.home main{column-gap:0}.home main article{flex:0 0 100%;max-width:100%;display:inline-block;float:left;width:100%}}
 </style>';
 	},
 	40
