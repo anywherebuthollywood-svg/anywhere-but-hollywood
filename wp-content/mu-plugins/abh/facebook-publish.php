@@ -137,7 +137,7 @@ function abh_fb_save_footer_flag( $movie_id, $footer ) {
 }
 
 /**
- * Build the Page post message: writeup + optional viewing-options footer + optional site link.
+ * Build the Page post message: writeup + optional viewing-options footer.
  *
  * @param int $movie_id Movie post ID.
  */
@@ -154,10 +154,6 @@ function abh_fb_format_outbound_message( $movie_id ) {
 	$parts = array( $writeup );
 	if ( abh_fb_want_viewing_footer( $movie_id ) ) {
 		$parts[] = "--\nViewing options in first comment.";
-	}
-	$permalink = get_permalink( $movie_id );
-	if ( is_string( $permalink ) && $permalink !== '' && abh_fb_site_urls_are_public() ) {
-		$parts[] = $permalink;
 	}
 	return trim( implode( "\n\n", $parts ) );
 }
