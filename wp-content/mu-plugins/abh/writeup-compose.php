@@ -197,6 +197,7 @@ function abh_publish_movie_writeup( $movie_id, $args ) {
 			'physical_notes'            => null,
 			'push_fb_when_live'         => false,
 			'fb_footer_viewing_options' => true,
+			'categories'                => null,
 		)
 	);
 
@@ -240,6 +241,10 @@ function abh_publish_movie_writeup( $movie_id, $args ) {
 
 	if ( function_exists( 'abh_fb_save_footer_flag' ) ) {
 		abh_fb_save_footer_flag( $movie_id, ! empty( $args['fb_footer_viewing_options'] ) );
+	}
+
+	if ( $args['categories'] !== null && function_exists( 'abh_set_movie_core_categories' ) ) {
+		abh_set_movie_core_categories( $movie_id, (array) $args['categories'] );
 	}
 
 	$post_update = array(
@@ -301,6 +306,30 @@ add_action(
 				58
 			);
 		}
+	}
+);
+
+// Compose writeup replaces the blank movie editor. Keep create capability so Compose can insert posts.
+add_action(
+	'admin_menu',
+	function () {
+		if ( ! post_type_exists( 'movie' ) ) {
+			return;
+		}
+		remove_submenu_page( 'edit.php?post_type=movie', 'post-new.php?post_type=movie' );
+	},
+	999
+);
+
+add_action(
+	'load-post-new.php',
+	function () {
+		$post_type = isset( $_GET['post_type'] ) ? sanitize_key( wp_unslash( $_GET['post_type'] ) ) : 'post';
+		if ( $post_type !== 'movie' ) {
+			return;
+		}
+		wp_safe_redirect( admin_url( 'edit.php?post_type=movie&page=abh-compose-writeup' ) );
+		exit;
 	}
 );
 
@@ -386,6 +415,24 @@ add_action(
 </style>';
 	}
 );
+
+/**
+ * Core Movie Category slugs checked on the Compose form for this submission.
+ *
+ * @return string[] Subset of Cult / Independent / International.
+ */
+function abh_compose_posted_category_slugs() {
+	$core = function_exists( 'abh_movie_core_category_slugs' )
+		? abh_movie_core_category_slugs()
+		: array( 'cult', 'independent', 'international' );
+	$out = array();
+	foreach ( $core as $slug ) {
+		if ( ! empty( $_POST[ 'abh_cat_' . $slug ] ) ) {
+			$out[] = $slug;
+		}
+	}
+	return $out;
+}
 
 function abh_compose_writeup_handle_post() {
 	if ( ! abh_user_can_compose_writeup() ) {
@@ -484,6 +531,7 @@ function abh_compose_writeup_handle_post() {
 			'physical_notes'            => $physical,
 			'push_fb_when_live'         => ! empty( $_POST['abh_push_fb_when_live'] ),
 			'fb_footer_viewing_options' => ! empty( $_POST['abh_fb_footer_viewing_options'] ),
+			'categories'                => abh_compose_posted_category_slugs(),
 		)
 	);
 	if ( is_wp_error( $published ) ) {
@@ -538,6 +586,7 @@ function abh_compose_writeup_page() {
 	$sticky_poster = '';
 	$sticky_fb_live   = false;
 	$sticky_fb_footer = true;
+	$sticky_cats      = array();
 	$sticky_when       = current_time( 'Y-m-d\TH:i' );
 	if ( $sticky ) {
 		$sticky_mode  = isset( $_POST['abh_mode'] ) ? sanitize_key( wp_unslash( $_POST['abh_mode'] ) ) : 'tmdb';
@@ -556,6 +605,7 @@ function abh_compose_writeup_page() {
 		$sticky_poster = isset( $_POST['abh_poster_id'] ) ? preg_replace( '/[^0-9]/', '', (string) wp_unslash( $_POST['abh_poster_id'] ) ) : '';
 		$sticky_fb_live   = ! empty( $_POST['abh_push_fb_when_live'] );
 		$sticky_fb_footer = ! empty( $_POST['abh_fb_footer_viewing_options'] );
+		$sticky_cats      = abh_compose_posted_category_slugs();
 		if ( isset( $_POST['abh_published_at'] ) ) {
 			$sticky_when = sanitize_text_field( wp_unslash( $_POST['abh_published_at'] ) );
 		}
@@ -777,6 +827,23 @@ function abh_compose_writeup_page() {
 					<label for="abh_writeup">Writeup</label>
 					<textarea class="abh-writeup" name="abh_writeup" id="abh_writeup" required><?php echo esc_textarea( $sticky_write ); ?></textarea>
 				</div>
+				<?php
+				$cat_options = array(
+					'cult'          => 'Cult',
+					'independent'   => 'Independent',
+					'international' => 'International',
+				);
+				?>
+				<div class="abh-field abh-checks" id="abh_categories_field">
+					<label style="font-weight:600;">Categories</label>
+					<?php foreach ( $cat_options as $cat_slug => $cat_label ) : ?>
+						<label>
+							<input type="checkbox" class="abh-cat-check" name="abh_cat_<?php echo esc_attr( $cat_slug ); ?>" id="abh_cat_<?php echo esc_attr( $cat_slug ); ?>" value="1" <?php checked( in_array( $cat_slug, $sticky_cats, true ) ); ?> />
+							<span><?php echo esc_html( $cat_label ); ?></span>
+						</label>
+					<?php endforeach; ?>
+					<p class="description">Suggested from TMDB when you pick a movie. Edit as needed — your selection is saved on the movie page.</p>
+				</div>
 				<div class="abh-field">
 					<label>Photos <span style="font-weight:400;color:#646970">(optional)</span></label>
 					<input type="hidden" name="abh_image_ids" id="abh_image_ids" value="<?php echo esc_attr( $sticky_imgs ); ?>" />
@@ -940,6 +1007,14 @@ function abh_compose_writeup_page() {
 			selectedEl.innerHTML = html;
 		}
 
+		function applyCategories(cats) {
+			var list = Array.isArray(cats) ? cats.map(String) : [];
+			["cult", "independent", "international"].forEach(function (slug) {
+				var box = document.getElementById("abh_cat_" + slug);
+				if (box) box.checked = list.indexOf(slug) !== -1;
+			});
+		}
+
 		function pickResult(item) {
 			tmdbIdInput.value = String(item.id || "");
 			if (movieIdInput) movieIdInput.value = "";
@@ -958,6 +1033,7 @@ function abh_compose_writeup_page() {
 					if (!json || !json.success || !json.data) return;
 					if (movieIdInput) movieIdInput.value = String(json.data.post_id || "");
 					renderSelected(item, json.data.url || "");
+					applyCategories(json.data.categories);
 				})
 				.catch(function () {});
 		}

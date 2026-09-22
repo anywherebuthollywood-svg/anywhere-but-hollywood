@@ -126,10 +126,23 @@ function abh_ajax_ensure_movie() {
 	if ( ! $url ) {
 		wp_send_json_error( array( 'message' => 'Could not load that movie.' ), 500 );
 	}
+	// Suggest categories for the Compose checkboxes without recording them.
+	// Prefer categories already saved on the movie (from a prior publish); otherwise
+	// compute a TMDB guess that stays in memory until the writeup is published/scheduled.
+	$cats = function_exists( 'abh_movie_core_category_slugs_for' )
+		? abh_movie_core_category_slugs_for( (int) $post_id )
+		: array();
+	if ( empty( $cats ) && function_exists( 'abh_tmdb_guess_category_slugs' ) && function_exists( 'abh_tmdb_movie_payload' ) ) {
+		$details = abh_tmdb_movie_payload( $tmdb_id );
+		if ( is_array( $details ) ) {
+			$cats = abh_tmdb_guess_category_slugs( $details );
+		}
+	}
 	wp_send_json_success(
 		array(
-			'post_id' => (int) $post_id,
-			'url'     => $url,
+			'post_id'    => (int) $post_id,
+			'url'        => $url,
+			'categories' => array_values( $cats ),
 		)
 	);
 }

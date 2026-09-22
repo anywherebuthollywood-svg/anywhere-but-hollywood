@@ -101,7 +101,7 @@ function abh_tmdb_movie_payload( $tmdb_id ) {
 		'movie/' . (int) $tmdb_id,
 		array(
 			'language'           => 'en-US',
-			'append_to_response' => 'credits,release_dates',
+			'append_to_response' => 'credits,release_dates,keywords',
 		)
 	);
 	return is_array( $data ) && ! empty( $data['id'] ) ? $data : null;
@@ -504,6 +504,7 @@ function abh_ensure_movie_page_from_tmdb( $tmdb_id ) {
 	}
 	$existing = function_exists( 'abh_movie_post_id_from_tmdb' ) ? abh_movie_post_id_from_tmdb( $tmdb_id ) : 0;
 	if ( $existing ) {
+		// Categories are recorded only when a writeup is published/scheduled, not on search/ensure.
 		return $existing;
 	}
 	$by_path = get_page_by_path( $tmdb_id, OBJECT, 'movie' );
@@ -541,6 +542,7 @@ function abh_ensure_movie_page_from_tmdb( $tmdb_id ) {
 		update_post_meta( $post_id, $key, $value );
 	}
 	abh_attach_movie_poster( (int) $post_id );
+	// Categories are recorded only when a writeup is published/scheduled, not on creation from search.
 	clean_post_cache( $post_id );
 	wp_cache_delete( 'abh_movie_id_' . $tmdb_id, 'abh' );
 	return (int) $post_id;
@@ -627,6 +629,7 @@ function abh_apply_tmdb_to_movie_post( $post_id, $tmdb_id, $replace_poster = tru
 	if ( function_exists( 'abh_frm6_sync_entry_for_movie' ) ) {
 		abh_frm6_sync_entry_for_movie( $post_id );
 	}
+	// Categories are recorded only when a writeup is published/scheduled, not on TMDB refresh.
 	clean_post_cache( $post_id );
 	wp_cache_delete( 'abh_movie_id_' . $tmdb_id, 'abh' );
 	return $post_id;

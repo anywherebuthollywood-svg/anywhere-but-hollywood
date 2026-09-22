@@ -177,6 +177,287 @@ function abh_movie_categories_markup( $post_id = 0 ) {
 	return '<div class="movie-categories" aria-label="Categories">' . implode( ' ', $links ) . '</div>';
 }
 
+/**
+ * Keyword names from a TMDB movie payload (lowercased).
+ *
+ * @param array $details TMDB movie JSON.
+ * @return string[]
+ */
+function abh_tmdb_keyword_names( $details ) {
+	$rows = array();
+	if ( isset( $details['keywords']['keywords'] ) && is_array( $details['keywords']['keywords'] ) ) {
+		$rows = $details['keywords']['keywords'];
+	} elseif ( isset( $details['keywords']['results'] ) && is_array( $details['keywords']['results'] ) ) {
+		$rows = $details['keywords']['results'];
+	}
+	$names = array();
+	foreach ( $rows as $row ) {
+		$name = isset( $row['name'] ) ? strtolower( trim( (string) $row['name'] ) ) : '';
+		if ( $name !== '' ) {
+			$names[] = $name;
+		}
+	}
+	return $names;
+}
+
+/**
+ * ISO country codes for origin / production.
+ *
+ * @param array $details TMDB movie JSON.
+ * @return string[]
+ */
+function abh_tmdb_origin_codes( $details ) {
+	$codes = array();
+	if ( ! empty( $details['origin_country'] ) && is_array( $details['origin_country'] ) ) {
+		foreach ( $details['origin_country'] as $code ) {
+			$code = strtoupper( preg_replace( '/[^A-Za-z]/', '', (string) $code ) );
+			if ( strlen( $code ) === 2 ) {
+				$codes[] = $code;
+			}
+		}
+	}
+	if ( ! $codes && ! empty( $details['production_countries'] ) && is_array( $details['production_countries'] ) ) {
+		foreach ( $details['production_countries'] as $row ) {
+			$code = isset( $row['iso_3166_1'] ) ? strtoupper( preg_replace( '/[^A-Za-z]/', '', (string) $row['iso_3166_1'] ) ) : '';
+			if ( strlen( $code ) === 2 ) {
+				$codes[] = $code;
+			}
+		}
+	}
+	return array_values( array_unique( $codes ) );
+}
+
+/**
+ * Whether a production company looks like a major studio.
+ *
+ * @param string $name Company name.
+ */
+function abh_tmdb_company_is_major( $name ) {
+	$name = strtolower( trim( (string) $name ) );
+	if ( $name === '' ) {
+		return false;
+	}
+	$needles = array(
+		'warner bros',
+		'universal pictures',
+		'paramount pictures',
+		'walt disney pictures',
+		'walt disney productions',
+		'columbia pictures',
+		'20th century fox',
+		'20th century studios',
+		'metro-goldwyn-mayer',
+		'mgm',
+		'sony pictures',
+		'marvel studios',
+		'lucasfilm',
+		'new line cinema',
+		'united artists',
+		'tristar pictures',
+		'tri-star pictures',
+	);
+	foreach ( $needles as $needle ) {
+		if ( $needle === 'mgm' ) {
+			if ( preg_match( '/\bmgm\b/', $name ) ) {
+				return true;
+			}
+			continue;
+		}
+		if ( strpos( $name, $needle ) !== false ) {
+			return true;
+		}
+	}
+	return false;
+}
+
+/**
+ * Guess Cult / Independent / International slugs from TMDB.
+ *
+ * International: origin/production is not US (or original language is not English
+ * when no country is listed). Independent: TMDB indie keyword, or no major studio
+ * in the company list. Cult: TMDB cult/exploitation keywords only.
+ *
+ * @param array $details TMDB movie JSON.
+ * @return string[]
+ */
+function abh_tmdb_guess_category_slugs( $details ) {
+	if ( ! is_array( $details ) || empty( $details ) ) {
+		return array();
+	}
+	$slugs = array();
+	$kw    = abh_tmdb_keyword_names( $details );
+	$codes = abh_tmdb_origin_codes( $details );
+	if ( $codes ) {
+		if ( ! in_array( 'US', $codes, true ) ) {
+			$slugs[] = 'international';
+		}
+	} else {
+		$lang = isset( $details['original_language'] ) ? strtolower( (string) $details['original_language'] ) : '';
+		if ( $lang !== '' && $lang !== 'en' ) {
+			$slugs[] = 'international';
+		}
+	}
+
+	$indie_kw = array( 'independent film', 'indie film', 'independent' );
+	$is_indie = false;
+	foreach ( $indie_kw as $needle ) {
+		if ( in_array( $needle, $kw, true ) ) {
+			$is_indie = true;
+			break;
+		}
+	}
+	if ( ! $is_indie && ! empty( $details['production_companies'] ) && is_array( $details['production_companies'] ) ) {
+		$has_co    = false;
+		$has_major = false;
+		foreach ( $details['production_companies'] as $co ) {
+			$name = isset( $co['name'] ) ? (string) $co['name'] : '';
+			if ( $name === '' ) {
+				continue;
+			}
+			$has_co = true;
+			if ( abh_tmdb_company_is_major( $name ) ) {
+				$has_major = true;
+				break;
+			}
+		}
+		if ( $has_co && ! $has_major ) {
+			$is_indie = true;
+		}
+	}
+	if ( $is_indie ) {
+		$slugs[] = 'independent';
+	}
+
+	$cult_kw = array( 'cult film', 'cult classic', 'midnight movie', 'exploitation', 'grindhouse', 'giallo', 'camp', 'b movie', 'b-movie' );
+	foreach ( $cult_kw as $needle ) {
+		if ( in_array( $needle, $kw, true ) ) {
+			$slugs[] = 'cult';
+			break;
+		}
+	}
+
+	return array_values( array_unique( $slugs ) );
+}
+
+/**
+ * Assign TMDB-guessed categories once, if the movie has none yet.
+ *
+ * @param int        $post_id Movie post ID.
+ * @param array|null $details Optional TMDB payload.
+ * @return string[] Slugs assigned this call.
+ */
+function abh_maybe_assign_tmdb_movie_categories( $post_id, $details = null ) {
+	$post_id = (int) $post_id;
+	$tax     = abh_movie_category_taxonomy();
+	if ( $post_id < 1 || ! taxonomy_exists( $tax ) ) {
+		return array();
+	}
+	if ( get_post_meta( $post_id, 'abh_categories_auto_at', true ) ) {
+		return array();
+	}
+	$have = get_the_terms( $post_id, $tax );
+	if ( is_array( $have ) && $have ) {
+		update_post_meta( $post_id, 'abh_categories_auto_at', time() );
+		return array();
+	}
+	if ( ! is_array( $details ) || empty( $details['id'] ) ) {
+		$tmdb = get_post_field( 'post_name', $post_id );
+		$tmdb = function_exists( 'abh_normalize_tmdb_id' ) ? abh_normalize_tmdb_id( $tmdb ) : preg_replace( '/[^0-9]/', '', (string) $tmdb );
+		if ( $tmdb === '' || ! function_exists( 'abh_tmdb_movie_payload' ) ) {
+			return array();
+		}
+		$details = abh_tmdb_movie_payload( $tmdb );
+	}
+	if ( ! is_array( $details ) ) {
+		return array();
+	}
+	$slugs = abh_tmdb_guess_category_slugs( $details );
+	if ( $slugs ) {
+		wp_set_object_terms( $post_id, $slugs, $tax, true );
+	}
+	update_post_meta( $post_id, 'abh_categories_auto_at', time() );
+	return $slugs;
+}
+
+/**
+ * Core Movie Category slugs shown on Compose (Cult / Independent / International).
+ *
+ * @return string[]
+ */
+function abh_movie_core_category_slugs() {
+	return array( 'cult', 'independent', 'international' );
+}
+
+/**
+ * Core category slugs currently on a movie.
+ *
+ * @param int $post_id Movie post ID.
+ * @return string[]
+ */
+function abh_movie_core_category_slugs_for( $post_id ) {
+	$post_id = (int) $post_id;
+	$core    = abh_movie_core_category_slugs();
+	if ( $post_id < 1 ) {
+		return array();
+	}
+	$terms = get_the_terms( $post_id, abh_movie_category_taxonomy() );
+	if ( ! is_array( $terms ) ) {
+		return array();
+	}
+	$have = array();
+	foreach ( $terms as $term ) {
+		if ( $term instanceof WP_Term && in_array( $term->slug, $core, true ) ) {
+			$have[] = $term->slug;
+		}
+	}
+	return array_values( array_unique( $have ) );
+}
+
+/**
+ * Replace Cult / Independent / International, keep any other terms, and mark auto-assign done.
+ *
+ * @param int   $post_id Movie post ID.
+ * @param array $slugs   Core slugs to keep (empty = none of the three).
+ * @return string[] Applied core slugs.
+ */
+function abh_set_movie_core_categories( $post_id, $slugs ) {
+	$post_id = (int) $post_id;
+	$tax     = abh_movie_category_taxonomy();
+	$core    = abh_movie_core_category_slugs();
+	if ( $post_id < 1 || ! taxonomy_exists( $tax ) ) {
+		return array();
+	}
+
+	$want = array();
+	foreach ( (array) $slugs as $slug ) {
+		$slug = sanitize_key( (string) $slug );
+		if ( in_array( $slug, $core, true ) ) {
+			$want[] = $slug;
+		}
+	}
+	$want = array_values( array_unique( $want ) );
+
+	$ids   = array();
+	$terms = get_the_terms( $post_id, $tax );
+	if ( is_array( $terms ) ) {
+		foreach ( $terms as $term ) {
+			if ( $term instanceof WP_Term && ! in_array( $term->slug, $core, true ) ) {
+				$ids[] = (int) $term->term_id;
+			}
+		}
+	}
+	foreach ( $want as $slug ) {
+		$term = get_term_by( 'slug', $slug, $tax );
+		if ( $term && ! is_wp_error( $term ) ) {
+			$ids[] = (int) $term->term_id;
+		}
+	}
+	$ids = array_values( array_unique( array_filter( $ids ) ) );
+	wp_set_object_terms( $post_id, $ids, $tax, false );
+	update_post_meta( $post_id, 'abh_categories_auto_at', time() );
+	return $want;
+}
+
 add_action(
 	'wp_head',
 	function () {
