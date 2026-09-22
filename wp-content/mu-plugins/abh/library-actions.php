@@ -179,9 +179,10 @@ function abh_library_actions_markup() {
 		}
 	}
 	$focus  = ( $on_movie && ! $in_library ) ? ' autofocus' : '';
+	$vfocus = ( $on_movie && $in_library ) ? ' autofocus' : '';
 	$add    = '<button type="button" class="frm_submit button abh-library-add"' . $focus . '>Add to Library</button>';
 	$button = '<button type="button" class="frm_submit button abh-remove-library">Remove from Library</button>';
-	$visit  = '<a class="frm_submit button abh-visit-library" href="' . esc_url( $entry_url ) . '">View Library Entry</a>';
+	$visit  = '<a class="frm_submit button abh-visit-library" href="' . esc_url( $entry_url ) . '"' . $vfocus . '>View Library Entry</a>';
 	$add_h  = $in_library ? ' hidden' : '';
 	$rem_h  = $in_library ? '' : ' hidden';
 	return '<div class="abh-library-actions is-ready"><span class="abh-library-add-wrap"' . $add_h . '>' . $add . '</span><span class="abh-library-remove-wrap"' . $rem_h . '>' . $button . $visit . "</span></div>";
@@ -331,7 +332,8 @@ add_action(
 		}
 		echo '<style id="abh-library-add-focus">
 body.single-movie .abh-library-actions button.abh-library-add:focus,
-body.single-movie .abh-library-actions button.abh-library-login:focus{
+body.single-movie .abh-library-actions button.abh-library-login:focus,
+body.single-movie .abh-library-actions a.abh-visit-library:focus{
   outline:3px solid #d48b1f;outline-offset:3px;
 }
 </style>';
@@ -438,6 +440,13 @@ document.addEventListener("DOMContentLoaded", function () {
     var add = document.querySelector(".abh-library-add-wrap:not([hidden]) .abh-library-add, .abh-library-add-wrap:not([hidden]) .abh-library-login");
     if (add) {
       window.setTimeout(function () { add.focus(); }, 0);
+    }
+  }
+
+  function focusVisitLibrary() {
+    var visit = document.querySelector(".abh-library-remove-wrap:not([hidden]) .abh-visit-library");
+    if (visit) {
+      window.setTimeout(function () { visit.focus(); }, 0);
     }
   }
 
@@ -892,10 +901,7 @@ document.addEventListener("DOMContentLoaded", function () {
           }
           var item = data.data && data.data.item ? data.data.item : null;
           setLibraryState(true, item && item.entry_url ? item.entry_url : "");
-          var visit = document.querySelector(".abh-visit-library");
-          if (visit) {
-            window.setTimeout(function () { visit.focus(); }, 0);
-          }
+          focusVisitLibrary();
         }).catch(function () {
           if (submit) submit.disabled = false;
           showJournalError("Could not save journal.");
@@ -957,7 +963,8 @@ document.addEventListener("DOMContentLoaded", function () {
         inLibrary,
         payload && payload.entry_url ? payload.entry_url : ""
       );
-      if (!inLibrary) focusAddToLibrary();
+      if (inLibrary) focusVisitLibrary();
+      else focusAddToLibrary();
     }).catch(function () {
       setLibraryState(false);
       focusAddToLibrary();
