@@ -14,14 +14,20 @@ function abh_fb_page_token() {
 }
 
 /**
- * Scopes on the saved Page token (from Graph debug_token). Empty if unknown.
+ * Graph debug_token payload for the saved Page token. Empty if unknown.
+ * Cached for the current request.
  *
- * @return string[]
+ * @return array<string,mixed>
  */
-function abh_fb_token_scopes() {
-	$token = abh_fb_page_token();
+function abh_fb_debug_token() {
+	static $cached = null;
+	if ( is_array( $cached ) ) {
+		return $cached;
+	}
+	$cached = array();
+	$token  = abh_fb_page_token();
 	if ( $token === '' ) {
-		return array();
+		return $cached;
 	}
 	$ver = function_exists( 'abh_fb_graph_api_version' ) ? abh_fb_graph_api_version() : 'v19.0';
 	$url = add_query_arg(
@@ -33,10 +39,23 @@ function abh_fb_token_scopes() {
 	);
 	$res = wp_remote_get( $url, array( 'timeout' => 15 ) );
 	if ( is_wp_error( $res ) ) {
-		return array();
+		return $cached;
 	}
 	$body = json_decode( wp_remote_retrieve_body( $res ), true );
-	$scopes = isset( $body['data']['scopes'] ) ? $body['data']['scopes'] : array();
+	if ( isset( $body['data'] ) && is_array( $body['data'] ) ) {
+		$cached = $body['data'];
+	}
+	return $cached;
+}
+
+/**
+ * Scopes on the saved Page token (from Graph debug_token). Empty if unknown.
+ *
+ * @return string[]
+ */
+function abh_fb_token_scopes() {
+	$data   = abh_fb_debug_token();
+	$scopes = isset( $data['scopes'] ) ? $data['scopes'] : array();
 	if ( ! is_array( $scopes ) ) {
 		return array();
 	}
@@ -48,6 +67,41 @@ function abh_fb_token_scopes() {
 		}
 	}
 	return $out;
+}
+
+/**
+ * Status lines for token / data-access expiry. Each is array{0:string,1:string}
+ * of 'ok'|'bad' and a sentence. Empty if Facebook did not say.
+ *
+ * @return array<int,array{0:string,1:string}>
+ */
+function abh_fb_token_expiry_lines() {
+	$data = abh_fb_debug_token();
+	if ( ! $data ) {
+		return array();
+	}
+	$lines = array();
+	$exp   = isset( $data['expires_at'] ) ? (int) $data['expires_at'] : 0;
+	if ( $exp < 1 ) {
+		$lines[] = array( 'ok', 'Token does not expire.' );
+	} else {
+		$when = function_exists( 'wp_date' ) ? wp_date( 'Y-m-d H:i', $exp ) : gmdate( 'Y-m-d H:i', $exp ) . ' UTC';
+		if ( $exp <= time() ) {
+			$lines[] = array( 'bad', 'Token expired ' . $when . '.' );
+		} else {
+			$lines[] = array( 'ok', 'Token expires ' . $when . '.' );
+		}
+	}
+	$data_exp = isset( $data['data_access_expires_at'] ) ? (int) $data['data_access_expires_at'] : 0;
+	if ( $data_exp > 0 ) {
+		$when = function_exists( 'wp_date' ) ? wp_date( 'Y-m-d H:i', $data_exp ) : gmdate( 'Y-m-d H:i', $data_exp ) . ' UTC';
+		if ( $data_exp <= time() ) {
+			$lines[] = array( 'bad', 'Data access expired ' . $when . '. Generate a new Page token in Graph API Explorer and paste it here.' );
+		} else {
+			$lines[] = array( 'ok', 'Data access until ' . $when . '.' );
+		}
+	}
+	return $lines;
 }
 
 /**
@@ -1433,6 +1487,16 @@ function abh_fb_settings_page() {
 			echo '<p style="color:#b32d2e">This token cannot publish yet. Missing: ' . implode( ', ', $bits ) . '. In Graph API Explorer, add those permissions, switch the token type to the Page (not User), then paste the new token here.</p>';
 		} else {
 			echo '<p style="color:#1e7e34">Token can publish to the Page.</p>';
+		}
+		if ( function_exists( 'abh_fb_token_expiry_lines' ) ) {
+			foreach ( abh_fb_token_expiry_lines() as $row ) {
+				$bad = ( isset( $row[0] ) && $row[0] === 'bad' );
+				$txt = isset( $row[1] ) ? (string) $row[1] : '';
+				if ( $txt === '' ) {
+					continue;
+				}
+				echo '<p style="color:' . ( $bad ? '#b32d2e' : '#1e7e34' ) . '">' . esc_html( $txt ) . '</p>';
+			}
 		}
 	}
 	echo '</td></tr>';

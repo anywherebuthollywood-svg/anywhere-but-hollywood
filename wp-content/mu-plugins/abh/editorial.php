@@ -196,7 +196,12 @@ add_action(
 				echo '<script>(function(){var n=document.getElementById("abh_physical_notes"),f=document.getElementById("abh_fb_footer_viewing_options");if(!n||!f)return;function has(){return n.value.replace(/\\s+/g,"").length>0;}var had=has();function s(){var on=has();f.disabled=!on;if(!on)f.checked=false;else if(!had)f.checked=true;had=on;}n.addEventListener("input",s);n.addEventListener("change",s);s();})();</script>';
 				$hold = function_exists( 'abh_writeup_hold_until' ) ? abh_writeup_hold_until( $post->ID ) : 0;
 				if ( $hold > time() ) {
-					echo '<p><strong>Scheduled:</strong> writeup goes live ' . esc_html( wp_date( 'Y-m-d H:i', $hold ) ) . '.</p>';
+					$tz_name = function_exists( 'wp_timezone_string' ) ? wp_timezone_string() : (string) get_option( 'timezone_string', '' );
+					if ( $tz_name === '' ) {
+						$off     = (float) get_option( 'gmt_offset', 0 );
+						$tz_name = 'UTC' . ( $off >= 0 ? '+' : '' ) . $off;
+					}
+					echo '<p><strong>Scheduled:</strong> writeup goes live ' . esc_html( wp_date( 'Y-m-d H:i', $hold ) ) . ' ' . esc_html( $tz_name ) . '.</p>';
 					if ( get_post_meta( $post->ID, 'abh_fb_push_when_live', true ) === '1' ) {
 						echo '<p class="description">Facebook will post at the same time.</p>';
 					}

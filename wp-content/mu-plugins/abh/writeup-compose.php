@@ -140,13 +140,44 @@ function abh_create_manual_movie_page( $args ) {
 }
 
 /**
- * Attach writeup + gallery to a movie and bump homepage sort time.
+ * Unix timestamp for a datetime-local value in the WordPress timezone.
+ *
+ * WordPress forces PHP’s default timezone to UTC, so strtotime() would treat
+ * "2026-09-22T09:00" as 09:00 UTC. The picker is filled with current_time(),
+ * which is site-local, so parse it that way.
+ *
+ * @param string $when Value from <input type="datetime-local">.
+ * @return int
+ */
+function abh_timestamp_from_site_datetime( $when ) {
+	$when = trim( str_replace( 'T', ' ', (string) $when ) );
+	if ( $when === '' ) {
+		return time();
+	}
+	if ( preg_match( '/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}$/', $when ) ) {
+		$when .= ':00';
+	}
+	if ( function_exists( 'wp_timezone' ) ) {
+		$dt = date_create( $when, wp_timezone() );
+		if ( $dt instanceof DateTimeInterface ) {
+			return $dt->getTimestamp();
+		}
+	}
+	$ts = strtotime( $when );
+	return $ts ? $ts : time();
+}
+
+/**
+ * Publish a writeup onto a movie page (site first). Optional Facebook push is separate.
  *
  * @param int   $movie_id Movie post ID.
  * @param array $args {
- *   @type string $writeup
- *   @type int[]  $image_ids
- *   @type string $published_at MySQL or ISO datetime; empty = now.
+ *   @type string   $writeup
+ *   @type int[]    $image_ids
+ *   @type string   $published_at
+ *   @type string   $physical_notes
+ *   @type bool     $push_fb_when_live
+ *   @type bool     $fb_footer_viewing_options
  * }
  * @return true|WP_Error
  */
@@ -180,10 +211,7 @@ function abh_publish_movie_writeup( $movie_id, $args ) {
 	}
 
 	$when = trim( (string) $args['published_at'] );
-	$ts   = $when !== '' ? strtotime( $when ) : time();
-	if ( ! $ts ) {
-		$ts = time();
-	}
+	$ts   = $when !== '' ? abh_timestamp_from_site_datetime( $when ) : time();
 	// Match Facebook Graph created_time style for home-loop COALESCE sort.
 	$fb_time   = gmdate( 'Y-m-d\TH:i:sO', $ts );
 	$is_future = $ts > time();
@@ -544,6 +572,11 @@ function abh_compose_writeup_page() {
 	$posted_id    = ( is_array( $result ) && ! empty( $result['movie_id'] ) ) ? (int) $result['movie_id'] : 0;
 	$fb_linked    = $posted_id ? (string) get_post_meta( $posted_id, 'abh_fb_post_id', true ) : '';
 	$fb_url       = $posted_id ? (string) get_post_meta( $posted_id, 'abh_fb_post_url', true ) : '';
+	$tz_label     = function_exists( 'wp_timezone_string' ) ? wp_timezone_string() : (string) get_option( 'timezone_string', '' );
+	if ( $tz_label === '' ) {
+		$off      = (float) get_option( 'gmt_offset', 0 );
+		$tz_label = 'UTC' . ( $off >= 0 ? '+' : '' ) . $off;
+	}
 	?>
 	<div class="wrap abh-compose-wrap">
 		<h1>Compose writeup</h1>
@@ -559,7 +592,7 @@ function abh_compose_writeup_page() {
 						<strong><?php echo esc_html( $result['title'] ); ?></strong>
 						on the site
 						<?php if ( ! empty( $result['scheduled_at'] ) ) : ?>
-							for <?php echo esc_html( wp_date( 'Y-m-d H:i', (int) $result['scheduled_at'] ) ); ?>
+							for <?php echo esc_html( wp_date( 'Y-m-d H:i', (int) $result['scheduled_at'] ) . ' ' . $tz_label ); ?>
 						<?php endif; ?>
 						.
 					<?php else : ?>
@@ -629,7 +662,7 @@ function abh_compose_writeup_page() {
 				<div class="notice notice-info"><p>
 					Facebook will post when this writeup goes live
 					<?php if ( ! empty( $result['scheduled_at'] ) ) : ?>
-						(<?php echo esc_html( wp_date( 'Y-m-d H:i', (int) $result['scheduled_at'] ) ); ?>)
+						(<?php echo esc_html( wp_date( 'Y-m-d H:i', (int) $result['scheduled_at'] ) . ' ' . $tz_label ); ?>)
 					<?php endif; ?>
 					.
 				</p></div>
@@ -769,7 +802,7 @@ function abh_compose_writeup_page() {
 						<input type="datetime-local" name="abh_published_at" id="abh_published_at" value="<?php echo esc_attr( $now_local ); ?>" />
 						<button type="button" class="button" id="abh_published_at_now">Now</button>
 					</div>
-					<p class="description">Now publishes immediately. A future time holds the writeup off the homepage until then (the movie page stays published).</p>
+					<p class="description">Times are <?php echo esc_html( $tz_label ); ?> (Settings → General). Now publishes immediately. A future time holds the writeup off the homepage until then (the movie page stays published).</p>
 				</div>
 				<?php if ( $can_fb ) : ?>
 				<div class="abh-field" id="abh_fb_when_live_wrap">
