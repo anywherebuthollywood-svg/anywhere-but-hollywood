@@ -19,7 +19,32 @@ function abh_fb_graph_api_version() {
  * @param array<string,mixed>  $fields Form fields (access_token added if missing).
  * @return array|WP_Error Decoded JSON body.
  */
+function abh_fb_outbound_default() {
+	return function_exists( 'abh_environment_name' ) && abh_environment_name() === 'live';
+}
+
+function abh_fb_outbound_allowed() {
+	$host = function_exists( 'abh_site_host' ) ? abh_site_host() : '';
+	$for  = (string) get_option( 'abh_fb_allow_outbound_for', '' );
+	if ( $host === '' || $for !== $host ) {
+		return abh_fb_outbound_default();
+	}
+	return (string) get_option( 'abh_fb_allow_outbound', '' ) === '1';
+}
+
+function abh_fb_outbound_disabled_message() {
+	$env = function_exists( 'abh_environment_name' ) ? abh_environment_name() : 'this environment';
+	return 'Facebook posting is turned off on ' . $env . '. Enable it under Settings → Facebook writeups if you intend to post from here.';
+}
+
+function abh_fb_has_credentials() {
+	return function_exists( 'abh_fb_page_id' ) && abh_fb_page_id() !== '' && abh_fb_page_token() !== '';
+}
+
 function abh_fb_graph_post( $path, $fields ) {
+	if ( ! abh_fb_outbound_allowed() ) {
+		return new WP_Error( 'abh_fb_disabled', abh_fb_outbound_disabled_message() );
+	}
 	$path   = ltrim( (string) $path, '/' );
 	$token  = abh_fb_page_token();
 	if ( $token === '' ) {
@@ -231,6 +256,9 @@ function abh_fb_attachment_source( $attachment_id ) {
  * @return array|WP_Error
  */
 function abh_fb_graph_upload_photo( $fields ) {
+	if ( ! abh_fb_outbound_allowed() ) {
+		return new WP_Error( 'abh_fb_disabled', abh_fb_outbound_disabled_message() );
+	}
 	$page  = abh_fb_page_id();
 	$token = abh_fb_page_token();
 	if ( $page === '' || $token === '' ) {
@@ -327,6 +355,10 @@ function abh_fb_push_movie_writeup( $movie_id, $args = array() ) {
 	$post     = get_post( $movie_id );
 	if ( ! $post || $post->post_type !== 'movie' ) {
 		return new WP_Error( 'abh_movie', 'Not a movie page.' );
+	}
+
+	if ( ! abh_fb_outbound_allowed() ) {
+		return new WP_Error( 'abh_fb_disabled', abh_fb_outbound_disabled_message() );
 	}
 
 	$page  = abh_fb_page_id();
@@ -538,13 +570,13 @@ function abh_fb_movie_watch_url( $movie_id ) {
 }
 
 /**
- * Staff viewing-options body for Facebook: strip headings/URLs we add ourselves.
+ * Staff viewing-options body for Facebook: drop a heading we add ourselves.
+ * Links typed in the notes (JustWatch, TMDB, etc.) are kept.
  *
  * @param string $notes Saved notes.
  */
 function abh_fb_normalize_comment_notes( $notes ) {
 	$notes = html_entity_decode( (string) $notes, ENT_QUOTES, 'UTF-8' );
-	$notes = preg_replace( '#https?://(?:www\.)?themoviedb\.org/movie/\d+/watch\S*#i', '', $notes );
 	$notes = preg_replace( '/^\s*VIEWING OPTIONS\s*:?\s*/iu', '', $notes );
 	$notes = preg_replace( '/^\s*Streaming\s*:?\s*/im', '', $notes );
 	if ( preg_match( '/Physical media\s*:\s*([\s\S]+)/i', $notes, $m ) ) {
@@ -614,10 +646,10 @@ function abh_fb_push_physical_comment( $movie_id ) {
 }
 
 /**
- * Whether outbound FB publish is configured (credentials present).
+ * Whether outbound FB publish is allowed and configured.
  */
 function abh_fb_can_push() {
-	return abh_fb_page_id() !== '' && abh_fb_page_token() !== '';
+	return abh_fb_outbound_allowed() && abh_fb_has_credentials();
 }
 
 /**
@@ -637,7 +669,7 @@ function abh_writeup_schedule_go_live( $movie_id, $ts, $push_fb ) {
 		return;
 	}
 	update_post_meta( $movie_id, 'abh_writeup_hold_until', $ts );
-	if ( $push_fb ) {
+	if ( $push_fb && abh_fb_can_push() ) {
 		update_post_meta( $movie_id, 'abh_fb_push_when_live', '1' );
 	} else {
 		delete_post_meta( $movie_id, 'abh_fb_push_when_live' );
@@ -688,7 +720,10 @@ function abh_writeup_go_live( $movie_id ) {
 		return;
 	}
 	if ( ! abh_fb_can_push() ) {
-		update_post_meta( $movie_id, 'abh_fb_push_error', 'Scheduled Facebook push did not run — Page ID and token are not set.' );
+		$why = abh_fb_outbound_allowed()
+			? 'Scheduled Facebook push did not run — Page ID and token are not set.'
+			: abh_fb_outbound_disabled_message();
+		update_post_meta( $movie_id, 'abh_fb_push_error', $why );
 		return;
 	}
 	$fb = abh_fb_push_movie_writeup( $movie_id );

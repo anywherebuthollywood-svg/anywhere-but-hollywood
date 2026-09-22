@@ -353,7 +353,9 @@ add_action(
 					} elseif ( trim( $notes ) !== '' && ! get_post_meta( $post->ID, 'abh_fb_physical_comment_id', true ) ) {
 						echo '<p><a class="button" href="' . esc_url( $url ) . '">Post viewing options to Facebook</a></p>';
 					}
-				} elseif ( ! $can_fb ) {
+				} elseif ( function_exists( 'abh_fb_has_credentials' ) && abh_fb_has_credentials() ) {
+					echo '<p class="description">' . esc_html( function_exists( 'abh_fb_outbound_disabled_message' ) ? abh_fb_outbound_disabled_message() : 'Facebook posting is turned off on this environment.' ) . '</p>';
+				} else {
 					echo '<p class="description">Set Page ID and token under <a href="' . esc_url( admin_url( 'options-general.php?page=abh-facebook' ) ) . '">Settings → Facebook writeups</a>.</p>';
 				}
 			},

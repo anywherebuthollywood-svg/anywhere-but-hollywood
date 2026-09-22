@@ -27,6 +27,46 @@ function abh_is_live_public_host( $host = "" ) {
 	return $host === abh_public_host() || $host === "www." . abh_public_host() || abh_is_live_kinsta_host( $host );
 }
 
+function abh_site_host() {
+	$host = wp_parse_url( home_url(), PHP_URL_HOST );
+	if ( ! is_string( $host ) || $host === "" ) {
+		$host = abh_request_host();
+	}
+	return strtolower( (string) $host );
+}
+
+function abh_is_local_environment( $host = "" ) {
+	$host = $host !== "" ? $host : abh_site_host();
+	return $host === "localhost" || substr( $host, -6 ) === ".local" || substr( $host, -12 ) === ".localhost";
+}
+
+function abh_is_staging_environment( $host = "" ) {
+	$host = $host !== "" ? $host : abh_site_host();
+	if ( $host === "" || abh_is_live_kinsta_host( $host ) ) {
+		return false;
+	}
+	if ( strpos( $host, "stg-" ) === 0 ) {
+		return true;
+	}
+	if ( strpos( $host, "staging" ) !== false || strpos( $host, "abhstaging" ) !== false ) {
+		return true;
+	}
+	return substr( $host, -12 ) === ".kinsta.cloud";
+}
+
+function abh_environment_name() {
+	if ( abh_is_local_environment() ) {
+		return "local";
+	}
+	if ( abh_is_staging_environment() ) {
+		return "staging";
+	}
+	if ( abh_is_live_public_host( abh_site_host() ) ) {
+		return "live";
+	}
+	return "other";
+}
+
 function abh_force_public_home_option( $value ) {
 	if ( defined( "WP_CLI" ) && WP_CLI ) {
 		return $value;

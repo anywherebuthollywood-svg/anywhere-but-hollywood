@@ -529,7 +529,7 @@ function abh_compose_writeup_handle_post() {
 			'image_ids'         => $image_ids,
 			'published_at'      => $when,
 			'physical_notes'            => $physical,
-			'push_fb_when_live'         => ! empty( $_POST['abh_push_fb_when_live'] ),
+			'push_fb_when_live'         => ! empty( $_POST['abh_push_fb_when_live'] ) && function_exists( 'abh_fb_can_push' ) && abh_fb_can_push(),
 			'fb_footer_viewing_options' => ! empty( $_POST['abh_fb_footer_viewing_options'] ),
 			'categories'                => abh_compose_posted_category_slugs(),
 		)
@@ -539,7 +539,7 @@ function abh_compose_writeup_handle_post() {
 	}
 
 	$held = function_exists( 'abh_writeup_is_held' ) && abh_writeup_is_held( $movie_id );
-	$want_fb = ! empty( $_POST['abh_push_fb_when_live'] );
+	$want_fb = ! empty( $_POST['abh_push_fb_when_live'] ) && function_exists( 'abh_fb_can_push' ) && abh_fb_can_push();
 
 	$out = array(
 		'movie_id'     => $movie_id,
@@ -739,7 +739,13 @@ function abh_compose_writeup_page() {
 					.
 				</p></div>
 			<?php elseif ( $posted_id && ! $can_fb ) : ?>
-				<div class="notice notice-warning"><p>Set Page ID and token under <a href="<?php echo esc_url( admin_url( 'options-general.php?page=abh-facebook' ) ); ?>">Settings → Facebook writeups</a> to post to the Page. Token needs <code>pages_manage_posts</code> and <code>pages_manage_engagement</code>.</p></div>
+				<div class="notice notice-warning"><p>
+					<?php if ( function_exists( 'abh_fb_has_credentials' ) && abh_fb_has_credentials() && function_exists( 'abh_fb_outbound_disabled_message' ) ) : ?>
+						<?php echo esc_html( abh_fb_outbound_disabled_message() ); ?>
+					<?php else : ?>
+						Set Page ID and token under <a href="<?php echo esc_url( admin_url( 'options-general.php?page=abh-facebook' ) ); ?>">Settings → Facebook writeups</a> to post to the Page. Token needs <code>pages_manage_posts</code> and <code>pages_manage_engagement</code>.
+					<?php endif; ?>
+				</p></div>
 			<?php endif; ?>
 			<p><a class="button" href="<?php echo esc_url( $compose_again ); ?>">Compose another writeup</a></p>
 		<?php endif; ?>
@@ -879,6 +885,8 @@ function abh_compose_writeup_page() {
 					</label>
 					<p class="description" id="abh_push_fb_when_live_help">Optional, off by default. Leave unchecked to publish on the site only; you can post to Facebook afterward.</p>
 				</div>
+				<?php elseif ( function_exists( 'abh_fb_has_credentials' ) && abh_fb_has_credentials() ) : ?>
+				<p class="description"><?php echo esc_html( function_exists( 'abh_fb_outbound_disabled_message' ) ? abh_fb_outbound_disabled_message() : 'Facebook posting is turned off on this environment.' ); ?></p>
 				<?php endif; ?>
 				<div class="abh-actions">
 					<button type="submit" name="abh_compose_submit" value="1" class="button button-primary button-large abh-publish">Publish on site</button>

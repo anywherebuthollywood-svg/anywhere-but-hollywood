@@ -38,8 +38,6 @@ function abh_fb_label_names() {
 
 function abh_fb_physical_text_from_comment( $message ) {
 	$message = html_entity_decode( (string) $message, ENT_QUOTES, "UTF-8" );
-	$message = preg_replace( "#https?://(?:www\.)?justwatch\.com\\S*#i", "", $message );
-	$message = preg_replace( "#https?://(?:www\.)?themoviedb\.org/movie/\\d+/watch\\S*#i", "", $message );
 	$message = trim( preg_replace( "/[ \t]+/", " ", $message ) );
 	if ( $message === "" ) {
 		return "";
@@ -293,7 +291,9 @@ function abh_apply_physical_notes( $movie_id, $text, $source = "staff" ) {
 			"added" => 0,
 		);
 	}
-	if ( $text !== "" && function_exists( "abh_fb_physical_text_from_comment" ) ) {
+	// Staff notes are saved as typed, including JustWatch or other links.
+	// Facebook-import still uses the inbound comment parser.
+	if ( $text !== "" && $source !== "staff" && function_exists( "abh_fb_physical_text_from_comment" ) ) {
 		$extracted = abh_fb_physical_text_from_comment( $text );
 		if ( $extracted !== "" ) {
 			$text = $extracted;
