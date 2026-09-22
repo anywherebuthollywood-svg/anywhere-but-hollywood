@@ -11,6 +11,16 @@ function abh_writeup_is_held( $post_id ) {
 	return abh_writeup_hold_until( $post_id ) > time();
 }
 
+/**
+ * Whether the movie has a writeup (homepage / Facebook candidate), vs a search-only catalog page.
+ *
+ * @param int $post_id Movie post ID.
+ */
+function abh_movie_has_writeup( $post_id ) {
+	$text = get_post_meta( (int) $post_id, 'abh_editorial', true );
+	return is_string( $text ) && trim( $text ) !== '';
+}
+
 function abh_movie_editorial( $post_id = 0 ) {
 	$post_id = $post_id ? (int) $post_id : get_the_ID();
 	if ( ! $post_id ) {
@@ -397,6 +407,234 @@ add_action(
 		// Belt-and-suspenders: ensure homepage guest cache drops after writeup edits.
 		if ( function_exists( 'abh_schedule_listing_cache_purge' ) ) {
 			abh_schedule_listing_cache_purge( (int) $post_id );
+		}
+	}
+);
+
+function abh_movie_admin_list_filter() {
+	if ( ! isset( $_GET['abh_list'] ) ) {
+		return '';
+	}
+	$v = sanitize_key( wp_unslash( $_GET['abh_list'] ) );
+	return in_array( $v, array( 'catalog', 'on_site', 'scheduled', 'facebook' ), true ) ? $v : '';
+}
+
+function abh_movie_admin_status_counts() {
+	static $counts = null;
+	if ( is_array( $counts ) ) {
+		return $counts;
+	}
+	global $wpdb;
+	$now  = time();
+	$base = $wpdb->prepare(
+		"FROM {$wpdb->posts} p WHERE p.post_type = %s AND p.post_status = 'publish'",
+		'movie'
+	);
+	$has_writeup = "EXISTS (SELECT 1 FROM {$wpdb->postmeta} m WHERE m.post_id = p.ID AND m.meta_key = 'abh_editorial' AND TRIM(m.meta_value) <> '')";
+	$held        = $wpdb->prepare(
+		"EXISTS (SELECT 1 FROM {$wpdb->postmeta} h WHERE h.post_id = p.ID AND h.meta_key = 'abh_writeup_hold_until' AND h.meta_value+0 > %d)",
+		$now
+	);
+	$counts = array(
+		'catalog'   => (int) $wpdb->get_var( "SELECT COUNT(p.ID) {$base} AND NOT {$has_writeup}" ),
+		'scheduled' => (int) $wpdb->get_var( "SELECT COUNT(p.ID) {$base} AND {$has_writeup} AND {$held}" ),
+		'on_site'   => (int) $wpdb->get_var( "SELECT COUNT(p.ID) {$base} AND {$has_writeup} AND NOT {$held}" ),
+		'facebook'  => (int) $wpdb->get_var( "SELECT COUNT(p.ID) {$base} AND EXISTS (SELECT 1 FROM {$wpdb->postmeta} f WHERE f.post_id = p.ID AND f.meta_key = 'abh_fb_post_id' AND f.meta_value <> '')" ),
+	);
+	return $counts;
+}
+
+add_filter(
+	'display_post_states',
+	function ( $states, $post ) {
+		if ( ! $post || $post->post_type !== 'movie' ) {
+			return $states;
+		}
+		if ( ! abh_movie_has_writeup( $post->ID ) ) {
+			$states['abh_catalog'] = 'Catalog';
+			return $states;
+		}
+		if ( abh_writeup_is_held( $post->ID ) ) {
+			$states['abh_held'] = '<span style="color:#b32d2e">Not on site</span>';
+		}
+		return $states;
+	},
+	10,
+	2
+);
+
+add_filter(
+	'manage_movie_posts_columns',
+	function ( $cols ) {
+		$new = array();
+		foreach ( $cols as $key => $label ) {
+			$new[ $key ] = $label;
+			if ( $key === 'title' ) {
+				$new['abh_writeup']  = 'Writeup';
+				$new['abh_facebook'] = 'Facebook';
+			}
+		}
+		return $new;
+	}
+);
+
+add_action(
+	'manage_movie_posts_custom_column',
+	function ( $column, $post_id ) {
+		$post_id = (int) $post_id;
+		if ( $column === 'abh_writeup' ) {
+			if ( ! abh_movie_has_writeup( $post_id ) ) {
+				echo '<span style="color:#646970">Catalog</span>';
+				return;
+			}
+			$hold = abh_writeup_hold_until( $post_id );
+			if ( $hold > time() ) {
+				echo '<strong style="color:#b32d2e">Not on site</strong><br>';
+				echo '<span class="description">' . esc_html( wp_date( 'M j, g:i a', $hold ) ) . '</span>';
+				return;
+			}
+			echo 'On site';
+			return;
+		}
+		if ( $column !== 'abh_facebook' ) {
+			return;
+		}
+		if ( ! abh_movie_has_writeup( $post_id ) ) {
+			echo '<span style="color:#646970">—</span>';
+			return;
+		}
+		$fb_id  = (string) get_post_meta( $post_id, 'abh_fb_post_id', true );
+		$fb_url = (string) get_post_meta( $post_id, 'abh_fb_post_url', true );
+		if ( $fb_id !== '' ) {
+			if ( $fb_url !== '' ) {
+				echo '<a href="' . esc_url( $fb_url ) . '" target="_blank" rel="noopener">Posted</a>';
+			} else {
+				echo 'Posted';
+			}
+			return;
+		}
+		if ( abh_writeup_is_held( $post_id ) && get_post_meta( $post_id, 'abh_fb_push_when_live', true ) === '1' ) {
+			echo 'When live';
+			return;
+		}
+		echo '<span style="color:#646970">Not posted</span>';
+	},
+	10,
+	2
+);
+
+add_filter(
+	'views_edit-movie',
+	function ( $views ) {
+		$counts = abh_movie_admin_status_counts();
+		$cur    = abh_movie_admin_list_filter();
+		$base   = admin_url( 'edit.php?post_type=movie' );
+		$items  = array(
+			'catalog'   => 'Catalog',
+			'on_site'   => 'On site',
+			'scheduled' => 'Not on site',
+			'facebook'  => 'Facebook',
+		);
+		foreach ( $items as $key => $label ) {
+			$url  = add_query_arg( 'abh_list', $key, $base );
+			$n    = isset( $counts[ $key ] ) ? (int) $counts[ $key ] : 0;
+			$html = '<a href="' . esc_url( $url ) . '"' . ( $cur === $key ? ' class="current" aria-current="page"' : '' ) . '>' . esc_html( $label ) . ' <span class="count">(' . number_format_i18n( $n ) . ')</span></a>';
+			$views[ 'abh_' . $key ] = $html;
+		}
+		return $views;
+	}
+);
+
+add_action(
+	'pre_get_posts',
+	function ( $query ) {
+		if ( ! is_admin() || ! $query instanceof WP_Query || ! $query->is_main_query() ) {
+			return;
+		}
+		if ( $query->get( 'post_type' ) !== 'movie' ) {
+			return;
+		}
+		$filter = abh_movie_admin_list_filter();
+		if ( $filter === '' ) {
+			return;
+		}
+		$now = time();
+		if ( $filter === 'catalog' ) {
+			$query->set(
+				'meta_query',
+				array(
+					'relation' => 'OR',
+					array(
+						'key'     => 'abh_editorial',
+						'compare' => 'NOT EXISTS',
+					),
+					array(
+						'key'     => 'abh_editorial',
+						'value'   => '',
+						'compare' => '=',
+					),
+				)
+			);
+			return;
+		}
+		if ( $filter === 'facebook' ) {
+			$query->set(
+				'meta_query',
+				array(
+					array(
+						'key'     => 'abh_fb_post_id',
+						'value'   => '',
+						'compare' => '!=',
+					),
+				)
+			);
+			return;
+		}
+		if ( $filter === 'scheduled' ) {
+			$query->set(
+				'meta_query',
+				array(
+					'relation' => 'AND',
+					array(
+						'key'     => 'abh_editorial',
+						'value'   => '',
+						'compare' => '!=',
+					),
+					array(
+						'key'     => 'abh_writeup_hold_until',
+						'value'   => $now,
+						'compare' => '>',
+						'type'    => 'NUMERIC',
+					),
+				)
+			);
+			return;
+		}
+		if ( $filter === 'on_site' ) {
+			$query->set(
+				'meta_query',
+				array(
+					'relation' => 'AND',
+					array(
+						'key'     => 'abh_editorial',
+						'value'   => '',
+						'compare' => '!=',
+					),
+					array(
+						'relation' => 'OR',
+						array(
+							'key'     => 'abh_writeup_hold_until',
+							'compare' => 'NOT EXISTS',
+						),
+						array(
+							'key'     => 'abh_writeup_hold_until',
+							'value'   => $now,
+							'compare' => '<=',
+							'type'    => 'NUMERIC',
+						),
+					),
+				)
+			);
 		}
 	}
 );
