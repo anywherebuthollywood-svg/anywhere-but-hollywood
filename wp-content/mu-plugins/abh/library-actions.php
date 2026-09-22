@@ -160,22 +160,31 @@ function abh_library_viewing_row_markup( $index, $viewing = array(), $choices = 
 
 if ( ! function_exists( 'abh_library_actions_markup' ) ) {
 function abh_library_actions_markup() {
+	$on_movie = is_singular( 'movie' );
 	if ( ! is_user_logged_in() ) {
-		$add = '<button type="button" class="frm_submit button abh-library-login">Add to Library</button>';
+		$focus = $on_movie ? ' autofocus' : '';
+		$add   = '<button type="button" class="frm_submit button abh-library-login"' . $focus . '>Add to Library</button>';
 		return '<div class="abh-library-actions is-ready"><span class="abh-library-add-wrap">' . $add . "</span></div>";
 	}
-	$entry_url = function_exists( 'abh_nav_library_url' ) ? abh_nav_library_url() : home_url( '/library/' );
-	$tmdb      = function_exists( 'abh_movie_tmdb_id' ) ? abh_movie_tmdb_id() : '';
+	$entry_url  = function_exists( 'abh_nav_library_url' ) ? abh_nav_library_url() : home_url( '/library/' );
+	$tmdb       = function_exists( 'abh_movie_tmdb_id' ) ? abh_movie_tmdb_id() : '';
+	$in_library = false;
 	if ( $tmdb !== '' && function_exists( 'abh_library_get_by_tmdb' ) ) {
 		$row = abh_library_get_by_tmdb( get_current_user_id(), $tmdb );
-		if ( $row && ! empty( $row['id'] ) && function_exists( 'abh_library_entry_url' ) ) {
-			$entry_url = abh_library_entry_url( $row['id'] );
+		if ( $row && ! empty( $row['id'] ) ) {
+			$in_library = true;
+			if ( function_exists( 'abh_library_entry_url' ) ) {
+				$entry_url = abh_library_entry_url( $row['id'] );
+			}
 		}
 	}
-	$add    = '<button type="button" class="frm_submit button abh-library-add">Add to Library</button>';
+	$focus  = ( $on_movie && ! $in_library ) ? ' autofocus' : '';
+	$add    = '<button type="button" class="frm_submit button abh-library-add"' . $focus . '>Add to Library</button>';
 	$button = '<button type="button" class="frm_submit button abh-remove-library">Remove from Library</button>';
 	$visit  = '<a class="frm_submit button abh-visit-library" href="' . esc_url( $entry_url ) . '">View Library Entry</a>';
-	return '<div class="abh-library-actions"><span class="abh-library-add-wrap">' . $add . '</span><span class="abh-library-remove-wrap" hidden>' . $button . $visit . "</span></div>";
+	$add_h  = $in_library ? ' hidden' : '';
+	$rem_h  = $in_library ? '' : ' hidden';
+	return '<div class="abh-library-actions is-ready"><span class="abh-library-add-wrap"' . $add_h . '>' . $add . '</span><span class="abh-library-remove-wrap"' . $rem_h . '>' . $button . $visit . "</span></div>";
 }
 }
 
@@ -314,6 +323,22 @@ add_filter( "the_content", function ( $content ) {
 	return $content;
 }, 20 );
 
+add_action(
+	'wp_head',
+	function () {
+		if ( ! is_singular( 'movie' ) ) {
+			return;
+		}
+		echo '<style id="abh-library-add-focus">
+body.single-movie .abh-library-actions button.abh-library-add:focus,
+body.single-movie .abh-library-actions button.abh-library-login:focus{
+  outline:3px solid #d48b1f;outline-offset:3px;
+}
+</style>';
+	},
+	40
+);
+
 add_action( "wp_footer", function () {
 	if ( ! is_user_logged_in() ) {
 		return;
@@ -385,6 +410,12 @@ document.addEventListener("DOMContentLoaded", function () {
     var name = title.innerText.replace(/\s+/g, " ").trim();
     if (name) document.title = name + " | Anywhere But Hollywood";
   }
+  if (document.body.classList.contains("library-entry")) {
+    var editLog = document.querySelector(".abh-library-edit");
+    if (editLog) {
+      window.setTimeout(function () { editLog.focus(); }, 0);
+    }
+  }
   var ajax = <?php echo wp_json_encode( $ajax ); ?>;
   var nonce = <?php echo wp_json_encode( $nonce ); ?>;
   var pageTmdb = <?php echo wp_json_encode( $tmdb ); ?>;
@@ -401,6 +432,13 @@ document.addEventListener("DOMContentLoaded", function () {
     if (removeWrap) removeWrap.hidden = !inLibrary;
     if (visit && entryUrl) visit.setAttribute("href", entryUrl);
     if (box) box.classList.add("is-ready");
+  }
+
+  function focusAddToLibrary() {
+    var add = document.querySelector(".abh-library-add-wrap:not([hidden]) .abh-library-add, .abh-library-add-wrap:not([hidden]) .abh-library-login");
+    if (add) {
+      window.setTimeout(function () { add.focus(); }, 0);
+    }
   }
 
   function closeJournal() {
@@ -712,6 +750,10 @@ document.addEventListener("DOMContentLoaded", function () {
     if (!journalModal) return;
     journalModal.hidden = false;
     document.body.style.overflow = "hidden";
+    var submit = journalModal.querySelector("form.abh-library-journal button[type=submit]");
+    if (submit) {
+      window.setTimeout(function () { submit.focus(); }, 0);
+    }
   }
 
   if (journalModal) {
@@ -850,6 +892,10 @@ document.addEventListener("DOMContentLoaded", function () {
           }
           var item = data.data && data.data.item ? data.data.item : null;
           setLibraryState(true, item && item.entry_url ? item.entry_url : "");
+          var visit = document.querySelector(".abh-visit-library");
+          if (visit) {
+            window.setTimeout(function () { visit.focus(); }, 0);
+          }
         }).catch(function () {
           if (submit) submit.disabled = false;
           showJournalError("Could not save journal.");
@@ -906,12 +952,15 @@ document.addEventListener("DOMContentLoaded", function () {
       body: body.toString()
     }).then(function (res) { return res.json(); }).then(function (data) {
       var payload = data && data.success && data.data ? data.data : null;
+      var inLibrary = !!(payload && payload.in_library);
       setLibraryState(
-        !!(payload && payload.in_library),
+        inLibrary,
         payload && payload.entry_url ? payload.entry_url : ""
       );
+      if (!inLibrary) focusAddToLibrary();
     }).catch(function () {
       setLibraryState(false);
+      focusAddToLibrary();
     });
   }
 
@@ -950,6 +999,7 @@ document.addEventListener("DOMContentLoaded", function () {
       closeConfirm();
       setLibraryState(false);
       btn.disabled = false;
+      focusAddToLibrary();
     }).catch(function () {
       btn.disabled = false;
       closeConfirm();
