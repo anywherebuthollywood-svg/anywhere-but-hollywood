@@ -58,7 +58,7 @@ function abh_library_journal_form_markup( $row = null, $context = 'add' ) {
 		);
 	}
 	$html  = '<form class="abh-library-journal' . ( $watched ? ' is-watched' : '' ) . '" data-context="' . esc_attr( $context ) . '" data-entry-id="' . esc_attr( (string) $id ) . '">';
-	$html .= '<label class="abh-library-watched"><input type="checkbox" name="watched" value="1"' . ( $watched ? ' checked' : '' ) . ' /> Watched</label>';
+	$html .= '<label class="abh-library-watched" tabindex="0"><input type="checkbox" name="watched" value="1" tabindex="-1"' . ( $watched ? ' checked' : '' ) . ' /> Watched</label>';
 	$html .= '<div class="abh-library-watched-fields"' . ( $watched ? '' : ' hidden' ) . '>';
 	$html .= '<div class="abh-library-viewings">';
 	$html .= '<div class="abh-library-viewings-head"><span>Watch Log</span></div>';
@@ -327,20 +327,28 @@ add_filter( "the_content", function ( $content ) {
 add_action(
 	'wp_head',
 	function () {
-		if ( ! is_singular( 'movie' ) ) {
+		$on_library = function_exists( 'abh_library_pages' ) && is_page( abh_library_pages() );
+		if ( ! is_singular( 'movie' ) && ! $on_library ) {
 			return;
 		}
 		echo '<style id="abh-library-add-focus">
 body.single-movie .abh-library-actions button.abh-library-add:focus,
+body.single-movie .abh-library-actions button.abh-library-add:focus-visible,
 body.single-movie .abh-library-actions button.abh-library-login:focus,
+body.single-movie .abh-library-actions button.abh-library-login:focus-visible,
 body.single-movie .abh-library-actions a.abh-visit-library:focus,
+body.single-movie .abh-library-actions a.abh-visit-library:focus-visible,
 .movie-actions button.abh-library-edit:focus,
-#abh-library-journal-modal .abh-library-journal > button[type="submit"]:focus{
-  outline:none;
+.movie-actions button.abh-library-edit:focus-visible,
+#abh-library-journal-modal .abh-library-journal > button[type="submit"]:focus,
+#abh-library-journal-modal .abh-library-journal > button[type="submit"]:focus-visible{
+  outline:none!important;
+  box-shadow:none!important;
   background:linear-gradient(180deg,#FFD67A 0%,#E1A33B 100%)!important;
   border-color:#C98C28!important;
 }
-body.single-movie .abh-library-actions a.abh-visit-library:focus{filter:none}
+body.single-movie .abh-library-actions a.abh-visit-library:focus,
+body.single-movie .abh-library-actions a.abh-visit-library:focus-visible{filter:none}
 </style>';
 	},
 	40
@@ -361,6 +369,8 @@ add_action( "wp_footer", function () {
 .logged-in .abh-library-actions:not(.is-ready) .abh-library-add-wrap,
 .logged-in .abh-library-actions:not(.is-ready) .abh-library-remove-wrap { visibility: hidden; }
 .abh-library-watched-fields[hidden]{display:none!important;}
+.abh-library-watched{cursor:pointer}
+.abh-library-watched:focus,.abh-library-watched:focus-visible{outline:none;border-color:#C98C28;}
 .abh-journal-error{margin:0;color:#b42318;font-size:0.9rem;}
 .abh-journal-error[hidden]{display:none!important;}
 #abh-library-journal-modal.abh-confirm{align-items:flex-start;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:20px 16px;background:rgba(20,34,44,.58);}
@@ -369,7 +379,11 @@ add_action( "wp_footer", function () {
 #abh-library-journal-modal .abh-library-journal > button.frm_submit,
 #abh-library-journal-modal .abh-library-journal > button[type="submit"]{position:sticky;bottom:0;z-index:2;width:100%;margin-top:8px;padding:12px 18px!important;border:2px solid #B67818!important;border-radius:999px!important;background:linear-gradient(180deg,#F4C15A 0%,#D48B1F 100%)!important;color:#2A4657!important;font-weight:700!important;box-shadow:0 -14px 18px rgba(255,255,255,.96);}
 #abh-library-journal-modal .abh-library-journal > button.frm_submit:hover,
-#abh-library-journal-modal .abh-library-journal > button[type="submit"]:hover{background:linear-gradient(180deg,#FFD67A 0%,#E1A33B 100%)!important;border-color:#C98C28!important;color:#2A4657!important;}
+#abh-library-journal-modal .abh-library-journal > button.frm_submit:focus,
+#abh-library-journal-modal .abh-library-journal > button.frm_submit:focus-visible,
+#abh-library-journal-modal .abh-library-journal > button[type="submit"]:hover,
+#abh-library-journal-modal .abh-library-journal > button[type="submit"]:focus,
+#abh-library-journal-modal .abh-library-journal > button[type="submit"]:focus-visible{background:linear-gradient(180deg,#FFD67A 0%,#E1A33B 100%)!important;border-color:#C98C28!important;color:#2A4657!important;outline:none!important;box-shadow:0 -14px 18px rgba(255,255,255,.96)!important;}
 .abh-library-viewing{display:grid!important;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr) 28px;grid-template-areas:"date-label format-label remove" "date-input format-input remove" "other other other" "note-label note-label note-label" "note-input note-input note-input";column-gap:12px;row-gap:4px;align-items:center;padding:10px 10px 10px 12px;border:1px solid #e2e8ec;border-radius:12px;background:#fbfcfd;float:none!important;width:100%!important;}
 .abh-library-viewing>*{float:none!important;clear:none!important;max-width:none!important;}
 .abh-library-viewing-date-label{grid-area:date-label;}
@@ -482,9 +496,62 @@ document.addEventListener("DOMContentLoaded", function () {
     });
   }
 
+  function journalFocusables() {
+    if (!journalModal || journalModal.hidden) return [];
+    var sel = [
+      ".abh-confirm-close",
+      ".abh-library-watched",
+      ".abh-library-viewing-year",
+      ".abh-library-viewing-month",
+      ".abh-library-viewing-day",
+      "select[name*='[format]']",
+      ".abh-library-other-input",
+      ".abh-library-viewing-note-input",
+      ".abh-library-viewing-remove",
+      ".abh-library-viewing-add",
+      ".abh-library-star",
+      ".abh-library-rating-clear",
+      "textarea[name='notes']",
+      "button[type='submit']"
+    ].join(",");
+    return Array.prototype.filter.call(journalModal.querySelectorAll(sel), function (el) {
+      if (el.disabled || el.hidden) return false;
+      var wrap = el.closest("[hidden]");
+      if (wrap && wrap !== journalModal) return false;
+      return !!(el.offsetWidth || el.offsetHeight || el.getClientRects().length);
+    });
+  }
+
+  function bindJournalArrowNav() {
+    if (!journalModal || journalModal.getAttribute("data-abh-journal-arrows")) return;
+    journalModal.setAttribute("data-abh-journal-arrows", "1");
+    journalModal.addEventListener("keydown", function (e) {
+      var watchedLab = e.target && e.target.closest ? e.target.closest(".abh-library-watched") : null;
+      if (watchedLab && journalModal.contains(watchedLab) && (e.key === " " || e.key === "Enter")) {
+        e.preventDefault();
+        var box = watchedLab.querySelector("input[name='watched']");
+        if (box) {
+          box.checked = !box.checked;
+          box.dispatchEvent(new Event("change", { bubbles: true }));
+        }
+        return;
+      }
+      if (e.key !== "ArrowRight" && e.key !== "ArrowLeft" && e.key !== "ArrowDown" && e.key !== "ArrowUp") return;
+      var t = e.target;
+      if (t && t.tagName === "SELECT" && (e.key === "ArrowUp" || e.key === "ArrowDown")) return;
+      var items = journalFocusables();
+      if (items.length < 2) return;
+      var i = items.indexOf(t);
+      if (i < 0) return;
+      e.preventDefault();
+      var dir = (e.key === "ArrowRight" || e.key === "ArrowDown") ? 1 : -1;
+      items[(i + dir + items.length) % items.length].focus();
+    });
+  }
+
   bindArrowNav(document.querySelector(".abh-library-actions"));
   bindArrowNav(document.querySelector(".movie-actions"));
-  bindArrowNav(journalModal);
+  bindJournalArrowNav();
   bindArrowNav(dialog);
 
   function closeJournal() {
