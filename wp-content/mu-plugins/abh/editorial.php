@@ -171,6 +171,20 @@ document.addEventListener("DOMContentLoaded", function () {
 );
 
 add_action(
+	'admin_enqueue_scripts',
+	function ( $hook ) {
+		if ( $hook !== 'post.php' && $hook !== 'post-new.php' ) {
+			return;
+		}
+		$screen = function_exists( 'get_current_screen' ) ? get_current_screen() : null;
+		if ( ! $screen || $screen->post_type !== 'movie' ) {
+			return;
+		}
+		wp_enqueue_media();
+	}
+);
+
+add_action(
 	'add_meta_boxes',
 	function () {
 		add_meta_box(
@@ -187,6 +201,99 @@ add_action(
 				$error   = (string) get_post_meta( $post->ID, 'abh_fb_push_error', true );
 				echo '<p>Shown at the top of the movie page. The site is the source of truth — Facebook no longer overwrites this automatically.</p>';
 				echo '<textarea name="abh_editorial" rows="12" style="width:100%">' . esc_textarea( $text ) . '</textarea>';
+				$image_ids = get_post_meta( $post->ID, 'abh_fb_image_ids', true );
+				if ( ! is_array( $image_ids ) ) {
+					$image_ids = array();
+				}
+				$image_ids = array_values( array_unique( array_filter( array_map( 'intval', $image_ids ) ) ) );
+				echo '<p><label><strong>Photos</strong></label></p>';
+				echo '<input type="hidden" name="abh_image_ids" id="abh_image_ids" value="' . esc_attr( implode( ',', $image_ids ) ) . '" />';
+				echo '<div class="abh-thumbs" id="abh_gallery_preview">';
+				foreach ( $image_ids as $aid ) {
+					$src = wp_get_attachment_image_url( $aid, 'thumbnail' );
+					if ( ! $src ) {
+						continue;
+					}
+					echo '<div class="abh-thumb" data-id="' . esc_attr( (string) $aid ) . '">';
+					echo '<img src="' . esc_url( $src ) . '" alt="" />';
+					echo '<button type="button" class="abh-thumb-remove" aria-label="Remove">&times;</button>';
+					echo '</div>';
+				}
+				echo '</div>';
+				echo '<p><button type="button" class="button" id="abh_pick_images">Add photos</button></p>';
+				echo '<p class="description">Shown in the writeup gallery on the movie page and included when posting to Facebook.</p>';
+				echo '<style>
+.abh-thumbs{display:flex;flex-wrap:wrap;gap:.5rem;margin:.35rem 0}
+.abh-thumbs .abh-thumb{position:relative;width:72px;height:72px;border-radius:4px;overflow:hidden;border:1px solid #c3c4c7;background:#f0f0f1}
+.abh-thumbs .abh-thumb img{width:100%;height:100%;object-fit:cover;display:block}
+.abh-thumbs .abh-thumb button{position:absolute;top:2px;right:2px;width:22px;height:22px;border:0;border-radius:50%;background:rgba(0,0,0,.65);color:#fff;cursor:pointer;line-height:1}
+</style>';
+				echo '<script>
+(function(){
+  var hidden = document.getElementById("abh_image_ids");
+  var preview = document.getElementById("abh_gallery_preview");
+  var pickBtn = document.getElementById("abh_pick_images");
+  if (!hidden || !preview || !pickBtn) return;
+  function ids(){ return hidden.value ? hidden.value.split(",").map(function(x){return parseInt(x,10);}).filter(Boolean) : []; }
+  function mediaReady(){ return typeof wp !== "undefined" && wp.media; }
+  function setIds(list){ hidden.value = list.join(","); render(); }
+  function render(){
+    preview.innerHTML = "";
+    var list = ids();
+    list.forEach(function(id){
+      var wrap = document.createElement("div");
+      wrap.className = "abh-thumb";
+      wrap.dataset.id = String(id);
+      var img = document.createElement("img");
+      img.alt = "";
+      wrap.appendChild(img);
+      var rm = document.createElement("button");
+      rm.type = "button";
+      rm.className = "abh-thumb-remove";
+      rm.setAttribute("aria-label","Remove");
+      rm.textContent = "×";
+      rm.addEventListener("click", function(){ setIds(ids().filter(function(x){ return x !== id; })); });
+      wrap.appendChild(rm);
+      preview.appendChild(wrap);
+      if (mediaReady() && wp.media.attachment) {
+        var att = wp.media.attachment(id);
+        att.fetch().then(function(){
+          var url = att.get("sizes") && att.get("sizes").thumbnail ? att.get("sizes").thumbnail.url : att.get("url");
+          img.src = url || "";
+        });
+      }
+    });
+  }
+  preview.addEventListener("click", function(e){
+    var btn = e.target.closest(".abh-thumb-remove");
+    if (!btn) return;
+    e.preventDefault();
+    var wrap = btn.closest(".abh-thumb");
+    var id = wrap ? parseInt(wrap.dataset.id, 10) : 0;
+    if (id) setIds(ids().filter(function(x){ return x !== id; }));
+  });
+  var frame;
+  pickBtn.addEventListener("click", function(e){
+    e.preventDefault();
+    if (!mediaReady()) {
+      window.alert("The media library is still loading. Wait a second and click Add photos again.");
+      return;
+    }
+    if (!frame) {
+      frame = wp.media({ title: "Select photos", button: { text: "Add photos" }, multiple: true, library: { type: "image" } });
+      frame.on("select", function(){
+        var next = ids();
+        frame.state().get("selection").each(function(att){
+          var id = att.get("id");
+          if (next.indexOf(id) === -1) next.push(id);
+        });
+        setIds(next);
+      });
+    }
+    frame.open();
+  });
+})();
+</script>';
 				echo '<p><label for="abh_physical_notes"><strong>Viewing options</strong> (Facebook first comment)</label></p>';
 				echo '<textarea name="abh_physical_notes" id="abh_physical_notes" rows="5" style="width:100%" placeholder="2018, Arrow Video Blu-ray (limited edition).">' . esc_textarea( $notes ) . '</textarea>';
 				echo '<p class="description">Saved as disc editions when the text includes them. Facebook prepends VIEWING OPTIONS. Add a JustWatch (or other) link here if you want one on the comment.</p>';
@@ -264,6 +371,22 @@ add_action(
 		update_post_meta( $post_id, 'abh_editorial_manual', '1' );
 		if ( $text !== '' && ! get_post_meta( $post_id, 'abh_fb_post_time', true ) ) {
 			update_post_meta( $post_id, 'abh_fb_post_time', gmdate( 'Y-m-d\TH:i:sO' ) );
+		}
+		if ( isset( $_POST['abh_image_ids'] ) ) {
+			$raw = sanitize_text_field( wp_unslash( $_POST['abh_image_ids'] ) );
+			$ok  = array();
+			foreach ( preg_split( '/\s*,\s*/', $raw ) as $aid ) {
+				$aid = (int) $aid;
+				if ( $aid > 0 && wp_attachment_is_image( $aid ) ) {
+					$ok[] = $aid;
+				}
+			}
+			$ok = array_values( array_unique( $ok ) );
+			if ( $ok ) {
+				update_post_meta( $post_id, 'abh_fb_image_ids', $ok );
+			} else {
+				delete_post_meta( $post_id, 'abh_fb_image_ids' );
+			}
 		}
 		if ( isset( $_POST['abh_physical_notes'] ) && function_exists( 'abh_apply_physical_notes' ) ) {
 			abh_apply_physical_notes( (int) $post_id, wp_unslash( $_POST['abh_physical_notes'] ), 'staff' );
