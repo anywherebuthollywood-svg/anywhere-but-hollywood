@@ -1479,7 +1479,7 @@ function abh_fb_settings_page() {
 	echo '<input class="regular-text" id="abh_fb_page_id" name="abh_fb_page_id" value="' . esc_attr( abh_fb_page_id() ) . '" /></td></tr>';
 	echo '<tr><th><label for="abh_fb_page_token">Page access token</label></th><td>';
 	echo '<input class="regular-text" type="password" id="abh_fb_page_token" name="abh_fb_page_token" value="" autocomplete="off" placeholder="' . ( $has_token ? 'Token saved — paste to replace' : 'Paste Page token' ) . '" />';
-	echo '<p class="description">Graph API Explorer: Page token with <code>pages_read_engagement</code> and <code>pages_read_user_content</code> (comments), plus <code>pages_manage_posts</code> and <code>pages_manage_engagement</code> to publish the Page post and first comment. Not the Facebook Login app token used for Sign In.</p>';
+	echo '<p class="description">Graph API Explorer: Page token with <code>pages_read_engagement</code> and <code>pages_read_user_content</code> (comments), plus <code>pages_manage_posts</code> and <code>pages_manage_engagement</code> to publish the Page post and first comment. Add <code>read_insights</code> for Views and Viewers on Movies → Facebook. Not the Facebook Login app token used for Sign In.</p>';
 	if ( $has_token && function_exists( 'abh_fb_token_missing_publish_scopes' ) ) {
 		$missing = abh_fb_token_missing_publish_scopes();
 		if ( $missing ) {
