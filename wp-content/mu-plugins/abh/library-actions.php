@@ -333,9 +333,14 @@ add_action(
 		echo '<style id="abh-library-add-focus">
 body.single-movie .abh-library-actions button.abh-library-add:focus,
 body.single-movie .abh-library-actions button.abh-library-login:focus,
-body.single-movie .abh-library-actions a.abh-visit-library:focus{
-  outline:3px solid #d48b1f;outline-offset:3px;
+body.single-movie .abh-library-actions a.abh-visit-library:focus,
+.movie-actions button.abh-library-edit:focus,
+#abh-library-journal-modal .abh-library-journal > button[type="submit"]:focus{
+  outline:none;
+  background:linear-gradient(180deg,#FFD67A 0%,#E1A33B 100%)!important;
+  border-color:#C98C28!important;
 }
+body.single-movie .abh-library-actions a.abh-visit-library:focus{filter:none}
 </style>';
 	},
 	40
@@ -449,6 +454,38 @@ document.addEventListener("DOMContentLoaded", function () {
       window.setTimeout(function () { visit.focus(); }, 0);
     }
   }
+
+  function visibleActionButtons(root) {
+    if (!root) return [];
+    var nodes = root.querySelectorAll("a.frm_submit.button, button.frm_submit.button, button.abh-confirm-cancel, button.abh-confirm-ok, button.abh-confirm-close");
+    return Array.prototype.filter.call(nodes, function (el) {
+      if (el.disabled || el.hidden) return false;
+      var wrap = el.closest("[hidden]");
+      if (wrap && wrap !== root) return false;
+      return !!(el.offsetWidth || el.offsetHeight || el.getClientRects().length);
+    });
+  }
+
+  function bindArrowNav(root) {
+    if (!root || root.getAttribute("data-abh-arrows")) return;
+    root.setAttribute("data-abh-arrows", "1");
+    root.addEventListener("keydown", function (e) {
+      if (e.key !== "ArrowRight" && e.key !== "ArrowLeft" && e.key !== "ArrowDown" && e.key !== "ArrowUp") return;
+      if (e.target && (e.target.tagName === "TEXTAREA" || e.target.tagName === "INPUT" || e.target.tagName === "SELECT")) return;
+      var items = visibleActionButtons(root);
+      if (items.length < 2) return;
+      var i = items.indexOf(document.activeElement);
+      if (i < 0) return;
+      e.preventDefault();
+      var dir = (e.key === "ArrowRight" || e.key === "ArrowDown") ? 1 : -1;
+      items[(i + dir + items.length) % items.length].focus();
+    });
+  }
+
+  bindArrowNav(document.querySelector(".abh-library-actions"));
+  bindArrowNav(document.querySelector(".movie-actions"));
+  bindArrowNav(journalModal);
+  bindArrowNav(dialog);
 
   function closeJournal() {
     if (journalModal) journalModal.hidden = true;
