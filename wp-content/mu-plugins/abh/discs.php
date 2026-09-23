@@ -518,6 +518,27 @@ function abh_edition_merge_rejected( $from_id, $into_id ) {
 	);
 }
 
+function abh_edition_restore_trashed( $disc_id, $fields ) {
+	$disc_id = (int) $disc_id;
+	$fields  = abh_disc_sanitize_fields( $fields );
+	if ( $disc_id < 1 || $fields["format"] === "" ) {
+		return 0;
+	}
+	wp_untrash_post( $disc_id );
+	$merged = abh_edition_merge_fields( abh_edition_fields_from_post( $disc_id ), $fields );
+	abh_disc_write_fields( $disc_id, $merged );
+	update_post_meta( $disc_id, "abh_disc_source", "staff" );
+	wp_update_post(
+		array(
+			"ID"                     => $disc_id,
+			"post_status"            => "publish",
+			"post_title"             => abh_disc_title_from_fields( $merged ),
+			"abh_allow_disc_publish" => true,
+		)
+	);
+	return $disc_id;
+}
+
 function abh_edition_trashed_match( $movie_id, $fields ) {
 	$movie_id = (int) $movie_id;
 	$fields   = abh_disc_sanitize_fields( $fields );
@@ -768,7 +789,9 @@ function abh_add_edition( $movie_id, $fields, $args = array() ) {
 	if ( $source === "" ) {
 		$source = "member";
 	}
-	if ( $source !== "member" && abh_edition_is_rejected( $movie_id, $fields ) ) {
+	if ( $source === "staff" ) {
+		abh_edition_clear_rejected( $movie_id, $fields );
+	} elseif ( $source !== "member" && abh_edition_is_rejected( $movie_id, $fields ) ) {
 		return 0;
 	}
 	$want_ident = abh_edition_identity( $fields );
@@ -817,6 +840,9 @@ function abh_add_edition( $movie_id, $fields, $args = array() ) {
 	if ( $source !== "member" ) {
 		$trashed_id = abh_edition_trashed_match( $movie_id, $fields );
 		if ( $trashed_id ) {
+			if ( $source === "staff" ) {
+				return abh_edition_restore_trashed( $trashed_id, $fields );
+			}
 			abh_edition_reject( $movie_id, abh_edition_fields_from_post( $trashed_id ) );
 			abh_edition_reject( $movie_id, $fields );
 			return 0;

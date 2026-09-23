@@ -52,6 +52,41 @@ function abh_movie_editorial_html( $post_id = 0 ) {
 	return wpautop( esc_html( $text ) );
 }
 
+/**
+ * Image URL for the movie-page gallery.
+ *
+ * Prefer a file that is on disk. If that check fails, still use the attachment
+ * URL the movie editor shows, so photos added on Compose are not waiting on a
+ * Facebook sync. Facebook CDN URLs stay out.
+ *
+ * @param int    $attachment_id Attachment ID.
+ * @param string $size          Image size.
+ * @return string
+ */
+function abh_movie_gallery_image_url( $attachment_id, $size = 'large' ) {
+	$attachment_id = (int) $attachment_id;
+	if ( $attachment_id < 1 ) {
+		return '';
+	}
+	$url = '';
+	if ( function_exists( 'abh_usable_attachment_url' ) ) {
+		$url = abh_usable_attachment_url( $attachment_id, $size );
+	}
+	if ( $url === '' ) {
+		$url = (string) wp_get_attachment_image_url( $attachment_id, $size );
+	}
+	if ( $url === '' ) {
+		$url = (string) wp_get_attachment_url( $attachment_id );
+	}
+	if ( $url === '' ) {
+		return '';
+	}
+	if ( function_exists( 'abh_is_fbcdn_url' ) && abh_is_fbcdn_url( $url ) ) {
+		return '';
+	}
+	return $url;
+}
+
 function abh_movie_fb_images_html( $post_id = 0, $max_visible = 0 ) {
 	$post_id = $post_id ? (int) $post_id : get_the_ID();
 	if ( ! $post_id ) {
@@ -75,10 +110,16 @@ function abh_movie_fb_images_html( $post_id = 0, $max_visible = 0 ) {
 		if ( $id < 1 ) {
 			continue;
 		}
-		$full = function_exists( 'abh_usable_attachment_url' ) ? abh_usable_attachment_url( $id, 'large' ) : '';
-		$thumb_url = function_exists( 'abh_usable_attachment_url' ) ? abh_usable_attachment_url( $id, 'medium_large' ) : '';
-		if ( $full === '' || $thumb_url === '' ) {
+		$full      = abh_movie_gallery_image_url( $id, 'large' );
+		$thumb_url = abh_movie_gallery_image_url( $id, 'medium_large' );
+		if ( $full === '' && $thumb_url === '' ) {
 			continue;
+		}
+		if ( $full === '' ) {
+			$full = $thumb_url;
+		}
+		if ( $thumb_url === '' ) {
+			$thumb_url = $full;
 		}
 		$alt = get_post_meta( $id, '_wp_attachment_image_alt', true );
 		$alt = is_string( $alt ) ? $alt : '';
@@ -220,24 +261,28 @@ add_action(
 				$can_fb  = function_exists( 'abh_fb_can_push' ) && abh_fb_can_push();
 				$error   = (string) get_post_meta( $post->ID, 'abh_fb_push_error', true );
 				echo '<p>Shown at the top of the movie page. The site is the source of truth — Facebook no longer overwrites this automatically.</p>';
-				$claude_ready = function_exists( 'abh_writeup_is_draft' )
-					&& abh_writeup_is_draft( $post->ID )
-					&& function_exists( 'abh_user_can_compose_writeup' )
+				$claude_is_draft   = function_exists( 'abh_writeup_is_draft' ) && abh_writeup_is_draft( $post->ID );
+				$claude_is_catalog = ! $claude_is_draft && function_exists( 'abh_movie_has_writeup' ) && ! abh_movie_has_writeup( $post->ID );
+				$can_claude        = function_exists( 'abh_user_can_compose_writeup' )
 					&& abh_user_can_compose_writeup()
 					&& function_exists( 'abh_claude_api_key' )
 					&& abh_claude_api_key() !== '';
+				$claude_ready      = $can_claude && ( $claude_is_draft || $claude_is_catalog );
 				if ( $claude_ready ) {
 					$saved_angle   = (string) get_post_meta( $post->ID, 'abh_claude_angle', true );
 					$saved_related = function_exists( 'abh_claude_related_cards' ) ? abh_claude_related_cards( get_post_meta( $post->ID, 'abh_claude_related_ids', true ) ) : array();
-					echo '<p><label for="abh_claude_angle"><strong>Angle for Claude</strong> <span style="font-weight:400;color:#646970">(optional)</span></label></p>';
-					echo '<textarea name="abh_claude_angle" id="abh_claude_angle" rows="3" style="width:100%" placeholder="For example: frame this as an alternate version of the same story as The Exorcism of Emily Rose.">' . esc_textarea( $saved_angle ) . '</textarea>';
-					echo '<p class="description">Sent with Draft with Claude. It shapes the piece. Update the movie to keep it with the draft.</p>';
-					echo '<p><label for="abh_claude_related_query"><strong>Related posts on the site</strong> <span style="font-weight:400;color:#646970">(optional)</span></label></p>';
-					echo '<input type="search" class="regular-text" id="abh_claude_related_query" placeholder="Search writeups…" />';
+					echo '<div class="abh-claude-brief">';
+					echo '<div><p><label for="abh_claude_angle"><strong>Angle for Claude</strong> <span style="font-weight:400;color:#646970">(optional)</span></label></p>';
+					echo '<textarea name="abh_claude_angle" id="abh_claude_angle" rows="1" placeholder="' . esc_attr( 'Example: "Requiem" is alternate take on "Emily Rose" story' ) . '">' . esc_textarea( $saved_angle ) . '</textarea>';
+					echo '<p class="description">Sent with Draft with Claude. It shapes the piece. Update the movie to keep it with the draft.</p></div>';
+					echo '<div><p><label for="abh_claude_related_query"><strong>Related posts on the site</strong> <span style="font-weight:400;color:#646970">(optional)</span></label></p>';
+					echo '<input type="search" id="abh_claude_related_query" placeholder="Search writeups…" />';
 					echo '<ul id="abh_claude_related_results" hidden style="list-style:none;margin:.5rem 0 0;padding:0;border:1px solid #dcdcde;border-radius:6px;max-height:16rem;overflow:auto"></ul>';
 					echo '<ul id="abh_claude_related_picks" style="list-style:none;margin:.5rem 0 0;padding:0;display:flex;flex-wrap:wrap;gap:.4rem"></ul>';
 					echo '<input type="hidden" name="abh_claude_related_ids" id="abh_claude_related_ids" value="' . esc_attr( implode( ',', array_map( 'intval', wp_list_pluck( $saved_related, 'id' ) ) ) ) . '" />';
-					echo '<p class="description">Attach a writeup already on the site when the angle depends on it. Up to three.</p>';
+					echo '<p class="description">Attach a writeup already on the site when the angle depends on it. Up to three.</p></div>';
+					echo '</div>';
+					echo '<style>.abh-claude-brief{display:grid;grid-template-columns:1fr 1fr;gap:1.25rem;align-items:start;margin:0 0 .75rem}.abh-claude-brief label{display:block}.abh-claude-brief input[type=search],.abh-claude-brief textarea{width:100%;max-width:100%;height:30px;min-height:30px;box-sizing:border-box;line-height:28px;padding:0 8px}.abh-claude-brief textarea{resize:vertical;overflow:auto}@media (max-width:782px){.abh-claude-brief{grid-template-columns:1fr}}</style>';
 					echo '<script>window.abhClaudeRelated = ' . wp_json_encode( $saved_related ) . ';</script>';
 				}
 				echo '<p style="display:flex;align-items:center;justify-content:space-between;gap:.75rem;margin:0 0 .35rem">';
@@ -257,7 +302,10 @@ add_action(
 						$claude_tmdb = abh_normalize_tmdb_id( get_post_meta( $post->ID, 'cf_tmdb_id', true ) );
 					}
 					$related_nonce = wp_create_nonce( 'abh_claude_related' );
-					echo '<p class="description" id="abh_editorial_claude_status">Uses the five Facebook writeups people engaged with most, including their viewing options. The angle and related posts go with that request. Update the movie to keep the draft.</p>';
+					$claude_keep = $claude_is_catalog
+						? 'Update the movie to save it as a draft. It stays off the site until you publish.'
+						: 'Update the movie to keep the draft.';
+					echo '<p class="description" id="abh_editorial_claude_status">Uses the five Facebook writeups people engaged with most. The angle and related posts go with that request. It fills the writeup only. ' . esc_html( $claude_keep ) . '</p>';
 					echo '<script>
 (function(){
   var btn = document.getElementById("abh_editorial_claude");
@@ -355,8 +403,7 @@ add_action(
   if (!btn || !box) return;
   btn.addEventListener("click", function(e){
     e.preventDefault();
-    var notesBox = document.getElementById("abh_physical_notes");
-    if ((box.value.trim() || (notesBox && notesBox.value.trim())) && !window.confirm("Replace the writeup and viewing options with a new Claude draft?")) return;
+    if (box.value.trim() && !window.confirm("Replace the writeup with a new Claude draft?")) return;
     btn.disabled = true;
     if (status) status.textContent = "Drafting…";
     var angleEl = document.getElementById("abh_claude_angle");
@@ -377,14 +424,7 @@ add_action(
           return;
         }
         box.value = (json.data && json.data.writeup) ? json.data.writeup : "";
-        var gotNotes = json.data && typeof json.data.notes === "string" && json.data.notes.trim();
-        if (notesBox && gotNotes) {
-          notesBox.value = json.data.notes;
-          notesBox.dispatchEvent(new Event("input", { bubbles: true }));
-        }
-        if (status) status.textContent = gotNotes
-          ? "Draft is in the writeup and viewing options. Update the movie to keep it."
-          : "Draft is in the writeup. Viewing options were left blank. Update the movie to keep it.";
+        if (status) status.textContent = "Draft is in the writeup. Viewing options were left as they are. " + ' . wp_json_encode( $claude_keep ) . ';
       })
       .catch(function(){
         if (status) status.textContent = "Draft failed. Try again.";
@@ -407,18 +447,19 @@ add_action(
 					if ( ! $src ) {
 						continue;
 					}
-					echo '<div class="abh-thumb" data-id="' . esc_attr( (string) $aid ) . '">';
+					echo '<div class="abh-thumb" draggable="true" data-id="' . esc_attr( (string) $aid ) . '">';
 					echo '<img src="' . esc_url( $src ) . '" alt="" />';
 					echo '<button type="button" class="abh-thumb-remove" aria-label="Remove">&times;</button>';
 					echo '</div>';
 				}
 				echo '</div>';
 				echo '<p><button type="button" class="button" id="abh_pick_images">Add photos</button></p>';
-				echo '<p class="description">Shown in the writeup gallery on the movie page and included when posting to Facebook.</p>';
+				echo '<p class="description">Drag to set the order. Shown in the writeup gallery on the movie page, and included in this order when posting to Facebook. Update the movie to save it.</p>';
 				echo '<style>
 .abh-thumbs{display:flex;flex-wrap:wrap;gap:.5rem;margin:.35rem 0}
-.abh-thumbs .abh-thumb{position:relative;width:72px;height:72px;border-radius:4px;overflow:hidden;border:1px solid #c3c4c7;background:#f0f0f1}
-.abh-thumbs .abh-thumb img{width:100%;height:100%;object-fit:cover;display:block}
+.abh-thumbs .abh-thumb{position:relative;width:72px;height:72px;border-radius:4px;overflow:hidden;border:1px solid #c3c4c7;background:#f0f0f1;cursor:grab}
+.abh-thumbs .abh-thumb.is-dragging{opacity:.45}
+.abh-thumbs .abh-thumb img{width:100%;height:100%;object-fit:cover;display:block;pointer-events:none}
 .abh-thumbs .abh-thumb button{position:absolute;top:2px;right:2px;width:22px;height:22px;border:0;border-radius:50%;background:rgba(0,0,0,.65);color:#fff;cursor:pointer;line-height:1}
 </style>';
 				echo '<script>
@@ -429,6 +470,43 @@ add_action(
   if (!hidden || !preview || !pickBtn) return;
   function ids(){ return hidden.value ? hidden.value.split(",").map(function(x){return parseInt(x,10);}).filter(Boolean) : []; }
   function mediaReady(){ return typeof wp !== "undefined" && wp.media; }
+  function syncFromDom(){
+    var list = [];
+    Array.prototype.forEach.call(preview.querySelectorAll(".abh-thumb"), function(el){
+      var id = parseInt(el.dataset.id, 10);
+      if (id) list.push(id);
+    });
+    hidden.value = list.join(",");
+  }
+  function dragAfter(x, y){
+    var best = { offset: -Infinity, element: null };
+    Array.prototype.forEach.call(preview.querySelectorAll(".abh-thumb:not(.is-dragging)"), function(child){
+      var box = child.getBoundingClientRect();
+      var offsetX = x - box.left - box.width / 2;
+      var offsetY = y - box.top - box.height / 2;
+      var offset = Math.abs(offsetY) > box.height / 2 ? offsetY : offsetX;
+      if (offset < 0 && offset > best.offset) best = { offset: offset, element: child };
+    });
+    return best.element;
+  }
+  function prepareThumb(wrap){
+    wrap.draggable = true;
+    wrap.addEventListener("dragstart", function(e){
+      if (e.target.closest && e.target.closest(".abh-thumb-remove")) {
+        e.preventDefault();
+        return;
+      }
+      wrap.classList.add("is-dragging");
+      if (e.dataTransfer) {
+        e.dataTransfer.effectAllowed = "move";
+        try { e.dataTransfer.setData("text/plain", wrap.dataset.id || ""); } catch (err) {}
+      }
+    });
+    wrap.addEventListener("dragend", function(){
+      wrap.classList.remove("is-dragging");
+      syncFromDom();
+    });
+  }
   function setIds(list){ hidden.value = list.join(","); render(); }
   function render(){
     preview.innerHTML = "";
@@ -447,6 +525,7 @@ add_action(
       rm.textContent = "×";
       rm.addEventListener("click", function(){ setIds(ids().filter(function(x){ return x !== id; })); });
       wrap.appendChild(rm);
+      prepareThumb(wrap);
       preview.appendChild(wrap);
       if (mediaReady() && wp.media.attachment) {
         var att = wp.media.attachment(id);
@@ -457,6 +536,16 @@ add_action(
       }
     });
   }
+  Array.prototype.forEach.call(preview.querySelectorAll(".abh-thumb"), prepareThumb);
+  preview.addEventListener("dragover", function(e){
+    var dragging = preview.querySelector(".abh-thumb.is-dragging");
+    if (!dragging) return;
+    e.preventDefault();
+    if (e.dataTransfer) e.dataTransfer.dropEffect = "move";
+    var after = dragAfter(e.clientX, e.clientY);
+    if (after) preview.insertBefore(dragging, after);
+    else preview.appendChild(dragging);
+  });
   preview.addEventListener("click", function(e){
     var btn = e.target.closest(".abh-thumb-remove");
     if (!btn) return;
@@ -487,12 +576,79 @@ add_action(
   });
 })();
 </script>';
-				echo '<p><label for="abh_physical_notes"><strong>Viewing options</strong> (Facebook first comment)</label></p>';
+				if ( $can_claude && ! isset( $claude_nonce ) ) {
+					$claude_nonce  = wp_create_nonce( 'abh_claude_draft' );
+					$claude_manual = get_post_meta( $post->ID, 'abh_manual_movie', true ) === '1';
+					$claude_tmdb   = '';
+					if ( preg_match( '/^[0-9]+$/', (string) $post->post_name ) ) {
+						$claude_tmdb = (string) (int) $post->post_name;
+					} elseif ( function_exists( 'abh_normalize_tmdb_id' ) ) {
+						$claude_tmdb = abh_normalize_tmdb_id( get_post_meta( $post->ID, 'cf_tmdb_id', true ) );
+					}
+				}
+				if ( $can_claude ) {
+					$saved_prompt = (string) get_post_meta( $post->ID, 'abh_claude_physical_prompt', true );
+					echo '<p style="margin:1rem 0 .35rem"><label for="abh_claude_physical_prompt"><strong>Prompt for Claude</strong> <span style="font-weight:400;color:#646970">(optional)</span></label></p>';
+					echo '<textarea name="abh_claude_physical_prompt" id="abh_claude_physical_prompt" rows="1" placeholder="' . esc_attr( 'Example: Criterion DVD in 2003 and Region A Blu-ray in 2011 only' ) . '" style="width:100%;max-width:100%;height:30px;min-height:30px;box-sizing:border-box;line-height:28px;padding:0 8px;resize:vertical;overflow:auto">' . esc_textarea( $saved_prompt ) . '</textarea>';
+					echo '<p class="description">Sent with Draft with Claude. It shapes the viewing options, and a request to look up a date is searched first. Update the movie to keep it.</p>';
+				}
+				echo '<p style="display:flex;align-items:center;justify-content:space-between;gap:.75rem;margin:0 0 .35rem">';
+				echo '<label for="abh_physical_notes"><strong>Viewing Options</strong></label>';
+				if ( $can_claude ) {
+					echo '<button type="button" class="button" id="abh_editorial_physical">Draft with Claude</button>';
+				}
+				echo '</p>';
 				echo '<textarea name="abh_physical_notes" id="abh_physical_notes" rows="5" style="width:100%" placeholder="2018, Arrow Video Blu-ray (limited edition).">' . esc_textarea( $notes ) . '</textarea>';
+				if ( $can_claude ) {
+					$physical_keep = ( $claude_is_draft || $claude_is_catalog )
+						? 'Writes a physical-media paragraph into Viewing Options and leaves the writeup as it is.'
+						: 'Writes a physical-media paragraph into Viewing Options. The writeup stays on the site. Update the movie to save the discs.';
+					echo '<p class="description" id="abh_editorial_physical_status">' . esc_html( $physical_keep ) . '</p>';
+				}
+				if ( $can_claude ) {
+					echo '<script>
+(function(){
+  var btn = document.getElementById("abh_editorial_physical");
+  var notes = document.getElementById("abh_physical_notes");
+  var status = document.getElementById("abh_editorial_physical_status");
+  if (!btn || !notes) return;
+  btn.addEventListener("click", function(e){
+    e.preventDefault();
+    if (notes.value.trim() && !window.confirm("Replace the viewing options with a new physical media paragraph?")) return;
+    btn.disabled = true;
+    if (status) status.textContent = "Drafting…";
+    var fd = new FormData();
+    fd.append("action", "abh_claude_physical");
+    fd.append("nonce", ' . wp_json_encode( $claude_nonce ) . ');
+    fd.append("mode", ' . wp_json_encode( $claude_manual ? 'manual' : 'tmdb' ) . ');
+    fd.append("movie_id", ' . wp_json_encode( (string) (int) $post->ID ) . ');
+    fd.append("tmdb_id", ' . wp_json_encode( $claude_tmdb ) . ');
+    var promptEl = document.getElementById("abh_claude_physical_prompt");
+    fd.append("prompt", promptEl ? promptEl.value : "");
+    fetch(ajaxurl, { method: "POST", body: fd, credentials: "same-origin" })
+      .then(function(r){ return r.json().then(function(json){ return { json: json }; }); })
+      .then(function(res){
+        var json = res.json || {};
+        if (!json.success) {
+          if (status) status.textContent = (json.data && json.data.message) ? json.data.message : "The physical media paragraph failed.";
+          return;
+        }
+        notes.value = (json.data && json.data.notes) ? json.data.notes : "";
+        notes.dispatchEvent(new Event("input", { bubbles: true }));
+        if (status) status.textContent = "The physical media paragraph is in Viewing Options. Update the movie to keep it.";
+      })
+      .catch(function(){
+        if (status) status.textContent = "The physical media paragraph failed. Try again.";
+      })
+      .then(function(){ btn.disabled = false; });
+  });
+})();
+</script>';
+				}
 				echo '<p class="description">Saved as disc editions when the text includes them. Facebook prepends VIEWING OPTIONS. Add a JustWatch (or other) link here if you want one on the comment.</p>';
 				$want_footer = function_exists( 'abh_fb_want_viewing_footer' ) ? abh_fb_want_viewing_footer( $post->ID ) : ( trim( $notes ) !== '' );
-				echo '<p><label><input type="checkbox" name="abh_fb_footer_viewing_options" id="abh_fb_footer_viewing_options" value="1" ' . checked( $want_footer, true, false ) . ' /> Viewing options in first comment</label></p>';
-				echo '<p class="description">Adds this line to the Facebook post when viewing options has text. Uncheck to omit it. Update the movie to save this before posting to Facebook.</p>';
+				echo '<p><label><input type="checkbox" name="abh_fb_footer_viewing_options" id="abh_fb_footer_viewing_options" value="1" ' . checked( $want_footer, true, false ) . ' /> Sync to Facebook first comment</label></p>';
+				echo '<p class="description">Posts these viewing options as the first comment on the Facebook post. Uncheck to keep them on the site only. Update the movie to save this before posting to Facebook.</p>';
 				echo '<script>(function(){var n=document.getElementById("abh_physical_notes"),f=document.getElementById("abh_fb_footer_viewing_options");if(!n||!f)return;function has(){return n.value.replace(/\\s+/g,"").length>0;}var had=has();function s(){var on=has();f.disabled=!on;if(!on)f.checked=false;else if(!had)f.checked=true;had=on;}n.addEventListener("input",s);n.addEventListener("change",s);s();})();</script>';
 				$hold = function_exists( 'abh_writeup_hold_until' ) ? abh_writeup_hold_until( $post->ID ) : 0;
 				if ( $hold > time() ) {
@@ -561,14 +717,36 @@ add_action(
 		if ( ! current_user_can( 'edit_post', $post_id ) ) {
 			return;
 		}
+		$was_live = function_exists( 'abh_writeup_is_draft' ) && function_exists( 'abh_movie_has_writeup' )
+			&& ! abh_writeup_is_draft( $post_id )
+			&& abh_movie_has_writeup( $post_id );
+		$publishing = isset( $_POST['abh_publish_writeup'] )
+			&& (string) wp_unslash( $_POST['abh_publish_writeup'] ) === '1'
+			&& function_exists( 'abh_user_can_compose_writeup' )
+			&& abh_user_can_compose_writeup();
 		$text = isset( $_POST['abh_editorial'] ) ? sanitize_textarea_field( wp_unslash( $_POST['abh_editorial'] ) ) : '';
 		update_post_meta( $post_id, 'abh_editorial', $text );
+		if ( $publishing && $text !== '' ) {
+			delete_post_meta( $post_id, 'abh_writeup_draft' );
+			delete_post_meta( $post_id, 'abh_writeup_draft_when' );
+			delete_post_meta( $post_id, 'abh_writeup_draft_fb' );
+			delete_post_meta( $post_id, 'abh_writeup_hold_until' );
+			wp_clear_scheduled_hook( 'abh_writeup_go_live', array( $post_id ) );
+		} elseif ( ! $was_live && $text !== '' && function_exists( 'abh_writeup_is_draft' ) && ! abh_writeup_is_draft( $post_id ) ) {
+			update_post_meta( $post_id, 'abh_writeup_draft', '1' );
+			if ( ! get_post_meta( $post_id, 'abh_writeup_draft_when', true ) ) {
+				update_post_meta( $post_id, 'abh_writeup_draft_when', current_time( 'mysql' ) );
+			}
+		}
 		if ( isset( $_POST['abh_claude_angle'] ) && function_exists( 'abh_claude_save_brief' ) ) {
 			abh_claude_save_brief(
 				(int) $post_id,
 				wp_unslash( $_POST['abh_claude_angle'] ),
 				isset( $_POST['abh_claude_related_ids'] ) ? wp_unslash( $_POST['abh_claude_related_ids'] ) : ''
 			);
+		}
+		if ( isset( $_POST['abh_claude_physical_prompt'] ) && function_exists( 'abh_claude_save_physical_prompt' ) ) {
+			abh_claude_save_physical_prompt( (int) $post_id, wp_unslash( $_POST['abh_claude_physical_prompt'] ) );
 		}
 		update_post_meta( $post_id, 'abh_editorial_manual', '1' );
 		if ( $text !== '' && ! get_post_meta( $post_id, 'abh_fb_post_time', true ) ) {
@@ -657,7 +835,7 @@ add_filter(
 			return $states;
 		}
 		if ( function_exists( 'abh_writeup_is_draft' ) && abh_writeup_is_draft( $post->ID ) ) {
-			$states['abh_draft'] = 'Draft';
+			$states['abh_draft'] = 'Writeup draft';
 			return $states;
 		}
 		if ( ! abh_movie_has_writeup( $post->ID ) ) {
@@ -671,6 +849,78 @@ add_filter(
 	},
 	10,
 	2
+);
+
+add_action(
+	'post_submitbox_misc_actions',
+	function ( $post ) {
+		if ( ! $post || $post->post_type !== 'movie' || ! abh_writeup_is_draft( $post->ID ) ) {
+			return;
+		}
+		$can_publish = function_exists( 'abh_user_can_compose_writeup' ) && abh_user_can_compose_writeup();
+		echo '<div class="misc-pub-section">Writeup: <strong>Draft</strong>. The movie page stays public. Update keeps the draft.';
+		if ( $can_publish ) {
+			echo ' <strong>Publish on site</strong> puts the writeup on the site.</div>';
+			echo '<div class="misc-pub-section" style="padding-top:0"><button type="submit" name="abh_publish_writeup" id="abh_publish_writeup" class="button button-primary button-large" value="1">Publish on site</button></div>';
+		} else {
+			echo '</div>';
+		}
+	}
+);
+
+add_filter(
+	'redirect_post_location',
+	function ( $location, $post_id ) {
+		if ( get_post_type( $post_id ) !== 'movie' || empty( $_POST['abh_publish_writeup'] ) ) {
+			return $location;
+		}
+		if ( function_exists( 'abh_writeup_is_draft' ) && abh_writeup_is_draft( $post_id ) ) {
+			return $location;
+		}
+		return add_query_arg( 'abh_published', '1', $location );
+	},
+	10,
+	2
+);
+
+add_action(
+	'admin_notices',
+	function () {
+		if ( ! is_admin() || empty( $_GET['abh_published'] ) ) {
+			return;
+		}
+		$screen = function_exists( 'get_current_screen' ) ? get_current_screen() : null;
+		if ( ! $screen || $screen->base !== 'post' || $screen->post_type !== 'movie' ) {
+			return;
+		}
+		echo '<div class="notice notice-success is-dismissible"><p>Writeup published on the site.</p></div>';
+	}
+);
+
+add_filter(
+	'get_user_option_closedpostboxes_movie',
+	function ( $closed ) {
+		$start_closed = array( 'postexcerpt', 'trackbacksdiv', 'postcustom' );
+		if ( ! is_array( $closed ) ) {
+			$closed = array();
+		}
+		return array_values( array_unique( array_merge( $closed, $start_closed ) ) );
+	}
+);
+
+add_action(
+	'admin_footer-post.php',
+	function () {
+		$screen = function_exists( 'get_current_screen' ) ? get_current_screen() : null;
+		if ( ! $screen || $screen->base !== 'post' || $screen->post_type !== 'movie' ) {
+			return;
+		}
+		$post = get_post();
+		if ( ! $post || ! abh_writeup_is_draft( $post->ID ) ) {
+			return;
+		}
+		echo '<script>jQuery(function(){var display=document.getElementById("post-status-display");if(display)display.textContent="Writeup draft";var form=document.getElementById("post");if(!form)return;form.addEventListener("submit",function(e){var submitter=e.submitter;if(!submitter||submitter.name!=="abh_publish_writeup")return;var writeup=document.getElementById("abh_editorial_text");if(writeup&&!writeup.value.trim()){e.preventDefault();window.alert("Writeup text is required.");return;}var notes=document.getElementById("abh_physical_notes");var empty=!notes||!notes.value.replace(/\\s+/g,"").length;if(empty&&!window.confirm("Publish this writeup without a Viewing Options paragraph?"))e.preventDefault();});});</script>';
+	}
 );
 
 add_filter(

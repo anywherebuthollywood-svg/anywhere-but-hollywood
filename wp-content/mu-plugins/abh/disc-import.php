@@ -201,9 +201,13 @@ function abh_fb_parse_physical_editions( $text ) {
 	$editions = array();
 	$seen     = array();
 	foreach ( abh_fb_physical_chunks( $text ) as $chunk ) {
-		$pieces = preg_split( "/\\s+while\\s+|;\\s+|,\\s+and\\s+/i", $chunk );
+		$pieces = preg_split( "/\\s+while\\s+|;\\s+|\\s+and\\s+/i", $chunk );
+		$shared_label = abh_fb_guess_label( $chunk );
 		foreach ( $pieces as $piece ) {
-			$piece   = trim( $piece );
+			$piece = trim( $piece );
+			if ( $shared_label !== "" && abh_fb_guess_label( $piece ) === "" ) {
+				$piece .= " " . $shared_label;
+			}
 			$formats = abh_fb_formats_in_text( $piece );
 			if ( ! $formats ) {
 				continue;
@@ -332,30 +336,70 @@ function abh_apply_physical_notes( $movie_id, $text, $source = "staff" ) {
 			$author = (int) $admins[0];
 		}
 	}
-	$added = 0;
-	if ( ! function_exists( "abh_fb_parse_physical_editions" ) || ! function_exists( "abh_add_edition" ) ) {
-		return array(
-			"notes" => true,
-			"added" => 0,
-		);
-	}
-	foreach ( abh_fb_parse_physical_editions( $text ) as $fields ) {
-		$id = abh_add_edition(
-			$movie_id,
-			$fields,
-			array(
-				"author" => $author,
-				"source" => $source,
-			)
-		);
-		if ( $id ) {
-			$added++;
+	$added  = 0;
+	$wanted = array();
+	if ( function_exists( "abh_fb_parse_physical_editions" ) && function_exists( "abh_add_edition" ) ) {
+		$wanted = abh_fb_parse_physical_editions( $text );
+		foreach ( $wanted as $fields ) {
+			$merged_id = abh_physical_merge_parsed_edition( $movie_id, $fields );
+			if ( $merged_id ) {
+				continue;
+			}
+			$id = abh_add_edition(
+				$movie_id,
+				$fields,
+				array(
+					"author" => $author,
+					"source" => $source,
+				)
+			);
+			if ( $id ) {
+				$added++;
+			}
 		}
+	}
+	if ( function_exists( "abh_collapse_edition_duplicates" ) ) {
+		abh_collapse_edition_duplicates( $movie_id );
 	}
 	return array(
 		"notes" => true,
 		"added" => $added,
 	);
+}
+
+/**
+ * Fill a same-format edition from the viewing-options text instead of adding a second row.
+ * Same label, or a stored row that has no label yet.
+ *
+ * @param int   $movie_id Movie post ID.
+ * @param array $fields   Parsed edition fields.
+ * @return int Disc ID that was updated, or 0.
+ */
+function abh_physical_merge_parsed_edition( $movie_id, $fields ) {
+	if ( ! function_exists( "abh_edition_list" ) || ! function_exists( "abh_disc_sanitize_fields" ) || ! function_exists( "abh_edition_merge_fields" ) ) {
+		return 0;
+	}
+	$fields = abh_disc_sanitize_fields( $fields );
+	if ( $fields["format"] === "" ) {
+		return 0;
+	}
+	$want_label = function_exists( "abh_edition_norm_label" ) ? abh_edition_norm_label( $fields["label"] ) : strtolower( (string) $fields["label"] );
+	foreach ( abh_edition_list( $movie_id ) as $disc ) {
+		$have = abh_edition_fields_from_post( $disc->ID );
+		if ( $have["format"] !== $fields["format"] ) {
+			continue;
+		}
+		$have_label = function_exists( "abh_edition_norm_label" ) ? abh_edition_norm_label( $have["label"] ) : strtolower( (string) $have["label"] );
+		if ( $have_label !== "" && $want_label !== "" && $have_label !== $want_label ) {
+			continue;
+		}
+		$merged = abh_edition_merge_fields( $have, $fields );
+		if ( function_exists( "abh_edition_fields_equal" ) && ! abh_edition_fields_equal( $have, $merged ) ) {
+			abh_disc_write_fields( $disc->ID, $merged );
+		}
+		return (int) $disc->ID;
+	}
+	return 0;
 }
 
 function abh_fb_apply_physical_comment( $movie_id, $fb_post ) {

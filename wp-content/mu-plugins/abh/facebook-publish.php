@@ -133,8 +133,8 @@ function abh_fb_has_viewing_notes( $movie_id ) {
 }
 
 /**
- * Whether to append “Viewing options in first comment.” Default on, and only
- * when viewing-options text is present.
+ * Whether to post the viewing options as the Facebook first comment, and to
+ * mention that on the post. Default on, and only when the text is present.
  *
  * @param int $movie_id Movie post ID.
  */
@@ -611,6 +611,13 @@ function abh_fb_format_physical_comment( $movie_id ) {
  */
 function abh_fb_push_physical_comment( $movie_id ) {
 	$movie_id = (int) $movie_id;
+	if ( ! abh_fb_want_viewing_footer( $movie_id ) ) {
+		return array(
+			'id'      => '',
+			'skipped' => true,
+			'reason'  => 'sync_off',
+		);
+	}
 	$have     = (string) get_post_meta( $movie_id, 'abh_fb_physical_comment_id', true );
 	if ( $have !== '' ) {
 		return array(

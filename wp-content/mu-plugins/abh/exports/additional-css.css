@@ -2767,26 +2767,44 @@ p.form-submit {
 }
 
 .movie-credits-more {
-  margin: 10px 0 0;
+  margin: 14px 0 0;
 }
 
 .movie-credits-more summary {
   cursor: pointer;
-  display: inline-block;
-  font-size: 0.88rem;
-  font-weight: 600;
-  color: #6b7c86;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4em;
+  font-size: 1.05rem;
+  font-weight: 700;
+  color: #D48B1F;
   list-style: none;
   text-transform: none;
+  text-decoration: underline;
+  text-underline-offset: 3px;
 }
 
 .movie-credits-more summary::-webkit-details-marker {
   display: none;
 }
 
+.movie-credits-more summary::after {
+  content: "";
+  width: 0.4em;
+  height: 0.4em;
+  border-right: 2px solid currentColor;
+  border-bottom: 2px solid currentColor;
+  transform: rotate(45deg) translateY(-0.1em);
+  flex: 0 0 auto;
+}
+
+.movie-credits-more[open] summary::after {
+  transform: rotate(225deg) translateY(-0.05em);
+}
+
 .movie-credits-more summary:hover,
 .movie-credits-more summary:focus {
-  color: #D48B1F;
+  color: #2A4657;
 }
 
 .movie-page-tmdb .movie-page-credits dd {
