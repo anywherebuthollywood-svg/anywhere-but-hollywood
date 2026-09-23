@@ -653,6 +653,11 @@ function abh_merge_movie_into( $from_id, $into_id ) {
 		'abh_fb_image_ids',
 		'abh_fb_physical_notes',
 		'abh_editorial_manual',
+		'abh_writeup_draft',
+		'abh_writeup_draft_when',
+		'abh_writeup_draft_fb',
+		'abh_claude_angle',
+		'abh_claude_related_ids',
 	);
 	foreach ( $copy_keys as $key ) {
 		if ( get_post_meta( $into_id, $key, true ) ) {

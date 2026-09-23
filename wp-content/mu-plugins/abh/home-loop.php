@@ -122,6 +122,11 @@ add_filter(
 			'abh_writeup_hold_until',
 			time()
 		);
+		$where .= $wpdb->prepare(
+			" AND NOT EXISTS ( SELECT 1 FROM {$wpdb->postmeta} abh_home_draft WHERE abh_home_draft.post_id = {$wpdb->posts}.ID AND abh_home_draft.meta_key = %s AND abh_home_draft.meta_value = %s )",
+			'abh_writeup_draft',
+			'1'
+		);
 		return $where;
 	},
 	10,

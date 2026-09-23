@@ -11,6 +11,10 @@ function abh_writeup_is_held( $post_id ) {
 	return abh_writeup_hold_until( $post_id ) > time();
 }
 
+function abh_writeup_is_draft( $post_id ) {
+	return get_post_meta( (int) $post_id, 'abh_writeup_draft', true ) === '1';
+}
+
 /**
  * Whether the movie has a writeup (homepage / Facebook candidate), vs a search-only catalog page.
  *
@@ -31,6 +35,9 @@ function abh_movie_editorial( $post_id = 0 ) {
 	if ( $text !== '' && function_exists( 'abh_fb_clean_writeup' ) ) {
 		$text = abh_fb_clean_writeup( $text );
 	}
+	if ( $text !== '' && abh_writeup_is_draft( $post_id ) && ! current_user_can( 'edit_post', $post_id ) ) {
+		return '';
+	}
 	if ( $text !== '' && abh_writeup_is_held( $post_id ) && ! current_user_can( 'edit_post', $post_id ) ) {
 		return '';
 	}
@@ -48,6 +55,9 @@ function abh_movie_editorial_html( $post_id = 0 ) {
 function abh_movie_fb_images_html( $post_id = 0, $max_visible = 0 ) {
 	$post_id = $post_id ? (int) $post_id : get_the_ID();
 	if ( ! $post_id ) {
+		return '';
+	}
+	if ( function_exists( 'abh_writeup_is_draft' ) && abh_writeup_is_draft( $post_id ) && ! current_user_can( 'edit_post', $post_id ) ) {
 		return '';
 	}
 	if ( function_exists( 'abh_writeup_is_held' ) && abh_writeup_is_held( $post_id ) && ! current_user_can( 'edit_post', $post_id ) ) {
@@ -210,7 +220,180 @@ add_action(
 				$can_fb  = function_exists( 'abh_fb_can_push' ) && abh_fb_can_push();
 				$error   = (string) get_post_meta( $post->ID, 'abh_fb_push_error', true );
 				echo '<p>Shown at the top of the movie page. The site is the source of truth — Facebook no longer overwrites this automatically.</p>';
-				echo '<textarea name="abh_editorial" rows="12" style="width:100%">' . esc_textarea( $text ) . '</textarea>';
+				$claude_ready = function_exists( 'abh_writeup_is_draft' )
+					&& abh_writeup_is_draft( $post->ID )
+					&& function_exists( 'abh_user_can_compose_writeup' )
+					&& abh_user_can_compose_writeup()
+					&& function_exists( 'abh_claude_api_key' )
+					&& abh_claude_api_key() !== '';
+				if ( $claude_ready ) {
+					$saved_angle   = (string) get_post_meta( $post->ID, 'abh_claude_angle', true );
+					$saved_related = function_exists( 'abh_claude_related_cards' ) ? abh_claude_related_cards( get_post_meta( $post->ID, 'abh_claude_related_ids', true ) ) : array();
+					echo '<p><label for="abh_claude_angle"><strong>Angle for Claude</strong> <span style="font-weight:400;color:#646970">(optional)</span></label></p>';
+					echo '<textarea name="abh_claude_angle" id="abh_claude_angle" rows="3" style="width:100%" placeholder="For example: frame this as an alternate version of the same story as The Exorcism of Emily Rose.">' . esc_textarea( $saved_angle ) . '</textarea>';
+					echo '<p class="description">Sent with Draft with Claude. It shapes the piece. Update the movie to keep it with the draft.</p>';
+					echo '<p><label for="abh_claude_related_query"><strong>Related posts on the site</strong> <span style="font-weight:400;color:#646970">(optional)</span></label></p>';
+					echo '<input type="search" class="regular-text" id="abh_claude_related_query" placeholder="Search writeups…" />';
+					echo '<ul id="abh_claude_related_results" hidden style="list-style:none;margin:.5rem 0 0;padding:0;border:1px solid #dcdcde;border-radius:6px;max-height:16rem;overflow:auto"></ul>';
+					echo '<ul id="abh_claude_related_picks" style="list-style:none;margin:.5rem 0 0;padding:0;display:flex;flex-wrap:wrap;gap:.4rem"></ul>';
+					echo '<input type="hidden" name="abh_claude_related_ids" id="abh_claude_related_ids" value="' . esc_attr( implode( ',', array_map( 'intval', wp_list_pluck( $saved_related, 'id' ) ) ) ) . '" />';
+					echo '<p class="description">Attach a writeup already on the site when the angle depends on it. Up to three.</p>';
+					echo '<script>window.abhClaudeRelated = ' . wp_json_encode( $saved_related ) . ';</script>';
+				}
+				echo '<p style="display:flex;align-items:center;justify-content:space-between;gap:.75rem;margin:0 0 .35rem">';
+				echo '<label for="abh_editorial_text"><strong>Writeup</strong></label>';
+				if ( $claude_ready ) {
+					echo '<button type="button" class="button" id="abh_editorial_claude">Draft with Claude</button>';
+				}
+				echo '</p>';
+				echo '<textarea id="abh_editorial_text" name="abh_editorial" rows="12" style="width:100%">' . esc_textarea( $text ) . '</textarea>';
+				if ( $claude_ready ) {
+					$claude_nonce = wp_create_nonce( 'abh_claude_draft' );
+					$claude_manual = get_post_meta( $post->ID, 'abh_manual_movie', true ) === '1';
+					$claude_tmdb   = '';
+					if ( preg_match( '/^[0-9]+$/', (string) $post->post_name ) ) {
+						$claude_tmdb = (string) (int) $post->post_name;
+					} elseif ( function_exists( 'abh_normalize_tmdb_id' ) ) {
+						$claude_tmdb = abh_normalize_tmdb_id( get_post_meta( $post->ID, 'cf_tmdb_id', true ) );
+					}
+					$related_nonce = wp_create_nonce( 'abh_claude_related' );
+					echo '<p class="description" id="abh_editorial_claude_status">Uses the five Facebook writeups people engaged with most, including their viewing options. The angle and related posts go with that request. Update the movie to keep the draft.</p>';
+					echo '<script>
+(function(){
+  var btn = document.getElementById("abh_editorial_claude");
+  var box = document.getElementById("abh_editorial_text");
+  var status = document.getElementById("abh_editorial_claude_status");
+  var movieId = ' . wp_json_encode( (string) (int) $post->ID ) . ';
+  var relatedNonce = ' . wp_json_encode( $related_nonce ) . ';
+  var relatedQuery = document.getElementById("abh_claude_related_query");
+  var relatedResults = document.getElementById("abh_claude_related_results");
+  var relatedPicksEl = document.getElementById("abh_claude_related_picks");
+  var relatedIdsInput = document.getElementById("abh_claude_related_ids");
+  var relatedPicks = Array.isArray(window.abhClaudeRelated) ? window.abhClaudeRelated.slice(0, 3) : [];
+  var relatedTimer = null;
+  function syncRelatedIds() {
+    if (relatedIdsInput) relatedIdsInput.value = relatedPicks.map(function (row) { return String(row.id); }).join(",");
+  }
+  function renderRelatedPicks() {
+    if (!relatedPicksEl) return;
+    relatedPicksEl.innerHTML = "";
+    relatedPicks.forEach(function (row) {
+      var li = document.createElement("li");
+      li.style.cssText = "display:inline-flex;align-items:center;gap:.35rem;background:#f0f0f1;border-radius:999px;padding:.15rem .35rem .15rem .7rem";
+      var label = document.createElement("span");
+      label.textContent = (row.title || "") + (row.year ? " (" + row.year + ")" : "");
+      var rm = document.createElement("button");
+      rm.type = "button";
+      rm.textContent = "×";
+      rm.setAttribute("aria-label", "Remove " + (row.title || "related post"));
+      rm.addEventListener("click", function () {
+        relatedPicks = relatedPicks.filter(function (item) { return String(item.id) !== String(row.id); });
+        syncRelatedIds();
+        renderRelatedPicks();
+      });
+      li.appendChild(label);
+      li.appendChild(rm);
+      relatedPicksEl.appendChild(li);
+    });
+    syncRelatedIds();
+  }
+  renderRelatedPicks();
+  if (relatedQuery && relatedResults) {
+    relatedQuery.addEventListener("input", function () {
+      clearTimeout(relatedTimer);
+      var q = relatedQuery.value.trim();
+      if (q.length < 2) {
+        relatedResults.hidden = true;
+        relatedResults.style.display = "none";
+        relatedResults.innerHTML = "";
+        return;
+      }
+      relatedTimer = setTimeout(function () {
+        var fd = new FormData();
+        fd.append("action", "abh_claude_related");
+        fd.append("nonce", relatedNonce);
+        fd.append("query", q);
+        fd.append("movie_id", movieId);
+        fetch(ajaxurl, { method: "POST", body: fd, credentials: "same-origin" })
+          .then(function (r) { return r.json(); })
+          .then(function (json) {
+            var movies = json && json.success && json.data && Array.isArray(json.data.movies) ? json.data.movies : [];
+            relatedResults.innerHTML = "";
+            if (!movies.length) {
+              relatedResults.hidden = true;
+              relatedResults.style.display = "none";
+              return;
+            }
+            movies.forEach(function (row) {
+              var li = document.createElement("li");
+              var pick = document.createElement("button");
+              pick.type = "button";
+              pick.style.cssText = "display:block;width:100%;text-align:left;background:#fff;border:0;padding:.45rem .7rem;cursor:pointer";
+              pick.textContent = (row.title || "") + (row.year ? " (" + row.year + ")" : "");
+              pick.addEventListener("click", function () {
+                if (relatedPicks.some(function (item) { return String(item.id) === String(row.id); })) return;
+                if (relatedPicks.length >= 3) {
+                  if (status) status.textContent = "Three related posts is the limit.";
+                  return;
+                }
+                relatedPicks.push({ id: row.id, title: row.title || "", year: row.year || "" });
+                renderRelatedPicks();
+                relatedQuery.value = "";
+                relatedResults.hidden = true;
+                relatedResults.style.display = "none";
+                relatedResults.innerHTML = "";
+              });
+              li.appendChild(pick);
+              relatedResults.appendChild(li);
+            });
+            relatedResults.hidden = false;
+            relatedResults.style.display = "block";
+          });
+      }, 280);
+    });
+  }
+  if (!btn || !box) return;
+  btn.addEventListener("click", function(e){
+    e.preventDefault();
+    var notesBox = document.getElementById("abh_physical_notes");
+    if ((box.value.trim() || (notesBox && notesBox.value.trim())) && !window.confirm("Replace the writeup and viewing options with a new Claude draft?")) return;
+    btn.disabled = true;
+    if (status) status.textContent = "Drafting…";
+    var angleEl = document.getElementById("abh_claude_angle");
+    var fd = new FormData();
+    fd.append("action", "abh_claude_draft");
+    fd.append("nonce", ' . wp_json_encode( $claude_nonce ) . ');
+    fd.append("mode", ' . wp_json_encode( $claude_manual ? 'manual' : 'tmdb' ) . ');
+    fd.append("movie_id", movieId);
+    fd.append("tmdb_id", ' . wp_json_encode( $claude_tmdb ) . ');
+    fd.append("angle", angleEl ? angleEl.value : "");
+    fd.append("related_ids", relatedIdsInput ? relatedIdsInput.value : "");
+    fetch(ajaxurl, { method: "POST", body: fd, credentials: "same-origin" })
+      .then(function(r){ return r.json().then(function(json){ return { json: json }; }); })
+      .then(function(res){
+        var json = res.json || {};
+        if (!json.success) {
+          if (status) status.textContent = (json.data && json.data.message) ? json.data.message : "Draft failed.";
+          return;
+        }
+        box.value = (json.data && json.data.writeup) ? json.data.writeup : "";
+        var gotNotes = json.data && typeof json.data.notes === "string" && json.data.notes.trim();
+        if (notesBox && gotNotes) {
+          notesBox.value = json.data.notes;
+          notesBox.dispatchEvent(new Event("input", { bubbles: true }));
+        }
+        if (status) status.textContent = gotNotes
+          ? "Draft is in the writeup and viewing options. Update the movie to keep it."
+          : "Draft is in the writeup. Viewing options were left blank. Update the movie to keep it.";
+      })
+      .catch(function(){
+        if (status) status.textContent = "Draft failed. Try again.";
+      })
+      .then(function(){ btn.disabled = false; });
+  });
+})();
+</script>';
+				}
 				$image_ids = get_post_meta( $post->ID, 'abh_fb_image_ids', true );
 				if ( ! is_array( $image_ids ) ) {
 					$image_ids = array();
@@ -380,6 +563,13 @@ add_action(
 		}
 		$text = isset( $_POST['abh_editorial'] ) ? sanitize_textarea_field( wp_unslash( $_POST['abh_editorial'] ) ) : '';
 		update_post_meta( $post_id, 'abh_editorial', $text );
+		if ( isset( $_POST['abh_claude_angle'] ) && function_exists( 'abh_claude_save_brief' ) ) {
+			abh_claude_save_brief(
+				(int) $post_id,
+				wp_unslash( $_POST['abh_claude_angle'] ),
+				isset( $_POST['abh_claude_related_ids'] ) ? wp_unslash( $_POST['abh_claude_related_ids'] ) : ''
+			);
+		}
 		update_post_meta( $post_id, 'abh_editorial_manual', '1' );
 		if ( $text !== '' && ! get_post_meta( $post_id, 'abh_fb_post_time', true ) ) {
 			update_post_meta( $post_id, 'abh_fb_post_time', gmdate( 'Y-m-d\TH:i:sO' ) );
@@ -418,7 +608,19 @@ function abh_movie_admin_list_filter() {
 		return '';
 	}
 	$v = sanitize_key( wp_unslash( $_GET['abh_list'] ) );
-	return in_array( $v, array( 'catalog', 'on_site', 'scheduled', 'facebook' ), true ) ? $v : '';
+	return in_array( $v, array( 'catalog', 'on_site', 'scheduled', 'facebook', 'drafts' ), true ) ? $v : '';
+}
+
+/**
+ * WordPress drafts plus compose writeup drafts, for the single Draft view.
+ *
+ * @return int
+ */
+function abh_movie_admin_draft_count() {
+	$counts = wp_count_posts( 'movie' );
+	$wp     = ( $counts && isset( $counts->draft ) ) ? (int) $counts->draft : 0;
+	$status = abh_movie_admin_status_counts();
+	return $wp + (int) $status['drafts'];
 }
 
 function abh_movie_admin_status_counts() {
@@ -433,14 +635,16 @@ function abh_movie_admin_status_counts() {
 		'movie'
 	);
 	$has_writeup = "EXISTS (SELECT 1 FROM {$wpdb->postmeta} m WHERE m.post_id = p.ID AND m.meta_key = 'abh_editorial' AND TRIM(m.meta_value) <> '')";
+	$is_draft    = "EXISTS (SELECT 1 FROM {$wpdb->postmeta} d WHERE d.post_id = p.ID AND d.meta_key = 'abh_writeup_draft' AND d.meta_value = '1')";
 	$held        = $wpdb->prepare(
 		"EXISTS (SELECT 1 FROM {$wpdb->postmeta} h WHERE h.post_id = p.ID AND h.meta_key = 'abh_writeup_hold_until' AND h.meta_value+0 > %d)",
 		$now
 	);
 	$counts = array(
 		'catalog'   => (int) $wpdb->get_var( "SELECT COUNT(p.ID) {$base} AND NOT {$has_writeup}" ),
-		'scheduled' => (int) $wpdb->get_var( "SELECT COUNT(p.ID) {$base} AND {$has_writeup} AND {$held}" ),
-		'on_site'   => (int) $wpdb->get_var( "SELECT COUNT(p.ID) {$base} AND {$has_writeup} AND NOT {$held}" ),
+		'scheduled' => (int) $wpdb->get_var( "SELECT COUNT(p.ID) {$base} AND {$has_writeup} AND {$held} AND NOT {$is_draft}" ),
+		'on_site'   => (int) $wpdb->get_var( "SELECT COUNT(p.ID) {$base} AND {$has_writeup} AND NOT {$held} AND NOT {$is_draft}" ),
+		'drafts'    => (int) $wpdb->get_var( "SELECT COUNT(p.ID) {$base} AND {$is_draft}" ),
 		'facebook'  => (int) $wpdb->get_var( "SELECT COUNT(p.ID) {$base} AND EXISTS (SELECT 1 FROM {$wpdb->postmeta} f WHERE f.post_id = p.ID AND f.meta_key = 'abh_fb_post_id' AND f.meta_value <> '')" ),
 	);
 	return $counts;
@@ -450,6 +654,10 @@ add_filter(
 	'display_post_states',
 	function ( $states, $post ) {
 		if ( ! $post || $post->post_type !== 'movie' ) {
+			return $states;
+		}
+		if ( function_exists( 'abh_writeup_is_draft' ) && abh_writeup_is_draft( $post->ID ) ) {
+			$states['abh_draft'] = 'Draft';
 			return $states;
 		}
 		if ( ! abh_movie_has_writeup( $post->ID ) ) {
@@ -485,6 +693,10 @@ add_action(
 	function ( $column, $post_id ) {
 		$post_id = (int) $post_id;
 		if ( $column === 'abh_writeup' ) {
+			if ( function_exists( 'abh_writeup_is_draft' ) && abh_writeup_is_draft( $post_id ) ) {
+				echo '<strong>Draft</strong>';
+				return;
+			}
 			if ( ! abh_movie_has_writeup( $post_id ) ) {
 				echo '<span style="color:#646970">Catalog</span>';
 				return;
@@ -531,6 +743,36 @@ add_filter(
 		$counts = abh_movie_admin_status_counts();
 		$cur    = abh_movie_admin_list_filter();
 		$base   = admin_url( 'edit.php?post_type=movie' );
+		$draft_n = function_exists( 'abh_movie_admin_draft_count' ) ? abh_movie_admin_draft_count() : 0;
+		if ( $draft_n > 0 ) {
+			$status = get_post_status_object( 'draft' );
+			$label  = ( $status && isset( $status->label_count ) )
+				? translate_nooped_plural( $status->label_count, $draft_n )
+				: 'Drafts <span class="count">(%s)</span>';
+			$draft_url = add_query_arg( 'post_status', 'draft', $base );
+			$draft_on  = isset( $_GET['post_status'] ) && sanitize_key( wp_unslash( $_GET['post_status'] ) ) === 'draft';
+			$draft_html = sprintf(
+				'<a href="%s"%s>%s</a>',
+				esc_url( $draft_url ),
+				$draft_on ? ' class="current" aria-current="page"' : '',
+				sprintf( $label, number_format_i18n( $draft_n ) )
+			);
+			if ( isset( $views['draft'] ) ) {
+				$views['draft'] = $draft_html;
+			} else {
+				$rebuilt = array();
+				foreach ( $views as $key => $html ) {
+					$rebuilt[ $key ] = $html;
+					if ( $key === 'publish' ) {
+						$rebuilt['draft'] = $draft_html;
+					}
+				}
+				if ( ! isset( $rebuilt['draft'] ) ) {
+					$rebuilt['draft'] = $draft_html;
+				}
+				$views = $rebuilt;
+			}
+		}
 		$items  = array(
 			'catalog'   => 'Catalog',
 			'on_site'   => 'On site',
@@ -545,6 +787,34 @@ add_filter(
 		}
 		return $views;
 	}
+);
+
+add_filter(
+	'posts_where',
+	function ( $where, $query ) {
+		if ( ! is_admin() || ! $query instanceof WP_Query || ! $query->is_main_query() ) {
+			return $where;
+		}
+		if ( $query->get( 'post_type' ) !== 'movie' ) {
+			return $where;
+		}
+		$status = $query->get( 'post_status' );
+		if ( is_array( $status ) ) {
+			$status = count( $status ) === 1 ? reset( $status ) : '';
+		}
+		if ( $status !== 'draft' ) {
+			return $where;
+		}
+		global $wpdb;
+		$clause = "({$wpdb->posts}.post_status = 'draft')";
+		if ( strpos( $where, $clause ) === false ) {
+			return $where;
+		}
+		$combined = "( {$wpdb->posts}.post_status = 'draft' OR ( {$wpdb->posts}.post_status = 'publish' AND EXISTS ( SELECT 1 FROM {$wpdb->postmeta} abh_list_draft WHERE abh_list_draft.post_id = {$wpdb->posts}.ID AND abh_list_draft.meta_key = 'abh_writeup_draft' AND abh_list_draft.meta_value = '1' ) ) )";
+		return preg_replace( '/' . preg_quote( $clause, '/' ) . '/', $combined, $where, 1 );
+	},
+	10,
+	2
 );
 
 add_action(
@@ -592,6 +862,18 @@ add_action(
 			);
 			return;
 		}
+		if ( $filter === 'drafts' ) {
+			$query->set(
+				'meta_query',
+				array(
+					array(
+						'key'   => 'abh_writeup_draft',
+						'value' => '1',
+					),
+				)
+			);
+			return;
+		}
 		if ( $filter === 'scheduled' ) {
 			$query->set(
 				'meta_query',
@@ -607,6 +889,18 @@ add_action(
 						'value'   => $now,
 						'compare' => '>',
 						'type'    => 'NUMERIC',
+					),
+					array(
+						'relation' => 'OR',
+						array(
+							'key'     => 'abh_writeup_draft',
+							'compare' => 'NOT EXISTS',
+						),
+						array(
+							'key'     => 'abh_writeup_draft',
+							'value'   => '1',
+							'compare' => '!=',
+						),
 					),
 				)
 			);
@@ -633,6 +927,18 @@ add_action(
 							'value'   => $now,
 							'compare' => '<=',
 							'type'    => 'NUMERIC',
+						),
+					),
+					array(
+						'relation' => 'OR',
+						array(
+							'key'     => 'abh_writeup_draft',
+							'compare' => 'NOT EXISTS',
+						),
+						array(
+							'key'     => 'abh_writeup_draft',
+							'value'   => '1',
+							'compare' => '!=',
 						),
 					),
 				)

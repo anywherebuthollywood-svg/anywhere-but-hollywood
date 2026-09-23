@@ -367,6 +367,10 @@ function abh_fb_push_movie_writeup( $movie_id, $args = array() ) {
 		return new WP_Error( 'abh_fb_missing', 'Facebook Page ID and Page access token are not set (Settings → Facebook writeups).' );
 	}
 
+	if ( function_exists( 'abh_writeup_is_draft' ) && abh_writeup_is_draft( $movie_id ) ) {
+		return new WP_Error( 'abh_fb_draft', 'This writeup is still a draft. Publish it on the site before posting to Facebook.' );
+	}
+
 	if ( function_exists( 'abh_writeup_is_held' ) && abh_writeup_is_held( $movie_id ) ) {
 		return new WP_Error( 'abh_fb_held', 'This writeup is scheduled and not live on the site yet. Facebook posts when it goes live, or you can push after that.' );
 	}
@@ -681,6 +685,9 @@ function abh_writeup_go_live( $movie_id ) {
 	$movie_id = (int) $movie_id;
 	$post     = get_post( $movie_id );
 	if ( ! $post || $post->post_type !== 'movie' ) {
+		return;
+	}
+	if ( function_exists( 'abh_writeup_is_draft' ) && abh_writeup_is_draft( $movie_id ) ) {
 		return;
 	}
 	$hold = (int) get_post_meta( $movie_id, 'abh_writeup_hold_until', true );
