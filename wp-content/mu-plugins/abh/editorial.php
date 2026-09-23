@@ -720,13 +720,29 @@ add_action(
 		$was_live = function_exists( 'abh_writeup_is_draft' ) && function_exists( 'abh_movie_has_writeup' )
 			&& ! abh_writeup_is_draft( $post_id )
 			&& abh_movie_has_writeup( $post_id );
+		$can_compose = function_exists( 'abh_user_can_compose_writeup' ) && abh_user_can_compose_writeup();
 		$publishing = isset( $_POST['abh_publish_writeup'] )
 			&& (string) wp_unslash( $_POST['abh_publish_writeup'] ) === '1'
-			&& function_exists( 'abh_user_can_compose_writeup' )
-			&& abh_user_can_compose_writeup();
+			&& $can_compose;
+		$writeup_choice = isset( $_POST['abh_writeup_status'] ) ? sanitize_key( wp_unslash( $_POST['abh_writeup_status'] ) ) : '';
+		$posted_status  = isset( $_POST['post_status'] ) ? sanitize_key( wp_unslash( $_POST['post_status'] ) ) : '';
+		if ( $posted_status === 'abh_writeup_draft' ) {
+			$writeup_choice = 'draft';
+		}
 		$text = isset( $_POST['abh_editorial'] ) ? sanitize_textarea_field( wp_unslash( $_POST['abh_editorial'] ) ) : '';
 		update_post_meta( $post_id, 'abh_editorial', $text );
 		if ( $publishing && $text !== '' ) {
+			delete_post_meta( $post_id, 'abh_writeup_draft' );
+			delete_post_meta( $post_id, 'abh_writeup_draft_when' );
+			delete_post_meta( $post_id, 'abh_writeup_draft_fb' );
+			delete_post_meta( $post_id, 'abh_writeup_hold_until' );
+			wp_clear_scheduled_hook( 'abh_writeup_go_live', array( $post_id ) );
+		} elseif ( $writeup_choice === 'draft' && $can_compose ) {
+			update_post_meta( $post_id, 'abh_writeup_draft', '1' );
+			if ( ! get_post_meta( $post_id, 'abh_writeup_draft_when', true ) ) {
+				update_post_meta( $post_id, 'abh_writeup_draft_when', current_time( 'mysql' ) );
+			}
+		} elseif ( $writeup_choice === 'live' && $can_compose && $text !== '' ) {
 			delete_post_meta( $post_id, 'abh_writeup_draft' );
 			delete_post_meta( $post_id, 'abh_writeup_draft_when' );
 			delete_post_meta( $post_id, 'abh_writeup_draft_fb' );
@@ -851,10 +867,106 @@ add_filter(
 	2
 );
 
+add_filter(
+	'wp_insert_post_data',
+	function ( $data, $postarr ) {
+		if ( ! isset( $data['post_type'] ) || $data['post_type'] !== 'movie' ) {
+			return $data;
+		}
+		$choice = isset( $_POST['abh_writeup_status'] ) ? sanitize_key( wp_unslash( $_POST['abh_writeup_status'] ) ) : '';
+		$posted = isset( $_POST['post_status'] ) ? sanitize_key( wp_unslash( $_POST['post_status'] ) ) : '';
+		$inline = isset( $_POST['_status'] ) ? sanitize_key( wp_unslash( $_POST['_status'] ) ) : '';
+		if ( $choice === 'draft' || $posted === 'abh_writeup_draft' || $inline === 'abh_writeup_draft' ) {
+			$data['post_status'] = 'publish';
+		}
+		return $data;
+	},
+	20,
+	2
+);
+
+add_filter(
+	'quick_edit_statuses',
+	function ( $statuses, $post_type ) {
+		if ( $post_type !== 'movie' || ! function_exists( 'abh_user_can_compose_writeup' ) || ! abh_user_can_compose_writeup() ) {
+			return $statuses;
+		}
+		$next = array();
+		foreach ( $statuses as $key => $label ) {
+			$next[ $key ] = $label;
+			if ( $key === 'publish' ) {
+				$next['abh_writeup_draft'] = 'Writeup draft';
+			}
+		}
+		if ( ! isset( $next['abh_writeup_draft'] ) ) {
+			$next['abh_writeup_draft'] = 'Writeup draft';
+		}
+		return $next;
+	},
+	10,
+	2
+);
+
+add_action(
+	'add_inline_data',
+	function ( $post ) {
+		if ( ! $post || $post->post_type !== 'movie' ) {
+			return;
+		}
+		echo '<div class="abh_writeup_draft">' . ( abh_writeup_is_draft( $post->ID ) ? '1' : '0' ) . '</div>';
+	}
+);
+
+add_action(
+	'save_post_movie',
+	function ( $post_id ) {
+		if ( defined( 'DOING_AUTOSAVE' ) && DOING_AUTOSAVE ) {
+			return;
+		}
+		if ( ! isset( $_POST['_inline_edit'] ) || ! wp_verify_nonce( wp_unslash( $_POST['_inline_edit'] ), 'inlineeditnonce' ) ) {
+			return;
+		}
+		if ( ! current_user_can( 'edit_post', $post_id ) || ! function_exists( 'abh_user_can_compose_writeup' ) || ! abh_user_can_compose_writeup() ) {
+			return;
+		}
+		$status = isset( $_POST['_status'] ) ? sanitize_key( wp_unslash( $_POST['_status'] ) ) : '';
+		if ( $status === 'abh_writeup_draft' ) {
+			update_post_meta( $post_id, 'abh_writeup_draft', '1' );
+			if ( ! get_post_meta( $post_id, 'abh_writeup_draft_when', true ) ) {
+				update_post_meta( $post_id, 'abh_writeup_draft_when', current_time( 'mysql' ) );
+			}
+			return;
+		}
+		if ( $status === 'publish' && abh_writeup_is_draft( $post_id ) ) {
+			delete_post_meta( $post_id, 'abh_writeup_draft' );
+			delete_post_meta( $post_id, 'abh_writeup_draft_when' );
+			delete_post_meta( $post_id, 'abh_writeup_draft_fb' );
+			delete_post_meta( $post_id, 'abh_writeup_hold_until' );
+			wp_clear_scheduled_hook( 'abh_writeup_go_live', array( $post_id ) );
+		}
+	},
+	20
+);
+
+add_action(
+	'admin_footer-edit.php',
+	function () {
+		$screen = function_exists( 'get_current_screen' ) ? get_current_screen() : null;
+		if ( ! $screen || $screen->base !== 'edit' || $screen->post_type !== 'movie' ) {
+			return;
+		}
+		echo '<script>jQuery(function($){if(typeof inlineEditPost==="undefined")return;var edit=inlineEditPost.edit;inlineEditPost.edit=function(id){var result=edit.apply(this,arguments);var realId=typeof id==="object"?this.getId(id):id;var mark=$("#inline_"+realId+" .abh_writeup_draft").text();if(mark==="1"){$("tr.inline-edit-row select[name=_status]").val("abh_writeup_draft");}return result;};});</script>';
+	}
+);
+
 add_action(
 	'post_submitbox_misc_actions',
 	function ( $post ) {
-		if ( ! $post || $post->post_type !== 'movie' || ! abh_writeup_is_draft( $post->ID ) ) {
+		if ( ! $post || $post->post_type !== 'movie' ) {
+			return;
+		}
+		echo '<input type="hidden" name="abh_writeup_status" id="abh_writeup_status" value="" />';
+		if ( ! abh_writeup_is_draft( $post->ID ) ) {
 			return;
 		}
 		$can_publish = function_exists( 'abh_user_can_compose_writeup' ) && abh_user_can_compose_writeup();
@@ -916,10 +1028,11 @@ add_action(
 			return;
 		}
 		$post = get_post();
-		if ( ! $post || ! abh_writeup_is_draft( $post->ID ) ) {
+		if ( ! $post ) {
 			return;
 		}
-		echo '<script>jQuery(function(){var display=document.getElementById("post-status-display");if(display)display.textContent="Writeup draft";var form=document.getElementById("post");if(!form)return;form.addEventListener("submit",function(e){var submitter=e.submitter;if(!submitter||submitter.name!=="abh_publish_writeup")return;var writeup=document.getElementById("abh_editorial_text");if(writeup&&!writeup.value.trim()){e.preventDefault();window.alert("Writeup text is required.");return;}var notes=document.getElementById("abh_physical_notes");var empty=!notes||!notes.value.replace(/\\s+/g,"").length;if(empty&&!window.confirm("Publish this writeup without a Viewing Options paragraph?"))e.preventDefault();});});</script>';
+		$is_writeup_draft = abh_writeup_is_draft( $post->ID ) ? 'true' : 'false';
+		echo '<script>jQuery(function(){var select=document.getElementById("post_status");var display=document.getElementById("post-status-display");var hidden=document.getElementById("hidden_post_status");var form=document.getElementById("post");var flag=document.getElementById("abh_writeup_status");if(!select)return;var opt=select.querySelector("option[value=\'abh_writeup_draft\']");if(!opt){opt=document.createElement("option");opt.value="abh_writeup_draft";opt.textContent="Writeup draft";select.appendChild(opt);}var isDraft=' . $is_writeup_draft . ';var started=isDraft?"abh_writeup_draft":select.value;if(isDraft){select.value="abh_writeup_draft";if(hidden)hidden.value="abh_writeup_draft";if(display)display.textContent="Writeup draft";}if(!form)return;form.addEventListener("submit",function(e){var submitter=e.submitter;var publishing=submitter&&submitter.name==="abh_publish_writeup";var chosen=select.value;if(flag){if(chosen==="abh_writeup_draft")flag.value="draft";else if(started==="abh_writeup_draft"&&chosen==="publish")flag.value="live";}if(chosen==="abh_writeup_draft")select.value="publish";var goingLive=publishing||(flag&&flag.value==="live");if(!goingLive)return;var writeup=document.getElementById("abh_editorial_text");if(writeup&&!writeup.value.trim()){e.preventDefault();select.value=chosen;if(flag)flag.value="";window.alert("Writeup text is required.");return;}var notes=document.getElementById("abh_physical_notes");var empty=!notes||!notes.value.replace(/\\s+/g,"").length;if(empty&&!window.confirm("Publish this writeup without a Viewing Options paragraph?")){e.preventDefault();select.value=chosen;if(flag)flag.value="";}});});</script>';
 	}
 );
 
