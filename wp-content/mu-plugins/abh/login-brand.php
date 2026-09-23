@@ -137,7 +137,7 @@ add_action(
 	}
 	var form = document.getElementById("loginform");
 	if (!form) return;
-	var socialWrap = document.getElementById("nsl-custom-login-form-main") || form.querySelector(".nsl-container");
+	var socialWrap = form.querySelector(".abh-google-login-wrap") || document.getElementById("nsl-custom-login-form-main") || form.querySelector(".nsl-container");
 	var submit = form.querySelector("p.submit");
 	if (socialWrap && submit) {
 		submit.insertAdjacentElement("afterend", socialWrap);

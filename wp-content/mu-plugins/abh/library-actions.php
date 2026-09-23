@@ -1195,7 +1195,7 @@ add_action( "wp_footer", function () {
 	$login    = wp_login_url( $here );
 	$register = get_permalink( 2112 );
 	$register = $register ? add_query_arg( "redirect_to", rawurlencode( $here ), $register ) : add_query_arg( "redirect_to", rawurlencode( $here ), wp_registration_url() );
-	$facebook = shortcode_exists( "nextend_social_login" ) ? do_shortcode( "[nextend_social_login]" ) : "";
+	$google = function_exists( "abh_google_button" ) ? abh_google_button( $here ) : "";
 	$title    = "Add to your library";
 	$copy     = "Create a free account to save movies with notes, ratings, and where you watched them.";
 	if ( is_singular( "movie" ) && function_exists( "abh_movie_cf" ) ) {
@@ -1210,8 +1210,8 @@ add_action( "wp_footer", function () {
     <button type="button" class="abh-confirm-close" aria-label="Close">&times;</button>
     <p class="abh-login-title" id="abh-login-title"><?php echo esc_html( $title ); ?></p>
     <p class="abh-login-copy"><?php echo esc_html( $copy ); ?></p>
-    <?php if ( $facebook !== "" ) : ?>
-    <div class="abh-login-social"><?php echo $facebook; ?></div>
+    <?php if ( $google !== "" ) : ?>
+    <div class="abh-login-social"><?php echo $google; ?></div>
     <p class="abh-login-divider">or</p>
     <?php endif; ?>
     <p class="abh-login-links">

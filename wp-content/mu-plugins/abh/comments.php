@@ -66,14 +66,12 @@ add_filter(
 			$register = $register
 				? add_query_arg( 'redirect_to', rawurlencode( $here ), $register )
 				: add_query_arg( 'redirect_to', rawurlencode( $here ), wp_registration_url() );
-			$facebook = shortcode_exists( 'nextend_social_login' )
-				? do_shortcode( '[nextend_social_login]' )
-				: '';
+			$google = function_exists( 'abh_google_button' ) ? abh_google_button( $here ) : '';
 
 			$html  = '<div class="abh-comment-login">';
 			$html .= '<p class="abh-comment-login-copy">Sign in to join the discussion.</p>';
-			if ( $facebook !== '' ) {
-				$html .= '<div class="abh-comment-login-social">' . $facebook . '</div>';
+			if ( $google !== '' ) {
+				$html .= '<div class="abh-comment-login-social">' . $google . '</div>';
 				$html .= '<p class="abh-comment-login-divider">or</p>';
 			}
 			$html .= '<p class="abh-comment-login-links">';

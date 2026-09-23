@@ -1570,21 +1570,39 @@ body.admin-bar .saved-movie-poster {
 
 .abh-disc-add summary {
   cursor: pointer;
-  display: inline-block;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4em;
   font-size: 0.88rem;
   font-weight: 600;
-  color: #6b7c86;
+  color: #D48B1F;
   list-style: none;
   text-transform: none;
+  text-decoration: underline;
+  text-underline-offset: 3px;
 }
 
 .abh-disc-add summary::-webkit-details-marker {
   display: none;
 }
 
+.abh-disc-add summary::after {
+  content: "";
+  width: 0.4em;
+  height: 0.4em;
+  border-right: 2px solid currentColor;
+  border-bottom: 2px solid currentColor;
+  transform: rotate(45deg) translateY(-0.1em);
+  flex: 0 0 auto;
+}
+
+.abh-disc-add[open] summary::after {
+  transform: rotate(225deg) translateY(-0.05em);
+}
+
 .abh-disc-add summary:hover,
 .abh-disc-add summary:focus {
-  color: #D48B1F;
+  color: #2A4657;
 }
 
 /* Only show disc forms when their <details> is open. Author `display`

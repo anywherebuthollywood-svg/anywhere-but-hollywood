@@ -105,15 +105,15 @@ add_shortcode(
 		$login     = isset( $_POST['user_login'] ) ? sanitize_user( wp_unslash( $_POST['user_login'] ), true ) : '';
 		$email     = isset( $_POST['user_email'] ) ? sanitize_email( wp_unslash( $_POST['user_email'] ) ) : '';
 		$signin    = wp_login_url( abh_register_redirect() );
-		$facebook  = shortcode_exists( 'nextend_social_login' ) ? do_shortcode( '[nextend_social_login]' ) : '';
-		$redirect  = abh_register_redirect();
+		$google   = function_exists( 'abh_google_button' ) ? abh_google_button( abh_register_redirect() ) : '';
+		$redirect = abh_register_redirect();
 
 		ob_start();
 		echo '<div class="abh-register">';
 		echo '<p class="abh-login-title">Create an account</p>';
 		echo '<p class="abh-login-copy">Save movies, write notes, and keep track of where you watched them.</p>';
-		if ( $facebook !== '' ) {
-			echo '<div class="abh-login-social">' . $facebook . '</div>';
+		if ( $google !== '' ) {
+			echo '<div class="abh-login-social">' . $google . '</div>';
 			echo '<p class="abh-login-divider">or</p>';
 		}
 		if ( $errors->has_errors() ) {

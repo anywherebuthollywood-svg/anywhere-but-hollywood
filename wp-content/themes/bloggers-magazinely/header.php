@@ -1,0 +1,128 @@
+<?php
+/**
+ * Child header: movie search lives in the menu bar.
+ *
+ * @package sp_magazinely
+ */
+
+?>
+<!doctype html>
+<html <?php language_attributes(); ?>>
+<head>
+	<meta charset="<?php bloginfo( 'charset' ); ?>">
+	<meta name="viewport" content="width=device-width, initial-scale=1">
+	<link rel="profile" href="http://gmpg.org/xfn/11">
+
+	<?php wp_head(); ?>
+</head>
+
+<body <?php body_class(); ?>>
+	<div class="navigation-wrapper">
+
+		<div class="site grid-container">
+			<header id="masthead" class="site-header grid-x grid-padding-x">
+				<div class="large-12 medium-12 small-12 cell">
+					<div class="top-header-wrapper">
+						<div class="site-branding header-left-logo">
+							<?php
+							the_custom_logo();
+							if ( is_front_page() && is_home() ) :
+								?>
+							<div class="logo-container">
+								<h1 class="site-title"><a href="<?php echo esc_url( home_url( '/' ) ); ?>" rel="home"><?php bloginfo( 'name' ); ?></a></h1>
+								<?php
+								else :
+									?>
+								<div class="logo-container">
+									<h2 class="site-title"><a href="<?php echo esc_url( home_url( '/' ) ); ?>" rel="home"><?php bloginfo( 'name' ); ?></a></h2>
+									<?php
+									endif;
+									$sp_magazinely_description = get_bloginfo( 'description', 'display' );
+									if ( $sp_magazinely_description || is_customize_preview() ) :
+										?>
+									<p class="site-description"><?php echo $sp_magazinely_description; /* WPCS: xss ok. */ ?></p>
+								<?php endif; ?>
+							</div>
+						</div>
+						<div class="header-promo-area">
+							<?php if ( is_active_sidebar( 'header-promo' ) ) : ?>
+								<?php dynamic_sidebar( 'header-promo' ); ?>
+							<?php else : ?>
+								<?php
+								$abh_library = function_exists( 'abh_nav_library_url' ) ? abh_nav_library_url() : home_url( '/library/' );
+								if ( is_user_logged_in() ) {
+									$abh_invite_url    = $abh_library;
+									$abh_invite_title  = 'Your personal library';
+									$abh_invite_copy   = 'Notes, ratings, and the films you have watched.';
+									$abh_invite_action = 'Open library';
+								} else {
+									$abh_register      = get_permalink( 2112 );
+									$abh_invite_url    = $abh_register ? add_query_arg( 'redirect_to', rawurlencode( $abh_library ), $abh_register ) : wp_registration_url();
+									$abh_invite_title  = 'Join and create a personal library';
+									$abh_invite_copy   = 'Save films with notes, ratings, and where you watched them.';
+									$abh_invite_action = 'Join free';
+								}
+								?>
+								<a class="header-library-invite" href="<?php echo esc_url( $abh_invite_url ); ?>">
+									<span class="header-library-invite-copy">
+										<strong><?php echo esc_html( $abh_invite_title ); ?></strong>
+										<span><?php echo esc_html( $abh_invite_copy ); ?></span>
+									</span>
+									<span class="header-library-invite-action"><?php echo esc_html( $abh_invite_action ); ?></span>
+								</a>
+							<?php endif; ?>
+						</div>
+					</div>
+				</div>
+
+
+		</header><!-- #masthead -->
+	</div>
+</div>
+
+<div class="navigation-outer-wrapper">
+	<div class="grid-container nav-bar-inner">
+		<nav id="site-navigation" class="main-navigation large-12 medium-12 small-12 cell">
+
+			<?php
+			wp_nav_menu( array(
+				'theme_location' => 'menu-1',
+				'menu_id'        => 'primary-menu',
+				) );
+				?>
+			</nav>
+			<?php if ( is_active_sidebar( 'header-widget' ) ) : ?>
+			<div class="header-right-widget-area nav-movie-search">
+				<?php dynamic_sidebar( 'header-widget' ); ?>
+			</div>
+			<?php endif; ?>
+		</div>
+	</div>
+
+
+
+	<?php if ( is_page_template('page-templates/slideshow-header.php') ) : ?>
+	<?php get_template_part( 'inc/slideshow', 'header' ); ?>
+<?php endif; ?>
+
+<?php if ( get_theme_mod( 'slideshow_visibility' ) == 'frontpageonly' ) : ?>
+	<?php if ( is_front_page()) : ?>
+	<?php get_template_part( 'inc/slideshow', 'header' ); ?>
+<?php endif; ?>
+<?php endif; ?>
+<?php if ( get_theme_mod( 'slideshow_visibility' ) == 'blogonly' ) : ?>
+	<?php if (is_page_template('page-templates/landing-page-design.php') ) : ?>
+	<?php get_template_part( 'inc/slideshow', 'header' ); ?>
+<?php endif; ?>
+<?php endif; ?>
+<?php if ( get_theme_mod( 'slideshow_visibility' ) == 'everywhere' ) : ?>
+	<?php get_template_part( 'inc/slideshow', 'header' ); ?>
+<?php endif; ?>
+
+<?php if ( has_post_thumbnail() ) : ?>
+	<div id="page" class="site grid-container thumbnail-below start-container-head">
+		<div id="content" class="site-content grid-x grid-padding-x">
+		<?php else : ?>
+		<div id="page" class="site grid-container start-container-head">
+			<div id="content" class="site-content grid-x grid-padding-x">
+			<?php endif; ?>

@@ -1,8 +1,27 @@
 <?php 
 add_action( 'wp_enqueue_scripts', 'bloggers_magazinely_enqueue_styles' );
 function bloggers_magazinely_enqueue_styles() {
-	wp_enqueue_style( 'bloggers-magazinely-parent-style', get_template_directory_uri() . '/style.css' ); 
+	wp_enqueue_style( 'bloggers-magazinely-parent-style', get_template_directory_uri() . '/style.css' );
 }
+
+add_action(
+	'wp_enqueue_scripts',
+	function () {
+		$path = get_stylesheet_directory() . '/style.css';
+		if ( ! file_exists( $path ) ) {
+			return;
+		}
+		wp_dequeue_style( 'magazinely-style' );
+		wp_deregister_style( 'magazinely-style' );
+		wp_enqueue_style(
+			'magazinely-style',
+			get_stylesheet_uri(),
+			array( 'bloggers-magazinely-parent-style' ),
+			(string) filemtime( $path )
+		);
+	},
+	20
+);
 
 /**
  * Use child custom.js so the mobile drawer keeps My Library after clone.
