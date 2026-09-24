@@ -559,12 +559,14 @@ function abh_claude_save_physical_prompt( $movie_id, $prompt ) {
  */
 function abh_claude_draft_messages( $facts, $examples, $angle, $related, $physical = true ) {
 	$system = 'You write first-draft homepage writeups for Anywhere But Hollywood, a site about cult, independent, and international film.'
-		. ' Match the voice and shape of the example writeups. They are short essays: an intriguing hook within the first three lines, then context, then why the film matters.'
+		. ' Match the voice of the example writeups. They are short essays: an intriguing hook, then context, then why the film matters.'
 		. ' The title appears in CAPITALS with the year in parentheses once, inside the prose, not as a heading.'
 		. "\n\nRules:\n"
 		. "- Plain text only. Separate paragraphs with a blank line.\n"
-		. "- Write about 200 to 250 words.\n"
-		. "- Craft an intriguing hook within the first three lines. For the hook, consider an unexpected behind-the-scenes fact from the film facts, the staff angle, or a related writeup. Do not invent one.\n"
+		. "- Keep the writeup under 200 words. The viewing-options note does not count toward that.\n"
+		. "- Each paragraph is 1 to 3 sentences.\n"
+		. "- Do not put the film's title or year in the first paragraph. Facebook shows that paragraph before See more, and the name should stay hidden until the reader opens the post. Place TITLE (YEAR) in the second paragraph or later.\n"
+		. "- Craft an intriguing hook in the first paragraph without naming the film. For the hook, consider an unexpected behind-the-scenes fact from the film facts, the staff angle, or a related writeup. Do not invent one.\n"
 		. "- In the writeup, do not use the words quiet, quietly, built, or builds.\n"
 		. "- Do not use em dashes. Use periods or commas.\n"
 		. "- In the WRITEUP, use only the film facts and, when they are attached, the related site writeups. If a detail is missing, leave it out. Do not invent plot points, cast, production history, quotes, awards, or box office.\n"
@@ -607,7 +609,7 @@ function abh_claude_draft_messages( $facts, $examples, $angle, $related, $physic
 	if ( $blocks ) {
 		$user .= "Staff writeups to imitate:\n\n" . implode( "\n\n", $blocks ) . "\n\n";
 	} else {
-		$user .= "No Facebook writeups were available as examples. Write a cult-film essay of about 200 to 250 words in a specific, conversational voice.\n\n";
+		$user .= "No Facebook writeups were available as examples. Write a cult-film essay under 200 words in a specific, conversational voice. Keep each paragraph to 1 to 3 sentences, and do not name the film until the second paragraph or later.\n\n";
 	}
 	$angle = trim( (string) $angle );
 	if ( $angle !== '' ) {
