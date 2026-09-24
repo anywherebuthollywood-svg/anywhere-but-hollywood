@@ -21,6 +21,85 @@ function abh_writeup_is_unpublished( $post_id ) {
 	return abh_writeup_is_draft( $post_id ) || abh_writeup_is_held( $post_id );
 }
 
+/**
+ * Staff preview of a draft or scheduled writeup on the movie permalink.
+ *
+ * The query arg alone does nothing. Only the movie on this request is shown,
+ * and only to someone who can compose.
+ *
+ * @param int $post_id Movie post ID. 0 uses the current movie.
+ * @return bool
+ */
+function abh_movie_previewing( $post_id = 0 ) {
+	if ( ! isset( $_GET['abh_preview'] ) || (string) wp_unslash( $_GET['abh_preview'] ) !== '1' ) {
+		return false;
+	}
+	if ( ! is_singular( 'movie' ) ) {
+		return false;
+	}
+	$post_id = $post_id ? (int) $post_id : (int) get_queried_object_id();
+	if ( $post_id < 1 || $post_id !== (int) get_queried_object_id() ) {
+		return false;
+	}
+	if ( ! function_exists( 'abh_user_can_compose_writeup' ) || ! abh_user_can_compose_writeup() ) {
+		return false;
+	}
+	return current_user_can( 'edit_post', $post_id );
+}
+
+/**
+ * Front-end URL that shows the saved writeup before it is public.
+ *
+ * @param int $movie_id Movie post ID.
+ * @return string
+ */
+function abh_movie_preview_url( $movie_id ) {
+	$url = get_permalink( (int) $movie_id );
+	if ( ! is_string( $url ) || $url === '' ) {
+		return '';
+	}
+	return add_query_arg( 'abh_preview', '1', $url );
+}
+
+/**
+ * Whether Compose and the movies list should offer a preview link.
+ *
+ * @param int $movie_id Movie post ID.
+ * @return bool
+ */
+function abh_movie_needs_preview_link( $movie_id ) {
+	$movie_id = (int) $movie_id;
+	if ( $movie_id < 1 || ! abh_writeup_is_unpublished( $movie_id ) ) {
+		return false;
+	}
+	return abh_movie_has_writeup( $movie_id );
+}
+
+add_action(
+	'template_redirect',
+	function () {
+		if ( ! abh_movie_previewing() ) {
+			return;
+		}
+		if ( ! defined( 'DONOTCACHEPAGE' ) ) {
+			define( 'DONOTCACHEPAGE', true );
+		}
+		nocache_headers();
+	},
+	0
+);
+
+add_action(
+	'wp_head',
+	function () {
+		if ( ! abh_movie_previewing() ) {
+			return;
+		}
+		echo "<meta name=\"robots\" content=\"noindex, nofollow\" />\n";
+	},
+	0
+);
+
 function abh_writeup_is_draft( $post_id ) {
 	return get_post_meta( (int) $post_id, 'abh_writeup_draft', true ) === '1';
 }
@@ -63,7 +142,7 @@ function abh_movie_editorial( $post_id = 0, $public = false ) {
 	if ( $text !== '' && function_exists( 'abh_fb_clean_writeup' ) ) {
 		$text = abh_fb_clean_writeup( $text );
 	}
-	if ( $text !== '' && abh_writeup_is_unpublished( $post_id ) && ( $public || ! current_user_can( 'edit_post', $post_id ) ) ) {
+	if ( $text !== '' && abh_writeup_is_unpublished( $post_id ) && ! abh_movie_previewing( $post_id ) && ( $public || ! current_user_can( 'edit_post', $post_id ) ) ) {
 		return '';
 	}
 	return $text;
@@ -117,7 +196,7 @@ function abh_movie_fb_images_html( $post_id = 0, $max_visible = 0 ) {
 	if ( ! $post_id ) {
 		return '';
 	}
-	if ( abh_writeup_is_unpublished( $post_id ) ) {
+	if ( abh_writeup_is_unpublished( $post_id ) && ! abh_movie_previewing( $post_id ) ) {
 		return '';
 	}
 	$ids = get_post_meta( $post_id, 'abh_fb_image_ids', true );

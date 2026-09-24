@@ -1523,7 +1523,7 @@ function abh_disc_markup( $movie_id = 0 ) {
 	$discs  = abh_disc_query( $movie_id );
 	$code   = ! empty( $_GET["abh_disc"] ) ? sanitize_key( wp_unslash( $_GET["abh_disc"] ) ) : "";
 	$open   = ( ( $code === "error" && abh_disc_request_id() < 1 ) || $code === "label_hidden" ) ? " open" : "";
-	$unpublished = function_exists( "abh_writeup_is_unpublished" ) && abh_writeup_is_unpublished( $movie_id );
+	$unpublished = function_exists( "abh_writeup_is_unpublished" ) && abh_writeup_is_unpublished( $movie_id ) && ( ! function_exists( "abh_movie_previewing" ) || ! abh_movie_previewing( $movie_id ) );
 	if ( $unpublished ) {
 		$discs = array_values(
 			array_filter(

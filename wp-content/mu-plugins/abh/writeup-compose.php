@@ -473,6 +473,12 @@ add_filter(
 		}
 		unset( $actions['abh_edit_writeup'] );
 		$actions['abh_movie_page'] = '<a href="' . esc_url( abh_movie_page_editor_url( $post->ID ) ) . '">Movie page</a>';
+		if ( function_exists( 'abh_movie_needs_preview_link' ) && abh_movie_needs_preview_link( $post->ID ) ) {
+			$preview = abh_movie_preview_url( $post->ID );
+			if ( $preview !== '' ) {
+				$actions['abh_preview'] = '<a href="' . esc_url( $preview ) . '" target="_blank" rel="noopener">Preview</a>';
+			}
+		}
 		return $actions;
 	},
 	10,
@@ -740,6 +746,14 @@ function abh_compose_writeup_handle_post() {
 		$keep_live = $existing_ts > 0 && abs( $publish_ts - $existing_ts ) < 90;
 	}
 
+	$mismatch_title = abh_compose_mismatch_title( $movie_id );
+	if ( $mismatch_title !== '' && trim( (string) $writeup ) !== '' && ! abh_compose_title_in_writeup( $mismatch_title, $writeup ) && empty( $_POST['abh_title_mismatch_ok'] ) ) {
+		return new WP_Error(
+			'abh_title_mismatch',
+			'The writeup does not mention “' . $mismatch_title . '”. Save anyway?'
+		);
+	}
+
 	if ( $movie_id > 0 && isset( $_POST['abh_film_facts'] ) ) {
 		abh_compose_save_film_facts( $movie_id );
 	}
@@ -841,6 +855,79 @@ function abh_compose_movie_kind( $movie_id ) {
 		return 'live';
 	}
 	return 'catalog';
+}
+
+/**
+ * Plain title and writeup text for the mismatch check.
+ *
+ * @param string $text Raw title or writeup.
+ * @return string
+ */
+function abh_compose_norm_match_text( $text ) {
+	$text = strtolower( (string) $text );
+	$text = preg_replace( '/[^a-z0-9]+/', ' ', $text );
+	$text = preg_replace( '/\s+/', ' ', (string) $text );
+	return trim( (string) $text );
+}
+
+/**
+ * Whether the writeup names this movie.
+ *
+ * An empty writeup does not warn. A leading The, A, or An can be absent.
+ *
+ * @param string $title   Movie title.
+ * @param string $writeup Writeup text.
+ * @return bool
+ */
+function abh_compose_title_in_writeup( $title, $writeup ) {
+	$title   = trim( (string) $title );
+	$writeup = trim( (string) $writeup );
+	if ( $title === '' || $writeup === '' ) {
+		return true;
+	}
+	$film = abh_compose_norm_match_text( preg_replace( '/\s*\(\d{4}\)\s*$/', '', $title ) );
+	if ( $film === '' ) {
+		return true;
+	}
+	$body = ' ' . abh_compose_norm_match_text( $writeup ) . ' ';
+	if ( strpos( $body, ' ' . $film . ' ' ) !== false ) {
+		return true;
+	}
+	$bare = preg_replace( '/^(the|a|an) /', '', $film );
+	if ( $bare !== '' && $bare !== $film && strpos( $body, ' ' . $bare . ' ' ) !== false ) {
+		return true;
+	}
+	return false;
+}
+
+/**
+ * Title to compare with the writeup on save.
+ *
+ * @param int $movie_id Movie post ID, or 0.
+ * @return string
+ */
+function abh_compose_mismatch_title( $movie_id ) {
+	$movie_id = (int) $movie_id;
+	if ( $movie_id > 0 ) {
+		$title = trim( (string) get_the_title( $movie_id ) );
+		if ( $title !== '' ) {
+			return $title;
+		}
+		$title = trim( (string) get_post_meta( $movie_id, 'cf_movie_name', true ) );
+		if ( $title !== '' ) {
+			return $title;
+		}
+	}
+	if ( isset( $_POST['abh_title'] ) ) {
+		$title = sanitize_text_field( wp_unslash( $_POST['abh_title'] ) );
+		if ( $title !== '' ) {
+			return $title;
+		}
+	}
+	if ( isset( $_POST['abh_fact']['cf_movie_name'] ) ) {
+		return sanitize_text_field( wp_unslash( $_POST['abh_fact']['cf_movie_name'] ) );
+	}
+	return '';
 }
 
 /**
@@ -1205,6 +1292,12 @@ function abh_compose_writeup_page() {
 				<?php else : ?>
 					Draft saved for <strong><?php echo esc_html( get_the_title( $sticky_movie ) ); ?></strong>. It is not on the site, and it has not been posted to Facebook.
 				<?php endif; ?>
+				<?php
+				$preview = function_exists( 'abh_movie_needs_preview_link' ) && abh_movie_needs_preview_link( $sticky_movie ) ? abh_movie_preview_url( $sticky_movie ) : '';
+				if ( $preview !== '' ) :
+					?>
+					<a href="<?php echo esc_url( $preview ); ?>" target="_blank" rel="noopener">Preview entry</a>
+				<?php endif; ?>
 			</p></div>
 		<?php endif; ?>
 
@@ -1248,6 +1341,13 @@ function abh_compose_writeup_page() {
 						<strong><?php echo esc_html( $result['title'] ); ?></strong>.
 					<?php endif; ?>
 					<a href="<?php echo esc_url( $result['url'] ); ?>">View movie page</a>
+					<?php
+					$preview = ( ! empty( $result['scheduled'] ) && $posted_id && function_exists( 'abh_movie_needs_preview_link' ) && abh_movie_needs_preview_link( $posted_id ) ) ? abh_movie_preview_url( $posted_id ) : '';
+					if ( $preview !== '' ) :
+						?>
+						·
+						<a href="<?php echo esc_url( $preview ); ?>" target="_blank" rel="noopener">Preview entry</a>
+					<?php endif; ?>
 					<?php
 					$edit_url = $posted_id ? abh_movie_page_editor_url( $posted_id ) : '';
 					if ( $edit_url !== '' ) :
@@ -1387,6 +1487,12 @@ function abh_compose_writeup_page() {
 								<?php if ( is_string( $sel_url ) && $sel_url !== '' ) : ?>
 									 · <a href="<?php echo esc_url( $sel_url ); ?>" target="_blank" rel="noopener">View movie page</a>
 								<?php endif; ?>
+								<?php
+								$preview_url = ( $sticky_movie && function_exists( 'abh_movie_needs_preview_link' ) && abh_movie_needs_preview_link( $sticky_movie ) ) ? abh_movie_preview_url( $sticky_movie ) : '';
+								if ( $preview_url !== '' ) :
+									?>
+									 · <a href="<?php echo esc_url( $preview_url ); ?>" target="_blank" rel="noopener">Preview entry</a>
+								<?php endif; ?>
 							<?php endif; ?>
 						</div>
 					</div>
@@ -1395,6 +1501,7 @@ function abh_compose_writeup_page() {
 						<input type="text" class="regular-text" name="abh_tmdb_id" id="abh_tmdb_id" inputmode="numeric" pattern="[0-9]*" placeholder="Filled when you pick a result" value="<?php echo esc_attr( $sticky_tmdb ); ?>" />
 						<p class="description">You can paste an id directly if you already know it.</p>
 					</div>
+					<?php if ( $movie_kind === 'new' || $movie_kind === 'catalog' ) : ?>
 					<div class="abh-field">
 						<button type="button" class="button" id="abh_claude_suggest" <?php disabled( ! $claude_ready ); ?>>Suggest films</button>
 						<?php if ( $claude_ready ) : ?>
@@ -1404,6 +1511,7 @@ function abh_compose_writeup_page() {
 						<?php endif; ?>
 						<ul class="abh-tmdb-results abh-suggest-results" id="abh_suggest_results" hidden></ul>
 					</div>
+					<?php endif; ?>
 				</div>
 
 				<div class="abh-compose-panel" data-panel="manual" id="abh-panel-manual" hidden>
@@ -1461,6 +1569,11 @@ function abh_compose_writeup_page() {
 						<button type="button" class="button" id="abh_claude_draft" <?php disabled( ! $claude_ready ); ?>>Draft with Claude</button>
 					</div>
 					<textarea class="abh-writeup" name="abh_writeup" id="abh_writeup"><?php echo esc_textarea( $sticky_write ); ?></textarea>
+					<?php if ( is_wp_error( $result ) && $result->get_error_code() === 'abh_title_mismatch' ) : ?>
+						<p><label><input type="checkbox" name="abh_title_mismatch_ok" id="abh_title_mismatch_ok" value="1" /> Save anyway</label></p>
+					<?php else : ?>
+						<input type="hidden" name="abh_title_mismatch_ok" id="abh_title_mismatch_ok" value="" />
+					<?php endif; ?>
 					<?php if ( $claude_ready ) : ?>
 						<p class="description" id="abh_claude_status">Uses the five Facebook writeups people engaged with most. A comment counts more than a like. About 200–250 words. It fills this box only. Edit before you publish.</p>
 					<?php else : ?>
@@ -1696,18 +1809,27 @@ function abh_compose_writeup_page() {
 			var chosen = document.querySelector("#abh_tmdb_selected strong");
 			return chosen ? chosen.textContent.trim() : "";
 		}
+		var lastSubmit = null;
+		form.addEventListener("click", function (e) {
+			var btn = e.target && e.target.closest ? e.target.closest("button, input") : null;
+			if (btn && btn.type === "submit") lastSubmit = btn;
+		}, true);
 		form.addEventListener("submit", function (e) {
-			var submitter = e.submitter;
-			if (!submitter) return;
-			var publishing = submitter.name === "abh_compose_submit";
-			var saving = publishing || submitter.name === "abh_compose_draft" || submitter.name === "abh_compose_push_fb";
-			if (!saving) return;
+			var submitter = e.submitter || lastSubmit;
+			var submitName = submitter ? submitter.name : "";
+			if (submitName === "abh_compose_facts") return;
+			var publishing = submitName === "abh_compose_submit";
 			var writeupEl = document.getElementById("abh_writeup");
 			var film = selectedMovieTitle();
 			if (writeupEl && film && !titleInWriteup(film, writeupEl.value)) {
 				if (!window.confirm("The writeup does not mention “" + film + "”. Save anyway?")) {
 					e.preventDefault();
 					return;
+				}
+				var mismatchOk = document.getElementById("abh_title_mismatch_ok");
+				if (mismatchOk) {
+					if (mismatchOk.type === "checkbox") mismatchOk.checked = true;
+					else mismatchOk.value = "1";
 				}
 			}
 			if (!publishing) return;
@@ -1758,6 +1880,9 @@ function abh_compose_writeup_page() {
 			if (pageUrl) {
 				html += ' · <a href="' + escapeHtml(pageUrl) + '" target="_blank" rel="noopener">View movie page</a>';
 			}
+			if (item.previewUrl) {
+				html += ' · <a href="' + escapeHtml(item.previewUrl) + '" target="_blank" rel="noopener">Preview entry</a>';
+			}
 			selectedEl.innerHTML = html;
 		}
 
@@ -1786,6 +1911,7 @@ function abh_compose_writeup_page() {
 				.then(function (json) {
 					if (!json || !json.success || !json.data) return;
 					if (movieIdInput) movieIdInput.value = String(json.data.post_id || "");
+					item.previewUrl = json.data.preview_url || "";
 					renderSelected(item, json.data.url || "");
 					applyCategories(json.data.categories);
 				})
