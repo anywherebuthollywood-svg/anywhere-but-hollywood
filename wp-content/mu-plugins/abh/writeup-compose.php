@@ -292,6 +292,7 @@ function abh_publish_movie_writeup( $movie_id, $args ) {
 	delete_post_meta( $movie_id, 'abh_writeup_draft' );
 	delete_post_meta( $movie_id, 'abh_writeup_draft_when' );
 	delete_post_meta( $movie_id, 'abh_writeup_draft_fb' );
+	delete_post_meta( $movie_id, 'abh_writeup_pending_at' );
 
 	$post_update = array(
 		'ID'          => $movie_id,
@@ -688,6 +689,17 @@ function abh_compose_writeup_handle_post() {
 
 	$writeup = isset( $_POST['abh_writeup'] ) ? wp_unslash( $_POST['abh_writeup'] ) : '';
 	$when    = isset( $_POST['abh_published_at'] ) ? sanitize_text_field( wp_unslash( $_POST['abh_published_at'] ) ) : '';
+	$pending = ! empty( $_POST['abh_compose_pending'] );
+	if ( $pending ) {
+		if ( trim( (string) $writeup ) === '' ) {
+			return new WP_Error( 'abh_pending_empty', 'Add a writeup before scheduling it pending approval.' );
+		}
+		$pending_ts = $when !== '' ? abh_timestamp_from_site_datetime( $when ) : 0;
+		if ( $pending_ts <= time() ) {
+			return new WP_Error( 'abh_pending_past', 'Choose a future time to schedule pending approval.' );
+		}
+		$_POST['abh_compose_draft'] = '1';
+	}
 	$raw_ids = isset( $_POST['abh_image_ids'] ) ? sanitize_text_field( wp_unslash( $_POST['abh_image_ids'] ) ) : '';
 	$image_ids = array_filter( array_map( 'intval', preg_split( '/\s*,\s*/', $raw_ids ) ) );
 	$physical  = isset( $_POST['abh_physical_notes'] ) ? wp_unslash( $_POST['abh_physical_notes'] ) : '';
@@ -783,6 +795,19 @@ function abh_compose_writeup_handle_post() {
 		return $published;
 	}
 
+	if ( ! empty( $_POST['abh_compose_pending'] ) ) {
+		update_post_meta( $movie_id, 'abh_writeup_pending_at', $when );
+		update_post_meta( $movie_id, 'abh_editor_go_live_draft', $when );
+		return array(
+			'movie_id'   => $movie_id,
+			'title'      => get_the_title( $movie_id ),
+			'pending'    => true,
+			'pending_at' => abh_timestamp_from_site_datetime( $when ),
+			'local'      => false,
+			'fb'         => null,
+		);
+	}
+
 	if ( ! empty( $_POST['abh_compose_draft'] ) ) {
 		return array(
 			'movie_id' => $movie_id,
@@ -864,11 +889,15 @@ function abh_compose_movie_kind( $movie_id ) {
 /**
  * Plain title and writeup text for the mismatch check.
  *
+ * An ampersand or plus sign counts as the word "and".
+ *
  * @param string $text Raw title or writeup.
  * @return string
  */
 function abh_compose_norm_match_text( $text ) {
-	$text = strtolower( (string) $text );
+	$text = html_entity_decode( (string) $text, ENT_QUOTES | ENT_HTML5, 'UTF-8' );
+	$text = strtolower( $text );
+	$text = str_replace( array( '&', '+' ), ' and ', $text );
 	$text = preg_replace( '/[^a-z0-9]+/', ' ', $text );
 	$text = preg_replace( '/\s+/', ' ', (string) $text );
 	return trim( (string) $text );
@@ -878,6 +907,7 @@ function abh_compose_norm_match_text( $text ) {
  * Whether the writeup names this movie.
  *
  * An empty writeup does not warn. A leading The, A, or An can be absent.
+ * An ampersand and the word "and" count as the same.
  *
  * @param string $title   Movie title.
  * @param string $writeup Writeup text.
@@ -1045,9 +1075,14 @@ function abh_compose_movie_form_state( $movie_id ) {
 	$kind = abh_compose_movie_kind( $movie_id );
 	$when = '';
 	if ( $kind === 'draft' ) {
-		$when = (string) get_post_meta( $movie_id, 'abh_writeup_draft_when', true );
-		if ( $when === '' ) {
-			$when = (string) get_post_meta( $movie_id, 'abh_editor_go_live_draft', true );
+		$pending_ts = function_exists( 'abh_writeup_pending_ts' ) ? abh_writeup_pending_ts( $movie_id ) : 0;
+		if ( $pending_ts > time() ) {
+			$when = wp_date( 'Y-m-d\TH:i', $pending_ts );
+		} else {
+			$when = (string) get_post_meta( $movie_id, 'abh_writeup_draft_when', true );
+			if ( $when === '' ) {
+				$when = (string) get_post_meta( $movie_id, 'abh_editor_go_live_draft', true );
+			}
 		}
 	} elseif ( $kind === 'held' ) {
 		$hold = function_exists( 'abh_writeup_hold_until' ) ? abh_writeup_hold_until( $movie_id ) : 0;
@@ -1131,12 +1166,13 @@ function abh_compose_writeup_page() {
 	}
 
 	$result = null;
-	if ( isset( $_POST['abh_compose_submit'] ) || isset( $_POST['abh_compose_push_fb'] ) || isset( $_POST['abh_compose_draft'] ) || isset( $_POST['abh_compose_facts'] ) ) {
+	if ( isset( $_POST['abh_compose_submit'] ) || isset( $_POST['abh_compose_push_fb'] ) || isset( $_POST['abh_compose_draft'] ) || isset( $_POST['abh_compose_facts'] ) || isset( $_POST['abh_compose_pending'] ) ) {
 		$result = abh_compose_writeup_handle_post();
 	}
-	$draft_saved = is_array( $result ) && ! empty( $result['draft'] ) && ! empty( $result['movie_id'] );
-	$updated     = is_array( $result ) && ! empty( $result['updated'] ) && ! empty( $result['movie_id'] );
-	$facts_saved = is_array( $result ) && ! empty( $result['facts_saved'] ) && ! empty( $result['movie_id'] );
+	$draft_saved   = is_array( $result ) && ! empty( $result['draft'] ) && ! empty( $result['movie_id'] );
+	$pending_saved = is_array( $result ) && ! empty( $result['pending'] ) && ! empty( $result['movie_id'] );
+	$updated       = is_array( $result ) && ! empty( $result['updated'] ) && ! empty( $result['movie_id'] );
+	$facts_saved   = is_array( $result ) && ! empty( $result['facts_saved'] ) && ! empty( $result['movie_id'] );
 
 	$sticky        = is_wp_error( $result );
 	$sticky_mode   = 'tmdb';
@@ -1184,7 +1220,7 @@ function abh_compose_writeup_page() {
 		}
 		$sticky_facts = abh_compose_posted_film_facts();
 	} else {
-		$load_id = ( $draft_saved || $updated || $facts_saved ) ? (int) $result['movie_id'] : ( isset( $_GET['movie'] ) ? absint( $_GET['movie'] ) : 0 );
+		$load_id = ( $draft_saved || $pending_saved || $updated || $facts_saved ) ? (int) $result['movie_id'] : ( isset( $_GET['movie'] ) ? absint( $_GET['movie'] ) : 0 );
 		if ( $load_id ) {
 			$state = abh_compose_movie_form_state( $load_id );
 			if ( is_array( $state ) ) {
@@ -1210,7 +1246,7 @@ function abh_compose_writeup_page() {
 			}
 		}
 	}
-	$show_form    = ! is_array( $result ) || $draft_saved || $updated || $facts_saved;
+	$show_form    = ! is_array( $result ) || $draft_saved || $pending_saved || $updated || $facts_saved;
 	$movie_kind   = $sticky_movie > 0 ? abh_compose_movie_kind( $sticky_movie ) : 'new';
 	$publish_ts   = abh_timestamp_from_site_datetime( $sticky_when );
 	if ( $publish_ts > time() + 30 ) {
@@ -1250,7 +1286,14 @@ function abh_compose_writeup_page() {
 		<?php elseif ( $movie_kind === 'held' ) : ?>
 			<p>This writeup is scheduled. It stays off the homepage until the publish time. Save draft keeps it a draft instead.</p>
 		<?php elseif ( $movie_kind === 'draft' ) : ?>
-			<p>This is a writeup draft. Visitors still see the catalog page. Publish puts the writeup on the site.</p>
+			<?php
+			$intro_pending = ( $sticky_movie && function_exists( 'abh_writeup_pending_ts' ) ) ? abh_writeup_pending_ts( $sticky_movie ) : 0;
+			?>
+			<?php if ( $intro_pending > time() ) : ?>
+				<p>This is a writeup draft. Pending approval for <?php echo esc_html( wp_date( 'M j, Y g:i a', $intro_pending ) ); ?>. It stays off the site until you use Schedule on site.</p>
+			<?php else : ?>
+				<p>This is a writeup draft. Visitors still see the catalog page. Schedule on site puts the writeup on the homepage at the publish time.</p>
+			<?php endif; ?>
 		<?php elseif ( $movie_kind === 'catalog' ) : ?>
 			<p>This is a catalog page. Publish turns it into a writeup. Save draft keeps the writeup off the site.</p>
 		<?php else : ?>
@@ -1287,6 +1330,14 @@ function abh_compose_writeup_page() {
 				echo implode( ' · ', $draft_links ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
 				?>
 			</p>
+		<?php endif; ?>
+
+		<?php if ( $pending_saved && $sticky_movie ) : ?>
+			<div class="notice notice-success is-dismissible"><p>
+				<strong><?php echo esc_html( get_the_title( $sticky_movie ) ); ?></strong>
+				is pending approval<?php if ( ! empty( $result['pending_at'] ) ) : ?> for <?php echo esc_html( wp_date( 'M j, Y g:i a', (int) $result['pending_at'] ) ); ?><?php endif; ?>.
+				It stays off the site until you use Schedule on site.
+			</p></div>
 		<?php endif; ?>
 
 		<?php if ( $draft_saved && $sticky_movie ) : ?>
@@ -1673,10 +1724,17 @@ function abh_compose_writeup_page() {
 				<?php elseif ( function_exists( 'abh_fb_has_credentials' ) && abh_fb_has_credentials() ) : ?>
 				<p class="description"><?php echo esc_html( function_exists( 'abh_fb_outbound_disabled_message' ) ? abh_fb_outbound_disabled_message() : 'Facebook posting is turned off on this environment.' ); ?></p>
 				<?php endif; ?>
+				<?php $show_pending = in_array( $movie_kind, array( 'new', 'draft', 'catalog' ), true ); ?>
 				<div class="abh-actions">
 					<button type="submit" name="abh_compose_draft" value="1" class="button button-large">Save draft</button>
+					<?php if ( $show_pending ) : ?>
+						<button type="submit" name="abh_compose_pending" value="1" class="button button-large">Schedule pending approval</button>
+					<?php endif; ?>
 					<button type="submit" name="abh_compose_submit" value="1" class="button button-primary button-large abh-publish"><?php echo esc_html( $publish_label ); ?></button>
 				</div>
+				<?php if ( $show_pending ) : ?>
+					<p class="description">Schedule pending approval saves that time on the draft. The writeup stays off the site until you use Schedule on site.</p>
+				<?php endif; ?>
 				<?php if ( $sticky_movie > 0 ) : ?>
 				<details class="abh-film-facts-wrap">
 					<summary>Film facts</summary>
@@ -1819,6 +1877,7 @@ function abh_compose_writeup_page() {
 			text = String(text || "");
 			if (!title || !text.trim()) return true;
 			function norm(s) {
+				s = String(s || "").replace(/&(?:amp|#38);|&|\+/gi, " and ");
 				return s.toLowerCase().replace(/[^a-z0-9]+/g, " ").replace(/^\s+|\s+$/g, "").replace(/\s+/g, " ");
 			}
 			var film = norm(title.replace(/\s*\(\d{4}\)\s*$/, ""));
@@ -1848,6 +1907,21 @@ function abh_compose_writeup_page() {
 			var submitName = submitter ? submitter.name : "";
 			if (submitName === "abh_compose_facts") return;
 			var publishing = submitName === "abh_compose_submit";
+			if (submitName === "abh_compose_pending") {
+				var pendingWriteup = document.getElementById("abh_writeup");
+				if (!pendingWriteup || !pendingWriteup.value.trim()) {
+					e.preventDefault();
+					window.alert("Writeup text is required.");
+					return;
+				}
+				var pendingWhen = whenInput && whenInput.value ? new Date(whenInput.value) : null;
+				var pendingFuture = pendingWhen && !isNaN(pendingWhen.getTime()) && pendingWhen.getTime() > Date.now() + 30000;
+				if (!pendingFuture) {
+					e.preventDefault();
+					window.alert("Choose a future time to schedule pending approval.");
+					return;
+				}
+			}
 			var writeupEl = document.getElementById("abh_writeup");
 			var film = selectedMovieTitle();
 			if (writeupEl && film && !titleInWriteup(film, writeupEl.value)) {
