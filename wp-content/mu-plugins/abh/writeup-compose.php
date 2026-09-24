@@ -589,7 +589,7 @@ add_action(
 .abh-compose-wrap .button-primary.abh-publish { background: #d48b1f; border-color: #b67818; text-shadow: none; box-shadow: none; }
 .abh-compose-wrap .button-primary.abh-publish:hover { background: #c27d18; border-color: #a56c14; }
 .abh-compose-panel[hidden] { display: none !important; }
-.abh-compose-wrap .abh-film-facts-wrap { margin: 0; }
+.abh-compose-wrap .abh-film-facts-wrap { margin: 1.25rem 0 0; }
 .abh-compose-wrap .abh-film-facts-wrap > summary { cursor: pointer; font-weight: 600; font-size: 14px; }
 .abh-compose-wrap .abh-film-facts { display: grid; grid-template-columns: 1fr 1fr; gap: 0 1rem; margin-top: .75rem; }
 .abh-compose-wrap .abh-film-facts .abh-span { grid-column: 1 / -1; }
@@ -1437,34 +1437,6 @@ function abh_compose_writeup_page() {
 				</div>
 			</div>
 
-			<?php if ( $sticky_movie > 0 ) : ?>
-			<div class="abh-compose-card">
-				<details class="abh-film-facts-wrap">
-					<summary>Film facts</summary>
-					<p class="description">Imported from TMDB. Corrections show on the catalog page. A later TMDB refresh keeps the fields you change.</p>
-					<input type="hidden" name="abh_film_facts" value="1" />
-					<div class="abh-film-facts">
-						<?php foreach ( abh_compose_film_fact_fields() as $fact_key => $fact_field ) : ?>
-							<?php
-							$fact_value = isset( $sticky_facts[ $fact_key ] ) ? (string) $sticky_facts[ $fact_key ] : '';
-							$fact_wide  = ! empty( $fact_field['wide'] );
-							$fact_id    = 'abh_fact_' . $fact_key;
-							?>
-							<div class="abh-field<?php echo $fact_wide ? ' abh-span' : ''; ?>">
-								<label for="<?php echo esc_attr( $fact_id ); ?>"><?php echo esc_html( $fact_field['label'] ); ?></label>
-								<?php if ( $fact_key === 'cf_overview' || $fact_key === 'cf_cast' ) : ?>
-									<textarea name="abh_fact[<?php echo esc_attr( $fact_key ); ?>]" id="<?php echo esc_attr( $fact_id ); ?>" rows="<?php echo $fact_key === 'cf_overview' ? '4' : '3'; ?>"><?php echo esc_textarea( $fact_value ); ?></textarea>
-								<?php else : ?>
-									<input type="text" name="abh_fact[<?php echo esc_attr( $fact_key ); ?>]" id="<?php echo esc_attr( $fact_id ); ?>" value="<?php echo esc_attr( $fact_value ); ?>" />
-								<?php endif; ?>
-							</div>
-						<?php endforeach; ?>
-					</div>
-					<p><button type="submit" name="abh_compose_facts" value="1" class="button">Save film facts</button></p>
-				</details>
-			</div>
-			<?php endif; ?>
-
 			<div class="abh-compose-card">
 				<?php if ( $claude_ready ) : ?>
 				<div class="abh-claude-brief">
@@ -1582,6 +1554,31 @@ function abh_compose_writeup_page() {
 					<button type="submit" name="abh_compose_draft" value="1" class="button button-large">Save draft</button>
 					<button type="submit" name="abh_compose_submit" value="1" class="button button-primary button-large abh-publish"><?php echo esc_html( $publish_label ); ?></button>
 				</div>
+				<?php if ( $sticky_movie > 0 ) : ?>
+				<details class="abh-film-facts-wrap">
+					<summary>Film facts</summary>
+					<p class="description">Imported from TMDB. Corrections show on the catalog page. A later TMDB refresh keeps the fields you change.</p>
+					<input type="hidden" name="abh_film_facts" value="1" />
+					<div class="abh-film-facts">
+						<?php foreach ( abh_compose_film_fact_fields() as $fact_key => $fact_field ) : ?>
+							<?php
+							$fact_value = isset( $sticky_facts[ $fact_key ] ) ? (string) $sticky_facts[ $fact_key ] : '';
+							$fact_wide  = ! empty( $fact_field['wide'] );
+							$fact_id    = 'abh_fact_' . $fact_key;
+							?>
+							<div class="abh-field<?php echo $fact_wide ? ' abh-span' : ''; ?>">
+								<label for="<?php echo esc_attr( $fact_id ); ?>"><?php echo esc_html( $fact_field['label'] ); ?></label>
+								<?php if ( $fact_key === 'cf_overview' || $fact_key === 'cf_cast' ) : ?>
+									<textarea name="abh_fact[<?php echo esc_attr( $fact_key ); ?>]" id="<?php echo esc_attr( $fact_id ); ?>" rows="<?php echo $fact_key === 'cf_overview' ? '4' : '3'; ?>"><?php echo esc_textarea( $fact_value ); ?></textarea>
+								<?php else : ?>
+									<input type="text" name="abh_fact[<?php echo esc_attr( $fact_key ); ?>]" id="<?php echo esc_attr( $fact_id ); ?>" value="<?php echo esc_attr( $fact_value ); ?>" />
+								<?php endif; ?>
+							</div>
+						<?php endforeach; ?>
+					</div>
+					<p><button type="submit" name="abh_compose_facts" value="1" class="button">Save film facts</button></p>
+				</details>
+				<?php endif; ?>
 			</div>
 		</form>
 		<?php endif; ?>
