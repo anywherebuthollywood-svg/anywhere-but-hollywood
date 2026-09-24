@@ -437,6 +437,10 @@ add_action(
 		if ( ! empty( $_GET['abh_page'] ) ) {
 			return;
 		}
+		$action = isset( $_GET['action'] ) ? sanitize_key( wp_unslash( $_GET['action'] ) ) : 'edit';
+		if ( $action !== 'edit' ) {
+			return;
+		}
 		$post_id = isset( $_GET['post'] ) ? absint( $_GET['post'] ) : 0;
 		$post    = $post_id ? get_post( $post_id ) : null;
 		if ( ! $post || $post->post_type !== 'movie' ) {
