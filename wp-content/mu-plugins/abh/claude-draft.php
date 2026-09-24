@@ -42,6 +42,85 @@ function abh_claude_settings_url() {
 	return admin_url( 'options-general.php?page=abh-claude' );
 }
 
+/**
+ * A saved H:i clock, or $fallback when the option is missing or invalid.
+ *
+ * @param mixed  $saved    Option value.
+ * @param string $fallback H:i.
+ * @return string
+ */
+function abh_writeup_parse_clock( $saved, $fallback ) {
+	if ( is_string( $saved ) && preg_match( '/^([01]\d|2[0-3]):([0-5]\d)$/', $saved, $match ) ) {
+		return $match[1] . ':' . $match[2];
+	}
+	return $fallback;
+}
+
+/**
+ * Clock time for the first writeup on a day. Site timezone.
+ *
+ * @return string H:i, 24-hour.
+ */
+function abh_writeup_default_clock() {
+	return abh_writeup_parse_clock( get_option( 'abh_writeup_default_time', '09:00' ), '09:00' );
+}
+
+/**
+ * Clock time for the second writeup on a day. Site timezone.
+ *
+ * Empty means one writeup a day, all at the first time. A missing option
+ * starts at 3:00 PM until someone clears the field.
+ *
+ * @return string H:i, or '' when one post a day.
+ */
+function abh_writeup_default_clock_second() {
+	$saved = get_option( 'abh_writeup_default_time_second', null );
+	if ( $saved === null ) {
+		return '15:00';
+	}
+	if ( ! is_string( $saved ) || $saved === '' ) {
+		return '';
+	}
+	return abh_writeup_parse_clock( $saved, '' );
+}
+
+/**
+ * Clock time for labels, such as "9:00 am".
+ *
+ * @param string $clock H:i.
+ * @return string
+ */
+function abh_writeup_clock_label( $clock ) {
+	$tz   = function_exists( 'wp_timezone' ) ? wp_timezone() : new DateTimeZone( 'UTC' );
+	$when = DateTimeImmutable::createFromFormat( 'H:i', (string) $clock, $tz );
+	if ( ! $when ) {
+		return '9:00 am';
+	}
+	return wp_date( 'g:i a', $when->getTimestamp() );
+}
+
+/**
+ * First-post clock time for labels, such as "9:00 am".
+ *
+ * @return string
+ */
+function abh_writeup_default_clock_label() {
+	return abh_writeup_clock_label( abh_writeup_default_clock() );
+}
+
+/**
+ * Second-post clock time for labels, such as "3:00 pm".
+ *
+ * @return string
+ */
+function abh_writeup_default_clock_second_label() {
+	$clock = abh_writeup_default_clock_second();
+	if ( $clock === '' ) {
+		return '';
+	}
+	return abh_writeup_clock_label( $clock );
+}
+
 add_action(
 	'admin_menu',
 	function () {
@@ -68,6 +147,16 @@ function abh_claude_settings_page() {
 		if ( isset( $choices[ $model ] ) ) {
 			update_option( 'abh_anthropic_model', $model, false );
 		}
+		foreach ( array( 'abh_writeup_default_time', 'abh_writeup_default_time_second' ) as $clock_key ) {
+			$clock = isset( $_POST[ $clock_key ] ) ? sanitize_text_field( wp_unslash( $_POST[ $clock_key ] ) ) : '';
+			if ( $clock_key === 'abh_writeup_default_time_second' && $clock === '' ) {
+				update_option( $clock_key, '', false );
+				continue;
+			}
+			if ( preg_match( '/^([01]\d|2[0-3]):([0-5]\d)(?::[0-5]\d)?$/', $clock, $clock_match ) ) {
+				update_option( $clock_key, $clock_match[1] . ':' . $clock_match[2], false );
+			}
+		}
 		echo '<div class="updated"><p>Saved.</p></div>';
 	}
 	$has_key = abh_claude_api_key() !== '';
@@ -90,6 +179,19 @@ function abh_claude_settings_page() {
 	}
 	echo '</select>';
 	echo '<p class="description">Sonnet 5 is the default. Opus 5.5 and Fable 5.1 are stronger and cost more per request. Haiku 4.5 is the fastest.</p>';
+	echo '</td></tr><tr><th><label for="abh_writeup_default_time">Default publish time</label></th><td>';
+	echo '<input type="time" id="abh_writeup_default_time" name="abh_writeup_default_time" value="' . esc_attr( abh_writeup_default_clock() ) . '" />';
+	$tz_label = function_exists( 'wp_timezone_string' ) ? wp_timezone_string() : '';
+	echo '<p class="description">First post on a day. Compose and the movie editor open on this time when a writeup has no morning yet. If that time today has passed, they open on tomorrow.';
+	if ( $tz_label !== '' ) {
+		echo ' Times are ' . esc_html( $tz_label ) . '.';
+	}
+	echo ' Now still sets the current minute.</p>';
+	echo '</td></tr><tr><th><label for="abh_writeup_default_time_second">Second post</label></th><td>';
+	echo '<input type="time" id="abh_writeup_default_time_second" name="abh_writeup_default_time_second" value="' . esc_attr( abh_writeup_default_clock_second() ) . '" /> ';
+	echo '<button type="button" class="button" id="abh_writeup_default_time_second_clear">Clear</button>';
+	echo '<p class="description">Leave this blank for one post a day, all at the first time. A time here is the second post on that day. Dragging the Pending list alternates the two times.</p>';
+	echo '<script>document.getElementById("abh_writeup_default_time_second_clear").addEventListener("click",function(){var input=document.getElementById("abh_writeup_default_time_second");if(input)input.value="";});</script>';
 	echo '</td></tr></table>';
 	echo '<p><button type="submit" name="abh_claude_save" class="button button-primary">Save</button></p>';
 	echo '</form></div>';

@@ -1014,7 +1014,58 @@ function abh_movie_list_schedule_reorder() {
 }
 
 /**
- * Give pending drafts the mornings in $ids order. The earliest time stays first.
+ * Datetime-local values for a dragged list.
+ *
+ * A blank second time is one film a day at the first time. A second time
+ * alternates the two clocks, two films to a day.
+ *
+ * @param int $count      How many slots.
+ * @param int $anchor_ts  A time on the first day. The first slot is that day's first-post time.
+ * @return string[]
+ */
+function abh_writeup_alternating_slots( $count, $anchor_ts ) {
+	$count = (int) $count;
+	$slots = array();
+	if ( $count < 1 ) {
+		return $slots;
+	}
+	$tz      = function_exists( 'wp_timezone' ) ? wp_timezone() : new DateTimeZone( 'UTC' );
+	$primary = function_exists( 'abh_writeup_default_clock' ) ? abh_writeup_default_clock() : '09:00';
+	$second  = function_exists( 'abh_writeup_default_clock_second' ) ? abh_writeup_default_clock_second() : '';
+	$primary = array_map( 'intval', explode( ':', $primary ) );
+	$day     = ( new DateTimeImmutable( '@' . (int) $anchor_ts ) )->setTimezone( $tz )->setTime( 0, 0, 0 );
+	while ( $day->setTime( $primary[0], $primary[1], 0 )->getTimestamp() <= time() + 30 ) {
+		$day = $day->modify( '+1 day' );
+	}
+	if ( $second === '' ) {
+		for ( $i = 0; $i < $count; $i++ ) {
+			$slots[] = $day->modify( '+' . $i . ' days' )->setTime( $primary[0], $primary[1], 0 )->format( 'Y-m-d\TH:i' );
+		}
+		return $slots;
+	}
+	$second   = array_map( 'intval', explode( ':', $second ) );
+	$first_m  = ( $primary[0] * 60 ) + $primary[1];
+	$second_m = ( $second[0] * 60 ) + $second[1];
+	$later    = $second_m > $first_m;
+	for ( $i = 0; $i < $count; $i++ ) {
+		$use_second = ( $i % 2 ) === 1;
+		$date       = $day->modify( '+' . intdiv( $i, 2 ) . ' days' );
+		if ( $use_second && ! $later ) {
+			$date = $date->modify( '+1 day' );
+		}
+		$hour    = $use_second ? $second[0] : $primary[0];
+		$minute  = $use_second ? $second[1] : $primary[1];
+		$slots[] = $date->setTime( $hour, $minute, 0 )->format( 'Y-m-d\TH:i' );
+	}
+	return $slots;
+}
+
+/**
+ * Give pending drafts the daily times from Settings → Writeup drafts.
+ *
+ * The earliest morning already in the list is the first day. A blank second
+ * time keeps every row at the first time, one film a day. A second time
+ * alternates the two clocks.
  *
  * @param int[] $ids Movie IDs in the new top-to-bottom order.
  * @return array<int,array{state:string,when:string}>|WP_Error
@@ -1049,17 +1100,17 @@ function abh_reorder_pending_schedule( $ids ) {
 			'ts'   => $ts,
 		);
 	}
-	$times = $rows;
-	usort(
-		$times,
-		function ( $a, $b ) {
-			return $a['ts'] <=> $b['ts'];
+	$anchor = $rows[0]['ts'];
+	foreach ( $rows as $row ) {
+		if ( $row['ts'] < $anchor ) {
+			$anchor = $row['ts'];
 		}
-	);
-	$out = array();
+	}
+	$times = abh_writeup_alternating_slots( count( $rows ), $anchor );
+	$out   = array();
 	foreach ( $rows as $i => $row ) {
 		$id   = (int) $row['id'];
-		$when = (string) $times[ $i ]['when'];
+		$when = (string) $times[ $i ];
 		update_post_meta( $id, 'abh_writeup_pending_at', $when );
 		update_post_meta( $id, 'abh_editor_go_live_draft', $when );
 		delete_post_meta( $id, 'abh_writeup_hold_until' );
@@ -1316,13 +1367,13 @@ add_action(
 			$prefill = $hold;
 		} elseif ( $pending_ts > time() ) {
 			$prefill = $pending_ts;
-		} elseif ( $saved_ts > 0 ) {
+		} elseif ( $saved_ts > time() + 30 ) {
 			$prefill = $saved_ts;
 		} elseif ( $page_ts > time() + 60 ) {
 			$prefill   = $page_ts;
 			$from_page = true;
 		} else {
-			$prefill = time();
+			$prefill = ( function_exists( 'abh_timestamp_from_site_datetime' ) && function_exists( 'abh_next_default_schedule_local' ) ) ? abh_timestamp_from_site_datetime( abh_next_default_schedule_local() ) : time();
 		}
 		$future    = $prefill > time() + 30;
 		$fb_on     = get_post_meta( $post->ID, 'abh_fb_push_when_live', true ) === '1'
@@ -1349,7 +1400,8 @@ add_action(
 		if ( $from_page ) {
 			echo 'Filled from Published on. That date is only the movie page. This time is when the writeup appears on the homepage.';
 		} else {
-			echo 'Published on above is only the movie page. This time is when the writeup appears on the homepage.';
+			$default_clock = function_exists( 'abh_writeup_default_clock_label' ) ? abh_writeup_default_clock_label() : '9:00 am';
+			echo 'Published on above is only the movie page. This time is when the writeup appears on the homepage. It starts at the next ' . esc_html( $default_clock ) . '.';
 		}
 		echo ' Times are ' . esc_html( $tz_label ) . '.</p>';
 		if ( $can_fb ) {
@@ -1843,7 +1895,15 @@ add_action(
 		if ( ! $screen || $screen->base !== 'edit' || $screen->post_type !== 'movie' ) {
 			return;
 		}
-		echo '<div class="notice notice-info"><p>Drag a pending draft by the handle to move it to another morning. The 9:00 AM times stay put. Schedule on site is still the approval.</p></div>';
+		$first  = function_exists( 'abh_writeup_default_clock_label' ) ? abh_writeup_default_clock_label() : '9:00 am';
+		$second = function_exists( 'abh_writeup_default_clock_second' ) ? abh_writeup_default_clock_second() : '';
+		if ( $second === '' ) {
+			$drag_help = 'Drag a pending draft by the handle to move it. Each film stays at ' . $first . ', one a day.';
+		} else {
+			$second_label = function_exists( 'abh_writeup_default_clock_second_label' ) ? abh_writeup_default_clock_second_label() : '3:00 pm';
+			$drag_help    = 'Drag a pending draft by the handle to move it. Rows alternate ' . $first . ' and ' . $second_label . ', two films to a day.';
+		}
+		echo '<div class="notice notice-info"><p>' . esc_html( $drag_help ) . ' Schedule on site is still the approval.</p></div>';
 	}
 );
 

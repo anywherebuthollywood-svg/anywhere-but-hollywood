@@ -168,6 +168,28 @@ function abh_timestamp_from_site_datetime( $when ) {
 }
 
 /**
+ * Next default publish time in the site timezone.
+ *
+ * Today when that clock time is still ahead, otherwise tomorrow.
+ * The clock time is Settings → Writeup drafts.
+ *
+ * @return string datetime-local value, Y-m-d\TH:i.
+ */
+function abh_next_default_schedule_local() {
+	$clock = function_exists( 'abh_writeup_default_clock' ) ? abh_writeup_default_clock() : '09:00';
+	$parts = explode( ':', $clock );
+	$hour  = isset( $parts[0] ) ? (int) $parts[0] : 9;
+	$min   = isset( $parts[1] ) ? (int) $parts[1] : 0;
+	$tz    = function_exists( 'wp_timezone' ) ? wp_timezone() : new DateTimeZone( 'UTC' );
+	$now   = new DateTimeImmutable( 'now', $tz );
+	$slot  = $now->setTime( $hour, $min, 0 );
+	if ( $slot->getTimestamp() <= time() + 30 ) {
+		$slot = $slot->modify( '+1 day' );
+	}
+	return $slot->format( 'Y-m-d\TH:i' );
+}
+
+/**
  * Publish a writeup onto a movie page (site first). Optional Facebook push is separate.
  *
  * @param int   $movie_id Movie post ID.
@@ -1105,7 +1127,9 @@ function abh_compose_movie_form_state( $movie_id ) {
 		$when = '';
 	}
 	if ( $when === '' ) {
-		$when = current_time( 'Y-m-d\TH:i' );
+		$when = abh_next_default_schedule_local();
+	} elseif ( $kind !== 'live' && $kind !== 'held' && abh_timestamp_from_site_datetime( $when ) <= time() + 30 ) {
+		$when = abh_next_default_schedule_local();
 	}
 	$fb_live = false;
 	if ( $kind === 'draft' ) {
@@ -1189,7 +1213,7 @@ function abh_compose_writeup_page() {
 	$sticky_fb_live   = false;
 	$sticky_fb_footer = true;
 	$sticky_cats      = array();
-	$sticky_when       = current_time( 'Y-m-d\TH:i' );
+	$sticky_when       = abh_next_default_schedule_local();
 	$sticky_angle      = '';
 	$sticky_prompt     = '';
 	$sticky_related    = array();
@@ -1711,7 +1735,7 @@ function abh_compose_writeup_page() {
 						<input type="datetime-local" name="abh_published_at" id="abh_published_at" value="<?php echo esc_attr( $now_local ); ?>" />
 						<button type="button" class="button" id="abh_published_at_now">Now</button>
 					</div>
-					<p class="description">Times are <?php echo esc_html( $tz_label ); ?> (Settings → General). Now publishes immediately. A future time holds the writeup off the homepage until then (the movie page stays published).</p>
+					<p class="description">Times are <?php echo esc_html( $tz_label ); ?> (Settings → General). Starts at the next <?php echo esc_html( function_exists( 'abh_writeup_default_clock_label' ) ? abh_writeup_default_clock_label() : '9:00 am' ); ?>. Change that under <a href="<?php echo esc_url( admin_url( 'options-general.php?page=abh-claude' ) ); ?>">Settings → Writeup drafts</a>. Now publishes immediately. A future time holds the writeup off the homepage until then (the movie page stays published).</p>
 				</div>
 				<?php if ( $can_fb ) : ?>
 				<div class="abh-field" id="abh_fb_when_live_wrap">
