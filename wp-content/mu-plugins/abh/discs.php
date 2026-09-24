@@ -981,6 +981,12 @@ function abh_disc_user_over_limit( $user_id ) {
 						"after" => "24 hours ago",
 					),
 				),
+				"meta_query"     => array(
+					array(
+						"key"   => "abh_disc_source",
+						"value" => "member",
+					),
+				),
 				"fields"         => "ids",
 				"no_found_rows"  => true,
 			)
@@ -1136,7 +1142,7 @@ add_action(
 			if ( ! empty( $_POST["abh_disc_website"] ) ) {
 				abh_disc_redirect( $movie_id, array( "abh_disc" => "added" ) );
 			}
-			if ( abh_disc_user_over_limit( get_current_user_id() ) ) {
+			if ( ! current_user_can( "manage_options" ) && abh_disc_user_over_limit( get_current_user_id() ) ) {
 				abh_disc_redirect( $movie_id, array( "abh_disc" => "error", "abh_disc_msg" => "You can add up to 8 editions per day." ) );
 			}
 			$fields = abh_disc_sanitize_fields( $_POST );

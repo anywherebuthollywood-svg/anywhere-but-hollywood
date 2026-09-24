@@ -559,11 +559,14 @@ function abh_claude_save_physical_prompt( $movie_id, $prompt ) {
  */
 function abh_claude_draft_messages( $facts, $examples, $angle, $related, $physical = true ) {
 	$system = 'You write first-draft homepage writeups for Anywhere But Hollywood, a site about cult, independent, and international film.'
-		. ' Match the voice and shape of the example writeups. They are short essays: a concrete hook, then context, then why the film matters.'
+		. ' Match the voice and shape of the example writeups. They are short essays: an intriguing hook within the first three lines, then context, then why the film matters.'
 		. ' The title appears in CAPITALS with the year in parentheses once, inside the prose, not as a heading.'
 		. "\n\nRules:\n"
 		. "- Plain text only. Separate paragraphs with a blank line.\n"
 		. "- Write about 200 to 250 words.\n"
+		. "- Craft an intriguing hook within the first three lines. For the hook, consider an unexpected behind-the-scenes fact from the film facts, the staff angle, or a related writeup. Do not invent one.\n"
+		. "- In the writeup, do not use the words quiet, quietly, or built.\n"
+		. "- Do not use em dashes. Use periods or commas.\n"
 		. "- In the WRITEUP, use only the film facts and, when they are attached, the related site writeups. If a detail is missing, leave it out. Do not invent plot points, cast, production history, quotes, awards, or box office.\n"
 		. "- If a staff angle is provided, shape the essay around it.\n"
 		. "- If the angle connects this film to another, use only an attached related writeup for that other film. If none is attached, you may use the staff's wording for the connection and must not add details about the other film.\n"
@@ -697,7 +700,7 @@ function abh_claude_split_draft_response( $text ) {
 		$notes = abh_fb_normalize_comment_notes( $notes );
 	}
 	return array(
-		'writeup' => sanitize_textarea_field( $text ),
+		'writeup' => sanitize_textarea_field( abh_claude_strip_emdashes( $text ) ),
 		'notes'   => sanitize_textarea_field( abh_claude_strip_emdashes( $notes ) ),
 	);
 }
@@ -882,7 +885,7 @@ function abh_claude_physical_note_from_response( $text ) {
 }
 
 /**
- * Replace em dashes in a physical-media note.
+ * Replace em dashes, and spaced double hyphens, with commas.
  *
  * @param string $text
  * @return string

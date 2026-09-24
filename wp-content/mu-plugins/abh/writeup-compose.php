@@ -1250,9 +1250,45 @@ function abh_compose_writeup_page() {
 			else if (!hadNotes) footerCb.checked = true;
 			hadNotes = on;
 		}
+		function titleInWriteup(title, text) {
+			title = String(title || "").trim();
+			text = String(text || "");
+			if (!title || !text.trim()) return true;
+			function norm(s) {
+				return s.toLowerCase().replace(/[^a-z0-9]+/g, " ").replace(/^\s+|\s+$/g, "").replace(/\s+/g, " ");
+			}
+			var film = norm(title.replace(/\s*\(\d{4}\)\s*$/, ""));
+			var body = " " + norm(text) + " ";
+			if (!film) return true;
+			if (body.indexOf(" " + film + " ") !== -1) return true;
+			var bare = film.replace(/^(the|a|an) /, "");
+			if (bare && bare !== film && body.indexOf(" " + bare + " ") !== -1) return true;
+			return false;
+		}
+		function selectedMovieTitle() {
+			var mode = document.querySelector("input[name=abh_mode]:checked");
+			if (mode && mode.value === "manual") {
+				var manualTitle = document.getElementById("abh_title");
+				return manualTitle ? manualTitle.value.trim() : "";
+			}
+			var chosen = document.querySelector("#abh_tmdb_selected strong");
+			return chosen ? chosen.textContent.trim() : "";
+		}
 		form.addEventListener("submit", function (e) {
 			var submitter = e.submitter;
-			if (!submitter || submitter.name !== "abh_compose_submit") return;
+			if (!submitter) return;
+			var publishing = submitter.name === "abh_compose_submit";
+			var saving = publishing || submitter.name === "abh_compose_draft" || submitter.name === "abh_compose_push_fb";
+			if (!saving) return;
+			var writeupEl = document.getElementById("abh_writeup");
+			var film = selectedMovieTitle();
+			if (writeupEl && film && !titleInWriteup(film, writeupEl.value)) {
+				if (!window.confirm("The writeup does not mention “" + film + "”. Save anyway?")) {
+					e.preventDefault();
+					return;
+				}
+			}
+			if (!publishing) return;
 			if (notesHaveText()) return;
 			var scheduling = publishBtn && publishBtn.textContent.indexOf("Schedule") === 0;
 			var ask = scheduling
