@@ -228,7 +228,7 @@ function abh_claude_engagement_score( $movie_id ) {
  * Five published writeups with the highest Facebook engagement score.
  *
  * @param int $exclude_id Movie to leave out (the one being drafted).
- * @return array[] Each item: text, notes.
+ * @return array[] Each item: id, title, year, score, text, notes.
  */
 function abh_claude_style_examples( $exclude_id ) {
 	global $wpdb;
@@ -270,7 +270,14 @@ function abh_claude_style_examples( $exclude_id ) {
 			$notes = abh_fb_normalize_comment_notes( $notes );
 		}
 		$notes    = abh_claude_trim_text( $notes, 800 );
+		$title = (string) get_post_meta( $id, 'cf_movie_name', true );
+		if ( $title === '' ) {
+			$title = get_the_title( $id );
+		}
 		$ranked[] = array(
+			'id'    => $id,
+			'title' => $title,
+			'year'  => (string) get_post_meta( $id, 'cf_release_year', true ),
 			'score' => $score,
 			'text'  => $text,
 			'notes' => $notes,
@@ -289,11 +296,65 @@ function abh_claude_style_examples( $exclude_id ) {
 	$out = array();
 	foreach ( array_slice( $ranked, 0, 5 ) as $row ) {
 		$out[] = array(
+			'id'    => isset( $row['id'] ) ? (int) $row['id'] : 0,
+			'title' => isset( $row['title'] ) ? (string) $row['title'] : '',
+			'year'  => isset( $row['year'] ) ? (string) $row['year'] : '',
+			'score' => isset( $row['score'] ) ? (int) $row['score'] : 0,
 			'text'  => $row['text'],
 			'notes' => isset( $row['notes'] ) ? $row['notes'] : '',
 		);
 	}
 	return $out;
+}
+
+/**
+ * The five writeups sent with Draft with Claude, for the compose screen.
+ *
+ * @param int $exclude_id Movie being drafted, or 0.
+ */
+function abh_claude_render_style_examples( $exclude_id = 0 ) {
+	$examples = abh_claude_style_examples( (int) $exclude_id );
+	if ( ! $examples ) {
+		echo '<p class="description">No Facebook writeups with engagement yet, so Draft with Claude has no voice samples to send.</p>';
+		return;
+	}
+	$names = array();
+	foreach ( $examples as $row ) {
+		$label = trim( (string) $row['title'] );
+		if ( $row['year'] !== '' ) {
+			$label .= ' (' . $row['year'] . ')';
+		}
+		if ( $label !== '' ) {
+			$names[] = $label;
+		}
+	}
+	echo '<details class="abh-claude-samples">';
+	echo '<summary>Voice samples in this request';
+	if ( $names ) {
+		echo ': ' . esc_html( implode( ', ', $names ) );
+	}
+	echo '</summary>';
+	echo '<p class="description">These five published writeups, ranked by Facebook engagement, go with Draft with Claude. A comment counts as four reactions and a share as two. Related posts you attach are separate.</p>';
+	foreach ( $examples as $i => $row ) {
+		$label = trim( (string) $row['title'] );
+		if ( $row['year'] !== '' ) {
+			$label .= ' (' . $row['year'] . ')';
+		}
+		if ( $label === '' ) {
+			$label = 'Example ' . ( (int) $i + 1 );
+		}
+		echo '<div class="abh-claude-sample">';
+		echo '<p class="abh-claude-sample-title">';
+		if ( ! empty( $row['id'] ) && function_exists( 'abh_compose_writeup_url' ) ) {
+			echo '<a href="' . esc_url( abh_compose_writeup_url( (int) $row['id'] ) ) . '">' . esc_html( $label ) . '</a>';
+		} else {
+			echo esc_html( $label );
+		}
+		echo '</p>';
+		echo '<div class="abh-claude-sample-text">' . nl2br( esc_html( $row['text'] ) ) . '</div>';
+		echo '</div>';
+	}
+	echo '</details>';
 }
 
 /**
@@ -1599,4 +1660,447 @@ function abh_ajax_claude_suggest() {
 }
 
 add_action( 'wp_ajax_abh_claude_suggest', 'abh_ajax_claude_suggest' );
+
+/**
+ * Capitalized phrases from a private resemblance line.
+ *
+ * @param string $why
+ * @return string[]
+ */
+function abh_claude_agent_refs( $why ) {
+	$refs = array();
+	if ( preg_match_all( "/[A-Z][\\p{L}'’0-9]+(?:\\s+[A-Z][\\p{L}'’0-9]+){1,6}/u", (string) $why, $m ) ) {
+		foreach ( $m[0] as $phrase ) {
+			$norm = strtolower( $phrase );
+			$norm = preg_replace( '/^(the|a|an)\s+/', '', $norm );
+			if ( $norm !== '' && ! in_array( $norm, array( 'united states', 'new york' ), true ) ) {
+				$refs[ $norm ] = true;
+			}
+		}
+	}
+	return array_keys( $refs );
+}
+
+/**
+ * @param string $raw
+ * @return string[]
+ */
+function abh_claude_agent_directors( $raw ) {
+	$out = array();
+	foreach ( preg_split( '/\s*,\s*/', (string) $raw ) as $name ) {
+		$name = strtolower( trim( $name ) );
+		if ( $name !== '' ) {
+			$out[ $name ] = true;
+		}
+	}
+	return array_keys( $out );
+}
+
+/**
+ * @param array $a
+ * @param array $b
+ * @return string
+ */
+function abh_claude_agent_conflict( $a, $b ) {
+	foreach ( (array) $a['directors'] as $name ) {
+		if ( in_array( $name, (array) $b['directors'], true ) ) {
+			return 'director';
+		}
+	}
+	foreach ( (array) $a['refs'] as $ref ) {
+		if ( in_array( $ref, (array) $b['refs'], true ) ) {
+			return 'resemblance';
+		}
+	}
+	return '';
+}
+
+/**
+ * @param int    $movie_id
+ * @param string $why
+ * @return array
+ */
+function abh_claude_agent_film_row( $movie_id, $why = '' ) {
+	$movie_id = (int) $movie_id;
+	$title    = (string) get_post_meta( $movie_id, 'cf_movie_name', true );
+	if ( $title === '' ) {
+		$title = get_the_title( $movie_id );
+	}
+	$year = (string) get_post_meta( $movie_id, 'cf_release_year', true );
+	$text = (string) get_post_meta( $movie_id, 'abh_editorial', true );
+	return array(
+		'id'        => $movie_id,
+		'title'     => $title,
+		'year'      => $year,
+		'directors' => abh_claude_agent_directors( get_post_meta( $movie_id, 'cf_director', true ) ),
+		'refs'      => abh_claude_agent_refs( $why ),
+		'words'     => str_word_count( wp_strip_all_tags( $text ) ),
+		'url'       => function_exists( 'abh_compose_writeup_url' ) ? abh_compose_writeup_url( $movie_id ) : get_edit_post_link( $movie_id, 'raw' ),
+		'pending'   => (string) get_post_meta( $movie_id, 'abh_writeup_pending_at', true ),
+	);
+}
+
+/**
+ * Remove one TMDB id from the saved suggestion list.
+ *
+ * @param int $tmdb
+ */
+function abh_claude_drop_suggestion_tmdb( $tmdb ) {
+	$tmdb  = (int) $tmdb;
+	$films = abh_claude_sanitize_suggestions( get_option( 'abh_claude_suggestions', array() ) );
+	$kept  = array();
+	foreach ( $films as $film ) {
+		if ( (int) $film['id'] === $tmdb ) {
+			continue;
+		}
+		$kept[] = $film;
+	}
+	if ( count( $kept ) !== count( $films ) ) {
+		abh_claude_store_suggestions( $kept );
+	}
+}
+
+/**
+ * Next unused suggestion, fetching a new set when the list is empty.
+ *
+ * @return array|WP_Error
+ */
+function abh_claude_agent_pick_suggestion() {
+	$open = abh_claude_stored_suggestions();
+	if ( ! $open ) {
+		$fresh = abh_claude_suggest_films();
+		if ( is_wp_error( $fresh ) ) {
+			return $fresh;
+		}
+		$open = abh_claude_stored_suggestions();
+	}
+	if ( ! $open ) {
+		return new WP_Error( 'abh_claude_none', 'None of the suggestions were unposted Independent or International films. Try again.' );
+	}
+	return $open[0];
+}
+
+/**
+ * Suggest a film, draft the writeup and viewing notes, and save a writeup draft.
+ *
+ * The resemblance line stays private. Photos are left as they are. Facebook stays off.
+ *
+ * @return array|WP_Error
+ */
+function abh_claude_agent_draft_one() {
+	if ( function_exists( 'set_time_limit' ) ) {
+		set_time_limit( 180 );
+	}
+	$tries = 0;
+	while ( $tries < 6 ) {
+		$tries++;
+		$film = abh_claude_agent_pick_suggestion();
+		if ( is_wp_error( $film ) ) {
+			return $film;
+		}
+		$tmdb  = (int) $film['id'];
+		$title = (string) $film['title'];
+		$why   = isset( $film['why'] ) ? (string) $film['why'] : '';
+		if ( $tmdb < 1 || ! function_exists( 'abh_ensure_movie_page_from_tmdb' ) ) {
+			abh_claude_drop_suggestion_tmdb( $tmdb );
+			continue;
+		}
+		$movie_id = (int) abh_ensure_movie_page_from_tmdb( (string) $tmdb );
+		if ( $movie_id < 1 ) {
+			abh_claude_drop_suggestion_tmdb( $tmdb );
+			continue;
+		}
+		if ( ( function_exists( 'abh_movie_has_writeup' ) && abh_movie_has_writeup( $movie_id ) )
+			|| ( function_exists( 'abh_writeup_is_draft' ) && abh_writeup_is_draft( $movie_id ) ) ) {
+			continue;
+		}
+		$facts    = abh_claude_facts_from_movie( $movie_id );
+		$examples = abh_claude_style_examples( $movie_id );
+		$draft    = abh_claude_request_draft( $facts, $examples, '', array(), false );
+		if ( is_wp_error( $draft ) ) {
+			abh_claude_drop_suggestion_tmdb( $tmdb );
+			return $draft;
+		}
+		$notes = abh_claude_request_physical( $facts, $examples, '' );
+		$note_text = is_wp_error( $notes ) ? '' : (string) $notes;
+		$existing  = get_post_meta( $movie_id, 'abh_fb_image_ids', true );
+		$saved     = function_exists( 'abh_publish_movie_writeup' )
+			? abh_publish_movie_writeup(
+				$movie_id,
+				array(
+					'writeup'           => isset( $draft['writeup'] ) ? $draft['writeup'] : '',
+					'image_ids'         => is_array( $existing ) ? $existing : array(),
+					'physical_notes'    => $note_text,
+					'as_draft'          => true,
+					'push_fb_when_live' => false,
+					'published_at'      => '',
+					'angle'             => null,
+				)
+			)
+			: new WP_Error( 'abh_publish', 'Could not save the draft.' );
+		if ( $saved !== true ) {
+			abh_claude_drop_suggestion_tmdb( $tmdb );
+			return is_wp_error( $saved ) ? $saved : new WP_Error( 'abh_publish', 'Could not save the draft.' );
+		}
+		update_post_meta( $movie_id, 'abh_writeup_agent', '1' );
+		$row          = abh_claude_agent_film_row( $movie_id, $why );
+		$row['tmdb']  = $tmdb;
+		$row['notes'] = $note_text !== '';
+		return $row;
+	}
+	return new WP_Error( 'abh_claude_stalled', 'Could not find another unposted film to draft.' );
+}
+
+/**
+ * Pending or held writeups in the three mornings before $anchor_ts.
+ *
+ * @param int $anchor_ts
+ * @return array[]
+ */
+function abh_claude_agent_neighbors( $anchor_ts ) {
+	$anchor_ts = (int) $anchor_ts;
+	$from      = $anchor_ts - ( 3 * DAY_IN_SECONDS );
+	$out       = array();
+	$query     = new WP_Query(
+		array(
+			'post_type'      => 'movie',
+			'post_status'    => 'publish',
+			'posts_per_page' => 50,
+			'fields'         => 'ids',
+			'no_found_rows'  => true,
+			'meta_query'     => array(
+				'relation' => 'OR',
+				array(
+					'key'     => 'abh_writeup_pending_at',
+					'compare' => '!=',
+					'value'   => '',
+				),
+				array(
+					'key'     => 'abh_writeup_hold_until',
+					'value'   => $from,
+					'compare' => '>',
+					'type'    => 'NUMERIC',
+				),
+			),
+		)
+	);
+	foreach ( $query->posts as $id ) {
+		$id   = (int) $id;
+		$pend = function_exists( 'abh_writeup_pending_ts' ) ? abh_writeup_pending_ts( $id ) : 0;
+		$hold = function_exists( 'abh_writeup_hold_until' ) ? abh_writeup_hold_until( $id ) : 0;
+		$ts   = $pend > 0 ? $pend : $hold;
+		if ( $ts < $from || $ts >= $anchor_ts ) {
+			continue;
+		}
+		$out[] = array(
+			'row' => abh_claude_agent_film_row( $id ),
+			'ts'  => $ts,
+		);
+	}
+	usort(
+		$out,
+		function ( $a, $b ) {
+			return $a['ts'] <=> $b['ts'];
+		}
+	);
+	$films = array();
+	foreach ( $out as $item ) {
+		$films[] = $item['row'];
+	}
+	return $films;
+}
+
+/**
+ * Space films so the same director or resemblance has two others between them.
+ *
+ * @param array[] $films
+ * @param array[] $prefix Already-set films in the three mornings before.
+ * @return array[]
+ */
+function abh_claude_agent_order( $films, $prefix = array() ) {
+	$films  = array_values( $films );
+	$scores = array();
+	foreach ( $films as $i => $film ) {
+		$n = 0;
+		foreach ( $films as $j => $other ) {
+			if ( $i !== $j && abh_claude_agent_conflict( $film, $other ) !== '' ) {
+				$n++;
+			}
+		}
+		$scores[ $i ] = $n;
+	}
+	uksort(
+		$films,
+		function ( $a, $b ) use ( $scores, $films ) {
+			if ( $scores[ $a ] === $scores[ $b ] ) {
+				return $films[ $a ]['id'] <=> $films[ $b ]['id'];
+			}
+			return $scores[ $b ] <=> $scores[ $a ];
+		}
+	);
+	$start = count( $prefix );
+	$total = $start + count( $films );
+	$slots = array();
+	foreach ( $prefix as $i => $film ) {
+		$slots[ $i ] = $film;
+	}
+	foreach ( $films as $film ) {
+		$put = null;
+		for ( $gap = 3; $gap >= 1 && $put === null; $gap-- ) {
+			for ( $i = $start; $i < $total; $i++ ) {
+				if ( isset( $slots[ $i ] ) ) {
+					continue;
+				}
+				$ok = true;
+				foreach ( $slots as $j => $other ) {
+					if ( abs( $i - $j ) < $gap && abh_claude_agent_conflict( $film, $other ) !== '' ) {
+						$ok = false;
+						break;
+					}
+				}
+				if ( $ok ) {
+					$put = $i;
+					break;
+				}
+			}
+		}
+		if ( $put === null ) {
+			for ( $i = $start; $i < $total; $i++ ) {
+				if ( ! isset( $slots[ $i ] ) ) {
+					$put = $i;
+					break;
+				}
+			}
+		}
+		$slots[ $put ] = $film;
+	}
+	ksort( $slots );
+	$ordered = array();
+	foreach ( $slots as $i => $film ) {
+		if ( $i >= $start ) {
+			$ordered[] = $film;
+		}
+	}
+	return $ordered;
+}
+
+/**
+ * Upcoming default times that are not already pending on a draft.
+ *
+ * @param int $count
+ * @return string[]
+ */
+function abh_claude_agent_free_slots( $count ) {
+	$count = (int) $count;
+	$used  = array();
+	$pend  = get_posts(
+		array(
+			'post_type'      => 'movie',
+			'post_status'    => 'publish',
+			'posts_per_page' => 80,
+			'fields'         => 'ids',
+			'meta_key'       => 'abh_writeup_pending_at',
+			'meta_compare'   => '!=',
+			'meta_value'     => '',
+		)
+	);
+	foreach ( $pend as $pid ) {
+		$when = (string) get_post_meta( $pid, 'abh_writeup_pending_at', true );
+		if ( $when !== '' ) {
+			$used[ $when ] = true;
+		}
+	}
+	$anchor = function_exists( 'abh_next_default_schedule_local' )
+		? abh_timestamp_from_site_datetime( abh_next_default_schedule_local() )
+		: time() + DAY_IN_SECONDS;
+	$pool   = function_exists( 'abh_writeup_alternating_slots' )
+		? abh_writeup_alternating_slots( max( $count * 6, 14 ), $anchor )
+		: array();
+	$free   = array();
+	foreach ( $pool as $when ) {
+		if ( isset( $used[ $when ] ) ) {
+			continue;
+		}
+		$free[] = $when;
+		if ( count( $free ) >= $count ) {
+			break;
+		}
+	}
+	return $free;
+}
+
+/**
+ * Park drafts pending approval. Does not arm go-live.
+ *
+ * @param int[] $ids
+ * @return array[]
+ */
+function abh_claude_agent_apply_pending( $ids ) {
+	$ids   = array_values( array_unique( array_filter( array_map( 'intval', (array) $ids ) ) ) );
+	$times = abh_claude_agent_free_slots( count( $ids ) );
+	$out    = array();
+	foreach ( $ids as $i => $id ) {
+		if ( $id < 1 || ! isset( $times[ $i ] ) ) {
+			continue;
+		}
+		$when = $times[ $i ];
+		update_post_meta( $id, 'abh_writeup_draft', '1' );
+		update_post_meta( $id, 'abh_writeup_pending_at', $when );
+		update_post_meta( $id, 'abh_editor_go_live_draft', $when );
+		update_post_meta( $id, 'abh_writeup_draft_fb', '0' );
+		delete_post_meta( $id, 'abh_writeup_hold_until' );
+		delete_post_meta( $id, 'abh_fb_push_when_live' );
+		wp_clear_scheduled_hook( 'abh_writeup_go_live', array( $id ) );
+		$row            = abh_claude_agent_film_row( $id );
+		$row['pending'] = $when;
+		$row['when']    = function_exists( 'abh_writeup_pending_ts' ) && abh_writeup_pending_ts( $id )
+			? wp_date( 'D, M j, g:i a', abh_writeup_pending_ts( $id ) )
+			: $when;
+		$out[] = $row;
+	}
+	return $out;
+}
+
+function abh_ajax_claude_agent_step() {
+	check_ajax_referer( 'abh_claude_agent' );
+	if ( ! function_exists( 'abh_user_can_compose_writeup' ) || ! abh_user_can_compose_writeup() ) {
+		wp_send_json_error( array( 'message' => 'You do not have permission to draft writeups.' ), 403 );
+	}
+	$film = abh_claude_agent_draft_one();
+	if ( is_wp_error( $film ) ) {
+		$code   = $film->get_error_code();
+		$status = ( $code === 'abh_claude_key' ) ? 400 : 502;
+		wp_send_json_error( array( 'message' => $film->get_error_message() ), $status );
+	}
+	wp_send_json_success( array( 'film' => $film ) );
+}
+
+function abh_ajax_claude_agent_finish() {
+	check_ajax_referer( 'abh_claude_agent' );
+	if ( ! function_exists( 'abh_user_can_compose_writeup' ) || ! abh_user_can_compose_writeup() ) {
+		wp_send_json_error( array( 'message' => 'You do not have permission to draft writeups.' ), 403 );
+	}
+	$ids = isset( $_POST['ids'] ) ? array_map( 'intval', (array) wp_unslash( $_POST['ids'] ) ) : array();
+	$ids = array_values( array_filter( $ids ) );
+	if ( ! $ids ) {
+		wp_send_json_error( array( 'message' => 'No drafts to schedule.' ), 400 );
+	}
+	$mode = isset( $_POST['mode'] ) ? sanitize_key( wp_unslash( $_POST['mode'] ) ) : 'week';
+	if ( $mode === 'one' ) {
+		wp_send_json_success( array( 'films' => abh_claude_agent_apply_pending( array( (int) $ids[0] ) ) ) );
+	}
+	$films = array();
+	foreach ( $ids as $id ) {
+		$films[] = abh_claude_agent_film_row( $id );
+	}
+	$anchor  = function_exists( 'abh_next_default_schedule_local' )
+		? abh_timestamp_from_site_datetime( abh_next_default_schedule_local() )
+		: time() + DAY_IN_SECONDS;
+	$ordered = abh_claude_agent_order( $films, abh_claude_agent_neighbors( $anchor ) );
+	$out     = abh_claude_agent_apply_pending( wp_list_pluck( $ordered, 'id' ) );
+	wp_send_json_success( array( 'films' => $out ) );
+}
+
+add_action( 'wp_ajax_abh_claude_agent_step', 'abh_ajax_claude_agent_step' );
+add_action( 'wp_ajax_abh_claude_agent_finish', 'abh_ajax_claude_agent_finish' );
 

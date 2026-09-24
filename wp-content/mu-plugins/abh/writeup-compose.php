@@ -579,6 +579,15 @@ add_action(
 .abh-compose-wrap .abh-writeup-head label { margin: 0; }
 .abh-compose-wrap .abh-writeup-label { display: inline-flex; align-items: baseline; gap: .5rem; }
 .abh-compose-wrap .abh-writeup-label .description { margin: 0; font-weight: 400; }
+.abh-compose-wrap .abh-claude-samples { margin: .75rem 0 0; padding: .75rem 1rem; background: #f6f7f7; border: 1px solid #dcdcde; border-radius: 6px; }
+.abh-compose-wrap .abh-claude-samples > summary { cursor: pointer; font-weight: 600; }
+.abh-compose-wrap .abh-claude-sample { margin: 1rem 0 0; padding-top: 1rem; border-top: 1px solid #dcdcde; }
+.abh-compose-wrap .abh-claude-sample:first-of-type { margin-top: .75rem; }
+.abh-compose-wrap .abh-claude-sample-title { margin: 0 0 .4rem; font-weight: 600; }
+.abh-compose-wrap .abh-claude-sample-text { white-space: normal; line-height: 1.5; }
+.abh-compose-wrap .abh-agent-actions { display: flex; flex-wrap: wrap; gap: .5rem; margin: .75rem 0; }
+.abh-compose-wrap .abh-agent-log { margin: .75rem 0 0; padding-left: 1.25rem; }
+.abh-compose-wrap .abh-agent-log:empty { display: none; }
 .abh-compose-wrap .abh-field .description { margin: .35rem 0 0; color: #646970; }
 .abh-compose-wrap textarea.abh-writeup { width: 100%; min-height: 14rem; font-size: 14px; line-height: 1.5; }
 .abh-compose-wrap .abh-row { display: grid; grid-template-columns: 1fr 8rem; gap: 1rem; }
@@ -1288,6 +1297,7 @@ function abh_compose_writeup_page() {
 	$claude_nonce = wp_create_nonce( 'abh_claude_draft' );
 	$related_nonce = wp_create_nonce( 'abh_claude_related' );
 	$suggest_nonce = wp_create_nonce( 'abh_claude_suggest' );
+	$agent_nonce   = wp_create_nonce( 'abh_claude_agent' );
 	$saved_suggestions = function_exists( 'abh_claude_stored_suggestions' ) ? abh_claude_stored_suggestions() : array();
 	$claude_ready = function_exists( 'abh_claude_api_key' ) && abh_claude_api_key() !== '';
 	$claude_settings = function_exists( 'abh_claude_settings_url' ) ? abh_claude_settings_url() : admin_url( 'options-general.php?page=abh-claude' );
@@ -1354,6 +1364,19 @@ function abh_compose_writeup_page() {
 				echo implode( ' · ', $draft_links ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
 				?>
 			</p>
+		<?php endif; ?>
+
+		<?php if ( $claude_ready ) : ?>
+		<div class="abh-compose-card" id="abh-agent-card">
+			<h2 style="margin-top:0">Draft a week</h2>
+			<p>Suggests films, writes the writeup and viewing notes, and parks each one pending approval. Photos stay empty. Facebook stays off. Schedule on site is still the approval. Times come from <a href="<?php echo esc_url( $claude_settings ); ?>">Settings → Writeup drafts</a>.</p>
+			<div class="abh-agent-actions">
+				<button type="button" class="button button-primary" id="abh_agent_week">Draft 7 writeups</button>
+				<button type="button" class="button" id="abh_agent_one">Draft one</button>
+			</div>
+			<p class="description" id="abh_agent_status">This can take a few minutes. Leave this page open until it finishes.</p>
+			<ol class="abh-agent-log" id="abh_agent_log"></ol>
+		</div>
 		<?php endif; ?>
 
 		<?php if ( $pending_saved && $sticky_movie ) : ?>
@@ -1658,6 +1681,9 @@ function abh_compose_writeup_page() {
 					<?php endif; ?>
 					<?php if ( $claude_ready ) : ?>
 						<p class="description" id="abh_claude_status">Uses the five Facebook writeups people engaged with most. A comment counts more than a like. Under 200 words, in short paragraphs, with the title held until the second paragraph or later. It fills this box only. Edit before you publish.</p>
+						<?php if ( function_exists( 'abh_claude_render_style_examples' ) ) : ?>
+							<?php abh_claude_render_style_examples( $sticky_movie ); ?>
+						<?php endif; ?>
 					<?php else : ?>
 						<p class="description" id="abh_claude_status">Add an <a href="<?php echo esc_url( $claude_settings ); ?>">Anthropic API key</a> to draft the writeup with Claude.</p>
 					<?php endif; ?>
@@ -1984,8 +2010,10 @@ function abh_compose_writeup_page() {
 		var relatedNonce = <?php echo wp_json_encode( $related_nonce ); ?>;
 		var savedRelated = <?php echo wp_json_encode( $sticky_related ); ?>;
 		var suggestNonce = <?php echo wp_json_encode( $suggest_nonce ); ?>;
+		var agentNonce = <?php echo wp_json_encode( $agent_nonce ); ?>;
 		var savedSuggestions = <?php echo wp_json_encode( $saved_suggestions ); ?>;
 		var claudeReady = <?php echo $claude_ready ? 'true' : 'false'; ?>;
+		var pendingListUrl = <?php echo wp_json_encode( admin_url( 'edit.php?post_type=movie&abh_list=pending' ) ); ?>;
 		var queryInput = document.getElementById("abh_tmdb_query");
 		var resultsEl = document.getElementById("abh_tmdb_results");
 		var selectedEl = document.getElementById("abh_tmdb_selected");
@@ -2566,6 +2594,119 @@ function abh_compose_writeup_page() {
 					.then(function () {
 						suggestBtn.disabled = false;
 					});
+			});
+		}
+
+		var weekBtn = document.getElementById("abh_agent_week");
+		var oneBtn = document.getElementById("abh_agent_one");
+		var agentStatus = document.getElementById("abh_agent_status");
+		var agentLog = document.getElementById("abh_agent_log");
+		function setAgentStatus(text) {
+			if (agentStatus) agentStatus.textContent = text;
+		}
+		function agentPost(action, extra) {
+			var fd = new FormData();
+			fd.append("action", action);
+			fd.append("_ajax_nonce", agentNonce);
+			if (extra) {
+				Object.keys(extra).forEach(function (key) {
+					var value = extra[key];
+					if (Array.isArray(value)) {
+						value.forEach(function (item) { fd.append(key + "[]", item); });
+					} else {
+						fd.append(key, value);
+					}
+				});
+			}
+			return fetch(ajaxUrl, { method: "POST", body: fd, credentials: "same-origin" })
+				.then(function (r) { return r.json().then(function (json) { return { ok: r.ok, json: json }; }); });
+		}
+		function logFilm(film, when) {
+			if (!agentLog || !film) return;
+			var li = document.createElement("li");
+			var label = (film.title || "Draft") + (film.year ? " (" + film.year + ")" : "");
+			if (film.url) {
+				var a = document.createElement("a");
+				a.href = film.url;
+				a.textContent = label;
+				li.appendChild(a);
+			} else {
+				li.textContent = label;
+			}
+			if (film.words) li.appendChild(document.createTextNode(" · " + film.words + " words"));
+			if (when || film.when) li.appendChild(document.createTextNode(" · " + (when || film.when)));
+			agentLog.appendChild(li);
+		}
+		function setAgentBusy(on) {
+			if (weekBtn) weekBtn.disabled = on;
+			if (oneBtn) oneBtn.disabled = on;
+		}
+		function runAgent(count, mode) {
+			var ids = [];
+			var i = 0;
+			function next() {
+				if (i >= count) return finish();
+				i += 1;
+				setAgentStatus("Drafting " + i + " of " + count + "…");
+				return agentPost("abh_claude_agent_step").then(function (res) {
+					var json = res.json || {};
+					if (!json.success || !json.data || !json.data.film) {
+						var msg = json.data && json.data.message ? json.data.message : "Draft failed.";
+						if (ids.length) {
+							setAgentStatus(msg + " Parking the drafts that finished.");
+							return finish();
+						}
+						setAgentStatus(msg);
+						return;
+					}
+					ids.push(String(json.data.film.id));
+					logFilm(json.data.film);
+					return next();
+				});
+			}
+			function finish() {
+				if (!ids.length) {
+					setAgentBusy(false);
+					return;
+				}
+				setAgentStatus("Saving pending times…");
+				return agentPost("abh_claude_agent_finish", { mode: mode, ids: ids }).then(function (res) {
+					var json = res.json || {};
+					if (!json.success) {
+						setAgentStatus(json.data && json.data.message ? json.data.message : "Drafts saved, but the pending times did not.");
+						setAgentBusy(false);
+						return;
+					}
+					if (agentLog) agentLog.innerHTML = "";
+					(json.data.films || []).forEach(function (film) { logFilm(film); });
+					var n = (json.data.films || []).length;
+					setAgentStatus(n + " writeup draft" + (n === 1 ? "" : "s") + " pending approval. Add photos, then Schedule on site.");
+					if (pendingListUrl && agentStatus) {
+						agentStatus.appendChild(document.createTextNode(" "));
+						var link = document.createElement("a");
+						link.href = pendingListUrl;
+						link.textContent = "Open Pending";
+						agentStatus.appendChild(link);
+					}
+					setAgentBusy(false);
+				});
+			}
+			setAgentBusy(true);
+			if (agentLog) agentLog.innerHTML = "";
+			return next().catch(function () {
+				setAgentStatus("Draft failed. Try again.");
+				setAgentBusy(false);
+			});
+		}
+		if (weekBtn && claudeReady) {
+			weekBtn.addEventListener("click", function () {
+				if (!window.confirm("Draft 7 writeups and park them pending approval? Photos stay empty. Nothing goes live until you schedule it.")) return;
+				runAgent(7, "week");
+			});
+		}
+		if (oneBtn && claudeReady) {
+			oneBtn.addEventListener("click", function () {
+				runAgent(1, "one");
 			});
 		}
 	})();
