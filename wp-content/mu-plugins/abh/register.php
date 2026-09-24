@@ -110,8 +110,8 @@ add_shortcode(
 
 		ob_start();
 		echo '<div class="abh-register">';
-		echo '<p class="abh-login-title">Create an account</p>';
-		echo '<p class="abh-login-copy">Save movies, write notes, and keep track of where you watched them.</p>';
+		echo '<p class="abh-login-title">Join free</p>';
+		echo '<p class="abh-login-copy">Create a personal library with notes, ratings, and viewing dates</p>';
 		if ( $google !== '' ) {
 			echo '<div class="abh-login-social">' . $google . '</div>';
 			echo '<p class="abh-login-divider">or</p>';

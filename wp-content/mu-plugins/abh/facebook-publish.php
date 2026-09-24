@@ -53,14 +53,38 @@ function abh_fb_graph_post( $path, $fields ) {
 	if ( empty( $fields['access_token'] ) ) {
 		$fields['access_token'] = $token;
 	}
-	$url = 'https://graph.facebook.com/' . abh_fb_graph_api_version() . '/' . $path;
-	$res = wp_remote_post(
-		$url,
-		array(
-			'timeout' => 60,
-			'body'    => $fields,
-		)
+	$url  = 'https://graph.facebook.com/' . abh_fb_graph_api_version() . '/' . $path;
+	$body = $fields;
+	$args = array(
+		'timeout' => 60,
 	);
+	// Facebook only keeps the first photo when attached_media[0] is percent-encoded.
+	$has_media = false;
+	foreach ( $fields as $key => $value ) {
+		if ( is_string( $key ) && preg_match( '/^attached_media\\[\\d+\\]$/', $key ) ) {
+			$has_media = true;
+			break;
+		}
+	}
+	if ( $has_media ) {
+		$pairs = array();
+		foreach ( $fields as $key => $value ) {
+			if ( ! is_scalar( $value ) ) {
+				$value = wp_json_encode( $value );
+			}
+			$key   = (string) $key;
+			$value = (string) $value;
+			if ( preg_match( '/^attached_media\\[\\d+\\]$/', $key ) ) {
+				$pairs[] = $key . '=' . rawurlencode( $value );
+			} else {
+				$pairs[] = rawurlencode( $key ) . '=' . rawurlencode( $value );
+			}
+		}
+		$body = implode( '&', $pairs );
+		$args['headers'] = array( 'Content-Type' => 'application/x-www-form-urlencoded' );
+	}
+	$args['body'] = $body;
+	$res          = wp_remote_post( $url, $args );
 	if ( is_wp_error( $res ) ) {
 		return $res;
 	}
@@ -328,7 +352,10 @@ function abh_fb_upload_attachment_photo( $attachment_id, $extra = array() ) {
 function abh_fb_upload_unpublished_photo( $attachment_id ) {
 	$body = abh_fb_upload_attachment_photo(
 		$attachment_id,
-		array( 'published' => 'false' )
+		array(
+			'published' => 'false',
+			'temporary' => 'true',
+		)
 	);
 	if ( is_wp_error( $body ) ) {
 		return $body;
@@ -352,6 +379,10 @@ function abh_fb_upload_unpublished_photo( $attachment_id ) {
 function abh_fb_push_movie_writeup( $movie_id, $args = array() ) {
 	$movie_id = (int) $movie_id;
 	$args     = wp_parse_args( $args, array( 'force' => false ) );
+	if ( function_exists( 'set_time_limit' ) ) {
+		@set_time_limit( 300 );
+	}
+	ignore_user_abort( true );
 	$post     = get_post( $movie_id );
 	if ( ! $post || $post->post_type !== 'movie' ) {
 		return new WP_Error( 'abh_movie', 'Not a movie page.' );
@@ -449,6 +480,9 @@ function abh_fb_push_movie_writeup( $movie_id, $args = array() ) {
 		$media = array();
 		foreach ( $photos as $aid ) {
 			$pid = abh_fb_upload_unpublished_photo( $aid );
+			if ( is_wp_error( $pid ) ) {
+				$pid = abh_fb_upload_unpublished_photo( $aid );
+			}
 			if ( is_wp_error( $pid ) ) {
 				$photo_warning = $pid->get_error_message();
 				continue;
@@ -747,9 +781,15 @@ function abh_writeup_go_live( $movie_id ) {
 		update_post_meta( $movie_id, 'abh_fb_push_error', $why );
 		return;
 	}
+	if ( function_exists( 'set_time_limit' ) ) {
+		@set_time_limit( 300 );
+	}
+	ignore_user_abort( true );
 	$fb = abh_fb_push_movie_writeup( $movie_id );
 	if ( is_wp_error( $fb ) ) {
 		update_post_meta( $movie_id, 'abh_fb_push_error', $fb->get_error_message() );
+	} elseif ( is_array( $fb ) && ! empty( $fb['warning'] ) ) {
+		update_post_meta( $movie_id, 'abh_fb_push_error', (string) $fb['warning'] );
 	}
 }
 

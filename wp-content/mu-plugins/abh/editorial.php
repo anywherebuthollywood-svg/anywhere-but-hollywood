@@ -105,6 +105,21 @@ function abh_writeup_is_draft( $post_id ) {
 }
 
 /**
+ * Future time reserved on a draft, which does not publish it.
+ *
+ * @param int $post_id Movie post ID.
+ * @return int Unix timestamp, or 0 when none is pending.
+ */
+function abh_writeup_pending_ts( $post_id ) {
+	$raw = (string) get_post_meta( (int) $post_id, 'abh_writeup_pending_at', true );
+	if ( $raw === '' || ! function_exists( 'abh_timestamp_from_site_datetime' ) ) {
+		return 0;
+	}
+	$ts = (int) abh_timestamp_from_site_datetime( $raw );
+	return $ts > time() ? $ts : 0;
+}
+
+/**
  * Whether the movie has a writeup (homepage / Facebook candidate), vs a search-only catalog page.
  *
  * @param int $post_id Movie post ID.
@@ -390,7 +405,7 @@ add_action(
 					echo '<script>window.abhClaudeRelated = ' . wp_json_encode( $saved_related ) . ';</script>';
 				}
 				echo '<p style="display:flex;align-items:center;justify-content:space-between;gap:.75rem;margin:0 0 .35rem">';
-				echo '<label for="abh_editorial_text"><strong>Writeup</strong></label>';
+				echo '<span style="display:inline-flex;align-items:baseline;gap:.5rem"><label for="abh_editorial_text"><strong>Writeup</strong></label> <span id="abh_editorial_words" class="description"></span></span>';
 				if ( $claude_ready ) {
 					echo '<button type="button" class="button" id="abh_editorial_claude">Draft with Claude</button>';
 				}
@@ -528,6 +543,7 @@ add_action(
           return;
         }
         box.value = (json.data && json.data.writeup) ? json.data.writeup : "";
+        box.dispatchEvent(new Event("input", { bubbles: true }));
         if (status) status.textContent = "Draft is in the writeup. Viewing options were left as they are. " + ' . wp_json_encode( $claude_keep ) . ';
       })
       .catch(function(){
@@ -697,12 +713,13 @@ add_action(
 					echo '<p class="description">Sent with Draft with Claude. It shapes the viewing options, and a request to look up a date is searched first. Update the movie to keep it.</p>';
 				}
 				echo '<p style="display:flex;align-items:center;justify-content:space-between;gap:.75rem;margin:0 0 .35rem">';
-				echo '<label for="abh_physical_notes"><strong>Viewing Options</strong></label>';
+				echo '<span style="display:inline-flex;align-items:baseline;gap:.5rem"><label for="abh_physical_notes"><strong>Viewing Options</strong></label> <span id="abh_physical_words" class="description"></span></span>';
 				if ( $can_claude ) {
 					echo '<button type="button" class="button" id="abh_editorial_physical">Draft with Claude</button>';
 				}
 				echo '</p>';
 				echo '<textarea name="abh_physical_notes" id="abh_physical_notes" rows="5" style="width:100%" placeholder="2018, Arrow Video Blu-ray (limited edition).">' . esc_textarea( $notes ) . '</textarea>';
+				echo '<script>(function(){function words(v){var t=String(v||"").trim();if(!t)return 0;return t.split(/\\s+/).length;}function bind(id,outId){var el=document.getElementById(id),out=document.getElementById(outId);if(!el||!out)return;function paint(){var n=words(el.value);out.textContent=n===1?"1 word":n+" words";}el.addEventListener("input",paint);paint();}bind("abh_editorial_text","abh_editorial_words");bind("abh_physical_notes","abh_physical_words");})();</script>';
 				if ( $can_claude ) {
 					$physical_keep = ( $claude_is_draft || $claude_is_catalog )
 						? 'Writes a physical-media paragraph into Viewing Options and leaves the writeup as it is.'
@@ -829,7 +846,11 @@ add_action(
 			&& ! abh_writeup_is_draft( $post_id )
 			&& abh_movie_has_writeup( $post_id );
 		$can_compose = function_exists( 'abh_user_can_compose_writeup' ) && abh_user_can_compose_writeup();
-		$publishing = isset( $_POST['abh_publish_writeup'] )
+		$pending    = isset( $_POST['abh_schedule_pending'] )
+			&& (string) wp_unslash( $_POST['abh_schedule_pending'] ) === '1'
+			&& $can_compose;
+		$publishing = ! $pending
+			&& isset( $_POST['abh_publish_writeup'] )
 			&& (string) wp_unslash( $_POST['abh_publish_writeup'] ) === '1'
 			&& $can_compose;
 		$writeup_choice = isset( $_POST['abh_writeup_status'] ) ? sanitize_key( wp_unslash( $_POST['abh_writeup_status'] ) ) : '';
@@ -840,10 +861,31 @@ add_action(
 		$text = isset( $_POST['abh_editorial'] ) ? sanitize_textarea_field( wp_unslash( $_POST['abh_editorial'] ) ) : '';
 		update_post_meta( $post_id, 'abh_editorial', $text );
 		$editor_publish = null;
-		if ( $publishing && $text !== '' ) {
+		if ( $pending ) {
+			update_post_meta( $post_id, 'abh_writeup_draft', '1' );
+			if ( ! get_post_meta( $post_id, 'abh_writeup_draft_when', true ) ) {
+				update_post_meta( $post_id, 'abh_writeup_draft_when', current_time( 'mysql' ) );
+			}
+			$go_live = abh_editor_go_live_request();
+			delete_post_meta( $post_id, 'abh_writeup_hold_until' );
+			delete_post_meta( $post_id, 'abh_fb_push_when_live' );
+			wp_clear_scheduled_hook( 'abh_writeup_go_live', array( $post_id ) );
+			if ( $text === '' ) {
+				update_post_meta( $post_id, 'abh_editor_publish_note', 'pending_empty' );
+			} elseif ( ! $go_live['future'] ) {
+				update_post_meta( $post_id, 'abh_editor_publish_note', 'pending_past' );
+			} else {
+				$when = isset( $_POST['abh_editor_go_live'] ) ? sanitize_text_field( wp_unslash( $_POST['abh_editor_go_live'] ) ) : '';
+				update_post_meta( $post_id, 'abh_writeup_pending_at', $when );
+				update_post_meta( $post_id, 'abh_editor_go_live_draft', $when );
+				update_post_meta( $post_id, 'abh_writeup_draft_fb', empty( $_POST['abh_editor_push_fb'] ) ? '0' : '1' );
+				update_post_meta( $post_id, 'abh_editor_publish_note', 'pending' );
+			}
+		} elseif ( $publishing && $text !== '' ) {
 			delete_post_meta( $post_id, 'abh_writeup_draft' );
 			delete_post_meta( $post_id, 'abh_writeup_draft_when' );
 			delete_post_meta( $post_id, 'abh_writeup_draft_fb' );
+			delete_post_meta( $post_id, 'abh_writeup_pending_at' );
 			delete_post_meta( $post_id, 'abh_editor_go_live_draft' );
 			$go_live = abh_editor_go_live_request();
 			update_post_meta( $post_id, 'abh_fb_post_time', gmdate( 'Y-m-d\TH:i:sO', $go_live['ts'] ) );
@@ -995,6 +1037,9 @@ add_filter(
 		}
 		if ( function_exists( 'abh_writeup_is_draft' ) && abh_writeup_is_draft( $post->ID ) ) {
 			$states['abh_draft'] = 'Writeup draft';
+			if ( function_exists( 'abh_writeup_pending_ts' ) && abh_writeup_pending_ts( $post->ID ) > time() ) {
+				$states['abh_pending'] = 'Pending approval';
+			}
 			return $states;
 		}
 		if ( ! abh_movie_has_writeup( $post->ID ) ) {
@@ -1156,7 +1201,12 @@ add_action(
 		if ( $is_catalog ) {
 			echo '<div class="misc-pub-section">Catalog. The movie page stays public. Publishing here turns it into a writeup. Until then, visitors still see the catalog page.</div>';
 		} else {
-			echo '<div class="misc-pub-section">Writeup: <strong>Draft</strong>. Visitors still see the catalog page. Update keeps the draft.</div>';
+			$pending_ts = function_exists( 'abh_writeup_pending_ts' ) ? abh_writeup_pending_ts( $post->ID ) : 0;
+			if ( $pending_ts > time() ) {
+				echo '<div class="misc-pub-section">Writeup: <strong>Draft</strong>. Pending approval for ' . esc_html( wp_date( 'M j, Y g:i a', $pending_ts ) ) . '. It stays off the site until you schedule it.</div>';
+			} else {
+				echo '<div class="misc-pub-section">Writeup: <strong>Draft</strong>. Visitors still see the catalog page. Update keeps the draft.</div>';
+			}
 		}
 		if ( ! $can_publish ) {
 			return;
@@ -1164,11 +1214,14 @@ add_action(
 		$can_fb    = function_exists( 'abh_fb_can_push' ) && abh_fb_can_push();
 		$hold      = function_exists( 'abh_writeup_hold_until' ) ? abh_writeup_hold_until( $post->ID ) : 0;
 		$page_ts   = (int) get_post_time( 'U', true, $post );
+		$pending_ts = function_exists( 'abh_writeup_pending_ts' ) ? abh_writeup_pending_ts( $post->ID ) : 0;
 		$saved     = (string) get_post_meta( $post->ID, 'abh_editor_go_live_draft', true );
 		$saved_ts  = ( $saved !== '' && function_exists( 'abh_timestamp_from_site_datetime' ) ) ? abh_timestamp_from_site_datetime( $saved ) : 0;
 		$from_page = false;
 		if ( $hold > time() ) {
 			$prefill = $hold;
+		} elseif ( $pending_ts > time() ) {
+			$prefill = $pending_ts;
 		} elseif ( $saved_ts > 0 ) {
 			$prefill = $saved_ts;
 		} elseif ( $page_ts > time() + 60 ) {
@@ -1212,6 +1265,10 @@ add_action(
 			echo '<p class="description">' . esc_html( function_exists( 'abh_fb_outbound_disabled_message' ) ? abh_fb_outbound_disabled_message() : 'Facebook posting is turned off on this environment.' ) . '</p>';
 		}
 		echo '<p style="margin:10px 0 0"><button type="submit" name="abh_publish_writeup" id="abh_publish_writeup" class="button button-primary button-large" value="1">' . esc_html( $button ) . '</button></p>';
+		if ( $is_draft || $is_catalog ) {
+			echo '<p style="margin:8px 0 0"><button type="submit" name="abh_schedule_pending" id="abh_schedule_pending" class="button" value="1">Schedule pending approval</button></p>';
+			echo '<p class="description">Saves that time on the draft. The writeup stays off the site until you use the button above.</p>';
+		}
 		echo '</div>';
 		$offset = (int) round( (float) get_option( 'gmt_offset', 0 ) * 60 );
 		echo '<script>(function(){var when=document.getElementById("abh_editor_go_live");var fb=document.getElementById("abh_editor_push_fb");var btn=document.getElementById("abh_publish_writeup");var fbLabel=document.getElementById("abh_editor_push_fb_label");var nowBtn=document.getElementById("abh_editor_go_live_now");var offset=' . $offset . ';function pad(n){return (n<10?"0":"")+n;}function nowValue(){var d=new Date(Date.now()+offset*60000);return d.getUTCFullYear()+"-"+pad(d.getUTCMonth()+1)+"-"+pad(d.getUTCDate())+"T"+pad(d.getUTCHours())+":"+pad(d.getUTCMinutes());}function later(){if(!when||!when.value)return false;var t=new Date(when.value);return !isNaN(t.getTime())&&t.getTime()>Date.now()+30000;}function sync(){var ahead=later();var withFb=!!(fb&&fb.checked);if(fbLabel)fbLabel.textContent=ahead?"Also post to Facebook at that time":"Also post to Facebook";if(!btn)return;if(ahead&&withFb)btn.textContent="Schedule on site and Facebook";else if(ahead)btn.textContent="Schedule on site";else if(withFb)btn.textContent="Publish on site and Facebook";else btn.textContent="Publish on site";}if(when){when.addEventListener("change",sync);when.addEventListener("input",sync);}if(fb)fb.addEventListener("change",sync);if(nowBtn&&when){nowBtn.addEventListener("click",function(){when.value=nowValue();sync();});}sync();})();</script>';
@@ -1250,8 +1307,12 @@ add_action(
 		}
 		delete_post_meta( $post_id, 'abh_editor_publish_note' );
 		$when = '';
-		if ( $note === 'scheduled' || $note === 'scheduled_fb' ) {
-			$hold = function_exists( 'abh_writeup_hold_until' ) ? abh_writeup_hold_until( $post_id ) : 0;
+		if ( $note === 'scheduled' || $note === 'scheduled_fb' || $note === 'pending' ) {
+			if ( $note === 'pending' && function_exists( 'abh_writeup_pending_ts' ) ) {
+				$hold = abh_writeup_pending_ts( $post_id );
+			} else {
+				$hold = function_exists( 'abh_writeup_hold_until' ) ? abh_writeup_hold_until( $post_id ) : 0;
+			}
 			$when = $hold ? wp_date( 'M j, Y g:i a', $hold ) : '';
 		}
 		$class = 'notice notice-success is-dismissible';
@@ -1259,6 +1320,14 @@ add_action(
 			$msg = 'Writeup scheduled' . ( $when !== '' ? ' for ' . $when : '' ) . '. Facebook will post at the same time. The movie page stays up.';
 		} elseif ( $note === 'scheduled' ) {
 			$msg = 'Writeup scheduled' . ( $when !== '' ? ' for ' . $when : '' ) . '. Facebook will not post until you send it. The movie page stays up.';
+		} elseif ( $note === 'pending' ) {
+			$msg = 'Scheduled pending approval' . ( $when !== '' ? ' for ' . $when : '' ) . '. It stays off the site until you schedule it.';
+		} elseif ( $note === 'pending_empty' ) {
+			$class = 'notice notice-warning is-dismissible';
+			$msg   = 'Add a writeup before scheduling it pending approval.';
+		} elseif ( $note === 'pending_past' ) {
+			$class = 'notice notice-warning is-dismissible';
+			$msg   = 'Choose a future time to schedule pending approval.';
 		} elseif ( $note === 'published_fb' ) {
 			$msg = 'Writeup published on the site and posted to Facebook.';
 		} elseif ( $note === 'published_fb_error' ) {

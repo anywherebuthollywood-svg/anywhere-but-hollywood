@@ -47,19 +47,19 @@
 						<div class="header-promo-area">
 							<?php if ( is_active_sidebar( 'header-promo' ) ) : ?>
 								<?php dynamic_sidebar( 'header-promo' ); ?>
-							<?php else : ?>
+							<?php elseif ( ( function_exists( 'abh_is_movie_writeup_listing' ) && abh_is_movie_writeup_listing() ) || is_singular( 'movie' ) ) : ?>
 								<?php
 								$abh_library = function_exists( 'abh_nav_library_url' ) ? abh_nav_library_url() : home_url( '/library/' );
 								if ( is_user_logged_in() ) {
 									$abh_invite_url    = $abh_library;
 									$abh_invite_title  = 'Your personal library';
-									$abh_invite_copy   = 'Notes, ratings, and the films you have watched.';
-									$abh_invite_action = 'Open library';
+									$abh_invite_copy   = 'Notes, ratings, and viewing dates';
+									$abh_invite_action = 'Open';
 								} else {
 									$abh_register      = get_permalink( 2112 );
 									$abh_invite_url    = $abh_register ? add_query_arg( 'redirect_to', rawurlencode( $abh_library ), $abh_register ) : wp_registration_url();
-									$abh_invite_title  = 'Join and create a personal library';
-									$abh_invite_copy   = 'Save films with notes, ratings, and where you watched them.';
+									$abh_invite_title  = 'Create a personal library';
+									$abh_invite_copy   = 'With notes, ratings, and viewing dates';
 									$abh_invite_action = 'Join free';
 								}
 								?>

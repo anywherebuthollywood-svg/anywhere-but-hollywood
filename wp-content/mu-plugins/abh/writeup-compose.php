@@ -583,7 +583,9 @@ add_action(
   position: relative; width: 72px; height: 72px; border-radius: 4px; overflow: hidden;
   border: 1px solid #c3c4c7; background: #f0f0f1;
 }
-.abh-compose-wrap .abh-thumbs .abh-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.abh-compose-wrap .abh-thumbs .abh-thumb.is-sortable { cursor: grab; }
+.abh-compose-wrap .abh-thumbs .abh-thumb.is-dragging { opacity: .45; }
+.abh-compose-wrap .abh-thumbs .abh-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; pointer-events: none; }
 .abh-compose-wrap .abh-thumbs .abh-thumb button {
   position: absolute; top: 2px; right: 2px; width: 22px; height: 22px; border: 0;
   border-radius: 50%; background: rgba(0,0,0,.65); color: #fff; cursor: pointer; line-height: 1;
@@ -1575,7 +1577,7 @@ function abh_compose_writeup_page() {
 						<input type="hidden" name="abh_title_mismatch_ok" id="abh_title_mismatch_ok" value="" />
 					<?php endif; ?>
 					<?php if ( $claude_ready ) : ?>
-						<p class="description" id="abh_claude_status">Uses the five Facebook writeups people engaged with most. A comment counts more than a like. About 200–250 words. It fills this box only. Edit before you publish.</p>
+						<p class="description" id="abh_claude_status">Uses the five Facebook writeups people engaged with most. A comment counts more than a like. Under 200 words, in short paragraphs, with the title held until the second paragraph or later. It fills this box only. Edit before you publish.</p>
 					<?php else : ?>
 						<p class="description" id="abh_claude_status">Add an <a href="<?php echo esc_url( $claude_settings ); ?>">Anthropic API key</a> to draft the writeup with Claude.</p>
 					<?php endif; ?>
@@ -1615,7 +1617,7 @@ function abh_compose_writeup_page() {
 						?>
 					</div>
 					<button type="button" class="button" id="abh_pick_images">Add photos</button>
-					<p class="description">Shown in the writeup gallery on the movie page.</p>
+					<p class="description">Drag to set the order. Shown in the writeup gallery on the movie page, and included in this order when posting to Facebook.</p>
 				</div>
 				<?php if ( $claude_ready ) : ?>
 				<div class="abh-field">
@@ -1981,6 +1983,48 @@ function abh_compose_writeup_page() {
 				hidden.value = list.join(",");
 				render();
 			}
+			function syncFromDom() {
+				if (!multiple) return;
+				var list = [];
+				Array.prototype.forEach.call(preview.querySelectorAll(".abh-thumb"), function (el) {
+					var id = parseInt(el.dataset.id, 10);
+					if (id) list.push(id);
+				});
+				hidden.value = list.join(",");
+			}
+			function dragAfter(x, y) {
+				var best = { offset: -Infinity, element: null };
+				Array.prototype.forEach.call(preview.querySelectorAll(".abh-thumb:not(.is-dragging)"), function (child) {
+					var box = child.getBoundingClientRect();
+					var offsetX = x - box.left - box.width / 2;
+					var offsetY = y - box.top - box.height / 2;
+					var offset = Math.abs(offsetY) > box.height / 2 ? offsetY : offsetX;
+					if (offset < 0 && offset > best.offset) best = { offset: offset, element: child };
+				});
+				return best.element;
+			}
+			function prepareThumb(wrap) {
+				if (!multiple) return;
+				wrap.draggable = true;
+				wrap.classList.add("is-sortable");
+				var img = wrap.querySelector("img");
+				if (img) img.draggable = false;
+				wrap.addEventListener("dragstart", function (e) {
+					if (e.target.closest && e.target.closest("button")) {
+						e.preventDefault();
+						return;
+					}
+					wrap.classList.add("is-dragging");
+					if (e.dataTransfer) {
+						e.dataTransfer.effectAllowed = "move";
+						try { e.dataTransfer.setData("text/plain", wrap.dataset.id || ""); } catch (err) {}
+					}
+				});
+				wrap.addEventListener("dragend", function () {
+					wrap.classList.remove("is-dragging");
+					syncFromDom();
+				});
+			}
 			function mediaReady() {
 				return typeof wp !== "undefined" && wp.media;
 			}
@@ -1995,6 +2039,7 @@ function abh_compose_writeup_page() {
 					wrap.dataset.id = String(id);
 					var img = document.createElement("img");
 					img.alt = "";
+					img.draggable = false;
 					wrap.appendChild(img);
 					var rm = document.createElement("button");
 					rm.type = "button";
@@ -2004,6 +2049,7 @@ function abh_compose_writeup_page() {
 						setIds(ids().filter(function (x) { return x !== id; }));
 					});
 					wrap.appendChild(rm);
+					prepareThumb(wrap);
 					preview.appendChild(wrap);
 					if (wp.media.attachment) {
 						var att = wp.media.attachment(id);
@@ -2068,6 +2114,18 @@ function abh_compose_writeup_page() {
 				if (wrap) wrap.remove();
 				if (clearBtn) clearBtn.hidden = ids().length === 0;
 			});
+			if (multiple) {
+				Array.prototype.forEach.call(preview.querySelectorAll(".abh-thumb"), prepareThumb);
+				preview.addEventListener("dragover", function (e) {
+					var dragging = preview.querySelector(".abh-thumb.is-dragging");
+					if (!dragging) return;
+					e.preventDefault();
+					if (e.dataTransfer) e.dataTransfer.dropEffect = "move";
+					var after = dragAfter(e.clientX, e.clientY);
+					if (after) preview.insertBefore(dragging, after);
+					else preview.appendChild(dragging);
+				});
+			}
 			function waitAndRender(tries) {
 				if (mediaReady()) {
 					render();
