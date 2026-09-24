@@ -157,6 +157,31 @@ add_action(
       list.hidden = false;
     }
 
+    function addToSharedLibrary(tmdbId) {
+      var body = new URLSearchParams();
+      body.set("action", "abh_shared_library_add");
+      body.set("nonce", form.getAttribute("data-share-nonce") || "");
+      body.set("tmdb_id", tmdbId);
+      fetch(ajax, {
+        method: "POST",
+        credentials: "same-origin",
+        headers: { "Content-Type": "application/x-www-form-urlencoded; charset=UTF-8" },
+        body: body.toString()
+      }).then(function (res) { return res.json(); }).then(function (data) {
+        if (data && data.success) {
+          window.location.reload();
+          return;
+        }
+        pending = "";
+        if (submit) submit.disabled = false;
+        showStatus(data && data.data && data.data.message ? data.data.message : "Could not add that movie.");
+      }).catch(function () {
+        pending = "";
+        if (submit) submit.disabled = false;
+        showStatus("Could not add that movie.");
+      });
+    }
+
     function ensureAndGo(tmdbId) {
       tmdbId = String(tmdbId || "").replace(/\D/g, "");
       if (!tmdbId || tmdbId === pending) return;
@@ -172,6 +197,10 @@ add_action(
         headers: { "Content-Type": "application/x-www-form-urlencoded; charset=UTF-8" },
         body: body.toString()
       }).then(function (res) { return res.json(); }).then(function (data) {
+        if (data && data.success && data.data && form.getAttribute("data-share-add") === "1") {
+          addToSharedLibrary(tmdbId);
+          return;
+        }
         if (data && data.success && data.data && data.data.url) {
           window.location.href = data.data.url;
           return;

@@ -32,7 +32,7 @@ function abh_library_is_viewings_view() {
 }
 
 if ( ! function_exists( 'abh_library_back_url' ) ) {
-function abh_library_back_url() {
+function abh_library_back_url( $base = '' ) {
 	$args = array();
 	foreach ( array( 'sort', 'watched', 'unwatched', 'q', 'view' ) as $key ) {
 		if ( isset( $_GET[ $key ] ) && $_GET[ $key ] !== '' ) {
@@ -42,12 +42,13 @@ function abh_library_back_url() {
 	if ( empty( $args['sort'] ) ) {
 		$args['sort'] = abh_library_is_viewings_view() ? 'date-down' : 'recent';
 	}
-	return add_query_arg( $args, get_permalink() );
+	$target = $base !== '' ? $base : get_permalink();
+	return add_query_arg( $args, $target );
 }
 }
 
 if ( ! function_exists( 'abh_library_listing_url' ) ) {
-function abh_library_listing_url( $view = null ) {
+function abh_library_listing_url( $view = null, $base = '' ) {
 	$args = array();
 	foreach ( array( 'sort', 'watched', 'unwatched' ) as $key ) {
 		if ( isset( $_GET[ $key ] ) && $_GET[ $key ] !== '' ) {
@@ -72,7 +73,8 @@ function abh_library_listing_url( $view = null ) {
 	if ( empty( $args['sort'] ) ) {
 		$args['sort'] = 'recent';
 	}
-	$url = remove_query_arg( array( 'view', 'pg', 'q', 'entry', 'watched', 'unwatched', 'sort' ), get_permalink() );
+	$target = $base !== '' ? $base : get_permalink();
+	$url    = remove_query_arg( array( 'view', 'pg', 'q', 'entry', 'watched', 'unwatched', 'sort' ), $target );
 	return add_query_arg( $args, $url );
 }
 }
@@ -105,7 +107,11 @@ function abh_library_search_query() {
 }
 
 if ( ! function_exists( 'abh_library_query_filters' ) ) {
-function abh_library_query_filters() {
+function abh_library_query_filters( $user_id = 0 ) {
+	$user_id = (int) $user_id;
+	if ( $user_id < 1 ) {
+		$user_id = get_current_user_id();
+	}
 	$watched = '';
 	if ( abh_library_is_watched_filter() ) {
 		$watched = '1';
@@ -117,7 +123,7 @@ function abh_library_query_filters() {
 		$sort = abh_library_is_viewings_view() ? 'date-down' : 'recent';
 	}
 	if ( ! abh_library_is_viewings_view() && ( $sort === 'rating-down' || $sort === 'rating-up' ) ) {
-		if ( abh_library_is_unwatched_filter() || ! function_exists( 'abh_library_user_has_ratings' ) || ! abh_library_user_has_ratings() ) {
+		if ( abh_library_is_unwatched_filter() || ! function_exists( 'abh_library_user_has_ratings' ) || ! abh_library_user_has_ratings( $user_id ) ) {
 			$sort = 'recent';
 		}
 	}
@@ -128,7 +134,7 @@ function abh_library_query_filters() {
 		$page = (int) get_query_var( 'paged' );
 	}
 	return array(
-		'user_id'  => get_current_user_id(),
+		'user_id'  => $user_id,
 		'q'        => abh_library_search_query(),
 		'watched'  => $watched,
 		'sort'     => $sort,
@@ -139,31 +145,40 @@ function abh_library_query_filters() {
 }
 
 if ( ! function_exists( 'abh_library_entry_count' ) ) {
-function abh_library_entry_count() {
-	if ( ! is_user_logged_in() ) {
+function abh_library_entry_count( $user_id = 0 ) {
+	$user_id = (int) $user_id;
+	if ( $user_id < 1 ) {
+		$user_id = get_current_user_id();
+	}
+	if ( $user_id < 1 ) {
 		return 0;
 	}
+	$filters = abh_library_query_filters( $user_id );
 	if ( abh_library_is_viewings_view() ) {
 		if ( ! function_exists( 'abh_library_viewings_query' ) ) {
 			return 0;
 		}
-		$data = abh_library_viewings_query( array_merge( abh_library_query_filters(), array( 'count_only' => true ) ) );
+		$data = abh_library_viewings_query( array_merge( $filters, array( 'count_only' => true ) ) );
 		return isset( $data['total'] ) ? (int) $data['total'] : 0;
 	}
 	if ( ! function_exists( 'abh_library_query' ) ) {
 		return 0;
 	}
-	$data = abh_library_query( array_merge( abh_library_query_filters(), array( 'count_only' => true ) ) );
+	$data = abh_library_query( array_merge( $filters, array( 'count_only' => true ) ) );
 	return isset( $data['total'] ) ? (int) $data['total'] : 0;
 }
 }
 
 if ( ! function_exists( 'abh_library_count_markup' ) ) {
-function abh_library_count_markup() {
-	if ( ! is_user_logged_in() ) {
+function abh_library_count_markup( $user_id = 0 ) {
+	$user_id = (int) $user_id;
+	if ( $user_id < 1 ) {
+		$user_id = get_current_user_id();
+	}
+	if ( $user_id < 1 ) {
 		return "";
 	}
-	$n = abh_library_entry_count();
+	$n = abh_library_entry_count( $user_id );
 	if ( abh_library_is_viewings_view() ) {
 		$text = sprintf( _n( "%s entry", "%s entries", $n ), number_format_i18n( $n ) );
 	} elseif ( abh_library_is_watched_filter() ) {
@@ -303,32 +318,34 @@ add_action(
 );
 
 if ( ! function_exists( 'abh_library_entry_url' ) ) {
-function abh_library_entry_url( $id ) {
+function abh_library_entry_url( $id, $base = '' ) {
 	$id = (int) $id;
-	$base = function_exists( 'abh_nav_library_url' ) ? abh_nav_library_url() : home_url( '/library/' );
+	if ( $base === '' ) {
+		$base = function_exists( 'abh_nav_library_url' ) ? abh_nav_library_url() : home_url( '/library/' );
+	}
 	if ( ! $base ) {
 		$base = home_url( '/library/' );
 	}
 	$url = trailingslashit( $base ) . 'entry/' . $id . '/';
-	if ( function_exists( 'abh_library_pages' ) && is_page( abh_library_pages() ) ) {
-		$url = add_query_arg(
-			array_filter(
-				array(
-					'sort'      => isset( $_GET['sort'] ) ? sanitize_title( wp_unslash( $_GET['sort'] ) ) : '',
-					'watched'   => isset( $_GET['watched'] ) ? sanitize_text_field( wp_unslash( $_GET['watched'] ) ) : '',
-					'unwatched' => isset( $_GET['unwatched'] ) ? sanitize_text_field( wp_unslash( $_GET['unwatched'] ) ) : '',
-					'q'         => function_exists( 'abh_library_search_query' ) ? abh_library_search_query() : '',
-				)
-			),
-			$url
+	$on_share = function_exists( 'abh_library_share_is_request' ) && abh_library_share_is_request();
+	if ( ( function_exists( 'abh_library_pages' ) && is_page( abh_library_pages() ) ) || $on_share ) {
+		$kept = array(
+			'sort'      => isset( $_GET['sort'] ) ? sanitize_title( wp_unslash( $_GET['sort'] ) ) : '',
+			'watched'   => isset( $_GET['watched'] ) ? sanitize_text_field( wp_unslash( $_GET['watched'] ) ) : '',
+			'unwatched' => isset( $_GET['unwatched'] ) ? sanitize_text_field( wp_unslash( $_GET['unwatched'] ) ) : '',
+			'q'         => function_exists( 'abh_library_search_query' ) ? abh_library_search_query() : '',
 		);
+		if ( $on_share && isset( $_GET['view'] ) ) {
+			$kept['view'] = sanitize_title( wp_unslash( $_GET['view'] ) );
+		}
+		$url = add_query_arg( array_filter( $kept ), $url );
 	}
 	return $url;
 }
 }
 
 if ( ! function_exists( 'abh_library_grid_markup' ) ) {
-function abh_library_grid_markup( $items ) {
+function abh_library_grid_markup( $items, $base = '' ) {
 	if ( ! $items ) {
 		return '';
 	}
@@ -340,7 +357,7 @@ function abh_library_grid_markup( $items ) {
 		if ( $title !== '' && $year !== '' ) {
 			$label = $title . ' (' . $year . ')';
 		}
-		$href   = abh_library_entry_url( $row['id'] );
+		$href   = abh_library_entry_url( $row['id'], $base );
 		$poster = isset( $row['poster'] ) ? (string) $row['poster'] : '';
 		$html  .= '<div class="movie-tile" id="abh-library-' . (int) $row['id'] . '">';
 		$html  .= '<a href="' . esc_url( $href ) . '" class="poster-link">';
@@ -387,10 +404,13 @@ function abh_library_notes_preview( $notes, $limit = 90 ) {
 }
 
 if ( ! function_exists( 'abh_library_viewings_table_markup' ) ) {
-function abh_library_viewings_table_markup( $items ) {
+function abh_library_viewings_table_markup( $items, $base = '' ) {
 	if ( ! $items ) {
 		if ( abh_library_search_query() !== '' ) {
 			return '';
+		}
+		if ( $base !== '' ) {
+			return '<p class="library-search-empty">No watched films in this library yet.</p>';
 		}
 		return '<p class="library-search-empty">No watched films yet. Mark a movie watched in your journal to start the list.</p>';
 	}
@@ -406,7 +426,7 @@ function abh_library_viewings_table_markup( $items ) {
 		$year   = trim( (string) $row['year'] );
 		$format = trim( (string) $row['format'] );
 		$notes  = abh_library_notes_preview( isset( $row['note'] ) ? $row['note'] : '' );
-		$href   = function_exists( 'abh_library_entry_url' ) ? abh_library_entry_url( $row['library_id'] ) : '';
+		$href   = function_exists( 'abh_library_entry_url' ) ? abh_library_entry_url( $row['library_id'], $base ) : '';
 		$label  = $title !== '' ? $title : 'Untitled';
 		if ( $title !== '' && $year !== '' ) {
 			$label = $title . ' (' . $year . ')';
@@ -536,7 +556,7 @@ function abh_library_movie_facts_markup( $row ) {
 }
 
 if ( ! function_exists( 'abh_library_entry_markup' ) ) {
-function abh_library_entry_markup( $row ) {
+function abh_library_entry_markup( $row, $editable = true ) {
 	$title = trim( (string) $row['title'] );
 	$year  = trim( (string) $row['year'] );
 	$label = $title !== '' ? $title : 'Movie';
@@ -590,10 +610,13 @@ function abh_library_entry_markup( $row ) {
 	if ( $notes !== '' ) {
 		$html .= '<div class="movie-notes"><strong>Notes</strong><div class="movie-notes-text">' . $notes . '</div></div>';
 	}
-	$html .= '<div class="movie-actions">';
-	$html .= '<button type="button" class="frm_submit button abh-library-edit" data-entry-id="' . (int) $row['id'] . '">Edit Log</button> ';
-	$html .= '<button type="button" class="frm_submit button abh-remove-library" data-entry-id="' . (int) $row['id'] . '">Remove from Library</button>';
-	$html .= '</div></div></div>';
+	if ( $editable ) {
+		$html .= '<div class="movie-actions">';
+		$html .= '<button type="button" class="frm_submit button abh-library-edit" data-entry-id="' . (int) $row['id'] . '">Edit Log</button> ';
+		$html .= '<button type="button" class="frm_submit button abh-remove-library" data-entry-id="' . (int) $row['id'] . '">Remove from Library</button>';
+		$html .= '</div>';
+	}
+	$html .= '</div></div>';
 	return $html;
 }
 }
@@ -659,10 +682,67 @@ function abh_library_shortcode() {
 }
 add_shortcode( 'abh_library', 'abh_library_shortcode' );
 
+if ( ! function_exists( 'abh_library_toolbar_markup' ) ) {
+function abh_library_toolbar_markup( $user_id = 0, $base = '' ) {
+	$user_id = (int) $user_id;
+	if ( $user_id < 1 ) {
+		$user_id = get_current_user_id();
+	}
+	$q         = abh_library_search_query();
+	$viewings  = abh_library_is_viewings_view();
+	$shelf_url = abh_library_listing_url( 'shelf', $base );
+	$view_url  = abh_library_listing_url( 'viewings', $base );
+	$toolbar   = '<div class="controls-bar' . ( $viewings ? ' controls-bar-viewings' : '' ) . '">';
+	$toolbar  .= '<div class="library-toolbar-modes">';
+	$toolbar  .= '<div class="library-view-toggle" role="navigation" aria-label="Library view">';
+	$toolbar  .= '<a class="library-view-opt' . ( $viewings ? '' : ' is-active' ) . '" href="' . esc_url( $shelf_url ) . '"' . ( $viewings ? '' : ' aria-current="page"' ) . '>Shelf</a>';
+	$toolbar  .= '<a class="library-view-opt' . ( $viewings ? ' is-active' : '' ) . '" href="' . esc_url( $view_url ) . '"' . ( $viewings ? ' aria-current="page"' : '' ) . '>Watch Log</a>';
+	$toolbar  .= '</div>';
+	if ( ! $viewings ) {
+		$toolbar .= '<div class="watch-filter" role="radiogroup" aria-label="Watch status">';
+		$toolbar .= '<label class="watch-filter-opt"><input type="radio" name="watch-filter" value="all" /> All</label>';
+		$toolbar .= '<label class="watch-filter-opt"><input type="radio" name="watch-filter" value="watched" /> Watched</label>';
+		$toolbar .= '<label class="watch-filter-opt"><input type="radio" name="watch-filter" value="unwatched" /> Unwatched</label>';
+		$toolbar .= '</div>';
+	}
+	$toolbar .= '</div>';
+	$toolbar .= '<form class="library-search" id="library-search-form" role="search">';
+	$toolbar .= '<label class="screen-reader-text" for="library-search">Search library</label>';
+	$toolbar .= '<input type="search" id="library-search" name="q" placeholder="' . esc_attr( $viewings ? 'Search viewings' : 'Search Library' ) . '" value="' . esc_attr( $q ) . '" autocomplete="off" />';
+	$toolbar .= '<button type="submit" class="library-search-submit"' . ( $q === '' ? ' disabled' : '' ) . '>Search</button>';
+	$toolbar .= '</form>';
+	if ( $viewings ) {
+		$toolbar .= '<div class="library-sort"><select id="sort-dropdown"><option value="date-down">Date Watched ↓</option><option value="date-up">Date Watched ↑</option><option value="alpha-a-z">Title A-Z</option><option value="alpha-z-a">Title Z-A</option><option value="note-a-z">Notes A-Z</option><option value="note-z-a">Notes Z-A</option></select></div>';
+	} else {
+		$has_ratings = ! abh_library_is_unwatched_filter()
+			&& function_exists( 'abh_library_user_has_ratings' )
+			&& abh_library_user_has_ratings( $user_id );
+		$rating_down = $base !== '' ? 'Rating ↓' : 'My Rating ↓';
+		$rating_up   = $base !== '' ? 'Rating ↑' : 'My Rating ↑';
+		$toolbar    .= '<div class="library-sort"><select id="sort-dropdown"><option value="recent">Recently Added</option><option value="alpha-a-z">Alphabetical A-Z</option><option value="alpha-z-a">Alphabetical Z-A</option><option value="release-date-down">Release Date ↓</option><option value="release-date-up">Release Date ↑</option>';
+		if ( $has_ratings ) {
+			$toolbar .= '<option value="rating-down">' . esc_html( $rating_down ) . '</option><option value="rating-up">' . esc_html( $rating_up ) . '</option>';
+		}
+		$toolbar .= '<option value="random">Random</option></select></div>';
+	}
+	$toolbar .= '</div>';
+	return $toolbar;
+}
+}
+
+if ( ! function_exists( 'abh_library_styles_active' ) ) {
+function abh_library_styles_active() {
+	if ( function_exists( 'abh_library_pages' ) && is_page( abh_library_pages() ) ) {
+		return true;
+	}
+	return function_exists( 'abh_library_share_is_request' ) && abh_library_share_is_request() && ! is_404();
+}
+}
+
 add_action(
 	'wp_enqueue_scripts',
 	function () {
-		if ( ! function_exists( 'abh_library_pages' ) || ! is_page( abh_library_pages() ) ) {
+		if ( ! function_exists( 'abh_library_styles_active' ) || ! abh_library_styles_active() ) {
 			return;
 		}
 		$css  = '.abh-library-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:16px;margin:0;padding:0;}';
@@ -749,46 +829,12 @@ add_filter( "the_content", function ( $content ) {
 		$back = '<a class="library-back" href="' . esc_url( abh_library_back_url() ) . '">My Library</a>';
 		return $back . $content;
 	}
-	$q         = abh_library_search_query();
-	$viewings  = abh_library_is_viewings_view();
-	$shelf_url = abh_library_listing_url( 'shelf' );
-	$view_url  = abh_library_listing_url( 'viewings' );
-	$back      = "";
+	$q       = abh_library_search_query();
+	$back    = "";
 	if ( $q !== "" ) {
 		$back = '<a class="library-back" href="' . esc_url( abh_library_listing_url() ) . '">My Library</a>';
 	}
-	$toolbar  = '<div class="controls-bar' . ( $viewings ? ' controls-bar-viewings' : '' ) . '">';
-	$toolbar .= '<div class="library-toolbar-modes">';
-	$toolbar .= '<div class="library-view-toggle" role="navigation" aria-label="Library view">';
-	$toolbar .= '<a class="library-view-opt' . ( $viewings ? '' : ' is-active' ) . '" href="' . esc_url( $shelf_url ) . '"' . ( $viewings ? '' : ' aria-current="page"' ) . '>Shelf</a>';
-	$toolbar .= '<a class="library-view-opt' . ( $viewings ? ' is-active' : '' ) . '" href="' . esc_url( $view_url ) . '"' . ( $viewings ? ' aria-current="page"' : '' ) . '>Watch Log</a>';
-	$toolbar .= '</div>';
-	if ( ! $viewings ) {
-		$toolbar .= '<div class="watch-filter" role="radiogroup" aria-label="Watch status">';
-		$toolbar .= '<label class="watch-filter-opt"><input type="radio" name="watch-filter" value="all" /> All</label>';
-		$toolbar .= '<label class="watch-filter-opt"><input type="radio" name="watch-filter" value="watched" /> Watched</label>';
-		$toolbar .= '<label class="watch-filter-opt"><input type="radio" name="watch-filter" value="unwatched" /> Unwatched</label>';
-		$toolbar .= '</div>';
-	}
-	$toolbar .= '</div>';
-	$toolbar .= '<form class="library-search" id="library-search-form" role="search">';
-	$toolbar .= '<label class="screen-reader-text" for="library-search">Search library</label>';
-	$toolbar .= '<input type="search" id="library-search" name="q" placeholder="' . esc_attr( $viewings ? 'Search viewings' : 'Search Library' ) . '" value="' . esc_attr( $q ) . '" autocomplete="off" />';
-	$toolbar .= '<button type="submit" class="library-search-submit"' . ( $q === "" ? " disabled" : "" ) . ">Search</button>";
-	$toolbar .= '</form>';
-	if ( $viewings ) {
-		$toolbar .= '<div class="library-sort"><select id="sort-dropdown"><option value="date-down">Date Watched ↓</option><option value="date-up">Date Watched ↑</option><option value="alpha-a-z">Title A-Z</option><option value="alpha-z-a">Title Z-A</option><option value="note-a-z">Notes A-Z</option><option value="note-z-a">Notes Z-A</option></select></div>';
-	} else {
-		$has_ratings = ! abh_library_is_unwatched_filter()
-			&& function_exists( 'abh_library_user_has_ratings' )
-			&& abh_library_user_has_ratings();
-		$toolbar    .= '<div class="library-sort"><select id="sort-dropdown"><option value="recent">Recently Added</option><option value="alpha-a-z">Alphabetical A-Z</option><option value="alpha-z-a">Alphabetical Z-A</option><option value="release-date-down">Release Date ↓</option><option value="release-date-up">Release Date ↑</option>';
-		if ( $has_ratings ) {
-			$toolbar .= '<option value="rating-down">My Rating ↓</option><option value="rating-up">My Rating ↑</option>';
-		}
-		$toolbar .= '<option value="random">Random</option></select></div>';
-	}
-	$toolbar .= '</div>';
+	$toolbar = abh_library_toolbar_markup();
 	$empty = "";
 	if ( $q !== "" && abh_library_entry_count() === 0 ) {
 		$empty = '<p class="library-search-empty">Nothing in your library matches that search. <a href="' . esc_url( abh_library_listing_url() ) . '">Return to My Library</a></p>';
@@ -797,7 +843,10 @@ add_filter( "the_content", function ( $content ) {
 }, 12 );
 
 add_action( "wp_footer", function () {
-	if ( ! is_page( abh_library_pages() ) || abh_library_is_entry() ) {
+	if ( ! function_exists( 'abh_library_styles_active' ) || ! abh_library_styles_active() || abh_library_is_entry() ) {
+		return;
+	}
+	if ( function_exists( 'abh_library_share_is_entry' ) && abh_library_share_is_entry() ) {
 		return;
 	}
 	?>

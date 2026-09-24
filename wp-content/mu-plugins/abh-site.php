@@ -23,6 +23,7 @@ require_once __DIR__ . "/abh/movie-search.php";
 require_once __DIR__ . "/abh/movie-index.php";
 require_once __DIR__ . "/abh/library-store.php";
 require_once __DIR__ . "/abh/library.php";
+require_once __DIR__ . "/abh/library-share.php";
 require_once __DIR__ . "/abh/library-actions.php";
 require_once __DIR__ . "/abh/nav.php";
 require_once __DIR__ . "/abh/profile.php";

@@ -188,7 +188,8 @@ function abh_library_actions_markup() {
 	$visit  = '<a class="frm_submit button abh-visit-library" href="' . esc_url( $entry_url ) . '"' . $vfocus . '>View Library Entry</a>';
 	$add_h  = $in_library ? ' hidden' : '';
 	$rem_h  = $in_library ? '' : ' hidden';
-	return '<div class="abh-library-actions is-ready"><span class="abh-library-add-wrap"' . $add_h . '>' . $add . '</span><span class="abh-library-remove-wrap"' . $rem_h . '>' . $button . $visit . "</span></div>";
+	$shared = function_exists( 'abh_shared_library_movie_button' ) ? abh_shared_library_movie_button() : '';
+	return '<div class="abh-library-actions is-ready"><span class="abh-library-add-wrap"' . $add_h . '>' . $add . '</span><span class="abh-library-remove-wrap"' . $rem_h . '>' . $button . $visit . "</span></div>" . $shared;
 }
 }
 

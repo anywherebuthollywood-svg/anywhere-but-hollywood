@@ -44,7 +44,7 @@ function abh_google_start_url( $redirect ) {
 	return add_query_arg(
 		array(
 			'abh_google'  => 'start',
-			'redirect_to' => $redirect,
+			'redirect_to' => urlencode( $redirect ),
 		),
 		home_url( '/' . abh_login_slug() . '/' )
 	);
