@@ -589,6 +589,13 @@ add_action(
 .abh-compose-wrap .button-primary.abh-publish { background: #d48b1f; border-color: #b67818; text-shadow: none; box-shadow: none; }
 .abh-compose-wrap .button-primary.abh-publish:hover { background: #c27d18; border-color: #a56c14; }
 .abh-compose-panel[hidden] { display: none !important; }
+.abh-compose-wrap .abh-film-facts-wrap { margin: 0; }
+.abh-compose-wrap .abh-film-facts-wrap > summary { cursor: pointer; font-weight: 600; font-size: 14px; }
+.abh-compose-wrap .abh-film-facts { display: grid; grid-template-columns: 1fr 1fr; gap: 0 1rem; margin-top: .75rem; }
+.abh-compose-wrap .abh-film-facts .abh-span { grid-column: 1 / -1; }
+.abh-compose-wrap .abh-film-facts input[type="text"],
+.abh-compose-wrap .abh-film-facts textarea { width: 100%; max-width: 100%; box-sizing: border-box; }
+@media (max-width: 782px) { .abh-compose-wrap .abh-film-facts { grid-template-columns: 1fr; } }
 </style>';
 	}
 );
@@ -646,6 +653,22 @@ function abh_compose_writeup_handle_post() {
 			? array( 'ok' => false, 'error' => $fb->get_error_message() )
 			: array_merge( array( 'ok' => true ), $fb );
 		return $out;
+	}
+
+	if ( ! empty( $_POST['abh_compose_facts'] ) ) {
+		$movie_id = isset( $_POST['abh_movie_id'] ) ? (int) $_POST['abh_movie_id'] : 0;
+		$post     = $movie_id ? get_post( $movie_id ) : null;
+		if ( ! $post || $post->post_type !== 'movie' ) {
+			return new WP_Error( 'abh_movie', 'Open a movie before saving film facts.' );
+		}
+		abh_compose_save_film_facts( $movie_id );
+		return array(
+			'movie_id'    => $movie_id,
+			'title'       => get_the_title( $movie_id ),
+			'facts_saved' => true,
+			'local'       => false,
+			'fb'          => null,
+		);
 	}
 
 	$mode = isset( $_POST['abh_mode'] ) ? sanitize_key( wp_unslash( $_POST['abh_mode'] ) ) : 'tmdb';
@@ -715,6 +738,10 @@ function abh_compose_writeup_handle_post() {
 		}
 		// Minute picker round-trip. Leave the homepage time alone unless they changed it.
 		$keep_live = $existing_ts > 0 && abs( $publish_ts - $existing_ts ) < 90;
+	}
+
+	if ( $movie_id > 0 && isset( $_POST['abh_film_facts'] ) ) {
+		abh_compose_save_film_facts( $movie_id );
 	}
 
 	$published = abh_publish_movie_writeup(
@@ -817,6 +844,95 @@ function abh_compose_movie_kind( $movie_id ) {
 }
 
 /**
+ * Catalog fields staff can correct after a TMDB import.
+ *
+ * @return array<string,array{label:string,wide:bool,digits:bool}>
+ */
+function abh_compose_film_fact_fields() {
+	return array(
+		'cf_movie_name'           => array( 'label' => 'Title', 'wide' => false, 'digits' => false ),
+		'cf_original_title'       => array( 'label' => 'Original title', 'wide' => false, 'digits' => false ),
+		'cf_release_year'         => array( 'label' => 'Year', 'wide' => false, 'digits' => true ),
+		'cf_release_date'         => array( 'label' => 'Release date', 'wide' => false, 'digits' => false ),
+		'cf_theatrical_release'   => array( 'label' => 'US theatrical', 'wide' => false, 'digits' => false ),
+		'cf_runtime'              => array( 'label' => 'Runtime (minutes)', 'wide' => false, 'digits' => true ),
+		'cf_certification'        => array( 'label' => 'Certification', 'wide' => false, 'digits' => false ),
+		'cf_tagline'              => array( 'label' => 'Tagline', 'wide' => true, 'digits' => false ),
+		'cf_overview'             => array( 'label' => 'Overview', 'wide' => true, 'digits' => false ),
+		'cf_director'             => array( 'label' => 'Directed by', 'wide' => false, 'digits' => false ),
+		'cf_writers'              => array( 'label' => 'Written by', 'wide' => false, 'digits' => false ),
+		'cf_cast'                 => array( 'label' => 'Cast', 'wide' => true, 'digits' => false ),
+		'cf_genres'               => array( 'label' => 'Genres', 'wide' => false, 'digits' => false ),
+		'cf_production_countries' => array( 'label' => 'Country', 'wide' => false, 'digits' => false ),
+		'cf_origin_country'       => array( 'label' => 'Origin', 'wide' => false, 'digits' => false ),
+		'cf_spoken_languages'     => array( 'label' => 'Language', 'wide' => false, 'digits' => false ),
+		'cf_production_companies' => array( 'label' => 'Studios', 'wide' => false, 'digits' => false ),
+		'cf_producers'            => array( 'label' => 'Produced by', 'wide' => false, 'digits' => false ),
+		'cf_cinematography'       => array( 'label' => 'Cinematography', 'wide' => false, 'digits' => false ),
+		'cf_music'                => array( 'label' => 'Music', 'wide' => false, 'digits' => false ),
+		'cf_collection_name'      => array( 'label' => 'Collection', 'wide' => false, 'digits' => false ),
+		'cf_budget'               => array( 'label' => 'Budget', 'wide' => false, 'digits' => true ),
+		'cf_revenue'              => array( 'label' => 'Box office', 'wide' => false, 'digits' => true ),
+	);
+}
+
+/**
+ * Sanitized film-fact values from the Compose form.
+ *
+ * @return array<string,string>
+ */
+function abh_compose_posted_film_facts() {
+	$raw    = isset( $_POST['abh_fact'] ) && is_array( $_POST['abh_fact'] ) ? wp_unslash( $_POST['abh_fact'] ) : array();
+	$posted = array();
+	foreach ( abh_compose_film_fact_fields() as $key => $field ) {
+		$value = isset( $raw[ $key ] ) ? (string) $raw[ $key ] : '';
+		if ( ! empty( $field['digits'] ) ) {
+			$value = preg_replace( '/[^0-9]/', '', $value );
+		} elseif ( $key === 'cf_overview' || $key === 'cf_cast' ) {
+			$value = sanitize_textarea_field( $value );
+		} else {
+			$value = sanitize_text_field( $value );
+		}
+		$posted[ $key ] = $value;
+	}
+	return $posted;
+}
+
+/**
+ * Save catalog corrections and remember which fields staff changed.
+ *
+ * @param int $movie_id Movie post ID.
+ */
+function abh_compose_save_film_facts( $movie_id ) {
+	$movie_id = (int) $movie_id;
+	$post     = get_post( $movie_id );
+	if ( ! $post || $post->post_type !== 'movie' ) {
+		return;
+	}
+	$locks = get_post_meta( $movie_id, 'abh_film_fact_locks', true );
+	if ( ! is_array( $locks ) ) {
+		$locks = array();
+	}
+	foreach ( abh_compose_posted_film_facts() as $key => $value ) {
+		$current = (string) get_post_meta( $movie_id, $key, true );
+		if ( $value !== $current ) {
+			$locks[] = $key;
+		}
+		update_post_meta( $movie_id, $key, $value );
+		if ( $key === 'cf_movie_name' && $value !== '' && $value !== $post->post_title ) {
+			wp_update_post(
+				array(
+					'ID'         => $movie_id,
+					'post_title' => $value,
+				)
+			);
+		}
+	}
+	update_post_meta( $movie_id, 'abh_film_fact_locks', array_values( array_unique( $locks ) ) );
+	clean_post_cache( $movie_id );
+}
+
+/**
  * Form values for an existing movie, so Compose can edit it.
  *
  * @param int $movie_id Movie post ID.
@@ -887,6 +1003,13 @@ function abh_compose_movie_form_state( $movie_id ) {
 	if ( $title === '' ) {
 		$title = get_the_title( $movie_id );
 	}
+	$facts = array();
+	foreach ( array_keys( abh_compose_film_fact_fields() ) as $fact_key ) {
+		$facts[ $fact_key ] = (string) get_post_meta( $movie_id, $fact_key, true );
+	}
+	if ( $facts['cf_movie_name'] === '' ) {
+		$facts['cf_movie_name'] = $title;
+	}
 	return array(
 		'mode'      => $manual ? 'manual' : 'tmdb',
 		'tmdb'      => $tmdb,
@@ -907,6 +1030,7 @@ function abh_compose_movie_form_state( $movie_id ) {
 		'angle'     => (string) get_post_meta( $movie_id, 'abh_claude_angle', true ),
 		'prompt'    => (string) get_post_meta( $movie_id, 'abh_claude_physical_prompt', true ),
 		'related'   => function_exists( 'abh_claude_related_cards' ) ? abh_claude_related_cards( get_post_meta( $movie_id, 'abh_claude_related_ids', true ) ) : array(),
+		'facts'     => $facts,
 	);
 }
 
@@ -916,11 +1040,12 @@ function abh_compose_writeup_page() {
 	}
 
 	$result = null;
-	if ( isset( $_POST['abh_compose_submit'] ) || isset( $_POST['abh_compose_push_fb'] ) || isset( $_POST['abh_compose_draft'] ) ) {
+	if ( isset( $_POST['abh_compose_submit'] ) || isset( $_POST['abh_compose_push_fb'] ) || isset( $_POST['abh_compose_draft'] ) || isset( $_POST['abh_compose_facts'] ) ) {
 		$result = abh_compose_writeup_handle_post();
 	}
 	$draft_saved = is_array( $result ) && ! empty( $result['draft'] ) && ! empty( $result['movie_id'] );
 	$updated     = is_array( $result ) && ! empty( $result['updated'] ) && ! empty( $result['movie_id'] );
+	$facts_saved = is_array( $result ) && ! empty( $result['facts_saved'] ) && ! empty( $result['movie_id'] );
 
 	$sticky        = is_wp_error( $result );
 	$sticky_mode   = 'tmdb';
@@ -941,6 +1066,7 @@ function abh_compose_writeup_page() {
 	$sticky_angle      = '';
 	$sticky_prompt     = '';
 	$sticky_related    = array();
+	$sticky_facts      = array();
 	if ( $sticky ) {
 		$sticky_mode  = isset( $_POST['abh_mode'] ) ? sanitize_key( wp_unslash( $_POST['abh_mode'] ) ) : 'tmdb';
 		if ( ! in_array( $sticky_mode, array( 'tmdb', 'manual' ), true ) ) {
@@ -965,8 +1091,9 @@ function abh_compose_writeup_page() {
 		if ( isset( $_POST['abh_published_at'] ) ) {
 			$sticky_when = sanitize_text_field( wp_unslash( $_POST['abh_published_at'] ) );
 		}
+		$sticky_facts = abh_compose_posted_film_facts();
 	} else {
-		$load_id = ( $draft_saved || $updated ) ? (int) $result['movie_id'] : ( isset( $_GET['movie'] ) ? absint( $_GET['movie'] ) : 0 );
+		$load_id = ( $draft_saved || $updated || $facts_saved ) ? (int) $result['movie_id'] : ( isset( $_GET['movie'] ) ? absint( $_GET['movie'] ) : 0 );
 		if ( $load_id ) {
 			$state = abh_compose_movie_form_state( $load_id );
 			if ( is_array( $state ) ) {
@@ -988,10 +1115,11 @@ function abh_compose_writeup_page() {
 				$sticky_angle     = isset( $state['angle'] ) ? $state['angle'] : '';
 				$sticky_prompt    = isset( $state['prompt'] ) ? $state['prompt'] : '';
 				$sticky_related   = isset( $state['related'] ) && is_array( $state['related'] ) ? $state['related'] : array();
+				$sticky_facts     = isset( $state['facts'] ) && is_array( $state['facts'] ) ? $state['facts'] : array();
 			}
 		}
 	}
-	$show_form    = ! is_array( $result ) || $draft_saved || $updated;
+	$show_form    = ! is_array( $result ) || $draft_saved || $updated || $facts_saved;
 	$movie_kind   = $sticky_movie > 0 ? abh_compose_movie_kind( $sticky_movie ) : 'new';
 	$publish_ts   = abh_timestamp_from_site_datetime( $sticky_when );
 	if ( $publish_ts > time() + 30 ) {
@@ -1096,9 +1224,15 @@ function abh_compose_writeup_page() {
 			<?php endif; ?>
 		<?php endif; ?>
 
+		<?php if ( $facts_saved && $sticky_movie ) : ?>
+			<div class="notice notice-success is-dismissible"><p>
+				Film facts saved for <strong><?php echo esc_html( get_the_title( $sticky_movie ) ); ?></strong>. The catalog page uses these corrections.
+			</p></div>
+		<?php endif; ?>
+
 		<?php if ( is_wp_error( $result ) ) : ?>
 			<div class="notice notice-error"><p><?php echo esc_html( $result->get_error_message() ); ?></p></div>
-		<?php elseif ( is_array( $result ) && ! $draft_saved && ! $updated ) : ?>
+		<?php elseif ( is_array( $result ) && ! $draft_saved && ! $updated && ! $facts_saved ) : ?>
 			<?php if ( ! empty( $result['local'] ) ) : ?>
 				<div class="notice notice-success"><p>
 					<?php if ( ! empty( $result['scheduled'] ) ) : ?>
@@ -1273,6 +1407,7 @@ function abh_compose_writeup_page() {
 				</div>
 
 				<div class="abh-compose-panel" data-panel="manual" id="abh-panel-manual" hidden>
+					<?php if ( $sticky_movie < 1 ) : ?>
 					<div class="abh-row">
 						<div class="abh-field">
 							<label for="abh_title">Title</label>
@@ -1291,6 +1426,7 @@ function abh_compose_writeup_page() {
 						<label for="abh_overview">Short synopsis <span style="font-weight:400;color:#646970">(optional)</span></label>
 						<textarea class="large-text" rows="3" name="abh_overview" id="abh_overview"><?php echo esc_textarea( $sticky_over ); ?></textarea>
 					</div>
+					<?php endif; ?>
 					<div class="abh-field">
 						<label>Poster <span style="font-weight:400;color:#646970">(optional)</span></label>
 						<input type="hidden" name="abh_poster_id" id="abh_poster_id" value="<?php echo esc_attr( $sticky_poster ); ?>" />
@@ -1300,6 +1436,34 @@ function abh_compose_writeup_page() {
 					</div>
 				</div>
 			</div>
+
+			<?php if ( $sticky_movie > 0 ) : ?>
+			<div class="abh-compose-card">
+				<details class="abh-film-facts-wrap">
+					<summary>Film facts</summary>
+					<p class="description">Imported from TMDB. Corrections show on the catalog page. A later TMDB refresh keeps the fields you change.</p>
+					<input type="hidden" name="abh_film_facts" value="1" />
+					<div class="abh-film-facts">
+						<?php foreach ( abh_compose_film_fact_fields() as $fact_key => $fact_field ) : ?>
+							<?php
+							$fact_value = isset( $sticky_facts[ $fact_key ] ) ? (string) $sticky_facts[ $fact_key ] : '';
+							$fact_wide  = ! empty( $fact_field['wide'] );
+							$fact_id    = 'abh_fact_' . $fact_key;
+							?>
+							<div class="abh-field<?php echo $fact_wide ? ' abh-span' : ''; ?>">
+								<label for="<?php echo esc_attr( $fact_id ); ?>"><?php echo esc_html( $fact_field['label'] ); ?></label>
+								<?php if ( $fact_key === 'cf_overview' || $fact_key === 'cf_cast' ) : ?>
+									<textarea name="abh_fact[<?php echo esc_attr( $fact_key ); ?>]" id="<?php echo esc_attr( $fact_id ); ?>" rows="<?php echo $fact_key === 'cf_overview' ? '4' : '3'; ?>"><?php echo esc_textarea( $fact_value ); ?></textarea>
+								<?php else : ?>
+									<input type="text" name="abh_fact[<?php echo esc_attr( $fact_key ); ?>]" id="<?php echo esc_attr( $fact_id ); ?>" value="<?php echo esc_attr( $fact_value ); ?>" />
+								<?php endif; ?>
+							</div>
+						<?php endforeach; ?>
+					</div>
+					<p><button type="submit" name="abh_compose_facts" value="1" class="button">Save film facts</button></p>
+				</details>
+			</div>
+			<?php endif; ?>
 
 			<div class="abh-compose-card">
 				<?php if ( $claude_ready ) : ?>
