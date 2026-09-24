@@ -554,6 +554,8 @@ add_action(
 .abh-compose-wrap .abh-field label { display: block; font-weight: 600; margin: 0 0 .35rem; }
 .abh-compose-wrap .abh-writeup-head { display: flex; align-items: center; justify-content: space-between; gap: .75rem; margin: 0 0 .35rem; }
 .abh-compose-wrap .abh-writeup-head label { margin: 0; }
+.abh-compose-wrap .abh-writeup-label { display: inline-flex; align-items: baseline; gap: .5rem; }
+.abh-compose-wrap .abh-writeup-label .description { margin: 0; font-weight: 400; }
 .abh-compose-wrap .abh-field .description { margin: .35rem 0 0; color: #646970; }
 .abh-compose-wrap textarea.abh-writeup { width: 100%; min-height: 14rem; font-size: 14px; line-height: 1.5; }
 .abh-compose-wrap .abh-row { display: grid; grid-template-columns: 1fr 8rem; gap: 1rem; }
@@ -1567,7 +1569,10 @@ function abh_compose_writeup_page() {
 				<?php endif; ?>
 				<div class="abh-field">
 					<div class="abh-writeup-head">
-						<label for="abh_writeup">Writeup</label>
+						<span class="abh-writeup-label">
+							<label for="abh_writeup">Writeup</label>
+							<span id="abh_writeup_words" class="description"></span>
+						</span>
 						<button type="button" class="button" id="abh_claude_draft" <?php disabled( ! $claude_ready ); ?>>Draft with Claude</button>
 					</div>
 					<textarea class="abh-writeup" name="abh_writeup" id="abh_writeup"><?php echo esc_textarea( $sticky_write ); ?></textarea>
@@ -1628,7 +1633,10 @@ function abh_compose_writeup_page() {
 				<?php endif; ?>
 				<div class="abh-field">
 					<div class="abh-writeup-head">
-						<label for="abh_physical_notes">Viewing Options</label>
+						<span class="abh-writeup-label">
+							<label for="abh_physical_notes">Viewing Options</label>
+							<span id="abh_physical_words" class="description"></span>
+						</span>
 						<?php if ( $claude_ready ) : ?>
 							<button type="button" class="button" id="abh_claude_physical_only">Draft with Claude</button>
 						<?php endif; ?>
@@ -1702,6 +1710,25 @@ function abh_compose_writeup_page() {
 	(function () {
 		var form = document.getElementById("abh-compose-form");
 		if (!form) return;
+
+		function wordCount(value) {
+			var text = String(value || "").trim();
+			if (!text) return 0;
+			return text.split(/\s+/).length;
+		}
+		function bindWordCount(inputId, outputId) {
+			var input = document.getElementById(inputId);
+			var output = document.getElementById(outputId);
+			if (!input || !output) return;
+			function paint() {
+				var n = wordCount(input.value);
+				output.textContent = n === 1 ? "1 word" : n + " words";
+			}
+			input.addEventListener("input", paint);
+			paint();
+		}
+		bindWordCount("abh_writeup", "abh_writeup_words");
+		bindWordCount("abh_physical_notes", "abh_physical_words");
 
 		var modes = form.querySelectorAll(".abh-compose-modes label");
 		var panelTmdb = document.getElementById("abh-panel-tmdb");
@@ -2292,6 +2319,7 @@ function abh_compose_writeup_page() {
 							return;
 						}
 						writeupEl.value = (json.data && json.data.writeup) ? json.data.writeup : "";
+						writeupEl.dispatchEvent(new Event("input", { bubbles: true }));
 						var n = json.data && json.data.examples ? json.data.examples : 0;
 						setDraftStatus(n
 							? "The writeup is in the box, modeled on " + n + " published writeup" + (n === 1 ? "" : "s") + ". Viewing options were left as they are. Edit before you publish."
@@ -2362,6 +2390,7 @@ function abh_compose_writeup_page() {
 						}
 						if (notesEl) {
 							notesEl.value = (json.data && json.data.notes) ? json.data.notes : "";
+							notesEl.dispatchEvent(new Event("input", { bubbles: true }));
 							if (typeof syncFbFooter === "function") syncFbFooter();
 						}
 						setPhysicalStatus("The physical media paragraph is in Viewing Options. The writeup was left as it is.");
