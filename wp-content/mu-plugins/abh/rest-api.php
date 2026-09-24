@@ -71,7 +71,7 @@ function abh_rest_movie_payload( $post_id ) {
 	}
 	$editorial = '';
 	if ( function_exists( 'abh_movie_editorial' ) ) {
-		$editorial = abh_movie_editorial( $post_id );
+		$editorial = abh_movie_editorial( $post_id, true );
 	} else {
 		$editorial = get_post_meta( $post_id, 'abh_editorial', true );
 		$editorial = is_string( $editorial ) ? trim( $editorial ) : '';

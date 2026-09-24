@@ -313,6 +313,12 @@ function abh_apply_physical_notes( $movie_id, $text, $source = "staff" ) {
 			"added" => 0,
 		);
 	}
+	if ( function_exists( "abh_writeup_is_unpublished" ) && abh_writeup_is_unpublished( $movie_id ) ) {
+		return array(
+			"notes" => true,
+			"added" => 0,
+		);
+	}
 	$source = sanitize_key( (string) $source );
 	if ( $source === "" ) {
 		$source = "staff";
