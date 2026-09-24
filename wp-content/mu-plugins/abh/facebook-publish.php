@@ -704,6 +704,13 @@ function abh_writeup_go_live( $movie_id ) {
 	}
 	delete_post_meta( $movie_id, 'abh_writeup_hold_until' );
 
+	if ( function_exists( 'abh_apply_physical_notes' ) ) {
+		$notes = get_post_meta( $movie_id, 'abh_fb_physical_notes', true );
+		if ( is_string( $notes ) && trim( $notes ) !== '' ) {
+			abh_apply_physical_notes( $movie_id, $notes, 'staff' );
+		}
+	}
+
 	$fb_time = get_post_meta( $movie_id, 'abh_fb_post_time', true );
 	$ts      = ( is_string( $fb_time ) && $fb_time !== '' ) ? strtotime( $fb_time ) : time();
 	if ( ! $ts ) {

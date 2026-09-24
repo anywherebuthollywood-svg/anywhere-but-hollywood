@@ -202,6 +202,7 @@ function abh_publish_movie_writeup( $movie_id, $args ) {
 			'angle'                     => null,
 			'related_ids'               => null,
 			'physical_prompt'           => null,
+			'keep_live'                 => false,
 		)
 	);
 
@@ -224,7 +225,9 @@ function abh_publish_movie_writeup( $movie_id, $args ) {
 
 	update_post_meta( $movie_id, 'abh_editorial', $writeup );
 	update_post_meta( $movie_id, 'abh_editorial_manual', '1' );
-	update_post_meta( $movie_id, 'abh_fb_post_time', $fb_time );
+	if ( empty( $args['keep_live'] ) ) {
+		update_post_meta( $movie_id, 'abh_fb_post_time', $fb_time );
+	}
 
 	$ids = array();
 	foreach ( (array) $args['image_ids'] as $id ) {
@@ -258,6 +261,15 @@ function abh_publish_movie_writeup( $movie_id, $args ) {
 
 	if ( $args['physical_prompt'] !== null && function_exists( 'abh_claude_save_physical_prompt' ) ) {
 		abh_claude_save_physical_prompt( $movie_id, (string) $args['physical_prompt'] );
+	}
+
+	// An already-live writeup stays on the homepage. Save draft and a future time are the ways off it.
+	if ( ! empty( $args['keep_live'] ) ) {
+		clean_post_cache( $movie_id );
+		if ( function_exists( 'abh_schedule_listing_cache_purge' ) ) {
+			abh_schedule_listing_cache_purge( $movie_id );
+		}
+		return true;
 	}
 
 	if ( $as_draft ) {
@@ -365,6 +377,106 @@ add_action(
 		wp_safe_redirect( admin_url( 'edit.php?post_type=movie&page=abh-compose-writeup' ) );
 		exit;
 	}
+);
+
+/**
+ * Classic movie editor, for the poster, credits, and web address.
+ *
+ * @param int $movie_id Movie post ID.
+ * @return string
+ */
+function abh_movie_page_editor_url( $movie_id ) {
+	return admin_url( 'post.php?post=' . (int) $movie_id . '&action=edit&abh_page=1' );
+}
+
+add_filter(
+	'get_edit_post_link',
+	function ( $link, $post_id ) {
+		$post = get_post( $post_id );
+		if ( ! $post || $post->post_type !== 'movie' ) {
+			return $link;
+		}
+		if ( ! function_exists( 'abh_user_can_compose_writeup' ) || ! abh_user_can_compose_writeup() ) {
+			return $link;
+		}
+		return abh_compose_writeup_url( $post->ID );
+	},
+	10,
+	2
+);
+
+add_action(
+	'load-post.php',
+	function () {
+		if ( isset( $_SERVER['REQUEST_METHOD'] ) && $_SERVER['REQUEST_METHOD'] !== 'GET' ) {
+			return;
+		}
+		if ( ! empty( $_GET['abh_page'] ) ) {
+			return;
+		}
+		$post_id = isset( $_GET['post'] ) ? absint( $_GET['post'] ) : 0;
+		$post    = $post_id ? get_post( $post_id ) : null;
+		if ( ! $post || $post->post_type !== 'movie' ) {
+			return;
+		}
+		if ( ! function_exists( 'abh_user_can_compose_writeup' ) || ! abh_user_can_compose_writeup() ) {
+			return;
+		}
+		wp_safe_redirect( abh_compose_writeup_url( $post_id ) );
+		exit;
+	}
+);
+
+add_action(
+	'edit_form_top',
+	function ( $post ) {
+		if ( ! $post || $post->post_type !== 'movie' || empty( $_GET['abh_page'] ) ) {
+			return;
+		}
+		echo '<input type="hidden" name="abh_page" value="1" />';
+	}
+);
+
+add_filter(
+	'redirect_post_location',
+	function ( $location, $post_id ) {
+		$post = get_post( $post_id );
+		if ( ! $post || $post->post_type !== 'movie' || empty( $_POST['abh_page'] ) ) {
+			return $location;
+		}
+		$message = 1;
+		if ( preg_match( '/(?:\?|&)message=(\d+)/', (string) $location, $match ) ) {
+			$message = (int) $match[1];
+		}
+		return add_query_arg(
+			array(
+				'post'     => (int) $post_id,
+				'action'   => 'edit',
+				'abh_page' => '1',
+				'message'  => $message,
+			),
+			admin_url( 'post.php' )
+		);
+	},
+	20,
+	2
+);
+
+add_filter(
+	'post_row_actions',
+	function ( $actions, $post ) {
+		if ( ! $post instanceof WP_Post || $post->post_type !== 'movie' ) {
+			return $actions;
+		}
+		if ( ! function_exists( 'abh_user_can_compose_writeup' ) || ! abh_user_can_compose_writeup() ) {
+			return $actions;
+		}
+		unset( $actions['abh_edit_writeup'] );
+		$actions['abh_movie_page'] = '<a href="' . esc_url( abh_movie_page_editor_url( $post->ID ) ) . '">Movie page</a>';
+		return $actions;
+	},
+	10,
+	2
 );
 
 function abh_compose_is_admin_screen( $hook = '' ) {
@@ -587,6 +699,24 @@ function abh_compose_writeup_handle_post() {
 		}
 	}
 
+	$was_live   = false;
+	$keep_live  = false;
+	$publish_ts = $when !== '' ? abh_timestamp_from_site_datetime( $when ) : time();
+	if ( $movie_id > 0 && function_exists( 'abh_movie_has_writeup' ) && abh_movie_has_writeup( $movie_id ) ) {
+		$was_draft = function_exists( 'abh_writeup_is_draft' ) && abh_writeup_is_draft( $movie_id );
+		$was_held  = function_exists( 'abh_writeup_is_held' ) && abh_writeup_is_held( $movie_id );
+		$was_live  = ! $was_draft && ! $was_held;
+	}
+	if ( $was_live && empty( $_POST['abh_compose_draft'] ) && $publish_ts <= time() ) {
+		$fb_time     = (string) get_post_meta( $movie_id, 'abh_fb_post_time', true );
+		$existing_ts = $fb_time !== '' ? strtotime( $fb_time ) : 0;
+		if ( ! $existing_ts ) {
+			$existing_ts = (int) get_post_time( 'U', true, $movie_id );
+		}
+		// Minute picker round-trip. Leave the homepage time alone unless they changed it.
+		$keep_live = $existing_ts > 0 && abs( $publish_ts - $existing_ts ) < 90;
+	}
+
 	$published = abh_publish_movie_writeup(
 		$movie_id,
 		array(
@@ -601,6 +731,7 @@ function abh_compose_writeup_handle_post() {
 			'angle'                     => isset( $_POST['abh_claude_angle'] ) ? wp_unslash( $_POST['abh_claude_angle'] ) : null,
 			'related_ids'               => isset( $_POST['abh_claude_related_ids'] ) ? wp_unslash( $_POST['abh_claude_related_ids'] ) : null,
 			'physical_prompt'           => isset( $_POST['abh_claude_physical_prompt'] ) ? wp_unslash( $_POST['abh_claude_physical_prompt'] ) : null,
+			'keep_live'                 => $keep_live,
 		)
 	);
 	if ( is_wp_error( $published ) ) {
@@ -612,6 +743,7 @@ function abh_compose_writeup_handle_post() {
 			'movie_id' => $movie_id,
 			'title'    => get_the_title( $movie_id ),
 			'draft'    => true,
+			'was_live' => $was_live,
 			'local'    => false,
 			'fb'       => null,
 		);
@@ -629,6 +761,7 @@ function abh_compose_writeup_handle_post() {
 		'scheduled'    => $held,
 		'fb_when_live' => $held && $want_fb,
 		'scheduled_at' => $held ? (int) get_post_meta( $movie_id, 'abh_writeup_hold_until', true ) : 0,
+		'updated'      => $keep_live,
 	);
 
 	if ( $want_fb && ! $held && function_exists( 'abh_fb_push_movie_writeup' ) ) {
@@ -642,7 +775,49 @@ function abh_compose_writeup_handle_post() {
 }
 
 /**
- * Form values for a saved draft, so Compose can reopen it.
+ * Compose URL for a new writeup, or for an existing movie.
+ *
+ * @param int $movie_id Movie post ID. 0 opens a blank form.
+ * @return string
+ */
+function abh_compose_writeup_url( $movie_id = 0 ) {
+	$args = array(
+		'post_type' => 'movie',
+		'page'      => 'abh-compose-writeup',
+	);
+	$movie_id = (int) $movie_id;
+	if ( $movie_id > 0 ) {
+		$args['movie'] = $movie_id;
+	}
+	return add_query_arg( $args, admin_url( 'edit.php' ) );
+}
+
+/**
+ * How Compose should treat an existing movie.
+ *
+ * @param int $movie_id Movie post ID.
+ * @return string new|draft|held|live|catalog
+ */
+function abh_compose_movie_kind( $movie_id ) {
+	$movie_id = (int) $movie_id;
+	$post     = get_post( $movie_id );
+	if ( ! $post || $post->post_type !== 'movie' ) {
+		return 'new';
+	}
+	if ( function_exists( 'abh_writeup_is_draft' ) && abh_writeup_is_draft( $movie_id ) ) {
+		return 'draft';
+	}
+	if ( function_exists( 'abh_writeup_is_held' ) && abh_writeup_is_held( $movie_id ) ) {
+		return 'held';
+	}
+	if ( function_exists( 'abh_movie_has_writeup' ) && abh_movie_has_writeup( $movie_id ) ) {
+		return 'live';
+	}
+	return 'catalog';
+}
+
+/**
+ * Form values for an existing movie, so Compose can edit it.
  *
  * @param int $movie_id Movie post ID.
  * @return array|null
@@ -660,13 +835,53 @@ function abh_compose_movie_form_state( $movie_id ) {
 	} elseif ( function_exists( 'abh_normalize_tmdb_id' ) ) {
 		$tmdb = abh_normalize_tmdb_id( get_post_meta( $movie_id, 'cf_tmdb_id', true ) );
 	}
-	$when = (string) get_post_meta( $movie_id, 'abh_writeup_draft_when', true );
+	$kind = abh_compose_movie_kind( $movie_id );
+	$when = '';
+	if ( $kind === 'draft' ) {
+		$when = (string) get_post_meta( $movie_id, 'abh_writeup_draft_when', true );
+		if ( $when === '' ) {
+			$when = (string) get_post_meta( $movie_id, 'abh_editor_go_live_draft', true );
+		}
+	} elseif ( $kind === 'held' ) {
+		$hold = function_exists( 'abh_writeup_hold_until' ) ? abh_writeup_hold_until( $movie_id ) : 0;
+		if ( $hold > 0 ) {
+			$when = wp_date( 'Y-m-d\TH:i', $hold );
+		}
+	} elseif ( $kind === 'live' ) {
+		$fb_time = (string) get_post_meta( $movie_id, 'abh_fb_post_time', true );
+		$ts      = $fb_time !== '' ? strtotime( $fb_time ) : 0;
+		if ( ! $ts ) {
+			$ts = (int) get_post_time( 'U', true, $movie_id );
+		}
+		if ( $ts > 0 ) {
+			$when = wp_date( 'Y-m-d\TH:i', $ts );
+		}
+	}
+	if ( $when !== '' && preg_match( '/^(\d{4}-\d{2}-\d{2})[ T](\d{2}:\d{2})/', $when, $when_match ) ) {
+		$when = $when_match[1] . 'T' . $when_match[2];
+	} elseif ( $when !== '' ) {
+		$when = '';
+	}
 	if ( $when === '' ) {
 		$when = current_time( 'Y-m-d\TH:i' );
+	}
+	$fb_live = false;
+	if ( $kind === 'draft' ) {
+		$fb_live = get_post_meta( $movie_id, 'abh_writeup_draft_fb', true ) === '1';
+	} elseif ( $kind === 'held' ) {
+		$fb_live = get_post_meta( $movie_id, 'abh_fb_push_when_live', true ) === '1';
 	}
 	$ids  = get_post_meta( $movie_id, 'abh_fb_image_ids', true );
 	$imgs = is_array( $ids ) ? implode( ',', array_filter( array_map( 'intval', $ids ) ) ) : '';
 	$cats = function_exists( 'abh_movie_core_category_slugs_for' ) ? abh_movie_core_category_slugs_for( $movie_id ) : array();
+	if ( ! $cats && function_exists( 'abh_movie_editor_category_guess_ids' ) ) {
+		foreach ( abh_movie_editor_category_guess_ids( $movie_id ) as $term_id ) {
+			$term = get_term( (int) $term_id );
+			if ( $term instanceof WP_Term ) {
+				$cats[] = $term->slug;
+			}
+		}
+	}
 	$footer = (string) get_post_meta( $movie_id, 'abh_fb_footer_viewing_options', true );
 	$title  = (string) get_post_meta( $movie_id, 'cf_movie_name', true );
 	if ( $title === '' ) {
@@ -684,7 +899,8 @@ function abh_compose_movie_form_state( $movie_id ) {
 		'overview'  => (string) get_post_meta( $movie_id, 'cf_overview', true ),
 		'imgs'      => $imgs,
 		'poster'    => (string) get_post_thumbnail_id( $movie_id ),
-		'fb_live'   => get_post_meta( $movie_id, 'abh_writeup_draft_fb', true ) === '1',
+		'fb_live'   => $fb_live,
+		'kind'      => $kind,
 		'fb_footer' => $footer !== '0',
 		'cats'      => $cats,
 		'when'      => $when,
@@ -704,6 +920,7 @@ function abh_compose_writeup_page() {
 		$result = abh_compose_writeup_handle_post();
 	}
 	$draft_saved = is_array( $result ) && ! empty( $result['draft'] ) && ! empty( $result['movie_id'] );
+	$updated     = is_array( $result ) && ! empty( $result['updated'] ) && ! empty( $result['movie_id'] );
 
 	$sticky        = is_wp_error( $result );
 	$sticky_mode   = 'tmdb';
@@ -749,8 +966,8 @@ function abh_compose_writeup_page() {
 			$sticky_when = sanitize_text_field( wp_unslash( $_POST['abh_published_at'] ) );
 		}
 	} else {
-		$load_id = $draft_saved ? (int) $result['movie_id'] : ( isset( $_GET['movie'] ) ? absint( $_GET['movie'] ) : 0 );
-		if ( $load_id && function_exists( 'abh_writeup_is_draft' ) && abh_writeup_is_draft( $load_id ) ) {
+		$load_id = ( $draft_saved || $updated ) ? (int) $result['movie_id'] : ( isset( $_GET['movie'] ) ? absint( $_GET['movie'] ) : 0 );
+		if ( $load_id ) {
 			$state = abh_compose_movie_form_state( $load_id );
 			if ( is_array( $state ) ) {
 				$sticky_mode      = $state['mode'];
@@ -774,7 +991,16 @@ function abh_compose_writeup_page() {
 			}
 		}
 	}
-	$show_form    = ! is_array( $result ) || $draft_saved;
+	$show_form    = ! is_array( $result ) || $draft_saved || $updated;
+	$movie_kind   = $sticky_movie > 0 ? abh_compose_movie_kind( $sticky_movie ) : 'new';
+	$publish_ts   = abh_timestamp_from_site_datetime( $sticky_when );
+	if ( $publish_ts > time() + 30 ) {
+		$publish_label = 'Schedule on site';
+	} elseif ( $movie_kind === 'live' ) {
+		$publish_label = 'Update';
+	} else {
+		$publish_label = 'Publish on site';
+	}
 	$compose_again = admin_url( 'edit.php?post_type=movie&page=abh-compose-writeup' );
 	$now_local    = $sticky_when;
 	$rest_search  = esc_url_raw( rest_url( 'abh/v1/search' ) );
@@ -799,8 +1025,18 @@ function abh_compose_writeup_page() {
 	}
 	?>
 	<div class="wrap abh-compose-wrap">
-		<h1>Compose writeup</h1>
-		<p>Search TMDB to create the movie page, add the writeup, photos, and viewing options on the site, then post to Facebook when you are ready. Save a draft to keep working without putting it on the site.</p>
+		<h1><?php echo $movie_kind === 'new' ? 'Compose writeup' : 'Edit writeup'; ?></h1>
+		<?php if ( $movie_kind === 'live' ) : ?>
+			<p>This writeup is on the site. Update keeps it there. Save draft takes it off the homepage. The movie page stays up.</p>
+		<?php elseif ( $movie_kind === 'held' ) : ?>
+			<p>This writeup is scheduled. It stays off the homepage until the publish time. Save draft keeps it a draft instead.</p>
+		<?php elseif ( $movie_kind === 'draft' ) : ?>
+			<p>This is a writeup draft. Visitors still see the catalog page. Publish puts the writeup on the site.</p>
+		<?php elseif ( $movie_kind === 'catalog' ) : ?>
+			<p>This is a catalog page. Publish turns it into a writeup. Save draft keeps the writeup off the site.</p>
+		<?php else : ?>
+			<p>Search TMDB to create the movie page, add the writeup, photos, and viewing options on the site, then post to Facebook when you are ready. Save a draft to keep working without putting it on the site.</p>
+		<?php endif; ?>
 		<?php
 		$draft_posts = get_posts(
 			array(
@@ -835,12 +1071,34 @@ function abh_compose_writeup_page() {
 		<?php endif; ?>
 
 		<?php if ( $draft_saved && $sticky_movie ) : ?>
-			<div class="notice notice-success is-dismissible"><p>Draft saved for <strong><?php echo esc_html( get_the_title( $sticky_movie ) ); ?></strong>. It is not on the site, and it has not been posted to Facebook.</p></div>
+			<div class="notice notice-success is-dismissible"><p>
+				<?php if ( ! empty( $result['was_live'] ) ) : ?>
+					Draft saved for <strong><?php echo esc_html( get_the_title( $sticky_movie ) ); ?></strong>. The writeup is off the homepage until you publish it. The movie page stays up.
+				<?php else : ?>
+					Draft saved for <strong><?php echo esc_html( get_the_title( $sticky_movie ) ); ?></strong>. It is not on the site, and it has not been posted to Facebook.
+				<?php endif; ?>
+			</p></div>
+		<?php endif; ?>
+
+		<?php if ( $updated && $sticky_movie ) : ?>
+			<div class="notice notice-success is-dismissible"><p>
+				Updated <strong><?php echo esc_html( get_the_title( $sticky_movie ) ); ?></strong>. It stays on the site.
+				<?php if ( ! empty( $result['url'] ) ) : ?>
+					<a href="<?php echo esc_url( $result['url'] ); ?>">View movie page</a>
+				<?php endif; ?>
+			</p></div>
+			<?php if ( ! empty( $result['fb'] ) && is_array( $result['fb'] ) ) : ?>
+				<?php if ( empty( $result['fb']['ok'] ) ) : ?>
+					<div class="notice notice-error"><p>Facebook: <?php echo esc_html( (string) $result['fb']['error'] ); ?></p></div>
+				<?php else : ?>
+					<div class="notice notice-success"><p>Posted to Facebook.</p></div>
+				<?php endif; ?>
+			<?php endif; ?>
 		<?php endif; ?>
 
 		<?php if ( is_wp_error( $result ) ) : ?>
 			<div class="notice notice-error"><p><?php echo esc_html( $result->get_error_message() ); ?></p></div>
-		<?php elseif ( is_array( $result ) && ! $draft_saved ) : ?>
+		<?php elseif ( is_array( $result ) && ! $draft_saved && ! $updated ) : ?>
 			<?php if ( ! empty( $result['local'] ) ) : ?>
 				<div class="notice notice-success"><p>
 					<?php if ( ! empty( $result['scheduled'] ) ) : ?>
@@ -857,11 +1115,11 @@ function abh_compose_writeup_page() {
 					<?php endif; ?>
 					<a href="<?php echo esc_url( $result['url'] ); ?>">View movie page</a>
 					<?php
-					$edit_url = $posted_id ? get_edit_post_link( $posted_id, 'raw' ) : '';
-					if ( is_string( $edit_url ) && $edit_url !== '' ) :
+					$edit_url = $posted_id ? abh_movie_page_editor_url( $posted_id ) : '';
+					if ( $edit_url !== '' ) :
 						?>
 						·
-						<a href="<?php echo esc_url( $edit_url ); ?>">Edit movie</a>
+						<a href="<?php echo esc_url( $edit_url ); ?>">Movie page</a>
 					<?php endif; ?>
 					<?php if ( empty( $result['scheduled'] ) ) : ?>
 						·
@@ -1158,7 +1416,7 @@ function abh_compose_writeup_page() {
 				<?php endif; ?>
 				<div class="abh-actions">
 					<button type="submit" name="abh_compose_draft" value="1" class="button button-large">Save draft</button>
-					<button type="submit" name="abh_compose_submit" value="1" class="button button-primary button-large abh-publish">Publish on site</button>
+					<button type="submit" name="abh_compose_submit" value="1" class="button button-primary button-large abh-publish"><?php echo esc_html( $publish_label ); ?></button>
 				</div>
 			</div>
 		</form>
@@ -1204,6 +1462,7 @@ function abh_compose_writeup_page() {
 		var fbWhenLabel = document.getElementById("abh_push_fb_when_live_label");
 		var fbWhenHelp = document.getElementById("abh_push_fb_when_live_help");
 		var publishBtn = form.querySelector(".abh-publish");
+		var movieKind = <?php echo wp_json_encode( $movie_kind ); ?>;
 		var siteOffsetMin = <?php echo (int) round( (float) get_option( 'gmt_offset', 0 ) * 60 ); ?>;
 		function pad2(n) {
 			return (n < 10 ? "0" : "") + n;
@@ -1222,7 +1481,9 @@ function abh_compose_writeup_page() {
 					? "Optional, off by default. Facebook goes out at the same time the writeup appears on the homepage."
 					: "Optional, off by default. Leave unchecked to publish on the site only; you can post to Facebook afterward.";
 			}
-			if (publishBtn) publishBtn.textContent = future ? "Schedule on site" : "Publish on site";
+			if (publishBtn) {
+				publishBtn.textContent = future ? "Schedule on site" : (movieKind === "live" ? "Update" : "Publish on site");
+			}
 		}
 		if (whenInput) {
 			whenInput.addEventListener("change", syncScheduleUi);
@@ -1291,9 +1552,12 @@ function abh_compose_writeup_page() {
 			if (!publishing) return;
 			if (notesHaveText()) return;
 			var scheduling = publishBtn && publishBtn.textContent.indexOf("Schedule") === 0;
+			var updating = publishBtn && publishBtn.textContent === "Update";
 			var ask = scheduling
 				? "Schedule this writeup without a Viewing Options paragraph?"
-				: "Publish this writeup without a Viewing Options paragraph?";
+				: (updating
+					? "Update this writeup without a Viewing Options paragraph?"
+					: "Publish this writeup without a Viewing Options paragraph?");
 			if (!window.confirm(ask)) e.preventDefault();
 		});
 		if (notesEl) {

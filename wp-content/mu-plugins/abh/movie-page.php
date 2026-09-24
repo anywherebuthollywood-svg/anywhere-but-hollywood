@@ -218,7 +218,7 @@ add_action(
 		}
 		$title = abh_movie_cf( "movie_name" );
 		$year  = abh_movie_cf( "release_year" );
-		$desc = abh_movie_editorial();
+		$desc = abh_movie_editorial( 0, true );
 		if ( $desc === "" ) {
 			$desc = abh_movie_cf( "tagline" );
 		}

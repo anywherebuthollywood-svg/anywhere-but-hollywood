@@ -190,7 +190,7 @@ add_filter(
 		if ( trim( (string) $post->post_excerpt ) !== '' ) {
 			return $excerpt;
 		}
-		$editorial = function_exists( 'abh_movie_editorial' ) ? abh_movie_editorial( $post->ID ) : '';
+		$editorial = function_exists( 'abh_movie_editorial' ) ? abh_movie_editorial( $post->ID, true ) : '';
 		if ( $editorial === '' ) {
 			return $excerpt;
 		}
