@@ -458,6 +458,63 @@ function abh_set_movie_core_categories( $post_id, $slugs ) {
 	return $want;
 }
 
+/**
+ * Term IDs to pre-check on the movie editor when no core category is saved yet.
+ *
+ * @param int $post_id Movie post ID.
+ * @return int[]
+ */
+function abh_movie_editor_category_guess_ids( $post_id ) {
+	$post_id = (int) $post_id;
+	if ( $post_id < 1 || abh_movie_core_category_slugs_for( $post_id ) ) {
+		return array();
+	}
+	$tmdb = (string) get_post_field( 'post_name', $post_id );
+	if ( function_exists( 'abh_normalize_tmdb_id' ) ) {
+		$tmdb = abh_normalize_tmdb_id( $tmdb );
+	} else {
+		$tmdb = preg_replace( '/[^0-9]/', '', $tmdb );
+	}
+	if ( $tmdb === '' || $tmdb === '0' || ! function_exists( 'abh_tmdb_movie_payload' ) ) {
+		return array();
+	}
+	$details = abh_tmdb_movie_payload( $tmdb );
+	if ( ! is_array( $details ) ) {
+		return array();
+	}
+	$ids  = array();
+	$core = abh_movie_core_category_slugs();
+	foreach ( abh_tmdb_guess_category_slugs( $details ) as $slug ) {
+		if ( ! in_array( $slug, $core, true ) ) {
+			continue;
+		}
+		$term = get_term_by( 'slug', $slug, abh_movie_category_taxonomy() );
+		if ( $term instanceof WP_Term ) {
+			$ids[] = (int) $term->term_id;
+		}
+	}
+	return array_values( array_unique( $ids ) );
+}
+
+add_action(
+	'admin_footer-post.php',
+	function () {
+		$screen = function_exists( 'get_current_screen' ) ? get_current_screen() : null;
+		if ( ! $screen || $screen->base !== 'post' || $screen->post_type !== 'movie' ) {
+			return;
+		}
+		$post = get_post();
+		if ( ! $post ) {
+			return;
+		}
+		$ids = abh_movie_editor_category_guess_ids( $post->ID );
+		if ( ! $ids ) {
+			return;
+		}
+		echo '<script>jQuery(function(){var ids=' . wp_json_encode( array_values( $ids ) ) . ';var box=document.getElementById("movie_categorydiv");if(!box)return;ids.forEach(function(id){box.querySelectorAll("input[type=checkbox][value=\'"+id+"\']").forEach(function(input){input.checked=true;});});var inside=box.querySelector(".inside");if(!inside||inside.querySelector(".abh-cat-suggest"))return;var note=document.createElement("p");note.className="description abh-cat-suggest";note.textContent="Suggested from TMDB. Update the movie to save them.";inside.insertBefore(note,inside.firstChild);});</script>';
+	}
+);
+
 add_action(
 	'wp_head',
 	function () {

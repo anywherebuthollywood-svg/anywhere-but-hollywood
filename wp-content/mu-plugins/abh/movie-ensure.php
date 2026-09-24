@@ -604,13 +604,23 @@ function abh_apply_tmdb_to_movie_post( $post_id, $tmdb_id, $replace_poster = tru
 		return new WP_Error( 'tmdb', 'Could not load TMDB movie ' . $tmdb_id );
 	}
 	$meta   = abh_movie_meta_from_tmdb( $details );
+	$locks  = get_post_meta( $post_id, 'abh_film_fact_locks', true );
+	$locks  = is_array( $locks ) ? $locks : array();
 	$name   = $meta['cf_movie_name'] !== '' ? $meta['cf_movie_name'] : $post->post_title;
+	if ( in_array( 'cf_movie_name', $locks, true ) ) {
+		$kept = (string) get_post_meta( $post_id, 'cf_movie_name', true );
+		if ( $kept !== '' ) {
+			$name = $kept;
+		}
+	}
 	$poster = $meta['cf_poster_url'];
 	$update = array(
-		'ID'         => $post_id,
-		'post_title' => $name,
-		'post_name'  => $tmdb_id,
+		'ID'        => $post_id,
+		'post_name' => $tmdb_id,
 	);
+	if ( ! in_array( 'cf_movie_name', $locks, true ) ) {
+		$update['post_title'] = $name;
+	}
 	$content = (string) $post->post_content;
 	if ( $poster !== '' && ( $content === '' || strpos( $content, 'poster-hero' ) !== false ) ) {
 		$update['post_content'] = abh_movie_poster_hero_html( $name, $poster );
@@ -620,6 +630,9 @@ function abh_apply_tmdb_to_movie_post( $post_id, $tmdb_id, $replace_poster = tru
 		return $saved;
 	}
 	foreach ( $meta as $key => $value ) {
+		if ( in_array( $key, $locks, true ) ) {
+			continue;
+		}
 		update_post_meta( $post_id, $key, $value );
 	}
 	if ( $replace_poster ) {

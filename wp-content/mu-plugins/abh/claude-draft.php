@@ -559,16 +559,26 @@ function abh_claude_save_physical_prompt( $movie_id, $prompt ) {
  */
 function abh_claude_draft_messages( $facts, $examples, $angle, $related, $physical = true ) {
 	$system = 'You write first-draft homepage writeups for Anywhere But Hollywood, a site about cult, independent, and international film.'
-		. ' Match the voice and shape of the example writeups. They are short essays: a concrete hook, then context, then why the film matters.'
+		. ' Match the shape of the example writeups: an intriguing hook, then context, then why the film matters. When style and a fact compete, keep the fact.'
 		. ' The title appears in CAPITALS with the year in parentheses once, inside the prose, not as a heading.'
 		. "\n\nRules:\n"
 		. "- Plain text only. Separate paragraphs with a blank line.\n"
-		. "- Write about 200 to 250 words.\n"
-		. "- In the WRITEUP, use only the film facts and, when they are attached, the related site writeups. If a detail is missing, leave it out. Do not invent plot points, cast, production history, quotes, awards, or box office.\n"
+		. "- Keep the writeup under 200 words. The viewing-options note does not count toward that.\n"
+		. "- When you shorten the writeup, cut descriptive terms, adjectives, and poetic phrasing first. Keep names, dates, places, and events.\n"
+		. "- Each paragraph is 1 to 3 sentences.\n"
+		. "- Do not put the film's title or year in the first paragraph. Facebook shows that paragraph before See more, and the name should stay hidden until the reader opens the post. Place TITLE (YEAR) in the second paragraph or later.\n"
+		. "- Spell that title exactly as given in the film facts, once. Do not restart it, correct a spelling in the sentence, or write \"or rather\".\n"
+		. "- Craft an intriguing hook in the first paragraph without naming the film. For the hook, use a fact from the film facts or the staff angle. Do not invent one, and do not open by pointing at another post.\n"
+		. "- In the writeup, do not use the words quiet, quietly, built, or builds.\n"
+		. "- Do not use em dashes. Use periods or commas.\n"
+		. "- In the WRITEUP, use the film facts. If a detail is missing, leave it out. Do not invent plot points, cast, production history, quotes, awards, or box office.\n"
 		. "- If a staff angle is provided, shape the essay around it.\n"
-		. "- If the angle connects this film to another, use only an attached related writeup for that other film. If none is attached, you may use the staff's wording for the connection and must not add details about the other film.\n"
+		. "- Do not mention a previous post, a film this site has already written about, or that the reader has seen another piece here. The essay stands on this film.\n"
+		. "- Name another film only when the staff angle asks for that comparison. Then use the angle's words only, and do not add plot, cast, or production details about the other film.\n"
+		. "- Related writeups and the examples are private context for voice. Do not quote them or name them unless the staff angle asks for that film.\n"
 		. "- Do not copy sentences from the examples or the related writeups.\n"
 		. "- The WRITEUP must not mention physical media, disc labels, editions, or the first Facebook comment.\n"
+		. "- Do not mention this website, Anywhere But Hollywood, or that the essay is for the site.\n"
 		. ( $physical
 			? "- After the writeup, output a line that is exactly VIEWING OPTIONS, then the physical-media note.\n"
 				. '- ' . abh_claude_physical_paragraph_rules() . "\n"
@@ -603,7 +613,7 @@ function abh_claude_draft_messages( $facts, $examples, $angle, $related, $physic
 	if ( $blocks ) {
 		$user .= "Staff writeups to imitate:\n\n" . implode( "\n\n", $blocks ) . "\n\n";
 	} else {
-		$user .= "No Facebook writeups were available as examples. Write a cult-film essay of about 200 to 250 words in a specific, conversational voice.\n\n";
+		$user .= "No Facebook writeups were available as examples. Write a cult-film essay under 200 words. Keep each paragraph to 1 to 3 sentences, and do not name the film until the second paragraph or later. If it runs long, cut adjectives and poetic phrasing before you cut a name, date, place, or event.\n\n";
 	}
 	$angle = trim( (string) $angle );
 	if ( $angle !== '' ) {
@@ -697,7 +707,7 @@ function abh_claude_split_draft_response( $text ) {
 		$notes = abh_fb_normalize_comment_notes( $notes );
 	}
 	return array(
-		'writeup' => sanitize_textarea_field( $text ),
+		'writeup' => sanitize_textarea_field( abh_claude_strip_emdashes( $text ) ),
 		'notes'   => sanitize_textarea_field( abh_claude_strip_emdashes( $notes ) ),
 	);
 }
@@ -882,17 +892,36 @@ function abh_claude_physical_note_from_response( $text ) {
 }
 
 /**
- * Replace em dashes in a physical-media note.
+ * Replace em dashes, and spaced double hyphens, with commas.
  *
  * @param string $text
  * @return string
  */
 function abh_claude_strip_emdashes( $text ) {
-	$text = str_replace( array( ' — ', '—', ' -- ' ), ', ', (string) $text );
+	$text = str_replace( array( ' — ', '—', ' – ', '–', ' -- ' ), ', ', (string) $text );
 	$text = preg_replace( '/\s+,/', ',', $text );
 	$text = preg_replace( '/,\s*,+/', ', ', $text );
+	$text = abh_claude_strip_title_restarts( $text );
 	$text = preg_replace( '/[ \t]{2,}/', ' ', (string) $text );
 	return trim( (string) $text );
+}
+
+/**
+ * Drop an all-caps false start left in front of the real title.
+ *
+ * A self-correction such as "MUNCHARIN, rather, THE REAL TITLE" survives
+ * the em-dash cleanup as ordinary prose. Keep the title that follows.
+ *
+ * @param string $text
+ * @return string
+ */
+function abh_claude_strip_title_restarts( $text ) {
+	$cleaned = preg_replace(
+		'/(?<![\p{L}\p{N}])[\p{Lu}][\p{Lu}0-9\'’ .,&:\/-]{2,}?(?:\s*\(\d{4}\))?,\s+(?i:or\s+)?(?i:rather),\s+(?=[\p{Lu}])/u',
+		'',
+		(string) $text
+	);
+	return is_string( $cleaned ) ? $cleaned : (string) $text;
 }
 
 /**

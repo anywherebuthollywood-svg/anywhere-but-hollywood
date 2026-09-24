@@ -981,6 +981,12 @@ function abh_disc_user_over_limit( $user_id ) {
 						"after" => "24 hours ago",
 					),
 				),
+				"meta_query"     => array(
+					array(
+						"key"   => "abh_disc_source",
+						"value" => "member",
+					),
+				),
 				"fields"         => "ids",
 				"no_found_rows"  => true,
 			)
@@ -1136,7 +1142,7 @@ add_action(
 			if ( ! empty( $_POST["abh_disc_website"] ) ) {
 				abh_disc_redirect( $movie_id, array( "abh_disc" => "added" ) );
 			}
-			if ( abh_disc_user_over_limit( get_current_user_id() ) ) {
+			if ( ! current_user_can( "manage_options" ) && abh_disc_user_over_limit( get_current_user_id() ) ) {
 				abh_disc_redirect( $movie_id, array( "abh_disc" => "error", "abh_disc_msg" => "You can add up to 8 editions per day." ) );
 			}
 			$fields = abh_disc_sanitize_fields( $_POST );
@@ -1517,11 +1523,25 @@ function abh_disc_markup( $movie_id = 0 ) {
 	$discs  = abh_disc_query( $movie_id );
 	$code   = ! empty( $_GET["abh_disc"] ) ? sanitize_key( wp_unslash( $_GET["abh_disc"] ) ) : "";
 	$open   = ( ( $code === "error" && abh_disc_request_id() < 1 ) || $code === "label_hidden" ) ? " open" : "";
+	$unpublished = function_exists( "abh_writeup_is_unpublished" ) && abh_writeup_is_unpublished( $movie_id ) && ( ! function_exists( "abh_movie_previewing" ) || ! abh_movie_previewing( $movie_id ) );
+	if ( $unpublished ) {
+		$discs = array_values(
+			array_filter(
+				$discs,
+				function ( $disc ) {
+					return abh_disc_meta( $disc->ID, "abh_disc_source" ) !== "staff";
+				}
+			)
+		);
+	}
 	$html   = '<section class="abh-discs" id="abh-discs" aria-label="Physical Media">';
 	$html  .= '<p class="abh-discs-title">Physical Media</p>';
 	$html  .= abh_disc_notice_html();
 	$notes  = get_post_meta( $movie_id, "abh_fb_physical_notes", true );
 	$notes  = is_string( $notes ) ? trim( $notes ) : "";
+	if ( $unpublished ) {
+		$notes = "";
+	}
 	if ( $notes !== "" ) {
 		$html .= '<div class="abh-disc-fb-notes">' . wpautop( esc_html( $notes ) ) . "</div>";
 	}

@@ -218,7 +218,7 @@ add_action(
 		}
 		$title = abh_movie_cf( "movie_name" );
 		$year  = abh_movie_cf( "release_year" );
-		$desc = abh_movie_editorial();
+		$desc = abh_movie_editorial( 0, true );
 		if ( $desc === "" ) {
 			$desc = abh_movie_cf( "tagline" );
 		}
@@ -468,6 +468,9 @@ function abh_movie_page_body() {
 	$over    = abh_movie_cf( "overview" );
 	$runtime = abh_movie_cf( "runtime" );
 	$html    = '<div class="movie-page-layout">';
+	if ( function_exists( "abh_movie_previewing" ) && abh_movie_previewing() ) {
+		$html .= '<p class="abh-writeup-preview" style="margin:0 0 1rem;padding:.65rem .85rem;background:#fcf9e8;border:1px solid #dba617;border-radius:4px;">Preview of the saved writeup. Visitors still see the catalog page.</p>';
+	}
 	$library = function_exists( "abh_library_actions_markup" ) ? abh_library_actions_markup() : "";
 	$html   .= $library;
 	if ( $title !== "" ) {

@@ -262,7 +262,7 @@ function abh_library_viewings_markup( $viewings ) {
 	if ( ! is_array( $viewings ) || ! $viewings ) {
 		return '';
 	}
-	$html = '<div class="journal-viewings"><strong>Watch Log</strong><ul class="journal-viewings-list">';
+	$html = '<div class="journal-viewings"><strong>Log</strong><ul class="journal-viewings-list">';
 	foreach ( $viewings as $viewing ) {
 		$date   = function_exists( 'abh_library_format_watched_at' ) ? abh_library_format_watched_at( isset( $viewing['watched_at'] ) ? $viewing['watched_at'] : '' ) : '';
 		$format = isset( $viewing['format'] ) ? trim( (string) $viewing['format'] ) : '';
@@ -695,8 +695,8 @@ function abh_library_toolbar_markup( $user_id = 0, $base = '' ) {
 	$toolbar   = '<div class="controls-bar' . ( $viewings ? ' controls-bar-viewings' : '' ) . '">';
 	$toolbar  .= '<div class="library-toolbar-modes">';
 	$toolbar  .= '<div class="library-view-toggle" role="navigation" aria-label="Library view">';
-	$toolbar  .= '<a class="library-view-opt' . ( $viewings ? '' : ' is-active' ) . '" href="' . esc_url( $shelf_url ) . '"' . ( $viewings ? '' : ' aria-current="page"' ) . '>Shelf</a>';
-	$toolbar  .= '<a class="library-view-opt' . ( $viewings ? ' is-active' : '' ) . '" href="' . esc_url( $view_url ) . '"' . ( $viewings ? ' aria-current="page"' : '' ) . '>Watch Log</a>';
+	$toolbar  .= '<a class="library-view-opt' . ( $viewings ? '' : ' is-active' ) . '" href="' . esc_url( $shelf_url ) . '"' . ( $viewings ? '' : ' aria-current="page"' ) . '>Library</a>';
+	$toolbar  .= '<a class="library-view-opt' . ( $viewings ? ' is-active' : '' ) . '" href="' . esc_url( $view_url ) . '"' . ( $viewings ? ' aria-current="page"' : '' ) . '>Log</a>';
 	$toolbar  .= '</div>';
 	if ( ! $viewings ) {
 		$toolbar .= '<div class="watch-filter" role="radiogroup" aria-label="Watch status">';
@@ -738,6 +738,17 @@ function abh_library_styles_active() {
 	return function_exists( 'abh_library_share_is_request' ) && abh_library_share_is_request() && ! is_404();
 }
 }
+
+add_action(
+	'wp_head',
+	function () {
+		if ( ! function_exists( 'abh_library_pages' ) || ! is_page( abh_library_pages() ) || abh_library_is_entry() ) {
+			return;
+		}
+		echo '<style id="abh-hide-library-title">body.page-id-7311:not(.library-entry) h1.entry-title,body.page-id-9014:not(.library-entry) h1.entry-title,body.page-id-9240:not(.library-entry) h1.entry-title{display:none!important}</style>';
+	},
+	200
+);
 
 add_action(
 	'wp_enqueue_scripts',

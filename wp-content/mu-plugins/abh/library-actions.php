@@ -61,7 +61,7 @@ function abh_library_journal_form_markup( $row = null, $context = 'add' ) {
 	$html .= '<label class="abh-library-watched" tabindex="0"><input type="checkbox" name="watched" value="1" tabindex="-1"' . ( $watched ? ' checked' : '' ) . ' /> Watched</label>';
 	$html .= '<div class="abh-library-watched-fields"' . ( $watched ? '' : ' hidden' ) . '>';
 	$html .= '<div class="abh-library-viewings">';
-	$html .= '<div class="abh-library-viewings-head"><span>Watch Log</span></div>';
+	$html .= '<div class="abh-library-viewings-head"><span>Log</span></div>';
 	$html .= '<div class="abh-library-viewings-list">';
 	foreach ( $viewings as $i => $viewing ) {
 		$html .= abh_library_viewing_row_markup( $i, $viewing, $choices, $today );
@@ -1198,11 +1198,11 @@ add_action( "wp_footer", function () {
 	$register = $register ? add_query_arg( "redirect_to", rawurlencode( $here ), $register ) : add_query_arg( "redirect_to", rawurlencode( $here ), wp_registration_url() );
 	$google = function_exists( "abh_google_button" ) ? abh_google_button( $here ) : "";
 	$title    = "Add to your library";
-	$copy     = "Create a free account to save movies with notes, ratings, and where you watched them.";
+	$copy     = "Create a personal library with notes, ratings, and viewing dates.";
 	if ( is_singular( "movie" ) && function_exists( "abh_movie_cf" ) ) {
 		$name = abh_movie_cf( "movie_name" );
 		if ( $name !== "" ) {
-			$copy = sprintf( "Save %s to your library with notes, ratings, and where you watched it.", $name );
+			$copy = sprintf( "Save %s to your library with notes, ratings, and viewing dates.", $name );
 		}
 	}
 	?>
@@ -1217,7 +1217,7 @@ add_action( "wp_footer", function () {
     <?php endif; ?>
     <p class="abh-login-links">
       <a href="<?php echo esc_url( $login ); ?>">Sign in with email</a>
-      <a href="<?php echo esc_url( $register ); ?>">Create account</a>
+      <a href="<?php echo esc_url( $register ); ?>">Join free</a>
     </p>
   </div>
 </div>

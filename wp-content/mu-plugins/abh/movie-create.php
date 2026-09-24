@@ -138,11 +138,16 @@ function abh_ajax_ensure_movie() {
 			$cats = abh_tmdb_guess_category_slugs( $details );
 		}
 	}
+	$preview = '';
+	if ( function_exists( 'abh_movie_needs_preview_link' ) && abh_movie_needs_preview_link( (int) $post_id ) ) {
+		$preview = abh_movie_preview_url( (int) $post_id );
+	}
 	wp_send_json_success(
 		array(
-			'post_id'    => (int) $post_id,
-			'url'        => $url,
-			'categories' => array_values( $cats ),
+			'post_id'     => (int) $post_id,
+			'url'         => $url,
+			'preview_url' => $preview,
+			'categories'  => array_values( $cats ),
 		)
 	);
 }

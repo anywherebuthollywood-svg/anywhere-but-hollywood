@@ -23,6 +23,17 @@ add_action(
 	20
 );
 
+add_action(
+	'wp_head',
+	function () {
+		if ( ! is_singular( 'movie' ) ) {
+			return;
+		}
+		echo '<style id="abh-movie-watchlist-banner">body.single-movie .header-promo-area{display:flex!important}</style>';
+	},
+	999
+);
+
 /**
  * Use child custom.js so the mobile drawer keeps My Library after clone.
  */
