@@ -11,6 +11,7 @@ function abh_disc_formats() {
 		"blu-ray"   => "Blu-ray",
 		"dvd"       => "DVD",
 		"vhs"       => "VHS",
+		"betamax"   => "Betamax",
 		"laserdisc" => "LaserDisc",
 		"other"     => "Other",
 	);
@@ -358,7 +359,7 @@ function abh_disc_query( $movie_id ) {
 	if ( $movie_id < 1 ) {
 		return array();
 	}
-	return get_posts(
+	$posts = get_posts(
 		array(
 			"post_type"      => "abh_disc",
 			"post_parent"    => $movie_id,
@@ -369,6 +370,248 @@ function abh_disc_query( $movie_id ) {
 			"no_found_rows"  => true,
 		)
 	);
+	usort(
+		$posts,
+		function ( $a, $b ) {
+			$year_a = (int) abh_disc_meta( $a->ID, "abh_disc_year" );
+			$year_b = (int) abh_disc_meta( $b->ID, "abh_disc_year" );
+			if ( $year_a < 1 && $year_b < 1 ) {
+				return (int) $b->ID - (int) $a->ID;
+			}
+			if ( $year_a < 1 ) {
+				return 1;
+			}
+			if ( $year_b < 1 ) {
+				return -1;
+			}
+			if ( $year_a === $year_b ) {
+				return (int) $b->ID - (int) $a->ID;
+			}
+			return $year_b - $year_a;
+		}
+	);
+	return $posts;
+}
+
+/**
+ * Vintage tape and LaserDisc formats, summarized rather than listed.
+ *
+ * @param string $format
+ * @return bool
+ */
+function abh_edition_format_is_obsolete( $format ) {
+	return in_array( sanitize_key( (string) $format ), array( "vhs", "betamax", "laserdisc" ), true );
+}
+
+/**
+ * @param string[] $phrases
+ * @return string
+ */
+function abh_physical_join_phrases( $phrases ) {
+	$phrases = array_values( array_filter( array_map( "trim", (array) $phrases ) ) );
+	$n       = count( $phrases );
+	if ( $n === 0 ) {
+		return "";
+	}
+	if ( $n === 1 ) {
+		return $phrases[0];
+	}
+	if ( $n === 2 ) {
+		return $phrases[0] . " and " . $phrases[1];
+	}
+	$last = array_pop( $phrases );
+	return implode( ", ", $phrases ) . ", and " . $last;
+}
+
+/**
+ * @param array $fields
+ * @return string
+ */
+function abh_edition_place_clause( $fields ) {
+	$bits = array();
+	if ( function_exists( "abh_disc_country_label" ) && ! empty( $fields["country"] ) ) {
+		$country = abh_disc_country_label( $fields["country"] );
+		if ( $country !== "" ) {
+			$bits[] = $country;
+		}
+	}
+	if ( function_exists( "abh_disc_region_code" ) && ! empty( $fields["region"] ) ) {
+		$code = abh_disc_region_code( $fields["region"] );
+		if ( $code === "free" ) {
+			$bits[] = "region free";
+		} elseif ( $code !== "" ) {
+			$bits[] = "Region " . $code;
+		}
+	}
+	return implode( ", ", $bits );
+}
+
+/**
+ * @param array $fields
+ * @return string
+ */
+function abh_edition_summary_phrase( $fields ) {
+	$fields = function_exists( "abh_disc_sanitize_fields" ) ? abh_disc_sanitize_fields( $fields ) : $fields;
+	$format = function_exists( "abh_disc_format_label" ) ? abh_disc_format_label( $fields["format"] ) : "";
+	if ( $format === "" ) {
+		return "";
+	}
+	$label = isset( $fields["label"] ) ? trim( (string) $fields["label"] ) : "";
+	$year  = isset( $fields["year"] ) ? trim( (string) $fields["year"] ) : "";
+	if ( $label !== "" && $year !== "" ) {
+		$phrase = "the " . $year . " " . $label . " " . $format;
+	} elseif ( $label !== "" ) {
+		$phrase = "the " . $label . " " . $format;
+	} elseif ( $year !== "" ) {
+		$phrase = "a " . $year . " " . $format;
+	} else {
+		$phrase = "a " . $format;
+	}
+	$place = abh_edition_place_clause( $fields );
+	if ( $place !== "" ) {
+		$phrase .= " (" . $place . ")";
+	}
+	return $phrase;
+}
+
+/**
+ * One paragraph covering the two most recent discs, then older formats.
+ *
+ * @param array $rows
+ * @return string
+ */
+function abh_physical_notes_from_editions( $rows ) {
+	$current  = array();
+	$obsolete = array();
+	foreach ( (array) $rows as $row ) {
+		$fields = function_exists( "abh_disc_sanitize_fields" ) ? abh_disc_sanitize_fields( $row ) : $row;
+		if ( empty( $fields["format"] ) ) {
+			continue;
+		}
+		if ( abh_edition_format_is_obsolete( $fields["format"] ) ) {
+			$obsolete[ $fields["format"] ] = function_exists( "abh_disc_format_label" ) ? abh_disc_format_label( $fields["format"] ) : $fields["format"];
+			continue;
+		}
+		$current[] = $fields;
+	}
+	usort(
+		$current,
+		function ( $a, $b ) {
+			$year_a = isset( $a["year"] ) ? (int) $a["year"] : 0;
+			$year_b = isset( $b["year"] ) ? (int) $b["year"] : 0;
+			if ( $year_a === $year_b ) {
+				return 0;
+			}
+			if ( $year_a < 1 ) {
+				return 1;
+			}
+			if ( $year_b < 1 ) {
+				return -1;
+			}
+			return $year_b - $year_a;
+		}
+	);
+	$recent = array_slice( $current, 0, 2 );
+	$older  = array_slice( $current, 2 );
+	$named  = array();
+	foreach ( $recent as $row ) {
+		$phrase = abh_edition_summary_phrase( $row );
+		if ( $phrase !== "" ) {
+			$named[] = $phrase;
+		}
+	}
+	$parts = array();
+	$n     = count( $named );
+	if ( $n === 1 ) {
+		$parts[] = "The latest release is " . $named[0] . ".";
+	} elseif ( $n >= 2 ) {
+		$parts[] = "The latest release is " . $named[0] . ", following " . $named[1] . ".";
+	}
+	if ( $older ) {
+		$kinds = array();
+		foreach ( $older as $row ) {
+			$label = function_exists( "abh_disc_format_label" ) ? abh_disc_format_label( $row["format"] ) : "";
+			if ( $label !== "" ) {
+				$kinds[ $row["format"] ] = $label;
+			}
+		}
+		if ( $kinds ) {
+			$parts[] = "There were earlier " . abh_physical_join_phrases( array_values( $kinds ) ) . " editions.";
+		}
+	}
+	if ( $obsolete ) {
+		$names = array_values( $obsolete );
+		if ( $parts ) {
+			$parts[] = "It also circulated on " . abh_physical_join_phrases( $names ) . ".";
+		} else {
+			$parts[] = "The film circulated on " . abh_physical_join_phrases( $names ) . ".";
+		}
+	}
+	return trim( implode( " ", $parts ) );
+}
+
+/**
+ * Keep JustWatch or other links from staff notes when replacing the summary.
+ *
+ * @param string $existing
+ * @param string $summary
+ * @return string
+ */
+function abh_physical_notes_keep_links( $existing, $summary ) {
+	$summary  = trim( (string) $summary );
+	$existing = (string) $existing;
+	$links    = array();
+	if ( preg_match_all( "#https?://\S+#i", $existing, $match ) ) {
+		foreach ( $match[0] as $url ) {
+			$url = trim( $url, ".,);\"'" );
+			if ( $url !== "" && ! in_array( $url, $links, true ) ) {
+				$links[] = $url;
+			}
+		}
+	}
+	if ( $summary === "" ) {
+		return trim( implode( "\n", $links ) );
+	}
+	if ( ! $links ) {
+		return $summary;
+	}
+	return $summary . "\n\n" . implode( "\n", $links );
+}
+
+/**
+ * Viewing paragraph from a movie's saved editions.
+ *
+ * @param int $movie_id
+ * @return string
+ */
+function abh_physical_notes_for_movie( $movie_id ) {
+	if ( ! function_exists( "abh_edition_rows_for_movie" ) ) {
+		return "";
+	}
+	return abh_physical_notes_from_editions( abh_edition_rows_for_movie( $movie_id ) );
+}
+
+/**
+ * Paragraph that fills Viewing Options and the Facebook first comment.
+ *
+ * Prefers the edition summary. Keeps any JustWatch or other links from stored notes.
+ *
+ * @param int $movie_id
+ * @return string
+ */
+function abh_physical_comment_notes( $movie_id ) {
+	$movie_id = (int) $movie_id;
+	$stored   = (string) get_post_meta( $movie_id, "abh_fb_physical_notes", true );
+	$summary  = abh_physical_notes_for_movie( $movie_id );
+	if ( $summary !== "" ) {
+		return function_exists( "abh_physical_notes_keep_links" )
+			? abh_physical_notes_keep_links( $stored, $summary )
+			: $summary;
+	}
+	if ( function_exists( "abh_fb_normalize_comment_notes" ) ) {
+		return abh_fb_normalize_comment_notes( $stored );
+	}
+	return trim( $stored );
 }
 
 function abh_edition_norm_label( $label ) {
@@ -1091,20 +1334,21 @@ function abh_disc_is_imported( $disc ) {
 	return $source === "facebook" || $source === "import";
 }
 
+function abh_disc_is_staff() {
+	if ( function_exists( "abh_user_can_compose_writeup" ) ) {
+		return abh_user_can_compose_writeup();
+	}
+	return current_user_can( "manage_options" );
+}
+
 function abh_disc_can_manage( $disc ) {
 	if ( ! ( $disc instanceof WP_Post ) || $disc->post_type !== "abh_disc" ) {
 		return false;
 	}
-	if ( current_user_can( "manage_options" ) ) {
+	if ( abh_disc_is_staff() ) {
 		return true;
 	}
-	if ( ! is_user_logged_in() ) {
-		return false;
-	}
-	if ( (int) $disc->post_author === get_current_user_id() ) {
-		return true;
-	}
-	return abh_disc_is_imported( $disc );
+	return is_user_logged_in() && (int) $disc->post_author === get_current_user_id();
 }
 
 function abh_disc_can_remove( $disc ) {
@@ -1524,23 +1768,16 @@ function abh_disc_markup( $movie_id = 0 ) {
 	$code   = ! empty( $_GET["abh_disc"] ) ? sanitize_key( wp_unslash( $_GET["abh_disc"] ) ) : "";
 	$open   = ( ( $code === "error" && abh_disc_request_id() < 1 ) || $code === "label_hidden" ) ? " open" : "";
 	$unpublished = function_exists( "abh_writeup_is_unpublished" ) && abh_writeup_is_unpublished( $movie_id ) && ( ! function_exists( "abh_movie_previewing" ) || ! abh_movie_previewing( $movie_id ) );
-	if ( $unpublished ) {
-		$discs = array_values(
-			array_filter(
-				$discs,
-				function ( $disc ) {
-					return abh_disc_meta( $disc->ID, "abh_disc_source" ) !== "staff";
-				}
-			)
-		);
-	}
 	$html   = '<section class="abh-discs" id="abh-discs" aria-label="Physical Media">';
 	$html  .= '<p class="abh-discs-title">Physical Media</p>';
 	$html  .= abh_disc_notice_html();
-	$notes  = get_post_meta( $movie_id, "abh_fb_physical_notes", true );
-	$notes  = is_string( $notes ) ? trim( $notes ) : "";
-	if ( $unpublished ) {
-		$notes = "";
+	$notes = function_exists( "abh_physical_notes_for_movie" ) ? abh_physical_notes_for_movie( $movie_id ) : "";
+	if ( $notes === "" ) {
+		$notes = get_post_meta( $movie_id, "abh_fb_physical_notes", true );
+		$notes = is_string( $notes ) ? trim( $notes ) : "";
+		if ( $unpublished ) {
+			$notes = "";
+		}
 	}
 	if ( $notes !== "" ) {
 		$html .= '<div class="abh-disc-fb-notes">' . wpautop( esc_html( $notes ) ) . "</div>";
@@ -1718,3 +1955,280 @@ add_action(
 	10,
 	2
 );
+
+/**
+ * Disc edition rows already saved on a movie.
+ *
+ * @param int $movie_id
+ * @return array[]
+ */
+function abh_edition_rows_for_movie( $movie_id ) {
+	$rows = array();
+	foreach ( abh_edition_list( $movie_id ) as $post ) {
+		$fields         = abh_edition_fields_from_post( $post->ID );
+		$fields["id"]   = (int) $post->ID;
+		$rows[]         = $fields;
+	}
+	return $rows;
+}
+
+/**
+ * Disc edition rows posted from Compose or the movie editor.
+ *
+ * @param array|null $src
+ * @return array[]
+ */
+function abh_edition_rows_from_request( $src = null ) {
+	if ( $src === null ) {
+		$src = isset( $_POST["abh_editions"] ) ? wp_unslash( $_POST["abh_editions"] ) : array();
+	}
+	if ( ! is_array( $src ) ) {
+		return array();
+	}
+	$out = array();
+	foreach ( $src as $row ) {
+		if ( ! is_array( $row ) ) {
+			continue;
+		}
+		$fields       = abh_disc_sanitize_fields( $row );
+		$fields["id"] = isset( $row["id"] ) ? (int) $row["id"] : 0;
+		if ( $fields["format"] === "" && $fields["label"] === "" && $fields["year"] === "" ) {
+			continue;
+		}
+		$out[] = $fields;
+	}
+	return $out;
+}
+
+/**
+ * Replace a movie's disc editions with the rows from the staff form.
+ *
+ * @param int   $movie_id
+ * @param array $rows
+ * @return int Saved row count.
+ */
+function abh_save_movie_editions( $movie_id, $rows ) {
+	$movie_id = (int) $movie_id;
+	if ( $movie_id < 1 || ! function_exists( "abh_add_edition" ) ) {
+		return 0;
+	}
+	$keep  = array();
+	$saved = 0;
+	foreach ( (array) $rows as $row ) {
+		$id     = isset( $row["id"] ) ? (int) $row["id"] : 0;
+		$fields = abh_disc_sanitize_fields( $row );
+		if ( $fields["format"] === "" ) {
+			continue;
+		}
+		if ( $id > 0 ) {
+			$updated = function_exists( "abh_disc_update" ) ? abh_disc_update( $movie_id, $id, $row ) : 0;
+			if ( $updated ) {
+				$keep[] = (int) $updated;
+				$saved++;
+				continue;
+			}
+			$disc = get_post( $id );
+			if ( $disc && $disc->post_type === "abh_disc" && (int) $disc->post_parent === $movie_id ) {
+				$keep[] = $id;
+			}
+			continue;
+		}
+		$new_id = abh_add_edition(
+			$movie_id,
+			$row,
+			array(
+				"source" => "staff",
+			)
+		);
+		if ( $new_id ) {
+			$keep[] = (int) $new_id;
+			$saved++;
+		}
+	}
+	foreach ( abh_edition_list( $movie_id ) as $post ) {
+		if ( ! in_array( (int) $post->ID, $keep, true ) ) {
+			wp_trash_post( $post->ID );
+		}
+	}
+	if ( function_exists( "abh_collapse_edition_duplicates" ) ) {
+		abh_collapse_edition_duplicates( $movie_id );
+	}
+	return $saved;
+}
+
+/**
+ * Option tags for a disc edition select.
+ *
+ * @param array  $choices key => label
+ * @param string $current
+ * @return string
+ */
+function abh_edition_admin_options_html( $choices, $current = "" ) {
+	$html = "";
+	foreach ( (array) $choices as $key => $label ) {
+		$html .= '<option value="' . esc_attr( (string) $key ) . '"' . selected( (string) $current, (string) $key, false ) . ">" . esc_html( (string) $label ) . "</option>";
+	}
+	return $html;
+}
+
+/**
+ * One staff disc-edition row.
+ *
+ * @param array $row
+ * @param int   $index
+ * @return string
+ */
+function abh_edition_admin_row_html( $row = array(), $index = 0 ) {
+	$row = wp_parse_args(
+		$row,
+		array(
+			"id"      => 0,
+			"format"  => "",
+			"country" => "",
+			"region"  => "",
+			"label"   => "",
+			"year"    => "",
+			"upc"     => "",
+		)
+	);
+	$index = (int) $index;
+	$base  = "abh_editions[" . $index . "]";
+	$html  = '<div class="abh-edition-row">';
+	$html .= '<input type="hidden" name="' . esc_attr( $base . "[id]" ) . '" value="' . esc_attr( (string) (int) $row["id"] ) . '" />';
+	$html .= '<p class="abh-edition-field"><label>Format</label>';
+	$html .= '<select name="' . esc_attr( $base . "[format]" ) . '">';
+	$html .= '<option value="">Choose…</option>';
+	$html .= abh_edition_admin_options_html( abh_disc_formats(), $row["format"] );
+	$html .= "</select></p>";
+	$html .= '<p class="abh-edition-field"><label>Country</label>';
+	$html .= '<select name="' . esc_attr( $base . "[country]" ) . '">';
+	$html .= '<option value="">Country</option>';
+	$html .= abh_edition_admin_options_html( function_exists( "abh_disc_countries" ) ? abh_disc_countries() : array(), $row["country"] );
+	$html .= "</select></p>";
+	$html .= '<p class="abh-edition-field"><label>Region</label>';
+	$html .= '<select name="' . esc_attr( $base . "[region]" ) . '">';
+	$html .= '<option value="">None</option>';
+	$html .= abh_edition_admin_options_html( function_exists( "abh_disc_regions" ) ? abh_disc_regions() : array(), $row["region"] );
+	$html .= "</select></p>";
+	$html .= '<p class="abh-edition-field abh-edition-label"><label>Label</label>';
+	$html .= '<input type="text" name="' . esc_attr( $base . "[label]" ) . '" value="' . esc_attr( $row["label"] ) . '" list="abh-edition-label-options" maxlength="' . (int) abh_disc_label_max() . '" placeholder="Label" autocomplete="off" /></p>';
+	$html .= '<p class="abh-edition-field"><label>Year</label>';
+	$html .= '<input type="text" name="' . esc_attr( $base . "[year]" ) . '" value="' . esc_attr( $row["year"] ) . '" inputmode="numeric" maxlength="4" placeholder="Year" /></p>';
+	$html .= '<p class="abh-edition-field"><label>UPC</label>';
+	$html .= '<input type="text" name="' . esc_attr( $base . "[upc]" ) . '" value="' . esc_attr( $row["upc"] ) . '" inputmode="numeric" maxlength="14" placeholder="UPC" /></p>';
+	$html .= '<p class="abh-edition-remove-wrap"><button type="button" class="button-link-delete abh-edition-remove">Remove</button></p>';
+	$html .= "</div>";
+	return $html;
+}
+
+/**
+ * Staff disc-edition editor for Compose and the movie writeup box.
+ *
+ * @param array $rows
+ * @return string
+ */
+function abh_edition_admin_editor_html( $rows = array() ) {
+	$rows = array_values( (array) $rows );
+	if ( ! $rows ) {
+		$rows[] = array();
+	}
+	$html  = '<div class="abh-edition-editor" id="abh_edition_editor">';
+	$html .= '<div id="abh_edition_rows">';
+	foreach ( $rows as $i => $row ) {
+		$html .= abh_edition_admin_row_html( $row, $i );
+	}
+	$html .= "</div>";
+	$html .= '<p><button type="button" class="button" id="abh_edition_add">Add edition</button></p>';
+	$html .= '<datalist id="abh-edition-label-options">';
+	if ( function_exists( "abh_disc_known_labels" ) ) {
+		foreach ( abh_disc_known_labels() as $name ) {
+			$html .= '<option value="' . esc_attr( $name ) . '"></option>';
+		}
+	}
+	$html .= "</datalist>";
+	$html .= '<template id="abh_edition_row_tpl">' . abh_edition_admin_row_html( array(), 0 ) . "</template>";
+	$html .= "</div>";
+	return $html;
+}
+
+/**
+ * Bind add/remove/replace for the staff disc-edition editor.
+ *
+ * @return string
+ */
+function abh_edition_admin_script() {
+	return <<<'JS'
+<script>
+(function () {
+  var list = document.getElementById("abh_edition_rows");
+  var tpl = document.getElementById("abh_edition_row_tpl");
+  var addBtn = document.getElementById("abh_edition_add");
+  if (!list || !tpl) return;
+  var next = list.querySelectorAll(".abh-edition-row").length + 1;
+  function fillRow(row, data) {
+    if (!row || !data) return;
+    var set = function (name, value) {
+      var el = row.querySelector('[name$="[' + name + ']"]');
+      if (el) el.value = value || "";
+    };
+    set("id", "");
+    set("format", data.format || "");
+    set("country", data.country || "");
+    set("region", data.region || "");
+    set("label", data.label || "");
+    set("year", data.year || "");
+    set("upc", data.upc || "");
+  }
+  function addRow(data) {
+    var node = tpl.content.cloneNode(true);
+    var row = node.querySelector(".abh-edition-row");
+    if (!row) return null;
+    row.querySelectorAll("[name]").forEach(function (el) {
+      el.name = String(el.name || "").replace(/abh_editions\[\d+\]/, "abh_editions[" + next + "]");
+    });
+    next += 1;
+    fillRow(row, data || {});
+    list.appendChild(row);
+    return row;
+  }
+  function hasValues() {
+    var found = false;
+    list.querySelectorAll(".abh-edition-row").forEach(function (row) {
+      ["format", "label", "year", "upc"].forEach(function (name) {
+        var el = row.querySelector('[name$="[' + name + ']"]');
+        if (el && String(el.value || "").trim()) found = true;
+      });
+    });
+    return found;
+  }
+  function replaceRows(editions) {
+    list.innerHTML = "";
+    var rows = Array.isArray(editions) ? editions : [];
+    if (!rows.length) {
+      addRow({});
+      return;
+    }
+    rows.forEach(function (row) { addRow(row); });
+  }
+  if (addBtn) {
+    addBtn.addEventListener("click", function (e) {
+      e.preventDefault();
+      addRow({});
+    });
+  }
+  list.addEventListener("click", function (e) {
+    var btn = e.target.closest(".abh-edition-remove");
+    if (!btn) return;
+    e.preventDefault();
+    var row = btn.closest(".abh-edition-row");
+    if (row) row.remove();
+    if (!list.querySelector(".abh-edition-row")) addRow({});
+  });
+  window.abhEditionEditor = {
+    replace: replaceRows,
+    hasValues: hasValues
+  };
+})();
+</script>
+JS;
+}

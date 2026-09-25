@@ -370,7 +370,9 @@ add_action(
 			function ( $post ) {
 				wp_nonce_field( 'abh_editorial', 'abh_editorial_nonce' );
 				$text    = abh_movie_editorial( $post->ID );
-				$notes   = get_post_meta( $post->ID, 'abh_fb_physical_notes', true );
+				$notes   = function_exists( 'abh_physical_comment_notes' )
+					? abh_physical_comment_notes( $post->ID )
+					: get_post_meta( $post->ID, 'abh_fb_physical_notes', true );
 				$notes   = is_string( $notes ) ? $notes : '';
 				$source  = get_post_meta( $post->ID, 'abh_fb_post_url', true );
 				$fb_id   = (string) get_post_meta( $post->ID, 'abh_fb_post_id', true );
@@ -714,34 +716,35 @@ add_action(
 					$saved_prompt = (string) get_post_meta( $post->ID, 'abh_claude_physical_prompt', true );
 					echo '<p style="margin:1rem 0 .35rem"><label for="abh_claude_physical_prompt"><strong>Prompt for Claude</strong> <span style="font-weight:400;color:#646970">(optional)</span></label></p>';
 					echo '<textarea name="abh_claude_physical_prompt" id="abh_claude_physical_prompt" rows="1" placeholder="' . esc_attr( 'Example: Criterion DVD in 2003 and Region A Blu-ray in 2011 only' ) . '" style="width:100%;max-width:100%;height:30px;min-height:30px;box-sizing:border-box;line-height:28px;padding:0 8px;resize:vertical;overflow:auto">' . esc_textarea( $saved_prompt ) . '</textarea>';
-					echo '<p class="description">Sent with Draft with Claude. It shapes the viewing options, and a request to look up a date is searched first. Update the movie to keep it.</p>';
+					echo '<p class="description">Sent with Search Physical Media. It can limit which editions to include. Update the movie to keep it.</p>';
 				}
-				echo '<p style="display:flex;align-items:center;justify-content:space-between;gap:.75rem;margin:0 0 .35rem">';
-				echo '<span style="display:inline-flex;align-items:baseline;gap:.5rem"><label for="abh_physical_notes"><strong>Viewing Options</strong></label> <span id="abh_physical_words" class="description"></span></span>';
+				$edition_rows = function_exists( 'abh_edition_rows_for_movie' ) ? abh_edition_rows_for_movie( $post->ID ) : array();
+				echo '<p style="display:flex;align-items:center;justify-content:space-between;gap:.75rem;margin:1rem 0 .35rem">';
+				echo '<strong>Disc editions</strong>';
 				if ( $can_claude ) {
-					echo '<button type="button" class="button" id="abh_editorial_physical">Draft with Claude</button>';
+					echo '<button type="button" class="button" id="abh_editorial_physical">Search Physical Media</button>';
 				}
 				echo '</p>';
-				echo '<textarea name="abh_physical_notes" id="abh_physical_notes" rows="5" style="width:100%" placeholder="2018, Arrow Video Blu-ray (limited edition).">' . esc_textarea( $notes ) . '</textarea>';
-				echo '<script>(function(){function words(v){var t=String(v||"").trim();if(!t)return 0;return t.split(/\\s+/).length;}function bind(id,outId){var el=document.getElementById(id),out=document.getElementById(outId);if(!el||!out)return;function paint(){var n=words(el.value);out.textContent=n===1?"1 word":n+" words";}el.addEventListener("input",paint);paint();}bind("abh_editorial_text","abh_editorial_words");bind("abh_physical_notes","abh_physical_words");})();</script>';
+				if ( function_exists( 'abh_edition_admin_editor_html' ) ) {
+					echo '<style>.abh-edition-row{display:grid;grid-template-columns:8rem 1fr 8.5rem 1fr 5rem 7rem auto;gap:.5rem;align-items:end;margin:0 0 .65rem;padding:.75rem;background:#f6f7f7;border:1px solid #dcdcde;border-radius:6px}.abh-edition-field{margin:0}.abh-edition-field label{display:block;margin:0 0 .25rem;font-weight:600;font-size:12px}.abh-edition-field select,.abh-edition-field input{width:100%;max-width:100%;box-sizing:border-box}.abh-edition-remove-wrap{margin:0 0 6px}@media (max-width:1100px){.abh-edition-row{grid-template-columns:1fr 1fr}}</style>';
+					echo abh_edition_admin_editor_html( $edition_rows );
+					echo function_exists( 'abh_edition_admin_script' ) ? abh_edition_admin_script() : '';
+				}
 				if ( $can_claude ) {
-					$physical_keep = ( $claude_is_draft || $claude_is_catalog )
-						? 'Writes a physical-media paragraph into Viewing Options and leaves the writeup as it is.'
-						: 'Writes a physical-media paragraph into Viewing Options. The writeup stays on the site. Update the movie to save the discs.';
-					echo '<p class="description" id="abh_editorial_physical_status">' . esc_html( $physical_keep ) . '</p>';
+					echo '<p class="description" id="abh_editorial_physical_status">Searches for DVD, Blu-ray, 4K, VHS, Betamax, and LaserDisc releases and fills these fields. Update the movie to save them.</p>';
 				}
 				if ( $can_claude ) {
 					echo '<script>
 (function(){
   var btn = document.getElementById("abh_editorial_physical");
-  var notes = document.getElementById("abh_physical_notes");
   var status = document.getElementById("abh_editorial_physical_status");
-  if (!btn || !notes) return;
+  if (!btn) return;
   btn.addEventListener("click", function(e){
     e.preventDefault();
-    if (notes.value.trim() && !window.confirm("Replace the viewing options with a new physical media paragraph?")) return;
+    var editor = window.abhEditionEditor;
+    if (editor && editor.hasValues() && !window.confirm("Replace the physical media edition fields with search results?")) return;
     btn.disabled = true;
-    if (status) status.textContent = "Drafting…";
+    if (status) status.textContent = "Searching…";
     var fd = new FormData();
     fd.append("action", "abh_claude_physical");
     fd.append("nonce", ' . wp_json_encode( $claude_nonce ) . ');
@@ -755,22 +758,36 @@ add_action(
       .then(function(res){
         var json = res.json || {};
         if (!json.success) {
-          if (status) status.textContent = (json.data && json.data.message) ? json.data.message : "The physical media paragraph failed.";
+          if (status) status.textContent = (json.data && json.data.message) ? json.data.message : "The disc search failed.";
           return;
         }
-        notes.value = (json.data && json.data.notes) ? json.data.notes : "";
-        notes.dispatchEvent(new Event("input", { bubbles: true }));
-        if (status) status.textContent = "The physical media paragraph is in Viewing Options. Update the movie to keep it.";
+        var editions = json.data && json.data.editions ? json.data.editions : [];
+        if (!editions.length) {
+          if (status) status.textContent = "No disc editions found. Existing fields were left as they are.";
+          return;
+        }
+        if (editor) editor.replace(editions);
+        var notes = document.getElementById("abh_physical_notes");
+        if (notes && json.data && json.data.notes) {
+          notes.value = json.data.notes;
+          notes.dispatchEvent(new Event("input", { bubbles: true }));
+        }
+        if (status) status.textContent = "Found " + editions.length + " disc edition" + (editions.length === 1 ? "" : "s") + ". Update the movie to keep them.";
       })
       .catch(function(){
-        if (status) status.textContent = "The physical media paragraph failed. Try again.";
+        if (status) status.textContent = "The disc search failed. Try again.";
       })
       .then(function(){ btn.disabled = false; });
   });
 })();
 </script>';
 				}
-				echo '<p class="description">Saved as disc editions when the text includes them. Facebook prepends VIEWING OPTIONS. Add a JustWatch (or other) link here if you want one on the comment.</p>';
+				echo '<p style="display:flex;align-items:center;justify-content:space-between;gap:.75rem;margin:1rem 0 .35rem">';
+				echo '<span style="display:inline-flex;align-items:baseline;gap:.5rem"><label for="abh_physical_notes"><strong>Viewing Options</strong></label> <span id="abh_physical_words" class="description"></span></span>';
+				echo '</p>';
+				echo '<textarea name="abh_physical_notes" id="abh_physical_notes" rows="5" style="width:100%" placeholder="JustWatch or other link, if you want one on the Facebook comment.">' . esc_textarea( $notes ) . '</textarea>';
+				echo '<script>(function(){function words(v){var t=String(v||"").trim();if(!t)return 0;return t.split(/\\s+/).length;}function bind(id,outId){var el=document.getElementById(id),out=document.getElementById(outId);if(!el||!out)return;function paint(){var n=words(el.value);out.textContent=n===1?"1 word":n+" words";}el.addEventListener("input",paint);paint();}bind("abh_editorial_text","abh_editorial_words");bind("abh_physical_notes","abh_physical_words");})();</script>';
+				echo '<p class="description">Facebook prepends VIEWING OPTIONS. Filled from the editions: latest releases by name, older tape and LaserDisc in brief.</p>';
 				$want_footer = function_exists( 'abh_fb_want_viewing_footer' ) ? abh_fb_want_viewing_footer( $post->ID ) : ( trim( $notes ) !== '' );
 				echo '<p><label><input type="checkbox" name="abh_fb_footer_viewing_options" id="abh_fb_footer_viewing_options" value="1" ' . checked( $want_footer, true, false ) . ' /> Sync to Facebook first comment</label></p>';
 				echo '<p class="description">Posts these viewing options as the first comment on the Facebook post. Uncheck to keep them on the site only. Update the movie to save this before posting to Facebook.</p>';
@@ -959,8 +976,20 @@ add_action(
 				delete_post_meta( $post_id, 'abh_fb_image_ids' );
 			}
 		}
-		if ( isset( $_POST['abh_physical_notes'] ) && function_exists( 'abh_apply_physical_notes' ) ) {
-			abh_apply_physical_notes( (int) $post_id, wp_unslash( $_POST['abh_physical_notes'] ), 'staff' );
+		if ( isset( $_POST['abh_editions'] ) && function_exists( 'abh_save_movie_editions' ) && function_exists( 'abh_edition_rows_from_request' ) ) {
+			$rows = abh_edition_rows_from_request();
+			abh_save_movie_editions( (int) $post_id, $rows );
+			if ( function_exists( 'abh_physical_notes_from_editions' ) ) {
+				$summary = abh_physical_notes_from_editions( $rows );
+				$notes   = function_exists( 'abh_physical_notes_keep_links' )
+					? abh_physical_notes_keep_links( isset( $_POST['abh_physical_notes'] ) ? wp_unslash( $_POST['abh_physical_notes'] ) : '', $summary )
+					: $summary;
+				if ( $notes !== '' && function_exists( 'abh_apply_physical_notes' ) ) {
+					abh_apply_physical_notes( (int) $post_id, $notes, 'staff', false );
+				}
+			}
+		} elseif ( isset( $_POST['abh_physical_notes'] ) && function_exists( 'abh_apply_physical_notes' ) ) {
+			abh_apply_physical_notes( (int) $post_id, wp_unslash( $_POST['abh_physical_notes'] ), 'staff', true );
 		}
 		if ( function_exists( 'abh_fb_save_footer_flag' ) ) {
 			abh_fb_save_footer_flag( (int) $post_id, ! empty( $_POST['abh_fb_footer_viewing_options'] ) );

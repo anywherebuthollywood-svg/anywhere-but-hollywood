@@ -1472,7 +1472,7 @@ function abh_fb_settings_page() {
 	$last_comments = (int) get_option( 'abh_fb_last_comment_sync', 0 );
 	echo '<div class="wrap"><h1>Facebook writeups</h1>';
 	echo '<p>The site is the source of truth. Compose a writeup on the movie page, then post to the Facebook Page when ready. Writeup import from Facebook is <strong>manual only</strong> (backup below) — it no longer runs on a schedule. Public comments on posts we already published still sync hourly onto the matching movie page.</p>';
-	echo '<p><a class="button" href="' . esc_url( admin_url( 'edit.php?post_type=movie&page=abh-compose-writeup' ) ) . '">Compose writeup</a></p>';
+	echo '<p><a class="button" href="' . esc_url( admin_url( 'edit.php?post_type=movie&page=abh-compose-writeup' ) ) . '">Compose</a></p>';
 	echo '<form method="post">';
 	wp_nonce_field( 'abh_fb_settings' );
 	echo '<table class="form-table"><tr><th><label for="abh_fb_page_id">Facebook Page ID</label></th><td>';

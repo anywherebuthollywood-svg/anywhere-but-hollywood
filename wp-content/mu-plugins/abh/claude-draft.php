@@ -165,7 +165,7 @@ function abh_claude_settings_page() {
 	$has_key = abh_claude_api_key() !== '';
 	echo '<div class="wrap"><h1>Writeup drafts</h1>';
 	echo '<p>Compose can ask Claude for a first draft of the writeup, and for a short list of Independent or International films that are not posted yet. Drafts use the five published writeups with the most Facebook engagement. A comment counts as four reactions and a share counts as two. Suggestions use the same posts as a pattern. On Compose you can lean the list toward cult or prestige, and name a genre. Then anything already posted, or anything TMDB does not confirm, is dropped. Nothing is published from either button.</p>';
-	echo '<p><a class="button" href="' . esc_url( admin_url( 'edit.php?post_type=movie&page=abh-compose-writeup' ) ) . '">Compose writeup</a></p>';
+	echo '<p><a class="button" href="' . esc_url( admin_url( 'edit.php?post_type=movie&page=abh-compose-writeup' ) ) . '">Compose</a></p>';
 	echo '<form method="post">';
 	wp_nonce_field( 'abh_claude_settings' );
 	echo '<table class="form-table"><tr><th><label for="abh_anthropic_api_key">Anthropic API key</label></th><td>';
@@ -907,7 +907,7 @@ function abh_claude_message( $system, $user, $max_tokens, $search = false ) {
 			array(
 				'type'            => 'web_search_20250305',
 				'name'            => 'web_search',
-				'max_uses'        => 4,
+				'max_uses'        => 6,
 				'allowed_callers' => array( 'direct' ),
 				'user_location'   => array(
 					'type'     => 'approximate',
@@ -982,16 +982,16 @@ function abh_claude_message( $system, $user, $max_tokens, $search = false ) {
 }
 
 /**
- * Shared rules for the physical-media paragraph.
+ * Shared rules for the physical-media paragraph (writeup drafts that still ask for one).
  *
  * @return string
  */
 function abh_claude_physical_paragraph_rules() {
-	return 'Write one short paragraph of prose about the DVD and Blu-ray releases. Use complete sentences. Do not use a list, bullets, or one release per line. Facts only: format, label, year, and region when you know them. No opinion, no jokes, and no comment on what collectors are stuck with. Do not use em dashes. Use periods or commas. Do not invent a release. If you are not sure of a label, year, or region, leave that edition out.';
+	return 'Write one short paragraph about home-video releases. Name the latest DVD, Blu-ray, or 4K editions specifically (label, format, year). Summarize obsolete formats such as VHS, Betamax, and LaserDisc in one clause. Do not mention special features, picture quality, restoration, audio tracks, extras, or packaging. Facts only. No opinion. Do not use em dashes.';
 }
 
 /**
- * Prompt for a physical-media paragraph only.
+ * Prompt for a structured disc-edition search.
  *
  * @param array  $facts
  * @param array  $examples
@@ -999,38 +999,87 @@ function abh_claude_physical_paragraph_rules() {
  * @return array
  */
 function abh_claude_physical_messages( $facts, $examples, $prompt = '' ) {
-	$samples = array();
-	foreach ( (array) $examples as $example ) {
-		$notes = is_array( $example ) && isset( $example['notes'] ) ? trim( (string) $example['notes'] ) : '';
-		if ( $notes !== '' ) {
-			$samples[] = $notes;
-		}
-	}
-	$system = 'You write the physical-media note for Anywhere But Hollywood, a site about cult, independent, and international film. '
-		. abh_claude_physical_paragraph_rules()
-		. ' Search the web before you answer. Look up announced DVD, Blu-ray, and 4K releases, including upcoming street dates.'
-		. ' If a label or retailer has announced a date, include that month, day, and year. An announced date is a known date.'
-		. ' Do not write that a date is unconfirmed, unknown, TBA, or not yet set when an announcement gives one.'
-		. ' Do not invent a date that search did not find. If search finds no date, leave the date out.'
-		. ' Do not include citations, source names, or URLs in the paragraph.'
-		. ' Do not write a film essay. Do not mention the Facebook comment.'
-		. ' Do not answer with only a URL, and do not write a streaming guide.'
-		. ' Do not add a VIEWING OPTIONS heading, a title line, or notes to the editor.'
-		. ' Output only that paragraph.';
-	$user = '';
-	if ( $samples ) {
-		$user .= "Sample notes, for the kinds of release facts to include. Do not copy their tone:\n\n" . implode( "\n\n", $samples ) . "\n\n";
-	}
-	$user .= "Film:\n\n" . abh_claude_format_facts( $facts );
+	$formats = function_exists( 'abh_disc_formats' ) ? implode( ', ', array_keys( abh_disc_formats() ) ) : 'uhd, blu-ray, dvd, vhs, betamax, laserdisc, other';
+	$system  = 'You look up physical home-video releases for Anywhere But Hollywood. '
+		. 'Search the web before you answer. Find announced DVD, Blu-ray, and 4K UHD editions, including upcoming street dates. '
+		. 'Also search for vintage video formats: VHS, Betamax, and LaserDisc, plus CED or Video8 when a release is confirmed. '
+		. 'Do a separate search for tape and LaserDisc issues, not only modern discs. '
+		. 'Do not invent a release, label, year, country, region, or UPC. If search does not confirm a field, leave that field as an empty string. '
+		. 'Skip streaming, digital, VOD, and rental-only listings. Skip rumours. '
+		. 'Prefer boutique and official labels (Criterion, Arrow, Indicator, Radiance, Vinegar Syndrome, Eureka, Second Run, and similar). '
+		. 'Do not include citations, source names, URLs, or commentary. '
+		. 'Output JSON only, with this shape: {"editions":[{"format":"blu-ray","label":"","year":"","country":"","region":"","upc":""}]}. '
+		. 'format must be one of: ' . $formats . '. '
+		. 'year is a 4-digit year when known. country is an ISO country code or country name. '
+		. 'region is a disc region such as A, B, C, 1, 2, or free. upc is digits only when search found a barcode. '
+		. 'If no editions are found, return {"editions":[]}.';
+	$user = "Film:\n\n" . abh_claude_format_facts( $facts );
 	$prompt = trim( (string) $prompt );
 	if ( $prompt !== '' ) {
-		$user .= "\n\nStaff prompt (follow this when writing the paragraph. If it asks you to research a date, search and use the announced date):\n" . $prompt;
+		$user .= "\n\nStaff prompt (follow this when choosing which editions to include):\n" . $prompt;
 	}
-	$user .= "\n\n" . abh_claude_physical_paragraph_rules() . ' Not a link by itself. Search first. Do not call an announced street date unconfirmed.';
+	$user .= "\n\nSearch first. Return JSON only.";
 	return array(
 		'system' => $system,
 		'user'   => $user,
 	);
+}
+
+/**
+ * @param mixed $value
+ * @return string
+ */
+function abh_claude_edition_format_key( $value ) {
+	$key = sanitize_key( (string) $value );
+	$map = array(
+		'uhd'       => 'uhd',
+		'4k'        => 'uhd',
+		'4k-uhd'    => 'uhd',
+		'4kuhd'     => 'uhd',
+		'ultra-hd'  => 'uhd',
+		'blu-ray'   => 'blu-ray',
+		'bluray'    => 'blu-ray',
+		'bd'        => 'blu-ray',
+		'bluray-disc' => 'blu-ray',
+		'dvd'       => 'dvd',
+		'vhs'       => 'vhs',
+		'betamax'   => 'betamax',
+		'beta'      => 'betamax',
+		'betamax-video' => 'betamax',
+		'laserdisc' => 'laserdisc',
+		'ld'        => 'laserdisc',
+		'ced'       => 'other',
+		'selectavision' => 'other',
+		'video8'    => 'other',
+		'hi8'       => 'other',
+		'vhd'       => 'other',
+		'other'     => 'other',
+	);
+	return isset( $map[ $key ] ) ? $map[ $key ] : '';
+}
+
+/**
+ * @param mixed $row
+ * @return array|null
+ */
+function abh_claude_sanitize_edition_row( $row ) {
+	if ( ! is_array( $row ) ) {
+		return null;
+	}
+	if ( isset( $row['format'] ) ) {
+		$mapped = abh_claude_edition_format_key( $row['format'] );
+		if ( $mapped !== '' ) {
+			$row['format'] = $mapped;
+		}
+	}
+	if ( ! function_exists( 'abh_disc_sanitize_fields' ) ) {
+		return null;
+	}
+	$fields = abh_disc_sanitize_fields( $row );
+	if ( $fields['format'] === '' ) {
+		return null;
+	}
+	return $fields;
 }
 
 /**
@@ -1055,6 +1104,49 @@ function abh_claude_physical_note_from_response( $text ) {
 		$text = abh_fb_normalize_comment_notes( $text );
 	}
 	return sanitize_textarea_field( abh_claude_strip_emdashes( $text ) );
+}
+
+/**
+ * Structured disc editions from a Claude search response.
+ *
+ * @param string $text
+ * @return array[]
+ */
+function abh_claude_editions_from_response( $text ) {
+	$text = trim( (string) $text );
+	$text = preg_replace( '/^```(?:json)?\s*/i', '', $text );
+	$text = preg_replace( '/\s*```$/', '', (string) $text );
+	$text = trim( (string) $text );
+	$decoded = json_decode( $text, true );
+	if ( ! is_array( $decoded ) && preg_match( '/\{[\s\S]*\}/', $text, $match ) ) {
+		$decoded = json_decode( $match[0], true );
+	}
+	$raw     = array();
+	$from_json = is_array( $decoded );
+	if ( $from_json && isset( $decoded['editions'] ) && is_array( $decoded['editions'] ) ) {
+		$raw = $decoded['editions'];
+	} elseif ( $from_json && $decoded && array_keys( $decoded ) === range( 0, count( $decoded ) - 1 ) ) {
+		$raw = $decoded;
+	}
+	$out = array();
+	foreach ( $raw as $row ) {
+		$edition = abh_claude_sanitize_edition_row( $row );
+		if ( $edition ) {
+			$out[] = $edition;
+		}
+	}
+	if ( $out || $from_json ) {
+		return $out;
+	}
+	if ( function_exists( 'abh_fb_parse_physical_editions' ) ) {
+		foreach ( abh_fb_parse_physical_editions( $text ) as $fields ) {
+			$edition = abh_claude_sanitize_edition_row( $fields );
+			if ( $edition ) {
+				$out[] = $edition;
+			}
+		}
+	}
+	return $out;
 }
 
 /**
@@ -1094,7 +1186,7 @@ function abh_claude_strip_title_restarts( $text ) {
  * @param array  $facts
  * @param array  $examples
  * @param string $prompt
- * @return string|WP_Error
+ * @return array[]|WP_Error
  */
 function abh_claude_request_physical( $facts, $examples, $prompt = '' ) {
 	$key = abh_claude_api_key();
@@ -1106,11 +1198,11 @@ function abh_claude_request_physical( $facts, $examples, $prompt = '' ) {
 	if ( is_wp_error( $text ) ) {
 		return $text;
 	}
-	$notes = abh_claude_physical_note_from_response( $text );
-	if ( $notes === '' ) {
-		return new WP_Error( 'abh_claude_empty', 'Claude did not return a physical media paragraph. Try again.' );
+	$editions = abh_claude_editions_from_response( $text );
+	if ( ! $editions ) {
+		return new WP_Error( 'abh_claude_empty', 'Claude did not find disc editions. Try again or add them by hand.' );
 	}
-	return $notes;
+	return $editions;
 }
 
 function abh_ajax_claude_physical() {
@@ -1145,12 +1237,18 @@ function abh_ajax_claude_physical() {
 	$exclude = isset( $_POST['movie_id'] ) ? (int) $_POST['movie_id'] : 0;
 	$prompt  = isset( $_POST['prompt'] ) ? sanitize_textarea_field( wp_unslash( $_POST['prompt'] ) ) : '';
 	$prompt  = abh_claude_trim_text( $prompt, 1500 );
-	$notes   = abh_claude_request_physical( $facts, abh_claude_style_examples( $exclude ), $prompt );
-	if ( is_wp_error( $notes ) ) {
-		$status = $notes->get_error_code() === 'abh_claude_key' ? 400 : 502;
-		wp_send_json_error( array( 'message' => $notes->get_error_message() ), $status );
+	$editions = abh_claude_request_physical( $facts, abh_claude_style_examples( $exclude ), $prompt );
+	if ( is_wp_error( $editions ) ) {
+		$status = $editions->get_error_code() === 'abh_claude_key' ? 400 : 502;
+		wp_send_json_error( array( 'message' => $editions->get_error_message() ), $status );
 	}
-	wp_send_json_success( array( 'notes' => $notes ) );
+	$notes = function_exists( 'abh_physical_notes_from_editions' ) ? abh_physical_notes_from_editions( $editions ) : '';
+	wp_send_json_success(
+		array(
+			'editions' => $editions,
+			'notes'    => $notes,
+		)
+	);
 }
 
 add_action( 'wp_ajax_abh_claude_physical', 'abh_ajax_claude_physical' );
@@ -2032,16 +2130,22 @@ function abh_claude_agent_draft_one( $steer = null ) {
 			abh_claude_drop_suggestion_tmdb( $tmdb );
 			return $draft;
 		}
-		$notes = abh_claude_request_physical( $facts, $examples, '' );
-		$note_text = is_wp_error( $notes ) ? '' : (string) $notes;
-		$existing  = get_post_meta( $movie_id, 'abh_fb_image_ids', true );
-		$saved     = function_exists( 'abh_publish_movie_writeup' )
+		$editions = abh_claude_request_physical( $facts, $examples, '' );
+		if ( is_wp_error( $editions ) ) {
+			$editions = null;
+		}
+		$note_text = ( is_array( $editions ) && function_exists( 'abh_physical_notes_from_editions' ) )
+			? abh_physical_notes_from_editions( $editions )
+			: '';
+		$existing = get_post_meta( $movie_id, 'abh_fb_image_ids', true );
+		$saved    = function_exists( 'abh_publish_movie_writeup' )
 			? abh_publish_movie_writeup(
 				$movie_id,
 				array(
 					'writeup'           => isset( $draft['writeup'] ) ? $draft['writeup'] : '',
 					'image_ids'         => is_array( $existing ) ? $existing : array(),
 					'physical_notes'    => $note_text,
+					'editions'          => $editions,
 					'as_draft'          => true,
 					'push_fb_when_live' => false,
 					'published_at'      => '',
@@ -2056,7 +2160,7 @@ function abh_claude_agent_draft_one( $steer = null ) {
 		update_post_meta( $movie_id, 'abh_writeup_agent', '1' );
 		$row          = abh_claude_agent_film_row( $movie_id, $why );
 		$row['tmdb']  = $tmdb;
-		$row['notes'] = $note_text !== '';
+		$row['notes'] = is_array( $editions ) && $editions;
 		return $row;
 	}
 	return new WP_Error( 'abh_claude_stalled', 'Could not find another unposted film to draft.' );

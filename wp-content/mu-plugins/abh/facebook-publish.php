@@ -153,7 +153,12 @@ function abh_fb_public_attachment_url( $attachment_id ) {
  * @param int $movie_id Movie post ID.
  */
 function abh_fb_has_viewing_notes( $movie_id ) {
-	return abh_fb_normalize_comment_notes( get_post_meta( (int) $movie_id, 'abh_fb_physical_notes', true ) ) !== '';
+	if ( function_exists( 'abh_physical_comment_notes' ) ) {
+		$notes = abh_physical_comment_notes( (int) $movie_id );
+	} else {
+		$notes = get_post_meta( (int) $movie_id, 'abh_fb_physical_notes', true );
+	}
+	return abh_fb_normalize_comment_notes( $notes ) !== '';
 }
 
 /**
@@ -630,7 +635,10 @@ function abh_fb_normalize_comment_notes( $notes ) {
  * @param int $movie_id Movie post ID.
  */
 function abh_fb_format_physical_comment( $movie_id ) {
-	$notes = abh_fb_normalize_comment_notes( get_post_meta( $movie_id, 'abh_fb_physical_notes', true ) );
+	$notes = function_exists( 'abh_physical_comment_notes' )
+		? abh_physical_comment_notes( $movie_id )
+		: get_post_meta( $movie_id, 'abh_fb_physical_notes', true );
+	$notes = abh_fb_normalize_comment_notes( $notes );
 	if ( $notes === '' ) {
 		return '';
 	}

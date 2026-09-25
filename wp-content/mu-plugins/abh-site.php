@@ -55,8 +55,12 @@ add_action(
 			"movie",
 			array(
 				"labels"              => array(
-					"name"          => "Movies",
+					"name"          => "ABH Shots",
 					"singular_name" => "Movie",
+					"menu_name"     => "ABH Shots",
+					"all_items"     => "Movie entries",
+					"add_new"       => "Add Entry",
+					"add_new_item"  => "Add Entry",
 				),
 				"public"              => true,
 				"publicly_queryable"  => true,

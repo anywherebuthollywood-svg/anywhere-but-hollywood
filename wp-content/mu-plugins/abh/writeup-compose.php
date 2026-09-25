@@ -203,6 +203,7 @@ function abh_next_default_schedule_local() {
  *   @type int[]    $image_ids
  *   @type string   $published_at
  *   @type string   $physical_notes
+ *   @type array    $editions
  *   @type bool     $push_fb_when_live
  *   @type bool     $fb_footer_viewing_options
  * }
@@ -222,6 +223,7 @@ function abh_publish_movie_writeup( $movie_id, $args ) {
 			'image_ids'         => array(),
 			'published_at'      => '',
 			'physical_notes'            => null,
+			'editions'                  => null,
 			'push_fb_when_live'         => false,
 			'fb_footer_viewing_options' => true,
 			'categories'                => null,
@@ -270,8 +272,21 @@ function abh_publish_movie_writeup( $movie_id, $args ) {
 		delete_post_meta( $movie_id, 'abh_fb_image_ids' );
 	}
 
-	if ( $args['physical_notes'] !== null && function_exists( 'abh_apply_physical_notes' ) ) {
-		abh_apply_physical_notes( $movie_id, (string) $args['physical_notes'], 'staff' );
+	if ( $args['editions'] !== null && function_exists( 'abh_save_movie_editions' ) ) {
+		abh_save_movie_editions( $movie_id, (array) $args['editions'] );
+		if ( function_exists( 'abh_physical_notes_from_editions' ) ) {
+			$summary = abh_physical_notes_from_editions( (array) $args['editions'] );
+			$notes   = function_exists( 'abh_physical_notes_keep_links' )
+				? abh_physical_notes_keep_links( (string) $args['physical_notes'], $summary )
+				: $summary;
+			if ( $notes !== '' && function_exists( 'abh_apply_physical_notes' ) ) {
+				abh_apply_physical_notes( $movie_id, $notes, 'staff', false );
+			} elseif ( $args['physical_notes'] !== null && function_exists( 'abh_apply_physical_notes' ) ) {
+				abh_apply_physical_notes( $movie_id, (string) $args['physical_notes'], 'staff', false );
+			}
+		}
+	} elseif ( $args['physical_notes'] !== null && function_exists( 'abh_apply_physical_notes' ) ) {
+		abh_apply_physical_notes( $movie_id, (string) $args['physical_notes'], 'staff', true );
 	}
 
 	if ( function_exists( 'abh_fb_save_footer_flag' ) ) {
@@ -363,16 +378,16 @@ add_action(
 		if ( post_type_exists( 'movie' ) ) {
 			add_submenu_page(
 				'edit.php?post_type=movie',
-				'Compose writeup',
-				'Compose writeup',
+				'Compose',
+				'Compose',
 				$cap,
 				$page,
 				$cb
 			);
 		} else {
 			add_menu_page(
-				'Compose writeup',
-				'Compose writeup',
+				'Compose',
+				'Compose',
 				$cap,
 				$page,
 				$cb,
@@ -670,6 +685,18 @@ add_action(
 .abh-compose-wrap .abh-film-facts input[type="text"],
 .abh-compose-wrap .abh-film-facts textarea { width: 100%; max-width: 100%; box-sizing: border-box; }
 @media (max-width: 782px) { .abh-compose-wrap .abh-film-facts { grid-template-columns: 1fr; } }
+.abh-compose-wrap .abh-edition-row {
+  display: grid; grid-template-columns: 8rem 1fr 8.5rem 1fr 5rem 7rem auto;
+  gap: .5rem; align-items: end; margin: 0 0 .65rem; padding: .75rem;
+  background: #f6f7f7; border: 1px solid #dcdcde; border-radius: 6px;
+}
+.abh-compose-wrap .abh-edition-field { margin: 0; }
+.abh-compose-wrap .abh-edition-field label { margin: 0 0 .25rem; font-weight: 600; font-size: 12px; }
+.abh-compose-wrap .abh-edition-field select,
+.abh-compose-wrap .abh-edition-field input { width: 100%; max-width: 100%; box-sizing: border-box; }
+.abh-compose-wrap .abh-edition-remove-wrap { margin: 0 0 6px; }
+.abh-compose-wrap .abh-edition-remove { padding: 0; }
+@media (max-width: 1100px) { .abh-compose-wrap .abh-edition-row { grid-template-columns: 1fr 1fr; } }
 </style>';
 	}
 );
@@ -766,6 +793,9 @@ function abh_compose_writeup_handle_post() {
 	$raw_ids = isset( $_POST['abh_image_ids'] ) ? sanitize_text_field( wp_unslash( $_POST['abh_image_ids'] ) ) : '';
 	$image_ids = array_filter( array_map( 'intval', preg_split( '/\s*,\s*/', $raw_ids ) ) );
 	$physical  = isset( $_POST['abh_physical_notes'] ) ? wp_unslash( $_POST['abh_physical_notes'] ) : '';
+	$editions  = isset( $_POST['abh_editions'] ) && function_exists( 'abh_edition_rows_from_request' )
+		? abh_edition_rows_from_request()
+		: null;
 
 	$movie_id = isset( $_POST['abh_movie_id'] ) ? (int) $_POST['abh_movie_id'] : 0;
 	if ( $movie_id > 0 ) {
@@ -844,6 +874,7 @@ function abh_compose_writeup_handle_post() {
 			'image_ids'         => $image_ids,
 			'published_at'      => $when,
 			'physical_notes'            => $physical,
+			'editions'                  => $editions,
 			'push_fb_when_live'         => ! empty( $_POST['abh_push_fb_when_live'] ) && function_exists( 'abh_fb_can_push' ) && abh_fb_can_push(),
 			'fb_footer_viewing_options' => ! empty( $_POST['abh_fb_footer_viewing_options'] ),
 			'categories'                => abh_compose_posted_category_slugs(),
@@ -1210,7 +1241,10 @@ function abh_compose_movie_form_state( $movie_id ) {
 		'tmdb'      => $tmdb,
 		'movie'     => $movie_id,
 		'writeup'   => (string) get_post_meta( $movie_id, 'abh_editorial', true ),
-		'notes'     => (string) get_post_meta( $movie_id, 'abh_fb_physical_notes', true ),
+		'notes'     => function_exists( 'abh_physical_comment_notes' )
+			? abh_physical_comment_notes( $movie_id )
+			: (string) get_post_meta( $movie_id, 'abh_fb_physical_notes', true ),
+		'editions'  => function_exists( 'abh_edition_rows_for_movie' ) ? abh_edition_rows_for_movie( $movie_id ) : array(),
 		'title'     => $title,
 		'year'      => (string) get_post_meta( $movie_id, 'cf_release_year', true ),
 		'director'  => (string) get_post_meta( $movie_id, 'cf_director', true ),
@@ -1249,6 +1283,7 @@ function abh_compose_writeup_page() {
 	$sticky_movie  = 0;
 	$sticky_write  = '';
 	$sticky_notes  = '';
+	$sticky_editions = array();
 	$sticky_title  = '';
 	$sticky_year   = '';
 	$sticky_dir    = '';
@@ -1272,6 +1307,7 @@ function abh_compose_writeup_page() {
 		$sticky_movie = isset( $_POST['abh_movie_id'] ) ? (int) $_POST['abh_movie_id'] : 0;
 		$sticky_write = isset( $_POST['abh_writeup'] ) ? (string) wp_unslash( $_POST['abh_writeup'] ) : '';
 		$sticky_notes = isset( $_POST['abh_physical_notes'] ) ? (string) wp_unslash( $_POST['abh_physical_notes'] ) : '';
+		$sticky_editions = function_exists( 'abh_edition_rows_from_request' ) ? abh_edition_rows_from_request() : array();
 		$sticky_title = isset( $_POST['abh_title'] ) ? sanitize_text_field( wp_unslash( $_POST['abh_title'] ) ) : '';
 		$sticky_year  = isset( $_POST['abh_year'] ) ? preg_replace( '/[^0-9]/', '', wp_unslash( $_POST['abh_year'] ) ) : '';
 		$sticky_dir   = isset( $_POST['abh_director'] ) ? sanitize_text_field( wp_unslash( $_POST['abh_director'] ) ) : '';
@@ -1298,6 +1334,7 @@ function abh_compose_writeup_page() {
 				$sticky_movie     = $state['movie'];
 				$sticky_write     = $state['writeup'];
 				$sticky_notes     = $state['notes'];
+				$sticky_editions  = isset( $state['editions'] ) && is_array( $state['editions'] ) ? $state['editions'] : array();
 				$sticky_title     = $state['title'];
 				$sticky_year      = preg_replace( '/[^0-9]/', '', $state['year'] );
 				$sticky_dir       = $state['director'];
@@ -1350,7 +1387,7 @@ function abh_compose_writeup_page() {
 	}
 	?>
 	<div class="wrap abh-compose-wrap">
-		<h1><?php echo $movie_kind === 'new' ? 'Compose writeup' : 'Edit writeup'; ?></h1>
+		<h1><?php echo $movie_kind === 'new' ? 'Compose' : 'Edit writeup'; ?></h1>
 		<?php if ( $movie_kind === 'live' ) : ?>
 			<p>This writeup is on the site. Update keeps it there. Save draft takes it off the homepage. The movie page stays up.</p>
 		<?php elseif ( $movie_kind === 'held' ) : ?>
@@ -1592,7 +1629,7 @@ function abh_compose_writeup_page() {
 					<?php endif; ?>
 				</p></div>
 			<?php endif; ?>
-			<p><a class="button" href="<?php echo esc_url( $compose_again ); ?>">Compose another writeup</a></p>
+			<p><a class="button" href="<?php echo esc_url( $compose_again ); ?>">Compose another</a></p>
 		<?php endif; ?>
 
 		<?php if ( $show_form ) : ?>
@@ -1779,24 +1816,33 @@ function abh_compose_writeup_page() {
 				<div class="abh-field abh-claude-for-tmdb">
 					<label for="abh_claude_physical_prompt">Prompt for Claude <span style="font-weight:400;color:#646970">(optional)</span></label>
 					<textarea name="abh_claude_physical_prompt" id="abh_claude_physical_prompt" rows="1" placeholder="<?php echo esc_attr( 'Example: Criterion DVD in 2003 and Region A Blu-ray in 2011 only' ); ?>"><?php echo esc_textarea( $sticky_prompt ); ?></textarea>
-					<p class="description">Sent with Draft with Claude. It shapes the viewing options, and a request to look up a date is searched first. It does not publish them.</p>
+					<p class="description">Sent with Search Physical Media. It can limit which editions to include. It does not publish them.</p>
 				</div>
 				<?php endif; ?>
+				<div class="abh-field">
+					<div class="abh-writeup-head">
+						<span class="abh-writeup-label">
+							<label>Disc editions</label>
+						</span>
+						<?php if ( $claude_ready ) : ?>
+							<button type="button" class="button abh-claude-for-tmdb" id="abh_claude_physical_only">Search Physical Media</button>
+						<?php endif; ?>
+					</div>
+					<?php echo function_exists( 'abh_edition_admin_editor_html' ) ? abh_edition_admin_editor_html( $sticky_editions ) : ''; ?>
+					<?php if ( $claude_ready ) : ?>
+						<p class="description abh-claude-for-tmdb" id="abh_physical_status">Searches for DVD, Blu-ray, 4K, VHS, Betamax, and LaserDisc releases and fills these fields. The writeup stays as it is.</p>
+					<?php endif; ?>
+					<p class="description">Shown on the movie page. Edit or remove a row before you save.</p>
+				</div>
 				<div class="abh-field">
 					<div class="abh-writeup-head">
 						<span class="abh-writeup-label">
 							<label for="abh_physical_notes">Viewing Options</label>
 							<span id="abh_physical_words" class="description"></span>
 						</span>
-						<?php if ( $claude_ready ) : ?>
-							<button type="button" class="button abh-claude-for-tmdb" id="abh_claude_physical_only">Draft with Claude</button>
-						<?php endif; ?>
 					</div>
-					<textarea class="large-text" rows="5" name="abh_physical_notes" id="abh_physical_notes" placeholder="2018, Arrow Video Blu-ray (limited edition)."><?php echo esc_textarea( $sticky_notes ); ?></textarea>
-					<?php if ( $claude_ready ) : ?>
-						<p class="description abh-claude-for-tmdb" id="abh_physical_status">Writes a physical-media paragraph into Viewing Options and leaves the writeup as it is.</p>
-					<?php endif; ?>
-					<p class="description">Don’t include a VIEWING OPTIONS heading — Facebook adds that. Put a JustWatch (or other) link in this box if you want one on the comment. Disc editions are still created from this text when it includes them.</p>
+					<textarea class="large-text" rows="5" name="abh_physical_notes" id="abh_physical_notes" placeholder="JustWatch or other link, if you want one on the Facebook comment."><?php echo esc_textarea( $sticky_notes ); ?></textarea>
+					<p class="description">Don’t include a VIEWING OPTIONS heading — Facebook adds that. This is the first-comment text: the two latest releases by name, older tape and LaserDisc in brief.</p>
 				</div>
 				<div class="abh-field abh-checks">
 					<label>
@@ -1864,6 +1910,7 @@ function abh_compose_writeup_page() {
 		</form>
 		<?php endif; ?>
 	</div>
+	<?php echo function_exists( 'abh_edition_admin_script' ) ? abh_edition_admin_script() : ''; ?>
 	<script>
 	(function () {
 		var form = document.getElementById("abh-compose-form");
@@ -2525,19 +2572,19 @@ function abh_compose_writeup_page() {
 				var directorEl = document.getElementById("abh_director");
 				var overviewEl = document.getElementById("abh_overview");
 				var title = titleEl ? titleEl.value.trim() : "";
-				var notesEl = document.getElementById("abh_physical_notes");
 				if (mode === "manual") {
 					if (!title && !movieId) {
-						setDraftStatus("Enter a title before drafting.");
+						setDraftStatus("Enter a title before searching.");
 						if (titleEl) titleEl.focus();
 						return;
 					}
 				} else if (!movieId && !tmdbId) {
-					setDraftStatus("Pick a movie before drafting.");
+					setDraftStatus("Pick a movie before searching.");
 					if (queryInput) queryInput.focus();
 					return;
 				}
-				if (notesEl && notesEl.value.trim() && !window.confirm("Replace the viewing options with a new physical media paragraph?")) {
+				var editor = window.abhEditionEditor;
+				if (editor && editor.hasValues() && !window.confirm("Replace the physical media edition fields with search results?")) {
 					return;
 				}
 				physicalBtn.disabled = true;
@@ -2545,7 +2592,7 @@ function abh_compose_writeup_page() {
 				function setPhysicalStatus(text) {
 					if (physicalStatus) physicalStatus.textContent = text;
 				}
-				setPhysicalStatus("Drafting…");
+				setPhysicalStatus("Searching…");
 				var fd = new FormData();
 				fd.append("action", "abh_claude_physical");
 				fd.append("nonce", claudeNonce);
@@ -2563,18 +2610,25 @@ function abh_compose_writeup_page() {
 					.then(function (res) {
 						var json = res.json || {};
 						if (!json.success) {
-							setPhysicalStatus(json.data && json.data.message ? json.data.message : "The physical media paragraph failed.");
+							setPhysicalStatus(json.data && json.data.message ? json.data.message : "The disc search failed.");
 							return;
 						}
-						if (notesEl) {
-							notesEl.value = (json.data && json.data.notes) ? json.data.notes : "";
+						var editions = json.data && json.data.editions ? json.data.editions : [];
+						if (!editions.length) {
+							setPhysicalStatus("No disc editions found. Existing fields were left as they are.");
+							return;
+						}
+						if (editor) editor.replace(editions);
+						var notesEl = document.getElementById("abh_physical_notes");
+						if (notesEl && json.data && json.data.notes) {
+							notesEl.value = json.data.notes;
 							notesEl.dispatchEvent(new Event("input", { bubbles: true }));
 							if (typeof syncFbFooter === "function") syncFbFooter();
 						}
-						setPhysicalStatus("The physical media paragraph is in Viewing Options. The writeup was left as it is.");
+						setPhysicalStatus("Found " + editions.length + " disc edition" + (editions.length === 1 ? "" : "s") + ". Edit the fields, then save.");
 					})
 					.catch(function () {
-						setPhysicalStatus("The physical media paragraph failed. Try again.");
+						setPhysicalStatus("The disc search failed. Try again.");
 					})
 					.then(function () {
 						physicalBtn.disabled = false;
