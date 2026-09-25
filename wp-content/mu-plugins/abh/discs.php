@@ -475,12 +475,10 @@ function abh_edition_summary_phrase( $fields ) {
 }
 
 /**
- * One paragraph covering the two most recent discs, then older formats.
- *
  * @param array $rows
- * @return string
+ * @return array{current:array,recent:array,older:array,obsolete:array}
  */
-function abh_physical_notes_from_editions( $rows ) {
+function abh_physical_group_editions( $rows ) {
 	$current  = array();
 	$obsolete = array();
 	foreach ( (array) $rows as $row ) {
@@ -511,43 +509,27 @@ function abh_physical_notes_from_editions( $rows ) {
 			return $year_b - $year_a;
 		}
 	);
-	$recent = array_slice( $current, 0, 2 );
-	$older  = array_slice( $current, 2 );
-	$named  = array();
-	foreach ( $recent as $row ) {
-		$phrase = abh_edition_summary_phrase( $row );
-		if ( $phrase !== "" ) {
-			$named[] = $phrase;
-		}
-	}
-	$parts = array();
-	$n     = count( $named );
-	if ( $n === 1 ) {
-		$parts[] = "The latest release is " . $named[0] . ".";
-	} elseif ( $n >= 2 ) {
-		$parts[] = "The latest release is " . $named[0] . ", following " . $named[1] . ".";
-	}
-	if ( $older ) {
-		$kinds = array();
-		foreach ( $older as $row ) {
-			$label = function_exists( "abh_disc_format_label" ) ? abh_disc_format_label( $row["format"] ) : "";
-			if ( $label !== "" ) {
-				$kinds[ $row["format"] ] = $label;
-			}
-		}
-		if ( $kinds ) {
-			$parts[] = "There were earlier " . abh_physical_join_phrases( array_values( $kinds ) ) . " editions.";
-		}
-	}
-	if ( $obsolete ) {
-		$names = array_values( $obsolete );
-		if ( $parts ) {
-			$parts[] = "It also circulated on " . abh_physical_join_phrases( $names ) . ".";
-		} else {
-			$parts[] = "The film circulated on " . abh_physical_join_phrases( $names ) . ".";
-		}
-	}
-	return trim( implode( " ", $parts ) );
+	return array(
+		"current"  => $current,
+		"recent"   => array_slice( $current, 0, 2 ),
+		"older"    => array_slice( $current, 2 ),
+		"obsolete" => $obsolete,
+	);
+}
+
+function abh_physical_has_earlier_editions( $rows ) {
+	$group = abh_physical_group_editions( $rows );
+	return ! empty( $group["older"] ) || ! empty( $group["obsolete"] );
+}
+
+/**
+ * Edition cards carry the facts. Do not invent a viewing paragraph from them.
+ *
+ * @param array $rows
+ * @return string
+ */
+function abh_physical_notes_from_editions( $rows ) {
+	return "";
 }
 
 /**
@@ -592,9 +574,7 @@ function abh_physical_notes_for_movie( $movie_id ) {
 }
 
 /**
- * Paragraph that fills Viewing Options and the Facebook first comment.
- *
- * Prefers the edition summary. Keeps any JustWatch or other links from stored notes.
+ * Viewing Options and the Facebook first comment: staff links only.
  *
  * @param int $movie_id
  * @return string
@@ -602,16 +582,13 @@ function abh_physical_notes_for_movie( $movie_id ) {
 function abh_physical_comment_notes( $movie_id ) {
 	$movie_id = (int) $movie_id;
 	$stored   = (string) get_post_meta( $movie_id, "abh_fb_physical_notes", true );
-	$summary  = abh_physical_notes_for_movie( $movie_id );
-	if ( $summary !== "" ) {
-		return function_exists( "abh_physical_notes_keep_links" )
-			? abh_physical_notes_keep_links( $stored, $summary )
-			: $summary;
+	$links    = function_exists( "abh_physical_notes_keep_links" )
+		? abh_physical_notes_keep_links( $stored, "" )
+		: "";
+	if ( $links !== "" ) {
+		return $links;
 	}
-	if ( function_exists( "abh_fb_normalize_comment_notes" ) ) {
-		return abh_fb_normalize_comment_notes( $stored );
-	}
-	return trim( $stored );
+	return "";
 }
 
 function abh_edition_norm_label( $label ) {
@@ -620,6 +597,125 @@ function abh_edition_norm_label( $label ) {
 		return "";
 	}
 	return function_exists( "mb_strtolower" ) ? mb_strtolower( $label ) : strtolower( $label );
+}
+
+function abh_edition_label_plain( $label ) {
+	$label = abh_edition_norm_label( $label );
+	if ( $label === "" ) {
+		return "";
+	}
+	$label = preg_replace( "/\([^)]*\)/", " ", $label );
+	return trim( preg_replace( "/\s+/", " ", (string) $label ) );
+}
+
+function abh_edition_label_kind( $label ) {
+	$plain = abh_edition_label_plain( $label );
+	if ( $plain === "" ) {
+		return "";
+	}
+	$kinds = array(
+		"limited"     => "/\b(limited|ltd)\b/",
+		"special"     => "/\bspecial\b/",
+		"collector"   => "/\bcollectors?\b/",
+		"deluxe"      => "/\bdeluxe\b/",
+		"steelbook"   => "/\bsteel\s*book\b/",
+		"exclusive"   => "/\bexclusive\b/",
+		"anniversary" => "/\banniversary\b/",
+		"standard"    => "/\b(standard|std)\b/",
+	);
+	foreach ( $kinds as $key => $re ) {
+		if ( preg_match( $re, $plain ) ) {
+			return $key;
+		}
+	}
+	return "";
+}
+
+function abh_edition_label_brand( $label ) {
+	$plain = abh_edition_label_plain( $label );
+	if ( $plain === "" ) {
+		return "";
+	}
+	$plain = preg_replace( "/\b(limited|ltd|special|collectors?|deluxe|steel\s*book|exclusive|anniversary|standard|std|edition|ed)\b/", " ", $plain );
+	return trim( preg_replace( "/[\s\/,.:;-]+/", " ", (string) $plain ) );
+}
+
+function abh_edition_brands_compatible( $a, $b ) {
+	$ba = abh_edition_label_brand( $a );
+	$bb = abh_edition_label_brand( $b );
+	if ( $ba === "" || $bb === "" ) {
+		return true;
+	}
+	if ( $ba === $bb ) {
+		return true;
+	}
+	$short = strlen( $ba ) <= strlen( $bb ) ? $ba : $bb;
+	$long  = $short === $ba ? $bb : $ba;
+	return $short !== "" && preg_match( "/^" . preg_quote( $short, "/" ) . "(\s|$)/", $long );
+}
+
+function abh_edition_kinds_compatible( $a, $b ) {
+	$ka = abh_edition_label_kind( $a );
+	$kb = abh_edition_label_kind( $b );
+	if ( $ka === $kb ) {
+		return true;
+	}
+	return ( $ka === "" && $kb === "standard" ) || ( $kb === "" && $ka === "standard" );
+}
+
+function abh_edition_labels_compatible( $a, $b ) {
+	$a = (string) $a;
+	$b = (string) $b;
+	if ( ! abh_edition_value_filled( $a, "label" ) || ! abh_edition_value_filled( $b, "label" ) ) {
+		return true;
+	}
+	return abh_edition_brands_compatible( $a, $b ) && abh_edition_kinds_compatible( $a, $b );
+}
+
+function abh_edition_choose_label( $keep, $other ) {
+	$keep  = trim( (string) $keep );
+	$other = trim( (string) $other );
+	if ( ! abh_edition_value_filled( $keep, "label" ) ) {
+		return $other;
+	}
+	if ( ! abh_edition_value_filled( $other, "label" ) ) {
+		return $keep;
+	}
+	if ( ! abh_edition_labels_compatible( $keep, $other ) ) {
+		return $keep;
+	}
+	$kk = abh_edition_label_kind( $keep );
+	$ok = abh_edition_label_kind( $other );
+	if ( $ok !== "" && $kk === "" ) {
+		return $other;
+	}
+	if ( strlen( $other ) > strlen( $keep ) ) {
+		return $other;
+	}
+	return $keep;
+}
+
+function abh_edition_likely_duplicate( $a, $b ) {
+	$a = abh_disc_sanitize_fields( $a );
+	$b = abh_disc_sanitize_fields( $b );
+	if ( $a["format"] === "" || $b["format"] === "" || $a["format"] !== $b["format"] ) {
+		return false;
+	}
+	$a_upc = abh_edition_value_filled( $a["upc"], "upc" );
+	$b_upc = abh_edition_value_filled( $b["upc"], "upc" );
+	if ( $a_upc && $b_upc ) {
+		return $a["upc"] === $b["upc"];
+	}
+	if ( ! abh_edition_labels_compatible( $a["label"], $b["label"] ) ) {
+		return false;
+	}
+	if ( abh_edition_value_filled( $a["country"], "country" ) && abh_edition_value_filled( $b["country"], "country" ) && $a["country"] !== $b["country"] ) {
+		return false;
+	}
+	if ( abh_edition_value_filled( $a["year"], "year" ) && abh_edition_value_filled( $b["year"], "year" ) && $a["year"] !== $b["year"] ) {
+		return false;
+	}
+	return true;
 }
 
 function abh_edition_identity( $fields ) {
@@ -916,7 +1012,13 @@ function abh_edition_fields_equal( $a, $b ) {
 function abh_edition_merge_fields( $base, $extra ) {
 	$base  = abh_disc_sanitize_fields( $base );
 	$extra = abh_disc_sanitize_fields( $extra );
-	foreach ( array( "country", "region", "label", "year", "upc" ) as $key ) {
+	if ( abh_edition_value_filled( $extra["upc"], "upc" ) && ! abh_edition_value_filled( $base["upc"], "upc" ) ) {
+		$swap  = $base;
+		$base  = $extra;
+		$extra = $swap;
+	}
+	$label = abh_edition_choose_label( $base["label"], $extra["label"] );
+	foreach ( array( "country", "region", "year", "upc" ) as $key ) {
 		if ( abh_edition_value_filled( $base[ $key ], $key ) ) {
 			continue;
 		}
@@ -924,6 +1026,7 @@ function abh_edition_merge_fields( $base, $extra ) {
 			$base[ $key ] = $extra[ $key ];
 		}
 	}
+	$base["label"] = $label;
 	return abh_disc_sanitize_fields( $base );
 }
 
@@ -950,21 +1053,18 @@ function abh_editions_prefer_richer( $editions ) {
 		if ( $fields["format"] === "" ) {
 			continue;
 		}
-		$skip = false;
-		$kept = array();
+		$merged_into = false;
+		$kept        = array();
 		foreach ( $out as $prev ) {
-			if ( abh_edition_covers( $prev, $fields ) ) {
-				$skip   = true;
-				$kept[] = $prev;
-				continue;
-			}
-			if ( abh_edition_is_subsumed( $prev, $fields ) ) {
+			if ( ! $merged_into && abh_edition_likely_duplicate( $prev, $fields ) ) {
+				$kept[]      = abh_edition_merge_fields( $prev, $fields );
+				$merged_into = true;
 				continue;
 			}
 			$kept[] = $prev;
 		}
 		$out = $kept;
-		if ( ! $skip ) {
+		if ( ! $merged_into ) {
 			$out[] = $fields;
 		}
 	}
@@ -1003,11 +1103,7 @@ function abh_edition_exists( $movie_id, $fields, $ignore_id = 0 ) {
 			continue;
 		}
 		$have_fields = abh_edition_fields_from_post( $post->ID );
-		$have        = abh_edition_identity( $have_fields );
-		if ( $want["upc"] !== "" && $have["upc"] !== "" && $want["upc"] === $have["upc"] ) {
-			return true;
-		}
-		if ( abh_edition_covers( $have_fields, $fields ) ) {
+		if ( abh_edition_likely_duplicate( $have_fields, $fields ) ) {
 			return true;
 		}
 	}
@@ -1037,44 +1133,35 @@ function abh_add_edition( $movie_id, $fields, $args = array() ) {
 	} elseif ( $source !== "member" && abh_edition_is_rejected( $movie_id, $fields ) ) {
 		return 0;
 	}
-	$want_ident = abh_edition_identity( $fields );
-	$cover_id   = 0;
-	$sparse_ids = array();
+	$match_ids = array();
 	foreach ( abh_edition_list( $movie_id ) as $post ) {
 		$have_fields = abh_edition_fields_from_post( $post->ID );
-		$have        = abh_edition_identity( $have_fields );
 		$id          = (int) $post->ID;
-		if ( $want_ident["upc"] !== "" && $have["upc"] !== "" && $want_ident["upc"] === $have["upc"] ) {
-			$merged = abh_edition_merge_fields( $have_fields, $fields );
-			if ( abh_edition_fields_equal( $have_fields, $merged ) ) {
-				return 0;
+		if ( abh_edition_likely_duplicate( $have_fields, $fields ) ) {
+			$match_ids[] = $id;
+		}
+	}
+	if ( $match_ids ) {
+		$keep   = 0;
+		$merged = $fields;
+		foreach ( $match_ids as $id ) {
+			$have_fields = abh_edition_fields_from_post( $id );
+			$merged      = abh_edition_merge_fields( $merged, $have_fields );
+			if ( ! $keep && abh_edition_value_filled( $have_fields["upc"], "upc" ) ) {
+				$keep = (int) $id;
 			}
-			abh_disc_write_fields( $id, $merged );
-			abh_collapse_edition_duplicates( $movie_id );
-			return $id;
 		}
-		if ( abh_edition_covers( $have_fields, $fields ) ) {
-			$cover_id = $id;
-			continue;
+		if ( ! $keep ) {
+			$keep = (int) $match_ids[0];
 		}
-		if ( abh_edition_is_subsumed( $have_fields, $fields ) ) {
-			$sparse_ids[] = $id;
+		if ( ! abh_edition_fields_equal( abh_edition_fields_from_post( $keep ), $merged ) ) {
+			abh_disc_write_fields( $keep, $merged );
 		}
-	}
-	if ( $cover_id ) {
-		if ( $sparse_ids ) {
-			abh_collapse_edition_duplicates( $movie_id );
+		foreach ( $match_ids as $id ) {
+			if ( (int) $id !== $keep ) {
+				wp_trash_post( (int) $id );
+			}
 		}
-		return 0;
-	}
-	if ( $sparse_ids ) {
-		$keep   = (int) $sparse_ids[0];
-		$merged = abh_edition_merge_fields( abh_edition_fields_from_post( $keep ), $fields );
-		abh_disc_write_fields( $keep, $merged );
-		foreach ( array_slice( $sparse_ids, 1 ) as $drop ) {
-			wp_trash_post( (int) $drop );
-		}
-		abh_collapse_edition_duplicates( $movie_id );
 		if ( $source === "member" ) {
 			abh_edition_clear_rejected( $movie_id, $fields );
 		}
@@ -1146,37 +1233,30 @@ function abh_collapse_edition_duplicates( $movie_id ) {
 	$kept    = array();
 	foreach ( abh_edition_list( $movie_id ) as $post ) {
 		$have_fields = abh_edition_fields_from_post( $post->ID );
-		$discard     = false;
-		$replace_idx = null;
+		$matched     = false;
 		foreach ( $kept as $i => $kept_id ) {
 			$kept_fields = abh_edition_fields_from_post( $kept_id );
-			if ( abh_edition_covers( $kept_fields, $have_fields ) ) {
-				$discard = true;
-				break;
+			if ( ! abh_edition_likely_duplicate( $kept_fields, $have_fields ) ) {
+				continue;
 			}
-			if ( abh_edition_is_subsumed( $kept_fields, $have_fields ) ) {
-				$replace_idx = $i;
-				break;
+			$keep_upc  = abh_edition_value_filled( $kept_fields["upc"], "upc" );
+			$have_upc  = abh_edition_value_filled( $have_fields["upc"], "upc" );
+			$keep_new  = $have_upc && ! $keep_upc;
+			$keep_id   = $keep_new ? (int) $post->ID : (int) $kept_id;
+			$drop_id   = $keep_new ? (int) $kept_id : (int) $post->ID;
+			$merged    = abh_edition_merge_fields( $kept_fields, $have_fields );
+			if ( ! abh_edition_fields_equal( abh_edition_fields_from_post( $keep_id ), $merged ) ) {
+				abh_disc_write_fields( $keep_id, $merged );
 			}
+			wp_trash_post( $drop_id );
+			$trashed[] = $drop_id;
+			$kept[ $i ] = $keep_id;
+			$matched    = true;
+			break;
 		}
-		if ( $discard ) {
-			wp_trash_post( $post->ID );
-			$trashed[] = (int) $post->ID;
-			continue;
+		if ( ! $matched ) {
+			$kept[] = (int) $post->ID;
 		}
-		if ( $replace_idx !== null ) {
-			$old         = (int) $kept[ $replace_idx ];
-			$old_fields  = abh_edition_fields_from_post( $old );
-			$merged      = abh_edition_merge_fields( $have_fields, $old_fields );
-			if ( ! abh_edition_fields_equal( $have_fields, $merged ) ) {
-				abh_disc_write_fields( $post->ID, $merged );
-			}
-			wp_trash_post( $old );
-			$trashed[]             = $old;
-			$kept[ $replace_idx ] = (int) $post->ID;
-			continue;
-		}
-		$kept[] = (int) $post->ID;
 	}
 	return $trashed;
 }
@@ -1273,12 +1353,10 @@ function abh_disc_update( $movie_id, $disc_id, $fields ) {
 	if ( $fields["format"] === "" ) {
 		return 0;
 	}
-	if ( abh_disc_is_duplicate( $movie_id, $fields, $disc_id ) ) {
-		return 0;
-	}
 	abh_disc_write_fields( $disc_id, $fields );
 	abh_disc_record_edit( $disc_id );
 	abh_edition_supersede_poorer( $movie_id, $fields, $disc_id );
+	abh_collapse_edition_duplicates( $movie_id );
 	return $disc_id;
 }
 
@@ -1394,8 +1472,9 @@ add_action(
 			if ( $error !== "" ) {
 				abh_disc_redirect( $movie_id, array( "abh_disc" => "error", "abh_disc_msg" => $error ) );
 			}
-			if ( abh_disc_is_duplicate( $movie_id, $fields ) ) {
-				abh_disc_redirect( $movie_id, array( "abh_disc" => "error", "abh_disc_msg" => "That edition is already listed." ) );
+			$existing = array();
+			foreach ( abh_edition_list( $movie_id ) as $post ) {
+				$existing[] = (int) $post->ID;
 			}
 			$disc_id = abh_disc_create(
 				$movie_id,
@@ -1407,6 +1486,9 @@ add_action(
 			);
 			if ( ! $disc_id ) {
 				abh_disc_redirect( $movie_id, array( "abh_disc" => "error", "abh_disc_msg" => "Could not save that edition." ) );
+			}
+			if ( in_array( (int) $disc_id, $existing, true ) ) {
+				abh_disc_redirect( $movie_id, array( "abh_disc" => "merged" ) );
 			}
 			abh_disc_redirect( $movie_id, array( "abh_disc" => "added" ) );
 		}
@@ -1430,9 +1512,6 @@ add_action(
 			$error  = abh_disc_validate_fields( $fields, $_POST );
 			if ( $error !== "" ) {
 				abh_disc_redirect( $movie_id, array( "abh_disc" => "error", "abh_disc_msg" => $error, "abh_disc_id" => $disc_id ) );
-			}
-			if ( abh_disc_is_duplicate( $movie_id, $fields, $disc_id ) ) {
-				abh_disc_redirect( $movie_id, array( "abh_disc" => "error", "abh_disc_msg" => "That edition is already listed.", "abh_disc_id" => $disc_id ) );
 			}
 			if ( ! abh_disc_update( $movie_id, $disc_id, $fields ) ) {
 				abh_disc_redirect( $movie_id, array( "abh_disc" => "error", "abh_disc_msg" => "Could not save that edition.", "abh_disc_id" => $disc_id ) );
@@ -1483,6 +1562,8 @@ function abh_disc_notice_html() {
 	$class = "abh-disc-notice";
 	if ( $code === "added" ) {
 		$msg = "Edition added. Thanks for helping catalog physical releases.";
+	} elseif ( $code === "merged" ) {
+		$msg = "Those details were added to an existing edition.";
 	} elseif ( $code === "updated" ) {
 		$msg = "Edition updated.";
 	} elseif ( $code === "label_hidden" ) {
@@ -1565,21 +1646,38 @@ function abh_disc_card_html( $disc, $movie_id ) {
 		}
 	}
 	$html .= "</p>";
-	if ( abh_disc_can_manage( $disc ) ) {
-		$open_edit = ( abh_disc_request_id() === (int) $disc->ID && ! empty( $_GET["abh_disc"] ) && sanitize_key( wp_unslash( $_GET["abh_disc"] ) ) === "error" ) ? " open" : "";
+	$shop_fields = array(
+		"format" => abh_disc_meta( $disc->ID, "abh_disc_format" ),
+		"label"  => $label,
+		"year"   => $year,
+		"upc"    => $upc,
+	);
+	$shop = "";
+	if ( function_exists( "abh_ebay_link_html" ) ) {
+		$shop .= abh_ebay_link_html( $movie_id, $shop_fields );
+	}
+	if ( function_exists( "abh_amazon_link_html" ) ) {
+		$shop .= abh_amazon_link_html( $movie_id, $shop_fields );
+	}
+	$can_manage = abh_disc_can_manage( $disc );
+	if ( $shop !== "" || $can_manage ) {
+		$open_edit = ( $can_manage && abh_disc_request_id() === (int) $disc->ID && ! empty( $_GET["abh_disc"] ) && sanitize_key( wp_unslash( $_GET["abh_disc"] ) ) === "error" ) ? " open" : "";
 		$html     .= '<div class="abh-disc-actions">';
-		$html     .= '<details class="abh-disc-edit"' . $open_edit . ">";
-		$html     .= "<summary>Edit</summary>";
-		$html     .= abh_disc_form_html( $movie_id, $disc );
-		$html     .= "</details>";
-		$html     .= '<form class="abh-disc-remove" method="post" action="' . esc_url( get_permalink( $movie_id ) ) . '#abh-discs" onsubmit="return window.confirm(\'Remove this edition from the list?\');">';
-		$html     .= '<input type="hidden" name="abh_disc_action" value="remove" />';
-		$html     .= '<input type="hidden" name="abh_disc_movie" value="' . (int) $movie_id . '" />';
-		$html     .= '<input type="hidden" name="abh_disc_id" value="' . (int) $disc->ID . '" />';
-		$html     .= wp_nonce_field( "abh_remove_disc_" . $disc->ID, "abh_disc_nonce", true, false );
-		$html     .= '<button type="submit">Remove</button>';
-		$html     .= "</form>";
-		$html     .= "</div>";
+		$html     .= $shop;
+		if ( $can_manage ) {
+			$html .= '<details class="abh-disc-edit"' . $open_edit . ">";
+			$html .= "<summary>Edit</summary>";
+			$html .= abh_disc_form_html( $movie_id, $disc );
+			$html .= "</details>";
+			$html .= '<form class="abh-disc-remove" method="post" action="' . esc_url( get_permalink( $movie_id ) ) . '#abh-discs" onsubmit="return window.confirm(\'Remove this edition from the list?\');">';
+			$html .= '<input type="hidden" name="abh_disc_action" value="remove" />';
+			$html .= '<input type="hidden" name="abh_disc_movie" value="' . (int) $movie_id . '" />';
+			$html .= '<input type="hidden" name="abh_disc_id" value="' . (int) $disc->ID . '" />';
+			$html .= wp_nonce_field( "abh_remove_disc_" . $disc->ID, "abh_disc_nonce", true, false );
+			$html .= '<button type="submit">Remove</button>';
+			$html .= "</form>";
+		}
+		$html .= "</div>";
 	}
 	$html .= "</div>";
 	return $html;
@@ -1649,25 +1747,12 @@ function abh_disc_form_html( $movie_id, $disc = null ) {
 	$html .= "</select></p>";
 
 	$html .= '<p class="abh-disc-field abh-disc-label-field"><label for="' . esc_attr( $uid ) . '-label">Label <span>(optional)</span></label>';
-	$html .= '<input id="' . esc_attr( $uid ) . '-label" name="label" type="text" list="' . esc_attr( $uid ) . '-label-options" maxlength="' . (int) abh_disc_label_max() . '" placeholder="Type or pick a label" autocomplete="off" autocapitalize="words" spellcheck="false" value="' . esc_attr( $values["label"] ) . '" />';
-	$html .= '<datalist id="' . esc_attr( $uid ) . '-label-options">';
-	foreach ( abh_disc_known_labels() as $name ) {
-		$html .= '<option value="' . esc_attr( $name ) . '"></option>';
-	}
-	$html .= "</datalist>";
-	$used = abh_disc_used_labels();
-	if ( $used ) {
-		$hide_action = get_permalink( $movie_id );
-		$html       .= '<span class="abh-disc-label-tags" data-movie="' . $movie_id . '" data-action="' . esc_url( $hide_action ) . '" data-nonce="' . esc_attr( wp_create_nonce( "abh_hide_disc_label" ) ) . '">';
-		foreach ( $used as $name ) {
-			$html .= '<span class="abh-disc-label-chip">';
-			$html .= '<button type="button" class="abh-disc-label-tag" data-label="' . esc_attr( $name ) . '">' . esc_html( $name ) . "</button>";
-			$html .= '<button type="button" class="abh-disc-label-remove" data-label="' . esc_attr( $name ) . '" aria-label="' . esc_attr( "Remove " . $name . " from saved labels" ) . '">&times;</button>';
-			$html .= "</span>";
-		}
-		$html .= "</span>";
-	}
-	$html .= '<span class="abh-disc-label-hint">Pick a saved label or type a new one. Use × to remove a name from the shared list.</span></p>';
+	$labels_json = wp_json_encode( array_values( abh_disc_known_labels() ) );
+	$html       .= '<span class="abh-disc-label-combo" data-labels="' . esc_attr( $labels_json ? $labels_json : "[]" ) . '" data-movie="' . $movie_id . '" data-action="' . esc_url( get_permalink( $movie_id ) ) . '" data-nonce="' . esc_attr( wp_create_nonce( "abh_hide_disc_label" ) ) . '" data-can-hide="' . ( abh_disc_is_staff() ? "1" : "0" ) . '">';
+	$html       .= '<input id="' . esc_attr( $uid ) . '-label" name="label" type="text" maxlength="' . (int) abh_disc_label_max() . '" placeholder="Type a label" autocomplete="off" autocapitalize="words" spellcheck="false" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="' . esc_attr( $uid ) . '-label-list" value="' . esc_attr( $values["label"] ) . '" />';
+	$html       .= '<ul class="abh-disc-label-suggest" id="' . esc_attr( $uid ) . '-label-list" hidden></ul>';
+	$html       .= "</span>";
+	$html       .= '<span class="abh-disc-label-hint">Start typing to pick a saved label, or enter a new one.</span></p>';
 
 	$html .= '<p class="abh-disc-field"><label for="' . esc_attr( $uid ) . '-year">Release Year <span>(optional)</span></label>';
 	$html .= '<input id="' . esc_attr( $uid ) . '-year" name="release_year" type="text" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" autocomplete="off" value="' . esc_attr( $values["year"] ) . '" /></p>';
@@ -1686,78 +1771,233 @@ function abh_disc_form_html( $movie_id, $disc = null ) {
 
 function abh_disc_label_script() {
 	return <<<'JS'
-<script>
 (function () {
-  document.querySelectorAll(".abh-disc-form").forEach(function (form) {
+  function bindLabelCombo(form) {
     var input = form.querySelector('input[name="label"]');
-    var tags = form.querySelector(".abh-disc-label-tags");
-    if (!input || !tags) return;
-    tags.addEventListener("click", function (e) {
+    var combo = form.querySelector(".abh-disc-label-combo");
+    var list = form.querySelector(".abh-disc-label-suggest");
+    if (!input || !combo || !list || combo.getAttribute("data-abh-bound")) return;
+    combo.setAttribute("data-abh-bound", "1");
+    var labels = (typeof abhDiscLabels !== "undefined" && Array.isArray(abhDiscLabels)) ? abhDiscLabels : [];
+    if (!labels.length) {
+      try {
+        labels = JSON.parse(combo.getAttribute("data-labels") || "[]");
+      } catch (e) {
+        labels = [];
+      }
+    }
+    if (!Array.isArray(labels)) labels = [];
+    var canHide = combo.getAttribute("data-can-hide") === "1";
+    var shown = [];
+    var active = -1;
+
+    function norm(s) {
+      return String(s || "").toLowerCase();
+    }
+    function filter(q) {
+      q = norm(q).trim();
+      var starts = [];
+      var contains = [];
+      labels.forEach(function (name) {
+        var n = norm(name);
+        if (!q) {
+          starts.push(name);
+          return;
+        }
+        if (n.indexOf(q) === 0) starts.push(name);
+        else if (n.indexOf(q) !== -1) contains.push(name);
+      });
+      return starts.concat(contains).slice(0, 12);
+    }
+    function placeList() {
+      var r = input.getBoundingClientRect();
+      list.style.position = "fixed";
+      list.style.left = Math.round(r.left) + "px";
+      list.style.top = Math.round(r.bottom + 4) + "px";
+      list.style.width = Math.round(r.width) + "px";
+      list.style.zIndex = "100000";
+    }
+    function hideList() {
+      list.hidden = true;
+      list.innerHTML = "";
+      shown = [];
+      active = -1;
+      input.setAttribute("aria-expanded", "false");
+      if (list.parentNode !== combo) {
+        combo.appendChild(list);
+      }
+    }
+    function paintActive() {
+      Array.prototype.forEach.call(list.querySelectorAll("li[data-index]"), function (li, i) {
+        li.classList.toggle("is-active", i === active);
+      });
+    }
+    function showList(html) {
+      list.innerHTML = html;
+      if (list.parentNode !== document.body) {
+        document.body.appendChild(list);
+      }
+      list.hidden = false;
+      placeList();
+      input.setAttribute("aria-expanded", "true");
+    }
+    function render(q) {
+      shown = filter(q);
+      active = -1;
+      if (!shown.length) {
+        if (String(q || "").trim()) {
+          showList('<li class="abh-disc-label-empty">No saved match — use this name</li>');
+          return;
+        }
+        hideList();
+        return;
+      }
+      showList(shown.map(function (name, i) {
+        var safe = String(name).replace(/&/g, "&amp;").replace(/</g, "&lt;");
+        var raw = String(name).replace(/&/g, "&amp;").replace(/"/g, "&quot;");
+        var del = canHide
+          ? '<button type="button" class="abh-disc-label-remove" data-label="' + raw + '" aria-label="Remove ' + safe + ' from saved labels">&times;</button>'
+          : "";
+        return '<li data-index="' + i + '"><button type="button" class="abh-disc-label-pick">' + safe + "</button>" + del + "</li>";
+      }).join(""));
+    }
+    function choose(index) {
+      if (!shown[index]) return;
+      input.value = shown[index];
+      hideList();
+      input.focus();
+    }
+    function hideLabel(name) {
+      if (!name) return;
+      if (!window.confirm('Remove "' + name + '" from the shared labels? Editions that already use it will keep the text.')) return;
+      var post = document.createElement("form");
+      post.method = "post";
+      post.action = (combo.getAttribute("data-action") || "") + "#abh-discs";
+      function hidden(n, v) {
+        var i = document.createElement("input");
+        i.type = "hidden";
+        i.name = n;
+        i.value = v;
+        post.appendChild(i);
+      }
+      hidden("abh_disc_action", "hide_label");
+      hidden("abh_disc_movie", combo.getAttribute("data-movie") || "");
+      hidden("abh_disc_nonce", combo.getAttribute("data-nonce") || "");
+      hidden("label", name);
+      document.body.appendChild(post);
+      post.submit();
+    }
+
+    input.addEventListener("focus", function () {
+      render(input.value);
+    });
+    input.addEventListener("input", function () {
+      render(input.value);
+    });
+    input.addEventListener("keydown", function (e) {
+      if (list.hidden && (e.key === "ArrowDown" || e.key === "ArrowUp")) {
+        render(input.value);
+      }
+      if (list.hidden) return;
+      if (e.key === "ArrowDown") {
+        e.preventDefault();
+        active = Math.min(shown.length - 1, active + 1);
+        paintActive();
+      } else if (e.key === "ArrowUp") {
+        e.preventDefault();
+        active = Math.max(0, active - 1);
+        paintActive();
+      } else if (e.key === "Enter" && active >= 0) {
+        e.preventDefault();
+        choose(active);
+      } else if (e.key === "Escape") {
+        hideList();
+      }
+    });
+    list.addEventListener("mousedown", function (e) {
       var del = e.target.closest(".abh-disc-label-remove");
       if (del) {
         e.preventDefault();
-        var name = del.getAttribute("data-label") || "";
-        if (!name) return;
-        if (!window.confirm('Remove "' + name + '" from the shared labels? Editions that already use it will keep the text.')) return;
-        var post = document.createElement("form");
-        post.method = "post";
-        post.action = (tags.getAttribute("data-action") || "") + "#abh-discs";
-        function hidden(n, v) {
-          var i = document.createElement("input");
-          i.type = "hidden";
-          i.name = n;
-          i.value = v;
-          post.appendChild(i);
-        }
-        hidden("abh_disc_action", "hide_label");
-        hidden("abh_disc_movie", tags.getAttribute("data-movie") || "");
-        hidden("abh_disc_nonce", tags.getAttribute("data-nonce") || "");
-        hidden("label", name);
-        document.body.appendChild(post);
-        post.submit();
+        hideLabel(del.getAttribute("data-label") || "");
         return;
       }
-      var btn = e.target.closest(".abh-disc-label-tag");
-      if (!btn) return;
+      var li = e.target.closest("li[data-index]");
+      if (!li) return;
       e.preventDefault();
-      input.value = btn.getAttribute("data-label") || "";
-      input.focus();
+      choose(parseInt(li.getAttribute("data-index"), 10));
     });
-  });
-  document.querySelectorAll(".abh-disc-cancel").forEach(function (btn) {
-    btn.addEventListener("click", function (e) {
-      e.preventDefault();
-      var form = btn.closest("form");
-      if (form && form.reset) {
-        form.reset();
-      }
-      var box = btn.closest("details");
-      if (box) {
-        box.removeAttribute("open");
-      }
+    document.addEventListener("click", function (e) {
+      if (!combo.contains(e.target) && !list.contains(e.target)) hideList();
     });
-  });
-  document.querySelectorAll("details.abh-disc-edit").forEach(function (box) {
-    box.addEventListener("toggle", function () {
-      if (!box.open) {
+    window.addEventListener("resize", function () {
+      if (!list.hidden) placeList();
+    });
+    window.addEventListener("scroll", function () {
+      if (!list.hidden) placeList();
+    }, true);
+  }
+  function bindAll() {
+    document.querySelectorAll(".abh-disc-form").forEach(bindLabelCombo);
+    document.querySelectorAll(".abh-disc-cancel").forEach(function (btn) {
+      if (btn.getAttribute("data-abh-bound")) {
         return;
       }
-      document.querySelectorAll("details.abh-disc-edit").forEach(function (other) {
-        if (other === box || !other.open) {
-          return;
-        }
-        other.removeAttribute("open");
-        var form = other.querySelector("form");
+      btn.setAttribute("data-abh-bound", "1");
+      btn.addEventListener("click", function (e) {
+        e.preventDefault();
+        var form = btn.closest("form");
         if (form && form.reset) {
           form.reset();
         }
+        var box = btn.closest("details");
+        if (box) {
+          box.removeAttribute("open");
+        }
       });
     });
-  });
+    document.querySelectorAll("details.abh-disc-edit").forEach(function (box) {
+      if (box.getAttribute("data-abh-bound")) {
+        return;
+      }
+      box.setAttribute("data-abh-bound", "1");
+      box.addEventListener("toggle", function () {
+        if (!box.open) {
+          return;
+        }
+        document.querySelectorAll("details.abh-disc-edit").forEach(function (other) {
+          if (other === box || !other.open) {
+            return;
+          }
+          other.removeAttribute("open");
+          var form = other.querySelector("form");
+          if (form && form.reset) {
+            form.reset();
+          }
+        });
+      });
+    });
+  }
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", bindAll);
+  } else {
+    bindAll();
+  }
 })();
-</script>
 JS;
 }
+
+add_action(
+	"wp_enqueue_scripts",
+	function () {
+		if ( is_admin() || ! is_singular( "movie" ) ) {
+			return;
+		}
+		wp_register_script( "abh-disc-labels", false, array(), "1.1", true );
+		wp_enqueue_script( "abh-disc-labels" );
+		wp_localize_script( "abh-disc-labels", "abhDiscLabels", array_values( abh_disc_known_labels() ) );
+		wp_add_inline_script( "abh-disc-labels", abh_disc_label_script() );
+	}
+);
 
 function abh_disc_markup( $movie_id = 0 ) {
 	$movie_id = $movie_id ? (int) $movie_id : (int) get_the_ID();
@@ -1769,20 +2009,21 @@ function abh_disc_markup( $movie_id = 0 ) {
 	$open   = ( ( $code === "error" && abh_disc_request_id() < 1 ) || $code === "label_hidden" ) ? " open" : "";
 	$unpublished = function_exists( "abh_writeup_is_unpublished" ) && abh_writeup_is_unpublished( $movie_id ) && ( ! function_exists( "abh_movie_previewing" ) || ! abh_movie_previewing( $movie_id ) );
 	$html   = '<section class="abh-discs" id="abh-discs" aria-label="Physical Media">';
+	$html  .= '<style>.abh-disc-fb-notes,.abh-disc-fb-notes p{float:none!important;word-spacing:normal!important;letter-spacing:normal!important}.abh-disc-shop{color:#2A4657!important;font-size:.8rem;font-weight:700;text-decoration:underline!important;text-underline-offset:2px;background:none!important;padding:0!important}.abh-disc-shop:hover,.abh-disc-shop:focus{color:#D48B1F!important}.abh-disc-ebay-note{margin:8px 0 0;color:#919191;font-size:.72rem;line-height:1.3}.abh-disc-toolbar{display:flex;align-items:flex-start;flex-wrap:wrap;gap:.35rem 1.35rem;margin:8px 0 0}.abh-disc-toolbar .abh-disc-add{margin:0;flex:1 1 auto;min-width:0}.abh-disc-toolbar .abh-discs-login{margin:0;flex:0 1 auto}.abh-disc-correct{flex:0 0 auto;font-size:.88rem;font-weight:600;color:#D48B1F;text-decoration:underline;text-underline-offset:3px;white-space:nowrap}.abh-disc-correct:hover,.abh-disc-correct:focus{color:#2A4657}.abh-disc-label-field{overflow:visible;position:relative;z-index:5}.abh-disc-label-combo{position:relative;display:block}.abh-disc-label-suggest{position:fixed;z-index:100000;margin:0;padding:6px 0;list-style:none;background:#fff;border:1px solid rgba(0,0,0,.12);border-radius:12px;box-shadow:0 12px 28px rgba(0,0,0,.18);max-height:340px;overflow:auto}.abh-disc-label-suggest:not([hidden]){display:block!important}.abh-disc-label-suggest li{display:flex;align-items:center;margin:0;padding:0}.abh-disc-label-suggest .abh-disc-label-pick{flex:1 1 auto;display:block;width:100%;padding:8px 12px;border:0;background:transparent;text-align:left;cursor:pointer;color:#2A4657;font:inherit;font-size:13px;font-weight:700;line-height:1.25}.abh-disc-label-suggest li.is-active .abh-disc-label-pick,.abh-disc-label-suggest .abh-disc-label-pick:hover{background:#f6f1e6}.abh-disc-label-suggest .abh-disc-label-empty{padding:10px 12px;font-size:13px;color:#6b7c86}.abh-disc-label-suggest .abh-disc-label-remove{flex:0 0 auto;margin:0 6px 0 0;padding:4px 8px;border:0;background:transparent;color:#6b7c86;font-size:1rem;line-height:1;cursor:pointer}.abh-disc-label-suggest .abh-disc-label-remove:hover{color:#8a3b2b}</style>';
 	$html  .= '<p class="abh-discs-title">Physical Media</p>';
 	$html  .= abh_disc_notice_html();
-	$notes = function_exists( "abh_physical_notes_for_movie" ) ? abh_physical_notes_for_movie( $movie_id ) : "";
-	if ( $notes === "" ) {
-		$notes = get_post_meta( $movie_id, "abh_fb_physical_notes", true );
-		$notes = is_string( $notes ) ? trim( $notes ) : "";
-		if ( $unpublished ) {
-			$notes = "";
-		}
+	$notes = function_exists( "abh_physical_comment_notes" ) ? abh_physical_comment_notes( $movie_id ) : "";
+	if ( $unpublished ) {
+		$notes = "";
 	}
 	if ( $notes !== "" ) {
 		$html .= '<div class="abh-disc-fb-notes">' . wpautop( esc_html( $notes ) ) . "</div>";
 	}
-	if ( ! $discs ) {
+	$rows = function_exists( "abh_edition_rows_for_movie" ) ? abh_edition_rows_for_movie( $movie_id ) : array();
+	$ebay_earlier = function_exists( "abh_physical_has_earlier_editions" ) && abh_physical_has_earlier_editions( $rows ) && function_exists( "abh_ebay_earlier_link_html" );
+	$ebay_vintage = false;
+	$amazon_shop  = false;
+	if ( ! $discs && ! $ebay_earlier ) {
 		if ( $notes === "" ) {
 			$html .= '<p class="abh-discs-empty">No DVD, Blu-ray, or other disc editions listed yet. Add one if you own it.</p>';
 		}
@@ -1790,9 +2031,24 @@ function abh_disc_markup( $movie_id = 0 ) {
 		$html .= '<div class="abh-disc-list">';
 		foreach ( $discs as $disc ) {
 			$html .= abh_disc_card_html( $disc, $movie_id );
+			$shop_fields = array(
+				"format" => abh_disc_meta( $disc->ID, "abh_disc_format" ),
+				"year"   => abh_disc_meta( $disc->ID, "abh_disc_year" ),
+			);
+			if ( function_exists( "abh_ebay_should_link_edition" ) && abh_ebay_should_link_edition( $shop_fields ) ) {
+				$ebay_vintage = true;
+			}
+			if ( function_exists( "abh_amazon_should_link_edition" ) && abh_amazon_should_link_edition( $shop_fields ) ) {
+				$amazon_shop = true;
+			}
+		}
+		if ( $ebay_earlier ) {
+			$html .= abh_ebay_earlier_link_html( $movie_id );
 		}
 		$html .= "</div>";
 	}
+	$contact = home_url( "/contact/" );
+	$html   .= '<div class="abh-disc-toolbar">';
 	if ( is_user_logged_in() ) {
 		$html .= '<details class="abh-disc-add"' . $open . ">";
 		$html .= "<summary>Add an Edition</summary>";
@@ -1801,8 +2057,17 @@ function abh_disc_markup( $movie_id = 0 ) {
 	} else {
 		$html .= '<p class="abh-discs-login"><button type="button" class="abh-login-gate frm_submit button" data-login-title="Add a Disc Edition" data-login-copy="Create a free account to list DVD, Blu-ray, and other physical releases you own.">Sign In to Add a Release</button></p>';
 	}
+	$html .= '<a class="abh-disc-correct" href="' . esc_url( $contact ) . '">Submit a Correction</a>';
+	$html .= "</div>";
+	if ( $ebay_vintage || $ebay_earlier ) {
+		if ( function_exists( "abh_ebay_disclosure_html" ) ) {
+			$html .= abh_ebay_disclosure_html();
+		}
+	}
+	if ( $amazon_shop && function_exists( "abh_amazon_disclosure_html" ) ) {
+		$html .= abh_amazon_disclosure_html();
+	}
 	$html .= "</section>";
-	$html .= abh_disc_label_script();
 	return $html;
 }
 
@@ -2043,6 +2308,19 @@ function abh_save_movie_editions( $movie_id, $rows ) {
 		if ( $new_id ) {
 			$keep[] = (int) $new_id;
 			$saved++;
+			continue;
+		}
+		if ( function_exists( "abh_edition_exists" ) ) {
+			$have_id = 0;
+			foreach ( abh_edition_list( $movie_id ) as $post ) {
+				if ( abh_edition_covers( abh_edition_fields_from_post( $post->ID ), $fields ) ) {
+					$have_id = (int) $post->ID;
+					break;
+				}
+			}
+			if ( $have_id ) {
+				$keep[] = $have_id;
+			}
 		}
 	}
 	foreach ( abh_edition_list( $movie_id ) as $post ) {

@@ -274,19 +274,12 @@ function abh_publish_movie_writeup( $movie_id, $args ) {
 
 	if ( $args['editions'] !== null && function_exists( 'abh_save_movie_editions' ) ) {
 		abh_save_movie_editions( $movie_id, (array) $args['editions'] );
-		if ( function_exists( 'abh_physical_notes_from_editions' ) ) {
-			$summary = abh_physical_notes_from_editions( (array) $args['editions'] );
-			$notes   = function_exists( 'abh_physical_notes_keep_links' )
-				? abh_physical_notes_keep_links( (string) $args['physical_notes'], $summary )
-				: $summary;
-			if ( $notes !== '' && function_exists( 'abh_apply_physical_notes' ) ) {
-				abh_apply_physical_notes( $movie_id, $notes, 'staff', false );
-			} elseif ( $args['physical_notes'] !== null && function_exists( 'abh_apply_physical_notes' ) ) {
-				abh_apply_physical_notes( $movie_id, (string) $args['physical_notes'], 'staff', false );
-			}
-		}
-	} elseif ( $args['physical_notes'] !== null && function_exists( 'abh_apply_physical_notes' ) ) {
-		abh_apply_physical_notes( $movie_id, (string) $args['physical_notes'], 'staff', true );
+	}
+	if ( $args['physical_notes'] !== null && function_exists( 'abh_apply_physical_notes' ) ) {
+		$notes = function_exists( 'abh_physical_notes_keep_links' )
+			? abh_physical_notes_keep_links( (string) $args['physical_notes'], '' )
+			: trim( (string) $args['physical_notes'] );
+		abh_apply_physical_notes( $movie_id, $notes, 'staff', false );
 	}
 
 	if ( function_exists( 'abh_fb_save_footer_flag' ) ) {
@@ -1373,6 +1366,9 @@ function abh_compose_writeup_page() {
 	$agent_nonce   = wp_create_nonce( 'abh_claude_agent' );
 	$saved_suggestions = function_exists( 'abh_claude_stored_suggestions' ) ? abh_claude_stored_suggestions() : array();
 	$claude_ready = function_exists( 'abh_claude_api_key' ) && abh_claude_api_key() !== '';
+	$ebay_ready   = function_exists( 'abh_ebay_catalog_ready' ) && abh_ebay_catalog_ready();
+	$upcmdb_ready = function_exists( 'abh_upcmdb_ready' ) && abh_upcmdb_ready();
+	$physical_ready = $claude_ready || $ebay_ready || $upcmdb_ready;
 	$claude_settings = function_exists( 'abh_claude_settings_url' ) ? abh_claude_settings_url() : admin_url( 'options-general.php?page=abh-claude' );
 	$ajax_url     = admin_url( 'admin-ajax.php' );
 	$can_fb       = function_exists( 'abh_fb_can_push' ) && abh_fb_can_push();
@@ -1812,11 +1808,11 @@ function abh_compose_writeup_page() {
 					<button type="button" class="button" id="abh_pick_images">Add photos</button>
 					<p class="description">Drag to set the order. Shown in the writeup gallery on the movie page, and included in this order when posting to Facebook.</p>
 				</div>
-				<?php if ( $claude_ready ) : ?>
+				<?php if ( $physical_ready ) : ?>
 				<div class="abh-field abh-claude-for-tmdb">
-					<label for="abh_claude_physical_prompt">Prompt for Claude <span style="font-weight:400;color:#646970">(optional)</span></label>
+					<label for="abh_claude_physical_prompt"><?php echo ( $upcmdb_ready || $ebay_ready ) ? 'Search hint' : 'Prompt for Claude'; ?> <span style="font-weight:400;color:#646970">(optional)</span></label>
 					<textarea name="abh_claude_physical_prompt" id="abh_claude_physical_prompt" rows="1" placeholder="<?php echo esc_attr( 'Example: Criterion DVD in 2003 and Region A Blu-ray in 2011 only' ); ?>"><?php echo esc_textarea( $sticky_prompt ); ?></textarea>
-					<p class="description">Sent with Search Physical Media. It can limit which editions to include. It does not publish them.</p>
+					<p class="description"><?php echo ( $upcmdb_ready || $ebay_ready ) ? 'Prefers matching labels or formats in the catalog results. It does not publish them.' : 'Sent with Search Physical Media. It can limit which editions to include. It does not publish them.'; ?></p>
 				</div>
 				<?php endif; ?>
 				<div class="abh-field">
@@ -1824,13 +1820,23 @@ function abh_compose_writeup_page() {
 						<span class="abh-writeup-label">
 							<label>Disc editions</label>
 						</span>
-						<?php if ( $claude_ready ) : ?>
+						<?php if ( $physical_ready ) : ?>
 							<button type="button" class="button abh-claude-for-tmdb" id="abh_claude_physical_only">Search Physical Media</button>
 						<?php endif; ?>
 					</div>
 					<?php echo function_exists( 'abh_edition_admin_editor_html' ) ? abh_edition_admin_editor_html( $sticky_editions ) : ''; ?>
-					<?php if ( $claude_ready ) : ?>
-						<p class="description abh-claude-for-tmdb" id="abh_physical_status">Searches for DVD, Blu-ray, 4K, VHS, Betamax, and LaserDisc releases and fills these fields. The writeup stays as it is.</p>
+					<?php if ( $physical_ready ) : ?>
+						<p class="description abh-claude-for-tmdb" id="abh_physical_status"><?php
+						if ( $upcmdb_ready && $ebay_ready ) {
+							echo 'Searches UPCMDB for DVD, Blu-ray, and 4K, then eBay for VHS, Betamax, and LaserDisc. The writeup stays as it is.';
+						} elseif ( $upcmdb_ready ) {
+							echo 'Searches UPCMDB for DVD, Blu-ray, and 4K editions and fills these fields. The writeup stays as it is.';
+						} elseif ( $ebay_ready ) {
+							echo 'Searches eBay listings for DVD, Blu-ray, 4K, VHS, Betamax, and LaserDisc and fills these fields. The writeup stays as it is.';
+						} else {
+							echo 'Searches for DVD, Blu-ray, 4K, VHS, Betamax, and LaserDisc releases and fills these fields. The writeup stays as it is.';
+						}
+						?></p>
 					<?php endif; ?>
 					<p class="description">Shown on the movie page. Edit or remove a row before you save.</p>
 				</div>
@@ -1842,7 +1848,7 @@ function abh_compose_writeup_page() {
 						</span>
 					</div>
 					<textarea class="large-text" rows="5" name="abh_physical_notes" id="abh_physical_notes" placeholder="JustWatch or other link, if you want one on the Facebook comment."><?php echo esc_textarea( $sticky_notes ); ?></textarea>
-					<p class="description">Don’t include a VIEWING OPTIONS heading — Facebook adds that. This is the first-comment text: the two latest releases by name, older tape and LaserDisc in brief.</p>
+					<p class="description">Don’t include a VIEWING OPTIONS heading — Facebook adds that. Optional JustWatch or other link only. The edition cards already list the discs.</p>
 				</div>
 				<div class="abh-field abh-checks">
 					<label>
@@ -2112,6 +2118,7 @@ function abh_compose_writeup_page() {
 		var agentNonce = <?php echo wp_json_encode( $agent_nonce ); ?>;
 		var savedSuggestions = <?php echo wp_json_encode( $saved_suggestions ); ?>;
 		var claudeReady = <?php echo $claude_ready ? 'true' : 'false'; ?>;
+		var physicalReady = <?php echo $physical_ready ? 'true' : 'false'; ?>;
 		var pendingListUrl = <?php echo wp_json_encode( admin_url( 'edit.php?post_type=movie&abh_list=pending' ) ); ?>;
 		var queryInput = document.getElementById("abh_tmdb_query");
 		var resultsEl = document.getElementById("abh_tmdb_results");
@@ -2560,7 +2567,7 @@ function abh_compose_writeup_page() {
 		}
 
 		var physicalBtn = document.getElementById("abh_claude_physical_only");
-		if (physicalBtn && claudeReady) {
+		if (physicalBtn && physicalReady) {
 			physicalBtn.addEventListener("click", function () {
 				var mode = "tmdb";
 				var checked = form.querySelector(".abh-compose-modes input:checked");
@@ -2619,12 +2626,6 @@ function abh_compose_writeup_page() {
 							return;
 						}
 						if (editor) editor.replace(editions);
-						var notesEl = document.getElementById("abh_physical_notes");
-						if (notesEl && json.data && json.data.notes) {
-							notesEl.value = json.data.notes;
-							notesEl.dispatchEvent(new Event("input", { bubbles: true }));
-							if (typeof syncFbFooter === "function") syncFbFooter();
-						}
 						setPhysicalStatus("Found " + editions.length + " disc edition" + (editions.length === 1 ? "" : "s") + ". Edit the fields, then save.");
 					})
 					.catch(function () {

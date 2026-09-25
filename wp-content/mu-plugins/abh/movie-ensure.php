@@ -542,6 +542,9 @@ function abh_ensure_movie_page_from_tmdb( $tmdb_id ) {
 		update_post_meta( $post_id, $key, $value );
 	}
 	abh_attach_movie_poster( (int) $post_id );
+	if ( function_exists( 'abh_physical_seed_new_movie' ) ) {
+		abh_physical_seed_new_movie( (int) $post_id );
+	}
 	// Categories are recorded only when a writeup is published/scheduled, not on creation from search.
 	clean_post_cache( $post_id );
 	wp_cache_delete( 'abh_movie_id_' . $tmdb_id, 'abh' );

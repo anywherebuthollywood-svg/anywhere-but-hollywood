@@ -388,6 +388,15 @@ add_action(
 					&& abh_user_can_compose_writeup()
 					&& function_exists( 'abh_claude_api_key' )
 					&& abh_claude_api_key() !== '';
+				$can_physical      = function_exists( 'abh_user_can_compose_writeup' )
+					&& abh_user_can_compose_writeup()
+					&& (
+						$can_claude
+						|| ( function_exists( 'abh_ebay_catalog_ready' ) && abh_ebay_catalog_ready() )
+						|| ( function_exists( 'abh_upcmdb_ready' ) && abh_upcmdb_ready() )
+					);
+				$ebay_physical     = function_exists( 'abh_ebay_catalog_ready' ) && abh_ebay_catalog_ready();
+				$upcmdb_physical   = function_exists( 'abh_upcmdb_ready' ) && abh_upcmdb_ready();
 				$claude_ready      = $can_claude && ( $claude_is_draft || $claude_is_catalog );
 				if ( $claude_ready ) {
 					$saved_angle   = (string) get_post_meta( $post->ID, 'abh_claude_angle', true );
@@ -702,7 +711,7 @@ add_action(
   });
 })();
 </script>';
-				if ( $can_claude && ! isset( $claude_nonce ) ) {
+				if ( $can_physical && ! isset( $claude_nonce ) ) {
 					$claude_nonce  = wp_create_nonce( 'abh_claude_draft' );
 					$claude_manual = get_post_meta( $post->ID, 'abh_manual_movie', true ) === '1';
 					$claude_tmdb   = '';
@@ -712,16 +721,16 @@ add_action(
 						$claude_tmdb = abh_normalize_tmdb_id( get_post_meta( $post->ID, 'cf_tmdb_id', true ) );
 					}
 				}
-				if ( $can_claude ) {
+				if ( $can_physical ) {
 					$saved_prompt = (string) get_post_meta( $post->ID, 'abh_claude_physical_prompt', true );
-					echo '<p style="margin:1rem 0 .35rem"><label for="abh_claude_physical_prompt"><strong>Prompt for Claude</strong> <span style="font-weight:400;color:#646970">(optional)</span></label></p>';
+					echo '<p style="margin:1rem 0 .35rem"><label for="abh_claude_physical_prompt"><strong>' . ( ( $upcmdb_physical || $ebay_physical ) ? 'Search hint' : 'Prompt for Claude' ) . '</strong> <span style="font-weight:400;color:#646970">(optional)</span></label></p>';
 					echo '<textarea name="abh_claude_physical_prompt" id="abh_claude_physical_prompt" rows="1" placeholder="' . esc_attr( 'Example: Criterion DVD in 2003 and Region A Blu-ray in 2011 only' ) . '" style="width:100%;max-width:100%;height:30px;min-height:30px;box-sizing:border-box;line-height:28px;padding:0 8px;resize:vertical;overflow:auto">' . esc_textarea( $saved_prompt ) . '</textarea>';
-					echo '<p class="description">Sent with Search Physical Media. It can limit which editions to include. Update the movie to keep it.</p>';
+					echo '<p class="description">' . ( ( $upcmdb_physical || $ebay_physical ) ? 'Prefers matching labels or formats in the catalog results. Update the movie to keep it.' : 'Sent with Search Physical Media. It can limit which editions to include. Update the movie to keep it.' ) . '</p>';
 				}
 				$edition_rows = function_exists( 'abh_edition_rows_for_movie' ) ? abh_edition_rows_for_movie( $post->ID ) : array();
 				echo '<p style="display:flex;align-items:center;justify-content:space-between;gap:.75rem;margin:1rem 0 .35rem">';
 				echo '<strong>Disc editions</strong>';
-				if ( $can_claude ) {
+				if ( $can_physical ) {
 					echo '<button type="button" class="button" id="abh_editorial_physical">Search Physical Media</button>';
 				}
 				echo '</p>';
@@ -730,10 +739,19 @@ add_action(
 					echo abh_edition_admin_editor_html( $edition_rows );
 					echo function_exists( 'abh_edition_admin_script' ) ? abh_edition_admin_script() : '';
 				}
-				if ( $can_claude ) {
-					echo '<p class="description" id="abh_editorial_physical_status">Searches for DVD, Blu-ray, 4K, VHS, Betamax, and LaserDisc releases and fills these fields. Update the movie to save them.</p>';
+				if ( $can_physical ) {
+					if ( $upcmdb_physical && $ebay_physical ) {
+						$physical_status = 'Searches UPCMDB for DVD, Blu-ray, and 4K, then eBay for VHS, Betamax, and LaserDisc. Update the movie to save them.';
+					} elseif ( $upcmdb_physical ) {
+						$physical_status = 'Searches UPCMDB for DVD, Blu-ray, and 4K editions and fills these fields. Update the movie to save them.';
+					} elseif ( $ebay_physical ) {
+						$physical_status = 'Searches eBay listings for DVD, Blu-ray, 4K, VHS, Betamax, and LaserDisc and fills these fields. Update the movie to save them.';
+					} else {
+						$physical_status = 'Searches for DVD, Blu-ray, 4K, VHS, Betamax, and LaserDisc releases and fills these fields. Update the movie to save them.';
+					}
+					echo '<p class="description" id="abh_editorial_physical_status">' . esc_html( $physical_status ) . '</p>';
 				}
-				if ( $can_claude ) {
+				if ( $can_physical ) {
 					echo '<script>
 (function(){
   var btn = document.getElementById("abh_editorial_physical");
@@ -767,11 +785,6 @@ add_action(
           return;
         }
         if (editor) editor.replace(editions);
-        var notes = document.getElementById("abh_physical_notes");
-        if (notes && json.data && json.data.notes) {
-          notes.value = json.data.notes;
-          notes.dispatchEvent(new Event("input", { bubbles: true }));
-        }
         if (status) status.textContent = "Found " + editions.length + " disc edition" + (editions.length === 1 ? "" : "s") + ". Update the movie to keep them.";
       })
       .catch(function(){
@@ -787,7 +800,7 @@ add_action(
 				echo '</p>';
 				echo '<textarea name="abh_physical_notes" id="abh_physical_notes" rows="5" style="width:100%" placeholder="JustWatch or other link, if you want one on the Facebook comment.">' . esc_textarea( $notes ) . '</textarea>';
 				echo '<script>(function(){function words(v){var t=String(v||"").trim();if(!t)return 0;return t.split(/\\s+/).length;}function bind(id,outId){var el=document.getElementById(id),out=document.getElementById(outId);if(!el||!out)return;function paint(){var n=words(el.value);out.textContent=n===1?"1 word":n+" words";}el.addEventListener("input",paint);paint();}bind("abh_editorial_text","abh_editorial_words");bind("abh_physical_notes","abh_physical_words");})();</script>';
-				echo '<p class="description">Facebook prepends VIEWING OPTIONS. Filled from the editions: latest releases by name, older tape and LaserDisc in brief.</p>';
+				echo '<p class="description">Facebook prepends VIEWING OPTIONS. Optional JustWatch or other link only. The edition cards already list the discs.</p>';
 				$want_footer = function_exists( 'abh_fb_want_viewing_footer' ) ? abh_fb_want_viewing_footer( $post->ID ) : ( trim( $notes ) !== '' );
 				echo '<p><label><input type="checkbox" name="abh_fb_footer_viewing_options" id="abh_fb_footer_viewing_options" value="1" ' . checked( $want_footer, true, false ) . ' /> Sync to Facebook first comment</label></p>';
 				echo '<p class="description">Posts these viewing options as the first comment on the Facebook post. Uncheck to keep them on the site only. Update the movie to save this before posting to Facebook.</p>';
@@ -977,19 +990,14 @@ add_action(
 			}
 		}
 		if ( isset( $_POST['abh_editions'] ) && function_exists( 'abh_save_movie_editions' ) && function_exists( 'abh_edition_rows_from_request' ) ) {
-			$rows = abh_edition_rows_from_request();
-			abh_save_movie_editions( (int) $post_id, $rows );
-			if ( function_exists( 'abh_physical_notes_from_editions' ) ) {
-				$summary = abh_physical_notes_from_editions( $rows );
-				$notes   = function_exists( 'abh_physical_notes_keep_links' )
-					? abh_physical_notes_keep_links( isset( $_POST['abh_physical_notes'] ) ? wp_unslash( $_POST['abh_physical_notes'] ) : '', $summary )
-					: $summary;
-				if ( $notes !== '' && function_exists( 'abh_apply_physical_notes' ) ) {
-					abh_apply_physical_notes( (int) $post_id, $notes, 'staff', false );
-				}
+			abh_save_movie_editions( (int) $post_id, abh_edition_rows_from_request() );
+		}
+		if ( isset( $_POST['abh_physical_notes'] ) && function_exists( 'abh_apply_physical_notes' ) ) {
+			$notes = isset( $_POST['abh_physical_notes'] ) ? wp_unslash( $_POST['abh_physical_notes'] ) : '';
+			if ( function_exists( 'abh_physical_notes_keep_links' ) ) {
+				$notes = abh_physical_notes_keep_links( $notes, '' );
 			}
-		} elseif ( isset( $_POST['abh_physical_notes'] ) && function_exists( 'abh_apply_physical_notes' ) ) {
-			abh_apply_physical_notes( (int) $post_id, wp_unslash( $_POST['abh_physical_notes'] ), 'staff', true );
+			abh_apply_physical_notes( (int) $post_id, $notes, 'staff', false );
 		}
 		if ( function_exists( 'abh_fb_save_footer_flag' ) ) {
 			abh_fb_save_footer_flag( (int) $post_id, ! empty( $_POST['abh_fb_footer_viewing_options'] ) );
@@ -1019,7 +1027,39 @@ function abh_movie_admin_list_filter() {
 		return '';
 	}
 	$v = sanitize_key( wp_unslash( $_GET['abh_list'] ) );
-	return in_array( $v, array( 'catalog', 'on_site', 'scheduled', 'facebook', 'drafts', 'pending' ), true ) ? $v : '';
+	return in_array( $v, array( 'catalog', 'on_site', 'scheduled', 'facebook', 'drafts', 'pending', 'has_media', 'no_media', 'has_discs', 'no_discs' ), true ) ? $v : '';
+}
+
+/**
+ * Published disc counts for movie IDs on the current list screen.
+ *
+ * @param int $movie_id
+ * @return int
+ */
+function abh_movie_admin_disc_count( $movie_id ) {
+	static $map = null;
+	$movie_id = (int) $movie_id;
+	if ( $map === null ) {
+		$map = array();
+		global $wp_query, $wpdb;
+		$ids = array();
+		if ( isset( $wp_query->posts ) && is_array( $wp_query->posts ) ) {
+			foreach ( $wp_query->posts as $post ) {
+				$ids[] = is_object( $post ) ? (int) $post->ID : (int) $post;
+			}
+		}
+		$ids = array_values( array_filter( $ids ) );
+		if ( $ids ) {
+			$in   = implode( ',', $ids );
+			$rows = $wpdb->get_results(
+				"SELECT post_parent, COUNT(*) AS n FROM {$wpdb->posts} WHERE post_type = 'abh_disc' AND post_status = 'publish' AND post_parent IN ({$in}) GROUP BY post_parent"
+			);
+			foreach ( (array) $rows as $row ) {
+				$map[ (int) $row->post_parent ] = (int) $row->n;
+			}
+		}
+	}
+	return isset( $map[ $movie_id ] ) ? $map[ $movie_id ] : 0;
 }
 
 /**
@@ -1750,6 +1790,8 @@ function abh_movie_admin_status_counts() {
 			)
 		),
 		'facebook'  => (int) $wpdb->get_var( "SELECT COUNT(p.ID) {$base} AND EXISTS (SELECT 1 FROM {$wpdb->postmeta} f WHERE f.post_id = p.ID AND f.meta_key = 'abh_fb_post_id' AND f.meta_value <> '')" ),
+		'has_media' => (int) $wpdb->get_var( "SELECT COUNT(p.ID) {$base} AND EXISTS (SELECT 1 FROM {$wpdb->posts} d WHERE d.post_type = 'abh_disc' AND d.post_status = 'publish' AND d.post_parent = p.ID)" ),
+		'no_media'  => (int) $wpdb->get_var( "SELECT COUNT(p.ID) {$base} AND NOT EXISTS (SELECT 1 FROM {$wpdb->posts} d WHERE d.post_type = 'abh_disc' AND d.post_status = 'publish' AND d.post_parent = p.ID)" ),
 	);
 	return $counts;
 }
@@ -2148,6 +2190,7 @@ add_filter(
 			if ( $key === 'title' ) {
 				$new['abh_writeup']  = 'Writeup';
 				$new['abh_facebook'] = 'Facebook';
+				$new['abh_media']    = 'Media';
 			}
 		}
 		return $new;
@@ -2188,6 +2231,15 @@ add_action(
 			echo 'On site';
 			return;
 		}
+		if ( $column === 'abh_media' ) {
+			$n = abh_movie_admin_disc_count( $post_id );
+			if ( $n < 1 ) {
+				echo '<span style="color:#646970">None</span>';
+				return;
+			}
+			echo esc_html( (string) $n );
+			return;
+		}
 		if ( $column !== 'abh_facebook' ) {
 			return;
 		}
@@ -2212,6 +2264,70 @@ add_action(
 		echo '<span style="color:#646970">Not posted</span>';
 	},
 	10,
+	2
+);
+
+add_filter(
+	'manage_edit-movie_sortable_columns',
+	function ( $cols ) {
+		$cols['abh_writeup']              = 'abh_writeup';
+		$cols['abh_facebook']             = 'abh_facebook';
+		$cols['abh_media']                = 'abh_media';
+		$cols['taxonomy-movie_category']  = 'movie_category';
+		$cols['author']                   = 'author';
+		return $cols;
+	}
+);
+
+add_filter(
+	'posts_clauses',
+	function ( $clauses, $query ) {
+		if ( ! is_admin() || ! $query instanceof WP_Query || ! $query->is_main_query() ) {
+			return $clauses;
+		}
+		if ( $query->get( 'post_type' ) !== 'movie' ) {
+			return $clauses;
+		}
+		$orderby = isset( $_GET['orderby'] ) ? sanitize_key( wp_unslash( $_GET['orderby'] ) ) : '';
+		$order   = strtoupper( (string) $query->get( 'order' ) ) === 'DESC' ? 'DESC' : 'ASC';
+		if ( ! in_array( $orderby, array( 'abh_writeup', 'abh_facebook', 'abh_media', 'movie_category' ), true ) ) {
+			return $clauses;
+		}
+		global $wpdb;
+		$p = $wpdb->posts;
+		$m = $wpdb->postmeta;
+		if ( $orderby === 'abh_media' ) {
+			$clauses['join'] .= " LEFT JOIN ( SELECT post_parent AS movie_id, COUNT(*) AS n FROM {$p} WHERE post_type = 'abh_disc' AND post_status = 'publish' GROUP BY post_parent ) abh_media_n ON abh_media_n.movie_id = {$p}.ID";
+			$clauses['orderby'] = "IFNULL(abh_media_n.n, 0) {$order}, {$p}.post_title ASC";
+			return $clauses;
+		}
+		if ( $orderby === 'movie_category' ) {
+			$tax = function_exists( 'abh_movie_category_taxonomy' ) ? abh_movie_category_taxonomy() : 'movie_category';
+			$clauses['join'] .= $wpdb->prepare(
+				" LEFT JOIN ( SELECT tr.object_id, MIN(t.name) AS cat_name FROM {$wpdb->term_relationships} tr INNER JOIN {$wpdb->term_taxonomy} tt ON tt.term_taxonomy_id = tr.term_taxonomy_id AND tt.taxonomy = %s INNER JOIN {$wpdb->terms} t ON t.term_id = tt.term_id GROUP BY tr.object_id ) abh_cat ON abh_cat.object_id = {$p}.ID",
+				$tax
+			);
+			$nulls = $order === 'ASC' ? 'IS NULL, abh_cat.cat_name ASC' : 'IS NOT NULL, abh_cat.cat_name DESC';
+			$clauses['orderby'] = "abh_cat.cat_name {$nulls}, {$p}.post_title ASC";
+			return $clauses;
+		}
+		$clauses['join'] .= " LEFT JOIN ( SELECT post_id, MAX(meta_value) AS v FROM {$m} WHERE meta_key = 'abh_editorial' GROUP BY post_id ) abh_ed ON abh_ed.post_id = {$p}.ID";
+		$clauses['join'] .= " LEFT JOIN ( SELECT post_id, MAX(meta_value) AS v FROM {$m} WHERE meta_key = 'abh_writeup_draft' GROUP BY post_id ) abh_draft ON abh_draft.post_id = {$p}.ID";
+		$clauses['join'] .= " LEFT JOIN ( SELECT post_id, MAX(meta_value) AS v FROM {$m} WHERE meta_key = 'abh_writeup_hold_until' GROUP BY post_id ) abh_hold ON abh_hold.post_id = {$p}.ID";
+		if ( $orderby === 'abh_writeup' ) {
+			$clauses['join'] .= " LEFT JOIN ( SELECT post_id, MAX(meta_value) AS v FROM {$m} WHERE meta_key = 'abh_writeup_pending_at' GROUP BY post_id ) abh_pend ON abh_pend.post_id = {$p}.ID";
+			$cutoff = esc_sql( wp_date( 'Y-m-d\TH:i' ) );
+			$now    = time();
+			$clauses['orderby'] = "CASE WHEN TRIM(IFNULL(abh_ed.v,'')) = '' THEN 0 WHEN abh_draft.v = '1' AND abh_pend.v > '{$cutoff}' THEN 2 WHEN abh_draft.v = '1' THEN 1 WHEN abh_hold.v+0 > {$now} THEN 3 ELSE 4 END {$order}, {$p}.post_title ASC";
+			return $clauses;
+		}
+		$clauses['join'] .= " LEFT JOIN ( SELECT post_id, MAX(meta_value) AS v FROM {$m} WHERE meta_key = 'abh_fb_post_id' GROUP BY post_id ) abh_fb ON abh_fb.post_id = {$p}.ID";
+		$clauses['join'] .= " LEFT JOIN ( SELECT post_id, MAX(meta_value) AS v FROM {$m} WHERE meta_key = 'abh_fb_push_when_live' GROUP BY post_id ) abh_fb_live ON abh_fb_live.post_id = {$p}.ID";
+		$now = time();
+		$clauses['orderby'] = "CASE WHEN TRIM(IFNULL(abh_ed.v,'')) = '' THEN 0 WHEN TRIM(IFNULL(abh_fb.v,'')) <> '' THEN 3 WHEN abh_hold.v+0 > {$now} AND abh_fb_live.v = '1' THEN 2 ELSE 1 END {$order}, {$p}.post_title ASC";
+		return $clauses;
+	},
+	20,
 	2
 );
 
@@ -2257,6 +2373,8 @@ add_filter(
 			'on_site'   => 'On site',
 			'scheduled' => 'Not on site',
 			'facebook'  => 'Facebook',
+			'has_media' => 'Has media',
+			'no_media'  => 'No media',
 		);
 		foreach ( $items as $key => $label ) {
 			$url  = add_query_arg( 'abh_list', $key, $base );
@@ -2296,6 +2414,28 @@ add_filter(
 	2
 );
 
+add_filter(
+	'posts_where',
+	function ( $where, $query ) {
+		if ( ! is_admin() || ! $query instanceof WP_Query || ! $query->is_main_query() ) {
+			return $where;
+		}
+		if ( $query->get( 'post_type' ) !== 'movie' ) {
+			return $where;
+		}
+		$filter = abh_movie_admin_list_filter();
+		if ( ! in_array( $filter, array( 'has_media', 'no_media', 'has_discs', 'no_discs' ), true ) ) {
+			return $where;
+		}
+		global $wpdb;
+		$exists = "EXISTS (SELECT 1 FROM {$wpdb->posts} abh_d WHERE abh_d.post_type = 'abh_disc' AND abh_d.post_status = 'publish' AND abh_d.post_parent = {$wpdb->posts}.ID)";
+		$where .= in_array( $filter, array( 'has_media', 'has_discs' ), true ) ? " AND {$exists}" : " AND NOT {$exists}";
+		return $where;
+	},
+	11,
+	2
+);
+
 add_action(
 	'pre_get_posts',
 	function ( $query ) {
@@ -2304,6 +2444,10 @@ add_action(
 		}
 		if ( $query->get( 'post_type' ) !== 'movie' ) {
 			return;
+		}
+		$sort = isset( $_GET['orderby'] ) ? sanitize_key( wp_unslash( $_GET['orderby'] ) ) : '';
+		if ( in_array( $sort, array( 'abh_writeup', 'abh_facebook', 'abh_media', 'movie_category' ), true ) ) {
+			$query->set( 'orderby', 'none' );
 		}
 		$filter = abh_movie_admin_list_filter();
 		if ( $filter === '' ) {
