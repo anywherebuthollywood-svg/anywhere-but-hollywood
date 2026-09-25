@@ -880,9 +880,8 @@ add_action(
 				update_post_meta( $post_id, 'abh_editor_publish_note', 'pending_past' );
 			} else {
 				$when = isset( $_POST['abh_editor_go_live'] ) ? sanitize_text_field( wp_unslash( $_POST['abh_editor_go_live'] ) ) : '';
-				update_post_meta( $post_id, 'abh_writeup_pending_at', $when );
-				update_post_meta( $post_id, 'abh_editor_go_live_draft', $when );
 				update_post_meta( $post_id, 'abh_writeup_draft_fb', empty( $_POST['abh_editor_push_fb'] ) ? '0' : '1' );
+				abh_writeup_place_pending( $post_id, $when );
 				update_post_meta( $post_id, 'abh_editor_publish_note', 'pending' );
 			}
 		} elseif ( $publishing && $text !== '' ) {
@@ -995,26 +994,44 @@ function abh_movie_admin_list_filter() {
 }
 
 /**
+ * Which Movies list is in morning order and can be dragged.
+ *
+ * Quick Edit posts this back so the redrawn row keeps its handle.
+ *
+ * @return string pending|held|''
+ */
+function abh_movie_list_schedule_kind() {
+	if ( isset( $_POST['abh_schedule_kind'] ) ) {
+		$kind = sanitize_key( wp_unslash( $_POST['abh_schedule_kind'] ) );
+		return in_array( $kind, array( 'pending', 'held' ), true ) ? $kind : '';
+	}
+	if ( ! is_admin() ) {
+		return '';
+	}
+	if ( isset( $_GET['orderby'] ) && sanitize_key( wp_unslash( $_GET['orderby'] ) ) !== '' ) {
+		return '';
+	}
+	if ( isset( $_GET['s'] ) && trim( (string) wp_unslash( $_GET['s'] ) ) !== '' ) {
+		return '';
+	}
+	$status = isset( $_GET['post_status'] ) ? sanitize_key( wp_unslash( $_GET['post_status'] ) ) : '';
+	$filter = abh_movie_admin_list_filter();
+	if ( $filter === 'scheduled' ) {
+		return 'held';
+	}
+	if ( $status === 'draft' || $filter === 'pending' ) {
+		return 'pending';
+	}
+	return '';
+}
+
+/**
  * Drafts, Pending, and Not on site lists, in morning order, where rows can be dragged.
  *
  * @return bool
  */
 function abh_movie_list_schedule_reorder() {
-	if ( ! is_admin() ) {
-		return false;
-	}
-	$status = isset( $_GET['post_status'] ) ? sanitize_key( wp_unslash( $_GET['post_status'] ) ) : '';
-	$filter = abh_movie_admin_list_filter();
-	if ( $status !== 'draft' && $filter !== 'pending' && $filter !== 'scheduled' ) {
-		return false;
-	}
-	if ( isset( $_GET['orderby'] ) && sanitize_key( wp_unslash( $_GET['orderby'] ) ) !== '' ) {
-		return false;
-	}
-	if ( isset( $_GET['s'] ) && trim( (string) wp_unslash( $_GET['s'] ) ) !== '' ) {
-		return false;
-	}
-	return true;
+	return abh_movie_list_schedule_kind() !== '';
 }
 
 /**
@@ -1023,7 +1040,7 @@ function abh_movie_list_schedule_reorder() {
  * @return bool
  */
 function abh_movie_list_held_reorder() {
-	return abh_movie_admin_list_filter() === 'scheduled' && abh_movie_list_schedule_reorder();
+	return abh_movie_list_schedule_kind() === 'held';
 }
 
 /**
@@ -1073,6 +1090,453 @@ function abh_writeup_alternating_slots( $count, $anchor_ts ) {
 	return $slots;
 }
 
+
+/**
+ * Pending drafts and held writeups that already have a future time.
+ *
+ * @param string $kind pending|held|'' empty is both.
+ * @return array<int,array{id:int,ts:int,kind:string}>
+ */
+function abh_writeup_timed_queue( $kind = '' ) {
+	global $wpdb;
+	$kind   = $kind === 'held' || $kind === 'pending' ? $kind : '';
+	$cutoff = function_exists( 'wp_date' ) ? wp_date( 'Y-m-d\TH:i' ) : gmdate( 'Y-m-d\TH:i' );
+	$ids    = $wpdb->get_col(
+		$wpdb->prepare(
+			"SELECT p.ID FROM {$wpdb->posts} p
+			 WHERE p.post_type = 'movie' AND p.post_status IN ('publish','draft')
+			 AND (
+			   EXISTS (
+			     SELECT 1 FROM {$wpdb->postmeta} pend
+			     WHERE pend.post_id = p.ID AND pend.meta_key = 'abh_writeup_pending_at' AND pend.meta_value > %s
+			   )
+			   OR EXISTS (
+			     SELECT 1 FROM {$wpdb->postmeta} hold
+			     WHERE hold.post_id = p.ID AND hold.meta_key = 'abh_writeup_hold_until' AND hold.meta_value+0 > %d
+			   )
+			 )",
+			$cutoff,
+			time()
+		)
+	);
+	$out = array();
+	foreach ( (array) $ids as $id ) {
+		$id = (int) $id;
+		if ( abh_writeup_is_draft( $id ) ) {
+			if ( $kind === 'held' ) {
+				continue;
+			}
+			$ts = abh_writeup_pending_ts( $id );
+			if ( $ts > time() ) {
+				$out[] = array(
+					'id'   => $id,
+					'ts'   => $ts,
+					'kind' => 'pending',
+				);
+			}
+			continue;
+		}
+		if ( $kind === 'pending' ) {
+			continue;
+		}
+		if ( abh_writeup_is_held( $id ) ) {
+			$out[] = array(
+				'id'   => $id,
+				'ts'   => abh_writeup_hold_until( $id ),
+				'kind' => 'held',
+			);
+		}
+	}
+	return $out;
+}
+
+/**
+ * Date labels for the Movies list after a pending or held time changes.
+ *
+ * @param int[]|null $ids If set, only these IDs. Missing ones come back empty.
+ * @return array<int,array{state:string,when:string,pending:string,ts:int,kind:string}>
+ */
+function abh_writeup_queue_row_labels( $ids = null ) {
+	$want = null;
+	if ( is_array( $ids ) ) {
+		$want = array();
+		foreach ( $ids as $id ) {
+			$id = (int) $id;
+			if ( $id > 0 ) {
+				$want[ $id ] = true;
+			}
+		}
+	}
+	$out = array();
+	foreach ( abh_writeup_timed_queue() as $row ) {
+		$id = (int) $row['id'];
+		if ( $want !== null && ! isset( $want[ $id ] ) ) {
+			continue;
+		}
+		$ts    = (int) $row['ts'];
+		$label = $ts ? wp_date( 'D, M j, g:i a', $ts ) : '';
+		$kind  = (string) $row['kind'];
+		$out[ $id ] = array(
+			'state'   => $kind === 'held' ? 'Not on site' : 'Pending',
+			'when'    => $label,
+			'pending' => $kind === 'pending' ? (string) get_post_meta( $id, 'abh_writeup_pending_at', true ) : '',
+			'ts'      => $ts,
+			'kind'    => $kind,
+		);
+	}
+	if ( $want !== null ) {
+		foreach ( array_keys( $want ) as $id ) {
+			if ( ! isset( $out[ $id ] ) ) {
+				$out[ $id ] = array(
+					'state'   => '',
+					'when'    => '',
+					'pending' => '',
+					'ts'      => 0,
+					'kind'    => '',
+				);
+			}
+		}
+	}
+	return $out;
+}
+
+/**
+ * @param int    $movie_id
+ * @param string $when
+ * @param string $kind pending|held
+ */
+function abh_writeup_assign_time( $movie_id, $when, $kind = 'pending' ) {
+	$movie_id = (int) $movie_id;
+	$when     = str_replace( ' ', 'T', trim( (string) $when ) );
+	if ( $movie_id < 1 || $when === '' ) {
+		return;
+	}
+	if ( $kind === 'held' ) {
+		$ts = function_exists( 'abh_timestamp_from_site_datetime' ) ? (int) abh_timestamp_from_site_datetime( $when ) : 0;
+		if ( $ts <= time() ) {
+			return;
+		}
+		update_post_meta( $movie_id, 'abh_writeup_hold_until', $ts );
+		wp_clear_scheduled_hook( 'abh_writeup_go_live', array( $movie_id ) );
+		wp_schedule_single_event( $ts, 'abh_writeup_go_live', array( $movie_id ) );
+		return;
+	}
+	update_post_meta( $movie_id, 'abh_writeup_pending_at', $when );
+	update_post_meta( $movie_id, 'abh_editor_go_live_draft', $when );
+	delete_post_meta( $movie_id, 'abh_writeup_hold_until' );
+	delete_post_meta( $movie_id, 'abh_fb_push_when_live' );
+	wp_clear_scheduled_hook( 'abh_writeup_go_live', array( $movie_id ) );
+}
+
+/**
+ * @param array $rows
+ */
+function abh_writeup_sort_timed_rows( &$rows ) {
+	usort(
+		$rows,
+		function ( $a, $b ) {
+			if ( $a['ts'] === $b['ts'] ) {
+				return $a['id'] - $b['id'];
+			}
+			return ( $a['ts'] < $b['ts'] ) ? -1 : 1;
+		}
+	);
+}
+
+/**
+ * @return int[][] Hour/minute pairs in daily order.
+ */
+function abh_writeup_pattern_clocks() {
+	$primary = function_exists( 'abh_writeup_default_clock' ) ? abh_writeup_default_clock() : '09:00';
+	$second  = function_exists( 'abh_writeup_default_clock_second' ) ? abh_writeup_default_clock_second() : '';
+	$primary = array_map( 'intval', explode( ':', $primary ) );
+	if ( $second === '' ) {
+		return array( $primary );
+	}
+	$other    = array_map( 'intval', explode( ':', $second ) );
+	$first_m  = ( $primary[0] * 60 ) + $primary[1];
+	$second_m = ( $other[0] * 60 ) + $other[1];
+	return $second_m > $first_m ? array( $primary, $other ) : array( $other, $primary );
+}
+
+/**
+ * Next pattern times strictly after $after_ts.
+ *
+ * @param int $count
+ * @param int $after_ts
+ * @return string[]
+ */
+function abh_writeup_pattern_slots_after( $count, $after_ts ) {
+	$count    = (int) $count;
+	$after_ts = (int) $after_ts;
+	$slots    = array();
+	if ( $count < 1 ) {
+		return $slots;
+	}
+	$tz     = function_exists( 'wp_timezone' ) ? wp_timezone() : new DateTimeZone( 'UTC' );
+	$clocks = abh_writeup_pattern_clocks();
+	$day    = ( new DateTimeImmutable( '@' . $after_ts ) )->setTimezone( $tz )->setTime( 0, 0, 0 );
+	$floor  = time() + 30;
+	$guard  = 0;
+	while ( count( $slots ) < $count && $guard < 400 ) {
+		$guard++;
+		foreach ( $clocks as $hm ) {
+			$slot = $day->setTime( (int) $hm[0], (int) $hm[1], 0 );
+			$ts   = $slot->getTimestamp();
+			if ( $ts > $after_ts && $ts > $floor ) {
+				$slots[] = $slot->format( 'Y-m-d\TH:i' );
+				if ( count( $slots ) >= $count ) {
+					return $slots;
+				}
+			}
+		}
+		$day = $day->modify( '+1 day' );
+	}
+	return $slots;
+}
+
+/**
+ * Pattern times immediately before $before_ts, closest first, then chronological.
+ *
+ * @param int $count
+ * @param int $before_ts
+ * @return string[]
+ */
+function abh_writeup_pattern_slots_before( $count, $before_ts ) {
+	$count     = (int) $count;
+	$before_ts = (int) $before_ts;
+	$rev       = array();
+	if ( $count < 1 ) {
+		return $rev;
+	}
+	$tz     = function_exists( 'wp_timezone' ) ? wp_timezone() : new DateTimeZone( 'UTC' );
+	$clocks = array_reverse( abh_writeup_pattern_clocks() );
+	$day    = ( new DateTimeImmutable( '@' . $before_ts ) )->setTimezone( $tz )->setTime( 0, 0, 0 );
+	$floor  = time() + 30;
+	$guard  = 0;
+	while ( count( $rev ) < $count && $guard < 400 ) {
+		$guard++;
+		foreach ( $clocks as $hm ) {
+			$slot = $day->setTime( (int) $hm[0], (int) $hm[1], 0 );
+			$ts   = $slot->getTimestamp();
+			if ( $ts < $before_ts && $ts > $floor ) {
+				$rev[] = $slot->format( 'Y-m-d\TH:i' );
+				if ( count( $rev ) >= $count ) {
+					break 2;
+				}
+			}
+		}
+		$day = $day->modify( '-1 day' );
+	}
+	return array_reverse( $rev );
+}
+
+/**
+ * First pattern time at or after $ts.
+ *
+ * @param int $ts
+ * @return string
+ */
+function abh_writeup_snap_pattern_slot( $ts ) {
+	$ts    = (int) $ts;
+	$slots = abh_writeup_pattern_slots_after( 1, $ts - 1 );
+	return $slots ? (string) $slots[0] : '';
+}
+
+/**
+ * First pattern time still in the future.
+ *
+ * @return int
+ */
+function abh_writeup_next_pattern_ts() {
+	$when = abh_writeup_snap_pattern_slot( time() );
+	if ( $when === '' || ! function_exists( 'abh_timestamp_from_site_datetime' ) ) {
+		return 0;
+	}
+	return (int) abh_timestamp_from_site_datetime( $when );
+}
+
+/**
+ * Pack one list — pending drafts or held writeups — onto consecutive mornings.
+ *
+ * A pin keeps that film on the chosen slot. The rest of that list fills every
+ * other morning from the block's first day, so moving the earliest film later
+ * does not leave a hole. Pending and held stay on their own lists.
+ *
+ * @param string $kind    pending|held
+ * @param int    $pin_id
+ * @param int    $pin_ts
+ */
+function abh_writeup_pack_kind( $kind, $pin_id = 0, $pin_ts = 0 ) {
+	$kind   = $kind === 'held' ? 'held' : 'pending';
+	$pin_id = (int) $pin_id;
+	$pin_ts = (int) $pin_ts;
+	$rows   = abh_writeup_timed_queue( $kind );
+	if ( $pin_id ) {
+		$found = false;
+		foreach ( $rows as $row ) {
+			if ( (int) $row['id'] === $pin_id ) {
+				$found = true;
+				break;
+			}
+		}
+		if ( ! $found ) {
+			$rows[] = array(
+				'id'   => $pin_id,
+				'ts'   => $pin_ts > 0 ? $pin_ts : time() + 60,
+				'kind' => $kind,
+			);
+		}
+	}
+	if ( ! $rows ) {
+		return;
+	}
+	abh_writeup_sort_timed_rows( $rows );
+	$next  = abh_writeup_next_pattern_ts();
+	$start = (int) $rows[0]['ts'];
+	if ( $next && $start < $next ) {
+		$start = $next;
+	}
+
+	$pin_when = '';
+	if ( $pin_id && $pin_ts > 0 ) {
+		$pin_when = abh_writeup_snap_pattern_slot( $pin_ts );
+		$pin_ts   = $pin_when !== '' && function_exists( 'abh_timestamp_from_site_datetime' )
+			? (int) abh_timestamp_from_site_datetime( $pin_when )
+			: 0;
+		if ( $pin_ts <= time() ) {
+			return;
+		}
+		if ( $pin_ts < $start ) {
+			$start = $pin_ts;
+		}
+	}
+
+	$others = array();
+	foreach ( $rows as $row ) {
+		if ( $pin_id && (int) $row['id'] === $pin_id ) {
+			continue;
+		}
+		$others[] = $row;
+	}
+	abh_writeup_sort_timed_rows( $others );
+
+	if ( ! $pin_id || ! $pin_ts || $pin_when === '' ) {
+		$times = abh_writeup_pattern_slots_after( count( $rows ), $start - 1 );
+		foreach ( $rows as $i => $row ) {
+			if ( isset( $times[ $i ] ) ) {
+				abh_writeup_assign_time( (int) $row['id'], $times[ $i ], $kind );
+			}
+		}
+		return;
+	}
+
+	$n     = count( $others ) + 1;
+	$probe = abh_writeup_pattern_slots_after( max( $n, 120 ), $start - 1 );
+	$pin_i = null;
+	foreach ( $probe as $i => $when ) {
+		$ts = function_exists( 'abh_timestamp_from_site_datetime' )
+			? (int) abh_timestamp_from_site_datetime( $when )
+			: 0;
+		if ( $ts && (int) floor( $ts / 60 ) === (int) floor( $pin_ts / 60 ) ) {
+			$pin_i = $i;
+			break;
+		}
+	}
+
+	if ( $pin_i !== null && $pin_i < $n ) {
+		$window = array_slice( $probe, 0, $n );
+		$oi     = 0;
+		foreach ( $window as $i => $when ) {
+			if ( $i === $pin_i ) {
+				abh_writeup_assign_time( $pin_id, $pin_when, $kind );
+				continue;
+			}
+			if ( isset( $others[ $oi ] ) ) {
+				abh_writeup_assign_time( (int) $others[ $oi ]['id'], $when, $kind );
+				$oi++;
+			}
+		}
+		return;
+	}
+
+	if ( $pin_i !== null && count( $others ) >= $pin_i ) {
+		for ( $i = 0; $i < $pin_i; $i++ ) {
+			abh_writeup_assign_time( (int) $others[ $i ]['id'], $probe[ $i ], $kind );
+		}
+		abh_writeup_assign_time( $pin_id, $pin_when, $kind );
+		$after = array_slice( $others, $pin_i );
+		$slots = abh_writeup_pattern_slots_after( count( $after ), $pin_ts );
+		foreach ( $after as $i => $row ) {
+			if ( isset( $slots[ $i ] ) ) {
+				abh_writeup_assign_time( (int) $row['id'], $slots[ $i ], $kind );
+			}
+		}
+		return;
+	}
+
+	$fit      = abh_writeup_pattern_slots_before( count( $others ), $pin_ts );
+	$overflow = array();
+	$take     = count( $fit );
+	$skip     = count( $others ) - $take;
+	foreach ( $others as $i => $row ) {
+		if ( $i < $skip ) {
+			$overflow[] = $row;
+		} elseif ( isset( $fit[ $i - $skip ] ) ) {
+			abh_writeup_assign_time( (int) $row['id'], $fit[ $i - $skip ], $kind );
+		}
+	}
+	abh_writeup_assign_time( $pin_id, $pin_when, $kind );
+	if ( $overflow ) {
+		$slots = abh_writeup_pattern_slots_after( count( $overflow ), $pin_ts );
+		foreach ( $overflow as $i => $row ) {
+			if ( isset( $slots[ $i ] ) ) {
+				abh_writeup_assign_time( (int) $row['id'], $slots[ $i ], $kind );
+			}
+		}
+	}
+}
+
+/**
+ * Pack pending and held films onto consecutive pattern times, each list alone.
+ *
+ * A pin keeps that film on the chosen slot. Anyone already on that slot,
+ * and the rest of that list, fill every other morning from the first day
+ * still in the block. The other list is left alone.
+ *
+ * @param int    $pin_id
+ * @param int    $pin_ts
+ * @param string $pin_kind pending|held
+ */
+function abh_writeup_pack_timed_queue( $pin_id = 0, $pin_ts = 0, $pin_kind = 'pending' ) {
+	$pin_id   = (int) $pin_id;
+	$pin_kind = $pin_kind === 'held' ? 'held' : 'pending';
+	if ( $pin_id ) {
+		abh_writeup_pack_kind( $pin_kind, $pin_id, (int) $pin_ts );
+		return;
+	}
+	abh_writeup_pack_kind( $pin_kind );
+}
+
+/**
+ * Park a draft at $when. That slot is theirs. Anyone already there is pushed
+ * to the next pattern time, and the rest of the queue stays consecutive.
+ *
+ * @param int    $movie_id
+ * @param string $when datetime-local
+ * @return bool
+ */
+function abh_writeup_place_pending( $movie_id, $when ) {
+	$movie_id = (int) $movie_id;
+	$when     = str_replace( ' ', 'T', trim( (string) $when ) );
+	$ts       = function_exists( 'abh_timestamp_from_site_datetime' ) ? (int) abh_timestamp_from_site_datetime( $when ) : 0;
+	if ( $movie_id < 1 || $when === '' || $ts <= time() ) {
+		return false;
+	}
+	abh_writeup_pack_timed_queue( $movie_id, $ts, 'pending' );
+	return true;
+}
+
 /**
  * Give pending drafts the daily times from Settings → Writeup drafts.
  *
@@ -1120,7 +1584,6 @@ function abh_reorder_pending_schedule( $ids ) {
 		}
 	}
 	$times = abh_writeup_alternating_slots( count( $rows ), $anchor );
-	$out   = array();
 	foreach ( $rows as $i => $row ) {
 		$id   = (int) $row['id'];
 		$when = (string) $times[ $i ];
@@ -1129,14 +1592,9 @@ function abh_reorder_pending_schedule( $ids ) {
 		delete_post_meta( $id, 'abh_writeup_hold_until' );
 		delete_post_meta( $id, 'abh_fb_push_when_live' );
 		wp_clear_scheduled_hook( 'abh_writeup_go_live', array( $id ) );
-		$ts         = abh_writeup_pending_ts( $id );
-		$label      = $ts ? wp_date( 'D, M j, g:i a', $ts ) : '';
-		$out[ $id ] = array(
-			'state' => 'Pending ' . $label,
-			'when'  => $label,
-		);
 	}
-	return $out;
+	abh_writeup_pack_timed_queue( 0, 0, 'pending' );
+	return abh_writeup_queue_row_labels( $clean );
 }
 
 /**
@@ -1181,7 +1639,6 @@ function abh_reorder_held_schedule( $ids ) {
 		}
 	}
 	$times = abh_writeup_alternating_slots( count( $rows ), $anchor );
-	$out   = array();
 	foreach ( $rows as $i => $row ) {
 		$id = (int) $row['id'];
 		$ts = function_exists( 'abh_timestamp_from_site_datetime' )
@@ -1193,13 +1650,9 @@ function abh_reorder_held_schedule( $ids ) {
 		update_post_meta( $id, 'abh_writeup_hold_until', $ts );
 		wp_clear_scheduled_hook( 'abh_writeup_go_live', array( $id ) );
 		wp_schedule_single_event( $ts, 'abh_writeup_go_live', array( $id ) );
-		$label      = wp_date( 'D, M j, g:i a', $ts );
-		$out[ $id ] = array(
-			'state' => 'Not on site ' . $label,
-			'when'  => $label,
-		);
 	}
-	return $out;
+	abh_writeup_pack_timed_queue( 0, 0, 'held' );
+	return abh_writeup_queue_row_labels( $clean );
 }
 
 /**
@@ -1257,7 +1710,7 @@ add_filter(
 			$states['abh_draft'] = 'Writeup draft';
 			$pending_ts = function_exists( 'abh_writeup_pending_ts' ) ? abh_writeup_pending_ts( $post->ID ) : 0;
 			if ( $pending_ts > time() ) {
-				$states['abh_pending'] = 'Pending ' . wp_date( 'D, M j, g:i a', $pending_ts );
+				$states['abh_pending'] = 'Pending';
 			}
 			return $states;
 		}
@@ -1266,11 +1719,7 @@ add_filter(
 			return $states;
 		}
 		if ( abh_writeup_is_held( $post->ID ) ) {
-			$hold_ts = function_exists( 'abh_writeup_hold_until' ) ? abh_writeup_hold_until( $post->ID ) : 0;
-			$when    = $hold_ts > time()
-				? ' <span class="abh-schedule-when">' . esc_html( wp_date( 'D, M j, g:i a', $hold_ts ) ) . '</span>'
-				: '';
-			$states['abh_held'] = '<span style="color:#b32d2e">Not on site</span>' . $when;
+			$states['abh_held'] = '<span style="color:#b32d2e">Not on site</span>';
 		}
 		return $states;
 	},
@@ -1362,8 +1811,35 @@ add_action(
 		if ( ! $post || $post->post_type !== 'movie' ) {
 			return;
 		}
+		$pending = (string) get_post_meta( $post->ID, 'abh_writeup_pending_at', true );
 		echo '<div class="abh_writeup_draft">' . ( abh_writeup_is_draft( $post->ID ) ? '1' : '0' ) . '</div>';
+		echo '<div class="abh_writeup_pending">' . esc_html( $pending ) . '</div>';
 	}
+);
+
+add_action(
+	'quick_edit_custom_box',
+	function ( $column, $post_type ) {
+		if ( $post_type !== 'movie' || $column !== 'abh_writeup' ) {
+			return;
+		}
+		if ( ! function_exists( 'abh_user_can_compose_writeup' ) || ! abh_user_can_compose_writeup() ) {
+			return;
+		}
+		$clock = function_exists( 'abh_writeup_default_clock' ) ? abh_writeup_default_clock() : '09:00';
+		$kind  = function_exists( 'abh_movie_list_schedule_kind' ) ? abh_movie_list_schedule_kind() : '';
+		echo '<fieldset class="inline-edit-col-left"><div class="inline-edit-col abh-quick-pending">';
+		if ( $kind !== '' ) {
+			echo '<input type="hidden" name="abh_schedule_kind" value="' . esc_attr( $kind ) . '" />';
+		}
+		echo '<label><span class="title">Pending</span><span class="input-text-wrap">';
+		echo '<input type="datetime-local" name="abh_writeup_pending_at" value="" step="60" />';
+		echo '</span></label>';
+		echo '<span class="abh-quick-pending-help">This film keeps that time. A film already there moves to the next morning. The list stays consecutive. Empty clears it.</span>';
+		echo '</div></fieldset>';
+	},
+	10,
+	2
 );
 
 add_action(
@@ -1384,14 +1860,24 @@ add_action(
 			if ( ! get_post_meta( $post_id, 'abh_writeup_draft_when', true ) ) {
 				update_post_meta( $post_id, 'abh_writeup_draft_when', current_time( 'mysql' ) );
 			}
+			$when = isset( $_POST['abh_writeup_pending_at'] ) ? sanitize_text_field( wp_unslash( $_POST['abh_writeup_pending_at'] ) ) : '';
+			$when = str_replace( ' ', 'T', $when );
+			if ( $when === '' ) {
+				delete_post_meta( $post_id, 'abh_writeup_pending_at' );
+				abh_writeup_pack_timed_queue( 0, 0, 'pending' );
+				return;
+			}
+			abh_writeup_place_pending( $post_id, $when );
 			return;
 		}
 		if ( $status === 'publish' && abh_writeup_is_draft( $post_id ) ) {
 			delete_post_meta( $post_id, 'abh_writeup_draft' );
 			delete_post_meta( $post_id, 'abh_writeup_draft_when' );
 			delete_post_meta( $post_id, 'abh_writeup_draft_fb' );
+			delete_post_meta( $post_id, 'abh_writeup_pending_at' );
 			delete_post_meta( $post_id, 'abh_writeup_hold_until' );
 			wp_clear_scheduled_hook( 'abh_writeup_go_live', array( $post_id ) );
+			abh_writeup_pack_timed_queue( 0, 0, 'pending' );
 		}
 	},
 	20
@@ -1404,7 +1890,15 @@ add_action(
 		if ( ! $screen || $screen->base !== 'edit' || $screen->post_type !== 'movie' ) {
 			return;
 		}
-		echo '<script>jQuery(function($){if(typeof inlineEditPost==="undefined")return;var edit=inlineEditPost.edit;inlineEditPost.edit=function(id){var result=edit.apply(this,arguments);var realId=typeof id==="object"?this.getId(id):id;var mark=$("#inline_"+realId+" .abh_writeup_draft").text();if(mark==="1"){$("tr.inline-edit-row select[name=_status]").val("abh_writeup_draft");}return result;};});</script>';
+		$can_compose = function_exists( 'abh_user_can_compose_writeup' ) && abh_user_can_compose_writeup();
+		$nonce       = $can_compose ? wp_create_nonce( 'abh_writeup_queue_labels' ) : '';
+		$sort        = function_exists( 'abh_movie_list_schedule_reorder' ) && abh_movie_list_schedule_reorder() ? '1' : '0';
+		echo '<style>.inline-edit-row .abh-quick-pending{margin-top:6px}.inline-edit-row .abh-quick-pending .title{min-width:5rem}.inline-edit-row .abh-quick-pending input[type=datetime-local]{width:100%;max-width:16rem}.inline-edit-row .abh-quick-pending-help{display:block;margin:.25rem 0 0 5rem;color:#646970;font-size:12px}</style>';
+		echo '<script>jQuery(function($){function ensureHandles(){var list=$("#the-list");list.children("tr.abh-schedule-row").each(function(){var cell=$(this).children("td.column-abh_writeup");if(!cell.length||cell.find(".abh-schedule-handle").length)return;cell.prepend(\'<span class="abh-schedule-handle dashicons dashicons-menu" title="Drag to another morning" role="button" aria-label="Drag to another morning"></span> \');});if(list.hasClass("ui-sortable")){list.sortable("refresh");}}function paintQueue(rows,sort){$.each(rows||{},function(id,row){var tr=$("#post-"+id);if(!tr.length)return;if(row.ts){tr.attr("data-abh-ts",row.ts);tr.addClass("abh-schedule-row");if(row.kind==="held"){tr.addClass("abh-held-schedule");}else if(row.kind==="pending"){tr.addClass("abh-pending-schedule");}}else{tr.removeAttr("data-abh-ts");}if(row.state){tr.find(".post-state").filter(function(){return $(this).text().indexOf("Pending")===0;}).text(row.state);}if(row.when){tr.find(".abh-schedule-when").text(row.when);}var hidden=$("#inline_"+id+" .abh_writeup_pending");if(hidden.length){hidden.text(row.pending||"");}});ensureHandles();if(!sort)return;var list=$("#the-list");var sched=list.children("tr.abh-schedule-row");if(sched.length<2)return;var sorted=sched.get().sort(function(a,b){var ta=parseInt($(a).attr("data-abh-ts"),10)||0;var tb=parseInt($(b).attr("data-abh-ts"),10)||0;if(ta===tb)return 0;if(!ta)return 1;if(!tb)return -1;return ta-tb;});var after=sched.last().next();sched.detach();if(after.length){$(sorted).insertBefore(after);}else{list.append(sorted);}if(list.hasClass("ui-sortable")){list.sortable("refresh");}}window.abhPaintWriteupQueue=paintQueue;';
+		if ( $can_compose ) {
+			echo 'function refreshQueue(){var ids=$("#the-list tr[id^=\'post-\']").map(function(){return String(this.id||"").replace("post-","");}).get();if(!ids.length)return;$.post(ajaxurl,{action:"abh_writeup_queue_labels",_ajax_nonce:"' . esc_js( $nonce ) . '",ids:ids}).done(function(res){if(!res||!res.success||!res.data||!res.data.rows){window.location.reload();return;}paintQueue(res.data.rows,' . esc_js( $sort ) . ');}).fail(function(){window.location.reload();});}$(document).ajaxSuccess(function(e,xhr,settings){var data=settings&&settings.data;if(typeof data!=="string")return;if(!/(?:^|&)action=inline-save(?:&|$)/.test(data))return;if(data.indexOf("post_type=movie")===-1&&data.indexOf("screen=edit-movie")===-1)return;setTimeout(refreshQueue,50);});';
+		}
+		echo 'if(typeof inlineEditPost==="undefined")return;var edit=inlineEditPost.edit;function paintPending(row){var status=row.find("select[name=_status]").val();row.find(".abh-quick-pending").toggle(status==="abh_writeup_draft");}inlineEditPost.edit=function(id){var result=edit.apply(this,arguments);var realId=typeof id==="object"?this.getId(id):id;var row=$("tr.inline-edit-row");var mark=$("#inline_"+realId+" .abh_writeup_draft").text();if(mark==="1"){row.find("select[name=_status]").val("abh_writeup_draft");}var pending=$.trim($("#inline_"+realId+" .abh_writeup_pending").text());row.find("input[name=abh_writeup_pending_at]").val(pending);paintPending(row);row.find("select[name=_status]").off("change.abhPending").on("change.abhPending",function(){paintPending(row);});return result;};});</script>';
 	}
 );
 
@@ -1962,6 +2456,18 @@ add_action(
 );
 
 add_action(
+	'wp_ajax_abh_writeup_queue_labels',
+	function () {
+		check_ajax_referer( 'abh_writeup_queue_labels' );
+		if ( ! function_exists( 'abh_user_can_compose_writeup' ) || ! abh_user_can_compose_writeup() ) {
+			wp_send_json_error( array( 'message' => 'Forbidden.' ) );
+		}
+		$ids = isset( $_POST['ids'] ) ? array_map( 'intval', (array) wp_unslash( $_POST['ids'] ) ) : array();
+		wp_send_json_success( array( 'rows' => abh_writeup_queue_row_labels( $ids ) ) );
+	}
+);
+
+add_action(
 	'admin_enqueue_scripts',
 	function ( $hook ) {
 		if ( $hook !== 'edit.php' || ! abh_movie_list_schedule_reorder() ) {
@@ -2018,6 +2524,6 @@ add_action(
 #the-list tr.abh-schedule-row.ui-sortable-helper{display:table;background:#fff;box-shadow:0 1px 4px rgba(0,0,0,.12)}
 #the-list tr.abh-schedule-placeholder{height:46px;background:#f6f7f7}
 </style>';
-		echo '<script>jQuery(function($){var list=$("#the-list");if(!list.length||!list.find("tr.abh-schedule-row").length)return;list.sortable({items:"tr.abh-schedule-row",handle:".abh-schedule-handle",axis:"y",placeholder:"abh-schedule-placeholder",forcePlaceholderSize:true,helper:function(e,tr){var originals=tr.children();var helper=tr.clone();helper.children().each(function(i){$(this).width(originals.eq(i).width());});return helper;},update:function(){var ids=list.find("tr.abh-schedule-row").map(function(){return String(this.id||"").replace("post-","");}).get();$.post(ajaxurl,{action:"abh_reorder_pending_schedule",_ajax_nonce:"' . esc_js( $nonce ) . '",kind:"' . esc_js( $kind ) . '",ids:ids}).done(function(res){if(!res||!res.success||!res.data||!res.data.rows){window.location.reload();return;}$.each(res.data.rows,function(id,row){var tr=$("#post-"+id);tr.find(".post-state").filter(function(){return $(this).text().indexOf("Pending")===0;}).text(row.state);tr.find(".abh-schedule-when").text(row.when);});}).fail(function(){window.location.reload();});}});});</script>';
+		echo '<script>jQuery(function($){var list=$("#the-list");if(!list.length||!list.find("tr.abh-schedule-row").length)return;list.sortable({items:"tr.abh-schedule-row",handle:".abh-schedule-handle",axis:"y",placeholder:"abh-schedule-placeholder",forcePlaceholderSize:true,helper:function(e,tr){var originals=tr.children();var helper=tr.clone();helper.children().each(function(i){$(this).width(originals.eq(i).width());});return helper;},update:function(){var ids=list.find("tr.abh-schedule-row").map(function(){return String(this.id||"").replace("post-","");}).get();$.post(ajaxurl,{action:"abh_reorder_pending_schedule",_ajax_nonce:"' . esc_js( $nonce ) . '",kind:"' . esc_js( $kind ) . '",ids:ids}).done(function(res){if(!res||!res.success||!res.data||!res.data.rows){window.location.reload();return;}if(window.abhPaintWriteupQueue){window.abhPaintWriteupQueue(res.data.rows,false);return;}$.each(res.data.rows,function(id,row){var tr=$("#post-"+id);tr.find(".post-state").filter(function(){return $(this).text().indexOf("Pending")===0;}).text(row.state);tr.find(".abh-schedule-when").text(row.when);});}).fail(function(){window.location.reload();});}});});</script>';
 	}
 );

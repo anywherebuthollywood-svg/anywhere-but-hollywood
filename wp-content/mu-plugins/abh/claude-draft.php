@@ -157,11 +157,14 @@ function abh_claude_settings_page() {
 				update_option( $clock_key, $clock_match[1] . ':' . $clock_match[2], false );
 			}
 		}
+		if ( function_exists( 'abh_writeup_pack_timed_queue' ) ) {
+			abh_writeup_pack_timed_queue( 0, 0, 'pending' );
+		}
 		echo '<div class="updated"><p>Saved.</p></div>';
 	}
 	$has_key = abh_claude_api_key() !== '';
 	echo '<div class="wrap"><h1>Writeup drafts</h1>';
-	echo '<p>Compose can ask Claude for a first draft of the writeup, and for a short list of cult Independent or International films that are not posted yet. Drafts use the five published writeups with the most Facebook engagement. A comment counts as four reactions and a share counts as two. Suggestions use the same posts as a pattern, with an emphasis on cult titles, then drop anything already posted or anything TMDB does not confirm. Nothing is published from either button.</p>';
+	echo '<p>Compose can ask Claude for a first draft of the writeup, and for a short list of Independent or International films that are not posted yet. Drafts use the five published writeups with the most Facebook engagement. A comment counts as four reactions and a share counts as two. Suggestions use the same posts as a pattern. On Compose you can lean the list toward cult or prestige, and name a genre. Then anything already posted, or anything TMDB does not confirm, is dropped. Nothing is published from either button.</p>';
 	echo '<p><a class="button" href="' . esc_url( admin_url( 'edit.php?post_type=movie&page=abh-compose-writeup' ) ) . '">Compose writeup</a></p>';
 	echo '<form method="post">';
 	wp_nonce_field( 'abh_claude_settings' );
@@ -190,7 +193,7 @@ function abh_claude_settings_page() {
 	echo '</td></tr><tr><th><label for="abh_writeup_default_time_second">Second post</label></th><td>';
 	echo '<input type="time" id="abh_writeup_default_time_second" name="abh_writeup_default_time_second" value="' . esc_attr( abh_writeup_default_clock_second() ) . '" /> ';
 	echo '<button type="button" class="button" id="abh_writeup_default_time_second_clear">Clear</button>';
-	echo '<p class="description">Leave this blank for one post a day, all at the first time. A time here is the second post on that day. Dragging the Pending list alternates the two times.</p>';
+	echo '<p class="description">Leave this blank for one post a day, all at the first time. A time here is the second post on that day. Save rebuilds the Pending list to that pattern. Not on site updates when you drag those rows.</p>';
 	echo '<script>document.getElementById("abh_writeup_default_time_second_clear").addEventListener("click",function(){var input=document.getElementById("abh_writeup_default_time_second");if(input)input.value="";});</script>';
 	echo '</td></tr></table>';
 	echo '<p><button type="submit" name="abh_claude_save" class="button button-primary">Save</button></p>';
@@ -1277,11 +1280,12 @@ function abh_claude_posted_films() {
 
 /**
  * Independent and International writeups with the strongest Facebook response.
- * Cult titles in that set are ranked a little higher so the list leans that way.
+ * A cult lean ranks those titles a little higher in the example list.
  *
+ * @param array|null $steer lean and genre from Compose.
  * @return string
  */
-function abh_claude_pattern_brief() {
+function abh_claude_pattern_brief( $steer = null ) {
 	global $wpdb;
 	$tax = function_exists( 'abh_movie_category_taxonomy' ) ? abh_movie_category_taxonomy() : 'movie_category';
 	$ids = $wpdb->get_col(
@@ -1305,7 +1309,7 @@ function abh_claude_pattern_brief() {
 			continue;
 		}
 		$cats = function_exists( 'abh_movie_core_category_slugs_for' ) ? abh_movie_core_category_slugs_for( $id ) : array();
-		if ( in_array( 'cult', (array) $cats, true ) ) {
+		if ( is_array( $steer ) && isset( $steer['lean'] ) && $steer['lean'] === 'cult' && in_array( 'cult', (array) $cats, true ) ) {
 			$score *= 1.35;
 		}
 		$ranked[] = array(
@@ -1403,12 +1407,13 @@ function abh_claude_parse_suggestions( $text ) {
 }
 
 /**
- * @param array $item
- * @param array $posted_tmdb
- * @param array $posted_keys
+ * @param array      $item
+ * @param array      $posted_tmdb
+ * @param array      $posted_keys
+ * @param array|null $steer
  * @return array|null
  */
-function abh_claude_verify_suggestion( $item, $posted_tmdb, $posted_keys ) {
+function abh_claude_verify_suggestion( $item, $posted_tmdb, $posted_keys, $steer = null ) {
 	if ( ! function_exists( 'abh_tmdb_search_movie' ) || ! function_exists( 'abh_tmdb_movie_payload' ) || ! function_exists( 'abh_tmdb_guess_category_slugs' ) ) {
 		return null;
 	}
@@ -1438,6 +1443,10 @@ function abh_claude_verify_suggestion( $item, $posted_tmdb, $posted_keys ) {
 	if ( in_array( 'cult', (array) $slugs, true ) ) {
 		$keep[] = 'cult';
 	}
+	$genre_hit = false;
+	if ( is_array( $steer ) && ! empty( $steer['genre'] ) ) {
+		$genre_hit = abh_claude_details_match_genre( $details, (string) $steer['genre'] );
+	}
 	$title = isset( $details['title'] ) ? trim( (string) $details['title'] ) : $item['title'];
 	$year  = ! empty( $details['release_date'] ) ? substr( (string) $details['release_date'], 0, 4 ) : $item['year'];
 	if ( strlen( $year ) !== 4 ) {
@@ -1459,17 +1468,200 @@ function abh_claude_verify_suggestion( $item, $posted_tmdb, $posted_keys ) {
 		'why'        => $why,
 		'poster'     => $poster,
 		'categories' => $keep,
+		'genre_hit'  => $genre_hit,
 	);
 }
 
 /**
+ * Cult, prestige, or open, plus an optional genre phrase.
+ *
+ * @param string $lean
+ * @param string $genre
+ * @return array{lean:string,genre:string}
+ */
+function abh_claude_normalize_steer( $lean = '', $genre = '' ) {
+	$lean = sanitize_key( (string) $lean );
+	if ( ! in_array( $lean, array( 'cult', 'prestige', 'open' ), true ) ) {
+		$lean = 'cult';
+	}
+	$genre = trim( preg_replace( '/\s+/', ' ', sanitize_text_field( (string) $genre ) ) );
+	if ( strlen( $genre ) > 80 ) {
+		$genre = substr( $genre, 0, 80 );
+	}
+	return array(
+		'lean'  => $lean,
+		'genre' => $genre,
+	);
+}
+
+/**
+ * Last lean and genre staff chose on Compose.
+ *
+ * @return array{lean:string,genre:string}
+ */
+function abh_claude_saved_steer() {
+	$saved = get_option( 'abh_claude_suggest_steer', array() );
+	return abh_claude_normalize_steer(
+		is_array( $saved ) && isset( $saved['lean'] ) ? $saved['lean'] : 'cult',
+		is_array( $saved ) && isset( $saved['genre'] ) ? $saved['genre'] : ''
+	);
+}
+
+/**
+ * Read lean and genre from the current request and remember them.
+ *
+ * @return array{lean:string,genre:string}
+ */
+function abh_claude_steer_from_request() {
+	$lean  = isset( $_POST['lean'] ) ? wp_unslash( $_POST['lean'] ) : '';
+	$genre = isset( $_POST['genre'] ) ? wp_unslash( $_POST['genre'] ) : '';
+	$steer = abh_claude_normalize_steer( $lean, $genre );
+	update_option( 'abh_claude_suggest_steer', $steer, false );
+	return $steer;
+}
+
+/**
+ * @param mixed $a
+ * @param mixed $b
+ * @return bool
+ */
+function abh_claude_steer_same( $a, $b ) {
+	$a = abh_claude_normalize_steer( is_array( $a ) && isset( $a['lean'] ) ? $a['lean'] : '', is_array( $a ) && isset( $a['genre'] ) ? $a['genre'] : '' );
+	$b = abh_claude_normalize_steer( is_array( $b ) && isset( $b['lean'] ) ? $b['lean'] : '', is_array( $b ) && isset( $b['genre'] ) ? $b['genre'] : '' );
+	return $a['lean'] === $b['lean'] && strtolower( $a['genre'] ) === strtolower( $b['genre'] );
+}
+
+/**
+ * @param array $details TMDB payload.
+ * @param string $genre
+ * @return bool
+ */
+function abh_claude_details_match_genre( $details, $genre ) {
+	$genre = strtolower( trim( (string) $genre ) );
+	if ( $genre === '' || ! is_array( $details ) ) {
+		return false;
+	}
+	$parts = preg_split( '/[,\/&]+/', $genre );
+	$hay   = array();
+	if ( ! empty( $details['genres'] ) && is_array( $details['genres'] ) ) {
+		foreach ( $details['genres'] as $g ) {
+			if ( ! empty( $g['name'] ) ) {
+				$hay[] = strtolower( (string) $g['name'] );
+			}
+		}
+	}
+	if ( function_exists( 'abh_tmdb_keyword_names' ) ) {
+		$hay = array_merge( $hay, (array) abh_tmdb_keyword_names( $details ) );
+	}
+	$blob = ' ' . implode( ' ', $hay ) . ' ';
+	foreach ( (array) $parts as $part ) {
+		$part = trim( (string) $part );
+		if ( $part !== '' && strpos( $blob, $part ) !== false ) {
+			return true;
+		}
+	}
+	return false;
+}
+
+/**
+ * @param array $row
+ * @param array $steer
+ * @return int
+ */
+function abh_claude_suggestion_rank( $row, $steer ) {
+	$score   = 0;
+	$is_cult = in_array( 'cult', (array) $row['categories'], true );
+	if ( isset( $steer['lean'] ) && $steer['lean'] === 'cult' && $is_cult ) {
+		$score += 2;
+	}
+	if ( isset( $steer['lean'] ) && $steer['lean'] === 'prestige' && ! $is_cult ) {
+		$score += 2;
+	}
+	if ( ! empty( $row['genre_hit'] ) ) {
+		$score += 3;
+	}
+	return $score;
+}
+
+/**
+ * Extra prompt lines for the current lean and genre.
+ *
+ * @param array $steer
+ * @return array{system:string,ask:string}
+ */
+function abh_claude_steer_prompt( $steer ) {
+	$steer = abh_claude_normalize_steer(
+		isset( $steer['lean'] ) ? $steer['lean'] : 'cult',
+		isset( $steer['genre'] ) ? $steer['genre'] : ''
+	);
+	if ( $steer['lean'] === 'prestige' ) {
+		$system = ' Emphasize prestige independent and international films: festival titles, critically regarded arthouse, and films with standing.'
+			. ' Avoid midnight movies, exploitation, and camp unless they have serious critical standing. Do not suggest studio Hollywood.';
+		$ask    = 'Suggest 8 prestige independent or international films.';
+	} elseif ( $steer['lean'] === 'open' ) {
+		$system = ' Propose a mix of independent and international films. Do not favor cult over prestige or the reverse. Do not suggest studio Hollywood.';
+		$ask    = 'Suggest 8 independent or international films.';
+	} else {
+		$system = ' Emphasize cult independent and international films: midnight movies, devoted followings, overlooked oddities, and titles people pass around.'
+			. ' Avoid prestige festival favorites and well-known arthouse canon unless they have a cult afterlife. Do not suggest studio Hollywood, even cult Hollywood.';
+		$ask    = 'Suggest 8 cult independent or cult international films.';
+	}
+	if ( $steer['genre'] !== '' ) {
+		$system .= ' Stay in this genre or mode: ' . $steer['genre'] . '.';
+		$ask    .= ' Prefer ' . $steer['genre'] . '.';
+	}
+	return array(
+		'system' => $system,
+		'ask'    => $ask,
+	);
+}
+
+/**
+ * Look-for controls on Compose. Shared by Suggest films and Draft a week.
+ */
+function abh_claude_render_suggest_steer() {
+	$steer  = function_exists( 'abh_claude_saved_steer' ) ? abh_claude_saved_steer() : array( 'lean' => 'cult', 'genre' => '' );
+	$leans  = array(
+		'cult'     => 'Cult',
+		'prestige' => 'Prestige',
+		'open'     => 'Open',
+	);
+	$genres = array( 'Horror', 'Thriller', 'Science Fiction', 'Comedy', 'Drama', 'Crime', 'Mystery', 'Fantasy', 'Animation', 'Giallo' );
+	echo '<div class="abh-suggest-steer">';
+	echo '<div class="abh-field">';
+	echo '<span class="abh-steer-heading">Look for</span>';
+	echo '<div class="abh-steer-leans" role="radiogroup" aria-label="Suggestion lean">';
+	foreach ( $leans as $value => $label ) {
+		echo '<label class="' . ( $steer['lean'] === $value ? 'is-active' : '' ) . '">';
+		echo '<input type="radio" name="abh_suggest_lean" value="' . esc_attr( $value ) . '"' . checked( $steer['lean'], $value, false ) . ' /> ';
+		echo esc_html( $label );
+		echo '</label>';
+	}
+	echo '</div>';
+	echo '<p class="description">Cult is midnight movies and devoted followings. Prestige is festival and arthouse standing. Open does not pick a side.</p>';
+	echo '</div>';
+	echo '<div class="abh-field">';
+	echo '<label for="abh_suggest_genre">Genre <span style="font-weight:400;color:#646970">(optional)</span></label>';
+	echo '<input type="text" class="regular-text" id="abh_suggest_genre" name="abh_suggest_genre" value="' . esc_attr( $steer['genre'] ) . '" list="abh_suggest_genre_list" placeholder="Horror, giallo, comedy…" autocomplete="off" />';
+	echo '<datalist id="abh_suggest_genre_list">';
+	foreach ( $genres as $name ) {
+		echo '<option value="' . esc_attr( $name ) . '"></option>';
+	}
+	echo '</datalist>';
+	echo '<p class="description">Shapes the next suggestion list. It is a lean, not a hard filter.</p>';
+	echo '</div></div>';
+}
+
+/**
+ * @param array|null $steer
  * @return array|WP_Error
  */
-function abh_claude_suggest_films() {
+function abh_claude_suggest_films( $steer = null ) {
 	if ( function_exists( 'set_time_limit' ) ) {
 		set_time_limit( 120 );
 	}
-	$patterns = abh_claude_pattern_brief();
+	$steer    = $steer ? abh_claude_normalize_steer( isset( $steer['lean'] ) ? $steer['lean'] : '', isset( $steer['genre'] ) ? $steer['genre'] : '' ) : abh_claude_saved_steer();
+	$patterns = abh_claude_pattern_brief( $steer );
 	if ( $patterns === '' ) {
 		return new WP_Error( 'abh_claude_patterns', 'No Independent or International Facebook results to model yet.' );
 	}
@@ -1487,16 +1679,16 @@ function abh_claude_suggest_films() {
 			$posted_keys[ $film['key'] ] = true;
 		}
 	}
+	$bits   = abh_claude_steer_prompt( $steer );
 	$system = 'You suggest films for Anywhere But Hollywood, a site about cult, independent, and international cinema.'
 		. ' Propose real films that have not been posted yet and that resemble the Independent and International posts that drew the most conversation.'
-		. ' Emphasize cult independent and international films: midnight movies, devoted followings, overlooked oddities, and titles people pass around.'
-		. ' Avoid prestige festival favorites and well-known arthouse canon unless they have a cult afterlife. Do not suggest studio Hollywood, even cult Hollywood.'
+		. $bits['system']
 		. ' Output a JSON array only. Each object has "title", "year" (four digits), and "why" (one sentence).'
 		. ' The sentence names the resemblance. It does not mention views, likes, comments, shares, or a predicted audience.'
 		. ' Do not suggest a film from the already-posted or draft list. Prefer films made outside the United States, or films made without a major studio.';
 	$user = "Independent and International posts that drew the most conversation (cult titles are marked):\n\n" . $patterns
 		. "\n\nAlready posted or saved as a draft (do not suggest these):\n" . implode( "\n", $posted_lines )
-		. "\n\nSuggest 8 cult independent or cult international films. JSON array only.";
+		. "\n\n" . $bits['ask'] . ' JSON array only.';
 	$text = abh_claude_message( $system, $user, 1200 );
 	if ( is_wp_error( $text ) ) {
 		return $text;
@@ -1508,7 +1700,7 @@ function abh_claude_suggest_films() {
 	$seen = array();
 	$ok   = array();
 	foreach ( $ideas as $idea ) {
-		$row = abh_claude_verify_suggestion( $idea, $posted_tmdb, $posted_keys );
+		$row = abh_claude_verify_suggestion( $idea, $posted_tmdb, $posted_keys, $steer );
 		if ( ! $row || isset( $seen[ $row['id'] ] ) ) {
 			continue;
 		}
@@ -1517,10 +1709,8 @@ function abh_claude_suggest_films() {
 	}
 	usort(
 		$ok,
-		function ( $a, $b ) {
-			$ac = in_array( 'cult', (array) $a['categories'], true ) ? 1 : 0;
-			$bc = in_array( 'cult', (array) $b['categories'], true ) ? 1 : 0;
-			return $bc - $ac;
+		function ( $a, $b ) use ( $steer ) {
+			return abh_claude_suggestion_rank( $b, $steer ) - abh_claude_suggestion_rank( $a, $steer );
 		}
 	);
 	$out = array_slice( $ok, 0, 5 );
@@ -1528,6 +1718,7 @@ function abh_claude_suggest_films() {
 		return new WP_Error( 'abh_claude_none', 'None of the suggestions were unposted Independent or International films. Try again.' );
 	}
 	abh_claude_store_suggestions( $out );
+	update_option( 'abh_claude_suggestions_steer', $steer, false );
 	return $out;
 }
 
@@ -1670,7 +1861,7 @@ function abh_ajax_claude_suggest() {
 	if ( ! function_exists( 'abh_user_can_compose_writeup' ) || ! abh_user_can_compose_writeup() ) {
 		wp_send_json_error( array( 'message' => 'You do not have permission to suggest films.' ), 403 );
 	}
-	$films = abh_claude_suggest_films();
+	$films = abh_claude_suggest_films( abh_claude_steer_from_request() );
 	if ( is_wp_error( $films ) ) {
 		$status = $films->get_error_code() === 'abh_claude_key' ? 400 : 502;
 		wp_send_json_error( array( 'message' => $films->get_error_message() ), $status );
@@ -1784,10 +1975,12 @@ function abh_claude_drop_suggestion_tmdb( $tmdb ) {
  *
  * @return array|WP_Error
  */
-function abh_claude_agent_pick_suggestion() {
-	$open = abh_claude_stored_suggestions();
-	if ( ! $open ) {
-		$fresh = abh_claude_suggest_films();
+function abh_claude_agent_pick_suggestion( $steer = null ) {
+	$steer = $steer ? abh_claude_normalize_steer( isset( $steer['lean'] ) ? $steer['lean'] : '', isset( $steer['genre'] ) ? $steer['genre'] : '' ) : abh_claude_saved_steer();
+	$open  = abh_claude_stored_suggestions();
+	$saved = get_option( 'abh_claude_suggestions_steer', array() );
+	if ( ! $open || ! abh_claude_steer_same( $saved, $steer ) ) {
+		$fresh = abh_claude_suggest_films( $steer );
 		if ( is_wp_error( $fresh ) ) {
 			return $fresh;
 		}
@@ -1806,14 +1999,15 @@ function abh_claude_agent_pick_suggestion() {
  *
  * @return array|WP_Error
  */
-function abh_claude_agent_draft_one() {
+function abh_claude_agent_draft_one( $steer = null ) {
 	if ( function_exists( 'set_time_limit' ) ) {
 		set_time_limit( 180 );
 	}
+	$steer = $steer ? abh_claude_normalize_steer( isset( $steer['lean'] ) ? $steer['lean'] : '', isset( $steer['genre'] ) ? $steer['genre'] : '' ) : abh_claude_saved_steer();
 	$tries = 0;
 	while ( $tries < 6 ) {
 		$tries++;
-		$film = abh_claude_agent_pick_suggestion();
+		$film = abh_claude_agent_pick_suggestion( $steer );
 		if ( is_wp_error( $film ) ) {
 			return $film;
 		}
@@ -2085,7 +2279,7 @@ function abh_ajax_claude_agent_step() {
 	if ( ! function_exists( 'abh_user_can_compose_writeup' ) || ! abh_user_can_compose_writeup() ) {
 		wp_send_json_error( array( 'message' => 'You do not have permission to draft writeups.' ), 403 );
 	}
-	$film = abh_claude_agent_draft_one();
+	$film = abh_claude_agent_draft_one( abh_claude_steer_from_request() );
 	if ( is_wp_error( $film ) ) {
 		$code   = $film->get_error_code();
 		$status = ( $code === 'abh_claude_key' ) ? 400 : 502;

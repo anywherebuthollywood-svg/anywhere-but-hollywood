@@ -589,6 +589,20 @@ add_action(
 .abh-compose-wrap .abh-claude-sample:first-of-type { margin-top: .75rem; }
 .abh-compose-wrap .abh-claude-sample-title { margin: 0 0 .4rem; font-weight: 600; }
 .abh-compose-wrap .abh-claude-sample-text { white-space: normal; line-height: 1.5; }
+.abh-compose-wrap .abh-suggest-steer { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; margin: .85rem 0 1rem; }
+.abh-compose-wrap .abh-steer-heading { display: block; font-weight: 600; margin: 0 0 .35rem; }
+.abh-compose-wrap .abh-steer-leans { display: flex; gap: .5rem; flex-wrap: wrap; margin: 0 0 .35rem; }
+.abh-compose-wrap .abh-steer-leans label {
+  display: inline-flex; align-items: center; gap: .35rem;
+  padding: .35rem .75rem; border: 1px solid #c3c4c7; border-radius: 999px;
+  background: #f6f7f7; cursor: pointer; font-weight: 600;
+}
+.abh-compose-wrap .abh-steer-leans label.is-active {
+  background: #1a2d38; border-color: #1a2d38; color: #fff;
+}
+.abh-compose-wrap .abh-steer-leans input { margin: 0; }
+.abh-compose-wrap .abh-suggest-steer input[type="text"] { width: 100%; max-width: 100%; }
+@media (max-width: 782px) { .abh-compose-wrap .abh-suggest-steer { grid-template-columns: 1fr; } }
 .abh-compose-wrap .abh-agent-actions { display: flex; flex-wrap: wrap; gap: .5rem; margin: .75rem 0; }
 .abh-compose-wrap .abh-agent-log { margin: .75rem 0 0; padding-left: 1.25rem; }
 .abh-compose-wrap .abh-agent-log:empty { display: none; }
@@ -831,8 +845,12 @@ function abh_compose_writeup_handle_post() {
 	}
 
 	if ( ! empty( $_POST['abh_compose_pending'] ) ) {
-		update_post_meta( $movie_id, 'abh_writeup_pending_at', $when );
-		update_post_meta( $movie_id, 'abh_editor_go_live_draft', $when );
+		if ( function_exists( 'abh_writeup_place_pending' ) ) {
+			abh_writeup_place_pending( $movie_id, $when );
+		} else {
+			update_post_meta( $movie_id, 'abh_writeup_pending_at', $when );
+			update_post_meta( $movie_id, 'abh_editor_go_live_draft', $when );
+		}
 		return array(
 			'movie_id'   => $movie_id,
 			'title'      => get_the_title( $movie_id ),
@@ -1374,6 +1392,11 @@ function abh_compose_writeup_page() {
 		<div class="abh-compose-card" id="abh-agent-card">
 			<h2 style="margin-top:0">Draft a week</h2>
 			<p>Suggests films, writes the writeup and viewing notes, and parks each one pending approval. Photos stay empty. Facebook stays off. Schedule on site is still the approval. Times come from <a href="<?php echo esc_url( $claude_settings ); ?>">Settings → Writeup drafts</a>.</p>
+			<?php
+			if ( function_exists( 'abh_claude_render_suggest_steer' ) ) {
+				abh_claude_render_suggest_steer();
+			}
+			?>
 			<div class="abh-agent-actions">
 				<button type="button" class="button button-primary" id="abh_agent_week">Draft 7 writeups</button>
 				<button type="button" class="button" id="abh_agent_one">Draft one</button>
@@ -1611,7 +1634,7 @@ function abh_compose_writeup_page() {
 					<div class="abh-field">
 						<button type="button" class="button" id="abh_claude_suggest" <?php disabled( ! $claude_ready ); ?>>Suggest films</button>
 						<?php if ( $claude_ready ) : ?>
-							<p class="description" id="abh_suggest_status"><?php echo $saved_suggestions ? esc_html( count( $saved_suggestions ) . ' film' . ( count( $saved_suggestions ) === 1 ? '' : 's' ) . ' on this list. Click one to start a writeup. They stay until you ask for a new set, and a deleted movie comes back.' ) : 'Cult independent and international films that are not posted yet, chosen because they resemble writeups people engaged with.'; ?></p>
+							<p class="description" id="abh_suggest_status"><?php echo $saved_suggestions ? esc_html( count( $saved_suggestions ) . ' film' . ( count( $saved_suggestions ) === 1 ? '' : 's' ) . ' on this list. Click one to start a writeup. They stay until you ask for a new set, and a deleted movie comes back.' ) : 'Uses Look for on Draft a week. Independent and international films that are not posted yet, chosen because they resemble writeups people engaged with.'; ?></p>
 						<?php else : ?>
 							<p class="description" id="abh_suggest_status">Add an <a href="<?php echo esc_url( $claude_settings ); ?>">Anthropic API key</a> to suggest films.</p>
 						<?php endif; ?>
@@ -2537,6 +2560,21 @@ function abh_compose_writeup_page() {
 		var suggestBtn = document.getElementById("abh_claude_suggest");
 		var suggestStatus = document.getElementById("abh_suggest_status");
 		var suggestList = document.getElementById("abh_suggest_results");
+		var steerLeans = document.querySelectorAll(".abh-steer-leans label");
+		steerLeans.forEach(function (lab) {
+			lab.addEventListener("click", function () {
+				steerLeans.forEach(function (other) { other.classList.remove("is-active"); });
+				lab.classList.add("is-active");
+			});
+		});
+		function suggestSteer() {
+			var checked = document.querySelector("input[name=abh_suggest_lean]:checked");
+			var genre = document.getElementById("abh_suggest_genre");
+			return {
+				lean: checked ? checked.value : "cult",
+				genre: genre ? genre.value : ""
+			};
+		}
 		function setSuggestStatus(text) {
 			if (suggestStatus) suggestStatus.textContent = text;
 		}
@@ -2575,8 +2613,11 @@ function abh_compose_writeup_page() {
 				suggestBtn.disabled = true;
 				setSuggestStatus("Looking through past posts…");
 				var fd = new FormData();
+				var steer = suggestSteer();
 				fd.append("action", "abh_claude_suggest");
 				fd.append("nonce", suggestNonce);
+				fd.append("lean", steer.lean);
+				fd.append("genre", steer.genre);
 				fetch(ajaxUrl, { method: "POST", body: fd, credentials: "same-origin" })
 					.then(function (r) { return r.json(); })
 					.then(function (json) {
@@ -2610,8 +2651,11 @@ function abh_compose_writeup_page() {
 		}
 		function agentPost(action, extra) {
 			var fd = new FormData();
+			var steer = suggestSteer();
 			fd.append("action", action);
 			fd.append("_ajax_nonce", agentNonce);
+			fd.append("lean", steer.lean);
+			fd.append("genre", steer.genre);
 			if (extra) {
 				Object.keys(extra).forEach(function (key) {
 					var value = extra[key];
