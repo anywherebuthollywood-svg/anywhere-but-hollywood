@@ -1482,7 +1482,7 @@ function abh_claude_verify_suggestion( $item, $posted_tmdb, $posted_keys, $steer
 function abh_claude_normalize_steer( $lean = '', $genre = '' ) {
 	$lean = sanitize_key( (string) $lean );
 	if ( ! in_array( $lean, array( 'cult', 'prestige', 'open' ), true ) ) {
-		$lean = 'cult';
+		$lean = 'open';
 	}
 	$genre = trim( preg_replace( '/\s+/', ' ', sanitize_text_field( (string) $genre ) ) );
 	if ( strlen( $genre ) > 80 ) {
@@ -1495,29 +1495,23 @@ function abh_claude_normalize_steer( $lean = '', $genre = '' ) {
 }
 
 /**
- * Last lean and genre staff chose on Compose.
+ * Fresh Look for values on each Compose load: Open and Any.
  *
  * @return array{lean:string,genre:string}
  */
 function abh_claude_saved_steer() {
-	$saved = get_option( 'abh_claude_suggest_steer', array() );
-	return abh_claude_normalize_steer(
-		is_array( $saved ) && isset( $saved['lean'] ) ? $saved['lean'] : 'cult',
-		is_array( $saved ) && isset( $saved['genre'] ) ? $saved['genre'] : ''
-	);
+	return abh_claude_normalize_steer( 'open', '' );
 }
 
 /**
- * Read lean and genre from the current request and remember them.
+ * Read lean and genre from the current request.
  *
  * @return array{lean:string,genre:string}
  */
 function abh_claude_steer_from_request() {
 	$lean  = isset( $_POST['lean'] ) ? wp_unslash( $_POST['lean'] ) : '';
 	$genre = isset( $_POST['genre'] ) ? wp_unslash( $_POST['genre'] ) : '';
-	$steer = abh_claude_normalize_steer( $lean, $genre );
-	update_option( 'abh_claude_suggest_steer', $steer, false );
-	return $steer;
+	return abh_claude_normalize_steer( $lean, $genre );
 }
 
 /**
@@ -1617,20 +1611,24 @@ function abh_claude_steer_prompt( $steer ) {
 }
 
 /**
- * Look-for controls on Compose. Shared by Suggest films and Draft a week.
+ * Look-for controls on Compose. Shared by Suggest films and Auto-draft.
  */
 function abh_claude_render_suggest_steer() {
-	$steer  = function_exists( 'abh_claude_saved_steer' ) ? abh_claude_saved_steer() : array( 'lean' => 'cult', 'genre' => '' );
+	$steer  = function_exists( 'abh_claude_saved_steer' ) ? abh_claude_saved_steer() : array( 'lean' => 'open', 'genre' => '' );
 	$leans  = array(
 		'cult'     => 'Cult',
 		'prestige' => 'Prestige',
 		'open'     => 'Open',
 	);
-	$genres = array( 'Horror', 'Thriller', 'Science Fiction', 'Comedy', 'Drama', 'Crime', 'Mystery', 'Fantasy', 'Animation', 'Giallo' );
+	$genres = array( 'Horror', 'Thriller', 'Science Fiction', 'Comedy', 'Drama', 'Crime', 'Mystery', 'Fantasy', 'Animation', 'Documentary', 'Giallo' );
+	$chosen = (string) $steer['genre'];
+	if ( $chosen !== '' && ! in_array( $chosen, $genres, true ) ) {
+		array_unshift( $genres, $chosen );
+	}
 	echo '<div class="abh-suggest-steer">';
 	echo '<div class="abh-field">';
-	echo '<span class="abh-steer-heading">Look for</span>';
-	echo '<div class="abh-steer-leans" role="radiogroup" aria-label="Suggestion lean">';
+	echo '<span class="abh-steer-heading">Lean</span>';
+	echo '<div class="abh-steer-leans" role="radiogroup" aria-label="Look for lean">';
 	foreach ( $leans as $value => $label ) {
 		echo '<label class="' . ( $steer['lean'] === $value ? 'is-active' : '' ) . '">';
 		echo '<input type="radio" name="abh_suggest_lean" value="' . esc_attr( $value ) . '"' . checked( $steer['lean'], $value, false ) . ' /> ';
@@ -1642,13 +1640,13 @@ function abh_claude_render_suggest_steer() {
 	echo '</div>';
 	echo '<div class="abh-field">';
 	echo '<label for="abh_suggest_genre">Genre <span style="font-weight:400;color:#646970">(optional)</span></label>';
-	echo '<input type="text" class="regular-text" id="abh_suggest_genre" name="abh_suggest_genre" value="' . esc_attr( $steer['genre'] ) . '" list="abh_suggest_genre_list" placeholder="Horror, giallo, comedy…" autocomplete="off" />';
-	echo '<datalist id="abh_suggest_genre_list">';
+	echo '<select class="regular-text" id="abh_suggest_genre" name="abh_suggest_genre">';
+	echo '<option value="">Any</option>';
 	foreach ( $genres as $name ) {
-		echo '<option value="' . esc_attr( $name ) . '"></option>';
+		echo '<option value="' . esc_attr( $name ) . '"' . selected( $chosen, $name, false ) . '>' . esc_html( $name ) . '</option>';
 	}
-	echo '</datalist>';
-	echo '<p class="description">Shapes the next suggestion list. It is a lean, not a hard filter.</p>';
+	echo '</select>';
+	echo '<p class="description">A lean, not a hard filter. It shapes both the next suggestion list and the next drafts.</p>';
 	echo '</div></div>';
 }
 
@@ -2205,29 +2203,17 @@ function abh_claude_agent_order( $films, $prefix = array() ) {
  */
 function abh_claude_agent_free_slots( $count ) {
 	$count = (int) $count;
-	$used  = array();
-	$pend  = get_posts(
-		array(
-			'post_type'      => 'movie',
-			'post_status'    => 'publish',
-			'posts_per_page' => 80,
-			'fields'         => 'ids',
-			'meta_key'       => 'abh_writeup_pending_at',
-			'meta_compare'   => '!=',
-			'meta_value'     => '',
-		)
-	);
-	foreach ( $pend as $pid ) {
-		$when = (string) get_post_meta( $pid, 'abh_writeup_pending_at', true );
-		if ( $when !== '' ) {
-			$used[ $when ] = true;
+	$used = array();
+	if ( function_exists( 'abh_writeup_timed_queue' ) ) {
+		foreach ( abh_writeup_timed_queue() as $row ) {
+			$when = wp_date( 'Y-m-d\TH:i', (int) $row['ts'] );
+			if ( $when !== '' ) {
+				$used[ $when ] = true;
+			}
 		}
 	}
-	$anchor = function_exists( 'abh_next_default_schedule_local' )
-		? abh_timestamp_from_site_datetime( abh_next_default_schedule_local() )
-		: time() + DAY_IN_SECONDS;
-	$pool   = function_exists( 'abh_writeup_alternating_slots' )
-		? abh_writeup_alternating_slots( max( $count * 6, 14 ), $anchor )
+	$pool = function_exists( 'abh_writeup_pattern_slots_after' )
+		? abh_writeup_pattern_slots_after( max( $count * 6, 40 ), time() )
 		: array();
 	$free   = array();
 	foreach ( $pool as $when ) {

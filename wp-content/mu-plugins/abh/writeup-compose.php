@@ -168,14 +168,19 @@ function abh_timestamp_from_site_datetime( $when ) {
 }
 
 /**
- * Next default publish time in the site timezone.
+ * Next open pattern time in the site timezone.
  *
- * Today when that clock time is still ahead, otherwise tomorrow.
- * The clock time is Settings → Writeup drafts.
+ * Skips mornings already pending or held. The clocks are Settings → Writeup drafts.
  *
  * @return string datetime-local value, Y-m-d\TH:i.
  */
 function abh_next_default_schedule_local() {
+	if ( function_exists( 'abh_writeup_next_free_pattern_slot' ) ) {
+		$free = abh_writeup_next_free_pattern_slot();
+		if ( $free !== '' ) {
+			return $free;
+		}
+	}
 	$clock = function_exists( 'abh_writeup_default_clock' ) ? abh_writeup_default_clock() : '09:00';
 	$parts = explode( ':', $clock );
 	$hour  = isset( $parts[0] ) ? (int) $parts[0] : 9;
@@ -569,7 +574,15 @@ add_action(
 .abh-compose-wrap .abh-compose-modes label.is-active {
   background: #1a2d38; border-color: #1a2d38; color: #fff;
 }
+.abh-compose-wrap.is-manual-entry .abh-claude-for-tmdb,
+.abh-compose-wrap.is-manual-entry .abh-write-one-tmdb-copy { display: none !important; }
+.abh-compose-wrap .abh-write-one-manual-copy { display: none; }
+.abh-compose-wrap.is-manual-entry .abh-write-one-manual-copy { display: block; }
 .abh-compose-wrap .abh-field { margin: 0 0 1rem; }
+.abh-compose-wrap #abh-write-one-card .abh-compose-panel + .abh-claude-brief,
+.abh-compose-wrap #abh-write-one-card .abh-compose-panel + .abh-field {
+  margin-top: 1.25rem; padding-top: 1.25rem; border-top: 1px solid #dcdcde;
+}
 .abh-compose-wrap .abh-claude-brief { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; align-items: start; }
 .abh-compose-wrap .abh-claude-brief .abh-field { margin-bottom: 1rem; }
 .abh-compose-wrap .abh-claude-brief input[type="search"],
@@ -589,7 +602,7 @@ add_action(
 .abh-compose-wrap .abh-claude-sample:first-of-type { margin-top: .75rem; }
 .abh-compose-wrap .abh-claude-sample-title { margin: 0 0 .4rem; font-weight: 600; }
 .abh-compose-wrap .abh-claude-sample-text { white-space: normal; line-height: 1.5; }
-.abh-compose-wrap .abh-suggest-steer { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; margin: .85rem 0 1rem; }
+.abh-compose-wrap .abh-suggest-steer { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; margin: .5rem 0 0; }
 .abh-compose-wrap .abh-steer-heading { display: block; font-weight: 600; margin: 0 0 .35rem; }
 .abh-compose-wrap .abh-steer-leans { display: flex; gap: .5rem; flex-wrap: wrap; margin: 0 0 .35rem; }
 .abh-compose-wrap .abh-steer-leans label {
@@ -601,7 +614,8 @@ add_action(
   background: #1a2d38; border-color: #1a2d38; color: #fff;
 }
 .abh-compose-wrap .abh-steer-leans input { margin: 0; }
-.abh-compose-wrap .abh-suggest-steer input[type="text"] { width: 100%; max-width: 100%; }
+.abh-compose-wrap .abh-suggest-steer input[type="text"],
+.abh-compose-wrap .abh-suggest-steer select { width: 100%; max-width: 100%; }
 @media (max-width: 782px) { .abh-compose-wrap .abh-suggest-steer { grid-template-columns: 1fr; } }
 .abh-compose-wrap .abh-agent-actions { display: flex; flex-wrap: wrap; gap: .5rem; margin: .75rem 0; }
 .abh-compose-wrap .abh-agent-log { margin: .75rem 0 0; padding-left: 1.25rem; }
@@ -1389,14 +1403,18 @@ function abh_compose_writeup_page() {
 		<?php endif; ?>
 
 		<?php if ( $claude_ready ) : ?>
-		<div class="abh-compose-card" id="abh-agent-card">
-			<h2 style="margin-top:0">Draft a week</h2>
-			<p>Suggests films, writes the writeup and viewing notes, and parks each one pending approval. Photos stay empty. Facebook stays off. Schedule on site is still the approval. Times come from <a href="<?php echo esc_url( $claude_settings ); ?>">Settings → Writeup drafts</a>.</p>
+		<div class="abh-compose-card" id="abh-look-for-card">
+			<h2 style="margin-top:0">Look for</h2>
+			<p>These choices apply to <strong>Suggest films</strong> and <strong>Auto-draft</strong>.</p>
 			<?php
 			if ( function_exists( 'abh_claude_render_suggest_steer' ) ) {
 				abh_claude_render_suggest_steer();
 			}
 			?>
+		</div>
+		<div class="abh-compose-card" id="abh-agent-card">
+			<h2 style="margin-top:0">Auto-draft</h2>
+			<p>Uses Look for above. Suggests films, writes the writeup and viewing notes, and parks each one pending approval. Photos stay empty. Facebook stays off. Schedule on site is still the approval. Times come from <a href="<?php echo esc_url( $claude_settings ); ?>">Settings → Writeup drafts</a>.</p>
 			<div class="abh-agent-actions">
 				<button type="button" class="button button-primary" id="abh_agent_week">Draft 7 writeups</button>
 				<button type="button" class="button" id="abh_agent_one">Draft one</button>
@@ -1583,7 +1601,14 @@ function abh_compose_writeup_page() {
 			<?php wp_nonce_field( 'abh_compose_writeup', 'abh_compose_nonce' ); ?>
 			<input type="hidden" name="abh_movie_id" id="abh_movie_id" value="<?php echo esc_attr( (string) $sticky_movie ); ?>" />
 
-			<div class="abh-compose-card">
+			<div class="abh-compose-card" id="abh-write-one-card">
+				<h2 style="margin-top:0">Write one</h2>
+				<?php if ( $movie_kind === 'new' || $movie_kind === 'catalog' ) : ?>
+					<p class="abh-write-one-tmdb-copy">Pick a film, then draft and save this writeup. Suggest films uses Look for above.</p>
+					<p class="abh-write-one-manual-copy">Enter the title and write this piece yourself. Nothing here is sent to Claude.</p>
+				<?php else : ?>
+					<p>Draft and save this writeup.</p>
+				<?php endif; ?>
 				<div class="abh-compose-modes" role="radiogroup" aria-label="Movie source">
 					<label class="<?php echo $sticky_mode === 'tmdb' ? 'is-active' : ''; ?>" data-mode="tmdb">
 						<input type="radio" name="abh_mode" value="tmdb" <?php checked( $sticky_mode, 'tmdb' ); ?> />
@@ -1591,7 +1616,7 @@ function abh_compose_writeup_page() {
 					</label>
 					<label class="<?php echo $sticky_mode === 'manual' ? 'is-active' : ''; ?>" data-mode="manual">
 						<input type="radio" name="abh_mode" value="manual" <?php checked( $sticky_mode, 'manual' ); ?> />
-						Not on TMDB
+						Manual Entry
 					</label>
 				</div>
 
@@ -1634,7 +1659,7 @@ function abh_compose_writeup_page() {
 					<div class="abh-field">
 						<button type="button" class="button" id="abh_claude_suggest" <?php disabled( ! $claude_ready ); ?>>Suggest films</button>
 						<?php if ( $claude_ready ) : ?>
-							<p class="description" id="abh_suggest_status"><?php echo $saved_suggestions ? esc_html( count( $saved_suggestions ) . ' film' . ( count( $saved_suggestions ) === 1 ? '' : 's' ) . ' on this list. Click one to start a writeup. They stay until you ask for a new set, and a deleted movie comes back.' ) : 'Uses Look for on Draft a week. Independent and international films that are not posted yet, chosen because they resemble writeups people engaged with.'; ?></p>
+							<p class="description" id="abh_suggest_status"><?php echo $saved_suggestions ? esc_html( count( $saved_suggestions ) . ' film' . ( count( $saved_suggestions ) === 1 ? '' : 's' ) . ' on this list. Click one to start a writeup. They stay until you ask for a new set, and a deleted movie comes back.' ) : 'Uses Look for above. Independent and international films that are not posted yet, chosen because they resemble writeups people engaged with.'; ?></p>
 						<?php else : ?>
 							<p class="description" id="abh_suggest_status">Add an <a href="<?php echo esc_url( $claude_settings ); ?>">Anthropic API key</a> to suggest films.</p>
 						<?php endif; ?>
@@ -1672,11 +1697,9 @@ function abh_compose_writeup_page() {
 						<button type="button" class="button" id="abh_clear_poster" hidden>Remove</button>
 					</div>
 				</div>
-			</div>
 
-			<div class="abh-compose-card">
 				<?php if ( $claude_ready ) : ?>
-				<div class="abh-claude-brief">
+				<div class="abh-claude-brief abh-claude-for-tmdb">
 				<div class="abh-field">
 					<label for="abh_claude_angle">Angle for Claude <span style="font-weight:400;color:#646970">(optional)</span></label>
 					<textarea name="abh_claude_angle" id="abh_claude_angle" rows="1" placeholder="<?php echo esc_attr( 'Example: "Requiem" is alternate take on "Emily Rose" story' ); ?>"><?php echo esc_textarea( $sticky_angle ); ?></textarea>
@@ -1698,7 +1721,7 @@ function abh_compose_writeup_page() {
 							<label for="abh_writeup">Writeup</label>
 							<span id="abh_writeup_words" class="description"></span>
 						</span>
-						<button type="button" class="button" id="abh_claude_draft" <?php disabled( ! $claude_ready ); ?>>Draft with Claude</button>
+						<button type="button" class="button abh-claude-for-tmdb" id="abh_claude_draft" <?php disabled( ! $claude_ready ); ?>>Draft with Claude</button>
 					</div>
 					<textarea class="abh-writeup" name="abh_writeup" id="abh_writeup"><?php echo esc_textarea( $sticky_write ); ?></textarea>
 					<?php if ( is_wp_error( $result ) && $result->get_error_code() === 'abh_title_mismatch' ) : ?>
@@ -1707,12 +1730,12 @@ function abh_compose_writeup_page() {
 						<input type="hidden" name="abh_title_mismatch_ok" id="abh_title_mismatch_ok" value="" />
 					<?php endif; ?>
 					<?php if ( $claude_ready ) : ?>
-						<p class="description" id="abh_claude_status">Uses the five Facebook writeups people engaged with most. A comment counts more than a like. Under 200 words, in short paragraphs, with the title held until the second paragraph or later. It fills this box only. Edit before you publish.</p>
+						<p class="description abh-claude-for-tmdb" id="abh_claude_status">Uses the five Facebook writeups people engaged with most. A comment counts more than a like. Under 200 words, in short paragraphs, with the title held until the second paragraph or later. It fills this box only. Edit before you publish.</p>
 						<?php if ( function_exists( 'abh_claude_render_style_examples' ) ) : ?>
-							<?php abh_claude_render_style_examples( $sticky_movie ); ?>
+							<div class="abh-claude-for-tmdb"><?php abh_claude_render_style_examples( $sticky_movie ); ?></div>
 						<?php endif; ?>
 					<?php else : ?>
-						<p class="description" id="abh_claude_status">Add an <a href="<?php echo esc_url( $claude_settings ); ?>">Anthropic API key</a> to draft the writeup with Claude.</p>
+						<p class="description abh-claude-for-tmdb" id="abh_claude_status">Add an <a href="<?php echo esc_url( $claude_settings ); ?>">Anthropic API key</a> to draft the writeup with Claude.</p>
 					<?php endif; ?>
 				</div>
 				<?php
@@ -1753,7 +1776,7 @@ function abh_compose_writeup_page() {
 					<p class="description">Drag to set the order. Shown in the writeup gallery on the movie page, and included in this order when posting to Facebook.</p>
 				</div>
 				<?php if ( $claude_ready ) : ?>
-				<div class="abh-field">
+				<div class="abh-field abh-claude-for-tmdb">
 					<label for="abh_claude_physical_prompt">Prompt for Claude <span style="font-weight:400;color:#646970">(optional)</span></label>
 					<textarea name="abh_claude_physical_prompt" id="abh_claude_physical_prompt" rows="1" placeholder="<?php echo esc_attr( 'Example: Criterion DVD in 2003 and Region A Blu-ray in 2011 only' ); ?>"><?php echo esc_textarea( $sticky_prompt ); ?></textarea>
 					<p class="description">Sent with Draft with Claude. It shapes the viewing options, and a request to look up a date is searched first. It does not publish them.</p>
@@ -1766,12 +1789,12 @@ function abh_compose_writeup_page() {
 							<span id="abh_physical_words" class="description"></span>
 						</span>
 						<?php if ( $claude_ready ) : ?>
-							<button type="button" class="button" id="abh_claude_physical_only">Draft with Claude</button>
+							<button type="button" class="button abh-claude-for-tmdb" id="abh_claude_physical_only">Draft with Claude</button>
 						<?php endif; ?>
 					</div>
 					<textarea class="large-text" rows="5" name="abh_physical_notes" id="abh_physical_notes" placeholder="2018, Arrow Video Blu-ray (limited edition)."><?php echo esc_textarea( $sticky_notes ); ?></textarea>
 					<?php if ( $claude_ready ) : ?>
-						<p class="description" id="abh_physical_status">Writes a physical-media paragraph into Viewing Options and leaves the writeup as it is.</p>
+						<p class="description abh-claude-for-tmdb" id="abh_physical_status">Writes a physical-media paragraph into Viewing Options and leaves the writeup as it is.</p>
 					<?php endif; ?>
 					<p class="description">Don’t include a VIEWING OPTIONS heading — Facebook adds that. Put a JustWatch (or other) link in this box if you want one on the comment. Disc editions are still created from this text when it includes them.</p>
 				</div>
@@ -1788,7 +1811,7 @@ function abh_compose_writeup_page() {
 						<input type="datetime-local" name="abh_published_at" id="abh_published_at" value="<?php echo esc_attr( $now_local ); ?>" />
 						<button type="button" class="button" id="abh_published_at_now">Now</button>
 					</div>
-					<p class="description">Times are <?php echo esc_html( $tz_label ); ?> (Settings → General). Starts at the next <?php echo esc_html( function_exists( 'abh_writeup_default_clock_label' ) ? abh_writeup_default_clock_label() : '9:00 am' ); ?>. Change that under <a href="<?php echo esc_url( admin_url( 'options-general.php?page=abh-claude' ) ); ?>">Settings → Writeup drafts</a>. Now publishes immediately. A future time holds the writeup off the homepage until then (the movie page stays published).</p>
+					<p class="description">Times are <?php echo esc_html( $tz_label ); ?> (Settings → General). Starts at the next open slot from <a href="<?php echo esc_url( admin_url( 'options-general.php?page=abh-claude' ) ); ?>">Settings → Writeup drafts</a>. Now publishes immediately. A future time holds the writeup off the homepage until then (the movie page stays published).</p>
 				</div>
 				<?php if ( $can_fb ) : ?>
 				<div class="abh-field" id="abh_fb_when_live_wrap">
@@ -1879,6 +1902,8 @@ function abh_compose_writeup_page() {
 			panelManual.hidden = mode !== "manual";
 			var title = document.getElementById("abh_title");
 			var tmdb = document.getElementById("abh_tmdb_id");
+			var wrap = form.closest(".abh-compose-wrap");
+			if (wrap) wrap.classList.toggle("is-manual-entry", mode === "manual");
 			if (mode === "manual") {
 				if (title) title.required = true;
 				if (tmdb) tmdb.required = false;
@@ -2571,7 +2596,7 @@ function abh_compose_writeup_page() {
 			var checked = document.querySelector("input[name=abh_suggest_lean]:checked");
 			var genre = document.getElementById("abh_suggest_genre");
 			return {
-				lean: checked ? checked.value : "cult",
+				lean: checked ? checked.value : "open",
 				genre: genre ? genre.value : ""
 			};
 		}

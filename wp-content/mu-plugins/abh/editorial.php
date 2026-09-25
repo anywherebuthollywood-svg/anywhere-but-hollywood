@@ -1344,6 +1344,31 @@ function abh_writeup_snap_pattern_slot( $ts ) {
 }
 
 /**
+ * Next pattern time that is not already pending or held.
+ *
+ * @param int $exclude_id Movie to ignore, such as the film being edited.
+ * @return string datetime-local, or '' when none.
+ */
+function abh_writeup_next_free_pattern_slot( $exclude_id = 0 ) {
+	$used = array();
+	foreach ( abh_writeup_timed_queue() as $row ) {
+		if ( $exclude_id && (int) $row['id'] === (int) $exclude_id ) {
+			continue;
+		}
+		$when = wp_date( 'Y-m-d\TH:i', (int) $row['ts'] );
+		if ( $when !== '' ) {
+			$used[ $when ] = true;
+		}
+	}
+	foreach ( abh_writeup_pattern_slots_after( 80, time() ) as $when ) {
+		if ( ! isset( $used[ $when ] ) ) {
+			return $when;
+		}
+	}
+	return '';
+}
+
+/**
  * First pattern time still in the future.
  *
  * @return int
