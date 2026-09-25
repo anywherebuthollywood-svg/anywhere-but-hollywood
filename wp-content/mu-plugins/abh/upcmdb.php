@@ -241,6 +241,7 @@ function abh_upcmdb_record_to_fields( $row, $facts ) {
 		"country" => isset( $row["country"] ) ? (string) $row["country"] : "",
 		"region"  => abh_upcmdb_region_from_record( $row ),
 		"upc"     => $upc,
+		"discs"   => isset( $row["discs"] ) ? (string) $row["discs"] : "",
 	);
 	if ( function_exists( "abh_claude_sanitize_edition_row" ) ) {
 		return abh_claude_sanitize_edition_row( $fields );

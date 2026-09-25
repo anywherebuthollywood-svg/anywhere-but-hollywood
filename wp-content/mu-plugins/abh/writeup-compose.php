@@ -347,6 +347,9 @@ function abh_publish_movie_writeup( $movie_id, $args ) {
 
 	if ( function_exists( 'abh_writeup_schedule_go_live' ) ) {
 		abh_writeup_schedule_go_live( $movie_id, $ts, ! empty( $args['push_fb_when_live'] ) && $is_future );
+		if ( $is_future && function_exists( 'abh_writeup_place_held' ) ) {
+			abh_writeup_place_held( $movie_id, $ts );
+		}
 	} elseif ( $is_future ) {
 		update_post_meta( $movie_id, 'abh_writeup_hold_until', $ts );
 	} else {
@@ -1812,7 +1815,7 @@ function abh_compose_writeup_page() {
 				<div class="abh-field abh-claude-for-tmdb">
 					<label for="abh_claude_physical_prompt"><?php echo ( $upcmdb_ready || $ebay_ready ) ? 'Search hint' : 'Prompt for Claude'; ?> <span style="font-weight:400;color:#646970">(optional)</span></label>
 					<textarea name="abh_claude_physical_prompt" id="abh_claude_physical_prompt" rows="1" placeholder="<?php echo esc_attr( 'Example: Criterion DVD in 2003 and Region A Blu-ray in 2011 only' ); ?>"><?php echo esc_textarea( $sticky_prompt ); ?></textarea>
-					<p class="description"><?php echo ( $upcmdb_ready || $ebay_ready ) ? 'Prefers matching labels or formats in the catalog results. It does not publish them.' : 'Sent with Search Physical Media. It can limit which editions to include. It does not publish them.'; ?></p>
+					<p class="description"><?php echo ( $upcmdb_ready || $ebay_ready ) ? 'Prefers matching labels or formats in the catalog results. Search adds to the list; existing editions stay unless you remove them.' : 'Sent with Search Physical Media. It can limit which editions to include. Search adds to the list; existing editions stay unless you remove them.'; ?></p>
 				</div>
 				<?php endif; ?>
 				<div class="abh-field">
@@ -2591,9 +2594,6 @@ function abh_compose_writeup_page() {
 					return;
 				}
 				var editor = window.abhEditionEditor;
-				if (editor && editor.hasValues() && !window.confirm("Replace the physical media edition fields with search results?")) {
-					return;
-				}
 				physicalBtn.disabled = true;
 				var physicalStatus = document.getElementById("abh_physical_status");
 				function setPhysicalStatus(text) {
@@ -2625,8 +2625,8 @@ function abh_compose_writeup_page() {
 							setPhysicalStatus("No disc editions found. Existing fields were left as they are.");
 							return;
 						}
-						if (editor) editor.replace(editions);
-						setPhysicalStatus("Found " + editions.length + " disc edition" + (editions.length === 1 ? "" : "s") + ". Edit the fields, then save.");
+						if (editor) editor.merge(editions);
+						setPhysicalStatus("Found " + editions.length + " disc edition" + (editions.length === 1 ? "" : "s") + ". Existing editions were kept. Save to store any new ones.");
 					})
 					.catch(function () {
 						setPhysicalStatus("The disc search failed. Try again.");

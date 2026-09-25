@@ -1467,11 +1467,13 @@ body.admin-bar .saved-movie-poster {
 }
 
 .single .site-content .entry-content .abh-disc-card .abh-disc-label,
+.single .site-content .entry-content .abh-disc-card .abh-disc-discs,
 .single .site-content .entry-content .abh-disc-card .abh-disc-country,
 .single .site-content .entry-content .abh-disc-card .abh-disc-region,
 .single .site-content .entry-content .abh-disc-card .abh-disc-year,
 .single .site-content .entry-content .abh-disc-card .abh-disc-upc,
 .page .site-content .entry-content .abh-disc-card .abh-disc-label,
+.page .site-content .entry-content .abh-disc-card .abh-disc-discs,
 .page .site-content .entry-content .abh-disc-card .abh-disc-country,
 .page .site-content .entry-content .abh-disc-card .abh-disc-region,
 .page .site-content .entry-content .abh-disc-card .abh-disc-year,
@@ -1701,6 +1703,7 @@ details.abh-disc-edit[open] > .abh-disc-form {
 
 .abh-disc-field--wide,
 .abh-disc-label-field,
+.abh-disc-discs-field,
 .abh-disc-submit {
   grid-column: 1 / -1;
 }

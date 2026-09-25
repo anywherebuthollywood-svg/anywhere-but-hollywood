@@ -725,7 +725,7 @@ add_action(
 					$saved_prompt = (string) get_post_meta( $post->ID, 'abh_claude_physical_prompt', true );
 					echo '<p style="margin:1rem 0 .35rem"><label for="abh_claude_physical_prompt"><strong>' . ( ( $upcmdb_physical || $ebay_physical ) ? 'Search hint' : 'Prompt for Claude' ) . '</strong> <span style="font-weight:400;color:#646970">(optional)</span></label></p>';
 					echo '<textarea name="abh_claude_physical_prompt" id="abh_claude_physical_prompt" rows="1" placeholder="' . esc_attr( 'Example: Criterion DVD in 2003 and Region A Blu-ray in 2011 only' ) . '" style="width:100%;max-width:100%;height:30px;min-height:30px;box-sizing:border-box;line-height:28px;padding:0 8px;resize:vertical;overflow:auto">' . esc_textarea( $saved_prompt ) . '</textarea>';
-					echo '<p class="description">' . ( ( $upcmdb_physical || $ebay_physical ) ? 'Prefers matching labels or formats in the catalog results. Update the movie to keep it.' : 'Sent with Search Physical Media. It can limit which editions to include. Update the movie to keep it.' ) . '</p>';
+					echo '<p class="description">' . ( ( $upcmdb_physical || $ebay_physical ) ? 'Prefers matching labels or formats in the catalog results. Search adds to the list; existing editions stay unless you remove them.' : 'Sent with Search Physical Media. It can limit which editions to include. Search adds to the list; existing editions stay unless you remove them.' ) . '</p>';
 				}
 				$edition_rows = function_exists( 'abh_edition_rows_for_movie' ) ? abh_edition_rows_for_movie( $post->ID ) : array();
 				echo '<p style="display:flex;align-items:center;justify-content:space-between;gap:.75rem;margin:1rem 0 .35rem">';
@@ -760,7 +760,6 @@ add_action(
   btn.addEventListener("click", function(e){
     e.preventDefault();
     var editor = window.abhEditionEditor;
-    if (editor && editor.hasValues() && !window.confirm("Replace the physical media edition fields with search results?")) return;
     btn.disabled = true;
     if (status) status.textContent = "Searching…";
     var fd = new FormData();
@@ -784,8 +783,8 @@ add_action(
           if (status) status.textContent = "No disc editions found. Existing fields were left as they are.";
           return;
         }
-        if (editor) editor.replace(editions);
-        if (status) status.textContent = "Found " + editions.length + " disc edition" + (editions.length === 1 ? "" : "s") + ". Update the movie to keep them.";
+        if (editor) editor.merge(editions);
+        if (status) status.textContent = "Found " + editions.length + " disc edition" + (editions.length === 1 ? "" : "s") + ". Existing editions were kept. Update the movie to store any new ones.";
       })
       .catch(function(){
         if (status) status.textContent = "The disc search failed. Try again.";
@@ -924,6 +923,9 @@ add_action(
 			update_post_meta( $post_id, 'abh_fb_post_time', gmdate( 'Y-m-d\TH:i:sO', $go_live['ts'] ) );
 			if ( $go_live['future'] && function_exists( 'abh_writeup_schedule_go_live' ) ) {
 				abh_writeup_schedule_go_live( $post_id, $go_live['ts'], $go_live['push'] );
+				if ( function_exists( 'abh_writeup_place_held' ) ) {
+					abh_writeup_place_held( $post_id, $go_live['ts'] );
+				}
 				update_post_meta( $post_id, 'abh_editor_publish_note', $go_live['push'] ? 'scheduled_fb' : 'scheduled' );
 			} else {
 				delete_post_meta( $post_id, 'abh_writeup_hold_until' );
@@ -1628,6 +1630,25 @@ function abh_writeup_place_pending( $movie_id, $when ) {
 		return false;
 	}
 	abh_writeup_pack_timed_queue( $movie_id, $ts, 'pending' );
+	return true;
+}
+
+/**
+ * Park a scheduled writeup at $ts. That morning is theirs. Anyone already
+ * there is pushed to the next pattern time, and the rest of the held list
+ * stays consecutive.
+ *
+ * @param int $movie_id
+ * @param int $ts Unix timestamp.
+ * @return bool
+ */
+function abh_writeup_place_held( $movie_id, $ts ) {
+	$movie_id = (int) $movie_id;
+	$ts       = (int) $ts;
+	if ( $movie_id < 1 || $ts <= time() ) {
+		return false;
+	}
+	abh_writeup_pack_timed_queue( $movie_id, $ts, 'held' );
 	return true;
 }
 
