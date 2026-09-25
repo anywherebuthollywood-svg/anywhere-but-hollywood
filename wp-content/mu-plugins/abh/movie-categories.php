@@ -537,9 +537,9 @@ add_action(
 @media screen and (max-width:900px){.tax-movie_category main article{flex:0 0 calc((100% - 2%) / 2);max-width:calc((100% - 2%) / 2)}}
 @media screen and (max-width:700px){.tax-movie_category main{column-gap:0}.tax-movie_category main article{flex:0 0 100%;max-width:100%}}
 .tax-movie_category .page-header,
-.tax-movie_category .navigation.pagination,
 .tax-movie_category .page-title,
-.tax-movie_category .archive-description{width:100%;flex:0 0 100%;max-width:100%}
+.tax-movie_category .archive-description{display:none!important}
+.tax-movie_category .navigation.pagination{width:100%;flex:0 0 100%;max-width:100%}
 </style>';
 	},
 	41

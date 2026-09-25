@@ -591,7 +591,7 @@ function abh_library_entry_markup( $row ) {
 		$html .= '<div class="movie-notes"><strong>Notes</strong><div class="movie-notes-text">' . $notes . '</div></div>';
 	}
 	$html .= '<div class="movie-actions">';
-	$html .= '<button type="button" class="frm_submit button abh-library-edit" data-entry-id="' . (int) $row['id'] . '">Edit Log</button> ';
+	$html .= '<button type="button" class="frm_submit button abh-library-edit abh-gold-hover" data-entry-id="' . (int) $row['id'] . '" autofocus>Edit Log</button> ';
 	$html .= '<button type="button" class="frm_submit button abh-remove-library" data-entry-id="' . (int) $row['id'] . '">Remove from Library</button>';
 	$html .= '</div></div></div>';
 	return $html;
@@ -693,7 +693,10 @@ add_action(
 		$css .= '.journal-status{display:inline-flex!important;float:none!important;align-items:center;margin:0;padding:.4rem .9rem;border:1px solid #c5d0d6;border-radius:999px;background:#eef2f4;font-size:.72rem;font-weight:700;letter-spacing:.06em;text-transform:uppercase;line-height:1.2;color:#5c6f7c!important;}';
 		$css .= '.journal-status.journal-status-watched{border-color:#2A4657!important;background:#2A4657!important;color:#fff!important;}';
 		$css .= '.movie-actions{display:flex;align-items:center;justify-content:flex-start;gap:12px;flex-wrap:wrap;margin-top:22px;padding-top:16px;border-top:1px solid rgba(0,0,0,.08);width:100%;}';
-		$css .= '.movie-actions button.frm_submit.button{border-radius:999px!important;}';
+		$css .= '.movie-actions button.frm_submit.button{border-radius:999px!important;display:inline-block!important;transition:background .25s ease,border-color .25s ease,box-shadow .25s ease,transform .25s ease;}';
+		$css .= '.movie-actions button.frm_submit.button.abh-library-edit:hover{background:linear-gradient(180deg,#FFD67A 0%,#E1A33B 100%)!important;border-color:#C98C28!important;color:#2A4657!important;transform:translateY(-2px)!important;box-shadow:0 4px 10px rgba(0,0,0,.15)!important;}';
+		$css .= '.movie-actions button.frm_submit.button.abh-library-edit:focus,.movie-actions button.frm_submit.button.abh-library-edit:focus-visible{outline:none!important;}';
+		$css .= '.movie-actions button.frm_submit.button.abh-library-edit:focus:not(:hover){background:linear-gradient(180deg,#F4C15A 0%,#D48B1F 100%)!important;border-color:#B67818!important;transform:none!important;box-shadow:none!important;}';
 		$css .= '.movie-actions button.frm_submit.button.abh-remove-library{background:#fff!important;color:#2A4657!important;border:1px solid rgba(42,70,87,.28)!important;box-shadow:none!important;transform:none!important;}';
 		$css .= '.movie-actions button.frm_submit.button.abh-remove-library:hover,.movie-actions button.frm_submit.button.abh-remove-library:focus{border-color:#C98C28!important;color:#2A4657!important;background:#fff!important;box-shadow:none!important;transform:none!important;}';
 		$css .= '.library-toolbar-modes{display:inline-flex;align-items:center;gap:14px;flex:0 0 auto;padding-right:12px;margin-right:2px;border-right:1px solid #e2e8ec;}';

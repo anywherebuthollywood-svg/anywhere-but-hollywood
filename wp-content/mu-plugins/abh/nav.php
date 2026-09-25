@@ -125,14 +125,14 @@ add_filter(
 			if ( ! $social_on ) {
 				$on_profile = false;
 			}
-			if ( $on_lib || $on_profile ) {
+			if ( $on_profile ) {
 				$parent->current_item_ancestor = true;
 				$parent->current_item_parent   = true;
 				$parent->classes[]             = "current-menu-ancestor";
 				$parent->classes[]             = "current-menu-parent";
 			}
-			$kept[] = $lib_top;
 			$kept[] = $parent;
+			$kept[] = $lib_top;
 			$kept[] = $user;
 			if ( $social_on ) {
 				$prof = abh_nav_make_item(
@@ -150,7 +150,6 @@ add_filter(
 			}
 			$kept[] = $out;
 		} else {
-			$kept[] = $lib_top;
 			$kept[] = abh_nav_make_item(
 				$parent_id,
 				"Sign In",
@@ -158,6 +157,7 @@ add_filter(
 				0,
 				array( "menu-item", "menu-item-type-custom", "menu-item-object-custom", "menu-item-abh-account" )
 			);
+			$kept[] = $lib_top;
 		}
 		return $kept;
 	},
@@ -240,11 +240,24 @@ body.admin-bar #iot-menu-left {
   clear: both !important;
 }
 .iot-menu-left-ul a[data-abh-library="1"] {
-  color: #e2c06a !important;
+  background: linear-gradient(180deg, #F4C15A 0%, #D48B1F 100%) !important;
+  color: #2A4657 !important;
+  border: 2px solid #B67818 !important;
+  border-radius: 999px !important;
   font-weight: 700 !important;
-  display: block !important;
+  display: inline-block !important;
   float: left !important;
-  width: 100% !important;
+  margin: 0.35rem 0.75rem !important;
+  padding: 6px 14px !important;
+  transition: background 0.25s ease, border-color 0.25s ease, box-shadow 0.25s ease, transform 0.25s ease;
+}
+.iot-menu-left-ul a[data-abh-library="1"]:hover,
+.iot-menu-left-ul a[data-abh-library="1"]:focus {
+  background: linear-gradient(180deg, #FFD67A 0%, #E1A33B 100%) !important;
+  border-color: #C98C28 !important;
+  color: #2A4657 !important;
+  transform: translateY(-2px) !important;
+  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.15) !important;
 }
 CSS;
 		$handle = "magazinely-style";
@@ -285,7 +298,7 @@ jQuery(function ($) {
     a.href = href;
     a.setAttribute("data-abh-library", "1");
     a.textContent = label;
-    a.style.color = "#e2c06a";
+    a.style.color = "#2A4657";
     a.style.fontWeight = "700";
     li.appendChild(a);
     return li;
@@ -334,7 +347,7 @@ jQuery(function ($) {
     var a = item.querySelector(":scope > a") || item.querySelector("a");
     if (a) {
       a.setAttribute("data-abh-library", "1");
-      a.style.color = "#e2c06a";
+      a.style.color = "#2A4657";
       a.style.fontWeight = "700";
       if (href) a.setAttribute("href", href);
       if (!(a.textContent || "").trim()) a.textContent = label;

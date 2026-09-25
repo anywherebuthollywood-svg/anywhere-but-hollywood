@@ -85,7 +85,7 @@ function abh_library_journal_form_markup( $row = null, $context = 'add' ) {
 	$html .= '</div>';
 	$html .= '<label class="abh-library-notes">Notes<textarea name="notes" rows="3" maxlength="1000" placeholder="Optional">' . esc_textarea( $notes ) . '</textarea></label>';
 	$html .= '<p class="abh-journal-error" hidden role="alert"></p>';
-	$html .= '<button type="submit" class="frm_submit button">' . ( $context === 'edit' ? 'Save' : 'Add to Library' ) . '</button>';
+	$html .= '<button type="submit" class="frm_submit button abh-gold-hover">' . ( $context === 'edit' ? 'Save' : 'Add to Library' ) . '</button>';
 	$html .= '</form>';
 	return $html;
 }
@@ -166,7 +166,7 @@ function abh_library_actions_markup() {
 	$on_movie = is_singular( 'movie' );
 	if ( ! is_user_logged_in() ) {
 		$focus = $on_movie ? ' autofocus' : '';
-		$add   = '<button type="button" class="frm_submit button abh-library-login"' . $focus . '>Add to Library</button>';
+		$add   = '<button type="button" class="frm_submit button abh-library-login abh-gold-hover"' . $focus . '>Add to Library</button>';
 		return '<div class="abh-library-actions is-ready"><span class="abh-library-add-wrap">' . $add . "</span></div>";
 	}
 	$entry_url  = function_exists( 'abh_nav_library_url' ) ? abh_nav_library_url() : home_url( '/library/' );
@@ -183,9 +183,9 @@ function abh_library_actions_markup() {
 	}
 	$focus  = ( $on_movie && ! $in_library ) ? ' autofocus' : '';
 	$vfocus = ( $on_movie && $in_library ) ? ' autofocus' : '';
-	$add    = '<button type="button" class="frm_submit button abh-library-add"' . $focus . '>Add to Library</button>';
+	$add    = '<button type="button" class="frm_submit button abh-library-add abh-gold-hover"' . $focus . '>Add to Library</button>';
 	$button = '<button type="button" class="frm_submit button abh-remove-library">Remove from Library</button>';
-	$visit  = '<a class="frm_submit button abh-visit-library" href="' . esc_url( $entry_url ) . '"' . $vfocus . '>View Library Entry</a>';
+	$visit  = '<a class="frm_submit button abh-visit-library abh-gold-hover" href="' . esc_url( $entry_url ) . '"' . $vfocus . '>View Library Entry</a>';
 	$add_h  = $in_library ? ' hidden' : '';
 	$rem_h  = $in_library ? '' : ' hidden';
 	return '<div class="abh-library-actions is-ready"><span class="abh-library-add-wrap"' . $add_h . '>' . $add . '</span><span class="abh-library-remove-wrap"' . $rem_h . '>' . $button . $visit . "</span></div>";
@@ -335,26 +335,38 @@ add_action(
 			return;
 		}
 		echo '<style id="abh-library-add-focus">
-body.single-movie .abh-library-actions button.abh-library-add:focus,
-body.single-movie .abh-library-actions button.abh-library-add:focus-visible,
-body.single-movie .abh-library-actions button.abh-library-login:focus,
-body.single-movie .abh-library-actions button.abh-library-login:focus-visible,
-body.single-movie .abh-library-actions a.abh-visit-library:focus,
-body.single-movie .abh-library-actions a.abh-visit-library:focus-visible,
-.movie-actions button.abh-library-edit:focus,
-.movie-actions button.abh-library-edit:focus-visible,
-#abh-library-journal-modal .abh-library-journal > button[type="submit"]:focus,
-#abh-library-journal-modal .abh-library-journal > button[type="submit"]:focus-visible{
-  outline:none!important;
-  box-shadow:none!important;
-  background:linear-gradient(180deg,#FFD67A 0%,#E1A33B 100%)!important;
-  border-color:#C98C28!important;
+.abh-gold-hover{
+  display:inline-block!important;
+  cursor:pointer!important;
+  position:relative;
+  z-index:2;
+  transition:background .25s ease,border-color .25s ease,box-shadow .25s ease,transform .25s ease,filter .25s ease!important;
 }
-body.single-movie .abh-library-actions a.abh-visit-library:focus,
-body.single-movie .abh-library-actions a.abh-visit-library:focus-visible{filter:none}
+.abh-gold-hover:hover{
+  background:linear-gradient(180deg,#FFE08A 0%,#F0B24A 100%)!important;
+  border-color:#C98C28!important;
+  color:#2A4657!important;
+  filter:brightness(1.08)!important;
+  transform:translateY(-2px)!important;
+  box-shadow:0 4px 10px rgba(0,0,0,.18)!important;
+}
+.abh-gold-hover:focus,
+.abh-gold-hover:focus-visible{
+  outline:none!important;
+  outline-offset:0;
+}
+.abh-gold-hover:focus:not(:hover),
+.abh-gold-hover:focus-visible:not(:hover){
+  background:linear-gradient(180deg,#F4C15A 0%,#D48B1F 100%)!important;
+  border-color:#B67818!important;
+  color:#2A4657!important;
+  filter:none!important;
+  transform:none!important;
+  box-shadow:none!important;
+}
 </style>';
 	},
-	40
+	120
 );
 
 add_action( "wp_footer", function () {
@@ -369,6 +381,10 @@ add_action( "wp_footer", function () {
 	$tmdb  = function_exists( 'abh_movie_tmdb_id' ) ? abh_movie_tmdb_id() : '';
 	?>
 <style>
+.abh-gold-hover{display:inline-block!important;cursor:pointer!important;position:relative;z-index:2;transition:background .25s ease,border-color .25s ease,box-shadow .25s ease,transform .25s ease,filter .25s ease!important}
+.abh-gold-hover:hover{background:linear-gradient(180deg,#FFE08A 0%,#F0B24A 100%)!important;border-color:#C98C28!important;color:#2A4657!important;filter:brightness(1.08)!important;transform:translateY(-2px)!important;box-shadow:0 4px 10px rgba(0,0,0,.18)!important}
+.abh-gold-hover:focus,.abh-gold-hover:focus-visible{outline:none!important;outline-offset:0}
+.abh-gold-hover:focus:not(:hover),.abh-gold-hover:focus-visible:not(:hover){background:linear-gradient(180deg,#F4C15A 0%,#D48B1F 100%)!important;border-color:#B67818!important;color:#2A4657!important;filter:none!important;transform:none!important;box-shadow:none!important}
 .logged-in .abh-library-actions:not(.is-ready) .abh-library-add-wrap,
 .logged-in .abh-library-actions:not(.is-ready) .abh-library-remove-wrap { visibility: hidden; }
 .abh-library-watched-fields[hidden]{display:none!important;}
@@ -382,11 +398,13 @@ add_action( "wp_footer", function () {
 #abh-library-journal-modal .abh-library-journal > button.frm_submit,
 #abh-library-journal-modal .abh-library-journal > button[type="submit"]{position:sticky;bottom:0;z-index:2;width:100%;margin-top:8px;padding:12px 18px!important;border:2px solid #B67818!important;border-radius:999px!important;background:linear-gradient(180deg,#F4C15A 0%,#D48B1F 100%)!important;color:#2A4657!important;font-weight:700!important;box-shadow:0 -14px 18px rgba(255,255,255,.96);}
 #abh-library-journal-modal .abh-library-journal > button.frm_submit:hover,
+#abh-library-journal-modal .abh-library-journal > button[type="submit"]:hover{background:linear-gradient(180deg,#FFD67A 0%,#E1A33B 100%)!important;border-color:#C98C28!important;color:#2A4657!important;outline:none!important;transform:translateY(-2px)!important;box-shadow:0 4px 10px rgba(0,0,0,.15),0 -14px 18px rgba(255,255,255,.96)!important;}
 #abh-library-journal-modal .abh-library-journal > button.frm_submit:focus,
 #abh-library-journal-modal .abh-library-journal > button.frm_submit:focus-visible,
-#abh-library-journal-modal .abh-library-journal > button[type="submit"]:hover,
 #abh-library-journal-modal .abh-library-journal > button[type="submit"]:focus,
-#abh-library-journal-modal .abh-library-journal > button[type="submit"]:focus-visible{background:linear-gradient(180deg,#FFD67A 0%,#E1A33B 100%)!important;border-color:#C98C28!important;color:#2A4657!important;outline:none!important;box-shadow:0 -14px 18px rgba(255,255,255,.96)!important;}
+#abh-library-journal-modal .abh-library-journal > button[type="submit"]:focus-visible{outline:none!important;}
+#abh-library-journal-modal .abh-library-journal > button.frm_submit:focus:not(:hover),
+#abh-library-journal-modal .abh-library-journal > button[type="submit"]:focus:not(:hover){background:linear-gradient(180deg,#F4C15A 0%,#D48B1F 100%)!important;border-color:#B67818!important;transform:none!important;box-shadow:0 -14px 18px rgba(255,255,255,.96)!important;}
 .abh-library-viewing{display:grid!important;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr) 28px;grid-template-areas:"date-label format-label remove" "date-input format-input remove" "other other other" "note-label note-label note-label" "note-input note-input note-input";column-gap:12px;row-gap:4px;align-items:center;padding:10px 10px 10px 12px;border:1px solid #e2e8ec;border-radius:12px;background:#fbfcfd;float:none!important;width:100%!important;}
 .abh-library-viewing>*{float:none!important;clear:none!important;max-width:none!important;}
 .abh-library-viewing-date-label{grid-area:date-label;display:flex!important;align-items:center;justify-content:space-between;gap:8px;}
@@ -439,7 +457,13 @@ document.addEventListener("DOMContentLoaded", function () {
   if (document.body.classList.contains("library-entry")) {
     var editLog = document.querySelector(".abh-library-edit");
     if (editLog) {
-      window.setTimeout(function () { editLog.focus(); }, 0);
+      window.setTimeout(function () {
+        try {
+          editLog.focus({ preventScroll: true, focusVisible: false });
+        } catch (err) {
+          editLog.focus();
+        }
+      }, 0);
     }
   }
   var ajax = <?php echo wp_json_encode( $ajax ); ?>;
@@ -460,18 +484,25 @@ document.addEventListener("DOMContentLoaded", function () {
     if (box) box.classList.add("is-ready");
   }
 
+  function focusQuiet(el) {
+    if (!el || typeof el.focus !== "function") return;
+    window.setTimeout(function () {
+      try {
+        el.focus({ preventScroll: true, focusVisible: false });
+      } catch (err) {
+        el.focus();
+      }
+    }, 0);
+  }
+
   function focusAddToLibrary() {
     var add = document.querySelector(".abh-library-add-wrap:not([hidden]) .abh-library-add, .abh-library-add-wrap:not([hidden]) .abh-library-login");
-    if (add) {
-      window.setTimeout(function () { add.focus(); }, 0);
-    }
+    if (add) focusQuiet(add);
   }
 
   function focusVisitLibrary() {
     var visit = document.querySelector(".abh-library-remove-wrap:not([hidden]) .abh-visit-library");
-    if (visit) {
-      window.setTimeout(function () { visit.focus(); }, 0);
-    }
+    if (visit) focusQuiet(visit);
   }
 
   function visibleActionButtons(root) {
@@ -870,9 +901,7 @@ document.addEventListener("DOMContentLoaded", function () {
     journalModal.hidden = false;
     document.body.style.overflow = "hidden";
     var submit = journalModal.querySelector("form.abh-library-journal button[type=submit]");
-    if (submit) {
-      window.setTimeout(function () { submit.focus(); }, 0);
-    }
+    if (submit) focusQuiet(submit);
   }
 
   if (journalModal) {

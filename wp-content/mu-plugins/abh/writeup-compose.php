@@ -1537,7 +1537,7 @@ function abh_compose_writeup_page() {
 					if ( $edit_url !== '' ) :
 						?>
 						·
-						<a href="<?php echo esc_url( $edit_url ); ?>">Movie page</a>
+						<a href="<?php echo esc_url( $edit_url ); ?>">Edit Movie Page</a>
 					<?php endif; ?>
 					<?php if ( empty( $result['scheduled'] ) ) : ?>
 						·
