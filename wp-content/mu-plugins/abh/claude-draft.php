@@ -161,7 +161,7 @@ function abh_claude_settings_page() {
 	}
 	$has_key = abh_claude_api_key() !== '';
 	echo '<div class="wrap"><h1>Writeup drafts</h1>';
-	echo '<p>Compose can ask Claude for a first draft of the writeup, and for a short list of Independent or International films that are not posted yet. Drafts use the five published writeups with the most Facebook engagement. A comment counts as four reactions and a share counts as two. Suggestions use the same posts as a pattern, then drop anything already posted or anything TMDB does not confirm. Nothing is published from either button.</p>';
+	echo '<p>Compose can ask Claude for a first draft of the writeup, and for a short list of cult Independent or International films that are not posted yet. Drafts use the five published writeups with the most Facebook engagement. A comment counts as four reactions and a share counts as two. Suggestions use the same posts as a pattern, with an emphasis on cult titles, then drop anything already posted or anything TMDB does not confirm. Nothing is published from either button.</p>';
 	echo '<p><a class="button" href="' . esc_url( admin_url( 'edit.php?post_type=movie&page=abh-compose-writeup' ) ) . '">Compose writeup</a></p>';
 	echo '<form method="post">';
 	wp_nonce_field( 'abh_claude_settings' );
@@ -1277,6 +1277,7 @@ function abh_claude_posted_films() {
 
 /**
  * Independent and International writeups with the strongest Facebook response.
+ * Cult titles in that set are ranked a little higher so the list leans that way.
  *
  * @return string
  */
@@ -1302,6 +1303,10 @@ function abh_claude_pattern_brief() {
 		$score = abh_claude_engagement_score( $id );
 		if ( $score === null ) {
 			continue;
+		}
+		$cats = function_exists( 'abh_movie_core_category_slugs_for' ) ? abh_movie_core_category_slugs_for( $id ) : array();
+		if ( in_array( 'cult', (array) $cats, true ) ) {
+			$score *= 1.35;
 		}
 		$ranked[] = array(
 			'id'    => $id,
@@ -1340,6 +1345,9 @@ function abh_claude_pattern_brief() {
 		}
 		$cats = function_exists( 'abh_movie_core_category_slugs_for' ) ? abh_movie_core_category_slugs_for( $id ) : array();
 		$labels = array();
+		if ( in_array( 'cult', $cats, true ) ) {
+			$labels[] = 'Cult';
+		}
 		if ( in_array( 'independent', $cats, true ) ) {
 			$labels[] = 'Independent';
 		}
@@ -1427,6 +1435,9 @@ function abh_claude_verify_suggestion( $item, $posted_tmdb, $posted_keys ) {
 	if ( ! $keep ) {
 		return null;
 	}
+	if ( in_array( 'cult', (array) $slugs, true ) ) {
+		$keep[] = 'cult';
+	}
 	$title = isset( $details['title'] ) ? trim( (string) $details['title'] ) : $item['title'];
 	$year  = ! empty( $details['release_date'] ) ? substr( (string) $details['release_date'], 0, 4 ) : $item['year'];
 	if ( strlen( $year ) !== 4 ) {
@@ -1478,12 +1489,14 @@ function abh_claude_suggest_films() {
 	}
 	$system = 'You suggest films for Anywhere But Hollywood, a site about cult, independent, and international cinema.'
 		. ' Propose real films that have not been posted yet and that resemble the Independent and International posts that drew the most conversation.'
+		. ' Emphasize cult independent and international films: midnight movies, devoted followings, overlooked oddities, and titles people pass around.'
+		. ' Avoid prestige festival favorites and well-known arthouse canon unless they have a cult afterlife. Do not suggest studio Hollywood, even cult Hollywood.'
 		. ' Output a JSON array only. Each object has "title", "year" (four digits), and "why" (one sentence).'
 		. ' The sentence names the resemblance. It does not mention views, likes, comments, shares, or a predicted audience.'
 		. ' Do not suggest a film from the already-posted or draft list. Prefer films made outside the United States, or films made without a major studio.';
-	$user = "Independent and International posts that drew the most conversation:\n\n" . $patterns
+	$user = "Independent and International posts that drew the most conversation (cult titles are marked):\n\n" . $patterns
 		. "\n\nAlready posted or saved as a draft (do not suggest these):\n" . implode( "\n", $posted_lines )
-		. "\n\nSuggest 8 films. JSON array only.";
+		. "\n\nSuggest 8 cult independent or cult international films. JSON array only.";
 	$text = abh_claude_message( $system, $user, 1200 );
 	if ( is_wp_error( $text ) ) {
 		return $text;
@@ -1493,18 +1506,24 @@ function abh_claude_suggest_films() {
 		return new WP_Error( 'abh_claude_parse', 'Claude did not return a usable list. Try again.' );
 	}
 	$seen = array();
-	$out  = array();
+	$ok   = array();
 	foreach ( $ideas as $idea ) {
 		$row = abh_claude_verify_suggestion( $idea, $posted_tmdb, $posted_keys );
 		if ( ! $row || isset( $seen[ $row['id'] ] ) ) {
 			continue;
 		}
 		$seen[ $row['id'] ] = true;
-		$out[]              = $row;
-		if ( count( $out ) >= 5 ) {
-			break;
-		}
+		$ok[]               = $row;
 	}
+	usort(
+		$ok,
+		function ( $a, $b ) {
+			$ac = in_array( 'cult', (array) $a['categories'], true ) ? 1 : 0;
+			$bc = in_array( 'cult', (array) $b['categories'], true ) ? 1 : 0;
+			return $bc - $ac;
+		}
+	);
+	$out = array_slice( $ok, 0, 5 );
 	if ( ! $out ) {
 		return new WP_Error( 'abh_claude_none', 'None of the suggestions were unposted Independent or International films. Try again.' );
 	}

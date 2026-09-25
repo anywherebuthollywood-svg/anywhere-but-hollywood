@@ -1611,7 +1611,7 @@ function abh_compose_writeup_page() {
 					<div class="abh-field">
 						<button type="button" class="button" id="abh_claude_suggest" <?php disabled( ! $claude_ready ); ?>>Suggest films</button>
 						<?php if ( $claude_ready ) : ?>
-							<p class="description" id="abh_suggest_status"><?php echo $saved_suggestions ? esc_html( count( $saved_suggestions ) . ' film' . ( count( $saved_suggestions ) === 1 ? '' : 's' ) . ' on this list. Click one to start a writeup. They stay until you ask for a new set, and a deleted movie comes back.' ) : 'Independent and international films that are not posted yet, chosen because they resemble writeups people engaged with.'; ?></p>
+							<p class="description" id="abh_suggest_status"><?php echo $saved_suggestions ? esc_html( count( $saved_suggestions ) . ' film' . ( count( $saved_suggestions ) === 1 ? '' : 's' ) . ' on this list. Click one to start a writeup. They stay until you ask for a new set, and a deleted movie comes back.' ) : 'Cult independent and international films that are not posted yet, chosen because they resemble writeups people engaged with.'; ?></p>
 						<?php else : ?>
 							<p class="description" id="abh_suggest_status">Add an <a href="<?php echo esc_url( $claude_settings ); ?>">Anthropic API key</a> to suggest films.</p>
 						<?php endif; ?>
