@@ -38,6 +38,15 @@ function abh_claude_model() {
 	return 'claude-sonnet-5';
 }
 
+function abh_claude_physical_model() {
+	$saved   = get_option( 'abh_anthropic_physical_model', '' );
+	$choices = abh_claude_model_choices();
+	if ( is_string( $saved ) && isset( $choices[ $saved ] ) ) {
+		return $saved;
+	}
+	return 'claude-haiku-4-5';
+}
+
 function abh_claude_settings_url() {
 	return admin_url( 'options-general.php?page=abh-claude' );
 }
@@ -147,6 +156,10 @@ function abh_claude_settings_page() {
 		if ( isset( $choices[ $model ] ) ) {
 			update_option( 'abh_anthropic_model', $model, false );
 		}
+		$physical_model = isset( $_POST['abh_anthropic_physical_model'] ) ? sanitize_text_field( wp_unslash( $_POST['abh_anthropic_physical_model'] ) ) : '';
+		if ( isset( $choices[ $physical_model ] ) ) {
+			update_option( 'abh_anthropic_physical_model', $physical_model, false );
+		}
 		foreach ( array( 'abh_writeup_default_time', 'abh_writeup_default_time_second' ) as $clock_key ) {
 			$clock = isset( $_POST[ $clock_key ] ) ? sanitize_text_field( wp_unslash( $_POST[ $clock_key ] ) ) : '';
 			if ( $clock_key === 'abh_writeup_default_time_second' && $clock === '' ) {
@@ -157,6 +170,12 @@ function abh_claude_settings_page() {
 				update_option( $clock_key, $clock_match[1] . ':' . $clock_match[2], false );
 			}
 		}
+		$ebay_camp = isset( $_POST['abh_ebay_campaign_id'] ) ? sanitize_text_field( wp_unslash( $_POST['abh_ebay_campaign_id'] ) ) : '';
+		$ebay_camp = preg_replace( '/[^0-9]/', '', $ebay_camp );
+		update_option( 'abh_ebay_campaign_id', $ebay_camp, false );
+		$amazon_tag = isset( $_POST['abh_amazon_tracking_id'] ) ? sanitize_text_field( wp_unslash( $_POST['abh_amazon_tracking_id'] ) ) : '';
+		$amazon_tag = preg_replace( '/[^A-Za-z0-9-]/', '', $amazon_tag );
+		update_option( 'abh_amazon_tracking_id', $amazon_tag, false );
 		if ( function_exists( 'abh_writeup_pack_timed_queue' ) ) {
 			abh_writeup_pack_timed_queue( 0, 0, 'pending' );
 		}
@@ -181,7 +200,15 @@ function abh_claude_settings_page() {
 		echo '<option value="' . esc_attr( $model_id ) . '"' . selected( $current_model, $model_id, false ) . '>' . esc_html( $model_label ) . '</option>';
 	}
 	echo '</select>';
-	echo '<p class="description">Sonnet 5 is the default. Opus 5.5 and Fable 5.1 are stronger and cost more per request. Haiku 4.5 is the fastest.</p>';
+	echo '<p class="description">Used for writeup drafts and film suggestions. Sonnet 5 is the default. Opus 5.5 and Fable 5.1 are stronger and cost more per request. Haiku 4.5 is the fastest.</p>';
+	echo '</td></tr><tr><th><label for="abh_anthropic_physical_model">Physical media model</label></th><td>';
+	echo '<select id="abh_anthropic_physical_model" name="abh_anthropic_physical_model">';
+	$physical_model = abh_claude_physical_model();
+	foreach ( abh_claude_model_choices() as $model_id => $model_label ) {
+		echo '<option value="' . esc_attr( $model_id ) . '"' . selected( $physical_model, $model_id, false ) . '>' . esc_html( $model_label ) . '</option>';
+	}
+	echo '</select>';
+	echo '<p class="description">Used only by Search Physical Media. Haiku 4.5 is the default. It is cheaper than the writeup model.</p>';
 	echo '</td></tr><tr><th><label for="abh_writeup_default_time">Default publish time</label></th><td>';
 	echo '<input type="time" id="abh_writeup_default_time" name="abh_writeup_default_time" value="' . esc_attr( abh_writeup_default_clock() ) . '" />';
 	$tz_label = function_exists( 'wp_timezone_string' ) ? wp_timezone_string() : '';
@@ -195,6 +222,12 @@ function abh_claude_settings_page() {
 	echo '<button type="button" class="button" id="abh_writeup_default_time_second_clear">Clear</button>';
 	echo '<p class="description">Leave this blank for one post a day, all at the first time. A time here is the second post on that day. Save rebuilds the Pending list to that pattern. Not on site updates when you drag those rows.</p>';
 	echo '<script>document.getElementById("abh_writeup_default_time_second_clear").addEventListener("click",function(){var input=document.getElementById("abh_writeup_default_time_second");if(input)input.value="";});</script>';
+	echo '</td></tr><tr><th><label for="abh_ebay_campaign_id">eBay campaign ID</label></th><td>';
+	echo '<input class="regular-text" type="text" id="abh_ebay_campaign_id" name="abh_ebay_campaign_id" value="' . esc_attr( function_exists( 'abh_ebay_campaign_id' ) ? abh_ebay_campaign_id() : '' ) . '" inputmode="numeric" autocomplete="off" placeholder="Paste after you create a campaign" />';
+	echo '<p class="description">From <a href="https://partnernetwork.ebay.com/" target="_blank" rel="noopener">eBay Partner Network</a> after you register and create a campaign. Leave blank until then. VHS, Betamax, LaserDisc, and any edition more than eight years old already link to an eBay search. This ID turns those into affiliate links and adds the disclosure.</p>';
+	echo '</td></tr><tr><th><label for="abh_amazon_tracking_id">Amazon tracking ID</label></th><td>';
+	echo '<input class="regular-text" type="text" id="abh_amazon_tracking_id" name="abh_amazon_tracking_id" value="' . esc_attr( function_exists( 'abh_amazon_tracking_id' ) ? abh_amazon_tracking_id() : '' ) . '" autocomplete="off" placeholder="yoursite-20" />';
+	echo '<p class="description">From <a href="https://affiliate-program.amazon.com/" target="_blank" rel="noopener">Amazon Associates</a> after you are approved. It looks like <code>yoursite-20</code>. Leave blank until then. Recent DVD, Blu-ray, and 4K rows already link to an Amazon search. This ID turns those into affiliate links and adds the Associates disclosure.</p>';
 	echo '</td></tr></table>';
 	echo '<p><button type="submit" name="abh_claude_save" class="button button-primary">Save</button></p>';
 	echo '</form></div>';
@@ -890,7 +923,7 @@ function abh_claude_message( $system, $user, $max_tokens, $search = false ) {
 	if ( $key === '' ) {
 		return new WP_Error( 'abh_claude_key', 'Add an Anthropic API key under Settings → Writeup drafts.' );
 	}
-	$model    = abh_claude_model();
+	$model    = $search ? abh_claude_physical_model() : abh_claude_model();
 	$messages = array(
 		array(
 			'role'    => 'user',
@@ -1003,7 +1036,8 @@ function abh_claude_physical_messages( $facts, $examples, $prompt = '' ) {
 	$system  = 'You look up physical home-video releases for Anywhere But Hollywood. '
 		. 'Search the web before you answer. Find announced DVD, Blu-ray, and 4K UHD editions, including upcoming street dates. '
 		. 'Also search for vintage video formats: VHS, Betamax, and LaserDisc, plus CED or Video8 when a release is confirmed. '
-		. 'Do a separate search for tape and LaserDisc issues, not only modern discs. '
+		. 'Do a separate search for tape and LaserDisc issues, not only modern discs. Use the English title and the original-language title. '
+		. 'Do not list every public-domain or generic VHS issue. If tape releases are known to have circulated, include one vhs edition so we know they exist. Label and year may be empty. '
 		. 'Do not invent a release, label, year, country, region, or UPC. If search does not confirm a field, leave that field as an empty string. '
 		. 'Skip streaming, digital, VOD, and rental-only listings. Skip rumours. '
 		. 'Prefer boutique and official labels (Criterion, Arrow, Indicator, Radiance, Vinegar Syndrome, Eureka, Second Run, and similar). '
