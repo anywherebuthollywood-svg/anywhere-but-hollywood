@@ -274,6 +274,12 @@ function abh_physical_refill_upcmdb( $movie_id ) {
 	if ( is_wp_error( $editions ) ) {
 		return $editions;
 	}
+	if ( count( $editions ) < 3 && function_exists( "abh_upcitemdb_append_editions" ) ) {
+		$more = abh_upcitemdb_append_editions( $editions, $facts, $prompt );
+		if ( ! is_wp_error( $more ) ) {
+			$editions = $more;
+		}
+	}
 	if ( ! $editions ) {
 		update_post_meta( $movie_id, "abh_physical_search_rev", "upcmdb-20260925" );
 		return array();

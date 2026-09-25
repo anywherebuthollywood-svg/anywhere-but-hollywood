@@ -1371,7 +1371,8 @@ function abh_compose_writeup_page() {
 	$claude_ready = function_exists( 'abh_claude_api_key' ) && abh_claude_api_key() !== '';
 	$ebay_ready   = function_exists( 'abh_ebay_catalog_ready' ) && abh_ebay_catalog_ready();
 	$upcmdb_ready = function_exists( 'abh_upcmdb_ready' ) && abh_upcmdb_ready();
-	$physical_ready = $claude_ready || $ebay_ready || $upcmdb_ready;
+	$upcitemdb_ready = function_exists( 'abh_upcitemdb_ready' ) && abh_upcitemdb_ready();
+	$physical_ready = $claude_ready || $ebay_ready || $upcmdb_ready || $upcitemdb_ready;
 	$claude_settings = function_exists( 'abh_claude_settings_url' ) ? abh_claude_settings_url() : admin_url( 'options-general.php?page=abh-claude' );
 	$ajax_url     = admin_url( 'admin-ajax.php' );
 	$can_fb       = function_exists( 'abh_fb_can_push' ) && abh_fb_can_push();
@@ -1813,9 +1814,9 @@ function abh_compose_writeup_page() {
 				</div>
 				<?php if ( $physical_ready ) : ?>
 				<div class="abh-field abh-claude-for-tmdb">
-					<label for="abh_claude_physical_prompt"><?php echo ( $upcmdb_ready || $ebay_ready ) ? 'Search hint' : 'Prompt for Claude'; ?> <span style="font-weight:400;color:#646970">(optional)</span></label>
+					<label for="abh_claude_physical_prompt"><?php echo ( $upcmdb_ready || $ebay_ready || $upcitemdb_ready ) ? 'Search hint' : 'Prompt for Claude'; ?> <span style="font-weight:400;color:#646970">(optional)</span></label>
 					<textarea name="abh_claude_physical_prompt" id="abh_claude_physical_prompt" rows="1" placeholder="<?php echo esc_attr( 'Example: Criterion DVD in 2003 and Region A Blu-ray in 2011 only' ); ?>"><?php echo esc_textarea( $sticky_prompt ); ?></textarea>
-					<p class="description"><?php echo ( $upcmdb_ready || $ebay_ready ) ? 'Prefers matching labels or formats in the catalog results. Search adds to the list; existing editions stay unless you remove them.' : 'Sent with Search Physical Media. It can limit which editions to include. Search adds to the list; existing editions stay unless you remove them.'; ?></p>
+					<p class="description"><?php echo ( $upcmdb_ready || $ebay_ready || $upcitemdb_ready ) ? 'Prefers matching labels or formats in the catalog results. Search adds to the list; existing editions stay unless you remove them.' : 'Sent with Search Physical Media. It can limit which editions to include. Search adds to the list; existing editions stay unless you remove them.'; ?></p>
 				</div>
 				<?php endif; ?>
 				<div class="abh-field">
@@ -1831,13 +1832,13 @@ function abh_compose_writeup_page() {
 					<?php if ( $physical_ready ) : ?>
 						<p class="description abh-claude-for-tmdb" id="abh_physical_status"><?php
 						if ( $upcmdb_ready && $ebay_ready ) {
-							echo 'Searches UPCMDB for DVD, Blu-ray, and 4K, then eBay for VHS, Betamax, and LaserDisc. The writeup stays as it is.';
+							echo 'Searches UPCMDB first, then UPCitemdb if that catalog is thin, then eBay for VHS, Betamax, and LaserDisc. The writeup stays as it is.';
 						} elseif ( $upcmdb_ready ) {
-							echo 'Searches UPCMDB for DVD, Blu-ray, and 4K editions and fills these fields. The writeup stays as it is.';
+							echo 'Searches UPCMDB first, then UPCitemdb if that catalog is thin. The writeup stays as it is.';
 						} elseif ( $ebay_ready ) {
 							echo 'Searches eBay listings for DVD, Blu-ray, 4K, VHS, Betamax, and LaserDisc and fills these fields. The writeup stays as it is.';
 						} else {
-							echo 'Searches for DVD, Blu-ray, 4K, VHS, Betamax, and LaserDisc releases and fills these fields. The writeup stays as it is.';
+							echo 'Searches UPCitemdb for DVD, Blu-ray, 4K, VHS, Betamax, and LaserDisc when UPCMDB is thin. The writeup stays as it is.';
 						}
 						?></p>
 					<?php endif; ?>

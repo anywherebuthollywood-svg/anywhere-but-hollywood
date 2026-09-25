@@ -213,6 +213,13 @@ function abh_claude_settings_page() {
 				update_option( 'abh_upcmdb_api_key', $upcmdb, false );
 			}
 		}
+		if ( isset( $_POST['abh_upcitemdb_api_key'] ) && $_POST['abh_upcitemdb_api_key'] !== '' ) {
+			$upcitem = sanitize_text_field( wp_unslash( $_POST['abh_upcitemdb_api_key'] ) );
+			$upcitem = preg_replace( '/\s+/', '', $upcitem );
+			if ( strlen( $upcitem ) >= 8 ) {
+				update_option( 'abh_upcitemdb_api_key', $upcitem, false );
+			}
+		}
 		$amazon_tag = isset( $_POST['abh_amazon_tracking_id'] ) ? sanitize_text_field( wp_unslash( $_POST['abh_amazon_tracking_id'] ) ) : '';
 		$amazon_tag = preg_replace( '/[^A-Za-z0-9-]/', '', $amazon_tag );
 		update_option( 'abh_amazon_tracking_id', $amazon_tag, false );
@@ -251,7 +258,7 @@ function abh_claude_settings_page() {
 		echo '<option value="' . esc_attr( $model_id ) . '"' . selected( $physical_model, $model_id, false ) . '>' . esc_html( $model_label ) . '</option>';
 	}
 	echo '</select>';
-	echo '<p class="description">Used by Search Physical Media only when UPCMDB and eBay catalog keys are not set. Haiku 4.5 is the default.</p>';
+	echo '<p class="description">Used by Search Physical Media only when UPCMDB, UPCitemdb, and eBay catalog keys are not set. Haiku 4.5 is the default.</p>';
 	echo '</td></tr><tr><th><label for="abh_writeup_default_time">Default publish time</label></th><td>';
 	echo '<input type="time" id="abh_writeup_default_time" name="abh_writeup_default_time" value="' . esc_attr( abh_writeup_default_clock() ) . '" />';
 	$tz_label = function_exists( 'wp_timezone_string' ) ? wp_timezone_string() : '';
@@ -285,6 +292,13 @@ function abh_claude_settings_page() {
 		echo '<p style="color:#1e7e34">Key saved.</p>';
 	}
 	echo '<p class="description">From <a href="https://upcmdb.com/dashboard" target="_blank" rel="noopener">upcmdb.com</a>. Search Physical Media uses this first for DVD, Blu-ray, and 4K. The free plan is 500 lookups a month.</p>';
+	echo '</td></tr><tr><th><label for="abh_upcitemdb_api_key">UPCitemdb API key</label></th><td>';
+	$has_upcitem = function_exists( 'abh_upcitemdb_api_key' ) && abh_upcitemdb_api_key() !== '';
+	echo '<input class="regular-text" type="password" id="abh_upcitemdb_api_key" name="abh_upcitemdb_api_key" value="" autocomplete="new-password" placeholder="' . ( $has_upcitem ? 'Key saved — paste to replace' : 'Optional paid key' ) . '" />';
+	if ( $has_upcitem ) {
+		echo '<p style="color:#1e7e34">Key saved.</p>';
+	}
+	echo '<p class="description">Backup after UPCMDB from <a href="https://www.upcitemdb.com/api/" target="_blank" rel="noopener">upcitemdb.com</a>. Leave blank to use the free trial (100 requests a day, 20 searches). A paid key uses <code>/prod/v1</code>.</p>';
 	echo '</td></tr><tr><th><label for="abh_amazon_tracking_id">Amazon tracking ID</label></th><td>';
 	echo '<input class="regular-text" type="text" id="abh_amazon_tracking_id" name="abh_amazon_tracking_id" value="' . esc_attr( function_exists( 'abh_amazon_tracking_id' ) ? abh_amazon_tracking_id() : '' ) . '" autocomplete="off" placeholder="yoursite-20" />';
 	echo '<p class="description">From <a href="https://affiliate-program.amazon.com/" target="_blank" rel="noopener">Amazon Associates</a> after you are approved. It looks like <code>yoursite-20</code>. Leave blank until then. Recent DVD, Blu-ray, and 4K rows already link to an Amazon search. This ID turns those into affiliate links and adds the Associates disclosure.</p>';
@@ -517,6 +531,7 @@ function abh_claude_facts_from_movie( $movie_id ) {
 		'cf_writers'              => get_post_meta( $movie_id, 'cf_writers', true ),
 		'cf_cast'                 => get_post_meta( $movie_id, 'cf_cast', true ),
 		'cf_genres'               => get_post_meta( $movie_id, 'cf_genres', true ),
+		'cf_production_companies' => get_post_meta( $movie_id, 'cf_production_companies', true ),
 		'cf_production_countries' => get_post_meta( $movie_id, 'cf_production_countries', true ),
 		'cf_runtime'              => get_post_meta( $movie_id, 'cf_runtime', true ),
 		'cf_certification'        => get_post_meta( $movie_id, 'cf_certification', true ),
@@ -549,6 +564,7 @@ function abh_claude_facts_from_meta( $meta, $fallback_title ) {
 		'writers'          => $pick( 'cf_writers' ),
 		'cast'             => $pick( 'cf_cast' ),
 		'genres'           => $pick( 'cf_genres' ),
+		'studios'          => $pick( 'cf_production_companies' ),
 		'countries'        => $pick( 'cf_production_countries' ),
 		'runtime'          => $pick( 'cf_runtime' ),
 		'certification'    => $pick( 'cf_certification' ),
@@ -1276,6 +1292,15 @@ function abh_claude_request_physical( $facts, $examples, $prompt = '' ) {
 		}
 		$editions = $from_upc;
 	}
+	if ( function_exists( 'abh_upcitemdb_ready' ) && abh_upcitemdb_ready() && function_exists( 'abh_upcitemdb_append_editions' ) && count( $editions ) < 3 ) {
+		$from_itemdb = abh_upcitemdb_append_editions( $editions, $facts, $prompt );
+		if ( is_wp_error( $from_itemdb ) && ! $editions ) {
+			return $from_itemdb;
+		}
+		if ( ! is_wp_error( $from_itemdb ) ) {
+			$editions = $from_itemdb;
+		}
+	}
 	if ( function_exists( 'abh_ebay_catalog_ready' ) && abh_ebay_catalog_ready() && function_exists( 'abh_ebay_search_editions' ) ) {
 		$from_ebay = abh_ebay_search_editions( $facts, $prompt );
 		if ( is_wp_error( $from_ebay ) && ! $editions ) {
@@ -1299,7 +1324,7 @@ function abh_claude_request_physical( $facts, $examples, $prompt = '' ) {
 	if ( $editions ) {
 		return $editions;
 	}
-	if ( ( function_exists( 'abh_upcmdb_ready' ) && abh_upcmdb_ready() ) || ( function_exists( 'abh_ebay_catalog_ready' ) && abh_ebay_catalog_ready() ) ) {
+	if ( ( function_exists( 'abh_upcmdb_ready' ) && abh_upcmdb_ready() ) || ( function_exists( 'abh_upcitemdb_ready' ) && abh_upcitemdb_ready() ) || ( function_exists( 'abh_ebay_catalog_ready' ) && abh_ebay_catalog_ready() ) ) {
 		return new WP_Error( 'abh_claude_empty', 'No disc editions were found. Try again or add them by hand.' );
 	}
 	$key = abh_claude_api_key();
@@ -1352,7 +1377,7 @@ function abh_ajax_claude_physical() {
 	$prompt  = abh_claude_trim_text( $prompt, 1500 );
 	$editions = abh_claude_request_physical( $facts, abh_claude_style_examples( $exclude ), $prompt );
 	if ( is_wp_error( $editions ) ) {
-		$status = in_array( $editions->get_error_code(), array( 'abh_claude_key', 'abh_ebay_keys', 'abh_ebay_auth', 'abh_upcmdb_key', 'abh_upcmdb_auth', 'abh_upcmdb_quota' ), true ) ? 400 : 502;
+		$status = in_array( $editions->get_error_code(), array( 'abh_claude_key', 'abh_ebay_keys', 'abh_ebay_auth', 'abh_upcmdb_key', 'abh_upcmdb_auth', 'abh_upcmdb_quota', 'abh_upcitemdb_auth', 'abh_upcitemdb_quota' ), true ) ? 400 : 502;
 		wp_send_json_error( array( 'message' => $editions->get_error_message() ), $status );
 	}
 	$notes = function_exists( 'abh_physical_notes_from_editions' ) ? abh_physical_notes_from_editions( $editions ) : '';
