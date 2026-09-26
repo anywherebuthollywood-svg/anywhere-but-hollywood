@@ -63,7 +63,7 @@ add_action(
 
 
 function bloggers_magazinely_load_google_fonts() {
-	wp_enqueue_style( 'bloggers-magazinely-google-fonts', 'https://fonts.googleapis.com/css?family=Lato:400,400i,700|Open+Sans:300,400,600,' ); 
+	wp_enqueue_style( 'bloggers-magazinely-google-fonts', 'https://fonts.googleapis.com/css?family=Lato:400,400i,700|Open+Sans:300,400,600&display=swap' ); 
 }
 add_action( 'wp_enqueue_scripts', 'bloggers_magazinely_load_google_fonts' );
 
