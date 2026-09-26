@@ -408,7 +408,7 @@ function abh_fb_push_movie_writeup( $movie_id, $args = array() ) {
 	}
 
 	if ( function_exists( 'abh_writeup_is_held' ) && abh_writeup_is_held( $movie_id ) ) {
-		return new WP_Error( 'abh_fb_held', 'This writeup is scheduled and not live on the site yet. Facebook posts when it goes live, or you can push after that.' );
+		return new WP_Error( 'abh_fb_held', 'This writeup is not on site yet. Facebook posts when it goes live, or you can push after that.' );
 	}
 
 	$existing = (string) get_post_meta( $movie_id, 'abh_fb_post_id', true );

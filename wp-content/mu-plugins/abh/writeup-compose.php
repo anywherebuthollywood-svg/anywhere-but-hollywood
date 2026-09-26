@@ -514,8 +514,7 @@ add_filter(
 		if ( ! function_exists( 'abh_user_can_compose_writeup' ) || ! abh_user_can_compose_writeup() ) {
 			return $actions;
 		}
-		unset( $actions['abh_edit_writeup'] );
-		$actions['abh_movie_page'] = '<a href="' . esc_url( abh_movie_page_editor_url( $post->ID ) ) . '">Movie page</a>';
+		$actions['abh_movie_page'] = '<a href="' . esc_url( abh_movie_page_editor_url( $post->ID ) ) . '">Edit Movie Page</a>';
 		if ( function_exists( 'abh_movie_needs_preview_link' ) && abh_movie_needs_preview_link( $post->ID ) ) {
 			$preview = abh_movie_preview_url( $post->ID );
 			if ( $preview !== '' ) {
@@ -1391,13 +1390,13 @@ function abh_compose_writeup_page() {
 		<?php if ( $movie_kind === 'live' ) : ?>
 			<p>This writeup is on the site. Update keeps it there. Save draft takes it off the homepage. The movie page stays up.</p>
 		<?php elseif ( $movie_kind === 'held' ) : ?>
-			<p>This writeup is scheduled. It stays off the homepage until the publish time. Save draft keeps it a draft instead.</p>
+			<p>This writeup is not on site. It stays off the homepage until the publish time. Save draft keeps it a draft instead.</p>
 		<?php elseif ( $movie_kind === 'draft' ) : ?>
 			<?php
 			$intro_pending = ( $sticky_movie && function_exists( 'abh_writeup_pending_ts' ) ) ? abh_writeup_pending_ts( $sticky_movie ) : 0;
 			?>
 			<?php if ( $intro_pending > time() ) : ?>
-				<p>This is a writeup draft. Pending approval for <?php echo esc_html( wp_date( 'M j, Y g:i a', $intro_pending ) ); ?>. It stays off the site until you use Schedule on site.</p>
+				<p>Pending approval for <?php echo esc_html( wp_date( 'M j, Y g:i a', $intro_pending ) ); ?>. It stays off the site until you use Schedule on site.</p>
 			<?php else : ?>
 				<p>This is a writeup draft. Visitors still see the catalog page. Schedule on site puts the writeup on the homepage at the publish time.</p>
 			<?php endif; ?>
@@ -1419,25 +1418,26 @@ function abh_compose_writeup_page() {
 			)
 		);
 		if ( $draft_posts ) :
-			?>
-			<p class="description">Drafts:
-				<?php
-				$draft_links = array();
-				foreach ( $draft_posts as $draft_post ) {
-					$url           = add_query_arg(
-						array(
-							'post_type' => 'movie',
-							'page'      => 'abh-compose-writeup',
-							'movie'     => (int) $draft_post->ID,
-						),
-						admin_url( 'edit.php' )
-					);
-					$draft_links[] = '<a href="' . esc_url( $url ) . '">' . esc_html( get_the_title( $draft_post ) ) . '</a>';
+			$draft_links = array();
+			foreach ( $draft_posts as $draft_post ) {
+				if ( function_exists( 'abh_writeup_pending_ts' ) && abh_writeup_pending_ts( $draft_post->ID ) > time() ) {
+					continue;
 				}
-				echo implode( ' · ', $draft_links ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
-				?>
-			</p>
-		<?php endif; ?>
+				$url           = add_query_arg(
+					array(
+						'post_type' => 'movie',
+						'page'      => 'abh-compose-writeup',
+						'movie'     => (int) $draft_post->ID,
+					),
+					admin_url( 'edit.php' )
+				);
+				$draft_links[] = '<a href="' . esc_url( $url ) . '">' . esc_html( get_the_title( $draft_post ) ) . '</a>';
+			}
+			if ( $draft_links ) {
+				echo '<p class="description">Drafts: ' . implode( ' · ', $draft_links ) . '</p>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
+			}
+		endif;
+		?>
 
 		<?php if ( $claude_ready ) : ?>
 		<div class="abh-compose-card" id="abh-look-for-card">

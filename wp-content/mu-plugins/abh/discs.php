@@ -181,6 +181,9 @@ function abh_disc_normalize_discs( $raw ) {
 	if ( abh_disc_placeholder_text( $text ) ) {
 		return "";
 	}
+	if ( function_exists( "abh_edition_discs_is_generic" ) && abh_edition_discs_is_generic( $text ) ) {
+		return "";
+	}
 	$parts = array_values( array_filter( array_map( "trim", explode( "|", $text ) ) ) );
 	$skip  = array(
 		"dvd",
@@ -1018,7 +1021,18 @@ function abh_edition_value_filled( $value, $key ) {
 	if ( $key === "region" ) {
 		return $value !== "" && ! ( function_exists( "abh_disc_placeholder_text" ) && abh_disc_placeholder_text( $value ) );
 	}
+	if ( $key === "discs" ) {
+		return $value !== "" && ! abh_edition_discs_is_generic( $value );
+	}
 	return $value !== "";
+}
+
+function abh_edition_discs_is_generic( $value ) {
+	$value = strtolower( trim( preg_replace( "/\s+/", " ", (string) $value ) ) );
+	if ( $value === "" ) {
+		return true;
+	}
+	return (bool) preg_match( '/^(1|one|single)[\s-]*discs?$/', $value );
 }
 
 function abh_edition_detail_keys() {
