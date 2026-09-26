@@ -493,13 +493,8 @@ button.frm_submit.button.abh-gold-hover:focus:not(:hover) {
   display: none !important;
 }
 
-.menu-item-abh-account {
-  margin-left: auto !important;
-  position: relative;
-}
-
 .menu-item-abh-library-top {
-  margin-left: 0.35rem !important;
+  margin-left: auto !important;
   position: relative;
   display: flex;
   align-items: center;

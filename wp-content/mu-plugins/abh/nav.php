@@ -69,12 +69,7 @@ add_filter(
 			}
 			$kept[] = $item;
 		}
-		$parent_id  = 910001;
-		$user_id    = 910004;
-		$lib_id     = 910002;
 		$lib_top_id = 910006;
-		$profile_id = 910005;
-		$out_id     = 910003;
 		$library    = abh_nav_library_url();
 		$on_lib     = function_exists( "abh_library_pages" ) && is_page( abh_library_pages() );
 		$lib_top    = abh_nav_make_item(
@@ -88,94 +83,42 @@ add_filter(
 			$lib_top->current   = true;
 			$lib_top->classes[] = "current-menu-item";
 		}
-		if ( is_user_logged_in() ) {
-			$me       = wp_get_current_user();
-			$username = trim( (string) $me->user_login );
-			if ( $username === "" ) {
-				$username = "Signed in";
-			}
-			$profile    = function_exists( "abh_profile_url" ) ? abh_profile_url( $me ) : home_url( "/" );
-			$on_profile = function_exists( "abh_profile_is_request" ) && abh_profile_is_request() && function_exists( "abh_profile_queried_user" );
-			if ( $on_profile ) {
-				$seen = abh_profile_queried_user();
-				$on_profile = $seen instanceof WP_User && (int) $seen->ID === (int) $me->ID;
-			}
-			$parent  = abh_nav_make_item(
-				$parent_id,
-				"My Account",
-				"#",
-				0,
-				array( "menu-item", "menu-item-type-custom", "menu-item-object-custom", "menu-item-has-children", "menu-item-abh-account" )
-			);
-			$user    = abh_nav_make_item(
-				$user_id,
-				$username,
-				"#",
-				$parent_id,
-				array( "menu-item", "menu-item-type-custom", "menu-item-object-custom", "menu-item-abh-user" )
-			);
-			$out     = abh_nav_make_item(
-				$out_id,
-				"Sign Out",
-				wp_logout_url( home_url( "/" ) ),
-				$parent_id,
-				array( "menu-item", "menu-item-type-custom", "menu-item-object-custom", "menu-item-abh-signout" )
-			);
-			$social_on = function_exists( "abh_social_enabled" ) && abh_social_enabled();
-			if ( ! $social_on ) {
-				$on_profile = false;
-			}
-			if ( $on_profile ) {
-				$parent->current_item_ancestor = true;
-				$parent->current_item_parent   = true;
-				$parent->classes[]             = "current-menu-ancestor";
-				$parent->classes[]             = "current-menu-parent";
-			}
-			$kept[] = $parent;
-			$kept[] = $lib_top;
-			$kept[] = $user;
-			if ( $social_on ) {
-				$prof = abh_nav_make_item(
-					$profile_id,
-					"Profile",
-					$profile,
-					$parent_id,
-					array( "menu-item", "menu-item-type-custom", "menu-item-object-custom", "menu-item-abh-profile" )
-				);
-				if ( $on_profile ) {
-					$prof->current   = true;
-					$prof->classes[] = "current-menu-item";
-				}
-				$kept[] = $prof;
-			}
-			$kept[] = $out;
-		} else {
-			$kept[] = abh_nav_make_item(
-				$parent_id,
-				"Sign In",
-				wp_login_url(),
-				0,
-				array( "menu-item", "menu-item-type-custom", "menu-item-object-custom", "menu-item-abh-account" )
-			);
-			$kept[] = $lib_top;
-		}
+		$kept[] = $lib_top;
 		return $kept;
 	},
 	20,
 	2
 );
 
-add_filter(
-	"walker_nav_menu_start_el",
-	function ( $item_output, $item ) {
-		if ( empty( $item->classes ) || ! in_array( "menu-item-abh-user", (array) $item->classes, true ) ) {
-			return $item_output;
+/**
+ * Sign In / My Account for the top promo bar, not the category menu.
+ */
+function abh_render_header_account() {
+	if ( is_page( 'register' ) || is_page( 2112 ) ) {
+		return;
+	}
+	echo '<div class="abh-header-account">';
+	if ( is_user_logged_in() ) {
+		$me       = wp_get_current_user();
+		$username = trim( (string) $me->user_login );
+		if ( $username === "" ) {
+			$username = "Signed in";
 		}
-		return '<span class="abh-account-user">' . esc_html( $item->title ) . "</span>";
-	},
-	10,
-	2
-);
+		$profile   = function_exists( "abh_profile_url" ) ? abh_profile_url( $me ) : "";
+		$social_on = function_exists( "abh_social_enabled" ) && abh_social_enabled();
+		echo '<button type="button" class="abh-header-account-toggle" aria-expanded="false" aria-haspopup="true">My Account</button>';
+		echo '<div class="abh-header-account-menu" hidden>';
+		echo '<span class="abh-account-user">' . esc_html( $username ) . "</span>";
+		if ( $social_on && $profile !== "" ) {
+			echo '<a href="' . esc_url( $profile ) . '">Profile</a>';
+		}
+		echo '<a href="' . esc_url( wp_logout_url( home_url( "/" ) ) ) . '">Sign Out</a>';
+		echo "</div>";
+	} else {
+		echo '<a class="abh-header-signin" href="' . esc_url( wp_login_url() ) . '">Sign In</a>';
+	}
+	echo "</div>";
+}
 
 /**
  * Magazinely's mobile drawer clones #primary-menu and strips id/class from
@@ -223,6 +166,9 @@ add_action(
 			return;
 		}
 		$css = <<<'CSS'
+#primary-menu > .menu-item-abh-library-top {
+  margin-left: auto !important;
+}
 body.admin-bar #iot-menu-left {
   top: 32px !important;
   height: calc(100% - 32px) !important;
@@ -395,6 +341,20 @@ jQuery(function ($) {
   });
   setTimeout(abhInitMobileNav, 50);
   setTimeout(abhInitMobileNav, 300);
+
+  $(document).on("click", ".abh-header-account-toggle", function (e) {
+    e.preventDefault();
+    var $btn = $(this);
+    var $menu = $btn.siblings(".abh-header-account-menu");
+    var open = $btn.attr("aria-expanded") === "true";
+    $btn.attr("aria-expanded", open ? "false" : "true");
+    $menu.prop("hidden", open);
+  });
+  $(document).on("click", function (e) {
+    if ($(e.target).closest(".abh-header-account").length) return;
+    $(".abh-header-account-toggle").attr("aria-expanded", "false");
+    $(".abh-header-account-menu").prop("hidden", true);
+  });
 });
 JS;
 		$handle = "magazinely-custom-js-jquery";

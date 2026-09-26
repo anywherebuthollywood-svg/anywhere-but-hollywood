@@ -63,13 +63,20 @@
 									$abh_invite_action = 'Join free';
 								}
 								?>
-								<a class="header-library-invite" href="<?php echo esc_url( $abh_invite_url ); ?>">
-									<span class="header-library-invite-copy">
+								<div class="header-library-invite">
+									<a class="header-library-invite-copy" href="<?php echo esc_url( $abh_invite_url ); ?>">
 										<strong><?php echo esc_html( $abh_invite_title ); ?></strong>
 										<span><?php echo esc_html( $abh_invite_copy ); ?></span>
+									</a>
+									<span class="header-library-invite-actions">
+										<?php if ( function_exists( 'abh_render_header_account' ) ) : ?>
+											<?php abh_render_header_account(); ?>
+										<?php endif; ?>
+										<a class="header-library-invite-action" href="<?php echo esc_url( $abh_invite_url ); ?>"><?php echo esc_html( $abh_invite_action ); ?></a>
 									</span>
-									<span class="header-library-invite-action"><?php echo esc_html( $abh_invite_action ); ?></span>
-								</a>
+								</div>
+							<?php elseif ( function_exists( 'abh_render_header_account' ) ) : ?>
+								<?php abh_render_header_account(); ?>
 							<?php endif; ?>
 						</div>
 					</div>

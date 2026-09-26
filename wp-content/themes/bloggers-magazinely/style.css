@@ -2619,8 +2619,71 @@ input.wpcf7-submit {
 	display: flex;
 	align-items: center;
 	justify-content: flex-end;
+	gap: 14px;
 	margin: 0;
 	padding: 0;
+}
+.abh-header-account {
+	position: relative;
+	flex: 0 0 auto;
+}
+a.abh-header-signin,
+a.abh-header-signin:visited,
+.abh-header-account-toggle {
+	display: inline-flex;
+	align-items: center;
+	background: none;
+	border: 0;
+	padding: 0;
+	color: #fff;
+	font-size: 0.95rem;
+	font-weight: 700;
+	line-height: 1;
+	text-decoration: none;
+	cursor: pointer;
+	font-family: inherit;
+}
+a.abh-header-signin:hover,
+a.abh-header-signin:focus,
+.abh-header-account-toggle:hover,
+.abh-header-account-toggle:focus {
+	color: #F4C15A;
+}
+.abh-header-account-menu {
+	position: absolute;
+	top: calc(100% + 8px);
+	right: 0;
+	min-width: 13.5rem;
+	padding: 0.35rem 0 0.5rem;
+	background: #1f3442;
+	border: 1px solid rgba(255, 255, 255, 0.12);
+	border-radius: 8px;
+	box-shadow: 0 8px 24px rgba(0, 0, 0, 0.28);
+	z-index: 30;
+	text-align: left;
+}
+.abh-header-account-menu[hidden] {
+	display: none;
+}
+.abh-header-account-menu a {
+	display: block;
+	padding: 8px 16px;
+	color: #fff;
+	text-decoration: none;
+	font-weight: 600;
+}
+.abh-header-account-menu a:hover,
+.abh-header-account-menu a:focus {
+	color: #F4C15A;
+}
+.abh-header-account .abh-account-user {
+	display: block;
+	padding: 10px 16px 8px;
+	color: #b7c2c8;
+	font-size: 0.8rem;
+	font-weight: 600;
+	letter-spacing: 0.02em;
+	border-bottom: 1px solid rgba(255, 255, 255, 0.12);
 }
 .header-promo-area .widget {
 	margin: 0;
@@ -2637,18 +2700,16 @@ input.wpcf7-submit {
 	height: auto;
 	max-height: 90px;
 }
-a.header-library-invite,
-a.header-library-invite:hover,
-a.header-library-invite:focus,
-a.header-library-invite:visited {
+.header-library-invite {
 	display: flex;
 	align-items: center;
 	justify-content: space-between;
 	gap: 16px;
-	width: 100%;
+	flex: 1 1 auto;
+	width: auto;
 	max-width: 728px;
 	min-height: 90px;
-	margin-left: auto;
+	margin-left: 0;
 	padding: 14px 16px 14px 28px;
 	box-sizing: border-box;
 	background: #1f3442;
@@ -2661,15 +2722,22 @@ a.header-library-invite:visited {
 }
 .header-library-invite-copy {
 	min-width: 0;
+	color: inherit;
+	text-decoration: none;
 }
-a.header-library-invite strong {
+.header-library-invite-copy:hover,
+.header-library-invite-copy:focus {
+	color: inherit;
+	text-decoration: none;
+}
+.header-library-invite strong {
 	display: block;
 	color: #F4C15A;
 	font-size: 1.05rem;
 	line-height: 1.25;
 	font-weight: 700;
 }
-a.header-library-invite .header-library-invite-copy span {
+.header-library-invite .header-library-invite-copy span {
 	display: block;
 	margin-top: 4px;
 	color: #fff;
@@ -2677,8 +2745,25 @@ a.header-library-invite .header-library-invite-copy span {
 	line-height: 1.35;
 	font-weight: 400;
 }
-a.header-library-invite .header-library-invite-action,
-a.header-library-invite:visited .header-library-invite-action {
+.header-library-invite-actions {
+	display: flex;
+	align-items: center;
+	gap: 14px;
+	flex: 0 0 auto;
+}
+.header-library-invite .abh-header-signin,
+.header-library-invite .abh-header-signin:visited,
+.header-library-invite .abh-header-account-toggle {
+	color: #fff;
+}
+.header-library-invite .abh-header-signin:hover,
+.header-library-invite .abh-header-signin:focus,
+.header-library-invite .abh-header-account-toggle:hover,
+.header-library-invite .abh-header-account-toggle:focus {
+	color: #F4C15A;
+}
+.header-library-invite .header-library-invite-action,
+.header-library-invite .header-library-invite-action:visited {
 	flex: 0 0 auto;
 	display: inline-block;
 	padding: 8px 14px;
@@ -2689,27 +2774,32 @@ a.header-library-invite:visited .header-library-invite-action {
 	font-size: 0.88rem;
 	font-weight: 700;
 	line-height: 1.2;
+	text-decoration: none;
 	box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25);
 	transition: background 0.25s ease, border-color 0.25s ease, box-shadow 0.25s ease, transform 0.25s ease;
 }
-a.header-library-invite:hover,
-a.header-library-invite:focus {
-	color: #fff;
-	text-decoration: none;
-	border-color: #F4C15A;
-	box-shadow: 0 0 0 2px rgba(244, 193, 90, 0.45), 0 1px 3px rgba(0, 0, 0, 0.25);
-}
-a.header-library-invite:hover .header-library-invite-action,
-a.header-library-invite:focus .header-library-invite-action {
+.header-library-invite .header-library-invite-action:hover,
+.header-library-invite .header-library-invite-action:focus {
 	background: linear-gradient(180deg, #FFD67A 0%, #E1A33B 100%);
 	border-color: #C98C28;
 	color: #2A4657;
 	transform: translateY(-2px);
 	box-shadow: 0 4px 10px rgba(0, 0, 0, 0.15);
 }
-a.header-library-invite:active .header-library-invite-action {
+.header-library-invite .header-library-invite-action:active {
 	transform: translateY(0);
 	box-shadow: none;
+}
+.header-promo-area > .abh-header-account .abh-header-signin,
+.header-promo-area > .abh-header-account .abh-header-signin:visited,
+.header-promo-area > .abh-header-account .abh-header-account-toggle {
+	color: #2A4657;
+}
+.header-promo-area > .abh-header-account .abh-header-signin:hover,
+.header-promo-area > .abh-header-account .abh-header-signin:focus,
+.header-promo-area > .abh-header-account .abh-header-account-toggle:hover,
+.header-promo-area > .abh-header-account .abh-header-account-toggle:focus {
+	color: #D48B1F;
 }
 @media screen and (max-width: 63.9375em) {
 	.top-header-wrapper {
