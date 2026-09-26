@@ -274,7 +274,7 @@ function abh_physical_refill_upcmdb( $movie_id ) {
 	if ( is_wp_error( $editions ) ) {
 		return $editions;
 	}
-	if ( count( $editions ) < 3 && function_exists( "abh_upcitemdb_append_editions" ) ) {
+	if ( function_exists( "abh_upcitemdb_append_editions" ) && ( ! function_exists( "abh_upcitemdb_should_append" ) || abh_upcitemdb_should_append( $editions, $facts ) ) ) {
 		$more = abh_upcitemdb_append_editions( $editions, $facts, $prompt );
 		if ( ! is_wp_error( $more ) ) {
 			$editions = $more;

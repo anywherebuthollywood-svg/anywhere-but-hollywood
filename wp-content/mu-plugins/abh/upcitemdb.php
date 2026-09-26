@@ -182,6 +182,29 @@ function abh_upcitemdb_title_tokens( $title ) {
 	return array_values( array_unique( $out ) );
 }
 
+function abh_upcitemdb_is_short_title( $title ) {
+	return count( abh_upcitemdb_title_tokens( $title ) ) < 2;
+}
+
+function abh_upcitemdb_film_year( $facts ) {
+	$year = isset( $facts["year"] ) && preg_match( "/^\d{4}$/", (string) $facts["year"] ) ? (int) $facts["year"] : 0;
+	return $year >= 1920 && $year <= 2039 ? $year : 0;
+}
+
+function abh_upcitemdb_nearby_years( $facts ) {
+	$year = abh_upcitemdb_film_year( $facts );
+	if ( ! $year ) {
+		return array();
+	}
+	$out = array();
+	foreach ( array( $year, $year + 1, $year - 1 ) as $n ) {
+		if ( $n >= 1920 && $n <= 2039 ) {
+			$out[] = (string) $n;
+		}
+	}
+	return $out;
+}
+
 function abh_upcitemdb_item_blob( $item ) {
 	if ( ! is_array( $item ) ) {
 		return "";
@@ -310,46 +333,79 @@ function abh_upcitemdb_people_tokens( $facts ) {
 	return array_values( array_unique( $out ) );
 }
 
-function abh_upcitemdb_same_film( $item, $facts, $blob ) {
+function abh_upcitemdb_has_person_match( $facts, $blob ) {
 	$blob = strtolower( (string) $blob );
-	$film = isset( $facts["year"] ) && preg_match( "/^\d{4}$/", (string) $facts["year"] ) ? (int) $facts["year"] : 0;
+	foreach ( abh_upcitemdb_people_tokens( $facts ) as $name ) {
+		if ( strpos( $blob, $name ) !== false ) {
+			return true;
+		}
+	}
+	return false;
+}
+
+function abh_upcitemdb_studio_match( $item, $facts, $blob ) {
+	$brand    = isset( $item["brand"] ) ? (string) $item["brand"] : "";
+	$studios  = isset( $facts["studios"] ) ? (string) $facts["studios"] : "";
+	$item_fam = abh_upcitemdb_studio_family( $brand . " " . $blob );
+	$film_fam = abh_upcitemdb_studio_family( $studios );
+	if ( $item_fam === "" || $film_fam === "" ) {
+		return "";
+	}
+	return $item_fam === $film_fam ? "same" : "conflict";
+}
+
+function abh_upcitemdb_same_film( $item, $facts, $blob ) {
+	$blob  = strtolower( (string) $blob );
+	$film  = abh_upcitemdb_film_year( $facts );
 	$years = array();
 	if ( preg_match_all( "/\b(19[2-9]\d|20[0-3]\d)\b/", $blob, $match ) ) {
 		foreach ( $match[1] as $year ) {
 			$years[] = (int) $year;
 		}
 	}
-	if ( $film ) {
+	$title  = isset( $facts["title"] ) ? (string) $facts["title"] : "";
+	$short  = abh_upcitemdb_is_short_title( $title );
+	$person = abh_upcitemdb_has_person_match( $facts, $blob );
+	$studio = abh_upcitemdb_studio_match( $item, $facts, $blob );
+	if ( $film && $years ) {
 		$has_film = in_array( $film, $years, true );
+		$near     = false;
+		$too_old  = false;
 		foreach ( $years as $year ) {
-			if ( $year < $film && ! $has_film ) {
-				return false;
+			if ( $year >= $film - 1 && $year <= $film + 1 ) {
+				$near = true;
 			}
+			if ( $year < $film - 1 ) {
+				$too_old = true;
+			}
+		}
+		if ( $too_old && ! $has_film ) {
+			return false;
 		}
 		if ( $has_film ) {
 			return true;
+		}
+		if ( $near && ( $person || $studio === "same" ) ) {
+			return true;
+		}
+		if ( $near && $studio === "conflict" ) {
+			return false;
 		}
 	}
 	$genres = isset( $facts["genres"] ) ? strtolower( (string) $facts["genres"] ) : "";
 	if ( strpos( $genres, "animation" ) === false && preg_match( "/\b(animated|animation|cartoon)\b/", $blob ) ) {
 		return false;
 	}
-	foreach ( abh_upcitemdb_people_tokens( $facts ) as $name ) {
-		if ( strpos( $blob, $name ) !== false ) {
-			return true;
-		}
-	}
-	$brand     = isset( $item["brand"] ) ? (string) $item["brand"] : "";
-	$studios   = isset( $facts["studios"] ) ? (string) $facts["studios"] : "";
-	$item_fam  = abh_upcitemdb_studio_family( $brand . " " . $blob );
-	$film_fam  = abh_upcitemdb_studio_family( $studios );
-	if ( $item_fam !== "" && $film_fam !== "" && $item_fam !== $film_fam ) {
-		return false;
-	}
-	if ( $item_fam !== "" && $film_fam !== "" && $item_fam === $film_fam ) {
+	if ( $person ) {
 		return true;
 	}
-	if ( count( abh_upcitemdb_title_tokens( isset( $facts["title"] ) ? $facts["title"] : "" ) ) >= 2 ) {
+	if ( $studio === "conflict" ) {
+		return false;
+	}
+	if ( $studio === "same" ) {
+		return true;
+	}
+	if ( ! $short && count( abh_upcitemdb_title_tokens( $title ) ) >= 2 ) {
 		return true;
 	}
 	return false;
@@ -484,7 +540,7 @@ function abh_upcitemdb_item_to_fields( $item, $facts ) {
 function abh_upcitemdb_search_base( $title, $facts ) {
 	$title = trim( (string) $title );
 	$year  = isset( $facts["year"] ) && preg_match( "/^\d{4}$/", (string) $facts["year"] ) ? (string) $facts["year"] : "";
-	if ( $year !== "" && count( abh_upcitemdb_title_tokens( $title ) ) < 2 ) {
+	if ( $year !== "" && abh_upcitemdb_is_short_title( $title ) ) {
 		return trim( $title . " " . $year );
 	}
 	return $title;
@@ -495,6 +551,96 @@ function abh_upcitemdb_title_without_article( $title ) {
 	return is_string( $bare ) ? trim( $bare ) : "";
 }
 
+function abh_upcitemdb_add_query( &$queries, $query ) {
+	$query = trim( preg_replace( "/\s+/", " ", (string) $query ) );
+	if ( $query === "" ) {
+		return;
+	}
+	foreach ( $queries as $have ) {
+		if ( strcasecmp( $have, $query ) === 0 ) {
+			return;
+		}
+	}
+	$queries[] = $query;
+}
+
+function abh_upcitemdb_disambiguator( $facts ) {
+	$best = "";
+	foreach ( abh_upcitemdb_people_tokens( $facts ) as $name ) {
+		if ( strlen( $name ) > strlen( $best ) ) {
+			$best = $name;
+		}
+	}
+	return $best;
+}
+
+function abh_upcitemdb_search_queries( $title, $facts, $prompt = "" ) {
+	$queries = array();
+	$primary = abh_upcitemdb_search_base( $title, $facts );
+	$prompt  = trim( (string) $prompt );
+	if ( $prompt !== "" && ! abh_upcitemdb_upc_codes( $prompt ) ) {
+		abh_upcitemdb_add_query( $queries, $primary . " " . $prompt );
+	}
+	abh_upcitemdb_add_query( $queries, $primary );
+	if ( abh_upcitemdb_is_short_title( $title ) ) {
+		foreach ( abh_upcitemdb_nearby_years( $facts ) as $year ) {
+			abh_upcitemdb_add_query( $queries, $title . " " . $year );
+		}
+		abh_upcitemdb_add_query( $queries, $title . " Blu-ray" );
+		$who = abh_upcitemdb_disambiguator( $facts );
+		if ( $who !== "" ) {
+			abh_upcitemdb_add_query( $queries, $title . " " . $who );
+		}
+	}
+	$bare = abh_upcitemdb_title_without_article( $title );
+	if ( $bare !== "" && strcasecmp( $bare, $title ) !== 0 ) {
+		abh_upcitemdb_add_query( $queries, abh_upcitemdb_search_base( $bare, $facts ) );
+	}
+	$original = isset( $facts["original_title"] ) ? trim( (string) $facts["original_title"] ) : "";
+	if ( $original !== "" && strcasecmp( $original, $title ) !== 0 ) {
+		abh_upcitemdb_add_query( $queries, abh_upcitemdb_search_base( $original, $facts ) );
+	}
+	return $queries;
+}
+
+function abh_upcitemdb_items_have_hd( $items, $facts ) {
+	foreach ( (array) $items as $item ) {
+		$fields = abh_upcitemdb_item_to_fields( $item, $facts );
+		if ( $fields && in_array( $fields["format"], array( "blu-ray", "uhd" ), true ) ) {
+			return true;
+		}
+	}
+	return false;
+}
+
+function abh_upcitemdb_should_append( $have, $facts ) {
+	$have = is_array( $have ) ? $have : array();
+	if ( count( $have ) < 3 ) {
+		return true;
+	}
+	$title = isset( $facts["title"] ) ? (string) $facts["title"] : "";
+	if ( ! abh_upcitemdb_is_short_title( $title ) ) {
+		return false;
+	}
+	foreach ( $have as $row ) {
+		if ( ! empty( $row["format"] ) && in_array( $row["format"], array( "blu-ray", "uhd" ), true ) ) {
+			return false;
+		}
+	}
+	return true;
+}
+
+function abh_upcitemdb_format_query( $title, $facts, $format ) {
+	$title = trim( (string) $title );
+	if ( $title === "" ) {
+		return "";
+	}
+	if ( abh_upcitemdb_is_short_title( $title ) ) {
+		return trim( $title . " " . $format );
+	}
+	return trim( abh_upcitemdb_search_base( $title, $facts ) . " " . $format );
+}
+
 function abh_upcitemdb_search_editions( $facts, $prompt = "" ) {
 	$facts  = is_array( $facts ) ? $facts : array();
 	$prompt = trim( (string) $prompt );
@@ -502,20 +648,7 @@ function abh_upcitemdb_search_editions( $facts, $prompt = "" ) {
 	if ( $title === "" ) {
 		return array();
 	}
-	$queries = array();
-	$primary = abh_upcitemdb_search_base( $title, $facts );
-	if ( $prompt !== "" ) {
-		$primary .= " " . $prompt;
-	}
-	$queries[] = $primary;
-	$bare      = abh_upcitemdb_title_without_article( $title );
-	if ( $bare !== "" && strcasecmp( $bare, $primary ) !== 0 && strcasecmp( $bare, $title ) !== 0 ) {
-		$queries[] = $bare;
-	}
-	$original = isset( $facts["original_title"] ) ? trim( (string) $facts["original_title"] ) : "";
-	if ( $original !== "" && strcasecmp( $original, $title ) !== 0 ) {
-		$queries[] = abh_upcitemdb_search_base( $original, $facts );
-	}
+	$queries = abh_upcitemdb_search_queries( $title, $facts, $prompt );
 	$items = array();
 	$upcs  = abh_upcitemdb_upc_codes( $prompt );
 	if ( $upcs ) {
@@ -544,7 +677,7 @@ function abh_upcitemdb_search_editions( $facts, $prompt = "" ) {
 					break;
 				}
 			}
-			if ( $have_keep ) {
+			if ( $have_keep && ( ! abh_upcitemdb_is_short_title( $title ) || abh_upcitemdb_items_have_hd( $items, $facts ) ) ) {
 				break;
 			}
 		}
@@ -556,21 +689,15 @@ function abh_upcitemdb_search_editions( $facts, $prompt = "" ) {
 			$mapped[] = $fields;
 		}
 	}
-	$have_hd = false;
-	foreach ( $mapped as $row ) {
-		if ( in_array( $row["format"], array( "blu-ray", "uhd" ), true ) ) {
-			$have_hd = true;
-			break;
-		}
-	}
-	$year = isset( $facts["year"] ) && preg_match( "/^\d{4}$/", (string) $facts["year"] ) ? (int) $facts["year"] : 0;
+	$have_hd = abh_upcitemdb_items_have_hd( $items, $facts );
+	$year    = isset( $facts["year"] ) && preg_match( "/^\d{4}$/", (string) $facts["year"] ) ? (int) $facts["year"] : 0;
 	if ( ! $mapped ) {
-		$extra = abh_upcitemdb_search_items( abh_upcitemdb_search_base( $title, $facts ) . " DVD" );
+		$extra = abh_upcitemdb_search_items( abh_upcitemdb_format_query( $title, $facts, "DVD" ) );
 		if ( ! is_wp_error( $extra ) ) {
 			$items = array_merge( $items, $extra );
 		}
 	} elseif ( ! $have_hd && $year >= 1980 ) {
-		$extra = abh_upcitemdb_search_items( abh_upcitemdb_search_base( $title, $facts ) . " Blu-ray" );
+		$extra = abh_upcitemdb_search_items( abh_upcitemdb_format_query( $title, $facts, "Blu-ray" ) );
 		if ( ! is_wp_error( $extra ) ) {
 			$items = array_merge( $items, $extra );
 		}

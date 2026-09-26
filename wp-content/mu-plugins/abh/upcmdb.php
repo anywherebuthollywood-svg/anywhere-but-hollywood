@@ -278,6 +278,36 @@ function abh_upcmdb_prompt_prefers( $row, $prompt ) {
 	return $score;
 }
 
+function abh_upcmdb_merge_records( $have, $more ) {
+	$seen = array();
+	$out  = array();
+	foreach ( array_merge( (array) $have, (array) $more ) as $row ) {
+		if ( ! is_array( $row ) ) {
+			continue;
+		}
+		$upc = preg_replace( "/\D/", "", isset( $row["upc"] ) ? (string) $row["upc"] : "" );
+		$key = $upc !== ""
+			? "u:" . $upc
+			: "t:" . strtolower( ( isset( $row["format"] ) ? (string) $row["format"] : "" ) . "|" . ( isset( $row["publisher"] ) ? (string) $row["publisher"] : "" ) . "|" . ( isset( $row["title"] ) ? (string) $row["title"] : "" ) );
+		if ( isset( $seen[ $key ] ) ) {
+			continue;
+		}
+		$seen[ $key ] = true;
+		$out[]        = $row;
+	}
+	return $out;
+}
+
+function abh_upcmdb_records_have_hd( $rows, $facts ) {
+	foreach ( (array) $rows as $row ) {
+		$fields = abh_upcmdb_record_to_fields( $row, $facts );
+		if ( $fields && in_array( $fields["format"], array( "blu-ray", "uhd" ), true ) ) {
+			return true;
+		}
+	}
+	return false;
+}
+
 function abh_upcmdb_search_editions( $facts, $prompt = "" ) {
 	if ( ! abh_upcmdb_ready() ) {
 		return new WP_Error( "abh_upcmdb_key", "Add a UPCMDB API key under Settings → Writeup drafts." );
@@ -302,21 +332,41 @@ function abh_upcmdb_search_editions( $facts, $prompt = "" ) {
 	if ( ! empty( $facts["original_title"] ) && ! in_array( (string) $facts["original_title"], $searches, true ) ) {
 		$searches[] = (string) $facts["original_title"];
 	}
-	foreach ( $searches as $title ) {
-		if ( $rows ) {
-			break;
-		}
-		$query = array(
-			"title" => $title,
-		);
+	$have_hd = abh_upcmdb_records_have_hd( $rows, $facts );
+	if ( ! $rows || ! $have_hd || count( $rows ) < 3 ) {
+		$years = array();
 		if ( ! empty( $facts["year"] ) && preg_match( "/^\d{4}$/", (string) $facts["year"] ) ) {
-			$query["year"] = (string) $facts["year"];
+			$years[] = (string) $facts["year"];
+			$title   = isset( $facts["title"] ) ? (string) $facts["title"] : "";
+			if ( function_exists( "abh_upcitemdb_is_short_title" ) && abh_upcitemdb_is_short_title( $title ) ) {
+				$n = (int) $facts["year"];
+				$years[] = (string) ( $n + 1 );
+				$years[] = (string) ( $n - 1 );
+			}
+		} else {
+			$years[] = "";
 		}
-		$data = abh_upcmdb_request( "v1/search", $query );
-		if ( is_wp_error( $data ) ) {
-			return $data;
+		foreach ( $searches as $title ) {
+			foreach ( $years as $year ) {
+				$query = array(
+					"title" => $title,
+				);
+				if ( $year !== "" ) {
+					$query["year"] = $year;
+				}
+				$data = abh_upcmdb_request( "v1/search", $query );
+				if ( is_wp_error( $data ) ) {
+					if ( $rows ) {
+						break 2;
+					}
+					return $data;
+				}
+				$rows = abh_upcmdb_merge_records( $rows, abh_upcmdb_records( $data ) );
+				if ( abh_upcmdb_records_have_hd( $rows, $facts ) && count( $rows ) >= 3 ) {
+					break 2;
+				}
+			}
 		}
-		$rows = abh_upcmdb_records( $data );
 	}
 	if ( ! $rows ) {
 		return array();

@@ -1292,7 +1292,7 @@ function abh_claude_request_physical( $facts, $examples, $prompt = '' ) {
 		}
 		$editions = $from_upc;
 	}
-	if ( function_exists( 'abh_upcitemdb_ready' ) && abh_upcitemdb_ready() && function_exists( 'abh_upcitemdb_append_editions' ) && count( $editions ) < 3 ) {
+	if ( function_exists( 'abh_upcitemdb_ready' ) && abh_upcitemdb_ready() && function_exists( 'abh_upcitemdb_append_editions' ) && ( ! function_exists( 'abh_upcitemdb_should_append' ) || abh_upcitemdb_should_append( $editions, $facts ) ) ) {
 		$from_itemdb = abh_upcitemdb_append_editions( $editions, $facts, $prompt );
 		if ( is_wp_error( $from_itemdb ) && ! $editions ) {
 			return $from_itemdb;
