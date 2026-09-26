@@ -941,3 +941,72 @@ JS;
 	}
 );
 
+/**
+ * Users list: comments posted by each account (approved + pending).
+ */
+function abh_user_comment_counts( $user_ids ) {
+	static $cache = array();
+	$need        = array();
+	foreach ( (array) $user_ids as $id ) {
+		$id = (int) $id;
+		if ( $id > 0 && ! isset( $cache[ $id ] ) ) {
+			$need[] = $id;
+		}
+	}
+	if ( $need ) {
+		global $wpdb;
+		$in   = implode( ',', $need );
+		$rows = $wpdb->get_results(
+			"SELECT user_id, COUNT(*) AS c FROM {$wpdb->comments} WHERE user_id IN ({$in}) AND comment_approved IN ('1','0') GROUP BY user_id"
+		);
+		foreach ( $need as $id ) {
+			$cache[ $id ] = 0;
+		}
+		foreach ( (array) $rows as $row ) {
+			$cache[ (int) $row->user_id ] = (int) $row->c;
+		}
+	}
+	return $cache;
+}
+
+add_filter(
+	'manage_users_columns',
+	function ( $columns ) {
+		$out = array();
+		foreach ( $columns as $key => $label ) {
+			$out[ $key ] = $label;
+			if ( $key === 'posts' ) {
+				$out['abh_comments'] = 'Comments';
+			}
+		}
+		if ( ! isset( $out['abh_comments'] ) ) {
+			$out['abh_comments'] = 'Comments';
+		}
+		return $out;
+	}
+);
+
+add_filter(
+	'manage_users_custom_column',
+	function ( $output, $column_name, $user_id ) {
+		if ( $column_name !== 'abh_comments' ) {
+			return $output;
+		}
+		static $counts = null;
+		if ( $counts === null ) {
+			$ids = array( (int) $user_id );
+			global $wp_list_table;
+			if ( isset( $wp_list_table ) && is_object( $wp_list_table ) && ! empty( $wp_list_table->items ) ) {
+				$ids = array_map( 'intval', wp_list_pluck( $wp_list_table->items, 'ID' ) );
+			}
+			$counts = abh_user_comment_counts( $ids );
+		}
+		$user_id = (int) $user_id;
+		$n       = isset( $counts[ $user_id ] ) ? (int) $counts[ $user_id ] : 0;
+		$url     = admin_url( 'edit-comments.php?user_id=' . $user_id );
+		return '<a href="' . esc_url( $url ) . '">' . esc_html( (string) $n ) . '</a>';
+	},
+	10,
+	3
+);
+
