@@ -2523,6 +2523,39 @@ body.single-movie .abh-comment-delete {
   letter-spacing: 0.02em;
 }
 
+.comment-list .fn a.abh-fb-author-link,
+.comments-area b.fn a.abh-fb-author-link {
+  color: #2A4657;
+  font-weight: 700;
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 2px;
+  text-decoration-color: rgba(42, 70, 87, 0.55);
+}
+
+.comment-list .fn a.abh-fb-author-link:hover,
+.comment-list .fn a.abh-fb-author-link:focus,
+.comments-area b.fn a.abh-fb-author-link:hover,
+.comments-area b.fn a.abh-fb-author-link:focus {
+  color: #C98C28;
+  text-decoration-color: #C98C28;
+}
+
+.comment-list .fn a.abh-fb-author-link .abh-fb-author,
+.comment-list .fn a.abh-fb-author-link .abh-fb-author-id,
+.comments-area b.fn a.abh-fb-author-link .abh-fb-author,
+.comments-area b.fn a.abh-fb-author-link .abh-fb-author-id {
+  color: inherit;
+  font-weight: inherit;
+}
+
+.comment-list .fn a.abh-fb-author-link::after,
+.comments-area b.fn a.abh-fb-author-link::after {
+  content: " \2197";
+  font-size: 0.72em;
+  font-weight: 700;
+}
+
 .comment-list .comment-metadata,
 .comments-area .comment-metadata {
   float: none !important;

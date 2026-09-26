@@ -711,6 +711,44 @@ function abh_fb_fetch_post_comments( $fb_post_id, $max = 100 ) {
 	return $all;
 }
 
+/**
+ * Public Facebook URL for a synced comment, including replies.
+ *
+ * Graph ids look like {post}_{comment}. The movie stores the post permalink.
+ */
+function abh_fb_comment_permalink( $comment ) {
+	$comment = get_comment( $comment );
+	if ( ! $comment || is_wp_error( $comment ) ) {
+		return '';
+	}
+	$fb = (string) get_comment_meta( (int) $comment->comment_ID, 'abh_fb_comment_id', true );
+	if ( $fb === '' || strpos( $fb, '_' ) === false ) {
+		return '';
+	}
+	$parts        = explode( '_', $fb );
+	$comment_part = (string) array_pop( $parts );
+	$post_part    = implode( '_', $parts );
+	if ( $comment_part === '' || $post_part === '' ) {
+		return '';
+	}
+	$base = (string) get_post_meta( (int) $comment->comment_post_ID, 'abh_fb_post_url', true );
+	if ( $base === '' ) {
+		$base = 'https://www.facebook.com/' . rawurlencode( $post_part );
+	}
+	$args      = array( 'comment_id' => $comment_part );
+	$parent_id = (int) $comment->comment_parent;
+	if ( $parent_id > 0 ) {
+		$parent_fb   = (string) get_comment_meta( $parent_id, 'abh_fb_comment_id', true );
+		$parent_bits = $parent_fb !== '' ? explode( '_', $parent_fb ) : array();
+		$parent_part = count( $parent_bits ) > 1 ? (string) array_pop( $parent_bits ) : '';
+		if ( $parent_part !== '' && $parent_part !== $comment_part ) {
+			$args['comment_id']       = $parent_part;
+			$args['reply_comment_id'] = $comment_part;
+		}
+	}
+	return add_query_arg( $args, $base );
+}
+
 function abh_fb_comment_id_by_graph_id( $fb_comment_id ) {
 	global $wpdb;
 	$fb_comment_id = (string) $fb_comment_id;

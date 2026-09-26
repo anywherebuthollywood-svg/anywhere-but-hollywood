@@ -433,11 +433,11 @@ add_filter(
 		}
 		if ( preg_match( '/^(Facebook user)\s+([a-f0-9]{8})$/i', (string) $author, $m ) ) {
 			$label = '<span class="abh-fb-author">' . esc_html( $m[1] ) . ' <span class="abh-fb-author-id">' . esc_html( strtolower( $m[2] ) ) . '</span></span>';
-			$url   = get_comment_author_url( $comment );
-			if ( empty( $url ) || 'http://' === $url ) {
+			$url   = function_exists( 'abh_fb_comment_permalink' ) ? abh_fb_comment_permalink( $comment ) : '';
+			if ( $url === '' ) {
 				return $label;
 			}
-			return '<a href="' . esc_url( $url ) . '" rel="external nofollow ugc" class="url">' . $label . '</a>';
+			return '<a href="' . esc_url( $url ) . '" class="url abh-fb-author-link" rel="noopener noreferrer nofollow ugc" target="_blank" title="' . esc_attr__( 'View this comment on Facebook', 'abh' ) . '">' . $label . '</a>';
 		}
 		return $return;
 	},
