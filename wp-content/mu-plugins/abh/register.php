@@ -3,16 +3,12 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
+function abh_signup_landing_url() {
+	return home_url( '/' );
+}
+
 function abh_register_redirect() {
-	$fallback = function_exists( 'abh_member_home_url' ) ? abh_member_home_url() : home_url( '/' );
-	$target   = '';
-	if ( ! empty( $_REQUEST['redirect_to'] ) ) {
-		$target = wp_validate_redirect( wp_unslash( $_REQUEST['redirect_to'] ), '' );
-	}
-	if ( $target === '' ) {
-		return $fallback;
-	}
-	return $target;
+	return abh_signup_landing_url();
 }
 
 function abh_register_errors() {

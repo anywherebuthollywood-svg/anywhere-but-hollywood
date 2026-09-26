@@ -1199,11 +1199,11 @@ document.addEventListener("DOMContentLoaded", function () {
 	<?php
 }, 99 );
 
-add_filter( "registration_redirect", function ( $redirect ) {
-	if ( empty( $_REQUEST["redirect_to"] ) ) {
-		return $redirect;
+add_filter( "registration_redirect", function () {
+	if ( function_exists( 'abh_signup_landing_url' ) ) {
+		return abh_signup_landing_url();
 	}
-	return wp_validate_redirect( wp_unslash( $_REQUEST["redirect_to"] ), $redirect );
+	return home_url( '/' );
 } );
 
 add_action( "register_form", function () {

@@ -253,9 +253,13 @@ function abh_google_callback() {
 	}
 	$name = isset( $profile['name'] ) ? sanitize_text_field( $profile['name'] ) : '';
 
-	$user_id = abh_google_user( $sub, $email, $name );
+	$created = false;
+	$user_id = abh_google_user( $sub, $email, $name, $created );
 	if ( is_wp_error( $user_id ) ) {
 		abh_google_fail( $user_id->get_error_code() === 'closed' ? 'closed' : 'failed' );
+	}
+	if ( $created ) {
+		$redirect = function_exists( 'abh_signup_landing_url' ) ? abh_signup_landing_url() : home_url( '/' );
 	}
 	$user = get_user_by( 'id', (int) $user_id );
 	if ( ! $user ) {
@@ -272,7 +276,8 @@ function abh_google_callback() {
 	exit;
 }
 
-function abh_google_user( $sub, $email, $name ) {
+function abh_google_user( $sub, $email, $name, &$created = null ) {
+	$created = false;
 	$linked = get_users(
 		array(
 			'meta_key'   => 'abh_google_sub',
@@ -317,6 +322,7 @@ function abh_google_user( $sub, $email, $name ) {
 		return $user_id;
 	}
 	update_user_meta( (int) $user_id, 'abh_google_sub', $sub );
+	$created = true;
 	return (int) $user_id;
 }
 

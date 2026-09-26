@@ -103,12 +103,8 @@ function abh_email_verify_finish( $user_id ) {
 	if ( ! $user ) {
 		return home_url( '/' );
 	}
-	$target = (string) get_user_meta( $user->ID, 'abh_email_verify_redirect', true );
 	delete_user_meta( $user->ID, 'abh_email_verify_redirect' );
-	$target = wp_validate_redirect( $target, '' );
-	if ( $target === '' ) {
-		$target = function_exists( 'abh_member_home_url' ) ? abh_member_home_url() : home_url( '/' );
-	}
+	$target = function_exists( 'abh_signup_landing_url' ) ? abh_signup_landing_url() : home_url( '/' );
 	abh_email_verify_mark( $user->ID );
 	wp_set_current_user( $user->ID );
 	wp_set_auth_cookie( $user->ID, true );
