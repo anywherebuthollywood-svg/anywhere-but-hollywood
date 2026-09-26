@@ -51,16 +51,20 @@
 								<?php
 								$abh_library = function_exists( 'abh_nav_library_url' ) ? abh_nav_library_url() : home_url( '/library/' );
 								if ( is_user_logged_in() ) {
-									$abh_invite_url    = $abh_library;
-									$abh_invite_title  = 'Your personal library';
-									$abh_invite_copy   = 'Notes, ratings, and viewing dates';
-									$abh_invite_action = 'Open';
+									$abh_invite_url     = $abh_library;
+									$abh_invite_title   = 'Your personal library';
+									$abh_invite_copy    = 'Notes, ratings, and viewing dates';
+									$abh_invite_action  = 'Open';
+									$abh_mobile_url     = wp_logout_url( home_url( '/' ) );
+									$abh_mobile_action  = 'Sign Out';
 								} else {
-									$abh_register      = get_permalink( 2112 );
-									$abh_invite_url    = $abh_register ? add_query_arg( 'redirect_to', rawurlencode( $abh_library ), $abh_register ) : wp_registration_url();
-									$abh_invite_title  = 'Create a personal library';
-									$abh_invite_copy   = 'With notes, ratings, and viewing dates';
-									$abh_invite_action = 'Join free';
+									$abh_register       = get_permalink( 2112 );
+									$abh_invite_url     = $abh_register ? add_query_arg( 'redirect_to', rawurlencode( $abh_library ), $abh_register ) : wp_registration_url();
+									$abh_invite_title   = 'Create a personal library';
+									$abh_invite_copy    = 'With notes, ratings, and viewing dates';
+									$abh_invite_action  = 'Join free';
+									$abh_mobile_url     = wp_login_url();
+									$abh_mobile_action  = 'Sign In';
 								}
 								?>
 								<div class="header-library-invite">
@@ -72,7 +76,8 @@
 										<?php if ( function_exists( 'abh_render_header_account' ) ) : ?>
 											<?php abh_render_header_account(); ?>
 										<?php endif; ?>
-										<a class="header-library-invite-action" href="<?php echo esc_url( $abh_invite_url ); ?>"><?php echo esc_html( $abh_invite_action ); ?></a>
+										<a class="header-library-invite-action header-library-invite-action-desktop" href="<?php echo esc_url( $abh_invite_url ); ?>"><?php echo esc_html( $abh_invite_action ); ?></a>
+										<a class="header-library-invite-action header-library-invite-action-mobile" href="<?php echo esc_url( $abh_mobile_url ); ?>"><?php echo esc_html( $abh_mobile_action ); ?></a>
 									</span>
 								</div>
 							<?php elseif ( function_exists( 'abh_render_header_account' ) ) : ?>

@@ -476,6 +476,7 @@ button.frm_submit.button.abh-gold-hover:focus:not(:hover) {
 
 #site-navigation #primary-menu {
   display: flex;
+  flex-wrap: nowrap;
   align-items: center;
   width: 100%;
 }
@@ -584,6 +585,10 @@ body.admin-bar #iot-menu-left {
 }
 
 @media screen and (max-width: 63.9375em) {
+  /* Desktop flex rule above beats the theme's #primary-menu { display: none }. */
+  #site-navigation #primary-menu {
+    display: none;
+  }
   .iot-menu-left-ul .menu-item-abh-account {
     margin-left: 0 !important;
   }
