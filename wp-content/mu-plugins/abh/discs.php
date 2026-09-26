@@ -218,7 +218,7 @@ function abh_disc_normalize_discs( $raw ) {
 	return $out;
 }
 
-function abh_disc_validate_fields( $fields, $raw = array() ) {
+function abh_disc_validate_fields( $fields, $raw = array(), $args = array() ) {
 	if ( $fields["format"] === "" ) {
 		return "Choose a format.";
 	}
@@ -254,7 +254,31 @@ function abh_disc_validate_fields( $fields, $raw = array() ) {
 	if ( $len > abh_disc_label_max() ) {
 		return "Label must be " . abh_disc_label_max() . " characters or fewer.";
 	}
+	if ( ! empty( $args["min_fields"] ) && (int) $args["min_fields"] > 1 && ! abh_disc_has_second_field( $fields ) ) {
+		return "Add at least one more detail besides format.";
+	}
 	return "";
+}
+
+function abh_disc_has_second_field( $fields ) {
+	$fields = is_array( $fields ) ? $fields : array();
+	foreach ( array( "country", "region", "label", "year", "upc", "discs" ) as $key ) {
+		$val = isset( $fields[ $key ] ) ? trim( (string) $fields[ $key ] ) : "";
+		if ( $val === "" ) {
+			continue;
+		}
+		if ( function_exists( "abh_edition_value_filled" ) ) {
+			if ( abh_edition_value_filled( $val, $key ) ) {
+				return true;
+			}
+			continue;
+		}
+		if ( function_exists( "abh_disc_placeholder_text" ) && abh_disc_placeholder_text( $val ) ) {
+			continue;
+		}
+		return true;
+	}
+	return false;
 }
 
 function abh_disc_label_key( $label ) {
@@ -762,7 +786,95 @@ function abh_edition_likely_duplicate( $a, $b ) {
 	if ( abh_edition_value_filled( $a["year"], "year" ) && abh_edition_value_filled( $b["year"], "year" ) && $a["year"] !== $b["year"] ) {
 		return false;
 	}
-	return true;
+	// Format alone is not enough: a bare 4K/Blu-ray add must not swallow other editions.
+	return abh_edition_value_filled( $a["label"], "label" ) && abh_edition_value_filled( $b["label"], "label" );
+}
+
+function abh_edition_field_pair_matches( $a, $b, $key ) {
+	$a = abh_disc_sanitize_fields( $a );
+	$b = abh_disc_sanitize_fields( $b );
+	if ( $key === "format" ) {
+		return $a["format"] !== "" && $a["format"] === $b["format"];
+	}
+	if ( $key === "label" ) {
+		return abh_edition_value_filled( $a["label"], "label" )
+			&& abh_edition_value_filled( $b["label"], "label" )
+			&& abh_edition_labels_compatible( $a["label"], $b["label"] );
+	}
+	$av = function_exists( "abh_edition_field_value" ) ? abh_edition_field_value( $a, $key ) : ( isset( $a[ $key ] ) ? trim( (string) $a[ $key ] ) : "" );
+	$bv = function_exists( "abh_edition_field_value" ) ? abh_edition_field_value( $b, $key ) : ( isset( $b[ $key ] ) ? trim( (string) $b[ $key ] ) : "" );
+	return abh_edition_value_filled( $av, $key ) && $av === $bv;
+}
+
+function abh_edition_shared_field_count( $a, $b ) {
+	$count = 0;
+	foreach ( array( "format", "label", "country", "year", "upc", "region", "discs" ) as $key ) {
+		if ( abh_edition_field_pair_matches( $a, $b, $key ) ) {
+			$count++;
+		}
+	}
+	return $count;
+}
+
+function abh_edition_overlap_ids( $movie_id, $fields, $min = 2 ) {
+	$ids = array();
+	foreach ( abh_edition_list( $movie_id ) as $post ) {
+		if ( abh_edition_shared_field_count( abh_edition_fields_from_post( $post->ID ), $fields ) >= (int) $min ) {
+			$ids[] = (int) $post->ID;
+		}
+	}
+	return $ids;
+}
+
+function abh_edition_lacks_unique_details( $movie_id, $fields ) {
+	foreach ( abh_edition_list( $movie_id ) as $post ) {
+		if ( abh_edition_is_subset( $fields, abh_edition_fields_from_post( $post->ID ) ) ) {
+			return true;
+		}
+	}
+	return false;
+}
+
+function abh_edition_has_upc( $fields ) {
+	$fields = abh_disc_sanitize_fields( $fields );
+	return abh_edition_value_filled( $fields["upc"], "upc" );
+}
+
+function abh_edition_poorer_ids( $movie_id, $fields ) {
+	$ids = array();
+	foreach ( abh_edition_list( $movie_id ) as $post ) {
+		$have = abh_edition_fields_from_post( $post->ID );
+		if ( abh_edition_is_subset( $have, $fields ) && ! abh_edition_is_subset( $fields, $have ) ) {
+			$ids[] = (int) $post->ID;
+		}
+	}
+	return $ids;
+}
+
+function abh_edition_enrich_ids( $ids, $fields ) {
+	$updated = array();
+	foreach ( (array) $ids as $id ) {
+		$id = (int) $id;
+		if ( $id < 1 ) {
+			continue;
+		}
+		$have   = abh_edition_fields_from_post( $id );
+		$merged = abh_edition_merge_fields( $have, $fields );
+		if ( abh_edition_has_upc( $have ) && abh_edition_has_upc( $fields ) && $have["upc"] !== $fields["upc"] ) {
+			continue;
+		}
+		if ( abh_edition_has_upc( $have ) ) {
+			$merged["upc"] = $have["upc"];
+		}
+		if ( ! abh_edition_fields_equal( $have, $merged ) ) {
+			abh_disc_write_fields( $id, $merged );
+			if ( function_exists( "abh_disc_record_edit" ) ) {
+				abh_disc_record_edit( $id );
+			}
+			$updated[] = $id;
+		}
+	}
+	return $updated;
 }
 
 function abh_edition_identity( $fields ) {
@@ -1018,6 +1130,9 @@ function abh_edition_covers( $rich, $poor ) {
 }
 
 function abh_edition_is_subsumed( $sparse, $rich ) {
+	if ( ! abh_edition_likely_duplicate( $sparse, $rich ) ) {
+		return false;
+	}
 	if ( ! abh_edition_is_subset( $sparse, $rich ) ) {
 		return false;
 	}
@@ -1190,11 +1305,12 @@ function abh_add_edition( $movie_id, $fields, $args = array() ) {
 		}
 	}
 	if ( $match_ids ) {
-		$keep   = 0;
-		$merged = $fields;
+		if ( $source === "member" ) {
+			return 0;
+		}
+		$keep = 0;
 		foreach ( $match_ids as $id ) {
 			$have_fields = abh_edition_fields_from_post( $id );
-			$merged      = abh_edition_merge_fields( $merged, $have_fields );
 			if ( ! $keep && abh_edition_value_filled( $have_fields["upc"], "upc" ) ) {
 				$keep = (int) $id;
 			}
@@ -1202,13 +1318,9 @@ function abh_add_edition( $movie_id, $fields, $args = array() ) {
 		if ( ! $keep ) {
 			$keep = (int) $match_ids[0];
 		}
+		$merged = abh_edition_merge_fields( $fields, abh_edition_fields_from_post( $keep ) );
 		if ( ! abh_edition_fields_equal( abh_edition_fields_from_post( $keep ), $merged ) ) {
 			abh_disc_write_fields( $keep, $merged );
-		}
-		foreach ( $match_ids as $id ) {
-			if ( (int) $id !== $keep ) {
-				wp_trash_post( (int) $id );
-			}
 		}
 		if ( $source === "member" ) {
 			abh_edition_clear_rejected( $movie_id, $fields );
@@ -1521,9 +1633,13 @@ add_action(
 			if ( $error !== "" ) {
 				abh_disc_redirect( $movie_id, array( "abh_disc" => "error", "abh_disc_msg" => $error ) );
 			}
-			$existing = array();
-			foreach ( abh_edition_list( $movie_id ) as $post ) {
-				$existing[] = (int) $post->ID;
+			if ( abh_edition_lacks_unique_details( $movie_id, $fields ) ) {
+				abh_disc_redirect( $movie_id, array( "abh_disc" => "merged" ) );
+			}
+			$poorer = abh_edition_poorer_ids( $movie_id, $fields );
+			if ( $poorer ) {
+				abh_edition_enrich_ids( $poorer, $fields );
+				abh_disc_redirect( $movie_id, array( "abh_disc" => "updated" ) );
 			}
 			$disc_id = abh_disc_create(
 				$movie_id,
@@ -1534,9 +1650,6 @@ add_action(
 				)
 			);
 			if ( ! $disc_id ) {
-				abh_disc_redirect( $movie_id, array( "abh_disc" => "error", "abh_disc_msg" => "Could not save that edition." ) );
-			}
-			if ( in_array( (int) $disc_id, $existing, true ) ) {
 				abh_disc_redirect( $movie_id, array( "abh_disc" => "merged" ) );
 			}
 			abh_disc_redirect( $movie_id, array( "abh_disc" => "added" ) );
@@ -1612,7 +1725,8 @@ function abh_disc_notice_html() {
 	if ( $code === "added" ) {
 		$msg = "Edition added. Thanks for helping catalog physical releases.";
 	} elseif ( $code === "merged" ) {
-		$msg = "Those details were added to an existing edition.";
+		$class .= " abh-disc-notice--error";
+		$msg    = "Not enough unique information for new edition.";
 	} elseif ( $code === "updated" ) {
 		$msg = "Edition updated.";
 	} elseif ( $code === "label_hidden" ) {
