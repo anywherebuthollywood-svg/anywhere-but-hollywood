@@ -1292,12 +1292,15 @@ function abh_claude_request_physical( $facts, $examples, $prompt = '' ) {
 		}
 		$editions = $from_upc;
 	}
+	$itemdb_blocked = false;
 	if ( function_exists( 'abh_upcitemdb_ready' ) && abh_upcitemdb_ready() && function_exists( 'abh_upcitemdb_append_editions' ) && ( ! function_exists( 'abh_upcitemdb_should_append' ) || abh_upcitemdb_should_append( $editions, $facts ) ) ) {
 		$from_itemdb = abh_upcitemdb_append_editions( $editions, $facts, $prompt );
-		if ( is_wp_error( $from_itemdb ) && ! $editions ) {
-			return $from_itemdb;
-		}
-		if ( ! is_wp_error( $from_itemdb ) ) {
+		if ( is_wp_error( $from_itemdb ) ) {
+			$itemdb_blocked = in_array( $from_itemdb->get_error_code(), array( 'abh_upcitemdb_quota', 'abh_upcitemdb_fast' ), true );
+			if ( ! $editions ) {
+				return $from_itemdb;
+			}
+		} else {
 			$editions = $from_itemdb;
 		}
 	}
@@ -1321,26 +1324,38 @@ function abh_claude_request_physical( $facts, $examples, $prompt = '' ) {
 			}
 		}
 	}
+	$has_hd  = function_exists( 'abh_upcitemdb_rows_have_hd' ) && abh_upcitemdb_rows_have_hd( $editions );
+	$film_yr = isset( $facts['year'] ) && preg_match( '/^\d{4}$/', (string) $facts['year'] ) ? (int) $facts['year'] : 0;
+	$need_hd = $film_yr >= 1980 && ! $has_hd;
+	if ( $editions && ( $has_hd || ! $itemdb_blocked || ! $need_hd ) ) {
+		return $editions;
+	}
+	$key = abh_claude_api_key();
+	if ( $key !== '' ) {
+		$messages = abh_claude_physical_messages( $facts, $examples, $prompt );
+		$text     = abh_claude_message( $messages['system'], $messages['user'], 4096, true );
+		if ( ! is_wp_error( $text ) ) {
+			$from_claude = abh_claude_editions_from_response( $text );
+			if ( $from_claude ) {
+				$editions = function_exists( 'abh_upcitemdb_merge_rows' )
+					? abh_upcitemdb_merge_rows( $editions, $from_claude )
+					: array_merge( $editions, $from_claude );
+			}
+		} elseif ( ! $editions ) {
+			return $text;
+		}
+		if ( $editions ) {
+			return $editions;
+		}
+		return new WP_Error( 'abh_claude_empty', 'Claude did not find disc editions. Try again or add them by hand.' );
+	}
 	if ( $editions ) {
 		return $editions;
 	}
 	if ( ( function_exists( 'abh_upcmdb_ready' ) && abh_upcmdb_ready() ) || ( function_exists( 'abh_upcitemdb_ready' ) && abh_upcitemdb_ready() ) || ( function_exists( 'abh_ebay_catalog_ready' ) && abh_ebay_catalog_ready() ) ) {
 		return new WP_Error( 'abh_claude_empty', 'No disc editions were found. Try again or add them by hand.' );
 	}
-	$key = abh_claude_api_key();
-	if ( $key === '' ) {
-		return new WP_Error( 'abh_claude_key', 'Add a UPCMDB API key, eBay catalog keys, or an Anthropic API key under Settings → Writeup drafts.' );
-	}
-	$messages = abh_claude_physical_messages( $facts, $examples, $prompt );
-	$text     = abh_claude_message( $messages['system'], $messages['user'], 4096, true );
-	if ( is_wp_error( $text ) ) {
-		return $text;
-	}
-	$editions = abh_claude_editions_from_response( $text );
-	if ( ! $editions ) {
-		return new WP_Error( 'abh_claude_empty', 'Claude did not find disc editions. Try again or add them by hand.' );
-	}
-	return $editions;
+	return new WP_Error( 'abh_claude_key', 'Add a UPCMDB API key, eBay catalog keys, or an Anthropic API key under Settings → Writeup drafts.' );
 }
 
 function abh_ajax_claude_physical() {

@@ -581,16 +581,24 @@ function abh_upcitemdb_search_queries( $title, $facts, $prompt = "" ) {
 	if ( $prompt !== "" && ! abh_upcitemdb_upc_codes( $prompt ) ) {
 		abh_upcitemdb_add_query( $queries, $primary . " " . $prompt );
 	}
-	abh_upcitemdb_add_query( $queries, $primary );
 	if ( abh_upcitemdb_is_short_title( $title ) ) {
-		foreach ( abh_upcitemdb_nearby_years( $facts ) as $year ) {
-			abh_upcitemdb_add_query( $queries, $title . " " . $year );
-		}
 		abh_upcitemdb_add_query( $queries, $title . " Blu-ray" );
+		$years = abh_upcitemdb_nearby_years( $facts );
+		if ( isset( $years[1] ) ) {
+			abh_upcitemdb_add_query( $queries, $title . " " . $years[1] );
+		}
+		if ( isset( $years[0] ) ) {
+			abh_upcitemdb_add_query( $queries, $title . " " . $years[0] );
+		}
+		if ( isset( $years[2] ) ) {
+			abh_upcitemdb_add_query( $queries, $title . " " . $years[2] );
+		}
 		$who = abh_upcitemdb_disambiguator( $facts );
 		if ( $who !== "" ) {
 			abh_upcitemdb_add_query( $queries, $title . " " . $who );
 		}
+	} else {
+		abh_upcitemdb_add_query( $queries, $primary );
 	}
 	$bare = abh_upcitemdb_title_without_article( $title );
 	if ( $bare !== "" && strcasecmp( $bare, $title ) !== 0 ) {
@@ -607,6 +615,15 @@ function abh_upcitemdb_items_have_hd( $items, $facts ) {
 	foreach ( (array) $items as $item ) {
 		$fields = abh_upcitemdb_item_to_fields( $item, $facts );
 		if ( $fields && in_array( $fields["format"], array( "blu-ray", "uhd" ), true ) ) {
+			return true;
+		}
+	}
+	return false;
+}
+
+function abh_upcitemdb_rows_have_hd( $rows ) {
+	foreach ( (array) $rows as $row ) {
+		if ( ! empty( $row["format"] ) && in_array( $row["format"], array( "blu-ray", "uhd" ), true ) ) {
 			return true;
 		}
 	}
@@ -732,13 +749,12 @@ function abh_upcitemdb_search_editions( $facts, $prompt = "" ) {
 	return $out;
 }
 
-function abh_upcitemdb_append_editions( $have, $facts, $prompt = "" ) {
+function abh_upcitemdb_merge_rows( $have, $more ) {
 	$have = is_array( $have ) ? $have : array();
-	$more = abh_upcitemdb_search_editions( $facts, $prompt );
-	if ( is_wp_error( $more ) ) {
-		return $have ? $have : $more;
-	}
-	foreach ( $more as $row ) {
+	foreach ( (array) $more as $row ) {
+		if ( ! is_array( $row ) ) {
+			continue;
+		}
 		$dup_i = null;
 		foreach ( $have as $i => $exist ) {
 			if ( function_exists( "abh_edition_likely_duplicate" ) && abh_edition_likely_duplicate( $exist, $row ) ) {
@@ -761,4 +777,13 @@ function abh_upcitemdb_append_editions( $have, $facts, $prompt = "" ) {
 		$have[] = $row;
 	}
 	return $have;
+}
+
+function abh_upcitemdb_append_editions( $have, $facts, $prompt = "" ) {
+	$have = is_array( $have ) ? $have : array();
+	$more = abh_upcitemdb_search_editions( $facts, $prompt );
+	if ( is_wp_error( $more ) ) {
+		return $more;
+	}
+	return abh_upcitemdb_merge_rows( $have, $more );
 }
