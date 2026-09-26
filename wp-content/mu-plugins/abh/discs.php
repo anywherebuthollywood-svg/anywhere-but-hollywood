@@ -624,7 +624,7 @@ function abh_physical_notes_for_movie( $movie_id ) {
 }
 
 /**
- * Viewing Options and the Facebook first comment: staff links only.
+ * Stored staff viewing links, if any. Not shown on the movie page.
  *
  * @param int $movie_id
  * @return string
@@ -2119,26 +2119,16 @@ function abh_disc_markup( $movie_id = 0 ) {
 	$discs  = abh_disc_query( $movie_id );
 	$code   = ! empty( $_GET["abh_disc"] ) ? sanitize_key( wp_unslash( $_GET["abh_disc"] ) ) : "";
 	$open   = ( ( $code === "error" && abh_disc_request_id() < 1 ) || $code === "label_hidden" ) ? " open" : "";
-	$unpublished = function_exists( "abh_writeup_is_unpublished" ) && abh_writeup_is_unpublished( $movie_id ) && ( ! function_exists( "abh_movie_previewing" ) || ! abh_movie_previewing( $movie_id ) );
 	$html   = '<section class="abh-discs" id="abh-discs" aria-label="Physical Media">';
 	$html  .= '<style>.abh-disc-fb-notes,.abh-disc-fb-notes p{float:none!important;word-spacing:normal!important;letter-spacing:normal!important}.abh-disc-shop{color:#2A4657!important;font-size:.8rem;font-weight:700;text-decoration:underline!important;text-underline-offset:2px;background:none!important;padding:0!important}.abh-disc-shop:hover,.abh-disc-shop:focus{color:#D48B1F!important}.abh-disc-ebay-note{margin:8px 0 0;color:#919191;font-size:.72rem;line-height:1.3}.abh-disc-toolbar{display:flex;align-items:flex-start;flex-wrap:wrap;gap:.35rem 1.35rem;margin:8px 0 0}.abh-disc-toolbar .abh-disc-add{margin:0;flex:1 1 auto;min-width:0}.abh-disc-toolbar .abh-discs-login{margin:0;flex:0 1 auto}.abh-disc-correct{flex:0 0 auto;font-size:.88rem;font-weight:600;color:#D48B1F;text-decoration:underline;text-underline-offset:3px;white-space:nowrap}.abh-disc-correct:hover,.abh-disc-correct:focus{color:#2A4657}.abh-disc-label-field{overflow:visible;position:relative;z-index:5}.abh-disc-label-combo{position:relative;display:block}.abh-disc-label-suggest{position:fixed;z-index:100000;margin:0;padding:6px 0;list-style:none;background:#fff;border:1px solid rgba(0,0,0,.12);border-radius:12px;box-shadow:0 12px 28px rgba(0,0,0,.18);max-height:340px;overflow:auto}.abh-disc-label-suggest:not([hidden]){display:block!important}.abh-disc-label-suggest li{display:flex;align-items:center;margin:0;padding:0}.abh-disc-label-suggest .abh-disc-label-pick{flex:1 1 auto;display:block;width:100%;padding:8px 12px;border:0;background:transparent;text-align:left;cursor:pointer;color:#2A4657;font:inherit;font-size:13px;font-weight:700;line-height:1.25}.abh-disc-label-suggest li.is-active .abh-disc-label-pick,.abh-disc-label-suggest .abh-disc-label-pick:hover{background:#f6f1e6}.abh-disc-label-suggest .abh-disc-label-empty{padding:10px 12px;font-size:13px;color:#6b7c86}.abh-disc-label-suggest .abh-disc-label-remove{flex:0 0 auto;margin:0 6px 0 0;padding:4px 8px;border:0;background:transparent;color:#6b7c86;font-size:1rem;line-height:1;cursor:pointer}.abh-disc-label-suggest .abh-disc-label-remove:hover{color:#8a3b2b}</style>';
 	$html  .= '<p class="abh-discs-title">Physical Media</p>';
 	$html  .= abh_disc_notice_html();
-	$notes = function_exists( "abh_physical_comment_notes" ) ? abh_physical_comment_notes( $movie_id ) : "";
-	if ( $unpublished ) {
-		$notes = "";
-	}
-	if ( $notes !== "" ) {
-		$html .= '<div class="abh-disc-fb-notes">' . wpautop( esc_html( $notes ) ) . "</div>";
-	}
 	$rows = function_exists( "abh_edition_rows_for_movie" ) ? abh_edition_rows_for_movie( $movie_id ) : array();
 	$ebay_earlier = function_exists( "abh_physical_has_earlier_editions" ) && abh_physical_has_earlier_editions( $rows ) && function_exists( "abh_ebay_earlier_link_html" );
 	$ebay_vintage = false;
 	$amazon_shop  = false;
 	if ( ! $discs && ! $ebay_earlier ) {
-		if ( $notes === "" ) {
-			$html .= '<p class="abh-discs-empty">No DVD, Blu-ray, or other disc editions listed yet. Add one if you own it.</p>';
-		}
+		$html .= '<p class="abh-discs-empty">No DVD, Blu-ray, or other disc editions listed yet. Add one if you own it.</p>';
 	} else {
 		$html .= '<div class="abh-disc-list">';
 		foreach ( $discs as $disc ) {

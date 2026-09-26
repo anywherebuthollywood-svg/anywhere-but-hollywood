@@ -11,6 +11,18 @@ function abh_public_home() {
 	return "https://" . abh_public_host();
 }
 
+function abh_public_permalink( $post_id ) {
+	$url = get_permalink( $post_id );
+	if ( ! is_string( $url ) || $url === "" ) {
+		return "";
+	}
+	$path = wp_make_link_relative( $url );
+	if ( $path === "" ) {
+		return $url;
+	}
+	return untrailingslashit( abh_public_home() ) . $path;
+}
+
 function abh_request_host() {
 	$host = isset( $_SERVER["HTTP_HOST"] ) ? (string) $_SERVER["HTTP_HOST"] : "";
 	$host = strtolower( preg_replace( "/:\d+$/", "", $host ) );

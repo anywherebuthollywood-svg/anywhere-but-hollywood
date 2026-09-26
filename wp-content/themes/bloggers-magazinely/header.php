@@ -17,6 +17,7 @@
 </head>
 
 <body <?php body_class(); ?>>
+	<?php wp_body_open(); ?>
 	<div class="navigation-wrapper">
 
 		<div class="site grid-container">

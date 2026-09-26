@@ -370,10 +370,6 @@ add_action(
 			function ( $post ) {
 				wp_nonce_field( 'abh_editorial', 'abh_editorial_nonce' );
 				$text    = abh_movie_editorial( $post->ID );
-				$notes   = function_exists( 'abh_physical_comment_notes' )
-					? abh_physical_comment_notes( $post->ID )
-					: get_post_meta( $post->ID, 'abh_fb_physical_notes', true );
-				$notes   = is_string( $notes ) ? $notes : '';
 				$source  = get_post_meta( $post->ID, 'abh_fb_post_url', true );
 				$fb_id   = (string) get_post_meta( $post->ID, 'abh_fb_post_id', true );
 				$can_fb  = function_exists( 'abh_fb_can_push' ) && abh_fb_can_push();
@@ -795,16 +791,17 @@ add_action(
 })();
 </script>';
 				}
-				echo '<p style="display:flex;align-items:center;justify-content:space-between;gap:.75rem;margin:1rem 0 .35rem">';
-				echo '<span style="display:inline-flex;align-items:baseline;gap:.5rem"><label for="abh_physical_notes"><strong>Viewing Options</strong></label> <span id="abh_physical_words" class="description"></span></span>';
-				echo '</p>';
-				echo '<textarea name="abh_physical_notes" id="abh_physical_notes" rows="5" style="width:100%" placeholder="JustWatch or other link, if you want one on the Facebook comment.">' . esc_textarea( $notes ) . '</textarea>';
-				echo '<script>(function(){function words(v){var t=String(v||"").trim();if(!t)return 0;return t.split(/\\s+/).length;}function bind(id,outId){var el=document.getElementById(id),out=document.getElementById(outId);if(!el||!out)return;function paint(){var n=words(el.value);out.textContent=n===1?"1 word":n+" words";}el.addEventListener("input",paint);paint();}bind("abh_editorial_text","abh_editorial_words");bind("abh_physical_notes","abh_physical_words");})();</script>';
-				echo '<p class="description">Facebook prepends VIEWING OPTIONS. Optional JustWatch or other link only. The edition cards already list the discs.</p>';
-				$want_footer = function_exists( 'abh_fb_want_viewing_footer' ) ? abh_fb_want_viewing_footer( $post->ID ) : ( trim( $notes ) !== '' );
-				echo '<p><label><input type="checkbox" name="abh_fb_footer_viewing_options" id="abh_fb_footer_viewing_options" value="1" ' . checked( $want_footer, true, false ) . ' /> Sync to Facebook first comment</label></p>';
-				echo '<p class="description">Posts these viewing options as the first comment on the Facebook post. Uncheck to keep them on the site only. Update the movie to save this before posting to Facebook.</p>';
-				echo '<script>(function(){var n=document.getElementById("abh_physical_notes"),f=document.getElementById("abh_fb_footer_viewing_options");if(!n||!f)return;function has(){return n.value.replace(/\\s+/g,"").length>0;}var had=has();function s(){var on=has();f.disabled=!on;if(!on)f.checked=false;else if(!had)f.checked=true;had=on;}n.addEventListener("input",s);n.addEventListener("change",s);s();})();</script>';
+				echo '<script>(function(){function words(v){var t=String(v||"").trim();if(!t)return 0;return t.split(/\\s+/).length;}function bind(id,outId){var el=document.getElementById(id),out=document.getElementById(outId);if(!el||!out)return;function paint(){var n=words(el.value);out.textContent=n===1?"1 word":n+" words";}el.addEventListener("input",paint);paint();}bind("abh_editorial_text","abh_editorial_words");})();</script>';
+				$want_footer = function_exists( 'abh_fb_want_first_comment' ) ? abh_fb_want_first_comment( $post->ID ) : true;
+				$fb_first    = function_exists( 'abh_fb_first_comment_override' ) ? abh_fb_first_comment_override( $post->ID ) : (string) get_post_meta( $post->ID, 'abh_fb_first_comment', true );
+				$want_link   = ! function_exists( 'abh_fb_want_first_comment_link' ) || abh_fb_want_first_comment_link( $post->ID );
+				echo '<p><label><input type="checkbox" name="abh_fb_footer_viewing_options" id="abh_fb_footer_viewing_options" value="1" ' . checked( $want_footer, true, false ) . ' /> Facebook first comment</label></p>';
+				echo '<div id="abh_fb_first_comment_wrap"' . ( $want_footer ? '' : ' hidden' ) . '>';
+				echo '<textarea name="abh_fb_first_comment" id="abh_fb_first_comment" rows="3" style="width:100%" placeholder="Viewing options and production details:">' . esc_textarea( $fb_first ) . '</textarea>';
+				echo '<p><label><input type="checkbox" name="abh_fb_first_comment_link" id="abh_fb_first_comment_link" value="1" ' . checked( $want_link, true, false ) . ' /> Include site link</label></p>';
+				echo '<p class="description">Optional custom text. Leave blank for “Viewing options and production details”. The site link is the anywherebuthollywood.com movie page. Uncheck Facebook first comment to skip the comment. Update the movie to save this before posting to Facebook.</p>';
+				echo '</div>';
+				echo '<script>(function(){var box=document.getElementById("abh_fb_footer_viewing_options"),wrap=document.getElementById("abh_fb_first_comment_wrap");function sync(){if(wrap)wrap.hidden=!box||!box.checked;}if(box)box.addEventListener("change",sync);sync();})();</script>';
 				$hold = function_exists( 'abh_writeup_hold_until' ) ? abh_writeup_hold_until( $post->ID ) : 0;
 				if ( $hold > time() ) {
 					$tz_name = function_exists( 'wp_timezone_string' ) ? wp_timezone_string() : (string) get_option( 'timezone_string', '' );
@@ -848,8 +845,8 @@ add_action(
 					} elseif ( $fb_id === '' ) {
 						echo '<p><a class="button" href="' . esc_url( $url ) . '">Post to Facebook Page</a></p>';
 						echo '<p class="description">Update the movie first if you just changed the writeup. This posts the saved version.</p>';
-					} elseif ( trim( $notes ) !== '' && ! get_post_meta( $post->ID, 'abh_fb_physical_comment_id', true ) ) {
-						echo '<p><a class="button" href="' . esc_url( $url ) . '">Post viewing options to Facebook</a></p>';
+					} elseif ( ! get_post_meta( $post->ID, 'abh_fb_physical_comment_id', true ) && function_exists( 'abh_fb_want_first_comment' ) && abh_fb_want_first_comment( $post->ID ) ) {
+						echo '<p><a class="button" href="' . esc_url( $url ) . '">Post first comment to Facebook</a></p>';
 					}
 				} elseif ( function_exists( 'abh_fb_has_credentials' ) && abh_fb_has_credentials() ) {
 					echo '<p class="description">' . esc_html( function_exists( 'abh_fb_outbound_disabled_message' ) ? abh_fb_outbound_disabled_message() : 'Facebook posting is turned off on this environment.' ) . '</p>';
@@ -995,15 +992,14 @@ add_action(
 		if ( isset( $_POST['abh_editions'] ) && function_exists( 'abh_save_movie_editions' ) && function_exists( 'abh_edition_rows_from_request' ) ) {
 			abh_save_movie_editions( (int) $post_id, abh_edition_rows_from_request() );
 		}
-		if ( isset( $_POST['abh_physical_notes'] ) && function_exists( 'abh_apply_physical_notes' ) ) {
-			$notes = isset( $_POST['abh_physical_notes'] ) ? wp_unslash( $_POST['abh_physical_notes'] ) : '';
-			if ( function_exists( 'abh_physical_notes_keep_links' ) ) {
-				$notes = abh_physical_notes_keep_links( $notes, '' );
-			}
-			abh_apply_physical_notes( (int) $post_id, $notes, 'staff', false );
-		}
 		if ( function_exists( 'abh_fb_save_footer_flag' ) ) {
 			abh_fb_save_footer_flag( (int) $post_id, ! empty( $_POST['abh_fb_footer_viewing_options'] ) );
+		}
+		if ( isset( $_POST['abh_fb_first_comment'] ) && function_exists( 'abh_fb_save_first_comment' ) ) {
+			abh_fb_save_first_comment( (int) $post_id, wp_unslash( $_POST['abh_fb_first_comment'] ) );
+		}
+		if ( isset( $_POST['abh_fb_first_comment'] ) && function_exists( 'abh_fb_save_first_comment_link' ) ) {
+			abh_fb_save_first_comment_link( (int) $post_id, ! empty( $_POST['abh_fb_first_comment_link'] ) );
 		}
 		if ( is_array( $editor_publish ) && ! empty( $editor_publish['push'] ) && function_exists( 'abh_fb_push_movie_writeup' ) ) {
 			if ( (string) get_post_meta( $post_id, 'abh_fb_post_id', true ) === '' ) {
@@ -2286,7 +2282,7 @@ add_action(
 			return;
 		}
 		$is_writeup_draft = abh_writeup_is_draft( $post->ID ) ? 'true' : 'false';
-		echo '<script>jQuery(function(){var select=document.getElementById("post_status");var display=document.getElementById("post-status-display");var hidden=document.getElementById("hidden_post_status");var form=document.getElementById("post");var flag=document.getElementById("abh_writeup_status");if(!select)return;var opt=select.querySelector("option[value=\'abh_writeup_draft\']");if(!opt){opt=document.createElement("option");opt.value="abh_writeup_draft";opt.textContent="Writeup draft";select.appendChild(opt);}var isDraft=' . $is_writeup_draft . ';var started=isDraft?"abh_writeup_draft":select.value;if(isDraft){select.value="abh_writeup_draft";if(hidden)hidden.value="abh_writeup_draft";if(display)display.textContent="Writeup draft";}if(!form)return;function titleInWriteup(title,text){title=String(title||"").trim();text=String(text||"");if(!title||!text.trim())return true;function norm(s){s=String(s||"").replace(/&(?:amp|#38);|&|\\+/gi," and ");return s.toLowerCase().replace(/[^a-z0-9]+/g," ").replace(/^\\s+|\\s+$/g,"").replace(/\\s+/g," ");}var film=norm(title.replace(/\\s*\\(\\d{4}\\)\\s*$/,""));var body=" "+norm(text)+" ";if(!film)return true;if(body.indexOf(" "+film+" ")!==-1)return true;var bare=film.replace(/^(the|a|an) /,"");if(bare&&bare!==film&&body.indexOf(" "+bare+" ")!==-1)return true;return false;}form.addEventListener("submit",function(e){var submitter=e.submitter;var publishing=submitter&&submitter.name==="abh_publish_writeup";var chosen=select.value;if(flag){if(chosen==="abh_writeup_draft")flag.value="draft";else if(started==="abh_writeup_draft"&&chosen==="publish")flag.value="live";}if(chosen==="abh_writeup_draft")select.value="publish";var goingLive=publishing||(flag&&flag.value==="live");var writeup=document.getElementById("abh_editorial_text");var titleEl=document.getElementById("title");if(writeup&&titleEl&&!titleInWriteup(titleEl.value,writeup.value)){var film=titleEl.value.trim();if(!window.confirm("The writeup does not mention “"+film+"”. Save anyway?")){e.preventDefault();select.value=chosen;if(flag)flag.value="";return;}}if(!goingLive)return;if(writeup&&!writeup.value.trim()){e.preventDefault();select.value=chosen;if(flag)flag.value="";window.alert("Writeup text is required.");return;}var notes=document.getElementById("abh_physical_notes");var empty=!notes||!notes.value.replace(/\\s+/g,"").length;if(empty&&!window.confirm("Publish this writeup without a Viewing Options paragraph?")){e.preventDefault();select.value=chosen;if(flag)flag.value="";}});});</script>';
+		echo '<script>jQuery(function(){var select=document.getElementById("post_status");var display=document.getElementById("post-status-display");var hidden=document.getElementById("hidden_post_status");var form=document.getElementById("post");var flag=document.getElementById("abh_writeup_status");if(!select)return;var opt=select.querySelector("option[value=\'abh_writeup_draft\']");if(!opt){opt=document.createElement("option");opt.value="abh_writeup_draft";opt.textContent="Writeup draft";select.appendChild(opt);}var isDraft=' . $is_writeup_draft . ';var started=isDraft?"abh_writeup_draft":select.value;if(isDraft){select.value="abh_writeup_draft";if(hidden)hidden.value="abh_writeup_draft";if(display)display.textContent="Writeup draft";}if(!form)return;function titleInWriteup(title,text){title=String(title||"").trim();text=String(text||"");if(!title||!text.trim())return true;function norm(s){s=String(s||"").replace(/&(?:amp|#38);|&|\\+/gi," and ");return s.toLowerCase().replace(/[^a-z0-9]+/g," ").replace(/^\\s+|\\s+$/g,"").replace(/\\s+/g," ");}var film=norm(title.replace(/\\s*\\(\\d{4}\\)\\s*$/,""));var body=" "+norm(text)+" ";if(!film)return true;if(body.indexOf(" "+film+" ")!==-1)return true;var bare=film.replace(/^(the|a|an) /,"");if(bare&&bare!==film&&body.indexOf(" "+bare+" ")!==-1)return true;return false;}form.addEventListener("submit",function(e){var submitter=e.submitter;var publishing=submitter&&submitter.name==="abh_publish_writeup";var chosen=select.value;if(flag){if(chosen==="abh_writeup_draft")flag.value="draft";else if(started==="abh_writeup_draft"&&chosen==="publish")flag.value="live";}if(chosen==="abh_writeup_draft")select.value="publish";var goingLive=publishing||(flag&&flag.value==="live");var writeup=document.getElementById("abh_editorial_text");var titleEl=document.getElementById("title");if(writeup&&titleEl&&!titleInWriteup(titleEl.value,writeup.value)){var film=titleEl.value.trim();if(!window.confirm("The writeup does not mention “"+film+"”. Save anyway?")){e.preventDefault();select.value=chosen;if(flag)flag.value="";return;}}if(!goingLive)return;if(writeup&&!writeup.value.trim()){e.preventDefault();select.value=chosen;if(flag)flag.value="";window.alert("Writeup text is required.");return;}});});</script>';
 	}
 );
 

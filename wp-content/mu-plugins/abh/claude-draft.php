@@ -2272,9 +2272,6 @@ function abh_claude_agent_draft_one( $steer = null ) {
 		if ( is_wp_error( $editions ) ) {
 			$editions = null;
 		}
-		$note_text = ( is_array( $editions ) && function_exists( 'abh_physical_notes_from_editions' ) )
-			? abh_physical_notes_from_editions( $editions )
-			: '';
 		$existing = get_post_meta( $movie_id, 'abh_fb_image_ids', true );
 		$saved    = function_exists( 'abh_publish_movie_writeup' )
 			? abh_publish_movie_writeup(
@@ -2282,7 +2279,7 @@ function abh_claude_agent_draft_one( $steer = null ) {
 				array(
 					'writeup'           => isset( $draft['writeup'] ) ? $draft['writeup'] : '',
 					'image_ids'         => is_array( $existing ) ? $existing : array(),
-					'physical_notes'    => $note_text,
+					'physical_notes'    => null,
 					'editions'          => $editions,
 					'as_draft'          => true,
 					'push_fb_when_live' => false,

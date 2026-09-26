@@ -206,6 +206,8 @@ function abh_next_default_schedule_local() {
  *   @type array    $editions
  *   @type bool     $push_fb_when_live
  *   @type bool     $fb_footer_viewing_options
+ *   @type string   $fb_first_comment
+ *   @type bool     $fb_first_comment_link
  * }
  * @return true|WP_Error
  */
@@ -226,6 +228,8 @@ function abh_publish_movie_writeup( $movie_id, $args ) {
 			'editions'                  => null,
 			'push_fb_when_live'         => false,
 			'fb_footer_viewing_options' => true,
+			'fb_first_comment'          => null,
+			'fb_first_comment_link'     => null,
 			'categories'                => null,
 			'as_draft'                  => false,
 			'angle'                     => null,
@@ -284,6 +288,12 @@ function abh_publish_movie_writeup( $movie_id, $args ) {
 
 	if ( function_exists( 'abh_fb_save_footer_flag' ) ) {
 		abh_fb_save_footer_flag( $movie_id, ! empty( $args['fb_footer_viewing_options'] ) );
+	}
+	if ( $args['fb_first_comment'] !== null && function_exists( 'abh_fb_save_first_comment' ) ) {
+		abh_fb_save_first_comment( $movie_id, $args['fb_first_comment'] );
+	}
+	if ( $args['fb_first_comment_link'] !== null && function_exists( 'abh_fb_save_first_comment_link' ) ) {
+		abh_fb_save_first_comment_link( $movie_id, ! empty( $args['fb_first_comment_link'] ) );
 	}
 
 	if ( $args['categories'] !== null && function_exists( 'abh_set_movie_core_categories' ) ) {
@@ -669,6 +679,9 @@ add_action(
 .abh-compose-wrap .abh-datetime-row { display: flex; gap: .5rem; align-items: center; flex-wrap: wrap; }
 .abh-compose-wrap .abh-checks label { display: flex; align-items: flex-start; gap: .45rem; font-weight: 500; margin: 0 0 .45rem; }
 .abh-compose-wrap .abh-checks label input { margin-top: .15rem; }
+.abh-compose-wrap #abh_fb_first_comment_wrap { margin: .15rem 0 0; }
+.abh-compose-wrap #abh_fb_first_comment_wrap textarea { margin: 0 0 .35rem; }
+.abh-compose-wrap #abh_fb_first_comment_wrap label { margin-top: .15rem; }
 .abh-compose-wrap .abh-actions { display: flex; gap: .75rem; align-items: center; flex-wrap: wrap; margin-top: 1.25rem; }
 .abh-compose-wrap .button-primary.abh-publish { background: #d48b1f; border-color: #b67818; text-shadow: none; box-shadow: none; }
 .abh-compose-wrap .button-primary.abh-publish:hover { background: #c27d18; border-color: #a56c14; }
@@ -787,7 +800,6 @@ function abh_compose_writeup_handle_post() {
 	}
 	$raw_ids = isset( $_POST['abh_image_ids'] ) ? sanitize_text_field( wp_unslash( $_POST['abh_image_ids'] ) ) : '';
 	$image_ids = array_filter( array_map( 'intval', preg_split( '/\s*,\s*/', $raw_ids ) ) );
-	$physical  = isset( $_POST['abh_physical_notes'] ) ? wp_unslash( $_POST['abh_physical_notes'] ) : '';
 	$editions  = isset( $_POST['abh_editions'] ) && function_exists( 'abh_edition_rows_from_request' )
 		? abh_edition_rows_from_request()
 		: null;
@@ -868,10 +880,12 @@ function abh_compose_writeup_handle_post() {
 			'writeup'           => $writeup,
 			'image_ids'         => $image_ids,
 			'published_at'      => $when,
-			'physical_notes'            => $physical,
+			'physical_notes'            => null,
 			'editions'                  => $editions,
 			'push_fb_when_live'         => ! empty( $_POST['abh_push_fb_when_live'] ) && function_exists( 'abh_fb_can_push' ) && abh_fb_can_push(),
 			'fb_footer_viewing_options' => ! empty( $_POST['abh_fb_footer_viewing_options'] ),
+			'fb_first_comment'          => isset( $_POST['abh_fb_first_comment'] ) ? wp_unslash( $_POST['abh_fb_first_comment'] ) : '',
+			'fb_first_comment_link'     => ! empty( $_POST['abh_fb_first_comment_link'] ),
 			'categories'                => abh_compose_posted_category_slugs(),
 			'as_draft'                  => ! empty( $_POST['abh_compose_draft'] ),
 			'angle'                     => isset( $_POST['abh_claude_angle'] ) ? wp_unslash( $_POST['abh_claude_angle'] ) : null,
@@ -1236,9 +1250,6 @@ function abh_compose_movie_form_state( $movie_id ) {
 		'tmdb'      => $tmdb,
 		'movie'     => $movie_id,
 		'writeup'   => (string) get_post_meta( $movie_id, 'abh_editorial', true ),
-		'notes'     => function_exists( 'abh_physical_comment_notes' )
-			? abh_physical_comment_notes( $movie_id )
-			: (string) get_post_meta( $movie_id, 'abh_fb_physical_notes', true ),
 		'editions'  => function_exists( 'abh_edition_rows_for_movie' ) ? abh_edition_rows_for_movie( $movie_id ) : array(),
 		'title'     => $title,
 		'year'      => (string) get_post_meta( $movie_id, 'cf_release_year', true ),
@@ -1249,6 +1260,10 @@ function abh_compose_movie_form_state( $movie_id ) {
 		'fb_live'   => $fb_live,
 		'kind'      => $kind,
 		'fb_footer' => $footer !== '0',
+		'fb_first_comment' => function_exists( 'abh_fb_first_comment_override' )
+			? abh_fb_first_comment_override( $movie_id )
+			: (string) get_post_meta( $movie_id, 'abh_fb_first_comment', true ),
+		'fb_first_link' => ! function_exists( 'abh_fb_want_first_comment_link' ) || abh_fb_want_first_comment_link( $movie_id ),
 		'cats'      => $cats,
 		'when'      => $when,
 		'angle'     => (string) get_post_meta( $movie_id, 'abh_claude_angle', true ),
@@ -1277,7 +1292,6 @@ function abh_compose_writeup_page() {
 	$sticky_tmdb   = '';
 	$sticky_movie  = 0;
 	$sticky_write  = '';
-	$sticky_notes  = '';
 	$sticky_editions = array();
 	$sticky_title  = '';
 	$sticky_year   = '';
@@ -1287,6 +1301,8 @@ function abh_compose_writeup_page() {
 	$sticky_poster = '';
 	$sticky_fb_live   = false;
 	$sticky_fb_footer = true;
+	$sticky_fb_first  = '';
+	$sticky_fb_link   = true;
 	$sticky_cats      = array();
 	$sticky_when       = abh_next_default_schedule_local();
 	$sticky_angle      = '';
@@ -1301,7 +1317,6 @@ function abh_compose_writeup_page() {
 		$sticky_tmdb  = isset( $_POST['abh_tmdb_id'] ) ? preg_replace( '/[^0-9]/', '', wp_unslash( $_POST['abh_tmdb_id'] ) ) : '';
 		$sticky_movie = isset( $_POST['abh_movie_id'] ) ? (int) $_POST['abh_movie_id'] : 0;
 		$sticky_write = isset( $_POST['abh_writeup'] ) ? (string) wp_unslash( $_POST['abh_writeup'] ) : '';
-		$sticky_notes = isset( $_POST['abh_physical_notes'] ) ? (string) wp_unslash( $_POST['abh_physical_notes'] ) : '';
 		$sticky_editions = function_exists( 'abh_edition_rows_from_request' ) ? abh_edition_rows_from_request() : array();
 		$sticky_title = isset( $_POST['abh_title'] ) ? sanitize_text_field( wp_unslash( $_POST['abh_title'] ) ) : '';
 		$sticky_year  = isset( $_POST['abh_year'] ) ? preg_replace( '/[^0-9]/', '', wp_unslash( $_POST['abh_year'] ) ) : '';
@@ -1311,6 +1326,8 @@ function abh_compose_writeup_page() {
 		$sticky_poster = isset( $_POST['abh_poster_id'] ) ? preg_replace( '/[^0-9]/', '', (string) wp_unslash( $_POST['abh_poster_id'] ) ) : '';
 		$sticky_fb_live   = ! empty( $_POST['abh_push_fb_when_live'] );
 		$sticky_fb_footer = ! empty( $_POST['abh_fb_footer_viewing_options'] );
+		$sticky_fb_first  = isset( $_POST['abh_fb_first_comment'] ) ? (string) wp_unslash( $_POST['abh_fb_first_comment'] ) : '';
+		$sticky_fb_link   = ! empty( $_POST['abh_fb_first_comment_link'] );
 		$sticky_cats      = abh_compose_posted_category_slugs();
 		$sticky_angle     = isset( $_POST['abh_claude_angle'] ) ? sanitize_textarea_field( wp_unslash( $_POST['abh_claude_angle'] ) ) : '';
 		$sticky_prompt    = isset( $_POST['abh_claude_physical_prompt'] ) ? sanitize_textarea_field( wp_unslash( $_POST['abh_claude_physical_prompt'] ) ) : '';
@@ -1328,7 +1345,6 @@ function abh_compose_writeup_page() {
 				$sticky_tmdb      = $state['tmdb'];
 				$sticky_movie     = $state['movie'];
 				$sticky_write     = $state['writeup'];
-				$sticky_notes     = $state['notes'];
 				$sticky_editions  = isset( $state['editions'] ) && is_array( $state['editions'] ) ? $state['editions'] : array();
 				$sticky_title     = $state['title'];
 				$sticky_year      = preg_replace( '/[^0-9]/', '', $state['year'] );
@@ -1338,6 +1354,8 @@ function abh_compose_writeup_page() {
 				$sticky_poster    = $state['poster'];
 				$sticky_fb_live   = $state['fb_live'];
 				$sticky_fb_footer = $state['fb_footer'];
+				$sticky_fb_first  = isset( $state['fb_first_comment'] ) ? $state['fb_first_comment'] : '';
+				$sticky_fb_link   = ! isset( $state['fb_first_link'] ) || ! empty( $state['fb_first_link'] );
 				$sticky_cats      = $state['cats'];
 				$sticky_when      = $state['when'];
 				$sticky_angle     = isset( $state['angle'] ) ? $state['angle'] : '';
@@ -1451,7 +1469,7 @@ function abh_compose_writeup_page() {
 		</div>
 		<div class="abh-compose-card" id="abh-agent-card">
 			<h2 style="margin-top:0">Auto-draft</h2>
-			<p>Uses Look for above. Suggests films, writes the writeup and viewing notes, and parks each one pending approval. Photos stay empty. Facebook stays off. Schedule on site is still the approval. Times come from <a href="<?php echo esc_url( $claude_settings ); ?>">Settings → Writeup drafts</a>.</p>
+			<p>Uses Look for above. Suggests films, writes the writeup, and parks each one pending approval. Photos stay empty. Facebook stays off. Schedule on site is still the approval. Times come from <a href="<?php echo esc_url( $claude_settings ); ?>">Settings → Writeup drafts</a>.</p>
 			<div class="abh-agent-actions">
 				<button type="button" class="button button-primary" id="abh_agent_week">Draft 7 writeups</button>
 				<button type="button" class="button" id="abh_agent_one">Draft one</button>
@@ -1564,7 +1582,7 @@ function abh_compose_writeup_page() {
 						<?php endif; ?>
 					</p></div>
 					<?php if ( ! empty( $result['fb']['comment_id'] ) ) : ?>
-						<div class="notice notice-success"><p>Posted viewing options as the Page’s first comment.</p></div>
+						<div class="notice notice-success"><p>Posted the first comment on the Facebook post.</p></div>
 					<?php endif; ?>
 					<?php if ( ! empty( $result['fb']['comment_warning'] ) ) : ?>
 						<div class="notice notice-warning"><p>Facebook comment: <?php echo esc_html( (string) $result['fb']['comment_warning'] ); ?></p></div>
@@ -1584,7 +1602,7 @@ function abh_compose_writeup_page() {
 						<div class="notice notice-warning"><p><?php echo esc_html( (string) $result['fb']['warning'] ); ?></p></div>
 					<?php endif; ?>
 					<?php if ( ! empty( $result['fb']['comment_id'] ) ) : ?>
-						<div class="notice notice-success"><p>Posted viewing options as the Page’s first comment.</p></div>
+						<div class="notice notice-success"><p>Posted the first comment on the Facebook post.</p></div>
 					<?php endif; ?>
 					<?php if ( ! empty( $result['fb']['comment_warning'] ) ) : ?>
 						<div class="notice notice-warning"><p>Facebook comment: <?php echo esc_html( (string) $result['fb']['comment_warning'] ); ?></p></div>
@@ -1844,22 +1862,20 @@ function abh_compose_writeup_page() {
 					<?php endif; ?>
 					<p class="description">Shown on the movie page. Edit or remove a row before you save.</p>
 				</div>
-				<div class="abh-field">
-					<div class="abh-writeup-head">
-						<span class="abh-writeup-label">
-							<label for="abh_physical_notes">Viewing Options</label>
-							<span id="abh_physical_words" class="description"></span>
-						</span>
-					</div>
-					<textarea class="large-text" rows="5" name="abh_physical_notes" id="abh_physical_notes" placeholder="JustWatch or other link, if you want one on the Facebook comment."><?php echo esc_textarea( $sticky_notes ); ?></textarea>
-					<p class="description">Don’t include a VIEWING OPTIONS heading — Facebook adds that. Optional JustWatch or other link only. The edition cards already list the discs.</p>
-				</div>
 				<div class="abh-field abh-checks">
 					<label>
 						<input type="checkbox" name="abh_fb_footer_viewing_options" id="abh_fb_footer_viewing_options" value="1" <?php checked( $sticky_fb_footer ); ?> />
-						<span>Sync to Facebook first comment</span>
+						<span>Facebook first comment</span>
 					</label>
-					<p class="description">Posts these viewing options as the first comment on the Facebook post. Uncheck to keep them on the site only.</p>
+					<div id="abh_fb_first_comment_wrap">
+						<label for="abh_fb_first_comment" class="screen-reader-text">Custom Facebook first comment</label>
+						<textarea class="large-text" rows="3" name="abh_fb_first_comment" id="abh_fb_first_comment" placeholder="Viewing options and production details:"><?php echo esc_textarea( $sticky_fb_first ); ?></textarea>
+						<label>
+							<input type="checkbox" name="abh_fb_first_comment_link" id="abh_fb_first_comment_link" value="1" <?php checked( $sticky_fb_link ); ?> />
+							<span>Include site link</span>
+						</label>
+						<p class="description">Optional custom text. Leave blank for “Viewing options and production details”. The site link is the anywherebuthollywood.com movie page. Uncheck Facebook first comment to skip the comment.</p>
+					</div>
 				</div>
 				<div class="abh-field">
 					<label for="abh_published_at">Publish time</label>
@@ -1943,7 +1959,13 @@ function abh_compose_writeup_page() {
 			paint();
 		}
 		bindWordCount("abh_writeup", "abh_writeup_words");
-		bindWordCount("abh_physical_notes", "abh_physical_words");
+		var fbFirstBox = document.getElementById("abh_fb_footer_viewing_options");
+		var fbFirstWrap = document.getElementById("abh_fb_first_comment_wrap");
+		function syncFbFirstComment() {
+			if (fbFirstWrap) fbFirstWrap.hidden = !fbFirstBox || !fbFirstBox.checked;
+		}
+		if (fbFirstBox) fbFirstBox.addEventListener("change", syncFbFirstComment);
+		syncFbFirstComment();
 
 		var modes = form.querySelectorAll(".abh-compose-modes label");
 		var panelTmdb = document.getElementById("abh-panel-tmdb");
@@ -2017,20 +2039,6 @@ function abh_compose_writeup_page() {
 		}
 		syncScheduleUi();
 
-		var notesEl = document.getElementById("abh_physical_notes");
-		var footerCb = document.getElementById("abh_fb_footer_viewing_options");
-		function notesHaveText() {
-			return !!(notesEl && notesEl.value.replace(/\s+/g, "").length);
-		}
-		var hadNotes = notesHaveText();
-		function syncFbFooter() {
-			if (!footerCb) return;
-			var on = notesHaveText();
-			footerCb.disabled = !on;
-			if (!on) footerCb.checked = false;
-			else if (!hadNotes) footerCb.checked = true;
-			hadNotes = on;
-		}
 		function titleInWriteup(title, text) {
 			title = String(title || "").trim();
 			text = String(text || "");
@@ -2094,23 +2102,7 @@ function abh_compose_writeup_page() {
 					else mismatchOk.value = "1";
 				}
 			}
-			if (!publishing) return;
-			if (notesHaveText()) return;
-			var scheduling = publishBtn && publishBtn.textContent.indexOf("Schedule") === 0;
-			var updating = publishBtn && publishBtn.textContent === "Update";
-			var ask = scheduling
-				? "Schedule this writeup without a Viewing Options paragraph?"
-				: (updating
-					? "Update this writeup without a Viewing Options paragraph?"
-					: "Publish this writeup without a Viewing Options paragraph?");
-			if (!window.confirm(ask)) e.preventDefault();
 		});
-		if (notesEl) {
-			notesEl.addEventListener("input", syncFbFooter);
-			notesEl.addEventListener("change", syncFbFooter);
-		}
-		syncFbFooter();
-
 		var searchUrl = <?php echo wp_json_encode( $rest_search ); ?>;
 		var restNonce = <?php echo wp_json_encode( $rest_nonce ); ?>;
 		var ajaxUrl = <?php echo wp_json_encode( $ajax_url ); ?>;

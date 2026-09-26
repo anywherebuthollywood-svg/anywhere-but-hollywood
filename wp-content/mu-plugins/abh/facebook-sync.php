@@ -800,6 +800,154 @@ function abh_fb_comment_is_disc_notes( $message, $movie_id = 0 ) {
 	return false;
 }
 
+function abh_fb_comment_is_page_first_text( $message ) {
+	$message = trim( (string) $message );
+	if ( $message === '' ) {
+		return false;
+	}
+	if ( abh_fb_comment_is_header_only( $message ) ) {
+		return true;
+	}
+	if ( preg_match( '/^\s*Viewing options and production details\s*:/i', $message ) ) {
+		return true;
+	}
+	if ( preg_match( '/^\s*(VIEWING OPTIONS|PHYSICAL MEDIA)\s*:?\s*$/imu', $message ) ) {
+		return true;
+	}
+	if ( preg_match( '/^\s*(VIEWING OPTIONS|PHYSICAL MEDIA)\s*:?\s*\n/i', $message ) ) {
+		return true;
+	}
+	return false;
+}
+
+function abh_fb_comment_matches_first_comment( $message, $movie_id = 0 ) {
+	$message = trim( (string) $message );
+	if ( $message === '' ) {
+		return false;
+	}
+	if ( abh_fb_comment_is_page_first_text( $message ) ) {
+		return true;
+	}
+	$movie_id = (int) $movie_id;
+	if ( $movie_id < 1 ) {
+		return false;
+	}
+	$norm = static function ( $text ) {
+		return preg_replace( '/\s+/', ' ', trim( (string) $text ) );
+	};
+	$want = function_exists( 'abh_fb_format_first_comment' ) ? abh_fb_format_first_comment( $movie_id ) : '';
+	if ( $want !== '' && strcasecmp( $norm( $message ), $norm( $want ) ) === 0 ) {
+		return true;
+	}
+	$custom = function_exists( 'abh_fb_first_comment_override' ) ? abh_fb_first_comment_override( $movie_id ) : '';
+	if ( $custom !== '' && strcasecmp( $norm( $message ), $norm( $custom ) ) === 0 ) {
+		return true;
+	}
+	return false;
+}
+
+function abh_fb_graph_comment_is_page_first( $fb_comment, $movie_id = 0 ) {
+	if ( ! is_array( $fb_comment ) || ! empty( $fb_comment['parent']['id'] ) ) {
+		return false;
+	}
+	$message = isset( $fb_comment['message'] ) ? trim( (string) $fb_comment['message'] ) : '';
+	if ( $message === '' ) {
+		return false;
+	}
+	$fb_cid = isset( $fb_comment['id'] ) ? (string) $fb_comment['id'] : '';
+	$movie_id = (int) $movie_id;
+	if ( $fb_cid !== '' && $movie_id > 0 ) {
+		$stored = (string) get_post_meta( $movie_id, 'abh_fb_physical_comment_id', true );
+		if ( $stored !== '' && $stored === $fb_cid ) {
+			return true;
+		}
+	}
+	if ( function_exists( 'abh_fb_comment_matches_first_comment' ) ) {
+		if ( abh_fb_comment_matches_first_comment( $message, $movie_id ) ) {
+			return true;
+		}
+	} elseif ( abh_fb_comment_is_page_first_text( $message ) ) {
+		return true;
+	}
+	$fields   = abh_fb_comment_author_fields( $fb_comment );
+	$staff_id = abh_fb_staff_user_id();
+	$is_staff = ( $staff_id > 0 && (int) $fields['user_id'] === $staff_id );
+	if ( ! $is_staff && ! empty( $fb_comment['from']['name'] ) ) {
+		$is_staff = strcasecmp( (string) $fb_comment['from']['name'], 'Anywhere But Hollywood' ) === 0;
+	}
+	if ( ! $is_staff ) {
+		return false;
+	}
+	if ( abh_fb_comment_is_disc_notes( $message, $movie_id ) ) {
+		return true;
+	}
+	if ( function_exists( 'abh_fb_physical_text_from_comment' ) && abh_fb_physical_text_from_comment( $message ) !== '' ) {
+		return (bool) preg_match( '/^\s*\d{4}\b/', $message );
+	}
+	return false;
+}
+
+function abh_fb_wp_comment_is_page_first( $comment, $movie_id = 0 ) {
+	$comment = get_comment( $comment );
+	if ( ! $comment || is_wp_error( $comment ) ) {
+		return false;
+	}
+	if ( (int) $comment->comment_parent > 0 ) {
+		return false;
+	}
+	$movie_id = $movie_id > 0 ? (int) $movie_id : (int) $comment->comment_post_ID;
+	$fb_cid   = (string) get_comment_meta( (int) $comment->comment_ID, 'abh_fb_comment_id', true );
+	if ( $fb_cid !== '' && $movie_id > 0 ) {
+		$stored = (string) get_post_meta( $movie_id, 'abh_fb_physical_comment_id', true );
+		if ( $stored !== '' && $stored === $fb_cid ) {
+			return true;
+		}
+	}
+	if ( function_exists( 'abh_fb_comment_matches_first_comment' ) ) {
+		if ( abh_fb_comment_matches_first_comment( $comment->comment_content, $movie_id ) ) {
+			return true;
+		}
+	} elseif ( abh_fb_comment_is_page_first_text( $comment->comment_content ) ) {
+		return true;
+	}
+	$staff_id = abh_fb_staff_user_id();
+	$is_staff = ( $staff_id > 0 && (int) $comment->user_id === $staff_id )
+		|| strcasecmp( (string) $comment->comment_author, 'Anywhere But Hollywood' ) === 0;
+	if ( ! $is_staff ) {
+		return false;
+	}
+	if ( abh_fb_comment_is_disc_notes( $comment->comment_content, $movie_id ) ) {
+		return true;
+	}
+	if ( function_exists( 'abh_fb_physical_text_from_comment' ) && abh_fb_physical_text_from_comment( $comment->comment_content ) !== '' ) {
+		return (bool) preg_match( '/^\s*\d{4}\b/', $comment->comment_content );
+	}
+	return false;
+}
+
+function abh_fb_remove_page_first_comment( $comment_id ) {
+	$comment_id = (int) $comment_id;
+	if ( $comment_id < 1 ) {
+		return false;
+	}
+	$kids = get_comments(
+		array(
+			'parent' => $comment_id,
+			'status' => 'any',
+			'number' => 0,
+		)
+	);
+	foreach ( $kids as $kid ) {
+		wp_update_comment(
+			array(
+				'comment_ID'     => (int) $kid->comment_ID,
+				'comment_parent' => 0,
+			)
+		);
+	}
+	return (bool) wp_delete_comment( $comment_id, true );
+}
+
 function abh_fb_comment_dates( $created_time ) {
 	$ts = is_string( $created_time ) && $created_time !== '' ? strtotime( $created_time ) : false;
 	if ( ! $ts ) {
@@ -1039,15 +1187,14 @@ function abh_fb_sync_comments_for_movie( $movie_id, $fb_post ) {
 			'deleted'  => 0,
 		);
 	}
-	$inserted         = 0;
-	$updated          = 0;
-	$skipped          = 0;
-	$deleted          = 0;
-	$skipped_physical = false;
-	$queue            = array();
+	$inserted = 0;
+	$updated  = 0;
+	$skipped  = 0;
+	$deleted  = 0;
+	$queue    = array();
 	foreach ( $comments as $comment ) {
+		$fb_cid = isset( $comment['id'] ) ? (string) $comment['id'] : '';
 		if ( abh_fb_comment_is_hidden( $comment ) ) {
-			$fb_cid = isset( $comment['id'] ) ? (string) $comment['id'] : '';
 			if ( $fb_cid !== '' && abh_fb_trash_comment_by_graph_id( $fb_cid ) ) {
 				$deleted++;
 			} else {
@@ -1056,14 +1203,13 @@ function abh_fb_sync_comments_for_movie( $movie_id, $fb_post ) {
 			continue;
 		}
 		$message = isset( $comment['message'] ) ? trim( (string) $comment['message'] ) : '';
-		if ( $message === '' || abh_fb_comment_is_header_only( $message ) ) {
-			$skipped++;
-			continue;
-		}
-		$is_reply = ! empty( $comment['parent']['id'] );
-		if ( ! $is_reply && ! $skipped_physical && abh_fb_comment_is_disc_notes( $message, $movie_id ) ) {
-			$skipped_physical = true;
-			$skipped++;
+		if ( $message === '' || abh_fb_graph_comment_is_page_first( $comment, $movie_id ) ) {
+			$have = $fb_cid !== '' ? abh_fb_comment_id_by_graph_id( $fb_cid ) : 0;
+			if ( $have > 0 && abh_fb_remove_page_first_comment( $have ) ) {
+				$deleted++;
+			} else {
+				$skipped++;
+			}
 			continue;
 		}
 		$queue[] = $comment;
@@ -1107,6 +1253,52 @@ function abh_fb_sync_comments_for_movie( $movie_id, $fb_post ) {
 		'deleted'  => $deleted,
 	);
 }
+
+add_filter(
+	'comments_array',
+	function ( $comments, $post_id ) {
+		$post = get_post( $post_id );
+		if ( ! $post || $post->post_type !== 'movie' || ! is_array( $comments ) ) {
+			return $comments;
+		}
+		$keep = array();
+		foreach ( $comments as $comment ) {
+			if ( ! abh_fb_wp_comment_is_page_first( $comment, (int) $post_id ) ) {
+				$keep[] = $comment;
+			}
+		}
+		return $keep;
+	},
+	20,
+	2
+);
+
+add_filter(
+	'get_comments_number',
+	function ( $count, $post_id ) {
+		$post = get_post( $post_id );
+		if ( ! $post || $post->post_type !== 'movie' ) {
+			return $count;
+		}
+		$comments = get_comments(
+			array(
+				'post_id' => (int) $post_id,
+				'status'  => 'approve',
+				'type'    => 'comment',
+				'number'  => 0,
+			)
+		);
+		$n = 0;
+		foreach ( $comments as $comment ) {
+			if ( ! abh_fb_wp_comment_is_page_first( $comment, (int) $post_id ) ) {
+				$n++;
+			}
+		}
+		return $n;
+	},
+	20,
+	2
+);
 
 function abh_fb_attach_comment_sync( $result, $movie_id, $fb_post ) {
 	$movie_id = (int) $movie_id;

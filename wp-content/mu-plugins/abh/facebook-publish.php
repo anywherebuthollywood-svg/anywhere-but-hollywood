@@ -162,36 +162,76 @@ function abh_fb_has_viewing_notes( $movie_id ) {
 }
 
 /**
- * Whether to post the viewing options as the Facebook first comment, and to
- * mention that on the post. Default on, and only when the text is present.
+ * Whether to post the standard first comment on the Facebook Page post.
+ * Default on.
  *
  * @param int $movie_id Movie post ID.
  */
-function abh_fb_want_viewing_footer( $movie_id ) {
-	if ( ! abh_fb_has_viewing_notes( $movie_id ) ) {
-		return false;
-	}
+function abh_fb_want_first_comment( $movie_id ) {
 	return get_post_meta( (int) $movie_id, 'abh_fb_footer_viewing_options', true ) !== '0';
 }
 
 /**
- * Persist the footer checkbox. Empty viewing options reset to default-on.
+ * @param int $movie_id Movie post ID.
+ */
+function abh_fb_want_viewing_footer( $movie_id ) {
+	return abh_fb_want_first_comment( $movie_id );
+}
+
+/**
+ * Persist the first-comment checkbox.
  *
  * @param int  $movie_id Movie post ID.
- * @param bool $footer   Append the viewing-options footer line.
+ * @param bool $footer   Post the first comment.
  */
 function abh_fb_save_footer_flag( $movie_id, $footer ) {
 	$movie_id = (int) $movie_id;
 	delete_post_meta( $movie_id, 'abh_fb_post_first_comment' );
-	if ( ! abh_fb_has_viewing_notes( $movie_id ) ) {
-		delete_post_meta( $movie_id, 'abh_fb_footer_viewing_options' );
-		return;
-	}
 	update_post_meta( $movie_id, 'abh_fb_footer_viewing_options', $footer ? '1' : '0' );
 }
 
 /**
- * Build the Page post message: writeup + optional viewing-options footer.
+ * Custom first-comment body, or empty to use the default.
+ *
+ * @param int $movie_id Movie post ID.
+ */
+function abh_fb_first_comment_override( $movie_id ) {
+	return trim( (string) get_post_meta( (int) $movie_id, 'abh_fb_first_comment', true ) );
+}
+
+/**
+ * @param int    $movie_id Movie post ID.
+ * @param string $text     Override text. Empty clears it.
+ */
+function abh_fb_save_first_comment( $movie_id, $text ) {
+	$movie_id = (int) $movie_id;
+	$text     = sanitize_textarea_field( (string) $text );
+	if ( $text === '' ) {
+		delete_post_meta( $movie_id, 'abh_fb_first_comment' );
+		return;
+	}
+	update_post_meta( $movie_id, 'abh_fb_first_comment', $text );
+}
+
+/**
+ * Whether the first comment should include the movie page URL. Default on.
+ *
+ * @param int $movie_id Movie post ID.
+ */
+function abh_fb_want_first_comment_link( $movie_id ) {
+	return get_post_meta( (int) $movie_id, 'abh_fb_first_comment_link', true ) !== '0';
+}
+
+/**
+ * @param int  $movie_id Movie post ID.
+ * @param bool $want     Include the site link.
+ */
+function abh_fb_save_first_comment_link( $movie_id, $want ) {
+	update_post_meta( (int) $movie_id, 'abh_fb_first_comment_link', $want ? '1' : '0' );
+}
+
+/**
+ * Build the Page post message from the local writeup.
  *
  * @param int $movie_id Movie post ID.
  */
@@ -205,11 +245,7 @@ function abh_fb_format_outbound_message( $movie_id ) {
 		return '';
 	}
 
-	$parts = array( $writeup );
-	if ( abh_fb_want_viewing_footer( $movie_id ) ) {
-		$parts[] = "--\nViewing options in first comment.";
-	}
-	return trim( implode( "\n\n", $parts ) );
+	return $writeup;
 }
 
 /**
@@ -630,19 +666,50 @@ function abh_fb_normalize_comment_notes( $notes ) {
 }
 
 /**
- * Page first-comment body: VIEWING OPTIONS heading plus staff notes.
+ * Public movie URL used in the Facebook first comment.
  *
  * @param int $movie_id Movie post ID.
  */
-function abh_fb_format_physical_comment( $movie_id ) {
-	$notes = function_exists( 'abh_physical_comment_notes' )
-		? abh_physical_comment_notes( $movie_id )
-		: get_post_meta( $movie_id, 'abh_fb_physical_notes', true );
-	$notes = abh_fb_normalize_comment_notes( $notes );
-	if ( $notes === '' ) {
-		return '';
+function abh_fb_movie_public_url( $movie_id ) {
+	if ( function_exists( 'abh_public_permalink' ) ) {
+		return abh_public_permalink( $movie_id );
 	}
-	return "VIEWING OPTIONS\n\n" . $notes;
+	$url = get_permalink( $movie_id );
+	return is_string( $url ) ? $url : '';
+}
+
+/**
+ * Page first-comment body: pointer to the movie page.
+ *
+ * @param int $movie_id Movie post ID.
+ */
+function abh_fb_format_first_comment( $movie_id ) {
+	$movie_id = (int) $movie_id;
+	$custom   = function_exists( 'abh_fb_first_comment_override' )
+		? abh_fb_first_comment_override( $movie_id )
+		: '';
+	$want_link = ! function_exists( 'abh_fb_want_first_comment_link' ) || abh_fb_want_first_comment_link( $movie_id );
+	$url       = $want_link ? abh_fb_movie_public_url( $movie_id ) : '';
+	if ( $custom !== '' ) {
+		if ( $url !== '' && stripos( $custom, $url ) === false ) {
+			return $custom . "\n\n" . $url;
+		}
+		return $custom;
+	}
+	if ( $url !== '' ) {
+		return "Viewing options and production details:\n\n" . $url;
+	}
+	if ( ! $want_link ) {
+		return 'Viewing options and production details:';
+	}
+	return '';
+}
+
+/**
+ * @param int $movie_id Movie post ID.
+ */
+function abh_fb_format_physical_comment( $movie_id ) {
+	return abh_fb_format_first_comment( $movie_id );
 }
 
 /**
@@ -653,7 +720,7 @@ function abh_fb_format_physical_comment( $movie_id ) {
  */
 function abh_fb_push_physical_comment( $movie_id ) {
 	$movie_id = (int) $movie_id;
-	if ( ! abh_fb_want_viewing_footer( $movie_id ) ) {
+	if ( ! abh_fb_want_first_comment( $movie_id ) ) {
 		return array(
 			'id'      => '',
 			'skipped' => true,
@@ -672,12 +739,12 @@ function abh_fb_push_physical_comment( $movie_id ) {
 	if ( $fb_id === '' ) {
 		return new WP_Error( 'abh_fb_comment', 'No Facebook post to comment on.' );
 	}
-	$message = abh_fb_format_physical_comment( $movie_id );
+	$message = abh_fb_format_first_comment( $movie_id );
 	if ( $message === '' ) {
 		return array(
 			'id'      => '',
 			'skipped' => true,
-			'reason'  => 'no_notes',
+			'reason'  => 'no_url',
 		);
 	}
 	$body = abh_fb_graph_post(
@@ -916,7 +983,7 @@ add_action(
 			echo '<div class="notice notice-warning"><p>' . esc_html( (string) $note['warning'] ) . '</p></div>';
 		}
 		if ( ! empty( $note['comment_id'] ) ) {
-			echo '<div class="notice notice-success"><p>Posted viewing options as the Page’s first comment.</p></div>';
+			echo '<div class="notice notice-success"><p>Posted the first comment on the Facebook post.</p></div>';
 		}
 		if ( ! empty( $note['comment_warning'] ) ) {
 			echo '<div class="notice notice-warning"><p>Facebook comment: ' . esc_html( (string) $note['comment_warning'] ) . '</p></div>';

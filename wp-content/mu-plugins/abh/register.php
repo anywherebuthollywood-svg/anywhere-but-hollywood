@@ -83,9 +83,13 @@ add_action(
 			return;
 		}
 
-		wp_set_current_user( $user_id );
-		wp_set_auth_cookie( $user_id, true );
-		wp_safe_redirect( abh_register_redirect() );
+		if ( function_exists( 'abh_email_verify_start' ) ) {
+			abh_email_verify_start( $user_id, abh_register_redirect() );
+		}
+		$sent = function_exists( 'abh_email_verify_register_url' )
+			? abh_email_verify_register_url( array( 'abh_verify' => 'sent' ) )
+			: add_query_arg( 'abh_verify', 'sent', get_permalink( 2112 ) );
+		wp_safe_redirect( $sent );
 		exit;
 	},
 	20
@@ -107,11 +111,31 @@ add_shortcode(
 		$signin    = wp_login_url( abh_register_redirect() );
 		$google   = function_exists( 'abh_google_button' ) ? abh_google_button( abh_register_redirect() ) : '';
 		$redirect = abh_register_redirect();
+		$status   = isset( $_GET['abh_verify'] ) ? sanitize_key( wp_unslash( $_GET['abh_verify'] ) ) : '';
 
 		ob_start();
 		echo '<div class="abh-register">';
+		if ( $status === 'sent' || $status === 'resent' ) {
+			echo '<p class="abh-login-title">Check your email</p>';
+			echo '<p class="abh-login-copy">Confirm the address to finish creating your account. That also opts you in to mail from this site — library notices, comment replies, and any lists you join later.</p>';
+			if ( $status === 'resent' ) {
+				echo '<p class="abh-login-copy">If that address has an unconfirmed account, we sent a new link.</p>';
+			}
+			echo '<form class="abh-register-form" method="post" action="' . esc_url( get_permalink() ) . '">';
+			echo '<p><label for="abh-verify-email">Email</label><input id="abh-verify-email" name="abh_verify_email" type="email" autocomplete="email" required /></p>';
+			wp_nonce_field( 'abh_verify_resend', 'abh_verify_resend_nonce' );
+			echo '<input type="hidden" name="abh_verify_resend" value="1" />';
+			if ( $redirect !== home_url( '/' ) ) {
+				echo '<input type="hidden" name="redirect_to" value="' . esc_attr( $redirect ) . '" />';
+			}
+			echo '<p class="abh-register-submit"><button type="submit" class="frm_submit button">Send a new link</button></p>';
+			echo '</form>';
+			echo '<p class="abh-login-links"><a href="' . esc_url( $signin ) . '">Already confirmed? Sign in</a></p>';
+			echo '</div>';
+			return ob_get_clean();
+		}
 		echo '<p class="abh-login-title">Join free</p>';
-		echo '<p class="abh-login-copy">Create a personal library with notes, ratings, and viewing dates</p>';
+		echo '<p class="abh-login-copy">Create a personal library with notes, ratings, and viewing dates. We’ll email a confirmation link.</p>';
 		if ( $google !== '' ) {
 			echo '<div class="abh-login-social">' . $google . '</div>';
 			echo '<p class="abh-login-divider">or</p>';
