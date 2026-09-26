@@ -68,4 +68,30 @@ function abh_run_listing_cache_purge() {
 		// Don't flush Object Cache Pro — meta invalidation already happened.
 		Breeze_PurgeCache::breeze_cache_flush( true, false, true );
 	}
+
+	abh_purge_kinsta_edge_cache();
+}
+
+/**
+ * Kinsta nginx handles these paths even without kinsta-mu-plugins.
+ * $kinsta_cache is often missing in cron/CLI, so go-live never cleared guests.
+ */
+function abh_purge_kinsta_edge_cache() {
+	$host = wp_parse_url( home_url( '/' ), PHP_URL_HOST );
+	if ( ! is_string( $host ) || $host === '' ) {
+		return;
+	}
+	foreach ( array( '/kinsta-clear-cache-all', '/kinsta-clear-cache-cdn' ) as $path ) {
+		wp_remote_get(
+			'http://127.0.0.1' . $path,
+			array(
+				'timeout'     => 8,
+				'redirection' => 0,
+				'sslverify'   => false,
+				'headers'     => array(
+					'Host' => $host,
+				),
+			)
+		);
+	}
 }
