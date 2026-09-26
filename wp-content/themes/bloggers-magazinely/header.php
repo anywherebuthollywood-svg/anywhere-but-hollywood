@@ -56,8 +56,8 @@
 									$abh_invite_title   = 'Your personal library';
 									$abh_invite_copy    = 'Notes, ratings, and viewing dates';
 									$abh_invite_action  = 'Open';
-									$abh_mobile_url     = wp_logout_url( home_url( '/' ) );
-									$abh_mobile_action  = 'Sign Out';
+									$abh_mobile_url     = $abh_library;
+									$abh_mobile_action  = 'Your personal library';
 								} else {
 									$abh_register       = get_permalink( 2112 );
 									$abh_invite_url     = $abh_register ? add_query_arg( 'redirect_to', rawurlencode( $abh_library ), $abh_register ) : wp_registration_url();
@@ -68,7 +68,7 @@
 									$abh_mobile_action  = 'Sign In';
 								}
 								?>
-								<div class="header-library-invite">
+								<div class="header-library-invite<?php echo is_user_logged_in() ? ' is-logged-in' : ''; ?>">
 									<a class="header-library-invite-copy" href="<?php echo esc_url( $abh_invite_url ); ?>">
 										<strong><?php echo esc_html( $abh_invite_title ); ?></strong>
 										<span><?php echo esc_html( $abh_invite_copy ); ?></span>
