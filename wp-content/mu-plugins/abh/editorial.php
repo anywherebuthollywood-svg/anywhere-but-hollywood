@@ -732,7 +732,7 @@ add_action(
 				}
 				echo '</p>';
 				if ( function_exists( 'abh_edition_admin_editor_html' ) ) {
-					echo '<style>.abh-edition-row{display:grid;grid-template-columns:8rem 1fr 8.5rem 1fr 5rem 7rem auto;gap:.5rem;align-items:end;margin:0 0 .65rem;padding:.75rem;background:#f6f7f7;border:1px solid #dcdcde;border-radius:6px}.abh-edition-field{margin:0}.abh-edition-field label{display:block;margin:0 0 .25rem;font-weight:600;font-size:12px}.abh-edition-field select,.abh-edition-field input{width:100%;max-width:100%;box-sizing:border-box}.abh-edition-remove-wrap{margin:0 0 6px}@media (max-width:1100px){.abh-edition-row{grid-template-columns:1fr 1fr}}</style>';
+					echo '<style>.abh-edition-row{display:grid;grid-template-columns:8.5rem minmax(10rem,1fr) 9rem minmax(16rem,1.4fr);gap:.5rem;align-items:end;margin:0 0 .65rem;padding:.75rem;background:#f6f7f7;border:1px solid #dcdcde;border-radius:6px}.abh-edition-field{margin:0}.abh-edition-field label{display:block;margin:0 0 .25rem;font-weight:600;font-size:12px}.abh-edition-field select,.abh-edition-field input{width:100%;max-width:100%;box-sizing:border-box;min-width:0}.abh-edition-remove-wrap{margin:0 0 6px}@media (max-width:782px){.abh-edition-row{grid-template-columns:1fr 1fr}}</style>';
 					echo abh_edition_admin_editor_html( $edition_rows );
 					echo function_exists( 'abh_edition_admin_script' ) ? abh_edition_admin_script() : '';
 				}

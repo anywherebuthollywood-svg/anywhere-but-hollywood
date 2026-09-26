@@ -694,18 +694,18 @@ add_action(
 .abh-compose-wrap .abh-film-facts textarea { width: 100%; max-width: 100%; box-sizing: border-box; }
 @media (max-width: 782px) { .abh-compose-wrap .abh-film-facts { grid-template-columns: 1fr; } }
 .abh-compose-wrap .abh-edition-row {
-  display: grid; grid-template-columns: 8rem 1fr 8.5rem 1fr 5rem 7rem auto;
+  display: grid; grid-template-columns: 8.5rem minmax(10rem, 1fr) 9rem minmax(16rem, 1.4fr);
   gap: .5rem; align-items: end; margin: 0 0 .65rem; padding: .75rem;
   background: #f6f7f7; border: 1px solid #dcdcde; border-radius: 6px;
 }
 .abh-compose-wrap .abh-edition-field { margin: 0; }
 .abh-compose-wrap .abh-edition-field label { margin: 0 0 .25rem; font-weight: 600; font-size: 12px; }
 .abh-compose-wrap .abh-edition-field select,
-.abh-compose-wrap .abh-edition-field input { width: 100%; max-width: 100%; box-sizing: border-box; }
+.abh-compose-wrap .abh-edition-field input { width: 100%; max-width: 100%; box-sizing: border-box; min-width: 0; }
 .abh-compose-wrap .abh-edition-remove-wrap { margin: 0 0 6px; }
 .abh-compose-wrap .abh-edition-remove { padding: 0; }
 .abh-compose-wrap .abh-edition-prior { grid-column: 1 / -1; }
-@media (max-width: 1100px) { .abh-compose-wrap .abh-edition-row { grid-template-columns: 1fr 1fr; } }
+@media (max-width: 782px) { .abh-compose-wrap .abh-edition-row { grid-template-columns: 1fr 1fr; } }
 </style>';
 	}
 );

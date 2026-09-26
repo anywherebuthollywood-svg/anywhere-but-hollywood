@@ -2651,7 +2651,7 @@ function abh_edition_admin_row_html( $row = array(), $index = 0 ) {
 	$html .= abh_edition_admin_options_html( function_exists( "abh_disc_regions" ) ? abh_disc_regions() : array(), $row["region"] );
 	$html .= "</select></p>";
 	$html .= '<p class="abh-edition-field abh-edition-label"><label>Label</label>';
-	$html .= '<input type="text" name="' . esc_attr( $base . "[label]" ) . '" value="' . esc_attr( $row["label"] ) . '" list="abh-edition-label-options" maxlength="' . (int) abh_disc_label_max() . '" placeholder="Label" autocomplete="off" /></p>';
+	$html .= '<input type="text" name="' . esc_attr( $base . "[label]" ) . '" value="' . esc_attr( $row["label"] ) . '" list="abh-edition-label-options" maxlength="' . (int) abh_disc_label_max() . '" placeholder="Label" autocomplete="off" title="' . esc_attr( $row["label"] ) . '" /></p>';
 	$html .= '<p class="abh-edition-field"><label>Year</label>';
 	$html .= '<input type="text" name="' . esc_attr( $base . "[year]" ) . '" value="' . esc_attr( $row["year"] ) . '" inputmode="numeric" maxlength="4" placeholder="Year" /></p>';
 	$html .= '<p class="abh-edition-field"><label>UPC</label>';
