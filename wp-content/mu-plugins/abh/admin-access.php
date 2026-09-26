@@ -57,11 +57,7 @@ add_filter(
 		if ( abh_user_can_use_wp_admin( $user ) ) {
 			return $redirect_to;
 		}
-		$target = $requested !== '' ? $requested : (string) $redirect_to;
-		if ( $target !== '' && strpos( $target, 'wp-admin' ) === false && strpos( $target, 'wp-login.php' ) === false && ! preg_match( '#/login(/|$|\?)#', $target ) ) {
-			return $redirect_to;
-		}
-		return abh_member_home_url();
+		return function_exists( 'abh_signup_landing_url' ) ? abh_signup_landing_url() : home_url( '/' );
 	},
 	99,
 	3

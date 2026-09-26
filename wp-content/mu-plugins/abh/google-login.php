@@ -33,10 +33,7 @@ function abh_google_callback_uri() {
 }
 
 function abh_google_default_redirect() {
-	if ( function_exists( 'abh_nav_library_url' ) ) {
-		return abh_nav_library_url();
-	}
-	return home_url( '/' );
+	return function_exists( 'abh_signup_landing_url' ) ? abh_signup_landing_url() : home_url( '/' );
 }
 
 function abh_google_start_url( $redirect ) {
@@ -258,12 +255,12 @@ function abh_google_callback() {
 	if ( is_wp_error( $user_id ) ) {
 		abh_google_fail( $user_id->get_error_code() === 'closed' ? 'closed' : 'failed' );
 	}
-	if ( $created ) {
-		$redirect = function_exists( 'abh_signup_landing_url' ) ? abh_signup_landing_url() : home_url( '/' );
-	}
 	$user = get_user_by( 'id', (int) $user_id );
 	if ( ! $user ) {
 		abh_google_fail( 'failed' );
+	}
+	if ( $created || ! function_exists( 'abh_user_can_use_wp_admin' ) || ! abh_user_can_use_wp_admin( $user ) ) {
+		$redirect = function_exists( 'abh_signup_landing_url' ) ? abh_signup_landing_url() : home_url( '/' );
 	}
 	if ( function_exists( 'abh_email_verify_mark' ) ) {
 		abh_email_verify_mark( $user->ID );
