@@ -1062,6 +1062,26 @@ function abh_movie_admin_disc_count( $movie_id ) {
 }
 
 /**
+ * Pending and Not on site are draggable only in morning order.
+ *
+ * That is the default list and Writeup ascending. Other columns, or
+ * Writeup descending, are display-only.
+ *
+ * @return bool
+ */
+function abh_movie_list_is_queue_sort() {
+	$by = isset( $_GET['orderby'] ) ? sanitize_key( wp_unslash( $_GET['orderby'] ) ) : '';
+	if ( $by === '' ) {
+		return true;
+	}
+	if ( $by !== 'abh_writeup' ) {
+		return false;
+	}
+	$order = isset( $_GET['order'] ) ? strtolower( (string) wp_unslash( $_GET['order'] ) ) : '';
+	return $order !== 'desc';
+}
+
+/**
  * Which Movies list is in morning order and can be dragged.
  *
  * Quick Edit posts this back so the redrawn row keeps its handle.
@@ -1076,7 +1096,7 @@ function abh_movie_list_schedule_kind() {
 	if ( ! is_admin() ) {
 		return '';
 	}
-	if ( isset( $_GET['orderby'] ) && sanitize_key( wp_unslash( $_GET['orderby'] ) ) !== '' ) {
+	if ( ! abh_movie_list_is_queue_sort() ) {
 		return '';
 	}
 	if ( isset( $_GET['s'] ) && trim( (string) wp_unslash( $_GET['s'] ) ) !== '' ) {
