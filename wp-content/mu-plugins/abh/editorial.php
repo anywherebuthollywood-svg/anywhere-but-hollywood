@@ -780,8 +780,8 @@ add_action(
           if (status) status.textContent = "No disc editions found. Existing fields were left as they are.";
           return;
         }
-        if (editor) editor.merge(editions);
-        if (status) status.textContent = "Found " + editions.length + " disc edition" + (editions.length === 1 ? "" : "s") + ". Existing editions were kept. Update the movie to store any new ones.";
+        var stats = editor ? editor.merge(editions) : null;
+        if (status) status.textContent = editor && editor.describe ? editor.describe(stats) + " Update the movie to store any new or restored ones." : ("Found " + editions.length + " disc edition" + (editions.length === 1 ? "" : "s") + ". Existing editions were kept. Update the movie to store any new ones.");
       })
       .catch(function(){
         if (status) status.textContent = "The disc search failed. Try again.";

@@ -612,20 +612,26 @@ function abh_upcitemdb_append_editions( $have, $facts, $prompt = "" ) {
 		return $have ? $have : $more;
 	}
 	foreach ( $more as $row ) {
-		$dup = false;
-		foreach ( $have as $exist ) {
+		$dup_i = null;
+		foreach ( $have as $i => $exist ) {
 			if ( function_exists( "abh_edition_likely_duplicate" ) && abh_edition_likely_duplicate( $exist, $row ) ) {
-				$dup = true;
+				$dup_i = $i;
 				break;
 			}
 			if ( ! empty( $exist["upc"] ) && ! empty( $row["upc"] ) && (string) $exist["upc"] === (string) $row["upc"] ) {
-				$dup = true;
+				$dup_i = $i;
 				break;
 			}
 		}
-		if ( ! $dup ) {
-			$have[] = $row;
+		if ( $dup_i !== null ) {
+			if ( function_exists( "abh_edition_fields_equal" ) && ! abh_edition_fields_equal( $have[ $dup_i ], $row ) ) {
+				$have[ $dup_i ]["catalog_alt"] = function_exists( "abh_disc_sanitize_fields" )
+					? abh_disc_sanitize_fields( $row )
+					: $row;
+			}
+			continue;
 		}
+		$have[] = $row;
 	}
 	return $have;
 }

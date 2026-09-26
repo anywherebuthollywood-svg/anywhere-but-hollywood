@@ -1381,6 +1381,10 @@ function abh_ajax_claude_physical() {
 		wp_send_json_error( array( 'message' => $editions->get_error_message() ), $status );
 	}
 	$notes = function_exists( 'abh_physical_notes_from_editions' ) ? abh_physical_notes_from_editions( $editions ) : '';
+	$movie_id = isset( $_POST['movie_id'] ) ? (int) $_POST['movie_id'] : 0;
+	if ( function_exists( 'abh_edition_annotate_search' ) ) {
+		$editions = abh_edition_annotate_search( $movie_id, $editions );
+	}
 	wp_send_json_success(
 		array(
 			'editions' => $editions,

@@ -949,6 +949,125 @@ function abh_edition_merge_rejected( $from_id, $into_id ) {
 	);
 }
 
+/**
+ * Short staff-facing line for a catalog or saved edition.
+ *
+ * @param array $fields
+ * @return string
+ */
+function abh_edition_summary_line( $fields ) {
+	$fields = function_exists( 'abh_disc_sanitize_fields' ) ? abh_disc_sanitize_fields( $fields ) : (array) $fields;
+	$bits   = array();
+	$format = isset( $fields['format'] ) ? (string) $fields['format'] : '';
+	if ( $format !== '' && function_exists( 'abh_disc_format_label' ) ) {
+		$label = abh_disc_format_label( $format );
+		$bits[] = $label !== '' ? $label : $format;
+	} elseif ( $format !== '' ) {
+		$bits[] = $format;
+	}
+	if ( ! empty( $fields['label'] ) ) {
+		$bits[] = (string) $fields['label'];
+	}
+	if ( ! empty( $fields['year'] ) ) {
+		$bits[] = (string) $fields['year'];
+	}
+	if ( ! empty( $fields['upc'] ) ) {
+		$bits[] = 'UPC ' . (string) $fields['upc'];
+	}
+	return implode( ' · ', $bits );
+}
+
+/**
+ * Published edition that matches a search row, if any.
+ *
+ * @param int   $movie_id
+ * @param array $fields
+ * @return array{id:int,fields:array}|null
+ */
+function abh_edition_published_match( $movie_id, $fields ) {
+	$movie_id = (int) $movie_id;
+	$fields   = abh_disc_sanitize_fields( $fields );
+	if ( $movie_id < 1 || $fields['format'] === '' ) {
+		return null;
+	}
+	foreach ( abh_edition_list( $movie_id ) as $post ) {
+		$have = abh_edition_fields_from_post( $post->ID );
+		if ( abh_edition_matches( $have, $fields ) ) {
+			return array(
+				'id'     => (int) $post->ID,
+				'fields' => $have,
+			);
+		}
+	}
+	return null;
+}
+
+/**
+ * @param int $disc_id
+ * @return bool
+ */
+function abh_edition_is_staff_edited( $disc_id ) {
+	return (int) get_post_meta( (int) $disc_id, 'abh_disc_edited_by', true ) > 0;
+}
+
+/**
+ * How a search hit relates to staff history on this movie.
+ *
+ * @param int   $movie_id
+ * @param array $fields
+ * @return string new|current|edited|catalog|removed
+ */
+function abh_edition_search_prior( $movie_id, $fields ) {
+	$movie_id = (int) $movie_id;
+	$fields   = abh_disc_sanitize_fields( $fields );
+	$have     = $movie_id > 0 ? abh_edition_published_match( $movie_id, $fields ) : null;
+	if ( $have ) {
+		if ( abh_edition_fields_equal( $have['fields'], $fields ) ) {
+			return 'current';
+		}
+		if ( abh_edition_is_staff_edited( $have['id'] ) ) {
+			return 'edited';
+		}
+		return 'catalog';
+	}
+	if ( $movie_id > 0 && ( abh_edition_is_rejected( $movie_id, $fields ) || abh_edition_trashed_match( $movie_id, $fields ) ) ) {
+		return 'removed';
+	}
+	return 'new';
+}
+
+/**
+ * @param int   $movie_id
+ * @param array $editions
+ * @return array
+ */
+function abh_edition_annotate_search( $movie_id, $editions ) {
+	$out = array();
+	foreach ( (array) $editions as $row ) {
+		if ( ! is_array( $row ) ) {
+			continue;
+		}
+		$alt             = isset( $row['catalog_alt'] ) && is_array( $row['catalog_alt'] )
+			? abh_disc_sanitize_fields( $row['catalog_alt'] )
+			: array();
+		$fields          = abh_disc_sanitize_fields( $row );
+		$fields['prior'] = abh_edition_search_prior( $movie_id, $fields );
+		$have            = abh_edition_published_match( $movie_id, $fields );
+		if ( $have ) {
+			$fields['saved']    = $have['fields'];
+			$fields['saved_id'] = $have['id'];
+		}
+		if ( $alt && ! abh_edition_fields_equal( $fields, $alt ) ) {
+			$fields['catalog_alt'] = $alt;
+			if ( in_array( $fields['prior'], array( 'new', 'current' ), true ) ) {
+				$fields['prior'] = 'catalog';
+			}
+		}
+		$out[] = $fields;
+	}
+	return $out;
+}
+
 function abh_edition_restore_trashed( $disc_id, $fields ) {
 	$disc_id = (int) $disc_id;
 	$fields  = abh_disc_sanitize_fields( $fields );
@@ -2466,6 +2585,7 @@ function abh_save_movie_editions( $movie_id, $rows, $remove_ids = array() ) {
 		}
 		$disc = get_post( $id );
 		if ( $disc && $disc->post_type === "abh_disc" && (int) $disc->post_parent === $movie_id ) {
+			abh_edition_reject( $movie_id, abh_edition_fields_from_post( $id ) );
 			wp_trash_post( $id );
 		}
 	}
@@ -2555,11 +2675,13 @@ function abh_edition_admin_editor_html( $rows = array() ) {
 		$rows[] = array();
 	}
 	$html  = '<div class="abh-edition-editor" id="abh_edition_editor">';
+	$html .= '<style>.abh-edition-prior{grid-column:1/-1;margin:.45rem 0 0;color:#646970;font-size:12px;line-height:1.45}.abh-edition-prior-head{margin:0 0 .35rem}.abh-edition-diffs{margin:0;padding:0;list-style:none}.abh-edition-diffs li{display:flex;align-items:baseline;justify-content:space-between;gap:.75rem;flex-wrap:wrap;margin:0 0 .3rem}.abh-edition-diffs .abh-edition-diff-text{flex:1 1 16rem}.abh-edition-restore-field,.abh-edition-restore-all{padding:0;border:0;background:none;color:#2271b1;cursor:pointer;font-size:12px;text-decoration:underline}.abh-edition-restore-field:hover,.abh-edition-restore-all:hover{color:#135e96}.abh-edition-row.is-edited{box-shadow:inset 3px 0 0 #d48b1f}.abh-edition-row.is-catalog{box-shadow:inset 3px 0 0 #2A4657}#abh_edition_prior{margin:.75rem 0;padding:.75rem 1rem;background:#fff8e8;border:1px solid #e6d3a3;border-radius:6px}#abh_edition_prior[hidden]{display:none!important}#abh_edition_prior_list{margin:.4rem 0 0;padding:0;list-style:none}#abh_edition_prior_list li{display:flex;align-items:center;justify-content:space-between;gap:.75rem;margin:0 0 .45rem;flex-wrap:wrap}#abh_edition_prior_list .abh-edition-prior-text{flex:1 1 16rem}</style>';
 	$html .= '<div id="abh_edition_rows">';
 	foreach ( $rows as $i => $row ) {
 		$html .= abh_edition_admin_row_html( $row, $i );
 	}
 	$html .= "</div>";
+	$html .= '<div id="abh_edition_prior" hidden><p class="description" style="margin:0 0 .35rem">Search found editions you previously removed. Restore one to put it back in the list before you save.</p><ul id="abh_edition_prior_list"></ul></div>';
 	$html .= '<div id="abh_edition_removed"></div>';
 	$html .= '<p><button type="button" class="button" id="abh_edition_add">Add edition</button></p>';
 	$html .= '<datalist id="abh-edition-label-options">';
@@ -2587,8 +2709,11 @@ function abh_edition_admin_script() {
   var tpl = document.getElementById("abh_edition_row_tpl");
   var addBtn = document.getElementById("abh_edition_add");
   var removedBox = document.getElementById("abh_edition_removed");
+  var priorBox = document.getElementById("abh_edition_prior");
+  var priorList = document.getElementById("abh_edition_prior_list");
   if (!list || !tpl) return;
   var next = list.querySelectorAll(".abh-edition-row").length + 1;
+  var removedSnaps = [];
   function field(row, name) {
     return row ? row.querySelector('[name$="[' + name + ']"]') : null;
   }
@@ -2638,42 +2763,242 @@ function abh_edition_admin_script() {
   function norm(s) {
     return String(s || "").toLowerCase().replace(/[^a-z0-9]+/g, "");
   }
-  function rowsMatch(row, data) {
-    var upc = get(row, "upc").replace(/\D/g, "");
-    var dataUpc = String(data && data.upc ? data.upc : "").replace(/\D/g, "");
-    if (upc && dataUpc && upc === dataUpc) return true;
-    if (get(row, "format") !== String(data && data.format ? data.format : "")) return false;
-    var a = norm(get(row, "label"));
-    var b = norm(data && data.label ? data.label : "");
-    if (a && b && a !== b) return false;
-    var y1 = get(row, "year");
-    var y2 = String(data && data.year ? data.year : "");
+  function rowData(row) {
+    return {
+      id: get(row, "id"),
+      format: get(row, "format"),
+      country: get(row, "country"),
+      region: get(row, "region"),
+      label: get(row, "label"),
+      year: get(row, "year"),
+      upc: get(row, "upc"),
+      discs: get(row, "discs")
+    };
+  }
+  function dataMatch(a, b) {
+    var upcA = String(a && a.upc ? a.upc : "").replace(/\D/g, "");
+    var upcB = String(b && b.upc ? b.upc : "").replace(/\D/g, "");
+    if (upcA && upcB && upcA === upcB) return true;
+    if (String(a && a.format ? a.format : "") !== String(b && b.format ? b.format : "")) return false;
+    var la = norm(a && a.label);
+    var lb = norm(b && b.label);
+    if (la && lb && la !== lb) return false;
+    var y1 = String(a && a.year ? a.year : "");
+    var y2 = String(b && b.year ? b.year : "");
     if (y1 && y2 && y1 !== y2) return false;
-    return !!(a || b || upc || dataUpc);
+    return !!(la || lb || upcA || upcB);
+  }
+  function rowsMatch(row, data) {
+    return dataMatch(rowData(row), data);
+  }
+  function fieldLabels() {
+    return { format: "Format", country: "Country", region: "Region", label: "Label", year: "Year", upc: "UPC", discs: "Discs" };
+  }
+  function optionLabel(row, name, value) {
+    value = String(value || "").trim();
+    if (!value) return "(blank)";
+    var el = field(row, name);
+    if (el && el.options) {
+      for (var i = 0; i < el.options.length; i++) {
+        if (el.options[i].value === value) return el.options[i].textContent;
+      }
+    }
+    return value;
+  }
+  function fieldDiffs(row, data) {
+    var diffs = [];
+    Object.keys(fieldLabels()).forEach(function (name) {
+      var have = get(row, name);
+      var want = String(data && data[name] ? data[name] : "").trim();
+      if (have === want) return;
+      diffs.push({ name: name, label: fieldLabels()[name], have: have, want: want });
+    });
+    return diffs;
+  }
+  function rowDiffers(row, data) {
+    return fieldDiffs(row, data).length > 0;
+  }
+  function summary(data) {
+    var bits = [];
+    if (data && data.format) bits.push(data.format);
+    if (data && data.label) bits.push(data.label);
+    if (data && data.year) bits.push(data.year);
+    if (data && data.upc) bits.push("UPC " + data.upc);
+    return bits.join(" · ") || "Edition";
+  }
+  function markDiffs(row, data, kind) {
+    if (!row) return;
+    kind = kind === "edited" ? "edited" : "catalog";
+    var diffs = fieldDiffs(row, data);
+    var note = row.querySelector(".abh-edition-prior");
+    if (!diffs.length) {
+      row.classList.remove("is-edited", "is-catalog");
+      if (note) note.remove();
+      return;
+    }
+    row.classList.toggle("is-edited", kind === "edited");
+    row.classList.toggle("is-catalog", kind === "catalog");
+    if (!note) {
+      note = document.createElement("div");
+      note.className = "abh-edition-prior";
+      row.appendChild(note);
+    }
+    note.innerHTML = "";
+    var head = document.createElement("p");
+    head.className = "abh-edition-prior-head";
+    head.appendChild(document.createTextNode(
+      kind === "edited"
+        ? "You edited this listing. Search found different catalog values. "
+        : "Catalog sources disagree on this listing. Current fields were kept. "
+    ));
+    var all = document.createElement("button");
+    all.type = "button";
+    all.className = "abh-edition-restore-all";
+    all.textContent = "Restore all";
+    all.addEventListener("click", function () {
+      diffs.forEach(function (diff) { setVal(row, diff.name, diff.want); });
+      markDiffs(row, data, kind);
+    });
+    head.appendChild(all);
+    note.appendChild(head);
+    var ul = document.createElement("ul");
+    ul.className = "abh-edition-diffs";
+    var left = kind === "edited" ? "yours" : "current";
+    var right = kind === "edited" ? "catalog" : "other catalog";
+    diffs.forEach(function (diff) {
+      var li = document.createElement("li");
+      var text = document.createElement("span");
+      text.className = "abh-edition-diff-text";
+      text.textContent = diff.label + ": " + left + " “" + optionLabel(row, diff.name, diff.have) + "” · " + right + " “" + optionLabel(row, diff.name, diff.want) + "”";
+      var btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "abh-edition-restore-field";
+      btn.textContent = "Restore field";
+      btn.addEventListener("click", function () {
+        setVal(row, diff.name, diff.want);
+        markDiffs(row, data, kind);
+      });
+      li.appendChild(text);
+      li.appendChild(btn);
+      ul.appendChild(li);
+    });
+    note.appendChild(ul);
+  }
+  function otherFields(data) {
+    return data && data.catalog_alt ? data.catalog_alt : data;
+  }
+  function clearPrior() {
+    if (priorList) priorList.innerHTML = "";
+    if (priorBox) priorBox.hidden = true;
+  }
+  function forgetRemoved(data) {
+    var match = null;
+    removedSnaps.forEach(function (snap) {
+      if (!match && dataMatch(snap, data)) match = snap;
+    });
+    removedSnaps = removedSnaps.filter(function (snap) { return !dataMatch(snap, data); });
+    if (!removedBox) return;
+    var id = String((match && match.id) || (data && data.id) || "");
+    if (!id) return;
+    removedBox.querySelectorAll('input[name="abh_editions_removed[]"]').forEach(function (input) {
+      if (input.value === id) input.remove();
+    });
+  }
+  function sessionRemoved(data) {
+    return removedSnaps.some(function (snap) { return dataMatch(snap, data); });
+  }
+  function addPrior(data) {
+    if (!priorBox || !priorList) return;
+    priorBox.hidden = false;
+    var li = document.createElement("li");
+    var text = document.createElement("span");
+    text.className = "abh-edition-prior-text";
+    text.textContent = "Previously removed: " + summary(data);
+    var btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "button";
+    btn.textContent = "Restore";
+    btn.addEventListener("click", function () {
+      forgetRemoved(data);
+      var row = addRow(data);
+      if (row) {
+        var note = document.createElement("p");
+        note.className = "abh-edition-prior";
+        note.textContent = "Restored from a previous removal. Save to keep it.";
+        row.appendChild(note);
+      }
+      li.remove();
+      if (!priorList.children.length) priorBox.hidden = true;
+    });
+    li.appendChild(text);
+    li.appendChild(btn);
+    priorList.appendChild(li);
   }
   function mergeRows(editions) {
     var incoming = Array.isArray(editions) ? editions : [];
+    var stats = { total: incoming.length, added: 0, edited: 0, catalog: 0, removed: 0, kept: 0 };
+    clearPrior();
     list.querySelectorAll(".abh-edition-row").forEach(function (row) {
       if (rowEmpty(row)) row.remove();
     });
     incoming.forEach(function (data) {
       if (!data) return;
+      var prior = data.prior || "new";
+      if (sessionRemoved(data)) prior = "removed";
       var matched = null;
       list.querySelectorAll(".abh-edition-row").forEach(function (row) {
         if (!matched && rowsMatch(row, data)) matched = row;
       });
-      if (matched) {
-        ["country", "region", "label", "year", "upc", "discs"].forEach(function (name) {
-          if (!get(matched, name) && data[name]) setVal(matched, name, data[name]);
-        });
+      if (prior === "removed" && !matched) {
+        addPrior(data);
+        stats.removed += 1;
         return;
       }
-      addRow(data);
+      if (matched) {
+        var other = otherFields(data);
+        if (prior === "edited" && rowDiffers(matched, data)) {
+          markDiffs(matched, data, "edited");
+          stats.edited += 1;
+        } else if ((prior === "catalog" || rowDiffers(matched, other)) && rowDiffers(matched, other)) {
+          markDiffs(matched, other, "catalog");
+          stats.catalog += 1;
+        } else {
+          ["country", "region", "label", "year", "upc", "discs"].forEach(function (name) {
+            if (!get(matched, name) && data[name]) setVal(matched, name, data[name]);
+          });
+          stats.kept += 1;
+        }
+        return;
+      }
+      if (prior === "edited" && data.saved) {
+        var editedRow = addRow(data.saved);
+        if (editedRow && data.saved_id) setVal(editedRow, "id", String(data.saved_id));
+        markDiffs(editedRow, data, "edited");
+        stats.edited += 1;
+        return;
+      }
+      if (prior === "catalog" && data.saved) {
+        var catalogRow = addRow(data.saved);
+        if (catalogRow && data.saved_id) setVal(catalogRow, "id", String(data.saved_id));
+        markDiffs(catalogRow, otherFields(data), "catalog");
+        stats.catalog += 1;
+        return;
+      }
+      var row = addRow(data);
+      if (prior === "catalog" && data.catalog_alt && rowDiffers(row, data.catalog_alt)) {
+        markDiffs(row, data.catalog_alt, "catalog");
+        stats.catalog += 1;
+      } else {
+        stats.added += 1;
+      }
     });
     if (!list.querySelector(".abh-edition-row")) addRow({});
+    return stats;
   }
   function rememberRemoved(row) {
-    var id = parseInt(get(row, "id"), 10) || 0;
+    var snap = rowData(row);
+    removedSnaps.push(snap);
+    var id = parseInt(snap.id, 10) || 0;
     if (!id || !removedBox) return;
     var input = document.createElement("input");
     input.type = "hidden";
@@ -2701,7 +3026,20 @@ function abh_edition_admin_script() {
   window.abhEditionEditor = {
     replace: mergeRows,
     merge: mergeRows,
-    hasValues: hasValues
+    hasValues: hasValues,
+    describe: function (stats) {
+      stats = stats || {};
+      var n = stats.total || 0;
+      var parts = ["Found " + n + " disc edition" + (n === 1 ? "" : "s")];
+      if (stats.added) parts.push(stats.added + " new");
+      if (stats.catalog) parts.push(stats.catalog + " have catalog disagreements");
+      if (stats.edited) parts.push(stats.edited + " match edited listings");
+      if (stats.removed) parts.push(stats.removed + " previously removed — restore below if you want them back");
+      if (parts.length === 1) {
+        return parts[0] + ". Existing editions were kept.";
+      }
+      return parts[0] + ". " + parts.slice(1).join(". ") + ".";
+    }
   };
 })();
 </script>

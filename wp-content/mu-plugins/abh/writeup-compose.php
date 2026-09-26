@@ -704,6 +704,7 @@ add_action(
 .abh-compose-wrap .abh-edition-field input { width: 100%; max-width: 100%; box-sizing: border-box; }
 .abh-compose-wrap .abh-edition-remove-wrap { margin: 0 0 6px; }
 .abh-compose-wrap .abh-edition-remove { padding: 0; }
+.abh-compose-wrap .abh-edition-prior { grid-column: 1 / -1; }
 @media (max-width: 1100px) { .abh-compose-wrap .abh-edition-row { grid-template-columns: 1fr 1fr; } }
 </style>';
 	}
@@ -2618,8 +2619,8 @@ function abh_compose_writeup_page() {
 							setPhysicalStatus("No disc editions found. Existing fields were left as they are.");
 							return;
 						}
-						if (editor) editor.merge(editions);
-						setPhysicalStatus("Found " + editions.length + " disc edition" + (editions.length === 1 ? "" : "s") + ". Existing editions were kept. Save to store any new ones.");
+						var stats = editor ? editor.merge(editions) : null;
+						setPhysicalStatus(editor && editor.describe ? editor.describe(stats) + " Save to store any new or restored ones." : ("Found " + editions.length + " disc edition" + (editions.length === 1 ? "" : "s") + ". Existing editions were kept. Save to store any new ones."));
 					})
 					.catch(function () {
 						setPhysicalStatus("The disc search failed. Try again.");
