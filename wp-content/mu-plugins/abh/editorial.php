@@ -2423,7 +2423,9 @@ add_filter(
 			$clauses['join'] .= " LEFT JOIN ( SELECT post_id, MAX(meta_value) AS v FROM {$m} WHERE meta_key = 'abh_writeup_pending_at' GROUP BY post_id ) abh_pend ON abh_pend.post_id = {$p}.ID";
 			$cutoff = esc_sql( wp_date( 'Y-m-d\TH:i' ) );
 			$now    = time();
-			$clauses['orderby'] = "CASE WHEN TRIM(IFNULL(abh_ed.v,'')) = '' THEN 0 WHEN abh_draft.v = '1' AND abh_pend.v > '{$cutoff}' THEN 2 WHEN abh_draft.v = '1' THEN 1 WHEN abh_hold.v+0 > {$now} THEN 3 ELSE 4 END {$order}, {$p}.post_title ASC";
+			$status = "CASE WHEN TRIM(IFNULL(abh_ed.v,'')) = '' THEN 0 WHEN abh_draft.v = '1' AND abh_pend.v > '{$cutoff}' THEN 2 WHEN abh_draft.v = '1' THEN 1 WHEN abh_hold.v+0 > {$now} THEN 3 ELSE 4 END";
+			$when   = "CASE WHEN abh_draft.v = '1' AND IFNULL(abh_pend.v,'') > '{$cutoff}' THEN abh_pend.v WHEN abh_hold.v+0 > {$now} THEN FROM_UNIXTIME(abh_hold.v) ELSE {$p}.post_date END";
+			$clauses['orderby'] = "{$status} {$order}, {$when} {$order}, {$p}.post_title ASC";
 			return $clauses;
 		}
 		$clauses['join'] .= " LEFT JOIN ( SELECT post_id, MAX(meta_value) AS v FROM {$m} WHERE meta_key = 'abh_fb_post_id' GROUP BY post_id ) abh_fb ON abh_fb.post_id = {$p}.ID";
@@ -2607,7 +2609,9 @@ add_action(
 					),
 				)
 			);
-			$query->set( 'orderby', array( 'abh_pending_clause' => 'ASC' ) );
+			if ( $sort === '' ) {
+				$query->set( 'orderby', array( 'abh_pending_clause' => 'ASC' ) );
+			}
 			return;
 		}
 		if ( $filter === 'scheduled' ) {
