@@ -91,7 +91,7 @@ add_filter(
 );
 
 /**
- * Sign In / My Account for the top promo bar, not the category menu.
+ * Sign In / Sign Out for the top promo bar, not the category menu.
  */
 function abh_render_header_account() {
 	if ( is_page( 'register' ) || is_page( 2112 ) ) {
@@ -99,21 +99,7 @@ function abh_render_header_account() {
 	}
 	echo '<div class="abh-header-account">';
 	if ( is_user_logged_in() ) {
-		$me       = wp_get_current_user();
-		$username = trim( (string) $me->user_login );
-		if ( $username === "" ) {
-			$username = "Signed in";
-		}
-		$profile   = function_exists( "abh_profile_url" ) ? abh_profile_url( $me ) : "";
-		$social_on = function_exists( "abh_social_enabled" ) && abh_social_enabled();
-		echo '<button type="button" class="abh-header-account-toggle" aria-expanded="false" aria-haspopup="true">My Account</button>';
-		echo '<div class="abh-header-account-menu" hidden>';
-		echo '<span class="abh-account-user">' . esc_html( $username ) . "</span>";
-		if ( $social_on && $profile !== "" ) {
-			echo '<a href="' . esc_url( $profile ) . '">Profile</a>';
-		}
-		echo '<a href="' . esc_url( wp_logout_url( home_url( "/" ) ) ) . '">Sign Out</a>';
-		echo "</div>";
+		echo '<a class="abh-header-signin" href="' . esc_url( wp_logout_url( home_url( "/" ) ) ) . '">Sign Out</a>';
 	} else {
 		echo '<a class="abh-header-signin" href="' . esc_url( wp_login_url() ) . '">Sign In</a>';
 	}
@@ -341,20 +327,6 @@ jQuery(function ($) {
   });
   setTimeout(abhInitMobileNav, 50);
   setTimeout(abhInitMobileNav, 300);
-
-  $(document).on("click", ".abh-header-account-toggle", function (e) {
-    e.preventDefault();
-    var $btn = $(this);
-    var $menu = $btn.siblings(".abh-header-account-menu");
-    var open = $btn.attr("aria-expanded") === "true";
-    $btn.attr("aria-expanded", open ? "false" : "true");
-    $menu.prop("hidden", open);
-  });
-  $(document).on("click", function (e) {
-    if ($(e.target).closest(".abh-header-account").length) return;
-    $(".abh-header-account-toggle").attr("aria-expanded", "false");
-    $(".abh-header-account-menu").prop("hidden", true);
-  });
 });
 JS;
 		$handle = "magazinely-custom-js-jquery";
