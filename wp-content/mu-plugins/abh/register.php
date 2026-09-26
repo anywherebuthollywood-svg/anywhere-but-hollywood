@@ -41,6 +41,27 @@ function abh_entry_movie_url() {
 	return $memo;
 }
 
+function abh_set_entry_cookie( $val ) {
+	$name   = abh_entry_cookie_name();
+	$path   = defined( 'COOKIEPATH' ) && COOKIEPATH ? COOKIEPATH : '/';
+	$domain = defined( 'COOKIE_DOMAIN' ) ? COOKIE_DOMAIN : '';
+	if ( ! headers_sent() ) {
+		setcookie(
+			$name,
+			(string) $val,
+			array(
+				'expires'  => time() + WEEK_IN_SECONDS,
+				'path'     => $path,
+				'domain'   => $domain,
+				'secure'   => is_ssl(),
+				'httponly' => false,
+				'samesite' => 'Lax',
+			)
+		);
+	}
+	$_COOKIE[ $name ] = (string) $val;
+}
+
 function abh_clear_entry_cookie() {
 	$name   = abh_entry_cookie_name();
 	$path   = defined( 'COOKIEPATH' ) && COOKIEPATH ? COOKIEPATH : '/';
@@ -63,10 +84,17 @@ function abh_clear_entry_cookie() {
 }
 
 function abh_signup_landing_url( $stored = '' ) {
-	$movie = abh_movie_page_url( $stored );
-	if ( $movie === '' ) {
-		$movie = abh_entry_movie_url();
+	$candidates = array( $stored );
+	if ( ! empty( $_REQUEST['redirect_to'] ) ) {
+		$candidates[] = wp_unslash( $_REQUEST['redirect_to'] );
 	}
+	foreach ( $candidates as $candidate ) {
+		$movie = abh_movie_page_url( $candidate );
+		if ( $movie !== '' ) {
+			return $movie;
+		}
+	}
+	$movie = abh_entry_movie_url();
 	return $movie !== '' ? $movie : home_url( '/' );
 }
 
@@ -81,33 +109,16 @@ add_action(
 			return;
 		}
 		$name = abh_entry_cookie_name();
-		if ( isset( $_COOKIE[ $name ] ) ) {
-			return;
-		}
-		$val = '-';
 		if ( is_singular( 'movie' ) ) {
 			$link = get_permalink();
 			if ( is_string( $link ) && $link !== '' ) {
-				$val = $link;
+				abh_set_entry_cookie( $link );
 			}
+			return;
 		}
-		$path   = defined( 'COOKIEPATH' ) && COOKIEPATH ? COOKIEPATH : '/';
-		$domain = defined( 'COOKIE_DOMAIN' ) ? COOKIE_DOMAIN : '';
-		if ( ! headers_sent() ) {
-			setcookie(
-				$name,
-				$val,
-				array(
-					'expires'  => time() + WEEK_IN_SECONDS,
-					'path'     => $path,
-					'domain'   => $domain,
-					'secure'   => is_ssl(),
-					'httponly' => false,
-					'samesite' => 'Lax',
-				)
-			);
+		if ( ! isset( $_COOKIE[ $name ] ) ) {
+			abh_set_entry_cookie( '-' );
 		}
-		$_COOKIE[ $name ] = $val;
 	},
 	0
 );
@@ -128,7 +139,7 @@ add_action(
 			return;
 		}
 		$name = abh_entry_cookie_name();
-		echo '<script id="abh-entry-page">(function(){var n=' . wp_json_encode( $name ) . ';if(document.cookie.split("; ").some(function(c){return c.indexOf(n+"=")===0;}))return;var movie=/^\\/movie\\/[^/]+\\/?$/.test(location.pathname);var val=movie?encodeURIComponent(location.origin+location.pathname.replace(/\\/?$/,"/")):"-";document.cookie=n+"="+val+";path=/;max-age=604800;SameSite=Lax"+(location.protocol==="https:"?";Secure":"");})();</script>';
+		echo '<script id="abh-entry-page">(function(){var n=' . wp_json_encode( $name ) . ';var movie=/^\\/movie\\/[^/]+\\/?$/.test(location.pathname);var has=document.cookie.split("; ").some(function(c){return c.indexOf(n+"=")===0;});if(!movie&&has)return;var val=movie?encodeURIComponent(location.origin+location.pathname.replace(/\\/?$/,"/")):"-";document.cookie=n+"="+val+";path=/;max-age=604800;SameSite=Lax"+(location.protocol==="https:"?";Secure":"");})();</script>';
 	},
 	1
 );
