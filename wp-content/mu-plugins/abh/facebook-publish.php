@@ -746,6 +746,48 @@ function abh_fb_maybe_delete_gallery_attachment( $attachment_id, $movie_id ) {
 }
 
 /**
+ * Delete movie-owned writeup imports that are not in the current gallery.
+ *
+ * @param int   $movie_id Movie ID.
+ * @param int[] $keep_ids Gallery attachment IDs to keep.
+ * @return int Number deleted.
+ */
+function abh_fb_purge_unused_writeup_stills( $movie_id, $keep_ids = array() ) {
+	$movie_id = (int) $movie_id;
+	if ( $movie_id < 1 ) {
+		return 0;
+	}
+	$keep = array_values( array_unique( array_filter( array_map( 'intval', (array) $keep_ids ) ) ) );
+	$kids = get_posts(
+		array(
+			'post_type'      => 'attachment',
+			'post_parent'    => $movie_id,
+			'post_status'    => 'inherit',
+			'posts_per_page' => 80,
+			'fields'         => 'ids',
+			'no_found_rows'  => true,
+		)
+	);
+	$n = 0;
+	foreach ( $kids as $kid ) {
+		$kid = (int) $kid;
+		if ( in_array( $kid, $keep, true ) ) {
+			continue;
+		}
+		if ( ! abh_fb_attachment_is_writeup_import( $kid ) ) {
+			continue;
+		}
+		if ( get_post( $kid ) ) {
+			abh_fb_maybe_delete_gallery_attachment( $kid, $movie_id );
+		}
+		if ( ! get_post( $kid ) ) {
+			$n++;
+		}
+	}
+	return $n;
+}
+
+/**
  * Save gallery IDs and delete imported stills that were removed.
  *
  * @param int   $movie_id Movie ID.
@@ -754,17 +796,13 @@ function abh_fb_maybe_delete_gallery_attachment( $attachment_id, $movie_id ) {
  */
 function abh_fb_sync_gallery_ids( $movie_id, $ids ) {
 	$movie_id = (int) $movie_id;
-	$old      = get_post_meta( $movie_id, 'abh_fb_image_ids', true );
-	$old      = is_array( $old ) ? array_values( array_unique( array_map( 'intval', $old ) ) ) : array();
 	$ids      = abh_fb_sanitize_gallery_ids( $ids, $movie_id );
 	if ( $ids ) {
 		update_post_meta( $movie_id, 'abh_fb_image_ids', $ids );
 	} else {
 		delete_post_meta( $movie_id, 'abh_fb_image_ids' );
 	}
-	foreach ( array_diff( $old, $ids ) as $att ) {
-		abh_fb_maybe_delete_gallery_attachment( (int) $att, $movie_id );
-	}
+	abh_fb_purge_unused_writeup_stills( $movie_id, $ids );
 	return $ids;
 }
 

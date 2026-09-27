@@ -1439,6 +1439,7 @@ function abh_compose_writeup_page() {
 	$suggest_nonce = wp_create_nonce( 'abh_claude_suggest' );
 	$agent_nonce   = wp_create_nonce( 'abh_claude_agent' );
 	$photos_nonce  = wp_create_nonce( 'abh_tmdb_photos' );
+	$gallery_nonce = wp_create_nonce( 'abh_sync_writeup_gallery' );
 	$tmdb_ready    = function_exists( 'abh_tmdb_api_key' ) && abh_tmdb_api_key() !== '';
 	$saved_suggestions = function_exists( 'abh_claude_stored_suggestions' ) ? abh_claude_stored_suggestions() : array();
 	$claude_ready = function_exists( 'abh_claude_api_key' ) && abh_claude_api_key() !== '';
@@ -1884,8 +1885,8 @@ function abh_compose_writeup_page() {
 						?>
 					</div>
 					<button type="button" class="button" id="abh_pick_images">Add photos</button>
-					<button type="button" class="button" id="abh_tmdb_photos" <?php disabled( ! $tmdb_ready ); ?>>Pull TMDB stills</button>
-					<p class="description" id="abh_tmdb_photos_status">Pulls four stills from TMDB. You can remove or reorder them. Shown in the writeup gallery and included in this order when posting to Facebook. WebP, AVIF, and other types Facebook rejects are stored as JPEG.</p>
+					<button type="button" class="button" id="abh_tmdb_photos" <?php disabled( ! $tmdb_ready ); ?>><?php echo $sticky_imgs ? 'Pull more TMDB stills' : 'Pull TMDB stills'; ?></button>
+					<p class="description" id="abh_tmdb_photos_status">Pulls four stills from TMDB. Pull more if those are weak — it skips stills you already have or removed. Remove or reorder them; unused TMDB stills are deleted from the server when you remove them or save. Shown in the writeup gallery and included in this order when posting to Facebook. WebP, AVIF, and other types Facebook rejects are stored as JPEG.</p>
 				</div>
 				<?php if ( $physical_ready ) : ?>
 				<div class="abh-field abh-claude-for-tmdb">
@@ -2170,6 +2171,7 @@ function abh_compose_writeup_page() {
 		var suggestNonce = <?php echo wp_json_encode( $suggest_nonce ); ?>;
 		var agentNonce = <?php echo wp_json_encode( $agent_nonce ); ?>;
 		var photosNonce = <?php echo wp_json_encode( $photos_nonce ); ?>;
+		var galleryNonce = <?php echo wp_json_encode( $gallery_nonce ); ?>;
 		var tmdbReady = <?php echo ! empty( $tmdb_ready ) ? 'true' : 'false'; ?>;
 		var savedSuggestions = <?php echo wp_json_encode( $saved_suggestions ); ?>;
 		var claudeReady = <?php echo $claude_ready ? 'true' : 'false'; ?>;
@@ -2295,6 +2297,9 @@ function abh_compose_writeup_page() {
 			}
 			function setIds(list) {
 				hidden.value = list.join(",");
+				if (typeof hidden.dispatchEvent === "function") {
+					hidden.dispatchEvent(new Event("change"));
+				}
 				render();
 			}
 			function syncFromDom() {
@@ -2357,6 +2362,7 @@ function abh_compose_writeup_page() {
 					wrap.appendChild(img);
 					var rm = document.createElement("button");
 					rm.type = "button";
+					rm.className = "abh-thumb-remove";
 					rm.setAttribute("aria-label", "Remove");
 					rm.textContent = "×";
 					rm.addEventListener("click", function () {
@@ -2423,10 +2429,7 @@ function abh_compose_writeup_page() {
 				e.preventDefault();
 				var wrap = btn.closest(".abh-thumb");
 				var id = wrap ? parseInt(wrap.dataset.id, 10) : 0;
-				if (!id) return;
-				hidden.value = ids().filter(function (x) { return x !== id; }).join(",");
-				if (wrap) wrap.remove();
-				if (clearBtn) clearBtn.hidden = ids().length === 0;
+				if (id) setIds(ids().filter(function (x) { return x !== id; }));
 			});
 			if (multiple) {
 				Array.prototype.forEach.call(preview.querySelectorAll(".abh-thumb"), prepareThumb);
@@ -2460,6 +2463,37 @@ function abh_compose_writeup_page() {
 		function setPhotosStatus(text) {
 			if (photosStatus) photosStatus.textContent = text;
 		}
+		function currentPhotoIds() {
+			var hidden = document.getElementById("abh_image_ids");
+			if (!hidden || !hidden.value) return [];
+			return hidden.value.split(",").map(function (x) { return parseInt(x, 10); }).filter(Boolean);
+		}
+		function syncPhotosButton() {
+			if (!photosBtn) return;
+			photosBtn.textContent = currentPhotoIds().length ? "Pull more TMDB stills" : "Pull TMDB stills";
+		}
+		syncPhotosButton();
+		var photoIdsInput = document.getElementById("abh_image_ids");
+		var galleryTimer = null;
+		function persistWriteupGallery() {
+			var movieId = movieIdInput ? movieIdInput.value : "";
+			if (!movieId || !galleryNonce) return;
+			clearTimeout(galleryTimer);
+			galleryTimer = setTimeout(function () {
+				var fd = new FormData();
+				fd.append("action", "abh_sync_writeup_gallery");
+				fd.append("nonce", galleryNonce);
+				fd.append("movie_id", movieId);
+				fd.append("image_ids", currentPhotoIds().join(","));
+				fetch(ajaxUrl, { method: "POST", body: fd, credentials: "same-origin" }).catch(function () {});
+			}, 250);
+		}
+		if (photoIdsInput) {
+			photoIdsInput.addEventListener("change", function () {
+				syncPhotosButton();
+				persistWriteupGallery();
+			});
+		}
 		if (photosBtn && tmdbReady) {
 			photosBtn.addEventListener("click", function () {
 				var movieId = movieIdInput ? movieIdInput.value : "";
@@ -2469,13 +2503,16 @@ function abh_compose_writeup_page() {
 					if (queryInput) queryInput.focus();
 					return;
 				}
+				var have = currentPhotoIds();
 				photosBtn.disabled = true;
-				setPhotosStatus("Pulling TMDB stills…");
+				setPhotosStatus(have.length ? "Pulling more TMDB stills…" : "Pulling TMDB stills…");
 				var fd = new FormData();
 				fd.append("action", "abh_tmdb_photos");
 				fd.append("nonce", photosNonce);
 				fd.append("movie_id", movieId);
 				fd.append("tmdb_id", tmdbId);
+				fd.append("image_ids", have.join(","));
+				if (have.length) fd.append("more", "1");
 				fetch(ajaxUrl, { method: "POST", body: fd, credentials: "same-origin" })
 					.then(function (r) { return r.json().then(function (json) { return { ok: r.ok, json: json }; }); })
 					.then(function (res) {
@@ -2495,6 +2532,7 @@ function abh_compose_writeup_page() {
 							movieIdInput.value = String(json.data.movie_id);
 						}
 						setPhotosStatus(json.data && json.data.message ? json.data.message : (ids.length + " TMDB stills. Edit or reorder before you schedule."));
+						syncPhotosButton();
 					})
 					.catch(function () {
 						setPhotosStatus("Could not pull TMDB stills. Try again.");
@@ -2978,7 +3016,19 @@ function abh_ajax_tmdb_photos() {
 	if ( ! function_exists( 'abh_movie_pull_tmdb_writeup_photos' ) ) {
 		wp_send_json_error( array( 'message' => 'Photo pull is not available.' ), 500 );
 	}
-	$ids = abh_movie_pull_tmdb_writeup_photos( $movie_id, 4 );
+	$keep = array();
+	if ( isset( $_POST['image_ids'] ) ) {
+		$keep = array_filter( array_map( 'intval', preg_split( '/\s*,\s*/', (string) wp_unslash( $_POST['image_ids'] ) ) ) );
+	}
+	$more = ! empty( $_POST['more'] ) || $keep;
+	$ids  = abh_movie_pull_tmdb_writeup_photos(
+		$movie_id,
+		4,
+		array(
+			'append'   => $more,
+			'keep_ids' => $keep,
+		)
+	);
 	if ( is_wp_error( $ids ) ) {
 		wp_send_json_error( array( 'message' => $ids->get_error_message() ), 502 );
 	}
@@ -2993,14 +3043,50 @@ function abh_ajax_tmdb_photos() {
 			'url' => $url ? $url : '',
 		);
 	}
-	$n = count( $ids );
+	$n     = count( $ids );
+	$added = $more ? max( 0, $n - count( $keep ) ) : $n;
+	if ( $more ) {
+		$message = $added
+			? ( 'Added ' . $added . ' more still' . ( $added === 1 ? '' : 's' ) . ' (' . $n . ' in the gallery). Remove any you do not want.' )
+			: ( $n . ' stills in the gallery.' );
+	} else {
+		$message = $n . ' TMDB still' . ( $n === 1 ? '' : 's' ) . '. Pull more if these are weak, or remove and reorder before you schedule.';
+	}
 	wp_send_json_success(
 		array(
 			'movie_id' => $movie_id,
 			'ids'      => array_map( 'intval', $ids ),
 			'thumbs'   => $thumbs,
-			'message'  => $n . ' TMDB still' . ( $n === 1 ? '' : 's' ) . '. Edit or reorder before you schedule.',
+			'message'  => $message,
 		)
 	);
 }
 add_action( 'wp_ajax_abh_tmdb_photos', 'abh_ajax_tmdb_photos' );
+
+function abh_ajax_sync_writeup_gallery() {
+	check_ajax_referer( 'abh_sync_writeup_gallery', 'nonce' );
+	$movie_id = isset( $_POST['movie_id'] ) ? (int) $_POST['movie_id'] : 0;
+	$post     = $movie_id ? get_post( $movie_id ) : null;
+	if ( ! $post || $post->post_type !== 'movie' ) {
+		wp_send_json_error( array( 'message' => 'Pick a movie first.' ), 400 );
+	}
+	$can = current_user_can( 'edit_post', $movie_id ) || ( function_exists( 'abh_user_can_compose_writeup' ) && abh_user_can_compose_writeup() );
+	if ( ! $can ) {
+		wp_send_json_error( array( 'message' => 'You do not have permission to update stills.' ), 403 );
+	}
+	$keep = array();
+	if ( isset( $_POST['image_ids'] ) ) {
+		$keep = array_filter( array_map( 'intval', preg_split( '/\s*,\s*/', (string) wp_unslash( $_POST['image_ids'] ) ) ) );
+	}
+	if ( ! function_exists( 'abh_fb_sync_gallery_ids' ) ) {
+		wp_send_json_error( array( 'message' => 'Gallery sync is not available.' ), 500 );
+	}
+	$ids = abh_fb_sync_gallery_ids( $movie_id, $keep );
+	wp_send_json_success(
+		array(
+			'movie_id' => $movie_id,
+			'ids'      => array_map( 'intval', $ids ),
+		)
+	);
+}
+add_action( 'wp_ajax_abh_sync_writeup_gallery', 'abh_ajax_sync_writeup_gallery' );

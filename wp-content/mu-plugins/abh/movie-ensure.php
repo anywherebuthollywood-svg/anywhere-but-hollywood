@@ -787,12 +787,13 @@ function abh_tmdb_still_url( $file_path, $size = 'w1280' ) {
 /**
  * TMDB backdrop paths, stills first, then posters if the set is short.
  *
- * @param int $tmdb_id
- * @param int $limit
- * @param string $skip_path Poster path already used as the featured image.
+ * @param int      $tmdb_id
+ * @param int      $limit
+ * @param string   $skip_path      Poster path already used as the featured image.
+ * @param string[] $exclude_paths  Paths already pulled or discarded.
  * @return string[]
  */
-function abh_tmdb_pick_still_paths( $tmdb_id, $limit = 4, $skip_path = '' ) {
+function abh_tmdb_pick_still_paths( $tmdb_id, $limit = 4, $skip_path = '', $exclude_paths = array() ) {
 	$tmdb_id = (int) $tmdb_id;
 	$limit   = max( 1, (int) $limit );
 	if ( $tmdb_id < 1 || ! function_exists( 'abh_tmdb_get_json' ) ) {
@@ -802,7 +803,7 @@ function abh_tmdb_pick_still_paths( $tmdb_id, $limit = 4, $skip_path = '' ) {
 	if ( ! is_array( $data ) ) {
 		return array();
 	}
-	$skip = trim( (string) $skip_path );
+	$skip = array_filter( array_map( 'strval', array_merge( array( trim( (string) $skip_path ) ), (array) $exclude_paths ) ) );
 	$rank = function ( $rows ) use ( $skip ) {
 		$out = array();
 		foreach ( (array) $rows as $row ) {
@@ -810,7 +811,7 @@ function abh_tmdb_pick_still_paths( $tmdb_id, $limit = 4, $skip_path = '' ) {
 				continue;
 			}
 			$path = isset( $row['file_path'] ) ? (string) $row['file_path'] : '';
-			if ( $path === '' || $path === $skip ) {
+			if ( $path === '' || in_array( $path, $skip, true ) ) {
 				continue;
 			}
 			$width = isset( $row['width'] ) ? (int) $row['width'] : 0;
@@ -921,16 +922,55 @@ function abh_sideload_tmdb_still( $movie_id, $file_path ) {
 }
 
 /**
- * Sideload four TMDB stills onto a movie writeup gallery.
+ * TMDB file paths already pulled for this movie (including removed stills).
  *
  * @param int $movie_id
- * @param int $limit
+ * @return string[]
+ */
+function abh_movie_tmdb_seen_paths( $movie_id ) {
+	$raw = get_post_meta( (int) $movie_id, 'abh_tmdb_seen_paths', true );
+	return is_array( $raw ) ? array_values( array_unique( array_filter( array_map( 'strval', $raw ) ) ) ) : array();
+}
+
+/**
+ * @param int      $movie_id
+ * @param string[] $paths
+ */
+function abh_movie_tmdb_remember_paths( $movie_id, $paths ) {
+	$seen = abh_movie_tmdb_seen_paths( $movie_id );
+	foreach ( (array) $paths as $path ) {
+		$path = (string) $path;
+		if ( $path !== '' && ! in_array( $path, $seen, true ) ) {
+			$seen[] = $path;
+		}
+	}
+	update_post_meta( (int) $movie_id, 'abh_tmdb_seen_paths', $seen );
+}
+
+/**
+ * Sideload TMDB stills onto a movie writeup gallery.
+ *
+ * @param int   $movie_id
+ * @param int   $limit
+ * @param array $args {
+ *   @type bool  $append    Keep current gallery IDs and add more.
+ *   @type int[] $keep_ids  Gallery IDs to keep when appending. Null uses saved IDs.
+ *   @type int   $max       Cap on gallery size after a pull.
+ * }
  * @return int[]|WP_Error
  */
-function abh_movie_pull_tmdb_writeup_photos( $movie_id, $limit = 4 ) {
+function abh_movie_pull_tmdb_writeup_photos( $movie_id, $limit = 4, $args = array() ) {
 	$movie_id = (int) $movie_id;
 	$limit    = max( 1, (int) $limit );
-	$post     = get_post( $movie_id );
+	$args     = wp_parse_args(
+		$args,
+		array(
+			'append'   => false,
+			'keep_ids' => null,
+			'max'      => 12,
+		)
+	);
+	$post = get_post( $movie_id );
 	if ( ! $post || $post->post_type !== 'movie' ) {
 		return new WP_Error( 'abh_movie', 'Not a movie page.' );
 	}
@@ -944,18 +984,64 @@ function abh_movie_pull_tmdb_writeup_photos( $movie_id, $limit = 4 ) {
 	if ( function_exists( 'set_time_limit' ) ) {
 		set_time_limit( 120 );
 	}
-	$skip  = (string) get_post_meta( $movie_id, 'cf_poster_path', true );
-	$paths = abh_tmdb_pick_still_paths( $tmdb, $limit, $skip );
-	if ( ! $paths ) {
-		return new WP_Error( 'abh_tmdb_stills', 'TMDB had no stills for this film.' );
+	$keep = $args['keep_ids'];
+	if ( $keep === null ) {
+		$keep = get_post_meta( $movie_id, 'abh_fb_image_ids', true );
 	}
-	$ids = array();
+	$keep = is_array( $keep ) ? array_values( array_unique( array_filter( array_map( 'intval', $keep ) ) ) ) : array();
+	$append = ! empty( $args['append'] ) || $keep;
+	$max    = max( $limit, (int) $args['max'] );
+	if ( $append ) {
+		$room = $max - count( $keep );
+		if ( $room < 1 ) {
+			return new WP_Error( 'abh_tmdb_full', 'The gallery already has ' . $max . ' photos. Remove some first, then pull more.' );
+		}
+		$limit = min( $limit, $room );
+	} else {
+		$keep = array();
+	}
+	$exclude = abh_movie_tmdb_seen_paths( $movie_id );
+	if ( ! $exclude ) {
+		$kids = get_posts(
+			array(
+				'post_type'      => 'attachment',
+				'post_parent'    => $movie_id,
+				'posts_per_page' => 40,
+				'fields'         => 'ids',
+				'no_found_rows'  => true,
+				'meta_key'       => '_abh_tmdb_file',
+			)
+		);
+		foreach ( $kids as $kid ) {
+			$path = (string) get_post_meta( (int) $kid, '_abh_tmdb_file', true );
+			if ( $path !== '' ) {
+				$exclude[] = $path;
+			}
+		}
+		if ( $exclude ) {
+			abh_movie_tmdb_remember_paths( $movie_id, $exclude );
+		}
+	}
+	foreach ( $keep as $aid ) {
+		$path = (string) get_post_meta( $aid, '_abh_tmdb_file', true );
+		if ( $path !== '' && ! in_array( $path, $exclude, true ) ) {
+			$exclude[] = $path;
+		}
+	}
+	$skip  = (string) get_post_meta( $movie_id, 'cf_poster_path', true );
+	$paths = abh_tmdb_pick_still_paths( $tmdb, $limit, $skip, $exclude );
+	if ( ! $paths ) {
+		return new WP_Error( 'abh_tmdb_stills', $append ? 'TMDB has no more unused stills for this film.' : 'TMDB had no stills for this film.' );
+	}
+	$new = array();
 	foreach ( $paths as $path ) {
 		$att = abh_sideload_tmdb_still( $movie_id, $path );
 		if ( $att > 0 ) {
-			$ids[] = $att;
+			$new[] = $att;
 		}
 	}
+	abh_movie_tmdb_remember_paths( $movie_id, $paths );
+	$ids = $append ? array_merge( $keep, $new ) : $new;
 	$ids = array_values( array_unique( array_filter( array_map( 'intval', $ids ) ) ) );
 	if ( function_exists( 'abh_fb_sync_gallery_ids' ) ) {
 		$ids = abh_fb_sync_gallery_ids( $movie_id, $ids );
