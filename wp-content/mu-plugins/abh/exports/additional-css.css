@@ -3623,7 +3623,6 @@ body.single-movie .abh-library-actions button.abh-remove-library:focus {
   grid-template-areas:
     "date-label format-label remove"
     "date-input format-input remove"
-    "other other other"
     "note-label note-label note-label"
     "note-input note-input note-input";
   column-gap: 12px;
@@ -3878,7 +3877,6 @@ body.single-movie .abh-library-actions button.abh-remove-library:focus {
       "date-input date-input"
       "format-label format-label"
       "format-input format-input"
-      "other other"
       "note-label note-label"
       "note-input note-input";
   }

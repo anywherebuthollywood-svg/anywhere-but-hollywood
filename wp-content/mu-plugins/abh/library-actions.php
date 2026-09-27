@@ -109,11 +109,8 @@ function abh_library_viewing_row_markup( $index, $viewing = array(), $choices = 
 	$day     = isset( $parts['day'] ) ? (string) $parts['day'] : '';
 	$format  = isset( $viewing['format'] ) ? (string) $viewing['format'] : '';
 	$note    = isset( $viewing['note'] ) ? (string) $viewing['note'] : '';
-	$standard = function_exists( 'abh_library_standard_formats' ) ? abh_library_standard_formats() : array();
-	$is_std   = in_array( $format, $standard, true );
-	$is_other = $format !== '' && ! $is_std;
-	$select   = $is_other ? 'Other' : $format;
-	$other    = $is_other ? $format : '';
+	$known  = array_flip( $choices );
+	$select = ( $format !== '' && ! isset( $known[ $format ] ) ) ? 'Other' : $format;
 	$max_year = function_exists( 'abh_library_watched_at_max_year' ) ? abh_library_watched_at_max_year() : (int) wp_date( 'Y' );
 	$days_in  = ( $year !== '' && $month !== '' ) ? (int) date( 't', mktime( 0, 0, 0, (int) $month, 1, (int) $year ) ) : 31;
 	$html     = '<div class="abh-library-viewing">';
@@ -153,7 +150,6 @@ function abh_library_viewing_row_markup( $index, $viewing = array(), $choices = 
 	}
 	$html .= '</select>';
 	$html .= '<button type="button" class="abh-library-viewing-remove" aria-label="Remove viewing">&times;</button>';
-	$html .= '<input type="text" name="viewings[' . $index . '][format_other]" class="abh-library-other-input" maxlength="80" placeholder="Other format" value="' . esc_attr( $other ) . '"' . ( $is_other ? '' : ' hidden' ) . ' />';
 	$html .= '<label class="abh-library-viewing-note-label" for="abh-viewing-note-' . $index . '">Note</label>';
 	$html .= '<input id="abh-viewing-note-' . $index . '" class="abh-library-viewing-note-input" type="text" name="viewings[' . $index . '][note]" value="' . esc_attr( $note ) . '" maxlength="140" placeholder="One-line note (optional)" />';
 	$html .= '</div>';
@@ -405,7 +401,7 @@ add_action( "wp_footer", function () {
 #abh-library-journal-modal .abh-library-journal > button[type="submit"]:focus-visible{outline:none!important;}
 #abh-library-journal-modal .abh-library-journal > button.frm_submit:focus:not(:hover),
 #abh-library-journal-modal .abh-library-journal > button[type="submit"]:focus:not(:hover){background:linear-gradient(180deg,#F4C15A 0%,#D48B1F 100%)!important;border-color:#B67818!important;transform:none!important;box-shadow:0 -14px 18px rgba(255,255,255,.96)!important;}
-.abh-library-viewing{display:grid!important;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr) 28px;grid-template-areas:"date-label format-label remove" "date-input format-input remove" "other other other" "note-label note-label note-label" "note-input note-input note-input";column-gap:12px;row-gap:4px;align-items:center;padding:10px 10px 10px 12px;border:1px solid #e2e8ec;border-radius:12px;background:#fbfcfd;float:none!important;width:100%!important;}
+.abh-library-viewing{display:grid!important;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr) 28px;grid-template-areas:"date-label format-label remove" "date-input format-input remove" "note-label note-label note-label" "note-input note-input note-input";column-gap:12px;row-gap:4px;align-items:center;padding:10px 10px 10px 12px;border:1px solid #e2e8ec;border-radius:12px;background:#fbfcfd;float:none!important;width:100%!important;}
 .abh-library-viewing>*{float:none!important;clear:none!important;max-width:none!important;}
 .abh-library-viewing-date-label{grid-area:date-label;display:flex!important;align-items:center;justify-content:space-between;gap:8px;}
 .abh-library-viewing-today{margin:0;padding:0;border:0;background:transparent;color:#2A4657;font-size:.68rem;font-weight:700;letter-spacing:.04em;text-transform:uppercase;line-height:1;cursor:pointer;}
@@ -418,14 +414,12 @@ add_action( "wp_footer", function () {
 .abh-library-viewing-date-input select:disabled{opacity:.55;cursor:not-allowed;background:#f3f6f8;}
 .abh-library-viewing-format-input{grid-area:format-input;}
 .abh-library-viewing-note-input{grid-area:note-input;}
-.abh-library-viewing-format-input,.abh-library-viewing-note-input,.abh-library-viewing .abh-library-other-input{display:block!important;width:100%!important;min-width:0;min-height:38px;margin:0!important;padding:7px 10px;border:1px solid #d7e0e6;border-radius:8px;font-size:.92rem;font-weight:500;color:#2A4657;background:#fff;}
-.abh-library-viewing .abh-library-other-input{grid-area:other;}
-.abh-library-viewing .abh-library-other-input[hidden]{display:none!important;}
+.abh-library-viewing-format-input,.abh-library-viewing-note-input{display:block!important;width:100%!important;min-width:0;min-height:38px;margin:0!important;padding:7px 10px;border:1px solid #d7e0e6;border-radius:8px;font-size:.92rem;font-weight:500;color:#2A4657;background:#fff;}
 .abh-library-viewing-remove{grid-area:remove;align-self:center;justify-self:end;width:28px;height:28px;margin:0;padding:0;border:0;border-radius:999px;background:transparent;color:#8a9aa4;font-size:1.35rem;line-height:1;cursor:pointer;text-decoration:none;}
 .abh-library-viewing-add{align-self:flex-start;margin:2px 0 0;padding:7px 0;border:0;background:transparent;color:#2A4657;font-size:.88rem;font-weight:700;cursor:pointer;}
 .abh-library-viewing-add:disabled,.abh-library-viewing-add[aria-disabled="true"]{opacity:.4;cursor:not-allowed;}
 .abh-library-viewing-add::before{content:"+";margin-right:6px;}
-@media (max-width:560px){.abh-library-viewing{grid-template-columns:1fr 28px!important;grid-template-areas:"date-label remove" "date-input date-input" "format-label format-label" "format-input format-input" "other other" "note-label note-label" "note-input note-input"!important;}}
+@media (max-width:560px){.abh-library-viewing{grid-template-columns:1fr 28px!important;grid-template-areas:"date-label remove" "date-input date-input" "format-label format-label" "format-input format-input" "note-label note-label" "note-input note-input"!important;}}
 </style>
 <div id="abh-remove-confirm" class="abh-confirm" hidden>
   <div class="abh-confirm-card" role="dialog" aria-modal="true" aria-labelledby="abh-remove-title">
@@ -542,7 +536,6 @@ document.addEventListener("DOMContentLoaded", function () {
       ".abh-library-viewing-day",
       ".abh-library-viewing-today",
       "select[name*='[format]']",
-      ".abh-library-other-input",
       ".abh-library-viewing-note-input",
       ".abh-library-viewing-remove",
       ".abh-library-viewing-add",
@@ -717,26 +710,13 @@ document.addEventListener("DOMContentLoaded", function () {
     });
   }
 
-  function syncViewingOther(row) {
-    if (!row) return;
-    var select = row.querySelector('select[name*="[format]"]');
-    var other = row.querySelector('input[name*="[format_other]"]');
-    if (!select || !other) return;
-    var isOther = select.value === "Other";
-    other.hidden = !isOther;
-    if (!isOther) other.value = "";
-  }
-
   function viewingRowIsFilled(row) {
     if (!row) return false;
     if (composeWatchedAt(row)) return true;
     var select = row.querySelector('select[name*="[format]"]');
-    var other = row.querySelector('input[name*="[format_other]"]');
     var note = row.querySelector(".abh-library-viewing-note-input");
     if (note && note.value.trim()) return true;
-    var format = select ? select.value : "";
-    if (format === "Other") return !!(other && other.value.trim());
-    return !!format;
+    return !!(select && select.value);
   }
 
   function canAddViewing(form) {
@@ -767,7 +747,6 @@ document.addEventListener("DOMContentLoaded", function () {
     if (viewing) {
       setViewingDate(row, viewing.watched_at || "");
       var select = row.querySelector(".abh-library-viewing-format-input");
-      var other = row.querySelector('input[name*="[format_other]"]');
       var note = row.querySelector(".abh-library-viewing-note-input");
       if (note) note.value = viewing.note || "";
       if (select) {
@@ -776,14 +755,8 @@ document.addEventListener("DOMContentLoaded", function () {
         Array.prototype.forEach.call(select.options, function (opt) {
           if (opt.value && opt.value === fmt) hasOpt = true;
         });
-        if (fmt && !hasOpt) {
-          select.value = "Other";
-          if (other) other.value = fmt;
-        } else {
-          select.value = fmt;
-        }
+        select.value = (fmt && !hasOpt) ? "Other" : fmt;
       }
-      syncViewingOther(row);
     } else {
       syncViewingDateControls(row);
     }
@@ -807,13 +780,10 @@ document.addEventListener("DOMContentLoaded", function () {
     if (!form) return out;
     form.querySelectorAll(".abh-library-viewing").forEach(function (row) {
       var select = row.querySelector(".abh-library-viewing-format-input");
-      var other = row.querySelector('input[name*="[format_other]"]');
       var note = row.querySelector(".abh-library-viewing-note-input");
-      var format = select ? select.value : "";
-      if (format === "Other") format = other && other.value ? other.value : "Other";
       out.push({
         watched_at: composeWatchedAt(row),
-        format: format || "",
+        format: select ? select.value : "",
         note: note ? note.value : ""
       });
     });
@@ -916,9 +886,6 @@ document.addEventListener("DOMContentLoaded", function () {
       journalForm.addEventListener("change", function (e) {
         if (e.target && e.target.name === "watched") {
           syncWatchedFields(journalForm);
-        }
-        if (e.target && e.target.matches('select[name*="[format]"]')) {
-          syncViewingOther(e.target.closest(".abh-library-viewing"));
         }
         if (e.target && (e.target.classList.contains("abh-library-viewing-year") || e.target.classList.contains("abh-library-viewing-month") || e.target.classList.contains("abh-library-viewing-day"))) {
           syncViewingDateControls(e.target.closest(".abh-library-viewing"));
