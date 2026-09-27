@@ -1870,12 +1870,12 @@ function abh_compose_writeup_page() {
 					</label>
 					<div id="abh_fb_first_comment_wrap">
 						<label for="abh_fb_first_comment" class="screen-reader-text">Custom Facebook first comment</label>
-						<textarea class="large-text" rows="3" name="abh_fb_first_comment" id="abh_fb_first_comment" placeholder="<?php echo esc_attr( function_exists( 'abh_fb_default_first_comment_heading' ) ? abh_fb_default_first_comment_heading() : 'Save this movie to your personal watchlist:' ); ?>"><?php echo esc_textarea( $sticky_fb_first ); ?></textarea>
+						<textarea class="large-text" rows="3" name="abh_fb_first_comment" id="abh_fb_first_comment" placeholder="<?php echo esc_attr( function_exists( 'abh_fb_default_first_comment_heading' ) ? abh_fb_default_first_comment_heading() : '🍿 Save this movie to your personal watchlist:' ); ?>"><?php echo esc_textarea( $sticky_fb_first ); ?></textarea>
 						<label>
 							<input type="checkbox" name="abh_fb_first_comment_link" id="abh_fb_first_comment_link" value="1" <?php checked( $sticky_fb_link ); ?> />
 							<span>Include site link</span>
 						</label>
-						<p class="description">Optional custom text. Leave blank for “Save this movie to your personal watchlist”. The site link is the anywherebuthollywood.com movie page. Uncheck Facebook first comment to skip the comment.</p>
+						<p class="description">Optional custom text. Leave blank for “🍿 Save this movie to your personal watchlist”. The site link is the anywherebuthollywood.com movie page. Uncheck Facebook first comment to skip the comment.</p>
 					</div>
 				</div>
 				<div class="abh-field">

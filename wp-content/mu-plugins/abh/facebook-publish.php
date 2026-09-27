@@ -669,7 +669,7 @@ function abh_fb_normalize_comment_notes( $notes ) {
  * Default first-comment heading when staff leave the box blank.
  */
 function abh_fb_default_first_comment_heading() {
-	return 'Save this movie to your personal watchlist:';
+	return '🍿 Save this movie to your personal watchlist:';
 }
 
 /**
@@ -705,7 +705,7 @@ function abh_fb_format_first_comment( $movie_id ) {
 	}
 	$heading = function_exists( 'abh_fb_default_first_comment_heading' )
 		? abh_fb_default_first_comment_heading()
-		: 'Save this movie to your personal watchlist:';
+		: '🍿 Save this movie to your personal watchlist:';
 	if ( $url !== '' ) {
 		return $heading . "\n\n" . $url;
 	}
