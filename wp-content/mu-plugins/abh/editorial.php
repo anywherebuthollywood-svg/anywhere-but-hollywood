@@ -797,10 +797,10 @@ add_action(
 				$want_link   = ! function_exists( 'abh_fb_want_first_comment_link' ) || abh_fb_want_first_comment_link( $post->ID );
 				echo '<p><label><input type="checkbox" name="abh_fb_footer_viewing_options" id="abh_fb_footer_viewing_options" value="1" ' . checked( $want_footer, true, false ) . ' /> Facebook first comment</label></p>';
 				echo '<div id="abh_fb_first_comment_wrap"' . ( $want_footer ? '' : ' hidden' ) . '>';
-				$fb_heading = function_exists( 'abh_fb_default_first_comment_heading' ) ? abh_fb_default_first_comment_heading() : '🍿 Save this movie to your personal watchlist:';
+				$fb_heading = function_exists( 'abh_fb_default_first_comment_heading' ) ? abh_fb_default_first_comment_heading() : '🍿 See viewing options and save to your personal watchlist:';
 				echo '<textarea name="abh_fb_first_comment" id="abh_fb_first_comment" rows="3" style="width:100%" placeholder="' . esc_attr( $fb_heading ) . '">' . esc_textarea( $fb_first ) . '</textarea>';
 				echo '<p><label><input type="checkbox" name="abh_fb_first_comment_link" id="abh_fb_first_comment_link" value="1" ' . checked( $want_link, true, false ) . ' /> Include site link</label></p>';
-				echo '<p class="description">Optional custom text. Leave blank for “🍿 Save this movie to your personal watchlist”. The site link is the anywherebuthollywood.com movie page. Uncheck Facebook first comment to skip the comment. Update the movie to save this before posting to Facebook.</p>';
+				echo '<p class="description">Optional custom text. Leave blank for “🍿 See viewing options and save to your personal watchlist”. The site link is the anywherebuthollywood.com movie page. Uncheck Facebook first comment to skip the comment. Update the movie to save this before posting to Facebook.</p>';
 				echo '</div>';
 				echo '<script>(function(){var box=document.getElementById("abh_fb_footer_viewing_options"),wrap=document.getElementById("abh_fb_first_comment_wrap");function sync(){if(wrap)wrap.hidden=!box||!box.checked;}if(box)box.addEventListener("change",sync);sync();})();</script>';
 				$hold = function_exists( 'abh_writeup_hold_until' ) ? abh_writeup_hold_until( $post->ID ) : 0;

@@ -771,6 +771,7 @@ function abh_fb_comment_is_header_only( $message ) {
 	$clean = preg_replace( '/^\s*(VIEWING OPTIONS|PHYSICAL MEDIA)\s*:?\s*$/imu', '', $clean );
 	$clean = preg_replace( '/^\s*Viewing options and production details\s*:?\s*/iu', '', $clean );
 	$clean = preg_replace( '/^\s*(?:\x{1F37F}\s*)?Save this movie to your personal watchlist\s*:?\s*/iu', '', $clean );
+	$clean = preg_replace( '/^\s*(?:\x{1F37F}\s*)?See viewing options and save to your personal watchlist\s*:?\s*/iu', '', $clean );
 	$clean = preg_replace( '#https?://(?:www\.)?justwatch\.com\S*#i', '', $clean );
 	$clean = preg_replace( '#https?://(?:www\.)?anywherebuthollywood\.com\S*#i', '', $clean );
 	$clean = trim( preg_replace( '/\s+/', ' ', $clean ) );
@@ -815,6 +816,9 @@ function abh_fb_comment_is_page_first_text( $message ) {
 		return true;
 	}
 	if ( preg_match( '/^\s*(?:\x{1F37F}\s*)?Save this movie to your personal watchlist\s*:/iu', $message ) ) {
+		return true;
+	}
+	if ( preg_match( '/^\s*(?:\x{1F37F}\s*)?See viewing options and save to your personal watchlist\s*:/iu', $message ) ) {
 		return true;
 	}
 	if ( preg_match( '/^\s*(VIEWING OPTIONS|PHYSICAL MEDIA)\s*:?\s*$/imu', $message ) ) {
