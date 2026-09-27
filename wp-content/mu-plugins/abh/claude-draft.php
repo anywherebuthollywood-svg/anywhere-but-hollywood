@@ -2351,7 +2351,7 @@ function abh_claude_agent_draft_one( $steer = null ) {
 					'physical_notes'    => null,
 					'editions'          => $editions,
 					'as_draft'          => true,
-					'push_fb_when_live' => false,
+					'push_fb_when_live' => true,
 					'published_at'      => '',
 					'angle'             => null,
 				)
@@ -2574,7 +2574,7 @@ function abh_claude_agent_apply_pending( $ids ) {
 		update_post_meta( $id, 'abh_writeup_draft', '1' );
 		update_post_meta( $id, 'abh_writeup_pending_at', $when );
 		update_post_meta( $id, 'abh_editor_go_live_draft', $when );
-		update_post_meta( $id, 'abh_writeup_draft_fb', '0' );
+		update_post_meta( $id, 'abh_writeup_draft_fb', '1' );
 		delete_post_meta( $id, 'abh_writeup_hold_until' );
 		delete_post_meta( $id, 'abh_fb_push_when_live' );
 		wp_clear_scheduled_hook( 'abh_writeup_go_live', array( $id ) );

@@ -1871,6 +1871,9 @@ function abh_writeup_place_pending( $movie_id, $when ) {
 	if ( $movie_id < 1 || $when === '' || $ts <= time() ) {
 		return false;
 	}
+	if ( (string) get_post_meta( $movie_id, 'abh_writeup_draft_fb', true ) !== '0' ) {
+		update_post_meta( $movie_id, 'abh_writeup_draft_fb', '1' );
+	}
 	abh_writeup_pack_timed_queue( $movie_id, $ts, 'pending' );
 	return true;
 }
@@ -2553,6 +2556,12 @@ add_action(
 		if ( abh_writeup_is_held( $post_id ) && get_post_meta( $post_id, 'abh_fb_push_when_live', true ) === '1' ) {
 			echo 'When live';
 			return;
+		}
+		if ( function_exists( 'abh_writeup_pending_ts' ) && abh_writeup_pending_ts( $post_id ) > time() ) {
+			if ( (string) get_post_meta( $post_id, 'abh_writeup_draft_fb', true ) !== '0' ) {
+				echo 'When live';
+				return;
+			}
 		}
 		echo '<span style="color:#646970">Not posted</span>';
 	},
