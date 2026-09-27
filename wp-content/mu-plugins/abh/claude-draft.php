@@ -846,7 +846,7 @@ function abh_claude_draft_messages( $facts, $examples, $angle, $related, $physic
 		. "- Do not put the film's title or year in the first paragraph. Facebook shows that paragraph before See more, and the name should stay hidden until the reader opens the post. Place TITLE (YEAR) in the second paragraph or later.\n"
 		. "- Spell that title exactly as given in the film facts, once. Do not restart it, correct a spelling in the sentence, or write \"or rather\".\n"
 		. "- Craft an intriguing hook in the first paragraph without naming the film. For the hook, use a fact from the film facts or the staff angle. Do not invent one, and do not open by pointing at another post.\n"
-		. "- In the writeup, do not use the words quiet, quietly, built, or builds.\n"
+		. "- Never use the words quiet, quietly, built, or builds. Do not write that a film is built on a theme or feeling. State the theme directly. The examples may use those words. You must not.\n"
 		. "- Do not use em dashes. Use periods or commas.\n"
 		. "- In the WRITEUP, use the film facts. If a detail is missing, leave it out. Do not invent plot points, cast, production history, quotes, awards, or box office.\n"
 		. "- If a staff angle is provided, shape the essay around it.\n"
@@ -903,6 +903,7 @@ function abh_claude_draft_messages( $facts, $examples, $angle, $related, $physic
 	}
 	$user .= "Write a first draft for this film:\n\n" . abh_claude_format_facts( $facts );
 	$user .= "\n\nWrite the writeup only. Leave out physical media and do not add a VIEWING OPTIONS section.";
+	$user .= "\nNever use quiet, quietly, built, or builds.";
 	return array(
 		'system' => $system,
 		'user'   => $user,
@@ -934,6 +935,19 @@ function abh_claude_request_draft( $facts, $examples, $angle = '', $related = ar
 	$parsed = abh_claude_split_draft_response( $text );
 	if ( $parsed['writeup'] === '' ) {
 		return new WP_Error( 'abh_claude_empty', 'Claude returned an empty draft. Try again.' );
+	}
+	if ( abh_claude_writeup_has_banned_words( $parsed['writeup'] ) ) {
+		$retry = abh_claude_message(
+			$messages['system'],
+			$messages['user'] . "\n\nRewrite that draft. Remove every use of quiet, quietly, built, and builds. Do not write that a film is built on a theme or feeling. State the theme directly.",
+			$tokens
+		);
+		if ( ! is_wp_error( $retry ) ) {
+			$again = abh_claude_split_draft_response( $retry );
+			if ( $again['writeup'] !== '' ) {
+				$parsed = $again;
+			}
+		}
 	}
 	$parsed['notes'] = '';
 	return $parsed;
@@ -1250,11 +1264,40 @@ function abh_claude_editions_from_response( $text ) {
  * @param string $text
  * @return string
  */
+function abh_claude_writeup_has_banned_words( $text ) {
+	return (bool) preg_match( '/\b(?:quiet|quietly|built|builds)\b/i', (string) $text );
+}
+
+/**
+ * Collapse the usual "built on grief" constructions before leftover checks.
+ *
+ * @param string $text
+ * @return string
+ */
+function abh_claude_strip_banned_words( $text ) {
+	$pairs = array(
+		'/\bbuilt upon\b/i'     => 'about',
+		'/\bbuilt around\b/i'   => 'about',
+		'/\bbuilt on\b/i'       => 'about',
+		'/\bbuilt from\b/i'     => 'from',
+		'/\bbuilds upon\b/i'    => 'uses',
+		'/\bbuilds on\b/i'      => 'uses',
+		'/\bbuilds towards\b/i' => 'moves toward',
+		'/\bbuilds toward\b/i'  => 'moves toward',
+		'/\bbuilds to\b/i'      => 'moves to',
+	);
+	foreach ( $pairs as $pattern => $swap ) {
+		$text = preg_replace( $pattern, $swap, (string) $text );
+	}
+	return (string) $text;
+}
+
 function abh_claude_strip_emdashes( $text ) {
 	$text = str_replace( array( ' — ', '—', ' – ', '–', ' -- ' ), ', ', (string) $text );
 	$text = preg_replace( '/\s+,/', ',', $text );
 	$text = preg_replace( '/,\s*,+/', ', ', $text );
 	$text = abh_claude_strip_title_restarts( $text );
+	$text = abh_claude_strip_banned_words( $text );
 	$text = preg_replace( '/[ \t]{2,}/', ' ', (string) $text );
 	return trim( (string) $text );
 }
