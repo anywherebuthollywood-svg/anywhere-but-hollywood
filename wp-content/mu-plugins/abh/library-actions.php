@@ -58,6 +58,7 @@ function abh_library_journal_form_markup( $row = null, $context = 'add' ) {
 		);
 	}
 	$html  = '<form class="abh-library-journal' . ( $watched ? ' is-watched' : '' ) . '" data-context="' . esc_attr( $context ) . '" data-entry-id="' . esc_attr( (string) $id ) . '">';
+	$html .= '<div class="abh-library-journal-scroll">';
 	$html .= '<label class="abh-library-watched" tabindex="0"><input type="checkbox" name="watched" value="1" tabindex="-1"' . ( $watched ? ' checked' : '' ) . ' /> Watched</label>';
 	$html .= '<div class="abh-library-watched-fields"' . ( $watched ? '' : ' hidden' ) . '>';
 	$html .= '<div class="abh-library-viewings">';
@@ -85,6 +86,7 @@ function abh_library_journal_form_markup( $row = null, $context = 'add' ) {
 	$html .= '</div>';
 	$html .= '<label class="abh-library-notes">Notes<textarea name="notes" rows="3" maxlength="1000" placeholder="Optional">' . esc_textarea( $notes ) . '</textarea></label>';
 	$html .= '<p class="abh-journal-error" hidden role="alert"></p>';
+	$html .= '</div>';
 	$html .= '<button type="submit" class="frm_submit button abh-gold-hover">' . ( $context === 'edit' ? 'Save' : 'Add to Library' ) . '</button>';
 	$html .= '</form>';
 	return $html;
@@ -388,11 +390,12 @@ add_action( "wp_footer", function () {
 .abh-library-watched:focus,.abh-library-watched:focus-visible{outline:none;border-color:#C98C28;}
 .abh-journal-error{margin:0;color:#b42318;font-size:0.9rem;}
 .abh-journal-error[hidden]{display:none!important;}
-#abh-library-journal-modal.abh-confirm{align-items:flex-start;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:20px 16px;background:rgba(20,34,44,.58);}
-#abh-library-journal-modal .abh-journal-card{max-width:460px;width:100%;max-height:calc(100vh - 40px);margin:auto;padding:20px 18px 14px;border-radius:18px;display:flex;flex-direction:column;overflow:hidden;background:#fff;}
-#abh-library-journal-modal .abh-library-journal{flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;gap:16px;padding-bottom:8px;}
+#abh-library-journal-modal.abh-confirm{align-items:center;overflow:hidden;padding:12px 12px max(12px,env(safe-area-inset-bottom,0px));background:rgba(20,34,44,.58);}
+#abh-library-journal-modal .abh-journal-card{max-width:460px;width:100%;max-height:calc(100vh - 24px);max-height:calc(100dvh - 24px);max-height:calc(100svh - 24px);margin:auto;padding:20px 18px 12px;border-radius:18px;display:flex;flex-direction:column;overflow:hidden;background:#fff;}
+#abh-library-journal-modal .abh-library-journal{display:flex;flex-direction:column;flex:1 1 auto;min-height:0;overflow:hidden;gap:12px;padding-bottom:0;}
+#abh-library-journal-modal .abh-library-journal-scroll{flex:1 1 auto;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;display:flex;flex-direction:column;gap:16px;padding-bottom:4px;}
 #abh-library-journal-modal .abh-library-journal > button.frm_submit,
-#abh-library-journal-modal .abh-library-journal > button[type="submit"]{position:sticky;bottom:0;z-index:2;width:100%;margin-top:8px;padding:12px 18px!important;border:2px solid #B67818!important;border-radius:999px!important;background:linear-gradient(180deg,#F4C15A 0%,#D48B1F 100%)!important;color:#2A4657!important;font-weight:700!important;box-shadow:0 -14px 18px rgba(255,255,255,.96);}
+#abh-library-journal-modal .abh-library-journal > button[type="submit"]{position:static;flex:0 0 auto;z-index:2;width:100%;margin:0;padding:12px 18px!important;border:2px solid #B67818!important;border-radius:999px!important;background:linear-gradient(180deg,#F4C15A 0%,#D48B1F 100%)!important;color:#2A4657!important;font-weight:700!important;box-shadow:none;}
 #abh-library-journal-modal .abh-library-journal > button.frm_submit:hover,
 #abh-library-journal-modal .abh-library-journal > button[type="submit"]:hover{background:linear-gradient(180deg,#FFD67A 0%,#E1A33B 100%)!important;border-color:#C98C28!important;color:#2A4657!important;outline:none!important;transform:translateY(-2px)!important;box-shadow:0 4px 10px rgba(0,0,0,.15),0 -14px 18px rgba(255,255,255,.96)!important;}
 #abh-library-journal-modal .abh-library-journal > button.frm_submit:focus,
@@ -761,6 +764,10 @@ document.addEventListener("DOMContentLoaded", function () {
       syncViewingDateControls(row);
     }
     syncAddViewingButton(form);
+    var scroller = form.querySelector(".abh-library-journal-scroll");
+    if (row && scroller && typeof row.scrollIntoView === "function") {
+      row.scrollIntoView({ block: "nearest", inline: "nearest" });
+    }
     return row;
   }
 

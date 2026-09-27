@@ -3468,19 +3468,20 @@ body.single-movie .abh-library-actions button.abh-remove-library:focus {
    CUSTOM LIBRARY JOURNAL MODAL
 ============================================================ */
 #abh-library-journal-modal.abh-confirm {
-  align-items: flex-start;
-  overflow-y: auto;
-  -webkit-overflow-scrolling: touch;
-  padding: 20px 16px;
+  align-items: center;
+  overflow: hidden;
+  padding: 12px 12px max(12px, env(safe-area-inset-bottom, 0px));
   background: rgba(20, 34, 44, 0.58);
 }
 
 #abh-library-journal-modal .abh-journal-card {
   max-width: 420px;
   width: 100%;
-  max-height: calc(100vh - 40px);
+  max-height: calc(100vh - 24px);
+  max-height: calc(100dvh - 24px);
+  max-height: calc(100svh - 24px);
   margin: auto;
-  padding: 20px 18px 14px;
+  padding: 20px 18px 12px;
   border-radius: 18px;
   border: 1px solid rgba(42, 70, 87, 0.08);
   box-shadow: 0 28px 70px rgba(16, 32, 42, 0.32);
@@ -3521,23 +3522,35 @@ body.single-movie .abh-library-actions button.abh-remove-library:focus {
 #abh-library-journal-modal .abh-library-journal {
   display: flex;
   flex-direction: column;
-  gap: 16px;
+  gap: 12px;
   margin: 0;
   flex: 1 1 auto;
   min-height: 0;
+  overflow: hidden;
+  padding-right: 0;
+  padding-bottom: 0;
+}
+
+#abh-library-journal-modal .abh-library-journal-scroll {
+  flex: 1 1 auto;
+  min-height: 0;
   overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
   overscroll-behavior: contain;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
   padding-right: 2px;
-  padding-bottom: 8px;
+  padding-bottom: 4px;
 }
 
 #abh-library-journal-modal .abh-library-journal > button.frm_submit,
 #abh-library-journal-modal .abh-library-journal > button[type="submit"] {
-  position: sticky;
-  bottom: 0;
+  position: static;
+  flex: 0 0 auto;
   z-index: 2;
   width: 100%;
-  margin: 8px 0 0;
+  margin: 0;
   padding: 12px 18px !important;
   border: 2px solid #B67818 !important;
   border-radius: 999px !important;
@@ -3546,7 +3559,7 @@ body.single-movie .abh-library-actions button.abh-remove-library:focus {
   font-size: 0.95rem !important;
   font-weight: 700 !important;
   letter-spacing: 0.01em;
-  box-shadow: 0 -14px 18px rgba(255, 255, 255, 0.96);
+  box-shadow: none;
 }
 
 #abh-library-journal-modal .abh-library-journal > button.frm_submit,
