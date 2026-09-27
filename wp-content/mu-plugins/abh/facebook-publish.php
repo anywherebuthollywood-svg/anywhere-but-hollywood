@@ -245,7 +245,104 @@ function abh_fb_format_outbound_message( $movie_id ) {
 		return '';
 	}
 
-	return $writeup;
+	return $writeup . "\n\n" . abh_fb_outbound_footer_text();
+}
+
+/**
+ * Trailer appended to Facebook Page posts.
+ */
+function abh_fb_outbound_footer_text() {
+	return "--\nViewing options in first comment.";
+}
+
+/**
+ * Public Facebook URL for a Page comment.
+ *
+ * @param string $fb_comment_id Graph comment id.
+ * @param string $fb_post_id    Graph post id.
+ * @param string $fb_post_url   Public post permalink, if known.
+ */
+function abh_fb_first_comment_permalink( $fb_comment_id, $fb_post_id = '', $fb_post_url = '' ) {
+	$fb_comment_id = (string) $fb_comment_id;
+	$fb_post_id    = (string) $fb_post_id;
+	$fb_post_url   = (string) $fb_post_url;
+	if ( $fb_comment_id === '' ) {
+		return '';
+	}
+	$token = function_exists( 'abh_fb_page_token' ) ? abh_fb_page_token() : '';
+	if ( $token !== '' && function_exists( 'abh_fb_graph_get' ) ) {
+		$url  = add_query_arg(
+			array(
+				'fields'       => 'permalink_url',
+				'access_token' => $token,
+			),
+			'https://graph.facebook.com/' . abh_fb_graph_api_version() . '/' . rawurlencode( $fb_comment_id )
+		);
+		$body = abh_fb_graph_get( $url );
+		if ( ! is_wp_error( $body ) && ! empty( $body['permalink_url'] ) ) {
+			return esc_url_raw( (string) $body['permalink_url'] );
+		}
+	}
+	$comment_part = $fb_comment_id;
+	if ( strpos( $fb_comment_id, '_' ) !== false ) {
+		$bits         = explode( '_', $fb_comment_id );
+		$comment_part = (string) array_pop( $bits );
+	}
+	$base = $fb_post_url;
+	if ( $base === '' && $fb_post_id !== '' ) {
+		$base = 'https://www.facebook.com/' . rawurlencode( $fb_post_id );
+	}
+	if ( $base === '' || $comment_part === '' ) {
+		return '';
+	}
+	return esc_url_raw( add_query_arg( 'comment_id', $comment_part, $base ) );
+}
+
+/**
+ * Edit the Page post so the viewing-options line is followed by a comment URL.
+ *
+ * @param int    $movie_id      Movie post ID.
+ * @param string $fb_comment_id Graph comment id.
+ * @return array|WP_Error
+ */
+function abh_fb_add_first_comment_link_to_post( $movie_id, $fb_comment_id ) {
+	$movie_id      = (int) $movie_id;
+	$fb_comment_id = (string) $fb_comment_id;
+	$fb_id         = (string) get_post_meta( $movie_id, 'abh_fb_post_id', true );
+	if ( $movie_id < 1 || $fb_id === '' || $fb_comment_id === '' ) {
+		return new WP_Error( 'abh_fb_comment_link', 'No Facebook post or comment to link.' );
+	}
+	$have = (string) get_post_meta( $movie_id, 'abh_fb_first_comment_url', true );
+	if ( $have !== '' ) {
+		return array(
+			'url'     => $have,
+			'skipped' => true,
+		);
+	}
+	$link = abh_fb_first_comment_permalink(
+		$fb_comment_id,
+		$fb_id,
+		(string) get_post_meta( $movie_id, 'abh_fb_post_url', true )
+	);
+	if ( $link === '' ) {
+		return new WP_Error( 'abh_fb_comment_link', 'Could not build a Facebook comment link.' );
+	}
+	$message = abh_fb_format_outbound_message( $movie_id );
+	if ( $message === '' ) {
+		return new WP_Error( 'abh_fb_comment_link', 'Nothing to update on the Facebook post.' );
+	}
+	if ( stripos( $message, $link ) === false ) {
+		$message .= "\n" . $link;
+	}
+	$body = abh_fb_graph_post( rawurlencode( $fb_id ), array( 'message' => $message ) );
+	if ( is_wp_error( $body ) ) {
+		return $body;
+	}
+	update_post_meta( $movie_id, 'abh_fb_first_comment_url', $link );
+	return array(
+		'url'     => $link,
+		'skipped' => false,
+	);
 }
 
 /**
@@ -461,6 +558,12 @@ function abh_fb_push_movie_writeup( $movie_id, $args = array() ) {
 			$out['comment_warning'] = $comment->get_error_message();
 		} elseif ( is_array( $comment ) && empty( $comment['skipped'] ) ) {
 			$out['comment_id'] = $comment['id'];
+			if ( ! empty( $comment['comment_url'] ) ) {
+				$out['comment_url'] = $comment['comment_url'];
+			}
+			if ( ! empty( $comment['link_warning'] ) ) {
+				$out['comment_warning'] = $comment['link_warning'];
+			}
 		}
 		return $out;
 	}
@@ -599,6 +702,12 @@ function abh_fb_push_movie_writeup( $movie_id, $args = array() ) {
 		$out['comment_warning'] = $comment->get_error_message();
 	} elseif ( is_array( $comment ) && empty( $comment['skipped'] ) ) {
 		$out['comment_id'] = $comment['id'];
+		if ( ! empty( $comment['comment_url'] ) ) {
+			$out['comment_url'] = $comment['comment_url'];
+		}
+		if ( ! empty( $comment['link_warning'] ) ) {
+			$out['comment_warning'] = $comment['link_warning'];
+		}
 	}
 	return $out;
 }
@@ -769,10 +878,17 @@ function abh_fb_push_physical_comment( $movie_id ) {
 		return new WP_Error( 'abh_fb_comment', 'Facebook did not return a comment id.' );
 	}
 	update_post_meta( $movie_id, 'abh_fb_physical_comment_id', $cid );
-	return array(
+	$out = array(
 		'id'      => $cid,
 		'skipped' => false,
 	);
+	$linked = abh_fb_add_first_comment_link_to_post( $movie_id, $cid );
+	if ( is_wp_error( $linked ) ) {
+		$out['link_warning'] = $linked->get_error_message();
+	} elseif ( is_array( $linked ) && ! empty( $linked['url'] ) ) {
+		$out['comment_url'] = $linked['url'];
+	}
+	return $out;
 }
 
 /**
