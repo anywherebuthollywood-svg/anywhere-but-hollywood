@@ -2461,6 +2461,9 @@ function abh_claude_agent_order( $films, $prefix = array() ) {
  */
 function abh_claude_agent_free_slots( $count ) {
 	$count = (int) $count;
+	if ( $count < 1 ) {
+		return array();
+	}
 	$used = array();
 	if ( function_exists( 'abh_writeup_timed_queue' ) ) {
 		foreach ( abh_writeup_timed_queue() as $row ) {
@@ -2470,17 +2473,28 @@ function abh_claude_agent_free_slots( $count ) {
 			}
 		}
 	}
+	$need = max( $count * 12, 730 );
 	$pool = function_exists( 'abh_writeup_pattern_slots_after' )
-		? abh_writeup_pattern_slots_after( max( $count * 6, 40 ), time() )
+		? abh_writeup_pattern_slots_after( $need, time() )
 		: array();
-	$free   = array();
+	$free = array();
 	foreach ( $pool as $when ) {
 		if ( isset( $used[ $when ] ) ) {
 			continue;
 		}
 		$free[] = $when;
 		if ( count( $free ) >= $count ) {
-			break;
+			return $free;
+		}
+	}
+	if ( function_exists( 'abh_next_default_schedule_local' ) ) {
+		while ( count( $free ) < $count ) {
+			$when = abh_next_default_schedule_local();
+			if ( $when === '' || isset( $used[ $when ] ) ) {
+				break;
+			}
+			$free[]        = $when;
+			$used[ $when ] = true;
 		}
 	}
 	return $free;
@@ -2495,12 +2509,18 @@ function abh_claude_agent_free_slots( $count ) {
 function abh_claude_agent_apply_pending( $ids ) {
 	$ids   = array_values( array_unique( array_filter( array_map( 'intval', (array) $ids ) ) ) );
 	$times = abh_claude_agent_free_slots( count( $ids ) );
-	$out    = array();
+	$out   = array();
 	foreach ( $ids as $i => $id ) {
-		if ( $id < 1 || ! isset( $times[ $i ] ) ) {
+		if ( $id < 1 ) {
 			continue;
 		}
-		$when = $times[ $i ];
+		$when = isset( $times[ $i ] ) ? $times[ $i ] : '';
+		if ( $when === '' && function_exists( 'abh_next_default_schedule_local' ) ) {
+			$when = abh_next_default_schedule_local();
+		}
+		if ( $when === '' ) {
+			continue;
+		}
 		update_post_meta( $id, 'abh_writeup_draft', '1' );
 		update_post_meta( $id, 'abh_writeup_pending_at', $when );
 		update_post_meta( $id, 'abh_editor_go_live_draft', $when );
@@ -2537,8 +2557,11 @@ function abh_ajax_claude_agent_finish() {
 	if ( ! function_exists( 'abh_user_can_compose_writeup' ) || ! abh_user_can_compose_writeup() ) {
 		wp_send_json_error( array( 'message' => 'You do not have permission to draft writeups.' ), 403 );
 	}
-	$ids = isset( $_POST['ids'] ) ? array_map( 'intval', (array) wp_unslash( $_POST['ids'] ) ) : array();
-	$ids = array_values( array_filter( $ids ) );
+	$raw = isset( $_POST['ids'] ) ? wp_unslash( $_POST['ids'] ) : array();
+	if ( ! is_array( $raw ) ) {
+		$raw = preg_split( '/[,\s]+/', (string) $raw );
+	}
+	$ids = array_values( array_filter( array_map( 'intval', (array) $raw ) ) );
 	if ( ! $ids ) {
 		wp_send_json_error( array( 'message' => 'No drafts to schedule.' ), 400 );
 	}

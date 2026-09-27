@@ -412,9 +412,60 @@ add_action(
 			return;
 		}
 		remove_submenu_page( 'edit.php?post_type=movie', 'post-new.php?post_type=movie' );
+		abh_reorder_movie_admin_menu();
 	},
 	999
 );
+
+/**
+ * ABH Shots: Compose, Movie entries, Physical media, Categories, Facebook.
+ */
+function abh_reorder_movie_admin_menu() {
+	global $submenu;
+	$parent = 'edit.php?post_type=movie';
+	if ( empty( $submenu[ $parent ] ) || ! is_array( $submenu[ $parent ] ) ) {
+		return;
+	}
+	$want = array(
+		'abh-compose-writeup',
+		'edit.php?post_type=movie',
+		'edit.php?post_type=abh_disc',
+		'taxonomy=movie_category',
+		'abh-facebook-performance',
+	);
+	$by_slug = array();
+	foreach ( $submenu[ $parent ] as $item ) {
+		$slug = isset( $item[2] ) ? (string) $item[2] : '';
+		if ( $slug === 'edit.php?post_type=abh_disc' ) {
+			$item[0] = 'Physical media';
+		}
+		$by_slug[ $slug ] = $item;
+	}
+	$ordered = array();
+	$used    = array();
+	foreach ( $want as $needle ) {
+		foreach ( $by_slug as $slug => $item ) {
+			if ( isset( $used[ $slug ] ) ) {
+				continue;
+			}
+			$match = ( $needle === 'taxonomy=movie_category' )
+				? ( strpos( $slug, $needle ) !== false )
+				: ( $slug === $needle );
+			if ( ! $match ) {
+				continue;
+			}
+			$ordered[]     = $item;
+			$used[ $slug ] = true;
+			break;
+		}
+	}
+	foreach ( $by_slug as $slug => $item ) {
+		if ( ! isset( $used[ $slug ] ) ) {
+			$ordered[] = $item;
+		}
+	}
+	$submenu[ $parent ] = $ordered;
+}
 
 add_action(
 	'load-post-new.php',
@@ -2743,8 +2794,9 @@ function abh_compose_writeup_page() {
 			return fetch(ajaxUrl, { method: "POST", body: fd, credentials: "same-origin" })
 				.then(function (r) { return r.json().then(function (json) { return { ok: r.ok, json: json }; }); });
 		}
-		function logFilm(film, when) {
-			if (!agentLog || !film) return;
+		function logFilm(film, when, parent) {
+			var root = parent || agentLog;
+			if (!root || !film) return;
 			var li = document.createElement("li");
 			var label = (film.title || "Draft") + (film.year ? " (" + film.year + ")" : "");
 			if (film.url) {
@@ -2757,7 +2809,7 @@ function abh_compose_writeup_page() {
 			}
 			if (film.words) li.appendChild(document.createTextNode(" · " + film.words + " words"));
 			if (when || film.when) li.appendChild(document.createTextNode(" · " + (when || film.when)));
-			agentLog.appendChild(li);
+			root.appendChild(li);
 		}
 		function setAgentBusy(on) {
 			if (weekBtn) weekBtn.disabled = on;
@@ -2792,22 +2844,26 @@ function abh_compose_writeup_page() {
 					return;
 				}
 				setAgentStatus("Saving pending times…");
-				return agentPost("abh_claude_agent_finish", { mode: mode, ids: ids }).then(function (res) {
+				return agentPost("abh_claude_agent_finish", { mode: mode, ids: ids.join(",") }).then(function (res) {
 					var json = res.json || {};
-					if (!json.success) {
+					var films = json.success && json.data && json.data.films ? json.data.films : [];
+					if (!json.success || !films.length) {
 						setAgentStatus(json.data && json.data.message ? json.data.message : "Drafts saved, but the pending times did not.");
 						setAgentBusy(false);
 						return;
 					}
-					if (agentLog) agentLog.innerHTML = "";
-					(json.data.films || []).forEach(function (film) { logFilm(film); });
-					var n = (json.data.films || []).length;
+					if (agentLog) {
+						var frag = document.createDocumentFragment();
+						films.forEach(function (film) { logFilm(film, null, frag); });
+						agentLog.replaceChildren(frag);
+					}
+					var n = films.length;
 					setAgentStatus(n + " writeup draft" + (n === 1 ? "" : "s") + " pending approval. Add photos, then Schedule on site.");
 					if (pendingListUrl && agentStatus) {
 						agentStatus.appendChild(document.createTextNode(" "));
 						var link = document.createElement("a");
 						link.href = pendingListUrl;
-						link.textContent = "Open Pending";
+						link.textContent = "Open Needs Approval";
 						agentStatus.appendChild(link);
 					}
 					setAgentBusy(false);

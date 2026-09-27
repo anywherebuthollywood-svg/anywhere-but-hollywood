@@ -1368,7 +1368,7 @@ function abh_writeup_pattern_slots_after( $count, $after_ts ) {
 	$day    = ( new DateTimeImmutable( '@' . $after_ts ) )->setTimezone( $tz )->setTime( 0, 0, 0 );
 	$floor  = time() + 30;
 	$guard  = 0;
-	while ( count( $slots ) < $count && $guard < 400 ) {
+	while ( count( $slots ) < $count && $guard < 800 ) {
 		$guard++;
 		foreach ( $clocks as $hm ) {
 			$slot = $day->setTime( (int) $hm[0], (int) $hm[1], 0 );
@@ -1450,7 +1450,7 @@ function abh_writeup_next_free_pattern_slot( $exclude_id = 0 ) {
 			$used[ $when ] = true;
 		}
 	}
-	foreach ( abh_writeup_pattern_slots_after( 80, time() ) as $when ) {
+	foreach ( abh_writeup_pattern_slots_after( 730, time() ) as $when ) {
 		if ( ! isset( $used[ $when ] ) ) {
 			return $when;
 		}

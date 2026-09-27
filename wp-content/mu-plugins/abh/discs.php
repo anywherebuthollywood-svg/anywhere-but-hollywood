@@ -29,8 +29,9 @@ add_action(
 			"abh_disc",
 			array(
 				"labels"              => array(
-					"name"          => "Disc editions",
-					"singular_name" => "Disc edition",
+					"name"          => "Physical media",
+					"singular_name" => "Physical media",
+					"menu_name"     => "Physical media",
 					"add_new_item"  => "Add disc edition",
 					"edit_item"     => "Edit disc edition",
 					"search_items"  => "Search disc editions",
