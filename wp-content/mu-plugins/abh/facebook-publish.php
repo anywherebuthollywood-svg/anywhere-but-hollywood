@@ -346,6 +346,484 @@ function abh_fb_add_first_comment_link_to_post( $movie_id, $fb_comment_id ) {
 }
 
 /**
+ * Image MIME types Facebook's photo upload accepts.
+ *
+ * @return string[]
+ */
+function abh_fb_accepted_image_mimes() {
+	return array( 'image/jpeg', 'image/png', 'image/gif' );
+}
+
+/**
+ * MIME from the file on disk, falling back to the attachment post.
+ *
+ * @param int $attachment_id Attachment ID.
+ * @return string
+ */
+function abh_fb_attachment_mime( $attachment_id ) {
+	$path = get_attached_file( $attachment_id );
+	if ( is_string( $path ) && $path !== '' ) {
+		$check = wp_check_filetype( $path );
+		if ( ! empty( $check['type'] ) ) {
+			return (string) $check['type'];
+		}
+	}
+	return (string) get_post_mime_type( $attachment_id );
+}
+
+/**
+ * Write a JPEG next to $path and return the editor save array, or a WP_Error.
+ *
+ * @param string $path Source file.
+ * @return array|WP_Error
+ */
+function abh_fb_save_jpeg_copy( $path ) {
+	if ( ! function_exists( 'wp_get_image_editor' ) ) {
+		require_once ABSPATH . 'wp-admin/includes/image.php';
+	}
+	$editor = wp_get_image_editor( $path );
+	if ( is_wp_error( $editor ) ) {
+		return $editor;
+	}
+	$editor->set_quality( 85 );
+	abh_fb_fit_image_editor( $editor );
+	$dir  = pathinfo( $path, PATHINFO_DIRNAME );
+	$base = pathinfo( $path, PATHINFO_FILENAME );
+	$dest = trailingslashit( $dir ) . wp_unique_filename( $dir, $base . '.jpg' );
+	return $editor->save( $dest, 'image/jpeg' );
+}
+
+/**
+ * Point an attachment at a newly saved JPEG and drop the old file.
+ *
+ * @param int   $attachment_id Attachment ID.
+ * @param array $saved         wp_image_editor::save() return.
+ * @return int
+ */
+function abh_fb_replace_attachment_with_jpeg( $attachment_id, $saved ) {
+	$old_path = get_attached_file( $attachment_id );
+	$old_meta = wp_get_attachment_metadata( $attachment_id );
+	$mime = ! empty( $saved['mime-type'] ) ? (string) $saved['mime-type'] : 'image/jpeg';
+	update_attached_file( $attachment_id, $saved['path'] );
+	wp_update_post(
+		array(
+			'ID'             => $attachment_id,
+			'post_mime_type' => $mime,
+		)
+	);
+	if ( ! function_exists( 'wp_generate_attachment_metadata' ) ) {
+		require_once ABSPATH . 'wp-admin/includes/image.php';
+	}
+	$meta = wp_generate_attachment_metadata( $attachment_id, $saved['path'] );
+	if ( is_array( $meta ) ) {
+		wp_update_attachment_metadata( $attachment_id, $meta );
+	}
+	if ( is_string( $old_path ) && $old_path !== '' && $old_path !== $saved['path'] && file_exists( $old_path ) ) {
+		wp_delete_file( $old_path );
+	}
+	if ( is_array( $old_meta ) && ! empty( $old_meta['sizes'] ) && is_string( $old_path ) && $old_path !== '' ) {
+		$dir = trailingslashit( dirname( $old_path ) );
+		foreach ( $old_meta['sizes'] as $size ) {
+			if ( empty( $size['file'] ) ) {
+				continue;
+			}
+			$p = $dir . $size['file'];
+			if ( is_file( $p ) ) {
+				wp_delete_file( $p );
+			}
+		}
+	}
+	return $attachment_id;
+}
+
+/**
+ * Store a Facebook-safe file. Converts WebP/AVIF/HEIC/etc to JPEG.
+ *
+ * Movie-owned attachments are converted in place. Library images attached
+ * to something else are copied so a blog WebP is not rewritten.
+ *
+ * @param int $attachment_id Attachment ID.
+ * @param int $movie_id      Movie the gallery belongs to, if known.
+ * @return int Safe attachment ID, or 0 if it cannot be stored.
+ */
+function abh_fb_ensure_accepted_attachment( $attachment_id, $movie_id = 0 ) {
+	$attachment_id = (int) $attachment_id;
+	$movie_id      = (int) $movie_id;
+	if ( $attachment_id < 1 || ! wp_attachment_is_image( $attachment_id ) ) {
+		return 0;
+	}
+	$mime = abh_fb_attachment_mime( $attachment_id );
+	if ( in_array( $mime, abh_fb_accepted_image_mimes(), true ) ) {
+		return $attachment_id;
+	}
+	$path = get_attached_file( $attachment_id );
+	if ( ! is_string( $path ) || $path === '' || ! is_readable( $path ) ) {
+		return 0;
+	}
+	$saved = abh_fb_save_jpeg_copy( $path );
+	if ( is_wp_error( $saved ) || empty( $saved['path'] ) || ! is_readable( $saved['path'] ) ) {
+		return 0;
+	}
+	$parent      = (int) wp_get_post_parent_id( $attachment_id );
+	$parent_type = $parent > 0 ? get_post_type( $parent ) : '';
+	$owned       = $parent_type === 'movie' && ( $movie_id < 1 || $parent === $movie_id );
+	if ( $owned ) {
+		$id = abh_fb_replace_attachment_with_jpeg( $attachment_id, $saved );
+		update_post_meta( $id, '_abh_writeup_import', '1' );
+		return $id;
+	}
+	$dest_parent = $movie_id > 0 ? $movie_id : $parent;
+	$title       = get_the_title( $attachment_id );
+	$new         = wp_insert_attachment(
+		array(
+			'post_mime_type' => 'image/jpeg',
+			'post_parent'    => $dest_parent,
+			'post_title'     => $title !== '' ? $title : wp_basename( $saved['path'] ),
+			'post_status'    => 'inherit',
+			'post_content'   => '',
+		),
+		$saved['path'],
+		$dest_parent
+	);
+	if ( is_wp_error( $new ) || (int) $new < 1 ) {
+		wp_delete_file( $saved['path'] );
+		return 0;
+	}
+	if ( ! function_exists( 'wp_generate_attachment_metadata' ) ) {
+		require_once ABSPATH . 'wp-admin/includes/image.php';
+	}
+	$meta = wp_generate_attachment_metadata( (int) $new, $saved['path'] );
+	if ( is_array( $meta ) ) {
+		wp_update_attachment_metadata( (int) $new, $meta );
+	}
+	update_post_meta( (int) $new, '_abh_writeup_import', '1' );
+	return (int) $new;
+}
+
+/**
+ * Keep gallery IDs that Facebook can upload, converting the rest to JPEG.
+ *
+ * @param int[] $ids
+ * @param int   $movie_id
+ * @return int[]
+ */
+function abh_fb_sanitize_gallery_ids( $ids, $movie_id = 0 ) {
+	$out = array();
+	foreach ( (array) $ids as $id ) {
+		$id = abh_fb_prepare_imported_attachment( (int) $id, (int) $movie_id );
+		if ( $id > 0 ) {
+			$out[] = $id;
+		}
+	}
+	return array_values( array_unique( $out ) );
+}
+
+/**
+ * Long-edge cap for writeup gallery files. Matches TMDB w1280.
+ *
+ * @return int
+ */
+function abh_fb_imported_max_edge() {
+	return 1280;
+}
+
+/**
+ * Sizes the movie page and compose UI actually request.
+ *
+ * @return string[]
+ */
+function abh_fb_gallery_kept_sizes() {
+	return array( 'thumbnail', 'medium_large', 'large' );
+}
+
+/**
+ * @param bool|null $set True/false to change, null to read.
+ * @return bool
+ */
+function abh_fb_gallery_importing( $set = null ) {
+	static $on = false;
+	if ( $set !== null ) {
+		$on = (bool) $set;
+	}
+	return $on;
+}
+
+/**
+ * @param int $attachment_id Attachment ID.
+ * @return bool
+ */
+function abh_fb_attachment_is_writeup_import( $attachment_id ) {
+	$attachment_id = (int) $attachment_id;
+	if ( $attachment_id < 1 ) {
+		return false;
+	}
+	if ( get_post_meta( $attachment_id, '_abh_writeup_import', true ) ) {
+		return true;
+	}
+	if ( (string) get_post_meta( $attachment_id, '_abh_tmdb_file', true ) !== '' ) {
+		return true;
+	}
+	if ( (string) get_post_meta( $attachment_id, 'abh_fb_image_key', true ) !== '' ) {
+		return true;
+	}
+	return false;
+}
+
+/**
+ * @param \WP_Image_Editor $editor Editor.
+ * @return \WP_Image_Editor
+ */
+function abh_fb_fit_image_editor( $editor ) {
+	if ( is_wp_error( $editor ) ) {
+		return $editor;
+	}
+	$wh  = $editor->get_size();
+	$max = abh_fb_imported_max_edge();
+	$w   = isset( $wh['width'] ) ? (int) $wh['width'] : 0;
+	$h   = isset( $wh['height'] ) ? (int) $wh['height'] : 0;
+	if ( $w > $max || $h > $max ) {
+		$editor->resize( $max, $max, false );
+	}
+	return $editor;
+}
+
+/**
+ * Drop Magazinely and other unused intermediates from a writeup photo.
+ *
+ * @param int $attachment_id Attachment ID.
+ */
+function abh_fb_slim_attachment_sizes( $attachment_id ) {
+	$attachment_id = (int) $attachment_id;
+	$path          = get_attached_file( $attachment_id );
+	$meta          = wp_get_attachment_metadata( $attachment_id );
+	if ( ! is_string( $path ) || $path === '' || ! is_array( $meta ) || empty( $meta['sizes'] ) || ! is_array( $meta['sizes'] ) ) {
+		return;
+	}
+	$keep = abh_fb_gallery_kept_sizes();
+	$dir  = trailingslashit( dirname( $path ) );
+	$changed = false;
+	foreach ( $meta['sizes'] as $name => $size ) {
+		if ( in_array( $name, $keep, true ) ) {
+			continue;
+		}
+		if ( ! empty( $size['file'] ) ) {
+			$p = $dir . $size['file'];
+			if ( is_file( $p ) ) {
+				wp_delete_file( $p );
+			}
+		}
+		unset( $meta['sizes'][ $name ] );
+		$changed = true;
+	}
+	if ( $changed ) {
+		wp_update_attachment_metadata( $attachment_id, $meta );
+	}
+}
+
+/**
+ * Resize a stored original that is larger than the import cap.
+ *
+ * @param int $attachment_id Attachment ID.
+ */
+function abh_fb_constrain_attachment_image( $attachment_id ) {
+	$attachment_id = (int) $attachment_id;
+	$path          = get_attached_file( $attachment_id );
+	if ( ! is_string( $path ) || $path === '' || ! is_readable( $path ) ) {
+		return;
+	}
+	$dim = @getimagesize( $path );
+	if ( ! is_array( $dim ) ) {
+		return;
+	}
+	$max = abh_fb_imported_max_edge();
+	if ( (int) $dim[0] <= $max && (int) $dim[1] <= $max ) {
+		return;
+	}
+	if ( ! function_exists( 'wp_get_image_editor' ) ) {
+		require_once ABSPATH . 'wp-admin/includes/image.php';
+	}
+	$editor = wp_get_image_editor( $path );
+	if ( is_wp_error( $editor ) ) {
+		return;
+	}
+	$mime = abh_fb_attachment_mime( $attachment_id );
+	if ( $mime === 'image/jpeg' ) {
+		$editor->set_quality( 85 );
+	}
+	abh_fb_fit_image_editor( $editor );
+	$dir  = pathinfo( $path, PATHINFO_DIRNAME );
+	$base = pathinfo( $path, PATHINFO_FILENAME );
+	$ext  = $mime === 'image/png' ? 'png' : ( $mime === 'image/gif' ? 'gif' : 'jpg' );
+	$dest = trailingslashit( $dir ) . wp_unique_filename( $dir, $base . '-fit.' . $ext );
+	$saved = $editor->save( $dest, $mime !== '' ? $mime : 'image/jpeg' );
+	if ( is_wp_error( $saved ) || empty( $saved['path'] ) || ! is_readable( $saved['path'] ) ) {
+		return;
+	}
+	if ( empty( $saved['mime-type'] ) ) {
+		$saved['mime-type'] = $mime !== '' ? $mime : 'image/jpeg';
+	}
+	$was = abh_fb_gallery_importing();
+	abh_fb_gallery_importing( true );
+	abh_fb_replace_attachment_with_jpeg( $attachment_id, $saved );
+	abh_fb_gallery_importing( $was );
+}
+
+/**
+ * Convert, cap, and slim a file we imported for a writeup gallery.
+ *
+ * Library images that are already Facebook-safe are left alone.
+ *
+ * @param int $attachment_id Attachment ID.
+ * @param int $movie_id      Movie ID.
+ * @return int
+ */
+function abh_fb_prepare_imported_attachment( $attachment_id, $movie_id = 0 ) {
+	$attachment_id = abh_fb_ensure_accepted_attachment( (int) $attachment_id, (int) $movie_id );
+	if ( $attachment_id < 1 ) {
+		return 0;
+	}
+	if ( ! abh_fb_gallery_importing() && ! abh_fb_attachment_is_writeup_import( $attachment_id ) ) {
+		return $attachment_id;
+	}
+	update_post_meta( $attachment_id, '_abh_writeup_import', '1' );
+	abh_fb_constrain_attachment_image( $attachment_id );
+	abh_fb_slim_attachment_sizes( $attachment_id );
+	return $attachment_id;
+}
+
+/**
+ * @param int $attachment_id Attachment ID.
+ * @param int $movie_id      Movie that just dropped this ID.
+ * @return bool
+ */
+function abh_fb_gallery_attachment_used_elsewhere( $attachment_id, $movie_id ) {
+	global $wpdb;
+	$attachment_id = (int) $attachment_id;
+	$movie_id      = (int) $movie_id;
+	$rows          = $wpdb->get_results(
+		$wpdb->prepare(
+			"SELECT post_id, meta_value FROM {$wpdb->postmeta} WHERE meta_key = 'abh_fb_image_ids' AND post_id <> %d",
+			$movie_id
+		)
+	);
+	foreach ( (array) $rows as $row ) {
+		$ids = maybe_unserialize( $row->meta_value );
+		if ( ! is_array( $ids ) ) {
+			continue;
+		}
+		if ( in_array( $attachment_id, array_map( 'intval', $ids ), true ) ) {
+			return true;
+		}
+	}
+	return false;
+}
+
+/**
+ * Delete a movie-owned import that left the gallery.
+ *
+ * @param int $attachment_id Attachment ID.
+ * @param int $movie_id      Movie ID.
+ */
+function abh_fb_maybe_delete_gallery_attachment( $attachment_id, $movie_id ) {
+	$attachment_id = (int) $attachment_id;
+	$movie_id      = (int) $movie_id;
+	if ( $attachment_id < 1 || $movie_id < 1 ) {
+		return;
+	}
+	if ( (int) wp_get_post_parent_id( $attachment_id ) !== $movie_id ) {
+		return;
+	}
+	if ( (int) get_post_thumbnail_id( $movie_id ) === $attachment_id ) {
+		return;
+	}
+	if ( ! abh_fb_attachment_is_writeup_import( $attachment_id ) ) {
+		return;
+	}
+	if ( abh_fb_gallery_attachment_used_elsewhere( $attachment_id, $movie_id ) ) {
+		return;
+	}
+	wp_delete_attachment( $attachment_id, true );
+}
+
+/**
+ * Save gallery IDs and delete imported stills that were removed.
+ *
+ * @param int   $movie_id Movie ID.
+ * @param int[] $ids      Attachment IDs.
+ * @return int[]
+ */
+function abh_fb_sync_gallery_ids( $movie_id, $ids ) {
+	$movie_id = (int) $movie_id;
+	$old      = get_post_meta( $movie_id, 'abh_fb_image_ids', true );
+	$old      = is_array( $old ) ? array_values( array_unique( array_map( 'intval', $old ) ) ) : array();
+	$ids      = abh_fb_sanitize_gallery_ids( $ids, $movie_id );
+	if ( $ids ) {
+		update_post_meta( $movie_id, 'abh_fb_image_ids', $ids );
+	} else {
+		delete_post_meta( $movie_id, 'abh_fb_image_ids' );
+	}
+	foreach ( array_diff( $old, $ids ) as $att ) {
+		abh_fb_maybe_delete_gallery_attachment( (int) $att, $movie_id );
+	}
+	return $ids;
+}
+
+/**
+ * Keep only the gallery sizes when generating metadata for an import.
+ *
+ * @param array $sizes          Registered sizes.
+ * @param array $metadata       Unused.
+ * @param int   $attachment_id  Attachment ID.
+ * @return array
+ */
+function abh_fb_limit_gallery_image_sizes( $sizes, $metadata = array(), $attachment_id = 0 ) {
+	if ( ! is_array( $sizes ) ) {
+		return $sizes;
+	}
+	if ( ! abh_fb_gallery_importing() && ! abh_fb_attachment_is_writeup_import( (int) $attachment_id ) ) {
+		return $sizes;
+	}
+	return array_intersect_key( $sizes, array_flip( abh_fb_gallery_kept_sizes() ) );
+}
+add_filter( 'intermediate_image_sizes_advanced', 'abh_fb_limit_gallery_image_sizes', 10, 3 );
+
+/**
+ * ShortPixel backup copies double the size of every import.
+ *
+ * @param bool   $skip    Whether to skip.
+ * @param string $path    File path.
+ * @param bool   $is_main Unused.
+ * @return bool
+ */
+function abh_fb_skip_shortpixel_backup( $skip, $path = '', $is_main = false ) {
+	if ( $skip || abh_fb_gallery_importing() ) {
+		return true;
+	}
+	$path = (string) $path;
+	if ( $path === '' ) {
+		return $skip;
+	}
+	$uploads = wp_get_upload_dir();
+	$base    = isset( $uploads['basedir'] ) ? trailingslashit( (string) $uploads['basedir'] ) : '';
+	if ( $base === '' || strpos( $path, $base ) !== 0 ) {
+		return $skip;
+	}
+	$rel = ltrim( str_replace( '\\', '/', substr( $path, strlen( $base ) ) ), '/' );
+	global $wpdb;
+	$id = (int) $wpdb->get_var(
+		$wpdb->prepare(
+			"SELECT post_id FROM {$wpdb->postmeta} WHERE meta_key = '_wp_attached_file' AND meta_value = %s LIMIT 1",
+			$rel
+		)
+	);
+	if ( $id > 0 && abh_fb_attachment_is_writeup_import( $id ) ) {
+		return true;
+	}
+	return $skip;
+}
+add_filter( 'shortpixel/image/skip_backup', 'abh_fb_skip_shortpixel_backup', 10, 3 );
+
+/**
  * Local file Facebook can upload, or empty.
  *
  * @param int $attachment_id Attachment ID.
@@ -362,7 +840,7 @@ function abh_fb_attachment_source( $attachment_id ) {
 	}
 	$check = wp_check_filetype( $path );
 	$mime  = isset( $check['type'] ) ? (string) $check['type'] : '';
-	$ok    = array( 'image/jpeg', 'image/png', 'image/gif' );
+	$ok    = abh_fb_accepted_image_mimes();
 	$size  = filesize( $path );
 	$convert = ! in_array( $mime, $ok, true ) || ( $size && $size > 8 * 1024 * 1024 );
 	if ( ! $convert && function_exists( 'wp_getimagesize' ) ) {

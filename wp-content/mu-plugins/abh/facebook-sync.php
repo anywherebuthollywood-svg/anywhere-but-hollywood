@@ -388,6 +388,9 @@ function abh_fb_sideload_images( $movie_id, $urls ) {
 	require_once ABSPATH . 'wp-admin/includes/file.php';
 	require_once ABSPATH . 'wp-admin/includes/media.php';
 	require_once ABSPATH . 'wp-admin/includes/image.php';
+	if ( function_exists( 'abh_fb_gallery_importing' ) ) {
+		abh_fb_gallery_importing( true );
+	}
 	$ids = array();
 	foreach ( $urls as $url ) {
 		$clean = esc_url_raw( $url );
@@ -397,20 +400,39 @@ function abh_fb_sideload_images( $movie_id, $urls ) {
 		$key = abh_fb_image_key( $clean );
 		$had = abh_fb_attachment_by_key( $key );
 		if ( $had && abh_fb_attachment_file_ok( $had ) ) {
-			$ids[] = $had;
+			if ( function_exists( 'abh_fb_prepare_imported_attachment' ) ) {
+				$safe = abh_fb_prepare_imported_attachment( $had, (int) $movie_id );
+				if ( $safe > 0 ) {
+					$ids[] = $safe;
+				}
+			} else {
+				$ids[] = $had;
+			}
 			continue;
 		}
 		if ( $had ) {
 			$restored = abh_fb_restore_attachment_file( $had, $clean );
 			if ( ! is_wp_error( $restored ) ) {
 				update_post_meta( $had, 'abh_fb_source', $clean );
-				$ids[] = $had;
+				if ( function_exists( 'abh_fb_prepare_imported_attachment' ) ) {
+					$safe = abh_fb_prepare_imported_attachment( $had, (int) $movie_id );
+					if ( $safe > 0 ) {
+						$ids[] = $safe;
+					}
+				} else {
+					$ids[] = $had;
+				}
 				continue;
 			}
 		}
 		$att = media_sideload_image( $clean, $movie_id, '', 'id' );
 		if ( is_wp_error( $att ) ) {
-			if ( $had ) {
+			if ( $had && function_exists( 'abh_fb_prepare_imported_attachment' ) ) {
+				$safe = abh_fb_prepare_imported_attachment( $had, (int) $movie_id );
+				if ( $safe > 0 ) {
+					$ids[] = $safe;
+				}
+			} elseif ( $had ) {
 				$ids[] = $had;
 			}
 			continue;
@@ -420,9 +442,20 @@ function abh_fb_sideload_images( $movie_id, $urls ) {
 			delete_post_meta( $had, 'abh_fb_image_key' );
 			abh_fb_delete_broken_attachment( $had );
 		}
+		if ( function_exists( 'abh_fb_prepare_imported_attachment' ) ) {
+			$safe = abh_fb_prepare_imported_attachment( $att, (int) $movie_id );
+			if ( $safe < 1 ) {
+				continue;
+			}
+			$att = $safe;
+		}
 		update_post_meta( $att, 'abh_fb_image_key', $key );
 		update_post_meta( $att, 'abh_fb_source', $clean );
+		update_post_meta( $att, '_abh_writeup_import', '1' );
 		$ids[] = $att;
+	}
+	if ( function_exists( 'abh_fb_gallery_importing' ) ) {
+		abh_fb_gallery_importing( false );
 	}
 	return array_values( array_unique( array_filter( $ids ) ) );
 }
@@ -477,7 +510,11 @@ function abh_fb_repair_movie_images( $movie_id ) {
 	}
 	$new_ids = abh_fb_sideload_images( $movie_id, $urls );
 	if ( $new_ids ) {
-		update_post_meta( $movie_id, 'abh_fb_image_ids', $new_ids );
+		if ( function_exists( 'abh_fb_sync_gallery_ids' ) ) {
+			$new_ids = abh_fb_sync_gallery_ids( $movie_id, $new_ids );
+		} else {
+			update_post_meta( $movie_id, 'abh_fb_image_ids', $new_ids );
+		}
 		return array(
 			'status' => 'repaired',
 			'ids'    => $new_ids,
@@ -1457,7 +1494,11 @@ function abh_fb_apply_post_to_movie( $fb_post ) {
 	}
 	$image_ids = abh_fb_sideload_images( $movie_id, abh_fb_collect_image_urls( $fb_post ) );
 	if ( $image_ids ) {
-		update_post_meta( $movie_id, 'abh_fb_image_ids', $image_ids );
+		if ( function_exists( 'abh_fb_sync_gallery_ids' ) ) {
+			abh_fb_sync_gallery_ids( $movie_id, $image_ids );
+		} else {
+			update_post_meta( $movie_id, 'abh_fb_image_ids', $image_ids );
+		}
 	}
 	delete_post_meta( $movie_id, 'abh_editorial_manual' );
 	if ( function_exists( 'abh_fb_apply_physical_comment' ) ) {

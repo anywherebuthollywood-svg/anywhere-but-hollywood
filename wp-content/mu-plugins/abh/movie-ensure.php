@@ -751,6 +751,223 @@ function abh_retarget_movie_tmdb( $old_slug, $new_tmdb ) {
 	);
 }
 
+function abh_tmdb_id_from_movie( $movie_id ) {
+	$movie_id = (int) $movie_id;
+	if ( $movie_id < 1 ) {
+		return 0;
+	}
+	$raw = get_post_meta( $movie_id, 'cf_tmdb_id', true );
+	$id  = function_exists( 'abh_normalize_tmdb_id' ) ? abh_normalize_tmdb_id( $raw ) : preg_replace( '/[^0-9]/', '', (string) $raw );
+	if ( (int) $id > 0 ) {
+		return (int) $id;
+	}
+	$slug = get_post_field( 'post_name', $movie_id );
+	$id   = function_exists( 'abh_normalize_tmdb_id' ) ? abh_normalize_tmdb_id( $slug ) : preg_replace( '/[^0-9]/', '', (string) $slug );
+	return (int) $id;
+}
+
+function abh_tmdb_still_url( $file_path, $size = 'w1280' ) {
+	$path = trim( (string) $file_path );
+	if ( $path === '' ) {
+		return '';
+	}
+	if ( strpos( $path, 'http://' ) === 0 || strpos( $path, 'https://' ) === 0 ) {
+		return esc_url_raw( $path );
+	}
+	if ( $path[0] !== '/' ) {
+		$path = '/' . $path;
+	}
+	$size = preg_replace( '/[^a-z0-9]/', '', (string) $size );
+	if ( $size === '' ) {
+		$size = 'w1280';
+	}
+	return esc_url_raw( 'https://image.tmdb.org/t/p/' . $size . $path );
+}
+
+/**
+ * TMDB backdrop paths, stills first, then posters if the set is short.
+ *
+ * @param int $tmdb_id
+ * @param int $limit
+ * @param string $skip_path Poster path already used as the featured image.
+ * @return string[]
+ */
+function abh_tmdb_pick_still_paths( $tmdb_id, $limit = 4, $skip_path = '' ) {
+	$tmdb_id = (int) $tmdb_id;
+	$limit   = max( 1, (int) $limit );
+	if ( $tmdb_id < 1 || ! function_exists( 'abh_tmdb_get_json' ) ) {
+		return array();
+	}
+	$data = abh_tmdb_get_json( 'movie/' . $tmdb_id . '/images' );
+	if ( ! is_array( $data ) ) {
+		return array();
+	}
+	$skip = trim( (string) $skip_path );
+	$rank = function ( $rows ) use ( $skip ) {
+		$out = array();
+		foreach ( (array) $rows as $row ) {
+			if ( ! is_array( $row ) ) {
+				continue;
+			}
+			$path = isset( $row['file_path'] ) ? (string) $row['file_path'] : '';
+			if ( $path === '' || $path === $skip ) {
+				continue;
+			}
+			$width = isset( $row['width'] ) ? (int) $row['width'] : 0;
+			if ( $width > 0 && $width < 780 ) {
+				continue;
+			}
+			$lang  = isset( $row['iso_639_1'] ) ? trim( (string) $row['iso_639_1'] ) : '';
+			$votes = isset( $row['vote_count'] ) ? (int) $row['vote_count'] : 0;
+			$avg   = isset( $row['vote_average'] ) ? (float) $row['vote_average'] : 0.0;
+			$out[] = array(
+				'path'  => $path,
+				'score' => ( $lang === '' ? 10000 : 0 ) + ( $votes * 20 ) + (int) round( $avg * 10 ) + min( $width, 4000 ) / 100,
+			);
+		}
+		usort(
+			$out,
+			function ( $a, $b ) {
+				return $b['score'] <=> $a['score'];
+			}
+		);
+		return wp_list_pluck( $out, 'path' );
+	};
+	$paths = $rank( isset( $data['backdrops'] ) ? $data['backdrops'] : array() );
+	if ( count( $paths ) < $limit ) {
+		foreach ( $rank( isset( $data['posters'] ) ? $data['posters'] : array() ) as $path ) {
+			if ( ! in_array( $path, $paths, true ) ) {
+				$paths[] = $path;
+			}
+			if ( count( $paths ) >= $limit ) {
+				break;
+			}
+		}
+	}
+	return array_slice( $paths, 0, $limit );
+}
+
+function abh_movie_existing_tmdb_still( $movie_id, $file_path ) {
+	$movie_id  = (int) $movie_id;
+	$file_path = (string) $file_path;
+	if ( $movie_id < 1 || $file_path === '' ) {
+		return 0;
+	}
+	$found = get_posts(
+		array(
+			'post_type'      => 'attachment',
+			'post_parent'    => $movie_id,
+			'posts_per_page' => 1,
+			'fields'         => 'ids',
+			'no_found_rows'  => true,
+			'meta_key'       => '_abh_tmdb_file',
+			'meta_value'     => $file_path,
+		)
+	);
+	return $found ? (int) $found[0] : 0;
+}
+
+function abh_sideload_tmdb_still( $movie_id, $file_path ) {
+	$movie_id = (int) $movie_id;
+	$have     = abh_movie_existing_tmdb_still( $movie_id, $file_path );
+	if ( $have > 0 && function_exists( 'abh_movie_attachment_file_ok' ) && abh_movie_attachment_file_ok( $have ) ) {
+		if ( function_exists( 'abh_fb_prepare_imported_attachment' ) ) {
+			$safe = abh_fb_prepare_imported_attachment( $have, $movie_id );
+			if ( $safe > 0 ) {
+				return $safe;
+			}
+		} else {
+			return $have;
+		}
+	}
+	$url = abh_tmdb_still_url( $file_path );
+	if ( $url === '' || $movie_id < 1 ) {
+		return 0;
+	}
+	require_once ABSPATH . 'wp-admin/includes/file.php';
+	require_once ABSPATH . 'wp-admin/includes/media.php';
+	require_once ABSPATH . 'wp-admin/includes/image.php';
+	$title = get_the_title( $movie_id );
+	if ( $title === '' ) {
+		$title = (string) get_post_meta( $movie_id, 'cf_movie_name', true );
+	}
+	if ( function_exists( 'abh_fb_gallery_importing' ) ) {
+		abh_fb_gallery_importing( true );
+	}
+	$att = media_sideload_image( $url, $movie_id, $title, 'id' );
+	if ( is_wp_error( $att ) || (int) $att < 1 ) {
+		if ( function_exists( 'abh_fb_gallery_importing' ) ) {
+			abh_fb_gallery_importing( false );
+		}
+		return 0;
+	}
+	$att = (int) $att;
+	if ( function_exists( 'abh_fb_prepare_imported_attachment' ) ) {
+		$safe = abh_fb_prepare_imported_attachment( $att, $movie_id );
+		if ( $safe < 1 ) {
+			if ( function_exists( 'abh_fb_gallery_importing' ) ) {
+				abh_fb_gallery_importing( false );
+			}
+			return 0;
+		}
+		$att = $safe;
+	}
+	if ( function_exists( 'abh_fb_gallery_importing' ) ) {
+		abh_fb_gallery_importing( false );
+	}
+	update_post_meta( $att, '_abh_tmdb_file', $file_path );
+	update_post_meta( $att, '_abh_writeup_import', '1' );
+	return $att;
+}
+
+/**
+ * Sideload four TMDB stills onto a movie writeup gallery.
+ *
+ * @param int $movie_id
+ * @param int $limit
+ * @return int[]|WP_Error
+ */
+function abh_movie_pull_tmdb_writeup_photos( $movie_id, $limit = 4 ) {
+	$movie_id = (int) $movie_id;
+	$limit    = max( 1, (int) $limit );
+	$post     = get_post( $movie_id );
+	if ( ! $post || $post->post_type !== 'movie' ) {
+		return new WP_Error( 'abh_movie', 'Not a movie page.' );
+	}
+	$tmdb = abh_tmdb_id_from_movie( $movie_id );
+	if ( $tmdb < 1 ) {
+		return new WP_Error( 'abh_tmdb', 'This movie has no TMDB id.' );
+	}
+	if ( ! function_exists( 'abh_tmdb_api_key' ) || abh_tmdb_api_key() === '' ) {
+		return new WP_Error( 'abh_tmdb_key', 'Add a TMDB API key first.' );
+	}
+	if ( function_exists( 'set_time_limit' ) ) {
+		set_time_limit( 120 );
+	}
+	$skip  = (string) get_post_meta( $movie_id, 'cf_poster_path', true );
+	$paths = abh_tmdb_pick_still_paths( $tmdb, $limit, $skip );
+	if ( ! $paths ) {
+		return new WP_Error( 'abh_tmdb_stills', 'TMDB had no stills for this film.' );
+	}
+	$ids = array();
+	foreach ( $paths as $path ) {
+		$att = abh_sideload_tmdb_still( $movie_id, $path );
+		if ( $att > 0 ) {
+			$ids[] = $att;
+		}
+	}
+	$ids = array_values( array_unique( array_filter( array_map( 'intval', $ids ) ) ) );
+	if ( function_exists( 'abh_fb_sync_gallery_ids' ) ) {
+		$ids = abh_fb_sync_gallery_ids( $movie_id, $ids );
+	} elseif ( $ids ) {
+		update_post_meta( $movie_id, 'abh_fb_image_ids', $ids );
+	}
+	if ( ! $ids ) {
+		return new WP_Error( 'abh_tmdb_sideload', 'Could not download the TMDB stills.' );
+	}
+	return $ids;
+}
+
 if ( defined( 'WP_CLI' ) && WP_CLI ) {
 	WP_CLI::add_command(
 		'abh attach-posters',

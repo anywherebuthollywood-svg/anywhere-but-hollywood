@@ -233,7 +233,10 @@ function abh_perf_sync_custom_css_file() {
 	if ( ! $paths ) {
 		return '';
 	}
-	$css  = (string) wp_get_custom_css();
+	$css = (string) wp_get_custom_css();
+	if ( $css !== '' && ( str_contains( $css, '&gt;' ) || str_contains( $css, '&lt;' ) || str_contains( $css, '&amp;' ) ) ) {
+		$css = html_entity_decode( $css, ENT_QUOTES | ENT_HTML5, 'UTF-8' );
+	}
 	$hash = $css === '' ? '' : hash( 'sha256', $css );
 	$prev = (string) get_option( 'abh_custom_css_hash', '' );
 	if ( $hash === $prev && ( $hash === '' || file_exists( $paths['dir'] ) ) ) {

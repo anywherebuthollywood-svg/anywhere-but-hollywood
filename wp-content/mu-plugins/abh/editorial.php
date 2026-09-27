@@ -586,7 +586,7 @@ add_action(
 				}
 				echo '</div>';
 				echo '<p><button type="button" class="button" id="abh_pick_images">Add photos</button></p>';
-				echo '<p class="description">Drag to set the order. Shown in the writeup gallery on the movie page, and included in this order when posting to Facebook. Update the movie to save it.</p>';
+				echo '<p class="description">Drag to set the order. Shown in the writeup gallery on the movie page, and included in this order when posting to Facebook. WebP, AVIF, and other types Facebook rejects are stored as JPEG. Update the movie to save it.</p>';
 				echo '<style>
 .abh-thumbs{display:flex;flex-wrap:wrap;gap:.5rem;margin:.35rem 0}
 .abh-thumbs .abh-thumb{position:relative;width:72px;height:72px;border-radius:4px;overflow:hidden;border:1px solid #c3c4c7;background:#f0f0f1;cursor:grab}
@@ -984,7 +984,9 @@ add_action(
 				}
 			}
 			$ok = array_values( array_unique( $ok ) );
-			if ( $ok ) {
+			if ( function_exists( 'abh_fb_sync_gallery_ids' ) ) {
+				abh_fb_sync_gallery_ids( (int) $post_id, $ok );
+			} elseif ( $ok ) {
 				update_post_meta( $post_id, 'abh_fb_image_ids', $ok );
 			} else {
 				delete_post_meta( $post_id, 'abh_fb_image_ids' );

@@ -58,9 +58,9 @@ body.admin-bar header#masthead {
 /* ============================================================
    POSTER HERO
 ============================================================ */
-.poster-hero,
-body.single-movie .entry-content > .poster-hero {
+.poster-hero {
   position: relative;
+  isolation: isolate;
   overflow: hidden;
   display: flex !important;
   visibility: visible !important;
@@ -70,7 +70,8 @@ body.single-movie .entry-content > .poster-hero {
   clear: both;
   width: 100%;
   min-height: 220px;
-  padding: 0;
+  max-height: 440px;
+  padding: 12px 0;
   background:
     radial-gradient(circle at center, #ffffff10, #000000 100%),
     url("https://www.transparenttextures.com/patterns/noise.png");
@@ -83,24 +84,29 @@ body.single-movie .entry-content > .poster-hero {
   position: absolute;
   inset: 0;
   background-image: var(--poster-bg);
-  background-size: cover;
+  background-size: contain;
+  background-repeat: no-repeat;
   background-position: center;
-  filter: blur(10px) brightness(0.5);
-  transform: scale(1.15);
+  filter: blur(18px) brightness(0.35);
+  transform: scale(1.35);
   z-index: 0;
 }
 
 .poster-hero img,
-body.single-movie .entry-content > .poster-hero img {
+body.single-movie .poster-hero img {
   position: relative;
   z-index: 1;
   display: block !important;
   visibility: visible !important;
   box-shadow: 0 0 40px rgba(0, 0, 0, 0.4);
-  max-height: 400px;
-  width: auto;
-  height: auto;
-  object-fit: contain;
+  max-height: 400px !important;
+  max-width: min(100%, 280px) !important;
+  width: auto !important;
+  height: auto !important;
+  min-width: 0;
+  min-height: 0;
+  flex: 0 0 auto;
+  object-fit: contain !important;
 }
 
 .abh-avg-rating {

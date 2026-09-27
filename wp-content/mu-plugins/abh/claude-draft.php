@@ -2291,7 +2291,7 @@ function abh_claude_agent_pick_suggestion( $steer = null ) {
 /**
  * Suggest a film, draft the writeup and viewing notes, and save a writeup draft.
  *
- * The resemblance line stays private. Photos are left as they are. Facebook stays off.
+ * The resemblance line stays private. Empty photo galleries get TMDB stills. Facebook stays off.
  *
  * @return array|WP_Error
  */
@@ -2335,6 +2335,13 @@ function abh_claude_agent_draft_one( $steer = null ) {
 			$editions = null;
 		}
 		$existing = get_post_meta( $movie_id, 'abh_fb_image_ids', true );
+		$existing = is_array( $existing ) ? array_values( array_filter( array_map( 'intval', $existing ) ) ) : array();
+		if ( ! $existing && function_exists( 'abh_movie_pull_tmdb_writeup_photos' ) ) {
+			$photos = abh_movie_pull_tmdb_writeup_photos( $movie_id, 4 );
+			if ( ! is_wp_error( $photos ) && is_array( $photos ) ) {
+				$existing = $photos;
+			}
+		}
 		$saved    = function_exists( 'abh_publish_movie_writeup' )
 			? abh_publish_movie_writeup(
 				$movie_id,
