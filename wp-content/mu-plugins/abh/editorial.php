@@ -579,7 +579,11 @@ add_action(
 					if ( ! $src ) {
 						continue;
 					}
-					echo '<div class="abh-thumb" draggable="true" data-id="' . esc_attr( (string) $aid ) . '">';
+					$full = wp_get_attachment_image_url( $aid, 'large' );
+					if ( ! $full ) {
+						$full = wp_get_attachment_url( $aid );
+					}
+					echo '<div class="abh-thumb" draggable="true" data-id="' . esc_attr( (string) $aid ) . '" data-full="' . esc_url( $full ? $full : $src ) . '">';
 					echo '<img src="' . esc_url( $src ) . '" alt="" />';
 					echo '<button type="button" class="abh-thumb-remove" aria-label="Remove">&times;</button>';
 					echo '</div>';
@@ -590,13 +594,18 @@ add_action(
 				echo '<button type="button" class="button" id="abh_pick_images">Add photos</button> ';
 				echo '<button type="button" class="button" id="abh_tmdb_photos"' . disabled( ! $tmdb_photos, true, false ) . '>' . ( $image_ids ? 'Pull more TMDB stills' : 'Pull TMDB stills' ) . '</button>';
 				echo '</p>';
-				echo '<p class="description" id="abh_tmdb_photos_status">Drag to set the order. Pull more TMDB stills if these are weak — it skips ones you already have or removed. Unused TMDB stills are deleted from the server when you remove them or update the movie. Shown in the writeup gallery and included in this order when posting to Facebook. WebP, AVIF, and other types Facebook rejects are stored as JPEG.</p>';
+				echo '<p class="description" id="abh_tmdb_photos_status">Click a still to enlarge it. Drag to set the order. Pull more TMDB stills if these are weak — it skips ones you already have or removed. Unused TMDB stills are deleted from the server when you remove them or update the movie. Shown in the writeup gallery and included in this order when posting to Facebook. WebP, AVIF, and other types Facebook rejects are stored as JPEG.</p>';
 				echo '<style>
 .abh-thumbs{display:flex;flex-wrap:wrap;gap:.5rem;margin:.35rem 0}
-.abh-thumbs .abh-thumb{position:relative;width:72px;height:72px;border-radius:4px;overflow:hidden;border:1px solid #c3c4c7;background:#f0f0f1;cursor:grab}
-.abh-thumbs .abh-thumb.is-dragging{opacity:.45}
+.abh-thumbs .abh-thumb{position:relative;width:72px;height:72px;border-radius:4px;overflow:hidden;border:1px solid #c3c4c7;background:#f0f0f1;cursor:zoom-in}
+.abh-thumbs .abh-thumb.is-sortable,.abh-thumbs .abh-thumb[draggable="true"]{cursor:grab}
+.abh-thumbs .abh-thumb.is-dragging{opacity:.45;cursor:grabbing}
 .abh-thumbs .abh-thumb img{width:100%;height:100%;object-fit:cover;display:block;pointer-events:none}
-.abh-thumbs .abh-thumb button{position:absolute;top:2px;right:2px;width:22px;height:22px;border:0;border-radius:50%;background:rgba(0,0,0,.65);color:#fff;cursor:pointer;line-height:1}
+.abh-thumbs .abh-thumb button{position:absolute;top:2px;right:2px;width:22px;height:22px;border:0;border-radius:50%;background:rgba(0,0,0,.65);color:#fff;cursor:pointer;line-height:1;z-index:1}
+.abh-still-lightbox{position:fixed;inset:0;z-index:100000;background:rgba(0,0,0,.82);display:flex;align-items:center;justify-content:center;padding:2rem}
+.abh-still-lightbox[hidden]{display:none}
+.abh-still-lightbox img{max-width:min(1280px,96vw);max-height:92vh;width:auto;height:auto;object-fit:contain;box-shadow:0 8px 40px rgba(0,0,0,.45);background:#111}
+.abh-still-lightbox-close{position:absolute;top:12px;right:16px;width:36px;height:36px;border:0;border-radius:50%;background:rgba(255,255,255,.15);color:#fff;font-size:22px;line-height:1;cursor:pointer}
 </style>';
 				echo '<script>
 (function(){
@@ -611,6 +620,42 @@ add_action(
   var ajaxUrl = ' . wp_json_encode( admin_url( 'admin-ajax.php' ) ) . ';
   var movieId = ' . (int) $post->ID . ';
   var galleryTimer = null;
+  var dragged = false;
+  function closeStill(){
+    var box = document.getElementById("abh_still_lightbox");
+    if (box) box.hidden = true;
+  }
+  function openStill(url){
+    if (!url) return;
+    var box = document.getElementById("abh_still_lightbox");
+    if (!box) {
+      box = document.createElement("div");
+      box.id = "abh_still_lightbox";
+      box.className = "abh-still-lightbox";
+      box.hidden = true;
+      box.innerHTML = "<button type=\\"button\\" class=\\"abh-still-lightbox-close\\" aria-label=\\"Close\\">&times;</button><img alt=\\"\\" />";
+      box.addEventListener("click", function(e){
+        if (e.target === box || (e.target.classList && e.target.classList.contains("abh-still-lightbox-close"))) closeStill();
+      });
+      document.addEventListener("keydown", function(e){ if (e.key === "Escape") closeStill(); });
+      document.body.appendChild(box);
+    }
+    box.querySelector("img").src = url;
+    box.hidden = false;
+  }
+  function stillUrl(wrap, done){
+    var url = wrap && wrap.dataset ? wrap.dataset.full : "";
+    if (url) { done(url); return; }
+    var id = wrap ? parseInt(wrap.dataset.id, 10) : 0;
+    if (!id || !mediaReady() || !wp.media.attachment) { done(""); return; }
+    var att = wp.media.attachment(id);
+    att.fetch().then(function(){
+      var sizes = att.get("sizes") || {};
+      var full = (sizes.large && sizes.large.url) || (sizes.medium_large && sizes.medium_large.url) || att.get("url") || "";
+      wrap.dataset.full = full;
+      done(full);
+    });
+  }
   function syncPhotosButton(){
     if (!photosBtn) return;
     photosBtn.textContent = ids().length ? "Pull more TMDB stills" : "Pull TMDB stills";
@@ -655,6 +700,7 @@ add_action(
         e.preventDefault();
         return;
       }
+      dragged = true;
       wrap.classList.add("is-dragging");
       if (e.dataTransfer) {
         e.dataTransfer.effectAllowed = "move";
@@ -664,6 +710,7 @@ add_action(
     wrap.addEventListener("dragend", function(){
       wrap.classList.remove("is-dragging");
       syncFromDom();
+      setTimeout(function(){ dragged = false; }, 0);
     });
   }
   function setIds(list){ hidden.value = list.join(","); render(); syncPhotosButton(); persistWriteupGallery(); }
@@ -689,8 +736,9 @@ add_action(
       if (mediaReady() && wp.media.attachment) {
         var att = wp.media.attachment(id);
         att.fetch().then(function(){
-          var url = att.get("sizes") && att.get("sizes").thumbnail ? att.get("sizes").thumbnail.url : att.get("url");
-          img.src = url || "";
+          var sizes = att.get("sizes") || {};
+          img.src = (sizes.thumbnail && sizes.thumbnail.url) || att.get("url") || "";
+          wrap.dataset.full = (sizes.large && sizes.large.url) || (sizes.medium_large && sizes.medium_large.url) || att.get("url") || "";
         });
       }
     });
@@ -706,12 +754,17 @@ add_action(
     else preview.appendChild(dragging);
   });
   preview.addEventListener("click", function(e){
-    var btn = e.target.closest(".abh-thumb-remove");
-    if (!btn) return;
+    if (e.target.closest(".abh-thumb-remove")) {
+      e.preventDefault();
+      var gone = e.target.closest(".abh-thumb");
+      var id = gone ? parseInt(gone.dataset.id, 10) : 0;
+      if (id) setIds(ids().filter(function(x){ return x !== id; }));
+      return;
+    }
+    var wrap = e.target.closest(".abh-thumb");
+    if (!wrap || dragged) return;
     e.preventDefault();
-    var wrap = btn.closest(".abh-thumb");
-    var id = wrap ? parseInt(wrap.dataset.id, 10) : 0;
-    if (id) setIds(ids().filter(function(x){ return x !== id; }));
+    stillUrl(wrap, openStill);
   });
   var frame;
   pickBtn.addEventListener("click", function(e){
