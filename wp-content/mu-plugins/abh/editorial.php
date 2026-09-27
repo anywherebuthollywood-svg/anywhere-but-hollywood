@@ -1265,7 +1265,7 @@ function abh_writeup_queue_row_labels( $ids = null ) {
 		$label = $ts ? wp_date( 'D, M j, g:i a', $ts ) : '';
 		$kind  = (string) $row['kind'];
 		$out[ $id ] = array(
-			'state'   => $kind === 'held' ? 'Not on site' : 'Pending',
+			'state'   => $kind === 'held' ? 'Scheduled' : 'Needs Approval',
 			'when'    => $label,
 			'pending' => $kind === 'pending' ? (string) get_post_meta( $id, 'abh_writeup_pending_at', true ) : '',
 			'held'    => $kind === 'held' && $ts ? wp_date( 'Y-m-d\TH:i', $ts ) : '',
@@ -1923,7 +1923,7 @@ add_filter(
 		if ( function_exists( 'abh_writeup_is_draft' ) && abh_writeup_is_draft( $post->ID ) ) {
 			$pending_ts = function_exists( 'abh_writeup_pending_ts' ) ? abh_writeup_pending_ts( $post->ID ) : 0;
 			if ( $pending_ts > time() ) {
-				$states['abh_pending'] = 'Pending';
+				$states['abh_pending'] = 'Needs Approval';
 			} else {
 				$states['abh_draft'] = 'Writeup draft';
 			}
@@ -1934,7 +1934,7 @@ add_filter(
 			return $states;
 		}
 		if ( abh_writeup_is_held( $post->ID ) ) {
-			$states['abh_held'] = '<span style="color:#b32d2e">Not on site</span>';
+			$states['abh_held'] = '<span style="color:#b32d2e">Scheduled</span>';
 		}
 		return $states;
 	},
@@ -2314,14 +2314,25 @@ add_action(
 add_filter(
 	'manage_movie_posts_columns',
 	function ( $cols ) {
-		$new = array();
+		$new    = array();
+		$author = null;
 		foreach ( $cols as $key => $label ) {
+			if ( $key === 'author' ) {
+				$author = $label;
+				continue;
+			}
 			$new[ $key ] = $label;
 			if ( $key === 'title' ) {
 				$new['abh_writeup']  = 'Writeup';
 				$new['abh_facebook'] = 'Facebook';
-				$new['abh_media']    = 'Media';
+				$new['abh_media']    = 'Physical Media';
 			}
+			if ( $key === 'taxonomy-movie_category' ) {
+				$new[ $key ] = 'Category';
+			}
+		}
+		if ( $author !== null ) {
+			$new['author'] = $author;
 		}
 		return $new;
 	}
@@ -2338,7 +2349,7 @@ add_action(
 					if ( abh_movie_list_schedule_reorder() && function_exists( 'abh_user_can_compose_writeup' ) && abh_user_can_compose_writeup() ) {
 						echo '<span class="abh-schedule-handle dashicons dashicons-menu" title="Drag to another morning" role="button" aria-label="Drag to another morning"></span> ';
 					}
-					echo '<strong>Pending approval</strong><br>';
+					echo '<strong>Needs Approval</strong><br>';
 					echo '<span class="description abh-schedule-when">' . esc_html( wp_date( 'D, M j, g:i a', $pending ) ) . '</span>';
 					return;
 				}
@@ -2354,11 +2365,11 @@ add_action(
 				if ( abh_movie_list_held_reorder() && function_exists( 'abh_user_can_compose_writeup' ) && abh_user_can_compose_writeup() ) {
 					echo '<span class="abh-schedule-handle dashicons dashicons-menu" title="Drag to another morning" role="button" aria-label="Drag to another morning"></span> ';
 				}
-				echo '<strong style="color:#b32d2e">Not on site</strong><br>';
+				echo '<strong style="color:#b32d2e">Scheduled</strong><br>';
 				echo '<span class="description abh-schedule-when">' . esc_html( wp_date( 'D, M j, g:i a', $hold ) ) . '</span>';
 				return;
 			}
-			echo 'On site';
+			echo 'Published';
 			return;
 		}
 		if ( $column === 'abh_media' ) {
@@ -2470,10 +2481,7 @@ add_filter(
 		$cur     = abh_movie_admin_list_filter();
 		$base    = admin_url( 'edit.php?post_type=movie' );
 		$draft_n = function_exists( 'abh_movie_admin_draft_count' ) ? abh_movie_admin_draft_count() : 0;
-		$status  = get_post_status_object( 'draft' );
-		$label   = ( $status && isset( $status->label_count ) )
-			? translate_nooped_plural( $status->label_count, $draft_n )
-			: 'Drafts <span class="count">(%s)</span>';
+		$label   = 'Draft <span class="count">(%s)</span>';
 		$draft_on   = isset( $_GET['post_status'] ) && sanitize_key( wp_unslash( $_GET['post_status'] ) ) === 'draft';
 		$draft_html = sprintf(
 			'<a href="%s"%s>%s</a>',
@@ -2483,12 +2491,12 @@ add_filter(
 		);
 		$items = array(
 			'catalog'   => 'Catalog',
-			'pending'   => 'Pending',
-			'scheduled' => 'Not on site',
-			'on_site'   => 'On site',
+			'pending'   => 'Needs Approval',
+			'scheduled' => 'Scheduled',
+			'on_site'   => 'Published',
 			'facebook'  => 'Facebook',
-			'has_media' => 'Has media',
-			'no_media'  => 'No media',
+			'has_media' => 'Has Physical Media',
+			'no_media'  => 'No Physical Media',
 		);
 		$extra = array();
 		foreach ( $items as $key => $name ) {
