@@ -769,7 +769,10 @@ function abh_fb_comment_is_header_only( $message ) {
 		return true;
 	}
 	$clean = preg_replace( '/^\s*(VIEWING OPTIONS|PHYSICAL MEDIA)\s*:?\s*$/imu', '', $clean );
+	$clean = preg_replace( '/^\s*Viewing options and production details\s*:?\s*/iu', '', $clean );
+	$clean = preg_replace( '/^\s*Save this movie to your personal watchlist\s*:?\s*/iu', '', $clean );
 	$clean = preg_replace( '#https?://(?:www\.)?justwatch\.com\S*#i', '', $clean );
+	$clean = preg_replace( '#https?://(?:www\.)?anywherebuthollywood\.com\S*#i', '', $clean );
 	$clean = trim( preg_replace( '/\s+/', ' ', $clean ) );
 	return $clean === '';
 }
@@ -809,6 +812,9 @@ function abh_fb_comment_is_page_first_text( $message ) {
 		return true;
 	}
 	if ( preg_match( '/^\s*Viewing options and production details\s*:/i', $message ) ) {
+		return true;
+	}
+	if ( preg_match( '/^\s*Save this movie to your personal watchlist\s*:/i', $message ) ) {
 		return true;
 	}
 	if ( preg_match( '/^\s*(VIEWING OPTIONS|PHYSICAL MEDIA)\s*:?\s*$/imu', $message ) ) {

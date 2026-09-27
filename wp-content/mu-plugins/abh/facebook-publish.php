@@ -666,6 +666,13 @@ function abh_fb_normalize_comment_notes( $notes ) {
 }
 
 /**
+ * Default first-comment heading when staff leave the box blank.
+ */
+function abh_fb_default_first_comment_heading() {
+	return 'Save this movie to your personal watchlist:';
+}
+
+/**
  * Public movie URL used in the Facebook first comment.
  *
  * @param int $movie_id Movie post ID.
@@ -696,11 +703,14 @@ function abh_fb_format_first_comment( $movie_id ) {
 		}
 		return $custom;
 	}
+	$heading = function_exists( 'abh_fb_default_first_comment_heading' )
+		? abh_fb_default_first_comment_heading()
+		: 'Save this movie to your personal watchlist:';
 	if ( $url !== '' ) {
-		return "Viewing options and production details:\n\n" . $url;
+		return $heading . "\n\n" . $url;
 	}
 	if ( ! $want_link ) {
-		return 'Viewing options and production details:';
+		return $heading;
 	}
 	return '';
 }

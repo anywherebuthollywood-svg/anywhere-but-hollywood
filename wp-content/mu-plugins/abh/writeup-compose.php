@@ -1217,11 +1217,11 @@ function abh_compose_movie_form_state( $movie_id ) {
 	} elseif ( $kind !== 'live' && $kind !== 'held' && abh_timestamp_from_site_datetime( $when ) <= time() + 30 ) {
 		$when = abh_next_default_schedule_local();
 	}
-	$fb_live = false;
+	$fb_live = $kind !== 'live';
 	if ( $kind === 'draft' ) {
-		$fb_live = get_post_meta( $movie_id, 'abh_writeup_draft_fb', true ) === '1';
+		$fb_live = get_post_meta( $movie_id, 'abh_writeup_draft_fb', true ) !== '0';
 	} elseif ( $kind === 'held' ) {
-		$fb_live = get_post_meta( $movie_id, 'abh_fb_push_when_live', true ) === '1';
+		$fb_live = get_post_meta( $movie_id, 'abh_fb_push_when_live', true ) !== '0';
 	}
 	$ids  = get_post_meta( $movie_id, 'abh_fb_image_ids', true );
 	$imgs = is_array( $ids ) ? implode( ',', array_filter( array_map( 'intval', $ids ) ) ) : '';
@@ -1300,7 +1300,7 @@ function abh_compose_writeup_page() {
 	$sticky_over   = '';
 	$sticky_imgs   = '';
 	$sticky_poster = '';
-	$sticky_fb_live   = false;
+	$sticky_fb_live   = true;
 	$sticky_fb_footer = true;
 	$sticky_fb_first  = '';
 	$sticky_fb_link   = true;
@@ -1870,12 +1870,12 @@ function abh_compose_writeup_page() {
 					</label>
 					<div id="abh_fb_first_comment_wrap">
 						<label for="abh_fb_first_comment" class="screen-reader-text">Custom Facebook first comment</label>
-						<textarea class="large-text" rows="3" name="abh_fb_first_comment" id="abh_fb_first_comment" placeholder="Viewing options and production details:"><?php echo esc_textarea( $sticky_fb_first ); ?></textarea>
+						<textarea class="large-text" rows="3" name="abh_fb_first_comment" id="abh_fb_first_comment" placeholder="<?php echo esc_attr( function_exists( 'abh_fb_default_first_comment_heading' ) ? abh_fb_default_first_comment_heading() : 'Save this movie to your personal watchlist:' ); ?>"><?php echo esc_textarea( $sticky_fb_first ); ?></textarea>
 						<label>
 							<input type="checkbox" name="abh_fb_first_comment_link" id="abh_fb_first_comment_link" value="1" <?php checked( $sticky_fb_link ); ?> />
 							<span>Include site link</span>
 						</label>
-						<p class="description">Optional custom text. Leave blank for “Viewing options and production details”. The site link is the anywherebuthollywood.com movie page. Uncheck Facebook first comment to skip the comment.</p>
+						<p class="description">Optional custom text. Leave blank for “Save this movie to your personal watchlist”. The site link is the anywherebuthollywood.com movie page. Uncheck Facebook first comment to skip the comment.</p>
 					</div>
 				</div>
 				<div class="abh-field">
@@ -1892,7 +1892,7 @@ function abh_compose_writeup_page() {
 						<input type="checkbox" name="abh_push_fb_when_live" id="abh_push_fb_when_live" value="1" <?php checked( $sticky_fb_live ); ?> />
 						<span id="abh_push_fb_when_live_label">Also post to Facebook</span>
 					</label>
-					<p class="description" id="abh_push_fb_when_live_help">Optional, off by default. Leave unchecked to publish on the site only; you can post to Facebook afterward.</p>
+					<p class="description" id="abh_push_fb_when_live_help">On by default. Uncheck to publish on the site only; you can post to Facebook afterward.</p>
 				</div>
 				<?php elseif ( function_exists( 'abh_fb_has_credentials' ) && abh_fb_has_credentials() ) : ?>
 				<p class="description"><?php echo esc_html( function_exists( 'abh_fb_outbound_disabled_message' ) ? abh_fb_outbound_disabled_message() : 'Facebook posting is turned off on this environment.' ); ?></p>
@@ -2021,8 +2021,8 @@ function abh_compose_writeup_page() {
 			if (fbWhenLabel) fbWhenLabel.textContent = future ? "Post to Facebook when this goes live" : "Also post to Facebook";
 			if (fbWhenHelp) {
 				fbWhenHelp.textContent = future
-					? "Optional, off by default. Facebook goes out at the same time the writeup appears on the homepage."
-					: "Optional, off by default. Leave unchecked to publish on the site only; you can post to Facebook afterward.";
+					? "On by default. Facebook goes out at the same time the writeup appears on the homepage."
+					: "On by default. Uncheck to publish on the site only; you can post to Facebook afterward.";
 			}
 			if (publishBtn) {
 				publishBtn.textContent = future ? "Schedule on site" : (movieKind === "live" ? "Update" : "Publish on site");
