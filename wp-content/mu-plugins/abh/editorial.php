@@ -2504,7 +2504,7 @@ add_filter(
 			$n    = isset( $counts[ $key ] ) ? (int) $counts[ $key ] : 0;
 			$extra[ 'abh_' . $key ] = '<a href="' . esc_url( $url ) . '"' . ( $cur === $key ? ' class="current" aria-current="page"' : '' ) . '>' . esc_html( $name ) . ' <span class="count">(' . number_format_i18n( $n ) . ')</span></a>';
 		}
-		$order = array( 'all', 'abh_catalog', 'draft', 'abh_pending', 'abh_on_site', 'abh_scheduled', 'abh_facebook', 'abh_has_media', 'abh_no_media', 'trash' );
+		$order = array( 'all', 'abh_catalog', 'draft', 'abh_pending', 'abh_scheduled', 'abh_on_site', 'abh_facebook', 'abh_has_media', 'abh_no_media', 'trash' );
 		$next  = array();
 		foreach ( $order as $key ) {
 			if ( $key === 'draft' ) {

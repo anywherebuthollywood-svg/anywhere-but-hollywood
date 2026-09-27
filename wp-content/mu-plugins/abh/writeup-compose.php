@@ -2818,6 +2818,15 @@ function abh_compose_writeup_page() {
 		function runAgent(count, mode) {
 			var ids = [];
 			var i = 0;
+			var lastFilm = null;
+			function openDraft(film) {
+				if (mode !== "one" || !film || !film.url) return false;
+				setAgentStatus("Opening the writeup…");
+				var url = String(film.url);
+				if (url.indexOf("#") === -1) url += "#abh-write-one-card";
+				window.location.href = url;
+				return true;
+			}
 			function next() {
 				if (i >= count) return finish();
 				i += 1;
@@ -2833,6 +2842,7 @@ function abh_compose_writeup_page() {
 						setAgentStatus(msg);
 						return;
 					}
+					lastFilm = json.data.film;
 					ids.push(String(json.data.film.id));
 					logFilm(json.data.film);
 					return next();
@@ -2849,9 +2859,11 @@ function abh_compose_writeup_page() {
 					var films = json.success && json.data && json.data.films ? json.data.films : [];
 					if (!json.success || !films.length) {
 						setAgentStatus(json.data && json.data.message ? json.data.message : "Drafts saved, but the pending times did not.");
+						if (openDraft(lastFilm)) return;
 						setAgentBusy(false);
 						return;
 					}
+					if (openDraft(films[0])) return;
 					if (agentLog) {
 						var frag = document.createDocumentFragment();
 						films.forEach(function (film) { logFilm(film, null, frag); });
