@@ -2154,6 +2154,17 @@ function abh_compose_writeup_page() {
 			var submitName = submitter ? submitter.name : "";
 			if (submitName === "abh_compose_facts") return;
 			var publishing = submitName === "abh_compose_submit";
+			if (publishing) {
+				var fbBox = document.getElementById("abh_push_fb_when_live");
+				var when = whenInput && whenInput.value ? new Date(whenInput.value) : null;
+				var future = when && !isNaN(when.getTime()) && when.getTime() > Date.now() + 30000;
+				if (fbBox && !fbBox.checked && (future || movieKind !== "live")) {
+					if (!window.confirm("Facebook posting is off. Schedule this writeup on the site only?")) {
+						e.preventDefault();
+						return;
+					}
+				}
+			}
 			if (submitName === "abh_compose_pending") {
 				var pendingWriteup = document.getElementById("abh_writeup");
 				if (!pendingWriteup || !pendingWriteup.value.trim()) {
