@@ -1994,6 +1994,11 @@ add_filter(
 				$data['post_date_gmt'] = current_time( 'mysql', true );
 			}
 		}
+		if ( isset( $data['post_status'] ) && $data['post_status'] === 'future' ) {
+			$data['post_status']   = 'publish';
+			$data['post_date']     = current_time( 'mysql' );
+			$data['post_date_gmt'] = current_time( 'mysql', true );
+		}
 		return $data;
 	},
 	20,

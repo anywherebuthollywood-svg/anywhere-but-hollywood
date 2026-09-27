@@ -1018,8 +1018,11 @@ function abh_fb_push_movie_writeup( $movie_id, $args = array() ) {
 		return new WP_Error( 'abh_fb_draft', 'This writeup is still a draft. Publish it on the site before posting to Facebook.' );
 	}
 
-	if ( function_exists( 'abh_writeup_is_held' ) && abh_writeup_is_held( $movie_id ) ) {
-		return new WP_Error( 'abh_fb_held', 'This writeup is not on site yet. Facebook posts when it goes live, or you can push after that.' );
+	$held   = function_exists( 'abh_writeup_is_held' ) && abh_writeup_is_held( $movie_id );
+	$future = $post->post_status === 'future';
+	if ( $held || $future ) {
+		abh_writeup_publish_now( $movie_id );
+		$post = get_post( $movie_id );
 	}
 
 	$existing = (string) get_post_meta( $movie_id, 'abh_fb_post_id', true );
@@ -1401,6 +1404,58 @@ function abh_writeup_schedule_go_live( $movie_id, $ts, $push_fb ) {
 	wp_schedule_single_event( $ts, 'abh_writeup_go_live', array( $movie_id ) );
 }
 
+/**
+ * Keep the movie permalink public. A future post_date makes WordPress
+ * set status=future and take the page off the homepage.
+ *
+ * @param int  $movie_id Movie post ID.
+ * @param bool $stamp_now Also set homepage sort time to now.
+ */
+function abh_movie_keep_page_public( $movie_id, $stamp_now = false ) {
+	$movie_id = (int) $movie_id;
+	$post     = get_post( $movie_id );
+	if ( ! $post || $post->post_type !== 'movie' ) {
+		return;
+	}
+	$gmt = strtotime( $post->post_date_gmt . ' GMT' );
+	$need_date = $stamp_now || $post->post_status === 'future' || ( $gmt && $gmt > time() );
+	$update    = array(
+		'ID'          => $movie_id,
+		'post_status' => 'publish',
+	);
+	if ( $need_date ) {
+		$update['post_date']     = current_time( 'mysql' );
+		$update['post_date_gmt'] = current_time( 'mysql', true );
+		$update['edit_date']     = true;
+	}
+	wp_update_post( $update );
+	if ( $stamp_now ) {
+		update_post_meta( $movie_id, 'abh_fb_post_time', gmdate( 'Y-m-d\TH:i:sO' ) );
+	}
+}
+
+/**
+ * Put a held or WP-scheduled writeup on the site now (then Facebook can follow).
+ *
+ * @param int $movie_id Movie post ID.
+ */
+function abh_writeup_publish_now( $movie_id ) {
+	$movie_id = (int) $movie_id;
+	delete_post_meta( $movie_id, 'abh_writeup_hold_until' );
+	delete_post_meta( $movie_id, 'abh_fb_push_when_live' );
+	wp_clear_scheduled_hook( 'abh_writeup_go_live', array( $movie_id ) );
+	if ( function_exists( 'abh_writeup_is_draft' ) && abh_writeup_is_draft( $movie_id ) ) {
+		delete_post_meta( $movie_id, 'abh_writeup_draft' );
+		delete_post_meta( $movie_id, 'abh_writeup_draft_when' );
+		delete_post_meta( $movie_id, 'abh_writeup_draft_fb' );
+		delete_post_meta( $movie_id, 'abh_writeup_pending_at' );
+	}
+	abh_movie_keep_page_public( $movie_id, true );
+	if ( function_exists( 'abh_schedule_listing_cache_purge' ) ) {
+		abh_schedule_listing_cache_purge( $movie_id );
+	}
+}
+
 function abh_writeup_go_live( $movie_id ) {
 	$movie_id = (int) $movie_id;
 	$post     = get_post( $movie_id );
@@ -1426,9 +1481,10 @@ function abh_writeup_go_live( $movie_id ) {
 
 	$fb_time = get_post_meta( $movie_id, 'abh_fb_post_time', true );
 	$ts      = ( is_string( $fb_time ) && $fb_time !== '' ) ? strtotime( $fb_time ) : time();
-	if ( ! $ts ) {
+	if ( ! $ts || $ts > time() ) {
 		$ts = time();
 	}
+	abh_movie_keep_page_public( $movie_id );
 	wp_update_post(
 		array(
 			'ID'            => $movie_id,
