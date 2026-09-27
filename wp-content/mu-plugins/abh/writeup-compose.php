@@ -906,6 +906,14 @@ function abh_compose_writeup_handle_post() {
 	$was_live   = false;
 	$keep_live  = false;
 	$publish_ts = $when !== '' ? abh_timestamp_from_site_datetime( $when ) : time();
+	if ( empty( $_POST['abh_compose_pending'] ) && empty( $_POST['abh_compose_draft'] ) && $movie_id > 0 ) {
+		$approving = ( function_exists( 'abh_writeup_is_draft' ) && abh_writeup_is_draft( $movie_id ) )
+			|| ( function_exists( 'abh_writeup_pending_ts' ) && abh_writeup_pending_ts( $movie_id ) > time() );
+		if ( $approving && function_exists( 'abh_writeup_approve_go_live_when' ) ) {
+			$when       = abh_writeup_approve_go_live_when( $movie_id, $when );
+			$publish_ts = $when !== '' ? abh_timestamp_from_site_datetime( $when ) : time();
+		}
+	}
 	if ( $movie_id > 0 && function_exists( 'abh_movie_has_writeup' ) && abh_movie_has_writeup( $movie_id ) ) {
 		$was_draft = function_exists( 'abh_writeup_is_draft' ) && abh_writeup_is_draft( $movie_id );
 		$was_held  = function_exists( 'abh_writeup_is_held' ) && abh_writeup_is_held( $movie_id );
@@ -1243,7 +1251,12 @@ function abh_compose_movie_form_state( $movie_id ) {
 	if ( $kind === 'draft' ) {
 		$pending_ts = function_exists( 'abh_writeup_pending_ts' ) ? abh_writeup_pending_ts( $movie_id ) : 0;
 		if ( $pending_ts > time() ) {
-			$when = wp_date( 'Y-m-d\TH:i', $pending_ts );
+			$when = function_exists( 'abh_writeup_next_free_pattern_slot' )
+				? abh_writeup_next_free_pattern_slot( $movie_id, 'held' )
+				: '';
+			if ( $when === '' ) {
+				$when = wp_date( 'Y-m-d\TH:i', $pending_ts );
+			}
 		} else {
 			$when = (string) get_post_meta( $movie_id, 'abh_writeup_draft_when', true );
 			if ( $when === '' ) {
@@ -1476,7 +1489,7 @@ function abh_compose_writeup_page() {
 			$intro_pending = ( $sticky_movie && function_exists( 'abh_writeup_pending_ts' ) ) ? abh_writeup_pending_ts( $sticky_movie ) : 0;
 			?>
 			<?php if ( $intro_pending > time() ) : ?>
-				<p>Pending approval for <?php echo esc_html( wp_date( 'M j, Y g:i a', $intro_pending ) ); ?>. It stays off the site until you use Schedule on site.</p>
+				<p>Pending approval for <?php echo esc_html( wp_date( 'M j, Y g:i a', $intro_pending ) ); ?>. Schedule on site puts it in the next open 9:00 / 3:00 slot. It stays off the site until then.</p>
 			<?php else : ?>
 				<p>This is a writeup draft. Visitors still see the catalog page. Schedule on site puts the writeup on the homepage at the publish time.</p>
 			<?php endif; ?>
@@ -1972,7 +1985,7 @@ function abh_compose_writeup_page() {
 					<button type="submit" name="abh_compose_submit" value="1" class="button button-primary button-large abh-publish"><?php echo esc_html( $publish_label ); ?></button>
 				</div>
 				<?php if ( $show_pending ) : ?>
-					<p class="description">Schedule pending approval saves that time on the draft. The writeup stays off the site until you use Schedule on site.</p>
+					<p class="description">Schedule pending approval parks the draft. Schedule on site is the approval and uses the next open 9:00 / 3:00 slot.</p>
 				<?php endif; ?>
 				<?php if ( $sticky_movie > 0 ) : ?>
 				<details class="abh-film-facts-wrap">

@@ -1023,12 +1023,23 @@ add_action(
 				update_post_meta( $post_id, 'abh_editor_publish_note', 'pending' );
 			}
 		} elseif ( $publishing && $text !== '' ) {
+			$approving = abh_writeup_is_draft( $post_id )
+				|| ( function_exists( 'abh_writeup_pending_ts' ) && abh_writeup_pending_ts( $post_id ) > time() );
 			delete_post_meta( $post_id, 'abh_writeup_draft' );
 			delete_post_meta( $post_id, 'abh_writeup_draft_when' );
 			delete_post_meta( $post_id, 'abh_writeup_draft_fb' );
 			delete_post_meta( $post_id, 'abh_writeup_pending_at' );
 			delete_post_meta( $post_id, 'abh_editor_go_live_draft' );
 			$go_live = abh_editor_go_live_request();
+			if ( $approving && $go_live['future'] && function_exists( 'abh_writeup_approve_go_live_when' ) ) {
+				$when = isset( $_POST['abh_editor_go_live'] ) ? sanitize_text_field( wp_unslash( $_POST['abh_editor_go_live'] ) ) : '';
+				$when = abh_writeup_approve_go_live_when( $post_id, $when );
+				$ts   = function_exists( 'abh_timestamp_from_site_datetime' ) ? (int) abh_timestamp_from_site_datetime( $when ) : 0;
+				if ( $ts > time() ) {
+					$go_live['ts']     = $ts;
+					$go_live['future'] = true;
+				}
+			}
 			update_post_meta( $post_id, 'abh_fb_post_time', gmdate( 'Y-m-d\TH:i:sO', $go_live['ts'] ) );
 			if ( $go_live['future'] && function_exists( 'abh_writeup_schedule_go_live' ) ) {
 				abh_writeup_schedule_go_live( $post_id, $go_live['ts'], $go_live['push'] );
@@ -1546,14 +1557,15 @@ function abh_writeup_snap_pattern_slot( $ts ) {
 }
 
 /**
- * Next pattern time that is not already pending or held.
+ * Next pattern time that is not already taken.
  *
- * @param int $exclude_id Movie to ignore, such as the film being edited.
+ * @param int    $exclude_id Movie to ignore, such as the film being edited.
+ * @param string $kind       pending|held|'' empty is both (pending plus held).
  * @return string datetime-local, or '' when none.
  */
-function abh_writeup_next_free_pattern_slot( $exclude_id = 0 ) {
+function abh_writeup_next_free_pattern_slot( $exclude_id = 0, $kind = '' ) {
 	$used = array();
-	foreach ( abh_writeup_timed_queue() as $row ) {
+	foreach ( abh_writeup_timed_queue( $kind ) as $row ) {
 		if ( $exclude_id && (int) $row['id'] === (int) $exclude_id ) {
 			continue;
 		}
@@ -1568,6 +1580,26 @@ function abh_writeup_next_free_pattern_slot( $exclude_id = 0 ) {
 		}
 	}
 	return '';
+}
+
+/**
+ * Time to use when a pending or draft writeup is approved for the live schedule.
+ * Now (or any time that is not in the future) is left alone.
+ *
+ * @param int    $movie_id
+ * @param string $when     datetime-local from the form.
+ * @return string datetime-local
+ */
+function abh_writeup_approve_go_live_when( $movie_id, $when = '' ) {
+	$when = str_replace( ' ', 'T', trim( (string) $when ) );
+	$ts   = ( $when !== '' && function_exists( 'abh_timestamp_from_site_datetime' ) )
+		? (int) abh_timestamp_from_site_datetime( $when )
+		: 0;
+	if ( $ts > 0 && $ts <= time() + 30 ) {
+		return $when;
+	}
+	$free = abh_writeup_next_free_pattern_slot( (int) $movie_id, 'held' );
+	return $free !== '' ? $free : $when;
 }
 
 /**
@@ -1697,7 +1729,7 @@ function abh_writeup_pack_kind( $kind, $pin_id = 0, $pin_ts = 0 ) {
 	$blocked = $kind === 'pending' ? abh_writeup_held_slots( $pin_id ) : array();
 	$next    = abh_writeup_next_pattern_ts();
 	$start   = (int) $rows[0]['ts'];
-	if ( $next && $start < $next ) {
+	if ( $next && ( $kind === 'held' || $start < $next ) ) {
 		$start = $next;
 	}
 
@@ -2292,7 +2324,10 @@ add_action(
 		if ( $hold > time() ) {
 			$prefill = $hold;
 		} elseif ( $pending_ts > time() ) {
-			$prefill = $pending_ts;
+			$slot = function_exists( 'abh_writeup_next_free_pattern_slot' ) ? abh_writeup_next_free_pattern_slot( $post->ID, 'held' ) : '';
+			$prefill = ( $slot !== '' && function_exists( 'abh_timestamp_from_site_datetime' ) )
+				? (int) abh_timestamp_from_site_datetime( $slot )
+				: $pending_ts;
 		} elseif ( $saved_ts > time() + 30 ) {
 			$prefill = $saved_ts;
 		} elseif ( $page_ts > time() + 60 ) {
@@ -2331,7 +2366,7 @@ add_action(
 			echo 'Filled from Published on. That date is only the movie page. This time is when the writeup appears on the homepage.';
 		} else {
 			$default_clock = function_exists( 'abh_writeup_default_clock_label' ) ? abh_writeup_default_clock_label() : '9:00 am';
-			echo 'Published on above is only the movie page. This time is when the writeup appears on the homepage. It starts at the next ' . esc_html( $default_clock ) . '.';
+			echo 'Published on above is only the movie page. Schedule on site uses the next open 9:00 / 3:00 slot. Drag scheduled films to move them. The picker starts at the next ' . esc_html( $default_clock ) . '.';
 		}
 		echo ' Times are ' . esc_html( $tz_label ) . '.</p>';
 		if ( $can_fb ) {
