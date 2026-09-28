@@ -11,6 +11,18 @@ function abh_analytics_id() {
 	return '';
 }
 
+/**
+ * Staff with the dashboard. Library members still count as visitors.
+ *
+ * @return bool
+ */
+function abh_analytics_is_staff() {
+	if ( function_exists( 'abh_user_can_use_wp_admin' ) ) {
+		return abh_user_can_use_wp_admin();
+	}
+	return is_user_logged_in() && current_user_can( 'manage_options' );
+}
+
 function abh_analytics_should_print() {
 	if ( is_admin() || is_customize_preview() ) {
 		return false;
@@ -22,11 +34,18 @@ function abh_analytics_should_print() {
 	if ( $host !== '' && preg_match( '/\.local$/', $host ) ) {
 		return false;
 	}
-	if ( current_user_can( 'manage_options' ) ) {
+	if ( abh_analytics_is_staff() ) {
 		return false;
 	}
 	return true;
 }
+
+add_filter(
+	'googlesitekit_analytics_tracking_disabled',
+	function () {
+		return abh_analytics_is_staff();
+	}
+);
 
 add_action(
 	'wp_enqueue_scripts',
@@ -104,7 +123,7 @@ function abh_analytics_settings_page() {
 	echo '<div class="wrap">';
 	echo '<h1>Analytics</h1>';
 	echo '<p>Create a GA4 property at <a href="https://analytics.google.com/" target="_blank" rel="noopener noreferrer">analytics.google.com</a>. Admin → Create property → Web stream for <code>https://anywherebuthollywood.com</code>. Paste the Measurement ID here.</p>';
-	echo '<p>The tag loads for visitors on the public site. It does not load in wp-admin, on <code>.local</code>, or while you are signed in as an administrator.</p>';
+	echo '<p>The tag loads for visitors and signed-in members. It does not load in wp-admin, on <code>.local</code>, or while staff are signed in.</p>';
 	echo '<form method="post">';
 	wp_nonce_field( 'abh_analytics_settings' );
 	echo '<table class="form-table"><tr><th scope="row"><label for="abh_ga_measurement_id">Measurement ID</label></th><td>';

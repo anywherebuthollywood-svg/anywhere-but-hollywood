@@ -2626,9 +2626,14 @@ input.wpcf7-submit {
 .abh-header-account {
 	position: relative;
 	flex: 0 0 auto;
+	display: flex;
+	align-items: center;
+	gap: 14px;
 }
 a.abh-header-signin,
-a.abh-header-signin:visited {
+a.abh-header-signin:visited,
+a.abh-header-shots,
+a.abh-header-shots:visited {
 	display: inline-flex;
 	align-items: center;
 	background: none;
@@ -2642,8 +2647,16 @@ a.abh-header-signin:visited {
 	cursor: pointer;
 	font-family: inherit;
 }
+a.abh-header-shots,
+a.abh-header-shots:visited,
+a.abh-header-shots:hover,
+a.abh-header-shots:focus {
+	font-style: italic;
+}
 a.abh-header-signin:hover,
-a.abh-header-signin:focus {
+a.abh-header-signin:focus,
+a.abh-header-shots:hover,
+a.abh-header-shots:focus {
 	color: #F4C15A;
 }
 .header-promo-area .widget {
@@ -2713,11 +2726,15 @@ a.abh-header-signin:focus {
 	flex: 0 0 auto;
 }
 .header-library-invite .abh-header-signin,
-.header-library-invite .abh-header-signin:visited {
+.header-library-invite .abh-header-signin:visited,
+.header-library-invite .abh-header-shots,
+.header-library-invite .abh-header-shots:visited {
 	color: #fff;
 }
 .header-library-invite .abh-header-signin:hover,
-.header-library-invite .abh-header-signin:focus {
+.header-library-invite .abh-header-signin:focus,
+.header-library-invite .abh-header-shots:hover,
+.header-library-invite .abh-header-shots:focus {
 	color: #F4C15A;
 }
 .header-library-invite .header-library-invite-action,
@@ -2752,11 +2769,15 @@ a.abh-header-signin:focus {
 	display: none;
 }
 .header-promo-area > .abh-header-account .abh-header-signin,
-.header-promo-area > .abh-header-account .abh-header-signin:visited {
+.header-promo-area > .abh-header-account .abh-header-signin:visited,
+.header-promo-area > .abh-header-account .abh-header-shots,
+.header-promo-area > .abh-header-account .abh-header-shots:visited {
 	color: #2A4657;
 }
 .header-promo-area > .abh-header-account .abh-header-signin:hover,
-.header-promo-area > .abh-header-account .abh-header-signin:focus {
+.header-promo-area > .abh-header-account .abh-header-signin:focus,
+.header-promo-area > .abh-header-account .abh-header-shots:hover,
+.header-promo-area > .abh-header-account .abh-header-shots:focus {
 	color: #D48B1F;
 }
 @media screen and (max-width: 63.9375em) {

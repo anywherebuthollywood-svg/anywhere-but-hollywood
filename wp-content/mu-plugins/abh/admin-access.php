@@ -40,7 +40,7 @@ add_action(
 add_filter(
 	'show_admin_bar',
 	function ( $show ) {
-		if ( is_user_logged_in() && ! abh_user_can_use_wp_admin() ) {
+		if ( ! is_admin() ) {
 			return false;
 		}
 		return $show;
