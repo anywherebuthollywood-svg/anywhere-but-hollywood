@@ -108,6 +108,9 @@ function abh_justwatch_markup( $tmdb, $title = "", $year = "" ) {
 		return "";
 	}
 	$data = abh_tmdb_watch_providers( $tmdb, "US" );
+	if ( function_exists( "abh_surprise_remember_slugs" ) ) {
+		abh_surprise_remember_slugs( (int) get_the_ID(), $data );
+	}
 	$link = ( ! empty( $data["link"] ) && is_string( $data["link"] ) ) ? $data["link"] : abh_justwatch_search_url( $title, $year );
 	$html = '<section class="abh-justwatch" aria-label="Streaming Options">';
 	$html .= '<p class="abh-justwatch-title">Where to Watch</p>';

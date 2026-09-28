@@ -365,6 +365,7 @@ body.blog:not(.home) main article{
 		echo '<style id="abh-front-movie-grid">
 .home .fp-blog-grid{width:100%!important;max-width:100%!important}
 .home #secondary{display:none}
+.home main .abh-surprise{flex:0 0 100%;max-width:100%;width:100%}
 .home main{display:flex;flex-wrap:wrap;justify-content:flex-start;column-gap:2%}
 .home main article{flex:0 0 calc((100% - 4%) / 3);max-width:calc((100% - 4%) / 3)}
 .home main .navigation.pagination{width:100%;flex:0 0 100%;max-width:100%}
