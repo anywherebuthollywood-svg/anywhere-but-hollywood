@@ -1481,10 +1481,43 @@ add_filter(
 			return esc_html( (string) $n );
 		}
 		$n = isset( $pages[ $user_id ] ) ? (int) $pages[ $user_id ] : 0;
-		return esc_html( (string) $n );
+		if ( $n < 1 ) {
+			return '0';
+		}
+		$url = abh_user_created_pages_url( $user_id );
+		return '<a href="' . esc_url( $url ) . '">' . esc_html( (string) $n ) . '</a>';
 	},
 	10,
 	3
+);
+
+add_action(
+	'load-users.php',
+	function () {
+		if ( isset( $_GET['orderby'] ) || isset( $_REQUEST['orderby'] ) ) {
+			return;
+		}
+		if ( ! empty( $_GET['page'] ) ) {
+			return;
+		}
+		$_GET['orderby']     = 'registered';
+		$_REQUEST['orderby'] = 'registered';
+		$_GET['order']       = 'desc';
+		$_REQUEST['order']   = 'desc';
+	},
+	0
+);
+
+add_filter(
+	'users_list_table_query_args',
+	function ( $args ) {
+		if ( isset( $_GET['orderby'] ) || isset( $_REQUEST['orderby'] ) ) {
+			return $args;
+		}
+		$args['orderby'] = 'registered';
+		$args['order']   = 'DESC';
+		return $args;
+	}
 );
 
 add_filter(
@@ -1549,13 +1582,107 @@ function abh_render_user_library_stats( $user ) {
 	echo '<tr><th>Confirmed email</th><td>' . ( $confirmed ? 'Yes' : 'No' );
 	echo '<p class="description">Yes if they clicked the signup email, signed in with Google, or were already an account before confirmation. No if the confirmation email is still outstanding.</p></td></tr>';
 	echo '<tr><th>Movies in library</th><td>' . esc_html( (string) $lib_n ) . '</td></tr>';
-	echo '<tr><th>Movie pages created from search</th><td>' . esc_html( (string) $page_n );
+	echo '<tr><th>Movie pages created from search</th><td>';
+	if ( $page_n > 0 ) {
+		echo '<a href="' . esc_url( abh_user_created_pages_url( $user_id ) ) . '">' . esc_html( (string) $page_n ) . '</a>';
+	} else {
+		echo '0';
+	}
 	echo '<p class="description">Counted when this member’s search creates a movie page that did not exist yet. Earlier searches were not recorded.</p></td></tr>';
 	echo '</tbody></table>';
 }
 
 add_action( 'edit_user_profile', 'abh_render_user_library_stats' );
 add_action( 'show_user_profile', 'abh_render_user_library_stats' );
+
+function abh_user_created_pages_url( $user_id ) {
+	return admin_url( 'users.php?page=abh-user-created-pages&user_id=' . (int) $user_id );
+}
+
+function abh_user_search_created_movie_posts( $user_id ) {
+	$user_id = (int) $user_id;
+	if ( $user_id < 1 ) {
+		return array();
+	}
+	$q = new WP_Query(
+		array(
+			'post_type'      => 'movie',
+			'post_status'    => 'any',
+			'posts_per_page' => 500,
+			'orderby'        => 'date',
+			'order'          => 'DESC',
+			'meta_key'       => 'abh_search_created_by',
+			'meta_value'     => (string) $user_id,
+			'no_found_rows'  => true,
+		)
+	);
+	return is_array( $q->posts ) ? $q->posts : array();
+}
+
+function abh_render_user_created_pages_screen() {
+	if ( ! current_user_can( 'list_users' ) ) {
+		wp_die( esc_html__( 'Sorry, you are not allowed to list users.' ) );
+	}
+	$user_id = isset( $_GET['user_id'] ) ? absint( wp_unslash( $_GET['user_id'] ) ) : 0;
+	$user    = $user_id ? get_userdata( $user_id ) : null;
+	echo '<div class="wrap">';
+	echo '<h1>Pages created</h1>';
+	echo '<p><a href="' . esc_url( admin_url( 'users.php' ) ) . '">&larr; All Users</a>';
+	if ( $user ) {
+		echo ' &nbsp;|&nbsp; <a href="' . esc_url( get_edit_user_link( $user_id ) ) . '">Edit ' . esc_html( $user->user_login ) . '</a>';
+	}
+	echo '</p>';
+	if ( ! $user ) {
+		echo '<p>No user selected.</p></div>';
+		return;
+	}
+	$who   = $user->display_name !== '' ? $user->display_name : $user->user_login;
+	$posts = abh_user_search_created_movie_posts( $user_id );
+	echo '<p>Movie pages first created from <strong>' . esc_html( $who ) . '</strong>’s search.</p>';
+	if ( ! $posts ) {
+		echo '<p>None yet. This only includes searches after tracking started.</p></div>';
+		return;
+	}
+	echo '<table class="widefat striped" style="max-width:960px">';
+	echo '<thead><tr><th>Movie</th><th>URL</th></tr></thead><tbody>';
+	foreach ( $posts as $post ) {
+		$title = get_the_title( $post );
+		if ( $title === '' ) {
+			$title = '(no title)';
+		}
+		$edit = get_edit_post_link( $post->ID, 'raw' );
+		$url  = get_permalink( $post );
+		echo '<tr><td>';
+		if ( $edit ) {
+			echo '<a href="' . esc_url( $edit ) . '">' . esc_html( $title ) . '</a>';
+		} else {
+			echo esc_html( $title );
+		}
+		echo '</td><td>';
+		if ( $url ) {
+			echo '<a href="' . esc_url( $url ) . '" target="_blank" rel="noopener noreferrer">' . esc_html( $url ) . '</a>';
+		} else {
+			echo '—';
+		}
+		echo '</td></tr>';
+	}
+	echo '</tbody></table></div>';
+}
+
+add_action(
+	'admin_menu',
+	function () {
+		add_users_page(
+			'Pages created',
+			'Pages created',
+			'list_users',
+			'abh-user-created-pages',
+			'abh_render_user_created_pages_screen'
+		);
+		remove_submenu_page( 'users.php', 'abh-user-created-pages' );
+	},
+	99
+);
 
 if ( defined( 'WP_CLI' ) && WP_CLI ) {
 	WP_CLI::add_command(
