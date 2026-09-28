@@ -1492,6 +1492,9 @@ function abh_writeup_publish_now( $movie_id ) {
 	if ( function_exists( 'abh_schedule_listing_cache_purge' ) ) {
 		abh_schedule_listing_cache_purge( $movie_id );
 	}
+	if ( function_exists( 'abh_writeup_ensure_held_starts_next' ) ) {
+		abh_writeup_ensure_held_starts_next();
+	}
 }
 
 function abh_writeup_go_live( $movie_id ) {
@@ -1509,6 +1512,9 @@ function abh_writeup_go_live( $movie_id ) {
 		return;
 	}
 	delete_post_meta( $movie_id, 'abh_writeup_hold_until' );
+	if ( function_exists( 'abh_writeup_ensure_held_starts_next' ) ) {
+		abh_writeup_ensure_held_starts_next();
+	}
 
 	if ( function_exists( 'abh_apply_physical_notes' ) ) {
 		$notes = get_post_meta( $movie_id, 'abh_fb_physical_notes', true );

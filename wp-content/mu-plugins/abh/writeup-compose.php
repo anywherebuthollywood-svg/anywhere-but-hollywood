@@ -907,9 +907,8 @@ function abh_compose_writeup_handle_post() {
 	$keep_live  = false;
 	$publish_ts = $when !== '' ? abh_timestamp_from_site_datetime( $when ) : time();
 	if ( empty( $_POST['abh_compose_pending'] ) && empty( $_POST['abh_compose_draft'] ) && $movie_id > 0 ) {
-		$approving = ( function_exists( 'abh_writeup_is_draft' ) && abh_writeup_is_draft( $movie_id ) )
-			|| ( function_exists( 'abh_writeup_pending_ts' ) && abh_writeup_pending_ts( $movie_id ) > time() );
-		if ( $approving && function_exists( 'abh_writeup_approve_go_live_when' ) ) {
+		$already_held = function_exists( 'abh_writeup_is_held' ) && abh_writeup_is_held( $movie_id );
+		if ( ! $already_held && $publish_ts > time() + 30 && function_exists( 'abh_writeup_approve_go_live_when' ) ) {
 			$when       = abh_writeup_approve_go_live_when( $movie_id, $when );
 			$publish_ts = $when !== '' ? abh_timestamp_from_site_datetime( $when ) : time();
 		}
@@ -1284,7 +1283,14 @@ function abh_compose_movie_form_state( $movie_id ) {
 		$when = '';
 	}
 	if ( $when === '' ) {
-		$when = abh_next_default_schedule_local();
+		if ( $kind === 'draft' ) {
+			$when = abh_next_default_schedule_local();
+		} elseif ( function_exists( 'abh_writeup_next_free_pattern_slot' ) ) {
+			$held = abh_writeup_next_free_pattern_slot( $movie_id, 'held' );
+			$when = $held !== '' ? $held : abh_next_default_schedule_local();
+		} else {
+			$when = abh_next_default_schedule_local();
+		}
 	} elseif ( $kind !== 'live' && $kind !== 'held' && abh_timestamp_from_site_datetime( $when ) <= time() + 30 ) {
 		$when = abh_next_default_schedule_local();
 	}
@@ -1376,7 +1382,12 @@ function abh_compose_writeup_page() {
 	$sticky_fb_first  = '';
 	$sticky_fb_link   = true;
 	$sticky_cats      = array();
-	$sticky_when       = abh_next_default_schedule_local();
+	$sticky_when       = function_exists( 'abh_writeup_next_free_pattern_slot' )
+		? (string) abh_writeup_next_free_pattern_slot( 0, 'held' )
+		: abh_next_default_schedule_local();
+	if ( $sticky_when === '' ) {
+		$sticky_when = abh_next_default_schedule_local();
+	}
 	$sticky_angle      = '';
 	$sticky_prompt     = '';
 	$sticky_related    = array();

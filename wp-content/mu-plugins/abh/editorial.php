@@ -1159,15 +1159,14 @@ add_action(
 				update_post_meta( $post_id, 'abh_editor_publish_note', 'pending' );
 			}
 		} elseif ( $publishing && $text !== '' ) {
-			$approving = abh_writeup_is_draft( $post_id )
-				|| ( function_exists( 'abh_writeup_pending_ts' ) && abh_writeup_pending_ts( $post_id ) > time() );
+			$already_held = function_exists( 'abh_writeup_is_held' ) && abh_writeup_is_held( $post_id );
 			delete_post_meta( $post_id, 'abh_writeup_draft' );
 			delete_post_meta( $post_id, 'abh_writeup_draft_when' );
 			delete_post_meta( $post_id, 'abh_writeup_draft_fb' );
 			delete_post_meta( $post_id, 'abh_writeup_pending_at' );
 			delete_post_meta( $post_id, 'abh_editor_go_live_draft' );
 			$go_live = abh_editor_go_live_request();
-			if ( $approving && $go_live['future'] && function_exists( 'abh_writeup_approve_go_live_when' ) ) {
+			if ( ! $already_held && $go_live['future'] && function_exists( 'abh_writeup_approve_go_live_when' ) ) {
 				$when = isset( $_POST['abh_editor_go_live'] ) ? sanitize_text_field( wp_unslash( $_POST['abh_editor_go_live'] ) ) : '';
 				$when = abh_writeup_approve_go_live_when( $post_id, $when );
 				$ts   = function_exists( 'abh_timestamp_from_site_datetime' ) ? (int) abh_timestamp_from_site_datetime( $when ) : 0;
@@ -1739,16 +1738,65 @@ function abh_writeup_approve_go_live_when( $movie_id, $when = '' ) {
 }
 
 /**
+ * Unix timestamp for a pattern datetime-local string.
+ *
+ * @param string $when Y-m-d\TH:i
+ * @return int
+ */
+function abh_writeup_slot_to_ts( $when ) {
+	if ( function_exists( 'abh_timestamp_from_site_datetime' ) ) {
+		return (int) abh_timestamp_from_site_datetime( $when );
+	}
+	$when = trim( str_replace( 'T', ' ', (string) $when ) );
+	if ( $when === '' ) {
+		return 0;
+	}
+	if ( preg_match( '/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}$/', $when ) ) {
+		$when .= ':00';
+	}
+	$dt = function_exists( 'wp_timezone' ) ? date_create( $when, wp_timezone() ) : date_create( $when );
+	return $dt instanceof DateTimeInterface ? $dt->getTimestamp() : 0;
+}
+
+/**
  * First pattern time still in the future.
  *
  * @return int
  */
 function abh_writeup_next_pattern_ts() {
 	$when = abh_writeup_snap_pattern_slot( time() );
-	if ( $when === '' || ! function_exists( 'abh_timestamp_from_site_datetime' ) ) {
+	if ( $when === '' ) {
 		return 0;
 	}
-	return (int) abh_timestamp_from_site_datetime( $when );
+	return abh_writeup_slot_to_ts( $when );
+}
+
+/**
+ * True when the first scheduled writeup is later than the next clock.
+ *
+ * @return bool
+ */
+function abh_writeup_held_starts_after_next() {
+	$rows = abh_writeup_timed_queue( 'held' );
+	if ( ! $rows ) {
+		return false;
+	}
+	abh_writeup_sort_timed_rows( $rows );
+	$next = abh_writeup_next_pattern_ts();
+	if ( $next < 1 ) {
+		return false;
+	}
+	return (int) floor( (int) $rows[0]['ts'] / 60 ) > (int) floor( $next / 60 );
+}
+
+/**
+ * Slide scheduled writeups so the first row is the next open clock.
+ */
+function abh_writeup_ensure_held_starts_next() {
+	if ( ! abh_writeup_held_starts_after_next() ) {
+		return;
+	}
+	abh_writeup_pack_timed_queue( 0, 0, 'held' );
 }
 
 /**
@@ -1825,12 +1873,12 @@ function abh_writeup_unblocked_slots_before( $count, $before_ts, $blocked = arra
 }
 
 /**
- * Pack one list onto consecutive mornings.
- * Not on site keeps its slots. Pending skips those. Drafts skip both.
+ * Pack one list onto consecutive clocks.
+ * Scheduled always starts at the next open clock. Pending skips held slots.
  *
  * A pin keeps that film on the chosen slot. The rest of that list fills every
- * other free morning from the block's first day, so moving the earliest film later
- * does not leave a hole.
+ * other free clock from the next open slot, so moving the earliest film later
+ * does not leave a hole at the front.
  *
  * @param string $kind    pending|held
  * @param int    $pin_id
@@ -1903,6 +1951,18 @@ function abh_writeup_pack_kind( $kind, $pin_id = 0, $pin_ts = 0 ) {
 				abh_writeup_assign_time( (int) $row['id'], $times[ $i ], $kind );
 			}
 		}
+		return;
+	}
+
+	if ( $kind === 'held' ) {
+		$blocked[ $pin_when ] = true;
+		$times                = abh_writeup_unblocked_slots_after( count( $others ), $start - 1, $blocked );
+		foreach ( $others as $i => $row ) {
+			if ( isset( $times[ $i ] ) ) {
+				abh_writeup_assign_time( (int) $row['id'], $times[ $i ], $kind );
+			}
+		}
+		abh_writeup_assign_time( $pin_id, $pin_when, $kind );
 		return;
 	}
 
@@ -2096,8 +2156,8 @@ function abh_reorder_pending_schedule( $ids ) {
 /**
  * Give scheduled writeups the daily times from Settings → Writeup drafts.
  *
- * The earliest morning already in the list is the first day. Facebook-at-go-live
- * stays as it was on each film. This is the real schedule, not pending approval.
+ * The next open clock is the first slot. Facebook-at-go-live stays as it was
+ * on each film. This is the real schedule, not pending approval.
  *
  * @param int[] $ids Movie IDs in the new top-to-bottom order.
  * @return array<int,array{state:string,when:string}>|WP_Error
@@ -2116,36 +2176,15 @@ function abh_reorder_held_schedule( $ids ) {
 	if ( count( $clean ) < 2 ) {
 		return array();
 	}
-	$rows = array();
 	foreach ( $clean as $id ) {
 		$post = get_post( $id );
 		if ( ! $post || $post->post_type !== 'movie' || abh_writeup_is_draft( $id ) || ! abh_writeup_is_held( $id ) ) {
 			return new WP_Error( 'abh_reorder', 'Only scheduled writeups can be reordered here.' );
 		}
-		$ts = abh_writeup_hold_until( $id );
-		$rows[] = array(
-			'id' => $id,
-			'ts' => $ts,
-		);
 	}
-	$anchor = $rows[0]['ts'];
-	foreach ( $rows as $row ) {
-		if ( $row['ts'] < $anchor ) {
-			$anchor = $row['ts'];
-		}
-	}
-	$times = abh_writeup_alternating_slots( count( $rows ), $anchor );
-	foreach ( $rows as $i => $row ) {
-		$id = (int) $row['id'];
-		$ts = function_exists( 'abh_timestamp_from_site_datetime' )
-			? (int) abh_timestamp_from_site_datetime( (string) $times[ $i ] )
-			: 0;
-		if ( $ts <= time() ) {
-			return new WP_Error( 'abh_reorder', 'Could not assign a future go-live time.' );
-		}
-		update_post_meta( $id, 'abh_writeup_hold_until', $ts );
-		wp_clear_scheduled_hook( 'abh_writeup_go_live', array( $id ) );
-		wp_schedule_single_event( $ts, 'abh_writeup_go_live', array( $id ) );
+	$base = time() + 60;
+	foreach ( $clean as $i => $id ) {
+		update_post_meta( $id, 'abh_writeup_hold_until', $base + $i );
 	}
 	abh_writeup_pack_timed_queue( 0, 0, 'held' );
 	return abh_writeup_queue_row_labels( $clean );
@@ -2341,7 +2380,7 @@ add_action(
 			echo '<label><span class="title">Go live</span><span class="input-text-wrap">';
 			echo '<input type="datetime-local" name="abh_writeup_hold_at" value="" step="60" />';
 			echo '</span></label>';
-			echo '<span class="abh-quick-pending-help">This film keeps that time. A film already there moves to the next morning. This changes the go-live time.</span>';
+			echo '<span class="abh-quick-pending-help">This film keeps that time. Other scheduled films stay on the next open clocks.</span>';
 		} else {
 			echo '<label><span class="title">Pending</span><span class="input-text-wrap">';
 			echo '<input type="datetime-local" name="abh_writeup_pending_at" value="" step="60" />';
@@ -2409,6 +2448,19 @@ add_action(
 );
 
 add_action(
+	'load-edit.php',
+	function () {
+		if ( ! isset( $_GET['post_type'] ) || sanitize_key( wp_unslash( $_GET['post_type'] ) ) !== 'movie' ) {
+			return;
+		}
+		if ( ! function_exists( 'abh_user_can_compose_writeup' ) || ! abh_user_can_compose_writeup() ) {
+			return;
+		}
+		abh_writeup_ensure_held_starts_next();
+	}
+);
+
+add_action(
 	'admin_footer-edit.php',
 	function () {
 		$screen = function_exists( 'get_current_screen' ) ? get_current_screen() : null;
@@ -2421,7 +2473,7 @@ add_action(
 		echo '<style>.inline-edit-row .abh-quick-pending{margin-top:6px}.inline-edit-row .abh-quick-pending .title{min-width:5rem}.inline-edit-row .abh-quick-pending input[type=datetime-local]{width:100%;max-width:16rem}.inline-edit-row .abh-quick-pending-help{display:block;margin:.25rem 0 0 5rem;color:#646970;font-size:12px}</style>';
 		echo '<script>jQuery(function($){function ensureHandles(){var list=$("#the-list");var html=\'<span class="abh-schedule-handle dashicons dashicons-menu" title="Drag to reorder" role="button" aria-label="Drag to reorder"></span> \';list.children("tr.abh-schedule-row").each(function(){var tr=$(this);var cell=tr.children("td.column-abh_writeup");if(cell.length&&!cell.find(".abh-schedule-handle").length)cell.prepend(html);var title=tr.children(".column-title, .column-primary").first();if(title.length&&!title.find(".abh-schedule-handle").length)title.prepend(html);});if(list.hasClass("ui-sortable")){list.sortable("refresh");}}function paintQueue(rows,sort){$.each(rows||{},function(id,row){var tr=$("#post-"+id);if(!tr.length)return;if(row.ts){tr.attr("data-abh-ts",row.ts);tr.addClass("abh-schedule-row");if(row.kind==="held"){tr.addClass("abh-held-schedule");}else if(row.kind==="pending"){tr.addClass("abh-pending-schedule");}}else{tr.removeAttr("data-abh-ts");}if(row.when){tr.find(".abh-schedule-when").text(row.when);}var hidden=$("#inline_"+id+" .abh_writeup_pending");if(hidden.length){hidden.text(row.pending||"");}var heldHidden=$("#inline_"+id+" .abh_writeup_held");if(heldHidden.length){heldHidden.text(row.held||"");}});ensureHandles();if(!sort)return;var list=$("#the-list");var sched=list.children("tr.abh-schedule-row");if(sched.length<2)return;var sorted=sched.get().sort(function(a,b){var ta=parseInt($(a).attr("data-abh-ts"),10)||0;var tb=parseInt($(b).attr("data-abh-ts"),10)||0;if(ta===tb)return 0;if(!ta)return 1;if(!tb)return -1;return ta-tb;});var after=sched.last().next();sched.detach();if(after.length){$(sorted).insertBefore(after);}else{list.append(sorted);}if(list.hasClass("ui-sortable")){list.sortable("refresh");}}window.abhPaintWriteupQueue=paintQueue;ensureHandles();';
 		if ( $can_compose ) {
-			echo 'function refreshQueue(){var ids=$("#the-list tr[id^=\'post-\']").map(function(){return String(this.id||"").replace("post-","");}).get();if(!ids.length)return;$.post(ajaxurl,{action:"abh_writeup_queue_labels",_ajax_nonce:"' . esc_js( $nonce ) . '",ids:ids}).done(function(res){if(!res||!res.success||!res.data||!res.data.rows){window.location.reload();return;}paintQueue(res.data.rows,' . esc_js( $sort ) . ');}).fail(function(){window.location.reload();});}$(document).ajaxSuccess(function(e,xhr,settings){var data=settings&&settings.data;if(typeof data!=="string")return;if(!/(?:^|&)action=inline-save(?:&|$)/.test(data))return;if(data.indexOf("post_type=movie")===-1&&data.indexOf("screen=edit-movie")===-1)return;setTimeout(refreshQueue,50);});';
+			echo 'function refreshQueue(){var ids=$("#the-list tr[id^=\'post-\']").map(function(){return String(this.id||"").replace("post-","");}).get();if(!ids.length)return;$.post(ajaxurl,{action:"abh_writeup_queue_labels",_ajax_nonce:"' . esc_js( $nonce ) . '",ids:ids}).done(function(res){if(!res||!res.success||!res.data||!res.data.rows){window.location.reload();return;}paintQueue(res.data.rows,' . esc_js( $sort ) . ');}).fail(function(){window.location.reload();});}$(document).ajaxSuccess(function(e,xhr,settings){var data=settings&&settings.data;if(typeof data!=="string")return;if(!/(?:^|&)action=inline-save(?:&|$)/.test(data))return;setTimeout(refreshQueue,150);});';
 		}
 		echo 'if(typeof inlineEditPost==="undefined")return;var edit=inlineEditPost.edit;function paintPending(row){var status=row.find("select[name=_status]").val();var kind=row.find("input[name=abh_schedule_kind]").val();row.find(".abh-quick-pending").toggle(kind==="held"||status==="abh_writeup_draft");}inlineEditPost.edit=function(id){var result=edit.apply(this,arguments);var realId=typeof id==="object"?this.getId(id):id;var row=$("tr.inline-edit-row");var mark=$("#inline_"+realId+" .abh_writeup_draft").text();if(mark==="1"){row.find("select[name=_status]").val("abh_writeup_draft");}var pending=$.trim($("#inline_"+realId+" .abh_writeup_pending").text());row.find("input[name=abh_writeup_pending_at]").val(pending);var held=$.trim($("#inline_"+realId+" .abh_writeup_held").text());row.find("input[name=abh_writeup_hold_at]").val(held);paintPending(row);row.find("select[name=_status]").off("change.abhPending").on("change.abhPending",function(){paintPending(row);});return result;};});</script>';
 	}
@@ -2473,7 +2525,9 @@ add_action(
 			$prefill   = $page_ts;
 			$from_page = true;
 		} else {
-			$prefill = ( function_exists( 'abh_timestamp_from_site_datetime' ) && function_exists( 'abh_next_default_schedule_local' ) ) ? abh_timestamp_from_site_datetime( abh_next_default_schedule_local() ) : time();
+			$prefill = ( function_exists( 'abh_timestamp_from_site_datetime' ) && function_exists( 'abh_writeup_next_free_pattern_slot' ) )
+				? (int) abh_timestamp_from_site_datetime( (string) abh_writeup_next_free_pattern_slot( $post->ID, 'held' ) )
+				: time();
 		}
 		$future    = $prefill > time() + 30;
 		$draft_fb = (string) get_post_meta( $post->ID, 'abh_writeup_draft_fb', true );
