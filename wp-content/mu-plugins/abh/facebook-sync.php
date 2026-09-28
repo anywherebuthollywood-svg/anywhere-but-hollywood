@@ -1038,9 +1038,9 @@ function abh_fb_anonymous_author_name( $fb_comment_id, $from_id = '' ) {
 	$seed = $from_id !== '' ? ( 'u:' . $from_id ) : ( 'c:' . $fb_comment_id );
 	$seed = preg_replace( '/[^0-9a-zA-Z:_]/', '', (string) $seed );
 	if ( $seed === '' || $seed === 'u:' || $seed === 'c:' ) {
-		return 'Facebook user';
+		return 'fb';
 	}
-	return 'Facebook user ' . substr( md5( $seed ), 0, 8 );
+	return 'fb' . substr( md5( $seed ), 0, 8 );
 }
 
 function abh_fb_comment_author_fields( $fb_comment ) {
