@@ -1345,6 +1345,200 @@ function abh_library_migrate_from_form12() {
 	);
 }
 
+/**
+ * Library entry counts for the Users list.
+ *
+ * @param int[] $user_ids
+ * @return array<int,int>
+ */
+function abh_user_library_counts( $user_ids ) {
+	static $cache = array();
+	$need        = array();
+	foreach ( (array) $user_ids as $id ) {
+		$id = (int) $id;
+		if ( $id > 0 && ! isset( $cache[ $id ] ) ) {
+			$need[] = $id;
+		}
+	}
+	if ( $need && abh_library_table_ready() ) {
+		global $wpdb;
+		$in   = implode( ',', $need );
+		$table = abh_library_table();
+		$rows  = $wpdb->get_results( "SELECT user_id, COUNT(*) AS n FROM {$table} WHERE user_id IN ({$in}) GROUP BY user_id" );
+		foreach ( $need as $id ) {
+			$cache[ $id ] = 0;
+		}
+		foreach ( (array) $rows as $row ) {
+			$cache[ (int) $row->user_id ] = (int) $row->n;
+		}
+	} elseif ( $need ) {
+		foreach ( $need as $id ) {
+			$cache[ $id ] = 0;
+		}
+	}
+	return $cache;
+}
+
+/**
+ * Movie pages first created from a member's header search.
+ *
+ * @param int[] $user_ids
+ * @return array<int,int>
+ */
+function abh_user_search_page_counts( $user_ids ) {
+	static $cache = array();
+	$need        = array();
+	foreach ( (array) $user_ids as $id ) {
+		$id = (int) $id;
+		if ( $id > 0 && ! isset( $cache[ $id ] ) ) {
+			$need[] = $id;
+		}
+	}
+	if ( $need ) {
+		global $wpdb;
+		$in   = implode( ',', array_map( 'strval', $need ) );
+		$rows = $wpdb->get_results(
+			"SELECT meta_value AS user_id, COUNT(*) AS n FROM {$wpdb->postmeta} WHERE meta_key = 'abh_search_created_by' AND meta_value IN ({$in}) GROUP BY meta_value"
+		);
+		foreach ( $need as $id ) {
+			$cache[ $id ] = 0;
+		}
+		foreach ( (array) $rows as $row ) {
+			$cache[ (int) $row->user_id ] = (int) $row->n;
+		}
+	}
+	return $cache;
+}
+
+function abh_users_list_ids_for_stats( $fallback_id ) {
+	$ids = array( (int) $fallback_id );
+	global $wp_list_table;
+	if ( isset( $wp_list_table ) && is_object( $wp_list_table ) && ! empty( $wp_list_table->items ) ) {
+		$ids = array_map( 'intval', wp_list_pluck( $wp_list_table->items, 'ID' ) );
+	}
+	return $ids;
+}
+
+add_filter(
+	'manage_users_columns',
+	function ( $columns ) {
+		$out = array();
+		foreach ( $columns as $key => $label ) {
+			$out[ $key ] = $label;
+			if ( $key === 'role' ) {
+				$out['abh_joined'] = 'Date joined';
+			}
+			if ( $key === 'abh_comments' || ( $key === 'posts' && ! isset( $columns['abh_comments'] ) ) ) {
+				$out['abh_library']       = 'Library';
+				$out['abh_pages_created'] = 'Pages created';
+			}
+		}
+		if ( ! isset( $out['abh_joined'] ) ) {
+			$out['abh_joined'] = 'Date joined';
+		}
+		if ( ! isset( $out['abh_library'] ) ) {
+			$out['abh_library']       = 'Library';
+			$out['abh_pages_created'] = 'Pages created';
+		}
+		return $out;
+	},
+	20
+);
+
+add_filter(
+	'manage_users_custom_column',
+	function ( $output, $column_name, $user_id ) {
+		if ( $column_name === 'abh_joined' ) {
+			$user = get_userdata( (int) $user_id );
+			$raw  = ( $user && ! empty( $user->user_registered ) ) ? (string) $user->user_registered : '';
+			if ( $raw === '' || $raw === '0000-00-00 00:00:00' ) {
+				return '—';
+			}
+			return esc_html( mysql2date( 'M j, Y', $raw ) );
+		}
+		if ( $column_name !== 'abh_library' && $column_name !== 'abh_pages_created' ) {
+			return $output;
+		}
+		static $lib   = null;
+		static $pages = null;
+		if ( $lib === null || $pages === null ) {
+			$ids   = abh_users_list_ids_for_stats( $user_id );
+			$lib   = abh_user_library_counts( $ids );
+			$pages = abh_user_search_page_counts( $ids );
+		}
+		$user_id = (int) $user_id;
+		if ( $column_name === 'abh_library' ) {
+			$n = isset( $lib[ $user_id ] ) ? (int) $lib[ $user_id ] : 0;
+			return esc_html( (string) $n );
+		}
+		$n = isset( $pages[ $user_id ] ) ? (int) $pages[ $user_id ] : 0;
+		return esc_html( (string) $n );
+	},
+	10,
+	3
+);
+
+add_filter(
+	'manage_users_sortable_columns',
+	function ( $cols ) {
+		$cols['abh_joined']        = 'registered';
+		$cols['abh_library']       = 'abh_library';
+		$cols['abh_pages_created'] = 'abh_pages_created';
+		return $cols;
+	}
+);
+
+add_action(
+	'pre_user_query',
+	function ( $query ) {
+		if ( ! is_admin() || ! $query instanceof WP_User_Query ) {
+			return;
+		}
+		$orderby = $query->get( 'orderby' );
+		if ( ! in_array( $orderby, array( 'abh_library', 'abh_pages_created' ), true ) ) {
+			return;
+		}
+		global $wpdb;
+		$order = strtoupper( (string) $query->get( 'order' ) ) === 'ASC' ? 'ASC' : 'DESC';
+		if ( $orderby === 'abh_library' ) {
+			if ( ! abh_library_table_ready() ) {
+				return;
+			}
+			$table = abh_library_table();
+			$query->query_from .= " LEFT JOIN ( SELECT user_id, COUNT(*) AS n FROM {$table} GROUP BY user_id ) abh_lib_n ON abh_lib_n.user_id = {$wpdb->users}.ID";
+			$query->query_orderby = "ORDER BY IFNULL(abh_lib_n.n, 0) {$order}, {$wpdb->users}.user_login ASC";
+			return;
+		}
+		$query->query_from .= " LEFT JOIN ( SELECT CAST(meta_value AS UNSIGNED) AS uid, COUNT(*) AS n FROM {$wpdb->postmeta} WHERE meta_key = 'abh_search_created_by' GROUP BY uid ) abh_pages_n ON abh_pages_n.uid = {$wpdb->users}.ID";
+		$query->query_orderby = "ORDER BY IFNULL(abh_pages_n.n, 0) {$order}, {$wpdb->users}.user_login ASC";
+	}
+);
+
+function abh_render_user_library_stats( $user ) {
+	if ( ! $user || ! current_user_can( 'list_users' ) ) {
+		return;
+	}
+	$user_id = (int) $user->ID;
+	$lib     = abh_user_library_counts( array( $user_id ) );
+	$pages   = abh_user_search_page_counts( array( $user_id ) );
+	$lib_n   = isset( $lib[ $user_id ] ) ? (int) $lib[ $user_id ] : 0;
+	$page_n  = isset( $pages[ $user_id ] ) ? (int) $pages[ $user_id ] : 0;
+	$joined = '';
+	if ( ! empty( $user->user_registered ) && $user->user_registered !== '0000-00-00 00:00:00' ) {
+		$joined = mysql2date( 'M j, Y', (string) $user->user_registered );
+	}
+	echo '<h2>Library usage</h2>';
+	echo '<table class="form-table" role="presentation"><tbody>';
+	echo '<tr><th>Date joined</th><td>' . ( $joined !== '' ? esc_html( $joined ) : '—' ) . '</td></tr>';
+	echo '<tr><th>Movies in library</th><td>' . esc_html( (string) $lib_n ) . '</td></tr>';
+	echo '<tr><th>Movie pages created from search</th><td>' . esc_html( (string) $page_n );
+	echo '<p class="description">Counted when this member’s search creates a movie page that did not exist yet. Earlier searches were not recorded.</p></td></tr>';
+	echo '</tbody></table>';
+}
+
+add_action( 'edit_user_profile', 'abh_render_user_library_stats' );
+add_action( 'show_user_profile', 'abh_render_user_library_stats' );
+
 if ( defined( 'WP_CLI' ) && WP_CLI ) {
 	WP_CLI::add_command(
 		'abh migrate-library',

@@ -166,6 +166,7 @@ add_action(
       body.set("action", "abh_ensure_movie");
       body.set("nonce", nonce);
       body.set("tmdb_id", tmdbId);
+      body.set("source", "search");
       fetch(ajax, {
         method: "POST",
         credentials: "same-origin",
