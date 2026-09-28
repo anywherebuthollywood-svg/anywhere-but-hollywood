@@ -118,6 +118,26 @@ function abh_comment_is_facebook( $comment ) {
 	return (string) $comment->comment_agent === 'abh-facebook-sync';
 }
 
+/**
+ * Hex suffix from a Facebook placeholder name, or ''.
+ *
+ * @param string $author
+ * @return string
+ */
+function abh_fb_placeholder_author_id( $author ) {
+	$author = trim( (string) $author );
+	if ( preg_match( '/^fbuser([a-f0-9]{8})$/i', $author, $m ) ) {
+		return strtolower( $m[1] );
+	}
+	if ( preg_match( '/^fb([a-f0-9]{8})$/i', $author, $m ) ) {
+		return strtolower( $m[1] );
+	}
+	if ( preg_match( '/^Facebook user\s+([a-f0-9]{8})$/i', $author, $m ) ) {
+		return strtolower( $m[1] );
+	}
+	return '';
+}
+
 function abh_comment_avatar_seed( $comment ) {
 	$comment = get_comment( $comment );
 	if ( ! $comment || is_wp_error( $comment ) ) {
@@ -132,8 +152,9 @@ function abh_comment_avatar_seed( $comment ) {
 		return 'c:' . $fb;
 	}
 	$author = (string) $comment->comment_author;
-	if ( preg_match( '/^Facebook user\s+([a-f0-9]{8})$/i', $author, $m ) ) {
-		return 'a:' . strtolower( $m[1] );
+	$hex    = abh_fb_placeholder_author_id( $author );
+	if ( $hex !== '' ) {
+		return 'a:' . $hex;
 	}
 	return 'id:' . (int) $comment->comment_ID;
 }
@@ -408,6 +429,19 @@ add_filter(
 );
 
 add_filter(
+	'get_comment_author',
+	function ( $author, $comment_id ) {
+		$hex = abh_fb_placeholder_author_id( (string) $author );
+		if ( $hex === '' ) {
+			return $author;
+		}
+		return 'fb' . $hex;
+	},
+	10,
+	2
+);
+
+add_filter(
 	'get_comment_author_link',
 	function ( $return, $author, $comment_id ) {
 		$comment = get_comment( $comment_id );
@@ -431,8 +465,9 @@ add_filter(
 		if ( (int) $comment->user_id > 0 ) {
 			return $return;
 		}
-		if ( preg_match( '/^(Facebook user)\s+([a-f0-9]{8})$/i', (string) $author, $m ) ) {
-			$label = '<span class="abh-fb-author">' . esc_html( $m[1] ) . ' <span class="abh-fb-author-id">' . esc_html( strtolower( $m[2] ) ) . '</span></span>';
+		$hex = abh_fb_placeholder_author_id( (string) $author );
+		if ( $hex !== '' ) {
+			$label = '<span class="abh-fb-author">fb<span class="abh-fb-author-id">' . esc_html( $hex ) . '</span></span>';
 			$url   = function_exists( 'abh_fb_comment_permalink' ) ? abh_fb_comment_permalink( $comment ) : '';
 			if ( $url === '' ) {
 				return $label;
