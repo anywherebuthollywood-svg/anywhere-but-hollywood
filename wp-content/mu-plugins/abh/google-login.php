@@ -33,10 +33,7 @@ function abh_google_callback_uri() {
 }
 
 function abh_google_default_redirect() {
-	if ( function_exists( 'abh_nav_library_url' ) ) {
-		return abh_nav_library_url();
-	}
-	return home_url( '/' );
+	return function_exists( 'abh_signup_landing_url' ) ? abh_signup_landing_url() : home_url( '/' );
 }
 
 function abh_google_start_url( $redirect ) {
@@ -253,13 +250,20 @@ function abh_google_callback() {
 	}
 	$name = isset( $profile['name'] ) ? sanitize_text_field( $profile['name'] ) : '';
 
-	$user_id = abh_google_user( $sub, $email, $name );
+	$created = false;
+	$user_id = abh_google_user( $sub, $email, $name, $created );
 	if ( is_wp_error( $user_id ) ) {
 		abh_google_fail( $user_id->get_error_code() === 'closed' ? 'closed' : 'failed' );
 	}
 	$user = get_user_by( 'id', (int) $user_id );
 	if ( ! $user ) {
 		abh_google_fail( 'failed' );
+	}
+	if ( $created || ! function_exists( 'abh_user_can_use_wp_admin' ) || ! abh_user_can_use_wp_admin( $user ) ) {
+		$redirect = function_exists( 'abh_signup_landing_url' ) ? abh_signup_landing_url() : home_url( '/' );
+	}
+	if ( function_exists( 'abh_email_verify_mark' ) ) {
+		abh_email_verify_mark( $user->ID );
 	}
 	wp_clear_auth_cookie();
 	wp_set_current_user( $user->ID );
@@ -269,7 +273,8 @@ function abh_google_callback() {
 	exit;
 }
 
-function abh_google_user( $sub, $email, $name ) {
+function abh_google_user( $sub, $email, $name, &$created = null ) {
+	$created = false;
 	$linked = get_users(
 		array(
 			'meta_key'   => 'abh_google_sub',
@@ -314,6 +319,7 @@ function abh_google_user( $sub, $email, $name ) {
 		return $user_id;
 	}
 	update_user_meta( (int) $user_id, 'abh_google_sub', $sub );
+	$created = true;
 	return (int) $user_id;
 }
 

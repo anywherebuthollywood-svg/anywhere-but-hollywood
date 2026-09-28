@@ -153,40 +153,85 @@ function abh_fb_public_attachment_url( $attachment_id ) {
  * @param int $movie_id Movie post ID.
  */
 function abh_fb_has_viewing_notes( $movie_id ) {
-	return abh_fb_normalize_comment_notes( get_post_meta( (int) $movie_id, 'abh_fb_physical_notes', true ) ) !== '';
+	if ( function_exists( 'abh_physical_comment_notes' ) ) {
+		$notes = abh_physical_comment_notes( (int) $movie_id );
+	} else {
+		$notes = get_post_meta( (int) $movie_id, 'abh_fb_physical_notes', true );
+	}
+	return abh_fb_normalize_comment_notes( $notes ) !== '';
 }
 
 /**
- * Whether to post the viewing options as the Facebook first comment, and to
- * mention that on the post. Default on, and only when the text is present.
+ * Whether to post the standard first comment on the Facebook Page post.
+ * Default on.
  *
  * @param int $movie_id Movie post ID.
  */
-function abh_fb_want_viewing_footer( $movie_id ) {
-	if ( ! abh_fb_has_viewing_notes( $movie_id ) ) {
-		return false;
-	}
+function abh_fb_want_first_comment( $movie_id ) {
 	return get_post_meta( (int) $movie_id, 'abh_fb_footer_viewing_options', true ) !== '0';
 }
 
 /**
- * Persist the footer checkbox. Empty viewing options reset to default-on.
+ * @param int $movie_id Movie post ID.
+ */
+function abh_fb_want_viewing_footer( $movie_id ) {
+	return abh_fb_want_first_comment( $movie_id );
+}
+
+/**
+ * Persist the first-comment checkbox.
  *
  * @param int  $movie_id Movie post ID.
- * @param bool $footer   Append the viewing-options footer line.
+ * @param bool $footer   Post the first comment.
  */
 function abh_fb_save_footer_flag( $movie_id, $footer ) {
 	$movie_id = (int) $movie_id;
 	delete_post_meta( $movie_id, 'abh_fb_post_first_comment' );
-	if ( ! abh_fb_has_viewing_notes( $movie_id ) ) {
-		delete_post_meta( $movie_id, 'abh_fb_footer_viewing_options' );
-		return;
-	}
 	update_post_meta( $movie_id, 'abh_fb_footer_viewing_options', $footer ? '1' : '0' );
 }
 
 /**
- * Build the Page post message: writeup + optional viewing-options footer.
+ * Custom first-comment body, or empty to use the default.
+ *
+ * @param int $movie_id Movie post ID.
+ */
+function abh_fb_first_comment_override( $movie_id ) {
+	return trim( (string) get_post_meta( (int) $movie_id, 'abh_fb_first_comment', true ) );
+}
+
+/**
+ * @param int    $movie_id Movie post ID.
+ * @param string $text     Override text. Empty clears it.
+ */
+function abh_fb_save_first_comment( $movie_id, $text ) {
+	$movie_id = (int) $movie_id;
+	$text     = sanitize_textarea_field( (string) $text );
+	if ( $text === '' ) {
+		delete_post_meta( $movie_id, 'abh_fb_first_comment' );
+		return;
+	}
+	update_post_meta( $movie_id, 'abh_fb_first_comment', $text );
+}
+
+/**
+ * Whether the first comment should include the movie page URL. Default on.
+ *
+ * @param int $movie_id Movie post ID.
+ */
+function abh_fb_want_first_comment_link( $movie_id ) {
+	return get_post_meta( (int) $movie_id, 'abh_fb_first_comment_link', true ) !== '0';
+}
+
+/**
+ * @param int  $movie_id Movie post ID.
+ * @param bool $want     Include the site link.
+ */
+function abh_fb_save_first_comment_link( $movie_id, $want ) {
+	update_post_meta( (int) $movie_id, 'abh_fb_first_comment_link', $want ? '1' : '0' );
+}
+
+/**
+ * Build the Page post message from the local writeup.
  *
  * @param int $movie_id Movie post ID.
  */
@@ -200,12 +245,621 @@ function abh_fb_format_outbound_message( $movie_id ) {
 		return '';
 	}
 
-	$parts = array( $writeup );
-	if ( abh_fb_want_viewing_footer( $movie_id ) ) {
-		$parts[] = "--\nViewing options in first comment.";
-	}
-	return trim( implode( "\n\n", $parts ) );
+	return $writeup . "\n\n" . abh_fb_outbound_footer_text();
 }
+
+/**
+ * Trailer appended to Facebook Page posts.
+ */
+function abh_fb_outbound_footer_text() {
+	return "--\nViewing options in first comment.";
+}
+
+/**
+ * Public Facebook URL for a Page comment.
+ *
+ * @param string $fb_comment_id Graph comment id.
+ * @param string $fb_post_id    Graph post id.
+ * @param string $fb_post_url   Public post permalink, if known.
+ */
+function abh_fb_first_comment_permalink( $fb_comment_id, $fb_post_id = '', $fb_post_url = '' ) {
+	$fb_comment_id = (string) $fb_comment_id;
+	$fb_post_id    = (string) $fb_post_id;
+	$fb_post_url   = (string) $fb_post_url;
+	if ( $fb_comment_id === '' ) {
+		return '';
+	}
+	$token = function_exists( 'abh_fb_page_token' ) ? abh_fb_page_token() : '';
+	if ( $token !== '' && function_exists( 'abh_fb_graph_get' ) ) {
+		$url  = add_query_arg(
+			array(
+				'fields'       => 'permalink_url',
+				'access_token' => $token,
+			),
+			'https://graph.facebook.com/' . abh_fb_graph_api_version() . '/' . rawurlencode( $fb_comment_id )
+		);
+		$body = abh_fb_graph_get( $url );
+		if ( ! is_wp_error( $body ) && ! empty( $body['permalink_url'] ) ) {
+			return esc_url_raw( (string) $body['permalink_url'] );
+		}
+	}
+	$comment_part = $fb_comment_id;
+	if ( strpos( $fb_comment_id, '_' ) !== false ) {
+		$bits         = explode( '_', $fb_comment_id );
+		$comment_part = (string) array_pop( $bits );
+	}
+	$base = $fb_post_url;
+	if ( $base === '' && $fb_post_id !== '' ) {
+		$base = 'https://www.facebook.com/' . rawurlencode( $fb_post_id );
+	}
+	if ( $base === '' || $comment_part === '' ) {
+		return '';
+	}
+	return esc_url_raw( add_query_arg( 'comment_id', $comment_part, $base ) );
+}
+
+/**
+ * Edit the Page post so the viewing-options line is followed by a comment URL.
+ *
+ * @param int    $movie_id      Movie post ID.
+ * @param string $fb_comment_id Graph comment id.
+ * @return array|WP_Error
+ */
+function abh_fb_add_first_comment_link_to_post( $movie_id, $fb_comment_id ) {
+	$movie_id      = (int) $movie_id;
+	$fb_comment_id = (string) $fb_comment_id;
+	$fb_id         = (string) get_post_meta( $movie_id, 'abh_fb_post_id', true );
+	if ( $movie_id < 1 || $fb_id === '' || $fb_comment_id === '' ) {
+		return new WP_Error( 'abh_fb_comment_link', 'No Facebook post or comment to link.' );
+	}
+	$have = (string) get_post_meta( $movie_id, 'abh_fb_first_comment_url', true );
+	if ( $have !== '' ) {
+		return array(
+			'url'     => $have,
+			'skipped' => true,
+		);
+	}
+	$link = abh_fb_first_comment_permalink(
+		$fb_comment_id,
+		$fb_id,
+		(string) get_post_meta( $movie_id, 'abh_fb_post_url', true )
+	);
+	if ( $link === '' ) {
+		return new WP_Error( 'abh_fb_comment_link', 'Could not build a Facebook comment link.' );
+	}
+	$message = abh_fb_format_outbound_message( $movie_id );
+	if ( $message === '' ) {
+		return new WP_Error( 'abh_fb_comment_link', 'Nothing to update on the Facebook post.' );
+	}
+	if ( stripos( $message, $link ) === false ) {
+		$message .= "\n" . $link;
+	}
+	$body = abh_fb_graph_post( rawurlencode( $fb_id ), array( 'message' => $message ) );
+	if ( is_wp_error( $body ) ) {
+		return $body;
+	}
+	update_post_meta( $movie_id, 'abh_fb_first_comment_url', $link );
+	return array(
+		'url'     => $link,
+		'skipped' => false,
+	);
+}
+
+/**
+ * Image MIME types Facebook's photo upload accepts.
+ *
+ * @return string[]
+ */
+function abh_fb_accepted_image_mimes() {
+	return array( 'image/jpeg', 'image/png', 'image/gif' );
+}
+
+/**
+ * MIME from the file on disk, falling back to the attachment post.
+ *
+ * @param int $attachment_id Attachment ID.
+ * @return string
+ */
+function abh_fb_attachment_mime( $attachment_id ) {
+	$path = get_attached_file( $attachment_id );
+	if ( is_string( $path ) && $path !== '' ) {
+		$check = wp_check_filetype( $path );
+		if ( ! empty( $check['type'] ) ) {
+			return (string) $check['type'];
+		}
+	}
+	return (string) get_post_mime_type( $attachment_id );
+}
+
+/**
+ * Write a JPEG next to $path and return the editor save array, or a WP_Error.
+ *
+ * @param string $path Source file.
+ * @return array|WP_Error
+ */
+function abh_fb_save_jpeg_copy( $path ) {
+	if ( ! function_exists( 'wp_get_image_editor' ) ) {
+		require_once ABSPATH . 'wp-admin/includes/image.php';
+	}
+	$editor = wp_get_image_editor( $path );
+	if ( is_wp_error( $editor ) ) {
+		return $editor;
+	}
+	$editor->set_quality( 85 );
+	abh_fb_fit_image_editor( $editor );
+	$dir  = pathinfo( $path, PATHINFO_DIRNAME );
+	$base = pathinfo( $path, PATHINFO_FILENAME );
+	$dest = trailingslashit( $dir ) . wp_unique_filename( $dir, $base . '.jpg' );
+	return $editor->save( $dest, 'image/jpeg' );
+}
+
+/**
+ * Point an attachment at a newly saved JPEG and drop the old file.
+ *
+ * @param int   $attachment_id Attachment ID.
+ * @param array $saved         wp_image_editor::save() return.
+ * @return int
+ */
+function abh_fb_replace_attachment_with_jpeg( $attachment_id, $saved ) {
+	$old_path = get_attached_file( $attachment_id );
+	$old_meta = wp_get_attachment_metadata( $attachment_id );
+	$mime = ! empty( $saved['mime-type'] ) ? (string) $saved['mime-type'] : 'image/jpeg';
+	update_attached_file( $attachment_id, $saved['path'] );
+	wp_update_post(
+		array(
+			'ID'             => $attachment_id,
+			'post_mime_type' => $mime,
+		)
+	);
+	if ( ! function_exists( 'wp_generate_attachment_metadata' ) ) {
+		require_once ABSPATH . 'wp-admin/includes/image.php';
+	}
+	$meta = wp_generate_attachment_metadata( $attachment_id, $saved['path'] );
+	if ( is_array( $meta ) ) {
+		wp_update_attachment_metadata( $attachment_id, $meta );
+	}
+	if ( is_string( $old_path ) && $old_path !== '' && $old_path !== $saved['path'] && file_exists( $old_path ) ) {
+		wp_delete_file( $old_path );
+	}
+	if ( is_array( $old_meta ) && ! empty( $old_meta['sizes'] ) && is_string( $old_path ) && $old_path !== '' ) {
+		$dir = trailingslashit( dirname( $old_path ) );
+		foreach ( $old_meta['sizes'] as $size ) {
+			if ( empty( $size['file'] ) ) {
+				continue;
+			}
+			$p = $dir . $size['file'];
+			if ( is_file( $p ) ) {
+				wp_delete_file( $p );
+			}
+		}
+	}
+	return $attachment_id;
+}
+
+/**
+ * Store a Facebook-safe file. Converts WebP/AVIF/HEIC/etc to JPEG.
+ *
+ * Movie-owned attachments are converted in place. Library images attached
+ * to something else are copied so a blog WebP is not rewritten.
+ *
+ * @param int $attachment_id Attachment ID.
+ * @param int $movie_id      Movie the gallery belongs to, if known.
+ * @return int Safe attachment ID, or 0 if it cannot be stored.
+ */
+function abh_fb_ensure_accepted_attachment( $attachment_id, $movie_id = 0 ) {
+	$attachment_id = (int) $attachment_id;
+	$movie_id      = (int) $movie_id;
+	if ( $attachment_id < 1 || ! wp_attachment_is_image( $attachment_id ) ) {
+		return 0;
+	}
+	$mime = abh_fb_attachment_mime( $attachment_id );
+	if ( in_array( $mime, abh_fb_accepted_image_mimes(), true ) ) {
+		return $attachment_id;
+	}
+	$path = get_attached_file( $attachment_id );
+	if ( ! is_string( $path ) || $path === '' || ! is_readable( $path ) ) {
+		return 0;
+	}
+	$saved = abh_fb_save_jpeg_copy( $path );
+	if ( is_wp_error( $saved ) || empty( $saved['path'] ) || ! is_readable( $saved['path'] ) ) {
+		return 0;
+	}
+	$parent      = (int) wp_get_post_parent_id( $attachment_id );
+	$parent_type = $parent > 0 ? get_post_type( $parent ) : '';
+	$owned       = $parent_type === 'movie' && ( $movie_id < 1 || $parent === $movie_id );
+	if ( $owned ) {
+		$id = abh_fb_replace_attachment_with_jpeg( $attachment_id, $saved );
+		update_post_meta( $id, '_abh_writeup_import', '1' );
+		return $id;
+	}
+	$dest_parent = $movie_id > 0 ? $movie_id : $parent;
+	$title       = get_the_title( $attachment_id );
+	$new         = wp_insert_attachment(
+		array(
+			'post_mime_type' => 'image/jpeg',
+			'post_parent'    => $dest_parent,
+			'post_title'     => $title !== '' ? $title : wp_basename( $saved['path'] ),
+			'post_status'    => 'inherit',
+			'post_content'   => '',
+		),
+		$saved['path'],
+		$dest_parent
+	);
+	if ( is_wp_error( $new ) || (int) $new < 1 ) {
+		wp_delete_file( $saved['path'] );
+		return 0;
+	}
+	if ( ! function_exists( 'wp_generate_attachment_metadata' ) ) {
+		require_once ABSPATH . 'wp-admin/includes/image.php';
+	}
+	$meta = wp_generate_attachment_metadata( (int) $new, $saved['path'] );
+	if ( is_array( $meta ) ) {
+		wp_update_attachment_metadata( (int) $new, $meta );
+	}
+	update_post_meta( (int) $new, '_abh_writeup_import', '1' );
+	return (int) $new;
+}
+
+/**
+ * Keep gallery IDs that Facebook can upload, converting the rest to JPEG.
+ *
+ * @param int[] $ids
+ * @param int   $movie_id
+ * @return int[]
+ */
+function abh_fb_sanitize_gallery_ids( $ids, $movie_id = 0 ) {
+	$out = array();
+	foreach ( (array) $ids as $id ) {
+		$id = abh_fb_prepare_imported_attachment( (int) $id, (int) $movie_id );
+		if ( $id > 0 ) {
+			$out[] = $id;
+		}
+	}
+	return array_values( array_unique( $out ) );
+}
+
+/**
+ * Long-edge cap for writeup gallery files. Matches TMDB w1280.
+ *
+ * @return int
+ */
+function abh_fb_imported_max_edge() {
+	return 1280;
+}
+
+/**
+ * Sizes the movie page and compose UI actually request.
+ *
+ * @return string[]
+ */
+function abh_fb_gallery_kept_sizes() {
+	return array( 'thumbnail', 'medium_large', 'large' );
+}
+
+/**
+ * @param bool|null $set True/false to change, null to read.
+ * @return bool
+ */
+function abh_fb_gallery_importing( $set = null ) {
+	static $on = false;
+	if ( $set !== null ) {
+		$on = (bool) $set;
+	}
+	return $on;
+}
+
+/**
+ * @param int $attachment_id Attachment ID.
+ * @return bool
+ */
+function abh_fb_attachment_is_writeup_import( $attachment_id ) {
+	$attachment_id = (int) $attachment_id;
+	if ( $attachment_id < 1 ) {
+		return false;
+	}
+	if ( get_post_meta( $attachment_id, '_abh_writeup_import', true ) ) {
+		return true;
+	}
+	if ( (string) get_post_meta( $attachment_id, '_abh_tmdb_file', true ) !== '' ) {
+		return true;
+	}
+	if ( (string) get_post_meta( $attachment_id, 'abh_fb_image_key', true ) !== '' ) {
+		return true;
+	}
+	return false;
+}
+
+/**
+ * @param \WP_Image_Editor $editor Editor.
+ * @return \WP_Image_Editor
+ */
+function abh_fb_fit_image_editor( $editor ) {
+	if ( is_wp_error( $editor ) ) {
+		return $editor;
+	}
+	$wh  = $editor->get_size();
+	$max = abh_fb_imported_max_edge();
+	$w   = isset( $wh['width'] ) ? (int) $wh['width'] : 0;
+	$h   = isset( $wh['height'] ) ? (int) $wh['height'] : 0;
+	if ( $w > $max || $h > $max ) {
+		$editor->resize( $max, $max, false );
+	}
+	return $editor;
+}
+
+/**
+ * Drop Magazinely and other unused intermediates from a writeup photo.
+ *
+ * @param int $attachment_id Attachment ID.
+ */
+function abh_fb_slim_attachment_sizes( $attachment_id ) {
+	$attachment_id = (int) $attachment_id;
+	$path          = get_attached_file( $attachment_id );
+	$meta          = wp_get_attachment_metadata( $attachment_id );
+	if ( ! is_string( $path ) || $path === '' || ! is_array( $meta ) || empty( $meta['sizes'] ) || ! is_array( $meta['sizes'] ) ) {
+		return;
+	}
+	$keep = abh_fb_gallery_kept_sizes();
+	$dir  = trailingslashit( dirname( $path ) );
+	$changed = false;
+	foreach ( $meta['sizes'] as $name => $size ) {
+		if ( in_array( $name, $keep, true ) ) {
+			continue;
+		}
+		if ( ! empty( $size['file'] ) ) {
+			$p = $dir . $size['file'];
+			if ( is_file( $p ) ) {
+				wp_delete_file( $p );
+			}
+		}
+		unset( $meta['sizes'][ $name ] );
+		$changed = true;
+	}
+	if ( $changed ) {
+		wp_update_attachment_metadata( $attachment_id, $meta );
+	}
+}
+
+/**
+ * Resize a stored original that is larger than the import cap.
+ *
+ * @param int $attachment_id Attachment ID.
+ */
+function abh_fb_constrain_attachment_image( $attachment_id ) {
+	$attachment_id = (int) $attachment_id;
+	$path          = get_attached_file( $attachment_id );
+	if ( ! is_string( $path ) || $path === '' || ! is_readable( $path ) ) {
+		return;
+	}
+	$dim = @getimagesize( $path );
+	if ( ! is_array( $dim ) ) {
+		return;
+	}
+	$max = abh_fb_imported_max_edge();
+	if ( (int) $dim[0] <= $max && (int) $dim[1] <= $max ) {
+		return;
+	}
+	if ( ! function_exists( 'wp_get_image_editor' ) ) {
+		require_once ABSPATH . 'wp-admin/includes/image.php';
+	}
+	$editor = wp_get_image_editor( $path );
+	if ( is_wp_error( $editor ) ) {
+		return;
+	}
+	$mime = abh_fb_attachment_mime( $attachment_id );
+	if ( $mime === 'image/jpeg' ) {
+		$editor->set_quality( 85 );
+	}
+	abh_fb_fit_image_editor( $editor );
+	$dir  = pathinfo( $path, PATHINFO_DIRNAME );
+	$base = pathinfo( $path, PATHINFO_FILENAME );
+	$ext  = $mime === 'image/png' ? 'png' : ( $mime === 'image/gif' ? 'gif' : 'jpg' );
+	$dest = trailingslashit( $dir ) . wp_unique_filename( $dir, $base . '-fit.' . $ext );
+	$saved = $editor->save( $dest, $mime !== '' ? $mime : 'image/jpeg' );
+	if ( is_wp_error( $saved ) || empty( $saved['path'] ) || ! is_readable( $saved['path'] ) ) {
+		return;
+	}
+	if ( empty( $saved['mime-type'] ) ) {
+		$saved['mime-type'] = $mime !== '' ? $mime : 'image/jpeg';
+	}
+	$was = abh_fb_gallery_importing();
+	abh_fb_gallery_importing( true );
+	abh_fb_replace_attachment_with_jpeg( $attachment_id, $saved );
+	abh_fb_gallery_importing( $was );
+}
+
+/**
+ * Convert, cap, and slim a file we imported for a writeup gallery.
+ *
+ * Library images that are already Facebook-safe are left alone.
+ *
+ * @param int $attachment_id Attachment ID.
+ * @param int $movie_id      Movie ID.
+ * @return int
+ */
+function abh_fb_prepare_imported_attachment( $attachment_id, $movie_id = 0 ) {
+	$attachment_id = abh_fb_ensure_accepted_attachment( (int) $attachment_id, (int) $movie_id );
+	if ( $attachment_id < 1 ) {
+		return 0;
+	}
+	if ( ! abh_fb_gallery_importing() && ! abh_fb_attachment_is_writeup_import( $attachment_id ) ) {
+		return $attachment_id;
+	}
+	update_post_meta( $attachment_id, '_abh_writeup_import', '1' );
+	abh_fb_constrain_attachment_image( $attachment_id );
+	abh_fb_slim_attachment_sizes( $attachment_id );
+	return $attachment_id;
+}
+
+/**
+ * @param int $attachment_id Attachment ID.
+ * @param int $movie_id      Movie that just dropped this ID.
+ * @return bool
+ */
+function abh_fb_gallery_attachment_used_elsewhere( $attachment_id, $movie_id ) {
+	global $wpdb;
+	$attachment_id = (int) $attachment_id;
+	$movie_id      = (int) $movie_id;
+	$rows          = $wpdb->get_results(
+		$wpdb->prepare(
+			"SELECT post_id, meta_value FROM {$wpdb->postmeta} WHERE meta_key = 'abh_fb_image_ids' AND post_id <> %d",
+			$movie_id
+		)
+	);
+	foreach ( (array) $rows as $row ) {
+		$ids = maybe_unserialize( $row->meta_value );
+		if ( ! is_array( $ids ) ) {
+			continue;
+		}
+		if ( in_array( $attachment_id, array_map( 'intval', $ids ), true ) ) {
+			return true;
+		}
+	}
+	return false;
+}
+
+/**
+ * Delete a movie-owned import that left the gallery.
+ *
+ * @param int $attachment_id Attachment ID.
+ * @param int $movie_id      Movie ID.
+ */
+function abh_fb_maybe_delete_gallery_attachment( $attachment_id, $movie_id ) {
+	$attachment_id = (int) $attachment_id;
+	$movie_id      = (int) $movie_id;
+	if ( $attachment_id < 1 || $movie_id < 1 ) {
+		return;
+	}
+	if ( (int) wp_get_post_parent_id( $attachment_id ) !== $movie_id ) {
+		return;
+	}
+	if ( (int) get_post_thumbnail_id( $movie_id ) === $attachment_id ) {
+		return;
+	}
+	if ( ! abh_fb_attachment_is_writeup_import( $attachment_id ) ) {
+		return;
+	}
+	if ( abh_fb_gallery_attachment_used_elsewhere( $attachment_id, $movie_id ) ) {
+		return;
+	}
+	wp_delete_attachment( $attachment_id, true );
+}
+
+/**
+ * Delete movie-owned writeup imports that are not in the current gallery.
+ *
+ * @param int   $movie_id Movie ID.
+ * @param int[] $keep_ids Gallery attachment IDs to keep.
+ * @return int Number deleted.
+ */
+function abh_fb_purge_unused_writeup_stills( $movie_id, $keep_ids = array() ) {
+	$movie_id = (int) $movie_id;
+	if ( $movie_id < 1 ) {
+		return 0;
+	}
+	$keep = array_values( array_unique( array_filter( array_map( 'intval', (array) $keep_ids ) ) ) );
+	$kids = get_posts(
+		array(
+			'post_type'      => 'attachment',
+			'post_parent'    => $movie_id,
+			'post_status'    => 'inherit',
+			'posts_per_page' => 80,
+			'fields'         => 'ids',
+			'no_found_rows'  => true,
+		)
+	);
+	$n = 0;
+	foreach ( $kids as $kid ) {
+		$kid = (int) $kid;
+		if ( in_array( $kid, $keep, true ) ) {
+			continue;
+		}
+		if ( ! abh_fb_attachment_is_writeup_import( $kid ) ) {
+			continue;
+		}
+		if ( get_post( $kid ) ) {
+			abh_fb_maybe_delete_gallery_attachment( $kid, $movie_id );
+		}
+		if ( ! get_post( $kid ) ) {
+			$n++;
+		}
+	}
+	return $n;
+}
+
+/**
+ * Save gallery IDs and delete imported stills that were removed.
+ *
+ * @param int   $movie_id Movie ID.
+ * @param int[] $ids      Attachment IDs.
+ * @return int[]
+ */
+function abh_fb_sync_gallery_ids( $movie_id, $ids ) {
+	$movie_id = (int) $movie_id;
+	$ids      = abh_fb_sanitize_gallery_ids( $ids, $movie_id );
+	if ( $ids ) {
+		update_post_meta( $movie_id, 'abh_fb_image_ids', $ids );
+	} else {
+		delete_post_meta( $movie_id, 'abh_fb_image_ids' );
+	}
+	abh_fb_purge_unused_writeup_stills( $movie_id, $ids );
+	return $ids;
+}
+
+/**
+ * Keep only the gallery sizes when generating metadata for an import.
+ *
+ * @param array $sizes          Registered sizes.
+ * @param array $metadata       Unused.
+ * @param int   $attachment_id  Attachment ID.
+ * @return array
+ */
+function abh_fb_limit_gallery_image_sizes( $sizes, $metadata = array(), $attachment_id = 0 ) {
+	if ( ! is_array( $sizes ) ) {
+		return $sizes;
+	}
+	if ( ! abh_fb_gallery_importing() && ! abh_fb_attachment_is_writeup_import( (int) $attachment_id ) ) {
+		return $sizes;
+	}
+	return array_intersect_key( $sizes, array_flip( abh_fb_gallery_kept_sizes() ) );
+}
+add_filter( 'intermediate_image_sizes_advanced', 'abh_fb_limit_gallery_image_sizes', 10, 3 );
+
+/**
+ * ShortPixel backup copies double the size of every import.
+ *
+ * @param bool   $skip    Whether to skip.
+ * @param string $path    File path.
+ * @param bool   $is_main Unused.
+ * @return bool
+ */
+function abh_fb_skip_shortpixel_backup( $skip, $path = '', $is_main = false ) {
+	if ( $skip || abh_fb_gallery_importing() ) {
+		return true;
+	}
+	$path = (string) $path;
+	if ( $path === '' ) {
+		return $skip;
+	}
+	$uploads = wp_get_upload_dir();
+	$base    = isset( $uploads['basedir'] ) ? trailingslashit( (string) $uploads['basedir'] ) : '';
+	if ( $base === '' || strpos( $path, $base ) !== 0 ) {
+		return $skip;
+	}
+	$rel = ltrim( str_replace( '\\', '/', substr( $path, strlen( $base ) ) ), '/' );
+	global $wpdb;
+	$id = (int) $wpdb->get_var(
+		$wpdb->prepare(
+			"SELECT post_id FROM {$wpdb->postmeta} WHERE meta_key = '_wp_attached_file' AND meta_value = %s LIMIT 1",
+			$rel
+		)
+	);
+	if ( $id > 0 && abh_fb_attachment_is_writeup_import( $id ) ) {
+		return true;
+	}
+	return $skip;
+}
+add_filter( 'shortpixel/image/skip_backup', 'abh_fb_skip_shortpixel_backup', 10, 3 );
 
 /**
  * Local file Facebook can upload, or empty.
@@ -224,7 +878,7 @@ function abh_fb_attachment_source( $attachment_id ) {
 	}
 	$check = wp_check_filetype( $path );
 	$mime  = isset( $check['type'] ) ? (string) $check['type'] : '';
-	$ok    = array( 'image/jpeg', 'image/png', 'image/gif' );
+	$ok    = abh_fb_accepted_image_mimes();
 	$size  = filesize( $path );
 	$convert = ! in_array( $mime, $ok, true ) || ( $size && $size > 8 * 1024 * 1024 );
 	if ( ! $convert && function_exists( 'wp_getimagesize' ) ) {
@@ -402,8 +1056,11 @@ function abh_fb_push_movie_writeup( $movie_id, $args = array() ) {
 		return new WP_Error( 'abh_fb_draft', 'This writeup is still a draft. Publish it on the site before posting to Facebook.' );
 	}
 
-	if ( function_exists( 'abh_writeup_is_held' ) && abh_writeup_is_held( $movie_id ) ) {
-		return new WP_Error( 'abh_fb_held', 'This writeup is scheduled and not live on the site yet. Facebook posts when it goes live, or you can push after that.' );
+	$held   = function_exists( 'abh_writeup_is_held' ) && abh_writeup_is_held( $movie_id );
+	$future = $post->post_status === 'future';
+	if ( $held || $future ) {
+		abh_writeup_publish_now( $movie_id );
+		$post = get_post( $movie_id );
 	}
 
 	$existing = (string) get_post_meta( $movie_id, 'abh_fb_post_id', true );
@@ -420,6 +1077,12 @@ function abh_fb_push_movie_writeup( $movie_id, $args = array() ) {
 			$out['comment_warning'] = $comment->get_error_message();
 		} elseif ( is_array( $comment ) && empty( $comment['skipped'] ) ) {
 			$out['comment_id'] = $comment['id'];
+			if ( ! empty( $comment['comment_url'] ) ) {
+				$out['comment_url'] = $comment['comment_url'];
+			}
+			if ( ! empty( $comment['link_warning'] ) ) {
+				$out['comment_warning'] = $comment['link_warning'];
+			}
 		}
 		return $out;
 	}
@@ -558,6 +1221,12 @@ function abh_fb_push_movie_writeup( $movie_id, $args = array() ) {
 		$out['comment_warning'] = $comment->get_error_message();
 	} elseif ( is_array( $comment ) && empty( $comment['skipped'] ) ) {
 		$out['comment_id'] = $comment['id'];
+		if ( ! empty( $comment['comment_url'] ) ) {
+			$out['comment_url'] = $comment['comment_url'];
+		}
+		if ( ! empty( $comment['link_warning'] ) ) {
+			$out['comment_warning'] = $comment['link_warning'];
+		}
 	}
 	return $out;
 }
@@ -625,16 +1294,60 @@ function abh_fb_normalize_comment_notes( $notes ) {
 }
 
 /**
- * Page first-comment body: VIEWING OPTIONS heading plus staff notes.
+ * Default first-comment heading when staff leave the box blank.
+ */
+function abh_fb_default_first_comment_heading() {
+	return '🍿 See viewing options and save to your personal watchlist:';
+}
+
+/**
+ * Public movie URL used in the Facebook first comment.
  *
  * @param int $movie_id Movie post ID.
  */
-function abh_fb_format_physical_comment( $movie_id ) {
-	$notes = abh_fb_normalize_comment_notes( get_post_meta( $movie_id, 'abh_fb_physical_notes', true ) );
-	if ( $notes === '' ) {
-		return '';
+function abh_fb_movie_public_url( $movie_id ) {
+	if ( function_exists( 'abh_public_permalink' ) ) {
+		return abh_public_permalink( $movie_id );
 	}
-	return "VIEWING OPTIONS\n\n" . $notes;
+	$url = get_permalink( $movie_id );
+	return is_string( $url ) ? $url : '';
+}
+
+/**
+ * Page first-comment body: pointer to the movie page.
+ *
+ * @param int $movie_id Movie post ID.
+ */
+function abh_fb_format_first_comment( $movie_id ) {
+	$movie_id = (int) $movie_id;
+	$custom   = function_exists( 'abh_fb_first_comment_override' )
+		? abh_fb_first_comment_override( $movie_id )
+		: '';
+	$want_link = ! function_exists( 'abh_fb_want_first_comment_link' ) || abh_fb_want_first_comment_link( $movie_id );
+	$url       = $want_link ? abh_fb_movie_public_url( $movie_id ) : '';
+	if ( $custom !== '' ) {
+		if ( $url !== '' && stripos( $custom, $url ) === false ) {
+			return $custom . "\n\n" . $url;
+		}
+		return $custom;
+	}
+	$heading = function_exists( 'abh_fb_default_first_comment_heading' )
+		? abh_fb_default_first_comment_heading()
+		: '🍿 See viewing options and save to your personal watchlist:';
+	if ( $url !== '' ) {
+		return $heading . "\n\n" . $url;
+	}
+	if ( ! $want_link ) {
+		return $heading;
+	}
+	return '';
+}
+
+/**
+ * @param int $movie_id Movie post ID.
+ */
+function abh_fb_format_physical_comment( $movie_id ) {
+	return abh_fb_format_first_comment( $movie_id );
 }
 
 /**
@@ -645,7 +1358,7 @@ function abh_fb_format_physical_comment( $movie_id ) {
  */
 function abh_fb_push_physical_comment( $movie_id ) {
 	$movie_id = (int) $movie_id;
-	if ( ! abh_fb_want_viewing_footer( $movie_id ) ) {
+	if ( ! abh_fb_want_first_comment( $movie_id ) ) {
 		return array(
 			'id'      => '',
 			'skipped' => true,
@@ -664,12 +1377,12 @@ function abh_fb_push_physical_comment( $movie_id ) {
 	if ( $fb_id === '' ) {
 		return new WP_Error( 'abh_fb_comment', 'No Facebook post to comment on.' );
 	}
-	$message = abh_fb_format_physical_comment( $movie_id );
+	$message = abh_fb_format_first_comment( $movie_id );
 	if ( $message === '' ) {
 		return array(
 			'id'      => '',
 			'skipped' => true,
-			'reason'  => 'no_notes',
+			'reason'  => 'no_url',
 		);
 	}
 	$body = abh_fb_graph_post(
@@ -684,10 +1397,17 @@ function abh_fb_push_physical_comment( $movie_id ) {
 		return new WP_Error( 'abh_fb_comment', 'Facebook did not return a comment id.' );
 	}
 	update_post_meta( $movie_id, 'abh_fb_physical_comment_id', $cid );
-	return array(
+	$out = array(
 		'id'      => $cid,
 		'skipped' => false,
 	);
+	$linked = abh_fb_add_first_comment_link_to_post( $movie_id, $cid );
+	if ( is_wp_error( $linked ) ) {
+		$out['link_warning'] = $linked->get_error_message();
+	} elseif ( is_array( $linked ) && ! empty( $linked['url'] ) ) {
+		$out['comment_url'] = $linked['url'];
+	}
+	return $out;
 }
 
 /**
@@ -722,6 +1442,61 @@ function abh_writeup_schedule_go_live( $movie_id, $ts, $push_fb ) {
 	wp_schedule_single_event( $ts, 'abh_writeup_go_live', array( $movie_id ) );
 }
 
+/**
+ * Keep the movie permalink public. A future post_date makes WordPress
+ * set status=future and take the page off the homepage.
+ *
+ * @param int  $movie_id Movie post ID.
+ * @param bool $stamp_now Also set homepage sort time to now.
+ */
+function abh_movie_keep_page_public( $movie_id, $stamp_now = false ) {
+	$movie_id = (int) $movie_id;
+	$post     = get_post( $movie_id );
+	if ( ! $post || $post->post_type !== 'movie' ) {
+		return;
+	}
+	$gmt = strtotime( $post->post_date_gmt . ' GMT' );
+	$need_date = $stamp_now || $post->post_status === 'future' || ( $gmt && $gmt > time() );
+	$update    = array(
+		'ID'          => $movie_id,
+		'post_status' => 'publish',
+	);
+	if ( $need_date ) {
+		$update['post_date']     = current_time( 'mysql' );
+		$update['post_date_gmt'] = current_time( 'mysql', true );
+		$update['edit_date']     = true;
+	}
+	wp_update_post( $update );
+	if ( $stamp_now ) {
+		update_post_meta( $movie_id, 'abh_fb_post_time', gmdate( 'Y-m-d\TH:i:sO' ) );
+	}
+}
+
+/**
+ * Put a held or WP-scheduled writeup on the site now (then Facebook can follow).
+ *
+ * @param int $movie_id Movie post ID.
+ */
+function abh_writeup_publish_now( $movie_id ) {
+	$movie_id = (int) $movie_id;
+	delete_post_meta( $movie_id, 'abh_writeup_hold_until' );
+	delete_post_meta( $movie_id, 'abh_fb_push_when_live' );
+	wp_clear_scheduled_hook( 'abh_writeup_go_live', array( $movie_id ) );
+	if ( function_exists( 'abh_writeup_is_draft' ) && abh_writeup_is_draft( $movie_id ) ) {
+		delete_post_meta( $movie_id, 'abh_writeup_draft' );
+		delete_post_meta( $movie_id, 'abh_writeup_draft_when' );
+		delete_post_meta( $movie_id, 'abh_writeup_draft_fb' );
+		delete_post_meta( $movie_id, 'abh_writeup_pending_at' );
+	}
+	abh_movie_keep_page_public( $movie_id, true );
+	if ( function_exists( 'abh_schedule_listing_cache_purge' ) ) {
+		abh_schedule_listing_cache_purge( $movie_id );
+	}
+	if ( function_exists( 'abh_writeup_ensure_held_starts_next' ) ) {
+		abh_writeup_ensure_held_starts_next();
+	}
+}
+
 function abh_writeup_go_live( $movie_id ) {
 	$movie_id = (int) $movie_id;
 	$post     = get_post( $movie_id );
@@ -737,6 +1512,9 @@ function abh_writeup_go_live( $movie_id ) {
 		return;
 	}
 	delete_post_meta( $movie_id, 'abh_writeup_hold_until' );
+	if ( function_exists( 'abh_writeup_ensure_held_starts_next' ) ) {
+		abh_writeup_ensure_held_starts_next();
+	}
 
 	if ( function_exists( 'abh_apply_physical_notes' ) ) {
 		$notes = get_post_meta( $movie_id, 'abh_fb_physical_notes', true );
@@ -747,9 +1525,10 @@ function abh_writeup_go_live( $movie_id ) {
 
 	$fb_time = get_post_meta( $movie_id, 'abh_fb_post_time', true );
 	$ts      = ( is_string( $fb_time ) && $fb_time !== '' ) ? strtotime( $fb_time ) : time();
-	if ( ! $ts ) {
+	if ( ! $ts || $ts > time() ) {
 		$ts = time();
 	}
+	abh_movie_keep_page_public( $movie_id );
 	wp_update_post(
 		array(
 			'ID'            => $movie_id,
@@ -908,7 +1687,7 @@ add_action(
 			echo '<div class="notice notice-warning"><p>' . esc_html( (string) $note['warning'] ) . '</p></div>';
 		}
 		if ( ! empty( $note['comment_id'] ) ) {
-			echo '<div class="notice notice-success"><p>Posted viewing options as the Page’s first comment.</p></div>';
+			echo '<div class="notice notice-success"><p>Posted the first comment on the Facebook post.</p></div>';
 		}
 		if ( ! empty( $note['comment_warning'] ) ) {
 			echo '<div class="notice notice-warning"><p>Facebook comment: ' . esc_html( (string) $note['comment_warning'] ) . '</p></div>';

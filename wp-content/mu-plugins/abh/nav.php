@@ -69,12 +69,7 @@ add_filter(
 			}
 			$kept[] = $item;
 		}
-		$parent_id  = 910001;
-		$user_id    = 910004;
-		$lib_id     = 910002;
 		$lib_top_id = 910006;
-		$profile_id = 910005;
-		$out_id     = 910003;
 		$library    = abh_nav_library_url();
 		$on_lib     = function_exists( "abh_library_pages" ) && is_page( abh_library_pages() );
 		$lib_top    = abh_nav_make_item(
@@ -88,75 +83,23 @@ add_filter(
 			$lib_top->current   = true;
 			$lib_top->classes[] = "current-menu-item";
 		}
-		if ( is_user_logged_in() ) {
-			$me       = wp_get_current_user();
-			$username = trim( (string) $me->user_login );
-			if ( $username === "" ) {
-				$username = "Signed in";
-			}
-			$profile    = function_exists( "abh_profile_url" ) ? abh_profile_url( $me ) : home_url( "/" );
-			$on_profile = function_exists( "abh_profile_is_request" ) && abh_profile_is_request() && function_exists( "abh_profile_queried_user" );
-			if ( $on_profile ) {
-				$seen = abh_profile_queried_user();
-				$on_profile = $seen instanceof WP_User && (int) $seen->ID === (int) $me->ID;
-			}
-			$parent  = abh_nav_make_item(
-				$parent_id,
-				"My Account",
-				"#",
+		$kept[] = $lib_top;
+		if ( function_exists( "abh_user_can_use_wp_admin" ) && abh_user_can_use_wp_admin() ) {
+			$kept[] = abh_nav_make_item(
+				910008,
+				"ABH Shots",
+				admin_url( "edit.php?post_type=movie" ),
 				0,
-				array( "menu-item", "menu-item-type-custom", "menu-item-object-custom", "menu-item-has-children", "menu-item-abh-account" )
+				array( "menu-item", "menu-item-type-custom", "menu-item-object-custom", "menu-item-abh-shots" )
 			);
-			$user    = abh_nav_make_item(
-				$user_id,
-				$username,
-				"#",
-				$parent_id,
-				array( "menu-item", "menu-item-type-custom", "menu-item-object-custom", "menu-item-abh-user" )
-			);
-			$out     = abh_nav_make_item(
-				$out_id,
+		}
+		if ( is_user_logged_in() ) {
+			$kept[] = abh_nav_make_item(
+				910007,
 				"Sign Out",
 				wp_logout_url( home_url( "/" ) ),
-				$parent_id,
-				array( "menu-item", "menu-item-type-custom", "menu-item-object-custom", "menu-item-abh-signout" )
-			);
-			$social_on = function_exists( "abh_social_enabled" ) && abh_social_enabled();
-			if ( ! $social_on ) {
-				$on_profile = false;
-			}
-			if ( $on_lib || $on_profile ) {
-				$parent->current_item_ancestor = true;
-				$parent->current_item_parent   = true;
-				$parent->classes[]             = "current-menu-ancestor";
-				$parent->classes[]             = "current-menu-parent";
-			}
-			$kept[] = $lib_top;
-			$kept[] = $parent;
-			$kept[] = $user;
-			if ( $social_on ) {
-				$prof = abh_nav_make_item(
-					$profile_id,
-					"Profile",
-					$profile,
-					$parent_id,
-					array( "menu-item", "menu-item-type-custom", "menu-item-object-custom", "menu-item-abh-profile" )
-				);
-				if ( $on_profile ) {
-					$prof->current   = true;
-					$prof->classes[] = "current-menu-item";
-				}
-				$kept[] = $prof;
-			}
-			$kept[] = $out;
-		} else {
-			$kept[] = $lib_top;
-			$kept[] = abh_nav_make_item(
-				$parent_id,
-				"Sign In",
-				wp_login_url(),
 				0,
-				array( "menu-item", "menu-item-type-custom", "menu-item-object-custom", "menu-item-abh-account" )
+				array( "menu-item", "menu-item-type-custom", "menu-item-object-custom", "menu-item-abh-signout" )
 			);
 		}
 		return $kept;
@@ -165,17 +108,24 @@ add_filter(
 	2
 );
 
-add_filter(
-	"walker_nav_menu_start_el",
-	function ( $item_output, $item ) {
-		if ( empty( $item->classes ) || ! in_array( "menu-item-abh-user", (array) $item->classes, true ) ) {
-			return $item_output;
-		}
-		return '<span class="abh-account-user">' . esc_html( $item->title ) . "</span>";
-	},
-	10,
-	2
-);
+/**
+ * Sign In / Sign Out for the top promo bar, not the category menu.
+ */
+function abh_render_header_account() {
+	if ( is_page( 'register' ) || is_page( 2112 ) ) {
+		return;
+	}
+	echo '<div class="abh-header-account">';
+	if ( function_exists( "abh_user_can_use_wp_admin" ) && abh_user_can_use_wp_admin() ) {
+		echo '<a class="abh-header-shots" href="' . esc_url( admin_url( "edit.php?post_type=movie" ) ) . '">ABH Shots</a>';
+	}
+	if ( is_user_logged_in() ) {
+		echo '<a class="abh-header-signin" href="' . esc_url( wp_logout_url( home_url( "/" ) ) ) . '">Sign Out</a>';
+	} else {
+		echo '<a class="abh-header-signin" href="' . esc_url( wp_login_url() ) . '">Sign In</a>';
+	}
+	echo "</div>";
+}
 
 /**
  * Magazinely's mobile drawer clones #primary-menu and strips id/class from
@@ -188,6 +138,12 @@ add_filter(
 		$classes = isset( $item->classes ) ? (array) $item->classes : array();
 		if ( in_array( "menu-item-abh-library-top", $classes, true ) ) {
 			$atts["data-abh-library"] = "1";
+		}
+		if ( in_array( "menu-item-abh-shots", $classes, true ) ) {
+			$atts["data-abh-shots"] = "1";
+		}
+		if ( in_array( "menu-item-abh-signout", $classes, true ) ) {
+			$atts["data-abh-signout"] = "1";
 		}
 		if ( in_array( "menu-item-has-children", $classes, true ) ) {
 			$atts["data-abh-parent"] = "1";
@@ -223,6 +179,13 @@ add_action(
 			return;
 		}
 		$css = <<<'CSS'
+#primary-menu > .menu-item-abh-library-top {
+  margin-left: auto !important;
+}
+#primary-menu > .menu-item-abh-signout,
+#primary-menu > .menu-item-abh-shots {
+  display: none !important;
+}
 body.admin-bar #iot-menu-left {
   top: 32px !important;
   height: calc(100% - 32px) !important;
@@ -240,11 +203,48 @@ body.admin-bar #iot-menu-left {
   clear: both !important;
 }
 .iot-menu-left-ul a[data-abh-library="1"] {
-  color: #e2c06a !important;
+  background: linear-gradient(180deg, #F4C15A 0%, #D48B1F 100%) !important;
+  color: #2A4657 !important;
+  border: 2px solid #B67818 !important;
+  border-radius: 999px !important;
   font-weight: 700 !important;
-  display: block !important;
+  display: inline-block !important;
   float: left !important;
-  width: 100% !important;
+  margin: 0.35rem 0.75rem !important;
+  padding: 6px 14px !important;
+  transition: background 0.25s ease, border-color 0.25s ease, box-shadow 0.25s ease, transform 0.25s ease;
+}
+.iot-menu-left-ul a[data-abh-library="1"]:hover,
+.iot-menu-left-ul a[data-abh-library="1"]:focus {
+  background: linear-gradient(180deg, #FFD67A 0%, #E1A33B 100%) !important;
+  border-color: #C98C28 !important;
+  color: #2A4657 !important;
+  transform: translateY(-2px) !important;
+  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.15) !important;
+}
+.iot-menu-left-ul > li:has(> a[data-abh-shots="1"]) {
+  display: list-item !important;
+  margin-top: 0.85rem;
+  padding-top: 0.65rem;
+  border-top: 1px solid rgba(255, 255, 255, 0.18);
+}
+.iot-menu-left-ul a[data-abh-shots="1"] {
+  display: block !important;
+  font-style: italic !important;
+}
+.iot-menu-left-ul > li:has(> a[data-abh-signout="1"]) {
+  display: list-item !important;
+  margin-top: 0.85rem;
+  padding-top: 0.65rem;
+  border-top: 1px solid rgba(255, 255, 255, 0.18);
+}
+.iot-menu-left-ul > li:has(> a[data-abh-shots="1"]) + li:has(> a[data-abh-signout="1"]) {
+  margin-top: 0;
+  padding-top: 0;
+  border-top: 0;
+}
+.iot-menu-left-ul a[data-abh-signout="1"] {
+  display: block !important;
 }
 CSS;
 		$handle = "magazinely-style";
@@ -276,6 +276,22 @@ add_action(
 				"label" => "My Library",
 			)
 		);
+		$signout = is_user_logged_in()
+			? wp_json_encode(
+				array(
+					"url"   => wp_logout_url( home_url( "/" ) ),
+					"label" => "Sign Out",
+				)
+			)
+			: "null";
+		$shots   = ( function_exists( "abh_user_can_use_wp_admin" ) && abh_user_can_use_wp_admin() )
+			? wp_json_encode(
+				array(
+					"url"   => admin_url( "edit.php?post_type=movie" ),
+					"label" => "ABH Shots",
+				)
+			)
+			: "null";
 		$js      = <<<'JS'
 jQuery(function ($) {
   function abhMakeLibraryItem(href, label) {
@@ -285,7 +301,7 @@ jQuery(function ($) {
     a.href = href;
     a.setAttribute("data-abh-library", "1");
     a.textContent = label;
-    a.style.color = "#e2c06a";
+    a.style.color = "#2A4657";
     a.style.fontWeight = "700";
     li.appendChild(a);
     return li;
@@ -334,7 +350,7 @@ jQuery(function ($) {
     var a = item.querySelector(":scope > a") || item.querySelector("a");
     if (a) {
       a.setAttribute("data-abh-library", "1");
-      a.style.color = "#e2c06a";
+      a.style.color = "#2A4657";
       a.style.fontWeight = "700";
       if (href) a.setAttribute("href", href);
       if (!(a.textContent || "").trim()) a.textContent = label;
@@ -343,6 +359,98 @@ jQuery(function ($) {
 
     if (drawer.firstElementChild !== item) {
       drawer.insertBefore(item, drawer.firstElementChild);
+    }
+  }
+
+  function abhEnsureMobileShots() {
+    var nav = window.abhShotsNav;
+    if (!nav || !nav.url) return;
+    var drawer = document.querySelector("#iot-menu-left > ul.iot-menu-left-ul") ||
+      document.querySelector("ul.iot-menu-left-ul");
+    if (!drawer) return;
+
+    var found = [];
+    Array.prototype.forEach.call(drawer.children, function (li) {
+      if (li.nodeType !== 1) return;
+      var a = li.querySelector(":scope > a");
+      if (!a) return;
+      var label = (a.textContent || "").replace(/\s+/g, " ").trim();
+      if (a.getAttribute("data-abh-shots") === "1" || label === "ABH Shots") {
+        found.push(li);
+      }
+    });
+
+    var item = found[0] || null;
+    for (var i = 1; i < found.length; i++) {
+      found[i].parentNode.removeChild(found[i]);
+    }
+    if (!item) {
+      item = document.createElement("li");
+      var a = document.createElement("a");
+      a.href = nav.url;
+      a.setAttribute("data-abh-shots", "1");
+      a.textContent = nav.label || "ABH Shots";
+      item.appendChild(a);
+    } else {
+      var link = item.querySelector(":scope > a") || item.querySelector("a");
+      if (link) {
+        link.setAttribute("data-abh-shots", "1");
+        link.setAttribute("href", nav.url);
+        if (!(link.textContent || "").trim()) {
+          link.textContent = nav.label || "ABH Shots";
+        }
+      }
+    }
+    var signout = drawer.querySelector(":scope > li > a[data-abh-signout='1']");
+    var before = signout ? signout.parentNode : null;
+    if (before) {
+      drawer.insertBefore(item, before);
+    } else if (drawer.lastElementChild !== item) {
+      drawer.appendChild(item);
+    }
+  }
+
+  function abhEnsureMobileSignOut() {
+    var nav = window.abhSignOutNav;
+    if (!nav || !nav.url) return;
+    var drawer = document.querySelector("#iot-menu-left > ul.iot-menu-left-ul") ||
+      document.querySelector("ul.iot-menu-left-ul");
+    if (!drawer) return;
+
+    var found = [];
+    Array.prototype.forEach.call(drawer.children, function (li) {
+      if (li.nodeType !== 1) return;
+      var a = li.querySelector(":scope > a");
+      if (!a) return;
+      var label = (a.textContent || "").replace(/\s+/g, " ").trim();
+      if (a.getAttribute("data-abh-signout") === "1" || label === "Sign Out") {
+        found.push(li);
+      }
+    });
+
+    var item = found[0] || null;
+    for (var i = 1; i < found.length; i++) {
+      found[i].parentNode.removeChild(found[i]);
+    }
+    if (!item) {
+      item = document.createElement("li");
+      var a = document.createElement("a");
+      a.href = nav.url;
+      a.setAttribute("data-abh-signout", "1");
+      a.textContent = nav.label || "Sign Out";
+      item.appendChild(a);
+    } else {
+      var link = item.querySelector(":scope > a") || item.querySelector("a");
+      if (link) {
+        link.setAttribute("data-abh-signout", "1");
+        link.setAttribute("href", nav.url);
+        if (!(link.textContent || "").trim()) {
+          link.textContent = nav.label || "Sign Out";
+        }
+      }
+    }
+    if (drawer.lastElementChild !== item) {
+      drawer.appendChild(item);
     }
   }
 
@@ -372,6 +480,8 @@ jQuery(function ($) {
 
   function abhInitMobileNav() {
     abhEnsureMobileLibrary();
+    abhEnsureMobileSignOut();
+    abhEnsureMobileShots();
     abhMobileSubmenus();
   }
 
@@ -385,7 +495,7 @@ jQuery(function ($) {
 });
 JS;
 		$handle = "magazinely-custom-js-jquery";
-		$boot   = "window.abhLibraryNav=" . $config . ";";
+		$boot   = "window.abhLibraryNav=" . $config . ";window.abhSignOutNav=" . $signout . ";window.abhShotsNav=" . $shots . ";";
 		if ( wp_script_is( $handle, "registered" ) || wp_script_is( $handle, "enqueued" ) ) {
 			wp_enqueue_script( $handle );
 			// before: available when child custom.js clones the drawer

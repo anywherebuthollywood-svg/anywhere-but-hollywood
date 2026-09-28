@@ -15,7 +15,9 @@ require_once __DIR__ . "/abh/admin-access.php";
 require_once __DIR__ . "/abh/login-url.php";
 require_once __DIR__ . "/abh/login-brand.php";
 require_once __DIR__ . "/abh/register.php";
+require_once __DIR__ . "/abh/email-verify.php";
 require_once __DIR__ . "/abh/google-login.php";
+require_once __DIR__ . "/abh/analytics.php";
 require_once __DIR__ . "/abh/contact.php";
 require_once __DIR__ . "/abh/fields.php";
 require_once __DIR__ . "/abh/movie-create.php";
@@ -29,7 +31,12 @@ require_once __DIR__ . "/abh/nav.php";
 require_once __DIR__ . "/abh/profile.php";
 require_once __DIR__ . "/abh/movie-page.php";
 require_once __DIR__ . "/abh/justwatch.php";
+require_once __DIR__ . "/abh/ebay.php";
+require_once __DIR__ . "/abh/upcmdb.php";
+require_once __DIR__ . "/abh/upcitemdb.php";
+require_once __DIR__ . "/abh/amazon.php";
 require_once __DIR__ . "/abh/discs.php";
+require_once __DIR__ . "/abh/physical-archive.php";
 require_once __DIR__ . "/abh/disc-import.php";
 require_once __DIR__ . "/abh/movie-ensure.php";
 require_once __DIR__ . "/abh/formidable-backfill.php";
@@ -45,6 +52,7 @@ require_once __DIR__ . "/abh/comment-likes.php";
 require_once __DIR__ . "/abh/comment-manage.php";
 require_once __DIR__ . "/abh/comment-sort.php";
 require_once __DIR__ . "/abh/home-loop.php";
+require_once __DIR__ . "/abh/perf.php";
 require_once __DIR__ . "/abh/movie-categories.php";
 require_once __DIR__ . "/abh/blog-single.php";
 require_once __DIR__ . "/abh/rest-api.php";
@@ -56,8 +64,12 @@ add_action(
 			"movie",
 			array(
 				"labels"              => array(
-					"name"          => "Movies",
+					"name"          => "ABH Shots",
 					"singular_name" => "Movie",
+					"menu_name"     => "ABH Shots",
+					"all_items"     => "Movie entries",
+					"add_new"       => "Add Entry",
+					"add_new_item"  => "Add Entry",
 				),
 				"public"              => true,
 				"publicly_queryable"  => true,

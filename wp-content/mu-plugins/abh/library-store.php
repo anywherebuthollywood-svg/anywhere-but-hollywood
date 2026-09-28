@@ -37,6 +37,8 @@ function abh_library_format_choices() {
 		'DVD',
 		'Blu-Ray',
 		'4K UHD',
+		'LaserDisc',
+		'Videotape',
 		'Digital File',
 		'Streaming',
 		'Broadcast/Cable',
@@ -417,7 +419,7 @@ function abh_library_sanitize_viewing_format( $value, $other = '' ) {
 		return $other !== '' ? $other : '';
 	}
 	if ( $value === 'Other' ) {
-		return $other !== '' ? $other : 'Other';
+		return 'Other';
 	}
 	if ( isset( $standard[ $value ] ) ) {
 		return $value;

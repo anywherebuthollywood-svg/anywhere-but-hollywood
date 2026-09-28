@@ -149,35 +149,6 @@ add_action(
 );
 
 /**
- * Category archive chips on the movie page.
- *
- * @param int $post_id Movie post ID.
- * @return string HTML
- */
-function abh_movie_categories_markup( $post_id = 0 ) {
-	$post_id = $post_id ? (int) $post_id : get_the_ID();
-	if ( ! $post_id || ! taxonomy_exists( abh_movie_category_taxonomy() ) ) {
-		return '';
-	}
-	$terms = get_the_terms( $post_id, abh_movie_category_taxonomy() );
-	if ( ! $terms || is_wp_error( $terms ) ) {
-		return '';
-	}
-	$links = array();
-	foreach ( $terms as $term ) {
-		$url = get_term_link( $term );
-		if ( is_wp_error( $url ) ) {
-			continue;
-		}
-		$links[] = '<a class="movie-category-chip" href="' . esc_url( $url ) . '">' . esc_html( $term->name ) . '</a>';
-	}
-	if ( ! $links ) {
-		return '';
-	}
-	return '<div class="movie-categories" aria-label="Categories">' . implode( ' ', $links ) . '</div>';
-}
-
-/**
  * Keyword names from a TMDB movie payload (lowercased).
  *
  * @param array $details TMDB movie JSON.
@@ -518,16 +489,10 @@ add_action(
 add_action(
 	'wp_head',
 	function () {
-		if ( ! abh_is_movie_category_listing() && ! is_singular( 'movie' ) ) {
+		if ( ! abh_is_movie_category_listing() ) {
 			return;
 		}
 		echo '<style id="abh-movie-categories">
-.movie-categories{display:flex;flex-wrap:wrap;gap:.4rem;margin:.35rem 0 1rem}
-.movie-category-chip{
-  display:inline-block;padding:.2rem .65rem;border:1px solid #c5d0d6;border-radius:999px;
-  font-size:.78rem;font-weight:700;letter-spacing:.02em;text-decoration:none;color:#2a4657;background:#fff;
-}
-.movie-category-chip:hover{border-color:#d48b1f;color:#1a2d38}
 .tax-movie_category .fp-blog-grid{width:100%!important;max-width:100%!important}
 .tax-movie_category main{display:flex;flex-wrap:wrap;justify-content:flex-start;column-gap:2%}
 .tax-movie_category #secondary{display:none}
@@ -537,9 +502,9 @@ add_action(
 @media screen and (max-width:900px){.tax-movie_category main article{flex:0 0 calc((100% - 2%) / 2);max-width:calc((100% - 2%) / 2)}}
 @media screen and (max-width:700px){.tax-movie_category main{column-gap:0}.tax-movie_category main article{flex:0 0 100%;max-width:100%}}
 .tax-movie_category .page-header,
-.tax-movie_category .navigation.pagination,
 .tax-movie_category .page-title,
-.tax-movie_category .archive-description{width:100%;flex:0 0 100%;max-width:100%}
+.tax-movie_category .archive-description{display:none!important}
+.tax-movie_category .navigation.pagination{width:100%;flex:0 0 100%;max-width:100%}
 </style>';
 	},
 	41

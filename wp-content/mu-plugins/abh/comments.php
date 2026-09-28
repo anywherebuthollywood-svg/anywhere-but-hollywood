@@ -118,6 +118,26 @@ function abh_comment_is_facebook( $comment ) {
 	return (string) $comment->comment_agent === 'abh-facebook-sync';
 }
 
+/**
+ * Hex suffix from a Facebook placeholder name, or ''.
+ *
+ * @param string $author
+ * @return string
+ */
+function abh_fb_placeholder_author_id( $author ) {
+	$author = trim( (string) $author );
+	if ( preg_match( '/^fbuser([a-f0-9]{8})$/i', $author, $m ) ) {
+		return strtolower( $m[1] );
+	}
+	if ( preg_match( '/^fb([a-f0-9]{8})$/i', $author, $m ) ) {
+		return strtolower( $m[1] );
+	}
+	if ( preg_match( '/^Facebook user\s+([a-f0-9]{8})$/i', $author, $m ) ) {
+		return strtolower( $m[1] );
+	}
+	return '';
+}
+
 function abh_comment_avatar_seed( $comment ) {
 	$comment = get_comment( $comment );
 	if ( ! $comment || is_wp_error( $comment ) ) {
@@ -132,8 +152,9 @@ function abh_comment_avatar_seed( $comment ) {
 		return 'c:' . $fb;
 	}
 	$author = (string) $comment->comment_author;
-	if ( preg_match( '/^Facebook user\s+([a-f0-9]{8})$/i', $author, $m ) ) {
-		return 'a:' . strtolower( $m[1] );
+	$hex    = abh_fb_placeholder_author_id( $author );
+	if ( $hex !== '' ) {
+		return 'a:' . $hex;
 	}
 	return 'id:' . (int) $comment->comment_ID;
 }
@@ -408,6 +429,19 @@ add_filter(
 );
 
 add_filter(
+	'get_comment_author',
+	function ( $author, $comment_id ) {
+		$hex = abh_fb_placeholder_author_id( (string) $author );
+		if ( $hex === '' ) {
+			return $author;
+		}
+		return 'fb' . $hex;
+	},
+	10,
+	2
+);
+
+add_filter(
 	'get_comment_author_link',
 	function ( $return, $author, $comment_id ) {
 		$comment = get_comment( $comment_id );
@@ -431,13 +465,14 @@ add_filter(
 		if ( (int) $comment->user_id > 0 ) {
 			return $return;
 		}
-		if ( preg_match( '/^(Facebook user)\s+([a-f0-9]{8})$/i', (string) $author, $m ) ) {
-			$label = '<span class="abh-fb-author">' . esc_html( $m[1] ) . ' <span class="abh-fb-author-id">' . esc_html( strtolower( $m[2] ) ) . '</span></span>';
-			$url   = get_comment_author_url( $comment );
-			if ( empty( $url ) || 'http://' === $url ) {
+		$hex = abh_fb_placeholder_author_id( (string) $author );
+		if ( $hex !== '' ) {
+			$label = '<span class="abh-fb-author">fb<span class="abh-fb-author-id">' . esc_html( $hex ) . '</span></span>';
+			$url   = function_exists( 'abh_fb_comment_permalink' ) ? abh_fb_comment_permalink( $comment ) : '';
+			if ( $url === '' ) {
 				return $label;
 			}
-			return '<a href="' . esc_url( $url ) . '" rel="external nofollow ugc" class="url">' . $label . '</a>';
+			return '<a href="' . esc_url( $url ) . '" class="url abh-fb-author-link" rel="noopener noreferrer nofollow ugc" target="_blank" title="' . esc_attr__( 'View this comment on Facebook', 'abh' ) . '">' . $label . '</a>';
 		}
 		return $return;
 	},
@@ -750,8 +785,9 @@ add_action(
 		$css .= 'body.single-movie #comments #respond textarea,body.single-movie #comments #respond #comment{display:block;width:100%!important;max-width:100%;min-height:76px!important;height:auto!important;margin:0;padding:10px 12px!important;border:1px solid #d5dee3!important;border-radius:12px!important;background:#fff!important;color:#2A4657;font:inherit;line-height:1.45;box-shadow:none!important;outline:none!important;resize:vertical}';
 		$css .= 'body.single-movie #comments #respond textarea:focus,body.single-movie #comments #respond #comment:focus{outline:none!important;border-color:#a5874c!important;box-shadow:0 0 0 3px rgba(165,135,76,.22)!important}';
 		$css .= 'body.single-movie #comments #respond .form-submit{grid-column:2;grid-row:2;display:flex;justify-content:flex-end;margin:0!important;padding:0!important;width:auto!important;text-align:right}';
-		$css .= 'body.single-movie #comments #respond input[type="submit"]{appearance:none;-webkit-appearance:none;margin:0;padding:8px 18px!important;border:1px solid #b67818!important;border-radius:999px!important;background:linear-gradient(180deg,#F4C15A 0%,#D48B1F 100%)!important;color:#2A4657!important;font-size:.9rem!important;font-weight:700;line-height:1.2;cursor:pointer;box-shadow:none;transform:none}';
-		$css .= 'body.single-movie #comments #respond input[type="submit"]:hover,body.single-movie #comments #respond input[type="submit"]:focus{border-color:#C98C28!important;background:linear-gradient(180deg,#FFD67A 0%,#E1A33B 100%)!important;transform:none;box-shadow:none}';
+		$css .= 'body.single-movie #comments #respond input[type="submit"]{appearance:none;-webkit-appearance:none;display:inline-block;margin:0;padding:8px 18px!important;border:1px solid #b67818!important;border-radius:999px!important;background:linear-gradient(180deg,#F4C15A 0%,#D48B1F 100%)!important;color:#2A4657!important;font-size:.9rem!important;font-weight:700;line-height:1.2;cursor:pointer;box-shadow:0 1px 3px rgba(0,0,0,.25);transform:none;transition:background .25s ease,border-color .25s ease,box-shadow .25s ease,transform .25s ease}';
+		$css .= 'body.single-movie #comments #respond input[type="submit"]:hover,body.single-movie #comments #respond input[type="submit"]:focus{border-color:#C98C28!important;background:linear-gradient(180deg,#FFD67A 0%,#E1A33B 100%)!important;transform:translateY(-2px);box-shadow:0 4px 10px rgba(0,0,0,.15)}';
+		$css .= 'body.single-movie #comments #respond input[type="submit"]:active{transform:translateY(0);box-shadow:none}';
 		$css .= 'body.single-movie #comments #respond:has(.abh-comment-login){padding:14px!important}';
 		$css .= 'body.single-movie #comments #respond .abh-comment-login{max-width:none;margin:0;padding:0;border:0;background:transparent;border-radius:0}';
 		wp_register_style( 'abh-comment-jump', false, array(), '1.4' );
@@ -938,5 +974,74 @@ JS;
 		wp_enqueue_script( 'abh-comment-mention' );
 		wp_add_inline_script( 'abh-comment-mention', $js );
 	}
+);
+
+/**
+ * Users list: comments posted by each account (approved + pending).
+ */
+function abh_user_comment_counts( $user_ids ) {
+	static $cache = array();
+	$need        = array();
+	foreach ( (array) $user_ids as $id ) {
+		$id = (int) $id;
+		if ( $id > 0 && ! isset( $cache[ $id ] ) ) {
+			$need[] = $id;
+		}
+	}
+	if ( $need ) {
+		global $wpdb;
+		$in   = implode( ',', $need );
+		$rows = $wpdb->get_results(
+			"SELECT user_id, COUNT(*) AS c FROM {$wpdb->comments} WHERE user_id IN ({$in}) AND comment_approved IN ('1','0') GROUP BY user_id"
+		);
+		foreach ( $need as $id ) {
+			$cache[ $id ] = 0;
+		}
+		foreach ( (array) $rows as $row ) {
+			$cache[ (int) $row->user_id ] = (int) $row->c;
+		}
+	}
+	return $cache;
+}
+
+add_filter(
+	'manage_users_columns',
+	function ( $columns ) {
+		$out = array();
+		foreach ( $columns as $key => $label ) {
+			$out[ $key ] = $label;
+			if ( $key === 'posts' ) {
+				$out['abh_comments'] = 'Comments';
+			}
+		}
+		if ( ! isset( $out['abh_comments'] ) ) {
+			$out['abh_comments'] = 'Comments';
+		}
+		return $out;
+	}
+);
+
+add_filter(
+	'manage_users_custom_column',
+	function ( $output, $column_name, $user_id ) {
+		if ( $column_name !== 'abh_comments' ) {
+			return $output;
+		}
+		static $counts = null;
+		if ( $counts === null ) {
+			$ids = array( (int) $user_id );
+			global $wp_list_table;
+			if ( isset( $wp_list_table ) && is_object( $wp_list_table ) && ! empty( $wp_list_table->items ) ) {
+				$ids = array_map( 'intval', wp_list_pluck( $wp_list_table->items, 'ID' ) );
+			}
+			$counts = abh_user_comment_counts( $ids );
+		}
+		$user_id = (int) $user_id;
+		$n       = isset( $counts[ $user_id ] ) ? (int) $counts[ $user_id ] : 0;
+		$url     = admin_url( 'edit-comments.php?user_id=' . $user_id );
+		return '<a href="' . esc_url( $url ) . '">' . esc_html( (string) $n ) . '</a>';
+	},
+	10,
+	3
 );
 

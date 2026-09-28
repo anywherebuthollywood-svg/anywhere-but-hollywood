@@ -426,7 +426,7 @@ function abh_movie_poster_hero_markup( $url = '' ) {
 			$wh = ' width="' . (int) $meta[1] . '" height="' . (int) $meta[2] . '"';
 		}
 	}
-	return '<div class="poster-hero" style="--poster-bg: url(\'' . esc_url( $url ) . '\');"><img src="' . esc_url( $url ) . '" alt="' . esc_attr( $alt ) . '"' . $wh . ' /></div>';
+	return '<div class="poster-hero" style="--poster-bg: url(\'' . esc_url( $url ) . '\');"><img src="' . esc_url( $url ) . '" alt="' . esc_attr( $alt ) . '"' . $wh . ' fetchpriority="high" decoding="async" /></div>';
 }
 }
 
@@ -479,9 +479,6 @@ function abh_movie_page_body() {
 			$html .= ' <span class="movie-year">(' . esc_html( $year ) . ")</span>";
 		}
 		$html .= "</h1>";
-	}
-	if ( function_exists( "abh_movie_categories_markup" ) ) {
-		$html .= abh_movie_categories_markup();
 	}
 	$html   .= abh_avg_rating_markup();
 
