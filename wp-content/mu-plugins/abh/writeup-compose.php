@@ -722,7 +722,7 @@ add_action(
   position: relative; width: 72px; height: 72px; border-radius: 4px; overflow: hidden;
   border: 1px solid #c3c4c7; background: #f0f0f1;
 }
-.abh-compose-wrap .abh-thumbs .abh-thumb { cursor: zoom-in; }
+.abh-compose-wrap .abh-thumbs .abh-thumb { cursor: zoom-in; touch-action: none; -webkit-user-select: none; user-select: none; }
 .abh-compose-wrap .abh-thumbs .abh-thumb.is-sortable { cursor: grab; }
 .abh-compose-wrap .abh-thumbs .abh-thumb.is-dragging { opacity: .45; cursor: grabbing; }
 .abh-compose-wrap .abh-thumbs .abh-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; pointer-events: none; }
@@ -1908,7 +1908,7 @@ function abh_compose_writeup_page() {
 					</div>
 					<button type="button" class="button" id="abh_pick_images">Add photos</button>
 					<button type="button" class="button" id="abh_tmdb_photos" <?php disabled( ! $tmdb_ready ); ?>><?php echo $sticky_imgs ? 'Pull more TMDB stills' : 'Pull TMDB stills'; ?></button>
-					<p class="description" id="abh_tmdb_photos_status">Click a still to enlarge it. Pulls four stills from TMDB. Pull more if those are weak — it skips stills you already have or removed. Remove or reorder them; unused TMDB stills are deleted from the server when you remove them or save. Shown in the writeup gallery and included in this order when posting to Facebook. WebP, AVIF, and other types Facebook rejects are stored as JPEG.</p>
+					<p class="description" id="abh_tmdb_photos_status">Click a still to enlarge it. Drag to reorder — on a phone, press and drag. Pulls four stills from TMDB. Pull more if those are weak — it skips stills you already have or removed. Remove or reorder them; unused TMDB stills are deleted from the server when you remove them or save. Shown in the writeup gallery and included in this order when posting to Facebook. WebP, AVIF, and other types Facebook rejects are stored as JPEG.</p>
 				</div>
 				<?php if ( $physical_ready ) : ?>
 				<div class="abh-field abh-claude-for-tmdb">
@@ -2394,7 +2394,7 @@ function abh_compose_writeup_page() {
 			var dragged = false;
 			function prepareThumb(wrap) {
 				if (!multiple) return;
-				wrap.draggable = true;
+				wrap.draggable = false;
 				wrap.classList.add("is-sortable");
 				var img = wrap.querySelector("img");
 				if (img) img.draggable = false;
@@ -2509,6 +2509,14 @@ function abh_compose_writeup_page() {
 			});
 			if (multiple) {
 				Array.prototype.forEach.call(preview.querySelectorAll(".abh-thumb"), prepareThumb);
+				if (typeof window.abhBindThumbTouch === "function") {
+					window.abhBindThumbTouch(preview, dragAfter, function () {
+						syncFromDom();
+						if (typeof hidden.dispatchEvent === "function") {
+							hidden.dispatchEvent(new Event("change"));
+						}
+					}, function (on) { dragged = !!on; });
+				}
 				preview.addEventListener("dragover", function (e) {
 					var dragging = preview.querySelector(".abh-thumb.is-dragging");
 					if (!dragging) return;

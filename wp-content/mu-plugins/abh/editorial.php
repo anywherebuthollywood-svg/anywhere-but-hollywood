@@ -12,6 +12,134 @@ function abh_writeup_is_held( $post_id ) {
 }
 
 /**
+ * Pointer + jQuery UI touch helpers so stills and schedule rows reorder on phones.
+ */
+function abh_admin_touch_sort_script() {
+	static $printed = false;
+	if ( $printed || ! is_admin() ) {
+		return;
+	}
+	$printed = true;
+	echo '<script id="abh-touch-sort">
+window.abhBindThumbTouch=function(preview,dragAfter,onEnd,setDragged){
+  if(!preview||preview.getAttribute("data-abh-touch")==="1")return;
+  preview.setAttribute("data-abh-touch","1");
+  var start=null;
+  function clear(){ start=null; }
+  preview.addEventListener("pointerdown",function(e){
+    if(e.pointerType==="mouse"&&e.button!==0)return;
+    if(e.target.closest&&e.target.closest(".abh-thumb-remove"))return;
+    var wrap=e.target.closest(".abh-thumb");
+    if(!wrap||!preview.contains(wrap))return;
+    start={wrap:wrap,x:e.clientX,y:e.clientY,moved:false,id:e.pointerId};
+  });
+  preview.addEventListener("pointermove",function(e){
+    if(!start||e.pointerId!==start.id)return;
+    var dx=e.clientX-start.x,dy=e.clientY-start.y;
+    if(!start.moved&&(dx*dx+dy*dy)<64)return;
+    if(!start.moved){
+      start.moved=true;
+      if(typeof setDragged==="function")setDragged(true);
+      start.wrap.classList.add("is-dragging");
+      try{start.wrap.setPointerCapture(e.pointerId);}catch(err){}
+    }
+    e.preventDefault();
+    var after=typeof dragAfter==="function"?dragAfter(e.clientX,e.clientY):null;
+    if(after)preview.insertBefore(start.wrap,after);
+    else preview.appendChild(start.wrap);
+  },{passive:false});
+  function finish(e){
+    if(!start||(e&&e.pointerId!==start.id))return;
+    var moved=start.moved,wrap=start.wrap;
+    wrap.classList.remove("is-dragging");
+    clear();
+    if(moved&&typeof onEnd==="function")onEnd();
+    setTimeout(function(){if(typeof setDragged==="function")setDragged(false);},0);
+  }
+  preview.addEventListener("pointerup",finish);
+  preview.addEventListener("pointercancel",finish);
+};
+window.abhBindRowTouch=function(list,onEnd){
+  if(!list||list.getAttribute("data-abh-row-touch")==="1")return;
+  list.setAttribute("data-abh-row-touch","1");
+  var start=null;
+  function scheduleRows(skip){
+    return Array.prototype.filter.call(list.querySelectorAll("tr.abh-schedule-row"),function(row){
+      return row!==skip;
+    });
+  }
+  function place(row,y){
+    var others=scheduleRows(row),target=null;
+    for(var i=0;i<others.length;i++){
+      var box=others[i].getBoundingClientRect();
+      if(y<box.top+box.height/2){target=others[i];break;}
+    }
+    if(target)list.insertBefore(row,target);
+    else if(others.length){
+      var last=others[others.length-1];
+      if(last.nextSibling)list.insertBefore(row,last.nextSibling);
+      else list.appendChild(row);
+    }
+  }
+  list.addEventListener("pointerdown",function(e){
+    if(e.pointerType==="mouse")return;
+    var handle=e.target.closest&&e.target.closest(".abh-schedule-handle");
+    if(!handle||!list.contains(handle))return;
+    var row=handle.closest("tr.abh-schedule-row");
+    if(!row)return;
+    e.preventDefault();
+    e.stopPropagation();
+    start={row:row,ids:scheduleRows().map(function(r){return String(r.id||"").replace("post-","");}),x:e.clientX,y:e.clientY,moved:false,id:e.pointerId};
+  });
+  list.addEventListener("pointermove",function(e){
+    if(!start||e.pointerId!==start.id)return;
+    var dx=e.clientX-start.x,dy=e.clientY-start.y;
+    if(!start.moved&&(dx*dx+dy*dy)<64)return;
+    if(!start.moved){
+      start.moved=true;
+      start.row.classList.add("is-dragging");
+      try{start.row.setPointerCapture(e.pointerId);}catch(err){}
+    }
+    e.preventDefault();
+    place(start.row,e.clientY);
+  },{passive:false});
+  function finish(e){
+    if(!start||(e&&e.pointerId!==start.id))return;
+    var moved=start.moved,row=start.row,before=start.ids.join(",");
+    row.classList.remove("is-dragging");
+    start=null;
+    if(!moved||typeof onEnd!=="function")return;
+    var ids=scheduleRows().map(function(r){return String(r.id||"").replace("post-","");});
+    if(ids.join(",")===before)return;
+    onEnd(ids);
+  }
+  list.addEventListener("pointerup",finish);
+  list.addEventListener("pointercancel",finish);
+};
+</script>';
+}
+
+function abh_admin_jquery_ui_touch_punch() {
+	return '(function($){if(!$||!$.ui||!$.ui.mouse||$.ui.mouse.prototype._abhTouch)return;var mouseProto=$.ui.mouse.prototype;var _mouseInit=mouseProto._mouseInit;var _mouseDestroy=mouseProto._mouseDestroy;function simulate(event,type){var t=event.originalEvent&&(event.originalEvent.changedTouches||event.originalEvent.touches);t=t&&t[0];if(!t||!event.target)return;var ev=document.createEvent("MouseEvents");ev.initMouseEvent(type,true,true,window,1,t.screenX,t.screenY,t.clientX,t.clientY,false,false,false,false,0,null);event.target.dispatchEvent(ev);}mouseProto._abhTouch=true;mouseProto._touchStart=function(event){var t=event.originalEvent&&event.originalEvent.touches;if(!t||t.length!==1||this._touchStarted)return;if(this.options&&this.options.handle&&!$(event.target).closest(this.options.handle).length)return;this._touchStarted=true;event.preventDefault();simulate(event,"mouseover");simulate(event,"mousemove");simulate(event,"mousedown");};mouseProto._touchMove=function(event){if(!this._touchStarted)return;event.preventDefault();simulate(event,"mousemove");};mouseProto._touchEnd=function(event){if(!this._touchStarted)return;this._touchStarted=false;simulate(event,"mouseup");simulate(event,"mouseout");};mouseProto._mouseInit=function(){var that=this;this.element.on("touchstart.abhTouch",function(e){that._touchStart(e);});this.element.on("touchmove.abhTouch",function(e){that._touchMove(e);});this.element.on("touchend.abhTouch touchcancel.abhTouch",function(e){that._touchEnd(e);});_mouseInit.call(this);};mouseProto._mouseDestroy=function(){this.element.off(".abhTouch");_mouseDestroy.call(this);};})(window.jQuery);';
+}
+
+add_action(
+	'admin_head',
+	function () {
+		if ( ! is_admin() ) {
+			return;
+		}
+		$screen = function_exists( 'get_current_screen' ) ? get_current_screen() : null;
+		$compose = function_exists( 'abh_compose_is_admin_screen' ) && abh_compose_is_admin_screen();
+		$movie   = $screen && $screen->post_type === 'movie' && in_array( $screen->base, array( 'post', 'edit' ), true );
+		if ( ! $compose && ! $movie ) {
+			return;
+		}
+		abh_admin_touch_sort_script();
+	}
+);
+
+/**
  * A writeup that should not appear on the public movie page yet.
  *
  * @param int $post_id Movie post ID.
@@ -583,7 +711,7 @@ add_action(
 					if ( ! $full ) {
 						$full = wp_get_attachment_url( $aid );
 					}
-					echo '<div class="abh-thumb" draggable="true" data-id="' . esc_attr( (string) $aid ) . '" data-full="' . esc_url( $full ? $full : $src ) . '">';
+					echo '<div class="abh-thumb" data-id="' . esc_attr( (string) $aid ) . '" data-full="' . esc_url( $full ? $full : $src ) . '">';
 					echo '<img src="' . esc_url( $src ) . '" alt="" />';
 					echo '<button type="button" class="abh-thumb-remove" aria-label="Remove">&times;</button>';
 					echo '</div>';
@@ -594,10 +722,10 @@ add_action(
 				echo '<button type="button" class="button" id="abh_pick_images">Add photos</button> ';
 				echo '<button type="button" class="button" id="abh_tmdb_photos"' . disabled( ! $tmdb_photos, true, false ) . '>' . ( $image_ids ? 'Pull more TMDB stills' : 'Pull TMDB stills' ) . '</button>';
 				echo '</p>';
-				echo '<p class="description" id="abh_tmdb_photos_status">Click a still to enlarge it. Drag to set the order. Pull more TMDB stills if these are weak — it skips ones you already have or removed. Unused TMDB stills are deleted from the server when you remove them or update the movie. Shown in the writeup gallery and included in this order when posting to Facebook. WebP, AVIF, and other types Facebook rejects are stored as JPEG.</p>';
+				echo '<p class="description" id="abh_tmdb_photos_status">Click a still to enlarge it. Drag to set the order — on a phone, press and drag. Pull more TMDB stills if these are weak — it skips ones you already have or removed. Unused TMDB stills are deleted from the server when you remove them or update the movie. Shown in the writeup gallery and included in this order when posting to Facebook. WebP, AVIF, and other types Facebook rejects are stored as JPEG.</p>';
 				echo '<style>
 .abh-thumbs{display:flex;flex-wrap:wrap;gap:.5rem;margin:.35rem 0}
-.abh-thumbs .abh-thumb{position:relative;width:72px;height:72px;border-radius:4px;overflow:hidden;border:1px solid #c3c4c7;background:#f0f0f1;cursor:zoom-in}
+.abh-thumbs .abh-thumb{position:relative;width:72px;height:72px;border-radius:4px;overflow:hidden;border:1px solid #c3c4c7;background:#f0f0f1;cursor:zoom-in;touch-action:none;-webkit-user-select:none;user-select:none}
 .abh-thumbs .abh-thumb.is-sortable,.abh-thumbs .abh-thumb[draggable="true"]{cursor:grab}
 .abh-thumbs .abh-thumb.is-dragging{opacity:.45;cursor:grabbing}
 .abh-thumbs .abh-thumb img{width:100%;height:100%;object-fit:cover;display:block;pointer-events:none}
@@ -694,7 +822,10 @@ add_action(
     return best.element;
   }
   function prepareThumb(wrap){
-    wrap.draggable = true;
+    wrap.draggable = false;
+    wrap.classList.add("is-sortable");
+    var img = wrap.querySelector("img");
+    if (img) img.draggable = false;
     wrap.addEventListener("dragstart", function(e){
       if (e.target.closest && e.target.closest(".abh-thumb-remove")) {
         e.preventDefault();
@@ -753,6 +884,9 @@ add_action(
     if (after) preview.insertBefore(dragging, after);
     else preview.appendChild(dragging);
   });
+  if (typeof window.abhBindThumbTouch === "function") {
+    window.abhBindThumbTouch(preview, dragAfter, function(){ syncFromDom(); persistWriteupGallery(); }, function(on){ dragged = !!on; });
+  }
   preview.addEventListener("click", function(e){
     if (e.target.closest(".abh-thumb-remove")) {
       e.preventDefault();
@@ -2283,7 +2417,7 @@ add_action(
 		$nonce       = $can_compose ? wp_create_nonce( 'abh_writeup_queue_labels' ) : '';
 		$sort        = function_exists( 'abh_movie_list_schedule_reorder' ) && abh_movie_list_schedule_reorder() ? '1' : '0';
 		echo '<style>.inline-edit-row .abh-quick-pending{margin-top:6px}.inline-edit-row .abh-quick-pending .title{min-width:5rem}.inline-edit-row .abh-quick-pending input[type=datetime-local]{width:100%;max-width:16rem}.inline-edit-row .abh-quick-pending-help{display:block;margin:.25rem 0 0 5rem;color:#646970;font-size:12px}</style>';
-		echo '<script>jQuery(function($){function ensureHandles(){var list=$("#the-list");list.children("tr.abh-schedule-row").each(function(){var cell=$(this).children("td.column-abh_writeup");if(!cell.length||cell.find(".abh-schedule-handle").length)return;cell.prepend(\'<span class="abh-schedule-handle dashicons dashicons-menu" title="Drag to another morning" role="button" aria-label="Drag to another morning"></span> \');});if(list.hasClass("ui-sortable")){list.sortable("refresh");}}function paintQueue(rows,sort){$.each(rows||{},function(id,row){var tr=$("#post-"+id);if(!tr.length)return;if(row.ts){tr.attr("data-abh-ts",row.ts);tr.addClass("abh-schedule-row");if(row.kind==="held"){tr.addClass("abh-held-schedule");}else if(row.kind==="pending"){tr.addClass("abh-pending-schedule");}}else{tr.removeAttr("data-abh-ts");}if(row.when){tr.find(".abh-schedule-when").text(row.when);}var hidden=$("#inline_"+id+" .abh_writeup_pending");if(hidden.length){hidden.text(row.pending||"");}var heldHidden=$("#inline_"+id+" .abh_writeup_held");if(heldHidden.length){heldHidden.text(row.held||"");}});ensureHandles();if(!sort)return;var list=$("#the-list");var sched=list.children("tr.abh-schedule-row");if(sched.length<2)return;var sorted=sched.get().sort(function(a,b){var ta=parseInt($(a).attr("data-abh-ts"),10)||0;var tb=parseInt($(b).attr("data-abh-ts"),10)||0;if(ta===tb)return 0;if(!ta)return 1;if(!tb)return -1;return ta-tb;});var after=sched.last().next();sched.detach();if(after.length){$(sorted).insertBefore(after);}else{list.append(sorted);}if(list.hasClass("ui-sortable")){list.sortable("refresh");}}window.abhPaintWriteupQueue=paintQueue;';
+		echo '<script>jQuery(function($){function ensureHandles(){var list=$("#the-list");var html=\'<span class="abh-schedule-handle dashicons dashicons-menu" title="Drag to reorder" role="button" aria-label="Drag to reorder"></span> \';list.children("tr.abh-schedule-row").each(function(){var tr=$(this);var cell=tr.children("td.column-abh_writeup");if(cell.length&&!cell.find(".abh-schedule-handle").length)cell.prepend(html);var title=tr.children(".column-title, .column-primary").first();if(title.length&&!title.find(".abh-schedule-handle").length)title.prepend(html);});if(list.hasClass("ui-sortable")){list.sortable("refresh");}}function paintQueue(rows,sort){$.each(rows||{},function(id,row){var tr=$("#post-"+id);if(!tr.length)return;if(row.ts){tr.attr("data-abh-ts",row.ts);tr.addClass("abh-schedule-row");if(row.kind==="held"){tr.addClass("abh-held-schedule");}else if(row.kind==="pending"){tr.addClass("abh-pending-schedule");}}else{tr.removeAttr("data-abh-ts");}if(row.when){tr.find(".abh-schedule-when").text(row.when);}var hidden=$("#inline_"+id+" .abh_writeup_pending");if(hidden.length){hidden.text(row.pending||"");}var heldHidden=$("#inline_"+id+" .abh_writeup_held");if(heldHidden.length){heldHidden.text(row.held||"");}});ensureHandles();if(!sort)return;var list=$("#the-list");var sched=list.children("tr.abh-schedule-row");if(sched.length<2)return;var sorted=sched.get().sort(function(a,b){var ta=parseInt($(a).attr("data-abh-ts"),10)||0;var tb=parseInt($(b).attr("data-abh-ts"),10)||0;if(ta===tb)return 0;if(!ta)return 1;if(!tb)return -1;return ta-tb;});var after=sched.last().next();sched.detach();if(after.length){$(sorted).insertBefore(after);}else{list.append(sorted);}if(list.hasClass("ui-sortable")){list.sortable("refresh");}}window.abhPaintWriteupQueue=paintQueue;ensureHandles();';
 		if ( $can_compose ) {
 			echo 'function refreshQueue(){var ids=$("#the-list tr[id^=\'post-\']").map(function(){return String(this.id||"").replace("post-","");}).get();if(!ids.length)return;$.post(ajaxurl,{action:"abh_writeup_queue_labels",_ajax_nonce:"' . esc_js( $nonce ) . '",ids:ids}).done(function(res){if(!res||!res.success||!res.data||!res.data.rows){window.location.reload();return;}paintQueue(res.data.rows,' . esc_js( $sort ) . ');}).fail(function(){window.location.reload();});}$(document).ajaxSuccess(function(e,xhr,settings){var data=settings&&settings.data;if(typeof data!=="string")return;if(!/(?:^|&)action=inline-save(?:&|$)/.test(data))return;if(data.indexOf("post_type=movie")===-1&&data.indexOf("screen=edit-movie")===-1)return;setTimeout(refreshQueue,50);});';
 		}
@@ -2502,7 +2636,7 @@ add_action(
 				$pending = function_exists( 'abh_writeup_pending_ts' ) ? abh_writeup_pending_ts( $post_id ) : 0;
 				if ( $pending > time() ) {
 					if ( abh_movie_list_schedule_reorder() && function_exists( 'abh_user_can_compose_writeup' ) && abh_user_can_compose_writeup() ) {
-						echo '<span class="abh-schedule-handle dashicons dashicons-menu" title="Drag to another morning" role="button" aria-label="Drag to another morning"></span> ';
+						echo '<span class="abh-schedule-handle dashicons dashicons-menu" title="Drag to reorder" role="button" aria-label="Drag to reorder"></span> ';
 					}
 					echo '<strong>Needs Approval</strong><br>';
 					echo '<span class="description abh-schedule-when">' . esc_html( wp_date( 'D, M j, g:i a', $pending ) ) . '</span>';
@@ -2518,7 +2652,7 @@ add_action(
 			$hold = abh_writeup_hold_until( $post_id );
 			if ( $hold > time() ) {
 				if ( abh_movie_list_held_reorder() && function_exists( 'abh_user_can_compose_writeup' ) && abh_user_can_compose_writeup() ) {
-					echo '<span class="abh-schedule-handle dashicons dashicons-menu" title="Drag to another morning" role="button" aria-label="Drag to another morning"></span> ';
+					echo '<span class="abh-schedule-handle dashicons dashicons-menu" title="Drag to reorder" role="button" aria-label="Drag to reorder"></span> ';
 				}
 				echo '<strong style="color:#b32d2e">Scheduled</strong><br>';
 				echo '<span class="description abh-schedule-when">' . esc_html( wp_date( 'D, M j, g:i a', $hold ) ) . '</span>';
@@ -2941,6 +3075,7 @@ add_action(
 			return;
 		}
 		wp_enqueue_script( 'jquery-ui-sortable' );
+		wp_add_inline_script( 'jquery-ui-sortable', abh_admin_jquery_ui_touch_punch(), 'after' );
 	}
 );
 
@@ -2959,10 +3094,10 @@ add_action(
 		$held   = function_exists( 'abh_movie_list_held_reorder' ) && abh_movie_list_held_reorder();
 		$noun   = $held ? 'scheduled writeup' : 'pending draft';
 		if ( $second === '' ) {
-			$drag_help = 'Drag a ' . $noun . ' by the handle to move it. Each film stays at ' . $first . ', one a day.';
+			$drag_help = 'Drag a ' . $noun . ' by the handle to move it — on a phone, press and drag the ☰ next to the title. Each film stays at ' . $first . ', one a day.';
 		} else {
 			$second_label = function_exists( 'abh_writeup_default_clock_second_label' ) ? abh_writeup_default_clock_second_label() : '3:00 pm';
-			$drag_help    = 'Drag a ' . $noun . ' by the handle to move it. Rows alternate ' . $first . ' and ' . $second_label . ', two films to a day.';
+			$drag_help    = 'Drag a ' . $noun . ' by the handle to move it — on a phone, press and drag the ☰ next to the title. Rows alternate ' . $first . ' and ' . $second_label . ', two films to a day.';
 		}
 		$extra = $held ? ' This changes the go-live time.' : ' Schedule on site is still the approval.';
 		echo '<div class="notice notice-info"><p>' . esc_html( $drag_help . $extra ) . '</p></div>';
@@ -2982,11 +3117,19 @@ add_action(
 		$nonce = wp_create_nonce( 'abh_reorder_pending_schedule' );
 		$kind  = function_exists( 'abh_movie_list_held_reorder' ) && abh_movie_list_held_reorder() ? 'held' : 'pending';
 		echo '<style>
-.abh-schedule-handle{cursor:grab;color:#787c82;vertical-align:middle;margin-right:4px}
+.abh-schedule-handle{cursor:grab;color:#787c82;vertical-align:middle;margin-right:4px;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 .abh-schedule-handle:active{cursor:grabbing}
+.column-title .abh-schedule-handle,.column-primary .abh-schedule-handle{display:none}
+#the-list tr.abh-schedule-row.is-dragging{opacity:.55}
 #the-list tr.abh-schedule-row.ui-sortable-helper{display:table;background:#fff;box-shadow:0 1px 4px rgba(0,0,0,.12)}
 #the-list tr.abh-schedule-placeholder{height:46px;background:#f6f7f7}
+@media screen and (max-width:782px){
+.column-title .abh-schedule-handle,.column-primary .abh-schedule-handle{display:inline-flex;align-items:center;justify-content:center;width:44px;height:44px;margin:0 8px 0 0;font-size:24px}
+.column-abh_writeup .abh-schedule-handle{display:none!important}
+#the-list tr.abh-schedule-row td.column-abh_writeup{display:block!important}
+#the-list tr.abh-schedule-row.ui-sortable-helper{display:block;width:100%}
+}
 </style>';
-		echo '<script>jQuery(function($){var list=$("#the-list");if(!list.length||!list.find("tr.abh-schedule-row").length)return;list.sortable({items:"tr.abh-schedule-row",handle:".abh-schedule-handle",axis:"y",placeholder:"abh-schedule-placeholder",forcePlaceholderSize:true,helper:function(e,tr){var originals=tr.children();var helper=tr.clone();helper.children().each(function(i){$(this).width(originals.eq(i).width());});return helper;},update:function(){var ids=list.find("tr.abh-schedule-row").map(function(){return String(this.id||"").replace("post-","");}).get();$.post(ajaxurl,{action:"abh_reorder_pending_schedule",_ajax_nonce:"' . esc_js( $nonce ) . '",kind:"' . esc_js( $kind ) . '",ids:ids}).done(function(res){if(!res||!res.success||!res.data||!res.data.rows){window.location.reload();return;}if(window.abhPaintWriteupQueue){window.abhPaintWriteupQueue(res.data.rows,false);return;}$.each(res.data.rows,function(id,row){var tr=$("#post-"+id);tr.find(".abh-schedule-when").text(row.when);});}).fail(function(){window.location.reload();});}});});</script>';
+		echo '<script>jQuery(function($){var list=$("#the-list");if(!list.length||!list.find("tr.abh-schedule-row").length)return;function saveOrder(ids){$.post(ajaxurl,{action:"abh_reorder_pending_schedule",_ajax_nonce:"' . esc_js( $nonce ) . '",kind:"' . esc_js( $kind ) . '",ids:ids}).done(function(res){if(!res||!res.success||!res.data||!res.data.rows){window.location.reload();return;}if(window.abhPaintWriteupQueue){window.abhPaintWriteupQueue(res.data.rows,false);return;}$.each(res.data.rows,function(id,row){var tr=$("#post-"+id);tr.find(".abh-schedule-when").text(row.when);});}).fail(function(){window.location.reload();});}list.sortable({items:"tr.abh-schedule-row",handle:".abh-schedule-handle",axis:"y",distance:8,cancel:"input,textarea,button,select,option,.row-actions",placeholder:"abh-schedule-placeholder",forcePlaceholderSize:true,scroll:true,scrollSensitivity:60,helper:function(e,tr){var originals=tr.children();var helper=tr.clone();helper.css({width:tr.outerWidth(),display:tr.css("display")});helper.children().each(function(i){$(this).width(originals.eq(i).outerWidth());});return helper;},update:function(){saveOrder(list.find("tr.abh-schedule-row").map(function(){return String(this.id||"").replace("post-","");}).get());}});if(typeof window.abhBindRowTouch==="function"){window.abhBindRowTouch(list[0],saveOrder);}});</script>';
 	}
 );
