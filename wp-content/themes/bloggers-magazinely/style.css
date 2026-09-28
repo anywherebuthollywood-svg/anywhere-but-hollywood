@@ -2666,12 +2666,14 @@ a.abh-header-shots:focus,
 .abh-header-admin {
 	position: relative;
 	flex: 0 0 auto;
+	padding-bottom: 10px;
+	margin-bottom: -10px;
 }
 .abh-header-admin-menu {
 	display: none;
 	position: absolute;
 	right: 0;
-	top: calc(100% + 8px);
+	top: 100%;
 	z-index: 80;
 	margin: 0;
 	padding: 6px 0;
