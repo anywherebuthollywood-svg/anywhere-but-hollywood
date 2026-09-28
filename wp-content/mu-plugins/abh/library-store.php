@@ -1426,7 +1426,8 @@ add_filter(
 		foreach ( $columns as $key => $label ) {
 			$out[ $key ] = $label;
 			if ( $key === 'role' ) {
-				$out['abh_joined'] = 'Date joined';
+				$out['abh_joined']    = 'Date joined';
+				$out['abh_confirmed'] = 'Confirmed';
 			}
 			if ( $key === 'abh_comments' || ( $key === 'posts' && ! isset( $columns['abh_comments'] ) ) ) {
 				$out['abh_library']       = 'Library';
@@ -1434,7 +1435,8 @@ add_filter(
 			}
 		}
 		if ( ! isset( $out['abh_joined'] ) ) {
-			$out['abh_joined'] = 'Date joined';
+			$out['abh_joined']    = 'Date joined';
+			$out['abh_confirmed'] = 'Confirmed';
 		}
 		if ( ! isset( $out['abh_library'] ) ) {
 			$out['abh_library']       = 'Library';
@@ -1455,6 +1457,13 @@ add_filter(
 				return '—';
 			}
 			return esc_html( mysql2date( 'M j, Y', $raw ) );
+		}
+		if ( $column_name === 'abh_confirmed' ) {
+			$ok = function_exists( 'abh_user_email_is_verified' ) && abh_user_email_is_verified( (int) $user_id );
+			if ( $ok ) {
+				return 'Yes';
+			}
+			return '<span style="color:#b32d2e">No</span>';
 		}
 		if ( $column_name !== 'abh_library' && $column_name !== 'abh_pages_created' ) {
 			return $output;
@@ -1482,6 +1491,7 @@ add_filter(
 	'manage_users_sortable_columns',
 	function ( $cols ) {
 		$cols['abh_joined']        = 'registered';
+		$cols['abh_confirmed']     = 'abh_confirmed';
 		$cols['abh_library']       = 'abh_library';
 		$cols['abh_pages_created'] = 'abh_pages_created';
 		return $cols;
@@ -1495,11 +1505,16 @@ add_action(
 			return;
 		}
 		$orderby = $query->get( 'orderby' );
-		if ( ! in_array( $orderby, array( 'abh_library', 'abh_pages_created' ), true ) ) {
+		if ( ! in_array( $orderby, array( 'abh_library', 'abh_pages_created', 'abh_confirmed' ), true ) ) {
 			return;
 		}
 		global $wpdb;
 		$order = strtoupper( (string) $query->get( 'order' ) ) === 'ASC' ? 'ASC' : 'DESC';
+		if ( $orderby === 'abh_confirmed' ) {
+			$query->query_from .= " LEFT JOIN {$wpdb->usermeta} abh_ver ON abh_ver.user_id = {$wpdb->users}.ID AND abh_ver.meta_key = 'abh_email_verified'";
+			$query->query_orderby = "ORDER BY (CASE WHEN IFNULL(abh_ver.meta_value,'') = '0' THEN 0 ELSE 1 END) {$order}, {$wpdb->users}.user_login ASC";
+			return;
+		}
 		if ( $orderby === 'abh_library' ) {
 			if ( ! abh_library_table_ready() ) {
 				return;
@@ -1527,9 +1542,12 @@ function abh_render_user_library_stats( $user ) {
 	if ( ! empty( $user->user_registered ) && $user->user_registered !== '0000-00-00 00:00:00' ) {
 		$joined = mysql2date( 'M j, Y', (string) $user->user_registered );
 	}
+	$confirmed = function_exists( 'abh_user_email_is_verified' ) && abh_user_email_is_verified( $user );
 	echo '<h2>Library usage</h2>';
 	echo '<table class="form-table" role="presentation"><tbody>';
 	echo '<tr><th>Date joined</th><td>' . ( $joined !== '' ? esc_html( $joined ) : '—' ) . '</td></tr>';
+	echo '<tr><th>Confirmed email</th><td>' . ( $confirmed ? 'Yes' : 'No' );
+	echo '<p class="description">Yes if they clicked the signup email, signed in with Google, or were already an account before confirmation. No if the confirmation email is still outstanding.</p></td></tr>';
 	echo '<tr><th>Movies in library</th><td>' . esc_html( (string) $lib_n ) . '</td></tr>';
 	echo '<tr><th>Movie pages created from search</th><td>' . esc_html( (string) $page_n );
 	echo '<p class="description">Counted when this member’s search creates a movie page that did not exist yet. Earlier searches were not recorded.</p></td></tr>';
