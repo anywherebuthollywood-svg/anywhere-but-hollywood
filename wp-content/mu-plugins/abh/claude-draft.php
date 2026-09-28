@@ -66,7 +66,7 @@ function abh_claude_physical_ready() {
 }
 
 function abh_claude_settings_url() {
-	return admin_url( 'options-general.php?page=abh-claude' );
+	return function_exists( "abh_settings_url" ) ? abh_settings_url( "writeups" ) : admin_url( "options-general.php?page=abh-claude" );
 }
 
 /**

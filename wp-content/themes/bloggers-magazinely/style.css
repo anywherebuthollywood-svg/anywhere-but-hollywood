@@ -2633,7 +2633,8 @@ input.wpcf7-submit {
 a.abh-header-signin,
 a.abh-header-signin:visited,
 a.abh-header-shots,
-a.abh-header-shots:visited {
+a.abh-header-shots:visited,
+.abh-header-admin-toggle {
 	display: inline-flex;
 	align-items: center;
 	background: none;
@@ -2650,14 +2651,65 @@ a.abh-header-shots:visited {
 a.abh-header-shots,
 a.abh-header-shots:visited,
 a.abh-header-shots:hover,
-a.abh-header-shots:focus {
+a.abh-header-shots:focus,
+.abh-header-admin-toggle {
 	font-style: italic;
 }
 a.abh-header-signin:hover,
 a.abh-header-signin:focus,
 a.abh-header-shots:hover,
-a.abh-header-shots:focus {
+a.abh-header-shots:focus,
+.abh-header-admin-toggle:hover,
+.abh-header-admin-toggle:focus {
 	color: #F4C15A;
+}
+.abh-header-admin {
+	position: relative;
+	flex: 0 0 auto;
+}
+.abh-header-admin-menu {
+	display: none;
+	position: absolute;
+	right: 0;
+	top: calc(100% + 8px);
+	z-index: 80;
+	margin: 0;
+	padding: 6px 0;
+	min-width: 10.5rem;
+	list-style: none;
+	background: #1f3442;
+	border: 1px solid #F4C15A;
+	border-radius: 10px;
+	box-shadow: 0 8px 20px rgba(0, 0, 0, 0.28);
+}
+.abh-header-admin.is-open .abh-header-admin-menu,
+.abh-header-admin:focus-within .abh-header-admin-menu {
+	display: block;
+}
+@media (hover: hover) {
+	.abh-header-admin:hover .abh-header-admin-menu {
+		display: block;
+	}
+}
+.abh-header-admin-menu a,
+.abh-header-admin-menu a:visited {
+	display: block;
+	padding: 8px 14px;
+	color: #fff;
+	font-size: 0.9rem;
+	font-weight: 700;
+	line-height: 1.2;
+	text-decoration: none;
+	white-space: nowrap;
+}
+.abh-header-admin-menu a:hover,
+.abh-header-admin-menu a:focus {
+	color: #F4C15A;
+}
+.abh-header-admin-menu .abh-header-admin-signout {
+	margin-top: 4px;
+	padding-top: 4px;
+	border-top: 1px solid rgba(244, 193, 90, 0.4);
 }
 .header-promo-area .widget {
 	margin: 0;
@@ -2686,6 +2738,7 @@ a.abh-header-shots:focus {
 	margin-left: 0;
 	padding: 14px 16px 14px 28px;
 	box-sizing: border-box;
+	overflow: visible;
 	background: #1f3442;
 	border: 2px solid #F4C15A;
 	border-radius: 999px;
@@ -2728,13 +2781,16 @@ a.abh-header-shots:focus {
 .header-library-invite .abh-header-signin,
 .header-library-invite .abh-header-signin:visited,
 .header-library-invite .abh-header-shots,
-.header-library-invite .abh-header-shots:visited {
+.header-library-invite .abh-header-shots:visited,
+.header-library-invite .abh-header-admin-toggle {
 	color: #fff;
 }
 .header-library-invite .abh-header-signin:hover,
 .header-library-invite .abh-header-signin:focus,
 .header-library-invite .abh-header-shots:hover,
-.header-library-invite .abh-header-shots:focus {
+.header-library-invite .abh-header-shots:focus,
+.header-library-invite .abh-header-admin-toggle:hover,
+.header-library-invite .abh-header-admin-toggle:focus {
 	color: #F4C15A;
 }
 .header-library-invite .header-library-invite-action,
@@ -2771,13 +2827,16 @@ a.abh-header-shots:focus {
 .header-promo-area > .abh-header-account .abh-header-signin,
 .header-promo-area > .abh-header-account .abh-header-signin:visited,
 .header-promo-area > .abh-header-account .abh-header-shots,
-.header-promo-area > .abh-header-account .abh-header-shots:visited {
+.header-promo-area > .abh-header-account .abh-header-shots:visited,
+.header-promo-area > .abh-header-account .abh-header-admin-toggle {
 	color: #2A4657;
 }
 .header-promo-area > .abh-header-account .abh-header-signin:hover,
 .header-promo-area > .abh-header-account .abh-header-signin:focus,
 .header-promo-area > .abh-header-account .abh-header-shots:hover,
-.header-promo-area > .abh-header-account .abh-header-shots:focus {
+.header-promo-area > .abh-header-account .abh-header-shots:focus,
+.header-promo-area > .abh-header-account .abh-header-admin-toggle:hover,
+.header-promo-area > .abh-header-account .abh-header-admin-toggle:focus {
 	color: #D48B1F;
 }
 @media screen and (max-width: 63.9375em) {

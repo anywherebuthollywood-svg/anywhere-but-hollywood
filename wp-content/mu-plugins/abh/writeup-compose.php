@@ -1556,7 +1556,7 @@ function abh_compose_writeup_page() {
 		</div>
 		<div class="abh-compose-card" id="abh-agent-card">
 			<h2 style="margin-top:0">Auto-draft</h2>
-			<p>Uses Look for above. Suggests films, writes the writeup, and parks each one pending approval. Photos come from TMDB stills when they exist. Facebook stays off. Schedule on site is still the approval. Times come from <a href="<?php echo esc_url( $claude_settings ); ?>">Settings → Writeup drafts</a>.</p>
+			<p>Uses Look for above. Suggests films, writes the writeup, and parks each one pending approval. Photos come from TMDB stills when they exist. Facebook stays off. Schedule on site is still the approval. Times come from <a href="<?php echo esc_url( $claude_settings ); ?>">Settings → ABH → Writeup drafts</a>.</p>
 			<div class="abh-agent-actions">
 				<button type="button" class="button button-primary" id="abh_agent_week">Draft 7 writeups</button>
 				<button type="button" class="button" id="abh_agent_one">Draft one</button>
@@ -1730,7 +1730,7 @@ function abh_compose_writeup_page() {
 					<?php if ( function_exists( 'abh_fb_has_credentials' ) && abh_fb_has_credentials() && function_exists( 'abh_fb_outbound_disabled_message' ) ) : ?>
 						<?php echo esc_html( abh_fb_outbound_disabled_message() ); ?>
 					<?php else : ?>
-						Set Page ID and token under <a href="<?php echo esc_url( admin_url( 'options-general.php?page=abh-facebook' ) ); ?>">Settings → Facebook writeups</a> to post to the Page. Token needs <code>pages_manage_posts</code> and <code>pages_manage_engagement</code>.
+						Set Page ID and token under <a href="<?php echo esc_url( function_exists( 'abh_facebook_settings_url' ) ? abh_facebook_settings_url() : admin_url( 'options-general.php?page=abh-facebook' ) ); ?>">Settings → ABH → Facebook writeups</a> to post to the Page. Token needs <code>pages_manage_posts</code> and <code>pages_manage_engagement</code>.
 					<?php endif; ?>
 				</p></div>
 			<?php endif; ?>
@@ -1977,7 +1977,7 @@ function abh_compose_writeup_page() {
 						<input type="datetime-local" name="abh_published_at" id="abh_published_at" value="<?php echo esc_attr( $now_local ); ?>" />
 						<button type="button" class="button" id="abh_published_at_now">Now</button>
 					</div>
-					<p class="description">Times are <?php echo esc_html( $tz_label ); ?> (Settings → General). Starts at the next open slot from <a href="<?php echo esc_url( admin_url( 'options-general.php?page=abh-claude' ) ); ?>">Settings → Writeup drafts</a>. Now publishes immediately. A future time holds the writeup off the homepage until then (the movie page stays published).</p>
+					<p class="description">Times are <?php echo esc_html( $tz_label ); ?> (Settings → General). Starts at the next open slot from <a href="<?php echo esc_url( function_exists( 'abh_claude_settings_url' ) ? abh_claude_settings_url() : admin_url( 'options-general.php?page=abh-claude' ) ); ?>">Settings → ABH → Writeup drafts</a>. Now publishes immediately. A future time holds the writeup off the homepage until then (the movie page stays published).</p>
 				</div>
 				<?php if ( $can_fb ) : ?>
 				<div class="abh-field" id="abh_fb_when_live_wrap">
