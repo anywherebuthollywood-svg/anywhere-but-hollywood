@@ -11,6 +11,10 @@ function abh_nav_library_url() {
 	return $link ? $link : home_url( "/library/" );
 }
 
+function abh_nav_shots_url() {
+	return admin_url( "edit.php?post_type=movie&abh_list=scheduled" );
+}
+
 function abh_nav_is_library_item( $item ) {
 	$pages = function_exists( "abh_library_pages" ) ? abh_library_pages() : array( 7311 );
 	if ( ! empty( $item->object_id ) && in_array( (int) $item->object_id, $pages, true ) ) {
@@ -88,7 +92,7 @@ add_filter(
 			$kept[] = abh_nav_make_item(
 				910008,
 				"ABH Shots",
-				admin_url( "edit.php?post_type=movie" ),
+				abh_nav_shots_url(),
 				0,
 				array( "menu-item", "menu-item-type-custom", "menu-item-object-custom", "menu-item-abh-shots" )
 			);
@@ -117,7 +121,7 @@ function abh_render_header_account() {
 	}
 	echo '<div class="abh-header-account">';
 	if ( function_exists( "abh_user_can_use_wp_admin" ) && abh_user_can_use_wp_admin() ) {
-		echo '<a class="abh-header-shots" href="' . esc_url( admin_url( "edit.php?post_type=movie" ) ) . '">ABH Shots</a>';
+		echo '<a class="abh-header-shots" href="' . esc_url( abh_nav_shots_url() ) . '">ABH Shots</a>';
 	}
 	if ( is_user_logged_in() ) {
 		echo '<a class="abh-header-signin" href="' . esc_url( wp_logout_url( home_url( "/" ) ) ) . '">Sign Out</a>';
@@ -287,7 +291,7 @@ add_action(
 		$shots   = ( function_exists( "abh_user_can_use_wp_admin" ) && abh_user_can_use_wp_admin() )
 			? wp_json_encode(
 				array(
-					"url"   => admin_url( "edit.php?post_type=movie" ),
+					"url"   => abh_nav_shots_url(),
 					"label" => "ABH Shots",
 				)
 			)

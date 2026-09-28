@@ -1321,6 +1321,44 @@ function abh_movie_admin_disc_count( $movie_id ) {
 }
 
 /**
+ * Writeup gallery still counts for movie IDs on the current list screen.
+ *
+ * @param int $movie_id
+ * @return int
+ */
+function abh_movie_admin_photo_count( $movie_id ) {
+	static $map = null;
+	$movie_id = (int) $movie_id;
+	if ( $map === null ) {
+		$map = array();
+		global $wp_query;
+		$ids = array();
+		if ( isset( $wp_query->posts ) && is_array( $wp_query->posts ) ) {
+			foreach ( $wp_query->posts as $post ) {
+				$ids[] = is_object( $post ) ? (int) $post->ID : (int) $post;
+			}
+		}
+		$ids = array_values( array_filter( $ids ) );
+		if ( $ids ) {
+			update_meta_cache( 'post', $ids );
+			foreach ( $ids as $id ) {
+				$raw = get_post_meta( $id, 'abh_fb_image_ids', true );
+				$n   = 0;
+				if ( is_array( $raw ) ) {
+					foreach ( $raw as $att ) {
+						if ( (int) $att > 0 ) {
+							$n++;
+						}
+					}
+				}
+				$map[ $id ] = $n;
+			}
+		}
+	}
+	return isset( $map[ $movie_id ] ) ? $map[ $movie_id ] : 0;
+}
+
+/**
  * Pending and Not on site are draggable only in morning order.
  *
  * That is the default list and Writeup ascending. Other columns, or
@@ -2470,7 +2508,7 @@ add_action(
 		$can_compose = function_exists( 'abh_user_can_compose_writeup' ) && abh_user_can_compose_writeup();
 		$nonce       = $can_compose ? wp_create_nonce( 'abh_writeup_queue_labels' ) : '';
 		$sort        = function_exists( 'abh_movie_list_schedule_reorder' ) && abh_movie_list_schedule_reorder() ? '1' : '0';
-		echo '<style>.inline-edit-row .abh-quick-pending{margin-top:6px}.inline-edit-row .abh-quick-pending .title{min-width:5rem}.inline-edit-row .abh-quick-pending input[type=datetime-local]{width:100%;max-width:16rem}.inline-edit-row .abh-quick-pending-help{display:block;margin:.25rem 0 0 5rem;color:#646970;font-size:12px}</style>';
+		echo '<style>.inline-edit-row .abh-quick-pending{margin-top:6px}.inline-edit-row .abh-quick-pending .title{min-width:5rem}.inline-edit-row .abh-quick-pending input[type=datetime-local]{width:100%;max-width:16rem}.inline-edit-row .abh-quick-pending-help{display:block;margin:.25rem 0 0 5rem;color:#646970;font-size:12px}.column-abh_photos{width:6em}</style>';
 		echo '<script>jQuery(function($){function ensureHandles(){var list=$("#the-list");var html=\'<span class="abh-schedule-handle dashicons dashicons-menu" title="Drag to reorder" role="button" aria-label="Drag to reorder"></span> \';list.children("tr.abh-schedule-row").each(function(){var tr=$(this);var cell=tr.children("td.column-abh_writeup");if(cell.length&&!cell.find(".abh-schedule-handle").length)cell.prepend(html);var title=tr.children(".column-title, .column-primary").first();if(title.length&&!title.find(".abh-schedule-handle").length)title.prepend(html);});if(list.hasClass("ui-sortable")){list.sortable("refresh");}}function paintQueue(rows,sort){$.each(rows||{},function(id,row){var tr=$("#post-"+id);if(!tr.length)return;if(row.ts){tr.attr("data-abh-ts",row.ts);tr.addClass("abh-schedule-row");if(row.kind==="held"){tr.addClass("abh-held-schedule");}else if(row.kind==="pending"){tr.addClass("abh-pending-schedule");}}else{tr.removeAttr("data-abh-ts");}if(row.when){tr.find(".abh-schedule-when").text(row.when);}var hidden=$("#inline_"+id+" .abh_writeup_pending");if(hidden.length){hidden.text(row.pending||"");}var heldHidden=$("#inline_"+id+" .abh_writeup_held");if(heldHidden.length){heldHidden.text(row.held||"");}});ensureHandles();if(!sort)return;var list=$("#the-list");var sched=list.children("tr.abh-schedule-row");if(sched.length<2)return;var sorted=sched.get().sort(function(a,b){var ta=parseInt($(a).attr("data-abh-ts"),10)||0;var tb=parseInt($(b).attr("data-abh-ts"),10)||0;if(ta===tb)return 0;if(!ta)return 1;if(!tb)return -1;return ta-tb;});var after=sched.last().next();sched.detach();if(after.length){$(sorted).insertBefore(after);}else{list.append(sorted);}if(list.hasClass("ui-sortable")){list.sortable("refresh");}}window.abhPaintWriteupQueue=paintQueue;ensureHandles();';
 		if ( $can_compose ) {
 			echo 'function refreshQueue(){var ids=$("#the-list tr[id^=\'post-\']").map(function(){return String(this.id||"").replace("post-","");}).get();if(!ids.length)return;$.post(ajaxurl,{action:"abh_writeup_queue_labels",_ajax_nonce:"' . esc_js( $nonce ) . '",ids:ids}).done(function(res){if(!res||!res.success||!res.data||!res.data.rows){window.location.reload();return;}paintQueue(res.data.rows,' . esc_js( $sort ) . ');}).fail(function(){window.location.reload();});}$(document).ajaxSuccess(function(e,xhr,settings){var data=settings&&settings.data;if(typeof data!=="string")return;if(!/(?:^|&)action=inline-save(?:&|$)/.test(data))return;setTimeout(refreshQueue,150);});';
@@ -2669,8 +2707,9 @@ add_filter(
 			$new[ $key ] = $label;
 			if ( $key === 'title' ) {
 				$new['abh_writeup']  = 'Writeup';
-				$new['abh_facebook'] = 'Facebook';
+				$new['abh_photos']   = 'Photos';
 				$new['abh_media']    = 'Physical Media';
+				$new['abh_facebook'] = 'Facebook';
 			}
 			if ( $key === 'taxonomy-movie_category' ) {
 				$new[ $key ] = 'Category';
@@ -2715,6 +2754,15 @@ add_action(
 				return;
 			}
 			echo 'Published';
+			return;
+		}
+		if ( $column === 'abh_photos' ) {
+			$n = abh_movie_admin_photo_count( $post_id );
+			if ( $n < 1 ) {
+				echo '<span style="color:#646970">None</span>';
+				return;
+			}
+			echo esc_html( (string) $n );
 			return;
 		}
 		if ( $column === 'abh_media' ) {
@@ -2763,6 +2811,7 @@ add_filter(
 	'manage_edit-movie_sortable_columns',
 	function ( $cols ) {
 		$cols['abh_writeup']              = 'abh_writeup';
+		$cols['abh_photos']               = 'abh_photos';
 		$cols['abh_facebook']             = 'abh_facebook';
 		$cols['abh_media']                = 'abh_media';
 		$cols['taxonomy-movie_category']  = 'movie_category';
@@ -2782,12 +2831,18 @@ add_filter(
 		}
 		$orderby = isset( $_GET['orderby'] ) ? sanitize_key( wp_unslash( $_GET['orderby'] ) ) : '';
 		$order   = strtoupper( (string) $query->get( 'order' ) ) === 'DESC' ? 'DESC' : 'ASC';
-		if ( ! in_array( $orderby, array( 'abh_writeup', 'abh_facebook', 'abh_media', 'movie_category' ), true ) ) {
+		if ( ! in_array( $orderby, array( 'abh_writeup', 'abh_photos', 'abh_facebook', 'abh_media', 'movie_category' ), true ) ) {
 			return $clauses;
 		}
 		global $wpdb;
 		$p = $wpdb->posts;
 		$m = $wpdb->postmeta;
+		if ( $orderby === 'abh_photos' ) {
+			$clauses['join'] .= " LEFT JOIN ( SELECT post_id, MAX(meta_value) AS v FROM {$m} WHERE meta_key = 'abh_fb_image_ids' GROUP BY post_id ) abh_photos_n ON abh_photos_n.post_id = {$p}.ID";
+			$n = "IF(IFNULL(abh_photos_n.v,'') REGEXP '^a:[0-9]+:', CAST(SUBSTRING_INDEX(SUBSTRING_INDEX(abh_photos_n.v, ':', 2), ':', -1) AS UNSIGNED), 0)";
+			$clauses['orderby'] = "{$n} {$order}, {$p}.post_title ASC";
+			return $clauses;
+		}
 		if ( $orderby === 'abh_media' ) {
 			$clauses['join'] .= " LEFT JOIN ( SELECT post_parent AS movie_id, COUNT(*) AS n FROM {$p} WHERE post_type = 'abh_disc' AND post_status = 'publish' GROUP BY post_parent ) abh_media_n ON abh_media_n.movie_id = {$p}.ID";
 			$clauses['orderby'] = "IFNULL(abh_media_n.n, 0) {$order}, {$p}.post_title ASC";
@@ -2936,7 +2991,7 @@ add_action(
 			return;
 		}
 		$sort = isset( $_GET['orderby'] ) ? sanitize_key( wp_unslash( $_GET['orderby'] ) ) : '';
-		if ( in_array( $sort, array( 'abh_writeup', 'abh_facebook', 'abh_media', 'movie_category' ), true ) ) {
+		if ( in_array( $sort, array( 'abh_writeup', 'abh_photos', 'abh_facebook', 'abh_media', 'movie_category' ), true ) ) {
 			$query->set( 'orderby', 'none' );
 		}
 		$filter = abh_movie_admin_list_filter();
