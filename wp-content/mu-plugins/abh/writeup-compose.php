@@ -1461,10 +1461,11 @@ function abh_compose_writeup_page() {
 	$tmdb_ready    = function_exists( 'abh_tmdb_api_key' ) && abh_tmdb_api_key() !== '';
 	$saved_suggestions = function_exists( 'abh_claude_stored_suggestions' ) ? abh_claude_stored_suggestions() : array();
 	$claude_ready = function_exists( 'abh_claude_api_key' ) && abh_claude_api_key() !== '';
+	$claude_physical = function_exists( 'abh_claude_physical_ready' ) && abh_claude_physical_ready();
 	$ebay_ready   = function_exists( 'abh_ebay_catalog_ready' ) && abh_ebay_catalog_ready();
 	$upcmdb_ready = function_exists( 'abh_upcmdb_ready' ) && abh_upcmdb_ready();
 	$upcitemdb_ready = function_exists( 'abh_upcitemdb_ready' ) && abh_upcitemdb_ready();
-	$physical_ready = $claude_ready || $ebay_ready || $upcmdb_ready || $upcitemdb_ready;
+	$physical_ready = $claude_physical || $ebay_ready || $upcmdb_ready || $upcitemdb_ready;
 	$claude_settings = function_exists( 'abh_claude_settings_url' ) ? abh_claude_settings_url() : admin_url( 'options-general.php?page=abh-claude' );
 	$ajax_url     = admin_url( 'admin-ajax.php' );
 	$can_fb       = function_exists( 'abh_fb_can_push' ) && abh_fb_can_push();
@@ -1935,8 +1936,10 @@ function abh_compose_writeup_page() {
 							echo 'Searches UPCMDB first, then UPCitemdb if that catalog is thin. The writeup stays as it is.';
 						} elseif ( $ebay_ready ) {
 							echo 'Searches eBay listings for DVD, Blu-ray, 4K, VHS, Betamax, and LaserDisc and fills these fields. The writeup stays as it is.';
-						} else {
+						} elseif ( $upcitemdb_ready ) {
 							echo 'Searches UPCitemdb for DVD, Blu-ray, 4K, VHS, Betamax, and LaserDisc when UPCMDB is thin. The writeup stays as it is.';
+						} else {
+							echo 'Asks Claude for disc editions. The writeup stays as it is.';
 						}
 						?></p>
 					<?php endif; ?>

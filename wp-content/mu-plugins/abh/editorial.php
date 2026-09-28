@@ -515,7 +515,7 @@ add_action(
 				$can_physical      = function_exists( 'abh_user_can_compose_writeup' )
 					&& abh_user_can_compose_writeup()
 					&& (
-						$can_claude
+						( function_exists( 'abh_claude_physical_ready' ) && abh_claude_physical_ready() )
 						|| ( function_exists( 'abh_ebay_catalog_ready' ) && abh_ebay_catalog_ready() )
 						|| ( function_exists( 'abh_upcmdb_ready' ) && abh_upcmdb_ready() )
 						|| ( function_exists( 'abh_upcitemdb_ready' ) && abh_upcitemdb_ready() )
@@ -987,8 +987,10 @@ add_action(
 						$physical_status = 'Searches UPCMDB first, then UPCitemdb if that catalog is thin. Update the movie to save them.';
 					} elseif ( $ebay_physical ) {
 						$physical_status = 'Searches eBay listings for DVD, Blu-ray, 4K, VHS, Betamax, and LaserDisc and fills these fields. Update the movie to save them.';
-					} else {
+					} elseif ( function_exists( 'abh_upcitemdb_ready' ) && abh_upcitemdb_ready() ) {
 						$physical_status = 'Searches UPCitemdb for DVD, Blu-ray, 4K, VHS, Betamax, and LaserDisc when UPCMDB is thin. Update the movie to save them.';
+					} else {
+						$physical_status = 'Asks Claude for disc editions. Update the movie to save them.';
 					}
 					echo '<p class="description" id="abh_editorial_physical_status">' . esc_html( $physical_status ) . '</p>';
 				}

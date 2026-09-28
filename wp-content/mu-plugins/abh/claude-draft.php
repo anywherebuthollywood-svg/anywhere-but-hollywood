@@ -54,6 +54,17 @@ function abh_claude_physical_model() {
 	return 'claude-haiku-4-5';
 }
 
+/**
+ * Whether Search Physical Media may call Claude after the catalogs.
+ */
+function abh_claude_physical_search_enabled() {
+	return (string) get_option( 'abh_claude_physical_search', '1' ) !== '0';
+}
+
+function abh_claude_physical_ready() {
+	return abh_claude_physical_search_enabled() && abh_claude_api_key() !== '';
+}
+
 function abh_claude_settings_url() {
 	return admin_url( 'options-general.php?page=abh-claude' );
 }
@@ -170,6 +181,7 @@ function abh_claude_settings_page() {
 		if ( isset( $choices[ $physical_model ] ) ) {
 			update_option( 'abh_anthropic_physical_model', $physical_model, false );
 		}
+		update_option( 'abh_claude_physical_search', empty( $_POST['abh_claude_physical_search'] ) ? '0' : '1', false );
 		if ( isset( $_POST['abh_anthropic_workspace_id'] ) ) {
 			$workspace = sanitize_text_field( wp_unslash( $_POST['abh_anthropic_workspace_id'] ) );
 			$workspace = preg_replace( '/\s+/', '', $workspace );
@@ -177,6 +189,10 @@ function abh_claude_settings_page() {
 				update_option( 'abh_anthropic_workspace_id', $workspace, false );
 			}
 		}
+		$clocks_before = array(
+			abh_writeup_default_clock(),
+			abh_writeup_default_clock_second(),
+		);
 		foreach ( array( 'abh_writeup_default_time', 'abh_writeup_default_time_second' ) as $clock_key ) {
 			$clock = isset( $_POST[ $clock_key ] ) ? sanitize_text_field( wp_unslash( $_POST[ $clock_key ] ) ) : '';
 			if ( $clock_key === 'abh_writeup_default_time_second' && $clock === '' ) {
@@ -187,6 +203,10 @@ function abh_claude_settings_page() {
 				update_option( $clock_key, $clock_match[1] . ':' . $clock_match[2], false );
 			}
 		}
+		$clocks_changed = $clocks_before !== array(
+			abh_writeup_default_clock(),
+			abh_writeup_default_clock_second(),
+		);
 		$ebay_camp = isset( $_POST['abh_ebay_campaign_id'] ) ? sanitize_text_field( wp_unslash( $_POST['abh_ebay_campaign_id'] ) ) : '';
 		$ebay_camp = preg_replace( '/[^0-9]/', '', $ebay_camp );
 		update_option( 'abh_ebay_campaign_id', $ebay_camp, false );
@@ -223,8 +243,8 @@ function abh_claude_settings_page() {
 		$amazon_tag = isset( $_POST['abh_amazon_tracking_id'] ) ? sanitize_text_field( wp_unslash( $_POST['abh_amazon_tracking_id'] ) ) : '';
 		$amazon_tag = preg_replace( '/[^A-Za-z0-9-]/', '', $amazon_tag );
 		update_option( 'abh_amazon_tracking_id', $amazon_tag, false );
-		if ( function_exists( 'abh_writeup_pack_timed_queue' ) ) {
-			abh_writeup_pack_timed_queue( 0, 0, 'pending' );
+		if ( $clocks_changed && function_exists( 'abh_writeup_pack_timed_queue' ) ) {
+			abh_writeup_pack_timed_queue( 0, 0, 'held' );
 		}
 		echo '<div class="updated"><p>Saved.</p></div>';
 	}
@@ -258,7 +278,10 @@ function abh_claude_settings_page() {
 		echo '<option value="' . esc_attr( $model_id ) . '"' . selected( $physical_model, $model_id, false ) . '>' . esc_html( $model_label ) . '</option>';
 	}
 	echo '</select>';
-	echo '<p class="description">Used by Search Physical Media only when UPCMDB, UPCitemdb, and eBay catalog keys are not set. Haiku 4.5 is the default.</p>';
+	echo '<p class="description">Used by Search Physical Media when Claude is allowed below. Haiku 4.5 is the default.</p>';
+	echo '</td></tr><tr><th>Claude physical search</th><td>';
+	echo '<label><input type="checkbox" name="abh_claude_physical_search" value="1"' . checked( abh_claude_physical_search_enabled(), true, false ) . ' /> Use Claude when UPCMDB, UPCitemdb, and eBay miss editions</label>';
+	echo '<p class="description">Uncheck to keep Search Physical Media on the catalogs only. Writeup drafts still use Claude.</p>';
 	echo '</td></tr><tr><th><label for="abh_writeup_default_time">Default publish time</label></th><td>';
 	echo '<input type="time" id="abh_writeup_default_time" name="abh_writeup_default_time" value="' . esc_attr( abh_writeup_default_clock() ) . '" />';
 	$tz_label = function_exists( 'wp_timezone_string' ) ? wp_timezone_string() : '';
@@ -270,7 +293,7 @@ function abh_claude_settings_page() {
 	echo '</td></tr><tr><th><label for="abh_writeup_default_time_second">Second post</label></th><td>';
 	echo '<input type="time" id="abh_writeup_default_time_second" name="abh_writeup_default_time_second" value="' . esc_attr( abh_writeup_default_clock_second() ) . '" /> ';
 	echo '<button type="button" class="button" id="abh_writeup_default_time_second_clear">Clear</button>';
-	echo '<p class="description">Leave this blank for one post a day, all at the first time. A time here is the second post on that day. Save rebuilds the Pending list to that pattern. Not on site updates when you drag those rows.</p>';
+	echo '<p class="description">Leave this blank for one post a day, all at the first time. A time here is the second post on that day. Save rebuilds Pending and Scheduled to that pattern.</p>';
 	echo '<script>document.getElementById("abh_writeup_default_time_second_clear").addEventListener("click",function(){var input=document.getElementById("abh_writeup_default_time_second");if(input)input.value="";});</script>';
 	echo '</td></tr><tr><th><label for="abh_ebay_campaign_id">eBay campaign ID</label></th><td>';
 	echo '<input class="regular-text" type="text" id="abh_ebay_campaign_id" name="abh_ebay_campaign_id" value="' . esc_attr( function_exists( 'abh_ebay_campaign_id' ) ? abh_ebay_campaign_id() : '' ) . '" inputmode="numeric" autocomplete="off" placeholder="Paste after you create a campaign" />';
@@ -1374,7 +1397,7 @@ function abh_claude_request_physical( $facts, $examples, $prompt = '' ) {
 		return $editions;
 	}
 	$key = abh_claude_api_key();
-	if ( $key !== '' ) {
+	if ( $key !== '' && abh_claude_physical_search_enabled() ) {
 		$messages = abh_claude_physical_messages( $facts, $examples, $prompt );
 		$text     = abh_claude_message( $messages['system'], $messages['user'], 4096, true );
 		if ( ! is_wp_error( $text ) ) {
@@ -1397,6 +1420,9 @@ function abh_claude_request_physical( $facts, $examples, $prompt = '' ) {
 	}
 	if ( ( function_exists( 'abh_upcmdb_ready' ) && abh_upcmdb_ready() ) || ( function_exists( 'abh_upcitemdb_ready' ) && abh_upcitemdb_ready() ) || ( function_exists( 'abh_ebay_catalog_ready' ) && abh_ebay_catalog_ready() ) ) {
 		return new WP_Error( 'abh_claude_empty', 'No disc editions were found. Try again or add them by hand.' );
+	}
+	if ( $key !== '' && ! abh_claude_physical_search_enabled() ) {
+		return new WP_Error( 'abh_claude_physical_off', 'Claude physical search is off. Turn it on under Settings → Writeup drafts, or add a catalog key.' );
 	}
 	return new WP_Error( 'abh_claude_key', 'Add a UPCMDB API key, eBay catalog keys, or an Anthropic API key under Settings → Writeup drafts.' );
 }
@@ -1435,7 +1461,7 @@ function abh_ajax_claude_physical() {
 	$prompt  = abh_claude_trim_text( $prompt, 1500 );
 	$editions = abh_claude_request_physical( $facts, abh_claude_style_examples( $exclude ), $prompt );
 	if ( is_wp_error( $editions ) ) {
-		$status = in_array( $editions->get_error_code(), array( 'abh_claude_key', 'abh_ebay_keys', 'abh_ebay_auth', 'abh_upcmdb_key', 'abh_upcmdb_auth', 'abh_upcmdb_quota', 'abh_upcitemdb_auth', 'abh_upcitemdb_quota' ), true ) ? 400 : 502;
+		$status = in_array( $editions->get_error_code(), array( 'abh_claude_key', 'abh_claude_physical_off', 'abh_ebay_keys', 'abh_ebay_auth', 'abh_upcmdb_key', 'abh_upcmdb_auth', 'abh_upcmdb_quota', 'abh_upcitemdb_auth', 'abh_upcitemdb_quota' ), true ) ? 400 : 502;
 		wp_send_json_error( array( 'message' => $editions->get_error_message() ), $status );
 	}
 	$notes = function_exists( 'abh_physical_notes_from_editions' ) ? abh_physical_notes_from_editions( $editions ) : '';
