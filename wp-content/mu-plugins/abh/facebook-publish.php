@@ -24,6 +24,9 @@ function abh_fb_outbound_default() {
 }
 
 function abh_fb_outbound_allowed() {
+	if ( function_exists( 'abh_environment_name' ) && abh_environment_name() !== 'live' ) {
+		return false;
+	}
 	$host = function_exists( 'abh_site_host' ) ? abh_site_host() : '';
 	$for  = (string) get_option( 'abh_fb_allow_outbound_for', '' );
 	if ( $host === '' || $for !== $host ) {

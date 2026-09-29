@@ -1667,6 +1667,9 @@ function abh_fb_settings_page() {
 		$staff = isset( $_POST['abh_fb_staff_user_id'] ) ? (int) $_POST['abh_fb_staff_user_id'] : 0;
 		update_option( 'abh_fb_staff_user_id', $staff > 0 ? $staff : 0, false );
 		$allow = ! empty( $_POST['abh_fb_allow_outbound'] );
+		if ( function_exists( 'abh_environment_name' ) && abh_environment_name() !== 'live' ) {
+			$allow = false;
+		}
 		update_option( 'abh_fb_allow_outbound', $allow ? '1' : '0', false );
 		update_option( 'abh_fb_allow_outbound_for', function_exists( 'abh_site_host' ) ? abh_site_host() : '', false );
 		echo '<div class="updated"><p>Saved.</p></div>';
@@ -1800,8 +1803,12 @@ function abh_fb_settings_page() {
 	$env_name = function_exists( 'abh_environment_name' ) ? abh_environment_name() : 'this environment';
 	$allow_out = function_exists( 'abh_fb_outbound_allowed' ) ? abh_fb_outbound_allowed() : ( $env_name === 'live' );
 	echo '<tr><th>Post to Facebook</th><td>';
-	echo '<label><input type="checkbox" name="abh_fb_allow_outbound" value="1" ' . checked( $allow_out, true, false ) . ' /> Allow posting from this site</label>';
-	echo '<p class="description">This environment is <strong>' . esc_html( $env_name ) . '</strong>. Posting defaults on for live and off for local and staging, so a copied database cannot publish from the wrong host. Comment sync is not affected.</p>';
+	if ( $env_name !== 'live' ) {
+		echo '<p>This environment is <strong>' . esc_html( $env_name ) . '</strong>. Posting to the Facebook Page is only allowed on live. Comment sync is not affected.</p>';
+	} else {
+		echo '<label><input type="checkbox" name="abh_fb_allow_outbound" value="1" ' . checked( $allow_out, true, false ) . ' /> Allow posting from this site</label>';
+		echo '<p class="description">Posting stays off if this database is copied to local or staging. Comment sync is not affected.</p>';
+	}
 	if ( $allow_out ) {
 		echo '<p style="color:#b32d2e">Outbound posts from this environment will go to the live Facebook Page.</p>';
 	} else {
