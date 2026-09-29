@@ -348,6 +348,12 @@ function abh_profile_tmdb_from_row( $row ) {
 		return $tmdb;
 	}
 	$url = isset( $row["url"] ) ? (string) $row["url"] : "";
+	if ( function_exists( "abh_tmdb_from_movie_path" ) ) {
+		$from = abh_tmdb_from_movie_path( $url );
+		if ( $from !== "" ) {
+			return $from;
+		}
+	}
 	if ( preg_match( "#/movie/([0-9]+)#", $url, $m ) ) {
 		return $m[1];
 	}
@@ -357,6 +363,15 @@ function abh_profile_tmdb_from_row( $row ) {
 function abh_profile_movie_link( $tmdb ) {
 	if ( $tmdb === "" ) {
 		return "";
+	}
+	if ( function_exists( "abh_movie_post_id_from_tmdb" ) ) {
+		$post_id = (int) abh_movie_post_id_from_tmdb( $tmdb );
+		if ( $post_id > 0 ) {
+			$link = get_permalink( $post_id );
+			if ( is_string( $link ) && $link !== "" ) {
+				return $link;
+			}
+		}
 	}
 	return home_url( user_trailingslashit( "movie/" . $tmdb ) );
 }

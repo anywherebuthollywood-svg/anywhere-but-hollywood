@@ -39,10 +39,31 @@ function abh_movie_post_id_from_tmdb( $tmdb ) {
 
 if ( ! function_exists( 'abh_tmdb_from_movie_path' ) ) {
 function abh_tmdb_from_movie_path( $path ) {
-	if ( ! is_string( $path ) || ! preg_match( "#/movie/([0-9]+)#", $path, $m ) ) {
+	if ( ! is_string( $path ) ) {
 		return "";
 	}
-	return $m[1];
+	$only = wp_parse_url( $path, PHP_URL_PATH );
+	$path = is_string( $only ) && $only !== "" ? $only : $path;
+	if ( ! preg_match( '~/movie/([^/?#]+)~', $path, $m ) ) {
+		return "";
+	}
+	$slug = rawurldecode( $m[1] );
+	if ( preg_match( "/^[0-9]+$/", $slug ) ) {
+		return $slug;
+	}
+	$id = 0;
+	if ( function_exists( "abh_movie_id_from_public_slug" ) ) {
+		$id = (int) abh_movie_id_from_public_slug( $slug );
+	}
+	if ( $id < 1 ) {
+		$post = get_page_by_path( $slug, OBJECT, "movie" );
+		$id   = $post ? (int) $post->ID : 0;
+	}
+	if ( $id < 1 || ! function_exists( "abh_tmdb_id_from_movie" ) ) {
+		return "";
+	}
+	$tmdb = (int) abh_tmdb_id_from_movie( $id );
+	return $tmdb > 0 ? (string) $tmdb : "";
 }
 }
 
