@@ -5,7 +5,7 @@ module.exports = defineConfig({
   fullyParallel: true,
   retries: 0,
   use: {
-    baseURL: 'https://anywherebuthollywood.local',
+    baseURL: process.env.PLAYWRIGHT_BASE_URL || 'https://anywherebuthollywood.local',
     ignoreHTTPSErrors: true,
   },
   projects: [

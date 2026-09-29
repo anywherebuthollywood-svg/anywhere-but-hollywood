@@ -1,5 +1,5 @@
 const { test, expect } = require('@playwright/test');
-const { expectSignedOut, mobileNav, openAdminMenu, openDrawer } = require('./support/nav');
+const { expectSignedOut, mobileNav, openAdminMenu, openDrawer, tap } = require('./support/nav');
 const { execFileSync } = require('node:child_process');
 
 const PASSWORD = 'Local-playwright-1';
@@ -116,6 +116,43 @@ test.describe('administrator', () => {
       await expect(page.locator('.nav-tab-active')).toHaveText(name);
       await expect(page.getByLabel(field)).toBeVisible();
     }
+  });
+
+  test('Quick Edit keeps a go-live time that is not the site clock', async ({ page }) => {
+    const scheduled = wp('schedule-setup');
+    if (scheduled.error) {
+      throw new Error(scheduled.error);
+    }
+
+    await signIn(page);
+    await page.goto(
+      `/wp-admin/edit.php?post_type=movie&abh_list=scheduled&s=${encodeURIComponent(scheduled.title)}`
+    );
+    const row = page.locator(`#post-${scheduled.id}`);
+    await expect(row).toBeVisible();
+    await expect(row.locator('.abh-schedule-when')).toHaveText(scheduled.fromLabel);
+
+    await row.hover();
+    if (await mobileNav(page)) {
+      await tap(row.locator('.toggle-row'));
+    }
+    await tap(row.locator('button.editinline'));
+    const editor = page.locator(`#edit-${scheduled.id}`);
+    await expect(editor).toBeVisible();
+    const goLive = editor.locator('input[name="abh_writeup_hold_at"]');
+    await expect(goLive).toBeVisible();
+    await goLive.fill(scheduled.pinWhen);
+    await editor.locator('button.save').click();
+
+    await expect(page.locator(`#post-${scheduled.id}`)).toBeVisible();
+    await expect(page.locator(`#post-${scheduled.id} .abh-schedule-when`)).toHaveText(scheduled.pinLabel);
+
+    const saved = wp('schedule-check');
+    if (saved.error) {
+      throw new Error(saved.error);
+    }
+    expect(saved.when).toBe(scheduled.pinWhen);
+    expect(saved.hold).toBe(scheduled.pinTs);
   });
 
   test('compose opens and manual entry stays on the page', async ({ page }) => {

@@ -15,8 +15,161 @@ function abh_test_admin_user() {
 	return get_user_by( 'login', 'abhplayadmin' );
 }
 
+function abh_test_schedule_movie_slug() {
+	return 'abhplay-schedule-pin';
+}
+
+function abh_test_schedule_movie() {
+	$posts = get_posts(
+		array(
+			'name'           => abh_test_schedule_movie_slug(),
+			'post_type'      => 'movie',
+			'post_status'    => 'any',
+			'posts_per_page' => 1,
+		)
+	);
+	return $posts ? $posts[0] : null;
+}
+
+function abh_test_restore_held_snapshot() {
+	$snapshot = get_option( 'abh_playwright_held_snapshot', null );
+	if ( ! is_array( $snapshot ) ) {
+		return;
+	}
+	foreach ( $snapshot as $row ) {
+		$id = isset( $row['id'] ) ? (int) $row['id'] : 0;
+		$ts = isset( $row['ts'] ) ? (int) $row['ts'] : 0;
+		if ( $id < 1 || $ts < 1 ) {
+			continue;
+		}
+		if ( ! get_post( $id ) ) {
+			continue;
+		}
+		update_post_meta( $id, 'abh_writeup_hold_until', $ts );
+		wp_clear_scheduled_hook( 'abh_writeup_go_live', array( $id ) );
+		if ( $ts > time() ) {
+			wp_schedule_single_event( $ts, 'abh_writeup_go_live', array( $id ) );
+		}
+		if ( ! empty( $row['fb'] ) ) {
+			update_post_meta( $id, 'abh_fb_push_when_live', (string) $row['fb'] );
+		} else {
+			delete_post_meta( $id, 'abh_fb_push_when_live' );
+		}
+	}
+	delete_option( 'abh_playwright_held_snapshot' );
+}
+
+function abh_test_delete_schedule_movie() {
+	$post = abh_test_schedule_movie();
+	if ( $post ) {
+		$id = (int) $post->ID;
+		delete_post_meta( $id, 'abh_writeup_hold_until' );
+		wp_clear_scheduled_hook( 'abh_writeup_go_live', array( $id ) );
+		wp_delete_post( $id, true );
+	}
+}
+
+function abh_test_schedule_cleanup() {
+	$movie = abh_test_schedule_movie();
+	abh_test_delete_schedule_movie();
+	abh_test_restore_held_snapshot();
+	return array( 'ok' => true, 'deleted' => $movie ? (int) $movie->ID : 0 );
+}
+
+if ( $action === 'schedule-cleanup' ) {
+	echo "\nABH_JSON:" . wp_json_encode( abh_test_schedule_cleanup() ) . "\n";
+	return;
+}
+
+if ( $action === 'schedule-check' ) {
+	$post = abh_test_schedule_movie();
+	if ( ! $post ) {
+		echo "\nABH_JSON:" . wp_json_encode( array( 'error' => 'missing test movie' ) ) . "\n";
+		return;
+	}
+	$hold = (int) get_post_meta( $post->ID, 'abh_writeup_hold_until', true );
+	echo "\nABH_JSON:" . wp_json_encode(
+		array(
+			'id'    => (int) $post->ID,
+			'hold'  => $hold,
+			'when'  => $hold ? wp_date( 'Y-m-d\TH:i', $hold ) : '',
+			'label' => $hold ? wp_date( 'D, M j, g:i a', $hold ) : '',
+		)
+	) . "\n";
+	return;
+}
+
+if ( $action === 'schedule-setup' ) {
+	abh_test_schedule_cleanup();
+	$snapshot = array();
+	global $wpdb;
+	$held_ids = $wpdb->get_col(
+		$wpdb->prepare(
+			"SELECT post_id FROM {$wpdb->postmeta} WHERE meta_key = %s AND meta_value+0 > %d",
+			'abh_writeup_hold_until',
+			time()
+		)
+	);
+	foreach ( (array) $held_ids as $id ) {
+		$id = (int) $id;
+		if ( $id < 1 ) {
+			continue;
+		}
+		$snapshot[] = array(
+			'id' => $id,
+			'ts' => (int) get_post_meta( $id, 'abh_writeup_hold_until', true ),
+			'fb' => (string) get_post_meta( $id, 'abh_fb_push_when_live', true ),
+		);
+	}
+	update_option( 'abh_playwright_held_snapshot', $snapshot, false );
+
+	$clock = function_exists( 'abh_writeup_default_clock' ) ? abh_writeup_default_clock() : '09:00';
+	$parts = array_map( 'intval', explode( ':', $clock ) );
+	$hour  = isset( $parts[0] ) ? $parts[0] : 9;
+	$min   = isset( $parts[1] ) ? $parts[1] : 0;
+	$tz    = function_exists( 'wp_timezone' ) ? wp_timezone() : new DateTimeZone( 'UTC' );
+	$day   = ( new DateTimeImmutable( 'now', $tz ) )->modify( '+2 days' )->setTime( $hour, $min, 0 );
+	$from  = $day->getTimestamp();
+	$pin_h = $hour === 0 ? 23 : $hour - 1;
+	$pin   = $day->setTime( $pin_h, $min, 0 )->getTimestamp();
+
+	$movie_id = wp_insert_post(
+		array(
+			'post_type'   => 'movie',
+			'post_status' => 'publish',
+			'post_title'  => 'Playwright Schedule Pin',
+			'post_name'   => abh_test_schedule_movie_slug(),
+			'post_content'=> '',
+		),
+		true
+	);
+	if ( is_wp_error( $movie_id ) ) {
+		echo "\nABH_JSON:" . wp_json_encode( array( 'error' => $movie_id->get_error_message() ) ) . "\n";
+		return;
+	}
+	update_post_meta( $movie_id, 'abh_editorial', 'Playwright schedule pin writeup.' );
+	update_post_meta( $movie_id, 'abh_writeup_hold_until', $from );
+	wp_clear_scheduled_hook( 'abh_writeup_go_live', array( $movie_id ) );
+	wp_schedule_single_event( $from, 'abh_writeup_go_live', array( $movie_id ) );
+
+	echo "\nABH_JSON:" . wp_json_encode(
+		array(
+			'id'        => (int) $movie_id,
+			'title'     => 'Playwright Schedule Pin',
+			'clock'     => $clock,
+			'fromWhen'  => wp_date( 'Y-m-d\TH:i', $from ),
+			'fromLabel' => wp_date( 'D, M j, g:i a', $from ),
+			'pinWhen'   => wp_date( 'Y-m-d\TH:i', $pin ),
+			'pinLabel'  => wp_date( 'D, M j, g:i a', $pin ),
+			'pinTs'     => $pin,
+		)
+	) . "\n";
+	return;
+}
+
 if ( $action === 'cleanup' ) {
 	require_once ABSPATH . 'wp-admin/includes/user.php';
+	abh_test_schedule_cleanup();
 	$user = abh_test_admin_user();
 	if ( $user ) {
 		wp_delete_user( (int) $user->ID );
