@@ -1,0 +1,418 @@
+const { test, expect } = require('@playwright/test');
+const { contextOptions, expectSignedIn, expectSignedOut, openMyLibrary, signOut, tap } = require('./support/nav');
+const { execFileSync } = require('node:child_process');
+
+const PASSWORD = 'Local-playwright-1';
+const MEMBER = 'abhplay1';
+const OTHER = 'abhplay2';
+const THIRD = 'abhplay3';
+
+function wp(action, env = {}) {
+  const output = execFileSync(
+    'docker',
+    [
+      'exec',
+      '-e',
+      `ABH_TEST_ACTION=${action}`,
+      ...Object.entries(env).flatMap(([key, value]) => ['-e', `${key}=${value}`]),
+      'devkinsta_fpm',
+      'wp',
+      '--allow-root',
+      '--path=/www/kinsta/public/anywherebuthollywood',
+      'eval-file',
+      '/www/kinsta/public/anywherebuthollywood/tests/support/members.php',
+    ],
+    { encoding: 'utf8' }
+  );
+  const line = output.split('\n').find((row) => row.startsWith('ABH_JSON:'));
+  if (!line) {
+    throw new Error(output);
+  }
+  return JSON.parse(line.slice('ABH_JSON:'.length));
+}
+
+function memberContext(browser, testInfo) {
+  return browser.newContext(contextOptions(testInfo));
+}
+
+async function signIn(page, login) {
+  await page.goto('/login/');
+  await page.locator('#user_login').fill(login, { force: true });
+  await page.locator('#user_pass').fill(PASSWORD, { force: true });
+  await page.getByRole('button', { name: 'Sign in' }).click();
+  await expect(page).not.toHaveURL(/\/login\/?/);
+}
+
+async function openWriteup(page, index = 0) {
+  await page.goto('/');
+  const title = page.locator('#primary article.type-movie h2.entry-title').nth(index);
+  const name = (await title.innerText()).trim();
+  await title.click();
+  await expect(page).toHaveURL(/\/movie\/[^/]+\/?$/);
+  return name;
+}
+
+async function addToLibrary(page, options = {}) {
+  await page.getByRole('button', { name: 'Add to Library' }).click();
+  const modal = page.locator('#abh-library-journal-modal');
+  await expect(modal).toBeVisible();
+  if (options.watched) {
+    await modal.locator('label.abh-library-watched').click();
+    await modal.getByRole('button', { name: 'Today' }).click();
+  }
+  await modal.locator('button[type="submit"]').click();
+  await expect(page.getByRole('link', { name: 'View Library Entry' })).toBeVisible();
+}
+
+async function postComment(page, text) {
+  wp('release');
+  await page.locator('#comment').fill(text);
+  await page.getByRole('button', { name: 'Post' }).click();
+  await expect(page).not.toHaveURL(/wp-comments-post\.php/);
+  await expect(page.locator('#comments, .comments-area')).toContainText(text);
+}
+
+async function rateMovie(page, stars) {
+  await page.getByRole('button', { name: 'Add to Library' }).click();
+  const modal = page.locator('#abh-library-journal-modal');
+  await expect(modal).toBeVisible();
+  await modal.locator('label.abh-library-watched').click();
+  const label = stars === 1 ? '1 star' : `${stars} stars`;
+  await modal.getByRole('radio', { name: label, exact: true }).click();
+  await modal.locator('button[type="submit"]').click();
+  await expect(page.getByRole('link', { name: 'View Library Entry' })).toBeVisible();
+}
+
+function averageCopy(avg, count) {
+  const word = count === 1 ? 'rating' : 'ratings';
+  return {
+    label: `${avg} average · ${count} ${word}`,
+    aria: `Average rating ${avg} out of 5 from ${count} ${word}`,
+  };
+}
+
+async function expectAverage(page, avg, count) {
+  const copy = averageCopy(avg, count);
+  const block = page.locator('.abh-avg-rating');
+  await expect(block).toHaveAttribute('aria-label', copy.aria);
+  await expect(block.locator('.abh-avg-label')).toHaveText(copy.label);
+  await expect(block.locator('.abh-avg-stars-fill')).toHaveAttribute('style', `width:${(Number(avg) / 5) * 100}%`);
+}
+
+async function ratingCount(page) {
+  const label = page.locator('.abh-avg-label');
+  if ((await label.count()) === 0) {
+    return 0;
+  }
+  const match = (await label.innerText()).match(/([\d,]+)\s+ratings?/);
+  return match ? Number(match[1].replace(/,/g, '')) : 0;
+}
+
+let socialWas = '0';
+
+test.describe('member', () => {
+  test.describe.configure({ mode: 'serial' });
+  test.setTimeout(60_000);
+
+  test.beforeAll(() => {
+    const result = wp('ensure');
+    if (result.error) {
+      throw new Error(result.error);
+    }
+    socialWas = result.social || '0';
+  });
+
+  test.afterAll(() => {
+    wp('cleanup', { ABH_SOCIAL_WAS: socialWas });
+  });
+
+  test.beforeEach(() => {
+    wp('reset');
+  });
+
+  test('signing in does not open wp-admin', async ({ page }) => {
+    await signIn(page, MEMBER);
+    await expect(page).not.toHaveURL(/wp-admin/);
+    await expectSignedIn(page);
+  });
+
+  test('wp-admin sends a member back to My Library', async ({ page }) => {
+    await signIn(page, MEMBER);
+    await page.goto('/wp-admin/');
+    await expect(page).toHaveURL(/\/library\/?$/);
+    await expect(page.getByRole('navigation', { name: 'Library view' })).toBeVisible();
+  });
+
+  test('a member can add, open, and remove a library entry', async ({ page }) => {
+    await signIn(page, MEMBER);
+    const title = await openWriteup(page, 0);
+    await addToLibrary(page);
+    await page.getByRole('link', { name: 'View Library Entry' }).click();
+    await expect(page).toHaveURL(/\/library\/entry\/\d+\/?$/);
+    await expect(page.locator('#primary')).toContainText(title);
+
+    await page.getByRole('button', { name: 'Remove from Library' }).click();
+    await page.locator('#abh-remove-confirm .abh-confirm-ok').click();
+    await expect(page).toHaveURL(/\/library\/?(\?|$)/);
+    await expect(page.locator('.abh-library-grid')).toHaveCount(0);
+  });
+
+  test('search, sort, watch filters, and the log change the library', async ({ page }) => {
+    await signIn(page, MEMBER);
+    const unwatched = await openWriteup(page, 0);
+    await addToLibrary(page);
+    const watched = await openWriteup(page, 1);
+    await addToLibrary(page, { watched: true });
+
+    await page.goto('/library/');
+    await page.locator('#library-search').fill(unwatched);
+    await page.locator('#library-search-form').getByRole('button', { name: 'Search' }).click();
+    await expect(page).toHaveURL(/[?&]q=/);
+    await expect.poll(async () => page.locator('.abh-library-grid img').evaluateAll((imgs) => imgs.map((img) => img.alt))).toEqual([expect.stringContaining(unwatched)]);
+
+    await page.goto('/library/');
+    await page.locator('#sort-dropdown').selectOption('alpha-a-z');
+    await expect(page).toHaveURL(/sort=alpha-a-z/);
+
+    await page.locator('label.watch-filter-opt', { hasText: 'Unwatched' }).click();
+    await expect(page).toHaveURL(/unwatched=1/);
+    await expect.poll(async () => page.locator('.abh-library-grid img').evaluateAll((imgs) => imgs.map((img) => img.alt))).toEqual([expect.stringContaining(unwatched)]);
+
+    await page.getByRole('radiogroup', { name: 'Watch status' }).getByText('Watched', { exact: true }).click();
+    await expect(page).toHaveURL(/watched=1/);
+    await expect.poll(async () => page.locator('.abh-library-grid img').evaluateAll((imgs) => imgs.map((img) => img.alt))).toEqual([expect.stringContaining(watched)]);
+
+    await page.getByRole('link', { name: 'Log', exact: true }).click();
+    await expect(page).toHaveURL(/view=viewings/);
+    await expect(page.locator('.abh-library-viewings-table')).toContainText(watched);
+    await expect(page.locator('td.abh-viewing-date')).not.toHaveText('—');
+  });
+
+  test('a public profile shows the library, and a private one stays hidden', async ({ browser }, testInfo) => {
+    const ownerContext = await memberContext(browser, testInfo);
+    const otherContext = await memberContext(browser, testInfo);
+    const owner = await ownerContext.newPage();
+    const other = await otherContext.newPage();
+
+    await signIn(owner, MEMBER);
+    const title = await openWriteup(owner, 0);
+    await addToLibrary(owner);
+
+    await owner.goto('/members/abhplay1/');
+    await expect(owner.locator('.abh-profile-banner')).toContainText('This profile is private');
+    await tap(owner.locator('label.abh-profile-public-label'));
+    await owner.locator('textarea[name="abh_profile_bio"]').fill('Local member bio');
+    await tap(owner.getByRole('button', { name: 'Save profile' }));
+    await expect(owner.locator('.abh-profile-saved')).toHaveText('Saved.');
+    await expect(owner.locator('.abh-profile-bio')).toHaveText('Local member bio');
+    await expect(owner.locator('.abh-profile-tile-title')).toContainText(title);
+
+    await signIn(other, OTHER);
+    await other.goto('/members/abhplay1/');
+    await expect(other.locator('h1.abh-profile-name')).toHaveText('Play Member');
+    await expect(other.locator('.abh-profile-bio')).toHaveText('Local member bio');
+    await expect(other.locator('.abh-profile-tile-title')).toContainText(title);
+    await tap(other.getByRole('button', { name: 'Follow' }));
+    await expect(other.getByRole('button', { name: 'Following' })).toBeVisible();
+    await tap(other.getByRole('button', { name: 'Following' }));
+    await expect(other.getByRole('button', { name: 'Follow' })).toBeVisible();
+
+    await owner.goto('/members/abhplay1/');
+    await tap(owner.locator('label.abh-profile-public-label'));
+    await tap(owner.getByRole('button', { name: 'Save profile' }));
+    await expect(owner.locator('.abh-profile-banner')).toContainText('This profile is private');
+
+    const hidden = await other.goto('/members/abhplay1/');
+    expect(hidden.status()).toBe(404);
+
+    await ownerContext.close();
+    await otherContext.close();
+  });
+
+  test('a member can post, edit, and delete a comment, and another member can like it', async ({ browser }, testInfo) => {
+    const token = `playwright-comment-${Date.now()}`;
+    const edited = `${token} edited`;
+    const ownerContext = await memberContext(browser, testInfo);
+    const otherContext = await memberContext(browser, testInfo);
+    const owner = await ownerContext.newPage();
+    const other = await otherContext.newPage();
+
+    await signIn(owner, MEMBER);
+    await openWriteup(owner, 0);
+    await postComment(owner, token);
+
+    const approved = wp('approve', { ABH_COMMENT_TOKEN: token });
+    expect(approved.ids.length).toBeGreaterThan(0);
+    await owner.reload();
+
+    const comment = owner.locator('.comment', { hasText: token });
+    await comment.getByRole('button', { name: 'Edit' }).click();
+    const editor = owner.locator('.comment-content.is-editing textarea');
+    await editor.fill(edited);
+    await owner.locator('.abh-comment-edit-save').click();
+    await expect(owner.locator('.comment', { hasText: edited })).toBeVisible();
+
+    await signIn(other, OTHER);
+    await other.goto(owner.url());
+    const otherComment = other.locator('.comment', { hasText: edited });
+    await otherComment.getByRole('button', { name: 'Like' }).click();
+    await expect(otherComment.getByRole('button', { name: 'Unlike' })).toBeVisible();
+
+    owner.once('dialog', (dialog) => dialog.accept());
+    await owner.locator('.comment', { hasText: edited }).getByRole('button', { name: 'Delete' }).click();
+    await expect(owner.locator('.comment', { hasText: edited })).toHaveCount(0);
+
+    await ownerContext.close();
+    await otherContext.close();
+  });
+
+  test('a journal entry keeps its rating, notes, format, and a second viewing', async ({ page }) => {
+    const notes = 'Local journal note';
+    const edited = 'Local journal note edited';
+    await signIn(page, MEMBER);
+    await openWriteup(page, 0);
+    const before = await ratingCount(page);
+
+    await page.getByRole('button', { name: 'Add to Library' }).click();
+    const modal = page.locator('#abh-library-journal-modal');
+    await expect(modal).toBeVisible();
+    await modal.locator('label.abh-library-watched').click();
+    await modal.locator('.abh-library-viewing').first().getByRole('button', { name: 'Today' }).click();
+    await modal.locator('.abh-library-viewing').first().locator('select.abh-library-viewing-format-input').selectOption('Streaming');
+    await modal.getByRole('radio', { name: '4 stars' }).click();
+    await modal.locator('textarea[name="notes"]').fill(notes);
+    await modal.locator('button[type="submit"]').click();
+    await expect(page.getByRole('link', { name: 'View Library Entry' })).toBeVisible();
+
+    await page.reload();
+    expect(await ratingCount(page)).toBe(before + 1);
+
+    await page.getByRole('link', { name: 'View Library Entry' }).click();
+    await expect(page.locator('.movie-notes-text')).toHaveText(notes);
+    await expect(page.locator('.movie-rating [role="img"]')).toHaveAttribute('aria-label', /Rated 4\.0 out of 5/);
+    await expect(page.locator('.journal-viewing-meta')).toContainText('Streaming');
+
+    await page.getByRole('button', { name: 'Edit Log' }).click();
+    await expect(modal).toBeVisible();
+    await expect(modal.locator('textarea[name="notes"]')).toHaveValue(notes);
+    await modal.locator('textarea[name="notes"]').fill(edited);
+    const addViewing = modal.getByRole('button', { name: 'Add viewing' });
+    await expect(addViewing).toBeEnabled();
+    await addViewing.click();
+    const second = modal.locator('.abh-library-viewing').nth(1);
+    await second.getByRole('button', { name: 'Today' }).click();
+    await second.locator('select.abh-library-viewing-format-input').selectOption('DVD');
+    await modal.getByRole('button', { name: 'Save' }).click();
+
+    await expect(page.locator('.movie-notes-text')).toHaveText(edited);
+    const viewings = page.locator('.journal-viewing-meta');
+    await expect(viewings).toHaveCount(2);
+    await expect(viewings.filter({ hasText: 'Streaming' })).toHaveCount(1);
+    await expect(viewings.filter({ hasText: 'DVD' })).toHaveCount(1);
+
+    await page.goto('/library/');
+    await expect(page.locator('.abh-library-grid img')).toHaveCount(1);
+    await page.getByRole('link', { name: 'Log', exact: true }).click();
+    const log = page.locator('.abh-library-viewings-table');
+    await expect(log.locator('td.abh-viewing-format', { hasText: 'Streaming' })).toHaveCount(1);
+    await expect(log.locator('td.abh-viewing-format', { hasText: 'DVD' })).toHaveCount(1);
+  });
+
+  test('three members set the public average', async ({ page, browser }, testInfo) => {
+    const movie = wp('unrated');
+    if (movie.error) {
+      throw new Error(movie.error);
+    }
+    const steps = [
+      { login: MEMBER, stars: 5, avg: '5.0', count: 1 },
+      { login: OTHER, stars: 3, avg: '4.0', count: 2 },
+      { login: THIRD, stars: 1, avg: '3.0', count: 3 },
+    ];
+
+    for (const step of steps) {
+      await signIn(page, step.login);
+      await page.goto(movie.path);
+      await expect(page.locator('h1.movie-page-title')).toContainText(movie.title);
+      await rateMovie(page, step.stars);
+      await page.reload();
+      await expectAverage(page, step.avg, step.count);
+      await signOut(page);
+      await expectSignedOut(page);
+    }
+
+    const guestContext = await memberContext(browser, testInfo);
+    const guest = await guestContext.newPage();
+    await guest.goto(movie.path);
+    await expect(guest.locator('h1.movie-page-title')).toContainText(movie.title);
+    await expectAverage(guest, '3.0', 3);
+    await guestContext.close();
+  });
+
+  test('a member can reply to a comment', async ({ page }) => {
+    const token = `playwright-thread-${Date.now()}`;
+    const reply = `${token} reply`;
+    await signIn(page, MEMBER);
+    await openWriteup(page, 0);
+    await postComment(page, token);
+    expect(wp('approve', { ABH_COMMENT_TOKEN: token }).ids.length).toBeGreaterThan(0);
+    await page.reload();
+
+    const comment = page.locator('.comment', { hasText: token }).first();
+    await comment.getByRole('link', { name: 'Reply' }).click();
+    await expect(page.locator('#respond')).toContainText('Reply to');
+    await postComment(page, reply);
+    expect(wp('approve', { ABH_COMMENT_TOKEN: reply }).ids.length).toBeGreaterThan(0);
+    await page.reload();
+    const replyComment = page.locator('li.comment.depth-2', { hasText: reply });
+    await expect(replyComment).toBeVisible();
+    await expect(replyComment.locator('xpath=ancestor::ol[contains(@class,"children")]')).toHaveCount(1);
+  });
+
+  test('comment sort changes the thread order', async ({ browser }, testInfo) => {
+    const older = `playwright-sort-older-${Date.now()}`;
+    const newer = `playwright-sort-newer-${Date.now()}`;
+    const ownerContext = await memberContext(browser, testInfo);
+    const otherContext = await memberContext(browser, testInfo);
+    const owner = await ownerContext.newPage();
+    const other = await otherContext.newPage();
+
+    await signIn(owner, MEMBER);
+    await openWriteup(owner, 0);
+    await postComment(owner, older);
+    expect(wp('approve', { ABH_COMMENT_TOKEN: older }).ids.length).toBeGreaterThan(0);
+
+    await owner.reload();
+    await postComment(owner, newer);
+    expect(wp('approve', { ABH_COMMENT_TOKEN: newer }).ids.length).toBeGreaterThan(0);
+    await owner.reload();
+
+    await signIn(other, OTHER);
+    await other.goto(owner.url());
+    const liked = other.locator('li.comment.depth-1', { hasText: older });
+    await liked.getByRole('button', { name: 'Like' }).click();
+    await expect(liked.getByRole('button', { name: 'Unlike' })).toBeVisible();
+
+    await owner.reload();
+    const threads = owner.locator('#comments ol.comment-list > li.comment');
+    const sort = owner.locator('.abh-comment-sort');
+    await sort.getByRole('button', { name: 'Newest' }).click();
+    await expect(threads.first()).toContainText(newer);
+    await sort.getByRole('button', { name: 'Oldest' }).click();
+    await expect(threads.first()).toContainText(older);
+    await sort.getByRole('button', { name: 'Top' }).click();
+    await expect(threads.first()).toContainText(older);
+
+    await ownerContext.close();
+    await otherContext.close();
+  });
+
+  test('signing out returns home and My Library requires sign-in', async ({ page }) => {
+    await signIn(page, MEMBER);
+    await signOut(page);
+    await expect(page).toHaveURL(/https:\/\/anywherebuthollywood\.local\/?$/);
+    await expectSignedOut(page);
+    await openMyLibrary(page);
+    await expect(page).toHaveURL(/\/login\/?/);
+    expect(decodeURIComponent(page.url())).toContain('/library');
+  });
+});

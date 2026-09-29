@@ -1,0 +1,109 @@
+const { expect } = require('@playwright/test');
+
+async function tap(locator) {
+  await locator.evaluate((el) => el.scrollIntoView({ block: 'center', inline: 'center' }));
+  const box = await locator.boundingBox();
+  if (!box) {
+    throw new Error('element is not visible');
+  }
+  await locator.page().mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+}
+
+function mobileNav(page) {
+  const width = page.viewportSize()?.width ?? 1280;
+  return width <= 1023;
+}
+
+async function openDrawer(page) {
+  const drawer = page.locator('#iot-menu-left');
+  const left = await drawer.evaluate((el) => getComputedStyle(el).left);
+  if (left === '0px') {
+    return;
+  }
+  await page.locator('.iot-menu-left-open').click();
+  await expect(drawer).toHaveCSS('left', '0px');
+}
+
+async function openMyLibrary(page) {
+  if (await mobileNav(page)) {
+    await openDrawer(page);
+    await page.locator('#iot-menu-left a[data-abh-library="1"]').click();
+    return;
+  }
+  await page.locator('.menu-item-abh-library-top a').first().click();
+}
+
+async function openAdminMenu(page) {
+  if (await mobileNav(page)) {
+    await openDrawer(page);
+    await page.waitForFunction(() => {
+      const menu = document.querySelector('#iot-menu-left > ul.iot-menu-left-ul');
+      return Boolean(menu && window.jQuery && window.jQuery(menu).data('abh-accordion'));
+    });
+    const toggle = page.locator('#iot-menu-left a[data-abh-admin="1"]');
+    await expect(toggle).toBeVisible();
+    await toggle.click();
+    const menu = toggle.locator('xpath=..').locator('ul');
+    await expect(menu.getByRole('link', { name: 'ABH Shots' })).toBeVisible();
+    return menu;
+  }
+  await page.getByRole('button', { name: 'Admin' }).click();
+  const menu = page.locator('.abh-header-admin-menu');
+  await expect(menu).toBeVisible();
+  return menu;
+}
+
+async function signOut(page) {
+  if (await mobileNav(page)) {
+    await openDrawer(page);
+    const admin = page.locator('#iot-menu-left a[data-abh-admin="1"]');
+    if (await admin.count()) {
+      await admin.click();
+    }
+    await page.locator('#iot-menu-left a[data-abh-signout="1"]').click();
+    return;
+  }
+  await page.locator('.abh-header-account a', { hasText: 'Sign Out' }).click();
+}
+
+async function expectSignedIn(page) {
+  if (await mobileNav(page)) {
+    await openDrawer(page);
+    await expect(page.locator('#iot-menu-left a[data-abh-signout="1"]')).toBeVisible();
+    return;
+  }
+  await expect(page.locator('.abh-header-account')).toContainText('Sign Out');
+}
+
+async function expectSignedOut(page) {
+  if (await mobileNav(page)) {
+    await openDrawer(page);
+    await expect(page.locator('#iot-menu-left a[data-abh-signout="1"]')).toHaveCount(0);
+    return;
+  }
+  await expect(page.locator('.abh-header-account')).toContainText('Sign In');
+}
+
+function contextOptions(testInfo) {
+  const use = testInfo.project.use;
+  return {
+    ignoreHTTPSErrors: true,
+    viewport: use.viewport,
+    userAgent: use.userAgent,
+    isMobile: use.isMobile,
+    hasTouch: use.hasTouch,
+    deviceScaleFactor: use.deviceScaleFactor,
+  };
+}
+
+module.exports = {
+  tap,
+  mobileNav,
+  openDrawer,
+  openMyLibrary,
+  openAdminMenu,
+  signOut,
+  expectSignedIn,
+  expectSignedOut,
+  contextOptions,
+};

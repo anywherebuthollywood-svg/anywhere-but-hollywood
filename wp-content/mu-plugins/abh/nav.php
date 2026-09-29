@@ -35,6 +35,10 @@ function abh_nav_admin_links() {
 	);
 }
 
+function abh_nav_script_url( $url ) {
+	return html_entity_decode( (string) $url, ENT_QUOTES | ENT_HTML5, "UTF-8" );
+}
+
 function abh_nav_signout_link() {
 	return array(
 		"key"   => "signout",
@@ -352,16 +356,21 @@ add_action(
 		$signout = is_user_logged_in()
 			? wp_json_encode(
 				array(
-					"url"   => wp_logout_url( home_url( "/" ) ),
+					"url"   => abh_nav_script_url( wp_logout_url( home_url( "/" ) ) ),
 					"label" => "Sign Out",
 				)
 			)
 			: "null";
+		$admin_items = array();
+		foreach ( abh_nav_admin_menu_items() as $link ) {
+			$link["url"]   = abh_nav_script_url( $link["url"] );
+			$admin_items[] = $link;
+		}
 		$admin   = ( function_exists( "abh_user_can_use_wp_admin" ) && abh_user_can_use_wp_admin() )
 			? wp_json_encode(
 				array(
 					"label" => "Admin",
-					"items" => abh_nav_admin_menu_items(),
+					"items" => $admin_items,
 				)
 			)
 			: "null";

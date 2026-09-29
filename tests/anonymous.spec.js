@@ -1,4 +1,5 @@
 const { test, expect } = require('@playwright/test');
+const { openMyLibrary } = require('./support/nav');
 const { execFileSync } = require('node:child_process');
 
 async function openFirstWriteup(page) {
@@ -74,7 +75,7 @@ test.describe('movie writeup', () => {
 
 test('my library sends a logged-out visitor to sign in', async ({ page }) => {
   await page.goto('/');
-  await page.locator('.menu-item-abh-library-top a').first().click();
+  await openMyLibrary(page);
   await expect(page).toHaveURL(/\/login\/?/);
   expect(decodeURIComponent(page.url())).toContain('/library');
 });
