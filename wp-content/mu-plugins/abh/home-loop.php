@@ -317,8 +317,8 @@ function abh_blog_index_shortcode( $atts ) {
 	}
 	echo '</div>';
 	echo '<style>
-.abh-blog-index{display:flex;flex-direction:column;gap:1.25rem;margin:0 0 1.5rem}
-.abh-blog-card{display:grid;grid-template-columns:140px minmax(0,1fr);gap:1rem;align-items:start}
+.abh-blog-index{display:flex;flex-direction:column;gap:1.25rem;margin:0 0 1.5rem;width:100%}
+.abh-blog-card{display:grid;grid-template-columns:140px minmax(0,1fr);gap:1rem;align-items:start;width:100%}
 .abh-blog-thumb img{display:block;width:140px;height:100px;object-fit:cover;border-radius:8px}
 .abh-blog-body .entry-title{margin:0 0 .35rem;font-size:1.15rem;float:none!important;width:auto!important}
 .abh-blog-body .entry-meta{margin:0 0 .5rem;color:#b99266;font-size:.9rem;font-weight:700}

@@ -1,0 +1,178 @@
+const { test, expect } = require('@playwright/test');
+const { execFileSync } = require('node:child_process');
+
+async function openFirstWriteup(page) {
+  await page.goto('/');
+  await page.locator('#primary article.type-movie h2.entry-title').first().click();
+  await expect(page).toHaveURL(/\/movie\/[^/]+\/?$/);
+}
+
+function clearContactRateLimit() {
+  execFileSync(
+    'docker',
+    [
+      'exec',
+      'devkinsta_fpm',
+      'wp',
+      '--allow-root',
+      '--path=/www/kinsta/public/anywherebuthollywood',
+      'eval',
+      'global $wpdb; $wpdb->query("DELETE FROM {$wpdb->options} WHERE option_name LIKE \\"%abh_contact_%\\"");',
+    ],
+    { stdio: 'ignore' }
+  );
+}
+
+async function mailhogBodies() {
+  const response = await fetch('http://127.0.0.1:15400/api/v2/messages');
+  const data = await response.json();
+  return (data.items || []).map((item) => item.Content?.Body || '');
+}
+
+test('homepage lists movie writeups', async ({ page }) => {
+  await page.goto('/');
+  await expect(page).toHaveTitle(/Anywhere But Hollywood/);
+
+  const movies = page.locator('#primary article.type-movie');
+  await expect(movies.first()).toBeVisible();
+  expect(await movies.count()).toBeGreaterThan(0);
+  await expect(page.locator('#primary article.type-post')).toHaveCount(0);
+  await expect(movies.first().locator('h2.entry-title')).toBeVisible();
+  expect(await movies.first().locator('a[href*="/movie/"]').count()).toBeGreaterThan(0);
+});
+
+test.describe('movie writeup', () => {
+  test.beforeEach(async ({ page }) => {
+    await openFirstWriteup(page);
+  });
+
+  test('shows the film, poster, writeup, and comments', async ({ page }) => {
+    await expect(page.locator('h1.movie-page-title')).toBeVisible();
+    await expect(page.locator('.movie-year')).toHaveText(/\(\d{4}\)/);
+    await expect(page.locator('.poster-hero img')).toBeVisible();
+    await expect(page.locator('.movie-editorial, .movie-overview').first()).toBeVisible();
+    await expect(page.locator('.abh-comment-login')).toContainText('Sign in to join the discussion');
+  });
+
+  test('expands more credits', async ({ page }) => {
+    const details = page.locator('details.movie-credits-more');
+    await expect(details.locator('summary')).toHaveText('More Credits');
+    await details.locator('summary').click();
+    await expect(details).toHaveJSProperty('open', true);
+    await expect(details.locator('.movie-page-credits--more')).toBeVisible();
+  });
+
+  test('add to library asks a logged-out visitor to sign in', async ({ page }) => {
+    await page.getByRole('button', { name: 'Add to Library' }).click();
+    const prompt = page.locator('#abh-login-prompt');
+    await expect(prompt).toBeVisible();
+    await expect(prompt).toContainText('Add to your library');
+    await prompt.getByRole('link', { name: 'Sign in with email' }).click();
+    await expect(page).toHaveURL(/\/login\/?/);
+  });
+});
+
+test('my library sends a logged-out visitor to sign in', async ({ page }) => {
+  await page.goto('/');
+  await page.locator('.menu-item-abh-library-top a').first().click();
+  await expect(page).toHaveURL(/\/login\/?/);
+  expect(decodeURIComponent(page.url())).toContain('/library');
+});
+
+test('login page is served at /login and wp-login.php redirects there', async ({ page, request }) => {
+  const redirect = await request.get('/wp-login.php', { maxRedirects: 0 });
+  expect(redirect.status()).toBe(302);
+  expect(redirect.headers().location).toMatch(/\/login\/?$/);
+
+  await page.goto('/login/');
+  await expect(page.getByRole('heading', { name: 'Sign in' })).toBeVisible();
+  await expect(page.locator('#user_login')).toBeVisible();
+  await expect(page.locator('#user_pass')).toBeVisible();
+});
+
+test('register page shows the account form', async ({ page }) => {
+  await page.goto('/register/');
+  await expect(page).toHaveTitle(/Register/);
+  await expect(page.locator('.abh-register .abh-login-title')).toHaveText('Join free');
+  await expect(page.getByLabel('Username')).toBeVisible();
+  await expect(page.getByLabel('Email')).toBeVisible();
+  await expect(page.getByLabel('Password', { exact: true })).toBeVisible();
+  await expect(page.getByLabel('Confirm password')).toBeVisible();
+});
+
+test('contact form rejects empty input, drops the honeypot, and accepts a real message', async ({ page }) => {
+  test.setTimeout(60_000);
+  const token = `playwright-contact-${Date.now()}`;
+
+  clearContactRateLimit();
+  await page.goto('/contact/');
+  await page.getByRole('button', { name: 'Send message' }).click();
+  await expect(page.locator('.abh-contact-error')).toContainText('Please fill in your name, a valid email, and a message.');
+
+  clearContactRateLimit();
+  await page.goto('/contact/');
+  await page.locator('input[name="abh_website"]').evaluate((input) => {
+    input.value = 'https://spam.example';
+  });
+  await page.locator('#abh_name').fill('Playwright');
+  await page.locator('#abh_email').fill('playwright@example.com');
+  await page.locator('#abh_message').fill(`Honeypot ${token}`);
+  await page.getByRole('button', { name: 'Send message' }).click();
+  await expect(page.locator('.abh-contact-success')).toContainText('your message is on its way');
+  const afterHoneypot = await mailhogBodies();
+  expect(afterHoneypot.some((body) => body.includes(`Honeypot ${token}`))).toBe(false);
+
+  clearContactRateLimit();
+  await page.goto('/contact/');
+  await page.locator('#abh_name').fill('Playwright');
+  await page.locator('#abh_email').fill('playwright@example.com');
+  await page.locator('#abh_subject').fill('Local test');
+  await page.locator('#abh_message').fill(`Hello from ${token}`);
+  await page.getByRole('button', { name: 'Send message' }).click();
+  await expect(page.locator('.abh-contact-success')).toContainText('your message is on its way');
+
+  let found = false;
+  for (let attempt = 0; attempt < 10; attempt += 1) {
+    const bodies = await mailhogBodies();
+    if (bodies.some((body) => body.includes(`Hello from ${token}`))) {
+      found = true;
+      break;
+    }
+    await page.waitForTimeout(300);
+  }
+  expect(found).toBe(true);
+});
+
+test('legacy paths redirect', async ({ request }) => {
+  const cases = [
+    ['/about-us/', '/about/'],
+    ['/my-library/', '/library/'],
+    ['/library-2/', '/library/'],
+    ['/blog-2/', '/blog/'],
+  ];
+  for (const [from, to] of cases) {
+    const response = await request.get(from, { maxRedirects: 0 });
+    expect(response.status()).toBe(301);
+    expect(response.headers().location).toMatch(new RegExp(`${to}$`));
+  }
+});
+
+test('blog lists posts and one post opens', async ({ page }) => {
+  await page.goto('/blog/');
+  await expect(page.getByRole('heading', { level: 1, name: 'Blog' })).toBeVisible();
+  const cards = page.locator('#primary article.abh-blog-card');
+  await expect(cards.first()).toBeVisible();
+  expect(await page.locator('#primary article.type-movie').count()).toBe(0);
+
+  await cards.first().locator('h2 a').click();
+  await expect(page.locator('h1.entry-title')).toBeVisible();
+  await expect(page.locator('h1.entry-title')).not.toHaveText('Blog');
+  const body = await page.locator('#primary .entry-content').innerText();
+  expect(body.trim().length).toBeGreaterThan(40);
+});
+
+test('unknown urls return a not found page', async ({ page }) => {
+  const response = await page.goto('/this-page-does-not-exist-abh/');
+  expect(response.status()).toBe(404);
+  await expect(page.getByRole('heading', { level: 1 })).toContainText(/can.t be found/i);
+});
