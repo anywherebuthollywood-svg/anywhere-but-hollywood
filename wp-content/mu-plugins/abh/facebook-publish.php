@@ -70,6 +70,7 @@ function abh_fb_graph_post( $path, $fields ) {
 		}
 	}
 	if ( $has_media ) {
+		$args['timeout'] = 120;
 		$pairs = array();
 		foreach ( $fields as $key => $value ) {
 			if ( ! is_scalar( $value ) ) {
@@ -1012,6 +1013,7 @@ function abh_fb_upload_unpublished_photo( $attachment_id ) {
 		array(
 			'published' => 'false',
 			'temporary' => 'true',
+			'no_story'  => 'true',
 		)
 	);
 	if ( is_wp_error( $body ) ) {
@@ -1022,6 +1024,64 @@ function abh_fb_upload_unpublished_photo( $attachment_id ) {
 		return new WP_Error( 'abh_fb_photo', 'Facebook did not return a photo id.' );
 	}
 	return $id;
+}
+
+/**
+ * Skip a second Graph publish when this movie is already linked.
+ *
+ * @param int    $movie_id Movie post ID.
+ * @param string $existing Stored Graph post id.
+ * @return array
+ */
+function abh_fb_already_linked_result( $movie_id, $existing ) {
+	$comment = abh_fb_push_physical_comment( $movie_id );
+	$out     = array(
+		'id'            => (string) $existing,
+		'permalink_url' => (string) get_post_meta( $movie_id, 'abh_fb_post_url', true ),
+		'photo_count'   => 0,
+		'skipped'       => true,
+		'reason'        => 'already_linked',
+	);
+	if ( is_wp_error( $comment ) ) {
+		$out['comment_warning'] = $comment->get_error_message();
+	} elseif ( is_array( $comment ) && empty( $comment['skipped'] ) ) {
+		$out['comment_id'] = $comment['id'];
+		if ( ! empty( $comment['comment_url'] ) ) {
+			$out['comment_url'] = $comment['comment_url'];
+		}
+		if ( ! empty( $comment['link_warning'] ) ) {
+			$out['comment_warning'] = $comment['link_warning'];
+		}
+	}
+	return $out;
+}
+
+/**
+ * Exclusive lock so two requests cannot both POST /feed for the same movie.
+ *
+ * @param int $movie_id Movie post ID.
+ * @return bool
+ */
+function abh_fb_claim_push_lock( $movie_id ) {
+	$movie_id = (int) $movie_id;
+	$stamp    = (string) time();
+	if ( add_post_meta( $movie_id, 'abh_fb_push_lock', $stamp, true ) ) {
+		return true;
+	}
+	$have = (string) get_post_meta( $movie_id, 'abh_fb_push_lock', true );
+	$age  = ( $have !== '' && ctype_digit( $have ) ) ? ( time() - (int) $have ) : 0;
+	if ( $age > 15 * MINUTE_IN_SECONDS ) {
+		delete_post_meta( $movie_id, 'abh_fb_push_lock' );
+		return (bool) add_post_meta( $movie_id, 'abh_fb_push_lock', $stamp, true );
+	}
+	return false;
+}
+
+/**
+ * @param int $movie_id Movie post ID.
+ */
+function abh_fb_release_push_lock( $movie_id ) {
+	delete_post_meta( (int) $movie_id, 'abh_fb_push_lock' );
 }
 
 /**
@@ -1068,28 +1128,32 @@ function abh_fb_push_movie_writeup( $movie_id, $args = array() ) {
 
 	$existing = (string) get_post_meta( $movie_id, 'abh_fb_post_id', true );
 	if ( $existing !== '' && empty( $args['force'] ) ) {
-		$comment = abh_fb_push_physical_comment( $movie_id );
-		$out     = array(
-			'id'            => $existing,
-			'permalink_url' => (string) get_post_meta( $movie_id, 'abh_fb_post_url', true ),
-			'photo_count'   => 0,
-			'skipped'       => true,
-			'reason'        => 'already_linked',
-		);
-		if ( is_wp_error( $comment ) ) {
-			$out['comment_warning'] = $comment->get_error_message();
-		} elseif ( is_array( $comment ) && empty( $comment['skipped'] ) ) {
-			$out['comment_id'] = $comment['id'];
-			if ( ! empty( $comment['comment_url'] ) ) {
-				$out['comment_url'] = $comment['comment_url'];
-			}
-			if ( ! empty( $comment['link_warning'] ) ) {
-				$out['comment_warning'] = $comment['link_warning'];
-			}
-		}
-		return $out;
+		return abh_fb_already_linked_result( $movie_id, $existing );
 	}
 
+	if ( ! abh_fb_claim_push_lock( $movie_id ) ) {
+		$existing = (string) get_post_meta( $movie_id, 'abh_fb_post_id', true );
+		if ( $existing !== '' && empty( $args['force'] ) ) {
+			return abh_fb_already_linked_result( $movie_id, $existing );
+		}
+		return new WP_Error( 'abh_fb_busy', 'Facebook publish is already in progress for this writeup. Wait for it to finish before retrying.' );
+	}
+
+	try {
+		return abh_fb_send_movie_writeup( $movie_id, $page );
+	} finally {
+		abh_fb_release_push_lock( $movie_id );
+	}
+}
+
+/**
+ * Graph POST for a writeup. Caller holds the push lock.
+ *
+ * @param int    $movie_id Movie post ID.
+ * @param string $page     Page id.
+ * @return array|WP_Error
+ */
+function abh_fb_send_movie_writeup( $movie_id, $page ) {
 	$message = abh_fb_format_outbound_message( $movie_id );
 	if ( $message === '' ) {
 		return new WP_Error( 'abh_fb_empty', 'Nothing to post — add a writeup first.' );
@@ -1191,13 +1255,14 @@ function abh_fb_push_movie_writeup( $movie_id, $args = array() ) {
 		return $err;
 	}
 
+	// Save the Graph id before any extra requests so a retry cannot POST /feed again.
+	update_post_meta( $movie_id, 'abh_fb_post_id', $fb_id );
+
 	// Resolve permalink when possible.
 	$single = function_exists( 'abh_fb_fetch_single_post' ) ? abh_fb_fetch_single_post( $fb_id ) : null;
 	if ( is_array( $single ) && ! empty( $single['permalink_url'] ) ) {
 		$fb_url = esc_url_raw( (string) $single['permalink_url'] );
 	}
-
-	update_post_meta( $movie_id, 'abh_fb_post_id', $fb_id );
 	if ( $fb_url !== '' ) {
 		update_post_meta( $movie_id, 'abh_fb_post_url', $fb_url );
 	}

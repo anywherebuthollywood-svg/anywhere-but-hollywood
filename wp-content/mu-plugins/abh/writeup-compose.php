@@ -818,7 +818,11 @@ function abh_compose_writeup_handle_post() {
 		}
 		$fb = abh_fb_push_movie_writeup( $movie_id );
 		$out['fb'] = is_wp_error( $fb )
-			? array( 'ok' => false, 'error' => $fb->get_error_message() )
+			? array(
+				'ok'    => false,
+				'error' => $fb->get_error_message(),
+				'code'  => $fb->get_error_code(),
+			)
 			: array_merge( array( 'ok' => true ), $fb );
 		return $out;
 	}
@@ -1010,7 +1014,11 @@ function abh_compose_writeup_handle_post() {
 	if ( $want_fb && ! $held && function_exists( 'abh_fb_push_movie_writeup' ) ) {
 		$fb = abh_fb_push_movie_writeup( $movie_id );
 		$out['fb'] = is_wp_error( $fb )
-			? array( 'ok' => false, 'error' => $fb->get_error_message() )
+			? array(
+				'ok'    => false,
+				'error' => $fb->get_error_message(),
+				'code'  => $fb->get_error_code(),
+			)
 			: array_merge( array( 'ok' => true ), $fb );
 	}
 
@@ -1653,9 +1661,12 @@ function abh_compose_writeup_page() {
 			<?php if ( ! empty( $result['fb'] ) && is_array( $result['fb'] ) ) : ?>
 				<?php if ( empty( $result['fb']['ok'] ) ) : ?>
 					<div class="notice notice-error"><p>Facebook: <?php echo esc_html( (string) $result['fb']['error'] ); ?></p></div>
-					<?php if ( $posted_id && $can_fb && ( ! function_exists( 'abh_writeup_is_held' ) || ! abh_writeup_is_held( $posted_id ) ) ) : ?>
+					<?php
+					$fb_busy = is_array( $result['fb'] ) && (string) ( $result['fb']['code'] ?? '' ) === 'abh_fb_busy';
+					if ( $posted_id && $can_fb && ! $fb_busy && ( ! function_exists( 'abh_writeup_is_held' ) || ! abh_writeup_is_held( $posted_id ) ) ) :
+						?>
 						<div class="notice notice-info">
-							<form method="post" style="margin:8px 0 4px">
+							<form method="post" style="margin:8px 0 4px" onsubmit="if(this.getAttribute('data-abh-busy')==='1'){return false;}this.setAttribute('data-abh-busy','1');">
 								<?php wp_nonce_field( 'abh_compose_writeup', 'abh_compose_nonce' ); ?>
 								<input type="hidden" name="abh_movie_id" value="<?php echo esc_attr( (string) $posted_id ); ?>" />
 								<button type="submit" name="abh_compose_push_fb" value="1" class="button">Try Facebook again</button>
@@ -1708,7 +1719,7 @@ function abh_compose_writeup_page() {
 			<?php elseif ( $posted_id && $can_fb && $fb_linked === '' ) : ?>
 				<div class="notice notice-info">
 					<p>Ready to post to Facebook when you are.</p>
-					<form method="post" style="margin:8px 0 4px">
+					<form method="post" style="margin:8px 0 4px" onsubmit="if(this.getAttribute('data-abh-busy')==='1'){return false;}this.setAttribute('data-abh-busy','1');">
 						<?php wp_nonce_field( 'abh_compose_writeup', 'abh_compose_nonce' ); ?>
 						<input type="hidden" name="abh_movie_id" value="<?php echo esc_attr( (string) $posted_id ); ?>" />
 						<button type="submit" name="abh_compose_push_fb" value="1" class="button button-primary">Post to Facebook Page</button>
@@ -2167,6 +2178,10 @@ function abh_compose_writeup_page() {
 			var submitter = e.submitter || lastSubmit;
 			var submitName = submitter ? submitter.name : "";
 			if (submitName === "abh_compose_facts") return;
+			if (form.getAttribute("data-abh-busy") === "1") {
+				e.preventDefault();
+				return;
+			}
 			var publishing = submitName === "abh_compose_submit";
 			if (publishing) {
 				var fbBox = document.getElementById("abh_push_fb_when_live");
@@ -2206,6 +2221,9 @@ function abh_compose_writeup_page() {
 					if (mismatchOk.type === "checkbox") mismatchOk.checked = true;
 					else mismatchOk.value = "1";
 				}
+			}
+			if (!e.defaultPrevented) {
+				form.setAttribute("data-abh-busy", "1");
 			}
 		});
 		var searchUrl = <?php echo wp_json_encode( $rest_search ); ?>;
