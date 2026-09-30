@@ -182,6 +182,7 @@ function abh_claude_settings_page() {
 			update_option( 'abh_anthropic_physical_model', $physical_model, false );
 		}
 		update_option( 'abh_claude_physical_search', empty( $_POST['abh_claude_physical_search'] ) ? '0' : '1', false );
+		update_option( 'abh_physical_refresh', empty( $_POST['abh_physical_refresh'] ) ? '0' : '1', false );
 		if ( isset( $_POST['abh_anthropic_workspace_id'] ) ) {
 			$workspace = sanitize_text_field( wp_unslash( $_POST['abh_anthropic_workspace_id'] ) );
 			$workspace = preg_replace( '/\s+/', '', $workspace );
@@ -315,6 +316,29 @@ function abh_claude_settings_page() {
 		echo '<p style="color:#1e7e34">Key saved.</p>';
 	}
 	echo '<p class="description">From <a href="https://upcmdb.com/dashboard" target="_blank" rel="noopener">upcmdb.com</a>. Search Physical Media uses this first for DVD, Blu-ray, and 4K. The free plan is 500 lookups a month.</p>';
+	echo '</td></tr><tr><th>Physical listing refresh</th><td>';
+	echo '<label><input type="checkbox" name="abh_physical_refresh" value="1"' . checked( function_exists( 'abh_physical_refresh_enabled' ) && abh_physical_refresh_enabled(), true, false ) . ' /> Once a day, look up new disc editions from UPCMDB</label>';
+	echo '<p class="description">Live only. Twelve published movies a day, starting with those checked least recently, using the IMDb id so each pass is one lookup. New catalog rows are added; staff edits, member listings, and editions you removed stay put. If UPCMDB still finds nothing, you get an admin notice and email instead of a Claude search. Manual Search Physical Media can still use Claude when catalogs miss.</p>';
+	$last = get_option( 'abh_physical_refresh_last', array() );
+	if ( is_array( $last ) && ! empty( $last['at'] ) ) {
+		$when = function_exists( 'abh_disc_short_date' ) ? abh_disc_short_date( $last['at'] ) : date_i18n( 'n/j/Y', (int) $last['at'] );
+		$line = 'Last run ' . $when . ': ' . (int) $last['movies'] . ' movies, ' . (int) $last['added'] . ' editions added.';
+		if ( ! empty( $last['empty'] ) ) {
+			$line .= ' ' . ( (int) $last['empty'] === 1 ? '1 still empty.' : (int) $last['empty'] . ' still empty.' );
+		}
+		if ( ! empty( $last['error'] ) ) {
+			$line .= ' ' . (string) $last['error'];
+		}
+		echo '<p>' . esc_html( $line ) . '</p>';
+	}
+	$quota = function_exists( 'abh_physical_quota_alert_get' ) ? abh_physical_quota_alert_get() : array();
+	if ( $quota ) {
+		$qmsg = ! empty( $quota['message'] ) ? (string) $quota['message'] : 'Search quota was reached.';
+		echo '<p><strong>' . esc_html( $qmsg ) . '</strong> The daily lookup is paused until this resets.</p>';
+	}
+	if ( function_exists( 'abh_physical_empty_listing_markup' ) ) {
+		echo abh_physical_empty_listing_markup();
+	}
 	echo '</td></tr><tr><th><label for="abh_upcitemdb_api_key">UPCitemdb API key</label></th><td>';
 	$has_upcitem = function_exists( 'abh_upcitemdb_api_key' ) && abh_upcitemdb_api_key() !== '';
 	echo '<input class="regular-text" type="password" id="abh_upcitemdb_api_key" name="abh_upcitemdb_api_key" value="" autocomplete="new-password" placeholder="' . ( $has_upcitem ? 'Key saved — paste to replace' : 'Optional paid key' ) . '" />';
@@ -1461,6 +1485,9 @@ function abh_ajax_claude_physical() {
 	$prompt  = abh_claude_trim_text( $prompt, 1500 );
 	$editions = abh_claude_request_physical( $facts, abh_claude_style_examples( $exclude ), $prompt );
 	if ( is_wp_error( $editions ) ) {
+		if ( function_exists( 'abh_physical_quota_alert_raise' ) ) {
+			abh_physical_quota_alert_raise( $editions );
+		}
 		$status = in_array( $editions->get_error_code(), array( 'abh_claude_key', 'abh_claude_physical_off', 'abh_ebay_keys', 'abh_ebay_auth', 'abh_upcmdb_key', 'abh_upcmdb_auth', 'abh_upcmdb_quota', 'abh_upcitemdb_auth', 'abh_upcitemdb_quota' ), true ) ? 400 : 502;
 		wp_send_json_error( array( 'message' => $editions->get_error_message() ), $status );
 	}

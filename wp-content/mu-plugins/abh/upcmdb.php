@@ -308,7 +308,7 @@ function abh_upcmdb_records_have_hd( $rows, $facts ) {
 	return false;
 }
 
-function abh_upcmdb_search_editions( $facts, $prompt = "" ) {
+function abh_upcmdb_search_editions( $facts, $prompt = "", $imdb_only = false ) {
 	if ( ! abh_upcmdb_ready() ) {
 		return new WP_Error( "abh_upcmdb_key", "Add a UPCMDB API key under Settings → Writeup drafts." );
 	}
@@ -326,14 +326,14 @@ function abh_upcmdb_search_editions( $facts, $prompt = "" ) {
 		}
 	}
 	$searches = array();
-	if ( ! empty( $facts["title"] ) ) {
+	if ( ! $imdb_only && ! empty( $facts["title"] ) ) {
 		$searches[] = (string) $facts["title"];
 	}
-	if ( ! empty( $facts["original_title"] ) && ! in_array( (string) $facts["original_title"], $searches, true ) ) {
+	if ( ! $imdb_only && ! empty( $facts["original_title"] ) && ! in_array( (string) $facts["original_title"], $searches, true ) ) {
 		$searches[] = (string) $facts["original_title"];
 	}
 	$have_hd = abh_upcmdb_records_have_hd( $rows, $facts );
-	if ( ! $rows || ! $have_hd || count( $rows ) < 3 ) {
+	if ( ! $imdb_only && ( ! $rows || ! $have_hd || count( $rows ) < 3 ) ) {
 		$years = array();
 		if ( ! empty( $facts["year"] ) && preg_match( "/^\d{4}$/", (string) $facts["year"] ) ) {
 			$years[] = (string) $facts["year"];

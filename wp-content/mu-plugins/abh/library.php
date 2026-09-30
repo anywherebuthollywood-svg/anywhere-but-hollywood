@@ -396,10 +396,10 @@ function abh_library_viewings_table_markup( $items ) {
 	}
 	$html  = '<div class="abh-library-viewings-table-wrap">';
 	$html .= '<table class="abh-library-viewings-table">';
-	$html .= '<thead><tr><th scope="col" class="abh-viewing-date">Watched</th><th scope="col">Title</th><th scope="col" class="abh-viewing-format">Format</th><th scope="col">Notes</th></tr></thead><tbody>';
+	$html .= '<thead><tr><th scope="col" class="abh-viewing-date">Watched</th><th scope="col">Title</th><th scope="col" class="abh-viewing-rating">Rating</th><th scope="col" class="abh-viewing-format">Format</th><th scope="col">Notes</th></tr></thead><tbody>';
 	foreach ( $items as $row ) {
 		if ( ! empty( $row['divider_before'] ) ) {
-			$html .= '<tr class="abh-viewings-divider"><td colspan="4"><span>No Watch Date</span></td></tr>';
+			$html .= '<tr class="abh-viewings-divider"><td colspan="5"><span>No Watch Date</span></td></tr>';
 		}
 		$viewed = function_exists( 'abh_library_format_watched_at' ) ? abh_library_format_watched_at( $row['watched_at'], true ) : '';
 		$title  = trim( (string) $row['title'] );
@@ -420,6 +420,11 @@ function abh_library_viewings_table_markup( $items ) {
 			$html .= esc_html( $label );
 		}
 		$html .= '</td>';
+		$rating = isset( $row['rating'] ) ? (int) $row['rating'] : 0;
+		$stars  = function_exists( 'abh_profile_stars_markup' ) ? abh_profile_stars_markup( $rating, true ) : '';
+		$html  .= '<td class="abh-viewing-rating" data-label="Rating">';
+		$html  .= $stars !== '' ? $stars : ( $rating >= 1 ? esc_html( (string) $rating ) . ' / 5' : '—' );
+		$html  .= '</td>';
 		$html .= '<td class="abh-viewing-format" data-label="Format">' . esc_html( $format !== '' ? $format : '—' ) . '</td>';
 		$html .= '<td class="abh-viewing-notes" data-label="Notes">' . esc_html( $notes !== '' ? $notes : '—' ) . '</td>';
 		$html .= '</tr>';
@@ -575,8 +580,8 @@ function abh_library_entry_markup( $row ) {
 	} else {
 		$html .= '<p class="journal-status" role="status">Unwatched</p>';
 	}
-	if ( $rating && function_exists( 'abh_profile_stars_markup' ) ) {
-		$html .= '<div class="movie-rating">' . abh_profile_stars_markup( $rating ) . '</div>';
+	if ( function_exists( 'abh_profile_stars_markup' ) ) {
+		$html .= '<div class="movie-rating">' . abh_profile_stars_markup( $rating, true ) . '</div>';
 	} elseif ( $rating ) {
 		$html .= '<div class="movie-rating">' . esc_html( (string) $rating ) . ' / 5</div>';
 	}
@@ -721,12 +726,15 @@ add_action(
 		$css .= '.abh-library-viewings-table tr.abh-viewings-divider td{padding:1.1rem .5rem .45rem;border-bottom:0;color:#7a8b95;font-size:.72rem;font-weight:700;letter-spacing:.06em;text-transform:uppercase;vertical-align:bottom;}';
 		$css .= '.abh-library-viewings-table tr.abh-viewings-divider span{display:inline-block;padding:.15rem 0;border-bottom:1px solid #d7e0e6;}';
 		$css .= '.abh-library-viewings-table .abh-viewing-date{width:6.4rem;max-width:6.4rem;white-space:nowrap;overflow:hidden;text-overflow:clip;color:#2a4657;font-variant-numeric:tabular-nums;font-size:.9rem;line-height:1.3;box-sizing:border-box;padding-left:.65rem;padding-right:.5rem;}';
+		$css .= '.abh-library-viewings-table .abh-viewing-rating{width:6.4rem;max-width:6.4rem;white-space:nowrap;}';
+		$css .= '.abh-library-viewings-table .abh-viewing-rating .abh-profile-stars{margin:0;}';
+		$css .= '.abh-library-viewings-table .abh-viewing-rating .abh-avg-stars svg{width:14px;height:14px;flex-basis:14px;}';
 		$css .= '.abh-library-viewings-table .abh-viewing-format{width:5.75rem;max-width:5.75rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:.9rem;line-height:1.3;box-sizing:border-box;}';
 		$css .= '.abh-library-viewings-table .abh-viewing-title{width:34%;font-size:.9rem;line-height:1.3;}';
 		$css .= '.abh-viewing-notes{color:#5c6f7c;font-size:.9rem;line-height:1.3;}';
 		$css .= '.abh-viewing-title a{color:#2a4657;text-decoration:none;font-weight:600;}';
 		$css .= '.abh-viewing-title a:hover,.abh-viewing-title a:focus{color:#d48b1f;}';
-		$css .= '@media (max-width:640px){.abh-library-viewings-table thead{display:none;}.abh-library-viewings-table,.abh-library-viewings-table tbody,.abh-library-viewings-table tr,.abh-library-viewings-table td{display:block;width:100%;max-width:none;}.abh-library-viewings-table tr{margin:0 0 .85rem;padding:.75rem .85rem;border:1px solid #e2e8ec;border-radius:12px;background:#fff;}.abh-library-viewings-table tr.abh-viewings-divider{margin:0 0 .5rem;padding:.35rem 0;border:0;background:transparent;border-radius:0;}.abh-library-viewings-table tr.abh-viewings-divider td{padding:.2rem 0;}.abh-library-viewings-table tr.abh-viewings-divider td::before{display:none;}.abh-library-viewings-table td{padding:.2rem 0;border:0;vertical-align:top;}.abh-library-viewings-table td::before{content:attr(data-label);display:block;font-size:.68rem;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:#7a8b95;margin:0 0 .1rem;}.abh-library-viewings-table .abh-viewing-date,.abh-library-viewings-table .abh-viewing-format,.abh-library-viewings-table .abh-viewing-title{width:auto;max-width:none;white-space:normal;overflow:visible;padding-left:0;padding-right:0;}}';
+		$css .= '@media (max-width:640px){.abh-library-viewings-table thead{display:none;}.abh-library-viewings-table,.abh-library-viewings-table tbody,.abh-library-viewings-table tr,.abh-library-viewings-table td{display:block;width:100%;max-width:none;}.abh-library-viewings-table tr{margin:0 0 .85rem;padding:.75rem .85rem;border:1px solid #e2e8ec;border-radius:12px;background:#fff;}.abh-library-viewings-table tr.abh-viewings-divider{margin:0 0 .5rem;padding:.35rem 0;border:0;background:transparent;border-radius:0;}.abh-library-viewings-table tr.abh-viewings-divider td{padding:.2rem 0;}.abh-library-viewings-table tr.abh-viewings-divider td::before{display:none;}.abh-library-viewings-table td{padding:.2rem 0;border:0;vertical-align:top;}.abh-library-viewings-table td::before{content:attr(data-label);display:block;font-size:.68rem;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:#7a8b95;margin:0 0 .1rem;}.abh-library-viewings-table .abh-viewing-date,.abh-library-viewings-table .abh-viewing-format,.abh-library-viewings-table .abh-viewing-rating,.abh-library-viewings-table .abh-viewing-title{width:auto;max-width:none;white-space:normal;overflow:visible;padding-left:0;padding-right:0;}}';
 		$css .= '#sort-dropdown{display:block;box-sizing:border-box!important;width:auto!important;min-width:0;max-width:100%;height:40px;margin:0;padding:0 2.75rem 0 1rem!important;border:1px solid #1f3442!important;border-radius:999px;background:#2A4657!important;background-image:none!important;color:#fff!important;font-size:14px;font-weight:600;line-height:38px;cursor:pointer;appearance:none!important;-webkit-appearance:none!important;-moz-appearance:none!important;}';
 		$css .= '#sort-dropdown::-ms-expand{display:none;}';
 		$css .= '.library-sort{position:relative;display:inline-flex;flex:0 0 auto;align-items:center;max-width:100%;}';
@@ -734,7 +742,7 @@ add_action(
 		$css .= '.library-sort:focus-within{border-radius:999px;box-shadow:0 0 0 3px rgba(42,70,87,.12);}';
 		$css .= '#sort-dropdown:hover,#sort-dropdown:focus{border-color:#2A4657;outline:none;}';
 		$css .= '#sort-dropdown option{background-color:#2A4657;color:#fff;}';
-		wp_register_style( 'abh-library', false, array(), '3.1' );
+		wp_register_style( 'abh-library', false, array(), '3.2' );
 		wp_enqueue_style( 'abh-library' );
 		wp_add_inline_style( 'abh-library', $css );
 	}

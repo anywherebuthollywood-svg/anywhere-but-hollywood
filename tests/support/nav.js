@@ -14,14 +14,35 @@ function mobileNav(page) {
   return width <= 1023;
 }
 
+async function drawerIsOpen(page) {
+  const drawer = page.locator('#iot-menu-left');
+  if (!(await drawer.count())) {
+    return false;
+  }
+  const left = await drawer.evaluate((el) => getComputedStyle(el).left);
+  return left === '0px';
+}
+
 async function openDrawer(page) {
   const drawer = page.locator('#iot-menu-left');
-  const left = await drawer.evaluate((el) => getComputedStyle(el).left);
-  if (left === '0px') {
-    return;
+  const hamburger = page.locator('.iot-menu-left-open');
+  for (let attempt = 0; attempt < 5; attempt += 1) {
+    await page.waitForLoadState('domcontentloaded');
+    await hamburger.waitFor({ state: 'visible' });
+    await drawer.waitFor({ state: 'attached' });
+    if (await drawerIsOpen(page)) {
+      return;
+    }
+    await hamburger.click();
+    try {
+      await expect(drawer).toHaveCSS('left', '0px', { timeout: 4000 });
+      return;
+    } catch (err) {
+      if (attempt === 4) {
+        throw err;
+      }
+    }
   }
-  await page.locator('.iot-menu-left-open').click();
-  await expect(drawer).toHaveCSS('left', '0px');
 }
 
 async function openFirstWriteup(page) {

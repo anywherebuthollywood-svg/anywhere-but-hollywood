@@ -153,6 +153,7 @@ test.describe('member', () => {
     await page.getByRole('link', { name: 'View Library Entry' }).click();
     await expect(page).toHaveURL(/\/library\/entry\/\d+\/?$/);
     await expect(page.locator('#primary')).toContainText(title);
+    await expect(page.locator('.movie-rating [role="img"]')).toHaveAttribute('aria-label', 'Not rated');
 
     await page.getByRole('button', { name: 'Remove from Library' }).click();
     await page.locator('#abh-remove-confirm .abh-confirm-ok').click();
@@ -189,6 +190,8 @@ test.describe('member', () => {
     await expect(page).toHaveURL(/view=viewings/);
     await expect(page.locator('.abh-library-viewings-table')).toContainText(watched);
     await expect(page.locator('td.abh-viewing-date')).not.toHaveText('—');
+    const watchedRow = page.locator('.abh-library-viewings-table tbody tr', { hasText: watched });
+    await expect(watchedRow.locator('.abh-viewing-rating [role="img"]')).toHaveAttribute('aria-label', 'Not rated');
   });
 
   test('a public profile shows the library, and a private one stays hidden', async ({ browser }, testInfo) => {
@@ -319,6 +322,7 @@ test.describe('member', () => {
     const log = page.locator('.abh-library-viewings-table');
     await expect(log.locator('td.abh-viewing-format', { hasText: 'Streaming' })).toHaveCount(1);
     await expect(log.locator('td.abh-viewing-format', { hasText: 'DVD' })).toHaveCount(1);
+    await expect(log.locator('td.abh-viewing-rating [role="img"]').first()).toHaveAttribute('aria-label', /Rated 4\.0 out of 5/);
   });
 
   test('three members set the public average', async ({ page, browser }, testInfo) => {

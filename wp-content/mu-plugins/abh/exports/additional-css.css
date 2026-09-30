@@ -4261,6 +4261,22 @@ body.single-movie .abh-library-actions button.abh-remove-library:focus {
   padding-right: 0.5rem;
 }
 
+.abh-library-viewings-table .abh-viewing-rating {
+  width: 6.4rem;
+  max-width: 6.4rem;
+  white-space: nowrap;
+}
+
+.abh-library-viewings-table .abh-viewing-rating .abh-profile-stars {
+  margin: 0;
+}
+
+.abh-library-viewings-table .abh-viewing-rating .abh-avg-stars svg {
+  width: 14px;
+  height: 14px;
+  flex-basis: 14px;
+}
+
 .abh-library-viewings-table .abh-viewing-format {
   width: 5.75rem;
   max-width: 5.75rem;
@@ -4350,6 +4366,7 @@ body.single-movie .abh-library-actions button.abh-remove-library:focus {
 
   .abh-library-viewings-table .abh-viewing-date,
   .abh-library-viewings-table .abh-viewing-format,
+  .abh-library-viewings-table .abh-viewing-rating,
   .abh-library-viewings-table .abh-viewing-title {
     width: auto;
     max-width: none;

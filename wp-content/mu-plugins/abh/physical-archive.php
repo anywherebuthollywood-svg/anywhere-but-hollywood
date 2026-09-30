@@ -288,3 +288,540 @@ function abh_physical_refill_upcmdb( $movie_id ) {
 	update_post_meta( $movie_id, "abh_physical_search_rev", "upcmdb-20260925" );
 	return $editions;
 }
+
+function abh_physical_refresh_enabled() {
+	return (string) get_option( "abh_physical_refresh", "1" ) !== "0";
+}
+
+function abh_physical_refresh_due_ids( $limit = 12 ) {
+	global $wpdb;
+	$limit = max( 1, min( 30, (int) $limit ) );
+	$sql   = $wpdb->prepare(
+		"SELECT p.ID FROM {$wpdb->posts} p
+		INNER JOIN {$wpdb->postmeta} imdb ON imdb.post_id = p.ID AND imdb.meta_key = %s AND imdb.meta_value <> ''
+		LEFT JOIN {$wpdb->postmeta} seen ON seen.post_id = p.ID AND seen.meta_key = %s
+		WHERE p.post_type = %s AND p.post_status = %s
+		GROUP BY p.ID
+		ORDER BY MIN(CAST(COALESCE(seen.meta_value,'0') AS UNSIGNED)) ASC, p.ID ASC
+		LIMIT %d",
+		"cf_imdb_id",
+		"abh_physical_refreshed_at",
+		"movie",
+		"publish",
+		$limit
+	);
+	return array_values( array_filter( array_map( "intval", (array) $wpdb->get_col( $sql ) ) ) );
+}
+
+function abh_physical_refresh_movie( $movie_id ) {
+	$movie_id = (int) $movie_id;
+	if ( $movie_id < 1 || ! function_exists( "abh_upcmdb_search_editions" ) ) {
+		return new WP_Error( "abh_upcmdb_key", "UPCMDB is not available." );
+	}
+	$facts = function_exists( "abh_claude_facts_from_movie" ) ? abh_claude_facts_from_movie( $movie_id ) : array();
+	if ( ! is_array( $facts ) || empty( $facts["title"] ) ) {
+		return new WP_Error( "abh_claude_film", "Could not load the film." );
+	}
+	$prompt   = (string) get_post_meta( $movie_id, "abh_claude_physical_prompt", true );
+	$editions = abh_upcmdb_search_editions( $facts, $prompt, true );
+	if ( is_wp_error( $editions ) ) {
+		return $editions;
+	}
+	$added = 0;
+	$saved = false;
+	foreach ( $editions as $row ) {
+		if ( ! is_array( $row ) ) {
+			continue;
+		}
+		$prior = function_exists( "abh_edition_search_prior" ) ? abh_edition_search_prior( $movie_id, $row ) : "new";
+		if ( in_array( $prior, array( "edited", "removed", "current" ), true ) ) {
+			continue;
+		}
+		if ( abh_physical_refresh_skips_owned( $movie_id, $row ) ) {
+			continue;
+		}
+		$id = function_exists( "abh_add_edition" )
+			? abh_add_edition(
+				$movie_id,
+				$row,
+				array(
+					"source" => "catalog",
+					"author" => 0,
+				)
+			)
+			: 0;
+		if ( ! $id ) {
+			continue;
+		}
+		$saved = true;
+		if ( $prior === "new" ) {
+			$added++;
+		}
+	}
+	if ( $saved && function_exists( "abh_collapse_edition_duplicates" ) ) {
+		abh_collapse_edition_duplicates( $movie_id );
+	}
+	update_post_meta( $movie_id, "abh_physical_refreshed_at", (string) time() );
+	if ( (string) get_post_meta( $movie_id, "abh_physical_search_rev", true ) === "" ) {
+		update_post_meta( $movie_id, "abh_physical_search_rev", "upcmdb-20260925" );
+	}
+	return array(
+		"movie_id" => $movie_id,
+		"found"    => count( $editions ),
+		"added"    => $added,
+		"empty"    => function_exists( "abh_physical_movie_listing_empty" ) && abh_physical_movie_listing_empty( $movie_id ),
+	);
+}
+
+function abh_physical_movie_listing_empty( $movie_id ) {
+	$movie_id = (int) $movie_id;
+	if ( $movie_id < 1 || ! function_exists( "abh_edition_list" ) ) {
+		return false;
+	}
+	return ! abh_edition_list( $movie_id );
+}
+
+function abh_physical_refresh_skips_owned( $movie_id, $row ) {
+	$movie_id = (int) $movie_id;
+	if ( $movie_id < 1 || ! is_array( $row ) || ! function_exists( "abh_edition_list" ) || ! function_exists( "abh_edition_likely_duplicate" ) ) {
+		return false;
+	}
+	foreach ( abh_edition_list( $movie_id ) as $post ) {
+		$have = function_exists( "abh_edition_fields_from_post" ) ? abh_edition_fields_from_post( $post->ID ) : array();
+		if ( ! abh_edition_likely_duplicate( $have, $row ) ) {
+			continue;
+		}
+		$src = (string) get_post_meta( $post->ID, "abh_disc_source", true );
+		if ( $src === "member" || ( function_exists( "abh_edition_is_staff_edited" ) && abh_edition_is_staff_edited( $post->ID ) ) ) {
+			return true;
+		}
+	}
+	return false;
+}
+
+function abh_physical_empty_queue_get() {
+	$ids = get_option( "abh_physical_empty_queue", array() );
+	if ( ! is_array( $ids ) ) {
+		return array();
+	}
+	return array_values( array_unique( array_filter( array_map( "intval", $ids ) ) ) );
+}
+
+function abh_physical_empty_queue_save( $ids ) {
+	$ids = array_values( array_unique( array_filter( array_map( "intval", (array) $ids ) ) ) );
+	$ids = array_slice( $ids, 0, 40 );
+	if ( $ids ) {
+		update_option( "abh_physical_empty_queue", $ids, false );
+		return;
+	}
+	delete_option( "abh_physical_empty_queue" );
+}
+
+function abh_physical_empty_queue_prune() {
+	$keep = array();
+	foreach ( abh_physical_empty_queue_get() as $id ) {
+		$post = get_post( $id );
+		if ( ! $post || $post->post_type !== "movie" || $post->post_status !== "publish" ) {
+			continue;
+		}
+		if ( abh_physical_movie_listing_empty( $id ) ) {
+			$keep[] = $id;
+		}
+	}
+	abh_physical_empty_queue_save( $keep );
+	return $keep;
+}
+
+function abh_physical_empty_queue_add( $movie_id ) {
+	$movie_id = (int) $movie_id;
+	if ( $movie_id < 1 || ! abh_physical_movie_listing_empty( $movie_id ) ) {
+		return false;
+	}
+	$ids = abh_physical_empty_queue_get();
+	if ( in_array( $movie_id, $ids, true ) ) {
+		return false;
+	}
+	array_unshift( $ids, $movie_id );
+	abh_physical_empty_queue_save( $ids );
+	return true;
+}
+
+function abh_physical_empty_queue_remove( $movie_id ) {
+	$movie_id = (int) $movie_id;
+	$ids      = array_values( array_diff( abh_physical_empty_queue_get(), array( $movie_id ) ) );
+	abh_physical_empty_queue_save( $ids );
+}
+
+function abh_physical_empty_movie_ids() {
+	global $wpdb;
+	$sql = $wpdb->prepare(
+		"SELECT p.ID FROM {$wpdb->posts} p
+		LEFT JOIN {$wpdb->posts} d ON d.post_parent = p.ID AND d.post_type = %s AND d.post_status = %s
+		LEFT JOIN {$wpdb->postmeta} seen ON seen.post_id = p.ID AND seen.meta_key = %s
+		WHERE p.post_type = %s AND p.post_status = %s
+		GROUP BY p.ID, p.post_date
+		HAVING COUNT(d.ID) = 0
+		ORDER BY MIN(CAST(COALESCE(NULLIF(seen.meta_value,''),'0') AS UNSIGNED)) ASC, p.post_date ASC, p.ID ASC",
+		"abh_disc",
+		"publish",
+		"abh_physical_refreshed_at",
+		"movie",
+		"publish"
+	);
+	return array_values( array_filter( array_map( "intval", (array) $wpdb->get_col( $sql ) ) ) );
+}
+
+function abh_physical_empty_listing( $open_limit = 12 ) {
+	$open_limit = max( 1, min( 30, (int) $open_limit ) );
+	$ids        = abh_physical_empty_movie_ids();
+	$open       = array();
+	$more       = array();
+	foreach ( $ids as $id ) {
+		$seen = (int) get_post_meta( $id, "abh_physical_refreshed_at", true );
+		if ( $seen < 1 && count( $open ) < $open_limit ) {
+			$open[] = $id;
+			continue;
+		}
+		$more[] = $id;
+	}
+	return array(
+		"open"  => $open,
+		"more"  => $more,
+		"total" => count( $ids ),
+	);
+}
+
+function abh_physical_empty_listing_item( $movie_id ) {
+	$movie_id = (int) $movie_id;
+	$edit     = get_edit_post_link( $movie_id, "raw" );
+	$label    = abh_physical_empty_movie_label( $movie_id );
+	$html     = "<li>";
+	if ( is_string( $edit ) && $edit !== "" ) {
+		$html .= '<a href="' . esc_url( $edit ) . '">' . esc_html( $label ) . "</a>";
+	} else {
+		$html .= esc_html( $label );
+	}
+	return $html . "</li>";
+}
+
+function abh_physical_empty_listing_markup() {
+	$list = abh_physical_empty_listing();
+	$html = '<div class="abh-physical-empty-list">';
+	if ( (int) $list["total"] < 1 ) {
+		return $html . "<p>Every published movie has at least one disc edition.</p></div>";
+	}
+	$n     = (int) $list["total"];
+	$html .= "<p>" . esc_html( $n === 1 ? "1 film without discs." : $n . " films without discs." ) . "</p>";
+	if ( $list["open"] ) {
+		$html .= '<p class="description">Oldest not yet scanned — the daily lookup starts here.</p>';
+		$html .= '<ul class="abh-physical-empty-open">';
+		foreach ( $list["open"] as $id ) {
+			$html .= abh_physical_empty_listing_item( $id );
+		}
+		$html .= "</ul>";
+	}
+	if ( $list["more"] ) {
+		$rest  = count( $list["more"] );
+		$html .= '<details class="abh-physical-empty-more"><summary>';
+		$html .= esc_html( $rest === 1 ? "1 more without discs" : $rest . " more without discs" );
+		$html .= "</summary><ul>";
+		foreach ( $list["more"] as $id ) {
+			$html .= abh_physical_empty_listing_item( $id );
+		}
+		$html .= "</ul></details>";
+	}
+	return $html . "</div>";
+}
+
+function abh_physical_empty_movie_label( $movie_id ) {
+	if ( function_exists( "abh_claude_movie_label_parts" ) ) {
+		$parts = abh_claude_movie_label_parts( $movie_id );
+		$title = isset( $parts["title"] ) ? (string) $parts["title"] : "";
+		$year  = isset( $parts["year"] ) ? (string) $parts["year"] : "";
+		if ( $title !== "" ) {
+			return $year !== "" ? $title . " (" . $year . ")" : $title;
+		}
+	}
+	$title = get_the_title( $movie_id );
+	return is_string( $title ) && $title !== "" ? $title : "Movie #" . (int) $movie_id;
+}
+
+function abh_physical_empty_alert_mail( $movie_ids ) {
+	$movie_ids = array_values( array_filter( array_map( "intval", (array) $movie_ids ) ) );
+	if ( ! $movie_ids ) {
+		return false;
+	}
+	$to = get_option( "admin_email" );
+	if ( ! is_string( $to ) || $to === "" || ! is_email( $to ) ) {
+		return false;
+	}
+	$site = wp_specialchars_decode( get_bloginfo( "name" ), ENT_QUOTES );
+	$n    = count( $movie_ids );
+	$subj = sprintf( "[%s] No disc editions for %s", $site, $n === 1 ? "1 film" : $n . " films" );
+	$body = "UPCMDB did not find DVD, Blu-ray, or other disc editions for:\n\n";
+	foreach ( $movie_ids as $id ) {
+		$edit = get_edit_post_link( $id, "raw" );
+		$body .= "- " . abh_physical_empty_movie_label( $id ) . "\n";
+		if ( is_string( $edit ) && $edit !== "" ) {
+			$body .= "  " . $edit . "\n";
+		}
+	}
+	$body .= "\nClaude is not used on the daily lookup. Add editions by hand or use Search Physical Media.\n";
+	return wp_mail(
+		$to,
+		$subj,
+		$body,
+		array( "Content-Type: text/plain; charset=UTF-8" )
+	);
+}
+
+function abh_physical_quota_alert_get() {
+	$alert = get_option( "abh_physical_quota_alert", array() );
+	if ( ! is_array( $alert ) || empty( $alert["at"] ) ) {
+		return array();
+	}
+	return $alert;
+}
+
+function abh_physical_quota_alert_clear() {
+	delete_option( "abh_physical_quota_alert" );
+}
+
+function abh_physical_quota_source_label( $code ) {
+	if ( $code === "abh_upcitemdb_quota" ) {
+		return "UPCitemdb";
+	}
+	return "UPCMDB";
+}
+
+function abh_physical_quota_alert_mail( $alert ) {
+	$to = get_option( "admin_email" );
+	if ( ! is_string( $to ) || $to === "" || ! is_email( $to ) ) {
+		return false;
+	}
+	$site   = wp_specialchars_decode( get_bloginfo( "name" ), ENT_QUOTES );
+	$source = isset( $alert["source"] ) ? (string) $alert["source"] : "UPCMDB";
+	$msg    = isset( $alert["message"] ) ? (string) $alert["message"] : ( $source . " search quota was reached." );
+	$subj   = sprintf( "[%s] %s search quota reached", $site, $source );
+	$body   = $msg . "\n\nThe daily physical media lookup stopped so it would not keep spending failed requests. It will try again on the next run after the quota resets.\n";
+	$settings = admin_url( "options-general.php?page=abh-claude" );
+	if ( $settings ) {
+		$body .= "\n" . $settings . "\n";
+	}
+	return wp_mail(
+		$to,
+		$subj,
+		$body,
+		array( "Content-Type: text/plain; charset=UTF-8" )
+	);
+}
+
+function abh_physical_quota_alert_raise( $error ) {
+	$code = "";
+	$msg  = "";
+	if ( is_wp_error( $error ) ) {
+		$code = $error->get_error_code();
+		$msg  = $error->get_error_message();
+	} elseif ( is_array( $error ) ) {
+		$code = isset( $error["code"] ) ? (string) $error["code"] : "";
+		$msg  = isset( $error["message"] ) ? (string) $error["message"] : "";
+	}
+	if ( ! in_array( $code, array( "abh_upcmdb_quota", "abh_upcitemdb_quota" ), true ) ) {
+		return array();
+	}
+	$have = abh_physical_quota_alert_get();
+	if ( $have && isset( $have["code"] ) && $have["code"] === $code ) {
+		return $have;
+	}
+	$alert = array(
+		"at"      => time(),
+		"code"    => $code,
+		"source"  => abh_physical_quota_source_label( $code ),
+		"message" => $msg !== "" ? $msg : "Search quota was reached.",
+		"mailed"  => false,
+	);
+	$alert["mailed"] = (bool) abh_physical_quota_alert_mail( $alert );
+	update_option( "abh_physical_quota_alert", $alert, false );
+	return $alert;
+}
+
+function abh_physical_refresh_batch( $limit = 12 ) {
+	if ( ! function_exists( "abh_upcmdb_ready" ) || ! abh_upcmdb_ready() ) {
+		return array(
+			"movies" => 0,
+			"added"  => 0,
+			"empty"  => 0,
+			"error"  => "UPCMDB is not configured.",
+		);
+	}
+	abh_physical_empty_queue_prune();
+	$ids    = abh_physical_refresh_due_ids( $limit );
+	$movies = 0;
+	$added  = 0;
+	$error  = "";
+	$fresh  = array();
+	foreach ( $ids as $id ) {
+		$result = abh_physical_refresh_movie( $id );
+		if ( is_wp_error( $result ) ) {
+			$error = $result->get_error_message();
+			if ( in_array( $result->get_error_code(), array( "abh_upcmdb_quota", "abh_upcitemdb_quota" ), true ) ) {
+				abh_physical_quota_alert_raise( $result );
+				break;
+			}
+			if ( $result->get_error_code() === "abh_upcmdb_auth" ) {
+				break;
+			}
+			continue;
+		}
+		$movies++;
+		$added += isset( $result["added"] ) ? (int) $result["added"] : 0;
+		if ( ! empty( $result["empty"] ) && abh_physical_empty_queue_add( $id ) ) {
+			$fresh[] = $id;
+		} elseif ( empty( $result["empty"] ) ) {
+			abh_physical_empty_queue_remove( $id );
+		}
+	}
+	if ( $fresh ) {
+		abh_physical_empty_alert_mail( $fresh );
+	}
+	$log = array(
+		"at"      => time(),
+		"movies"  => $movies,
+		"added"   => $added,
+		"empty"   => count( $fresh ),
+		"error"   => $error,
+		"pending" => count( $ids ),
+	);
+	update_option( "abh_physical_refresh_last", $log, false );
+	return $log;
+}
+
+function abh_physical_refresh_cron() {
+	if ( ! abh_physical_refresh_enabled() ) {
+		return;
+	}
+	if ( function_exists( "abh_environment_name" ) && abh_environment_name() !== "live" ) {
+		return;
+	}
+	abh_physical_refresh_batch( 12 );
+}
+
+add_action( "abh_physical_refresh_cron", "abh_physical_refresh_cron" );
+
+add_action(
+	"init",
+	function () {
+		if ( ! abh_physical_refresh_enabled() ) {
+			wp_clear_scheduled_hook( "abh_physical_refresh_cron" );
+			return;
+		}
+		if ( ! wp_next_scheduled( "abh_physical_refresh_cron" ) ) {
+			wp_schedule_event( time() + 6 * HOUR_IN_SECONDS, "daily", "abh_physical_refresh_cron" );
+		}
+	}
+);
+
+add_action(
+	"admin_notices",
+	function () {
+		if ( ! current_user_can( "manage_options" ) ) {
+			return;
+		}
+		$ids = abh_physical_empty_queue_prune();
+		if ( ! $ids ) {
+			return;
+		}
+		$show = array_slice( $ids, 0, 8 );
+		$more = count( $ids ) - count( $show );
+		echo '<div class="notice notice-warning"><p>UPCMDB found no disc editions for ';
+		echo esc_html( count( $ids ) === 1 ? "this film" : count( $ids ) . " films" );
+		echo ". Daily lookup does not ask Claude — add them by hand or use Search Physical Media.</p><ul>";
+		foreach ( $show as $id ) {
+			$edit = get_edit_post_link( $id, "raw" );
+			$drop = wp_nonce_url(
+				admin_url( "admin-post.php?action=abh_physical_empty_dismiss&movie_id=" . (int) $id ),
+				"abh_physical_empty_dismiss"
+			);
+			echo "<li>";
+			if ( is_string( $edit ) && $edit !== "" ) {
+				echo '<a href="' . esc_url( $edit ) . '">' . esc_html( abh_physical_empty_movie_label( $id ) ) . "</a>";
+			} else {
+				echo esc_html( abh_physical_empty_movie_label( $id ) );
+			}
+			echo ' — <a href="' . esc_url( $drop ) . '">Dismiss</a></li>';
+		}
+		echo "</ul>";
+		if ( $more > 0 ) {
+			echo "<p>" . esc_html( $more === 1 ? "1 more on Writeup drafts." : $more . " more on Writeup drafts." ) . "</p>";
+		}
+		$clear = wp_nonce_url(
+			admin_url( "admin-post.php?action=abh_physical_empty_dismiss&movie_id=0" ),
+			"abh_physical_empty_dismiss"
+		);
+		echo '<p><a href="' . esc_url( $clear ) . '">Dismiss all</a></p></div>';
+	}
+);
+
+add_action(
+	"admin_notices",
+	function () {
+		if ( ! current_user_can( "manage_options" ) ) {
+			return;
+		}
+		$alert = abh_physical_quota_alert_get();
+		if ( ! $alert ) {
+			return;
+		}
+		$source = isset( $alert["source"] ) ? (string) $alert["source"] : "UPCMDB";
+		$msg    = isset( $alert["message"] ) && (string) $alert["message"] !== ""
+			? (string) $alert["message"]
+			: ( $source . " search quota was reached." );
+		$drop   = wp_nonce_url(
+			admin_url( "admin-post.php?action=abh_physical_quota_dismiss" ),
+			"abh_physical_quota_dismiss"
+		);
+		echo '<div class="notice notice-error"><p>';
+		echo esc_html( $msg );
+		echo " The daily physical media lookup stopped until the quota resets.";
+		echo ' <a href="' . esc_url( $drop ) . '">Dismiss</a></p></div>';
+	}
+);
+
+add_action(
+	"admin_post_abh_physical_empty_dismiss",
+	function () {
+		if ( ! current_user_can( "manage_options" ) ) {
+			wp_die( "You do not have permission to dismiss this notice." );
+		}
+		check_admin_referer( "abh_physical_empty_dismiss" );
+		$movie_id = isset( $_GET["movie_id"] ) ? (int) $_GET["movie_id"] : 0;
+		if ( $movie_id > 0 ) {
+			abh_physical_empty_queue_remove( $movie_id );
+		} else {
+			abh_physical_empty_queue_save( array() );
+		}
+		$back = wp_get_referer();
+		if ( ! is_string( $back ) || $back === "" ) {
+			$back = admin_url( "options-general.php?page=abh-claude" );
+		}
+		wp_safe_redirect( $back );
+		exit;
+	}
+);
+
+add_action(
+	"admin_post_abh_physical_quota_dismiss",
+	function () {
+		if ( ! current_user_can( "manage_options" ) ) {
+			wp_die( "You do not have permission to dismiss this notice." );
+		}
+		check_admin_referer( "abh_physical_quota_dismiss" );
+		abh_physical_quota_alert_clear();
+		$back = wp_get_referer();
+		if ( ! is_string( $back ) || $back === "" ) {
+			$back = admin_url( "options-general.php?page=abh-claude" );
+		}
+		wp_safe_redirect( $back );
+		exit;
+	}
+);

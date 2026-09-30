@@ -141,8 +141,8 @@ test.describe('account', () => {
     await page.locator('#abh-user-pass2').fill(PASSWORD);
     await page.getByRole('button', { name: 'Create account' }).click();
     await expect(page).not.toHaveURL(/\/register\/?/);
-    await expectSignedIn(page);
     await expect(page.getByRole('link', { name: 'View Library Entry' })).toBeVisible({ timeout: 20_000 });
+    await expectSignedIn(page);
     await expect(page.getByRole('button', { name: 'I watched this' })).toHaveCount(0);
 
     const link = await confirmLink(`${REGISTER}@example.com`, seenIds);

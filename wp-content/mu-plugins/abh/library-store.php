@@ -1173,7 +1173,7 @@ function abh_library_viewings_query( $args = array() ) {
 	$offset = ( $args['page'] - 1 ) * $args['per_page'];
 	$rows   = $wpdb->get_results(
 		$wpdb->prepare(
-			'SELECT v.id AS viewing_id, v.watched_at, v.format, v.note, l.id AS library_id, l.tmdb_id, l.movie_post_id, l.created_at' . $join . $sql_where . ' ORDER BY ' . $order . ' LIMIT %d OFFSET %d',
+			'SELECT v.id AS viewing_id, v.watched_at, v.format, v.note, l.id AS library_id, l.tmdb_id, l.movie_post_id, l.created_at, l.rating' . $join . $sql_where . ' ORDER BY ' . $order . ' LIMIT %d OFFSET %d',
 			array_merge( $vals, array( $args['per_page'], $offset ) )
 		),
 		ARRAY_A
@@ -1200,6 +1200,7 @@ function abh_library_viewings_query( $args = array() ) {
 			'title'          => isset( $display['title'] ) ? (string) $display['title'] : '',
 			'year'           => isset( $display['year'] ) ? (string) $display['year'] : '',
 			'permalink'      => isset( $display['permalink'] ) ? (string) $display['permalink'] : '',
+			'rating'         => isset( $row['rating'] ) ? (int) $row['rating'] : 0,
 			'divider_before' => $divider,
 		);
 	}
