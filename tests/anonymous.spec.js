@@ -1,12 +1,6 @@
 const { test, expect } = require('@playwright/test');
-const { openMyLibrary } = require('./support/nav');
+const { openFirstWriteup, openMyLibrary } = require('./support/nav');
 const { execFileSync } = require('node:child_process');
-
-async function openFirstWriteup(page) {
-  await page.goto('/');
-  await page.locator('#primary article.type-movie h2.entry-title').first().click();
-  await expect(page).toHaveURL(/\/movie\/[^/]+\/?$/);
-}
 
 function clearContactRateLimit() {
   execFileSync(
@@ -71,6 +65,26 @@ test.describe('movie writeup', () => {
     await prompt.getByRole('link', { name: 'Sign in with email' }).click();
     await expect(page).toHaveURL(/\/login\/?/);
   });
+
+  test('leads with watch options, a guest log, and more like this', async ({ page }) => {
+    const watch = page.locator('.movie-page-watch');
+    const editorial = page.locator('.movie-editorial, .movie-overview').first();
+    await expect(watch).toBeVisible();
+    await expect(watch).toContainText('Where to Watch');
+    await expect(editorial).toBeVisible();
+    const watchBeforeWriteup = await page.evaluate(() => {
+      const watchEl = document.querySelector('.movie-page-watch');
+      const writeupEl = document.querySelector('.movie-editorial, .movie-overview');
+      if (!watchEl || !writeupEl) return false;
+      return !!(watchEl.compareDocumentPosition(writeupEl) & Node.DOCUMENT_POSITION_FOLLOWING);
+    });
+    expect(watchBeforeWriteup).toBe(true);
+    await expect(page.locator('.abh-fbia-banner')).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'I watched this' })).toBeVisible();
+    await expect(page.getByRole('radiogroup', { name: 'Rate this movie' })).toBeVisible();
+    await expect(page.locator('.abh-more-like')).toBeVisible();
+    await expect(page.locator('.abh-more-like-card a').first()).toBeVisible();
+  });
 });
 
 test('my library sends a logged-out visitor to sign in', async ({ page }) => {
@@ -95,6 +109,7 @@ test('register page shows the account form', async ({ page }) => {
   await page.goto('/register/');
   await expect(page).toHaveTitle(/Register/);
   await expect(page.locator('.abh-register .abh-login-title')).toHaveText('Join free');
+  await expect(page.locator('.abh-register .abh-login-copy')).toContainText('join the discussion');
   await expect(page.getByLabel('Username')).toBeVisible();
   await expect(page.getByLabel('Email')).toBeVisible();
   await expect(page.getByLabel('Password', { exact: true })).toBeVisible();

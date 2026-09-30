@@ -11,6 +11,23 @@ if ( ! defined( 'ABSPATH' ) ) {
 $action = getenv( 'ABH_TEST_ACTION' ) ? getenv( 'ABH_TEST_ACTION' ) : 'ensure';
 $logins = array( 'abhplayok', 'abhplayhold', 'abhplayreg' );
 
+function abh_test_account_cleanup_library( $user_id ) {
+	global $wpdb;
+	$user_id = (int) $user_id;
+	if ( $user_id < 1 || ! function_exists( 'abh_library_table' ) || ! function_exists( 'abh_library_delete_row' ) ) {
+		return;
+	}
+	$ids = $wpdb->get_col(
+		$wpdb->prepare(
+			'SELECT id FROM ' . abh_library_table() . ' WHERE user_id = %d',
+			$user_id
+		)
+	);
+	foreach ( (array) $ids as $row_id ) {
+		abh_library_delete_row( (int) $row_id, $user_id );
+	}
+}
+
 function abh_test_account_user( $login, $verified ) {
 	$email = $login . '@example.com';
 	$pass  = 'Local-playwright-1';
@@ -42,7 +59,18 @@ if ( $action === 'forget-register' ) {
 	require_once ABSPATH . 'wp-admin/includes/user.php';
 	$user = get_user_by( 'login', 'abhplayreg' );
 	if ( $user ) {
+		abh_test_account_cleanup_library( (int) $user->ID );
 		wp_delete_user( (int) $user->ID );
+	}
+	echo "\nABH_JSON:" . wp_json_encode( array( 'ok' => true ) ) . "\n";
+	return;
+}
+
+if ( $action === 'clear-library' ) {
+	$login = getenv( 'ABH_TEST_LOGIN' ) ? getenv( 'ABH_TEST_LOGIN' ) : 'abhplayok';
+	$user  = get_user_by( 'login', $login );
+	if ( $user ) {
+		abh_test_account_cleanup_library( (int) $user->ID );
 	}
 	echo "\nABH_JSON:" . wp_json_encode( array( 'ok' => true ) ) . "\n";
 	return;
@@ -53,6 +81,7 @@ if ( $action === 'cleanup' ) {
 	foreach ( $logins as $login ) {
 		$user = get_user_by( 'login', $login );
 		if ( $user ) {
+			abh_test_account_cleanup_library( (int) $user->ID );
 			wp_delete_user( (int) $user->ID );
 		}
 	}

@@ -51,7 +51,17 @@ test('a movie with discs shows physical media', async ({ page }) => {
   const movie = movieWithDisc();
   expect(movie.url).toContain('/movie/');
   await page.goto(movie.url);
-  await expect(page.locator('#abh-discs')).toBeVisible();
+  const watch = page.locator('.movie-page-watch');
+  await expect(watch).toBeVisible();
+  await expect(watch.locator('#abh-discs')).toBeVisible();
+  await expect(watch).toContainText('Where to Watch');
   await expect(page.locator('.abh-disc-list .abh-disc-format').first()).toBeVisible();
   await expect(page.locator('.abh-discs-empty')).toHaveCount(0);
+  const discsBeforeWriteup = await page.evaluate(() => {
+    const watchEl = document.querySelector('.movie-page-watch');
+    const writeupEl = document.querySelector('.movie-editorial, .movie-overview');
+    if (!watchEl || !writeupEl) return false;
+    return !!(watchEl.compareDocumentPosition(writeupEl) & Node.DOCUMENT_POSITION_FOLLOWING);
+  });
+  expect(discsBeforeWriteup).toBe(true);
 });

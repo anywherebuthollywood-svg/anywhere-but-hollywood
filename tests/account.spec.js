@@ -1,19 +1,20 @@
 const { test, expect } = require('@playwright/test');
 const { execFileSync } = require('node:child_process');
-const { expectSignedIn } = require('./support/nav');
+const { expectSignedIn, openFirstWriteup, signOut } = require('./support/nav');
 
 const PASSWORD = 'Local-playwright-1';
 const VERIFIED = 'abhplayok';
 const UNVERIFIED = 'abhplayhold';
 const REGISTER = 'abhplayreg';
 
-function wp(action) {
+function wp(action, env = {}) {
   const output = execFileSync(
     'docker',
     [
       'exec',
       '-e',
       `ABH_TEST_ACTION=${action}`,
+      ...Object.entries(env).flatMap(([key, value]) => ['-e', `${key}=${value}`]),
       'devkinsta_fpm',
       'wp',
       '--allow-root',
@@ -81,19 +82,54 @@ test.describe('account', () => {
     await expect(page.locator('#login_error')).toBeVisible();
   });
 
-  test('an unconfirmed account cannot sign in', async ({ page }) => {
+  test('an unconfirmed account can sign in but cannot comment', async ({ page }) => {
     await page.goto('/login/');
     await page.locator('#user_login').fill(UNVERIFIED, { force: true });
     await page.locator('#user_pass').fill(PASSWORD, { force: true });
     await page.getByRole('button', { name: 'Sign in' }).click();
-    await expect(page).toHaveURL(/\/login\/?/);
-    await expect(page.locator('#login_error')).toContainText('Confirm your email before signing in');
+    await expect(page).not.toHaveURL(/\/login\/?/);
+    await expectSignedIn(page);
+
+    await page.goto('/');
+    await page.locator('#primary article.type-movie h2.entry-title').first().click();
+    await expect(page).toHaveURL(/\/movie\/[^/]+\/?$/);
+    await expect(page.locator('.abh-comment-verify')).toContainText('Confirm your email to join the discussion');
+    await expect(page.locator('#comment')).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'I watched this' })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Add to Library' })).toBeVisible();
+    await signOut(page);
   });
 
-  test('registration rejects a mismatch and confirms a new account by email', async ({ page }) => {
+  test('a guest rating is saved when an existing account signs in', async ({ page }) => {
+    wp('clear-library', { ABH_TEST_LOGIN: VERIFIED });
+    await openFirstWriteup(page);
+    const movieUrl = page.url();
+    await page.getByRole('radio', { name: '4 stars' }).click();
+    await expect(page.locator('.abh-guest-keep')).toBeVisible();
+
+    await page.goto('/login/?redirect_to=' + encodeURIComponent(movieUrl));
+    await page.locator('#user_login').fill(VERIFIED, { force: true });
+    await page.locator('#user_pass').fill(PASSWORD, { force: true });
+    await page.getByRole('button', { name: 'Sign in' }).click();
+    await expect(page).not.toHaveURL(/\/login\/?/);
+    await expect(page.getByRole('link', { name: 'View Library Entry' })).toBeVisible({ timeout: 20_000 });
+    await page.getByRole('link', { name: 'View Library Entry' }).click();
+    await expect(page.locator('.movie-rating [role="img"]')).toHaveAttribute('aria-label', /Rated 4\.0 out of 5/);
+    await signOut(page);
+  });
+
+  test('registration keeps a guest rating, signs in, and comments after email confirm', async ({ page }) => {
     wp('forget-register');
     const seenIds = new Set((await mailItems(`${REGISTER}@example.com`)).map((item) => item.ID));
-    await page.goto('/register/');
+    await openFirstWriteup(page);
+    await page.getByRole('radio', { name: '4 stars' }).click();
+    await page.getByRole('button', { name: 'Create a free account' }).click();
+    const prompt = page.locator('#abh-login-prompt');
+    await expect(prompt).toBeVisible();
+    await expect(prompt).toContainText('Keep your log');
+    await prompt.getByRole('link', { name: 'Join free' }).click();
+    await expect(page).toHaveURL(/\/register\/?/);
+
     await page.locator('#abh-user-login').fill(REGISTER);
     await page.locator('#abh-user-email').fill(`${REGISTER}@example.com`);
     await page.locator('#abh-user-pass').fill(PASSWORD);
@@ -104,12 +140,19 @@ test.describe('account', () => {
     await page.locator('#abh-user-pass').fill(PASSWORD);
     await page.locator('#abh-user-pass2').fill(PASSWORD);
     await page.getByRole('button', { name: 'Create account' }).click();
-    await expect(page).toHaveURL(/abh_verify=sent/);
-    await expect(page.locator('.abh-register .abh-login-title')).toHaveText('Check your email');
+    await expect(page).not.toHaveURL(/\/register\/?/);
+    await expectSignedIn(page);
+    await expect(page.getByRole('link', { name: 'View Library Entry' })).toBeVisible({ timeout: 20_000 });
+    await expect(page.getByRole('button', { name: 'I watched this' })).toHaveCount(0);
 
     const link = await confirmLink(`${REGISTER}@example.com`, seenIds);
     await page.goto(link);
     await expect(page).not.toHaveURL(/\/login\/?/);
     await expectSignedIn(page);
+    if (!/\/movie\/[^/]+\/?$/.test(new URL(page.url()).pathname)) {
+      await openFirstWriteup(page);
+    }
+    await expect(page.locator('#comment')).toBeVisible();
+    await expect(page.locator('.abh-comment-verify')).toHaveCount(0);
   });
 });

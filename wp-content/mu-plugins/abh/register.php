@@ -212,13 +212,17 @@ add_action(
 			return;
 		}
 
+		$redirect = abh_register_redirect();
 		if ( function_exists( 'abh_email_verify_start' ) ) {
-			abh_email_verify_start( $user_id, abh_register_redirect() );
+			abh_email_verify_start( $user_id, $redirect );
 		}
-		$sent = function_exists( 'abh_email_verify_register_url' )
-			? abh_email_verify_register_url( array( 'abh_verify' => 'sent' ) )
-			: add_query_arg( 'abh_verify', 'sent', get_permalink( 2112 ) );
-		wp_safe_redirect( $sent );
+		wp_set_current_user( $user_id );
+		wp_set_auth_cookie( $user_id, true );
+		$user = get_user_by( 'id', $user_id );
+		if ( $user ) {
+			do_action( 'wp_login', $user->user_login, $user );
+		}
+		wp_safe_redirect( $redirect );
 		exit;
 	},
 	20
@@ -246,7 +250,7 @@ add_shortcode(
 		echo '<div class="abh-register">';
 		if ( $status === 'sent' || $status === 'resent' ) {
 			echo '<p class="abh-login-title">Check your email</p>';
-			echo '<p class="abh-login-copy">Confirm the address to finish creating your account. That also opts you in to mail from this site — library notices, comment replies, and any lists you join later.</p>';
+			echo '<p class="abh-login-copy">Confirm the address so you can join the discussion. That also opts you in to mail from this site — library notices, comment replies, and any lists you join later.</p>';
 			if ( $status === 'resent' ) {
 				echo '<p class="abh-login-copy">If that address has an unconfirmed account, we sent a new link.</p>';
 			}
@@ -264,7 +268,7 @@ add_shortcode(
 			return ob_get_clean();
 		}
 		echo '<p class="abh-login-title">Join free</p>';
-		echo '<p class="abh-login-copy">Create a personal library with notes, ratings, and viewing dates. We’ll email a confirmation link.</p>';
+		echo '<p class="abh-login-copy">Create a personal library with notes, ratings, and viewing dates. We’ll email a confirmation link so you can join the discussion.</p>';
 		if ( $google !== '' ) {
 			echo '<div class="abh-login-social">' . $google . '</div>';
 			echo '<p class="abh-login-divider">or</p>';

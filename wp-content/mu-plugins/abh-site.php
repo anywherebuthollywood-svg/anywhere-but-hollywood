@@ -50,6 +50,7 @@ require_once __DIR__ . "/abh/settings.php";
 require_once __DIR__ . "/abh/facebook-publish.php";
 require_once __DIR__ . "/abh/facebook-insights.php";
 require_once __DIR__ . "/abh/comments.php";
+require_once __DIR__ . "/abh/fb-visit.php";
 require_once __DIR__ . "/abh/comment-likes.php";
 require_once __DIR__ . "/abh/comment-manage.php";
 require_once __DIR__ . "/abh/comment-sort.php";
@@ -66,9 +67,9 @@ add_action(
 			"movie",
 			array(
 				"labels"              => array(
-					"name"          => "ABH Shots",
+					"name"          => "Shots",
 					"singular_name" => "Movie",
-					"menu_name"     => "ABH Shots",
+					"menu_name"     => "Shots",
 					"all_items"     => "Movie entries",
 					"add_new"       => "Add Entry",
 					"add_new_item"  => "Add Entry",

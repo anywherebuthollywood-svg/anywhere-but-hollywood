@@ -146,6 +146,7 @@ test.describe('member', () => {
   test('a member can add, open, and remove a library entry', async ({ page }) => {
     await signIn(page, MEMBER);
     const title = await openWriteup(page, 0);
+    await expect(page.getByRole('button', { name: 'I watched this' })).toHaveCount(0);
     await addToLibrary(page);
     await page.getByRole('link', { name: 'View Library Entry' }).click();
     await expect(page).toHaveURL(/\/library\/entry\/\d+\/?$/);

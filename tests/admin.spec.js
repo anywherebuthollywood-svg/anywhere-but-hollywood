@@ -66,10 +66,10 @@ test.describe('administrator', () => {
     wp('cleanup');
   });
 
-  test('an admin sees ABH Shots, Users, Settings, and Sign Out', async ({ page }) => {
+  test('an admin sees Shots, Users, Settings, and Sign Out', async ({ page }) => {
     await signIn(page);
     const menu = await openAdminMenu(page);
-    await expect(menu.getByRole('link', { name: 'ABH Shots' })).toBeVisible();
+    await expect(menu.getByRole('link', { name: 'Shots', exact: true })).toBeVisible();
     await expect(menu.getByRole('link', { name: 'Users' })).toBeVisible();
     await expect(menu.getByRole('link', { name: 'Settings' })).toBeVisible();
     await expect(menu.getByRole('link', { name: 'Sign Out' })).toBeVisible();
@@ -92,13 +92,13 @@ test.describe('administrator', () => {
     await expectSignedOut(page);
   });
 
-  test('ABH Shots opens the scheduled movie list', async ({ page }) => {
+  test('Shots opens the scheduled movie list', async ({ page }) => {
     await signIn(page);
     const menu = await openAdminMenu(page);
-    await menu.getByRole('link', { name: 'ABH Shots' }).click();
+    await menu.getByRole('link', { name: 'Shots', exact: true }).click();
     await expect(page).toHaveURL(/post_type=movie/);
     await expect(page).toHaveURL(/abh_list=scheduled/);
-    await expect(page.getByRole('heading', { name: 'ABH Shots', level: 1 })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Shots', exact: true, level: 1 })).toBeVisible();
     await expect(page.locator('ul.subsubsub a.current')).toContainText('Scheduled');
     await expect(page.locator('table.wp-list-table')).toBeVisible();
   });

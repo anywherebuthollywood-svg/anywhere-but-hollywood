@@ -1,0 +1,466 @@
+<?php
+if ( ! defined( 'ABSPATH' ) ) {
+	exit;
+}
+
+function abh_is_facebook_in_app( $ua = '' ) {
+	$ua = $ua !== '' ? $ua : ( isset( $_SERVER['HTTP_USER_AGENT'] ) ? (string) $_SERVER['HTTP_USER_AGENT'] : '' );
+	return (bool) preg_match( '/FBAN|FBAV|FB_IAB|FBIOS|FB4A|Instagram|Messenger/i', $ua );
+}
+
+add_filter(
+	'body_class',
+	function ( $classes ) {
+		if ( abh_is_facebook_in_app() ) {
+			$classes[] = 'abh-is-fbia';
+		}
+		return $classes;
+	}
+);
+
+function abh_guest_log_markup() {
+	if ( is_user_logged_in() || ! is_singular( 'movie' ) ) {
+		return '';
+	}
+	$tmdb = function_exists( 'abh_movie_tmdb_id' ) ? abh_movie_tmdb_id() : '';
+	if ( $tmdb === '' ) {
+		return '';
+	}
+	$star_svg = function_exists( 'abh_star_svg' ) ? abh_star_svg() : '';
+	$html     = '<div class="abh-guest-log" data-tmdb="' . esc_attr( $tmdb ) . '">';
+	$html    .= '<button type="button" class="abh-guest-watched" aria-pressed="false">I watched this</button>';
+	$html    .= '<div class="abh-guest-stars" role="radiogroup" aria-label="Rate this movie">';
+	for ( $i = 1; $i <= 5; $i++ ) {
+		$label = $i === 1 ? '1 star' : $i . ' stars';
+		$html .= '<button type="button" class="abh-guest-star" data-rating="' . $i . '" role="radio" aria-checked="false" aria-label="' . esc_attr( $label ) . '">' . $star_svg . '</button>';
+	}
+	$html .= '</div>';
+	$html .= '<p class="abh-guest-keep" hidden>Saved on this device. <button type="button" class="abh-guest-keep-link abh-login-gate" data-login-title="Keep your log" data-login-copy="Create a free account so this rating stays with you.">Create a free account</button> to keep it.</p>';
+	$html .= '</div>';
+	return $html;
+}
+
+function abh_movie_related_ids( $movie_id, $limit = 6 ) {
+	$movie_id = (int) $movie_id;
+	$limit    = max( 1, min( 8, (int) $limit ) );
+	$ids      = array();
+	$seen     = array( $movie_id => true );
+
+	$push = function ( $id ) use ( &$ids, &$seen, $limit ) {
+		$id = (int) $id;
+		if ( $id < 1 || isset( $seen[ $id ] ) || count( $ids ) >= $limit ) {
+			return;
+		}
+		if ( function_exists( 'abh_claude_related_is_on_site' ) && ! abh_claude_related_is_on_site( $id ) ) {
+			return;
+		}
+		$seen[ $id ] = true;
+		$ids[]       = $id;
+	};
+
+	if ( function_exists( 'abh_claude_related_cards' ) ) {
+		$picked = get_post_meta( $movie_id, 'abh_claude_related_ids', true );
+		foreach ( abh_claude_related_cards( $picked ) as $card ) {
+			$push( isset( $card['id'] ) ? $card['id'] : 0 );
+		}
+	}
+
+	if ( count( $ids ) < $limit && taxonomy_exists( 'movie_category' ) ) {
+		$terms = wp_get_post_terms( $movie_id, 'movie_category', array( 'fields' => 'ids' ) );
+		if ( ! is_wp_error( $terms ) && $terms ) {
+			$q = new WP_Query(
+				array(
+					'post_type'              => 'movie',
+					'post_status'            => 'publish',
+					'posts_per_page'         => 16,
+					'post__not_in'           => array_keys( $seen ),
+					'orderby'                => 'date',
+					'order'                  => 'DESC',
+					'no_found_rows'          => true,
+					'ignore_sticky_posts'    => true,
+					'update_post_term_cache' => false,
+					'tax_query'              => array(
+						array(
+							'taxonomy' => 'movie_category',
+							'terms'    => $terms,
+						),
+					),
+				)
+			);
+			foreach ( $q->posts as $post ) {
+				$push( $post->ID );
+				if ( count( $ids ) >= $limit ) {
+					break;
+				}
+			}
+			wp_reset_postdata();
+		}
+	}
+
+	if ( count( $ids ) < $limit ) {
+		$q = new WP_Query(
+			array(
+				'post_type'              => 'movie',
+				'post_status'            => 'publish',
+				'posts_per_page'         => 24,
+				'post__not_in'           => array_keys( $seen ),
+				'orderby'                => 'date',
+				'order'                  => 'DESC',
+				'no_found_rows'          => true,
+				'ignore_sticky_posts'    => true,
+				'update_post_term_cache' => false,
+				'meta_query'             => array(
+					array(
+						'key'     => 'abh_editorial',
+						'value'   => '',
+						'compare' => '!=',
+					),
+				),
+			)
+		);
+		foreach ( $q->posts as $post ) {
+			$push( $post->ID );
+			if ( count( $ids ) >= $limit ) {
+				break;
+			}
+		}
+		wp_reset_postdata();
+	}
+
+	return $ids;
+}
+
+function abh_movie_more_like_this_markup( $movie_id = 0 ) {
+	$movie_id = $movie_id ? (int) $movie_id : (int) get_the_ID();
+	if ( $movie_id < 1 ) {
+		return '';
+	}
+	$ids = abh_movie_related_ids( $movie_id, 6 );
+	if ( ! $ids ) {
+		return '';
+	}
+	$html  = '<section class="abh-more-like" aria-label="More like this">';
+	$html .= '<h2 class="abh-more-like-title">More like this</h2>';
+	$html .= '<ul class="abh-more-like-list">';
+	foreach ( $ids as $id ) {
+		$label  = function_exists( 'abh_claude_movie_label_parts' ) ? abh_claude_movie_label_parts( $id ) : array( 'title' => get_the_title( $id ), 'year' => '' );
+		$title  = $label['title'] !== '' ? $label['title'] : get_the_title( $id );
+		$year   = $label['year'];
+		$link   = get_permalink( $id );
+		$poster = get_the_post_thumbnail_url( $id, 'medium' );
+		if ( ( ! is_string( $poster ) || $poster === '' ) && function_exists( 'abh_movie_poster_source_url' ) ) {
+			$poster = abh_movie_poster_source_url( $id );
+		}
+		$caption = $year !== '' ? $title . ' (' . $year . ')' : $title;
+		$html   .= '<li class="abh-more-like-card">';
+		$html   .= '<a href="' . esc_url( $link ) . '">';
+		if ( is_string( $poster ) && $poster !== '' ) {
+			$html .= '<img src="' . esc_url( $poster ) . '" alt="" width="160" height="240" loading="lazy" />';
+		} else {
+			$html .= '<span class="abh-more-like-placeholder" aria-hidden="true"></span>';
+		}
+		$html .= '<span class="abh-more-like-name">' . esc_html( $caption ) . '</span>';
+		$html .= '</a></li>';
+	}
+	$html .= '</ul></section>';
+	return $html;
+}
+
+function abh_comment_verify_markup() {
+	$user = wp_get_current_user();
+	if ( ! ( $user instanceof WP_User ) || $user->ID < 1 ) {
+		return '';
+	}
+	$html  = '<div class="abh-comment-verify">';
+	$html .= '<p class="abh-comment-verify-copy">Confirm your email to join the discussion. Check your inbox for the link we sent.</p>';
+	$html .= '<form class="abh-comment-verify-form" method="post" action="">';
+	$html .= wp_nonce_field( 'abh_verify_resend', 'abh_verify_resend_nonce', true, false );
+	$html .= '<input type="hidden" name="abh_verify_email" value="' . esc_attr( $user->user_email ) . '" />';
+	$html .= '<input type="hidden" name="abh_verify_resend" value="1" />';
+	$html .= '<button type="submit" class="frm_submit button">Send a new link</button>';
+	$html .= '</form></div>';
+	return $html;
+}
+
+add_filter(
+	'comment_form_fields',
+	function ( $fields ) {
+		if ( ! is_user_logged_in() || ! function_exists( 'abh_user_email_is_verified' ) ) {
+			return $fields;
+		}
+		if ( abh_user_email_is_verified( wp_get_current_user() ) ) {
+			return $fields;
+		}
+		return array();
+	},
+	30
+);
+
+add_filter(
+	'comment_form_defaults',
+	function ( $defaults ) {
+		if ( ! is_user_logged_in() || ! function_exists( 'abh_user_email_is_verified' ) ) {
+			return $defaults;
+		}
+		if ( abh_user_email_is_verified( wp_get_current_user() ) ) {
+			return $defaults;
+		}
+		$defaults['comment_field']        = '';
+		$defaults['submit_field']         = '';
+		$defaults['logged_in_as']         = abh_comment_verify_markup();
+		$defaults['must_log_in']          = '';
+		$defaults['comment_notes_before'] = '';
+		$defaults['comment_notes_after']  = '';
+		return $defaults;
+	},
+	30
+);
+
+add_filter(
+	'preprocess_comment',
+	function ( $commentdata ) {
+		$user_id = get_current_user_id();
+		if ( $user_id && function_exists( 'abh_user_email_is_verified' ) && ! abh_user_email_is_verified( $user_id ) ) {
+			wp_die(
+				'Confirm your email before commenting. Check your inbox for the confirmation link.',
+				'Confirm your email',
+				array(
+					'response'  => 403,
+					'back_link' => true,
+				)
+			);
+		}
+		return $commentdata;
+	},
+	1
+);
+
+add_action(
+	'wp_ajax_abh_import_guest_library',
+	function () {
+		check_ajax_referer( 'abh_library', 'nonce' );
+		if ( ! is_user_logged_in() ) {
+			wp_send_json_error( array( 'message' => 'Please sign in.' ), 401 );
+		}
+		if ( ! function_exists( 'abh_library_save' ) ) {
+			wp_send_json_success( array( 'imported' => 0 ) );
+		}
+		$raw   = isset( $_POST['items'] ) ? wp_unslash( $_POST['items'] ) : '';
+		$items = is_string( $raw ) ? json_decode( $raw, true ) : $raw;
+		if ( ! is_array( $items ) ) {
+			wp_send_json_success( array( 'imported' => 0 ) );
+		}
+		$user_id = get_current_user_id();
+		$n       = 0;
+		foreach ( array_slice( $items, 0, 20 ) as $item ) {
+			if ( ! is_array( $item ) ) {
+				continue;
+			}
+			$tmdb = isset( $item['tmdb_id'] ) ? (string) $item['tmdb_id'] : '';
+			$tmdb = function_exists( 'abh_normalize_tmdb_id' ) ? abh_normalize_tmdb_id( $tmdb ) : preg_replace( '/[^0-9]/', '', $tmdb );
+			if ( $tmdb === '' ) {
+				continue;
+			}
+			if ( function_exists( 'abh_library_get_by_tmdb' ) && abh_library_get_by_tmdb( $user_id, $tmdb ) ) {
+				continue;
+			}
+			$rating  = isset( $item['rating'] ) ? (int) $item['rating'] : 0;
+			$watched = ! empty( $item['watched'] ) || $rating >= 1;
+			$row     = abh_library_save(
+				$user_id,
+				array(
+					'tmdb_id'  => $tmdb,
+					'rating'   => $rating >= 1 && $rating <= 5 ? $rating : '',
+					'watched'  => $watched,
+					'viewings' => $watched ? array( array( 'watched_at' => wp_date( 'Y-m-d' ), 'format' => '' ) ) : array(),
+				)
+			);
+			if ( ! is_wp_error( $row ) ) {
+				$n++;
+			}
+		}
+		wp_send_json_success( array( 'imported' => $n ) );
+	}
+);
+
+add_action(
+	'wp_enqueue_scripts',
+	function () {
+		if ( is_admin() ) {
+			return;
+		}
+		$css  = '.abh-fbia-banner{margin:0;padding:.7rem .9rem;background:#1c3a4a;color:#f7f3ea;font-size:.92rem;line-height:1.4}';
+		$css .= '.abh-fbia-banner p{margin:0 0 .45rem}';
+		$css .= '.abh-fbia-banner-actions{display:flex;flex-wrap:wrap;gap:.5rem}';
+		$css .= '.abh-fbia-banner button,.abh-fbia-banner a{appearance:none;margin:0;padding:.35rem .7rem;border:1px solid #e8c27a;border-radius:999px;background:transparent;color:#e8c27a;font:inherit;font-weight:700;text-decoration:none;cursor:pointer}';
+		$css .= '.movie-page-watch{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:20px 28px;margin:0 0 1.4rem;width:100%}';
+		$css .= '.abh-guest-log{display:flex;flex-wrap:wrap;align-items:center;gap:.55rem .85rem;width:100%;margin:.35rem 0 .15rem}';
+		$css .= '.abh-guest-watched{appearance:none;margin:0;padding:.4rem .8rem;border:1px solid #c9d4db;border-radius:999px;background:#fff;color:#2A4657;font:inherit;font-weight:700;cursor:pointer}';
+		$css .= '.abh-guest-watched[aria-pressed="true"]{border-color:#C98C28;background:#fff8e8;color:#2A4657}';
+		$css .= '.abh-guest-stars{display:flex;gap:2px}';
+		$css .= '.abh-guest-star{appearance:none;margin:0;padding:2px;border:0;background:transparent;color:#c5ced4;cursor:pointer;width:28px;height:28px}';
+		$css .= '.abh-guest-star svg{width:22px;height:22px;display:block;fill:currentColor}';
+		$css .= '.abh-guest-star.is-on{color:#d4a017}';
+		$css .= '.abh-guest-keep{width:100%;margin:0;color:#5c6f7c;font-size:.88rem}';
+		$css .= '.abh-guest-keep[hidden]{display:none!important}';
+		$css .= '.abh-guest-keep-link{appearance:none;margin:0;padding:0;border:0;background:none;color:#a5874c;font:inherit;font-weight:700;text-decoration:underline;text-underline-offset:2px;cursor:pointer}';
+		$css .= '.abh-more-like{margin:1.75rem 0 0;padding-top:1.25rem;border-top:1px solid #e2e8ec}';
+		$css .= '.abh-more-like-title{margin:0 0 .85rem;font-size:1.15rem}';
+		$css .= '.abh-more-like-list{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(118px,1fr));gap:12px}';
+		$css .= '.abh-more-like-card a{display:flex;flex-direction:column;gap:.4rem;color:inherit;text-decoration:none}';
+		$css .= '.abh-more-like-card img,.abh-more-like-placeholder{width:100%;aspect-ratio:2/3;object-fit:cover;border-radius:8px;background:#d7e0e6}';
+		$css .= '.abh-more-like-name{font-size:.82rem;line-height:1.25;font-weight:600;color:#2A4657}';
+		$css .= '.abh-comment-verify{max-width:26rem;margin:0 0 1rem;padding:.85rem .95rem;border:1px solid #d5dee3;border-radius:10px;background:#f7f9fa}';
+		$css .= '.abh-comment-verify-copy{margin:0 0 .7rem;color:#304657;font-weight:600;font-size:.95rem}';
+		$css .= '.abh-comment-verify-form{margin:0}';
+		$css .= 'body.abh-is-fbia .abh-google-login,body.abh-is-fbia .abh-login-social,body.abh-is-fbia .abh-comment-login-social,body.abh-is-fbia .abh-login-divider{display:none!important}';
+		wp_register_style( 'abh-fb-visit', false, array(), '1' );
+		wp_enqueue_style( 'abh-fb-visit' );
+		wp_add_inline_style( 'abh-fb-visit', $css );
+	}
+);
+
+add_action(
+	'wp_body_open',
+	function () {
+		if ( is_admin() || is_user_logged_in() || ! abh_is_facebook_in_app() ) {
+			return;
+		}
+		echo '<div class="abh-fbia-banner" role="status">';
+		echo '<p>Google sign-in often fails inside Facebook. Open this page in Safari or Chrome, or use email.</p>';
+		echo '<div class="abh-fbia-banner-actions">';
+		echo '<button type="button" class="abh-fbia-open">Open in browser</button>';
+		echo '<button type="button" class="abh-fbia-copy">Copy link</button>';
+		echo '</div></div>';
+	}
+);
+
+add_action(
+	'wp_footer',
+	function () {
+		if ( is_admin() ) {
+			return;
+		}
+		$ajax  = admin_url( 'admin-ajax.php' );
+		$nonce = is_user_logged_in() ? wp_create_nonce( 'abh_library' ) : '';
+		?>
+<script>
+document.addEventListener("DOMContentLoaded", function () {
+  var KEY = "abh_guest_library";
+  function loadGuest() {
+    try {
+      var raw = localStorage.getItem(KEY);
+      return raw ? JSON.parse(raw) : {};
+    } catch (err) {
+      return {};
+    }
+  }
+  function saveGuest(data) {
+    try {
+      localStorage.setItem(KEY, JSON.stringify(data));
+    } catch (err) {}
+  }
+  var box = document.querySelector(".abh-guest-log");
+  if (box) {
+    var tmdb = box.getAttribute("data-tmdb") || "";
+    var data = loadGuest();
+    var row = tmdb && data[tmdb] ? data[tmdb] : { watched: false, rating: 0 };
+    var watchedBtn = box.querySelector(".abh-guest-watched");
+    var keep = box.querySelector(".abh-guest-keep");
+    function paint() {
+      if (watchedBtn) watchedBtn.setAttribute("aria-pressed", row.watched ? "true" : "false");
+      box.querySelectorAll(".abh-guest-star").forEach(function (btn) {
+        var n = parseInt(btn.getAttribute("data-rating"), 10);
+        btn.classList.toggle("is-on", n <= (row.rating || 0));
+        btn.setAttribute("aria-checked", n === (row.rating || 0) ? "true" : "false");
+      });
+      if (keep) keep.hidden = !(row.watched || row.rating);
+    }
+    function persist() {
+      if (!tmdb) return;
+      var all = loadGuest();
+      if (row.watched || row.rating) all[tmdb] = { watched: !!row.watched, rating: row.rating || 0 };
+      else delete all[tmdb];
+      saveGuest(all);
+      paint();
+    }
+    paint();
+    if (watchedBtn) {
+      watchedBtn.addEventListener("click", function () {
+        row.watched = !row.watched;
+        persist();
+      });
+    }
+    box.addEventListener("click", function (e) {
+      var star = e.target.closest(".abh-guest-star");
+      if (!star) return;
+      var next = parseInt(star.getAttribute("data-rating"), 10) || 0;
+      row.rating = next === row.rating ? 0 : next;
+      if (row.rating) row.watched = true;
+      persist();
+    });
+  }
+  <?php if ( is_user_logged_in() ) : ?>
+  (function importGuest() {
+    var ajax = <?php echo wp_json_encode( $ajax ); ?>;
+    var nonce = <?php echo wp_json_encode( $nonce ); ?>;
+    var data = loadGuest();
+    var items = Object.keys(data).map(function (tmdb) {
+      return { tmdb_id: tmdb, watched: !!data[tmdb].watched, rating: data[tmdb].rating || 0 };
+    }).filter(function (item) { return item.tmdb_id && (item.watched || item.rating); });
+    if (!items.length) return;
+    var body = new URLSearchParams();
+    body.set("action", "abh_import_guest_library");
+    body.set("nonce", nonce);
+    body.set("items", JSON.stringify(items));
+    fetch(ajax, {
+      method: "POST",
+      credentials: "same-origin",
+      headers: { "Content-Type": "application/x-www-form-urlencoded; charset=UTF-8" },
+      body: body.toString()
+    }).then(function (res) { return res.json(); }).then(function (payload) {
+      try { localStorage.removeItem(KEY); } catch (err) {}
+      var imported = payload && payload.success && payload.data ? parseInt(payload.data.imported, 10) : 0;
+      if (imported > 0 && !sessionStorage.getItem("abh_guest_imported")) {
+        sessionStorage.setItem("abh_guest_imported", "1");
+        window.location.reload();
+      }
+    }).catch(function () {});
+  })();
+  <?php endif; ?>
+  var banner = document.querySelector(".abh-fbia-banner");
+  if (banner) {
+    var openBtn = banner.querySelector(".abh-fbia-open");
+    var copyBtn = banner.querySelector(".abh-fbia-copy");
+    if (openBtn) {
+      openBtn.addEventListener("click", function () {
+        var url = window.location.href;
+        var ua = navigator.userAgent || "";
+        if (/Android/i.test(ua)) {
+          var path = window.location.host + window.location.pathname + window.location.search + window.location.hash;
+          window.location.href = "intent://" + path + "#Intent;scheme=" + window.location.protocol.replace(":", "") + ";package=com.android.chrome;S.browser_fallback_url=" + encodeURIComponent(url) + ";end";
+          return;
+        }
+        window.location.href = "x-safari-" + url;
+      });
+    }
+    if (copyBtn) {
+      copyBtn.addEventListener("click", function () {
+        var url = window.location.href;
+        var done = function () { copyBtn.textContent = "Copied"; };
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(url).then(done).catch(function () {
+            window.prompt("Copy this link", url);
+          });
+        } else {
+          window.prompt("Copy this link", url);
+        }
+      });
+    }
+  }
+});
+</script>
+		<?php
+	},
+	20
+);

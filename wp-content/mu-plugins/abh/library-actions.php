@@ -165,7 +165,8 @@ function abh_library_actions_markup() {
 	if ( ! is_user_logged_in() ) {
 		$focus = $on_movie ? ' autofocus' : '';
 		$add   = '<button type="button" class="frm_submit button abh-library-login abh-gold-hover"' . $focus . '>Add to Library</button>';
-		return '<div class="abh-library-actions is-ready"><span class="abh-library-add-wrap">' . $add . "</span></div>";
+		$guest = function_exists( 'abh_guest_log_markup' ) ? abh_guest_log_markup() : '';
+		return '<div class="abh-library-actions is-ready"><span class="abh-library-add-wrap">' . $add . "</span>" . $guest . "</div>";
 	}
 	$entry_url  = function_exists( 'abh_nav_library_url' ) ? abh_nav_library_url() : home_url( '/library/' );
 	$tmdb       = function_exists( 'abh_movie_tmdb_id' ) ? abh_movie_tmdb_id() : '';

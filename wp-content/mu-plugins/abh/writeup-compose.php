@@ -420,7 +420,7 @@ add_action(
 );
 
 /**
- * ABH Shots: Compose, Movie entries, Physical media, Categories, Facebook.
+ * Shots: Compose, Movie entries, Physical media, Categories, Facebook.
  */
 function abh_reorder_movie_admin_menu() {
 	global $submenu;

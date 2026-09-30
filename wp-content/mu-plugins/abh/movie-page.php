@@ -592,17 +592,18 @@ function abh_movie_page_body() {
 	if ( function_exists( "abh_disc_markup" ) ) {
 		$aside .= abh_disc_markup( get_the_ID() );
 	}
+	if ( $aside !== "" ) {
+		$html .= '<div class="movie-page-watch">' . $aside . "</div>";
+	}
 
 	if ( $has_editorial ) {
-		// Synced: editorial left, about + watch/discs right.
-		$tmdb = $about . $aside;
+		$tmdb = $about;
 	} else {
-		// Unsynced: synopsis + about left, watch/discs right.
 		if ( $over !== "" ) {
 			$fb .= '<div class="movie-overview"><p>' . esc_html( $over ) . "</p></div>";
 		}
 		$fb  .= $about;
-		$tmdb = $aside;
+		$tmdb = "";
 	}
 
 	$has_left  = ( $fb !== "" );
@@ -620,6 +621,10 @@ function abh_movie_page_body() {
 		$html .= '<div class="movie-page-columns movie-page-columns--tmdb-only">';
 		$html .= '<div class="movie-page-tmdb">' . $tmdb . "</div>";
 		$html .= "</div>";
+	}
+
+	if ( function_exists( "abh_movie_more_like_this_markup" ) ) {
+		$html .= abh_movie_more_like_this_markup( (int) get_the_ID() );
 	}
 
 	$html .= "</div>";

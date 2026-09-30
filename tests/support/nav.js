@@ -24,6 +24,12 @@ async function openDrawer(page) {
   await expect(drawer).toHaveCSS('left', '0px');
 }
 
+async function openFirstWriteup(page) {
+  await page.goto('/');
+  await page.locator('#primary article.type-movie h2.entry-title').first().click();
+  await expect(page).toHaveURL(/\/movie\/[^/]+\/?$/);
+}
+
 async function openMyLibrary(page) {
   if (await mobileNav(page)) {
     await openDrawer(page);
@@ -44,7 +50,7 @@ async function openAdminMenu(page) {
     await expect(toggle).toBeVisible();
     await toggle.click();
     const menu = toggle.locator('xpath=..').locator('ul');
-    await expect(menu.getByRole('link', { name: 'ABH Shots' })).toBeVisible();
+    await expect(menu.getByRole('link', { name: 'Shots', exact: true })).toBeVisible();
     return menu;
   }
   await page.getByRole('button', { name: 'Admin' }).click();
@@ -100,6 +106,7 @@ module.exports = {
   tap,
   mobileNav,
   openDrawer,
+  openFirstWriteup,
   openMyLibrary,
   openAdminMenu,
   signOut,
