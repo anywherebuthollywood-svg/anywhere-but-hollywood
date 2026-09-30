@@ -81,6 +81,95 @@ if ( $action === 'schedule-cleanup' ) {
 	return;
 }
 
+if ( $action === 'go-live-stamp' ) {
+	global $wpdb;
+	$held_ids = $wpdb->get_col(
+		$wpdb->prepare(
+			"SELECT post_id FROM {$wpdb->postmeta} WHERE meta_key = %s AND meta_value+0 > %d",
+			'abh_writeup_hold_until',
+			time()
+		)
+	);
+	$snapshot = array();
+	foreach ( (array) $held_ids as $id ) {
+		$id = (int) $id;
+		if ( $id < 1 ) {
+			continue;
+		}
+		$snapshot[] = array(
+			'id' => $id,
+			'ts' => (int) get_post_meta( $id, 'abh_writeup_hold_until', true ),
+			'fb' => (string) get_post_meta( $id, 'abh_fb_push_when_live', true ),
+		);
+	}
+
+	$old = get_posts(
+		array(
+			'name'           => 'abhplay-golive-stamp',
+			'post_type'      => 'movie',
+			'post_status'    => 'any',
+			'posts_per_page' => 1,
+		)
+	);
+	if ( $old ) {
+		wp_delete_post( (int) $old[0]->ID, true );
+	}
+
+	$movie_id = wp_insert_post(
+		array(
+			'post_type'    => 'movie',
+			'post_status'  => 'publish',
+			'post_title'   => 'Playwright Go Live Stamp',
+			'post_name'    => 'abhplay-golive-stamp',
+			'post_content' => '',
+		),
+		true
+	);
+	if ( is_wp_error( $movie_id ) ) {
+		echo "\nABH_JSON:" . wp_json_encode( array( 'error' => $movie_id->get_error_message() ) ) . "\n";
+		return;
+	}
+
+	$tz     = function_exists( 'wp_timezone' ) ? wp_timezone() : new DateTimeZone( 'UTC' );
+	$future = ( new DateTimeImmutable( 'now', $tz ) )->modify( '+2 days' )->setTime( 9, 0, 0 );
+	$before = $future->getTimestamp();
+	update_post_meta( $movie_id, 'abh_editorial', 'Playwright leftover schedule stamp.' );
+	update_post_meta( $movie_id, 'abh_fb_post_time', gmdate( 'Y-m-d\TH:i:sO', $before ) );
+
+	abh_writeup_go_live( (int) $movie_id );
+
+	$after    = (string) get_post_meta( $movie_id, 'abh_fb_post_time', true );
+	$after_ts = $after !== '' ? strtotime( $after ) : 0;
+	$today    = wp_date( 'F j, Y' );
+	$payload  = array(
+		'today'      => $today,
+		'beforeDate' => wp_date( 'F j, Y', $before ),
+		'afterDate'  => $after_ts ? wp_date( 'F j, Y', $after_ts ) : '',
+	);
+
+	wp_delete_post( (int) $movie_id, true );
+	foreach ( $snapshot as $row ) {
+		$id = isset( $row['id'] ) ? (int) $row['id'] : 0;
+		$ts = isset( $row['ts'] ) ? (int) $row['ts'] : 0;
+		if ( $id < 1 || $ts < 1 || ! get_post( $id ) ) {
+			continue;
+		}
+		update_post_meta( $id, 'abh_writeup_hold_until', $ts );
+		wp_clear_scheduled_hook( 'abh_writeup_go_live', array( $id ) );
+		if ( $ts > time() ) {
+			wp_schedule_single_event( $ts, 'abh_writeup_go_live', array( $id ) );
+		}
+		if ( ! empty( $row['fb'] ) ) {
+			update_post_meta( $id, 'abh_fb_push_when_live', (string) $row['fb'] );
+		} else {
+			delete_post_meta( $id, 'abh_fb_push_when_live' );
+		}
+	}
+
+	echo "\nABH_JSON:" . wp_json_encode( $payload ) . "\n";
+	return;
+}
+
 if ( $action === 'schedule-check' ) {
 	$post = abh_test_schedule_movie();
 	if ( ! $post ) {
@@ -88,12 +177,15 @@ if ( $action === 'schedule-check' ) {
 		return;
 	}
 	$hold = (int) get_post_meta( $post->ID, 'abh_writeup_hold_until', true );
+	$fb   = (string) get_post_meta( $post->ID, 'abh_fb_post_time', true );
+	$fb_ts = $fb !== '' ? strtotime( $fb ) : 0;
 	echo "\nABH_JSON:" . wp_json_encode(
 		array(
-			'id'    => (int) $post->ID,
-			'hold'  => $hold,
-			'when'  => $hold ? wp_date( 'Y-m-d\TH:i', $hold ) : '',
-			'label' => $hold ? wp_date( 'D, M j, g:i a', $hold ) : '',
+			'id'     => (int) $post->ID,
+			'hold'   => $hold,
+			'when'   => $hold ? wp_date( 'Y-m-d\TH:i', $hold ) : '',
+			'label'  => $hold ? wp_date( 'D, M j, g:i a', $hold ) : '',
+			'fbWhen' => $fb_ts ? wp_date( 'Y-m-d\TH:i', $fb_ts ) : '',
 		)
 	) . "\n";
 	return;

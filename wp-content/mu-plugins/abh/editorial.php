@@ -1603,6 +1603,7 @@ function abh_writeup_assign_time( $movie_id, $when, $kind = 'pending' ) {
 			return;
 		}
 		update_post_meta( $movie_id, 'abh_writeup_hold_until', $ts );
+		update_post_meta( $movie_id, 'abh_fb_post_time', gmdate( 'Y-m-d\TH:i:sO', $ts ) );
 		wp_clear_scheduled_hook( 'abh_writeup_go_live', array( $movie_id ) );
 		wp_schedule_single_event( $ts, 'abh_writeup_go_live', array( $movie_id ) );
 		return;

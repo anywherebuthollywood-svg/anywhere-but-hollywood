@@ -153,6 +153,16 @@ test.describe('administrator', () => {
     }
     expect(saved.when).toBe(scheduled.pinWhen);
     expect(saved.hold).toBe(scheduled.pinTs);
+    expect(saved.fbWhen).toBe(scheduled.pinWhen);
+  });
+
+  test('go-live replaces a leftover future homepage stamp', () => {
+    const result = wp('go-live-stamp');
+    if (result.error) {
+      throw new Error(result.error);
+    }
+    expect(result.afterDate).toBe(result.today);
+    expect(result.beforeDate).not.toBe(result.today);
   });
 
   test('compose opens and manual entry stays on the page', async ({ page }) => {

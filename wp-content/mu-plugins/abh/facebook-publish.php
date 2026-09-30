@@ -1592,9 +1592,12 @@ function abh_writeup_go_live( $movie_id ) {
 	}
 
 	$fb_time = get_post_meta( $movie_id, 'abh_fb_post_time', true );
-	$ts      = ( is_string( $fb_time ) && $fb_time !== '' ) ? strtotime( $fb_time ) : time();
+	$ts      = ( is_string( $fb_time ) && $fb_time !== '' ) ? strtotime( $fb_time ) : 0;
 	if ( ! $ts || $ts > time() ) {
 		$ts = time();
+		// Quick Edit can move hold_until without this meta. Leave a future
+		// stamp and the homepage keeps showing the original schedule day.
+		update_post_meta( $movie_id, 'abh_fb_post_time', gmdate( 'Y-m-d\TH:i:sO', $ts ) );
 	}
 	abh_movie_keep_page_public( $movie_id );
 	wp_update_post(
