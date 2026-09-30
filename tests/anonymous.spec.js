@@ -57,11 +57,12 @@ test.describe('movie writeup', () => {
     await expect(details.locator('.movie-page-credits--more')).toBeVisible();
   });
 
-  test('add to library asks a logged-out visitor to sign in', async ({ page }) => {
-    await page.getByRole('button', { name: 'Add to Library' }).click();
+  test('save with notes asks a logged-out visitor to sign in', async ({ page }) => {
+    await expect(page.getByRole('button', { name: 'Add to Library' })).toHaveCount(0);
+    await page.getByRole('button', { name: 'Save with notes' }).click();
     const prompt = page.locator('#abh-login-prompt');
     await expect(prompt).toBeVisible();
-    await expect(prompt).toContainText('Add to your library');
+    await expect(prompt).toContainText('Save with notes');
     await prompt.getByRole('link', { name: 'Sign in with email' }).click();
     await expect(page).toHaveURL(/\/login\/?/);
   });
@@ -79,8 +80,18 @@ test.describe('movie writeup', () => {
       return !!(watchEl.compareDocumentPosition(writeupEl) & Node.DOCUMENT_POSITION_FOLLOWING);
     });
     expect(watchBeforeWriteup).toBe(true);
+    const titleBeforeLog = await page.evaluate(() => {
+      const title = document.querySelector('h1.movie-page-title');
+      const log = document.querySelector('.abh-guest-log');
+      if (!title || !log) return false;
+      return !!(title.compareDocumentPosition(log) & Node.DOCUMENT_POSITION_FOLLOWING);
+    });
+    expect(titleBeforeLog).toBe(true);
     await expect(page.locator('.abh-fbia-banner')).toHaveCount(0);
     await expect(page.getByRole('button', { name: 'I watched this' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Save with notes' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Sign In to Add a Release' })).toHaveCount(0);
+    await expect(page.locator('details.abh-disc-add')).toHaveCount(0);
     await expect(page.getByRole('radiogroup', { name: 'Rate this movie' })).toBeVisible();
     await expect(page.locator('.abh-more-like')).toBeVisible();
     await expect(page.locator('.abh-more-like-card a').first()).toBeVisible();

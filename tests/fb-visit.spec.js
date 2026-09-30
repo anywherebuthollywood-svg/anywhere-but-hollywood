@@ -1,4 +1,5 @@
 const { test, expect } = require('@playwright/test');
+const { execFileSync } = require('node:child_process');
 const { contextOptions, openFirstWriteup } = require('./support/nav');
 
 const FBIA_UA =
@@ -14,12 +15,34 @@ async function guestLibrary(page) {
   });
 }
 
+function relatedTmdbCheck() {
+  const output = execFileSync(
+    'docker',
+    [
+      'exec',
+      'devkinsta_fpm',
+      'wp',
+      '--allow-root',
+      '--path=/www/kinsta/public/anywherebuthollywood',
+      'eval',
+      '$out=array("ok"=>false,"reason"=>"no shared director pair"); $q=new WP_Query(array("post_type"=>"movie","post_status"=>"publish","posts_per_page"=>400,"fields"=>"ids","meta_query"=>array(array("key"=>"abh_editorial","value"=>"","compare"=>"!=")))); $by=array(); foreach($q->posts as $id){ if(function_exists("abh_claude_related_is_on_site") && !abh_claude_related_is_on_site($id)) continue; $fp=abh_movie_related_fingerprint($id); foreach(array_keys($fp["directors"]) as $d){ $by[$d][]=(int)$id; } } foreach($by as $dir=>$group){ $group=array_values(array_unique($group)); if(count($group)<2) continue; $source=$group[0]; $peer=$group[1]; $tmdb=abh_movie_related_tmdb_ids($source,array($source=>true),12); $out=array("ok"=>in_array($peer,$tmdb,true),"source"=>get_the_title($source),"peer"=>get_the_title($peer),"director"=>$dir); if($out["ok"]) break; } echo "\nABH_JSON:" . wp_json_encode($out) . "\n";',
+    ],
+    { encoding: 'utf8' }
+  );
+  const line = output.split('\n').find((row) => row.startsWith('ABH_JSON:'));
+  if (!line) {
+    throw new Error(output);
+  }
+  return JSON.parse(line.slice('ABH_JSON:'.length));
+}
+
 test.describe('facebook visit landing', () => {
   test('a guest rating stays on reload', async ({ page }) => {
     await openFirstWriteup(page);
     const tmdb = await page.locator('.abh-guest-log').getAttribute('data-tmdb');
     expect(tmdb).toMatch(/^\d+$/);
 
+    await expect(page.getByRole('button', { name: 'Save with notes' })).toBeVisible();
     await page.getByRole('radio', { name: '4 stars' }).click();
     await expect(page.getByRole('button', { name: 'I watched this' })).toHaveAttribute('aria-pressed', 'true');
     await expect(page.getByRole('radio', { name: '4 stars' })).toHaveAttribute('aria-checked', 'true');
@@ -55,6 +78,11 @@ test.describe('facebook visit landing', () => {
     await expect(prompt).toContainText('Keep your log');
     await expect(prompt.getByRole('link', { name: 'Join free' })).toBeVisible();
     await expect(prompt.getByRole('link', { name: 'Sign in with email' })).toBeVisible();
+  });
+
+  test('more like this ranks shared TMDB directors ahead of recency', () => {
+    const check = relatedTmdbCheck();
+    expect(check.ok, `${check.source || ''} / ${check.peer || ''} (${check.director || check.reason || ''})`).toBe(true);
   });
 
   test('more like this opens another writeup', async ({ page }) => {

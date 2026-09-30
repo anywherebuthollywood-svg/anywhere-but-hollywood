@@ -147,6 +147,8 @@ test.describe('member', () => {
     await signIn(page, MEMBER);
     const title = await openWriteup(page, 0);
     await expect(page.getByRole('button', { name: 'I watched this' })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Add to Library' })).toBeVisible();
+    await expect(page.locator('details.abh-disc-add summary')).toHaveText('Add an Edition');
     await addToLibrary(page);
     await page.getByRole('link', { name: 'View Library Entry' }).click();
     await expect(page).toHaveURL(/\/library\/entry\/\d+\/?$/);

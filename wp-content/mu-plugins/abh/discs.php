@@ -2253,7 +2253,11 @@ function abh_disc_markup( $movie_id = 0 ) {
 	$ebay_vintage = false;
 	$amazon_shop  = false;
 	if ( ! $discs && ! $ebay_earlier ) {
-		$html .= '<p class="abh-discs-empty">No DVD, Blu-ray, or other disc editions listed yet. Add one if you own it.</p>';
+		$empty = 'No DVD, Blu-ray, or other disc editions listed yet.';
+		if ( is_user_logged_in() ) {
+			$empty .= ' Add one if you own it.';
+		}
+		$html .= '<p class="abh-discs-empty">' . esc_html( $empty ) . '</p>';
 	} else {
 		$html .= '<div class="abh-disc-list">';
 		foreach ( $discs as $disc ) {
@@ -2281,8 +2285,6 @@ function abh_disc_markup( $movie_id = 0 ) {
 		$html .= "<summary>Add an Edition</summary>";
 		$html .= abh_disc_form_html( $movie_id );
 		$html .= "</details>";
-	} else {
-		$html .= '<p class="abh-discs-login"><button type="button" class="abh-login-gate frm_submit button" data-login-title="Add a Disc Edition" data-login-copy="Create a free account to list DVD, Blu-ray, and other physical releases you own.">Sign In to Add a Release</button></p>';
 	}
 	$html .= '<a class="abh-disc-correct" href="' . esc_url( $contact ) . '">Submit a Correction</a>';
 	$html .= "</div>";

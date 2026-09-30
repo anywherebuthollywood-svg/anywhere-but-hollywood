@@ -163,10 +163,12 @@ if ( ! function_exists( 'abh_library_actions_markup' ) ) {
 function abh_library_actions_markup() {
 	$on_movie = is_singular( 'movie' );
 	if ( ! is_user_logged_in() ) {
-		$focus = $on_movie ? ' autofocus' : '';
-		$add   = '<button type="button" class="frm_submit button abh-library-login abh-gold-hover"' . $focus . '>Add to Library</button>';
 		$guest = function_exists( 'abh_guest_log_markup' ) ? abh_guest_log_markup() : '';
-		return '<div class="abh-library-actions is-ready"><span class="abh-library-add-wrap">' . $add . "</span>" . $guest . "</div>";
+		if ( $guest !== '' ) {
+			return '<div class="abh-library-actions is-ready">' . $guest . "</div>";
+		}
+		$add = '<button type="button" class="abh-library-login abh-login-gate abh-library-notes-link" data-login-title="Save with notes" data-login-copy="Create a free account to keep ratings, notes, and viewing dates.">Save with notes</button>';
+		return '<div class="abh-library-actions is-ready">' . $add . "</div>";
 	}
 	$entry_url  = function_exists( 'abh_nav_library_url' ) ? abh_nav_library_url() : home_url( '/library/' );
 	$tmdb       = function_exists( 'abh_movie_tmdb_id' ) ? abh_movie_tmdb_id() : '';

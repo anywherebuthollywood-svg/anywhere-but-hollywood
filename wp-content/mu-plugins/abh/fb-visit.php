@@ -28,16 +28,149 @@ function abh_guest_log_markup() {
 	}
 	$star_svg = function_exists( 'abh_star_svg' ) ? abh_star_svg() : '';
 	$html     = '<div class="abh-guest-log" data-tmdb="' . esc_attr( $tmdb ) . '">';
-	$html    .= '<button type="button" class="abh-guest-watched" aria-pressed="false">I watched this</button>';
+	$html    .= '<button type="button" class="frm_submit button abh-guest-watched abh-gold-hover" aria-pressed="false">I watched this</button>';
 	$html    .= '<div class="abh-guest-stars" role="radiogroup" aria-label="Rate this movie">';
 	for ( $i = 1; $i <= 5; $i++ ) {
 		$label = $i === 1 ? '1 star' : $i . ' stars';
 		$html .= '<button type="button" class="abh-guest-star" data-rating="' . $i . '" role="radio" aria-checked="false" aria-label="' . esc_attr( $label ) . '">' . $star_svg . '</button>';
 	}
 	$html .= '</div>';
+	$html .= '<button type="button" class="abh-library-login abh-login-gate abh-library-notes-link" data-login-title="Save with notes" data-login-copy="Create a free account to keep ratings, notes, and viewing dates.">Save with notes</button>';
 	$html .= '<p class="abh-guest-keep" hidden>Saved on this device. <button type="button" class="abh-guest-keep-link abh-login-gate" data-login-title="Keep your log" data-login-copy="Create a free account so this rating stays with you.">Create a free account</button> to keep it.</p>';
 	$html .= '</div>';
 	return $html;
+}
+
+function abh_movie_related_name_set( $raw, $from_cast = false ) {
+	$raw = is_string( $raw ) ? trim( $raw ) : '';
+	if ( $raw === '' ) {
+		return array();
+	}
+	if ( $from_cast && function_exists( 'abh_movie_cast_names' ) ) {
+		$names = abh_movie_cast_names( $raw );
+	} else {
+		$names = array_map( 'trim', explode( ',', $raw ) );
+	}
+	$set = array();
+	foreach ( $names as $name ) {
+		$name = strtolower( preg_replace( '/\s+/', ' ', (string) $name ) );
+		$name = trim( $name );
+		if ( $name !== '' ) {
+			$set[ $name ] = true;
+		}
+	}
+	return $set;
+}
+
+function abh_movie_related_fingerprint( $movie_id ) {
+	$movie_id  = (int) $movie_id;
+	$directors = abh_movie_related_name_set( (string) get_post_meta( $movie_id, 'cf_director', true ) );
+	$writers   = abh_movie_related_name_set( (string) get_post_meta( $movie_id, 'cf_writers', true ) );
+	$camera    = abh_movie_related_name_set( (string) get_post_meta( $movie_id, 'cf_cinematography', true ) );
+	$music     = abh_movie_related_name_set( (string) get_post_meta( $movie_id, 'cf_music', true ) );
+	$cast      = abh_movie_related_name_set( (string) get_post_meta( $movie_id, 'cf_cast', true ), true );
+	$collection = array();
+	$coll_id    = preg_replace( '/\D/', '', (string) get_post_meta( $movie_id, 'cf_collection_id', true ) );
+	if ( $coll_id !== '' ) {
+		$collection[ 'id:' . $coll_id ] = true;
+	} else {
+		$collection = abh_movie_related_name_set( (string) get_post_meta( $movie_id, 'cf_collection_name', true ) );
+	}
+	return array(
+		'genres'     => abh_movie_related_name_set( (string) get_post_meta( $movie_id, 'cf_genres', true ) ),
+		'directors'  => $directors,
+		'people'     => $directors + $writers + $camera + $music + $cast,
+		'studios'    => abh_movie_related_name_set( (string) get_post_meta( $movie_id, 'cf_production_companies', true ) ),
+		'collection' => $collection,
+		'year'       => (int) get_post_meta( $movie_id, 'cf_release_year', true ),
+	);
+}
+
+function abh_movie_related_set_count( $left, $right ) {
+	if ( ! $left || ! $right ) {
+		return 0;
+	}
+	return count( array_intersect_key( $left, $right ) );
+}
+
+function abh_movie_related_fingerprint_score( $source, $other ) {
+	$genres     = abh_movie_related_set_count( $source['genres'], $other['genres'] );
+	$directors  = abh_movie_related_set_count( $source['directors'], $other['directors'] );
+	$people     = abh_movie_related_set_count( $source['people'], $other['people'] );
+	$studios    = abh_movie_related_set_count( $source['studios'], $other['studios'] );
+	$collection = abh_movie_related_set_count( $source['collection'], $other['collection'] );
+	if ( $collection < 1 && $people < 1 && $genres < 2 ) {
+		return 0;
+	}
+	$score  = $collection ? 16 : 0;
+	$score += 10 * $directors;
+	$score += 6 * max( 0, $people - $directors );
+	$score += 3 * $genres;
+	$score += 2 * $studios;
+	$source_year = (int) $source['year'];
+	$other_year  = (int) $other['year'];
+	if ( $source_year >= 1900 && $other_year >= 1900 && (int) floor( $source_year / 10 ) === (int) floor( $other_year / 10 ) ) {
+		$score += 1;
+	}
+	return $score;
+}
+
+function abh_movie_related_tmdb_ids( $movie_id, $seen, $need ) {
+	$need = (int) $need;
+	if ( $need < 1 ) {
+		return array();
+	}
+	$source = abh_movie_related_fingerprint( $movie_id );
+	if ( ! $source['genres'] && ! $source['people'] && ! $source['collection'] ) {
+		return array();
+	}
+	$q = new WP_Query(
+		array(
+			'post_type'              => 'movie',
+			'post_status'            => 'publish',
+			'posts_per_page'         => 400,
+			'post__not_in'           => array_map( 'intval', array_keys( $seen ) ),
+			'orderby'                => 'date',
+			'order'                  => 'DESC',
+			'fields'                 => 'ids',
+			'no_found_rows'          => true,
+			'ignore_sticky_posts'    => true,
+			'update_post_term_cache' => false,
+			'meta_query'             => array(
+				array(
+					'key'     => 'abh_editorial',
+					'value'   => '',
+					'compare' => '!=',
+				),
+			),
+		)
+	);
+	$scored = array();
+	foreach ( $q->posts as $id ) {
+		$id = (int) $id;
+		if ( $id < 1 || isset( $seen[ $id ] ) ) {
+			continue;
+		}
+		$score = abh_movie_related_fingerprint_score( $source, abh_movie_related_fingerprint( $id ) );
+		if ( $score < 1 ) {
+			continue;
+		}
+		$scored[] = array(
+			'id'    => $id,
+			'score' => $score,
+			'date'  => (string) get_post_field( 'post_date', $id ),
+		);
+	}
+	usort(
+		$scored,
+		function ( $a, $b ) {
+			if ( $a['score'] !== $b['score'] ) {
+				return $b['score'] <=> $a['score'];
+			}
+			return strcmp( $b['date'], $a['date'] );
+		}
+	);
+	return array_slice( wp_list_pluck( $scored, 'id' ), 0, $need );
 }
 
 function abh_movie_related_ids( $movie_id, $limit = 6 ) {
@@ -65,35 +198,9 @@ function abh_movie_related_ids( $movie_id, $limit = 6 ) {
 		}
 	}
 
-	if ( count( $ids ) < $limit && taxonomy_exists( 'movie_category' ) ) {
-		$terms = wp_get_post_terms( $movie_id, 'movie_category', array( 'fields' => 'ids' ) );
-		if ( ! is_wp_error( $terms ) && $terms ) {
-			$q = new WP_Query(
-				array(
-					'post_type'              => 'movie',
-					'post_status'            => 'publish',
-					'posts_per_page'         => 16,
-					'post__not_in'           => array_keys( $seen ),
-					'orderby'                => 'date',
-					'order'                  => 'DESC',
-					'no_found_rows'          => true,
-					'ignore_sticky_posts'    => true,
-					'update_post_term_cache' => false,
-					'tax_query'              => array(
-						array(
-							'taxonomy' => 'movie_category',
-							'terms'    => $terms,
-						),
-					),
-				)
-			);
-			foreach ( $q->posts as $post ) {
-				$push( $post->ID );
-				if ( count( $ids ) >= $limit ) {
-					break;
-				}
-			}
-			wp_reset_postdata();
+	if ( count( $ids ) < $limit ) {
+		foreach ( abh_movie_related_tmdb_ids( $movie_id, $seen, $limit - count( $ids ) ) as $id ) {
+			$push( $id );
 		}
 	}
 
@@ -294,13 +401,17 @@ add_action(
 		$css .= '.abh-fbia-banner-actions{display:flex;flex-wrap:wrap;gap:.5rem}';
 		$css .= '.abh-fbia-banner button,.abh-fbia-banner a{appearance:none;margin:0;padding:.35rem .7rem;border:1px solid #e8c27a;border-radius:999px;background:transparent;color:#e8c27a;font:inherit;font-weight:700;text-decoration:none;cursor:pointer}';
 		$css .= '.movie-page-watch{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:20px 28px;margin:0 0 1.4rem;width:100%}';
-		$css .= '.abh-guest-log{display:flex;flex-wrap:wrap;align-items:center;gap:.55rem .85rem;width:100%;margin:.35rem 0 .15rem}';
-		$css .= '.abh-guest-watched{appearance:none;margin:0;padding:.4rem .8rem;border:1px solid #c9d4db;border-radius:999px;background:#fff;color:#2A4657;font:inherit;font-weight:700;cursor:pointer}';
-		$css .= '.abh-guest-watched[aria-pressed="true"]{border-color:#C98C28;background:#fff8e8;color:#2A4657}';
+		$css .= 'body.single-movie .movie-page-layout>.abh-library-actions{justify-content:flex-start!important;text-align:left!important;margin:2px 0 12px}';
+		$css .= 'body.single-movie .movie-page-layout>.abh-movie-share{text-align:left}';
+		$css .= 'body.single-movie .movie-page-layout>.abh-movie-share .abh-movie-share-list{justify-content:flex-start}';
+		$css .= '.abh-guest-log{display:flex;flex-wrap:wrap;align-items:center;gap:.55rem .9rem;width:100%;margin:0}';
+		$css .= '.abh-guest-watched[aria-pressed="true"]{filter:none!important;box-shadow:inset 0 0 0 2px #2A4657!important}';
 		$css .= '.abh-guest-stars{display:flex;gap:2px}';
-		$css .= '.abh-guest-star{appearance:none;margin:0;padding:2px;border:0;background:transparent;color:#c5ced4;cursor:pointer;width:28px;height:28px}';
-		$css .= '.abh-guest-star svg{width:22px;height:22px;display:block;fill:currentColor}';
+		$css .= '.abh-guest-star{appearance:none;margin:0;padding:2px;border:0;background:transparent;color:#c5ced4;cursor:pointer;width:32px;height:32px}';
+		$css .= '.abh-guest-star svg{width:26px;height:26px;display:block;fill:currentColor}';
 		$css .= '.abh-guest-star.is-on{color:#d4a017}';
+		$css .= '.abh-library-notes-link,body.single-movie .abh-library-actions button.abh-library-login.abh-library-notes-link,body.single-movie .abh-library-actions button.abh-library-login.abh-library-notes-link:hover,body.single-movie .abh-library-actions button.abh-library-login.abh-library-notes-link:focus{appearance:none;margin:0;padding:0;border:0;background:none!important;box-shadow:none!important;color:#5c6f7c;font:inherit;font-size:.92rem;font-weight:700;text-decoration:underline;text-underline-offset:3px;cursor:pointer;transform:none}';
+		$css .= 'body.single-movie .abh-library-actions button.abh-library-login.abh-library-notes-link:hover,body.single-movie .abh-library-actions button.abh-library-login.abh-library-notes-link:focus{color:#a5874c}';
 		$css .= '.abh-guest-keep{width:100%;margin:0;color:#5c6f7c;font-size:.88rem}';
 		$css .= '.abh-guest-keep[hidden]{display:none!important}';
 		$css .= '.abh-guest-keep-link{appearance:none;margin:0;padding:0;border:0;background:none;color:#a5874c;font:inherit;font-weight:700;text-decoration:underline;text-underline-offset:2px;cursor:pointer}';
@@ -314,7 +425,7 @@ add_action(
 		$css .= '.abh-comment-verify-copy{margin:0 0 .7rem;color:#304657;font-weight:600;font-size:.95rem}';
 		$css .= '.abh-comment-verify-form{margin:0}';
 		$css .= 'body.abh-is-fbia .abh-google-login,body.abh-is-fbia .abh-login-social,body.abh-is-fbia .abh-comment-login-social,body.abh-is-fbia .abh-login-divider{display:none!important}';
-		wp_register_style( 'abh-fb-visit', false, array(), '1' );
+		wp_register_style( 'abh-fb-visit', false, array(), '1.2' );
 		wp_enqueue_style( 'abh-fb-visit' );
 		wp_add_inline_style( 'abh-fb-visit', $css );
 	}
