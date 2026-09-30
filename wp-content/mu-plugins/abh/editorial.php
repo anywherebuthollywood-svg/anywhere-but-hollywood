@@ -1081,6 +1081,14 @@ add_action(
 				} else {
 					echo '<p>Not posted to Facebook yet.</p>';
 				}
+				if ( $fb_id !== '' && current_user_can( 'edit_post', $post->ID ) ) {
+					$retract = wp_nonce_url(
+						admin_url( 'admin-post.php?action=abh_fb_retract_movie&movie_id=' . (int) $post->ID ),
+						'abh_fb_retract_movie_' . (int) $post->ID
+					);
+					echo '<p><a class="button" href="' . esc_url( $retract ) . '" onclick="return confirm(\'Delete the Facebook Page post and unlink it from this writeup?\');">Take down Facebook post</a></p>';
+					echo '<p class="description">Use this after a test post. It deletes the Page post and clears the link so a scheduled writeup can still post when it goes live.</p>';
+				}
 				if ( $error !== '' ) {
 					echo '<p style="color:#b32d2e">Last Facebook error: ' . esc_html( $error ) . '</p>';
 				}

@@ -262,10 +262,91 @@ function abh_public_media_url( $url ) {
 }
 
 /**
+ * Whether an image URL is hosted on the public site (Facebook can fetch it).
+ *
+ * @param string $url Image URL.
+ */
+function abh_share_image_is_ours( $url ) {
+	$host = function_exists( "abh_url_host" ) ? abh_url_host( $url ) : (string) wp_parse_url( $url, PHP_URL_HOST );
+	$host = preg_replace( "/^www\./", "", strtolower( (string) $host ) );
+	return $host === "anywherebuthollywood.com";
+}
+
+/**
+ * Poster Facebook should unfurl: same-origin file first, TMDB only if we have nothing local.
+ *
+ * @param int $movie_id Movie post ID.
+ * @return array{url:string,width:int,height:int}
+ */
+function abh_movie_share_image( $movie_id ) {
+	$movie_id = (int) $movie_id;
+	$out      = array(
+		"url"    => "",
+		"width"  => 0,
+		"height" => 0,
+	);
+	$local    = array();
+	$remote   = array();
+	$add      = static function ( $url, $width = 0, $height = 0 ) use ( &$local, &$remote ) {
+		$url = function_exists( "abh_public_media_url" ) ? abh_public_media_url( $url ) : trim( (string) $url );
+		if ( $url === "" ) {
+			return;
+		}
+		$row = array(
+			"url"    => $url,
+			"width"  => (int) $width,
+			"height" => (int) $height,
+		);
+		if ( abh_share_image_is_ours( $url ) ) {
+			$local[] = $row;
+			return;
+		}
+		$remote[] = $row;
+	};
+
+	$tid = get_post_thumbnail_id( $movie_id );
+	if ( $tid ) {
+		$url = "";
+		if ( function_exists( "abh_usable_attachment_url" ) ) {
+			$url = abh_usable_attachment_url( $tid, "full" );
+		}
+		if ( $url === "" ) {
+			$src = wp_get_attachment_image_src( $tid, "full" );
+			if ( is_array( $src ) && ! empty( $src[0] ) ) {
+				$url = $src[0];
+				$add( $url, isset( $src[1] ) ? $src[1] : 0, isset( $src[2] ) ? $src[2] : 0 );
+				$url = "";
+			}
+		}
+		if ( $url !== "" ) {
+			$meta = wp_get_attachment_image_src( $tid, "full" );
+			$add( $url, is_array( $meta ) && ! empty( $meta[1] ) ? $meta[1] : 0, is_array( $meta ) && ! empty( $meta[2] ) ? $meta[2] : 0 );
+		}
+	}
+
+	$meta_url = trim( (string) get_post_meta( $movie_id, "cf_poster_url", true ) );
+	if ( $meta_url !== "" ) {
+		$add( $meta_url );
+	}
+	if ( function_exists( "abh_movie_poster_source_url" ) ) {
+		$src = abh_movie_poster_source_url( $movie_id );
+		if ( $src !== "" ) {
+			$add( $src );
+		}
+	}
+
+	$pick = $local ? $local[0] : ( $remote ? $remote[0] : array() );
+	if ( $pick ) {
+		return array_merge( $out, $pick );
+	}
+	return $out;
+}
+
+/**
  * Open Graph fields for a movie page (Facebook comment unfurl).
  *
  * @param int $movie_id Movie post ID.
- * @return array<string,string>
+ * @return array<string,mixed>
  */
 function abh_movie_open_graph( $movie_id = 0 ) {
 	$movie_id = (int) $movie_id;
@@ -295,21 +376,16 @@ function abh_movie_open_graph( $movie_id = 0 ) {
 	}
 	$url = function_exists( "abh_public_permalink" ) ? abh_public_permalink( $movie_id ) : get_permalink( $movie_id );
 	$url = is_string( $url ) ? $url : "";
-	$image = "";
-	if ( function_exists( "abh_movie_poster_source_url" ) ) {
-		$image = abh_movie_poster_source_url( $movie_id );
-	}
-	if ( $image === "" ) {
-		$image = trim( (string) get_post_meta( $movie_id, "cf_poster_url", true ) );
-	}
-	$image = abh_public_media_url( $image );
+	$img = abh_movie_share_image( $movie_id );
 	return array(
-		"title"       => $label,
-		"description" => $desc,
-		"url"         => $url,
-		"image"       => $image,
-		"site_name"   => get_bloginfo( "name", "display" ),
-		"type"        => "video.movie",
+		"title"        => $label,
+		"description"  => $desc,
+		"url"          => $url,
+		"image"        => $img["url"],
+		"image_width"  => (int) $img["width"],
+		"image_height" => (int) $img["height"],
+		"site_name"    => get_bloginfo( "name", "display" ),
+		"type"         => "video.movie",
 	);
 }
 
@@ -338,6 +414,11 @@ add_action(
 		}
 		if ( $og["image"] !== "" ) {
 			echo '<meta property="og:image" content="' . esc_url( $og["image"] ) . '" />' . "\n";
+			echo '<meta property="og:image:secure_url" content="' . esc_url( $og["image"] ) . '" />' . "\n";
+			if ( ! empty( $og["image_width"] ) && ! empty( $og["image_height"] ) ) {
+				echo '<meta property="og:image:width" content="' . (int) $og["image_width"] . '" />' . "\n";
+				echo '<meta property="og:image:height" content="' . (int) $og["image_height"] . '" />' . "\n";
+			}
 			if ( $og["title"] !== "" ) {
 				echo '<meta property="og:image:alt" content="' . esc_attr( $og["title"] ) . '" />' . "\n";
 			}

@@ -794,6 +794,28 @@ function abh_compose_writeup_handle_post() {
 		return new WP_Error( 'abh_nonce', 'Invalid form submission.' );
 	}
 
+	if ( ! empty( $_POST['abh_compose_retract_fb'] ) ) {
+		$movie_id = isset( $_POST['abh_movie_id'] ) ? (int) $_POST['abh_movie_id'] : 0;
+		$post     = $movie_id ? get_post( $movie_id ) : null;
+		if ( ! $post || $post->post_type !== 'movie' ) {
+			return new WP_Error( 'abh_movie', 'Open a movie before taking down its Facebook post.' );
+		}
+		if ( ! function_exists( 'abh_fb_retract_movie_post' ) ) {
+			return new WP_Error( 'abh_fb_retract', 'Facebook take-down is not available.' );
+		}
+		$out = abh_fb_retract_movie_post( $movie_id );
+		return array(
+			'movie_id'     => $movie_id,
+			'title'        => get_the_title( $movie_id ),
+			'url'          => get_permalink( $movie_id ),
+			'local'        => false,
+			'fb'           => null,
+			'fb_retracted' => true,
+			'fb_deleted'   => ! empty( $out['deleted'] ),
+			'fb_warning'   => isset( $out['warning'] ) ? (string) $out['warning'] : '',
+		);
+	}
+
 	$push_only = ! empty( $_POST['abh_compose_push_fb'] );
 	if ( $push_only ) {
 		$movie_id = isset( $_POST['abh_movie_id'] ) ? (int) $_POST['abh_movie_id'] : 0;
@@ -1365,13 +1387,14 @@ function abh_compose_writeup_page() {
 	}
 
 	$result = null;
-	if ( isset( $_POST['abh_compose_submit'] ) || isset( $_POST['abh_compose_push_fb'] ) || isset( $_POST['abh_compose_draft'] ) || isset( $_POST['abh_compose_facts'] ) || isset( $_POST['abh_compose_pending'] ) ) {
+	if ( isset( $_POST['abh_compose_submit'] ) || isset( $_POST['abh_compose_push_fb'] ) || isset( $_POST['abh_compose_draft'] ) || isset( $_POST['abh_compose_facts'] ) || isset( $_POST['abh_compose_pending'] ) || isset( $_POST['abh_compose_retract_fb'] ) ) {
 		$result = abh_compose_writeup_handle_post();
 	}
 	$draft_saved   = is_array( $result ) && ! empty( $result['draft'] ) && ! empty( $result['movie_id'] );
 	$pending_saved = is_array( $result ) && ! empty( $result['pending'] ) && ! empty( $result['movie_id'] );
 	$updated       = is_array( $result ) && ! empty( $result['updated'] ) && ! empty( $result['movie_id'] );
 	$facts_saved   = is_array( $result ) && ! empty( $result['facts_saved'] ) && ! empty( $result['movie_id'] );
+	$fb_retracted  = is_array( $result ) && ! empty( $result['fb_retracted'] ) && ! empty( $result['movie_id'] );
 
 	$sticky        = is_wp_error( $result );
 	$sticky_mode   = 'tmdb';
@@ -1428,7 +1451,7 @@ function abh_compose_writeup_page() {
 		}
 		$sticky_facts = abh_compose_posted_film_facts();
 	} else {
-		$load_id = ( $draft_saved || $pending_saved || $updated || $facts_saved ) ? (int) $result['movie_id'] : ( isset( $_GET['movie'] ) ? absint( $_GET['movie'] ) : 0 );
+		$load_id = ( $draft_saved || $pending_saved || $updated || $facts_saved || $fb_retracted ) ? (int) $result['movie_id'] : ( isset( $_GET['movie'] ) ? absint( $_GET['movie'] ) : 0 );
 		if ( $load_id ) {
 			$state = abh_compose_movie_form_state( $load_id );
 			if ( is_array( $state ) ) {
@@ -1456,7 +1479,7 @@ function abh_compose_writeup_page() {
 			}
 		}
 	}
-	$show_form    = ! is_array( $result ) || $draft_saved || $pending_saved || $updated || $facts_saved;
+	$show_form    = ! is_array( $result ) || $draft_saved || $pending_saved || $updated || $facts_saved || $fb_retracted;
 	$movie_kind   = $sticky_movie > 0 ? abh_compose_movie_kind( $sticky_movie ) : 'new';
 	$publish_ts   = abh_timestamp_from_site_datetime( $sticky_when );
 	if ( $publish_ts > time() + 30 ) {
@@ -1620,6 +1643,18 @@ function abh_compose_writeup_page() {
 			</p></div>
 		<?php endif; ?>
 
+		<?php if ( $fb_retracted && $sticky_movie ) : ?>
+			<div class="notice notice-success is-dismissible"><p>
+				Took down the Facebook post for <strong><?php echo esc_html( get_the_title( $sticky_movie ) ); ?></strong>. It is not marked as posted.
+				<?php if ( function_exists( 'abh_writeup_is_held' ) && abh_writeup_is_held( $sticky_movie ) && get_post_meta( $sticky_movie, 'abh_fb_push_when_live', true ) === '1' ) : ?>
+					Facebook will post when this writeup goes live.
+				<?php endif; ?>
+			</p></div>
+			<?php if ( ! empty( $result['fb_warning'] ) ) : ?>
+				<div class="notice notice-warning"><p><?php echo esc_html( (string) $result['fb_warning'] ); ?></p></div>
+			<?php endif; ?>
+		<?php endif; ?>
+
 		<?php if ( is_wp_error( $result ) ) : ?>
 			<div class="notice notice-error"><p><?php echo esc_html( $result->get_error_message() ); ?></p></div>
 		<?php elseif ( is_array( $result ) && ! $draft_saved && ! $updated && ! $facts_saved ) : ?>
@@ -1728,7 +1763,7 @@ function abh_compose_writeup_page() {
 						<?php endif; ?>
 					</form>
 				</div>
-			<?php elseif ( $posted_id && $fb_linked !== '' && empty( $result['fb'] ) ) : ?>
+			<?php elseif ( $posted_id && $fb_linked !== '' && empty( $result['fb'] ) && empty( $result['fb_retracted'] ) ) : ?>
 				<div class="notice notice-info"><p>
 					Already on Facebook
 					<?php if ( $fb_url !== '' ) : ?>
@@ -2025,6 +2060,23 @@ function abh_compose_writeup_page() {
 				</div>
 				<?php elseif ( function_exists( 'abh_fb_has_credentials' ) && abh_fb_has_credentials() ) : ?>
 				<p class="description"><?php echo esc_html( function_exists( 'abh_fb_outbound_disabled_message' ) ? abh_fb_outbound_disabled_message() : 'Facebook posting is turned off on this environment.' ); ?></p>
+				<?php endif; ?>
+				<?php
+				$form_fb_id  = $sticky_movie ? (string) get_post_meta( $sticky_movie, 'abh_fb_post_id', true ) : '';
+				$form_fb_url = $sticky_movie ? (string) get_post_meta( $sticky_movie, 'abh_fb_post_url', true ) : '';
+				?>
+				<?php if ( $form_fb_id !== '' ) : ?>
+				<div class="abh-field" id="abh_fb_take_down_wrap">
+					<p>
+						Already on Facebook
+						<?php if ( $form_fb_url !== '' ) : ?>
+							— <a href="<?php echo esc_url( $form_fb_url ); ?>" target="_blank" rel="noopener">view post</a>
+						<?php endif; ?>
+						.
+					</p>
+					<button type="submit" name="abh_compose_retract_fb" value="1" class="button" onclick="return confirm('Delete the Facebook Page post and unlink it from this writeup?');">Take down Facebook post</button>
+					<p class="description">Use this after a test post. It deletes the Page post and clears the link so a scheduled writeup can still post when it goes live.</p>
+				</div>
 				<?php endif; ?>
 				<?php $show_pending = in_array( $movie_kind, array( 'new', 'draft', 'catalog' ), true ); ?>
 				<div class="abh-actions">

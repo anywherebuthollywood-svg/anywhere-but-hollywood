@@ -90,6 +90,10 @@ test.describe('facebook traffic copy', () => {
     expect(check.og_host).toBe('anywherebuthollywood.com');
     expect(check.og_title).toBe(check.label);
     expect(check.og_image_https).toBe(true);
+    expect(check.og_image_is_logo).toBe(false);
+    if (check.og_image_is_ours === false) {
+      throw new Error('Share image should be on anywherebuthollywood.com so Facebook can fetch it. Got ' + check.og_image);
+    }
 
     await openFirstWriteup(page);
     const og = await page.evaluate(() => {
@@ -108,6 +112,7 @@ test.describe('facebook traffic copy', () => {
     expect(og.title).toMatch(/\(\d{4}\)$/);
     expect(og.url).toContain('https://anywherebuthollywood.com/');
     expect(og.image).toMatch(/^https:\/\//);
+    expect(og.image).not.toMatch(/logo|cameraguy/i);
   });
 
   test('the movie editor has a Facebook thread reply to copy', async ({ page }) => {
@@ -127,5 +132,46 @@ test.describe('facebook traffic copy', () => {
     await expect(page.locator('#abh_fb_first_comment')).toHaveAttribute('placeholder', check.heading);
     await expect(page.getByRole('button', { name: 'Copy reply' })).toBeVisible();
     await expect(page.getByText('Paste this under a comment asking where to watch')).toBeVisible();
+  });
+
+  test('clearing a test Facebook link keeps the schedule', () => {
+    const check = wp('retract');
+    if (check.error) {
+      throw new Error(check.error);
+    }
+    expect(check.linked_after).toBe(false);
+    expect(check.url_after).toBe('');
+    expect(check.comment_after).toBe('');
+    expect(check.hold_after).toBeGreaterThan(Math.floor(Date.now() / 1000));
+    expect(check.when_live).toBe('1');
+    expect(check.post_time).toBe('2026-10-09T22:30:00+0000');
+    expect(check.keys).toContain('abh_fb_post_id');
+    expect(check.keys).not.toContain('abh_fb_push_when_live');
+    expect(check.keys).not.toContain('abh_writeup_hold_until');
+  });
+
+  test('compose can take down a test Facebook post', async ({ page }) => {
+    const admin = wp('ensure', 'admin.php');
+    if (admin.error) {
+      throw new Error(admin.error);
+    }
+    const seed = wp('seed-retract');
+    if (seed.error) {
+      throw new Error(seed.error);
+    }
+    try {
+      await signIn(page);
+      await page.goto(`/wp-admin/edit.php?post_type=movie&page=abh-compose-writeup&movie=${seed.id}`, {
+        waitUntil: 'domcontentloaded',
+      });
+      const takeDown = page.getByRole('button', { name: 'Take down Facebook post' });
+      await expect(takeDown).toBeVisible();
+      page.once('dialog', (dialog) => dialog.accept());
+      await takeDown.click();
+      await expect(page.getByText('Took down the Facebook post')).toBeVisible();
+      await expect(takeDown).toHaveCount(0);
+    } finally {
+      wp('cleanup-retract');
+    }
   });
 });

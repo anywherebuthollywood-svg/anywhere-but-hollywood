@@ -115,13 +115,127 @@ if ( $action === 'copy' ) {
 				'clean_keeps_body' => $cleaned !== '' && strpos( $cleaned, 'first comment' ) === false,
 				'og_host'          => isset( $og['url'] ) ? (string) wp_parse_url( $og['url'], PHP_URL_HOST ) : '',
 				'og_title'         => isset( $og['title'] ) ? $og['title'] : '',
+				'og_image'         => isset( $og['image'] ) ? (string) $og['image'] : '',
 				'og_image_https'   => isset( $og['image'] ) && strpos( (string) $og['image'], 'https://' ) === 0,
+				'og_image_is_ours' => isset( $og['image'] ) && function_exists( 'abh_share_image_is_ours' ) && abh_share_image_is_ours( $og['image'] ),
+				'og_image_is_logo' => isset( $og['image'] ) && (bool) preg_match( '/logo|cameraguy/i', (string) $og['image'] ),
 				'custom_got_link'  => strpos( $custom_plain, 'utm_source=facebook' ) !== false && substr_count( strtolower( $custom_plain ), 'anywherebuthollywood.com' ) === 1,
 				'custom_kept_one'  => substr_count( strtolower( $custom_linked ), 'anywherebuthollywood.com' ) === 1 && strpos( $custom_linked, 'utm_source=facebook' ) === false,
 				'empty'            => $empty,
 			)
 		)
 	);
+	return;
+}
+
+function abh_test_facebook_link_snapshot( $id ) {
+	$id   = (int) $id;
+	$keys = array(
+		'abh_fb_post_id',
+		'abh_fb_post_url',
+		'abh_fb_physical_comment_id',
+		'abh_fb_first_comment_url',
+		'abh_fb_push_at',
+		'abh_fb_push_error',
+		'abh_fb_insights',
+		'abh_fb_insights_at',
+		'abh_fb_push_lock',
+		'abh_fb_post_time',
+		'abh_fb_push_when_live',
+		'abh_writeup_hold_until',
+		'abh_fb_first_comment',
+	);
+	$out = array();
+	foreach ( $keys as $key ) {
+		$out[ $key ] = get_post_meta( $id, $key, true );
+	}
+	return $out;
+}
+
+function abh_test_facebook_restore_snapshot( $id, $snap ) {
+	$id = (int) $id;
+	if ( $id < 1 || ! is_array( $snap ) ) {
+		return;
+	}
+	foreach ( $snap as $key => $val ) {
+		if ( $val === '' || $val === null || $val === false ) {
+			delete_post_meta( $id, $key );
+		} else {
+			update_post_meta( $id, $key, $val );
+		}
+	}
+}
+
+function abh_test_facebook_pick_any() {
+	$picked = abh_test_facebook_pick_movies();
+	$id     = (int) $picked['with'] ? (int) $picked['with'] : (int) $picked['without'];
+	return $id;
+}
+
+if ( $action === 'retract' ) {
+	$id = abh_test_facebook_pick_any();
+	if ( $id < 1 ) {
+		abh_test_facebook_json( array( 'error' => 'No published movie.' ) );
+		return;
+	}
+	$snap = abh_test_facebook_link_snapshot( $id );
+	update_post_meta( $id, 'abh_fb_post_id', 'TEST_POST_ID' );
+	update_post_meta( $id, 'abh_fb_post_url', 'https://www.facebook.com/test' );
+	update_post_meta( $id, 'abh_fb_physical_comment_id', 'TEST_COMMENT_ID' );
+	update_post_meta( $id, 'abh_fb_first_comment_url', 'https://www.facebook.com/test?comment_id=1' );
+	update_post_meta( $id, 'abh_fb_push_at', '123' );
+	update_post_meta( $id, 'abh_fb_push_error', 'nope' );
+	$hold_until = time() + DAY_IN_SECONDS;
+	update_post_meta( $id, 'abh_writeup_hold_until', (string) $hold_until );
+	update_post_meta( $id, 'abh_fb_push_when_live', '1' );
+	update_post_meta( $id, 'abh_fb_post_time', '2026-10-09T22:30:00+0000' );
+	if ( ! function_exists( 'abh_fb_clear_outbound_link' ) ) {
+		abh_test_facebook_restore_snapshot( $id, $snap );
+		abh_test_facebook_json( array( 'error' => 'abh_fb_clear_outbound_link missing.' ) );
+		return;
+	}
+	abh_fb_clear_outbound_link( $id );
+	$after = array(
+		'id'            => $id,
+		'linked_before' => true,
+		'linked_after'  => (string) get_post_meta( $id, 'abh_fb_post_id', true ) !== '',
+		'url_after'     => (string) get_post_meta( $id, 'abh_fb_post_url', true ),
+		'comment_after' => (string) get_post_meta( $id, 'abh_fb_physical_comment_id', true ),
+		'hold_after'    => (int) get_post_meta( $id, 'abh_writeup_hold_until', true ),
+		'when_live'     => (string) get_post_meta( $id, 'abh_fb_push_when_live', true ),
+		'post_time'     => (string) get_post_meta( $id, 'abh_fb_post_time', true ),
+		'keys'          => function_exists( 'abh_fb_outbound_link_meta_keys' ) ? abh_fb_outbound_link_meta_keys() : array(),
+	);
+	abh_test_facebook_restore_snapshot( $id, $snap );
+	abh_test_facebook_json( $after );
+	return;
+}
+
+if ( $action === 'seed-retract' ) {
+	$id = abh_test_facebook_pick_any();
+	if ( $id < 1 ) {
+		abh_test_facebook_json( array( 'error' => 'No published movie.' ) );
+		return;
+	}
+	update_option( 'abh_playwright_fb_retract', array( 'id' => $id, 'snap' => abh_test_facebook_link_snapshot( $id ) ), false );
+	update_post_meta( $id, 'abh_fb_post_id', 'TEST_POST_ID' );
+	update_post_meta( $id, 'abh_fb_post_url', 'https://www.facebook.com/test' );
+	abh_test_facebook_json(
+		array(
+			'id'  => $id,
+			'url' => admin_url( 'edit.php?post_type=movie&page=abh-compose-writeup&movie=' . $id ),
+		)
+	);
+	return;
+}
+
+if ( $action === 'cleanup-retract' ) {
+	$stored = get_option( 'abh_playwright_fb_retract', null );
+	delete_option( 'abh_playwright_fb_retract' );
+	if ( is_array( $stored ) && ! empty( $stored['id'] ) && isset( $stored['snap'] ) ) {
+		abh_test_facebook_restore_snapshot( (int) $stored['id'], $stored['snap'] );
+	}
+	abh_test_facebook_json( array( 'ok' => true ) );
 	return;
 }
 

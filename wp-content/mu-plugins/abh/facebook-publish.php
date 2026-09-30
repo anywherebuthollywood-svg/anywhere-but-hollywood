@@ -109,6 +109,74 @@ function abh_fb_graph_post( $path, $fields ) {
 }
 
 /**
+ * DELETE a Graph object (Page post or comment).
+ *
+ * @param string $path Path after version, e.g. "{post-id}".
+ * @return array|WP_Error Decoded JSON body.
+ */
+function abh_fb_graph_delete( $path ) {
+	if ( ! abh_fb_outbound_allowed() ) {
+		return new WP_Error( 'abh_fb_disabled', abh_fb_outbound_disabled_message() );
+	}
+	$path  = ltrim( (string) $path, '/' );
+	$token = abh_fb_page_token();
+	if ( $token === '' ) {
+		return new WP_Error( 'abh_fb_missing', 'Facebook Page access token is not set.' );
+	}
+	if ( $path === '' ) {
+		return new WP_Error( 'abh_fb_missing', 'Facebook object id is missing.' );
+	}
+	$url = add_query_arg(
+		array(
+			'access_token' => $token,
+		),
+		'https://graph.facebook.com/' . abh_fb_graph_api_version() . '/' . $path
+	);
+	$res = wp_remote_request(
+		$url,
+		array(
+			'method'  => 'DELETE',
+			'timeout' => 25,
+		)
+	);
+	if ( is_wp_error( $res ) ) {
+		return $res;
+	}
+	$code = (int) wp_remote_retrieve_response_code( $res );
+	$body = json_decode( wp_remote_retrieve_body( $res ), true );
+	if ( $code >= 400 || ! is_array( $body ) ) {
+		$msg = 'Facebook delete failed.';
+		if ( isset( $body['error']['message'] ) ) {
+			$msg = (string) $body['error']['message'];
+		}
+		$err = new WP_Error( 'abh_fb_api', $msg );
+		if ( isset( $body['error']['code'] ) ) {
+			$err->add_data( array( 'fb_code' => (int) $body['error']['code'] ) );
+		}
+		return $err;
+	}
+	return $body;
+}
+
+/**
+ * Whether a Graph error means the object is already gone.
+ *
+ * @param WP_Error $err Graph error.
+ * @return bool
+ */
+function abh_fb_graph_error_is_missing( $err ) {
+	if ( ! is_wp_error( $err ) ) {
+		return false;
+	}
+	$data = $err->get_error_data();
+	$code = ( is_array( $data ) && isset( $data['fb_code'] ) ) ? (int) $data['fb_code'] : 0;
+	if ( in_array( $code, array( 100, 803 ), true ) ) {
+		return true;
+	}
+	return (bool) preg_match( '/does not exist|unsupported (get|delete) request|has been deleted/i', $err->get_error_message() );
+}
+
+/**
  * Whether this site URL is reachable by Facebook's crawlers.
  */
 function abh_fb_site_urls_are_public() {
@@ -1098,6 +1166,78 @@ function abh_fb_already_linked_result( $movie_id, $existing ) {
 }
 
 /**
+ * Meta that marks a movie as already posted to Facebook.
+ *
+ * @return string[]
+ */
+function abh_fb_outbound_link_meta_keys() {
+	return array(
+		'abh_fb_post_id',
+		'abh_fb_post_url',
+		'abh_fb_physical_comment_id',
+		'abh_fb_first_comment_url',
+		'abh_fb_push_at',
+		'abh_fb_push_error',
+		'abh_fb_insights',
+		'abh_fb_insights_at',
+		'abh_fb_push_lock',
+	);
+}
+
+/**
+ * Unlink a movie from its Facebook Page post without changing the schedule.
+ *
+ * @param int $movie_id Movie post ID.
+ */
+function abh_fb_clear_outbound_link( $movie_id ) {
+	$movie_id = (int) $movie_id;
+	if ( $movie_id < 1 ) {
+		return;
+	}
+	foreach ( abh_fb_outbound_link_meta_keys() as $key ) {
+		delete_post_meta( $movie_id, $key );
+	}
+}
+
+/**
+ * Delete the Page post (if Facebook still has it) and clear the local link.
+ *
+ * Leaves hold time, "post when live", photos, and first-comment copy alone
+ * so a scheduled writeup can post for real later.
+ *
+ * @param int $movie_id Movie post ID.
+ * @return array{cleared:bool,deleted:bool,warning:string}
+ */
+function abh_fb_retract_movie_post( $movie_id ) {
+	$movie_id = (int) $movie_id;
+	$fb_id    = $movie_id > 0 ? (string) get_post_meta( $movie_id, 'abh_fb_post_id', true ) : '';
+	$deleted  = false;
+	$warning  = '';
+	if ( $fb_id !== '' ) {
+		if ( ! abh_fb_outbound_allowed() ) {
+			$warning = abh_fb_outbound_disabled_message();
+		} else {
+			$body = abh_fb_graph_delete( rawurlencode( $fb_id ) );
+			if ( is_wp_error( $body ) ) {
+				if ( abh_fb_graph_error_is_missing( $body ) ) {
+					$deleted = true;
+				} else {
+					$warning = $body->get_error_message();
+				}
+			} else {
+				$deleted = true;
+			}
+		}
+	}
+	abh_fb_clear_outbound_link( $movie_id );
+	return array(
+		'cleared' => true,
+		'deleted' => $deleted,
+		'warning' => $warning,
+	);
+}
+
+/**
  * Exclusive lock so two requests cannot both POST /feed for the same movie.
  *
  * @param int $movie_id Movie post ID.
@@ -1904,6 +2044,30 @@ add_action(
 );
 
 add_action(
+	'admin_post_abh_fb_retract_movie',
+	function () {
+		$movie_id = isset( $_GET['movie_id'] ) ? (int) $_GET['movie_id'] : 0;
+		if ( $movie_id < 1 || ! current_user_can( 'edit_post', $movie_id ) ) {
+			wp_die( esc_html__( 'You cannot take down this Facebook post.', 'abh' ) );
+		}
+		check_admin_referer( 'abh_fb_retract_movie_' . $movie_id );
+		$notice_key = 'abh_fb_push_notice_' . get_current_user_id();
+		if ( ! function_exists( 'abh_fb_retract_movie_post' ) ) {
+			set_transient( $notice_key, array( 'ok' => false, 'error' => 'Facebook take-down is not available.' ), 120 );
+		} else {
+			$out = abh_fb_retract_movie_post( $movie_id );
+			set_transient( $notice_key, array_merge( array( 'ok' => true, 'retracted' => true ), $out ), 120 );
+		}
+		$redirect = get_edit_post_link( $movie_id, 'raw' );
+		if ( ! is_string( $redirect ) || $redirect === '' ) {
+			$redirect = admin_url( 'edit.php?post_type=movie' );
+		}
+		wp_safe_redirect( $redirect );
+		exit;
+	}
+);
+
+add_action(
 	'admin_notices',
 	function () {
 		$screen = function_exists( 'get_current_screen' ) ? get_current_screen() : null;
@@ -1918,6 +2082,13 @@ add_action(
 		delete_transient( $key );
 		if ( empty( $note['ok'] ) ) {
 			echo '<div class="notice notice-error"><p>Facebook: ' . esc_html( (string) ( isset( $note['error'] ) ? $note['error'] : 'Publish failed.' ) ) . '</p></div>';
+			return;
+		}
+		if ( ! empty( $note['retracted'] ) ) {
+			echo '<div class="notice notice-success"><p>Took down the Facebook post. This writeup is not marked as posted.</p></div>';
+			if ( ! empty( $note['warning'] ) ) {
+				echo '<div class="notice notice-warning"><p>' . esc_html( (string) $note['warning'] ) . '</p></div>';
+			}
 			return;
 		}
 		if ( ! empty( $note['skipped'] ) ) {
