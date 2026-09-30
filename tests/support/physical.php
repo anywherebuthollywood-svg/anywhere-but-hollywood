@@ -70,6 +70,19 @@ function abh_test_physical_restore_quota() {
 	abh_physical_quota_alert_clear();
 }
 
+function abh_test_physical_restore_last() {
+	$snap = get_option( 'abh_playwright_physical_last', null );
+	delete_option( 'abh_playwright_physical_last' );
+	if ( $snap === null ) {
+		return;
+	}
+	if ( is_array( $snap ) && $snap ) {
+		update_option( 'abh_physical_refresh_last', $snap, false );
+		return;
+	}
+	delete_option( 'abh_physical_refresh_last' );
+}
+
 function abh_test_physical_delete_play_discs() {
 	$posts = get_posts(
 		array(
@@ -89,6 +102,8 @@ if ( $action === 'snapshot' ) {
 	update_option( 'abh_playwright_physical_queue', abh_physical_empty_queue_get(), false );
 	$quota = abh_physical_quota_alert_get();
 	update_option( 'abh_playwright_physical_quota', $quota ? $quota : array(), false );
+	$last = get_option( 'abh_physical_refresh_last', array() );
+	update_option( 'abh_playwright_physical_last', is_array( $last ) ? $last : array(), false );
 	abh_test_physical_json( array( 'ok' => true ) );
 	return;
 }
@@ -96,6 +111,7 @@ if ( $action === 'snapshot' ) {
 if ( $action === 'cleanup' ) {
 	abh_test_physical_restore_queue();
 	abh_test_physical_restore_quota();
+	abh_test_physical_restore_last();
 	abh_test_physical_delete_play_discs();
 	abh_test_physical_json( array( 'ok' => true ) );
 	return;
@@ -287,6 +303,157 @@ if ( $action === 'empty-listing' ) {
 			'more_first'      => $more_first,
 			'more_summary'    => $rest === 1 ? '1 more without discs' : ( $rest ? $rest . ' more without discs' : '' ),
 			'total_label'     => (int) $list['total'] === 1 ? '1 film without discs.' : (int) $list['total'] . ' films without discs.',
+		)
+	);
+	return;
+}
+
+if ( $action === 'last-run-setup' ) {
+	$picked  = abh_test_physical_pick_movies();
+	$hit     = (int) $picked['with'];
+	$miss    = (int) $picked['without'];
+	if ( $hit < 1 || $miss < 1 ) {
+		abh_test_physical_json( array( 'error' => 'Need one listed film and one empty listing.' ) );
+		return;
+	}
+	$kept = 0;
+	$q    = new WP_Query(
+		array(
+			'post_type'              => 'movie',
+			'post_status'            => 'publish',
+			'posts_per_page'         => 80,
+			'fields'                 => 'ids',
+			'no_found_rows'          => true,
+			'ignore_sticky_posts'    => true,
+			'update_post_term_cache' => false,
+		)
+	);
+	foreach ( $q->posts as $id ) {
+		$id = (int) $id;
+		if ( $id === $hit || $id === $miss || abh_physical_movie_listing_empty( $id ) ) {
+			continue;
+		}
+		$kept = $id;
+		break;
+	}
+	$results = array(
+		array(
+			'id'    => $hit,
+			'added' => 2,
+			'empty' => false,
+			'found' => 4,
+		),
+		array(
+			'id'    => $miss,
+			'added' => 0,
+			'empty' => true,
+			'found' => 0,
+		),
+	);
+	if ( $kept ) {
+		$results[] = array(
+			'id'    => $kept,
+			'added' => 0,
+			'empty' => false,
+			'found' => 1,
+		);
+	}
+	update_option(
+		'abh_physical_refresh_last',
+		array(
+			'at'      => time(),
+			'movies'  => count( $results ),
+			'added'   => 2,
+			'empty'   => 1,
+			'error'   => '',
+			'pending' => count( $results ),
+			'results' => $results,
+		),
+		false
+	);
+	$groups = abh_physical_refresh_last_groups();
+	abh_test_physical_json(
+		array(
+			'hit'          => $hit,
+			'miss'         => $miss,
+			'kept'         => $kept,
+			'hit_label'    => abh_physical_empty_movie_label( $hit ),
+			'miss_label'   => abh_physical_empty_movie_label( $miss ),
+			'kept_label'   => $kept ? abh_physical_empty_movie_label( $kept ) : '',
+			'grouped_hit'  => $groups['hits'] === array( $hit ),
+			'grouped_miss' => $groups['misses'] === array( $miss ),
+			'grouped_kept' => $kept ? $groups['kept'] === array( $kept ) : $groups['kept'] === array(),
+		)
+	);
+	return;
+}
+
+if ( $action === 'manual-scan' ) {
+	$picked = abh_test_physical_pick_movies();
+	$id     = (int) $picked['without'];
+	if ( $id < 1 ) {
+		abh_test_physical_json( array( 'error' => 'No empty physical listing.' ) );
+		return;
+	}
+	$prev_seen  = (string) get_post_meta( $id, 'abh_physical_refreshed_at', true );
+	$prev_rev   = (string) get_post_meta( $id, 'abh_physical_search_rev', true );
+	$prev_queue = abh_physical_empty_queue_get();
+	$prev_last  = get_option( 'abh_physical_refresh_last', array() );
+	delete_post_meta( $id, 'abh_physical_refreshed_at' );
+
+	$no_movie = abh_physical_record_manual_search( 0, array( array( 'format' => 'dvd' ) ) );
+	$quota    = abh_physical_record_manual_search( $id, new WP_Error( 'abh_upcmdb_quota', 'UPCMDB monthly request limit reached.' ) );
+	$upc      = abh_physical_record_manual_search( $id, new WP_Error( 'abh_upcitemdb_quota', 'UPCitemdb monthly request limit reached.' ) );
+	$auth     = abh_physical_record_manual_search( $id, new WP_Error( 'abh_upcmdb_auth', 'UPCMDB rejected the key.' ) );
+	$http     = abh_physical_record_manual_search( $id, new WP_Error( 'abh_upcmdb_http', 'Network blip.' ) );
+	$failed   = (int) get_post_meta( $id, 'abh_physical_refreshed_at', true );
+
+	$empty       = abh_physical_record_manual_search( $id, new WP_Error( 'abh_claude_empty', 'No disc editions were found.' ) );
+	$empty_stamp = (int) get_post_meta( $id, 'abh_physical_refreshed_at', true );
+	$after_empty = abh_physical_empty_listing();
+	$last_after_empty = get_option( 'abh_physical_refresh_last', array() );
+
+	delete_post_meta( $id, 'abh_physical_refreshed_at' );
+	$found       = abh_physical_record_manual_search( $id, array( array( 'format' => 'dvd', 'label' => 'ABH Playwright Physical' ) ) );
+	$found_stamp = (int) get_post_meta( $id, 'abh_physical_refreshed_at', true );
+	$after_found = abh_physical_empty_listing();
+	$last_after_found = get_option( 'abh_physical_refresh_last', array() );
+
+	if ( $prev_seen !== '' ) {
+		update_post_meta( $id, 'abh_physical_refreshed_at', $prev_seen );
+	} else {
+		delete_post_meta( $id, 'abh_physical_refreshed_at' );
+	}
+	if ( $prev_rev !== '' ) {
+		update_post_meta( $id, 'abh_physical_search_rev', $prev_rev );
+	} else {
+		delete_post_meta( $id, 'abh_physical_search_rev' );
+	}
+	abh_physical_empty_queue_save( $prev_queue );
+	if ( is_array( $prev_last ) && $prev_last ) {
+		update_option( 'abh_physical_refresh_last', $prev_last, false );
+	} else {
+		delete_option( 'abh_physical_refresh_last' );
+	}
+
+	abh_test_physical_json(
+		array(
+			'id'                 => $id,
+			'no_movie'           => $no_movie === false,
+			'quota_ignored'      => $quota === false,
+			'upc_quota_ignored'  => $upc === false,
+			'auth_ignored'       => $auth === false,
+			'http_ignored'       => $http === false,
+			'failed_unstamped'   => $failed < 1,
+			'empty_noted'        => (bool) $empty,
+			'empty_stamped'      => $empty_stamp >= 1,
+			'empty_in_open'      => in_array( $id, $after_empty['open'], true ),
+			'empty_in_more'      => in_array( $id, $after_empty['more'], true ),
+			'found_noted'        => (bool) $found,
+			'found_stamped'      => $found_stamp >= 1,
+			'found_in_open'      => in_array( $id, $after_found['open'], true ),
+			'found_in_more'      => in_array( $id, $after_found['more'], true ),
+			'last_run_untouched' => $last_after_empty === $prev_last && $last_after_found === $prev_last,
 		)
 	);
 	return;

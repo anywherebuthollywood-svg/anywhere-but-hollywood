@@ -319,17 +319,8 @@ function abh_claude_settings_page() {
 	echo '</td></tr><tr><th>Physical listing refresh</th><td>';
 	echo '<label><input type="checkbox" name="abh_physical_refresh" value="1"' . checked( function_exists( 'abh_physical_refresh_enabled' ) && abh_physical_refresh_enabled(), true, false ) . ' /> Once a day, look up new disc editions from UPCMDB</label>';
 	echo '<p class="description">Live only. Twelve published movies a day, starting with those checked least recently, using the IMDb id so each pass is one lookup. New catalog rows are added; staff edits, member listings, and editions you removed stay put. If UPCMDB still finds nothing, you get an admin notice and email instead of a Claude search. Manual Search Physical Media can still use Claude when catalogs miss.</p>';
-	$last = get_option( 'abh_physical_refresh_last', array() );
-	if ( is_array( $last ) && ! empty( $last['at'] ) ) {
-		$when = function_exists( 'abh_disc_short_date' ) ? abh_disc_short_date( $last['at'] ) : date_i18n( 'n/j/Y', (int) $last['at'] );
-		$line = 'Last run ' . $when . ': ' . (int) $last['movies'] . ' movies, ' . (int) $last['added'] . ' editions added.';
-		if ( ! empty( $last['empty'] ) ) {
-			$line .= ' ' . ( (int) $last['empty'] === 1 ? '1 still empty.' : (int) $last['empty'] . ' still empty.' );
-		}
-		if ( ! empty( $last['error'] ) ) {
-			$line .= ' ' . (string) $last['error'];
-		}
-		echo '<p>' . esc_html( $line ) . '</p>';
+	if ( function_exists( 'abh_physical_refresh_last_markup' ) ) {
+		echo abh_physical_refresh_last_markup();
 	}
 	$quota = function_exists( 'abh_physical_quota_alert_get' ) ? abh_physical_quota_alert_get() : array();
 	if ( $quota ) {
@@ -1484,17 +1475,23 @@ function abh_ajax_claude_physical() {
 	$prompt  = isset( $_POST['prompt'] ) ? sanitize_textarea_field( wp_unslash( $_POST['prompt'] ) ) : '';
 	$prompt  = abh_claude_trim_text( $prompt, 1500 );
 	$editions = abh_claude_request_physical( $facts, abh_claude_style_examples( $exclude ), $prompt );
+	$movie_id = isset( $_POST['movie_id'] ) ? (int) $_POST['movie_id'] : 0;
 	if ( is_wp_error( $editions ) ) {
 		if ( function_exists( 'abh_physical_quota_alert_raise' ) ) {
 			abh_physical_quota_alert_raise( $editions );
+		}
+		if ( function_exists( 'abh_physical_record_manual_search' ) ) {
+			abh_physical_record_manual_search( $movie_id, $editions );
 		}
 		$status = in_array( $editions->get_error_code(), array( 'abh_claude_key', 'abh_claude_physical_off', 'abh_ebay_keys', 'abh_ebay_auth', 'abh_upcmdb_key', 'abh_upcmdb_auth', 'abh_upcmdb_quota', 'abh_upcitemdb_auth', 'abh_upcitemdb_quota' ), true ) ? 400 : 502;
 		wp_send_json_error( array( 'message' => $editions->get_error_message() ), $status );
 	}
 	$notes = function_exists( 'abh_physical_notes_from_editions' ) ? abh_physical_notes_from_editions( $editions ) : '';
-	$movie_id = isset( $_POST['movie_id'] ) ? (int) $_POST['movie_id'] : 0;
 	if ( function_exists( 'abh_edition_annotate_search' ) ) {
 		$editions = abh_edition_annotate_search( $movie_id, $editions );
+	}
+	if ( function_exists( 'abh_physical_record_manual_search' ) ) {
+		abh_physical_record_manual_search( $movie_id, $editions );
 	}
 	wp_send_json_success(
 		array(

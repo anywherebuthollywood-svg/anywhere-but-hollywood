@@ -174,6 +174,67 @@ test.describe('physical media refresh', () => {
     }
   });
 
+  test('a completed manual search ranks the film as already scanned', () => {
+    const check = wp('manual-scan');
+    if (check.error) {
+      throw new Error(check.error);
+    }
+    expect(check.empty_noted).toBe(true);
+    expect(check.empty_stamped).toBe(true);
+    expect(check.empty_in_open).toBe(false);
+    expect(check.empty_in_more).toBe(true);
+    expect(check.found_noted).toBe(true);
+    expect(check.found_stamped).toBe(true);
+    expect(check.found_in_open).toBe(false);
+    expect(check.found_in_more).toBe(true);
+    expect(check.last_run_untouched).toBe(true);
+  });
+
+  test('a failed catalog lookup does not rank as scanned', () => {
+    const check = wp('manual-scan');
+    if (check.error) {
+      throw new Error(check.error);
+    }
+    expect(check.quota_ignored).toBe(true);
+    expect(check.upc_quota_ignored).toBe(true);
+    expect(check.auth_ignored).toBe(true);
+    expect(check.http_ignored).toBe(true);
+    expect(check.failed_unstamped).toBe(true);
+  });
+
+  test('a search without a movie post does not stamp a scan', () => {
+    const check = wp('manual-scan');
+    if (check.error) {
+      throw new Error(check.error);
+    }
+    expect(check.no_movie).toBe(true);
+  });
+
+  test('writeup draft settings list the last scan hits and misses', async ({ page }) => {
+    const last = wp('last-run-setup');
+    if (last.error) {
+      throw new Error(last.error);
+    }
+    expect(last.grouped_hit).toBe(true);
+    expect(last.grouped_miss).toBe(true);
+    expect(last.grouped_kept).toBe(true);
+
+    await openWpAdmin(page, '/wp-admin/options-general.php?page=abh-claude');
+    const box = page.locator('.abh-physical-last-run');
+    await expect(box).toContainText('Last run');
+    await expect(box.getByText('1 film got new disc editions:')).toBeVisible();
+    await expect(box.locator('.abh-physical-last-hits').getByRole('link', { name: last.hit_label, exact: true })).toBeVisible();
+    await expect(box.getByText('1 film still has no discs:')).toBeVisible();
+    await expect(box.locator('.abh-physical-last-misses').getByRole('link', { name: last.miss_label, exact: true })).toBeVisible();
+    if (last.kept) {
+      await expect(box.getByText('1 already listed, no new editions')).toBeVisible();
+      const hidden = box.locator('.abh-physical-last-kept').getByRole('link', { name: last.kept_label, exact: true });
+      await expect(hidden).toBeHidden();
+      await box.locator('.abh-physical-last-kept summary').click();
+      await expect(hidden).toBeVisible();
+    }
+  });
+
   test('search quota raises an admin notice and email without a live lookup', async ({ page }) => {
     const quota = wp('quota-setup');
     expect(quota.ignored).toBe(true);

@@ -313,6 +313,48 @@ function abh_physical_refresh_due_ids( $limit = 12 ) {
 	return array_values( array_filter( array_map( "intval", (array) $wpdb->get_col( $sql ) ) ) );
 }
 
+function abh_physical_mark_scanned( $movie_id ) {
+	$movie_id = (int) $movie_id;
+	if ( $movie_id < 1 ) {
+		return false;
+	}
+	$post = get_post( $movie_id );
+	if ( ! $post || $post->post_type !== "movie" ) {
+		return false;
+	}
+	update_post_meta( $movie_id, "abh_physical_refreshed_at", (string) time() );
+	if ( (string) get_post_meta( $movie_id, "abh_physical_search_rev", true ) === "" ) {
+		update_post_meta( $movie_id, "abh_physical_search_rev", "upcmdb-20260925" );
+	}
+	return true;
+}
+
+function abh_physical_note_manual_search( $movie_id, $found_editions = false ) {
+	if ( ! abh_physical_mark_scanned( $movie_id ) ) {
+		return false;
+	}
+	if ( $found_editions ) {
+		return true;
+	}
+	if ( function_exists( "abh_physical_movie_listing_empty" ) && abh_physical_movie_listing_empty( $movie_id ) ) {
+		abh_physical_empty_queue_add( $movie_id );
+	}
+	return true;
+}
+
+function abh_physical_record_manual_search( $movie_id, $editions ) {
+	if ( is_wp_error( $editions ) ) {
+		if ( $editions->get_error_code() !== "abh_claude_empty" ) {
+			return false;
+		}
+		return abh_physical_note_manual_search( $movie_id, false );
+	}
+	if ( ! is_array( $editions ) ) {
+		return false;
+	}
+	return abh_physical_note_manual_search( $movie_id, (bool) $editions );
+}
+
 function abh_physical_refresh_movie( $movie_id ) {
 	$movie_id = (int) $movie_id;
 	if ( $movie_id < 1 || ! function_exists( "abh_upcmdb_search_editions" ) ) {
@@ -361,10 +403,7 @@ function abh_physical_refresh_movie( $movie_id ) {
 	if ( $saved && function_exists( "abh_collapse_edition_duplicates" ) ) {
 		abh_collapse_edition_duplicates( $movie_id );
 	}
-	update_post_meta( $movie_id, "abh_physical_refreshed_at", (string) time() );
-	if ( (string) get_post_meta( $movie_id, "abh_physical_search_rev", true ) === "" ) {
-		update_post_meta( $movie_id, "abh_physical_search_rev", "upcmdb-20260925" );
-	}
+	abh_physical_mark_scanned( $movie_id );
 	return array(
 		"movie_id" => $movie_id,
 		"found"    => count( $editions ),
@@ -533,6 +572,87 @@ function abh_physical_empty_listing_markup() {
 	return $html . "</div>";
 }
 
+function abh_physical_refresh_last_get() {
+	$last = get_option( "abh_physical_refresh_last", array() );
+	return is_array( $last ) ? $last : array();
+}
+
+function abh_physical_refresh_last_groups( $last = null ) {
+	if ( ! is_array( $last ) ) {
+		$last = abh_physical_refresh_last_get();
+	}
+	$hits   = array();
+	$misses = array();
+	$kept   = array();
+	$rows   = isset( $last["results"] ) && is_array( $last["results"] ) ? $last["results"] : array();
+	foreach ( $rows as $row ) {
+		if ( ! is_array( $row ) ) {
+			continue;
+		}
+		$id = isset( $row["id"] ) ? (int) $row["id"] : 0;
+		if ( $id < 1 ) {
+			continue;
+		}
+		if ( ! empty( $row["empty"] ) ) {
+			$misses[] = $id;
+			continue;
+		}
+		if ( (int) ( isset( $row["added"] ) ? $row["added"] : 0 ) > 0 ) {
+			$hits[] = $id;
+			continue;
+		}
+		$kept[] = $id;
+	}
+	return array(
+		"hits"   => $hits,
+		"misses" => $misses,
+		"kept"   => $kept,
+	);
+}
+
+function abh_physical_refresh_last_list( $ids ) {
+	$html = "<ul>";
+	foreach ( $ids as $id ) {
+		$html .= abh_physical_empty_listing_item( $id );
+	}
+	return $html . "</ul>";
+}
+
+function abh_physical_refresh_last_markup() {
+	$last = abh_physical_refresh_last_get();
+	if ( empty( $last["at"] ) ) {
+		return "";
+	}
+	$when = function_exists( "abh_disc_short_date" ) ? abh_disc_short_date( $last["at"] ) : date_i18n( "n/j/Y", (int) $last["at"] );
+	$line = "Last run " . $when . ": " . (int) $last["movies"] . " movies, " . (int) $last["added"] . " editions added.";
+	if ( ! empty( $last["empty"] ) ) {
+		$line .= " " . ( (int) $last["empty"] === 1 ? "1 still empty." : (int) $last["empty"] . " still empty." );
+	}
+	if ( ! empty( $last["error"] ) ) {
+		$line .= " " . (string) $last["error"];
+	}
+	$html   = '<div class="abh-physical-last-run">';
+	$html  .= "<p>" . esc_html( $line ) . "</p>";
+	$groups = abh_physical_refresh_last_groups( $last );
+	if ( $groups["hits"] ) {
+		$n     = count( $groups["hits"] );
+		$html .= "<p>" . esc_html( $n === 1 ? "1 film got new disc editions:" : $n . " films got new disc editions:" ) . "</p>";
+		$html .= '<div class="abh-physical-last-hits">' . abh_physical_refresh_last_list( $groups["hits"] ) . "</div>";
+	}
+	if ( $groups["misses"] ) {
+		$n     = count( $groups["misses"] );
+		$html .= "<p>" . esc_html( $n === 1 ? "1 film still has no discs:" : $n . " films still have no discs:" ) . "</p>";
+		$html .= '<div class="abh-physical-last-misses">' . abh_physical_refresh_last_list( $groups["misses"] ) . "</div>";
+	}
+	if ( $groups["kept"] ) {
+		$n     = count( $groups["kept"] );
+		$html .= '<details class="abh-physical-last-kept"><summary>';
+		$html .= esc_html( $n === 1 ? "1 already listed, no new editions" : $n . " already listed, no new editions" );
+		$html .= "</summary>" . abh_physical_refresh_last_list( $groups["kept"] ) . "</details>";
+	}
+	return $html . "</div>";
+}
+
 function abh_physical_empty_movie_label( $movie_id ) {
 	if ( function_exists( "abh_claude_movie_label_parts" ) ) {
 		$parts = abh_claude_movie_label_parts( $movie_id );
@@ -656,10 +776,11 @@ function abh_physical_refresh_batch( $limit = 12 ) {
 	}
 	abh_physical_empty_queue_prune();
 	$ids    = abh_physical_refresh_due_ids( $limit );
-	$movies = 0;
-	$added  = 0;
-	$error  = "";
-	$fresh  = array();
+	$movies  = 0;
+	$added   = 0;
+	$error   = "";
+	$fresh   = array();
+	$results = array();
 	foreach ( $ids as $id ) {
 		$result = abh_physical_refresh_movie( $id );
 		if ( is_wp_error( $result ) ) {
@@ -674,10 +795,18 @@ function abh_physical_refresh_batch( $limit = 12 ) {
 			continue;
 		}
 		$movies++;
-		$added += isset( $result["added"] ) ? (int) $result["added"] : 0;
-		if ( ! empty( $result["empty"] ) && abh_physical_empty_queue_add( $id ) ) {
+		$row_added = isset( $result["added"] ) ? (int) $result["added"] : 0;
+		$added    += $row_added;
+		$is_empty  = ! empty( $result["empty"] );
+		$results[] = array(
+			"id"    => $id,
+			"added" => $row_added,
+			"empty" => $is_empty,
+			"found" => isset( $result["found"] ) ? (int) $result["found"] : 0,
+		);
+		if ( $is_empty && abh_physical_empty_queue_add( $id ) ) {
 			$fresh[] = $id;
-		} elseif ( empty( $result["empty"] ) ) {
+		} elseif ( ! $is_empty ) {
 			abh_physical_empty_queue_remove( $id );
 		}
 	}
@@ -691,6 +820,7 @@ function abh_physical_refresh_batch( $limit = 12 ) {
 		"empty"   => count( $fresh ),
 		"error"   => $error,
 		"pending" => count( $ids ),
+		"results" => $results,
 	);
 	update_option( "abh_physical_refresh_last", $log, false );
 	return $log;
