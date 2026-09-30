@@ -7,6 +7,9 @@ module.exports = defineConfig({
   use: {
     baseURL: process.env.PLAYWRIGHT_BASE_URL || 'https://anywherebuthollywood.local',
     ignoreHTTPSErrors: true,
+    extraHTTPHeaders: {
+      'X-ABH-Playwright': '1',
+    },
   },
   projects: [
     {

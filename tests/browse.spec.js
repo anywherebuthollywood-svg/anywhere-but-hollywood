@@ -47,6 +47,39 @@ test('movie pages have share buttons', async ({ page }) => {
   await expect(share.getByRole('link', { name: 'X' })).toBeVisible();
 });
 
+test('numeric movie urls redirect to the pretty slug', async ({ page, request }) => {
+  const output = execFileSync(
+    'docker',
+    [
+      'exec',
+      '-e',
+      'ABH_TEST_ACTION=pretty-slug',
+      'devkinsta_fpm',
+      'wp',
+      '--allow-root',
+      '--path=/www/kinsta/public/anywherebuthollywood',
+      'eval-file',
+      '/www/kinsta/public/anywherebuthollywood/tests/support/facebook.php',
+    ],
+    { encoding: 'utf8' }
+  );
+  const line = output.split('\n').find((row) => row.startsWith('ABH_JSON:'));
+  if (!line) {
+    throw new Error(output);
+  }
+  const movie = JSON.parse(line.slice('ABH_JSON:'.length));
+  if (movie.error) {
+    throw new Error(movie.error);
+  }
+  const numeric = `/movie/${movie.tmdb}/`;
+  const pretty = `/movie/${movie.slug}/`;
+  const response = await request.get(numeric, { maxRedirects: 0 });
+  expect(response.status()).toBe(301);
+  expect(response.headers().location).toMatch(new RegExp(`${pretty.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}?$`));
+  await page.goto(numeric);
+  await expect(page).toHaveURL(new RegExp(`${pretty.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}?$`));
+});
+
 test('a movie with discs shows physical media', async ({ page }) => {
   const movie = movieWithDisc();
   expect(movie.url).toContain('/movie/');

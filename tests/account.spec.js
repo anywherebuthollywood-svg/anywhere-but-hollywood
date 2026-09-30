@@ -155,4 +155,35 @@ test.describe('account', () => {
     await expect(page.locator('#comment')).toBeVisible();
     await expect(page.locator('.abh-comment-verify')).toHaveCount(0);
   });
+
+  test('signing in from login lands on the homepage', async ({ page }) => {
+    wp('clear-library', { ABH_TEST_LOGIN: VERIFIED });
+    await page.context().clearCookies();
+    await page.goto('/');
+    await page.goto('/login/');
+    await page.locator('#user_login').fill(VERIFIED, { force: true });
+    await page.locator('#user_pass').fill(PASSWORD, { force: true });
+    await page.getByRole('button', { name: 'Sign in' }).click();
+    await expect(page).not.toHaveURL(/\/login\/?/);
+    await expect(page).not.toHaveURL(/wp-admin/);
+    await expect(page).not.toHaveURL(/\/library\/?$/);
+    await expect(page).toHaveURL(/https:\/\/anywherebuthollywood\.local\/?$/);
+    await expectSignedIn(page);
+    await signOut(page);
+  });
+
+  test('signing in after a movie page returns to that movie', async ({ page }) => {
+    wp('clear-library', { ABH_TEST_LOGIN: VERIFIED });
+    await page.context().clearCookies();
+    await openFirstWriteup(page);
+    const moviePath = new URL(page.url()).pathname.replace(/\/?$/, '/');
+    await page.goto('/login/');
+    await page.locator('#user_login').fill(VERIFIED, { force: true });
+    await page.locator('#user_pass').fill(PASSWORD, { force: true });
+    await page.getByRole('button', { name: 'Sign in' }).click();
+    await expect(page).not.toHaveURL(/\/login\/?/);
+    await expect(page).toHaveURL(new RegExp(`${moviePath.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}?$`));
+    await expectSignedIn(page);
+    await signOut(page);
+  });
 });
