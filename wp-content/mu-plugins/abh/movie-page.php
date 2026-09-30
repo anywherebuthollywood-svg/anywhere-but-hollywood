@@ -608,6 +608,86 @@ function abh_movie_catalog_poster_url( $post_id = 0 ) {
 }
 }
 
+if ( ! function_exists( 'abh_movie_listing_poster_img' ) ) {
+function abh_movie_listing_poster_img( $post_id, $attr = array() ) {
+	$post_id = (int) $post_id;
+	$url     = function_exists( 'abh_movie_catalog_poster_url' ) ? abh_movie_catalog_poster_url( $post_id ) : '';
+	if ( $url === '' ) {
+		return '';
+	}
+	$alt = '';
+	if ( function_exists( 'abh_movie_cf' ) ) {
+		$alt = (string) get_post_meta( $post_id, 'cf_movie_name', true );
+	}
+	if ( $alt === '' ) {
+		$alt = get_the_title( $post_id );
+	}
+	$class = 'wp-post-image';
+	if ( is_array( $attr ) && ! empty( $attr['class'] ) ) {
+		$class = (string) $attr['class'];
+	} elseif ( is_string( $attr ) && $attr !== '' ) {
+		parse_str( $attr, $parsed );
+		if ( ! empty( $parsed['class'] ) ) {
+			$class = (string) $parsed['class'];
+		}
+	}
+	return '<img src="' . esc_url( $url ) . '" alt="' . esc_attr( $alt ) . '" class="' . esc_attr( $class ) . '" decoding="async" />';
+}
+}
+
+add_filter(
+	'has_post_thumbnail',
+	function ( $has, $post ) {
+		if ( $has ) {
+			return $has;
+		}
+		$post = get_post( $post );
+		if ( ! $post || $post->post_type !== 'movie' ) {
+			return $has;
+		}
+		$url = function_exists( 'abh_movie_catalog_poster_url' ) ? abh_movie_catalog_poster_url( $post->ID ) : '';
+		return $url !== '';
+	},
+	10,
+	2
+);
+
+add_filter(
+	'post_thumbnail_html',
+	function ( $html, $post_id, $thumb_id ) {
+		$post = get_post( $post_id );
+		if ( ! $post || $post->post_type !== 'movie' ) {
+			return $html;
+		}
+		$path = (string) get_post_meta( $post_id, 'cf_poster_path', true );
+		if ( $path === '' && ( $html !== '' || (int) $thumb_id > 0 ) ) {
+			return $html;
+		}
+		$img = function_exists( 'abh_movie_listing_poster_img' ) ? abh_movie_listing_poster_img( $post_id ) : '';
+		return $img !== '' ? $img : $html;
+	},
+	10,
+	3
+);
+
+add_filter(
+	'post_thumbnail_url',
+	function ( $url, $post, $size = '' ) {
+		$post = get_post( $post );
+		if ( ! $post || $post->post_type !== 'movie' ) {
+			return $url;
+		}
+		$path = (string) get_post_meta( $post->ID, 'cf_poster_path', true );
+		if ( $path === '' && is_string( $url ) && $url !== '' ) {
+			return $url;
+		}
+		$cdn = function_exists( 'abh_movie_catalog_poster_url' ) ? abh_movie_catalog_poster_url( $post->ID ) : '';
+		return $cdn !== '' ? $cdn : $url;
+	},
+	10,
+	3
+);
+
 if ( ! function_exists( 'abh_movie_poster_url' ) ) {
 function abh_movie_poster_url() {
 	return abh_movie_catalog_poster_url( (int) get_the_ID() );

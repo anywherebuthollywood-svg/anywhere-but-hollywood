@@ -902,7 +902,9 @@ function abh_library_movie_display( $tmdb_id, $post_id = 0 ) {
 		if ( $year === '' && $date !== '' ) {
 			$year = substr( $date, 0, 4 );
 		}
-		if ( function_exists( 'abh_movie_poster_source_url' ) ) {
+		if ( function_exists( 'abh_movie_catalog_poster_url' ) ) {
+			$poster = abh_movie_catalog_poster_url( $post_id );
+		} elseif ( function_exists( 'abh_movie_poster_source_url' ) ) {
 			$poster = abh_movie_poster_source_url( $post_id );
 		}
 		if ( $poster === '' ) {

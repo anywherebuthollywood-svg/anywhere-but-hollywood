@@ -1335,6 +1335,196 @@ function abh_movie_discard_draft_tmdb_stills( $movie_id ) {
 	return $had;
 }
 
+function abh_writeup_gallery_local_ids( $items ) {
+	return abh_writeup_gallery_attachment_ids( $items );
+}
+
+function abh_movie_is_writeup_post( $movie_id ) {
+	$movie_id = (int) $movie_id;
+	if ( $movie_id < 1 ) {
+		return false;
+	}
+	if ( function_exists( 'abh_movie_has_writeup' ) && abh_movie_has_writeup( $movie_id ) ) {
+		return true;
+	}
+	return function_exists( 'abh_writeup_is_draft' ) && abh_writeup_is_draft( $movie_id );
+}
+
+function abh_movie_has_legacy_writeup_stills( $movie_id ) {
+	return (bool) abh_writeup_gallery_local_ids( abh_writeup_gallery_items( $movie_id ) );
+}
+
+/**
+ * Writeup posts whose galleries still hold local files from before path-only TMDB pulls.
+ *
+ * @return int[]
+ */
+function abh_movie_legacy_writeup_ids() {
+	$ids = get_posts(
+		array(
+			'post_type'      => 'movie',
+			'post_status'    => array( 'publish', 'draft' ),
+			'posts_per_page' => -1,
+			'fields'         => 'ids',
+			'no_found_rows'  => true,
+			'orderby'        => 'ID',
+			'order'          => 'ASC',
+		)
+	);
+	$out = array();
+	foreach ( $ids as $id ) {
+		$id = (int) $id;
+		if ( ! abh_movie_is_writeup_post( $id ) || ! abh_movie_has_legacy_writeup_stills( $id ) ) {
+			continue;
+		}
+		$out[] = $id;
+	}
+	return $out;
+}
+
+function abh_movie_delete_legacy_writeup_attachments( $movie_id, $attachment_ids ) {
+	$movie_id = (int) $movie_id;
+	$deleted  = 0;
+	foreach ( array_unique( array_filter( array_map( 'intval', (array) $attachment_ids ) ) ) as $id ) {
+		if ( $id < 1 ) {
+			continue;
+		}
+		if ( ! get_post( $id ) ) {
+			$deleted++;
+			continue;
+		}
+		if ( function_exists( 'abh_fb_gallery_attachment_used_elsewhere' ) && abh_fb_gallery_attachment_used_elsewhere( $id, $movie_id ) ) {
+			continue;
+		}
+		if ( (int) get_post_thumbnail_id( $movie_id ) === $id ) {
+			delete_post_thumbnail( $movie_id );
+		}
+		wp_delete_attachment( $id, true );
+		if ( ! get_post( $id ) ) {
+			$deleted++;
+		}
+	}
+	return $deleted;
+}
+
+/**
+ * Delete pre-pull local writeup stills and replace the gallery with TMDB CDN paths.
+ *
+ * @param int $movie_id
+ * @param int $limit
+ * @return array|WP_Error
+ */
+function abh_movie_replace_legacy_writeup_stills( $movie_id, $limit = 8 ) {
+	$movie_id = (int) $movie_id;
+	$limit    = max( 1, (int) $limit );
+	if ( $movie_id < 1 ) {
+		return new WP_Error( 'abh_movie', 'Not a movie page.' );
+	}
+	if ( ! abh_movie_is_writeup_post( $movie_id ) ) {
+		return new WP_Error( 'abh_writeup', 'Not a writeup.' );
+	}
+	$local = abh_writeup_gallery_local_ids( abh_writeup_gallery_items( $movie_id ) );
+	if ( ! $local ) {
+		return new WP_Error( 'abh_legacy', 'No pre-pull local stills.' );
+	}
+	delete_post_meta( $movie_id, 'abh_tmdb_seen_paths' );
+	$items = abh_movie_pull_tmdb_writeup_photos(
+		$movie_id,
+		$limit,
+		array(
+			'append'     => false,
+			'keep_items' => array(),
+			'max'        => max( 12, $limit ),
+		)
+	);
+	if ( is_wp_error( $items ) ) {
+		return $items;
+	}
+	$deleted = abh_movie_delete_legacy_writeup_attachments( $movie_id, $local );
+	return array(
+		'deleted' => $deleted,
+		'pulled'  => count( $items ),
+		'items'   => $items,
+	);
+}
+
+/**
+ * Store a TMDB poster path without sideloading the file or rewriting the slug.
+ *
+ * @param int $movie_id
+ * @return string Poster path, or empty when TMDB has none.
+ */
+function abh_movie_ensure_tmdb_poster_path( $movie_id ) {
+	$movie_id = (int) $movie_id;
+	$path     = trim( (string) get_post_meta( $movie_id, 'cf_poster_path', true ) );
+	if ( $path !== '' ) {
+		return $path;
+	}
+	$tmdb = function_exists( 'abh_tmdb_id_from_movie' ) ? abh_tmdb_id_from_movie( $movie_id ) : 0;
+	if ( $tmdb < 1 || ! function_exists( 'abh_tmdb_movie_payload' ) ) {
+		return '';
+	}
+	$details = abh_tmdb_movie_payload( $tmdb );
+	$path    = is_array( $details ) && ! empty( $details['poster_path'] ) ? trim( (string) $details['poster_path'] ) : '';
+	if ( function_exists( 'abh_tmdb_still_path_key' ) ) {
+		$path = abh_tmdb_still_path_key( $path );
+	}
+	if ( $path === '' ) {
+		return '';
+	}
+	update_post_meta( $movie_id, 'cf_poster_path', $path );
+	if ( function_exists( 'abh_tmdb_image_url' ) ) {
+		update_post_meta( $movie_id, 'cf_poster_url', abh_tmdb_image_url( $path, 'w500' ) );
+	}
+	return $path;
+}
+
+/**
+ * Delete a leftover local featured poster once a TMDB CDN path exists.
+ *
+ * @param int $movie_id
+ * @return array|WP_Error
+ */
+function abh_movie_replace_legacy_poster( $movie_id ) {
+	$movie_id = (int) $movie_id;
+	$post     = get_post( $movie_id );
+	if ( ! $post || $post->post_type !== 'movie' ) {
+		return new WP_Error( 'abh_movie', 'Not a movie page.' );
+	}
+	$thumb = (int) get_post_thumbnail_id( $movie_id );
+	if ( $thumb < 1 ) {
+		return new WP_Error( 'abh_poster', 'No featured image.' );
+	}
+	$path = abh_movie_ensure_tmdb_poster_path( $movie_id );
+	if ( $path === '' ) {
+		return new WP_Error( 'abh_tmdb_poster', 'TMDB has no poster for this film.' );
+	}
+	$gallery = function_exists( 'abh_writeup_gallery_items' )
+		? abh_writeup_gallery_attachment_ids( abh_writeup_gallery_items( $movie_id ) )
+		: array();
+	delete_post_thumbnail( $movie_id );
+	if ( in_array( $thumb, $gallery, true ) ) {
+		return array(
+			'deleted'   => 0,
+			'detached'  => 1,
+			'path'      => $path,
+		);
+	}
+	if ( function_exists( 'abh_fb_gallery_attachment_used_elsewhere' ) && abh_fb_gallery_attachment_used_elsewhere( $thumb, $movie_id ) ) {
+		return array(
+			'deleted'  => 0,
+			'detached' => 1,
+			'path'     => $path,
+		);
+	}
+	wp_delete_attachment( $thumb, true );
+	return array(
+		'deleted'  => get_post( $thumb ) ? 0 : 1,
+		'detached' => 1,
+		'path'     => $path,
+	);
+}
+
 function abh_tmdb_purge_stale_draft_stills_batch( $limit = 20 ) {
 	$limit = max( 1, min( 40, (int) $limit ) );
 	$ids   = get_posts(
@@ -1690,6 +1880,100 @@ if ( defined( 'WP_CLI' ) && WP_CLI ) {
 				$removed++;
 			}
 			WP_CLI::success( ( $dry ? 'Would remove ' : 'Removed ' ) . $removed . ', skipped ' . $skipped . '.' );
+		}
+	);
+	WP_CLI::add_command(
+		'abh replace-legacy-stills',
+		function ( $args, $assoc ) {
+			$dry   = ! empty( $assoc['dry-run'] );
+			$limit = isset( $assoc['limit'] ) ? max( 1, (int) $assoc['limit'] ) : 8;
+			$movie = isset( $assoc['movie'] ) ? (int) $assoc['movie'] : 0;
+			$sleep = isset( $assoc['sleep'] ) ? max( 0, (float) $assoc['sleep'] ) : 0.15;
+			$ids   = $movie > 0 ? array( $movie ) : abh_movie_legacy_writeup_ids();
+			$ok    = 0;
+			$fail  = 0;
+			$skip  = 0;
+			$files = 0;
+			$stills = 0;
+			foreach ( $ids as $id ) {
+				$id    = (int) $id;
+				$local = abh_writeup_gallery_local_ids( abh_writeup_gallery_items( $id ) );
+				if ( ! $local ) {
+					$skip++;
+					WP_CLI::log( 'skip (no local stills): ' . $id . ' ' . get_the_title( $id ) );
+					continue;
+				}
+				if ( $dry ) {
+					WP_CLI::log( 'would replace ' . count( $local ) . ' local stills on ' . $id . ' ' . get_the_title( $id ) );
+					$ok++;
+					$files += count( $local );
+					continue;
+				}
+				$result = abh_movie_replace_legacy_writeup_stills( $id, $limit );
+				if ( is_wp_error( $result ) ) {
+					$fail++;
+					WP_CLI::warning( $id . ' ' . get_the_title( $id ) . ': ' . $result->get_error_message() );
+					continue;
+				}
+				$ok++;
+				$files  += (int) $result['deleted'];
+				$stills += (int) $result['pulled'];
+				WP_CLI::log( 'replaced ' . $result['deleted'] . ' files / ' . $result['pulled'] . ' TMDB stills on ' . $id . ' ' . get_the_title( $id ) );
+				if ( $sleep > 0 ) {
+					usleep( (int) round( $sleep * 1000000 ) );
+				}
+			}
+			WP_CLI::success(
+				( $dry ? 'Would replace ' : 'Replaced ' ) . $ok . ' writeups, deleted ' . $files . ' files, pulled ' . $stills . ' stills, skipped ' . $skip . ', failed ' . $fail . '.'
+			);
+		}
+	);
+	WP_CLI::add_command(
+		'abh replace-legacy-posters',
+		function ( $args, $assoc ) {
+			$dry   = ! empty( $assoc['dry-run'] );
+			$movie = isset( $assoc['movie'] ) ? (int) $assoc['movie'] : 0;
+			$ids   = $movie > 0
+				? array( $movie )
+				: get_posts(
+					array(
+						'post_type'      => 'movie',
+						'post_status'    => array( 'publish', 'draft' ),
+						'posts_per_page' => -1,
+						'fields'         => 'ids',
+						'no_found_rows'  => true,
+					)
+				);
+			$ok    = 0;
+			$fail  = 0;
+			$skip  = 0;
+			$files = 0;
+			foreach ( $ids as $id ) {
+				$id    = (int) $id;
+				$thumb = (int) get_post_thumbnail_id( $id );
+				if ( $thumb < 1 ) {
+					$skip++;
+					continue;
+				}
+				if ( $dry ) {
+					$path = (string) get_post_meta( $id, 'cf_poster_path', true );
+					WP_CLI::log( 'would replace featured ' . $thumb . ' on ' . $id . ' ' . get_the_title( $id ) . ( $path !== '' ? ' (has CDN path)' : '' ) );
+					$ok++;
+					continue;
+				}
+				$result = abh_movie_replace_legacy_poster( $id );
+				if ( is_wp_error( $result ) ) {
+					$fail++;
+					WP_CLI::warning( $id . ' ' . get_the_title( $id ) . ': ' . $result->get_error_message() );
+					continue;
+				}
+				$ok++;
+				$files += (int) $result['deleted'];
+				WP_CLI::log( 'replaced featured on ' . $id . ' ' . get_the_title( $id ) . ' path=' . $result['path'] . ' deleted=' . $result['deleted'] );
+			}
+			WP_CLI::success(
+				( $dry ? 'Would replace ' : 'Replaced ' ) . $ok . ' featured posters, deleted ' . $files . ' files, skipped ' . $skip . ', failed ' . $fail . '.'
+			);
 		}
 	);
 	WP_CLI::add_command(
