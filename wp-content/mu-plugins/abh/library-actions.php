@@ -394,11 +394,11 @@ add_action( "wp_footer", function () {
 .abh-journal-error{margin:0;color:#b42318;font-size:0.9rem;}
 .abh-journal-error[hidden]{display:none!important;}
 #abh-library-journal-modal.abh-confirm{align-items:center;overflow:hidden;padding:12px 12px max(12px,env(safe-area-inset-bottom,0px));background:rgba(20,34,44,.58);}
-#abh-library-journal-modal .abh-journal-card{max-width:460px;width:100%;max-height:calc(100vh - 24px);max-height:calc(100dvh - 24px);max-height:calc(100svh - 24px);margin:auto;padding:20px 18px 12px;border-radius:18px;display:flex;flex-direction:column;overflow:hidden;background:#fff;}
-#abh-library-journal-modal .abh-library-journal{display:flex;flex-direction:column;flex:1 1 auto;min-height:0;overflow:hidden;gap:12px;padding-bottom:0;}
-#abh-library-journal-modal .abh-library-journal-scroll{flex:1 1 auto;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;display:flex;flex-direction:column;gap:16px;padding-bottom:4px;}
+#abh-library-journal-modal .abh-journal-card{max-width:460px;width:100%;max-height:calc(100vh - 24px);max-height:calc(100dvh - 24px);max-height:calc(100svh - 24px);margin:auto;padding:20px 18px 12px;border-radius:18px;display:flex;flex-direction:column;min-height:0;overflow:hidden;background:#fff;}
+#abh-library-journal-modal .abh-library-journal{display:flex;flex-direction:column;flex:1 1 0%;min-height:0;overflow:hidden;gap:12px;padding-bottom:0;}
+#abh-library-journal-modal .abh-library-journal-scroll{flex:1 1 0%;min-height:0!important;overflow-y:auto!important;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;display:flex;flex-direction:column;gap:16px;padding-bottom:4px;}
 #abh-library-journal-modal .abh-library-journal > button.frm_submit,
-#abh-library-journal-modal .abh-library-journal > button[type="submit"]{position:static;flex:0 0 auto;z-index:2;width:100%;margin:0;padding:12px 18px!important;border:2px solid #B67818!important;border-radius:999px!important;background:linear-gradient(180deg,#F4C15A 0%,#D48B1F 100%)!important;color:#2A4657!important;font-weight:700!important;box-shadow:none;}
+#abh-library-journal-modal .abh-library-journal > button[type="submit"]{position:relative;flex:0 0 auto;z-index:6;width:100%;margin:0;padding:12px 18px!important;border:2px solid #B67818!important;border-radius:999px!important;background:linear-gradient(180deg,#F4C15A 0%,#D48B1F 100%)!important;color:#2A4657!important;font-weight:700!important;box-shadow:0 -12px 16px rgba(255,255,255,.96);}
 #abh-library-journal-modal .abh-library-journal > button.frm_submit:hover,
 #abh-library-journal-modal .abh-library-journal > button[type="submit"]:hover{background:linear-gradient(180deg,#FFD67A 0%,#E1A33B 100%)!important;border-color:#C98C28!important;color:#2A4657!important;outline:none!important;transform:translateY(-2px)!important;box-shadow:0 4px 10px rgba(0,0,0,.15),0 -14px 18px rgba(255,255,255,.96)!important;}
 #abh-library-journal-modal .abh-library-journal > button.frm_submit:focus,
@@ -407,14 +407,16 @@ add_action( "wp_footer", function () {
 #abh-library-journal-modal .abh-library-journal > button[type="submit"]:focus-visible{outline:none!important;}
 #abh-library-journal-modal .abh-library-journal > button.frm_submit:focus:not(:hover),
 #abh-library-journal-modal .abh-library-journal > button[type="submit"]:focus:not(:hover){background:linear-gradient(180deg,#F4C15A 0%,#D48B1F 100%)!important;border-color:#B67818!important;transform:none!important;box-shadow:0 -14px 18px rgba(255,255,255,.96)!important;}
-.abh-library-viewing{display:grid!important;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr) 28px;grid-template-areas:"date-label format-label remove" "date-input format-input remove" "note-label note-label note-label" "note-input note-input note-input";column-gap:12px;row-gap:4px;align-items:center;padding:10px 10px 10px 12px;border:1px solid #e2e8ec;border-radius:12px;background:#fbfcfd;float:none!important;width:100%!important;}
+.abh-library-viewings-list{position:relative;display:flex;flex-direction:column;gap:8px;}
+.abh-library-viewing{display:grid!important;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr) 28px;grid-template-areas:"date-label format-label remove" "date-input format-input remove" "note-label note-label note-label" "note-input note-input note-input";column-gap:12px;row-gap:4px;align-items:center;padding:10px 10px 10px 12px;border:1px solid #e2e8ec;border-radius:12px;background:#fbfcfd;float:none!important;width:100%!important;position:relative;z-index:0;flex-shrink:0;isolation:isolate;}
 .abh-library-viewing>*{float:none!important;clear:none!important;max-width:none!important;}
-.abh-library-viewing-date-label{grid-area:date-label;display:flex!important;align-items:center;justify-content:space-between;gap:8px;}
-.abh-library-viewing-today{margin:0;padding:0;border:0;background:transparent;color:#2A4657;font-size:.68rem;font-weight:700;letter-spacing:.04em;text-transform:uppercase;line-height:1;cursor:pointer;}
+.abh-library-viewing-date-label{grid-area:date-label;display:flex!important;align-items:center;justify-content:space-between;gap:8px;position:relative;z-index:1;}
+.abh-library-viewing-today{margin:0;padding:10px 8px;min-height:44px;min-width:44px;border:0;background:transparent;color:#2A4657;font-size:.68rem;font-weight:700;letter-spacing:.04em;text-transform:uppercase;line-height:1;cursor:pointer;position:relative;z-index:2;flex:0 0 auto;touch-action:manipulation;}
 .abh-library-viewing-today:hover,.abh-library-viewing-today:focus,.abh-library-viewing-today:focus-visible{color:#B67818;outline:none;}
 .abh-library-viewing-format-label{grid-area:format-label;}
 .abh-library-viewing-note-label{grid-area:note-label;}
-.abh-library-viewing-date-label,.abh-library-viewing-format-label,.abh-library-viewing-note-label{display:block;width:100%!important;margin:0;padding:0;font-size:.68rem;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:#7a8b95;}
+.abh-library-viewing-format-label,.abh-library-viewing-note-label{display:block;width:100%!important;margin:0;padding:0;font-size:.68rem;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:#7a8b95;}
+.abh-library-viewing-date-label{width:100%!important;margin:0;padding:0;font-size:.68rem;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:#7a8b95;}
 .abh-library-viewing-date-input{grid-area:date-input;display:flex!important;gap:6px;align-items:stretch;min-width:0;}
 .abh-library-viewing-date-input select{flex:1 1 0;min-width:0;width:auto!important;min-height:38px;margin:0!important;padding:6px 4px;border:1px solid #d7e0e6;border-radius:8px;font-size:.82rem;font-weight:500;color:#2A4657;background:#fff;}
 .abh-library-viewing-date-input select:disabled{opacity:.55;cursor:not-allowed;background:#f3f6f8;}
@@ -768,8 +770,12 @@ document.addEventListener("DOMContentLoaded", function () {
     }
     syncAddViewingButton(form);
     var scroller = form.querySelector(".abh-library-journal-scroll");
-    if (row && scroller && typeof row.scrollIntoView === "function") {
-      row.scrollIntoView({ block: "nearest", inline: "nearest" });
+    if (row && scroller) {
+      var todayBtn = row.querySelector(".abh-library-viewing-today");
+      var target = todayBtn || row;
+      if (typeof target.scrollIntoView === "function") {
+        target.scrollIntoView({ block: "center", inline: "nearest" });
+      }
     }
     return row;
   }

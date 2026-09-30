@@ -847,7 +847,10 @@ function abh_fb_maybe_delete_gallery_attachment( $attachment_id, $movie_id ) {
 		return;
 	}
 	if ( (int) get_post_thumbnail_id( $movie_id ) === $attachment_id ) {
-		return;
+		if ( ! abh_fb_attachment_is_writeup_import( $attachment_id ) ) {
+			return;
+		}
+		delete_post_thumbnail( $movie_id );
 	}
 	if ( ! abh_fb_attachment_is_writeup_import( $attachment_id ) ) {
 		return;
@@ -1136,6 +1139,73 @@ function abh_fb_upload_unpublished_photo( $attachment_id ) {
 }
 
 /**
+ * Upload a TMDB CDN still via a temp file, then delete it.
+ *
+ * @param string $path  TMDB file path.
+ * @param array  $extra Extra Graph fields.
+ * @return array|WP_Error
+ */
+function abh_fb_upload_tmdb_still_path( $path, $extra = array() ) {
+	if ( ! function_exists( 'abh_tmdb_still_temp_file' ) ) {
+		return new WP_Error( 'abh_tmdb_temp', 'TMDB still download is not available.' );
+	}
+	$src = abh_tmdb_still_temp_file( $path );
+	if ( is_wp_error( $src ) ) {
+		return $src;
+	}
+	if ( ! class_exists( 'CURLFile' ) ) {
+		if ( is_string( $src['path'] ) && file_exists( $src['path'] ) ) {
+			wp_delete_file( $src['path'] );
+		}
+		return new WP_Error( 'abh_fb_curl', 'Photo upload requires PHP cURL.' );
+	}
+	$fields           = wp_parse_args( $extra, array() );
+	$fields['source'] = new CURLFile( $src['path'], $src['mime'], $src['name'] );
+	$body             = abh_fb_graph_upload_photo( $fields );
+	if ( is_string( $src['path'] ) && file_exists( $src['path'] ) ) {
+		wp_delete_file( $src['path'] );
+	}
+	return $body;
+}
+
+/**
+ * Upload one writeup gallery item (local attachment or TMDB path).
+ *
+ * @param array $item  Gallery item.
+ * @param array $extra Extra Graph fields.
+ * @return array|WP_Error
+ */
+function abh_fb_upload_gallery_item( $item, $extra = array() ) {
+	$item = function_exists( 'abh_writeup_gallery_item' ) ? abh_writeup_gallery_item( $item ) : null;
+	if ( ! $item ) {
+		return new WP_Error( 'abh_fb_photo', 'That gallery photo is missing.' );
+	}
+	if ( $item['type'] === 'tmdb' ) {
+		return abh_fb_upload_tmdb_still_path( $item['path'], $extra );
+	}
+	return abh_fb_upload_attachment_photo( (int) $item['id'], $extra );
+}
+
+function abh_fb_upload_unpublished_gallery_item( $item ) {
+	$body = abh_fb_upload_gallery_item(
+		$item,
+		array(
+			'published' => 'false',
+			'temporary' => 'true',
+			'no_story'  => 'true',
+		)
+	);
+	if ( is_wp_error( $body ) ) {
+		return $body;
+	}
+	$id = isset( $body['id'] ) ? (string) $body['id'] : '';
+	if ( $id === '' ) {
+		return new WP_Error( 'abh_fb_photo', 'Facebook did not return a photo id.' );
+	}
+	return $id;
+}
+
+/**
  * Skip a second Graph publish when this movie is already linked.
  *
  * @param int    $movie_id Movie post ID.
@@ -1340,23 +1410,40 @@ function abh_fb_send_movie_writeup( $movie_id, $page ) {
 		return new WP_Error( 'abh_fb_empty', 'Nothing to post — add a writeup first.' );
 	}
 
-	$image_ids = get_post_meta( $movie_id, 'abh_fb_image_ids', true );
-	$photos    = array();
-	if ( is_array( $image_ids ) ) {
-		foreach ( $image_ids as $aid ) {
-			$aid = (int) $aid;
+	$photos = array();
+	if ( function_exists( 'abh_writeup_gallery_items' ) ) {
+		foreach ( abh_writeup_gallery_items( $movie_id ) as $item ) {
+			if ( $item['type'] === 'tmdb' ) {
+				$photos[] = $item;
+				continue;
+			}
+			$aid = (int) $item['id'];
 			if ( $aid < 1 || ! wp_attachment_is_image( $aid ) ) {
 				continue;
 			}
 			$path = get_attached_file( $aid );
 			if ( ( is_string( $path ) && is_readable( $path ) ) || abh_fb_public_attachment_url( $aid ) !== '' ) {
-				$photos[] = $aid;
+				$photos[] = $item;
+			}
+		}
+	} else {
+		$image_ids = get_post_meta( $movie_id, 'abh_fb_image_ids', true );
+		if ( is_array( $image_ids ) ) {
+			foreach ( $image_ids as $aid ) {
+				$aid = (int) $aid;
+				if ( $aid < 1 || ! wp_attachment_is_image( $aid ) ) {
+					continue;
+				}
+				$path = get_attached_file( $aid );
+				if ( ( is_string( $path ) && is_readable( $path ) ) || abh_fb_public_attachment_url( $aid ) !== '' ) {
+					$photos[] = array( 'type' => 'id', 'id' => $aid );
+				}
 			}
 		}
 	}
 
 	$photo_warning = '';
-	if ( $image_ids && ! $photos ) {
+	if ( function_exists( 'abh_writeup_gallery_items' ) && abh_writeup_gallery_items( $movie_id ) && ! $photos ) {
 		$photo_warning = 'Photos were skipped — the image files could not be read for upload.';
 	}
 
@@ -1376,7 +1463,7 @@ function abh_fb_send_movie_writeup( $movie_id, $page ) {
 		}
 		$fb_id = isset( $body['id'] ) ? (string) $body['id'] : '';
 	} elseif ( count( $photos ) === 1 ) {
-		$body = abh_fb_upload_attachment_photo(
+		$body = abh_fb_upload_gallery_item(
 			$photos[0],
 			array( 'caption' => $message )
 		);
@@ -1389,10 +1476,10 @@ function abh_fb_send_movie_writeup( $movie_id, $page ) {
 		$n_photo = 1;
 	} else {
 		$media = array();
-		foreach ( $photos as $aid ) {
-			$pid = abh_fb_upload_unpublished_photo( $aid );
+		foreach ( $photos as $item ) {
+			$pid = abh_fb_upload_unpublished_gallery_item( $item );
 			if ( is_wp_error( $pid ) ) {
-				$pid = abh_fb_upload_unpublished_photo( $aid );
+				$pid = abh_fb_upload_unpublished_gallery_item( $item );
 			}
 			if ( is_wp_error( $pid ) ) {
 				$photo_warning = $pid->get_error_message();
@@ -1881,6 +1968,8 @@ function abh_writeup_publish_now( $movie_id ) {
 		delete_post_meta( $movie_id, 'abh_writeup_draft_when' );
 		delete_post_meta( $movie_id, 'abh_writeup_draft_fb' );
 		delete_post_meta( $movie_id, 'abh_writeup_pending_at' );
+		delete_post_meta( $movie_id, 'abh_writeup_draft_touched_at' );
+		delete_post_meta( $movie_id, 'abh_tmdb_stills_pulled_at' );
 	}
 	abh_movie_keep_page_public( $movie_id, true );
 	if ( function_exists( 'abh_schedule_listing_cache_purge' ) ) {

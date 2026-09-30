@@ -45,6 +45,8 @@ async function signIn(page) {
 }
 
 test.describe('facebook traffic copy', () => {
+  test.describe.configure({ mode: 'serial' });
+
   test('a blank first comment names the film and tags the site link', () => {
     const check = wp('copy');
     if (check.error) {
@@ -66,6 +68,7 @@ test.describe('facebook traffic copy', () => {
     expect(check.post_has_site).toBe(false);
     expect(check.custom_got_link).toBe(true);
     expect(check.custom_kept_one).toBe(true);
+    expect(check.old_first_is_page).toBe(true);
   });
 
   test('an empty disc listing uses where-to-watch copy', () => {
@@ -91,8 +94,8 @@ test.describe('facebook traffic copy', () => {
     expect(check.og_title).toBe(check.label);
     expect(check.og_image_https).toBe(true);
     expect(check.og_image_is_logo).toBe(false);
-    if (check.og_image_is_ours === false) {
-      throw new Error('Share image should be on anywherebuthollywood.com so Facebook can fetch it. Got ' + check.og_image);
+    if (check.og_image_is_ours === false && check.og_image_is_tmdb !== true) {
+      throw new Error('Share image should be a writeup still on anywherebuthollywood.com or a TMDB CDN poster. Got ' + check.og_image);
     }
 
     await openFirstWriteup(page);
@@ -172,6 +175,66 @@ test.describe('facebook traffic copy', () => {
       await expect(takeDown).toHaveCount(0);
     } finally {
       wp('cleanup-retract');
+    }
+  });
+
+  test('Facebook outbound stays off Live', () => {
+    const check = wp('outbound');
+    if (check.error) {
+      throw new Error(check.error);
+    }
+    expect(check.is_live).toBe(false);
+    expect(check.allowed).toBe(false);
+    expect(check.can_push).toBe(false);
+    expect(check.cleared).toBe(true);
+    expect(check.deleted).toBe(false);
+    expect(check.warning).toMatch(/turned off/i);
+    expect(check.linked_after).toBe(false);
+  });
+
+  test('a second Facebook publish waits for the lock', () => {
+    const check = wp('lock');
+    if (check.error) {
+      throw new Error(check.error);
+    }
+    expect(check.first).toBe(true);
+    expect(check.second).toBe(false);
+    expect(check.stale).toBe(true);
+  });
+
+  test('go-live skips Facebook when a leftover post id is set', () => {
+    const check = wp('go-live-skip');
+    if (check.error) {
+      throw new Error(check.error);
+    }
+    expect(check.skipped.post_id).toBe('TEST_POST_ID');
+    expect(check.skipped.when_live).toBe('');
+    expect(check.skipped.push_error).toBe('');
+    expect(check.tried.post_id).toBe('');
+    expect(check.tried.when_live).toBe('');
+    expect(check.tried.push_error).toMatch(/turned off/i);
+  });
+
+  test('share images prefer a writeup still over TMDB, otherwise CDN', () => {
+    const check = wp('og-prefer');
+    if (check.error) {
+      throw new Error(check.error);
+    }
+    expect(check.still_wins || check.cdn_fallback).toBe(true);
+    if (check.still) {
+      expect(check.still.is_logo).toBe(false);
+      if (check.still.is_ours) {
+        expect(check.still.is_tmdb).toBe(false);
+        expect(check.still.url).toMatch(/^https:\/\/anywherebuthollywood\.com\//);
+      } else {
+        expect(check.still.is_tmdb).toBe(true);
+        expect(check.still.url).toMatch(/image\.tmdb\.org/);
+      }
+    }
+    if (check.cdn) {
+      expect(check.cdn.is_tmdb).toBe(true);
+      expect(check.cdn.is_logo).toBe(false);
+      expect(check.cdn.url).toMatch(/image\.tmdb\.org/);
     }
   });
 });

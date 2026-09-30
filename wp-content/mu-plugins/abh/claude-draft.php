@@ -616,18 +616,12 @@ function abh_claude_facts_from_meta( $meta, $fallback_title ) {
  * @return string
  */
 function abh_claude_format_facts( $facts ) {
+	// TMDB terms restrict using their content with an AI application.
+	// Prompts identify the film only; do not append overviews, cast, or other TMDB dumps.
 	$labels = array(
 		'title'          => 'Title',
 		'year'           => 'Year',
 		'original_title' => 'Original title',
-		'director'       => 'Director',
-		'writers'        => 'Writers',
-		'cast'           => 'Cast',
-		'genres'         => 'Genres',
-		'countries'      => 'Countries',
-		'runtime'        => 'Runtime (minutes)',
-		'certification'  => 'Certification',
-		'overview'       => 'Synopsis (background only; do not copy it verbatim)',
 	);
 	$lines = array();
 	foreach ( $labels as $key => $label ) {
@@ -637,12 +631,6 @@ function abh_claude_format_facts( $facts ) {
 		}
 		if ( $key === 'original_title' && isset( $facts['title'] ) && strcasecmp( $val, (string) $facts['title'] ) === 0 ) {
 			continue;
-		}
-		if ( $key === 'cast' && strlen( $val ) > 500 ) {
-			$val = substr( $val, 0, 500 );
-		}
-		if ( $key === 'overview' && strlen( $val ) > 1200 ) {
-			$val = substr( $val, 0, 1200 );
 		}
 		$lines[] = $label . ': ' . preg_replace( "/[\r\n]+/", ' ', $val );
 	}
@@ -1549,11 +1537,35 @@ function abh_ajax_claude_draft() {
 		wp_send_json_error( array( 'message' => $draft->get_error_message() ), $status );
 	}
 
+	$movie_id = isset( $_POST['movie_id'] ) ? (int) $_POST['movie_id'] : 0;
+	if ( $movie_id < 1 && $tmdb !== '' && function_exists( 'abh_ensure_movie_page_from_tmdb' ) ) {
+		$movie_id = (int) abh_ensure_movie_page_from_tmdb( $tmdb );
+	}
+	$photos = array();
+	if ( $movie_id > 0 && function_exists( 'abh_movie_ensure_tmdb_writeup_photos' ) ) {
+		$photos = abh_movie_ensure_tmdb_writeup_photos( $movie_id );
+	}
+	$prompt = isset( $_POST['prompt'] ) ? sanitize_textarea_field( wp_unslash( $_POST['prompt'] ) ) : '';
+	$prompt = function_exists( 'abh_claude_trim_text' ) ? abh_claude_trim_text( $prompt, 1500 ) : $prompt;
+	$editions = array();
+	if ( $movie_id > 0 && function_exists( 'abh_movie_ensure_physical_editions' ) ) {
+		$editions = abh_movie_ensure_physical_editions( $movie_id, $prompt );
+	}
+	$tokens = array();
+	if ( function_exists( 'abh_writeup_gallery_tokens' ) ) {
+		$tokens = array_values( array_filter( explode( ',', abh_writeup_gallery_tokens( $photos ) ) ) );
+	}
+
 	wp_send_json_success(
 		array(
 			'writeup'  => $draft['writeup'],
 			'notes'    => $draft['notes'],
 			'examples' => count( $examples ),
+			'movie_id' => $movie_id,
+			'ids'      => $tokens,
+			'tokens'   => $tokens,
+			'thumbs'   => function_exists( 'abh_tmdb_writeup_thumbs' ) ? abh_tmdb_writeup_thumbs( $photos ) : array(),
+			'editions' => $editions,
 		)
 	);
 }
@@ -2380,18 +2392,12 @@ function abh_claude_agent_draft_one( $steer = null ) {
 			abh_claude_drop_suggestion_tmdb( $tmdb );
 			return $draft;
 		}
-		$editions = abh_claude_request_physical( $facts, $examples, '' );
-		if ( is_wp_error( $editions ) ) {
-			$editions = null;
-		}
-		$existing = get_post_meta( $movie_id, 'abh_fb_image_ids', true );
-		$existing = is_array( $existing ) ? array_values( array_filter( array_map( 'intval', $existing ) ) ) : array();
-		if ( ! $existing && function_exists( 'abh_movie_pull_tmdb_writeup_photos' ) ) {
-			$photos = abh_movie_pull_tmdb_writeup_photos( $movie_id, 4 );
-			if ( ! is_wp_error( $photos ) && is_array( $photos ) ) {
-				$existing = $photos;
-			}
-		}
+		$editions = function_exists( 'abh_movie_ensure_physical_editions' )
+			? abh_movie_ensure_physical_editions( $movie_id )
+			: array();
+		$existing = function_exists( 'abh_movie_ensure_tmdb_writeup_photos' )
+			? abh_movie_ensure_tmdb_writeup_photos( $movie_id )
+			: array();
 		$saved    = function_exists( 'abh_publish_movie_writeup' )
 			? abh_publish_movie_writeup(
 				$movie_id,
@@ -2399,7 +2405,7 @@ function abh_claude_agent_draft_one( $steer = null ) {
 					'writeup'           => isset( $draft['writeup'] ) ? $draft['writeup'] : '',
 					'image_ids'         => is_array( $existing ) ? $existing : array(),
 					'physical_notes'    => null,
-					'editions'          => $editions,
+					'editions'          => $editions ? $editions : null,
 					'as_draft'          => true,
 					'push_fb_when_live' => true,
 					'published_at'      => '',

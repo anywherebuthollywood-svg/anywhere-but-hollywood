@@ -14,6 +14,7 @@ function abh_movie_search_markup( $args = array() ) {
 	$ajax        = admin_url( 'admin-ajax.php' );
 	$nonce       = wp_create_nonce( 'abh_ensure_movie' );
 	$rest        = rest_url( 'abh/v1/search' );
+	$credit      = function_exists( 'abh_tmdb_attribution_markup' ) ? abh_tmdb_attribution_markup( 'compact' ) : '';
 	ob_start();
 	?>
 <form class="abh-movie-search" id="<?php echo esc_attr( $id ); ?>" role="search" data-ajax="<?php echo esc_url( $ajax ); ?>" data-nonce="<?php echo esc_attr( $nonce ); ?>" data-rest="<?php echo esc_url( $rest ); ?>">
@@ -24,6 +25,9 @@ function abh_movie_search_markup( $args = array() ) {
 		<button type="submit" class="abh-movie-search-submit">Search</button>
 	</div>
 	<ul class="abh-movie-search-results" hidden></ul>
+	<?php if ( $credit !== '' ) : ?>
+	<template class="abh-movie-search-credit-tpl"><?php echo $credit; ?></template>
+	<?php endif; ?>
 </form>
 	<?php
 	return trim( ob_get_clean() );
@@ -96,8 +100,9 @@ add_action(
 .abh-movie-search-results .abh-movie-search-title{font-weight:700;font-size:13px;line-height:1.25;}
 .abh-movie-search-results .abh-movie-search-year{font-size:12px;color:#6b7c86;}
 .abh-movie-search-empty,.abh-movie-search-status{padding:10px 12px;font-size:13px;color:#6b7c86;}
+.abh-movie-search-results .abh-tmdb-credit{border-top:1px solid rgba(0,0,0,.06);padding-top:.5rem;}
 ';
-		wp_register_style( 'abh-movie-search', false, array(), '1.4' );
+		wp_register_style( 'abh-movie-search', false, array(), '1.5' );
 		wp_enqueue_style( 'abh-movie-search' );
 		wp_add_inline_style( 'abh-movie-search', $css );
 	}
@@ -139,12 +144,17 @@ add_action(
       list.hidden = false;
     }
 
+    function creditHtml() {
+      var tpl = form.querySelector(".abh-movie-search-credit-tpl");
+      return tpl ? '<li class="abh-movie-search-credit">' + tpl.innerHTML + "</li>" : "";
+    }
+
     function render(rows) {
       items = rows || [];
       active = -1;
       if (!list) return;
       if (!items.length) {
-        list.innerHTML = '<li class="abh-movie-search-empty">No movies found.</li>';
+        list.innerHTML = '<li class="abh-movie-search-empty">No movies found.</li>' + creditHtml();
         list.hidden = false;
         return;
       }
@@ -153,7 +163,7 @@ add_action(
         var year = row.year ? String(row.year).replace(/</g, "&lt;") : "";
         var poster = row.poster_url ? '<img src="' + String(row.poster_url).replace(/"/g, "&quot;") + '" alt="">' : "";
         return '<li data-index="' + i + '"><button type="button">' + poster + '<span class="abh-movie-search-meta"><span class="abh-movie-search-title">' + title + '</span><span class="abh-movie-search-year">' + year + "</span></span></button></li>";
-      }).join("");
+      }).join("") + creditHtml();
       list.hidden = false;
     }
 

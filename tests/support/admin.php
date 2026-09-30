@@ -23,6 +23,47 @@ function abh_test_golive_stamp_slug() {
 	return 'abhplay-golive-stamp';
 }
 
+function abh_test_pattern_slot_slug() {
+	return 'abhplay-pattern-slot';
+}
+
+function abh_test_pattern_slot_movie() {
+	$posts = get_posts(
+		array(
+			'name'           => abh_test_pattern_slot_slug(),
+			'post_type'      => 'movie',
+			'post_status'    => 'any',
+			'posts_per_page' => 1,
+		)
+	);
+	return $posts ? $posts[0] : null;
+}
+
+function abh_test_delete_pattern_slot_movie() {
+	$post = abh_test_pattern_slot_movie();
+	if ( ! $post ) {
+		return 0;
+	}
+	$id = (int) $post->ID;
+	delete_post_meta( $id, 'abh_writeup_hold_until' );
+	wp_clear_scheduled_hook( 'abh_writeup_go_live', array( $id ) );
+	wp_delete_post( $id, true );
+	return $id;
+}
+
+function abh_test_restore_pattern_clocks( $prev_first, $prev_second ) {
+	if ( $prev_first === false ) {
+		delete_option( 'abh_writeup_default_time' );
+	} else {
+		update_option( 'abh_writeup_default_time', $prev_first, false );
+	}
+	if ( $prev_second === false ) {
+		delete_option( 'abh_writeup_default_time_second' );
+	} else {
+		update_option( 'abh_writeup_default_time_second', $prev_second, false );
+	}
+}
+
 function abh_test_golive_stamp_movie() {
 	$posts = get_posts(
 		array(
@@ -147,6 +188,7 @@ function abh_test_schedule_cleanup() {
 	$movie = abh_test_schedule_movie();
 	abh_test_delete_schedule_movie();
 	abh_test_golive_stamp_cleanup();
+	abh_test_delete_pattern_slot_movie();
 	abh_test_restore_held_snapshot();
 	return array( 'ok' => true, 'deleted' => $movie ? (int) $movie->ID : 0 );
 }
@@ -301,6 +343,63 @@ if ( $action === 'schedule-setup' ) {
 			'pinWhen'   => wp_date( 'Y-m-d\TH:i', $pin ),
 			'pinLabel'  => wp_date( 'D, M j, g:i a', $pin ),
 			'pinTs'     => $pin,
+		)
+	) . "\n";
+	return;
+}
+
+if ( $action === 'pattern-slot' ) {
+	abh_test_delete_pattern_slot_movie();
+	if ( ! function_exists( 'abh_writeup_pattern_clocks' ) || ! function_exists( 'abh_writeup_next_free_pattern_slot' ) ) {
+		echo "\nABH_JSON:" . wp_json_encode( array( 'error' => 'pattern slot helpers missing.' ) ) . "\n";
+		return;
+	}
+	$prev_first  = get_option( 'abh_writeup_default_time', false );
+	$prev_second = get_option( 'abh_writeup_default_time_second', false );
+	update_option( 'abh_writeup_default_time', '09:00', false );
+	update_option( 'abh_writeup_default_time_second', '15:00', false );
+	$clocks = array();
+	foreach ( abh_writeup_pattern_clocks() as $hm ) {
+		$clocks[] = sprintf( '%02d:%02d', isset( $hm[0] ) ? (int) $hm[0] : 0, isset( $hm[1] ) ? (int) $hm[1] : 0 );
+	}
+	$first = (string) abh_writeup_next_free_pattern_slot();
+	if ( $first === '' ) {
+		abh_test_restore_pattern_clocks( $prev_first, $prev_second );
+		echo "\nABH_JSON:" . wp_json_encode( array( 'error' => 'no free pattern slot.' ) ) . "\n";
+		return;
+	}
+	$ts = function_exists( 'abh_timestamp_from_site_datetime' )
+		? (int) abh_timestamp_from_site_datetime( $first )
+		: strtotime( $first );
+	if ( $ts < 1 ) {
+		abh_test_restore_pattern_clocks( $prev_first, $prev_second );
+		echo "\nABH_JSON:" . wp_json_encode( array( 'error' => 'could not parse first slot.' ) ) . "\n";
+		return;
+	}
+	$movie_id = wp_insert_post(
+		array(
+			'post_type'    => 'movie',
+			'post_status'  => 'publish',
+			'post_title'   => 'Playwright Pattern Slot',
+			'post_name'    => abh_test_pattern_slot_slug(),
+			'post_content' => '',
+		),
+		true
+	);
+	if ( is_wp_error( $movie_id ) ) {
+		abh_test_restore_pattern_clocks( $prev_first, $prev_second );
+		echo "\nABH_JSON:" . wp_json_encode( array( 'error' => $movie_id->get_error_message() ) ) . "\n";
+		return;
+	}
+	update_post_meta( $movie_id, 'abh_writeup_hold_until', $ts );
+	$second = (string) abh_writeup_next_free_pattern_slot();
+	abh_test_delete_pattern_slot_movie();
+	abh_test_restore_pattern_clocks( $prev_first, $prev_second );
+	echo "\nABH_JSON:" . wp_json_encode(
+		array(
+			'clocks' => $clocks,
+			'first'  => $first,
+			'second' => $second,
 		)
 	) . "\n";
 	return;

@@ -118,9 +118,11 @@ if ( $action === 'copy' ) {
 				'og_image'         => isset( $og['image'] ) ? (string) $og['image'] : '',
 				'og_image_https'   => isset( $og['image'] ) && strpos( (string) $og['image'], 'https://' ) === 0,
 				'og_image_is_ours' => isset( $og['image'] ) && function_exists( 'abh_share_image_is_ours' ) && abh_share_image_is_ours( $og['image'] ),
+				'og_image_is_tmdb' => isset( $og['image'] ) && (bool) preg_match( '/image\.tmdb\.org/i', (string) $og['image'] ),
 				'og_image_is_logo' => isset( $og['image'] ) && (bool) preg_match( '/logo|cameraguy/i', (string) $og['image'] ),
 				'custom_got_link'  => strpos( $custom_plain, 'utm_source=facebook' ) !== false && substr_count( strtolower( $custom_plain ), 'anywherebuthollywood.com' ) === 1,
 				'custom_kept_one'  => substr_count( strtolower( $custom_linked ), 'anywherebuthollywood.com' ) === 1 && strpos( $custom_linked, 'utm_source=facebook' ) === false,
+				'old_first_is_page' => function_exists( 'abh_fb_comment_is_page_first_text' ) && abh_fb_comment_is_page_first_text( "🍿 See viewing options and save to your personal watchlist: https://anywherebuthollywood.com/movie/x/" ),
 				'empty'            => $empty,
 			)
 		)
@@ -236,6 +238,341 @@ if ( $action === 'cleanup-retract' ) {
 		abh_test_facebook_restore_snapshot( (int) $stored['id'], $stored['snap'] );
 	}
 	abh_test_facebook_json( array( 'ok' => true ) );
+	return;
+}
+
+function abh_test_facebook_gap_slug( $suffix = '' ) {
+	$suffix = preg_replace( '/[^a-z0-9-]/', '', strtolower( (string) $suffix ) );
+	return $suffix !== '' ? 'abhplay-fb-gap-' . $suffix : 'abhplay-fb-gap';
+}
+
+function abh_test_facebook_delete_gap_movie( $suffix = '' ) {
+	$posts = get_posts(
+		array(
+			'name'           => abh_test_facebook_gap_slug( $suffix ),
+			'post_type'      => 'movie',
+			'post_status'    => 'any',
+			'posts_per_page' => 5,
+		)
+	);
+	$ids = array();
+	foreach ( (array) $posts as $post ) {
+		$ids[] = (int) $post->ID;
+		wp_clear_scheduled_hook( 'abh_writeup_go_live', array( (int) $post->ID ) );
+		wp_delete_post( (int) $post->ID, true );
+	}
+	return $ids;
+}
+
+function abh_test_facebook_snapshot_held() {
+	global $wpdb;
+	$held_ids = $wpdb->get_col(
+		$wpdb->prepare(
+			"SELECT post_id FROM {$wpdb->postmeta} WHERE meta_key = %s AND meta_value+0 > %d",
+			'abh_writeup_hold_until',
+			time()
+		)
+	);
+	$snapshot = array();
+	foreach ( (array) $held_ids as $id ) {
+		$id = (int) $id;
+		if ( $id < 1 ) {
+			continue;
+		}
+		$snapshot[] = array(
+			'id' => $id,
+			'ts' => (int) get_post_meta( $id, 'abh_writeup_hold_until', true ),
+			'fb' => (string) get_post_meta( $id, 'abh_fb_push_when_live', true ),
+		);
+	}
+	update_option( 'abh_playwright_fb_held_snapshot', $snapshot, false );
+}
+
+function abh_test_facebook_restore_held() {
+	$snapshot = get_option( 'abh_playwright_fb_held_snapshot', null );
+	delete_option( 'abh_playwright_fb_held_snapshot' );
+	if ( ! is_array( $snapshot ) ) {
+		return;
+	}
+	foreach ( $snapshot as $row ) {
+		$id = isset( $row['id'] ) ? (int) $row['id'] : 0;
+		$ts = isset( $row['ts'] ) ? (int) $row['ts'] : 0;
+		if ( $id < 1 || $ts < 1 || ! get_post( $id ) ) {
+			continue;
+		}
+		update_post_meta( $id, 'abh_writeup_hold_until', $ts );
+		wp_clear_scheduled_hook( 'abh_writeup_go_live', array( $id ) );
+		if ( $ts > time() ) {
+			wp_schedule_single_event( $ts, 'abh_writeup_go_live', array( $id ) );
+		}
+		if ( ! empty( $row['fb'] ) ) {
+			update_post_meta( $id, 'abh_fb_push_when_live', (string) $row['fb'] );
+		} else {
+			delete_post_meta( $id, 'abh_fb_push_when_live' );
+		}
+	}
+}
+
+if ( $action === 'outbound' ) {
+	$id = abh_test_facebook_pick_any();
+	if ( $id < 1 ) {
+		abh_test_facebook_json( array( 'error' => 'No published movie.' ) );
+		return;
+	}
+	$snap = abh_test_facebook_link_snapshot( $id );
+	update_post_meta( $id, 'abh_fb_post_id', 'TEST_POST_ID' );
+	$out = function_exists( 'abh_fb_retract_movie_post' ) ? abh_fb_retract_movie_post( $id ) : array();
+	$cleared_id = (string) get_post_meta( $id, 'abh_fb_post_id', true );
+	abh_test_facebook_restore_snapshot( $id, $snap );
+	$env = function_exists( 'abh_environment_name' ) ? abh_environment_name() : '';
+	abh_test_facebook_json(
+		array(
+			'env'         => $env,
+			'is_live'     => $env === 'live',
+			'allowed'     => function_exists( 'abh_fb_outbound_allowed' ) && abh_fb_outbound_allowed(),
+			'can_push'    => function_exists( 'abh_fb_can_push' ) && abh_fb_can_push(),
+			'cleared'     => ! empty( $out['cleared'] ),
+			'deleted'     => ! empty( $out['deleted'] ),
+			'warning'     => isset( $out['warning'] ) ? (string) $out['warning'] : '',
+			'linked_after'=> $cleared_id !== '',
+		)
+	);
+	return;
+}
+
+if ( $action === 'lock' ) {
+	abh_test_facebook_delete_gap_movie( 'lock' );
+	$movie_id = wp_insert_post(
+		array(
+			'post_type'   => 'movie',
+			'post_status' => 'publish',
+			'post_title'  => 'Playwright FB Lock',
+			'post_name'   => abh_test_facebook_gap_slug( 'lock' ),
+		),
+		true
+	);
+	if ( is_wp_error( $movie_id ) ) {
+		abh_test_facebook_json( array( 'error' => $movie_id->get_error_message() ) );
+		return;
+	}
+	if ( ! function_exists( 'abh_fb_claim_push_lock' ) || ! function_exists( 'abh_fb_release_push_lock' ) ) {
+		wp_delete_post( (int) $movie_id, true );
+		abh_test_facebook_json( array( 'error' => 'push lock helpers missing.' ) );
+		return;
+	}
+	abh_fb_release_push_lock( (int) $movie_id );
+	$first  = abh_fb_claim_push_lock( (int) $movie_id );
+	$second = abh_fb_claim_push_lock( (int) $movie_id );
+	update_post_meta( (int) $movie_id, 'abh_fb_push_lock', (string) ( time() - ( 16 * MINUTE_IN_SECONDS ) ) );
+	$stale = abh_fb_claim_push_lock( (int) $movie_id );
+	abh_fb_release_push_lock( (int) $movie_id );
+	wp_delete_post( (int) $movie_id, true );
+	abh_test_facebook_json(
+		array(
+			'first'  => $first,
+			'second' => $second,
+			'stale'  => $stale,
+		)
+	);
+	return;
+}
+
+if ( $action === 'go-live-skip' ) {
+	abh_test_facebook_delete_gap_movie( 'golive' );
+	abh_test_facebook_snapshot_held();
+	$movie_id = wp_insert_post(
+		array(
+			'post_type'   => 'movie',
+			'post_status' => 'publish',
+			'post_title'  => 'Playwright FB Go Live Skip',
+			'post_name'   => abh_test_facebook_gap_slug( 'golive' ),
+		),
+		true
+	);
+	if ( is_wp_error( $movie_id ) ) {
+		abh_test_facebook_restore_held();
+		abh_test_facebook_json( array( 'error' => $movie_id->get_error_message() ) );
+		return;
+	}
+	update_post_meta( $movie_id, 'abh_editorial', 'Playwright leftover Facebook id.' );
+	update_post_meta( $movie_id, 'abh_fb_post_id', 'TEST_POST_ID' );
+	update_post_meta( $movie_id, 'abh_fb_push_when_live', '1' );
+	abh_writeup_go_live( (int) $movie_id );
+	$skipped = array(
+		'post_id'    => (string) get_post_meta( $movie_id, 'abh_fb_post_id', true ),
+		'when_live'  => (string) get_post_meta( $movie_id, 'abh_fb_push_when_live', true ),
+		'push_error' => (string) get_post_meta( $movie_id, 'abh_fb_push_error', true ),
+	);
+	delete_post_meta( $movie_id, 'abh_fb_post_id' );
+	delete_post_meta( $movie_id, 'abh_fb_push_error' );
+	update_post_meta( $movie_id, 'abh_fb_push_when_live', '1' );
+	abh_writeup_go_live( (int) $movie_id );
+	$tried = array(
+		'post_id'    => (string) get_post_meta( $movie_id, 'abh_fb_post_id', true ),
+		'when_live'  => (string) get_post_meta( $movie_id, 'abh_fb_push_when_live', true ),
+		'push_error' => (string) get_post_meta( $movie_id, 'abh_fb_push_error', true ),
+	);
+	wp_clear_scheduled_hook( 'abh_writeup_go_live', array( (int) $movie_id ) );
+	wp_delete_post( (int) $movie_id, true );
+	abh_test_facebook_restore_held();
+	abh_test_facebook_json(
+		array(
+			'skipped' => $skipped,
+			'tried'   => $tried,
+		)
+	);
+	return;
+}
+
+if ( $action === 'og-prefer' ) {
+	$still = null;
+	$cdn   = null;
+	$q     = new WP_Query(
+		array(
+			'post_type'              => 'movie',
+			'post_status'            => 'publish',
+			'posts_per_page'         => 80,
+			'fields'                 => 'ids',
+			'no_found_rows'          => true,
+			'ignore_sticky_posts'    => true,
+			'update_post_term_cache' => false,
+		)
+	);
+	foreach ( $q->posts as $candidate ) {
+		$candidate = (int) $candidate;
+		$items     = function_exists( 'abh_writeup_gallery_items' ) ? abh_writeup_gallery_items( $candidate ) : array();
+		if ( ! $items ) {
+			$ids = get_post_meta( $candidate, 'abh_fb_image_ids', true );
+			if ( ! is_array( $ids ) || ! $ids ) {
+				continue;
+			}
+		}
+		$first = $items ? $items[0] : array( 'type' => 'id', 'id' => (int) $ids[0] );
+		if ( empty( $first['type'] ) ) {
+			continue;
+		}
+		if ( $first['type'] === 'id' ) {
+			$aid = (int) $first['id'];
+			if ( $aid < 1 ) {
+				continue;
+			}
+			$url = function_exists( 'abh_usable_attachment_url' ) ? abh_usable_attachment_url( $aid, 'full' ) : '';
+			if ( $url === '' ) {
+				continue;
+			}
+		} elseif ( $first['type'] !== 'tmdb' ) {
+			continue;
+		}
+		$prev_url  = (string) get_post_meta( $candidate, 'cf_poster_url', true );
+		$prev_path = (string) get_post_meta( $candidate, 'cf_poster_path', true );
+		update_post_meta( $candidate, 'cf_poster_url', 'https://image.tmdb.org/t/p/w500/abhplay-gap-poster.jpg' );
+		update_post_meta( $candidate, 'cf_poster_path', '/abhplay-gap-poster.jpg' );
+		$img = function_exists( 'abh_movie_share_image' ) ? abh_movie_share_image( $candidate ) : array();
+		if ( $prev_url !== '' ) {
+			update_post_meta( $candidate, 'cf_poster_url', $prev_url );
+		} else {
+			delete_post_meta( $candidate, 'cf_poster_url' );
+		}
+		if ( $prev_path !== '' ) {
+			update_post_meta( $candidate, 'cf_poster_path', $prev_path );
+		} else {
+			delete_post_meta( $candidate, 'cf_poster_path' );
+		}
+		$share = isset( $img['url'] ) ? (string) $img['url'] : '';
+		$still = array(
+			'id'      => $candidate,
+			'url'     => $share,
+			'is_ours' => function_exists( 'abh_share_image_is_ours' ) && abh_share_image_is_ours( $share ),
+			'is_tmdb' => (bool) preg_match( '/image\.tmdb\.org/i', $share ),
+			'is_logo' => (bool) preg_match( '/logo|cameraguy/i', $share ),
+		);
+		break;
+	}
+	foreach ( $q->posts as $candidate ) {
+		$candidate = (int) $candidate;
+		$items     = function_exists( 'abh_writeup_gallery_items' ) ? abh_writeup_gallery_items( $candidate ) : array();
+		$ids       = get_post_meta( $candidate, 'abh_fb_image_ids', true );
+		if ( $items || ( is_array( $ids ) && $ids ) ) {
+			continue;
+		}
+		$prev_url  = (string) get_post_meta( $candidate, 'cf_poster_url', true );
+		$prev_path = (string) get_post_meta( $candidate, 'cf_poster_path', true );
+		update_post_meta( $candidate, 'cf_poster_url', 'https://image.tmdb.org/t/p/w500/abhplay-gap-poster.jpg' );
+		update_post_meta( $candidate, 'cf_poster_path', '/abhplay-gap-poster.jpg' );
+		$img = function_exists( 'abh_movie_share_image' ) ? abh_movie_share_image( $candidate ) : array();
+		if ( $prev_url !== '' ) {
+			update_post_meta( $candidate, 'cf_poster_url', $prev_url );
+		} else {
+			delete_post_meta( $candidate, 'cf_poster_url' );
+		}
+		if ( $prev_path !== '' ) {
+			update_post_meta( $candidate, 'cf_poster_path', $prev_path );
+		} else {
+			delete_post_meta( $candidate, 'cf_poster_path' );
+		}
+		$share = isset( $img['url'] ) ? (string) $img['url'] : '';
+		$cdn   = array(
+			'id'      => $candidate,
+			'url'     => $share,
+			'is_ours' => function_exists( 'abh_share_image_is_ours' ) && abh_share_image_is_ours( $share ),
+			'is_tmdb' => (bool) preg_match( '/image\.tmdb\.org/i', $share ),
+			'is_logo' => (bool) preg_match( '/logo|cameraguy/i', $share ),
+		);
+		break;
+	}
+	if ( ! $still && ! $cdn ) {
+		abh_test_facebook_json( array( 'error' => 'Need a published movie to check share images.' ) );
+		return;
+	}
+	abh_test_facebook_json(
+		array(
+			'still'        => $still,
+			'cdn'          => $cdn,
+			'still_wins'   => is_array( $still ) && ( ( ! empty( $still['is_ours'] ) && empty( $still['is_tmdb'] ) ) || ( ! empty( $still['is_tmdb'] ) && empty( $still['is_logo'] ) ) ),
+			'cdn_fallback' => is_array( $cdn ) && ! empty( $cdn['is_tmdb'] ),
+		)
+	);
+	return;
+}
+
+if ( $action === 'pretty-slug' ) {
+	$q = new WP_Query(
+		array(
+			'post_type'              => 'movie',
+			'post_status'            => 'publish',
+			'posts_per_page'         => 80,
+			'fields'                 => 'ids',
+			'no_found_rows'          => true,
+			'ignore_sticky_posts'    => true,
+			'update_post_term_cache' => false,
+		)
+	);
+	foreach ( $q->posts as $id ) {
+		$id   = (int) $id;
+		$name = (string) get_post_field( 'post_name', $id );
+		$slug = (string) get_post_meta( $id, 'abh_public_slug', true );
+		if ( $slug === '' && function_exists( 'abh_movie_ensure_public_slug' ) ) {
+			$slug = (string) abh_movie_ensure_public_slug( $id );
+		}
+		if ( ! preg_match( '/^[0-9]+$/', $name ) || $slug === '' || $slug === $name ) {
+			continue;
+		}
+		if ( function_exists( 'abh_movie_is_indexable' ) && ! abh_movie_is_indexable( $id ) ) {
+			continue;
+		}
+		$pretty = function_exists( 'abh_public_permalink' ) ? abh_public_permalink( $id ) : get_permalink( $id );
+		abh_test_facebook_json(
+			array(
+				'id'     => $id,
+				'tmdb'   => $name,
+				'slug'   => $slug,
+				'numeric'=> home_url( '/movie/' . $name . '/' ),
+				'pretty' => is_string( $pretty ) ? $pretty : '',
+			)
+		);
+		return;
+	}
+	abh_test_facebook_json( array( 'error' => 'Need a published movie with a numeric post_name and a pretty public slug.' ) );
 	return;
 }
 

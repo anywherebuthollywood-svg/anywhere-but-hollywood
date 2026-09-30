@@ -243,6 +243,60 @@ function abh_physical_restore_trashed_editions( $movie_id ) {
 	return $n;
 }
 
+/**
+ * Search and save disc editions when the movie has none. Does not replace rows already on the film.
+ *
+ * @param int    $movie_id
+ * @param string $prompt
+ * @return array[] Edition rows for the editor, or empty.
+ */
+function abh_movie_ensure_physical_editions( $movie_id, $prompt = "" ) {
+	$movie_id = (int) $movie_id;
+	if ( $movie_id < 1 ) {
+		return array();
+	}
+	$have = function_exists( "abh_edition_rows_for_movie" ) ? abh_edition_rows_for_movie( $movie_id ) : array();
+	if ( $have ) {
+		return function_exists( "abh_edition_annotate_search" )
+			? abh_edition_annotate_search( $movie_id, $have )
+			: $have;
+	}
+	if ( (int) get_post_meta( $movie_id, "abh_physical_refreshed_at", true ) > 0 ) {
+		return array();
+	}
+	if ( ! function_exists( "abh_claude_request_physical" ) || ! function_exists( "abh_claude_facts_from_movie" ) ) {
+		return array();
+	}
+	$facts = abh_claude_facts_from_movie( $movie_id );
+	if ( is_wp_error( $facts ) || ! is_array( $facts ) || empty( $facts["title"] ) ) {
+		return array();
+	}
+	$prompt = trim( (string) $prompt );
+	if ( $prompt === "" ) {
+		$prompt = (string) get_post_meta( $movie_id, "abh_claude_physical_prompt", true );
+	}
+	$examples = function_exists( "abh_claude_style_examples" ) ? abh_claude_style_examples( $movie_id ) : array();
+	if ( function_exists( "set_time_limit" ) ) {
+		set_time_limit( 180 );
+	}
+	$editions = abh_claude_request_physical( $facts, $examples, $prompt );
+	if ( function_exists( "abh_physical_quota_alert_raise" ) && is_wp_error( $editions ) ) {
+		abh_physical_quota_alert_raise( $editions );
+	}
+	if ( function_exists( "abh_physical_record_manual_search" ) ) {
+		abh_physical_record_manual_search( $movie_id, $editions );
+	}
+	if ( is_wp_error( $editions ) || ! is_array( $editions ) || ! $editions ) {
+		return array();
+	}
+	if ( function_exists( "abh_physical_save_catalog_editions" ) ) {
+		abh_physical_save_catalog_editions( $movie_id, $editions );
+	}
+	return function_exists( "abh_edition_annotate_search" )
+		? abh_edition_annotate_search( $movie_id, $editions )
+		: $editions;
+}
+
 function abh_physical_seed_new_movie( $movie_id ) {
 	$movie_id = (int) $movie_id;
 	if ( $movie_id < 1 ) {

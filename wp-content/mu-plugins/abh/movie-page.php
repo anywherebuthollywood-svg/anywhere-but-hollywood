@@ -273,7 +273,7 @@ function abh_share_image_is_ours( $url ) {
 }
 
 /**
- * Poster Facebook should unfurl: same-origin file first, TMDB only if we have nothing local.
+ * Poster Facebook should unfurl: a writeup still (hosted or TMDB CDN), otherwise the catalog CDN poster.
  *
  * @param int $movie_id Movie post ID.
  * @return array{url:string,width:int,height:int}
@@ -285,60 +285,72 @@ function abh_movie_share_image( $movie_id ) {
 		"width"  => 0,
 		"height" => 0,
 	);
-	$local    = array();
-	$remote   = array();
-	$add      = static function ( $url, $width = 0, $height = 0 ) use ( &$local, &$remote ) {
+	$pick = static function ( $url, $width = 0, $height = 0 ) {
 		$url = function_exists( "abh_public_media_url" ) ? abh_public_media_url( $url ) : trim( (string) $url );
 		if ( $url === "" ) {
-			return;
+			return array();
 		}
-		$row = array(
+		return array(
 			"url"    => $url,
 			"width"  => (int) $width,
 			"height" => (int) $height,
 		);
-		if ( abh_share_image_is_ours( $url ) ) {
-			$local[] = $row;
-			return;
-		}
-		$remote[] = $row;
 	};
 
-	$tid = get_post_thumbnail_id( $movie_id );
-	if ( $tid ) {
-		$url = "";
-		if ( function_exists( "abh_usable_attachment_url" ) ) {
-			$url = abh_usable_attachment_url( $tid, "full" );
-		}
-		if ( $url === "" ) {
-			$src = wp_get_attachment_image_src( $tid, "full" );
-			if ( is_array( $src ) && ! empty( $src[0] ) ) {
-				$url = $src[0];
-				$add( $url, isset( $src[1] ) ? $src[1] : 0, isset( $src[2] ) ? $src[2] : 0 );
-				$url = "";
+	if ( function_exists( "abh_writeup_gallery_items" ) ) {
+		foreach ( abh_writeup_gallery_items( $movie_id ) as $item ) {
+			if ( $item["type"] === "tmdb" ) {
+				$url = function_exists( "abh_tmdb_image_url" ) ? abh_tmdb_image_url( $item["path"], "w1280" ) : "";
+				$row = $url !== "" ? $pick( $url ) : array();
+				if ( $row ) {
+					return array_merge( $out, $row );
+				}
+				continue;
+			}
+			$aid = (int) $item["id"];
+			if ( $aid < 1 ) {
+				continue;
+			}
+			$url = function_exists( "abh_usable_attachment_url" ) ? abh_usable_attachment_url( $aid, "full" ) : "";
+			if ( $url === "" ) {
+				$src = wp_get_attachment_image_src( $aid, "full" );
+				$url = ( is_array( $src ) && ! empty( $src[0] ) ) ? (string) $src[0] : "";
+			}
+			if ( $url === "" ) {
+				continue;
+			}
+			$public = function_exists( "abh_public_media_url" ) ? abh_public_media_url( $url ) : $url;
+			if ( ! abh_share_image_is_ours( $public ) ) {
+				continue;
+			}
+			$meta = wp_get_attachment_image_src( $aid, "full" );
+			$row  = $pick( $url, is_array( $meta ) && ! empty( $meta[1] ) ? $meta[1] : 0, is_array( $meta ) && ! empty( $meta[2] ) ? $meta[2] : 0 );
+			if ( $row ) {
+				return array_merge( $out, $row );
 			}
 		}
+	}
+
+	$cdn = function_exists( "abh_movie_catalog_poster_url" ) ? abh_movie_catalog_poster_url( $movie_id ) : "";
+	if ( $cdn !== "" ) {
+		$row = $pick( $cdn );
+		if ( $row ) {
+			return array_merge( $out, $row );
+		}
+	}
+
+	$tid = (int) get_post_thumbnail_id( $movie_id );
+	if ( $tid && ( ! function_exists( "abh_fb_attachment_is_writeup_import" ) || ! abh_fb_attachment_is_writeup_import( $tid ) ) ) {
+		$url = function_exists( "abh_usable_attachment_url" ) ? abh_usable_attachment_url( $tid, "full" ) : "";
 		if ( $url !== "" ) {
 			$meta = wp_get_attachment_image_src( $tid, "full" );
-			$add( $url, is_array( $meta ) && ! empty( $meta[1] ) ? $meta[1] : 0, is_array( $meta ) && ! empty( $meta[2] ) ? $meta[2] : 0 );
+			$row  = $pick( $url, is_array( $meta ) && ! empty( $meta[1] ) ? $meta[1] : 0, is_array( $meta ) && ! empty( $meta[2] ) ? $meta[2] : 0 );
+			if ( $row ) {
+				return array_merge( $out, $row );
+			}
 		}
 	}
 
-	$meta_url = trim( (string) get_post_meta( $movie_id, "cf_poster_url", true ) );
-	if ( $meta_url !== "" ) {
-		$add( $meta_url );
-	}
-	if ( function_exists( "abh_movie_poster_source_url" ) ) {
-		$src = abh_movie_poster_source_url( $movie_id );
-		if ( $src !== "" ) {
-			$add( $src );
-		}
-	}
-
-	$pick = $local ? $local[0] : ( $remote ? $remote[0] : array() );
-	if ( $pick ) {
-		return array_merge( $out, $pick );
-	}
 	return $out;
 }
 
@@ -553,32 +565,52 @@ function abh_usable_attachment_url( $attachment_id, $size = 'full' ) {
 }
 }
 
-if ( ! function_exists( 'abh_movie_poster_url' ) ) {
-function abh_movie_poster_url() {
-	$thumb_id = get_post_thumbnail_id();
-	if ( $thumb_id ) {
-		$from_thumb = abh_usable_attachment_url( $thumb_id, 'full' );
-		if ( $from_thumb !== '' ) {
-			return $from_thumb;
+if ( ! function_exists( 'abh_movie_catalog_poster_url' ) ) {
+function abh_movie_catalog_poster_url( $post_id = 0 ) {
+	$post_id = (int) $post_id;
+	if ( $post_id < 1 ) {
+		$post_id = (int) get_the_ID();
+	}
+	if ( $post_id < 1 ) {
+		return '';
+	}
+	$path = get_post_meta( $post_id, 'cf_poster_path', true );
+	if ( is_string( $path ) && $path !== '' && function_exists( 'abh_tmdb_image_url' ) ) {
+		$url = abh_tmdb_image_url( $path, 'w500' );
+		if ( $url !== '' ) {
+			return $url;
 		}
 	}
-	$from_meta = abh_frontend_image_url( abh_movie_cf( 'poster_url' ) );
-	if ( $from_meta !== '' ) {
-		return $from_meta;
-	}
 	if ( function_exists( 'abh_movie_poster_source_url' ) ) {
-		$source = abh_movie_poster_source_url( get_the_ID() );
+		$source = abh_movie_poster_source_url( $post_id );
+		if ( $source !== '' && strpos( $source, 'image.tmdb.org' ) !== false ) {
+			return $source;
+		}
 		if ( $source !== '' ) {
 			$filtered = abh_frontend_image_url( $source );
 			if ( $filtered !== '' ) {
 				return $filtered;
 			}
-			if ( strpos( $source, 'image.tmdb.org' ) !== false ) {
-				return $source;
-			}
+		}
+	}
+	$from_meta = abh_frontend_image_url( (string) get_post_meta( $post_id, 'cf_poster_url', true ) );
+	if ( $from_meta !== '' ) {
+		return $from_meta;
+	}
+	$thumb_id = (int) get_post_thumbnail_id( $post_id );
+	if ( $thumb_id && ( ! function_exists( 'abh_fb_attachment_is_writeup_import' ) || ! abh_fb_attachment_is_writeup_import( $thumb_id ) ) ) {
+		$from_thumb = abh_usable_attachment_url( $thumb_id, 'full' );
+		if ( $from_thumb !== '' ) {
+			return $from_thumb;
 		}
 	}
 	return '';
+}
+}
+
+if ( ! function_exists( 'abh_movie_poster_url' ) ) {
+function abh_movie_poster_url() {
+	return abh_movie_catalog_poster_url( (int) get_the_ID() );
 }
 }
 
@@ -628,6 +660,27 @@ function abh_movie_cast_names( $cast ) {
 		}
 	}
 	return $names;
+}
+}
+
+if ( ! function_exists( 'abh_tmdb_logo_url' ) ) {
+function abh_tmdb_logo_url() {
+	return content_url( 'mu-plugins/abh/assets/tmdb-logo.svg' );
+}
+}
+
+if ( ! function_exists( 'abh_tmdb_attribution_markup' ) ) {
+function abh_tmdb_attribution_markup( $variant = 'block' ) {
+	$variant = $variant === 'compact' ? 'compact' : 'block';
+	$class   = 'abh-tmdb-credit abh-tmdb-credit--' . $variant;
+	$notice  = 'This website uses TMDB and the TMDB APIs but is not endorsed, certified, or otherwise approved by TMDB.';
+	$html    = '<p class="' . esc_attr( $class ) . '">';
+	$html   .= '<a class="abh-tmdb-credit-logo" href="https://www.themoviedb.org/" target="_blank" rel="noopener noreferrer">';
+	$html   .= '<img src="' . esc_url( abh_tmdb_logo_url() ) . '" alt="The Movie Database" width="80" height="36" />';
+	$html   .= '</a>';
+	$html   .= '<span class="abh-tmdb-credit-text">' . esc_html( $notice ) . '</span>';
+	$html   .= '</p>';
+	return $html;
 }
 }
 
@@ -730,8 +783,11 @@ function abh_movie_page_body() {
 			$about .= '<dl class="movie-page-credits movie-page-credits--more">' . $more . "</dl></details>";
 		}
 	}
+	$tmdb_credit = function_exists( 'abh_tmdb_attribution_markup' ) ? abh_tmdb_attribution_markup( 'block' ) : '';
+	$credited    = false;
 	if ( $about !== "" ) {
-		$about = '<h2 class="movie-page-about">About the Film</h2>' . $about;
+		$about    = '<h2 class="movie-page-about">About the Film</h2>' . $about . $tmdb_credit;
+		$credited = $tmdb_credit !== '';
 	}
 
 	$aside = "";
@@ -770,6 +826,10 @@ function abh_movie_page_body() {
 		$html .= '<div class="movie-page-columns movie-page-columns--tmdb-only">';
 		$html .= '<div class="movie-page-tmdb">' . $tmdb . "</div>";
 		$html .= "</div>";
+	}
+
+	if ( ! $credited && $tmdb_credit !== '' ) {
+		$html .= $tmdb_credit;
 	}
 
 	if ( function_exists( "abh_movie_more_like_this_markup" ) ) {
@@ -883,6 +943,31 @@ add_action(
 		wp_dequeue_script( "table-sorter-metadata" );
 		wp_dequeue_script( "table-sorter-custom-js" );
 		wp_dequeue_style( "table-sorter-custom-css" );
+		$css = '
+.abh-tmdb-credit{display:flex;align-items:flex-start;gap:.65rem;margin:1.25rem 0 0;padding:0;font-size:12px;line-height:1.45;color:#6b7c86;font-weight:400;}
+.abh-tmdb-credit-logo{flex:0 0 auto;display:block;line-height:0;opacity:.85;}
+.abh-tmdb-credit-logo img{display:block;width:72px;height:auto;}
+.abh-tmdb-credit-text{min-width:0;}
+.abh-tmdb-credit--compact{margin:.35rem .75rem .5rem;align-items:center;}
+.abh-tmdb-credit--compact .abh-tmdb-credit-logo img{width:52px;}
+.abh-tmdb-footer{max-width:1100px;margin:0 auto;padding:.75rem 1.25rem 1.25rem;}
+.abh-tmdb-footer .abh-tmdb-credit{margin:0;}
+.movie-page-tmdb .abh-tmdb-credit,.movie-page-fb .abh-tmdb-credit{margin-top:1.1rem;}
+';
+		wp_register_style( 'abh-tmdb-credit', false, array(), '1.0' );
+		wp_enqueue_style( 'abh-tmdb-credit' );
+		wp_add_inline_style( 'abh-tmdb-credit', $css );
 	},
 	999
+);
+
+add_action(
+	'wp_footer',
+	function () {
+		if ( is_admin() || is_singular( 'movie' ) || ! function_exists( 'abh_tmdb_attribution_markup' ) ) {
+			return;
+		}
+		echo '<div class="abh-tmdb-footer">' . abh_tmdb_attribution_markup( 'block' ) . '</div>';
+	},
+	20
 );

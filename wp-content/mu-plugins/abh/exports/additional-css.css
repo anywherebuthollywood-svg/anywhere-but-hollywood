@@ -3493,6 +3493,7 @@ body.single-movie .abh-library-actions button.abh-remove-library:focus {
   box-shadow: 0 28px 70px rgba(16, 32, 42, 0.32);
   display: flex;
   flex-direction: column;
+  min-height: 0;
   overflow: hidden;
   background: #fff;
 }
@@ -3530,7 +3531,7 @@ body.single-movie .abh-library-actions button.abh-remove-library:focus {
   flex-direction: column;
   gap: 12px;
   margin: 0;
-  flex: 1 1 auto;
+  flex: 1 1 0%;
   min-height: 0;
   overflow: hidden;
   padding-right: 0;
@@ -3538,9 +3539,9 @@ body.single-movie .abh-library-actions button.abh-remove-library:focus {
 }
 
 #abh-library-journal-modal .abh-library-journal-scroll {
-  flex: 1 1 auto;
-  min-height: 0;
-  overflow-y: auto;
+  flex: 1 1 0%;
+  min-height: 0 !important;
+  overflow-y: auto !important;
   -webkit-overflow-scrolling: touch;
   overscroll-behavior: contain;
   display: flex;
@@ -3552,9 +3553,9 @@ body.single-movie .abh-library-actions button.abh-remove-library:focus {
 
 #abh-library-journal-modal .abh-library-journal > button.frm_submit,
 #abh-library-journal-modal .abh-library-journal > button[type="submit"] {
-  position: static;
+  position: relative;
   flex: 0 0 auto;
-  z-index: 2;
+  z-index: 6;
   width: 100%;
   margin: 0;
   padding: 12px 18px !important;
@@ -3565,7 +3566,7 @@ body.single-movie .abh-library-actions button.abh-remove-library:focus {
   font-size: 0.95rem !important;
   font-weight: 700 !important;
   letter-spacing: 0.01em;
-  box-shadow: none;
+  box-shadow: 0 -12px 16px rgba(255, 255, 255, 0.96);
 }
 
 #abh-library-journal-modal .abh-library-journal > button.frm_submit,
@@ -3631,6 +3632,7 @@ body.single-movie .abh-library-actions button.abh-remove-library:focus {
 }
 
 .abh-library-viewings-list {
+  position: relative;
   display: flex;
   flex-direction: column;
   gap: 8px;
@@ -3654,6 +3656,10 @@ body.single-movie .abh-library-actions button.abh-remove-library:focus {
   float: none !important;
   width: 100% !important;
   max-width: none !important;
+  position: relative;
+  z-index: 0;
+  flex-shrink: 0;
+  isolation: isolate;
 }
 
 .abh-library-viewing > * {
@@ -3664,6 +3670,39 @@ body.single-movie .abh-library-actions button.abh-remove-library:focus {
 
 .abh-library-viewing-date-label {
   grid-area: date-label;
+  display: flex !important;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  position: relative;
+  z-index: 1;
+}
+
+.abh-library-viewing-today {
+  margin: 0;
+  padding: 10px 8px;
+  min-height: 44px;
+  min-width: 44px;
+  border: 0;
+  background: transparent;
+  color: #2A4657;
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  line-height: 1;
+  cursor: pointer;
+  position: relative;
+  z-index: 2;
+  flex: 0 0 auto;
+  touch-action: manipulation;
+}
+
+.abh-library-viewing-today:hover,
+.abh-library-viewing-today:focus,
+.abh-library-viewing-today:focus-visible {
+  color: #B67818;
+  outline: none;
 }
 
 .abh-library-viewing-format-label {
@@ -3681,7 +3720,6 @@ body.single-movie .abh-library-actions button.abh-remove-library:focus {
 .abh-library-viewing-date-label,
 .abh-library-viewing-format-label,
 .abh-library-viewing-note-label {
-  display: block;
   width: 100% !important;
   margin: 0;
   padding: 0;
@@ -3691,6 +3729,11 @@ body.single-movie .abh-library-actions button.abh-remove-library:focus {
   text-transform: uppercase;
   color: #7a8b95;
   line-height: 1.2;
+}
+
+.abh-library-viewing-format-label,
+.abh-library-viewing-note-label {
+  display: block;
 }
 
 .abh-library-viewing-date-input {
@@ -3835,6 +3878,19 @@ body.single-movie .abh-library-actions button.abh-remove-library:focus {
   display: inline-block;
   margin-right: 6px;
   font-weight: 700;
+}
+
+@media (max-width: 560px) {
+  .abh-library-viewing {
+    grid-template-columns: 1fr 28px !important;
+    grid-template-areas:
+      "date-label remove"
+      "date-input date-input"
+      "format-label format-label"
+      "format-input format-input"
+      "note-label note-label"
+      "note-input note-input" !important;
+  }
 }
 
 .journal-viewings {

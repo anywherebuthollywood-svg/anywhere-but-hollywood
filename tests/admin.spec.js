@@ -206,4 +206,37 @@ test.describe('administrator', () => {
     await expect(page.locator('#abh_tmdb_query')).toBeHidden();
     await expect(page.getByLabel('Title')).toBeVisible();
   });
+
+  test('Users lists Date joined, Confirmed, Library, and Pages created', async ({ page }) => {
+    await signIn(page);
+    await page.goto(`/wp-admin/users.php?s=${encodeURIComponent(ADMIN)}`);
+    await expect(page.locator('#abh_joined')).toContainText('Date joined');
+    await expect(page.locator('#abh_confirmed')).toContainText('Confirmed');
+    await expect(page.locator('#abh_library')).toContainText('Library');
+    await expect(page.locator('#abh_pages_created')).toContainText('Pages created');
+    const row = page.locator('#the-list tr').filter({ hasText: ADMIN });
+    if (await mobileNav(page)) {
+      await tap(row.locator('.toggle-row'));
+    }
+    await expect(row.locator('.column-abh_joined')).toBeVisible();
+    await expect(row.locator('.column-abh_confirmed')).toContainText('Yes');
+    await expect(row.locator('.column-abh_library')).toHaveText('0');
+    await expect(row.locator('.column-abh_pages_created')).toHaveText('0');
+  });
+
+  test('the next free compose slot is a 9:00 or 3:00 pattern time', () => {
+    const check = wp('pattern-slot');
+    if (check.error) {
+      throw new Error(check.error);
+    }
+    expect(check.clocks).toEqual(expect.arrayContaining(['09:00', '15:00']));
+    expect(check.first).toMatch(/T(09|15):00$/);
+    expect(check.second).toMatch(/T(09|15):00$/);
+    expect(check.second).not.toBe(check.first);
+    expect(check.second > check.first).toBe(true);
+    const firstClock = check.first.slice(-5);
+    const secondClock = check.second.slice(-5);
+    expect(check.clocks).toContain(firstClock);
+    expect(check.clocks).toContain(secondClock);
+  });
 });

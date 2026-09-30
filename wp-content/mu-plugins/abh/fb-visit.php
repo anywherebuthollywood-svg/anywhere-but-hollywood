@@ -254,8 +254,8 @@ function abh_movie_more_like_this_markup( $movie_id = 0 ) {
 		$title  = $label['title'] !== '' ? $label['title'] : get_the_title( $id );
 		$year   = $label['year'];
 		$link   = get_permalink( $id );
-		$poster = get_the_post_thumbnail_url( $id, 'medium' );
-		if ( ( ! is_string( $poster ) || $poster === '' ) && function_exists( 'abh_movie_poster_source_url' ) ) {
+		$poster = function_exists( 'abh_movie_catalog_poster_url' ) ? abh_movie_catalog_poster_url( $id ) : '';
+		if ( $poster === '' && function_exists( 'abh_movie_poster_source_url' ) ) {
 			$poster = abh_movie_poster_source_url( $id );
 		}
 		$caption = $year !== '' ? $title . ' (' . $year . ')' : $title;

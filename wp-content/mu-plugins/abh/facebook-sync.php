@@ -512,7 +512,14 @@ function abh_fb_repair_movie_images( $movie_id ) {
 	}
 	$new_ids = abh_fb_sideload_images( $movie_id, $urls );
 	if ( $new_ids ) {
-		if ( function_exists( 'abh_fb_sync_gallery_ids' ) ) {
+		if ( function_exists( 'abh_writeup_gallery_save' ) ) {
+			$items = array();
+			foreach ( $new_ids as $id ) {
+				$items[] = array( 'type' => 'id', 'id' => (int) $id );
+			}
+			abh_writeup_gallery_save( $movie_id, $items );
+			$new_ids = function_exists( 'abh_writeup_gallery_attachment_ids' ) ? abh_writeup_gallery_attachment_ids( $items ) : $new_ids;
+		} elseif ( function_exists( 'abh_fb_sync_gallery_ids' ) ) {
 			$new_ids = abh_fb_sync_gallery_ids( $movie_id, $new_ids );
 		} else {
 			update_post_meta( $movie_id, 'abh_fb_image_ids', $new_ids );
@@ -1500,7 +1507,13 @@ function abh_fb_apply_post_to_movie( $fb_post ) {
 	}
 	$image_ids = abh_fb_sideload_images( $movie_id, abh_fb_collect_image_urls( $fb_post ) );
 	if ( $image_ids ) {
-		if ( function_exists( 'abh_fb_sync_gallery_ids' ) ) {
+		if ( function_exists( 'abh_writeup_gallery_save' ) ) {
+			$items = array();
+			foreach ( $image_ids as $id ) {
+				$items[] = array( 'type' => 'id', 'id' => (int) $id );
+			}
+			abh_writeup_gallery_save( $movie_id, $items );
+		} elseif ( function_exists( 'abh_fb_sync_gallery_ids' ) ) {
 			abh_fb_sync_gallery_ids( $movie_id, $image_ids );
 		} else {
 			update_post_meta( $movie_id, 'abh_fb_image_ids', $image_ids );

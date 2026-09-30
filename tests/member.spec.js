@@ -154,6 +154,7 @@ test.describe('member', () => {
     await expect(page).toHaveURL(/\/library\/entry\/\d+\/?$/);
     await expect(page.locator('#primary')).toContainText(title);
     await expect(page.locator('.movie-rating [role="img"]')).toHaveAttribute('aria-label', 'Not rated');
+    await expect(page.locator('.movie-rating .abh-avg-stars-empty svg')).toHaveCount(5);
 
     await page.getByRole('button', { name: 'Remove from Library' }).click();
     await page.locator('#abh-remove-confirm .abh-confirm-ok').click();
@@ -284,7 +285,10 @@ test.describe('member', () => {
     await expect(modal).toBeVisible();
     await modal.locator('label.abh-library-watched').click();
     await modal.locator('.abh-library-viewing').first().getByRole('button', { name: 'Today' }).click();
-    await modal.locator('.abh-library-viewing').first().locator('select.abh-library-viewing-format-input').selectOption('Streaming');
+    const format = modal.locator('.abh-library-viewing').first().locator('select.abh-library-viewing-format-input');
+    await expect(format.locator('option[value="LaserDisc"]')).toHaveCount(1);
+    await expect(format.locator('option[value="Videotape"]')).toHaveCount(1);
+    await format.selectOption('Streaming');
     await modal.getByRole('radio', { name: '4 stars' }).click();
     await modal.locator('textarea[name="notes"]').fill(notes);
     await modal.locator('button[type="submit"]').click();
@@ -306,9 +310,14 @@ test.describe('member', () => {
     await expect(addViewing).toBeEnabled();
     await addViewing.click();
     const second = modal.locator('.abh-library-viewing').nth(1);
-    await second.getByRole('button', { name: 'Today' }).click();
+    const secondToday = second.getByRole('button', { name: 'Today' });
+    await expect(secondToday).toBeVisible();
+    await secondToday.evaluate((el) => {
+      el.scrollIntoView({ block: 'center', inline: 'nearest' });
+    });
+    await tap(secondToday);
     await second.locator('select.abh-library-viewing-format-input').selectOption('DVD');
-    await modal.getByRole('button', { name: 'Save' }).click();
+    await tap(modal.getByRole('button', { name: 'Save' }));
 
     await expect(page.locator('.movie-notes-text')).toHaveText(edited);
     const viewings = page.locator('.journal-viewing-meta');
