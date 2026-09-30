@@ -901,8 +901,16 @@ function abh_sideload_tmdb_still( $movie_id, $file_path ) {
 	return $att;
 }
 
+function abh_writeup_gallery_max() {
+	return max( 1, (int) apply_filters( 'abh_writeup_gallery_max', 20 ) );
+}
+
+function abh_writeup_gallery_batch() {
+	return max( 1, (int) apply_filters( 'abh_writeup_gallery_batch', 4 ) );
+}
+
 /**
- * TMDB file paths already pulled for this movie (including removed stills).
+ * TMDB file paths previously skipped by pulls.
  *
  * @param int $movie_id
  * @return string[]
@@ -910,6 +918,86 @@ function abh_sideload_tmdb_still( $movie_id, $file_path ) {
 function abh_movie_tmdb_seen_paths( $movie_id ) {
 	$raw = get_post_meta( (int) $movie_id, 'abh_tmdb_seen_paths', true );
 	return is_array( $raw ) ? array_values( array_unique( array_filter( array_map( 'strval', $raw ) ) ) ) : array();
+}
+
+/**
+ * @param array $items
+ * @return string[]
+ */
+function abh_writeup_gallery_tmdb_paths( $items ) {
+	$out = array();
+	foreach ( function_exists( 'abh_writeup_gallery_sanitize' ) ? abh_writeup_gallery_sanitize( $items ) : array() as $item ) {
+		if ( isset( $item['type'], $item['path'] ) && $item['type'] === 'tmdb' && $item['path'] !== '' ) {
+			$out[] = $item['path'];
+		}
+	}
+	return array_values( array_unique( $out ) );
+}
+
+/**
+ * @param array        $items
+ * @param string|array $drop_raw
+ * @return array
+ */
+function abh_writeup_gallery_drop_tokens( $items, $drop_raw ) {
+	$items = function_exists( 'abh_writeup_gallery_sanitize' ) ? abh_writeup_gallery_sanitize( $items ) : array();
+	$drop  = array();
+	$gone  = function_exists( 'abh_writeup_gallery_parse' )
+		? abh_writeup_gallery_parse( $drop_raw )
+		: array();
+	foreach ( $gone as $item ) {
+		$token = function_exists( 'abh_writeup_gallery_token' ) ? abh_writeup_gallery_token( $item ) : '';
+		if ( $token !== '' ) {
+			$drop[ $token ] = true;
+		}
+	}
+	if ( ! $drop ) {
+		return $items;
+	}
+	$out = array();
+	foreach ( $items as $item ) {
+		$token = function_exists( 'abh_writeup_gallery_token' ) ? abh_writeup_gallery_token( $item ) : '';
+		if ( $token !== '' && isset( $drop[ $token ] ) ) {
+			continue;
+		}
+		$out[] = $item;
+	}
+	return $out;
+}
+
+/**
+ * Drop marked stills from a gallery list and forget those TMDB paths so they can be drawn again.
+ *
+ * @param int          $movie_id
+ * @param string|array $keep_raw
+ * @param string|array $deleted_raw
+ * @return array
+ */
+function abh_movie_apply_gallery_deletes( $movie_id, $keep_raw, $deleted_raw = null ) {
+	$movie_id = (int) $movie_id;
+	if ( $deleted_raw === null ) {
+		$deleted_raw = isset( $_POST['abh_tmdb_deleted_paths'] )
+			? sanitize_text_field( wp_unslash( $_POST['abh_tmdb_deleted_paths'] ) )
+			: '';
+	}
+	$keep = function_exists( 'abh_writeup_gallery_parse' )
+		? abh_writeup_gallery_parse( $keep_raw )
+		: array();
+	$keep = abh_writeup_gallery_drop_tokens( $keep, $deleted_raw );
+	if ( $movie_id > 0 ) {
+		$gone = function_exists( 'abh_writeup_gallery_parse' )
+			? abh_writeup_gallery_parse( $deleted_raw )
+			: array();
+		abh_movie_tmdb_forget_paths( $movie_id, abh_writeup_gallery_tmdb_paths( $gone ) );
+	}
+	return $keep;
+}
+
+function abh_writeup_gallery_had_deletes() {
+	if ( ! isset( $_POST['abh_tmdb_deleted_paths'] ) ) {
+		return false;
+	}
+	return trim( (string) wp_unslash( $_POST['abh_tmdb_deleted_paths'] ) ) !== '';
 }
 
 /**
@@ -925,6 +1013,44 @@ function abh_movie_tmdb_remember_paths( $movie_id, $paths ) {
 		}
 	}
 	update_post_meta( (int) $movie_id, 'abh_tmdb_seen_paths', $seen );
+}
+
+/**
+ * @param int      $movie_id
+ * @param string[] $paths
+ */
+function abh_movie_tmdb_forget_paths( $movie_id, $paths ) {
+	$movie_id = (int) $movie_id;
+	$seen     = abh_movie_tmdb_seen_paths( $movie_id );
+	if ( $movie_id < 1 || ! $seen ) {
+		return;
+	}
+	$forget = array();
+	foreach ( (array) $paths as $path ) {
+		$key = function_exists( 'abh_tmdb_still_path_key' ) ? abh_tmdb_still_path_key( $path ) : trim( (string) $path );
+		if ( $key !== '' ) {
+			$forget[ $key ] = true;
+		}
+		if ( (string) $path !== '' ) {
+			$forget[ (string) $path ] = true;
+		}
+	}
+	if ( ! $forget ) {
+		return;
+	}
+	$kept = array();
+	foreach ( $seen as $path ) {
+		$key = function_exists( 'abh_tmdb_still_path_key' ) ? abh_tmdb_still_path_key( $path ) : (string) $path;
+		if ( isset( $forget[ (string) $path ] ) || ( $key !== '' && isset( $forget[ $key ] ) ) ) {
+			continue;
+		}
+		$kept[] = $path;
+	}
+	if ( $kept ) {
+		update_post_meta( $movie_id, 'abh_tmdb_seen_paths', $kept );
+	} else {
+		delete_post_meta( $movie_id, 'abh_tmdb_seen_paths' );
+	}
 }
 
 function abh_tmdb_still_path_key( $path ) {
@@ -1128,20 +1254,22 @@ function abh_writeup_gallery_item_urls( $item, $thumb_size = 'w185', $full_size 
  * @param array $args {
  *   @type bool  $append     Keep current gallery items and add more.
  *   @type array $keep_items Gallery items or tokens to keep when appending.
- *   @type int   $max        Cap on gallery size after a pull.
+ *   @type int $max Cap on gallery size after a pull.
  * }
  * @return array[]|WP_Error
  */
-function abh_movie_pull_tmdb_writeup_photos( $movie_id, $limit = 4, $args = array() ) {
+function abh_movie_pull_tmdb_writeup_photos( $movie_id, $limit = 0, $args = array() ) {
 	$movie_id = (int) $movie_id;
-	$limit    = max( 1, (int) $limit );
+	$max_def  = function_exists( 'abh_writeup_gallery_max' ) ? abh_writeup_gallery_max() : 20;
+	$batch    = function_exists( 'abh_writeup_gallery_batch' ) ? abh_writeup_gallery_batch() : 4;
+	$limit    = $limit > 0 ? max( 1, (int) $limit ) : $batch;
 	$args     = wp_parse_args(
 		$args,
 		array(
 			'append'     => false,
 			'keep_items' => null,
 			'keep_ids'   => null,
-			'max'        => 12,
+			'max'        => $max_def,
 		)
 	);
 	$post = get_post( $movie_id );
@@ -1168,15 +1296,15 @@ function abh_movie_pull_tmdb_writeup_photos( $movie_id, $limit = 4, $args = arra
 	if ( $append ) {
 		$room = $max - count( $keep );
 		if ( $room < 1 ) {
-			return new WP_Error( 'abh_tmdb_full', 'The gallery already has ' . $max . ' photos. Remove some first, then pull more.' );
+			return new WP_Error( 'abh_tmdb_full', 'The gallery already has ' . $max . ' photos. Mark some for deletion, save, then pull more.' );
 		}
 		$limit = min( $limit, $room );
 	} else {
 		$keep = array();
 	}
-	$exclude = abh_movie_tmdb_seen_paths( $movie_id );
+	$exclude = array();
 	foreach ( $keep as $item ) {
-		if ( $item['type'] === 'tmdb' && ! in_array( $item['path'], $exclude, true ) ) {
+		if ( isset( $item['type'], $item['path'] ) && $item['type'] === 'tmdb' && $item['path'] !== '' ) {
 			$exclude[] = $item['path'];
 		}
 	}
@@ -1195,7 +1323,6 @@ function abh_movie_pull_tmdb_writeup_photos( $movie_id, $limit = 4, $args = arra
 	if ( ! $new ) {
 		return new WP_Error( 'abh_tmdb_stills', 'TMDB had no stills for this film.' );
 	}
-	abh_movie_tmdb_remember_paths( $movie_id, $paths );
 	$items = abh_writeup_gallery_save( $movie_id, $append ? array_merge( $keep, $new ) : $new );
 	abh_movie_mark_tmdb_stills_pulled( $movie_id );
 	return $items;
@@ -1243,7 +1370,7 @@ function abh_tmdb_writeup_thumbs( $items ) {
  * @param int $limit
  * @return array[]
  */
-function abh_movie_ensure_tmdb_writeup_photos( $movie_id, $limit = 4 ) {
+function abh_movie_ensure_tmdb_writeup_photos( $movie_id, $limit = 0 ) {
 	$movie_id = (int) $movie_id;
 	if ( $movie_id < 1 ) {
 		return array();
@@ -1434,7 +1561,7 @@ function abh_movie_replace_legacy_writeup_stills( $movie_id, $limit = 8 ) {
 		array(
 			'append'     => false,
 			'keep_items' => array(),
-			'max'        => max( 12, $limit ),
+			'max'        => max( function_exists( 'abh_writeup_gallery_max' ) ? abh_writeup_gallery_max() : 20, $limit ),
 		)
 	);
 	if ( is_wp_error( $items ) ) {
