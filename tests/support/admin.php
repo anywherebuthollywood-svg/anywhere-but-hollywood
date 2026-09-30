@@ -19,6 +19,80 @@ function abh_test_schedule_movie_slug() {
 	return 'abhplay-schedule-pin';
 }
 
+function abh_test_golive_stamp_slug() {
+	return 'abhplay-golive-stamp';
+}
+
+function abh_test_golive_stamp_movie() {
+	$posts = get_posts(
+		array(
+			'name'           => abh_test_golive_stamp_slug(),
+			'post_type'      => 'movie',
+			'post_status'    => 'any',
+			'posts_per_page' => 1,
+		)
+	);
+	return $posts ? $posts[0] : null;
+}
+
+function abh_test_golive_stamp_snapshot_held() {
+	global $wpdb;
+	$held_ids = $wpdb->get_col(
+		$wpdb->prepare(
+			"SELECT post_id FROM {$wpdb->postmeta} WHERE meta_key = %s AND meta_value+0 > %d",
+			'abh_writeup_hold_until',
+			time()
+		)
+	);
+	$snapshot = array();
+	foreach ( (array) $held_ids as $id ) {
+		$id = (int) $id;
+		if ( $id < 1 ) {
+			continue;
+		}
+		$snapshot[] = array(
+			'id' => $id,
+			'ts' => (int) get_post_meta( $id, 'abh_writeup_hold_until', true ),
+			'fb' => (string) get_post_meta( $id, 'abh_fb_push_when_live', true ),
+		);
+	}
+	update_option( 'abh_playwright_golive_snapshot', $snapshot, false );
+}
+
+function abh_test_golive_stamp_restore_held() {
+	$snapshot = get_option( 'abh_playwright_golive_snapshot', null );
+	delete_option( 'abh_playwright_golive_snapshot' );
+	if ( ! is_array( $snapshot ) ) {
+		return;
+	}
+	foreach ( $snapshot as $row ) {
+		$id = isset( $row['id'] ) ? (int) $row['id'] : 0;
+		$ts = isset( $row['ts'] ) ? (int) $row['ts'] : 0;
+		if ( $id < 1 || $ts < 1 || ! get_post( $id ) ) {
+			continue;
+		}
+		update_post_meta( $id, 'abh_writeup_hold_until', $ts );
+		wp_clear_scheduled_hook( 'abh_writeup_go_live', array( $id ) );
+		if ( $ts > time() ) {
+			wp_schedule_single_event( $ts, 'abh_writeup_go_live', array( $id ) );
+		}
+		if ( ! empty( $row['fb'] ) ) {
+			update_post_meta( $id, 'abh_fb_push_when_live', (string) $row['fb'] );
+		} else {
+			delete_post_meta( $id, 'abh_fb_push_when_live' );
+		}
+	}
+}
+
+function abh_test_golive_stamp_cleanup() {
+	$post = abh_test_golive_stamp_movie();
+	if ( $post ) {
+		wp_delete_post( (int) $post->ID, true );
+	}
+	abh_test_golive_stamp_restore_held();
+	return array( 'ok' => true, 'deleted' => $post ? (int) $post->ID : 0 );
+}
+
 function abh_test_schedule_movie() {
 	$posts = get_posts(
 		array(
@@ -72,6 +146,7 @@ function abh_test_delete_schedule_movie() {
 function abh_test_schedule_cleanup() {
 	$movie = abh_test_schedule_movie();
 	abh_test_delete_schedule_movie();
+	abh_test_golive_stamp_cleanup();
 	abh_test_restore_held_snapshot();
 	return array( 'ok' => true, 'deleted' => $movie ? (int) $movie->ID : 0 );
 }
@@ -81,46 +156,22 @@ if ( $action === 'schedule-cleanup' ) {
 	return;
 }
 
-if ( $action === 'go-live-stamp' ) {
-	global $wpdb;
-	$held_ids = $wpdb->get_col(
-		$wpdb->prepare(
-			"SELECT post_id FROM {$wpdb->postmeta} WHERE meta_key = %s AND meta_value+0 > %d",
-			'abh_writeup_hold_until',
-			time()
-		)
-	);
-	$snapshot = array();
-	foreach ( (array) $held_ids as $id ) {
-		$id = (int) $id;
-		if ( $id < 1 ) {
-			continue;
-		}
-		$snapshot[] = array(
-			'id' => $id,
-			'ts' => (int) get_post_meta( $id, 'abh_writeup_hold_until', true ),
-			'fb' => (string) get_post_meta( $id, 'abh_fb_push_when_live', true ),
-		);
-	}
+if ( $action === 'go-live-stamp-cleanup' ) {
+	echo "\nABH_JSON:" . wp_json_encode( abh_test_golive_stamp_cleanup() ) . "\n";
+	return;
+}
 
-	$old = get_posts(
-		array(
-			'name'           => 'abhplay-golive-stamp',
-			'post_type'      => 'movie',
-			'post_status'    => 'any',
-			'posts_per_page' => 1,
-		)
-	);
-	if ( $old ) {
-		wp_delete_post( (int) $old[0]->ID, true );
-	}
+if ( $action === 'go-live-stamp-setup' ) {
+	abh_test_golive_stamp_cleanup();
+	abh_test_golive_stamp_snapshot_held();
 
+	$title    = 'Playwright Go Live Stamp';
 	$movie_id = wp_insert_post(
 		array(
 			'post_type'    => 'movie',
 			'post_status'  => 'publish',
-			'post_title'   => 'Playwright Go Live Stamp',
-			'post_name'    => 'abhplay-golive-stamp',
+			'post_title'   => $title,
+			'post_name'    => abh_test_golive_stamp_slug(),
 			'post_content' => '',
 		),
 		true
@@ -136,37 +187,33 @@ if ( $action === 'go-live-stamp' ) {
 	update_post_meta( $movie_id, 'abh_editorial', 'Playwright leftover schedule stamp.' );
 	update_post_meta( $movie_id, 'abh_fb_post_time', gmdate( 'Y-m-d\TH:i:sO', $before ) );
 
-	abh_writeup_go_live( (int) $movie_id );
+	echo "\nABH_JSON:" . wp_json_encode(
+		array(
+			'id'         => (int) $movie_id,
+			'title'      => $title,
+			'today'      => wp_date( 'F j, Y' ),
+			'beforeDate' => wp_date( 'F j, Y', $before ),
+		)
+	) . "\n";
+	return;
+}
 
-	$after    = (string) get_post_meta( $movie_id, 'abh_fb_post_time', true );
-	$after_ts = $after !== '' ? strtotime( $after ) : 0;
-	$today    = wp_date( 'F j, Y' );
-	$payload  = array(
-		'today'      => $today,
-		'beforeDate' => wp_date( 'F j, Y', $before ),
-		'afterDate'  => $after_ts ? wp_date( 'F j, Y', $after_ts ) : '',
-	);
-
-	wp_delete_post( (int) $movie_id, true );
-	foreach ( $snapshot as $row ) {
-		$id = isset( $row['id'] ) ? (int) $row['id'] : 0;
-		$ts = isset( $row['ts'] ) ? (int) $row['ts'] : 0;
-		if ( $id < 1 || $ts < 1 || ! get_post( $id ) ) {
-			continue;
-		}
-		update_post_meta( $id, 'abh_writeup_hold_until', $ts );
-		wp_clear_scheduled_hook( 'abh_writeup_go_live', array( $id ) );
-		if ( $ts > time() ) {
-			wp_schedule_single_event( $ts, 'abh_writeup_go_live', array( $id ) );
-		}
-		if ( ! empty( $row['fb'] ) ) {
-			update_post_meta( $id, 'abh_fb_push_when_live', (string) $row['fb'] );
-		} else {
-			delete_post_meta( $id, 'abh_fb_push_when_live' );
-		}
+if ( $action === 'go-live-stamp-run' ) {
+	$post = abh_test_golive_stamp_movie();
+	if ( ! $post ) {
+		echo "\nABH_JSON:" . wp_json_encode( array( 'error' => 'missing test movie' ) ) . "\n";
+		return;
 	}
-
-	echo "\nABH_JSON:" . wp_json_encode( $payload ) . "\n";
+	abh_writeup_go_live( (int) $post->ID );
+	$after    = (string) get_post_meta( $post->ID, 'abh_fb_post_time', true );
+	$after_ts = $after !== '' ? strtotime( $after ) : 0;
+	echo "\nABH_JSON:" . wp_json_encode(
+		array(
+			'id'        => (int) $post->ID,
+			'today'     => wp_date( 'F j, Y' ),
+			'afterDate' => $after_ts ? wp_date( 'F j, Y', $after_ts ) : '',
+		)
+	) . "\n";
 	return;
 }
 
@@ -302,5 +349,7 @@ if ( ! $user ) {
 }
 
 update_user_meta( $user_id, 'abh_email_verified', '1' );
+// WP sends administrators through /login?action=confirm_admin_email when this is stale.
+update_option( 'admin_email_lifespan', time() + ( 10 * YEAR_IN_SECONDS ) );
 
 echo "\nABH_JSON:" . wp_json_encode( array( 'id' => (int) $user_id ) ) . "\n";

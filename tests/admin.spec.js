@@ -33,6 +33,14 @@ async function signIn(page) {
   await page.locator('#user_login').fill(ADMIN, { force: true });
   await page.locator('#user_pass').fill(PASSWORD, { force: true });
   await page.getByRole('button', { name: 'Sign in' }).click();
+  await page.waitForURL((url) => {
+    const href = url.toString();
+    return href.includes('confirm_admin_email') || !href.includes('/login');
+  });
+  if (page.url().includes('confirm_admin_email')) {
+    await page.getByRole('link', { name: 'Remind me later' }).click();
+    await page.waitForURL((url) => !url.toString().includes('/login'));
+  }
   await expect(page).not.toHaveURL(/\/login\/?/);
   await page.goto('/');
   if (await mobileNav(page)) {
@@ -156,13 +164,32 @@ test.describe('administrator', () => {
     expect(saved.fbWhen).toBe(scheduled.pinWhen);
   });
 
-  test('go-live replaces a leftover future homepage stamp', () => {
-    const result = wp('go-live-stamp');
-    if (result.error) {
-      throw new Error(result.error);
+  test('homepage uses today when go-live leaves a leftover future stamp', async ({ page }) => {
+    const setup = wp('go-live-stamp-setup');
+    if (setup.error) {
+      throw new Error(setup.error);
     }
-    expect(result.afterDate).toBe(result.today);
-    expect(result.beforeDate).not.toBe(result.today);
+    expect(setup.beforeDate).not.toBe(setup.today);
+
+    try {
+      await page.goto('/');
+      const card = page.locator('#primary article.type-movie').filter({ hasText: setup.title });
+      await expect(card.locator('h2.entry-title')).toHaveText(setup.title);
+      await expect(card.locator('.entry-meta')).toHaveText(setup.beforeDate);
+
+      const live = wp('go-live-stamp-run');
+      if (live.error) {
+        throw new Error(live.error);
+      }
+      expect(live.afterDate).toBe(setup.today);
+
+      await page.goto('/');
+      const updated = page.locator('#primary article.type-movie').filter({ hasText: setup.title });
+      await expect(updated.locator('h2.entry-title')).toHaveText(setup.title);
+      await expect(updated.locator('.entry-meta')).toHaveText(setup.today);
+    } finally {
+      wp('go-live-stamp-cleanup');
+    }
   });
 
   test('compose opens and manual entry stays on the page', async ({ page }) => {
