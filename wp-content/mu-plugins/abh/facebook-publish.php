@@ -249,14 +249,55 @@ function abh_fb_format_outbound_message( $movie_id ) {
 		return '';
 	}
 
-	return $writeup . "\n\n" . abh_fb_outbound_footer_text();
+	return $writeup . "\n\n" . abh_fb_outbound_footer_text( $movie_id );
 }
 
 /**
- * Trailer appended to Facebook Page posts.
+ * Short label for Facebook copy: Title (Year).
+ *
+ * @param int $movie_id Movie post ID.
  */
-function abh_fb_outbound_footer_text() {
-	return "--\nViewing options in first comment.";
+function abh_fb_movie_label( $movie_id ) {
+	$movie_id = (int) $movie_id;
+	$title    = trim( (string) get_post_meta( $movie_id, 'cf_movie_name', true ) );
+	if ( $title === '' ) {
+		$title = get_the_title( $movie_id );
+	}
+	$title = trim( (string) $title );
+	$year  = trim( (string) get_post_meta( $movie_id, 'cf_release_year', true ) );
+	if ( $year === '' ) {
+		$rd = trim( (string) get_post_meta( $movie_id, 'cf_release_date', true ) );
+		if ( preg_match( '/^(\d{4})/', $rd, $m ) ) {
+			$year = $m[1];
+		}
+	}
+	if ( $title !== '' && preg_match( '/^\d{4}$/', $year ) ) {
+		return $title . ' (' . $year . ')';
+	}
+	return $title;
+}
+
+/**
+ * What the site offers for this film, without a URL.
+ *
+ * @param int $movie_id Movie post ID.
+ */
+function abh_fb_watch_offer_line( $movie_id = 0 ) {
+	$movie_id  = (int) $movie_id;
+	$has_discs = $movie_id > 0 && function_exists( 'abh_edition_list' ) && abh_edition_list( $movie_id );
+	if ( $has_discs ) {
+		return 'Streaming, discs, and a place to log it';
+	}
+	return 'Where to watch and a place to log it';
+}
+
+/**
+ * Trailer appended to Facebook Page posts. No site URL — that stays in the first comment.
+ *
+ * @param int $movie_id Movie post ID.
+ */
+function abh_fb_outbound_footer_text( $movie_id = 0 ) {
+	return "--\n" . abh_fb_watch_offer_line( $movie_id ) . ' — first comment.';
 }
 
 /**
@@ -1363,9 +1404,16 @@ function abh_fb_normalize_comment_notes( $notes ) {
 
 /**
  * Default first-comment heading when staff leave the box blank.
+ *
+ * @param int $movie_id Movie post ID.
  */
-function abh_fb_default_first_comment_heading() {
-	return '🍿 See viewing options and save to your personal watchlist:';
+function abh_fb_default_first_comment_heading( $movie_id = 0 ) {
+	$offer = abh_fb_watch_offer_line( $movie_id );
+	$label = abh_fb_movie_label( $movie_id );
+	if ( $label !== '' ) {
+		return $offer . ' for ' . $label . ':';
+	}
+	return $offer . ':';
 }
 
 /**
@@ -1382,6 +1430,143 @@ function abh_fb_movie_public_url( $movie_id ) {
 }
 
 /**
+ * Movie page URL with Facebook campaign tags.
+ *
+ * @param int    $movie_id Movie post ID.
+ * @param string $content  utm_content value.
+ */
+function abh_fb_movie_click_url( $movie_id, $content = 'first_comment' ) {
+	$url = abh_fb_movie_public_url( $movie_id );
+	if ( $url === '' ) {
+		return '';
+	}
+	$content = sanitize_key( (string) $content );
+	if ( $content === '' ) {
+		$content = 'first_comment';
+	}
+	return add_query_arg(
+		array(
+			'utm_source'   => 'facebook',
+			'utm_medium'   => 'social',
+			'utm_campaign' => 'page_post',
+			'utm_content'  => $content,
+		),
+		$url
+	);
+}
+
+/**
+ * Whether copy already points at this movie page.
+ *
+ * @param string $text     Comment or reply text.
+ * @param int    $movie_id Movie post ID.
+ */
+function abh_fb_text_has_movie_link( $text, $movie_id ) {
+	$text = (string) $text;
+	if ( $text === '' ) {
+		return false;
+	}
+	$url = abh_fb_movie_public_url( $movie_id );
+	if ( $url !== '' && stripos( $text, $url ) !== false ) {
+		return true;
+	}
+	$path = wp_make_link_relative( get_permalink( $movie_id ) );
+	if ( is_string( $path ) && $path !== '' && $path !== '/' && stripos( $text, $path ) !== false ) {
+		return true;
+	}
+	return (bool) preg_match( '#https?://(?:www\.)?anywherebuthollywood\.com\S*#i', $text );
+}
+
+/**
+ * Paste-ready Page reply for an existing Facebook thread.
+ *
+ * @param int $movie_id Movie post ID.
+ */
+function abh_fb_page_reply_text( $movie_id ) {
+	$movie_id = (int) $movie_id;
+	$offer    = abh_fb_watch_offer_line( $movie_id );
+	$url      = abh_fb_movie_click_url( $movie_id, 'thread_reply' );
+	if ( $url === '' ) {
+		return $offer . '.';
+	}
+	return $offer . ":\n" . $url;
+}
+
+/**
+ * Admin help under the first-comment box.
+ *
+ * @param int $movie_id Movie post ID.
+ */
+function abh_fb_first_comment_help( $movie_id = 0 ) {
+	$heading = abh_fb_default_first_comment_heading( $movie_id );
+	return 'Optional custom text. Leave blank for “' . $heading . '”. The site link is tagged utm_source=facebook so we can see which films send people over.';
+}
+
+/**
+ * Ask Facebook to recache the movie unfurl.
+ *
+ * @param string $url Public movie URL, with or without UTM.
+ * @return array|WP_Error
+ */
+function abh_fb_scrape_url( $url ) {
+	$url = esc_url_raw( (string) $url );
+	if ( $url === '' ) {
+		return new WP_Error( 'abh_fb_scrape', 'No URL to scrape.' );
+	}
+	if ( ! abh_fb_outbound_allowed() ) {
+		return new WP_Error( 'abh_fb_disabled', abh_fb_outbound_disabled_message() );
+	}
+	$token = function_exists( 'abh_fb_page_token' ) ? abh_fb_page_token() : '';
+	if ( $token === '' ) {
+		return new WP_Error( 'abh_fb_missing', 'Facebook Page access token is not set.' );
+	}
+	$res = wp_remote_post(
+		'https://graph.facebook.com/' . abh_fb_graph_api_version() . '/',
+		array(
+			'timeout' => 20,
+			'body'    => array(
+				'id'           => $url,
+				'scrape'       => 'true',
+				'access_token' => $token,
+			),
+		)
+	);
+	if ( is_wp_error( $res ) ) {
+		return $res;
+	}
+	$code = (int) wp_remote_retrieve_response_code( $res );
+	$body = json_decode( wp_remote_retrieve_body( $res ), true );
+	if ( $code >= 400 || ! is_array( $body ) ) {
+		$msg = 'Facebook scrape failed.';
+		if ( isset( $body['error']['message'] ) ) {
+			$msg = (string) $body['error']['message'];
+		}
+		return new WP_Error( 'abh_fb_scrape', $msg );
+	}
+	return $body;
+}
+
+/**
+ * Recache the canonical movie page and the tagged Facebook click URL.
+ *
+ * @param int $movie_id Movie post ID.
+ */
+function abh_fb_scrape_movie_urls( $movie_id ) {
+	$movie_id = (int) $movie_id;
+	$urls     = array_unique(
+		array_filter(
+			array(
+				abh_fb_movie_public_url( $movie_id ),
+				abh_fb_movie_click_url( $movie_id, 'first_comment' ),
+			)
+		)
+	);
+	foreach ( $urls as $url ) {
+		abh_fb_scrape_url( $url );
+	}
+}
+
+/**
  * Page first-comment body: pointer to the movie page.
  *
  * @param int $movie_id Movie post ID.
@@ -1392,16 +1577,14 @@ function abh_fb_format_first_comment( $movie_id ) {
 		? abh_fb_first_comment_override( $movie_id )
 		: '';
 	$want_link = ! function_exists( 'abh_fb_want_first_comment_link' ) || abh_fb_want_first_comment_link( $movie_id );
-	$url       = $want_link ? abh_fb_movie_public_url( $movie_id ) : '';
+	$url       = $want_link ? abh_fb_movie_click_url( $movie_id, 'first_comment' ) : '';
 	if ( $custom !== '' ) {
-		if ( $url !== '' && stripos( $custom, $url ) === false ) {
+		if ( $url !== '' && ! abh_fb_text_has_movie_link( $custom, $movie_id ) ) {
 			return $custom . "\n\n" . $url;
 		}
 		return $custom;
 	}
-	$heading = function_exists( 'abh_fb_default_first_comment_heading' )
-		? abh_fb_default_first_comment_heading()
-		: '🍿 See viewing options and save to your personal watchlist:';
+	$heading = abh_fb_default_first_comment_heading( $movie_id );
 	if ( $url !== '' ) {
 		return $heading . "\n\n" . $url;
 	}
@@ -1465,6 +1648,9 @@ function abh_fb_push_physical_comment( $movie_id ) {
 		return new WP_Error( 'abh_fb_comment', 'Facebook did not return a comment id.' );
 	}
 	update_post_meta( $movie_id, 'abh_fb_physical_comment_id', $cid );
+	if ( function_exists( 'abh_fb_scrape_movie_urls' ) ) {
+		abh_fb_scrape_movie_urls( $movie_id );
+	}
 	$out = array(
 		'id'      => $cid,
 		'skipped' => false,

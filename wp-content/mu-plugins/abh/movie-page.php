@@ -231,49 +231,118 @@ add_filter(
 	}
 );
 
+/**
+ * Rewrite a poster/still URL so Facebook can fetch it from Live.
+ *
+ * @param string $url Image URL.
+ * @return string
+ */
+function abh_public_media_url( $url ) {
+	$url = trim( (string) $url );
+	if ( $url === "" ) {
+		return "";
+	}
+	if ( strpos( $url, "//" ) === 0 ) {
+		$url = "https:" . $url;
+	}
+	$host = function_exists( "abh_url_host" ) ? abh_url_host( $url ) : (string) wp_parse_url( $url, PHP_URL_HOST );
+	if ( $host === "image.tmdb.org" ) {
+		return preg_replace( "#/t/p/w\\d+/#", "/t/p/w780/", $url, 1 );
+	}
+	$path = wp_parse_url( $url, PHP_URL_PATH );
+	if ( ! is_string( $path ) || $path === "" || ! function_exists( "abh_public_home" ) ) {
+		return $url;
+	}
+	$local  = function_exists( "abh_is_local_only_host" ) && abh_is_local_only_host( $host );
+	$kinsta = function_exists( "abh_is_live_kinsta_host" ) && abh_is_live_kinsta_host( $host );
+	if ( $local || $kinsta ) {
+		return untrailingslashit( abh_public_home() ) . $path;
+	}
+	return $url;
+}
+
+/**
+ * Open Graph fields for a movie page (Facebook comment unfurl).
+ *
+ * @param int $movie_id Movie post ID.
+ * @return array<string,string>
+ */
+function abh_movie_open_graph( $movie_id = 0 ) {
+	$movie_id = (int) $movie_id;
+	if ( $movie_id < 1 ) {
+		$movie_id = (int) get_the_ID();
+	}
+	$title = trim( (string) get_post_meta( $movie_id, "cf_movie_name", true ) );
+	$year  = trim( (string) get_post_meta( $movie_id, "cf_release_year", true ) );
+	$desc  = "";
+	if ( function_exists( "abh_movie_editorial" ) ) {
+		$desc = abh_movie_editorial( $movie_id, true );
+	}
+	if ( $desc === "" ) {
+		$desc = trim( (string) get_post_meta( $movie_id, "cf_tagline", true ) );
+	}
+	if ( $desc === "" ) {
+		$desc = trim( (string) get_post_meta( $movie_id, "cf_overview", true ) );
+	}
+	if ( $desc !== "" ) {
+		$desc = wp_trim_words( wp_strip_all_tags( $desc ), 40, "…" );
+	} elseif ( function_exists( "abh_fb_watch_offer_line" ) ) {
+		$desc = abh_fb_watch_offer_line( $movie_id ) . " on Anywhere But Hollywood.";
+	}
+	$label = $title;
+	if ( $title !== "" && $year !== "" ) {
+		$label = $title . " (" . $year . ")";
+	}
+	$url = function_exists( "abh_public_permalink" ) ? abh_public_permalink( $movie_id ) : get_permalink( $movie_id );
+	$url = is_string( $url ) ? $url : "";
+	$image = "";
+	if ( function_exists( "abh_movie_poster_source_url" ) ) {
+		$image = abh_movie_poster_source_url( $movie_id );
+	}
+	if ( $image === "" ) {
+		$image = trim( (string) get_post_meta( $movie_id, "cf_poster_url", true ) );
+	}
+	$image = abh_public_media_url( $image );
+	return array(
+		"title"       => $label,
+		"description" => $desc,
+		"url"         => $url,
+		"image"       => $image,
+		"site_name"   => get_bloginfo( "name", "display" ),
+		"type"        => "video.movie",
+	);
+}
+
 add_action(
 	"wp_head",
 	function () {
 		if ( ! is_singular( "movie" ) ) {
 			return;
 		}
-		$title = abh_movie_cf( "movie_name" );
-		$year  = abh_movie_cf( "release_year" );
-		$desc = abh_movie_editorial( 0, true );
-		if ( $desc === "" ) {
-			$desc = abh_movie_cf( "tagline" );
+		$og = abh_movie_open_graph();
+		echo '<meta property="og:type" content="' . esc_attr( $og["type"] ) . '" />' . "\n";
+		if ( $og["site_name"] !== "" ) {
+			echo '<meta property="og:site_name" content="' . esc_attr( $og["site_name"] ) . '" />' . "\n";
 		}
-		if ( $desc === "" ) {
-			$desc = abh_movie_cf( "overview" );
+		if ( $og["url"] !== "" ) {
+			echo '<meta property="og:url" content="' . esc_url( $og["url"] ) . '" />' . "\n";
 		}
-		if ( $desc !== "" ) {
-			$desc = wp_trim_words( $desc, 40, "…" );
+		if ( $og["title"] !== "" ) {
+			echo '<meta property="og:title" content="' . esc_attr( $og["title"] ) . '" />' . "\n";
+			echo '<meta name="twitter:title" content="' . esc_attr( $og["title"] ) . '" />' . "\n";
 		}
-		$label = $title;
-		if ( $title !== "" && $year !== "" ) {
-			$label = $title . " (" . $year . ")";
+		if ( $og["description"] !== "" ) {
+			echo '<meta name="description" content="' . esc_attr( $og["description"] ) . '" />' . "\n";
+			echo '<meta property="og:description" content="' . esc_attr( $og["description"] ) . '" />' . "\n";
+			echo '<meta name="twitter:description" content="' . esc_attr( $og["description"] ) . '" />' . "\n";
 		}
-		$url    = get_permalink();
-		$image  = abh_movie_cf( "poster_url" );
-		$site   = get_bloginfo( "name", "display" );
-		echo '<meta property="og:type" content="video.movie" />' . "\n";
-		echo '<meta property="og:site_name" content="' . esc_attr( $site ) . '" />' . "\n";
-		if ( $url ) {
-			echo '<meta property="og:url" content="' . esc_url( $url ) . '" />' . "\n";
-		}
-		if ( $label !== "" ) {
-			echo '<meta property="og:title" content="' . esc_attr( $label ) . '" />' . "\n";
-			echo '<meta name="twitter:title" content="' . esc_attr( $label ) . '" />' . "\n";
-		}
-		if ( $desc !== "" ) {
-			echo '<meta name="description" content="' . esc_attr( $desc ) . '" />' . "\n";
-			echo '<meta property="og:description" content="' . esc_attr( $desc ) . '" />' . "\n";
-			echo '<meta name="twitter:description" content="' . esc_attr( $desc ) . '" />' . "\n";
-		}
-		if ( $image !== "" ) {
-			echo '<meta property="og:image" content="' . esc_url( $image ) . '" />' . "\n";
+		if ( $og["image"] !== "" ) {
+			echo '<meta property="og:image" content="' . esc_url( $og["image"] ) . '" />' . "\n";
+			if ( $og["title"] !== "" ) {
+				echo '<meta property="og:image:alt" content="' . esc_attr( $og["title"] ) . '" />' . "\n";
+			}
 			echo '<meta name="twitter:card" content="summary_large_image" />' . "\n";
-			echo '<meta name="twitter:image" content="' . esc_url( $image ) . '" />' . "\n";
+			echo '<meta name="twitter:image" content="' . esc_url( $og["image"] ) . '" />' . "\n";
 		}
 	},
 	5

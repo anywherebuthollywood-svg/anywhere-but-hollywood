@@ -144,6 +144,8 @@ function abh_fb_clean_writeup( $message ) {
 	$message = preg_replace( '/^[ \t]*viewing options in(?: the)? first comment[ \t]*[.\x{2026}…]*[ \t]*$/imu', '', $message );
 	$message = preg_replace( '/(?:\r?\n)+viewing options in(?: the)? first comment[ \t]*[.\x{2026}…]*[ \t]*$/iu', '', $message );
 	$message = preg_replace( '/[ \t]*viewing options in(?: the)? first comment[ \t]*[.\x{2026}…]*[ \t]*$/iu', '', $message );
+	$message = preg_replace( '/^[ \t]*(?:streaming, discs, and a place to log it|where to watch and a place to log it)[ \t]*[—\-]+[ \t]*first comment[ \t]*[.\x{2026}…]*[ \t]*$/imu', '', $message );
+	$message = preg_replace( '/(?:\r?\n)+(?:streaming, discs, and a place to log it|where to watch and a place to log it)[ \t]*[—\-]+[ \t]*first comment[ \t]*[.\x{2026}…]*[ \t]*$/iu', '', $message );
 	$message = preg_replace( '/(?:\r?\n)+\s*[-–—*_]{1,8}\s*$/u', '', $message );
 	return trim( $message );
 }
@@ -809,6 +811,7 @@ function abh_fb_comment_is_header_only( $message ) {
 	$clean = preg_replace( '/^\s*Viewing options and production details\s*:?\s*/iu', '', $clean );
 	$clean = preg_replace( '/^\s*(?:\x{1F37F}\s*)?Save this movie to your personal watchlist\s*:?\s*/iu', '', $clean );
 	$clean = preg_replace( '/^\s*(?:\x{1F37F}\s*)?See viewing options and save to your personal watchlist\s*:?\s*/iu', '', $clean );
+	$clean = preg_replace( '/^\s*(Streaming, discs, and a place to log it|Where to watch and a place to log it)(?:\s+for\s+.+?)?\s*:?\s*/iu', '', $clean );
 	$clean = preg_replace( '#https?://(?:www\.)?justwatch\.com\S*#i', '', $clean );
 	$clean = preg_replace( '#https?://(?:www\.)?anywherebuthollywood\.com\S*#i', '', $clean );
 	$clean = trim( preg_replace( '/\s+/', ' ', $clean ) );
@@ -856,6 +859,9 @@ function abh_fb_comment_is_page_first_text( $message ) {
 		return true;
 	}
 	if ( preg_match( '/^\s*(?:\x{1F37F}\s*)?See viewing options and save to your personal watchlist\s*:/iu', $message ) ) {
+		return true;
+	}
+	if ( preg_match( '/^\s*(Streaming, discs, and a place to log it|Where to watch and a place to log it)(?:\s+for\s+.+?)?\s*:/iu', $message ) ) {
 		return true;
 	}
 	if ( preg_match( '/^\s*(VIEWING OPTIONS|PHYSICAL MEDIA)\s*:?\s*$/imu', $message ) ) {

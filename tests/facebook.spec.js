@@ -1,0 +1,131 @@
+const { test, expect } = require('@playwright/test');
+const { execFileSync } = require('node:child_process');
+const { openFirstWriteup } = require('./support/nav');
+
+const PASSWORD = 'Local-playwright-1';
+const ADMIN = 'abhplayadmin';
+
+function wp(action = 'copy', file = 'facebook.php') {
+  const output = execFileSync(
+    'docker',
+    [
+      'exec',
+      '-e',
+      `ABH_TEST_ACTION=${action}`,
+      'devkinsta_fpm',
+      'wp',
+      '--allow-root',
+      '--path=/www/kinsta/public/anywherebuthollywood',
+      'eval-file',
+      `/www/kinsta/public/anywherebuthollywood/tests/support/${file}`,
+    ],
+    { encoding: 'utf8' }
+  );
+  const line = output.split('\n').find((row) => row.startsWith('ABH_JSON:'));
+  if (!line) {
+    throw new Error(output);
+  }
+  return JSON.parse(line.slice('ABH_JSON:'.length));
+}
+
+async function signIn(page) {
+  await page.goto('/login/');
+  await page.locator('#user_login').fill(ADMIN, { force: true });
+  await page.locator('#user_pass').fill(PASSWORD, { force: true });
+  await page.getByRole('button', { name: 'Sign in' }).click();
+  await page.waitForURL((url) => {
+    const href = url.toString();
+    return href.includes('confirm_admin_email') || !href.includes('/login');
+  });
+  if (page.url().includes('confirm_admin_email')) {
+    await page.getByRole('link', { name: 'Remind me later' }).click();
+    await page.waitForURL((url) => !url.toString().includes('/login'));
+  }
+  await expect(page).not.toHaveURL(/\/login\/?/);
+}
+
+test.describe('facebook traffic copy', () => {
+  test('a blank first comment names the film and tags the site link', () => {
+    const check = wp('copy');
+    if (check.error) {
+      throw new Error(check.error);
+    }
+    const offer = check.has_discs
+      ? 'Streaming, discs, and a place to log it'
+      : 'Where to watch and a place to log it';
+    expect(check.heading).toBe(`${offer} for ${check.label}:`);
+    expect(check.first).toBe(`${check.heading}\n\n${check.click}`);
+    expect(check.click).toContain('https://anywherebuthollywood.com/');
+    expect(check.click).toContain('utm_source=facebook');
+    expect(check.click).toContain('utm_medium=social');
+    expect(check.click).toContain('utm_campaign=page_post');
+    expect(check.click).toContain('utm_content=first_comment');
+    expect(check.footer).toBe(`--\n${offer} — first comment.`);
+    expect(check.footer).not.toContain('anywherebuthollywood.com');
+    expect(check.first_is_page).toBe(true);
+    expect(check.post_has_site).toBe(false);
+    expect(check.custom_got_link).toBe(true);
+    expect(check.custom_kept_one).toBe(true);
+  });
+
+  test('an empty disc listing uses where-to-watch copy', () => {
+    const check = wp('copy');
+    if (check.error) {
+      throw new Error(check.error);
+    }
+    if (!check.empty || !check.empty.id) {
+      throw new Error('Need a published movie with no disc editions.');
+    }
+    expect(check.empty.has_discs).toBe(false);
+    expect(check.empty.heading).toBe(`Where to watch and a place to log it for ${check.empty.label}:`);
+    expect(check.empty.first).toBe(`${check.empty.heading}\n\n${check.empty.click}`);
+    expect(check.empty.click).toContain('utm_content=first_comment');
+  });
+
+  test('movie pages unfurl as the film on anywherebuthollywood.com', async ({ page }) => {
+    const check = wp('copy');
+    if (check.error) {
+      throw new Error(check.error);
+    }
+    expect(check.og_host).toBe('anywherebuthollywood.com');
+    expect(check.og_title).toBe(check.label);
+    expect(check.og_image_https).toBe(true);
+
+    await openFirstWriteup(page);
+    const og = await page.evaluate(() => {
+      const prop = (name) => {
+        const el = document.querySelector(`meta[property="${name}"]`);
+        return el ? el.getAttribute('content') : '';
+      };
+      return {
+        title: prop('og:title'),
+        url: prop('og:url'),
+        image: prop('og:image'),
+        type: prop('og:type'),
+      };
+    });
+    expect(og.type).toBe('video.movie');
+    expect(og.title).toMatch(/\(\d{4}\)$/);
+    expect(og.url).toContain('https://anywherebuthollywood.com/');
+    expect(og.image).toMatch(/^https:\/\//);
+  });
+
+  test('the movie editor has a Facebook thread reply to copy', async ({ page }) => {
+    const admin = wp('ensure', 'admin.php');
+    if (admin.error) {
+      throw new Error(admin.error);
+    }
+    const check = wp('copy');
+    if (check.error) {
+      throw new Error(check.error);
+    }
+    await signIn(page);
+    await page.goto(`/wp-admin/edit.php?post_type=movie&page=abh-compose-writeup&movie=${check.id}`, { waitUntil: 'domcontentloaded' });
+    const reply = page.locator('#abh_fb_page_reply');
+    await expect(reply).toBeVisible();
+    await expect(reply).toHaveValue(new RegExp('utm_content=thread_reply'));
+    await expect(page.locator('#abh_fb_first_comment')).toHaveAttribute('placeholder', check.heading);
+    await expect(page.getByRole('button', { name: 'Copy reply' })).toBeVisible();
+    await expect(page.getByText('Paste this under a comment asking where to watch')).toBeVisible();
+  });
+});

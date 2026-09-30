@@ -1974,12 +1974,37 @@ function abh_compose_writeup_page() {
 					</label>
 					<div id="abh_fb_first_comment_wrap">
 						<label for="abh_fb_first_comment" class="screen-reader-text">Custom Facebook first comment</label>
-						<textarea class="large-text" rows="3" name="abh_fb_first_comment" id="abh_fb_first_comment" placeholder="<?php echo esc_attr( function_exists( 'abh_fb_default_first_comment_heading' ) ? abh_fb_default_first_comment_heading() : '🍿 See viewing options and save to your personal watchlist:' ); ?>"><?php echo esc_textarea( $sticky_fb_first ); ?></textarea>
+						<textarea class="large-text" rows="3" name="abh_fb_first_comment" id="abh_fb_first_comment" placeholder="<?php echo esc_attr( function_exists( 'abh_fb_default_first_comment_heading' ) ? abh_fb_default_first_comment_heading( (int) $sticky_movie ) : 'Where to watch and a place to log it:' ); ?>"><?php echo esc_textarea( $sticky_fb_first ); ?></textarea>
 						<label>
 							<input type="checkbox" name="abh_fb_first_comment_link" id="abh_fb_first_comment_link" value="1" <?php checked( $sticky_fb_link ); ?> />
 							<span>Include site link</span>
 						</label>
-						<p class="description">Optional custom text. Leave blank for “🍿 See viewing options and save to your personal watchlist”. The site link is the anywherebuthollywood.com movie page. Uncheck Facebook first comment to skip the comment.</p>
+						<p class="description"><?php echo esc_html( function_exists( 'abh_fb_first_comment_help' ) ? abh_fb_first_comment_help( (int) $sticky_movie ) : 'Optional custom text. The site link is tagged utm_source=facebook.' ); ?> Uncheck Facebook first comment to skip the comment.</p>
+						<?php if ( $sticky_movie > 0 && function_exists( 'abh_fb_page_reply_text' ) ) : ?>
+							<?php $reply = abh_fb_page_reply_text( (int) $sticky_movie ); ?>
+							<?php if ( $reply !== '' ) : ?>
+								<label for="abh_fb_page_reply">Reply in the Facebook thread</label>
+								<textarea id="abh_fb_page_reply" class="large-text" rows="3" readonly><?php echo esc_textarea( $reply ); ?></textarea>
+								<p><button type="button" class="button" id="abh_fb_copy_reply">Copy reply</button></p>
+								<p class="description">Paste this under a comment asking where to watch or which cut. It does not post by itself.</p>
+								<script>
+								(function(){
+									var btn = document.getElementById("abh_fb_copy_reply");
+									var box = document.getElementById("abh_fb_page_reply");
+									if (!btn || !box) return;
+									btn.addEventListener("click", function(){
+										if (navigator.clipboard && navigator.clipboard.writeText) {
+											navigator.clipboard.writeText(box.value).then(function(){ btn.textContent = "Copied"; }, function(){ box.select(); document.execCommand("copy"); btn.textContent = "Copied"; });
+										} else {
+											box.select();
+											document.execCommand("copy");
+											btn.textContent = "Copied";
+										}
+									});
+								})();
+								</script>
+							<?php endif; ?>
+						<?php endif; ?>
 					</div>
 				</div>
 				<div class="abh-field">

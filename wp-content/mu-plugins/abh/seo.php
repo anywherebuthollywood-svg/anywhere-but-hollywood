@@ -406,7 +406,7 @@ add_action(
 			'@context' => 'https://schema.org',
 			'@type'    => 'Movie',
 			'name'     => $name,
-			'url'      => get_permalink( $post_id ),
+			'url'      => function_exists( 'abh_public_permalink' ) ? abh_public_permalink( $post_id ) : get_permalink( $post_id ),
 		);
 		$date = function_exists( 'abh_movie_cf' ) ? abh_movie_cf( 'release_date' ) : '';
 		if ( $date === '' && function_exists( 'abh_movie_cf' ) ) {
@@ -428,7 +428,13 @@ add_action(
 			}
 			$schema['description'] = $desc;
 		}
-		$image = function_exists( 'abh_movie_cf' ) ? abh_movie_cf( 'poster_url' ) : '';
+		$image = function_exists( 'abh_movie_poster_source_url' ) ? abh_movie_poster_source_url( $post_id ) : '';
+		if ( $image === '' && function_exists( 'abh_movie_cf' ) ) {
+			$image = abh_movie_cf( 'poster_url' );
+		}
+		if ( $image !== '' && function_exists( 'abh_public_media_url' ) ) {
+			$image = abh_public_media_url( $image );
+		}
 		if ( $image !== '' ) {
 			$schema['image'] = $image;
 		}

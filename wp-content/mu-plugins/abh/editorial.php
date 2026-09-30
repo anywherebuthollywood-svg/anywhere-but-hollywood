@@ -1043,10 +1043,21 @@ add_action(
 				$want_link   = ! function_exists( 'abh_fb_want_first_comment_link' ) || abh_fb_want_first_comment_link( $post->ID );
 				echo '<p><label><input type="checkbox" name="abh_fb_footer_viewing_options" id="abh_fb_footer_viewing_options" value="1" ' . checked( $want_footer, true, false ) . ' /> Facebook first comment</label></p>';
 				echo '<div id="abh_fb_first_comment_wrap"' . ( $want_footer ? '' : ' hidden' ) . '>';
-				$fb_heading = function_exists( 'abh_fb_default_first_comment_heading' ) ? abh_fb_default_first_comment_heading() : '🍿 See viewing options and save to your personal watchlist:';
+				$fb_heading = function_exists( 'abh_fb_default_first_comment_heading' ) ? abh_fb_default_first_comment_heading( $post->ID ) : 'Where to watch and a place to log it:';
 				echo '<textarea name="abh_fb_first_comment" id="abh_fb_first_comment" rows="3" style="width:100%" placeholder="' . esc_attr( $fb_heading ) . '">' . esc_textarea( $fb_first ) . '</textarea>';
 				echo '<p><label><input type="checkbox" name="abh_fb_first_comment_link" id="abh_fb_first_comment_link" value="1" ' . checked( $want_link, true, false ) . ' /> Include site link</label></p>';
-				echo '<p class="description">Optional custom text. Leave blank for “🍿 See viewing options and save to your personal watchlist”. The site link is the anywherebuthollywood.com movie page. Uncheck Facebook first comment to skip the comment. Update the movie to save this before posting to Facebook.</p>';
+				$fb_help = function_exists( 'abh_fb_first_comment_help' ) ? abh_fb_first_comment_help( $post->ID ) : '';
+				echo '<p class="description">' . esc_html( $fb_help !== '' ? $fb_help : 'Optional custom text. The site link is the anywherebuthollywood.com movie page.' ) . ' Uncheck Facebook first comment to skip the comment. Update the movie to save this before posting to Facebook.</p>';
+				if ( function_exists( 'abh_fb_page_reply_text' ) ) {
+					$reply = abh_fb_page_reply_text( $post->ID );
+					if ( $reply !== '' ) {
+						echo '<p><label for="abh_fb_page_reply">Reply in the Facebook thread</label></p>';
+						echo '<textarea id="abh_fb_page_reply" class="large-text" rows="3" readonly>' . esc_textarea( $reply ) . '</textarea>';
+						echo '<p><button type="button" class="button" id="abh_fb_copy_reply">Copy reply</button></p>';
+						echo '<p class="description">Paste this under a comment asking where to watch or which cut. It does not post by itself.</p>';
+						echo '<script>(function(){var btn=document.getElementById("abh_fb_copy_reply"),box=document.getElementById("abh_fb_page_reply");if(!btn||!box)return;btn.addEventListener("click",function(){if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(box.value).then(function(){btn.textContent="Copied";},function(){box.select();document.execCommand("copy");btn.textContent="Copied";});}else{box.select();document.execCommand("copy");btn.textContent="Copied";}});})();</script>';
+					}
+				}
 				echo '</div>';
 				echo '<script>(function(){var box=document.getElementById("abh_fb_footer_viewing_options"),wrap=document.getElementById("abh_fb_first_comment_wrap");function sync(){if(wrap)wrap.hidden=!box||!box.checked;}if(box)box.addEventListener("change",sync);sync();})();</script>';
 				$hold = function_exists( 'abh_writeup_hold_until' ) ? abh_writeup_hold_until( $post->ID ) : 0;
