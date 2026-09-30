@@ -36,6 +36,17 @@ test('the about page loads', async ({ page }) => {
   await expect(page.getByRole('heading', { name: 'About', level: 1 })).toBeVisible();
 });
 
+test('movie pages have share buttons', async ({ page }) => {
+  const movie = movieWithDisc();
+  expect(movie.url).toContain('/movie/');
+  await page.goto(movie.url);
+  const share = page.locator('.abh-movie-share');
+  await expect(share).toBeVisible();
+  await expect(share.getByRole('link', { name: 'Facebook' })).toBeVisible();
+  await expect(share.getByRole('button', { name: 'Instagram' })).toBeVisible();
+  await expect(share.getByRole('link', { name: 'X' })).toBeVisible();
+});
+
 test('a movie with discs shows physical media', async ({ page }) => {
   const movie = movieWithDisc();
   expect(movie.url).toContain('/movie/');

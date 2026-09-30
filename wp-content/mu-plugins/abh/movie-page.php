@@ -502,6 +502,9 @@ function abh_movie_page_body() {
 		$html .= "</h1>";
 	}
 	$html   .= abh_avg_rating_markup();
+	if ( function_exists( 'abh_movie_share_markup' ) ) {
+		$html .= abh_movie_share_markup( (int) get_the_ID() );
+	}
 
 	$editorial     = function_exists( "abh_movie_editorial_html" ) ? abh_movie_editorial_html() : "";
 	$fb_images     = function_exists( "abh_movie_fb_images_html" ) ? abh_movie_fb_images_html( 0, 4 ) : "";

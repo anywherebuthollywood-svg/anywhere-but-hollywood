@@ -29,6 +29,7 @@ require_once __DIR__ . "/abh/library-actions.php";
 require_once __DIR__ . "/abh/nav.php";
 require_once __DIR__ . "/abh/profile.php";
 require_once __DIR__ . "/abh/movie-page.php";
+require_once __DIR__ . "/abh/share.php";
 require_once __DIR__ . "/abh/justwatch.php";
 require_once __DIR__ . "/abh/ebay.php";
 require_once __DIR__ . "/abh/upcmdb.php";
