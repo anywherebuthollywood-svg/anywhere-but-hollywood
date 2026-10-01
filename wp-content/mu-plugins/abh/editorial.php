@@ -408,7 +408,7 @@ add_action(
 		}
 		?>
 <style>
-body.single-movie .poster-hero img{cursor:zoom-in}
+body.single-movie .poster-hero img:not(.poster-hero-blur){cursor:zoom-in}
 </style>
 <div id="abh-image-lightbox" class="abh-lightbox" hidden>
   <button type="button" class="abh-lightbox-close" aria-label="Close">&times;</button>
@@ -421,7 +421,7 @@ document.addEventListener("DOMContentLoaded", function () {
   var box = document.getElementById("abh-image-lightbox");
   if (!box) return;
   var items = [];
-  var poster = document.querySelector(".single-movie .poster-hero img");
+  var poster = document.querySelector(".single-movie .poster-hero img:not(.poster-hero-blur)");
   if (poster) {
     items.push({ el: poster, url: poster.currentSrc || poster.src, alt: poster.alt || "" });
   }

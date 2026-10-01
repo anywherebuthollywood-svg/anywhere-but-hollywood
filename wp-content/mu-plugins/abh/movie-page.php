@@ -709,7 +709,8 @@ function abh_movie_poster_hero_markup( $url = '' ) {
 			$wh = ' width="' . (int) $meta[1] . '" height="' . (int) $meta[2] . '"';
 		}
 	}
-	return '<div class="poster-hero" style="--poster-bg: url(\'' . esc_url( $url ) . '\');"><img src="' . esc_url( $url ) . '" alt="' . esc_attr( $alt ) . '"' . $wh . ' fetchpriority="high" decoding="async" /></div>';
+	$src = esc_url( $url );
+	return '<div class="poster-hero"><img class="poster-hero-blur" src="' . $src . '" alt="" aria-hidden="true" decoding="async" /><img src="' . $src . '" alt="' . esc_attr( $alt ) . '"' . $wh . ' fetchpriority="high" decoding="async" /></div>';
 }
 }
 
@@ -927,8 +928,9 @@ add_filter( "the_content", function ( $content ) {
 	}
 	$poster = abh_movie_poster_hero_markup();
 	if ( $poster === "" && preg_match( '#<div class="poster-hero"[\s\S]*?</div>#', $content, $m ) && preg_match( '#src=["\'](https?://[^"\']+)#i', $m[0], $src ) ) {
-		if ( abh_frontend_image_url( $src[1] ) !== "" ) {
-			$poster = $m[0];
+		$from_src = abh_movie_poster_hero_markup( $src[1] );
+		if ( $from_src !== "" ) {
+			$poster = $from_src;
 		}
 	}
 	if ( $poster !== "" && preg_match( '#<div class="poster-hero"[\s\S]*?</div>#', $content ) ) {
@@ -1033,6 +1035,8 @@ add_action(
 .abh-tmdb-footer{max-width:1100px;margin:0 auto;padding:.75rem 1.25rem 1.25rem;}
 .abh-tmdb-footer .abh-tmdb-credit{margin:0;}
 .movie-page-tmdb .abh-tmdb-credit,.movie-page-fb .abh-tmdb-credit{margin-top:1.1rem;}
+body.single-movie .poster-hero::before,.poster-hero::before{display:none!important}
+body.single-movie .poster-hero img.poster-hero-blur,.poster-hero img.poster-hero-blur{position:absolute!important;inset:0;z-index:0!important;width:100%!important;height:100%!important;max-width:none!important;max-height:none!important;object-fit:cover!important;transform:scale(1.2);filter:blur(28px) brightness(0.55);pointer-events:none;box-shadow:none!important;cursor:default}
 ';
 		wp_register_style( 'abh-tmdb-credit', false, array(), '1.0' );
 		wp_enqueue_style( 'abh-tmdb-credit' );

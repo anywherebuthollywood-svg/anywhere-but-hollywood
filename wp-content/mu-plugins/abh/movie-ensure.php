@@ -519,7 +519,14 @@ function abh_movie_poster_hero_html( $name, $poster ) {
 	if ( $poster === '' ) {
 		return '';
 	}
-	return '<div class="poster-hero" style="--poster-bg: url(\'' . esc_url( $poster ) . '\');"><img src="' . esc_url( $poster ) . '" alt="' . esc_attr( $name ) . '" /></div>';
+	if ( function_exists( 'abh_movie_poster_hero_markup' ) ) {
+		$html = abh_movie_poster_hero_markup( $poster );
+		if ( $html !== '' ) {
+			return $html;
+		}
+	}
+	$src = esc_url( $poster );
+	return '<div class="poster-hero"><img class="poster-hero-blur" src="' . $src . '" alt="" aria-hidden="true" /><img src="' . $src . '" alt="' . esc_attr( $name ) . '" /></div>';
 }
 
 function abh_replace_movie_path_refs( $old_slug, $new_slug ) {
