@@ -15,8 +15,90 @@ function abh_nav_shots_url() {
 	return admin_url( "edit.php?post_type=movie&abh_list=scheduled" );
 }
 
+function abh_nav_current_movie_id() {
+	if ( ! is_singular( "movie" ) ) {
+		return 0;
+	}
+	$id = (int) get_queried_object_id();
+	if ( $id < 1 ) {
+		$id = (int) get_the_ID();
+	}
+	return $id;
+}
+
+function abh_nav_current_movie_edit() {
+	$id = abh_nav_current_movie_id();
+	if ( $id < 1 ) {
+		return null;
+	}
+	if ( function_exists( "abh_user_can_compose_writeup" ) && ! abh_user_can_compose_writeup() ) {
+		return null;
+	}
+	$url = function_exists( "abh_compose_writeup_url" ) ? abh_compose_writeup_url( $id ) : get_edit_post_link( $id, "raw" );
+	if ( ! $url ) {
+		return null;
+	}
+	$has_writeup = function_exists( "abh_movie_has_writeup" ) && abh_movie_has_writeup( $id );
+	$is_draft    = function_exists( "abh_writeup_is_draft" ) && abh_writeup_is_draft( $id );
+	$is_held     = function_exists( "abh_writeup_is_held" ) && abh_writeup_is_held( $id );
+	$is_catalog  = function_exists( "abh_movie_is_catalog" ) ? abh_movie_is_catalog( $id ) : ( ! $has_writeup && ! $is_draft );
+	if ( $has_writeup || $is_draft || $is_held ) {
+		return array(
+			"key"   => "edit-writeup",
+			"url"   => $url,
+			"label" => "Edit writeup",
+		);
+	}
+	if ( $is_catalog ) {
+		return array(
+			"key"   => "edit-movie",
+			"url"   => $url,
+			"label" => "Edit Movie",
+		);
+	}
+	return null;
+}
+
+function abh_nav_current_wp_edit() {
+	if ( ! is_singular( array( "post", "page" ) ) ) {
+		return null;
+	}
+	$id = (int) get_queried_object_id();
+	if ( $id < 1 ) {
+		$id = (int) get_the_ID();
+	}
+	if ( $id < 1 || ! current_user_can( "edit_post", $id ) ) {
+		return null;
+	}
+	$url = get_edit_post_link( $id, "raw" );
+	if ( ! $url ) {
+		return null;
+	}
+	$type = get_post_type( $id );
+	if ( $type === "page" ) {
+		return array(
+			"key"   => "edit-page",
+			"url"   => $url,
+			"label" => "Edit page",
+		);
+	}
+	if ( $type === "post" ) {
+		return array(
+			"key"   => "edit-post",
+			"url"   => $url,
+			"label" => "Edit post",
+		);
+	}
+	return null;
+}
+
+function abh_nav_current_content_edit() {
+	$movie = abh_nav_current_movie_edit();
+	return $movie ? $movie : abh_nav_current_wp_edit();
+}
+
 function abh_nav_admin_links() {
-	return array(
+	$items = array(
 		array(
 			"key"   => "shots",
 			"url"   => abh_nav_shots_url(),
@@ -33,6 +115,11 @@ function abh_nav_admin_links() {
 			"label" => "Settings",
 		),
 	);
+	$edit = abh_nav_current_content_edit();
+	if ( $edit ) {
+		array_unshift( $items, $edit );
+	}
+	return $items;
 }
 
 function abh_nav_script_url( $url ) {
@@ -139,6 +226,18 @@ add_filter(
 			$child = 910009;
 			foreach ( abh_nav_admin_menu_items() as $link ) {
 				$cls = array( "menu-item", "menu-item-type-custom", "menu-item-object-custom", "menu-item-abh-admin-child" );
+				if ( $link["key"] === "edit-writeup" ) {
+					$cls[] = "menu-item-abh-edit-writeup";
+				}
+				if ( $link["key"] === "edit-movie" ) {
+					$cls[] = "menu-item-abh-edit-movie";
+				}
+				if ( $link["key"] === "edit-page" ) {
+					$cls[] = "menu-item-abh-edit-page";
+				}
+				if ( $link["key"] === "edit-post" ) {
+					$cls[] = "menu-item-abh-edit-post";
+				}
 				if ( $link["key"] === "shots" ) {
 					$cls[] = "menu-item-abh-shots";
 				}
@@ -182,7 +281,12 @@ function abh_render_header_account() {
 		echo '<button type="button" class="abh-header-admin-toggle" aria-expanded="false" aria-haspopup="true">Admin</button>';
 		echo '<ul class="abh-header-admin-menu">';
 		foreach ( abh_nav_admin_menu_items() as $link ) {
-			$class = $link["key"] === "signout" ? ' class="abh-header-admin-signout"' : "";
+			$class = "";
+			if ( $link["key"] === "signout" ) {
+				$class = ' class="abh-header-admin-signout"';
+			} elseif ( strpos( $link["key"], "edit-" ) === 0 ) {
+				$class = ' class="abh-header-admin-edit"';
+			}
 			echo '<li' . $class . '><a href="' . esc_url( $link["url"] ) . '">' . esc_html( $link["label"] ) . '</a></li>';
 		}
 		echo '</ul></div>';
@@ -208,6 +312,18 @@ add_filter(
 		}
 		if ( in_array( "menu-item-abh-admin", $classes, true ) ) {
 			$atts["data-abh-admin"] = "1";
+		}
+		if ( in_array( "menu-item-abh-edit-writeup", $classes, true ) ) {
+			$atts["data-abh-edit-writeup"] = "1";
+		}
+		if ( in_array( "menu-item-abh-edit-movie", $classes, true ) ) {
+			$atts["data-abh-edit-movie"] = "1";
+		}
+		if ( in_array( "menu-item-abh-edit-page", $classes, true ) ) {
+			$atts["data-abh-edit-page"] = "1";
+		}
+		if ( in_array( "menu-item-abh-edit-post", $classes, true ) ) {
+			$atts["data-abh-edit-post"] = "1";
 		}
 		if ( in_array( "menu-item-abh-shots", $classes, true ) ) {
 			$atts["data-abh-shots"] = "1";
@@ -475,6 +591,10 @@ jQuery(function ($) {
       var link = document.createElement("a");
       link.href = row.url;
       link.textContent = row.label || "";
+      if (row.key === "edit-writeup") link.setAttribute("data-abh-edit-writeup", "1");
+      if (row.key === "edit-movie") link.setAttribute("data-abh-edit-movie", "1");
+      if (row.key === "edit-page") link.setAttribute("data-abh-edit-page", "1");
+      if (row.key === "edit-post") link.setAttribute("data-abh-edit-post", "1");
       if (row.key === "shots") link.setAttribute("data-abh-shots", "1");
       if (row.key === "signout") link.setAttribute("data-abh-signout", "1");
       li.appendChild(link);

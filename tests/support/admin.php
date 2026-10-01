@@ -405,6 +405,38 @@ if ( $action === 'pattern-slot' ) {
 	return;
 }
 
+if ( $action === 'catalog-url' ) {
+	$q = new WP_Query(
+		array(
+			'post_type'              => 'movie',
+			'post_status'            => 'publish',
+			'posts_per_page'         => 40,
+			'fields'                 => 'ids',
+			'no_found_rows'          => true,
+			'ignore_sticky_posts'    => true,
+			'update_post_term_cache' => false,
+		)
+	);
+	$url = '';
+	$id  = 0;
+	foreach ( $q->posts as $movie_id ) {
+		$movie_id = (int) $movie_id;
+		if ( $movie_id < 1 ) {
+			continue;
+		}
+		if ( function_exists( 'abh_movie_is_catalog' ) && abh_movie_is_catalog( $movie_id ) ) {
+			$link = get_permalink( $movie_id );
+			if ( $link ) {
+				$url = $link;
+				$id  = $movie_id;
+				break;
+			}
+		}
+	}
+	echo "\nABH_JSON:" . wp_json_encode( array( 'id' => $id, 'url' => $url ) ) . "\n";
+	return;
+}
+
 if ( $action === 'cleanup' ) {
 	require_once ABSPATH . 'wp-admin/includes/user.php';
 	abh_test_schedule_cleanup();

@@ -1,5 +1,5 @@
 const { test, expect } = require('@playwright/test');
-const { expectSignedOut, mobileNav, openAdminMenu, openDrawer, tap } = require('./support/nav');
+const { expectSignedOut, mobileNav, openAdminMenu, openDrawer, openFirstWriteup, tap } = require('./support/nav');
 const { execFileSync } = require('node:child_process');
 
 const PASSWORD = 'Local-playwright-1';
@@ -69,6 +69,10 @@ test.describe('administrator', () => {
   test('an admin sees Shots, Users, Settings, and Sign Out', async ({ page }) => {
     await signIn(page);
     const menu = await openAdminMenu(page);
+    await expect(menu.getByRole('link', { name: 'Edit writeup' })).toHaveCount(0);
+    await expect(menu.getByRole('link', { name: 'Edit Movie' })).toHaveCount(0);
+    await expect(menu.getByRole('link', { name: 'Edit page' })).toHaveCount(0);
+    await expect(menu.getByRole('link', { name: 'Edit post' })).toHaveCount(0);
     await expect(menu.getByRole('link', { name: 'Shots', exact: true })).toBeVisible();
     await expect(menu.getByRole('link', { name: 'Users' })).toBeVisible();
     await expect(menu.getByRole('link', { name: 'Settings' })).toBeVisible();
@@ -90,6 +94,80 @@ test.describe('administrator', () => {
     await signOut.getByRole('link', { name: 'Sign Out' }).click();
     await expect(page).toHaveURL(/https:\/\/anywherebuthollywood\.local\/?$/);
     await expectSignedOut(page);
+  });
+
+  test('a writeup page offers Edit writeup under Admin', async ({ page }) => {
+    await signIn(page);
+    await openFirstWriteup(page);
+    const menu = await openAdminMenu(page);
+    const edit = menu.getByRole('link', { name: 'Edit writeup', exact: true });
+    await expect(edit).toBeVisible();
+    await expect(menu.getByRole('link', { name: 'Edit Movie' })).toHaveCount(0);
+    await expect(menu.getByRole('link', { name: 'Edit page' })).toHaveCount(0);
+    await expect(menu.getByRole('link', { name: 'Edit post' })).toHaveCount(0);
+    await expect(edit).toHaveAttribute('href', /page=abh-compose-writeup/);
+    await expect(edit).toHaveAttribute('href', /[?&]movie=\d+/);
+    await edit.click();
+    await expect(page).toHaveURL(/page=abh-compose-writeup/);
+    await expect(page).toHaveURL(/[?&]movie=\d+/);
+  });
+
+  test('a catalog page offers Edit Movie under Admin', async ({ page }) => {
+    const catalog = wp('catalog-url');
+    if (catalog.error) {
+      throw new Error(catalog.error);
+    }
+    test.skip(!catalog.url, 'no catalog movie page is available');
+    await signIn(page);
+    await page.goto(catalog.url);
+    await expect(page).toHaveURL(/\/movie\/[^/]+\/?$/);
+    const menu = await openAdminMenu(page);
+    const edit = menu.getByRole('link', { name: 'Edit Movie', exact: true });
+    await expect(edit).toBeVisible();
+    await expect(menu.getByRole('link', { name: 'Edit writeup' })).toHaveCount(0);
+    await expect(menu.getByRole('link', { name: 'Edit page' })).toHaveCount(0);
+    await expect(menu.getByRole('link', { name: 'Edit post' })).toHaveCount(0);
+    await expect(edit).toHaveAttribute('href', /page=abh-compose-writeup/);
+    await expect(edit).toHaveAttribute('href', /[?&]movie=\d+/);
+    await edit.click();
+    await expect(page).toHaveURL(/page=abh-compose-writeup/);
+    await expect(page).toHaveURL(/[?&]movie=\d+/);
+  });
+
+  test('a site page offers Edit page under Admin', async ({ page }) => {
+    await signIn(page);
+    await page.goto('/about/');
+    await expect(page.getByRole('heading', { name: 'About', level: 1 })).toBeVisible();
+    const menu = await openAdminMenu(page);
+    const edit = menu.getByRole('link', { name: 'Edit page', exact: true });
+    await expect(edit).toBeVisible();
+    await expect(menu.getByRole('link', { name: 'Edit writeup' })).toHaveCount(0);
+    await expect(menu.getByRole('link', { name: 'Edit Movie' })).toHaveCount(0);
+    await expect(menu.getByRole('link', { name: 'Edit post' })).toHaveCount(0);
+    await expect(edit).toHaveAttribute('href', /post\.php\?post=\d+/);
+    await edit.click();
+    await expect(page).toHaveURL(/post\.php\?post=\d+/);
+    await expect(page).toHaveURL(/action=edit/);
+  });
+
+  test('a blog post offers Edit post under Admin', async ({ page }) => {
+    await signIn(page);
+    await page.goto('/blog/');
+    const cards = page.locator('#primary article.abh-blog-card');
+    await expect(cards.first()).toBeVisible();
+    await cards.first().locator('h2 a').click();
+    await expect(page.locator('h1.entry-title')).toBeVisible();
+    await expect(page.locator('h1.entry-title')).not.toHaveText('Blog');
+    const menu = await openAdminMenu(page);
+    const edit = menu.getByRole('link', { name: 'Edit post', exact: true });
+    await expect(edit).toBeVisible();
+    await expect(menu.getByRole('link', { name: 'Edit writeup' })).toHaveCount(0);
+    await expect(menu.getByRole('link', { name: 'Edit Movie' })).toHaveCount(0);
+    await expect(menu.getByRole('link', { name: 'Edit page' })).toHaveCount(0);
+    await expect(edit).toHaveAttribute('href', /post\.php\?post=\d+/);
+    await edit.click();
+    await expect(page).toHaveURL(/post\.php\?post=\d+/);
+    await expect(page).toHaveURL(/action=edit/);
   });
 
   test('Shots opens the scheduled movie list', async ({ page }) => {
