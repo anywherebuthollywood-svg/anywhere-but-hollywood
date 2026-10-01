@@ -1,6 +1,10 @@
 {
   "name": "anywherebuthollywood",
   "private": true,
+  "scripts": {
+    "test": "playwright test",
+    "test:anonymous": "playwright test --grep @anonymous --no-deps"
+  },
   "devDependencies": {
     "@playwright/test": "^1.63.0",
     "playwright": "^1.63.0"

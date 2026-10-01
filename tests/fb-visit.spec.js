@@ -37,7 +37,7 @@ function relatedTmdbCheck() {
 }
 
 test.describe('facebook visit landing', () => {
-  test('a guest rating stays on reload', async ({ page }) => {
+  test('a guest rating stays on reload', { tag: '@anonymous' }, async ({ page }) => {
     await openFirstWriteup(page);
     const tmdb = await page.locator('.abh-guest-log').getAttribute('data-tmdb');
     expect(tmdb).toMatch(/^\d+$/);
@@ -57,7 +57,7 @@ test.describe('facebook visit landing', () => {
     await expect(page.locator('.abh-guest-keep')).toBeVisible();
   });
 
-  test('I watched this is enough to keep a guest log', async ({ page }) => {
+  test('I watched this is enough to keep a guest log', { tag: '@anonymous' }, async ({ page }) => {
     await openFirstWriteup(page);
     await page.getByRole('button', { name: 'I watched this' }).click();
     await expect(page.getByRole('button', { name: 'I watched this' })).toHaveAttribute('aria-pressed', 'true');
@@ -69,7 +69,7 @@ test.describe('facebook visit landing', () => {
     await expect(page.locator('.abh-guest-keep')).toBeVisible();
   });
 
-  test('saved guest log offers a create-account prompt', async ({ page }) => {
+  test('saved guest log offers a create-account prompt', { tag: '@anonymous' }, async ({ page }) => {
     await openFirstWriteup(page);
     await page.getByRole('radio', { name: '3 stars' }).click();
     await page.getByRole('button', { name: 'Create a free account' }).click();
@@ -80,12 +80,12 @@ test.describe('facebook visit landing', () => {
     await expect(prompt.getByRole('link', { name: 'Sign in with email' })).toBeVisible();
   });
 
-  test('more like this ranks shared TMDB directors ahead of recency', () => {
+  test('more like this ranks shared TMDB directors ahead of recency', { tag: '@local' }, () => {
     const check = relatedTmdbCheck();
     expect(check.ok, `${check.source || ''} / ${check.peer || ''} (${check.director || check.reason || ''})`).toBe(true);
   });
 
-  test('more like this opens another writeup', async ({ page }) => {
+  test('more like this opens another writeup', { tag: '@anonymous' }, async ({ page }) => {
     await openFirstWriteup(page);
     const from = page.url();
     const title = (await page.locator('h1.movie-page-title').innerText()).trim();
@@ -99,7 +99,7 @@ test.describe('facebook visit landing', () => {
     await expect(page.locator('.movie-editorial, .movie-overview').first()).toBeVisible();
   });
 
-  test('facebook in-app browser shows open in browser and hides Google', async ({ browser }, testInfo) => {
+  test('facebook in-app browser shows open in browser and hides Google', { tag: '@anonymous' }, async ({ browser }, testInfo) => {
     const login = await browser.newContext(contextOptions(testInfo));
     const loginPage = await login.newPage();
     await loginPage.goto('/login/');

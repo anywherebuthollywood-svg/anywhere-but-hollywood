@@ -24,7 +24,7 @@ async function mailhogBodies() {
   return (data.items || []).map((item) => item.Content?.Body || '');
 }
 
-test('homepage lists movie writeups', async ({ page }) => {
+test('homepage lists movie writeups', { tag: '@anonymous' }, async ({ page }) => {
   await page.goto('/');
   await expect(page).toHaveTitle(/Anywhere But Hollywood/);
 
@@ -36,7 +36,7 @@ test('homepage lists movie writeups', async ({ page }) => {
   expect(await movies.first().locator('a[href*="/movie/"]').count()).toBeGreaterThan(0);
 });
 
-test.describe('movie writeup', () => {
+test.describe('movie writeup', { tag: '@anonymous' }, () => {
   test.beforeEach(async ({ page }) => {
     await openFirstWriteup(page);
   });
@@ -98,14 +98,14 @@ test.describe('movie writeup', () => {
   });
 });
 
-test('my library sends a logged-out visitor to sign in', async ({ page }) => {
+test('my library sends a logged-out visitor to sign in', { tag: '@anonymous' }, async ({ page }) => {
   await page.goto('/');
   await openMyLibrary(page);
   await expect(page).toHaveURL(/\/login\/?/);
   expect(decodeURIComponent(page.url())).toContain('/library');
 });
 
-test('login page is served at /login and wp-login.php redirects there', async ({ page, request }) => {
+test('login page is served at /login and wp-login.php redirects there', { tag: '@anonymous' }, async ({ page, request }) => {
   const redirect = await request.get('/wp-login.php', { maxRedirects: 0 });
   expect(redirect.status()).toBe(302);
   expect(redirect.headers().location).toMatch(/\/login\/?$/);
@@ -116,7 +116,7 @@ test('login page is served at /login and wp-login.php redirects there', async ({
   await expect(page.locator('#user_pass')).toBeVisible();
 });
 
-test('register page shows the account form', async ({ page }) => {
+test('register page shows the account form', { tag: '@anonymous' }, async ({ page }) => {
   await page.goto('/register/');
   await expect(page).toHaveTitle(/Register/);
   await expect(page.locator('.abh-register .abh-login-title')).toHaveText('Join free');
@@ -127,7 +127,7 @@ test('register page shows the account form', async ({ page }) => {
   await expect(page.getByLabel('Confirm password')).toBeVisible();
 });
 
-test('contact form rejects empty input, drops the honeypot, and accepts a real message', async ({ page }) => {
+test('contact form rejects empty input, drops the honeypot, and accepts a real message', { tag: '@local' }, async ({ page }) => {
   test.setTimeout(60_000);
   const token = `playwright-contact-${Date.now()}`;
 
@@ -170,7 +170,7 @@ test('contact form rejects empty input, drops the honeypot, and accepts a real m
   expect(found).toBe(true);
 });
 
-test('legacy paths redirect', async ({ request }) => {
+test('legacy paths redirect', { tag: '@anonymous' }, async ({ request }) => {
   const cases = [
     ['/about-us/', '/about/'],
     ['/my-library/', '/library/'],
@@ -184,7 +184,7 @@ test('legacy paths redirect', async ({ request }) => {
   }
 });
 
-test('blog lists posts and one post opens', async ({ page }) => {
+test('blog lists posts and one post opens', { tag: '@anonymous' }, async ({ page }) => {
   await page.goto('/blog/');
   await expect(page.getByRole('heading', { level: 1, name: 'Blog' })).toBeVisible();
   const cards = page.locator('#primary article.abh-blog-card');
@@ -198,7 +198,7 @@ test('blog lists posts and one post opens', async ({ page }) => {
   expect(body.trim().length).toBeGreaterThan(40);
 });
 
-test('unknown urls return a not found page', async ({ page }) => {
+test('unknown urls return a not found page', { tag: '@anonymous' }, async ({ page }) => {
   const response = await page.goto('/this-page-does-not-exist-abh/');
   expect(response.status()).toBe(404);
   await expect(page.getByRole('heading', { level: 1 })).toContainText(/can.t be found/i);
