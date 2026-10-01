@@ -616,12 +616,18 @@ function abh_claude_facts_from_meta( $meta, $fallback_title ) {
  * @return string
  */
 function abh_claude_format_facts( $facts ) {
-	// TMDB terms restrict using their content with an AI application.
-	// Prompts identify the film only; do not append overviews, cast, or other TMDB dumps.
+	// Production credits and runtime go in the prompt. Omit the TMDB synopsis.
 	$labels = array(
 		'title'          => 'Title',
 		'year'           => 'Year',
 		'original_title' => 'Original title',
+		'director'       => 'Director',
+		'writers'        => 'Writers',
+		'cast'           => 'Cast',
+		'genres'         => 'Genres',
+		'countries'      => 'Countries',
+		'runtime'        => 'Runtime (minutes)',
+		'certification'  => 'Certification',
 	);
 	$lines = array();
 	foreach ( $labels as $key => $label ) {
@@ -631,6 +637,9 @@ function abh_claude_format_facts( $facts ) {
 		}
 		if ( $key === 'original_title' && isset( $facts['title'] ) && strcasecmp( $val, (string) $facts['title'] ) === 0 ) {
 			continue;
+		}
+		if ( $key === 'cast' && strlen( $val ) > 500 ) {
+			$val = substr( $val, 0, 500 );
 		}
 		$lines[] = $label . ': ' . preg_replace( "/[\r\n]+/", ' ', $val );
 	}

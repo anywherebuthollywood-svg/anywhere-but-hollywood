@@ -62,6 +62,35 @@ function abh_movie_related_name_set( $raw, $from_cast = false ) {
 	return $set;
 }
 
+function abh_movie_related_country_set( $movie_id ) {
+	$raw = trim( (string) get_post_meta( $movie_id, 'cf_production_countries', true ) );
+	if ( $raw === '' ) {
+		$raw = trim( (string) get_post_meta( $movie_id, 'cf_origin_country', true ) );
+	}
+	$set = array();
+	foreach ( preg_split( '/\s*,\s*/', $raw ) as $part ) {
+		$part = trim( (string) $part );
+		if ( $part === '' ) {
+			continue;
+		}
+		$code = function_exists( 'abh_disc_match_country' ) ? abh_disc_match_country( $part ) : '';
+		$key  = $code !== '' ? $code : strtolower( preg_replace( '/\s+/', ' ', $part ) );
+		if ( $key !== '' ) {
+			$set[ $key ] = true;
+		}
+	}
+	return $set;
+}
+
+function abh_movie_related_country_match_set( $codes ) {
+	if ( ! $codes ) {
+		return array();
+	}
+	$match = $codes;
+	unset( $match['US'], $match['united states'], $match['united states of america'] );
+	return $match;
+}
+
 function abh_movie_related_fingerprint( $movie_id ) {
 	$movie_id  = (int) $movie_id;
 	$directors = abh_movie_related_name_set( (string) get_post_meta( $movie_id, 'cf_director', true ) );
@@ -82,6 +111,7 @@ function abh_movie_related_fingerprint( $movie_id ) {
 		'people'     => $directors + $writers + $camera + $music + $cast,
 		'studios'    => abh_movie_related_name_set( (string) get_post_meta( $movie_id, 'cf_production_companies', true ) ),
 		'collection' => $collection,
+		'countries'  => abh_movie_related_country_set( $movie_id ),
 		'year'       => (int) get_post_meta( $movie_id, 'cf_release_year', true ),
 	);
 }
@@ -99,13 +129,17 @@ function abh_movie_related_fingerprint_score( $source, $other ) {
 	$people     = abh_movie_related_set_count( $source['people'], $other['people'] );
 	$studios    = abh_movie_related_set_count( $source['studios'], $other['studios'] );
 	$collection = abh_movie_related_set_count( $source['collection'], $other['collection'] );
-	if ( $collection < 1 && $people < 1 && $genres < 2 ) {
+	$source_countries = abh_movie_related_country_match_set( isset( $source['countries'] ) ? $source['countries'] : array() );
+	$other_countries  = isset( $other['countries'] ) ? $other['countries'] : array();
+	$countries        = $source_countries ? abh_movie_related_set_count( $source_countries, $other_countries ) : 0;
+	if ( $collection < 1 && $people < 1 && ( $genres + $countries ) < 2 ) {
 		return 0;
 	}
 	$score  = $collection ? 16 : 0;
 	$score += 10 * $directors;
 	$score += 6 * max( 0, $people - $directors );
 	$score += 3 * $genres;
+	$score += 4 * $countries;
 	$score += 2 * $studios;
 	$source_year = (int) $source['year'];
 	$other_year  = (int) $other['year'];
