@@ -83,9 +83,13 @@ html[data-abh-theme="dark"] body.home #primary,
 html[data-abh-theme="dark"] body.blog #primary {
   background: var(--abh-card) !important;
   border-radius: 16px;
-  margin: 16px 0 28px;
-  padding: 18px 20px 24px;
+  margin: -18px 0 0;
+  padding: 18px 30px 0 15px;
   box-sizing: border-box;
+}
+
+html[data-abh-theme="dark"] body.single-movie #primary {
+  padding-bottom: 24px;
 }
 
 html[data-abh-theme="dark"] .custom-logo,
