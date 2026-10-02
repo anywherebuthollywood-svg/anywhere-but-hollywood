@@ -350,6 +350,32 @@ html[data-abh-theme="dark"] .comment-form textarea {
   border-color: var(--abh-border) !important;
 }
 
+html[data-abh-theme="dark"] .abh-contact-field label {
+  color: var(--abh-text) !important;
+}
+
+html[data-abh-theme="dark"] .abh-contact-optional {
+  color: var(--abh-muted) !important;
+}
+
+html[data-abh-theme="dark"] .abh-contact-field input:focus,
+html[data-abh-theme="dark"] .abh-contact-field textarea:focus {
+  outline-color: var(--abh-gold) !important;
+  border-color: var(--abh-gold) !important;
+}
+
+html[data-abh-theme="dark"] .abh-contact-success {
+  background: #1e3326 !important;
+  border-color: #3d6b4a !important;
+  color: var(--abh-text) !important;
+}
+
+html[data-abh-theme="dark"] .abh-contact-error {
+  background: #3a2222 !important;
+  border-color: #7a4040 !important;
+  color: var(--abh-text) !important;
+}
+
 html[data-abh-theme="dark"] input::placeholder,
 html[data-abh-theme="dark"] textarea::placeholder {
   color: var(--abh-muted);

@@ -164,6 +164,9 @@ function abh_contact_shortcode() {
 .abh-contact-optional{font-weight:500;color:#5c6f7c;font-size:.9em}
 .abh-contact-field input,.abh-contact-field textarea{width:100%;max-width:100%;box-sizing:border-box;padding:.65rem .75rem;border:1px solid #c5d0d6;border-radius:8px;font:inherit;color:#304657;background:#fff}
 .abh-contact-field input:focus,.abh-contact-field textarea:focus{outline:2px solid #2a4657;outline-offset:1px;border-color:#2a4657}
+html[data-abh-theme="dark"] .abh-contact-field label{color:#eef4f8}
+html[data-abh-theme="dark"] .abh-contact-optional{color:#c3d2dc}
+html[data-abh-theme="dark"] .abh-contact-field input:focus,html[data-abh-theme="dark"] .abh-contact-field textarea:focus{outline-color:#f4c15a;border-color:#f4c15a}
 .abh-contact-hp{position:absolute;left:-9999px;height:0;overflow:hidden}
 .abh-contact-submit{margin:1.25rem 0 .75rem}
 </style>';
