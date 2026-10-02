@@ -894,6 +894,17 @@ html[data-abh-theme="dark"] .abh-confirm-card {
   color: var(--abh-text);
 }
 
+html[data-abh-theme="dark"] .abh-confirm-card .abh-login-title,
+html[data-abh-theme="dark"] .abh-confirm-card h2 {
+  color: var(--abh-text) !important;
+}
+
+html[data-abh-theme="dark"] .abh-confirm-card p,
+html[data-abh-theme="dark"] .abh-confirm-card .abh-login-copy,
+html[data-abh-theme="dark"] .abh-confirm-card .abh-login-divider {
+  color: var(--abh-text) !important;
+}
+
 html[data-abh-theme="dark"] .saved-movie-details .movie-title,
 html[data-abh-theme="dark"] .saved-movie-details .movie-title a,
 html[data-abh-theme="dark"] .movie-fact dd,
