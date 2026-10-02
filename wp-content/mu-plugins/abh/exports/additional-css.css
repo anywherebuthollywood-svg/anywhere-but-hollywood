@@ -3138,6 +3138,7 @@ p.form-submit {
   text-transform: uppercase;
   line-height: 1.2;
   color: #5c6f7c !important;
+  cursor: pointer;
 }
 
 .journal-status.journal-status-watched {
@@ -3596,6 +3597,38 @@ body.single-movie .abh-library-actions button.abh-remove-library:focus {
   cursor: pointer;
   user-select: none;
   background: #fff;
+}
+
+.abh-library-watch-toggle {
+  display: inline-flex;
+  align-items: stretch;
+  padding: 3px;
+  border: 1px solid #d7e0e6;
+  border-radius: 999px;
+  background: #f4f7f9;
+  width: fit-content;
+}
+
+.abh-library-watch-toggle .abh-library-watch-opt {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  margin: 0;
+  padding: 7px 14px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  font-size: 0.88rem;
+  font-weight: 650;
+  color: #5c6f7c;
+  cursor: pointer;
+  user-select: none;
+  line-height: 1;
+}
+
+.abh-library-watch-toggle .abh-library-watch-opt:has(input:checked) {
+  background: #2A4657;
+  color: #fff;
 }
 
 .abh-library-journal.is-watched .abh-library-watched,

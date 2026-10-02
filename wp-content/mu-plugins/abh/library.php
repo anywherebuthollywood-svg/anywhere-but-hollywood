@@ -878,10 +878,11 @@ function abh_library_entry_markup( $row ) {
 	$html .= '</p>';
 	$html .= abh_library_movie_facts_markup( $row );
 	$html .= '<div class="journal-meta">';
+	$edit_id = (int) $row['id'];
 	if ( ! empty( $row['watched'] ) ) {
-		$html .= '<p class="journal-status journal-status-watched" role="status">Watched</p>';
+		$html .= '<button type="button" class="journal-status journal-status-watched abh-library-edit" data-entry-id="' . $edit_id . '">Watched</button>';
 	} else {
-		$html .= '<p class="journal-status" role="status">Unwatched</p>';
+		$html .= '<button type="button" class="journal-status abh-library-edit" data-entry-id="' . $edit_id . '">Unwatched</button>';
 	}
 	if ( function_exists( 'abh_profile_stars_markup' ) ) {
 		$html .= '<div class="movie-rating">' . abh_profile_stars_markup( $rating, true ) . '</div>';
@@ -1010,8 +1011,10 @@ add_action(
 		$css .= '.movie-fact dd{margin:0;color:#304657;font-size:.98rem;line-height:1.4}';
 		$css .= '.abh-library-movie-facts .movie-overview{margin:.15rem 0 0;color:#304657;font-size:1rem;line-height:1.55}';
 		$css .= '.journal-meta{display:flex;flex-wrap:wrap;align-items:center;gap:10px 16px;width:100%;margin:1rem 0 0;}';
-		$css .= '.journal-status{display:inline-flex!important;float:none!important;align-items:center;margin:0;padding:.4rem .9rem;border:1px solid #c5d0d6;border-radius:999px;background:#eef2f4;font-size:.72rem;font-weight:700;letter-spacing:.06em;text-transform:uppercase;line-height:1.2;color:#5c6f7c!important;}';
+		$css .= '.journal-status{display:inline-flex!important;float:none!important;align-items:center;margin:0;padding:.4rem .9rem;border:1px solid #c5d0d6;border-radius:999px;background:#eef2f4;font:inherit;font-size:.72rem;font-weight:700;letter-spacing:.06em;text-transform:uppercase;line-height:1.2;color:#5c6f7c!important;cursor:pointer;appearance:none;-webkit-appearance:none;}';
+		$css .= '.journal-status:hover,.journal-status:focus,.journal-status:focus-visible{border-color:#C98C28!important;color:#2A4657!important;outline:none;}';
 		$css .= '.journal-status.journal-status-watched{border-color:#2A4657!important;background:#2A4657!important;color:#fff!important;}';
+		$css .= '.journal-status.journal-status-watched:hover,.journal-status.journal-status-watched:focus,.journal-status.journal-status-watched:focus-visible{border-color:#C98C28!important;background:#1f3442!important;color:#fff!important;}';
 		$css .= '.movie-actions{display:flex;align-items:center;justify-content:flex-start;gap:12px;flex-wrap:wrap;margin-top:22px;padding-top:16px;border-top:1px solid rgba(0,0,0,.08);width:100%;}';
 		$css .= '.movie-actions button.frm_submit.button{border-radius:999px!important;display:inline-block!important;transition:background .25s ease,border-color .25s ease,box-shadow .25s ease,transform .25s ease;}';
 		$css .= '.movie-actions button.frm_submit.button.abh-library-edit:hover{background:linear-gradient(180deg,#FFD67A 0%,#E1A33B 100%)!important;border-color:#C98C28!important;color:#2A4657!important;transform:translateY(-2px)!important;box-shadow:0 4px 10px rgba(0,0,0,.15)!important;}';
@@ -1125,7 +1128,7 @@ add_action(
 		$css .= '.library-sort:focus-within{border-radius:999px;box-shadow:0 0 0 3px rgba(42,70,87,.12);}';
 		$css .= '#sort-dropdown:hover,#sort-dropdown:focus{border-color:#2A4657;outline:none;}';
 		$css .= '#sort-dropdown option{background-color:#2A4657;color:#fff;}';
-		wp_register_style( 'abh-library', false, array(), '3.8' );
+		wp_register_style( 'abh-library', false, array(), '3.9' );
 		wp_enqueue_style( 'abh-library' );
 		wp_add_inline_style( 'abh-library', $css );
 	}

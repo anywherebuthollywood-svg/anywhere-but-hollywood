@@ -318,6 +318,11 @@ test.describe('member', () => {
     await expect(page.locator('.journal-viewing-meta')).toContainText('Streaming');
     await expect(page.locator('a.journal-viewing-date')).toHaveAttribute('href', /view=viewings.*month=/);
 
+    await page.getByRole('button', { name: 'Watched', exact: true }).click();
+    await expect(modal).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(modal).toBeHidden();
+
     await page.getByRole('button', { name: 'Edit Log' }).click();
     await expect(modal).toBeVisible();
     await expect(modal.locator('textarea[name="notes"]')).toHaveValue(notes);

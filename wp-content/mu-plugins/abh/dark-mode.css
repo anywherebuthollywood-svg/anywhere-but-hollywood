@@ -920,6 +920,16 @@ html[data-abh-theme="dark"] .journal-viewing {
   color: var(--abh-text) !important;
 }
 
+html[data-abh-theme="dark"] .journal-status:not(.journal-status-watched):hover,
+html[data-abh-theme="dark"] .journal-status:not(.journal-status-watched):focus {
+  border-color: var(--abh-gold) !important;
+}
+
+html[data-abh-theme="dark"] .journal-status.journal-status-watched:hover,
+html[data-abh-theme="dark"] .journal-status.journal-status-watched:focus {
+  border-color: var(--abh-gold) !important;
+}
+
 html[data-abh-theme="dark"] .journal-viewing-meta,
 html[data-abh-theme="dark"] .journal-viewing-date {
   color: var(--abh-text) !important;
@@ -946,7 +956,23 @@ html[data-abh-theme="dark"] body.single-movie .abh-library-actions button.abh-re
   border-color: var(--abh-border) !important;
 }
 
-html[data-abh-theme="dark"] .abh-library-watched {
+html[data-abh-theme="dark"] .abh-library-watch-toggle {
+  background: var(--abh-bg) !important;
+  border-color: var(--abh-border) !important;
+}
+
+html[data-abh-theme="dark"] .abh-library-watch-opt {
+  background: transparent !important;
+  border: 0 !important;
+  color: var(--abh-muted) !important;
+}
+
+html[data-abh-theme="dark"] .abh-library-watch-opt:has(input:checked) {
+  background: var(--abh-gold) !important;
+  color: #1b2a34 !important;
+}
+
+html[data-abh-theme="dark"] .abh-library-watched:not(.abh-library-watch-opt) {
   background: var(--abh-card-2) !important;
   border-color: var(--abh-border) !important;
   color: var(--abh-text) !important;

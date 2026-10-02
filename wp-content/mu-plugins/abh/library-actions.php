@@ -59,7 +59,10 @@ function abh_library_journal_form_markup( $row = null, $context = 'add' ) {
 	}
 	$html  = '<form class="abh-library-journal' . ( $watched ? ' is-watched' : '' ) . '" data-context="' . esc_attr( $context ) . '" data-entry-id="' . esc_attr( (string) $id ) . '">';
 	$html .= '<div class="abh-library-journal-scroll">';
-	$html .= '<label class="abh-library-watched" tabindex="0"><input type="checkbox" name="watched" value="1" tabindex="-1"' . ( $watched ? ' checked' : '' ) . ' /> Watched</label>';
+	$html .= '<div class="abh-library-watch-toggle" role="radiogroup" aria-label="Watch status">';
+	$html .= '<label class="abh-library-watch-opt abh-library-unwatched" tabindex="0"><input type="radio" name="watched" value="0" tabindex="-1"' . ( $watched ? '' : ' checked' ) . ' /> Unwatched</label>';
+	$html .= '<label class="abh-library-watch-opt abh-library-watched" tabindex="0"><input type="radio" name="watched" value="1" tabindex="-1"' . ( $watched ? ' checked' : '' ) . ' /> Watched</label>';
+	$html .= '</div>';
 	$html .= '<div class="abh-library-watched-fields"' . ( $watched ? '' : ' hidden' ) . '>';
 	$html .= '<div class="abh-library-viewings">';
 	$html .= '<div class="abh-library-viewings-head"><span>Log</span></div>';
@@ -389,8 +392,15 @@ add_action( "wp_footer", function () {
 .logged-in .abh-library-actions:not(.is-ready) .abh-library-add-wrap,
 .logged-in .abh-library-actions:not(.is-ready) .abh-library-remove-wrap { visibility: hidden; }
 .abh-library-watched-fields[hidden]{display:none!important;}
+.abh-library-watch-toggle{display:inline-flex;align-items:stretch;padding:3px;border:1px solid #d7e0e6;border-radius:999px;background:#f4f7f9;gap:0;width:fit-content;}
+.abh-library-watch-opt{display:inline-flex;align-items:center;justify-content:center;margin:0;padding:7px 14px;border-radius:999px;font-size:.88rem;font-weight:650;color:#5c6f7c;cursor:pointer;user-select:none;line-height:1;}
+.abh-library-watch-opt:focus,.abh-library-watch-opt:focus-visible{outline:none;box-shadow:inset 0 0 0 2px #C98C28;}
+.abh-library-watch-opt:has(input:checked){background:#2A4657;color:#fff;}
+html[data-abh-theme="dark"] .abh-library-watch-toggle{background:#10181f;border-color:rgba(244,193,90,.16);}
+html[data-abh-theme="dark"] .abh-library-watch-opt{background:transparent;border:0;color:#c3d2dc;}
+html[data-abh-theme="dark"] .abh-library-watch-opt:has(input:checked){background:#f4c15a;color:#1b2a34;}
+.abh-library-watch-opt input{position:absolute!important;opacity:0!important;width:0!important;height:0!important;margin:0!important;pointer-events:none;}
 .abh-library-watched{cursor:pointer}
-.abh-library-watched:focus,.abh-library-watched:focus-visible{outline:none;border-color:#C98C28;}
 .abh-journal-error{margin:0;color:#b42318;font-size:0.9rem;}
 .abh-journal-error[hidden]{display:none!important;}
 #abh-library-journal-modal.abh-confirm{align-items:center;overflow:hidden;padding:12px 12px max(12px,env(safe-area-inset-bottom,0px));background:rgba(20,34,44,.58);}
@@ -477,7 +487,7 @@ document.addEventListener("DOMContentLoaded", function () {
     if (name) document.title = name + " | Anywhere But Hollywood";
   }
   if (document.body.classList.contains("library-entry")) {
-    var editLog = document.querySelector(".abh-library-edit");
+    var editLog = document.querySelector(".movie-actions .abh-library-edit");
     if (editLog) {
       window.setTimeout(function () {
         try {
@@ -558,7 +568,7 @@ document.addEventListener("DOMContentLoaded", function () {
     if (!journalModal || journalModal.hidden) return [];
     var sel = [
       ".abh-confirm-close",
-      ".abh-library-watched",
+      ".abh-library-watch-opt",
       ".abh-library-viewing-year",
       ".abh-library-viewing-month",
       ".abh-library-viewing-day",
@@ -584,12 +594,12 @@ document.addEventListener("DOMContentLoaded", function () {
     if (!journalModal || journalModal.getAttribute("data-abh-journal-arrows")) return;
     journalModal.setAttribute("data-abh-journal-arrows", "1");
     journalModal.addEventListener("keydown", function (e) {
-      var watchedLab = e.target && e.target.closest ? e.target.closest(".abh-library-watched") : null;
+      var watchedLab = e.target && e.target.closest ? e.target.closest(".abh-library-watch-opt") : null;
       if (watchedLab && journalModal.contains(watchedLab) && (e.key === " " || e.key === "Enter")) {
         e.preventDefault();
         var box = watchedLab.querySelector("input[name='watched']");
         if (box) {
-          box.checked = !box.checked;
+          box.checked = true;
           box.dispatchEvent(new Event("change", { bubbles: true }));
         }
         return;
@@ -826,11 +836,27 @@ document.addEventListener("DOMContentLoaded", function () {
     return out;
   }
 
+  function journalWatchedBox(form) {
+    return form ? form.querySelector('input[name="watched"][value="1"]') : null;
+  }
+
+  function journalIsWatched(form) {
+    var box = journalWatchedBox(form);
+    return !!(box && box.checked);
+  }
+
+  function setJournalWatched(form, on) {
+    if (!form) return;
+    var yes = journalWatchedBox(form);
+    var no = form.querySelector('input[name="watched"][value="0"]');
+    if (yes) yes.checked = !!on;
+    if (no) no.checked = !on;
+  }
+
   function syncWatchedFields(form) {
     if (!form) return;
-    var watched = form.querySelector('input[name="watched"]');
     var extra = form.querySelector(".abh-library-watched-fields");
-    var on = !!(watched && watched.checked);
+    var on = journalIsWatched(form);
     if (extra) extra.hidden = !on;
     form.classList.toggle("is-watched", on);
     if (on) {
@@ -886,8 +912,7 @@ document.addEventListener("DOMContentLoaded", function () {
       err.hidden = true;
       err.textContent = "";
     }
-    var watched = form.querySelector('input[name="watched"]');
-    if (watched) watched.checked = !!(item && item.watched);
+    setJournalWatched(form, !!(item && item.watched));
     setJournalRating(form, item && item.rating ? item.rating : 0);
     var notes = form.querySelector('textarea[name="notes"]');
     if (notes) notes.value = item && item.notes ? item.notes : "";
@@ -1010,8 +1035,7 @@ document.addEventListener("DOMContentLoaded", function () {
         if (entryId) body.set("entry_id", entryId);
         var tmdb = journalForm.getAttribute("data-tmdb-id") || pageTmdb || "";
         if (tmdb) body.set("tmdb_id", tmdb);
-        var watched = journalForm.querySelector('input[name="watched"]');
-        var isWatched = !!(watched && watched.checked);
+        var isWatched = journalIsWatched(journalForm);
         if (isWatched) body.set("watched", "1");
         var rating = journalForm.querySelector('input[name="rating"]');
         var notes = journalForm.querySelector('textarea[name="notes"]');

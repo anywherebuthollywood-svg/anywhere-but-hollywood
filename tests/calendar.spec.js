@@ -97,14 +97,6 @@ async function saveJournal(page, modal) {
 }
 
 async function checkWatched(modal) {
-  const box = modal.locator('label.abh-library-watched input, input[name="watched"]');
-  if (await box.count()) {
-    const checked = await box.first().isChecked();
-    if (!checked) {
-      await modal.locator('label.abh-library-watched').click();
-    }
-    return;
-  }
   await modal.locator('label.abh-library-watched').click();
 }
 
