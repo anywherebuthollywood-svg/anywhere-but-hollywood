@@ -53,35 +53,28 @@ test.describe('trailer embed on the writeup page', () => {
     wp('cleanup');
   });
 
-  test('renders a click-to-load facade above About the Film', { tag: '@anonymous' }, async ({ page }) => {
+  test('renders a play button on the poster hero', { tag: '@anonymous' }, async ({ page }) => {
     // Never let the embed actually reach YouTube; we only assert the src.
     await page.route(/youtube(-nocookie)?\.com/, (route) => route.abort());
 
     await page.goto(movie.path);
 
-    const trailer = page.locator(`.movie-trailer[data-trailer="${movie.key}"]`);
-    await expect(trailer).toBeVisible();
+    const hero = page.locator(`.poster-hero[data-trailer="${movie.key}"]`);
+    await expect(hero).toBeVisible();
+    await expect(page.locator('.movie-page-head')).toHaveCount(0);
+    await expect(page.locator('.movie-page-tmdb .movie-trailer-play')).toHaveCount(0);
 
-    // Sits in the right column, above the "About the Film" heading.
-    await expect(page.locator('.movie-page-tmdb .movie-trailer')).toHaveCount(1);
-    const orderedCorrectly = await page.evaluate(() => {
-      const t = document.querySelector('.movie-page-tmdb .movie-trailer');
-      const about = document.querySelector('.movie-page-tmdb .movie-page-about');
-      if (!t || !about) return false;
-      return !!(t.compareDocumentPosition(about) & Node.DOCUMENT_POSITION_FOLLOWING);
-    });
-    expect(orderedCorrectly).toBe(true);
-
-    // Facade only: no YouTube iframe before the click.
+    // Facade only: poster stays, no YouTube iframe before the click.
     await expect(page.locator('.movie-trailer-frame')).toHaveCount(0);
-    const play = trailer.getByRole('button', { name: /play trailer/i });
-    await expect(play).toBeVisible();
+    await expect(hero.getByRole('button', { name: /play trailer/i })).toBeVisible();
   });
 
   test('loads the youtube-nocookie iframe on click', { tag: '@anonymous' }, async ({ page }) => {
     await page.route(/youtube(-nocookie)?\.com/, (route) => route.abort());
     await page.goto(movie.path);
 
+    const hero = page.locator('.poster-hero[data-trailer]');
+    const before = await hero.evaluate((el) => el.getBoundingClientRect().height);
     await page.locator('.movie-trailer-play').click();
 
     const frame = page.locator('.movie-trailer-frame');
@@ -90,5 +83,12 @@ test.describe('trailer embed on the writeup page', () => {
     expect(src).toBe(
       `https://www.youtube-nocookie.com/embed/${movie.key}?autoplay=1&rel=0`
     );
+    const playing = await hero.evaluate((el) => el.getBoundingClientRect().height);
+    expect(Math.abs(playing - before)).toBeLessThan(6);
+
+    await page.getByRole('button', { name: 'Expand trailer' }).click();
+    await expect(hero).toHaveClass(/is-expanded/);
+    const expanded = await hero.evaluate((el) => el.getBoundingClientRect().height);
+    expect(expanded).toBeGreaterThan(playing + 20);
   });
 });

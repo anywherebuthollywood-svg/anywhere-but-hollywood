@@ -435,9 +435,9 @@ add_action(
 		$css .= '.abh-fbia-banner-actions{display:flex;flex-wrap:wrap;gap:.5rem}';
 		$css .= '.abh-fbia-banner button,.abh-fbia-banner a{appearance:none;margin:0;padding:.35rem .7rem;border:1px solid #e8c27a;border-radius:999px;background:transparent;color:#e8c27a;font:inherit;font-weight:700;text-decoration:none;cursor:pointer}';
 		$css .= '.movie-page-watch{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:20px 28px;margin:0 0 1.4rem;width:100%}';
-		$css .= 'body.single-movie .movie-page-layout>.abh-library-actions{justify-content:flex-start!important;text-align:left!important;margin:2px 0 12px}';
-		$css .= 'body.single-movie .movie-page-layout>.abh-movie-share{text-align:left}';
-		$css .= 'body.single-movie .movie-page-layout>.abh-movie-share .abh-movie-share-list{justify-content:flex-start}';
+		$css .= 'body.single-movie .movie-page-layout .abh-library-actions{justify-content:flex-start!important;text-align:left!important;margin:2px 0 12px}';
+		$css .= 'body.single-movie .movie-page-layout .abh-movie-share{text-align:left}';
+		$css .= 'body.single-movie .movie-page-layout .abh-movie-share .abh-movie-share-list{justify-content:flex-start}';
 		$css .= '.abh-guest-log{display:flex;flex-wrap:wrap;align-items:center;gap:.55rem .9rem;width:100%;margin:0}';
 		$css .= '.abh-guest-watched[aria-pressed="true"]{filter:none!important;box-shadow:inset 0 0 0 2px #2A4657!important}';
 		$css .= '.abh-guest-stars{display:flex;gap:2px}';
