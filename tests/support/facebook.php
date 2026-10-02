@@ -66,7 +66,8 @@ function abh_test_facebook_copy_for( $id ) {
 		'first'     => abh_fb_format_first_comment( $id ),
 		'footer'    => abh_fb_outbound_footer_text( $id ),
 		'reply'     => abh_fb_page_reply_text( $id ),
-		'has_discs' => function_exists( 'abh_edition_list' ) && (bool) abh_edition_list( $id ),
+		'has_discs'    => function_exists( 'abh_edition_list' ) && (bool) abh_edition_list( $id ),
+		'has_trailer'  => function_exists( 'abh_fb_movie_has_trailer' ) && abh_fb_movie_has_trailer( $id ),
 	);
 	if ( $prev !== '' ) {
 		update_post_meta( $id, 'abh_fb_first_comment', $prev );

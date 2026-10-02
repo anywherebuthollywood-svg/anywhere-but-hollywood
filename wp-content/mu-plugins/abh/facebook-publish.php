@@ -346,21 +346,33 @@ function abh_fb_movie_label( $movie_id ) {
 }
 
 /**
- * What the site offers for this film, without a URL.
+ * Whether this movie has a usable TMDB trailer URL.
+ *
+ * @param int $movie_id Movie post ID.
+ */
+function abh_fb_movie_has_trailer( $movie_id ) {
+	$url = (string) get_post_meta( (int) $movie_id, 'cf_trailer_url', true );
+	if ( $url === '' ) {
+		return false;
+	}
+	return ! function_exists( 'wp_http_validate_url' ) || (bool) wp_http_validate_url( $url );
+}
+
+/**
+ * One-line watch offer for Facebook copy.
  *
  * @param int $movie_id Movie post ID.
  */
 function abh_fb_watch_offer_line( $movie_id = 0 ) {
-	$movie_id  = (int) $movie_id;
-	$has_discs = $movie_id > 0 && function_exists( 'abh_edition_list' ) && abh_edition_list( $movie_id );
-	if ( $has_discs ) {
-		return 'Streaming, discs, and a place to log it';
+	$movie_id = (int) $movie_id;
+	if ( $movie_id > 0 && abh_fb_movie_has_trailer( $movie_id ) ) {
+		return 'Trailer, viewing options, and personal watchlist';
 	}
-	return 'Where to watch and a place to log it';
+	return 'Viewing options and personal watchlist';
 }
 
 /**
- * Trailer appended to Facebook Page posts. No site URL — that stays in the first comment.
+ * Footer on Facebook Page posts. No site URL — that stays in the first comment.
  *
  * @param int $movie_id Movie post ID.
  */
