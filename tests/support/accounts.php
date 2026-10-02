@@ -69,8 +69,10 @@ if ( $action === 'forget-register' ) {
 	require_once ABSPATH . 'wp-admin/includes/user.php';
 	$user = get_user_by( 'login', 'abhplayreg' );
 	if ( $user ) {
-		abh_test_account_cleanup_library( (int) $user->ID );
-		wp_delete_user( (int) $user->ID );
+		$id = (int) $user->ID;
+		abh_test_account_cleanup_library( $id );
+		delete_transient( 'abh_verify_send_' . $id );
+		wp_delete_user( $id );
 	}
 	echo "\nABH_JSON:" . wp_json_encode( array( 'ok' => true ) ) . "\n";
 	return;
@@ -92,6 +94,7 @@ if ( $action === 'cleanup' ) {
 		$user = get_user_by( 'login', $login );
 		if ( $user ) {
 			abh_test_account_cleanup_library( (int) $user->ID );
+			delete_transient( 'abh_verify_send_' . (int) $user->ID );
 			wp_delete_user( (int) $user->ID );
 		}
 	}

@@ -90,6 +90,13 @@ function abh_email_verify_send( $user_id ) {
 	return $sent;
 }
 
+add_action(
+	'deleted_user',
+	function ( $user_id ) {
+		delete_transient( 'abh_verify_send_' . (int) $user_id );
+	}
+);
+
 function abh_email_verify_start( $user_id, $redirect = '' ) {
 	$user_id = (int) $user_id;
 	if ( $redirect !== '' ) {

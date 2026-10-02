@@ -1,4 +1,5 @@
 const { expect } = require('@playwright/test');
+const { applyAbhTheme, abhThemeStorageState } = require('./theme');
 
 async function tap(locator) {
   await locator.evaluate((el) => el.scrollIntoView({ block: 'center', inline: 'center' }));
@@ -120,7 +121,7 @@ async function expectNoStaffEditLinks(scope) {
 
 function contextOptions(testInfo) {
   const use = testInfo.project.use;
-  return {
+  const options = {
     ignoreHTTPSErrors: true,
     extraHTTPHeaders: {
       ...(use.extraHTTPHeaders || {}),
@@ -131,7 +132,21 @@ function contextOptions(testInfo) {
     isMobile: use.isMobile,
     hasTouch: use.hasTouch,
     deviceScaleFactor: use.deviceScaleFactor,
+    colorScheme: use.colorScheme,
   };
+  const themeState = abhThemeStorageState();
+  if (themeState && !use.storageState) {
+    options.storageState = themeState;
+  } else if (use.storageState) {
+    options.storageState = use.storageState;
+  }
+  return options;
+}
+
+async function newAbhContext(browser, testInfo, extra = {}) {
+  const context = await browser.newContext({ ...contextOptions(testInfo), ...extra });
+  await applyAbhTheme(context);
+  return context;
 }
 
 module.exports = {
@@ -145,5 +160,6 @@ module.exports = {
   expectSignedIn,
   expectSignedOut,
   expectNoStaffEditLinks,
+  newAbhContext,
   contextOptions,
 };

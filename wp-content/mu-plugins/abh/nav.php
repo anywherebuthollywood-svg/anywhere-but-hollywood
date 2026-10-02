@@ -276,6 +276,9 @@ function abh_render_header_account() {
 		return;
 	}
 	echo '<div class="abh-header-account">';
+	if ( function_exists( "abh_render_theme_toggle" ) ) {
+		abh_render_theme_toggle();
+	}
 	if ( function_exists( "abh_user_can_use_wp_admin" ) && abh_user_can_use_wp_admin() ) {
 		echo '<div class="abh-header-admin">';
 		echo '<button type="button" class="abh-header-admin-toggle" aria-expanded="false" aria-haspopup="true">Admin</button>';

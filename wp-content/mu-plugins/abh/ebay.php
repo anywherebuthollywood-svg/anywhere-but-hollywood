@@ -117,6 +117,9 @@ function abh_ebay_earlier_url( $movie_id ) {
 }
 
 function abh_ebay_earlier_link_html( $movie_id ) {
+	if ( function_exists( "abh_disc_shop_links_enabled" ) && ! abh_disc_shop_links_enabled() ) {
+		return "";
+	}
 	$url = abh_ebay_earlier_url( $movie_id );
 	if ( $url === "" ) {
 		return "";
@@ -126,6 +129,9 @@ function abh_ebay_earlier_link_html( $movie_id ) {
 }
 
 function abh_ebay_link_html( $movie_id, $fields ) {
+	if ( function_exists( "abh_disc_shop_links_enabled" ) && ! abh_disc_shop_links_enabled() ) {
+		return "";
+	}
 	if ( ! abh_ebay_should_link_edition( $fields ) ) {
 		return "";
 	}
@@ -138,6 +144,9 @@ function abh_ebay_link_html( $movie_id, $fields ) {
 }
 
 function abh_ebay_disclosure_html() {
+	if ( function_exists( "abh_disc_shop_links_enabled" ) && ! abh_disc_shop_links_enabled() ) {
+		return "";
+	}
 	if ( abh_ebay_campaign_id() === "" ) {
 		return "";
 	}

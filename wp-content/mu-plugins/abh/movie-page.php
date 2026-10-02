@@ -808,17 +808,21 @@ function abh_movie_page_body() {
 		$html .= '<p class="abh-writeup-preview" style="margin:0 0 1rem;padding:.65rem .85rem;background:#fcf9e8;border:1px solid #dba617;border-radius:4px;">Preview of the saved writeup. Visitors still see the catalog page.</p>';
 	}
 	if ( $title !== "" ) {
+		$html .= '<div class="movie-page-heading">';
 		$html .= '<h1 class="movie-page-title">' . esc_html( $title );
 		if ( $year !== "" ) {
 			$html .= ' <span class="movie-year">(' . esc_html( $year ) . ")</span>";
 		}
 		$html .= "</h1>";
+		if ( function_exists( 'abh_movie_share_markup' ) ) {
+			$html .= abh_movie_share_markup( (int) get_the_ID() );
+		}
+		$html .= '</div>';
+	} elseif ( function_exists( 'abh_movie_share_markup' ) ) {
+		$html .= abh_movie_share_markup( (int) get_the_ID() );
 	}
 	$html .= abh_avg_rating_markup();
 	$html .= function_exists( "abh_library_actions_markup" ) ? abh_library_actions_markup() : "";
-	if ( function_exists( 'abh_movie_share_markup' ) ) {
-		$html .= abh_movie_share_markup( (int) get_the_ID() );
-	}
 
 	$editorial     = function_exists( "abh_movie_editorial_html" ) ? abh_movie_editorial_html() : "";
 	$fb_images     = function_exists( "abh_movie_fb_images_html" ) ? abh_movie_fb_images_html( 0, 4 ) : "";
@@ -1075,7 +1079,7 @@ body.single-movie .poster-hero img.poster-hero-blur,.poster-hero img.poster-hero
 .poster-hero .movie-trailer-link{position:absolute;left:12px;bottom:12px;z-index:2;color:#fff}
 .poster-hero.is-playing{max-height:none!important;min-height:0;padding:0;background:#0b1620;display:flex;justify-content:center;align-items:center}
 .poster-hero.is-playing:not(.is-expanded){height:var(--abh-trailer-h)}
-.poster-hero.is-playing.is-expanded{aspect-ratio:16/9;height:auto}
+.poster-hero.is-playing.is-expanded{max-height:none!important;aspect-ratio:16/9;height:auto;min-height:calc(var(--abh-trailer-h, 220px) + 72px)}
 .poster-hero.is-playing img{display:none!important}
 .poster-hero.is-playing .movie-trailer-frame{position:relative;height:100%;width:auto;aspect-ratio:16/9;max-width:100%;border:0}
 .poster-hero.is-playing.is-expanded .movie-trailer-frame{position:absolute;inset:0;width:100%;height:100%}

@@ -22,6 +22,10 @@ function abh_disc_format_label( $key ) {
 	return isset( $formats[ $key ] ) ? $formats[ $key ] : "";
 }
 
+function abh_disc_shop_links_enabled() {
+	return false;
+}
+
 add_action(
 	"init",
 	function () {
@@ -1885,11 +1889,13 @@ function abh_disc_card_html( $disc, $movie_id ) {
 		"upc"    => $upc,
 	);
 	$shop = "";
-	if ( function_exists( "abh_ebay_link_html" ) ) {
-		$shop .= abh_ebay_link_html( $movie_id, $shop_fields );
-	}
-	if ( function_exists( "abh_amazon_link_html" ) ) {
-		$shop .= abh_amazon_link_html( $movie_id, $shop_fields );
+	if ( function_exists( "abh_disc_shop_links_enabled" ) && abh_disc_shop_links_enabled() ) {
+		if ( function_exists( "abh_ebay_link_html" ) ) {
+			$shop .= abh_ebay_link_html( $movie_id, $shop_fields );
+		}
+		if ( function_exists( "abh_amazon_link_html" ) ) {
+			$shop .= abh_amazon_link_html( $movie_id, $shop_fields );
+		}
 	}
 	$can_manage = abh_disc_can_manage( $disc );
 	if ( $shop !== "" || $can_manage ) {
@@ -2249,7 +2255,9 @@ function abh_disc_markup( $movie_id = 0 ) {
 	$html  .= '<p class="abh-discs-title">Physical Media</p>';
 	$html  .= abh_disc_notice_html();
 	$rows = function_exists( "abh_edition_rows_for_movie" ) ? abh_edition_rows_for_movie( $movie_id ) : array();
-	$ebay_earlier = function_exists( "abh_physical_has_earlier_editions" ) && abh_physical_has_earlier_editions( $rows ) && function_exists( "abh_ebay_earlier_link_html" );
+	$ebay_earlier = function_exists( "abh_disc_shop_links_enabled" ) && abh_disc_shop_links_enabled()
+		&& function_exists( "abh_physical_has_earlier_editions" ) && abh_physical_has_earlier_editions( $rows )
+		&& function_exists( "abh_ebay_earlier_link_html" );
 	$ebay_vintage = false;
 	$amazon_shop  = false;
 	if ( ! $discs && ! $ebay_earlier ) {

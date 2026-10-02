@@ -1,6 +1,6 @@
 const { test, expect } = require('@playwright/test');
 const { execFileSync } = require('node:child_process');
-const { contextOptions, openFirstWriteup } = require('./support/nav');
+const { newAbhContext, openFirstWriteup } = require('./support/nav');
 
 const FBIA_UA =
   'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148 [FBAN/FBIOS;FBAV/10.0;]';
@@ -100,14 +100,13 @@ test.describe('facebook visit landing', () => {
   });
 
   test('facebook in-app browser shows open in browser and hides Google', { tag: '@anonymous' }, async ({ browser }, testInfo) => {
-    const login = await browser.newContext(contextOptions(testInfo));
+    const login = await newAbhContext(browser, testInfo);
     const loginPage = await login.newPage();
     await loginPage.goto('/login/');
     const googleOnLogin = await loginPage.locator('a.abh-google-login').count();
     await login.close();
 
-    const fbia = await browser.newContext({
-      ...contextOptions(testInfo),
+    const fbia = await newAbhContext(browser, testInfo, {
       userAgent: FBIA_UA,
     });
     const page = await fbia.newPage();

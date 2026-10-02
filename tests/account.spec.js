@@ -32,11 +32,19 @@ function wp(action, env = {}) {
 }
 
 async function mailItems(email) {
-  const response = await fetch(
-    `http://127.0.0.1:15400/api/v2/search?kind=containing&query=${encodeURIComponent(email)}`
-  );
-  const data = await response.json();
-  return data.items || [];
+  const items = [];
+  for (let start = 0; start < 500; start += 50) {
+    const response = await fetch(
+      `http://127.0.0.1:15400/api/v2/search?kind=containing&query=${encodeURIComponent(email)}&start=${start}&limit=50`
+    );
+    const data = await response.json();
+    const batch = data.items || [];
+    items.push(...batch);
+    if (batch.length < 50 || items.length >= (data.total || 0)) {
+      break;
+    }
+  }
+  return items;
 }
 
 function confirmUrl(body) {
@@ -45,7 +53,7 @@ function confirmUrl(body) {
 }
 
 async function confirmLink(email, seenIds) {
-  for (let attempt = 0; attempt < 20; attempt += 1) {
+  for (let attempt = 0; attempt < 40; attempt += 1) {
     const items = (await mailItems(email))
       .filter((item) => !seenIds.has(item.ID))
       .sort((a, b) => new Date(b.Created) - new Date(a.Created));
@@ -53,7 +61,7 @@ async function confirmLink(email, seenIds) {
     if (link) {
       return link;
     }
-    await new Promise((resolve) => setTimeout(resolve, 400));
+    await new Promise((resolve) => setTimeout(resolve, 500));
   }
   throw new Error(`No confirmation link for ${email}`);
 }

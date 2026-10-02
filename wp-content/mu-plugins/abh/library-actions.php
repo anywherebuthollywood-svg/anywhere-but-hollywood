@@ -407,6 +407,12 @@ add_action( "wp_footer", function () {
 #abh-library-journal-modal .abh-library-journal > button[type="submit"]:focus-visible{outline:none!important;}
 #abh-library-journal-modal .abh-library-journal > button.frm_submit:focus:not(:hover),
 #abh-library-journal-modal .abh-library-journal > button[type="submit"]:focus:not(:hover){background:linear-gradient(180deg,#F4C15A 0%,#D48B1F 100%)!important;border-color:#B67818!important;transform:none!important;box-shadow:0 -14px 18px rgba(255,255,255,.96)!important;}
+html[data-abh-theme="dark"] #abh-library-journal-modal .abh-library-journal > button.frm_submit,
+html[data-abh-theme="dark"] #abh-library-journal-modal .abh-library-journal > button[type="submit"],
+html[data-abh-theme="dark"] #abh-library-journal-modal .abh-library-journal > button.frm_submit:hover,
+html[data-abh-theme="dark"] #abh-library-journal-modal .abh-library-journal > button[type="submit"]:hover,
+html[data-abh-theme="dark"] #abh-library-journal-modal .abh-library-journal > button.frm_submit:focus:not(:hover),
+html[data-abh-theme="dark"] #abh-library-journal-modal .abh-library-journal > button[type="submit"]:focus:not(:hover){box-shadow:0 -22px 20px 10px #1b2a34!important;}
 .abh-library-viewings-list{position:relative;display:flex;flex-direction:column;gap:8px;}
 .abh-library-viewing{display:grid!important;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr) 28px;grid-template-areas:"date-label format-label remove" "date-input format-input remove" "note-label note-label note-label" "note-input note-input note-input";column-gap:12px;row-gap:4px;align-items:center;padding:10px 10px 10px 12px;border:1px solid #e2e8ec;border-radius:12px;background:#fbfcfd;float:none!important;width:100%!important;position:relative;z-index:0;flex-shrink:0;isolation:isolate;}
 .abh-library-viewing>*{float:none!important;clear:none!important;max-width:none!important;}

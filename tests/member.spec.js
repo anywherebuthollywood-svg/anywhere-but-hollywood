@@ -1,5 +1,5 @@
 const { test, expect } = require('@playwright/test');
-const { contextOptions, expectNoStaffEditLinks, expectSignedIn, expectSignedOut, openMyLibrary, signOut, tap } = require('./support/nav');
+const { expectNoStaffEditLinks, expectSignedIn, expectSignedOut, newAbhContext, openMyLibrary, signOut, tap } = require('./support/nav');
 const { execFileSync } = require('node:child_process');
 
 const PASSWORD = 'Local-playwright-1';
@@ -32,7 +32,7 @@ function wp(action, env = {}) {
 }
 
 function memberContext(browser, testInfo) {
-  return browser.newContext(contextOptions(testInfo));
+  return newAbhContext(browser, testInfo);
 }
 
 async function signIn(page, login) {

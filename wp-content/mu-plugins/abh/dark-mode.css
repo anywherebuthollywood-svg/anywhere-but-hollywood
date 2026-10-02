@@ -1,0 +1,757 @@
+/* Dark theme when html[data-abh-theme="dark"]. Dark is the default. */
+
+html[data-abh-theme="dark"] {
+  color-scheme: dark;
+  --abh-bg: #10181f;
+  --abh-bg-2: #162129;
+  --abh-card: #1b2a34;
+  --abh-card-2: #22333e;
+  --abh-text: #eef4f8;
+  --abh-muted: #c3d2dc;
+  --abh-border: rgba(244, 193, 90, 0.16);
+  --abh-gold: #f4c15a;
+  --abh-gold-deep: #d48b1f;
+  --abh-link: #f4c15a;
+  --abh-navy: #c5d4dc;
+}
+
+.abh-theme-toggle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  margin: 0;
+  padding: 0;
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  border-radius: 999px;
+  background: rgba(16, 24, 31, 0.22);
+  color: #fff;
+  cursor: pointer;
+  flex: 0 0 auto;
+}
+
+.abh-theme-toggle:hover,
+.abh-theme-toggle:focus {
+  background: rgba(16, 24, 31, 0.4);
+  outline: none;
+}
+
+.abh-theme-toggle .abh-theme-toggle-sun {
+  display: none;
+}
+
+html[data-abh-theme="dark"] .abh-theme-toggle .abh-theme-toggle-moon {
+  display: none;
+}
+
+html[data-abh-theme="dark"] .abh-theme-toggle .abh-theme-toggle-sun {
+  display: block;
+}
+
+html[data-abh-theme="dark"] body,
+html[data-abh-theme="dark"] body.blog,
+html[data-abh-theme="dark"] body.search-results,
+html[data-abh-theme="dark"] body.archive,
+html[data-abh-theme="dark"] body.single,
+html[data-abh-theme="dark"] body.page,
+html[data-abh-theme="dark"] body.home {
+  background: var(--abh-bg) !important;
+  color: var(--abh-text);
+}
+
+html[data-abh-theme="dark"] .navigation-wrapper,
+html[data-abh-theme="dark"] .navigation-wrapper .site,
+html[data-abh-theme="dark"] header#masthead,
+html[data-abh-theme="dark"] .top-header-wrapper,
+html[data-abh-theme="dark"] .header-wrapper {
+  background: var(--abh-bg) !important;
+}
+
+html[data-abh-theme="dark"] #page,
+html[data-abh-theme="dark"] .site-content,
+html[data-abh-theme="dark"] #content {
+  background: transparent !important;
+}
+
+html[data-abh-theme="dark"] body.page #primary,
+html[data-abh-theme="dark"] body.single #primary,
+html[data-abh-theme="dark"] body.single-movie #primary,
+html[data-abh-theme="dark"] body.search-results #primary,
+html[data-abh-theme="dark"] body.archive #primary,
+html[data-abh-theme="dark"] body.home #primary,
+html[data-abh-theme="dark"] body.blog #primary {
+  background: var(--abh-card) !important;
+  border-radius: 16px;
+  margin: 16px 0 28px;
+  padding: 18px 20px 24px;
+  box-sizing: border-box;
+}
+
+html[data-abh-theme="dark"] .custom-logo,
+html[data-abh-theme="dark"] .custom-logo-link img,
+html[data-abh-theme="dark"] body.login h1 a {
+  filter: invert(1);
+  mix-blend-mode: screen;
+}
+
+html[data-abh-theme="dark"] body,
+html[data-abh-theme="dark"] p,
+html[data-abh-theme="dark"] li,
+html[data-abh-theme="dark"] span,
+html[data-abh-theme="dark"] .entry-content,
+html[data-abh-theme="dark"] .entry-summary,
+html[data-abh-theme="dark"] .entry-meta,
+html[data-abh-theme="dark"] .posted-on,
+html[data-abh-theme="dark"] .comment-content,
+html[data-abh-theme="dark"] .widget {
+  color: var(--abh-text);
+}
+
+html[data-abh-theme="dark"] h1,
+html[data-abh-theme="dark"] h2,
+html[data-abh-theme="dark"] h3,
+html[data-abh-theme="dark"] h4,
+html[data-abh-theme="dark"] h5,
+html[data-abh-theme="dark"] .entry-title,
+html[data-abh-theme="dark"] .entry-title a,
+html[data-abh-theme="dark"] .page h1.entry-title,
+html[data-abh-theme="dark"] .single h1.entry-title,
+html[data-abh-theme="dark"] .single-movie h1.entry-title {
+  color: var(--abh-text) !important;
+}
+
+html[data-abh-theme="dark"] a,
+html[data-abh-theme="dark"] a:visited {
+  color: var(--abh-link);
+}
+
+html[data-abh-theme="dark"] a:hover,
+html[data-abh-theme="dark"] a:focus {
+  color: #ffd78a;
+}
+
+html[data-abh-theme="dark"] article,
+html[data-abh-theme="dark"] .posts-entry,
+html[data-abh-theme="dark"] .article-contents,
+html[data-abh-theme="dark"] .blog .hentry,
+html[data-abh-theme="dark"] .archive .hentry,
+html[data-abh-theme="dark"] .search-results .hentry {
+  background: var(--abh-card) !important;
+  border-color: var(--abh-border);
+  color: var(--abh-text);
+}
+
+html[data-abh-theme="dark"] body.login .abh-theme-toggle {
+  position: fixed;
+  top: 16px;
+  right: 16px;
+  z-index: 10;
+  background: var(--abh-card);
+  color: var(--abh-gold);
+  border-color: var(--abh-border);
+}
+
+html[data-abh-theme="dark"] .blog main article,
+html[data-abh-theme="dark"] .search-results main article,
+html[data-abh-theme="dark"] .archive main article {
+  background: var(--abh-card) !important;
+}
+
+html[data-abh-theme="dark"] .blog main article h2 a,
+html[data-abh-theme="dark"] .search-results main article h2 a,
+html[data-abh-theme="dark"] .archive main article h2 a,
+html[data-abh-theme="dark"] .blog main article.type-movie .entry-content h2.entry-title,
+html[data-abh-theme="dark"] .blog main article.type-movie .entry-content h2.entry-title a {
+  color: var(--abh-text) !important;
+}
+
+html[data-abh-theme="dark"] .blog main article p,
+html[data-abh-theme="dark"] .search-results main article p,
+html[data-abh-theme="dark"] .archive main article p {
+  color: var(--abh-muted) !important;
+}
+
+html[data-abh-theme="dark"] .entry-content-readmore a,
+html[data-abh-theme="dark"] .entry-content-readmore a:hover {
+  color: var(--abh-gold) !important;
+}
+
+html[data-abh-theme="dark"] .posted-on,
+html[data-abh-theme="dark"] .entry-meta,
+html[data-abh-theme="dark"] .entry-meta a {
+  color: var(--abh-muted) !important;
+}
+
+html[data-abh-theme="dark"] .navigation.pagination,
+html[data-abh-theme="dark"] .nav-links {
+  color: var(--abh-navy);
+}
+
+html[data-abh-theme="dark"] .nav-links span,
+html[data-abh-theme="dark"] .nav-links a,
+html[data-abh-theme="dark"] .pagination .current,
+html[data-abh-theme="dark"] .nav-links span:hover,
+html[data-abh-theme="dark"] .nav-links a:hover,
+html[data-abh-theme="dark"] .pagination .current:hover,
+html[data-abh-theme="dark"] .page-numbers {
+  background: var(--abh-card) !important;
+  color: var(--abh-gold) !important;
+  border: 1px solid var(--abh-border);
+}
+
+html[data-abh-theme="dark"] .pagination .current,
+html[data-abh-theme="dark"] .pagination span.page-numbers.dots {
+  background: var(--abh-card-2) !important;
+  color: var(--abh-muted) !important;
+  opacity: 1;
+}
+
+html[data-abh-theme="dark"] .nav-links a:hover {
+  background: var(--abh-card-2) !important;
+  color: #ffd78a !important;
+}
+
+html[data-abh-theme="dark"] .footer-container,
+html[data-abh-theme="dark"] .footer-widgets-container,
+html[data-abh-theme="dark"] .site-footer,
+html[data-abh-theme="dark"] .site-info,
+html[data-abh-theme="dark"] footer {
+  background: var(--abh-bg-2) !important;
+  color: var(--abh-muted);
+  float: none;
+  width: 100%;
+  max-width: none;
+}
+
+html[data-abh-theme="dark"] .footer-container > #page.site {
+  background: transparent !important;
+  margin: 0 auto !important;
+  max-width: none;
+  width: 100%;
+  padding-top: 0;
+  padding-bottom: 0;
+}
+
+html[data-abh-theme="dark"] .site-info {
+  text-align: center;
+  padding: 16px 20px;
+}
+
+html[data-abh-theme="dark"] .movie-page-layout,
+html[data-abh-theme="dark"] .movie-page-columns,
+html[data-abh-theme="dark"] .movie-page-fb,
+html[data-abh-theme="dark"] .movie-page-tmdb,
+html[data-abh-theme="dark"] .abh-watch,
+html[data-abh-theme="dark"] .abh-physical,
+html[data-abh-theme="dark"] .abh-disc-card,
+html[data-abh-theme="dark"] .abh-library-actions,
+html[data-abh-theme="dark"] .comments-area,
+html[data-abh-theme="dark"] #comments,
+html[data-abh-theme="dark"] #respond,
+html[data-abh-theme="dark"] .comment-body,
+html[data-abh-theme="dark"] .abh-profile-library-bit {
+  background: transparent;
+  color: var(--abh-text);
+}
+
+html[data-abh-theme="dark"] .movie-page-tmdb,
+html[data-abh-theme="dark"] .abh-watch,
+html[data-abh-theme="dark"] .abh-physical,
+html[data-abh-theme="dark"] .abh-disc-card,
+html[data-abh-theme="dark"] .abh-profile-library-bit,
+html[data-abh-theme="dark"] .comment-body,
+html[data-abh-theme="dark"] #respond,
+html[data-abh-theme="dark"] .abh-disc-label-suggest,
+html[data-abh-theme="dark"] .abh-header-admin-menu {
+  background: var(--abh-card) !important;
+  border-color: var(--abh-border) !important;
+  color: var(--abh-text) !important;
+}
+
+html[data-abh-theme="dark"] .movie-page-tmdb h3,
+html[data-abh-theme="dark"] .movie-page-tmdb th,
+html[data-abh-theme="dark"] .movie-page-tmdb td,
+html[data-abh-theme="dark"] .abh-watch h3,
+html[data-abh-theme="dark"] .abh-physical h3,
+html[data-abh-theme="dark"] .abh-physical dt,
+html[data-abh-theme="dark"] .abh-physical dd,
+html[data-abh-theme="dark"] .abh-disc-card,
+html[data-abh-theme="dark"] .abh-disc-card p,
+html[data-abh-theme="dark"] .abh-disc-main,
+html[data-abh-theme="dark"] .abh-disc-format,
+html[data-abh-theme="dark"] .abh-disc-label,
+html[data-abh-theme="dark"] .abh-disc-label-tag,
+html[data-abh-theme="dark"] .abh-disc-label-hint {
+  color: var(--abh-text) !important;
+}
+
+html[data-abh-theme="dark"] .abh-disc-label-chip {
+  background: var(--abh-card-2);
+  border-color: var(--abh-border);
+}
+
+html[data-abh-theme="dark"] .abh-discs-title,
+html[data-abh-theme="dark"] .single .site-content .entry-content .abh-disc-card .abh-disc-main,
+html[data-abh-theme="dark"] .page .site-content .entry-content .abh-disc-card .abh-disc-main,
+html[data-abh-theme="dark"] .single .site-content .entry-content .abh-disc-card .abh-disc-format,
+html[data-abh-theme="dark"] .page .site-content .entry-content .abh-disc-card .abh-disc-format,
+html[data-abh-theme="dark"] .single .site-content .entry-content .abh-disc-card .abh-disc-label,
+html[data-abh-theme="dark"] .single .site-content .entry-content .abh-disc-card .abh-disc-discs,
+html[data-abh-theme="dark"] .single .site-content .entry-content .abh-disc-card .abh-disc-country,
+html[data-abh-theme="dark"] .single .site-content .entry-content .abh-disc-card .abh-disc-region,
+html[data-abh-theme="dark"] .single .site-content .entry-content .abh-disc-card .abh-disc-year,
+html[data-abh-theme="dark"] .single .site-content .entry-content .abh-disc-card .abh-disc-upc,
+html[data-abh-theme="dark"] .page .site-content .entry-content .abh-disc-card .abh-disc-label,
+html[data-abh-theme="dark"] .page .site-content .entry-content .abh-disc-card .abh-disc-discs,
+html[data-abh-theme="dark"] .page .site-content .entry-content .abh-disc-card .abh-disc-country,
+html[data-abh-theme="dark"] .page .site-content .entry-content .abh-disc-card .abh-disc-region,
+html[data-abh-theme="dark"] .page .site-content .entry-content .abh-disc-card .abh-disc-year,
+html[data-abh-theme="dark"] .page .site-content .entry-content .abh-disc-card .abh-disc-upc {
+  color: var(--abh-text) !important;
+}
+
+html[data-abh-theme="dark"] .abh-disc-sep,
+html[data-abh-theme="dark"] .single .site-content .entry-content .abh-disc-card .abh-disc-notes,
+html[data-abh-theme="dark"] .single .site-content .entry-content .abh-disc-card .abh-disc-by,
+html[data-abh-theme="dark"] .page .site-content .entry-content .abh-disc-card .abh-disc-notes,
+html[data-abh-theme="dark"] .page .site-content .entry-content .abh-disc-card .abh-disc-by,
+html[data-abh-theme="dark"] .abh-disc-edit summary,
+html[data-abh-theme="dark"] .abh-disc-remove button {
+  color: var(--abh-muted) !important;
+}
+
+html[data-abh-theme="dark"] .single .site-content .entry-content .abh-disc-card .abh-disc-shop,
+html[data-abh-theme="dark"] .page .site-content .entry-content .abh-disc-card .abh-disc-shop,
+html[data-abh-theme="dark"] .abh-disc-by a {
+  color: var(--abh-gold) !important;
+}
+
+html[data-abh-theme="dark"] input:not([type="submit"]):not([type="button"]):not([type="checkbox"]):not([type="radio"]),
+html[data-abh-theme="dark"] textarea,
+html[data-abh-theme="dark"] select,
+html[data-abh-theme="dark"] .search-field,
+html[data-abh-theme="dark"] #comment,
+html[data-abh-theme="dark"] .comment-form input:not([type="submit"]),
+html[data-abh-theme="dark"] .comment-form textarea {
+  background: var(--abh-bg-2) !important;
+  color: var(--abh-text) !important;
+  border-color: var(--abh-border) !important;
+}
+
+html[data-abh-theme="dark"] input::placeholder,
+html[data-abh-theme="dark"] textarea::placeholder {
+  color: var(--abh-muted);
+}
+
+html[data-abh-theme="dark"] .tmdb-dropdown div:hover {
+  background: var(--abh-card-2);
+}
+
+html[data-abh-theme="dark"] .poster-hero {
+  background:
+    radial-gradient(circle at center, #ffffff10, #000000 100%),
+    url("https://www.transparenttextures.com/patterns/noise.png");
+}
+
+html[data-abh-theme="dark"] .abh-header-admin-menu a {
+  color: var(--abh-text) !important;
+}
+
+html[data-abh-theme="dark"] .abh-header-admin-menu a:hover {
+  color: var(--abh-gold) !important;
+}
+
+html[data-abh-theme="dark"] .iot-nav,
+html[data-abh-theme="dark"] .iot-overlay,
+html[data-abh-theme="dark"] .mobile-menu,
+html[data-abh-theme="dark"] #iot-menu-left {
+  background: var(--abh-bg-2);
+  color: var(--abh-text);
+}
+
+html[data-abh-theme="dark"] .library-app,
+html[data-abh-theme="dark"] .abh-library,
+html[data-abh-theme="dark"] table,
+html[data-abh-theme="dark"] .abh-library table {
+  color: var(--abh-text);
+}
+
+html[data-abh-theme="dark"] table th,
+html[data-abh-theme="dark"] table td {
+  border-color: var(--abh-border);
+}
+
+html[data-abh-theme="dark"] .abh-justwatch,
+html[data-abh-theme="dark"] .movie-page-tmdb,
+html[data-abh-theme="dark"] .abh-physical,
+html[data-abh-theme="dark"] .movie-page-about {
+  color: var(--abh-text);
+}
+
+html[data-abh-theme="dark"] .abh-tmdb-credit,
+html[data-abh-theme="dark"] .abh-tmdb-credit-text,
+html[data-abh-theme="dark"] .abh-justwatch-more,
+html[data-abh-theme="dark"] .abh-justwatch-empty {
+  color: var(--abh-muted) !important;
+}
+
+html[data-abh-theme="dark"] hr {
+  border-color: var(--abh-border);
+}
+
+html[data-abh-theme="dark"] body.login #login {
+  color: var(--abh-text);
+}
+
+html[data-abh-theme="dark"] body.login #loginform,
+html[data-abh-theme="dark"] body.login #registerform,
+html[data-abh-theme="dark"] body.login #lostpasswordform,
+html[data-abh-theme="dark"] body.login #login .message,
+html[data-abh-theme="dark"] body.login #login #login_error,
+html[data-abh-theme="dark"] body.login #login .success {
+  background: var(--abh-card) !important;
+  border-color: var(--abh-border) !important;
+  color: var(--abh-text) !important;
+}
+
+html[data-abh-theme="dark"] body.login label,
+html[data-abh-theme="dark"] body.login .forgetmenot label,
+html[data-abh-theme="dark"] body.login .indicator-hint,
+html[data-abh-theme="dark"] body.login #reg_passmail {
+  color: var(--abh-muted) !important;
+}
+
+html[data-abh-theme="dark"] body.login form .input,
+html[data-abh-theme="dark"] body.login input[type="text"],
+html[data-abh-theme="dark"] body.login input[type="password"],
+html[data-abh-theme="dark"] body.login input[type="email"] {
+  background: var(--abh-bg-2) !important;
+  color: var(--abh-text) !important;
+  border-color: var(--abh-border) !important;
+}
+
+html[data-abh-theme="dark"] body.login .user-pass-wrap .button.wp-hide-pw {
+  color: var(--abh-muted) !important;
+}
+
+html[data-abh-theme="dark"] .abh-register {
+  background: var(--abh-card) !important;
+  box-shadow: none;
+  color: var(--abh-text);
+}
+
+html[data-abh-theme="dark"] .abh-register .abh-login-title,
+html[data-abh-theme="dark"] .abh-register .abh-login-copy,
+html[data-abh-theme="dark"] .abh-register-form label,
+html[data-abh-theme="dark"] .abh-register-form p {
+  color: var(--abh-text) !important;
+}
+
+html[data-abh-theme="dark"] .abh-register-form input[type="text"],
+html[data-abh-theme="dark"] .abh-register-form input[type="email"],
+html[data-abh-theme="dark"] .abh-register-form input[type="password"] {
+  background: var(--abh-bg-2) !important;
+  color: var(--abh-text) !important;
+  border-color: var(--abh-border) !important;
+}
+
+html[data-abh-theme="dark"] .comment-author,
+html[data-abh-theme="dark"] .comment-metadata,
+html[data-abh-theme="dark"] .comment-metadata a {
+  color: var(--abh-muted) !important;
+}
+
+html[data-abh-theme="dark"] .single-movie #comments .comments-title,
+html[data-abh-theme="dark"] .single-movie #comments .comment-reply-title,
+html[data-abh-theme="dark"] body.single-movie .comments-area .comments-title,
+html[data-abh-theme="dark"] body.single-movie .comments-area .comment-reply-title,
+html[data-abh-theme="dark"] .comments-area,
+html[data-abh-theme="dark"] .comment-list .fn,
+html[data-abh-theme="dark"] .comments-area b.fn,
+html[data-abh-theme="dark"] .comments-area b.fn *,
+html[data-abh-theme="dark"] .comment-content,
+html[data-abh-theme="dark"] .comment-content p {
+  color: var(--abh-text) !important;
+}
+
+html[data-abh-theme="dark"] .single-movie #comments .comments-title,
+html[data-abh-theme="dark"] body.single-movie .comments-area .comments-title {
+  border-top-color: var(--abh-border) !important;
+}
+
+html[data-abh-theme="dark"] .abh-justwatch {
+  background: var(--abh-card) !important;
+  border-color: var(--abh-border) !important;
+}
+
+html[data-abh-theme="dark"] .abh-justwatch-title,
+html[data-abh-theme="dark"] .abh-justwatch h2,
+html[data-abh-theme="dark"] .abh-watch-provider,
+html[data-abh-theme="dark"] .abh-watch-providers a,
+html[data-abh-theme="dark"] .abh-justwatch-more a {
+  color: var(--abh-text) !important;
+}
+
+html[data-abh-theme="dark"] .abh-watch-label,
+html[data-abh-theme="dark"] .abh-watch-group h3 {
+  color: var(--abh-muted) !important;
+}
+
+html[data-abh-theme="dark"] .abh-watch-providers img {
+  background: #0f171d;
+}
+
+html[data-abh-theme="dark"] .movie-overview,
+html[data-abh-theme="dark"] .movie-overview p,
+html[data-abh-theme="dark"] .movie-page-fb .movie-overview,
+html[data-abh-theme="dark"] .movie-page-fb .movie-overview p,
+html[data-abh-theme="dark"] .single-movie .movie-page-fb .movie-overview,
+html[data-abh-theme="dark"] .single-movie .movie-page-fb .movie-overview p,
+html[data-abh-theme="dark"] .movie-page-credits,
+html[data-abh-theme="dark"] .movie-page-credits dt,
+html[data-abh-theme="dark"] .movie-page-credits dd,
+html[data-abh-theme="dark"] .movie-page-about,
+html[data-abh-theme="dark"] .movie-editorial,
+html[data-abh-theme="dark"] .movie-page-fb,
+html[data-abh-theme="dark"] .movie-page-fb p {
+  color: var(--abh-text) !important;
+}
+
+html[data-abh-theme="dark"] .abh-comment-jump-wrap {
+  background: transparent !important;
+}
+
+html[data-abh-theme="dark"] .abh-comment-jump-wrap.is-stuck {
+  background: var(--abh-card) !important;
+  box-shadow: 0 8px 18px rgba(0, 0, 0, 0.28);
+}
+
+html[data-abh-theme="dark"] .abh-comment-jump,
+html[data-abh-theme="dark"] .abh-comment-jump:hover,
+html[data-abh-theme="dark"] .abh-comment-jump:focus {
+  background: var(--abh-card-2) !important;
+  border-color: var(--abh-border) !important;
+  color: var(--abh-muted) !important;
+  border-radius: 999px !important;
+  box-shadow: none;
+}
+
+html[data-abh-theme="dark"] .abh-comment-sort button {
+  background: var(--abh-card) !important;
+  border-color: var(--abh-border) !important;
+  color: var(--abh-text) !important;
+}
+
+html[data-abh-theme="dark"] .abh-comment-sort button[aria-pressed="true"] {
+  background: var(--abh-gold) !important;
+  border-color: var(--abh-gold-deep) !important;
+  color: #1a2830 !important;
+}
+
+html[data-abh-theme="dark"] .abh-comment-sort-label {
+  color: var(--abh-muted) !important;
+}
+
+html[data-abh-theme="dark"] body.single-movie #comments #respond.comment-respond,
+html[data-abh-theme="dark"] body.single-movie #comments #respond {
+  background: var(--abh-card) !important;
+  border-color: var(--abh-border) !important;
+  box-shadow: none !important;
+}
+
+html[data-abh-theme="dark"] body.single-movie #comments #respond textarea,
+html[data-abh-theme="dark"] body.single-movie #comments #respond #comment,
+html[data-abh-theme="dark"] .comment-respond textarea,
+html[data-abh-theme="dark"] #comments textarea,
+html[data-abh-theme="dark"] #commentform textarea {
+  background: var(--abh-bg-2) !important;
+  color: var(--abh-text) !important;
+  border-color: var(--abh-border) !important;
+}
+
+html[data-abh-theme="dark"] body.single-movie #comments #respond textarea::placeholder,
+html[data-abh-theme="dark"] body.single-movie #comments #respond #comment::placeholder {
+  color: var(--abh-muted) !important;
+}
+
+html[data-abh-theme="dark"] .abh-comment-login,
+html[data-abh-theme="dark"] .abh-comment-login-copy {
+  background: transparent !important;
+  color: var(--abh-text) !important;
+  border-color: var(--abh-border) !important;
+}
+
+html[data-abh-theme="dark"] .abh-movie-search-box,
+html[data-abh-theme="dark"] .library-search input[type="search"],
+html[data-abh-theme="dark"] .abh-movie-search-results,
+html[data-abh-theme="dark"] .watch-filter {
+  background: var(--abh-card) !important;
+  border-color: var(--abh-border) !important;
+  box-shadow: none !important;
+}
+
+html[data-abh-theme="dark"] .abh-movie-search input[type="search"],
+html[data-abh-theme="dark"] .abh-movie-search input[type="search"]::placeholder,
+html[data-abh-theme="dark"] .library-search input[type="search"],
+html[data-abh-theme="dark"] .library-search input[type="search"]::placeholder {
+  color: var(--abh-text) !important;
+  background: transparent !important;
+}
+
+html[data-abh-theme="dark"] .abh-movie-search input[type="search"]::placeholder,
+html[data-abh-theme="dark"] .library-search input[type="search"]::placeholder {
+  color: var(--abh-muted) !important;
+}
+
+html[data-abh-theme="dark"] .abh-movie-search-results li button,
+html[data-abh-theme="dark"] .abh-movie-search-title {
+  color: var(--abh-text) !important;
+}
+
+html[data-abh-theme="dark"] .abh-movie-search-results li button:hover,
+html[data-abh-theme="dark"] .abh-movie-search-results li.is-active button {
+  background: var(--abh-card-2) !important;
+}
+
+html[data-abh-theme="dark"] .watch-filter-opt {
+  color: var(--abh-muted) !important;
+}
+
+html[data-abh-theme="dark"] .watch-filter-opt:has(input:checked) {
+  background: var(--abh-card-2) !important;
+  color: var(--abh-gold) !important;
+}
+
+html[data-abh-theme="dark"] #sort-dropdown {
+  background: var(--abh-card) !important;
+  border-color: var(--abh-border) !important;
+  color: var(--abh-text) !important;
+}
+
+html[data-abh-theme="dark"] #sort-dropdown option {
+  background-color: var(--abh-card);
+  color: var(--abh-text);
+}
+
+html[data-abh-theme="dark"] .library-view-opt,
+html[data-abh-theme="dark"] .library-count,
+html[data-abh-theme="dark"] .abh-profile-library-bit {
+  color: var(--abh-muted) !important;
+}
+
+html[data-abh-theme="dark"] .library-view-opt.is-active {
+  color: var(--abh-gold) !important;
+}
+
+html[data-abh-theme="dark"] .saved-movie-card,
+html[data-abh-theme="dark"] #abh-library-journal-modal .abh-journal-card,
+html[data-abh-theme="dark"] .abh-confirm-card {
+  background: var(--abh-card) !important;
+  border-color: var(--abh-border) !important;
+  box-shadow: none !important;
+  color: var(--abh-text);
+}
+
+html[data-abh-theme="dark"] .saved-movie-details .movie-title,
+html[data-abh-theme="dark"] .saved-movie-details .movie-title a,
+html[data-abh-theme="dark"] .movie-fact dd,
+html[data-abh-theme="dark"] .abh-library-movie-facts .movie-overview,
+html[data-abh-theme="dark"] .movie-notes-text,
+html[data-abh-theme="dark"] .movie-notes-text p,
+html[data-abh-theme="dark"] .journal-quote,
+html[data-abh-theme="dark"] .library-back {
+  color: var(--abh-text) !important;
+}
+
+html[data-abh-theme="dark"] .movie-fact dt,
+html[data-abh-theme="dark"] .movie-notes strong,
+html[data-abh-theme="dark"] .movie-watched strong {
+  color: var(--abh-muted) !important;
+}
+
+html[data-abh-theme="dark"] .journal-format-chip,
+html[data-abh-theme="dark"] .journal-status:not(.journal-status-watched),
+html[data-abh-theme="dark"] .journal-viewings-list li,
+html[data-abh-theme="dark"] .journal-viewing {
+  background: var(--abh-card-2) !important;
+  border-color: var(--abh-border) !important;
+  color: var(--abh-text) !important;
+}
+
+html[data-abh-theme="dark"] .journal-viewing-meta {
+  color: var(--abh-text) !important;
+}
+
+html[data-abh-theme="dark"] .journal-viewing-note,
+html[data-abh-theme="dark"] .journal-viewings strong {
+  color: var(--abh-muted) !important;
+}
+
+html[data-abh-theme="dark"] .movie-actions {
+  border-top-color: var(--abh-border);
+}
+
+html[data-abh-theme="dark"] .movie-actions button.frm_submit.button.abh-remove-library,
+html[data-abh-theme="dark"] body.single-movie .abh-library-actions button.abh-remove-library {
+  background: transparent !important;
+  color: var(--abh-text) !important;
+  border-color: var(--abh-border) !important;
+}
+
+html[data-abh-theme="dark"] .abh-library-watched {
+  background: var(--abh-card-2) !important;
+  border-color: var(--abh-border) !important;
+  color: var(--abh-text) !important;
+}
+
+html[data-abh-theme="dark"] .abh-library-viewing {
+  background: var(--abh-card-2) !important;
+  border-color: var(--abh-border) !important;
+  color: var(--abh-text) !important;
+}
+
+html[data-abh-theme="dark"] .abh-library-viewing-date-label,
+html[data-abh-theme="dark"] .abh-library-viewing-format-label,
+html[data-abh-theme="dark"] .abh-library-viewing-note-label,
+html[data-abh-theme="dark"] .abh-library-viewings-head {
+  color: var(--abh-muted) !important;
+}
+
+html[data-abh-theme="dark"] .abh-library-viewing-today {
+  color: var(--abh-gold) !important;
+}
+
+html[data-abh-theme="dark"] .abh-library-viewing-date-input select,
+html[data-abh-theme="dark"] .abh-library-viewing-format-input,
+html[data-abh-theme="dark"] .abh-library-viewing-note-input,
+html[data-abh-theme="dark"] .abh-library-viewing .abh-library-other-input {
+  background: var(--abh-bg) !important;
+  color: var(--abh-text) !important;
+  border-color: var(--abh-border) !important;
+}
+
+html[data-abh-theme="dark"] #abh-library-journal-modal .abh-library-journal > button.frm_submit,
+html[data-abh-theme="dark"] #abh-library-journal-modal .abh-library-journal > button[type="submit"],
+html[data-abh-theme="dark"] #abh-library-journal-modal .abh-library-journal > button.frm_submit:hover,
+html[data-abh-theme="dark"] #abh-library-journal-modal .abh-library-journal > button[type="submit"]:hover,
+html[data-abh-theme="dark"] #abh-library-journal-modal .abh-library-journal > button.frm_submit:focus,
+html[data-abh-theme="dark"] #abh-library-journal-modal .abh-library-journal > button[type="submit"]:focus {
+  box-shadow: 0 -22px 20px 10px #1b2a34 !important;
+}
+
+html[data-abh-theme="dark"] .entry-content,
+html[data-abh-theme="dark"] .entry-content p,
+html[data-abh-theme="dark"] .entry-content li,
+html[data-abh-theme="dark"] .entry-content span,
+html[data-abh-theme="dark"] .entry-content strong,
+html[data-abh-theme="dark"] .page .hentry,
+html[data-abh-theme="dark"] .page .entry-content,
+html[data-abh-theme="dark"] article .entry-content,
+html[data-abh-theme="dark"] .site-content p {
+  color: var(--abh-text) !important;
+}
+
+html[data-abh-theme="dark"] .entry-content a {
+  color: var(--abh-gold) !important;
+}

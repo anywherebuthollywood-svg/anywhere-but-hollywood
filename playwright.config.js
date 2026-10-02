@@ -1,17 +1,23 @@
 const { defineConfig, devices } = require('@playwright/test');
+const { abhTheme, abhThemeStorageState } = require('./tests/support/theme');
+
+const dark = abhTheme() === 'dark';
+const use = {
+  baseURL: process.env.PLAYWRIGHT_BASE_URL || 'https://anywherebuthollywood.local',
+  ignoreHTTPSErrors: true,
+  extraHTTPHeaders: {
+    'X-ABH-Playwright': '1',
+  },
+  colorScheme: dark ? 'dark' : 'light',
+  storageState: abhThemeStorageState(),
+};
 
 module.exports = defineConfig({
   testDir: './tests',
   fullyParallel: false,
   workers: 1,
   retries: 0,
-  use: {
-    baseURL: process.env.PLAYWRIGHT_BASE_URL || 'https://anywherebuthollywood.local',
-    ignoreHTTPSErrors: true,
-    extraHTTPHeaders: {
-      'X-ABH-Playwright': '1',
-    },
-  },
+  use,
   projects: [
     {
       name: 'chromium',
