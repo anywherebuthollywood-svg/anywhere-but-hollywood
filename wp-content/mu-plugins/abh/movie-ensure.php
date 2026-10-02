@@ -100,11 +100,62 @@ function abh_tmdb_movie_payload( $tmdb_id ) {
 	$data = abh_tmdb_get_json(
 		'movie/' . (int) $tmdb_id,
 		array(
-			'language'           => 'en-US',
-			'append_to_response' => 'credits,release_dates,keywords',
+			'language'                 => 'en-US',
+			'append_to_response'       => 'credits,release_dates,keywords,videos',
+			'include_video_language'   => 'en,null',
 		)
 	);
 	return is_array( $data ) && ! empty( $data['id'] ) ? $data : null;
+}
+
+/**
+ * Best YouTube trailer from a TMDB movie payload.
+ *
+ * Prefers an official Trailer, then any Trailer, then a Teaser, newest first.
+ *
+ * @param array $details TMDB movie payload with appended `videos`.
+ * @return array{key:string,url:string,site:string,name:string} Empty strings when none.
+ */
+function abh_tmdb_pick_trailer( $details ) {
+	$none    = array( 'key' => '', 'url' => '', 'site' => '', 'name' => '' );
+	$results = isset( $details['videos']['results'] ) && is_array( $details['videos']['results'] )
+		? $details['videos']['results']
+		: array();
+	if ( ! $results ) {
+		return $none;
+	}
+	$type_rank = array( 'Trailer' => 3, 'Teaser' => 2 );
+	$best      = null;
+	$best_key  = array( -1, -1, 0 );
+	foreach ( $results as $row ) {
+		if ( ! is_array( $row ) ) {
+			continue;
+		}
+		$site = isset( $row['site'] ) ? (string) $row['site'] : '';
+		$key  = isset( $row['key'] ) ? trim( (string) $row['key'] ) : '';
+		if ( strtolower( $site ) !== 'youtube' || $key === '' ) {
+			continue;
+		}
+		$type = isset( $row['type'] ) ? (string) $row['type'] : '';
+		if ( ! isset( $type_rank[ $type ] ) ) {
+			continue;
+		}
+		$rank = array(
+			$type_rank[ $type ],
+			! empty( $row['official'] ) ? 1 : 0,
+			isset( $row['published_at'] ) ? strtotime( (string) $row['published_at'] ) : 0,
+		);
+		if ( $rank > $best_key ) {
+			$best_key = $rank;
+			$best     = array(
+				'key'  => $key,
+				'url'  => 'https://www.youtube.com/watch?v=' . rawurlencode( $key ),
+				'site' => 'YouTube',
+				'name' => isset( $row['name'] ) ? trim( (string) $row['name'] ) : '',
+			);
+		}
+	}
+	return $best ? $best : $none;
 }
 
 /**
@@ -238,6 +289,7 @@ function abh_movie_meta_from_tmdb( $details ) {
 	if ( $theatrical !== '' && $theatrical === $primary_rd ) {
 		$theatrical = '';
 	}
+	$trailer = abh_tmdb_pick_trailer( $details );
 
 	return array(
 		'cf_movie_name'               => isset( $details['title'] ) ? $details['title'] : '',
@@ -279,6 +331,10 @@ function abh_movie_meta_from_tmdb( $details ) {
 		'cf_collection_name'          => isset( $coll['name'] ) ? (string) $coll['name'] : '',
 		'cf_collection_poster_url'    => $coll_poster,
 		'cf_collection_backdrop_url'  => $coll_back,
+		'cf_trailer_key'              => $trailer['key'],
+		'cf_trailer_url'              => $trailer['url'],
+		'cf_trailer_site'             => $trailer['site'],
+		'cf_trailer_name'             => $trailer['name'],
 	);
 }
 

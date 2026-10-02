@@ -1,5 +1,5 @@
 const { test, expect } = require('@playwright/test');
-const { expectSignedOut, mobileNav, openAdminMenu, openDrawer, openFirstWriteup, tap } = require('./support/nav');
+const { expectNoStaffEditLinks, expectSignedOut, mobileNav, openAdminMenu, openDrawer, openFirstWriteup, tap } = require('./support/nav');
 const { execFileSync } = require('node:child_process');
 
 const PASSWORD = 'Local-playwright-1';
@@ -29,14 +29,23 @@ function wp(action) {
 }
 
 async function signIn(page) {
+  await page.context().clearCookies();
   await page.goto('/login/');
   await page.locator('#user_login').fill(ADMIN, { force: true });
   await page.locator('#user_pass').fill(PASSWORD, { force: true });
   await page.getByRole('button', { name: 'Sign in' }).click();
-  await page.waitForURL((url) => {
-    const href = url.toString();
-    return href.includes('confirm_admin_email') || !href.includes('/login');
-  });
+  try {
+    await page.waitForURL((url) => {
+      const href = url.toString();
+      return href.includes('confirm_admin_email') || !href.includes('/login');
+    }, { timeout: 20_000 });
+  } catch (err) {
+    const loginError = page.locator('#login_error');
+    if (await loginError.count()) {
+      throw new Error(await loginError.innerText());
+    }
+    throw err;
+  }
   if (page.url().includes('confirm_admin_email')) {
     await page.getByRole('link', { name: 'Remind me later' }).click();
     await page.waitForURL((url) => !url.toString().includes('/login'));
@@ -51,7 +60,7 @@ async function signIn(page) {
   await expect(page.getByRole('button', { name: 'Admin' })).toBeVisible();
 }
 
-test.describe('administrator', () => {
+test.describe('administrator', { tag: '@local' }, () => {
   test.describe.configure({ mode: 'serial' });
   test.setTimeout(60_000);
 
@@ -69,10 +78,7 @@ test.describe('administrator', () => {
   test('an admin sees Shots, Users, Settings, and Sign Out', async ({ page }) => {
     await signIn(page);
     const menu = await openAdminMenu(page);
-    await expect(menu.getByRole('link', { name: 'Edit writeup' })).toHaveCount(0);
-    await expect(menu.getByRole('link', { name: 'Edit Movie' })).toHaveCount(0);
-    await expect(menu.getByRole('link', { name: 'Edit page' })).toHaveCount(0);
-    await expect(menu.getByRole('link', { name: 'Edit post' })).toHaveCount(0);
+    await expectNoStaffEditLinks(menu);
     await expect(menu.getByRole('link', { name: 'Shots', exact: true })).toBeVisible();
     await expect(menu.getByRole('link', { name: 'Users' })).toBeVisible();
     await expect(menu.getByRole('link', { name: 'Settings' })).toBeVisible();
@@ -112,6 +118,15 @@ test.describe('administrator', () => {
     await expect(page).toHaveURL(/[?&]movie=\d+/);
   });
 
+  test('a category archive has no contextual edit link', async ({ page }) => {
+    await signIn(page);
+    await page.goto('/movies/cult/');
+    await expect(page).toHaveURL(/\/movies\/cult\/?$/);
+    await expect(page).toHaveTitle(/cult/i);
+    const menu = await openAdminMenu(page);
+    await expectNoStaffEditLinks(menu);
+  });
+
   test('a catalog page offers Edit Movie under Admin', async ({ page }) => {
     const catalog = wp('catalog-url');
     if (catalog.error) {
@@ -138,6 +153,22 @@ test.describe('administrator', () => {
     await signIn(page);
     await page.goto('/about/');
     await expect(page.getByRole('heading', { name: 'About', level: 1 })).toBeVisible();
+    const menu = await openAdminMenu(page);
+    const edit = menu.getByRole('link', { name: 'Edit page', exact: true });
+    await expect(edit).toBeVisible();
+    await expect(menu.getByRole('link', { name: 'Edit writeup' })).toHaveCount(0);
+    await expect(menu.getByRole('link', { name: 'Edit Movie' })).toHaveCount(0);
+    await expect(menu.getByRole('link', { name: 'Edit post' })).toHaveCount(0);
+    await expect(edit).toHaveAttribute('href', /post\.php\?post=\d+/);
+    await edit.click();
+    await expect(page).toHaveURL(/post\.php\?post=\d+/);
+    await expect(page).toHaveURL(/action=edit/);
+  });
+
+  test('the library page offers Edit page under Admin', async ({ page }) => {
+    await signIn(page);
+    await page.goto('/library/');
+    await expect(page).toHaveURL(/\/library\/?$/);
     const menu = await openAdminMenu(page);
     const edit = menu.getByRole('link', { name: 'Edit page', exact: true });
     await expect(edit).toBeVisible();

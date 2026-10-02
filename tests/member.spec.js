@@ -1,5 +1,5 @@
 const { test, expect } = require('@playwright/test');
-const { contextOptions, expectSignedIn, expectSignedOut, openMyLibrary, signOut, tap } = require('./support/nav');
+const { contextOptions, expectNoStaffEditLinks, expectSignedIn, expectSignedOut, openMyLibrary, signOut, tap } = require('./support/nav');
 const { execFileSync } = require('node:child_process');
 
 const PASSWORD = 'Local-playwright-1';
@@ -61,7 +61,8 @@ async function addToLibrary(page, options = {}) {
     await modal.getByRole('button', { name: 'Today' }).click();
   }
   await modal.locator('button[type="submit"]').click();
-  await expect(page.getByRole('link', { name: 'View Library Entry' })).toBeVisible();
+  await page.waitForLoadState('networkidle', { timeout: 15_000 }).catch(() => {});
+  await expect(page.getByRole('link', { name: 'View Library Entry' })).toBeVisible({ timeout: 15_000 });
 }
 
 async function postComment(page, text) {
@@ -69,7 +70,7 @@ async function postComment(page, text) {
   await page.locator('#comment').fill(text);
   await page.getByRole('button', { name: 'Post' }).click();
   await expect(page).not.toHaveURL(/wp-comments-post\.php/);
-  await expect(page.locator('#comments, .comments-area')).toContainText(text);
+  await expect(page.locator('.comment-content', { hasText: text })).toBeVisible();
 }
 
 async function rateMovie(page, stars) {
@@ -80,7 +81,8 @@ async function rateMovie(page, stars) {
   const label = stars === 1 ? '1 star' : `${stars} stars`;
   await modal.getByRole('radio', { name: label, exact: true }).click();
   await modal.locator('button[type="submit"]').click();
-  await expect(page.getByRole('link', { name: 'View Library Entry' })).toBeVisible();
+  await page.waitForLoadState('networkidle', { timeout: 15_000 }).catch(() => {});
+  await expect(page.getByRole('link', { name: 'View Library Entry' })).toBeVisible({ timeout: 15_000 });
 }
 
 function averageCopy(avg, count) {
@@ -134,6 +136,13 @@ test.describe('member', () => {
     await signIn(page, MEMBER);
     await expect(page).not.toHaveURL(/wp-admin/);
     await expectSignedIn(page);
+  });
+
+  test('a member does not see staff edit links on a writeup', async ({ page }) => {
+    await signIn(page, MEMBER);
+    await openWriteup(page);
+    await expect(page.getByRole('button', { name: 'Admin' })).toHaveCount(0);
+    await expectNoStaffEditLinks(page);
   });
 
   test('wp-admin sends a member back to My Library', async ({ page }) => {

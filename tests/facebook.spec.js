@@ -29,14 +29,27 @@ function wp(action = 'copy', file = 'facebook.php') {
 }
 
 async function signIn(page) {
+  const admin = wp('ensure', 'admin.php');
+  if (admin.error) {
+    throw new Error(admin.error);
+  }
+  await page.context().clearCookies();
   await page.goto('/login/');
   await page.locator('#user_login').fill(ADMIN, { force: true });
   await page.locator('#user_pass').fill(PASSWORD, { force: true });
   await page.getByRole('button', { name: 'Sign in' }).click();
-  await page.waitForURL((url) => {
-    const href = url.toString();
-    return href.includes('confirm_admin_email') || !href.includes('/login');
-  });
+  try {
+    await page.waitForURL((url) => {
+      const href = url.toString();
+      return href.includes('confirm_admin_email') || !href.includes('/login');
+    }, { timeout: 20_000 });
+  } catch (err) {
+    const loginError = page.locator('#login_error');
+    if (await loginError.count()) {
+      throw new Error(await loginError.innerText());
+    }
+    throw err;
+  }
   if (page.url().includes('confirm_admin_email')) {
     await page.getByRole('link', { name: 'Remind me later' }).click();
     await page.waitForURL((url) => !url.toString().includes('/login'));

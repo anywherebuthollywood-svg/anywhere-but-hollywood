@@ -217,7 +217,7 @@ add_filter(
 		if ( $format === '' ) {
 			$format = get_option( 'date_format' );
 		}
-		return date_i18n( $format, $ts );
+		return function_exists( 'wp_date' ) ? wp_date( $format, $ts ) : date_i18n( $format, $ts );
 	},
 	10,
 	3

@@ -448,25 +448,39 @@ if ( $action === 'cleanup' ) {
 	return;
 }
 
-$pass = 'Local-playwright-1';
-$user = abh_test_admin_user();
-if ( ! $user ) {
-	$user_id = wp_insert_user(
-		array(
-			'user_login'   => $login,
-			'user_email'   => $login . '@example.com',
-			'user_pass'    => $pass,
-			'display_name' => 'Play Admin',
-			'nickname'     => 'Play Admin',
-			'role'         => 'administrator',
-		)
-	);
-	if ( is_wp_error( $user_id ) ) {
-		echo "\nABH_JSON:" . wp_json_encode( array( 'error' => $user_id->get_error_message() ) ) . "\n";
-		return;
+function abh_test_ensure_admin_user() {
+	$login = 'abhplayadmin';
+	$pass  = 'Local-playwright-1';
+	$user  = abh_test_admin_user();
+	if ( ! $user ) {
+		$user_id = wp_insert_user(
+			array(
+				'user_login'   => $login,
+				'user_email'   => $login . '@example.com',
+				'user_pass'    => $pass,
+				'display_name' => 'Play Admin',
+				'nickname'     => 'Play Admin',
+				'role'         => 'administrator',
+			)
+		);
+		if ( is_wp_error( $user_id ) ) {
+			$error = $user_id->get_error_message();
+			if ( strpos( $error, 'already exists' ) !== false || strpos( $error, 'exists' ) !== false ) {
+				$user = get_user_by( 'login', $login );
+				if ( $user ) {
+					$user_id = (int) $user->ID;
+				} else {
+					echo "\nABH_JSON:" . wp_json_encode( array( 'error' => $error ) ) . "\n";
+					return;
+				}
+			} else {
+				echo "\nABH_JSON:" . wp_json_encode( array( 'error' => $error ) ) . "\n";
+				return;
+			}
+		}
+	} else {
+		$user_id = (int) $user->ID;
 	}
-} else {
-	$user_id = (int) $user->ID;
 	wp_set_password( $pass, $user_id );
 	wp_update_user(
 		array(
@@ -477,10 +491,11 @@ if ( ! $user ) {
 	);
 	$user_obj = new WP_User( $user_id );
 	$user_obj->set_role( 'administrator' );
+	update_user_meta( $user_id, 'abh_email_verified', '1' );
+	// WP sends administrators through /login?action=confirm_admin_email when this is stale.
+	update_option( 'admin_email_lifespan', time() + ( 10 * YEAR_IN_SECONDS ) );
+
+	echo "\nABH_JSON:" . wp_json_encode( array( 'id' => (int) $user_id ) ) . "\n";
 }
 
-update_user_meta( $user_id, 'abh_email_verified', '1' );
-// WP sends administrators through /login?action=confirm_admin_email when this is stale.
-update_option( 'admin_email_lifespan', time() + ( 10 * YEAR_IN_SECONDS ) );
-
-echo "\nABH_JSON:" . wp_json_encode( array( 'id' => (int) $user_id ) ) . "\n";
+abh_test_ensure_admin_user();

@@ -43,14 +43,24 @@ function abh_test_account_user( $login, $verified ) {
 			)
 		);
 		if ( is_wp_error( $user_id ) ) {
-			return $user_id;
+			$error = $user_id->get_error_message();
+			if ( strpos( $error, 'already exists' ) !== false || strpos( $error, 'exists' ) !== false ) {
+				$user = get_user_by( 'login', $login );
+				if ( $user ) {
+					$user_id = (int) $user->ID;
+				} else {
+					return $user_id;
+				}
+			} else {
+				return $user_id;
+			}
 		}
 	} else {
 		$user_id = (int) $user->ID;
-		wp_set_password( $pass, $user_id );
-		$user_obj = new WP_User( $user_id );
-		$user_obj->set_role( 'subscriber' );
 	}
+	wp_set_password( $pass, $user_id );
+	$user_obj = new WP_User( $user_id );
+	$user_obj->set_role( 'subscriber' );
 	update_user_meta( $user_id, 'abh_email_verified', $verified ? '1' : '0' );
 	return (int) $user_id;
 }

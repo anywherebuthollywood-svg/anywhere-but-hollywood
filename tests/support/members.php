@@ -179,39 +179,31 @@ if ( $action === 'unrated' ) {
 }
 
 if ( $action === 'approve' ) {
+	global $wpdb;
 	$token = (string) getenv( 'ABH_COMMENT_TOKEN' );
 	$ids   = array();
 	if ( $token !== '' ) {
-		$comments = get_comments(
-			array(
-				'search' => $token,
-				'status' => 'all',
-				'number' => 0,
+		$found = $wpdb->get_col(
+			$wpdb->prepare(
+				"SELECT comment_ID FROM {$wpdb->comments} WHERE comment_content LIKE %s",
+				'%' . $wpdb->esc_like( $token ) . '%'
 			)
 		);
-		foreach ( (array) $comments as $comment ) {
-			wp_set_comment_status( $comment->comment_ID, 'approve' );
-			$ids[] = (int) $comment->comment_ID;
+		foreach ( (array) $found as $comment_id ) {
+			wp_set_comment_status( (int) $comment_id, 'approve' );
+			$ids[] = (int) $comment_id;
 		}
 	}
 	echo "\nABH_JSON:" . wp_json_encode( array( 'ids' => $ids ) ) . "\n";
 	return;
 }
 
-$social = (string) get_option( 'abh_social_enabled', '0' );
-update_option( 'abh_social_enabled', '1', true );
-if ( function_exists( 'abh_profile_register_rewrites' ) ) {
-	abh_profile_register_rewrites();
-}
-
-$pass  = 'Local-playwright-1';
-$made  = array();
-$names = array(
-	'abhplay1' => 'Play Member',
-	'abhplay2' => 'Play Other',
-	'abhplay3' => 'Play Third',
-);
-foreach ( $logins as $login ) {
+function abh_test_ensure_member( $login, $pass ) {
+	$names = array(
+		'abhplay1' => 'Play Member',
+		'abhplay2' => 'Play Other',
+		'abhplay3' => 'Play Third',
+	);
 	$email = $login . '@example.com';
 	$user  = get_user_by( 'login', $login );
 	if ( ! $user ) {
@@ -226,23 +218,50 @@ foreach ( $logins as $login ) {
 			)
 		);
 		if ( is_wp_error( $user_id ) ) {
-			echo "\nABH_JSON:" . wp_json_encode( array( 'error' => $user_id->get_error_message() ) ) . "\n";
-			return;
+			$error = $user_id->get_error_message();
+			if ( strpos( $error, 'already exists' ) !== false || strpos( $error, 'exists' ) !== false ) {
+				$user = get_user_by( 'login', $login );
+				if ( $user ) {
+					$user_id = (int) $user->ID;
+				} else {
+					echo "\nABH_JSON:" . wp_json_encode( array( 'error' => $error ) ) . "\n";
+					return null;
+				}
+			} else {
+				echo "\nABH_JSON:" . wp_json_encode( array( 'error' => $error ) ) . "\n";
+				return null;
+			}
 		}
 	} else {
 		$user_id = (int) $user->ID;
-		wp_set_password( $pass, $user_id );
-		wp_update_user(
-			array(
-				'ID'           => $user_id,
-				'display_name' => $names[ $login ],
-				'nickname'     => $names[ $login ],
-			)
-		);
-		$user_obj = new WP_User( $user_id );
-		$user_obj->set_role( 'subscriber' );
 	}
+	wp_set_password( $pass, $user_id );
+	wp_update_user(
+		array(
+			'ID'           => $user_id,
+			'display_name' => $names[ $login ],
+			'nickname'     => $names[ $login ],
+		)
+	);
+	$user_obj = new WP_User( $user_id );
+	$user_obj->set_role( 'subscriber' );
 	update_user_meta( $user_id, 'abh_email_verified', '1' );
+	return (int) $user_id;
+}
+
+$social = (string) get_option( 'abh_social_enabled', '0' );
+update_option( 'abh_social_enabled', '1', true );
+if ( function_exists( 'abh_profile_register_rewrites' ) ) {
+	abh_profile_register_rewrites();
+}
+
+$pass  = 'Local-playwright-1';
+$made  = array();
+foreach ( $logins as $login ) {
+	$user_id = abh_test_ensure_member( $login, $pass );
+	if ( $user_id === null ) {
+		return;
+	}
 	$made[ $login ] = (int) $user_id;
 }
 

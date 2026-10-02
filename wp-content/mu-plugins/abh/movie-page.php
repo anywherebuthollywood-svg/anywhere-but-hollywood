@@ -723,6 +723,44 @@ function abh_movie_credit_row( $label, $value ) {
 }
 }
 
+if ( ! function_exists( 'abh_movie_trailer_embed_markup' ) ) {
+/**
+ * Click-to-load trailer facade. No YouTube request until the visitor presses play.
+ *
+ * @return string
+ */
+function abh_movie_trailer_embed_markup() {
+	$key = abh_movie_cf( "trailer_key" );
+	$url = abh_movie_cf( "trailer_url" );
+	if ( $key === "" || $url === "" ) {
+		return "";
+	}
+	if ( ! function_exists( "wp_http_validate_url" ) || ! wp_http_validate_url( $url ) ) {
+		return "";
+	}
+	// Our own backdrop/poster for the facade so nothing external loads before the click.
+	$thumb = abh_movie_cf( "backdrop_url" );
+	if ( $thumb === "" ) {
+		$thumb = abh_movie_cf( "poster_url" );
+	}
+	if ( $thumb !== "" && function_exists( "abh_public_media_url" ) ) {
+		$thumb = abh_public_media_url( $thumb );
+	}
+	$name  = abh_movie_cf( "trailer_name" );
+	$name  = $name !== "" ? $name : "Official trailer";
+	$aria  = "Play trailer: " . $name;
+	$style = $thumb !== "" ? ' style="background-image:url(' . esc_url( $thumb ) . ')"' : "";
+	$html  = '<div class="movie-trailer" data-trailer="' . esc_attr( $key ) . '">';
+	$html .= '<button type="button" class="movie-trailer-play" aria-label="' . esc_attr( $aria ) . '">';
+	$html .= '<span class="movie-trailer-thumb"' . $style . ' aria-hidden="true"></span>';
+	$html .= '<span class="movie-trailer-badge"><span class="movie-trailer-icon" aria-hidden="true"></span>Trailer</span>';
+	$html .= "</button>";
+	$html .= '<noscript><a class="movie-trailer-link" href="' . esc_url( $url ) . '" target="_blank" rel="noopener noreferrer">Watch the trailer on YouTube</a></noscript>';
+	$html .= "</div>";
+	return $html;
+}
+}
+
 if ( ! function_exists( 'abh_movie_cast_names' ) ) {
 function abh_movie_cast_names( $cast ) {
 	$cast = is_string( $cast ) ? trim( $cast ) : "";
@@ -791,6 +829,7 @@ function abh_movie_page_body() {
 
 	$editorial     = function_exists( "abh_movie_editorial_html" ) ? abh_movie_editorial_html() : "";
 	$fb_images     = function_exists( "abh_movie_fb_images_html" ) ? abh_movie_fb_images_html( 0, 4 ) : "";
+	$trailer       = abh_movie_trailer_embed_markup();
 	$has_editorial = ( $editorial !== "" );
 
 	$fb = "";
@@ -883,12 +922,12 @@ function abh_movie_page_body() {
 	}
 
 	if ( $has_editorial ) {
-		$tmdb = $about;
+		$tmdb = $trailer . $about;
 	} else {
 		if ( $over !== "" ) {
 			$fb .= '<div class="movie-overview"><p>' . esc_html( $over ) . "</p></div>";
 		}
-		$fb  .= $about;
+		$fb  .= $trailer . $about;
 		$tmdb = "";
 	}
 
@@ -1037,6 +1076,15 @@ add_action(
 .movie-page-tmdb .abh-tmdb-credit,.movie-page-fb .abh-tmdb-credit{margin-top:1.1rem;}
 body.single-movie .poster-hero::before,.poster-hero::before{display:none!important}
 body.single-movie .poster-hero img.poster-hero-blur,.poster-hero img.poster-hero-blur{position:absolute!important;inset:0;z-index:0!important;width:100%!important;height:100%!important;max-width:none!important;max-height:none!important;object-fit:cover!important;transform:scale(1.2);filter:blur(28px) brightness(0.55);pointer-events:none;box-shadow:none!important;cursor:default}
+.movie-trailer{position:relative;margin:0 0 1.25rem;aspect-ratio:16/9;background:#0b1620;border-radius:10px;overflow:hidden}
+.movie-trailer-play{position:absolute;inset:0;width:100%;height:100%;margin:0;padding:0;border:0;background:transparent;cursor:pointer;display:block}
+.movie-trailer-thumb{position:absolute;inset:0;background-size:cover;background-position:center;background-repeat:no-repeat;transition:transform .3s ease}
+.movie-trailer-play:hover .movie-trailer-thumb,.movie-trailer-play:focus-visible .movie-trailer-thumb{transform:scale(1.04)}
+.movie-trailer-play::after{content:"";position:absolute;inset:0;background:radial-gradient(circle at center,rgba(0,0,0,.15),rgba(0,0,0,.45))}
+.movie-trailer-badge{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);z-index:1;display:inline-flex;align-items:center;gap:.5rem;padding:.55rem 1rem;background:rgba(11,22,32,.78);color:#fff;font-weight:700;font-size:.95rem;border-radius:999px}
+.movie-trailer-icon{display:inline-block;width:0;height:0;border-style:solid;border-width:7px 0 7px 12px;border-color:transparent transparent transparent #fff}
+.movie-trailer-frame{position:absolute;inset:0;width:100%;height:100%;border:0}
+.movie-trailer .movie-trailer-link{display:inline-block;margin:.5rem}
 ';
 		wp_register_style( 'abh-tmdb-credit', false, array(), '1.0' );
 		wp_enqueue_style( 'abh-tmdb-credit' );
@@ -1054,4 +1102,36 @@ add_action(
 		echo '<div class="abh-tmdb-footer">' . abh_tmdb_attribution_markup( 'block' ) . '</div>';
 	},
 	20
+);
+
+add_action(
+	'wp_footer',
+	function () {
+		if ( ! is_singular( 'movie' ) ) {
+			return;
+		}
+		?>
+<script id="abh-movie-trailer">
+(function(){
+	document.addEventListener('click',function(e){
+		var btn=e.target.closest('.movie-trailer-play');
+		if(!btn){return;}
+		var wrap=btn.closest('.movie-trailer');
+		if(!wrap){return;}
+		var key=wrap.getAttribute('data-trailer');
+		if(!key){return;}
+		var frame=document.createElement('iframe');
+		frame.className='movie-trailer-frame';
+		frame.src='https://www.youtube-nocookie.com/embed/'+encodeURIComponent(key)+'?autoplay=1&rel=0';
+		frame.title='Trailer';
+		frame.setAttribute('allow','accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share');
+		frame.setAttribute('allowfullscreen','');
+		wrap.innerHTML='';
+		wrap.appendChild(frame);
+	});
+})();
+</script>
+		<?php
+	},
+	21
 );

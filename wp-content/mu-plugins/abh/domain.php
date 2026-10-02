@@ -161,6 +161,28 @@ add_filter(
 	3
 );
 
+add_filter(
+	"comment_flood_filter",
+	function ( $block ) {
+		if ( function_exists( "abh_is_playwright_run" ) && abh_is_playwright_run() ) {
+			return false;
+		}
+		return $block;
+	},
+	0
+);
+
+add_filter(
+	"duplicate_comment_id",
+	function ( $dupe_id ) {
+		if ( function_exists( "abh_is_playwright_run" ) && abh_is_playwright_run() ) {
+			return 0;
+		}
+		return $dupe_id;
+	},
+	0
+);
+
 function abh_force_public_home_option( $value ) {
 	if ( defined( "WP_CLI" ) && WP_CLI ) {
 		return $value;

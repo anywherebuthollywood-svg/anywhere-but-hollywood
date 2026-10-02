@@ -111,10 +111,21 @@ async function expectSignedOut(page) {
   await expect(page.locator('.abh-header-account')).toContainText('Sign In');
 }
 
+async function expectNoStaffEditLinks(scope) {
+  await expect(scope.getByRole('link', { name: 'Edit writeup', exact: true })).toHaveCount(0);
+  await expect(scope.getByRole('link', { name: 'Edit Movie', exact: true })).toHaveCount(0);
+  await expect(scope.getByRole('link', { name: 'Edit page', exact: true })).toHaveCount(0);
+  await expect(scope.getByRole('link', { name: 'Edit post', exact: true })).toHaveCount(0);
+}
+
 function contextOptions(testInfo) {
   const use = testInfo.project.use;
   return {
     ignoreHTTPSErrors: true,
+    extraHTTPHeaders: {
+      ...(use.extraHTTPHeaders || {}),
+      'X-ABH-Playwright': '1',
+    },
     viewport: use.viewport,
     userAgent: use.userAgent,
     isMobile: use.isMobile,
@@ -133,5 +144,6 @@ module.exports = {
   signOut,
   expectSignedIn,
   expectSignedOut,
+  expectNoStaffEditLinks,
   contextOptions,
 };

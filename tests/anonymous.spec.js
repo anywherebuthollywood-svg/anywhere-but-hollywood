@@ -1,5 +1,5 @@
 const { test, expect } = require('@playwright/test');
-const { openFirstWriteup, openMyLibrary } = require('./support/nav');
+const { expectNoStaffEditLinks, openFirstWriteup, openMyLibrary } = require('./support/nav');
 const { execFileSync } = require('node:child_process');
 
 function clearContactRateLimit() {
@@ -44,7 +44,7 @@ test.describe('movie writeup', { tag: '@anonymous' }, () => {
   test('shows the film, poster, writeup, and comments', async ({ page }) => {
     await expect(page.locator('h1.movie-page-title')).toBeVisible();
     await expect(page.locator('.movie-year')).toHaveText(/\(\d{4}\)/);
-    await expect(page.locator('.poster-hero img')).toBeVisible();
+    await expect(page.locator('.poster-hero img:not(.poster-hero-blur)')).toBeVisible();
     await expect(page.locator('.movie-editorial, .movie-overview').first()).toBeVisible();
     await expect(page.locator('.abh-comment-login')).toContainText('Sign in to join the discussion');
   });
@@ -196,6 +196,43 @@ test('blog lists posts and one post opens', { tag: '@anonymous' }, async ({ page
   await expect(page.locator('h1.entry-title')).not.toHaveText('Blog');
   const body = await page.locator('#primary .entry-content').innerText();
   expect(body.trim().length).toBeGreaterThan(40);
+});
+
+test.describe('staff edit links stay off guest pages', { tag: '@anonymous' }, () => {
+  test('homepage', async ({ page }) => {
+    await page.goto('/');
+    await expect(page.getByRole('button', { name: 'Admin' })).toHaveCount(0);
+    await expectNoStaffEditLinks(page);
+  });
+
+  test('writeup', async ({ page }) => {
+    await openFirstWriteup(page);
+    await expect(page.getByRole('button', { name: 'Admin' })).toHaveCount(0);
+    await expectNoStaffEditLinks(page);
+  });
+
+  test('about page', async ({ page }) => {
+    await page.goto('/about/');
+    await expect(page.getByRole('heading', { name: 'About', level: 1 })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Admin' })).toHaveCount(0);
+    await expectNoStaffEditLinks(page);
+  });
+
+  test('blog post', async ({ page }) => {
+    await page.goto('/blog/');
+    await page.locator('#primary article.abh-blog-card h2 a').first().click();
+    await expect(page.locator('h1.entry-title')).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Admin' })).toHaveCount(0);
+    await expectNoStaffEditLinks(page);
+  });
+
+  test('category archive', async ({ page }) => {
+    await page.goto('/movies/cult/');
+    await expect(page).toHaveURL(/\/movies\/cult\/?$/);
+    await expect(page).toHaveTitle(/cult/i);
+    await expect(page.getByRole('button', { name: 'Admin' })).toHaveCount(0);
+    await expectNoStaffEditLinks(page);
+  });
 });
 
 test('unknown urls return a not found page', { tag: '@anonymous' }, async ({ page }) => {
