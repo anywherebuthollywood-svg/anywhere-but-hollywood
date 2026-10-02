@@ -1047,3 +1047,18 @@ html[data-abh-theme="dark"] .abh-comment-like.is-liked .abh-comment-like-count {
 html[data-abh-theme="dark"] .entry-content a {
   color: var(--abh-gold) !important;
 }
+
+html[data-abh-theme="dark"] .abh-google-login,
+html[data-abh-theme="dark"] .abh-google-login:hover,
+html[data-abh-theme="dark"] .abh-google-login:focus,
+html[data-abh-theme="dark"] .abh-google-login:visited,
+html[data-abh-theme="dark"] .entry-content a.abh-google-login,
+html[data-abh-theme="dark"] .entry-content a.abh-google-login:hover,
+html[data-abh-theme="dark"] .entry-content a.abh-google-login:focus,
+html[data-abh-theme="dark"] .entry-content a.abh-google-login:visited,
+html[data-abh-theme="dark"] .abh-google-login span,
+html[data-abh-theme="dark"] .entry-content a.abh-google-login span {
+  background: #fff !important;
+  color: #1f1f1f !important;
+  border-color: #747775 !important;
+}

@@ -62,7 +62,7 @@ function abh_google_button( $redirect ) {
 function abh_google_styles() {
 	return '.abh-google-login{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;box-sizing:border-box;margin:0 0 14px;padding:10px 16px;background:#fff;border:1px solid #747775;border-radius:4px;color:#1f1f1f;font-size:16px;font-weight:500;line-height:20px;text-decoration:none}'
 		. '.abh-google-login,.abh-google-login:hover,.abh-google-login:focus,.abh-google-login:visited,.abh-google-login span{color:#1f1f1f!important;text-decoration:none}'
-		. 'html[data-abh-theme="dark"] .abh-google-login,html[data-abh-theme="dark"] .abh-google-login span,html[data-abh-theme="dark"] .abh-google-login:hover,html[data-abh-theme="dark"] .abh-google-login:focus,html[data-abh-theme="dark"] .abh-google-login:visited{background:#fff;color:#1f1f1f!important;border-color:#747775}'
+		. 'html[data-abh-theme="dark"] .abh-google-login,html[data-abh-theme="dark"] .abh-google-login span,html[data-abh-theme="dark"] .abh-google-login:hover,html[data-abh-theme="dark"] .abh-google-login:focus,html[data-abh-theme="dark"] .abh-google-login:visited,html[data-abh-theme="dark"] .entry-content a.abh-google-login,html[data-abh-theme="dark"] .entry-content a.abh-google-login span{background:#fff!important;color:#1f1f1f!important;border-color:#747775}'
 		. '.abh-google-login svg{width:18px;height:18px;flex:0 0 auto}';
 }
 
@@ -72,7 +72,7 @@ add_action(
 		if ( is_admin() ) {
 			return;
 		}
-		wp_register_style( 'abh-google-login', false, array(), '1.1' );
+		wp_register_style( 'abh-google-login', false, array(), '1.2' );
 		wp_enqueue_style( 'abh-google-login' );
 		wp_add_inline_style( 'abh-google-login', abh_google_styles() );
 	}
@@ -81,7 +81,7 @@ add_action(
 add_action(
 	'login_enqueue_scripts',
 	function () {
-		wp_register_style( 'abh-google-login', false, array(), '1.1' );
+		wp_register_style( 'abh-google-login', false, array(), '1.2' );
 		wp_enqueue_style( 'abh-google-login' );
 		wp_add_inline_style( 'abh-google-login', abh_google_styles() . 'body.login .abh-google-login{margin:0}');
 	}
