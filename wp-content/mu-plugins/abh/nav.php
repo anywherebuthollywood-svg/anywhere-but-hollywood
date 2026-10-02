@@ -11,6 +11,16 @@ function abh_nav_library_url() {
 	return $link ? $link : home_url( "/library/" );
 }
 
+function abh_header_shows_library_invite() {
+	if ( is_admin() || is_active_sidebar( "header-promo" ) ) {
+		return false;
+	}
+	if ( function_exists( "abh_is_movie_writeup_listing" ) && abh_is_movie_writeup_listing() ) {
+		return true;
+	}
+	return is_singular( "movie" );
+}
+
 function abh_nav_shots_url() {
 	return admin_url( "edit.php?post_type=movie&abh_list=scheduled" );
 }
@@ -200,21 +210,24 @@ add_filter(
 			}
 			$kept[] = $item;
 		}
-		$lib_top_id = 910006;
-		$library    = abh_nav_library_url();
-		$on_lib     = function_exists( "abh_library_pages" ) && is_page( abh_library_pages() );
-		$lib_top    = abh_nav_make_item(
-			$lib_top_id,
-			"My Library",
-			is_user_logged_in() ? $library : wp_login_url( $library ),
-			0,
-			array( "menu-item", "menu-item-type-custom", "menu-item-object-custom", "menu-item-abh-library-top" )
-		);
-		if ( $on_lib && is_user_logged_in() ) {
-			$lib_top->current   = true;
-			$lib_top->classes[] = "current-menu-item";
+		$hide_lib = function_exists( "abh_header_shows_library_invite" ) && abh_header_shows_library_invite();
+		if ( ! $hide_lib ) {
+			$lib_top_id = 910006;
+			$library    = abh_nav_library_url();
+			$on_lib     = function_exists( "abh_library_pages" ) && is_page( abh_library_pages() );
+			$lib_top    = abh_nav_make_item(
+				$lib_top_id,
+				"My Library",
+				is_user_logged_in() ? $library : wp_login_url( $library ),
+				0,
+				array( "menu-item", "menu-item-type-custom", "menu-item-object-custom", "menu-item-abh-library-top" )
+			);
+			if ( $on_lib && is_user_logged_in() ) {
+				$lib_top->current   = true;
+				$lib_top->classes[] = "current-menu-item";
+			}
+			$kept[] = $lib_top;
 		}
-		$kept[] = $lib_top;
 		if ( function_exists( "abh_user_can_use_wp_admin" ) && abh_user_can_use_wp_admin() ) {
 			$kept[] = abh_nav_make_item(
 				910008,
@@ -271,10 +284,11 @@ add_filter(
 /**
  * Sign In / Sign Out for the top promo bar, not the category menu.
  */
-function abh_render_header_account() {
-	if ( is_page( 'register' ) || is_page( 2112 ) ) {
+function abh_render_header_account( $login_redirect = "" ) {
+	if ( is_page( "register" ) || is_page( 2112 ) ) {
 		return;
 	}
+	$login = $login_redirect !== "" ? wp_login_url( $login_redirect ) : wp_login_url();
 	echo '<div class="abh-header-account">';
 	if ( function_exists( "abh_render_theme_toggle" ) ) {
 		abh_render_theme_toggle();
@@ -296,7 +310,7 @@ function abh_render_header_account() {
 	} elseif ( is_user_logged_in() ) {
 		echo '<a class="abh-header-signin" href="' . esc_url( wp_logout_url( home_url( "/" ) ) ) . '">Sign Out</a>';
 	} else {
-		echo '<a class="abh-header-signin" href="' . esc_url( wp_login_url() ) . '">Sign In</a>';
+		echo '<a class="abh-header-signin" href="' . esc_url( $login ) . '">Sign In</a>';
 	}
 	echo "</div>";
 }
@@ -470,6 +484,7 @@ add_action(
 			array(
 				"url"   => is_user_logged_in() ? $library : wp_login_url( $library ),
 				"label" => "My Library",
+				"hide"  => function_exists( "abh_header_shows_library_invite" ) && abh_header_shows_library_invite(),
 			)
 		);
 		$signout = is_user_logged_in()
@@ -522,6 +537,12 @@ jQuery(function ($) {
         (a.textContent || "").replace(/\s+/g, " ").trim() === "My Library";
       if (isLib) found.push(li);
     });
+    if (window.abhLibraryNav && window.abhLibraryNav.hide) {
+      for (var h = 0; h < found.length; h++) {
+        found[h].parentNode.removeChild(found[h]);
+      }
+      return;
+    }
 
     var href = (window.abhLibraryNav && window.abhLibraryNav.url) || "";
     var label = (window.abhLibraryNav && window.abhLibraryNav.label) || "My Library";

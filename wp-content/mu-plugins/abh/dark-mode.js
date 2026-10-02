@@ -6,14 +6,16 @@
 	}
 
 	function syncButton() {
-		var btn = document.getElementById("abh-theme-toggle");
-		if (!btn) {
+		var buttons = document.querySelectorAll(".abh-theme-toggle");
+		if (!buttons.length) {
 			return;
 		}
 		var dark = isDark();
-		btn.setAttribute("aria-pressed", dark ? "true" : "false");
-		btn.setAttribute("aria-label", dark ? "Switch to light mode" : "Switch to dark mode");
-		btn.title = dark ? "Light mode" : "Dark mode";
+		Array.prototype.forEach.call(buttons, function (btn) {
+			btn.setAttribute("aria-pressed", dark ? "true" : "false");
+			btn.setAttribute("aria-label", dark ? "Switch to light mode" : "Switch to dark mode");
+			btn.title = dark ? "Light mode" : "Dark mode";
+		});
 	}
 
 	function apply(dark) {
@@ -29,7 +31,7 @@
 	}
 
 	document.addEventListener("click", function (e) {
-		var btn = e.target.closest("#abh-theme-toggle");
+		var btn = e.target.closest(".abh-theme-toggle");
 		if (!btn) {
 			return;
 		}

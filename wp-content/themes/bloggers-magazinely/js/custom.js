@@ -33,6 +33,11 @@
             return $a.is('[data-abh-library="1"]') || $.trim($a.text()) === "My Library";
         });
 
+        if (window.abhLibraryNav && window.abhLibraryNav.hide) {
+            $existing.remove();
+            return;
+        }
+
         var href = (window.abhLibraryNav && window.abhLibraryNav.url) || "";
         var label = (window.abhLibraryNav && window.abhLibraryNav.label) || "My Library";
 

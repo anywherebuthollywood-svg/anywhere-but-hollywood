@@ -85,9 +85,10 @@ add_action(
 	function () {
 		$css = '
 .abh-movie-search{position:relative;margin:0;padding:0;width:100%;}
-.abh-movie-search-box{position:relative;display:flex;align-items:center;background:#fff;border:1px solid #c5d0d6;border-radius:999px!important;box-shadow:none;min-height:40px;height:40px;box-sizing:border-box;}
+.abh-movie-search-box{position:relative;display:flex;align-items:center;overflow:hidden;background:#fff;border:1px solid #c5d0d6;border-radius:999px!important;box-shadow:none;min-height:40px;height:40px;box-sizing:border-box;}
 .abh-movie-search-box:focus-within{border-color:#2A4657;box-shadow:0 0 0 3px rgba(42,70,87,.12);}
-.abh-movie-search input[type="search"]{flex:1 1 auto;min-width:0;background:transparent;border:0;border-radius:0;padding:0 88px 0 14px;font-size:14px;line-height:38px;height:38px;width:100%;color:#2A4657;font-weight:500;box-shadow:none;outline:none;margin:0;box-sizing:border-box;}
+.abh-movie-search input[type="search"]{flex:1 1 auto;min-width:0;background:transparent!important;border:0!important;border-radius:0;padding:0 88px 0 14px;font-size:14px;line-height:38px;height:38px;width:100%;color:#2A4657;font-weight:500;box-shadow:none;outline:none;margin:0;box-sizing:border-box;-webkit-appearance:none;appearance:none;}
+.abh-movie-search input[type="search"]::-webkit-search-decoration,.abh-movie-search input[type="search"]::-webkit-search-cancel-button{-webkit-appearance:none;}
 .abh-movie-search input[type="search"]::placeholder{color:#7a8b95;font-weight:500;opacity:1;}
 .abh-movie-search-submit{position:absolute;right:5px;top:50%;transform:translateY(-50%);z-index:4;padding:0 12px!important;font-size:12px!important;line-height:26px!important;height:26px!important;border-radius:999px!important;margin:0!important;border:0!important;background:#2A4657!important;color:#fff!important;font-weight:700!important;cursor:pointer;box-shadow:none!important;}
 .abh-movie-search-submit:hover,.abh-movie-search-submit:focus{background:#1f3442!important;filter:none;outline:none;}
@@ -102,7 +103,7 @@ add_action(
 .abh-movie-search-empty,.abh-movie-search-status{padding:10px 12px;font-size:13px;color:#6b7c86;}
 .abh-movie-search-results .abh-tmdb-credit{border-top:1px solid rgba(0,0,0,.06);padding-top:.5rem;}
 ';
-		wp_register_style( 'abh-movie-search', false, array(), '1.5' );
+		wp_register_style( 'abh-movie-search', false, array(), '1.6' );
 		wp_enqueue_style( 'abh-movie-search' );
 		wp_add_inline_style( 'abh-movie-search', $css );
 	}

@@ -185,23 +185,29 @@ test.describe('member', () => {
     await expect.poll(async () => page.locator('.abh-library-grid img').evaluateAll((imgs) => imgs.map((img) => img.alt))).toEqual([expect.stringContaining(unwatched)]);
 
     await page.goto('/library/');
+    await expect(page.locator('#sort-dropdown option[value="watched-down"]')).toHaveCount(1);
     await page.locator('#sort-dropdown').selectOption('alpha-a-z');
     await expect(page).toHaveURL(/sort=alpha-a-z/);
 
     await page.locator('label.watch-filter-opt', { hasText: 'Unwatched' }).click();
     await expect(page).toHaveURL(/unwatched=1/);
     await expect.poll(async () => page.locator('.abh-library-grid img').evaluateAll((imgs) => imgs.map((img) => img.alt))).toEqual([expect.stringContaining(unwatched)]);
+    await expect(page.locator('#sort-dropdown option[value="watched-down"]')).toHaveCount(0);
 
-    await page.getByRole('radiogroup', { name: 'Watch status' }).getByText('Watched', { exact: true }).click();
+    await page.locator('label.watch-filter-opt', { hasText: 'Watched' }).click();
     await expect(page).toHaveURL(/watched=1/);
+    await expect(page).toHaveURL(/sort=watched-down/);
     await expect.poll(async () => page.locator('.abh-library-grid img').evaluateAll((imgs) => imgs.map((img) => img.alt))).toEqual([expect.stringContaining(watched)]);
+    await expect(page.locator('#sort-dropdown')).toHaveValue('watched-down');
 
-    await page.getByRole('link', { name: 'Log', exact: true }).click();
+    await page.locator('label.watch-filter-opt', { hasText: 'All' }).click();
+    await expect(page).toHaveURL(/sort=watched-down/);
+    await expect(page.locator('#sort-dropdown option[value="watched-down"]')).toHaveCount(1);
+
+    await page.getByRole('link', { name: 'Calendar', exact: true }).click();
     await expect(page).toHaveURL(/view=viewings/);
-    await expect(page.locator('.abh-library-viewings-table')).toContainText(watched);
-    await expect(page.locator('td.abh-viewing-date')).not.toHaveText('—');
-    const watchedRow = page.locator('.abh-library-viewings-table tbody tr', { hasText: watched });
-    await expect(watchedRow.locator('.abh-viewing-rating [role="img"]')).toHaveAttribute('aria-label', 'Not rated');
+    await expect(page.locator('.abh-log-calendar')).toContainText(watched);
+    await expect(page.locator('.abh-log-cal-item', { hasText: watched })).toHaveCount(1);
   });
 
   test('a public profile shows the library, and a private one stays hidden', async ({ browser }, testInfo) => {
@@ -310,6 +316,7 @@ test.describe('member', () => {
     await expect(page.locator('.movie-notes-text')).toHaveText(notes);
     await expect(page.locator('.movie-rating [role="img"]')).toHaveAttribute('aria-label', /Rated 4\.0 out of 5/);
     await expect(page.locator('.journal-viewing-meta')).toContainText('Streaming');
+    await expect(page.locator('a.journal-viewing-date')).toHaveAttribute('href', /view=viewings.*month=/);
 
     await page.getByRole('button', { name: 'Edit Log' }).click();
     await expect(modal).toBeVisible();
@@ -336,11 +343,11 @@ test.describe('member', () => {
 
     await page.goto('/library/');
     await expect(page.locator('.abh-library-grid img')).toHaveCount(1);
-    await page.getByRole('link', { name: 'Log', exact: true }).click();
-    const log = page.locator('.abh-library-viewings-table');
-    await expect(log.locator('td.abh-viewing-format', { hasText: 'Streaming' })).toHaveCount(1);
-    await expect(log.locator('td.abh-viewing-format', { hasText: 'DVD' })).toHaveCount(1);
-    await expect(log.locator('td.abh-viewing-rating [role="img"]').first()).toHaveAttribute('aria-label', /Rated 4\.0 out of 5/);
+    await page.getByRole('link', { name: 'Calendar', exact: true }).click();
+    const log = page.locator('.abh-log-calendar');
+    await expect(log.locator('.abh-log-cal-format', { hasText: 'Streaming' })).toHaveCount(1);
+    await expect(log.locator('.abh-log-cal-format', { hasText: 'DVD' })).toHaveCount(1);
+    await expect(log.locator('.abh-log-cal-rating [role="img"]').first()).toHaveAttribute('aria-label', /Rated 4\.0 out of 5/);
   });
 
   test('three members set the public average', async ({ page, browser }, testInfo) => {
@@ -419,12 +426,12 @@ test.describe('member', () => {
 
     await owner.reload();
     const threads = owner.locator('#comments ol.comment-list > li.comment');
-    const sort = owner.locator('.abh-comment-sort');
-    await sort.getByRole('button', { name: 'Newest' }).click();
+    const sort = owner.locator('#abh-comment-sort-dropdown');
+    await sort.selectOption('newest');
     await expect(threads.first()).toContainText(newer);
-    await sort.getByRole('button', { name: 'Oldest' }).click();
+    await sort.selectOption('oldest');
     await expect(threads.first()).toContainText(older);
-    await sort.getByRole('button', { name: 'Top' }).click();
+    await sort.selectOption('top');
     await expect(threads.first()).toContainText(older);
 
     await ownerContext.close();

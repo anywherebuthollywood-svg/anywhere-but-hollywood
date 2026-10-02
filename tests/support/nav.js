@@ -24,6 +24,35 @@ async function drawerIsOpen(page) {
   return left === '0px';
 }
 
+async function closeDrawer(page) {
+  const drawer = page.locator('#iot-menu-left');
+  if (!(await drawer.count()) || !(await drawerIsOpen(page))) {
+    return;
+  }
+  await page.locator('.iot-menu-left-filter').click({ force: true });
+  await expect(drawer).not.toHaveCSS('left', '0px', { timeout: 4000 });
+}
+
+async function expectLibraryNav(page, visible) {
+  if (mobileNav(page)) {
+    await openDrawer(page);
+    const lib = page.locator('#iot-menu-left a[data-abh-library="1"]');
+    if (visible) {
+      await expect(lib).toBeVisible();
+    } else {
+      await expect(lib).toHaveCount(0);
+    }
+    await closeDrawer(page);
+    return;
+  }
+  const lib = page.locator('#primary-menu a[data-abh-library="1"]');
+  if (visible) {
+    await expect(lib).toBeVisible();
+  } else {
+    await expect(lib).toHaveCount(0);
+  }
+}
+
 async function openDrawer(page) {
   const drawer = page.locator('#iot-menu-left');
   const hamburger = page.locator('.iot-menu-left-open');
@@ -53,6 +82,20 @@ async function openFirstWriteup(page) {
 }
 
 async function openMyLibrary(page) {
+  const invite = page.locator('.header-library-invite');
+  if (await invite.count()) {
+    if (await invite.evaluate((el) => el.classList.contains('is-logged-in'))) {
+      await invite.locator('.header-library-invite-copy').click();
+      return;
+    }
+    const mobileAction = invite.locator('.header-library-invite-action-mobile');
+    if (await mobileAction.isVisible()) {
+      await mobileAction.click();
+      return;
+    }
+    await invite.locator('.abh-header-signin').click();
+    return;
+  }
   if (await mobileNav(page)) {
     await openDrawer(page);
     await page.locator('#iot-menu-left a[data-abh-library="1"]').click();
@@ -153,6 +196,8 @@ module.exports = {
   tap,
   mobileNav,
   openDrawer,
+  closeDrawer,
+  expectLibraryNav,
   openFirstWriteup,
   openMyLibrary,
   openAdminMenu,

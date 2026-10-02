@@ -805,7 +805,7 @@ function abh_movie_page_body() {
 	$runtime = abh_movie_cf( "runtime" );
 	$html    = '<div class="movie-page-layout">';
 	if ( function_exists( "abh_movie_previewing" ) && abh_movie_previewing() ) {
-		$html .= '<p class="abh-writeup-preview" style="margin:0 0 1rem;padding:.65rem .85rem;background:#fcf9e8;border:1px solid #dba617;border-radius:4px;">Preview of the saved writeup. Visitors still see the catalog page.</p>';
+		$html .= '<p class="abh-writeup-preview">Preview of the saved writeup. Visitors still see the catalog page.</p>';
 	}
 	if ( $title !== "" ) {
 		$html .= '<div class="movie-page-heading">';
@@ -1083,6 +1083,7 @@ body.single-movie .poster-hero img.poster-hero-blur,.poster-hero img.poster-hero
 .poster-hero.is-playing img{display:none!important}
 .poster-hero.is-playing .movie-trailer-frame{position:relative;height:100%;width:auto;aspect-ratio:16/9;max-width:100%;border:0}
 .poster-hero.is-playing.is-expanded .movie-trailer-frame{position:absolute;inset:0;width:100%;height:100%}
+.abh-writeup-preview{margin:0 0 1rem;padding:.65rem .85rem;background:#fcf9e8;border:1px solid #dba617;border-radius:4px;color:#2a4657}
 .movie-trailer-expand{position:absolute;right:10px;bottom:10px;z-index:3;margin:0;padding:.35rem .7rem;border:0;border-radius:999px;background:rgba(11,22,32,.82);color:#fff;font:inherit;font-size:.8rem;font-weight:700;cursor:pointer}
 .movie-trailer-expand:hover,.movie-trailer-expand:focus-visible{background:rgba(11,22,32,.95)}
 ';

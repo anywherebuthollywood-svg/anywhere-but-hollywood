@@ -90,7 +90,7 @@ add_action(
 );
 
 function abh_render_theme_toggle() {
-	echo '<button type="button" id="abh-theme-toggle" class="abh-theme-toggle" aria-pressed="true" aria-label="Switch to light mode" title="Light mode">';
+	echo '<button type="button" class="abh-theme-toggle" aria-pressed="true" aria-label="Switch to light mode" title="Light mode">';
 	echo '<span class="abh-theme-toggle-icon abh-theme-toggle-moon" aria-hidden="true">';
 	echo '<svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor"><path d="M21 14.3A8.5 8.5 0 0 1 9.7 3 8.6 8.6 0 1 0 21 14.3z"/></svg>';
 	echo '</span>';

@@ -211,6 +211,24 @@ function abh_library_user_has_ratings( $user_id = 0 ) {
 	return $count > 0;
 }
 
+function abh_library_user_has_watched( $user_id = 0 ) {
+	global $wpdb;
+	$user_id = (int) $user_id;
+	if ( $user_id < 1 ) {
+		$user_id = get_current_user_id();
+	}
+	if ( $user_id < 1 || ! abh_library_table_ready() ) {
+		return false;
+	}
+	$count = (int) $wpdb->get_var(
+		$wpdb->prepare(
+			'SELECT COUNT(*) FROM ' . abh_library_table() . ' WHERE user_id = %d AND watched = 1',
+			$user_id
+		)
+	);
+	return $count > 0;
+}
+
 function abh_library_sanitize_notes( $value ) {
 	$notes = sanitize_textarea_field( is_string( $value ) ? $value : (string) $value );
 	if ( function_exists( 'abh_unwrap_notes' ) ) {
@@ -1050,6 +1068,11 @@ function abh_library_query( $args = array() ) {
 	} elseif ( $sort === 'release-date-down' || $sort === 'release-date-up' ) {
 		$join .= " LEFT JOIN {$wpdb->postmeta} sd ON sd.post_id = l.movie_post_id AND sd.meta_key = 'cf_release_date'";
 		$order = $sort === 'release-date-up' ? 'sd.meta_value ASC' : 'sd.meta_value DESC';
+	} elseif ( $sort === 'watched-down' || $sort === 'watched-up' ) {
+		$undated = "CASE WHEN l.watched = 0 OR l.watched_at IS NULL OR l.watched_at = '' OR l.watched_at = '0000-00-00' THEN 1 ELSE 0 END ASC";
+		$order   = $sort === 'watched-up'
+			? $undated . ', l.watched_at ASC, l.created_at ASC'
+			: $undated . ', l.watched_at DESC, l.created_at DESC';
 	} elseif ( $sort === 'rating-down' || $sort === 'rating-up' ) {
 		$order = $sort === 'rating-up'
 			? 'l.rating ASC, l.created_at DESC'
@@ -1087,6 +1110,7 @@ function abh_library_viewings_query( $args = array() ) {
 			'user_id'    => 0,
 			'q'          => '',
 			'sort'       => 'date-down',
+			'month'      => '',
 			'page'       => 1,
 			'per_page'   => 50,
 			'count_only' => false,
@@ -1115,7 +1139,7 @@ function abh_library_viewings_query( $args = array() ) {
 		);
 	}
 	$args['page']     = max( 1, (int) $args['page'] );
-	$args['per_page'] = max( 1, min( 100, (int) $args['per_page'] ) );
+	$args['per_page'] = max( 1, min( 500, (int) $args['per_page'] ) );
 	$vtable           = abh_library_viewings_table();
 	$ltable           = abh_library_table();
 	// One row per viewing, plus one row for each watched film with no viewing yet.
@@ -1134,6 +1158,13 @@ function abh_library_viewings_query( $args = array() ) {
 		$vals[]  = $like;
 		$vals[]  = $like;
 		$vals[]  = $like;
+	}
+	$month = is_string( $args['month'] ) ? $args['month'] : '';
+	if ( $month !== '' && preg_match( '/^(\d{4})-(\d{2})$/', $month, $mm ) ) {
+		$year    = $mm[1];
+		$where[] = "(v.watched_at LIKE %s OR v.watched_at = %s OR v.id IS NULL OR v.watched_at IS NULL OR v.watched_at = '' OR v.watched_at = '0000-00-00')";
+		$vals[]  = $month . '%';
+		$vals[]  = $year;
 	}
 	$sql_where   = ' WHERE ' . implode( ' AND ', $where );
 	$undated_sql = '(v.watched_at IS NULL OR v.watched_at = \'\' OR v.watched_at = \'0000-00-00\')';
@@ -1202,6 +1233,7 @@ function abh_library_viewings_query( $args = array() ) {
 			'title'          => isset( $display['title'] ) ? (string) $display['title'] : '',
 			'year'           => isset( $display['year'] ) ? (string) $display['year'] : '',
 			'permalink'      => isset( $display['permalink'] ) ? (string) $display['permalink'] : '',
+			'poster'         => isset( $display['poster'] ) ? (string) $display['poster'] : '',
 			'rating'         => isset( $row['rating'] ) ? (int) $row['rating'] : 0,
 			'divider_before' => $divider,
 		);
@@ -1242,6 +1274,57 @@ function abh_library_avg_rating_query( $tmdb_id ) {
 		'avg'   => round( (float) $row['avg_rating'], 1 ),
 		'count' => $count,
 	);
+}
+
+function abh_library_viewings_latest_month( $user_id = 0 ) {
+	global $wpdb;
+	$user_id = (int) $user_id;
+	if ( $user_id < 1 || ! abh_library_table_ready() || ! abh_library_viewings_table_ready() ) {
+		return '';
+	}
+	$date = $wpdb->get_var(
+		$wpdb->prepare(
+			"SELECT v.watched_at FROM " . abh_library_table() . " l INNER JOIN " . abh_library_viewings_table() . " v ON v.library_id = l.id WHERE l.user_id = %d AND l.watched = 1 AND v.watched_at REGEXP '^[0-9]{4}-[0-9]{2}' ORDER BY v.watched_at DESC LIMIT 1",
+			$user_id
+		)
+	);
+	$date = function_exists( 'abh_library_sanitize_watched_at' ) ? abh_library_sanitize_watched_at( $date ) : $date;
+	if ( ! is_string( $date ) || $date === '' ) {
+		return '';
+	}
+	return strlen( $date ) >= 7 ? substr( $date, 0, 7 ) : '';
+}
+
+function abh_library_viewings_year_bounds( $user_id = 0 ) {
+	global $wpdb;
+	$user_id = (int) $user_id;
+	$now     = (int) wp_date( 'Y' );
+	$bounds  = array(
+		'min' => $now,
+		'max' => $now,
+	);
+	if ( $user_id < 1 || ! abh_library_table_ready() || ! abh_library_viewings_table_ready() ) {
+		return $bounds;
+	}
+	$row = $wpdb->get_row(
+		$wpdb->prepare(
+			"SELECT MIN(LEFT(v.watched_at, 4)) AS min_year, MAX(LEFT(v.watched_at, 4)) AS max_year FROM " . abh_library_table() . " l INNER JOIN " . abh_library_viewings_table() . " v ON v.library_id = l.id WHERE l.user_id = %d AND l.watched = 1 AND v.watched_at REGEXP '^[0-9]{4}'",
+			$user_id
+		),
+		ARRAY_A
+	);
+	$min = isset( $row['min_year'] ) ? (int) $row['min_year'] : 0;
+	$max = isset( $row['max_year'] ) ? (int) $row['max_year'] : 0;
+	if ( $min >= 1888 && $min <= $now ) {
+		$bounds['min'] = $min;
+	}
+	if ( $max >= 1888 && $max <= $now ) {
+		$bounds['max'] = max( $max, $now );
+	}
+	if ( $bounds['min'] > $bounds['max'] ) {
+		$bounds['min'] = $bounds['max'];
+	}
+	return $bounds;
 }
 
 function abh_library_frm_meta_map( $item_id, $fields ) {

@@ -434,6 +434,20 @@ html[data-abh-theme="dark"] #abh-library-journal-modal .abh-library-journal > bu
 .abh-library-viewing-add:disabled,.abh-library-viewing-add[aria-disabled="true"]{opacity:.4;cursor:not-allowed;}
 .abh-library-viewing-add::before{content:"+";margin-right:6px;}
 @media (max-width:560px){.abh-library-viewing{grid-template-columns:1fr 28px!important;grid-template-areas:"date-label remove" "date-input date-input" "format-label format-label" "format-input format-input" "note-label note-label" "note-input note-input"!important;}}
+@media (max-width:768px){
+body.single-movie .abh-library-actions{margin:0 0 8px!important;gap:8px;justify-content:flex-start}
+body.single-movie .abh-library-add-wrap,body.single-movie .abh-library-remove-wrap{width:100%;flex-direction:column;gap:8px}
+body.single-movie .abh-library-actions a.frm_submit.button,body.single-movie .abh-library-actions button.frm_submit.button{margin:0!important}
+body.single-movie .abh-justwatch{margin:8px 0 0!important;padding:10px 12px 8px!important}
+body.single-movie .movie-page-tmdb .abh-justwatch{margin:8px 0 0!important;padding:8px 0 0!important}
+body.single-movie .abh-watch-group+.abh-watch-group{margin-top:4px}
+body.single-movie .abh-watch-label,body.single-movie .abh-watch-group h3{margin-top:4px}
+body.single-movie .abh-watch-providers{gap:4px 6px}
+body.single-movie .abh-justwatch-more{margin-top:6px}
+body.single-movie .abh-discs{margin-top:8px;padding-top:8px}
+body.single-movie .abh-discs-title{margin:0 0 6px}
+body.single-movie .movie-page-columns,body.single-movie .movie-page-columns--fb-only,body.single-movie .movie-page-columns--tmdb-only{gap:12px!important}
+}
 </style>
 <div id="abh-remove-confirm" class="abh-confirm" hidden>
   <div class="abh-confirm-card" role="dialog" aria-modal="true" aria-labelledby="abh-remove-title">

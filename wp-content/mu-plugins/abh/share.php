@@ -274,7 +274,7 @@ add_action(
 .abh-movie-share-note{margin:.45rem 0 0;color:#2A4657;font-size:.85rem}
 .abh-movie-share-note[hidden]{display:none!important}
 html[data-abh-theme="dark"] .abh-movie-share-btn{background:#1b2a34;border-color:rgba(244,193,90,.16);color:#eef4f8;box-shadow:none}
-@media (max-width:640px){.movie-page-heading .abh-movie-share{width:100%}.movie-page-heading .abh-movie-share-list{justify-content:flex-start}}
+@media (max-width:768px){.movie-page-heading{flex-direction:column;align-items:stretch;gap:10px}.movie-page-heading .movie-page-title{flex:none;width:100%}.movie-page-heading .abh-movie-share{width:100%;text-align:left;margin:0}.movie-page-heading .abh-movie-share-list{justify-content:flex-start}.abh-movie-share{margin:0 0 .55rem}}
 </style>' . "\n";
 	},
 	40

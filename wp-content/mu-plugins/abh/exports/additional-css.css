@@ -5015,10 +5015,33 @@ body.abh-profile .content-area {
   width: 100%;
 }
 
+.abh-profile-library-bit .abh-profile-public-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45em;
+  margin: 0;
+  line-height: 1.2;
+  font-size: inherit;
+}
+
+.abh-profile-library-bit .abh-profile-public-label input {
+  margin: 0;
+  flex: 0 0 auto;
+}
+
 .abh-profile-view-link {
   color: #2A4657;
   font-weight: 600;
   text-decoration: none;
+}
+
+.abh-profile-library-bit .abh-profile-view-link {
+  display: inline-flex;
+  align-items: center;
+  margin: 0;
+  padding: 0;
+  line-height: 1.2;
+  font-size: inherit;
 }
 
 .abh-profile-view-link:hover {
@@ -5040,7 +5063,16 @@ body.abh-profile .content-area {
 
   header#masthead {
     margin-top: 0 !important;
-    padding: 5px 0 !important;
+    padding: 10px 0 0 !important;
+    overflow: visible;
+  }
+
+  header#masthead .header-wrapper {
+    padding-bottom: 12px !important;
+  }
+
+  #page.site {
+    margin-top: 26px !important;
   }
 
   .top-header-wrapper,
@@ -5080,7 +5112,7 @@ body.abh-profile .content-area {
 
   .custom-logo {
     display: block;
-    max-height: 100px !important;
+    max-height: 72px !important;
     width: auto !important;
     margin: 0 auto;
   }
@@ -5174,8 +5206,14 @@ body.abh-profile .content-area {
   }
 
   .abh-justwatch {
-    padding: 16px 14px 12px;
+    margin-top: 8px;
+    padding: 10px 12px 8px;
     border-radius: 16px;
+  }
+
+  .movie-page-tmdb .abh-justwatch {
+    margin-top: 8px;
+    padding: 8px 0 0;
   }
 
   .abh-disc-list {
@@ -5260,19 +5298,22 @@ body.abh-profile .content-area {
 
   .watch-filter {
     width: auto;
-    flex: 1 1 auto;
+    flex: 0 0 auto;
+    height: 36px;
+    padding: 2px;
   }
 
   .watch-filter-opt {
-    flex: 1 1 0;
-    padding: 0 8px;
+    flex: 0 0 auto;
+    padding: 0 7px;
+    font-size: 0.68rem;
   }
 
   .movie-page-columns,
   .movie-page-columns--fb-only,
   .movie-page-columns--tmdb-only {
     grid-template-columns: 1fr;
-    gap: 24px;
+    gap: 12px;
     max-width: none;
   }
 

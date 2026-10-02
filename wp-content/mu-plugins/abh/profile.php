@@ -267,6 +267,27 @@ add_filter(
 	}
 );
 
+add_action(
+	"wp_enqueue_scripts",
+	function () {
+		if ( ! abh_profile_is_request() || is_404() ) {
+			return;
+		}
+		$css  = "body.abh-profile #secondary,body.abh-profile aside.widget-area{display:none!important}";
+		$css .= "body.abh-profile #primary,body.abh-profile #primary.large-8,body.abh-profile #primary.medium-8,body.abh-profile #primary.content-area{width:100%!important;max-width:100%!important;flex:0 0 100%!important;flex-basis:100%!important;float:none!important}";
+		$css .= ".abh-profile-movies .movie-grid,.abh-profile-grid{display:grid!important;grid-template-columns:repeat(auto-fill,minmax(160px,1fr))!important;gap:22px;width:100%!important;max-width:100%!important;float:none!important;clear:both}";
+		$css .= ".abh-profile-movies .movie-tile,.abh-profile-tile{float:none!important;width:auto!important;max-width:none!important}";
+		$css .= ".abh-profile-form{align-items:stretch;max-width:36rem}";
+		$css .= ".abh-profile-bio-label,.abh-profile-settings textarea{display:block;width:100%!important;max-width:100%;box-sizing:border-box}";
+		$css .= ".abh-profile-settings textarea{min-height:6.5rem}";
+		$css .= ".abh-profile-url code{display:inline-block;padding:.15rem .45rem;border-radius:4px;word-break:break-all}";
+		wp_register_style( "abh-profile", false, array(), "1.2" );
+		wp_enqueue_style( "abh-profile" );
+		wp_add_inline_style( "abh-profile", $css );
+	},
+	40
+);
+
 add_filter(
 	"document_title_parts",
 	function ( $parts ) {

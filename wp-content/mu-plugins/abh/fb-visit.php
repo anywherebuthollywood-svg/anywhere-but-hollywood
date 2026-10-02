@@ -434,10 +434,20 @@ add_action(
 		$css .= '.abh-fbia-banner p{margin:0 0 .45rem}';
 		$css .= '.abh-fbia-banner-actions{display:flex;flex-wrap:wrap;gap:.5rem}';
 		$css .= '.abh-fbia-banner button,.abh-fbia-banner a{appearance:none;margin:0;padding:.35rem .7rem;border:1px solid #e8c27a;border-radius:999px;background:transparent;color:#e8c27a;font:inherit;font-weight:700;text-decoration:none;cursor:pointer}';
-		$css .= '.movie-page-watch{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:20px 28px;margin:0 0 1.4rem;width:100%}';
+		$css .= '.movie-page-watch{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:20px 28px;margin:0 0 1.4rem;width:100%}';
+		$css .= '.movie-page-watch .abh-discs{margin-top:0;padding-top:0;border-top:0}';
 		$css .= 'body.single-movie .movie-page-layout .abh-library-actions{justify-content:flex-start!important;text-align:left!important;margin:2px 0 12px}';
 		$css .= 'body.single-movie .movie-page-layout .movie-page-heading .abh-movie-share{text-align:right}';
 		$css .= 'body.single-movie .movie-page-layout .movie-page-heading .abh-movie-share .abh-movie-share-list{justify-content:flex-end}';
+		$css .= '@media (max-width:768px){';
+		$css .= '.movie-page-watch{grid-template-columns:1fr;gap:16px}';
+		$css .= '.movie-page-watch .abh-discs{margin-top:0;padding-top:16px;border-top:1px solid rgba(0,0,0,.08)}';
+		$css .= 'html[data-abh-theme="dark"] .movie-page-watch .abh-discs{border-top-color:rgba(255,255,255,.12)}';
+		$css .= 'body.single-movie .movie-page-layout .movie-page-heading{flex-direction:column;align-items:stretch;justify-content:flex-start;gap:10px}';
+		$css .= 'body.single-movie .movie-page-layout .movie-page-heading .movie-page-title{flex:none;width:100%}';
+		$css .= 'body.single-movie .movie-page-layout .movie-page-heading .abh-movie-share{width:100%;text-align:left;margin:0}';
+		$css .= 'body.single-movie .movie-page-layout .movie-page-heading .abh-movie-share .abh-movie-share-list{justify-content:flex-start}';
+		$css .= '}';
 		$css .= '.abh-guest-log{display:flex;flex-wrap:wrap;align-items:center;gap:.55rem .9rem;width:100%;margin:0}';
 		$css .= '.abh-guest-watched[aria-pressed="true"]{filter:none!important;box-shadow:inset 0 0 0 2px #2A4657!important}';
 		$css .= '.abh-guest-stars{display:flex;gap:2px}';
@@ -459,7 +469,7 @@ add_action(
 		$css .= '.abh-comment-verify-copy{margin:0 0 .7rem;color:#304657;font-weight:600;font-size:.95rem}';
 		$css .= '.abh-comment-verify-form{margin:0}';
 		$css .= 'body.abh-is-fbia .abh-google-login,body.abh-is-fbia .abh-login-social,body.abh-is-fbia .abh-comment-login-social,body.abh-is-fbia .abh-login-divider{display:none!important}';
-		wp_register_style( 'abh-fb-visit', false, array(), '1.2' );
+		wp_register_style( 'abh-fb-visit', false, array(), '1.3' );
 		wp_enqueue_style( 'abh-fb-visit' );
 		wp_add_inline_style( 'abh-fb-visit', $css );
 	}
