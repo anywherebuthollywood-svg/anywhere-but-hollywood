@@ -6,21 +6,23 @@ if ( ! defined( 'ABSPATH' ) ) {
 /**
  * The disc catalogs Search Physical Media asks, and the order they run in.
  *
- * Which databases run is a setting, not code. Settings → Writeup drafts lists
- * one primary entry and up to two backups; each row holds one provider from this
- * registry plus that provider's credentials, and a backup also carries a switch,
- * so its key can be kept on file without being asked. The saved list is the
- * option abh_physical_catalogs, in search order: the first row is the primary.
+ * Which databases run is a setting, not code. Settings → Writeup drafts shows
+ * one row per provider in this registry: the rows are never added or removed,
+ * they only change places with Move up and Move down, which is how the order of
+ * the list — the priority a search runs them in — is set. The saved list is the
+ * option abh_physical_catalogs, in search order.
  *
- * A row keeps the database it was added for, because a credential belongs to the
- * database that issued it. Changing which database is primary is what Move up
- * and Move down are for: the rows change places, and each one takes its own
- * saved key along with it.
+ * A row keeps the database it was saved for, because a credential belongs to the
+ * database that issued it, and it carries a switch: a database whose box is
+ * cleared keeps its saved key without being asked, and the first row left on
+ * leads the search, so switching a database off hands the lead down rather than
+ * leaving a search with nothing to run.
  *
  * Adding a provider that is not here yet is one entry in
  * abh_physical_catalog_providers(), plus one arm in abh_physical_catalog_leg()
- * when it needs a request shape of its own. The settings page, the search
- * buttons, and the status copy all read this list, so nothing else changes.
+ * when it needs a request shape of its own. Its row, its switch, its fields, the
+ * search buttons, and the status copy all come from this list, so nothing else
+ * changes.
  *
  * @return array Provider slug => spec: label, note, docs, ready, fields.
  */
@@ -179,6 +181,19 @@ function abh_physical_catalog_new_id() {
 }
 
 /**
+ * The form id a database's row carries before anything has been saved for it.
+ *
+ * One per provider, so an unsaved row posts under a name of its own and the
+ * page can be saved without a random id being minted every time it is drawn.
+ *
+ * @param string $provider Provider slug.
+ * @return string
+ */
+function abh_physical_catalog_default_id( $provider ) {
+	return 'db-' . sanitize_key( (string) $provider );
+}
+
+/**
  * Trim one saved row into an entry. Values are read as they were stored; the
  * clean step runs on save, so a saved credential is never wiped by a read.
  *
@@ -242,44 +257,67 @@ function abh_physical_catalog_legacy_entries() {
 }
 
 /**
- * How many rows the list holds: a primary and two backups.
+ * How many rows the list holds: one per database in the registry.
  *
- * One number, read by the page and by save alike, so a stale page or a crafted
- * post cannot grow the list past what the page is willing to render. It is
- * deliberately not filterable: a filter returning zero would leave the site
- * with no primary database to search from.
+ * The registry is the list of databases a search can ask, so this is also the
+ * bound on a save: a crafted post cannot put a row on the page that no provider
+ * stands behind, because the provider is what a row is drawn from.
  *
  * @return int
  */
 function abh_physical_catalog_max_rows() {
-	return 3;
+	return count( abh_physical_catalog_providers() );
 }
 
 /**
- * Saved catalog entries in search order. The first row is the primary.
+ * Saved catalog entries in search order. The first row that is switched on leads.
  *
- * A list saved back when the page allowed more rows reads as its first
- * abh_physical_catalog_max_rows() rows: the rest are never rendered, so the
- * next save would drop them anyway.
+ * Every database in the registry keeps a row, so a provider that was just added
+ * to abh_physical_catalog_providers() arrives on the page by itself, switched on
+ * with blank fields, and the rows still come back in the order they were saved
+ * in. A database whose rows were saved twice, or saved under a provider the
+ * registry no longer knows, is read once and only once: a second row of the same
+ * provider would spend a second request on the same answer.
+ *
+ * Nothing saved yet reads as the four options the settings page wrote before
+ * this list existed, so an upgrade keeps every saved key.
  *
  * @return array
  */
 function abh_physical_catalog_entries() {
-	$max   = abh_physical_catalog_max_rows();
-	$saved = get_option( 'abh_physical_catalogs', null );
-	if ( is_array( $saved ) && $saved ) {
-		$entries = array();
-		foreach ( $saved as $row ) {
-			$entry = abh_physical_catalog_normalize_entry( $row );
-			if ( $entry !== null ) {
-				$entries[] = $entry;
-			}
+	$entries = array();
+	$seen    = array();
+	$saved   = get_option( 'abh_physical_catalogs', null );
+	foreach ( is_array( $saved ) ? $saved : array() as $row ) {
+		$entry = abh_physical_catalog_normalize_entry( $row );
+		if ( $entry === null || isset( $seen[ $entry['provider'] ] ) ) {
+			continue;
 		}
-		if ( $entries ) {
-			return array_slice( $entries, 0, $max );
+		$seen[ $entry['provider'] ] = true;
+		$entries[]                  = $entry;
+	}
+	if ( ! $entries ) {
+		foreach ( abh_physical_catalog_legacy_entries() as $entry ) {
+			if ( isset( $seen[ $entry['provider'] ] ) ) {
+				continue;
+			}
+			$seen[ $entry['provider'] ] = true;
+			$entries[]                  = $entry;
 		}
 	}
-	return array_slice( abh_physical_catalog_legacy_entries(), 0, $max );
+	foreach ( array_keys( abh_physical_catalog_providers() ) as $slug ) {
+		if ( isset( $seen[ $slug ] ) ) {
+			continue;
+		}
+		$seen[ $slug ] = true;
+		$entries[]     = array(
+			'id'       => abh_physical_catalog_default_id( $slug ),
+			'provider' => $slug,
+			'fields'   => array(),
+			'enabled'  => true,
+		);
+	}
+	return $entries;
 }
 
 /**
@@ -352,27 +390,54 @@ function abh_physical_catalog_usable( $entry ) {
 }
 
 /**
- * Whether any catalog can answer right now. Pass true for the primary row only,
- * false for the backups only, or null for the whole list. A switched-off backup
- * does not count as one that can answer.
+ * The row a search starts from: the first one switched on and set up. Every row
+ * behind it is a backup. Null when no row can answer.
+ *
+ * Switching a row off is not the same as removing it, so the lead is found by
+ * walking the list rather than by taking the top row: clearing the top box hands
+ * the lead to the next database that can answer, which is what makes the box
+ * usable for trying one database against another.
+ *
+ * @return int|null
+ */
+function abh_physical_catalog_lead_index() {
+	foreach ( abh_physical_catalog_entries() as $index => $entry ) {
+		if ( abh_physical_catalog_usable( $entry ) ) {
+			return $index;
+		}
+	}
+	return null;
+}
+
+/**
+ * Whether any catalog can answer right now. Pass true for the row that would
+ * lead, false for the backups behind it, or null for the whole list. A
+ * switched-off row does not count as one that can answer.
  *
  * @param bool|null $primary
  * @return bool
  */
 function abh_physical_catalog_any_ready( $primary = null ) {
-	foreach ( abh_physical_catalog_entries() as $index => $entry ) {
-		if ( $primary !== null && ( $index === 0 ) !== (bool) $primary ) {
-			continue;
-		}
+	$usable = 0;
+	foreach ( abh_physical_catalog_entries() as $entry ) {
 		if ( abh_physical_catalog_usable( $entry ) ) {
-			return true;
+			$usable++;
 		}
 	}
-	return false;
+	if ( $primary === null ) {
+		return $usable > 0;
+	}
+	// The leading button runs the first database that can answer, so it has
+	// something to run as soon as one row is on; a backup needs a second.
+	return (bool) $primary ? $usable > 0 : $usable > 1;
 }
 
 /**
  * The label for a row, such as "Primary" or "Backup 2".
+ *
+ * The name follows the place in the list, not the lead: the top row is the
+ * primary slot even while its box is cleared, which is why the copy says so
+ * rather than leaving it out.
  *
  * @param int $index Zero-based row.
  * @return string
@@ -389,16 +454,17 @@ function abh_physical_catalog_slot_label( $index ) {
  */
 function abh_physical_catalog_entry_labels() {
 	$rows = array();
+	$lead = abh_physical_catalog_lead_index();
 	foreach ( abh_physical_catalog_entries() as $index => $entry ) {
 		$rows[] = array(
-			'index'      => $index,
-			'slot'       => abh_physical_catalog_slot_label( $index ),
-			'provider'   => $entry['provider'],
-			'label'      => abh_physical_catalog_entry_name( $entry ),
-			'primary'    => $index === 0,
-			'enabled'    => abh_physical_catalog_enabled( $entry ),
-			'ready'      => abh_physical_catalog_ready( $entry ),
-			'usable'     => abh_physical_catalog_usable( $entry ),
+			'index'    => $index,
+			'slot'     => abh_physical_catalog_slot_label( $index ),
+			'provider' => $entry['provider'],
+			'label'    => abh_physical_catalog_entry_name( $entry ),
+			'lead'     => $index === $lead,
+			'enabled'  => abh_physical_catalog_enabled( $entry ),
+			'ready'    => abh_physical_catalog_ready( $entry ),
+			'usable'   => abh_physical_catalog_usable( $entry ),
 		);
 	}
 	return $rows;
@@ -464,10 +530,14 @@ function abh_physical_catalog_leg( $provider, $editions, $facts, $prompt ) {
 }
 
 /**
- * Run the configured catalogs: the primary first, then each backup in the
- * saved order. A provider that is not set up yet is skipped, not failed, and so
- * is a backup whose switch is off: the switch keeps the key without spending a
- * request on it.
+ * Run the configured catalogs: the row that leads first, then each row behind it
+ * in the saved order. A provider that is not set up yet is skipped, not failed,
+ * and so is a row whose switch is off: the switch keeps the key without spending
+ * a request on it.
+ *
+ * A split search asks the lead alone or the rows behind it alone, and the lead is
+ * the first row that can answer, so clearing the top box moves what 'primary'
+ * means down the list rather than making it ask nothing.
  *
  * An error ends the cascade only while nothing has been found yet, so one dead
  * key no longer hides a catalog behind it.
@@ -481,11 +551,9 @@ function abh_physical_catalog_run( $facts, $prompt, $source = 'all' ) {
 	$editions = array();
 	$blocked  = false;
 	$error    = null;
+	$lead     = abh_physical_catalog_lead_index();
 	foreach ( abh_physical_catalog_entries() as $index => $entry ) {
-		if ( $source === 'primary' && $index !== 0 ) {
-			continue;
-		}
-		if ( $source === 'backup' && $index === 0 ) {
+		if ( ( $source === 'primary' || $source === 'backup' ) && ( $index === $lead ) !== ( $source === 'primary' ) ) {
 			continue;
 		}
 		if ( ! abh_physical_catalog_usable( $entry ) ) {
@@ -515,9 +583,10 @@ function abh_physical_catalog_run( $facts, $prompt, $source = 'all' ) {
 }
 
 /**
- * The configured catalogs, named for a sentence: "Primary: UPCMDB". A backup
- * that is switched off, or that has no key yet, says so, so the line matches
- * what a search will do.
+ * The configured catalogs, named for a sentence: "Primary: UPCMDB". A row that
+ * is switched off, or that has no key yet, says so, so the line matches what a
+ * search will do. The slot is the place in the list; the first row that is
+ * switched on and set up is the one the search starts from.
  *
  * @return array Of strings.
  */
@@ -540,8 +609,9 @@ function abh_physical_catalog_named_list() {
  * what it will ask. The movie editor and Compose both render from this, so the
  * buttons and the copy never drift from the saved databases.
  *
- * A backup whose switch is off is named as switched off rather than set up, so
- * a disabled key never reads as one a search is about to spend.
+ * A row whose switch is off is named as switched off rather than set up, so a
+ * disabled key never reads as one a search is about to spend, and the button that
+ * leads names the row that is actually first in line.
  *
  * @return array source => label, ready, help
  */
@@ -553,9 +623,9 @@ function abh_physical_search_buttons() {
 	$idle_backups  = array();
 	$backup_rows   = 0;
 	foreach ( abh_physical_catalog_entry_labels() as $row ) {
-		if ( $row['primary'] ) {
+		if ( $row['lead'] ) {
 			$primary       = $row['label'];
-			$primary_ready = $row['usable'];
+			$primary_ready = true;
 			continue;
 		}
 		$backup_rows++;
@@ -570,9 +640,9 @@ function abh_physical_search_buttons() {
 	$claude_on = function_exists( 'abh_claude_physical_search_enabled' ) && abh_claude_physical_search_enabled();
 	$primary_help = 'Add a database under Settings → Writeup drafts.';
 	if ( $primary !== '' ) {
-		$primary_help = $primary_ready
-			? 'Asks ' . $primary . '.'
-			: 'Add the ' . $primary . ' key under Settings → Writeup drafts.';
+		$primary_help = 'Asks ' . $primary . '.';
+	} elseif ( $off_backups || $idle_backups ) {
+		$primary_help = 'Every database is switched off. Turn one on under Settings → Writeup drafts.';
 	}
 	$backup_help = '';
 	if ( $ready_backups ) {
@@ -593,7 +663,7 @@ function abh_physical_search_buttons() {
 		'backup'  => array(
 			'label' => $backup_rows === 1 ? 'Search backup database' : 'Search backup databases',
 			'ready' => $ready_backups !== array(),
-			'help'  => $backup_help === '' ? 'Add a backup database under Settings → Writeup drafts.' : $backup_help,
+			'help'  => $backup_help === '' ? 'Turn on another database under Settings → Writeup drafts.' : $backup_help,
 		),
 		'claude'  => array(
 			'label' => 'Search with Claude',
@@ -643,15 +713,19 @@ function abh_physical_catalog_empty_message( $source = 'all' ) {
  *
  * A blank or unusable credential keeps the saved one, which is what lets every
  * password field ship empty with "paste to replace" as its placeholder. Rows
- * arrive keyed by their own id, so removing a row in the browser simply means
- * the id is absent here, and order is the order they were posted in.
+ * arrive keyed by their own id and in the order they were moved into, so the
+ * order of the post is the new priority.
  *
- * Only the first abh_physical_catalog_max_rows() rows of the post are read, so
- * the list cannot grow past a primary and its two backups however it is posted.
+ * The rows are fixed, so the post decides order and values rather than which
+ * databases exist. Every database in the registry keeps a row: one that was not
+ * posted at all — a stale page, or a provider added to the registry since the
+ * last save — comes back holding its saved values. A database posted twice is
+ * read once, first row wins, so a second row of one provider can never be
+ * carried into the option and asked twice.
  *
- * The first row posted is the primary, and the primary has no switch, so its
- * absence from the post is not a request to switch it off: only a backup can
- * come back switched off, and only by leaving its box unchecked.
+ * The switch on a row is the row's own, whatever slot it is in: the top row is
+ * not forced on, because clearing its box is how a database is taken out of a
+ * search without losing its saved key.
  *
  * @param mixed $posted  Raw wp_unslash( $_POST['abh_catalog'] ).
  * @param array $current Entries already saved.
@@ -667,6 +741,7 @@ function abh_physical_catalog_entries_from_post( $posted, $current = null ) {
 		$old[ $entry['id'] ] = $entry;
 	}
 	$entries  = array();
+	$asked    = array();
 	$position = 0;
 	$max      = abh_physical_catalog_max_rows();
 	foreach ( $posted as $id => $row ) {
@@ -681,6 +756,12 @@ function abh_physical_catalog_entries_from_post( $posted, $current = null ) {
 		if ( abh_physical_catalog_provider( $provider ) === null ) {
 			continue;
 		}
+		// One row per database: the first row of a provider wins, so a crafted
+		// post cannot put the same database on the list twice.
+		if ( isset( $asked[ $provider ] ) ) {
+			continue;
+		}
+		$asked[ $provider ] = true;
 		$fields = array();
 		foreach ( abh_physical_catalog_field_specs( $provider ) as $name => $spec ) {
 			$clean = abh_physical_catalog_clean_field( $provider, $name, isset( $row[ $name ] ) ? $row[ $name ] : '' );
@@ -696,14 +777,40 @@ function abh_physical_catalog_entries_from_post( $posted, $current = null ) {
 			'id'       => $id,
 			'provider' => $provider,
 			'fields'   => $fields,
-			'enabled'  => $position === 0 ? true : ! empty( $row['enabled'] ),
+			'enabled'  => ! empty( $row['enabled'] ),
 		);
 		$position++;
 	}
+	foreach ( array_keys( abh_physical_catalog_providers() ) as $slug ) {
+		if ( isset( $asked[ $slug ] ) ) {
+			continue;
+		}
+		$carried = null;
+		foreach ( $current as $entry ) {
+			if ( $entry['provider'] === $slug ) {
+				$carried = $entry;
+				break;
+			}
+		}
+		// A carried row keeps the id it was saved under, unless the post reused
+		// that id for another database: two rows sharing an id would post as one
+		// field set on the page, so the database gets its own id back.
+		$id = $carried !== null ? $carried['id'] : abh_physical_catalog_default_id( $slug );
+		foreach ( $entries as $entry ) {
+			if ( $entry['id'] === $id ) {
+				$id = abh_physical_catalog_default_id( $slug );
+				break;
+			}
+		}
+		$entries[] = array(
+			'id'       => $id,
+			'provider' => $slug,
+			'fields'   => $carried !== null ? $carried['fields'] : array(),
+			'enabled'  => $carried !== null ? abh_physical_catalog_enabled( $carried ) : true,
+		);
+	}
 	return $entries;
 }
-
-
 
 /**
  * One row's credential inputs.
@@ -712,9 +819,9 @@ function abh_physical_catalog_entries_from_post( $posted, $current = null ) {
  * the page source; the placeholder carries the saved state instead. An App ID
  * is not secret and shows its value, the same as it always has.
  *
- * @param string $id       Row id, or the __ID__ sentinel in a template.
+ * @param string $id       Row id.
  * @param string $provider Provider slug.
- * @param array  $fields   Saved values, empty in a template.
+ * @param array  $fields   Saved values.
  * @return string
  */
 function abh_physical_catalog_fields_html( $id, $provider, $fields ) {
@@ -760,38 +867,38 @@ function abh_physical_catalog_note_html( $provider ) {
 
 /**
  * One settings row: its slot, the database it holds, the switch that says
- * whether a backup is asked, that database's credentials, and its note.
+ * whether a search asks it, that database's credentials, and its note.
  *
- * The database is not a choice on the row: every row carries one provider, and
- * a provider is offered once across the list, so a row keeps the database it was
- * added for and the key on file stays with it. Which database is primary is the
- * order of the rows instead — Move up and Move down change places, and each row
- * takes its own saved fields with it.
+ * The database is not a choice on the row: every row holds one provider from the
+ * registry, each provider holds one row, so a key on file always stays with the
+ * database that issued it. Which database a search starts from is the order of
+ * the rows — Move up and Move down change places, and each row takes its own
+ * saved fields with it.
  *
- * The row always carries the switch, so reordering never leaves a row without
- * one. On the primary it is hidden and forced on: the primary is the database
- * every search starts from, and turning that off is what reordering is for.
+ * Every row carries the same switch, the top row included: clearing it keeps the
+ * saved key and stops that database being asked, and a search then starts from
+ * the next row left switched on. A stopped row is drawn dimmed from the first
+ * paint, so the page reads without the script having run.
  *
- * @param string $id    Row id, or the __ID__ sentinel in a template.
- * @param array  $entry Entry, or a bare provider/fields pair in a template.
- * @param int    $index Row position, or -1 in a template.
+ * @param string $id    Row id.
+ * @param array  $entry Entry.
+ * @param int    $index Row position.
  * @return string
  */
 function abh_physical_catalog_row_html( $id, $entry, $index ) {
 	$provider = isset( $entry['provider'] ) ? (string) $entry['provider'] : '';
 	$fields   = isset( $entry['fields'] ) && is_array( $entry['fields'] ) ? $entry['fields'] : array();
-	$slot     = (int) $index < 0 ? 'Backup' : abh_physical_catalog_slot_label( $index );
-	$primary  = (int) $index === 0;
+	$slot     = abh_physical_catalog_slot_label( $index );
 	$enabled  = abh_physical_catalog_enabled( $entry );
-	$html     = '<div class="abh-catalog-row" data-id="' . esc_attr( $id ) . '" data-provider="' . esc_attr( $provider ) . '" data-index="' . ( (int) $index < 0 ? '' : (int) $index ) . '">';
+	$html     = '<div class="abh-catalog-row' . ( $enabled ? '' : ' is-off' ) . '" data-id="' . esc_attr( $id ) . '" data-provider="' . esc_attr( $provider ) . '" data-index="' . (int) $index . '">';
 	$html    .= '<p class="abh-catalog-head"><strong class="abh-catalog-slot">' . esc_html( $slot ) . '</strong>';
 	$html    .= '<span class="abh-catalog-name">' . esc_html( abh_physical_catalog_entry_name( $entry ) ) . '</span>';
-	$html    .= '<span class="abh-catalog-run"' . ( $primary ? ' style="display:none"' : '' ) . '><label title="Uncheck to keep the saved key but stop asking this database when you run a manual search."><input type="checkbox" class="abh-catalog-check" name="abh_catalog[' . esc_attr( $id ) . '][enabled]" value="1"' . checked( $enabled, true, false ) . ( $primary ? ' disabled="disabled"' : '' ) . ' /> Run on Manual Search</label></span>';
+	$html    .= '<span class="abh-catalog-run"><label title="Uncheck to keep the saved key but stop asking this database on a manual search or in a writeup draft."><input type="checkbox" class="abh-catalog-check" name="abh_catalog[' . esc_attr( $id ) . '][enabled]" value="1"' . checked( $enabled, true, false ) . ' /> Available for manual search and writeup drafts</label></span>';
 	$html    .= '<span class="abh-catalog-actions">';
-	$html    .= '<button type="button" class="button-link abh-catalog-up">Move up</button> <button type="button" class="button-link abh-catalog-down">Move down</button> <button type="button" class="button-link abh-catalog-remove">Remove</button>';
+	$html    .= '<button type="button" class="button-link abh-catalog-up">Move up</button> <button type="button" class="button-link abh-catalog-down">Move down</button>';
 	$html    .= '</span></p>';
 	// The provider travels as a hidden value rather than as a picker: the row
-	// holds the database it was added for, so the saved key cannot be read
+	// holds the database it was saved for, so the saved key cannot be read
 	// against a database that did not issue it.
 	$html .= '<input type="hidden" name="abh_catalog[' . esc_attr( $id ) . '][provider]" value="' . esc_attr( $provider ) . '" />';
 	$html .= '<div class="abh-catalog-fields">' . abh_physical_catalog_fields_html( $id, $provider, $fields ) . '</div>';
@@ -801,88 +908,24 @@ function abh_physical_catalog_row_html( $id, $entry, $index ) {
 }
 
 /**
- * Style and script for the database rows: add, remove, and reorder.
+ * Style and script for the database rows: the switch and the reorder.
+ *
+ * The rows exist in the page already — one per database in the registry — so the
+ * script only keeps their names and their moves in step with the order they are
+ * in. It is a nicety, not the mechanism: the page posts every row whatever the
+ * script does, and a save reads the rows in the order they were posted in.
  *
  * @return string
  */
 function abh_physical_catalog_settings_assets() {
-	$html  = '<style>.abh-catalogs{margin:0 0 1rem}.abh-catalog-row{margin:0 0 .6rem;padding:.7rem .85rem;background:#f6f7f7;border:1px solid #dcdcde;border-radius:6px}.abh-catalog-row.is-off{background:#fbfbfc;border-style:dashed}.abh-catalog-head{display:flex;align-items:baseline;gap:.5rem;flex-wrap:wrap;margin:0 0 .4rem}.abh-catalog-slot{min-width:4.5rem}.abh-catalog-name{color:#2271b1;font-weight:600}.abh-catalog-run{font-weight:400;color:#50575e}.abh-catalog-run input{margin:0 0 0 .15rem}.abh-catalog-row.is-off .abh-catalog-name{color:#646970;font-weight:400}.abh-catalog-actions{margin-left:auto;font-size:12px}.abh-catalog-field{margin:.35rem 0}.abh-catalog-field label{font-weight:600}.abh-catalog-note{margin:.45rem 0 0}.abh-catalog-add{margin:.25rem 0 0}</style>';
+	$html  = '<style>.abh-catalogs{margin:0 0 1rem}.abh-catalog-row{margin:0 0 .6rem;padding:.7rem .85rem;background:#f6f7f7;border:1px solid #dcdcde;border-radius:6px}.abh-catalog-row.is-off{background:#fbfbfc;border-style:dashed}.abh-catalog-head{display:flex;align-items:baseline;gap:.5rem;flex-wrap:wrap;margin:0 0 .4rem}.abh-catalog-slot{min-width:4.5rem}.abh-catalog-name{color:#2271b1;font-weight:600}.abh-catalog-run{font-weight:400;color:#50575e}.abh-catalog-run input{margin:0 0 0 .15rem}.abh-catalog-row.is-off .abh-catalog-name{color:#646970;font-weight:400}.abh-catalog-actions{margin-left:auto;font-size:12px}.abh-catalog-field{margin:.35rem 0}.abh-catalog-field label{font-weight:600}.abh-catalog-note{margin:.45rem 0 0}</style>';
 	$html .= '<script>
 (function(){
   var rows = document.getElementById("abh_catalog_rows");
-  var addBtn = document.getElementById("abh_catalog_add");
-  var picker = document.getElementById("abh_catalog_new");
-  var addLine = document.querySelector(".abh-catalog-add");
-  var limit = document.querySelector(".abh-catalog-limit");
-  if (!rows || !addBtn || !picker) { return; }
-  // The list holds a fixed number of rows. The number is rendered by the page,
-  // so the two cannot disagree about how many that is.
-  var max = parseInt(rows.getAttribute("data-max") || "", 10);
-  if (!(max > 0)) { max = 0; }
-  var seq = 0;
-
-  function templates(){
-    return Array.prototype.slice.call(document.querySelectorAll("template.abh-catalog-template"));
-  }
-
-  function templateFor(provider){
-    var found = null;
-    templates().forEach(function(tpl){
-      if (tpl.getAttribute("data-provider") === provider) { found = tpl; }
-    });
-    return found;
-  }
+  if (!rows) { return; }
 
   function rowList(){
     return Array.prototype.slice.call(rows.querySelectorAll(".abh-catalog-row"));
-  }
-
-  function registry(){
-    return templates().map(function(tpl){
-      return { slug: tpl.getAttribute("data-provider") || "", label: tpl.getAttribute("data-label") || "" };
-    });
-  }
-
-  function usedProviders(){
-    var used = {};
-    rowList().forEach(function(row){
-      var slug = row.getAttribute("data-provider") || "";
-      if (slug) { used[slug] = true; }
-    });
-    return used;
-  }
-
-  // A database already on a row is never offered again: a second row of the same
-  // provider would read the first row\'s key and spend a second request on the
-  // same answer. Every provider is offered once, so the list is a set of
-  // databases in an order.
-  function fillPicker(){
-    var used = usedProviders();
-    var was = picker.value;
-    picker.innerHTML = "";
-    registry().forEach(function(spec){
-      if (used[spec.slug]) { return; }
-      var option = document.createElement("option");
-      option.value = spec.slug;
-      option.textContent = spec.label;
-      picker.appendChild(option);
-    });
-    if (was && !used[was]) { picker.value = was; }
-    if (!picker.value && picker.options.length) { picker.selectedIndex = 0; }
-  }
-
-  function rename(root, id){
-    Array.prototype.slice.call(root.querySelectorAll("[name]")).forEach(function(el){
-      var name = el.getAttribute("name") || "";
-      if (name.indexOf("__ID__") !== -1) { el.setAttribute("name", name.replace(/__ID__/g, id)); }
-    });
-    var row = root.classList && root.classList.contains("abh-catalog-row") ? root : root.querySelector(".abh-catalog-row");
-    if (row) { row.setAttribute("data-id", id); }
-  }
-
-  function newId(){
-    seq += 1;
-    return "c" + Date.now().toString(36) + seq;
   }
 
   function refresh(){
@@ -892,60 +935,29 @@ function abh_physical_catalog_settings_assets() {
       var slot = row.querySelector(".abh-catalog-slot");
       var up = row.querySelector(".abh-catalog-up");
       var down = row.querySelector(".abh-catalog-down");
-      var remove = row.querySelector(".abh-catalog-remove");
-      var run = row.querySelector(".abh-catalog-run");
       var box = row.querySelector(".abh-catalog-check");
       if (slot) { slot.textContent = i === 0 ? "Primary" : "Backup " + i; }
       // The order of the rows is the priority, so the two moves say what they do
       // to it rather than only where the row goes.
       if (up) {
         up.style.display = i === 0 ? "none" : "";
-        up.title = i === 1 ? "Move up to make this the primary database." : "Move this database up one slot.";
+        up.title = i === 1 ? "Move up to make this the database a search starts from." : "Move this database up one slot.";
       }
       if (down) {
         down.style.display = i === list.length - 1 ? "none" : "";
-        down.title = i === 0 ? "Move down so this database stops being the primary." : "Move this database down one slot.";
+        down.title = i === 0 ? "Move down so this database stops being the one a search starts from." : "Move this database down one slot.";
       }
-      if (remove) { remove.style.display = i === 0 ? "none" : ""; }
-      // The primary is always asked, so its switch follows the top slot: hidden
-      // and ticked there, and left to the admin everywhere below it.
-      if (run) { run.style.display = i === 0 ? "none" : ""; }
-      if (box) {
-        if (i === 0) { box.checked = true; }
-        box.disabled = i === 0;
-      }
-      row.classList.toggle("is-off", i > 0 && !!box && !box.checked);
+      // Every row is asked on the switch it carries, the top row included, so
+      // the box being cleared is what dims a row -- never its place in the list.
+      row.classList.toggle("is-off", !!box && !box.checked);
     });
-    // With every slot taken there is nothing left to add, so the picker and the
-    // button go and a line takes their place saying what frees a slot.
-    var full = max > 0 && list.length >= max;
-    if (addLine) { addLine.style.display = full ? "none" : ""; }
-    if (limit) { limit.style.display = full ? "" : "none"; }
-    fillPicker();
   }
-
-  addBtn.addEventListener("click", function(){
-    // The button is hidden at the cap, but a keyboard or a stray script could
-    // still reach it.
-    if (max > 0 && rowList().length >= max) { return; }
-    var tpl = templateFor(picker.value);
-    if (!tpl) { return; }
-    var frag = tpl.content.cloneNode(true);
-    rename(frag, newId());
-    rows.appendChild(frag);
-    refresh();
-    var added = rowList().pop();
-    var input = added ? added.querySelector(".abh-catalog-fields input") : null;
-    if (input) { input.focus(); }
-  });
 
   rows.addEventListener("change", function(e){
     // Ticking the switch only repaints the row it sits on.
     if (e.target && e.target.classList && e.target.classList.contains("abh-catalog-check")) {
       var row = e.target.closest(".abh-catalog-row");
-      if (row && row.getAttribute("data-index") !== "0") {
-        row.classList.toggle("is-off", !e.target.checked);
-      }
+      if (row) { row.classList.toggle("is-off", !e.target.checked); }
     }
   });
 
@@ -954,11 +966,6 @@ function abh_physical_catalog_settings_assets() {
     if (!btn) { return; }
     var row = btn.closest(".abh-catalog-row");
     if (!row) { return; }
-    if (btn.classList.contains("abh-catalog-remove")) {
-      rows.removeChild(row);
-      refresh();
-      return;
-    }
     var list = rowList();
     var at = list.indexOf(row);
     if (btn.classList.contains("abh-catalog-up") && at > 0) {
@@ -978,45 +985,30 @@ function abh_physical_catalog_settings_assets() {
 }
 
 /**
- * The settings fieldset for the databases: the saved rows, the picker, and one
- * hidden template per provider for the add button.
+ * The settings fieldset for the databases: one row per database in the registry.
  *
- * The picker offers the databases that are not on a row yet, and it and the
- * button are hidden once the list is full, with a line in their place saying
- * what frees a slot. The rows come from abh_physical_catalog_entries(), so the
- * page can only ever show as many rows as abh_physical_catalog_max_rows()
- * allows.
+ * The rows are the registry, so there is no picker, no add, and no remove: a row
+ * exists for every database a search can ask, and the only thing the page lets
+ * an admin change is the order, the switch, and the keys. The rows come from
+ * abh_physical_catalog_entries(), so a database that was just added to
+ * abh_physical_catalog_providers() is on the page with a row of its own.
  *
  * @return string
  */
 function abh_physical_catalog_settings_html() {
-	$listed  = abh_physical_catalog_entries();
-	$max     = abh_physical_catalog_max_rows();
-	$full    = count( $listed ) >= $max;
-	$named   = abh_physical_catalog_named_list();
-	$html    = '<div class="abh-catalogs" id="abh_catalogs">';
-	$html   .= '<p class="description">Search Physical Media asks the primary database first, then each backup in the order listed. The list holds a primary and up to ' . (int) ( $max - 1 ) . ' backups. Move up and Move down change which database is primary: a row takes its own saved key with it. Uncheck Run on Manual Search on a backup to keep its key and stop asking it. Only a manual search asks these databases. The site\'s own search never does. Leave a key blank to keep the one already saved; paste to replace it.</p>';
-	$html   .= '<p class="description abh-catalog-summary"><strong>Saved databases:</strong> ' . esc_html( $named ? implode( '. ', $named ) . '.' : 'none yet.' ) . '</p>';
-	$html   .= '<div class="abh-catalog-rows" id="abh_catalog_rows" data-max="' . (int) $max . '">';
+	$listed = abh_physical_catalog_entries();
+	$named  = abh_physical_catalog_named_list();
+	$count  = count( $listed );
+	$html   = '<div class="abh-catalogs" id="abh_catalogs">';
+	$html  .= '<p class="description">Search Physical Media asks these databases in the order they are listed. The first row that is switched on and set up is the one a search starts from, and the rows under it are its backups. Move up and Move down change that order: a row takes its own saved key with it. Every row keeps a box, the top row included, so unchecking one stops that database being asked on a manual search or in a writeup draft while its key stays on file. Only a manual search and a writeup draft ask these databases; the site\'s own search never does. Leave a key blank to keep the one already saved; paste to replace it.</p>';
+	$html  .= '<p class="description abh-catalog-summary"><strong>Saved databases:</strong> ' . esc_html( $named ? implode( '. ', $named ) . '.' : 'none yet.' ) . '</p>';
+	$html  .= '<div class="abh-catalog-rows" id="abh_catalog_rows" data-count="' . (int) $count . '">';
 	foreach ( $listed as $index => $entry ) {
 		$html .= abh_physical_catalog_row_html( $entry['id'], $entry, $index );
 	}
-	$html .= '</div>';
-	$html .= '<p class="abh-catalog-add"' . ( $full ? ' style="display:none"' : '' ) . '><select id="abh_catalog_new" autocomplete="off">';
-	foreach ( abh_physical_catalog_providers() as $slug => $spec ) {
-		$label = isset( $spec['label'] ) ? (string) $spec['label'] : $slug;
-		$html .= '<option value="' . esc_attr( $slug ) . '">' . esc_html( $label ) . '</option>';
-	}
-	$html .= '</select> <button type="button" class="button" id="abh_catalog_add">Add backup database</button></p>';
-	$html .= '<p class="description abh-catalog-limit"' . ( $full ? '' : ' style="display:none"' ) . '>A primary and ' . (int) ( $max - 1 ) . ' backups is the whole list. Remove a backup to add another.</p>';
-	$html .= '</div>';
-	foreach ( abh_physical_catalog_providers() as $slug => $spec ) {
-		$label = isset( $spec['label'] ) ? (string) $spec['label'] : $slug;
-		$html .= '<template class="abh-catalog-template" data-provider="' . esc_attr( $slug ) . '" data-label="' . esc_attr( $label ) . '">';
-		$html .= abh_physical_catalog_row_html( '__ID__', array( 'provider' => $slug, 'fields' => array() ), -1 );
-		$html .= '</template>';
-	}
-	$html .= abh_physical_catalog_settings_assets();
+	$html  .= '</div>';
+	$html  .= abh_physical_catalog_settings_assets();
+	$html  .= '</div>';
 	return $html;
 }
 

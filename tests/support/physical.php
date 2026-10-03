@@ -57,6 +57,20 @@ function abh_test_physical_restore_queue() {
 	abh_physical_empty_queue_save( is_array( $snap ) ? $snap : array() );
 }
 
+function abh_test_physical_restore_thin() {
+	$snap = get_option( 'abh_playwright_physical_thin', null );
+	delete_option( 'abh_playwright_physical_thin' );
+	if ( $snap === null ) {
+		return;
+	}
+	$snap = is_array( $snap ) ? $snap : array();
+	if ( ! $snap ) {
+		delete_option( 'abh_physical_thin_queue' );
+		return;
+	}
+	abh_physical_thin_queue_save( $snap );
+}
+
 function abh_test_physical_restore_quota() {
 	$snap = get_option( 'abh_playwright_physical_quota', null );
 	delete_option( 'abh_playwright_physical_quota' );
@@ -100,6 +114,11 @@ function abh_test_physical_delete_play_discs() {
 
 if ( $action === 'snapshot' ) {
 	update_option( 'abh_playwright_physical_queue', abh_physical_empty_queue_get(), false );
+	// The thin-catalog notice borrows a published film, so a stale entry from an
+	// earlier aborted run would name the same film the empty-listing notice does.
+	// Snapshot it like the other queues and start the run with a clean one.
+	update_option( 'abh_playwright_physical_thin', abh_physical_thin_queue_get(), false );
+	abh_physical_thin_queue_save( array() );
 	$quota = abh_physical_quota_alert_get();
 	update_option( 'abh_playwright_physical_quota', $quota ? $quota : array(), false );
 	$last = get_option( 'abh_physical_refresh_last', array() );
@@ -110,6 +129,7 @@ if ( $action === 'snapshot' ) {
 
 if ( $action === 'cleanup' ) {
 	abh_test_physical_restore_queue();
+	abh_test_physical_restore_thin();
 	abh_test_physical_restore_quota();
 	abh_test_physical_restore_last();
 	abh_test_physical_delete_play_discs();
@@ -503,10 +523,11 @@ if ( $action === 'upcitemdb-state' ) {
 }
 
 /**
- * The switch on a backup row: a backup that is switched off keeps its saved key
- * and is never asked, a backup that is left on is asked as before, and when
- * every backup is off the backup button goes dead rather than promising a
- * search it cannot run.
+ * The switch on a row: a row that is switched off keeps its saved key and is
+ * never asked, a row that is left on is asked as before, and when every row is
+ * off the backup button goes dead rather than promising a search it cannot run.
+ * Switching the top row off is not a way to empty the list: the lead passes to
+ * the first row left on, so 'primary' still has a database to ask.
  *
  * Each provider appears once and is counted by host, so "not asked" is proved
  * by the host that never appeared in a request rather than by a count. The
@@ -568,11 +589,16 @@ if ( $action === 'catalog-toggle' ) {
 		return $out;
 	};
 
-	// Rows as the settings page posts them: the primary carries no switch of its
-	// own, the middle backup is unchecked, and the eBay backup is ticked.
+	// Rows as the settings page posts them: every row carries its own switch, the
+	// top row included, so the middle row here is the only one unchecked and the
+	// eBay row is ticked.
 	$one_off = abh_physical_catalog_entries_from_post(
 		array(
-			'p1' => array( 'provider' => 'upcmdb', 'key' => 'PWUPCMDBKEY0000000000000000000001' ),
+			'p1' => array(
+				'provider' => 'upcmdb',
+				'key'      => 'PWUPCMDBKEY0000000000000000000001',
+				'enabled'  => '1',
+			),
 			'b1' => array( 'provider' => 'upcitemdb', 'key' => $upc_key ),
 			'b2' => array(
 				'provider' => 'ebay',
@@ -594,7 +620,19 @@ if ( $action === 'catalog-toggle' ) {
 	$buttons    = abh_physical_search_buttons();
 	$any_backup = abh_physical_catalog_any_ready( false );
 	$ready_off  = isset( $listed[1] ) && abh_physical_catalog_ready( $listed[1] );
-	$kept_key   = abh_physical_catalog_field( 'upcitemdb', 'key', 0 );
+	$kept_key    = abh_physical_catalog_field( 'upcitemdb', 'key', 0 );
+	$primary_key = abh_physical_catalog_field( 'upcmdb', 'key', 0 );
+
+	// UPCitemdb caches an answer for an hour, and the stubs answer this title
+	// with nothing, so a cached run would read as "never asked" even though the
+	// row was asked. Clearing the cache makes the hosts counted below the
+	// requests this action really made, which is what the assertions read.
+	global $wpdb;
+	$wpdb->query(
+		"DELETE FROM {$wpdb->options}
+		 WHERE option_name LIKE '\\_transient\\_abh\\_upcitemdb\\_%'
+		    OR option_name LIKE '\\_transient\\_timeout\\_abh\\_upcitemdb\\_%'"
+	);
 
 	delete_transient( 'abh_ebay_oauth_token' );
 	add_filter( 'pre_http_request', $stub, 10, 3 );
@@ -607,7 +645,11 @@ if ( $action === 'catalog-toggle' ) {
 	// backup button stops offering a search it cannot run.
 	$both_off = abh_physical_catalog_entries_from_post(
 		array(
-			'p1' => array( 'provider' => 'upcmdb', 'key' => 'PWUPCMDBKEY0000000000000000000001' ),
+			'p1' => array(
+				'provider' => 'upcmdb',
+				'key'      => 'PWUPCMDBKEY0000000000000000000001',
+				'enabled'  => '1',
+			),
 			'b1' => array( 'provider' => 'upcitemdb', 'key' => $upc_key ),
 			'b2' => array(
 				'provider' => 'ebay',
@@ -630,6 +672,45 @@ if ( $action === 'catalog-toggle' ) {
 	delete_transient( 'abh_ebay_oauth_token' );
 	$off_hits = $hosts( $asked );
 
+	// The top row switched off. The switch is not a delete, so the primary button
+	// is not dead: the lead is the first row left on, which makes UPCitemdb the
+	// database a search starts from and eBay the one behind it. 'primary' asks
+	// UPCitemdb alone and 'backup' asks eBay alone, so switching a row off hands
+	// the lead down the list rather than emptying it.
+	$lead_off = abh_physical_catalog_entries_from_post(
+		array(
+			'p1' => array( 'provider' => 'upcmdb', 'key' => 'PWUPCMDBKEY0000000000000000000001' ),
+			'b1' => array( 'provider' => 'upcitemdb', 'key' => $upc_key, 'enabled' => '1' ),
+			'b2' => array(
+				'provider' => 'ebay',
+				'app_id'   => $ebay_app,
+				'cert_id'  => $ebay_cert,
+				'enabled'  => '1',
+			),
+		),
+		array()
+	);
+	update_option( 'abh_physical_catalogs', $lead_off, false );
+	$lead_named  = abh_physical_catalog_named_list();
+	$lead_button = abh_physical_search_buttons();
+	// The row that lost the lead is the top row, and its key is read back here so
+	// the page can be told a cleared box is not a deleted row.
+	$lead_lost_key = abh_physical_catalog_field( 'upcmdb', 'key', 0 );
+	$asked       = array();
+	delete_transient( 'abh_ebay_oauth_token' );
+	add_filter( 'pre_http_request', $stub, 10, 3 );
+	$lead_run = abh_physical_catalog_run( $facts, '', 'primary' );
+	remove_filter( 'pre_http_request', $stub, 10 );
+	delete_transient( 'abh_ebay_oauth_token' );
+	$lead_hits = $hosts( $asked );
+	$asked     = array();
+	delete_transient( 'abh_ebay_oauth_token' );
+	add_filter( 'pre_http_request', $stub, 10, 3 );
+	$lead_backup_run = abh_physical_catalog_run( $facts, '', 'backup' );
+	remove_filter( 'pre_http_request', $stub, 10 );
+	delete_transient( 'abh_ebay_oauth_token' );
+	$lead_backup_hits = $hosts( $asked );
+
 	if ( is_array( $snapshot ) && $snapshot ) {
 		update_option( 'abh_physical_catalogs', $snapshot, false );
 	} else {
@@ -641,6 +722,7 @@ if ( $action === 'catalog-toggle' ) {
 			'flags'         => $flags,
 			'primary_ready' => $buttons['primary']['ready'],
 			'kept_key'      => $kept_key,
+			'primary_key'   => $primary_key,
 			'off_key'       => $upc_key,
 			'ready_off'     => $ready_off,
 			'usable_off'    => function_exists( 'abh_physical_catalog_usable' ) && abh_physical_catalog_usable(
@@ -662,6 +744,15 @@ if ( $action === 'catalog-toggle' ) {
 			'off_hits'      => $off_hits,
 			'off_rows'      => is_array( $off_run['editions'] ) ? count( $off_run['editions'] ) : -1,
 			'off_kept_key'  => $off_key_saved,
+			'lead_naming'   => $lead_named,
+			'lead_ready'    => $lead_button['primary']['ready'],
+			'lead_help'     => $lead_button['primary']['help'],
+			'lead_backup_ready' => $lead_button['backup']['ready'],
+			'lead_lost_key' => $lead_lost_key,
+			'lead_hits'     => $lead_hits,
+			'lead_rows'     => is_array( $lead_run['editions'] ) ? count( $lead_run['editions'] ) : -1,
+			'lead_backup_hits' => $lead_backup_hits,
+			'lead_backup_rows' => is_array( $lead_backup_run['editions'] ) ? count( $lead_backup_run['editions'] ) : -1,
 			'restored'      => get_option( 'abh_physical_catalogs', null ) === $snapshot,
 		)
 	);
@@ -676,11 +767,14 @@ if ( $action === 'catalog-toggle' ) {
  * back holding its own value, not the value of the row it changed places with,
  * and a row posted as a different database must not inherit a field of the same
  * name from the database it used to be: UPCMDB and UPCitemdb both call their key
- * "key", so that mix-up would spend the wrong credential.
+ * "key", so that mix-up would spend the wrong credential. The database that row
+ * used to be is still on the list, carried back with its own saved key and an id
+ * of its own, so one row per database is what comes out.
  *
- * The page is read as well: one row per saved database, no database picker on a
- * row, and no "Other database" anywhere on it. The option is put back before the
- * action answers, so the page right after this one is unchanged.
+ * The page is read as well: one row per database in the registry and no other
+ * row, no database picker on a row, no hidden template to add one, and no line
+ * or control for adding or removing. The option is put back before the action
+ * answers, so the page right after this one is unchanged.
  */
 if ( $action === 'catalog-order' ) {
 	$snapshot  = get_option( 'abh_physical_catalogs', null );
@@ -715,11 +809,13 @@ if ( $action === 'catalog-order' ) {
 		$before[] = abh_physical_catalog_entry_name( $entry );
 	}
 
-	// eBay moves to the top. Every field ships blank and the two backups keep
-	// their switch, which is the post the page sends when nothing was touched.
+	// eBay moves to the top. Every field ships blank and each row posts its own
+	// switch, which is the post the page sends when nothing was touched. Every
+	// registry database that is not in the post is carried over as well, so this
+	// is also the stale-page case.
 	$moved = abh_physical_catalog_entries_from_post(
 		array(
-			'o3' => array( 'provider' => 'ebay', 'app_id' => '', 'cert_id' => '' ),
+			'o3' => array( 'provider' => 'ebay', 'app_id' => '', 'cert_id' => '', 'enabled' => '1' ),
 			'o1' => array( 'provider' => 'upcmdb', 'key' => '', 'enabled' => '1' ),
 			'o2' => array( 'provider' => 'upcitemdb', 'key' => '', 'enabled' => '1' ),
 		),
@@ -766,8 +862,23 @@ if ( $action === 'catalog-order' ) {
 			'upcitemdb_key'  => $upcitemdb,
 			'ebay_fields'    => $app_id . '|' . $cert_id,
 			'swapped_key'    => $swapped_key,
-			'rows'           => substr_count( $page_html, 'class="abh-catalog-row"' ) - count( abh_physical_catalog_providers() ),
-			'templates'      => substr_count( $page_html, 'class="abh-catalog-template"' ),
+			'swapped_names'  => array_map( 'abh_physical_catalog_entry_name', $swapped ),
+			'swapped_ids'    => array_map(
+				function ( $entry ) {
+					return $entry['id'];
+				},
+				$swapped
+			),
+			'rows'           => substr_count( $page_html, 'data-index="' ),
+			'templates'      => substr_count( $page_html, 'abh-catalog-template' ),
+			'row_count'      => strpos( $page_html, 'id="abh_catalog_rows" data-count="' . count( abh_physical_catalog_providers() ) . '"' ) !== false,
+			// No way to add or remove a row: no picker, no button, no line about
+			// the list being full, and no Remove on a row.
+			'add_gone'       => strpos( $page_html, 'abh_catalog_add' ) === false
+				&& strpos( $page_html, 'abh_catalog_new' ) === false
+				&& strpos( $page_html, 'abh-catalog-add' ) === false
+				&& strpos( $page_html, 'abh-catalog-limit' ) === false
+				&& strpos( $page_html, 'abh-catalog-remove' ) === false,
 			'providers'      => array_keys( abh_physical_catalog_providers() ),
 			'row_select'     => strpos( $page_html, 'abh-catalog-provider' ) !== false,
 			'other_database' => strpos( $page_html, 'Other database' ) !== false,
@@ -778,30 +889,42 @@ if ( $action === 'catalog-order' ) {
 }
 
 /**
- * The list holds a primary and two backups, and there is no way to add a third.
+ * The list is one row per database in the registry, and there is no way to add or
+ * remove a row.
  *
- * Proves the cap holds at both ends of the option: a page that posts more rows
- * than the list holds saves the first three, and a list written straight to the
- * option with four rows reads as three, keeping the first three in order. A row
- * naming a database the registry does not know is dropped without taking a slot,
- * so only the databases a search could ask count against the cap. Proves the
- * page says so as well, by hiding the picker and the button and showing the line
- * that explains what frees a slot, then putting them back as soon as a row comes
- * off the list.
+ * Proves the rows come from the registry rather than from the post: a post with a
+ * database the registry does not know and a database it already has reads as one
+ * row per provider, first row wins. A list written straight to the option reads
+ * the same way, in the order it was saved in, and a provider the option does not
+ * mention at all still gets a row — which is how a database added to
+ * abh_physical_catalog_providers() lands on the page by itself, switched on.
+ * Proves the page offers no add and no remove: no picker, no button, no line
+ * about a full list, no Remove on a row, and no hidden template.
  */
-if ( $action === 'catalog-cap' ) {
+if ( $action === 'catalog-list' ) {
 	$snapshot = get_option( 'abh_physical_catalogs', null );
-	// Every registry entry also renders one hidden template row, so the rows the
-	// page shows are whatever is left after those.
-	$templates = count( abh_physical_catalog_providers() );
 
-	// A stale page with a fourth row still on it, plus a row naming a database the
-	// registry does not know.
+	// A post naming a database the registry does not know, then one database
+	// posted twice: the unknown row is dropped and the second eBay row is
+	// dropped, so a save carries one row per database and only databases that a
+	// search could actually ask.
 	$posted = abh_physical_catalog_entries_from_post(
 		array(
-			'p1' => array( 'provider' => 'upcmdb', 'key' => 'PWUPCMDBKEY0000000000000000000001' ),
-			'x1' => array( 'provider' => 'nosuchdb', 'key' => 'NOSUCHKEY0000000000000000000000001' ),
-			'b1' => array( 'provider' => 'upcitemdb', 'key' => 'PWUPCITEMDBKEY00000000000000000001' ),
+			'p1' => array(
+				'provider' => 'upcmdb',
+				'key'      => 'PWUPCMDBKEY0000000000000000000001',
+				'enabled'  => '1',
+			),
+			'x1' => array(
+				'provider' => 'nosuchdb',
+				'key'      => 'NOSUCHKEY0000000000000000000000001',
+				'enabled'  => '1',
+			),
+			'b1' => array(
+				'provider' => 'upcitemdb',
+				'key'      => 'PWUPCITEMDBKEY00000000000000000001',
+				'enabled'  => '1',
+			),
 			'b2' => array(
 				'provider' => 'ebay',
 				'app_id'   => 'APPID0000000000000001',
@@ -822,10 +945,13 @@ if ( $action === 'catalog-cap' ) {
 	foreach ( abh_physical_catalog_entries() as $entry ) {
 		$post_names[] = abh_physical_catalog_entry_name( $entry );
 	}
-	$full_page = abh_physical_catalog_settings_html();
+	// Read while the option still holds what the post saved.
+	$post_app   = abh_physical_catalog_field( 'ebay', 'app_id', 0 );
+	$full_page  = abh_physical_catalog_settings_html();
 
-	// The same four rows written straight to the option, with eBay first so the
-	// order the first three are kept in is visible.
+	// The same rows written straight to the option, with eBay first so the order
+	// they are kept in is visible, and eBay twice so the second row of a database
+	// shows up as dropped rather than asked.
 	update_option(
 		'abh_physical_catalogs',
 		array(
@@ -857,12 +983,17 @@ if ( $action === 'catalog-cap' ) {
 		false
 	);
 	$read_names = array();
+	$read_app   = '';
 	foreach ( abh_physical_catalog_entries() as $entry ) {
 		$read_names[] = abh_physical_catalog_entry_name( $entry );
+		if ( $entry['provider'] === 'ebay' ) {
+			$read_app = isset( $entry['fields']['app_id'] ) ? (string) $entry['fields']['app_id'] : '';
+		}
 	}
 	$read_count = count( abh_physical_catalog_named_list() );
 
-	// Two rows: there is room again.
+	// Two rows saved. The third database is in the registry and not in the
+	// option, so it comes back with a row of its own, switched on and blank.
 	update_option(
 		'abh_physical_catalogs',
 		array(
@@ -881,6 +1012,12 @@ if ( $action === 'catalog-cap' ) {
 		),
 		false
 	);
+	$room       = abh_physical_catalog_entries();
+	$room_names = array();
+	$room_added = isset( $room[2] ) ? $room[2] : array();
+	foreach ( $room as $entry ) {
+		$room_names[] = abh_physical_catalog_entry_name( $entry );
+	}
 	$room_page = abh_physical_catalog_settings_html();
 
 	if ( is_array( $snapshot ) && $snapshot ) {
@@ -889,20 +1026,37 @@ if ( $action === 'catalog-cap' ) {
 		delete_option( 'abh_physical_catalogs' );
 	}
 
+	// Every row carries the slot it sits in, which the container that holds them
+	// does not, so this counts the rows on the page, switched off or not.
+	$row_pattern = 'data-index="';
+	$add_gone    = function ( $page ) {
+		return strpos( $page, 'abh_catalog_add' ) === false
+			&& strpos( $page, 'abh_catalog_new' ) === false
+			&& strpos( $page, 'abh-catalog-add' ) === false
+			&& strpos( $page, 'abh-catalog-limit' ) === false
+			&& strpos( $page, 'abh-catalog-remove' ) === false
+			&& strpos( $page, 'abh-catalog-template' ) === false;
+	};
+
 	abh_test_physical_json(
 		array(
-			'max'          => abh_physical_catalog_max_rows(),
-			'post_names'   => $post_names,
-			'read_names'   => $read_names,
-			'read_count'   => $read_count,
-			'rows_shown'   => substr_count( $full_page, 'class="abh-catalog-row"' ) - $templates,
-			'page_max'     => strpos( $full_page, 'id="abh_catalog_rows" data-max="' . abh_physical_catalog_max_rows() . '"' ) !== false,
-			'add_hidden'   => strpos( $full_page, '<p class="abh-catalog-add" style="display:none"' ) !== false,
-			'limit_shown'  => strpos( $full_page, '<p class="description abh-catalog-limit">' ) !== false,
-			'rows_room'    => substr_count( $room_page, 'class="abh-catalog-row"' ) - $templates,
-			'add_visible'  => strpos( $room_page, '<p class="abh-catalog-add">' ) !== false,
-			'limit_hidden' => strpos( $room_page, 'abh-catalog-limit" style="display:none"' ) !== false,
-			'restored'     => get_option( 'abh_physical_catalogs', null ) === $snapshot,
+			'max'            => abh_physical_catalog_max_rows(),
+			'post_names'     => $post_names,
+			'post_count'     => count( $posted ),
+			'post_app'       => $post_app,
+			'read_names'     => $read_names,
+			'read_count'     => $read_count,
+			'read_app'       => $read_app,
+			'rows_shown'     => substr_count( $full_page, $row_pattern ),
+			'row_count_attr' => strpos( $full_page, 'id="abh_catalog_rows" data-count="' . abh_physical_catalog_max_rows() . '"' ) !== false,
+			'add_gone'       => $add_gone( $full_page ),
+			'room_names'     => $room_names,
+			'room_added_id'  => isset( $room_added['id'] ) ? (string) $room_added['id'] : '',
+			'room_added_on'  => isset( $room_added['enabled'] ) && abh_physical_catalog_enabled( $room_added ),
+			'room_added_blank' => ! isset( $room_added['fields']['key'] ) || trim( (string) $room_added['fields']['key'] ) === '',
+			'room_rows'      => substr_count( $room_page, $row_pattern ),
+			'room_add_gone'  => $add_gone( $room_page ),
+			'restored'       => get_option( 'abh_physical_catalogs', null ) === $snapshot,
 		)
 	);
 	return;

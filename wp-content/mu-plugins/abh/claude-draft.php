@@ -1363,10 +1363,10 @@ function abh_claude_request_physical( $facts, $examples, $prompt = '', $source =
 		return abh_claude_physical_from_claude( $facts, $examples, $prompt );
 	}
 	if ( $source === 'primary' && ! abh_physical_catalog_any_ready( true ) ) {
-		return new WP_Error( 'abh_physical_primary_off', 'Add the primary database and its key under Settings → Writeup drafts.' );
+		return new WP_Error( 'abh_physical_primary_off', 'Turn on a database and save its key under Settings → Writeup drafts.' );
 	}
 	if ( $source === 'backup' && ! abh_physical_catalog_any_ready( false ) ) {
-		return new WP_Error( 'abh_physical_backup_off', 'Add a backup database and its key under Settings → Writeup drafts.' );
+		return new WP_Error( 'abh_physical_backup_off', 'Turn on another database and save its key under Settings → Writeup drafts.' );
 	}
 	$run            = abh_physical_catalog_run( $facts, $prompt, $source );
 	$editions       = $run['editions'];

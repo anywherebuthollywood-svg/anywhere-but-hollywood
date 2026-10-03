@@ -128,7 +128,10 @@ test.describe('physical media refresh', () => {
     await expect(box).toContainText(notice.label);
     await expect(box).toContainText('Daily lookup does not ask Claude');
     await box.getByRole('link', { name: 'Dismiss', exact: true }).click();
-    await expect(page.locator('.notice.notice-warning', { hasText: notice.label })).toHaveCount(0);
+    // Scope to this notice: the thin-catalog warning can name the same film.
+    await expect(
+      page.locator('.notice.notice-warning', { hasText: 'UPCMDB found no disc editions' })
+    ).toHaveCount(0);
   });
 
   test('writeup draft settings list films without discs', async ({ page }) => {
@@ -180,8 +183,9 @@ test.describe('physical media refresh', () => {
     await expect(
       page.getByLabel('Ask UPCitemdb when UPCMDB finds fewer than three editions')
     ).toHaveCount(0);
-    // The databases list names every saved provider, one row each, and every
-    // row carries the fields that provider needs. Saving is not part of this
+    // The databases list names every database a search can ask, one row each, in
+    // the order they will be asked. The rows are the registry, so they are all
+    // there and there is nothing to add or remove. Saving is not part of this
     // test, so it starts from whatever order is on the page.
     const rows = page.locator('#abh_catalog_rows .abh-catalog-row');
     const before = await rows.count();
@@ -190,29 +194,25 @@ test.describe('physical media refresh', () => {
     await expect(rows.first().locator('.abh-catalog-slot')).toHaveText('Primary');
     await expect(rows.first().locator('.abh-catalog-name')).not.toBeEmpty();
 
-    // The databases on offer are the three a search can ask, one hidden template
-    // each for the add button. A row that no search could ask is not something
-    // the page offers any more.
-    const registry = await page
-      .locator('template.abh-catalog-template')
-      .evaluateAll((els) => els.map((el) => el.getAttribute('data-provider')));
-    expect(registry).toEqual(['upcmdb', 'upcitemdb', 'ebay']);
-
-    // A database already on a row is never offered again: a second row of it
-    // would read the first row's key and spend a second request on the same
-    // answer.
+    // Every database a search can ask is on exactly one row: a second row of one
+    // of them would read the same saved key and spend a second request on the
+    // same answer.
     const used = await rows.evaluateAll((els) => els.map((el) => el.getAttribute('data-provider')));
-    const offered = await page
-      .locator('#abh_catalog_new option')
-      .evaluateAll((els) => els.map((el) => el.value));
-    for (const slug of used) {
-      expect(offered).not.toContain(slug);
-    }
+    // Both sides are sorted, so this reads as a set of databases rather than as
+    // the order the rows happen to be in.
+    expect([...used].sort()).toEqual(['ebay', 'upcmdb', 'upcitemdb'].sort());
+    // And nothing offers a database to add, or a row to remove: no picker, no
+    // button, no hidden template, no Remove, and no line about a full list.
+    await expect(page.locator('#abh_catalog_new')).toHaveCount(0);
+    await expect(page.locator('#abh_catalog_add')).toHaveCount(0);
+    await expect(page.locator('template.abh-catalog-template')).toHaveCount(0);
+    await expect(page.locator('#abh_catalog_rows .abh-catalog-remove')).toHaveCount(0);
+    await expect(page.locator('.abh-catalog-limit')).toHaveCount(0);
 
-    // A row holds the database it was added for, as a value rather than as a
+    // A row holds the database it was saved for, as a value rather than as a
     // choice, so a saved key can only ever be read against the database that
-    // issued it. Which database is primary is the order of the rows, which is
-    // what the moves are for.
+    // issued it. Which database a search starts from is the order of the rows,
+    // which is what the moves are for.
     const primary = rows.first();
     const was = await primary.getAttribute('data-provider');
     expect(['upcmdb', 'upcitemdb', 'ebay']).toContain(was);
@@ -223,18 +223,18 @@ test.describe('physical media refresh', () => {
     await expect(rows).toHaveCount(before);
   });
 
-  test('a backup database can be switched off and keep its key', async ({ page }) => {
+  test('a database can be switched off and keep its key, and the lead passes down', async ({ page }) => {
     const swap = wp('catalog-toggle');
-    // The primary has no switch to post, so it stays on by position; the
-    // unchecked backup is off and the ticked one is on.
+    // The top row carries a box like every other row, and it is the box that is
+    // posted ticked; the row below it is off and the row under that is on.
     expect(swap.flags).toEqual([true, false, true]);
     expect(swap.primary_ready).toBe(true);
-    // The switched-off backup kept its saved key, so the box is not a delete.
+    // The switched-off row kept its saved key, so the box is not a delete.
     expect(swap.kept_key).toBe(swap.off_key);
     expect(swap.off_kept_key).toBe(swap.off_key);
     expect(swap.ready_off).toBe(true);
     expect(swap.usable_off).toBe(false);
-    // A switched-off backup is never asked, while the backup left on still is.
+    // A switched-off row is never asked, while the row left on still is.
     expect(swap.one_hits.upcitemdb).toBe(0);
     expect(swap.one_hits.upcmdb).toBe(0);
     expect(swap.one_hits.ebay).toBeGreaterThan(0);
@@ -247,71 +247,69 @@ test.describe('physical media refresh', () => {
     expect(swap.off_ready).toBe(false);
     expect(swap.off_help).toBe('Switched off: UPCitemdb, eBay.');
     expect(swap.off_hits).toEqual({ upcmdb: 0, upcitemdb: 0, ebay: 0, other: 0 });
+
+    // The top row switched off. The row keeps its place, so the list reads in the
+    // same order, and the lead moves to the first row that is still on: the
+    // button that says Primary asks UPCitemdb, and the row behind it asks eBay.
+    // Clearing a box hands the lead down the list instead of leaving the search
+    // with nothing to ask.
+    expect(swap.lead_naming).toEqual(['Primary: UPCMDB (off)', 'Backup 1: UPCitemdb', 'Backup 2: eBay']);
+    expect(swap.lead_ready).toBe(true);
+    // The row that lost the lead kept its saved key anyway: the key read back
+    // after its box was cleared is the key the same row had while it was on.
+    expect(swap.lead_lost_key).toBe(swap.primary_key);
+    // 'primary' asks the lead alone and 'backup' asks what is behind it.
+    expect(swap.lead_hits.upcmdb).toBe(0);
+    expect(swap.lead_hits.ebay).toBe(0);
+    expect(swap.lead_hits.upcitemdb).toBeGreaterThan(0);
+    expect(swap.lead_rows).toBe(0);
+    expect(swap.lead_backup_ready).toBe(true);
+    expect(swap.lead_backup_hits.upcmdb).toBe(0);
+    expect(swap.lead_backup_hits.upcitemdb).toBe(0);
+    expect(swap.lead_backup_hits.ebay).toBeGreaterThan(0);
+    expect(swap.lead_backup_rows).toBe(0);
     // The list this ran against was handed back, so the page is untouched.
     expect(swap.restored).toBe(true);
 
     await openWpAdmin(page, '/wp-admin/options-general.php?page=abh-claude');
     const rows = page.locator('#abh_catalog_rows .abh-catalog-row');
-    const primary = rows.first();
-    await expect(primary.locator('.abh-catalog-slot')).toHaveText('Primary');
-    // The primary is always asked, so its switch is hidden and already on.
-    await expect(primary.getByLabel('Run on Manual Search')).toBeHidden();
-    await expect(primary.getByLabel('Run on Manual Search')).toBeChecked();
+    // One row per database a search can ask, and a row stays put: nothing on the
+    // page adds a row or takes one away, so the boxes are the only thing to set.
+    await expect(rows).toHaveCount(3);
+    await expect(page.locator('#abh_catalog_new')).toHaveCount(0);
+    await expect(page.locator('#abh_catalog_add')).toHaveCount(0);
+    await expect(rows.getByRole('button', { name: 'Remove', exact: true })).toHaveCount(0);
 
-    // A new backup arrives switched on, and the box posts under the row. Every
-    // database is already on a row and the picker never offers one twice, so the
-    // row to add has to be freed first: removing a row puts its database back on
-    // the picker.
-    const before = await rows.count();
-    const freed = await rows.last().getAttribute('data-provider');
-    await rows.last().getByRole('button', { name: 'Remove', exact: true }).click();
-    await expect(rows).toHaveCount(before - 1);
-    const offered = await page
-      .locator('#abh_catalog_new option')
-      .evaluateAll((els) => els.map((el) => el.value));
-    expect(offered).toContain(freed);
-    await page.locator('#abh_catalog_new').selectOption(freed);
-    await page.locator('#abh_catalog_add').click();
-    await expect(rows).toHaveCount(before);
-    const added = rows.last();
-    await expect(added).toHaveAttribute('data-provider', freed);
-    const id = await added.getAttribute('data-id');
-    // A row by identity, so a move does not leave the locator pointing at
-    // whichever row happens to be last now.
-    const mine = page.locator(`#abh_catalog_rows .abh-catalog-row[data-id="${id}"]`);
-    const box = mine.getByLabel('Run on Manual Search');
+    // The top row has a box like every other row, named for the row it sits on.
+    const box = rows.first().getByLabel('Available for manual search and writeup drafts');
     await expect(box).toBeVisible();
     await expect(box).toBeChecked();
     await expect(box).toHaveAttribute('name', /\[enabled\]$/);
 
-    // Unchecking keeps the fields and marks the row off.
+    // Clearing it keeps the row, its name and its fields: the row is dimmed and
+    // the lead moves to the row below, which is what the server side above reads.
     await box.uncheck();
     await expect(box).not.toBeChecked();
-    await expect(mine).toHaveClass(/is-off/);
+    await expect(rows.first()).toHaveClass(/is-off/);
+    await expect(rows).toHaveCount(3);
+    await expect(rows.first().locator('.abh-catalog-name')).not.toBeEmpty();
+    await expect(rows.first().locator('.abh-catalog-field input')).not.toHaveCount(0);
 
-    // Moving it above the primary swaps the roles: the top row is always asked,
-    // so its hidden switch comes back ticked and the row is no longer off. The
-    // tick it carried as a backup is not lost on the way up.
-    await mine.getByRole('button', { name: 'Move up', exact: true }).click();
-    await expect(mine.locator('.abh-catalog-slot')).toHaveText('Backup 1');
-    await expect(box).toBeVisible();
-    await expect(box).not.toBeChecked();
-    await mine.getByRole('button', { name: 'Move up', exact: true }).click();
-    await expect(mine.locator('.abh-catalog-slot')).toHaveText('Primary');
-    await expect(box).toBeHidden();
+    // Ticking it back on brings the row back, without a reorder.
+    await box.check();
     await expect(box).toBeChecked();
-    await expect(mine).not.toHaveClass(/is-off/);
+    await expect(rows.first()).not.toHaveClass(/is-off/);
 
-    // The database it displaced is a backup now, with a switch of its own.
-    const top = rows.first();
-    await expect(top).toHaveAttribute('data-id', id);
-    const second = rows.nth(1);
-    await expect(second.locator('.abh-catalog-slot')).toHaveText('Backup 1');
-    await expect(second.getByLabel('Run on Manual Search')).toBeVisible();
-    await expect(second.getByLabel('Run on Manual Search')).toBeChecked();
-
-    await rows.nth(1).getByRole('button', { name: 'Remove', exact: true }).click();
-    await expect(rows).toHaveCount(before - 1);
+    // A move carries the row's own box with it, and the row that is passed keeps
+    // its own.
+    const moving = rows.nth(1);
+    const id = await moving.getAttribute('data-id');
+    await moving.getByRole('button', { name: 'Move up', exact: true }).click();
+    const moved = page.locator(`#abh_catalog_rows .abh-catalog-row[data-id="${id}"]`);
+    await expect(rows.first()).toHaveAttribute('data-id', id);
+    await expect(moved.locator('.abh-catalog-slot')).toHaveText('Primary');
+    await expect(moved.getByLabel('Available for manual search and writeup drafts')).toBeChecked();
+    await expect(rows.nth(1).locator('.abh-catalog-slot')).toHaveText('Backup 1');
   });
 
   test('a row keeps its own saved key when the order changes', async ({ page }) => {
@@ -335,10 +333,18 @@ test.describe('physical media refresh', () => {
     // A row posted as a different database does not inherit a field of the same
     // name from the database it used to be, even though both are called "key".
     expect(order.swapped_key).toBe('');
-    // The page draws one row per saved database, and the database on a row is a
-    // value rather than a choice. Other database is gone from the list.
+    // The three databases are still there: the row that changed database, the
+    // database it left carried back with its own saved key, and the row nothing
+    // touched. Each row posts under an id of its own.
+    expect(order.swapped_names).toEqual(['UPCitemdb', 'UPCMDB', 'eBay']);
+    expect(order.swapped_ids).toEqual(['o1', 'db-upcmdb', 'o3']);
+    // The page draws one row per database in the registry, and the database on a
+    // row is a value rather than a choice. There is nothing to add and nothing to
+    // remove, so no picker, no template and no line about a full list.
     expect(order.rows).toBe(3);
-    expect(order.templates).toBe(3);
+    expect(order.templates).toBe(0);
+    expect(order.row_count).toBe(true);
+    expect(order.add_gone).toBe(true);
     expect(order.providers).toEqual(['upcmdb', 'upcitemdb', 'ebay']);
     expect(order.row_select).toBe(false);
     expect(order.other_database).toBe(false);
@@ -347,14 +353,16 @@ test.describe('physical media refresh', () => {
 
     await openWpAdmin(page, '/wp-admin/options-general.php?page=abh-claude');
     const rows = page.locator('#abh_catalog_rows .abh-catalog-row');
-    // The list holds the primary and its two backups, so every database is on a
-    // row and there is nothing to add: the picker and its button are gone.
+    // Every database is on a row of its own and there is nothing to add or take
+    // away: no picker, no button, and no Remove on a row.
     const before = await rows.count();
     expect(before).toBe(3);
-    await expect(page.locator('.abh-catalog-add')).toBeHidden();
+    await expect(page.locator('#abh_catalog_add')).toHaveCount(0);
+    await expect(page.locator('#abh_catalog_new')).toHaveCount(0);
+    await expect(rows.getByRole('button', { name: 'Remove', exact: true })).toHaveCount(0);
     // No row offers a database to choose: the value it posts is the one it was
     // saved with, so its key can only be read against the database that issued
-    // it. Moving rows is the way to change which one is primary.
+    // it. Moving rows is the way to change which one a search starts from.
     await expect(page.locator('#abh_catalog_rows select.abh-catalog-provider')).toHaveCount(0);
 
     // A pasted key stays in the row it was typed into when that row moves up, and
@@ -374,45 +382,52 @@ test.describe('physical media refresh', () => {
 
     await mine.getByRole('button', { name: 'Move up', exact: true }).click();
 
-    // It is the primary now, still on the database it was added for, holding the
-    // key that was pasted into it. The primary is always asked, so its switch is
-    // hidden and on.
+    // It is the top row now, still on the database it was saved for, holding the
+    // key that was pasted into it. The top row carries a box like every other row
+    // and it is on.
     await expect(mine.locator('.abh-catalog-slot')).toHaveText('Primary');
     await expect(mine).toHaveAttribute('data-provider', database);
     await expect(mine.locator('input[name$="[provider]"]')).toHaveValue(database);
     await expect(mineKey).toHaveValue('PLAYWRIGHTPASTEDKEY000000000000001');
-    await expect(mine.getByLabel('Run on Manual Search')).toBeHidden();
-    await expect(mine.getByLabel('Run on Manual Search')).toBeChecked();
+    await expect(mine.getByLabel('Available for manual search and writeup drafts')).toBeVisible();
+    await expect(mine.getByLabel('Available for manual search and writeup drafts')).toBeChecked();
     // The database it passed is a backup, still on its own database, and its own
     // value is untouched: nothing was exchanged between the two rows.
     const passed = page.locator(`#abh_catalog_rows .abh-catalog-row[data-id="${aheadId}"]`);
     await expect(passed.locator('.abh-catalog-slot')).toHaveText('Backup 1');
     await expect(passed).toHaveAttribute('data-provider', aheadDb);
     await expect(passed.locator('.abh-catalog-fields input').first()).toHaveValue(aheadValue);
-    await expect(passed.getByLabel('Run on Manual Search')).toBeVisible();
+    await expect(passed.getByLabel('Available for manual search and writeup drafts')).toBeVisible();
   });
 
-  test('the list holds a primary and two backups and no more', () => {
-    const cap = wp('catalog-cap');
-    expect(cap.max).toBe(3);
-    // A page that posts a fourth database saves three: the extra row is dropped
-    // rather than stored for a page that would never render it, and a row naming
-    // a database the registry does not know is dropped without taking a slot.
-    expect(cap.post_names).toEqual(['UPCMDB', 'UPCitemdb', 'eBay']);
-    // A list written straight to the option with four rows reads as three, and
-    // the three it keeps are the first three, in order.
-    expect(cap.read_names).toEqual(['eBay', 'UPCMDB', 'UPCitemdb']);
-    expect(cap.read_count).toBe(3);
-    expect(cap.rows_shown).toBe(3);
-    expect(cap.page_max).toBe(true);
-    // At the cap the way to add is gone, and a line says what frees a slot.
-    expect(cap.add_hidden).toBe(true);
-    expect(cap.limit_shown).toBe(true);
-    // Under the cap, the picker and the button are back.
-    expect(cap.rows_room).toBe(2);
-    expect(cap.add_visible).toBe(true);
-    expect(cap.limit_hidden).toBe(true);
-    expect(cap.restored).toBe(true);
+  test('the databases list is one fixed row per registered database', () => {
+    const list = wp('catalog-list');
+    expect(list.max).toBe(3);
+    // A page that posts a database the registry does not know, then one database
+    // twice, saves one row per database: only databases a search could ask, and
+    // each of them once. The second eBay row is the one dropped, so the first
+    // row's credentials are the ones kept and a search cannot spend them twice.
+    expect(list.post_names).toEqual(['UPCMDB', 'UPCitemdb', 'eBay']);
+    expect(list.post_count).toBe(3);
+    expect(list.post_app).toBe('APPID0000000000000001');
+    // A list written straight to the option reads the same way, in the order it
+    // was saved in, with the second row of a database dropped.
+    expect(list.read_names).toEqual(['eBay', 'UPCMDB', 'UPCitemdb']);
+    expect(list.read_count).toBe(3);
+    expect(list.read_app).toBe('APPID0000000000000001');
+    // The page draws one row per database, and a database the option does not
+    // mention still gets a row of its own: a list saved before a database was
+    // registered shows it, switched on and with no key, rather than hiding it.
+    expect(list.rows_shown).toBe(3);
+    expect(list.row_count_attr).toBe(true);
+    expect(list.add_gone).toBe(true);
+    expect(list.room_names).toEqual(['UPCMDB', 'eBay', 'UPCitemdb']);
+    expect(list.room_added_id).toBe('db-upcitemdb');
+    expect(list.room_added_on).toBe(true);
+    expect(list.room_added_blank).toBe(true);
+    expect(list.room_rows).toBe(3);
+    expect(list.room_add_gone).toBe(true);
+    expect(list.restored).toBe(true);
   });
 
   test('a film created with two or fewer disc editions tells the admin', () => {
@@ -486,7 +501,10 @@ test.describe('physical media refresh', () => {
     await expect(box).toContainText('no disc editions');
     await expect(box.getByRole('link', { name: 'Dismiss all', exact: true })).toBeVisible();
     await box.getByRole('link', { name: 'Dismiss', exact: true }).click();
-    await expect(page.locator('.notice.notice-warning', { hasText: notice.label })).toHaveCount(0);
+    // Scope to this notice: the empty-listing warning can name the same film.
+    await expect(
+      page.locator('.notice.notice-warning', { hasText: 'two or fewer disc editions' })
+    ).toHaveCount(0);
   });
 
   test('a completed manual search ranks the film as already scanned', () => {
