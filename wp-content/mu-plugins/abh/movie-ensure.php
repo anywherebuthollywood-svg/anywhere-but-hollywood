@@ -96,16 +96,39 @@ function abh_tmdb_search_movie( $title, $year ) {
 	return abh_tmdb_pick_result( $all, $title, $year );
 }
 
+/**
+ * TMDB movie payload, memoized for 12h.
+ *
+ * One click fetches this twice: abh_ensure_movie_page_from_tmdb() needs it to
+ * build the post, then abh_ajax_ensure_movie() asks again to guess categories.
+ * Failures are deliberately not cached so a transient TMDB error still retries.
+ *
+ * @param int|string $tmdb_id TMDB id.
+ * @return array|null
+ */
 function abh_tmdb_movie_payload( $tmdb_id ) {
+	$tmdb_id = (int) $tmdb_id;
+	if ( $tmdb_id < 1 ) {
+		return null;
+	}
+	$cache_key = 'abh_tmdb_payload_' . $tmdb_id;
+	$cached    = get_transient( $cache_key );
+	if ( is_array( $cached ) && ! empty( $cached['id'] ) ) {
+		return $cached;
+	}
 	$data = abh_tmdb_get_json(
-		'movie/' . (int) $tmdb_id,
+		'movie/' . $tmdb_id,
 		array(
 			'language'                 => 'en-US',
 			'append_to_response'       => 'credits,release_dates,keywords,videos',
 			'include_video_language'   => 'en,null',
 		)
 	);
-	return is_array( $data ) && ! empty( $data['id'] ) ? $data : null;
+	if ( ! is_array( $data ) || empty( $data['id'] ) ) {
+		return null;
+	}
+	set_transient( $cache_key, $data, 12 * HOUR_IN_SECONDS );
+	return $data;
 }
 
 /**

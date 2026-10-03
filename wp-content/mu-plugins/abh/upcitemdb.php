@@ -13,6 +13,39 @@ function abh_upcitemdb_ready() {
 	return true;
 }
 
+/**
+ * UPCitemdb answers 429 TOO_FAST when queries land too close together, which it
+ * does constantly on the trial endpoint (no key configured). Waiting it out
+ * inside the request used to cost sleep( 3 ) and still fail, so a refusal now
+ * just counts a strike: after two the rest of this request stops asking.
+ *
+ * @param int $add Strikes to add.
+ * @return int
+ */
+function abh_upcitemdb_throttle_count( $add = 0 ) {
+	static $count = 0;
+	$count      += (int) $add;
+	return $count;
+}
+
+function abh_upcitemdb_throttled() {
+	return abh_upcitemdb_throttle_count() >= 2;
+}
+
+function abh_upcitemdb_note_throttle() {
+	return abh_upcitemdb_throttle_count( 1 );
+}
+
+/**
+ * True once the endpoint has refused anything in this request, which is the
+ * point where asking again just earns another TOO_FAST.
+ *
+ * @return bool
+ */
+function abh_upcitemdb_refused() {
+	return abh_upcitemdb_throttle_count() > 0;
+}
+
 function abh_upcitemdb_base() {
 	return abh_upcitemdb_api_key() !== ""
 		? "https://api.upcitemdb.com/prod/v1/"
@@ -36,7 +69,9 @@ function abh_upcitemdb_request( $path, $query = array() ) {
 	$response = wp_remote_get(
 		$url,
 		array(
-			"timeout" => 20,
+			// Non-essential fallback for UPCMDB, so it must not hold the page
+			// request for the full 20s default when the trial endpoint stalls.
+			"timeout" => 8,
 			"headers" => $headers,
 		)
 	);
@@ -110,6 +145,9 @@ function abh_upcitemdb_lookup_items( $codes ) {
 	if ( is_array( $cached ) ) {
 		return $cached;
 	}
+	if ( abh_upcitemdb_throttled() ) {
+		return new WP_Error( "abh_upcitemdb_fast", "UPCitemdb asked for a short pause." );
+	}
 	$data = abh_upcitemdb_request(
 		"lookup",
 		array(
@@ -117,13 +155,7 @@ function abh_upcitemdb_lookup_items( $codes ) {
 		)
 	);
 	if ( is_wp_error( $data ) && $data->get_error_code() === "abh_upcitemdb_fast" ) {
-		sleep( 3 );
-		$data = abh_upcitemdb_request(
-			"lookup",
-			array(
-				"upc" => implode( ",", $codes ),
-			)
-		);
+		abh_upcitemdb_note_throttle();
 	}
 	if ( is_wp_error( $data ) ) {
 		return $data;
@@ -143,6 +175,9 @@ function abh_upcitemdb_search_items( $query ) {
 	if ( is_array( $cached ) ) {
 		return $cached;
 	}
+	if ( abh_upcitemdb_throttled() ) {
+		return new WP_Error( "abh_upcitemdb_fast", "UPCitemdb asked for a short pause." );
+	}
 	$data = abh_upcitemdb_request(
 		"search",
 		array(
@@ -151,14 +186,7 @@ function abh_upcitemdb_search_items( $query ) {
 		)
 	);
 	if ( is_wp_error( $data ) && $data->get_error_code() === "abh_upcitemdb_fast" ) {
-		sleep( 3 );
-		$data = abh_upcitemdb_request(
-			"search",
-			array(
-				"s"          => $query,
-				"match_mode" => 0,
-			)
-		);
+		abh_upcitemdb_note_throttle();
 	}
 	if ( is_wp_error( $data ) ) {
 		return $data;
@@ -675,7 +703,9 @@ function abh_upcitemdb_search_editions( $facts, $prompt = "" ) {
 		}
 	}
 	if ( ! $items ) {
-		foreach ( $queries as $query ) {
+		// A short title fans out to ~6 variants, but the endpoint refuses a
+		// burst long before that, so cap how many we fire.
+		foreach ( array_slice( $queries, 0, 4 ) as $query ) {
 			$found = abh_upcitemdb_search_items( $query );
 			if ( is_wp_error( $found ) ) {
 				if ( $items ) {
@@ -708,15 +738,20 @@ function abh_upcitemdb_search_editions( $facts, $prompt = "" ) {
 	}
 	$have_hd = abh_upcitemdb_items_have_hd( $items, $facts );
 	$year    = isset( $facts["year"] ) && preg_match( "/^\d{4}$/", (string) $facts["year"] ) ? (int) $facts["year"] : 0;
-	if ( ! $mapped ) {
-		$extra = abh_upcitemdb_search_items( abh_upcitemdb_format_query( $title, $facts, "DVD" ) );
-		if ( ! is_wp_error( $extra ) ) {
-			$items = array_merge( $items, $extra );
-		}
-	} elseif ( ! $have_hd && $year >= 1980 ) {
-		$extra = abh_upcitemdb_search_items( abh_upcitemdb_format_query( $title, $facts, "Blu-ray" ) );
-		if ( ! is_wp_error( $extra ) ) {
-			$items = array_merge( $items, $extra );
+	// Last-ditch format re-ask, but only while the endpoint is still talking to
+	// us: a search fired straight after a refusal is what earns the next
+	// TOO_FAST and burns the rest of the window for no extra discs.
+	if ( ! abh_upcitemdb_refused() ) {
+		if ( ! $mapped ) {
+			$extra = abh_upcitemdb_search_items( abh_upcitemdb_format_query( $title, $facts, "DVD" ) );
+			if ( ! is_wp_error( $extra ) ) {
+				$items = array_merge( $items, $extra );
+			}
+		} elseif ( ! $have_hd && $year >= 1980 ) {
+			$extra = abh_upcitemdb_search_items( abh_upcitemdb_format_query( $title, $facts, "Blu-ray" ) );
+			if ( ! is_wp_error( $extra ) ) {
+				$items = array_merge( $items, $extra );
+			}
 		}
 	}
 	$seen  = array();
