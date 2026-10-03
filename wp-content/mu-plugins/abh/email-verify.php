@@ -60,6 +60,25 @@ function abh_email_verify_link( $user_id, $key ) {
 	);
 }
 
+/**
+ * Issue and store a fresh confirmation key, returning the raw value.
+ *
+ * Only the hash of the key is kept, so a link cannot be rebuilt from user meta
+ * afterwards. The Playwright suite calls this to redeem a real confirmation
+ * link without waiting on the local mail catcher, which delivers in batches.
+ */
+function abh_email_verify_issue( $user_id ) {
+	$user_id = (int) $user_id;
+	if ( $user_id < 1 ) {
+		return '';
+	}
+	$key = wp_generate_password( 32, false, false );
+	update_user_meta( $user_id, 'abh_email_verified', '0' );
+	update_user_meta( $user_id, 'abh_email_verify_key', wp_hash( $key ) );
+	update_user_meta( $user_id, 'abh_email_verify_expires', time() + abh_email_verify_lifetime() );
+	return $key;
+}
+
 function abh_email_verify_send( $user_id ) {
 	$user = get_userdata( (int) $user_id );
 	if ( ! $user || ! is_email( $user->user_email ) ) {
@@ -70,10 +89,7 @@ function abh_email_verify_send( $user_id ) {
 		return true;
 	}
 
-	$key = wp_generate_password( 32, false, false );
-	update_user_meta( $user->ID, 'abh_email_verified', '0' );
-	update_user_meta( $user->ID, 'abh_email_verify_key', wp_hash( $key ) );
-	update_user_meta( $user->ID, 'abh_email_verify_expires', time() + abh_email_verify_lifetime() );
+	$key = abh_email_verify_issue( $user->ID );
 
 	$site = wp_specialchars_decode( get_bloginfo( 'name' ), ENT_QUOTES );
 	$link = abh_email_verify_link( $user->ID, $key );

@@ -489,4 +489,729 @@ if ( $action === 'quota-check' ) {
 	return;
 }
 
+if ( $action === 'upcitemdb-state' ) {
+	$raw = get_option( 'abh_upcitemdb_search', '__missing__' );
+	abh_test_physical_json(
+		array(
+			'switch_option' => is_string( $raw ) ? $raw : '__missing__',
+			'switch_gone'   => '__missing__' === $raw,
+			'switch_helper' => function_exists( 'abh_upcitemdb_search_enabled' ),
+			'ready'         => function_exists( 'abh_upcitemdb_ready' ) && abh_upcitemdb_ready(),
+		)
+	);
+	return;
+}
+
+/**
+ * The switch on a backup row: a backup that is switched off keeps its saved key
+ * and is never asked, a backup that is left on is asked as before, and when
+ * every backup is off the backup button goes dead rather than promising a
+ * search it cannot run.
+ *
+ * Each provider appears once and is counted by host, so "not asked" is proved
+ * by the host that never appeared in a request rather than by a count. The
+ * saved list and the cached eBay token are put back before the action answers,
+ * which is why the page right after this one is unchanged.
+ */
+if ( $action === 'catalog-toggle' ) {
+	$snapshot = get_option( 'abh_physical_catalogs', null );
+	$ebay_app = 'ABHPLAYWRIGHTAPPID';
+	$ebay_cert = 'ABHPLAYWRIGHTCERTID';
+	$upc_key   = 'PWUPCITEMDBKEY00000000000000000001';
+	$facts     = array(
+		'title' => 'ABH Playwright Catalog Switch',
+		'year'  => 1999,
+	);
+	$asked     = array();
+	$reply     = function ( $body ) {
+		return array(
+			'headers'  => array(),
+			'body'     => $body,
+			'response' => array( 'code' => 200, 'message' => 'OK' ),
+			'cookies'  => array(),
+			'filename' => null,
+		);
+	};
+	$stub      = function ( $preempt, $args, $url ) use ( &$asked, $reply ) {
+		$url     = (string) $url;
+		$host    = (string) wp_parse_url( $url, PHP_URL_HOST );
+		$asked[] = $host;
+		if ( false !== strpos( $url, 'identity/v1/oauth2/token' ) ) {
+			return $reply( wp_json_encode( array( 'access_token' => 'ABH-PLAYWRIGHT-TOKEN', 'expires_in' => 7200 ) ) );
+		}
+		if ( false !== strpos( $host, 'ebay' ) ) {
+			return $reply( wp_json_encode( array( 'total' => 0, 'itemSummaries' => array() ) ) );
+		}
+		if ( false !== strpos( $host, 'upcitemdb' ) ) {
+			return $reply( wp_json_encode( array( 'code' => 'OK', 'total' => 0, 'items' => array() ) ) );
+		}
+		return $reply( wp_json_encode( array( 'results' => array() ) ) );
+	};
+	$hosts     = function ( $urls ) {
+		$out = array(
+			'upcmdb'    => 0,
+			'upcitemdb' => 0,
+			'ebay'      => 0,
+			'other'     => 0,
+		);
+		foreach ( $urls as $host ) {
+			if ( false !== strpos( $host, 'upcitemdb' ) ) {
+				$out['upcitemdb']++;
+			} elseif ( false !== strpos( $host, 'ebay' ) ) {
+				$out['ebay']++;
+			} elseif ( false !== strpos( $host, 'upcmdb' ) ) {
+				$out['upcmdb']++;
+			} else {
+				$out['other']++;
+			}
+		}
+		return $out;
+	};
+
+	// Rows as the settings page posts them: the primary carries no switch of its
+	// own, the middle backup is unchecked, and the eBay backup is ticked.
+	$one_off = abh_physical_catalog_entries_from_post(
+		array(
+			'p1' => array( 'provider' => 'upcmdb', 'key' => 'PWUPCMDBKEY0000000000000000000001' ),
+			'b1' => array( 'provider' => 'upcitemdb', 'key' => $upc_key ),
+			'b2' => array(
+				'provider' => 'ebay',
+				'app_id'   => $ebay_app,
+				'cert_id'  => $ebay_cert,
+				'enabled'  => '1',
+			),
+		),
+		array()
+	);
+	update_option( 'abh_physical_catalogs', $one_off, false );
+
+	$listed   = abh_physical_catalog_entries();
+	$flags    = array();
+	foreach ( $listed as $entry ) {
+		$flags[] = abh_physical_catalog_enabled( $entry );
+	}
+	$named      = abh_physical_catalog_named_list();
+	$buttons    = abh_physical_search_buttons();
+	$any_backup = abh_physical_catalog_any_ready( false );
+	$ready_off  = isset( $listed[1] ) && abh_physical_catalog_ready( $listed[1] );
+	$kept_key   = abh_physical_catalog_field( 'upcitemdb', 'key', 0 );
+
+	delete_transient( 'abh_ebay_oauth_token' );
+	add_filter( 'pre_http_request', $stub, 10, 3 );
+	$one_run = abh_physical_catalog_run( $facts, '', 'backup' );
+	remove_filter( 'pre_http_request', $stub, 10 );
+	delete_transient( 'abh_ebay_oauth_token' );
+	$one_hits = $hosts( $asked );
+
+	// The same two backups with both switches off: nothing left to ask, so the
+	// backup button stops offering a search it cannot run.
+	$both_off = abh_physical_catalog_entries_from_post(
+		array(
+			'p1' => array( 'provider' => 'upcmdb', 'key' => 'PWUPCMDBKEY0000000000000000000001' ),
+			'b1' => array( 'provider' => 'upcitemdb', 'key' => $upc_key ),
+			'b2' => array(
+				'provider' => 'ebay',
+				'app_id'   => $ebay_app,
+				'cert_id'  => $ebay_cert,
+			),
+		),
+		array()
+	);
+	update_option( 'abh_physical_catalogs', $both_off, false );
+	$off_named     = abh_physical_catalog_named_list();
+	$off_button    = abh_physical_search_buttons();
+	$off_any       = abh_physical_catalog_any_ready( false );
+	$off_key_saved = abh_physical_catalog_field( 'upcitemdb', 'key', 0 );
+	$asked      = array();
+	delete_transient( 'abh_ebay_oauth_token' );
+	add_filter( 'pre_http_request', $stub, 10, 3 );
+	$off_run = abh_physical_catalog_run( $facts, '', 'backup' );
+	remove_filter( 'pre_http_request', $stub, 10 );
+	delete_transient( 'abh_ebay_oauth_token' );
+	$off_hits = $hosts( $asked );
+
+	if ( is_array( $snapshot ) && $snapshot ) {
+		update_option( 'abh_physical_catalogs', $snapshot, false );
+	} else {
+		delete_option( 'abh_physical_catalogs' );
+	}
+
+	abh_test_physical_json(
+		array(
+			'flags'         => $flags,
+			'primary_ready' => $buttons['primary']['ready'],
+			'kept_key'      => $kept_key,
+			'off_key'       => $upc_key,
+			'ready_off'     => $ready_off,
+			'usable_off'    => function_exists( 'abh_physical_catalog_usable' ) && abh_physical_catalog_usable(
+				array(
+					'provider' => 'upcitemdb',
+					'enabled'  => false,
+				)
+			),
+			'naming'        => $named,
+			'backup_ready'  => $buttons['backup']['ready'],
+			'backup_help'   => $buttons['backup']['help'],
+			'backup_any'    => $any_backup,
+			'one_hits'      => $one_hits,
+			'one_rows'      => is_array( $one_run['editions'] ) ? count( $one_run['editions'] ) : -1,
+			'off_naming'    => $off_named,
+			'off_ready'     => $off_button['backup']['ready'],
+			'off_help'      => $off_button['backup']['help'],
+			'off_any'       => $off_any,
+			'off_hits'      => $off_hits,
+			'off_rows'      => is_array( $off_run['editions'] ) ? count( $off_run['editions'] ) : -1,
+			'off_kept_key'  => $off_key_saved,
+			'restored'      => get_option( 'abh_physical_catalogs', null ) === $snapshot,
+		)
+	);
+	return;
+}
+
+/**
+ * Reordering the list keeps every saved value with the row it belongs to.
+ *
+ * The page posts the same rows in a new order with every credential field blank,
+ * which is what it sends for a key that is already on file. Each row has to come
+ * back holding its own value, not the value of the row it changed places with,
+ * and a row posted as a different database must not inherit a field of the same
+ * name from the database it used to be: UPCMDB and UPCitemdb both call their key
+ * "key", so that mix-up would spend the wrong credential.
+ *
+ * The page is read as well: one row per saved database, no database picker on a
+ * row, and no "Other database" anywhere on it. The option is put back before the
+ * action answers, so the page right after this one is unchanged.
+ */
+if ( $action === 'catalog-order' ) {
+	$snapshot  = get_option( 'abh_physical_catalogs', null );
+	$upcmdb    = 'PWUPCMDBKEY0000000000000000000001';
+	$upcitemdb = 'PWUPCITEMDBKEY00000000000000000001';
+	$app_id    = 'APPID0000000000000001';
+	$cert_id   = 'CERTID00000000000001';
+	$saved     = array(
+		array(
+			'id'       => 'o1',
+			'provider' => 'upcmdb',
+			'fields'   => array( 'key' => $upcmdb ),
+			'enabled'  => true,
+		),
+		array(
+			'id'       => 'o2',
+			'provider' => 'upcitemdb',
+			'fields'   => array( 'key' => $upcitemdb ),
+			'enabled'  => true,
+		),
+		array(
+			'id'       => 'o3',
+			'provider' => 'ebay',
+			'fields'   => array( 'app_id' => $app_id, 'cert_id' => $cert_id ),
+			'enabled'  => true,
+		),
+	);
+	update_option( 'abh_physical_catalogs', $saved, false );
+
+	$before = array();
+	foreach ( abh_physical_catalog_entries() as $entry ) {
+		$before[] = abh_physical_catalog_entry_name( $entry );
+	}
+
+	// eBay moves to the top. Every field ships blank and the two backups keep
+	// their switch, which is the post the page sends when nothing was touched.
+	$moved = abh_physical_catalog_entries_from_post(
+		array(
+			'o3' => array( 'provider' => 'ebay', 'app_id' => '', 'cert_id' => '' ),
+			'o1' => array( 'provider' => 'upcmdb', 'key' => '', 'enabled' => '1' ),
+			'o2' => array( 'provider' => 'upcitemdb', 'key' => '', 'enabled' => '1' ),
+		),
+		$saved
+	);
+	update_option( 'abh_physical_catalogs', $moved, false );
+
+	$order = array();
+	$named = array();
+	$keys  = array();
+	$flags = array();
+	foreach ( abh_physical_catalog_entries() as $index => $entry ) {
+		$order[]              = $entry['id'] . ':' . abh_physical_catalog_entry_name( $entry );
+		$named[]              = abh_physical_catalog_slot_label( $index ) . ': ' . abh_physical_catalog_entry_name( $entry );
+		$keys[ $entry['id'] ] = implode( '|', $entry['fields'] );
+		$flags[]              = abh_physical_catalog_enabled( $entry );
+	}
+
+	// The same row posted as a different database, which is how a credential used
+	// to be carried across providers: the blank key stays blank, because the
+	// saved value belongs to the database that issued it.
+	$swapped     = abh_physical_catalog_entries_from_post(
+		array( 'o1' => array( 'provider' => 'upcitemdb', 'key' => '' ) ),
+		$saved
+	);
+	$swapped_key = isset( $swapped[0]['fields']['key'] ) ? $swapped[0]['fields']['key'] : 'not read';
+
+	$page_html = abh_physical_catalog_settings_html();
+
+	if ( is_array( $snapshot ) && $snapshot ) {
+		update_option( 'abh_physical_catalogs', $snapshot, false );
+	} else {
+		delete_option( 'abh_physical_catalogs' );
+	}
+
+	abh_test_physical_json(
+		array(
+			'before'         => $before,
+			'order'          => $order,
+			'named'          => $named,
+			'keys'           => $keys,
+			'flags'          => $flags,
+			'upcmdb_key'     => $upcmdb,
+			'upcitemdb_key'  => $upcitemdb,
+			'ebay_fields'    => $app_id . '|' . $cert_id,
+			'swapped_key'    => $swapped_key,
+			'rows'           => substr_count( $page_html, 'class="abh-catalog-row"' ) - count( abh_physical_catalog_providers() ),
+			'templates'      => substr_count( $page_html, 'class="abh-catalog-template"' ),
+			'providers'      => array_keys( abh_physical_catalog_providers() ),
+			'row_select'     => strpos( $page_html, 'abh-catalog-provider' ) !== false,
+			'other_database' => strpos( $page_html, 'Other database' ) !== false,
+			'restored'       => get_option( 'abh_physical_catalogs', null ) === $snapshot,
+		)
+	);
+	return;
+}
+
+/**
+ * The list holds a primary and two backups, and there is no way to add a third.
+ *
+ * Proves the cap holds at both ends of the option: a page that posts more rows
+ * than the list holds saves the first three, and a list written straight to the
+ * option with four rows reads as three, keeping the first three in order. A row
+ * naming a database the registry does not know is dropped without taking a slot,
+ * so only the databases a search could ask count against the cap. Proves the
+ * page says so as well, by hiding the picker and the button and showing the line
+ * that explains what frees a slot, then putting them back as soon as a row comes
+ * off the list.
+ */
+if ( $action === 'catalog-cap' ) {
+	$snapshot = get_option( 'abh_physical_catalogs', null );
+	// Every registry entry also renders one hidden template row, so the rows the
+	// page shows are whatever is left after those.
+	$templates = count( abh_physical_catalog_providers() );
+
+	// A stale page with a fourth row still on it, plus a row naming a database the
+	// registry does not know.
+	$posted = abh_physical_catalog_entries_from_post(
+		array(
+			'p1' => array( 'provider' => 'upcmdb', 'key' => 'PWUPCMDBKEY0000000000000000000001' ),
+			'x1' => array( 'provider' => 'nosuchdb', 'key' => 'NOSUCHKEY0000000000000000000000001' ),
+			'b1' => array( 'provider' => 'upcitemdb', 'key' => 'PWUPCITEMDBKEY00000000000000000001' ),
+			'b2' => array(
+				'provider' => 'ebay',
+				'app_id'   => 'APPID0000000000000001',
+				'cert_id'  => 'CERTID00000000000001',
+				'enabled'  => '1',
+			),
+			'b3' => array(
+				'provider' => 'ebay',
+				'app_id'   => 'APPID0000000000000002',
+				'cert_id'  => 'CERTID00000000000002',
+				'enabled'  => '1',
+			),
+		),
+		array()
+	);
+	update_option( 'abh_physical_catalogs', $posted, false );
+	$post_names = array();
+	foreach ( abh_physical_catalog_entries() as $entry ) {
+		$post_names[] = abh_physical_catalog_entry_name( $entry );
+	}
+	$full_page = abh_physical_catalog_settings_html();
+
+	// The same four rows written straight to the option, with eBay first so the
+	// order the first three are kept in is visible.
+	update_option(
+		'abh_physical_catalogs',
+		array(
+			array(
+				'id'       => 'cap1',
+				'provider' => 'ebay',
+				'fields'   => array( 'app_id' => 'APPID0000000000000001', 'cert_id' => 'CERTID00000000000001' ),
+				'enabled'  => true,
+			),
+			array(
+				'id'       => 'cap2',
+				'provider' => 'upcmdb',
+				'fields'   => array( 'key' => 'PWUPCMDBKEY0000000000000000000001' ),
+				'enabled'  => true,
+			),
+			array(
+				'id'       => 'cap3',
+				'provider' => 'upcitemdb',
+				'fields'   => array( 'key' => 'PWUPCITEMDBKEY00000000000000000001' ),
+				'enabled'  => true,
+			),
+			array(
+				'id'       => 'cap4',
+				'provider' => 'ebay',
+				'fields'   => array( 'app_id' => 'APPID0000000000000002', 'cert_id' => 'CERTID00000000000002' ),
+				'enabled'  => true,
+			),
+		),
+		false
+	);
+	$read_names = array();
+	foreach ( abh_physical_catalog_entries() as $entry ) {
+		$read_names[] = abh_physical_catalog_entry_name( $entry );
+	}
+	$read_count = count( abh_physical_catalog_named_list() );
+
+	// Two rows: there is room again.
+	update_option(
+		'abh_physical_catalogs',
+		array(
+			array(
+				'id'       => 'cap1',
+				'provider' => 'upcmdb',
+				'fields'   => array( 'key' => 'PWUPCMDBKEY0000000000000000000001' ),
+				'enabled'  => true,
+			),
+			array(
+				'id'       => 'cap2',
+				'provider' => 'ebay',
+				'fields'   => array( 'app_id' => 'APPID0000000000000001', 'cert_id' => 'CERTID00000000000001' ),
+				'enabled'  => true,
+			),
+		),
+		false
+	);
+	$room_page = abh_physical_catalog_settings_html();
+
+	if ( is_array( $snapshot ) && $snapshot ) {
+		update_option( 'abh_physical_catalogs', $snapshot, false );
+	} else {
+		delete_option( 'abh_physical_catalogs' );
+	}
+
+	abh_test_physical_json(
+		array(
+			'max'          => abh_physical_catalog_max_rows(),
+			'post_names'   => $post_names,
+			'read_names'   => $read_names,
+			'read_count'   => $read_count,
+			'rows_shown'   => substr_count( $full_page, 'class="abh-catalog-row"' ) - $templates,
+			'page_max'     => strpos( $full_page, 'id="abh_catalog_rows" data-max="' . abh_physical_catalog_max_rows() . '"' ) !== false,
+			'add_hidden'   => strpos( $full_page, '<p class="abh-catalog-add" style="display:none"' ) !== false,
+			'limit_shown'  => strpos( $full_page, '<p class="description abh-catalog-limit">' ) !== false,
+			'rows_room'    => substr_count( $room_page, 'class="abh-catalog-row"' ) - $templates,
+			'add_visible'  => strpos( $room_page, '<p class="abh-catalog-add">' ) !== false,
+			'limit_hidden' => strpos( $room_page, 'abh-catalog-limit" style="display:none"' ) !== false,
+			'restored'     => get_option( 'abh_physical_catalogs', null ) === $snapshot,
+		)
+	);
+	return;
+}
+
+/**
+ * Proves the catalog-creation seed never asks UPCitemdb, and that the on-demand
+ * leg Search Physical Media uses still does. Both provider hosts are stubbed so
+ * nothing leaves the box and no quota is spent: UPCMDB answers with an empty
+ * but successful payload, which is the one case that used to send the seed on
+ * to UPCitemdb (abh_upcitemdb_should_append() is true whenever fewer than three
+ * rows came back), while api.upcitemdb.com is counted.
+ */
+if ( $action === 'upcitemdb-guard' ) {
+	global $wpdb;
+	$wpdb->query(
+		"DELETE FROM {$wpdb->options}
+		 WHERE option_name LIKE '\\_transient\\_abh\\_upcitemdb\\_%'
+		    OR option_name LIKE '\\_transient\\_timeout\\_abh\\_upcitemdb\\_%'"
+	);
+	$facts = array(
+		'title' => 'ABH Playwright Physical Guard',
+		'year'  => 1999,
+	);
+	$calls = array(
+		'upcmdb'    => 0,
+		'upcitemdb' => 0,
+	);
+	$stub  = function ( $preempt, $args, $url ) use ( &$calls ) {
+		$url = (string) $url;
+		if ( false !== strpos( $url, 'api.upcitemdb.com' ) ) {
+			$calls['upcitemdb']++;
+			return array(
+				'headers'  => array(),
+				'body'     => wp_json_encode( array( 'code' => 'OK', 'total' => 0, 'items' => array() ) ),
+				'response' => array( 'code' => 200, 'message' => 'OK' ),
+				'cookies'  => array(),
+				'filename' => null,
+			);
+		}
+		if ( false !== strpos( $url, 'upcmdb' ) ) {
+			$calls['upcmdb']++;
+			return array(
+				'headers'  => array(),
+				'body'     => wp_json_encode( array( 'results' => array() ) ),
+				'response' => array( 'code' => 200, 'message' => 'OK' ),
+				'cookies'  => array(),
+				'filename' => null,
+			);
+		}
+		return $preempt;
+	};
+	add_filter( 'pre_http_request', $stub, 10, 3 );
+
+	// The creation seed. It runs UPCMDB and must stop there.
+	$create        = array();
+	$create_movie  = (int) wp_insert_post(
+		array(
+			'post_type'   => 'movie',
+			'post_status' => 'draft',
+			'post_title'  => 'ABH Playwright Physical Guard',
+		)
+	);
+	if ( $create_movie > 0 && function_exists( 'abh_physical_refill_upcmdb' ) ) {
+		update_post_meta( $create_movie, 'cf_imdb_id', 'tt0000001' );
+		$create = abh_physical_refill_upcmdb( $create_movie );
+	}
+	$create_calls  = $calls['upcitemdb'];
+	$create_upcmdb = $calls['upcmdb'];
+	if ( $create_movie > 0 ) {
+		wp_delete_post( $create_movie, true );
+	}
+
+	// The on-demand leg: what Search Physical Media reaches.
+	$kept = function_exists( 'abh_upcitemdb_append_editions' )
+		? abh_upcitemdb_append_editions(
+			array(
+				array(
+					'format' => 'dvd',
+					'label'  => 'ABH Playwright Physical',
+				),
+			),
+			$facts,
+			''
+		)
+		: array();
+	$on_calls = $calls['upcitemdb'] - $create_calls;
+
+	remove_filter( 'pre_http_request', $stub, 10 );
+
+	abh_test_physical_json(
+		array(
+			'ready'           => function_exists( 'abh_upcitemdb_ready' ) && abh_upcitemdb_ready(),
+			'create_upcmdb'   => $create_upcmdb,
+			'create_calls'    => $create_calls,
+			'create_rows'     => is_array( $create ) ? count( $create ) : -1,
+			'on_demand_calls' => $on_calls,
+			'kept_count'      => is_array( $kept ) ? count( $kept ) : -1,
+			'kept_row'        => is_array( $kept ) && ! empty( $kept[0]['label'] ) && 'ABH Playwright Physical' === $kept[0]['label'],
+		)
+	);
+	return;
+}
+
+/**
+ * A new catalog entry whose seed leaves two or fewer disc editions is queued,
+ * mailed once, and dismissible.
+ *
+ * abh_physical_seed_new_movie() is the only production caller of
+ * abh_physical_refill_upcmdb(), so driving it is driving catalog creation.
+ * UPCMDB is stubbed and counted; nothing leaves the box. The rows are shaped to
+ * survive abh_upcmdb_search_editions()' per-format cap (two per format, bar
+ * VHS/Betamax/LaserDisc), which makes the three-row leg a real negative rather
+ * than an argument count. three_calls proves UPCMDB was reached, so "no alert
+ * at three rows" cannot pass because the seed quietly did nothing.
+ */
+if ( $action === 'thin-alert' ) {
+	global $wpdb;
+	$wpdb->query(
+		"DELETE FROM {$wpdb->options}
+		 WHERE option_name LIKE '\\_transient\\_abh\\_upcmdb\\_%'
+		    OR option_name LIKE '\\_transient\\_timeout\\_abh\\_upcmdb\\_%'"
+	);
+	abh_physical_thin_alert_clear();
+
+	$mails  = array();
+	$record = function ( $args ) use ( &$mails ) {
+		$mails[] = array(
+			'to'      => isset( $args['to'] ) ? $args['to'] : '',
+			'subject' => isset( $args['subject'] ) ? $args['subject'] : '',
+			'body'    => isset( $args['message'] ) ? $args['message'] : '',
+		);
+		return $args;
+	};
+	add_filter( 'wp_mail', $record, 5 );
+
+	$row = function ( $format, $upc, $label ) {
+		return array(
+			'format'    => $format,
+			'publisher' => $label,
+			'upc'       => $upc,
+			'title'     => 'ABH Playwright Thin',
+		);
+	};
+	$rows_for = function ( $n ) use ( $row ) {
+		$rows = array();
+		if ( $n >= 1 ) {
+			$rows[] = $row( 'DVD', '012345678905', 'ABH Thin One' );
+		}
+		if ( $n >= 2 ) {
+			$rows[] = $row( 'DVD', '012345678912', 'ABH Thin Two' );
+		}
+		if ( $n >= 3 ) {
+			$rows[] = $row( 'Blu-ray', '012345678929', 'ABH Thin Three' );
+		}
+		if ( $n >= 4 ) {
+			$rows[] = $row( 'Blu-ray', '012345678936', 'ABH Thin Four' );
+		}
+		return $rows;
+	};
+
+	$payload = $rows_for( 3 );
+	$calls   = 0;
+	$stub    = function ( $preempt, $args, $url ) use ( &$payload, &$calls ) {
+		if ( false !== strpos( (string) $url, 'upcmdb' ) ) {
+			$calls++;
+			return array(
+				'headers'  => array(),
+				'body'     => wp_json_encode( array( 'results' => $payload ) ),
+				'response' => array( 'code' => 200, 'message' => 'OK' ),
+				'cookies'  => array(),
+				'filename' => null,
+			);
+		}
+		return $preempt;
+	};
+	add_filter( 'pre_http_request', $stub, 10, 3 );
+
+	// Create one film through the real creation seed, resetting the mail log.
+	$seed = function ( $title, $imdb, $rows ) use ( &$payload, &$mails ) {
+		$payload = $rows;
+		$mails   = array();
+		$id      = (int) wp_insert_post(
+			array(
+				'post_type'   => 'movie',
+				'post_status' => 'draft',
+				'post_title'  => $title,
+			)
+		);
+		if ( $id < 1 ) {
+			return 0;
+		}
+		update_post_meta( $id, 'cf_imdb_id', $imdb );
+		abh_physical_seed_new_movie( $id );
+		return $id;
+	};
+
+	// Three rows is not thin.
+	$calls     = 0;
+	$three     = $seed( 'ABH Playwright Thin Three', 'tt0000103', $rows_for( 3 ) );
+	$q3        = abh_physical_thin_queue_get();
+	$m3        = count( $mails );
+	$c3        = $calls;
+
+	// Two rows is the boundary: still thin.
+	$two       = $seed( 'ABH Playwright Thin Two', 'tt0000102', $rows_for( 2 ) );
+	$q2        = abh_physical_thin_queue_get();
+	$m2        = count( $mails );
+	$two_count = isset( $q2[ $two ] ) ? (int) $q2[ $two ] : -1;
+
+	// No rows at all: thin, and the count reads as none.
+	$zero       = $seed( 'ABH Playwright Thin Zero', 'tt0000100', array() );
+	$q0         = abh_physical_thin_queue_get();
+	$m0         = $mails;
+	$zero_count = isset( $q0[ $zero ] ) ? (int) $q0[ $zero ] : -1;
+
+	// Re-raising the same film must not queue or mail twice.
+	$mails  = array();
+	$again  = abh_physical_thin_alert_raise( $zero, 0 );
+	$dedupe = count( $mails );
+	$queued = abh_physical_thin_queue_get();
+
+	// Dismissal drops one film and leaves the other.
+	abh_physical_thin_queue_remove( $zero );
+	$after_remove = abh_physical_thin_queue_get();
+
+	// A deleted film is pruned out of the queue.
+	if ( $two > 0 ) {
+		if ( function_exists( 'abh_edition_list' ) ) {
+			foreach ( abh_edition_list( $two ) as $edition ) {
+				wp_delete_post( (int) $edition->ID, true );
+			}
+		}
+		wp_delete_post( $two, true );
+	}
+	$after_prune = abh_physical_thin_queue_prune();
+
+	abh_physical_thin_alert_clear();
+	$after_clear = abh_physical_thin_queue_get();
+
+	remove_filter( 'pre_http_request', $stub, 10 );
+	remove_filter( 'wp_mail', $record, 5 );
+
+	foreach ( array( $three, $zero ) as $id ) {
+		if ( $id > 0 && function_exists( 'abh_edition_list' ) ) {
+			foreach ( abh_edition_list( $id ) as $edition ) {
+				wp_delete_post( (int) $edition->ID, true );
+			}
+		}
+		if ( $id > 0 ) {
+			wp_delete_post( $id, true );
+		}
+	}
+
+	$first = isset( $m0[0] ) ? $m0[0] : array();
+	abh_test_physical_json(
+		array(
+			'three_calls'   => $c3,
+			'three_queued'  => isset( $q3[ $three ] ),
+			'three_mails'   => $m3,
+			'two_count'     => $two_count,
+			'two_mails'     => $m2,
+			'zero_count'    => $zero_count,
+			'zero_mails'    => count( $m0 ),
+			'zero_to'       => isset( $first['to'] ) ? $first['to'] : '',
+			'admin_email'   => (string) get_option( 'admin_email' ),
+			'zero_subject'  => isset( $first['subject'] ) && false !== strpos( (string) $first['subject'], 'few disc editions' ),
+			'zero_body'     => isset( $first['body'] ) && false !== strpos( (string) $first['body'], 'no disc editions' ),
+			'label_zero'    => abh_physical_thin_count_label( 0 ),
+			'label_one'     => abh_physical_thin_count_label( 1 ),
+			'label_two'     => abh_physical_thin_count_label( 2 ),
+			'label_three'   => abh_physical_thin_count_label( 3 ),
+			'dedupe_queued' => ! empty( $again['queued'] ),
+			'dedupe_mailed' => ! empty( $again['mailed'] ),
+			'dedupe_mails'  => $dedupe,
+			'dedupe_count'  => count( $queued ),
+			'removed'       => ! isset( $after_remove[ $zero ] ),
+			'others_kept'   => isset( $after_remove[ $two ] ),
+			'pruned'        => ! isset( $after_prune[ $two ] ),
+			'cleared'       => $after_clear === array(),
+		)
+	);
+	return;
+}
+
+/**
+ * Borrow a published film so the creation notice has something to render. The
+ * notice prunes anything that is not a movie, so the borrowed id must be real.
+ */
+if ( $action === 'thin-notice' ) {
+	$picked = abh_test_physical_pick_movies();
+	$id     = (int) $picked['without'];
+	if ( $id < 1 ) {
+		$id = (int) $picked['with'];
+	}
+	if ( $id < 1 ) {
+		abh_test_physical_json( array( 'error' => 'No published movie to borrow.' ) );
+		return;
+	}
+	abh_physical_thin_queue_save( array( $id => 0 ) );
+	$edit = get_edit_post_link( $id, 'raw' );
+	abh_test_physical_json(
+		array(
+			'id'    => $id,
+			'label' => abh_physical_empty_movie_label( $id ),
+			'edit'  => is_string( $edit ) ? $edit : '',
+		)
+	);
+	return;
+}
+
 abh_test_physical_json( array( 'error' => 'Unknown action.' ) );

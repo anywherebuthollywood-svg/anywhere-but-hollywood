@@ -1,5 +1,6 @@
 const { test, expect } = require('@playwright/test');
 const { expectNoStaffEditLinks, openFirstWriteup, openMyLibrary } = require('./support/nav');
+const { mailBodies, waitForMail } = require('./support/mail');
 const { execFileSync } = require('node:child_process');
 
 function clearContactRateLimit() {
@@ -16,12 +17,6 @@ function clearContactRateLimit() {
     ],
     { stdio: 'ignore' }
   );
-}
-
-async function mailhogBodies() {
-  const response = await fetch('http://127.0.0.1:15400/api/v2/messages');
-  const data = await response.json();
-  return (data.items || []).map((item) => item.Content?.Body || '');
 }
 
 test('homepage lists movie writeups', { tag: '@anonymous' }, async ({ page }) => {
@@ -146,7 +141,7 @@ test('contact form rejects empty input, drops the honeypot, and accepts a real m
   await page.locator('#abh_message').fill(`Honeypot ${token}`);
   await page.getByRole('button', { name: 'Send message' }).click();
   await expect(page.locator('.abh-contact-success')).toContainText('your message is on its way');
-  const afterHoneypot = await mailhogBodies();
+  const afterHoneypot = await mailBodies();
   expect(afterHoneypot.some((body) => body.includes(`Honeypot ${token}`))).toBe(false);
 
   clearContactRateLimit();
@@ -158,16 +153,9 @@ test('contact form rejects empty input, drops the honeypot, and accepts a real m
   await page.getByRole('button', { name: 'Send message' }).click();
   await expect(page.locator('.abh-contact-success')).toContainText('your message is on its way');
 
-  let found = false;
-  for (let attempt = 0; attempt < 10; attempt += 1) {
-    const bodies = await mailhogBodies();
-    if (bodies.some((body) => body.includes(`Hello from ${token}`))) {
-      found = true;
-      break;
-    }
-    await page.waitForTimeout(300);
-  }
-  expect(found).toBe(true);
+  // The local mail catcher exposes messages in batches, so allow a real budget.
+  const delivered = await waitForMail((body) => body.includes(`Hello from ${token}`));
+  expect(delivered).toBe(true);
 });
 
 test('legacy paths redirect', { tag: '@anonymous' }, async ({ request }) => {

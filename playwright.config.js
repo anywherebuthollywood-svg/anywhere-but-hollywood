@@ -17,6 +17,7 @@ module.exports = defineConfig({
   fullyParallel: false,
   workers: 1,
   retries: 0,
+  globalSetup: require.resolve('./tests/support/run-lock'),
   use,
   projects: [
     {

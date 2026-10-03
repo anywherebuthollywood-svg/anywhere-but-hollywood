@@ -1,8 +1,7 @@
 const { test, expect } = require('@playwright/test');
-const { expectNoStaffEditLinks, expectSignedIn, expectSignedOut, newAbhContext, openMyLibrary, signOut, tap } = require('./support/nav');
+const { expectNoStaffEditLinks, expectSignedIn, expectSignedOut, newAbhContext, openMyLibrary, signIn, signOut, tap } = require('./support/nav');
 const { execFileSync } = require('node:child_process');
 
-const PASSWORD = 'Local-playwright-1';
 const MEMBER = 'abhplay1';
 const OTHER = 'abhplay2';
 const THIRD = 'abhplay3';
@@ -33,14 +32,6 @@ function wp(action, env = {}) {
 
 function memberContext(browser, testInfo) {
   return newAbhContext(browser, testInfo);
-}
-
-async function signIn(page, login) {
-  await page.goto('/login/');
-  await page.locator('#user_login').fill(login, { force: true });
-  await page.locator('#user_pass').fill(PASSWORD, { force: true });
-  await page.getByRole('button', { name: 'Sign in' }).click();
-  await expect(page).not.toHaveURL(/\/login\/?/);
 }
 
 async function openWriteup(page, index = 0) {
@@ -108,6 +99,12 @@ async function ratingCount(page) {
   }
   const match = (await label.innerText()).match(/([\d,]+)\s+ratings?/);
   return match ? Number(match[1].replace(/,/g, '')) : 0;
+}
+
+function watchFilter(page, value) {
+  // Labels read "All (n)", "Watched (n)", "Unwatched (n)", so a substring text
+  // filter for "Watched" also matches "Unwatched". Key off the radio value.
+  return page.locator(`label.watch-filter-opt:has(input[value="${value}"])`);
 }
 
 let socialWas = '0';
@@ -189,18 +186,18 @@ test.describe('member', () => {
     await page.locator('#sort-dropdown').selectOption('alpha-a-z');
     await expect(page).toHaveURL(/sort=alpha-a-z/);
 
-    await page.locator('label.watch-filter-opt', { hasText: 'Unwatched' }).click();
+    await watchFilter(page, 'unwatched').click();
     await expect(page).toHaveURL(/unwatched=1/);
     await expect.poll(async () => page.locator('.abh-library-grid img').evaluateAll((imgs) => imgs.map((img) => img.alt))).toEqual([expect.stringContaining(unwatched)]);
     await expect(page.locator('#sort-dropdown option[value="watched-down"]')).toHaveCount(0);
 
-    await page.locator('label.watch-filter-opt', { hasText: 'Watched' }).click();
+    await watchFilter(page, 'watched').click();
     await expect(page).toHaveURL(/watched=1/);
     await expect(page).toHaveURL(/sort=watched-down/);
     await expect.poll(async () => page.locator('.abh-library-grid img').evaluateAll((imgs) => imgs.map((img) => img.alt))).toEqual([expect.stringContaining(watched)]);
     await expect(page.locator('#sort-dropdown')).toHaveValue('watched-down');
 
-    await page.locator('label.watch-filter-opt', { hasText: 'All' }).click();
+    await watchFilter(page, 'all').click();
     await expect(page).toHaveURL(/sort=watched-down/);
     await expect(page.locator('#sort-dropdown option[value="watched-down"]')).toHaveCount(1);
 
@@ -446,7 +443,7 @@ test.describe('member', () => {
   test('signing out returns home and My Library requires sign-in', async ({ page }) => {
     await signIn(page, MEMBER);
     await signOut(page);
-    await expect(page).toHaveURL(/https:\/\/anywherebuthollywood\.local\/?$/);
+    await expect(page).toHaveURL((url) => url.pathname === '/');
     await expectSignedOut(page);
     await openMyLibrary(page);
     await expect(page).toHaveURL(/\/login\/?/);

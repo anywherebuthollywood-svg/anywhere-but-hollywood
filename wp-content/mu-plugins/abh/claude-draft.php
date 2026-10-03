@@ -55,10 +55,13 @@ function abh_claude_physical_model() {
 }
 
 /**
- * Whether Search Physical Media may call Claude after the catalogs.
+ * Whether Search Physical Media may fall back to Claude once the catalogs come
+ * up short. Off by default: the new-movie and drafting paths should reach for
+ * the databases first, and asking Claude is a deliberate choice on its own
+ * button.
  */
 function abh_claude_physical_search_enabled() {
-	return (string) get_option( 'abh_claude_physical_search', '1' ) !== '0';
+	return (string) get_option( 'abh_claude_physical_search', '0' ) !== '0';
 }
 
 function abh_claude_physical_ready() {
@@ -211,34 +214,14 @@ function abh_claude_settings_page() {
 		$ebay_camp = isset( $_POST['abh_ebay_campaign_id'] ) ? sanitize_text_field( wp_unslash( $_POST['abh_ebay_campaign_id'] ) ) : '';
 		$ebay_camp = preg_replace( '/[^0-9]/', '', $ebay_camp );
 		update_option( 'abh_ebay_campaign_id', $ebay_camp, false );
-		if ( isset( $_POST['abh_ebay_app_id'] ) ) {
-			$ebay_app = sanitize_text_field( wp_unslash( $_POST['abh_ebay_app_id'] ) );
-			$ebay_app = preg_replace( '/\s+/', '', $ebay_app );
-			if ( $ebay_app === '' || preg_match( '/^[A-Za-z0-9._-]{8,128}$/', $ebay_app ) ) {
-				update_option( 'abh_ebay_app_id', $ebay_app, false );
+		if ( isset( $_POST['abh_catalog'] ) && function_exists( 'abh_physical_catalog_entries_from_post' ) ) {
+			$ebay_before = array( abh_ebay_app_id(), abh_ebay_cert_id() );
+			$catalogs    = abh_physical_catalog_entries_from_post( wp_unslash( $_POST['abh_catalog'] ) );
+			if ( $catalogs ) {
+				update_option( 'abh_physical_catalogs', $catalogs, false );
+			}
+			if ( $ebay_before !== array( abh_ebay_app_id(), abh_ebay_cert_id() ) ) {
 				delete_transient( 'abh_ebay_oauth_token' );
-			}
-		}
-		if ( isset( $_POST['abh_ebay_cert_id'] ) && $_POST['abh_ebay_cert_id'] !== '' ) {
-			$ebay_cert = sanitize_text_field( wp_unslash( $_POST['abh_ebay_cert_id'] ) );
-			$ebay_cert = preg_replace( '/\s+/', '', $ebay_cert );
-			if ( preg_match( '/^[A-Za-z0-9._-]{8,128}$/', $ebay_cert ) ) {
-				update_option( 'abh_ebay_cert_id', $ebay_cert, false );
-				delete_transient( 'abh_ebay_oauth_token' );
-			}
-		}
-		if ( isset( $_POST['abh_upcmdb_api_key'] ) && $_POST['abh_upcmdb_api_key'] !== '' ) {
-			$upcmdb = sanitize_text_field( wp_unslash( $_POST['abh_upcmdb_api_key'] ) );
-			$upcmdb = preg_replace( '/\s+/', '', $upcmdb );
-			if ( strlen( $upcmdb ) >= 8 ) {
-				update_option( 'abh_upcmdb_api_key', $upcmdb, false );
-			}
-		}
-		if ( isset( $_POST['abh_upcitemdb_api_key'] ) && $_POST['abh_upcitemdb_api_key'] !== '' ) {
-			$upcitem = sanitize_text_field( wp_unslash( $_POST['abh_upcitemdb_api_key'] ) );
-			$upcitem = preg_replace( '/\s+/', '', $upcitem );
-			if ( strlen( $upcitem ) >= 8 ) {
-				update_option( 'abh_upcitemdb_api_key', $upcitem, false );
 			}
 		}
 		$amazon_tag = isset( $_POST['abh_amazon_tracking_id'] ) ? sanitize_text_field( wp_unslash( $_POST['abh_amazon_tracking_id'] ) ) : '';
@@ -281,8 +264,8 @@ function abh_claude_settings_page() {
 	echo '</select>';
 	echo '<p class="description">Used by Search Physical Media when Claude is allowed below. Haiku 4.5 is the default.</p>';
 	echo '</td></tr><tr><th>Claude physical search</th><td>';
-	echo '<label><input type="checkbox" name="abh_claude_physical_search" value="1"' . checked( abh_claude_physical_search_enabled(), true, false ) . ' /> Use Claude when UPCMDB, UPCitemdb, and eBay miss editions</label>';
-	echo '<p class="description">Uncheck to keep Search Physical Media on the catalogs only. Writeup drafts still use Claude.</p>';
+	echo '<label><input type="checkbox" name="abh_claude_physical_search" value="1"' . checked( abh_claude_physical_search_enabled(), true, false ) . ' /> Let the automatic searches fall back to Claude</label>';
+	echo '<p class="description">Off by default. On, drafting a writeup for a film with no editions asks Claude once the databases come up short, and so does the nightly refresh. <strong>Search with Claude</strong> on the movie editor and Compose asks Claude either way.</p>';
 	echo '</td></tr><tr><th><label for="abh_writeup_default_time">Default publish time</label></th><td>';
 	echo '<input type="time" id="abh_writeup_default_time" name="abh_writeup_default_time" value="' . esc_attr( abh_writeup_default_clock() ) . '" />';
 	$tz_label = function_exists( 'wp_timezone_string' ) ? wp_timezone_string() : '';
@@ -299,26 +282,11 @@ function abh_claude_settings_page() {
 	echo '</td></tr><tr><th><label for="abh_ebay_campaign_id">eBay campaign ID</label></th><td>';
 	echo '<input class="regular-text" type="text" id="abh_ebay_campaign_id" name="abh_ebay_campaign_id" value="' . esc_attr( function_exists( 'abh_ebay_campaign_id' ) ? abh_ebay_campaign_id() : '' ) . '" inputmode="numeric" autocomplete="off" placeholder="Paste after you create a campaign" />';
 	echo '<p class="description">From <a href="https://partnernetwork.ebay.com/" target="_blank" rel="noopener">eBay Partner Network</a> after you register and create a campaign. Leave blank until then. VHS, Betamax, LaserDisc, and any edition more than eight years old already link to an eBay search. This ID turns those into affiliate links and adds the disclosure.</p>';
-	echo '</td></tr><tr><th><label for="abh_ebay_app_id">eBay App ID</label></th><td>';
-	echo '<input class="regular-text" type="text" id="abh_ebay_app_id" name="abh_ebay_app_id" value="' . esc_attr( function_exists( 'abh_ebay_app_id' ) ? abh_ebay_app_id() : '' ) . '" autocomplete="off" placeholder="Client ID from developer.ebay.com" />';
-	echo '<p class="description">Production <em>App ID (Client ID)</em> from <a href="https://developer.ebay.com/my/keys" target="_blank" rel="noopener">developer.ebay.com</a>. Search Physical Media uses the Browse API when this and the Cert ID are set.</p>';
-	echo '</td></tr><tr><th><label for="abh_ebay_cert_id">eBay Cert ID</label></th><td>';
-	$has_ebay_cert = function_exists( 'abh_ebay_cert_id' ) && abh_ebay_cert_id() !== '';
-	echo '<input class="regular-text" type="password" id="abh_ebay_cert_id" name="abh_ebay_cert_id" value="" autocomplete="new-password" placeholder="' . ( $has_ebay_cert ? 'Cert ID saved — paste to replace' : 'Client Secret from developer.ebay.com' ) . '" />';
-	if ( $has_ebay_cert ) {
-		echo '<p style="color:#1e7e34">Cert ID saved.</p>';
-	}
-	echo '<p class="description">Production <em>Cert ID (Client Secret)</em> for the same app. Leave blank when saving other settings.</p>';
-	echo '</td></tr><tr><th><label for="abh_upcmdb_api_key">UPCMDB API key</label></th><td>';
-	$has_upcmdb = function_exists( 'abh_upcmdb_api_key' ) && abh_upcmdb_api_key() !== '';
-	echo '<input class="regular-text" type="password" id="abh_upcmdb_api_key" name="abh_upcmdb_api_key" value="" autocomplete="new-password" placeholder="' . ( $has_upcmdb ? 'Key saved — paste to replace' : 'Paste API key' ) . '" />';
-	if ( $has_upcmdb ) {
-		echo '<p style="color:#1e7e34">Key saved.</p>';
-	}
-	echo '<p class="description">From <a href="https://upcmdb.com/dashboard" target="_blank" rel="noopener">upcmdb.com</a>. Search Physical Media uses this first for DVD, Blu-ray, and 4K. The free plan is 500 lookups a month.</p>';
+	echo '</td></tr><tr><th>Physical media databases</th><td>';
+	echo function_exists( 'abh_physical_catalog_settings_html' ) ? abh_physical_catalog_settings_html() : '';
 	echo '</td></tr><tr><th>Physical listing refresh</th><td>';
 	echo '<label><input type="checkbox" name="abh_physical_refresh" value="1"' . checked( function_exists( 'abh_physical_refresh_enabled' ) && abh_physical_refresh_enabled(), true, false ) . ' /> Once a day, look up new disc editions from UPCMDB</label>';
-	echo '<p class="description">Live only. Twelve published movies a day, starting with those checked least recently, using the IMDb id so each pass is one lookup. New catalog rows are added; staff edits, member listings, and editions you removed stay put. If UPCMDB still finds nothing, you get an admin notice and email instead of a Claude search. Manual Search Physical Media can still use Claude when catalogs miss.</p>';
+	echo '<p class="description">Live only. Twelve published movies a day, starting with those checked least recently, using the IMDb id so each pass is one lookup. New catalog rows are added; staff edits, member listings, and editions you removed stay put. If UPCMDB still finds nothing, you get an admin notice and email. Manual searches can still ask the databases or Claude.</p>';
 	if ( function_exists( 'abh_physical_refresh_last_markup' ) ) {
 		echo abh_physical_refresh_last_markup();
 	}
@@ -330,13 +298,6 @@ function abh_claude_settings_page() {
 	if ( function_exists( 'abh_physical_empty_listing_markup' ) ) {
 		echo abh_physical_empty_listing_markup();
 	}
-	echo '</td></tr><tr><th><label for="abh_upcitemdb_api_key">UPCitemdb API key</label></th><td>';
-	$has_upcitem = function_exists( 'abh_upcitemdb_api_key' ) && abh_upcitemdb_api_key() !== '';
-	echo '<input class="regular-text" type="password" id="abh_upcitemdb_api_key" name="abh_upcitemdb_api_key" value="" autocomplete="new-password" placeholder="' . ( $has_upcitem ? 'Key saved — paste to replace' : 'Optional paid key' ) . '" />';
-	if ( $has_upcitem ) {
-		echo '<p style="color:#1e7e34">Key saved.</p>';
-	}
-	echo '<p class="description">Backup after UPCMDB from <a href="https://www.upcitemdb.com/api/" target="_blank" rel="noopener">upcitemdb.com</a>. Leave blank to use the free trial (100 requests a day, 20 searches). A paid key uses <code>/prod/v1</code>.</p>';
 	echo '</td></tr><tr><th><label for="abh_amazon_tracking_id">Amazon tracking ID</label></th><td>';
 	echo '<input class="regular-text" type="text" id="abh_amazon_tracking_id" name="abh_amazon_tracking_id" value="' . esc_attr( function_exists( 'abh_amazon_tracking_id' ) ? abh_amazon_tracking_id() : '' ) . '" autocomplete="off" placeholder="yoursite-20" />';
 	echo '<p class="description">From <a href="https://affiliate-program.amazon.com/" target="_blank" rel="noopener">Amazon Associates</a> after you are approved. It looks like <code>yoursite-20</code>. Leave blank until then. Recent DVD, Blu-ray, and 4K rows already link to an Amazon search. This ID turns those into affiliate links and adds the Associates disclosure.</p>';
@@ -1356,51 +1317,68 @@ function abh_claude_strip_title_restarts( $text ) {
 }
 
 /**
+ * Claude alone, for the Search with Claude button.
+ *
  * @param array  $facts
  * @param array  $examples
  * @param string $prompt
  * @return array[]|WP_Error
  */
-function abh_claude_request_physical( $facts, $examples, $prompt = '' ) {
-	$editions = array();
-	if ( function_exists( 'abh_upcmdb_ready' ) && abh_upcmdb_ready() && function_exists( 'abh_upcmdb_search_editions' ) ) {
-		$from_upc = abh_upcmdb_search_editions( $facts, $prompt );
-		if ( is_wp_error( $from_upc ) ) {
-			return $from_upc;
-		}
-		$editions = $from_upc;
+function abh_claude_physical_from_claude( $facts, $examples, $prompt = '' ) {
+	if ( abh_claude_api_key() === '' ) {
+		return new WP_Error( 'abh_claude_key', 'Add an Anthropic API key under Settings → Writeup drafts.' );
 	}
-	$itemdb_blocked = false;
-	if ( function_exists( 'abh_upcitemdb_ready' ) && abh_upcitemdb_ready() && function_exists( 'abh_upcitemdb_append_editions' ) && ( ! function_exists( 'abh_upcitemdb_should_append' ) || abh_upcitemdb_should_append( $editions, $facts ) ) ) {
-		$from_itemdb = abh_upcitemdb_append_editions( $editions, $facts, $prompt );
-		if ( is_wp_error( $from_itemdb ) ) {
-			$itemdb_blocked = in_array( $from_itemdb->get_error_code(), array( 'abh_upcitemdb_quota', 'abh_upcitemdb_fast' ), true );
-			if ( ! $editions ) {
-				return $from_itemdb;
-			}
-		} else {
-			$editions = $from_itemdb;
-		}
+	if ( ! abh_claude_physical_search_enabled() ) {
+		return new WP_Error( 'abh_claude_physical_off', 'Claude physical search is off. Turn it on under Settings → Writeup drafts.' );
 	}
-	if ( function_exists( 'abh_ebay_catalog_ready' ) && abh_ebay_catalog_ready() && function_exists( 'abh_ebay_search_editions' ) ) {
-		$from_ebay = abh_ebay_search_editions( $facts, $prompt );
-		if ( is_wp_error( $from_ebay ) && ! $editions ) {
-			return $from_ebay;
+	$messages = abh_claude_physical_messages( $facts, $examples, $prompt );
+	$text     = abh_claude_message( $messages['system'], $messages['user'], 4096, true );
+	if ( is_wp_error( $text ) ) {
+		return $text;
+	}
+	$editions = abh_claude_editions_from_response( $text );
+	if ( ! $editions ) {
+		return new WP_Error( 'abh_claude_empty', 'Claude did not find disc editions. Try again or add them by hand.' );
+	}
+	return $editions;
+}
+
+/**
+ * Disc editions for a film, from the saved databases and from Claude.
+ *
+ * Drafting a writeup for a film with no editions passes no source and gets the
+ * whole cascade: every saved database in order, primary first, then Claude when
+ * it is allowed. The buttons on the movie editor and Compose pass 'primary',
+ * 'backup', or 'claude' and get that one answer alone.
+ *
+ * @param array  $facts
+ * @param array  $examples
+ * @param string $prompt
+ * @param string $source primary|backup|claude|all
+ * @return array[]|WP_Error
+ */
+function abh_claude_request_physical( $facts, $examples, $prompt = '', $source = 'all' ) {
+	$source = abh_physical_search_source( $source );
+	if ( $source === 'claude' ) {
+		return abh_claude_physical_from_claude( $facts, $examples, $prompt );
+	}
+	if ( $source === 'primary' && ! abh_physical_catalog_any_ready( true ) ) {
+		return new WP_Error( 'abh_physical_primary_off', 'Add the primary database and its key under Settings → Writeup drafts.' );
+	}
+	if ( $source === 'backup' && ! abh_physical_catalog_any_ready( false ) ) {
+		return new WP_Error( 'abh_physical_backup_off', 'Add a backup database and its key under Settings → Writeup drafts.' );
+	}
+	$run            = abh_physical_catalog_run( $facts, $prompt, $source );
+	$editions       = $run['editions'];
+	$itemdb_blocked = $run['blocked'];
+	if ( $source === 'primary' || $source === 'backup' ) {
+		if ( $editions ) {
+			return $editions;
 		}
-		if ( ! is_wp_error( $from_ebay ) ) {
-			$have = array();
-			foreach ( $editions as $row ) {
-				$have[ $row['format'] ] = true;
-			}
-			foreach ( $from_ebay as $row ) {
-				$format = isset( $row['format'] ) ? $row['format'] : '';
-				$need   = $editions === array() || ( function_exists( 'abh_edition_format_is_obsolete' ) && abh_edition_format_is_obsolete( $format ) && empty( $have[ $format ] ) );
-				if ( $need ) {
-					$editions[]       = $row;
-					$have[ $format ] = true;
-				}
-			}
+		if ( is_wp_error( $run['error'] ) ) {
+			return $run['error'];
 		}
+		return new WP_Error( 'abh_claude_empty', abh_physical_catalog_empty_message( $source ) );
 	}
 	$has_hd  = function_exists( 'abh_upcitemdb_rows_have_hd' ) && abh_upcitemdb_rows_have_hd( $editions );
 	$film_yr = isset( $facts['year'] ) && preg_match( '/^\d{4}$/', (string) $facts['year'] ) ? (int) $facts['year'] : 0;
@@ -1410,17 +1388,13 @@ function abh_claude_request_physical( $facts, $examples, $prompt = '' ) {
 	}
 	$key = abh_claude_api_key();
 	if ( $key !== '' && abh_claude_physical_search_enabled() ) {
-		$messages = abh_claude_physical_messages( $facts, $examples, $prompt );
-		$text     = abh_claude_message( $messages['system'], $messages['user'], 4096, true );
-		if ( ! is_wp_error( $text ) ) {
-			$from_claude = abh_claude_editions_from_response( $text );
-			if ( $from_claude ) {
-				$editions = function_exists( 'abh_upcitemdb_merge_rows' )
-					? abh_upcitemdb_merge_rows( $editions, $from_claude )
-					: array_merge( $editions, $from_claude );
-			}
+		$from_claude = abh_claude_physical_from_claude( $facts, $examples, $prompt );
+		if ( ! is_wp_error( $from_claude ) ) {
+			$editions = function_exists( 'abh_upcitemdb_merge_rows' )
+				? abh_upcitemdb_merge_rows( $editions, $from_claude )
+				: array_merge( $editions, $from_claude );
 		} elseif ( ! $editions ) {
-			return $text;
+			return $from_claude;
 		}
 		if ( $editions ) {
 			return $editions;
@@ -1430,13 +1404,13 @@ function abh_claude_request_physical( $facts, $examples, $prompt = '' ) {
 	if ( $editions ) {
 		return $editions;
 	}
-	if ( ( function_exists( 'abh_upcmdb_ready' ) && abh_upcmdb_ready() ) || ( function_exists( 'abh_upcitemdb_ready' ) && abh_upcitemdb_ready() ) || ( function_exists( 'abh_ebay_catalog_ready' ) && abh_ebay_catalog_ready() ) ) {
-		return new WP_Error( 'abh_claude_empty', 'No disc editions were found. Try again or add them by hand.' );
+	if ( abh_physical_catalog_any_ready() ) {
+		return new WP_Error( 'abh_claude_empty', abh_physical_catalog_empty_message( 'all' ) );
 	}
 	if ( $key !== '' && ! abh_claude_physical_search_enabled() ) {
 		return new WP_Error( 'abh_claude_physical_off', 'Claude physical search is off. Turn it on under Settings → Writeup drafts, or add a catalog key.' );
 	}
-	return new WP_Error( 'abh_claude_key', 'Add a UPCMDB API key, eBay catalog keys, or an Anthropic API key under Settings → Writeup drafts.' );
+	return new WP_Error( 'abh_claude_key', 'Add a database and its key under Settings → Writeup drafts, or an Anthropic API key.' );
 }
 
 function abh_ajax_claude_physical() {
@@ -1471,7 +1445,8 @@ function abh_ajax_claude_physical() {
 	$exclude = isset( $_POST['movie_id'] ) ? (int) $_POST['movie_id'] : 0;
 	$prompt  = isset( $_POST['prompt'] ) ? sanitize_textarea_field( wp_unslash( $_POST['prompt'] ) ) : '';
 	$prompt  = abh_claude_trim_text( $prompt, 1500 );
-	$editions = abh_claude_request_physical( $facts, abh_claude_style_examples( $exclude ), $prompt );
+	$source  = isset( $_POST['source'] ) ? abh_physical_search_source( wp_unslash( $_POST['source'] ) ) : 'all';
+	$editions = abh_claude_request_physical( $facts, abh_claude_style_examples( $exclude ), $prompt, $source );
 	$movie_id = isset( $_POST['movie_id'] ) ? (int) $_POST['movie_id'] : 0;
 	if ( is_wp_error( $editions ) ) {
 		if ( function_exists( 'abh_physical_quota_alert_raise' ) ) {
@@ -1480,7 +1455,7 @@ function abh_ajax_claude_physical() {
 		if ( function_exists( 'abh_physical_record_manual_search' ) ) {
 			abh_physical_record_manual_search( $movie_id, $editions );
 		}
-		$status = in_array( $editions->get_error_code(), array( 'abh_claude_key', 'abh_claude_physical_off', 'abh_ebay_keys', 'abh_ebay_auth', 'abh_upcmdb_key', 'abh_upcmdb_auth', 'abh_upcmdb_quota', 'abh_upcitemdb_auth', 'abh_upcitemdb_quota' ), true ) ? 400 : 502;
+		$status = in_array( $editions->get_error_code(), array( 'abh_claude_key', 'abh_claude_physical_off', 'abh_physical_primary_off', 'abh_physical_backup_off', 'abh_ebay_keys', 'abh_ebay_auth', 'abh_upcmdb_key', 'abh_upcmdb_auth', 'abh_upcmdb_quota', 'abh_upcitemdb_auth', 'abh_upcitemdb_quota' ), true ) ? 400 : 502;
 		wp_send_json_error( array( 'message' => $editions->get_error_message() ), $status );
 	}
 	$notes = function_exists( 'abh_physical_notes_from_editions' ) ? abh_physical_notes_from_editions( $editions ) : '';

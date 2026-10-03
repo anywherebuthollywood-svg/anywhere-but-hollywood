@@ -24,6 +24,21 @@ function wp(action) {
   return JSON.parse(line.slice('ABH_JSON:'.length));
 }
 
+/**
+ * The embed tests borrow a real movie and give it a trailer through WP-CLI, so
+ * they only run where the DevKinsta container is up. Probe once, at load time,
+ * and skip with a reason instead of exploding a Docker-free run.
+ */
+const fixtureAvailable = (() => {
+  try {
+    execFileSync('docker', ['exec', 'devkinsta_fpm', 'wp', '--allow-root', '--version'], { stdio: 'ignore' });
+    return true;
+  } catch (error) {
+    return false;
+  }
+})();
+const FIXTURE_SKIP = 'Needs the DevKinsta docker CLI to borrow a movie with a trailer.';
+
 test('the trailer picker chooses the newest official YouTube trailer', { tag: '@local' }, () => {
   const res = wp('pick');
   expect(res.error).toBeUndefined();
@@ -44,16 +59,22 @@ test.describe('trailer embed on the writeup page', () => {
   let movie;
 
   test.beforeAll(() => {
+    if (!fixtureAvailable) {
+      return;
+    }
     movie = wp('setup');
     expect(movie.error, movie.error).toBeUndefined();
     expect(movie.path).toMatch(/^\/movie\//);
   });
 
   test.afterAll(() => {
-    wp('cleanup');
+    if (fixtureAvailable) {
+      wp('cleanup');
+    }
   });
 
   test('renders a play button on the poster hero', { tag: '@anonymous' }, async ({ page }) => {
+    test.skip(!fixtureAvailable, FIXTURE_SKIP);
     // Never let the embed actually reach YouTube; we only assert the src.
     await page.route(/youtube(-nocookie)?\.com/, (route) => route.abort());
 
@@ -70,6 +91,7 @@ test.describe('trailer embed on the writeup page', () => {
   });
 
   test('loads the youtube-nocookie iframe on click', { tag: '@anonymous' }, async ({ page }) => {
+    test.skip(!fixtureAvailable, FIXTURE_SKIP);
     await page.route(/youtube(-nocookie)?\.com/, (route) => route.abort());
     await page.goto(movie.path);
 

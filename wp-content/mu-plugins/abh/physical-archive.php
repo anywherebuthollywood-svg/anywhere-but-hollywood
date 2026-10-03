@@ -311,7 +311,15 @@ function abh_physical_seed_new_movie( $movie_id ) {
 	if ( ! function_exists( "abh_physical_refill_upcmdb" ) ) {
 		return;
 	}
-	abh_physical_refill_upcmdb( $movie_id );
+	$editions = abh_physical_refill_upcmdb( $movie_id );
+	// A thin list is the expected price of a fast page, since creation runs
+	// UPCMDB alone and no longer asks UPCitemdb. Record it once and tell the
+	// admin, who can add rows by hand or run Search Physical Media. A WP_Error
+	// is skipped on purpose: the quota alert already covers a refused lookup,
+	// and an error is not a thin catalog.
+	if ( is_array( $editions ) && count( $editions ) <= 2 && function_exists( "abh_physical_thin_alert_raise" ) ) {
+		abh_physical_thin_alert_raise( $movie_id, count( $editions ) );
+	}
 }
 
 function abh_physical_refill_upcmdb( $movie_id ) {
@@ -323,17 +331,20 @@ function abh_physical_refill_upcmdb( $movie_id ) {
 	if ( ! is_array( $facts ) || empty( $facts["title"] ) ) {
 		return new WP_Error( "abh_claude_film", "Could not load the film." );
 	}
-	$prompt   = (string) get_post_meta( $movie_id, "abh_claude_physical_prompt", true );
-	$editions = abh_upcmdb_search_editions( $facts, $prompt );
+	$prompt = (string) get_post_meta( $movie_id, "abh_claude_physical_prompt", true );
+	// IMDb only: the title-search leg is a second UPCMDB request on the click
+	// that creates the page, which doubles how long a cold function holds the
+	// visitor and doubles the lookup spend. The daily refresh already asks by
+	// IMDb id alone, and manual searches keep the title fallback.
+	$editions = abh_upcmdb_search_editions( $facts, $prompt, true );
 	if ( is_wp_error( $editions ) ) {
 		return $editions;
 	}
-	if ( function_exists( "abh_upcitemdb_append_editions" ) && ( ! function_exists( "abh_upcitemdb_should_append" ) || abh_upcitemdb_should_append( $editions, $facts ) ) ) {
-		$more = abh_upcitemdb_append_editions( $editions, $facts, $prompt );
-		if ( ! is_wp_error( $more ) ) {
-			$editions = $more;
-		}
-	}
+	// UPCitemdb is deliberately not asked here. Page creation is the one path a
+	// visitor sits and waits on, and the trial endpoint's rate-limit refusals
+	// cost about a second each for rows UPCMDB usually already has. Search
+	// Physical Media still asks UPCitemdb on demand, and drafting a writeup
+	// does too once the film has no editions, as may a later cron.
 	if ( ! $editions ) {
 		update_post_meta( $movie_id, "abh_physical_search_rev", "upcmdb-20260925" );
 		return array();
@@ -819,6 +830,142 @@ function abh_physical_quota_alert_raise( $error ) {
 	return $alert;
 }
 
+/**
+ * Films created from search whose seed left two or fewer disc editions.
+ *
+ * Kept apart from abh_physical_empty_queue on purpose. That one means "no
+ * editions at all" and is filled by the daily cron; this one means "created
+ * thin" and is filled by the creation seed. A film can land here without the
+ * cron ever reporting it empty (it has one or two rows), and a film with no
+ * rows can land in both, so each carries its own dismiss action rather than
+ * one queue trying to say both things.
+ *
+ * @return array<int,int> movie_id => edition count
+ */
+function abh_physical_thin_queue_get() {
+	$queue = get_option( "abh_physical_thin_queue", array() );
+	return is_array( $queue ) ? $queue : array();
+}
+
+function abh_physical_thin_queue_save( $queue ) {
+	update_option( "abh_physical_thin_queue", is_array( $queue ) ? $queue : array(), false );
+}
+
+function abh_physical_thin_queue_add( $movie_id, $count ) {
+	$movie_id = (int) $movie_id;
+	if ( $movie_id < 1 ) {
+		return false;
+	}
+	$queue = abh_physical_thin_queue_get();
+	if ( isset( $queue[ $movie_id ] ) ) {
+		return false;
+	}
+	$queue[ $movie_id ] = max( 0, (int) $count );
+	abh_physical_thin_queue_save( $queue );
+	return true;
+}
+
+function abh_physical_thin_queue_remove( $movie_id ) {
+	$movie_id = (int) $movie_id;
+	$queue    = abh_physical_thin_queue_get();
+	if ( ! isset( $queue[ $movie_id ] ) ) {
+		return;
+	}
+	unset( $queue[ $movie_id ] );
+	abh_physical_thin_queue_save( $queue );
+}
+
+/**
+ * Drop entries whose film was deleted or is no longer a movie.
+ *
+ * @return array<int,int>
+ */
+function abh_physical_thin_queue_prune() {
+	$queue = abh_physical_thin_queue_get();
+	$keep  = array();
+	foreach ( $queue as $id => $count ) {
+		$id = (int) $id;
+		if ( $id < 1 || "movie" !== get_post_type( $id ) ) {
+			continue;
+		}
+		$keep[ $id ] = max( 0, (int) $count );
+	}
+	if ( $keep !== $queue ) {
+		abh_physical_thin_queue_save( $keep );
+	}
+	return $keep;
+}
+
+function abh_physical_thin_count_label( $count ) {
+	$count = max( 0, (int) $count );
+	if ( $count < 1 ) {
+		return "no disc editions";
+	}
+	return $count === 1 ? "1 disc edition" : $count . " disc editions";
+}
+
+/**
+ * @param array<int,int> $films movie_id => edition count
+ * @return bool wp_mail() reported success
+ */
+function abh_physical_thin_alert_mail( $films ) {
+	$films = is_array( $films ) ? $films : array();
+	if ( ! $films ) {
+		return false;
+	}
+	$to = get_option( "admin_email" );
+	if ( ! is_string( $to ) || $to === "" || ! is_email( $to ) ) {
+		return false;
+	}
+	$site = wp_specialchars_decode( get_bloginfo( "name" ), ENT_QUOTES );
+	$n    = count( $films );
+	$subj = sprintf(
+		"[%s] %s",
+		$site,
+		$n === 1 ? "New film with few disc editions" : $n . " new films with few disc editions"
+	);
+	$body = "These films were created with two or fewer disc editions:\n\n";
+	foreach ( $films as $id => $count ) {
+		$id   = (int) $id;
+		$edit = get_edit_post_link( $id, "raw" );
+		$body .= "- " . abh_physical_empty_movie_label( $id ) . " — " . abh_physical_thin_count_label( $count ) . "\n";
+		if ( is_string( $edit ) && $edit !== "" ) {
+			$body .= "  " . $edit . "\n";
+		}
+	}
+	$body .= "\nPage creation searches UPCMDB alone. Add editions by hand or use Search Physical Media, which also asks UPCitemdb.\n";
+	return wp_mail(
+		$to,
+		$subj,
+		$body,
+		array( "Content-Type: text/plain; charset=UTF-8" )
+	);
+}
+
+/**
+ * Queue one thin film and mail the admin, once per film.
+ *
+ * @return array{movie_id:int,count:int,queued:bool,mailed:bool}
+ */
+function abh_physical_thin_alert_raise( $movie_id, $count ) {
+	$movie_id = (int) $movie_id;
+	$count    = max( 0, (int) $count );
+	$queued   = abh_physical_thin_queue_add( $movie_id, $count );
+	$mailed   = $queued
+		? (bool) abh_physical_thin_alert_mail( array( $movie_id => $count ) )
+		: false;
+	return array(
+		"movie_id" => $movie_id,
+		"count"    => $count,
+		"queued"   => $queued,
+		"mailed"   => $mailed,
+	);
+}
+
+function abh_physical_thin_alert_clear() {
+	delete_option( "abh_physical_thin_queue" );
+}
+
 function abh_physical_refresh_batch( $limit = 12 ) {
 	if ( ! function_exists( "abh_upcmdb_ready" ) || ! abh_upcmdb_ready() ) {
 		return array(
@@ -1001,6 +1148,69 @@ add_action(
 		}
 		check_admin_referer( "abh_physical_quota_dismiss" );
 		abh_physical_quota_alert_clear();
+		$back = wp_get_referer();
+		if ( ! is_string( $back ) || $back === "" ) {
+			$back = admin_url( "options-general.php?page=abh-claude" );
+		}
+		wp_safe_redirect( $back );
+		exit;
+	}
+);
+
+add_action(
+	"admin_notices",
+	function () {
+		if ( ! current_user_can( "manage_options" ) ) {
+			return;
+		}
+		$films = abh_physical_thin_queue_prune();
+		if ( ! $films ) {
+			return;
+		}
+		$show = array_slice( $films, 0, 8, true );
+		$more = count( $films ) - count( $show );
+		echo '<div class="notice notice-warning"><p>New films came in with two or fewer disc editions. Page creation searches UPCMDB alone — add editions by hand or use Search Physical Media.</p><ul>';
+		foreach ( $show as $id => $count ) {
+			$id   = (int) $id;
+			$edit = get_edit_post_link( $id, "raw" );
+			$drop = wp_nonce_url(
+				admin_url( "admin-post.php?action=abh_physical_thin_dismiss&movie_id=" . $id ),
+				"abh_physical_thin_dismiss"
+			);
+			echo "<li>";
+			if ( is_string( $edit ) && $edit !== "" ) {
+				echo '<a href="' . esc_url( $edit ) . '">' . esc_html( abh_physical_empty_movie_label( $id ) ) . "</a>";
+			} else {
+				echo esc_html( abh_physical_empty_movie_label( $id ) );
+			}
+			echo " — " . esc_html( abh_physical_thin_count_label( $count ) );
+			echo ' — <a href="' . esc_url( $drop ) . '">Dismiss</a></li>';
+		}
+		echo "</ul>";
+		if ( $more > 0 ) {
+			echo "<p>" . esc_html( $more === 1 ? "1 more." : $more . " more." ) . "</p>";
+		}
+		$clear = wp_nonce_url(
+			admin_url( "admin-post.php?action=abh_physical_thin_dismiss&movie_id=0" ),
+			"abh_physical_thin_dismiss"
+		);
+		echo '<p><a href="' . esc_url( $clear ) . '">Dismiss all</a></p></div>';
+	}
+);
+
+add_action(
+	"admin_post_abh_physical_thin_dismiss",
+	function () {
+		if ( ! current_user_can( "manage_options" ) ) {
+			wp_die( "You do not have permission to dismiss this notice." );
+		}
+		check_admin_referer( "abh_physical_thin_dismiss" );
+		$movie_id = isset( $_GET["movie_id"] ) ? (int) $_GET["movie_id"] : 0;
+		if ( $movie_id > 0 ) {
+			abh_physical_thin_queue_remove( $movie_id );
+		} else {
+			abh_physical_thin_alert_clear();
+		}
 		$back = wp_get_referer();
 		if ( ! is_string( $back ) || $back === "" ) {
 			$back = admin_url( "options-general.php?page=abh-claude" );

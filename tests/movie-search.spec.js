@@ -1,0 +1,105 @@
+const { test, expect } = require('@playwright/test');
+
+function headerSearch(page) {
+  return page.locator('form.abh-movie-search').first();
+}
+
+async function typeQuery(form, query) {
+  const input = form.locator('input[type="search"]');
+  await expect(input).toBeVisible();
+  await input.fill(query);
+  return input;
+}
+
+test.describe('movie search', { tag: '@anonymous' }, () => {
+  test('the search endpoint returns TMDB matches', async ({ request }) => {
+    const response = await request.get('/wp-json/abh/v1/search?query=matrix');
+    expect(response.ok()).toBeTruthy();
+
+    const rows = await response.json();
+    expect(Array.isArray(rows)).toBeTruthy();
+    expect(rows.length).toBeGreaterThan(0);
+
+    const match = rows.find((row) => /matrix/i.test(String(row.title)));
+    expect(match).toBeTruthy();
+    expect(Number.isInteger(match.id)).toBe(true);
+    expect(String(match.poster_url)).toMatch(/^https:\/\//);
+  });
+
+  test('typing a query lists results and Escape closes them', async ({ page }) => {
+    await page.goto('/');
+    const form = headerSearch(page);
+    const input = await typeQuery(form, 'matrix');
+
+    const results = form.locator('.abh-movie-search-results li[data-index]');
+    await expect(results.first()).toBeVisible({ timeout: 15000 });
+    await expect(results.first().locator('.abh-movie-search-title')).not.toBeEmpty();
+
+    await input.press('ArrowDown');
+    await expect(results.first()).toHaveClass(/is-active/);
+
+    await input.press('Escape');
+    await expect(form.locator('.abh-movie-search-results')).toBeHidden();
+  });
+
+  test('a one character query keeps the result list closed', async ({ page }) => {
+    await page.goto('/');
+    const form = headerSearch(page);
+    await typeQuery(form, 'm');
+    await page.waitForTimeout(750);
+    await expect(form.locator('.abh-movie-search-results')).toBeHidden();
+  });
+
+  test('picking a result resolves the movie and navigates to it', async ({ page }) => {
+    let ensureBody = '';
+    await page.route('**/wp-admin/admin-ajax.php', async (route) => {
+      const body = route.request().postData() || '';
+      if (!body.includes('action=abh_ensure_movie')) {
+        await route.continue();
+        return;
+      }
+      ensureBody = body;
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({ success: true, data: { url: '/movie/603/' } }),
+      });
+    });
+
+    await page.goto('/');
+    const form = headerSearch(page);
+    await typeQuery(form, 'matrix');
+    const first = form.locator('.abh-movie-search-results li[data-index]').first();
+    await expect(first).toBeVisible({ timeout: 15000 });
+    await first.click();
+
+    await expect(page).toHaveURL(/\/movie\/603\/?$/);
+    expect(ensureBody).toContain('action=abh_ensure_movie');
+    expect(ensureBody).toContain('tmdb_id=');
+    expect(ensureBody).toContain('nonce=');
+  });
+
+  test('a failed resolve reports the error status', async ({ page }) => {
+    await page.route('**/wp-admin/admin-ajax.php', async (route) => {
+      const body = route.request().postData() || '';
+      if (!body.includes('action=abh_ensure_movie')) {
+        await route.continue();
+        return;
+      }
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({ success: false }),
+      });
+    });
+
+    await page.goto('/');
+    const form = headerSearch(page);
+    await typeQuery(form, 'matrix');
+    const first = form.locator('.abh-movie-search-results li[data-index]').first();
+    await expect(first).toBeVisible({ timeout: 15000 });
+    await first.click();
+
+    await expect(form.locator('.abh-movie-search-status')).toHaveText('Could not load that movie.');
+  });
+});

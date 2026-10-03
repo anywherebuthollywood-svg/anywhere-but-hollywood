@@ -3,12 +3,31 @@ if ( ! defined( "ABSPATH" ) ) {
 	exit;
 }
 
+/**
+ * The key from the first UPCitemdb row on Settings → Writeup drafts. A blank
+ * key still answers '', which is the trial endpoint rather than a failure.
+ */
 function abh_upcitemdb_api_key() {
-	$key = get_option( "abh_upcitemdb_api_key", "" );
+	$key = function_exists( "abh_physical_catalog_field" ) ? abh_physical_catalog_field( "upcitemdb", "key" ) : "";
 	$key = is_string( $key ) ? trim( $key ) : "";
 	return strlen( $key ) >= 8 ? $key : "";
 }
 
+/**
+ * UPCitemdb asks for UPC codes, so it sits behind the catalogs that search by
+ * title. Three paths reach it: Search Physical Media on demand, drafting a
+ * writeup for a film that has no editions yet, and any later cron. Page
+ * creation is deliberately not one of them: it runs UPCMDB alone, so nobody
+ * waiting on a catalog page pays for the trial endpoint's rate-limit refusals,
+ * which used to add about a second to every new movie page for a row UPCMDB
+ * already had.
+ *
+ * There is no switch to consult, so this answers true whenever the plugin is
+ * loaded. Callers keep their function_exists() guards, and the automatic paths
+ * keep their own abh_upcitemdb_should_append() check.
+ *
+ * @return bool
+ */
 function abh_upcitemdb_ready() {
 	return true;
 }

@@ -3,8 +3,12 @@ if ( ! defined( "ABSPATH" ) ) {
 	exit;
 }
 
+/**
+ * The key from the first UPCMDB row on Settings → Writeup drafts, which may be
+ * the primary database or a backup, depending on the saved order.
+ */
 function abh_upcmdb_api_key() {
-	$key = get_option( "abh_upcmdb_api_key", "" );
+	$key = function_exists( "abh_physical_catalog_field" ) ? abh_physical_catalog_field( "upcmdb", "key" ) : "";
 	$key = is_string( $key ) ? trim( $key ) : "";
 	return strlen( $key ) >= 8 ? $key : "";
 }

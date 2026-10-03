@@ -531,16 +531,11 @@ add_action(
 					&& abh_user_can_compose_writeup()
 					&& function_exists( 'abh_claude_api_key' )
 					&& abh_claude_api_key() !== '';
-				$can_physical      = function_exists( 'abh_user_can_compose_writeup' )
-					&& abh_user_can_compose_writeup()
-					&& (
-						( function_exists( 'abh_claude_physical_ready' ) && abh_claude_physical_ready() )
-						|| ( function_exists( 'abh_ebay_catalog_ready' ) && abh_ebay_catalog_ready() )
-						|| ( function_exists( 'abh_upcmdb_ready' ) && abh_upcmdb_ready() )
-						|| ( function_exists( 'abh_upcitemdb_ready' ) && abh_upcitemdb_ready() )
-					);
-				$ebay_physical     = function_exists( 'abh_ebay_catalog_ready' ) && abh_ebay_catalog_ready();
-				$upcmdb_physical   = function_exists( 'abh_upcmdb_ready' ) && abh_upcmdb_ready();
+				// Capability only. A search source that is not set up yet still
+				// gets a button, disabled, with the settings hint in its title.
+				$can_physical      = function_exists( 'abh_user_can_compose_writeup' ) && abh_user_can_compose_writeup();
+				$physical_buttons  = $can_physical && function_exists( 'abh_physical_search_buttons' ) ? abh_physical_search_buttons() : array();
+				$physical_catalogs = function_exists( 'abh_physical_catalog_any_ready' ) && abh_physical_catalog_any_ready();
 				$claude_ready      = $can_claude && ( $claude_is_draft || $claude_is_catalog );
 				if ( $claude_ready ) {
 					$saved_angle   = (string) get_post_meta( $post->ID, 'abh_claude_angle', true );
@@ -1043,49 +1038,46 @@ add_action(
 				}
 				if ( $can_physical ) {
 					$saved_prompt = (string) get_post_meta( $post->ID, 'abh_claude_physical_prompt', true );
-					echo '<p style="margin:1rem 0 .35rem"><label for="abh_claude_physical_prompt"><strong>' . ( ( $upcmdb_physical || $ebay_physical || ( function_exists( 'abh_upcitemdb_ready' ) && abh_upcitemdb_ready() ) ) ? 'Search hint' : 'Prompt for Claude' ) . '</strong> <span style="font-weight:400;color:#646970">(optional)</span></label></p>';
+					echo '<p style="margin:1rem 0 .35rem"><label for="abh_claude_physical_prompt"><strong>' . ( $physical_catalogs ? 'Search hint' : 'Prompt for Claude' ) . '</strong> <span style="font-weight:400;color:#646970">(optional)</span></label></p>';
 					echo '<textarea name="abh_claude_physical_prompt" id="abh_claude_physical_prompt" rows="1" placeholder="' . esc_attr( 'Example: Criterion DVD in 2003 and Region A Blu-ray in 2011 only' ) . '" style="width:100%;max-width:100%;height:30px;min-height:30px;box-sizing:border-box;line-height:28px;padding:0 8px;resize:vertical;overflow:auto">' . esc_textarea( $saved_prompt ) . '</textarea>';
-					echo '<p class="description">' . ( ( $upcmdb_physical || $ebay_physical || ( function_exists( 'abh_upcitemdb_ready' ) && abh_upcitemdb_ready() ) ) ? 'Prefers matching labels or formats in the catalog results. Search adds to the list; existing editions stay unless you remove them.' : 'Sent with Search Physical Media. It can limit which editions to include. Search adds to the list; existing editions stay unless you remove them.' ) . '</p>';
+					echo '<p class="description">' . ( $physical_catalogs ? 'Prefers matching labels or formats in the catalog results. Search adds to the list; existing editions stay unless you remove them.' : 'Sent with Search with Claude. It can limit which editions to include. Search adds to the list; existing editions stay unless you remove them.' ) . '</p>';
 				}
 				$edition_rows = function_exists( 'abh_edition_rows_for_movie' ) ? abh_edition_rows_for_movie( $post->ID ) : array();
-				echo '<p style="display:flex;align-items:center;justify-content:space-between;gap:.75rem;margin:1rem 0 .35rem">';
-				echo '<strong>Disc editions</strong>';
-				if ( $can_physical ) {
-					echo '<button type="button" class="button" id="abh_editorial_physical">Search Physical Media</button>';
+				echo '<p style="margin:1rem 0 .35rem"><strong>Disc editions</strong></p>';
+				if ( $physical_buttons ) {
+					echo '<p class="abh-physical-buttons" style="display:flex;flex-wrap:wrap;gap:.4rem;margin:0 0 .5rem">';
+					foreach ( $physical_buttons as $source => $spec ) {
+						echo '<button type="button" class="button abh-physical-search" id="abh_editorial_physical_' . esc_attr( $source ) . '" data-source="' . esc_attr( $source ) . '" title="' . esc_attr( $spec['help'] ) . '"' . disabled( $spec['ready'], false, false ) . '>' . esc_html( $spec['label'] ) . '</button>';
+					}
+					echo '</p>';
 				}
-				echo '</p>';
 				if ( function_exists( 'abh_edition_admin_editor_html' ) ) {
 					echo '<style>.abh-edition-row{display:grid;grid-template-columns:8.5rem minmax(10rem,1fr) 9rem minmax(16rem,1.4fr);gap:.5rem;align-items:end;margin:0 0 .65rem;padding:.75rem;background:#f6f7f7;border:1px solid #dcdcde;border-radius:6px}.abh-edition-field{margin:0}.abh-edition-field label{display:block;margin:0 0 .25rem;font-weight:600;font-size:12px}.abh-edition-field select,.abh-edition-field input{width:100%;max-width:100%;box-sizing:border-box;min-width:0}.abh-edition-remove-wrap{margin:0 0 6px}@media (max-width:782px){.abh-edition-row{grid-template-columns:1fr 1fr}}</style>';
 					echo abh_edition_admin_editor_html( $edition_rows );
 					echo function_exists( 'abh_edition_admin_script' ) ? abh_edition_admin_script() : '';
 				}
 				if ( $can_physical ) {
-					if ( $upcmdb_physical && $ebay_physical ) {
-						$physical_status = 'Drafting a writeup searches automatically if the list is empty. Searches UPCMDB first, then UPCitemdb if that catalog is thin, then eBay for VHS, Betamax, and LaserDisc. Update the movie to save them.';
-					} elseif ( $upcmdb_physical ) {
-						$physical_status = 'Drafting a writeup searches automatically if the list is empty. Searches UPCMDB first, then UPCitemdb if that catalog is thin. Update the movie to save them.';
-					} elseif ( $ebay_physical ) {
-						$physical_status = 'Drafting a writeup searches automatically if the list is empty. Searches eBay listings for DVD, Blu-ray, 4K, VHS, Betamax, and LaserDisc and fills these fields. Update the movie to save them.';
-					} elseif ( function_exists( 'abh_upcitemdb_ready' ) && abh_upcitemdb_ready() ) {
-						$physical_status = 'Drafting a writeup searches automatically if the list is empty. Searches UPCitemdb for DVD, Blu-ray, 4K, VHS, Betamax, and LaserDisc when UPCMDB is thin. Update the movie to save them.';
-					} else {
-						$physical_status = 'Drafting a writeup searches automatically if the list is empty. Asks Claude for disc editions. Update the movie to save them.';
-					}
+					$physical_status = function_exists( 'abh_physical_search_status_text' )
+						? abh_physical_search_status_text( 'Update the movie to save them.' )
+						: 'Drafting a writeup searches automatically if the list is empty. Update the movie to save them.';
 					echo '<p class="description" id="abh_editorial_physical_status">' . esc_html( $physical_status ) . '</p>';
 				}
 				if ( $can_physical ) {
 					echo '<script>
 (function(){
-  var btn = document.getElementById("abh_editorial_physical");
   var status = document.getElementById("abh_editorial_physical_status");
-  if (!btn) return;
+  var buttons = Array.prototype.slice.call(document.querySelectorAll(".abh-physical-search"));
+  if (!buttons.length) return;
+  var wasDisabled = buttons.map(function (b) { return b.disabled; });
+  buttons.forEach(function (btn) {
   btn.addEventListener("click", function(e){
     e.preventDefault();
     var editor = window.abhEditionEditor;
-    btn.disabled = true;
+    buttons.forEach(function (other) { other.disabled = true; });
     if (status) status.textContent = "Searching…";
     var fd = new FormData();
     fd.append("action", "abh_claude_physical");
+    fd.append("source", btn.getAttribute("data-source") || "all");
     fd.append("nonce", ' . wp_json_encode( $claude_nonce ) . ');
     fd.append("mode", ' . wp_json_encode( $claude_manual ? 'manual' : 'tmdb' ) . ');
     fd.append("movie_id", ' . wp_json_encode( (string) (int) $post->ID ) . ');
@@ -1111,7 +1103,8 @@ add_action(
       .catch(function(){
         if (status) status.textContent = "The disc search failed. Try again.";
       })
-      .then(function(){ btn.disabled = false; });
+      .then(function(){ buttons.forEach(function (other, i) { other.disabled = wasDisabled[i]; }); });
+  });
   });
 })();
 </script>';

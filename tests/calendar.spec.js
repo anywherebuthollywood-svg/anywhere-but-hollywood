@@ -1,8 +1,7 @@
 const { test, expect } = require('@playwright/test');
 const { execFileSync } = require('node:child_process');
-const { tap } = require('./support/nav');
+const { signIn, tap } = require('./support/nav');
 
-const PASSWORD = 'Local-playwright-1';
 const MEMBER = 'abhplay1';
 
 function wp(action, env = {}) {
@@ -27,14 +26,6 @@ function wp(action, env = {}) {
     throw new Error(output);
   }
   return JSON.parse(line.slice('ABH_JSON:'.length));
-}
-
-async function signIn(page) {
-  await page.goto('/login/');
-  await page.locator('#user_login').fill(MEMBER, { force: true });
-  await page.locator('#user_pass').fill(PASSWORD, { force: true });
-  await page.getByRole('button', { name: 'Sign in' }).click();
-  await expect(page).not.toHaveURL(/\/login\/?/);
 }
 
 async function openWriteup(page, index = 0) {
@@ -147,7 +138,7 @@ test.describe('library calendar', { tag: '@local' }, () => {
   });
 
   test('opens on this month and keeps Next off until you leave it', async ({ page }) => {
-    await signIn(page);
+    await signIn(page, MEMBER);
     const cal = await openCalendar(page);
     const nowMonth = await cal.getAttribute('data-now');
     const today = await cal.getAttribute('data-today');
@@ -159,7 +150,7 @@ test.describe('library calendar', { tag: '@local' }, () => {
   });
 
   test('rapid month clicks stay in the client and Today snaps back', async ({ page }) => {
-    await signIn(page);
+    await signIn(page, MEMBER);
     const cal = await openCalendar(page);
     const nowMonth = await cal.getAttribute('data-now');
     const prev = cal.locator('.abh-log-cal-prev');
@@ -179,7 +170,7 @@ test.describe('library calendar', { tag: '@local' }, () => {
   });
 
   test('a dated viewing lands on its day and opens the journal', async ({ page }) => {
-    await signIn(page);
+    await signIn(page, MEMBER);
     const title = await openWriteup(page, 0);
     const modal = await openJournal(page);
     await checkWatched(modal);
@@ -198,7 +189,7 @@ test.describe('library calendar', { tag: '@local' }, () => {
   });
 
   test('month-only, year-only, and undated viewings sit in the extra buckets', async ({ page }) => {
-    await signIn(page);
+    await signIn(page, MEMBER);
     const probe = await openCalendar(page);
     const nowMonth = await probe.getAttribute('data-now');
     const year = nowMonth.slice(0, 4);
@@ -230,7 +221,7 @@ test.describe('library calendar', { tag: '@local' }, () => {
   });
 
   test('search hits jump the calendar to that viewing month', async ({ page }) => {
-    await signIn(page);
+    await signIn(page, MEMBER);
     const probe = await openCalendar(page);
     const nowMonth = await probe.getAttribute('data-now');
     const pastYear = String(parseInt(nowMonth.slice(0, 4), 10) - 1);

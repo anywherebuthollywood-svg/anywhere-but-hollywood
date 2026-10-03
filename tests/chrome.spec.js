@@ -1,8 +1,7 @@
 const { test, expect } = require('@playwright/test');
 const { execFileSync } = require('node:child_process');
-const { expectLibraryNav, mobileNav, openFirstWriteup, tap } = require('./support/nav');
+const { expectLibraryNav, mobileNav, openFirstWriteup, signIn, tap } = require('./support/nav');
 
-const PASSWORD = 'Local-playwright-1';
 const MEMBER = 'abhplay1';
 
 function wp(action, env = {}) {
@@ -27,14 +26,6 @@ function wp(action, env = {}) {
     throw new Error(output);
   }
   return JSON.parse(line.slice('ABH_JSON:'.length));
-}
-
-async function signIn(page) {
-  await page.goto('/login/');
-  await page.locator('#user_login').fill(MEMBER, { force: true });
-  await page.locator('#user_pass').fill(PASSWORD, { force: true });
-  await page.getByRole('button', { name: 'Sign in' }).click();
-  await expect(page).not.toHaveURL(/\/login\/?/);
 }
 
 async function openWriteup(page, index = 0) {
@@ -148,7 +139,7 @@ test.describe('header chrome as a member', { tag: '@local' }, () => {
   });
 
   test('the invite says My library, skips Open, and opens the library', async ({ page }) => {
-    await signIn(page);
+    await signIn(page, MEMBER);
     await page.goto('/');
     const invite = page.locator('.header-library-invite');
     await expect(invite).toBeVisible();
@@ -164,14 +155,14 @@ test.describe('header chrome as a member', { tag: '@local' }, () => {
   });
 
   test('My Library returns in the menu on pages without the invite', async ({ page }) => {
-    await signIn(page);
+    await signIn(page, MEMBER);
     await page.goto('/about/');
     await expect(page.locator('.header-library-invite')).toHaveCount(0);
     await expectLibraryNav(page, true);
   });
 
   test('the homepage invite docks on scroll', async ({ page }) => {
-    await signIn(page);
+    await signIn(page, MEMBER);
     await page.goto('/');
     const box = page.locator('.header-library-invite');
     await expect(box).toBeVisible();
@@ -189,7 +180,7 @@ test.describe('header chrome as a member', { tag: '@local' }, () => {
   });
 
   test('a journal viewing date jumps to that day on the calendar', async ({ page }) => {
-    await signIn(page);
+    await signIn(page, MEMBER);
     await openWriteup(page, 0);
     await addWatched(page);
     await page.getByRole('link', { name: 'View Library Entry' }).click();
@@ -206,7 +197,7 @@ test.describe('header chrome as a member', { tag: '@local' }, () => {
   });
 
   test('library watch filters stay on one compact row', async ({ page }) => {
-    await signIn(page);
+    await signIn(page, MEMBER);
     await openWriteup(page, 0);
     await addWatched(page);
     await page.goto('/library/');
@@ -223,7 +214,7 @@ test.describe('header chrome as a member', { tag: '@local' }, () => {
   });
 
   test('conversation tools sit in one row, stay in flow, and the arrow returns to comments', async ({ page }) => {
-    await signIn(page);
+    await signIn(page, MEMBER);
     await openWriteup(page, 0);
     const older = `chrome-older-${Date.now()}`;
     const newer = `chrome-newer-${Date.now()}`;

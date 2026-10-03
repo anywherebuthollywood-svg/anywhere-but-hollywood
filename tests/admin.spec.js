@@ -1,8 +1,7 @@
 const { test, expect } = require('@playwright/test');
-const { expectNoStaffEditLinks, expectSignedOut, mobileNav, openAdminMenu, openDrawer, openFirstWriteup, tap } = require('./support/nav');
+const { PASSWORD, dismissAdminEmailConfirm, expectNoStaffEditLinks, expectSignedOut, mobileNav, openAdminMenu, openDrawer, openFirstWriteup, signIn: signInAs, tap } = require('./support/nav');
 const { execFileSync } = require('node:child_process');
 
-const PASSWORD = 'Local-playwright-1';
 const ADMIN = 'abhplayadmin';
 
 function wp(action) {
@@ -29,28 +28,8 @@ function wp(action) {
 }
 
 async function signIn(page) {
-  await page.context().clearCookies();
-  await page.goto('/login/');
-  await page.locator('#user_login').fill(ADMIN, { force: true });
-  await page.locator('#user_pass').fill(PASSWORD, { force: true });
-  await page.getByRole('button', { name: 'Sign in' }).click();
-  try {
-    await page.waitForURL((url) => {
-      const href = url.toString();
-      return href.includes('confirm_admin_email') || !href.includes('/login');
-    }, { timeout: 20_000 });
-  } catch (err) {
-    const loginError = page.locator('#login_error');
-    if (await loginError.count()) {
-      throw new Error(await loginError.innerText());
-    }
-    throw err;
-  }
-  if (page.url().includes('confirm_admin_email')) {
-    await page.getByRole('link', { name: 'Remind me later' }).click();
-    await page.waitForURL((url) => !url.toString().includes('/login'));
-  }
-  await expect(page).not.toHaveURL(/\/login\/?/);
+  await signInAs(page, ADMIN, PASSWORD, { clearCookies: true });
+  await dismissAdminEmailConfirm(page);
   await page.goto('/');
   if (await mobileNav(page)) {
     await openDrawer(page);
@@ -98,7 +77,7 @@ test.describe('administrator', { tag: '@local' }, () => {
     await page.goto('/');
     const signOut = await openAdminMenu(page);
     await signOut.getByRole('link', { name: 'Sign Out' }).click();
-    await expect(page).toHaveURL(/https:\/\/anywherebuthollywood\.local\/?$/);
+    await expect(page).toHaveURL((url) => url.pathname === '/');
     await expectSignedOut(page);
   });
 
