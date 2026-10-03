@@ -112,7 +112,7 @@ function abh_nav_admin_links() {
 		array(
 			"key"   => "shots",
 			"url"   => abh_nav_shots_url(),
-			"label" => "Shots",
+			"label" => "ABH Movies",
 		),
 		array(
 			"key"   => "users",
@@ -596,7 +596,8 @@ jQuery(function ($) {
       var a = li.querySelector(":scope > a");
       if (!a) return;
       var label = (a.textContent || "").replace(/\s+/g, " ").trim();
-      if (a.getAttribute("data-abh-admin") === "1" || a.getAttribute("data-abh-shots") === "1" || label === "Shots" || label === "Admin") {
+      // "Shots" is the legacy label for the movie list drawer entry.
+      if (a.getAttribute("data-abh-admin") === "1" || a.getAttribute("data-abh-shots") === "1" || label === "ABH Movies" || label === "Shots" || label === "Admin") {
         li.parentNode.removeChild(li);
       }
     });

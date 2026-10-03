@@ -203,7 +203,7 @@ async function openAdminMenu(page) {
     await expect(toggle).toBeVisible();
     await toggle.click();
     const menu = toggle.locator('xpath=..').locator('ul');
-    await expect(menu.getByRole('link', { name: 'Shots', exact: true })).toBeVisible();
+    await expect(menu.getByRole('link', { name: 'ABH Movies', exact: true })).toBeVisible();
     return menu;
   }
   await page.getByRole('button', { name: 'Admin' }).click();

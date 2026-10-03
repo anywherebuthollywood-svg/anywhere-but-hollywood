@@ -69,9 +69,9 @@ add_action(
 			"movie",
 			array(
 				"labels"              => array(
-					"name"          => "Shots",
+					"name"          => "ABH Movies",
 					"singular_name" => "Movie",
-					"menu_name"     => "Shots",
+					"menu_name"     => "ABH Movies",
 					"all_items"     => "Movie entries",
 					"add_new"       => "Add Entry",
 					"add_new_item"  => "Add Entry",
