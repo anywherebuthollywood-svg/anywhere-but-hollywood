@@ -75,7 +75,7 @@ async function openJournal(page) {
   if (await add.count()) {
     await add.click();
   } else {
-    await page.getByRole('button', { name: 'Edit Log' }).click();
+    await page.getByRole('button', { name: 'Edit Watchlog' }).click();
   }
   const modal = page.locator('#abh-library-journal-modal');
   await expect(modal).toBeVisible();
@@ -222,6 +222,39 @@ test.describe('library calendar', { tag: '@local' }, () => {
     await expect(cal.locator('.abh-log-cal-bucket[data-kind="year"] .abh-log-cal-item')).toContainText(title);
     await expect(cal.locator('.abh-log-cal-bucket[data-kind="undated"]')).toContainText('No watch date');
     await expect(cal.locator('.abh-log-cal-bucket[data-kind="undated"] .abh-log-cal-item')).toContainText(title);
+  });
+
+  test('the journal drops its Date, Format, and Rating headers for one Watchlog', async ({ page }) => {
+    await signIn(page, MEMBER);
+    await openWriteup(page, 0);
+    const modal = await openJournal(page);
+    await checkWatched(modal);
+
+    await expect(modal.locator('.abh-library-viewings-head')).toHaveCount(0);
+
+    // The fields keep their own names for assistive tech, but the headers that
+    // sat above them are gone.
+    const row = modal.locator('.abh-library-viewing').first();
+    await expect(row.locator('.abh-library-viewing-format-label')).toHaveCount(0);
+    await expect(row.locator('.abh-library-viewing-date-label')).toHaveText('Today');
+    await expect(row.getByRole('group', { name: 'Date' })).toHaveCount(1);
+    await expect(row.getByRole('combobox', { name: 'Format' })).toHaveCount(1);
+
+    // Today rides the date row instead of taking a row of its own.
+    const today = await row.getByRole('button', { name: 'Today' }).boundingBox();
+    const dates = await row.locator('.abh-library-viewing-date-input').boundingBox();
+    const shared = Math.min(today.y + today.height, dates.y + dates.height) - Math.max(today.y, dates.y);
+    expect(shared).toBeGreaterThan(today.height / 2);
+
+    // The stars speak for themselves now.
+    await expect(modal.locator('.abh-library-rating legend')).toHaveCount(0);
+    const rating = modal.getByRole('radiogroup', { name: 'Rating' });
+    await expect(rating).toBeVisible();
+
+    // A blank rating centres on the card rather than hugging the left edge.
+    const field = await modal.locator('.abh-library-rating').boundingBox();
+    const stars = await modal.locator('.abh-library-stars').boundingBox();
+    expect(Math.abs(field.x + field.width / 2 - (stars.x + stars.width / 2))).toBeLessThan(8);
   });
 
   test('search hits jump the calendar to that viewing month', async ({ page }) => {

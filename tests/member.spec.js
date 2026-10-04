@@ -159,6 +159,10 @@ test.describe('member', () => {
     await page.getByRole('link', { name: 'View Library Entry' }).click();
     await expect(page).toHaveURL(/\/library\/entry\/\d+\/?$/);
     await expect(page.locator('#primary')).toContainText(title);
+    // The header's My library box owns that trip now, so the entry no longer
+    // repeats it as an in-page back link.
+    await expect(page.locator('.header-library-invite strong')).toHaveText('My library');
+    await expect(page.locator('.library-back')).toHaveCount(0);
     await expect(page.locator('.movie-rating [role="img"]')).toHaveAttribute('aria-label', 'Not rated');
     await expect(page.locator('.movie-rating .abh-avg-stars-empty svg')).toHaveCount(5);
 
@@ -311,6 +315,8 @@ test.describe('member', () => {
 
     await page.getByRole('link', { name: 'View Library Entry' }).click();
     await expect(page.locator('.movie-notes-text')).toHaveText(notes);
+    // The view page calls the section the Watchlog (the CSS uppercases it).
+    await expect(page.locator('.journal-viewings strong')).toHaveText('Watchlog');
     await expect(page.locator('.movie-rating [role="img"]')).toHaveAttribute('aria-label', /Rated 4\.0 out of 5/);
     await expect(page.locator('.journal-viewing-meta')).toContainText('Streaming');
     await expect(page.locator('a.journal-viewing-date')).toHaveAttribute('href', /view=viewings.*month=/);
@@ -320,8 +326,9 @@ test.describe('member', () => {
     await page.keyboard.press('Escape');
     await expect(modal).toBeHidden();
 
-    await page.getByRole('button', { name: 'Edit Log' }).click();
+    await page.getByRole('button', { name: 'Edit Watchlog' }).click();
     await expect(modal).toBeVisible();
+    await expect(page.locator('#abh-journal-title')).toHaveText('Edit Watchlog');
     await expect(modal.locator('.abh-library-note-input').first()).toHaveValue(notes);
     await modal.locator('.abh-library-note-input').first().fill(edited);
     const addViewing = modal.getByRole('button', { name: 'Add viewing' });
@@ -363,16 +370,21 @@ test.describe('member', () => {
     await expect(modal).toBeVisible();
 
     const rows = modal.locator('.abh-library-note-row');
-    const addNote = modal.getByRole('button', { name: 'Add Note, Link, or Video' });
+    const addNote = modal.getByRole('button', { name: 'Add note' });
     await expect(rows).toHaveCount(1);
-    await expect(addNote).toBeDisabled();
+    await expect(addNote).toBeEnabled();
     // The header is gone for good: the placeholder names the field, so a
     // "Notes, Links, or Videos" heading above it only repeated it.
     await expect(modal.locator('.abh-library-notes-title')).toHaveCount(0);
     await expect(rows.first().locator('.abh-library-note-input')).toHaveAttribute(
       'placeholder',
-      'Note, Link, or YouTube/Vimeo URL'
+      'Note, link, or video URL'
     );
+    // A lone note has nothing to sort against, so its grip stays out of sight
+    // until a second row gives it a job.
+    const grips = modal.locator('.abh-library-note-handle');
+    await expect(grips).toHaveCount(1);
+    await expect(grips.first()).toBeHidden();
 
     await rows.first().locator('.abh-library-note-input').fill(first);
     await expect(addNote).toBeEnabled();
@@ -381,14 +393,15 @@ test.describe('member', () => {
     // Rows added by the button are cloned from the same template, so the copy matches.
     await expect(rows.nth(1).locator('.abh-library-note-input')).toHaveAttribute(
       'placeholder',
-      'Note, Link, or YouTube/Vimeo URL'
+      'Note, link, or video URL'
     );
     await rows.nth(1).locator('.abh-library-note-input').fill(second);
 
     // The grip sorts rows. notes[] is submitted in DOM order, so moving a row is
     // the whole feature: no separate order field to save or keep in sync.
-    const handles = modal.locator('.abh-library-note-handle');
-    await expect(handles).toHaveCount(2);
+    await expect(grips).toHaveCount(2);
+    await expect(grips.first()).toBeVisible();
+    await expect(grips.nth(1)).toBeVisible();
     async function dragRow(from, to) {
       const grip = rows.nth(from).locator('.abh-library-note-handle');
       await grip.scrollIntoViewIfNeeded();
@@ -406,7 +419,7 @@ test.describe('member', () => {
     }
 
     // Keyboard: the focused grip moves its row with the arrow keys.
-    await handles.nth(1).focus();
+    await grips.nth(1).focus();
     await page.keyboard.press('ArrowUp');
     await expect(rows.first().locator('.abh-library-note-input')).toHaveValue(second);
     await expect(rows.nth(1).locator('.abh-library-note-input')).toHaveValue(first);
@@ -457,14 +470,14 @@ test.describe('member', () => {
     await expect(embed.locator('.abh-note-embed-play')).toBeHidden();
     const hide = embed.getByRole('button', { name: 'Hide video' });
     await expect(hide).toBeVisible();
-    // The Hide control rides on the video's top-right corner, not a row of its own.
-    await expect(embed.locator('.abh-note-embed-stage .abh-note-embed-close')).toHaveCount(1);
+    await expect(embed.locator('.abh-note-embed-stage .abh-note-embed-close')).toHaveCount(0);
+    await expect(embed.locator('.abh-note-embed-close')).toHaveCount(1);
     await hide.click();
     await expect(embed.locator('iframe.abh-note-embed-frame')).toHaveCount(0);
     await expect(embed.locator('.abh-note-embed-play')).toBeVisible();
 
     // Both rows round-trip back into the editor.
-    await page.getByRole('button', { name: 'Edit Log' }).click();
+    await page.getByRole('button', { name: 'Edit Watchlog' }).click();
     await expect(modal).toBeVisible();
     await expect(rows).toHaveCount(2);
     await expect(rows.first().locator('.abh-library-note-input')).toHaveValue(first);
@@ -481,7 +494,7 @@ test.describe('member', () => {
     await expect(modal).toBeVisible();
     const rows = modal.locator('.abh-library-note-row');
     await rows.first().locator('.abh-library-note-input').fill(`First ${watch}`);
-    await modal.getByRole('button', { name: 'Add Note, Link, or Video' }).click();
+    await modal.getByRole('button', { name: 'Add note' }).click();
     await rows.nth(1).locator('.abh-library-note-input').fill(`Second ${watch}`);
     await modal.locator('button[type="submit"]').click();
     await expect(page.getByRole('link', { name: 'View Library Entry' })).toBeVisible({ timeout: 15_000 });

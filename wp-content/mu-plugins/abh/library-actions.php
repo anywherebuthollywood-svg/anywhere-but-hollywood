@@ -47,7 +47,8 @@ if ( ! function_exists( 'abh_library_note_row_markup' ) ) {
  * Rows are indexed only by position, so no per-row id: the client renumbers
  * nothing, which keeps added and removed rows indistinguishable to the server.
  * The grip reorders rows in the DOM, and notes[] is read in DOM order, so a
- * drag is all the sorting that has to be persisted.
+ * drag is all the sorting that has to be persisted. A lone row has nothing to
+ * sort against, so the stylesheet hides its grip until a sibling row appears.
  *
  * @param string $value Row text.
  * @return string
@@ -57,7 +58,7 @@ function abh_library_note_row_markup( $value = '' ) {
 	$grip  = '<svg viewBox="0 0 12 20" aria-hidden="true" focusable="false"><circle cx="3" cy="4" r="1.5"/><circle cx="9" cy="4" r="1.5"/><circle cx="3" cy="10" r="1.5"/><circle cx="9" cy="10" r="1.5"/><circle cx="3" cy="16" r="1.5"/><circle cx="9" cy="16" r="1.5"/></svg>';
 	$html  = '<div class="abh-library-note-row">';
 	$html .= '<button type="button" class="abh-library-note-handle" aria-label="Reorder note">' . $grip . '</button>';
-	$html .= '<textarea class="abh-library-note-input" name="notes[]" rows="2" maxlength="1000" aria-label="Note" placeholder="Note, Link, or YouTube/Vimeo URL">' . esc_textarea( $value ) . '</textarea>';
+	$html .= '<textarea class="abh-library-note-input" name="notes[]" rows="2" maxlength="1000" aria-label="Note" placeholder="Note, link, or video URL">' . esc_textarea( $value ) . '</textarea>';
 	$html .= '<button type="button" class="abh-library-note-remove" aria-label="Remove note">&times;</button>';
 	$html .= '</div>';
 	return $html;
@@ -110,7 +111,6 @@ function abh_library_journal_form_markup( $row = null, $context = 'add' ) {
 	$html .= '</div>';
 	$html .= '<div class="abh-library-watched-fields"' . ( $watched ? '' : ' hidden' ) . '>';
 	$html .= '<div class="abh-library-viewings">';
-	$html .= '<div class="abh-library-viewings-head"><span>Log</span></div>';
 	$html .= '<div class="abh-library-viewings-list">';
 	foreach ( $viewings as $i => $viewing ) {
 		$html .= abh_library_viewing_row_markup( $i, $viewing, $choices, $today );
@@ -119,7 +119,7 @@ function abh_library_journal_form_markup( $row = null, $context = 'add' ) {
 	$html .= '<button type="button" class="abh-library-viewing-add">Add viewing</button>';
 	$html .= '</div>';
 	$star_svg = function_exists( 'abh_star_svg' ) ? abh_star_svg() : '<svg viewBox="0 0 20 20" aria-hidden="true" focusable="false"><path d="m10 .5 2.64 6.36 6.87.55-5.23 4.48 1.6 6.7L10 15l-5.88 3.59 1.6-6.7L.49 7.41l6.86-.55L10 .5Z"/></svg>';
-	$html    .= '<fieldset class="abh-library-rating"><legend>Rating</legend>';
+	$html    .= '<fieldset class="abh-library-rating">';
 	$html    .= '<div class="abh-library-stars" role="radiogroup" aria-label="Rating">';
 	$html    .= '<input type="hidden" name="rating" value="' . ( $rating >= 1 ? esc_attr( (string) $rating ) : '' ) . '" />';
 	for ( $i = 1; $i <= 5; $i++ ) {
@@ -139,7 +139,7 @@ function abh_library_journal_form_markup( $row = null, $context = 'add' ) {
 		$html .= abh_library_note_row_markup( $note_row );
 	}
 	$html .= '</div>';
-	$html .= '<button type="button" class="abh-library-note-add" disabled aria-disabled="true">Add Note, Link, or Video</button>';
+	$html .= '<button type="button" class="abh-library-note-add">Add note</button>';
 	$html .= '</div>';
 	$html .= '<p class="abh-journal-error" hidden role="alert"></p>';
 	$html .= '</div>';
@@ -173,12 +173,9 @@ function abh_library_viewing_row_markup( $index, $viewing = array(), $choices = 
 	$days_in  = ( $year !== '' && $month !== '' ) ? (int) date( 't', mktime( 0, 0, 0, (int) $month, 1, (int) $year ) ) : 31;
 	$html     = '<div class="abh-library-viewing">';
 	$html    .= '<span class="abh-library-viewing-date-label">';
-	$html    .= '<span id="abh-viewing-date-label-' . $index . '">Date</span>';
 	$html    .= '<button type="button" class="abh-library-viewing-today">Today</button>';
 	$html    .= '</span>';
-	$html    .= '<label class="abh-library-viewing-format-label" for="abh-viewing-format-' . $index . '">Format</label>';
-	$html    .= '<span class="abh-library-viewing-spacer" aria-hidden="true"></span>';
-	$html    .= '<div class="abh-library-viewing-date-input" role="group" aria-labelledby="abh-viewing-date-label-' . $index . '">';
+	$html    .= '<div class="abh-library-viewing-date-input" role="group" aria-label="Date">';
 	$html    .= '<select id="abh-viewing-year-' . $index . '" class="abh-library-viewing-year" name="viewings[' . $index . '][year]" aria-label="Year">';
 	$html    .= '<option value="">Year</option>';
 	for ( $y = $max_year; $y >= 1888; $y-- ) {
@@ -201,7 +198,7 @@ function abh_library_viewing_row_markup( $index, $viewing = array(), $choices = 
 	}
 	$html .= '</select>';
 	$html .= '</div>';
-	$html    .= '<select id="abh-viewing-format-' . $index . '" class="abh-library-viewing-format-input" name="viewings[' . $index . '][format]">';
+	$html    .= '<select id="abh-viewing-format-' . $index . '" class="abh-library-viewing-format-input" name="viewings[' . $index . '][format]" aria-label="Format">';
 	$html    .= '<option value="">Select format</option>';
 	foreach ( $choices as $choice ) {
 		$html .= '<option value="' . esc_attr( $choice ) . '"' . selected( $select, $choice, false ) . '>' . esc_html( $choice ) . '</option>';
@@ -209,7 +206,7 @@ function abh_library_viewing_row_markup( $index, $viewing = array(), $choices = 
 	$html .= '</select>';
 	$html .= '<button type="button" class="abh-library-viewing-remove" aria-label="Remove viewing">&times;</button>';
 	// The placeholder names the field, so a NOTE heading above it only repeats it.
-	$html .= '<input id="abh-viewing-note-' . $index . '" class="abh-library-viewing-note-input" type="text" name="viewings[' . $index . '][note]" value="' . esc_attr( $note ) . '" maxlength="140" aria-label="Viewing note" placeholder="Viewing Note (optional)" />';
+	$html .= '<input id="abh-viewing-note-' . $index . '" class="abh-library-viewing-note-input" type="text" name="viewings[' . $index . '][note]" value="' . esc_attr( $note ) . '" maxlength="140" aria-label="Viewing note" placeholder="Optional note" />';
 	$html .= '</div>';
 	return $html;
 }
@@ -445,6 +442,7 @@ add_action( "wp_footer", function () {
 .logged-in .abh-library-actions:not(.is-ready) .abh-library-add-wrap,
 .logged-in .abh-library-actions:not(.is-ready) .abh-library-remove-wrap { visibility: hidden; }
 .abh-library-watched-fields[hidden]{display:none!important;}
+.abh-library-watched-fields{gap:10px;}
 .abh-library-watch-toggle{display:inline-flex;align-items:stretch;padding:3px;border:1px solid #d7e0e6;border-radius:999px;background:#f4f7f9;gap:0;width:fit-content;}
 .abh-library-watch-opt{display:inline-flex;align-items:center;justify-content:center;margin:0;padding:7px 14px;border-radius:999px;font-size:.88rem;font-weight:650;color:#5c6f7c;cursor:pointer;user-select:none;line-height:1;}
 .abh-library-watch-opt:focus,.abh-library-watch-opt:focus-visible{outline:none;box-shadow:inset 0 0 0 2px #C98C28;}
@@ -457,9 +455,10 @@ html[data-abh-theme="dark"] .abh-library-watch-opt:has(input:checked){background
 .abh-journal-error{margin:0;color:#b42318;font-size:0.9rem;}
 .abh-journal-error[hidden]{display:none!important;}
 #abh-library-journal-modal.abh-confirm{align-items:center;overflow:hidden;padding:12px 12px max(12px,env(safe-area-inset-bottom,0px));background:rgba(20,34,44,.58);}
-#abh-library-journal-modal .abh-journal-card{max-width:460px;width:100%;max-height:calc(100vh - 24px);max-height:calc(100dvh - 24px);max-height:calc(100svh - 24px);margin:auto;padding:20px 18px 12px;border-radius:18px;display:flex;flex-direction:column;min-height:0;overflow:hidden;background:#fff;}
-#abh-library-journal-modal .abh-library-journal{display:flex;flex-direction:column;flex:1 1 0%;min-height:0;overflow:hidden;gap:12px;padding-bottom:0;}
-#abh-library-journal-modal .abh-library-journal-scroll{flex:1 1 0%;min-height:0!important;overflow-y:auto!important;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;display:flex;flex-direction:column;gap:16px;padding-bottom:4px;}
+#abh-library-journal-modal .abh-journal-card{max-width:460px;width:100%;max-height:calc(100vh - 24px);max-height:calc(100dvh - 24px);max-height:calc(100svh - 24px);margin:auto;padding:16px 16px 12px;border-radius:18px;display:flex;flex-direction:column;min-height:0;overflow:hidden;background:#fff;}
+#abh-library-journal-modal .abh-journal-card h2{margin:0 0 8px;}
+#abh-library-journal-modal .abh-library-journal{display:flex;flex-direction:column;flex:1 1 0%;min-height:0;overflow:hidden;gap:10px;padding-bottom:0;}
+#abh-library-journal-modal .abh-library-journal-scroll{flex:1 1 0%;min-height:0!important;overflow-y:auto!important;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;display:flex;flex-direction:column;gap:10px;padding-bottom:36px;scroll-padding-bottom:36px;}
 #abh-library-journal-modal .abh-library-journal > button.frm_submit,
 #abh-library-journal-modal .abh-library-journal > button[type="submit"]{position:relative;flex:0 0 auto;z-index:6;width:100%;margin:0;padding:12px 18px!important;border:2px solid #B67818!important;border-radius:999px!important;background:linear-gradient(180deg,#F4C15A 0%,#D48B1F 100%)!important;color:#2A4657!important;font-weight:700!important;box-shadow:0 -12px 16px rgba(255,255,255,.96);}
 #abh-library-journal-modal .abh-library-journal > button.frm_submit:hover,
@@ -477,27 +476,34 @@ html[data-abh-theme="dark"] #abh-library-journal-modal .abh-library-journal > bu
 html[data-abh-theme="dark"] #abh-library-journal-modal .abh-library-journal > button.frm_submit:focus:not(:hover),
 html[data-abh-theme="dark"] #abh-library-journal-modal .abh-library-journal > button[type="submit"]:focus:not(:hover){box-shadow:0 -22px 20px 10px #1b2a34!important;}
 .abh-library-viewings-list{position:relative;display:flex;flex-direction:column;gap:8px;}
-.abh-library-viewing{display:grid!important;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr) 28px;grid-template-areas:"date-label format-label remove" "date-input format-input remove" "note-input note-input note-input";column-gap:12px;row-gap:4px;align-items:center;padding:10px 10px 10px 12px;border:1px solid #e2e8ec;border-radius:12px;background:#fbfcfd;float:none!important;width:100%!important;position:relative;z-index:0;flex-shrink:0;isolation:isolate;}
+.abh-library-viewing{display:grid!important;grid-template-columns:auto minmax(0,1fr) 28px;grid-template-areas:"date-label date-input remove" "format-input format-input format-input" "note-input note-input note-input";column-gap:8px;row-gap:8px;align-items:center;padding:10px 10px 10px 12px;border:1px solid #e2e8ec;border-radius:12px;background:#fbfcfd;float:none!important;width:100%!important;position:relative;z-index:0;flex-shrink:0;isolation:isolate;box-sizing:border-box;}
+.abh-library-viewings-list .abh-library-viewing:only-child{grid-template-columns:auto minmax(0,1fr);grid-template-areas:"date-label date-input" "format-input format-input" "note-input note-input";}
+.abh-library-viewings-list .abh-library-viewing:only-child .abh-library-viewing-remove{display:none;}
 .abh-library-viewing>*{float:none!important;clear:none!important;max-width:none!important;}
-.abh-library-viewing-date-label{grid-area:date-label;display:flex!important;align-items:center;justify-content:space-between;gap:8px;position:relative;z-index:1;}
-.abh-library-viewing-today{margin:0;padding:10px 8px;min-height:44px;min-width:44px;border:0;background:transparent;color:#2A4657;font-size:.68rem;font-weight:700;letter-spacing:.04em;text-transform:uppercase;line-height:1;cursor:pointer;position:relative;z-index:2;flex:0 0 auto;touch-action:manipulation;}
+.abh-library-viewing-date-label{grid-area:date-label;display:flex!important;align-items:center;justify-content:flex-start;gap:8px;position:relative;z-index:1;}
+.abh-library-viewing-today{margin:0;padding:6px 8px;min-height:38px;min-width:0;border:0;background:transparent;color:#2A4657;font-size:.68rem;font-weight:700;letter-spacing:.04em;text-transform:uppercase;line-height:1;cursor:pointer;position:relative;z-index:2;flex:0 0 auto;touch-action:manipulation;white-space:nowrap;}
 .abh-library-viewing-today:hover,.abh-library-viewing-today:focus,.abh-library-viewing-today:focus-visible{color:#B67818;outline:none;}
-.abh-library-viewing-format-label{grid-area:format-label;}
-.abh-library-viewing-format-label{display:block;width:100%!important;margin:0;padding:0;font-size:.68rem;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:#7a8b95;}
-.abh-library-viewing-date-label{width:100%!important;margin:0;padding:0;font-size:.68rem;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:#7a8b95;}
+.abh-library-viewing-date-label{width:auto!important;margin:0;padding:0;font-size:.68rem;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:#7a8b95;}
 .abh-library-viewing-date-input{grid-area:date-input;display:flex!important;gap:6px;align-items:stretch;min-width:0;}
-.abh-library-viewing-date-input select{flex:1 1 0;min-width:0;width:auto!important;min-height:38px;margin:0!important;padding:6px 4px;border:1px solid #d7e0e6;border-radius:8px;font-size:.82rem;font-weight:500;color:#2A4657;background:#fff;}
+.abh-library-viewing-date-input select{flex:1 1 0;min-width:0;width:auto!important;min-height:38px;margin:0!important;padding:6px 8px;border:1px solid #d7e0e6;border-radius:8px;font-size:.82rem;font-weight:500;color:#2A4657;background:#fff;}
 .abh-library-viewing-date-input select:disabled{opacity:.55;cursor:not-allowed;background:#f3f6f8;}
 .abh-library-viewing-format-input{grid-area:format-input;}
 .abh-library-viewing-note-input{grid-area:note-input;}
-.abh-library-viewing-format-input,.abh-library-viewing-note-input{display:block!important;width:100%!important;min-width:0;min-height:38px;margin:0!important;padding:7px 10px;border:1px solid #d7e0e6;border-radius:8px;font-size:.92rem;font-weight:500;color:#2A4657;background:#fff;}
+.abh-library-viewing-format-input,.abh-library-viewing-note-input{display:block!important;width:100%!important;min-width:0;min-height:38px;margin:0!important;padding:7px 10px;border:1px solid #d7e0e6;border-radius:8px;font-size:.92rem;font-weight:500;color:#2A4657;background:#fff;box-sizing:border-box;}
 .abh-library-viewing-remove{grid-area:remove;align-self:center;justify-self:end;width:28px;height:28px;margin:0;padding:0;border:0;border-radius:999px;background:transparent;color:#8a9aa4;font-size:1.35rem;line-height:1;cursor:pointer;text-decoration:none;}
-.abh-library-viewing-add{align-self:flex-start;margin:2px 0 0;padding:7px 0;border:0;background:transparent;color:#2A4657;font-size:.88rem;font-weight:700;cursor:pointer;}
+#abh-library-journal-modal .abh-library-rating{position:relative;justify-content:center;margin:2px 0;}
+#abh-library-journal-modal .abh-library-rating-clear{position:absolute;right:0;top:50%;transform:translateY(-50%);}
+.abh-library-viewing-add{align-self:flex-start;margin:0;padding:4px 0;border:0;background:transparent;color:#2A4657;font-size:.88rem;font-weight:700;cursor:pointer;}
 .abh-library-viewing-add:disabled,.abh-library-viewing-add[aria-disabled="true"]{opacity:.4;cursor:not-allowed;}
 .abh-library-viewing-add::before{content:"+";margin-right:6px;}
 .abh-library-notes-list{display:flex;flex-direction:column;gap:8px;}
+.abh-library-notes-list .abh-library-note-row:only-child{grid-template-columns:minmax(0,1fr);gap:0;}
+.abh-library-notes-list .abh-library-note-row:only-child .abh-library-note-handle,
+.abh-library-notes-list .abh-library-note-row:only-child .abh-library-note-remove{display:none;}
+.abh-library-notes-list .abh-library-note-row:only-child .abh-library-note-input{grid-column:1;}
 .abh-library-note-row{display:grid!important;grid-template-columns:22px minmax(0,1fr) 28px;gap:6px;align-items:start;}
-.abh-library-notes textarea{min-height:64px;margin-top:0;text-transform:none;}
+.abh-library-note-input{grid-column:2;min-width:0;width:100%;box-sizing:border-box;}
+.abh-library-notes textarea{min-height:56px;margin-top:0;text-transform:none;}
 .abh-library-note-handle{grid-column:1;align-self:stretch;display:flex;align-items:flex-start;justify-content:center;width:22px;margin:9px 0 0;padding:0;border:0;background:transparent;color:#8a9aa4;cursor:grab;-webkit-tap-highlight-color:transparent;touch-action:none;}
 .abh-library-note-handle svg{display:block;width:12px;height:20px;fill:currentColor;}
 .abh-library-note-handle:hover,.abh-library-note-handle:focus,.abh-library-note-handle:focus-visible{color:#B67818;outline:none;}
@@ -505,10 +511,10 @@ html[data-abh-theme="dark"] #abh-library-journal-modal .abh-library-journal > bu
 .abh-library-note-row.is-dragging .abh-library-note-handle{cursor:grabbing;color:#B67818;}
 .abh-library-note-row.is-dragging .abh-library-note-input{border-color:#C98C28;box-shadow:0 10px 22px rgba(20,34,44,.22);}
 .abh-library-note-remove{grid-column:3;align-self:center;justify-self:end;width:28px;height:28px;margin:0;padding:0;border:0;border-radius:999px;background:transparent;color:#8a9aa4;font-size:1.35rem;line-height:1;cursor:pointer;text-decoration:none;}
-.abh-library-note-add{align-self:flex-start;margin:8px 0 0;padding:7px 0;border:0;background:transparent;color:#2A4657;font-size:.88rem;font-weight:700;text-transform:none;cursor:pointer;}
+.abh-library-note-add{align-self:flex-start;margin:4px 0 0;padding:5px 0;border:0;background:transparent;color:#2A4657;font-size:.88rem;font-weight:700;text-transform:none;cursor:pointer;}
+#abh-library-journal-modal .abh-library-notes{margin-bottom:0;}
 .abh-library-note-add:disabled,.abh-library-note-add[aria-disabled="true"]{opacity:.4;cursor:not-allowed;}
 .abh-library-note-add::before{content:"+";margin-right:6px;}
-@media (max-width:560px){.abh-library-viewing{grid-template-columns:1fr 28px!important;grid-template-areas:"date-label remove" "date-input date-input" "format-label format-label" "format-input format-input" "note-input note-input"!important;}}
 @media (max-width:768px){
 body.single-movie .abh-library-actions{margin:0 0 8px!important;gap:8px;justify-content:flex-start}
 body.single-movie .abh-library-add-wrap,body.single-movie .abh-library-remove-wrap{width:100%;flex-direction:column;gap:8px}
@@ -809,12 +815,6 @@ document.addEventListener("DOMContentLoaded", function () {
         if (el.classList.contains("abh-library-viewing-format-input")) el.id = "abh-viewing-format-" + i;
         if (el.classList.contains("abh-library-viewing-note-input")) el.id = "abh-viewing-note-" + i;
       });
-      var dateLabel = row.querySelector(".abh-library-viewing-date-label > span");
-      var formatLabel = row.querySelector(".abh-library-viewing-format-label");
-      if (dateLabel) dateLabel.id = "abh-viewing-date-label-" + i;
-      if (formatLabel) formatLabel.setAttribute("for", "abh-viewing-format-" + i);
-      var dateGroup = row.querySelector(".abh-library-viewing-date-input");
-      if (dateGroup) dateGroup.setAttribute("aria-labelledby", "abh-viewing-date-label-" + i);
     });
   }
 
@@ -906,26 +906,16 @@ document.addEventListener("DOMContentLoaded", function () {
     return out;
   }
 
-  function noteRowIsFilled(row) {
-    if (!row) return false;
-    var area = row.querySelector(".abh-library-note-input");
-    return !!(area && area.value.trim());
-  }
-
   function canAddNote(form) {
-    if (!form) return false;
-    var rows = form.querySelectorAll(".abh-library-note-row");
-    if (!rows.length) return true;
-    return noteRowIsFilled(rows[rows.length - 1]);
+    return !!form;
   }
 
   function syncAddNoteButton(form) {
     if (!form) return;
     var btn = form.querySelector(".abh-library-note-add");
     if (!btn) return;
-    var allow = canAddNote(form);
-    btn.disabled = !allow;
-    btn.setAttribute("aria-disabled", allow ? "false" : "true");
+    btn.disabled = false;
+    btn.removeAttribute("aria-disabled");
   }
 
   function addNoteRow(form, value) {
@@ -1100,7 +1090,7 @@ document.addEventListener("DOMContentLoaded", function () {
     if (!journalModal) return;
     var form = journalModal.querySelector("form.abh-library-journal");
     var heading = document.getElementById("abh-journal-title");
-    if (heading) heading.textContent = context === "edit" ? "Edit Log" : "Add to Library";
+    if (heading) heading.textContent = context === "edit" ? "Edit Watchlog" : "Add to Library";
     if (!form) return;
     form.setAttribute("data-context", context || "add");
     form.setAttribute("data-entry-id", item && item.entry_id ? String(item.entry_id) : "");

@@ -266,14 +266,14 @@ add_action(
 .movie-page-heading .abh-movie-share{flex:0 1 auto;margin:0;text-align:right}
 .abh-movie-share{margin:0 0 1.1rem;text-align:center}
 .abh-movie-share-label{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
-.abh-movie-share-list{display:flex;flex-wrap:wrap;justify-content:flex-end;align-items:center;gap:8px;margin:0;padding:0;list-style:none}
+.abh-movie-share-list{display:flex;flex-wrap:wrap;justify-content:flex-end;align-items:center;gap:10px;margin:0;padding:0;list-style:none}
 .abh-movie-share-list li{margin:0;padding:0}
-.abh-movie-share-btn{display:inline-flex;align-items:center;justify-content:center;width:36px;height:36px;padding:0;border:1px solid rgba(42,70,87,.22);border-radius:999px;background:#fff;color:#2A4657;text-decoration:none;cursor:pointer;box-shadow:0 1px 2px rgba(42,70,87,.06)}
-.abh-movie-share-btn svg{width:17px;height:17px;display:block}
+.abh-movie-share-btn{display:inline-flex;align-items:center;justify-content:center;width:42px;height:42px;padding:0;border:1px solid rgba(42,70,87,.38);border-radius:999px;background:#fff;color:#2A4657;text-decoration:none;cursor:pointer;box-shadow:0 2px 6px rgba(42,70,87,.12)}
+.abh-movie-share-btn svg{width:19px;height:19px;display:block}
 .abh-movie-share-btn:hover,.abh-movie-share-btn:focus-visible{background:linear-gradient(180deg,#F4C15A 0%,#D48B1F 100%);border-color:#B67818;color:#2A4657;outline:none}
 .abh-movie-share-note{margin:.45rem 0 0;color:#2A4657;font-size:.85rem}
 .abh-movie-share-note[hidden]{display:none!important}
-html[data-abh-theme="dark"] .abh-movie-share-btn{background:#1b2a34;border-color:rgba(244,193,90,.16);color:#eef4f8;box-shadow:none}
+html[data-abh-theme="dark"] .abh-movie-share-btn{background:#243744;border-color:rgba(244,193,90,.45);color:#f4c15a;box-shadow:0 2px 8px rgba(0,0,0,.28)}
 @media (max-width:768px){.movie-page-heading{flex-direction:column;align-items:stretch;gap:10px}.movie-page-heading .movie-page-title{flex:none;width:100%}.movie-page-heading .abh-movie-share{width:100%;text-align:left;margin:0}.movie-page-heading .abh-movie-share-list{justify-content:flex-start}.abh-movie-share{margin:0 0 .55rem}}
 </style>' . "\n";
 	},

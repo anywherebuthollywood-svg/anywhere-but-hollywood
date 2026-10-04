@@ -681,7 +681,9 @@ html[data-abh-theme="dark"] body.single-movie .comments-area .comments-title {
   border-top-color: var(--abh-border) !important;
 }
 
-html[data-abh-theme="dark"] .abh-justwatch {
+html[data-abh-theme="dark"] .abh-justwatch,
+html[data-abh-theme="dark"] .movie-page-watch .abh-discs,
+html[data-abh-theme="dark"] .movie-page-columns .abh-discs {
   background: var(--abh-card) !important;
   border-color: var(--abh-border) !important;
 }
@@ -916,6 +918,16 @@ html[data-abh-theme="dark"] .library-back {
   color: var(--abh-text) !important;
 }
 
+html[data-abh-theme="dark"] .movie-notes-text p {
+  background: var(--abh-card-2) !important;
+  border-color: var(--abh-border) !important;
+}
+
+html[data-abh-theme="dark"] .movie-notes-text p:has(> .abh-note-embed:only-child) {
+  background: transparent !important;
+  border: 0 !important;
+}
+
 html[data-abh-theme="dark"] .movie-fact dt,
 html[data-abh-theme="dark"] .movie-notes strong,
 html[data-abh-theme="dark"] .movie-watched strong {
@@ -951,6 +963,18 @@ html[data-abh-theme="dark"] .abh-note-embed-play:focus .abh-note-embed-name {
 
 html[data-abh-theme="dark"] .abh-note-embed-hint {
   color: var(--abh-muted) !important;
+}
+
+html[data-abh-theme="dark"] .abh-note-embed-close {
+  color: var(--abh-muted) !important;
+  background: transparent !important;
+  border: 0 !important;
+}
+
+html[data-abh-theme="dark"] .abh-note-embed-close:hover,
+html[data-abh-theme="dark"] .abh-note-embed-close:focus {
+  color: #e6b95f !important;
+  background: transparent !important;
 }
 
 html[data-abh-theme="dark"] .abh-library-note-add {

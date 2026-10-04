@@ -2139,8 +2139,23 @@ details.abh-disc-edit[open] > .abh-disc-form {
 
 .movie-notes-text p,
 .journal-note-lead {
-  margin: 0 0 0.75em;
-  line-height: 1.6;
+  margin: 0;
+  padding: 0.8rem 1rem;
+  border: 1px solid #e2e8ec;
+  border-radius: 12px;
+  background: #f7fafb;
+  line-height: 1.5;
+}
+
+.movie-notes-text p:has(> .abh-note-embed:only-child) {
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+
+.movie-notes-text p:last-child,
+.journal-quote p:last-child {
+  margin-bottom: 0;
 }
 
 .movie-notes-text p:last-child,
@@ -3556,7 +3571,8 @@ body.single-movie .abh-library-actions button.abh-remove-library:focus {
   flex-direction: column;
   gap: 16px;
   padding-right: 2px;
-  padding-bottom: 4px;
+  padding-bottom: 36px;
+  scroll-padding-bottom: 36px;
 }
 
 #abh-library-journal-modal .abh-library-journal > button.frm_submit,
@@ -3680,14 +3696,13 @@ body.single-movie .abh-library-actions button.abh-remove-library:focus {
 
 .abh-library-viewing {
   display: grid;
-  grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr) 28px;
+  grid-template-columns: auto minmax(0, 1fr) 28px;
   grid-template-areas:
-    "date-label format-label remove"
-    "date-input format-input remove"
-    "note-label note-label note-label"
+    "date-label date-input remove"
+    "format-input format-input format-input"
     "note-input note-input note-input";
-  column-gap: 12px;
-  row-gap: 4px;
+  column-gap: 8px;
+  row-gap: 8px;
   align-items: center;
   padding: 10px 10px 10px 12px;
   border: 1px solid #e2e8ec;

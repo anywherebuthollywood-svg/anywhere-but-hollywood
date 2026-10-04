@@ -563,7 +563,7 @@ function abh_library_viewings_markup( $viewings ) {
 	if ( ! is_array( $viewings ) || ! $viewings ) {
 		return '';
 	}
-	$html = '<div class="journal-viewings"><strong>Log</strong><ul class="journal-viewings-list">';
+	$html = '<div class="journal-viewings"><strong>Watchlog</strong><ul class="journal-viewings-list">';
 	foreach ( $viewings as $viewing ) {
 		$date   = function_exists( 'abh_library_format_watched_at' ) ? abh_library_format_watched_at( isset( $viewing['watched_at'] ) ? $viewing['watched_at'] : '' ) : '';
 		$format = isset( $viewing['format'] ) ? trim( (string) $viewing['format'] ) : '';
@@ -1170,7 +1170,7 @@ function abh_library_entry_markup( $row ) {
 		$html .= '<div class="movie-notes"><strong>Notebook</strong><div class="movie-notes-text">' . $notes . '</div></div>';
 	}
 	$html .= '<div class="movie-actions">';
-	$html .= '<button type="button" class="frm_submit button abh-library-edit abh-gold-hover" data-entry-id="' . (int) $row['id'] . '" autofocus>Edit Log</button> ';
+	$html .= '<button type="button" class="frm_submit button abh-library-edit abh-gold-hover" data-entry-id="' . (int) $row['id'] . '" autofocus>Edit Watchlog</button> ';
 	$html .= '<button type="button" class="frm_submit button abh-remove-library" data-entry-id="' . (int) $row['id'] . '">Remove from Library</button>';
 	$html .= '</div></div></div>';
 	return $html;
@@ -1400,8 +1400,11 @@ add_action(
 		$css .= '#sort-dropdown option{background-color:#2A4657;color:#fff;}';
 		$css .= '.movie-notes-text a,.journal-viewing-note a,.abh-note-link{color:#C98C28;text-decoration:underline;text-underline-offset:2px;word-break:break-word;}';
 		$css .= '.movie-notes-text a:hover,.movie-notes-text a:focus,.journal-viewing-note a:hover,.journal-viewing-note a:focus,.abh-note-link:hover,.abh-note-link:focus{color:#a5874c;}';
-		$css .= '.abh-note-embed{display:block;margin:.7rem 0;}';
-		$css .= '.abh-note-embed:first-child{margin-top:.35rem;}';
+		$css .= '.movie-notes-text{display:flex;flex-direction:column;gap:8px;margin-top:6px;}';
+		$css .= '.movie-notes-text p{margin:0;padding:.8rem 1rem;border:1px solid #e2e8ec;border-radius:12px;background:#f7fafb;color:#2A4657;font-size:.95rem;line-height:1.5;overflow-wrap:anywhere;}';
+		$css .= '.movie-notes-text p:has(> .abh-note-embed:only-child){padding:0;border:0;background:transparent;}';
+		$css .= '.abh-note-embed{display:block;margin:0;}';
+		$css .= '.abh-note-embed.is-loaded{display:flex;flex-direction:column;gap:8px;}';
 		$css .= '.abh-note-embed-play{display:flex;align-items:center;gap:.6rem;width:100%;box-sizing:border-box;padding:.8rem 1rem;border:1px solid #c5d0d6;border-radius:12px;background:#f4f7f9;color:#2A4657;font:inherit;font-weight:700;text-align:left;cursor:pointer;appearance:none;-webkit-appearance:none;transition:border-color .2s ease,color .2s ease,background .2s ease;}';
 		$css .= '.abh-note-embed-play:hover,.abh-note-embed-play:focus{border-color:#C98C28;background:#fdf6e9;color:#a5874c;outline:none;}';
 		$css .= '.abh-note-embed-text{display:flex;flex-direction:column;gap:2px;min-width:0;}';
@@ -1413,13 +1416,9 @@ add_action(
 		$css .= '.abh-note-embed.is-loaded .abh-note-embed-play{display:none;}';
 		$css .= '.abh-note-embed-stage{display:block;position:relative;padding-top:56.25%;background:#0b1c26;border-radius:12px;overflow:hidden;}';
 		$css .= '.abh-note-embed-frame{position:absolute;inset:0;width:100%;height:100%;border:0;display:block;}';
-		$css .= '.abh-note-embed-close{position:absolute;top:.6rem;right:.6rem;z-index:2;display:inline-flex;align-items:center;justify-content:center;width:34px;height:34px;margin:0;padding:0;border:1px solid rgba(255,255,255,.4);border-radius:999px;background:rgba(11,28,38,.72);color:#fff;font:inherit;cursor:pointer;appearance:none;-webkit-appearance:none;transition:background .2s ease,border-color .2s ease;}';
-		$css .= '.abh-note-embed-close:hover,.abh-note-embed-close:focus{background:#C98C28;border-color:#C98C28;color:#fff;outline:none;}';
-		$css .= '.abh-note-embed-close-icon{position:relative;display:block;width:14px;height:14px;}';
-		$css .= '.abh-note-embed-close-icon::before,.abh-note-embed-close-icon::after{content:"";position:absolute;top:50%;left:0;width:14px;height:2px;border-radius:1px;background:currentColor;}';
-		$css .= '.abh-note-embed-close-icon::before{transform:translateY(-50%) rotate(45deg);}';
-		$css .= '.abh-note-embed-close-icon::after{transform:translateY(-50%) rotate(-45deg);}';
-		wp_register_style( 'abh-library', false, array(), '4.0' );
+		$css .= '.abh-note-embed-close{align-self:flex-start;width:auto;height:auto;margin:0;padding:0;border:0;border-radius:0;background:transparent;color:#7a8b95;font:inherit;font-size:.82rem;font-weight:700;letter-spacing:.04em;text-transform:uppercase;cursor:pointer;appearance:none;-webkit-appearance:none;}';
+		$css .= '.abh-note-embed-close:hover,.abh-note-embed-close:focus{color:#a5874c;background:transparent;outline:none;}';
+		wp_register_style( 'abh-library', false, array(), '4.1' );
 		wp_enqueue_style( 'abh-library' );
 		wp_add_inline_style( 'abh-library', $css );
 	}
@@ -1474,10 +1473,10 @@ add_action(
     hide.className='abh-note-embed-close';
     hide.setAttribute('aria-label','Hide video');
     hide.setAttribute('title','Hide video');
-    hide.innerHTML='<span class="abh-note-embed-close-icon" aria-hidden="true"></span>';
-    stage.appendChild(hide);
+    hide.textContent='Hide video';
     box.classList.add('is-loaded');
     box.appendChild(stage);
+    box.appendChild(hide);
     hide.focus();
   });
 })();
@@ -1507,8 +1506,9 @@ add_filter( "the_content", function ( $content ) {
 		return $content;
 	}
 	if ( abh_library_is_entry() ) {
-		$back = '<a class="library-back" href="' . esc_url( abh_library_back_url() ) . '">My Library</a>';
-		return $back . $content;
+		// The header already offers My Library navigation, so the entry no
+		// longer repeats it as an in-page back link.
+		return $content;
 	}
 	$q         = abh_library_search_query();
 	$viewings  = abh_library_is_viewings_view();
