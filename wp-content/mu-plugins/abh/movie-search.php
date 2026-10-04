@@ -199,7 +199,7 @@ body.abh-search-sheet-open{overflow:hidden;}
 .abh-movie-search.is-header.is-sheet-open{position:fixed;inset:0;z-index:100000;width:auto;height:auto;margin:0;padding:max(10px,env(safe-area-inset-top,0px)) 14px calc(12px + env(safe-area-inset-bottom,0px));background:#10181f;box-sizing:border-box;display:flex;flex-direction:column;}
 .abh-movie-search.is-header.is-sheet-open .abh-movie-search-sheet{flex:1 1 auto;min-height:0;display:flex;flex-direction:column;}
 .abh-movie-search.is-header.is-sheet-open .abh-movie-search-sheet-head{display:flex;}
-.abh-movie-search.is-header.is-sheet-open .abh-movie-search-box,.abh-movie-search.is-header.is-sheet-open .abh-movie-search-box.has-modes{height:auto;min-height:0;flex-direction:column;align-items:stretch;}
+.abh-movie-search.is-header.is-sheet-open .abh-movie-search-box,.abh-movie-search.is-header.is-sheet-open .abh-movie-search-box.has-modes{flex:0 0 auto;height:auto;min-height:0;flex-direction:column;align-items:stretch;}
 .abh-movie-search.is-header.is-sheet-open .abh-movie-search-field{flex-direction:column;align-items:stretch;height:auto;min-height:0;overflow:visible;background:transparent;border:0!important;border-radius:0!important;box-shadow:none;padding:0;gap:10px;}
 .abh-movie-search.is-header.is-sheet-open .abh-movie-search-box.has-modes .abh-search-mode{display:flex;width:100%;height:40px;padding:4px;background:#162129;border:1px solid #3d5563;border-radius:999px;}
 .abh-movie-search.is-header.is-sheet-open .abh-search-mode::after{display:none;}
