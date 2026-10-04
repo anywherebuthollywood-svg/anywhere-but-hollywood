@@ -1167,7 +1167,7 @@ function abh_library_entry_markup( $row ) {
 		$html .= '<div class="journal-formats">' . $chips . '</div>';
 	}
 	if ( $notes !== '' ) {
-		$html .= '<div class="movie-notes"><strong>Notes</strong><div class="movie-notes-text">' . $notes . '</div></div>';
+		$html .= '<div class="movie-notes"><strong>Notebook</strong><div class="movie-notes-text">' . $notes . '</div></div>';
 	}
 	$html .= '<div class="movie-actions">';
 	$html .= '<button type="button" class="frm_submit button abh-library-edit abh-gold-hover" data-entry-id="' . (int) $row['id'] . '" autofocus>Edit Log</button> ';

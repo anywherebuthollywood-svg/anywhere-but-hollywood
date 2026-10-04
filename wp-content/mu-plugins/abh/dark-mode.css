@@ -949,8 +949,7 @@ html[data-abh-theme="dark"] .abh-note-embed-play:focus .abh-note-embed-name {
   color: #e6b95f !important;
 }
 
-html[data-abh-theme="dark"] .abh-note-embed-hint,
-html[data-abh-theme="dark"] .abh-library-notes-title {
+html[data-abh-theme="dark"] .abh-note-embed-hint {
   color: var(--abh-muted) !important;
 }
 

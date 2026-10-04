@@ -132,7 +132,8 @@ function abh_library_journal_form_markup( $row = null, $context = 'add' ) {
 	$html .= '<button type="button" class="abh-library-rating-clear"' . ( $rating < 1 ? ' hidden' : '' ) . '>Clear</button>';
 	$html .= '</fieldset>';
 	$html .= '</div>';
-	$html .= '<div class="abh-library-notes"><span class="abh-library-notes-title">Notes, Links, or Videos</span>';
+	// The placeholder names the field, so a "Notes, Links, or Videos" heading above it only repeats it.
+	$html .= '<div class="abh-library-notes">';
 	$html .= '<div class="abh-library-notes-list">';
 	foreach ( abh_library_note_rows_from_text( $notes ) as $note_row ) {
 		$html .= abh_library_note_row_markup( $note_row );
@@ -494,7 +495,6 @@ html[data-abh-theme="dark"] #abh-library-journal-modal .abh-library-journal > bu
 .abh-library-viewing-add{align-self:flex-start;margin:2px 0 0;padding:7px 0;border:0;background:transparent;color:#2A4657;font-size:.88rem;font-weight:700;cursor:pointer;}
 .abh-library-viewing-add:disabled,.abh-library-viewing-add[aria-disabled="true"]{opacity:.4;cursor:not-allowed;}
 .abh-library-viewing-add::before{content:"+";margin-right:6px;}
-.abh-library-notes-title{display:block;width:100%;margin:0 0 6px;font-size:.82rem;font-weight:700;letter-spacing:.02em;text-transform:uppercase;color:#6b7c86;}
 .abh-library-notes-list{display:flex;flex-direction:column;gap:8px;}
 .abh-library-note-row{display:grid!important;grid-template-columns:22px minmax(0,1fr) 28px;gap:6px;align-items:start;}
 .abh-library-notes textarea{min-height:64px;margin-top:0;text-transform:none;}

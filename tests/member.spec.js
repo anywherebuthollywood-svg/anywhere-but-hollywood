@@ -366,6 +366,9 @@ test.describe('member', () => {
     const addNote = modal.getByRole('button', { name: 'Add Note, Link, or Video' });
     await expect(rows).toHaveCount(1);
     await expect(addNote).toBeDisabled();
+    // The header is gone for good: the placeholder names the field, so a
+    // "Notes, Links, or Videos" heading above it only repeated it.
+    await expect(modal.locator('.abh-library-notes-title')).toHaveCount(0);
     await expect(rows.first().locator('.abh-library-note-input')).toHaveAttribute(
       'placeholder',
       'Note, Link, or YouTube/Vimeo URL'
@@ -429,6 +432,8 @@ test.describe('member', () => {
     await expect(notes.locator('p').first()).toContainText('Watch');
     await expect(notes.locator('p').first()).toContainText('tonight.');
     await expect(notes.locator('p').nth(1)).toHaveText(second);
+    // The view page calls the section Notebook (the CSS uppercases it).
+    await expect(page.locator('.movie-notes strong')).toHaveText('Notebook');
 
     const link = notes.locator('a.abh-note-link', { hasText: 'www.example.com' });
     await expect(link).toHaveAttribute('href', 'https://www.example.com');
