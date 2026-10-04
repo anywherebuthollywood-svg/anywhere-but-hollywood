@@ -413,7 +413,7 @@ add_action(
   box-shadow:none!important;
 }
 @media (max-width:63.9375em){
-.movie-actions{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px;padding-top:10px;}
+.movie-actions{display:grid;grid-template-columns:1fr;gap:8px;margin-top:10px;padding-top:10px;}
 .movie-actions .frm_submit.button,
 body.single-movie .abh-library-actions a.frm_submit.button,
 body.single-movie .abh-library-actions button.frm_submit.button{
@@ -446,7 +446,6 @@ body.single-movie .abh-library-actions button.frm_submit.button{
   transform:none!important;
   filter:none!important;
 }
-.movie-actions .abh-remove-library{grid-column:1/-1;}
 /* The transparent outline above is for the secondary controls. The gold CTA
    (Add to Library / View Library Entry) keeps its own treatment: the rule
    above ties with, then beats on source order, every .abh-gold-hover rule at

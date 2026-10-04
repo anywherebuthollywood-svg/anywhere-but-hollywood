@@ -1122,7 +1122,6 @@ html[data-abh-theme="dark"] .movie-actions {
 }
 
 html[data-abh-theme="dark"] .movie-actions button.frm_submit.button.abh-remove-library,
-html[data-abh-theme="dark"] .movie-actions a.frm_submit.button.abh-view-library,
 html[data-abh-theme="dark"] body.single-movie .abh-library-actions button.abh-remove-library {
   background: transparent !important;
   color: var(--abh-text) !important;
