@@ -3194,6 +3194,9 @@ a.abh-header-shots:focus,
 	font-weight: 700;
 	font-size: 0.9rem;
 	text-decoration: none;
+	/* The row shrinks to each link's min-content, so a two-word label
+	   (My Library) would otherwise break across two lines. */
+	white-space: nowrap;
 }
 .abh-browse-menu li.is-current a,
 .abh-browse-menu a:hover,

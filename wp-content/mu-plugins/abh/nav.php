@@ -265,6 +265,16 @@ function abh_render_browse_nav() {
 	$browse  = array();
 	$label   = 'All';
 	$home    = home_url( '/' );
+	// A member sitting in My Library gets that named in the menu instead of the
+	// bare "All" that any non-category page (About, a journal entry, …) leaves
+	// behind, so the row below reads as the current one.
+	$lib_url     = abh_nav_library_url();
+	$lib_current = is_user_logged_in()
+		&& function_exists( 'abh_library_pages' )
+		&& is_page( abh_library_pages() );
+	if ( $lib_current ) {
+		$label = 'My Library';
+	}
 	foreach ( $items as $item ) {
 		$id     = (int) $item->ID;
 		$parent = (int) $item->menu_item_parent;
@@ -299,6 +309,11 @@ function abh_render_browse_nav() {
 		$cur = ( $label !== 'All' && strcasecmp( abh_nav_item_title( $item ), $label ) === 0 );
 		echo '<li' . ( $cur ? ' class="is-current"' : '' ) . '><a href="' . esc_url( $item->url ) . '">' . esc_html( abh_nav_item_title( $item ) ) . '</a></li>';
 	}
+	// My Library rides in the browse menu as one more row. Members get a direct
+	// trip back to the shelf; guests get the sign-in that leads there, the same
+	// shape the drawer's pinned row uses.
+	$lib_href = is_user_logged_in() ? $lib_url : wp_login_url( $lib_url );
+	echo '<li' . ( $lib_current ? ' class="is-current"' : '' ) . '><a href="' . esc_url( $lib_href ) . '" data-abh-library="1">My Library</a></li>';
 	echo '</ul></details>';
 	echo '</div>';
 }
