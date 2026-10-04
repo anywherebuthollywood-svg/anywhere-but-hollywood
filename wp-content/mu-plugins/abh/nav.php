@@ -11,14 +11,17 @@ function abh_nav_library_url() {
 	return $link ? $link : home_url( "/library/" );
 }
 
+/**
+ * The My library box in the promo slot belongs on every page, so the menu bar
+ * no longer needs a My Library pill: this flag renders the box and, in the same
+ * breath, tells the nav filter and the mobile drawer to drop the pill. The one
+ * exception is a real header-promo widget, which takes the slot for itself.
+ */
 function abh_header_shows_library_invite() {
 	if ( is_admin() || is_active_sidebar( "header-promo" ) ) {
 		return false;
 	}
-	if ( function_exists( "abh_is_movie_writeup_listing" ) && abh_is_movie_writeup_listing() ) {
-		return true;
-	}
-	return is_singular( "movie" );
+	return true;
 }
 
 function abh_nav_shots_url() {

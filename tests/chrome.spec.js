@@ -93,10 +93,13 @@ test.describe('header chrome as a guest', { tag: '@anonymous' }, () => {
     await expect.poll(async () => page.evaluate(() => document.documentElement.getAttribute('data-abh-theme') || 'dark')).toBe(start);
   });
 
-  test('My Library stays in the menu on pages without the invite', async ({ page }) => {
+  test('the invite follows a guest onto interior pages and My Library leaves the menu', async ({ page }) => {
     await page.goto('/about/');
-    await expect(page.locator('.header-library-invite')).toHaveCount(0);
-    await expectLibraryNav(page, true);
+    const invite = page.locator('.header-library-invite');
+    await expect(invite).toBeVisible();
+    await expect(invite.locator('strong')).toHaveText('Create a personal library');
+    await expect(invite).not.toHaveClass(/is-logged-in/);
+    await expectLibraryNav(page, false);
   });
 
   test('a movie page shows the invite and a non-sticky conversation prompt', async ({ page }) => {
@@ -154,11 +157,24 @@ test.describe('header chrome as a member', { tag: '@local' }, () => {
     await expect(page).toHaveURL(/\/library\/?$/);
   });
 
-  test('My Library returns in the menu on pages without the invite', async ({ page }) => {
+  test('the invite follows a member onto interior pages without a menu pill', async ({ page }) => {
     await signIn(page, MEMBER);
     await page.goto('/about/');
-    await expect(page.locator('.header-library-invite')).toHaveCount(0);
-    await expectLibraryNav(page, true);
+    const invite = page.locator('.header-library-invite');
+    await expect(invite).toBeVisible();
+    await expect(invite).toHaveClass(/is-logged-in/);
+    await expect(invite.locator('strong')).toHaveText('My library');
+    await expectLibraryNav(page, false);
+  });
+
+  test('the library page wears the same invite box and drops the menu pill', async ({ page }) => {
+    await signIn(page, MEMBER);
+    await page.goto('/library/');
+    const invite = page.locator('.header-library-invite');
+    await expect(invite).toBeVisible();
+    await expect(invite).toHaveClass(/is-logged-in/);
+    await expect(invite.locator('strong')).toHaveText('My library');
+    await expectLibraryNav(page, false);
   });
 
   test('the homepage invite docks on scroll', async ({ page }) => {
