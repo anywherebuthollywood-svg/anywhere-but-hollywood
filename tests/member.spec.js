@@ -447,6 +447,15 @@ test.describe('member', () => {
     await expect(frame).toHaveCount(1);
     await expect(frame).toHaveAttribute('src', /youtube-nocookie\.com\/embed\/dfeUzm6KF4g/);
 
+    // Playing swaps the button for a Hide control, so the video can collapse
+    // back to the button it came from.
+    await expect(embed.locator('.abh-note-embed-play')).toBeHidden();
+    const hide = embed.getByRole('button', { name: 'Hide video' });
+    await expect(hide).toBeVisible();
+    await hide.click();
+    await expect(embed.locator('iframe.abh-note-embed-frame')).toHaveCount(0);
+    await expect(embed.locator('.abh-note-embed-play')).toBeVisible();
+
     // Both rows round-trip back into the editor.
     await page.getByRole('button', { name: 'Edit Log' }).click();
     await expect(modal).toBeVisible();

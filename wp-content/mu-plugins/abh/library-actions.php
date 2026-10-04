@@ -207,8 +207,8 @@ function abh_library_viewing_row_markup( $index, $viewing = array(), $choices = 
 	}
 	$html .= '</select>';
 	$html .= '<button type="button" class="abh-library-viewing-remove" aria-label="Remove viewing">&times;</button>';
-	$html .= '<label class="abh-library-viewing-note-label" for="abh-viewing-note-' . $index . '">Note</label>';
-	$html .= '<input id="abh-viewing-note-' . $index . '" class="abh-library-viewing-note-input" type="text" name="viewings[' . $index . '][note]" value="' . esc_attr( $note ) . '" maxlength="140" placeholder="Viewing Note (optional)" />';
+	// The placeholder names the field, so a NOTE heading above it only repeats it.
+	$html .= '<input id="abh-viewing-note-' . $index . '" class="abh-library-viewing-note-input" type="text" name="viewings[' . $index . '][note]" value="' . esc_attr( $note ) . '" maxlength="140" aria-label="Viewing note" placeholder="Viewing Note (optional)" />';
 	$html .= '</div>';
 	return $html;
 }
@@ -476,14 +476,13 @@ html[data-abh-theme="dark"] #abh-library-journal-modal .abh-library-journal > bu
 html[data-abh-theme="dark"] #abh-library-journal-modal .abh-library-journal > button.frm_submit:focus:not(:hover),
 html[data-abh-theme="dark"] #abh-library-journal-modal .abh-library-journal > button[type="submit"]:focus:not(:hover){box-shadow:0 -22px 20px 10px #1b2a34!important;}
 .abh-library-viewings-list{position:relative;display:flex;flex-direction:column;gap:8px;}
-.abh-library-viewing{display:grid!important;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr) 28px;grid-template-areas:"date-label format-label remove" "date-input format-input remove" "note-label note-label note-label" "note-input note-input note-input";column-gap:12px;row-gap:4px;align-items:center;padding:10px 10px 10px 12px;border:1px solid #e2e8ec;border-radius:12px;background:#fbfcfd;float:none!important;width:100%!important;position:relative;z-index:0;flex-shrink:0;isolation:isolate;}
+.abh-library-viewing{display:grid!important;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr) 28px;grid-template-areas:"date-label format-label remove" "date-input format-input remove" "note-input note-input note-input";column-gap:12px;row-gap:4px;align-items:center;padding:10px 10px 10px 12px;border:1px solid #e2e8ec;border-radius:12px;background:#fbfcfd;float:none!important;width:100%!important;position:relative;z-index:0;flex-shrink:0;isolation:isolate;}
 .abh-library-viewing>*{float:none!important;clear:none!important;max-width:none!important;}
 .abh-library-viewing-date-label{grid-area:date-label;display:flex!important;align-items:center;justify-content:space-between;gap:8px;position:relative;z-index:1;}
 .abh-library-viewing-today{margin:0;padding:10px 8px;min-height:44px;min-width:44px;border:0;background:transparent;color:#2A4657;font-size:.68rem;font-weight:700;letter-spacing:.04em;text-transform:uppercase;line-height:1;cursor:pointer;position:relative;z-index:2;flex:0 0 auto;touch-action:manipulation;}
 .abh-library-viewing-today:hover,.abh-library-viewing-today:focus,.abh-library-viewing-today:focus-visible{color:#B67818;outline:none;}
 .abh-library-viewing-format-label{grid-area:format-label;}
-.abh-library-viewing-note-label{grid-area:note-label;}
-.abh-library-viewing-format-label,.abh-library-viewing-note-label{display:block;width:100%!important;margin:0;padding:0;font-size:.68rem;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:#7a8b95;}
+.abh-library-viewing-format-label{display:block;width:100%!important;margin:0;padding:0;font-size:.68rem;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:#7a8b95;}
 .abh-library-viewing-date-label{width:100%!important;margin:0;padding:0;font-size:.68rem;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:#7a8b95;}
 .abh-library-viewing-date-input{grid-area:date-input;display:flex!important;gap:6px;align-items:stretch;min-width:0;}
 .abh-library-viewing-date-input select{flex:1 1 0;min-width:0;width:auto!important;min-height:38px;margin:0!important;padding:6px 4px;border:1px solid #d7e0e6;border-radius:8px;font-size:.82rem;font-weight:500;color:#2A4657;background:#fff;}
@@ -509,7 +508,7 @@ html[data-abh-theme="dark"] #abh-library-journal-modal .abh-library-journal > bu
 .abh-library-note-add{align-self:flex-start;margin:8px 0 0;padding:7px 0;border:0;background:transparent;color:#2A4657;font-size:.88rem;font-weight:700;text-transform:none;cursor:pointer;}
 .abh-library-note-add:disabled,.abh-library-note-add[aria-disabled="true"]{opacity:.4;cursor:not-allowed;}
 .abh-library-note-add::before{content:"+";margin-right:6px;}
-@media (max-width:560px){.abh-library-viewing{grid-template-columns:1fr 28px!important;grid-template-areas:"date-label remove" "date-input date-input" "format-label format-label" "format-input format-input" "note-label note-label" "note-input note-input"!important;}}
+@media (max-width:560px){.abh-library-viewing{grid-template-columns:1fr 28px!important;grid-template-areas:"date-label remove" "date-input date-input" "format-label format-label" "format-input format-input" "note-input note-input"!important;}}
 @media (max-width:768px){
 body.single-movie .abh-library-actions{margin:0 0 8px!important;gap:8px;justify-content:flex-start}
 body.single-movie .abh-library-add-wrap,body.single-movie .abh-library-remove-wrap{width:100%;flex-direction:column;gap:8px}
@@ -812,10 +811,8 @@ document.addEventListener("DOMContentLoaded", function () {
       });
       var dateLabel = row.querySelector(".abh-library-viewing-date-label > span");
       var formatLabel = row.querySelector(".abh-library-viewing-format-label");
-      var noteLabel = row.querySelector(".abh-library-viewing-note-label");
       if (dateLabel) dateLabel.id = "abh-viewing-date-label-" + i;
       if (formatLabel) formatLabel.setAttribute("for", "abh-viewing-format-" + i);
-      if (noteLabel) noteLabel.setAttribute("for", "abh-viewing-note-" + i);
       var dateGroup = row.querySelector(".abh-library-viewing-date-input");
       if (dateGroup) dateGroup.setAttribute("aria-labelledby", "abh-viewing-date-label-" + i);
     });

@@ -1410,8 +1410,15 @@ add_action(
 		$css .= '.abh-note-embed-hint{font-size:.72rem;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:#7a8b95;}';
 		$css .= '.abh-note-embed-icon{position:relative;flex:0 0 auto;width:26px;height:26px;border-radius:999px;background:#C98C28;}';
 		$css .= '.abh-note-embed-icon::after{content:"";position:absolute;left:50%;top:50%;transform:translate(-40%,-50%);border-style:solid;border-width:6px 0 6px 10px;border-color:transparent transparent transparent #fff;}';
-		$css .= '.abh-note-embed.is-loaded{position:relative;padding-top:56.25%;background:#0b1c26;border-radius:12px;overflow:hidden;}';
+		$css .= '.abh-note-embed.is-loaded .abh-note-embed-play{display:none;}';
+		$css .= '.abh-note-embed-stage{display:block;position:relative;padding-top:56.25%;background:#0b1c26;border-radius:12px;overflow:hidden;}';
 		$css .= '.abh-note-embed-frame{position:absolute;inset:0;width:100%;height:100%;border:0;display:block;}';
+		$css .= '.abh-note-embed-close{display:inline-flex;align-items:center;gap:.45rem;margin:.5rem 0 0;padding:.5rem .95rem;border:1px solid #c5d0d6;border-radius:999px;background:#f4f7f9;color:#2A4657;font:inherit;font-size:.82rem;font-weight:700;cursor:pointer;appearance:none;-webkit-appearance:none;transition:border-color .2s ease,color .2s ease,background .2s ease;}';
+		$css .= '.abh-note-embed-close:hover,.abh-note-embed-close:focus{border-color:#C98C28;background:#fdf6e9;color:#a5874c;outline:none;}';
+		$css .= '.abh-note-embed-close-icon{position:relative;display:block;width:12px;height:12px;flex:0 0 auto;}';
+		$css .= '.abh-note-embed-close-icon::before,.abh-note-embed-close-icon::after{content:"";position:absolute;top:50%;left:0;width:12px;height:2px;border-radius:1px;background:currentColor;}';
+		$css .= '.abh-note-embed-close-icon::before{transform:translateY(-50%) rotate(45deg);}';
+		$css .= '.abh-note-embed-close-icon::after{transform:translateY(-50%) rotate(-45deg);}';
 		wp_register_style( 'abh-library', false, array(), '4.0' );
 		wp_enqueue_style( 'abh-library' );
 		wp_add_inline_style( 'abh-library', $css );
@@ -1427,13 +1434,27 @@ add_action(
 		?>
 <script id="abh-note-embeds">
 (function(){
+  function collapseEmbed(box){
+    if(!box){return;}
+    var stage=box.querySelector('.abh-note-embed-stage');
+    if(stage&&stage.parentNode){stage.parentNode.removeChild(stage);}
+    var close=box.querySelector('.abh-note-embed-close');
+    if(close&&close.parentNode){close.parentNode.removeChild(close);}
+    box.classList.remove('is-loaded');
+    var play=box.querySelector('.abh-note-embed-play');
+    if(play){play.focus();}
+  }
   document.addEventListener('click',function(e){
+    var close=e.target.closest('.abh-note-embed-close');
+    if(close){collapseEmbed(close.closest('.abh-note-embed'));return;}
     var btn=e.target.closest('.abh-note-embed-play');
     if(!btn){return;}
     var box=btn.closest('.abh-note-embed');
-    if(!box){return;}
+    if(!box||box.classList.contains('is-loaded')){return;}
     var src=box.getAttribute('data-embed-src');
     if(!src){return;}
+    var stage=document.createElement('span');
+    stage.className='abh-note-embed-stage';
     var frame=document.createElement('iframe');
     frame.className='abh-note-embed-frame';
     frame.src=src;
@@ -1441,9 +1462,16 @@ add_action(
     frame.setAttribute('allow','accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share');
     frame.setAttribute('allowfullscreen','');
     frame.setAttribute('loading','lazy');
+    stage.appendChild(frame);
+    var hide=document.createElement('button');
+    hide.type='button';
+    hide.className='abh-note-embed-close';
+    hide.setAttribute('aria-label','Hide video');
+    hide.innerHTML='<span class="abh-note-embed-close-icon" aria-hidden="true"></span><span class="abh-note-embed-close-text">Hide video</span>';
     box.classList.add('is-loaded');
-    box.innerHTML='';
-    box.appendChild(frame);
+    box.appendChild(stage);
+    box.appendChild(hide);
+    hide.focus();
   });
 })();
 </script>

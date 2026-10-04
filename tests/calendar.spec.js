@@ -207,6 +207,10 @@ test.describe('library calendar', { tag: '@local' }, () => {
     const undated = modal.locator('.abh-library-viewing').nth(2);
     await setViewingParts(undated, {});
     await undated.locator('.abh-library-viewing-note-input').fill('No date');
+    // The NOTE heading is gone for good: the placeholder names the field, so the
+    // accessible name has to come from the input itself.
+    await expect(undated.locator('.abh-library-viewing-note-label')).toHaveCount(0);
+    await expect(undated.getByLabel('Viewing note')).toHaveCount(1);
 
     await saveJournal(page, modal);
     await expect(page.getByRole('link', { name: 'View Library Entry' })).toBeVisible();
