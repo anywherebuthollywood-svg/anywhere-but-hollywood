@@ -618,7 +618,7 @@ add_action(
 			array(
 				"url"   => is_user_logged_in() ? $library : wp_login_url( $library ),
 				"label" => "My Library",
-				"hide"  => false,
+				"hide"  => true,
 			)
 		);
 		$signout = is_user_logged_in()

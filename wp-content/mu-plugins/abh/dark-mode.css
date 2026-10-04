@@ -1114,10 +1114,24 @@ html[data-abh-theme="dark"] .movie-actions {
 }
 
 html[data-abh-theme="dark"] .movie-actions button.frm_submit.button.abh-remove-library,
+html[data-abh-theme="dark"] .movie-actions a.frm_submit.button.abh-view-library,
 html[data-abh-theme="dark"] body.single-movie .abh-library-actions button.abh-remove-library {
   background: transparent !important;
   color: var(--abh-text) !important;
   border-color: var(--abh-border) !important;
+}
+@media (max-width: 63.9375em) {
+  html[data-abh-theme="dark"] .movie-actions .frm_submit.button,
+  html[data-abh-theme="dark"] .movie-actions .abh-gold-hover,
+  html[data-abh-theme="dark"] .movie-actions .abh-gold-hover:hover,
+  html[data-abh-theme="dark"] .movie-actions .abh-gold-hover:focus {
+    background: transparent !important;
+    color: var(--abh-text) !important;
+    border-color: var(--abh-border) !important;
+    box-shadow: none !important;
+    transform: none !important;
+    filter: none !important;
+  }
 }
 
 html[data-abh-theme="dark"] .abh-library-watch-toggle {

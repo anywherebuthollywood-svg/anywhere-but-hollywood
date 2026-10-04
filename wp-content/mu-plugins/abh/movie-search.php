@@ -11,7 +11,8 @@ if ( ! defined( 'ABSPATH' ) ) {
 function abh_header_combo_search_markup() {
 	$logged     = is_user_logged_in();
 	$on_library = function_exists( 'abh_library_pages' ) && is_page( abh_library_pages() );
-	$library    = function_exists( 'abh_nav_library_url' ) ? abh_nav_library_url() : home_url( '/library/' );
+	$home = function_exists( 'abh_nav_library_url' ) ? abh_nav_library_url() : home_url( '/library/' );
+	$library    = $home;
 	if ( $on_library && function_exists( 'abh_library_listing_url' ) ) {
 		$library = abh_library_listing_url();
 	}
@@ -22,6 +23,7 @@ function abh_header_combo_search_markup() {
 			'combo'               => $logged,
 			'mode'                => 'catalog',
 			'library_url'         => $library,
+			'library_home'        => $home,
 			'library_placeholder' => $viewings ? 'Search viewings' : 'Search personal library…',
 		)
 	);
@@ -36,6 +38,7 @@ function abh_movie_search_markup( $args = array() ) {
 		$mode = 'catalog';
 	}
 	$library_url = isset( $args['library_url'] ) ? (string) $args['library_url'] : ( function_exists( 'abh_nav_library_url' ) ? abh_nav_library_url() : home_url( '/library/' ) );
+	$library_home = isset( $args['library_home'] ) && $args['library_home'] !== '' ? (string) $args['library_home'] : $library_url;
 	$lib_ph      = isset( $args['library_placeholder'] ) ? (string) $args['library_placeholder'] : 'Search personal library…';
 	$value       = isset( $args['value'] ) ? (string) $args['value'] : '';
 	$shown_ph    = ( $mode === 'library' ) ? $lib_ph : $placeholder;
@@ -45,7 +48,7 @@ function abh_movie_search_markup( $args = array() ) {
 	$credit      = function_exists( 'abh_tmdb_attribution_markup' ) ? abh_tmdb_attribution_markup( 'compact' ) : '';
 	ob_start();
 	?>
-<form class="abh-movie-search<?php echo $combo ? ' is-combo' : ''; ?>" id="<?php echo esc_attr( $id ); ?>" role="search" data-ajax="<?php echo esc_url( $ajax ); ?>" data-nonce="<?php echo esc_attr( $nonce ); ?>" data-rest="<?php echo esc_url( $rest ); ?>" data-mode="<?php echo esc_attr( $mode ); ?>" data-library-url="<?php echo esc_url( $library_url ); ?>" data-catalog-placeholder="<?php echo esc_attr( $placeholder ); ?>" data-library-placeholder="<?php echo esc_attr( $lib_ph ); ?>" data-catalog-placeholder-mobile="Search movies..." data-library-placeholder-mobile="Search library...">
+<form class="abh-movie-search<?php echo $combo ? ' is-combo' : ''; ?>" id="<?php echo esc_attr( $id ); ?>" role="search" data-ajax="<?php echo esc_url( $ajax ); ?>" data-nonce="<?php echo esc_attr( $nonce ); ?>" data-rest="<?php echo esc_url( $rest ); ?>" data-mode="<?php echo esc_attr( $mode ); ?>" data-library-url="<?php echo esc_url( $library_url ); ?>" data-library-home="<?php echo esc_url( $library_home ); ?>" data-catalog-placeholder="<?php echo esc_attr( $placeholder ); ?>" data-library-placeholder="<?php echo esc_attr( $lib_ph ); ?>" data-catalog-placeholder-mobile="Search movies..." data-library-placeholder-mobile="Search library...">
 	<div class="abh-movie-search-box<?php echo $combo ? ' has-modes' : ''; ?>">
 		<?php if ( $combo ) : ?>
 		<div class="abh-search-mode" role="radiogroup" aria-label="Search in">
@@ -220,9 +223,29 @@ add_action(
       if (submit) submit.disabled = !(input && (input.value || "").trim());
     }
 
+    function goToLibraryOverview() {
+      var dest = form.getAttribute("data-library-home") || form.getAttribute("data-library-url") || "/library/";
+      var next = new URL(dest, window.location.origin);
+      var here = (window.location.pathname || "").replace(/\/+$/, "") || "/";
+      var there = (next.pathname || "").replace(/\/+$/, "") || "/";
+      var onEntry = /\/entry\//.test(window.location.pathname || "");
+      try { sessionStorage.setItem("abhSearchMode", "library"); } catch (e) {}
+      if (here === there && !onEntry) {
+        setMode("library");
+        if (input) input.focus();
+        return;
+      }
+      window.location.href = next.pathname + next.search + next.hash;
+    }
+
     form.querySelectorAll(".abh-search-mode-opt").forEach(function (btn) {
       btn.addEventListener("click", function () {
-        setMode(btn.getAttribute("data-mode"));
+        var mode = btn.getAttribute("data-mode");
+        if (mode === "library" && isCompact()) {
+          goToLibraryOverview();
+          return;
+        }
+        setMode(mode);
         if (input) input.focus();
       });
     });
@@ -384,6 +407,12 @@ add_action(
     });
     if (submit) submit.disabled = !(input && (input.value || "").trim());
     applyPlaceholder();
+    try {
+      if (sessionStorage.getItem("abhSearchMode") === "library") {
+        sessionStorage.removeItem("abhSearchMode");
+        setMode("library");
+      }
+    } catch (e) {}
     if (window.matchMedia) {
       var mq = window.matchMedia("(max-width: 63.9375em)");
       var onBreak = function () { applyPlaceholder(); };
