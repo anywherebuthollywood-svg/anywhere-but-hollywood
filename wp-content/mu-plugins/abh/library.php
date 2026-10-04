@@ -31,6 +31,65 @@ function abh_library_is_viewings_view() {
 }
 }
 
+if ( ! function_exists( 'abh_library_login_url' ) ) {
+/**
+ * Where a signed-out visitor is sent when they ask for the personal library.
+ * The login screen carries the register link, and redirect_to carries the
+ * library URL they wanted (search, sort, entry, and all) so they land there
+ * once they are in.
+ *
+ * @param string $redirect Library URL to return to. Defaults to the library.
+ * @return string
+ */
+function abh_library_login_url( $redirect = '' ) {
+	$redirect = (string) $redirect;
+	if ( $redirect === '' ) {
+		$redirect = function_exists( 'abh_nav_library_url' ) ? abh_nav_library_url() : home_url( '/library/' );
+	}
+	return wp_login_url( $redirect );
+}
+}
+
+if ( ! function_exists( 'abh_library_guest_target' ) ) {
+/**
+ * The library URL a signed-out visitor is asking for, or '' when the request
+ * has nothing to do with the personal library.
+ *
+ * @return string
+ */
+function abh_library_guest_target() {
+	if ( is_user_logged_in() || is_admin() || wp_doing_ajax() || is_feed() ) {
+		return '';
+	}
+	if ( defined( 'REST_REQUEST' ) && REST_REQUEST ) {
+		return '';
+	}
+	if ( ! is_page( abh_library_pages() ) ) {
+		return '';
+	}
+	$request = isset( $_SERVER['REQUEST_URI'] ) ? wp_unslash( $_SERVER['REQUEST_URI'] ) : '';
+	$path    = (string) wp_parse_url( $request, PHP_URL_PATH );
+	if ( $path === '' ) {
+		return '';
+	}
+	$query = (string) wp_parse_url( $request, PHP_URL_QUERY );
+	return home_url( $query === '' ? $path : $path . '?' . $query );
+}
+}
+
+add_action(
+	'template_redirect',
+	function () {
+		$target = abh_library_guest_target();
+		if ( $target === '' ) {
+			return;
+		}
+		wp_safe_redirect( abh_library_login_url( $target ), 302 );
+		exit;
+	},
+	20
+);
+
 if ( ! function_exists( 'abh_library_back_url' ) ) {
 function abh_library_back_url() {
 	$args = array();
@@ -78,7 +137,7 @@ function abh_library_listing_url( $view = null ) {
 	if ( empty( $args['sort'] ) ) {
 		$args['sort'] = 'recent';
 	}
-	$url = remove_query_arg( array( 'view', 'pg', 'q', 'entry', 'watched', 'unwatched', 'sort', 'month' ), get_permalink() );
+	$url = remove_query_arg( array( 'view', 'pg', 'q', 'entry', 'watched', 'unwatched', 'sort', 'month', 'calyear' ), get_permalink() );
 	return add_query_arg( $args, $url );
 }
 }
@@ -737,11 +796,25 @@ function abh_library_normalize_calendar_month( $value ) {
 
 if ( ! function_exists( 'abh_library_requested_calendar_month' ) ) {
 function abh_library_requested_calendar_month() {
+	$month = '';
 	if ( isset( $_GET['month'] ) ) {
 		$month = abh_library_normalize_calendar_month( wp_unslash( $_GET['month'] ) );
-		if ( $month !== '' ) {
-			return $month;
+	}
+	// Without the calendar script the year dropdown submits on its own, so it
+	// arrives as a bare year: retarget the month the reader was looking at.
+	// The field is named "calyear" because WordPress claims "year" for date
+	// archives, and a "?year=" request would 404 the library page.
+	$year_arg = ( isset( $_GET['calyear'] ) && is_scalar( $_GET['calyear'] ) ) ? trim( (string) wp_unslash( $_GET['calyear'] ) ) : '';
+	if ( preg_match( '/^\d{4}$/', $year_arg, $year ) ) {
+		$base  = $month !== '' ? $month : wp_date( 'Y-m' );
+		$month = abh_library_normalize_calendar_month( $year[0] . substr( $base, 4 ) );
+		$now   = wp_date( 'Y-m' );
+		if ( $month > $now ) {
+			$month = $now;
 		}
+	}
+	if ( $month !== '' ) {
+		return $month;
 	}
 	$latest = function_exists( 'abh_library_viewings_latest_month' ) ? abh_library_viewings_latest_month( get_current_user_id() ) : '';
 	if ( $latest !== '' ) {
@@ -764,6 +837,64 @@ function abh_library_calendar_month_url( $month ) {
 		$args['q'] = $q;
 	}
 	return $args ? add_query_arg( $args, $url ) : $url;
+}
+}
+
+if ( ! function_exists( 'abh_library_log_cal_nav_markup' ) ) {
+function abh_library_log_cal_nav_markup( $month ) {
+	$month = function_exists( 'abh_library_normalize_calendar_month' ) ? abh_library_normalize_calendar_month( $month ) : $month;
+	if ( $month === '' ) {
+		$month = wp_date( 'Y-m' );
+	}
+	try {
+		$start = new DateTimeImmutable( $month . '-01', wp_timezone() );
+	} catch ( Exception $e ) {
+		$start = new DateTimeImmutable( wp_date( 'Y-m' ) . '-01', wp_timezone() );
+		$month = $start->format( 'Y-m' );
+	}
+	$month_year = substr( $month, 0, 4 );
+	$now_month  = wp_date( 'Y-m' );
+	$prev       = $start->modify( '-1 month' )->format( 'Y-m' );
+	$next       = $start->modify( '+1 month' )->format( 'Y-m' );
+	$month_name = date_i18n( 'F', strtotime( $month . '-15 12:00:00' ) );
+	$form_sort  = isset( $_GET['sort'] ) ? sanitize_title( wp_unslash( $_GET['sort'] ) ) : '';
+	if ( ! in_array( $form_sort, array( 'date-down', 'date-up', 'added-down', 'added-up', 'alpha-a-z', 'alpha-z-a', 'note-a-z', 'note-z-a' ), true ) ) {
+		$form_sort = 'date-down';
+	}
+	$form_q = function_exists( 'abh_library_search_query' ) ? abh_library_search_query() : '';
+	$html   = '<form class="abh-log-cal-year-form" method="get" action="' . esc_url( abh_library_calendar_month_url( $month ) ) . '">';
+	$html  .= '<input type="hidden" name="view" value="viewings" />';
+	$html  .= '<input type="hidden" name="sort" value="' . esc_attr( $form_sort ) . '" />';
+	$html  .= '<input type="hidden" name="month" value="' . esc_attr( $month ) . '" />';
+	if ( $form_q !== '' ) {
+		$html .= '<input type="hidden" name="q" value="' . esc_attr( $form_q ) . '" />';
+	}
+	$html .= '<div class="abh-log-cal-nav">';
+	$html .= '<a class="abh-log-cal-prev" href="' . esc_url( abh_library_calendar_month_url( $prev ) ) . '"><span aria-hidden="true">‹</span><span class="screen-reader-text">Previous month</span></a>';
+	$html .= '<h2 class="abh-log-cal-heading"><span class="abh-log-cal-month">' . esc_html( $month_name ) . '</span>';
+	$bounds   = function_exists( 'abh_library_viewings_year_bounds' ) ? abh_library_viewings_year_bounds( get_current_user_id() ) : array( 'min' => (int) $month_year, 'max' => (int) wp_date( 'Y' ) );
+	$min_year = (int) $bounds['min'];
+	$max_year = (int) $bounds['max'];
+	$cur_year = (int) $month_year;
+	if ( $cur_year < $min_year ) {
+		$min_year = $cur_year;
+	}
+	if ( $cur_year > $max_year ) {
+		$max_year = $cur_year;
+	}
+	$html .= '<label class="screen-reader-text" for="abh-log-cal-year">Year</label>';
+	$html .= '<select id="abh-log-cal-year" name="calyear" data-month="' . esc_attr( substr( $month, 5, 2 ) ) . '">';
+	for ( $y = $max_year; $y >= $min_year; $y-- ) {
+		$html .= '<option value="' . esc_attr( (string) $y ) . '"' . selected( $y, $cur_year, false ) . '>' . esc_html( (string) $y ) . '</option>';
+	}
+	$html .= '</select>';
+	$html .= '<a class="abh-log-cal-today' . ( $month === $now_month ? ' is-current' : '' ) . '" href="' . esc_url( abh_library_calendar_month_url( $now_month ) ) . '">Today</a>';
+	$html .= '</h2>';
+	$html .= '<a class="abh-log-cal-next' . ( $next <= $now_month ? '' : ' is-disabled' ) . '" href="' . esc_url( abh_library_calendar_month_url( $next ) ) . '"><span aria-hidden="true">›</span><span class="screen-reader-text">Next month</span></a>';
+	$html .= '</div>';
+	$html .= '<noscript><button type="submit" class="abh-log-cal-year-go">Show year</button></noscript>';
+	$html .= '</form>';
+	return $html;
 }
 }
 
@@ -824,7 +955,7 @@ function abh_library_viewings_hits_markup( $items ) {
 	}
 	$n     = count( $items );
 	$html  = '<div class="abh-log-cal-hits">';
-	$html .= '<h3>' . esc_html( sprintf( _n( '%s matching viewing', '%s matching viewings', $n ), number_format_i18n( $n ) ) ) . '</h3>';
+	$html .= '<h3>' . esc_html( sprintf( _n( '%s Matching Viewing', '%s Matching Viewings', $n ), number_format_i18n( $n ) ) ) . '</h3>';
 	$html .= '<div class="abh-log-cal-hits-list">';
 	foreach ( $items as $row ) {
 		$label  = function_exists( 'abh_library_viewing_label' ) ? abh_library_viewing_label( $row ) : 'Untitled';
@@ -899,34 +1030,9 @@ function abh_library_viewings_table_markup( $items, $month = '' ) {
 	$lead          = (int) $start->format( 'w' );
 	$today         = wp_date( 'Y-m-d' );
 	$now_month     = wp_date( 'Y-m' );
-	$prev          = $start->modify( '-1 month' )->format( 'Y-m' );
-	$next          = $start->modify( '+1 month' )->format( 'Y-m' );
 	$month_name    = date_i18n( 'F', strtotime( $month . '-15 12:00:00' ) );
 	$heading       = $month_name . ' ' . $month_year;
 	$html          = '<div class="abh-log-calendar" data-month="' . esc_attr( $month ) . '" data-now="' . esc_attr( $now_month ) . '" data-today="' . esc_attr( $today ) . '">';
-	$html         .= '<div class="abh-log-cal-nav">';
-	$html         .= '<a class="abh-log-cal-prev" href="' . esc_url( abh_library_calendar_month_url( $prev ) ) . '"><span aria-hidden="true">‹</span><span class="screen-reader-text">Previous month</span></a>';
-	$html         .= '<h2 class="abh-log-cal-heading"><span class="abh-log-cal-month">' . esc_html( $month_name ) . '</span>';
-	$bounds        = function_exists( 'abh_library_viewings_year_bounds' ) ? abh_library_viewings_year_bounds( get_current_user_id() ) : array( 'min' => (int) $month_year, 'max' => (int) wp_date( 'Y' ) );
-	$min_year      = (int) $bounds['min'];
-	$max_year      = (int) $bounds['max'];
-	$cur_year      = (int) $month_year;
-	if ( $cur_year < $min_year ) {
-		$min_year = $cur_year;
-	}
-	if ( $cur_year > $max_year ) {
-		$max_year = $cur_year;
-	}
-	$html .= '<label class="screen-reader-text" for="abh-log-cal-year">Year</label>';
-	$html .= '<select id="abh-log-cal-year" data-month="' . esc_attr( substr( $month, 5, 2 ) ) . '">';
-	for ( $y = $max_year; $y >= $min_year; $y-- ) {
-		$html .= '<option value="' . esc_attr( (string) $y ) . '"' . selected( $y, $cur_year, false ) . '>' . esc_html( (string) $y ) . '</option>';
-	}
-	$html .= '</select>';
-	$html .= '<a class="abh-log-cal-today' . ( $month === $now_month ? ' is-current' : '' ) . '" href="' . esc_url( abh_library_calendar_month_url( $now_month ) ) . '">Today</a>';
-	$html .= '</h2>';
-	$html .= '<a class="abh-log-cal-next' . ( $next <= $now_month ? '' : ' is-disabled' ) . '" href="' . esc_url( abh_library_calendar_month_url( $next ) ) . '"><span aria-hidden="true">›</span><span class="screen-reader-text">Next month</span></a>';
-	$html .= '</div>';
 	$html .= '<div class="abh-log-cal-weekdays" aria-hidden="true">';
 	$weekdays = array(
 		array( 'Sun', 'S' ),
@@ -966,7 +1072,7 @@ function abh_library_viewings_table_markup( $items, $month = '' ) {
 	$html .= '</div>';
 	$html .= '<div class="abh-log-cal-extras">';
 	if ( $month_only ) {
-		$html .= '<div class="abh-log-cal-bucket" data-kind="month"><h3>Sometime this month</h3>';
+		$html .= '<div class="abh-log-cal-bucket" data-kind="month"><h3>Sometime This Month</h3>';
 		foreach ( $month_only as $row ) {
 			$html .= abh_library_viewing_chip_html( $row );
 		}
@@ -980,7 +1086,7 @@ function abh_library_viewings_table_markup( $items, $month = '' ) {
 		$html .= '</div>';
 	}
 	if ( $undated ) {
-		$html .= '<div class="abh-log-cal-bucket" data-kind="undated"><h3>No watch date</h3>';
+		$html .= '<div class="abh-log-cal-bucket" data-kind="undated"><h3>No Watch Date</h3>';
 		foreach ( $undated as $row ) {
 			$html .= abh_library_viewing_chip_html( $row );
 		}
@@ -1168,8 +1274,8 @@ function abh_library_entry_markup( $row ) {
 	$html .= '<div class="movie-actions">';
 	$lib_home = function_exists( 'abh_nav_library_url' ) ? abh_nav_library_url() : home_url( '/library/' );
 	$html .= '<a class="frm_submit button abh-view-library" href="' . esc_url( $lib_home ) . '">View Library</a> ';
-	$html .= '<button type="button" class="frm_submit button abh-library-edit abh-gold-hover" data-entry-id="' . (int) $row['id'] . '">Edit Watchlog</button> ';
-	$html .= '<button type="button" class="frm_submit button abh-remove-library" data-entry-id="' . (int) $row['id'] . '">Remove from Library</button>';
+	$html .= '<button type="button" class="frm_submit button abh-library-edit abh-gold-hover" data-entry-id="' . (int) $row['id'] . '">Edit Entry</button> ';
+	$html .= '<button type="button" class="frm_submit button abh-remove-library" data-entry-id="' . (int) $row['id'] . '">Remove Entry</button>';
 	$html .= '</div></div></div>';
 	return $html;
 }
@@ -1292,8 +1398,11 @@ add_action(
 		$css .= '.movie-actions button.frm_submit.button.abh-remove-library:hover,.movie-actions button.frm_submit.button.abh-remove-library:focus{border-color:#C98C28!important;color:#2A4657!important;background:#fff!important;box-shadow:none!important;transform:none!important;}';
 		$css .= '.movie-actions a.frm_submit.button.abh-view-library{background:transparent!important;color:#2A4657!important;border:1px solid rgba(42,70,87,.28)!important;box-shadow:none!important;transform:none!important;text-decoration:none!important;}';
 		$css .= '.movie-actions a.frm_submit.button.abh-view-library:hover,.movie-actions a.frm_submit.button.abh-view-library:focus{border-color:#C98C28!important;color:#2A4657!important;background:transparent!important;text-decoration:none!important;}';
+		$css .= '.movie-actions a.frm_submit.button.abh-view-library{display:none;}';
+		$css .= '@media (max-width:63.9375em){.movie-actions a.frm_submit.button.abh-view-library{display:flex!important;}}';
 		$css .= '@media (max-width:63.9375em){.movie-actions{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px;padding-top:10px;}.movie-actions .frm_submit.button{display:flex!important;align-items:center;justify-content:center;width:100%;margin:0!important;box-sizing:border-box;padding:8px 10px!important;font-size:12px!important;line-height:1.2!important;min-height:0!important;background:transparent!important;color:#2A4657!important;border:1px solid rgba(42,70,87,.28)!important;box-shadow:none!important;transform:none!important;filter:none!important;text-decoration:none!important;}.movie-actions .frm_submit.button:hover,.movie-actions .frm_submit.button:focus,.movie-actions .abh-gold-hover:hover,.movie-actions .abh-gold-hover:focus{background:transparent!important;border-color:#C98C28!important;color:#2A4657!important;box-shadow:none!important;transform:none!important;filter:none!important;}.movie-actions .abh-remove-library{grid-column:1/-1;}}';
 		$css .= '.library-toolbar-modes{display:inline-flex;align-items:center;gap:14px;flex:0 0 auto;padding-right:12px;margin-right:2px;border-right:1px solid #e2e8ec;}';
+		$css .= '.controls-bar-viewings{align-items:center;flex-wrap:wrap;}';
 		$css .= '.library-view-toggle{display:inline-flex;align-items:stretch;gap:0;border:0;border-radius:0;overflow:visible;background:transparent;flex:0 0 auto;height:40px;box-shadow:inset 0 -2px 0 #e7eef2;}';
 		$css .= '.library-view-opt{display:inline-flex;align-items:center;justify-content:center;padding:0 .65rem;height:100%;color:#7a8b95;text-decoration:none;border-bottom:2px solid transparent;box-sizing:border-box;}';
 		$css .= '.library-view-opt svg{display:block;flex:0 0 auto;}';
@@ -1337,6 +1446,8 @@ add_action(
 		$css .= '.abh-log-cal-nav{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0 0 12px;}';
 		$css .= '.abh-log-cal-heading{margin:0;flex:1;display:flex;align-items:center;justify-content:center;gap:.5rem;font-size:1.15rem;font-weight:700;color:#2A4657;line-height:1.2;}';
 		$css .= '.abh-log-cal-month{display:inline-block;}';
+		$css .= '.abh-log-cal-year-form{margin:0;padding:0;border:0;background:none;max-width:none;}';
+		$css .= '.abh-log-cal-year-go{display:inline-block;height:36px;margin:0 0 12px;padding:0 .9rem;border:1px solid #1f3442;border-radius:999px;background:#2A4657;color:#fff;font-size:.85rem;font-weight:700;line-height:34px;cursor:pointer;}';
 		$css .= '#abh-log-cal-year{display:inline-block;box-sizing:border-box;width:auto!important;max-width:7.5rem;flex:0 0 auto;height:36px;margin:0;padding:0 2rem 0 .75rem;border:1px solid #1f3442;border-radius:999px;background:#2A4657;color:#fff;font-size:.95rem;font-weight:700;line-height:34px;cursor:pointer;appearance:none;-webkit-appearance:none;background-image:url("data:image/svg+xml,%3Csvg xmlns=\'http://www.w3.org/2000/svg\' width=\'20\' height=\'20\' viewBox=\'0 0 20 20\' fill=\'white\'%3E%3Cpath d=\'M5 7l5 5 5-5\'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right .55rem center;background-size:12px 12px;}';
 		$css .= '.abh-log-cal-today{display:inline-flex;align-items:center;justify-content:center;height:36px;padding:0 .9rem;border-radius:999px;border:1px solid #1f3442;background:#2A4657;color:#fff;text-decoration:none;font-size:.85rem;font-weight:700;line-height:1;white-space:nowrap;}';
 		$css .= 'a.abh-log-cal-today:hover,a.abh-log-cal-today:focus{color:#fff;background:#1f3442;}';
@@ -1344,6 +1455,11 @@ add_action(
 		$css .= '.abh-log-cal-prev,.abh-log-cal-next{display:inline-flex;align-items:center;justify-content:center;width:36px;height:36px;border-radius:999px;border:1px solid #1f3442;background:#2A4657;color:#fff;text-decoration:none;font-size:1.25rem;line-height:1;}';
 		$css .= '.abh-log-cal-prev:hover,.abh-log-cal-next:hover{color:#fff;background:#1f3442;}';
 		$css .= '.abh-log-cal-next.is-disabled{opacity:.35;border-color:#c5d0d6;background:#c5d0d6;color:#fff;pointer-events:none;}';
+		$css .= '.controls-bar-viewings .abh-log-cal-year-form{flex:1 1 auto;min-width:0;margin:0;}';
+		$css .= '.controls-bar-viewings .abh-log-cal-nav{display:flex;width:100%;margin:0;justify-content:space-between;align-items:center;gap:8px;}';
+		$css .= '.controls-bar-viewings .abh-log-cal-heading{flex:1 1 auto;justify-content:center;}';
+		$css .= '.controls-bar-viewings .abh-log-cal-prev,.controls-bar-viewings .abh-log-cal-next{flex:0 0 auto;}';
+		$css .= '.controls-bar-viewings .abh-log-cal-year-go{margin:0;}';
 		$css .= '.abh-log-cal-weekdays,.abh-log-cal-days{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));width:100%;box-sizing:border-box;}';
 		$css .= '.abh-log-cal-days{border:1px solid #e2e8ec;}';
 		$css .= '.abh-log-cal-weekdays span{text-align:center;font-size:.72rem;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:#5c6f7c;padding:.35rem 0;}';
@@ -1378,6 +1494,7 @@ add_action(
 		$css .= '.abh-log-cal-prev,.abh-log-cal-next{width:32px;height:32px;flex:0 0 auto;}';
 		$css .= '.abh-log-cal-today{height:32px;padding:0 .65rem;font-size:.75rem;}';
 		$css .= '#abh-log-cal-year{height:32px;line-height:30px;font-size:.85rem;padding:0 1.6rem 0 .55rem;}';
+		$css .= '.abh-log-cal-year-go{height:32px;line-height:30px;font-size:.75rem;padding:0 .65rem;margin:0 0 8px;}';
 		$css .= '.abh-log-cal-wd-full{display:none;}';
 		$css .= '.abh-log-cal-wd-short{display:inline;}';
 		$css .= '.abh-log-cal-weekdays span{font-size:.62rem;letter-spacing:0;padding:.2rem 0;}';
@@ -1386,6 +1503,13 @@ add_action(
 		$css .= '.abh-log-cal-item{font-size:.62rem;padding:.1rem .15rem;margin:0 0 .15rem;line-height:1.15;max-height:3.6em;overflow:hidden;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;}';
 		$css .= '.abh-log-cal-item-year,.abh-log-cal-format,.abh-log-cal-rating{display:none;}';
 		$css .= '.library-toolbar-modes{gap:8px;flex-wrap:nowrap;width:100%;justify-content:flex-start;padding-right:0;margin-right:0;border-right:0;}';
+		$css .= '.controls-bar-viewings{flex-direction:row;align-items:center;flex-wrap:nowrap;}';
+		$css .= '.controls-bar-viewings .library-toolbar-modes{width:auto;flex:0 0 auto;padding-right:8px;margin-right:0;border-right:1px solid #e2e8ec;}';
+		$css .= '.controls-bar-viewings .library-view-toggle{width:auto;flex:0 0 auto;}';
+		$css .= '.controls-bar-viewings .library-view-opt{flex:0 0 auto;}';
+		$css .= '.controls-bar-viewings .abh-log-cal-year-form{flex:1 1 auto;width:auto;min-width:0;}';
+		$css .= '.controls-bar-viewings .abh-log-cal-nav{flex-wrap:nowrap;width:100%;gap:6px;}';
+		$css .= '.controls-bar-viewings .abh-log-cal-heading{flex-wrap:nowrap;gap:.25rem;}';
 		$css .= '.controls-bar:not(.controls-bar-viewings) .library-toolbar-modes{justify-content:space-between;}';
 		$css .= '.library-view-toggle{height:36px;flex:0 1 auto;min-width:0;}';
 		$css .= '.library-view-opt{padding:0 .45rem;}';
@@ -1472,9 +1596,9 @@ add_action(
     var hide=document.createElement('button');
     hide.type='button';
     hide.className='abh-note-embed-close';
-    hide.setAttribute('aria-label','Hide video');
-    hide.setAttribute('title','Hide video');
-    hide.textContent='Hide video';
+    hide.setAttribute('aria-label','Hide Video');
+    hide.setAttribute('title','Hide Video');
+    hide.textContent='Hide Video';
     box.classList.add('is-loaded');
     box.appendChild(stage);
     box.appendChild(hide);
@@ -1537,6 +1661,15 @@ add_filter( "the_content", function ( $content ) {
 		$toolbar .= '</div>';
 	}
 	$toolbar .= '</div>';
+	if ( $viewings && function_exists( 'abh_library_log_cal_nav_markup' ) ) {
+		$cal_month = '';
+		if ( preg_match( '/class="abh-log-calendar"[^>]*data-month="([^"]+)"/', $content, $cal_m ) ) {
+			$cal_month = $cal_m[1];
+		} elseif ( function_exists( 'abh_library_requested_calendar_month' ) ) {
+			$cal_month = abh_library_requested_calendar_month();
+		}
+		$toolbar .= abh_library_log_cal_nav_markup( $cal_month );
+	}
 	if ( ! $viewings ) {
 		$has_ratings = ! abh_library_is_unwatched_filter()
 			&& function_exists( 'abh_library_user_has_ratings' )
@@ -1558,7 +1691,7 @@ add_filter( "the_content", function ( $content ) {
 	$empty = "";
 	if ( $q !== "" && abh_library_entry_count() === 0 ) {
 		$empty  = '<p class="library-search-empty">Nothing in your library matches that search. ';
-		$empty .= '<button type="button" class="abh-search-try-catalog" data-q="' . esc_attr( $q ) . '">Search the catalog?</button> ';
+		$empty .= '<button type="button" class="abh-search-try-catalog" data-q="' . esc_attr( $q ) . '">Search the Catalog?</button> ';
 		$empty .= '<a href="' . esc_url( abh_library_listing_url() ) . '">Return to My Library</a></p>';
 	}
 	return $back . abh_library_count_markup() . $toolbar . $empty . $content;
@@ -1575,7 +1708,10 @@ document.addEventListener("DOMContentLoaded", function () {
   var radios = document.querySelectorAll("input[name=watch-filter]");
   var searchForm = document.getElementById("library-search-form");
   var searchInput = document.getElementById("library-search");
-  if (!dropdown && !radios.length && !searchForm) return;
+  // The calendar view carries no sort, watch-status or search controls; it is
+  // the log calendar below that needs this script.
+  var logCal = document.querySelector(".abh-log-calendar");
+  if (!dropdown && !radios.length && !searchForm && !logCal) return;
   var params = new URLSearchParams(window.location.search);
   if (dropdown && params.get("sort")) dropdown.value = params.get("sort");
   function fitSortDropdown() {
@@ -1641,13 +1777,13 @@ document.addEventListener("DOMContentLoaded", function () {
       var heading = monthNames[m - 1] + " " + y;
       var prev = shiftMonth(month, -1);
       var next = shiftMonth(month, 1);
-      var monthEl = cal.querySelector(".abh-log-cal-month");
+      var monthEl = document.querySelector(".abh-log-cal-month");
       var yearSel = document.getElementById("abh-log-cal-year");
       var daysEl = cal.querySelector(".abh-log-cal-days");
       var extras = cal.querySelector(".abh-log-cal-extras");
-      var prevA = cal.querySelector(".abh-log-cal-prev");
-      var nextA = cal.querySelector(".abh-log-cal-next");
-      var todayA = cal.querySelector(".abh-log-cal-today");
+      var prevA = document.querySelector(".abh-log-cal-prev");
+      var nextA = document.querySelector(".abh-log-cal-next");
+      var todayA = document.querySelector(".abh-log-cal-today");
       if (monthEl) monthEl.textContent = monthNames[m - 1];
       if (yearSel) {
         yearSel.value = String(y);
@@ -1700,16 +1836,16 @@ document.addEventListener("DOMContentLoaded", function () {
       }
       if (extras) {
         var ex = "";
-        if (monthOnly.length) ex += '<div class="abh-log-cal-bucket" data-kind="month"><h3>Sometime this month</h3>' + monthOnly.join("") + "</div>";
+        if (monthOnly.length) ex += '<div class="abh-log-cal-bucket" data-kind="month"><h3>Sometime This Month</h3>' + monthOnly.join("") + "</div>";
         if (yearOnly.length) ex += '<div class="abh-log-cal-bucket" data-kind="year"><h3>Sometime in ' + yearStr + "</h3>" + yearOnly.join("") + "</div>";
-        if (undated.length) ex += '<div class="abh-log-cal-bucket" data-kind="undated"><h3>No watch date</h3>' + undated.join("") + "</div>";
+        if (undated.length) ex += '<div class="abh-log-cal-bucket" data-kind="undated"><h3>No Watch Date</h3>' + undated.join("") + "</div>";
         extras.innerHTML = ex;
       }
       replaceUrl(month);
     }
-    cal.addEventListener("click", function (event) {
+    document.addEventListener("click", function (event) {
       var a = event.target.closest("a");
-      if (!a || !cal.contains(a)) return;
+      if (!a) return;
       if (a.classList.contains("abh-log-cal-prev")) {
         event.preventDefault();
         setMonth(shiftMonth(month, -1));
@@ -1730,6 +1866,13 @@ document.addEventListener("DOMContentLoaded", function () {
         if (nowMonth && (year + "-" + mm) > nowMonth) mm = nowMonth.slice(5, 7);
         setMonth(year + "-" + mm);
       });
+      if (yearSel.form) {
+        // The year lives in a GET form so it still navigates without this
+        // script; with it, the change above renders in place instead.
+        yearSel.form.addEventListener("submit", function (event) {
+          event.preventDefault();
+        });
+      }
     }
     document.addEventListener("click", function (event) {
       var hit = event.target.closest("a.abh-log-cal-hit-date");

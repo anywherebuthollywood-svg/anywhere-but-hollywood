@@ -99,6 +99,10 @@ html[data-abh-theme="dark"] body.single-movie #primary {
   padding-bottom: 24px;
 }
 
+html[data-abh-theme="dark"] body.library-entry #primary {
+  padding-bottom: 12px;
+}
+
 html[data-abh-theme="dark"] .custom-logo,
 html[data-abh-theme="dark"] .custom-logo-link img,
 html[data-abh-theme="dark"] body.login h1 a {
@@ -246,7 +250,7 @@ html[data-abh-theme="dark"] .footer-container > #page.site {
 
 html[data-abh-theme="dark"] .site-info {
   text-align: center;
-  padding: 14px 16px 22px;
+  padding: 8px 16px 10px;
 }
 html[data-abh-theme="dark"] .abh-footer-contact {
   color: #F4C15A;
@@ -533,6 +537,7 @@ html[data-abh-theme="dark"] a.abh-log-cal-hit-date:focus {
 }
 
 html[data-abh-theme="dark"] #abh-log-cal-year,
+html[data-abh-theme="dark"] .abh-log-cal-year-go,
 html[data-abh-theme="dark"] .abh-log-cal-today {
   background-color: var(--abh-card-2);
   border-color: var(--abh-border);

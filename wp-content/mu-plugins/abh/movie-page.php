@@ -1057,7 +1057,7 @@ add_action(
 .abh-tmdb-credit-text{min-width:0;}
 .abh-tmdb-credit--compact{margin:.35rem .75rem .5rem;align-items:center;}
 .abh-tmdb-credit--compact .abh-tmdb-credit-logo img{width:52px;}
-.abh-tmdb-footer{max-width:1100px;margin:0 auto;padding:.75rem 1.25rem 1.25rem;}
+.abh-tmdb-footer{max-width:1100px;margin:0 auto;padding:.4rem 1rem .55rem;}
 .abh-tmdb-footer .abh-tmdb-credit{margin:0;}
 .movie-page-tmdb .abh-tmdb-credit,.movie-page-fb .abh-tmdb-credit{margin-top:1.1rem;}
 body.single-movie .poster-hero::before,.poster-hero::before{display:none!important}

@@ -24,16 +24,17 @@ function abh_render_header_library_invite() {
 		return;
 	}
 	$abh_library = function_exists( 'abh_nav_library_url' ) ? abh_nav_library_url() : home_url( '/library/' );
+	$on_library  = function_exists( 'abh_library_pages' ) && is_page( abh_library_pages() );
 	if ( is_user_logged_in() ) {
 		$abh_invite_url   = $abh_library;
-		$abh_invite_title = 'My library';
+		$abh_invite_title = 'My Library';
 		$abh_invite_copy  = '';
 	} else {
 		$abh_register      = get_permalink( 2112 );
 		$abh_invite_url    = $abh_register ? add_query_arg( 'redirect_to', rawurlencode( $abh_library ), $abh_register ) : wp_registration_url();
 		$abh_invite_title  = 'Add to Personal Library';
 		$abh_invite_copy   = 'With notes, ratings, and viewing dates';
-		$abh_invite_action = 'Join free';
+		$abh_invite_action = 'Join Free';
 		$abh_mobile_url    = wp_login_url( $abh_library );
 		$abh_mobile_action = 'Sign In';
 	}
@@ -41,10 +42,14 @@ function abh_render_header_library_invite() {
 	<div class="header-library-invite-dock">
 		<div class="header-library-invite<?php echo is_user_logged_in() ? ' is-logged-in' : ''; ?>">
 			<button type="button" class="iot-menu-left-open" aria-label="Open menu"><span class="dashicons dashicons-menu"></span></button>
-			<a class="header-library-invite-copy" href="<?php echo esc_url( $abh_invite_url ); ?>">
+			<a class="header-library-invite-copy<?php echo is_user_logged_in() ? ' is-icon' : ''; ?><?php echo ( is_user_logged_in() && $on_library ) ? ' is-current' : ''; ?>" href="<?php echo esc_url( $abh_invite_url ); ?>"<?php echo is_user_logged_in() ? ' aria-label="' . esc_attr( $abh_invite_title ) . '" title="' . esc_attr( $abh_invite_title ) . '"' : ''; ?><?php echo ( is_user_logged_in() && $on_library ) ? ' aria-current="page"' : ''; ?>>
+				<?php if ( is_user_logged_in() && function_exists( 'abh_library_view_icon' ) ) : ?>
+				<?php echo abh_library_view_icon( 'library' ); ?>
+				<?php else : ?>
 				<strong><?php echo esc_html( $abh_invite_title ); ?></strong>
 				<?php if ( $abh_invite_copy !== '' ) : ?>
 				<span><?php echo esc_html( $abh_invite_copy ); ?></span>
+				<?php endif; ?>
 				<?php endif; ?>
 			</a>
 			<?php if ( function_exists( 'abh_header_combo_search_markup' ) ) : ?>
@@ -101,7 +106,7 @@ function abh_nav_current_movie_edit() {
 		return array(
 			"key"   => "edit-writeup",
 			"url"   => $url,
-			"label" => "Edit writeup",
+			"label" => "Edit Writeup",
 		);
 	}
 	if ( $is_catalog ) {
@@ -134,14 +139,14 @@ function abh_nav_current_wp_edit() {
 		return array(
 			"key"   => "edit-page",
 			"url"   => $url,
-			"label" => "Edit page",
+			"label" => "Edit Page",
 		);
 	}
 	if ( $type === "post" ) {
 		return array(
 			"key"   => "edit-post",
 			"url"   => $url,
-			"label" => "Edit post",
+			"label" => "Edit Post",
 		);
 	}
 	return null;
@@ -530,35 +535,34 @@ body.admin-bar #iot-menu-left {
 }
 .iot-menu-left-ul > li.abh-mobile-library,
 .iot-menu-left-ul > li:has(> a[data-abh-library="1"]) {
-  display: list-item !important;
-  visibility: visible !important;
-  clear: both !important;
-  float: none !important;
-  width: auto !important;
-  margin: 14px 16px 18px !important;
-  padding: 0 !important;
+  display: none !important;
 }
 .iot-menu-left-ul a[data-abh-library="1"] {
-  background: linear-gradient(180deg, #F4C15A 0%, #D48B1F 100%) !important;
-  color: #2A4657 !important;
-  border: 2px solid #B67818 !important;
-  border-radius: 999px !important;
+  background: transparent !important;
+  color: #F4C15A !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  border-bottom: 1px solid rgba(0, 0, 0, 0.04) !important;
   font-weight: 700 !important;
-  display: flex !important;
-  align-items: center !important;
-  justify-content: center !important;
-  float: none !important;
+  font-size: 14px !important;
+  display: inline-block !important;
+  float: left !important;
   width: 100% !important;
   box-sizing: border-box !important;
   margin: 0 !important;
-  padding: 10px 16px !important;
+  padding: 10px 20px !important;
+  line-height: 140% !important;
   box-shadow: none !important;
   transform: none !important;
+  justify-content: flex-start !important;
+  align-items: center !important;
 }
 .iot-menu-left-ul a[data-abh-library="1"]:hover,
 .iot-menu-left-ul a[data-abh-library="1"]:focus {
-  color: #2A4657 !important;
-  background: linear-gradient(180deg, #FFD67A 0%, #E1A33B 100%) !important;
+  color: #FFD67A !important;
+  background: transparent !important;
+  transform: none !important;
+  box-shadow: none !important;
 }
 .iot-menu-left-ul > li:has(> a[data-abh-admin="1"]),
 .iot-menu-left-ul > li:has(> a[data-abh-shots="1"]) {
