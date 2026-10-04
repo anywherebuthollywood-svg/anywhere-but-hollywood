@@ -40,14 +40,27 @@
 
 <div class="site-info">
 
-	<?php if (get_theme_mod('footer_copyright_text_content') ) : ?>
-	<?php echo wp_kses_post(get_theme_mod('footer_copyright_text_content')) ?>
-<?php else : ?>
-	<?php esc_html_e( 'Copyright', 'magazinely' ); ?> <a href="<?php echo esc_url( home_url( '/' ) ); ?>" rel="home"><?php bloginfo( 'name' ); ?></a><?php esc_html_e( '. All rights reserved.', 'magazinely' ); ?>
+	<div class="footer-copy">
+	<?php
+	if ( get_theme_mod( 'footer_copyright_text_content' ) ) {
+		$abh_copy = wp_kses_post( get_theme_mod( 'footer_copyright_text_content' ) );
+		$abh_copy = preg_replace(
+			'/\s*(All rights reserved\.?)/i',
+			' <span class="footer-rights">$1</span>',
+			$abh_copy,
+			1
+		);
+		echo $abh_copy;
+	} else {
+		?>
+	<?php esc_html_e( 'Copyright', 'magazinely' ); ?> <a href="<?php echo esc_url( home_url( '/' ) ); ?>" rel="home"><?php bloginfo( 'name' ); ?></a>. <span class="footer-rights"><?php esc_html_e( 'All rights reserved.', 'magazinely' ); ?></span>
 	<span class="footer-info-right">
 		<?php echo __(' | Theme by', 'magazinely') ?> <a href="<?php echo esc_url('https://superbthemes.com/', 'magazinely'); ?>" rel="nofollow noopener"><?php echo __(' SuperbThemes', 'magazinely') ?></a>
 	</span>
-<?php endif; ?>
+		<?php
+	}
+	?>
+	</div>
 
 <?php if ( function_exists( 'abh_render_footer_contact' ) ) : ?>
 	<?php abh_render_footer_contact(); ?>

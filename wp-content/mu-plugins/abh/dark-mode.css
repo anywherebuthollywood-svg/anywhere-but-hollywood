@@ -246,7 +246,14 @@ html[data-abh-theme="dark"] .footer-container > #page.site {
 
 html[data-abh-theme="dark"] .site-info {
   text-align: center;
-  padding: 16px 20px;
+  padding: 14px 16px 22px;
+}
+html[data-abh-theme="dark"] .abh-footer-contact {
+  color: #F4C15A;
+}
+html[data-abh-theme="dark"] .abh-footer-contact:hover,
+html[data-abh-theme="dark"] .abh-footer-contact:focus {
+  color: #FFD67A;
 }
 
 html[data-abh-theme="dark"] .movie-page-layout,

@@ -211,7 +211,6 @@ function abh_library_viewing_row_markup( $index, $viewing = array(), $choices = 
 
 if ( ! function_exists( 'abh_library_actions_markup' ) ) {
 function abh_library_actions_markup() {
-	$on_movie = is_singular( 'movie' );
 	if ( ! is_user_logged_in() ) {
 		$guest = function_exists( 'abh_guest_log_markup' ) ? abh_guest_log_markup() : '';
 		if ( $guest !== '' ) {
@@ -232,11 +231,9 @@ function abh_library_actions_markup() {
 			}
 		}
 	}
-	$focus  = ( $on_movie && ! $in_library ) ? ' autofocus' : '';
-	$vfocus = ( $on_movie && $in_library ) ? ' autofocus' : '';
-	$add    = '<button type="button" class="frm_submit button abh-library-add abh-gold-hover"' . $focus . '>Add to Library</button>';
+	$add    = '<button type="button" class="frm_submit button abh-library-add abh-gold-hover">Add to Library</button>';
 	$button = '<button type="button" class="frm_submit button abh-remove-library">Remove from Library</button>';
-	$visit  = '<a class="frm_submit button abh-visit-library abh-gold-hover" href="' . esc_url( $entry_url ) . '"' . $vfocus . '>View Library Entry</a>';
+	$visit  = '<a class="frm_submit button abh-visit-library abh-gold-hover" href="' . esc_url( $entry_url ) . '">View Library Entry</a>';
 	$add_h  = $in_library ? ' hidden' : '';
 	$rem_h  = $in_library ? '' : ' hidden';
 	return '<div class="abh-library-actions is-ready"><span class="abh-library-add-wrap"' . $add_h . '>' . $add . '</span><span class="abh-library-remove-wrap"' . $rem_h . '>' . $button . $visit . "</span></div>";
@@ -414,6 +411,16 @@ add_action(
   filter:none!important;
   transform:none!important;
   box-shadow:none!important;
+}
+@media (max-width:640px){
+.movie-actions{gap:8px;margin-top:14px;padding-top:12px;}
+.movie-actions button.frm_submit.button,
+body.single-movie .abh-library-actions a.frm_submit.button,
+body.single-movie .abh-library-actions button.frm_submit.button{
+  padding:7px 14px!important;
+  font-size:13px!important;
+  line-height:1.2!important;
+}
 }
 </style>';
 	},

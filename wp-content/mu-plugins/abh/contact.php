@@ -20,6 +20,13 @@ function abh_contact_page_url() {
 }
 
 function abh_render_footer_contact() {
+	if ( is_page( 'contact' ) ) {
+		return;
+	}
+	$page = get_page_by_path( 'contact' );
+	if ( $page instanceof WP_Post && is_page( $page->ID ) ) {
+		return;
+	}
 	echo '<a class="abh-footer-contact" href="' . esc_url( abh_contact_page_url() ) . '">Contact</a>';
 }
 
