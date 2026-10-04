@@ -302,7 +302,7 @@ test.describe('member', () => {
     await expect(format.locator('option[value="Videotape"]')).toHaveCount(1);
     await format.selectOption('Streaming');
     await modal.getByRole('radio', { name: '4 stars' }).click();
-    await modal.locator('textarea[name="notes"]').fill(notes);
+    await modal.locator('.abh-library-note-input').first().fill(notes);
     await modal.locator('button[type="submit"]').click();
     await expect(page.getByRole('link', { name: 'View Library Entry' })).toBeVisible();
 
@@ -322,8 +322,8 @@ test.describe('member', () => {
 
     await page.getByRole('button', { name: 'Edit Log' }).click();
     await expect(modal).toBeVisible();
-    await expect(modal.locator('textarea[name="notes"]')).toHaveValue(notes);
-    await modal.locator('textarea[name="notes"]').fill(edited);
+    await expect(modal.locator('.abh-library-note-input').first()).toHaveValue(notes);
+    await modal.locator('.abh-library-note-input').first().fill(edited);
     const addViewing = modal.getByRole('button', { name: 'Add viewing' });
     await expect(addViewing).toBeEnabled();
     await addViewing.click();
@@ -350,6 +350,63 @@ test.describe('member', () => {
     await expect(log.locator('.abh-log-cal-format', { hasText: 'Streaming' })).toHaveCount(1);
     await expect(log.locator('.abh-log-cal-format', { hasText: 'DVD' })).toHaveCount(1);
     await expect(log.locator('.abh-log-cal-rating [role="img"]').first()).toHaveAttribute('aria-label', /Rated 4\.0 out of 5/);
+  });
+
+  test('notes repeat, keep a live link, and name the video on Play', async ({ page }) => {
+    const first = 'Watch https://youtu.be/dfeUzm6KF4g tonight.';
+    const second = 'Read www.example.com afterwards.';
+    await signIn(page, MEMBER);
+    await openWriteup(page, 0);
+
+    await page.getByRole('button', { name: 'Add to Library' }).click();
+    const modal = page.locator('#abh-library-journal-modal');
+    await expect(modal).toBeVisible();
+
+    const rows = modal.locator('.abh-library-note-row');
+    const addNote = modal.getByRole('button', { name: 'Add note' });
+    await expect(rows).toHaveCount(1);
+    await expect(addNote).toBeDisabled();
+
+    await rows.first().locator('.abh-library-note-input').fill(first);
+    await expect(addNote).toBeEnabled();
+    await addNote.click();
+    await expect(rows).toHaveCount(2);
+    await rows.nth(1).locator('.abh-library-note-input').fill(second);
+
+    await modal.locator('button[type="submit"]').click();
+    await expect(page.getByRole('link', { name: 'View Library Entry' })).toBeVisible({ timeout: 15_000 });
+
+    await page.getByRole('link', { name: 'View Library Entry' }).click();
+    const notes = page.locator('.movie-notes-text');
+    // One row per paragraph, not the old lead + pull-quote pairing.
+    await expect(notes.locator('p')).toHaveCount(2);
+    await expect(notes.locator('p').first()).toContainText('Watch');
+    await expect(notes.locator('p').first()).toContainText('tonight.');
+    await expect(notes.locator('p').nth(1)).toHaveText(second);
+
+    const link = notes.locator('a.abh-note-link', { hasText: 'www.example.com' });
+    await expect(link).toHaveAttribute('href', 'https://www.example.com');
+    await expect(link).toHaveAttribute('target', '_blank');
+
+    const embed = notes.locator('.abh-note-embed');
+    await expect(embed).toHaveAttribute('data-embed-src', /youtube-nocookie\.com\/embed\/dfeUzm6KF4g/);
+    await expect(embed.locator('iframe')).toHaveCount(0);
+    // The Play control carries the video name (oEmbed title, else the provider).
+    await expect(embed.locator('.abh-note-embed-name')).not.toBeEmpty();
+    await expect(embed.locator('.abh-note-embed-hint')).toHaveText('Play video');
+    await expect(embed.locator('.abh-note-embed-play')).toHaveAttribute('aria-label', /^Play video: /);
+
+    await embed.locator('.abh-note-embed-play').click();
+    const frame = embed.locator('iframe.abh-note-embed-frame');
+    await expect(frame).toHaveCount(1);
+    await expect(frame).toHaveAttribute('src', /youtube-nocookie\.com\/embed\/dfeUzm6KF4g/);
+
+    // Both rows round-trip back into the editor.
+    await page.getByRole('button', { name: 'Edit Log' }).click();
+    await expect(modal).toBeVisible();
+    await expect(rows).toHaveCount(2);
+    await expect(rows.first().locator('.abh-library-note-input')).toHaveValue(first);
+    await expect(rows.nth(1).locator('.abh-library-note-input')).toHaveValue(second);
   });
 
   test('three members set the public average', async ({ page, browser }, testInfo) => {

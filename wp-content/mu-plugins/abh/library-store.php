@@ -234,8 +234,10 @@ function abh_library_sanitize_notes( $value ) {
 	if ( function_exists( 'abh_unwrap_notes' ) ) {
 		$notes = abh_unwrap_notes( $notes );
 	}
-	if ( strlen( $notes ) > 1000 ) {
-		$notes = substr( $notes, 0, 1000 );
+	// Notes are a repeater: rows arrive blank-line separated, so the cap has
+	// to fit several of them. The column is `text`.
+	if ( strlen( $notes ) > 4000 ) {
+		$notes = substr( $notes, 0, 4000 );
 	}
 	return $notes;
 }
@@ -872,6 +874,10 @@ function abh_library_save( $user_id, $data ) {
 		if ( is_wp_error( $replaced ) ) {
 			return $replaced;
 		}
+	}
+	// Resolve video titles now, so the entry page can render them from cache.
+	if ( function_exists( 'abh_notes_warm_video_titles' ) ) {
+		abh_notes_warm_video_titles( isset( $row['notes'] ) ? $row['notes'] : '' );
 	}
 	return abh_library_get( $id );
 }

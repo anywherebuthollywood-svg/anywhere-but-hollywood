@@ -40,6 +40,47 @@ function abh_library_entry_ids_for_path( $path ) {
 }
 }
 
+if ( ! function_exists( 'abh_library_note_row_markup' ) ) {
+/**
+ * One row of the Notes repeater.
+ *
+ * Rows are indexed only by position, so no per-row id: the client renumbers
+ * nothing, which keeps added and removed rows indistinguishable to the server.
+ *
+ * @param string $value Row text.
+ * @return string
+ */
+function abh_library_note_row_markup( $value = '' ) {
+	$value = (string) $value;
+	$html  = '<div class="abh-library-note-row">';
+	$html .= '<textarea class="abh-library-note-input" name="notes[]" rows="2" maxlength="1000" aria-label="Note" placeholder="Notes, links, or a YouTube/Vimeo link">' . esc_textarea( $value ) . '</textarea>';
+	$html .= '<button type="button" class="abh-library-note-remove" aria-label="Remove note">&times;</button>';
+	$html .= '</div>';
+	return $html;
+}
+}
+
+if ( ! function_exists( 'abh_library_note_rows_from_text' ) ) {
+/**
+ * Split stored notes back into repeater rows.
+ *
+ * Rows are joined with a blank line on save, which is also how notes render
+ * into paragraphs, so the round trip is lossless. Always yields >= 1 row.
+ *
+ * @param string $notes Stored notes text.
+ * @return string[]
+ */
+function abh_library_note_rows_from_text( $notes ) {
+	$text  = function_exists( 'abh_unwrap_notes' ) ? abh_unwrap_notes( (string) $notes ) : trim( (string) $notes );
+	$parts = $text === '' ? array() : preg_split( "/\n\n+/", $text );
+	$parts = is_array( $parts ) ? array_values( array_filter( array_map( 'trim', $parts ) ) ) : array();
+	if ( ! $parts ) {
+		$parts = array( '' );
+	}
+	return $parts;
+}
+}
+
 if ( ! function_exists( 'abh_library_journal_form_markup' ) ) {
 function abh_library_journal_form_markup( $row = null, $context = 'add' ) {
 	$watched  = $row && ! empty( $row['watched'] );
@@ -87,7 +128,14 @@ function abh_library_journal_form_markup( $row = null, $context = 'add' ) {
 	$html .= '<button type="button" class="abh-library-rating-clear"' . ( $rating < 1 ? ' hidden' : '' ) . '>Clear</button>';
 	$html .= '</fieldset>';
 	$html .= '</div>';
-	$html .= '<label class="abh-library-notes">Notes<textarea name="notes" rows="3" maxlength="1000" placeholder="Optional">' . esc_textarea( $notes ) . '</textarea></label>';
+	$html .= '<div class="abh-library-notes"><span class="abh-library-notes-title">Notes</span>';
+	$html .= '<div class="abh-library-notes-list">';
+	foreach ( abh_library_note_rows_from_text( $notes ) as $note_row ) {
+		$html .= abh_library_note_row_markup( $note_row );
+	}
+	$html .= '</div>';
+	$html .= '<button type="button" class="abh-library-note-add" disabled aria-disabled="true">Add note</button>';
+	$html .= '</div>';
 	$html .= '<p class="abh-journal-error" hidden role="alert"></p>';
 	$html .= '</div>';
 	$html .= '<button type="submit" class="frm_submit button abh-gold-hover">' . ( $context === 'edit' ? 'Save' : 'Add to Library' ) . '</button>';
@@ -443,6 +491,14 @@ html[data-abh-theme="dark"] #abh-library-journal-modal .abh-library-journal > bu
 .abh-library-viewing-add{align-self:flex-start;margin:2px 0 0;padding:7px 0;border:0;background:transparent;color:#2A4657;font-size:.88rem;font-weight:700;cursor:pointer;}
 .abh-library-viewing-add:disabled,.abh-library-viewing-add[aria-disabled="true"]{opacity:.4;cursor:not-allowed;}
 .abh-library-viewing-add::before{content:"+";margin-right:6px;}
+.abh-library-notes-title{display:block;width:100%;margin:0 0 6px;font-size:.82rem;font-weight:700;letter-spacing:.02em;text-transform:uppercase;color:#6b7c86;}
+.abh-library-notes-list{display:flex;flex-direction:column;gap:8px;}
+.abh-library-note-row{display:grid!important;grid-template-columns:minmax(0,1fr) 28px;gap:6px;align-items:start;}
+.abh-library-notes textarea{min-height:64px;margin-top:0;text-transform:none;}
+.abh-library-note-remove{grid-column:2;align-self:center;justify-self:end;width:28px;height:28px;margin:0;padding:0;border:0;border-radius:999px;background:transparent;color:#8a9aa4;font-size:1.35rem;line-height:1;cursor:pointer;text-decoration:none;}
+.abh-library-note-add{align-self:flex-start;margin:8px 0 0;padding:7px 0;border:0;background:transparent;color:#2A4657;font-size:.88rem;font-weight:700;text-transform:none;cursor:pointer;}
+.abh-library-note-add:disabled,.abh-library-note-add[aria-disabled="true"]{opacity:.4;cursor:not-allowed;}
+.abh-library-note-add::before{content:"+";margin-right:6px;}
 @media (max-width:560px){.abh-library-viewing{grid-template-columns:1fr 28px!important;grid-template-areas:"date-label remove" "date-input date-input" "format-label format-label" "format-input format-input" "note-label note-label" "note-input note-input"!important;}}
 @media (max-width:768px){
 body.single-movie .abh-library-actions{margin:0 0 8px!important;gap:8px;justify-content:flex-start}
@@ -478,6 +534,9 @@ body.single-movie .movie-page-columns,body.single-movie .movie-page-columns--fb-
 </div>
 <template id="abh-library-viewing-template">
 <?php echo abh_library_viewing_row_markup( 0, array(), null, wp_date( 'Y-m-d' ) ); ?>
+</template>
+<template id="abh-library-note-template">
+<?php echo abh_library_note_row_markup( '' ); ?>
 </template>
 <script>
 document.addEventListener("DOMContentLoaded", function () {
@@ -577,9 +636,11 @@ document.addEventListener("DOMContentLoaded", function () {
       ".abh-library-viewing-note-input",
       ".abh-library-viewing-remove",
       ".abh-library-viewing-add",
+      ".abh-library-note-input",
+      ".abh-library-note-remove",
+      ".abh-library-note-add",
       ".abh-library-star",
       ".abh-library-rating-clear",
-      "textarea[name='notes']",
       "button[type='submit']"
     ].join(",");
     return Array.prototype.filter.call(journalModal.querySelectorAll(sel), function (el) {
@@ -628,6 +689,7 @@ document.addEventListener("DOMContentLoaded", function () {
   }
 
   var viewingTemplate = document.getElementById("abh-library-viewing-template");
+  var noteTemplate = document.getElementById("abh-library-note-template");
   var dateMax = <?php echo wp_json_encode( wp_date( 'Y-m-d' ) ); ?>;
 
   function daysInMonth(year, month) {
@@ -836,6 +898,68 @@ document.addEventListener("DOMContentLoaded", function () {
     return out;
   }
 
+  function noteRowIsFilled(row) {
+    if (!row) return false;
+    var area = row.querySelector(".abh-library-note-input");
+    return !!(area && area.value.trim());
+  }
+
+  function canAddNote(form) {
+    if (!form) return false;
+    var rows = form.querySelectorAll(".abh-library-note-row");
+    if (!rows.length) return true;
+    return noteRowIsFilled(rows[rows.length - 1]);
+  }
+
+  function syncAddNoteButton(form) {
+    if (!form) return;
+    var btn = form.querySelector(".abh-library-note-add");
+    if (!btn) return;
+    var allow = canAddNote(form);
+    btn.disabled = !allow;
+    btn.setAttribute("aria-disabled", allow ? "false" : "true");
+  }
+
+  function addNoteRow(form, value) {
+    if (!form || !noteTemplate) return null;
+    var list = form.querySelector(".abh-library-notes-list");
+    if (!list) return null;
+    list.appendChild(noteTemplate.content.cloneNode(true));
+    var rows = list.querySelectorAll(".abh-library-note-row");
+    var row = rows[rows.length - 1];
+    if (!row) return null;
+    var area = row.querySelector(".abh-library-note-input");
+    if (area) area.value = value || "";
+    syncAddNoteButton(form);
+    return row;
+  }
+
+  // Rows are blank-line separated on save, which is also how notes become
+  // paragraphs on the entry page, so the round trip keeps each row intact.
+  function setNotes(form, notes) {
+    if (!form) return;
+    var list = form.querySelector(".abh-library-notes-list");
+    if (!list) return;
+    list.innerHTML = "";
+    var parts = String(notes || "")
+      .split(/\n\s*\n+/)
+      .map(function (part) { return part.trim(); })
+      .filter(function (part) { return part !== ""; });
+    if (!parts.length) parts = [""];
+    parts.forEach(function (part) { addNoteRow(form, part); });
+    syncAddNoteButton(form);
+  }
+
+  function collectNotes(form) {
+    var out = [];
+    if (!form) return "";
+    form.querySelectorAll(".abh-library-note-input").forEach(function (area) {
+      var value = (area.value || "").trim().replace(/\n{2,}/g, "\n");
+      if (value) out.push(value);
+    });
+    return out.join("\n\n");
+  }
+
   function journalWatchedBox(form) {
     return form ? form.querySelector('input[name="watched"][value="1"]') : null;
   }
@@ -914,8 +1038,7 @@ document.addEventListener("DOMContentLoaded", function () {
     }
     setJournalWatched(form, !!(item && item.watched));
     setJournalRating(form, item && item.rating ? item.rating : 0);
-    var notes = form.querySelector('textarea[name="notes"]');
-    if (notes) notes.value = item && item.notes ? item.notes : "";
+    setNotes(form, item && item.notes ? item.notes : "");
     var viewings = item && item.viewings ? item.viewings : [];
     if ((!viewings || !viewings.length) && item && item.watched) {
       viewings = [{ watched_at: item.watched_at || "", format: (item.formats && item.formats[0]) || "", note: "" }];
@@ -954,10 +1077,16 @@ document.addEventListener("DOMContentLoaded", function () {
         if (e.target && e.target.closest(".abh-library-viewing")) {
           syncAddViewingButton(journalForm);
         }
+        if (e.target && e.target.closest(".abh-library-note-row")) {
+          syncAddNoteButton(journalForm);
+        }
       });
       journalForm.addEventListener("input", function (e) {
         if (e.target && e.target.closest(".abh-library-viewing")) {
           syncAddViewingButton(journalForm);
+        }
+        if (e.target && e.target.closest(".abh-library-note-row")) {
+          syncAddNoteButton(journalForm);
         }
       });
       journalForm.addEventListener("click", function (e) {
@@ -987,6 +1116,33 @@ document.addEventListener("DOMContentLoaded", function () {
             addViewingRow(journalForm, { watched_at: "", format: "", note: "" });
           }
           syncAddViewingButton(journalForm);
+          return;
+        }
+        if (e.target.closest(".abh-library-note-add")) {
+          e.preventDefault();
+          if (!canAddNote(journalForm)) {
+            syncAddNoteButton(journalForm);
+            return;
+          }
+          var freshNote = addNoteRow(journalForm, "");
+          if (freshNote) {
+            var noteArea = freshNote.querySelector(".abh-library-note-input");
+            if (noteArea && typeof noteArea.focus === "function") noteArea.focus();
+            if (typeof freshNote.scrollIntoView === "function") {
+              freshNote.scrollIntoView({ block: "nearest", inline: "nearest" });
+            }
+          }
+          syncAddNoteButton(journalForm);
+          return;
+        }
+        if (e.target.closest(".abh-library-note-remove")) {
+          e.preventDefault();
+          var noteRow = e.target.closest(".abh-library-note-row");
+          if (noteRow && noteRow.parentNode) noteRow.parentNode.removeChild(noteRow);
+          if (!journalForm.querySelector(".abh-library-note-row")) {
+            addNoteRow(journalForm, "");
+          }
+          syncAddNoteButton(journalForm);
           return;
         }
         var star = e.target.closest(".abh-library-star");
@@ -1038,8 +1194,7 @@ document.addEventListener("DOMContentLoaded", function () {
         var isWatched = journalIsWatched(journalForm);
         if (isWatched) body.set("watched", "1");
         var rating = journalForm.querySelector('input[name="rating"]');
-        var notes = journalForm.querySelector('textarea[name="notes"]');
-        body.set("notes", notes ? notes.value : "");
+        body.set("notes", collectNotes(journalForm));
         if (isWatched) {
           body.set("rating", rating ? rating.value : "");
           body.set("viewings", JSON.stringify(collectViewings(journalForm)));

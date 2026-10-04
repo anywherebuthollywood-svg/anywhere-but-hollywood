@@ -318,8 +318,8 @@ function abh_rest_sanitize_notes( $value ) {
 	if ( function_exists( 'abh_unwrap_notes' ) ) {
 		$notes = abh_unwrap_notes( $notes );
 	}
-	if ( strlen( $notes ) > 1000 ) {
-		$notes = substr( $notes, 0, 1000 );
+	if ( strlen( $notes ) > 4000 ) {
+		$notes = substr( $notes, 0, 4000 );
 	}
 	return $notes;
 }

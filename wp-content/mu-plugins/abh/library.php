@@ -230,13 +230,286 @@ function abh_unwrap_notes( $text ) {
 	$text = preg_replace( "#</p>#i", "\n\n", $text );
 	$text = wp_strip_all_tags( $text );
 	$text = str_replace( array( "\r\n", "\r" ), "\n", $text );
-	$text = preg_replace( "/([A-Za-z])\n+\\s*([a-z])/", '$1$2', $text );
+	$text = preg_replace( "/([A-Za-z])\n[ \\t]*([a-z])/", '$1$2', $text );
 	$text = preg_replace( "/(?<!\\n)\\n(?!\\n)/", " ", $text );
 	$text = preg_replace( "/\\n{3,}/", "\n\n", $text );
 	return trim( $text );
 }
 }
 
+if ( ! function_exists( 'abh_notes_trim_url_trail' ) ) {
+/**
+ * Peel sentence punctuation off the end of a matched URL.
+ *
+ * @param string $url Matched URL candidate.
+ * @return array{0:string,1:string} The bare URL, then the trailing run.
+ */
+function abh_notes_trim_url_trail( $url ) {
+	$url   = (string) $url;
+	$trail = '';
+	while ( $url !== '' && preg_match( '/[.,;:!?)\\]}"\']$/', $url ) ) {
+		$trail = substr( $url, -1 ) . $trail;
+		$url   = substr( $url, 0, -1 );
+	}
+	return array( $url, $trail );
+}
+}
+
+if ( ! function_exists( 'abh_notes_normalize_url' ) ) {
+/**
+ * Turn a note URL candidate into a safe absolute http(s) address.
+ *
+ * @param string $url Candidate; a bare "www." host is upgraded to https.
+ * @return string Absolute URL, or '' when it is not a public http(s) address.
+ */
+function abh_notes_normalize_url( $url ) {
+	$url = trim( (string) $url );
+	if ( $url === '' ) {
+		return '';
+	}
+	if ( stripos( $url, 'www.' ) === 0 ) {
+		$url = 'https://' . $url;
+	}
+	if ( ! preg_match( '~^https?://~i', $url ) ) {
+		return '';
+	}
+	if ( ! function_exists( 'wp_http_validate_url' ) || ! wp_http_validate_url( $url ) ) {
+		return '';
+	}
+	return $url;
+}
+}
+
+if ( ! function_exists( 'abh_notes_video_embed_src' ) ) {
+/**
+ * Player source for a supported video URL, without an oEmbed round trip.
+ *
+ * Handles YouTube (watch, youtu.be, shorts, embed) and Vimeo, and points
+ * YouTube at the privacy-friendly youtube-nocookie host.
+ *
+ * @param string $url Absolute http(s) URL.
+ * @return string iframe src, or '' when the URL is not a known video.
+ */
+function abh_notes_video_embed_src( $url ) {
+	$host  = strtolower( (string) wp_parse_url( $url, PHP_URL_HOST ) );
+	$path  = (string) wp_parse_url( $url, PHP_URL_PATH );
+	$query = (string) wp_parse_url( $url, PHP_URL_QUERY );
+	if ( $host === '' ) {
+		return '';
+	}
+	if ( preg_match( '~(^|\.)youtube(-nocookie)?\.com$~', $host ) ) {
+		$id = '';
+		if ( preg_match( '#^/(?:embed|shorts|v)/([A-Za-z0-9_-]{6,})#', $path, $m ) ) {
+			$id = $m[1];
+		} elseif ( $query !== '' ) {
+			$args = array();
+			parse_str( $query, $args );
+			if ( isset( $args['v'] ) && preg_match( '/^[A-Za-z0-9_-]{6,}$/', (string) $args['v'] ) ) {
+				$id = (string) $args['v'];
+			}
+		}
+		return $id === '' ? '' : 'https://www.youtube-nocookie.com/embed/' . rawurlencode( $id ) . '?rel=0';
+	}
+	if ( $host === 'youtu.be' ) {
+		if ( preg_match( '#^/([A-Za-z0-9_-]{6,})#', $path, $m ) ) {
+			return 'https://www.youtube-nocookie.com/embed/' . rawurlencode( $m[1] ) . '?rel=0';
+		}
+		return '';
+	}
+	if ( preg_match( '~(^|\.)vimeo\.com$~', $host ) && preg_match( '#/(?:video/)?(\d{6,})#', $path, $m ) ) {
+		return 'https://player.vimeo.com/video/' . rawurlencode( $m[1] );
+	}
+	return '';
+}
+}
+
+if ( ! function_exists( 'abh_notes_video_provider' ) ) {
+/**
+ * Friendly provider label for a video URL.
+ *
+ * @param string $url Absolute http(s) URL.
+ * @return string "YouTube", "Vimeo", or ''.
+ */
+function abh_notes_video_provider( $url ) {
+	$host = strtolower( (string) wp_parse_url( $url, PHP_URL_HOST ) );
+	if ( $host === '' ) {
+		return '';
+	}
+	if ( preg_match( '~(^|\.)youtu\.?be(\.com)?$~', $host ) || preg_match( '~(^|\.)youtube(-nocookie)?\.com$~', $host ) ) {
+		return 'YouTube';
+	}
+	if ( preg_match( '~(^|\.)vimeo\.com$~', $host ) ) {
+		return 'Vimeo';
+	}
+	return '';
+}
+}
+
+if ( ! function_exists( 'abh_notes_video_title' ) ) {
+/**
+ * Cached video title. Read-only: never makes a request, so page renders stay
+ * fast. Titles are warmed at save time by abh_notes_warm_video_titles().
+ *
+ * @param string $url Video URL.
+ * @return string Title, or '' when unknown.
+ */
+function abh_notes_video_title( $url ) {
+	$url = trim( (string) $url );
+	if ( $url === '' ) {
+		return '';
+	}
+	$cached = get_transient( 'abh_note_vtitle_' . md5( $url ) );
+	return is_string( $cached ) ? $cached : '';
+}
+}
+
+if ( ! function_exists( 'abh_notes_fetch_video_title' ) ) {
+/**
+ * Resolve a video title through WordPress oEmbed and cache the answer.
+ *
+ * @param string $url Video URL.
+ * @return string Title, or '' when the provider could not be reached.
+ */
+function abh_notes_fetch_video_title( $url ) {
+	$url = trim( (string) $url );
+	if ( $url === '' ) {
+		return '';
+	}
+	$key = 'abh_note_vtitle_' . md5( $url );
+	$hit = get_transient( $key );
+	if ( is_string( $hit ) ) {
+		return $hit;
+	}
+	$title = '';
+	if ( function_exists( '_wp_oembed_get_object' ) ) {
+		$data = _wp_oembed_get_object()->get_data( $url, array( 'timeout' => 5 ) );
+		if ( is_object( $data ) && isset( $data->title ) ) {
+			$title = (string) $data->title;
+		}
+	}
+	$title = trim( preg_replace( '/\s+/u', ' ', wp_strip_all_tags( $title ) ) );
+	if ( function_exists( 'mb_substr' ) && mb_strlen( $title ) > 120 ) {
+		$title = rtrim( mb_substr( $title, 0, 120 ) ) . '…';
+	} elseif ( strlen( $title ) > 120 ) {
+		$title = rtrim( substr( $title, 0, 120 ) ) . '…';
+	}
+	// Misses are cached briefly so a busy note does not retry on every save.
+	set_transient( $key, $title, $title === '' ? HOUR_IN_SECONDS : 30 * DAY_IN_SECONDS );
+	return $title;
+}
+}
+
+if ( ! function_exists( 'abh_notes_warm_video_titles' ) ) {
+/**
+ * Resolve titles for the video links inside a note. Called from the save path
+ * so the request cost lands on the save, not on somebody loading the entry.
+ *
+ * @param string $notes Stored notes text.
+ * @param int    $limit Maximum lookups per save.
+ * @return void
+ */
+function abh_notes_warm_video_titles( $notes, $limit = 3 ) {
+	$text = trim( (string) $notes );
+	if ( $text === '' || ! preg_match_all( '~(https?://[^\s<>"\']+)~i', $text, $m ) ) {
+		return;
+	}
+	$limit = max( 1, (int) $limit );
+	$done  = 0;
+	foreach ( $m[1] as $candidate ) {
+		if ( $done >= $limit ) {
+			break;
+		}
+		list( $bare ) = abh_notes_trim_url_trail( $candidate );
+		$href         = abh_notes_normalize_url( $bare );
+		if ( $href === '' || abh_notes_video_embed_src( $href ) === '' ) {
+			continue;
+		}
+		if ( abh_notes_video_title( $href ) !== '' ) {
+			continue;
+		}
+		abh_notes_fetch_video_title( $href );
+		$done++;
+	}
+}
+}
+
+if ( ! function_exists( 'abh_notes_embed_markup' ) ) {
+/**
+ * Click-to-load player. No third-party request until the visitor presses it.
+ *
+ * Uses spans so the block stays valid inside the note paragraphs.
+ *
+ * @param string $embed_src iframe source.
+ * @param string $url       Original video URL, for the no-JS fallback link.
+ * @param string $label     Link text.
+ * @return string
+ */
+function abh_notes_embed_markup( $embed_src, $url, $label ) {
+	$label = $label !== '' ? $label : $url;
+	$name  = abh_notes_video_title( $url );
+	if ( $name === '' ) {
+		$name = abh_notes_video_provider( $url );
+	}
+	$aria  = $name !== '' ? 'Play video: ' . $name : 'Play video';
+	$html  = '<span class="abh-note-embed" data-embed-src="' . esc_url( $embed_src ) . '" data-embed-title="' . esc_attr( $aria ) . '">';
+	$html .= '<button type="button" class="abh-note-embed-play" aria-label="' . esc_attr( $aria ) . '">';
+	$html .= '<span class="abh-note-embed-icon" aria-hidden="true"></span>';
+	$html .= '<span class="abh-note-embed-text">';
+	if ( $name !== '' ) {
+		$html .= '<span class="abh-note-embed-name">' . esc_html( $name ) . '</span>';
+	}
+	$html .= '<span class="abh-note-embed-hint">Play video</span>';
+	$html .= '</span></button>';
+	$html .= '<noscript><a class="abh-note-link" href="' . esc_url( $url ) . '" target="_blank" rel="noopener noreferrer nofollow">' . esc_html( $label ) . '</a></noscript>';
+	$html .= '</span>';
+	return $html;
+}
+}
+
+if ( ! function_exists( 'abh_notes_linkify' ) ) {
+/**
+ * Escape note text and turn any URLs into links (and, optionally, players).
+ *
+ * @param string $text         Plain-text note fragment.
+ * @param bool   $allow_embeds Render known video URLs as players.
+ * @return string Safe HTML.
+ */
+function abh_notes_linkify( $text, $allow_embeds = true ) {
+	$text = (string) $text;
+	if ( $text === '' ) {
+		return '';
+	}
+	$pattern  = '~(https?://[^\s<>"\']+|www\.[^\s<>"\']+)~i';
+	$segments = preg_split( $pattern, $text, -1, PREG_SPLIT_DELIM_CAPTURE );
+	if ( ! is_array( $segments ) ) {
+		return esc_html( $text );
+	}
+	$html = '';
+	foreach ( $segments as $i => $segment ) {
+		if ( $segment === '' ) {
+			continue;
+		}
+		if ( $i % 2 === 0 ) {
+			$html .= esc_html( $segment );
+			continue;
+		}
+		list( $bare, $trail ) = abh_notes_trim_url_trail( $segment );
+		$href                 = abh_notes_normalize_url( $bare );
+		if ( $href === '' ) {
+			$html .= esc_html( $segment );
+			continue;
+		}
+		$embed = $allow_embeds ? abh_notes_video_embed_src( $href ) : '';
+		if ( $embed !== '' ) {
+			$html .= abh_notes_embed_markup( $embed, $href, $bare );
+		} else {
+			$html .= '<a class="abh-note-link" href="' . esc_url( $href ) . '" target="_blank" rel="noopener noreferrer nofollow">' . esc_html( $bare ) . '</a>';
+		}
+		$html .= esc_html( $trail );
+	}
+	return $html;
+}
+}
 if ( ! function_exists( 'abh_format_notes_html' ) ) {
 function abh_format_notes_html( $value ) {
 	$text = abh_unwrap_notes( (string) $value );
@@ -248,15 +521,12 @@ function abh_format_notes_html( $value ) {
 	if ( ! $parts ) {
 		return "";
 	}
+	// Each blank-line separated part is one note row, so they render as
+	// sibling paragraphs. (The old "lead + pull quote" pairing was for a
+	// single textarea and would fight the repeater.)
 	$html = "";
-	if ( count( $parts ) >= 2 && strlen( $parts[0] ) < 200 ) {
-		$lead  = array_shift( $parts );
-		$html .= '<p class="journal-note-lead">' . esc_html( $lead ) . "</p>";
-		$html .= '<blockquote class="journal-quote"><p>' . esc_html( implode( " ", $parts ) ) . "</p></blockquote>";
-		return $html;
-	}
 	foreach ( $parts as $p ) {
-		$html .= "<p>" . esc_html( $p ) . "</p>";
+		$html .= "<p>" . abh_notes_linkify( $p ) . "</p>";
 	}
 	return $html;
 }
@@ -335,7 +605,7 @@ function abh_library_viewings_markup( $viewings ) {
 			$html .= '</div>';
 		}
 		if ( $note !== '' ) {
-			$html .= '<div class="journal-viewing-note">' . esc_html( $note ) . '</div>';
+			$html .= '<div class="journal-viewing-note">' . abh_notes_linkify( $note, false ) . '</div>';
 		}
 		$html .= '</li>';
 	}
@@ -1128,10 +1398,58 @@ add_action(
 		$css .= '.library-sort:focus-within{border-radius:999px;box-shadow:0 0 0 3px rgba(42,70,87,.12);}';
 		$css .= '#sort-dropdown:hover,#sort-dropdown:focus{border-color:#2A4657;outline:none;}';
 		$css .= '#sort-dropdown option{background-color:#2A4657;color:#fff;}';
-		wp_register_style( 'abh-library', false, array(), '3.9' );
+		$css .= '.movie-notes-text a,.journal-viewing-note a,.abh-note-link{color:#C98C28;text-decoration:underline;text-underline-offset:2px;word-break:break-word;}';
+		$css .= '.movie-notes-text a:hover,.movie-notes-text a:focus,.journal-viewing-note a:hover,.journal-viewing-note a:focus,.abh-note-link:hover,.abh-note-link:focus{color:#a5874c;}';
+		$css .= '.abh-note-embed{display:block;margin:.7rem 0;}';
+		$css .= '.abh-note-embed:first-child{margin-top:.35rem;}';
+		$css .= '.abh-note-embed-play{display:flex;align-items:center;gap:.6rem;width:100%;box-sizing:border-box;padding:.8rem 1rem;border:1px solid #c5d0d6;border-radius:12px;background:#f4f7f9;color:#2A4657;font:inherit;font-weight:700;text-align:left;cursor:pointer;appearance:none;-webkit-appearance:none;transition:border-color .2s ease,color .2s ease,background .2s ease;}';
+		$css .= '.abh-note-embed-play:hover,.abh-note-embed-play:focus{border-color:#C98C28;background:#fdf6e9;color:#a5874c;outline:none;}';
+		$css .= '.abh-note-embed-text{display:flex;flex-direction:column;gap:2px;min-width:0;}';
+		$css .= '.abh-note-embed-name{font-size:.95rem;font-weight:700;color:#2A4657;overflow-wrap:anywhere;}';
+		$css .= '.abh-note-embed-play:hover .abh-note-embed-name,.abh-note-embed-play:focus .abh-note-embed-name{color:#a5874c;}';
+		$css .= '.abh-note-embed-hint{font-size:.72rem;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:#7a8b95;}';
+		$css .= '.abh-note-embed-icon{position:relative;flex:0 0 auto;width:26px;height:26px;border-radius:999px;background:#C98C28;}';
+		$css .= '.abh-note-embed-icon::after{content:"";position:absolute;left:50%;top:50%;transform:translate(-40%,-50%);border-style:solid;border-width:6px 0 6px 10px;border-color:transparent transparent transparent #fff;}';
+		$css .= '.abh-note-embed.is-loaded{position:relative;padding-top:56.25%;background:#0b1c26;border-radius:12px;overflow:hidden;}';
+		$css .= '.abh-note-embed-frame{position:absolute;inset:0;width:100%;height:100%;border:0;display:block;}';
+		wp_register_style( 'abh-library', false, array(), '4.0' );
 		wp_enqueue_style( 'abh-library' );
 		wp_add_inline_style( 'abh-library', $css );
 	}
+);
+
+add_action(
+	'wp_footer',
+	function () {
+		if ( ! function_exists( 'abh_library_is_entry' ) || ! abh_library_is_entry() ) {
+			return;
+		}
+		?>
+<script id="abh-note-embeds">
+(function(){
+  document.addEventListener('click',function(e){
+    var btn=e.target.closest('.abh-note-embed-play');
+    if(!btn){return;}
+    var box=btn.closest('.abh-note-embed');
+    if(!box){return;}
+    var src=box.getAttribute('data-embed-src');
+    if(!src){return;}
+    var frame=document.createElement('iframe');
+    frame.className='abh-note-embed-frame';
+    frame.src=src;
+    frame.title=box.getAttribute('data-embed-title')||'Video';
+    frame.setAttribute('allow','accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share');
+    frame.setAttribute('allowfullscreen','');
+    frame.setAttribute('loading','lazy');
+    box.classList.add('is-loaded');
+    box.innerHTML='';
+    box.appendChild(frame);
+  });
+})();
+</script>
+		<?php
+	},
+	22
 );
 
 add_filter(

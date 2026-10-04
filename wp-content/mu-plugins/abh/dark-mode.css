@@ -922,6 +922,56 @@ html[data-abh-theme="dark"] .movie-watched strong {
   color: var(--abh-muted) !important;
 }
 
+html[data-abh-theme="dark"] .movie-notes-text a,
+html[data-abh-theme="dark"] .journal-viewing-note a,
+html[data-abh-theme="dark"] .abh-note-link {
+  color: #e6b95f !important;
+}
+
+html[data-abh-theme="dark"] .abh-note-embed-play {
+  background: var(--abh-card-2) !important;
+  border-color: var(--abh-border) !important;
+  color: var(--abh-text) !important;
+}
+
+html[data-abh-theme="dark"] .abh-note-embed-play:hover,
+html[data-abh-theme="dark"] .abh-note-embed-play:focus {
+  border-color: #e6b95f !important;
+  color: #e6b95f !important;
+}
+
+html[data-abh-theme="dark"] .abh-note-embed-name {
+  color: var(--abh-text) !important;
+}
+
+html[data-abh-theme="dark"] .abh-note-embed-play:hover .abh-note-embed-name,
+html[data-abh-theme="dark"] .abh-note-embed-play:focus .abh-note-embed-name {
+  color: #e6b95f !important;
+}
+
+html[data-abh-theme="dark"] .abh-note-embed-hint,
+html[data-abh-theme="dark"] .abh-library-notes-title {
+  color: var(--abh-muted) !important;
+}
+
+html[data-abh-theme="dark"] .abh-library-note-add {
+  color: var(--abh-text) !important;
+}
+
+html[data-abh-theme="dark"] .abh-library-note-add:hover,
+html[data-abh-theme="dark"] .abh-library-note-add:focus {
+  color: #e6b95f !important;
+}
+
+html[data-abh-theme="dark"] .abh-library-note-remove {
+  color: var(--abh-muted) !important;
+}
+
+html[data-abh-theme="dark"] .abh-library-note-remove:hover,
+html[data-abh-theme="dark"] .abh-library-note-remove:focus {
+  color: #e6b95f !important;
+}
+
 html[data-abh-theme="dark"] .journal-format-chip,
 html[data-abh-theme="dark"] .journal-status:not(.journal-status-watched),
 html[data-abh-theme="dark"] .journal-viewings-list li,
