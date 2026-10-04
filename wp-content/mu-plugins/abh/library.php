@@ -1434,15 +1434,17 @@ add_action(
 		?>
 <script id="abh-note-embeds">
 (function(){
-  function collapseEmbed(box){
+  function collapseEmbed(box,restoreFocus){
     if(!box){return;}
     var stage=box.querySelector('.abh-note-embed-stage');
     if(stage&&stage.parentNode){stage.parentNode.removeChild(stage);}
     var close=box.querySelector('.abh-note-embed-close');
     if(close&&close.parentNode){close.parentNode.removeChild(close);}
     box.classList.remove('is-loaded');
-    var play=box.querySelector('.abh-note-embed-play');
-    if(play){play.focus();}
+    if(restoreFocus!==false){
+      var play=box.querySelector('.abh-note-embed-play');
+      if(play){play.focus();}
+    }
   }
   document.addEventListener('click',function(e){
     var close=e.target.closest('.abh-note-embed-close');
@@ -1453,6 +1455,10 @@ add_action(
     if(!box||box.classList.contains('is-loaded')){return;}
     var src=box.getAttribute('data-embed-src');
     if(!src){return;}
+    // Only one video plays at a time, so fold every other open one back to its button.
+    document.querySelectorAll('.abh-note-embed.is-loaded').forEach(function(open){
+      if(open!==box){collapseEmbed(open,false);}
+    });
     var stage=document.createElement('span');
     stage.className='abh-note-embed-stage';
     var frame=document.createElement('iframe');

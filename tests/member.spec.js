@@ -471,6 +471,34 @@ test.describe('member', () => {
     await expect(rows.nth(1).locator('.abh-library-note-input')).toHaveValue(second);
   });
 
+  test('opening one video folds the last one away', async ({ page }) => {
+    const watch = 'https://youtu.be/dfeUzm6KF4g';
+    await signIn(page, MEMBER);
+    await openWriteup(page, 0);
+
+    await page.getByRole('button', { name: 'Add to Library' }).click();
+    const modal = page.locator('#abh-library-journal-modal');
+    await expect(modal).toBeVisible();
+    const rows = modal.locator('.abh-library-note-row');
+    await rows.first().locator('.abh-library-note-input').fill(`First ${watch}`);
+    await modal.getByRole('button', { name: 'Add Note, Link, or Video' }).click();
+    await rows.nth(1).locator('.abh-library-note-input').fill(`Second ${watch}`);
+    await modal.locator('button[type="submit"]').click();
+    await expect(page.getByRole('link', { name: 'View Library Entry' })).toBeVisible({ timeout: 15_000 });
+
+    await page.getByRole('link', { name: 'View Library Entry' }).click();
+    const embeds = page.locator('.movie-notes .abh-note-embed');
+    await expect(embeds).toHaveCount(2);
+
+    // Playing the second folds the first back to its button: one video at a time.
+    await embeds.first().locator('.abh-note-embed-play').click();
+    await expect(embeds.first().locator('iframe.abh-note-embed-frame')).toHaveCount(1);
+    await embeds.nth(1).locator('.abh-note-embed-play').click();
+    await expect(embeds.nth(1).locator('iframe.abh-note-embed-frame')).toHaveCount(1);
+    await expect(embeds.first().locator('iframe.abh-note-embed-frame')).toHaveCount(0);
+    await expect(embeds.first().locator('.abh-note-embed-play')).toBeVisible();
+  });
+
   test('three members set the public average', async ({ page, browser }, testInfo) => {
     const movie = wp('unrated');
     if (movie.error) {
