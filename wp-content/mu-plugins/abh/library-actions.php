@@ -116,7 +116,7 @@ function abh_library_journal_form_markup( $row = null, $context = 'add' ) {
 		$html .= abh_library_viewing_row_markup( $i, $viewing, $choices, $today );
 	}
 	$html .= '</div>';
-	$html .= '<button type="button" class="abh-library-viewing-add">Add viewing</button>';
+	$html .= '<button type="button" class="abh-library-viewing-add">Add Viewing</button>';
 	$html .= '</div>';
 	$star_svg = function_exists( 'abh_star_svg' ) ? abh_star_svg() : '<svg viewBox="0 0 20 20" aria-hidden="true" focusable="false"><path d="m10 .5 2.64 6.36 6.87.55-5.23 4.48 1.6 6.7L10 15l-5.88 3.59 1.6-6.7L.49 7.41l6.86-.55L10 .5Z"/></svg>';
 	$html    .= '<fieldset class="abh-library-rating">';
@@ -139,11 +139,11 @@ function abh_library_journal_form_markup( $row = null, $context = 'add' ) {
 		$html .= abh_library_note_row_markup( $note_row );
 	}
 	$html .= '</div>';
-	$html .= '<button type="button" class="abh-library-note-add">Add note</button>';
+	$html .= '<button type="button" class="abh-library-note-add">Add Note</button>';
 	$html .= '</div>';
 	$html .= '<p class="abh-journal-error" hidden role="alert"></p>';
 	$html .= '</div>';
-	$html .= '<button type="submit" class="frm_submit button abh-gold-hover">' . ( $context === 'edit' ? 'Save' : 'Add to Library' ) . '</button>';
+	$html .= '<button type="submit" class="frm_submit button abh-gold-hover">Save</button>';
 	$html .= '</form>';
 	return $html;
 }
@@ -198,7 +198,7 @@ function abh_library_viewing_row_markup( $index, $viewing = array(), $choices = 
 	$html .= '</select>';
 	$html .= '</div>';
 	$html    .= '<select id="abh-viewing-format-' . $index . '" class="abh-library-viewing-format-input" name="viewings[' . $index . '][format]" aria-label="Format">';
-	$html    .= '<option value="">Select format</option>';
+	$html    .= '<option value="">Select Format</option>';
 	foreach ( $choices as $choice ) {
 		$html .= '<option value="' . esc_attr( $choice ) . '"' . selected( $select, $choice, false ) . '>' . esc_html( $choice ) . '</option>';
 	}
@@ -216,7 +216,7 @@ function abh_library_actions_markup() {
 		if ( $guest !== '' ) {
 			return '<div class="abh-library-actions is-ready">' . $guest . "</div>";
 		}
-		$add = '<button type="button" class="abh-library-login abh-login-gate abh-library-notes-link" data-login-title="Save with notes" data-login-copy="Create a free account to keep ratings, notes, and viewing dates.">Save with notes</button>';
+		$add = '<button type="button" class="abh-library-login abh-login-gate abh-library-notes-link" data-login-title="Save With Notes" data-login-copy="Create a free account to keep ratings, notes, and viewing dates.">Save With Notes</button>';
 		return '<div class="abh-library-actions is-ready">' . $add . "</div>";
 	}
 	$entry_url  = function_exists( 'abh_nav_library_url' ) ? abh_nav_library_url() : home_url( '/library/' );
@@ -447,6 +447,42 @@ body.single-movie .abh-library-actions button.frm_submit.button{
   filter:none!important;
 }
 .movie-actions .abh-remove-library{grid-column:1/-1;}
+/* The transparent outline above is for the secondary controls. The gold CTA
+   (Add to Library / View Library Entry) keeps its own treatment: the rule
+   above ties with, then beats on source order, every .abh-gold-hover rule at
+   this width, so a stuck :hover (touch devices) stripped the gradient and
+   left dark text on nothing. */
+body.single-movie .abh-library-actions a.frm_submit.button.abh-gold-hover,
+body.single-movie .abh-library-actions button.frm_submit.button.abh-gold-hover{
+  background:linear-gradient(180deg,#F0C15A 0%,#D49B35 100%)!important;
+  color:#1A1A1A!important;
+  border:1px solid rgba(0,0,0,.12)!important;
+  box-shadow:0 1px 2px rgba(0,0,0,.12)!important;
+}
+body.single-movie .abh-library-actions a.frm_submit.button.abh-gold-hover:hover,
+body.single-movie .abh-library-actions button.frm_submit.button.abh-gold-hover:hover{
+  background:linear-gradient(180deg,#FFD67A 0%,#E1A33B 100%)!important;
+  border-color:#C98C28!important;
+  color:#2A4657!important;
+  filter:none!important;
+  transform:translateY(-2px)!important;
+  box-shadow:0 4px 10px rgba(0,0,0,.15)!important;
+}
+body.single-movie .abh-library-actions a.frm_submit.button.abh-gold-hover:focus:not(:hover),
+body.single-movie .abh-library-actions button.frm_submit.button.abh-gold-hover:focus:not(:hover){
+  background:linear-gradient(180deg,#F4C15A 0%,#D48B1F 100%)!important;
+  border-color:#B67818!important;
+  color:#2A4657!important;
+  filter:none!important;
+  transform:none!important;
+  box-shadow:none!important;
+}
+/* Secondary actions keep the gold hover edge desktop already gives them;
+   border only, so the theme stays in charge of text and background. */
+body.single-movie .abh-library-actions .frm_submit.button:not(.abh-gold-hover):hover,
+body.single-movie .abh-library-actions .frm_submit.button:not(.abh-gold-hover):focus{
+  border-color:#C98C28!important;
+}
 }
 </style>';
 	},
@@ -486,7 +522,6 @@ html[data-abh-theme="dark"] .abh-library-watch-opt:has(input:checked){background
 .abh-journal-error[hidden]{display:none!important;}
 #abh-library-journal-modal.abh-confirm{align-items:center;overflow:hidden;padding:12px 12px max(12px,env(safe-area-inset-bottom,0px));background:rgba(20,34,44,.58);}
 #abh-library-journal-modal .abh-journal-card{max-width:460px;width:100%;max-height:calc(100vh - 24px);max-height:calc(100dvh - 24px);max-height:calc(100svh - 24px);margin:auto;padding:16px 16px 12px;border-radius:18px;display:flex;flex-direction:column;min-height:0;overflow:hidden;background:#fff;}
-#abh-library-journal-modal .abh-journal-card h2{margin:0 0 8px;}
 #abh-library-journal-modal .abh-library-journal{display:flex;flex-direction:column;flex:1 1 0%;min-height:0;overflow:hidden;gap:10px;padding-bottom:0;}
 #abh-library-journal-modal .abh-library-journal-scroll{flex:1 1 0%;min-height:0!important;overflow-y:auto!important;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;display:flex;flex-direction:column;gap:10px;padding-bottom:36px;scroll-padding-bottom:36px;}
 #abh-library-journal-modal .abh-library-journal > button.frm_submit,
@@ -523,7 +558,7 @@ html[data-abh-theme="dark"] #abh-library-journal-modal .abh-library-journal > bu
 #abh-library-journal-modal .abh-library-rating{position:relative;justify-content:center;margin:2px 0;}
 #abh-library-journal-modal .abh-library-rating-clear{position:absolute;right:0;top:50%;transform:translateY(-50%);}
 .abh-library-viewing-add{align-self:flex-start;margin:0;padding:4px 0;border:0;background:transparent;color:#2A4657;font-size:.88rem;font-weight:700;cursor:pointer;}
-.abh-library-viewing-add:disabled,.abh-library-viewing-add[aria-disabled="true"]{opacity:.4;cursor:not-allowed;}
+.abh-library-viewing-add:disabled,.abh-library-viewing-add[aria-disabled="true"]{opacity:.6;cursor:not-allowed;}
 .abh-library-viewing-add::before{content:"+";margin-right:6px;}
 .abh-library-notes-list{display:flex;flex-direction:column;gap:8px;}
 .abh-library-notes-list .abh-library-note-row:only-child{grid-template-columns:minmax(0,1fr);gap:0;}
@@ -558,21 +593,24 @@ body.single-movie .abh-discs{margin-top:8px;padding-top:8px}
 body.single-movie .abh-discs-title{margin:0 0 6px}
 body.single-movie .movie-page-columns,body.single-movie .movie-page-columns--fb-only,body.single-movie .movie-page-columns--tmdb-only{gap:12px!important}
 }
+#abh-remove-confirm .abh-confirm-cancel{text-decoration:none!important;}
+#abh-remove-confirm .abh-confirm-cancel:hover,#abh-remove-confirm .abh-confirm-cancel:focus{text-decoration:none!important;}
+#abh-remove-confirm .abh-confirm-ok{background:none;border:none;padding:0;color:#6b7c86;font-size:.95rem;font-weight:600;cursor:pointer;}
+#abh-remove-confirm .abh-confirm-ok:hover,#abh-remove-confirm .abh-confirm-ok:focus{color:#2A4657;text-decoration:underline;}
 </style>
 <div id="abh-remove-confirm" class="abh-confirm" hidden>
   <div class="abh-confirm-card" role="dialog" aria-modal="true" aria-labelledby="abh-remove-title">
-    <h2 id="abh-remove-title">Remove from library?</h2>
+    <h2 id="abh-remove-title">Remove from Library?</h2>
     <p>This permanently deletes your notes, rating, and watched status for this movie. You can add it again later, but that journal will start empty.</p>
     <div class="abh-confirm-actions">
-      <button type="button" class="abh-confirm-cancel">Cancel</button>
-      <button type="button" class="frm_submit button abh-confirm-ok">Remove from Library</button>
+      <button type="button" class="frm_submit button abh-confirm-cancel">Cancel</button>
+      <button type="button" class="abh-confirm-ok">Remove Library Entry</button>
     </div>
   </div>
 </div>
 <div id="abh-library-journal-modal" class="abh-confirm abh-journal-modal" hidden>
-  <div class="abh-confirm-card abh-journal-card" role="dialog" aria-modal="true" aria-labelledby="abh-journal-title">
+  <div class="abh-confirm-card abh-journal-card" role="dialog" aria-modal="true" aria-label="Library journal">
     <button type="button" class="abh-confirm-close" aria-label="Close">&times;</button>
-    <h2 id="abh-journal-title">Add to Library</h2>
     <?php echo abh_library_journal_form_markup( null, 'add' ); ?>
   </div>
 </div>
@@ -1110,8 +1148,6 @@ document.addEventListener("DOMContentLoaded", function () {
   function fillJournal(item, context) {
     if (!journalModal) return;
     var form = journalModal.querySelector("form.abh-library-journal");
-    var heading = document.getElementById("abh-journal-title");
-    if (heading) heading.textContent = context === "edit" ? "Edit Watchlog" : "Add to Library";
     if (!form) return;
     form.setAttribute("data-context", context || "add");
     form.setAttribute("data-entry-id", item && item.entry_id ? String(item.entry_id) : "");
@@ -1129,8 +1165,6 @@ document.addEventListener("DOMContentLoaded", function () {
       viewings = [{ watched_at: item.watched_at || "", format: (item.formats && item.formats[0]) || "", note: "" }];
     }
     setViewings(form, viewings);
-    var submit = form.querySelector("button[type=submit]");
-    if (submit) submit.textContent = context === "edit" ? "Save" : "Add to Library";
     syncWatchedFields(form);
   }
 
@@ -1516,8 +1550,8 @@ add_action( "wp_footer", function () {
     <p class="abh-login-divider">or</p>
     <?php endif; ?>
     <p class="abh-login-links">
-      <a href="<?php echo esc_url( $login ); ?>">Sign in with email</a>
-      <a href="<?php echo esc_url( $register ); ?>">Join free</a>
+      <a href="<?php echo esc_url( $login ); ?>">Sign In With Email</a>
+      <a href="<?php echo esc_url( $register ); ?>">Join Free</a>
     </p>
   </div>
 </div>

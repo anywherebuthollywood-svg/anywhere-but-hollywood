@@ -254,7 +254,7 @@ add_action(
 		}
 		add_submenu_page(
 			'edit.php?post_type=movie',
-			'Facebook performance',
+			'Facebook Performance',
 			'Facebook',
 			'edit_posts',
 			'abh-facebook-performance',
@@ -302,7 +302,7 @@ function abh_fb_performance_page() {
 		}
 	}
 
-	echo '<div class="wrap"><h1>Facebook performance</h1>';
+	echo '<div class="wrap"><h1>Facebook Performance</h1>';
 	echo $notice; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
 	echo '<p>Writeups posted to the Facebook Page. Likes, comments, and shares come from the post. Views and viewers need a Page token with <code>read_insights</code>.</p>';
 	if ( function_exists( 'abh_fb_page_token' ) && abh_fb_page_token() !== '' && ! abh_fb_insights_has_read_scope() ) {
@@ -375,8 +375,8 @@ class ABH_FB_Performance_Table extends WP_List_Table {
 		echo '<div class="alignleft actions">';
 		echo '<label class="screen-reader-text" for="abh_fb_range">Range</label>';
 		echo '<select name="abh_fb_range" id="abh_fb_range">';
-		echo '<option value="90"' . selected( $range, '90', false ) . '>Last 90 days</option>';
-		echo '<option value="all"' . selected( $range, 'all', false ) . '>All posted writeups</option>';
+		echo '<option value="90"' . selected( $range, '90', false ) . '>Last 90 Days</option>';
+		echo '<option value="all"' . selected( $range, 'all', false ) . '>All Posted Writeups</option>';
 		echo '</select>';
 		submit_button( 'Filter', '', '', false, array( 'id' => 'post-query-submit' ) );
 		echo '</div>';

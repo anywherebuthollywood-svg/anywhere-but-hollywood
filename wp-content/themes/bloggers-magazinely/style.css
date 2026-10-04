@@ -3021,7 +3021,7 @@ a.abh-header-shots:focus,
 		height: 40px;
 		min-height: 40px;
 		flex-wrap: nowrap;
-		gap: 8px;
+		gap: 0;
 	}
 	.header-library-invite .abh-search-mode {
 		flex: 0 0 auto;

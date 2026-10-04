@@ -1,0 +1,103 @@
+const { test, expect } = require('@playwright/test');
+const { signIn } = require('./support/nav');
+const { execFileSync } = require('node:child_process');
+
+const MEMBER = 'abhplay1';
+
+function wp(action, env = {}) {
+  const output = execFileSync(
+    'docker',
+    [
+      'exec',
+      '-e',
+      `ABH_TEST_ACTION=${action}`,
+      ...Object.entries(env).flatMap(([key, value]) => ['-e', `${key}=${value}`]),
+      'devkinsta_fpm',
+      'wp',
+      '--allow-root',
+      '--path=/www/kinsta/public/anywherebuthollywood',
+      'eval-file',
+      '/www/kinsta/public/anywherebuthollywood/tests/support/members.php',
+    ],
+    { encoding: 'utf8' }
+  );
+  const line = output.split('\n').find((row) => row.startsWith('ABH_JSON:'));
+  if (!line) {
+    throw new Error(output);
+  }
+  return JSON.parse(line.slice('ABH_JSON:'.length));
+}
+
+async function openWriteup(page, index = 0) {
+  await page.goto('/');
+  const title = page.locator('#primary article.type-movie h2.entry-title').nth(index);
+  const name = (await title.innerText()).trim();
+  await title.click();
+  await expect(page).toHaveURL(/\/movie\/[^/]+\/?$/);
+  return name;
+}
+
+async function addToLibrary(page) {
+  await page.getByRole('button', { name: 'Add to Library' }).click();
+  const modal = page.locator('#abh-library-journal-modal');
+  await expect(modal).toBeVisible();
+  await modal.locator('button[type="submit"]').click();
+  await page.waitForLoadState('networkidle', { timeout: 15_000 }).catch(() => {});
+  await expect(page.getByRole('link', { name: 'View Library Entry' })).toBeVisible({ timeout: 15_000 });
+}
+
+// The header box is one control with two datasets: Catalog suggests TMDB results,
+// Library suggests the member's own rows. Library mode used to hide the list and
+// hand the query straight to the page, so typing showed nothing and the only way
+// to reach an entry was to submit and re-scan the grid.
+test.describe('header library search', () => {
+  test.setTimeout(90_000);
+  let socialWas = '0';
+
+  test.beforeAll(() => {
+    const result = wp('ensure');
+    if (result.error) {
+      throw new Error(result.error);
+    }
+    socialWas = result.social || '0';
+  });
+
+  test.afterAll(() => {
+    wp('cleanup', { ABH_SOCIAL_WAS: socialWas });
+  });
+
+  test.beforeEach(() => {
+    wp('reset');
+  });
+
+  test('Library mode suggests library entries and opens the entry', async ({ page }) => {
+    await signIn(page, MEMBER);
+    const seeded = await openWriteup(page, 0);
+    await addToLibrary(page);
+
+    const prefix = seeded.slice(0, 5);
+
+    await page.goto('/library/');
+    const box = page.locator('.header-library-invite form.abh-movie-search');
+    await box.getByRole('button', { name: 'Library' }).click();
+    await expect(box.getByRole('button', { name: 'Library' })).toHaveAttribute('aria-pressed', 'true');
+
+    const field = box.locator('input[type="search"]');
+    const rows = page.locator('.abh-movie-search-results li[data-index]');
+
+    // A prefix is enough: the query only has to match the row, not reproduce its
+    // title, and the 250ms debounce means the fetch lands just after typing.
+    await field.fill(prefix);
+    await expect(rows.first()).toContainText(seeded, { timeout: 15_000 });
+
+    // The TMDB attribution used to ride along with catalog (TMDB) results too.
+    // It is now shown only on movie pages and in the site footer, so the header
+    // dropdown must carry neither the rendered notice nor its template.
+    await expect(page.locator('.abh-movie-search-results .abh-tmdb-credit')).toHaveCount(0);
+    await expect(box.locator('.abh-movie-search-credit-tpl')).toHaveCount(0);
+
+    await rows.first().click();
+    await expect(page).toHaveURL(/\/library\/entry\/\d+\/?$/);
+    await expect(page.locator('#primary')).toContainText(seeded);
+  });
+});

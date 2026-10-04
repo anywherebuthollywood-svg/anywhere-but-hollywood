@@ -75,8 +75,8 @@ add_filter(
 				$html .= '<p class="abh-comment-login-divider">or</p>';
 			}
 			$html .= '<p class="abh-comment-login-links">';
-			$html .= '<a class="frm_submit button" href="' . esc_url( $login ) . '">Sign in with email</a> ';
-			$html .= '<a class="abh-comment-login-register" href="' . esc_url( $register ) . '">Create account</a>';
+			$html .= '<a class="frm_submit button" href="' . esc_url( $login ) . '">Sign In With Email</a> ';
+			$html .= '<a class="abh-comment-login-register" href="' . esc_url( $register ) . '">Create Account</a>';
 			$html .= '</p></div>';
 			$defaults['must_log_in'] = $html;
 		}

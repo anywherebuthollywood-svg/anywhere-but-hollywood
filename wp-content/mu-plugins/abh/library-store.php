@@ -1625,21 +1625,21 @@ add_filter(
 		foreach ( $columns as $key => $label ) {
 			$out[ $key ] = $label;
 			if ( $key === 'role' ) {
-				$out['abh_joined']    = 'Date joined';
+				$out['abh_joined']    = 'Date Joined';
 				$out['abh_confirmed'] = 'Confirmed';
 			}
 			if ( $key === 'abh_comments' || ( $key === 'posts' && ! isset( $columns['abh_comments'] ) ) ) {
 				$out['abh_library']       = 'Library';
-				$out['abh_pages_created'] = 'Pages created';
+				$out['abh_pages_created'] = 'Pages Created';
 			}
 		}
 		if ( ! isset( $out['abh_joined'] ) ) {
-			$out['abh_joined']    = 'Date joined';
+			$out['abh_joined']    = 'Date Joined';
 			$out['abh_confirmed'] = 'Confirmed';
 		}
 		if ( ! isset( $out['abh_library'] ) ) {
 			$out['abh_library']       = 'Library';
-			$out['abh_pages_created'] = 'Pages created';
+			$out['abh_pages_created'] = 'Pages Created';
 		}
 		return $out;
 	},
@@ -1775,13 +1775,13 @@ function abh_render_user_library_stats( $user ) {
 		$joined = mysql2date( 'M j, Y', (string) $user->user_registered );
 	}
 	$confirmed = function_exists( 'abh_user_email_is_verified' ) && abh_user_email_is_verified( $user );
-	echo '<h2>Library usage</h2>';
+	echo '<h2>Library Usage</h2>';
 	echo '<table class="form-table" role="presentation"><tbody>';
-	echo '<tr><th>Date joined</th><td>' . ( $joined !== '' ? esc_html( $joined ) : '—' ) . '</td></tr>';
-	echo '<tr><th>Confirmed email</th><td>' . ( $confirmed ? 'Yes' : 'No' );
+	echo '<tr><th>Date Joined</th><td>' . ( $joined !== '' ? esc_html( $joined ) : '—' ) . '</td></tr>';
+	echo '<tr><th>Confirmed Email</th><td>' . ( $confirmed ? 'Yes' : 'No' );
 	echo '<p class="description">Yes if they clicked the signup email, signed in with Google, or were already an account before confirmation. No if the confirmation email is still outstanding.</p></td></tr>';
-	echo '<tr><th>Movies in library</th><td>' . esc_html( (string) $lib_n ) . '</td></tr>';
-	echo '<tr><th>Movie pages created from search</th><td>';
+	echo '<tr><th>Movies in Library</th><td>' . esc_html( (string) $lib_n ) . '</td></tr>';
+	echo '<tr><th>Movie Pages Created From Search</th><td>';
 	if ( $page_n > 0 ) {
 		echo '<a href="' . esc_url( abh_user_created_pages_url( $user_id ) ) . '">' . esc_html( (string) $page_n ) . '</a>';
 	} else {
@@ -1825,7 +1825,7 @@ function abh_render_user_created_pages_screen() {
 	$user_id = isset( $_GET['user_id'] ) ? absint( wp_unslash( $_GET['user_id'] ) ) : 0;
 	$user    = $user_id ? get_userdata( $user_id ) : null;
 	echo '<div class="wrap">';
-	echo '<h1>Pages created</h1>';
+	echo '<h1>Pages Created</h1>';
 	echo '<p><a href="' . esc_url( admin_url( 'users.php' ) ) . '">&larr; All Users</a>';
 	if ( $user ) {
 		echo ' &nbsp;|&nbsp; <a href="' . esc_url( get_edit_user_link( $user_id ) ) . '">Edit ' . esc_html( $user->user_login ) . '</a>';
@@ -1872,8 +1872,8 @@ add_action(
 	'admin_menu',
 	function () {
 		add_users_page(
-			'Pages created',
-			'Pages created',
+			'Pages Created',
+			'Pages Created',
 			'list_users',
 			'abh-user-created-pages',
 			'abh_render_user_created_pages_screen'

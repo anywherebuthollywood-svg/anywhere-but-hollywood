@@ -273,6 +273,7 @@ function abh_rest_list_library( $request ) {
 			'sort'     => 'recent',
 			'page'     => $page,
 			'per_page' => $per,
+			'q'        => (string) $request->get_param( 'q' ),
 		)
 	);
 	$items = array();
@@ -546,6 +547,11 @@ add_action(
 							'type'              => 'integer',
 							'default'           => 50,
 							'sanitize_callback' => 'absint',
+						),
+						'q'        => array(
+							'required'          => false,
+							'type'              => 'string',
+							'sanitize_callback' => 'sanitize_text_field',
 						),
 					),
 				),

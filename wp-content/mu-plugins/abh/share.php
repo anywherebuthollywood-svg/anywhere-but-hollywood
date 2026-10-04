@@ -160,7 +160,7 @@ function abh_movie_share_buttons( $movie_id = 0 ) {
 		),
 		array(
 			'id'    => 'copy',
-			'label' => 'Copy link',
+			'label' => 'Copy Link',
 			'copy'  => $url,
 			'note'  => 'Link copied.',
 			'icon'  => abh_movie_share_icon_copy(),

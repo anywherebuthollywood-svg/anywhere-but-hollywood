@@ -523,7 +523,7 @@ add_action(
 				$error   = (string) get_post_meta( $post->ID, 'abh_fb_push_error', true );
 				echo '<p>Shown at the top of the movie page. The site is the source of truth — Facebook no longer overwrites this automatically.</p>';
 				if ( function_exists( 'abh_compose_writeup_url' ) && function_exists( 'abh_user_can_compose_writeup' ) && abh_user_can_compose_writeup() ) {
-					echo '<p><a class="button" href="' . esc_url( abh_compose_writeup_url( $post->ID ) ) . '">Edit writeup</a></p>';
+					echo '<p><a class="button" href="' . esc_url( abh_compose_writeup_url( $post->ID ) ) . '">Edit Writeup</a></p>';
 				}
 				$claude_is_draft   = function_exists( 'abh_writeup_is_draft' ) && abh_writeup_is_draft( $post->ID );
 				$claude_is_catalog = ! $claude_is_draft && function_exists( 'abh_movie_has_writeup' ) && ! abh_movie_has_writeup( $post->ID );
@@ -557,7 +557,7 @@ add_action(
 				echo '<p style="display:flex;align-items:center;justify-content:space-between;gap:.75rem;margin:0 0 .35rem">';
 				echo '<span style="display:inline-flex;align-items:baseline;gap:.5rem"><label for="abh_editorial_text"><strong>Writeup</strong></label> <span id="abh_editorial_words" class="description"></span></span>';
 				if ( $claude_ready ) {
-					echo '<button type="button" class="button" id="abh_editorial_claude">Draft with Claude</button>';
+					echo '<button type="button" class="button" id="abh_editorial_claude">Draft With Claude</button>';
 				}
 				echo '</p>';
 				echo '<textarea id="abh_editorial_text" name="abh_editorial" rows="12" style="width:100%">' . esc_textarea( $text ) . '</textarea>';
@@ -742,8 +742,8 @@ add_action(
 				echo '</div>';
 				$tmdb_photos = function_exists( 'abh_tmdb_api_key' ) && abh_tmdb_api_key() !== '' && function_exists( 'abh_tmdb_id_from_movie' ) && abh_tmdb_id_from_movie( $post->ID ) > 0;
 				echo '<p>';
-				echo '<button type="button" class="button" id="abh_pick_images">Add photos</button> ';
-				echo '<button type="button" class="button" id="abh_tmdb_photos"' . disabled( ! $tmdb_photos, true, false ) . '>' . ( $gallery_items ? 'Pull more TMDB stills' : 'Pull TMDB stills' ) . '</button>';
+				echo '<button type="button" class="button" id="abh_pick_images">Add Photos</button> ';
+				echo '<button type="button" class="button" id="abh_tmdb_photos"' . disabled( ! $tmdb_photos, true, false ) . '>' . ( $gallery_items ? 'Pull More TMDB Stills' : 'Pull TMDB Stills' ) . '</button>';
 				echo '</p>';
 				echo '<p class="description" id="abh_tmdb_photos_status">Drafting a writeup pulls four TMDB stills if the gallery is empty. Pull more adds four at a time, up to twenty. Those stills stay on TMDB’s CDN until you post to Facebook. Click a still to enlarge it. Drag to set the order — on a phone, press and drag. Check stills you do not want; Update drops them and they can show up again in a later pull. Draft TMDB stills drop off the gallery after 14 days unused. Staff photos stay local. Shown in this order on the movie page and when posting to Facebook.</p>';
 				echo '<style>
@@ -811,7 +811,7 @@ add_action(
   }
   function syncPhotosButton(){
     if (!photosBtn) return;
-    photosBtn.textContent = ids().length ? "Pull more TMDB stills" : "Pull TMDB stills";
+    photosBtn.textContent = ids().length ? "Pull More TMDB Stills" : "Pull TMDB Stills";
   }
   function persistWriteupGallery(){
     if (!movieId || !galleryNonce) return;
@@ -1123,9 +1123,9 @@ add_action(
 				if ( function_exists( 'abh_fb_page_reply_text' ) ) {
 					$reply = abh_fb_page_reply_text( $post->ID );
 					if ( $reply !== '' ) {
-						echo '<p><label for="abh_fb_page_reply">Reply in the Facebook thread</label></p>';
+						echo '<p><label for="abh_fb_page_reply">Reply in the Facebook Thread</label></p>';
 						echo '<textarea id="abh_fb_page_reply" class="large-text" rows="3" readonly>' . esc_textarea( $reply ) . '</textarea>';
-						echo '<p><button type="button" class="button" id="abh_fb_copy_reply">Copy reply</button></p>';
+						echo '<p><button type="button" class="button" id="abh_fb_copy_reply">Copy Reply</button></p>';
 						echo '<p class="description">Paste this under a comment asking where to watch or which cut. It does not post by itself.</p>';
 						echo '<script>(function(){var btn=document.getElementById("abh_fb_copy_reply"),box=document.getElementById("abh_fb_page_reply");if(!btn||!box)return;btn.addEventListener("click",function(){if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(box.value).then(function(){btn.textContent="Copied";},function(){box.select();document.execCommand("copy");btn.textContent="Copied";});}else{box.select();document.execCommand("copy");btn.textContent="Copied";}});})();</script>';
 					}
@@ -1145,7 +1145,7 @@ add_action(
 					}
 				}
 				if ( $fb_id !== '' && is_string( $source ) && $source !== '' ) {
-					echo '<p>Facebook: <a href="' . esc_url( $source ) . '" target="_blank" rel="noopener">view Page post</a></p>';
+					echo '<p>Facebook: <a href="' . esc_url( $source ) . '" target="_blank" rel="noopener">View Page Post</a></p>';
 					echo '<p class="description">Public comments on that post still copy onto this page hourly.</p>';
 				} elseif ( $fb_id !== '' ) {
 					echo '<p>Linked Facebook post id: <code>' . esc_html( $fb_id ) . '</code></p>';
@@ -1158,7 +1158,7 @@ add_action(
 						admin_url( 'admin-post.php?action=abh_fb_retract_movie&movie_id=' . (int) $post->ID ),
 						'abh_fb_retract_movie_' . (int) $post->ID
 					);
-					echo '<p><a class="button" href="' . esc_url( $retract ) . '" onclick="return confirm(\'Delete the Facebook Page post and unlink it from this writeup?\');">Take down Facebook post</a></p>';
+					echo '<p><a class="button" href="' . esc_url( $retract ) . '" onclick="return confirm(\'Delete the Facebook Page post and unlink it from this writeup?\');">Take Down Facebook Post</a></p>';
 					echo '<p class="description">Use this after a test post. It deletes the Page post and clears the link so a scheduled writeup can still post when it goes live.</p>';
 				}
 				if ( $error !== '' ) {
@@ -1184,12 +1184,12 @@ add_action(
 						echo '<p><a class="button" href="' . esc_url( $url ) . '">Post to Facebook Page</a></p>';
 						echo '<p class="description">Update the movie first if you just changed the writeup. This posts the saved version.</p>';
 					} elseif ( ! get_post_meta( $post->ID, 'abh_fb_physical_comment_id', true ) && function_exists( 'abh_fb_want_first_comment' ) && abh_fb_want_first_comment( $post->ID ) ) {
-						echo '<p><a class="button" href="' . esc_url( $url ) . '">Post first comment to Facebook</a></p>';
+						echo '<p><a class="button" href="' . esc_url( $url ) . '">Post First Comment to Facebook</a></p>';
 					}
 				} elseif ( function_exists( 'abh_fb_has_credentials' ) && abh_fb_has_credentials() ) {
 					echo '<p class="description">' . esc_html( function_exists( 'abh_fb_outbound_disabled_message' ) ? abh_fb_outbound_disabled_message() : 'Facebook posting is turned off on this environment.' ) . '</p>';
 				} else {
-					echo '<p class="description">Set Page ID and token under <a href="' . esc_url( function_exists( 'abh_facebook_settings_url' ) ? abh_facebook_settings_url() : admin_url( 'options-general.php?page=abh-facebook' ) ) . '">Settings → ABH → Facebook writeups</a>.</p>';
+					echo '<p class="description">Set Page ID and token under <a href="' . esc_url( function_exists( 'abh_facebook_settings_url' ) ? abh_facebook_settings_url() : admin_url( 'options-general.php?page=abh-facebook' ) ) . '">Settings → ABH → Facebook Writeups</a>.</p>';
 				}
 			},
 			'movie',
@@ -2520,7 +2520,7 @@ add_action(
 		$kind = function_exists( 'abh_movie_list_schedule_kind' ) ? abh_movie_list_schedule_kind() : '';
 		echo '<fieldset class="inline-edit-col-left"><div class="inline-edit-col abh-quick-pending">';
 		echo '<input type="hidden" name="abh_schedule_kind" value="' . esc_attr( $kind ) . '" />';
-		echo '<label class="abh-quick-hold"><span class="title">Go live</span><span class="input-text-wrap">';
+		echo '<label class="abh-quick-hold"><span class="title">Go Live</span><span class="input-text-wrap">';
 		echo '<input type="datetime-local" name="abh_writeup_hold_at" value="" step="60" />';
 		echo '</span></label>';
 		echo '<span class="abh-quick-pending-help abh-quick-hold">This film keeps that time. Other scheduled films stay on the next open clocks.</span>';
@@ -2670,13 +2670,13 @@ add_action(
 			$tz_label = 'UTC' . ( $off >= 0 ? '+' : '' ) . $off;
 		}
 		if ( $future && $can_fb && $fb_on ) {
-			$button = 'Schedule on site and Facebook';
+			$button = 'Schedule on Site and Facebook';
 		} elseif ( $future ) {
-			$button = 'Schedule on site';
+			$button = 'Schedule on Site';
 		} elseif ( $can_fb && $fb_on ) {
-			$button = 'Publish on site and Facebook';
+			$button = 'Publish on Site and Facebook';
 		} else {
-			$button = 'Publish on site';
+			$button = 'Publish on Site';
 		}
 		echo '<div class="misc-pub-section" style="padding-top:0">';
 		echo '<label for="abh_editor_go_live"><strong>Writeup goes live</strong></label>';
@@ -2698,12 +2698,12 @@ add_action(
 		}
 		echo '<p style="margin:10px 0 0"><button type="submit" name="abh_publish_writeup" id="abh_publish_writeup" class="button button-primary button-large" value="1">' . esc_html( $button ) . '</button></p>';
 		if ( $is_draft || $is_catalog ) {
-			echo '<p style="margin:8px 0 0"><button type="submit" name="abh_schedule_pending" id="abh_schedule_pending" class="button" value="1">Schedule pending approval</button></p>';
+			echo '<p style="margin:8px 0 0"><button type="submit" name="abh_schedule_pending" id="abh_schedule_pending" class="button" value="1">Schedule Pending Approval</button></p>';
 			echo '<p class="description">Saves that time on the draft. The writeup stays off the site until you use the button above.</p>';
 		}
 		echo '</div>';
 		$offset = (int) round( (float) get_option( 'gmt_offset', 0 ) * 60 );
-		echo '<script>(function(){var when=document.getElementById("abh_editor_go_live");var fb=document.getElementById("abh_editor_push_fb");var btn=document.getElementById("abh_publish_writeup");var fbLabel=document.getElementById("abh_editor_push_fb_label");var nowBtn=document.getElementById("abh_editor_go_live_now");var offset=' . $offset . ';function pad(n){return (n<10?"0":"")+n;}function nowValue(){var d=new Date(Date.now()+offset*60000);return d.getUTCFullYear()+"-"+pad(d.getUTCMonth()+1)+"-"+pad(d.getUTCDate())+"T"+pad(d.getUTCHours())+":"+pad(d.getUTCMinutes());}function later(){if(!when||!when.value)return false;var t=new Date(when.value);return !isNaN(t.getTime())&&t.getTime()>Date.now()+30000;}function sync(){var ahead=later();var withFb=!!(fb&&fb.checked);if(fbLabel)fbLabel.textContent=ahead?"Also post to Facebook at that time":"Also post to Facebook";if(!btn)return;if(ahead&&withFb)btn.textContent="Schedule on site and Facebook";else if(ahead)btn.textContent="Schedule on site";else if(withFb)btn.textContent="Publish on site and Facebook";else btn.textContent="Publish on site";}if(when){when.addEventListener("change",sync);when.addEventListener("input",sync);}if(fb)fb.addEventListener("change",sync);if(nowBtn&&when){nowBtn.addEventListener("click",function(){when.value=nowValue();sync();});}sync();var lastPub=null;if(btn){btn.addEventListener("click",function(){lastPub=btn;},true);}var postForm=document.getElementById("post");if(postForm&&fb){postForm.addEventListener("submit",function(e){var sub=e.submitter||lastPub;if(!sub||sub.id!=="abh_publish_writeup"||fb.checked)return;if(!window.confirm("Facebook posting is off. Schedule this writeup on the site only?"))e.preventDefault();});}})();</script>';
+		echo '<script>(function(){var when=document.getElementById("abh_editor_go_live");var fb=document.getElementById("abh_editor_push_fb");var btn=document.getElementById("abh_publish_writeup");var fbLabel=document.getElementById("abh_editor_push_fb_label");var nowBtn=document.getElementById("abh_editor_go_live_now");var offset=' . $offset . ';function pad(n){return (n<10?"0":"")+n;}function nowValue(){var d=new Date(Date.now()+offset*60000);return d.getUTCFullYear()+"-"+pad(d.getUTCMonth()+1)+"-"+pad(d.getUTCDate())+"T"+pad(d.getUTCHours())+":"+pad(d.getUTCMinutes());}function later(){if(!when||!when.value)return false;var t=new Date(when.value);return !isNaN(t.getTime())&&t.getTime()>Date.now()+30000;}function sync(){var ahead=later();var withFb=!!(fb&&fb.checked);if(fbLabel)fbLabel.textContent=ahead?"Also post to Facebook at that time":"Also post to Facebook";if(!btn)return;if(ahead&&withFb)btn.textContent="Schedule on Site and Facebook";else if(ahead)btn.textContent="Schedule on Site";else if(withFb)btn.textContent="Publish on Site and Facebook";else btn.textContent="Publish on Site";}if(when){when.addEventListener("change",sync);when.addEventListener("input",sync);}if(fb)fb.addEventListener("change",sync);if(nowBtn&&when){nowBtn.addEventListener("click",function(){when.value=nowValue();sync();});}sync();var lastPub=null;if(btn){btn.addEventListener("click",function(){lastPub=btn;},true);}var postForm=document.getElementById("post");if(postForm&&fb){postForm.addEventListener("submit",function(e){var sub=e.submitter||lastPub;if(!sub||sub.id!=="abh_publish_writeup"||fb.checked)return;if(!window.confirm("Facebook posting is off. Schedule this writeup on the site only?"))e.preventDefault();});}})();</script>';
 	}
 );
 

@@ -261,13 +261,13 @@ add_shortcode(
 			if ( $redirect !== home_url( '/' ) ) {
 				echo '<input type="hidden" name="redirect_to" value="' . esc_attr( $redirect ) . '" />';
 			}
-			echo '<p class="abh-register-submit"><button type="submit" class="frm_submit button">Send a new link</button></p>';
+			echo '<p class="abh-register-submit"><button type="submit" class="frm_submit button">Send a New Link</button></p>';
 			echo '</form>';
-			echo '<p class="abh-login-links"><a href="' . esc_url( $signin ) . '">Already confirmed? Sign in</a></p>';
+			echo '<p class="abh-login-links"><a href="' . esc_url( $signin ) . '">Already Confirmed? Sign In</a></p>';
 			echo '</div>';
 			return ob_get_clean();
 		}
-		echo '<p class="abh-login-title">Join free</p>';
+		echo '<p class="abh-login-title">Join Free</p>';
 		echo '<p class="abh-login-copy">Create a personal library with notes, ratings, and viewing dates. We’ll email a confirmation link so you can join the discussion.</p>';
 		if ( $google !== '' ) {
 			echo '<div class="abh-login-social">' . $google . '</div>';
@@ -285,13 +285,13 @@ add_shortcode(
 		echo '<p><label for="abh-user-login">Username</label><input id="abh-user-login" name="user_login" type="text" autocomplete="username" required value="' . esc_attr( $login ) . '" /></p>';
 		echo '<p><label for="abh-user-email">Email</label><input id="abh-user-email" name="user_email" type="email" autocomplete="email" required value="' . esc_attr( $email ) . '" /></p>';
 		echo '<p><label for="abh-user-pass">Password</label><input id="abh-user-pass" name="user_pass" type="password" autocomplete="new-password" required minlength="8" /></p>';
-		echo '<p><label for="abh-user-pass2">Confirm password</label><input id="abh-user-pass2" name="user_pass2" type="password" autocomplete="new-password" required minlength="8" /></p>';
+		echo '<p><label for="abh-user-pass2">Confirm Password</label><input id="abh-user-pass2" name="user_pass2" type="password" autocomplete="new-password" required minlength="8" /></p>';
 		echo '<input type="hidden" name="redirect_to" value="' . esc_attr( $redirect ) . '" />';
 		wp_nonce_field( 'abh_register', 'abh_register_nonce' );
 		echo '<input type="hidden" name="abh_register" value="1" />';
-		echo '<p class="abh-register-submit"><button type="submit" class="frm_submit button">Create account</button></p>';
+		echo '<p class="abh-register-submit"><button type="submit" class="frm_submit button">Create Account</button></p>';
 		echo '</form>';
-		echo '<p class="abh-login-links"><a href="' . esc_url( $signin ) . '">Already have an account? Sign in</a></p>';
+		echo '<p class="abh-login-links"><a href="' . esc_url( $signin ) . '">Already Have an Account? Sign In</a></p>';
 		echo '</div>';
 		return ob_get_clean();
 	}

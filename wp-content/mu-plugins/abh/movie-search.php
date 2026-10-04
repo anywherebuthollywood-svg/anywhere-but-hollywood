@@ -21,9 +21,10 @@ function abh_header_combo_search_markup() {
 		array(
 			'id'                  => 'abh-header-search',
 			'combo'               => $logged,
-			'mode'                => 'catalog',
+			// On the library the member's own rows are the useful dataset, so the
+			// box opens there instead of making them switch first.
+			'mode'                => $on_library ? 'library' : 'catalog',
 			'library_url'         => $library,
-			'library_home'        => $home,
 			'library_placeholder' => $viewings ? 'Search viewings' : 'Search personal library…',
 		)
 	);
@@ -38,25 +39,30 @@ function abh_movie_search_markup( $args = array() ) {
 		$mode = 'catalog';
 	}
 	$library_url = isset( $args['library_url'] ) ? (string) $args['library_url'] : ( function_exists( 'abh_nav_library_url' ) ? abh_nav_library_url() : home_url( '/library/' ) );
-	$library_home = isset( $args['library_home'] ) && $args['library_home'] !== '' ? (string) $args['library_home'] : $library_url;
 	$lib_ph      = isset( $args['library_placeholder'] ) ? (string) $args['library_placeholder'] : 'Search personal library…';
 	$value       = isset( $args['value'] ) ? (string) $args['value'] : '';
 	$shown_ph    = ( $mode === 'library' ) ? $lib_ph : $placeholder;
 	$ajax        = admin_url( 'admin-ajax.php' );
 	$nonce       = wp_create_nonce( 'abh_ensure_movie' );
 	$rest        = rest_url( 'abh/v1/search' );
-	$credit      = function_exists( 'abh_tmdb_attribution_markup' ) ? abh_tmdb_attribution_markup( 'compact' ) : '';
+	$lib_rest    = rest_url( 'abh/v1/library' );
+	// Cookie-auth REST requests are treated as signed out without this nonce,
+	// and the library list is member-only.
+	$rest_nonce  = wp_create_nonce( 'wp_rest' );
+	// The combo box is a search affordance, not a surface that shows TMDB data,
+	// so its dropdown carries neither the notice nor its template.
+	$credit      = $combo ? '' : ( function_exists( 'abh_tmdb_attribution_markup' ) ? abh_tmdb_attribution_markup( 'compact' ) : '' );
 	ob_start();
 	?>
-<form class="abh-movie-search<?php echo $combo ? ' is-combo' : ''; ?>" id="<?php echo esc_attr( $id ); ?>" role="search" data-ajax="<?php echo esc_url( $ajax ); ?>" data-nonce="<?php echo esc_attr( $nonce ); ?>" data-rest="<?php echo esc_url( $rest ); ?>" data-mode="<?php echo esc_attr( $mode ); ?>" data-library-url="<?php echo esc_url( $library_url ); ?>" data-library-home="<?php echo esc_url( $library_home ); ?>" data-catalog-placeholder="<?php echo esc_attr( $placeholder ); ?>" data-library-placeholder="<?php echo esc_attr( $lib_ph ); ?>" data-catalog-placeholder-mobile="Search movies..." data-library-placeholder-mobile="Search library...">
+<form class="abh-movie-search<?php echo $combo ? ' is-combo' : ''; ?>" id="<?php echo esc_attr( $id ); ?>" role="search" data-ajax="<?php echo esc_url( $ajax ); ?>" data-nonce="<?php echo esc_attr( $nonce ); ?>" data-rest="<?php echo esc_url( $rest ); ?>" data-mode="<?php echo esc_attr( $mode ); ?>" data-library-url="<?php echo esc_url( $library_url ); ?>" data-library-rest="<?php echo esc_url( $lib_rest ); ?>" data-rest-nonce="<?php echo esc_attr( $rest_nonce ); ?>" data-catalog-placeholder="<?php echo esc_attr( $placeholder ); ?>" data-library-placeholder="<?php echo esc_attr( $lib_ph ); ?>" data-catalog-placeholder-mobile="Search..." data-library-placeholder-mobile="Search...">
 	<div class="abh-movie-search-box<?php echo $combo ? ' has-modes' : ''; ?>">
+		<div class="abh-movie-search-field">
 		<?php if ( $combo ) : ?>
 		<div class="abh-search-mode" role="radiogroup" aria-label="Search in">
 			<button type="button" class="abh-search-mode-opt" data-mode="catalog" aria-pressed="<?php echo $mode === 'catalog' ? 'true' : 'false'; ?>">Catalog</button>
 			<button type="button" class="abh-search-mode-opt" data-mode="library" aria-pressed="<?php echo $mode === 'library' ? 'true' : 'false'; ?>">Library</button>
 		</div>
 		<?php endif; ?>
-		<div class="abh-movie-search-field">
 		<label class="screen-reader-text" for="<?php echo esc_attr( $id ); ?>-q"><?php echo $mode === 'library' ? 'Search library' : 'Search movies'; ?></label>
 		<input type="search" id="<?php echo esc_attr( $id ); ?>-q" name="q" placeholder="<?php echo esc_attr( $shown_ph ); ?>" value="<?php echo esc_attr( $value ); ?>" autocomplete="off" />
 		<input type="hidden" name="tmdb_id" value="" />
@@ -124,16 +130,18 @@ add_action(
 	function () {
 		$css = '
 .abh-movie-search{position:relative;margin:0;padding:0;width:100%;}
-.abh-movie-search-box{position:relative;display:flex;align-items:center;gap:8px;overflow:visible;background:transparent;border:0;box-shadow:none;min-height:40px;height:40px;box-sizing:border-box;}
-.abh-search-mode{display:flex;flex:0 0 auto;align-items:center;gap:2px;margin:0;padding:3px;height:32px;box-sizing:border-box;overflow:hidden;background:#10181f;border-radius:999px;}
+.abh-movie-search-box{position:relative;display:flex;align-items:center;gap:0;overflow:visible;background:transparent;border:0;box-shadow:none;min-height:40px;height:40px;box-sizing:border-box;}
+.abh-search-mode{display:flex;flex:0 0 auto;align-items:center;gap:2px;margin:0;padding:3px;height:32px;box-sizing:border-box;overflow:visible;background:transparent;border-radius:999px;}
+.abh-movie-search-box.has-modes .abh-search-mode::after{content:"";flex:0 0 1px;width:1px;height:18px;margin:0 6px 0 4px;background:#3d5563;border-radius:1px;}
 .abh-search-mode-opt{-webkit-appearance:none!important;appearance:none!important;display:inline-flex!important;align-items:center;justify-content:center;box-sizing:border-box;height:26px;margin:0!important;border:0!important;border-radius:999px!important;background:transparent!important;padding:0 12px!important;font-size:11px!important;font-weight:700!important;letter-spacing:.02em;line-height:1!important;color:#c5d0d6!important;cursor:pointer;font-family:inherit;box-shadow:none!important;outline:none;}
 .abh-search-mode-opt:hover,.abh-search-mode-opt:focus{color:#fff!important;background:transparent!important;}
 .abh-search-mode-opt[aria-pressed="true"],.abh-search-mode-opt[aria-pressed="true"]:hover,.abh-search-mode-opt[aria-pressed="true"]:focus{background:#C98C28!important;color:#1f3442!important;border-radius:999px!important;}
 .abh-movie-search-field{position:relative;flex:1 1 auto;min-width:0;display:flex;align-items:center;overflow:hidden;background:#162129;border:1px solid #3d5563;border-radius:999px!important;min-height:40px;height:40px;box-sizing:border-box;outline:none;}
+.abh-movie-search-box.has-modes .abh-movie-search-field{padding-left:4px;}
 .abh-movie-search-box:focus-within .abh-movie-search-field{border-color:#C98C28;box-shadow:0 0 0 2px rgba(201,140,40,.22);outline:none;}
 .abh-movie-search input[type="search"]{flex:1 1 auto;min-width:0;background:transparent!important;border:0!important;border-radius:999px!important;padding:0 88px 0 14px;font-size:14px;line-height:38px;height:38px;width:100%;color:#eef4f8;font-weight:500;box-shadow:none!important;outline:none!important;margin:0;box-sizing:border-box;-webkit-appearance:none;appearance:none;}
 .abh-movie-search input[type="search"]:focus,.abh-movie-search input[type="search"]:focus-visible{outline:none!important;box-shadow:none!important;border-radius:999px!important;}
-.abh-movie-search-box.has-modes input[type="search"]{padding-left:14px;}
+.abh-movie-search-box.has-modes input[type="search"]{padding-left:8px;}
 .abh-movie-search input[type="search"]::-webkit-search-decoration,.abh-movie-search input[type="search"]::-webkit-search-cancel-button{-webkit-appearance:none;}
 .abh-movie-search input[type="search"]::placeholder{color:#8aa0ac;font-weight:500;opacity:1;}
 .abh-movie-search-submit{position:absolute;right:5px;top:50%;transform:translateY(-50%);z-index:4;padding:0 12px!important;font-size:12px!important;line-height:26px!important;height:26px!important;border-radius:999px!important;margin:0!important;border:0!important;background:#2A4657!important;color:#fff!important;font-weight:700!important;cursor:pointer;box-shadow:none!important;}
@@ -154,13 +162,14 @@ add_action(
 .abh-movie-search-box,.abh-movie-search-box.has-modes{height:40px;min-height:40px;flex-wrap:nowrap;}
 .abh-search-mode{flex:0 0 auto;width:auto;}
 .abh-search-mode-opt{padding:0 8px!important;}
+.abh-movie-search-box.has-modes .abh-search-mode::after{margin:0 4px 0 2px;}
 .abh-movie-search-field{flex:1 1 auto;min-width:0;width:auto;}
 .abh-movie-search input[type="search"]{padding-right:40px;}
 .abh-movie-search-submit{width:28px!important;min-width:28px;height:28px!important;padding:0!important;font-size:0!important;line-height:0!important;color:transparent!important;overflow:hidden;}
 .abh-movie-search-submit::before{content:"\\f002";font-family:FontAwesome;font-size:13px;line-height:28px;color:#fff;display:block;text-align:center;}
 }
 ';
-		wp_register_style( 'abh-movie-search', false, array(), '1.14' );
+		wp_register_style( 'abh-movie-search', false, array(), '1.15' );
 		wp_enqueue_style( 'abh-movie-search' );
 		wp_add_inline_style( 'abh-movie-search', $css );
 	}
@@ -185,6 +194,8 @@ add_action(
     var ajax = form.getAttribute("data-ajax") || "";
     var nonce = form.getAttribute("data-nonce") || "";
     var rest = form.getAttribute("data-rest") || "";
+    var libRest = form.getAttribute("data-library-rest") || "";
+    var restNonce = form.getAttribute("data-rest-nonce") || "";
     var timer = null;
     var pending = "";
     var items = [];
@@ -223,29 +234,9 @@ add_action(
       if (submit) submit.disabled = !(input && (input.value || "").trim());
     }
 
-    function goToLibraryOverview() {
-      var dest = form.getAttribute("data-library-home") || form.getAttribute("data-library-url") || "/library/";
-      var next = new URL(dest, window.location.origin);
-      var here = (window.location.pathname || "").replace(/\/+$/, "") || "/";
-      var there = (next.pathname || "").replace(/\/+$/, "") || "/";
-      var onEntry = /\/entry\//.test(window.location.pathname || "");
-      try { sessionStorage.setItem("abhSearchMode", "library"); } catch (e) {}
-      if (here === there && !onEntry) {
-        setMode("library");
-        if (input) input.focus();
-        return;
-      }
-      window.location.href = next.pathname + next.search + next.hash;
-    }
-
     form.querySelectorAll(".abh-search-mode-opt").forEach(function (btn) {
       btn.addEventListener("click", function () {
-        var mode = btn.getAttribute("data-mode");
-        if (mode === "library" && isCompact()) {
-          goToLibraryOverview();
-          return;
-        }
-        setMode(mode);
+        setMode(btn.getAttribute("data-mode"));
         if (input) input.focus();
       });
     });
@@ -267,21 +258,23 @@ add_action(
       return tpl ? '<li class="abh-movie-search-credit">' + tpl.innerHTML + "</li>" : "";
     }
 
-    function render(rows) {
+    function render(rows, mode) {
+      var library = mode === "library";
       items = rows || [];
       active = -1;
       if (!list) return;
       if (!items.length) {
-        list.innerHTML = '<li class="abh-movie-search-empty">No movies found.</li>' + creditHtml();
+        list.innerHTML = '<li class="abh-movie-search-empty">' + (library ? "No library entries found." : "No movies found.") + "</li>" + (library ? "" : creditHtml());
         list.hidden = false;
         return;
       }
       list.innerHTML = items.map(function (row, i) {
         var title = (row.title || "Untitled").replace(/</g, "&lt;");
         var year = row.year ? String(row.year).replace(/</g, "&lt;") : "";
-        var poster = row.poster_url ? '<img src="' + String(row.poster_url).replace(/"/g, "&quot;") + '" alt="">' : "";
+        var posterUrl = row.poster_url || row.poster || "";
+        var poster = posterUrl ? '<img src="' + String(posterUrl).replace(/"/g, "&quot;") + '" alt="">' : "";
         return '<li data-index="' + i + '"><button type="button">' + poster + '<span class="abh-movie-search-meta"><span class="abh-movie-search-title">' + title + '</span><span class="abh-movie-search-year">' + year + "</span></span></button></li>";
-      }).join("") + creditHtml();
+      }).join("") + (library ? "" : creditHtml());
       list.hidden = false;
     }
 
@@ -326,15 +319,48 @@ add_action(
         credentials: "same-origin"
       }).then(function (res) { return res.json(); }).then(function (data) {
         if ((input.value || "").trim() !== query) return;
-        render(Array.isArray(data) ? data : []);
+        render(Array.isArray(data) ? data : [], "catalog");
       }).catch(function () {
         showStatus("Could not search movies.");
+      });
+    }
+
+    // Library mode suggests the member's own rows. The endpoint is member-only,
+    // so it needs the REST nonce: core treats a cookie request without one as
+    // signed out.
+    function searchLibrary(query) {
+      query = (query || "").trim();
+      if (!libRest || query.length < 2) {
+        hideList();
+        return;
+      }
+      showStatus("Searching…");
+      fetch(libRest + (libRest.indexOf("?") === -1 ? "?" : "&") + "q=" + encodeURIComponent(query) + "&per_page=8", {
+        credentials: "same-origin",
+        headers: { "X-WP-Nonce": restNonce }
+      }).then(function (res) { return res.json(); }).then(function (data) {
+        if (currentMode() !== "library" || (input.value || "").trim() !== query) return;
+        render(Array.isArray(data) ? data : [], "library");
+      }).catch(function () {
+        showStatus("Could not search your library.");
       });
     }
 
     function choose(index) {
       var row = items[index];
       if (!row) return;
+      if (currentMode() === "library") {
+        // Library rows are entries, not catalog hits: there is nothing to
+        // resolve, and the payload already carries the entry URL.
+        var dest = row.entry_url || "";
+        if (!dest && row.entry_id) {
+          var base = form.getAttribute("data-library-url") || "/library/";
+          dest = base.replace(/\/?$/, "/") + "entry/" + row.entry_id + "/";
+        }
+        hideList();
+        if (dest) window.location.href = dest;
+        return;
+      }
       if (hidden) hidden.value = row.id;
       if (input) input.value = row.title + (row.year ? " (" + row.year + ")" : "");
       hideList();
@@ -345,12 +371,14 @@ add_action(
       input.addEventListener("input", function () {
         if (hidden) hidden.value = "";
         if (submit) submit.disabled = !(input.value || "").trim();
-        if (currentMode() === "library") {
-          hideList();
-          return;
-        }
         clearTimeout(timer);
-        timer = setTimeout(function () { search(input.value); }, 250);
+        timer = setTimeout(function () {
+          if (currentMode() === "library") {
+            searchLibrary(input.value);
+            return;
+          }
+          search(input.value);
+        }, 250);
       });
       input.addEventListener("keydown", function (e) {
         if (!list || list.hidden) return;
@@ -407,12 +435,6 @@ add_action(
     });
     if (submit) submit.disabled = !(input && (input.value || "").trim());
     applyPlaceholder();
-    try {
-      if (sessionStorage.getItem("abhSearchMode") === "library") {
-        sessionStorage.removeItem("abhSearchMode");
-        setMode("library");
-      }
-    } catch (e) {}
     if (window.matchMedia) {
       var mq = window.matchMedia("(max-width: 63.9375em)");
       var onBreak = function () { applyPlaceholder(); };

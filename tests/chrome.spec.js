@@ -1,6 +1,6 @@
 const { test, expect } = require('@playwright/test');
 const { execFileSync } = require('node:child_process');
-const { expectLibraryNav, mobileNav, openFirstWriteup, signIn, tap } = require('./support/nav');
+const { expectLibraryNav, mobileNav, openFirstWriteup, openMyLibrary, signIn, tap } = require('./support/nav');
 
 const MEMBER = 'abhplay1';
 
@@ -56,7 +56,7 @@ async function postComment(page, text) {
 }
 
 test.describe('header chrome as a guest', { tag: '@anonymous' }, () => {
-  test('the homepage invite, search, and catalog stay; My Library is not in the menu', async ({ page }) => {
+  test('the homepage invite, search, and catalog stay; My Library lives in the drawer', async ({ page }) => {
     await page.goto('/');
     const invite = page.locator('.header-library-invite');
     await expect(invite).toBeVisible();
@@ -73,11 +73,11 @@ test.describe('header chrome as a guest', { tag: '@anonymous' }, () => {
       expect(parseFloat(dockMin)).toBe(0);
     } else {
       await expect(page.locator('.header-library-invite-action-desktop')).toBeVisible();
-      await expect(page.locator('.header-library-invite-action-desktop')).toHaveText('Join free');
+      await expect(page.locator('.header-library-invite-action-desktop')).toHaveText('Join Free');
       await expect(page.locator('.header-library-invite-action-mobile')).toBeHidden();
     }
 
-    await expectLibraryNav(page, false);
+    await expectLibraryNav(page, 'login');
   });
 
   test('the site stays dark with no theme toggle', async ({ page }) => {
@@ -86,13 +86,13 @@ test.describe('header chrome as a guest', { tag: '@anonymous' }, () => {
     await expect.poll(async () => page.evaluate(() => document.documentElement.getAttribute('data-abh-theme'))).toBe('dark');
   });
 
-  test('the invite follows a guest onto interior pages and My Library leaves the menu', async ({ page }) => {
+  test('the invite follows a guest onto interior pages and My Library lives in the drawer', async ({ page }) => {
     await page.goto('/about/');
     const invite = page.locator('.header-library-invite');
     await expect(invite).toBeVisible();
     await expect(invite.locator('strong')).toHaveText('Add to Personal Library');
     await expect(invite).not.toHaveClass(/is-logged-in/);
-    await expectLibraryNav(page, false);
+    await expectLibraryNav(page, 'login');
   });
 
   test('a movie page shows the invite and a non-sticky conversation prompt', async ({ page }) => {
@@ -100,9 +100,9 @@ test.describe('header chrome as a guest', { tag: '@anonymous' }, () => {
     const invite = page.locator('.header-library-invite');
     await expect(invite).toBeVisible();
     await expect(invite.locator('strong')).toHaveText('Add to Personal Library');
-    await expectLibraryNav(page, false);
+    await expectLibraryNav(page, 'login');
 
-    await expect(page.getByRole('button', { name: 'Save with notes' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Save With Notes' })).toBeVisible();
     await expect(page.locator('.movie-page-watch')).toContainText('Where to Watch');
 
     const jump = page.locator('.abh-comment-jump-wrap');
@@ -134,42 +134,52 @@ test.describe('header chrome as a member', { tag: '@local' }, () => {
     wp('reset');
   });
 
-  test('the invite says My library, skips Open, and opens the library', async ({ page }) => {
+  test('the invite wears the library icon, skips Open, and opens the library', async ({ page }) => {
     await signIn(page, MEMBER);
     await page.goto('/');
     const invite = page.locator('.header-library-invite');
     await expect(invite).toBeVisible();
     await expect(invite).toHaveClass(/is-logged-in/);
-    await expect(invite.locator('strong')).toHaveText('My library');
+    // A member's copy is the icon alone; "My Library" lives on the aria-label
+    // (the pre-icon <strong> is deliberately replaced, not shown alongside).
+    await expect(invite.locator('.header-library-invite-copy.is-icon svg')).toBeVisible();
+    await expect(invite.locator('strong')).toHaveCount(0);
     await expect(page.locator('.header-library-invite-action')).toHaveCount(0);
     await expect(invite.getByText('Open', { exact: true })).toHaveCount(0);
     await expect(page.locator('.abh-movie-search input[type="search"]')).toBeVisible();
     await expect(invite.getByRole('button', { name: 'Catalog' })).toBeVisible();
     await expect(invite.getByRole('button', { name: 'Library' })).toBeVisible();
-    await expectLibraryNav(page, false);
+    await expectLibraryNav(page);
 
-    await invite.locator('.header-library-invite-copy').click();
+    // The invite copy is the desktop affordance for this tap; on a phone it is
+    // display:none and the drawer row is the way in, so the helper picks.
+    await openMyLibrary(page);
     await expect(page).toHaveURL(/\/library\/?$/);
   });
 
-  test('the invite follows a member onto interior pages without a menu pill', async ({ page }) => {
+  test('the invite follows a member onto interior pages and My Library lives in the drawer', async ({ page }) => {
     await signIn(page, MEMBER);
     await page.goto('/about/');
     const invite = page.locator('.header-library-invite');
     await expect(invite).toBeVisible();
     await expect(invite).toHaveClass(/is-logged-in/);
-    await expect(invite.locator('strong')).toHaveText('My library');
-    await expectLibraryNav(page, false);
+    await expect(invite.locator('.header-library-invite-copy.is-icon svg')).toBeVisible();
+    await expect(invite.locator('strong')).toHaveCount(0);
+    await expectLibraryNav(page);
   });
 
-  test('the library page wears the same invite box and drops the menu pill', async ({ page }) => {
+  test('the library page wears the invite box without the redundant My Library icon', async ({ page }) => {
     await signIn(page, MEMBER);
     await page.goto('/library/');
     const invite = page.locator('.header-library-invite');
     await expect(invite).toBeVisible();
     await expect(invite).toHaveClass(/is-logged-in/);
-    await expect(invite.locator('strong')).toHaveText('My library');
-    await expectLibraryNav(page, false);
+    // Already inside the library, so the header link back to it is dropped; the
+    // search and the drawer row are the only things that stay.
+    await expect(invite.locator('.header-library-invite-copy')).toHaveCount(0);
+    await expect(page.locator('.abh-movie-search input[type="search"]')).toBeVisible();
+    await expect(invite.getByRole('button', { name: 'Library' })).toBeVisible();
+    await expectLibraryNav(page);
   });
 
   test('the homepage invite docks on scroll', async ({ page }) => {
@@ -218,6 +228,29 @@ test.describe('header chrome as a member', { tag: '@local' }, () => {
       expect(height).toBeLessThanOrEqual(44);
     }
   });
+
+  test('the gold library button stays gold through hover on a narrow screen', async ({ page }) => {
+    await signIn(page, MEMBER);
+    await openWriteup(page, 0);
+    await addWatched(page);
+
+    // The compact outline the narrow-screen rules give the secondary actions used
+    // to outrank every .abh-gold-hover rule, so a stuck :hover (touch devices)
+    // flattened the CTA into dark text on nothing.
+    const visit = page.getByRole('link', { name: 'View Library Entry' });
+    await expect(visit).toHaveCSS('background-image', /linear-gradient/);
+
+    await visit.hover();
+    await expect(visit).toHaveCSS('background-image', /linear-gradient/);
+    await expect.poll(() => visit.evaluate((el) => getComputedStyle(el).transform)).toBe('matrix(1, 0, 0, 1, 0, -2)');
+
+    // The secondary Remove button keeps its own text colour either way.
+    const remove = page.locator('.abh-remove-library');
+    const idle = await remove.evaluate((el) => getComputedStyle(el).color);
+    await remove.hover();
+    await expect.poll(() => remove.evaluate((el) => getComputedStyle(el).color)).toBe(idle);
+  });
+
 
   test('conversation tools sit in one row, stay in flow, and the arrow returns to comments', async ({ page }) => {
     await signIn(page, MEMBER);

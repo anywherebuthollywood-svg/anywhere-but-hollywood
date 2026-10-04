@@ -117,24 +117,25 @@ async function closeDrawer(page) {
   await expect(drawer).not.toHaveCSS('left', '0px', { timeout: 4000 });
 }
 
-async function expectLibraryNav(page, visible) {
+/**
+ * My Library is a row in the mobile drawer; the desktop primary menu never
+ * carries it, because the header invite box is the desktop affordance.
+ *
+ * @param {import('@playwright/test').Page} page
+ * @param {'library'|'login'} href Where the drawer row points. A signed-out
+ *   visitor gets the login screen (which carries the register link, and
+ *   redirect_to brings them back to the library); a member goes straight in.
+ */
+async function expectLibraryNav(page, href = 'library') {
   if (mobileNav(page)) {
     await openDrawer(page);
-    const lib = page.locator('#iot-menu-left a[data-abh-library="1"]');
-    if (visible) {
-      await expect(lib).toBeVisible();
-    } else {
-      await expect(lib).toHaveCount(0);
-    }
+    const link = page.locator('#iot-menu-left a[data-abh-library="1"]');
+    await expect(link).toBeVisible();
+    await expect(link).toHaveAttribute('href', href === 'login' ? /\/login\/?(\?|$)/ : /\/library\/?(\?|$)/);
     await closeDrawer(page);
     return;
   }
-  const lib = page.locator('#primary-menu a[data-abh-library="1"]');
-  if (visible) {
-    await expect(lib).toBeVisible();
-  } else {
-    await expect(lib).toHaveCount(0);
-  }
+  await expect(page.locator('#primary-menu a[data-abh-library="1"]')).toHaveCount(0);
 }
 
 async function openDrawer(page) {
@@ -173,6 +174,13 @@ async function openMyLibrary(page) {
   const invite = page.locator('.header-library-invite');
   if (await invite.count()) {
     if (await invite.evaluate((el) => el.classList.contains('is-logged-in'))) {
+      // Compact layouts hide the invite copy (style.css), so a member's way into
+      // the library on a phone is the drawer row, opened from the header button.
+      if (await mobileNav(page)) {
+        await openDrawer(page);
+        await page.locator('#iot-menu-left a[data-abh-library="1"]').click();
+        return;
+      }
       await invite.locator('.header-library-invite-copy').click();
       return;
     }
@@ -248,10 +256,10 @@ async function expectSignedOut(page) {
 }
 
 async function expectNoStaffEditLinks(scope) {
-  await expect(scope.getByRole('link', { name: 'Edit writeup', exact: true })).toHaveCount(0);
+  await expect(scope.getByRole('link', { name: 'Edit Writeup', exact: true })).toHaveCount(0);
   await expect(scope.getByRole('link', { name: 'Edit Movie', exact: true })).toHaveCount(0);
-  await expect(scope.getByRole('link', { name: 'Edit page', exact: true })).toHaveCount(0);
-  await expect(scope.getByRole('link', { name: 'Edit post', exact: true })).toHaveCount(0);
+  await expect(scope.getByRole('link', { name: 'Edit Page', exact: true })).toHaveCount(0);
+  await expect(scope.getByRole('link', { name: 'Edit Post', exact: true })).toHaveCount(0);
 }
 
 function contextOptions(testInfo) {

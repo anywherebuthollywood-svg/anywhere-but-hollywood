@@ -42,9 +42,9 @@ test.describe('facebook visit landing', () => {
     const tmdb = await page.locator('.abh-guest-log').getAttribute('data-tmdb');
     expect(tmdb).toMatch(/^\d+$/);
 
-    await expect(page.getByRole('button', { name: 'Save with notes' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Save With Notes' })).toBeVisible();
     await page.getByRole('radio', { name: '4 stars' }).click();
-    await expect(page.getByRole('button', { name: 'I watched this' })).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.getByRole('button', { name: 'I Watched This' })).toHaveAttribute('aria-pressed', 'true');
     await expect(page.getByRole('radio', { name: '4 stars' })).toHaveAttribute('aria-checked', 'true');
     await expect(page.locator('.abh-guest-keep')).toContainText('Saved on this device');
 
@@ -52,32 +52,32 @@ test.describe('facebook visit landing', () => {
     expect(stored[tmdb]).toEqual({ watched: true, rating: 4 });
 
     await page.reload();
-    await expect(page.getByRole('button', { name: 'I watched this' })).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.getByRole('button', { name: 'I Watched This' })).toHaveAttribute('aria-pressed', 'true');
     await expect(page.getByRole('radio', { name: '4 stars' })).toHaveAttribute('aria-checked', 'true');
     await expect(page.locator('.abh-guest-keep')).toBeVisible();
   });
 
-  test('I watched this is enough to keep a guest log', { tag: '@anonymous' }, async ({ page }) => {
+  test('I Watched This is enough to keep a guest log', { tag: '@anonymous' }, async ({ page }) => {
     await openFirstWriteup(page);
-    await page.getByRole('button', { name: 'I watched this' }).click();
-    await expect(page.getByRole('button', { name: 'I watched this' })).toHaveAttribute('aria-pressed', 'true');
+    await page.getByRole('button', { name: 'I Watched This' }).click();
+    await expect(page.getByRole('button', { name: 'I Watched This' })).toHaveAttribute('aria-pressed', 'true');
     await expect(page.locator('.abh-guest-keep')).toBeVisible();
     await expect(page.getByRole('radio', { name: '4 stars' })).toHaveAttribute('aria-checked', 'false');
 
     await page.reload();
-    await expect(page.getByRole('button', { name: 'I watched this' })).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.getByRole('button', { name: 'I Watched This' })).toHaveAttribute('aria-pressed', 'true');
     await expect(page.locator('.abh-guest-keep')).toBeVisible();
   });
 
   test('saved guest log offers a create-account prompt', { tag: '@anonymous' }, async ({ page }) => {
     await openFirstWriteup(page);
     await page.getByRole('radio', { name: '3 stars' }).click();
-    await page.getByRole('button', { name: 'Create a free account' }).click();
+    await page.getByRole('button', { name: 'Create a Free Account' }).click();
     const prompt = page.locator('#abh-login-prompt');
     await expect(prompt).toBeVisible();
-    await expect(prompt).toContainText('Keep your log');
-    await expect(prompt.getByRole('link', { name: 'Join free' })).toBeVisible();
-    await expect(prompt.getByRole('link', { name: 'Sign in with email' })).toBeVisible();
+    await expect(prompt).toContainText('Keep Your Log');
+    await expect(prompt.getByRole('link', { name: 'Join Free' })).toBeVisible();
+    await expect(prompt.getByRole('link', { name: 'Sign In With Email' })).toBeVisible();
   });
 
   test('more like this ranks shared TMDB directors ahead of recency', { tag: '@local' }, () => {
@@ -115,8 +115,8 @@ test.describe('facebook visit landing', () => {
     const banner = page.locator('.abh-fbia-banner');
     await expect(banner).toBeVisible();
     await expect(banner).toContainText('Google sign-in often fails inside Facebook');
-    await expect(banner.getByRole('button', { name: 'Open in browser' })).toBeVisible();
-    await expect(banner.getByRole('button', { name: 'Copy link' })).toBeVisible();
+    await expect(banner.getByRole('button', { name: 'Open in Browser' })).toBeVisible();
+    await expect(banner.getByRole('button', { name: 'Copy Link' })).toBeVisible();
     await expect(page.locator('a.abh-google-login')).toHaveCount(0);
 
     await page.goto('/login/');

@@ -152,21 +152,24 @@ test.describe('member', () => {
   test('a member can add, open, and remove a library entry', async ({ page }) => {
     await signIn(page, MEMBER);
     const title = await openWriteup(page, 0);
-    await expect(page.getByRole('button', { name: 'I watched this' })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'I Watched This' })).toHaveCount(0);
     await expect(page.getByRole('button', { name: 'Add to Library' })).toBeVisible();
     await expect(page.locator('details.abh-disc-add summary')).toHaveText('Add an Edition');
     await addToLibrary(page);
+    await expect(page.locator('.abh-remove-library')).toHaveText('Remove from Library');
     await page.getByRole('link', { name: 'View Library Entry' }).click();
     await expect(page).toHaveURL(/\/library\/entry\/\d+\/?$/);
     await expect(page.locator('#primary')).toContainText(title);
-    // The header's My library box owns that trip now, so the entry no longer
-    // repeats it as an in-page back link.
-    await expect(page.locator('.header-library-invite strong')).toHaveText('My library');
+    // The header's My Library icon (an aria-labelled link) owns that trip now,
+    // so the entry no longer repeats it as an in-page back link.
+    await expect(page.locator('.header-library-invite .header-library-invite-copy.is-icon')).toHaveAttribute('aria-label', 'My Library');
+    await expect(page.locator('.header-library-invite strong')).toHaveCount(0);
     await expect(page.locator('.library-back')).toHaveCount(0);
     await expect(page.locator('.movie-rating [role="img"]')).toHaveAttribute('aria-label', 'Not rated');
     await expect(page.locator('.movie-rating .abh-avg-stars-empty svg')).toHaveCount(5);
 
-    await page.getByRole('button', { name: 'Remove from Library' }).click();
+    await page.getByRole('button', { name: 'Remove Entry' }).click();
+    await expect(page.locator('#abh-remove-title')).toHaveText('Remove from Library?');
     await page.locator('#abh-remove-confirm .abh-confirm-ok').click();
     await expect(page).toHaveURL(/\/library\/?(\?|$)/);
     await expect(page.locator('.abh-library-grid')).toHaveCount(0);
@@ -227,7 +230,7 @@ test.describe('member', () => {
     await expect(owner.locator('.abh-profile-banner')).toContainText('This profile is private');
     await tap(owner.locator('label.abh-profile-public-label'));
     await owner.locator('textarea[name="abh_profile_bio"]').fill('Local member bio');
-    await tap(owner.getByRole('button', { name: 'Save profile' }));
+    await tap(owner.getByRole('button', { name: 'Save Profile' }));
     await expect(owner.locator('.abh-profile-saved')).toHaveText('Saved.');
     await expect(owner.locator('.abh-profile-bio')).toHaveText('Local member bio');
     await expect(owner.locator('.abh-profile-tile-title')).toContainText(title);
@@ -244,7 +247,7 @@ test.describe('member', () => {
 
     await owner.goto('/members/abhplay1/');
     await tap(owner.locator('label.abh-profile-public-label'));
-    await tap(owner.getByRole('button', { name: 'Save profile' }));
+    await tap(owner.getByRole('button', { name: 'Save Profile' }));
     await expect(owner.locator('.abh-profile-banner')).toContainText('This profile is private');
 
     const hidden = await other.goto('/members/abhplay1/');
@@ -328,12 +331,15 @@ test.describe('member', () => {
     await page.keyboard.press('Escape');
     await expect(modal).toBeHidden();
 
-    await page.getByRole('button', { name: 'Edit Watchlog' }).click();
+    await page.getByRole('button', { name: 'Edit Entry' }).click();
     await expect(modal).toBeVisible();
-    await expect(page.locator('#abh-journal-title')).toHaveText('Edit Watchlog');
+    // The modal heading is gone: the Save button names the action, so the
+    // form's data-context is what tells an edit apart from an add.
+    await expect(page.locator('#abh-journal-title')).toHaveCount(0);
+    await expect(modal.locator('form.abh-library-journal')).toHaveAttribute('data-context', 'edit');
     await expect(modal.locator('.abh-library-note-input').first()).toHaveValue(notes);
     await modal.locator('.abh-library-note-input').first().fill(edited);
-    const addViewing = modal.getByRole('button', { name: 'Add viewing' });
+    const addViewing = modal.getByRole('button', { name: 'Add Viewing' });
     await expect(addViewing).toBeEnabled();
     await addViewing.click();
     const second = modal.locator('.abh-library-viewing').nth(1);
@@ -372,7 +378,7 @@ test.describe('member', () => {
     await expect(modal).toBeVisible();
 
     const rows = modal.locator('.abh-library-note-row');
-    const addNote = modal.getByRole('button', { name: 'Add note' });
+    const addNote = modal.getByRole('button', { name: 'Add Note' });
     await expect(rows).toHaveCount(1);
     await expect(addNote).toBeEnabled();
     // The header is gone for good: the placeholder names the field, so a
@@ -470,7 +476,7 @@ test.describe('member', () => {
     // Playing swaps the button for a Hide control, so the video can collapse
     // back to the button it came from.
     await expect(embed.locator('.abh-note-embed-play')).toBeHidden();
-    const hide = embed.getByRole('button', { name: 'Hide video' });
+    const hide = embed.getByRole('button', { name: 'Hide Video' });
     await expect(hide).toBeVisible();
     await expect(embed.locator('.abh-note-embed-stage .abh-note-embed-close')).toHaveCount(0);
     await expect(embed.locator('.abh-note-embed-close')).toHaveCount(1);
@@ -479,7 +485,7 @@ test.describe('member', () => {
     await expect(embed.locator('.abh-note-embed-play')).toBeVisible();
 
     // Both rows round-trip back into the editor.
-    await page.getByRole('button', { name: 'Edit Watchlog' }).click();
+    await page.getByRole('button', { name: 'Edit Entry' }).click();
     await expect(modal).toBeVisible();
     await expect(rows).toHaveCount(2);
     await expect(rows.first().locator('.abh-library-note-input')).toHaveValue(first);
@@ -496,7 +502,7 @@ test.describe('member', () => {
     await expect(modal).toBeVisible();
     const rows = modal.locator('.abh-library-note-row');
     await rows.first().locator('.abh-library-note-input').fill(`First ${watch}`);
-    await modal.getByRole('button', { name: 'Add note' }).click();
+    await modal.getByRole('button', { name: 'Add Note' }).click();
     await rows.nth(1).locator('.abh-library-note-input').fill(`Second ${watch}`);
     await modal.locator('button[type="submit"]').click();
     await expect(page.getByRole('link', { name: 'View Library Entry' })).toBeVisible({ timeout: 15_000 });

@@ -25,6 +25,12 @@ function abh_render_header_library_invite() {
 	}
 	$abh_library = function_exists( 'abh_nav_library_url' ) ? abh_nav_library_url() : home_url( '/library/' );
 	$on_library  = function_exists( 'abh_library_pages' ) && is_page( abh_library_pages() );
+	// The library landing pages are the library itself, so the header icon that
+	// links back to them is redundant there and is dropped. Journal entry pages
+	// are children of the library, so they keep it as the way back.
+	$abh_hide_invite_copy = $on_library
+		&& is_user_logged_in()
+		&& ( ! function_exists( 'abh_library_is_entry' ) || ! abh_library_is_entry() );
 	if ( is_user_logged_in() ) {
 		$abh_invite_url   = $abh_library;
 		$abh_invite_title = 'My Library';
@@ -42,6 +48,7 @@ function abh_render_header_library_invite() {
 	<div class="header-library-invite-dock">
 		<div class="header-library-invite<?php echo is_user_logged_in() ? ' is-logged-in' : ''; ?>">
 			<button type="button" class="iot-menu-left-open" aria-label="Open menu"><span class="dashicons dashicons-menu"></span></button>
+			<?php if ( ! $abh_hide_invite_copy ) : ?>
 			<a class="header-library-invite-copy<?php echo is_user_logged_in() ? ' is-icon' : ''; ?><?php echo ( is_user_logged_in() && $on_library ) ? ' is-current' : ''; ?>" href="<?php echo esc_url( $abh_invite_url ); ?>"<?php echo is_user_logged_in() ? ' aria-label="' . esc_attr( $abh_invite_title ) . '" title="' . esc_attr( $abh_invite_title ) . '"' : ''; ?><?php echo ( is_user_logged_in() && $on_library ) ? ' aria-current="page"' : ''; ?>>
 				<?php if ( is_user_logged_in() && function_exists( 'abh_library_view_icon' ) ) : ?>
 				<?php echo abh_library_view_icon( 'library' ); ?>
@@ -52,6 +59,7 @@ function abh_render_header_library_invite() {
 				<?php endif; ?>
 				<?php endif; ?>
 			</a>
+			<?php endif; ?>
 			<?php if ( function_exists( 'abh_header_combo_search_markup' ) ) : ?>
 			<div class="header-library-invite-search">
 				<?php echo abh_header_combo_search_markup(); ?>
@@ -622,7 +630,9 @@ add_action(
 			array(
 				"url"   => is_user_logged_in() ? $library : wp_login_url( $library ),
 				"label" => "My Library",
-				"hide"  => true,
+				// My Library lives in the drawer, so the row is kept and pinned
+				// to the top rather than stripped.
+				"hide"  => false,
 			)
 		);
 		$signout = is_user_logged_in()

@@ -75,7 +75,7 @@ async function openJournal(page) {
   if (await add.count()) {
     await add.click();
   } else {
-    await page.getByRole('button', { name: 'Edit Watchlog' }).click();
+    await page.getByRole('button', { name: 'Edit Entry' }).click();
   }
   const modal = page.locator('#abh-library-journal-modal');
   await expect(modal).toBeVisible();
@@ -200,10 +200,10 @@ test.describe('library calendar', { tag: '@local' }, () => {
     const first = modal.locator('.abh-library-viewing').first();
     await setViewingParts(first, { year, month });
 
-    await modal.getByRole('button', { name: 'Add viewing' }).click();
+    await modal.getByRole('button', { name: 'Add Viewing' }).click();
     await setViewingParts(modal.locator('.abh-library-viewing').nth(1), { year });
 
-    await modal.getByRole('button', { name: 'Add viewing' }).click();
+    await modal.getByRole('button', { name: 'Add Viewing' }).click();
     const undated = modal.locator('.abh-library-viewing').nth(2);
     await setViewingParts(undated, {});
     await undated.locator('.abh-library-viewing-format-input').selectOption('Streaming');
@@ -212,11 +212,11 @@ test.describe('library calendar', { tag: '@local' }, () => {
     await expect(page.getByRole('link', { name: 'View Library Entry' })).toBeVisible();
 
     const cal = await openCalendar(page);
-    await expect(cal.locator('.abh-log-cal-bucket[data-kind="month"]')).toContainText('Sometime this month');
+    await expect(cal.locator('.abh-log-cal-bucket[data-kind="month"]')).toContainText('Sometime This Month');
     await expect(cal.locator('.abh-log-cal-bucket[data-kind="month"] .abh-log-cal-item')).toContainText(title);
     await expect(cal.locator('.abh-log-cal-bucket[data-kind="year"]')).toContainText(`Sometime in ${year}`);
     await expect(cal.locator('.abh-log-cal-bucket[data-kind="year"] .abh-log-cal-item')).toContainText(title);
-    await expect(cal.locator('.abh-log-cal-bucket[data-kind="undated"]')).toContainText('No watch date');
+    await expect(cal.locator('.abh-log-cal-bucket[data-kind="undated"]')).toContainText('No Watch Date');
     await expect(cal.locator('.abh-log-cal-bucket[data-kind="undated"] .abh-log-cal-item')).toContainText(title);
   });
 
@@ -285,5 +285,79 @@ test.describe('library calendar', { tag: '@local' }, () => {
     const byYear = `${pastYear}-${nowMonth.slice(5, 7)}`;
     await expect(cal).toHaveAttribute('data-month', byYear);
     await expect(cal.locator('.abh-log-cal-month')).toHaveText(monthName(byYear));
+  });
+
+  test('the year dropdown re-renders in place while the calendar script runs', async ({ page }) => {
+    await signIn(page, MEMBER);
+    const probe = await openCalendar(page);
+    const nowMonth = await probe.getAttribute('data-now');
+    const monthPart = nowMonth.slice(5, 7);
+    const thisYear = nowMonth.slice(0, 4);
+    const pastYear = String(parseInt(thisYear, 10) - 1);
+    const byYear = `${pastYear}-${monthPart}`;
+
+    // The dropdown lists only the years the member watched something in, so
+    // backdate one viewing before asking the script to switch years.
+    await openWriteup(page, 1);
+    const modal = await openJournal(page);
+    await checkWatched(modal);
+    await setViewingParts(modal.locator('.abh-library-viewing').first(), {
+      year: pastYear,
+      month: monthPart,
+      day: '12',
+      format: 'DVD',
+    });
+    await saveJournal(page, modal);
+
+    const cal = await openCalendar(page);
+    const yearSelect = cal.locator('#abh-log-cal-year');
+    await expect(yearSelect.locator(`option[value="${pastYear}"]`)).toHaveCount(1);
+
+    // Picking a year is handled by the script: the month changes there and
+    // then, so the reader never leaves the page.
+    await yearSelect.selectOption(pastYear);
+    await expect(cal).toHaveAttribute('data-month', byYear);
+    await expect(cal.locator('.abh-log-cal-month')).toHaveText(monthName(byYear));
+    await expect(page).toHaveURL(new RegExp(`month=${byYear}`));
+    expect(new URL(page.url()).searchParams.get('calyear')).toBe(null);
+
+    // And back without a reload, keeping the month the reader had in view.
+    await yearSelect.selectOption(thisYear);
+    await expect(cal).toHaveAttribute('data-month', nowMonth);
+    await expect(cal.locator('.abh-log-cal-month')).toHaveText(monthName(nowMonth));
+    expect(new URL(page.url()).searchParams.get('calyear')).toBe(null);
+  });
+
+  test('the year dropdown still navigates when the calendar script is not in play', async ({ page }) => {
+    await signIn(page, MEMBER);
+    const cal = await openCalendar(page);
+    const shownMonth = await cal.getAttribute('data-month');
+    const pastYear = String(parseInt(shownMonth.slice(0, 4), 10) - 1);
+    const byYear = `${pastYear}-${shownMonth.slice(5, 7)}`;
+
+    const form = page.locator('form.abh-log-cal-year-form');
+    const yearSelect = page.locator('#abh-log-cal-year');
+    await expect(form).toHaveAttribute('method', 'get');
+    await expect(form.locator('input[name="view"]')).toHaveValue('viewings');
+    await expect(form.locator('input[name="month"]')).toHaveValue(shownMonth);
+    await expect(yearSelect).toHaveAttribute('name', 'calyear');
+    expect(await yearSelect.evaluate((el) => el.form === el.closest('form'))).toBe(true);
+    // The Go button is noscript only: with the script running it must not exist.
+    await expect(form.locator('button[type="submit"]')).toHaveCount(0);
+
+    // A bare submit bypasses the script, exactly like a no-JS browser does.
+    await form.evaluate((el) => el.submit());
+    await expect.poll(() => new URL(page.url()).searchParams.get('month')).toBe(shownMonth);
+    await expect(page.locator('.abh-log-calendar')).toHaveAttribute('data-month', shownMonth);
+
+    // The submitted year is transient: the links this render builds must not
+    // carry it forward, or the reader could never leave that year again.
+    const todayHref = await page.locator('.abh-log-cal-today').getAttribute('href');
+    expect(new URL(todayHref).searchParams.has('calyear')).toBe(false);
+
+    // A posted year retargets the month the reader was looking at.
+    await page.goto(`/library/?view=viewings&sort=date-down&month=${shownMonth}&calyear=${pastYear}`);
+    await expect(page.locator('.abh-log-calendar')).toHaveAttribute('data-month', byYear);
+    await expect(page.locator('.abh-log-calendar .abh-log-cal-month')).toHaveText(monthName(byYear));
   });
 });

@@ -1,4 +1,5 @@
 const { test, expect } = require('@playwright/test');
+const { mobileNav } = require('./support/nav');
 
 function headerSearch(page) {
   return page.locator('form.abh-movie-search').first();
@@ -12,11 +13,13 @@ async function typeQuery(form, query) {
 }
 
 test.describe('movie search', { tag: '@anonymous' }, () => {
-  test('the header search invites almost any movie', async ({ page }) => {
+  test('the header search invites a movie query', async ({ page }) => {
     await page.goto('/');
     const input = headerSearch(page).locator('input[type="search"]');
     await expect(input).toBeVisible();
-    await expect(input).toHaveAttribute('placeholder', 'Search (almost) any movie...');
+    // Compact layouts get the short copy, desktop the long one.
+    const placeholder = mobileNav(page) ? 'Search...' : 'Search (almost) any movie...';
+    await expect(input).toHaveAttribute('placeholder', placeholder);
     await expect(headerSearch(page).locator('.abh-search-mode')).toHaveCount(0);
   });
 
