@@ -46,14 +46,18 @@ if ( ! function_exists( 'abh_library_note_row_markup' ) ) {
  *
  * Rows are indexed only by position, so no per-row id: the client renumbers
  * nothing, which keeps added and removed rows indistinguishable to the server.
+ * The grip reorders rows in the DOM, and notes[] is read in DOM order, so a
+ * drag is all the sorting that has to be persisted.
  *
  * @param string $value Row text.
  * @return string
  */
 function abh_library_note_row_markup( $value = '' ) {
 	$value = (string) $value;
+	$grip  = '<svg viewBox="0 0 12 20" aria-hidden="true" focusable="false"><circle cx="3" cy="4" r="1.5"/><circle cx="9" cy="4" r="1.5"/><circle cx="3" cy="10" r="1.5"/><circle cx="9" cy="10" r="1.5"/><circle cx="3" cy="16" r="1.5"/><circle cx="9" cy="16" r="1.5"/></svg>';
 	$html  = '<div class="abh-library-note-row">';
-	$html .= '<textarea class="abh-library-note-input" name="notes[]" rows="2" maxlength="1000" aria-label="Note" placeholder="Notes, links, or a YouTube/Vimeo link">' . esc_textarea( $value ) . '</textarea>';
+	$html .= '<button type="button" class="abh-library-note-handle" aria-label="Reorder note">' . $grip . '</button>';
+	$html .= '<textarea class="abh-library-note-input" name="notes[]" rows="2" maxlength="1000" aria-label="Note" placeholder="Note, Link, or YouTube/Vimeo URL">' . esc_textarea( $value ) . '</textarea>';
 	$html .= '<button type="button" class="abh-library-note-remove" aria-label="Remove note">&times;</button>';
 	$html .= '</div>';
 	return $html;
@@ -128,13 +132,13 @@ function abh_library_journal_form_markup( $row = null, $context = 'add' ) {
 	$html .= '<button type="button" class="abh-library-rating-clear"' . ( $rating < 1 ? ' hidden' : '' ) . '>Clear</button>';
 	$html .= '</fieldset>';
 	$html .= '</div>';
-	$html .= '<div class="abh-library-notes"><span class="abh-library-notes-title">Notes</span>';
+	$html .= '<div class="abh-library-notes"><span class="abh-library-notes-title">Notes, Links, or Videos</span>';
 	$html .= '<div class="abh-library-notes-list">';
 	foreach ( abh_library_note_rows_from_text( $notes ) as $note_row ) {
 		$html .= abh_library_note_row_markup( $note_row );
 	}
 	$html .= '</div>';
-	$html .= '<button type="button" class="abh-library-note-add" disabled aria-disabled="true">Add note</button>';
+	$html .= '<button type="button" class="abh-library-note-add" disabled aria-disabled="true">Add Note, Link, or Video</button>';
 	$html .= '</div>';
 	$html .= '<p class="abh-journal-error" hidden role="alert"></p>';
 	$html .= '</div>';
@@ -204,7 +208,7 @@ function abh_library_viewing_row_markup( $index, $viewing = array(), $choices = 
 	$html .= '</select>';
 	$html .= '<button type="button" class="abh-library-viewing-remove" aria-label="Remove viewing">&times;</button>';
 	$html .= '<label class="abh-library-viewing-note-label" for="abh-viewing-note-' . $index . '">Note</label>';
-	$html .= '<input id="abh-viewing-note-' . $index . '" class="abh-library-viewing-note-input" type="text" name="viewings[' . $index . '][note]" value="' . esc_attr( $note ) . '" maxlength="140" placeholder="One-line note (optional)" />';
+	$html .= '<input id="abh-viewing-note-' . $index . '" class="abh-library-viewing-note-input" type="text" name="viewings[' . $index . '][note]" value="' . esc_attr( $note ) . '" maxlength="140" placeholder="Viewing Note (optional)" />';
 	$html .= '</div>';
 	return $html;
 }
@@ -493,9 +497,15 @@ html[data-abh-theme="dark"] #abh-library-journal-modal .abh-library-journal > bu
 .abh-library-viewing-add::before{content:"+";margin-right:6px;}
 .abh-library-notes-title{display:block;width:100%;margin:0 0 6px;font-size:.82rem;font-weight:700;letter-spacing:.02em;text-transform:uppercase;color:#6b7c86;}
 .abh-library-notes-list{display:flex;flex-direction:column;gap:8px;}
-.abh-library-note-row{display:grid!important;grid-template-columns:minmax(0,1fr) 28px;gap:6px;align-items:start;}
+.abh-library-note-row{display:grid!important;grid-template-columns:22px minmax(0,1fr) 28px;gap:6px;align-items:start;}
 .abh-library-notes textarea{min-height:64px;margin-top:0;text-transform:none;}
-.abh-library-note-remove{grid-column:2;align-self:center;justify-self:end;width:28px;height:28px;margin:0;padding:0;border:0;border-radius:999px;background:transparent;color:#8a9aa4;font-size:1.35rem;line-height:1;cursor:pointer;text-decoration:none;}
+.abh-library-note-handle{grid-column:1;align-self:stretch;display:flex;align-items:flex-start;justify-content:center;width:22px;margin:9px 0 0;padding:0;border:0;background:transparent;color:#8a9aa4;cursor:grab;-webkit-tap-highlight-color:transparent;touch-action:none;}
+.abh-library-note-handle svg{display:block;width:12px;height:20px;fill:currentColor;}
+.abh-library-note-handle:hover,.abh-library-note-handle:focus,.abh-library-note-handle:focus-visible{color:#B67818;outline:none;}
+.abh-library-note-row.is-dragging{position:relative;z-index:3;}
+.abh-library-note-row.is-dragging .abh-library-note-handle{cursor:grabbing;color:#B67818;}
+.abh-library-note-row.is-dragging .abh-library-note-input{border-color:#C98C28;box-shadow:0 10px 22px rgba(20,34,44,.22);}
+.abh-library-note-remove{grid-column:3;align-self:center;justify-self:end;width:28px;height:28px;margin:0;padding:0;border:0;border-radius:999px;background:transparent;color:#8a9aa4;font-size:1.35rem;line-height:1;cursor:pointer;text-decoration:none;}
 .abh-library-note-add{align-self:flex-start;margin:8px 0 0;padding:7px 0;border:0;background:transparent;color:#2A4657;font-size:.88rem;font-weight:700;text-transform:none;cursor:pointer;}
 .abh-library-note-add:disabled,.abh-library-note-add[aria-disabled="true"]{opacity:.4;cursor:not-allowed;}
 .abh-library-note-add::before{content:"+";margin-right:6px;}
@@ -636,6 +646,7 @@ document.addEventListener("DOMContentLoaded", function () {
       ".abh-library-viewing-note-input",
       ".abh-library-viewing-remove",
       ".abh-library-viewing-add",
+      ".abh-library-note-handle",
       ".abh-library-note-input",
       ".abh-library-note-remove",
       ".abh-library-note-add",
@@ -960,6 +971,72 @@ document.addEventListener("DOMContentLoaded", function () {
     return out.join("\n\n");
   }
 
+  var noteDrag = null;
+
+  function noteRows(list) {
+    return Array.prototype.slice.call(list.querySelectorAll(".abh-library-note-row"));
+  }
+
+  function moveNoteRow(row, up) {
+    if (!row || !row.parentNode) return;
+    var sibling = up ? row.previousElementSibling : row.nextElementSibling;
+    if (!sibling || !sibling.classList.contains("abh-library-note-row")) return;
+    if (up) row.parentNode.insertBefore(row, sibling);
+    else row.parentNode.insertBefore(sibling, row);
+  }
+
+  function noteHandleKeydown(e) {
+    var handle = e.target && e.target.closest ? e.target.closest(".abh-library-note-handle") : null;
+    if (!handle) return;
+    if (e.key !== "ArrowUp" && e.key !== "ArrowDown") return;
+    e.preventDefault();
+    // The journal modal turns the arrow keys into focus moves; reordering wins.
+    e.stopPropagation();
+    moveNoteRow(handle.closest(".abh-library-note-row"), e.key === "ArrowUp");
+    handle.focus();
+  }
+
+  function beginNoteDrag(e) {
+    if (e.pointerType === "mouse" && e.button !== 0) return;
+    var handle = e.target && e.target.closest ? e.target.closest(".abh-library-note-handle") : null;
+    if (!handle) return;
+    var row = handle.closest(".abh-library-note-row");
+    if (!row || !row.parentNode) return;
+    e.preventDefault();
+    try { handle.focus({ preventScroll: true }); } catch (err) { handle.focus(); }
+    noteDrag = { row: row, list: row.parentNode, handle: handle, id: e.pointerId };
+    row.classList.add("is-dragging");
+    if (typeof handle.setPointerCapture === "function") {
+      try { handle.setPointerCapture(e.pointerId); } catch (err) {}
+    }
+  }
+
+  function moveNoteDrag(e) {
+    if (!noteDrag || e.pointerId !== noteDrag.id) return;
+    e.preventDefault();
+    var rows = noteRows(noteDrag.list).filter(function (row) {
+      return row !== noteDrag.row;
+    });
+    var before = null;
+    for (var i = 0; i < rows.length; i++) {
+      var box = rows[i].getBoundingClientRect();
+      if (e.clientY < box.top + box.height / 2) { before = rows[i]; break; }
+    }
+    if (before) noteDrag.list.insertBefore(noteDrag.row, before);
+    else noteDrag.list.appendChild(noteDrag.row);
+  }
+
+  function endNoteDrag(e) {
+    if (!noteDrag) return;
+    if (e && e.pointerId !== undefined && e.pointerId !== noteDrag.id) return;
+    var drag = noteDrag;
+    noteDrag = null;
+    if (drag.row) drag.row.classList.remove("is-dragging");
+    if (drag.handle && typeof drag.handle.releasePointerCapture === "function") {
+      try { drag.handle.releasePointerCapture(drag.id); } catch (err) {}
+    }
+  }
+
   function journalWatchedBox(form) {
     return form ? form.querySelector('input[name="watched"][value="1"]') : null;
   }
@@ -1089,6 +1166,11 @@ document.addEventListener("DOMContentLoaded", function () {
           syncAddNoteButton(journalForm);
         }
       });
+      journalForm.addEventListener("keydown", noteHandleKeydown);
+      journalForm.addEventListener("pointerdown", beginNoteDrag);
+      journalForm.addEventListener("pointermove", moveNoteDrag);
+      journalForm.addEventListener("pointerup", endNoteDrag);
+      journalForm.addEventListener("pointercancel", endNoteDrag);
       journalForm.addEventListener("click", function (e) {
         var todayBtn = e.target.closest(".abh-library-viewing-today");
         if (todayBtn) {

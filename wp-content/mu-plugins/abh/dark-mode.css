@@ -972,6 +972,19 @@ html[data-abh-theme="dark"] .abh-library-note-remove:focus {
   color: #e6b95f !important;
 }
 
+html[data-abh-theme="dark"] .abh-library-note-handle {
+  color: var(--abh-muted) !important;
+}
+
+html[data-abh-theme="dark"] .abh-library-note-handle:hover,
+html[data-abh-theme="dark"] .abh-library-note-handle:focus {
+  color: #e6b95f !important;
+}
+
+html[data-abh-theme="dark"] .abh-library-note-row.is-dragging .abh-library-note-input {
+  border-color: rgba(244, 193, 90, 0.4) !important;
+}
+
 html[data-abh-theme="dark"] .journal-format-chip,
 html[data-abh-theme="dark"] .journal-status:not(.journal-status-watched),
 html[data-abh-theme="dark"] .journal-viewings-list li,

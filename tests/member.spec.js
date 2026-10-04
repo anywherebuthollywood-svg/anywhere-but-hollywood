@@ -363,15 +363,61 @@ test.describe('member', () => {
     await expect(modal).toBeVisible();
 
     const rows = modal.locator('.abh-library-note-row');
-    const addNote = modal.getByRole('button', { name: 'Add note' });
+    const addNote = modal.getByRole('button', { name: 'Add Note, Link, or Video' });
     await expect(rows).toHaveCount(1);
     await expect(addNote).toBeDisabled();
+    await expect(rows.first().locator('.abh-library-note-input')).toHaveAttribute(
+      'placeholder',
+      'Note, Link, or YouTube/Vimeo URL'
+    );
 
     await rows.first().locator('.abh-library-note-input').fill(first);
     await expect(addNote).toBeEnabled();
     await addNote.click();
     await expect(rows).toHaveCount(2);
+    // Rows added by the button are cloned from the same template, so the copy matches.
+    await expect(rows.nth(1).locator('.abh-library-note-input')).toHaveAttribute(
+      'placeholder',
+      'Note, Link, or YouTube/Vimeo URL'
+    );
     await rows.nth(1).locator('.abh-library-note-input').fill(second);
+
+    // The grip sorts rows. notes[] is submitted in DOM order, so moving a row is
+    // the whole feature: no separate order field to save or keep in sync.
+    const handles = modal.locator('.abh-library-note-handle');
+    await expect(handles).toHaveCount(2);
+    async function dragRow(from, to) {
+      const grip = rows.nth(from).locator('.abh-library-note-handle');
+      await grip.scrollIntoViewIfNeeded();
+      const gripBox = await grip.boundingBox();
+      const targetBox = await rows.nth(to).locator('.abh-library-note-input').boundingBox();
+      const above = to < from;
+      await page.mouse.move(gripBox.x + gripBox.width / 2, gripBox.y + gripBox.height / 2);
+      await page.mouse.down();
+      await page.mouse.move(
+        targetBox.x + targetBox.width / 2,
+        above ? targetBox.y + 2 : targetBox.y + targetBox.height - 2,
+        { steps: 8 }
+      );
+      await page.mouse.up();
+    }
+
+    // Keyboard: the focused grip moves its row with the arrow keys.
+    await handles.nth(1).focus();
+    await page.keyboard.press('ArrowUp');
+    await expect(rows.first().locator('.abh-library-note-input')).toHaveValue(second);
+    await expect(rows.nth(1).locator('.abh-library-note-input')).toHaveValue(first);
+    await page.keyboard.press('ArrowDown');
+    await expect(rows.first().locator('.abh-library-note-input')).toHaveValue(first);
+    await expect(rows.nth(1).locator('.abh-library-note-input')).toHaveValue(second);
+
+    // Pointer drag (mouse or touch) moves a row the same way.
+    await dragRow(1, 0);
+    await expect(rows.first().locator('.abh-library-note-input')).toHaveValue(second);
+    await expect(rows.nth(1).locator('.abh-library-note-input')).toHaveValue(first);
+    await dragRow(0, 1);
+    await expect(rows.first().locator('.abh-library-note-input')).toHaveValue(first);
+    await expect(rows.nth(1).locator('.abh-library-note-input')).toHaveValue(second);
 
     await modal.locator('button[type="submit"]').click();
     await expect(page.getByRole('link', { name: 'View Library Entry' })).toBeVisible({ timeout: 15_000 });
