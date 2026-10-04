@@ -514,28 +514,6 @@ html[data-abh-theme="dark"] .abh-log-cal-item:focus {
   color: var(--abh-gold);
 }
 
-html[data-abh-theme="dark"] .abh-log-cal-hits {
-  background: var(--abh-card-2);
-  border-color: var(--abh-border);
-}
-
-html[data-abh-theme="dark"] .abh-log-cal-hits h3,
-html[data-abh-theme="dark"] .abh-log-cal-hit-format {
-  color: var(--abh-muted);
-}
-
-html[data-abh-theme="dark"] .abh-log-cal-hit-title,
-html[data-abh-theme="dark"] .abh-log-cal-hit-date {
-  color: var(--abh-text);
-}
-
-html[data-abh-theme="dark"] .abh-log-cal-hit-title:hover,
-html[data-abh-theme="dark"] .abh-log-cal-hit-title:focus,
-html[data-abh-theme="dark"] a.abh-log-cal-hit-date:hover,
-html[data-abh-theme="dark"] a.abh-log-cal-hit-date:focus {
-  color: var(--abh-gold);
-}
-
 html[data-abh-theme="dark"] #abh-log-cal-year,
 html[data-abh-theme="dark"] .abh-log-cal-year-go,
 html[data-abh-theme="dark"] .abh-log-cal-today {
@@ -867,11 +845,37 @@ html[data-abh-theme="dark"] .abh-movie-search input[type="search"] {
   appearance: none;
 }
 
-html[data-abh-theme="dark"] .header-library-invite .abh-movie-search-field {
+html[data-abh-theme="dark"] .abh-movie-search.is-header.is-sheet-open {
+  background: #10181f !important;
+}
+html[data-abh-theme="dark"] .abh-movie-search.is-header.is-sheet-open .abh-movie-search-field {
+  background: transparent !important;
+  border: 0 !important;
+  box-shadow: none !important;
+  overflow: visible !important;
+}
+html[data-abh-theme="dark"] .abh-movie-search.is-header.is-sheet-open .abh-movie-search-query {
+  background: #162129 !important;
+  border-color: #C98C28 !important;
+}
+html[data-abh-theme="dark"] .abh-movie-search.is-header.is-sheet-open .abh-search-mode {
   background: #162129 !important;
   border-color: #3d5563 !important;
+}
+html[data-abh-theme="dark"] .abh-movie-search.is-header.is-sheet-open .abh-movie-search-results {
+  background: transparent !important;
+  border: 0 !important;
+  box-shadow: none !important;
+}
+html[data-abh-theme="dark"] .abh-movie-search-close {
+  color: #F4C15A !important;
+}
+html[data-abh-theme="dark"] .header-library-invite .abh-movie-search-field {
   border-radius: 999px !important;
   overflow: hidden;
+}
+html[data-abh-theme="dark"] .header-library-invite .abh-movie-search.is-sheet-open .abh-movie-search-field {
+  overflow: visible !important;
 }
 html[data-abh-theme="dark"] .header-library-invite .abh-movie-search input[type="search"] {
   color: #eef4f8 !important;

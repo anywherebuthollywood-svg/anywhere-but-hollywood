@@ -1,4 +1,5 @@
 const { test, expect } = require('@playwright/test');
+const { mobileNav } = require('./support/nav');
 
 function headerSearch(page) {
   return page.locator('form.abh-movie-search').first();
@@ -20,6 +21,18 @@ test.describe('movie search', { tag: '@anonymous' }, () => {
     // it searches on both the compact and the desktop layout.
     await expect(input).toHaveAttribute('placeholder', 'Search (almost) any movie...');
     await expect(headerSearch(page).locator('.abh-search-mode')).toHaveCount(0);
+  });
+
+  test('compact search opens a sheet instead of crowding the header', async ({ page }) => {
+    test.skip(!mobileNav(page), 'sheet is the compact header search');
+    await page.goto('/');
+    const form = headerSearch(page);
+    await expect(form.locator('.abh-movie-search-close')).toBeHidden();
+    await form.locator('input[type="search"]').click();
+    await expect(form).toHaveClass(/is-sheet-open/);
+    await expect(form.locator('.abh-movie-search-close')).toBeVisible();
+    await form.locator('.abh-movie-search-close').click();
+    await expect(form).not.toHaveClass(/is-sheet-open/);
   });
 
   test('the search endpoint returns TMDB matches', async ({ request }) => {

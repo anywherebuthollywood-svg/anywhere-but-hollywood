@@ -264,41 +264,6 @@ test.describe('library calendar', { tag: '@local' }, () => {
     expect(Math.abs(field.x + field.width / 2 - (stars.x + stars.width / 2))).toBeLessThan(8);
   });
 
-  test('search hits jump the calendar to that viewing month', async ({ page }) => {
-    await signIn(page, MEMBER);
-    const probe = await openCalendar(page);
-    const nowMonth = await probe.getAttribute('data-now');
-    const pastYear = String(parseInt(nowMonth.slice(0, 4), 10) - 1);
-    const past = `${pastYear}-06`;
-    const title = await openWriteup(page, 1);
-    const modal = await openJournal(page);
-    await checkWatched(modal);
-    await setViewingParts(modal.locator('.abh-library-viewing').first(), {
-      year: pastYear,
-      month: '06',
-      day: '12',
-      format: 'DVD',
-    });
-    await saveJournal(page, modal);
-
-    const cal = await openCalendar(page);
-    const librarySearch = page.locator('.header-library-invite form.abh-movie-search');
-    await expect(librarySearch.getByRole('button', { name: 'Library' })).toHaveAttribute('aria-pressed', 'true');
-    await librarySearch.locator('input[type="search"]').fill(title);
-    await librarySearch.getByRole('button', { name: 'Search', exact: true }).click();
-    await expect(page.locator('.abh-log-cal-hits')).toContainText(title);
-    await page.locator('a.abh-log-cal-hit-date').click();
-    await expect(cal).toHaveAttribute('data-month', past);
-    await expect(cal.locator('.abh-log-cal-day[data-date="' + past + '-12"] .abh-log-cal-item')).toContainText(title);
-    const nav = calNav(page);
-    await nav.locator('.abh-log-cal-today').click();
-    await expect(cal).toHaveAttribute('data-month', nowMonth);
-    await nav.locator('#abh-log-cal-year').selectOption(pastYear);
-    const byYear = `${pastYear}-${nowMonth.slice(5, 7)}`;
-    await expect(cal).toHaveAttribute('data-month', byYear);
-    await expect(nav.locator('.abh-log-cal-month')).toHaveText(monthName(byYear));
-  });
-
   test('the year dropdown re-renders in place while the calendar script runs', async ({ page }) => {
     await signIn(page, MEMBER);
     const probe = await openCalendar(page);

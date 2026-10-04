@@ -2991,6 +2991,7 @@ a.abh-header-shots:focus,
 		order: 1;
 		width: auto;
 		min-width: 0;
+		min-height: 40px;
 	}
 	.header-library-invite-actions {
 		order: 2;

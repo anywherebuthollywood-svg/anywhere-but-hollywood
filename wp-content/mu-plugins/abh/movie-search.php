@@ -11,21 +11,20 @@ if ( ! defined( 'ABSPATH' ) ) {
 function abh_header_combo_search_markup() {
 	$logged     = is_user_logged_in();
 	$on_library = function_exists( 'abh_library_pages' ) && is_page( abh_library_pages() );
-	$home = function_exists( 'abh_nav_library_url' ) ? abh_nav_library_url() : home_url( '/library/' );
+	$home       = function_exists( 'abh_nav_library_url' ) ? abh_nav_library_url() : home_url( '/library/' );
 	$library    = $home;
 	if ( $on_library && function_exists( 'abh_library_listing_url' ) ) {
-		$library = abh_library_listing_url();
+		// Library search always targets the shelf, never the calendar.
+		$library = abh_library_listing_url( '' );
 	}
-	$viewings = $on_library && function_exists( 'abh_library_is_viewings_view' ) && abh_library_is_viewings_view();
 	return abh_movie_search_markup(
 		array(
-			'id'                  => 'abh-header-search',
-			'combo'               => $logged,
+			'id'          => 'abh-header-search',
+			'combo'       => $logged,
 			// On the library the member's own rows are the useful dataset, so the
 			// box opens there instead of making them switch first.
-			'mode'                => $on_library ? 'library' : 'catalog',
-			'library_url'         => $library,
-			'library_placeholder' => $viewings ? 'Search viewings' : 'Search personal library…',
+			'mode'        => $on_library ? 'library' : 'catalog',
+			'library_url' => $library,
 		)
 	);
 }
@@ -57,27 +56,42 @@ function abh_movie_search_markup( $args = array() ) {
 	// The combo box is a search affordance, not a surface that shows TMDB data,
 	// so its dropdown carries neither the notice nor its template.
 	$credit      = $combo ? '' : ( function_exists( 'abh_tmdb_attribution_markup' ) ? abh_tmdb_attribution_markup( 'compact' ) : '' );
+	$header      = ! empty( $args['header'] ) || $id === 'abh-header-search';
+	$form_class  = 'abh-movie-search';
+	if ( $combo ) {
+		$form_class .= ' is-combo';
+	}
+	if ( $header ) {
+		$form_class .= ' is-header';
+	}
 	ob_start();
 	?>
-<form class="abh-movie-search<?php echo $combo ? ' is-combo' : ''; ?>" id="<?php echo esc_attr( $id ); ?>" role="search" data-ajax="<?php echo esc_url( $ajax ); ?>" data-nonce="<?php echo esc_attr( $nonce ); ?>" data-rest="<?php echo esc_url( $rest ); ?>" data-mode="<?php echo esc_attr( $mode ); ?>" data-library-url="<?php echo esc_url( $library_url ); ?>" data-library-rest="<?php echo esc_url( $lib_rest ); ?>" data-rest-nonce="<?php echo esc_attr( $rest_nonce ); ?>" data-catalog-placeholder="<?php echo esc_attr( $placeholder ); ?>" data-library-placeholder="<?php echo esc_attr( $lib_ph ); ?>" data-catalog-placeholder-mobile="<?php echo esc_attr( $mobile_ph ); ?>" data-library-placeholder-mobile="Search...">
-	<div class="abh-movie-search-box<?php echo $combo ? ' has-modes' : ''; ?>">
-		<div class="abh-movie-search-field">
-		<?php if ( $combo ) : ?>
-		<div class="abh-search-mode" role="radiogroup" aria-label="Search in">
-			<button type="button" class="abh-search-mode-opt" data-mode="catalog" aria-pressed="<?php echo $mode === 'catalog' ? 'true' : 'false'; ?>">Catalog</button>
-			<button type="button" class="abh-search-mode-opt" data-mode="library" aria-pressed="<?php echo $mode === 'library' ? 'true' : 'false'; ?>">Library</button>
+<form class="<?php echo esc_attr( $form_class ); ?>" id="<?php echo esc_attr( $id ); ?>" role="search" data-ajax="<?php echo esc_url( $ajax ); ?>" data-nonce="<?php echo esc_attr( $nonce ); ?>" data-rest="<?php echo esc_url( $rest ); ?>" data-mode="<?php echo esc_attr( $mode ); ?>" data-library-url="<?php echo esc_url( $library_url ); ?>" data-library-rest="<?php echo esc_url( $lib_rest ); ?>" data-rest-nonce="<?php echo esc_attr( $rest_nonce ); ?>" data-catalog-placeholder="<?php echo esc_attr( $placeholder ); ?>" data-library-placeholder="<?php echo esc_attr( $lib_ph ); ?>" data-catalog-placeholder-mobile="<?php echo esc_attr( $mobile_ph ); ?>" data-library-placeholder-mobile="Search...">
+	<div class="abh-movie-search-sheet">
+		<div class="abh-movie-search-sheet-head">
+			<button type="button" class="abh-movie-search-close">Cancel</button>
 		</div>
+		<div class="abh-movie-search-box<?php echo $combo ? ' has-modes' : ''; ?>">
+			<div class="abh-movie-search-field">
+			<?php if ( $combo ) : ?>
+			<div class="abh-search-mode" role="radiogroup" aria-label="Search in">
+				<button type="button" class="abh-search-mode-opt" data-mode="catalog" aria-pressed="<?php echo $mode === 'catalog' ? 'true' : 'false'; ?>" aria-label="Search Catalog"><span class="abh-search-mode-short">Catalog</span><span class="abh-search-mode-long">Search Catalog</span></button>
+				<button type="button" class="abh-search-mode-opt" data-mode="library" aria-pressed="<?php echo $mode === 'library' ? 'true' : 'false'; ?>" aria-label="Search Library"><span class="abh-search-mode-short">Library</span><span class="abh-search-mode-long">Search Library</span></button>
+			</div>
+			<?php endif; ?>
+			<div class="abh-movie-search-query">
+			<label class="screen-reader-text" for="<?php echo esc_attr( $id ); ?>-q"><?php echo $mode === 'library' ? 'Search library' : 'Search movies'; ?></label>
+			<input type="search" id="<?php echo esc_attr( $id ); ?>-q" name="q" placeholder="<?php echo esc_attr( $shown_ph ); ?>" value="<?php echo esc_attr( $value ); ?>" autocomplete="off" />
+			<input type="hidden" name="tmdb_id" value="" />
+			<button type="submit" class="abh-movie-search-submit" aria-label="Search">Search</button>
+			</div>
+			</div>
+		</div>
+		<ul class="abh-movie-search-results" hidden></ul>
+		<?php if ( $credit !== '' ) : ?>
+		<template class="abh-movie-search-credit-tpl"><?php echo $credit; ?></template>
 		<?php endif; ?>
-		<label class="screen-reader-text" for="<?php echo esc_attr( $id ); ?>-q"><?php echo $mode === 'library' ? 'Search library' : 'Search movies'; ?></label>
-		<input type="search" id="<?php echo esc_attr( $id ); ?>-q" name="q" placeholder="<?php echo esc_attr( $shown_ph ); ?>" value="<?php echo esc_attr( $value ); ?>" autocomplete="off" />
-		<input type="hidden" name="tmdb_id" value="" />
-		<button type="submit" class="abh-movie-search-submit" aria-label="Search">Search</button>
-		</div>
 	</div>
-	<ul class="abh-movie-search-results" hidden></ul>
-	<?php if ( $credit !== '' ) : ?>
-	<template class="abh-movie-search-credit-tpl"><?php echo $credit; ?></template>
-	<?php endif; ?>
 </form>
 	<?php
 	return trim( ob_get_clean() );
@@ -135,13 +149,19 @@ add_action(
 	function () {
 		$css = '
 .abh-movie-search{position:relative;margin:0;padding:0;width:100%;}
+.abh-movie-search-sheet{position:relative;width:100%;}
+.abh-movie-search-sheet-head{display:none;align-items:center;justify-content:flex-start;margin:0 0 10px;}
+.abh-movie-search-close{-webkit-appearance:none;appearance:none;margin:0;padding:8px 4px;border:0;background:transparent;color:#F4C15A;font:inherit;font-size:16px;font-weight:700;line-height:1;cursor:pointer;}
+.abh-movie-search-close:hover,.abh-movie-search-close:focus{color:#fff;outline:none;}
 .abh-movie-search-box{position:relative;display:flex;align-items:center;gap:0;overflow:visible;background:transparent;border:0;box-shadow:none;min-height:40px;height:40px;box-sizing:border-box;}
 .abh-search-mode{display:flex;flex:0 0 auto;align-items:center;gap:2px;margin:0;padding:3px;height:32px;box-sizing:border-box;overflow:visible;background:transparent;border-radius:999px;}
 .abh-movie-search-box.has-modes .abh-search-mode::after{content:"";flex:0 0 1px;width:1px;height:18px;margin:0 6px 0 4px;background:#3d5563;border-radius:1px;}
 .abh-search-mode-opt{-webkit-appearance:none!important;appearance:none!important;display:inline-flex!important;align-items:center;justify-content:center;box-sizing:border-box;height:26px;margin:0!important;border:0!important;border-radius:999px!important;background:transparent!important;padding:0 12px!important;font-size:11px!important;font-weight:700!important;letter-spacing:.02em;line-height:1!important;color:#c5d0d6!important;cursor:pointer;font-family:inherit;box-shadow:none!important;outline:none;}
 .abh-search-mode-opt:hover,.abh-search-mode-opt:focus{color:#fff!important;background:transparent!important;}
 .abh-search-mode-opt[aria-pressed="true"],.abh-search-mode-opt[aria-pressed="true"]:hover,.abh-search-mode-opt[aria-pressed="true"]:focus{background:#C98C28!important;color:#1f3442!important;border-radius:999px!important;}
+.abh-search-mode-long{display:none;}
 .abh-movie-search-field{position:relative;flex:1 1 auto;min-width:0;display:flex;align-items:center;overflow:hidden;background:#162129;border:1px solid #3d5563;border-radius:999px!important;min-height:40px;height:40px;box-sizing:border-box;outline:none;}
+.abh-movie-search-query{position:relative;flex:1 1 auto;min-width:0;display:flex;align-items:center;height:100%;}
 .abh-movie-search-box.has-modes .abh-movie-search-field{padding-left:4px;}
 .abh-movie-search-box:focus-within .abh-movie-search-field{border-color:#C98C28;box-shadow:0 0 0 2px rgba(201,140,40,.22);outline:none;}
 .abh-movie-search input[type="search"]{flex:1 1 auto;min-width:0;background:transparent!important;border:0!important;border-radius:999px!important;padding:0 88px 0 14px;font-size:14px;line-height:38px;height:38px;width:100%;color:#eef4f8;font-weight:500;box-shadow:none!important;outline:none!important;margin:0;box-sizing:border-box;-webkit-appearance:none;appearance:none;}
@@ -163,8 +183,12 @@ add_action(
 .abh-movie-search-results .abh-tmdb-credit{border-top:1px solid rgba(244,193,90,.28);padding-top:.5rem;}
 .abh-search-try-catalog{border:0;background:none;padding:0;color:#C98C28;font:inherit;font-weight:700;text-decoration:underline;cursor:pointer;}
 .abh-search-try-catalog:hover,.abh-search-try-catalog:focus{color:#a5874c;}
+body.abh-search-sheet-open{overflow:hidden;}
 @media screen and (max-width: 63.9375em){
 .abh-movie-search-box,.abh-movie-search-box.has-modes{height:40px;min-height:40px;flex-wrap:nowrap;}
+.abh-movie-search.is-header .abh-movie-search-box.has-modes .abh-search-mode{display:none;}
+.abh-movie-search.is-header .abh-movie-search-box.has-modes .abh-movie-search-field{padding-left:0;}
+.abh-movie-search.is-header .abh-movie-search-box.has-modes input[type="search"]{padding-left:14px;}
 .abh-search-mode{flex:0 0 auto;width:auto;}
 .abh-search-mode-opt{padding:0 8px!important;}
 .abh-movie-search-box.has-modes .abh-search-mode::after{margin:0 4px 0 2px;}
@@ -172,9 +196,26 @@ add_action(
 .abh-movie-search input[type="search"]{padding-right:40px;}
 .abh-movie-search-submit{width:28px!important;min-width:28px;height:28px!important;padding:0!important;font-size:0!important;line-height:0!important;color:transparent!important;overflow:hidden;}
 .abh-movie-search-submit::before{content:"\\f002";font-family:FontAwesome;font-size:13px;line-height:28px;color:#fff;display:block;text-align:center;}
+.abh-movie-search.is-header.is-sheet-open{position:fixed;inset:0;z-index:100000;width:auto;height:auto;margin:0;padding:max(10px,env(safe-area-inset-top,0px)) 14px calc(12px + env(safe-area-inset-bottom,0px));background:#10181f;box-sizing:border-box;display:flex;flex-direction:column;}
+.abh-movie-search.is-header.is-sheet-open .abh-movie-search-sheet{flex:1 1 auto;min-height:0;display:flex;flex-direction:column;}
+.abh-movie-search.is-header.is-sheet-open .abh-movie-search-sheet-head{display:flex;}
+.abh-movie-search.is-header.is-sheet-open .abh-movie-search-box,.abh-movie-search.is-header.is-sheet-open .abh-movie-search-box.has-modes{height:auto;min-height:0;flex-direction:column;align-items:stretch;}
+.abh-movie-search.is-header.is-sheet-open .abh-movie-search-field{flex-direction:column;align-items:stretch;height:auto;min-height:0;overflow:visible;background:transparent;border:0!important;border-radius:0!important;box-shadow:none;padding:0;gap:10px;}
+.abh-movie-search.is-header.is-sheet-open .abh-movie-search-box.has-modes .abh-search-mode{display:flex;width:100%;height:40px;padding:4px;background:#162129;border:1px solid #3d5563;border-radius:999px;}
+.abh-movie-search.is-header.is-sheet-open .abh-search-mode::after{display:none;}
+.abh-movie-search.is-header.is-sheet-open .abh-search-mode-opt{flex:1 1 0!important;height:32px!important;padding:0 10px!important;font-size:13px!important;}
+.abh-movie-search.is-header.is-sheet-open .abh-search-mode-short{display:none;}
+.abh-movie-search.is-header.is-sheet-open .abh-search-mode-long{display:inline;}
+.abh-movie-search.is-header.is-sheet-open .abh-movie-search-query{height:44px;background:#162129;border:1px solid #3d5563;border-radius:999px;box-shadow:0 0 0 2px rgba(201,140,40,.22);border-color:#C98C28;}
+.abh-movie-search.is-header.is-sheet-open input[type="search"]{height:42px;line-height:42px;padding:0 48px 0 16px;font-size:16px;}
+.abh-movie-search.is-header.is-sheet-open .abh-movie-search-submit{width:32px!important;min-width:32px;height:32px!important;}
+.abh-movie-search.is-header.is-sheet-open .abh-movie-search-submit::before{line-height:32px;font-size:15px;}
+.abh-movie-search.is-header.is-sheet-open .abh-movie-search-results{position:static;flex:1 1 auto;max-height:none;margin:10px 0 0;padding:4px 0;border:0;border-radius:12px;background:transparent;box-shadow:none;}
+.abh-movie-search.is-header.is-sheet-open .abh-movie-search-results li button{padding:10px 8px;}
+.abh-movie-search.is-header.is-sheet-open .abh-movie-search-results img{width:40px;height:60px;flex-basis:40px;}
 }
 ';
-		wp_register_style( 'abh-movie-search', false, array(), '1.15' );
+		wp_register_style( 'abh-movie-search', false, array(), '1.16' );
 		wp_enqueue_style( 'abh-movie-search' );
 		wp_add_inline_style( 'abh-movie-search', $css );
 	}
@@ -196,11 +237,13 @@ add_action(
     var hidden = form.querySelector('input[name="tmdb_id"]');
     var list = form.querySelector(".abh-movie-search-results");
     var submit = form.querySelector(".abh-movie-search-submit");
+    var closeBtn = form.querySelector(".abh-movie-search-close");
     var ajax = form.getAttribute("data-ajax") || "";
     var nonce = form.getAttribute("data-nonce") || "";
     var rest = form.getAttribute("data-rest") || "";
     var libRest = form.getAttribute("data-library-rest") || "";
     var restNonce = form.getAttribute("data-rest-nonce") || "";
+    var usesSheet = form.classList.contains("is-header");
     var timer = null;
     var pending = "";
     var items = [];
@@ -214,8 +257,12 @@ add_action(
       return window.matchMedia && window.matchMedia("(max-width: 63.9375em)").matches;
     }
 
+    function sheetOpen() {
+      return form.classList.contains("is-sheet-open");
+    }
+
     function placeholderFor(mode) {
-      var compact = isCompact();
+      var compact = isCompact() && !sheetOpen();
       if (mode === "library") {
         return (compact && form.getAttribute("data-library-placeholder-mobile")) || form.getAttribute("data-library-placeholder") || "";
       }
@@ -226,6 +273,27 @@ add_action(
       if (!input) return;
       var ph = placeholderFor(currentMode());
       if (ph) input.placeholder = ph;
+    }
+
+    function openSheet() {
+      if (!usesSheet || !isCompact() || sheetOpen()) {
+        applyPlaceholder();
+        return;
+      }
+      form.classList.add("is-sheet-open");
+      form.setAttribute("aria-modal", "true");
+      document.body.classList.add("abh-search-sheet-open");
+      applyPlaceholder();
+    }
+
+    function closeSheet() {
+      if (!sheetOpen()) return;
+      form.classList.remove("is-sheet-open");
+      form.removeAttribute("aria-modal");
+      document.body.classList.remove("abh-search-sheet-open");
+      hideList();
+      applyPlaceholder();
+      if (input) input.blur();
     }
 
     function setMode(mode) {
@@ -245,6 +313,11 @@ add_action(
         if (input) input.focus();
       });
     });
+    if (closeBtn) {
+      closeBtn.addEventListener("click", function () {
+        closeSheet();
+      });
+    }
 
     function hideList() {
       if (list) list.hidden = true;
@@ -373,6 +446,9 @@ add_action(
     }
 
     if (input) {
+      input.addEventListener("focus", function () {
+        openSheet();
+      });
       input.addEventListener("input", function () {
         if (hidden) hidden.value = "";
         if (submit) submit.disabled = !(input.value || "").trim();
@@ -398,7 +474,8 @@ add_action(
           choose(active);
           return;
         } else if (e.key === "Escape") {
-          hideList();
+          if (sheetOpen()) closeSheet();
+          else hideList();
           return;
         } else {
           return;
@@ -442,7 +519,10 @@ add_action(
     applyPlaceholder();
     if (window.matchMedia) {
       var mq = window.matchMedia("(max-width: 63.9375em)");
-      var onBreak = function () { applyPlaceholder(); };
+      var onBreak = function () {
+        if (!isCompact()) closeSheet();
+        applyPlaceholder();
+      };
       if (mq.addEventListener) mq.addEventListener("change", onBreak);
       else if (mq.addListener) mq.addListener(onBreak);
     }
@@ -465,8 +545,8 @@ add_action(
     else form.setAttribute("data-mode", "catalog");
     if (input) {
       input.value = q;
-      input.dispatchEvent(new Event("input", { bubbles: true }));
       input.focus();
+      input.dispatchEvent(new Event("input", { bubbles: true }));
     }
   });
 

@@ -209,7 +209,7 @@ function abh_library_query_filters() {
 	}
 	return array(
 		'user_id'  => get_current_user_id(),
-		'q'        => abh_library_search_query(),
+		'q'        => abh_library_is_viewings_view() ? '' : abh_library_search_query(),
 		'watched'  => $watched,
 		'sort'     => $sort,
 		'month'    => $month,
@@ -828,13 +828,9 @@ if ( ! function_exists( 'abh_library_calendar_month_url' ) ) {
 function abh_library_calendar_month_url( $month ) {
 	$month = abh_library_normalize_calendar_month( $month );
 	$url   = function_exists( 'abh_library_listing_url' ) ? abh_library_listing_url( 'viewings' ) : add_query_arg( 'view', 'viewings' );
-	$q     = function_exists( 'abh_library_search_query' ) ? abh_library_search_query() : '';
 	$args  = array();
 	if ( $month !== '' ) {
 		$args['month'] = $month;
-	}
-	if ( $q !== '' ) {
-		$args['q'] = $q;
 	}
 	return $args ? add_query_arg( $args, $url ) : $url;
 }
@@ -857,18 +853,14 @@ function abh_library_log_cal_nav_markup( $month ) {
 	$prev       = $start->modify( '-1 month' )->format( 'Y-m' );
 	$next       = $start->modify( '+1 month' )->format( 'Y-m' );
 	$month_name = date_i18n( 'F', strtotime( $month . '-15 12:00:00' ) );
-	$form_sort  = isset( $_GET['sort'] ) ? sanitize_title( wp_unslash( $_GET['sort'] ) ) : '';
+	$form_sort = isset( $_GET['sort'] ) ? sanitize_title( wp_unslash( $_GET['sort'] ) ) : '';
 	if ( ! in_array( $form_sort, array( 'date-down', 'date-up', 'added-down', 'added-up', 'alpha-a-z', 'alpha-z-a', 'note-a-z', 'note-z-a' ), true ) ) {
 		$form_sort = 'date-down';
 	}
-	$form_q = function_exists( 'abh_library_search_query' ) ? abh_library_search_query() : '';
 	$html   = '<form class="abh-log-cal-year-form" method="get" action="' . esc_url( abh_library_calendar_month_url( $month ) ) . '">';
 	$html  .= '<input type="hidden" name="view" value="viewings" />';
 	$html  .= '<input type="hidden" name="sort" value="' . esc_attr( $form_sort ) . '" />';
 	$html  .= '<input type="hidden" name="month" value="' . esc_attr( $month ) . '" />';
-	if ( $form_q !== '' ) {
-		$html .= '<input type="hidden" name="q" value="' . esc_attr( $form_q ) . '" />';
-	}
 	$html .= '<div class="abh-log-cal-nav">';
 	$html .= '<a class="abh-log-cal-prev" href="' . esc_url( abh_library_calendar_month_url( $prev ) ) . '"><span aria-hidden="true">‹</span><span class="screen-reader-text">Previous month</span></a>';
 	$html .= '<h2 class="abh-log-cal-heading"><span class="abh-log-cal-month">' . esc_html( $month_name ) . '</span>';
@@ -931,59 +923,6 @@ function abh_library_viewing_chip_html( $row ) {
 		$html .= '<span class="abh-log-cal-rating">' . $stars . '</span>';
 	}
 	$html .= $href !== '' ? '</a>' : '</span>';
-	return $html;
-}
-}
-
-if ( ! function_exists( 'abh_library_viewings_items_latest_month' ) ) {
-function abh_library_viewings_items_latest_month( $items ) {
-	$best = '';
-	foreach ( (array) $items as $row ) {
-		$date = isset( $row['watched_at'] ) ? (string) $row['watched_at'] : '';
-		if ( preg_match( '/^(\d{4}-\d{2})/', $date, $m ) && $m[1] > $best ) {
-			$best = $m[1];
-		}
-	}
-	return $best;
-}
-}
-
-if ( ! function_exists( 'abh_library_viewings_hits_markup' ) ) {
-function abh_library_viewings_hits_markup( $items ) {
-	if ( ! $items ) {
-		return '';
-	}
-	$n     = count( $items );
-	$html  = '<div class="abh-log-cal-hits">';
-	$html .= '<h3>' . esc_html( sprintf( _n( '%s Matching Viewing', '%s Matching Viewings', $n ), number_format_i18n( $n ) ) ) . '</h3>';
-	$html .= '<div class="abh-log-cal-hits-list">';
-	foreach ( $items as $row ) {
-		$label  = function_exists( 'abh_library_viewing_label' ) ? abh_library_viewing_label( $row ) : 'Untitled';
-		$href   = function_exists( 'abh_library_entry_url' ) ? abh_library_entry_url( $row['library_id'] ) : '';
-		$format = trim( (string) ( isset( $row['format'] ) ? $row['format'] : '' ) );
-		$raw    = isset( $row['watched_at'] ) ? (string) $row['watched_at'] : '';
-		$date   = function_exists( 'abh_library_format_watched_at' ) ? abh_library_format_watched_at( $raw ) : $raw;
-		if ( $date === '' ) {
-			$date = 'No watch date';
-		}
-		$month = ( strlen( $raw ) >= 7 && preg_match( '/^\d{4}-\d{2}/', $raw ) ) ? substr( $raw, 0, 7 ) : '';
-		$html .= '<div class="abh-log-cal-hit">';
-		if ( $href !== '' ) {
-			$html .= '<a class="abh-log-cal-hit-title" href="' . esc_url( $href ) . '">' . esc_html( $label ) . '</a>';
-		} else {
-			$html .= '<span class="abh-log-cal-hit-title">' . esc_html( $label ) . '</span>';
-		}
-		if ( $month !== '' && function_exists( 'abh_library_calendar_month_url' ) ) {
-			$html .= '<a class="abh-log-cal-hit-date" data-month="' . esc_attr( $month ) . '" href="' . esc_url( abh_library_calendar_month_url( $month ) ) . '">' . esc_html( $date ) . '</a>';
-		} else {
-			$html .= '<span class="abh-log-cal-hit-date">' . esc_html( $date ) . '</span>';
-		}
-		if ( $format !== '' ) {
-			$html .= '<span class="abh-log-cal-hit-format">' . esc_html( $format ) . '</span>';
-		}
-		$html .= '</div>';
-	}
-	$html .= '</div></div>';
 	return $html;
 }
 }
@@ -1305,18 +1244,7 @@ function abh_library_shortcode() {
 		}
 		$all  = abh_library_viewings_query( array_merge( $filters, array( 'month' => '', 'page' => 1, 'per_page' => 500 ) ) );
 		$html = '<div class="abh-library-wrap abh-library-viewings-mode">';
-		$q    = function_exists( 'abh_library_search_query' ) ? abh_library_search_query() : '';
-		$hits = isset( $all['items'] ) ? $all['items'] : array();
-		if ( $q !== '' ) {
-			$html .= abh_library_viewings_hits_markup( $hits );
-			if ( ( ! isset( $_GET['month'] ) || $_GET['month'] === '' ) && function_exists( 'abh_library_viewings_items_latest_month' ) ) {
-				$jump = abh_library_viewings_items_latest_month( $hits );
-				if ( $jump !== '' ) {
-					$filters['month'] = $jump;
-				}
-			}
-		}
-		$html .= abh_library_viewings_table_markup( $hits, isset( $filters['month'] ) ? $filters['month'] : '' );
+		$html .= abh_library_viewings_table_markup( isset( $all['items'] ) ? $all['items'] : array(), isset( $filters['month'] ) ? $filters['month'] : '' );
 		$data = $all;
 	} else {
 		if ( ! function_exists( 'abh_library_query' ) ) {
@@ -1472,16 +1400,6 @@ add_action(
 		$css .= '.abh-log-cal-bucket{margin:1.1rem 0 0;padding-top:.85rem;border-top:1px solid #e2e8ec;}';
 		$css .= '.abh-log-cal-bucket h3{margin:0 0 .55rem;font-size:.72rem;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:#7a8b95;}';
 		$css .= '.abh-log-cal-bucket .abh-log-cal-item{display:inline-block;margin:0 .45rem .45rem 0;}';
-		$css .= '.abh-log-cal-hits{margin:0 0 1.15rem;padding:.85rem 1rem;border:1px solid #e2e8ec;border-radius:12px;background:#f7fafb;float:none!important;width:100%!important;max-width:100%!important;box-sizing:border-box;clear:both;}';
-		$css .= '.abh-log-cal-hits h3{margin:0 0 .55rem;font-size:.72rem;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:#7a8b95;}';
-		$css .= '.abh-log-cal-hits-list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:.45rem;float:none!important;width:100%!important;}';
-		$css .= '.abh-log-cal-hit{display:flex!important;flex-wrap:wrap;align-items:baseline;gap:.35rem .75rem;font-size:.92rem;line-height:1.35;float:none!important;width:100%!important;max-width:100%!important;margin:0!important;padding:0!important;text-align:left!important;}';
-		$css .= '.abh-log-cal-hit-title,.abh-log-cal-hit-date,.abh-log-cal-hit-format{float:none!important;display:inline;width:auto!important;}';
-		$css .= '.abh-log-cal-hit-title{font-weight:700;color:#2A4657;text-decoration:none;}';
-		$css .= '.abh-log-cal-hit-title:hover,.abh-log-cal-hit-title:focus{color:#D48B1F;}';
-		$css .= '.abh-log-cal-hit-date{color:#2A4657;font-weight:600;text-decoration:none;}';
-		$css .= 'a.abh-log-cal-hit-date:hover,a.abh-log-cal-hit-date:focus{color:#D48B1F;}';
-		$css .= '.abh-log-cal-hit-format{color:#6b7c86;font-weight:500;}';
 		$css .= '@media (max-width:700px){';
 		$css .= '.abh-log-cal-nav{flex-wrap:wrap;gap:6px;margin:0 0 8px;}';
 		$css .= '.abh-log-cal-heading{font-size:.95rem;gap:.35rem;min-width:0;}';
@@ -1868,14 +1786,6 @@ document.addEventListener("DOMContentLoaded", function () {
         });
       }
     }
-    document.addEventListener("click", function (event) {
-      var hit = event.target.closest("a.abh-log-cal-hit-date");
-      if (!hit) return;
-      var ym = hit.getAttribute("data-month") || "";
-      if (!ym) return;
-      event.preventDefault();
-      setMonth(ym);
-    });
     (function focusFromHash() {
       var hash = (location.hash || "").replace(/^#/, "");
       if (!/^day-\d{4}-\d{2}-\d{2}$/.test(hash)) return;

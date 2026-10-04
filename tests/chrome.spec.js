@@ -147,8 +147,15 @@ test.describe('header chrome as a member', { tag: '@local' }, () => {
     await expect(page.locator('.header-library-invite-action')).toHaveCount(0);
     await expect(invite.getByText('Open', { exact: true })).toHaveCount(0);
     await expect(page.locator('.abh-movie-search input[type="search"]')).toBeVisible();
-    await expect(invite.getByRole('button', { name: 'Catalog' })).toBeVisible();
-    await expect(invite.getByRole('button', { name: 'Library' })).toBeVisible();
+    const catalog = invite.getByRole('button', { name: 'Catalog' });
+    const library = invite.getByRole('button', { name: 'Library' });
+    if (mobileNav(page)) {
+      await expect(catalog).toBeHidden();
+      await expect(library).toBeHidden();
+    } else {
+      await expect(catalog).toBeVisible();
+      await expect(library).toBeVisible();
+    }
     await expectLibraryNav(page);
 
     // The invite copy is the desktop affordance for this tap; on a phone it is
@@ -178,7 +185,12 @@ test.describe('header chrome as a member', { tag: '@local' }, () => {
     // search and the drawer row are the only things that stay.
     await expect(invite.locator('.header-library-invite-copy')).toHaveCount(0);
     await expect(page.locator('.abh-movie-search input[type="search"]')).toBeVisible();
-    await expect(invite.getByRole('button', { name: 'Library' })).toBeVisible();
+    const library = invite.getByRole('button', { name: 'Library' });
+    if (mobileNav(page)) {
+      await expect(library).toBeHidden();
+    } else {
+      await expect(library).toBeVisible();
+    }
     await expectLibraryNav(page);
   });
 
