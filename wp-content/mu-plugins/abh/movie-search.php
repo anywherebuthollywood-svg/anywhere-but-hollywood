@@ -9,7 +9,7 @@ if ( ! defined( 'ABSPATH' ) ) {
  * Formidable form 6 in the header widget.
  */
 function abh_movie_search_markup( $args = array() ) {
-	$placeholder = isset( $args['placeholder'] ) ? (string) $args['placeholder'] : 'Search movies';
+	$placeholder = isset( $args['placeholder'] ) ? (string) $args['placeholder'] : 'Search (almost) any movie...';
 	$id          = isset( $args['id'] ) ? (string) $args['id'] : 'abh-movie-search';
 	$ajax        = admin_url( 'admin-ajax.php' );
 	$nonce       = wp_create_nonce( 'abh_ensure_movie' );

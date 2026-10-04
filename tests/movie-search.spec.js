@@ -12,6 +12,13 @@ async function typeQuery(form, query) {
 }
 
 test.describe('movie search', { tag: '@anonymous' }, () => {
+  test('the header search invites almost any movie', async ({ page }) => {
+    await page.goto('/');
+    const input = headerSearch(page).locator('input[type="search"]');
+    await expect(input).toBeVisible();
+    await expect(input).toHaveAttribute('placeholder', 'Search (almost) any movie...');
+  });
+
   test('the search endpoint returns TMDB matches', async ({ request }) => {
     const response = await request.get('/wp-json/abh/v1/search?query=matrix');
     expect(response.ok()).toBeTruthy();
