@@ -1326,11 +1326,18 @@ add_action(
 		$css .= '.library-toolbar-modes{display:inline-flex;align-items:center;gap:14px;flex:0 0 auto;padding-right:12px;margin-right:2px;border-right:1px solid #e2e8ec;}';
 		$css .= '.controls-bar-viewings{align-items:center;flex-wrap:wrap;}';
 		$css .= '.library-view-toggle{display:inline-flex;align-items:stretch;gap:0;border:0;border-radius:0;overflow:visible;background:transparent;flex:0 0 auto;height:40px;box-shadow:inset 0 -2px 0 #e7eef2;}';
-		$css .= '.library-view-opt{display:inline-flex;align-items:center;justify-content:center;padding:0 .65rem;height:100%;color:#7a8b95;text-decoration:none;border-bottom:2px solid transparent;box-sizing:border-box;}';
+		$css .= '.library-view-opt{display:inline-flex;align-items:center;justify-content:center;padding:0 .65rem;height:100%;color:#7a8b95;text-decoration:none;border-bottom:2px solid transparent;box-sizing:border-box;position:relative;}';
 		$css .= '.library-view-opt svg{display:block;flex:0 0 auto;}';
 		$css .= '.library-view-opt:hover,.library-view-opt:focus{color:#2a4657;text-decoration:none;}';
 		$css .= '.library-view-opt.is-active{background:transparent;color:#2a4657;border-bottom-color:#d48b1f;}';
 		$css .= '.library-view-opt.is-active:hover,.library-view-opt.is-active:focus{color:#2a4657;}';
+		// Hover/focus tooltips for the Library and Calendar view icons. The bubble
+		// and its arrow sit below the icon and draw from the same theme tokens the
+		// rest of the dark UI uses so they read on the locked dark theme.
+		$css .= '.library-view-opt::after{content:attr(data-tooltip);position:absolute;top:calc(100% + 9px);left:50%;transform:translate(-50%,-4px);padding:.3rem .58rem;border-radius:6px;background:var(--abh-card-2,#22333e);border:1px solid rgba(244,193,90,.35);color:var(--abh-text,#eef4f8);font-size:.68rem;font-weight:700;letter-spacing:.04em;line-height:1.2;white-space:nowrap;box-shadow:0 8px 20px rgba(0,0,0,.5);opacity:0;visibility:hidden;pointer-events:none;transition:opacity .14s ease,transform .14s ease;z-index:60;}';
+		$css .= '.library-view-opt::before{content:"";position:absolute;top:calc(100% + 4px);left:50%;width:9px;height:9px;transform:translate(-50%,-4px) rotate(45deg);background:var(--abh-card-2,#22333e);border-left:1px solid rgba(244,193,90,.35);border-top:1px solid rgba(244,193,90,.35);opacity:0;visibility:hidden;pointer-events:none;transition:opacity .14s ease,transform .14s ease;z-index:59;}';
+		$css .= '.library-view-opt:hover::after,.library-view-opt:focus-visible::after{opacity:1;visibility:visible;transform:translate(-50%,0);}';
+		$css .= '.library-view-opt:hover::before,.library-view-opt:focus-visible::before{opacity:1;visibility:visible;transform:translate(-50%,0) rotate(45deg);}';
 		$css .= '.journal-viewings{margin:.75rem 0 1rem;}';
 		$css .= '.journal-viewings strong{display:block;margin-bottom:8px;font-size:.75rem;font-weight:700;text-transform:uppercase;letter-spacing:.04em;color:#6b7c86;}';
 		$css .= '.journal-viewings-list{display:flex;flex-direction:column;gap:.5rem;margin:0;padding:0;list-style:none;}';
@@ -1558,8 +1565,8 @@ add_filter( "the_content", function ( $content ) {
 	$toolbar  = '<div class="controls-bar' . ( $viewings ? ' controls-bar-viewings' : '' ) . '">';
 	$toolbar .= '<div class="library-toolbar-modes">';
 	$toolbar .= '<div class="library-view-toggle" role="navigation" aria-label="Library view">';
-	$toolbar .= '<a class="library-view-opt' . ( $viewings ? '' : ' is-active' ) . '" href="' . esc_url( $shelf_url ) . '" aria-label="Library"' . ( $viewings ? '' : ' aria-current="page"' ) . '>' . abh_library_view_icon( 'library' ) . '</a>';
-	$toolbar .= '<a class="library-view-opt' . ( $viewings ? ' is-active' : '' ) . '" href="' . esc_url( $view_url ) . '" aria-label="Calendar"' . ( $viewings ? ' aria-current="page"' : '' ) . '>' . abh_library_view_icon( 'calendar' ) . '</a>';
+	$toolbar .= '<a class="library-view-opt' . ( $viewings ? '' : ' is-active' ) . '" href="' . esc_url( $shelf_url ) . '" aria-label="Library" data-tooltip="Library"' . ( $viewings ? '' : ' aria-current="page"' ) . '>' . abh_library_view_icon( 'library' ) . '</a>';
+	$toolbar .= '<a class="library-view-opt' . ( $viewings ? ' is-active' : '' ) . '" href="' . esc_url( $view_url ) . '" aria-label="Calendar" data-tooltip="Calendar"' . ( $viewings ? ' aria-current="page"' : '' ) . '>' . abh_library_view_icon( 'calendar' ) . '</a>';
 	$toolbar .= '</div>';
 	if ( ! $viewings ) {
 		$counts = function_exists( 'abh_library_watch_filter_counts' ) ? abh_library_watch_filter_counts() : array();

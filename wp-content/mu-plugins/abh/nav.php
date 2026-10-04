@@ -49,7 +49,7 @@ function abh_render_header_library_invite() {
 		<div class="header-library-invite<?php echo is_user_logged_in() ? ' is-logged-in' : ''; ?>">
 			<button type="button" class="iot-menu-left-open" aria-label="Open menu"><span class="dashicons dashicons-menu"></span></button>
 			<?php if ( ! $abh_hide_invite_copy ) : ?>
-			<a class="header-library-invite-copy<?php echo is_user_logged_in() ? ' is-icon' : ''; ?><?php echo ( is_user_logged_in() && $on_library ) ? ' is-current' : ''; ?>" href="<?php echo esc_url( $abh_invite_url ); ?>"<?php echo is_user_logged_in() ? ' aria-label="' . esc_attr( $abh_invite_title ) . '" title="' . esc_attr( $abh_invite_title ) . '"' : ''; ?><?php echo ( is_user_logged_in() && $on_library ) ? ' aria-current="page"' : ''; ?>>
+			<a class="header-library-invite-copy<?php echo is_user_logged_in() ? ' is-icon' : ''; ?><?php echo ( is_user_logged_in() && $on_library ) ? ' is-current' : ''; ?>" href="<?php echo esc_url( $abh_invite_url ); ?>"<?php echo is_user_logged_in() ? ' aria-label="' . esc_attr( $abh_invite_title ) . '" data-tooltip="' . esc_attr( $abh_invite_title ) . '"' : ''; ?><?php echo ( is_user_logged_in() && $on_library ) ? ' aria-current="page"' : ''; ?>>
 				<?php if ( is_user_logged_in() && function_exists( 'abh_library_view_icon' ) ) : ?>
 				<?php echo abh_library_view_icon( 'library' ); ?>
 				<?php else : ?>
@@ -615,6 +615,83 @@ CSS;
 			wp_enqueue_style( "abh-mobile-nav" );
 			wp_add_inline_style( "abh-mobile-nav", $css );
 		}
+	},
+	30
+);
+
+/**
+ * The member's My Library affordance in the header is a bare glyph, so it leans
+ * on a tooltip to name itself. A native title= bubble only appears after the
+ * browser's own delay, so the icon carries data-tooltip instead and this paints
+ * the same dark bubble the library view-toggle icons use, instantly.
+ */
+add_action(
+	"wp_enqueue_scripts",
+	function () {
+		if ( is_admin() ) {
+			return;
+		}
+		$css = <<<'CSS'
+.header-library-invite-copy.is-icon {
+  position: relative;
+}
+.header-library-invite-copy[data-tooltip]::after {
+  content: attr(data-tooltip);
+  position: absolute;
+  top: calc(100% + 9px);
+  left: 50%;
+  transform: translate(-50%, -4px);
+  padding: 0.3rem 0.58rem;
+  border-radius: 6px;
+  background: var(--abh-card-2, #22333e);
+  border: 1px solid rgba(244, 193, 90, 0.35);
+  color: var(--abh-text, #eef4f8);
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  line-height: 1.2;
+  text-transform: uppercase;
+  white-space: nowrap;
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.5);
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transition: opacity 0.14s ease, transform 0.14s ease;
+  z-index: 620;
+}
+.header-library-invite-copy[data-tooltip]::before {
+  content: "";
+  position: absolute;
+  top: calc(100% + 4px);
+  left: 50%;
+  width: 9px;
+  height: 9px;
+  transform: translate(-50%, -4px) rotate(45deg);
+  background: var(--abh-card-2, #22333e);
+  border-left: 1px solid rgba(244, 193, 90, 0.35);
+  border-top: 1px solid rgba(244, 193, 90, 0.35);
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transition: opacity 0.14s ease, transform 0.14s ease;
+  z-index: 619;
+}
+.header-library-invite-copy[data-tooltip]:hover::after,
+.header-library-invite-copy[data-tooltip]:focus-visible::after {
+  opacity: 1;
+  visibility: visible;
+  transform: translate(-50%, 0);
+}
+.header-library-invite-copy[data-tooltip]:hover::before,
+.header-library-invite-copy[data-tooltip]:focus-visible::before {
+  opacity: 1;
+  visibility: visible;
+  transform: translate(-50%, 0) rotate(45deg);
+}
+CSS;
+		wp_register_style( "abh-header-tooltip", false, array(), null );
+		wp_enqueue_style( "abh-header-tooltip" );
+		wp_add_inline_style( "abh-header-tooltip", $css );
 	},
 	30
 );
