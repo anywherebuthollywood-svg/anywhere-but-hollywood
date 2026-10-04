@@ -192,7 +192,8 @@ function abh_library_actions_markup() {
 	$visit  = '<a class="frm_submit button abh-visit-library abh-gold-hover" href="' . esc_url( $entry_url ) . '"' . $vfocus . '>View Library Entry</a>';
 	$add_h  = $in_library ? ' hidden' : '';
 	$rem_h  = $in_library ? '' : ' hidden';
-	return '<div class="abh-library-actions is-ready"><span class="abh-library-add-wrap"' . $add_h . '>' . $add . '</span><span class="abh-library-remove-wrap"' . $rem_h . '>' . $button . $visit . "</span></div>";
+	$nudge  = ( $on_movie && function_exists( 'abh_movie_onboarding_markup' ) ) ? abh_movie_onboarding_markup() : '';
+	return '<div class="abh-library-actions is-ready"><span class="abh-library-add-wrap"' . $add_h . '>' . $add . '</span><span class="abh-library-remove-wrap"' . $rem_h . '>' . $button . $visit . '</span>' . $nudge . '</div>';
 }
 }
 
@@ -473,6 +474,7 @@ body.single-movie .movie-page-columns,body.single-movie .movie-page-columns--fb-
   <div class="abh-confirm-card abh-journal-card" role="dialog" aria-modal="true" aria-labelledby="abh-journal-title">
     <button type="button" class="abh-confirm-close" aria-label="Close">&times;</button>
     <h2 id="abh-journal-title">Add to Library</h2>
+    <?php echo function_exists( 'abh_journal_intro_markup' ) ? abh_journal_intro_markup() : ''; ?>
     <?php echo abh_library_journal_form_markup( null, 'add' ); ?>
   </div>
 </div>

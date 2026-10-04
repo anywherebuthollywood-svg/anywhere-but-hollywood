@@ -910,6 +910,9 @@ function abh_library_entry_markup( $row ) {
 if ( ! function_exists( 'abh_library_shortcode' ) ) {
 function abh_library_shortcode() {
 	if ( ! is_user_logged_in() ) {
+		if ( function_exists( 'abh_library_guest_first_run_markup' ) ) {
+			return abh_library_guest_first_run_markup();
+		}
 		return '<p class="library-search-empty">Sign in to see your movie library.</p>';
 	}
 	$entry_id = get_query_var( 'entry' );
@@ -951,6 +954,12 @@ function abh_library_shortcode() {
 			return '';
 		}
 		$data = abh_library_query( $filters );
+		// An empty shelf is a dead end: the toolbar renders with 0/0/0 counts and
+		// the grid renders nothing. The calendar view has its own empty copy, so
+		// this only replaces the shelf.
+		if ( function_exists( 'abh_onboarding_should_show_library_first_run' ) && abh_onboarding_should_show_library_first_run( $data ) ) {
+			return '<div class="abh-library-wrap abh-library-first-run-wrap">' . abh_library_first_run_markup() . '</div>';
+		}
 		$html = '<div class="abh-library-wrap">';
 		$html .= abh_library_grid_markup( $data['items'] );
 	}

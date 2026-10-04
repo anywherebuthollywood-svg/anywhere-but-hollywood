@@ -88,6 +88,33 @@ if ( $action === 'clear-library' ) {
 	return;
 }
 
+if ( $action === 'onboarding-reset' ) {
+	$login = getenv( 'ABH_TEST_LOGIN' ) ? getenv( 'ABH_TEST_LOGIN' ) : 'abhplayok';
+	$user  = get_user_by( 'login', $login );
+	if ( $user ) {
+		$id = (int) $user->ID;
+		abh_test_account_cleanup_library( $id );
+		foreach ( array( 'movie', 'journal' ) as $flag ) {
+			delete_user_meta( $id, 'abh_onboarding_' . $flag );
+		}
+	}
+	echo "\nABH_JSON:" . wp_json_encode( array( 'ok' => true ) ) . "\n";
+	return;
+}
+
+if ( $action === 'onboarding-meta' ) {
+	$login = getenv( 'ABH_TEST_LOGIN' ) ? getenv( 'ABH_TEST_LOGIN' ) : 'abhplayok';
+	$user  = get_user_by( 'login', $login );
+	$out   = array( 'exists' => (bool) $user, 'movie' => null, 'journal' => null );
+	if ( $user ) {
+		$id             = (int) $user->ID;
+		$out['movie']   = (string) get_user_meta( $id, 'abh_onboarding_movie', true );
+		$out['journal'] = (string) get_user_meta( $id, 'abh_onboarding_journal', true );
+	}
+	echo "\nABH_JSON:" . wp_json_encode( $out ) . "\n";
+	return;
+}
+
 if ( $action === 'cleanup' ) {
 	require_once ABSPATH . 'wp-admin/includes/user.php';
 	foreach ( $logins as $login ) {
