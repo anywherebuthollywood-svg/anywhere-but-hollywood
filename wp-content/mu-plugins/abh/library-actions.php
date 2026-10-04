@@ -166,7 +166,6 @@ function abh_library_viewing_row_markup( $index, $viewing = array(), $choices = 
 	$month   = isset( $parts['month'] ) ? (string) $parts['month'] : '';
 	$day     = isset( $parts['day'] ) ? (string) $parts['day'] : '';
 	$format  = isset( $viewing['format'] ) ? (string) $viewing['format'] : '';
-	$note    = isset( $viewing['note'] ) ? (string) $viewing['note'] : '';
 	$known  = array_flip( $choices );
 	$select = ( $format !== '' && ! isset( $known[ $format ] ) ) ? 'Other' : $format;
 	$max_year = function_exists( 'abh_library_watched_at_max_year' ) ? abh_library_watched_at_max_year() : (int) wp_date( 'Y' );
@@ -205,8 +204,6 @@ function abh_library_viewing_row_markup( $index, $viewing = array(), $choices = 
 	}
 	$html .= '</select>';
 	$html .= '<button type="button" class="abh-library-viewing-remove" aria-label="Remove viewing">&times;</button>';
-	// The placeholder names the field, so a NOTE heading above it only repeats it.
-	$html .= '<input id="abh-viewing-note-' . $index . '" class="abh-library-viewing-note-input" type="text" name="viewings[' . $index . '][note]" value="' . esc_attr( $note ) . '" maxlength="140" aria-label="Viewing note" placeholder="Optional note" />';
 	$html .= '</div>';
 	return $html;
 }
@@ -476,8 +473,8 @@ html[data-abh-theme="dark"] #abh-library-journal-modal .abh-library-journal > bu
 html[data-abh-theme="dark"] #abh-library-journal-modal .abh-library-journal > button.frm_submit:focus:not(:hover),
 html[data-abh-theme="dark"] #abh-library-journal-modal .abh-library-journal > button[type="submit"]:focus:not(:hover){box-shadow:0 -22px 20px 10px #1b2a34!important;}
 .abh-library-viewings-list{position:relative;display:flex;flex-direction:column;gap:8px;}
-.abh-library-viewing{display:grid!important;grid-template-columns:auto minmax(0,1fr) 28px;grid-template-areas:"date-label date-input remove" "format-input format-input format-input" "note-input note-input note-input";column-gap:8px;row-gap:8px;align-items:center;padding:10px 10px 10px 12px;border:1px solid #e2e8ec;border-radius:12px;background:#fbfcfd;float:none!important;width:100%!important;position:relative;z-index:0;flex-shrink:0;isolation:isolate;box-sizing:border-box;}
-.abh-library-viewings-list .abh-library-viewing:only-child{grid-template-columns:auto minmax(0,1fr);grid-template-areas:"date-label date-input" "format-input format-input" "note-input note-input";}
+.abh-library-viewing{display:grid!important;grid-template-columns:auto minmax(0,1fr) 28px;grid-template-areas:"date-label date-input remove" "format-input format-input format-input";column-gap:8px;row-gap:8px;align-items:center;padding:10px 10px 10px 12px;border:1px solid #e2e8ec;border-radius:12px;background:#fbfcfd;float:none!important;width:100%!important;position:relative;z-index:0;flex-shrink:0;isolation:isolate;box-sizing:border-box;}
+.abh-library-viewings-list .abh-library-viewing:only-child{grid-template-columns:auto minmax(0,1fr);grid-template-areas:"date-label date-input" "format-input format-input";}
 .abh-library-viewings-list .abh-library-viewing:only-child .abh-library-viewing-remove{display:none;}
 .abh-library-viewing>*{float:none!important;clear:none!important;max-width:none!important;}
 .abh-library-viewing-date-label{grid-area:date-label;display:flex!important;align-items:center;justify-content:flex-start;gap:8px;position:relative;z-index:1;}
@@ -488,8 +485,7 @@ html[data-abh-theme="dark"] #abh-library-journal-modal .abh-library-journal > bu
 .abh-library-viewing-date-input select{flex:1 1 0;min-width:0;width:auto!important;min-height:38px;margin:0!important;padding:6px 8px;border:1px solid #d7e0e6;border-radius:8px;font-size:.82rem;font-weight:500;color:#2A4657;background:#fff;}
 .abh-library-viewing-date-input select:disabled{opacity:.55;cursor:not-allowed;background:#f3f6f8;}
 .abh-library-viewing-format-input{grid-area:format-input;}
-.abh-library-viewing-note-input{grid-area:note-input;}
-.abh-library-viewing-format-input,.abh-library-viewing-note-input{display:block!important;width:100%!important;min-width:0;min-height:38px;margin:0!important;padding:7px 10px;border:1px solid #d7e0e6;border-radius:8px;font-size:.92rem;font-weight:500;color:#2A4657;background:#fff;box-sizing:border-box;}
+.abh-library-viewing-format-input{display:block!important;width:100%!important;min-width:0;min-height:38px;margin:0!important;padding:7px 10px;border:1px solid #d7e0e6;border-radius:8px;font-size:.92rem;font-weight:500;color:#2A4657;background:#fff;box-sizing:border-box;}
 .abh-library-viewing-remove{grid-area:remove;align-self:center;justify-self:end;width:28px;height:28px;margin:0;padding:0;border:0;border-radius:999px;background:transparent;color:#8a9aa4;font-size:1.35rem;line-height:1;cursor:pointer;text-decoration:none;}
 #abh-library-journal-modal .abh-library-rating{position:relative;justify-content:center;margin:2px 0;}
 #abh-library-journal-modal .abh-library-rating-clear{position:absolute;right:0;top:50%;transform:translateY(-50%);}
@@ -648,7 +644,6 @@ document.addEventListener("DOMContentLoaded", function () {
       ".abh-library-viewing-day",
       ".abh-library-viewing-today",
       "select[name*='[format]']",
-      ".abh-library-viewing-note-input",
       ".abh-library-viewing-remove",
       ".abh-library-viewing-add",
       ".abh-library-note-handle",
@@ -813,7 +808,6 @@ document.addEventListener("DOMContentLoaded", function () {
         if (el.classList.contains("abh-library-viewing-month")) el.id = "abh-viewing-month-" + i;
         if (el.classList.contains("abh-library-viewing-day")) el.id = "abh-viewing-day-" + i;
         if (el.classList.contains("abh-library-viewing-format-input")) el.id = "abh-viewing-format-" + i;
-        if (el.classList.contains("abh-library-viewing-note-input")) el.id = "abh-viewing-note-" + i;
       });
     });
   }
@@ -822,8 +816,6 @@ document.addEventListener("DOMContentLoaded", function () {
     if (!row) return false;
     if (composeWatchedAt(row)) return true;
     var select = row.querySelector('select[name*="[format]"]');
-    var note = row.querySelector(".abh-library-viewing-note-input");
-    if (note && note.value.trim()) return true;
     return !!(select && select.value);
   }
 
@@ -855,8 +847,6 @@ document.addEventListener("DOMContentLoaded", function () {
     if (viewing) {
       setViewingDate(row, viewing.watched_at || "");
       var select = row.querySelector(".abh-library-viewing-format-input");
-      var note = row.querySelector(".abh-library-viewing-note-input");
-      if (note) note.value = viewing.note || "";
       if (select) {
         var fmt = viewing.format || "";
         var hasOpt = false;
@@ -886,7 +876,7 @@ document.addEventListener("DOMContentLoaded", function () {
     if (!list) return;
     list.innerHTML = "";
     var items = Array.isArray(viewings) ? viewings.slice() : [];
-    if (!items.length) items.push({ watched_at: "", format: "", note: "" });
+    if (!items.length) items.push({ watched_at: "", format: "" });
     items.forEach(function (v) { addViewingRow(form, v); });
     syncAddViewingButton(form);
   }
@@ -896,11 +886,9 @@ document.addEventListener("DOMContentLoaded", function () {
     if (!form) return out;
     form.querySelectorAll(".abh-library-viewing").forEach(function (row) {
       var select = row.querySelector(".abh-library-viewing-format-input");
-      var note = row.querySelector(".abh-library-viewing-note-input");
       out.push({
         watched_at: composeWatchedAt(row),
-        format: select ? select.value : "",
-        note: note ? note.value : ""
+        format: select ? select.value : ""
       });
     });
     return out;

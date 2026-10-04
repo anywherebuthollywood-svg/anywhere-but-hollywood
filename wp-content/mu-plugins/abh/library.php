@@ -567,8 +567,7 @@ function abh_library_viewings_markup( $viewings ) {
 	foreach ( $viewings as $viewing ) {
 		$date   = function_exists( 'abh_library_format_watched_at' ) ? abh_library_format_watched_at( isset( $viewing['watched_at'] ) ? $viewing['watched_at'] : '' ) : '';
 		$format = isset( $viewing['format'] ) ? trim( (string) $viewing['format'] ) : '';
-		$note   = isset( $viewing['note'] ) ? trim( (string) $viewing['note'] ) : '';
-		if ( $date === '' && $format === '' && $note === '' ) {
+		if ( $date === '' && $format === '' ) {
 			continue;
 		}
 		$meta = array();
@@ -603,9 +602,6 @@ function abh_library_viewings_markup( $viewings ) {
 				$html .= esc_html( implode( ' · ', $meta ) );
 			}
 			$html .= '</div>';
-		}
-		if ( $note !== '' ) {
-			$html .= '<div class="journal-viewing-note">' . abh_notes_linkify( $note, false ) . '</div>';
 		}
 		$html .= '</li>';
 	}
@@ -1536,11 +1532,6 @@ add_filter( "the_content", function ( $content ) {
 		$toolbar .= '</div>';
 	}
 	$toolbar .= '</div>';
-	$toolbar .= '<form class="library-search" id="library-search-form" role="search">';
-	$toolbar .= '<label class="screen-reader-text" for="library-search">Search library</label>';
-	$toolbar .= '<input type="search" id="library-search" name="q" placeholder="' . esc_attr( $viewings ? 'Search viewings' : 'Search Library' ) . '" value="' . esc_attr( $q ) . '" autocomplete="off" />';
-	$toolbar .= '<button type="submit" class="library-search-submit"' . ( $q === "" ? " disabled" : "" ) . ">Search</button>";
-	$toolbar .= '</form>';
 	if ( ! $viewings ) {
 		$has_ratings = ! abh_library_is_unwatched_filter()
 			&& function_exists( 'abh_library_user_has_ratings' )
@@ -1561,7 +1552,9 @@ add_filter( "the_content", function ( $content ) {
 	$toolbar .= '</div>';
 	$empty = "";
 	if ( $q !== "" && abh_library_entry_count() === 0 ) {
-		$empty = '<p class="library-search-empty">Nothing in your library matches that search. <a href="' . esc_url( abh_library_listing_url() ) . '">Return to My Library</a></p>';
+		$empty  = '<p class="library-search-empty">Nothing in your library matches that search. ';
+		$empty .= '<button type="button" class="abh-search-try-catalog" data-q="' . esc_attr( $q ) . '">Search the catalog?</button> ';
+		$empty .= '<a href="' . esc_url( abh_library_listing_url() ) . '">Return to My Library</a></p>';
 	}
 	return $back . abh_library_count_markup() . $toolbar . $empty . $content;
 }, 12 );

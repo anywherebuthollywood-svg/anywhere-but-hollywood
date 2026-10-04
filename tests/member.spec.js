@@ -180,8 +180,10 @@ test.describe('member', () => {
     await addToLibrary(page, { watched: true });
 
     await page.goto('/library/');
-    await page.locator('#library-search').fill(unwatched);
-    await page.locator('#library-search-form').getByRole('button', { name: 'Search' }).click();
+    const librarySearch = page.locator('.header-library-invite form.abh-movie-search');
+    await expect(librarySearch.getByRole('button', { name: 'Library' })).toHaveAttribute('aria-pressed', 'true');
+    await librarySearch.locator('input[type="search"]').fill(unwatched);
+    await librarySearch.getByRole('button', { name: 'Search', exact: true }).click();
     await expect(page).toHaveURL(/[?&]q=/);
     await expect.poll(async () => page.locator('.abh-library-grid img').evaluateAll((imgs) => imgs.map((img) => img.alt))).toEqual([expect.stringContaining(unwatched)]);
 

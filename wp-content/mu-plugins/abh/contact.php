@@ -8,6 +8,21 @@ if ( ! defined( 'ABSPATH' ) ) {
  * Posts via admin-post, emails site admin with Reply-To set to the sender.
  */
 
+function abh_contact_page_url() {
+	$page = get_page_by_path( 'contact' );
+	if ( $page instanceof WP_Post ) {
+		$link = get_permalink( $page );
+		if ( $link ) {
+			return $link;
+		}
+	}
+	return home_url( '/contact/' );
+}
+
+function abh_render_footer_contact() {
+	echo '<a class="abh-footer-contact" href="' . esc_url( abh_contact_page_url() ) . '">Contact</a>';
+}
+
 function abh_contact_recipient() {
 	$email = apply_filters( 'abh_contact_recipient', get_option( 'admin_email' ) );
 	return is_email( $email ) ? $email : get_option( 'admin_email' );

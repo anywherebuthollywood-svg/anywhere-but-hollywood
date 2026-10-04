@@ -12,16 +12,57 @@ function abh_nav_library_url() {
 }
 
 /**
- * The My library box in the promo slot belongs on every page, so the menu bar
- * no longer needs a My Library pill: this flag renders the box and, in the same
- * breath, tells the nav filter and the mobile drawer to drop the pill. The one
- * exception is a real header-promo widget, which takes the slot for itself.
+ * The My library / search pill sits in the menu bar so the logo row can hold
+ * a banner. A header-promo widget no longer replaces this pill.
  */
 function abh_header_shows_library_invite() {
-	if ( is_admin() || is_active_sidebar( "header-promo" ) ) {
-		return false;
+	return ! is_admin();
+}
+
+function abh_render_header_library_invite() {
+	if ( ! abh_header_shows_library_invite() ) {
+		return;
 	}
-	return true;
+	$abh_library = function_exists( 'abh_nav_library_url' ) ? abh_nav_library_url() : home_url( '/library/' );
+	if ( is_user_logged_in() ) {
+		$abh_invite_url   = $abh_library;
+		$abh_invite_title = 'My library';
+		$abh_invite_copy  = '';
+	} else {
+		$abh_register      = get_permalink( 2112 );
+		$abh_invite_url    = $abh_register ? add_query_arg( 'redirect_to', rawurlencode( $abh_library ), $abh_register ) : wp_registration_url();
+		$abh_invite_title  = 'Add to Personal Library';
+		$abh_invite_copy   = 'With notes, ratings, and viewing dates';
+		$abh_invite_action = 'Join free';
+		$abh_mobile_url    = wp_login_url( $abh_library );
+		$abh_mobile_action = 'Sign In';
+	}
+	?>
+	<div class="header-library-invite-dock">
+		<div class="header-library-invite<?php echo is_user_logged_in() ? ' is-logged-in' : ''; ?>">
+			<a class="header-library-invite-copy" href="<?php echo esc_url( $abh_invite_url ); ?>">
+				<strong><?php echo esc_html( $abh_invite_title ); ?></strong>
+				<?php if ( $abh_invite_copy !== '' ) : ?>
+				<span><?php echo esc_html( $abh_invite_copy ); ?></span>
+				<?php endif; ?>
+			</a>
+			<?php if ( function_exists( 'abh_header_combo_search_markup' ) ) : ?>
+			<div class="header-library-invite-search">
+				<?php echo abh_header_combo_search_markup(); ?>
+			</div>
+			<?php endif; ?>
+			<span class="header-library-invite-actions">
+				<?php if ( function_exists( 'abh_render_header_account' ) ) : ?>
+					<?php abh_render_header_account( $abh_library ); ?>
+				<?php endif; ?>
+				<?php if ( ! is_user_logged_in() ) : ?>
+				<a class="header-library-invite-action header-library-invite-action-desktop" href="<?php echo esc_url( $abh_invite_url ); ?>"><?php echo esc_html( $abh_invite_action ); ?></a>
+				<a class="header-library-invite-action header-library-invite-action-mobile" href="<?php echo esc_url( $abh_mobile_url ); ?>"><?php echo esc_html( $abh_mobile_action ); ?></a>
+				<?php endif; ?>
+			</span>
+		</div>
+	</div>
+	<?php
 }
 
 function abh_nav_shots_url() {
@@ -177,6 +218,77 @@ function abh_nav_is_auth_item( $item ) {
 	return in_array( $title, array( "sign in", "sign out", "log in", "log out", "login", "logout" ), true );
 }
 
+function abh_nav_item_title( $item ) {
+	return trim( wp_strip_all_tags( isset( $item->title ) ? (string) $item->title : '' ) );
+}
+
+function abh_nav_url_is_current( $url ) {
+	$path = wp_parse_url( (string) $url, PHP_URL_PATH );
+	$req  = isset( $_SERVER['REQUEST_URI'] ) ? wp_parse_url( (string) $_SERVER['REQUEST_URI'], PHP_URL_PATH ) : '';
+	if ( ! is_string( $path ) || $path === '' ) {
+		return false;
+	}
+	return untrailingslashit( $path ) === untrailingslashit( (string) $req );
+}
+
+function abh_primary_menu_items() {
+	$locs = get_nav_menu_locations();
+	if ( empty( $locs['menu-1'] ) ) {
+		return array();
+	}
+	$items = wp_get_nav_menu_items( $locs['menu-1'] );
+	return is_array( $items ) ? $items : array();
+}
+
+function abh_render_browse_nav() {
+	$items     = abh_primary_menu_items();
+	$about_ids = array();
+	foreach ( $items as $item ) {
+		if ( strcasecmp( abh_nav_item_title( $item ), 'About' ) === 0 ) {
+			$about_ids[ (int) $item->ID ] = true;
+		}
+	}
+	$browse  = array();
+	$label   = 'All';
+	$home    = home_url( '/' );
+	foreach ( $items as $item ) {
+		$id     = (int) $item->ID;
+		$parent = (int) $item->menu_item_parent;
+		$title  = abh_nav_item_title( $item );
+		if ( abh_nav_is_library_item( $item ) || abh_nav_is_auth_item( $item ) ) {
+			continue;
+		}
+		if ( isset( $about_ids[ $id ] ) || isset( $about_ids[ $parent ] ) ) {
+			continue;
+		}
+		if ( strcasecmp( $title, 'Contact' ) === 0 ) {
+			continue;
+		}
+		if ( $parent !== 0 ) {
+			continue;
+		}
+		if ( isset( $item->object ) && $item->object !== 'movie_category' ) {
+			continue;
+		}
+		$browse[] = $item;
+		if ( abh_nav_url_is_current( $item->url ) ) {
+			$label = $title;
+		}
+	}
+	$all_current = ( $label === 'All' );
+	echo '<div class="abh-browse-nav">';
+	echo '<details class="abh-browse-menu">';
+	echo '<summary>' . esc_html( $label ) . '</summary>';
+	echo '<ul>';
+	echo '<li' . ( $all_current ? ' class="is-current"' : '' ) . '><a href="' . esc_url( $home ) . '">All</a></li>';
+	foreach ( $browse as $item ) {
+		$cur = ( $label !== 'All' && strcasecmp( abh_nav_item_title( $item ), $label ) === 0 );
+		echo '<li' . ( $cur ? ' class="is-current"' : '' ) . '><a href="' . esc_url( $item->url ) . '">' . esc_html( abh_nav_item_title( $item ) ) . '</a></li>';
+	}
+	echo '</ul></details>';
+	echo '</div>';
+}
+
 function abh_nav_make_item( $id, $title, $url, $parent, $classes ) {
 	$item                     = new stdClass();
 	$item->ID                 = $id;
@@ -207,8 +319,23 @@ add_filter(
 			return $items;
 		}
 		$kept = array();
+		$about_ids = array();
+		foreach ( $items as $item ) {
+			if ( strcasecmp( abh_nav_item_title( $item ), 'About' ) === 0 ) {
+				$about_ids[ (int) $item->ID ] = true;
+			}
+		}
 		foreach ( $items as $item ) {
 			if ( abh_nav_is_library_item( $item ) || abh_nav_is_auth_item( $item ) ) {
+				continue;
+			}
+			$id     = (int) $item->ID;
+			$parent = (int) $item->menu_item_parent;
+			$title  = abh_nav_item_title( $item );
+			if ( isset( $about_ids[ $id ] ) || isset( $about_ids[ $parent ] ) ) {
+				continue;
+			}
+			if ( strcasecmp( $title, 'Contact' ) === 0 ) {
 				continue;
 			}
 			$kept[] = $item;
@@ -293,9 +420,6 @@ function abh_render_header_account( $login_redirect = "" ) {
 	}
 	$login = $login_redirect !== "" ? wp_login_url( $login_redirect ) : wp_login_url();
 	echo '<div class="abh-header-account">';
-	if ( function_exists( "abh_render_theme_toggle" ) ) {
-		abh_render_theme_toggle();
-	}
 	if ( function_exists( "abh_user_can_use_wp_admin" ) && abh_user_can_use_wp_admin() ) {
 		echo '<div class="abh-header-admin">';
 		echo '<button type="button" class="abh-header-admin-toggle" aria-expanded="false" aria-haspopup="true">Admin</button>';

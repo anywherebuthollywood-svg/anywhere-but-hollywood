@@ -60,7 +60,7 @@ test.describe('header chrome as a guest', { tag: '@anonymous' }, () => {
     await page.goto('/');
     const invite = page.locator('.header-library-invite');
     await expect(invite).toBeVisible();
-    await expect(invite.locator('strong')).toHaveText('Create a personal library');
+    await expect(invite.locator('strong')).toHaveText('Add to Personal Library');
     await expect(invite).not.toHaveClass(/is-logged-in/);
     await expect(page.locator('.abh-movie-search input[type="search"]')).toBeVisible();
     await expect(page.getByRole('button', { name: 'Search', exact: true }).first()).toBeVisible();
@@ -80,24 +80,17 @@ test.describe('header chrome as a guest', { tag: '@anonymous' }, () => {
     await expectLibraryNav(page, false);
   });
 
-  test('theme can be toggled from the header', async ({ page }) => {
+  test('the site stays dark with no theme toggle', async ({ page }) => {
     await page.goto('/');
-    const toggle = mobileNav(page)
-      ? page.locator('.nav-bar-inner .abh-theme-toggle-slot .abh-theme-toggle')
-      : page.locator('.abh-header-account .abh-theme-toggle').first();
-    await expect(toggle).toBeVisible();
-    const start = await page.evaluate(() => document.documentElement.getAttribute('data-abh-theme') || 'dark');
-    await toggle.click();
-    await expect.poll(async () => page.evaluate(() => document.documentElement.getAttribute('data-abh-theme'))).not.toBe(start);
-    await toggle.click();
-    await expect.poll(async () => page.evaluate(() => document.documentElement.getAttribute('data-abh-theme') || 'dark')).toBe(start);
+    await expect(page.locator('.abh-theme-toggle')).toHaveCount(0);
+    await expect.poll(async () => page.evaluate(() => document.documentElement.getAttribute('data-abh-theme'))).toBe('dark');
   });
 
   test('the invite follows a guest onto interior pages and My Library leaves the menu', async ({ page }) => {
     await page.goto('/about/');
     const invite = page.locator('.header-library-invite');
     await expect(invite).toBeVisible();
-    await expect(invite.locator('strong')).toHaveText('Create a personal library');
+    await expect(invite.locator('strong')).toHaveText('Add to Personal Library');
     await expect(invite).not.toHaveClass(/is-logged-in/);
     await expectLibraryNav(page, false);
   });
@@ -106,7 +99,7 @@ test.describe('header chrome as a guest', { tag: '@anonymous' }, () => {
     await openFirstWriteup(page);
     const invite = page.locator('.header-library-invite');
     await expect(invite).toBeVisible();
-    await expect(invite.locator('strong')).toHaveText('Create a personal library');
+    await expect(invite.locator('strong')).toHaveText('Add to Personal Library');
     await expectLibraryNav(page, false);
 
     await expect(page.getByRole('button', { name: 'Save with notes' })).toBeVisible();
@@ -151,6 +144,8 @@ test.describe('header chrome as a member', { tag: '@local' }, () => {
     await expect(page.locator('.header-library-invite-action')).toHaveCount(0);
     await expect(invite.getByText('Open', { exact: true })).toHaveCount(0);
     await expect(page.locator('.abh-movie-search input[type="search"]')).toBeVisible();
+    await expect(invite.getByRole('button', { name: 'Catalog' })).toBeVisible();
+    await expect(invite.getByRole('button', { name: 'Library' })).toBeVisible();
     await expectLibraryNav(page, false);
 
     await invite.locator('.header-library-invite-copy').click();
@@ -180,19 +175,14 @@ test.describe('header chrome as a member', { tag: '@local' }, () => {
   test('the homepage invite docks on scroll', async ({ page }) => {
     await signIn(page, MEMBER);
     await page.goto('/');
+    const bar = page.locator('.navigation-outer-wrapper');
     const box = page.locator('.header-library-invite');
     await expect(box).toBeVisible();
-    await expect(box).not.toHaveClass(/is-docked/);
-    const restHeight = await box.evaluate((el) => el.getBoundingClientRect().height);
+    await expect.poll(async () => bar.evaluate((el) => getComputedStyle(el).position)).toBe('sticky');
     await page.evaluate(() => window.scrollTo(0, 800));
-    await expect(box).toHaveClass(/is-docked/);
-    if (mobileNav(page)) {
-      const stuckHeight = await box.evaluate((el) => el.getBoundingClientRect().height);
-      expect(Math.abs(stuckHeight - restHeight)).toBeLessThan(2);
-    }
-    await expect.poll(async () => box.evaluate((el) => getComputedStyle(el).position)).toBe('fixed');
+    await expect.poll(async () => box.evaluate((el) => el.getBoundingClientRect().top)).toBeLessThan(80);
+    await expect(box).toBeVisible();
     await page.evaluate(() => window.scrollTo(0, 0));
-    await expect(box).not.toHaveClass(/is-docked/);
   });
 
   test('a journal viewing date jumps to that day on the calendar', async ({ page }) => {

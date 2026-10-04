@@ -17,6 +17,7 @@ test.describe('movie search', { tag: '@anonymous' }, () => {
     const input = headerSearch(page).locator('input[type="search"]');
     await expect(input).toBeVisible();
     await expect(input).toHaveAttribute('placeholder', 'Search (almost) any movie...');
+    await expect(headerSearch(page).locator('.abh-search-mode')).toHaveCount(0);
   });
 
   test('the search endpoint returns TMDB matches', async ({ request }) => {

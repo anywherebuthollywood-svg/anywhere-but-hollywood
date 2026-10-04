@@ -206,11 +206,7 @@ test.describe('library calendar', { tag: '@local' }, () => {
     await modal.getByRole('button', { name: 'Add viewing' }).click();
     const undated = modal.locator('.abh-library-viewing').nth(2);
     await setViewingParts(undated, {});
-    await undated.locator('.abh-library-viewing-note-input').fill('No date');
-    // The NOTE heading is gone for good: the placeholder names the field, so the
-    // accessible name has to come from the input itself.
-    await expect(undated.locator('.abh-library-viewing-note-label')).toHaveCount(0);
-    await expect(undated.getByLabel('Viewing note')).toHaveCount(1);
+    await undated.locator('.abh-library-viewing-format-input').selectOption('Streaming');
 
     await saveJournal(page, modal);
     await expect(page.getByRole('link', { name: 'View Library Entry' })).toBeVisible();
@@ -275,8 +271,10 @@ test.describe('library calendar', { tag: '@local' }, () => {
     await saveJournal(page, modal);
 
     const cal = await openCalendar(page);
-    await page.locator('#library-search').fill(title);
-    await page.locator('#library-search-form').getByRole('button', { name: 'Search' }).click();
+    const librarySearch = page.locator('.header-library-invite form.abh-movie-search');
+    await expect(librarySearch.getByRole('button', { name: 'Library' })).toHaveAttribute('aria-pressed', 'true');
+    await librarySearch.locator('input[type="search"]').fill(title);
+    await librarySearch.getByRole('button', { name: 'Search', exact: true }).click();
     await expect(page.locator('.abh-log-cal-hits')).toContainText(title);
     await page.locator('a.abh-log-cal-hit-date').click();
     await expect(cal).toHaveAttribute('data-month', past);
