@@ -30,6 +30,27 @@ function abh_movie_is_indexable( $post_id ) {
 }
 
 /**
+ * Regular posts are parked here, not published — the real blog comes later.
+ * While true, posts, their archives and the blog hub stay out of the index
+ * and out of the sitemap. Filter abh_seo_hide_blog_posts to false to bring
+ * them back.
+ *
+ * @return bool
+ */
+function abh_seo_hide_blog_posts() {
+	return (bool) apply_filters( 'abh_seo_hide_blog_posts', true );
+}
+
+/**
+ * Taxonomies that only describe regular posts.
+ *
+ * @return string[]
+ */
+function abh_seo_post_taxonomies() {
+	return array( 'category', 'post_tag' );
+}
+
+/**
  * @param int $post_id Movie post ID.
  * @return string
  */
@@ -388,6 +409,25 @@ add_filter(
 	}
 );
 
+add_filter(
+	'wp_robots',
+	function ( $robots ) {
+		if ( ! abh_seo_hide_blog_posts() ) {
+			return $robots;
+		}
+		$hide = is_singular( 'post' ) || is_category() || is_tag() || is_date();
+		if ( ! $hide && is_page() ) {
+			$page = get_queried_object();
+			$hide = $page instanceof WP_Post && $page->post_name === 'blog';
+		}
+		if ( $hide ) {
+			$robots['noindex'] = true;
+			$robots['follow']  = true;
+		}
+		return $robots;
+	}
+);
+
 add_action(
 	'wp_head',
 	function () {
@@ -465,8 +505,18 @@ add_action(
 add_filter(
 	'wp_sitemaps_posts_query_args',
 	function ( $args, $post_type ) {
+		if ( $post_type === 'post' && abh_seo_hide_blog_posts() ) {
+			$args['post__in'] = array( 0 );
+			return $args;
+		}
 		if ( $post_type === 'page' ) {
 			$skip = array();
+			if ( abh_seo_hide_blog_posts() ) {
+				$blog = get_page_by_path( 'blog' );
+				if ( $blog ) {
+					$skip[] = (int) $blog->ID;
+				}
+			}
 			foreach ( array_keys( abh_seo_legacy_paths() ) as $slug ) {
 				$page = get_page_by_path( $slug );
 				if ( $page ) {
@@ -515,6 +565,42 @@ add_filter(
 			),
 		);
 		return $args;
+	},
+	10,
+	2
+);
+
+add_filter(
+	'wp_sitemaps_posts_pre_max_num_pages',
+	function ( $max, $post_type ) {
+		if ( $post_type === 'post' && abh_seo_hide_blog_posts() ) {
+			return 0;
+		}
+		return $max;
+	},
+	10,
+	2
+);
+
+add_filter(
+	'wp_sitemaps_taxonomies_query_args',
+	function ( $args, $taxonomy ) {
+		if ( abh_seo_hide_blog_posts() && in_array( $taxonomy, abh_seo_post_taxonomies(), true ) ) {
+			$args['include'] = array( 0 );
+		}
+		return $args;
+	},
+	10,
+	2
+);
+
+add_filter(
+	'wp_sitemaps_taxonomies_pre_max_num_pages',
+	function ( $max, $taxonomy ) {
+		if ( abh_seo_hide_blog_posts() && in_array( $taxonomy, abh_seo_post_taxonomies(), true ) ) {
+			return 0;
+		}
+		return $max;
 	},
 	10,
 	2
