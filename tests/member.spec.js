@@ -457,6 +457,8 @@ test.describe('member', () => {
     await expect(embed.locator('.abh-note-embed-play')).toBeHidden();
     const hide = embed.getByRole('button', { name: 'Hide video' });
     await expect(hide).toBeVisible();
+    // The Hide control rides on the video's top-right corner, not a row of its own.
+    await expect(embed.locator('.abh-note-embed-stage .abh-note-embed-close')).toHaveCount(1);
     await hide.click();
     await expect(embed.locator('iframe.abh-note-embed-frame')).toHaveCount(0);
     await expect(embed.locator('.abh-note-embed-play')).toBeVisible();

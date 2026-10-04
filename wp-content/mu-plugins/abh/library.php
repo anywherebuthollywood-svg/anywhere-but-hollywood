@@ -1413,10 +1413,10 @@ add_action(
 		$css .= '.abh-note-embed.is-loaded .abh-note-embed-play{display:none;}';
 		$css .= '.abh-note-embed-stage{display:block;position:relative;padding-top:56.25%;background:#0b1c26;border-radius:12px;overflow:hidden;}';
 		$css .= '.abh-note-embed-frame{position:absolute;inset:0;width:100%;height:100%;border:0;display:block;}';
-		$css .= '.abh-note-embed-close{display:inline-flex;align-items:center;gap:.45rem;margin:.5rem 0 0;padding:.5rem .95rem;border:1px solid #c5d0d6;border-radius:999px;background:#f4f7f9;color:#2A4657;font:inherit;font-size:.82rem;font-weight:700;cursor:pointer;appearance:none;-webkit-appearance:none;transition:border-color .2s ease,color .2s ease,background .2s ease;}';
-		$css .= '.abh-note-embed-close:hover,.abh-note-embed-close:focus{border-color:#C98C28;background:#fdf6e9;color:#a5874c;outline:none;}';
-		$css .= '.abh-note-embed-close-icon{position:relative;display:block;width:12px;height:12px;flex:0 0 auto;}';
-		$css .= '.abh-note-embed-close-icon::before,.abh-note-embed-close-icon::after{content:"";position:absolute;top:50%;left:0;width:12px;height:2px;border-radius:1px;background:currentColor;}';
+		$css .= '.abh-note-embed-close{position:absolute;top:.6rem;right:.6rem;z-index:2;display:inline-flex;align-items:center;justify-content:center;width:34px;height:34px;margin:0;padding:0;border:1px solid rgba(255,255,255,.4);border-radius:999px;background:rgba(11,28,38,.72);color:#fff;font:inherit;cursor:pointer;appearance:none;-webkit-appearance:none;transition:background .2s ease,border-color .2s ease;}';
+		$css .= '.abh-note-embed-close:hover,.abh-note-embed-close:focus{background:#C98C28;border-color:#C98C28;color:#fff;outline:none;}';
+		$css .= '.abh-note-embed-close-icon{position:relative;display:block;width:14px;height:14px;}';
+		$css .= '.abh-note-embed-close-icon::before,.abh-note-embed-close-icon::after{content:"";position:absolute;top:50%;left:0;width:14px;height:2px;border-radius:1px;background:currentColor;}';
 		$css .= '.abh-note-embed-close-icon::before{transform:translateY(-50%) rotate(45deg);}';
 		$css .= '.abh-note-embed-close-icon::after{transform:translateY(-50%) rotate(-45deg);}';
 		wp_register_style( 'abh-library', false, array(), '4.0' );
@@ -1467,10 +1467,11 @@ add_action(
     hide.type='button';
     hide.className='abh-note-embed-close';
     hide.setAttribute('aria-label','Hide video');
-    hide.innerHTML='<span class="abh-note-embed-close-icon" aria-hidden="true"></span><span class="abh-note-embed-close-text">Hide video</span>';
+    hide.setAttribute('title','Hide video');
+    hide.innerHTML='<span class="abh-note-embed-close-icon" aria-hidden="true"></span>';
+    stage.appendChild(hide);
     box.classList.add('is-loaded');
     box.appendChild(stage);
-    box.appendChild(hide);
     hide.focus();
   });
 })();

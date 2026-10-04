@@ -953,18 +953,6 @@ html[data-abh-theme="dark"] .abh-note-embed-hint {
   color: var(--abh-muted) !important;
 }
 
-html[data-abh-theme="dark"] .abh-note-embed-close {
-  background: var(--abh-card-2) !important;
-  border-color: var(--abh-border) !important;
-  color: var(--abh-text) !important;
-}
-
-html[data-abh-theme="dark"] .abh-note-embed-close:hover,
-html[data-abh-theme="dark"] .abh-note-embed-close:focus {
-  border-color: #e6b95f !important;
-  color: #e6b95f !important;
-}
-
 html[data-abh-theme="dark"] .abh-library-note-add {
   color: var(--abh-text) !important;
 }
