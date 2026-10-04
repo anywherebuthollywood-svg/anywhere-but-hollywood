@@ -42,6 +42,11 @@ function abh_movie_search_markup( $args = array() ) {
 	$lib_ph      = isset( $args['library_placeholder'] ) ? (string) $args['library_placeholder'] : 'Search personal library…';
 	$value       = isset( $args['value'] ) ? (string) $args['value'] : '';
 	$shown_ph    = ( $mode === 'library' ) ? $lib_ph : $placeholder;
+	// The compact "Search..." copy suits the member combo box, whose Catalog /
+	// Library toggle already names what is being searched. A signed-out box has
+	// no toggle, so on mobile it keeps the full catalog placeholder instead.
+	$mobile_ph   = $combo ? 'Search...' : $placeholder;
+
 	$ajax        = admin_url( 'admin-ajax.php' );
 	$nonce       = wp_create_nonce( 'abh_ensure_movie' );
 	$rest        = rest_url( 'abh/v1/search' );
@@ -54,7 +59,7 @@ function abh_movie_search_markup( $args = array() ) {
 	$credit      = $combo ? '' : ( function_exists( 'abh_tmdb_attribution_markup' ) ? abh_tmdb_attribution_markup( 'compact' ) : '' );
 	ob_start();
 	?>
-<form class="abh-movie-search<?php echo $combo ? ' is-combo' : ''; ?>" id="<?php echo esc_attr( $id ); ?>" role="search" data-ajax="<?php echo esc_url( $ajax ); ?>" data-nonce="<?php echo esc_attr( $nonce ); ?>" data-rest="<?php echo esc_url( $rest ); ?>" data-mode="<?php echo esc_attr( $mode ); ?>" data-library-url="<?php echo esc_url( $library_url ); ?>" data-library-rest="<?php echo esc_url( $lib_rest ); ?>" data-rest-nonce="<?php echo esc_attr( $rest_nonce ); ?>" data-catalog-placeholder="<?php echo esc_attr( $placeholder ); ?>" data-library-placeholder="<?php echo esc_attr( $lib_ph ); ?>" data-catalog-placeholder-mobile="Search..." data-library-placeholder-mobile="Search...">
+<form class="abh-movie-search<?php echo $combo ? ' is-combo' : ''; ?>" id="<?php echo esc_attr( $id ); ?>" role="search" data-ajax="<?php echo esc_url( $ajax ); ?>" data-nonce="<?php echo esc_attr( $nonce ); ?>" data-rest="<?php echo esc_url( $rest ); ?>" data-mode="<?php echo esc_attr( $mode ); ?>" data-library-url="<?php echo esc_url( $library_url ); ?>" data-library-rest="<?php echo esc_url( $lib_rest ); ?>" data-rest-nonce="<?php echo esc_attr( $rest_nonce ); ?>" data-catalog-placeholder="<?php echo esc_attr( $placeholder ); ?>" data-library-placeholder="<?php echo esc_attr( $lib_ph ); ?>" data-catalog-placeholder-mobile="<?php echo esc_attr( $mobile_ph ); ?>" data-library-placeholder-mobile="Search...">
 	<div class="abh-movie-search-box<?php echo $combo ? ' has-modes' : ''; ?>">
 		<div class="abh-movie-search-field">
 		<?php if ( $combo ) : ?>

@@ -1,5 +1,4 @@
 const { test, expect } = require('@playwright/test');
-const { mobileNav } = require('./support/nav');
 
 function headerSearch(page) {
   return page.locator('form.abh-movie-search').first();
@@ -17,9 +16,9 @@ test.describe('movie search', { tag: '@anonymous' }, () => {
     await page.goto('/');
     const input = headerSearch(page).locator('input[type="search"]');
     await expect(input).toBeVisible();
-    // Compact layouts get the short copy, desktop the long one.
-    const placeholder = mobileNav(page) ? 'Search...' : 'Search (almost) any movie...';
-    await expect(input).toHaveAttribute('placeholder', placeholder);
+    // Signed out there is no Catalog / Library toggle, so the field names what
+    // it searches on both the compact and the desktop layout.
+    await expect(input).toHaveAttribute('placeholder', 'Search (almost) any movie...');
     await expect(headerSearch(page).locator('.abh-search-mode')).toHaveCount(0);
   });
 
