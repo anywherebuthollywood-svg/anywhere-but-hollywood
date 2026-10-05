@@ -160,6 +160,8 @@ test.describe('member', () => {
     await page.getByRole('link', { name: 'View Library Entry' }).click();
     await expect(page).toHaveURL(/\/library\/entry\/\d+\/?$/);
     await expect(page.locator('#primary')).toContainText(title);
+    await expect(page.locator('.saved-movie-kicker')).toHaveText('Private library entry');
+    await expect(page.getByRole('link', { name: 'View public page', exact: true })).toBeVisible();
     // The header's My Library icon (an aria-labelled link) owns that trip now,
     // so the entry no longer repeats it as an in-page back link.
     await expect(page.locator('.header-library-invite .header-library-invite-copy.is-icon')).toHaveAttribute('aria-label', 'My Library');
