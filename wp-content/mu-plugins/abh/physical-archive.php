@@ -27,7 +27,8 @@ function abh_physical_archive_movie( $movie_id, $label = "claude" ) {
 			$fields           = function_exists( "abh_edition_fields_from_post" )
 				? abh_edition_fields_from_post( $post->ID )
 				: array();
-			$fields["source"] = (string) get_post_meta( $post->ID, "abh_disc_source", true );
+			$fields["source"]   = (string) get_post_meta( $post->ID, "abh_disc_source", true );
+			$fields["provider"] = (string) get_post_meta( $post->ID, "abh_disc_provider", true );
 			$fields["id"]     = (int) $post->ID;
 			$rows[]           = $fields;
 		}

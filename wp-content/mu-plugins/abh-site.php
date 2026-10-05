@@ -36,6 +36,8 @@ require_once __DIR__ . "/abh/physical-catalogs.php";
 require_once __DIR__ . "/abh/ebay.php";
 require_once __DIR__ . "/abh/upcmdb.php";
 require_once __DIR__ . "/abh/upcitemdb.php";
+require_once __DIR__ . "/abh/orbit.php";
+require_once __DIR__ . "/abh/orbit-snapshot.php";
 require_once __DIR__ . "/abh/amazon.php";
 require_once __DIR__ . "/abh/discs.php";
 require_once __DIR__ . "/abh/physical-archive.php";

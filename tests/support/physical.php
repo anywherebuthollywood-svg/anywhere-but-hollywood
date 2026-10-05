@@ -1368,4 +1368,755 @@ if ( $action === 'thin-notice' ) {
 	return;
 }
 
+/**
+ * Orbit DVD is read one film at a time, and what happens when the shop refuses
+ * is as much the point as what it answers: nothing in a test may reach a third
+ * party, so both are stubbed here.
+ *
+ * The stub answers the shapes the shop really sends — a search with its products
+ * nested under resources.results, a product read with the product on its own —
+ * for the case this leg exists for: The Fury, a Twilight Time Blu-ray no in-print
+ * catalog carries, where the shop's own SKU is the barcode (851789003443, and
+ * 851789003443U on the second-hand copy). The rows below are that harvest's own
+ * reading, not an invention.
+ *
+ * Under test: the reading (format, label, barcode, region), the search (one
+ * request, the title alone, unavailable products asked for), the cache (a second
+ * call answers with no request at all), the folding (two copies of one pressing
+ * are one row), and the padding rule that leaves Orbit switched off until an
+ * admin turns it on.
+ */
+if ( $action === 'orbit-leg' ) {
+	// A search files what it read into the copy kept beside this leg, so this
+	// pass has to know where the table stood before it began: the rows it adds
+	// are its own, and they go back out with it.
+	global $wpdb;
+	abh_orbit_snapshot_maybe_install();
+	$table  = abh_orbit_snapshot_table();
+	$max_id = (int) $wpdb->get_var( 'SELECT MAX(id) FROM ' . $table );
+	// The leg's own caches and any pause are this action's business, and a raw
+	// DELETE would not do: get_transient() keeps what it reads for the rest of
+	// the request, so clearing has to go through the API to be seen.
+	$forget = function () {
+		abh_orbit_forget_refusal();
+		foreach ( array( 'suggest:The Fury', 'product:the-fury-twilight-time', 'product:the-fury-twilight-time-used' ) as $part ) {
+			delete_transient( abh_orbit_cache_key( $part ) );
+		}
+	};
+	$forget();
+
+	$asked   = array();
+	$headers = array();
+	$reply   = function ( $payload, $code = 200 ) {
+		return array(
+			'headers'  => array(),
+			'body'     => is_string( $payload ) ? $payload : wp_json_encode( $payload ),
+			'response' => array( 'code' => (int) $code, 'message' => 'OK' ),
+			'cookies'  => array(),
+			'filename' => null,
+		);
+	};
+	$stub    = function ( $preempt, $args, $url ) use ( &$asked, &$headers, $reply ) {
+		$url = (string) $url;
+		if ( false === strpos( $url, 'orbitdvd.com' ) ) {
+			return $preempt;
+		}
+		$asked[]   = $url;
+		$headers[] = isset( $args['headers'] ) && is_array( $args['headers'] ) ? $args['headers'] : array();
+		if ( false !== strpos( $url, 'the-fury-twilight-time-used.json' ) ) {
+			// The read that turns the second-hand row into a barcode, and names
+			// the format the search answer left out.
+			return $reply(
+				array(
+					'product' => array(
+						'title'        => 'The Fury (Twilight Time) USED',
+						'handle'       => 'the-fury-twilight-time-used',
+						'vendor'       => 'Orbit DVD',
+						'product_type' => 'Used Blu-Ray',
+						'body_html'    => '<p>Region Free.</p>',
+						'tags'         => array( 'Used', 'Used Movies' ),
+						'variants'     => array(
+							array( 'sku' => '851789003443U', 'barcode' => '', 'available' => false ),
+						),
+					),
+				)
+			);
+		}
+		if ( false !== strpos( $url, 'the-fury-twilight-time.json' ) ) {
+			return $reply(
+				array(
+					'product' => array(
+						'title'        => 'The Fury (Twilight Time)',
+						'handle'       => 'the-fury-twilight-time',
+						'vendor'       => 'Orbit DVD',
+						'product_type' => 'New Blu-Ray',
+						'body_html'    => '<p>Region Free.</p>',
+						'tags'         => array( 'Twilight Time' ),
+						'variants'     => array(
+							array( 'sku' => '851789003443', 'barcode' => '', 'available' => false ),
+						),
+					),
+				)
+			);
+		}
+		return $reply(
+			array(
+				'resources' => array(
+					'results' => array(
+						'products' => array(
+							array(
+								// A search answer's own shape, as the live probe
+								// found it: the type under `type`, no variants at
+								// all, and the format in the tags.
+								'title'    => 'The Fury (Twilight Time)',
+								'handle'   => 'the-fury-twilight-time',
+								'vendor'   => 'Orbit DVD',
+								'type'     => '',
+								'body'     => '<p>Region Free.</p>',
+								'tags'     => array( 'New Blu-Ray', 'Twilight Time' ),
+								'variants' => array(),
+							),
+							array(
+								// A second-hand row as the shop really files it:
+								// no type, no variants, and tags that name no
+								// format — so its format and its barcode are only
+								// in the product read.
+								'title'    => 'The Fury (Twilight Time) USED',
+								'handle'   => 'the-fury-twilight-time-used',
+								'vendor'   => 'Orbit DVD',
+								'type'     => '',
+								'tags'     => array( 'Used', 'Used Movies' ),
+								'variants' => array(),
+							),
+							array(
+								'title'    => 'The Fury Poster Only',
+								'handle'   => 'the-fury-poster',
+								'vendor'   => 'Orbit DVD',
+								'type'     => '',
+								'tags'     => array(),
+								'variants' => array(),
+							),
+						),
+					),
+				),
+			)
+		);
+	};
+	add_filter( 'pre_http_request', $stub, 10, 3 );
+
+	$facts = array( 'title' => 'The Fury', 'year' => '1978' );
+	$rows  = abh_orbit_search_editions( $facts, '' );
+	$first = count( $asked );
+	$row   = is_array( $rows ) && isset( $rows[0] ) ? $rows[0] : array();
+
+	// A second call: the same answer, out of the cache.
+	$again  = abh_orbit_search_editions( $facts, '' );
+	$second = count( $asked );
+	remove_filter( 'pre_http_request', $stub, 10 );
+
+	$raw    = isset( $asked[0] ) ? (string) $asked[0] : '';
+	$url    = urldecode( $raw );
+	$agent  = isset( $headers[0]['User-Agent'] ) ? (string) $headers[0]['User-Agent'] : '';
+	$have   = array( array( 'format' => 'blu-ray', 'label' => 'Twilight Time', 'upc' => '851789003443' ) );
+	$merged = abh_orbit_merge_rows( $have, $rows );
+	$fury   = abh_orbit_product_to_fields(
+		array(
+			'title'        => 'The Fury (Twilight Time) USED',
+			'vendor'       => 'Orbit DVD',
+			'product_type' => 'Used Blu-Ray',
+			'tags'         => array(),
+			'variants'     => array( array( 'sku' => '851789003443U', 'barcode' => '', 'available' => false ) ),
+		),
+		$facts
+	);
+
+	// How a provider that is not in a saved list arrives: this asks the padding
+	// rule directly rather than editing the saved list.
+	$fresh = abh_physical_catalog_entries_from_post( array(), array() );
+	$pad   = array();
+	foreach ( $fresh as $entry ) {
+		$pad[ $entry['provider'] ] = abh_physical_catalog_enabled( $entry );
+	}
+
+	// Leave nothing behind: not a cached answer, not a pause, and not the row
+	// the stub's reading filed in the copy of the shop's catalog.
+	$forget();
+	$wpdb->query( sprintf( 'DELETE FROM %s WHERE id > %d', $table, $max_id ) );
+	$left = (int) $wpdb->get_var( sprintf( 'SELECT COUNT(*) FROM %s WHERE id > %d', $table, $max_id ) );
+
+	abh_test_physical_json(
+		array(
+			'requests'          => $first,
+			'cached_requests'   => $second - $first,
+			'title_only'        => $url !== '' && false !== strpos( $url, 'q=The Fury' ) && false === strpos( $url, '1978' ),
+			'unavailable_asked' => false !== strpos( $url, '[unavailable_products]=show' ),
+			// The title is encoded in the URL itself — a raw space is not a URL,
+			// which is why the live probe answered nothing for one — and no
+			// `fields` argument is sent, because this shop answers one with 422.
+			'encoded_query'     => $raw !== '' && false === strpos( $raw, ' ' ),
+			'no_fields_arg'     => $url !== '' && false === strpos( $url, '[fields]' ),
+			'named_agent'       => $agent !== '' && false !== stripos( $agent, 'anywherebuthollywood' ),
+			'rows'              => is_array( $rows ) ? count( $rows ) : -1,
+			'format'            => isset( $row['format'] ) ? (string) $row['format'] : '',
+			'label'             => isset( $row['label'] ) ? (string) $row['label'] : '',
+			'upc'               => isset( $row['upc'] ) ? (string) $row['upc'] : '',
+			'region'            => isset( $row['region'] ) ? (string) $row['region'] : '',
+			'second_rows'       => is_array( $again ) ? count( $again ) : -1,
+			'merged'            => count( $merged ),
+			'fury_upc'          => is_array( $fury ) && isset( $fury['upc'] ) ? (string) $fury['upc'] : '',
+			'fury_us_format'    => is_array( $fury ) && isset( $fury['format'] ) ? (string) $fury['format'] : '',
+			'fury_us_label'     => is_array( $fury ) && isset( $fury['label'] ) ? (string) $fury['label'] : '',
+			'padded_orbit_on'   => isset( $pad['orbit'] ) ? (bool) $pad['orbit'] : true,
+			'padded_upcmdb_on'  => isset( $pad['upcmdb'] ) ? (bool) $pad['upcmdb'] : false,
+			'left'              => abh_orbit_budget_left(),
+			'cooling'           => abh_orbit_cooling_down(),
+			// The copy is left as it was found: what this pass filed went back
+			// out with it, so no later test reads a stub's row as a real one.
+			'snapshot_left'     => $left,
+		)
+	);
+	return;
+}
+
+/**
+ * When the shop refuses, the leg leaves the cascade alone.
+ *
+ * Orbit answers a burst with HTTP 429 and a "Verifying your connection…" page,
+ * which is what this stub sends — once as a status, and once as a 200 whose body
+ * is the challenge, since the shop does both. The leg must answer with no rows
+ * rather than with an error (abh_physical_catalog_run() stops asking the
+ * databases behind a lead that errors while nothing has been found yet, which is
+ * not a cost a bonus source may charge), it must remember the refusal, and while
+ * it remembers it must not send one further request.
+ */
+if ( $action === 'orbit-pause' ) {
+	$forget = function () {
+		abh_orbit_forget_refusal();
+		delete_transient( abh_orbit_cache_key( 'suggest:ABH Playwright Orbit Pause' ) );
+	};
+	$forget();
+
+	$asked   = array();
+	$body    = '<!DOCTYPE html><html><head><title>Verifying your connection...</title></head><body>Checking your browser.</body></html>';
+	$answer  = function ( $code ) use ( $body ) {
+		return array(
+			'headers'  => array(),
+			'body'     => $body,
+			'response' => array( 'code' => (int) $code, 'message' => 'Whatever' ),
+			'cookies'  => array(),
+			'filename' => null,
+		);
+	};
+	$stub    = function ( $preempt, $args, $url ) use ( &$asked, $answer ) {
+		unset( $args );
+		if ( false === strpos( (string) $url, 'orbitdvd.com' ) ) {
+			return $preempt;
+		}
+		$asked[] = (string) $url;
+		return $answer( 429 );
+	};
+	$facts    = array( 'title' => 'ABH Playwright Orbit Pause', 'year' => 1999 );
+	$existing = array( array( 'format' => 'dvd', 'label' => 'ABH Playwright Physical' ) );
+
+	add_filter( 'pre_http_request', $stub, 10, 3 );
+	$kept    = abh_physical_catalog_leg( 'orbit', $existing, $facts, '' );
+	$refused = count( $asked );
+	$paused  = abh_orbit_cooling_down();
+
+	// While the refusal stands, nothing else leaves the box: not the search the
+	// cascade would make, and not the product read either.
+	$asked = array();
+	$again = abh_physical_catalog_leg( 'orbit', $existing, $facts, '' );
+	$quiet = count( $asked );
+	$rows  = abh_orbit_search_editions( $facts, '' );
+	$quiet2 = count( $asked );
+	remove_filter( 'pre_http_request', $stub, 10 );
+
+	// A 200 whose body is the challenge is the same refusal.
+	$forget();
+	$asked = array();
+	$soft = function ( $preempt, $args, $url ) use ( &$asked, $answer ) {
+		unset( $args );
+		if ( false === strpos( (string) $url, 'orbitdvd.com' ) ) {
+			return $preempt;
+		}
+		$asked[] = (string) $url;
+		return $answer( 200 );
+	};
+	add_filter( 'pre_http_request', $soft, 10, 3 );
+	$challenged = abh_orbit_search_editions( $facts, '' );
+	remove_filter( 'pre_http_request', $soft, 10 );
+	$challenge_paused = abh_orbit_cooling_down();
+	$challenge_asked  = count( $asked );
+
+	// Hand the site back exactly as it was found.
+	$forget();
+	$restored = ! abh_orbit_cooling_down();
+
+	abh_test_physical_json(
+		array(
+			'refused_requests' => $refused,
+			'not_error'        => ! is_wp_error( $kept ),
+			'kept_rows'        => is_array( $kept ) ? count( $kept ) : -1,
+			'kept_same'        => is_array( $kept ) && isset( $kept[0]['label'] ) && 'ABH Playwright Physical' === $kept[0]['label'],
+			'paused'           => $paused,
+			'quiet_requests'   => $quiet,
+			'quiet_search'     => $quiet2 === $quiet,
+			'quiet_rows'       => is_array( $rows ) ? count( $rows ) : -1,
+			'quiet_same'       => is_array( $again ) && isset( $again[0]['label'] ) && 'ABH Playwright Physical' === $again[0]['label'],
+			'challenge_asked'  => $challenge_asked,
+			'challenge_paused' => $challenge_paused,
+			'challenge_rows'   => is_array( $challenged ) ? count( $challenged ) : -1,
+			'restored'         => $restored,
+		)
+	);
+	return;
+}
+
+/**
+ * The copy of Orbit's catalog that is kept beside this leg: what a search files
+ * into it, what it answers with when the shop pauses, and what the admin is told
+ * about both.
+ *
+ * Nothing here reaches the shop. The search, the two product reads and the
+ * refusal are all answered by a stub, and every row carries an ABH Playwright
+ * handle, so the table can be given back exactly as it was found. The saved
+ * catalog list and the two alert options are backed up rather than put back,
+ * because the notices they raise are read by the page the next test opens — the
+ * check action is what restores them.
+ */
+if ( $action === 'orbit-snapshot' ) {
+	global $wpdb;
+	abh_orbit_snapshot_maybe_install();
+	$table = abh_orbit_snapshot_table();
+
+	$backup = get_option( 'abh_playwright_orbit_saved', array() );
+	if ( ! is_array( $backup ) || $backup === array() ) {
+		$backup = array();
+		foreach ( array( 'abh_physical_catalogs', 'abh_orbit_used_log', 'abh_orbit_alert_used', 'abh_orbit_alert_blocked' ) as $name ) {
+			$backup[ $name ] = get_option( $name, '__missing__' );
+		}
+	}
+	// Saved once and then kept: a re-run must not hand the check action its own
+	// modified list to call "as it was".
+	update_option( 'abh_playwright_orbit_saved', $backup, false );
+
+	// Only Orbit is left switched on, so nothing else in the cascade can be
+	// asked by accident, and the two alert options start empty so the mail this
+	// pass sends is really sent rather than suppressed as today's second note.
+	$list = array();
+	foreach ( abh_physical_catalog_entries() as $entry ) {
+		$list[] = array(
+			'id'       => $entry['id'],
+			'provider' => $entry['provider'],
+			'fields'   => isset( $entry['fields'] ) ? $entry['fields'] : array(),
+			'enabled'  => 'orbit' === $entry['provider'],
+		);
+	}
+	update_option( 'abh_physical_catalogs', $list );
+	$on = false;
+	foreach ( $list as $entry ) {
+		if ( 'orbit' === $entry['provider'] ) {
+			$on = true;
+		}
+	}
+	foreach ( array( 'abh_orbit_used_log', 'abh_orbit_alert_used', 'abh_orbit_alert_blocked' ) as $name ) {
+		delete_option( $name );
+	}
+	$wpdb->query( "DELETE FROM " . $table . " WHERE handle LIKE 'abh-playwright%'" );
+	// The leg's own caches and any pause are this action's business: without
+	// this, a second run inside the cache's hour would answer the search from
+	// the transient and cost no request at all, which is not what is asserted.
+	abh_orbit_forget_refusal();
+	foreach ( array( 'suggest:ABH Playwright Orbit Copy', 'product:abh-playwright-orbit-copy', 'product:abh-playwright-orbit-copy-used' ) as $part ) {
+		delete_transient( abh_orbit_cache_key( $part ) );
+	}
+
+	$facts = array( 'title' => 'ABH Playwright Orbit Copy', 'year' => '1978' );
+	$asked = array();
+	$reply = function ( $payload, $code = 200 ) {
+		return array(
+			'headers'  => array(),
+			'body'     => is_string( $payload ) ? $payload : wp_json_encode( $payload ),
+			'response' => array( 'code' => (int) $code, 'message' => 'OK' ),
+			'cookies'  => array(),
+			'filename' => null,
+		);
+	};
+	// The shop's own shapes: a search answer with its rows nested under
+	// resources.results and no variants at all, and a product read with the
+	// product on its own. The poster is the row a search answer carries that this
+	// leg drops, and the second-hand copy is the row whose format and barcode
+	// exist only in the product read.
+	$stub = function ( $preempt, $args, $url ) use ( &$asked, $reply ) {
+		unset( $args );
+		$url = (string) $url;
+		if ( false === strpos( $url, 'orbitdvd.com' ) ) {
+			return $preempt;
+		}
+		$asked[] = $url;
+		if ( false !== strpos( $url, 'abh-playwright-orbit-copy-used.json' ) ) {
+			return $reply(
+				array(
+					'product' => array(
+						'title'        => 'ABH Playwright Orbit Copy USED',
+						'handle'       => 'abh-playwright-orbit-copy-used',
+						'vendor'       => 'Orbit DVD',
+						'product_type' => 'Used Blu-Ray',
+						'body_html'    => '<p>Region Free.</p>',
+						'tags'         => array( 'Used', 'Used Movies' ),
+						'variants'     => array( array( 'sku' => '851789003443U', 'barcode' => '', 'available' => false ) ),
+					),
+				)
+			);
+		}
+		if ( false !== strpos( $url, 'abh-playwright-orbit-copy.json' ) ) {
+			return $reply(
+				array(
+					'product' => array(
+						'title'        => 'ABH Playwright Orbit Copy',
+						'handle'       => 'abh-playwright-orbit-copy',
+						'vendor'       => 'Orbit DVD',
+						'product_type' => 'New Blu-Ray',
+						'body_html'    => '<p>Region Free.</p>',
+						'tags'         => array( 'Twilight Time' ),
+						'variants'     => array( array( 'sku' => '851789003443', 'barcode' => '', 'available' => false ) ),
+					),
+				)
+			);
+		}
+		return $reply(
+			array(
+				'resources' => array(
+					'results' => array(
+						'products' => array(
+							array(
+								'title'    => 'ABH Playwright Orbit Copy',
+								'handle'   => 'abh-playwright-orbit-copy',
+								'vendor'   => 'Orbit DVD',
+								'type'     => '',
+								'body'     => '<p>Region Free.</p>',
+								'tags'     => array( 'New Blu-Ray', 'Twilight Time' ),
+								'variants' => array(),
+							),
+							array(
+								'title'    => 'ABH Playwright Orbit Copy USED',
+								'handle'   => 'abh-playwright-orbit-copy-used',
+								'vendor'   => 'Orbit DVD',
+								'type'     => '',
+								'tags'     => array( 'Used', 'Used Movies' ),
+								'variants' => array(),
+							),
+							array(
+								'title'    => 'ABH Playwright Orbit Copy Poster Only',
+								'handle'   => 'abh-playwright-orbit-copy-poster',
+								'vendor'   => 'Orbit DVD',
+								'type'     => '',
+								'tags'     => array(),
+								'variants' => array(),
+							),
+						),
+					),
+				),
+			)
+		);
+	};
+	add_filter( 'pre_http_request', $stub, 10, 3 );
+
+	$enabled  = abh_orbit_snapshot_enabled();
+	$live     = abh_physical_catalog_leg( 'orbit', array(), $facts, '' );
+	$requests = count( $asked );
+	$row      = is_array( $live ) && isset( $live[0] ) ? $live[0] : array();
+	$used     = abh_orbit_alert_used_get();
+	$filed    = (int) $wpdb->get_var( "SELECT COUNT(*) FROM " . $table . " WHERE handle LIKE 'abh-playwright%'" );
+	$formats  = (array) $wpdb->get_col( "SELECT DISTINCT format FROM " . $table . " WHERE handle LIKE 'abh-playwright%'" );
+	$poster   = (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM " . $table . " WHERE handle = %s", 'abh-playwright-orbit-copy-poster' ) );
+
+	// The pause. The search answer is forgotten so the refusal is really asked
+	// for, and the shop answers the way it does when it thinks it is being
+	// scraped: a 429, which the leg remembers as a pause rather than as a
+	// failure. What comes back is the copy, tagged, and never an error.
+	$break = function ( $preempt, $args, $url ) use ( &$asked, $reply ) {
+		unset( $args );
+		if ( false === strpos( (string) $url, 'orbitdvd.com' ) ) {
+			return $preempt;
+		}
+		$asked[] = (string) $url;
+		return $reply( '<!DOCTYPE html><html><head><title>Verifying your connection...</title></head></html>', 429 );
+	};
+	remove_filter( 'pre_http_request', $stub, 10 );
+	add_filter( 'pre_http_request', $break, 10, 3 );
+	delete_transient( abh_orbit_cache_key( 'suggest:ABH Playwright Orbit Copy' ) );
+	$before = count( $asked );
+	$stopped = abh_physical_catalog_leg( 'orbit', array(), $facts, '' );
+	$pause_requests = count( $asked ) - $before;
+	remove_filter( 'pre_http_request', $break, 10 );
+	$cooling = abh_orbit_cooling_down();
+	$copy    = is_array( $stopped ) && isset( $stopped[0] ) ? $stopped[0] : array();
+	$blocked = abh_orbit_alert_blocked_get();
+	$again   = abh_orbit_alert_used_get();
+	$report  = function_exists( 'abh_orbit_snapshot_report' ) ? abh_orbit_snapshot_report() : '';
+	$counts  = abh_orbit_snapshot_counts();
+
+	// The pause itself is handed back here: the notices are what the page test
+	// reads, and a cooldown left behind would only make the next Orbit test wait.
+	abh_orbit_forget_refusal();
+
+	abh_test_physical_json(
+		array(
+			'enabled'           => $enabled,
+			'catalog_on'        => $on,
+			// The shop is asked first: one search and the two product reads the
+			// two real rows cost, with the poster dropped before any read.
+			'requests'          => $requests,
+			'rows'              => is_array( $live ) ? count( $live ) : -1,
+			'not_error'         => ! is_wp_error( $live ),
+			'provider'          => isset( $row['provider'] ) ? (string) $row['provider'] : '',
+			'format'            => isset( $row['format'] ) ? (string) $row['format'] : '',
+			'label'             => isset( $row['label'] ) ? (string) $row['label'] : '',
+			'upc'               => isset( $row['upc'] ) ? (string) $row['upc'] : '',
+			'region'            => isset( $row['region'] ) ? (string) $row['region'] : '',
+			// What the same search filed while it read, which is the copy growing
+			// with no extra request: two pressings, and no poster.
+			'filed'             => $filed,
+			'filed_formats'     => $formats,
+			'poster_filed'      => $poster,
+			// The receipt.
+			'used_alert'        => $used !== array(),
+			'used_films'        => isset( $used['films'] ) ? (int) $used['films'] : 0,
+			'used_mailed'       => ! empty( $used['mailed'] ),
+			'used_total'        => isset( $used['total'] ) ? (int) $used['total'] : 0,
+			// The refusal: one request, the pause remembered, and the copy
+			// answering with the row the search just filed.
+			'pause_requests'    => $pause_requests,
+			'cooling'           => $cooling,
+			'fallback_rows'     => is_array( $stopped ) ? count( $stopped ) : -1,
+			'fallback_error'    => is_wp_error( $stopped ),
+			'fallback_provider' => isset( $copy['provider'] ) ? (string) $copy['provider'] : '',
+			'fallback_format'   => isset( $copy['format'] ) ? (string) $copy['format'] : '',
+			'fallback_label'    => isset( $copy['label'] ) ? (string) $copy['label'] : '',
+			'fallback_upc'      => isset( $copy['upc'] ) ? (string) $copy['upc'] : '',
+			'used_after'        => isset( $again['total'] ) ? (int) $again['total'] : 0,
+			// The warning.
+			'blocked_alert'     => $blocked !== array(),
+			'blocked_rows'      => isset( $blocked['rows'] ) ? (int) $blocked['rows'] : 0,
+			'blocked_mailed'    => ! empty( $blocked['mailed'] ),
+			'blocked_pause'     => isset( $blocked['message'] ) && false !== strpos( (string) $blocked['message'], 'pause' ),
+			// The line the settings row shows, and the copy's own count.
+			'report_orbit'      => false !== strpos( $report, 'Orbit DVD:' ),
+			'report_copy'       => false !== strpos( $report, 'copy of its catalog is filed here' ),
+			'counts'            => isset( $counts['rows'] ) ? (int) $counts['rows'] : 0,
+		)
+	);
+	return;
+}
+
+
+/**
+ * The slow walk: one page at a time, off Live, and the export that puts a table
+ * back after a deploy did not carry it.
+ *
+ * The stub answers a page of two pressings, which is short of the page size, so
+ * the walk reads the catalog as covered: it notes the date and writes the copy
+ * beside the plugin. That file is put back byte for byte before this answers, so
+ * a test run never leaves its own rows in a committed file.
+ */
+if ( $action === 'orbit-snapshot-walk' ) {
+	global $wpdb;
+	abh_orbit_snapshot_maybe_install();
+	$table = abh_orbit_snapshot_table();
+
+	$saved = array();
+	foreach ( array( 'abh_physical_catalogs', 'abh_orbit_snapshot_page', 'abh_orbit_snapshot_at', 'abh_orbit_snapshot_last' ) as $name ) {
+		$saved[ $name ] = get_option( $name, '__missing__' );
+	}
+	$file = abh_orbit_snapshot_export_path();
+	$held = is_readable( $file ) ? (string) file_get_contents( $file ) : null;
+
+	$on = array();
+	foreach ( abh_physical_catalog_entries() as $entry ) {
+		$on[] = array(
+			'id'       => $entry['id'],
+			'provider' => $entry['provider'],
+			'fields'   => isset( $entry['fields'] ) ? $entry['fields'] : array(),
+			'enabled'  => 'orbit' === $entry['provider'],
+		);
+	}
+	update_option( 'abh_physical_catalogs', $on );
+	delete_option( 'abh_orbit_snapshot_page' );
+	delete_option( 'abh_orbit_snapshot_at' );
+	$wpdb->query( "DELETE FROM " . $table . " WHERE handle LIKE 'abh-playwright%'" );
+	abh_orbit_forget_refusal();
+
+	$asked = array();
+	$reply = function ( $payload ) {
+		return array(
+			'headers'  => array(),
+			'body'     => wp_json_encode( $payload ),
+			'response' => array( 'code' => 200, 'message' => 'OK' ),
+			'cookies'  => array(),
+			'filename' => null,
+		);
+	};
+	$stub = function ( $preempt, $args, $url ) use ( &$asked, $reply ) {
+		unset( $args );
+		if ( false === strpos( (string) $url, 'orbitdvd.com' ) ) {
+			return $preempt;
+		}
+		$asked[] = (string) $url;
+		return $reply(
+			array(
+				'products' => array(
+					array(
+						'title'    => 'ABH Playwright Orbit Walk One',
+						'handle'   => 'abh-playwright-walk-one',
+						'vendor'   => 'Orbit DVD',
+						'type'     => '',
+						'tags'     => array( 'New Blu-Ray', 'Twilight Time' ),
+						'variants' => array(),
+					),
+					array(
+						'title'    => 'ABH Playwright Orbit Walk Two',
+						'handle'   => 'abh-playwright-walk-two',
+						'vendor'   => 'Orbit DVD',
+						'type'     => '',
+						'tags'     => array( 'New DVD' ),
+						'variants' => array(),
+					),
+				),
+			)
+		);
+	};
+	add_filter( 'pre_http_request', $stub, 10, 3 );
+
+	// The cron wrapper first: a walk off Live asks the shop for nothing at all.
+	abh_orbit_snapshot_walk();
+	$cron_run = count( $asked );
+
+	$log    = abh_orbit_snapshot_refill( 1 );
+	$walked = count( $asked ) - $cron_run;
+	remove_filter( 'pre_http_request', $stub, 10, 3 );
+
+
+	$written = (int) $wpdb->get_var( "SELECT COUNT(*) FROM " . $table . " WHERE handle LIKE 'abh-playwright-walk%'" );
+	$at      = abh_orbit_snapshot_at();
+	$counts  = abh_orbit_snapshot_counts();
+	$next    = (int) get_option( 'abh_orbit_snapshot_page', 0 );
+	$load    = is_readable( $file ) ? (string) file_get_contents( $file ) : '';
+	$parsed  = '' !== $load ? json_decode( $load, true ) : null;
+	$export  = isset( $log['export'] ) && is_array( $log['export'] ) ? $log['export'] : array();
+	$path    = isset( $export['path'] ) ? (string) $export['path'] : '';
+	$parsed  = is_array( $parsed ) ? $parsed : array();
+
+	// Hand the file back first, then the table and the options.
+	if ( null !== $held ) {
+		@file_put_contents( $file, $held );
+	}
+	$wpdb->query( "DELETE FROM " . $table . " WHERE handle LIKE 'abh-playwright%'" );
+	foreach ( $saved as $name => $value ) {
+		if ( '__missing__' === $value ) {
+			delete_option( $name );
+		} else {
+			update_option( $name, $value );
+		}
+	}
+	$back = is_readable( $file ) ? (string) file_get_contents( $file ) : null;
+
+	abh_test_physical_json(
+		array(
+			// The cron wrapper asks for nothing off Live, and one page is one
+			// request when it is asked for directly.
+			'cron_run'          => $cron_run,
+			'walked'            => $walked,
+			'rows'              => isset( $log['rows'] ) ? (int) $log['rows'] : -1,
+			'pages'             => isset( $log['pages'] ) ? (int) $log['pages'] : -1,
+			'done'              => ! empty( $log['done'] ),
+			'error'             => isset( $log['error'] ) ? (string) $log['error'] : 'missing',
+			// Two rows filed, the page count reset for the next walk, and the
+			// date noted, which is what tells the next run the walk is fresh.
+			'written'           => $written,
+			'page_after'        => $next,
+			'at'                => $at,
+			'counts'            => isset( $counts['rows'] ) ? (int) $counts['rows'] : 0,
+			// The export: written beside the plugin, and readable as the copy.
+			'export_rows'       => isset( $export['rows'] ) ? (int) $export['rows'] : -1,
+			'export_bytes'      => isset( $export['bytes'] ) ? (int) $export['bytes'] : -1,
+			'export_error'      => isset( $export['error'] ) ? (string) $export['error'] : 'missing',
+			'export_path'       => $path,
+			'export_in_exports' => false !== strpos( $path, 'exports/orbit-products.json' ),
+			'export_at'         => isset( $parsed['at'] ) && (int) $parsed['at'] > 0,
+			'export_source'     => isset( $parsed['source'] ) ? (string) $parsed['source'] : '',
+			'export_products'   => isset( $parsed['products'] ) && is_array( $parsed['products'] ) ? count( $parsed['products'] ) : -1,
+			'export_count'      => isset( $parsed['count'] ) ? (int) $parsed['count'] : -1,
+			'export_has_walk'   => false !== strpos( $load, 'abh-playwright-walk' ),
+			// The committed file is back as it was, and so is the table.
+			'export_restored'   => null !== $held && $back === $held,
+			'held'              => null !== $held,
+		)
+	);
+	return;
+}
+
+/**
+ * The last word on the two notices: that the page's own Dismiss links cleared
+ * them, and that the site is handed back as it was found.
+ *
+ * The alerts are left in place by the action that raised them because the
+ * notices are read by the page the spec opens next; this reads them after that
+ * page has been dismissed, then restores the saved catalog list, clears the two
+ * alert options and the running log, and takes the test's own rows out of the
+ * filing table.
+ */
+if ( $action === 'orbit-alert' ) {
+	global $wpdb;
+	$table = abh_orbit_snapshot_table();
+
+	$used    = abh_orbit_alert_used_get();
+	$blocked = abh_orbit_alert_blocked_get();
+	$log     = abh_orbit_used_log();
+	$saved   = get_option( 'abh_playwright_orbit_saved', array() );
+
+	$restored = false;
+	if ( is_array( $saved ) && isset( $saved['abh_physical_catalogs'] ) ) {
+		foreach ( $saved as $name => $value ) {
+			if ( '__missing__' === $value ) {
+				delete_option( $name );
+			} else {
+				update_option( $name, $value );
+			}
+		}
+		$now      = get_option( 'abh_physical_catalogs', '__missing__' );
+		$restored = $now === $saved['abh_physical_catalogs'];
+	}
+	delete_option( 'abh_playwright_orbit_saved' );
+	$wpdb->query( "DELETE FROM " . $table . " WHERE handle LIKE 'abh-playwright%'" );
+	abh_orbit_forget_refusal();
+
+	$left = (int) $wpdb->get_var( "SELECT COUNT(*) FROM " . $table . " WHERE handle LIKE 'abh-playwright%'" );
+	$on   = false;
+	foreach ( abh_physical_catalog_entries() as $entry ) {
+		if ( isset( $entry['provider'] ) && 'orbit' === $entry['provider'] ) {
+			$on = function_exists( 'abh_physical_catalog_enabled' ) ? (bool) abh_physical_catalog_enabled( $entry ) : false;
+		}
+	}
+
+	abh_test_physical_json(
+		array(
+			// Dismissed, not destroyed: the receipt is gone from the screen while
+			// the running summary it fed is still there to be read.
+			'used_cleared'    => $used === array(),
+			'blocked_cleared' => $blocked === array(),
+			'log_films'       => (int) $log['films'],
+			'log_blocked'     => (int) $log['blocked'],
+			// Handed back.
+			'restored'        => $restored,
+			'had_saved'       => is_array( $saved ) && $saved !== array(),
+			'rows_left'       => $left,
+			'cooling'         => abh_orbit_cooling_down(),
+			'orbit_on'        => $on,
+		)
+	);
+	return;
+}
+
 abh_test_physical_json( array( 'error' => 'Unknown action.' ) );

@@ -24,7 +24,7 @@ if ( ! defined( 'ABSPATH' ) ) {
  * search buttons, and the status copy all come from this list, so nothing else
  * changes.
  *
- * @return array Provider slug => spec: label, note, docs, ready, fields.
+ * @return array Provider slug => spec: label, note, docs, ready, fields, default_off.
  */
 function abh_physical_catalog_providers() {
 	$providers = array(
@@ -82,6 +82,16 @@ function abh_physical_catalog_providers() {
 					'required'    => true,
 				),
 			),
+		),
+		'orbit'     => array(
+			'label'       => 'Orbit DVD',
+			'note'        => 'A boutique and out-of-print retailer, asked by title one film at a time. Its own SKU is often the real UPC, which is what finds pressings no catalog lists. It is public, so there is no key; the row ships switched off because the shop rate-limits bursts, and a database that reaches nobody should not cost the ones behind it.',
+			'docs'        => 'https://orbitdvd.com/',
+			'ready'       => 'abh_orbit_ready',
+			// The only database here asked without a key, so its row arrives
+			// off: see abh_physical_catalog_provider_defaults_off().
+			'default_off' => true,
+			'fields'      => array(),
 		),
 	);
 	return apply_filters( 'abh_physical_catalog_providers', $providers );
@@ -257,6 +267,26 @@ function abh_physical_catalog_legacy_entries() {
 }
 
 /**
+ * Whether a database that is not in the saved list arrives switched off.
+ *
+ * A database with a key is set up by pasting one, so a row that arrives switched
+ * on has nothing it can spend until a key is filled in, which is why new rows
+ * arrive on. A database with no key at all — one that reads a public catalog —
+ * is the other case: switched on, it would start asking a third party the moment
+ * the plugin is updated, on every search and every writeup draft, and a search
+ * that reaches nobody would cost the databases behind it their turn. Orbit DVD
+ * says so in its registry entry, so its row arrives off and an admin turns it on
+ * after reading what it asks.
+ *
+ * @param string $slug Provider slug.
+ * @return bool
+ */
+function abh_physical_catalog_provider_defaults_off( $slug ) {
+	$provider = abh_physical_catalog_provider( $slug );
+	return $provider !== null && ! empty( $provider['default_off'] );
+}
+
+/**
  * How many rows the list holds: one per database in the registry.
  *
  * The registry is the list of databases a search can ask, so this is also the
@@ -314,7 +344,7 @@ function abh_physical_catalog_entries() {
 			'id'       => abh_physical_catalog_default_id( $slug ),
 			'provider' => $slug,
 			'fields'   => array(),
-			'enabled'  => true,
+			'enabled'  => ! abh_physical_catalog_provider_defaults_off( $slug ),
 		);
 	}
 	return $entries;
@@ -525,6 +555,28 @@ function abh_physical_catalog_leg( $provider, $editions, $facts, $prompt ) {
 			}
 		}
 		return $editions;
+	}
+	if ( $provider === 'orbit' && function_exists( 'abh_orbit_search_editions' ) ) {
+		// Orbit answers with no rows rather than with an error when the shop has
+		// paused us, so a refusal here can never end the cascade the way a dead
+		// key can: the databases behind it still get their turn. Its rows fold
+		// in the way UPCitemdb's do, because both are asking a catalog whether
+		// this is a press of a disc we already have.
+		//
+		// A row can also arrive from the copy of the shop kept beside the leg
+		// when the shop could not be asked at all; the admin is told either way,
+		// because a shop's data being used is worth a receipt, and a copy
+		// answering is worth a warning. See abh_orbit_alert_used().
+		$before     = count( $editions );
+		$from_orbit = abh_orbit_search_editions( $facts, $prompt );
+		if ( is_wp_error( $from_orbit ) ) {
+			return $editions;
+		}
+		$merged = function_exists( 'abh_orbit_merge_rows' ) ? abh_orbit_merge_rows( $editions, $from_orbit ) : array_merge( $editions, $from_orbit );
+		if ( count( $merged ) > $before && function_exists( 'abh_orbit_alert_used' ) ) {
+			abh_orbit_alert_used( 1 );
+		}
+		return $merged;
 	}
 	return $editions;
 }
@@ -806,7 +858,7 @@ function abh_physical_catalog_entries_from_post( $posted, $current = null ) {
 			'id'       => $id,
 			'provider' => $slug,
 			'fields'   => $carried !== null ? $carried['fields'] : array(),
-			'enabled'  => $carried !== null ? abh_physical_catalog_enabled( $carried ) : true,
+			'enabled'  => $carried !== null ? abh_physical_catalog_enabled( $carried ) : ! abh_physical_catalog_provider_defaults_off( $slug ),
 		);
 	}
 	return $entries;
@@ -1002,6 +1054,9 @@ function abh_physical_catalog_settings_html() {
 	$html   = '<div class="abh-catalogs" id="abh_catalogs">';
 	$html  .= '<p class="description">Search Physical Media asks these databases in the order they are listed. The first row that is switched on and set up is the one a search starts from, and the rows under it are its backups. Move up and Move down change that order: a row takes its own saved key with it. Every row keeps a box, the top row included, so unchecking one stops that database being asked on a manual search or in a writeup draft while its key stays on file. Only a manual search and a writeup draft ask these databases; the site\'s own search never does. Leave a key blank to keep the one already saved; paste to replace it.</p>';
 	$html  .= '<p class="description abh-catalog-summary"><strong>Saved Databases:</strong> ' . esc_html( $named ? implode( '. ', $named ) . '.' : 'none yet.' ) . '</p>';
+	if ( function_exists( 'abh_orbit_snapshot_report' ) ) {
+		$html .= abh_orbit_snapshot_report();
+	}
 	$html  .= '<div class="abh-catalog-rows" id="abh_catalog_rows" data-count="' . (int) $count . '">';
 	foreach ( $listed as $index => $entry ) {
 		$html .= abh_physical_catalog_row_html( $entry['id'], $entry, $index );
