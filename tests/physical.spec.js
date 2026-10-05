@@ -495,6 +495,65 @@ test.describe('physical media refresh', () => {
     await expect(page.locator('#abh_physical_status')).toContainText('Primary:');
   });
 
+  test('a film still in theatres returns no disc editions', () => {
+    const check = wp('film-identity');
+    if (check.error) {
+      throw new Error(check.error);
+    }
+    expect(check.ready).toBe(true);
+    // Still in theatres: the search answers empty and never asks a catalog, so an
+    // earlier film that shares the title is never even seen.
+    expect(check.theatres_asked).toBe(false);
+    expect(check.theatres_count).toBe(0);
+    // Past the theatrical window, records that name another film are dropped,
+    // whether they are caught by the IMDb id or by their own year.
+    expect(check.wrong_imdb_count).toBe(0);
+    expect(check.wrong_year_count).toBe(0);
+    // The film's own records are kept.
+    expect(check.own_count).toBeGreaterThan(0);
+    // Discs can land at 60 days, so a film 75 days out is asked; but an empty
+    // answer that soon is still expected, so it is not queued as missing discs.
+    expect(check.boundary_asked).toBe(true);
+    expect(check.boundary_missed).toBe(true);
+    expect(check.boundary_queued).toBe(false);
+    // Past both windows it is asked and a miss is a real one.
+    expect(check.old_asked).toBe(true);
+    expect(check.old_missed).toBe(false);
+  });
+
+  test('an announced disc date holds the window on its own', () => {
+    const check = wp('disc-dates');
+    if (check.error) {
+      throw new Error(check.error);
+    }
+    // TMDB's physical row (type 5) is read, US first, earliest first, and no
+    // theatrical or digital row answers in its place.
+    expect(check.tmdb_physical).toBe('2026-12-01');
+    expect(check.tmdb_physical_none).toBe('');
+    expect(check.meta_physical).toBe(check.tmdb_physical);
+    // A disc still ahead of the film closes the search and defers the miss, even
+    // with no release date to judge the film by.
+    expect(check.announced_asked).toBe(false);
+    expect(check.announced_missed).toBe(true);
+    // A disc that has shipped leaves the film asked, and its empty answer is a
+    // real gap rather than an expected one.
+    expect(check.shipped_asked).toBe(true);
+    expect(check.shipped_missed).toBe(false);
+    // A first disc still ahead of an older film is deferred the same way.
+    expect(check.waiting_asked).toBe(false);
+    expect(check.waiting_missed).toBe(true);
+    // A street date that has already passed does not open the disc window on its
+    // own: the age rule still decides when to ask.
+    expect(check.street_asked).toBe(false);
+    expect(check.street_missed).toBe(true);
+    // A physical value that is not a date decides nothing.
+    expect(check.junk_asked).toBe(true);
+    // A stored cf_physical_release reaches the predicates the search paths call.
+    expect(check.posted_had_post).toBe(true);
+    expect(check.posted_asked).toBe(false);
+    expect(check.posted_missed).toBe(true);
+  });
+
   test('an admin can dismiss a thin catalog notice', async ({ page }) => {
     const notice = wp('thin-notice');
     if (notice.error) {

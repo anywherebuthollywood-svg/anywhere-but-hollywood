@@ -309,6 +309,14 @@ function abh_physical_seed_new_movie( $movie_id ) {
 	if ( (string) get_post_meta( $movie_id, "abh_physical_search_rev", true ) !== "" ) {
 		return;
 	}
+	if ( function_exists( "abh_physical_movie_in_theatres" ) && abh_physical_movie_in_theatres( $movie_id ) ) {
+		// Too new for a disc to exist: nothing to seed yet. Mark it so the page
+		// stops asking; the daily pass picks it up once it ages past the window.
+		if ( function_exists( "abh_physical_mark_scanned" ) ) {
+			abh_physical_mark_scanned( $movie_id );
+		}
+		return;
+	}
 	if ( ! function_exists( "abh_physical_refill_upcmdb" ) ) {
 		return;
 	}
@@ -418,6 +426,13 @@ function abh_physical_record_manual_search( $movie_id, $editions ) {
 	if ( ! is_array( $editions ) ) {
 		return false;
 	}
+	// Too new to have a disc at all: nothing was asked, so there is no search to
+	// record and the film is not queued as one without disc editions. Past the
+	// disc window an empty answer is recorded, but a miss is still not reported
+	// until the absence window has passed.
+	if ( ! $editions && function_exists( "abh_physical_movie_in_theatres" ) && abh_physical_movie_in_theatres( $movie_id ) ) {
+		return false;
+	}
 	return abh_physical_note_manual_search( $movie_id, (bool) $editions );
 }
 
@@ -429,6 +444,18 @@ function abh_physical_refresh_movie( $movie_id ) {
 	$facts = function_exists( "abh_claude_facts_from_movie" ) ? abh_claude_facts_from_movie( $movie_id ) : array();
 	if ( ! is_array( $facts ) || empty( $facts["title"] ) ) {
 		return new WP_Error( "abh_claude_film", "Could not load the film." );
+	}
+	if ( function_exists( "abh_physical_film_in_theatres" ) && abh_physical_film_in_theatres( $facts ) ) {
+		// No disc can exist yet, so there is nothing to look for and nothing to
+		// report. Mark it scanned so the daily pass moves on to other films; it
+		// is asked again once it ages past the disc window.
+		abh_physical_mark_scanned( $movie_id );
+		return array(
+			"movie_id" => $movie_id,
+			"found"    => 0,
+			"added"    => 0,
+			"empty"    => false,
+		);
 	}
 	$prompt   = (string) get_post_meta( $movie_id, "abh_claude_physical_prompt", true );
 	$editions = abh_upcmdb_search_editions( $facts, $prompt, true );
@@ -540,6 +567,12 @@ function abh_physical_empty_queue_prune() {
 function abh_physical_empty_queue_add( $movie_id ) {
 	$movie_id = (int) $movie_id;
 	if ( $movie_id < 1 || ! abh_physical_movie_listing_empty( $movie_id ) ) {
+		return false;
+	}
+	// Nothing found this soon after a release is the expected answer, not a gap,
+	// so the film is not queued as one. A film is asked from 60 days out, but it
+	// is not reported as missing discs until the absence window has passed.
+	if ( function_exists( "abh_physical_movie_absence_expected" ) && abh_physical_movie_absence_expected( $movie_id ) ) {
 		return false;
 	}
 	$ids = abh_physical_empty_queue_get();
@@ -951,8 +984,18 @@ function abh_physical_thin_alert_mail( $films ) {
 function abh_physical_thin_alert_raise( $movie_id, $count ) {
 	$movie_id = (int) $movie_id;
 	$count    = max( 0, (int) $count );
-	$queued   = abh_physical_thin_queue_add( $movie_id, $count );
-	$mailed   = $queued
+	// A film this new has a thin list because it is new, not because the catalog
+	// is thin, so there is nothing for the admin to act on yet.
+	if ( function_exists( "abh_physical_movie_absence_expected" ) && abh_physical_movie_absence_expected( $movie_id ) ) {
+		return array(
+			"movie_id" => $movie_id,
+			"count"    => $count,
+			"queued"   => false,
+			"mailed"   => false,
+		);
+	}
+	$queued = abh_physical_thin_queue_add( $movie_id, $count );
+	$mailed = $queued
 		? (bool) abh_physical_thin_alert_mail( array( $movie_id => $count ) )
 		: false;
 	return array(

@@ -256,6 +256,52 @@ function abh_tmdb_theatrical_release( $details, $prefer_country = 'US' ) {
 	return '';
 }
 
+/**
+ * US physical (disc) street date (Y-m-d) when TMDB carries one.
+ *
+ * Type 5 is the physical release, and it is the only disc date that exists
+ * before the disc does: eBay, UPCitemdb and UPCMDB are all lookups that answer
+ * with a record or with nothing, so a disc is announced through TMDB or not at
+ * all. That is what lets the catalog searches wait for a disc instead of
+ * inferring one from the theatrical date.
+ *
+ * The earliest row is the disc's own street date, as the earliest of the film's
+ * own dates is its release: a 4K re-release of a 1999 film does not give the
+ * film a 2026 disc date, and the 1999 disc still exists.
+ *
+ * '' means TMDB says nothing about a disc, which is common for catalog and
+ * smaller titles, so callers must read it as unknown rather than as "no disc".
+ */
+function abh_tmdb_physical_release( $details, $prefer_country = 'US' ) {
+	$results = isset( $details['release_dates']['results'] ) && is_array( $details['release_dates']['results'] )
+		? $details['release_dates']['results']
+		: array();
+	$dates = array();
+	foreach ( $results as $country ) {
+		$code = isset( $country['iso_3166_1'] ) ? strtoupper( (string) $country['iso_3166_1'] ) : '';
+		if ( $code !== strtoupper( $prefer_country ) ) {
+			continue;
+		}
+		foreach ( (array) ( isset( $country['release_dates'] ) ? $country['release_dates'] : array() ) as $row ) {
+			$type = isset( $row['type'] ) ? (int) $row['type'] : 0;
+			if ( $type !== 5 ) {
+				continue;
+			}
+			$raw = isset( $row['release_date'] ) ? (string) $row['release_date'] : '';
+			if ( $raw === '' ) {
+				continue;
+			}
+			$ts      = strtotime( $raw );
+			$dates[] = $ts ? gmdate( 'Y-m-d', $ts ) : substr( $raw, 0, 10 );
+		}
+	}
+	if ( ! $dates ) {
+		return '';
+	}
+	sort( $dates );
+	return $dates[0];
+}
+
 function abh_tmdb_crew_names( $crew, $jobs ) {
 	$names = array();
 	$jobs  = array_fill_keys( (array) $jobs, true );
@@ -308,6 +354,7 @@ function abh_movie_meta_from_tmdb( $details ) {
 		? implode( ', ', $details['origin_country'] )
 		: '';
 	$theatrical  = abh_tmdb_theatrical_release( $details );
+	$physical    = abh_tmdb_physical_release( $details );
 	$primary_rd  = isset( $details['release_date'] ) ? (string) $details['release_date'] : '';
 	if ( $theatrical !== '' && $theatrical === $primary_rd ) {
 		$theatrical = '';
@@ -324,6 +371,7 @@ function abh_movie_meta_from_tmdb( $details ) {
 		'cf_release_date'             => $primary_rd,
 		'cf_release_year'             => $year,
 		'cf_theatrical_release'       => $theatrical,
+		'cf_physical_release'         => $physical,
 		'cf_certification'            => abh_tmdb_certification( $details ),
 		'cf_runtime'                  => isset( $details['runtime'] ) ? (string) $details['runtime'] : '',
 		'cf_poster_path'              => isset( $details['poster_path'] ) ? $details['poster_path'] : '',

@@ -1162,6 +1162,285 @@ if ( $action === 'upcitemdb-guard' ) {
 }
 
 /**
+ * A film still in theatres has no disc editions, so a search answers empty
+ * without asking anyone: an exact title like "Resident Evil" only turns up an
+ * earlier film that shares it, which is how the 2002 discs landed on the 2026
+ * release. The stub answers every title search with the 2002 film's discs, so an
+ * empty answer can only mean the search never ran, and asked=false proves the
+ * skip rather than a dropped row.
+ *
+ * Off the theatrical window the search does run, and every record is checked
+ * against the film: one that names another film, by imdbID or by its own altYear
+ * (year is the edition's, altYear the film's), is dropped, while the film's own
+ * records are kept.
+ */
+if ( $action === 'film-identity' ) {
+	$snapshot = get_option( 'abh_physical_catalogs', null );
+	update_option(
+		'abh_physical_catalogs',
+		abh_physical_catalog_entries_from_post(
+			array(
+				'p1' => array(
+					'provider' => 'upcmdb',
+					'key'      => 'PWUPCMDBKEY0000000000000000000001',
+					'enabled'  => '1',
+				),
+			),
+			array()
+		),
+		false
+	);
+
+	$reply = function ( $payload ) {
+		return array(
+			'headers'  => array(),
+			'body'     => wp_json_encode( $payload ),
+			'response' => array( 'code' => 200, 'message' => 'OK' ),
+			'cookies'  => array(),
+			'filename' => null,
+		);
+	};
+	// The 2002 film the same title keeps answering with: two discs, named by its
+	// own imdb id and its own year.
+	$earlier = array(
+		array( 'format' => 'BLURAY', 'publisher' => 'Sony Pictures', 'upc' => '043396212275', 'title' => 'Resident Evil', 'imdbID' => 'tt0120804', 'altYear' => '2002' ),
+		array( 'format' => 'DVD', 'publisher' => 'Sony Pictures', 'upc' => '043396015340', 'title' => 'Resident Evil', 'imdbID' => 'tt0120804', 'altYear' => '2002' ),
+	);
+	$urls  = array();
+	$stub  = function ( $preempt, $args, $url ) use ( &$urls, $reply, $earlier ) {
+		unset( $args );
+		if ( false === strpos( (string) $url, 'upcmdb' ) ) {
+			return $preempt;
+		}
+		$urls[] = (string) $url;
+		if ( false !== strpos( (string) $url, 'lookup/imdb' ) ) {
+			return $reply( array( 'results' => array() ) );
+		}
+		return $reply( array( 'results' => $earlier ) );
+	};
+	add_filter( 'pre_http_request', $stub, 10, 3 );
+
+	// Still in theatres: the search answers empty and asks no catalog at all.
+	$urls     = array();
+	$theatres = abh_claude_request_physical(
+		array(
+			'title'          => 'Resident Evil',
+			'original_title' => 'Resident Evil',
+			'year'           => '2026',
+			'release_date'   => gmdate( 'Y-m-d', time() - 3 * DAY_IN_SECONDS ),
+			'imdb'           => 'tt35538033',
+		),
+		array(),
+		'',
+		'all'
+	);
+	$theatres_asked = $urls !== array();
+
+	// Off the window, with an IMDb id that is not the earlier film's: the earlier
+	// discs are asked for but dropped.
+	$urls       = array();
+	$wrong_imdb = abh_upcmdb_search_editions( array( 'title' => 'Resident Evil', 'year' => '2026', 'imdb' => 'tt35538033' ), '' );
+
+	// Off the window, no IMDb id: altYear alone names the earlier film, so it is
+	// dropped too.
+	$urls       = array();
+	$wrong_year = abh_upcmdb_search_editions( array( 'title' => 'Resident Evil', 'year' => '2026', 'imdb' => '' ), '' );
+
+	// The film's own records are kept.
+	$urls = array();
+	$own  = abh_upcmdb_search_editions( array( 'title' => 'Resident Evil', 'year' => '2002', 'imdb' => 'tt0120804' ), '' );
+
+	remove_filter( 'pre_http_request', $stub, 10 );
+
+	// The disc window is shorter than the absence window on purpose: a film 75
+	// days out is asked (a disc can exist by then), but an empty answer is still
+	// the expected one, so it is not queued as a film missing discs. A film well
+	// past both is asked and its empty answer is a real miss.
+	$day     = gmdate( 'Y-m-d', time() - 75 * DAY_IN_SECONDS );
+	$boundary_facts = array( 'title' => 'ABH Playwright Theatrical Boundary', 'year' => substr( $day, 0, 4 ), 'release_date' => $day );
+	$old_facts      = array( 'title' => 'ABH Playwright Old Enough', 'year' => '2000', 'release_date' => gmdate( 'Y-m-d', time() - 400 * DAY_IN_SECONDS ) );
+	$boundary       = array(
+		'asked'   => ! abh_physical_film_in_theatres( $boundary_facts ),
+		'missed'  => abh_physical_film_absence_expected( $boundary_facts ),
+		'queued'  => false,
+	);
+	$old = array(
+		'asked'  => ! abh_physical_film_in_theatres( $old_facts ),
+		'missed' => abh_physical_film_absence_expected( $old_facts ),
+	);
+	$prev_queue = abh_physical_empty_queue_get();
+	$boundary_id = wp_insert_post(
+		array(
+			'post_type'   => 'movie',
+			'post_status' => 'publish',
+			'post_title'  => $boundary_facts['title'],
+		)
+	);
+	$boundary_id = is_wp_error( $boundary_id ) ? 0 : (int) $boundary_id;
+	if ( $boundary_id > 0 ) {
+		update_post_meta( $boundary_id, 'cf_release_date', $boundary_facts['release_date'] );
+		update_post_meta( $boundary_id, 'cf_release_year', $boundary_facts['year'] );
+		// True only if the queue guard let a film this new through.
+		$boundary['queued'] = abh_physical_empty_queue_add( $boundary_id );
+		wp_delete_post( $boundary_id, true );
+	}
+	abh_physical_empty_queue_save( $prev_queue );
+
+	if ( is_array( $snapshot ) && $snapshot ) {
+		update_option( 'abh_physical_catalogs', $snapshot, false );
+	} else {
+		delete_option( 'abh_physical_catalogs' );
+	}
+
+	abh_test_physical_json(
+		array(
+			'ready'            => function_exists( 'abh_upcmdb_ready' ) && abh_upcmdb_ready(),
+			'theatres_count'   => is_array( $theatres ) ? count( $theatres ) : -1,
+			'theatres_asked'   => $theatres_asked,
+			'wrong_imdb_count' => is_array( $wrong_imdb ) ? count( $wrong_imdb ) : -1,
+			'wrong_year_count' => is_array( $wrong_year ) ? count( $wrong_year ) : -1,
+			'own_count'        => is_array( $own ) ? count( $own ) : -1,
+			'boundary_asked'   => $boundary['asked'],
+			'boundary_missed'  => $boundary['missed'],
+			'boundary_queued'  => $boundary['queued'],
+			'old_asked'        => $old['asked'],
+			'old_missed'       => $old['missed'],
+		)
+	);
+	return;
+}
+
+/**
+ * TMDB's physical row (release_dates type 5) is read, and it is the disc date
+ * the window rules run on.
+ *
+ * Nothing here calls TMDB or a catalog: abh_tmdb_physical_release() and
+ * abh_movie_meta_from_tmdb() take the payload, so the shape under test is the
+ * documented response with the types the live probe found (2, 3, 4 and 5). The
+ * predicate legs are facts arrays, which is what the search paths pass around,
+ * plus one legs pair through a real movie post so a stored cf_physical_release
+ * is proven to reach them.
+ *
+ * Dates are relative to today, so a future street date stays future.
+ */
+if ( $action === 'disc-dates' ) {
+	if ( ! function_exists( 'abh_tmdb_physical_release' ) || ! function_exists( 'abh_movie_meta_from_tmdb' ) ) {
+		abh_test_physical_json( array( 'error' => 'TMDB readers are missing.' ) );
+		return;
+	}
+	$payload = array(
+		'id'           => 1234,
+		'release_date' => '2026-08-28',
+		'title'        => 'ABH Playwright Disc Dates',
+		'release_dates' => array(
+			'results' => array(
+				array(
+					'iso_3166_1'     => 'GB',
+					'release_dates'  => array(
+						// Not US, so not read even though it is the earliest.
+						array( 'type' => 5, 'release_date' => '2020-01-01T00:00:00.000Z' ),
+					),
+				),
+				array(
+					'iso_3166_1'     => 'US',
+					'release_dates'  => array(
+						array( 'type' => 3, 'release_date' => '2026-08-28T00:00:00.000Z' ),
+						array( 'type' => 4, 'release_date' => '2026-09-29T00:00:00.000Z' ),
+						array( 'type' => 5, 'release_date' => '2027-03-15T00:00:00.000Z' ),
+						// A later edition of the same film: the disc's own street
+						// date is the earlier one, not the re-release.
+						array( 'type' => 5, 'release_date' => '2026-12-01T00:00:00.000Z' ),
+					),
+				),
+			),
+		),
+	);
+	$meta    = abh_movie_meta_from_tmdb( $payload );
+	$digital = array(
+		'release_dates' => array(
+			'results' => array(
+				array(
+					'iso_3166_1'    => 'US',
+					'release_dates' => array(
+						array( 'type' => 3, 'release_date' => '2026-08-28T00:00:00.000Z' ),
+						array( 'type' => 4, 'release_date' => '2026-09-29T00:00:00.000Z' ),
+					),
+				),
+			),
+		),
+	);
+
+	$ahead  = gmdate( 'Y-m-d', time() + 20 * DAY_IN_SECONDS );
+	$passed = gmdate( 'Y-m-d', time() - 10 * DAY_IN_SECONDS );
+	$recent = gmdate( 'Y-m-d', time() - 30 * DAY_IN_SECONDS );
+	$old    = gmdate( 'Y-m-d', time() - 400 * DAY_IN_SECONDS );
+
+	// A disc date ahead of the film, with no release date to fall back on: the
+	// date alone has to hold the search closed and keep the miss unreported.
+	$announced = array( 'title' => 'ABH Playwright Announced Disc', 'year' => '2026', 'physical' => $ahead );
+	// A disc that has already shipped on a film long past both windows: it is
+	// asked, and an empty answer is a real gap.
+	$shipped = array( 'title' => 'ABH Playwright Shipped Disc', 'year' => '2025', 'release_date' => $old, 'physical' => $passed );
+	// The same old film whose first disc is still ahead of it: not asked, and not
+	// reported missing until the street date is the past.
+	$waiting = array( 'title' => 'ABH Playwright Waiting Disc', 'year' => '2025', 'release_date' => $old, 'physical' => $ahead );
+	// A street date that has passed on a film inside the disc window does not
+	// open the window on its own: the age rule still decides when to ask.
+	$street = array( 'title' => 'ABH Playwright Street Date', 'year' => '2026', 'release_date' => $recent, 'physical' => $passed );
+	// Anything that is not a date is ignored rather than trusted.
+	$junk = array( 'title' => 'ABH Playwright Junk Disc Date', 'year' => '2025', 'release_date' => $old, 'physical' => 'TBA' );
+
+	$posted_id = wp_insert_post(
+		array(
+			'post_type'   => 'movie',
+			'post_status' => 'publish',
+			'post_title'  => 'ABH Playwright Stored Disc Date',
+		)
+	);
+	$posted_id = is_wp_error( $posted_id ) ? 0 : (int) $posted_id;
+	$posted    = array( 'asked' => false, 'missed' => false );
+	if ( $posted_id > 0 ) {
+		update_post_meta( $posted_id, 'cf_release_year', '2026' );
+		update_post_meta( $posted_id, 'cf_release_date', gmdate( 'Y-m-d', time() - 3 * DAY_IN_SECONDS ) );
+		update_post_meta( $posted_id, 'cf_physical_release', $ahead );
+		$posted = array(
+			'asked'  => ! abh_physical_movie_in_theatres( $posted_id ),
+			'missed' => abh_physical_movie_absence_expected( $posted_id ),
+		);
+		wp_delete_post( $posted_id, true );
+	}
+
+	abh_test_physical_json(
+		array(
+			// US only, earliest first, and never a theatrical or digital row.
+			'tmdb_physical'       => abh_tmdb_physical_release( $payload ),
+			'tmdb_physical_none'  => abh_tmdb_physical_release( $digital ),
+			'meta_physical'       => isset( $meta['cf_physical_release'] ) ? (string) $meta['cf_physical_release'] : 'missing',
+			// Announced: not asked, not reported missing.
+			'announced_asked'     => ! abh_physical_film_in_theatres( $announced ),
+			'announced_missed'    => abh_physical_film_absence_expected( $announced ),
+			// A disc already on shelves: asked, and a miss is a real gap.
+			'shipped_asked'       => ! abh_physical_film_in_theatres( $shipped ),
+			'shipped_missed'      => abh_physical_film_absence_expected( $shipped ),
+			// The same film waiting on a first disc: held closed until it ships.
+			'waiting_asked'       => ! abh_physical_film_in_theatres( $waiting ),
+			'waiting_missed'      => abh_physical_film_absence_expected( $waiting ),
+			// A passed street date on a film inside the window leaves the window
+			// in charge.
+			'street_asked'        => ! abh_physical_film_in_theatres( $street ),
+			'street_missed'       => abh_physical_film_absence_expected( $street ),
+			// A date that does not parse decides nothing, so the age rule does.
+			'junk_asked'          => ! abh_physical_film_in_theatres( $junk ),
+			// Stored meta reaches the predicates the search paths call.
+			'posted_asked'        => $posted['asked'],
+			'posted_missed'       => $posted['missed'],
+			'posted_had_post'     => $posted_id > 0,
+		)
+	);
+	return;
+}
+
+/**
  * A new catalog entry whose seed leaves two or fewer disc editions is queued,
  * mailed once, and dismissible.
  *
