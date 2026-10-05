@@ -1000,8 +1000,17 @@ html[data-abh-theme="dark"] .movie-notes-text p:has(> .abh-note-embed:only-child
 
 html[data-abh-theme="dark"] .movie-fact dt,
 html[data-abh-theme="dark"] .movie-notes strong,
-html[data-abh-theme="dark"] .movie-watched strong {
+html[data-abh-theme="dark"] .movie-watched strong,
+html[data-abh-theme="dark"] .saved-movie-kicker {
   color: var(--abh-muted) !important;
+}
+
+html[data-abh-theme="dark"] .saved-movie-public a {
+  color: #e6b95f !important;
+}
+html[data-abh-theme="dark"] .saved-movie-public a:hover,
+html[data-abh-theme="dark"] .saved-movie-public a:focus {
+  color: var(--abh-gold) !important;
 }
 
 html[data-abh-theme="dark"] .movie-notes-text a,
