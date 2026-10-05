@@ -1179,7 +1179,7 @@ function abh_library_entry_markup( $row, $editable = true ) {
 	$html   = '<div class="saved-movie-card">';
 	$html  .= '<div class="saved-movie-poster">';
 	if ( $movie !== '' ) {
-		$html .= '<a href="' . esc_url( $movie ) . '">';
+		$html .= '<a href="' . esc_url( $movie ) . '" title="View public page" aria-label="' . esc_attr( 'View public page for ' . $label ) . '">';
 	}
 	if ( $poster !== '' ) {
 		$html .= '<img src="' . esc_url( $poster ) . '" alt="' . esc_attr( $label ) . ' poster" />';
@@ -1188,6 +1188,7 @@ function abh_library_entry_markup( $row, $editable = true ) {
 		$html .= '</a>';
 	}
 	$html .= '</div><div class="saved-movie-details">';
+	$html .= '<p class="saved-movie-kicker">Private library entry</p>';
 	$html .= '<p class="movie-title">';
 	if ( $movie !== '' ) {
 		$html .= '<a href="' . esc_url( $movie ) . '">' . esc_html( $title );
@@ -1199,6 +1200,9 @@ function abh_library_entry_markup( $row, $editable = true ) {
 		$html .= esc_html( $label );
 	}
 	$html .= '</p>';
+	if ( $movie !== '' ) {
+		$html .= '<p class="saved-movie-public"><a href="' . esc_url( $movie ) . '">View public page</a></p>';
+	}
 	$html .= abh_library_movie_facts_markup( $row );
 	$html .= '<div class="journal-meta">';
 	$edit_id = (int) $row['id'];
@@ -1411,6 +1415,11 @@ add_action(
 		$css .= '.library-view-opt:hover::after,.library-view-opt:focus-visible::after{opacity:1;visibility:visible;transform:translate(-50%,0);}';
 		$css .= '.library-view-opt:hover::before,.library-view-opt:focus-visible::before{opacity:1;visibility:visible;transform:translate(-50%,0) rotate(45deg);}';
 		$css .= '.journal-viewings{margin:.75rem 0 1rem;}';
+		$css .= '.saved-movie-kicker{display:block;margin:0 0 .35rem;font-size:.75rem;font-weight:700;text-transform:uppercase;letter-spacing:.04em;color:#6b7c86;}';
+		$css .= '.saved-movie-public{margin:.35rem 0 .9rem;font-size:.92rem;font-weight:600;line-height:1.3;}';
+		$css .= '.saved-movie-public a{color:#C98C28;text-decoration:underline;text-underline-offset:2px;}';
+		$css .= '.saved-movie-public a:hover,.saved-movie-public a:focus{color:#a5874c;}';
+		$css .= '.saved-movie-poster a{display:block;}';
 		$css .= '.journal-viewings strong{display:block;margin-bottom:8px;font-size:.75rem;font-weight:700;text-transform:uppercase;letter-spacing:.04em;color:#6b7c86;}';
 		$css .= '.journal-viewings-list{display:flex;flex-direction:column;gap:.5rem;margin:0;padding:0;list-style:none;}';
 		$css .= '.journal-viewings-list li,.journal-viewing{margin:0;padding:.55rem .75rem;border:1px solid #e2e8ec;border-radius:10px;background:#f7fafb;color:#2A4657;font-size:.95rem;line-height:1.35;}';
