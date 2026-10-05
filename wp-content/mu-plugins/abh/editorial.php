@@ -2784,6 +2784,30 @@ add_action(
 	}
 );
 
+/**
+ * Author cell for the ABH Movies list. A movie created from a signed-out search
+ * is stored with no author (0), and reads as "Anonymous" rather than naming the
+ * shared site account. Everyone else keeps the usual linked display name.
+ *
+ * @param int $post_id
+ */
+function abh_movie_list_author_cell( $post_id ) {
+	$author_id = (int) get_post_field( 'post_author', (int) $post_id );
+	$user      = $author_id > 0 ? get_userdata( $author_id ) : false;
+	if ( ! $user ) {
+		echo 'Anonymous';
+		return;
+	}
+	$url = add_query_arg(
+		array(
+			'post_type' => 'movie',
+			'author'    => $author_id,
+		),
+		admin_url( 'edit.php' )
+	);
+	echo '<a href="' . esc_url( $url ) . '">' . esc_html( $user->display_name ) . '</a>';
+}
+
 add_filter(
 	'manage_movie_posts_columns',
 	function ( $cols ) {
@@ -2806,7 +2830,7 @@ add_filter(
 			}
 		}
 		if ( $author !== null ) {
-			$new['author'] = $author;
+			$new['abh_author'] = $author;
 		}
 		return $new;
 	}
@@ -2816,6 +2840,10 @@ add_action(
 	'manage_movie_posts_custom_column',
 	function ( $column, $post_id ) {
 		$post_id = (int) $post_id;
+		if ( $column === 'abh_author' ) {
+			abh_movie_list_author_cell( $post_id );
+			return;
+		}
 		if ( $column === 'abh_writeup' ) {
 			if ( function_exists( 'abh_writeup_is_draft' ) && abh_writeup_is_draft( $post_id ) ) {
 				$pending = function_exists( 'abh_writeup_pending_ts' ) ? abh_writeup_pending_ts( $post_id ) : 0;
@@ -2905,7 +2933,7 @@ add_filter(
 		$cols['abh_facebook']             = 'abh_facebook';
 		$cols['abh_media']                = 'abh_media';
 		$cols['taxonomy-movie_category']  = 'movie_category';
-		$cols['author']                   = 'author';
+		$cols['abh_author']               = 'author';
 		return $cols;
 	}
 );

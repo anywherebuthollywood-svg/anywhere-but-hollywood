@@ -581,8 +581,9 @@ function abh_normalize_tmdb_id( $tmdb_id ) {
 	return $tmdb_id === '0' ? '' : $tmdb_id;
 }
 
-function abh_ensure_movie_page_from_tmdb( $tmdb_id ) {
+function abh_ensure_movie_page_from_tmdb( $tmdb_id, $author = 4 ) {
 	$tmdb_id = abh_normalize_tmdb_id( $tmdb_id );
+	$author  = (int) $author;
 	if ( $tmdb_id === '' ) {
 		return 0;
 	}
@@ -605,7 +606,7 @@ function abh_ensure_movie_page_from_tmdb( $tmdb_id ) {
 		array(
 			'post_type'      => 'movie',
 			'post_status'    => 'publish',
-			'post_author'    => 4,
+			'post_author'    => $author,
 			'post_title'     => $name,
 			'post_name'      => $tmdb_id,
 			'post_content'   => '',

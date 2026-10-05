@@ -145,9 +145,13 @@ function abh_ajax_ensure_movie() {
 	if ( $tmdb_id === '' || ! function_exists( 'abh_ensure_movie_page_from_tmdb' ) ) {
 		wp_send_json_error( array( 'message' => 'Please select a movie.' ), 400 );
 	}
-	$source  = isset( $_POST['source'] ) ? sanitize_key( wp_unslash( $_POST['source'] ) ) : '';
-	$before  = abh_movie_id_if_exists( $tmdb_id );
-	$post_id = abh_ensure_movie_page_from_tmdb( $tmdb_id );
+	$source    = isset( $_POST['source'] ) ? sanitize_key( wp_unslash( $_POST['source'] ) ) : '';
+	$signed_in = is_user_logged_in();
+	$before    = abh_movie_id_if_exists( $tmdb_id );
+	// A page first opened from a signed-out search belongs to nobody, so it is
+	// left without an author: the movie list then reads "Anonymous" rather than
+	// naming the shared site account. A signed-in searcher keeps 4 as before.
+	$post_id = abh_ensure_movie_page_from_tmdb( $tmdb_id, $signed_in ? 4 : 0 );
 	if ( ! $post_id ) {
 		wp_send_json_error( array( 'message' => 'Could not load that movie.' ), 500 );
 	}
@@ -155,7 +159,7 @@ function abh_ajax_ensure_movie() {
 	if ( ! $url ) {
 		wp_send_json_error( array( 'message' => 'Could not load that movie.' ), 500 );
 	}
-	if ( $source === 'search' && $before < 1 && (int) $post_id > 0 && is_user_logged_in() ) {
+	if ( $source === 'search' && $before < 1 && (int) $post_id > 0 && $signed_in ) {
 		abh_credit_search_created_movie( (int) $post_id, get_current_user_id() );
 	}
 	// Suggest categories for the Compose checkboxes without recording them.
