@@ -1167,7 +1167,7 @@ function abh_library_entry_markup( $row ) {
 	$html   = '<div class="saved-movie-card">';
 	$html  .= '<div class="saved-movie-poster">';
 	if ( $movie !== '' ) {
-		$html .= '<a href="' . esc_url( $movie ) . '" title="View public page" aria-label="' . esc_attr( 'View public page for ' . $label ) . '">';
+		$html .= '<a href="' . esc_url( $movie ) . '" data-tooltip="View Public Page" aria-label="' . esc_attr( 'View Public Page for ' . $label ) . '">';
 	}
 	if ( $poster !== '' ) {
 		$html .= '<img src="' . esc_url( $poster ) . '" alt="' . esc_attr( $label ) . ' poster" />';
@@ -1189,7 +1189,7 @@ function abh_library_entry_markup( $row ) {
 	}
 	$html .= '</p>';
 	if ( $movie !== '' ) {
-		$html .= '<p class="saved-movie-public"><a href="' . esc_url( $movie ) . '">View public page</a></p>';
+		$html .= '<p class="saved-movie-public"><a href="' . esc_url( $movie ) . '">View Public Page</a></p>';
 	}
 	$html .= abh_library_movie_facts_markup( $row );
 	$html .= '<div class="journal-meta">';
@@ -1338,7 +1338,11 @@ add_action(
 		// Hover/focus tooltips for the Library and Calendar view icons. The bubble
 		// and its arrow sit below the icon and draw from the same theme tokens the
 		// rest of the dark UI uses so they read on the locked dark theme.
-		$css .= '.library-view-opt::after{content:attr(data-tooltip);position:absolute;top:calc(100% + 9px);left:50%;transform:translate(-50%,-4px);padding:.3rem .58rem;border-radius:6px;background:var(--abh-card-2,#22333e);border:1px solid rgba(244,193,90,.35);color:var(--abh-text,#eef4f8);font-size:.68rem;font-weight:700;letter-spacing:.04em;line-height:1.2;white-space:nowrap;box-shadow:0 8px 20px rgba(0,0,0,.5);opacity:0;visibility:hidden;pointer-events:none;transition:opacity .14s ease,transform .14s ease;z-index:60;}';
+		// The theme's Additional CSS still stamps text-transform:uppercase onto
+		// .library-view-opt, and a pseudo-element inherits that, which would shout
+		// the label; the bubble pins its own casing so it matches the header's
+		// My Library tooltip.
+		$css .= '.library-view-opt::after{content:attr(data-tooltip);position:absolute;top:calc(100% + 9px);left:50%;transform:translate(-50%,-4px);padding:.3rem .58rem;border-radius:6px;background:var(--abh-card-2,#22333e);border:1px solid rgba(244,193,90,.35);color:var(--abh-text,#eef4f8);font-size:.68rem;font-weight:700;letter-spacing:.04em;text-transform:none;line-height:1.2;white-space:nowrap;box-shadow:0 8px 20px rgba(0,0,0,.5);opacity:0;visibility:hidden;pointer-events:none;transition:opacity .14s ease,transform .14s ease;z-index:60;}';
 		$css .= '.library-view-opt::before{content:"";position:absolute;top:calc(100% + 4px);left:50%;width:9px;height:9px;transform:translate(-50%,-4px) rotate(45deg);background:var(--abh-card-2,#22333e);border-left:1px solid rgba(244,193,90,.35);border-top:1px solid rgba(244,193,90,.35);opacity:0;visibility:hidden;pointer-events:none;transition:opacity .14s ease,transform .14s ease;z-index:59;}';
 		$css .= '.library-view-opt:hover::after,.library-view-opt:focus-visible::after{opacity:1;visibility:visible;transform:translate(-50%,0);}';
 		$css .= '.library-view-opt:hover::before,.library-view-opt:focus-visible::before{opacity:1;visibility:visible;transform:translate(-50%,0) rotate(45deg);}';
@@ -1347,7 +1351,14 @@ add_action(
 		$css .= '.saved-movie-public{margin:.35rem 0 .9rem;font-size:.92rem;font-weight:600;line-height:1.3;}';
 		$css .= '.saved-movie-public a{color:#C98C28;text-decoration:underline;text-underline-offset:2px;}';
 		$css .= '.saved-movie-public a:hover,.saved-movie-public a:focus{color:#a5874c;}';
-		$css .= '.saved-movie-poster a{display:block;}';
+		$css .= '.saved-movie-poster a{display:block;position:relative;}';
+		// Poster hover/focus tooltip. A native title= bubble only appears after the
+		// browser's own delay, so the poster link carries data-tooltip instead. The
+		// theme clips the poster anchor with overflow:hidden (and drops the poster
+		// to position:static on small screens), so the bubble has to live inside the
+		// poster's own box, pinned to its bottom edge.
+		$css .= '.saved-movie-poster a[data-tooltip]::after{content:attr(data-tooltip);position:absolute;left:50%;bottom:10px;z-index:60;padding:.3rem .62rem;border-radius:999px;background:rgba(15,28,38,.88);border:1px solid rgba(244,193,90,.4);color:#eef4f8;font-size:.68rem;font-weight:700;letter-spacing:.04em;line-height:1.2;white-space:nowrap;box-shadow:0 6px 16px rgba(0,0,0,.45);opacity:0;visibility:hidden;pointer-events:none;transform:translate(-50%,4px);transition:opacity .14s ease,transform .14s ease;}';
+		$css .= '.saved-movie-poster a[data-tooltip]:hover::after,.saved-movie-poster a[data-tooltip]:focus-visible::after{opacity:1;visibility:visible;transform:translate(-50%,0);}';
 		$css .= '.journal-viewings strong{display:block;margin-bottom:8px;font-size:.75rem;font-weight:700;text-transform:uppercase;letter-spacing:.04em;color:#6b7c86;}';
 		$css .= '.journal-viewings-list{display:flex;flex-direction:column;gap:.5rem;margin:0;padding:0;list-style:none;}';
 		$css .= '.journal-viewings-list li,.journal-viewing{margin:0;padding:.55rem .75rem;border:1px solid #e2e8ec;border-radius:10px;background:#f7fafb;color:#2A4657;font-size:.95rem;line-height:1.35;}';

@@ -665,7 +665,6 @@ add_action(
   font-weight: 700;
   letter-spacing: 0.04em;
   line-height: 1.2;
-  text-transform: uppercase;
   white-space: nowrap;
   box-shadow: 0 8px 20px rgba(0, 0, 0, 0.5);
   opacity: 0;
