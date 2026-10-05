@@ -247,7 +247,17 @@ function abh_library_view_icon( $kind ) {
 	if ( $kind === 'calendar' ) {
 		return '<svg class="library-view-icon" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false"><rect x="3" y="5" width="18" height="16" rx="2" fill="none" stroke="currentColor" stroke-width="1.8"/><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" d="M8 3v4M16 3v4M3 10h18"/><circle cx="8" cy="14" r="1.1" fill="currentColor"/><circle cx="12" cy="14" r="1.1" fill="currentColor"/><circle cx="16" cy="14" r="1.1" fill="currentColor"/><circle cx="8" cy="17.5" r="1.1" fill="currentColor"/><circle cx="12" cy="17.5" r="1.1" fill="currentColor"/></svg>';
 	}
-	return '<svg class="library-view-icon" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false"><rect x="3" y="3" width="8" height="8" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.8"/><rect x="13" y="3" width="8" height="8" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.8"/><rect x="3" y="13" width="8" height="8" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.8"/><rect x="13" y="13" width="8" height="8" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.8"/></svg>';
+	// Everything else names the member's watchlist itself, in the header and in
+	// the library view-toggle. A cinema ticket is the glyph for that: a stub with
+	// a bite out of either long side and a perforated tear line between them (the
+	// same ticket the movie avatars draw for their ticket variant), so the dashes
+	// carry no round caps, which at 20px would close the gaps between them. The
+	// body is drawn wide, spanning nearly the full viewBox width (x 1..23) rather
+	// than tall: a square-ish body reads as a squeezed card, so the ticket keeps
+	// its landscape aspect so it looks like a ticket and not a pressed icon. The
+	// four squares it replaces look like a layout switcher rather than a place
+	// your own movies live.
+	return '<svg class="library-view-icon" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false"><path d="M3 4H21a2 2 0 0 1 2 2V9.5a2.5 2.5 0 0 0 0 5V18a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V14.5a2.5 2.5 0 0 0 0-5V6a2 2 0 0 1 2-2Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M3.9 12h3.9M10.1 12h3.8M16.2 12h3.9" fill="none" stroke="currentColor" stroke-width="1.8"/></svg>';
 }
 }
 
@@ -1237,7 +1247,7 @@ function abh_library_shortcode() {
 		}
 		$row = abh_library_enrich( abh_library_get( (int) $entry_id, get_current_user_id() ) );
 		if ( ! $row ) {
-			return '<p class="library-search-empty">That journal entry was not found. <a href="' . esc_url( abh_library_listing_url() ) . '">Return to My Library</a></p>';
+			return '<p class="library-search-empty">That journal entry was not found. <a href="' . esc_url( abh_library_listing_url() ) . '">Return to My Watchlist</a></p>';
 		}
 		return abh_library_entry_markup( $row );
 	}
@@ -1335,13 +1345,13 @@ add_action(
 		$css .= '.library-view-opt:hover,.library-view-opt:focus{color:#2a4657;text-decoration:none;}';
 		$css .= '.library-view-opt.is-active{background:transparent;color:#2a4657;border-bottom-color:#d48b1f;}';
 		$css .= '.library-view-opt.is-active:hover,.library-view-opt.is-active:focus{color:#2a4657;}';
-		// Hover/focus tooltips for the Library and Calendar view icons. The bubble
+		// Hover/focus tooltips for the Watchlist and Calendar view icons. The bubble
 		// and its arrow sit below the icon and draw from the same theme tokens the
 		// rest of the dark UI uses so they read on the locked dark theme.
 		// The theme's Additional CSS still stamps text-transform:uppercase onto
 		// .library-view-opt, and a pseudo-element inherits that, which would shout
 		// the label; the bubble pins its own casing so it matches the header's
-		// My Library tooltip.
+		// My Watchlist tooltip.
 		$css .= '.library-view-opt::after{content:attr(data-tooltip);position:absolute;top:calc(100% + 9px);left:50%;transform:translate(-50%,-4px);padding:.3rem .58rem;border-radius:6px;background:var(--abh-card-2,#22333e);border:1px solid rgba(244,193,90,.35);color:var(--abh-text,#eef4f8);font-size:.68rem;font-weight:700;letter-spacing:.04em;text-transform:none;line-height:1.2;white-space:nowrap;box-shadow:0 8px 20px rgba(0,0,0,.5);opacity:0;visibility:hidden;pointer-events:none;transition:opacity .14s ease,transform .14s ease;z-index:60;}';
 		$css .= '.library-view-opt::before{content:"";position:absolute;top:calc(100% + 4px);left:50%;width:9px;height:9px;transform:translate(-50%,-4px) rotate(45deg);background:var(--abh-card-2,#22333e);border-left:1px solid rgba(244,193,90,.35);border-top:1px solid rgba(244,193,90,.35);opacity:0;visibility:hidden;pointer-events:none;transition:opacity .14s ease,transform .14s ease;z-index:59;}';
 		$css .= '.library-view-opt:hover::after,.library-view-opt:focus-visible::after{opacity:1;visibility:visible;transform:translate(-50%,0);}';
@@ -1570,7 +1580,7 @@ add_filter( "the_content", function ( $content ) {
 		return $content;
 	}
 	if ( abh_library_is_entry() ) {
-		// The header already offers My Library navigation, so the entry no
+		// The header already offers watchlist navigation, so the entry no
 		// longer repeats it as an in-page back link.
 		return $content;
 	}
@@ -1580,12 +1590,12 @@ add_filter( "the_content", function ( $content ) {
 	$view_url  = abh_library_listing_url( 'viewings' );
 	$back      = "";
 	if ( $q !== "" ) {
-		$back = '<a class="library-back" href="' . esc_url( abh_library_listing_url() ) . '">My Library</a>';
+		$back = '<a class="library-back" href="' . esc_url( abh_library_listing_url() ) . '">My Watchlist</a>';
 	}
 	$toolbar  = '<div class="controls-bar' . ( $viewings ? ' controls-bar-viewings' : '' ) . '">';
 	$toolbar .= '<div class="library-toolbar-modes">';
-	$toolbar .= '<div class="library-view-toggle" role="navigation" aria-label="Library view">';
-	$toolbar .= '<a class="library-view-opt' . ( $viewings ? '' : ' is-active' ) . '" href="' . esc_url( $shelf_url ) . '" aria-label="Library" data-tooltip="Library"' . ( $viewings ? '' : ' aria-current="page"' ) . '>' . abh_library_view_icon( 'library' ) . '</a>';
+	$toolbar .= '<div class="library-view-toggle" role="navigation" aria-label="Watchlist view">';
+	$toolbar .= '<a class="library-view-opt' . ( $viewings ? '' : ' is-active' ) . '" href="' . esc_url( $shelf_url ) . '" aria-label="Watchlist" data-tooltip="Watchlist"' . ( $viewings ? '' : ' aria-current="page"' ) . '>' . abh_library_view_icon( 'library' ) . '</a>';
 	$toolbar .= '<a class="library-view-opt' . ( $viewings ? ' is-active' : '' ) . '" href="' . esc_url( $view_url ) . '" aria-label="Calendar" data-tooltip="Calendar"' . ( $viewings ? ' aria-current="page"' : '' ) . '>' . abh_library_view_icon( 'calendar' ) . '</a>';
 	$toolbar .= '</div>';
 	if ( ! $viewings ) {
@@ -1631,7 +1641,7 @@ add_filter( "the_content", function ( $content ) {
 	if ( $q !== "" && abh_library_entry_count() === 0 ) {
 		$empty  = '<p class="library-search-empty">Nothing in your library matches that search. ';
 		$empty .= '<button type="button" class="abh-search-try-catalog" data-q="' . esc_attr( $q ) . '">Search the Catalog?</button> ';
-		$empty .= '<a href="' . esc_url( abh_library_listing_url() ) . '">Return to My Library</a></p>';
+		$empty .= '<a href="' . esc_url( abh_library_listing_url() ) . '">Return to My Watchlist</a></p>';
 	}
 	return $back . abh_library_count_markup() . $toolbar . $empty . $content;
 }, 12 );

@@ -146,7 +146,7 @@ test.describe('member', () => {
     await signIn(page, MEMBER);
     await page.goto('/wp-admin/');
     await expect(page).toHaveURL(/\/library\/?$/);
-    await expect(page.getByRole('navigation', { name: 'Library view' })).toBeVisible();
+    await expect(page.getByRole('navigation', { name: 'Watchlist view' })).toBeVisible();
   });
 
   test('a member can add, open, and remove a library entry', async ({ page }) => {
@@ -162,9 +162,9 @@ test.describe('member', () => {
     await expect(page.locator('#primary')).toContainText(title);
     await expect(page.locator('.saved-movie-kicker')).toHaveText('Private library entry');
     await expect(page.getByRole('link', { name: 'View Public Page', exact: true })).toBeVisible();
-    // The header's My Library icon (an aria-labelled link) owns that trip now,
+    // The header's watchlist icon (an aria-labelled link) owns that trip now,
     // so the entry no longer repeats it as an in-page back link.
-    await expect(page.locator('.header-library-invite .header-library-invite-copy.is-icon')).toHaveAttribute('aria-label', 'My Library');
+    await expect(page.locator('.header-library-invite .header-library-invite-copy.is-icon')).toHaveAttribute('aria-label', 'My Watchlist');
     await expect(page.locator('.header-library-invite strong')).toHaveCount(0);
     await expect(page.locator('.library-back')).toHaveCount(0);
     await expect(page.locator('.movie-rating [role="img"]')).toHaveAttribute('aria-label', 'Not rated');

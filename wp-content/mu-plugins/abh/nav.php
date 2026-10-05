@@ -33,7 +33,7 @@ function abh_render_header_library_invite() {
 		&& ( ! function_exists( 'abh_library_is_entry' ) || ! abh_library_is_entry() );
 	if ( is_user_logged_in() ) {
 		$abh_invite_url   = $abh_library;
-		$abh_invite_title = 'My Library';
+		$abh_invite_title = 'My Watchlist';
 		$abh_invite_copy  = '';
 	} else {
 		$abh_register      = get_permalink( 2112 );
@@ -265,15 +265,15 @@ function abh_render_browse_nav() {
 	$browse  = array();
 	$label   = 'All';
 	$home    = home_url( '/' );
-	// A member sitting in My Library gets that named in the menu instead of the
-	// bare "All" that any non-category page (About, a journal entry, …) leaves
-	// behind, so the row below reads as the current one.
+	// A member sitting in their watchlist gets that named in the menu instead of
+	// the bare "All" that any non-category page (About, a journal entry, …)
+	// leaves behind, so the row below reads as the current one.
 	$lib_url     = abh_nav_library_url();
 	$lib_current = is_user_logged_in()
 		&& function_exists( 'abh_library_pages' )
 		&& is_page( abh_library_pages() );
 	if ( $lib_current ) {
-		$label = 'My Library';
+		$label = 'My Watchlist';
 	}
 	foreach ( $items as $item ) {
 		$id     = (int) $item->ID;
@@ -309,11 +309,11 @@ function abh_render_browse_nav() {
 		$cur = ( $label !== 'All' && strcasecmp( abh_nav_item_title( $item ), $label ) === 0 );
 		echo '<li' . ( $cur ? ' class="is-current"' : '' ) . '><a href="' . esc_url( $item->url ) . '">' . esc_html( abh_nav_item_title( $item ) ) . '</a></li>';
 	}
-	// My Library rides in the browse menu as one more row. Members get a direct
-	// trip back to the shelf; guests get the sign-in that leads there, the same
-	// shape the drawer's pinned row uses.
+	// The watchlist rides in the browse menu as one more row. Members get a
+	// direct trip back to the shelf; guests get the sign-in that leads there,
+	// the same shape the drawer's pinned row uses.
 	$lib_href = is_user_logged_in() ? $lib_url : wp_login_url( $lib_url );
-	echo '<li' . ( $lib_current ? ' class="is-current"' : '' ) . '><a href="' . esc_url( $lib_href ) . '" data-abh-library="1">My Library</a></li>';
+	echo '<li' . ( $lib_current ? ' class="is-current"' : '' ) . '><a href="' . esc_url( $lib_href ) . '" data-abh-library="1">My Watchlist</a></li>';
 	echo '</ul></details>';
 	echo '</div>';
 }
@@ -376,7 +376,7 @@ add_filter(
 			$on_lib     = function_exists( "abh_library_pages" ) && is_page( abh_library_pages() );
 			$lib_top    = abh_nav_make_item(
 				$lib_top_id,
-				"My Library",
+				"My Watchlist",
 				is_user_logged_in() ? $library : wp_login_url( $library ),
 				0,
 				array( "menu-item", "menu-item-type-custom", "menu-item-object-custom", "menu-item-abh-library-top" )
@@ -473,8 +473,9 @@ function abh_render_header_account( $login_redirect = "" ) {
 
 /**
  * Magazinely's mobile drawer clones #primary-menu and strips id/class from
- * every li/a. Tag My Library / parent items with data attributes that survive
- * the clone, pin My Library to the top, and accordion nested menus.
+ * every li/a. Tag the watchlist row / parent items with data attributes that
+ * survive the clone, pin the watchlist row to the top, and accordion nested
+ * menus.
  */
 add_filter(
 	"nav_menu_link_attributes",
@@ -522,14 +523,14 @@ add_action(
 		}
 		$library = abh_nav_library_url();
 		$url     = is_user_logged_in() ? $library : wp_login_url( $library );
-		echo '<template id="abh-mobile-library-item"><li class="abh-mobile-library"><a href="' . esc_url( $url ) . '" data-abh-library="1">My Library</a></li></template>';
+		echo '<template id="abh-mobile-library-item"><li class="abh-mobile-library"><a href="' . esc_url( $url ) . '" data-abh-library="1">My Watchlist</a></li></template>';
 	},
 	5
 );
 
 /**
  * Magazinely pins #iot-menu-left at top:0. With the WP admin bar the first
- * drawer item (My Library) sits underneath it and looks "missing".
+ * drawer item (the watchlist row) sits underneath it and looks "missing".
  */
 add_action(
 	"wp_enqueue_scripts",
@@ -635,7 +636,7 @@ CSS;
 );
 
 /**
- * The member's My Library affordance in the header is a bare glyph, so it leans
+ * The member's watchlist affordance in the header is a bare glyph, so it leans
  * on a tooltip to name itself. A native title= bubble only appears after the
  * browser's own delay, so the icon carries data-tooltip instead and this paints
  * the same dark bubble the library view-toggle icons use, instantly.
@@ -720,9 +721,9 @@ add_action(
 		$config  = wp_json_encode(
 			array(
 				"url"   => is_user_logged_in() ? $library : wp_login_url( $library ),
-				"label" => "My Library",
-				// My Library lives in the drawer, so the row is kept and pinned
-				// to the top rather than stripped.
+				"label" => "My Watchlist",
+				// The watchlist link lives in the drawer, so the row is kept and
+				// pinned to the top rather than stripped.
 				"hide"  => false,
 			)
 		);
@@ -773,7 +774,7 @@ jQuery(function ($) {
       var a = li.querySelector(":scope > a");
       if (!a) return;
       var isLib = a.getAttribute("data-abh-library") === "1" ||
-        (a.textContent || "").replace(/\s+/g, " ").trim() === "My Library";
+        (a.textContent || "").replace(/\s+/g, " ").trim() === "My Watchlist";
       if (isLib) found.push(li);
     });
     if (window.abhLibraryNav && window.abhLibraryNav.hide) {
@@ -784,7 +785,7 @@ jQuery(function ($) {
     }
 
     var href = (window.abhLibraryNav && window.abhLibraryNav.url) || "";
-    var label = (window.abhLibraryNav && window.abhLibraryNav.label) || "My Library";
+    var label = (window.abhLibraryNav && window.abhLibraryNav.label) || "My Watchlist";
     if (!href) {
       var src = document.querySelector("#primary-menu a[data-abh-library='1']");
       if (src) {

@@ -32,7 +32,7 @@ add_action(
 );
 
 /**
- * Use child custom.js so the mobile drawer keeps My Library after clone.
+ * Use child custom.js so the mobile drawer keeps the watchlist row after clone.
  */
 add_action(
 	'wp_enqueue_scripts',
