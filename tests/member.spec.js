@@ -333,6 +333,21 @@ test.describe('member', () => {
 
     await page.getByRole('button', { name: 'Watched', exact: true }).click();
     await expect(modal).toBeVisible();
+    // A phone has no Escape key, so the X is the only way out of the sheet, and
+    // it overlaps the scrolling form: keep it above the scroller, or iOS hands
+    // the tap to the scroll layer and the X stays visible but dead.
+    expect(
+      await modal.locator('.abh-confirm-close').evaluate((el) => {
+        const r = el.getBoundingClientRect();
+        const top = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2);
+        return !!(top && top.closest('.abh-confirm-close'));
+      })
+    ).toBe(true);
+    await modal.getByRole('button', { name: 'Close' }).click();
+    await expect(modal).toBeHidden();
+
+    await page.getByRole('button', { name: 'Watched', exact: true }).click();
+    await expect(modal).toBeVisible();
     await page.keyboard.press('Escape');
     await expect(modal).toBeHidden();
 

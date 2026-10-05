@@ -522,7 +522,12 @@ html[data-abh-theme="dark"] .abh-library-watch-opt:has(input:checked){background
 #abh-library-journal-modal.abh-confirm{align-items:center;overflow:hidden;padding:12px 12px max(12px,env(safe-area-inset-bottom,0px));background:rgba(20,34,44,.58);}
 #abh-library-journal-modal .abh-journal-card{max-width:460px;width:100%;max-height:calc(100vh - 24px);max-height:calc(100dvh - 24px);max-height:calc(100svh - 24px);margin:auto;padding:16px 16px 12px;border-radius:18px;display:flex;flex-direction:column;min-height:0;overflow:hidden;background:#fff;}
 #abh-library-journal-modal .abh-library-journal{display:flex;flex-direction:column;flex:1 1 0%;min-height:0;overflow:hidden;gap:10px;padding-bottom:0;}
-#abh-library-journal-modal .abh-library-journal-scroll{flex:1 1 0%;min-height:0!important;overflow-y:auto!important;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;display:flex;flex-direction:column;gap:10px;padding-bottom:36px;scroll-padding-bottom:36px;}
+#abh-library-journal-modal .abh-library-journal-scroll{flex:1 1 0%;min-height:0!important;overflow-y:auto!important;overscroll-behavior:contain;display:flex;flex-direction:column;gap:10px;padding-bottom:36px;scroll-padding-bottom:36px;}
+/* The close X overlaps the form, so it needs an explicit stacking order: the old
+   -webkit-overflow-scrolling:touch made the modal's scroll layer composited, and
+   on iOS that layer won the hit-test, so the X stayed visible but never got the
+   tap. Keep it above the scroller (and the Save button's z-index:6). */
+#abh-library-journal-modal .abh-confirm-close{position:absolute;z-index:8;}
 #abh-library-journal-modal .abh-library-journal > button.frm_submit,
 #abh-library-journal-modal .abh-library-journal > button[type="submit"]{position:relative;flex:0 0 auto;z-index:6;width:100%;margin:0;padding:12px 18px!important;border:2px solid #B67818!important;border-radius:999px!important;background:linear-gradient(180deg,#F4C15A 0%,#D48B1F 100%)!important;color:#2A4657!important;font-weight:700!important;box-shadow:0 -12px 16px rgba(255,255,255,.96);}
 #abh-library-journal-modal .abh-library-journal > button.frm_submit:hover,
