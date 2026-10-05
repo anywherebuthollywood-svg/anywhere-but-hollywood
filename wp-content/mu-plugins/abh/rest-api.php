@@ -262,7 +262,7 @@ function abh_rest_own_library_entry( $entry_id ) {
 
 function abh_rest_list_library( $request ) {
 	if ( ! abh_rest_library_form_ready() ) {
-		return new WP_Error( 'abh_unavailable', 'Library is unavailable.', array( 'status' => 503 ) );
+		return new WP_Error( 'abh_unavailable', 'Watchlist is unavailable.', array( 'status' => 503 ) );
 	}
 	$page = max( 1, (int) $request->get_param( 'page' ) );
 	$per  = (int) $request->get_param( 'per_page' );
@@ -288,7 +288,7 @@ function abh_rest_list_library( $request ) {
 
 function abh_rest_get_library_entry( $request ) {
 	if ( ! abh_rest_library_form_ready() ) {
-		return new WP_Error( 'abh_unavailable', 'Library is unavailable.', array( 'status' => 503 ) );
+		return new WP_Error( 'abh_unavailable', 'Watchlist is unavailable.', array( 'status' => 503 ) );
 	}
 	$entry = abh_rest_own_library_entry( $request['entry_id'] );
 	if ( is_wp_error( $entry ) ) {
@@ -344,7 +344,7 @@ function abh_rest_sanitize_formats( $value ) {
 
 function abh_rest_add_library( $request ) {
 	if ( ! abh_rest_library_form_ready() ) {
-		return new WP_Error( 'abh_unavailable', 'Library is unavailable.', array( 'status' => 503 ) );
+		return new WP_Error( 'abh_unavailable', 'Watchlist is unavailable.', array( 'status' => 503 ) );
 	}
 	$raw  = $request->get_param( 'tmdb_id' );
 	if ( $raw === null || $raw === '' ) {
@@ -399,7 +399,7 @@ function abh_rest_add_library( $request ) {
 
 function abh_rest_update_library_entry( $request ) {
 	if ( ! abh_rest_library_form_ready() ) {
-		return new WP_Error( 'abh_unavailable', 'Library is unavailable.', array( 'status' => 503 ) );
+		return new WP_Error( 'abh_unavailable', 'Watchlist is unavailable.', array( 'status' => 503 ) );
 	}
 	$entry = abh_rest_own_library_entry( $request['entry_id'] );
 	if ( is_wp_error( $entry ) ) {
@@ -447,7 +447,7 @@ function abh_rest_update_library_entry( $request ) {
 
 function abh_rest_delete_library_entry( $request ) {
 	if ( ! abh_rest_library_form_ready() ) {
-		return new WP_Error( 'abh_unavailable', 'Library is unavailable.', array( 'status' => 503 ) );
+		return new WP_Error( 'abh_unavailable', 'Watchlist is unavailable.', array( 'status' => 503 ) );
 	}
 	$entry = abh_rest_own_library_entry( $request['entry_id'] );
 	if ( is_wp_error( $entry ) ) {
@@ -455,7 +455,7 @@ function abh_rest_delete_library_entry( $request ) {
 	}
 	$ok = abh_library_delete_row( (int) $entry['id'], get_current_user_id() );
 	if ( is_wp_error( $ok ) ) {
-		return new WP_Error( 'abh_delete_failed', 'Could not remove from library.', array( 'status' => 500 ) );
+		return new WP_Error( 'abh_delete_failed', 'Could not remove from watchlist.', array( 'status' => 500 ) );
 	}
 	return rest_ensure_response(
 		array(

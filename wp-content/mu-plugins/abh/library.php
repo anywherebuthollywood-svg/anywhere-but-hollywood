@@ -1186,7 +1186,7 @@ function abh_library_entry_markup( $row ) {
 		$html .= '</a>';
 	}
 	$html .= '</div><div class="saved-movie-details">';
-	$html .= '<p class="saved-movie-kicker">Private library entry</p>';
+	$html .= '<p class="saved-movie-kicker">Private watchlist entry</p>';
 	$html .= '<p class="movie-title">';
 	if ( $movie !== '' ) {
 		$html .= '<a href="' . esc_url( $movie ) . '">' . esc_html( $title );
@@ -1235,7 +1235,7 @@ function abh_library_entry_markup( $row ) {
 if ( ! function_exists( 'abh_library_shortcode' ) ) {
 function abh_library_shortcode() {
 	if ( ! is_user_logged_in() ) {
-		return '<p class="library-search-empty">Sign in to see your movie library.</p>';
+		return '<p class="library-search-empty">Sign in to see your movie watchlist.</p>';
 	}
 	$entry_id = get_query_var( 'entry' );
 	if ( $entry_id === '' && isset( $_GET['entry'] ) ) {
@@ -1285,7 +1285,7 @@ function abh_library_shortcode() {
 			)
 		);
 		if ( $links ) {
-			$html .= '<nav class="abh-library-pages" aria-label="Library pages">' . $links . '</nav>';
+			$html .= '<nav class="abh-library-pages" aria-label="Watchlist pages">' . $links . '</nav>';
 		}
 	}
 	$html .= '</div>';
@@ -1639,7 +1639,7 @@ add_filter( "the_content", function ( $content ) {
 	$toolbar .= '</div>';
 	$empty = "";
 	if ( $q !== "" && abh_library_entry_count() === 0 ) {
-		$empty  = '<p class="library-search-empty">Nothing in your library matches that search. ';
+		$empty  = '<p class="library-search-empty">Nothing in your watchlist matches that search. ';
 		$empty .= '<button type="button" class="abh-search-try-catalog" data-q="' . esc_attr( $q ) . '">Search the Catalog?</button> ';
 		$empty .= '<a href="' . esc_url( abh_library_listing_url() ) . '">Return to My Watchlist</a></p>';
 	}

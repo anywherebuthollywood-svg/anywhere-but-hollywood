@@ -420,7 +420,7 @@ add_action(
         if (currentMode() !== "library" || (input.value || "").trim() !== query) return;
         render(Array.isArray(data) ? data : [], "library");
       }).catch(function () {
-        showStatus("Could not search your library.");
+        showStatus("Could not search your watchlist.");
       });
     }
 

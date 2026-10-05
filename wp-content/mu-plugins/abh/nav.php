@@ -38,7 +38,7 @@ function abh_render_header_library_invite() {
 	} else {
 		$abh_register      = get_permalink( 2112 );
 		$abh_invite_url    = $abh_register ? add_query_arg( 'redirect_to', rawurlencode( $abh_library ), $abh_register ) : wp_registration_url();
-		$abh_invite_title  = 'Add to Personal Library';
+		$abh_invite_title  = 'Add to Personal Watchlist';
 		$abh_invite_copy   = 'With notes, ratings, and viewing dates';
 		$abh_invite_action = 'Join Free';
 		$abh_mobile_url    = wp_login_url( $abh_library );

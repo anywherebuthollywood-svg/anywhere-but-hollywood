@@ -95,7 +95,7 @@ function abh_email_verify_send( $user_id ) {
 	$link = abh_email_verify_link( $user->ID, $key );
 	$subject = sprintf( '[%s] Confirm your email', $site );
 	$body    = sprintf(
-		"Thanks for joining %s.\n\nConfirm this address so you can comment, and so we can email you about your library, comment replies, and any lists you join later.\n\n%s\n\nThis link expires in 48 hours. If you did not create an account, ignore this email.\n",
+		"Thanks for joining %s.\n\nConfirm this address so you can comment, and so we can email you about your watchlist, comment replies, and any lists you join later.\n\n%s\n\nThis link expires in 48 hours. If you did not create an account, ignore this email.\n",
 		$site,
 		$link
 	);
