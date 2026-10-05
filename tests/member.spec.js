@@ -186,6 +186,9 @@ test.describe('member', () => {
 
     await page.goto('/library/');
     const librarySearch = page.locator('.header-library-invite form.abh-movie-search');
+    // The compact (mobile) header keeps the Catalog / Library toggle inside the
+    // search sheet, so open the field before reading its pressed state.
+    await librarySearch.locator('input[type="search"]').click();
     await expect(librarySearch.getByRole('button', { name: 'Library' })).toHaveAttribute('aria-pressed', 'true');
     await librarySearch.locator('input[type="search"]').fill(unwatched);
     await librarySearch.getByRole('button', { name: 'Search', exact: true }).click();
