@@ -28,6 +28,11 @@ add_action(
 		if ( defined( 'DOING_CRON' ) && DOING_CRON ) {
 			return;
 		}
+		// Front-end forms post here. The contact handler checks its own nonce.
+		$action = isset( $_REQUEST['action'] ) ? sanitize_key( wp_unslash( $_REQUEST['action'] ) ) : '';
+		if ( $action === 'abh_contact' ) {
+			return;
+		}
 		if ( abh_user_can_use_wp_admin() ) {
 			return;
 		}

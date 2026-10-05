@@ -1,0 +1,594 @@
+const { test, expect } = require('@playwright/test');
+const { waitForMail } = require('./support/mail');
+const { execFileSync } = require('node:child_process');
+const { PASSWORD, dismissAdminEmailConfirm, signIn: signInAs } = require('./support/nav');
+
+const ADMIN = 'abhplayadmin';
+
+function wp(action, file = 'physical.php') {
+  const output = execFileSync(
+    'docker',
+    [
+      'exec',
+      '-e',
+      `ABH_TEST_ACTION=${action}`,
+      'devkinsta_fpm',
+      'wp',
+      '--allow-root',
+      '--path=/www/kinsta/public/anywherebuthollywood',
+      'eval-file',
+      `/www/kinsta/public/anywherebuthollywood/tests/support/${file}`,
+    ],
+    { encoding: 'utf8' }
+  );
+  const line = output.split('\n').find((row) => row.startsWith('ABH_JSON:'));
+  if (!line) {
+    throw new Error(output);
+  }
+  return JSON.parse(line.slice('ABH_JSON:'.length));
+}
+
+function onWpAdminDashboard(href) {
+  try {
+    const path = new URL(href).pathname.replace(/\/+$/, '');
+    return path === '/wp-admin' || path === '/wp-admin/index.php';
+  } catch (err) {
+    return false;
+  }
+}
+
+async function signIn(page) {
+  const admin = wp('ensure', 'admin.php');
+  if (admin.error) {
+    throw new Error(admin.error);
+  }
+  await signInAs(page, ADMIN, PASSWORD, { clearCookies: true });
+  await dismissAdminEmailConfirm(page);
+  await page.waitForLoadState('domcontentloaded');
+}
+
+async function openWpAdmin(page, path = '/wp-admin/') {
+  await signIn(page);
+  const wantDashboard = path === '/wp-admin/' || path === '/wp-admin';
+  if (wantDashboard && onWpAdminDashboard(page.url())) {
+    return;
+  }
+  await page.goto(path, { waitUntil: 'domcontentloaded' });
+}
+
+test.describe('physical media refresh', () => {
+  test.describe.configure({ mode: 'serial' });
+  test.setTimeout(60_000);
+
+  test.beforeAll(() => {
+    const admin = wp('ensure', 'admin.php');
+    if (admin.error) {
+      throw new Error(admin.error);
+    }
+    wp('snapshot');
+  });
+
+  test.afterAll(() => {
+    wp('cleanup');
+  });
+
+  test('is scheduled, skips removed catalog hits, and prunes filled movies', () => {
+    const check = wp('guards');
+    expect(check.enabled).toBe(true);
+    expect(check.scheduled).toBe(true);
+    expect(check.count).toBeGreaterThan(0);
+    expect(check.all_imdb).toBe(true);
+    expect(check.rejects_catalog).toBe(true);
+    expect(check.with).toBeGreaterThan(0);
+    expect(check.without).toBeGreaterThan(0);
+    expect(check.pruned_kept_empty).toBe(true);
+    expect(check.pruned_dropped_listed).toBe(true);
+  });
+
+  test('daily cron does not spend lookup quota off Live', () => {
+    const check = wp('cron-local');
+    expect(check.env).toBe('local');
+    expect(check.queue_same).toBe(true);
+    expect(check.stamps_same).toBe(true);
+    expect(check.due).toBeGreaterThan(0);
+  });
+
+  test('refresh leaves member and staff-edited editions alone', () => {
+    const check = wp('owned');
+    if (check.error) {
+      throw new Error(check.error);
+    }
+    expect(check.member_id).toBeGreaterThan(0);
+    expect(check.skip_member).toBe(true);
+    expect(check.skip_staff).toBe(true);
+  });
+
+  test('empty listing digest is emailed to the site admin', async () => {
+    const sent = wp('mail');
+    if (sent.error) {
+      throw new Error(sent.error);
+    }
+    expect(sent.sent).toBe(true);
+    // Body assertions still need the catcher, whose delivery is batched locally.
+    const digest = await waitForMail(
+      (body) => body.includes('UPCMDB did not find') && (body.includes(sent.label) || body.includes(`post=${sent.id}`)),
+      { attempts: 30, delayMs: 1000 }
+    );
+    expect(digest).toBe(true);
+  });
+
+  test('an admin can dismiss an empty listing notice', async ({ page }) => {
+    const notice = wp('setup-notice');
+    if (notice.error) {
+      throw new Error(notice.error);
+    }
+    await openWpAdmin(page);
+    const box = page.locator('.notice.notice-warning', { hasText: 'UPCMDB found no disc editions' });
+    await expect(box).toBeVisible();
+    await expect(box).toContainText(notice.label);
+    await expect(box).toContainText('Daily lookup does not ask Claude');
+    await box.getByRole('link', { name: 'Dismiss', exact: true }).click();
+    // Scope to this notice: the thin-catalog warning can name the same film.
+    await expect(
+      page.locator('.notice.notice-warning', { hasText: 'UPCMDB found no disc editions' })
+    ).toHaveCount(0);
+  });
+
+  test('writeup draft settings list films without discs', async ({ page }) => {
+    const list = wp('empty-listing');
+    expect(list.total).toBeGreaterThan(0);
+    expect(list.open_capped).toBe(true);
+    expect(list.open_empty).toBe(true);
+    expect(list.open_unscanned).toBe(true);
+    expect(list.more_empty).toBe(true);
+    expect(list.open_count + list.more_count).toBe(list.total);
+
+    await openWpAdmin(page, '/wp-admin/options-general.php?page=abh-claude');
+    await expect(page.getByText('Physical Listing Refresh')).toBeVisible();
+    await expect(page.getByLabel('Once a day, look up new disc editions from UPCMDB')).toBeChecked();
+    await expect(page.getByText('you get an admin notice and email')).toBeVisible();
+    const box = page.locator('.abh-physical-empty-list');
+    await expect(box.getByText(list.total_label, { exact: true })).toBeVisible();
+    if (list.open_first) {
+      await expect(box.locator('.abh-physical-empty-open').getByRole('link', { name: list.open_first, exact: true })).toBeVisible();
+    }
+    if (list.more_count > 0) {
+      await expect(box.getByText(list.more_summary, { exact: true })).toBeVisible();
+      const hidden = box.locator('.abh-physical-empty-more').getByRole('link', { name: list.more_first, exact: true });
+      await expect(hidden).toBeHidden();
+      await box.locator('.abh-physical-empty-more summary').click();
+      await expect(hidden).toBeVisible();
+    }
+  });
+
+  test('catalog page creation never asks UPCitemdb, but the staff button still can', async ({ page }) => {
+    const guard = wp('upcitemdb-guard');
+    expect(guard.ready).toBe(true);
+    // The seed ran UPCMDB and stopped: not one api.upcitemdb.com request.
+    expect(guard.create_upcmdb).toBeGreaterThan(0);
+    expect(guard.create_calls).toBe(0);
+    expect(guard.create_rows).toBe(0);
+    // Search Physical Media keeps its on-demand lookup.
+    expect(guard.on_demand_calls).toBeGreaterThan(0);
+    expect(guard.kept_count).toBe(1);
+    expect(guard.kept_row).toBe(true);
+
+    // The switch is gone rather than merely off: no option, no helper.
+    const state = wp('upcitemdb-state');
+    expect(state.switch_gone).toBe(true);
+    expect(state.switch_helper).toBe(false);
+    expect(state.ready).toBe(true);
+
+    await openWpAdmin(page, '/wp-admin/options-general.php?page=abh-claude');
+    await expect(
+      page.getByLabel('Ask UPCitemdb when UPCMDB finds fewer than three editions')
+    ).toHaveCount(0);
+    // The databases list names every database a search can ask, one row each, in
+    // the order they will be asked. The rows are the registry, so they are all
+    // there and there is nothing to add or remove. Saving is not part of this
+    // test, so it starts from whatever order is on the page.
+    const rows = page.locator('#abh_catalog_rows .abh-catalog-row');
+    const before = await rows.count();
+    expect(before).toBeGreaterThan(0);
+    await expect(page.getByText('Saved Databases:')).toBeVisible();
+    await expect(rows.first().locator('.abh-catalog-slot')).toHaveText('Primary');
+    await expect(rows.first().locator('.abh-catalog-name')).not.toBeEmpty();
+
+    // Every database a search can ask is on exactly one row: a second row of one
+    // of them would read the same saved key and spend a second request on the
+    // same answer.
+    const used = await rows.evaluateAll((els) => els.map((el) => el.getAttribute('data-provider')));
+    // Both sides are sorted, so this reads as a set of databases rather than as
+    // the order the rows happen to be in.
+    expect([...used].sort()).toEqual(['ebay', 'upcmdb', 'upcitemdb'].sort());
+    // And nothing offers a database to add, or a row to remove: no picker, no
+    // button, no hidden template, no Remove, and no line about a full list.
+    await expect(page.locator('#abh_catalog_new')).toHaveCount(0);
+    await expect(page.locator('#abh_catalog_add')).toHaveCount(0);
+    await expect(page.locator('template.abh-catalog-template')).toHaveCount(0);
+    await expect(page.locator('#abh_catalog_rows .abh-catalog-remove')).toHaveCount(0);
+    await expect(page.locator('.abh-catalog-limit')).toHaveCount(0);
+
+    // A row holds the database it was saved for, as a value rather than as a
+    // choice, so a saved key can only ever be read against the database that
+    // issued it. Which database a search starts from is the order of the rows,
+    // which is what the moves are for.
+    const primary = rows.first();
+    const was = await primary.getAttribute('data-provider');
+    expect(['upcmdb', 'upcitemdb', 'ebay']).toContain(was);
+    await expect(primary.locator('select.abh-catalog-provider')).toHaveCount(0);
+    await expect(primary.locator('input[name$="[provider]"]')).toHaveValue(was);
+    await expect(primary.locator('.abh-catalog-name')).not.toBeEmpty();
+    await expect(primary.locator('.abh-catalog-slot')).toHaveText('Primary');
+    await expect(rows).toHaveCount(before);
+  });
+
+  test('a database can be switched off and keep its key, and the lead passes down', async ({ page }) => {
+    const swap = wp('catalog-toggle');
+    // The top row carries a box like every other row, and it is the box that is
+    // posted ticked; the row below it is off and the row under that is on.
+    expect(swap.flags).toEqual([true, false, true]);
+    expect(swap.primary_ready).toBe(true);
+    // The switched-off row kept its saved key, so the box is not a delete.
+    expect(swap.kept_key).toBe(swap.off_key);
+    expect(swap.off_kept_key).toBe(swap.off_key);
+    expect(swap.ready_off).toBe(true);
+    expect(swap.usable_off).toBe(false);
+    // A switched-off row is never asked, while the row left on still is.
+    expect(swap.one_hits.upcitemdb).toBe(0);
+    expect(swap.one_hits.upcmdb).toBe(0);
+    expect(swap.one_hits.ebay).toBeGreaterThan(0);
+    // The copy names the switch rather than promising the search.
+    expect(swap.naming).toEqual(['Primary: UPCMDB', 'Backup 1: UPCitemdb (off)', 'Backup 2: eBay']);
+    expect(swap.backup_ready).toBe(true);
+    expect(swap.backup_help).toContain('Switched off: UPCitemdb');
+    // Every backup off leaves the button with nothing to run.
+    expect(swap.off_naming).toEqual(['Primary: UPCMDB', 'Backup 1: UPCitemdb (off)', 'Backup 2: eBay (off)']);
+    expect(swap.off_ready).toBe(false);
+    expect(swap.off_help).toBe('Switched off: UPCitemdb, eBay.');
+    expect(swap.off_hits).toEqual({ upcmdb: 0, upcitemdb: 0, ebay: 0, other: 0 });
+
+    // The top row switched off. The row keeps its place, so the list reads in the
+    // same order, and the lead moves to the first row that is still on: the
+    // button that says Primary asks UPCitemdb, and the row behind it asks eBay.
+    // Clearing a box hands the lead down the list instead of leaving the search
+    // with nothing to ask.
+    expect(swap.lead_naming).toEqual(['Primary: UPCMDB (off)', 'Backup 1: UPCitemdb', 'Backup 2: eBay']);
+    expect(swap.lead_ready).toBe(true);
+    // The row that lost the lead kept its saved key anyway: the key read back
+    // after its box was cleared is the key the same row had while it was on.
+    expect(swap.lead_lost_key).toBe(swap.primary_key);
+    // 'primary' asks the lead alone and 'backup' asks what is behind it.
+    expect(swap.lead_hits.upcmdb).toBe(0);
+    expect(swap.lead_hits.ebay).toBe(0);
+    expect(swap.lead_hits.upcitemdb).toBeGreaterThan(0);
+    expect(swap.lead_rows).toBe(0);
+    expect(swap.lead_backup_ready).toBe(true);
+    expect(swap.lead_backup_hits.upcmdb).toBe(0);
+    expect(swap.lead_backup_hits.upcitemdb).toBe(0);
+    expect(swap.lead_backup_hits.ebay).toBeGreaterThan(0);
+    expect(swap.lead_backup_rows).toBe(0);
+    // The list this ran against was handed back, so the page is untouched.
+    expect(swap.restored).toBe(true);
+
+    await openWpAdmin(page, '/wp-admin/options-general.php?page=abh-claude');
+    const rows = page.locator('#abh_catalog_rows .abh-catalog-row');
+    // One row per database a search can ask, and a row stays put: nothing on the
+    // page adds a row or takes one away, so the boxes are the only thing to set.
+    await expect(rows).toHaveCount(3);
+    await expect(page.locator('#abh_catalog_new')).toHaveCount(0);
+    await expect(page.locator('#abh_catalog_add')).toHaveCount(0);
+    await expect(rows.getByRole('button', { name: 'Remove', exact: true })).toHaveCount(0);
+
+    // The top row has a box like every other row, named for the row it sits on.
+    const box = rows.first().getByLabel('Available for manual search and writeup drafts');
+    await expect(box).toBeVisible();
+    await expect(box).toBeChecked();
+    await expect(box).toHaveAttribute('name', /\[enabled\]$/);
+
+    // Clearing it keeps the row, its name and its fields: the row is dimmed and
+    // the lead moves to the row below, which is what the server side above reads.
+    await box.uncheck();
+    await expect(box).not.toBeChecked();
+    await expect(rows.first()).toHaveClass(/is-off/);
+    await expect(rows).toHaveCount(3);
+    await expect(rows.first().locator('.abh-catalog-name')).not.toBeEmpty();
+    await expect(rows.first().locator('.abh-catalog-field input')).not.toHaveCount(0);
+
+    // Ticking it back on brings the row back, without a reorder.
+    await box.check();
+    await expect(box).toBeChecked();
+    await expect(rows.first()).not.toHaveClass(/is-off/);
+
+    // A move carries the row's own box with it, and the row that is passed keeps
+    // its own.
+    const moving = rows.nth(1);
+    const id = await moving.getAttribute('data-id');
+    await moving.getByRole('button', { name: 'Move Up', exact: true }).click();
+    const moved = page.locator(`#abh_catalog_rows .abh-catalog-row[data-id="${id}"]`);
+    await expect(rows.first()).toHaveAttribute('data-id', id);
+    await expect(moved.locator('.abh-catalog-slot')).toHaveText('Primary');
+    await expect(moved.getByLabel('Available for manual search and writeup drafts')).toBeChecked();
+    await expect(rows.nth(1).locator('.abh-catalog-slot')).toHaveText('Backup 1');
+  });
+
+  test('a row keeps its own saved key when the order changes', async ({ page }) => {
+    const order = wp('catalog-order');
+    // The three databases saved, in the order they were saved in.
+    expect(order.before).toEqual(['UPCMDB', 'UPCitemdb', 'eBay']);
+    // eBay is moved to the top: the same three rows, in the order they were
+    // posted, and the copy names the new primary.
+    expect(order.order).toEqual(['o3:eBay', 'o1:UPCMDB', 'o2:UPCitemdb']);
+    expect(order.named).toEqual(['Primary: eBay', 'Backup 1: UPCMDB', 'Backup 2: UPCitemdb']);
+    // Every credential was posted blank, the way the page posts a key that is
+    // already on file. Each row came back holding its own value: the row that
+    // moved took its fields with it, and the rows it passed kept theirs.
+    expect(order.keys).toEqual({
+      o1: order.upcmdb_key,
+      o2: order.upcitemdb_key,
+      o3: order.ebay_fields,
+    });
+    // A reorder is not a switch: the two backups are still asked.
+    expect(order.flags).toEqual([true, true, true]);
+    // A row posted as a different database does not inherit a field of the same
+    // name from the database it used to be, even though both are called "key".
+    expect(order.swapped_key).toBe('');
+    // The three databases are still there: the row that changed database, the
+    // database it left carried back with its own saved key, and the row nothing
+    // touched. Each row posts under an id of its own.
+    expect(order.swapped_names).toEqual(['UPCitemdb', 'UPCMDB', 'eBay']);
+    expect(order.swapped_ids).toEqual(['o1', 'db-upcmdb', 'o3']);
+    // The page draws one row per database in the registry, and the database on a
+    // row is a value rather than a choice. There is nothing to add and nothing to
+    // remove, so no picker, no template and no line about a full list.
+    expect(order.rows).toBe(3);
+    expect(order.templates).toBe(0);
+    expect(order.row_count).toBe(true);
+    expect(order.add_gone).toBe(true);
+    expect(order.providers).toEqual(['upcmdb', 'upcitemdb', 'ebay']);
+    expect(order.row_select).toBe(false);
+    expect(order.other_database).toBe(false);
+    // The list this ran against was handed back, so the page is untouched.
+    expect(order.restored).toBe(true);
+
+    await openWpAdmin(page, '/wp-admin/options-general.php?page=abh-claude');
+    const rows = page.locator('#abh_catalog_rows .abh-catalog-row');
+    // Every database is on a row of its own and there is nothing to add or take
+    // away: no picker, no button, and no Remove on a row.
+    const before = await rows.count();
+    expect(before).toBe(3);
+    await expect(page.locator('#abh_catalog_add')).toHaveCount(0);
+    await expect(page.locator('#abh_catalog_new')).toHaveCount(0);
+    await expect(rows.getByRole('button', { name: 'Remove', exact: true })).toHaveCount(0);
+    // No row offers a database to choose: the value it posts is the one it was
+    // saved with, so its key can only be read against the database that issued
+    // it. Moving rows is the way to change which one a search starts from.
+    await expect(page.locator('#abh_catalog_rows select.abh-catalog-provider')).toHaveCount(0);
+
+    // A pasted key stays in the row it was typed into when that row moves up, and
+    // so does every value in the row it passes: the fields travel with the row
+    // rather than being rebuilt for the slot it lands in, which is what makes the
+    // moves safe to use for changing the priority.
+    const backup = rows.nth(1);
+    const backupId = await backup.getAttribute('data-id');
+    const database = await backup.getAttribute('data-provider');
+    const mine = page.locator(`#abh_catalog_rows .abh-catalog-row[data-id="${backupId}"]`);
+    const mineKey = mine.locator('.abh-catalog-fields input').first();
+    await mineKey.fill('PLAYWRIGHTPASTEDKEY000000000000001');
+    const ahead = rows.nth(0);
+    const aheadId = await ahead.getAttribute('data-id');
+    const aheadDb = await ahead.getAttribute('data-provider');
+    const aheadValue = await ahead.locator('.abh-catalog-fields input').first().inputValue();
+
+    await mine.getByRole('button', { name: 'Move Up', exact: true }).click();
+
+    // It is the top row now, still on the database it was saved for, holding the
+    // key that was pasted into it. The top row carries a box like every other row
+    // and it is on.
+    await expect(mine.locator('.abh-catalog-slot')).toHaveText('Primary');
+    await expect(mine).toHaveAttribute('data-provider', database);
+    await expect(mine.locator('input[name$="[provider]"]')).toHaveValue(database);
+    await expect(mineKey).toHaveValue('PLAYWRIGHTPASTEDKEY000000000000001');
+    await expect(mine.getByLabel('Available for manual search and writeup drafts')).toBeVisible();
+    await expect(mine.getByLabel('Available for manual search and writeup drafts')).toBeChecked();
+    // The database it passed is a backup, still on its own database, and its own
+    // value is untouched: nothing was exchanged between the two rows.
+    const passed = page.locator(`#abh_catalog_rows .abh-catalog-row[data-id="${aheadId}"]`);
+    await expect(passed.locator('.abh-catalog-slot')).toHaveText('Backup 1');
+    await expect(passed).toHaveAttribute('data-provider', aheadDb);
+    await expect(passed.locator('.abh-catalog-fields input').first()).toHaveValue(aheadValue);
+    await expect(passed.getByLabel('Available for manual search and writeup drafts')).toBeVisible();
+  });
+
+  test('the databases list is one fixed row per registered database', () => {
+    const list = wp('catalog-list');
+    expect(list.max).toBe(3);
+    // A page that posts a database the registry does not know, then one database
+    // twice, saves one row per database: only databases a search could ask, and
+    // each of them once. The second eBay row is the one dropped, so the first
+    // row's credentials are the ones kept and a search cannot spend them twice.
+    expect(list.post_names).toEqual(['UPCMDB', 'UPCitemdb', 'eBay']);
+    expect(list.post_count).toBe(3);
+    expect(list.post_app).toBe('APPID0000000000000001');
+    // A list written straight to the option reads the same way, in the order it
+    // was saved in, with the second row of a database dropped.
+    expect(list.read_names).toEqual(['eBay', 'UPCMDB', 'UPCitemdb']);
+    expect(list.read_count).toBe(3);
+    expect(list.read_app).toBe('APPID0000000000000001');
+    // The page draws one row per database, and a database the option does not
+    // mention still gets a row of its own: a list saved before a database was
+    // registered shows it, switched on and with no key, rather than hiding it.
+    expect(list.rows_shown).toBe(3);
+    expect(list.row_count_attr).toBe(true);
+    expect(list.add_gone).toBe(true);
+    expect(list.room_names).toEqual(['UPCMDB', 'eBay', 'UPCitemdb']);
+    expect(list.room_added_id).toBe('db-upcitemdb');
+    expect(list.room_added_on).toBe(true);
+    expect(list.room_added_blank).toBe(true);
+    expect(list.room_rows).toBe(3);
+    expect(list.room_add_gone).toBe(true);
+    expect(list.restored).toBe(true);
+  });
+
+  test('a film created with two or fewer disc editions tells the admin', () => {
+    const thin = wp('thin-alert');
+    // Three rows is not thin, and UPCMDB really answered — otherwise "no alert"
+    // would pass merely because the seed did nothing.
+    expect(thin.three_calls).toBeGreaterThan(0);
+    expect(thin.three_queued).toBe(false);
+    expect(thin.three_mails).toBe(0);
+    // Two rows is the boundary and still counts as thin.
+    expect(thin.two_count).toBe(2);
+    expect(thin.two_mails).toBe(1);
+    // No rows at all is thin, reads as "no disc editions", and mails once.
+    expect(thin.zero_count).toBe(0);
+    expect(thin.zero_mails).toBe(1);
+    expect(thin.zero_to).toBe(thin.admin_email);
+    expect(thin.zero_subject).toBe(true);
+    expect(thin.zero_body).toBe(true);
+    expect(thin.label_zero).toBe('no disc editions');
+    expect(thin.label_one).toBe('1 disc edition');
+    expect(thin.label_two).toBe('2 disc editions');
+    expect(thin.label_three).toBe('3 disc editions');
+    // One film is queued and mailed once, then dismissed or pruned.
+    expect(thin.dedupe_queued).toBe(false);
+    expect(thin.dedupe_mailed).toBe(false);
+    expect(thin.dedupe_mails).toBe(0);
+    expect(thin.dedupe_count).toBe(2);
+    expect(thin.removed).toBe(true);
+    expect(thin.others_kept).toBe(true);
+    expect(thin.pruned).toBe(true);
+    expect(thin.cleared).toBe(true);
+  });
+
+  test('the movie editor and Compose each offer the three searches', async ({ page }) => {
+    const pick = wp('guards');
+    const id = pick.with || pick.without;
+    expect(id).toBeGreaterThan(0);
+
+    // The classic movie editor (abh_page=1; the plain edit URL redirects to
+    // Compose for anyone who can write one): three separate buttons, each
+    // naming what it asks.
+    await openWpAdmin(page, `/wp-admin/post.php?post=${id}&action=edit&abh_page=1`);
+    for (const source of ['primary', 'backup', 'claude']) {
+      const btn = page.locator(`#abh_editorial_physical_${source}`);
+      await expect(btn).toBeVisible();
+      await expect(btn).toHaveAttribute('data-source', source);
+      await expect(btn).not.toBeEmpty();
+    }
+    await expect(page.locator('#abh_editorial_physical_status')).toContainText('Primary:');
+
+    // Compose: the same three, from the same registry.
+    await openWpAdmin(page, `/wp-admin/edit.php?post_type=movie&page=abh-compose-writeup&movie=${id}`);
+    for (const source of ['primary', 'backup', 'claude']) {
+      const btn = page.locator(`#abh_claude_physical_${source}`);
+      await expect(btn).toBeVisible();
+      await expect(btn).toHaveAttribute('data-source', source);
+      await expect(btn).not.toBeEmpty();
+    }
+    await expect(page.locator('#abh_physical_status')).toContainText('Primary:');
+  });
+
+  test('an admin can dismiss a thin catalog notice', async ({ page }) => {
+    const notice = wp('thin-notice');
+    if (notice.error) {
+      throw new Error(notice.error);
+    }
+    await openWpAdmin(page);
+    const box = page.locator('.notice.notice-warning', { hasText: 'two or fewer disc editions' });
+    await expect(box).toBeVisible();
+    await expect(box).toContainText(notice.label);
+    await expect(box).toContainText('no disc editions');
+    await expect(box.getByRole('link', { name: 'Dismiss All', exact: true })).toBeVisible();
+    await box.getByRole('link', { name: 'Dismiss', exact: true }).click();
+    // Scope to this notice: the empty-listing warning can name the same film.
+    await expect(
+      page.locator('.notice.notice-warning', { hasText: 'two or fewer disc editions' })
+    ).toHaveCount(0);
+  });
+
+  test('a completed manual search ranks the film as already scanned', () => {
+    const check = wp('manual-scan');
+    if (check.error) {
+      throw new Error(check.error);
+    }
+    expect(check.empty_noted).toBe(true);
+    expect(check.empty_stamped).toBe(true);
+    expect(check.empty_in_open).toBe(false);
+    expect(check.empty_in_more).toBe(true);
+    expect(check.found_noted).toBe(true);
+    expect(check.found_stamped).toBe(true);
+    expect(check.found_in_open).toBe(false);
+    expect(check.found_in_more).toBe(true);
+    expect(check.last_run_untouched).toBe(true);
+  });
+
+  test('a failed catalog lookup does not rank as scanned', () => {
+    const check = wp('manual-scan');
+    if (check.error) {
+      throw new Error(check.error);
+    }
+    expect(check.quota_ignored).toBe(true);
+    expect(check.upc_quota_ignored).toBe(true);
+    expect(check.auth_ignored).toBe(true);
+    expect(check.http_ignored).toBe(true);
+    expect(check.failed_unstamped).toBe(true);
+  });
+
+  test('a search without a movie post does not stamp a scan', () => {
+    const check = wp('manual-scan');
+    if (check.error) {
+      throw new Error(check.error);
+    }
+    expect(check.no_movie).toBe(true);
+  });
+
+  test('writeup draft settings list the last scan hits and misses', async ({ page }) => {
+    const last = wp('last-run-setup');
+    if (last.error) {
+      throw new Error(last.error);
+    }
+    expect(last.grouped_hit).toBe(true);
+    expect(last.grouped_miss).toBe(true);
+    expect(last.grouped_kept).toBe(true);
+
+    await openWpAdmin(page, '/wp-admin/options-general.php?page=abh-claude');
+    const box = page.locator('.abh-physical-last-run');
+    await expect(box).toContainText('Last run');
+    await expect(box.getByText('1 film got new disc editions:')).toBeVisible();
+    await expect(box.locator('.abh-physical-last-hits').getByRole('link', { name: last.hit_label, exact: true })).toBeVisible();
+    await expect(box.getByText('1 film still has no discs:')).toBeVisible();
+    await expect(box.locator('.abh-physical-last-misses').getByRole('link', { name: last.miss_label, exact: true })).toBeVisible();
+    if (last.kept) {
+      await expect(box.getByText('1 already listed, no new editions')).toBeVisible();
+      const hidden = box.locator('.abh-physical-last-kept').getByRole('link', { name: last.kept_label, exact: true });
+      await expect(hidden).toBeHidden();
+      await box.locator('.abh-physical-last-kept summary').click();
+      await expect(hidden).toBeVisible();
+    }
+  });
+
+  test('search quota raises an admin notice and email without a live lookup', async ({ page }) => {
+    const quota = wp('quota-setup');
+    expect(quota.ignored).toBe(true);
+    expect(quota.mailed).toBe(true);
+    expect(quota.same_alert).toBe(true);
+    expect(quota.stored).toBe(true);
+    expect(quota.source).toBe('UPCMDB');
+    expect(quota.message).toContain('monthly request limit');
+
+    const alert = await waitForMail(
+      (body) => body.includes('daily physical media lookup stopped') && body.includes(quota.message),
+      { attempts: 30, delayMs: 1000 }
+    );
+    expect(alert).toBe(true);
+
+    await openWpAdmin(page);
+    const box = page.locator('.notice.notice-error', { hasText: 'monthly request limit' });
+    await expect(box).toBeVisible();
+    await expect(box).toContainText('daily physical media lookup stopped');
+    await box.getByRole('link', { name: 'Dismiss' }).click();
+    await expect(page.locator('.notice.notice-error', { hasText: 'monthly request limit' })).toHaveCount(0);
+    expect(wp('quota-check').cleared).toBe(true);
+  });
+});

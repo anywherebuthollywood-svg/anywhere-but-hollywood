@@ -7,7 +7,7 @@ if ( ! defined( 'ABSPATH' ) ) {
  * Email confirmation for password signups.
  *
  * Existing accounts and Google sign-in are treated as confirmed.
- * Only users with abh_email_verified=0 are blocked until they click the link.
+ * Unverified users can sign in and use the library; comments wait on the link.
  */
 
 function abh_email_verify_lifetime() {
@@ -60,6 +60,25 @@ function abh_email_verify_link( $user_id, $key ) {
 	);
 }
 
+/**
+ * Issue and store a fresh confirmation key, returning the raw value.
+ *
+ * Only the hash of the key is kept, so a link cannot be rebuilt from user meta
+ * afterwards. The Playwright suite calls this to redeem a real confirmation
+ * link without waiting on the local mail catcher, which delivers in batches.
+ */
+function abh_email_verify_issue( $user_id ) {
+	$user_id = (int) $user_id;
+	if ( $user_id < 1 ) {
+		return '';
+	}
+	$key = wp_generate_password( 32, false, false );
+	update_user_meta( $user_id, 'abh_email_verified', '0' );
+	update_user_meta( $user_id, 'abh_email_verify_key', wp_hash( $key ) );
+	update_user_meta( $user_id, 'abh_email_verify_expires', time() + abh_email_verify_lifetime() );
+	return $key;
+}
+
 function abh_email_verify_send( $user_id ) {
 	$user = get_userdata( (int) $user_id );
 	if ( ! $user || ! is_email( $user->user_email ) ) {
@@ -70,16 +89,13 @@ function abh_email_verify_send( $user_id ) {
 		return true;
 	}
 
-	$key = wp_generate_password( 32, false, false );
-	update_user_meta( $user->ID, 'abh_email_verified', '0' );
-	update_user_meta( $user->ID, 'abh_email_verify_key', wp_hash( $key ) );
-	update_user_meta( $user->ID, 'abh_email_verify_expires', time() + abh_email_verify_lifetime() );
+	$key = abh_email_verify_issue( $user->ID );
 
 	$site = wp_specialchars_decode( get_bloginfo( 'name' ), ENT_QUOTES );
 	$link = abh_email_verify_link( $user->ID, $key );
 	$subject = sprintf( '[%s] Confirm your email', $site );
 	$body    = sprintf(
-		"Thanks for joining %s.\n\nConfirm this address so we can email you about your library, comment replies, and any lists you join later.\n\n%s\n\nThis link expires in 48 hours. If you did not create an account, ignore this email.\n",
+		"Thanks for joining %s.\n\nConfirm this address so you can comment, and so we can email you about your library, comment replies, and any lists you join later.\n\n%s\n\nThis link expires in 48 hours. If you did not create an account, ignore this email.\n",
 		$site,
 		$link
 	);
@@ -89,6 +105,13 @@ function abh_email_verify_send( $user_id ) {
 	}
 	return $sent;
 }
+
+add_action(
+	'deleted_user',
+	function ( $user_id ) {
+		delete_transient( 'abh_verify_send_' . (int) $user_id );
+	}
+);
 
 function abh_email_verify_start( $user_id, $redirect = '' ) {
 	$user_id = (int) $user_id;
@@ -158,24 +181,16 @@ add_action(
 		if ( $user && ! abh_user_email_is_verified( $user ) ) {
 			abh_email_verify_send( $user->ID );
 		}
+		if ( is_user_logged_in() ) {
+			$back = wp_get_referer();
+			$back = $back ? wp_validate_redirect( $back, home_url( '/' ) ) : home_url( '/' );
+			wp_safe_redirect( add_query_arg( 'abh_verify', 'resent', $back ) );
+			exit;
+		}
 		wp_safe_redirect( $redirect );
 		exit;
 	},
 	5
-);
-
-add_filter(
-	'wp_authenticate_user',
-	function ( $user ) {
-		if ( is_wp_error( $user ) || abh_user_email_is_verified( $user ) ) {
-			return $user;
-		}
-		return new WP_Error(
-			'abh_unverified',
-			'Confirm your email before signing in. Check your inbox, or request a new link from the create-account page.'
-		);
-	},
-	30
 );
 
 add_action(

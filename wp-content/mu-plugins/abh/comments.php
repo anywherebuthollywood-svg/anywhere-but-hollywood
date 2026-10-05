@@ -75,8 +75,8 @@ add_filter(
 				$html .= '<p class="abh-comment-login-divider">or</p>';
 			}
 			$html .= '<p class="abh-comment-login-links">';
-			$html .= '<a class="frm_submit button" href="' . esc_url( $login ) . '">Sign in with email</a> ';
-			$html .= '<a class="abh-comment-login-register" href="' . esc_url( $register ) . '">Create account</a>';
+			$html .= '<a class="frm_submit button" href="' . esc_url( $login ) . '">Sign In With Email</a> ';
+			$html .= '<a class="abh-comment-login-register" href="' . esc_url( $register ) . '">Create Account</a>';
 			$html .= '</p></div>';
 			$defaults['must_log_in'] = $html;
 		}
@@ -755,21 +755,23 @@ add_action(
 		}
 		$css  = '.abh-visually-hidden{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}';
 		$css .= 'body.single-movie #primary,body.single-movie #main,body.single-movie article,body.single-movie .comments-area,body.single-movie #comments{overflow:visible!important}';
-		$css .= '.abh-comment-jump-anchor{display:block;width:100%}';
-		$css .= '.abh-comment-jump-wrap{float:none!important;clear:both;display:flex;align-items:center;gap:8px;width:100%;box-sizing:border-box;position:relative;z-index:6;margin:0 0 .85rem;padding:8px 0 10px;background:#fff}';
-		$css .= '.abh-comment-jump-wrap.is-stuck{position:fixed;z-index:120;margin:0;box-shadow:0 8px 18px rgba(42,70,87,.1)}';
-		$css .= '.abh-comment-jump{display:flex;align-items:center;gap:10px;position:relative;flex:1 1 auto;min-width:0;box-sizing:border-box;padding:8px 14px;border:1px solid #d5dee3;border-radius:999px;background:#f7f9fa;color:#5c6f7c!important;text-decoration:none!important;font-weight:600;font-size:.95rem;line-height:1.3;box-shadow:0 4px 14px rgba(42,70,87,.06)}';
-		$css .= '.abh-comment-jump:hover,.abh-comment-jump:focus{border-color:#a5874c;color:#2A4657!important;background:#fff}';
+		$css .= '.abh-comment-jump-anchor{display:block;width:auto;max-width:100%}';
+		$css .= '.abh-comment-jump-wrap{float:none!important;clear:both;display:flex;align-items:center;gap:8px;width:auto;max-width:100%;box-sizing:border-box;position:relative;z-index:6;margin:0;padding:0;background:transparent}';
+		$css .= '.abh-comment-jump-box{display:flex;align-items:center;gap:2px;width:max-content;max-width:100%;box-sizing:border-box;padding:4px 14px 4px 10px;border:1px solid #d5dee3;border-radius:999px;background:#f7f9fa;box-shadow:0 4px 14px rgba(42,70,87,.06)}';
+		$css .= '.abh-comment-jump-box:empty{display:none}';
+		$css .= '.abh-comment-jump{display:flex;align-items:center;gap:8px;position:relative;flex:0 1 auto;width:auto;min-width:0;box-sizing:border-box;padding:4px 2px;border:0;border-radius:999px;background:transparent;color:#5c6f7c!important;text-decoration:none!important;font-weight:600;font-size:.95rem;line-height:1.3;box-shadow:none}';
+		$css .= '.abh-comment-jump:hover,.abh-comment-jump:focus{color:#2A4657!important;background:transparent}';
 		$css .= '.abh-comment-jump:focus-visible{outline:2px solid #a5874c;outline-offset:2px}';
 		$css .= '.abh-comment-jump-avatar{position:relative;flex:0 0 32px;width:32px;height:32px;overflow:hidden;border-radius:50%}';
 		$css .= 'body.single-movie .comments-area .abh-comment-jump img.avatar,.abh-comment-jump img.avatar{position:static!important;left:auto!important;top:auto!important;float:none!important;display:block!important;width:32px!important;height:32px!important;margin:0!important;border-radius:50%}';
 		$css .= '.abh-comment-jump-icon{display:flex;align-items:center;justify-content:center;width:32px;height:32px;border-radius:50%;background:#2A4657;color:#e8c27a;font-size:1.25rem;line-height:1;flex:0 0 32px}';
-		$css .= '.abh-comment-jump-text{position:relative;z-index:1;min-width:0;color:inherit}';
-		$css .= '.abh-back-top{display:none;align-items:center;justify-content:center;flex:0 0 48px;width:48px;height:48px;border:1px solid #d5dee3;border-radius:50%;background:#2A4657;color:#e8c27a!important;text-decoration:none!important;box-shadow:0 4px 14px rgba(42,70,87,.12)}';
-		$css .= '.abh-comment-jump-wrap.is-stuck .abh-back-top{display:flex}';
+		$css .= '.abh-comment-jump-text{position:relative;z-index:1;min-width:0;color:inherit;white-space:nowrap}';
+		$css .= '.abh-comment-composer-row{display:block;width:100%;box-sizing:border-box}';
+		$css .= '.abh-comment-composer-row #respond{width:100%}';
+		$css .= '.abh-back-top{display:flex;align-items:center;justify-content:center;flex:0 0 40px;width:40px;height:40px;margin:0;border:1px solid #d5dee3;border-radius:50%;background:#2A4657;color:#e8c27a!important;text-decoration:none!important;box-shadow:0 4px 14px rgba(42,70,87,.12)}';
 		$css .= '.abh-back-top:hover,.abh-back-top:focus{background:#1f3542;border-color:#a5874c;color:#f3d79a!important}';
 		$css .= '.abh-back-top:focus-visible{outline:2px solid #a5874c;outline-offset:2px}';
-		$css .= 'body.single-movie #respond,body.single-movie #masthead{scroll-margin-top:88px}';
+		$css .= 'body.single-movie #respond,body.single-movie #comments,body.single-movie #masthead{scroll-margin-top:88px}';
 		$css .= 'body.single-movie #comments #respond.comment-respond{margin:12px 0 0!important;padding:12px 14px 12px!important;border:1px solid #d5dee3;border-radius:16px;background:#f7f9fa;box-shadow:0 4px 14px rgba(42,70,87,.06);box-sizing:border-box}';
 		$css .= 'body.single-movie #comments #respond .comment-reply-title{float:none!important;display:none!important;width:auto!important;margin:0 0 10px!important;padding:0!important;border:0!important;font-size:.9rem!important;font-weight:600;line-height:1.3;color:#2A4657}';
 		$css .= 'body.single-movie #comments #respond .comment-reply-title:has(#cancel-comment-reply-link:not([style*="display:none"])){display:flex!important;align-items:center;justify-content:space-between;gap:8px}';
@@ -784,13 +786,25 @@ add_action(
 		$css .= 'body.single-movie #comments #respond .comment-form-comment{grid-column:2;grid-row:1;margin:0!important;padding:0!important;width:auto!important;float:none!important}';
 		$css .= 'body.single-movie #comments #respond textarea,body.single-movie #comments #respond #comment{display:block;width:100%!important;max-width:100%;min-height:76px!important;height:auto!important;margin:0;padding:10px 12px!important;border:1px solid #d5dee3!important;border-radius:12px!important;background:#fff!important;color:#2A4657;font:inherit;line-height:1.45;box-shadow:none!important;outline:none!important;resize:vertical}';
 		$css .= 'body.single-movie #comments #respond textarea:focus,body.single-movie #comments #respond #comment:focus{outline:none!important;border-color:#a5874c!important;box-shadow:0 0 0 3px rgba(165,135,76,.22)!important}';
-		$css .= 'body.single-movie #comments #respond .form-submit{grid-column:2;grid-row:2;display:flex;justify-content:flex-end;margin:0!important;padding:0!important;width:auto!important;text-align:right}';
+		$css .= 'body.single-movie #comments #respond .form-submit{grid-column:2;grid-row:2;display:flex;align-items:center;justify-content:flex-end;gap:8px;margin:0!important;padding:0!important;width:auto!important;text-align:right}';
 		$css .= 'body.single-movie #comments #respond input[type="submit"]{appearance:none;-webkit-appearance:none;display:inline-block;margin:0;padding:8px 18px!important;border:1px solid #b67818!important;border-radius:999px!important;background:linear-gradient(180deg,#F4C15A 0%,#D48B1F 100%)!important;color:#2A4657!important;font-size:.9rem!important;font-weight:700;line-height:1.2;cursor:pointer;box-shadow:0 1px 3px rgba(0,0,0,.25);transform:none;transition:background .25s ease,border-color .25s ease,box-shadow .25s ease,transform .25s ease}';
 		$css .= 'body.single-movie #comments #respond input[type="submit"]:hover,body.single-movie #comments #respond input[type="submit"]:focus{border-color:#C98C28!important;background:linear-gradient(180deg,#FFD67A 0%,#E1A33B 100%)!important;transform:translateY(-2px);box-shadow:0 4px 10px rgba(0,0,0,.15)}';
 		$css .= 'body.single-movie #comments #respond input[type="submit"]:active{transform:translateY(0);box-shadow:none}';
 		$css .= 'body.single-movie #comments #respond:has(.abh-comment-login){padding:14px!important}';
 		$css .= 'body.single-movie #comments #respond .abh-comment-login{max-width:none;margin:0;padding:0;border:0;background:transparent;border-radius:0}';
-		wp_register_style( 'abh-comment-jump', false, array(), '1.4' );
+		$css .= '@media (max-width:40em){';
+		$css .= '.abh-comment-jump-box{padding:4px 10px 4px 8px}';
+		$css .= '.abh-comment-jump-text{overflow:hidden;text-overflow:ellipsis}';
+		$css .= '.abh-back-top{width:36px;height:36px;flex-basis:36px}';
+		$css .= 'body.single-movie #comments #respond.comment-respond{padding:10px 10px 10px!important}';
+		$css .= 'body.single-movie #comments #respond .abh-comment-form{grid-template-columns:32px minmax(0,1fr);column-gap:8px}';
+		$css .= 'body.single-movie #comments #respond .abh-composer-avatar,body.single-movie #comments #respond .abh-composer-avatar img.avatar{width:32px!important;height:32px!important}';
+		$css .= 'body.single-movie #comments #respond textarea,body.single-movie #comments #respond #comment{min-height:64px!important;padding:8px 10px!important}';
+		$css .= 'body.single-movie .comment-list .comment-author.vcard,body.single-movie .comments-area .comment-author.vcard{display:block!important}';
+		$css .= 'body.single-movie .comment-list .comment-metadata,body.single-movie .comments-area .comment-metadata{display:block!important;margin:.15rem 0 0!important}';
+		$css .= 'body.single-movie .comment-list .comment-metadata time,body.single-movie .comments-area .comment-metadata time{font-size:.72rem!important}';
+		$css .= '}';
+		wp_register_style( 'abh-comment-jump', false, array(), '2.0' );
 		wp_enqueue_style( 'abh-comment-jump' );
 		wp_add_inline_style( 'abh-comment-jump', $css );
 
@@ -806,11 +820,6 @@ add_action(
 
   function formEl() {
     return document.getElementById("respond") || document.getElementById("commentform");
-  }
-
-  function topOffset() {
-    if (!document.body.classList.contains("admin-bar")) return 0;
-    return window.innerWidth > 782 ? 32 : 46;
   }
 
   function focusComposer() {
@@ -837,7 +846,7 @@ add_action(
 
   function jumpToTop() {
     var reduce = prefersReduce();
-    var topEl = document.getElementById("masthead") || document.getElementById("page");
+    var topEl = document.getElementById("comments");
     if (topEl && typeof topEl.scrollIntoView === "function") {
       topEl.scrollIntoView({ behavior: reduce ? "auto" : "smooth", block: "start" });
       return;
@@ -850,54 +859,12 @@ add_action(
   }
 
   function init() {
-    var wrap = document.querySelector("#comments .abh-comment-jump-wrap");
-    if (!wrap) return;
-    var anchor = wrap.parentNode;
     var comments = document.getElementById("comments");
-    var ticking = false;
-
-    function unpin() {
-      wrap.classList.remove("is-stuck");
-      wrap.style.top = "";
-      wrap.style.left = "";
-      wrap.style.width = "";
-      if (anchor) anchor.style.height = "";
-    }
-
-    function update() {
-      if (!anchor || !comments) return;
-      var offset = topOffset();
-      var height = wrap.offsetHeight;
-      var aRect = anchor.getBoundingClientRect();
-      var cRect = comments.getBoundingClientRect();
-      var shouldStick = aRect.top <= offset && cRect.bottom > offset + height + 16;
-      if (!shouldStick) {
-        unpin();
-        return;
-      }
-      if (!wrap.classList.contains("is-stuck")) {
-        anchor.style.height = height + "px";
-        wrap.classList.add("is-stuck");
-      }
-      wrap.style.top = offset + "px";
-      wrap.style.left = aRect.left + "px";
-      wrap.style.width = aRect.width + "px";
-    }
-
-    function onScroll() {
-      if (ticking) return;
-      ticking = true;
-      window.requestAnimationFrame(function () {
-        ticking = false;
-        update();
-      });
-    }
-
-    window.addEventListener("scroll", onScroll, { passive: true });
-    window.addEventListener("resize", update);
-    update();
-
-    wrap.addEventListener("click", function (e) {
+    if (!comments) return;
+    var submit = comments.querySelector("#respond .form-submit");
+    var back = comments.querySelector(".abh-back-top");
+    if (submit && back) submit.appendChild(back);
+    comments.addEventListener("click", function (e) {
       var toForm = e.target.closest("a.abh-comment-jump");
       if (toForm) {
         e.preventDefault();
@@ -919,7 +886,7 @@ add_action(
   }
 })();
 JS;
-		wp_register_script( 'abh-comment-jump', false, array(), '1.4', true );
+		wp_register_script( 'abh-comment-jump', false, array(), '2.0', true );
 		wp_enqueue_script( 'abh-comment-jump' );
 		wp_add_inline_script( 'abh-comment-jump', $js );
 	},

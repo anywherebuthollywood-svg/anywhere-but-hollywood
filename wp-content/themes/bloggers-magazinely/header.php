@@ -1,6 +1,6 @@
 <?php
 /**
- * Child header: movie search lives in the menu bar.
+ * Child header: library invite and search sit in the menu bar.
  *
  * @package sp_magazinely
  */
@@ -45,46 +45,11 @@
 								<?php endif; ?>
 							</div>
 						</div>
+						<?php if ( is_active_sidebar( 'header-promo' ) ) : ?>
 						<div class="header-promo-area">
-							<?php if ( is_active_sidebar( 'header-promo' ) ) : ?>
-								<?php dynamic_sidebar( 'header-promo' ); ?>
-							<?php elseif ( ( function_exists( 'abh_is_movie_writeup_listing' ) && abh_is_movie_writeup_listing() ) || is_singular( 'movie' ) ) : ?>
-								<?php
-								$abh_library = function_exists( 'abh_nav_library_url' ) ? abh_nav_library_url() : home_url( '/library/' );
-								if ( is_user_logged_in() ) {
-									$abh_invite_url     = $abh_library;
-									$abh_invite_title   = 'Your personal library';
-									$abh_invite_copy    = 'Notes, ratings, and viewing dates';
-									$abh_invite_action  = 'Open';
-									$abh_mobile_url     = $abh_library;
-									$abh_mobile_action  = 'Your personal library';
-								} else {
-									$abh_register       = get_permalink( 2112 );
-									$abh_invite_url     = $abh_register ? add_query_arg( 'redirect_to', rawurlencode( $abh_library ), $abh_register ) : wp_registration_url();
-									$abh_invite_title   = 'Create a personal library';
-									$abh_invite_copy    = 'With notes, ratings, and viewing dates';
-									$abh_invite_action  = 'Join free';
-									$abh_mobile_url     = wp_login_url();
-									$abh_mobile_action  = 'Sign In';
-								}
-								?>
-								<div class="header-library-invite<?php echo is_user_logged_in() ? ' is-logged-in' : ''; ?>">
-									<a class="header-library-invite-copy" href="<?php echo esc_url( $abh_invite_url ); ?>">
-										<strong><?php echo esc_html( $abh_invite_title ); ?></strong>
-										<span><?php echo esc_html( $abh_invite_copy ); ?></span>
-									</a>
-									<span class="header-library-invite-actions">
-										<?php if ( function_exists( 'abh_render_header_account' ) ) : ?>
-											<?php abh_render_header_account(); ?>
-										<?php endif; ?>
-										<a class="header-library-invite-action header-library-invite-action-desktop" href="<?php echo esc_url( $abh_invite_url ); ?>"><?php echo esc_html( $abh_invite_action ); ?></a>
-										<a class="header-library-invite-action header-library-invite-action-mobile" href="<?php echo esc_url( $abh_mobile_url ); ?>"><?php echo esc_html( $abh_mobile_action ); ?></a>
-									</span>
-								</div>
-							<?php elseif ( function_exists( 'abh_render_header_account' ) ) : ?>
-								<?php abh_render_header_account(); ?>
-							<?php endif; ?>
+							<?php dynamic_sidebar( 'header-promo' ); ?>
 						</div>
+						<?php endif; ?>
 					</div>
 				</div>
 
@@ -96,7 +61,9 @@
 <div class="navigation-outer-wrapper">
 	<div class="grid-container nav-bar-inner">
 		<nav id="site-navigation" class="main-navigation large-12 medium-12 small-12 cell">
-
+			<?php if ( function_exists( 'abh_render_browse_nav' ) ) : ?>
+				<?php abh_render_browse_nav(); ?>
+			<?php endif; ?>
 			<?php
 			wp_nav_menu( array(
 				'theme_location' => 'menu-1',
@@ -104,10 +71,8 @@
 				) );
 				?>
 			</nav>
-			<?php if ( is_active_sidebar( 'header-widget' ) ) : ?>
-			<div class="header-right-widget-area nav-movie-search">
-				<?php dynamic_sidebar( 'header-widget' ); ?>
-			</div>
+			<?php if ( function_exists( 'abh_render_header_library_invite' ) ) : ?>
+				<?php abh_render_header_library_invite(); ?>
 			<?php endif; ?>
 		</div>
 	</div>

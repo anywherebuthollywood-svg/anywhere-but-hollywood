@@ -217,7 +217,7 @@ add_filter(
 		if ( $format === '' ) {
 			$format = get_option( 'date_format' );
 		}
-		return date_i18n( $format, $ts );
+		return function_exists( 'wp_date' ) ? wp_date( $format, $ts ) : date_i18n( $format, $ts );
 	},
 	10,
 	3
@@ -317,8 +317,8 @@ function abh_blog_index_shortcode( $atts ) {
 	}
 	echo '</div>';
 	echo '<style>
-.abh-blog-index{display:flex;flex-direction:column;gap:1.25rem;margin:0 0 1.5rem}
-.abh-blog-card{display:grid;grid-template-columns:140px minmax(0,1fr);gap:1rem;align-items:start}
+.abh-blog-index{display:flex;flex-direction:column;gap:1.25rem;margin:0 0 1.5rem;width:100%}
+.abh-blog-card{display:grid;grid-template-columns:140px minmax(0,1fr);gap:1rem;align-items:start;width:100%}
 .abh-blog-thumb img{display:block;width:140px;height:100px;object-fit:cover;border-radius:8px}
 .abh-blog-body .entry-title{margin:0 0 .35rem;font-size:1.15rem;float:none!important;width:auto!important}
 .abh-blog-body .entry-meta{margin:0 0 .5rem;color:#b99266;font-size:.9rem;font-weight:700}
@@ -365,6 +365,7 @@ body.blog:not(.home) main article{
 		echo '<style id="abh-front-movie-grid">
 .home .fp-blog-grid{width:100%!important;max-width:100%!important}
 .home #secondary{display:none}
+.home #page.thumbnail-below:not(:has(#primary)){display:none}
 .home main .abh-surprise{flex:0 0 100%;max-width:100%;width:100%}
 .home main{display:flex;flex-wrap:wrap;justify-content:flex-start;column-gap:2%}
 .home main article{flex:0 0 calc((100% - 4%) / 3);max-width:calc((100% - 4%) / 3)}

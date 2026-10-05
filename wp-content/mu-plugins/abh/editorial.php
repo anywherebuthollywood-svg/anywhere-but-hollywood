@@ -28,7 +28,7 @@ window.abhBindThumbTouch=function(preview,dragAfter,onEnd,setDragged){
   function clear(){ start=null; }
   preview.addEventListener("pointerdown",function(e){
     if(e.pointerType==="mouse"&&e.button!==0)return;
-    if(e.target.closest&&e.target.closest(".abh-thumb-remove"))return;
+    if(e.target.closest&&e.target.closest(".abh-thumb-remove,.abh-thumb-delete"))return;
     var wrap=e.target.closest(".abh-thumb");
     if(!wrap||!preview.contains(wrap))return;
     start={wrap:wrap,x:e.clientX,y:e.clientY,moved:false,id:e.pointerId};
@@ -342,20 +342,41 @@ function abh_movie_fb_images_html( $post_id = 0, $max_visible = 0 ) {
 	if ( abh_writeup_is_unpublished( $post_id ) && ! abh_movie_previewing( $post_id ) ) {
 		return '';
 	}
-	$ids = get_post_meta( $post_id, 'abh_fb_image_ids', true );
-	if ( ! is_array( $ids ) || empty( $ids ) ) {
+	$gallery = function_exists( 'abh_writeup_gallery_items' ) ? abh_writeup_gallery_items( $post_id ) : array();
+	if ( ! $gallery ) {
+		$ids = get_post_meta( $post_id, 'abh_fb_image_ids', true );
+		if ( is_array( $ids ) ) {
+			foreach ( $ids as $id ) {
+				$gallery[] = array( 'type' => 'id', 'id' => (int) $id );
+			}
+		}
+	}
+	if ( ! $gallery ) {
 		return '';
 	}
 	$items    = array();
 	$visible  = 0;
 	$max_visible = (int) $max_visible;
-	foreach ( $ids as $id ) {
-		$id = (int) $id;
-		if ( $id < 1 ) {
-			continue;
+	foreach ( $gallery as $entry ) {
+		$full      = '';
+		$thumb_url = '';
+		$alt       = '';
+		if ( function_exists( 'abh_writeup_gallery_item_urls' ) ) {
+			$urls      = abh_writeup_gallery_item_urls( $entry, 'w500', 'w1280' );
+			$full      = $urls['full'];
+			$thumb_url = $urls['thumb'];
 		}
-		$full      = abh_movie_gallery_image_url( $id, 'large' );
-		$thumb_url = abh_movie_gallery_image_url( $id, 'medium_large' );
+		if ( isset( $entry['type'] ) && $entry['type'] === 'id' ) {
+			$id = (int) $entry['id'];
+			if ( $full === '' ) {
+				$full = abh_movie_gallery_image_url( $id, 'large' );
+			}
+			if ( $thumb_url === '' ) {
+				$thumb_url = abh_movie_gallery_image_url( $id, 'medium_large' );
+			}
+			$alt = get_post_meta( $id, '_wp_attachment_image_alt', true );
+			$alt = is_string( $alt ) ? $alt : '';
+		}
 		if ( $full === '' && $thumb_url === '' ) {
 			continue;
 		}
@@ -365,8 +386,6 @@ function abh_movie_fb_images_html( $post_id = 0, $max_visible = 0 ) {
 		if ( $thumb_url === '' ) {
 			$thumb_url = $full;
 		}
-		$alt = get_post_meta( $id, '_wp_attachment_image_alt', true );
-		$alt = is_string( $alt ) ? $alt : '';
 		$thumb = '<img class="movie-editorial-image" src="' . esc_url( $thumb_url ) . '" alt="' . esc_attr( $alt ) . '" loading="lazy" decoding="async" />';
 		$extra = '';
 		$visible++;
@@ -389,7 +408,7 @@ add_action(
 		}
 		?>
 <style>
-body.single-movie .poster-hero img{cursor:zoom-in}
+body.single-movie .poster-hero img:not(.poster-hero-blur){cursor:zoom-in}
 </style>
 <div id="abh-image-lightbox" class="abh-lightbox" hidden>
   <button type="button" class="abh-lightbox-close" aria-label="Close">&times;</button>
@@ -402,7 +421,7 @@ document.addEventListener("DOMContentLoaded", function () {
   var box = document.getElementById("abh-image-lightbox");
   if (!box) return;
   var items = [];
-  var poster = document.querySelector(".single-movie .poster-hero img");
+  var poster = document.querySelector(".single-movie .poster-hero img:not(.poster-hero-blur)");
   if (poster) {
     items.push({ el: poster, url: poster.currentSrc || poster.src, alt: poster.alt || "" });
   }
@@ -504,7 +523,7 @@ add_action(
 				$error   = (string) get_post_meta( $post->ID, 'abh_fb_push_error', true );
 				echo '<p>Shown at the top of the movie page. The site is the source of truth — Facebook no longer overwrites this automatically.</p>';
 				if ( function_exists( 'abh_compose_writeup_url' ) && function_exists( 'abh_user_can_compose_writeup' ) && abh_user_can_compose_writeup() ) {
-					echo '<p><a class="button" href="' . esc_url( abh_compose_writeup_url( $post->ID ) ) . '">Edit writeup</a></p>';
+					echo '<p><a class="button" href="' . esc_url( abh_compose_writeup_url( $post->ID ) ) . '">Edit Writeup</a></p>';
 				}
 				$claude_is_draft   = function_exists( 'abh_writeup_is_draft' ) && abh_writeup_is_draft( $post->ID );
 				$claude_is_catalog = ! $claude_is_draft && function_exists( 'abh_movie_has_writeup' ) && ! abh_movie_has_writeup( $post->ID );
@@ -512,16 +531,11 @@ add_action(
 					&& abh_user_can_compose_writeup()
 					&& function_exists( 'abh_claude_api_key' )
 					&& abh_claude_api_key() !== '';
-				$can_physical      = function_exists( 'abh_user_can_compose_writeup' )
-					&& abh_user_can_compose_writeup()
-					&& (
-						( function_exists( 'abh_claude_physical_ready' ) && abh_claude_physical_ready() )
-						|| ( function_exists( 'abh_ebay_catalog_ready' ) && abh_ebay_catalog_ready() )
-						|| ( function_exists( 'abh_upcmdb_ready' ) && abh_upcmdb_ready() )
-						|| ( function_exists( 'abh_upcitemdb_ready' ) && abh_upcitemdb_ready() )
-					);
-				$ebay_physical     = function_exists( 'abh_ebay_catalog_ready' ) && abh_ebay_catalog_ready();
-				$upcmdb_physical   = function_exists( 'abh_upcmdb_ready' ) && abh_upcmdb_ready();
+				// Capability only. A search source that is not set up yet still
+				// gets a button, disabled, with the settings hint in its title.
+				$can_physical      = function_exists( 'abh_user_can_compose_writeup' ) && abh_user_can_compose_writeup();
+				$physical_buttons  = $can_physical && function_exists( 'abh_physical_search_buttons' ) ? abh_physical_search_buttons() : array();
+				$physical_catalogs = function_exists( 'abh_physical_catalog_any_ready' ) && abh_physical_catalog_any_ready();
 				$claude_ready      = $can_claude && ( $claude_is_draft || $claude_is_catalog );
 				if ( $claude_ready ) {
 					$saved_angle   = (string) get_post_meta( $post->ID, 'abh_claude_angle', true );
@@ -543,7 +557,7 @@ add_action(
 				echo '<p style="display:flex;align-items:center;justify-content:space-between;gap:.75rem;margin:0 0 .35rem">';
 				echo '<span style="display:inline-flex;align-items:baseline;gap:.5rem"><label for="abh_editorial_text"><strong>Writeup</strong></label> <span id="abh_editorial_words" class="description"></span></span>';
 				if ( $claude_ready ) {
-					echo '<button type="button" class="button" id="abh_editorial_claude">Draft with Claude</button>';
+					echo '<button type="button" class="button" id="abh_editorial_claude">Draft With Claude</button>';
 				}
 				echo '</p>';
 				echo '<textarea id="abh_editorial_text" name="abh_editorial" rows="12" style="width:100%">' . esc_textarea( $text ) . '</textarea>';
@@ -674,6 +688,8 @@ add_action(
     fd.append("tmdb_id", ' . wp_json_encode( $claude_tmdb ) . ');
     fd.append("angle", angleEl ? angleEl.value : "");
     fd.append("related_ids", relatedIdsInput ? relatedIdsInput.value : "");
+    var promptEl = document.getElementById("abh_claude_physical_prompt");
+    fd.append("prompt", promptEl ? promptEl.value : "");
     fetch(ajaxurl, { method: "POST", body: fd, credentials: "same-origin" })
       .then(function(r){ return r.json().then(function(json){ return { json: json }; }); })
       .then(function(res){
@@ -684,7 +700,20 @@ add_action(
         }
         box.value = (json.data && json.data.writeup) ? json.data.writeup : "";
         box.dispatchEvent(new Event("input", { bubbles: true }));
-        if (status) status.textContent = "Draft is in the writeup. Viewing options were left as they are. " + ' . wp_json_encode( $claude_keep ) . ';
+        var photoIds = json.data && json.data.tokens ? json.data.tokens : (json.data && json.data.ids ? json.data.ids : []);
+        photoIds = (photoIds || []).map(function (id) { return String(id || "").trim(); }).filter(Boolean);
+        var hidden = document.getElementById("abh_image_ids");
+        if (photoIds.length && hidden && !hidden.value) {
+          hidden.value = photoIds.join(",");
+          hidden.dispatchEvent(new Event("abh-stills"));
+        }
+        var editions = json.data && json.data.editions ? json.data.editions : [];
+        var editor = window.abhEditionEditor;
+        if (editions.length && editor && editor.merge && !editor.hasValues()) {
+          editor.merge(editions);
+        }
+        var discs = editions.length ? " " + editions.length + " disc edition" + (editions.length === 1 ? "" : "s") + " are in Physical media." : "";
+        if (status) status.textContent = "Draft is in the writeup." + (photoIds.length ? " " + photoIds.length + " TMDB stills are in the gallery." : "") + discs + " Viewing options were left as they are. " + ' . wp_json_encode( $claude_keep ) . ';
       })
       .catch(function(){
         if (status) status.textContent = "Draft failed. Try again.";
@@ -694,42 +723,38 @@ add_action(
 })();
 </script>';
 				}
-				$image_ids = get_post_meta( $post->ID, 'abh_fb_image_ids', true );
-				if ( ! is_array( $image_ids ) ) {
-					$image_ids = array();
-				}
-				$image_ids = array_values( array_unique( array_filter( array_map( 'intval', $image_ids ) ) ) );
+				$gallery_items = function_exists( 'abh_writeup_gallery_items' ) ? abh_writeup_gallery_items( $post->ID ) : array();
+				$image_tokens  = function_exists( 'abh_writeup_gallery_tokens' ) ? abh_writeup_gallery_tokens( $gallery_items ) : '';
 				echo '<p><label><strong>Photos</strong></label></p>';
-				echo '<input type="hidden" name="abh_image_ids" id="abh_image_ids" value="' . esc_attr( implode( ',', $image_ids ) ) . '" />';
+				echo '<input type="hidden" name="abh_image_ids" id="abh_image_ids" value="' . esc_attr( $image_tokens ) . '" />';
+				echo '<input type="hidden" name="abh_tmdb_deleted_paths" id="abh_tmdb_deleted_paths" value="" />';
 				echo '<div class="abh-thumbs" id="abh_gallery_preview">';
-				foreach ( $image_ids as $aid ) {
-					$src = wp_get_attachment_image_url( $aid, 'thumbnail' );
-					if ( ! $src ) {
+				foreach ( $gallery_items as $entry ) {
+					$urls = function_exists( 'abh_writeup_gallery_item_urls' ) ? abh_writeup_gallery_item_urls( $entry ) : array();
+					if ( empty( $urls['thumb'] ) ) {
 						continue;
 					}
-					$full = wp_get_attachment_image_url( $aid, 'large' );
-					if ( ! $full ) {
-						$full = wp_get_attachment_url( $aid );
-					}
-					echo '<div class="abh-thumb" data-id="' . esc_attr( (string) $aid ) . '" data-full="' . esc_url( $full ? $full : $src ) . '">';
-					echo '<img src="' . esc_url( $src ) . '" alt="" />';
-					echo '<button type="button" class="abh-thumb-remove" aria-label="Remove">&times;</button>';
+					echo '<div class="abh-thumb" data-id="' . esc_attr( $urls['token'] ) . '" data-full="' . esc_url( $urls['full'] ? $urls['full'] : $urls['thumb'] ) . '">';
+					echo '<img src="' . esc_url( $urls['thumb'] ) . '" alt="" />';
+					echo '<label class="abh-thumb-delete"><input type="checkbox" value="' . esc_attr( $urls['token'] ) . '" /><span class="screen-reader-text">Mark for deletion</span></label>';
 					echo '</div>';
 				}
 				echo '</div>';
 				$tmdb_photos = function_exists( 'abh_tmdb_api_key' ) && abh_tmdb_api_key() !== '' && function_exists( 'abh_tmdb_id_from_movie' ) && abh_tmdb_id_from_movie( $post->ID ) > 0;
 				echo '<p>';
-				echo '<button type="button" class="button" id="abh_pick_images">Add photos</button> ';
-				echo '<button type="button" class="button" id="abh_tmdb_photos"' . disabled( ! $tmdb_photos, true, false ) . '>' . ( $image_ids ? 'Pull more TMDB stills' : 'Pull TMDB stills' ) . '</button>';
+				echo '<button type="button" class="button" id="abh_pick_images">Add Photos</button> ';
+				echo '<button type="button" class="button" id="abh_tmdb_photos"' . disabled( ! $tmdb_photos, true, false ) . '>' . ( $gallery_items ? 'Pull More TMDB Stills' : 'Pull TMDB Stills' ) . '</button>';
 				echo '</p>';
-				echo '<p class="description" id="abh_tmdb_photos_status">Click a still to enlarge it. Drag to set the order — on a phone, press and drag. Pull more TMDB stills if these are weak — it skips ones you already have or removed. Unused TMDB stills are deleted from the server when you remove them or update the movie. Shown in the writeup gallery and included in this order when posting to Facebook. WebP, AVIF, and other types Facebook rejects are stored as JPEG.</p>';
+				echo '<p class="description" id="abh_tmdb_photos_status">Drafting a writeup pulls four TMDB stills if the gallery is empty. Pull more adds four at a time, up to twenty. Those stills stay on TMDB’s CDN until you post to Facebook. Click a still to enlarge it. Drag to set the order — on a phone, press and drag. Check stills you do not want; Update drops them and they can show up again in a later pull. Draft TMDB stills drop off the gallery after 14 days unused. Staff photos stay local. Shown in this order on the movie page and when posting to Facebook.</p>';
 				echo '<style>
 .abh-thumbs{display:flex;flex-wrap:wrap;gap:.5rem;margin:.35rem 0}
 .abh-thumbs .abh-thumb{position:relative;width:72px;height:72px;border-radius:4px;overflow:hidden;border:1px solid #c3c4c7;background:#f0f0f1;cursor:zoom-in;touch-action:none;-webkit-user-select:none;user-select:none}
 .abh-thumbs .abh-thumb.is-sortable,.abh-thumbs .abh-thumb[draggable="true"]{cursor:grab}
 .abh-thumbs .abh-thumb.is-dragging{opacity:.45;cursor:grabbing}
 .abh-thumbs .abh-thumb img{width:100%;height:100%;object-fit:cover;display:block;pointer-events:none}
-.abh-thumbs .abh-thumb button{position:absolute;top:2px;right:2px;width:22px;height:22px;border:0;border-radius:50%;background:rgba(0,0,0,.65);color:#fff;cursor:pointer;line-height:1;z-index:1}
+.abh-thumbs .abh-thumb.is-delete{outline:2px solid #b32d2e;outline-offset:1px;opacity:.55}
+.abh-thumbs .abh-thumb-delete{position:absolute;left:2px;bottom:2px;z-index:1;margin:0;padding:2px;background:rgba(0,0,0,.55);border-radius:3px;line-height:0;cursor:pointer}
+.abh-thumbs .abh-thumb-delete input{margin:0;width:16px;height:16px}
 .abh-still-lightbox{position:fixed;inset:0;z-index:100000;background:rgba(0,0,0,.82);display:flex;align-items:center;justify-content:center;padding:2rem}
 .abh-still-lightbox[hidden]{display:none}
 .abh-still-lightbox img{max-width:min(1280px,96vw);max-height:92vh;width:auto;height:auto;object-fit:contain;box-shadow:0 8px 40px rgba(0,0,0,.45);background:#111}
@@ -786,7 +811,7 @@ add_action(
   }
   function syncPhotosButton(){
     if (!photosBtn) return;
-    photosBtn.textContent = ids().length ? "Pull more TMDB stills" : "Pull TMDB stills";
+    photosBtn.textContent = ids().length ? "Pull More TMDB Stills" : "Pull TMDB Stills";
   }
   function persistWriteupGallery(){
     if (!movieId || !galleryNonce) return;
@@ -800,12 +825,29 @@ add_action(
       fetch(ajaxUrl, { method: "POST", body: fd, credentials: "same-origin" }).catch(function(){});
     }, 250);
   }
-  function ids(){ return hidden.value ? hidden.value.split(",").map(function(x){return parseInt(x,10);}).filter(Boolean) : []; }
+  function ids(){ return hidden.value ? hidden.value.split(",").map(function(x){return String(x||"").trim();}).filter(Boolean) : []; }
+  function deletedIds(){
+    var el = document.getElementById("abh_tmdb_deleted_paths");
+    return el && el.value ? el.value.split(",").map(function(x){return String(x||"").trim();}).filter(Boolean) : [];
+  }
+  function setDeletedIds(list){
+    var el = document.getElementById("abh_tmdb_deleted_paths");
+    if (el) el.value = list.join(",");
+  }
+  function toggleDeleted(id, on){
+    id = String(id || "").trim();
+    if (!id) return;
+    var have = deletedIds();
+    var i = have.indexOf(id);
+    if (on && i === -1) have.push(id);
+    if (!on && i !== -1) have.splice(i, 1);
+    setDeletedIds(have);
+  }
   function mediaReady(){ return typeof wp !== "undefined" && wp.media; }
   function syncFromDom(){
     var list = [];
     Array.prototype.forEach.call(preview.querySelectorAll(".abh-thumb"), function(el){
-      var id = parseInt(el.dataset.id, 10);
+      var id = el.dataset.id ? String(el.dataset.id).trim() : "";
       if (id) list.push(id);
     });
     hidden.value = list.join(",");
@@ -827,7 +869,7 @@ add_action(
     var img = wrap.querySelector("img");
     if (img) img.draggable = false;
     wrap.addEventListener("dragstart", function(e){
-      if (e.target.closest && e.target.closest(".abh-thumb-remove")) {
+      if (e.target.closest && e.target.closest(".abh-thumb-remove,.abh-thumb-delete")) {
         e.preventDefault();
         return;
       }
@@ -844,7 +886,13 @@ add_action(
       setTimeout(function(){ dragged = false; }, 0);
     });
   }
-  function setIds(list){ hidden.value = list.join(","); render(); syncPhotosButton(); persistWriteupGallery(); }
+  function setIds(list){
+    hidden.value = list.join(",");
+    render();
+    syncPhotosButton();
+    persistWriteupGallery();
+  }
+  hidden.addEventListener("abh-stills", function(){ render(); syncPhotosButton(); persistWriteupGallery(); });
   function render(){
     preview.innerHTML = "";
     var list = ids();
@@ -855,15 +903,31 @@ add_action(
       var img = document.createElement("img");
       img.alt = "";
       wrap.appendChild(img);
-      var rm = document.createElement("button");
-      rm.type = "button";
-      rm.className = "abh-thumb-remove";
-      rm.setAttribute("aria-label","Remove");
-      rm.textContent = "×";
-      rm.addEventListener("click", function(){ setIds(ids().filter(function(x){ return x !== id; })); });
-      wrap.appendChild(rm);
+      var mark = document.createElement("label");
+      mark.className = "abh-thumb-delete";
+      var cb = document.createElement("input");
+      cb.type = "checkbox";
+      cb.value = String(id);
+      cb.checked = deletedIds().indexOf(String(id)) !== -1;
+      if (cb.checked) wrap.classList.add("is-delete");
+      var sr = document.createElement("span");
+      sr.className = "screen-reader-text";
+      sr.textContent = "Mark for deletion";
+      cb.addEventListener("change", function(){
+        wrap.classList.toggle("is-delete", cb.checked);
+        toggleDeleted(id, cb.checked);
+      });
+      mark.appendChild(cb);
+      mark.appendChild(sr);
+      wrap.appendChild(mark);
       prepareThumb(wrap);
       preview.appendChild(wrap);
+      if (String(id).indexOf("tmdb:") === 0) {
+        var path = String(id).slice(5);
+        img.src = "https://image.tmdb.org/t/p/w185" + path;
+        wrap.dataset.full = "https://image.tmdb.org/t/p/w1280" + path;
+        return;
+      }
       if (mediaReady() && wp.media.attachment) {
         var att = wp.media.attachment(id);
         att.fetch().then(function(){
@@ -874,7 +938,20 @@ add_action(
       }
     });
   }
-  Array.prototype.forEach.call(preview.querySelectorAll(".abh-thumb"), prepareThumb);
+  function bindDeleteBox(wrap){
+    var cb = wrap.querySelector(".abh-thumb-delete input");
+    if (!cb || cb.getAttribute("data-abh-bound")) return;
+    cb.setAttribute("data-abh-bound", "1");
+    cb.addEventListener("change", function(){
+      wrap.classList.toggle("is-delete", cb.checked);
+      toggleDeleted(wrap.dataset.id || cb.value, cb.checked);
+    });
+    if (cb.checked) wrap.classList.add("is-delete");
+  }
+  Array.prototype.forEach.call(preview.querySelectorAll(".abh-thumb"), function(wrap){
+    prepareThumb(wrap);
+    bindDeleteBox(wrap);
+  });
   preview.addEventListener("dragover", function(e){
     var dragging = preview.querySelector(".abh-thumb.is-dragging");
     if (!dragging) return;
@@ -888,11 +965,7 @@ add_action(
     window.abhBindThumbTouch(preview, dragAfter, function(){ syncFromDom(); persistWriteupGallery(); }, function(on){ dragged = !!on; });
   }
   preview.addEventListener("click", function(e){
-    if (e.target.closest(".abh-thumb-remove")) {
-      e.preventDefault();
-      var gone = e.target.closest(".abh-thumb");
-      var id = gone ? parseInt(gone.dataset.id, 10) : 0;
-      if (id) setIds(ids().filter(function(x){ return x !== id; }));
+    if (e.target.closest(".abh-thumb-delete")) {
       return;
     }
     var wrap = e.target.closest(".abh-thumb");
@@ -912,8 +985,8 @@ add_action(
       frame.on("select", function(){
         var next = ids();
         frame.state().get("selection").each(function(att){
-          var id = att.get("id");
-          if (next.indexOf(id) === -1) next.push(id);
+          var id = String(att.get("id") || "");
+          if (id && next.indexOf(id) === -1) next.push(id);
         });
         setIds(next);
       });
@@ -940,7 +1013,8 @@ add_action(
             if (photosStatus) photosStatus.textContent = json.data && json.data.message ? json.data.message : "Could not pull TMDB stills.";
             return;
           }
-          var next = json.data && json.data.ids ? json.data.ids.map(function(id){ return parseInt(id, 10); }).filter(Boolean) : [];
+          var next = json.data && json.data.tokens ? json.data.tokens : (json.data && json.data.ids ? json.data.ids : []);
+          next = (next || []).map(function(id){ return String(id || "").trim(); }).filter(Boolean);
           setIds(next);
           if (photosStatus) photosStatus.textContent = json.data && json.data.message ? json.data.message : (next.length + " TMDB stills.");
         })
@@ -964,49 +1038,46 @@ add_action(
 				}
 				if ( $can_physical ) {
 					$saved_prompt = (string) get_post_meta( $post->ID, 'abh_claude_physical_prompt', true );
-					echo '<p style="margin:1rem 0 .35rem"><label for="abh_claude_physical_prompt"><strong>' . ( ( $upcmdb_physical || $ebay_physical || ( function_exists( 'abh_upcitemdb_ready' ) && abh_upcitemdb_ready() ) ) ? 'Search hint' : 'Prompt for Claude' ) . '</strong> <span style="font-weight:400;color:#646970">(optional)</span></label></p>';
+					echo '<p style="margin:1rem 0 .35rem"><label for="abh_claude_physical_prompt"><strong>' . ( $physical_catalogs ? 'Search hint' : 'Prompt for Claude' ) . '</strong> <span style="font-weight:400;color:#646970">(optional)</span></label></p>';
 					echo '<textarea name="abh_claude_physical_prompt" id="abh_claude_physical_prompt" rows="1" placeholder="' . esc_attr( 'Example: Criterion DVD in 2003 and Region A Blu-ray in 2011 only' ) . '" style="width:100%;max-width:100%;height:30px;min-height:30px;box-sizing:border-box;line-height:28px;padding:0 8px;resize:vertical;overflow:auto">' . esc_textarea( $saved_prompt ) . '</textarea>';
-					echo '<p class="description">' . ( ( $upcmdb_physical || $ebay_physical || ( function_exists( 'abh_upcitemdb_ready' ) && abh_upcitemdb_ready() ) ) ? 'Prefers matching labels or formats in the catalog results. Search adds to the list; existing editions stay unless you remove them.' : 'Sent with Search Physical Media. It can limit which editions to include. Search adds to the list; existing editions stay unless you remove them.' ) . '</p>';
+					echo '<p class="description">' . ( $physical_catalogs ? 'Prefers matching labels or formats in the catalog results. Search adds to the list; existing editions stay unless you remove them.' : 'Sent with Search with Claude. It can limit which editions to include. Search adds to the list; existing editions stay unless you remove them.' ) . '</p>';
 				}
 				$edition_rows = function_exists( 'abh_edition_rows_for_movie' ) ? abh_edition_rows_for_movie( $post->ID ) : array();
-				echo '<p style="display:flex;align-items:center;justify-content:space-between;gap:.75rem;margin:1rem 0 .35rem">';
-				echo '<strong>Disc editions</strong>';
-				if ( $can_physical ) {
-					echo '<button type="button" class="button" id="abh_editorial_physical">Search Physical Media</button>';
+				echo '<p style="margin:1rem 0 .35rem"><strong>Disc editions</strong></p>';
+				if ( $physical_buttons ) {
+					echo '<p class="abh-physical-buttons" style="display:flex;flex-wrap:wrap;gap:.4rem;margin:0 0 .5rem">';
+					foreach ( $physical_buttons as $source => $spec ) {
+						echo '<button type="button" class="button abh-physical-search" id="abh_editorial_physical_' . esc_attr( $source ) . '" data-source="' . esc_attr( $source ) . '" title="' . esc_attr( $spec['help'] ) . '"' . disabled( $spec['ready'], false, false ) . '>' . esc_html( $spec['label'] ) . '</button>';
+					}
+					echo '</p>';
 				}
-				echo '</p>';
 				if ( function_exists( 'abh_edition_admin_editor_html' ) ) {
 					echo '<style>.abh-edition-row{display:grid;grid-template-columns:8.5rem minmax(10rem,1fr) 9rem minmax(16rem,1.4fr);gap:.5rem;align-items:end;margin:0 0 .65rem;padding:.75rem;background:#f6f7f7;border:1px solid #dcdcde;border-radius:6px}.abh-edition-field{margin:0}.abh-edition-field label{display:block;margin:0 0 .25rem;font-weight:600;font-size:12px}.abh-edition-field select,.abh-edition-field input{width:100%;max-width:100%;box-sizing:border-box;min-width:0}.abh-edition-remove-wrap{margin:0 0 6px}@media (max-width:782px){.abh-edition-row{grid-template-columns:1fr 1fr}}</style>';
 					echo abh_edition_admin_editor_html( $edition_rows );
 					echo function_exists( 'abh_edition_admin_script' ) ? abh_edition_admin_script() : '';
 				}
 				if ( $can_physical ) {
-					if ( $upcmdb_physical && $ebay_physical ) {
-						$physical_status = 'Searches UPCMDB first, then UPCitemdb if that catalog is thin, then eBay for VHS, Betamax, and LaserDisc. Update the movie to save them.';
-					} elseif ( $upcmdb_physical ) {
-						$physical_status = 'Searches UPCMDB first, then UPCitemdb if that catalog is thin. Update the movie to save them.';
-					} elseif ( $ebay_physical ) {
-						$physical_status = 'Searches eBay listings for DVD, Blu-ray, 4K, VHS, Betamax, and LaserDisc and fills these fields. Update the movie to save them.';
-					} elseif ( function_exists( 'abh_upcitemdb_ready' ) && abh_upcitemdb_ready() ) {
-						$physical_status = 'Searches UPCitemdb for DVD, Blu-ray, 4K, VHS, Betamax, and LaserDisc when UPCMDB is thin. Update the movie to save them.';
-					} else {
-						$physical_status = 'Asks Claude for disc editions. Update the movie to save them.';
-					}
+					$physical_status = function_exists( 'abh_physical_search_status_text' )
+						? abh_physical_search_status_text( 'Update the movie to save them.' )
+						: 'Drafting a writeup searches automatically if the list is empty. Update the movie to save them.';
 					echo '<p class="description" id="abh_editorial_physical_status">' . esc_html( $physical_status ) . '</p>';
 				}
 				if ( $can_physical ) {
 					echo '<script>
 (function(){
-  var btn = document.getElementById("abh_editorial_physical");
   var status = document.getElementById("abh_editorial_physical_status");
-  if (!btn) return;
+  var buttons = Array.prototype.slice.call(document.querySelectorAll(".abh-physical-search"));
+  if (!buttons.length) return;
+  var wasDisabled = buttons.map(function (b) { return b.disabled; });
+  buttons.forEach(function (btn) {
   btn.addEventListener("click", function(e){
     e.preventDefault();
     var editor = window.abhEditionEditor;
-    btn.disabled = true;
+    buttons.forEach(function (other) { other.disabled = true; });
     if (status) status.textContent = "Searching…";
     var fd = new FormData();
     fd.append("action", "abh_claude_physical");
+    fd.append("source", btn.getAttribute("data-source") || "all");
     fd.append("nonce", ' . wp_json_encode( $claude_nonce ) . ');
     fd.append("mode", ' . wp_json_encode( $claude_manual ? 'manual' : 'tmdb' ) . ');
     fd.append("movie_id", ' . wp_json_encode( (string) (int) $post->ID ) . ');
@@ -1032,7 +1103,8 @@ add_action(
       .catch(function(){
         if (status) status.textContent = "The disc search failed. Try again.";
       })
-      .then(function(){ btn.disabled = false; });
+      .then(function(){ buttons.forEach(function (other, i) { other.disabled = wasDisabled[i]; }); });
+  });
   });
 })();
 </script>';
@@ -1043,10 +1115,21 @@ add_action(
 				$want_link   = ! function_exists( 'abh_fb_want_first_comment_link' ) || abh_fb_want_first_comment_link( $post->ID );
 				echo '<p><label><input type="checkbox" name="abh_fb_footer_viewing_options" id="abh_fb_footer_viewing_options" value="1" ' . checked( $want_footer, true, false ) . ' /> Facebook first comment</label></p>';
 				echo '<div id="abh_fb_first_comment_wrap"' . ( $want_footer ? '' : ' hidden' ) . '>';
-				$fb_heading = function_exists( 'abh_fb_default_first_comment_heading' ) ? abh_fb_default_first_comment_heading() : '🍿 See viewing options and save to your personal watchlist:';
+				$fb_heading = function_exists( 'abh_fb_default_first_comment_heading' ) ? abh_fb_default_first_comment_heading( $post->ID ) : 'Where to watch and a place to log it:';
 				echo '<textarea name="abh_fb_first_comment" id="abh_fb_first_comment" rows="3" style="width:100%" placeholder="' . esc_attr( $fb_heading ) . '">' . esc_textarea( $fb_first ) . '</textarea>';
 				echo '<p><label><input type="checkbox" name="abh_fb_first_comment_link" id="abh_fb_first_comment_link" value="1" ' . checked( $want_link, true, false ) . ' /> Include site link</label></p>';
-				echo '<p class="description">Optional custom text. Leave blank for “🍿 See viewing options and save to your personal watchlist”. The site link is the anywherebuthollywood.com movie page. Uncheck Facebook first comment to skip the comment. Update the movie to save this before posting to Facebook.</p>';
+				$fb_help = function_exists( 'abh_fb_first_comment_help' ) ? abh_fb_first_comment_help( $post->ID ) : '';
+				echo '<p class="description">' . esc_html( $fb_help !== '' ? $fb_help : 'Optional custom text. The site link is the anywherebuthollywood.com movie page.' ) . ' Uncheck Facebook first comment to skip the comment. Update the movie to save this before posting to Facebook.</p>';
+				if ( function_exists( 'abh_fb_page_reply_text' ) ) {
+					$reply = abh_fb_page_reply_text( $post->ID );
+					if ( $reply !== '' ) {
+						echo '<p><label for="abh_fb_page_reply">Reply in the Facebook Thread</label></p>';
+						echo '<textarea id="abh_fb_page_reply" class="large-text" rows="3" readonly>' . esc_textarea( $reply ) . '</textarea>';
+						echo '<p><button type="button" class="button" id="abh_fb_copy_reply">Copy Reply</button></p>';
+						echo '<p class="description">Paste this under a comment asking where to watch or which cut. It does not post by itself.</p>';
+						echo '<script>(function(){var btn=document.getElementById("abh_fb_copy_reply"),box=document.getElementById("abh_fb_page_reply");if(!btn||!box)return;btn.addEventListener("click",function(){if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(box.value).then(function(){btn.textContent="Copied";},function(){box.select();document.execCommand("copy");btn.textContent="Copied";});}else{box.select();document.execCommand("copy");btn.textContent="Copied";}});})();</script>';
+					}
+				}
 				echo '</div>';
 				echo '<script>(function(){var box=document.getElementById("abh_fb_footer_viewing_options"),wrap=document.getElementById("abh_fb_first_comment_wrap");function sync(){if(wrap)wrap.hidden=!box||!box.checked;}if(box)box.addEventListener("change",sync);sync();})();</script>';
 				$hold = function_exists( 'abh_writeup_hold_until' ) ? abh_writeup_hold_until( $post->ID ) : 0;
@@ -1062,13 +1145,21 @@ add_action(
 					}
 				}
 				if ( $fb_id !== '' && is_string( $source ) && $source !== '' ) {
-					echo '<p>Facebook: <a href="' . esc_url( $source ) . '" target="_blank" rel="noopener">view Page post</a></p>';
+					echo '<p>Facebook: <a href="' . esc_url( $source ) . '" target="_blank" rel="noopener">View Page Post</a></p>';
 					echo '<p class="description">Public comments on that post still copy onto this page hourly.</p>';
 				} elseif ( $fb_id !== '' ) {
 					echo '<p>Linked Facebook post id: <code>' . esc_html( $fb_id ) . '</code></p>';
 					echo '<p class="description">Public comments on that post still copy onto this page hourly.</p>';
 				} else {
 					echo '<p>Not posted to Facebook yet.</p>';
+				}
+				if ( $fb_id !== '' && current_user_can( 'edit_post', $post->ID ) ) {
+					$retract = wp_nonce_url(
+						admin_url( 'admin-post.php?action=abh_fb_retract_movie&movie_id=' . (int) $post->ID ),
+						'abh_fb_retract_movie_' . (int) $post->ID
+					);
+					echo '<p><a class="button" href="' . esc_url( $retract ) . '" onclick="return confirm(\'Delete the Facebook Page post and unlink it from this writeup?\');">Take Down Facebook Post</a></p>';
+					echo '<p class="description">Use this after a test post. It deletes the Page post and clears the link so a scheduled writeup can still post when it goes live.</p>';
 				}
 				if ( $error !== '' ) {
 					echo '<p style="color:#b32d2e">Last Facebook error: ' . esc_html( $error ) . '</p>';
@@ -1093,12 +1184,12 @@ add_action(
 						echo '<p><a class="button" href="' . esc_url( $url ) . '">Post to Facebook Page</a></p>';
 						echo '<p class="description">Update the movie first if you just changed the writeup. This posts the saved version.</p>';
 					} elseif ( ! get_post_meta( $post->ID, 'abh_fb_physical_comment_id', true ) && function_exists( 'abh_fb_want_first_comment' ) && abh_fb_want_first_comment( $post->ID ) ) {
-						echo '<p><a class="button" href="' . esc_url( $url ) . '">Post first comment to Facebook</a></p>';
+						echo '<p><a class="button" href="' . esc_url( $url ) . '">Post First Comment to Facebook</a></p>';
 					}
 				} elseif ( function_exists( 'abh_fb_has_credentials' ) && abh_fb_has_credentials() ) {
 					echo '<p class="description">' . esc_html( function_exists( 'abh_fb_outbound_disabled_message' ) ? abh_fb_outbound_disabled_message() : 'Facebook posting is turned off on this environment.' ) . '</p>';
 				} else {
-					echo '<p class="description">Set Page ID and token under <a href="' . esc_url( admin_url( 'options-general.php?page=abh-facebook' ) ) . '">Settings → Facebook writeups</a>.</p>';
+					echo '<p class="description">Set Page ID and token under <a href="' . esc_url( function_exists( 'abh_facebook_settings_url' ) ? abh_facebook_settings_url() : admin_url( 'options-general.php?page=abh-facebook' ) ) . '">Settings → ABH → Facebook Writeups</a>.</p>';
 				}
 			},
 			'movie',
@@ -1164,6 +1255,8 @@ add_action(
 			delete_post_meta( $post_id, 'abh_writeup_draft_when' );
 			delete_post_meta( $post_id, 'abh_writeup_draft_fb' );
 			delete_post_meta( $post_id, 'abh_writeup_pending_at' );
+			delete_post_meta( $post_id, 'abh_writeup_draft_touched_at' );
+			delete_post_meta( $post_id, 'abh_tmdb_stills_pulled_at' );
 			delete_post_meta( $post_id, 'abh_editor_go_live_draft' );
 			$go_live = abh_editor_go_live_request();
 			if ( ! $already_held && $go_live['future'] && function_exists( 'abh_writeup_approve_go_live_when' ) ) {
@@ -1201,6 +1294,8 @@ add_action(
 			delete_post_meta( $post_id, 'abh_writeup_draft' );
 			delete_post_meta( $post_id, 'abh_writeup_draft_when' );
 			delete_post_meta( $post_id, 'abh_writeup_draft_fb' );
+			delete_post_meta( $post_id, 'abh_writeup_draft_touched_at' );
+			delete_post_meta( $post_id, 'abh_tmdb_stills_pulled_at' );
 			delete_post_meta( $post_id, 'abh_writeup_hold_until' );
 			wp_clear_scheduled_hook( 'abh_writeup_go_live', array( $post_id ) );
 		} elseif ( ! $was_live && $text !== '' && function_exists( 'abh_writeup_is_draft' ) && ! abh_writeup_is_draft( $post_id ) ) {
@@ -1232,24 +1327,31 @@ add_action(
 		}
 		if ( isset( $_POST['abh_image_ids'] ) ) {
 			$raw = sanitize_text_field( wp_unslash( $_POST['abh_image_ids'] ) );
-			$ok  = array();
-			foreach ( preg_split( '/\s*,\s*/', $raw ) as $aid ) {
-				$aid = (int) $aid;
-				if ( $aid > 0 && wp_attachment_is_image( $aid ) ) {
-					$ok[] = $aid;
-				}
+			$items = function_exists( 'abh_movie_apply_gallery_deletes' )
+				? abh_movie_apply_gallery_deletes( (int) $post_id, $raw )
+				: ( function_exists( 'abh_writeup_gallery_parse' ) ? abh_writeup_gallery_parse( $raw ) : array() );
+			if ( function_exists( 'abh_writeup_gallery_save' ) ) {
+				abh_writeup_gallery_save( (int) $post_id, $items );
 			}
-			$ok = array_values( array_unique( $ok ) );
-			if ( function_exists( 'abh_fb_sync_gallery_ids' ) ) {
-				abh_fb_sync_gallery_ids( (int) $post_id, $ok );
-			} elseif ( $ok ) {
-				update_post_meta( $post_id, 'abh_fb_image_ids', $ok );
-			} else {
-				delete_post_meta( $post_id, 'abh_fb_image_ids' );
+		}
+		if ( function_exists( 'abh_writeup_is_draft' ) && abh_writeup_is_draft( $post_id ) ) {
+			if ( function_exists( 'abh_movie_touch_writeup_draft' ) ) {
+				abh_movie_touch_writeup_draft( $post_id );
+			}
+			$have = function_exists( 'abh_writeup_gallery_items' ) ? abh_writeup_gallery_items( $post_id ) : array();
+			$cleared = function_exists( 'abh_writeup_gallery_had_deletes' ) && abh_writeup_gallery_had_deletes();
+			if ( ! $have && ! $cleared && function_exists( 'abh_movie_ensure_tmdb_writeup_photos' ) ) {
+				abh_movie_ensure_tmdb_writeup_photos( $post_id );
 			}
 		}
 		if ( isset( $_POST['abh_editions'] ) && function_exists( 'abh_save_movie_editions' ) && function_exists( 'abh_edition_rows_from_request' ) ) {
 			abh_save_movie_editions( (int) $post_id, abh_edition_rows_from_request() );
+		}
+		if ( function_exists( 'abh_writeup_is_draft' ) && abh_writeup_is_draft( $post_id ) ) {
+			$have_editions = function_exists( 'abh_edition_list' ) ? abh_edition_list( $post_id ) : array();
+			if ( ! $have_editions && function_exists( 'abh_movie_ensure_physical_editions' ) ) {
+				abh_movie_ensure_physical_editions( $post_id );
+			}
 		}
 		if ( function_exists( 'abh_fb_save_footer_flag' ) ) {
 			abh_fb_save_footer_flag( (int) $post_id, ! empty( $_POST['abh_fb_footer_viewing_options'] ) );
@@ -1314,6 +1416,49 @@ function abh_movie_admin_disc_count( $movie_id ) {
 			);
 			foreach ( (array) $rows as $row ) {
 				$map[ (int) $row->post_parent ] = (int) $row->n;
+			}
+		}
+	}
+	return isset( $map[ $movie_id ] ) ? $map[ $movie_id ] : 0;
+}
+
+/**
+ * Writeup gallery still counts for movie IDs on the current list screen.
+ *
+ * @param int $movie_id
+ * @return int
+ */
+function abh_movie_admin_photo_count( $movie_id ) {
+	static $map = null;
+	$movie_id = (int) $movie_id;
+	if ( $map === null ) {
+		$map = array();
+		global $wp_query;
+		$ids = array();
+		if ( isset( $wp_query->posts ) && is_array( $wp_query->posts ) ) {
+			foreach ( $wp_query->posts as $post ) {
+				$ids[] = is_object( $post ) ? (int) $post->ID : (int) $post;
+			}
+		}
+		$ids = array_values( array_filter( $ids ) );
+		if ( $ids ) {
+			update_meta_cache( 'post', $ids );
+			foreach ( $ids as $id ) {
+				$saved = get_post_meta( $id, 'abh_writeup_gallery', true );
+				if ( is_array( $saved ) ) {
+					$map[ $id ] = function_exists( 'abh_writeup_gallery_sanitize' ) ? count( abh_writeup_gallery_sanitize( $saved ) ) : count( $saved );
+					continue;
+				}
+				$raw = get_post_meta( $id, 'abh_fb_image_ids', true );
+				$n   = 0;
+				if ( is_array( $raw ) ) {
+					foreach ( $raw as $att ) {
+						if ( (int) $att > 0 ) {
+							$n++;
+						}
+					}
+				}
+				$map[ $id ] = $n;
 			}
 		}
 	}
@@ -1565,6 +1710,7 @@ function abh_writeup_assign_time( $movie_id, $when, $kind = 'pending' ) {
 			return;
 		}
 		update_post_meta( $movie_id, 'abh_writeup_hold_until', $ts );
+		update_post_meta( $movie_id, 'abh_fb_post_time', gmdate( 'Y-m-d\TH:i:sO', $ts ) );
 		wp_clear_scheduled_hook( 'abh_writeup_go_live', array( $movie_id ) );
 		wp_schedule_single_event( $ts, 'abh_writeup_go_live', array( $movie_id ) );
 		return;
@@ -1919,7 +2065,7 @@ function abh_writeup_pack_kind( $kind, $pin_id = 0, $pin_ts = 0 ) {
 
 	$pin_when = '';
 	if ( $pin_id && $pin_ts > 0 ) {
-		$pin_when = abh_writeup_snap_pattern_slot( $pin_ts );
+		$pin_when = wp_date( 'Y-m-d\TH:i', $pin_ts );
 		if ( $kind === 'pending' && $pin_when !== '' && isset( $blocked[ $pin_when ] ) ) {
 			$nudge    = abh_writeup_unblocked_slots_after( 1, $pin_ts, $blocked );
 			$pin_when = $nudge ? $nudge[0] : '';
@@ -2373,20 +2519,15 @@ add_action(
 		}
 		$kind = function_exists( 'abh_movie_list_schedule_kind' ) ? abh_movie_list_schedule_kind() : '';
 		echo '<fieldset class="inline-edit-col-left"><div class="inline-edit-col abh-quick-pending">';
-		if ( $kind !== '' ) {
-			echo '<input type="hidden" name="abh_schedule_kind" value="' . esc_attr( $kind ) . '" />';
-		}
-		if ( $kind === 'held' ) {
-			echo '<label><span class="title">Go live</span><span class="input-text-wrap">';
-			echo '<input type="datetime-local" name="abh_writeup_hold_at" value="" step="60" />';
-			echo '</span></label>';
-			echo '<span class="abh-quick-pending-help">This film keeps that time. Other scheduled films stay on the next open clocks.</span>';
-		} else {
-			echo '<label><span class="title">Pending</span><span class="input-text-wrap">';
-			echo '<input type="datetime-local" name="abh_writeup_pending_at" value="" step="60" />';
-			echo '</span></label>';
-			echo '<span class="abh-quick-pending-help">This film keeps that time. A film already there moves to the next morning. The list stays consecutive. Empty clears it.</span>';
-		}
+		echo '<input type="hidden" name="abh_schedule_kind" value="' . esc_attr( $kind ) . '" />';
+		echo '<label class="abh-quick-hold"><span class="title">Go Live</span><span class="input-text-wrap">';
+		echo '<input type="datetime-local" name="abh_writeup_hold_at" value="" step="60" />';
+		echo '</span></label>';
+		echo '<span class="abh-quick-pending-help abh-quick-hold">This film keeps that time. Other scheduled films stay on the next open clocks.</span>';
+		echo '<label class="abh-quick-pending-time"><span class="title">Pending</span><span class="input-text-wrap">';
+		echo '<input type="datetime-local" name="abh_writeup_pending_at" value="" step="60" />';
+		echo '</span></label>';
+		echo '<span class="abh-quick-pending-help abh-quick-pending-time">This film keeps that time. A film already there moves to the next morning. The list stays consecutive. Empty clears it.</span>';
 		echo '</div></fieldset>';
 	},
 	10,
@@ -2407,15 +2548,15 @@ add_action(
 		}
 		$kind   = isset( $_POST['abh_schedule_kind'] ) ? sanitize_key( wp_unslash( $_POST['abh_schedule_kind'] ) ) : '';
 		$status = isset( $_POST['_status'] ) ? sanitize_key( wp_unslash( $_POST['_status'] ) ) : '';
-		if ( $kind === 'held' ) {
+		$held   = function_exists( 'abh_writeup_is_held' ) && abh_writeup_is_held( $post_id );
+		if ( $kind === 'held' || $held ) {
 			$when = isset( $_POST['abh_writeup_hold_at'] ) ? sanitize_text_field( wp_unslash( $_POST['abh_writeup_hold_at'] ) ) : '';
-			$when = str_replace( ' ', 'T', $when );
-			if ( $when === '' || ! function_exists( 'abh_timestamp_from_site_datetime' ) ) {
-				return;
-			}
-			$ts = (int) abh_timestamp_from_site_datetime( $when );
-			if ( $ts > time() ) {
-				abh_writeup_place_held( $post_id, $ts );
+			$when = str_replace( ' ', 'T', trim( $when ) );
+			if ( $when !== '' && function_exists( 'abh_timestamp_from_site_datetime' ) ) {
+				$ts = (int) abh_timestamp_from_site_datetime( $when );
+				if ( $ts > time() ) {
+					abh_writeup_place_held( $post_id, $ts );
+				}
 			}
 			return;
 		}
@@ -2448,19 +2589,6 @@ add_action(
 );
 
 add_action(
-	'load-edit.php',
-	function () {
-		if ( ! isset( $_GET['post_type'] ) || sanitize_key( wp_unslash( $_GET['post_type'] ) ) !== 'movie' ) {
-			return;
-		}
-		if ( ! function_exists( 'abh_user_can_compose_writeup' ) || ! abh_user_can_compose_writeup() ) {
-			return;
-		}
-		abh_writeup_ensure_held_starts_next();
-	}
-);
-
-add_action(
 	'admin_footer-edit.php',
 	function () {
 		$screen = function_exists( 'get_current_screen' ) ? get_current_screen() : null;
@@ -2470,12 +2598,12 @@ add_action(
 		$can_compose = function_exists( 'abh_user_can_compose_writeup' ) && abh_user_can_compose_writeup();
 		$nonce       = $can_compose ? wp_create_nonce( 'abh_writeup_queue_labels' ) : '';
 		$sort        = function_exists( 'abh_movie_list_schedule_reorder' ) && abh_movie_list_schedule_reorder() ? '1' : '0';
-		echo '<style>.inline-edit-row .abh-quick-pending{margin-top:6px}.inline-edit-row .abh-quick-pending .title{min-width:5rem}.inline-edit-row .abh-quick-pending input[type=datetime-local]{width:100%;max-width:16rem}.inline-edit-row .abh-quick-pending-help{display:block;margin:.25rem 0 0 5rem;color:#646970;font-size:12px}</style>';
+		echo '<style>.inline-edit-row .abh-quick-pending{margin-top:6px}.inline-edit-row .abh-quick-pending .title{min-width:5rem}.inline-edit-row .abh-quick-pending input[type=datetime-local]{width:100%;max-width:16rem}.inline-edit-row .abh-quick-pending-help{display:block;margin:.25rem 0 0 5rem;color:#646970;font-size:12px}.column-abh_photos{width:6em}</style>';
 		echo '<script>jQuery(function($){function ensureHandles(){var list=$("#the-list");var html=\'<span class="abh-schedule-handle dashicons dashicons-menu" title="Drag to reorder" role="button" aria-label="Drag to reorder"></span> \';list.children("tr.abh-schedule-row").each(function(){var tr=$(this);var cell=tr.children("td.column-abh_writeup");if(cell.length&&!cell.find(".abh-schedule-handle").length)cell.prepend(html);var title=tr.children(".column-title, .column-primary").first();if(title.length&&!title.find(".abh-schedule-handle").length)title.prepend(html);});if(list.hasClass("ui-sortable")){list.sortable("refresh");}}function paintQueue(rows,sort){$.each(rows||{},function(id,row){var tr=$("#post-"+id);if(!tr.length)return;if(row.ts){tr.attr("data-abh-ts",row.ts);tr.addClass("abh-schedule-row");if(row.kind==="held"){tr.addClass("abh-held-schedule");}else if(row.kind==="pending"){tr.addClass("abh-pending-schedule");}}else{tr.removeAttr("data-abh-ts");}if(row.when){tr.find(".abh-schedule-when").text(row.when);}var hidden=$("#inline_"+id+" .abh_writeup_pending");if(hidden.length){hidden.text(row.pending||"");}var heldHidden=$("#inline_"+id+" .abh_writeup_held");if(heldHidden.length){heldHidden.text(row.held||"");}});ensureHandles();if(!sort)return;var list=$("#the-list");var sched=list.children("tr.abh-schedule-row");if(sched.length<2)return;var sorted=sched.get().sort(function(a,b){var ta=parseInt($(a).attr("data-abh-ts"),10)||0;var tb=parseInt($(b).attr("data-abh-ts"),10)||0;if(ta===tb)return 0;if(!ta)return 1;if(!tb)return -1;return ta-tb;});var after=sched.last().next();sched.detach();if(after.length){$(sorted).insertBefore(after);}else{list.append(sorted);}if(list.hasClass("ui-sortable")){list.sortable("refresh");}}window.abhPaintWriteupQueue=paintQueue;ensureHandles();';
 		if ( $can_compose ) {
 			echo 'function refreshQueue(){var ids=$("#the-list tr[id^=\'post-\']").map(function(){return String(this.id||"").replace("post-","");}).get();if(!ids.length)return;$.post(ajaxurl,{action:"abh_writeup_queue_labels",_ajax_nonce:"' . esc_js( $nonce ) . '",ids:ids}).done(function(res){if(!res||!res.success||!res.data||!res.data.rows){window.location.reload();return;}paintQueue(res.data.rows,' . esc_js( $sort ) . ');}).fail(function(){window.location.reload();});}$(document).ajaxSuccess(function(e,xhr,settings){var data=settings&&settings.data;if(typeof data!=="string")return;if(!/(?:^|&)action=inline-save(?:&|$)/.test(data))return;setTimeout(refreshQueue,150);});';
 		}
-		echo 'if(typeof inlineEditPost==="undefined")return;var edit=inlineEditPost.edit;function paintPending(row){var status=row.find("select[name=_status]").val();var kind=row.find("input[name=abh_schedule_kind]").val();row.find(".abh-quick-pending").toggle(kind==="held"||status==="abh_writeup_draft");}inlineEditPost.edit=function(id){var result=edit.apply(this,arguments);var realId=typeof id==="object"?this.getId(id):id;var row=$("tr.inline-edit-row");var mark=$("#inline_"+realId+" .abh_writeup_draft").text();if(mark==="1"){row.find("select[name=_status]").val("abh_writeup_draft");}var pending=$.trim($("#inline_"+realId+" .abh_writeup_pending").text());row.find("input[name=abh_writeup_pending_at]").val(pending);var held=$.trim($("#inline_"+realId+" .abh_writeup_held").text());row.find("input[name=abh_writeup_hold_at]").val(held);paintPending(row);row.find("select[name=_status]").off("change.abhPending").on("change.abhPending",function(){paintPending(row);});return result;};});</script>';
+		echo 'if(typeof inlineEditPost==="undefined")return;var edit=inlineEditPost.edit;function paintPending(row){var status=row.find("select[name=_status]").val();var held=$.trim(row.find("input[name=abh_writeup_hold_at]").val());var isDraft=status==="abh_writeup_draft";var isHeld=held!==""&&!isDraft;row.find(".abh-quick-pending").toggle(isHeld||isDraft);row.find(".abh-quick-hold").toggle(isHeld);row.find(".abh-quick-pending-time").toggle(isDraft);row.find("input[name=abh_schedule_kind]").val(isHeld?"held":(isDraft?"pending":""));}inlineEditPost.edit=function(id){var result=edit.apply(this,arguments);var realId=typeof id==="object"?this.getId(id):id;var row=$("tr.inline-edit-row");var mark=$("#inline_"+realId+" .abh_writeup_draft").text();if(mark==="1"){row.find("select[name=_status]").val("abh_writeup_draft");}var pending=$.trim($("#inline_"+realId+" .abh_writeup_pending").text());row.find("input[name=abh_writeup_pending_at]").val(pending);var held=$.trim($("#inline_"+realId+" .abh_writeup_held").text());row.find("input[name=abh_writeup_hold_at]").val(held);paintPending(row);row.find("select[name=_status]").off("change.abhPending").on("change.abhPending",function(){paintPending(row);});return result;};});</script>';
 	}
 );
 
@@ -2542,13 +2670,13 @@ add_action(
 			$tz_label = 'UTC' . ( $off >= 0 ? '+' : '' ) . $off;
 		}
 		if ( $future && $can_fb && $fb_on ) {
-			$button = 'Schedule on site and Facebook';
+			$button = 'Schedule on Site and Facebook';
 		} elseif ( $future ) {
-			$button = 'Schedule on site';
+			$button = 'Schedule on Site';
 		} elseif ( $can_fb && $fb_on ) {
-			$button = 'Publish on site and Facebook';
+			$button = 'Publish on Site and Facebook';
 		} else {
-			$button = 'Publish on site';
+			$button = 'Publish on Site';
 		}
 		echo '<div class="misc-pub-section" style="padding-top:0">';
 		echo '<label for="abh_editor_go_live"><strong>Writeup goes live</strong></label>';
@@ -2570,12 +2698,12 @@ add_action(
 		}
 		echo '<p style="margin:10px 0 0"><button type="submit" name="abh_publish_writeup" id="abh_publish_writeup" class="button button-primary button-large" value="1">' . esc_html( $button ) . '</button></p>';
 		if ( $is_draft || $is_catalog ) {
-			echo '<p style="margin:8px 0 0"><button type="submit" name="abh_schedule_pending" id="abh_schedule_pending" class="button" value="1">Schedule pending approval</button></p>';
+			echo '<p style="margin:8px 0 0"><button type="submit" name="abh_schedule_pending" id="abh_schedule_pending" class="button" value="1">Schedule Pending Approval</button></p>';
 			echo '<p class="description">Saves that time on the draft. The writeup stays off the site until you use the button above.</p>';
 		}
 		echo '</div>';
 		$offset = (int) round( (float) get_option( 'gmt_offset', 0 ) * 60 );
-		echo '<script>(function(){var when=document.getElementById("abh_editor_go_live");var fb=document.getElementById("abh_editor_push_fb");var btn=document.getElementById("abh_publish_writeup");var fbLabel=document.getElementById("abh_editor_push_fb_label");var nowBtn=document.getElementById("abh_editor_go_live_now");var offset=' . $offset . ';function pad(n){return (n<10?"0":"")+n;}function nowValue(){var d=new Date(Date.now()+offset*60000);return d.getUTCFullYear()+"-"+pad(d.getUTCMonth()+1)+"-"+pad(d.getUTCDate())+"T"+pad(d.getUTCHours())+":"+pad(d.getUTCMinutes());}function later(){if(!when||!when.value)return false;var t=new Date(when.value);return !isNaN(t.getTime())&&t.getTime()>Date.now()+30000;}function sync(){var ahead=later();var withFb=!!(fb&&fb.checked);if(fbLabel)fbLabel.textContent=ahead?"Also post to Facebook at that time":"Also post to Facebook";if(!btn)return;if(ahead&&withFb)btn.textContent="Schedule on site and Facebook";else if(ahead)btn.textContent="Schedule on site";else if(withFb)btn.textContent="Publish on site and Facebook";else btn.textContent="Publish on site";}if(when){when.addEventListener("change",sync);when.addEventListener("input",sync);}if(fb)fb.addEventListener("change",sync);if(nowBtn&&when){nowBtn.addEventListener("click",function(){when.value=nowValue();sync();});}sync();var lastPub=null;if(btn){btn.addEventListener("click",function(){lastPub=btn;},true);}var postForm=document.getElementById("post");if(postForm&&fb){postForm.addEventListener("submit",function(e){var sub=e.submitter||lastPub;if(!sub||sub.id!=="abh_publish_writeup"||fb.checked)return;if(!window.confirm("Facebook posting is off. Schedule this writeup on the site only?"))e.preventDefault();});}})();</script>';
+		echo '<script>(function(){var when=document.getElementById("abh_editor_go_live");var fb=document.getElementById("abh_editor_push_fb");var btn=document.getElementById("abh_publish_writeup");var fbLabel=document.getElementById("abh_editor_push_fb_label");var nowBtn=document.getElementById("abh_editor_go_live_now");var offset=' . $offset . ';function pad(n){return (n<10?"0":"")+n;}function nowValue(){var d=new Date(Date.now()+offset*60000);return d.getUTCFullYear()+"-"+pad(d.getUTCMonth()+1)+"-"+pad(d.getUTCDate())+"T"+pad(d.getUTCHours())+":"+pad(d.getUTCMinutes());}function later(){if(!when||!when.value)return false;var t=new Date(when.value);return !isNaN(t.getTime())&&t.getTime()>Date.now()+30000;}function sync(){var ahead=later();var withFb=!!(fb&&fb.checked);if(fbLabel)fbLabel.textContent=ahead?"Also post to Facebook at that time":"Also post to Facebook";if(!btn)return;if(ahead&&withFb)btn.textContent="Schedule on Site and Facebook";else if(ahead)btn.textContent="Schedule on Site";else if(withFb)btn.textContent="Publish on Site and Facebook";else btn.textContent="Publish on Site";}if(when){when.addEventListener("change",sync);when.addEventListener("input",sync);}if(fb)fb.addEventListener("change",sync);if(nowBtn&&when){nowBtn.addEventListener("click",function(){when.value=nowValue();sync();});}sync();var lastPub=null;if(btn){btn.addEventListener("click",function(){lastPub=btn;},true);}var postForm=document.getElementById("post");if(postForm&&fb){postForm.addEventListener("submit",function(e){var sub=e.submitter||lastPub;if(!sub||sub.id!=="abh_publish_writeup"||fb.checked)return;if(!window.confirm("Facebook posting is off. Schedule this writeup on the site only?"))e.preventDefault();});}})();</script>';
 	}
 );
 
@@ -2669,8 +2797,9 @@ add_filter(
 			$new[ $key ] = $label;
 			if ( $key === 'title' ) {
 				$new['abh_writeup']  = 'Writeup';
-				$new['abh_facebook'] = 'Facebook';
+				$new['abh_photos']   = 'Photos';
 				$new['abh_media']    = 'Physical Media';
+				$new['abh_facebook'] = 'Facebook';
 			}
 			if ( $key === 'taxonomy-movie_category' ) {
 				$new[ $key ] = 'Category';
@@ -2715,6 +2844,15 @@ add_action(
 				return;
 			}
 			echo 'Published';
+			return;
+		}
+		if ( $column === 'abh_photos' ) {
+			$n = abh_movie_admin_photo_count( $post_id );
+			if ( $n < 1 ) {
+				echo '<span style="color:#646970">None</span>';
+				return;
+			}
+			echo esc_html( (string) $n );
 			return;
 		}
 		if ( $column === 'abh_media' ) {
@@ -2763,6 +2901,7 @@ add_filter(
 	'manage_edit-movie_sortable_columns',
 	function ( $cols ) {
 		$cols['abh_writeup']              = 'abh_writeup';
+		$cols['abh_photos']               = 'abh_photos';
 		$cols['abh_facebook']             = 'abh_facebook';
 		$cols['abh_media']                = 'abh_media';
 		$cols['taxonomy-movie_category']  = 'movie_category';
@@ -2782,12 +2921,18 @@ add_filter(
 		}
 		$orderby = isset( $_GET['orderby'] ) ? sanitize_key( wp_unslash( $_GET['orderby'] ) ) : '';
 		$order   = strtoupper( (string) $query->get( 'order' ) ) === 'DESC' ? 'DESC' : 'ASC';
-		if ( ! in_array( $orderby, array( 'abh_writeup', 'abh_facebook', 'abh_media', 'movie_category' ), true ) ) {
+		if ( ! in_array( $orderby, array( 'abh_writeup', 'abh_photos', 'abh_facebook', 'abh_media', 'movie_category' ), true ) ) {
 			return $clauses;
 		}
 		global $wpdb;
 		$p = $wpdb->posts;
 		$m = $wpdb->postmeta;
+		if ( $orderby === 'abh_photos' ) {
+			$clauses['join'] .= " LEFT JOIN ( SELECT post_id, MAX(meta_value) AS v FROM {$m} WHERE meta_key = 'abh_fb_image_ids' GROUP BY post_id ) abh_photos_n ON abh_photos_n.post_id = {$p}.ID";
+			$n = "IF(IFNULL(abh_photos_n.v,'') REGEXP '^a:[0-9]+:', CAST(SUBSTRING_INDEX(SUBSTRING_INDEX(abh_photos_n.v, ':', 2), ':', -1) AS UNSIGNED), 0)";
+			$clauses['orderby'] = "{$n} {$order}, {$p}.post_title ASC";
+			return $clauses;
+		}
 		if ( $orderby === 'abh_media' ) {
 			$clauses['join'] .= " LEFT JOIN ( SELECT post_parent AS movie_id, COUNT(*) AS n FROM {$p} WHERE post_type = 'abh_disc' AND post_status = 'publish' GROUP BY post_parent ) abh_media_n ON abh_media_n.movie_id = {$p}.ID";
 			$clauses['orderby'] = "IFNULL(abh_media_n.n, 0) {$order}, {$p}.post_title ASC";
@@ -2936,7 +3081,7 @@ add_action(
 			return;
 		}
 		$sort = isset( $_GET['orderby'] ) ? sanitize_key( wp_unslash( $_GET['orderby'] ) ) : '';
-		if ( in_array( $sort, array( 'abh_writeup', 'abh_facebook', 'abh_media', 'movie_category' ), true ) ) {
+		if ( in_array( $sort, array( 'abh_writeup', 'abh_photos', 'abh_facebook', 'abh_media', 'movie_category' ), true ) ) {
 			$query->set( 'orderby', 'none' );
 		}
 		$filter = abh_movie_admin_list_filter();

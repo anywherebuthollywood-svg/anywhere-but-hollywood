@@ -19,7 +19,7 @@ if ( ! defined( 'ABSPATH' ) ) {
  *   lfov1 / 313  Watched checkbox
  *   vc4fh / 350  Format checkbox
  */
-define( 'ABH_LIBRARY_DB_VERSION', 5 );
+define( 'ABH_LIBRARY_DB_VERSION', 6 );
 
 function abh_library_table() {
 	global $wpdb;
@@ -83,6 +83,7 @@ function abh_library_install_table() {
 	abh_library_ensure_partial_watched_at();
 	abh_library_install_viewings_table();
 	abh_library_migrate_legacy_viewings();
+	abh_library_fold_viewing_notes_into_journal();
 	update_option( 'abh_library_db_version', ABH_LIBRARY_DB_VERSION, true );
 	if ( ! get_option( 'abh_library_rewrites_flushed' ) ) {
 		flush_rewrite_rules( false );
@@ -211,13 +212,33 @@ function abh_library_user_has_ratings( $user_id = 0 ) {
 	return $count > 0;
 }
 
+function abh_library_user_has_watched( $user_id = 0 ) {
+	global $wpdb;
+	$user_id = (int) $user_id;
+	if ( $user_id < 1 ) {
+		$user_id = get_current_user_id();
+	}
+	if ( $user_id < 1 || ! abh_library_table_ready() ) {
+		return false;
+	}
+	$count = (int) $wpdb->get_var(
+		$wpdb->prepare(
+			'SELECT COUNT(*) FROM ' . abh_library_table() . ' WHERE user_id = %d AND watched = 1',
+			$user_id
+		)
+	);
+	return $count > 0;
+}
+
 function abh_library_sanitize_notes( $value ) {
 	$notes = sanitize_textarea_field( is_string( $value ) ? $value : (string) $value );
 	if ( function_exists( 'abh_unwrap_notes' ) ) {
 		$notes = abh_unwrap_notes( $notes );
 	}
-	if ( strlen( $notes ) > 1000 ) {
-		$notes = substr( $notes, 0, 1000 );
+	// Notes are a repeater: rows arrive blank-line separated, so the cap has
+	// to fit several of them. The column is `text`.
+	if ( strlen( $notes ) > 4000 ) {
+		$notes = substr( $notes, 0, 4000 );
 	}
 	return $notes;
 }
@@ -394,6 +415,93 @@ function abh_library_install_viewings_table() {
 	dbDelta( $sql );
 	abh_library_ensure_partial_watched_at();
 	return abh_library_viewings_table_ready();
+}
+
+function abh_library_split_note_parts( $notes ) {
+	$text = trim( (string) $notes );
+	if ( $text !== '' && function_exists( 'abh_unwrap_notes' ) ) {
+		$text = trim( abh_unwrap_notes( $text ) );
+	}
+	if ( $text === '' ) {
+		return array();
+	}
+	$parts = preg_split( "/\n\n+/", $text );
+	return is_array( $parts ) ? array_values( array_filter( array_map( 'trim', $parts ) ) ) : array();
+}
+
+function abh_library_join_note_parts( $parts ) {
+	$parts = array_values( array_filter( array_map( 'trim', (array) $parts ) ) );
+	return implode( "\n\n", $parts );
+}
+
+function abh_library_absorb_note_parts( $notes, $incoming ) {
+	$have = abh_library_split_note_parts( $notes );
+	foreach ( (array) $incoming as $part ) {
+		$part = trim( (string) $part );
+		if ( $part === '' || in_array( $part, $have, true ) ) {
+			continue;
+		}
+		$have[] = $part;
+	}
+	$joined = abh_library_join_note_parts( $have );
+	return function_exists( 'abh_library_sanitize_notes' ) ? abh_library_sanitize_notes( $joined ) : $joined;
+}
+
+/**
+ * Move leftover per-viewing text into the journal repeater, then blank the
+ * viewing note column. Date and format stay on the viewing row.
+ */
+function abh_library_fold_viewing_notes_into_journal() {
+	global $wpdb;
+	if ( get_option( 'abh_library_viewing_notes_folded' ) ) {
+		return;
+	}
+	if ( ! abh_library_table_ready() || ! abh_library_viewings_table_ready() ) {
+		return;
+	}
+	$vtable = abh_library_viewings_table();
+	$ids    = $wpdb->get_col( "SELECT DISTINCT library_id FROM {$vtable} WHERE note IS NOT NULL AND TRIM(note) <> ''" );
+	foreach ( (array) $ids as $library_id ) {
+		abh_library_fold_viewing_notes_for_id( (int) $library_id );
+	}
+	update_option( 'abh_library_viewing_notes_folded', 1, true );
+}
+
+function abh_library_fold_viewing_notes_for_id( $library_id, $viewings = null ) {
+	global $wpdb;
+	$library_id = (int) $library_id;
+	if ( $library_id < 1 ) {
+		return is_array( $viewings ) ? $viewings : array();
+	}
+	if ( ! is_array( $viewings ) ) {
+		$viewings = abh_library_viewings_for_row( $library_id );
+	}
+	$picked = array();
+	foreach ( $viewings as $i => $viewing ) {
+		$note = isset( $viewing['note'] ) ? trim( (string) $viewing['note'] ) : '';
+		if ( $note !== '' ) {
+			$picked[] = $note;
+		}
+		$viewings[ $i ]['note'] = '';
+	}
+	if ( ! $picked ) {
+		return $viewings;
+	}
+	$current = (string) $wpdb->get_var(
+		$wpdb->prepare( 'SELECT notes FROM ' . abh_library_table() . ' WHERE id = %d', $library_id )
+	);
+	$wpdb->update(
+		abh_library_table(),
+		array(
+			'notes'      => abh_library_absorb_note_parts( $current, $picked ),
+			'updated_at' => current_time( 'mysql' ),
+		),
+		array( 'id' => $library_id ),
+		array( '%s', '%s' ),
+		array( '%d' )
+	);
+	$wpdb->query( $wpdb->prepare( 'UPDATE ' . abh_library_viewings_table() . ' SET note = %s WHERE library_id = %d AND TRIM(note) <> %s', '', $library_id, '' ) );
+	return $viewings;
 }
 
 function abh_library_sanitize_viewing_note( $value ) {
@@ -787,7 +895,23 @@ function abh_library_save( $user_id, $data ) {
 		}
 	}
 
+	$picked_viewing_notes = array();
 	if ( is_array( $viewings ) ) {
+		foreach ( $viewings as $i => $viewing ) {
+			$note = isset( $viewing['note'] ) ? trim( (string) $viewing['note'] ) : '';
+			if ( $note !== '' ) {
+				$picked_viewing_notes[] = $note;
+			}
+			$viewings[ $i ]['note'] = '';
+		}
+		if ( ! $viewings && $existing ) {
+			foreach ( abh_library_viewings_for_row( (int) $existing['id'] ) as $viewing ) {
+				$note = isset( $viewing['note'] ) ? trim( (string) $viewing['note'] ) : '';
+				if ( $note !== '' ) {
+					$picked_viewing_notes[] = $note;
+				}
+			}
+		}
 		$formats_json = abh_library_formats_json( abh_library_formats_from_viewings( $viewings ) );
 		$watched_at   = abh_library_latest_watched_at( $viewings );
 	} else {
@@ -814,6 +938,9 @@ function abh_library_save( $user_id, $data ) {
 		'formats'        => $formats_json,
 		'updated_at'     => $now,
 	);
+	if ( $picked_viewing_notes ) {
+		$row['notes'] = abh_library_absorb_note_parts( $row['notes'], $picked_viewing_notes );
+	}
 	if ( ! empty( $data['frm_entry_id'] ) ) {
 		$row['frm_entry_id'] = (int) $data['frm_entry_id'];
 	}
@@ -854,6 +981,10 @@ function abh_library_save( $user_id, $data ) {
 		if ( is_wp_error( $replaced ) ) {
 			return $replaced;
 		}
+	}
+	// Resolve video titles now, so the entry page can render them from cache.
+	if ( function_exists( 'abh_notes_warm_video_titles' ) ) {
+		abh_notes_warm_video_titles( isset( $row['notes'] ) ? $row['notes'] : '' );
 	}
 	return abh_library_get( $id );
 }
@@ -902,7 +1033,9 @@ function abh_library_movie_display( $tmdb_id, $post_id = 0 ) {
 		if ( $year === '' && $date !== '' ) {
 			$year = substr( $date, 0, 4 );
 		}
-		if ( function_exists( 'abh_movie_poster_source_url' ) ) {
+		if ( function_exists( 'abh_movie_catalog_poster_url' ) ) {
+			$poster = abh_movie_catalog_poster_url( $post_id );
+		} elseif ( function_exists( 'abh_movie_poster_source_url' ) ) {
 			$poster = abh_movie_poster_source_url( $post_id );
 		}
 		if ( $poster === '' ) {
@@ -1048,6 +1181,11 @@ function abh_library_query( $args = array() ) {
 	} elseif ( $sort === 'release-date-down' || $sort === 'release-date-up' ) {
 		$join .= " LEFT JOIN {$wpdb->postmeta} sd ON sd.post_id = l.movie_post_id AND sd.meta_key = 'cf_release_date'";
 		$order = $sort === 'release-date-up' ? 'sd.meta_value ASC' : 'sd.meta_value DESC';
+	} elseif ( $sort === 'watched-down' || $sort === 'watched-up' ) {
+		$undated = "CASE WHEN l.watched = 0 OR l.watched_at IS NULL OR l.watched_at = '' OR l.watched_at = '0000-00-00' THEN 1 ELSE 0 END ASC";
+		$order   = $sort === 'watched-up'
+			? $undated . ', l.watched_at ASC, l.created_at ASC'
+			: $undated . ', l.watched_at DESC, l.created_at DESC';
 	} elseif ( $sort === 'rating-down' || $sort === 'rating-up' ) {
 		$order = $sort === 'rating-up'
 			? 'l.rating ASC, l.created_at DESC'
@@ -1085,6 +1223,7 @@ function abh_library_viewings_query( $args = array() ) {
 			'user_id'    => 0,
 			'q'          => '',
 			'sort'       => 'date-down',
+			'month'      => '',
 			'page'       => 1,
 			'per_page'   => 50,
 			'count_only' => false,
@@ -1113,7 +1252,7 @@ function abh_library_viewings_query( $args = array() ) {
 		);
 	}
 	$args['page']     = max( 1, (int) $args['page'] );
-	$args['per_page'] = max( 1, min( 100, (int) $args['per_page'] ) );
+	$args['per_page'] = max( 1, min( 500, (int) $args['per_page'] ) );
 	$vtable           = abh_library_viewings_table();
 	$ltable           = abh_library_table();
 	// One row per viewing, plus one row for each watched film with no viewing yet.
@@ -1132,6 +1271,13 @@ function abh_library_viewings_query( $args = array() ) {
 		$vals[]  = $like;
 		$vals[]  = $like;
 		$vals[]  = $like;
+	}
+	$month = is_string( $args['month'] ) ? $args['month'] : '';
+	if ( $month !== '' && preg_match( '/^(\d{4})-(\d{2})$/', $month, $mm ) ) {
+		$year    = $mm[1];
+		$where[] = "(v.watched_at LIKE %s OR v.watched_at = %s OR v.id IS NULL OR v.watched_at IS NULL OR v.watched_at = '' OR v.watched_at = '0000-00-00')";
+		$vals[]  = $month . '%';
+		$vals[]  = $year;
 	}
 	$sql_where   = ' WHERE ' . implode( ' AND ', $where );
 	$undated_sql = '(v.watched_at IS NULL OR v.watched_at = \'\' OR v.watched_at = \'0000-00-00\')';
@@ -1173,7 +1319,7 @@ function abh_library_viewings_query( $args = array() ) {
 	$offset = ( $args['page'] - 1 ) * $args['per_page'];
 	$rows   = $wpdb->get_results(
 		$wpdb->prepare(
-			'SELECT v.id AS viewing_id, v.watched_at, v.format, v.note, l.id AS library_id, l.tmdb_id, l.movie_post_id, l.created_at' . $join . $sql_where . ' ORDER BY ' . $order . ' LIMIT %d OFFSET %d',
+			'SELECT v.id AS viewing_id, v.watched_at, v.format, v.note, l.id AS library_id, l.tmdb_id, l.movie_post_id, l.created_at, l.rating' . $join . $sql_where . ' ORDER BY ' . $order . ' LIMIT %d OFFSET %d',
 			array_merge( $vals, array( $args['per_page'], $offset ) )
 		),
 		ARRAY_A
@@ -1200,6 +1346,8 @@ function abh_library_viewings_query( $args = array() ) {
 			'title'          => isset( $display['title'] ) ? (string) $display['title'] : '',
 			'year'           => isset( $display['year'] ) ? (string) $display['year'] : '',
 			'permalink'      => isset( $display['permalink'] ) ? (string) $display['permalink'] : '',
+			'poster'         => isset( $display['poster'] ) ? (string) $display['poster'] : '',
+			'rating'         => isset( $row['rating'] ) ? (int) $row['rating'] : 0,
 			'divider_before' => $divider,
 		);
 	}
@@ -1239,6 +1387,57 @@ function abh_library_avg_rating_query( $tmdb_id ) {
 		'avg'   => round( (float) $row['avg_rating'], 1 ),
 		'count' => $count,
 	);
+}
+
+function abh_library_viewings_latest_month( $user_id = 0 ) {
+	global $wpdb;
+	$user_id = (int) $user_id;
+	if ( $user_id < 1 || ! abh_library_table_ready() || ! abh_library_viewings_table_ready() ) {
+		return '';
+	}
+	$date = $wpdb->get_var(
+		$wpdb->prepare(
+			"SELECT v.watched_at FROM " . abh_library_table() . " l INNER JOIN " . abh_library_viewings_table() . " v ON v.library_id = l.id WHERE l.user_id = %d AND l.watched = 1 AND v.watched_at REGEXP '^[0-9]{4}-[0-9]{2}' ORDER BY v.watched_at DESC LIMIT 1",
+			$user_id
+		)
+	);
+	$date = function_exists( 'abh_library_sanitize_watched_at' ) ? abh_library_sanitize_watched_at( $date ) : $date;
+	if ( ! is_string( $date ) || $date === '' ) {
+		return '';
+	}
+	return strlen( $date ) >= 7 ? substr( $date, 0, 7 ) : '';
+}
+
+function abh_library_viewings_year_bounds( $user_id = 0 ) {
+	global $wpdb;
+	$user_id = (int) $user_id;
+	$now     = (int) wp_date( 'Y' );
+	$bounds  = array(
+		'min' => $now,
+		'max' => $now,
+	);
+	if ( $user_id < 1 || ! abh_library_table_ready() || ! abh_library_viewings_table_ready() ) {
+		return $bounds;
+	}
+	$row = $wpdb->get_row(
+		$wpdb->prepare(
+			"SELECT MIN(LEFT(v.watched_at, 4)) AS min_year, MAX(LEFT(v.watched_at, 4)) AS max_year FROM " . abh_library_table() . " l INNER JOIN " . abh_library_viewings_table() . " v ON v.library_id = l.id WHERE l.user_id = %d AND l.watched = 1 AND v.watched_at REGEXP '^[0-9]{4}'",
+			$user_id
+		),
+		ARRAY_A
+	);
+	$min = isset( $row['min_year'] ) ? (int) $row['min_year'] : 0;
+	$max = isset( $row['max_year'] ) ? (int) $row['max_year'] : 0;
+	if ( $min >= 1888 && $min <= $now ) {
+		$bounds['min'] = $min;
+	}
+	if ( $max >= 1888 && $max <= $now ) {
+		$bounds['max'] = max( $max, $now );
+	}
+	if ( $bounds['min'] > $bounds['max'] ) {
+		$bounds['min'] = $bounds['max'];
+	}
+	return $bounds;
 }
 
 function abh_library_frm_meta_map( $item_id, $fields ) {
@@ -1344,6 +1543,345 @@ function abh_library_migrate_from_form12() {
 		'table'   => (int) $wpdb->get_var( 'SELECT COUNT(*) FROM ' . abh_library_table() ),
 	);
 }
+
+/**
+ * Library entry counts for the Users list.
+ *
+ * @param int[] $user_ids
+ * @return array<int,int>
+ */
+function abh_user_library_counts( $user_ids ) {
+	static $cache = array();
+	$need        = array();
+	foreach ( (array) $user_ids as $id ) {
+		$id = (int) $id;
+		if ( $id > 0 && ! isset( $cache[ $id ] ) ) {
+			$need[] = $id;
+		}
+	}
+	if ( $need && abh_library_table_ready() ) {
+		global $wpdb;
+		$in   = implode( ',', $need );
+		$table = abh_library_table();
+		$rows  = $wpdb->get_results( "SELECT user_id, COUNT(*) AS n FROM {$table} WHERE user_id IN ({$in}) GROUP BY user_id" );
+		foreach ( $need as $id ) {
+			$cache[ $id ] = 0;
+		}
+		foreach ( (array) $rows as $row ) {
+			$cache[ (int) $row->user_id ] = (int) $row->n;
+		}
+	} elseif ( $need ) {
+		foreach ( $need as $id ) {
+			$cache[ $id ] = 0;
+		}
+	}
+	return $cache;
+}
+
+/**
+ * Movie pages first created from a member's header search.
+ *
+ * @param int[] $user_ids
+ * @return array<int,int>
+ */
+function abh_user_search_page_counts( $user_ids ) {
+	static $cache = array();
+	$need        = array();
+	foreach ( (array) $user_ids as $id ) {
+		$id = (int) $id;
+		if ( $id > 0 && ! isset( $cache[ $id ] ) ) {
+			$need[] = $id;
+		}
+	}
+	if ( $need ) {
+		global $wpdb;
+		$in   = implode( ',', array_map( 'strval', $need ) );
+		$rows = $wpdb->get_results(
+			"SELECT meta_value AS user_id, COUNT(*) AS n FROM {$wpdb->postmeta} WHERE meta_key = 'abh_search_created_by' AND meta_value IN ({$in}) GROUP BY meta_value"
+		);
+		foreach ( $need as $id ) {
+			$cache[ $id ] = 0;
+		}
+		foreach ( (array) $rows as $row ) {
+			$cache[ (int) $row->user_id ] = (int) $row->n;
+		}
+	}
+	return $cache;
+}
+
+function abh_users_list_ids_for_stats( $fallback_id ) {
+	$ids = array( (int) $fallback_id );
+	global $wp_list_table;
+	if ( isset( $wp_list_table ) && is_object( $wp_list_table ) && ! empty( $wp_list_table->items ) ) {
+		$ids = array_map( 'intval', wp_list_pluck( $wp_list_table->items, 'ID' ) );
+	}
+	return $ids;
+}
+
+add_filter(
+	'manage_users_columns',
+	function ( $columns ) {
+		$out = array();
+		foreach ( $columns as $key => $label ) {
+			$out[ $key ] = $label;
+			if ( $key === 'role' ) {
+				$out['abh_joined']    = 'Date Joined';
+				$out['abh_confirmed'] = 'Confirmed';
+			}
+			if ( $key === 'abh_comments' || ( $key === 'posts' && ! isset( $columns['abh_comments'] ) ) ) {
+				$out['abh_library']       = 'Library';
+				$out['abh_pages_created'] = 'Pages Created';
+			}
+		}
+		if ( ! isset( $out['abh_joined'] ) ) {
+			$out['abh_joined']    = 'Date Joined';
+			$out['abh_confirmed'] = 'Confirmed';
+		}
+		if ( ! isset( $out['abh_library'] ) ) {
+			$out['abh_library']       = 'Library';
+			$out['abh_pages_created'] = 'Pages Created';
+		}
+		return $out;
+	},
+	20
+);
+
+add_filter(
+	'manage_users_custom_column',
+	function ( $output, $column_name, $user_id ) {
+		if ( $column_name === 'abh_joined' ) {
+			$user = get_userdata( (int) $user_id );
+			$raw  = ( $user && ! empty( $user->user_registered ) ) ? (string) $user->user_registered : '';
+			if ( $raw === '' || $raw === '0000-00-00 00:00:00' ) {
+				return '—';
+			}
+			return esc_html( mysql2date( 'M j, Y', $raw ) );
+		}
+		if ( $column_name === 'abh_confirmed' ) {
+			$ok = function_exists( 'abh_user_email_is_verified' ) && abh_user_email_is_verified( (int) $user_id );
+			if ( $ok ) {
+				return 'Yes';
+			}
+			return '<span style="color:#b32d2e">No</span>';
+		}
+		if ( $column_name !== 'abh_library' && $column_name !== 'abh_pages_created' ) {
+			return $output;
+		}
+		static $lib   = null;
+		static $pages = null;
+		if ( $lib === null || $pages === null ) {
+			$ids   = abh_users_list_ids_for_stats( $user_id );
+			$lib   = abh_user_library_counts( $ids );
+			$pages = abh_user_search_page_counts( $ids );
+		}
+		$user_id = (int) $user_id;
+		if ( $column_name === 'abh_library' ) {
+			$n = isset( $lib[ $user_id ] ) ? (int) $lib[ $user_id ] : 0;
+			return esc_html( (string) $n );
+		}
+		$n = isset( $pages[ $user_id ] ) ? (int) $pages[ $user_id ] : 0;
+		if ( $n < 1 ) {
+			return '0';
+		}
+		$url = abh_user_created_pages_url( $user_id );
+		return '<a href="' . esc_url( $url ) . '">' . esc_html( (string) $n ) . '</a>';
+	},
+	10,
+	3
+);
+
+add_action(
+	'load-users.php',
+	function () {
+		if ( isset( $_GET['orderby'] ) || isset( $_REQUEST['orderby'] ) ) {
+			return;
+		}
+		if ( ! empty( $_GET['page'] ) ) {
+			return;
+		}
+		$_GET['orderby']     = 'registered';
+		$_REQUEST['orderby'] = 'registered';
+		$_GET['order']       = 'desc';
+		$_REQUEST['order']   = 'desc';
+	},
+	0
+);
+
+add_filter(
+	'users_list_table_query_args',
+	function ( $args ) {
+		if ( isset( $_GET['orderby'] ) || isset( $_REQUEST['orderby'] ) ) {
+			return $args;
+		}
+		$args['orderby'] = 'registered';
+		$args['order']   = 'DESC';
+		return $args;
+	}
+);
+
+add_filter(
+	'manage_users_sortable_columns',
+	function ( $cols ) {
+		$cols['abh_joined']        = 'registered';
+		$cols['abh_confirmed']     = 'abh_confirmed';
+		$cols['abh_library']       = 'abh_library';
+		$cols['abh_pages_created'] = 'abh_pages_created';
+		return $cols;
+	}
+);
+
+add_action(
+	'pre_user_query',
+	function ( $query ) {
+		if ( ! is_admin() || ! $query instanceof WP_User_Query ) {
+			return;
+		}
+		$orderby = $query->get( 'orderby' );
+		if ( ! in_array( $orderby, array( 'abh_library', 'abh_pages_created', 'abh_confirmed' ), true ) ) {
+			return;
+		}
+		global $wpdb;
+		$order = strtoupper( (string) $query->get( 'order' ) ) === 'ASC' ? 'ASC' : 'DESC';
+		if ( $orderby === 'abh_confirmed' ) {
+			$query->query_from .= " LEFT JOIN {$wpdb->usermeta} abh_ver ON abh_ver.user_id = {$wpdb->users}.ID AND abh_ver.meta_key = 'abh_email_verified'";
+			$query->query_orderby = "ORDER BY (CASE WHEN IFNULL(abh_ver.meta_value,'') = '0' THEN 0 ELSE 1 END) {$order}, {$wpdb->users}.user_login ASC";
+			return;
+		}
+		if ( $orderby === 'abh_library' ) {
+			if ( ! abh_library_table_ready() ) {
+				return;
+			}
+			$table = abh_library_table();
+			$query->query_from .= " LEFT JOIN ( SELECT user_id, COUNT(*) AS n FROM {$table} GROUP BY user_id ) abh_lib_n ON abh_lib_n.user_id = {$wpdb->users}.ID";
+			$query->query_orderby = "ORDER BY IFNULL(abh_lib_n.n, 0) {$order}, {$wpdb->users}.user_login ASC";
+			return;
+		}
+		$query->query_from .= " LEFT JOIN ( SELECT CAST(meta_value AS UNSIGNED) AS uid, COUNT(*) AS n FROM {$wpdb->postmeta} WHERE meta_key = 'abh_search_created_by' GROUP BY uid ) abh_pages_n ON abh_pages_n.uid = {$wpdb->users}.ID";
+		$query->query_orderby = "ORDER BY IFNULL(abh_pages_n.n, 0) {$order}, {$wpdb->users}.user_login ASC";
+	}
+);
+
+function abh_render_user_library_stats( $user ) {
+	if ( ! $user || ! current_user_can( 'list_users' ) ) {
+		return;
+	}
+	$user_id = (int) $user->ID;
+	$lib     = abh_user_library_counts( array( $user_id ) );
+	$pages   = abh_user_search_page_counts( array( $user_id ) );
+	$lib_n   = isset( $lib[ $user_id ] ) ? (int) $lib[ $user_id ] : 0;
+	$page_n  = isset( $pages[ $user_id ] ) ? (int) $pages[ $user_id ] : 0;
+	$joined = '';
+	if ( ! empty( $user->user_registered ) && $user->user_registered !== '0000-00-00 00:00:00' ) {
+		$joined = mysql2date( 'M j, Y', (string) $user->user_registered );
+	}
+	$confirmed = function_exists( 'abh_user_email_is_verified' ) && abh_user_email_is_verified( $user );
+	echo '<h2>Library Usage</h2>';
+	echo '<table class="form-table" role="presentation"><tbody>';
+	echo '<tr><th>Date Joined</th><td>' . ( $joined !== '' ? esc_html( $joined ) : '—' ) . '</td></tr>';
+	echo '<tr><th>Confirmed Email</th><td>' . ( $confirmed ? 'Yes' : 'No' );
+	echo '<p class="description">Yes if they clicked the signup email, signed in with Google, or were already an account before confirmation. No if the confirmation email is still outstanding.</p></td></tr>';
+	echo '<tr><th>Movies in Library</th><td>' . esc_html( (string) $lib_n ) . '</td></tr>';
+	echo '<tr><th>Movie Pages Created From Search</th><td>';
+	if ( $page_n > 0 ) {
+		echo '<a href="' . esc_url( abh_user_created_pages_url( $user_id ) ) . '">' . esc_html( (string) $page_n ) . '</a>';
+	} else {
+		echo '0';
+	}
+	echo '<p class="description">Counted when this member’s search creates a movie page that did not exist yet. Earlier searches were not recorded.</p></td></tr>';
+	echo '</tbody></table>';
+}
+
+add_action( 'edit_user_profile', 'abh_render_user_library_stats' );
+add_action( 'show_user_profile', 'abh_render_user_library_stats' );
+
+function abh_user_created_pages_url( $user_id ) {
+	return admin_url( 'users.php?page=abh-user-created-pages&user_id=' . (int) $user_id );
+}
+
+function abh_user_search_created_movie_posts( $user_id ) {
+	$user_id = (int) $user_id;
+	if ( $user_id < 1 ) {
+		return array();
+	}
+	$q = new WP_Query(
+		array(
+			'post_type'      => 'movie',
+			'post_status'    => 'any',
+			'posts_per_page' => 500,
+			'orderby'        => 'date',
+			'order'          => 'DESC',
+			'meta_key'       => 'abh_search_created_by',
+			'meta_value'     => (string) $user_id,
+			'no_found_rows'  => true,
+		)
+	);
+	return is_array( $q->posts ) ? $q->posts : array();
+}
+
+function abh_render_user_created_pages_screen() {
+	if ( ! current_user_can( 'list_users' ) ) {
+		wp_die( esc_html__( 'Sorry, you are not allowed to list users.' ) );
+	}
+	$user_id = isset( $_GET['user_id'] ) ? absint( wp_unslash( $_GET['user_id'] ) ) : 0;
+	$user    = $user_id ? get_userdata( $user_id ) : null;
+	echo '<div class="wrap">';
+	echo '<h1>Pages Created</h1>';
+	echo '<p><a href="' . esc_url( admin_url( 'users.php' ) ) . '">&larr; All Users</a>';
+	if ( $user ) {
+		echo ' &nbsp;|&nbsp; <a href="' . esc_url( get_edit_user_link( $user_id ) ) . '">Edit ' . esc_html( $user->user_login ) . '</a>';
+	}
+	echo '</p>';
+	if ( ! $user ) {
+		echo '<p>No user selected.</p></div>';
+		return;
+	}
+	$who   = $user->display_name !== '' ? $user->display_name : $user->user_login;
+	$posts = abh_user_search_created_movie_posts( $user_id );
+	echo '<p>Movie pages first created from <strong>' . esc_html( $who ) . '</strong>’s search.</p>';
+	if ( ! $posts ) {
+		echo '<p>None yet. This only includes searches after tracking started.</p></div>';
+		return;
+	}
+	echo '<table class="widefat striped" style="max-width:960px">';
+	echo '<thead><tr><th>Movie</th><th>URL</th></tr></thead><tbody>';
+	foreach ( $posts as $post ) {
+		$title = get_the_title( $post );
+		if ( $title === '' ) {
+			$title = '(no title)';
+		}
+		$edit = get_edit_post_link( $post->ID, 'raw' );
+		$url  = get_permalink( $post );
+		echo '<tr><td>';
+		if ( $edit ) {
+			echo '<a href="' . esc_url( $edit ) . '">' . esc_html( $title ) . '</a>';
+		} else {
+			echo esc_html( $title );
+		}
+		echo '</td><td>';
+		if ( $url ) {
+			echo '<a href="' . esc_url( $url ) . '" target="_blank" rel="noopener noreferrer">' . esc_html( $url ) . '</a>';
+		} else {
+			echo '—';
+		}
+		echo '</td></tr>';
+	}
+	echo '</tbody></table></div>';
+}
+
+add_action(
+	'admin_menu',
+	function () {
+		add_users_page(
+			'Pages Created',
+			'Pages Created',
+			'list_users',
+			'abh-user-created-pages',
+			'abh_render_user_created_pages_screen'
+		);
+		remove_submenu_page( 'users.php', 'abh-user-created-pages' );
+	},
+	99
+);
 
 if ( defined( 'WP_CLI' ) && WP_CLI ) {
 	WP_CLI::add_command(
