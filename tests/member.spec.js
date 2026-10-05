@@ -40,11 +40,14 @@ async function openWriteup(page, index = 0) {
   const name = (await title.innerText()).trim();
   await title.click();
   await expect(page).toHaveURL(/\/movie\/[^/]+\/?$/);
+  // The movie page's inline script binds the library controls on DOMContentLoaded,
+  // so a click that lands before that is lost. Wait for it before any caller clicks.
+  await page.waitForLoadState('domcontentloaded');
   return name;
 }
 
 async function addToLibrary(page, options = {}) {
-  await page.getByRole('button', { name: 'Add to Library' }).click();
+  await page.getByRole('button', { name: 'Add to Watchlist' }).click();
   const modal = page.locator('#abh-library-journal-modal');
   await expect(modal).toBeVisible();
   if (options.watched) {
@@ -53,7 +56,7 @@ async function addToLibrary(page, options = {}) {
   }
   await modal.locator('button[type="submit"]').click();
   await page.waitForLoadState('networkidle', { timeout: 15_000 }).catch(() => {});
-  await expect(page.getByRole('link', { name: 'View Library Entry' })).toBeVisible({ timeout: 15_000 });
+  await expect(page.getByRole('link', { name: 'View Watchlist Entry' })).toBeVisible({ timeout: 15_000 });
 }
 
 async function postComment(page, text) {
@@ -65,7 +68,7 @@ async function postComment(page, text) {
 }
 
 async function rateMovie(page, stars) {
-  await page.getByRole('button', { name: 'Add to Library' }).click();
+  await page.getByRole('button', { name: 'Add to Watchlist' }).click();
   const modal = page.locator('#abh-library-journal-modal');
   await expect(modal).toBeVisible();
   await modal.locator('label.abh-library-watched').click();
@@ -73,7 +76,7 @@ async function rateMovie(page, stars) {
   await modal.getByRole('radio', { name: label, exact: true }).click();
   await modal.locator('button[type="submit"]').click();
   await page.waitForLoadState('networkidle', { timeout: 15_000 }).catch(() => {});
-  await expect(page.getByRole('link', { name: 'View Library Entry' })).toBeVisible({ timeout: 15_000 });
+  await expect(page.getByRole('link', { name: 'View Watchlist Entry' })).toBeVisible({ timeout: 15_000 });
 }
 
 function averageCopy(avg, count) {
@@ -153,14 +156,17 @@ test.describe('member', () => {
     await signIn(page, MEMBER);
     const title = await openWriteup(page, 0);
     await expect(page.getByRole('button', { name: 'I Watched This' })).toHaveCount(0);
-    await expect(page.getByRole('button', { name: 'Add to Library' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Add to Watchlist' })).toBeVisible();
     await expect(page.locator('details.abh-disc-add summary')).toHaveText('Add an Edition');
     await addToLibrary(page);
-    await expect(page.locator('.abh-remove-library')).toHaveText('Remove from Library');
-    await page.getByRole('link', { name: 'View Library Entry' }).click();
+    await expect(page.locator('.abh-remove-library')).toHaveText('Remove from Watchlist');
+    await page.getByRole('link', { name: 'View Watchlist Entry' }).click();
     await expect(page).toHaveURL(/\/library\/entry\/\d+\/?$/);
+    // The entry page binds its Remove Entry dialog on DOMContentLoaded, so wait for
+    // the document to finish parsing before clicking a page control.
+    await page.waitForLoadState('domcontentloaded');
     await expect(page.locator('#primary')).toContainText(title);
-    await expect(page.locator('.saved-movie-kicker')).toHaveText('Private library entry');
+    await expect(page.locator('.saved-movie-kicker')).toHaveText('Private watchlist entry');
     await expect(page.getByRole('link', { name: 'View Public Page', exact: true })).toBeVisible();
     // The header's watchlist icon (an aria-labelled link) owns that trip now,
     // so the entry no longer repeats it as an in-page back link.
@@ -171,7 +177,7 @@ test.describe('member', () => {
     await expect(page.locator('.movie-rating .abh-avg-stars-empty svg')).toHaveCount(5);
 
     await page.getByRole('button', { name: 'Remove Entry' }).click();
-    await expect(page.locator('#abh-remove-title')).toHaveText('Remove from Library?');
+    await expect(page.locator('#abh-remove-title')).toHaveText('Remove from Watchlist?');
     await page.locator('#abh-remove-confirm .abh-confirm-ok').click();
     await expect(page).toHaveURL(/\/library\/?(\?|$)/);
     await expect(page.locator('.abh-library-grid')).toHaveCount(0);
@@ -306,7 +312,7 @@ test.describe('member', () => {
     await openWriteup(page, 0);
     const before = await ratingCount(page);
 
-    await page.getByRole('button', { name: 'Add to Library' }).click();
+    await page.getByRole('button', { name: 'Add to Watchlist' }).click();
     const modal = page.locator('#abh-library-journal-modal');
     await expect(modal).toBeVisible();
     await modal.locator('label.abh-library-watched').click();
@@ -318,12 +324,12 @@ test.describe('member', () => {
     await modal.getByRole('radio', { name: '4 stars' }).click();
     await modal.locator('.abh-library-note-input').first().fill(notes);
     await modal.locator('button[type="submit"]').click();
-    await expect(page.getByRole('link', { name: 'View Library Entry' })).toBeVisible();
+    await expect(page.getByRole('link', { name: 'View Watchlist Entry' })).toBeVisible();
 
     await page.reload();
     expect(await ratingCount(page)).toBe(before + 1);
 
-    await page.getByRole('link', { name: 'View Library Entry' }).click();
+    await page.getByRole('link', { name: 'View Watchlist Entry' }).click();
     await expect(page.locator('.movie-notes-text')).toHaveText(notes);
     // The view page calls the section the Watchlog (the CSS uppercases it).
     await expect(page.locator('.journal-viewings strong')).toHaveText('Watchlog');
@@ -359,7 +365,7 @@ test.describe('member', () => {
     await expect(modal.locator('form.abh-library-journal')).toHaveAttribute('data-context', 'edit');
     await expect(modal.locator('.abh-library-note-input').first()).toHaveValue(notes);
     await modal.locator('.abh-library-note-input').first().fill(edited);
-    const addViewing = modal.getByRole('button', { name: 'Add Viewing' });
+    const addViewing = modal.getByRole('button', { name: 'Add Watch' });
     await expect(addViewing).toBeEnabled();
     await addViewing.click();
     const second = modal.locator('.abh-library-viewing').nth(1);
@@ -393,7 +399,7 @@ test.describe('member', () => {
     await signIn(page, MEMBER);
     await openWriteup(page, 0);
 
-    await page.getByRole('button', { name: 'Add to Library' }).click();
+    await page.getByRole('button', { name: 'Add to Watchlist' }).click();
     const modal = page.locator('#abh-library-journal-modal');
     await expect(modal).toBeVisible();
 
@@ -464,9 +470,9 @@ test.describe('member', () => {
     await expect(rows.nth(1).locator('.abh-library-note-input')).toHaveValue(second);
 
     await modal.locator('button[type="submit"]').click();
-    await expect(page.getByRole('link', { name: 'View Library Entry' })).toBeVisible({ timeout: 15_000 });
+    await expect(page.getByRole('link', { name: 'View Watchlist Entry' })).toBeVisible({ timeout: 15_000 });
 
-    await page.getByRole('link', { name: 'View Library Entry' }).click();
+    await page.getByRole('link', { name: 'View Watchlist Entry' }).click();
     const notes = page.locator('.movie-notes-text');
     // One row per paragraph, not the old lead + pull-quote pairing.
     await expect(notes.locator('p')).toHaveCount(2);
@@ -517,7 +523,7 @@ test.describe('member', () => {
     await signIn(page, MEMBER);
     await openWriteup(page, 0);
 
-    await page.getByRole('button', { name: 'Add to Library' }).click();
+    await page.getByRole('button', { name: 'Add to Watchlist' }).click();
     const modal = page.locator('#abh-library-journal-modal');
     await expect(modal).toBeVisible();
     const rows = modal.locator('.abh-library-note-row');
@@ -525,9 +531,9 @@ test.describe('member', () => {
     await modal.getByRole('button', { name: 'Add Note' }).click();
     await rows.nth(1).locator('.abh-library-note-input').fill(`Second ${watch}`);
     await modal.locator('button[type="submit"]').click();
-    await expect(page.getByRole('link', { name: 'View Library Entry' })).toBeVisible({ timeout: 15_000 });
+    await expect(page.getByRole('link', { name: 'View Watchlist Entry' })).toBeVisible({ timeout: 15_000 });
 
-    await page.getByRole('link', { name: 'View Library Entry' }).click();
+    await page.getByRole('link', { name: 'View Watchlist Entry' }).click();
     const embeds = page.locator('.movie-notes .abh-note-embed');
     await expect(embeds).toHaveCount(2);
 

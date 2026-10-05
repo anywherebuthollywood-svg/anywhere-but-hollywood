@@ -295,12 +295,12 @@ test.describe('administrator', { tag: '@local' }, () => {
     await expect(page.getByLabel('Title')).toBeVisible();
   });
 
-  test('Users lists Date Joined, Confirmed, Library, and Pages Created', async ({ page }) => {
+  test('Users lists Date Joined, Confirmed, Watchlist, and Pages Created', async ({ page }) => {
     await signIn(page);
     await page.goto(`/wp-admin/users.php?s=${encodeURIComponent(ADMIN)}`);
     await expect(page.locator('#abh_joined')).toContainText('Date Joined');
     await expect(page.locator('#abh_confirmed')).toContainText('Confirmed');
-    await expect(page.locator('#abh_library')).toContainText('Library');
+    await expect(page.locator('#abh_library')).toContainText('Watchlist');
     await expect(page.locator('#abh_pages_created')).toContainText('Pages Created');
     const row = page.locator('#the-list tr').filter({ hasText: ADMIN });
     if (await mobileNav(page)) {

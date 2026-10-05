@@ -34,17 +34,20 @@ async function openWriteup(page, index = 0) {
   const name = (await title.innerText()).trim();
   await title.click();
   await expect(page).toHaveURL(/\/movie\/[^/]+\/?$/);
+  // The movie page's inline script binds the library controls on DOMContentLoaded,
+  // so a click that lands before that is lost. Wait for it before any caller clicks.
+  await page.waitForLoadState('domcontentloaded');
   return name;
 }
 
 async function addWatched(page) {
-  await page.getByRole('button', { name: 'Add to Library' }).click();
+  await page.getByRole('button', { name: 'Add to Watchlist' }).click();
   const modal = page.locator('#abh-library-journal-modal');
   await expect(modal).toBeVisible();
   await modal.locator('label.abh-library-watched').click();
   await modal.getByRole('button', { name: 'Today' }).click();
   await modal.locator('button[type="submit"]').click();
-  await expect(page.getByRole('link', { name: 'View Library Entry' })).toBeVisible({ timeout: 15_000 });
+  await expect(page.getByRole('link', { name: 'View Watchlist Entry' })).toBeVisible({ timeout: 15_000 });
 }
 
 async function postComment(page, text) {
@@ -60,7 +63,7 @@ test.describe('header chrome as a guest', { tag: '@anonymous' }, () => {
     await page.goto('/');
     const invite = page.locator('.header-library-invite');
     await expect(invite).toBeVisible();
-    await expect(invite.locator('strong')).toHaveText('Add to Personal Library');
+    await expect(invite.locator('strong')).toHaveText('Add to Personal Watchlist');
     await expect(invite).not.toHaveClass(/is-logged-in/);
     await expect(page.locator('.abh-movie-search input[type="search"]')).toBeVisible();
     await expect(page.getByRole('button', { name: 'Search', exact: true }).first()).toBeVisible();
@@ -90,7 +93,7 @@ test.describe('header chrome as a guest', { tag: '@anonymous' }, () => {
     await page.goto('/about/');
     const invite = page.locator('.header-library-invite');
     await expect(invite).toBeVisible();
-    await expect(invite.locator('strong')).toHaveText('Add to Personal Library');
+    await expect(invite.locator('strong')).toHaveText('Add to Personal Watchlist');
     await expect(invite).not.toHaveClass(/is-logged-in/);
     await expectLibraryNav(page, 'login');
   });
@@ -99,7 +102,7 @@ test.describe('header chrome as a guest', { tag: '@anonymous' }, () => {
     await openFirstWriteup(page);
     const invite = page.locator('.header-library-invite');
     await expect(invite).toBeVisible();
-    await expect(invite.locator('strong')).toHaveText('Add to Personal Library');
+    await expect(invite.locator('strong')).toHaveText('Add to Personal Watchlist');
     await expectLibraryNav(page, 'login');
 
     await expect(page.getByRole('button', { name: 'Save With Notes' })).toBeVisible();
@@ -211,7 +214,7 @@ test.describe('header chrome as a member', { tag: '@local' }, () => {
     await signIn(page, MEMBER);
     await openWriteup(page, 0);
     await addWatched(page);
-    await page.getByRole('link', { name: 'View Library Entry' }).click();
+    await page.getByRole('link', { name: 'View Watchlist Entry' }).click();
     const date = page.locator('a.journal-viewing-date');
     const href = await date.getAttribute('href');
     expect(href).toMatch(/view=viewings/);
@@ -249,7 +252,7 @@ test.describe('header chrome as a member', { tag: '@local' }, () => {
     // The compact outline the narrow-screen rules give the secondary actions used
     // to outrank every .abh-gold-hover rule, so a stuck :hover (touch devices)
     // flattened the CTA into dark text on nothing.
-    const visit = page.getByRole('link', { name: 'View Library Entry' });
+    const visit = page.getByRole('link', { name: 'View Watchlist Entry' });
     await expect(visit).toHaveCSS('background-image', /linear-gradient/);
 
     await visit.hover();

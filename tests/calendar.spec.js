@@ -34,6 +34,9 @@ async function openWriteup(page, index = 0) {
   const name = (await title.innerText()).trim();
   await title.click();
   await expect(page).toHaveURL(/\/movie\/[^/]+\/?$/);
+  // The movie page's inline script binds the library controls on DOMContentLoaded,
+  // so a click that lands before that is lost. Wait for it before any caller clicks.
+  await page.waitForLoadState('domcontentloaded');
   return name;
 }
 
@@ -71,7 +74,7 @@ function monthName(ym) {
 }
 
 async function openJournal(page) {
-  const add = page.getByRole('button', { name: 'Add to Library' });
+  const add = page.getByRole('button', { name: 'Add to Watchlist' });
   if (await add.count()) {
     await add.click();
   } else {
@@ -187,7 +190,7 @@ test.describe('library calendar', { tag: '@local' }, () => {
     await checkWatched(modal);
     await tap(modal.locator('.abh-library-viewing').first().getByRole('button', { name: 'Today' }));
     await saveJournal(page, modal);
-    await expect(page.getByRole('link', { name: 'View Library Entry' })).toBeVisible();
+    await expect(page.getByRole('link', { name: 'View Watchlist Entry' })).toBeVisible();
 
     const cal = await openCalendar(page);
     const today = await cal.getAttribute('data-today');
@@ -211,16 +214,16 @@ test.describe('library calendar', { tag: '@local' }, () => {
     const first = modal.locator('.abh-library-viewing').first();
     await setViewingParts(first, { year, month });
 
-    await modal.getByRole('button', { name: 'Add Viewing' }).click();
+    await modal.getByRole('button', { name: 'Add Watch' }).click();
     await setViewingParts(modal.locator('.abh-library-viewing').nth(1), { year });
 
-    await modal.getByRole('button', { name: 'Add Viewing' }).click();
+    await modal.getByRole('button', { name: 'Add Watch' }).click();
     const undated = modal.locator('.abh-library-viewing').nth(2);
     await setViewingParts(undated, {});
     await undated.locator('.abh-library-viewing-format-input').selectOption('Streaming');
 
     await saveJournal(page, modal);
-    await expect(page.getByRole('link', { name: 'View Library Entry' })).toBeVisible();
+    await expect(page.getByRole('link', { name: 'View Watchlist Entry' })).toBeVisible();
 
     const cal = await openCalendar(page);
     await expect(cal.locator('.abh-log-cal-bucket[data-kind="month"]')).toContainText('Sometime This Month');
