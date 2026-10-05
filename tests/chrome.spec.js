@@ -148,7 +148,7 @@ test.describe('header chrome as a member', { tag: '@local' }, () => {
     await expect(invite.getByText('Open', { exact: true })).toHaveCount(0);
     await expect(page.locator('.abh-movie-search input[type="search"]')).toBeVisible();
     const catalog = invite.getByRole('button', { name: 'Catalog' });
-    const library = invite.getByRole('button', { name: 'Library' });
+    const library = invite.getByRole('button', { name: 'Watchlist' });
     if (mobileNav(page)) {
       await expect(catalog).toBeHidden();
       await expect(library).toBeHidden();
@@ -185,7 +185,7 @@ test.describe('header chrome as a member', { tag: '@local' }, () => {
     // search and the drawer row are the only things that stay.
     await expect(invite.locator('.header-library-invite-copy')).toHaveCount(0);
     await expect(page.locator('.abh-movie-search input[type="search"]')).toBeVisible();
-    const library = invite.getByRole('button', { name: 'Library' });
+    const library = invite.getByRole('button', { name: 'Watchlist' });
     if (mobileNav(page)) {
       await expect(library).toBeHidden();
     } else {

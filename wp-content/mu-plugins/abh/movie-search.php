@@ -76,11 +76,11 @@ function abh_movie_search_markup( $args = array() ) {
 			<?php if ( $combo ) : ?>
 			<div class="abh-search-mode" role="radiogroup" aria-label="Search in">
 				<button type="button" class="abh-search-mode-opt" data-mode="catalog" aria-pressed="<?php echo $mode === 'catalog' ? 'true' : 'false'; ?>" aria-label="Search Catalog"><span class="abh-search-mode-short">Catalog</span><span class="abh-search-mode-long">Search Catalog</span></button>
-				<button type="button" class="abh-search-mode-opt" data-mode="library" aria-pressed="<?php echo $mode === 'library' ? 'true' : 'false'; ?>" aria-label="Search Library"><span class="abh-search-mode-short">Library</span><span class="abh-search-mode-long">Search Library</span></button>
+				<button type="button" class="abh-search-mode-opt" data-mode="library" aria-pressed="<?php echo $mode === 'library' ? 'true' : 'false'; ?>" aria-label="Search Watchlist"><span class="abh-search-mode-short">Watchlist</span><span class="abh-search-mode-long">Search Watchlist</span></button>
 			</div>
 			<?php endif; ?>
 			<div class="abh-movie-search-query">
-			<label class="screen-reader-text" for="<?php echo esc_attr( $id ); ?>-q"><?php echo $mode === 'library' ? 'Search library' : 'Search movies'; ?></label>
+			<label class="screen-reader-text" for="<?php echo esc_attr( $id ); ?>-q"><?php echo $mode === 'library' ? 'Search watchlist' : 'Search movies'; ?></label>
 			<input type="search" id="<?php echo esc_attr( $id ); ?>-q" name="q" placeholder="<?php echo esc_attr( $shown_ph ); ?>" value="<?php echo esc_attr( $value ); ?>" autocomplete="off" />
 			<input type="hidden" name="tmdb_id" value="" />
 			<button type="submit" class="abh-movie-search-submit" aria-label="Search">Search</button>
