@@ -349,6 +349,48 @@ html[data-abh-theme="dark"] .abh-disc-by a {
   color: var(--abh-gold) !important;
 }
 
+/* The "Add an Edition" toggle inherits the muted --abh-gold-deep (#D48B1F)
+   gold from the base styles, which reads dim against the dark card. Brighten
+   it (and its navy hover) to the same gold the rest of the dark theme uses. */
+html[data-abh-theme="dark"] .abh-disc-add summary {
+  color: var(--abh-gold) !important;
+}
+
+html[data-abh-theme="dark"] .abh-disc-add summary:hover,
+html[data-abh-theme="dark"] .abh-disc-add summary:focus {
+  color: #ffd78a !important;
+}
+
+/* Disc add/edit form field labels inherit the base #2A4657 navy, which is
+   unreadable against the dark card. Mirror the contact/register forms: bright
+   labels with a muted "(optional)" suffix. */
+html[data-abh-theme="dark"] .abh-disc-field label {
+  color: var(--abh-text) !important;
+}
+
+html[data-abh-theme="dark"] .abh-disc-field label span {
+  color: var(--abh-muted) !important;
+}
+
+/* The saved-label autocomplete dropdown renders on the dark card; its option
+   buttons default to the same navy. Brighten them and give the hover/active
+   row a dark highlight (the base cream highlight would clash with light text). */
+html[data-abh-theme="dark"] .abh-disc-label-suggest .abh-disc-label-pick {
+  color: var(--abh-text) !important;
+}
+
+html[data-abh-theme="dark"] .abh-disc-label-suggest li.is-active .abh-disc-label-pick,
+html[data-abh-theme="dark"] .abh-disc-label-suggest .abh-disc-label-pick:hover,
+html[data-abh-theme="dark"] .abh-disc-label-suggest .abh-disc-label-pick:focus {
+  background: var(--abh-card-2) !important;
+  color: var(--abh-text) !important;
+}
+
+html[data-abh-theme="dark"] .abh-disc-label-suggest .abh-disc-label-empty,
+html[data-abh-theme="dark"] .abh-disc-label-suggest .abh-disc-label-remove {
+  color: var(--abh-muted) !important;
+}
+
 html[data-abh-theme="dark"] input:not([type="submit"]):not([type="button"]):not([type="checkbox"]):not([type="radio"]):not([type="search"]),
 html[data-abh-theme="dark"] textarea,
 html[data-abh-theme="dark"] select,
