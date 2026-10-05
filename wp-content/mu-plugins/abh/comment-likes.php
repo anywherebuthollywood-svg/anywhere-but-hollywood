@@ -256,7 +256,7 @@ function abh_comment_like_markup( $comment ) {
 	$inner      = '<span class="abh-comment-like-label">' . esc_html( $label ) . '</span>' . $count_span;
 
 	if ( ! is_user_logged_in() ) {
-		return '<button type="button" class="abh-comment-like abh-login-gate" data-login-title="Like this comment" data-login-copy="Sign in to like comments and notify the author." aria-label="Like comment">' . $inner . '</button>';
+		return '<button type="button" class="abh-comment-like abh-login-gate" data-login-title="Like This Comment" data-login-copy="Sign in to like comments and notify the author." aria-label="Like comment">' . $inner . '</button>';
 	}
 
 	$pressed = $liked ? 'true' : 'false';

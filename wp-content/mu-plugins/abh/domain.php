@@ -79,6 +79,110 @@ function abh_environment_name() {
 	return "other";
 }
 
+/**
+ * Playwright / wp eval-file helpers. Local browser tests send X-ABH-Playwright.
+ * Live and staging ignore that header so a client cannot turn APIs off.
+ *
+ * @return bool
+ */
+function abh_is_playwright_run() {
+	static $cached = null;
+	if ( $cached !== null ) {
+		return $cached;
+	}
+	if ( getenv( "ABH_TEST_ACTION" ) || getenv( "ABH_PLAYWRIGHT" ) === "1" ) {
+		return $cached = true;
+	}
+	if ( php_sapi_name() === "cli" || ( defined( "WP_CLI" ) && WP_CLI ) ) {
+		$argv = isset( $_SERVER["argv"] ) && is_array( $_SERVER["argv"] ) ? $_SERVER["argv"] : array();
+		foreach ( $argv as $arg ) {
+			if ( is_string( $arg ) && strpos( $arg, "/tests/support/" ) !== false ) {
+				return $cached = true;
+			}
+		}
+	}
+	if ( function_exists( "abh_is_local_environment" ) && abh_is_local_environment() ) {
+		$header = isset( $_SERVER["HTTP_X_ABH_PLAYWRIGHT"] ) ? (string) $_SERVER["HTTP_X_ABH_PLAYWRIGHT"] : "";
+		if ( $header === "1" ) {
+			return $cached = true;
+		}
+	}
+	return $cached = false;
+}
+
+/**
+ * Hosts that spend AI or paid catalog quota. Graph is included so tests cannot post.
+ * TMDB is not listed: the free API is effectively unlimited for these tests.
+ *
+ * @return string[]
+ */
+function abh_playwright_paid_api_hosts() {
+	return array(
+		"api.anthropic.com",
+		"api.upcitemdb.com",
+		"api.ebay.com",
+		"graph.facebook.com",
+		"us-central1-upcmdb-cbae5.cloudfunctions.net",
+	);
+}
+
+/**
+ * @param string $url
+ * @return bool
+ */
+function abh_playwright_blocks_paid_api_url( $url ) {
+	$host = strtolower( (string) wp_parse_url( (string) $url, PHP_URL_HOST ) );
+	$host = preg_replace( "/^www\./", "", $host );
+	if ( $host === "" ) {
+		return false;
+	}
+	foreach ( abh_playwright_paid_api_hosts() as $blocked ) {
+		$blocked = strtolower( (string) $blocked );
+		if ( $host === $blocked || substr( $host, -strlen( $blocked ) - 1 ) === "." . $blocked ) {
+			return true;
+		}
+	}
+	return false;
+}
+
+add_filter(
+	"pre_http_request",
+	function ( $preempt, $args, $url ) {
+		unset( $args );
+		if ( $preempt || ! function_exists( "abh_is_playwright_run" ) || ! abh_is_playwright_run() ) {
+			return $preempt;
+		}
+		if ( ! abh_playwright_blocks_paid_api_url( $url ) ) {
+			return $preempt;
+		}
+		return new WP_Error( "abh_playwright_paid_api", "Playwright tests must not call paid APIs." );
+	},
+	0,
+	3
+);
+
+add_filter(
+	"comment_flood_filter",
+	function ( $block ) {
+		if ( function_exists( "abh_is_playwright_run" ) && abh_is_playwright_run() ) {
+			return false;
+		}
+		return $block;
+	},
+	0
+);
+
+add_filter(
+	"duplicate_comment_id",
+	function ( $dupe_id ) {
+		if ( function_exists( "abh_is_playwright_run" ) && abh_is_playwright_run() ) {
+			return 0;
+		}
+		return $dupe_id;
+	},
+	0
+);
+
 function abh_force_public_home_option( $value ) {
 	if ( defined( "WP_CLI" ) && WP_CLI ) {
 		return $value;

@@ -1,3 +1,10 @@
 # Do not add catch-all ignore rules in this file or in .git/info/exclude.
 # DevKinsta push uses git ignore files as an rsync filter; /* would wipe staging.
 wp-config.php
+node_modules/
+test-results/
+playwright-report/
+/tests/
+/playwright.config.js
+/package.json
+/package-lock.json

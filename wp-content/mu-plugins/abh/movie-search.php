@@ -8,22 +8,90 @@ if ( ! defined( 'ABSPATH' ) ) {
  * finds the movie CPT via abh_ensure_movie_page_from_tmdb(). Replaces
  * Formidable form 6 in the header widget.
  */
+function abh_header_combo_search_markup() {
+	$logged     = is_user_logged_in();
+	$on_library = function_exists( 'abh_library_pages' ) && is_page( abh_library_pages() );
+	$home       = function_exists( 'abh_nav_library_url' ) ? abh_nav_library_url() : home_url( '/library/' );
+	$library    = $home;
+	if ( $on_library && function_exists( 'abh_library_listing_url' ) ) {
+		// Library search always targets the shelf, never the calendar.
+		$library = abh_library_listing_url( '' );
+	}
+	return abh_movie_search_markup(
+		array(
+			'id'          => 'abh-header-search',
+			'combo'       => $logged,
+			// On the library the member's own rows are the useful dataset, so the
+			// box opens there instead of making them switch first.
+			'mode'        => $on_library ? 'library' : 'catalog',
+			'library_url' => $library,
+		)
+	);
+}
+
 function abh_movie_search_markup( $args = array() ) {
-	$placeholder = isset( $args['placeholder'] ) ? (string) $args['placeholder'] : 'Search movies';
+	$placeholder = isset( $args['placeholder'] ) ? (string) $args['placeholder'] : 'Search (almost) any movie...';
 	$id          = isset( $args['id'] ) ? (string) $args['id'] : 'abh-movie-search';
+	$combo       = ! empty( $args['combo'] );
+	$mode        = ( isset( $args['mode'] ) && $args['mode'] === 'library' ) ? 'library' : 'catalog';
+	if ( ! $combo ) {
+		$mode = 'catalog';
+	}
+	$library_url = isset( $args['library_url'] ) ? (string) $args['library_url'] : ( function_exists( 'abh_nav_library_url' ) ? abh_nav_library_url() : home_url( '/library/' ) );
+	$lib_ph      = isset( $args['library_placeholder'] ) ? (string) $args['library_placeholder'] : 'Search personal library…';
+	$value       = isset( $args['value'] ) ? (string) $args['value'] : '';
+	$shown_ph    = ( $mode === 'library' ) ? $lib_ph : $placeholder;
+	// The compact "Search..." copy suits the member combo box, whose Catalog /
+	// Library toggle already names what is being searched. A signed-out box has
+	// no toggle, so on mobile it keeps the full catalog placeholder instead.
+	$mobile_ph   = $combo ? 'Search...' : $placeholder;
+
 	$ajax        = admin_url( 'admin-ajax.php' );
 	$nonce       = wp_create_nonce( 'abh_ensure_movie' );
 	$rest        = rest_url( 'abh/v1/search' );
+	$lib_rest    = rest_url( 'abh/v1/library' );
+	// Cookie-auth REST requests are treated as signed out without this nonce,
+	// and the library list is member-only.
+	$rest_nonce  = wp_create_nonce( 'wp_rest' );
+	// The combo box is a search affordance, not a surface that shows TMDB data,
+	// so its dropdown carries neither the notice nor its template.
+	$credit      = $combo ? '' : ( function_exists( 'abh_tmdb_attribution_markup' ) ? abh_tmdb_attribution_markup( 'compact' ) : '' );
+	$header      = ! empty( $args['header'] ) || $id === 'abh-header-search';
+	$form_class  = 'abh-movie-search';
+	if ( $combo ) {
+		$form_class .= ' is-combo';
+	}
+	if ( $header ) {
+		$form_class .= ' is-header';
+	}
 	ob_start();
 	?>
-<form class="abh-movie-search" id="<?php echo esc_attr( $id ); ?>" role="search" data-ajax="<?php echo esc_url( $ajax ); ?>" data-nonce="<?php echo esc_attr( $nonce ); ?>" data-rest="<?php echo esc_url( $rest ); ?>">
-	<div class="abh-movie-search-box">
-		<label class="screen-reader-text" for="<?php echo esc_attr( $id ); ?>-q">Search movies</label>
-		<input type="search" id="<?php echo esc_attr( $id ); ?>-q" name="q" placeholder="<?php echo esc_attr( $placeholder ); ?>" autocomplete="off" />
-		<input type="hidden" name="tmdb_id" value="" />
-		<button type="submit" class="abh-movie-search-submit">Search</button>
+<form class="<?php echo esc_attr( $form_class ); ?>" id="<?php echo esc_attr( $id ); ?>" role="search" data-ajax="<?php echo esc_url( $ajax ); ?>" data-nonce="<?php echo esc_attr( $nonce ); ?>" data-rest="<?php echo esc_url( $rest ); ?>" data-mode="<?php echo esc_attr( $mode ); ?>" data-library-url="<?php echo esc_url( $library_url ); ?>" data-library-rest="<?php echo esc_url( $lib_rest ); ?>" data-rest-nonce="<?php echo esc_attr( $rest_nonce ); ?>" data-catalog-placeholder="<?php echo esc_attr( $placeholder ); ?>" data-library-placeholder="<?php echo esc_attr( $lib_ph ); ?>" data-catalog-placeholder-mobile="<?php echo esc_attr( $mobile_ph ); ?>" data-library-placeholder-mobile="Search...">
+	<div class="abh-movie-search-sheet">
+		<div class="abh-movie-search-sheet-head">
+			<button type="button" class="abh-movie-search-close">Cancel</button>
+		</div>
+		<div class="abh-movie-search-box<?php echo $combo ? ' has-modes' : ''; ?>">
+			<div class="abh-movie-search-field">
+			<?php if ( $combo ) : ?>
+			<div class="abh-search-mode" role="radiogroup" aria-label="Search in">
+				<button type="button" class="abh-search-mode-opt" data-mode="catalog" aria-pressed="<?php echo $mode === 'catalog' ? 'true' : 'false'; ?>" aria-label="Search Catalog"><span class="abh-search-mode-short">Catalog</span><span class="abh-search-mode-long">Search Catalog</span></button>
+				<button type="button" class="abh-search-mode-opt" data-mode="library" aria-pressed="<?php echo $mode === 'library' ? 'true' : 'false'; ?>" aria-label="Search Library"><span class="abh-search-mode-short">Library</span><span class="abh-search-mode-long">Search Library</span></button>
+			</div>
+			<?php endif; ?>
+			<div class="abh-movie-search-query">
+			<label class="screen-reader-text" for="<?php echo esc_attr( $id ); ?>-q"><?php echo $mode === 'library' ? 'Search library' : 'Search movies'; ?></label>
+			<input type="search" id="<?php echo esc_attr( $id ); ?>-q" name="q" placeholder="<?php echo esc_attr( $shown_ph ); ?>" value="<?php echo esc_attr( $value ); ?>" autocomplete="off" />
+			<input type="hidden" name="tmdb_id" value="" />
+			<button type="submit" class="abh-movie-search-submit" aria-label="Search">Search</button>
+			</div>
+			</div>
+		</div>
+		<ul class="abh-movie-search-results" hidden></ul>
+		<?php if ( $credit !== '' ) : ?>
+		<template class="abh-movie-search-credit-tpl"><?php echo $credit; ?></template>
+		<?php endif; ?>
 	</div>
-	<ul class="abh-movie-search-results" hidden></ul>
 </form>
 	<?php
 	return trim( ob_get_clean() );
@@ -81,23 +149,73 @@ add_action(
 	function () {
 		$css = '
 .abh-movie-search{position:relative;margin:0;padding:0;width:100%;}
-.abh-movie-search-box{position:relative;display:flex;align-items:center;background:#fff;border:1px solid #c5d0d6;border-radius:999px!important;box-shadow:none;min-height:40px;height:40px;box-sizing:border-box;}
-.abh-movie-search-box:focus-within{border-color:#2A4657;box-shadow:0 0 0 3px rgba(42,70,87,.12);}
-.abh-movie-search input[type="search"]{flex:1 1 auto;min-width:0;background:transparent;border:0;border-radius:0;padding:0 88px 0 14px;font-size:14px;line-height:38px;height:38px;width:100%;color:#2A4657;font-weight:500;box-shadow:none;outline:none;margin:0;box-sizing:border-box;}
-.abh-movie-search input[type="search"]::placeholder{color:#7a8b95;font-weight:500;opacity:1;}
+.abh-movie-search-sheet{position:relative;width:100%;}
+.abh-movie-search-sheet-head{display:none;align-items:center;justify-content:flex-start;margin:0 0 10px;}
+.abh-movie-search-close{-webkit-appearance:none;appearance:none;margin:0;padding:8px 4px;border:0;background:transparent;color:#F4C15A;font:inherit;font-size:16px;font-weight:700;line-height:1;cursor:pointer;}
+.abh-movie-search-close:hover,.abh-movie-search-close:focus{color:#fff;outline:none;}
+.abh-movie-search-box{position:relative;display:flex;align-items:center;gap:0;overflow:visible;background:transparent;border:0;box-shadow:none;min-height:40px;height:40px;box-sizing:border-box;}
+.abh-search-mode{display:flex;flex:0 0 auto;align-items:center;gap:2px;margin:0;padding:3px;height:32px;box-sizing:border-box;overflow:visible;background:transparent;border-radius:999px;}
+.abh-movie-search-box.has-modes .abh-search-mode::after{content:"";flex:0 0 1px;width:1px;height:18px;margin:0 6px 0 4px;background:#3d5563;border-radius:1px;}
+.abh-search-mode-opt{-webkit-appearance:none!important;appearance:none!important;display:inline-flex!important;align-items:center;justify-content:center;box-sizing:border-box;height:26px;margin:0!important;border:0!important;border-radius:999px!important;background:transparent!important;padding:0 12px!important;font-size:11px!important;font-weight:700!important;letter-spacing:.02em;line-height:1!important;color:#c5d0d6!important;cursor:pointer;font-family:inherit;box-shadow:none!important;outline:none;}
+.abh-search-mode-opt:hover,.abh-search-mode-opt:focus{color:#fff!important;background:transparent!important;}
+.abh-search-mode-opt[aria-pressed="true"],.abh-search-mode-opt[aria-pressed="true"]:hover,.abh-search-mode-opt[aria-pressed="true"]:focus{background:#C98C28!important;color:#1f3442!important;border-radius:999px!important;}
+.abh-search-mode-long{display:none;}
+.abh-movie-search-field{position:relative;flex:1 1 auto;min-width:0;display:flex;align-items:center;overflow:hidden;background:#162129;border:1px solid #3d5563;border-radius:999px!important;min-height:40px;height:40px;box-sizing:border-box;outline:none;}
+.abh-movie-search-query{position:relative;flex:1 1 auto;min-width:0;display:flex;align-items:center;height:100%;}
+.abh-movie-search-box.has-modes .abh-movie-search-field{padding-left:4px;}
+.abh-movie-search-box:focus-within .abh-movie-search-field{border-color:#C98C28;box-shadow:0 0 0 2px rgba(201,140,40,.22);outline:none;}
+.abh-movie-search input[type="search"]{flex:1 1 auto;min-width:0;background:transparent!important;border:0!important;border-radius:999px!important;padding:0 88px 0 14px;font-size:14px;line-height:38px;height:38px;width:100%;color:#eef4f8;font-weight:500;box-shadow:none!important;outline:none!important;margin:0;box-sizing:border-box;-webkit-appearance:none;appearance:none;}
+.abh-movie-search input[type="search"]:focus,.abh-movie-search input[type="search"]:focus-visible{outline:none!important;box-shadow:none!important;border-radius:999px!important;}
+.abh-movie-search-box.has-modes input[type="search"]{padding-left:8px;}
+.abh-movie-search input[type="search"]::-webkit-search-decoration,.abh-movie-search input[type="search"]::-webkit-search-cancel-button{-webkit-appearance:none;}
+.abh-movie-search input[type="search"]::placeholder{color:#8aa0ac;font-weight:500;opacity:1;}
 .abh-movie-search-submit{position:absolute;right:5px;top:50%;transform:translateY(-50%);z-index:4;padding:0 12px!important;font-size:12px!important;line-height:26px!important;height:26px!important;border-radius:999px!important;margin:0!important;border:0!important;background:#2A4657!important;color:#fff!important;font-weight:700!important;cursor:pointer;box-shadow:none!important;}
 .abh-movie-search-submit:hover,.abh-movie-search-submit:focus{background:#1f3442!important;filter:none;outline:none;}
 .abh-movie-search-submit:disabled{opacity:.4;cursor:not-allowed;filter:none;}
-.abh-movie-search-results{position:absolute;left:0;right:0;top:calc(100% + 4px);z-index:9999;margin:0;padding:6px 0;list-style:none;background:#fff;border:1px solid rgba(0,0,0,.12);border-radius:12px;box-shadow:0 12px 28px rgba(0,0,0,.18);max-height:340px;overflow:auto;}
-.abh-movie-search-results li button{display:flex;align-items:center;gap:10px;width:100%;padding:8px 12px;border:0;background:transparent;text-align:left;cursor:pointer;color:#2A4657;}
-.abh-movie-search-results li button:hover,.abh-movie-search-results li.is-active button{background:#f6f1e6;}
+.abh-movie-search-results{position:absolute;left:0;right:0;top:calc(100% + 6px);z-index:9999;margin:0;padding:6px 0;list-style:none;background:#1f3442;border:1px solid #C98C28;border-radius:16px;box-shadow:0 14px 32px rgba(0,0,0,.38);max-height:340px;overflow:auto;}
+.abh-movie-search-results li button{display:flex;align-items:center;gap:10px;width:100%;padding:8px 12px;border:0;background:transparent;text-align:left;cursor:pointer;color:#eef4f8;}
+.abh-movie-search-results li button:hover,.abh-movie-search-results li.is-active button{background:#2A4657;}
 .abh-movie-search-results img{width:32px;height:48px;object-fit:cover;border-radius:3px;background:#1f3442;flex:0 0 32px;}
 .abh-movie-search-results .abh-movie-search-meta{display:flex;flex-direction:column;gap:2px;min-width:0;}
-.abh-movie-search-results .abh-movie-search-title{font-weight:700;font-size:13px;line-height:1.25;}
-.abh-movie-search-results .abh-movie-search-year{font-size:12px;color:#6b7c86;}
-.abh-movie-search-empty,.abh-movie-search-status{padding:10px 12px;font-size:13px;color:#6b7c86;}
+.abh-movie-search-results .abh-movie-search-title{font-weight:700;font-size:13px;line-height:1.25;color:#eef4f8;}
+.abh-movie-search-results .abh-movie-search-year{font-size:12px;color:#9aafbb;}
+.abh-movie-search-empty,.abh-movie-search-status{padding:10px 12px;font-size:13px;color:#9aafbb;}
+.abh-movie-search-results .abh-tmdb-credit{border-top:1px solid rgba(244,193,90,.28);padding-top:.5rem;}
+.abh-search-try-catalog{border:0;background:none;padding:0;color:#C98C28;font:inherit;font-weight:700;text-decoration:underline;cursor:pointer;}
+.abh-search-try-catalog:hover,.abh-search-try-catalog:focus{color:#a5874c;}
+body.abh-search-sheet-open{overflow:hidden;}
+@media screen and (max-width: 63.9375em){
+.abh-movie-search-box,.abh-movie-search-box.has-modes{height:40px;min-height:40px;flex-wrap:nowrap;}
+.abh-movie-search.is-header .abh-movie-search-box.has-modes .abh-search-mode{display:none;}
+.abh-movie-search.is-header .abh-movie-search-box.has-modes .abh-movie-search-field{padding-left:0;}
+.abh-movie-search.is-header .abh-movie-search-box.has-modes input[type="search"]{padding-left:14px;}
+.abh-search-mode{flex:0 0 auto;width:auto;}
+.abh-search-mode-opt{padding:0 8px!important;}
+.abh-movie-search-box.has-modes .abh-search-mode::after{margin:0 4px 0 2px;}
+.abh-movie-search-field{flex:1 1 auto;min-width:0;width:auto;}
+.abh-movie-search input[type="search"]{padding-right:40px;}
+.abh-movie-search-submit{width:28px!important;min-width:28px;height:28px!important;padding:0!important;font-size:0!important;line-height:0!important;color:transparent!important;overflow:hidden;}
+.abh-movie-search-submit::before{content:"\\f002";font-family:FontAwesome;font-size:13px;line-height:28px;color:#fff;display:block;text-align:center;}
+.abh-movie-search.is-header.is-sheet-open{position:fixed;inset:0;z-index:100000;width:auto;height:auto;margin:0;padding:max(10px,env(safe-area-inset-top,0px)) 14px calc(12px + env(safe-area-inset-bottom,0px));background:#10181f;box-sizing:border-box;display:flex;flex-direction:column;}
+.abh-movie-search.is-header.is-sheet-open .abh-movie-search-sheet{flex:1 1 auto;min-height:0;display:flex;flex-direction:column;}
+.abh-movie-search.is-header.is-sheet-open .abh-movie-search-sheet-head{display:flex;}
+.abh-movie-search.is-header.is-sheet-open .abh-movie-search-box,.abh-movie-search.is-header.is-sheet-open .abh-movie-search-box.has-modes{flex:0 0 auto;height:auto;min-height:0;flex-direction:column;align-items:stretch;}
+.abh-movie-search.is-header.is-sheet-open .abh-movie-search-field{flex-direction:column;align-items:stretch;height:auto;min-height:0;overflow:visible;background:transparent;border:0!important;border-radius:0!important;box-shadow:none;padding:0;gap:10px;}
+.abh-movie-search.is-header.is-sheet-open .abh-movie-search-box.has-modes .abh-search-mode{display:flex;width:100%;height:40px;padding:4px;background:#162129;border:1px solid #3d5563;border-radius:999px;}
+.abh-movie-search.is-header.is-sheet-open .abh-search-mode::after{display:none;}
+.abh-movie-search.is-header.is-sheet-open .abh-search-mode-opt{flex:1 1 0!important;height:32px!important;padding:0 10px!important;font-size:13px!important;}
+.abh-movie-search.is-header.is-sheet-open .abh-search-mode-short{display:none;}
+.abh-movie-search.is-header.is-sheet-open .abh-search-mode-long{display:inline;}
+.abh-movie-search.is-header.is-sheet-open .abh-movie-search-query{height:44px;background:#162129;border:1px solid #3d5563;border-radius:999px;box-shadow:0 0 0 2px rgba(201,140,40,.22);border-color:#C98C28;}
+.abh-movie-search.is-header.is-sheet-open input[type="search"]{height:42px;line-height:42px;padding:0 48px 0 16px;font-size:16px;}
+.abh-movie-search.is-header.is-sheet-open .abh-movie-search-submit{width:32px!important;min-width:32px;height:32px!important;}
+.abh-movie-search.is-header.is-sheet-open .abh-movie-search-submit::before{line-height:32px;font-size:15px;}
+.abh-movie-search.is-header.is-sheet-open .abh-movie-search-results{position:static;flex:1 1 auto;max-height:none;margin:10px 0 0;padding:4px 0;border:0;border-radius:12px;background:transparent;box-shadow:none;}
+.abh-movie-search.is-header.is-sheet-open .abh-movie-search-results li button{padding:10px 8px;}
+.abh-movie-search.is-header.is-sheet-open .abh-movie-search-results img{width:40px;height:60px;flex-basis:40px;}
+}
 ';
-		wp_register_style( 'abh-movie-search', false, array(), '1.4' );
+		wp_register_style( 'abh-movie-search', false, array(), '1.16' );
 		wp_enqueue_style( 'abh-movie-search' );
 		wp_add_inline_style( 'abh-movie-search', $css );
 	}
@@ -119,13 +237,87 @@ add_action(
     var hidden = form.querySelector('input[name="tmdb_id"]');
     var list = form.querySelector(".abh-movie-search-results");
     var submit = form.querySelector(".abh-movie-search-submit");
+    var closeBtn = form.querySelector(".abh-movie-search-close");
     var ajax = form.getAttribute("data-ajax") || "";
     var nonce = form.getAttribute("data-nonce") || "";
     var rest = form.getAttribute("data-rest") || "";
+    var libRest = form.getAttribute("data-library-rest") || "";
+    var restNonce = form.getAttribute("data-rest-nonce") || "";
+    var usesSheet = form.classList.contains("is-header");
     var timer = null;
     var pending = "";
     var items = [];
     var active = -1;
+
+    function currentMode() {
+      return form.getAttribute("data-mode") || "catalog";
+    }
+
+    function isCompact() {
+      return window.matchMedia && window.matchMedia("(max-width: 63.9375em)").matches;
+    }
+
+    function sheetOpen() {
+      return form.classList.contains("is-sheet-open");
+    }
+
+    function placeholderFor(mode) {
+      var compact = isCompact() && !sheetOpen();
+      if (mode === "library") {
+        return (compact && form.getAttribute("data-library-placeholder-mobile")) || form.getAttribute("data-library-placeholder") || "";
+      }
+      return (compact && form.getAttribute("data-catalog-placeholder-mobile")) || form.getAttribute("data-catalog-placeholder") || "";
+    }
+
+    function applyPlaceholder() {
+      if (!input) return;
+      var ph = placeholderFor(currentMode());
+      if (ph) input.placeholder = ph;
+    }
+
+    function openSheet() {
+      if (!usesSheet || !isCompact() || sheetOpen()) {
+        applyPlaceholder();
+        return;
+      }
+      form.classList.add("is-sheet-open");
+      form.setAttribute("aria-modal", "true");
+      document.body.classList.add("abh-search-sheet-open");
+      applyPlaceholder();
+    }
+
+    function closeSheet() {
+      if (!sheetOpen()) return;
+      form.classList.remove("is-sheet-open");
+      form.removeAttribute("aria-modal");
+      document.body.classList.remove("abh-search-sheet-open");
+      hideList();
+      applyPlaceholder();
+      if (input) input.blur();
+    }
+
+    function setMode(mode) {
+      if (mode !== "library") mode = "catalog";
+      form.setAttribute("data-mode", mode);
+      form.querySelectorAll(".abh-search-mode-opt").forEach(function (btn) {
+        btn.setAttribute("aria-pressed", btn.getAttribute("data-mode") === mode ? "true" : "false");
+      });
+      applyPlaceholder();
+      hideList();
+      if (submit) submit.disabled = !(input && (input.value || "").trim());
+    }
+
+    form.querySelectorAll(".abh-search-mode-opt").forEach(function (btn) {
+      btn.addEventListener("click", function () {
+        setMode(btn.getAttribute("data-mode"));
+        if (input) input.focus();
+      });
+    });
+    if (closeBtn) {
+      closeBtn.addEventListener("click", function () {
+        closeSheet();
+      });
+    }
 
     function hideList() {
       if (list) list.hidden = true;
@@ -139,21 +331,28 @@ add_action(
       list.hidden = false;
     }
 
-    function render(rows) {
+    function creditHtml() {
+      var tpl = form.querySelector(".abh-movie-search-credit-tpl");
+      return tpl ? '<li class="abh-movie-search-credit">' + tpl.innerHTML + "</li>" : "";
+    }
+
+    function render(rows, mode) {
+      var library = mode === "library";
       items = rows || [];
       active = -1;
       if (!list) return;
       if (!items.length) {
-        list.innerHTML = '<li class="abh-movie-search-empty">No movies found.</li>';
+        list.innerHTML = '<li class="abh-movie-search-empty">' + (library ? "No library entries found." : "No movies found.") + "</li>" + (library ? "" : creditHtml());
         list.hidden = false;
         return;
       }
       list.innerHTML = items.map(function (row, i) {
         var title = (row.title || "Untitled").replace(/</g, "&lt;");
         var year = row.year ? String(row.year).replace(/</g, "&lt;") : "";
-        var poster = row.poster_url ? '<img src="' + String(row.poster_url).replace(/"/g, "&quot;") + '" alt="">' : "";
+        var posterUrl = row.poster_url || row.poster || "";
+        var poster = posterUrl ? '<img src="' + String(posterUrl).replace(/"/g, "&quot;") + '" alt="">' : "";
         return '<li data-index="' + i + '"><button type="button">' + poster + '<span class="abh-movie-search-meta"><span class="abh-movie-search-title">' + title + '</span><span class="abh-movie-search-year">' + year + "</span></span></button></li>";
-      }).join("");
+      }).join("") + (library ? "" : creditHtml());
       list.hidden = false;
     }
 
@@ -191,6 +390,7 @@ add_action(
       body.set("action", "abh_ensure_movie");
       body.set("nonce", nonce);
       body.set("tmdb_id", tmdbId);
+      body.set("source", "search");
       fetch(ajax, {
         method: "POST",
         credentials: "same-origin",
@@ -226,15 +426,48 @@ add_action(
         credentials: "same-origin"
       }).then(function (res) { return res.json(); }).then(function (data) {
         if ((input.value || "").trim() !== query) return;
-        render(Array.isArray(data) ? data : []);
+        render(Array.isArray(data) ? data : [], "catalog");
       }).catch(function () {
         showStatus("Could not search movies.");
+      });
+    }
+
+    // Library mode suggests the member's own rows. The endpoint is member-only,
+    // so it needs the REST nonce: core treats a cookie request without one as
+    // signed out.
+    function searchLibrary(query) {
+      query = (query || "").trim();
+      if (!libRest || query.length < 2) {
+        hideList();
+        return;
+      }
+      showStatus("Searching…");
+      fetch(libRest + (libRest.indexOf("?") === -1 ? "?" : "&") + "q=" + encodeURIComponent(query) + "&per_page=8", {
+        credentials: "same-origin",
+        headers: { "X-WP-Nonce": restNonce }
+      }).then(function (res) { return res.json(); }).then(function (data) {
+        if (currentMode() !== "library" || (input.value || "").trim() !== query) return;
+        render(Array.isArray(data) ? data : [], "library");
+      }).catch(function () {
+        showStatus("Could not search your library.");
       });
     }
 
     function choose(index) {
       var row = items[index];
       if (!row) return;
+      if (currentMode() === "library") {
+        // Library rows are entries, not catalog hits: there is nothing to
+        // resolve, and the payload already carries the entry URL.
+        var dest = row.entry_url || "";
+        if (!dest && row.entry_id) {
+          var base = form.getAttribute("data-library-url") || "/library/";
+          dest = base.replace(/\/?$/, "/") + "entry/" + row.entry_id + "/";
+        }
+        hideList();
+        if (dest) window.location.href = dest;
+        return;
+      }
       if (hidden) hidden.value = row.id;
       if (input) input.value = row.title + (row.year ? " (" + row.year + ")" : "");
       hideList();
@@ -242,11 +475,20 @@ add_action(
     }
 
     if (input) {
+      input.addEventListener("focus", function () {
+        openSheet();
+      });
       input.addEventListener("input", function () {
         if (hidden) hidden.value = "";
         if (submit) submit.disabled = !(input.value || "").trim();
         clearTimeout(timer);
-        timer = setTimeout(function () { search(input.value); }, 250);
+        timer = setTimeout(function () {
+          if (currentMode() === "library") {
+            searchLibrary(input.value);
+            return;
+          }
+          search(input.value);
+        }, 250);
       });
       input.addEventListener("keydown", function (e) {
         if (!list || list.hidden) return;
@@ -261,7 +503,8 @@ add_action(
           choose(active);
           return;
         } else if (e.key === "Escape") {
-          hideList();
+          if (sheetOpen()) closeSheet();
+          else hideList();
           return;
         } else {
           return;
@@ -281,6 +524,15 @@ add_action(
     }
     form.addEventListener("submit", function (e) {
       e.preventDefault();
+      if (currentMode() === "library") {
+        var q = ((input && input.value) || "").trim();
+        if (!q) return;
+        var base = form.getAttribute("data-library-url") || "/library/";
+        var next = new URL(base, window.location.origin);
+        next.searchParams.set("q", q);
+        window.location.href = next.pathname + next.search + next.hash;
+        return;
+      }
       var tmdbId = hidden && hidden.value;
       if (tmdbId && /^\d+$/.test(tmdbId)) {
         ensureAndGo(tmdbId);
@@ -293,10 +545,39 @@ add_action(
       search(input ? input.value : "");
     });
     if (submit) submit.disabled = !(input && (input.value || "").trim());
+    applyPlaceholder();
+    if (window.matchMedia) {
+      var mq = window.matchMedia("(max-width: 63.9375em)");
+      var onBreak = function () {
+        if (!isCompact()) closeSheet();
+        applyPlaceholder();
+      };
+      if (mq.addEventListener) mq.addEventListener("change", onBreak);
+      else if (mq.addListener) mq.addListener(onBreak);
+    }
     document.addEventListener("click", function (e) {
       if (!form.contains(e.target)) hideList();
     });
   }
+
+  document.addEventListener("click", function (e) {
+    var btn = e.target && e.target.closest ? e.target.closest(".abh-search-try-catalog") : null;
+    if (!btn) return;
+    e.preventDefault();
+    var form = document.querySelector(".header-library-invite form.abh-movie-search");
+    if (!form) form = document.querySelector("form.abh-movie-search");
+    if (!form) return;
+    var input = form.querySelector('input[type="search"]');
+    var q = btn.getAttribute("data-q") || "";
+    var modeBtn = form.querySelector('.abh-search-mode-opt[data-mode="catalog"]');
+    if (modeBtn) modeBtn.click();
+    else form.setAttribute("data-mode", "catalog");
+    if (input) {
+      input.value = q;
+      input.focus();
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+    }
+  });
 
   function bindAll() {
     document.querySelectorAll("form.abh-movie-search").forEach(bindSearch);

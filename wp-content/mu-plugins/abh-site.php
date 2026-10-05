@@ -28,9 +28,12 @@ require_once __DIR__ . "/abh/library.php";
 require_once __DIR__ . "/abh/library-share.php";
 require_once __DIR__ . "/abh/library-actions.php";
 require_once __DIR__ . "/abh/nav.php";
+require_once __DIR__ . "/abh/dark-mode.php";
 require_once __DIR__ . "/abh/profile.php";
 require_once __DIR__ . "/abh/movie-page.php";
+require_once __DIR__ . "/abh/share.php";
 require_once __DIR__ . "/abh/justwatch.php";
+require_once __DIR__ . "/abh/physical-catalogs.php";
 require_once __DIR__ . "/abh/ebay.php";
 require_once __DIR__ . "/abh/upcmdb.php";
 require_once __DIR__ . "/abh/upcitemdb.php";
@@ -41,13 +44,16 @@ require_once __DIR__ . "/abh/disc-import.php";
 require_once __DIR__ . "/abh/movie-ensure.php";
 require_once __DIR__ . "/abh/formidable-backfill.php";
 require_once __DIR__ . "/abh/editorial.php";
+require_once __DIR__ . "/abh/seo.php";
 require_once __DIR__ . "/abh/cache-purge.php";
 require_once __DIR__ . "/abh/claude-draft.php";
 require_once __DIR__ . "/abh/writeup-compose.php";
 require_once __DIR__ . "/abh/facebook-sync.php";
+require_once __DIR__ . "/abh/settings.php";
 require_once __DIR__ . "/abh/facebook-publish.php";
 require_once __DIR__ . "/abh/facebook-insights.php";
 require_once __DIR__ . "/abh/comments.php";
+require_once __DIR__ . "/abh/fb-visit.php";
 require_once __DIR__ . "/abh/comment-likes.php";
 require_once __DIR__ . "/abh/comment-manage.php";
 require_once __DIR__ . "/abh/comment-sort.php";
@@ -64,9 +70,9 @@ add_action(
 			"movie",
 			array(
 				"labels"              => array(
-					"name"          => "ABH Shots",
+					"name"          => "ABH Movies",
 					"singular_name" => "Movie",
-					"menu_name"     => "ABH Shots",
+					"menu_name"     => "ABH Movies",
 					"all_items"     => "Movie entries",
 					"add_new"       => "Add Entry",
 					"add_new_item"  => "Add Entry",

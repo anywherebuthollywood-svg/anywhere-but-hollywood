@@ -117,6 +117,9 @@ function abh_ebay_earlier_url( $movie_id ) {
 }
 
 function abh_ebay_earlier_link_html( $movie_id ) {
+	if ( function_exists( "abh_disc_shop_links_enabled" ) && ! abh_disc_shop_links_enabled() ) {
+		return "";
+	}
 	$url = abh_ebay_earlier_url( $movie_id );
 	if ( $url === "" ) {
 		return "";
@@ -126,6 +129,9 @@ function abh_ebay_earlier_link_html( $movie_id ) {
 }
 
 function abh_ebay_link_html( $movie_id, $fields ) {
+	if ( function_exists( "abh_disc_shop_links_enabled" ) && ! abh_disc_shop_links_enabled() ) {
+		return "";
+	}
 	if ( ! abh_ebay_should_link_edition( $fields ) ) {
 		return "";
 	}
@@ -138,20 +144,29 @@ function abh_ebay_link_html( $movie_id, $fields ) {
 }
 
 function abh_ebay_disclosure_html() {
+	if ( function_exists( "abh_disc_shop_links_enabled" ) && ! abh_disc_shop_links_enabled() ) {
+		return "";
+	}
 	if ( abh_ebay_campaign_id() === "" ) {
 		return "";
 	}
 	return '<p class="abh-disc-ebay-note">eBay links are affiliate links. We may earn a commission if you buy through them.</p>';
 }
 
+/**
+ * The App ID from the first eBay row on Settings → Writeup drafts.
+ */
 function abh_ebay_app_id() {
-	$id = get_option( "abh_ebay_app_id", "" );
+	$id = function_exists( "abh_physical_catalog_field" ) ? abh_physical_catalog_field( "ebay", "app_id" ) : "";
 	$id = is_string( $id ) ? trim( $id ) : "";
 	return preg_match( "/^[A-Za-z0-9._-]{8,128}$/", $id ) ? $id : "";
 }
 
+/**
+ * The Cert ID from that same eBay row.
+ */
 function abh_ebay_cert_id() {
-	$id = get_option( "abh_ebay_cert_id", "" );
+	$id = function_exists( "abh_physical_catalog_field" ) ? abh_physical_catalog_field( "ebay", "cert_id" ) : "";
 	$id = is_string( $id ) ? trim( $id ) : "";
 	return preg_match( "/^[A-Za-z0-9._-]{8,128}$/", $id ) ? $id : "";
 }

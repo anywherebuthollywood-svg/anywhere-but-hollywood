@@ -140,8 +140,8 @@ function abh_movie_index_row( $id ) {
 	}
 	$runtime = (string) get_post_meta( $id, 'cf_runtime', true );
 	$lang    = abh_movie_index_language_label( get_post_meta( $id, 'cf_original_language', true ) );
-	$poster  = get_the_post_thumbnail_url( $id, 'thumbnail' );
-	if ( ! $poster ) {
+	$poster = function_exists( 'abh_movie_catalog_poster_url' ) ? abh_movie_catalog_poster_url( $id ) : '';
+	if ( $poster === '' ) {
 		$poster = (string) get_post_meta( $id, 'cf_poster_url', true );
 	}
 	return array(

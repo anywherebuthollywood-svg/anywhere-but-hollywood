@@ -1,0 +1,620 @@
+const { test, expect } = require('@playwright/test');
+const { expectNoStaffEditLinks, expectSignedIn, expectSignedOut, newAbhContext, openMyLibrary, signIn, signOut, tap } = require('./support/nav');
+const { execFileSync } = require('node:child_process');
+
+const MEMBER = 'abhplay1';
+const OTHER = 'abhplay2';
+const THIRD = 'abhplay3';
+
+function wp(action, env = {}) {
+  const output = execFileSync(
+    'docker',
+    [
+      'exec',
+      '-e',
+      `ABH_TEST_ACTION=${action}`,
+      ...Object.entries(env).flatMap(([key, value]) => ['-e', `${key}=${value}`]),
+      'devkinsta_fpm',
+      'wp',
+      '--allow-root',
+      '--path=/www/kinsta/public/anywherebuthollywood',
+      'eval-file',
+      '/www/kinsta/public/anywherebuthollywood/tests/support/members.php',
+    ],
+    { encoding: 'utf8' }
+  );
+  const line = output.split('\n').find((row) => row.startsWith('ABH_JSON:'));
+  if (!line) {
+    throw new Error(output);
+  }
+  return JSON.parse(line.slice('ABH_JSON:'.length));
+}
+
+function memberContext(browser, testInfo) {
+  return newAbhContext(browser, testInfo);
+}
+
+async function openWriteup(page, index = 0) {
+  await page.goto('/');
+  const title = page.locator('#primary article.type-movie h2.entry-title').nth(index);
+  const name = (await title.innerText()).trim();
+  await title.click();
+  await expect(page).toHaveURL(/\/movie\/[^/]+\/?$/);
+  return name;
+}
+
+async function addToLibrary(page, options = {}) {
+  await page.getByRole('button', { name: 'Add to Library' }).click();
+  const modal = page.locator('#abh-library-journal-modal');
+  await expect(modal).toBeVisible();
+  if (options.watched) {
+    await modal.locator('label.abh-library-watched').click();
+    await modal.getByRole('button', { name: 'Today' }).click();
+  }
+  await modal.locator('button[type="submit"]').click();
+  await page.waitForLoadState('networkidle', { timeout: 15_000 }).catch(() => {});
+  await expect(page.getByRole('link', { name: 'View Library Entry' })).toBeVisible({ timeout: 15_000 });
+}
+
+async function postComment(page, text) {
+  wp('release');
+  await page.locator('#comment').fill(text);
+  await page.getByRole('button', { name: 'Post' }).click();
+  await expect(page).not.toHaveURL(/wp-comments-post\.php/);
+  await expect(page.locator('.comment-content', { hasText: text })).toBeVisible();
+}
+
+async function rateMovie(page, stars) {
+  await page.getByRole('button', { name: 'Add to Library' }).click();
+  const modal = page.locator('#abh-library-journal-modal');
+  await expect(modal).toBeVisible();
+  await modal.locator('label.abh-library-watched').click();
+  const label = stars === 1 ? '1 star' : `${stars} stars`;
+  await modal.getByRole('radio', { name: label, exact: true }).click();
+  await modal.locator('button[type="submit"]').click();
+  await page.waitForLoadState('networkidle', { timeout: 15_000 }).catch(() => {});
+  await expect(page.getByRole('link', { name: 'View Library Entry' })).toBeVisible({ timeout: 15_000 });
+}
+
+function averageCopy(avg, count) {
+  const word = count === 1 ? 'rating' : 'ratings';
+  return {
+    label: `${avg} average · ${count} ${word}`,
+    aria: `Average rating ${avg} out of 5 from ${count} ${word}`,
+  };
+}
+
+async function expectAverage(page, avg, count) {
+  const copy = averageCopy(avg, count);
+  const block = page.locator('.abh-avg-rating');
+  await expect(block).toHaveAttribute('aria-label', copy.aria);
+  await expect(block.locator('.abh-avg-label')).toHaveText(copy.label);
+  await expect(block.locator('.abh-avg-stars-fill')).toHaveAttribute('style', `width:${(Number(avg) / 5) * 100}%`);
+}
+
+async function ratingCount(page) {
+  const label = page.locator('.abh-avg-label');
+  if ((await label.count()) === 0) {
+    return 0;
+  }
+  const match = (await label.innerText()).match(/([\d,]+)\s+ratings?/);
+  return match ? Number(match[1].replace(/,/g, '')) : 0;
+}
+
+function watchFilter(page, value) {
+  // Labels read "All (n)", "Watched (n)", "Unwatched (n)", so a substring text
+  // filter for "Watched" also matches "Unwatched". Key off the radio value.
+  return page.locator(`label.watch-filter-opt:has(input[value="${value}"])`);
+}
+
+let socialWas = '0';
+
+test.describe('member', () => {
+  test.describe.configure({ mode: 'serial' });
+  test.setTimeout(60_000);
+
+  test.beforeAll(() => {
+    const result = wp('ensure');
+    if (result.error) {
+      throw new Error(result.error);
+    }
+    socialWas = result.social || '0';
+  });
+
+  test.afterAll(() => {
+    wp('cleanup', { ABH_SOCIAL_WAS: socialWas });
+  });
+
+  test.beforeEach(() => {
+    wp('reset');
+  });
+
+  test('signing in does not open wp-admin', async ({ page }) => {
+    await signIn(page, MEMBER);
+    await expect(page).not.toHaveURL(/wp-admin/);
+    await expectSignedIn(page);
+  });
+
+  test('a member does not see staff edit links on a writeup', async ({ page }) => {
+    await signIn(page, MEMBER);
+    await openWriteup(page);
+    await expect(page.getByRole('button', { name: 'Admin' })).toHaveCount(0);
+    await expectNoStaffEditLinks(page);
+  });
+
+  test('wp-admin sends a member back to My Library', async ({ page }) => {
+    await signIn(page, MEMBER);
+    await page.goto('/wp-admin/');
+    await expect(page).toHaveURL(/\/library\/?$/);
+    await expect(page.getByRole('navigation', { name: 'Library view' })).toBeVisible();
+  });
+
+  test('a member can add, open, and remove a library entry', async ({ page }) => {
+    await signIn(page, MEMBER);
+    const title = await openWriteup(page, 0);
+    await expect(page.getByRole('button', { name: 'I Watched This' })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Add to Library' })).toBeVisible();
+    await expect(page.locator('details.abh-disc-add summary')).toHaveText('Add an Edition');
+    await addToLibrary(page);
+    await expect(page.locator('.abh-remove-library')).toHaveText('Remove from Library');
+    await page.getByRole('link', { name: 'View Library Entry' }).click();
+    await expect(page).toHaveURL(/\/library\/entry\/\d+\/?$/);
+    await expect(page.locator('#primary')).toContainText(title);
+    // The header's My Library icon (an aria-labelled link) owns that trip now,
+    // so the entry no longer repeats it as an in-page back link.
+    await expect(page.locator('.header-library-invite .header-library-invite-copy.is-icon')).toHaveAttribute('aria-label', 'My Library');
+    await expect(page.locator('.header-library-invite strong')).toHaveCount(0);
+    await expect(page.locator('.library-back')).toHaveCount(0);
+    await expect(page.locator('.movie-rating [role="img"]')).toHaveAttribute('aria-label', 'Not rated');
+    await expect(page.locator('.movie-rating .abh-avg-stars-empty svg')).toHaveCount(5);
+
+    await page.getByRole('button', { name: 'Remove Entry' }).click();
+    await expect(page.locator('#abh-remove-title')).toHaveText('Remove from Library?');
+    await page.locator('#abh-remove-confirm .abh-confirm-ok').click();
+    await expect(page).toHaveURL(/\/library\/?(\?|$)/);
+    await expect(page.locator('.abh-library-grid')).toHaveCount(0);
+  });
+
+  test('search, sort, watch filters, and the log change the library', async ({ page }) => {
+    await signIn(page, MEMBER);
+    const unwatched = await openWriteup(page, 0);
+    await addToLibrary(page);
+    const watched = await openWriteup(page, 1);
+    await addToLibrary(page, { watched: true });
+
+    await page.goto('/library/');
+    const librarySearch = page.locator('.header-library-invite form.abh-movie-search');
+    await expect(librarySearch.getByRole('button', { name: 'Library' })).toHaveAttribute('aria-pressed', 'true');
+    await librarySearch.locator('input[type="search"]').fill(unwatched);
+    await librarySearch.getByRole('button', { name: 'Search', exact: true }).click();
+    await expect(page).toHaveURL(/[?&]q=/);
+    await expect.poll(async () => page.locator('.abh-library-grid img').evaluateAll((imgs) => imgs.map((img) => img.alt))).toEqual([expect.stringContaining(unwatched)]);
+
+    await page.goto('/library/');
+    await expect(page.locator('#sort-dropdown option[value="watched-down"]')).toHaveCount(1);
+    await page.locator('#sort-dropdown').selectOption('alpha-a-z');
+    await expect(page).toHaveURL(/sort=alpha-a-z/);
+
+    await watchFilter(page, 'unwatched').click();
+    await expect(page).toHaveURL(/unwatched=1/);
+    await expect.poll(async () => page.locator('.abh-library-grid img').evaluateAll((imgs) => imgs.map((img) => img.alt))).toEqual([expect.stringContaining(unwatched)]);
+    await expect(page.locator('#sort-dropdown option[value="watched-down"]')).toHaveCount(0);
+
+    await watchFilter(page, 'watched').click();
+    await expect(page).toHaveURL(/watched=1/);
+    await expect(page).toHaveURL(/sort=watched-down/);
+    await expect.poll(async () => page.locator('.abh-library-grid img').evaluateAll((imgs) => imgs.map((img) => img.alt))).toEqual([expect.stringContaining(watched)]);
+    await expect(page.locator('#sort-dropdown')).toHaveValue('watched-down');
+
+    await watchFilter(page, 'all').click();
+    await expect(page).toHaveURL(/sort=watched-down/);
+    await expect(page.locator('#sort-dropdown option[value="watched-down"]')).toHaveCount(1);
+
+    await page.getByRole('link', { name: 'Calendar', exact: true }).click();
+    await expect(page).toHaveURL(/view=viewings/);
+    await expect(page.locator('.abh-log-calendar')).toContainText(watched);
+    await expect(page.locator('.abh-log-cal-item', { hasText: watched })).toHaveCount(1);
+  });
+
+  test('a public profile shows the library, and a private one stays hidden', async ({ browser }, testInfo) => {
+    const ownerContext = await memberContext(browser, testInfo);
+    const otherContext = await memberContext(browser, testInfo);
+    const owner = await ownerContext.newPage();
+    const other = await otherContext.newPage();
+
+    await signIn(owner, MEMBER);
+    const title = await openWriteup(owner, 0);
+    await addToLibrary(owner);
+
+    await owner.goto('/members/abhplay1/');
+    await expect(owner.locator('.abh-profile-banner')).toContainText('This profile is private');
+    await tap(owner.locator('label.abh-profile-public-label'));
+    await owner.locator('textarea[name="abh_profile_bio"]').fill('Local member bio');
+    await tap(owner.getByRole('button', { name: 'Save Profile' }));
+    await expect(owner.locator('.abh-profile-saved')).toHaveText('Saved.');
+    await expect(owner.locator('.abh-profile-bio')).toHaveText('Local member bio');
+    await expect(owner.locator('.abh-profile-tile-title')).toContainText(title);
+
+    await signIn(other, OTHER);
+    await other.goto('/members/abhplay1/');
+    await expect(other.locator('h1.abh-profile-name')).toHaveText('Play Member');
+    await expect(other.locator('.abh-profile-bio')).toHaveText('Local member bio');
+    await expect(other.locator('.abh-profile-tile-title')).toContainText(title);
+    await tap(other.getByRole('button', { name: 'Follow' }));
+    await expect(other.getByRole('button', { name: 'Following' })).toBeVisible();
+    await tap(other.getByRole('button', { name: 'Following' }));
+    await expect(other.getByRole('button', { name: 'Follow' })).toBeVisible();
+
+    await owner.goto('/members/abhplay1/');
+    await tap(owner.locator('label.abh-profile-public-label'));
+    await tap(owner.getByRole('button', { name: 'Save Profile' }));
+    await expect(owner.locator('.abh-profile-banner')).toContainText('This profile is private');
+
+    const hidden = await other.goto('/members/abhplay1/');
+    expect(hidden.status()).toBe(404);
+
+    await ownerContext.close();
+    await otherContext.close();
+  });
+
+  test('a member can post, edit, and delete a comment, and another member can like it', async ({ browser }, testInfo) => {
+    const token = `playwright-comment-${Date.now()}`;
+    const edited = `${token} edited`;
+    const ownerContext = await memberContext(browser, testInfo);
+    const otherContext = await memberContext(browser, testInfo);
+    const owner = await ownerContext.newPage();
+    const other = await otherContext.newPage();
+
+    await signIn(owner, MEMBER);
+    await openWriteup(owner, 0);
+    await postComment(owner, token);
+
+    const approved = wp('approve', { ABH_COMMENT_TOKEN: token });
+    expect(approved.ids.length).toBeGreaterThan(0);
+    await owner.reload();
+
+    const comment = owner.locator('.comment', { hasText: token });
+    await comment.getByRole('button', { name: 'Edit' }).click();
+    const editor = owner.locator('.comment-content.is-editing textarea');
+    await editor.fill(edited);
+    await owner.locator('.abh-comment-edit-save').click();
+    await expect(owner.locator('.comment', { hasText: edited })).toBeVisible();
+
+    await signIn(other, OTHER);
+    await other.goto(owner.url());
+    const otherComment = other.locator('.comment', { hasText: edited });
+    await otherComment.getByRole('button', { name: 'Like' }).click();
+    await expect(otherComment.getByRole('button', { name: 'Unlike' })).toBeVisible();
+
+    owner.once('dialog', (dialog) => dialog.accept());
+    await owner.locator('.comment', { hasText: edited }).getByRole('button', { name: 'Delete' }).click();
+    await expect(owner.locator('.comment', { hasText: edited })).toHaveCount(0);
+
+    await ownerContext.close();
+    await otherContext.close();
+  });
+
+  test('a journal entry keeps its rating, notes, format, and a second viewing', async ({ page }) => {
+    const notes = 'Local journal note';
+    const edited = 'Local journal note edited';
+    await signIn(page, MEMBER);
+    await openWriteup(page, 0);
+    const before = await ratingCount(page);
+
+    await page.getByRole('button', { name: 'Add to Library' }).click();
+    const modal = page.locator('#abh-library-journal-modal');
+    await expect(modal).toBeVisible();
+    await modal.locator('label.abh-library-watched').click();
+    await modal.locator('.abh-library-viewing').first().getByRole('button', { name: 'Today' }).click();
+    const format = modal.locator('.abh-library-viewing').first().locator('select.abh-library-viewing-format-input');
+    await expect(format.locator('option[value="LaserDisc"]')).toHaveCount(1);
+    await expect(format.locator('option[value="Videotape"]')).toHaveCount(1);
+    await format.selectOption('Streaming');
+    await modal.getByRole('radio', { name: '4 stars' }).click();
+    await modal.locator('.abh-library-note-input').first().fill(notes);
+    await modal.locator('button[type="submit"]').click();
+    await expect(page.getByRole('link', { name: 'View Library Entry' })).toBeVisible();
+
+    await page.reload();
+    expect(await ratingCount(page)).toBe(before + 1);
+
+    await page.getByRole('link', { name: 'View Library Entry' }).click();
+    await expect(page.locator('.movie-notes-text')).toHaveText(notes);
+    // The view page calls the section the Watchlog (the CSS uppercases it).
+    await expect(page.locator('.journal-viewings strong')).toHaveText('Watchlog');
+    await expect(page.locator('.movie-rating [role="img"]')).toHaveAttribute('aria-label', /Rated 4\.0 out of 5/);
+    await expect(page.locator('.journal-viewing-meta')).toContainText('Streaming');
+    await expect(page.locator('a.journal-viewing-date')).toHaveAttribute('href', /view=viewings.*month=/);
+
+    await page.getByRole('button', { name: 'Watched', exact: true }).click();
+    await expect(modal).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(modal).toBeHidden();
+
+    await page.getByRole('button', { name: 'Edit Entry' }).click();
+    await expect(modal).toBeVisible();
+    // The modal heading is gone: the Save button names the action, so the
+    // form's data-context is what tells an edit apart from an add.
+    await expect(page.locator('#abh-journal-title')).toHaveCount(0);
+    await expect(modal.locator('form.abh-library-journal')).toHaveAttribute('data-context', 'edit');
+    await expect(modal.locator('.abh-library-note-input').first()).toHaveValue(notes);
+    await modal.locator('.abh-library-note-input').first().fill(edited);
+    const addViewing = modal.getByRole('button', { name: 'Add Viewing' });
+    await expect(addViewing).toBeEnabled();
+    await addViewing.click();
+    const second = modal.locator('.abh-library-viewing').nth(1);
+    const secondToday = second.getByRole('button', { name: 'Today' });
+    await expect(secondToday).toBeVisible();
+    await secondToday.evaluate((el) => {
+      el.scrollIntoView({ block: 'center', inline: 'nearest' });
+    });
+    await tap(secondToday);
+    await second.locator('select.abh-library-viewing-format-input').selectOption('DVD');
+    await tap(modal.getByRole('button', { name: 'Save' }));
+
+    await expect(page.locator('.movie-notes-text')).toHaveText(edited);
+    const viewings = page.locator('.journal-viewing-meta');
+    await expect(viewings).toHaveCount(2);
+    await expect(viewings.filter({ hasText: 'Streaming' })).toHaveCount(1);
+    await expect(viewings.filter({ hasText: 'DVD' })).toHaveCount(1);
+
+    await page.goto('/library/');
+    await expect(page.locator('.abh-library-grid img')).toHaveCount(1);
+    await page.getByRole('link', { name: 'Calendar', exact: true }).click();
+    const log = page.locator('.abh-log-calendar');
+    await expect(log.locator('.abh-log-cal-format', { hasText: 'Streaming' })).toHaveCount(1);
+    await expect(log.locator('.abh-log-cal-format', { hasText: 'DVD' })).toHaveCount(1);
+    await expect(log.locator('.abh-log-cal-rating [role="img"]').first()).toHaveAttribute('aria-label', /Rated 4\.0 out of 5/);
+  });
+
+  test('notes repeat, keep a live link, and name the video on Play', async ({ page }) => {
+    const first = 'Watch https://youtu.be/dfeUzm6KF4g tonight.';
+    const second = 'Read www.example.com afterwards.';
+    await signIn(page, MEMBER);
+    await openWriteup(page, 0);
+
+    await page.getByRole('button', { name: 'Add to Library' }).click();
+    const modal = page.locator('#abh-library-journal-modal');
+    await expect(modal).toBeVisible();
+
+    const rows = modal.locator('.abh-library-note-row');
+    const addNote = modal.getByRole('button', { name: 'Add Note' });
+    await expect(rows).toHaveCount(1);
+    await expect(addNote).toBeEnabled();
+    // The header is gone for good: the placeholder names the field, so a
+    // "Notes, Links, or Videos" heading above it only repeated it.
+    await expect(modal.locator('.abh-library-notes-title')).toHaveCount(0);
+    await expect(rows.first().locator('.abh-library-note-input')).toHaveAttribute(
+      'placeholder',
+      'Note, link, or video URL'
+    );
+    // A lone note has nothing to sort against, so its grip stays out of sight
+    // until a second row gives it a job.
+    const grips = modal.locator('.abh-library-note-handle');
+    await expect(grips).toHaveCount(1);
+    await expect(grips.first()).toBeHidden();
+
+    await rows.first().locator('.abh-library-note-input').fill(first);
+    await expect(addNote).toBeEnabled();
+    await addNote.click();
+    await expect(rows).toHaveCount(2);
+    // Rows added by the button are cloned from the same template, so the copy matches.
+    await expect(rows.nth(1).locator('.abh-library-note-input')).toHaveAttribute(
+      'placeholder',
+      'Note, link, or video URL'
+    );
+    await rows.nth(1).locator('.abh-library-note-input').fill(second);
+
+    // The grip sorts rows. notes[] is submitted in DOM order, so moving a row is
+    // the whole feature: no separate order field to save or keep in sync.
+    await expect(grips).toHaveCount(2);
+    await expect(grips.first()).toBeVisible();
+    await expect(grips.nth(1)).toBeVisible();
+    async function dragRow(from, to) {
+      const grip = rows.nth(from).locator('.abh-library-note-handle');
+      await grip.scrollIntoViewIfNeeded();
+      const gripBox = await grip.boundingBox();
+      const targetBox = await rows.nth(to).locator('.abh-library-note-input').boundingBox();
+      const above = to < from;
+      await page.mouse.move(gripBox.x + gripBox.width / 2, gripBox.y + gripBox.height / 2);
+      await page.mouse.down();
+      await page.mouse.move(
+        targetBox.x + targetBox.width / 2,
+        above ? targetBox.y + 2 : targetBox.y + targetBox.height - 2,
+        { steps: 8 }
+      );
+      await page.mouse.up();
+    }
+
+    // Keyboard: the focused grip moves its row with the arrow keys.
+    await grips.nth(1).focus();
+    await page.keyboard.press('ArrowUp');
+    await expect(rows.first().locator('.abh-library-note-input')).toHaveValue(second);
+    await expect(rows.nth(1).locator('.abh-library-note-input')).toHaveValue(first);
+    await page.keyboard.press('ArrowDown');
+    await expect(rows.first().locator('.abh-library-note-input')).toHaveValue(first);
+    await expect(rows.nth(1).locator('.abh-library-note-input')).toHaveValue(second);
+
+    // Pointer drag (mouse or touch) moves a row the same way.
+    await dragRow(1, 0);
+    await expect(rows.first().locator('.abh-library-note-input')).toHaveValue(second);
+    await expect(rows.nth(1).locator('.abh-library-note-input')).toHaveValue(first);
+    await dragRow(0, 1);
+    await expect(rows.first().locator('.abh-library-note-input')).toHaveValue(first);
+    await expect(rows.nth(1).locator('.abh-library-note-input')).toHaveValue(second);
+
+    await modal.locator('button[type="submit"]').click();
+    await expect(page.getByRole('link', { name: 'View Library Entry' })).toBeVisible({ timeout: 15_000 });
+
+    await page.getByRole('link', { name: 'View Library Entry' }).click();
+    const notes = page.locator('.movie-notes-text');
+    // One row per paragraph, not the old lead + pull-quote pairing.
+    await expect(notes.locator('p')).toHaveCount(2);
+    await expect(notes.locator('p').first()).toContainText('Watch');
+    await expect(notes.locator('p').first()).toContainText('tonight.');
+    await expect(notes.locator('p').nth(1)).toHaveText(second);
+    // The view page calls the section Notebook (the CSS uppercases it).
+    await expect(page.locator('.movie-notes strong')).toHaveText('Notebook');
+
+    const link = notes.locator('a.abh-note-link', { hasText: 'www.example.com' });
+    await expect(link).toHaveAttribute('href', 'https://www.example.com');
+    await expect(link).toHaveAttribute('target', '_blank');
+
+    const embed = notes.locator('.abh-note-embed');
+    await expect(embed).toHaveAttribute('data-embed-src', /youtube-nocookie\.com\/embed\/dfeUzm6KF4g/);
+    await expect(embed.locator('iframe')).toHaveCount(0);
+    // The Play control carries the video name (oEmbed title, else the provider).
+    await expect(embed.locator('.abh-note-embed-name')).not.toBeEmpty();
+    await expect(embed.locator('.abh-note-embed-hint')).toHaveText('Play video');
+    await expect(embed.locator('.abh-note-embed-play')).toHaveAttribute('aria-label', /^Play video: /);
+
+    await embed.locator('.abh-note-embed-play').click();
+    const frame = embed.locator('iframe.abh-note-embed-frame');
+    await expect(frame).toHaveCount(1);
+    await expect(frame).toHaveAttribute('src', /youtube-nocookie\.com\/embed\/dfeUzm6KF4g/);
+
+    // Playing swaps the button for a Hide control, so the video can collapse
+    // back to the button it came from.
+    await expect(embed.locator('.abh-note-embed-play')).toBeHidden();
+    const hide = embed.getByRole('button', { name: 'Hide Video' });
+    await expect(hide).toBeVisible();
+    await expect(embed.locator('.abh-note-embed-stage .abh-note-embed-close')).toHaveCount(0);
+    await expect(embed.locator('.abh-note-embed-close')).toHaveCount(1);
+    await hide.click();
+    await expect(embed.locator('iframe.abh-note-embed-frame')).toHaveCount(0);
+    await expect(embed.locator('.abh-note-embed-play')).toBeVisible();
+
+    // Both rows round-trip back into the editor.
+    await page.getByRole('button', { name: 'Edit Entry' }).click();
+    await expect(modal).toBeVisible();
+    await expect(rows).toHaveCount(2);
+    await expect(rows.first().locator('.abh-library-note-input')).toHaveValue(first);
+    await expect(rows.nth(1).locator('.abh-library-note-input')).toHaveValue(second);
+  });
+
+  test('opening one video folds the last one away', async ({ page }) => {
+    const watch = 'https://youtu.be/dfeUzm6KF4g';
+    await signIn(page, MEMBER);
+    await openWriteup(page, 0);
+
+    await page.getByRole('button', { name: 'Add to Library' }).click();
+    const modal = page.locator('#abh-library-journal-modal');
+    await expect(modal).toBeVisible();
+    const rows = modal.locator('.abh-library-note-row');
+    await rows.first().locator('.abh-library-note-input').fill(`First ${watch}`);
+    await modal.getByRole('button', { name: 'Add Note' }).click();
+    await rows.nth(1).locator('.abh-library-note-input').fill(`Second ${watch}`);
+    await modal.locator('button[type="submit"]').click();
+    await expect(page.getByRole('link', { name: 'View Library Entry' })).toBeVisible({ timeout: 15_000 });
+
+    await page.getByRole('link', { name: 'View Library Entry' }).click();
+    const embeds = page.locator('.movie-notes .abh-note-embed');
+    await expect(embeds).toHaveCount(2);
+
+    // Playing the second folds the first back to its button: one video at a time.
+    await embeds.first().locator('.abh-note-embed-play').click();
+    await expect(embeds.first().locator('iframe.abh-note-embed-frame')).toHaveCount(1);
+    await embeds.nth(1).locator('.abh-note-embed-play').click();
+    await expect(embeds.nth(1).locator('iframe.abh-note-embed-frame')).toHaveCount(1);
+    await expect(embeds.first().locator('iframe.abh-note-embed-frame')).toHaveCount(0);
+    await expect(embeds.first().locator('.abh-note-embed-play')).toBeVisible();
+  });
+
+  test('three members set the public average', async ({ page, browser }, testInfo) => {
+    const movie = wp('unrated');
+    if (movie.error) {
+      throw new Error(movie.error);
+    }
+    const steps = [
+      { login: MEMBER, stars: 5, avg: '5.0', count: 1 },
+      { login: OTHER, stars: 3, avg: '4.0', count: 2 },
+      { login: THIRD, stars: 1, avg: '3.0', count: 3 },
+    ];
+
+    for (const step of steps) {
+      await signIn(page, step.login);
+      await page.goto(movie.path);
+      await expect(page.locator('h1.movie-page-title')).toContainText(movie.title);
+      await rateMovie(page, step.stars);
+      await page.reload();
+      await expectAverage(page, step.avg, step.count);
+      await signOut(page);
+      await expectSignedOut(page);
+    }
+
+    const guestContext = await memberContext(browser, testInfo);
+    const guest = await guestContext.newPage();
+    await guest.goto(movie.path);
+    await expect(guest.locator('h1.movie-page-title')).toContainText(movie.title);
+    await expectAverage(guest, '3.0', 3);
+    await guestContext.close();
+  });
+
+  test('a member can reply to a comment', async ({ page }) => {
+    const token = `playwright-thread-${Date.now()}`;
+    const reply = `${token} reply`;
+    await signIn(page, MEMBER);
+    await openWriteup(page, 0);
+    await postComment(page, token);
+    expect(wp('approve', { ABH_COMMENT_TOKEN: token }).ids.length).toBeGreaterThan(0);
+    await page.reload();
+
+    const comment = page.locator('.comment', { hasText: token }).first();
+    await comment.getByRole('link', { name: 'Reply' }).click();
+    await expect(page.locator('#respond')).toContainText('Reply to');
+    await postComment(page, reply);
+    expect(wp('approve', { ABH_COMMENT_TOKEN: reply }).ids.length).toBeGreaterThan(0);
+    await page.reload();
+    const replyComment = page.locator('li.comment.depth-2', { hasText: reply });
+    await expect(replyComment).toBeVisible();
+    await expect(replyComment.locator('xpath=ancestor::ol[contains(@class,"children")]')).toHaveCount(1);
+  });
+
+  test('comment sort changes the thread order', async ({ browser }, testInfo) => {
+    const older = `playwright-sort-older-${Date.now()}`;
+    const newer = `playwright-sort-newer-${Date.now()}`;
+    const ownerContext = await memberContext(browser, testInfo);
+    const otherContext = await memberContext(browser, testInfo);
+    const owner = await ownerContext.newPage();
+    const other = await otherContext.newPage();
+
+    await signIn(owner, MEMBER);
+    await openWriteup(owner, 0);
+    await postComment(owner, older);
+    expect(wp('approve', { ABH_COMMENT_TOKEN: older }).ids.length).toBeGreaterThan(0);
+
+    await owner.reload();
+    await postComment(owner, newer);
+    expect(wp('approve', { ABH_COMMENT_TOKEN: newer }).ids.length).toBeGreaterThan(0);
+    await owner.reload();
+
+    await signIn(other, OTHER);
+    await other.goto(owner.url());
+    const liked = other.locator('li.comment.depth-1', { hasText: older });
+    await liked.getByRole('button', { name: 'Like' }).click();
+    await expect(liked.getByRole('button', { name: 'Unlike' })).toBeVisible();
+
+    await owner.reload();
+    const threads = owner.locator('#comments ol.comment-list > li.comment');
+    const sort = owner.locator('#abh-comment-sort-dropdown');
+    await sort.selectOption('newest');
+    await expect(threads.first()).toContainText(newer);
+    await sort.selectOption('oldest');
+    await expect(threads.first()).toContainText(older);
+    await sort.selectOption('top');
+    await expect(threads.first()).toContainText(older);
+
+    await ownerContext.close();
+    await otherContext.close();
+  });
+
+  test('signing out returns home and My Library requires sign-in', async ({ page }) => {
+    await signIn(page, MEMBER);
+    await signOut(page);
+    await expect(page).toHaveURL((url) => url.pathname === '/');
+    await expectSignedOut(page);
+    await openMyLibrary(page);
+    await expect(page).toHaveURL(/\/login\/?/);
+    expect(decodeURIComponent(page.url())).toContain('/library');
+  });
+});

@@ -63,6 +63,9 @@ function abh_amazon_should_link_edition( $fields ) {
 }
 
 function abh_amazon_link_html( $movie_id, $fields ) {
+	if ( function_exists( "abh_disc_shop_links_enabled" ) && ! abh_disc_shop_links_enabled() ) {
+		return "";
+	}
 	if ( ! abh_amazon_should_link_edition( $fields ) ) {
 		return "";
 	}
@@ -75,6 +78,9 @@ function abh_amazon_link_html( $movie_id, $fields ) {
 }
 
 function abh_amazon_disclosure_html() {
+	if ( function_exists( "abh_disc_shop_links_enabled" ) && ! abh_disc_shop_links_enabled() ) {
+		return "";
+	}
 	if ( abh_amazon_tracking_id() === "" ) {
 		return "";
 	}

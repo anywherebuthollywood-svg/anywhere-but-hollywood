@@ -144,6 +144,8 @@ function abh_fb_clean_writeup( $message ) {
 	$message = preg_replace( '/^[ \t]*viewing options in(?: the)? first comment[ \t]*[.\x{2026}…]*[ \t]*$/imu', '', $message );
 	$message = preg_replace( '/(?:\r?\n)+viewing options in(?: the)? first comment[ \t]*[.\x{2026}…]*[ \t]*$/iu', '', $message );
 	$message = preg_replace( '/[ \t]*viewing options in(?: the)? first comment[ \t]*[.\x{2026}…]*[ \t]*$/iu', '', $message );
+	$message = preg_replace( '/^[ \t]*(?:trailer,\s+)?(?:streaming, discs, and a place to log it|where to watch and a place to log it|viewing options(?:,)? and (?:a )?personal watchlist)[ \t]*[—\-]+[ \t]*first comment[ \t]*[.\x{2026}…]*[ \t]*$/imu', '', $message );
+	$message = preg_replace( '/(?:\r?\n)+(?:trailer,\s+)?(?:streaming, discs, and a place to log it|where to watch and a place to log it|viewing options(?:,)? and (?:a )?personal watchlist)[ \t]*[—\-]+[ \t]*first comment[ \t]*[.\x{2026}…]*[ \t]*$/iu', '', $message );
 	$message = preg_replace( '/(?:\r?\n)+\s*[-–—*_]{1,8}\s*$/u', '', $message );
 	return trim( $message );
 }
@@ -510,7 +512,14 @@ function abh_fb_repair_movie_images( $movie_id ) {
 	}
 	$new_ids = abh_fb_sideload_images( $movie_id, $urls );
 	if ( $new_ids ) {
-		if ( function_exists( 'abh_fb_sync_gallery_ids' ) ) {
+		if ( function_exists( 'abh_writeup_gallery_save' ) ) {
+			$items = array();
+			foreach ( $new_ids as $id ) {
+				$items[] = array( 'type' => 'id', 'id' => (int) $id );
+			}
+			abh_writeup_gallery_save( $movie_id, $items );
+			$new_ids = function_exists( 'abh_writeup_gallery_attachment_ids' ) ? abh_writeup_gallery_attachment_ids( $items ) : $new_ids;
+		} elseif ( function_exists( 'abh_fb_sync_gallery_ids' ) ) {
 			$new_ids = abh_fb_sync_gallery_ids( $movie_id, $new_ids );
 		} else {
 			update_post_meta( $movie_id, 'abh_fb_image_ids', $new_ids );
@@ -809,6 +818,7 @@ function abh_fb_comment_is_header_only( $message ) {
 	$clean = preg_replace( '/^\s*Viewing options and production details\s*:?\s*/iu', '', $clean );
 	$clean = preg_replace( '/^\s*(?:\x{1F37F}\s*)?Save this movie to your personal watchlist\s*:?\s*/iu', '', $clean );
 	$clean = preg_replace( '/^\s*(?:\x{1F37F}\s*)?See viewing options and save to your personal watchlist\s*:?\s*/iu', '', $clean );
+	$clean = preg_replace( '/^\s*(?:Trailer,\s+)?(Streaming, discs, and a place to log it|Where to watch and a place to log it|Viewing options(?:,)? and (?:a )?personal watchlist)(?:\s+for\s+.+?)?\s*:?\s*/iu', '', $clean );
 	$clean = preg_replace( '#https?://(?:www\.)?justwatch\.com\S*#i', '', $clean );
 	$clean = preg_replace( '#https?://(?:www\.)?anywherebuthollywood\.com\S*#i', '', $clean );
 	$clean = trim( preg_replace( '/\s+/', ' ', $clean ) );
@@ -856,6 +866,9 @@ function abh_fb_comment_is_page_first_text( $message ) {
 		return true;
 	}
 	if ( preg_match( '/^\s*(?:\x{1F37F}\s*)?See viewing options and save to your personal watchlist\s*:/iu', $message ) ) {
+		return true;
+	}
+	if ( preg_match( '/^\s*(?:Trailer,\s+)?(Streaming, discs, and a place to log it|Where to watch and a place to log it|Viewing options(?:,)? and (?:a )?personal watchlist)(?:\s+for\s+.+?)?\s*:/iu', $message ) ) {
 		return true;
 	}
 	if ( preg_match( '/^\s*(VIEWING OPTIONS|PHYSICAL MEDIA)\s*:?\s*$/imu', $message ) ) {
@@ -1494,7 +1507,13 @@ function abh_fb_apply_post_to_movie( $fb_post ) {
 	}
 	$image_ids = abh_fb_sideload_images( $movie_id, abh_fb_collect_image_urls( $fb_post ) );
 	if ( $image_ids ) {
-		if ( function_exists( 'abh_fb_sync_gallery_ids' ) ) {
+		if ( function_exists( 'abh_writeup_gallery_save' ) ) {
+			$items = array();
+			foreach ( $image_ids as $id ) {
+				$items[] = array( 'type' => 'id', 'id' => (int) $id );
+			}
+			abh_writeup_gallery_save( $movie_id, $items );
+		} elseif ( function_exists( 'abh_fb_sync_gallery_ids' ) ) {
 			abh_fb_sync_gallery_ids( $movie_id, $image_ids );
 		} else {
 			update_post_meta( $movie_id, 'abh_fb_image_ids', $image_ids );
@@ -1645,8 +1664,8 @@ add_action(
 	'admin_menu',
 	function () {
 		add_options_page(
-			'Facebook writeups',
-			'Facebook writeups',
+			'Facebook Writeups',
+			'Facebook Writeups',
 			'manage_options',
 			'abh-facebook',
 			'abh_fb_settings_page'
@@ -1667,6 +1686,9 @@ function abh_fb_settings_page() {
 		$staff = isset( $_POST['abh_fb_staff_user_id'] ) ? (int) $_POST['abh_fb_staff_user_id'] : 0;
 		update_option( 'abh_fb_staff_user_id', $staff > 0 ? $staff : 0, false );
 		$allow = ! empty( $_POST['abh_fb_allow_outbound'] );
+		if ( function_exists( 'abh_environment_name' ) && abh_environment_name() !== 'live' ) {
+			$allow = false;
+		}
 		update_option( 'abh_fb_allow_outbound', $allow ? '1' : '0', false );
 		update_option( 'abh_fb_allow_outbound_for', function_exists( 'abh_site_host' ) ? abh_site_host() : '', false );
 		echo '<div class="updated"><p>Saved.</p></div>';
@@ -1751,14 +1773,14 @@ function abh_fb_settings_page() {
 	$unmatched = get_option( 'abh_fb_unmatched', array() );
 	$last      = (int) get_option( 'abh_fb_last_sync', 0 );
 	$last_comments = (int) get_option( 'abh_fb_last_comment_sync', 0 );
-	echo '<div class="wrap"><h1>Facebook writeups</h1>';
+	echo '<div class="wrap"><h1>Facebook Writeups</h1>';
 	echo '<p>The site is the source of truth. Compose a writeup on the movie page, then post to the Facebook Page when ready. Writeup import from Facebook is <strong>manual only</strong> (backup below) — it no longer runs on a schedule. Public comments on posts we already published still sync hourly onto the matching movie page.</p>';
 	echo '<p><a class="button" href="' . esc_url( admin_url( 'edit.php?post_type=movie&page=abh-compose-writeup' ) ) . '">Compose</a></p>';
 	echo '<form method="post">';
 	wp_nonce_field( 'abh_fb_settings' );
 	echo '<table class="form-table"><tr><th><label for="abh_fb_page_id">Facebook Page ID</label></th><td>';
 	echo '<input class="regular-text" id="abh_fb_page_id" name="abh_fb_page_id" value="' . esc_attr( abh_fb_page_id() ) . '" /></td></tr>';
-	echo '<tr><th><label for="abh_fb_page_token">Page access token</label></th><td>';
+	echo '<tr><th><label for="abh_fb_page_token">Page Access Token</label></th><td>';
 	echo '<input class="regular-text" type="password" id="abh_fb_page_token" name="abh_fb_page_token" value="" autocomplete="off" placeholder="' . ( $has_token ? 'Token saved — paste to replace' : 'Paste Page token' ) . '" />';
 	echo '<p class="description">Graph API Explorer: Page token with <code>pages_read_engagement</code> and <code>pages_read_user_content</code> (comments), plus <code>pages_manage_posts</code> and <code>pages_manage_engagement</code> to publish the Page post and first comment. Add <code>read_insights</code> for Views and Viewers on Movies → Facebook. Not the Facebook Login app token used for Sign In.</p>';
 	if ( $has_token && function_exists( 'abh_fb_token_missing_publish_scopes' ) ) {
@@ -1784,7 +1806,7 @@ function abh_fb_settings_page() {
 		}
 	}
 	echo '</td></tr>';
-	echo '<tr><th><label for="abh_fb_staff_user_id">Staff WordPress user</label></th><td>';
+	echo '<tr><th><label for="abh_fb_staff_user_id">Staff WordPress User</label></th><td>';
 	wp_dropdown_users(
 		array(
 			'name'              => 'abh_fb_staff_user_id',
@@ -1800,8 +1822,12 @@ function abh_fb_settings_page() {
 	$env_name = function_exists( 'abh_environment_name' ) ? abh_environment_name() : 'this environment';
 	$allow_out = function_exists( 'abh_fb_outbound_allowed' ) ? abh_fb_outbound_allowed() : ( $env_name === 'live' );
 	echo '<tr><th>Post to Facebook</th><td>';
-	echo '<label><input type="checkbox" name="abh_fb_allow_outbound" value="1" ' . checked( $allow_out, true, false ) . ' /> Allow posting from this site</label>';
-	echo '<p class="description">This environment is <strong>' . esc_html( $env_name ) . '</strong>. Posting defaults on for live and off for local and staging, so a copied database cannot publish from the wrong host. Comment sync is not affected.</p>';
+	if ( $env_name !== 'live' ) {
+		echo '<p>This environment is <strong>' . esc_html( $env_name ) . '</strong>. Posting to the Facebook Page is only allowed on live. Comment sync is not affected.</p>';
+	} else {
+		echo '<label><input type="checkbox" name="abh_fb_allow_outbound" value="1" ' . checked( $allow_out, true, false ) . ' /> Allow posting from this site</label>';
+		echo '<p class="description">Posting stays off if this database is copied to local or staging. Comment sync is not affected.</p>';
+	}
 	if ( $allow_out ) {
 		echo '<p style="color:#b32d2e">Outbound posts from this environment will go to the live Facebook Page.</p>';
 	} else {
@@ -1819,7 +1845,7 @@ function abh_fb_settings_page() {
 	if ( $last_comments ) {
 		echo '<p>Last comment sync: ' . esc_html( wp_date( 'Y-m-d H:i', $last_comments ) ) . '</p>';
 	}
-	echo '<h2>Manual import (backup)</h2>';
+	echo '<h2>Manual Import (Backup)</h2>';
 	echo '<p class="description">Use these only if something was posted on Facebook first and needs to be copied onto the site. Saving settings will not run these.</p>';
 	echo '<form method="post">';
 	wp_nonce_field( 'abh_fb_settings' );
@@ -1833,7 +1859,7 @@ function abh_fb_settings_page() {
 		echo '<p>Last manual writeup import: ' . esc_html( wp_date( 'Y-m-d H:i', $last ) ) . '</p>';
 	}
 	if ( is_array( $unmatched ) && $unmatched ) {
-		echo '<h2>Unmatched posts</h2><p>TMDB did not find the film, or the post did not include a title and year.</p><ul>';
+		echo '<h2>Unmatched Posts</h2><p>TMDB did not find the film, or the post did not include a title and year.</p><ul>';
 		foreach ( $unmatched as $row ) {
 			$label = isset( $row['title'] ) ? $row['title'] . ' (' . $row['year'] . ')' : $row['reason'];
 			echo '<li>' . esc_html( $label );

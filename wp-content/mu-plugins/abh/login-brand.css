@@ -267,3 +267,41 @@ body.login #login form p.submit {
 		padding-top: 2rem;
 	}
 }
+
+html[data-abh-theme="dark"] body.login #loginform,
+html[data-abh-theme="dark"] body.login #registerform,
+html[data-abh-theme="dark"] body.login #lostpasswordform {
+	background: #1b2a34;
+	border-color: rgba(244, 193, 90, 0.18);
+	color: #eef4f8;
+}
+
+html[data-abh-theme="dark"] body.login label,
+html[data-abh-theme="dark"] body.login #reg_passmail {
+	color: #c3d2dc;
+}
+
+html[data-abh-theme="dark"] body.login form .input,
+html[data-abh-theme="dark"] body.login input[type="text"],
+html[data-abh-theme="dark"] body.login input[type="password"],
+html[data-abh-theme="dark"] body.login input[type="email"] {
+	background: #10181f;
+	border-color: rgba(244, 193, 90, 0.18);
+	color: #eef4f8;
+}
+
+html[data-abh-theme="dark"] body.login .user-pass-wrap .button.wp-hide-pw {
+	color: #c3d2dc !important;
+}
+
+html[data-abh-theme="dark"] body.login #login .message,
+html[data-abh-theme="dark"] body.login #login #login_error,
+html[data-abh-theme="dark"] body.login #login .success {
+	background: #1b2a34;
+	color: #eef4f8;
+}
+
+html[data-abh-theme="dark"] body.login .abh-login-or::before,
+html[data-abh-theme="dark"] body.login .abh-login-or::after {
+	background: rgba(244, 193, 90, 0.18);
+}

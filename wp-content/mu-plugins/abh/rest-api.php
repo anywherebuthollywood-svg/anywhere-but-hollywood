@@ -61,13 +61,11 @@ function abh_rest_movie_payload( $post_id ) {
 		$rd = trim( (string) get_post_meta( $post_id, 'cf_release_date', true ) );
 		$year = $rd !== '' ? substr( $rd, 0, 4 ) : '';
 	}
-	$poster = '';
-	if ( function_exists( 'abh_movie_poster_source_url' ) ) {
-		$poster = abh_movie_poster_source_url( $post_id );
-	}
-	if ( $poster === '' ) {
-		$thumb = get_the_post_thumbnail_url( $post_id, 'medium' );
-		$poster = is_string( $thumb ) ? $thumb : '';
+	$poster_path    = trim( (string) get_post_meta( $post_id, 'cf_poster_path', true ) );
+	$backdrop_path  = trim( (string) get_post_meta( $post_id, 'cf_backdrop_path', true ) );
+	$poster         = function_exists( 'abh_tmdb_image_url' ) ? abh_tmdb_image_url( $poster_path, 'w500' ) : abh_rest_tmdb_poster_url( $poster_path );
+	if ( $poster === '' && function_exists( 'abh_movie_catalog_poster_url' ) ) {
+		$poster = abh_movie_catalog_poster_url( $post_id );
 	}
 	$editorial = '';
 	if ( function_exists( 'abh_movie_editorial' ) ) {
@@ -82,6 +80,8 @@ function abh_rest_movie_payload( $post_id ) {
 		'title'         => $title,
 		'year'          => $year,
 		'poster'        => $poster,
+		'poster_path'   => $poster_path,
+		'backdrop_path' => $backdrop_path,
 		'permalink'     => get_permalink( $post_id ),
 		'overview'      => abh_rest_overview_snippet( get_post_meta( $post_id, 'cf_overview', true ) ),
 		'has_editorial' => $editorial !== '',
@@ -120,6 +120,9 @@ function abh_rest_movie_response( $post_id ) {
 }
 
 function abh_rest_tmdb_poster_url( $path ) {
+	if ( function_exists( 'abh_tmdb_image_url' ) ) {
+		return abh_tmdb_image_url( $path, 'w500' );
+	}
 	$path = is_string( $path ) ? trim( $path ) : '';
 	if ( $path === '' ) {
 		return '';
@@ -270,6 +273,7 @@ function abh_rest_list_library( $request ) {
 			'sort'     => 'recent',
 			'page'     => $page,
 			'per_page' => $per,
+			'q'        => (string) $request->get_param( 'q' ),
 		)
 	);
 	$items = array();
@@ -315,8 +319,8 @@ function abh_rest_sanitize_notes( $value ) {
 	if ( function_exists( 'abh_unwrap_notes' ) ) {
 		$notes = abh_unwrap_notes( $notes );
 	}
-	if ( strlen( $notes ) > 1000 ) {
-		$notes = substr( $notes, 0, 1000 );
+	if ( strlen( $notes ) > 4000 ) {
+		$notes = substr( $notes, 0, 4000 );
 	}
 	return $notes;
 }
@@ -543,6 +547,11 @@ add_action(
 							'type'              => 'integer',
 							'default'           => 50,
 							'sanitize_callback' => 'absint',
+						),
+						'q'        => array(
+							'required'          => false,
+							'type'              => 'string',
+							'sanitize_callback' => 'sanitize_text_field',
 						),
 					),
 				),

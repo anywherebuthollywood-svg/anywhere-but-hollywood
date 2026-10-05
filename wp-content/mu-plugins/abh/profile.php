@@ -267,6 +267,27 @@ add_filter(
 	}
 );
 
+add_action(
+	"wp_enqueue_scripts",
+	function () {
+		if ( ! abh_profile_is_request() || is_404() ) {
+			return;
+		}
+		$css  = "body.abh-profile #secondary,body.abh-profile aside.widget-area{display:none!important}";
+		$css .= "body.abh-profile #primary,body.abh-profile #primary.large-8,body.abh-profile #primary.medium-8,body.abh-profile #primary.content-area{width:100%!important;max-width:100%!important;flex:0 0 100%!important;flex-basis:100%!important;float:none!important}";
+		$css .= ".abh-profile-movies .movie-grid,.abh-profile-grid{display:grid!important;grid-template-columns:repeat(auto-fill,minmax(160px,1fr))!important;gap:22px;width:100%!important;max-width:100%!important;float:none!important;clear:both}";
+		$css .= ".abh-profile-movies .movie-tile,.abh-profile-tile{float:none!important;width:auto!important;max-width:none!important}";
+		$css .= ".abh-profile-form{align-items:stretch;max-width:36rem}";
+		$css .= ".abh-profile-bio-label,.abh-profile-settings textarea{display:block;width:100%!important;max-width:100%;box-sizing:border-box}";
+		$css .= ".abh-profile-settings textarea{min-height:6.5rem}";
+		$css .= ".abh-profile-url code{display:inline-block;padding:.15rem .45rem;border-radius:4px;word-break:break-all}";
+		wp_register_style( "abh-profile", false, array(), "1.2" );
+		wp_enqueue_style( "abh-profile" );
+		wp_add_inline_style( "abh-profile", $css );
+	},
+	40
+);
+
 add_filter(
 	"document_title_parts",
 	function ( $parts ) {
@@ -348,6 +369,12 @@ function abh_profile_tmdb_from_row( $row ) {
 		return $tmdb;
 	}
 	$url = isset( $row["url"] ) ? (string) $row["url"] : "";
+	if ( function_exists( "abh_tmdb_from_movie_path" ) ) {
+		$from = abh_tmdb_from_movie_path( $url );
+		if ( $from !== "" ) {
+			return $from;
+		}
+	}
 	if ( preg_match( "#/movie/([0-9]+)#", $url, $m ) ) {
 		return $m[1];
 	}
@@ -358,20 +385,31 @@ function abh_profile_movie_link( $tmdb ) {
 	if ( $tmdb === "" ) {
 		return "";
 	}
+	if ( function_exists( "abh_movie_post_id_from_tmdb" ) ) {
+		$post_id = (int) abh_movie_post_id_from_tmdb( $tmdb );
+		if ( $post_id > 0 ) {
+			$link = get_permalink( $post_id );
+			if ( is_string( $link ) && $link !== "" ) {
+				return $link;
+			}
+		}
+	}
 	return home_url( user_trailingslashit( "movie/" . $tmdb ) );
 }
 
-function abh_profile_stars_markup( $rating ) {
+function abh_profile_stars_markup( $rating, $show_empty = false ) {
 	$rating = (float) $rating;
-	if ( $rating <= 0 ) {
+	if ( $rating <= 0 && ! $show_empty ) {
 		return "";
 	}
-	$pct   = max( 0, min( 100, ( $rating / 5 ) * 100 ) );
+	$pct   = $rating <= 0 ? 0 : max( 0, min( 100, ( $rating / 5 ) * 100 ) );
 	$stars = function_exists( "abh_star_svg" ) ? str_repeat( abh_star_svg(), 5 ) : "";
 	if ( $stars === "" ) {
 		return "";
 	}
-	$aria = sprintf( "Rated %s out of 5", number_format_i18n( $rating, 1 ) );
+	$aria = $rating <= 0
+		? "Not rated"
+		: sprintf( "Rated %s out of 5", number_format_i18n( $rating, 1 ) );
 	$html  = '<div class="abh-avg-rating abh-profile-stars" role="img" aria-label="' . esc_attr( $aria ) . '">';
 	$html .= '<span class="abh-avg-stars"><span class="abh-avg-stars-empty">' . $stars . "</span>";
 	$html .= '<span class="abh-avg-stars-fill" style="width:' . esc_attr( (string) $pct ) . '%">' . $stars . "</span></span></div>";
@@ -492,7 +530,7 @@ function abh_profile_settings_markup( $compact = false ) {
 	$saved   = isset( $_GET["profile_saved"] );
 	$html    = $compact ? '<div class="abh-profile-library-bit">' : '<section class="abh-profile-settings" id="abh-profile-settings">';
 	if ( ! $compact ) {
-		$html .= "<h2>Profile settings</h2>";
+		$html .= "<h2>Profile Settings</h2>";
 	}
 	if ( $saved ) {
 		$html .= '<p class="abh-profile-saved">Saved.</p>';
@@ -502,7 +540,7 @@ function abh_profile_settings_markup( $compact = false ) {
 	$html .= wp_nonce_field( "abh_profile_save", "abh_profile_nonce", true, false );
 	$html .= '<label class="abh-profile-public-label"><input type="checkbox" name="abh_profile_public" value="1"' . checked( $public, true, false ) . " /> Make my profile public</label>";
 	if ( $compact ) {
-		$html .= '<a class="abh-profile-view-link" href="' . esc_url( abh_profile_url( $me ) ) . '">View profile</a>';
+		$html .= '<a class="abh-profile-view-link" href="' . esc_url( abh_profile_url( $me ) ) . '">View Profile</a>';
 		$html .= '<button type="submit" class="abh-profile-save">Save</button>';
 	} else {
 		$html .= '<p class="abh-profile-hint">Profiles are private until you opt in. Others will 404 if this is off.</p>';
@@ -512,7 +550,7 @@ function abh_profile_settings_markup( $compact = false ) {
 		$html .= '<p class="abh-profile-url">Public URL: <code>' . esc_html( abh_profile_url( $me ) ) . "</code></p>";
 		$html .= '<label class="abh-profile-bio-label">Short bio <span>(300 characters)</span>';
 		$html .= '<textarea name="abh_profile_bio" maxlength="' . (int) ABH_PROFILE_BIO_MAX . '" rows="4">' . esc_textarea( $bio ) . "</textarea></label>";
-		$html .= '<button type="submit" class="abh-profile-save">Save profile</button>';
+		$html .= '<button type="submit" class="abh-profile-save">Save Profile</button>';
 	}
 	$html .= "</form>";
 	$html .= $compact ? "</div>" : "</section>";
@@ -769,7 +807,7 @@ function abh_social_settings_page() {
 	echo '<form method="post">';
 	wp_nonce_field( "abh_social_settings" );
 	echo '<table class="form-table" role="presentation"><tr>';
-	echo "<th scope=\"row\">Public profiles</th><td>";
+	echo "<th scope=\"row\">Public Profiles</th><td>";
 	echo '<label for="abh_social_enabled"><input type="checkbox" id="abh_social_enabled" name="abh_social_enabled" value="1"' . checked( $on, true, false ) . " /> Enable public profiles and follow</label>";
 	echo '<p class="description">When off, member profile URLs 404, the Profile nav item is hidden, and follow is disabled. Existing follow data is kept.</p>';
 	echo "</td></tr></table>";

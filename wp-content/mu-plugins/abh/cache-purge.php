@@ -47,13 +47,16 @@ function abh_run_listing_cache_purge() {
 		: null;
 
 	if ( $kinsta_purge && is_object( $kinsta_purge ) ) {
-		$did = false;
 		if ( $primary > 0 && method_exists( $kinsta_purge, 'initiate_purge' ) ) {
-			$result = $kinsta_purge->initiate_purge( $primary );
-			$did    = ( $result !== null && $result !== false );
+			$kinsta_purge->initiate_purge( $primary );
 		}
-		// Full purge if selective was skipped (autopurge off / post controller disabled).
-		if ( ! $did && method_exists( $kinsta_purge, 'purge_complete_caches' ) ) {
+		// The homepage is "Your latest posts", not a page ID. A movie-only
+		// purge leaves guests on the previous listing.
+		$home_id = (int) get_option( 'page_on_front' );
+		if ( $home_id > 0 && $home_id !== $primary && method_exists( $kinsta_purge, 'initiate_purge' ) ) {
+			$kinsta_purge->initiate_purge( $home_id );
+		}
+		if ( method_exists( $kinsta_purge, 'purge_complete_caches' ) ) {
 			$kinsta_purge->purge_complete_caches( true );
 		}
 	}
