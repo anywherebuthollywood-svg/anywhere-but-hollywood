@@ -155,8 +155,8 @@ add_action(
 	'admin_menu',
 	function () {
 		add_options_page(
-			'Writeup drafts',
-			'Writeup drafts',
+			'Writeup Drafts',
+			'Writeup Drafts',
 			'manage_options',
 			'abh-claude',
 			'abh_claude_settings_page'
@@ -233,18 +233,18 @@ function abh_claude_settings_page() {
 		echo '<div class="updated"><p>Saved.</p></div>';
 	}
 	$has_key = abh_claude_api_key() !== '';
-	echo '<div class="wrap"><h1>Writeup drafts</h1>';
+	echo '<div class="wrap"><h1>Writeup Drafts</h1>';
 	echo '<p>Compose can ask Claude for a first draft of the writeup, and for a short list of Independent or International films that are not posted yet. Drafts use the five published writeups with the most Facebook engagement. A comment counts as four reactions and a share counts as two. Suggestions use the same posts as a pattern. On Compose you can lean the list toward cult or prestige, and name a genre. Then anything already posted, or anything TMDB does not confirm, is dropped. Nothing is published from either button.</p>';
 	echo '<p><a class="button" href="' . esc_url( admin_url( 'edit.php?post_type=movie&page=abh-compose-writeup' ) ) . '">Compose</a></p>';
 	echo '<form method="post">';
 	wp_nonce_field( 'abh_claude_settings' );
-	echo '<table class="form-table"><tr><th><label for="abh_anthropic_api_key">Anthropic API key</label></th><td>';
+	echo '<table class="form-table"><tr><th><label for="abh_anthropic_api_key">Anthropic API Key</label></th><td>';
 	echo '<input class="regular-text" type="password" id="abh_anthropic_api_key" name="abh_anthropic_api_key" value="" autocomplete="new-password" placeholder="' . ( $has_key ? 'Key saved — paste to replace' : 'Paste API key' ) . '" />';
 	echo '<p class="description">From <a href="https://platform.claude.com/settings/keys" target="_blank" rel="noopener">platform.claude.com</a>. Used only on this server when you click Draft with Claude or Suggest films.</p>';
 	if ( $has_key ) {
 		echo '<p style="color:#1e7e34">Key saved.</p>';
 	}
-	echo '</td></tr><tr><th><label for="abh_anthropic_workspace_id">Anthropic workspace ID</label></th><td>';
+	echo '</td></tr><tr><th><label for="abh_anthropic_workspace_id">Anthropic Workspace ID</label></th><td>';
 	echo '<input class="regular-text" type="text" id="abh_anthropic_workspace_id" name="abh_anthropic_workspace_id" value="' . esc_attr( abh_claude_workspace_id() ) . '" autocomplete="off" placeholder="wrkspc_..." />';
 	echo '<p class="description">The workspace <em>name</em> (Default) is not enough. Copy the ID from <a href="https://platform.claude.com/settings/workspaces" target="_blank" rel="noopener">Settings → Workspaces</a> — it starts with <code>wrkspc_</code>.</p>';
 	echo '</td></tr><tr><th><label for="abh_anthropic_model">Model</label></th><td>';
@@ -255,7 +255,7 @@ function abh_claude_settings_page() {
 	}
 	echo '</select>';
 	echo '<p class="description">Used for writeup drafts and film suggestions. Sonnet 5 is the default. Opus 5.5 and Fable 5.1 are stronger and cost more per request. Haiku 4.5 is the fastest.</p>';
-	echo '</td></tr><tr><th><label for="abh_anthropic_physical_model">Physical media model</label></th><td>';
+	echo '</td></tr><tr><th><label for="abh_anthropic_physical_model">Physical Media Model</label></th><td>';
 	echo '<select id="abh_anthropic_physical_model" name="abh_anthropic_physical_model">';
 	$physical_model = abh_claude_physical_model();
 	foreach ( abh_claude_model_choices() as $model_id => $model_label ) {
@@ -263,10 +263,10 @@ function abh_claude_settings_page() {
 	}
 	echo '</select>';
 	echo '<p class="description">Used by Search Physical Media when Claude is allowed below. Haiku 4.5 is the default.</p>';
-	echo '</td></tr><tr><th>Claude physical search</th><td>';
+	echo '</td></tr><tr><th>Claude Physical Search</th><td>';
 	echo '<label><input type="checkbox" name="abh_claude_physical_search" value="1"' . checked( abh_claude_physical_search_enabled(), true, false ) . ' /> Let the automatic searches fall back to Claude</label>';
-	echo '<p class="description">Off by default. On, drafting a writeup for a film with no editions asks Claude once the databases come up short, and so does the nightly refresh. <strong>Search with Claude</strong> on the movie editor and Compose asks Claude either way.</p>';
-	echo '</td></tr><tr><th><label for="abh_writeup_default_time">Default publish time</label></th><td>';
+	echo '<p class="description">Off by default. On, drafting a writeup for a film with no editions asks Claude once the databases come up short, and so does the nightly refresh. <strong>Search With Claude</strong> on the movie editor and Compose asks Claude either way.</p>';
+	echo '</td></tr><tr><th><label for="abh_writeup_default_time">Default Publish Time</label></th><td>';
 	echo '<input type="time" id="abh_writeup_default_time" name="abh_writeup_default_time" value="' . esc_attr( abh_writeup_default_clock() ) . '" />';
 	$tz_label = function_exists( 'wp_timezone_string' ) ? wp_timezone_string() : '';
 	echo '<p class="description">First post on a day. Compose and the movie editor open on this time when a writeup has no morning yet. If that time today has passed, they open on tomorrow.';
@@ -274,17 +274,17 @@ function abh_claude_settings_page() {
 		echo ' Times are ' . esc_html( $tz_label ) . '.';
 	}
 	echo ' Now still sets the current minute.</p>';
-	echo '</td></tr><tr><th><label for="abh_writeup_default_time_second">Second post</label></th><td>';
+	echo '</td></tr><tr><th><label for="abh_writeup_default_time_second">Second Post</label></th><td>';
 	echo '<input type="time" id="abh_writeup_default_time_second" name="abh_writeup_default_time_second" value="' . esc_attr( abh_writeup_default_clock_second() ) . '" /> ';
 	echo '<button type="button" class="button" id="abh_writeup_default_time_second_clear">Clear</button>';
 	echo '<p class="description">Leave this blank for one post a day, all at the first time. A time here is the second post on that day. Save rebuilds Pending and Scheduled to that pattern.</p>';
 	echo '<script>document.getElementById("abh_writeup_default_time_second_clear").addEventListener("click",function(){var input=document.getElementById("abh_writeup_default_time_second");if(input)input.value="";});</script>';
-	echo '</td></tr><tr><th><label for="abh_ebay_campaign_id">eBay campaign ID</label></th><td>';
+	echo '</td></tr><tr><th><label for="abh_ebay_campaign_id">eBay Campaign ID</label></th><td>';
 	echo '<input class="regular-text" type="text" id="abh_ebay_campaign_id" name="abh_ebay_campaign_id" value="' . esc_attr( function_exists( 'abh_ebay_campaign_id' ) ? abh_ebay_campaign_id() : '' ) . '" inputmode="numeric" autocomplete="off" placeholder="Paste after you create a campaign" />';
 	echo '<p class="description">From <a href="https://partnernetwork.ebay.com/" target="_blank" rel="noopener">eBay Partner Network</a> after you register and create a campaign. Leave blank until then. VHS, Betamax, LaserDisc, and any edition more than eight years old already link to an eBay search. This ID turns those into affiliate links and adds the disclosure.</p>';
-	echo '</td></tr><tr><th>Physical media databases</th><td>';
+	echo '</td></tr><tr><th>Physical Media Databases</th><td>';
 	echo function_exists( 'abh_physical_catalog_settings_html' ) ? abh_physical_catalog_settings_html() : '';
-	echo '</td></tr><tr><th>Physical listing refresh</th><td>';
+	echo '</td></tr><tr><th>Physical Listing Refresh</th><td>';
 	echo '<label><input type="checkbox" name="abh_physical_refresh" value="1"' . checked( function_exists( 'abh_physical_refresh_enabled' ) && abh_physical_refresh_enabled(), true, false ) . ' /> Once a day, look up new disc editions from UPCMDB</label>';
 	echo '<p class="description">Live only. Twelve published movies a day, starting with those checked least recently, using the IMDb id so each pass is one lookup. New catalog rows are added; staff edits, member listings, and editions you removed stay put. If UPCMDB still finds nothing, you get an admin notice and email. Manual searches can still ask the databases or Claude.</p>';
 	if ( function_exists( 'abh_physical_refresh_last_markup' ) ) {
@@ -298,7 +298,7 @@ function abh_claude_settings_page() {
 	if ( function_exists( 'abh_physical_empty_listing_markup' ) ) {
 		echo abh_physical_empty_listing_markup();
 	}
-	echo '</td></tr><tr><th><label for="abh_amazon_tracking_id">Amazon tracking ID</label></th><td>';
+	echo '</td></tr><tr><th><label for="abh_amazon_tracking_id">Amazon Tracking ID</label></th><td>';
 	echo '<input class="regular-text" type="text" id="abh_amazon_tracking_id" name="abh_amazon_tracking_id" value="' . esc_attr( function_exists( 'abh_amazon_tracking_id' ) ? abh_amazon_tracking_id() : '' ) . '" autocomplete="off" placeholder="yoursite-20" />';
 	echo '<p class="description">From <a href="https://affiliate-program.amazon.com/" target="_blank" rel="noopener">Amazon Associates</a> after you are approved. It looks like <code>yoursite-20</code>. Leave blank until then. Recent DVD, Blu-ray, and 4K rows already link to an Amazon search. This ID turns those into affiliate links and adds the Associates disclosure.</p>';
 	echo '</td></tr></table>';
@@ -581,13 +581,13 @@ function abh_claude_format_facts( $facts ) {
 	$labels = array(
 		'title'          => 'Title',
 		'year'           => 'Year',
-		'original_title' => 'Original title',
+		'original_title' => 'Original Title',
 		'director'       => 'Director',
 		'writers'        => 'Writers',
 		'cast'           => 'Cast',
 		'genres'         => 'Genres',
 		'countries'      => 'Countries',
-		'runtime'        => 'Runtime (minutes)',
+		'runtime'        => 'Runtime (Minutes)',
 		'certification'  => 'Certification',
 	);
 	$lines = array();

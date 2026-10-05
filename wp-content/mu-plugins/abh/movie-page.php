@@ -906,26 +906,16 @@ function abh_movie_page_body() {
 		$credited = $tmdb_credit !== '';
 	}
 
-	$aside = "";
-	if ( function_exists( "abh_justwatch_markup" ) ) {
-		$aside .= abh_justwatch_markup( abh_movie_tmdb_id(), $title, $year );
-	}
-	if ( function_exists( "abh_disc_markup" ) ) {
-		$aside .= abh_disc_markup( get_the_ID() );
-	}
-	if ( $aside !== "" ) {
-		$html .= '<div class="movie-page-watch">' . $aside . "</div>";
-	}
+	$watch = function_exists( "abh_justwatch_markup" ) ? abh_justwatch_markup( abh_movie_tmdb_id(), $title, $year ) : "";
+	$discs = function_exists( "abh_disc_markup" ) ? abh_disc_markup( get_the_ID() ) : "";
 
-	if ( $has_editorial ) {
-		$tmdb = $about;
-	} else {
-		if ( $over !== "" ) {
-			$fb .= '<div class="movie-overview"><p>' . esc_html( $over ) . "</p></div>";
-		}
-		$fb  .= $about;
-		$tmdb = "";
+	if ( ! $has_editorial && $over !== "" ) {
+		$fb .= '<div class="movie-overview"><p>' . esc_html( $over ) . "</p></div>";
 	}
+	if ( $watch !== "" ) {
+		$fb = '<div class="movie-page-watch">' . $watch . "</div>" . $fb;
+	}
+	$tmdb = $discs . $about;
 
 	$has_left  = ( $fb !== "" );
 	$has_right = ( $tmdb !== "" );
@@ -1067,7 +1057,7 @@ add_action(
 .abh-tmdb-credit-text{min-width:0;}
 .abh-tmdb-credit--compact{margin:.35rem .75rem .5rem;align-items:center;}
 .abh-tmdb-credit--compact .abh-tmdb-credit-logo img{width:52px;}
-.abh-tmdb-footer{max-width:1100px;margin:0 auto;padding:.75rem 1.25rem 1.25rem;}
+.abh-tmdb-footer{max-width:1100px;margin:0 auto;padding:.4rem 1rem .55rem;}
 .abh-tmdb-footer .abh-tmdb-credit{margin:0;}
 .movie-page-tmdb .abh-tmdb-credit,.movie-page-fb .abh-tmdb-credit{margin-top:1.1rem;}
 body.single-movie .poster-hero::before,.poster-hero::before{display:none!important}

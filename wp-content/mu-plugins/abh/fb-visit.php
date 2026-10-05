@@ -28,15 +28,15 @@ function abh_guest_log_markup() {
 	}
 	$star_svg = function_exists( 'abh_star_svg' ) ? abh_star_svg() : '';
 	$html     = '<div class="abh-guest-log" data-tmdb="' . esc_attr( $tmdb ) . '">';
-	$html    .= '<button type="button" class="frm_submit button abh-guest-watched abh-gold-hover" aria-pressed="false">I watched this</button>';
+	$html    .= '<button type="button" class="frm_submit button abh-guest-watched abh-gold-hover" aria-pressed="false">I Watched This</button>';
 	$html    .= '<div class="abh-guest-stars" role="radiogroup" aria-label="Rate this movie">';
 	for ( $i = 1; $i <= 5; $i++ ) {
 		$label = $i === 1 ? '1 star' : $i . ' stars';
 		$html .= '<button type="button" class="abh-guest-star" data-rating="' . $i . '" role="radio" aria-checked="false" aria-label="' . esc_attr( $label ) . '">' . $star_svg . '</button>';
 	}
 	$html .= '</div>';
-	$html .= '<button type="button" class="abh-library-login abh-login-gate abh-library-notes-link" data-login-title="Save with notes" data-login-copy="Create a free account to keep ratings, notes, and viewing dates.">Save with notes</button>';
-	$html .= '<p class="abh-guest-keep" hidden>Saved on this device. <button type="button" class="abh-guest-keep-link abh-login-gate" data-login-title="Keep your log" data-login-copy="Create a free account so this rating stays with you.">Create a free account</button> to keep it.</p>';
+	$html .= '<button type="button" class="abh-library-login abh-login-gate abh-library-notes-link" data-login-title="Save With Notes" data-login-copy="Create a free account to keep ratings, notes, and viewing dates.">Save With Notes</button>';
+	$html .= '<p class="abh-guest-keep" hidden>Saved on this device. <button type="button" class="abh-guest-keep-link abh-login-gate" data-login-title="Keep Your Log" data-login-copy="Create a free account so this rating stays with you.">Create a Free Account</button> to keep it.</p>';
 	$html .= '</div>';
 	return $html;
 }
@@ -281,7 +281,7 @@ function abh_movie_more_like_this_markup( $movie_id = 0 ) {
 		return '';
 	}
 	$html  = '<section class="abh-more-like" aria-label="More like this">';
-	$html .= '<h2 class="abh-more-like-title">More like this</h2>';
+	$html .= '<h2 class="abh-more-like-title">More Like This</h2>';
 	$html .= '<ul class="abh-more-like-list">';
 	foreach ( $ids as $id ) {
 		$label  = function_exists( 'abh_claude_movie_label_parts' ) ? abh_claude_movie_label_parts( $id ) : array( 'title' => get_the_title( $id ), 'year' => '' );
@@ -318,7 +318,7 @@ function abh_comment_verify_markup() {
 	$html .= wp_nonce_field( 'abh_verify_resend', 'abh_verify_resend_nonce', true, false );
 	$html .= '<input type="hidden" name="abh_verify_email" value="' . esc_attr( $user->user_email ) . '" />';
 	$html .= '<input type="hidden" name="abh_verify_resend" value="1" />';
-	$html .= '<button type="submit" class="frm_submit button">Send a new link</button>';
+	$html .= '<button type="submit" class="frm_submit button">Send a New Link</button>';
 	$html .= '</form></div>';
 	return $html;
 }
@@ -434,15 +434,16 @@ add_action(
 		$css .= '.abh-fbia-banner p{margin:0 0 .45rem}';
 		$css .= '.abh-fbia-banner-actions{display:flex;flex-wrap:wrap;gap:.5rem}';
 		$css .= '.abh-fbia-banner button,.abh-fbia-banner a{appearance:none;margin:0;padding:.35rem .7rem;border:1px solid #e8c27a;border-radius:999px;background:transparent;color:#e8c27a;font:inherit;font-weight:700;text-decoration:none;cursor:pointer}';
-		$css .= '.movie-page-watch{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:20px 28px;margin:0 0 1.4rem;width:100%}';
-		$css .= '.movie-page-watch .abh-discs{margin-top:0;padding-top:0;border-top:0}';
+		$css .= '.movie-page-watch{display:grid;grid-template-columns:minmax(0,1fr);gap:20px 28px;margin:0 0 1.25rem;width:100%;align-items:start}';
+		$css .= '.movie-page-watch .abh-discs,.movie-page-columns .abh-discs{margin:0 0 1.25rem;padding:22px 24px 18px;background:#fff;border-radius:20px;border:1px solid rgba(0,0,0,.08);overflow:visible}';
+		$css .= '.movie-page-tmdb .abh-disc-list,.movie-page-columns .abh-disc-list{grid-template-columns:1fr}';
+		$css .= '.movie-page-columns .abh-justwatch{margin:0 0 1.25rem}';
 		$css .= 'body.single-movie .movie-page-layout .abh-library-actions{justify-content:flex-start!important;text-align:left!important;margin:2px 0 12px}';
 		$css .= 'body.single-movie .movie-page-layout .movie-page-heading .abh-movie-share{text-align:right}';
 		$css .= 'body.single-movie .movie-page-layout .movie-page-heading .abh-movie-share .abh-movie-share-list{justify-content:flex-end}';
 		$css .= '@media (max-width:768px){';
 		$css .= '.movie-page-watch{grid-template-columns:1fr;gap:16px}';
-		$css .= '.movie-page-watch .abh-discs{margin-top:0;padding-top:16px;border-top:1px solid rgba(0,0,0,.08)}';
-		$css .= 'html[data-abh-theme="dark"] .movie-page-watch .abh-discs{border-top-color:rgba(255,255,255,.12)}';
+		$css .= '.movie-page-watch .abh-discs,.movie-page-columns .abh-discs{margin:0}';
 		$css .= 'body.single-movie .movie-page-layout .movie-page-heading{flex-direction:column;align-items:stretch;justify-content:flex-start;gap:10px}';
 		$css .= 'body.single-movie .movie-page-layout .movie-page-heading .movie-page-title{flex:none;width:100%}';
 		$css .= 'body.single-movie .movie-page-layout .movie-page-heading .abh-movie-share{width:100%;text-align:left;margin:0}';
@@ -469,7 +470,7 @@ add_action(
 		$css .= '.abh-comment-verify-copy{margin:0 0 .7rem;color:#304657;font-weight:600;font-size:.95rem}';
 		$css .= '.abh-comment-verify-form{margin:0}';
 		$css .= 'body.abh-is-fbia .abh-google-login,body.abh-is-fbia .abh-login-social,body.abh-is-fbia .abh-comment-login-social,body.abh-is-fbia .abh-login-divider{display:none!important}';
-		wp_register_style( 'abh-fb-visit', false, array(), '1.3' );
+		wp_register_style( 'abh-fb-visit', false, array(), '1.6' );
 		wp_enqueue_style( 'abh-fb-visit' );
 		wp_add_inline_style( 'abh-fb-visit', $css );
 	}
@@ -484,8 +485,8 @@ add_action(
 		echo '<div class="abh-fbia-banner" role="status">';
 		echo '<p>Google sign-in often fails inside Facebook. Open this page in Safari or Chrome, or use email.</p>';
 		echo '<div class="abh-fbia-banner-actions">';
-		echo '<button type="button" class="abh-fbia-open">Open in browser</button>';
-		echo '<button type="button" class="abh-fbia-copy">Copy link</button>';
+		echo '<button type="button" class="abh-fbia-open">Open in Browser</button>';
+		echo '<button type="button" class="abh-fbia-copy">Copy Link</button>';
 		echo '</div></div>';
 	}
 );

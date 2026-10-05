@@ -26,10 +26,7 @@ add_action(
 add_action(
 	'wp_head',
 	function () {
-		if ( ! is_singular( 'movie' ) ) {
-			return;
-		}
-		echo '<style id="abh-movie-watchlist-banner">body.single-movie .header-promo-area{display:flex!important}</style>';
+		echo '<style id="abh-header-library-invite">.header-promo-area{display:flex!important}</style>';
 	},
 	999
 );

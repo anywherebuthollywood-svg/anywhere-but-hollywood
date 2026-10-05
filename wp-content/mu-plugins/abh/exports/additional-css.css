@@ -11,7 +11,7 @@
 .site-info {
   width: 100%;
   text-align: center;
-  padding: 10px 0;
+  padding: 8px 16px 10px;
 }
 
 .byline,
@@ -514,8 +514,7 @@ button.frm_submit.button.abh-gold-hover:focus:not(:hover) {
   align-items: center;
 }
 
-.menu-item-abh-library-top > a,
-.iot-menu-left-ul a[data-abh-library="1"] {
+.menu-item-abh-library-top > a {
   background: linear-gradient(180deg, #F4C15A 0%, #D48B1F 100%) !important;
   color: #2A4657 !important;
   border: 2px solid #B67818 !important;
@@ -532,10 +531,27 @@ button.frm_submit.button.abh-gold-hover:focus:not(:hover) {
   transition: background 0.25s ease, border-color 0.25s ease, box-shadow 0.25s ease, transform 0.25s ease;
 }
 
+.iot-menu-left-ul a[data-abh-library="1"] {
+  background: transparent !important;
+  color: #F4C15A !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  border-bottom: 1px solid rgba(0, 0, 0, 0.04) !important;
+  font-weight: 700 !important;
+  font-size: 14px !important;
+  line-height: 140% !important;
+  min-height: 0;
+  padding: 10px 20px !important;
+  box-sizing: border-box;
+  display: inline-block !important;
+  float: left !important;
+  width: 100% !important;
+  box-shadow: none !important;
+  transform: none !important;
+}
+
 .menu-item-abh-library-top > a:hover,
-.menu-item-abh-library-top > a:focus,
-.iot-menu-left-ul a[data-abh-library="1"]:hover,
-.iot-menu-left-ul a[data-abh-library="1"]:focus {
+.menu-item-abh-library-top > a:focus {
   background: linear-gradient(180deg, #FFD67A 0%, #E1A33B 100%) !important;
   color: #2A4657 !important;
   border-color: #C98C28 !important;
@@ -543,8 +559,16 @@ button.frm_submit.button.abh-gold-hover:focus:not(:hover) {
   box-shadow: 0 4px 10px rgba(0, 0, 0, 0.15);
 }
 
-.menu-item-abh-library-top > a:active,
-.iot-menu-left-ul a[data-abh-library="1"]:active {
+.iot-menu-left-ul a[data-abh-library="1"]:hover,
+.iot-menu-left-ul a[data-abh-library="1"]:focus {
+  background: transparent !important;
+  color: #FFD67A !important;
+  border-color: transparent !important;
+  transform: none !important;
+  box-shadow: none !important;
+}
+
+.menu-item-abh-library-top > a:active {
   transform: translateY(0);
   box-shadow: none;
 }
@@ -607,25 +631,31 @@ body.admin-bar #iot-menu-left {
   }
   .iot-menu-left-ul .menu-item-abh-library-top,
   .iot-menu-left-ul > li:has(> a[data-abh-library="1"]) {
-    margin-left: 0 !important;
-    margin-top: 0.35rem;
-    margin-bottom: 0.55rem;
+    margin: 0 !important;
+    padding: 0 !important;
   }
   .iot-menu-left-ul a[data-abh-library="1"] {
-    color: #2A4657 !important;
+    color: #F4C15A !important;
+    background: transparent !important;
+    border: 0 !important;
+    border-radius: 0 !important;
+    border-bottom: 1px solid rgba(0, 0, 0, 0.04) !important;
     font-weight: 700 !important;
-    font-size: 1.05rem !important;
-    display: inline-flex !important;
+    font-size: 14px !important;
+    display: inline-block !important;
     visibility: visible !important;
     opacity: 1 !important;
+    width: 100% !important;
+    box-sizing: border-box !important;
+    margin: 0 !important;
+    padding: 10px 20px !important;
+    line-height: 140% !important;
+    box-shadow: none !important;
+    transform: none !important;
   }
   .iot-menu-left-ul > li:has(> a[data-abh-library="1"]),
   .iot-menu-left-ul > li.abh-mobile-library {
-    display: list-item !important;
-    visibility: visible !important;
-    margin-left: 0 !important;
-    margin-top: 0.35rem;
-    margin-bottom: 0.55rem;
+    display: none !important;
   }
   /* Accordion: nested menus closed until parent is tapped */
   .iot-menu-left-ul > li > ul {
@@ -899,8 +929,6 @@ a.frm_submit.button:hover,
 button.frm_submit.button:hover,
 .menu-item-abh-library-top > a:hover,
 .menu-item-abh-library-top > a:focus,
-.iot-menu-left-ul a[data-abh-library="1"]:hover,
-.iot-menu-left-ul a[data-abh-library="1"]:focus,
 a.header-library-invite:hover .header-library-invite-action,
 a.header-library-invite:focus .header-library-invite-action,
 .comment-form .form-submit input[type="submit"]:hover,
@@ -1528,6 +1556,11 @@ body.admin-bar .saved-movie-poster {
   margin: 0 0 10px;
 }
 
+.movie-page-tmdb .abh-disc-list,
+.movie-page-columns .abh-disc-list {
+  grid-template-columns: 1fr;
+}
+
 .abh-disc-card {
   display: flex;
   flex-wrap: wrap;
@@ -2139,8 +2172,23 @@ details.abh-disc-edit[open] > .abh-disc-form {
 
 .movie-notes-text p,
 .journal-note-lead {
-  margin: 0 0 0.75em;
-  line-height: 1.6;
+  margin: 0;
+  padding: 0.8rem 1rem;
+  border: 1px solid #e2e8ec;
+  border-radius: 12px;
+  background: #f7fafb;
+  line-height: 1.5;
+}
+
+.movie-notes-text p:has(> .abh-note-embed:only-child) {
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+
+.movie-notes-text p:last-child,
+.journal-quote p:last-child {
+  margin-bottom: 0;
 }
 
 .movie-notes-text p:last-child,
@@ -2205,7 +2253,7 @@ body.single-movie .content-area {
 
 .movie-page-columns {
   display: grid !important;
-  grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.85fr);
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   gap: 24px 32px;
   align-items: start;
   width: 100%;
@@ -3556,7 +3604,8 @@ body.single-movie .abh-library-actions button.abh-remove-library:focus {
   flex-direction: column;
   gap: 16px;
   padding-right: 2px;
-  padding-bottom: 4px;
+  padding-bottom: 36px;
+  scroll-padding-bottom: 36px;
 }
 
 #abh-library-journal-modal .abh-library-journal > button.frm_submit,
@@ -3680,14 +3729,13 @@ body.single-movie .abh-library-actions button.abh-remove-library:focus {
 
 .abh-library-viewing {
   display: grid;
-  grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr) 28px;
+  grid-template-columns: auto minmax(0, 1fr) 28px;
   grid-template-areas:
-    "date-label format-label remove"
-    "date-input format-input remove"
-    "note-label note-label note-label"
+    "date-label date-input remove"
+    "format-input format-input format-input"
     "note-input note-input note-input";
-  column-gap: 12px;
-  row-gap: 4px;
+  column-gap: 8px;
+  row-gap: 8px;
   align-items: center;
   padding: 10px 10px 10px 12px;
   border: 1px solid #e2e8ec;
@@ -4236,6 +4284,36 @@ body.single-movie .abh-library-actions button.abh-remove-library:focus {
 
 .controls-bar-viewings .library-toolbar-modes {
   padding-right: 12px;
+}
+
+.controls-bar-viewings {
+  align-items: center;
+  flex-wrap: wrap;
+}
+
+.controls-bar-viewings .abh-log-cal-year-form {
+  flex: 1 1 auto;
+  min-width: 0;
+  margin: 0;
+}
+
+.controls-bar-viewings .abh-log-cal-nav {
+  display: flex;
+  width: 100%;
+  margin: 0;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+}
+
+.controls-bar-viewings .abh-log-cal-heading {
+  flex: 1 1 auto;
+  justify-content: center;
+}
+
+.controls-bar-viewings .abh-log-cal-prev,
+.controls-bar-viewings .abh-log-cal-next {
+  flex: 0 0 auto;
 }
 
 .library-view-toggle {
@@ -5299,6 +5377,41 @@ body.abh-profile .content-area {
   .library-view-opt {
     flex: 1 1 0;
     justify-content: center;
+  }
+
+  .controls-bar-viewings {
+    flex-direction: row;
+    align-items: center;
+    flex-wrap: nowrap;
+  }
+
+  .controls-bar-viewings .library-toolbar-modes {
+    flex: 0 0 auto;
+    width: auto;
+    padding-right: 8px;
+    border-right: 1px solid #e2e8ec;
+  }
+
+  .controls-bar-viewings .library-view-toggle,
+  .controls-bar-viewings .library-view-opt {
+    flex: 0 0 auto;
+  }
+
+  .controls-bar-viewings .abh-log-cal-year-form {
+    flex: 1 1 auto;
+    width: auto;
+    min-width: 0;
+  }
+
+  .controls-bar-viewings .abh-log-cal-nav {
+    flex-wrap: nowrap;
+    width: 100%;
+    gap: 6px;
+  }
+
+  .controls-bar-viewings .abh-log-cal-heading {
+    flex-wrap: nowrap;
+    gap: 0.25rem;
   }
 
   .controls-bar .left-controls {

@@ -1089,7 +1089,7 @@ add_action(
 			admin_url( "admin-post.php?action=abh_physical_empty_dismiss&movie_id=0" ),
 			"abh_physical_empty_dismiss"
 		);
-		echo '<p><a href="' . esc_url( $clear ) . '">Dismiss all</a></p></div>';
+		echo '<p><a href="' . esc_url( $clear ) . '">Dismiss All</a></p></div>';
 	}
 );
 
@@ -1194,7 +1194,7 @@ add_action(
 			admin_url( "admin-post.php?action=abh_physical_thin_dismiss&movie_id=0" ),
 			"abh_physical_thin_dismiss"
 		);
-		echo '<p><a href="' . esc_url( $clear ) . '">Dismiss all</a></p></div>';
+		echo '<p><a href="' . esc_url( $clear ) . '">Dismiss All</a></p></div>';
 	}
 );
 

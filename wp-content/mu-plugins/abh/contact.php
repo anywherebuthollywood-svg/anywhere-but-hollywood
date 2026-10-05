@@ -8,6 +8,28 @@ if ( ! defined( 'ABSPATH' ) ) {
  * Posts via admin-post, emails site admin with Reply-To set to the sender.
  */
 
+function abh_contact_page_url() {
+	$page = get_page_by_path( 'contact' );
+	if ( $page instanceof WP_Post ) {
+		$link = get_permalink( $page );
+		if ( $link ) {
+			return $link;
+		}
+	}
+	return home_url( '/contact/' );
+}
+
+function abh_render_footer_contact() {
+	if ( is_page( 'contact' ) ) {
+		return;
+	}
+	$page = get_page_by_path( 'contact' );
+	if ( $page instanceof WP_Post && is_page( $page->ID ) ) {
+		return;
+	}
+	echo '<a class="abh-footer-contact" href="' . esc_url( abh_contact_page_url() ) . '">Contact</a>';
+}
+
 function abh_contact_recipient() {
 	$email = apply_filters( 'abh_contact_recipient', get_option( 'admin_email' ) );
 	return is_email( $email ) ? $email : get_option( 'admin_email' );
@@ -151,7 +173,7 @@ function abh_contact_shortcode() {
 		echo '<p class="abh-contact-field"><label for="abh_email">Email</label><input type="email" id="abh_email" name="abh_email" required maxlength="200" autocomplete="email" /></p>';
 		echo '<p class="abh-contact-field"><label for="abh_subject">Subject <span class="abh-contact-optional">(optional)</span></label><input type="text" id="abh_subject" name="abh_subject" maxlength="200" /></p>';
 		echo '<p class="abh-contact-field"><label for="abh_message">Message</label><textarea id="abh_message" name="abh_message" rows="7" required maxlength="5000"></textarea></p>';
-		echo '<p class="abh-contact-submit"><button type="submit" class="frm_submit button">Send message</button></p>';
+		echo '<p class="abh-contact-submit"><button type="submit" class="frm_submit button">Send Message</button></p>';
 		echo '</form>';
 	}
 	echo '</div>';

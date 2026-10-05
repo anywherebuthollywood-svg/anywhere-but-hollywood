@@ -6,17 +6,17 @@ if ( ! defined( "ABSPATH" ) ) {
 function abh_settings_tabs() {
 	return array(
 		"writeups"  => array(
-			"label"    => "Writeup drafts",
+			"label"    => "Writeup Drafts",
 			"legacy"   => "abh-claude",
 			"callback" => "abh_claude_settings_page",
 		),
 		"facebook"  => array(
-			"label"    => "Facebook writeups",
+			"label"    => "Facebook Writeups",
 			"legacy"   => "abh-facebook",
 			"callback" => "abh_fb_settings_page",
 		),
 		"google"    => array(
-			"label"    => "Google sign-in",
+			"label"    => "Google Sign-In",
 			"legacy"   => "abh-google",
 			"callback" => "abh_google_settings_page",
 		),
