@@ -159,6 +159,9 @@ test.describe('header chrome as a member', { tag: '@local' }, () => {
       await expect(catalog).toBeVisible();
       await expect(library).toBeVisible();
     }
+    // Catalog is the default mode on every page, the homepage included.
+    await expect(catalog).toHaveAttribute('aria-pressed', 'true');
+    await expect(library).toHaveAttribute('aria-pressed', 'false');
     await expectLibraryNav(page);
 
     // The invite copy is the desktop affordance for this tap; on a phone it is
@@ -194,6 +197,9 @@ test.describe('header chrome as a member', { tag: '@local' }, () => {
     } else {
       await expect(library).toBeVisible();
     }
+    // The box still opens on Catalog here rather than the member's own rows.
+    await expect(invite.getByRole('button', { name: 'Catalog' })).toHaveAttribute('aria-pressed', 'true');
+    await expect(library).toHaveAttribute('aria-pressed', 'false');
     await expectLibraryNav(page);
   });
 

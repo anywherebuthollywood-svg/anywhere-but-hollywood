@@ -195,6 +195,10 @@ test.describe('member', () => {
     // The compact (mobile) header keeps the Catalog / Watchlist toggle inside the
     // search sheet, so open the field before reading its pressed state.
     await librarySearch.locator('input[type="search"]').click();
+    // Catalog is the default mode on every page, the library included, so switch
+    // to Watchlist before searching the member's own rows.
+    await expect(librarySearch.getByRole('button', { name: 'Catalog' })).toHaveAttribute('aria-pressed', 'true');
+    await librarySearch.getByRole('button', { name: 'Watchlist' }).click();
     await expect(librarySearch.getByRole('button', { name: 'Watchlist' })).toHaveAttribute('aria-pressed', 'true');
     await librarySearch.locator('input[type="search"]').fill(unwatched);
     await librarySearch.getByRole('button', { name: 'Search', exact: true }).click();

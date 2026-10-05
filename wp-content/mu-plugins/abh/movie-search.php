@@ -21,9 +21,10 @@ function abh_header_combo_search_markup() {
 		array(
 			'id'          => 'abh-header-search',
 			'combo'       => $logged,
-			// On the library the member's own rows are the useful dataset, so the
-			// box opens there instead of making them switch first.
-			'mode'        => $on_library ? 'library' : 'catalog',
+			// Catalog is the default on every page, the library included, so the
+			// box always opens the same way. A member who wants their own rows
+			// taps Watchlist first.
+			'mode'        => 'catalog',
 			'library_url' => $library,
 		)
 	);
