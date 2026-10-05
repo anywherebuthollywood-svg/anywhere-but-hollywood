@@ -11,14 +11,72 @@ function abh_nav_library_url() {
 	return $link ? $link : home_url( "/library/" );
 }
 
+/**
+ * The My library / search pill sits in the menu bar so the logo row can hold
+ * a banner. A header-promo widget no longer replaces this pill.
+ */
 function abh_header_shows_library_invite() {
-	if ( is_admin() || is_active_sidebar( "header-promo" ) ) {
-		return false;
+	return ! is_admin();
+}
+
+function abh_render_header_library_invite() {
+	if ( ! abh_header_shows_library_invite() ) {
+		return;
 	}
-	if ( function_exists( "abh_is_movie_writeup_listing" ) && abh_is_movie_writeup_listing() ) {
-		return true;
+	$abh_library = function_exists( 'abh_nav_library_url' ) ? abh_nav_library_url() : home_url( '/library/' );
+	$on_library  = function_exists( 'abh_library_pages' ) && is_page( abh_library_pages() );
+	// The library landing pages are the library itself, so the header icon that
+	// links back to them is redundant there and is dropped. Journal entry pages
+	// are children of the library, so they keep it as the way back.
+	$abh_hide_invite_copy = $on_library
+		&& is_user_logged_in()
+		&& ( ! function_exists( 'abh_library_is_entry' ) || ! abh_library_is_entry() );
+	if ( is_user_logged_in() ) {
+		$abh_invite_url   = $abh_library;
+		$abh_invite_title = 'My Library';
+		$abh_invite_copy  = '';
+	} else {
+		$abh_register      = get_permalink( 2112 );
+		$abh_invite_url    = $abh_register ? add_query_arg( 'redirect_to', rawurlencode( $abh_library ), $abh_register ) : wp_registration_url();
+		$abh_invite_title  = 'Add to Personal Library';
+		$abh_invite_copy   = 'With notes, ratings, and viewing dates';
+		$abh_invite_action = 'Join Free';
+		$abh_mobile_url    = wp_login_url( $abh_library );
+		$abh_mobile_action = 'Sign In';
 	}
-	return is_singular( "movie" );
+	?>
+	<div class="header-library-invite-dock">
+		<div class="header-library-invite<?php echo is_user_logged_in() ? ' is-logged-in' : ''; ?>">
+			<button type="button" class="iot-menu-left-open" aria-label="Open menu"><span class="dashicons dashicons-menu"></span></button>
+			<?php if ( ! $abh_hide_invite_copy ) : ?>
+			<a class="header-library-invite-copy<?php echo is_user_logged_in() ? ' is-icon' : ''; ?><?php echo ( is_user_logged_in() && $on_library ) ? ' is-current' : ''; ?>" href="<?php echo esc_url( $abh_invite_url ); ?>"<?php echo is_user_logged_in() ? ' aria-label="' . esc_attr( $abh_invite_title ) . '" data-tooltip="' . esc_attr( $abh_invite_title ) . '"' : ''; ?><?php echo ( is_user_logged_in() && $on_library ) ? ' aria-current="page"' : ''; ?>>
+				<?php if ( is_user_logged_in() && function_exists( 'abh_library_view_icon' ) ) : ?>
+				<?php echo abh_library_view_icon( 'library' ); ?>
+				<?php else : ?>
+				<strong><?php echo esc_html( $abh_invite_title ); ?></strong>
+				<?php if ( $abh_invite_copy !== '' ) : ?>
+				<span><?php echo esc_html( $abh_invite_copy ); ?></span>
+				<?php endif; ?>
+				<?php endif; ?>
+			</a>
+			<?php endif; ?>
+			<?php if ( function_exists( 'abh_header_combo_search_markup' ) ) : ?>
+			<div class="header-library-invite-search">
+				<?php echo abh_header_combo_search_markup(); ?>
+			</div>
+			<?php endif; ?>
+			<span class="header-library-invite-actions">
+				<?php if ( function_exists( 'abh_render_header_account' ) ) : ?>
+					<?php abh_render_header_account( $abh_library ); ?>
+				<?php endif; ?>
+				<?php if ( ! is_user_logged_in() ) : ?>
+				<a class="header-library-invite-action header-library-invite-action-desktop" href="<?php echo esc_url( $abh_invite_url ); ?>"><?php echo esc_html( $abh_invite_action ); ?></a>
+				<a class="header-library-invite-action header-library-invite-action-mobile" href="<?php echo esc_url( $abh_mobile_url ); ?>"><?php echo esc_html( $abh_mobile_action ); ?></a>
+				<?php endif; ?>
+			</span>
+		</div>
+	</div>
+	<?php
 }
 
 function abh_nav_shots_url() {
@@ -56,7 +114,7 @@ function abh_nav_current_movie_edit() {
 		return array(
 			"key"   => "edit-writeup",
 			"url"   => $url,
-			"label" => "Edit writeup",
+			"label" => "Edit Writeup",
 		);
 	}
 	if ( $is_catalog ) {
@@ -89,14 +147,14 @@ function abh_nav_current_wp_edit() {
 		return array(
 			"key"   => "edit-page",
 			"url"   => $url,
-			"label" => "Edit page",
+			"label" => "Edit Page",
 		);
 	}
 	if ( $type === "post" ) {
 		return array(
 			"key"   => "edit-post",
 			"url"   => $url,
-			"label" => "Edit post",
+			"label" => "Edit Post",
 		);
 	}
 	return null;
@@ -174,6 +232,92 @@ function abh_nav_is_auth_item( $item ) {
 	return in_array( $title, array( "sign in", "sign out", "log in", "log out", "login", "logout" ), true );
 }
 
+function abh_nav_item_title( $item ) {
+	return trim( wp_strip_all_tags( isset( $item->title ) ? (string) $item->title : '' ) );
+}
+
+function abh_nav_url_is_current( $url ) {
+	$path = wp_parse_url( (string) $url, PHP_URL_PATH );
+	$req  = isset( $_SERVER['REQUEST_URI'] ) ? wp_parse_url( (string) $_SERVER['REQUEST_URI'], PHP_URL_PATH ) : '';
+	if ( ! is_string( $path ) || $path === '' ) {
+		return false;
+	}
+	return untrailingslashit( $path ) === untrailingslashit( (string) $req );
+}
+
+function abh_primary_menu_items() {
+	$locs = get_nav_menu_locations();
+	if ( empty( $locs['menu-1'] ) ) {
+		return array();
+	}
+	$items = wp_get_nav_menu_items( $locs['menu-1'] );
+	return is_array( $items ) ? $items : array();
+}
+
+function abh_render_browse_nav() {
+	$items     = abh_primary_menu_items();
+	$about_ids = array();
+	foreach ( $items as $item ) {
+		if ( strcasecmp( abh_nav_item_title( $item ), 'About' ) === 0 ) {
+			$about_ids[ (int) $item->ID ] = true;
+		}
+	}
+	$browse  = array();
+	$label   = 'All';
+	$home    = home_url( '/' );
+	// A member sitting in My Library gets that named in the menu instead of the
+	// bare "All" that any non-category page (About, a journal entry, …) leaves
+	// behind, so the row below reads as the current one.
+	$lib_url     = abh_nav_library_url();
+	$lib_current = is_user_logged_in()
+		&& function_exists( 'abh_library_pages' )
+		&& is_page( abh_library_pages() );
+	if ( $lib_current ) {
+		$label = 'My Library';
+	}
+	foreach ( $items as $item ) {
+		$id     = (int) $item->ID;
+		$parent = (int) $item->menu_item_parent;
+		$title  = abh_nav_item_title( $item );
+		if ( abh_nav_is_library_item( $item ) || abh_nav_is_auth_item( $item ) ) {
+			continue;
+		}
+		if ( isset( $about_ids[ $id ] ) || isset( $about_ids[ $parent ] ) ) {
+			continue;
+		}
+		if ( strcasecmp( $title, 'Contact' ) === 0 ) {
+			continue;
+		}
+		if ( $parent !== 0 ) {
+			continue;
+		}
+		if ( isset( $item->object ) && $item->object !== 'movie_category' ) {
+			continue;
+		}
+		$browse[] = $item;
+		if ( abh_nav_url_is_current( $item->url ) ) {
+			$label = $title;
+		}
+	}
+	$all_current = ( $label === 'All' );
+	echo '<div class="abh-browse-nav">';
+	echo '<details class="abh-browse-menu">';
+	echo '<summary>' . esc_html( $label ) . '</summary>';
+	echo '<ul>';
+	echo '<li' . ( $all_current ? ' class="is-current"' : '' ) . '><a href="' . esc_url( $home ) . '">All</a></li>';
+	foreach ( $browse as $item ) {
+		$cur = ( $label !== 'All' && strcasecmp( abh_nav_item_title( $item ), $label ) === 0 );
+		echo '<li' . ( $cur ? ' class="is-current"' : '' ) . '><a href="' . esc_url( $item->url ) . '">' . esc_html( abh_nav_item_title( $item ) ) . '</a></li>';
+	}
+	// My Library rides in the browse menu as one more row. Members get a direct
+	// trip back to the shelf; guests get the sign-in that leads there, the same
+	// shape the drawer's pinned row uses.
+	$lib_href = is_user_logged_in() ? $lib_url : wp_login_url( $lib_url );
+	echo '<li' . ( $lib_current ? ' class="is-current"' : '' ) . '><a href="' . esc_url( $lib_href ) . '" data-abh-library="1">My Library</a></li>';
+	echo '</ul></details>';
+	echo '</div>';
+}
+
 function abh_nav_make_item( $id, $title, $url, $parent, $classes ) {
 	$item                     = new stdClass();
 	$item->ID                 = $id;
@@ -204,8 +348,23 @@ add_filter(
 			return $items;
 		}
 		$kept = array();
+		$about_ids = array();
+		foreach ( $items as $item ) {
+			if ( strcasecmp( abh_nav_item_title( $item ), 'About' ) === 0 ) {
+				$about_ids[ (int) $item->ID ] = true;
+			}
+		}
 		foreach ( $items as $item ) {
 			if ( abh_nav_is_library_item( $item ) || abh_nav_is_auth_item( $item ) ) {
+				continue;
+			}
+			$id     = (int) $item->ID;
+			$parent = (int) $item->menu_item_parent;
+			$title  = abh_nav_item_title( $item );
+			if ( isset( $about_ids[ $id ] ) || isset( $about_ids[ $parent ] ) ) {
+				continue;
+			}
+			if ( strcasecmp( $title, 'Contact' ) === 0 ) {
 				continue;
 			}
 			$kept[] = $item;
@@ -290,9 +449,6 @@ function abh_render_header_account( $login_redirect = "" ) {
 	}
 	$login = $login_redirect !== "" ? wp_login_url( $login_redirect ) : wp_login_url();
 	echo '<div class="abh-header-account">';
-	if ( function_exists( "abh_render_theme_toggle" ) ) {
-		abh_render_theme_toggle();
-	}
 	if ( function_exists( "abh_user_can_use_wp_admin" ) && abh_user_can_use_wp_admin() ) {
 		echo '<div class="abh-header-admin">';
 		echo '<button type="button" class="abh-header-admin-toggle" aria-expanded="false" aria-haspopup="true">Admin</button>';
@@ -402,29 +558,34 @@ body.admin-bar #iot-menu-left {
 }
 .iot-menu-left-ul > li.abh-mobile-library,
 .iot-menu-left-ul > li:has(> a[data-abh-library="1"]) {
-  display: list-item !important;
-  visibility: visible !important;
-  clear: both !important;
+  display: none !important;
 }
 .iot-menu-left-ul a[data-abh-library="1"] {
-  background: linear-gradient(180deg, #F4C15A 0%, #D48B1F 100%) !important;
-  color: #2A4657 !important;
-  border: 2px solid #B67818 !important;
-  border-radius: 999px !important;
+  background: transparent !important;
+  color: #F4C15A !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  border-bottom: 1px solid rgba(0, 0, 0, 0.04) !important;
   font-weight: 700 !important;
+  font-size: 14px !important;
   display: inline-block !important;
   float: left !important;
-  margin: 0.35rem 0.75rem !important;
-  padding: 6px 14px !important;
-  transition: background 0.25s ease, border-color 0.25s ease, box-shadow 0.25s ease, transform 0.25s ease;
+  width: 100% !important;
+  box-sizing: border-box !important;
+  margin: 0 !important;
+  padding: 10px 20px !important;
+  line-height: 140% !important;
+  box-shadow: none !important;
+  transform: none !important;
+  justify-content: flex-start !important;
+  align-items: center !important;
 }
 .iot-menu-left-ul a[data-abh-library="1"]:hover,
 .iot-menu-left-ul a[data-abh-library="1"]:focus {
-  background: linear-gradient(180deg, #FFD67A 0%, #E1A33B 100%) !important;
-  border-color: #C98C28 !important;
-  color: #2A4657 !important;
-  transform: translateY(-2px) !important;
-  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.15) !important;
+  color: #FFD67A !important;
+  background: transparent !important;
+  transform: none !important;
+  box-shadow: none !important;
 }
 .iot-menu-left-ul > li:has(> a[data-abh-admin="1"]),
 .iot-menu-left-ul > li:has(> a[data-abh-shots="1"]) {
@@ -473,6 +634,83 @@ CSS;
 	30
 );
 
+/**
+ * The member's My Library affordance in the header is a bare glyph, so it leans
+ * on a tooltip to name itself. A native title= bubble only appears after the
+ * browser's own delay, so the icon carries data-tooltip instead and this paints
+ * the same dark bubble the library view-toggle icons use, instantly.
+ */
+add_action(
+	"wp_enqueue_scripts",
+	function () {
+		if ( is_admin() ) {
+			return;
+		}
+		$css = <<<'CSS'
+.header-library-invite-copy.is-icon {
+  position: relative;
+}
+.header-library-invite-copy[data-tooltip]::after {
+  content: attr(data-tooltip);
+  position: absolute;
+  top: calc(100% + 9px);
+  left: 50%;
+  transform: translate(-50%, -4px);
+  padding: 0.3rem 0.58rem;
+  border-radius: 6px;
+  background: var(--abh-card-2, #22333e);
+  border: 1px solid rgba(244, 193, 90, 0.35);
+  color: var(--abh-text, #eef4f8);
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  line-height: 1.2;
+  text-transform: uppercase;
+  white-space: nowrap;
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.5);
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transition: opacity 0.14s ease, transform 0.14s ease;
+  z-index: 620;
+}
+.header-library-invite-copy[data-tooltip]::before {
+  content: "";
+  position: absolute;
+  top: calc(100% + 4px);
+  left: 50%;
+  width: 9px;
+  height: 9px;
+  transform: translate(-50%, -4px) rotate(45deg);
+  background: var(--abh-card-2, #22333e);
+  border-left: 1px solid rgba(244, 193, 90, 0.35);
+  border-top: 1px solid rgba(244, 193, 90, 0.35);
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transition: opacity 0.14s ease, transform 0.14s ease;
+  z-index: 619;
+}
+.header-library-invite-copy[data-tooltip]:hover::after,
+.header-library-invite-copy[data-tooltip]:focus-visible::after {
+  opacity: 1;
+  visibility: visible;
+  transform: translate(-50%, 0);
+}
+.header-library-invite-copy[data-tooltip]:hover::before,
+.header-library-invite-copy[data-tooltip]:focus-visible::before {
+  opacity: 1;
+  visibility: visible;
+  transform: translate(-50%, 0) rotate(45deg);
+}
+CSS;
+		wp_register_style( "abh-header-tooltip", false, array(), null );
+		wp_enqueue_style( "abh-header-tooltip" );
+		wp_add_inline_style( "abh-header-tooltip", $css );
+	},
+	30
+);
+
 add_action(
 	"wp_enqueue_scripts",
 	function () {
@@ -484,7 +722,9 @@ add_action(
 			array(
 				"url"   => is_user_logged_in() ? $library : wp_login_url( $library ),
 				"label" => "My Library",
-				"hide"  => function_exists( "abh_header_shows_library_invite" ) && abh_header_shows_library_invite(),
+				// My Library lives in the drawer, so the row is kept and pinned
+				// to the top rather than stripped.
+				"hide"  => false,
 			)
 		);
 		$signout = is_user_logged_in()
@@ -517,7 +757,7 @@ jQuery(function ($) {
     a.href = href;
     a.setAttribute("data-abh-library", "1");
     a.textContent = label;
-    a.style.color = "#2A4657";
+    a.style.color = "#F4C15A";
     a.style.fontWeight = "700";
     li.appendChild(a);
     return li;
@@ -572,7 +812,7 @@ jQuery(function ($) {
     var a = item.querySelector(":scope > a") || item.querySelector("a");
     if (a) {
       a.setAttribute("data-abh-library", "1");
-      a.style.color = "#2A4657";
+      a.style.color = "#F4C15A";
       a.style.fontWeight = "700";
       if (href) a.setAttribute("href", href);
       if (!(a.textContent || "").trim()) a.textContent = label;

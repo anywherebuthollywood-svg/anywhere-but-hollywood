@@ -128,7 +128,7 @@ test.describe('facebook traffic copy', () => {
     await expect(reply).toBeVisible();
     await expect(reply).toHaveValue(new RegExp('utm_content=thread_reply'));
     await expect(page.locator('#abh_fb_first_comment')).toHaveAttribute('placeholder', check.heading);
-    await expect(page.getByRole('button', { name: 'Copy reply' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Copy Reply' })).toBeVisible();
     await expect(page.getByText('Paste this under a comment asking where to watch')).toBeVisible();
   });
 
@@ -162,7 +162,7 @@ test.describe('facebook traffic copy', () => {
       await page.goto(`/wp-admin/edit.php?post_type=movie&page=abh-compose-writeup&movie=${seed.id}`, {
         waitUntil: 'domcontentloaded',
       });
-      const takeDown = page.getByRole('button', { name: 'Take down Facebook post' });
+      const takeDown = page.getByRole('button', { name: 'Take Down Facebook Post' });
       await expect(takeDown).toBeVisible();
       page.once('dialog', (dialog) => dialog.accept());
       await takeDown.click();

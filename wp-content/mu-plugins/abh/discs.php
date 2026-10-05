@@ -2694,7 +2694,7 @@ function abh_edition_admin_editor_html( $rows = array() ) {
 	$html .= "</div>";
 	$html .= '<div id="abh_edition_prior" hidden><p class="description" style="margin:0 0 .35rem">Search found editions you previously removed. Restore one to put it back in the list before you save.</p><ul id="abh_edition_prior_list"></ul></div>';
 	$html .= '<div id="abh_edition_removed"></div>';
-	$html .= '<p><button type="button" class="button" id="abh_edition_add">Add edition</button></p>';
+	$html .= '<p><button type="button" class="button" id="abh_edition_add">Add Edition</button></p>';
 	$html .= '<datalist id="abh-edition-label-options">';
 	if ( function_exists( "abh_disc_known_labels" ) ) {
 		foreach ( abh_disc_known_labels() as $name ) {
@@ -2865,7 +2865,7 @@ function abh_edition_admin_script() {
     var all = document.createElement("button");
     all.type = "button";
     all.className = "abh-edition-restore-all";
-    all.textContent = "Restore all";
+    all.textContent = "Restore All";
     all.addEventListener("click", function () {
       diffs.forEach(function (diff) { setVal(row, diff.name, diff.want); });
       markDiffs(row, data, kind);
@@ -2884,7 +2884,7 @@ function abh_edition_admin_script() {
       var btn = document.createElement("button");
       btn.type = "button";
       btn.className = "abh-edition-restore-field";
-      btn.textContent = "Restore field";
+      btn.textContent = "Restore Field";
       btn.addEventListener("click", function () {
         setVal(row, diff.name, diff.want);
         markDiffs(row, data, kind);

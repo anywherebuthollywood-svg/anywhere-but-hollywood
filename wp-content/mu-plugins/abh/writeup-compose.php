@@ -1197,11 +1197,11 @@ function abh_compose_mismatch_title( $movie_id ) {
 function abh_compose_film_fact_fields() {
 	return array(
 		'cf_movie_name'           => array( 'label' => 'Title', 'wide' => false, 'digits' => false ),
-		'cf_original_title'       => array( 'label' => 'Original title', 'wide' => false, 'digits' => false ),
+		'cf_original_title'       => array( 'label' => 'Original Title', 'wide' => false, 'digits' => false ),
 		'cf_release_year'         => array( 'label' => 'Year', 'wide' => false, 'digits' => true ),
-		'cf_release_date'         => array( 'label' => 'Release date', 'wide' => false, 'digits' => false ),
-		'cf_theatrical_release'   => array( 'label' => 'US theatrical', 'wide' => false, 'digits' => false ),
-		'cf_runtime'              => array( 'label' => 'Runtime (minutes)', 'wide' => false, 'digits' => true ),
+		'cf_release_date'         => array( 'label' => 'Release Date', 'wide' => false, 'digits' => false ),
+		'cf_theatrical_release'   => array( 'label' => 'US Theatrical', 'wide' => false, 'digits' => false ),
+		'cf_runtime'              => array( 'label' => 'Runtime (Minutes)', 'wide' => false, 'digits' => true ),
 		'cf_certification'        => array( 'label' => 'Certification', 'wide' => false, 'digits' => false ),
 		'cf_tagline'              => array( 'label' => 'Tagline', 'wide' => true, 'digits' => false ),
 		'cf_overview'             => array( 'label' => 'Overview', 'wide' => true, 'digits' => false ),
@@ -1218,7 +1218,7 @@ function abh_compose_film_fact_fields() {
 		'cf_music'                => array( 'label' => 'Music', 'wide' => false, 'digits' => false ),
 		'cf_collection_name'      => array( 'label' => 'Collection', 'wide' => false, 'digits' => false ),
 		'cf_budget'               => array( 'label' => 'Budget', 'wide' => false, 'digits' => true ),
-		'cf_revenue'              => array( 'label' => 'Box office', 'wide' => false, 'digits' => true ),
+		'cf_revenue'              => array( 'label' => 'Box Office', 'wide' => false, 'digits' => true ),
 	);
 }
 
@@ -1510,11 +1510,11 @@ function abh_compose_writeup_page() {
 	$movie_kind   = $sticky_movie > 0 ? abh_compose_movie_kind( $sticky_movie ) : 'new';
 	$publish_ts   = abh_timestamp_from_site_datetime( $sticky_when );
 	if ( $publish_ts > time() + 30 ) {
-		$publish_label = 'Schedule on site';
+		$publish_label = 'Schedule on Site';
 	} elseif ( $movie_kind === 'live' ) {
 		$publish_label = 'Update';
 	} else {
-		$publish_label = 'Publish on site';
+		$publish_label = 'Publish on Site';
 	}
 	$compose_again = admin_url( 'edit.php?post_type=movie&page=abh-compose-writeup' );
 	$now_local    = $sticky_when;
@@ -1551,7 +1551,7 @@ function abh_compose_writeup_page() {
 	}
 	?>
 	<div class="wrap abh-compose-wrap">
-		<h1><?php echo $movie_kind === 'new' ? 'Compose' : 'Edit writeup'; ?></h1>
+		<h1><?php echo $movie_kind === 'new' ? 'Compose' : 'Edit Writeup'; ?></h1>
 		<?php if ( $movie_kind === 'live' ) : ?>
 			<p>This writeup is on the site. Update keeps it there. Save draft takes it off the homepage. The movie page stays up.</p>
 		<?php elseif ( $movie_kind === 'held' ) : ?>
@@ -1607,7 +1607,7 @@ function abh_compose_writeup_page() {
 		<?php if ( $claude_ready ) : ?>
 		<div class="abh-compose-card" id="abh-look-for-card">
 			<h2 style="margin-top:0">Look for</h2>
-			<p>These choices apply to <strong>Suggest films</strong> and <strong>Auto-draft</strong>.</p>
+			<p>These choices apply to <strong>Suggest Films</strong> and <strong>Auto-Draft</strong>.</p>
 			<?php
 			if ( function_exists( 'abh_claude_render_suggest_steer' ) ) {
 				abh_claude_render_suggest_steer();
@@ -1615,11 +1615,11 @@ function abh_compose_writeup_page() {
 			?>
 		</div>
 		<div class="abh-compose-card" id="abh-agent-card">
-			<h2 style="margin-top:0">Auto-draft</h2>
-			<p>Uses Look for above. Suggests films, writes the writeup, and parks each one pending approval. Photos come from TMDB stills when they exist. Facebook stays off. Schedule on site is still the approval. Times come from <a href="<?php echo esc_url( $claude_settings ); ?>">Settings → ABH → Writeup drafts</a>.</p>
+			<h2 style="margin-top:0">Auto-Draft</h2>
+			<p>Uses Look for above. Suggests films, writes the writeup, and parks each one pending approval. Photos come from TMDB stills when they exist. Facebook stays off. Schedule on site is still the approval. Times come from <a href="<?php echo esc_url( $claude_settings ); ?>">Settings → ABH → Writeup Drafts</a>.</p>
 			<div class="abh-agent-actions">
-				<button type="button" class="button button-primary" id="abh_agent_week">Draft 7 writeups</button>
-				<button type="button" class="button" id="abh_agent_one">Draft one</button>
+				<button type="button" class="button button-primary" id="abh_agent_week">Draft 7 Writeups</button>
+				<button type="button" class="button" id="abh_agent_one">Draft One</button>
 			</div>
 			<p class="description" id="abh_agent_status">This can take a few minutes. Leave this page open until it finishes.</p>
 			<ol class="abh-agent-log" id="abh_agent_log"></ol>
@@ -1645,7 +1645,7 @@ function abh_compose_writeup_page() {
 				$preview = function_exists( 'abh_movie_needs_preview_link' ) && abh_movie_needs_preview_link( $sticky_movie ) ? abh_movie_preview_url( $sticky_movie ) : '';
 				if ( $preview !== '' ) :
 					?>
-					<a href="<?php echo esc_url( $preview ); ?>" target="_blank" rel="noopener">Preview entry</a>
+					<a href="<?php echo esc_url( $preview ); ?>" target="_blank" rel="noopener">Preview Entry</a>
 				<?php endif; ?>
 			</p></div>
 		<?php endif; ?>
@@ -1654,7 +1654,7 @@ function abh_compose_writeup_page() {
 			<div class="notice notice-success is-dismissible"><p>
 				Updated <strong><?php echo esc_html( get_the_title( $sticky_movie ) ); ?></strong>. It stays on the site.
 				<?php if ( ! empty( $result['url'] ) ) : ?>
-					<a href="<?php echo esc_url( $result['url'] ); ?>">View movie page</a>
+					<a href="<?php echo esc_url( $result['url'] ); ?>">View Movie Page</a>
 				<?php endif; ?>
 			</p></div>
 			<?php if ( ! empty( $result['fb'] ) && is_array( $result['fb'] ) ) : ?>
@@ -1701,13 +1701,13 @@ function abh_compose_writeup_page() {
 						Published on the site:
 						<strong><?php echo esc_html( $result['title'] ); ?></strong>.
 					<?php endif; ?>
-					<a href="<?php echo esc_url( $result['url'] ); ?>">View movie page</a>
+					<a href="<?php echo esc_url( $result['url'] ); ?>">View Movie Page</a>
 					<?php
 					$preview = ( ! empty( $result['scheduled'] ) && $posted_id && function_exists( 'abh_movie_needs_preview_link' ) && abh_movie_needs_preview_link( $posted_id ) ) ? abh_movie_preview_url( $posted_id ) : '';
 					if ( $preview !== '' ) :
 						?>
 						·
-						<a href="<?php echo esc_url( $preview ); ?>" target="_blank" rel="noopener">Preview entry</a>
+						<a href="<?php echo esc_url( $preview ); ?>" target="_blank" rel="noopener">Preview Entry</a>
 					<?php endif; ?>
 					<?php
 					$edit_url = $posted_id ? abh_movie_page_editor_url( $posted_id ) : '';
@@ -1718,7 +1718,7 @@ function abh_compose_writeup_page() {
 					<?php endif; ?>
 					<?php if ( empty( $result['scheduled'] ) ) : ?>
 						·
-						<a href="<?php echo esc_url( home_url( '/' ) ); ?>">View homepage</a>
+						<a href="<?php echo esc_url( home_url( '/' ) ); ?>">View Homepage</a>
 					<?php endif; ?>
 				</p></div>
 			<?php endif; ?>
@@ -1733,14 +1733,14 @@ function abh_compose_writeup_page() {
 							<form method="post" style="margin:8px 0 4px" onsubmit="if(this.getAttribute('data-abh-busy')==='1'){return false;}this.setAttribute('data-abh-busy','1');">
 								<?php wp_nonce_field( 'abh_compose_writeup', 'abh_compose_nonce' ); ?>
 								<input type="hidden" name="abh_movie_id" value="<?php echo esc_attr( (string) $posted_id ); ?>" />
-								<button type="submit" name="abh_compose_push_fb" value="1" class="button">Try Facebook again</button>
+								<button type="submit" name="abh_compose_push_fb" value="1" class="button">Try Facebook Again</button>
 							</form>
 						</div>
 					<?php endif; ?>
 				<?php elseif ( ! empty( $result['fb']['skipped'] ) ) : ?>
 					<div class="notice notice-warning"><p>Facebook: already linked to an existing Page post — skipped a duplicate publish.
 						<?php if ( $fb_url !== '' ) : ?>
-							<a href="<?php echo esc_url( $fb_url ); ?>" target="_blank" rel="noopener">View post</a>
+							<a href="<?php echo esc_url( $fb_url ); ?>" target="_blank" rel="noopener">View Post</a>
 						<?php endif; ?>
 					</p></div>
 					<?php if ( ! empty( $result['fb']['comment_id'] ) ) : ?>
@@ -1753,7 +1753,7 @@ function abh_compose_writeup_page() {
 					<div class="notice notice-success"><p>
 						Posted to Facebook
 						<?php if ( ! empty( $result['fb']['permalink_url'] ) ) : ?>
-							— <a href="<?php echo esc_url( $result['fb']['permalink_url'] ); ?>" target="_blank" rel="noopener">view post</a>
+							— <a href="<?php echo esc_url( $result['fb']['permalink_url'] ); ?>" target="_blank" rel="noopener">View Post</a>
 						<?php endif; ?>
 						<?php if ( ! empty( $result['fb']['photo_count'] ) ) : ?>
 							(<?php echo esc_html( (string) (int) $result['fb']['photo_count'] ); ?> photo<?php echo ( (int) $result['fb']['photo_count'] === 1 ) ? '' : 's'; ?>)
@@ -1796,7 +1796,7 @@ function abh_compose_writeup_page() {
 				<div class="notice notice-info"><p>
 					Already on Facebook
 					<?php if ( $fb_url !== '' ) : ?>
-						— <a href="<?php echo esc_url( $fb_url ); ?>" target="_blank" rel="noopener">view post</a>
+						— <a href="<?php echo esc_url( $fb_url ); ?>" target="_blank" rel="noopener">View Post</a>
 					<?php endif; ?>
 					.
 				</p></div>
@@ -1805,11 +1805,11 @@ function abh_compose_writeup_page() {
 					<?php if ( function_exists( 'abh_fb_has_credentials' ) && abh_fb_has_credentials() && function_exists( 'abh_fb_outbound_disabled_message' ) ) : ?>
 						<?php echo esc_html( abh_fb_outbound_disabled_message() ); ?>
 					<?php else : ?>
-						Set Page ID and token under <a href="<?php echo esc_url( function_exists( 'abh_facebook_settings_url' ) ? abh_facebook_settings_url() : admin_url( 'options-general.php?page=abh-facebook' ) ); ?>">Settings → ABH → Facebook writeups</a> to post to the Page. Token needs <code>pages_manage_posts</code> and <code>pages_manage_engagement</code>.
+						Set Page ID and token under <a href="<?php echo esc_url( function_exists( 'abh_facebook_settings_url' ) ? abh_facebook_settings_url() : admin_url( 'options-general.php?page=abh-facebook' ) ); ?>">Settings → ABH → Facebook Writeups</a> to post to the Page. Token needs <code>pages_manage_posts</code> and <code>pages_manage_engagement</code>.
 					<?php endif; ?>
 				</p></div>
 			<?php endif; ?>
-			<p><a class="button" href="<?php echo esc_url( $compose_again ); ?>">Compose another</a></p>
+			<p><a class="button" href="<?php echo esc_url( $compose_again ); ?>">Compose Another</a></p>
 		<?php endif; ?>
 
 		<?php if ( $show_form ) : ?>
@@ -1819,7 +1819,7 @@ function abh_compose_writeup_page() {
 			<input type="hidden" name="abh_movie_id" id="abh_movie_id" value="<?php echo esc_attr( (string) $sticky_movie ); ?>" />
 
 			<div class="abh-compose-card" id="abh-write-one-card">
-				<h2 style="margin-top:0">Write one</h2>
+				<h2 style="margin-top:0">Write One</h2>
 				<?php if ( $movie_kind === 'new' || $movie_kind === 'catalog' ) : ?>
 					<p class="abh-write-one-tmdb-copy">Pick a film, then draft and save this writeup. Suggest films uses Look for above.</p>
 					<p class="abh-write-one-manual-copy">Enter the title and write this piece yourself. Nothing here is sent to Claude.</p>
@@ -1856,29 +1856,29 @@ function abh_compose_writeup_page() {
 									 · TMDB <?php echo esc_html( $sticky_tmdb ); ?>
 								<?php endif; ?>
 								<?php if ( is_string( $sel_url ) && $sel_url !== '' ) : ?>
-									 · <a href="<?php echo esc_url( $sel_url ); ?>" target="_blank" rel="noopener">View movie page</a>
+									 · <a href="<?php echo esc_url( $sel_url ); ?>" target="_blank" rel="noopener">View Movie Page</a>
 								<?php endif; ?>
 								<?php
 								$preview_url = ( $sticky_movie && function_exists( 'abh_movie_needs_preview_link' ) && abh_movie_needs_preview_link( $sticky_movie ) ) ? abh_movie_preview_url( $sticky_movie ) : '';
 								if ( $preview_url !== '' ) :
 									?>
-									 · <a href="<?php echo esc_url( $preview_url ); ?>" target="_blank" rel="noopener">Preview entry</a>
+									 · <a href="<?php echo esc_url( $preview_url ); ?>" target="_blank" rel="noopener">Preview Entry</a>
 								<?php endif; ?>
 							<?php endif; ?>
 						</div>
 					</div>
 					<div class="abh-field">
-						<label for="abh_tmdb_id">TMDB id</label>
+						<label for="abh_tmdb_id">TMDB ID</label>
 						<input type="text" class="regular-text" name="abh_tmdb_id" id="abh_tmdb_id" inputmode="numeric" pattern="[0-9]*" placeholder="Filled when you pick a result" value="<?php echo esc_attr( $sticky_tmdb ); ?>" />
 						<p class="description">You can paste an id directly if you already know it.</p>
 					</div>
 					<?php if ( $movie_kind === 'new' || $movie_kind === 'catalog' ) : ?>
 					<div class="abh-field">
-						<button type="button" class="button" id="abh_claude_suggest" <?php disabled( ! $claude_ready ); ?>>Suggest films</button>
+						<button type="button" class="button" id="abh_claude_suggest" <?php disabled( ! $claude_ready ); ?>>Suggest Films</button>
 						<?php if ( $claude_ready ) : ?>
 							<p class="description" id="abh_suggest_status"><?php echo $saved_suggestions ? esc_html( count( $saved_suggestions ) . ' film' . ( count( $saved_suggestions ) === 1 ? '' : 's' ) . ' on this list. Click one to start a writeup. They stay until you ask for a new set, and a deleted movie comes back.' ) : 'Uses Look for above. Independent and international films that are not posted yet, chosen because they resemble writeups people engaged with.'; ?></p>
 						<?php else : ?>
-							<p class="description" id="abh_suggest_status">Add an <a href="<?php echo esc_url( $claude_settings ); ?>">Anthropic API key</a> to suggest films.</p>
+							<p class="description" id="abh_suggest_status">Add an <a href="<?php echo esc_url( $claude_settings ); ?>">Anthropic API Key</a> to suggest films.</p>
 						<?php endif; ?>
 						<ul class="abh-tmdb-results abh-suggest-results" id="abh_suggest_results" hidden></ul>
 					</div>
@@ -1910,7 +1910,7 @@ function abh_compose_writeup_page() {
 						<label>Poster <span style="font-weight:400;color:#646970">(optional)</span></label>
 						<input type="hidden" name="abh_poster_id" id="abh_poster_id" value="<?php echo esc_attr( $sticky_poster ); ?>" />
 						<div class="abh-thumbs" id="abh_poster_preview"></div>
-						<button type="button" class="button" id="abh_pick_poster">Choose poster</button>
+						<button type="button" class="button" id="abh_pick_poster">Choose Poster</button>
 						<button type="button" class="button" id="abh_clear_poster" hidden>Remove</button>
 					</div>
 				</div>
@@ -1938,7 +1938,7 @@ function abh_compose_writeup_page() {
 							<label for="abh_writeup">Writeup</label>
 							<span id="abh_writeup_words" class="description"></span>
 						</span>
-						<button type="button" class="button abh-claude-for-tmdb" id="abh_claude_draft" <?php disabled( ! $claude_ready ); ?>>Draft with Claude</button>
+						<button type="button" class="button abh-claude-for-tmdb" id="abh_claude_draft" <?php disabled( ! $claude_ready ); ?>>Draft With Claude</button>
 					</div>
 					<textarea class="abh-writeup" name="abh_writeup" id="abh_writeup"><?php echo esc_textarea( $sticky_write ); ?></textarea>
 					<?php if ( is_wp_error( $result ) && $result->get_error_code() === 'abh_title_mismatch' ) : ?>
@@ -1952,7 +1952,7 @@ function abh_compose_writeup_page() {
 							<div class="abh-claude-for-tmdb"><?php abh_claude_render_style_examples( $sticky_movie ); ?></div>
 						<?php endif; ?>
 					<?php else : ?>
-						<p class="description abh-claude-for-tmdb" id="abh_claude_status">Add an <a href="<?php echo esc_url( $claude_settings ); ?>">Anthropic API key</a> to draft the writeup with Claude.</p>
+						<p class="description abh-claude-for-tmdb" id="abh_claude_status">Add an <a href="<?php echo esc_url( $claude_settings ); ?>">Anthropic API Key</a> to draft the writeup with Claude.</p>
 					<?php endif; ?>
 				</div>
 				<?php
@@ -1991,8 +1991,8 @@ function abh_compose_writeup_page() {
 						}
 						?>
 					</div>
-					<button type="button" class="button" id="abh_pick_images">Add photos</button>
-					<button type="button" class="button" id="abh_tmdb_photos" <?php disabled( ! $tmdb_ready ); ?>><?php echo $sticky_imgs ? 'Pull more TMDB stills' : 'Pull TMDB stills'; ?></button>
+					<button type="button" class="button" id="abh_pick_images">Add Photos</button>
+					<button type="button" class="button" id="abh_tmdb_photos" <?php disabled( ! $tmdb_ready ); ?>><?php echo $sticky_imgs ? 'Pull More TMDB Stills' : 'Pull TMDB Stills'; ?></button>
 					<p class="description" id="abh_tmdb_photos_status">Drafting a writeup pulls four TMDB stills if the gallery is empty. Pull more adds four at a time, up to twenty. Those stills stay on TMDB’s CDN until you post to Facebook. Click a still to enlarge it. Drag to reorder — on a phone, press and drag. Check stills you do not want; save drops them and they can show up again in a later pull. Draft TMDB stills drop off the gallery after 14 days unused. Staff photos stay local. Shown in this order on the movie page and when posting to Facebook.</p>
 				</div>
 				<?php if ( $physical_ready ) : ?>
@@ -2005,7 +2005,7 @@ function abh_compose_writeup_page() {
 				<div class="abh-field">
 					<div class="abh-writeup-head">
 						<span class="abh-writeup-label">
-							<label>Disc editions</label>
+							<label>Disc Editions</label>
 						</span>
 						<?php if ( $physical_buttons ) : ?>
 							<span class="abh-physical-buttons">
@@ -2027,7 +2027,7 @@ function abh_compose_writeup_page() {
 						<span>Facebook first comment</span>
 					</label>
 					<div id="abh_fb_first_comment_wrap">
-						<label for="abh_fb_first_comment" class="screen-reader-text">Custom Facebook first comment</label>
+						<label for="abh_fb_first_comment" class="screen-reader-text">Custom Facebook First Comment</label>
 						<textarea class="large-text" rows="3" name="abh_fb_first_comment" id="abh_fb_first_comment" placeholder="<?php echo esc_attr( function_exists( 'abh_fb_default_first_comment_heading' ) ? abh_fb_default_first_comment_heading( (int) $sticky_movie ) : 'Where to watch and a place to log it:' ); ?>"><?php echo esc_textarea( $sticky_fb_first ); ?></textarea>
 						<label>
 							<input type="checkbox" name="abh_fb_first_comment_link" id="abh_fb_first_comment_link" value="1" <?php checked( $sticky_fb_link ); ?> />
@@ -2037,9 +2037,9 @@ function abh_compose_writeup_page() {
 						<?php if ( $sticky_movie > 0 && function_exists( 'abh_fb_page_reply_text' ) ) : ?>
 							<?php $reply = abh_fb_page_reply_text( (int) $sticky_movie ); ?>
 							<?php if ( $reply !== '' ) : ?>
-								<label for="abh_fb_page_reply">Reply in the Facebook thread</label>
+								<label for="abh_fb_page_reply">Reply in the Facebook Thread</label>
 								<textarea id="abh_fb_page_reply" class="large-text" rows="3" readonly><?php echo esc_textarea( $reply ); ?></textarea>
-								<p><button type="button" class="button" id="abh_fb_copy_reply">Copy reply</button></p>
+								<p><button type="button" class="button" id="abh_fb_copy_reply">Copy Reply</button></p>
 								<p class="description">Paste this under a comment asking where to watch or which cut. It does not post by itself.</p>
 								<script>
 								(function(){
@@ -2062,12 +2062,12 @@ function abh_compose_writeup_page() {
 					</div>
 				</div>
 				<div class="abh-field">
-					<label for="abh_published_at">Publish time</label>
+					<label for="abh_published_at">Publish Time</label>
 					<div class="abh-datetime-row">
 						<input type="datetime-local" name="abh_published_at" id="abh_published_at" value="<?php echo esc_attr( $now_local ); ?>" />
 						<button type="button" class="button" id="abh_published_at_now">Now</button>
 					</div>
-					<p class="description">Times are <?php echo esc_html( $tz_label ); ?> (Settings → General). Starts at the next open slot from <a href="<?php echo esc_url( function_exists( 'abh_claude_settings_url' ) ? abh_claude_settings_url() : admin_url( 'options-general.php?page=abh-claude' ) ); ?>">Settings → ABH → Writeup drafts</a>. Now publishes immediately. A future time holds the writeup off the homepage until then (the movie page stays published).</p>
+					<p class="description">Times are <?php echo esc_html( $tz_label ); ?> (Settings → General). Starts at the next open slot from <a href="<?php echo esc_url( function_exists( 'abh_claude_settings_url' ) ? abh_claude_settings_url() : admin_url( 'options-general.php?page=abh-claude' ) ); ?>">Settings → ABH → Writeup Drafts</a>. Now publishes immediately. A future time holds the writeup off the homepage until then (the movie page stays published).</p>
 				</div>
 				<?php if ( $can_fb ) : ?>
 				<div class="abh-field" id="abh_fb_when_live_wrap">
@@ -2089,19 +2089,19 @@ function abh_compose_writeup_page() {
 					<p>
 						Already on Facebook
 						<?php if ( $form_fb_url !== '' ) : ?>
-							— <a href="<?php echo esc_url( $form_fb_url ); ?>" target="_blank" rel="noopener">view post</a>
+							— <a href="<?php echo esc_url( $form_fb_url ); ?>" target="_blank" rel="noopener">View Post</a>
 						<?php endif; ?>
 						.
 					</p>
-					<button type="submit" name="abh_compose_retract_fb" value="1" class="button" onclick="return confirm('Delete the Facebook Page post and unlink it from this writeup?');">Take down Facebook post</button>
+					<button type="submit" name="abh_compose_retract_fb" value="1" class="button" onclick="return confirm('Delete the Facebook Page post and unlink it from this writeup?');">Take Down Facebook Post</button>
 					<p class="description">Use this after a test post. It deletes the Page post and clears the link so a scheduled writeup can still post when it goes live.</p>
 				</div>
 				<?php endif; ?>
 				<?php $show_pending = in_array( $movie_kind, array( 'new', 'draft', 'catalog' ), true ); ?>
 				<div class="abh-actions">
-					<button type="submit" name="abh_compose_draft" value="1" class="button button-large">Save draft</button>
+					<button type="submit" name="abh_compose_draft" value="1" class="button button-large">Save Draft</button>
 					<?php if ( $show_pending ) : ?>
-						<button type="submit" name="abh_compose_pending" value="1" class="button button-large">Schedule pending approval</button>
+						<button type="submit" name="abh_compose_pending" value="1" class="button button-large">Schedule Pending Approval</button>
 					<?php endif; ?>
 					<button type="submit" name="abh_compose_submit" value="1" class="button button-primary button-large abh-publish"><?php echo esc_html( $publish_label ); ?></button>
 				</div>
@@ -2110,7 +2110,7 @@ function abh_compose_writeup_page() {
 				<?php endif; ?>
 				<?php if ( $sticky_movie > 0 ) : ?>
 				<details class="abh-film-facts-wrap">
-					<summary>Film facts</summary>
+					<summary>Film Facts</summary>
 					<p class="description">Imported from TMDB. Corrections show on the catalog page. A later TMDB refresh keeps the fields you change.</p>
 					<input type="hidden" name="abh_film_facts" value="1" />
 					<div class="abh-film-facts">
@@ -2130,7 +2130,7 @@ function abh_compose_writeup_page() {
 							</div>
 						<?php endforeach; ?>
 					</div>
-					<p><button type="submit" name="abh_compose_facts" value="1" class="button">Save film facts</button></p>
+					<p><button type="submit" name="abh_compose_facts" value="1" class="button">Save Film Facts</button></p>
 				</details>
 				<?php endif; ?>
 			</div>
@@ -2225,7 +2225,7 @@ function abh_compose_writeup_page() {
 					: "On by default. Uncheck to publish on the site only; you can post to Facebook afterward.";
 			}
 			if (publishBtn) {
-				publishBtn.textContent = future ? "Schedule on site" : (movieKind === "live" ? "Update" : "Publish on site");
+				publishBtn.textContent = future ? "Schedule on Site" : (movieKind === "live" ? "Update" : "Publish on Site");
 			}
 		}
 		if (whenInput) {
@@ -2357,10 +2357,10 @@ function abh_compose_writeup_page() {
 				(item.year ? " (" + escapeHtml(String(item.year)) + ")" : "") +
 				" · TMDB " + escapeHtml(String(item.id || ""));
 			if (pageUrl) {
-				html += ' · <a href="' + escapeHtml(pageUrl) + '" target="_blank" rel="noopener">View movie page</a>';
+				html += ' · <a href="' + escapeHtml(pageUrl) + '" target="_blank" rel="noopener">View Movie Page</a>';
 			}
 			if (item.previewUrl) {
-				html += ' · <a href="' + escapeHtml(item.previewUrl) + '" target="_blank" rel="noopener">Preview entry</a>';
+				html += ' · <a href="' + escapeHtml(item.previewUrl) + '" target="_blank" rel="noopener">Preview Entry</a>';
 			}
 			selectedEl.innerHTML = html;
 		}
@@ -2737,7 +2737,7 @@ function abh_compose_writeup_page() {
 		}
 		function syncPhotosButton() {
 			if (!photosBtn) return;
-			photosBtn.textContent = currentPhotoIds().length ? "Pull more TMDB stills" : "Pull TMDB stills";
+			photosBtn.textContent = currentPhotoIds().length ? "Pull More TMDB Stills" : "Pull TMDB Stills";
 		}
 		syncPhotosButton();
 		var photoIdsInput = document.getElementById("abh_image_ids");

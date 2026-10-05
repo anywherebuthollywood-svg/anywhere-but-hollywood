@@ -8,7 +8,15 @@
     $( "#primary-menu li" ).has( "ul" ).addClass( "iot-dot-menu" );
     $( ".iot-dot-menu>a" ).addClass( "iot-dot-menu-a" );
 
-    $("#site-navigation").append('<button class="iot-menu-left-open" ><span class="dashicons dashicons-menu"></span></button>');
+    if (!$(".iot-menu-left-open").length) {
+        var $menuOpen = $('<button type="button" class="iot-menu-left-open" aria-label="Open menu"><span class="dashicons dashicons-menu"></span></button>');
+        var $invite = $(".header-library-invite");
+        if ($invite.length) {
+            $invite.prepend($menuOpen);
+        } else {
+            $("#site-navigation").append($menuOpen);
+        }
+    }
 
     $("body").append('<aside id="iot-menu-left"><button class="iot-menu-left-close" ><span class="dashicons dashicons-menu"></span></button></aside><div class="iot-menu-left-filter"></div>');
 
@@ -46,7 +54,7 @@
             $existing.slice(1).remove();
             $keep.prependTo($drawer);
             $keep.children("a").first().attr("data-abh-library", "1").css({
-                color: "#e2c06a",
+                color: "#F4C15A",
                 fontWeight: "700"
             });
             return;
@@ -66,7 +74,7 @@
                 $("<a></a>")
                     .attr({ href: href, "data-abh-library": "1" })
                     .text(label)
-                    .css({ color: "#e2c06a", fontWeight: "700" })
+                    .css({ color: "#F4C15A", fontWeight: "700" })
             )
             .prependTo($drawer);
     })();

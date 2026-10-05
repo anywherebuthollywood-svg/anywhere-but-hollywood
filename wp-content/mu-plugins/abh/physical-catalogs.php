@@ -35,7 +35,7 @@ function abh_physical_catalog_providers() {
 			'ready'  => 'abh_upcmdb_ready',
 			'fields' => array(
 				'key' => array(
-					'label'       => 'API key',
+					'label'       => 'API Key',
 					'type'        => 'password',
 					'placeholder' => 'Paste API key',
 					'squeeze'     => true,
@@ -51,7 +51,7 @@ function abh_physical_catalog_providers() {
 			'ready'  => 'abh_upcitemdb_ready',
 			'fields' => array(
 				'key' => array(
-					'label'       => 'API key',
+					'label'       => 'API Key',
 					'type'        => 'password',
 					'placeholder' => 'Optional paid key',
 					'squeeze'     => true,
@@ -656,7 +656,7 @@ function abh_physical_search_buttons() {
 	}
 	return array(
 		'primary' => array(
-			'label' => 'Search primary database',
+			'label' => 'Search Primary Database',
 			'ready' => $primary_ready,
 			'help'  => $primary_help,
 		),
@@ -666,7 +666,7 @@ function abh_physical_search_buttons() {
 			'help'  => $backup_help === '' ? 'Turn on another database under Settings → Writeup drafts.' : $backup_help,
 		),
 		'claude'  => array(
-			'label' => 'Search with Claude',
+			'label' => 'Search With Claude',
 			'ready' => function_exists( 'abh_claude_physical_ready' ) && abh_claude_physical_ready(),
 			'help'  => $claude_on ? 'Asks Claude, without the databases.' : 'Claude physical search is off. Turn it on under Settings → Writeup drafts.',
 		),
@@ -895,7 +895,7 @@ function abh_physical_catalog_row_html( $id, $entry, $index ) {
 	$html    .= '<span class="abh-catalog-name">' . esc_html( abh_physical_catalog_entry_name( $entry ) ) . '</span>';
 	$html    .= '<span class="abh-catalog-run"><label title="Uncheck to keep the saved key but stop asking this database on a manual search or in a writeup draft."><input type="checkbox" class="abh-catalog-check" name="abh_catalog[' . esc_attr( $id ) . '][enabled]" value="1"' . checked( $enabled, true, false ) . ' /> Available for manual search and writeup drafts</label></span>';
 	$html    .= '<span class="abh-catalog-actions">';
-	$html    .= '<button type="button" class="button-link abh-catalog-up">Move up</button> <button type="button" class="button-link abh-catalog-down">Move down</button>';
+	$html    .= '<button type="button" class="button-link abh-catalog-up">Move Up</button> <button type="button" class="button-link abh-catalog-down">Move Down</button>';
 	$html    .= '</span></p>';
 	// The provider travels as a hidden value rather than as a picker: the row
 	// holds the database it was saved for, so the saved key cannot be read
@@ -1001,7 +1001,7 @@ function abh_physical_catalog_settings_html() {
 	$count  = count( $listed );
 	$html   = '<div class="abh-catalogs" id="abh_catalogs">';
 	$html  .= '<p class="description">Search Physical Media asks these databases in the order they are listed. The first row that is switched on and set up is the one a search starts from, and the rows under it are its backups. Move up and Move down change that order: a row takes its own saved key with it. Every row keeps a box, the top row included, so unchecking one stops that database being asked on a manual search or in a writeup draft while its key stays on file. Only a manual search and a writeup draft ask these databases; the site\'s own search never does. Leave a key blank to keep the one already saved; paste to replace it.</p>';
-	$html  .= '<p class="description abh-catalog-summary"><strong>Saved databases:</strong> ' . esc_html( $named ? implode( '. ', $named ) . '.' : 'none yet.' ) . '</p>';
+	$html  .= '<p class="description abh-catalog-summary"><strong>Saved Databases:</strong> ' . esc_html( $named ? implode( '. ', $named ) . '.' : 'none yet.' ) . '</p>';
 	$html  .= '<div class="abh-catalog-rows" id="abh_catalog_rows" data-count="' . (int) $count . '">';
 	foreach ( $listed as $index => $entry ) {
 		$html .= abh_physical_catalog_row_html( $entry['id'], $entry, $index );

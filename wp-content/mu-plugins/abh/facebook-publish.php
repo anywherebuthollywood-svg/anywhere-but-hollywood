@@ -2202,13 +2202,13 @@ add_action(
 				$view = (string) get_post_meta( (int) $GLOBALS['post']->ID, 'abh_fb_post_url', true );
 			}
 			if ( $view !== '' ) {
-				echo ' — <a href="' . esc_url( $view ) . '" target="_blank" rel="noopener">view post</a>';
+				echo ' — <a href="' . esc_url( $view ) . '" target="_blank" rel="noopener">View Post</a>';
 			}
 			echo '.</p></div>';
 		} else {
 			echo '<div class="notice notice-success"><p>Posted to Facebook';
 			if ( ! empty( $note['permalink_url'] ) ) {
-				echo ' — <a href="' . esc_url( $note['permalink_url'] ) . '" target="_blank" rel="noopener">view post</a>';
+				echo ' — <a href="' . esc_url( $note['permalink_url'] ) . '" target="_blank" rel="noopener">View Post</a>';
 			}
 			echo '.</p></div>';
 		}

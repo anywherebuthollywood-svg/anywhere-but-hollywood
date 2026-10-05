@@ -209,7 +209,8 @@ add_action(
 		$hash  = abh_perf_sync_custom_css_file();
 		$paths = abh_perf_custom_css_paths();
 		if ( $hash !== '' && $paths && file_exists( $paths['dir'] ) ) {
-			echo '<link rel="stylesheet" id="abh-custom-css" href="' . esc_url( add_query_arg( 'ver', substr( $hash, 0, 12 ), $paths['url'] ) ) . '" media="all">' . "\n";
+			$ver = (string) filemtime( $paths['dir'] );
+			echo '<link rel="stylesheet" id="abh-custom-css" href="' . esc_url( add_query_arg( 'ver', $ver, $paths['url'] ) ) . '" media="all">' . "\n";
 			return;
 		}
 		wp_custom_css_cb();

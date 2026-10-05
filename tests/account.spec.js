@@ -63,7 +63,7 @@ test.describe('account', () => {
     await expect(page).toHaveURL(/\/movie\/[^/]+\/?$/);
     await expect(page.locator('.abh-comment-verify')).toContainText('Confirm your email to join the discussion');
     await expect(page.locator('#comment')).toHaveCount(0);
-    await expect(page.getByRole('button', { name: 'I watched this' })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'I Watched This' })).toHaveCount(0);
     await expect(page.getByRole('button', { name: 'Add to Library' })).toBeVisible();
     await signOut(page);
   });
@@ -86,27 +86,27 @@ test.describe('account', () => {
     wp('forget-register');
     await openFirstWriteup(page);
     await page.getByRole('radio', { name: '4 stars' }).click();
-    await page.getByRole('button', { name: 'Create a free account' }).click();
+    await page.getByRole('button', { name: 'Create a Free Account' }).click();
     const prompt = page.locator('#abh-login-prompt');
     await expect(prompt).toBeVisible();
-    await expect(prompt).toContainText('Keep your log');
-    await prompt.getByRole('link', { name: 'Join free' }).click();
+    await expect(prompt).toContainText('Keep Your Log');
+    await prompt.getByRole('link', { name: 'Join Free' }).click();
     await expect(page).toHaveURL(/\/register\/?/);
 
     await page.locator('#abh-user-login').fill(REGISTER);
     await page.locator('#abh-user-email').fill(`${REGISTER}@example.com`);
     await page.locator('#abh-user-pass').fill(PASSWORD);
     await page.locator('#abh-user-pass2').fill('Different-1');
-    await page.getByRole('button', { name: 'Create account' }).click();
+    await page.getByRole('button', { name: 'Create Account' }).click();
     await expect(page.locator('.abh-register-errors')).toContainText('Passwords do not match.');
 
     await page.locator('#abh-user-pass').fill(PASSWORD);
     await page.locator('#abh-user-pass2').fill(PASSWORD);
-    await page.getByRole('button', { name: 'Create account' }).click();
+    await page.getByRole('button', { name: 'Create Account' }).click();
     await expect(page).not.toHaveURL(/\/register\/?/);
     await expect(page.getByRole('link', { name: 'View Library Entry' })).toBeVisible({ timeout: 20_000 });
     await expectSignedIn(page);
-    await expect(page.getByRole('button', { name: 'I watched this' })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'I Watched This' })).toHaveCount(0);
 
     // Signup hands the confirmation mail to the MTA inside the request, so assert
     // the plugin's own record of a successful wp_mail() rather than polling the

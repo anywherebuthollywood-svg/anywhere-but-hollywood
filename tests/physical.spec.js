@@ -144,7 +144,7 @@ test.describe('physical media refresh', () => {
     expect(list.open_count + list.more_count).toBe(list.total);
 
     await openWpAdmin(page, '/wp-admin/options-general.php?page=abh-claude');
-    await expect(page.getByText('Physical listing refresh')).toBeVisible();
+    await expect(page.getByText('Physical Listing Refresh')).toBeVisible();
     await expect(page.getByLabel('Once a day, look up new disc editions from UPCMDB')).toBeChecked();
     await expect(page.getByText('you get an admin notice and email')).toBeVisible();
     const box = page.locator('.abh-physical-empty-list');
@@ -190,7 +190,7 @@ test.describe('physical media refresh', () => {
     const rows = page.locator('#abh_catalog_rows .abh-catalog-row');
     const before = await rows.count();
     expect(before).toBeGreaterThan(0);
-    await expect(page.getByText('Saved databases:')).toBeVisible();
+    await expect(page.getByText('Saved Databases:')).toBeVisible();
     await expect(rows.first().locator('.abh-catalog-slot')).toHaveText('Primary');
     await expect(rows.first().locator('.abh-catalog-name')).not.toBeEmpty();
 
@@ -304,7 +304,7 @@ test.describe('physical media refresh', () => {
     // its own.
     const moving = rows.nth(1);
     const id = await moving.getAttribute('data-id');
-    await moving.getByRole('button', { name: 'Move up', exact: true }).click();
+    await moving.getByRole('button', { name: 'Move Up', exact: true }).click();
     const moved = page.locator(`#abh_catalog_rows .abh-catalog-row[data-id="${id}"]`);
     await expect(rows.first()).toHaveAttribute('data-id', id);
     await expect(moved.locator('.abh-catalog-slot')).toHaveText('Primary');
@@ -380,7 +380,7 @@ test.describe('physical media refresh', () => {
     const aheadDb = await ahead.getAttribute('data-provider');
     const aheadValue = await ahead.locator('.abh-catalog-fields input').first().inputValue();
 
-    await mine.getByRole('button', { name: 'Move up', exact: true }).click();
+    await mine.getByRole('button', { name: 'Move Up', exact: true }).click();
 
     // It is the top row now, still on the database it was saved for, holding the
     // key that was pasted into it. The top row carries a box like every other row
@@ -499,7 +499,7 @@ test.describe('physical media refresh', () => {
     await expect(box).toBeVisible();
     await expect(box).toContainText(notice.label);
     await expect(box).toContainText('no disc editions');
-    await expect(box.getByRole('link', { name: 'Dismiss all', exact: true })).toBeVisible();
+    await expect(box.getByRole('link', { name: 'Dismiss All', exact: true })).toBeVisible();
     await box.getByRole('link', { name: 'Dismiss', exact: true }).click();
     // Scope to this notice: the empty-listing warning can name the same film.
     await expect(

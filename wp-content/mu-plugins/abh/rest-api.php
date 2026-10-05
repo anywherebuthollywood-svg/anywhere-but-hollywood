@@ -273,6 +273,7 @@ function abh_rest_list_library( $request ) {
 			'sort'     => 'recent',
 			'page'     => $page,
 			'per_page' => $per,
+			'q'        => (string) $request->get_param( 'q' ),
 		)
 	);
 	$items = array();
@@ -318,8 +319,8 @@ function abh_rest_sanitize_notes( $value ) {
 	if ( function_exists( 'abh_unwrap_notes' ) ) {
 		$notes = abh_unwrap_notes( $notes );
 	}
-	if ( strlen( $notes ) > 1000 ) {
-		$notes = substr( $notes, 0, 1000 );
+	if ( strlen( $notes ) > 4000 ) {
+		$notes = substr( $notes, 0, 4000 );
 	}
 	return $notes;
 }
@@ -546,6 +547,11 @@ add_action(
 							'type'              => 'integer',
 							'default'           => 50,
 							'sanitize_callback' => 'absint',
+						),
+						'q'        => array(
+							'required'          => false,
+							'type'              => 'string',
+							'sanitize_callback' => 'sanitize_text_field',
 						),
 					),
 				),

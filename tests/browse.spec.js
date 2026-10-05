@@ -53,7 +53,7 @@ test('a movie with discs shows physical media', { tag: '@anonymous' }, async ({ 
     found = true;
     const watch = page.locator('.movie-page-watch');
     await expect(watch).toBeVisible();
-    await expect(watch.locator('#abh-discs')).toBeVisible();
+    await expect(page.locator('#abh-discs')).toBeVisible();
     await expect(watch).toContainText('Where to Watch');
     await expect(page.locator('.abh-disc-list .abh-disc-format').first()).toBeVisible();
     await expect(page.locator('.abh-discs-empty')).toHaveCount(0);
