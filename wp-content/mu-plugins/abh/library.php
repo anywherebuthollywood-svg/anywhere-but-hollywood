@@ -1345,7 +1345,7 @@ add_action(
 		$css .= '.library-view-opt:hover,.library-view-opt:focus{color:#2a4657;text-decoration:none;}';
 		$css .= '.library-view-opt.is-active{background:transparent;color:#2a4657;border-bottom-color:#d48b1f;}';
 		$css .= '.library-view-opt.is-active:hover,.library-view-opt.is-active:focus{color:#2a4657;}';
-		// Hover/focus tooltips for the Watchlist and Calendar view icons. The bubble
+		// Hover/focus tooltips for the Watchlist and Watchlog view icons. The bubble
 		// and its arrow sit below the icon and draw from the same theme tokens the
 		// rest of the dark UI uses so they read on the locked dark theme.
 		// The theme's Additional CSS still stamps text-transform:uppercase onto
@@ -1596,7 +1596,7 @@ add_filter( "the_content", function ( $content ) {
 	$toolbar .= '<div class="library-toolbar-modes">';
 	$toolbar .= '<div class="library-view-toggle" role="navigation" aria-label="Watchlist view">';
 	$toolbar .= '<a class="library-view-opt' . ( $viewings ? '' : ' is-active' ) . '" href="' . esc_url( $shelf_url ) . '" aria-label="Watchlist" data-tooltip="Watchlist"' . ( $viewings ? '' : ' aria-current="page"' ) . '>' . abh_library_view_icon( 'library' ) . '</a>';
-	$toolbar .= '<a class="library-view-opt' . ( $viewings ? ' is-active' : '' ) . '" href="' . esc_url( $view_url ) . '" aria-label="Calendar" data-tooltip="Calendar"' . ( $viewings ? ' aria-current="page"' : '' ) . '>' . abh_library_view_icon( 'calendar' ) . '</a>';
+	$toolbar .= '<a class="library-view-opt' . ( $viewings ? ' is-active' : '' ) . '" href="' . esc_url( $view_url ) . '" aria-label="Watchlog" data-tooltip="Watchlog"' . ( $viewings ? ' aria-current="page"' : '' ) . '>' . abh_library_view_icon( 'calendar' ) . '</a>';
 	$toolbar .= '</div>';
 	if ( ! $viewings ) {
 		$counts = function_exists( 'abh_library_watch_filter_counts' ) ? abh_library_watch_filter_counts() : array();

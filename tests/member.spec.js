@@ -215,7 +215,7 @@ test.describe('member', () => {
     await expect(page).toHaveURL(/sort=watched-down/);
     await expect(page.locator('#sort-dropdown option[value="watched-down"]')).toHaveCount(1);
 
-    await page.getByRole('link', { name: 'Calendar', exact: true }).click();
+    await page.getByRole('link', { name: 'Watchlog', exact: true }).click();
     await expect(page).toHaveURL(/view=viewings/);
     await expect(page.locator('.abh-log-calendar')).toContainText(watched);
     await expect(page.locator('.abh-log-cal-item', { hasText: watched })).toHaveCount(1);
@@ -380,7 +380,7 @@ test.describe('member', () => {
 
     await page.goto('/library/');
     await expect(page.locator('.abh-library-grid img')).toHaveCount(1);
-    await page.getByRole('link', { name: 'Calendar', exact: true }).click();
+    await page.getByRole('link', { name: 'Watchlog', exact: true }).click();
     const log = page.locator('.abh-log-calendar');
     await expect(log.locator('.abh-log-cal-format', { hasText: 'Streaming' })).toHaveCount(1);
     await expect(log.locator('.abh-log-cal-format', { hasText: 'DVD' })).toHaveCount(1);
