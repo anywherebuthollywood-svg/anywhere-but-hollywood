@@ -234,7 +234,7 @@ function abh_claude_settings_page() {
 	}
 	$has_key = abh_claude_api_key() !== '';
 	echo '<div class="wrap"><h1>Writeup Drafts</h1>';
-	echo '<p>Compose can ask Claude for a first draft of the writeup, and for a short list of Independent or International films that are not posted yet. Drafts use the five published writeups with the most Facebook engagement. A comment counts as four reactions and a share counts as two. Suggestions use the same posts as a pattern. On Compose you can lean the list toward cult or prestige, and name a genre. Then anything already posted, or anything TMDB does not confirm, is dropped. Nothing is published from either button.</p>';
+	echo '<p>Compose can ask Claude for a first draft of the writeup, and for a short list of Independent or International films that are not posted yet. Drafts use the five published writeups that drew the most link clicks — the site link rides in the Page’s first comment — then the most Facebook engagement. A comment counts as four reactions and a share counts as two. Suggestions use the same posts as a pattern. On Compose you can lean the list toward cult or prestige, and name a genre. Then anything already posted, or anything TMDB does not confirm, is dropped. Nothing is published from either button.</p>';
 	echo '<p><a class="button" href="' . esc_url( admin_url( 'edit.php?post_type=movie&page=abh-compose-writeup' ) ) . '">Compose</a></p>';
 	echo '<form method="post">';
 	wp_nonce_field( 'abh_claude_settings' );
@@ -309,32 +309,42 @@ function abh_claude_settings_page() {
 /**
  * Engagement score for a linked Facebook post.
  *
- * A comment counts as four reactions and a share as two. Dividing by viewers
- * let a post seen by a few hundred people outrank one that drew thousands of
- * replies, so audience size is not the denominator.
+ * A link click carries the most weight. The post's footer points at the first
+ * comment, where the plugin posts the movie writeup link, so Facebook's link
+ * clicks are the one figure tied to people who left for the movie page; a
+ * writeup that drove traffic outranks one that only collected likes. A comment
+ * counts as four reactions and a share as two.
+ * Dividing by viewers let a post seen by a few hundred people outrank one that
+ * drew thousands of replies, so audience size is not the denominator.
  *
  * @param int $movie_id
- * @return int|null Null when the post has no reactions, comments, or shares.
+ * @return int|null Null when the post has no clicks, reactions, comments, or shares.
  */
 function abh_claude_engagement_score( $movie_id ) {
 	if ( ! function_exists( 'abh_fb_insights_get' ) ) {
 		return null;
 	}
-	$ins       = abh_fb_insights_get( $movie_id );
-	$reactions = (int) $ins['reactions'];
+	// A link click — the first comment's site link, counted on the post — is
+	// worth far more than any reaction on Facebook. Keep the weight here so the
+	// ranking is one place to tune.
+	$click_weight = 100;
+	$ins          = abh_fb_insights_get( $movie_id );
+	$reactions    = (int) $ins['reactions'];
 	if ( $reactions < 1 ) {
 		$reactions = (int) $ins['likes'];
 	}
 	$comments = (int) $ins['comments'];
 	$shares   = (int) $ins['shares'];
-	if ( $reactions + $comments + $shares < 1 ) {
+	$clicks   = isset( $ins['clicks'] ) ? (int) $ins['clicks'] : 0;
+	if ( $reactions + $comments + $shares + $clicks < 1 ) {
 		return null;
 	}
-	return $reactions + ( $comments * 4 ) + ( $shares * 2 );
+	return ( $clicks * $click_weight ) + $reactions + ( $comments * 4 ) + ( $shares * 2 );
 }
 
 /**
- * Five published writeups with the highest Facebook engagement score.
+ * Five published writeups with the highest Facebook engagement score, where a
+ * link click — the site link in the Page's first comment — weighs the most.
  *
  * @param int $exclude_id Movie to leave out (the one being drafted).
  * @return array[] Each item: id, title, year, score, text, notes.
@@ -443,7 +453,7 @@ function abh_claude_render_style_examples( $exclude_id = 0 ) {
 		echo ': ' . esc_html( implode( ', ', $names ) );
 	}
 	echo '</summary>';
-	echo '<p class="description">These five published writeups, ranked by Facebook engagement, go with Draft with Claude. A comment counts as four reactions and a share as two. Related posts you attach are separate.</p>';
+	echo '<p class="description">These five published writeups, ranked by Facebook engagement, go with Draft with Claude. Link clicks count most — the site link rides in the Page’s first comment — then a comment as four reactions and a share as two. Related posts you attach are separate.</p>';
 	foreach ( $examples as $i => $row ) {
 		$label = trim( (string) $row['title'] );
 		if ( $row['year'] !== '' ) {

@@ -332,3 +332,51 @@ add_action(
 	},
 	40
 );
+
+/**
+ * Copy-ready links for the outlets a person sends by hand.
+ *
+ * Facebook posts its own link into the first comment. Email and SMS are sent
+ * by a human, so the tagged URL is handed over instead: the same movie page,
+ * told apart by the landing counter as `email` and `sms`. Nothing sends here.
+ *
+ * @param int $movie_id Movie post ID.
+ * @return string
+ */
+function abh_movie_share_links_html( $movie_id ) {
+	$movie_id = (int) $movie_id;
+	if ( $movie_id < 1 || ! function_exists( 'abh_movie_click_url' ) ) {
+		return '';
+	}
+	$rows = array(
+		'abh_share_email' => array( 'Email', abh_movie_click_url( $movie_id, 'email', 'share', 'email' ) ),
+		'abh_share_sms'   => array( 'SMS', abh_movie_click_url( $movie_id, 'sms', 'share', 'sms' ) ),
+	);
+	$inner = '';
+	foreach ( $rows as $id => $row ) {
+		list( $label, $url ) = $row;
+		if ( $url === '' ) {
+			continue;
+		}
+		$inner .= '<p><label for="' . esc_attr( $id ) . '">' . esc_html( $label ) . '</label></p>';
+		$inner .= '<textarea id="' . esc_attr( $id ) . '" class="large-text code" rows="2" readonly>' . esc_textarea( $url ) . '</textarea>';
+		$inner .= '<p><button type="button" class="button" data-abh-copy-from="' . esc_attr( $id ) . '">Copy ' . esc_html( $label ) . ' Link</button></p>';
+	}
+	if ( $inner === '' ) {
+		return '';
+	}
+	$js = '(function(){var bs=document.querySelectorAll("[data-abh-copy-from]");'
+		. 'for(var i=0;i<bs.length;i++){(function(b){var box=document.getElementById(b.getAttribute("data-abh-copy-from"));'
+		. 'if(!box)return;var was=b.textContent;function done(){b.textContent="Copied";'
+		. 'window.setTimeout(function(){b.textContent=was;},1500);}'
+		. 'b.addEventListener("click",function(){if(navigator.clipboard&&navigator.clipboard.writeText){'
+		. 'navigator.clipboard.writeText(box.value).then(done,function(){box.select();document.execCommand("copy");done();});'
+		. '}else{box.select();document.execCommand("copy");done();}});})(bs[i]);}})();';
+	return '<div class="abh-field abh-share-links">'
+		. '<label>Links to Send</label>'
+		. $inner
+		. '<p class="description">Tagged so the Landings column knows which outlet sent the reader — email reads as email, SMS as sms. Paste it into the email or the text. Nothing sends by itself.</p>'
+		. '<script>' . $js . '</script>'
+		. '</div>';
+}
+

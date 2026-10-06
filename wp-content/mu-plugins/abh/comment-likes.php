@@ -213,6 +213,9 @@ function abh_comment_like_notify( $comment, $liker_id ) {
 	$post  = get_post( (int) $comment->comment_post_ID );
 	$title = $post ? get_the_title( $post ) : 'a movie';
 	$link  = get_comment_link( $comment );
+	if ( function_exists( 'abh_email_click_url' ) ) {
+		$link = abh_email_click_url( $link, 'comment_like' );
+	}
 	$snippet = wp_strip_all_tags( $comment->comment_content );
 	if ( strlen( $snippet ) > 180 ) {
 		$snippet = substr( $snippet, 0, 177 ) . '...';

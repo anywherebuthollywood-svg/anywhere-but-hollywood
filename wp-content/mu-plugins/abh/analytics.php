@@ -118,8 +118,27 @@ function abh_analytics_settings_page() {
 			update_option( 'abh_ga_measurement_id', $raw, false );
 			echo '<div class="updated"><p>Saved.</p></div>';
 		}
+		$ips     = isset( $_POST['abh_landing_ignore_ips'] ) ? (string) wp_unslash( $_POST['abh_landing_ignore_ips'] ) : '';
+		$kept    = array();
+		$dropped = array();
+		foreach ( preg_split( '/[\s,]+/', $ips ) as $one ) {
+			$one = trim( (string) $one );
+			if ( $one === '' ) {
+				continue;
+			}
+			if ( filter_var( $one, FILTER_VALIDATE_IP ) ) {
+				$kept[] = $one;
+			} else {
+				$dropped[] = $one;
+			}
+		}
+		update_option( 'abh_landing_ignore_ips', implode( "\n", array_unique( $kept ) ), false );
+		if ( $dropped ) {
+			echo '<div class="error"><p>Not an address, so not saved: <code>' . esc_html( implode( ', ', array_unique( $dropped ) ) ) . '</code>.</p></div>';
+		}
 	}
-	$id = (string) get_option( 'abh_ga_measurement_id', '' );
+	$id  = (string) get_option( 'abh_ga_measurement_id', '' );
+	$ips = (string) get_option( 'abh_landing_ignore_ips', '' );
 	echo '<div class="wrap">';
 	echo '<h1>Analytics</h1>';
 	echo '<p>Create a GA4 property at <a href="https://analytics.google.com/" target="_blank" rel="noopener noreferrer">analytics.google.com</a>. Admin → Create property → Web stream for <code>https://anywherebuthollywood.com</code>. Paste the Measurement ID here.</p>';
@@ -127,7 +146,10 @@ function abh_analytics_settings_page() {
 	echo '<form method="post">';
 	wp_nonce_field( 'abh_analytics_settings' );
 	echo '<table class="form-table"><tr><th scope="row"><label for="abh_ga_measurement_id">Measurement ID</label></th><td>';
-	echo '<input id="abh_ga_measurement_id" name="abh_ga_measurement_id" type="text" class="regular-text code" value="' . esc_attr( $id ) . '" placeholder="G-XXXXXXXX" autocomplete="off" /></td></tr></table>';
+	echo '<input id="abh_ga_measurement_id" name="abh_ga_measurement_id" type="text" class="regular-text code" value="' . esc_attr( $id ) . '" placeholder="G-XXXXXXXX" autocomplete="off" /></td></tr>';
+	echo '<tr><th scope="row"><label for="abh_landing_ignore_ips">Ignore these addresses</label></th><td>';
+	echo '<textarea id="abh_landing_ignore_ips" name="abh_landing_ignore_ips" rows="4" class="regular-text code" placeholder="203.0.113.7" autocomplete="off">' . esc_textarea( $ips ) . '</textarea>';
+	echo '<p class="description">One address per line. Page views from these addresses are not counted by the landing counter on movie pages — useful for your own browser and the office. Nothing else is stored about a visitor, and staff accounts are already excluded.</p></td></tr></table>';
 	echo '<p><button type="submit" class="button button-primary" name="abh_analytics_save" value="1">Save</button></p>';
 	echo '</form></div>';
 }

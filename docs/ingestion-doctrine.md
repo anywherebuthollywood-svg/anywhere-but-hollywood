@@ -225,7 +225,7 @@ tree. It was built for other reasons and it fits.
 
 | Capability | Where |
 |---|---|
-| Voice-matched synthesis | `claude-draft.php` (5 highest-engagement Facebook writeups as voice examples) |
+| Voice-matched synthesis | `claude-draft.php` (5 Facebook writeups with the most link clicks — the site link rides in the Page's first comment — then the most engagement, as voice examples) |
 | Proposes without publishing | `claude-draft.php`, stated in its header |
 | Physical-discovery leg | `abh_claude_physical_from_claude()` |
 | Scheduled publication + future go-live + Quick Edit | `editorial.php`, `abh_list=scheduled` |

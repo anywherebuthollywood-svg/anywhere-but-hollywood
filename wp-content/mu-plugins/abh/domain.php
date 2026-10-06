@@ -23,6 +23,78 @@ function abh_public_permalink( $post_id ) {
 	return untrailingslashit( abh_public_home() ) . $path;
 }
 
+/**
+ * Tag a URL with the campaign quadruple the landing counter reads.
+ *
+ * utm_source names the outlet or medium the reader arrived from (`facebook`,
+ * `bluesky`, `email`, `sms`) and utm_content names the placement within it
+ * (`first_comment`, `confirm`, `comment_like`). Empty values are left off
+ * entirely, so a tagged link stays readable instead of carrying blank keys.
+ *
+ * @param string $url      Absolute URL.
+ * @param string $source   utm_source.
+ * @param string $content  utm_content.
+ * @param string $medium   utm_medium.
+ * @param string $campaign utm_campaign.
+ * @return string
+ */
+function abh_tag_url( $url, $source, $content = "", $medium = "", $campaign = "" ) {
+	$url = (string) $url;
+	if ( $url === "" ) {
+		return "";
+	}
+	$args = array();
+	foreach (
+		array(
+			"utm_source"   => $source,
+			"utm_medium"   => $medium,
+			"utm_campaign" => $campaign,
+			"utm_content"  => $content,
+		) as $key => $value
+	) {
+		$value = sanitize_key( (string) $value );
+		if ( $value !== "" ) {
+			$args[ $key ] = $value;
+		}
+	}
+	if ( ! $args ) {
+		return $url;
+	}
+	return add_query_arg( $args, $url );
+}
+
+/**
+ * The movie's public URL, tagged for the landing counter.
+ *
+ * @param int    $movie_id Movie post ID.
+ * @param string $source   utm_source.
+ * @param string $content  utm_content.
+ * @param string $medium   utm_medium.
+ * @param string $campaign utm_campaign.
+ * @return string
+ */
+function abh_movie_click_url( $movie_id, $source, $content = "", $medium = "", $campaign = "" ) {
+	$url = abh_public_permalink( (int) $movie_id );
+	if ( ! is_string( $url ) || $url === "" ) {
+		return "";
+	}
+	return abh_tag_url( $url, $source, $content, $medium, $campaign );
+}
+
+/**
+ * The same URL tagged as email traffic: channel email, placement named.
+ *
+ * Shared by the confirmation mail and the comment notification mails, so all
+ * three read the same way in the Landings column.
+ *
+ * @param string $url       Absolute URL.
+ * @param string $placement utm_content.
+ * @return string
+ */
+function abh_email_click_url( $url, $placement ) {
+	return abh_tag_url( $url, "email", $placement, "email" );
+}
+
 function abh_request_host() {
 	$host = isset( $_SERVER["HTTP_HOST"] ) ? (string) $_SERVER["HTTP_HOST"] : "";
 	$host = strtolower( preg_replace( "/:\d+$/", "", $host ) );
