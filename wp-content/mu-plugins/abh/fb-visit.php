@@ -41,7 +41,7 @@ function abh_guest_log_markup() {
 	return $html;
 }
 
-function abh_movie_related_name_set( $raw, $from_cast = false ) {
+function abh_movie_related_name_set( $raw, $from_cast = false, $limit = 0 ) {
 	$raw = is_string( $raw ) ? trim( $raw ) : '';
 	if ( $raw === '' ) {
 		return array();
@@ -57,6 +57,10 @@ function abh_movie_related_name_set( $raw, $from_cast = false ) {
 		$name = trim( $name );
 		if ( $name !== '' ) {
 			$set[ $name ] = true;
+		}
+		// Billing order is the stored order, so the first N names are the leads.
+		if ( $limit > 0 && count( $set ) >= $limit ) {
+			break;
 		}
 	}
 	return $set;
@@ -97,7 +101,7 @@ function abh_movie_related_fingerprint( $movie_id ) {
 	$writers   = abh_movie_related_name_set( (string) get_post_meta( $movie_id, 'cf_writers', true ) );
 	$camera    = abh_movie_related_name_set( (string) get_post_meta( $movie_id, 'cf_cinematography', true ) );
 	$music     = abh_movie_related_name_set( (string) get_post_meta( $movie_id, 'cf_music', true ) );
-	$cast      = abh_movie_related_name_set( (string) get_post_meta( $movie_id, 'cf_cast', true ), true );
+	$cast      = abh_movie_related_name_set( (string) get_post_meta( $movie_id, 'cf_cast', true ), true, 6 );
 	$collection = array();
 	$coll_id    = preg_replace( '/\D/', '', (string) get_post_meta( $movie_id, 'cf_collection_id', true ) );
 	if ( $coll_id !== '' ) {
@@ -106,13 +110,17 @@ function abh_movie_related_fingerprint( $movie_id ) {
 		$collection = abh_movie_related_name_set( (string) get_post_meta( $movie_id, 'cf_collection_name', true ) );
 	}
 	return array(
-		'genres'     => abh_movie_related_name_set( (string) get_post_meta( $movie_id, 'cf_genres', true ) ),
-		'directors'  => $directors,
-		'people'     => $directors + $writers + $camera + $music + $cast,
-		'studios'    => abh_movie_related_name_set( (string) get_post_meta( $movie_id, 'cf_production_companies', true ) ),
-		'collection' => $collection,
-		'countries'  => abh_movie_related_country_set( $movie_id ),
-		'year'       => (int) get_post_meta( $movie_id, 'cf_release_year', true ),
+		'genres'         => abh_movie_related_name_set( (string) get_post_meta( $movie_id, 'cf_genres', true ) ),
+		'directors'      => $directors,
+		'writers'        => $writers,
+		'cinematography' => $camera,
+		'music'          => $music,
+		'cast'           => $cast,
+		'people'         => $directors + $writers + $camera + $music + $cast,
+		'studios'        => abh_movie_related_name_set( (string) get_post_meta( $movie_id, 'cf_production_companies', true ) ),
+		'collection'     => $collection,
+		'countries'      => abh_movie_related_country_set( $movie_id ),
+		'year'           => (int) get_post_meta( $movie_id, 'cf_release_year', true ),
 	);
 }
 
@@ -123,30 +131,118 @@ function abh_movie_related_set_count( $left, $right ) {
 	return count( array_intersect_key( $left, $right ) );
 }
 
-function abh_movie_related_fingerprint_score( $source, $other ) {
-	$genres     = abh_movie_related_set_count( $source['genres'], $other['genres'] );
-	$directors  = abh_movie_related_set_count( $source['directors'], $other['directors'] );
-	$people     = abh_movie_related_set_count( $source['people'], $other['people'] );
-	$studios    = abh_movie_related_set_count( $source['studios'], $other['studios'] );
-	$collection = abh_movie_related_set_count( $source['collection'], $other['collection'] );
-	$source_countries = abh_movie_related_country_match_set( isset( $source['countries'] ) ? $source['countries'] : array() );
-	$other_countries  = isset( $other['countries'] ) ? $other['countries'] : array();
+function abh_movie_related_fp_set( $fingerprint, $key ) {
+	return ( is_array( $fingerprint ) && isset( $fingerprint[ $key ] ) && is_array( $fingerprint[ $key ] ) ) ? $fingerprint[ $key ] : array();
+}
+
+/**
+ * Document frequency of every term, per category, across the candidate corpus.
+ *
+ * @param array $fingerprints id => fingerprint.
+ * @return array category => term => number of films carrying it.
+ */
+function abh_movie_related_df( $fingerprints ) {
+	$df = array();
+	foreach ( $fingerprints as $fingerprint ) {
+		foreach ( array( 'genres', 'directors', 'writers', 'cinematography', 'music', 'cast', 'studios', 'countries' ) as $kind ) {
+			$set = abh_movie_related_fp_set( $fingerprint, $kind );
+			foreach ( $set as $term => $unused ) {
+				if ( ! isset( $df[ $kind ][ $term ] ) ) {
+					$df[ $kind ][ $term ] = 0;
+				}
+				$df[ $kind ][ $term ]++;
+			}
+		}
+	}
+	return $df;
+}
+
+/**
+ * Inverse document frequency, normalised to roughly 0..1.
+ *
+ * A term in every film scores ~0, a term carried by one film scores ~1. This is
+ * what separates a shared director from a shared "Comedy", and what deflates
+ * boilerplate studios without a hardcoded blocklist.
+ */
+function abh_movie_related_term_weight( $kind, $term, $df, $corpus ) {
+	$corpus = (int) $corpus;
+	$seen   = isset( $df[ $kind ][ $term ] ) ? (int) $df[ $kind ][ $term ] : 0;
+	if ( $corpus < 2 || $seen < 1 ) {
+		return 1.0;
+	}
+	$weight = log( ( $corpus + 1 ) / ( $seen + 1 ) ) / log( $corpus + 1 );
+	if ( $weight < 0.05 ) {
+		$weight = 0.05;
+	}
+	return $weight > 1.0 ? 1.0 : $weight;
+}
+
+/**
+ * Weighted overlap of two term sets: every shared term contributes its category
+ * base weight damped by how common that term is in the corpus.
+ *
+ * $decay lowers the value of later entries in an ordered set. Cast is stored in
+ * billing order, so a shared lead is worth more than a shared bit player.
+ */
+function abh_movie_related_set_weight( $left, $right, $base, $kind, $df, $corpus, $decay = 0.0 ) {
+	if ( ! $left || ! $right ) {
+		return 0.0;
+	}
+	$sum = 0.0;
+	$i   = 0;
+	foreach ( $left as $term => $unused ) {
+		if ( isset( $right[ $term ] ) ) {
+			$factor = $decay > 0.0 ? max( 0.3, 1.0 - ( $decay * $i ) ) : 1.0;
+			$sum   += $base * $factor * abh_movie_related_term_weight( $kind, $term, $df, $corpus );
+		}
+		$i++;
+	}
+	return $sum;
+}
+
+/**
+ * Score one candidate fingerprint against the source.
+ *
+ * $df and $corpus are the corpus statistics from abh_movie_related_df(). When
+ * they are absent the original flat weights are used, so callers that only have
+ * two fingerprints still get a sane ordering.
+ */
+function abh_movie_related_fingerprint_score( $source, $other, $df = array(), $corpus = 0 ) {
+	$genres     = abh_movie_related_set_count( abh_movie_related_fp_set( $source, 'genres' ), abh_movie_related_fp_set( $other, 'genres' ) );
+	$directors  = abh_movie_related_set_count( abh_movie_related_fp_set( $source, 'directors' ), abh_movie_related_fp_set( $other, 'directors' ) );
+	$people     = abh_movie_related_set_count( abh_movie_related_fp_set( $source, 'people' ), abh_movie_related_fp_set( $other, 'people' ) );
+	$studios    = abh_movie_related_set_count( abh_movie_related_fp_set( $source, 'studios' ), abh_movie_related_fp_set( $other, 'studios' ) );
+	$collection = abh_movie_related_set_count( abh_movie_related_fp_set( $source, 'collection' ), abh_movie_related_fp_set( $other, 'collection' ) );
+	$source_countries = abh_movie_related_country_match_set( abh_movie_related_fp_set( $source, 'countries' ) );
+	$other_countries  = abh_movie_related_fp_set( $other, 'countries' );
 	$countries        = $source_countries ? abh_movie_related_set_count( $source_countries, $other_countries ) : 0;
 	if ( $collection < 1 && $people < 1 && ( $genres + $countries ) < 2 ) {
 		return 0;
 	}
-	$score  = $collection ? 16 : 0;
-	$score += 10 * $directors;
-	$score += 6 * max( 0, $people - $directors );
-	$score += 3 * $genres;
-	$score += 4 * $countries;
-	$score += 2 * $studios;
 	$source_year = (int) $source['year'];
 	$other_year  = (int) $other['year'];
-	if ( $source_year >= 1900 && $other_year >= 1900 && (int) floor( $source_year / 10 ) === (int) floor( $other_year / 10 ) ) {
-		$score += 1;
+	$same_decade = $source_year >= 1900 && $other_year >= 1900 && (int) floor( $source_year / 10 ) === (int) floor( $other_year / 10 );
+
+	if ( ! $df || $corpus < 2 ) {
+		$score  = $collection ? 16 : 0;
+		$score += 10 * $directors;
+		$score += 6 * max( 0, $people - $directors );
+		$score += 3 * $genres;
+		$score += 4 * $countries;
+		$score += 2 * $studios;
+		return $score + ( $same_decade ? 1 : 0 );
 	}
-	return $score;
+
+	$score  = $collection ? 24.0 : 0.0;
+	$score += abh_movie_related_set_weight( abh_movie_related_fp_set( $source, 'directors' ), abh_movie_related_fp_set( $other, 'directors' ), 14, 'directors', $df, $corpus );
+	$score += abh_movie_related_set_weight( abh_movie_related_fp_set( $source, 'writers' ), abh_movie_related_fp_set( $other, 'writers' ), 8, 'writers', $df, $corpus );
+	$score += abh_movie_related_set_weight( abh_movie_related_fp_set( $source, 'cinematography' ), abh_movie_related_fp_set( $other, 'cinematography' ), 5, 'cinematography', $df, $corpus );
+	$score += abh_movie_related_set_weight( abh_movie_related_fp_set( $source, 'music' ), abh_movie_related_fp_set( $other, 'music' ), 5, 'music', $df, $corpus );
+	$score += abh_movie_related_set_weight( abh_movie_related_fp_set( $source, 'cast' ), abh_movie_related_fp_set( $other, 'cast' ), 5, 'cast', $df, $corpus, 0.14 );
+	$score += abh_movie_related_set_weight( $source_countries, $other_countries, 5, 'countries', $df, $corpus );
+	$score += abh_movie_related_set_weight( abh_movie_related_fp_set( $source, 'genres' ), abh_movie_related_fp_set( $other, 'genres' ), 4, 'genres', $df, $corpus );
+	$score += abh_movie_related_set_weight( abh_movie_related_fp_set( $source, 'studios' ), abh_movie_related_fp_set( $other, 'studios' ), 3, 'studios', $df, $corpus );
+	return $score + ( $same_decade ? 1.0 : 0.0 );
 }
 
 function abh_movie_related_tmdb_ids( $movie_id, $seen, $need ) {
@@ -179,13 +275,33 @@ function abh_movie_related_tmdb_ids( $movie_id, $seen, $need ) {
 			),
 		)
 	);
-	$scored = array();
+	$candidates = array();
 	foreach ( $q->posts as $id ) {
 		$id = (int) $id;
 		if ( $id < 1 || isset( $seen[ $id ] ) ) {
 			continue;
 		}
-		$score = abh_movie_related_fingerprint_score( $source, abh_movie_related_fingerprint( $id ) );
+		$candidates[] = $id;
+	}
+	if ( ! $candidates ) {
+		return array();
+	}
+
+	// One bulk meta prime, then one fingerprint per film that is reused for the
+	// corpus statistics and for scoring. Without the statistics every shared
+	// term is worth its flat weight, which is how "Comedy" ends up ranking
+	// alongside a shared cinematographer.
+	update_meta_cache( 'post', $candidates );
+	$fingerprints = array();
+	foreach ( $candidates as $id ) {
+		$fingerprints[ $id ] = abh_movie_related_fingerprint( $id );
+	}
+	$df     = abh_movie_related_df( $fingerprints );
+	$corpus = count( $fingerprints );
+
+	$scored = array();
+	foreach ( $candidates as $id ) {
+		$score = abh_movie_related_fingerprint_score( $source, $fingerprints[ $id ], $df, $corpus );
 		if ( $score < 1 ) {
 			continue;
 		}
@@ -233,7 +349,14 @@ function abh_movie_related_ids( $movie_id, $limit = 6 ) {
 	}
 
 	if ( count( $ids ) < $limit ) {
-		foreach ( abh_movie_related_tmdb_ids( $movie_id, $seen, $limit - count( $ids ) ) as $id ) {
+		// $push, not the scorer, is what enforces on-site, so the ranked list has
+		// to be walked until enough on-site films fill the row. Slicing to exactly
+		// the remaining need let an off-site high scorer burn a slot: the row then
+		// fell through to the recency fallback while a ranked on-site film sat one
+		// place below the cut. Over-fetch instead — every candidate is already
+		// fingerprinted and scored, so the extra ids cost an array copy, not a query.
+		$want = max( ( $limit - count( $ids ) ) * 4, 24 );
+		foreach ( abh_movie_related_tmdb_ids( $movie_id, $seen, $want ) as $id ) {
 			$push( $id );
 		}
 	}

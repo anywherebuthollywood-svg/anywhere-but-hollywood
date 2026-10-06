@@ -123,13 +123,13 @@ scheduled, never published.** The human gate is a veto, not a queue.
 
 ## 5. More Like This — what to change
 
-The current score, from `abh_movie_related_fingerprint_score()`:
+The score this section opened with, from `abh_movie_related_fingerprint_score()`:
 
 > collection 16 · director 10 · people 6 · countries 4 · genres 3 · studios 2 · same decade 1
 
 gated on "collection, or a shared person, or genres + countries ≥ 2".
 
-Six things are wrong with it, roughly in order of how much they cost:
+Six things were wrong with it, roughly in order of how much they cost:
 
 1. **People are role-blind.** `people` is directors + writers + cinematography + music + cast,
    merged into one set. A shared composer scores 6, the same as a shared lead actor. Split the
@@ -148,6 +148,90 @@ Six things are wrong with it, roughly in order of how much they cost:
 6. **It is global.** `abh_movie_related_ids()` does not know who is looking, though the library
    and follow tables do. Boosting directors and labels the reader has already saved is cheap and
    changes the section from plausible to personal.
+
+### What shipped
+
+Items 1 to 4 are fixed in `fb-visit.php`. Every shared term is now weighted by how rare it is
+across the candidate corpus — `log( (films + 1) / (films_with_term + 1) )`, normalised to 0–1 —
+and `people` was split back into the roles it was flattening:
+
+> director 14 · writer 8 · cinematographer 5 · composer 5 · cast 5 · countries 5 · genres 4
+> · studios 3 · franchise 24 flat
+
+Cast keeps a −14% decay per billing position, because `cf_cast` is a list and the lead is not
+the sixth-billed player.
+
+One number does most of the work. The corpus is **212 films** — 335 are published, 212 carry
+editorial copy — and inside it `drama` is carried by 93 films (`idf 0.15`), `science fiction`
+by 58 (`0.24`), `US` by 116 (`0.11`), while the rarest director sits at `0.74`. So three shared
+common genres plus a shared country now sum to about 3 where a shared director is worth about
+11. That closes items 2 and 3 together, and multiplicity can no longer beat specificity.
+
+Across all 212 films, against the flat weights:
+
+| | flat | IDF |
+|---|---|---|
+| genre-only outranked every strong match | 12 (18% of 66 eligible) | 4 (6%) |
+| top 6 slots sharing a strong signal | 75 / 396 | 83 / 396 |
+
+Slot 1 flipped from a genre-only neighbour to a real match on 12 films. The clearest is
+`Alphaville → King Lear`: the old code gave a shared **director** (10 points) less than three
+shared genres plus country plus decade (14 points). `Lost Highway → The City of Lost Children`
+is item 1 — both are Badalamenti scores, and a shared composer used to be worth exactly what a
+shared bit-part actor was worth.
+
+Two honest corrections. **Item 4 barely applied here.** In a boutique catalog the busiest studio
+is The Cannon Group at 6 of 212 films (`idf 0.64`), so there was no `Warner`-shaped boilerplate
+to deflate — the studio axis turns out to be unusually informative, and IDF lets it be. And
+**146 of the 212 films have no strong match in the catalog at all**, so their six slots are
+necessarily genre and era neighbours. That is the corpus, not the scorer.
+
+Cost is unchanged: one bulk `update_meta_cache()` primes the candidates, each fingerprint is
+built once and reused for both the statistics and the scoring, and `abh_movie_related_ids()`
+still runs in about 17 ms.
+
+#### The on-site filter was running after the cut
+
+One more defect surfaced on *The Company of Wolves*. `abh_movie_related_ids()` sliced the ranked
+list to the number of slots still open **before** `$push` checked
+`abh_claude_related_is_on_site()`. Off-site candidates therefore burned slots: the row walked a
+top six that included them, `$push` dropped the off-site ids, and the row fell through to the
+**recency fallback** — the newest films in the catalog — while a ranked on-site film sat one place
+below the cut.
+
+That is not a corner case. Across the corpus, **116 of the 200 films that produce any ranked
+candidate lose at least one slot this way, 179 slots in total**, and four films lose four of their
+six. *The Company of Wolves* is the readable example: the sixth card was *BlackBerry (2023)* — the
+newest film in the catalog — shown ahead of the seventh-ranked on-site film, while the film that
+actually wasted the slot, *A Dark Song (2016)*, is off-site by one country and two genres.
+
+The fix over-fetches the ranked list (`remaining × 4`, floor 24) and lets `$push` — which already
+enforces on-site, dedupe and the cap — decide when to stop. Every candidate is fingerprinted and
+scored regardless, so the extra ids are an array copy, not a query. *The Company of Wolves* now
+ends on *The Lair of the White Worm (1988)* instead of *BlackBerry*. The recency fallback still
+exists for films with fewer than six on-site matches; it just fires far less often.
+
+#### What the scorer still cannot see
+
+*The Company of Wolves* is also a good test of the remaining limit. *Ninja III: The Domination
+(1984)* ranks second behind *Lifeforce (1985)*:
+
+> `4 × idf(horror) + 4 × idf(fantasy) + 3 × idf(the cannon group) + decade`
+> `= 1.99 + 2.00 + 1.00 = 4.99`
+
+Both are Cannon Group British horror-fantasy from the early 80s, which is exactly the axis a
+collector groups by — but *Ninja III* shares nothing else with *The Company of Wolves*, and one
+shared boutique studio (`idf 0.67`) is worth about two shared common genres. This is item 5 again:
+the scorer is a term-vector match with no vocabulary for tone or subgenre, so a Cannon ninja film
+and a Cannon Angela Carter adaptation sit the same distance from the source. Studios are left alone
+here because item 4 found the boutique studio axis unusually informative; the honest fix is the
+era/tone axis, not a smaller studio weight.
+
+### Still open
+
+Item 5 (**era distance**) and item 6 (**personalisation**) are untouched. The second scoring
+pass is also why the score became a float — the old integer ties were exactly what let post date
+decide the running order.
 
 For the physical feed specifically the fingerprint wants a **seventh axis: the label.**
 `abh_edition_label_brand()` and `abh_edition_label_kind()` already parse a label into brand and
