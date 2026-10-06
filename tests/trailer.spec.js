@@ -55,6 +55,73 @@ test('the trailer picker chooses the newest official YouTube trailer', { tag: '@
   expect(res.teaser_only.key).toBe('onlyTeaser');
 });
 
+test('a pasted trailer link resolves to a YouTube video id', { tag: '@local' }, () => {
+  const res = wp('url-key');
+  expect(res.error).toBeUndefined();
+  // The shapes staff paste when TMDB has no trailer.
+  expect(res.keys['https://www.youtube.com/watch?v=dfeUzm6KF4g']).toBe('dfeUzm6KF4g');
+  expect(res.keys['https://www.youtube.com/watch?v=dfeUzm6KF4g&t=30s']).toBe('dfeUzm6KF4g');
+  expect(res.keys['http://youtube.com/watch?v=abc123XYZ_-']).toBe('abc123XYZ_-');
+  expect(res.keys['https://m.youtube.com/watch?v=dfeUzm6KF4g']).toBe('dfeUzm6KF4g');
+  expect(res.keys['https://youtu.be/dfeUzm6KF4g']).toBe('dfeUzm6KF4g');
+  expect(res.keys['https://youtu.be/dfeUzm6KF4g?si=xyz']).toBe('dfeUzm6KF4g');
+  expect(res.keys['https://www.youtube.com/shorts/dfeUzm6KF4g']).toBe('dfeUzm6KF4g');
+  expect(res.keys['https://www.youtube.com/embed/dfeUzm6KF4g']).toBe('dfeUzm6KF4g');
+  expect(res.keys['https://www.youtube-nocookie.com/embed/dfeUzm6KF4g']).toBe('dfeUzm6KF4g');
+  // A bare video id counts too.
+  expect(res.keys['dfeUzm6KF4g']).toBe('dfeUzm6KF4g');
+  // Anything the player cannot play gets no id, so it is refused on save.
+  expect(res.keys['']).toBe('');
+  expect(res.keys['https://vimeo.com/12345678']).toBe('');
+  expect(res.keys['https://www.youtube.com/watch?v=']).toBe('');
+  expect(res.keys['not a url']).toBe('');
+  expect(res.keys['https://www.youtube.com/']).toBe('');
+});
+
+test('a hand-typed trailer outlives a TMDB refresh', { tag: '@local' }, () => {
+  test.skip(!fixtureAvailable, FIXTURE_SKIP);
+  const res = wp('manual');
+  expect(res.error, res.error).toBeUndefined();
+
+  // Baseline: an unlocked hand-set trailer is exactly what a refresh throws
+  // away, which is why the Compose field has to lock what it writes.
+  expect(res.unlocked.key).toBe('');
+  expect(res.unlocked.over).toBe('Playwright overview');
+
+  // Compose takes a youtu.be link and stores the canonical watch URL.
+  expect(res.saved.warning).toBe('');
+  expect(res.saved.meta.key).toBe('dfeUzm6KF4g');
+  expect(res.saved.meta.url).toBe('https://www.youtube.com/watch?v=dfeUzm6KF4g');
+  expect(res.saved.meta.site).toBe('YouTube');
+  expect(res.saved.meta.name).toBe('Playwright Manual');
+  expect(res.saved.meta.locks).toEqual(
+    expect.arrayContaining(['cf_trailer_url', 'cf_trailer_key', 'cf_trailer_site', 'cf_trailer_name'])
+  );
+
+  // The next refresh ran (it rewrote the overview) but left the trailer alone.
+  expect(res.survived.over).toBe('Playwright second pass');
+  expect(res.survived.key).toBe('dfeUzm6KF4g');
+  expect(res.survived.url).toBe('https://www.youtube.com/watch?v=dfeUzm6KF4g');
+  expect(res.survived.site).toBe('YouTube');
+  expect(res.survived.name).toBe('Playwright Manual');
+
+  // A link the player cannot use is refused, and the trailer is left alone.
+  expect(res.rejected.warning).toMatch(/YouTube/);
+  expect(res.rejected.meta.key).toBe('dfeUzm6KF4g');
+  expect(res.rejected.meta.url).toBe('https://www.youtube.com/watch?v=dfeUzm6KF4g');
+
+  // A bare video id counts too, and lands as a canonical watch URL.
+  expect(res.bare.warning).toBe('');
+  expect(res.bare.meta.key).toBe('bareKey12345');
+  expect(res.bare.meta.url).toBe('https://www.youtube.com/watch?v=bareKey12345');
+
+  // Emptying the field is a deliberate removal, and the lock stays behind.
+  expect(res.cleared.meta.key).toBe('');
+  expect(res.cleared.meta.url).toBe('');
+  expect(res.cleared.meta.site).toBe('');
+  expect(res.cleared.meta.locks).toEqual(expect.arrayContaining(['cf_trailer_key']));
+});
+
 test.describe('trailer embed on the writeup page', () => {
   let movie;
 

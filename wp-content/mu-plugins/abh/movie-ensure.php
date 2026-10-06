@@ -182,6 +182,47 @@ function abh_tmdb_pick_trailer( $details ) {
 }
 
 /**
+ * YouTube video id from a trailer link a person pasted, or '' when it is not YouTube.
+ *
+ * Inverse of the URL built above. Accepts the shapes staff actually paste:
+ * watch links, youtu.be short links, shorts, embeds, live, and a bare video id.
+ * The player is YouTube-only, so anything else returns ''.
+ *
+ * @param string $url Pasted trailer URL or video id.
+ * @return string Video id, or '' when the value is not a YouTube video.
+ */
+function abh_trailer_key_from_url( $url ) {
+	$url = trim( (string) $url );
+	if ( $url === '' ) {
+		return '';
+	}
+	// A bare video id, with no scheme, host, or query of its own.
+	if ( strpos( $url, '/' ) === false && strpos( $url, ':' ) === false ) {
+		return preg_match( '/^[A-Za-z0-9_-]{6,}$/', $url ) ? $url : '';
+	}
+	$host  = strtolower( (string) wp_parse_url( $url, PHP_URL_HOST ) );
+	$path  = (string) wp_parse_url( $url, PHP_URL_PATH );
+	$query = (string) wp_parse_url( $url, PHP_URL_QUERY );
+	if ( $host === 'youtu.be' ) {
+		return preg_match( '#^/([A-Za-z0-9_-]{6,})#', $path, $m ) ? $m[1] : '';
+	}
+	if ( ! preg_match( '~(^|\.)youtube(-nocookie)?\.com$~', $host ) ) {
+		return '';
+	}
+	if ( preg_match( '#^/(?:embed|shorts|v|live)/([A-Za-z0-9_-]{6,})#', $path, $m ) ) {
+		return $m[1];
+	}
+	if ( $query !== '' ) {
+		$args = array();
+		parse_str( $query, $args );
+		if ( isset( $args['v'] ) && preg_match( '/^[A-Za-z0-9_-]{6,}$/', (string) $args['v'] ) ) {
+			return (string) $args['v'];
+		}
+	}
+	return '';
+}
+
+/**
  * Prefer US theatrical certification; fall back to any US cert, then first non-empty.
  */
 function abh_tmdb_certification( $details, $prefer_country = 'US' ) {

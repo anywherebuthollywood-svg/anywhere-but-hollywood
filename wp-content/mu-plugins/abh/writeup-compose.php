@@ -872,13 +872,14 @@ function abh_compose_writeup_handle_post() {
 		if ( ! $post || $post->post_type !== 'movie' ) {
 			return new WP_Error( 'abh_movie', 'Open a movie before saving film facts.' );
 		}
-		abh_compose_save_film_facts( $movie_id );
+		$facts_result = abh_compose_save_film_facts( $movie_id );
 		return array(
-			'movie_id'    => $movie_id,
-			'title'       => get_the_title( $movie_id ),
-			'facts_saved' => true,
-			'local'       => false,
-			'fb'          => null,
+			'movie_id'        => $movie_id,
+			'title'           => get_the_title( $movie_id ),
+			'facts_saved'     => true,
+			'trailer_warning' => isset( $facts_result['trailer_warning'] ) ? (string) $facts_result['trailer_warning'] : '',
+			'local'           => false,
+			'fb'              => null,
 		);
 	}
 
@@ -984,8 +985,10 @@ function abh_compose_writeup_handle_post() {
 	if ( $movie_id > 0 && function_exists( 'abh_movie_apply_gallery_deletes' ) ) {
 		$image_ids = abh_movie_apply_gallery_deletes( $movie_id, $raw_ids );
 	}
+	$trailer_warning = '';
 	if ( $movie_id > 0 && isset( $_POST['abh_film_facts'] ) ) {
-		abh_compose_save_film_facts( $movie_id );
+		$facts_result    = abh_compose_save_film_facts( $movie_id );
+		$trailer_warning = isset( $facts_result['trailer_warning'] ) ? (string) $facts_result['trailer_warning'] : '';
 	}
 
 	$published = abh_publish_movie_writeup(
@@ -1020,23 +1023,25 @@ function abh_compose_writeup_handle_post() {
 			update_post_meta( $movie_id, 'abh_editor_go_live_draft', $when );
 		}
 		return array(
-			'movie_id'   => $movie_id,
-			'title'      => get_the_title( $movie_id ),
-			'pending'    => true,
-			'pending_at' => abh_timestamp_from_site_datetime( $when ),
-			'local'      => false,
-			'fb'         => null,
+			'movie_id'        => $movie_id,
+			'title'           => get_the_title( $movie_id ),
+			'pending'         => true,
+			'pending_at'      => abh_timestamp_from_site_datetime( $when ),
+			'trailer_warning' => $trailer_warning,
+			'local'           => false,
+			'fb'              => null,
 		);
 	}
 
 	if ( ! empty( $_POST['abh_compose_draft'] ) ) {
 		return array(
-			'movie_id' => $movie_id,
-			'title'    => get_the_title( $movie_id ),
-			'draft'    => true,
-			'was_live' => $was_live,
-			'local'    => false,
-			'fb'       => null,
+			'movie_id'        => $movie_id,
+			'title'           => get_the_title( $movie_id ),
+			'draft'           => true,
+			'was_live'        => $was_live,
+			'trailer_warning' => $trailer_warning,
+			'local'           => false,
+			'fb'              => null,
 		);
 	}
 
@@ -1044,15 +1049,16 @@ function abh_compose_writeup_handle_post() {
 	$want_fb = ! empty( $_POST['abh_push_fb_when_live'] ) && function_exists( 'abh_fb_can_push' ) && abh_fb_can_push();
 
 	$out = array(
-		'movie_id'     => $movie_id,
-		'url'          => get_permalink( $movie_id ),
-		'title'        => get_the_title( $movie_id ),
-		'local'        => true,
-		'fb'           => null,
-		'scheduled'    => $held,
-		'fb_when_live' => $held && $want_fb,
-		'scheduled_at' => $held ? (int) get_post_meta( $movie_id, 'abh_writeup_hold_until', true ) : 0,
-		'updated'      => $keep_live,
+		'movie_id'        => $movie_id,
+		'url'             => get_permalink( $movie_id ),
+		'title'           => get_the_title( $movie_id ),
+		'local'           => true,
+		'fb'              => null,
+		'scheduled'       => $held,
+		'fb_when_live'    => $held && $want_fb,
+		'scheduled_at'    => $held ? (int) get_post_meta( $movie_id, 'abh_writeup_hold_until', true ) : 0,
+		'updated'         => $keep_live,
+		'trailer_warning' => $trailer_warning,
 	);
 
 	if ( $want_fb && ! $held && function_exists( 'abh_fb_push_movie_writeup' ) ) {
@@ -1192,7 +1198,7 @@ function abh_compose_mismatch_title( $movie_id ) {
 /**
  * Catalog fields staff can correct after a TMDB import.
  *
- * @return array<string,array{label:string,wide:bool,digits:bool}>
+ * @return array<string,array{label:string,wide:bool,digits:bool,hint?:string}>
  */
 function abh_compose_film_fact_fields() {
 	return array(
@@ -1205,6 +1211,18 @@ function abh_compose_film_fact_fields() {
 		'cf_certification'        => array( 'label' => 'Certification', 'wide' => false, 'digits' => false ),
 		'cf_tagline'              => array( 'label' => 'Tagline', 'wide' => true, 'digits' => false ),
 		'cf_overview'             => array( 'label' => 'Overview', 'wide' => true, 'digits' => false ),
+		'cf_trailer_url'          => array(
+			'label'  => 'Trailer URL',
+			'wide'   => true,
+			'digits' => false,
+			'hint'   => 'YouTube link or video id. Add this when TMDB has no trailer. A later TMDB refresh keeps it.',
+		),
+		'cf_trailer_name'         => array(
+			'label'  => 'Trailer Label',
+			'wide'   => false,
+			'digits' => false,
+			'hint'   => 'Optional. Names the trailer. Defaults to “Official trailer”.',
+		),
 		'cf_director'             => array( 'label' => 'Directed by', 'wide' => false, 'digits' => false ),
 		'cf_writers'              => array( 'label' => 'Written by', 'wide' => false, 'digits' => false ),
 		'cf_cast'                 => array( 'label' => 'Cast', 'wide' => true, 'digits' => false ),
@@ -1237,6 +1255,9 @@ function abh_compose_posted_film_facts() {
 		} elseif ( $key === 'cf_overview' || $key === 'cf_cast' ) {
 			$value = sanitize_textarea_field( $value );
 		} else {
+			// cf_trailer_url lands here as well: esc_url_raw() would turn a bare
+			// video id into http://<id>. abh_compose_save_film_facts() rewrites
+			// that field to a canonical watch URL, or refuses it outright.
 			$value = sanitize_text_field( $value );
 		}
 		$posted[ $key ] = $value;
@@ -1245,21 +1266,71 @@ function abh_compose_posted_film_facts() {
 }
 
 /**
+ * Trailer meta for a pasted link.
+ *
+ * The player needs a YouTube video id, so a canonical watch URL is stored
+ * beside the id. An empty value clears the trailer. A value that is not a
+ * YouTube link returns null, so an existing trailer is left alone.
+ *
+ * @param string $url Pasted trailer URL or video id.
+ * @return array<string,string>|null Keys cf_trailer_url, cf_trailer_key, cf_trailer_site.
+ */
+function abh_compose_trailer_meta_from_url( $url ) {
+	$url = trim( (string) $url );
+	if ( $url === '' ) {
+		return array(
+			'cf_trailer_url'  => '',
+			'cf_trailer_key'  => '',
+			'cf_trailer_site' => '',
+		);
+	}
+	$key = function_exists( 'abh_trailer_key_from_url' ) ? abh_trailer_key_from_url( $url ) : '';
+	if ( $key === '' ) {
+		return null;
+	}
+	return array(
+		'cf_trailer_url'  => 'https://www.youtube.com/watch?v=' . rawurlencode( $key ),
+		'cf_trailer_key'  => $key,
+		'cf_trailer_site' => 'YouTube',
+	);
+}
+
+/**
  * Save catalog corrections and remember which fields staff changed.
  *
+ * A trailer added by hand also locks the key, site, and label the player
+ * reads, so a later TMDB refresh cannot replace it with an empty trailer.
+ *
  * @param int $movie_id Movie post ID.
+ * @return array{trailer_warning:string} Warning to show, or '' when the save was clean.
  */
 function abh_compose_save_film_facts( $movie_id ) {
 	$movie_id = (int) $movie_id;
 	$post     = get_post( $movie_id );
 	if ( ! $post || $post->post_type !== 'movie' ) {
-		return;
+		return array( 'trailer_warning' => '' );
 	}
 	$locks = get_post_meta( $movie_id, 'abh_film_fact_locks', true );
 	if ( ! is_array( $locks ) ) {
 		$locks = array();
 	}
-	foreach ( abh_compose_posted_film_facts() as $key => $value ) {
+	$posted   = abh_compose_posted_film_facts();
+	$trailer  = null;
+	$warning  = '';
+	$prev_url = (string) get_post_meta( $movie_id, 'cf_trailer_url', true );
+	$prev_key = (string) get_post_meta( $movie_id, 'cf_trailer_key', true );
+	if ( array_key_exists( 'cf_trailer_url', $posted ) ) {
+		$trailer = abh_compose_trailer_meta_from_url( $posted['cf_trailer_url'] );
+		if ( is_array( $trailer ) ) {
+			$posted['cf_trailer_url'] = $trailer['cf_trailer_url'];
+		} else {
+			unset( $posted['cf_trailer_url'] );
+			$warning = 'The trailer link has to be a YouTube URL, so the saved trailer was left as it is.';
+		}
+	}
+	$trailer_changed = is_array( $trailer )
+		&& ( $trailer['cf_trailer_url'] !== $prev_url || $trailer['cf_trailer_key'] !== $prev_key );
+	foreach ( $posted as $key => $value ) {
 		$current = (string) get_post_meta( $movie_id, $key, true );
 		if ( $value !== $current ) {
 			$locks[] = $key;
@@ -1274,8 +1345,21 @@ function abh_compose_save_film_facts( $movie_id ) {
 			);
 		}
 	}
+	if ( is_array( $trailer ) ) {
+		foreach ( array( 'cf_trailer_key', 'cf_trailer_site' ) as $key ) {
+			if ( $trailer[ $key ] !== (string) get_post_meta( $movie_id, $key, true ) ) {
+				$locks[] = $key;
+			}
+			update_post_meta( $movie_id, $key, $trailer[ $key ] );
+		}
+		if ( $trailer_changed && ! in_array( 'cf_trailer_name', $locks, true ) ) {
+			// TMDB's label named a different video, so the manual trailer keeps its own.
+			$locks[] = 'cf_trailer_name';
+		}
+	}
 	update_post_meta( $movie_id, 'abh_film_fact_locks', array_values( array_unique( $locks ) ) );
 	clean_post_cache( $movie_id );
+	return array( 'trailer_warning' => $warning );
 }
 
 /**
@@ -1682,6 +1766,10 @@ function abh_compose_writeup_page() {
 			<?php if ( ! empty( $result['fb_warning'] ) ) : ?>
 				<div class="notice notice-warning"><p><?php echo esc_html( (string) $result['fb_warning'] ); ?></p></div>
 			<?php endif; ?>
+		<?php endif; ?>
+
+		<?php if ( is_array( $result ) && ! empty( $result['trailer_warning'] ) ) : ?>
+			<div class="notice notice-warning"><p><?php echo esc_html( (string) $result['trailer_warning'] ); ?></p></div>
 		<?php endif; ?>
 
 		<?php if ( is_wp_error( $result ) ) : ?>
@@ -2126,6 +2214,9 @@ function abh_compose_writeup_page() {
 									<textarea name="abh_fact[<?php echo esc_attr( $fact_key ); ?>]" id="<?php echo esc_attr( $fact_id ); ?>" rows="<?php echo $fact_key === 'cf_overview' ? '4' : '3'; ?>"><?php echo esc_textarea( $fact_value ); ?></textarea>
 								<?php else : ?>
 									<input type="text" name="abh_fact[<?php echo esc_attr( $fact_key ); ?>]" id="<?php echo esc_attr( $fact_id ); ?>" value="<?php echo esc_attr( $fact_value ); ?>" />
+								<?php endif; ?>
+								<?php if ( ! empty( $fact_field['hint'] ) ) : ?>
+									<p class="description"><?php echo esc_html( $fact_field['hint'] ); ?></p>
 								<?php endif; ?>
 							</div>
 						<?php endforeach; ?>
