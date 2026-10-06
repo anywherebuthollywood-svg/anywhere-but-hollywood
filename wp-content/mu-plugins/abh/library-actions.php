@@ -116,7 +116,7 @@ function abh_library_journal_form_markup( $row = null, $context = 'add' ) {
 		$html .= abh_library_viewing_row_markup( $i, $viewing, $choices, $today );
 	}
 	$html .= '</div>';
-	$html .= '<button type="button" class="abh-library-viewing-add">Add Viewing</button>';
+	$html .= '<button type="button" class="abh-library-viewing-add">Add Watch</button>';
 	$html .= '</div>';
 	$star_svg = function_exists( 'abh_star_svg' ) ? abh_star_svg() : '<svg viewBox="0 0 20 20" aria-hidden="true" focusable="false"><path d="m10 .5 2.64 6.36 6.87.55-5.23 4.48 1.6 6.7L10 15l-5.88 3.59 1.6-6.7L.49 7.41l6.86-.55L10 .5Z"/></svg>';
 	$html    .= '<fieldset class="abh-library-rating">';
@@ -231,9 +231,9 @@ function abh_library_actions_markup() {
 			}
 		}
 	}
-	$add    = '<button type="button" class="frm_submit button abh-library-add abh-gold-hover">Add to Library</button>';
-	$button = '<button type="button" class="frm_submit button abh-remove-library">Remove from Library</button>';
-	$visit  = '<a class="frm_submit button abh-visit-library abh-gold-hover" href="' . esc_url( $entry_url ) . '">View Library Entry</a>';
+	$add    = '<button type="button" class="frm_submit button abh-library-add abh-gold-hover">Add to Watchlist</button>';
+	$button = '<button type="button" class="frm_submit button abh-remove-library">Remove from Watchlist</button>';
+	$visit  = '<a class="frm_submit button abh-visit-library abh-gold-hover" href="' . esc_url( $entry_url ) . '">View Watchlist Entry</a>';
 	$add_h  = $in_library ? ' hidden' : '';
 	$rem_h  = $in_library ? '' : ' hidden';
 	return '<div class="abh-library-actions is-ready"><span class="abh-library-add-wrap"' . $add_h . '>' . $add . '</span><span class="abh-library-remove-wrap"' . $rem_h . '>' . $button . $visit . "</span></div>";
@@ -447,7 +447,7 @@ body.single-movie .abh-library-actions button.frm_submit.button{
   filter:none!important;
 }
 /* The transparent outline above is for the secondary controls. The gold CTA
-   (Add to Library / View Library Entry) keeps its own treatment: the rule
+   (Add to Watchlist / View Watchlist Entry) keeps its own treatment: the rule
    above ties with, then beats on source order, every .abh-gold-hover rule at
    this width, so a stuck :hover (touch devices) stripped the gradient and
    left dark text on nothing. */
@@ -604,16 +604,16 @@ body.single-movie .movie-page-columns,body.single-movie .movie-page-columns--fb-
 </style>
 <div id="abh-remove-confirm" class="abh-confirm" hidden>
   <div class="abh-confirm-card" role="dialog" aria-modal="true" aria-labelledby="abh-remove-title">
-    <h2 id="abh-remove-title">Remove from Library?</h2>
+    <h2 id="abh-remove-title">Remove from Watchlist?</h2>
     <p>This permanently deletes your notes, rating, and watched status for this movie. You can add it again later, but that journal will start empty.</p>
     <div class="abh-confirm-actions">
       <button type="button" class="frm_submit button abh-confirm-cancel">Cancel</button>
-      <button type="button" class="abh-confirm-ok">Remove Library Entry</button>
+      <button type="button" class="abh-confirm-ok">Remove Watchlist Entry</button>
     </div>
   </div>
 </div>
 <div id="abh-library-journal-modal" class="abh-confirm abh-journal-modal" hidden>
-  <div class="abh-confirm-card abh-journal-card" role="dialog" aria-modal="true" aria-label="Library journal">
+  <div class="abh-confirm-card abh-journal-card" role="dialog" aria-modal="true" aria-label="Watchlist journal">
     <button type="button" class="abh-confirm-close" aria-label="Close">&times;</button>
     <?php echo abh_library_journal_form_markup( null, 'add' ); ?>
   </div>
@@ -1535,12 +1535,12 @@ add_action( "wp_footer", function () {
 	$register = get_permalink( 2112 );
 	$register = $register ? add_query_arg( "redirect_to", rawurlencode( $here ), $register ) : add_query_arg( "redirect_to", rawurlencode( $here ), wp_registration_url() );
 	$google = function_exists( "abh_google_button" ) ? abh_google_button( $here ) : "";
-	$title    = "Add to your library";
-	$copy     = "Create a personal library with notes, ratings, and viewing dates.";
+	$title    = "Add to your watchlist";
+	$copy     = "Create a personal watchlist with notes, ratings, and viewing dates.";
 	if ( is_singular( "movie" ) && function_exists( "abh_movie_cf" ) ) {
 		$name = abh_movie_cf( "movie_name" );
 		if ( $name !== "" ) {
-			$copy = sprintf( "Save %s to your library with notes, ratings, and viewing dates.", $name );
+			$copy = sprintf( "Save %s to your watchlist with notes, ratings, and viewing dates.", $name );
 		}
 	}
 	?>

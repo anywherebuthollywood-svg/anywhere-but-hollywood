@@ -18,12 +18,9 @@ test.describe('movie share buttons', { tag: '@anonymous' }, () => {
     expect(facebook).toContain('facebook.com/sharer');
     expect(facebook).toContain(permalink);
 
-    const x = decodeURIComponent(await share.locator('.abh-movie-share-x').getAttribute('href'));
-    expect(x).toContain(permalink);
-    expect(x).toContain(`text=${title}`);
-
     const threads = decodeURIComponent(await share.locator('.abh-movie-share-threads').getAttribute('href'));
     expect(threads).toContain(permalink);
+    expect(threads).toContain(title);
 
     const reddit = decodeURIComponent(await share.locator('.abh-movie-share-reddit').getAttribute('href'));
     expect(reddit).toContain(permalink);
@@ -31,6 +28,10 @@ test.describe('movie share buttons', { tag: '@anonymous' }, () => {
     const email = decodeURIComponent(await share.locator('.abh-movie-share-email').getAttribute('href'));
     expect(email).toMatch(/^mailto:/);
     expect(email).toContain(permalink);
+
+    for (const id of ['facebook', 'instagram', 'threads', 'reddit', 'email', 'copy', 'more']) {
+      await expect(share.locator(`.abh-movie-share-${id}`)).toHaveAttribute('data-tip', /\S/);
+    }
 
     await expect(share.locator('.abh-movie-share-copy')).toHaveAttribute('data-abh-copy', permalink);
   });

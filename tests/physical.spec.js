@@ -200,7 +200,7 @@ test.describe('physical media refresh', () => {
     const used = await rows.evaluateAll((els) => els.map((el) => el.getAttribute('data-provider')));
     // Both sides are sorted, so this reads as a set of databases rather than as
     // the order the rows happen to be in.
-    expect([...used].sort()).toEqual(['ebay', 'upcmdb', 'upcitemdb'].sort());
+    expect([...used].sort()).toEqual(['ebay', 'orbit', 'upcmdb', 'upcitemdb'].sort());
     // And nothing offers a database to add, or a row to remove: no picker, no
     // button, no hidden template, no Remove, and no line about a full list.
     await expect(page.locator('#abh_catalog_new')).toHaveCount(0);
@@ -227,7 +227,7 @@ test.describe('physical media refresh', () => {
     const swap = wp('catalog-toggle');
     // The top row carries a box like every other row, and it is the box that is
     // posted ticked; the row below it is off and the row under that is on.
-    expect(swap.flags).toEqual([true, false, true]);
+    expect(swap.flags).toEqual([true, false, true, false]);
     expect(swap.primary_ready).toBe(true);
     // The switched-off row kept its saved key, so the box is not a delete.
     expect(swap.kept_key).toBe(swap.off_key);
@@ -239,13 +239,13 @@ test.describe('physical media refresh', () => {
     expect(swap.one_hits.upcmdb).toBe(0);
     expect(swap.one_hits.ebay).toBeGreaterThan(0);
     // The copy names the switch rather than promising the search.
-    expect(swap.naming).toEqual(['Primary: UPCMDB', 'Backup 1: UPCitemdb (off)', 'Backup 2: eBay']);
+    expect(swap.naming).toEqual(['Primary: UPCMDB', 'Backup 1: UPCitemdb (off)', 'Backup 2: eBay', 'Backup 3: Orbit DVD (off)']);
     expect(swap.backup_ready).toBe(true);
     expect(swap.backup_help).toContain('Switched off: UPCitemdb');
     // Every backup off leaves the button with nothing to run.
-    expect(swap.off_naming).toEqual(['Primary: UPCMDB', 'Backup 1: UPCitemdb (off)', 'Backup 2: eBay (off)']);
+    expect(swap.off_naming).toEqual(['Primary: UPCMDB', 'Backup 1: UPCitemdb (off)', 'Backup 2: eBay (off)', 'Backup 3: Orbit DVD (off)']);
     expect(swap.off_ready).toBe(false);
-    expect(swap.off_help).toBe('Switched off: UPCitemdb, eBay.');
+    expect(swap.off_help).toBe('Switched off: UPCitemdb, eBay, Orbit DVD.');
     expect(swap.off_hits).toEqual({ upcmdb: 0, upcitemdb: 0, ebay: 0, other: 0 });
 
     // The top row switched off. The row keeps its place, so the list reads in the
@@ -253,7 +253,7 @@ test.describe('physical media refresh', () => {
     // button that says Primary asks UPCitemdb, and the row behind it asks eBay.
     // Clearing a box hands the lead down the list instead of leaving the search
     // with nothing to ask.
-    expect(swap.lead_naming).toEqual(['Primary: UPCMDB (off)', 'Backup 1: UPCitemdb', 'Backup 2: eBay']);
+    expect(swap.lead_naming).toEqual(['Primary: UPCMDB (off)', 'Backup 1: UPCitemdb', 'Backup 2: eBay', 'Backup 3: Orbit DVD (off)']);
     expect(swap.lead_ready).toBe(true);
     // The row that lost the lead kept its saved key anyway: the key read back
     // after its box was cleared is the key the same row had while it was on.
@@ -275,7 +275,7 @@ test.describe('physical media refresh', () => {
     const rows = page.locator('#abh_catalog_rows .abh-catalog-row');
     // One row per database a search can ask, and a row stays put: nothing on the
     // page adds a row or takes one away, so the boxes are the only thing to set.
-    await expect(rows).toHaveCount(3);
+    await expect(rows).toHaveCount(4);
     await expect(page.locator('#abh_catalog_new')).toHaveCount(0);
     await expect(page.locator('#abh_catalog_add')).toHaveCount(0);
     await expect(rows.getByRole('button', { name: 'Remove', exact: true })).toHaveCount(0);
@@ -291,7 +291,7 @@ test.describe('physical media refresh', () => {
     await box.uncheck();
     await expect(box).not.toBeChecked();
     await expect(rows.first()).toHaveClass(/is-off/);
-    await expect(rows).toHaveCount(3);
+    await expect(rows).toHaveCount(4);
     await expect(rows.first().locator('.abh-catalog-name')).not.toBeEmpty();
     await expect(rows.first().locator('.abh-catalog-field input')).not.toHaveCount(0);
 
@@ -314,12 +314,13 @@ test.describe('physical media refresh', () => {
 
   test('a row keeps its own saved key when the order changes', async ({ page }) => {
     const order = wp('catalog-order');
-    // The three databases saved, in the order they were saved in.
-    expect(order.before).toEqual(['UPCMDB', 'UPCitemdb', 'eBay']);
+    // The databases saved, in the order they were saved in, with the one that
+    // ships switched off carried in last.
+    expect(order.before).toEqual(['UPCMDB', 'UPCitemdb', 'eBay', 'Orbit DVD']);
     // eBay is moved to the top: the same three rows, in the order they were
     // posted, and the copy names the new primary.
-    expect(order.order).toEqual(['o3:eBay', 'o1:UPCMDB', 'o2:UPCitemdb']);
-    expect(order.named).toEqual(['Primary: eBay', 'Backup 1: UPCMDB', 'Backup 2: UPCitemdb']);
+    expect(order.order).toEqual(['o3:eBay', 'o1:UPCMDB', 'o2:UPCitemdb', 'db-orbit:Orbit DVD']);
+    expect(order.named).toEqual(['Primary: eBay', 'Backup 1: UPCMDB', 'Backup 2: UPCitemdb', 'Backup 3: Orbit DVD']);
     // Every credential was posted blank, the way the page posts a key that is
     // already on file. Each row came back holding its own value: the row that
     // moved took its fields with it, and the rows it passed kept theirs.
@@ -327,25 +328,27 @@ test.describe('physical media refresh', () => {
       o1: order.upcmdb_key,
       o2: order.upcitemdb_key,
       o3: order.ebay_fields,
+      'db-orbit': '',
     });
-    // A reorder is not a switch: the two backups are still asked.
-    expect(order.flags).toEqual([true, true, true]);
+    // A reorder is not a switch: the rows that were on are still on, and the one
+    // that ships off is still off.
+    expect(order.flags).toEqual([true, true, true, false]);
     // A row posted as a different database does not inherit a field of the same
     // name from the database it used to be, even though both are called "key".
     expect(order.swapped_key).toBe('');
     // The three databases are still there: the row that changed database, the
     // database it left carried back with its own saved key, and the row nothing
     // touched. Each row posts under an id of its own.
-    expect(order.swapped_names).toEqual(['UPCitemdb', 'UPCMDB', 'eBay']);
-    expect(order.swapped_ids).toEqual(['o1', 'db-upcmdb', 'o3']);
+    expect(order.swapped_names).toEqual(['UPCitemdb', 'UPCMDB', 'eBay', 'Orbit DVD']);
+    expect(order.swapped_ids).toEqual(['o1', 'db-upcmdb', 'o3', 'db-orbit']);
     // The page draws one row per database in the registry, and the database on a
     // row is a value rather than a choice. There is nothing to add and nothing to
     // remove, so no picker, no template and no line about a full list.
-    expect(order.rows).toBe(3);
+    expect(order.rows).toBe(4);
     expect(order.templates).toBe(0);
     expect(order.row_count).toBe(true);
     expect(order.add_gone).toBe(true);
-    expect(order.providers).toEqual(['upcmdb', 'upcitemdb', 'ebay']);
+    expect(order.providers).toEqual(['upcmdb', 'upcitemdb', 'ebay', 'orbit']);
     expect(order.row_select).toBe(false);
     expect(order.other_database).toBe(false);
     // The list this ran against was handed back, so the page is untouched.
@@ -356,7 +359,7 @@ test.describe('physical media refresh', () => {
     // Every database is on a row of its own and there is nothing to add or take
     // away: no picker, no button, and no Remove on a row.
     const before = await rows.count();
-    expect(before).toBe(3);
+    expect(before).toBe(4);
     await expect(page.locator('#abh_catalog_add')).toHaveCount(0);
     await expect(page.locator('#abh_catalog_new')).toHaveCount(0);
     await expect(rows.getByRole('button', { name: 'Remove', exact: true })).toHaveCount(0);
@@ -402,30 +405,33 @@ test.describe('physical media refresh', () => {
 
   test('the databases list is one fixed row per registered database', () => {
     const list = wp('catalog-list');
-    expect(list.max).toBe(3);
+    expect(list.max).toBe(4);
     // A page that posts a database the registry does not know, then one database
     // twice, saves one row per database: only databases a search could ask, and
     // each of them once. The second eBay row is the one dropped, so the first
     // row's credentials are the ones kept and a search cannot spend them twice.
-    expect(list.post_names).toEqual(['UPCMDB', 'UPCitemdb', 'eBay']);
-    expect(list.post_count).toBe(3);
+    expect(list.post_names).toEqual(['UPCMDB', 'UPCitemdb', 'eBay', 'Orbit DVD']);
+    expect(list.post_count).toBe(4);
     expect(list.post_app).toBe('APPID0000000000000001');
     // A list written straight to the option reads the same way, in the order it
     // was saved in, with the second row of a database dropped.
-    expect(list.read_names).toEqual(['eBay', 'UPCMDB', 'UPCitemdb']);
-    expect(list.read_count).toBe(3);
+    expect(list.read_names).toEqual(['eBay', 'UPCMDB', 'UPCitemdb', 'Orbit DVD']);
+    expect(list.read_count).toBe(4);
     expect(list.read_app).toBe('APPID0000000000000001');
     // The page draws one row per database, and a database the option does not
     // mention still gets a row of its own: a list saved before a database was
-    // registered shows it, switched on and with no key, rather than hiding it.
-    expect(list.rows_shown).toBe(3);
+    // registered shows it rather than hiding it. A database with a key arrives
+    // switched on, since its key still has to be pasted in; the one that is asked
+    // without a key at all arrives switched off, so an update cannot start asking
+    // a third party on its own.
+    expect(list.rows_shown).toBe(4);
     expect(list.row_count_attr).toBe(true);
     expect(list.add_gone).toBe(true);
-    expect(list.room_names).toEqual(['UPCMDB', 'eBay', 'UPCitemdb']);
+    expect(list.room_names).toEqual(['UPCMDB', 'eBay', 'UPCitemdb', 'Orbit DVD']);
     expect(list.room_added_id).toBe('db-upcitemdb');
     expect(list.room_added_on).toBe(true);
     expect(list.room_added_blank).toBe(true);
-    expect(list.room_rows).toBe(3);
+    expect(list.room_rows).toBe(4);
     expect(list.room_add_gone).toBe(true);
     expect(list.restored).toBe(true);
   });
@@ -487,6 +493,71 @@ test.describe('physical media refresh', () => {
       await expect(btn).not.toBeEmpty();
     }
     await expect(page.locator('#abh_physical_status')).toContainText('Primary:');
+  });
+
+  test('a film still in theatres returns no disc editions', () => {
+    const check = wp('film-identity');
+    if (check.error) {
+      throw new Error(check.error);
+    }
+    expect(check.ready).toBe(true);
+    // Still in theatres: the search answers empty and never asks a catalog, so an
+    // earlier film that shares the title is never even seen.
+    expect(check.theatres_asked).toBe(false);
+    expect(check.theatres_count).toBe(0);
+    // Past the theatrical window, records that name another film are dropped,
+    // whether they are caught by the IMDb id or by their own year.
+    expect(check.wrong_imdb_count).toBe(0);
+    expect(check.wrong_year_count).toBe(0);
+    // The film's own records are kept.
+    expect(check.own_count).toBeGreaterThan(0);
+    // Discs can land at 60 days, so a film 75 days out is asked; but an empty
+    // answer that soon is still expected, so it is not queued as missing discs.
+    expect(check.boundary_asked).toBe(true);
+    expect(check.boundary_missed).toBe(true);
+    expect(check.boundary_queued).toBe(false);
+    // Past both windows it is asked and a miss is a real one.
+    expect(check.old_asked).toBe(true);
+    expect(check.old_missed).toBe(false);
+  });
+
+  test('an announced disc date holds the window on its own', () => {
+    const check = wp('disc-dates');
+    if (check.error) {
+      throw new Error(check.error);
+    }
+    // TMDB's physical row (type 5) is read, US first, earliest first, and no
+    // theatrical or digital row answers in its place.
+    expect(check.tmdb_physical).toBe('2026-12-01');
+    expect(check.tmdb_physical_none).toBe('');
+    expect(check.meta_physical).toBe(check.tmdb_physical);
+    // The type 4 row is the digital street date, read the same way: US first,
+    // earliest first, and no disc or theatrical row answers in its place.
+    expect(check.tmdb_digital).toBe('2026-09-29');
+    expect(check.tmdb_digital_gb).toBe('');
+    expect(check.tmdb_digital_none).toBe('');
+    expect(check.meta_digital).toBe(check.tmdb_digital);
+    // A disc still ahead of the film closes the search and defers the miss, even
+    // with no release date to judge the film by.
+    expect(check.announced_asked).toBe(false);
+    expect(check.announced_missed).toBe(true);
+    // A disc that has shipped leaves the film asked, and its empty answer is a
+    // real gap rather than an expected one.
+    expect(check.shipped_asked).toBe(true);
+    expect(check.shipped_missed).toBe(false);
+    // A first disc still ahead of an older film is deferred the same way.
+    expect(check.waiting_asked).toBe(false);
+    expect(check.waiting_missed).toBe(true);
+    // A street date that has already passed does not open the disc window on its
+    // own: the age rule still decides when to ask.
+    expect(check.street_asked).toBe(false);
+    expect(check.street_missed).toBe(true);
+    // A physical value that is not a date decides nothing.
+    expect(check.junk_asked).toBe(true);
+    // A stored cf_physical_release reaches the predicates the search paths call.
+    expect(check.posted_had_post).toBe(true);
+    expect(check.posted_asked).toBe(false);
+    expect(check.posted_missed).toBe(true);
   });
 
   test('an admin can dismiss a thin catalog notice', async ({ page }) => {
@@ -590,5 +661,213 @@ test.describe('physical media refresh', () => {
     await box.getByRole('link', { name: 'Dismiss' }).click();
     await expect(page.locator('.notice.notice-error', { hasText: 'monthly request limit' })).toHaveCount(0);
     expect(wp('quota-check').cleared).toBe(true);
+  });
+
+  test('Orbit DVD answers one request at a time, and a refusal never ends the cascade', () => {
+    const leg = wp('orbit-leg');
+    // The shop's own search, asked once, for the title alone: its titles carry no
+    // release year, so a year folded into the query would match nothing. The
+    // title is encoded, since a raw space is not a URL — which is what a live
+    // probe answered with nothing — and no `fields` argument is sent, because
+    // this shop answers one with HTTP 422. The read names us, so the shop can
+    // throttle a robot rather than a reader, and sold-out rows are asked for
+    // because an out-of-print pressing is the whole point.
+    expect(leg.title_only).toBe(true);
+    expect(leg.encoded_query).toBe(true);
+    expect(leg.no_fields_arg).toBe(true);
+    expect(leg.named_agent).toBe(true);
+    expect(leg.unavailable_asked).toBe(true);
+    // One search and two product reads: a search answer carries no variants at
+    // all, and a second-hand row is filed without a format, so each copy is read
+    // before it can be named.
+    expect(leg.requests).toBe(3);
+
+    // What it read: the Twilight Time Blu-ray, with the barcode that is the
+    // reason this leg exists — named from the shop's own filing rather than
+    // guessed, and the shop's second-hand suffix read rather than lost.
+    expect(leg.rows).toBe(1);
+    expect(leg.format).toBe('blu-ray');
+    expect(leg.label).toBe('Twilight Time');
+    expect(leg.upc).toBe('851789003443');
+    expect(leg.region).toBe('free');
+    expect(leg.fury_us_format).toBe('blu-ray');
+    expect(leg.fury_us_label).toBe('Twilight Time');
+    expect(leg.fury_upc).toBe('851789003443');
+    // Two copies of one pressing are one row rather than two.
+    expect(leg.merged).toBe(1);
+
+    // The cache: the same answer with no request at all, and the pass's budget
+    // down to the last request it may make.
+    expect(leg.cached_requests).toBe(0);
+    expect(leg.second_rows).toBe(1);
+    expect(leg.left).toBe(1);
+    expect(leg.cooling).toBe(false);
+    // The search filed what it read into the copy kept beside the leg, and the
+    // pass took those rows back out with it: the table is as it was found, so a
+    // stub's reading is never mistaken for the shop's.
+    expect(leg.snapshot_left).toBe(0);
+
+    // A database with no key arrives switched off, so an update cannot start
+    // asking a third party on its own; a database with a key still arrives on.
+    expect(leg.padded_orbit_on).toBe(false);
+    expect(leg.padded_upcmdb_on).toBe(true);
+
+    const pause = wp('orbit-pause');
+    // One request, then a refusal: no rows, and the rows the search already held
+    // are handed back untouched rather than replaced by an error, which would end
+    // the cascade for every database behind it.
+    expect(pause.refused_requests).toBe(1);
+    expect(pause.not_error).toBe(true);
+    expect(pause.kept_rows).toBe(1);
+    expect(pause.kept_same).toBe(true);
+    expect(pause.paused).toBe(true);
+    // While the pause stands, not one further request leaves the box: not the
+    // search the next film would make, and not a product read either.
+    expect(pause.quiet_requests).toBe(0);
+    expect(pause.quiet_search).toBe(true);
+    expect(pause.quiet_rows).toBe(0);
+    expect(pause.quiet_same).toBe(true);
+    // The challenge page is the same refusal when it arrives with a 200.
+    expect(pause.challenge_asked).toBe(1);
+    expect(pause.challenge_paused).toBe(true);
+    expect(pause.challenge_rows).toBe(0);
+    expect(pause.restored).toBe(true);
+  });
+  test('Orbit DVD files what it read, and the copy answers when the shop pauses', async ({ page }) => {
+    const snap = wp('orbit-snapshot');
+    if (snap.error) {
+      throw new Error(snap.error);
+    }
+    expect(snap.enabled).toBe(true);
+    expect(snap.catalog_on).toBe(true);
+
+    // The shop is asked first, and it answers: one search and the two product
+    // reads the two pressings cost. The poster is the row a search answer
+    // carries that this leg drops, and it is dropped before any read.
+    expect(snap.requests).toBe(3);
+    expect(snap.rows).toBe(1);
+    expect(snap.not_error).toBe(true);
+    expect(snap.provider).toBe('orbit');
+    expect(snap.format).toBe('blu-ray');
+    expect(snap.label).toBe('Twilight Time');
+    expect(snap.upc).toBe('851789003443');
+    expect(snap.region).toBe('free');
+
+    // The same search filed what it read, at no extra request: both pressings,
+    // each with the reading that names it, and no poster.
+    expect(snap.filed).toBe(2);
+    expect(snap.filed_formats).toEqual(['blu-ray']);
+    expect(snap.poster_filed).toBe(0);
+    expect(snap.counts).toBeGreaterThanOrEqual(2);
+
+    // The receipt: raised, mailed once, and the running total kept.
+    expect(snap.used_alert).toBe(true);
+    expect(snap.used_films).toBe(1);
+    expect(snap.used_mailed).toBe(true);
+    expect(snap.used_total).toBe(1);
+    const used = await waitForMail(
+      (body) => body.includes('Orbit DVD answered a disc search') && body.includes('were given editions read from its catalog'),
+      { attempts: 30, delayMs: 1000 }
+    );
+    expect(used).toBe(true);
+
+    // The pause: one request, remembered, and answered from the copy rather
+    // than with an error — tagged, so an admin can be told the row may be older
+    // than the last time the shop answered.
+    expect(snap.pause_requests).toBe(1);
+    expect(snap.cooling).toBe(true);
+    expect(snap.fallback_rows).toBe(1);
+    expect(snap.fallback_error).toBe(false);
+    expect(snap.fallback_provider).toBe('orbit_snapshot');
+    expect(snap.fallback_format).toBe('blu-ray');
+    expect(snap.fallback_label).toBe('Twilight Time');
+    expect(snap.fallback_upc).toBe(snap.upc);
+    // A second film given a row from the copy is counted, and not mailed twice.
+    expect(snap.used_after).toBe(2);
+
+    // The warning: raised, mailed once, and it says what answered.
+    expect(snap.blocked_alert).toBe(true);
+    expect(snap.blocked_rows).toBe(1);
+    expect(snap.blocked_mailed).toBe(true);
+    expect(snap.blocked_pause).toBe(true);
+    const blocked = await waitForMail(
+      (body) => body.includes("came from the copy of the shop's catalog kept on this site"),
+      { attempts: 30, delayMs: 1000 }
+    );
+    expect(blocked).toBe(true);
+
+    // The settings line: how much of the source has been used and what the copy
+    // holds, written from what is on file rather than by asking the shop.
+    expect(snap.report_orbit).toBe(true);
+    expect(snap.report_copy).toBe(true);
+
+    // Both notices, where an admin works, and the line that says what is filed.
+    await openWpAdmin(page, '/wp-admin/options-general.php?page=abh-claude');
+    await expect(page.locator('.abh-orbit-copy')).toContainText('A copy of its catalog is filed here');
+
+    const receipt = page.locator('.notice.notice-info', { hasText: 'Orbit DVD answered for' });
+    await expect(receipt).toBeVisible();
+    await expect(receipt).toContainText('its editions were kept');
+    await expect(receipt).toContainText('orbitdvd.com');
+    await receipt.getByRole('link', { name: 'Dismiss', exact: true }).click();
+    await expect(page.locator('.notice.notice-info', { hasText: 'Orbit DVD answered for' })).toHaveCount(0);
+
+    const warning = page.locator('.notice.notice-warning', { hasText: 'Orbit DVD asked for a pause' });
+    await expect(warning).toBeVisible();
+    await expect(warning).toContainText('1 row came from the copy of its catalog kept on this site');
+    await warning.getByRole('link', { name: 'Dismiss', exact: true }).click();
+    await expect(page.locator('.notice.notice-warning', { hasText: 'Orbit DVD asked for a pause' })).toHaveCount(0);
+  });
+
+  test('a finished walk writes the copy beside the plugin and starts again', () => {
+    const walk = wp('orbit-snapshot-walk');
+    if (walk.error) {
+      throw new Error(walk.error);
+    }
+    // The cron wrapper asks the shop for nothing away from Live, and one page
+    // is one request when a walk is asked for directly.
+    expect(walk.cron_run).toBe(0);
+    expect(walk.walked).toBe(1);
+    expect(walk.rows).toBe(2);
+    expect(walk.pages).toBe(1);
+    expect(walk.written).toBe(2);
+    // A page shorter than the page size means the whole catalog has been
+    // covered: the next walk starts at the first page again, and the date is
+    // noted, which is what tells an admin how fresh the copy is.
+    expect(walk.done).toBe(true);
+    expect(walk.page_after).toBe(1);
+    expect(walk.at).toBeGreaterThan(0);
+    expect(walk.counts).toBeGreaterThanOrEqual(2);
+    // The copy is written where a deploy carries it, and it reads back as a
+    // catalog of products rather than as database rows.
+    expect(walk.export_in_exports).toBe(true);
+    expect(walk.export_error).toBe('');
+    expect(walk.export_bytes).toBeGreaterThan(0);
+    expect(walk.export_rows).toBeGreaterThanOrEqual(2);
+    expect(walk.export_at).toBe(true);
+    expect(walk.export_source).toBe('https://orbitdvd.com/');
+    expect(walk.export_products).toBeGreaterThanOrEqual(2);
+    expect(walk.export_count).toBe(walk.export_products);
+    expect(walk.export_has_walk).toBe(true);
+    // And the committed file is back as it was, with this run's own rows out of
+    // the table, so a test never leaves the repository dirty.
+    expect(walk.held).toBe(true);
+    expect(walk.export_restored).toBe(true);
+  });
+
+  test('the two Orbit notices are dismissed, and the site is handed back', () => {
+    const check = wp('orbit-alert');
+    // Dismissed by the page's own links rather than by clearing the option: the
+    // receipt is gone from the screen while the summary it fed is kept.
+    expect(check.used_cleared).toBe(true);
+    expect(check.blocked_cleared).toBe(true);
+    expect(check.log_films).toBe(2);
+    expect(check.log_blocked).toBe(1);
+    // Handed back: the saved catalog list as it was, no test rows left in the
+    // filing table, and no cooldown standing for a later test to wait out.
+    expect(check.had_saved).toBe(true);
+    expect(check.restored).toBe(true);
+    expect(check.rows_left).toBe(0);
+    expect(check.cooling).toBe(false);
   });
 });

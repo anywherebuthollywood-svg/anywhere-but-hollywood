@@ -34,17 +34,20 @@ async function openWriteup(page, index = 0) {
   const name = (await title.innerText()).trim();
   await title.click();
   await expect(page).toHaveURL(/\/movie\/[^/]+\/?$/);
+  // The movie page's inline script binds the library controls on DOMContentLoaded,
+  // so a click that lands before that is lost. Wait for it before any caller clicks.
+  await page.waitForLoadState('domcontentloaded');
   return name;
 }
 
 async function addWatched(page) {
-  await page.getByRole('button', { name: 'Add to Library' }).click();
+  await page.getByRole('button', { name: 'Add to Watchlist' }).click();
   const modal = page.locator('#abh-library-journal-modal');
   await expect(modal).toBeVisible();
   await modal.locator('label.abh-library-watched').click();
   await modal.getByRole('button', { name: 'Today' }).click();
   await modal.locator('button[type="submit"]').click();
-  await expect(page.getByRole('link', { name: 'View Library Entry' })).toBeVisible({ timeout: 15_000 });
+  await expect(page.getByRole('link', { name: 'View Watchlist Entry' })).toBeVisible({ timeout: 15_000 });
 }
 
 async function postComment(page, text) {
@@ -60,7 +63,7 @@ test.describe('header chrome as a guest', { tag: '@anonymous' }, () => {
     await page.goto('/');
     const invite = page.locator('.header-library-invite');
     await expect(invite).toBeVisible();
-    await expect(invite.locator('strong')).toHaveText('Add to Personal Library');
+    await expect(invite.locator('strong')).toHaveText('Add to Personal Watchlist');
     await expect(invite).not.toHaveClass(/is-logged-in/);
     await expect(page.locator('.abh-movie-search input[type="search"]')).toBeVisible();
     await expect(page.getByRole('button', { name: 'Search', exact: true }).first()).toBeVisible();
@@ -90,7 +93,7 @@ test.describe('header chrome as a guest', { tag: '@anonymous' }, () => {
     await page.goto('/about/');
     const invite = page.locator('.header-library-invite');
     await expect(invite).toBeVisible();
-    await expect(invite.locator('strong')).toHaveText('Add to Personal Library');
+    await expect(invite.locator('strong')).toHaveText('Add to Personal Watchlist');
     await expect(invite).not.toHaveClass(/is-logged-in/);
     await expectLibraryNav(page, 'login');
   });
@@ -99,7 +102,7 @@ test.describe('header chrome as a guest', { tag: '@anonymous' }, () => {
     await openFirstWriteup(page);
     const invite = page.locator('.header-library-invite');
     await expect(invite).toBeVisible();
-    await expect(invite.locator('strong')).toHaveText('Add to Personal Library');
+    await expect(invite.locator('strong')).toHaveText('Add to Personal Watchlist');
     await expectLibraryNav(page, 'login');
 
     await expect(page.getByRole('button', { name: 'Save With Notes' })).toBeVisible();
@@ -148,7 +151,7 @@ test.describe('header chrome as a member', { tag: '@local' }, () => {
     await expect(invite.getByText('Open', { exact: true })).toHaveCount(0);
     await expect(page.locator('.abh-movie-search input[type="search"]')).toBeVisible();
     const catalog = invite.getByRole('button', { name: 'Catalog' });
-    const library = invite.getByRole('button', { name: 'Library' });
+    const library = invite.getByRole('button', { name: 'Watchlist' });
     if (mobileNav(page)) {
       await expect(catalog).toBeHidden();
       await expect(library).toBeHidden();
@@ -156,6 +159,9 @@ test.describe('header chrome as a member', { tag: '@local' }, () => {
       await expect(catalog).toBeVisible();
       await expect(library).toBeVisible();
     }
+    // Catalog is the default mode on every page, the homepage included.
+    await expect(catalog).toHaveAttribute('aria-pressed', 'true');
+    await expect(library).toHaveAttribute('aria-pressed', 'false');
     await expectLibraryNav(page);
 
     // The invite copy is the desktop affordance for this tap; on a phone it is
@@ -185,12 +191,15 @@ test.describe('header chrome as a member', { tag: '@local' }, () => {
     // search and the drawer row are the only things that stay.
     await expect(invite.locator('.header-library-invite-copy')).toHaveCount(0);
     await expect(page.locator('.abh-movie-search input[type="search"]')).toBeVisible();
-    const library = invite.getByRole('button', { name: 'Library' });
+    const library = invite.getByRole('button', { name: 'Watchlist' });
     if (mobileNav(page)) {
       await expect(library).toBeHidden();
     } else {
       await expect(library).toBeVisible();
     }
+    // The box still opens on Catalog here rather than the member's own rows.
+    await expect(invite.getByRole('button', { name: 'Catalog' })).toHaveAttribute('aria-pressed', 'true');
+    await expect(library).toHaveAttribute('aria-pressed', 'false');
     await expectLibraryNav(page);
   });
 
@@ -211,7 +220,7 @@ test.describe('header chrome as a member', { tag: '@local' }, () => {
     await signIn(page, MEMBER);
     await openWriteup(page, 0);
     await addWatched(page);
-    await page.getByRole('link', { name: 'View Library Entry' }).click();
+    await page.getByRole('link', { name: 'View Watchlist Entry' }).click();
     const date = page.locator('a.journal-viewing-date');
     const href = await date.getAttribute('href');
     expect(href).toMatch(/view=viewings/);
@@ -249,7 +258,7 @@ test.describe('header chrome as a member', { tag: '@local' }, () => {
     // The compact outline the narrow-screen rules give the secondary actions used
     // to outrank every .abh-gold-hover rule, so a stuck :hover (touch devices)
     // flattened the CTA into dark text on nothing.
-    const visit = page.getByRole('link', { name: 'View Library Entry' });
+    const visit = page.getByRole('link', { name: 'View Watchlist Entry' });
     await expect(visit).toHaveCSS('background-image', /linear-gradient/);
 
     await visit.hover();

@@ -95,7 +95,7 @@ function abh_email_verify_send( $user_id ) {
 	$link = abh_email_verify_link( $user->ID, $key );
 	$subject = sprintf( '[%s] Confirm your email', $site );
 	$body    = sprintf(
-		"Thanks for joining %s.\n\nConfirm this address so you can comment, and so we can email you about your library, comment replies, and any lists you join later.\n\n%s\n\nThis link expires in 48 hours. If you did not create an account, ignore this email.\n",
+		"Thanks for joining %s.\n\nConfirm this address so you can comment, and so we can email you about your watchlist, comment replies, and any lists you join later.\n\n%s\n\nThis link expires in 48 hours. If you did not create an account, ignore this email.\n",
 		$site,
 		$link
 	);
@@ -121,7 +121,17 @@ function abh_email_verify_start( $user_id, $redirect = '' ) {
 	return abh_email_verify_send( $user_id );
 }
 
-function abh_email_verify_finish( $user_id ) {
+/**
+ * Where a confirmed reader lands, tagged as email traffic.
+ *
+ * The confirmation link itself has to point at wp-login.php to carry the key,
+ * so the movie page is reached by a redirect. The tag is applied here, at the
+ * end of that chain, because this is the page the landing counter can see.
+ *
+ * @param int $user_id User ID.
+ * @return string
+ */
+function abh_email_verify_landing_url( $user_id ) {
 	$user = get_userdata( (int) $user_id );
 	if ( ! $user ) {
 		return home_url( '/' );
@@ -129,6 +139,18 @@ function abh_email_verify_finish( $user_id ) {
 	$stored = (string) get_user_meta( $user->ID, 'abh_email_verify_redirect', true );
 	delete_user_meta( $user->ID, 'abh_email_verify_redirect' );
 	$target = function_exists( 'abh_signup_landing_url' ) ? abh_signup_landing_url( $stored ) : home_url( '/' );
+	if ( function_exists( 'abh_email_click_url' ) ) {
+		$target = abh_email_click_url( $target, 'confirm' );
+	}
+	return $target;
+}
+
+function abh_email_verify_finish( $user_id ) {
+	$user = get_userdata( (int) $user_id );
+	if ( ! $user ) {
+		return home_url( '/' );
+	}
+	$target = abh_email_verify_landing_url( $user->ID );
 	abh_email_verify_mark( $user->ID );
 	wp_set_current_user( $user->ID );
 	wp_set_auth_cookie( $user->ID, true );

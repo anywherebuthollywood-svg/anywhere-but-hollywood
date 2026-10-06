@@ -234,7 +234,7 @@ function abh_claude_settings_page() {
 	}
 	$has_key = abh_claude_api_key() !== '';
 	echo '<div class="wrap"><h1>Writeup Drafts</h1>';
-	echo '<p>Compose can ask Claude for a first draft of the writeup, and for a short list of Independent or International films that are not posted yet. Drafts use the five published writeups with the most Facebook engagement. A comment counts as four reactions and a share counts as two. Suggestions use the same posts as a pattern. On Compose you can lean the list toward cult or prestige, and name a genre. Then anything already posted, or anything TMDB does not confirm, is dropped. Nothing is published from either button.</p>';
+	echo '<p>Compose can ask Claude for a first draft of the writeup, and for a short list of Independent or International films that are not posted yet. Drafts use the five published writeups that drew the most link clicks — the site link rides in the Page’s first comment — then the most Facebook engagement. A comment counts as four reactions and a share counts as two. Suggestions use the same posts as a pattern. On Compose you can lean the list toward cult or prestige, and name a genre. Then anything already posted, or anything TMDB does not confirm, is dropped. Nothing is published from either button.</p>';
 	echo '<p><a class="button" href="' . esc_url( admin_url( 'edit.php?post_type=movie&page=abh-compose-writeup' ) ) . '">Compose</a></p>';
 	echo '<form method="post">';
 	wp_nonce_field( 'abh_claude_settings' );
@@ -309,32 +309,42 @@ function abh_claude_settings_page() {
 /**
  * Engagement score for a linked Facebook post.
  *
- * A comment counts as four reactions and a share as two. Dividing by viewers
- * let a post seen by a few hundred people outrank one that drew thousands of
- * replies, so audience size is not the denominator.
+ * A link click carries the most weight. The post's footer points at the first
+ * comment, where the plugin posts the movie writeup link, so Facebook's link
+ * clicks are the one figure tied to people who left for the movie page; a
+ * writeup that drove traffic outranks one that only collected likes. A comment
+ * counts as four reactions and a share as two.
+ * Dividing by viewers let a post seen by a few hundred people outrank one that
+ * drew thousands of replies, so audience size is not the denominator.
  *
  * @param int $movie_id
- * @return int|null Null when the post has no reactions, comments, or shares.
+ * @return int|null Null when the post has no clicks, reactions, comments, or shares.
  */
 function abh_claude_engagement_score( $movie_id ) {
 	if ( ! function_exists( 'abh_fb_insights_get' ) ) {
 		return null;
 	}
-	$ins       = abh_fb_insights_get( $movie_id );
-	$reactions = (int) $ins['reactions'];
+	// A link click — the first comment's site link, counted on the post — is
+	// worth far more than any reaction on Facebook. Keep the weight here so the
+	// ranking is one place to tune.
+	$click_weight = 100;
+	$ins          = abh_fb_insights_get( $movie_id );
+	$reactions    = (int) $ins['reactions'];
 	if ( $reactions < 1 ) {
 		$reactions = (int) $ins['likes'];
 	}
 	$comments = (int) $ins['comments'];
 	$shares   = (int) $ins['shares'];
-	if ( $reactions + $comments + $shares < 1 ) {
+	$clicks   = isset( $ins['clicks'] ) ? (int) $ins['clicks'] : 0;
+	if ( $reactions + $comments + $shares + $clicks < 1 ) {
 		return null;
 	}
-	return $reactions + ( $comments * 4 ) + ( $shares * 2 );
+	return ( $clicks * $click_weight ) + $reactions + ( $comments * 4 ) + ( $shares * 2 );
 }
 
 /**
- * Five published writeups with the highest Facebook engagement score.
+ * Five published writeups with the highest Facebook engagement score, where a
+ * link click — the site link in the Page's first comment — weighs the most.
  *
  * @param int $exclude_id Movie to leave out (the one being drafted).
  * @return array[] Each item: id, title, year, score, text, notes.
@@ -443,7 +453,7 @@ function abh_claude_render_style_examples( $exclude_id = 0 ) {
 		echo ': ' . esc_html( implode( ', ', $names ) );
 	}
 	echo '</summary>';
-	echo '<p class="description">These five published writeups, ranked by Facebook engagement, go with Draft with Claude. A comment counts as four reactions and a share as two. Related posts you attach are separate.</p>';
+	echo '<p class="description">These five published writeups, ranked by Facebook engagement, go with Draft with Claude. Link clicks count most — the site link rides in the Page’s first comment — then a comment as four reactions and a share as two. Related posts you attach are separate.</p>';
 	foreach ( $examples as $i => $row ) {
 		$label = trim( (string) $row['title'] );
 		if ( $row['year'] !== '' ) {
@@ -526,6 +536,9 @@ function abh_claude_facts_from_movie( $movie_id ) {
 		'cf_movie_name'           => get_post_meta( $movie_id, 'cf_movie_name', true ),
 		'cf_original_title'       => get_post_meta( $movie_id, 'cf_original_title', true ),
 		'cf_release_year'         => get_post_meta( $movie_id, 'cf_release_year', true ),
+		'cf_release_date'         => get_post_meta( $movie_id, 'cf_release_date', true ),
+		'cf_theatrical_release'   => get_post_meta( $movie_id, 'cf_theatrical_release', true ),
+		'cf_physical_release'     => get_post_meta( $movie_id, 'cf_physical_release', true ),
 		'cf_director'             => get_post_meta( $movie_id, 'cf_director', true ),
 		'cf_writers'              => get_post_meta( $movie_id, 'cf_writers', true ),
 		'cf_cast'                 => get_post_meta( $movie_id, 'cf_cast', true ),
@@ -558,6 +571,9 @@ function abh_claude_facts_from_meta( $meta, $fallback_title ) {
 	return array(
 		'title'            => $title,
 		'year'             => $pick( 'cf_release_year' ),
+		'release_date'     => $pick( 'cf_release_date' ),
+		'theatrical'       => $pick( 'cf_theatrical_release' ),
+		'physical'         => $pick( 'cf_physical_release' ),
 		'original_title'   => $pick( 'cf_original_title' ),
 		'director'         => $pick( 'cf_director' ),
 		'writers'          => $pick( 'cf_writers' ),
@@ -570,6 +586,183 @@ function abh_claude_facts_from_meta( $meta, $fallback_title ) {
 		'overview'         => $pick( 'cf_overview' ),
 		'imdb'             => function_exists( 'abh_upcmdb_imdb_id' ) ? abh_upcmdb_imdb_id( $pick( 'cf_imdb_id' ) ) : $pick( 'cf_imdb_id' ),
 	);
+}
+
+/**
+ * How soon after its release a film can have a disc. Discs can land as early as
+ * 60 days after a theatrical release, so asking sooner only turns up an earlier
+ * film that shares the title. Filterable so the window can be tuned without
+ * editing this.
+ *
+ * @return int Days.
+ */
+function abh_physical_disc_window_days() {
+	$days = (int) apply_filters( 'abh_physical_disc_window_days', 60 );
+	return $days > 0 ? $days : 0;
+}
+
+/**
+ * How long an empty answer stays expected. Nothing found inside this window says
+ * nothing about whether disc editions exist, so it is not reported as a gap.
+ * Longer than the disc window on purpose: a film can reach disc at 60 days, but
+ * one that has been out for two months has not necessarily reached it yet.
+ *
+ * @return int Days.
+ */
+function abh_physical_absence_window_days() {
+	$days = (int) apply_filters( 'abh_physical_absence_window_days', 90 );
+	return $days > 0 ? $days : 0;
+}
+
+/**
+ * Days since the film's own release, or false when it carries no usable date.
+ *
+ * The earliest date on the film is its release: a re-release does not make an
+ * old film new again. A date still in the future answers a negative age, which
+ * reads as "not released yet" to both callers.
+ *
+ * @param array $facts
+ * @return int|false
+ */
+function abh_physical_days_since_release( $facts ) {
+	$facts = is_array( $facts ) ? $facts : array();
+	$dates = array();
+	foreach ( array( 'release_date', 'theatrical' ) as $key ) {
+		$raw = isset( $facts[ $key ] ) ? trim( (string) $facts[ $key ] ) : '';
+		if ( $raw === '' || ! preg_match( '/^\d{4}-\d{2}-\d{2}/', $raw ) ) {
+			continue;
+		}
+		$ts = strtotime( substr( $raw, 0, 10 ) );
+		if ( $ts ) {
+			$dates[] = $ts;
+		}
+	}
+	if ( ! $dates ) {
+		return false;
+	}
+	return (int) floor( ( time() - min( $dates ) ) / DAY_IN_SECONDS );
+}
+
+/**
+ * The film's announced disc street date (Y-m-d), or '' when TMDB carries none.
+ *
+ * TMDB's physical row is the only date a provider gives us in advance of a disc
+ * existing, and a catalog reader that drops it is left guessing from the
+ * theatrical date. The date is stored on the film as it came from TMDB, so a
+ * staff correction under Compose is what the searches then trust.
+ *
+ * @param array $facts
+ * @return string
+ */
+function abh_physical_disc_date( $facts ) {
+	$facts = is_array( $facts ) ? $facts : array();
+	$raw   = isset( $facts['physical'] ) ? trim( (string) $facts['physical'] ) : '';
+	if ( $raw === '' || ! preg_match( '/^\d{4}-\d{2}-\d{2}/', $raw ) ) {
+		return '';
+	}
+	return substr( $raw, 0, 10 );
+}
+
+/**
+ * Whether the film has a disc date still ahead of it.
+ *
+ * A street date in the future is proof that no disc is out yet, which is the one
+ * thing a lookup catalog can never tell us: asked today, it answers with the
+ * earlier film that shares the title, or with nothing at all.
+ *
+ * A date in the past is not proof of the reverse. It says a disc was scheduled,
+ * not that one is still findable, so it never makes a search happen on its own.
+ *
+ * @param array $facts
+ * @return bool
+ */
+function abh_physical_film_disc_announced( $facts ) {
+	$date = abh_physical_disc_date( $facts );
+	return $date !== '' && $date > gmdate( 'Y-m-d' );
+}
+
+/**
+ * Whether the film is too new to have a disc: no home-video release can exist
+ * yet, so it is not worth asking a catalog.
+ *
+ * Asking anyway is what made "Resident Evil" (2026) come back with the 2002
+ * film's discs: a title search for a film with no editions yet answers with
+ * whatever earlier film shares the title. Inside the window the answer is an
+ * empty list instead.
+ *
+ * An announced disc date closes the window on its own, so a film TMDB dates
+ * stays closed even when the theatrical date it was judged by is missing or far
+ * older than the disc.
+ *
+ * @param array $facts
+ * @return bool
+ */
+function abh_physical_film_in_theatres( $facts ) {
+	if ( abh_physical_film_disc_announced( $facts ) ) {
+		return true;
+	}
+	$age = abh_physical_days_since_release( $facts );
+	if ( $age === false ) {
+		return false;
+	}
+	return $age < abh_physical_disc_window_days();
+}
+
+/**
+ * Whether an empty answer is the expected one: the film is recent enough that
+ * having no discs yet is normal, so a miss should not be reported.
+ *
+ * An announced disc date defers the answer the same way, and for far longer: a
+ * film whose disc is not out for another month is not missing from the catalogs,
+ * it is not out yet, so reporting it as a gap would be wrong.
+ *
+ * @param array $facts
+ * @return bool
+ */
+function abh_physical_film_absence_expected( $facts ) {
+	if ( abh_physical_film_disc_announced( $facts ) ) {
+		return true;
+	}
+	$age = abh_physical_days_since_release( $facts );
+	if ( $age === false ) {
+		return false;
+	}
+	return $age < abh_physical_absence_window_days();
+}
+
+/**
+ * The film's facts, read from the post's own meta, or an empty array.
+ *
+ * @param int $movie_id
+ * @return array
+ */
+function abh_physical_movie_facts( $movie_id ) {
+	$movie_id = (int) $movie_id;
+	if ( $movie_id < 1 || ! function_exists( 'abh_claude_facts_from_movie' ) ) {
+		return array();
+	}
+	$facts = abh_claude_facts_from_movie( $movie_id );
+	return is_array( $facts ) ? $facts : array();
+}
+
+/**
+ * The same question by movie post, reading the dates from the post's own meta.
+ *
+ * @param int $movie_id
+ * @return bool
+ */
+function abh_physical_movie_in_theatres( $movie_id ) {
+	return abh_physical_film_in_theatres( abh_physical_movie_facts( $movie_id ) );
+}
+
+/**
+ * The same question by movie post, for whether a miss should be reported.
+ *
+ * @param int $movie_id
+ * @return bool
+ */
+function abh_physical_movie_absence_expected( $movie_id ) {
+	return abh_physical_film_absence_expected( abh_physical_movie_facts( $movie_id ) );
 }
 
 /**
@@ -1358,6 +1551,12 @@ function abh_claude_physical_from_claude( $facts, $examples, $prompt = '' ) {
  * @return array[]|WP_Error
  */
 function abh_claude_request_physical( $facts, $examples, $prompt = '', $source = 'all' ) {
+	// A film still in theatres has no disc editions yet, so there is nothing to
+	// ask for: a title search would only hand back an earlier film that shares
+	// the title. Answer empty without spending a lookup on any provider.
+	if ( abh_physical_film_in_theatres( $facts ) ) {
+		return array();
+	}
 	$source = abh_physical_search_source( $source );
 	if ( $source === 'claude' ) {
 		return abh_claude_physical_from_claude( $facts, $examples, $prompt );

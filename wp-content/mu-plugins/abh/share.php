@@ -67,13 +67,6 @@ function abh_movie_share_icon_instagram() {
 /**
  * @return string
  */
-function abh_movie_share_icon_x() {
-	return '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path fill="currentColor" d="M14.5 10.4 21.2 3h-1.6l-5.8 6.4L9.1 3H3.4l7 10.1L3.4 21h1.6l6.1-6.8 4.9 6.8h5.6l-7.1-10.6Zm-2.2 2.4-.7-1L5.6 4.2h2.4l4.5 6.3.7 1 5.9 8.3h-2.4l-4.8-6.9Z"/></svg>';
-}
-
-/**
- * @return string
- */
 function abh_movie_share_icon_threads() {
 	return '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path fill="currentColor" d="M16.6 11.3c-.2-3.1-1.9-4.9-4.8-4.9-3.4 0-5.6 2.5-5.6 6.3 0 3.7 2 6.2 5.5 6.2 1.9 0 3.4-.6 4.6-1.8l-1.2-1.3c-.8.8-1.9 1.2-3.3 1.2-2.3 0-3.6-1.5-3.6-4.3 0-.3 0-.6.1-.9 1.1 1.3 2.6 2 4.5 2 .3 0 .6 0 .9-.1.5 1.2.3 2.1-.7 2.6-.6.3-1.3.3-1.8 0-.4-.2-.6-.6-.6-1 0-.8.7-1.3 2.1-1.6 1.8-.4 3.8-1.1 4.3-3.4Zm-3.2 1.4c-1.4 0-2.6-.5-3.4-1.4.2-1.9 1.4-3.1 3.2-3.1 1.6 0 2.6.9 2.8 2.6-.8 1.2-1.6 1.9-2.6 1.9Z"/></svg>';
 }
@@ -124,43 +117,43 @@ function abh_movie_share_buttons( $movie_id = 0 ) {
 		array(
 			'id'    => 'facebook',
 			'label' => 'Facebook',
+			'tip'   => 'Share on Facebook',
 			'href'  => 'https://www.facebook.com/sharer/sharer.php?u=' . $enc_url,
 			'icon'  => abh_movie_share_icon_facebook(),
 		),
 		array(
 			'id'    => 'instagram',
 			'label' => 'Instagram',
+			'tip'   => 'Copy link for Instagram',
 			'copy'  => $url,
 			'note'  => 'Link copied. Paste it in Instagram.',
 			'icon'  => abh_movie_share_icon_instagram(),
 		),
 		array(
-			'id'    => 'x',
-			'label' => 'X',
-			'href'  => 'https://twitter.com/intent/tweet?url=' . $enc_url . '&text=' . $enc_text,
-			'icon'  => abh_movie_share_icon_x(),
-		),
-		array(
 			'id'    => 'threads',
 			'label' => 'Threads',
+			'tip'   => 'Share on Threads',
 			'href'  => 'https://www.threads.net/intent/post?text=' . rawurlencode( trim( $text . ' ' . $url ) ),
 			'icon'  => abh_movie_share_icon_threads(),
 		),
 		array(
 			'id'    => 'reddit',
 			'label' => 'Reddit',
+			'tip'   => 'Share on Reddit',
 			'href'  => 'https://www.reddit.com/submit?url=' . $enc_url . '&title=' . $enc_text,
 			'icon'  => abh_movie_share_icon_reddit(),
 		),
 		array(
 			'id'    => 'email',
 			'label' => 'Email',
+			'tip'   => 'Share by email',
 			'href'  => 'mailto:?subject=' . $enc_text . '&body=' . $enc_url,
 			'icon'  => abh_movie_share_icon_email(),
 		),
 		array(
 			'id'    => 'copy',
 			'label' => 'Copy Link',
+			'tip'   => 'Copy link',
 			'copy'  => $url,
 			'note'  => 'Link copied.',
 			'icon'  => abh_movie_share_icon_copy(),
@@ -168,6 +161,7 @@ function abh_movie_share_buttons( $movie_id = 0 ) {
 		array(
 			'id'    => 'more',
 			'label' => 'More',
+			'tip'   => 'More sharing options',
 			'share' => '1',
 			'url'   => $url,
 			'text'  => $text,
@@ -193,18 +187,20 @@ function abh_movie_share_markup( $movie_id = 0 ) {
 	$html .= '<p class="abh-movie-share-label">Share</p>';
 	$html .= '<ul class="abh-movie-share-list">';
 	foreach ( $buttons as $btn ) {
-		$id    = (string) $btn['id'];
-		$label = (string) $btn['label'];
-		$icon  = (string) $btn['icon'];
+		$id       = (string) $btn['id'];
+		$label    = (string) $btn['label'];
+		$icon     = (string) $btn['icon'];
+		$tip      = isset( $btn['tip'] ) ? trim( (string) $btn['tip'] ) : '';
+		$tip_attr = ( $tip !== '' ) ? ' data-tip="' . esc_attr( $tip ) . '"' : '';
 		$html .= '<li>';
 		if ( ! empty( $btn['copy'] ) ) {
-			$html .= '<button type="button" class="abh-movie-share-btn abh-movie-share-' . esc_attr( $id ) . '" data-abh-copy="' . esc_attr( $btn['copy'] ) . '" data-abh-copy-note="' . esc_attr( $btn['note'] ) . '">';
+			$html .= '<button type="button" class="abh-movie-share-btn abh-movie-share-' . esc_attr( $id ) . '"' . $tip_attr . ' data-abh-copy="' . esc_attr( $btn['copy'] ) . '" data-abh-copy-note="' . esc_attr( $btn['note'] ) . '">';
 			$html .= $icon . '<span class="screen-reader-text">' . esc_html( $label ) . '</span></button>';
 		} elseif ( ! empty( $btn['share'] ) ) {
-			$html .= '<button type="button" class="abh-movie-share-btn abh-movie-share-more" hidden data-abh-native-share data-abh-share-url="' . esc_attr( $btn['url'] ) . '" data-abh-share-text="' . esc_attr( $btn['text'] ) . '">';
+			$html .= '<button type="button" class="abh-movie-share-btn abh-movie-share-more"' . $tip_attr . ' hidden data-abh-native-share data-abh-share-url="' . esc_attr( $btn['url'] ) . '" data-abh-share-text="' . esc_attr( $btn['text'] ) . '">';
 			$html .= $icon . '<span class="screen-reader-text">' . esc_html( $label ) . '</span></button>';
 		} else {
-			$html .= '<a class="abh-movie-share-btn abh-movie-share-' . esc_attr( $id ) . '" href="' . esc_url( $btn['href'] ) . '" target="_blank" rel="noopener noreferrer">';
+			$html .= '<a class="abh-movie-share-btn abh-movie-share-' . esc_attr( $id ) . '"' . $tip_attr . ' href="' . esc_url( $btn['href'] ) . '" target="_blank" rel="noopener noreferrer">';
 			$html .= $icon . '<span class="screen-reader-text">' . esc_html( $label ) . '</span></a>';
 		}
 		$html .= '</li>';
@@ -268,12 +264,15 @@ add_action(
 .abh-movie-share-label{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
 .abh-movie-share-list{display:flex;flex-wrap:wrap;justify-content:flex-end;align-items:center;gap:10px;margin:0;padding:0;list-style:none}
 .abh-movie-share-list li{margin:0;padding:0}
-.abh-movie-share-btn{display:inline-flex;align-items:center;justify-content:center;width:42px;height:42px;padding:0;border:1px solid rgba(42,70,87,.38);border-radius:999px;background:#fff;color:#2A4657;text-decoration:none;cursor:pointer;box-shadow:0 2px 6px rgba(42,70,87,.12)}
+.abh-movie-share-btn{position:relative;display:inline-flex;align-items:center;justify-content:center;width:42px;height:42px;padding:0;border:1px solid rgba(42,70,87,.38);border-radius:999px;background:#fff;color:#2A4657;text-decoration:none;cursor:pointer;box-shadow:0 2px 6px rgba(42,70,87,.12)}
 .abh-movie-share-btn svg{width:19px;height:19px;display:block}
 .abh-movie-share-btn:hover,.abh-movie-share-btn:focus-visible{background:linear-gradient(180deg,#F4C15A 0%,#D48B1F 100%);border-color:#B67818;color:#2A4657;outline:none}
 .abh-movie-share-note{margin:.45rem 0 0;color:#2A4657;font-size:.85rem}
 .abh-movie-share-note[hidden]{display:none!important}
 html[data-abh-theme="dark"] .abh-movie-share-btn{background:#243744;border-color:rgba(244,193,90,.45);color:#f4c15a;box-shadow:0 2px 8px rgba(0,0,0,.28)}
+.abh-movie-share-btn[data-tip]::after{content:attr(data-tip);position:absolute;top:calc(100% + 8px);left:50%;transform:translateX(-50%);padding:5px 9px;border-radius:6px;background:#2A4657;color:#fff;font-size:.75rem;font-weight:500;line-height:1.25;white-space:nowrap;pointer-events:none;box-shadow:0 4px 12px rgba(42,70,87,.22);opacity:0;visibility:hidden;transition:opacity .12s ease;z-index:6}
+.abh-movie-share-btn[data-tip]:hover::after,.abh-movie-share-btn[data-tip]:focus-visible::after{opacity:1;visibility:visible}
+html[data-abh-theme="dark"] .abh-movie-share-btn[data-tip]::after{background:#F4C15A;color:#1b2a33;box-shadow:0 4px 12px rgba(0,0,0,.35)}
 @media (max-width:768px){.movie-page-heading{flex-direction:column;align-items:stretch;gap:10px}.movie-page-heading .movie-page-title{flex:none;width:100%}.movie-page-heading .abh-movie-share{width:100%;text-align:left;margin:0}.movie-page-heading .abh-movie-share-list{justify-content:flex-start}.abh-movie-share{margin:0 0 .55rem}}
 </style>' . "\n";
 	},
@@ -333,3 +332,51 @@ add_action(
 	},
 	40
 );
+
+/**
+ * Copy-ready links for the outlets a person sends by hand.
+ *
+ * Facebook posts its own link into the first comment. Email and SMS are sent
+ * by a human, so the tagged URL is handed over instead: the same movie page,
+ * told apart by the landing counter as `email` and `sms`. Nothing sends here.
+ *
+ * @param int $movie_id Movie post ID.
+ * @return string
+ */
+function abh_movie_share_links_html( $movie_id ) {
+	$movie_id = (int) $movie_id;
+	if ( $movie_id < 1 || ! function_exists( 'abh_movie_click_url' ) ) {
+		return '';
+	}
+	$rows = array(
+		'abh_share_email' => array( 'Email', abh_movie_click_url( $movie_id, 'email', 'share', 'email' ) ),
+		'abh_share_sms'   => array( 'SMS', abh_movie_click_url( $movie_id, 'sms', 'share', 'sms' ) ),
+	);
+	$inner = '';
+	foreach ( $rows as $id => $row ) {
+		list( $label, $url ) = $row;
+		if ( $url === '' ) {
+			continue;
+		}
+		$inner .= '<p><label for="' . esc_attr( $id ) . '">' . esc_html( $label ) . '</label></p>';
+		$inner .= '<textarea id="' . esc_attr( $id ) . '" class="large-text code" rows="2" readonly>' . esc_textarea( $url ) . '</textarea>';
+		$inner .= '<p><button type="button" class="button" data-abh-copy-from="' . esc_attr( $id ) . '">Copy ' . esc_html( $label ) . ' Link</button></p>';
+	}
+	if ( $inner === '' ) {
+		return '';
+	}
+	$js = '(function(){var bs=document.querySelectorAll("[data-abh-copy-from]");'
+		. 'for(var i=0;i<bs.length;i++){(function(b){var box=document.getElementById(b.getAttribute("data-abh-copy-from"));'
+		. 'if(!box)return;var was=b.textContent;function done(){b.textContent="Copied";'
+		. 'window.setTimeout(function(){b.textContent=was;},1500);}'
+		. 'b.addEventListener("click",function(){if(navigator.clipboard&&navigator.clipboard.writeText){'
+		. 'navigator.clipboard.writeText(box.value).then(done,function(){box.select();document.execCommand("copy");done();});'
+		. '}else{box.select();document.execCommand("copy");done();}});})(bs[i]);}})();';
+	return '<div class="abh-field abh-share-links">'
+		. '<label>Links to Send</label>'
+		. $inner
+		. '<p class="description">Tagged so the Landings column knows which outlet sent the reader — email reads as email, SMS as sms. Paste it into the email or the text. Nothing sends by itself.</p>'
+		. '<script>' . $js . '</script>'
+		. '</div>';
+}
+

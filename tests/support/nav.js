@@ -164,6 +164,10 @@ async function openFirstWriteup(page) {
   await page.goto('/');
   await page.locator('#primary article.type-movie h2.entry-title').first().click();
   await expect(page).toHaveURL(/\/movie\/[^/]+\/?$/);
+  // The movie page prints its library and share handlers in inline scripts at the
+  // end of the body, so a click fired the moment the URL changes can be lost.
+  // Wait for the document to finish parsing before a caller clicks anything.
+  await page.waitForLoadState('domcontentloaded');
 }
 
 async function openMyLibrary(page) {

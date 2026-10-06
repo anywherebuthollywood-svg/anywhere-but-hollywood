@@ -21,7 +21,7 @@ test('movie pages have share buttons', { tag: '@anonymous' }, async ({ page }) =
   await expect(share).toBeVisible();
   await expect(share.getByRole('link', { name: 'Facebook' })).toBeVisible();
   await expect(share.getByRole('button', { name: 'Instagram' })).toBeVisible();
-  await expect(share.getByRole('link', { name: 'X' })).toBeVisible();
+  await expect(share.getByRole('link', { name: 'Threads' })).toBeVisible();
 });
 
 test('numeric movie urls redirect to the pretty slug', { tag: '@anonymous' }, async ({ page, request }) => {

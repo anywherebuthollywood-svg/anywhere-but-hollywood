@@ -1349,6 +1349,20 @@ function abh_add_edition( $movie_id, $fields, $args = array() ) {
 	if ( $movie_id < 1 ) {
 		return 0;
 	}
+	// Which catalog answered is read before the fields are reduced, because the
+	// reduction keeps the eight disc keys and nothing else: a row that arrived
+	// from a catalog carries that catalog's name beside them, and the name is
+	// kept on the disc so an edition from a boutique shop can still be told
+	// apart later from one a database answered.
+	$provider = "";
+	$from_row = is_array( $fields ) && isset( $fields["provider"] ) ? $fields["provider"] : "";
+	$from_arg = isset( $args["provider"] ) ? $args["provider"] : "";
+	foreach ( array( $from_row, $from_arg ) as $candidate ) {
+		if ( is_string( $candidate ) && trim( $candidate ) !== "" ) {
+			$provider = sanitize_key( $candidate );
+			break;
+		}
+	}
 	$fields = abh_disc_sanitize_fields( $fields );
 	if ( $fields["format"] === "" ) {
 		return 0;
@@ -1389,6 +1403,12 @@ function abh_add_edition( $movie_id, $fields, $args = array() ) {
 		if ( ! abh_edition_fields_equal( abh_edition_fields_from_post( $keep ), $merged ) ) {
 			abh_disc_write_fields( $keep, $merged );
 		}
+		// A catalog that agrees with a row already on file does not become what
+		// that row came from: the provider is only filled in where nothing is
+		// recorded, so the first reading of a pressing is the one kept.
+		if ( $provider !== "" && (string) get_post_meta( $keep, "abh_disc_provider", true ) === "" ) {
+			update_post_meta( $keep, "abh_disc_provider", $provider );
+		}
 		return $keep;
 	}
 	if ( $source !== "member" ) {
@@ -1419,6 +1439,9 @@ function abh_add_edition( $movie_id, $fields, $args = array() ) {
 	}
 	abh_disc_write_fields( $disc_id, $fields );
 	update_post_meta( $disc_id, "abh_disc_source", $source !== "" ? $source : "member" );
+	if ( $provider !== "" ) {
+		update_post_meta( $disc_id, "abh_disc_provider", $provider );
+	}
 	if ( $source === "member" ) {
 		abh_edition_clear_rejected( $movie_id, $fields );
 	}
@@ -1635,6 +1658,27 @@ function abh_disc_is_imported( $disc ) {
 	}
 	$source = abh_disc_meta( $disc->ID, "abh_disc_source" );
 	return $source === "facebook" || $source === "import";
+}
+
+/**
+ * What a recorded provider is called on screen.
+ *
+ * A slug is what is stored, so an edition keeps its provenance even if a label
+ * is reworded later, and this is the one place a slug becomes words. Only the
+ * Orbit leg records one today; a slug with no entry is still shown rather than
+ * hidden, because a name nobody recognises is better than provenance that
+ * disappears.
+ */
+function abh_disc_provider_label( $provider ) {
+	$labels = array(
+		"orbit"          => "Orbit DVD",
+		"orbit_snapshot" => "Orbit DVD (local copy)",
+	);
+	$slug   = sanitize_key( (string) $provider );
+	if ( $slug === "" ) {
+		return "";
+	}
+	return isset( $labels[ $slug ] ) ? $labels[ $slug ] : ucwords( str_replace( "_", " ", $slug ) );
 }
 
 function abh_disc_is_staff() {

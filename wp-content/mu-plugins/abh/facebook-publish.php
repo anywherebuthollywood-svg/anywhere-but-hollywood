@@ -1671,27 +1671,21 @@ function abh_fb_movie_public_url( $movie_id ) {
 /**
  * Movie page URL with Facebook campaign tags.
  *
+ * Facebook's own spelling of the same thing `abh_movie_click_url()` builds:
+ * channel `facebook`, placement in utm_content.
+ *
  * @param int    $movie_id Movie post ID.
  * @param string $content  utm_content value.
  */
 function abh_fb_movie_click_url( $movie_id, $content = 'first_comment' ) {
-	$url = abh_fb_movie_public_url( $movie_id );
-	if ( $url === '' ) {
+	if ( ! function_exists( 'abh_movie_click_url' ) ) {
 		return '';
 	}
 	$content = sanitize_key( (string) $content );
 	if ( $content === '' ) {
 		$content = 'first_comment';
 	}
-	return add_query_arg(
-		array(
-			'utm_source'   => 'facebook',
-			'utm_medium'   => 'social',
-			'utm_campaign' => 'page_post',
-			'utm_content'  => $content,
-		),
-		$url
-	);
+	return abh_movie_click_url( (int) $movie_id, 'facebook', $content, 'social', 'page_post' );
 }
 
 /**

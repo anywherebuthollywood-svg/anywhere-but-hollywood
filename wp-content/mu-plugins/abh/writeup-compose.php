@@ -1207,6 +1207,8 @@ function abh_compose_film_fact_fields() {
 		'cf_release_year'         => array( 'label' => 'Year', 'wide' => false, 'digits' => true ),
 		'cf_release_date'         => array( 'label' => 'Release Date', 'wide' => false, 'digits' => false ),
 		'cf_theatrical_release'   => array( 'label' => 'US Theatrical', 'wide' => false, 'digits' => false ),
+		'cf_digital_release'      => array( 'label' => 'US Digital', 'wide' => false, 'digits' => false ),
+		'cf_physical_release'     => array( 'label' => 'US Disc', 'wide' => false, 'digits' => false ),
 		'cf_runtime'              => array( 'label' => 'Runtime (Minutes)', 'wide' => false, 'digits' => true ),
 		'cf_certification'        => array( 'label' => 'Certification', 'wide' => false, 'digits' => false ),
 		'cf_tagline'              => array( 'label' => 'Tagline', 'wide' => true, 'digits' => false ),
@@ -2035,7 +2037,7 @@ function abh_compose_writeup_page() {
 						<input type="hidden" name="abh_title_mismatch_ok" id="abh_title_mismatch_ok" value="" />
 					<?php endif; ?>
 					<?php if ( $claude_ready ) : ?>
-						<p class="description abh-claude-for-tmdb" id="abh_claude_status">Uses the five Facebook writeups people engaged with most. A comment counts more than a like. Under 200 words, in short paragraphs, with the title held until the second paragraph or later. It fills this box only. Edit before you publish.</p>
+						<p class="description abh-claude-for-tmdb" id="abh_claude_status">Uses the five Facebook writeups that drew the most link clicks — the site link rides in the first comment — then the most engagement. A comment counts more than a like. Under 200 words, in short paragraphs, with the title held until the second paragraph or later. It fills this box only. Edit before you publish.</p>
 						<?php if ( function_exists( 'abh_claude_render_style_examples' ) ) : ?>
 							<div class="abh-claude-for-tmdb"><?php abh_claude_render_style_examples( $sticky_movie ); ?></div>
 						<?php endif; ?>
@@ -2149,6 +2151,9 @@ function abh_compose_writeup_page() {
 						<?php endif; ?>
 					</div>
 				</div>
+				<?php if ( function_exists( 'abh_movie_share_links_html' ) ) : ?>
+					<?php echo abh_movie_share_links_html( (int) $sticky_movie ); ?>
+				<?php endif; ?>
 				<div class="abh-field">
 					<label for="abh_published_at">Publish Time</label>
 					<div class="abh-datetime-row">

@@ -64,7 +64,7 @@ test.describe('account', () => {
     await expect(page.locator('.abh-comment-verify')).toContainText('Confirm your email to join the discussion');
     await expect(page.locator('#comment')).toHaveCount(0);
     await expect(page.getByRole('button', { name: 'I Watched This' })).toHaveCount(0);
-    await expect(page.getByRole('button', { name: 'Add to Library' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Add to Watchlist' })).toBeVisible();
     await signOut(page);
   });
 
@@ -76,8 +76,8 @@ test.describe('account', () => {
     await expect(page.locator('.abh-guest-keep')).toBeVisible();
 
     await signIn(page, VERIFIED, PASSWORD, { redirectTo: movieUrl });
-    await expect(page.getByRole('link', { name: 'View Library Entry' })).toBeVisible({ timeout: 20_000 });
-    await page.getByRole('link', { name: 'View Library Entry' }).click();
+    await expect(page.getByRole('link', { name: 'View Watchlist Entry' })).toBeVisible({ timeout: 20_000 });
+    await page.getByRole('link', { name: 'View Watchlist Entry' }).click();
     await expect(page.locator('.movie-rating [role="img"]')).toHaveAttribute('aria-label', /Rated 4\.0 out of 5/);
     await signOut(page);
   });
@@ -104,7 +104,7 @@ test.describe('account', () => {
     await page.locator('#abh-user-pass2').fill(PASSWORD);
     await page.getByRole('button', { name: 'Create Account' }).click();
     await expect(page).not.toHaveURL(/\/register\/?/);
-    await expect(page.getByRole('link', { name: 'View Library Entry' })).toBeVisible({ timeout: 20_000 });
+    await expect(page.getByRole('link', { name: 'View Watchlist Entry' })).toBeVisible({ timeout: 20_000 });
     await expectSignedIn(page);
     await expect(page.getByRole('button', { name: 'I Watched This' })).toHaveCount(0);
 

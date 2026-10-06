@@ -702,6 +702,9 @@ function abh_mention_notify_users( $comment_id, $approved = 1 ) {
 	$author_id    = (int) $comment->user_id;
 	$seen         = array();
 	$link         = get_comment_link( $comment );
+	if ( function_exists( 'abh_email_click_url' ) ) {
+		$link = abh_email_click_url( $link, 'mention' );
+	}
 	$title        = get_the_title( $post );
 
 	foreach ( $tokens as $token ) {

@@ -189,8 +189,80 @@ function abh_upcmdb_region_from_record( $row ) {
 	return "";
 }
 
-function abh_upcmdb_record_to_fields( $row, $facts ) {
+/**
+ * The film's own year, as a four-digit string, or "" when the facts do not
+ * carry one.
+ *
+ * The year is what lets a title search name one film rather than every film
+ * that shares its title: without it, a search for "Resident Evil" hands back the
+ * 2002 film's discs for a 2026 release.
+ *
+ * @param array $facts
+ * @return string
+ */
+function abh_upcmdb_film_year( $facts ) {
+	$year = isset( $facts["year"] ) ? preg_replace( "/\D/", "", (string) $facts["year"] ) : "";
+	return preg_match( "/^\d{4}$/", $year ) ? $year : "";
+}
+
+/**
+ * The film a UPCMDB record names, as imdb -> id and year -> film year.
+ *
+ * Every record carries the film's imdbID. Its altYear is the film's own year,
+ * which is why a 2023 box set of a 2002 film reads year=2023, altYear=2002: the
+ * "year" field is the edition's, not the film's. A record that does not say, or
+ * carries an id the plugin does not trust, answers "" so the caller keeps it.
+ *
+ * @param array $row
+ * @return array{imdb:string,year:string}
+ */
+function abh_upcmdb_record_film( $row ) {
 	if ( ! is_array( $row ) ) {
+		return array( "imdb" => "", "year" => "" );
+	}
+	$imdb = "";
+	if ( ! empty( $row["imdbID"] ) && function_exists( "abh_upcmdb_imdb_id" ) ) {
+		$imdb = abh_upcmdb_imdb_id( $row["imdbID"] );
+	}
+	$year = "";
+	if ( ! empty( $row["altYear"] ) ) {
+		$digits = preg_replace( "/\D/", "", (string) $row["altYear"] );
+		if ( preg_match( "/^\d{4}$/", $digits ) ) {
+			$year = $digits;
+		}
+	}
+	return array( "imdb" => $imdb, "year" => $year );
+}
+
+/**
+ * Whether a record belongs to the film being searched, not an earlier film that
+ * shares its title.
+ *
+ * A record is dropped only when it names the film and the facts disagree with
+ * it: a matching IMDb id wins, and otherwise a year more than a year away is a
+ * different film. A record that names neither is kept, so a catalog entry that
+ * does not state its film is never hidden.
+ *
+ * @param array $row
+ * @param array $facts
+ * @return bool
+ */
+function abh_upcmdb_record_matches_film( $row, $facts ) {
+	$facts = is_array( $facts ) ? $facts : array();
+	$film  = abh_upcmdb_record_film( $row );
+	$want  = ! empty( $facts["imdb"] ) && function_exists( "abh_upcmdb_imdb_id" ) ? abh_upcmdb_imdb_id( $facts["imdb"] ) : "";
+	if ( $want !== "" && $film["imdb"] !== "" && $want !== $film["imdb"] ) {
+		return false;
+	}
+	$year = abh_upcmdb_film_year( $facts );
+	if ( $year !== "" && $film["year"] !== "" && abs( (int) $year - (int) $film["year"] ) > 1 ) {
+		return false;
+	}
+	return true;
+}
+
+function abh_upcmdb_record_to_fields( $row, $facts ) {
+	if ( ! is_array( $row ) || ! abh_upcmdb_record_matches_film( $row, $facts ) ) {
 		return null;
 	}
 	$blob = implode(

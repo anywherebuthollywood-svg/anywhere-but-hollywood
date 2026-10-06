@@ -574,7 +574,7 @@ add_action(
 					$claude_keep = $claude_is_catalog
 						? 'Update the movie to save it as a draft. It stays off the site until you publish.'
 						: 'Update the movie to keep the draft.';
-					echo '<p class="description" id="abh_editorial_claude_status">Uses the five Facebook writeups people engaged with most. The angle and related posts go with that request. It fills the writeup only. ' . esc_html( $claude_keep ) . '</p>';
+					echo '<p class="description" id="abh_editorial_claude_status">Uses the five Facebook writeups that drew the most link clicks — the site link rides in the first comment — then the most engagement. The angle and related posts go with that request. It fills the writeup only. ' . esc_html( $claude_keep ) . '</p>';
 					if ( function_exists( 'abh_claude_render_style_examples' ) ) {
 						echo '<style>.abh-claude-samples{margin:.75rem 0 0;padding:.75rem 1rem;background:#f6f7f7;border:1px solid #dcdcde;border-radius:6px}.abh-claude-samples>summary{cursor:pointer;font-weight:600}.abh-claude-sample{margin:1rem 0 0;padding-top:1rem;border-top:1px solid #dcdcde}.abh-claude-sample:first-of-type{margin-top:.75rem}.abh-claude-sample-title{margin:0 0 .4rem;font-weight:600}.abh-claude-sample-text{line-height:1.5}</style>';
 						abh_claude_render_style_examples( $post->ID );
@@ -1132,6 +1132,9 @@ add_action(
 				}
 				echo '</div>';
 				echo '<script>(function(){var box=document.getElementById("abh_fb_footer_viewing_options"),wrap=document.getElementById("abh_fb_first_comment_wrap");function sync(){if(wrap)wrap.hidden=!box||!box.checked;}if(box)box.addEventListener("change",sync);sync();})();</script>';
+				if ( function_exists( 'abh_movie_share_links_html' ) ) {
+					echo abh_movie_share_links_html( (int) $post->ID ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
+				}
 				$hold = function_exists( 'abh_writeup_hold_until' ) ? abh_writeup_hold_until( $post->ID ) : 0;
 				if ( $hold > time() ) {
 					$tz_name = function_exists( 'wp_timezone_string' ) ? wp_timezone_string() : (string) get_option( 'timezone_string', '' );
@@ -2784,6 +2787,30 @@ add_action(
 	}
 );
 
+/**
+ * Author cell for the ABH Movies list. A movie created from a signed-out search
+ * is stored with no author (0), and reads as "Anonymous" rather than naming the
+ * shared site account. Everyone else keeps the usual linked display name.
+ *
+ * @param int $post_id
+ */
+function abh_movie_list_author_cell( $post_id ) {
+	$author_id = (int) get_post_field( 'post_author', (int) $post_id );
+	$user      = $author_id > 0 ? get_userdata( $author_id ) : false;
+	if ( ! $user ) {
+		echo 'Anonymous';
+		return;
+	}
+	$url = add_query_arg(
+		array(
+			'post_type' => 'movie',
+			'author'    => $author_id,
+		),
+		admin_url( 'edit.php' )
+	);
+	echo '<a href="' . esc_url( $url ) . '">' . esc_html( $user->display_name ) . '</a>';
+}
+
 add_filter(
 	'manage_movie_posts_columns',
 	function ( $cols ) {
@@ -2806,7 +2833,7 @@ add_filter(
 			}
 		}
 		if ( $author !== null ) {
-			$new['author'] = $author;
+			$new['abh_author'] = $author;
 		}
 		return $new;
 	}
@@ -2816,6 +2843,10 @@ add_action(
 	'manage_movie_posts_custom_column',
 	function ( $column, $post_id ) {
 		$post_id = (int) $post_id;
+		if ( $column === 'abh_author' ) {
+			abh_movie_list_author_cell( $post_id );
+			return;
+		}
 		if ( $column === 'abh_writeup' ) {
 			if ( function_exists( 'abh_writeup_is_draft' ) && abh_writeup_is_draft( $post_id ) ) {
 				$pending = function_exists( 'abh_writeup_pending_ts' ) ? abh_writeup_pending_ts( $post_id ) : 0;
@@ -2905,7 +2936,7 @@ add_filter(
 		$cols['abh_facebook']             = 'abh_facebook';
 		$cols['abh_media']                = 'abh_media';
 		$cols['taxonomy-movie_category']  = 'movie_category';
-		$cols['author']                   = 'author';
+		$cols['abh_author']               = 'author';
 		return $cols;
 	}
 );

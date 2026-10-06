@@ -21,9 +21,10 @@ function abh_header_combo_search_markup() {
 		array(
 			'id'          => 'abh-header-search',
 			'combo'       => $logged,
-			// On the library the member's own rows are the useful dataset, so the
-			// box opens there instead of making them switch first.
-			'mode'        => $on_library ? 'library' : 'catalog',
+			// Catalog is the default on every page, the library included, so the
+			// box always opens the same way. A member who wants their own rows
+			// taps Watchlist first.
+			'mode'        => 'catalog',
 			'library_url' => $library,
 		)
 	);
@@ -38,7 +39,7 @@ function abh_movie_search_markup( $args = array() ) {
 		$mode = 'catalog';
 	}
 	$library_url = isset( $args['library_url'] ) ? (string) $args['library_url'] : ( function_exists( 'abh_nav_library_url' ) ? abh_nav_library_url() : home_url( '/library/' ) );
-	$lib_ph      = isset( $args['library_placeholder'] ) ? (string) $args['library_placeholder'] : 'Search personal library…';
+	$lib_ph      = isset( $args['library_placeholder'] ) ? (string) $args['library_placeholder'] : 'Search personal watchlist…';
 	$value       = isset( $args['value'] ) ? (string) $args['value'] : '';
 	$shown_ph    = ( $mode === 'library' ) ? $lib_ph : $placeholder;
 	// The compact "Search..." copy suits the member combo box, whose Catalog /
@@ -76,11 +77,11 @@ function abh_movie_search_markup( $args = array() ) {
 			<?php if ( $combo ) : ?>
 			<div class="abh-search-mode" role="radiogroup" aria-label="Search in">
 				<button type="button" class="abh-search-mode-opt" data-mode="catalog" aria-pressed="<?php echo $mode === 'catalog' ? 'true' : 'false'; ?>" aria-label="Search Catalog"><span class="abh-search-mode-short">Catalog</span><span class="abh-search-mode-long">Search Catalog</span></button>
-				<button type="button" class="abh-search-mode-opt" data-mode="library" aria-pressed="<?php echo $mode === 'library' ? 'true' : 'false'; ?>" aria-label="Search Library"><span class="abh-search-mode-short">Library</span><span class="abh-search-mode-long">Search Library</span></button>
+				<button type="button" class="abh-search-mode-opt" data-mode="library" aria-pressed="<?php echo $mode === 'library' ? 'true' : 'false'; ?>" aria-label="Search Watchlist"><span class="abh-search-mode-short">Watchlist</span><span class="abh-search-mode-long">Search Watchlist</span></button>
 			</div>
 			<?php endif; ?>
 			<div class="abh-movie-search-query">
-			<label class="screen-reader-text" for="<?php echo esc_attr( $id ); ?>-q"><?php echo $mode === 'library' ? 'Search library' : 'Search movies'; ?></label>
+			<label class="screen-reader-text" for="<?php echo esc_attr( $id ); ?>-q"><?php echo $mode === 'library' ? 'Search watchlist' : 'Search movies'; ?></label>
 			<input type="search" id="<?php echo esc_attr( $id ); ?>-q" name="q" placeholder="<?php echo esc_attr( $shown_ph ); ?>" value="<?php echo esc_attr( $value ); ?>" autocomplete="off" />
 			<input type="hidden" name="tmdb_id" value="" />
 			<button type="submit" class="abh-movie-search-submit" aria-label="Search">Search</button>
@@ -420,7 +421,7 @@ add_action(
         if (currentMode() !== "library" || (input.value || "").trim() !== query) return;
         render(Array.isArray(data) ? data : [], "library");
       }).catch(function () {
-        showStatus("Could not search your library.");
+        showStatus("Could not search your watchlist.");
       });
     }
 
