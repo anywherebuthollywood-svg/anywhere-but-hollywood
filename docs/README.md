@@ -13,6 +13,11 @@ about a film.
   with what it costs, what it is allowed to do, and what it actually returns.
   Vinegar Syndrome / OCN Distribution is the lead entry and the backbone of the
   physical layer.
+- **[physical-media.md](physical-media.md)** — how a film's disc editions are
+  catalogued and kept current: what the `abh_disc` model already does, the status
+  and street-date spine that turns an edition into news ("going out of print",
+  "back in print", "coming soon"), who fills it, and the specific changes the
+  "More Like This" ranking needs.
 
 ## Status
 
