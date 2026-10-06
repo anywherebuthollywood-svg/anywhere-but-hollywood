@@ -302,6 +302,54 @@ function abh_tmdb_physical_release( $details, $prefer_country = 'US' ) {
 	return $dates[0];
 }
 
+/**
+ * US digital (buy/rent) street date (Y-m-d) when TMDB carries one.
+ *
+ * Type 4 is the digital release: the day the film can be bought or rented. It
+ * is deliberately not read as "streaming", because it is not one. Subscription
+ * and ad-supported availability is not a date at all, it is a set of offers
+ * JustWatch tracks per country and abh_tmdb_watch_providers() reads, so the two
+ * are kept apart on purpose: a catalog title can sit on a service years before
+ * or years after its digital street date, and each answers a different question.
+ *
+ * The earliest row is the digital street date, by the same rule the disc date
+ * uses: the earliest of the film's own dates is its release, so a later
+ * re-listing of an old film does not move its date.
+ *
+ * '' means TMDB says nothing about a digital release, which is common for
+ * catalog and smaller titles, so callers must read it as unknown rather than as
+ * "never".
+ */
+function abh_tmdb_digital_release( $details, $prefer_country = 'US' ) {
+	$results = isset( $details['release_dates']['results'] ) && is_array( $details['release_dates']['results'] )
+		? $details['release_dates']['results']
+		: array();
+	$dates = array();
+	foreach ( $results as $country ) {
+		$code = isset( $country['iso_3166_1'] ) ? strtoupper( (string) $country['iso_3166_1'] ) : '';
+		if ( $code !== strtoupper( $prefer_country ) ) {
+			continue;
+		}
+		foreach ( (array) ( isset( $country['release_dates'] ) ? $country['release_dates'] : array() ) as $row ) {
+			$type = isset( $row['type'] ) ? (int) $row['type'] : 0;
+			if ( $type !== 4 ) {
+				continue;
+			}
+			$raw = isset( $row['release_date'] ) ? (string) $row['release_date'] : '';
+			if ( $raw === '' ) {
+				continue;
+			}
+			$ts      = strtotime( $raw );
+			$dates[] = $ts ? gmdate( 'Y-m-d', $ts ) : substr( $raw, 0, 10 );
+		}
+	}
+	if ( ! $dates ) {
+		return '';
+	}
+	sort( $dates );
+	return $dates[0];
+}
+
 function abh_tmdb_crew_names( $crew, $jobs ) {
 	$names = array();
 	$jobs  = array_fill_keys( (array) $jobs, true );
@@ -354,6 +402,7 @@ function abh_movie_meta_from_tmdb( $details ) {
 		? implode( ', ', $details['origin_country'] )
 		: '';
 	$theatrical  = abh_tmdb_theatrical_release( $details );
+	$digital     = abh_tmdb_digital_release( $details );
 	$physical    = abh_tmdb_physical_release( $details );
 	$primary_rd  = isset( $details['release_date'] ) ? (string) $details['release_date'] : '';
 	if ( $theatrical !== '' && $theatrical === $primary_rd ) {
@@ -371,6 +420,7 @@ function abh_movie_meta_from_tmdb( $details ) {
 		'cf_release_date'             => $primary_rd,
 		'cf_release_year'             => $year,
 		'cf_theatrical_release'       => $theatrical,
+		'cf_digital_release'          => $digital,
 		'cf_physical_release'         => $physical,
 		'cf_certification'            => abh_tmdb_certification( $details ),
 		'cf_runtime'                  => isset( $details['runtime'] ) ? (string) $details['runtime'] : '',

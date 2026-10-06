@@ -1312,11 +1312,12 @@ if ( $action === 'film-identity' ) {
 
 /**
  * TMDB's physical row (release_dates type 5) is read, and it is the disc date
- * the window rules run on.
+ * the window rules run on; the type 4 row beside it is the digital street date.
  *
- * Nothing here calls TMDB or a catalog: abh_tmdb_physical_release() and
- * abh_movie_meta_from_tmdb() take the payload, so the shape under test is the
- * documented response with the types the live probe found (2, 3, 4 and 5). The
+ * Nothing here calls TMDB or a catalog: abh_tmdb_physical_release(),
+ * abh_tmdb_digital_release() and abh_movie_meta_from_tmdb() take the payload,
+ * so the shape under test is the documented response with the types the live
+ * probe found (2, 3, 4 and 5). The
  * predicate legs are facts arrays, which is what the search paths pass around,
  * plus one legs pair through a real movie post so a stored cf_physical_release
  * is proven to reach them.
@@ -1346,6 +1347,9 @@ if ( $action === 'disc-dates' ) {
 					'release_dates'  => array(
 						array( 'type' => 3, 'release_date' => '2026-08-28T00:00:00.000Z' ),
 						array( 'type' => 4, 'release_date' => '2026-09-29T00:00:00.000Z' ),
+						// A later digital listing of the same film: the
+						// digital street date is the earlier one.
+						array( 'type' => 4, 'release_date' => '2027-06-01T00:00:00.000Z' ),
 						array( 'type' => 5, 'release_date' => '2027-03-15T00:00:00.000Z' ),
 						// A later edition of the same film: the disc's own street
 						// date is the earlier one, not the re-release.
@@ -1364,6 +1368,33 @@ if ( $action === 'disc-dates' ) {
 					'release_dates' => array(
 						array( 'type' => 3, 'release_date' => '2026-08-28T00:00:00.000Z' ),
 						array( 'type' => 4, 'release_date' => '2026-09-29T00:00:00.000Z' ),
+					),
+				),
+			),
+		),
+	);
+
+	// A disc date with no type 4 row anywhere: there is no digital date to read.
+	$disc_only = array(
+		'release_dates' => array(
+			'results' => array(
+				array(
+					'iso_3166_1'    => 'US',
+					'release_dates' => array(
+						array( 'type' => 5, 'release_date' => '2027-03-15T00:00:00.000Z' ),
+					),
+				),
+			),
+		),
+	);
+	// A digital row that is not US: not read, even though it is the earliest.
+	$gb_digital = array(
+		'release_dates' => array(
+			'results' => array(
+				array(
+					'iso_3166_1'    => 'GB',
+					'release_dates' => array(
+						array( 'type' => 4, 'release_date' => '2020-01-01T00:00:00.000Z' ),
 					),
 				),
 			),
@@ -1416,6 +1447,12 @@ if ( $action === 'disc-dates' ) {
 			'tmdb_physical'       => abh_tmdb_physical_release( $payload ),
 			'tmdb_physical_none'  => abh_tmdb_physical_release( $digital ),
 			'meta_physical'       => isset( $meta['cf_physical_release'] ) ? (string) $meta['cf_physical_release'] : 'missing',
+			// Digital is the buy/rent street date, read the same way: US only,
+			// earliest first, and never a disc or theatrical row.
+			'tmdb_digital'        => abh_tmdb_digital_release( $payload ),
+			'tmdb_digital_gb'     => abh_tmdb_digital_release( $gb_digital ),
+			'tmdb_digital_none'   => abh_tmdb_digital_release( $disc_only ),
+			'meta_digital'        => isset( $meta['cf_digital_release'] ) ? (string) $meta['cf_digital_release'] : 'missing',
 			// Announced: not asked, not reported missing.
 			'announced_asked'     => ! abh_physical_film_in_theatres( $announced ),
 			'announced_missed'    => abh_physical_film_absence_expected( $announced ),

@@ -1201,6 +1201,7 @@ function abh_compose_film_fact_fields() {
 		'cf_release_year'         => array( 'label' => 'Year', 'wide' => false, 'digits' => true ),
 		'cf_release_date'         => array( 'label' => 'Release Date', 'wide' => false, 'digits' => false ),
 		'cf_theatrical_release'   => array( 'label' => 'US Theatrical', 'wide' => false, 'digits' => false ),
+		'cf_digital_release'      => array( 'label' => 'US Digital', 'wide' => false, 'digits' => false ),
 		'cf_physical_release'     => array( 'label' => 'US Disc', 'wide' => false, 'digits' => false ),
 		'cf_runtime'              => array( 'label' => 'Runtime (Minutes)', 'wide' => false, 'digits' => true ),
 		'cf_certification'        => array( 'label' => 'Certification', 'wide' => false, 'digits' => false ),

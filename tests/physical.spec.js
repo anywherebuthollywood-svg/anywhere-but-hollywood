@@ -531,6 +531,12 @@ test.describe('physical media refresh', () => {
     expect(check.tmdb_physical).toBe('2026-12-01');
     expect(check.tmdb_physical_none).toBe('');
     expect(check.meta_physical).toBe(check.tmdb_physical);
+    // The type 4 row is the digital street date, read the same way: US first,
+    // earliest first, and no disc or theatrical row answers in its place.
+    expect(check.tmdb_digital).toBe('2026-09-29');
+    expect(check.tmdb_digital_gb).toBe('');
+    expect(check.tmdb_digital_none).toBe('');
+    expect(check.meta_digital).toBe(check.tmdb_digital);
     // A disc still ahead of the film closes the search and defers the miss, even
     // with no release date to judge the film by.
     expect(check.announced_asked).toBe(false);

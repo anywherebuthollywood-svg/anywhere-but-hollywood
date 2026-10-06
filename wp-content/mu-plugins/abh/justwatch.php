@@ -58,12 +58,22 @@ function abh_tmdb_watch_providers( $tmdb, $country = "US" ) {
 				}
 				$logo = isset( $item["logo_path"] ) ? ltrim( (string) $item["logo_path"], "/" ) : "";
 				$providers[] = array(
+					// The id is what survives a rename: "Plex" and "Plex
+					// Channel", or "Amazon Prime Video" and its with-Ads
+					// twin, are separate ids behind one short name, so
+					// anything diffing availability keys on this and not
+					// on the label.
+					"id"   => isset( $item["provider_id"] ) ? (int) $item["provider_id"] : 0,
 					"name" => $name,
 					"logo" => $logo !== "" ? "https://image.tmdb.org/t/p/w92/" . $logo : "",
 				);
 			}
 			if ( $providers ) {
 				$out["groups"][] = array(
+					// The raw TMDB key, so callers can tell a subscription
+					// offer from a rental: the label alone flattens
+					// "flatrate" and "ads" into two words that read the same.
+					"key"       => $key,
 					"label"     => $label,
 					"providers" => $providers,
 				);
