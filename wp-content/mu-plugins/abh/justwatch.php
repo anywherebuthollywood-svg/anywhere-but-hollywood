@@ -119,8 +119,8 @@ function abh_justwatch_markup( $tmdb, $title = "", $year = "" ) {
 	}
 	$data = abh_tmdb_watch_providers( $tmdb, "US" );
 	$link = ( ! empty( $data["link"] ) && is_string( $data["link"] ) ) ? $data["link"] : abh_justwatch_search_url( $title, $year );
-	$html = '<section class="abh-justwatch" aria-label="Streaming Options">';
-	$html .= '<p class="abh-justwatch-title">Where to Watch</p>';
+	$html = '<section class="abh-justwatch" aria-label="Streaming options">';
+	$html .= '<p class="abh-justwatch-title">Where to watch</p>';
 	if ( empty( $data["groups"] ) ) {
 		$html .= '<p class="abh-justwatch-empty">No US streaming, rental, or purchase options listed right now.</p>';
 	} else {

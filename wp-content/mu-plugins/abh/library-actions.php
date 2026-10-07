@@ -116,7 +116,7 @@ function abh_library_journal_form_markup( $row = null, $context = 'add' ) {
 		$html .= abh_library_viewing_row_markup( $i, $viewing, $choices, $today );
 	}
 	$html .= '</div>';
-	$html .= '<button type="button" class="abh-library-viewing-add">Add Watch</button>';
+	$html .= '<button type="button" class="abh-library-viewing-add">Add watch</button>';
 	$html .= '</div>';
 	$star_svg = function_exists( 'abh_star_svg' ) ? abh_star_svg() : '<svg viewBox="0 0 20 20" aria-hidden="true" focusable="false"><path d="m10 .5 2.64 6.36 6.87.55-5.23 4.48 1.6 6.7L10 15l-5.88 3.59 1.6-6.7L.49 7.41l6.86-.55L10 .5Z"/></svg>';
 	$html    .= '<fieldset class="abh-library-rating">';
@@ -139,7 +139,7 @@ function abh_library_journal_form_markup( $row = null, $context = 'add' ) {
 		$html .= abh_library_note_row_markup( $note_row );
 	}
 	$html .= '</div>';
-	$html .= '<button type="button" class="abh-library-note-add">Add Note</button>';
+	$html .= '<button type="button" class="abh-library-note-add">Add note</button>';
 	$html .= '</div>';
 	$html .= '<p class="abh-journal-error" hidden role="alert"></p>';
 	$html .= '</div>';
@@ -198,7 +198,7 @@ function abh_library_viewing_row_markup( $index, $viewing = array(), $choices = 
 	$html .= '</select>';
 	$html .= '</div>';
 	$html    .= '<select id="abh-viewing-format-' . $index . '" class="abh-library-viewing-format-input" name="viewings[' . $index . '][format]" aria-label="Format">';
-	$html    .= '<option value="">Select Format</option>';
+	$html    .= '<option value="">Select format</option>';
 	foreach ( $choices as $choice ) {
 		$html .= '<option value="' . esc_attr( $choice ) . '"' . selected( $select, $choice, false ) . '>' . esc_html( $choice ) . '</option>';
 	}
@@ -216,7 +216,7 @@ function abh_library_actions_markup() {
 		if ( $guest !== '' ) {
 			return '<div class="abh-library-actions is-ready">' . $guest . "</div>";
 		}
-		$add = '<button type="button" class="abh-library-login abh-login-gate abh-library-notes-link" data-login-title="Save With Notes" data-login-copy="Create a free account to keep ratings, notes, and viewing dates.">Save With Notes</button>';
+		$add = '<button type="button" class="abh-library-login abh-login-gate abh-library-notes-link" data-login-title="Save with notes" data-login-copy="Create a free account to keep ratings, notes, and viewing dates.">Save with notes</button>';
 		return '<div class="abh-library-actions is-ready">' . $add . "</div>";
 	}
 	$entry_url  = function_exists( 'abh_nav_library_url' ) ? abh_nav_library_url() : home_url( '/library/' );
@@ -233,7 +233,7 @@ function abh_library_actions_markup() {
 	}
 	$add    = '<button type="button" class="abh-submit button abh-library-add abh-gold-hover">Add to Watchlist</button>';
 	$button = '<button type="button" class="abh-submit button abh-remove-library">Remove from Watchlist</button>';
-	$visit  = '<a class="abh-submit button abh-visit-library abh-gold-hover" href="' . esc_url( $entry_url ) . '">View Watchlist Entry</a>';
+	$visit  = '<a class="abh-submit button abh-visit-library abh-gold-hover" href="' . esc_url( $entry_url ) . '">View Watchlist entry</a>';
 	$add_h  = $in_library ? ' hidden' : '';
 	$rem_h  = $in_library ? '' : ' hidden';
 	return '<div class="abh-library-actions is-ready"><span class="abh-library-add-wrap"' . $add_h . '>' . $add . '</span><span class="abh-library-remove-wrap"' . $rem_h . '>' . $button . $visit . "</span></div>";
@@ -613,7 +613,7 @@ body.single-movie .movie-page-columns,body.single-movie .movie-page-columns--fb-
     <p>This permanently deletes your notes, rating, and watched status for this movie. You can add it again later, but that journal will start empty.</p>
     <div class="abh-confirm-actions">
       <button type="button" class="abh-submit button abh-confirm-cancel">Cancel</button>
-      <button type="button" class="abh-confirm-ok">Remove Watchlist Entry</button>
+      <button type="button" class="abh-confirm-ok">Remove Watchlist entry</button>
     </div>
   </div>
 </div>
@@ -1709,8 +1709,8 @@ add_action( "wp_footer", function () {
     <p class="abh-login-divider">or</p>
     <?php endif; ?>
     <p class="abh-login-links">
-      <a href="<?php echo esc_url( $login ); ?>">Sign In With Email</a>
-      <a href="<?php echo esc_url( $register ); ?>">Join Free</a>
+      <a href="<?php echo esc_url( $login ); ?>">Sign in with email</a>
+      <a href="<?php echo esc_url( $register ); ?>">Join free</a>
     </p>
   </div>
 </div>

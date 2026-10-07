@@ -798,13 +798,13 @@ function abh_movie_page_body() {
 	$cast_rest  = array_slice( $cast_names, 5 );
 
 	$primary  = "";
-	$primary .= abh_movie_credit_row( "Directed By", abh_movie_cf( "director" ) );
+	$primary .= abh_movie_credit_row( "Directed by", abh_movie_cf( "director" ) );
 	if ( $runtime !== "" && $runtime !== "0" ) {
 		$primary .= abh_movie_credit_row( "Runtime", $runtime . " minutes" );
 	}
 	$primary .= abh_movie_credit_row( "Released", $released );
 	if ( $theatrical !== "" ) {
-		$primary .= abh_movie_credit_row( "US Theatrical", $theatrical );
+		$primary .= abh_movie_credit_row( "US theatrical", $theatrical );
 	}
 	$primary .= abh_movie_credit_row( "Certification", abh_movie_cf( "certification" ) );
 	$primary .= abh_movie_credit_row( "Country", abh_movie_cf( "production_countries" ) );
@@ -816,18 +816,18 @@ function abh_movie_page_body() {
 	$more .= abh_movie_credit_row( "Origin", abh_movie_cf( "origin_country" ) );
 	$more .= abh_movie_credit_row( "Studios", abh_movie_cf( "production_companies" ) );
 	$more .= abh_movie_credit_row( "Collection", abh_movie_cf( "collection_name" ) );
-	$more .= abh_movie_credit_row( "Written By", abh_movie_cf( "writers" ) );
-	$more .= abh_movie_credit_row( "Produced By", abh_movie_cf( "producers" ) );
+	$more .= abh_movie_credit_row( "Written by", abh_movie_cf( "writers" ) );
+	$more .= abh_movie_credit_row( "Produced by", abh_movie_cf( "producers" ) );
 	$more .= abh_movie_credit_row( "Cinematography", abh_movie_cf( "cinematography" ) );
 	$more .= abh_movie_credit_row( "Music", abh_movie_cf( "music" ) );
-	$more .= abh_movie_credit_row( "Also Starring", implode( ", ", $cast_rest ) );
+	$more .= abh_movie_credit_row( "Also starring", implode( ", ", $cast_rest ) );
 	$budget  = abh_movie_cf( "budget" );
 	$revenue = abh_movie_cf( "revenue" );
 	if ( $budget !== "" && (int) $budget > 0 ) {
 		$more .= abh_movie_credit_row( "Budget", '$' . number_format_i18n( (int) $budget ) );
 	}
 	if ( $revenue !== "" && (int) $revenue > 0 ) {
-		$more .= abh_movie_credit_row( "Box Office", '$' . number_format_i18n( (int) $revenue ) );
+		$more .= abh_movie_credit_row( "Box office", '$' . number_format_i18n( (int) $revenue ) );
 	}
 
 	if ( $primary !== "" || $more !== "" ) {
@@ -835,14 +835,14 @@ function abh_movie_page_body() {
 			$about .= '<dl class="movie-page-credits">' . $primary . "</dl>";
 		}
 		if ( $more !== "" ) {
-			$about .= '<details class="movie-credits-more"><summary>More Credits</summary>';
+			$about .= '<details class="movie-credits-more"><summary>More credits</summary>';
 			$about .= '<dl class="movie-page-credits movie-page-credits--more">' . $more . "</dl></details>";
 		}
 	}
 	$tmdb_credit = function_exists( 'abh_tmdb_attribution_markup' ) ? abh_tmdb_attribution_markup( 'block' ) : '';
 	$credited    = false;
 	if ( $about !== "" ) {
-		$about    = '<h2 class="movie-page-about">About the Film</h2>' . $about . $tmdb_credit;
+		$about    = '<h2 class="movie-page-about">About the film</h2>' . $about . $tmdb_credit;
 		$credited = $tmdb_credit !== '';
 	}
 

@@ -38,11 +38,11 @@ function abh_render_header_library_invite() {
 	} else {
 		$abh_register      = get_permalink( 2112 );
 		$abh_invite_url    = $abh_register ? add_query_arg( 'redirect_to', rawurlencode( $abh_library ), $abh_register ) : wp_registration_url();
-		$abh_invite_title  = 'Add to Personal Watchlist';
+		$abh_invite_title  = 'Add to personal Watchlist';
 		$abh_invite_copy   = 'With notes, ratings, and viewing dates';
-		$abh_invite_action = 'Join Free';
+		$abh_invite_action = 'Join free';
 		$abh_mobile_url    = wp_login_url( $abh_library );
-		$abh_mobile_action = 'Sign In';
+		$abh_mobile_action = 'Sign in';
 	}
 	?>
 	<div class="header-library-invite-dock">
@@ -114,14 +114,14 @@ function abh_nav_current_movie_edit() {
 		return array(
 			"key"   => "edit-writeup",
 			"url"   => $url,
-			"label" => "Edit Writeup",
+			"label" => "Edit writeup",
 		);
 	}
 	if ( $is_catalog ) {
 		return array(
 			"key"   => "edit-movie",
 			"url"   => $url,
-			"label" => "Edit Movie",
+			"label" => "Edit movie",
 		);
 	}
 	return null;
@@ -147,14 +147,14 @@ function abh_nav_current_wp_edit() {
 		return array(
 			"key"   => "edit-page",
 			"url"   => $url,
-			"label" => "Edit Page",
+			"label" => "Edit page",
 		);
 	}
 	if ( $type === "post" ) {
 		return array(
 			"key"   => "edit-post",
 			"url"   => $url,
-			"label" => "Edit Post",
+			"label" => "Edit post",
 		);
 	}
 	return null;
@@ -198,7 +198,7 @@ function abh_nav_signout_link() {
 	return array(
 		"key"   => "signout",
 		"url"   => wp_logout_url( home_url( "/" ) ),
-		"label" => "Sign Out",
+		"label" => "Sign out",
 	);
 }
 
@@ -328,7 +328,7 @@ function abh_nav_make_item( $id, $title, $url, $parent, $classes ) {
 	$item->object_id          = (string) $id;
 	$item->object             = "custom";
 	$item->type               = "custom";
-	$item->type_label         = "Custom Link";
+	$item->type_label         = "Custom link";
 	$item->classes            = $classes;
 	$item->xfn                = "";
 	$item->target             = "";
@@ -428,7 +428,7 @@ add_filter(
 		} elseif ( is_user_logged_in() ) {
 			$kept[] = abh_nav_make_item(
 				910007,
-				"Sign Out",
+				"Sign out",
 				wp_logout_url( home_url( "/" ) ),
 				0,
 				array( "menu-item", "menu-item-type-custom", "menu-item-object-custom", "menu-item-abh-signout" )
@@ -464,9 +464,9 @@ function abh_render_header_account( $login_redirect = "" ) {
 		}
 		echo '</ul></div>';
 	} elseif ( is_user_logged_in() ) {
-		echo '<a class="abh-header-signin" href="' . esc_url( wp_logout_url( home_url( "/" ) ) ) . '">Sign Out</a>';
+		echo '<a class="abh-header-signin" href="' . esc_url( wp_logout_url( home_url( "/" ) ) ) . '">Sign out</a>';
 	} else {
-		echo '<a class="abh-header-signin" href="' . esc_url( $login ) . '">Sign In</a>';
+		echo '<a class="abh-header-signin" href="' . esc_url( $login ) . '">Sign in</a>';
 	}
 	echo "</div>";
 }
@@ -731,7 +731,7 @@ add_action(
 			? wp_json_encode(
 				array(
 					"url"   => abh_nav_script_url( wp_logout_url( home_url( "/" ) ) ),
-					"label" => "Sign Out",
+					"label" => "Sign out",
 				)
 			)
 			: "null";
@@ -880,7 +880,7 @@ jQuery(function ($) {
         var a = li.querySelector(":scope > a");
         if (!a) return;
         var label = (a.textContent || "").replace(/\s+/g, " ").trim();
-        if (a.getAttribute("data-abh-signout") === "1" || label === "Sign Out") {
+        if (a.getAttribute("data-abh-signout") === "1" || label === "Sign out") {
           li.parentNode.removeChild(li);
         }
       });
@@ -895,7 +895,7 @@ jQuery(function ($) {
       var a = li.querySelector(":scope > a");
       if (!a) return;
       var label = (a.textContent || "").replace(/\s+/g, " ").trim();
-      if (a.getAttribute("data-abh-signout") === "1" || label === "Sign Out") {
+      if (a.getAttribute("data-abh-signout") === "1" || label === "Sign out") {
         found.push(li);
       }
     });
@@ -909,7 +909,7 @@ jQuery(function ($) {
       var a = document.createElement("a");
       a.href = nav.url;
       a.setAttribute("data-abh-signout", "1");
-      a.textContent = nav.label || "Sign Out";
+      a.textContent = nav.label || "Sign out";
       item.appendChild(a);
     } else {
       var link = item.querySelector(":scope > a") || item.querySelector("a");
@@ -917,7 +917,7 @@ jQuery(function ($) {
         link.setAttribute("data-abh-signout", "1");
         link.setAttribute("href", nav.url);
         if (!(link.textContent || "").trim()) {
-          link.textContent = nav.label || "Sign Out";
+          link.textContent = nav.label || "Sign out";
         }
       }
     }

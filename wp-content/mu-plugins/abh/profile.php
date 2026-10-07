@@ -530,7 +530,7 @@ function abh_profile_settings_markup( $compact = false ) {
 	$saved   = isset( $_GET["profile_saved"] );
 	$html    = $compact ? '<div class="abh-profile-library-bit">' : '<section class="abh-profile-settings" id="abh-profile-settings">';
 	if ( ! $compact ) {
-		$html .= "<h2>Profile Settings</h2>";
+		$html .= "<h2>Profile settings</h2>";
 	}
 	if ( $saved ) {
 		$html .= '<p class="abh-profile-saved">Saved.</p>';
@@ -540,7 +540,7 @@ function abh_profile_settings_markup( $compact = false ) {
 	$html .= wp_nonce_field( "abh_profile_save", "abh_profile_nonce", true, false );
 	$html .= '<label class="abh-profile-public-label"><input type="checkbox" name="abh_profile_public" value="1"' . checked( $public, true, false ) . " /> Make my profile public</label>";
 	if ( $compact ) {
-		$html .= '<a class="abh-profile-view-link" href="' . esc_url( abh_profile_url( $me ) ) . '">View Profile</a>';
+		$html .= '<a class="abh-profile-view-link" href="' . esc_url( abh_profile_url( $me ) ) . '">View profile</a>';
 		$html .= '<button type="submit" class="abh-profile-save">Save</button>';
 	} else {
 		$html .= '<p class="abh-profile-hint">Profiles are private until you opt in. Others will 404 if this is off.</p>';
@@ -550,7 +550,7 @@ function abh_profile_settings_markup( $compact = false ) {
 		$html .= '<p class="abh-profile-url">Public URL: <code>' . esc_html( abh_profile_url( $me ) ) . "</code></p>";
 		$html .= '<label class="abh-profile-bio-label">Short bio <span>(300 characters)</span>';
 		$html .= '<textarea name="abh_profile_bio" maxlength="' . (int) ABH_PROFILE_BIO_MAX . '" rows="4">' . esc_textarea( $bio ) . "</textarea></label>";
-		$html .= '<button type="submit" class="abh-profile-save">Save Profile</button>';
+		$html .= '<button type="submit" class="abh-profile-save">Save profile</button>';
 	}
 	$html .= "</form>";
 	$html .= $compact ? "</div>" : "</section>";
@@ -807,7 +807,7 @@ function abh_social_settings_page() {
 	echo '<form method="post">';
 	wp_nonce_field( "abh_social_settings" );
 	echo '<table class="form-table" role="presentation"><tr>';
-	echo "<th scope=\"row\">Public Profiles</th><td>";
+	echo "<th scope=\"row\">Public profiles</th><td>";
 	echo '<label for="abh_social_enabled"><input type="checkbox" id="abh_social_enabled" name="abh_social_enabled" value="1"' . checked( $on, true, false ) . " /> Enable public profiles and follow</label>";
 	echo '<p class="description">When off, member profile URLs 404, the Profile nav item is hidden, and follow is disabled. Existing follow data is kept.</p>';
 	echo "</td></tr></table>";

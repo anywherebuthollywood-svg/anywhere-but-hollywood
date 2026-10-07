@@ -2022,7 +2022,7 @@ function abh_disc_form_html( $movie_id, $disc = null ) {
 	}
 	$html .= "</select></p>";
 
-	$html .= '<p class="abh-disc-field"><label for="' . esc_attr( $uid ) . '-region">Disc Region <span>(optional)</span></label>';
+	$html .= '<p class="abh-disc-field"><label for="' . esc_attr( $uid ) . '-region">Disc region <span>(optional)</span></label>';
 	$html .= '<select id="' . esc_attr( $uid ) . '-region" name="region">';
 	$html .= '<option value="">None</option>';
 	foreach ( abh_disc_regions() as $key => $name ) {
@@ -2038,16 +2038,16 @@ function abh_disc_form_html( $movie_id, $disc = null ) {
 	$html       .= "</span>";
 	$html       .= '<span class="abh-disc-label-hint">Start typing to pick a saved label, or enter a new one.</span></p>';
 
-	$html .= '<p class="abh-disc-field"><label for="' . esc_attr( $uid ) . '-year">Release Year <span>(optional)</span></label>';
+	$html .= '<p class="abh-disc-field"><label for="' . esc_attr( $uid ) . '-year">Release year <span>(optional)</span></label>';
 	$html .= '<input id="' . esc_attr( $uid ) . '-year" name="release_year" type="text" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" autocomplete="off" value="' . esc_attr( $values["year"] ) . '" /></p>';
 
-	$html .= '<p class="abh-disc-field"><label for="' . esc_attr( $uid ) . '-upc">UPC / Barcode <span>(optional)</span></label>';
+	$html .= '<p class="abh-disc-field"><label for="' . esc_attr( $uid ) . '-upc">UPC / barcode <span>(optional)</span></label>';
 	$html .= '<input id="' . esc_attr( $uid ) . '-upc" name="upc" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="14" autocomplete="off" value="' . esc_attr( $values["upc"] ) . '" /></p>';
 
 	$html .= '<p class="abh-disc-field abh-disc-discs-field"><label for="' . esc_attr( $uid ) . '-discs">Discs <span>(optional)</span></label>';
 	$html .= '<input id="' . esc_attr( $uid ) . '-discs" name="discs" type="text" maxlength="' . (int) ( function_exists( "abh_disc_discs_max" ) ? abh_disc_discs_max() : 200 ) . '" autocomplete="off" placeholder="Three-disc set (1 BD-100, 2 BD-50)" value="' . esc_attr( $values["discs"] ) . '" /></p>';
 
-	$html .= '<p class="abh-disc-submit"><button type="submit" class="abh-submit button">' . ( $is_edit ? "Save Changes" : "Add Edition" ) . "</button>";
+	$html .= '<p class="abh-disc-submit"><button type="submit" class="abh-submit button">' . ( $is_edit ? "Save changes" : "Add edition" ) . "</button>";
 	if ( $is_edit ) {
 		$html .= '<button type="button" class="abh-disc-cancel">Cancel</button>';
 	}
@@ -2294,9 +2294,9 @@ function abh_disc_markup( $movie_id = 0 ) {
 	$discs  = abh_disc_query( $movie_id );
 	$code   = ! empty( $_GET["abh_disc"] ) ? sanitize_key( wp_unslash( $_GET["abh_disc"] ) ) : "";
 	$open   = ( ( $code === "error" && abh_disc_request_id() < 1 ) || $code === "label_hidden" ) ? " open" : "";
-	$html   = '<section class="abh-discs" id="abh-discs" aria-label="Physical Media">';
+	$html   = '<section class="abh-discs" id="abh-discs" aria-label="Physical media">';
 	$html  .= '<style>.abh-disc-fb-notes,.abh-disc-fb-notes p{float:none!important;word-spacing:normal!important;letter-spacing:normal!important}.abh-disc-shop{color:#2A4657!important;font-size:.8rem;font-weight:700;text-decoration:underline!important;text-underline-offset:2px;background:none!important;padding:0!important}.abh-disc-shop:hover,.abh-disc-shop:focus{color:#D48B1F!important}.abh-disc-upc a{color:#2A4657!important;font-weight:600;text-decoration:underline!important;text-underline-offset:2px;background:none!important;padding:0!important}.abh-disc-upc a:hover,.abh-disc-upc a:focus{color:#D48B1F!important}.abh-disc-ebay-note{margin:8px 0 0;color:#919191;font-size:.72rem;line-height:1.3}.abh-disc-toolbar{display:flex;align-items:flex-start;flex-wrap:wrap;gap:.35rem 1.35rem;margin:8px 0 0}.abh-disc-toolbar .abh-disc-add{margin:0;flex:1 1 auto;min-width:0}.abh-disc-toolbar .abh-discs-login{margin:0;flex:0 1 auto}.abh-disc-correct{flex:0 0 auto;font-size:.88rem;font-weight:600;color:#D48B1F;text-decoration:underline;text-underline-offset:3px;white-space:nowrap}.abh-disc-correct:hover,.abh-disc-correct:focus{color:#2A4657}.abh-disc-label-field{overflow:visible;position:relative;z-index:5}.abh-disc-label-combo{position:relative;display:block}.abh-disc-label-suggest{position:fixed;z-index:100000;margin:0;padding:6px 0;list-style:none;background:#fff;border:1px solid rgba(0,0,0,.12);border-radius:12px;box-shadow:0 12px 28px rgba(0,0,0,.18);max-height:340px;overflow:auto}.abh-disc-label-suggest:not([hidden]){display:block!important}.abh-disc-label-suggest li{display:flex;align-items:center;margin:0;padding:0}.abh-disc-label-suggest .abh-disc-label-pick{flex:1 1 auto;display:block;width:100%;padding:8px 12px;border:0;background:transparent;text-align:left;cursor:pointer;color:#2A4657;font:inherit;font-size:13px;font-weight:700;line-height:1.25}.abh-disc-label-suggest li.is-active .abh-disc-label-pick,.abh-disc-label-suggest .abh-disc-label-pick:hover{background:#f6f1e6}.abh-disc-label-suggest .abh-disc-label-empty{padding:10px 12px;font-size:13px;color:#6b7c86}.abh-disc-label-suggest .abh-disc-label-remove{flex:0 0 auto;margin:0 6px 0 0;padding:4px 8px;border:0;background:transparent;color:#6b7c86;font-size:1rem;line-height:1;cursor:pointer}.abh-disc-label-suggest .abh-disc-label-remove:hover{color:#8a3b2b}</style>';
-	$html  .= '<p class="abh-discs-title">Physical Media</p>';
+	$html  .= '<p class="abh-discs-title">Physical media</p>';
 	$html  .= abh_disc_notice_html();
 	$rows = function_exists( "abh_edition_rows_for_movie" ) ? abh_edition_rows_for_movie( $movie_id ) : array();
 	$ebay_earlier = function_exists( "abh_disc_shop_links_enabled" ) && abh_disc_shop_links_enabled()
@@ -2334,11 +2334,11 @@ function abh_disc_markup( $movie_id = 0 ) {
 	$html   .= '<div class="abh-disc-toolbar">';
 	if ( is_user_logged_in() ) {
 		$html .= '<details class="abh-disc-add"' . $open . ">";
-		$html .= "<summary>Add an Edition</summary>";
+		$html .= "<summary>Add an edition</summary>";
 		$html .= abh_disc_form_html( $movie_id );
 		$html .= "</details>";
 	}
-	$html .= '<a class="abh-disc-correct" href="' . esc_url( $contact ) . '">Submit a Correction</a>';
+	$html .= '<a class="abh-disc-correct" href="' . esc_url( $contact ) . '">Submit a correction</a>';
 	$html .= "</div>";
 	if ( $ebay_vintage || $ebay_earlier ) {
 		if ( function_exists( "abh_ebay_disclosure_html" ) ) {
@@ -2738,7 +2738,7 @@ function abh_edition_admin_editor_html( $rows = array() ) {
 	$html .= "</div>";
 	$html .= '<div id="abh_edition_prior" hidden><p class="description" style="margin:0 0 .35rem">Search found editions you previously removed. Restore one to put it back in the list before you save.</p><ul id="abh_edition_prior_list"></ul></div>';
 	$html .= '<div id="abh_edition_removed"></div>';
-	$html .= '<p><button type="button" class="button" id="abh_edition_add">Add Edition</button></p>';
+	$html .= '<p><button type="button" class="button" id="abh_edition_add">Add edition</button></p>';
 	$html .= '<datalist id="abh-edition-label-options">';
 	if ( function_exists( "abh_disc_known_labels" ) ) {
 		foreach ( abh_disc_known_labels() as $name ) {
@@ -2909,7 +2909,7 @@ function abh_edition_admin_script() {
     var all = document.createElement("button");
     all.type = "button";
     all.className = "abh-edition-restore-all";
-    all.textContent = "Restore All";
+    all.textContent = "Restore all";
     all.addEventListener("click", function () {
       diffs.forEach(function (diff) { setVal(row, diff.name, diff.want); });
       markDiffs(row, data, kind);
@@ -2928,7 +2928,7 @@ function abh_edition_admin_script() {
       var btn = document.createElement("button");
       btn.type = "button";
       btn.className = "abh-edition-restore-field";
-      btn.textContent = "Restore Field";
+      btn.textContent = "Restore field";
       btn.addEventListener("click", function () {
         setVal(row, diff.name, diff.want);
         markDiffs(row, data, kind);

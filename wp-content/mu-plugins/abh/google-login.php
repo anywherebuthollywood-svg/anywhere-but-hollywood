@@ -354,7 +354,7 @@ function abh_google_settings_page() {
 	}
 	$secret = abh_google_client_secret();
 	echo '<div class="wrap">';
-	echo '<h1>Google Sign-In</h1>';
+	echo '<h1>Google sign-in</h1>';
 	echo '<p>In Google Cloud, create an OAuth client of type Web application. Add this authorized redirect URI:</p>';
 	echo '<p><input type="text" class="large-text code" readonly value="' . esc_attr( abh_google_callback_uri() ) . '" /></p>';
 	echo '<p>Google does not accept a <code>.local</code> address. Use the public site address when you create the client. Scopes are email, profile, and openid.</p>';
@@ -362,7 +362,7 @@ function abh_google_settings_page() {
 	wp_nonce_field( 'abh_google_settings' );
 	echo '<table class="form-table"><tr><th scope="row"><label for="abh_google_client_id">Client ID</label></th><td>';
 	echo '<input id="abh_google_client_id" name="abh_google_client_id" type="text" class="large-text code" value="' . esc_attr( abh_google_client_id() ) . '" /></td></tr>';
-	echo '<tr><th scope="row"><label for="abh_google_client_secret">Client Secret</label></th><td>';
+	echo '<tr><th scope="row"><label for="abh_google_client_secret">Client secret</label></th><td>';
 	echo '<input id="abh_google_client_secret" name="abh_google_client_secret" type="password" class="large-text code" value="" autocomplete="new-password" placeholder="' . esc_attr( $secret !== '' ? 'Saved. Leave blank to keep it.' : '' ) . '" /></td></tr>';
 	echo '</table>';
 	echo '<p><button type="submit" class="button button-primary" name="abh_google_save" value="1">Save</button></p>';

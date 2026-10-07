@@ -1021,7 +1021,7 @@ function abh_library_viewings_table_markup( $items, $month = '' ) {
 	$html .= '</div>';
 	$html .= '<div class="abh-log-cal-extras">';
 	if ( $month_only ) {
-		$html .= '<div class="abh-log-cal-bucket" data-kind="month"><h3>Sometime This Month</h3>';
+		$html .= '<div class="abh-log-cal-bucket" data-kind="month"><h3>Sometime this month</h3>';
 		foreach ( $month_only as $row ) {
 			$html .= abh_library_viewing_chip_html( $row );
 		}
@@ -1035,7 +1035,7 @@ function abh_library_viewings_table_markup( $items, $month = '' ) {
 		$html .= '</div>';
 	}
 	if ( $undated ) {
-		$html .= '<div class="abh-log-cal-bucket" data-kind="undated"><h3>No Watch Date</h3>';
+		$html .= '<div class="abh-log-cal-bucket" data-kind="undated"><h3>No watch date</h3>';
 		foreach ( $undated as $row ) {
 			$html .= abh_library_viewing_chip_html( $row );
 		}
@@ -1177,7 +1177,7 @@ function abh_library_entry_markup( $row ) {
 	$html   = '<div class="saved-movie-card">';
 	$html  .= '<div class="saved-movie-poster">';
 	if ( $movie !== '' ) {
-		$html .= '<a href="' . esc_url( $movie ) . '" data-tooltip="View Public Page" aria-label="' . esc_attr( 'View Public Page for ' . $label ) . '">';
+		$html .= '<a href="' . esc_url( $movie ) . '" data-tooltip="View public page" aria-label="' . esc_attr( 'View public page for ' . $label ) . '">';
 	}
 	if ( $poster !== '' ) {
 		$html .= '<img src="' . esc_url( $poster ) . '" alt="' . esc_attr( $label ) . ' poster" />';
@@ -1186,7 +1186,7 @@ function abh_library_entry_markup( $row ) {
 		$html .= '</a>';
 	}
 	$html .= '</div><div class="saved-movie-details">';
-	$html .= '<p class="saved-movie-kicker">Private watchlist entry</p>';
+	$html .= '<p class="saved-movie-kicker">Private Watchlist entry</p>';
 	$html .= '<p class="movie-title">';
 	if ( $movie !== '' ) {
 		$html .= '<a href="' . esc_url( $movie ) . '">' . esc_html( $title );
@@ -1199,7 +1199,7 @@ function abh_library_entry_markup( $row ) {
 	}
 	$html .= '</p>';
 	if ( $movie !== '' ) {
-		$html .= '<p class="saved-movie-public"><a href="' . esc_url( $movie ) . '">View Public Page</a></p>';
+		$html .= '<p class="saved-movie-public"><a href="' . esc_url( $movie ) . '">View public page</a></p>';
 	}
 	$html .= abh_library_movie_facts_markup( $row );
 	$html .= '<div class="journal-meta">';
@@ -1225,8 +1225,8 @@ function abh_library_entry_markup( $row ) {
 		$html .= '<div class="movie-notes"><strong>Notebook</strong><div class="movie-notes-text">' . $notes . '</div></div>';
 	}
 	$html .= '<div class="movie-actions">';
-	$html .= '<button type="button" class="abh-submit button abh-library-edit abh-gold-hover" data-entry-id="' . (int) $row['id'] . '">Edit Entry</button> ';
-	$html .= '<button type="button" class="abh-submit button abh-remove-library" data-entry-id="' . (int) $row['id'] . '">Remove Entry</button>';
+	$html .= '<button type="button" class="abh-submit button abh-library-edit abh-gold-hover" data-entry-id="' . (int) $row['id'] . '">Edit entry</button> ';
+	$html .= '<button type="button" class="abh-submit button abh-remove-library" data-entry-id="' . (int) $row['id'] . '">Remove entry</button>';
 	$html .= '</div></div></div>';
 	return $html;
 }
@@ -1545,9 +1545,9 @@ add_action(
     var hide=document.createElement('button');
     hide.type='button';
     hide.className='abh-note-embed-close';
-    hide.setAttribute('aria-label','Hide Video');
-    hide.setAttribute('title','Hide Video');
-    hide.textContent='Hide Video';
+    hide.setAttribute('aria-label','Hide video');
+    hide.setAttribute('title','Hide video');
+    hide.textContent='Hide video';
     box.classList.add('is-loaded');
     box.appendChild(stage);
     box.appendChild(hide);
@@ -1608,16 +1608,16 @@ add_filter( "the_content", function ( $content ) {
 		$has_ratings = ! abh_library_is_unwatched_filter()
 			&& function_exists( 'abh_library_user_has_ratings' )
 			&& abh_library_user_has_ratings();
-		$toolbar    .= '<div class="library-sort"><select id="sort-dropdown"><option value="recent">Recently Added</option>';
+		$toolbar    .= '<div class="library-sort"><select id="sort-dropdown"><option value="recent">Recently added</option>';
 		$has_watched = ! abh_library_is_unwatched_filter()
 			&& function_exists( 'abh_library_user_has_watched' )
 			&& abh_library_user_has_watched();
 		if ( $has_watched ) {
-			$toolbar .= '<option value="watched-down">Recently Watched ↓</option><option value="watched-up">Recently Watched ↑</option>';
+			$toolbar .= '<option value="watched-down">Recently watched ↓</option><option value="watched-up">Recently watched ↑</option>';
 		}
-		$toolbar .= '<option value="alpha-a-z">Alphabetical A-Z</option><option value="alpha-z-a">Alphabetical Z-A</option><option value="release-date-down">Release Date ↓</option><option value="release-date-up">Release Date ↑</option>';
+		$toolbar .= '<option value="alpha-a-z">Alphabetical A-Z</option><option value="alpha-z-a">Alphabetical Z-A</option><option value="release-date-down">Release date ↓</option><option value="release-date-up">Release date ↑</option>';
 		if ( $has_ratings ) {
-			$toolbar .= '<option value="rating-down">My Rating ↓</option><option value="rating-up">My Rating ↑</option>';
+			$toolbar .= '<option value="rating-down">My rating ↓</option><option value="rating-up">My rating ↑</option>';
 		}
 		$toolbar .= '<option value="random">Random</option></select></div>';
 	}
@@ -1770,9 +1770,9 @@ document.addEventListener("DOMContentLoaded", function () {
       }
       if (extras) {
         var ex = "";
-        if (monthOnly.length) ex += '<div class="abh-log-cal-bucket" data-kind="month"><h3>Sometime This Month</h3>' + monthOnly.join("") + "</div>";
+        if (monthOnly.length) ex += '<div class="abh-log-cal-bucket" data-kind="month"><h3>Sometime this month</h3>' + monthOnly.join("") + "</div>";
         if (yearOnly.length) ex += '<div class="abh-log-cal-bucket" data-kind="year"><h3>Sometime in ' + yearStr + "</h3>" + yearOnly.join("") + "</div>";
-        if (undated.length) ex += '<div class="abh-log-cal-bucket" data-kind="undated"><h3>No Watch Date</h3>' + undated.join("") + "</div>";
+        if (undated.length) ex += '<div class="abh-log-cal-bucket" data-kind="undated"><h3>No watch date</h3>' + undated.join("") + "</div>";
         extras.innerHTML = ex;
       }
       replaceUrl(month);

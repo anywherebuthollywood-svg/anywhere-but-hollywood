@@ -84,7 +84,7 @@ add_action( 'customize_preview_init', 'bloggers_magazinely_customize_preview_js'
 
 function bloggers_magazinely_customize_register( $wp_customize ) {
 	$wp_customize->add_section( 'readmore_color', array(
-		'title'      => __('Read More Text Color','bloggers-magazinely'),
+		'title'      => __('Read more text color','bloggers-magazinely'),
 		'priority'   => 1,
 		'description'       => __( 'This is a child theme only feature', 'bloggers-magazinely' ),
 		'capability' => 'edit_theme_options',
@@ -96,7 +96,7 @@ function bloggers_magazinely_customize_register( $wp_customize ) {
 		'transport'         => 'postMessage',
 	) );
 	$wp_customize->add_control( new WP_Customize_Color_Control( $wp_customize, 'readmore_color_picker', array(
-		'label'       => __( 'Read More Text Color', 'bloggers-magazinely' ),
+		'label'       => __( 'Read more text color', 'bloggers-magazinely' ),
 		'section'     => 'readmore_color',
 		'priority'   => 1,
 		'settings'    => 'readmore_color_picker',
@@ -109,7 +109,7 @@ function bloggers_magazinely_customize_register( $wp_customize ) {
 	}
 	
 	$wp_customize->add_section( 'featured_posts_header', array(
-		'title'      => __('Featured Posts Settings','bloggers-magazinely'),
+		'title'      => __('Featured posts settings','bloggers-magazinely'),
 		'description'      => __('To make the featured posts section show up on your blog feed, you will have to add Sticky Posts, they will automatically be shown.','bloggers-magazinely'),
 		'priority'   => 20,
 		'capability' => 'edit_theme_options',
@@ -122,12 +122,12 @@ function bloggers_magazinely_customize_register( $wp_customize ) {
 		));
 	$wp_customize->add_control( 'featured_posts_toggle', array(
 		'section'               => 'featured_posts_header',
-		'label'                 => __( 'Show Featured Posts On', 'bloggers-magazinely' ),
+		'label'                 => __( 'Show featured posts on', 'bloggers-magazinely' ),
 		'type'                  => 'radio',
 		'priority'              => 2,
 		'choices'               => array(
-			'gridtwo'            => __('Grid 1 (5 Featured Posts)', 'bloggers-magazinely'),
-			'gridone'           => __('Grid 2 (4 Featured Posts)', 'bloggers-magazinely'),
+			'gridtwo'            => __('Grid 1 (5 featured posts)', 'bloggers-magazinely'),
+			'gridone'           => __('Grid 2 (4 featured posts)', 'bloggers-magazinely'),
 		),
 	));
 
