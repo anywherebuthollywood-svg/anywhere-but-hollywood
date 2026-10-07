@@ -38,7 +38,7 @@
 
         var $existing = $drawer.children("li").filter(function () {
             var $a = $(this).children("a").first();
-            return $a.is('[data-abh-library="1"]') || $.trim($a.text()) === "My Watchlist";
+            return $a.is('[data-abh-library="1"]') || $.trim($a.text()) === "Watchlist";
         });
 
         if (window.abhLibraryNav && window.abhLibraryNav.hide) {
@@ -47,7 +47,7 @@
         }
 
         var href = (window.abhLibraryNav && window.abhLibraryNav.url) || "";
-        var label = (window.abhLibraryNav && window.abhLibraryNav.label) || "My Watchlist";
+        var label = (window.abhLibraryNav && window.abhLibraryNav.label) || "Watchlist";
 
         if ($existing.length) {
             var $keep = $existing.first();

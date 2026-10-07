@@ -170,7 +170,7 @@ test.describe('member', () => {
     await expect(page.getByRole('link', { name: 'View Public Page', exact: true })).toBeVisible();
     // The header's watchlist icon (an aria-labelled link) owns that trip now,
     // so the entry no longer repeats it as an in-page back link.
-    await expect(page.locator('.header-library-invite .header-library-invite-copy.is-icon')).toHaveAttribute('aria-label', 'My Watchlist');
+    await expect(page.locator('.header-library-invite .header-library-invite-copy.is-icon')).toHaveAttribute('aria-label', 'Watchlist');
     await expect(page.locator('.header-library-invite strong')).toHaveCount(0);
     await expect(page.locator('.library-back')).toHaveCount(0);
     await expect(page.locator('.movie-rating [role="img"]')).toHaveAttribute('aria-label', 'Not rated');

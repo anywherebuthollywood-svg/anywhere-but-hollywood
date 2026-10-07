@@ -33,7 +33,7 @@ function abh_render_header_library_invite() {
 		&& ( ! function_exists( 'abh_library_is_entry' ) || ! abh_library_is_entry() );
 	if ( is_user_logged_in() ) {
 		$abh_invite_url   = $abh_library;
-		$abh_invite_title = 'My Watchlist';
+		$abh_invite_title = 'Watchlist';
 		$abh_invite_copy  = '';
 	} else {
 		$abh_register      = get_permalink( 2112 );
@@ -273,7 +273,7 @@ function abh_render_browse_nav() {
 		&& function_exists( 'abh_library_pages' )
 		&& is_page( abh_library_pages() );
 	if ( $lib_current ) {
-		$label = 'My Watchlist';
+		$label = 'Watchlist';
 	}
 	foreach ( $items as $item ) {
 		$id     = (int) $item->ID;
@@ -313,7 +313,7 @@ function abh_render_browse_nav() {
 	// direct trip back to the shelf; guests get the sign-in that leads there,
 	// the same shape the drawer's pinned row uses.
 	$lib_href = is_user_logged_in() ? $lib_url : wp_login_url( $lib_url );
-	echo '<li' . ( $lib_current ? ' class="is-current"' : '' ) . '><a href="' . esc_url( $lib_href ) . '" data-abh-library="1">My Watchlist</a></li>';
+	echo '<li' . ( $lib_current ? ' class="is-current"' : '' ) . '><a href="' . esc_url( $lib_href ) . '" data-abh-library="1">Watchlist</a></li>';
 	echo '</ul></details>';
 	echo '</div>';
 }
@@ -376,7 +376,7 @@ add_filter(
 			$on_lib     = function_exists( "abh_library_pages" ) && is_page( abh_library_pages() );
 			$lib_top    = abh_nav_make_item(
 				$lib_top_id,
-				"My Watchlist",
+				"Watchlist",
 				is_user_logged_in() ? $library : wp_login_url( $library ),
 				0,
 				array( "menu-item", "menu-item-type-custom", "menu-item-object-custom", "menu-item-abh-library-top" )
@@ -523,7 +523,7 @@ add_action(
 		}
 		$library = abh_nav_library_url();
 		$url     = is_user_logged_in() ? $library : wp_login_url( $library );
-		echo '<template id="abh-mobile-library-item"><li class="abh-mobile-library"><a href="' . esc_url( $url ) . '" data-abh-library="1">My Watchlist</a></li></template>';
+		echo '<template id="abh-mobile-library-item"><li class="abh-mobile-library"><a href="' . esc_url( $url ) . '" data-abh-library="1">Watchlist</a></li></template>';
 	},
 	5
 );
@@ -721,7 +721,7 @@ add_action(
 		$config  = wp_json_encode(
 			array(
 				"url"   => is_user_logged_in() ? $library : wp_login_url( $library ),
-				"label" => "My Watchlist",
+				"label" => "Watchlist",
 				// The watchlist link lives in the drawer, so the row is kept and
 				// pinned to the top rather than stripped.
 				"hide"  => false,
@@ -774,7 +774,7 @@ jQuery(function ($) {
       var a = li.querySelector(":scope > a");
       if (!a) return;
       var isLib = a.getAttribute("data-abh-library") === "1" ||
-        (a.textContent || "").replace(/\s+/g, " ").trim() === "My Watchlist";
+        (a.textContent || "").replace(/\s+/g, " ").trim() === "Watchlist";
       if (isLib) found.push(li);
     });
     if (window.abhLibraryNav && window.abhLibraryNav.hide) {
@@ -785,7 +785,7 @@ jQuery(function ($) {
     }
 
     var href = (window.abhLibraryNav && window.abhLibraryNav.url) || "";
-    var label = (window.abhLibraryNav && window.abhLibraryNav.label) || "My Watchlist";
+    var label = (window.abhLibraryNav && window.abhLibraryNav.label) || "Watchlist";
     if (!href) {
       var src = document.querySelector("#primary-menu a[data-abh-library='1']");
       if (src) {

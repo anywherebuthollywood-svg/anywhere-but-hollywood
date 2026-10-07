@@ -1247,7 +1247,7 @@ function abh_library_shortcode() {
 		}
 		$row = abh_library_enrich( abh_library_get( (int) $entry_id, get_current_user_id() ) );
 		if ( ! $row ) {
-			return '<p class="library-search-empty">That journal entry was not found. <a href="' . esc_url( abh_library_listing_url() ) . '">Return to My Watchlist</a></p>';
+			return '<p class="library-search-empty">That journal entry was not found. <a href="' . esc_url( abh_library_listing_url() ) . '">Return to Watchlist</a></p>';
 		}
 		return abh_library_entry_markup( $row );
 	}
@@ -1351,7 +1351,7 @@ add_action(
 		// The theme's Additional CSS still stamps text-transform:uppercase onto
 		// .library-view-opt, and a pseudo-element inherits that, which would shout
 		// the label; the bubble pins its own casing so it matches the header's
-		// My Watchlist tooltip.
+		// Watchlist tooltip.
 		$css .= '.library-view-opt::after{content:attr(data-tooltip);position:absolute;top:calc(100% + 9px);left:50%;transform:translate(-50%,-4px);padding:.3rem .58rem;border-radius:6px;background:var(--abh-card-2,#22333e);border:1px solid rgba(244,193,90,.35);color:var(--abh-text,#eef4f8);font-size:.68rem;font-weight:700;letter-spacing:.04em;text-transform:none;line-height:1.2;white-space:nowrap;box-shadow:0 8px 20px rgba(0,0,0,.5);opacity:0;visibility:hidden;pointer-events:none;transition:opacity .14s ease,transform .14s ease;z-index:60;}';
 		$css .= '.library-view-opt::before{content:"";position:absolute;top:calc(100% + 4px);left:50%;width:9px;height:9px;transform:translate(-50%,-4px) rotate(45deg);background:var(--abh-card-2,#22333e);border-left:1px solid rgba(244,193,90,.35);border-top:1px solid rgba(244,193,90,.35);opacity:0;visibility:hidden;pointer-events:none;transition:opacity .14s ease,transform .14s ease;z-index:59;}';
 		$css .= '.library-view-opt:hover::after,.library-view-opt:focus-visible::after{opacity:1;visibility:visible;transform:translate(-50%,0);}';
@@ -1575,7 +1575,7 @@ add_filter( "the_content", function ( $content ) {
 	$view_url  = abh_library_listing_url( 'viewings' );
 	$back      = "";
 	if ( $q !== "" ) {
-		$back = '<a class="library-back" href="' . esc_url( abh_library_listing_url() ) . '">My Watchlist</a>';
+		$back = '<a class="library-back" href="' . esc_url( abh_library_listing_url() ) . '">Watchlist</a>';
 	}
 	$toolbar  = '<div class="controls-bar' . ( $viewings ? ' controls-bar-viewings' : '' ) . '">';
 	$toolbar .= '<div class="library-toolbar-modes">';
@@ -1626,7 +1626,7 @@ add_filter( "the_content", function ( $content ) {
 	if ( $q !== "" && abh_library_entry_count() === 0 ) {
 		$empty  = '<p class="library-search-empty">Nothing in your watchlist matches that search. ';
 		$empty .= '<button type="button" class="abh-search-try-catalog" data-q="' . esc_attr( $q ) . '">Search the Catalog?</button> ';
-		$empty .= '<a href="' . esc_url( abh_library_listing_url() ) . '">Return to My Watchlist</a></p>';
+		$empty .= '<a href="' . esc_url( abh_library_listing_url() ) . '">Return to Watchlist</a></p>';
 	}
 	return $back . abh_library_count_markup() . $toolbar . $empty . $content;
 }, 12 );
