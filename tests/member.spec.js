@@ -432,6 +432,10 @@ test.describe('member', () => {
     await rows.first().locator('.abh-library-note-input').fill('disney.com');
     await expect(hint).toBeVisible();
     await expect(hint).toContainText('https:// or www.');
+    // The theme stamps text-transform:uppercase onto .abh-library-notes, which
+    // the hint would otherwise inherit; guard the reset so the message does not
+    // start shouting in capitals.
+    await expect(hint).toHaveCSS('text-transform', 'none');
     await expect(rows.first()).toHaveClass(/is-invalid/);
 
     await rows.first().locator('.abh-library-note-input').fill(first);

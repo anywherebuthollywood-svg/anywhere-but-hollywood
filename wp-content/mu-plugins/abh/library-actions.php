@@ -594,8 +594,10 @@ html[data-abh-theme="dark"] #abh-library-journal-modal .abh-library-journal > bu
 .abh-library-note-add::before{content:"+";margin-right:6px;}
 .abh-library-note-hint[hidden]{display:none!important;}
 /* The theme paints every paragraph inside .abh-confirm-card, so the hint needs
-   the modal id (plus the shared error red) to win that fight. */
-#abh-library-journal-modal .abh-library-note-hint{margin:2px 0 0;color:#b42318;font-size:.82rem;line-height:1.35;}
+   the modal id (plus the shared error red) to win that fight. It also inherits
+   the uppercase the theme stamps on .abh-library-notes, so the hint resets its
+   own casing (text-transform:none) the same way the note textarea does. */
+#abh-library-journal-modal .abh-library-note-hint{margin:2px 0 0;color:#b42318;font-size:.82rem;line-height:1.35;text-transform:none;}
 #abh-library-journal-modal .abh-library-note-row.is-invalid .abh-library-note-input{border-color:#d92d20 !important;box-shadow:0 0 0 1px rgba(217,45,32,.3);}
 @media (max-width:768px){
 body.single-movie .abh-library-actions{margin:0 0 8px!important;gap:8px;justify-content:flex-start}
