@@ -3204,6 +3204,13 @@ a.abh-header-shots:focus,
 	color: #F4C15A;
 	background: #2A4657;
 }
+/* The watchlist row, and the shelf pill that names it, carry the site's gold
+   accent. The id prefix plus !important outranks the parent theme's generic
+   nav-link colour, which otherwise wins over our own .abh-browse-menu rules. */
+#site-navigation .abh-browse-menu summary.is-watchlist,
+#site-navigation .abh-browse-menu a[data-abh-library="1"] {
+	color: #F4C15A !important;
+}
 .abh-footer-contact:hover,
 .abh-footer-contact:focus {
 	color: #F4C15A;

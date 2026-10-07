@@ -302,7 +302,7 @@ function abh_render_browse_nav() {
 	$all_current = ( $label === 'All' );
 	echo '<div class="abh-browse-nav">';
 	echo '<details class="abh-browse-menu">';
-	echo '<summary>' . esc_html( $label ) . '</summary>';
+	echo '<summary' . ( $lib_current ? ' class="is-watchlist"' : '' ) . '>' . esc_html( $label ) . '</summary>';
 	echo '<ul>';
 	echo '<li' . ( $all_current ? ' class="is-current"' : '' ) . '><a href="' . esc_url( $home ) . '">All</a></li>';
 	foreach ( $browse as $item ) {
