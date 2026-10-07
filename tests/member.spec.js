@@ -429,9 +429,10 @@ test.describe('member', () => {
     // note holds a usable address.
     const hint = modal.locator('.abh-library-note-hint');
     await expect(hint).toBeHidden();
-    await rows.first().locator('.abh-library-note-input').fill('disney.com');
+    await rows.first().locator('.abh-library-note-input').fill('anywherebuthollywood.com');
     await expect(hint).toBeVisible();
     await expect(hint).toContainText('https:// or www.');
+    await expect(hint).toContainText('https://anywherebuthollywood.com');
     // The theme stamps text-transform:uppercase onto .abh-library-notes, which
     // the hint would otherwise inherit; guard the reset so the message does not
     // start shouting in capitals.

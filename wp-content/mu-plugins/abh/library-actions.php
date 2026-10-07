@@ -142,7 +142,7 @@ function abh_library_journal_form_markup( $row = null, $context = 'add' ) {
 	// A note only turns a URL into a link when it is a full address, so this
 	// hint names the required shape. It stays hidden until a note looks like a
 	// bare domain (see syncNoteHint), so a plain note never shows it.
-	$html .= '<p class="abh-library-note-hint" hidden>Links need a full address to work: start with https:// or www. (for example https://disney.com).</p>';
+	$html .= '<p class="abh-library-note-hint" hidden>Links need a full address to work: start with https:// or www. (for example https://anywherebuthollywood.com).</p>';
 	$html .= '<button type="button" class="abh-library-note-add">Add note</button>';
 	$html .= '</div>';
 	$html .= '<p class="abh-journal-error" hidden role="alert"></p>';
@@ -1118,7 +1118,7 @@ document.addEventListener("DOMContentLoaded", function () {
 
   // The server only turns a URL into a link when it is a full address — an
   // http(s):// scheme or a leading "www." (see abh_notes_normalize_url). A bare
-  // domain like "disney.com" silently stays plain text, so flag it as it is
+  // domain like "anywherebuthollywood.com" silently stays plain text, so flag it as it is
   // typed and show the required format rather than leaving the member guessing.
   var BARE_LINK = /^(?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.)+[a-z]{2,24}(?:[/?#:]\S*)?$/i;
 
