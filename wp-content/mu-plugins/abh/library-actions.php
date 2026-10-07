@@ -139,6 +139,10 @@ function abh_library_journal_form_markup( $row = null, $context = 'add' ) {
 		$html .= abh_library_note_row_markup( $note_row );
 	}
 	$html .= '</div>';
+	// A note only turns a URL into a link when it is a full address, so this
+	// hint names the required shape. It stays hidden until a note looks like a
+	// bare domain (see syncNoteHint), so a plain note never shows it.
+	$html .= '<p class="abh-library-note-hint" hidden>Links need a full address to work: start with https:// or www. (for example https://disney.com).</p>';
 	$html .= '<button type="button" class="abh-library-note-add">Add note</button>';
 	$html .= '</div>';
 	$html .= '<p class="abh-journal-error" hidden role="alert"></p>';
@@ -588,6 +592,11 @@ html[data-abh-theme="dark"] #abh-library-journal-modal .abh-library-journal > bu
 #abh-library-journal-modal .abh-library-notes{margin-bottom:0;}
 .abh-library-note-add:disabled,.abh-library-note-add[aria-disabled="true"]{opacity:.4;cursor:not-allowed;}
 .abh-library-note-add::before{content:"+";margin-right:6px;}
+.abh-library-note-hint[hidden]{display:none!important;}
+/* The theme paints every paragraph inside .abh-confirm-card, so the hint needs
+   the modal id (plus the shared error red) to win that fight. */
+#abh-library-journal-modal .abh-library-note-hint{margin:2px 0 0;color:#b42318;font-size:.82rem;line-height:1.35;}
+#abh-library-journal-modal .abh-library-note-row.is-invalid .abh-library-note-input{border-color:#d92d20 !important;box-shadow:0 0 0 1px rgba(217,45,32,.3);}
 @media (max-width:768px){
 body.single-movie .abh-library-actions{margin:0 0 8px!important;gap:8px;justify-content:flex-start}
 body.single-movie .abh-library-add-wrap,body.single-movie .abh-library-remove-wrap{width:100%;flex-direction:column;gap:8px}
@@ -1105,6 +1114,42 @@ document.addEventListener("DOMContentLoaded", function () {
     return out;
   }
 
+  // The server only turns a URL into a link when it is a full address — an
+  // http(s):// scheme or a leading "www." (see abh_notes_normalize_url). A bare
+  // domain like "disney.com" silently stays plain text, so flag it as it is
+  // typed and show the required format rather than leaving the member guessing.
+  var BARE_LINK = /^(?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.)+[a-z]{2,24}(?:[/?#:]\S*)?$/i;
+
+  function noteHasBareLink(value) {
+    var tokens = String(value || "").split(/\s+/);
+    for (var i = 0; i < tokens.length; i++) {
+      var token = tokens[i]
+        .replace(/^[("'\[<]+/, "")
+        .replace(/[.,;:!?)\]}"'>]+$/, "");
+      if (token === "" || token.indexOf("@") !== -1) continue;
+      if (/^[a-z][a-z0-9+.-]*:\/\//i.test(token) || /^www\./i.test(token)) continue;
+      if (BARE_LINK.test(token)) return true;
+    }
+    return false;
+  }
+
+  function syncNoteHint(form) {
+    if (!form) return;
+    var hint = form.querySelector(".abh-library-note-hint");
+    var invalid = false;
+    form.querySelectorAll(".abh-library-note-row").forEach(function (row) {
+      var area = row.querySelector(".abh-library-note-input");
+      var bad = !!(area && noteHasBareLink(area.value));
+      row.classList.toggle("is-invalid", bad);
+      if (area) {
+        if (bad) area.setAttribute("aria-invalid", "true");
+        else area.removeAttribute("aria-invalid");
+      }
+      if (bad) invalid = true;
+    });
+    if (hint) hint.hidden = !invalid;
+  }
+
   function noteRowIsFilled(row) {
     if (!row) return false;
     var area = row.querySelector(".abh-library-note-input");
@@ -1123,6 +1168,9 @@ document.addEventListener("DOMContentLoaded", function () {
 
   function syncAddNoteButton(form) {
     if (!form) return;
+    // Runs wherever note rows change (input, add, remove, populate), which is
+    // every place the note text can change, so the format hint stays current.
+    syncNoteHint(form);
     var btn = form.querySelector(".abh-library-note-add");
     if (!btn) return;
     var allow = canAddNote(form);

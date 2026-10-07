@@ -424,7 +424,19 @@ test.describe('member', () => {
     await expect(grips).toHaveCount(1);
     await expect(grips.first()).toBeHidden();
 
+    // A URL only becomes a link once it is a full address, so a bare domain is
+    // flagged with the required format as it is typed, then cleared once the
+    // note holds a usable address.
+    const hint = modal.locator('.abh-library-note-hint');
+    await expect(hint).toBeHidden();
+    await rows.first().locator('.abh-library-note-input').fill('disney.com');
+    await expect(hint).toBeVisible();
+    await expect(hint).toContainText('https:// or www.');
+    await expect(rows.first()).toHaveClass(/is-invalid/);
+
     await rows.first().locator('.abh-library-note-input').fill(first);
+    await expect(hint).toBeHidden();
+    await expect(rows.first()).not.toHaveClass(/is-invalid/);
     await expect(addNote).toBeEnabled();
     await addNote.click();
     await expect(rows).toHaveCount(2);

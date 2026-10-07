@@ -1134,6 +1134,14 @@ html[data-abh-theme="dark"] .abh-library-note-handle:focus {
   color: #e6b95f !important;
 }
 
+html[data-abh-theme="dark"] #abh-library-journal-modal .abh-library-note-hint {
+  color: #f4a3a0 !important;
+}
+
+html[data-abh-theme="dark"] #abh-library-journal-modal .abh-library-note-row.is-invalid .abh-library-note-input {
+  border-color: rgba(244, 163, 160, 0.75) !important;
+}
+
 html[data-abh-theme="dark"] .abh-library-note-row.is-dragging .abh-library-note-input {
   border-color: rgba(244, 193, 90, 0.4) !important;
 }
