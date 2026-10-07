@@ -143,7 +143,7 @@ function abh_library_journal_form_markup( $row = null, $context = 'add' ) {
 	$html .= '</div>';
 	$html .= '<p class="abh-journal-error" hidden role="alert"></p>';
 	$html .= '</div>';
-	$html .= '<button type="submit" class="frm_submit button abh-gold-hover">Save</button>';
+	$html .= '<button type="submit" class="abh-submit button abh-gold-hover">Save</button>';
 	$html .= '</form>';
 	return $html;
 }
@@ -231,9 +231,9 @@ function abh_library_actions_markup() {
 			}
 		}
 	}
-	$add    = '<button type="button" class="frm_submit button abh-library-add abh-gold-hover">Add to Watchlist</button>';
-	$button = '<button type="button" class="frm_submit button abh-remove-library">Remove from Watchlist</button>';
-	$visit  = '<a class="frm_submit button abh-visit-library abh-gold-hover" href="' . esc_url( $entry_url ) . '">View Watchlist Entry</a>';
+	$add    = '<button type="button" class="abh-submit button abh-library-add abh-gold-hover">Add to Watchlist</button>';
+	$button = '<button type="button" class="abh-submit button abh-remove-library">Remove from Watchlist</button>';
+	$visit  = '<a class="abh-submit button abh-visit-library abh-gold-hover" href="' . esc_url( $entry_url ) . '">View Watchlist Entry</a>';
 	$add_h  = $in_library ? ' hidden' : '';
 	$rem_h  = $in_library ? '' : ' hidden';
 	return '<div class="abh-library-actions is-ready"><span class="abh-library-add-wrap"' . $add_h . '>' . $add . '</span><span class="abh-library-remove-wrap"' . $rem_h . '>' . $button . $visit . "</span></div>";
@@ -334,9 +334,14 @@ add_action(
 			error_log( 'abh_save_library: ' . $row->get_error_message() );
 			wp_send_json_error( array( 'message' => $row->get_error_message() ), 500 );
 		}
+		$enriched = function_exists( 'abh_library_enrich' ) ? abh_library_enrich( $row ) : $row;
 		wp_send_json_success(
 			array(
 				'item' => function_exists( 'abh_library_item_payload' ) ? abh_library_item_payload( $row ) : $row,
+				// The entry page swaps in this re-rendered card after a save so a
+				// note video already playing keeps running. Notes are linkified and
+				// video URLs become embeds server-side, so the client cannot rebuild it.
+				'entry_html' => function_exists( 'abh_library_entry_markup' ) ? abh_library_entry_markup( $enriched ) : '',
 			)
 		);
 	}
@@ -414,9 +419,9 @@ add_action(
 }
 @media (max-width:63.9375em){
 .movie-actions{display:grid;grid-template-columns:1fr;gap:8px;margin-top:10px;padding-top:10px;}
-.movie-actions .frm_submit.button,
-body.single-movie .abh-library-actions a.frm_submit.button,
-body.single-movie .abh-library-actions button.frm_submit.button{
+.movie-actions .abh-submit.button,
+body.single-movie .abh-library-actions a.abh-submit.button,
+body.single-movie .abh-library-actions button.abh-submit.button{
   display:flex!important;
   align-items:center;
   justify-content:center;
@@ -435,8 +440,8 @@ body.single-movie .abh-library-actions button.frm_submit.button{
   filter:none!important;
   text-decoration:none!important;
 }
-.movie-actions .frm_submit.button:hover,
-.movie-actions .frm_submit.button:focus,
+.movie-actions .abh-submit.button:hover,
+.movie-actions .abh-submit.button:focus,
 .movie-actions .abh-gold-hover:hover,
 .movie-actions .abh-gold-hover:focus{
   background:transparent!important;
@@ -451,15 +456,15 @@ body.single-movie .abh-library-actions button.frm_submit.button{
    above ties with, then beats on source order, every .abh-gold-hover rule at
    this width, so a stuck :hover (touch devices) stripped the gradient and
    left dark text on nothing. */
-body.single-movie .abh-library-actions a.frm_submit.button.abh-gold-hover,
-body.single-movie .abh-library-actions button.frm_submit.button.abh-gold-hover{
+body.single-movie .abh-library-actions a.abh-submit.button.abh-gold-hover,
+body.single-movie .abh-library-actions button.abh-submit.button.abh-gold-hover{
   background:linear-gradient(180deg,#F0C15A 0%,#D49B35 100%)!important;
   color:#1A1A1A!important;
   border:1px solid rgba(0,0,0,.12)!important;
   box-shadow:0 1px 2px rgba(0,0,0,.12)!important;
 }
-body.single-movie .abh-library-actions a.frm_submit.button.abh-gold-hover:hover,
-body.single-movie .abh-library-actions button.frm_submit.button.abh-gold-hover:hover{
+body.single-movie .abh-library-actions a.abh-submit.button.abh-gold-hover:hover,
+body.single-movie .abh-library-actions button.abh-submit.button.abh-gold-hover:hover{
   background:linear-gradient(180deg,#FFD67A 0%,#E1A33B 100%)!important;
   border-color:#C98C28!important;
   color:#2A4657!important;
@@ -467,8 +472,8 @@ body.single-movie .abh-library-actions button.frm_submit.button.abh-gold-hover:h
   transform:translateY(-2px)!important;
   box-shadow:0 4px 10px rgba(0,0,0,.15)!important;
 }
-body.single-movie .abh-library-actions a.frm_submit.button.abh-gold-hover:focus:not(:hover),
-body.single-movie .abh-library-actions button.frm_submit.button.abh-gold-hover:focus:not(:hover){
+body.single-movie .abh-library-actions a.abh-submit.button.abh-gold-hover:focus:not(:hover),
+body.single-movie .abh-library-actions button.abh-submit.button.abh-gold-hover:focus:not(:hover){
   background:linear-gradient(180deg,#F4C15A 0%,#D48B1F 100%)!important;
   border-color:#B67818!important;
   color:#2A4657!important;
@@ -478,8 +483,8 @@ body.single-movie .abh-library-actions button.frm_submit.button.abh-gold-hover:f
 }
 /* Secondary actions keep the gold hover edge desktop already gives them;
    border only, so the theme stays in charge of text and background. */
-body.single-movie .abh-library-actions .frm_submit.button:not(.abh-gold-hover):hover,
-body.single-movie .abh-library-actions .frm_submit.button:not(.abh-gold-hover):focus{
+body.single-movie .abh-library-actions .abh-submit.button:not(.abh-gold-hover):hover,
+body.single-movie .abh-library-actions .abh-submit.button:not(.abh-gold-hover):focus{
   border-color:#C98C28!important;
 }
 }
@@ -528,21 +533,21 @@ html[data-abh-theme="dark"] .abh-library-watch-opt:has(input:checked){background
    on iOS that layer won the hit-test, so the X stayed visible but never got the
    tap. Keep it above the scroller (and the Save button's z-index:6). */
 #abh-library-journal-modal .abh-confirm-close{position:absolute;z-index:8;}
-#abh-library-journal-modal .abh-library-journal > button.frm_submit,
+#abh-library-journal-modal .abh-library-journal > button.abh-submit,
 #abh-library-journal-modal .abh-library-journal > button[type="submit"]{position:relative;flex:0 0 auto;z-index:6;width:100%;margin:0;padding:12px 18px!important;border:2px solid #B67818!important;border-radius:999px!important;background:linear-gradient(180deg,#F4C15A 0%,#D48B1F 100%)!important;color:#2A4657!important;font-weight:700!important;box-shadow:0 -12px 16px rgba(255,255,255,.96);}
-#abh-library-journal-modal .abh-library-journal > button.frm_submit:hover,
+#abh-library-journal-modal .abh-library-journal > button.abh-submit:hover,
 #abh-library-journal-modal .abh-library-journal > button[type="submit"]:hover{background:linear-gradient(180deg,#FFD67A 0%,#E1A33B 100%)!important;border-color:#C98C28!important;color:#2A4657!important;outline:none!important;transform:translateY(-2px)!important;box-shadow:0 4px 10px rgba(0,0,0,.15),0 -14px 18px rgba(255,255,255,.96)!important;}
-#abh-library-journal-modal .abh-library-journal > button.frm_submit:focus,
-#abh-library-journal-modal .abh-library-journal > button.frm_submit:focus-visible,
+#abh-library-journal-modal .abh-library-journal > button.abh-submit:focus,
+#abh-library-journal-modal .abh-library-journal > button.abh-submit:focus-visible,
 #abh-library-journal-modal .abh-library-journal > button[type="submit"]:focus,
 #abh-library-journal-modal .abh-library-journal > button[type="submit"]:focus-visible{outline:none!important;}
-#abh-library-journal-modal .abh-library-journal > button.frm_submit:focus:not(:hover),
+#abh-library-journal-modal .abh-library-journal > button.abh-submit:focus:not(:hover),
 #abh-library-journal-modal .abh-library-journal > button[type="submit"]:focus:not(:hover){background:linear-gradient(180deg,#F4C15A 0%,#D48B1F 100%)!important;border-color:#B67818!important;transform:none!important;box-shadow:0 -14px 18px rgba(255,255,255,.96)!important;}
-html[data-abh-theme="dark"] #abh-library-journal-modal .abh-library-journal > button.frm_submit,
+html[data-abh-theme="dark"] #abh-library-journal-modal .abh-library-journal > button.abh-submit,
 html[data-abh-theme="dark"] #abh-library-journal-modal .abh-library-journal > button[type="submit"],
-html[data-abh-theme="dark"] #abh-library-journal-modal .abh-library-journal > button.frm_submit:hover,
+html[data-abh-theme="dark"] #abh-library-journal-modal .abh-library-journal > button.abh-submit:hover,
 html[data-abh-theme="dark"] #abh-library-journal-modal .abh-library-journal > button[type="submit"]:hover,
-html[data-abh-theme="dark"] #abh-library-journal-modal .abh-library-journal > button.frm_submit:focus:not(:hover),
+html[data-abh-theme="dark"] #abh-library-journal-modal .abh-library-journal > button.abh-submit:focus:not(:hover),
 html[data-abh-theme="dark"] #abh-library-journal-modal .abh-library-journal > button[type="submit"]:focus:not(:hover){box-shadow:0 -22px 20px 10px #1b2a34!important;}
 .abh-library-viewings-list{position:relative;display:flex;flex-direction:column;gap:8px;}
 .abh-library-viewing{display:grid!important;grid-template-columns:auto minmax(0,1fr) 28px;grid-template-areas:"date-label date-input remove" "format-input format-input format-input";column-gap:8px;row-gap:8px;align-items:center;padding:10px 10px 10px 12px;border:1px solid #e2e8ec;border-radius:12px;background:#fbfcfd;float:none!important;width:100%!important;position:relative;z-index:0;flex-shrink:0;isolation:isolate;box-sizing:border-box;}
@@ -586,7 +591,7 @@ html[data-abh-theme="dark"] #abh-library-journal-modal .abh-library-journal > bu
 @media (max-width:768px){
 body.single-movie .abh-library-actions{margin:0 0 8px!important;gap:8px;justify-content:flex-start}
 body.single-movie .abh-library-add-wrap,body.single-movie .abh-library-remove-wrap{width:100%;flex-direction:column;gap:8px}
-body.single-movie .abh-library-actions a.frm_submit.button,body.single-movie .abh-library-actions button.frm_submit.button{margin:0!important}
+body.single-movie .abh-library-actions a.abh-submit.button,body.single-movie .abh-library-actions button.abh-submit.button{margin:0!important}
 body.single-movie .abh-justwatch{margin:8px 0 0!important;padding:10px 12px 8px!important}
 body.single-movie .movie-page-tmdb .abh-justwatch{margin:8px 0 0!important;padding:8px 0 0!important}
 body.single-movie .abh-watch-group+.abh-watch-group{margin-top:4px}
@@ -607,7 +612,7 @@ body.single-movie .movie-page-columns,body.single-movie .movie-page-columns--fb-
     <h2 id="abh-remove-title">Remove from Watchlist?</h2>
     <p>This permanently deletes your notes, rating, and watched status for this movie. You can add it again later, but that journal will start empty.</p>
     <div class="abh-confirm-actions">
-      <button type="button" class="frm_submit button abh-confirm-cancel">Cancel</button>
+      <button type="button" class="abh-submit button abh-confirm-cancel">Cancel</button>
       <button type="button" class="abh-confirm-ok">Remove Watchlist Entry</button>
     </div>
   </div>
@@ -684,7 +689,7 @@ document.addEventListener("DOMContentLoaded", function () {
 
   function visibleActionButtons(root) {
     if (!root) return [];
-    var nodes = root.querySelectorAll("a.frm_submit.button, button.frm_submit.button, button.abh-confirm-cancel, button.abh-confirm-ok, button.abh-confirm-close");
+    var nodes = root.querySelectorAll("a.abh-submit.button, button.abh-submit.button, button.abh-confirm-cancel, button.abh-confirm-ok, button.abh-confirm-close");
     return Array.prototype.filter.call(nodes, function (el) {
       if (el.disabled || el.hidden) return false;
       var wrap = el.closest("[hidden]");
@@ -772,6 +777,137 @@ document.addEventListener("DOMContentLoaded", function () {
   function closeJournal() {
     if (journalModal) journalModal.hidden = true;
     document.body.style.overflow = "";
+  }
+
+  // Saving the journal used to reload the page, which restarted any note video
+  // the member had playing in the notebook behind the popup. Instead the freshly
+  // rendered card is applied in place: the notebook is reconciled row by row so a
+  // playing note video keeps its iframe, and the other regions are swapped whole.
+
+  // A note row's identity, used to line the old and new notebooks up. A note that
+  // is only a video URL is keyed by that URL, so its player survives a re-render.
+  // Anything else is keyed by its text, ignoring the bits the player adds to the
+  // DOM while it is expanded (the stage and its Hide Video button).
+  function noteRowKey(el) {
+    var embed = el.querySelector(".abh-note-embed");
+    if (embed && el.children.length === 1) {
+      var bareEmbed = true;
+      for (var node = el.firstChild; node; node = node.nextSibling) {
+        if (node !== embed && node.nodeType === 3 && node.textContent.trim() !== "") {
+          bareEmbed = false;
+          break;
+        }
+      }
+      if (bareEmbed) return "v|" + (embed.getAttribute("data-embed-src") || "");
+    }
+    var clone = el.cloneNode(true);
+    var transient = clone.querySelectorAll(".abh-note-embed-stage, .abh-note-embed-close");
+    for (var i = 0; i < transient.length; i++) {
+      if (transient[i].parentNode) transient[i].parentNode.removeChild(transient[i]);
+    }
+    return "t|" + (clone.textContent || "").replace(/\s+/g, " ").trim();
+  }
+
+  // Rebuild the notebook from the freshly rendered paragraphs, reusing every row
+  // whose note did not change. A row is never moved: moving the iframe inside it
+  // would reload it and restart the video.
+  function syncNoteRows(oldText, newText) {
+    var oldRows = Array.prototype.slice.call(oldText.children);
+    var newRows = Array.prototype.slice.call(newText.children);
+    var pool = {};
+    oldRows.forEach(function (row) {
+      var key = noteRowKey(row);
+      (pool[key] = pool[key] || []).push(row);
+    });
+    var ordered = [];
+    var kept = [];
+    newRows.forEach(function (row) {
+      var queue = pool[noteRowKey(row)];
+      if (queue && queue.length) {
+        var reuse = queue.shift();
+        ordered.push(reuse);
+        kept.push(reuse);
+      } else {
+        ordered.push(row);
+      }
+    });
+    oldRows.forEach(function (row) {
+      if (kept.indexOf(row) === -1) oldText.removeChild(row);
+    });
+    for (var i = 0; i < ordered.length; i++) {
+      var want = ordered[i];
+      var have = oldText.children[i] || null;
+      if (have !== want) oldText.insertBefore(want, have);
+    }
+  }
+
+  // Replace one region of the card with its freshly rendered copy, creating it in
+  // the right place when it is new and dropping it when it is gone.
+  function replaceEntryRegion(card, next, selector, order) {
+    var details = card.querySelector(".saved-movie-details");
+    if (!details) return;
+    var oldEl = details.querySelector(selector);
+    var newEl = next.querySelector(selector);
+    if (oldEl && newEl) {
+      oldEl.parentNode.replaceChild(newEl, oldEl);
+      return;
+    }
+    if (oldEl) {
+      oldEl.parentNode.removeChild(oldEl);
+      return;
+    }
+    if (newEl) {
+      var anchor = null;
+      for (var i = order.indexOf(selector) + 1; i < order.length && !anchor; i++) {
+        anchor = details.querySelector(order[i]);
+      }
+      details.insertBefore(newEl, anchor);
+    }
+  }
+
+  function entryRegionOrder() {
+    return [".journal-meta", ".journal-viewings", ".journal-formats", ".movie-notes", ".movie-actions"];
+  }
+
+  // The notebook is the one region that can hold a live iframe, so it is
+  // reconciled in place: unchanged rows are matched and left standing, so the
+  // note video inside keeps playing.
+  function syncNotebookRegions(card, next, order) {
+    var oldNotes = card.querySelector(".movie-notes");
+    var newNotes = next.querySelector(".movie-notes");
+    if (oldNotes && newNotes) {
+      var oldText = oldNotes.querySelector(".movie-notes-text");
+      var newText = newNotes.querySelector(".movie-notes-text");
+      if (oldText && newText) syncNoteRows(oldText, newText);
+    } else if (oldNotes) {
+      oldNotes.parentNode.removeChild(oldNotes);
+    } else if (newNotes) {
+      replaceEntryRegion(card, next, ".movie-notes", order);
+    }
+  }
+
+  function parseEntryCard(html) {
+    if (!html) return null;
+    var tmp = document.createElement("div");
+    tmp.innerHTML = html;
+    return tmp.querySelector(".saved-movie-card");
+  }
+
+  // Bring the entry card up to date with its freshly rendered twin, without a
+  // page reload, so a note video already playing keeps running. Returns false
+  // when there is nothing usable to swap, so the caller can fall back to reload.
+  function applyEntryUpdate(html) {
+    var card = document.querySelector(".saved-movie-card");
+    if (!card || !card.querySelector(".saved-movie-details")) return false;
+    var next = parseEntryCard(html);
+    if (!next || !next.querySelector(".saved-movie-details")) return false;
+    var order = entryRegionOrder();
+    syncNotebookRegions(card, next, order);
+    replaceEntryRegion(card, next, ".journal-meta", order);
+    replaceEntryRegion(card, next, ".journal-viewings", order);
+    replaceEntryRegion(card, next, ".journal-formats", order);
+    bindArrowNav(card.querySelector(".movie-actions"));
+    return true;
   }
 
   var viewingTemplate = document.getElementById("abh-library-viewing-template");
@@ -969,16 +1105,29 @@ document.addEventListener("DOMContentLoaded", function () {
     return out;
   }
 
+  function noteRowIsFilled(row) {
+    if (!row) return false;
+    var area = row.querySelector(".abh-library-note-input");
+    return !!(area && (area.value || "").trim() !== "");
+  }
+
+  // A note is only worth adding once the row above it holds something, so the
+  // Add Note button stays inert until the last note is filled in. This mirrors
+  // the watchlog's Add Watch button, which waits on its own last row.
   function canAddNote(form) {
-    return !!form;
+    if (!form) return false;
+    var rows = form.querySelectorAll(".abh-library-note-row");
+    if (!rows.length) return true;
+    return noteRowIsFilled(rows[rows.length - 1]);
   }
 
   function syncAddNoteButton(form) {
     if (!form) return;
     var btn = form.querySelector(".abh-library-note-add");
     if (!btn) return;
-    btn.disabled = false;
-    btn.removeAttribute("aria-disabled");
+    var allow = canAddNote(form);
+    btn.disabled = !allow;
+    btn.setAttribute("aria-disabled", allow ? "false" : "true");
   }
 
   function addNoteRow(form, value) {
@@ -1352,6 +1501,12 @@ document.addEventListener("DOMContentLoaded", function () {
             return;
           }
           closeJournal();
+          var entryHtml = data.data && data.data.entry_html ? data.data.entry_html : "";
+          if (document.body.classList.contains("library-entry") && applyEntryUpdate(entryHtml)) {
+            var editBtn = document.querySelector(".movie-actions .abh-library-edit");
+            if (editBtn) focusQuiet(editBtn);
+            return;
+          }
           if (document.body.classList.contains("library-entry")) {
             window.location.reload();
             return;

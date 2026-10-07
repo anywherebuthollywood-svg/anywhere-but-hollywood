@@ -261,7 +261,7 @@ add_shortcode(
 			if ( $redirect !== home_url( '/' ) ) {
 				echo '<input type="hidden" name="redirect_to" value="' . esc_attr( $redirect ) . '" />';
 			}
-			echo '<p class="abh-register-submit"><button type="submit" class="frm_submit button">Send a New Link</button></p>';
+			echo '<p class="abh-register-submit"><button type="submit" class="abh-submit button">Send a New Link</button></p>';
 			echo '</form>';
 			echo '<p class="abh-login-links"><a href="' . esc_url( $signin ) . '">Already Confirmed? Sign In</a></p>';
 			echo '</div>';
@@ -289,7 +289,7 @@ add_shortcode(
 		echo '<input type="hidden" name="redirect_to" value="' . esc_attr( $redirect ) . '" />';
 		wp_nonce_field( 'abh_register', 'abh_register_nonce' );
 		echo '<input type="hidden" name="abh_register" value="1" />';
-		echo '<p class="abh-register-submit"><button type="submit" class="frm_submit button">Create Account</button></p>';
+		echo '<p class="abh-register-submit"><button type="submit" class="abh-submit button">Create Account</button></p>';
 		echo '</form>';
 		echo '<p class="abh-login-links"><a href="' . esc_url( $signin ) . '">Already Have an Account? Sign In</a></p>';
 		echo '</div>';

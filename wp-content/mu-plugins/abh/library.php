@@ -15,8 +15,8 @@ function abh_library_is_entry() {
 		return false;
 	}
 	$entry = get_query_var( "entry" );
-	if ( $entry === "" && class_exists( "FrmAppHelper" ) ) {
-		$entry = FrmAppHelper::simple_get( "entry", "sanitize_title" );
+	if ( $entry === "" && isset( $_GET["entry"] ) ) {
+		$entry = sanitize_title( wp_unslash( $_GET["entry"] ) );
 	}
 	if ( $entry === "" && ! empty( $_SERVER["REQUEST_URI"] ) && preg_match( "#/entry/[^/]+#", $_SERVER["REQUEST_URI"] ) ) {
 		return true;
@@ -1225,8 +1225,8 @@ function abh_library_entry_markup( $row ) {
 		$html .= '<div class="movie-notes"><strong>Notebook</strong><div class="movie-notes-text">' . $notes . '</div></div>';
 	}
 	$html .= '<div class="movie-actions">';
-	$html .= '<button type="button" class="frm_submit button abh-library-edit abh-gold-hover" data-entry-id="' . (int) $row['id'] . '">Edit Entry</button> ';
-	$html .= '<button type="button" class="frm_submit button abh-remove-library" data-entry-id="' . (int) $row['id'] . '">Remove Entry</button>';
+	$html .= '<button type="button" class="abh-submit button abh-library-edit abh-gold-hover" data-entry-id="' . (int) $row['id'] . '">Edit Entry</button> ';
+	$html .= '<button type="button" class="abh-submit button abh-remove-library" data-entry-id="' . (int) $row['id'] . '">Remove Entry</button>';
 	$html .= '</div></div></div>';
 	return $html;
 }
@@ -1330,13 +1330,13 @@ add_action(
 		$css .= '.journal-status.journal-status-watched{border-color:#2A4657!important;background:#2A4657!important;color:#fff!important;}';
 		$css .= '.journal-status.journal-status-watched:hover,.journal-status.journal-status-watched:focus,.journal-status.journal-status-watched:focus-visible{border-color:#C98C28!important;background:#1f3442!important;color:#fff!important;}';
 		$css .= '.movie-actions{display:flex;align-items:center;justify-content:flex-start;gap:12px;flex-wrap:wrap;margin-top:22px;padding-top:16px;border-top:1px solid rgba(0,0,0,.08);width:100%;}';
-		$css .= '.movie-actions button.frm_submit.button{border-radius:999px!important;display:inline-block!important;transition:background .25s ease,border-color .25s ease,box-shadow .25s ease,transform .25s ease;}';
-		$css .= '.movie-actions button.frm_submit.button.abh-library-edit:hover{background:linear-gradient(180deg,#FFD67A 0%,#E1A33B 100%)!important;border-color:#C98C28!important;color:#2A4657!important;transform:translateY(-2px)!important;box-shadow:0 4px 10px rgba(0,0,0,.15)!important;}';
-		$css .= '.movie-actions button.frm_submit.button.abh-library-edit:focus,.movie-actions button.frm_submit.button.abh-library-edit:focus-visible{outline:none!important;}';
-		$css .= '.movie-actions button.frm_submit.button.abh-library-edit:focus:not(:hover){background:linear-gradient(180deg,#F4C15A 0%,#D48B1F 100%)!important;border-color:#B67818!important;transform:none!important;box-shadow:none!important;}';
-		$css .= '.movie-actions button.frm_submit.button.abh-remove-library{background:#fff!important;color:#2A4657!important;border:1px solid rgba(42,70,87,.28)!important;box-shadow:none!important;transform:none!important;}';
-		$css .= '.movie-actions button.frm_submit.button.abh-remove-library:hover,.movie-actions button.frm_submit.button.abh-remove-library:focus{border-color:#C98C28!important;color:#2A4657!important;background:#fff!important;box-shadow:none!important;transform:none!important;}';
-		$css .= '@media (max-width:63.9375em){.movie-actions{display:grid;grid-template-columns:1fr;gap:8px;margin-top:10px;padding-top:10px;}.movie-actions .frm_submit.button{display:flex!important;align-items:center;justify-content:center;width:100%;margin:0!important;box-sizing:border-box;padding:8px 10px!important;font-size:12px!important;line-height:1.2!important;min-height:0!important;background:transparent!important;color:#2A4657!important;border:1px solid rgba(42,70,87,.28)!important;box-shadow:none!important;transform:none!important;filter:none!important;text-decoration:none!important;}.movie-actions .frm_submit.button:hover,.movie-actions .frm_submit.button:focus,.movie-actions .abh-gold-hover:hover,.movie-actions .abh-gold-hover:focus{background:transparent!important;border-color:#C98C28!important;color:#2A4657!important;box-shadow:none!important;transform:none!important;filter:none!important;}}';
+		$css .= '.movie-actions button.abh-submit.button{border-radius:999px!important;display:inline-block!important;transition:background .25s ease,border-color .25s ease,box-shadow .25s ease,transform .25s ease;}';
+		$css .= '.movie-actions button.abh-submit.button.abh-library-edit:hover{background:linear-gradient(180deg,#FFD67A 0%,#E1A33B 100%)!important;border-color:#C98C28!important;color:#2A4657!important;transform:translateY(-2px)!important;box-shadow:0 4px 10px rgba(0,0,0,.15)!important;}';
+		$css .= '.movie-actions button.abh-submit.button.abh-library-edit:focus,.movie-actions button.abh-submit.button.abh-library-edit:focus-visible{outline:none!important;}';
+		$css .= '.movie-actions button.abh-submit.button.abh-library-edit:focus:not(:hover){background:linear-gradient(180deg,#F4C15A 0%,#D48B1F 100%)!important;border-color:#B67818!important;transform:none!important;box-shadow:none!important;}';
+		$css .= '.movie-actions button.abh-submit.button.abh-remove-library{background:#fff!important;color:#2A4657!important;border:1px solid rgba(42,70,87,.28)!important;box-shadow:none!important;transform:none!important;}';
+		$css .= '.movie-actions button.abh-submit.button.abh-remove-library:hover,.movie-actions button.abh-submit.button.abh-remove-library:focus{border-color:#C98C28!important;color:#2A4657!important;background:#fff!important;box-shadow:none!important;transform:none!important;}';
+		$css .= '@media (max-width:63.9375em){.movie-actions{display:grid;grid-template-columns:1fr;gap:8px;margin-top:10px;padding-top:10px;}.movie-actions .abh-submit.button{display:flex!important;align-items:center;justify-content:center;width:100%;margin:0!important;box-sizing:border-box;padding:8px 10px!important;font-size:12px!important;line-height:1.2!important;min-height:0!important;background:transparent!important;color:#2A4657!important;border:1px solid rgba(42,70,87,.28)!important;box-shadow:none!important;transform:none!important;filter:none!important;text-decoration:none!important;}.movie-actions .abh-submit.button:hover,.movie-actions .abh-submit.button:focus,.movie-actions .abh-gold-hover:hover,.movie-actions .abh-gold-hover:focus{background:transparent!important;border-color:#C98C28!important;color:#2A4657!important;box-shadow:none!important;transform:none!important;filter:none!important;}}';
 		$css .= '.library-toolbar-modes{display:inline-flex;align-items:center;gap:14px;flex:0 0 auto;padding-right:12px;margin-right:2px;border-right:1px solid #e2e8ec;}';
 		$css .= '.controls-bar-viewings{align-items:center;flex-wrap:wrap;}';
 		$css .= '.library-view-toggle{display:inline-flex;align-items:stretch;gap:0;border:0;border-radius:0;overflow:visible;background:transparent;flex:0 0 auto;height:40px;box-shadow:inset 0 -2px 0 #e7eef2;}';
@@ -1558,21 +1558,6 @@ add_action(
 		<?php
 	},
 	22
-);
-
-add_filter(
-	'the_content',
-	function ( $content ) {
-		if ( ! is_page( abh_library_pages() ) || ! in_the_loop() || ! is_main_query() ) {
-			return $content;
-		}
-		if ( strpos( $content, 'display-frm-data' ) !== false || strpos( $content, '[formidable' ) !== false ) {
-			$content = preg_replace( '/\[display-frm-data[^\]]*\]/', '[abh_library]', $content );
-			$content = preg_replace( '/\[formidable[^\]]*\]/', '', $content );
-		}
-		return $content;
-	},
-	5
 );
 
 add_filter( "the_content", function ( $content ) {

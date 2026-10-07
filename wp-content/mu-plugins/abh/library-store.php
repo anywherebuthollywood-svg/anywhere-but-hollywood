@@ -4,20 +4,8 @@ if ( ! defined( 'ABSPATH' ) ) {
 }
 
 /**
- * Personal library store. Replaces Formidable form 12 (Saved Movies) for
- * reads/writes. Form 12 entries stay in frm_items as backup.
- *
- * Field map from form 12:
- *   n64z / 284   cf_tmdb_id
- *   zl6lj2 / 286 Movie Detail Page URL
- *   tzsf2 / 292  Title (display via movie CPT)
- *   v0y1r / 291  Release Year (display via movie CPT)
- *   xyeb92 / 249 poster_url (display via movie CPT)
- *   kcpb52 / 265 cf_release_date (sort via movie CPT)
- *   je8io / 316  Star Rating
- *   t0fci / 314  Notes
- *   lfov1 / 313  Watched checkbox
- *   vc4fh / 350  Format checkbox
+ * Personal library store. The watchlist, journal entries and viewings live in
+ * the abh_library tables created here and versioned by ABH_LIBRARY_DB_VERSION.
  */
 define( 'ABH_LIBRARY_DB_VERSION', 6 );
 
@@ -63,7 +51,6 @@ function abh_library_install_table() {
 		user_id bigint(20) unsigned NOT NULL,
 		tmdb_id varchar(20) NOT NULL,
 		movie_post_id bigint(20) unsigned DEFAULT NULL,
-		frm_entry_id bigint(20) unsigned DEFAULT NULL,
 		rating tinyint(3) unsigned DEFAULT NULL,
 		notes text,
 		watched tinyint(1) NOT NULL DEFAULT 0,
@@ -73,7 +60,6 @@ function abh_library_install_table() {
 		updated_at datetime NOT NULL,
 		PRIMARY KEY  (id),
 		UNIQUE KEY user_tmdb (user_id, tmdb_id),
-		UNIQUE KEY frm_entry_id (frm_entry_id),
 		KEY tmdb_id (tmdb_id),
 		KEY user_id (user_id),
 		KEY watched_at (watched_at)
@@ -734,7 +720,6 @@ function abh_library_decode_row( $row ) {
 	$row['user_id']  = (int) $row['user_id'];
 	$row['tmdb_id']  = function_exists( 'abh_normalize_tmdb_id' ) ? abh_normalize_tmdb_id( $row['tmdb_id'] ) : preg_replace( '/[^0-9]/', '', (string) $row['tmdb_id'] );
 	$row['movie_post_id'] = ! empty( $row['movie_post_id'] ) ? (int) $row['movie_post_id'] : 0;
-	$row['frm_entry_id']  = ! empty( $row['frm_entry_id'] ) ? (int) $row['frm_entry_id'] : 0;
 	$row['rating']   = abh_library_sanitize_rating( isset( $row['rating'] ) ? $row['rating'] : null );
 	$row['notes']    = isset( $row['notes'] ) ? (string) $row['notes'] : '';
 	$row['watched']  = ! empty( $row['watched'] ) ? 1 : 0;
@@ -941,9 +926,6 @@ function abh_library_save( $user_id, $data ) {
 	if ( $picked_viewing_notes ) {
 		$row['notes'] = abh_library_absorb_note_parts( $row['notes'], $picked_viewing_notes );
 	}
-	if ( ! empty( $data['frm_entry_id'] ) ) {
-		$row['frm_entry_id'] = (int) $data['frm_entry_id'];
-	}
 	if ( $existing ) {
 		$ok = $wpdb->update(
 			abh_library_table(),
@@ -960,9 +942,6 @@ function abh_library_save( $user_id, $data ) {
 		$id = (int) $existing['id'];
 	} else {
 		$row['created_at'] = ! empty( $data['created_at'] ) ? $data['created_at'] : $now;
-		if ( empty( $row['frm_entry_id'] ) ) {
-			unset( $row['frm_entry_id'] );
-		}
 		$ok = $wpdb->insert( abh_library_table(), $row );
 		if ( ! $ok ) {
 			$again = abh_library_get_by_tmdb( $user_id, $tmdb_id );
@@ -1440,110 +1419,6 @@ function abh_library_viewings_year_bounds( $user_id = 0 ) {
 	return $bounds;
 }
 
-function abh_library_frm_meta_map( $item_id, $fields ) {
-	global $wpdb;
-	$item_id = (int) $item_id;
-	$fids    = array_filter( array_map( 'intval', array_values( $fields ) ) );
-	$map     = array();
-	foreach ( $fields as $key => $unused ) {
-		$map[ $key ] = '';
-	}
-	if ( $item_id < 1 || ! $fids ) {
-		return $map;
-	}
-	$in    = implode( ',', $fids );
-	$metas = $wpdb->get_results(
-		$wpdb->prepare(
-			"SELECT field_id, meta_value FROM {$wpdb->prefix}frm_item_metas WHERE item_id = %d AND field_id IN ({$in})",
-			$item_id
-		),
-		ARRAY_A
-	);
-	$by_fid = array_flip( $fields );
-	foreach ( (array) $metas as $meta ) {
-		$fid = (int) $meta['field_id'];
-		if ( isset( $by_fid[ $fid ] ) ) {
-			$map[ $by_fid[ $fid ] ] = $meta['meta_value'];
-		}
-	}
-	return $map;
-}
-
-function abh_library_migrate_from_form12() {
-	global $wpdb;
-	if ( ! abh_library_install_table() ) {
-		return new WP_Error( 'abh_library_table', 'Could not create watchlist table.' );
-	}
-	$form = function_exists( 'abh_frm_form_id' ) ? (int) abh_frm_form_id( 'saved-movies-form' ) : 12;
-	if ( $form < 1 ) {
-		$form = 12;
-	}
-	$fields = array(
-		'tmdb'    => function_exists( 'abh_frm_field_id' ) ? (int) abh_frm_field_id( 'n64z' ) : 284,
-		'url'     => function_exists( 'abh_frm_field_id' ) ? (int) abh_frm_field_id( 'zl6lj2' ) : 286,
-		'rating'  => function_exists( 'abh_frm_field_id' ) ? (int) abh_frm_field_id( 'je8io' ) : 316,
-		'notes'   => function_exists( 'abh_frm_field_id' ) ? (int) abh_frm_field_id( 't0fci' ) : 314,
-		'watched' => function_exists( 'abh_frm_field_id' ) ? (int) abh_frm_field_id( 'lfov1' ) : 313,
-		'formats' => function_exists( 'abh_frm_field_id' ) ? (int) abh_frm_field_id( 'vc4fh' ) : 350,
-	);
-	$entries = $wpdb->get_results(
-		$wpdb->prepare(
-			"SELECT id, user_id, created_at, updated_at FROM {$wpdb->prefix}frm_items WHERE form_id = %d AND is_draft = 0 ORDER BY id ASC",
-			$form
-		),
-		ARRAY_A
-	);
-	$created = 0;
-	$updated = 0;
-	$skipped = 0;
-	$errors  = 0;
-	$missing = 0;
-	foreach ( (array) $entries as $entry ) {
-		$entry_id = (int) $entry['id'];
-		$user_id  = (int) $entry['user_id'];
-		$meta     = abh_library_frm_meta_map( $entry_id, $fields );
-		$tmdb     = function_exists( 'abh_normalize_tmdb_id' ) ? abh_normalize_tmdb_id( $meta['tmdb'] ) : preg_replace( '/[^0-9]/', '', (string) $meta['tmdb'] );
-		if ( $tmdb === '' ) {
-			$tmdb = abh_library_tmdb_from_path( $meta['url'] );
-		}
-		if ( $user_id < 1 || $tmdb === '' ) {
-			$missing++;
-			continue;
-		}
-		$existing = abh_library_get_by_tmdb( $user_id, $tmdb );
-		$result   = abh_library_save(
-			$user_id,
-			array(
-				'tmdb_id'       => $tmdb,
-				'rating'        => $meta['rating'],
-				'notes'         => $meta['notes'],
-				'watched'       => $meta['watched'],
-				'formats'       => $meta['formats'],
-				'frm_entry_id'  => $entry_id,
-				'created_at'    => $entry['created_at'],
-			)
-		);
-		if ( is_wp_error( $result ) ) {
-			$errors++;
-			continue;
-		}
-		if ( $existing ) {
-			$updated++;
-		} else {
-			$created++;
-		}
-	}
-	return array(
-		'source'  => count( (array) $entries ),
-		'created' => $created,
-		'updated' => $updated,
-		'skipped' => $skipped,
-		'missing' => $missing,
-		'errors'  => $errors,
-		'table'   => (int) $wpdb->get_var( 'SELECT COUNT(*) FROM ' . abh_library_table() ),
-	);
-}
-
 /**
  * Library entry counts for the Users list.
  *
@@ -1882,27 +1757,3 @@ add_action(
 	},
 	99
 );
-
-if ( defined( 'WP_CLI' ) && WP_CLI ) {
-	WP_CLI::add_command(
-		'abh migrate-library',
-		function () {
-			$result = abh_library_migrate_from_form12();
-			if ( is_wp_error( $result ) ) {
-				WP_CLI::error( $result->get_error_message() );
-			}
-			WP_CLI::log(
-				sprintf(
-					'form12=%d created=%d updated=%d missing_tmdb=%d errors=%d table=%d',
-					$result['source'],
-					$result['created'],
-					$result['updated'],
-					$result['missing'],
-					$result['errors'],
-					$result['table']
-				)
-			);
-			WP_CLI::success( 'Library migrated to ' . abh_library_table() . '. Form 12 entries were not deleted.' );
-		}
-	);
-}

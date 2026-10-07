@@ -1176,14 +1176,14 @@ html[data-abh-theme="dark"] .movie-actions {
   border-top-color: var(--abh-border);
 }
 
-html[data-abh-theme="dark"] .movie-actions button.frm_submit.button.abh-remove-library,
+html[data-abh-theme="dark"] .movie-actions button.abh-submit.button.abh-remove-library,
 html[data-abh-theme="dark"] body.single-movie .abh-library-actions button.abh-remove-library {
   background: transparent !important;
   color: var(--abh-text) !important;
   border-color: var(--abh-border) !important;
 }
 @media (max-width: 63.9375em) {
-  html[data-abh-theme="dark"] .movie-actions .frm_submit.button,
+  html[data-abh-theme="dark"] .movie-actions .abh-submit.button,
   html[data-abh-theme="dark"] .movie-actions .abh-gold-hover,
   html[data-abh-theme="dark"] .movie-actions .abh-gold-hover:hover,
   html[data-abh-theme="dark"] .movie-actions .abh-gold-hover:focus {
@@ -1243,11 +1243,11 @@ html[data-abh-theme="dark"] .abh-library-viewing .abh-library-other-input {
   border-color: var(--abh-border) !important;
 }
 
-html[data-abh-theme="dark"] #abh-library-journal-modal .abh-library-journal > button.frm_submit,
+html[data-abh-theme="dark"] #abh-library-journal-modal .abh-library-journal > button.abh-submit,
 html[data-abh-theme="dark"] #abh-library-journal-modal .abh-library-journal > button[type="submit"],
-html[data-abh-theme="dark"] #abh-library-journal-modal .abh-library-journal > button.frm_submit:hover,
+html[data-abh-theme="dark"] #abh-library-journal-modal .abh-library-journal > button.abh-submit:hover,
 html[data-abh-theme="dark"] #abh-library-journal-modal .abh-library-journal > button[type="submit"]:hover,
-html[data-abh-theme="dark"] #abh-library-journal-modal .abh-library-journal > button.frm_submit:focus,
+html[data-abh-theme="dark"] #abh-library-journal-modal .abh-library-journal > button.abh-submit:focus,
 html[data-abh-theme="dark"] #abh-library-journal-modal .abh-library-journal > button[type="submit"]:focus {
   box-shadow: 0 -22px 20px 10px #1b2a34 !important;
 }

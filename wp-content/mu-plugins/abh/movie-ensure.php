@@ -748,31 +748,6 @@ function abh_movie_poster_hero_html( $name, $poster ) {
 	return '<div class="poster-hero"><img class="poster-hero-blur" src="' . $src . '" alt="" aria-hidden="true" /><img src="' . $src . '" alt="' . esc_attr( $name ) . '" /></div>';
 }
 
-function abh_replace_movie_path_refs( $old_slug, $new_slug ) {
-	global $wpdb;
-	$old_slug = preg_match( '/^[0-9]+$/', (string) $old_slug ) ? (string) $old_slug : '';
-	$new_slug = preg_match( '/^[0-9]+$/', (string) $new_slug ) ? (string) $new_slug : '';
-	if ( $old_slug === '' || $new_slug === '' || $old_slug === $new_slug ) {
-		return 0;
-	}
-	$olds = array(
-		'/movie/' . $old_slug,
-		'/movie/' . $old_slug . '/',
-	);
-	$n = 0;
-	foreach ( $olds as $old ) {
-		$new = preg_replace( '#/movie/' . preg_quote( $old_slug, '#' ) . '/?$#', '/movie/' . $new_slug . '/', $old );
-		$n  += (int) $wpdb->query(
-			$wpdb->prepare(
-				"UPDATE {$wpdb->prefix}frm_item_metas SET meta_value = %s WHERE meta_value = %s",
-				$new,
-				$old
-			)
-		);
-	}
-	return $n;
-}
-
 /**
  * Refresh cached TMDB facts onto a movie post. Catalog posters stay on the CDN;
  * $replace_poster is accepted for older callers and ignored.
@@ -816,9 +791,6 @@ function abh_apply_tmdb_to_movie_post( $post_id, $tmdb_id, $replace_poster = fal
 		update_post_meta( $post_id, $key, $value );
 	}
 	abh_tmdb_mark_fetched( $post_id );
-	if ( function_exists( 'abh_frm6_sync_entry_for_movie' ) ) {
-		abh_frm6_sync_entry_for_movie( $post_id );
-	}
 	// Categories are recorded only when a writeup is published/scheduled, not on TMDB refresh.
 	clean_post_cache( $post_id );
 	wp_cache_delete( 'abh_movie_id_' . $tmdb_id, 'abh' );
@@ -882,7 +854,6 @@ function abh_merge_movie_into( $from_id, $into_id ) {
 		);
 	}
 	add_post_meta( $into_id, '_wp_old_slug', $old_slug );
-	abh_replace_movie_path_refs( $old_slug, $new_slug );
 	wp_trash_post( $from_id );
 	clean_post_cache( $into_id );
 	return $into_id;
@@ -916,7 +887,6 @@ function abh_retarget_movie_tmdb( $old_slug, $new_tmdb ) {
 	if ( is_wp_error( $applied ) ) {
 		return $applied;
 	}
-	abh_replace_movie_path_refs( $old_slug, $new_tmdb );
 	wp_cache_delete( 'abh_movie_id_' . $old_slug, 'abh' );
 	return array(
 		'action'  => 'retargeted',

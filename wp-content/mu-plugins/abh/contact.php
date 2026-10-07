@@ -173,7 +173,7 @@ function abh_contact_shortcode() {
 		echo '<p class="abh-contact-field"><label for="abh_email">Email</label><input type="email" id="abh_email" name="abh_email" required maxlength="200" autocomplete="email" /></p>';
 		echo '<p class="abh-contact-field"><label for="abh_subject">Subject <span class="abh-contact-optional">(optional)</span></label><input type="text" id="abh_subject" name="abh_subject" maxlength="200" /></p>';
 		echo '<p class="abh-contact-field"><label for="abh_message">Message</label><textarea id="abh_message" name="abh_message" rows="7" required maxlength="5000"></textarea></p>';
-		echo '<p class="abh-contact-submit"><button type="submit" class="frm_submit button">Send Message</button></p>';
+		echo '<p class="abh-contact-submit"><button type="submit" class="abh-submit button">Send Message</button></p>';
 		echo '</form>';
 	}
 	echo '</div>';

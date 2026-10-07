@@ -2047,7 +2047,7 @@ function abh_disc_form_html( $movie_id, $disc = null ) {
 	$html .= '<p class="abh-disc-field abh-disc-discs-field"><label for="' . esc_attr( $uid ) . '-discs">Discs <span>(optional)</span></label>';
 	$html .= '<input id="' . esc_attr( $uid ) . '-discs" name="discs" type="text" maxlength="' . (int) ( function_exists( "abh_disc_discs_max" ) ? abh_disc_discs_max() : 200 ) . '" autocomplete="off" placeholder="Three-disc set (1 BD-100, 2 BD-50)" value="' . esc_attr( $values["discs"] ) . '" /></p>';
 
-	$html .= '<p class="abh-disc-submit"><button type="submit" class="frm_submit button">' . ( $is_edit ? "Save Changes" : "Add Edition" ) . "</button>";
+	$html .= '<p class="abh-disc-submit"><button type="submit" class="abh-submit button">' . ( $is_edit ? "Save Changes" : "Add Edition" ) . "</button>";
 	if ( $is_edit ) {
 		$html .= '<button type="button" class="abh-disc-cancel">Cancel</button>';
 	}

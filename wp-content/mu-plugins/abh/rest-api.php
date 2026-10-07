@@ -235,18 +235,7 @@ function abh_rest_library_lookup( $entry_id ) {
 	if ( $row ) {
 		return $row;
 	}
-	if ( ! function_exists( 'abh_library_table' ) ) {
-		return null;
-	}
-	global $wpdb;
-	$found = $wpdb->get_row(
-		$wpdb->prepare(
-			'SELECT * FROM ' . abh_library_table() . ' WHERE frm_entry_id = %d LIMIT 1',
-			$entry_id
-		),
-		ARRAY_A
-	);
-	return function_exists( 'abh_library_decode_row' ) ? abh_library_decode_row( $found ) : null;
+	return null;
 }
 
 function abh_rest_own_library_entry( $entry_id ) {

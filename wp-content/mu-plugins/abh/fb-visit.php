@@ -28,7 +28,7 @@ function abh_guest_log_markup() {
 	}
 	$star_svg = function_exists( 'abh_star_svg' ) ? abh_star_svg() : '';
 	$html     = '<div class="abh-guest-log" data-tmdb="' . esc_attr( $tmdb ) . '">';
-	$html    .= '<button type="button" class="frm_submit button abh-guest-watched abh-gold-hover" aria-pressed="false">I Watched This</button>';
+	$html    .= '<button type="button" class="abh-submit button abh-guest-watched abh-gold-hover" aria-pressed="false">I Watched This</button>';
 	$html    .= '<div class="abh-guest-stars" role="radiogroup" aria-label="Rate this movie">';
 	for ( $i = 1; $i <= 5; $i++ ) {
 		$label = $i === 1 ? '1 star' : $i . ' stars';
@@ -441,7 +441,7 @@ function abh_comment_verify_markup() {
 	$html .= wp_nonce_field( 'abh_verify_resend', 'abh_verify_resend_nonce', true, false );
 	$html .= '<input type="hidden" name="abh_verify_email" value="' . esc_attr( $user->user_email ) . '" />';
 	$html .= '<input type="hidden" name="abh_verify_resend" value="1" />';
-	$html .= '<button type="submit" class="frm_submit button">Send a New Link</button>';
+	$html .= '<button type="submit" class="abh-submit button">Send a New Link</button>';
 	$html .= '</form></div>';
 	return $html;
 }

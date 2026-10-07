@@ -5,8 +5,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 
 /**
  * Header / page movie search. Thin UI that searches TMDB, then creates or
- * finds the movie CPT via abh_ensure_movie_page_from_tmdb(). Replaces
- * Formidable form 6 in the header widget.
+ * finds the movie CPT via abh_ensure_movie_page_from_tmdb().
  */
 function abh_header_combo_search_markup() {
 	$logged     = is_user_logged_in();
@@ -124,25 +123,6 @@ add_action(
 	function () {
 		register_widget( 'ABH_Movie_Search_Widget' );
 	}
-);
-
-add_filter(
-	'widget_display_callback',
-	function ( $instance, $widget, $args ) {
-		if ( ! is_object( $widget ) || $widget->id_base !== 'frm_show_form' ) {
-			return $instance;
-		}
-		$form = isset( $instance['form'] ) ? (int) $instance['form'] : 0;
-		if ( $form !== 6 && $form !== ( function_exists( 'abh_frm_form_id' ) ? (int) abh_frm_form_id( 'movie-details' ) : 6 ) ) {
-			return $instance;
-		}
-		echo $args['before_widget'];
-		echo abh_movie_search_markup();
-		echo $args['after_widget'];
-		return false;
-	},
-	5,
-	3
 );
 
 add_action(
