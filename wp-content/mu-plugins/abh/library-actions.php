@@ -709,9 +709,17 @@ document.addEventListener("DOMContentLoaded", function () {
     if (!journalModal || journalModal.hidden) return;
     var scroller = journalModal.querySelector(".abh-library-journal-scroll");
     var el = document.activeElement;
-    if (!scroller || !el || !scroller.contains(el)) return;
-    if (typeof el.scrollIntoView === "function") {
+    var inScroller = !!(scroller && el && scroller.contains(el));
+    if (inScroller && typeof el.scrollIntoView === "function") {
       el.scrollIntoView({ block: "nearest", inline: "nearest" });
+    }
+    // The note-format hint sits below the note fields, so pinning the tapped
+    // field to the scroll area's bottom edge leaves the hint just past it, under
+    // the keyboard. Pull the hint in too whenever it is showing: it is adjacent
+    // to the field, so the field stays put and the guidance reads in full.
+    var hint = journalModal.querySelector(".abh-library-note-hint");
+    if (hint && !hint.hidden && typeof hint.scrollIntoView === "function") {
+      hint.scrollIntoView({ block: "nearest", inline: "nearest" });
     }
   }
 
@@ -1177,7 +1185,14 @@ document.addEventListener("DOMContentLoaded", function () {
       }
       if (bad) invalid = true;
     });
-    if (hint) hint.hidden = !invalid;
+    if (hint) {
+      var wasHidden = hint.hidden;
+      hint.hidden = !invalid;
+      // When the hint first appears it can land below the note field, past the
+      // sheet's keyboard-shrunk viewport; bring it back into view so it is not
+      // hidden under the keyboard.
+      if (wasHidden && !hint.hidden) revealJournalFocusSoon();
+    }
   }
 
   function noteRowIsFilled(row) {

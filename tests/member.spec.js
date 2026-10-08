@@ -482,6 +482,12 @@ test.describe('member', () => {
     // start shouting in capitals.
     await expect(hint).toHaveCSS('text-transform', 'none');
     await expect(rows.first()).toHaveClass(/is-invalid/);
+    // The hint lives below the note field, so the sheet must keep it inside the
+    // scroll area: pinning the tapped field to the bottom edge (revealJournalFocus)
+    // must not push the hint past it, where the on-screen keyboard would cover it.
+    const hintBox = await hint.boundingBox();
+    const scrollBox = await modal.locator('.abh-library-journal-scroll').boundingBox();
+    expect(hintBox.y + hintBox.height).toBeLessThanOrEqual(scrollBox.y + scrollBox.height + 1);
 
     await rows.first().locator('.abh-library-note-input').fill(first);
     await expect(hint).toBeHidden();
