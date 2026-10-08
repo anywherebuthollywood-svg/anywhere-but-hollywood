@@ -1,5 +1,5 @@
 const { test, expect } = require('@playwright/test');
-const { expectNoStaffEditLinks, expectSignedIn, expectSignedOut, newAbhContext, openMyLibrary, signIn, signOut, tap } = require('./support/nav');
+const { expectNoStaffEditLinks, expectSignedIn, expectSignedOut, mobileNav, newAbhContext, openMyLibrary, signIn, signOut, tap } = require('./support/nav');
 const { execFileSync } = require('node:child_process');
 
 const MEMBER = 'abhplay1';
@@ -204,8 +204,36 @@ test.describe('member', () => {
     await librarySearch.getByRole('button', { name: 'Search', exact: true }).click();
     await expect(page).toHaveURL(/[?&]q=/);
     await expect.poll(async () => page.locator('.abh-library-grid img').evaluateAll((imgs) => imgs.map((img) => img.alt))).toEqual([expect.stringContaining(unwatched)]);
+    // Every tile pairs the cropped poster with a title/year caption beneath it.
+    await expect(page.locator('.abh-library-grid .abh-library-tile-title')).toHaveCount(1);
+    await expect(page.locator('.abh-library-grid .abh-library-tile-title')).toContainText(unwatched);
+    // The tile is a compact poster crop. Phones crop the 2:3 portrait to a short
+    // landscape band (matching the home movie cards); wider viewports keep the
+    // portrait 2:3 crop. Either way the caption sits beneath the poster.
+    const posterBox = await page
+      .locator('.abh-library-grid .movie-tile .poster-link')
+      .first()
+      .evaluate((el) => {
+        const rect = el.getBoundingClientRect();
+        return { w: Math.round(rect.width), h: Math.round(rect.height) };
+      });
+    if ((page.viewportSize()?.width ?? 1280) <= 480) {
+      expect(posterBox.h).toBe(210);
+      expect(posterBox.w).toBeGreaterThan(posterBox.h);
+    } else {
+      expect(posterBox.h).toBeGreaterThan(posterBox.w);
+    }
 
     await page.goto('/library/');
+    // A phone names the view with a heading above the toolbar; desktop already
+    // names it in the browse menu, so the heading stays hidden there.
+    const libraryTitle = page.locator('.abh-library-mobile-title');
+    if (mobileNav(page)) {
+      await expect(libraryTitle).toBeVisible();
+      await expect(libraryTitle).toHaveText('Watchlist');
+    } else {
+      await expect(libraryTitle).toBeHidden();
+    }
     await expect(page.locator('.library-sort-menu a[data-sort="watched-down"]')).toHaveCount(1);
     await page.locator('.library-sort-menu summary').click();
     await page.locator('.library-sort-menu a[data-sort="alpha-a-z"]').click();
@@ -230,6 +258,10 @@ test.describe('member', () => {
     await expect(page).toHaveURL(/view=viewings/);
     await expect(page.locator('.abh-log-calendar')).toContainText(watched);
     await expect(page.locator('.abh-log-cal-item', { hasText: watched })).toHaveCount(1);
+    // The heading follows the active view, so the log page reads "Watchlog".
+    if (mobileNav(page)) {
+      await expect(libraryTitle).toHaveText('Watchlog');
+    }
   });
 
   test('a public profile shows the library, and a private one stays hidden', async ({ browser }, testInfo) => {
@@ -341,6 +373,15 @@ test.describe('member', () => {
     await expect(page.locator('.movie-rating [role="img"]')).toHaveAttribute('aria-label', /Rated 4\.0 out of 5/);
     await expect(page.locator('.journal-viewing-meta')).toContainText('Streaming');
     await expect(page.locator('a.journal-viewing-date')).toHaveAttribute('href', /view=viewings.*month=/);
+
+    // The rating stars are a second way into the editor: clicking them opens the
+    // same journal popup the Watched toggle and the Edit entry button do, editing
+    // the entry the viewer is already looking at.
+    await page.locator('.movie-rating .abh-rating-edit').click();
+    await expect(modal).toBeVisible();
+    await expect(modal.locator('form.abh-library-journal')).toHaveAttribute('data-context', 'edit');
+    await modal.getByRole('button', { name: 'Close' }).click();
+    await expect(modal).toBeHidden();
 
     await page.getByRole('button', { name: 'Watched', exact: true }).click();
     await expect(modal).toBeVisible();

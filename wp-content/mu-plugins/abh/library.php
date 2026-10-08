@@ -769,7 +769,12 @@ function abh_library_grid_markup( $items ) {
 		if ( $poster !== '' ) {
 			$html .= '<img src="' . esc_url( $poster ) . '" alt="' . esc_attr( $label ) . '" loading="lazy" />';
 		}
-		$html .= '</a></div>';
+		$html .= '</a>';
+		// Title and year sit beneath the cropped poster, matching the public
+		// profile tiles (.abh-profile-tile) so both grids read the same way.
+		$html .= '<div class="abh-library-tile-meta">';
+		$html .= '<a class="abh-library-tile-title" href="' . esc_url( $href ) . '">' . esc_html( $label ) . '</a>';
+		$html .= '</div></div>';
 	}
 	$html .= '</div>';
 	return $html;
@@ -1228,10 +1233,17 @@ function abh_library_entry_markup( $row ) {
 	} else {
 		$html .= '<button type="button" class="journal-status abh-library-edit" data-entry-id="' . $edit_id . '">Unwatched</button>';
 	}
+	// The stars double as a shortcut into the editor: clicking them opens the
+	// same journal popup the Watched toggle and "Edit entry" button do, so a
+	// rating is never more than a tap away. The button carries the shared
+	// abh-library-edit hook the entry page's click handler already listens for,
+	// so no extra wiring is needed. Its accessible name comes from the stars'
+	// own role="img" label (e.g. "Rated 4.0 out of 5" or "Not rated"); the
+	// title only supplies the hover tooltip.
 	if ( function_exists( 'abh_profile_stars_markup' ) ) {
-		$html .= '<div class="movie-rating">' . abh_profile_stars_markup( $rating, true ) . '</div>';
+		$html .= '<div class="movie-rating"><button type="button" class="abh-rating-edit abh-library-edit" data-entry-id="' . $edit_id . '" title="Edit entry">' . abh_profile_stars_markup( $rating, true ) . '</button></div>';
 	} elseif ( $rating ) {
-		$html .= '<div class="movie-rating">' . esc_html( (string) $rating ) . ' / 5</div>';
+		$html .= '<div class="movie-rating"><button type="button" class="abh-rating-edit abh-library-edit" data-entry-id="' . $edit_id . '" title="Edit entry">' . esc_html( (string) $rating ) . ' / 5</button></div>';
 	}
 	$html .= '</div>';
 	$viewings_html = function_exists( 'abh_library_viewings_markup' ) ? abh_library_viewings_markup( isset( $row['viewings'] ) ? $row['viewings'] : array() ) : '';
@@ -1331,6 +1343,16 @@ add_action(
 			return;
 		}
 		$css  = '.abh-library-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:16px;margin:0;padding:0;}';
+		$css .= '.abh-library-tile-meta{margin-top:8px;}';
+		$css .= '.abh-library-tile-title{display:block;font-size:.9rem;font-weight:600;color:#2A4657;line-height:1.3;text-decoration:none;overflow-wrap:anywhere;}';
+		$css .= '.abh-library-tile-title:hover,.abh-library-tile-title:focus{color:#D48B1F;}';
+		// Phone layout: the grid is a single full-width column there, so a 2:3
+		// portrait poster stands far taller than it is wide and swallows the
+		// screen. Crop the poster to a short landscape band — the same crop the
+		// home movie cards use — so the list stays compact. Scoped to
+		// .abh-library-grid at the phone breakpoint so the public profile grid
+		// (and the wider layouts) keep their portrait 2:3 crop.
+		$css .= '@media (max-width:480px){.abh-library-grid .movie-tile .poster-link{aspect-ratio:auto;height:210px;}.abh-library-grid .movie-tile > a img{object-position:center 20%;}}';
 		$css .= '.abh-library-pages{display:block;width:100%;clear:both;margin:1.5rem 0 0;padding:0;grid-column:1/-1;}';
 		$css .= '.abh-library-pages .page-numbers{display:flex;flex-wrap:wrap;gap:.4rem;justify-content:center;align-items:center;list-style:none;margin:0;padding:0;}';
 		$css .= '.abh-library-pages .page-numbers li{margin:0;padding:0;list-style:none;}';
@@ -1344,6 +1366,13 @@ add_action(
 		$css .= '.movie-fact dd{margin:0;color:#304657;font-size:.98rem;line-height:1.4}';
 		$css .= '.abh-library-movie-facts .movie-overview{margin:.15rem 0 0;color:#304657;font-size:1rem;line-height:1.55}';
 		$css .= '.journal-meta{display:flex;flex-wrap:wrap;align-items:center;gap:10px 16px;width:100%;margin:1rem 0 0;}';
+		// The rating stars are a button that opens the entry editor. Strip the
+		// button chrome so it reads as bare stars, then add a pointer cursor and
+		// a focus ring so the click target is still discoverable.
+		$css .= '.journal-meta .abh-rating-edit{display:inline-flex!important;align-items:center;float:none!important;margin:0;padding:0;border:0!important;border-radius:6px;background:transparent!important;color:inherit!important;font:inherit!important;line-height:0;box-shadow:none!important;cursor:pointer;appearance:none;-webkit-appearance:none;}';
+		$css .= '.journal-meta .abh-rating-edit:hover,.journal-meta .abh-rating-edit:focus{background:transparent!important;box-shadow:none!important;}';
+		$css .= '.journal-meta .abh-rating-edit:hover .abh-avg-stars-fill svg path,.journal-meta .abh-rating-edit:focus-visible .abh-avg-stars-fill svg path{fill:#F4C15A;}';
+		$css .= '.journal-meta .abh-rating-edit:focus-visible{outline:2px solid #C98C28;outline-offset:3px;}';
 		$css .= '.journal-status{display:inline-flex!important;float:none!important;align-items:center;margin:0;padding:.4rem .9rem;border:1px solid #c5d0d6;border-radius:999px;background:#eef2f4;font:inherit;font-size:.72rem;font-weight:700;letter-spacing:.06em;text-transform:uppercase;line-height:1.2;color:#5c6f7c!important;cursor:pointer;appearance:none;-webkit-appearance:none;}';
 		$css .= '.journal-status:hover,.journal-status:focus,.journal-status:focus-visible{border-color:#C98C28!important;color:#2A4657!important;outline:none;}';
 		$css .= '.journal-status.journal-status-watched{border-color:#2A4657!important;background:#2A4657!important;color:#fff!important;}';
@@ -1357,6 +1386,9 @@ add_action(
 		$css .= '.movie-actions button.abh-submit.button.abh-remove-library:hover,.movie-actions button.abh-submit.button.abh-remove-library:focus{border-color:#C98C28!important;color:#2A4657!important;background:#fff!important;box-shadow:none!important;transform:none!important;}';
 		$css .= '@media (max-width:63.9375em){.movie-actions{display:grid;grid-template-columns:1fr;gap:8px;margin-top:10px;padding-top:10px;}.movie-actions .abh-submit.button{display:flex!important;align-items:center;justify-content:center;width:100%;margin:0!important;box-sizing:border-box;padding:8px 10px!important;font-size:12px!important;line-height:1.2!important;min-height:0!important;background:transparent!important;color:#2A4657!important;border:1px solid rgba(42,70,87,.28)!important;box-shadow:none!important;transform:none!important;filter:none!important;text-decoration:none!important;}.movie-actions .abh-submit.button:hover,.movie-actions .abh-submit.button:focus,.movie-actions .abh-gold-hover:hover,.movie-actions .abh-gold-hover:focus{background:transparent!important;border-color:#C98C28!important;color:#2A4657!important;box-shadow:none!important;transform:none!important;filter:none!important;}}';
 		$css .= '.library-toolbar-modes{display:inline-flex;align-items:center;gap:14px;flex:0 0 auto;padding-right:12px;margin-right:2px;border-right:1px solid #e2e8ec;}';
+		// Desktop already names the view in the browse menu, so the phone-only
+		// heading above the toolbar is hidden until the phone layout kicks in.
+		$css .= '.abh-library-mobile-title{display:none;}';
 		$css .= '.controls-bar-viewings{align-items:center;flex-wrap:wrap;}';
 		$css .= '.library-view-toggle{display:inline-flex;align-items:stretch;gap:0;border:0;border-radius:0;overflow:visible;background:transparent;flex:0 0 auto;height:40px;box-shadow:inset 0 -2px 0 #e7eef2;}';
 		$css .= '.library-view-opt{display:inline-flex;align-items:center;justify-content:center;padding:0 .65rem;height:100%;color:#7a8b95;text-decoration:none;border-bottom:2px solid transparent;box-sizing:border-box;position:relative;}';
@@ -1483,6 +1515,10 @@ add_action(
 		$css .= '.library-view-opt{padding:0 .45rem;}';
 		$css .= '.watch-filter{flex:0 0 auto!important;width:auto!important;height:36px;padding:2px;}';
 		$css .= '.watch-filter-opt{flex:0 0 auto!important;padding:0 6px;font-size:.62rem;}';
+		// The phone layout finally shows the view heading, directly above the
+		// film/calendar icons and the All/Watched/Unwatched pills. Colour is left
+		// unimportant so dark mode's `[data-abh-theme="dark"] h2` rule supplies it.
+		$css .= '.abh-library-mobile-title{display:block!important;margin:0 0 12px!important;padding:0!important;font-size:1.2rem!important;font-weight:700!important;line-height:1.2!important;letter-spacing:.01em;color:#2A4657!important;}';
 		$css .= '}';
 		$css .= '.library-sort{position:relative;display:inline-flex;flex:0 0 auto;align-items:center;max-width:100%;}';
 		$css .= '.library-sort-menu{position:relative;}';
@@ -1673,7 +1709,16 @@ add_filter( "the_content", function ( $content ) {
 		$empty .= '<button type="button" class="abh-search-try-catalog" data-q="' . esc_attr( $q ) . '">Search the Catalog?</button> ';
 		$empty .= '<a href="' . esc_url( abh_library_listing_url() ) . '">Return to Watchlist</a></p>';
 	}
-	return $back . abh_library_count_markup() . $toolbar . $empty . $content;
+	// A phone gets no page title: the theme hides h1.entry-title on the library
+	// and the icon toolbar only implies the view. A small heading names the shelf
+	// ("Watchlist") or the log ("Watchlog") directly above that toolbar. It is
+	// suppressed while searching, where the "Watchlist" back link already says
+	// where the results come from, and CSS shows it only on the phone layout.
+	$mobile_title = "";
+	if ( $q === "" ) {
+		$mobile_title = '<h2 class="abh-library-mobile-title">' . esc_html( $viewings ? 'Watchlog' : 'Watchlist' ) . '</h2>';
+	}
+	return $back . abh_library_count_markup() . $mobile_title . $toolbar . $empty . $content;
 }, 12 );
 
 add_action( "wp_footer", function () {

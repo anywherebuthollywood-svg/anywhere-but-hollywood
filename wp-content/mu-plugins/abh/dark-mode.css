@@ -478,6 +478,19 @@ html[data-abh-theme="dark"] .abh-profile-public-label {
   color: var(--abh-text) !important;
 }
 
+/* The library tile title is always a link, and dark mode already paints
+   .entry-content a gold, so it needs no rule here. The profile tile can fall
+   back to an unlinked <span>, which the gold link rule never reaches, so keep
+   a guard against dark-on-dark for it. */
+html[data-abh-theme="dark"] .abh-profile-tile-title {
+  color: var(--abh-text) !important;
+}
+
+html[data-abh-theme="dark"] .abh-profile-tile-title:hover,
+html[data-abh-theme="dark"] .abh-profile-tile-title:focus {
+  color: var(--abh-gold) !important;
+}
+
 html[data-abh-theme="dark"] .abh-profile-url code,
 html[data-abh-theme="dark"] .abh-profile-settings code {
   background: var(--abh-bg-2) !important;
