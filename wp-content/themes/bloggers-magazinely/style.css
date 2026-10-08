@@ -2832,6 +2832,9 @@ a.abh-header-shots:focus,
 	color: inherit;
 	text-decoration: none;
 }
+/* The ticket glyph names the watchlist, so it too follows the box convention:
+   white at rest, gold on hover, and gold once you are actually on that shelf
+   (is-current) — no more inverse gold-at-rest / white-on-hover. */
 .header-library-invite-copy.is-icon {
 	display: inline-flex;
 	align-items: center;
@@ -2839,7 +2842,7 @@ a.abh-header-shots:focus,
 	flex: 0 0 auto;
 	align-self: center;
 	padding: 4px;
-	color: #F4C15A;
+	color: #fff;
 }
 .header-library-invite-copy.is-icon svg {
 	display: block;
@@ -2848,7 +2851,7 @@ a.abh-header-shots:focus,
 }
 .header-library-invite-copy.is-icon:hover,
 .header-library-invite-copy.is-icon:focus {
-	color: #fff;
+	color: #F4C15A;
 }
 .header-library-invite-copy.is-icon.is-current {
 	color: #F4C15A;
@@ -3194,10 +3197,15 @@ a.abh-header-shots:focus,
 	border-radius: 12px;
 	box-shadow: 0 12px 28px rgba(0,0,0,.35);
 }
-.abh-browse-menu a {
+/* The box's rows follow its own link convention: white at rest, gold on
+   hover, gold for the current one. The dark theme paints every bare `a` gold
+   (`html[data-abh-theme="dark"] a` is specificity 0,1,2) which outranks a bare
+   `.abh-browse-menu a` (0,1,1) and repainted the whole dropdown gold; the
+   `.header-library-invite` prefix lifts each rule back above it. */
+.header-library-invite .abh-browse-menu a {
 	display: block;
 	padding: 8px 14px;
-	color: #eef4f8;
+	color: #fff;
 	font-weight: 700;
 	font-size: 0.9rem;
 	text-decoration: none;
@@ -3205,18 +3213,17 @@ a.abh-header-shots:focus,
 	   (Watchlist) would otherwise break across two lines. */
 	white-space: nowrap;
 }
-.abh-browse-menu li.is-current a,
-.abh-browse-menu a:hover,
-.abh-browse-menu a:focus {
+.header-library-invite .abh-browse-menu li.is-current a,
+.header-library-invite .abh-browse-menu a:hover,
+.header-library-invite .abh-browse-menu a:focus {
 	color: #F4C15A;
 	background: #2A4657;
 }
-/* The watchlist row, and the shelf pill that names it, carry the site's gold
-   accent. The menu now rides inside the gold invite box, and the !important
-   keeps the accent ahead of the other links in the dropdown. */
-.header-library-invite .abh-browse-menu summary.is-watchlist,
-.header-library-invite .abh-browse-menu a[data-abh-library="1"] {
-	color: #F4C15A !important;
+/* Only the trigger names the current shelf in gold; the row itself stays white
+   until hover, so gold keeps meaning "you are here" rather than tinting every
+   row the moment the menu opens. */
+.header-library-invite .abh-browse-menu summary.is-watchlist {
+	color: #F4C15A;
 }
 .abh-footer-contact:hover,
 .abh-footer-contact:focus {

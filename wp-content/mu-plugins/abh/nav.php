@@ -302,12 +302,13 @@ function abh_render_browse_nav() {
 			$label = $title;
 		}
 	}
-	$all_current = ( $label === 'All' );
 	echo '<div class="abh-browse-nav">';
 	echo '<details class="abh-browse-menu">';
 	echo '<summary' . ( $lib_current ? ' class="is-watchlist"' : '' ) . '>' . esc_html( $label ) . '</summary>';
 	echo '<ul>';
-	echo '<li' . ( $all_current ? ' class="is-current"' : '' ) . '><a href="' . esc_url( $home ) . '">All</a></li>';
+	// "All" is the home shelf, not a selection, so it never carries the gold
+	// "you are here" ink that a current category (or the watchlist) does.
+	echo '<li><a href="' . esc_url( $home ) . '">All</a></li>';
 	foreach ( $browse as $item ) {
 		$cur = ( $label !== 'All' && strcasecmp( abh_nav_item_title( $item ), $label ) === 0 );
 		echo '<li' . ( $cur ? ' class="is-current"' : '' ) . '><a href="' . esc_url( $item->url ) . '">' . esc_html( abh_nav_item_title( $item ) ) . '</a></li>';

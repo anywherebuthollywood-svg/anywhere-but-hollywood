@@ -978,7 +978,6 @@ html[data-abh-theme="dark"] .library-toolbar-modes {
   border-color: var(--abh-border) !important;
 }
 
-html[data-abh-theme="dark"] .library-view-opt,
 html[data-abh-theme="dark"] .library-count {
   color: var(--abh-muted) !important;
 }
@@ -988,14 +987,24 @@ html[data-abh-theme="dark"] .abh-profile-library-bit .abh-profile-public-label {
   color: var(--abh-text) !important;
 }
 
-html[data-abh-theme="dark"] .library-view-opt:hover,
-html[data-abh-theme="dark"] .library-view-opt:focus {
+/* The shelf/watchlog view glyphs ride inside .entry-content, whose dark link
+   rule paints every content link gold (html[data-abh-theme="dark"]
+   .entry-content a, specificity 0,2,2) and outranked the bare .library-view-opt
+   rules, so both glyphs read gold at rest and only went white on hover. Walk
+   the .library-view-toggle step up (0,3,1) to beat it and follow the header's
+   own convention: white at rest, gold on hover, gold for the selected tab. */
+html[data-abh-theme="dark"] .library-view-toggle .library-view-opt {
   color: var(--abh-text) !important;
 }
 
-html[data-abh-theme="dark"] .library-view-opt.is-active,
-html[data-abh-theme="dark"] .library-view-opt.is-active:hover,
-html[data-abh-theme="dark"] .library-view-opt.is-active:focus {
+html[data-abh-theme="dark"] .library-view-toggle .library-view-opt:hover,
+html[data-abh-theme="dark"] .library-view-toggle .library-view-opt:focus {
+  color: var(--abh-gold) !important;
+}
+
+html[data-abh-theme="dark"] .library-view-toggle .library-view-opt.is-active,
+html[data-abh-theme="dark"] .library-view-toggle .library-view-opt.is-active:hover,
+html[data-abh-theme="dark"] .library-view-toggle .library-view-opt.is-active:focus {
   color: var(--abh-gold) !important;
 }
 
