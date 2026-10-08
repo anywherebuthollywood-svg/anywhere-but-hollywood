@@ -565,10 +565,6 @@ body.admin-bar #iot-menu-left {
     height: calc(100% - 46px) !important;
   }
 }
-.iot-menu-left-ul > li.abh-mobile-library,
-.iot-menu-left-ul > li:has(> a[data-abh-library="1"]) {
-  display: none !important;
-}
 .iot-menu-left-ul a[data-abh-library="1"] {
   background: transparent !important;
   color: #F4C15A !important;

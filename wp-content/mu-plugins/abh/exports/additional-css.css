@@ -594,7 +594,7 @@ body.admin-bar #iot-menu-left {
   }
   .iot-menu-left-ul > li:has(> a[data-abh-library="1"]),
   .iot-menu-left-ul > li.abh-mobile-library {
-    display: none !important;
+    display: list-item !important;
   }
   /* Accordion: nested menus closed until parent is tapped */
   .iot-menu-left-ul > li > ul {
