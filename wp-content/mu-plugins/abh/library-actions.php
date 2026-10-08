@@ -142,7 +142,7 @@ function abh_library_journal_form_markup( $row = null, $context = 'add' ) {
 	// A note only turns a URL into a link when it is a full address, so this
 	// hint names the required shape. It stays hidden until a note looks like a
 	// bare domain (see syncNoteHint), so a plain note never shows it.
-	$html .= '<p class="abh-library-note-hint" hidden>Links need a full address to work: start with https:// or www. (for example https://anywherebuthollywood.com).</p>';
+	$html .= '<p class="abh-library-note-hint" hidden>Make sure your link starts with "https://" or "www."</p>';
 	$html .= '<button type="button" class="abh-library-note-add">Add note</button>';
 	$html .= '</div>';
 	$html .= '<p class="abh-journal-error" hidden role="alert"></p>';

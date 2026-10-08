@@ -50,6 +50,11 @@
 							<?php dynamic_sidebar( 'header-promo' ); ?>
 						</div>
 						<?php endif; ?>
+						<?php if ( function_exists( 'abh_render_header_account' ) ) : ?>
+						<div class="header-account-area">
+							<?php abh_render_header_account( function_exists( 'abh_nav_library_url' ) ? abh_nav_library_url() : '' ); ?>
+						</div>
+						<?php endif; ?>
 					</div>
 				</div>
 

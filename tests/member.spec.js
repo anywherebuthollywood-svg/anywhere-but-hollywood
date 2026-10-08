@@ -168,9 +168,9 @@ test.describe('member', () => {
     await expect(page.locator('#primary')).toContainText(title);
     await expect(page.locator('.saved-movie-kicker')).toHaveText('Private Watchlist entry');
     await expect(page.getByRole('link', { name: 'View public page', exact: true })).toBeVisible();
-    // The header's watchlist icon (an aria-labelled link) owns that trip now,
-    // so the entry no longer repeats it as an in-page back link.
-    await expect(page.locator('.header-library-invite .header-library-invite-copy.is-icon')).toHaveAttribute('aria-label', 'Watchlist');
+    // The header's watchlist link (an aria-labelled one) owns that trip now, so
+    // the entry no longer repeats it as an in-page back link.
+    await expect(page.locator('.header-library-invite .header-library-invite-copy')).toHaveAttribute('aria-label', 'Watchlist');
     await expect(page.locator('.header-library-invite strong')).toHaveCount(0);
     await expect(page.locator('.library-back')).toHaveCount(0);
     await expect(page.locator('.movie-rating [role="img"]')).toHaveAttribute('aria-label', 'Not rated');
@@ -225,8 +225,8 @@ test.describe('member', () => {
     }
 
     await page.goto('/library/');
-    // A phone names the view with a heading above the toolbar; desktop already
-    // names it in the browse menu, so the heading stays hidden there.
+    // A phone names the view with a heading above the toolbar; the desktop
+    // browse menu drops the watchlist row, so the heading is phone-only.
     const libraryTitle = page.locator('.abh-library-mobile-title');
     if (mobileNav(page)) {
       await expect(libraryTitle).toBeVisible();
@@ -475,8 +475,7 @@ test.describe('member', () => {
     await expect(hint).toBeHidden();
     await rows.first().locator('.abh-library-note-input').fill('anywherebuthollywood.com');
     await expect(hint).toBeVisible();
-    await expect(hint).toContainText('https:// or www.');
-    await expect(hint).toContainText('https://anywherebuthollywood.com');
+    await expect(hint).toContainText('Make sure your link starts with "https://" or "www."');
     // The theme stamps text-transform:uppercase onto .abh-library-notes, which
     // the hint would otherwise inherit; guard the reset so the message does not
     // start shouting in capitals.

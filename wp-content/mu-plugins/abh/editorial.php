@@ -2757,6 +2757,18 @@ add_action(
 			$msg = 'Writeup published on the site.';
 		}
 		echo '<div class="' . esc_attr( $class ) . '"><p>' . esc_html( $msg ) . '</p></div>';
+		// A scheduled writeup carries its gallery onto the movie page and to Facebook.
+		// Nudge when the stills are not the usual four, the number drafting pulls.
+		if ( in_array( $note, array( 'scheduled', 'scheduled_fb' ), true ) ) {
+			$photos = function_exists( 'abh_writeup_gallery_items' ) ? abh_writeup_gallery_items( $post_id ) : array();
+			$count  = count( $photos );
+			if ( 4 !== $count ) {
+				$photos_msg = 0 === $count
+					? 'This scheduled writeup has no photos. Four is the usual number.'
+					: 'This scheduled writeup has ' . $count . ' photo' . ( 1 === $count ? '' : 's' ) . '. Four is the usual number.';
+				echo '<div class="notice notice-warning is-dismissible"><p>' . esc_html( $photos_msg ) . '</p></div>';
+			}
+		}
 	}
 );
 

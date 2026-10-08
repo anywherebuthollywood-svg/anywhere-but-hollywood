@@ -68,7 +68,8 @@ add_action(
 
 /**
  * Regular post archives (category, tag, date, author, search, posts page):
- * 6 per page. Movie front keeps the Reading setting (12).
+ * 6 per page. Movie front and movie-category archives keep the Reading
+ * setting (15).
  */
 add_action(
 	'pre_get_posts',

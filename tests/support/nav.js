@@ -118,24 +118,36 @@ async function closeDrawer(page) {
 }
 
 /**
- * My Library is a row in the mobile drawer; the desktop primary menu never
- * carries it, because the header invite box is the desktop affordance.
+ * My Library rides in neither menu any more: the off-canvas drawer (a
+ * #primary-menu clone) and the desktop primary menu both drop the watchlist
+ * row. The header invite box is the single affordance on every layout — the
+ * watchlist link for a member, the sign-in action for a guest.
  *
  * @param {import('@playwright/test').Page} page
- * @param {'library'|'login'} href Where the drawer row points. A signed-out
- *   visitor gets the login screen (which carries the register link, and
- *   redirect_to brings them back to the library); a member goes straight in.
+ * @param {'library'|'login'} href Where the header affordance points. A
+ *   signed-out visitor gets the login screen (which carries the register link,
+ *   and redirect_to brings them back to the library); a member goes straight in.
  */
 async function expectLibraryNav(page, href = 'library') {
-  if (mobileNav(page)) {
-    await openDrawer(page);
-    const link = page.locator('#iot-menu-left a[data-abh-library="1"]');
-    await expect(link).toBeVisible();
-    await expect(link).toHaveAttribute('href', href === 'login' ? /\/login\/?(\?|$)/ : /\/library\/?(\?|$)/);
-    await closeDrawer(page);
+  await expect(page.locator('#iot-menu-left a[data-abh-library="1"]')).toHaveCount(0);
+  await expect(page.locator('#primary-menu a[data-abh-library="1"]')).toHaveCount(0);
+
+  if (href === 'login') {
+    // A guest's way in is the invite's compact sign-in control, which carries
+    // the library as redirect_to.
+    await expect(page.locator('.header-library-invite-action-mobile')).toHaveAttribute(
+      'href',
+      /\/login\/?(\?|$)/
+    );
     return;
   }
-  await expect(page.locator('#primary-menu a[data-abh-library="1"]')).toHaveCount(0);
+  // A member taps the watchlist link. It stands in the bar on the library page
+  // itself as well — inked current there rather than dropped — so it is always
+  // there to assert.
+  await expect(page.locator('.header-library-invite-copy')).toHaveAttribute(
+    'href',
+    /\/library\/?(\?|$)/
+  );
 }
 
 async function openDrawer(page) {
@@ -178,13 +190,8 @@ async function openMyLibrary(page) {
   const invite = page.locator('.header-library-invite');
   if (await invite.count()) {
     if (await invite.evaluate((el) => el.classList.contains('is-logged-in'))) {
-      // Compact layouts hide the invite copy (style.css), so a member's way into
-      // the library on a phone is the drawer row, opened from the header button.
-      if (await mobileNav(page)) {
-        await openDrawer(page);
-        await page.locator('#iot-menu-left a[data-abh-library="1"]').click();
-        return;
-      }
+      // The invite copy is the watchlist link on a member, and the only way in
+      // now that the drawer no longer carries a watchlist row — on every layout.
       await invite.locator('.header-library-invite-copy').click();
       return;
     }
@@ -193,15 +200,11 @@ async function openMyLibrary(page) {
       await mobileAction.click();
       return;
     }
-    await invite.locator('.abh-header-signin').click();
+    // The sign-in control rides in the masthead now, above the search bar.
+    await page.locator('.header-account-area .abh-header-signin').click();
     return;
   }
-  if (await mobileNav(page)) {
-    await openDrawer(page);
-    await page.locator('#iot-menu-left a[data-abh-library="1"]').click();
-    return;
-  }
-  await page.locator('.menu-item-abh-library-top a').first().click();
+  await page.goto('/library/');
 }
 
 async function openAdminMenu(page) {

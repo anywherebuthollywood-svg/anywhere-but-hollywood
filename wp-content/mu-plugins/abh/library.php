@@ -266,21 +266,16 @@ function abh_library_view_icon( $kind ) {
 	if ( $kind === 'calendar' ) {
 		return '<svg class="library-view-icon" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false"><rect x="3" y="5" width="18" height="16" rx="2" fill="none" stroke="currentColor" stroke-width="1.8"/><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" d="M8 3v4M16 3v4M3 10h18"/><circle cx="8" cy="14" r="1.1" fill="currentColor"/><circle cx="12" cy="14" r="1.1" fill="currentColor"/><circle cx="16" cy="14" r="1.1" fill="currentColor"/><circle cx="8" cy="17.5" r="1.1" fill="currentColor"/><circle cx="12" cy="17.5" r="1.1" fill="currentColor"/></svg>';
 	}
-	// Everything else names the member's watchlist itself, in the header and in
-	// the library view-toggle. A popcorn tub is the glyph for that: a plain,
-	// gently tapered tub (the same silhouette the movie avatars draw for their
-	// popcorn variant) with a mound of kernels swelling over the rim. The kernels
-	// are the one solid mass in the icon because that is what carries the read:
-	// hollow puffs, at 20px, dissolved into a scalloped lid and the tub alone read
-	// as a wastebasket, so the mound is filled (five overlapping discs) and runs a
-	// little wider than the rim, like popcorn spilling over. It replaces a cinema
-	// ticket whose perforation line, drawn as dashes straight down the middle, read
-	// as a road's centre line rather than a snack — and the four squares before
-	// that looked like a layout switcher rather than a place your own movies live.
-	// It is drawn at 24 rather than the calendar's 20 because the tub sits inset
-	// within the viewBox, so at a matched box it read a shade smaller than the
-	// calendar beside it; the extra pixels bring the two toggles to one weight.
-	return '<svg class="library-view-icon" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" focusable="false"><path d="M6.2 11.2H17.8L16 20H8Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><circle cx="7.2" cy="9.1" r="2" fill="currentColor"/><circle cx="9.6" cy="7.4" r="2.2" fill="currentColor"/><circle cx="12" cy="6.8" r="2.3" fill="currentColor"/><circle cx="14.4" cy="7.4" r="2.2" fill="currentColor"/><circle cx="16.8" cy="9.1" r="2" fill="currentColor"/></svg>';
+	// Everything else names the member's watchlist itself, in the library
+	// view-toggle. A bookmark is the glyph for that: the universal "save"
+	// ribbon, drawn as an outline in currentColor on the 24-unit grid, so it
+	// reads as a peer of the hand-drawn calendar beside it rather than a
+	// bespoke flourish. It replaces a clapperboard, which replaced a closed
+	// clapper, a popcorn tub before it, and before that a cinema ticket whose
+	// perforation read as a road's centre line. The ribbon spans 3..21 like the
+	// calendar, so it keeps that icon's 18px box. (The header used to size this
+	// same glyph at 26; it now spells the shelf out as the word "Watchlist".)
+	return '<svg class="library-view-icon" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false"><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" d="M6 3h12a1 1 0 0 1 1 1v17l-7-4l-7 4V4a1 1 0 0 1 1-1z"/></svg>';
 }
 }
 

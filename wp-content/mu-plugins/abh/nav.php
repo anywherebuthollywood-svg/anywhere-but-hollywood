@@ -25,12 +25,9 @@ function abh_render_header_library_invite() {
 	}
 	$abh_library = function_exists( 'abh_nav_library_url' ) ? abh_nav_library_url() : home_url( '/library/' );
 	$on_library  = function_exists( 'abh_library_pages' ) && is_page( abh_library_pages() );
-	// The library landing pages are the library itself, so the header icon that
-	// links back to them is redundant there and is dropped. Journal entry pages
-	// are children of the library, so they keep it as the way back.
-	$abh_hide_invite_copy = $on_library
-		&& is_user_logged_in()
-		&& ( ! function_exists( 'abh_library_is_entry' ) || ! abh_library_is_entry() );
+	// A member's watchlist link rides with the menu row as a hop to the watchlist,
+	// and stands in the bar on the watchlist itself too — same as on every other
+	// page, only inked gold there, the "you are here" the current shelf gets.
 	if ( is_user_logged_in() ) {
 		$abh_invite_url   = $abh_library;
 		$abh_invite_title = 'Watchlist';
@@ -51,27 +48,24 @@ function abh_render_header_library_invite() {
 			<?php if ( function_exists( 'abh_render_browse_nav' ) ) : ?>
 				<?php abh_render_browse_nav(); ?>
 			<?php endif; ?>
-			<?php if ( ! $abh_hide_invite_copy ) : ?>
-			<a class="header-library-invite-copy<?php echo is_user_logged_in() ? ' is-icon' : ''; ?><?php echo ( is_user_logged_in() && $on_library ) ? ' is-current' : ''; ?>" href="<?php echo esc_url( $abh_invite_url ); ?>"<?php echo is_user_logged_in() ? ' aria-label="' . esc_attr( $abh_invite_title ) . '" data-tooltip="' . esc_attr( $abh_invite_title ) . '"' : ''; ?><?php echo ( is_user_logged_in() && $on_library ) ? ' aria-current="page"' : ''; ?>>
-				<?php if ( is_user_logged_in() && function_exists( 'abh_library_view_icon' ) ) : ?>
-				<?php echo abh_library_view_icon( 'library' ); ?>
-				<?php else : ?>
-				<strong><?php echo esc_html( $abh_invite_title ); ?></strong>
-				<?php if ( $abh_invite_copy !== '' ) : ?>
-				<span><?php echo esc_html( $abh_invite_copy ); ?></span>
-				<?php endif; ?>
-				<?php endif; ?>
-			</a>
+			<?php if ( is_user_logged_in() ) : ?>
+			<span class="header-library-invite-sep" aria-hidden="true"></span>
+			<a class="header-library-invite-copy<?php echo $on_library ? ' is-current' : ''; ?>" href="<?php echo esc_url( $abh_invite_url ); ?>" aria-label="<?php echo esc_attr( $abh_invite_title ); ?>"<?php echo $on_library ? ' aria-current="page"' : ''; ?>><?php echo esc_html( $abh_invite_title ); ?></a>
 			<?php endif; ?>
 			<?php if ( function_exists( 'abh_header_combo_search_markup' ) ) : ?>
 			<div class="header-library-invite-search">
 				<?php echo abh_header_combo_search_markup(); ?>
 			</div>
 			<?php endif; ?>
-			<span class="header-library-invite-actions">
-				<?php if ( function_exists( 'abh_render_header_account' ) ) : ?>
-					<?php abh_render_header_account( $abh_library ); ?>
+			<?php if ( ! is_user_logged_in() ) : ?>
+			<a class="header-library-invite-copy" href="<?php echo esc_url( $abh_invite_url ); ?>">
+				<strong><?php echo esc_html( $abh_invite_title ); ?></strong>
+				<?php if ( $abh_invite_copy !== '' ) : ?>
+				<span><?php echo esc_html( $abh_invite_copy ); ?></span>
 				<?php endif; ?>
+			</a>
+			<?php endif; ?>
+			<span class="header-library-invite-actions">
 				<?php if ( ! is_user_logged_in() ) : ?>
 				<a class="header-library-invite-action header-library-invite-action-desktop" href="<?php echo esc_url( $abh_invite_url ); ?>"><?php echo esc_html( $abh_invite_action ); ?></a>
 				<a class="header-library-invite-action header-library-invite-action-mobile" href="<?php echo esc_url( $abh_mobile_url ); ?>"><?php echo esc_html( $abh_mobile_action ); ?></a>
@@ -268,16 +262,11 @@ function abh_render_browse_nav() {
 	$browse  = array();
 	$label   = 'All';
 	$home    = home_url( '/' );
-	// A member sitting in their watchlist gets that named in the menu instead of
-	// the bare "All" that any non-category page (About, a journal entry, …)
-	// leaves behind, so the row below reads as the current one.
-	$lib_url     = abh_nav_library_url();
-	$lib_current = is_user_logged_in()
-		&& function_exists( 'abh_library_pages' )
-		&& is_page( abh_library_pages() );
-	if ( $lib_current ) {
-		$label = 'Watchlist';
-	}
+	// The watchlist is not a shelf in this menu any more: the header invite box's
+	// bookmark (a member) or sign-in action (a guest) is the single way to it, so
+	// the watchlist page leaves the trigger on the bare "All" that any
+	// non-category page (About, a journal entry, …) produces instead of naming a
+	// shelf the menu no longer lists.
 	foreach ( $items as $item ) {
 		$id     = (int) $item->ID;
 		$parent = (int) $item->menu_item_parent;
@@ -303,25 +292,22 @@ function abh_render_browse_nav() {
 		}
 	}
 	echo '<div class="abh-browse-nav">';
-	echo '<details class="abh-browse-menu">';
-	// The trigger names the shelf you are on. Any real shelf — a category or the
-	// watchlist — carries that gold; only the bare "All" home label stays white,
-	// because All is the unfiltered listing rather than a chosen shelf.
+	echo '<details class="abh-browse-menu" name="abh-header-menus">';
+	// The trigger names the shelf you are on. A selected category carries that
+	// gold; only the bare "All" home label stays white, because All is the
+	// unfiltered listing rather than a chosen shelf.
 	$current_shelf = ( $label !== 'All' );
 	echo '<summary' . ( $current_shelf ? ' class="is-current"' : '' ) . '>' . esc_html( $label ) . '</summary>';
 	echo '<ul>';
 	// "All" is the home listing, not a selection, so it never carries the gold
-	// "you are here" ink that the current category (or the watchlist) does.
+	// "you are here" ink that the current category does.
 	echo '<li><a href="' . esc_url( $home ) . '">All</a></li>';
 	foreach ( $browse as $item ) {
 		$cur = ( $label !== 'All' && strcasecmp( abh_nav_item_title( $item ), $label ) === 0 );
 		echo '<li' . ( $cur ? ' class="is-current"' : '' ) . '><a href="' . esc_url( $item->url ) . '">' . esc_html( abh_nav_item_title( $item ) ) . '</a></li>';
 	}
-	// The watchlist rides in the browse menu as one more row. Members get a
-	// direct trip back to the shelf; guests get the sign-in that leads there,
-	// the same shape the drawer's pinned row uses.
-	$lib_href = is_user_logged_in() ? $lib_url : wp_login_url( $lib_url );
-	echo '<li' . ( $lib_current ? ' class="is-current"' : '' ) . '><a href="' . esc_url( $lib_href ) . '" data-abh-library="1">Watchlist</a></li>';
+	// No watchlist row: the header invite box's bookmark (a member) or sign-in
+	// action (a guest) is the single way to that shelf.
 	echo '</ul></details>';
 	echo '</div>';
 }
@@ -639,82 +625,6 @@ CSS;
 	30
 );
 
-/**
- * The member's watchlist affordance in the header is a bare glyph, so it leans
- * on a tooltip to name itself. A native title= bubble only appears after the
- * browser's own delay, so the icon carries data-tooltip instead and this paints
- * the same dark bubble the library view-toggle icons use, instantly.
- */
-add_action(
-	"wp_enqueue_scripts",
-	function () {
-		if ( is_admin() ) {
-			return;
-		}
-		$css = <<<'CSS'
-.header-library-invite-copy.is-icon {
-  position: relative;
-}
-.header-library-invite-copy[data-tooltip]::after {
-  content: attr(data-tooltip);
-  position: absolute;
-  top: calc(100% + 9px);
-  left: 50%;
-  transform: translate(-50%, -4px);
-  padding: 0.3rem 0.58rem;
-  border-radius: 6px;
-  background: var(--abh-card-2, #22333e);
-  border: 1px solid rgba(244, 193, 90, 0.35);
-  color: var(--abh-text, #eef4f8);
-  font-size: 0.68rem;
-  font-weight: 700;
-  letter-spacing: 0.04em;
-  line-height: 1.2;
-  white-space: nowrap;
-  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.5);
-  opacity: 0;
-  visibility: hidden;
-  pointer-events: none;
-  transition: opacity 0.14s ease, transform 0.14s ease;
-  z-index: 620;
-}
-.header-library-invite-copy[data-tooltip]::before {
-  content: "";
-  position: absolute;
-  top: calc(100% + 4px);
-  left: 50%;
-  width: 9px;
-  height: 9px;
-  transform: translate(-50%, -4px) rotate(45deg);
-  background: var(--abh-card-2, #22333e);
-  border-left: 1px solid rgba(244, 193, 90, 0.35);
-  border-top: 1px solid rgba(244, 193, 90, 0.35);
-  opacity: 0;
-  visibility: hidden;
-  pointer-events: none;
-  transition: opacity 0.14s ease, transform 0.14s ease;
-  z-index: 619;
-}
-.header-library-invite-copy[data-tooltip]:hover::after,
-.header-library-invite-copy[data-tooltip]:focus-visible::after {
-  opacity: 1;
-  visibility: visible;
-  transform: translate(-50%, 0);
-}
-.header-library-invite-copy[data-tooltip]:hover::before,
-.header-library-invite-copy[data-tooltip]:focus-visible::before {
-  opacity: 1;
-  visibility: visible;
-  transform: translate(-50%, 0) rotate(45deg);
-}
-CSS;
-		wp_register_style( "abh-header-tooltip", false, array(), null );
-		wp_enqueue_style( "abh-header-tooltip" );
-		wp_add_inline_style( "abh-header-tooltip", $css );
-	},
-	30
-);
-
 add_action(
 	"wp_enqueue_scripts",
 	function () {
@@ -726,9 +636,9 @@ add_action(
 			array(
 				"url"   => is_user_logged_in() ? $library : wp_login_url( $library ),
 				"label" => "Watchlist",
-				// The watchlist link lives in the drawer, so the row is kept and
-				// pinned to the top rather than stripped.
-				"hide"  => false,
+				// The header invite box owns the trip to the watchlist now, so the
+				// off-canvas drawer's cloned row is stripped rather than pinned.
+				"hide"  => true,
 			)
 		);
 		$signout = is_user_logged_in()

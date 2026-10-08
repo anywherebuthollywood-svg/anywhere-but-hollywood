@@ -65,6 +65,9 @@ test.describe('header chrome as a guest', { tag: '@anonymous' }, () => {
     await expect(invite).toBeVisible();
     await expect(invite.locator('strong')).toHaveText('Add to personal Watchlist');
     await expect(invite).not.toHaveClass(/is-logged-in/);
+    // No watchlist word rides beside the menu for a guest, so no rule divides that
+    // row either.
+    await expect(invite.locator('.header-library-invite-sep')).toHaveCount(0);
     await expect(page.locator('.abh-movie-search input[type="search"]')).toBeVisible();
     await expect(page.getByRole('button', { name: 'Search', exact: true }).first()).toBeVisible();
 
@@ -137,16 +140,23 @@ test.describe('header chrome as a member', { tag: '@local' }, () => {
     wp('reset');
   });
 
-  test('the invite wears the library icon, skips Open, and opens the library', async ({ page }) => {
+  test('the invite wears the watchlist word, skips Open, and opens the library', async ({ page }) => {
     await signIn(page, MEMBER);
     await page.goto('/');
     const invite = page.locator('.header-library-invite');
     await expect(invite).toBeVisible();
     await expect(invite).toHaveClass(/is-logged-in/);
-    // A member's copy is the icon alone; "My Library" lives on the aria-label
-    // (the pre-icon <strong> is deliberately replaced, not shown alongside).
-    await expect(invite.locator('.header-library-invite-copy.is-icon svg')).toBeVisible();
+    // A member's copy spells the shelf out as a word; the aria-label carries the
+    // same name, and no <strong> rides alongside it.
+    await expect(invite.locator('.header-library-invite-copy')).toBeVisible();
+    await expect(invite.locator('.header-library-invite-copy')).toHaveText('Watchlist');
     await expect(invite.locator('strong')).toHaveCount(0);
+    // A rule divides the word from the menu row it rides beside, so the watchlist
+    // does not read as one more category in that menu — the same bar the search
+    // bar draws after "Catalog". It sits between the two on every layout: the
+    // dropdown on a desktop, the hamburger on a phone.
+    await expect(invite.locator('.abh-browse-nav + .header-library-invite-sep')).toHaveCount(1);
+    await expect(invite.locator('.header-library-invite-sep + .header-library-invite-copy')).toHaveCount(1);
     await expect(page.locator('.header-library-invite-action')).toHaveCount(0);
     await expect(invite.getByText('Open', { exact: true })).toHaveCount(0);
     await expect(page.locator('.abh-movie-search input[type="search"]')).toBeVisible();
@@ -164,8 +174,8 @@ test.describe('header chrome as a member', { tag: '@local' }, () => {
     await expect(library).toHaveAttribute('aria-pressed', 'false');
     await expectLibraryNav(page);
 
-    // The invite copy is the desktop affordance for this tap; on a phone it is
-    // display:none and the drawer row is the way in, so the helper picks.
+    // The invite copy is the affordance for this tap on every layout now that
+    // neither menu row carries a watchlist hop, so the helper picks it.
     await openMyLibrary(page);
     await expect(page).toHaveURL(/\/library\/?$/);
   });
@@ -176,20 +186,29 @@ test.describe('header chrome as a member', { tag: '@local' }, () => {
     const invite = page.locator('.header-library-invite');
     await expect(invite).toBeVisible();
     await expect(invite).toHaveClass(/is-logged-in/);
-    await expect(invite.locator('.header-library-invite-copy.is-icon svg')).toBeVisible();
+    await expect(invite.locator('.header-library-invite-copy')).toBeVisible();
     await expect(invite.locator('strong')).toHaveCount(0);
     await expectLibraryNav(page);
   });
 
-  test('the library page wears the invite box without the redundant My Library icon', async ({ page }) => {
+  test('the library page keeps the invite box, with the watchlist link inked current', async ({ page }) => {
     await signIn(page, MEMBER);
     await page.goto('/library/');
     const invite = page.locator('.header-library-invite');
     await expect(invite).toBeVisible();
     await expect(invite).toHaveClass(/is-logged-in/);
-    // Already inside the library, so the header link back to it is dropped; the
-    // search and the drawer row are the only things that stay.
-    await expect(invite.locator('.header-library-invite-copy')).toHaveCount(0);
+    // Standing on the shelf the link points at, it stays in the bar the way it
+    // does everywhere else, only inked gold as the page you are on.
+    const copy = invite.locator('.header-library-invite-copy');
+    await expect(copy).toBeVisible();
+    await expect(copy).toHaveText('Watchlist');
+    await expect(copy).toHaveClass(/is-current/);
+    await expect(copy).toHaveAttribute('aria-current', 'page');
+    // The watchlist left the browse menu entirely, so on the watchlist page the
+    // trigger keeps the bare "All" instead of naming the shelf you are already on.
+    const browse = page.locator('.abh-browse-menu summary');
+    await expect(browse).toHaveText('All');
+    await expect(browse).not.toHaveClass(/is-current/);
     await expect(page.locator('.abh-movie-search input[type="search"]')).toBeVisible();
     const library = invite.getByRole('button', { name: 'Watchlist' });
     if (mobileNav(page)) {

@@ -2713,7 +2713,9 @@ a.abh-header-shots:focus,
 	position: absolute;
 	right: 0;
 	top: 100%;
-	z-index: 80;
+	/* The account opens from the masthead, over the sticky nav bar
+	   (.navigation-outer-wrapper, z-index 500), so the menu out-stacks it. */
+	z-index: 620;
 	margin: 0;
 	padding: 6px 0;
 	min-width: 10.5rem;
@@ -2832,28 +2834,35 @@ a.abh-header-shots:focus,
 	color: inherit;
 	text-decoration: none;
 }
-/* The ticket glyph names the watchlist, so it too follows the box convention:
-   white at rest, gold on hover, and gold once you are actually on that shelf
-   (is-current) — no more inverse gold-at-rest / white-on-hover. */
-.header-library-invite-copy.is-icon {
+/* The word that names the watchlist sits beside the menu row, but it is not one
+   more category in that menu, so a rule divides the two — the same 1px bar the
+   search bar draws after "Catalog" (see .abh-search-mode::after). The box's own
+   flex gap spaces it on either side, so it stays centred on every layout. */
+.header-library-invite-sep {
+	flex: 0 0 1px;
+	width: 1px;
+	height: 18px;
+	align-self: center;
+	background: #3d5563;
+	border-radius: 1px;
+}
+/* A member's watchlist link is the word itself, riding with the menu row, so it
+   follows the box convention: white at rest, gold on hover, and gold once you are
+   actually on that shelf (is-current) — no more inverse gold-at-rest /
+   white-on-hover. */
+.header-library-invite.is-logged-in .header-library-invite-copy {
 	display: inline-flex;
 	align-items: center;
-	justify-content: center;
 	flex: 0 0 auto;
 	align-self: center;
-	padding: 4px;
+	padding: 4px 2px;
 	color: #fff;
+	font-weight: 700;
+	white-space: nowrap;
 }
-.header-library-invite-copy.is-icon svg {
-	display: block;
-	width: 30px;
-	height: 30px;
-}
-.header-library-invite-copy.is-icon:hover,
-.header-library-invite-copy.is-icon:focus {
-	color: #F4C15A;
-}
-.header-library-invite-copy.is-icon.is-current {
+.header-library-invite.is-logged-in .header-library-invite-copy:hover,
+.header-library-invite.is-logged-in .header-library-invite-copy:focus,
+.header-library-invite.is-logged-in .header-library-invite-copy.is-current {
 	color: #F4C15A;
 }
 .header-library-invite-search {
@@ -2952,6 +2961,14 @@ a.abh-header-shots:focus,
 .header-promo-area > .abh-header-account .abh-header-admin-toggle:focus {
 	color: #D48B1F;
 }
+/* The Admin / Sign out control no longer trails the search in the gold pill; it
+   rides up in the masthead row at the right edge of the logo / promo strip, and
+   keeps the bar's own white -> gold link convention (see a.abh-header-signin). */
+.header-account-area {
+	flex: 0 0 auto;
+	display: flex;
+	align-items: center;
+}
 @media screen and (max-width: 63.9375em) {
 	.top-header-wrapper {
 		flex-direction: column;
@@ -3005,7 +3022,10 @@ a.abh-header-shots:focus,
 	.header-library-invite .header-library-invite-copy {
 		display: none;
 	}
-	.header-library-invite.is-logged-in .header-library-invite-copy.is-icon {
+	/* On a phone the member's watchlist link rides right after the hamburger — its
+	   order 0 beats the search's 1 — mirroring the desktop row, where it sits
+	   right of the category menu. */
+	.header-library-invite.is-logged-in .header-library-invite-copy {
 		display: inline-flex;
 		order: 0;
 		flex: 0 0 auto;
@@ -3014,7 +3034,6 @@ a.abh-header-shots:focus,
 	.header-library-invite .header-library-invite-copy span {
 		display: none;
 	}
-	.header-library-invite .abh-header-account,
 	.header-library-invite .header-library-invite-action-desktop {
 		display: none;
 	}
@@ -3056,6 +3075,9 @@ a.abh-header-shots:focus,
 		font-size: 0.88rem;
 	}
 	.header-promo-area > .abh-header-account {
+		display: none;
+	}
+	.header-account-area {
 		display: none;
 	}
 	.navigation-outer-wrapper {
@@ -3207,8 +3229,8 @@ a.abh-header-shots:focus,
 	font-weight: 700;
 	font-size: 0.9rem;
 	text-decoration: none;
-	/* The row shrinks to each link's min-content, so a two-word label
-	   (Watchlist) would otherwise break across two lines. */
+	/* The row shrinks to each link's min-content, so a two-word category
+	   would otherwise break across two lines. */
 	white-space: nowrap;
 }
 .header-library-invite .abh-browse-menu li.is-current a,
@@ -3217,9 +3239,8 @@ a.abh-header-shots:focus,
 	color: #F4C15A;
 	background: #2A4657;
 }
-/* The trigger names the shelf you are on in gold — a category or the watchlist,
-   kept gold whether the menu is open or shut. Only "All" (home) is left out and
-   stays white above. */
+/* The trigger names the category you are on in gold, kept gold whether the menu
+   is open or shut. Only "All" (home) is left out and stays white above. */
 .header-library-invite .abh-browse-menu summary.is-current {
 	color: #F4C15A;
 }
