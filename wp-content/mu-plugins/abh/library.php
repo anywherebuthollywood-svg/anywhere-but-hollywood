@@ -267,16 +267,20 @@ function abh_library_view_icon( $kind ) {
 		return '<svg class="library-view-icon" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false"><rect x="3" y="5" width="18" height="16" rx="2" fill="none" stroke="currentColor" stroke-width="1.8"/><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" d="M8 3v4M16 3v4M3 10h18"/><circle cx="8" cy="14" r="1.1" fill="currentColor"/><circle cx="12" cy="14" r="1.1" fill="currentColor"/><circle cx="16" cy="14" r="1.1" fill="currentColor"/><circle cx="8" cy="17.5" r="1.1" fill="currentColor"/><circle cx="12" cy="17.5" r="1.1" fill="currentColor"/></svg>';
 	}
 	// Everything else names the member's watchlist itself, in the header and in
-	// the library view-toggle. A cinema ticket is the glyph for that: a stub with
-	// a bite out of either long side and a perforated tear line between them (the
-	// same ticket the movie avatars draw for their ticket variant), so the dashes
-	// carry no round caps, which at 20px would close the gaps between them. The
-	// body is drawn wide, spanning nearly the full viewBox width (x 1..23) rather
-	// than tall: a square-ish body reads as a squeezed card, so the ticket keeps
-	// its landscape aspect so it looks like a ticket and not a pressed icon. The
-	// four squares it replaces look like a layout switcher rather than a place
-	// your own movies live.
-	return '<svg class="library-view-icon" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false"><path d="M3 4H21a2 2 0 0 1 2 2V9.5a2.5 2.5 0 0 0 0 5V18a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V14.5a2.5 2.5 0 0 0 0-5V6a2 2 0 0 1 2-2Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M3.9 12h3.9M10.1 12h3.8M16.2 12h3.9" fill="none" stroke="currentColor" stroke-width="1.8"/></svg>';
+	// the library view-toggle. A popcorn tub is the glyph for that: a plain,
+	// gently tapered tub (the same silhouette the movie avatars draw for their
+	// popcorn variant) with a mound of kernels swelling over the rim. The kernels
+	// are the one solid mass in the icon because that is what carries the read:
+	// hollow puffs, at 20px, dissolved into a scalloped lid and the tub alone read
+	// as a wastebasket, so the mound is filled (five overlapping discs) and runs a
+	// little wider than the rim, like popcorn spilling over. It replaces a cinema
+	// ticket whose perforation line, drawn as dashes straight down the middle, read
+	// as a road's centre line rather than a snack — and the four squares before
+	// that looked like a layout switcher rather than a place your own movies live.
+	// It is drawn at 24 rather than the calendar's 20 because the tub sits inset
+	// within the viewBox, so at a matched box it read a shade smaller than the
+	// calendar beside it; the extra pixels bring the two toggles to one weight.
+	return '<svg class="library-view-icon" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" focusable="false"><path d="M6.2 11.2H17.8L16 20H8Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><circle cx="7.2" cy="9.1" r="2" fill="currentColor"/><circle cx="9.6" cy="7.4" r="2.2" fill="currentColor"/><circle cx="12" cy="6.8" r="2.3" fill="currentColor"/><circle cx="14.4" cy="7.4" r="2.2" fill="currentColor"/><circle cx="16.8" cy="9.1" r="2" fill="currentColor"/></svg>';
 }
 }
 
