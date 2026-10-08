@@ -142,6 +142,25 @@ function abh_library_listing_url( $view = null ) {
 }
 }
 
+/**
+ * The library listing URL with one sort applied, keeping the current search and
+ * watch filters and dropping any page number, so the sort menu can be plain
+ * links that work without JavaScript.
+ */
+if ( ! function_exists( 'abh_library_sort_url' ) ) {
+function abh_library_sort_url( $sort ) {
+	$args = array();
+	foreach ( array( 'watched', 'unwatched', 'q', 'view' ) as $key ) {
+		if ( isset( $_GET[ $key ] ) && $_GET[ $key ] !== '' ) {
+			$args[ $key ] = sanitize_text_field( wp_unslash( $_GET[ $key ] ) );
+		}
+	}
+	$args['sort'] = (string) $sort;
+	$url = remove_query_arg( array( 'view', 'pg', 'q', 'entry', 'watched', 'unwatched', 'sort', 'month', 'calyear' ), get_permalink() );
+	return add_query_arg( $args, $url );
+}
+}
+
 if ( ! function_exists( 'abh_library_is_watched_filter' ) ) {
 function abh_library_is_watched_filter() {
 	return isset( $_GET["watched"] ) && (string) $_GET["watched"] === "1";
@@ -1465,13 +1484,17 @@ add_action(
 		$css .= '.watch-filter{flex:0 0 auto!important;width:auto!important;height:36px;padding:2px;}';
 		$css .= '.watch-filter-opt{flex:0 0 auto!important;padding:0 6px;font-size:.62rem;}';
 		$css .= '}';
-		$css .= '#sort-dropdown{display:block;box-sizing:border-box!important;width:auto!important;min-width:0;max-width:100%;height:40px;margin:0;padding:0 2.75rem 0 1rem!important;border:1px solid #1f3442!important;border-radius:999px;background:#2A4657!important;background-image:none!important;color:#fff!important;font-size:14px;font-weight:600;line-height:38px;cursor:pointer;appearance:none!important;-webkit-appearance:none!important;-moz-appearance:none!important;}';
-		$css .= '#sort-dropdown::-ms-expand{display:none;}';
 		$css .= '.library-sort{position:relative;display:inline-flex;flex:0 0 auto;align-items:center;max-width:100%;}';
+		$css .= '.library-sort-menu{position:relative;}';
+		$css .= '.library-sort-menu summary{list-style:none;display:block;box-sizing:border-box;height:40px;padding:0 2.75rem 0 1rem;border:1px solid #1f3442;border-radius:999px;background:#2A4657;color:#fff;font-size:14px;font-weight:600;line-height:38px;white-space:nowrap;cursor:pointer;}';
+		$css .= '.library-sort-menu summary::-webkit-details-marker{display:none;}';
+		$css .= '.library-sort-menu summary:hover,.library-sort-menu summary:focus,.library-sort-menu[open] summary{color:#F4C15A;outline:none;}';
 		$css .= '.library-sort::after{content:"";position:absolute;right:14px;top:50%;width:12px;height:12px;margin-top:-2px;transform:translateY(-50%);pointer-events:none;z-index:1;background:url("data:image/svg+xml,%3Csvg xmlns=\'http://www.w3.org/2000/svg\' width=\'20\' height=\'20\' viewBox=\'0 0 20 20\' fill=\'white\'%3E%3Cpath d=\'M5 7l5 5 5-5\'/%3E%3C/svg%3E") center/12px 12px no-repeat;}';
 		$css .= '.library-sort:focus-within{border-radius:999px;box-shadow:0 0 0 3px rgba(42,70,87,.12);}';
-		$css .= '#sort-dropdown:hover,#sort-dropdown:focus{border-color:#2A4657;outline:none;}';
-		$css .= '#sort-dropdown option{background-color:#2A4657;color:#fff;}';
+		$css .= '.library-sort-menu ul{position:absolute;z-index:600;right:0;top:calc(100% + 6px);min-width:200px;margin:0;padding:6px 0;list-style:none;background:#1f3442;border:1px solid #C98C28;border-radius:12px;box-shadow:0 12px 28px rgba(0,0,0,.35);}';
+		$css .= '.controls-bar .library-sort .library-sort-menu a{display:block;box-sizing:border-box;padding:8px 14px;color:#fff!important;font-weight:700;font-size:.9rem;line-height:1.3;text-decoration:none;white-space:nowrap;}';
+		$css .= '.controls-bar .library-sort .library-sort-menu li.is-current a,.controls-bar .library-sort .library-sort-menu a:hover,.controls-bar .library-sort .library-sort-menu a:focus{color:#F4C15A!important;background:#2A4657;}';
+		$css .= '@media (max-width:640px){.library-sort-menu{width:100%;}.library-sort-menu summary{width:100%;text-align:center;}}';
 		$css .= '.movie-notes-text a,.journal-viewing-note a,.abh-note-link{color:#C98C28;text-decoration:underline;text-underline-offset:2px;word-break:break-word;}';
 		$css .= '.movie-notes-text a:hover,.movie-notes-text a:focus,.journal-viewing-note a:hover,.journal-viewing-note a:focus,.abh-note-link:hover,.abh-note-link:focus{color:#a5874c;}';
 		$css .= '.movie-notes-text{display:flex;flex-direction:column;gap:8px;margin-top:6px;}';
@@ -1608,18 +1631,40 @@ add_filter( "the_content", function ( $content ) {
 		$has_ratings = ! abh_library_is_unwatched_filter()
 			&& function_exists( 'abh_library_user_has_ratings' )
 			&& abh_library_user_has_ratings();
-		$toolbar    .= '<div class="library-sort"><select id="sort-dropdown"><option value="recent">Recently added</option>';
 		$has_watched = ! abh_library_is_unwatched_filter()
 			&& function_exists( 'abh_library_user_has_watched' )
 			&& abh_library_user_has_watched();
+		// A native <select> draws its option list with the OS, so its hover can
+		// never take the site's gold. This is a small <details> list instead, so
+		// the rows can hover gold like the rest of the menus. The value rides in
+		// the URL, so the options are plain links that work without JavaScript.
+		$sort_options = array( 'recent' => 'Recently added' );
 		if ( $has_watched ) {
-			$toolbar .= '<option value="watched-down">Recently watched ↓</option><option value="watched-up">Recently watched ↑</option>';
+			$sort_options['watched-down'] = 'Recently watched ↓';
+			$sort_options['watched-up']   = 'Recently watched ↑';
 		}
-		$toolbar .= '<option value="alpha-a-z">Alphabetical A-Z</option><option value="alpha-z-a">Alphabetical Z-A</option><option value="release-date-down">Release date ↓</option><option value="release-date-up">Release date ↑</option>';
+		$sort_options['alpha-a-z']         = 'Alphabetical A-Z';
+		$sort_options['alpha-z-a']         = 'Alphabetical Z-A';
+		$sort_options['release-date-down'] = 'Release date ↓';
+		$sort_options['release-date-up']   = 'Release date ↑';
 		if ( $has_ratings ) {
-			$toolbar .= '<option value="rating-down">My rating ↓</option><option value="rating-up">My rating ↑</option>';
+			$sort_options['rating-down'] = 'My rating ↓';
+			$sort_options['rating-up']   = 'My rating ↑';
 		}
-		$toolbar .= '<option value="random">Random</option></select></div>';
+		$sort_options['random'] = 'Random';
+		$sort_filters = function_exists( 'abh_library_query_filters' ) ? abh_library_query_filters() : array();
+		$sort_current = isset( $sort_filters['sort'] ) ? (string) $sort_filters['sort'] : 'recent';
+		if ( ! isset( $sort_options[ $sort_current ] ) ) {
+			$sort_current = 'recent';
+		}
+		$toolbar .= '<div class="library-sort" data-sort="' . esc_attr( $sort_current ) . '"><details class="library-sort-menu">';
+		$toolbar .= '<summary aria-label="Sort by">' . esc_html( $sort_options[ $sort_current ] ) . '</summary>';
+		$toolbar .= '<ul aria-label="Sort by">';
+		foreach ( $sort_options as $sort_val => $sort_label ) {
+			$sort_cur  = ( $sort_val === $sort_current );
+			$toolbar .= '<li' . ( $sort_cur ? ' class="is-current"' : '' ) . '><a data-sort="' . esc_attr( $sort_val ) . '" href="' . esc_url( abh_library_sort_url( $sort_val ) ) . '"' . ( $sort_cur ? ' aria-current="true"' : '' ) . '>' . esc_html( $sort_label ) . '</a></li>';
+		}
+		$toolbar .= '</ul></details></div>';
 	}
 	$toolbar .= '</div>';
 	$empty = "";
@@ -1638,32 +1683,16 @@ add_action( "wp_footer", function () {
 	?>
 <script>
 document.addEventListener("DOMContentLoaded", function () {
-  var dropdown = document.getElementById("sort-dropdown");
+  var sortRoot = document.querySelector(".library-sort");
+  var sortCurrent = (sortRoot && sortRoot.getAttribute("data-sort")) || "";
   var radios = document.querySelectorAll("input[name=watch-filter]");
   var searchForm = document.getElementById("library-search-form");
   var searchInput = document.getElementById("library-search");
   // The calendar view carries no sort, watch-status or search controls; it is
   // the log calendar below that needs this script.
   var logCal = document.querySelector(".abh-log-calendar");
-  if (!dropdown && !radios.length && !searchForm && !logCal) return;
+  if (!sortRoot && !radios.length && !searchForm && !logCal) return;
   var params = new URLSearchParams(window.location.search);
-  if (dropdown && params.get("sort")) dropdown.value = params.get("sort");
-  function fitSortDropdown() {
-    if (!dropdown) return;
-    var opt = dropdown.options[dropdown.selectedIndex];
-    if (!opt) return;
-    var probe = document.createElement("span");
-    var cs = window.getComputedStyle(dropdown);
-    probe.textContent = opt.text;
-    probe.style.cssText = "position:absolute;left:-99999px;top:0;white-space:nowrap;visibility:hidden;font-size:" + cs.fontSize + ";font-weight:" + cs.fontWeight + ";font-family:" + cs.fontFamily + ";letter-spacing:" + cs.letterSpacing + ";text-transform:" + cs.textTransform + ";";
-    document.body.appendChild(probe);
-    var textW = probe.getBoundingClientRect().width;
-    document.body.removeChild(probe);
-    var pad = (parseFloat(cs.paddingLeft) || 0) + (parseFloat(cs.paddingRight) || 0);
-    var border = (parseFloat(cs.borderLeftWidth) || 0) + (parseFloat(cs.borderRightWidth) || 0);
-    dropdown.style.width = Math.ceil(textW + pad + border + 4) + "px";
-  }
-  if (dropdown) fitSortDropdown();
   (function initLogCalendar() {
     var cal = document.querySelector(".abh-log-calendar");
     var dataEl = document.getElementById("abh-log-cal-data");
@@ -1826,7 +1855,7 @@ document.addEventListener("DOMContentLoaded", function () {
     radio.checked = radio.value === current;
   });
   function nextSortForWatch(filter) {
-    var sort = params.get("sort") || (dropdown ? dropdown.value : "") || "recent";
+    var sort = params.get("sort") || sortCurrent || "recent";
     if (filter === "unwatched" && (sort === "watched-down" || sort === "watched-up")) {
       return "recent";
     }
@@ -1843,11 +1872,6 @@ document.addEventListener("DOMContentLoaded", function () {
       next.set("sort", next.get("view") === "viewings" ? "date-down" : "recent");
     }
     window.location.search = next.toString();
-  }
-  if (dropdown) {
-    dropdown.addEventListener("change", function () {
-      go({ sort: dropdown.value || "recent" });
-    });
   }
   radios.forEach(function (radio) {
     radio.addEventListener("change", function () {

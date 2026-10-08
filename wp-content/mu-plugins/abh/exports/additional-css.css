@@ -4328,48 +4328,70 @@ body:has(.saved-movie-card) .controls-bar {
   background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='20' height='20' viewBox='0 0 20 20' fill='white'%3E%3Cpath d='M5 7l5 5 5-5'/%3E%3C/svg%3E") center / 12px 12px no-repeat;
 }
 
-#sort-dropdown {
-  flex: 0 0 auto;
+.library-sort-menu {
+  position: relative;
+}
+
+.library-sort-menu summary {
+  list-style: none;
   display: block;
-  box-sizing: border-box !important;
-  width: auto !important;
-  min-width: 0;
-  max-width: 240px;
-  background: #2A4657 !important;
-  background-image: none !important;
-  color: #ffffff !important;
-  border: 1px solid #1f3442 !important;
-  border-radius: 999px;
+  box-sizing: border-box;
   height: 40px;
-  padding: 0 2.75rem 0 1rem !important;
+  padding: 0 2.75rem 0 1rem;
+  border: 1px solid #1f3442;
+  border-radius: 999px;
+  background: #2A4657;
+  color: #ffffff;
   font-size: 14px;
   font-weight: 600;
   line-height: 38px;
+  white-space: nowrap;
   cursor: pointer;
-  appearance: none !important;
-  -webkit-appearance: none !important;
-  -moz-appearance: none !important;
 }
 
-#sort-dropdown::-ms-expand {
+.library-sort-menu summary::-webkit-details-marker {
   display: none;
 }
 
-#sort-dropdown:hover,
-#sort-dropdown:focus {
-  border-color: #2A4657;
-  box-shadow: 0 0 0 3px rgba(42, 70, 87, 0.12);
+.library-sort-menu summary:hover,
+.library-sort-menu summary:focus,
+.library-sort-menu[open] summary {
+  color: #F4C15A;
   outline: none;
 }
 
-#sort-dropdown option {
-  background-color: #2A4657;
-  color: #ffffff;
+.library-sort-menu ul {
+  position: absolute;
+  z-index: 600;
+  right: 0;
+  top: calc(100% + 6px);
+  min-width: 200px;
+  margin: 0;
+  padding: 6px 0;
+  list-style: none;
+  background: #1f3442;
+  border: 1px solid #C98C28;
+  border-radius: 12px;
+  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.35);
 }
 
-#sort-dropdown option:checked {
-  background-color: #1f3442;
-  color: #F4C15A;
+.controls-bar .library-sort .library-sort-menu a {
+  display: block;
+  box-sizing: border-box;
+  padding: 8px 14px;
+  color: #ffffff !important;
+  font-weight: 700;
+  font-size: 0.9rem;
+  line-height: 1.3;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.controls-bar .library-sort .library-sort-menu li.is-current a,
+.controls-bar .library-sort .library-sort-menu a:hover,
+.controls-bar .library-sort .library-sort-menu a:focus {
+  color: #F4C15A !important;
+  background: #2A4657;
 }
 
 body.logged-in.page-id-7311 .controls-bar .left-controls,
@@ -4975,10 +4997,12 @@ body.abh-profile .content-area {
     display: none !important;
   }
 
-  #sort-dropdown {
-    width: 100% !important;
-    max-width: none;
-    min-width: 0;
+  .library-sort-menu {
+    width: 100%;
+  }
+
+  .library-sort-menu summary {
+    width: 100%;
     text-align: center;
   }
 

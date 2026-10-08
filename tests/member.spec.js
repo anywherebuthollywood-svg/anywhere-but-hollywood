@@ -206,24 +206,25 @@ test.describe('member', () => {
     await expect.poll(async () => page.locator('.abh-library-grid img').evaluateAll((imgs) => imgs.map((img) => img.alt))).toEqual([expect.stringContaining(unwatched)]);
 
     await page.goto('/library/');
-    await expect(page.locator('#sort-dropdown option[value="watched-down"]')).toHaveCount(1);
-    await page.locator('#sort-dropdown').selectOption('alpha-a-z');
+    await expect(page.locator('.library-sort-menu a[data-sort="watched-down"]')).toHaveCount(1);
+    await page.locator('.library-sort-menu summary').click();
+    await page.locator('.library-sort-menu a[data-sort="alpha-a-z"]').click();
     await expect(page).toHaveURL(/sort=alpha-a-z/);
 
     await watchFilter(page, 'unwatched').click();
     await expect(page).toHaveURL(/unwatched=1/);
     await expect.poll(async () => page.locator('.abh-library-grid img').evaluateAll((imgs) => imgs.map((img) => img.alt))).toEqual([expect.stringContaining(unwatched)]);
-    await expect(page.locator('#sort-dropdown option[value="watched-down"]')).toHaveCount(0);
+    await expect(page.locator('.library-sort-menu a[data-sort="watched-down"]')).toHaveCount(0);
 
     await watchFilter(page, 'watched').click();
     await expect(page).toHaveURL(/watched=1/);
     await expect(page).toHaveURL(/sort=watched-down/);
     await expect.poll(async () => page.locator('.abh-library-grid img').evaluateAll((imgs) => imgs.map((img) => img.alt))).toEqual([expect.stringContaining(watched)]);
-    await expect(page.locator('#sort-dropdown')).toHaveValue('watched-down');
+    await expect(page.locator('.library-sort-menu li.is-current a')).toHaveAttribute('data-sort', 'watched-down');
 
     await watchFilter(page, 'all').click();
     await expect(page).toHaveURL(/sort=watched-down/);
-    await expect(page.locator('#sort-dropdown option[value="watched-down"]')).toHaveCount(1);
+    await expect(page.locator('.library-sort-menu a[data-sort="watched-down"]')).toHaveCount(1);
 
     await page.getByRole('link', { name: 'Watchlog', exact: true }).click();
     await expect(page).toHaveURL(/view=viewings/);
