@@ -304,10 +304,14 @@ function abh_render_browse_nav() {
 	}
 	echo '<div class="abh-browse-nav">';
 	echo '<details class="abh-browse-menu">';
-	echo '<summary' . ( $lib_current ? ' class="is-watchlist"' : '' ) . '>' . esc_html( $label ) . '</summary>';
+	// The trigger names the shelf you are on. Any real shelf — a category or the
+	// watchlist — carries that gold; only the bare "All" home label stays white,
+	// because All is the unfiltered listing rather than a chosen shelf.
+	$current_shelf = ( $label !== 'All' );
+	echo '<summary' . ( $current_shelf ? ' class="is-current"' : '' ) . '>' . esc_html( $label ) . '</summary>';
 	echo '<ul>';
-	// "All" is the home shelf, not a selection, so it never carries the gold
-	// "you are here" ink that a current category (or the watchlist) does.
+	// "All" is the home listing, not a selection, so it never carries the gold
+	// "you are here" ink that the current category (or the watchlist) does.
 	echo '<li><a href="' . esc_url( $home ) . '">All</a></li>';
 	foreach ( $browse as $item ) {
 		$cur = ( $label !== 'All' && strcasecmp( abh_nav_item_title( $item ), $label ) === 0 );

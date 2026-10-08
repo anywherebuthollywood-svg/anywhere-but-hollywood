@@ -3180,9 +3180,6 @@ a.abh-header-shots:focus,
 	border-top: 5px solid currentColor;
 	transform: translateY(-40%);
 }
-.abh-browse-menu[open] summary {
-	color: #F4C15A;
-}
 .abh-browse-menu ul {
 	position: absolute;
 	z-index: 600;
@@ -3197,11 +3194,12 @@ a.abh-header-shots:focus,
 	border-radius: 12px;
 	box-shadow: 0 12px 28px rgba(0,0,0,.35);
 }
-/* The box's rows follow its own link convention: white at rest, gold on
-   hover, gold for the current one. The dark theme paints every bare `a` gold
-   (`html[data-abh-theme="dark"] a` is specificity 0,1,2) which outranks a bare
-   `.abh-browse-menu a` (0,1,1) and repainted the whole dropdown gold; the
-   `.header-library-invite` prefix lifts each rule back above it. */
+/* Only the row for the shelf you are on is gold; every other row follows the
+   box's link convention of white at rest, gold on hover. The dark theme's
+   generic `html[data-abh-theme="dark"] a` (0,1,2) would tint a bare
+   `.abh-browse-menu a` (0,1,1) gold on its own, so the `.header-library-invite`
+   prefix keeps these rules in charge of the row colour instead of letting every
+   row go gold at once. */
 .header-library-invite .abh-browse-menu a {
 	display: block;
 	padding: 8px 14px;
@@ -3219,10 +3217,10 @@ a.abh-header-shots:focus,
 	color: #F4C15A;
 	background: #2A4657;
 }
-/* Only the trigger names the current shelf in gold; the row itself stays white
-   until hover, so gold keeps meaning "you are here" rather than tinting every
-   row the moment the menu opens. */
-.header-library-invite .abh-browse-menu summary.is-watchlist {
+/* The trigger names the shelf you are on in gold — a category or the watchlist,
+   kept gold whether the menu is open or shut. Only "All" (home) is left out and
+   stays white above. */
+.header-library-invite .abh-browse-menu summary.is-current {
 	color: #F4C15A;
 }
 .abh-footer-contact:hover,
