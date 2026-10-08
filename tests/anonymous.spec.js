@@ -46,7 +46,7 @@ test.describe('movie writeup', { tag: '@anonymous' }, () => {
 
   test('expands more credits', async ({ page }) => {
     const details = page.locator('details.movie-credits-more');
-    await expect(details.locator('summary')).toHaveText('More Credits');
+    await expect(details.locator('summary')).toHaveText('More credits');
     await details.locator('summary').click();
     await expect(details).toHaveJSProperty('open', true);
     await expect(details.locator('.movie-page-credits--more')).toBeVisible();
@@ -54,11 +54,11 @@ test.describe('movie writeup', { tag: '@anonymous' }, () => {
 
   test('save with notes asks a logged-out visitor to sign in', async ({ page }) => {
     await expect(page.getByRole('button', { name: 'Add to Watchlist' })).toHaveCount(0);
-    await page.getByRole('button', { name: 'Save With Notes' }).click();
+    await page.getByRole('button', { name: 'Save with notes' }).click();
     const prompt = page.locator('#abh-login-prompt');
     await expect(prompt).toBeVisible();
-    await expect(prompt).toContainText('Save With Notes');
-    await prompt.getByRole('link', { name: 'Sign In With Email' }).click();
+    await expect(prompt).toContainText('Save with notes');
+    await prompt.getByRole('link', { name: 'Sign in with email' }).click();
     await expect(page).toHaveURL(/\/login\/?/);
   });
 
@@ -66,7 +66,7 @@ test.describe('movie writeup', { tag: '@anonymous' }, () => {
     const watch = page.locator('.movie-page-watch');
     const editorial = page.locator('.movie-editorial, .movie-overview').first();
     await expect(watch).toBeVisible();
-    await expect(watch).toContainText('Where to Watch');
+    await expect(watch).toContainText('Where to watch');
     await expect(editorial).toBeVisible();
     const watchBeforeWriteup = await page.evaluate(() => {
       const watchEl = document.querySelector('.movie-page-watch');
@@ -84,7 +84,7 @@ test.describe('movie writeup', { tag: '@anonymous' }, () => {
     expect(titleBeforeLog).toBe(true);
     await expect(page.locator('.abh-fbia-banner')).toHaveCount(0);
     await expect(page.getByRole('button', { name: 'I Watched This' })).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Save With Notes' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Save with notes' })).toBeVisible();
     await expect(page.getByRole('button', { name: 'Sign In to Add a Release' })).toHaveCount(0);
     await expect(page.locator('details.abh-disc-add')).toHaveCount(0);
     await expect(page.getByRole('radiogroup', { name: 'Rate this movie' })).toBeVisible();
@@ -114,12 +114,12 @@ test('login page is served at /login and wp-login.php redirects there', { tag: '
 test('register page shows the account form', { tag: '@anonymous' }, async ({ page }) => {
   await page.goto('/register/');
   await expect(page).toHaveTitle(/Register/);
-  await expect(page.locator('.abh-register .abh-login-title')).toHaveText('Join Free');
+  await expect(page.locator('.abh-register .abh-login-title')).toHaveText('Join free');
   await expect(page.locator('.abh-register .abh-login-copy')).toContainText('join the discussion');
   await expect(page.getByLabel('Username')).toBeVisible();
   await expect(page.getByLabel('Email')).toBeVisible();
   await expect(page.getByLabel('Password', { exact: true })).toBeVisible();
-  await expect(page.getByLabel('Confirm Password')).toBeVisible();
+  await expect(page.getByLabel('Confirm password')).toBeVisible();
 });
 
 test('contact form rejects empty input, drops the honeypot, and accepts a real message', { tag: '@local' }, async ({ page }) => {
@@ -128,7 +128,7 @@ test('contact form rejects empty input, drops the honeypot, and accepts a real m
 
   clearContactRateLimit();
   await page.goto('/contact/');
-  await page.getByRole('button', { name: 'Send Message' }).click();
+  await page.getByRole('button', { name: 'Send message' }).click();
   await expect(page.locator('.abh-contact-error')).toContainText('Please fill in your name, a valid email, and a message.');
 
   clearContactRateLimit();
@@ -139,7 +139,7 @@ test('contact form rejects empty input, drops the honeypot, and accepts a real m
   await page.locator('#abh_name').fill('Playwright');
   await page.locator('#abh_email').fill('playwright@example.com');
   await page.locator('#abh_message').fill(`Honeypot ${token}`);
-  await page.getByRole('button', { name: 'Send Message' }).click();
+  await page.getByRole('button', { name: 'Send message' }).click();
   await expect(page.locator('.abh-contact-success')).toContainText('your message is on its way');
   const afterHoneypot = await mailBodies();
   expect(afterHoneypot.some((body) => body.includes(`Honeypot ${token}`))).toBe(false);
@@ -150,7 +150,7 @@ test('contact form rejects empty input, drops the honeypot, and accepts a real m
   await page.locator('#abh_email').fill('playwright@example.com');
   await page.locator('#abh_subject').fill('Local test');
   await page.locator('#abh_message').fill(`Hello from ${token}`);
-  await page.getByRole('button', { name: 'Send Message' }).click();
+  await page.getByRole('button', { name: 'Send message' }).click();
   await expect(page.locator('.abh-contact-success')).toContainText('your message is on its way');
 
   // The local mail catcher exposes messages in batches, so allow a real budget.

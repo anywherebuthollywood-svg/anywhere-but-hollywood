@@ -47,7 +47,7 @@ async function addWatched(page) {
   await modal.locator('label.abh-library-watched').click();
   await modal.getByRole('button', { name: 'Today' }).click();
   await modal.locator('button[type="submit"]').click();
-  await expect(page.getByRole('link', { name: 'View Watchlist Entry' })).toBeVisible({ timeout: 15_000 });
+  await expect(page.getByRole('link', { name: 'View Watchlist entry' })).toBeVisible({ timeout: 15_000 });
 }
 
 async function postComment(page, text) {
@@ -63,20 +63,20 @@ test.describe('header chrome as a guest', { tag: '@anonymous' }, () => {
     await page.goto('/');
     const invite = page.locator('.header-library-invite');
     await expect(invite).toBeVisible();
-    await expect(invite.locator('strong')).toHaveText('Add to Personal Watchlist');
+    await expect(invite.locator('strong')).toHaveText('Add to personal Watchlist');
     await expect(invite).not.toHaveClass(/is-logged-in/);
     await expect(page.locator('.abh-movie-search input[type="search"]')).toBeVisible();
     await expect(page.getByRole('button', { name: 'Search', exact: true }).first()).toBeVisible();
 
     if (mobileNav(page)) {
       await expect(page.locator('.header-library-invite-action-mobile')).toBeVisible();
-      await expect(page.locator('.header-library-invite-action-mobile')).toHaveText('Sign In');
+      await expect(page.locator('.header-library-invite-action-mobile')).toHaveText('Sign in');
       await expect(page.locator('.header-library-invite-action-desktop')).toBeHidden();
       const dockMin = await page.locator('.header-library-invite-dock').evaluate((el) => getComputedStyle(el).minHeight);
       expect(parseFloat(dockMin)).toBe(0);
     } else {
       await expect(page.locator('.header-library-invite-action-desktop')).toBeVisible();
-      await expect(page.locator('.header-library-invite-action-desktop')).toHaveText('Join Free');
+      await expect(page.locator('.header-library-invite-action-desktop')).toHaveText('Join free');
       await expect(page.locator('.header-library-invite-action-mobile')).toBeHidden();
     }
 
@@ -93,7 +93,7 @@ test.describe('header chrome as a guest', { tag: '@anonymous' }, () => {
     await page.goto('/about/');
     const invite = page.locator('.header-library-invite');
     await expect(invite).toBeVisible();
-    await expect(invite.locator('strong')).toHaveText('Add to Personal Watchlist');
+    await expect(invite.locator('strong')).toHaveText('Add to personal Watchlist');
     await expect(invite).not.toHaveClass(/is-logged-in/);
     await expectLibraryNav(page, 'login');
   });
@@ -102,11 +102,11 @@ test.describe('header chrome as a guest', { tag: '@anonymous' }, () => {
     await openFirstWriteup(page);
     const invite = page.locator('.header-library-invite');
     await expect(invite).toBeVisible();
-    await expect(invite.locator('strong')).toHaveText('Add to Personal Watchlist');
+    await expect(invite.locator('strong')).toHaveText('Add to personal Watchlist');
     await expectLibraryNav(page, 'login');
 
-    await expect(page.getByRole('button', { name: 'Save With Notes' })).toBeVisible();
-    await expect(page.locator('.movie-page-watch')).toContainText('Where to Watch');
+    await expect(page.getByRole('button', { name: 'Save with notes' })).toBeVisible();
+    await expect(page.locator('.movie-page-watch')).toContainText('Where to watch');
 
     const jump = page.locator('.abh-comment-jump-wrap');
     if (await jump.count()) {
@@ -220,7 +220,7 @@ test.describe('header chrome as a member', { tag: '@local' }, () => {
     await signIn(page, MEMBER);
     await openWriteup(page, 0);
     await addWatched(page);
-    await page.getByRole('link', { name: 'View Watchlist Entry' }).click();
+    await page.getByRole('link', { name: 'View Watchlist entry' }).click();
     const date = page.locator('a.journal-viewing-date');
     const href = await date.getAttribute('href');
     expect(href).toMatch(/view=viewings/);
@@ -258,7 +258,7 @@ test.describe('header chrome as a member', { tag: '@local' }, () => {
     // The compact outline the narrow-screen rules give the secondary actions used
     // to outrank every .abh-gold-hover rule, so a stuck :hover (touch devices)
     // flattened the CTA into dark text on nothing.
-    const visit = page.getByRole('link', { name: 'View Watchlist Entry' });
+    const visit = page.getByRole('link', { name: 'View Watchlist entry' });
     await expect(visit).toHaveCSS('background-image', /linear-gradient/);
 
     await visit.hover();

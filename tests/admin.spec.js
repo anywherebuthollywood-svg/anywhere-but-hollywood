@@ -54,14 +54,14 @@ test.describe('administrator', { tag: '@local' }, () => {
     wp('cleanup');
   });
 
-  test('an admin sees ABH Movies, Users, Settings, and Sign Out', async ({ page }) => {
+  test('an admin sees ABH Movies, Users, Settings, and Sign out', async ({ page }) => {
     await signIn(page);
     const menu = await openAdminMenu(page);
     await expectNoStaffEditLinks(menu);
     await expect(menu.getByRole('link', { name: 'ABH Movies', exact: true })).toBeVisible();
     await expect(menu.getByRole('link', { name: 'Users' })).toBeVisible();
     await expect(menu.getByRole('link', { name: 'Settings' })).toBeVisible();
-    await expect(menu.getByRole('link', { name: 'Sign Out' })).toBeVisible();
+    await expect(menu.getByRole('link', { name: 'Sign out' })).toBeVisible();
 
     await menu.getByRole('link', { name: 'Users' }).click();
     await expect(page).toHaveURL(/\/wp-admin\/users\.php/);
@@ -76,20 +76,20 @@ test.describe('administrator', { tag: '@local' }, () => {
 
     await page.goto('/');
     const signOut = await openAdminMenu(page);
-    await signOut.getByRole('link', { name: 'Sign Out' }).click();
+    await signOut.getByRole('link', { name: 'Sign out' }).click();
     await expect(page).toHaveURL((url) => url.pathname === '/');
     await expectSignedOut(page);
   });
 
-  test('a writeup page offers Edit Writeup under Admin', async ({ page }) => {
+  test('a writeup page offers Edit writeup under Admin', async ({ page }) => {
     await signIn(page);
     await openFirstWriteup(page);
     const menu = await openAdminMenu(page);
-    const edit = menu.getByRole('link', { name: 'Edit Writeup', exact: true });
+    const edit = menu.getByRole('link', { name: 'Edit writeup', exact: true });
     await expect(edit).toBeVisible();
-    await expect(menu.getByRole('link', { name: 'Edit Movie' })).toHaveCount(0);
-    await expect(menu.getByRole('link', { name: 'Edit Page' })).toHaveCount(0);
-    await expect(menu.getByRole('link', { name: 'Edit Post' })).toHaveCount(0);
+    await expect(menu.getByRole('link', { name: 'Edit movie' })).toHaveCount(0);
+    await expect(menu.getByRole('link', { name: 'Edit page' })).toHaveCount(0);
+    await expect(menu.getByRole('link', { name: 'Edit post' })).toHaveCount(0);
     await expect(edit).toHaveAttribute('href', /page=abh-compose-writeup/);
     await expect(edit).toHaveAttribute('href', /[?&]movie=\d+/);
     await edit.click();
@@ -106,7 +106,7 @@ test.describe('administrator', { tag: '@local' }, () => {
     await expectNoStaffEditLinks(menu);
   });
 
-  test('a catalog page offers Edit Movie under Admin', async ({ page }) => {
+  test('a catalog page offers Edit movie under Admin', async ({ page }) => {
     const catalog = wp('catalog-url');
     if (catalog.error) {
       throw new Error(catalog.error);
@@ -116,11 +116,11 @@ test.describe('administrator', { tag: '@local' }, () => {
     await page.goto(catalog.url);
     await expect(page).toHaveURL(/\/movie\/[^/]+\/?$/);
     const menu = await openAdminMenu(page);
-    const edit = menu.getByRole('link', { name: 'Edit Movie', exact: true });
+    const edit = menu.getByRole('link', { name: 'Edit movie', exact: true });
     await expect(edit).toBeVisible();
-    await expect(menu.getByRole('link', { name: 'Edit Writeup' })).toHaveCount(0);
-    await expect(menu.getByRole('link', { name: 'Edit Page' })).toHaveCount(0);
-    await expect(menu.getByRole('link', { name: 'Edit Post' })).toHaveCount(0);
+    await expect(menu.getByRole('link', { name: 'Edit writeup' })).toHaveCount(0);
+    await expect(menu.getByRole('link', { name: 'Edit page' })).toHaveCount(0);
+    await expect(menu.getByRole('link', { name: 'Edit post' })).toHaveCount(0);
     await expect(edit).toHaveAttribute('href', /page=abh-compose-writeup/);
     await expect(edit).toHaveAttribute('href', /[?&]movie=\d+/);
     await edit.click();
@@ -128,39 +128,39 @@ test.describe('administrator', { tag: '@local' }, () => {
     await expect(page).toHaveURL(/[?&]movie=\d+/);
   });
 
-  test('a site page offers Edit Page under Admin', async ({ page }) => {
+  test('a site page offers Edit page under Admin', async ({ page }) => {
     await signIn(page);
     await page.goto('/about/');
     await expect(page.getByRole('heading', { name: 'About', level: 1 })).toBeVisible();
     const menu = await openAdminMenu(page);
-    const edit = menu.getByRole('link', { name: 'Edit Page', exact: true });
+    const edit = menu.getByRole('link', { name: 'Edit page', exact: true });
     await expect(edit).toBeVisible();
-    await expect(menu.getByRole('link', { name: 'Edit Writeup' })).toHaveCount(0);
-    await expect(menu.getByRole('link', { name: 'Edit Movie' })).toHaveCount(0);
-    await expect(menu.getByRole('link', { name: 'Edit Post' })).toHaveCount(0);
+    await expect(menu.getByRole('link', { name: 'Edit writeup' })).toHaveCount(0);
+    await expect(menu.getByRole('link', { name: 'Edit movie' })).toHaveCount(0);
+    await expect(menu.getByRole('link', { name: 'Edit post' })).toHaveCount(0);
     await expect(edit).toHaveAttribute('href', /post\.php\?post=\d+/);
     await edit.click();
     await expect(page).toHaveURL(/post\.php\?post=\d+/);
     await expect(page).toHaveURL(/action=edit/);
   });
 
-  test('the library page offers Edit Page under Admin', async ({ page }) => {
+  test('the library page offers Edit page under Admin', async ({ page }) => {
     await signIn(page);
     await page.goto('/library/');
     await expect(page).toHaveURL(/\/library\/?$/);
     const menu = await openAdminMenu(page);
-    const edit = menu.getByRole('link', { name: 'Edit Page', exact: true });
+    const edit = menu.getByRole('link', { name: 'Edit page', exact: true });
     await expect(edit).toBeVisible();
-    await expect(menu.getByRole('link', { name: 'Edit Writeup' })).toHaveCount(0);
-    await expect(menu.getByRole('link', { name: 'Edit Movie' })).toHaveCount(0);
-    await expect(menu.getByRole('link', { name: 'Edit Post' })).toHaveCount(0);
+    await expect(menu.getByRole('link', { name: 'Edit writeup' })).toHaveCount(0);
+    await expect(menu.getByRole('link', { name: 'Edit movie' })).toHaveCount(0);
+    await expect(menu.getByRole('link', { name: 'Edit post' })).toHaveCount(0);
     await expect(edit).toHaveAttribute('href', /post\.php\?post=\d+/);
     await edit.click();
     await expect(page).toHaveURL(/post\.php\?post=\d+/);
     await expect(page).toHaveURL(/action=edit/);
   });
 
-  test('a blog post offers Edit Post under Admin', async ({ page }) => {
+  test('a blog post offers Edit post under Admin', async ({ page }) => {
     await signIn(page);
     await page.goto('/blog/');
     const cards = page.locator('#primary article.abh-blog-card');
@@ -169,11 +169,11 @@ test.describe('administrator', { tag: '@local' }, () => {
     await expect(page.locator('h1.entry-title')).toBeVisible();
     await expect(page.locator('h1.entry-title')).not.toHaveText('Blog');
     const menu = await openAdminMenu(page);
-    const edit = menu.getByRole('link', { name: 'Edit Post', exact: true });
+    const edit = menu.getByRole('link', { name: 'Edit post', exact: true });
     await expect(edit).toBeVisible();
-    await expect(menu.getByRole('link', { name: 'Edit Writeup' })).toHaveCount(0);
-    await expect(menu.getByRole('link', { name: 'Edit Movie' })).toHaveCount(0);
-    await expect(menu.getByRole('link', { name: 'Edit Page' })).toHaveCount(0);
+    await expect(menu.getByRole('link', { name: 'Edit writeup' })).toHaveCount(0);
+    await expect(menu.getByRole('link', { name: 'Edit movie' })).toHaveCount(0);
+    await expect(menu.getByRole('link', { name: 'Edit page' })).toHaveCount(0);
     await expect(edit).toHaveAttribute('href', /post\.php\?post=\d+/);
     await edit.click();
     await expect(page).toHaveURL(/post\.php\?post=\d+/);

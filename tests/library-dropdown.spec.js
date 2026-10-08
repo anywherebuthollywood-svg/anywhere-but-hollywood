@@ -46,7 +46,7 @@ async function addToLibrary(page) {
   await expect(modal).toBeVisible();
   await modal.locator('button[type="submit"]').click();
   await page.waitForLoadState('networkidle', { timeout: 15_000 }).catch(() => {});
-  await expect(page.getByRole('link', { name: 'View Watchlist Entry' })).toBeVisible({ timeout: 15_000 });
+  await expect(page.getByRole('link', { name: 'View Watchlist entry' })).toBeVisible({ timeout: 15_000 });
 }
 
 // The header box is one control with two datasets: Catalog suggests TMDB results,

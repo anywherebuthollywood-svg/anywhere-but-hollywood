@@ -234,7 +234,7 @@ async function signOut(page) {
     await page.locator('#iot-menu-left a[data-abh-signout="1"]').click();
     return;
   }
-  await page.locator('.abh-header-account a', { hasText: 'Sign Out' }).click();
+  await page.locator('.abh-header-account a', { hasText: 'Sign out' }).click();
 }
 
 async function expectSignedIn(page) {
@@ -244,7 +244,7 @@ async function expectSignedIn(page) {
     await closeDrawer(page);
     return;
   }
-  await expect(page.locator('.abh-header-account')).toContainText('Sign Out');
+  await expect(page.locator('.abh-header-account')).toContainText('Sign out');
 }
 
 async function expectSignedOut(page) {
@@ -256,14 +256,14 @@ async function expectSignedOut(page) {
     await closeDrawer(page);
     return;
   }
-  await expect(page.locator('.abh-header-account')).toContainText('Sign In');
+  await expect(page.locator('.abh-header-account')).toContainText('Sign in');
 }
 
 async function expectNoStaffEditLinks(scope) {
-  await expect(scope.getByRole('link', { name: 'Edit Writeup', exact: true })).toHaveCount(0);
-  await expect(scope.getByRole('link', { name: 'Edit Movie', exact: true })).toHaveCount(0);
-  await expect(scope.getByRole('link', { name: 'Edit Page', exact: true })).toHaveCount(0);
-  await expect(scope.getByRole('link', { name: 'Edit Post', exact: true })).toHaveCount(0);
+  await expect(scope.getByRole('link', { name: 'Edit writeup', exact: true })).toHaveCount(0);
+  await expect(scope.getByRole('link', { name: 'Edit movie', exact: true })).toHaveCount(0);
+  await expect(scope.getByRole('link', { name: 'Edit page', exact: true })).toHaveCount(0);
+  await expect(scope.getByRole('link', { name: 'Edit post', exact: true })).toHaveCount(0);
 }
 
 function contextOptions(testInfo) {

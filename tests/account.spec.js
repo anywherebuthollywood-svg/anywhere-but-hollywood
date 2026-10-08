@@ -76,8 +76,8 @@ test.describe('account', () => {
     await expect(page.locator('.abh-guest-keep')).toBeVisible();
 
     await signIn(page, VERIFIED, PASSWORD, { redirectTo: movieUrl });
-    await expect(page.getByRole('link', { name: 'View Watchlist Entry' })).toBeVisible({ timeout: 20_000 });
-    await page.getByRole('link', { name: 'View Watchlist Entry' }).click();
+    await expect(page.getByRole('link', { name: 'View Watchlist entry' })).toBeVisible({ timeout: 20_000 });
+    await page.getByRole('link', { name: 'View Watchlist entry' }).click();
     await expect(page.locator('.movie-rating [role="img"]')).toHaveAttribute('aria-label', /Rated 4\.0 out of 5/);
     await signOut(page);
   });
@@ -86,25 +86,25 @@ test.describe('account', () => {
     wp('forget-register');
     await openFirstWriteup(page);
     await page.getByRole('radio', { name: '4 stars' }).click();
-    await page.getByRole('button', { name: 'Create a Free Account' }).click();
+    await page.getByRole('button', { name: 'Create a free account' }).click();
     const prompt = page.locator('#abh-login-prompt');
     await expect(prompt).toBeVisible();
-    await expect(prompt).toContainText('Keep Your Log');
-    await prompt.getByRole('link', { name: 'Join Free' }).click();
+    await expect(prompt).toContainText('Keep your log');
+    await prompt.getByRole('link', { name: 'Join free' }).click();
     await expect(page).toHaveURL(/\/register\/?/);
 
     await page.locator('#abh-user-login').fill(REGISTER);
     await page.locator('#abh-user-email').fill(`${REGISTER}@example.com`);
     await page.locator('#abh-user-pass').fill(PASSWORD);
     await page.locator('#abh-user-pass2').fill('Different-1');
-    await page.getByRole('button', { name: 'Create Account' }).click();
+    await page.getByRole('button', { name: 'Create account' }).click();
     await expect(page.locator('.abh-register-errors')).toContainText('Passwords do not match.');
 
     await page.locator('#abh-user-pass').fill(PASSWORD);
     await page.locator('#abh-user-pass2').fill(PASSWORD);
-    await page.getByRole('button', { name: 'Create Account' }).click();
+    await page.getByRole('button', { name: 'Create account' }).click();
     await expect(page).not.toHaveURL(/\/register\/?/);
-    await expect(page.getByRole('link', { name: 'View Watchlist Entry' })).toBeVisible({ timeout: 20_000 });
+    await expect(page.getByRole('link', { name: 'View Watchlist entry' })).toBeVisible({ timeout: 20_000 });
     await expectSignedIn(page);
     await expect(page.getByRole('button', { name: 'I Watched This' })).toHaveCount(0);
 

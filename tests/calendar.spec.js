@@ -78,7 +78,7 @@ async function openJournal(page) {
   if (await add.count()) {
     await add.click();
   } else {
-    await page.getByRole('button', { name: 'Edit Entry' }).click();
+    await page.getByRole('button', { name: 'Edit entry' }).click();
   }
   const modal = page.locator('#abh-library-journal-modal');
   await expect(modal).toBeVisible();
@@ -190,7 +190,7 @@ test.describe('library calendar', { tag: '@local' }, () => {
     await checkWatched(modal);
     await tap(modal.locator('.abh-library-viewing').first().getByRole('button', { name: 'Today' }));
     await saveJournal(page, modal);
-    await expect(page.getByRole('link', { name: 'View Watchlist Entry' })).toBeVisible();
+    await expect(page.getByRole('link', { name: 'View Watchlist entry' })).toBeVisible();
 
     const cal = await openCalendar(page);
     const today = await cal.getAttribute('data-today');
@@ -214,23 +214,23 @@ test.describe('library calendar', { tag: '@local' }, () => {
     const first = modal.locator('.abh-library-viewing').first();
     await setViewingParts(first, { year, month });
 
-    await modal.getByRole('button', { name: 'Add Watch' }).click();
+    await modal.getByRole('button', { name: 'Add watch' }).click();
     await setViewingParts(modal.locator('.abh-library-viewing').nth(1), { year });
 
-    await modal.getByRole('button', { name: 'Add Watch' }).click();
+    await modal.getByRole('button', { name: 'Add watch' }).click();
     const undated = modal.locator('.abh-library-viewing').nth(2);
     await setViewingParts(undated, {});
     await undated.locator('.abh-library-viewing-format-input').selectOption('Streaming');
 
     await saveJournal(page, modal);
-    await expect(page.getByRole('link', { name: 'View Watchlist Entry' })).toBeVisible();
+    await expect(page.getByRole('link', { name: 'View Watchlist entry' })).toBeVisible();
 
     const cal = await openCalendar(page);
-    await expect(cal.locator('.abh-log-cal-bucket[data-kind="month"]')).toContainText('Sometime This Month');
+    await expect(cal.locator('.abh-log-cal-bucket[data-kind="month"]')).toContainText('Sometime this month');
     await expect(cal.locator('.abh-log-cal-bucket[data-kind="month"] .abh-log-cal-item')).toContainText(title);
     await expect(cal.locator('.abh-log-cal-bucket[data-kind="year"]')).toContainText(`Sometime in ${year}`);
     await expect(cal.locator('.abh-log-cal-bucket[data-kind="year"] .abh-log-cal-item')).toContainText(title);
-    await expect(cal.locator('.abh-log-cal-bucket[data-kind="undated"]')).toContainText('No Watch Date');
+    await expect(cal.locator('.abh-log-cal-bucket[data-kind="undated"]')).toContainText('No watch date');
     await expect(cal.locator('.abh-log-cal-bucket[data-kind="undated"] .abh-log-cal-item')).toContainText(title);
   });
 
