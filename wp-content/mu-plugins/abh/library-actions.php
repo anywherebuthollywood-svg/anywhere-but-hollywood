@@ -698,6 +698,34 @@ document.addEventListener("DOMContentLoaded", function () {
     if (visit) focusQuiet(visit);
   }
 
+  // The on-screen keyboard shrinks the journal sheet, and iOS re-homes the
+  // form's scroll area to the top when it does. Because the note fields are the
+  // tallest thing in that scroll area, the field a member just tapped is pushed
+  // below the fold: the sheet reads as if the text fields vanished, leaving only
+  // the toggle, the date, the stars, and Save. Bring the focused field back into
+  // view after it takes focus, and again whenever the visual viewport resizes
+  // (the keyboard opening or closing).
+  function revealJournalFocus() {
+    if (!journalModal || journalModal.hidden) return;
+    var scroller = journalModal.querySelector(".abh-library-journal-scroll");
+    var el = document.activeElement;
+    if (!scroller || !el || !scroller.contains(el)) return;
+    if (typeof el.scrollIntoView === "function") {
+      el.scrollIntoView({ block: "nearest", inline: "nearest" });
+    }
+  }
+
+  function revealJournalFocusSoon() {
+    // The scroll area's new height lands a beat after the resize starts, so one
+    // pass now and a couple of delayed passes catch the settled layout.
+    window.requestAnimationFrame(function () {
+      revealJournalFocus();
+      window.requestAnimationFrame(revealJournalFocus);
+    });
+    window.setTimeout(revealJournalFocus, 160);
+    window.setTimeout(revealJournalFocus, 360);
+  }
+
   function visibleActionButtons(root) {
     if (!root) return [];
     var nodes = root.querySelectorAll("a.abh-submit.button, button.abh-submit.button, button.abh-confirm-cancel, button.abh-confirm-ok, button.abh-confirm-close");
@@ -1387,6 +1415,12 @@ document.addEventListener("DOMContentLoaded", function () {
         closeJournal();
       }
     });
+    // Tapping a note field beside the keyboard slides that field out of the
+    // scroll area's shorter viewport, so pull it back as soon as it focuses.
+    journalModal.addEventListener("focusin", revealJournalFocusSoon);
+    if (window.visualViewport) {
+      window.visualViewport.addEventListener("resize", revealJournalFocusSoon);
+    }
     var journalForm = journalModal.querySelector("form.abh-library-journal");
     if (journalForm) {
       journalForm.addEventListener("change", function (e) {
