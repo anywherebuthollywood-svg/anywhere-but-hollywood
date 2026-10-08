@@ -2843,8 +2843,8 @@ a.abh-header-shots:focus,
 }
 .header-library-invite-copy.is-icon svg {
 	display: block;
-	width: 22px;
-	height: 22px;
+	width: 26px;
+	height: 26px;
 }
 .header-library-invite-copy.is-icon:hover,
 .header-library-invite-copy.is-icon:focus {
@@ -3121,39 +3121,46 @@ a.abh-header-shots:focus,
 .nav-bar-inner .header-library-invite-copy span {
 	display: none;
 }
+/* The nav bar used to hold the category menu; that now rides inside the gold
+   invite box, so the emptied nav is hidden. An empty flex item would otherwise
+   add the row gap before the box, nudging it off the page grid. */
 .nav-bar-inner #site-navigation {
-	flex: 0 0 auto;
-	width: auto;
-	max-width: none;
-	display: flex;
-	align-items: center;
-	gap: 12px;
+	display: none;
 }
 .nav-bar-inner #primary-menu,
 .nav-bar-inner .menu-iot-menu-main-container {
 	display: none !important;
 }
+/* The category menu lives inside the gold invite box, so it drops the standalone
+   pill chrome and reads as one more control on that row. */
 .abh-browse-nav {
 	display: flex;
 	align-items: center;
-	gap: 12px;
 	flex: 0 0 auto;
+	align-self: center;
 }
 .abh-browse-menu {
 	position: relative;
 }
+/* The trigger follows the invite box's own link convention: white at rest,
+   gold on hover, so it reads as one more control on the gold row. */
 .abh-browse-menu summary {
 	list-style: none;
 	cursor: pointer;
 	color: #fff;
 	font-weight: 700;
-	font-size: 0.95rem;
+	font-size: 14px;
+	letter-spacing: .02em;
 	line-height: 1;
-	padding: 8px 28px 8px 12px;
+	padding: 8px 24px 8px 8px;
 	border-radius: 999px;
-	background: #162129;
-	border: 1px solid #3d5563;
+	background: transparent;
+	border: 0;
 	position: relative;
+}
+.abh-browse-menu summary:hover,
+.abh-browse-menu summary:focus {
+	color: #F4C15A;
 }
 .abh-browse-menu summary::-webkit-details-marker {
 	display: none;
@@ -3161,17 +3168,17 @@ a.abh-header-shots:focus,
 .abh-browse-menu summary::after {
 	content: "";
 	position: absolute;
-	right: 12px;
+	right: 8px;
 	top: 50%;
 	width: 0;
 	height: 0;
 	border-left: 4px solid transparent;
 	border-right: 4px solid transparent;
-	border-top: 5px solid #c5d0d6;
+	border-top: 5px solid currentColor;
 	transform: translateY(-40%);
 }
 .abh-browse-menu[open] summary {
-	border-color: #C98C28;
+	color: #F4C15A;
 }
 .abh-browse-menu ul {
 	position: absolute;
@@ -3205,10 +3212,10 @@ a.abh-header-shots:focus,
 	background: #2A4657;
 }
 /* The watchlist row, and the shelf pill that names it, carry the site's gold
-   accent. The id prefix plus !important outranks the parent theme's generic
-   nav-link colour, which otherwise wins over our own .abh-browse-menu rules. */
-#site-navigation .abh-browse-menu summary.is-watchlist,
-#site-navigation .abh-browse-menu a[data-abh-library="1"] {
+   accent. The menu now rides inside the gold invite box, and the !important
+   keeps the accent ahead of the other links in the dropdown. */
+.header-library-invite .abh-browse-menu summary.is-watchlist,
+.header-library-invite .abh-browse-menu a[data-abh-library="1"] {
 	color: #F4C15A !important;
 }
 .abh-footer-contact:hover,

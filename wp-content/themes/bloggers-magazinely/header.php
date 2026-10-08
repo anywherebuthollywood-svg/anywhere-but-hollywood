@@ -61,9 +61,6 @@
 <div class="navigation-outer-wrapper">
 	<div class="grid-container nav-bar-inner">
 		<nav id="site-navigation" class="main-navigation large-12 medium-12 small-12 cell">
-			<?php if ( function_exists( 'abh_render_browse_nav' ) ) : ?>
-				<?php abh_render_browse_nav(); ?>
-			<?php endif; ?>
 			<?php
 			wp_nav_menu( array(
 				'theme_location' => 'menu-1',

@@ -48,6 +48,9 @@ function abh_render_header_library_invite() {
 	<div class="header-library-invite-dock">
 		<div class="header-library-invite<?php echo is_user_logged_in() ? ' is-logged-in' : ''; ?>">
 			<button type="button" class="iot-menu-left-open" aria-label="Open menu"><span class="dashicons dashicons-menu"></span></button>
+			<?php if ( function_exists( 'abh_render_browse_nav' ) ) : ?>
+				<?php abh_render_browse_nav(); ?>
+			<?php endif; ?>
 			<?php if ( ! $abh_hide_invite_copy ) : ?>
 			<a class="header-library-invite-copy<?php echo is_user_logged_in() ? ' is-icon' : ''; ?><?php echo ( is_user_logged_in() && $on_library ) ? ' is-current' : ''; ?>" href="<?php echo esc_url( $abh_invite_url ); ?>"<?php echo is_user_logged_in() ? ' aria-label="' . esc_attr( $abh_invite_title ) . '" data-tooltip="' . esc_attr( $abh_invite_title ) . '"' : ''; ?><?php echo ( is_user_logged_in() && $on_library ) ? ' aria-current="page"' : ''; ?>>
 				<?php if ( is_user_logged_in() && function_exists( 'abh_library_view_icon' ) ) : ?>
