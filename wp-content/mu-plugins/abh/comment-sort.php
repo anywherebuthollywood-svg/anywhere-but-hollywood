@@ -4,9 +4,10 @@
  *
  * Comments are not paginated (page_comments is off), so every top-level thread
  * is present in the DOM. This adds a small toolbar that reorders the top-level
- * threads client-side by Top (most liked), Newest, or Oldest. Replies stay in
- * chronological order inside their parent thread because only the top-level
- * <li> elements are reordered; each keeps its nested <ol class="children">.
+ * threads client-side by Top (most liked), Newest (the default), or Oldest.
+ * Replies stay in chronological order inside their parent thread because only
+ * the top-level <li> elements are reordered; each keeps its nested
+ * <ol class="children">.
  */
 
 if ( ! defined( 'ABSPATH' ) ) {
@@ -38,7 +39,7 @@ add_action(
 		$css .= '#abh-comment-sort-dropdown{min-width:0;width:7rem!important;height:36px;padding:0 1.85rem 0 .7rem!important;font-size:13px;line-height:34px}';
 		$css .= '.abh-comment-sort-control::after{right:8px}';
 		$css .= '}';
-		wp_register_style( 'abh-comment-sort', false, array(), '1.2' );
+		wp_register_style( 'abh-comment-sort', false, array(), '1.3' );
 		wp_enqueue_style( 'abh-comment-sort' );
 		wp_add_inline_style( 'abh-comment-sort', $css );
 
@@ -46,7 +47,10 @@ add_action(
 (function () {
   var STORE_KEY = "abhCommentSort";
   var MODES = { top: 1, newest: 1, oldest: 1 };
-  var DEFAULT_MODE = "oldest";
+  var DEFAULT_MODE = "newest";
+  // Top-level threads render oldest-first (comment_order = asc), so "oldest" is
+  // the one mode that needs no DOM work on load; every other mode does.
+  var SERVER_ORDER = "oldest";
 
   function readPref() {
     try {
@@ -146,8 +150,8 @@ add_action(
       list.parentNode.insertBefore(toolbar, list);
     }
 
-    // Only reorder on load if the stored preference differs from server order.
-    if (mode !== DEFAULT_MODE) {
+    // Only reorder on load if the chosen mode differs from what the server sent.
+    if (mode !== SERVER_ORDER) {
       applySort(list, mode);
     }
 
@@ -169,7 +173,7 @@ add_action(
   }
 })();
 JS;
-		wp_register_script( 'abh-comment-sort', false, array(), '1.2', true );
+		wp_register_script( 'abh-comment-sort', false, array(), '1.3', true );
 		wp_enqueue_script( 'abh-comment-sort' );
 		wp_add_inline_script( 'abh-comment-sort', $js );
 	},

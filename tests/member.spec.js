@@ -647,6 +647,9 @@ test.describe('member', () => {
     await owner.reload();
     const threads = owner.locator('#comments ol.comment-list > li.comment');
     const sort = owner.locator('#abh-comment-sort-dropdown');
+    // A fresh context has no stored preference, so the toolbar defaults to Newest.
+    await expect(sort).toHaveValue('newest');
+    await expect(threads.first()).toContainText(newer);
     await sort.selectOption('newest');
     await expect(threads.first()).toContainText(newer);
     await sort.selectOption('oldest');
