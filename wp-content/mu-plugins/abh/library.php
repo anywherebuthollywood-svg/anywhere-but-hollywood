@@ -774,8 +774,24 @@ function abh_library_grid_markup( $items ) {
 		$html .= '</a>';
 		// Title and year sit beneath the cropped poster, matching the public
 		// profile tiles (.abh-profile-tile) so both grids read the same way.
-		$html .= '<div class="abh-library-tile-meta">';
+		// A watched film also carries its latest watch date after the title,
+		// set off by a pipe: the phone breakpoint shows the compact form
+		// (Jun 3, 2026) and wider screens the full month name (June 3, 2026).
+		$watched_html = '';
+		$watched_raw  = isset( $row['watched_at'] ) ? (string) $row['watched_at'] : '';
+		if ( $watched_raw !== '' && function_exists( 'abh_library_format_watched_at' ) ) {
+			$watched_full    = abh_library_format_watched_at( $watched_raw );
+			$watched_compact = abh_library_format_watched_at( $watched_raw, true );
+			if ( $watched_full !== '' ) {
+				$watched_html  = '<span class="abh-library-tile-watched"> | Watched ';
+				$watched_html .= '<span class="abh-watched-full">' . esc_html( $watched_full ) . '</span>';
+				$watched_html .= '<span class="abh-watched-compact">' . esc_html( $watched_compact ) . '</span>';
+				$watched_html .= '</span>';
+			}
+		}
+		$html .= '<div class="abh-library-tile-meta' . ( $watched_html !== '' ? ' has-watched' : '' ) . '">';
 		$html .= '<a class="abh-library-tile-title" href="' . esc_url( $href ) . '">' . esc_html( $label ) . '</a>';
+		$html .= $watched_html;
 		$html .= '</div></div>';
 	}
 	$html .= '</div>';
@@ -1348,6 +1364,15 @@ add_action(
 		$css .= '.abh-library-tile-meta{margin-top:8px;}';
 		$css .= '.abh-library-tile-title{display:block;font-size:.9rem;font-weight:600;color:#2A4657;line-height:1.3;text-decoration:none;overflow-wrap:anywhere;}';
 		$css .= '.abh-library-tile-title:hover,.abh-library-tile-title:focus{color:#D48B1F;}';
+		// Watch date set off from the title by a pipe. The title drops from a
+		// block to an inline box only on tiles that carry a date, so the two
+		// flow on one line; the phone breakpoint trims the date to its
+		// compact form. Muted so the gold title stays the loud part.
+		$css .= '.abh-library-tile-meta.has-watched .abh-library-tile-title{display:inline;}';
+		$css .= '.abh-library-tile-watched{font-size:.8rem;font-weight:500;color:#5c6f7c;line-height:1.3;overflow-wrap:anywhere;}';
+		$css .= 'html[data-abh-theme="dark"] .abh-library-tile-watched{color:var(--abh-muted);}';
+		$css .= '.abh-watched-compact{display:none;}';
+		$css .= '@media (max-width:480px){.abh-watched-full{display:none;}.abh-watched-compact{display:inline;}}';
 		// Phone layout: the grid is a single full-width column there, so a 2:3
 		// portrait poster stands far taller than it is wide and swallows the
 		// screen. Crop the poster to a short landscape band — the same crop the
