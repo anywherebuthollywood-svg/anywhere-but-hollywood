@@ -679,6 +679,7 @@ add_action(
 @media (max-width: 782px) { .abh-compose-wrap .abh-claude-brief { grid-template-columns: 1fr; } }
 .abh-compose-wrap .abh-field label { display: block; font-weight: 600; margin: 0 0 .35rem; }
 .abh-compose-wrap .abh-writeup-head { display: flex; align-items: center; justify-content: space-between; gap: .75rem; margin: 0 0 .35rem; flex-wrap: wrap; }
+.abh-compose-wrap .abh-writeup-actions { display: inline-flex; flex-wrap: wrap; gap: .4rem; }
 .abh-compose-wrap .abh-writeup-head label { margin: 0; }
 .abh-compose-wrap .abh-physical-buttons { display: flex; flex-wrap: wrap; gap: .4rem; margin-left: auto; }
 .abh-compose-wrap .abh-writeup-label { display: inline-flex; align-items: baseline; gap: .5rem; }
@@ -687,6 +688,10 @@ add_action(
 .abh-compose-wrap .abh-claude-samples > summary { cursor: pointer; font-weight: 600; }
 .abh-compose-wrap .abh-claude-sample { margin: 1rem 0 0; padding-top: 1rem; border-top: 1px solid #dcdcde; }
 .abh-compose-wrap .abh-claude-sample:first-of-type { margin-top: .75rem; }
+.abh-compose-wrap .abh-fact-check { margin: .75rem 0 0; padding: .75rem 1rem; background: #fff8e5; border: 1px solid #dcdcde; border-left: 4px solid #dba617; border-radius: 6px; }
+.abh-compose-wrap .abh-fact-check-head { margin: 0 0 .4rem; }
+.abh-compose-wrap .abh-fact-check-head .description { font-weight: 400; }
+.abh-compose-wrap .abh-fact-check-body { line-height: 1.5; white-space: pre-wrap; }
 .abh-compose-wrap .abh-claude-sample-title { margin: 0 0 .4rem; font-weight: 600; }
 .abh-compose-wrap .abh-claude-sample-text { white-space: normal; line-height: 1.5; }
 .abh-compose-wrap .abh-suggest-steer { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; margin: .5rem 0 0; }
@@ -1617,6 +1622,7 @@ function abh_compose_writeup_page() {
 	$saved_suggestions = function_exists( 'abh_claude_stored_suggestions' ) ? abh_claude_stored_suggestions() : array();
 	$claude_ready = function_exists( 'abh_claude_api_key' ) && abh_claude_api_key() !== '';
 	$claude_physical = function_exists( 'abh_claude_physical_ready' ) && abh_claude_physical_ready();
+	$claude_fact_check = function_exists( 'abh_claude_fact_check_ready' ) && abh_claude_fact_check_ready();
 	$physical_catalogs = function_exists( 'abh_physical_catalog_any_ready' ) && abh_physical_catalog_any_ready();
 	$physical_buttons = function_exists( 'abh_physical_search_buttons' ) ? abh_physical_search_buttons() : array();
 	$physical_ready = $claude_physical || $physical_catalogs;
@@ -2028,7 +2034,12 @@ function abh_compose_writeup_page() {
 							<label for="abh_writeup">Writeup</label>
 							<span id="abh_writeup_words" class="description"></span>
 						</span>
+						<span class="abh-writeup-actions">
 							<button type="button" class="button abh-claude-for-tmdb" id="abh_claude_draft" <?php disabled( ! $claude_ready ); ?>>Draft With Claude</button>
+							<?php if ( $claude_fact_check ) : ?>
+								<button type="button" class="button abh-claude-for-tmdb" id="abh_claude_fact_check">Fact check</button>
+							<?php endif; ?>
+						</span>
 					</div>
 					<textarea class="abh-writeup" name="abh_writeup" id="abh_writeup"><?php echo esc_textarea( $sticky_write ); ?></textarea>
 					<?php if ( is_wp_error( $result ) && $result->get_error_code() === 'abh_title_mismatch' ) : ?>
@@ -2043,6 +2054,12 @@ function abh_compose_writeup_page() {
 						<?php endif; ?>
 					<?php else : ?>
 						<p class="description abh-claude-for-tmdb" id="abh_claude_status">Add an <a href="<?php echo esc_url( $claude_settings ); ?>">Anthropic API Key</a> to draft the writeup with Claude.</p>
+					<?php endif; ?>
+					<?php if ( $claude_fact_check ) : ?>
+						<div class="abh-fact-check abh-claude-for-tmdb" id="abh_fact_check_panel" hidden>
+							<p class="abh-fact-check-head"><strong>Fact check</strong> <span class="description" id="abh_fact_check_note"></span></p>
+							<div class="abh-fact-check-body" id="abh_fact_check_body"></div>
+						</div>
 					<?php endif; ?>
 				</div>
 				<?php
@@ -3088,6 +3105,67 @@ function abh_compose_writeup_page() {
 					})
 					.then(function () {
 						draftBtn.disabled = false;
+					});
+			});
+		}
+
+		var factBtn = document.getElementById("abh_claude_fact_check");
+		var factPanel = document.getElementById("abh_fact_check_panel");
+		var factBody = document.getElementById("abh_fact_check_body");
+		var factNote = document.getElementById("abh_fact_check_note");
+		function setFactCheck(report, note) {
+			if (!factPanel || !factBody) return;
+			factBody.textContent = report || "";
+			if (factNote) factNote.textContent = note || "";
+			factPanel.hidden = !report;
+		}
+		if (factBtn && writeupEl && claudeReady) {
+			factBtn.addEventListener("click", function () {
+				var text = writeupEl.value.trim();
+				if (!text) {
+					setDraftStatus("Draft a writeup before you check it.");
+					writeupEl.focus();
+					return;
+				}
+				var mode = "tmdb";
+				var checked = form.querySelector(".abh-compose-modes input:checked");
+				if (checked) mode = checked.value;
+				var movieId = movieIdInput ? movieIdInput.value : "";
+				var tmdbId = tmdbIdInput ? tmdbIdInput.value.trim() : "";
+				var titleEl = document.getElementById("abh_title");
+				var yearEl = document.getElementById("abh_year");
+				var directorEl = document.getElementById("abh_director");
+				var overviewEl = document.getElementById("abh_overview");
+				factBtn.disabled = true;
+				setFactCheck("", "");
+				setDraftStatus("Fact checking…");
+				var fd = new FormData();
+				fd.append("action", "abh_claude_fact_check");
+				fd.append("nonce", claudeNonce);
+				fd.append("mode", mode);
+				fd.append("movie_id", movieId);
+				fd.append("tmdb_id", tmdbId);
+				fd.append("title", titleEl ? titleEl.value.trim() : "");
+				fd.append("year", yearEl ? yearEl.value : "");
+				fd.append("director", directorEl ? directorEl.value : "");
+				fd.append("overview", overviewEl ? overviewEl.value : "");
+				fd.append("writeup", text);
+				fetch(ajaxUrl, { method: "POST", body: fd, credentials: "same-origin" })
+					.then(function (r) { return r.json(); })
+					.then(function (json) {
+						if (!json.success) {
+							setDraftStatus(json.data && json.data.message ? json.data.message : "Fact check failed.");
+							return;
+						}
+						var report = (json.data && json.data.report) ? String(json.data.report) : "";
+						setFactCheck(report, "Claude checked the draft against the web. It did not change the writeup.");
+						setDraftStatus("Fact check done. Read the findings below the box.");
+					})
+					.catch(function () {
+						setDraftStatus("Fact check failed. Try again.");
+					})
+					.then(function () {
+						factBtn.disabled = false;
 					});
 			});
 		}

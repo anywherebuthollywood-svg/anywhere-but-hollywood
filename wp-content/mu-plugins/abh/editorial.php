@@ -537,6 +537,7 @@ add_action(
 				$physical_buttons  = $can_physical && function_exists( 'abh_physical_search_buttons' ) ? abh_physical_search_buttons() : array();
 				$physical_catalogs = function_exists( 'abh_physical_catalog_any_ready' ) && abh_physical_catalog_any_ready();
 				$claude_ready      = $can_claude && ( $claude_is_draft || $claude_is_catalog );
+				$claude_fact_check = function_exists( 'abh_claude_fact_check_ready' ) && abh_claude_fact_check_ready();
 				if ( $claude_ready ) {
 					$saved_angle   = (string) get_post_meta( $post->ID, 'abh_claude_angle', true );
 					$saved_related = function_exists( 'abh_claude_related_cards' ) ? abh_claude_related_cards( get_post_meta( $post->ID, 'abh_claude_related_ids', true ) ) : array();
@@ -557,10 +558,18 @@ add_action(
 				echo '<p style="display:flex;align-items:center;justify-content:space-between;gap:.75rem;margin:0 0 .35rem">';
 				echo '<span style="display:inline-flex;align-items:baseline;gap:.5rem"><label for="abh_editorial_text"><strong>Writeup</strong></label> <span id="abh_editorial_words" class="description"></span></span>';
 				if ( $claude_ready ) {
+					echo '<span style="display:inline-flex;flex-wrap:wrap;gap:.4rem">';
 					echo '<button type="button" class="button" id="abh_editorial_claude">Draft With Claude</button>';
+					if ( $claude_fact_check ) {
+						echo '<button type="button" class="button" id="abh_editorial_fact_check">Fact check</button>';
+					}
+					echo '</span>';
 				}
 				echo '</p>';
 				echo '<textarea id="abh_editorial_text" name="abh_editorial" rows="12" style="width:100%">' . esc_textarea( $text ) . '</textarea>';
+				if ( $claude_ready && $claude_fact_check ) {
+					echo '<div id="abh_editorial_fact_check_panel" hidden style="margin:.75rem 0 0;padding:.75rem 1rem;background:#fff8e5;border:1px solid #dcdcde;border-left:4px solid #dba617;border-radius:6px"><p style="margin:0 0 .4rem"><strong>Fact check</strong> <span class="description" id="abh_editorial_fact_check_note"></span></p><div id="abh_editorial_fact_check_body" style="line-height:1.5;white-space:pre-wrap"></div></div>';
+				}
 				if ( $claude_ready ) {
 					$claude_nonce = wp_create_nonce( 'abh_claude_draft' );
 					$claude_manual = get_post_meta( $post->ID, 'abh_manual_movie', true ) === '1';
@@ -720,6 +729,52 @@ add_action(
       })
       .then(function(){ btn.disabled = false; });
   });
+  var factBtn = document.getElementById("abh_editorial_fact_check");
+  var factPanel = document.getElementById("abh_editorial_fact_check_panel");
+  var factBody = document.getElementById("abh_editorial_fact_check_body");
+  var factNote = document.getElementById("abh_editorial_fact_check_note");
+  function setFactCheck(report, note) {
+    if (!factPanel || !factBody) return;
+    factBody.textContent = report || "";
+    if (factNote) factNote.textContent = note || "";
+    factPanel.hidden = !report;
+  }
+  if (factBtn && box) {
+    factBtn.addEventListener("click", function(e){
+      e.preventDefault();
+      var text = box.value.trim();
+      if (!text) {
+        if (status) status.textContent = "Draft a writeup before you check it.";
+        box.focus();
+        return;
+      }
+      factBtn.disabled = true;
+      setFactCheck("", "");
+      if (status) status.textContent = "Fact checking…";
+      var fd = new FormData();
+      fd.append("action", "abh_claude_fact_check");
+      fd.append("nonce", ' . wp_json_encode( $claude_nonce ) . ');
+      fd.append("mode", ' . wp_json_encode( $claude_manual ? 'manual' : 'tmdb' ) . ');
+      fd.append("movie_id", movieId);
+      fd.append("tmdb_id", ' . wp_json_encode( $claude_tmdb ) . ');
+      fd.append("writeup", text);
+      fetch(ajaxurl, { method: "POST", body: fd, credentials: "same-origin" })
+        .then(function(r){ return r.json(); })
+        .then(function(json){
+          if (!json.success) {
+            if (status) status.textContent = (json.data && json.data.message) ? json.data.message : "Fact check failed.";
+            return;
+          }
+          var report = (json.data && json.data.report) ? String(json.data.report) : "";
+          setFactCheck(report, "Claude checked the draft against the web. It did not change the writeup.");
+          if (status) status.textContent = "Fact check done. Read the findings below the box.";
+        })
+        .catch(function(){
+          if (status) status.textContent = "Fact check failed. Try again.";
+        })
+        .then(function(){ factBtn.disabled = false; });
+    });
+  }
 })();
 </script>';
 				}

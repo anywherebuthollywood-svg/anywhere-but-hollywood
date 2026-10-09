@@ -68,6 +68,19 @@ function abh_claude_physical_ready() {
 	return abh_claude_physical_search_enabled() && abh_claude_api_key() !== '';
 }
 
+/**
+ * Whether the optional fact check may run a web search over a drafted writeup.
+ * Off by default: every check spends web searches, so asking Claude is a
+ * deliberate choice on its own button.
+ */
+function abh_claude_fact_check_enabled() {
+	return (string) get_option( 'abh_claude_fact_check', '0' ) !== '0';
+}
+
+function abh_claude_fact_check_ready() {
+	return abh_claude_fact_check_enabled() && abh_claude_api_key() !== '';
+}
+
 function abh_claude_settings_url() {
 	return function_exists( "abh_settings_url" ) ? abh_settings_url( "writeups" ) : admin_url( "options-general.php?page=abh-claude" );
 }
@@ -185,6 +198,7 @@ function abh_claude_settings_page() {
 			update_option( 'abh_anthropic_physical_model', $physical_model, false );
 		}
 		update_option( 'abh_claude_physical_search', empty( $_POST['abh_claude_physical_search'] ) ? '0' : '1', false );
+		update_option( 'abh_claude_fact_check', empty( $_POST['abh_claude_fact_check'] ) ? '0' : '1', false );
 		update_option( 'abh_physical_refresh', empty( $_POST['abh_physical_refresh'] ) ? '0' : '1', false );
 		if ( isset( $_POST['abh_anthropic_workspace_id'] ) ) {
 			$workspace = sanitize_text_field( wp_unslash( $_POST['abh_anthropic_workspace_id'] ) );
@@ -266,6 +280,9 @@ function abh_claude_settings_page() {
 	echo '</td></tr><tr><th>Claude Physical Search</th><td>';
 	echo '<label><input type="checkbox" name="abh_claude_physical_search" value="1"' . checked( abh_claude_physical_search_enabled(), true, false ) . ' /> Let the automatic searches fall back to Claude</label>';
 	echo '<p class="description">Off by default. On, drafting a writeup for a film with no editions asks Claude once the databases come up short, and so does the nightly refresh. <strong>Search With Claude</strong> on the movie editor and Compose asks Claude either way.</p>';
+	echo '</td></tr><tr><th>Fact Check Writeups</th><td>';
+	echo '<label><input type="checkbox" name="abh_claude_fact_check" value="1"' . checked( abh_claude_fact_check_enabled(), true, false ) . ' /> Fact check a draft against the web</label>';
+	echo '<p class="description">Off by default. On, a <strong>Fact check</strong> button appears under the writeup box on Compose and the movie editor. It sends the drafted writeup and the film facts to Claude with web search and lists the claims that are wrong or that the search could not confirm. It never edits the writeup. Each check runs up to six searches, billed on the API key above.</p>';
 	echo '</td></tr><tr><th><label for="abh_writeup_default_time">Default Publish Time</label></th><td>';
 	echo '<input type="time" id="abh_writeup_default_time" name="abh_writeup_default_time" value="' . esc_attr( abh_writeup_default_clock() ) . '" />';
 	$tz_label = function_exists( 'wp_timezone_string' ) ? wp_timezone_string() : '';
@@ -1177,14 +1194,15 @@ function abh_claude_split_draft_response( $text ) {
  * @param string $user
  * @param int    $max_tokens
  * @param bool   $search Look up current facts on the web before answering.
+ * @param string $model  Override the model. Empty picks the model for $search.
  * @return string|WP_Error
  */
-function abh_claude_message( $system, $user, $max_tokens, $search = false ) {
+function abh_claude_message( $system, $user, $max_tokens, $search = false, $model = '' ) {
 	$key = abh_claude_api_key();
 	if ( $key === '' ) {
 		return new WP_Error( 'abh_claude_key', 'Add an Anthropic API key under Settings → Writeup drafts.' );
 	}
-	$model    = $search ? abh_claude_physical_model() : abh_claude_model();
+	$model    = $model !== '' ? $model : ( $search ? abh_claude_physical_model() : abh_claude_model() );
 	$messages = array(
 		array(
 			'role'    => 'user',
@@ -1674,6 +1692,61 @@ function abh_ajax_claude_physical() {
 
 add_action( 'wp_ajax_abh_claude_physical', 'abh_ajax_claude_physical' );
 
+/**
+ * Prompt for the optional fact check. The drafted writeup goes in whole with a
+ * web search; the film facts ride along so Claude can resolve the names and
+ * dates in the draft instead of guessing at them.
+ *
+ * @param array  $facts
+ * @param string $text Drafted writeup.
+ * @return array
+ */
+function abh_claude_fact_check_messages( $facts, $text ) {
+	$system = 'You fact-check first drafts for Anywhere But Hollywood, a site about cult, independent, and international film.'
+		. ' Use the web_search tool to check the factual claims in the draft: names, dates, places, cast, crew, awards, box office, and release details.'
+		. "\n\nRules:\n"
+		. "- Report only the claims that are wrong or that you could not confirm. When a claim is right, leave it out.\n"
+		. "- Start each finding on its own line with a hyphen, in this shape: the claim as written - what you found - the source name.\n"
+		. "- Never rewrite the writeup. Never comment on style, grammar, or length. Facts only.\n"
+		. "- Never invent a source. When the search turned up nothing either way, say the claim was unconfirmed.\n"
+		. "- When every checkable claim holds up, reply with one line: No factual problems found.\n"
+		. "- Do not use em dashes. Use commas and periods.\n"
+		. '- Keep the whole report under 200 words. Plain text only.';
+	$user   = '';
+	$blocks = abh_claude_format_facts( $facts );
+	if ( $blocks !== '' ) {
+		$user .= "Film facts:\n\n" . $blocks . "\n\n";
+	}
+	$user .= "Draft writeup to check:\n\n" . trim( (string) $text ) . "\n\n";
+	$user .= 'Check the draft against the web. Report only the claims that are wrong or that you could not confirm.';
+	return array(
+		'system' => $system,
+		'user'   => $user,
+	);
+}
+
+/**
+ * Fact check a drafted writeup against the web.
+ *
+ * @param array  $facts
+ * @param string $text
+ * @return string|WP_Error Plain-text report of the problems found.
+ */
+function abh_claude_request_fact_check( $facts, $text ) {
+	if ( abh_claude_api_key() === '' ) {
+		return new WP_Error( 'abh_claude_key', 'Add an Anthropic API key under Settings → Writeup drafts.' );
+	}
+	if ( ! abh_claude_fact_check_enabled() ) {
+		return new WP_Error( 'abh_claude_fact_off', 'Fact check is off. Turn it on under Settings → Writeup drafts.' );
+	}
+	$text = trim( (string) $text );
+	if ( $text === '' ) {
+		return new WP_Error( 'abh_claude_fact_empty', 'Draft a writeup before you check it.' );
+	}
+	$messages = abh_claude_fact_check_messages( $facts, $text );
+	return abh_claude_message( $messages['system'], $messages['user'], 4096, true, abh_claude_model() );
+}
+
 function abh_ajax_claude_draft() {
 	check_ajax_referer( 'abh_claude_draft', 'nonce' );
 	if ( ! function_exists( 'abh_user_can_compose_writeup' ) || ! abh_user_can_compose_writeup() ) {
@@ -1754,6 +1827,55 @@ function abh_ajax_claude_draft() {
 }
 
 add_action( 'wp_ajax_abh_claude_draft', 'abh_ajax_claude_draft' );
+
+function abh_ajax_claude_fact_check() {
+	check_ajax_referer( 'abh_claude_draft', 'nonce' );
+	if ( ! function_exists( 'abh_user_can_compose_writeup' ) || ! abh_user_can_compose_writeup() ) {
+		wp_send_json_error( array( 'message' => 'You do not have permission to draft writeups.' ), 403 );
+	}
+	if ( function_exists( 'set_time_limit' ) ) {
+		set_time_limit( 120 );
+	}
+	$text = isset( $_POST['writeup'] ) ? abh_claude_trim_text( wp_unslash( (string) $_POST['writeup'] ), 8000 ) : '';
+	$text = trim( (string) $text );
+	if ( $text === '' ) {
+		wp_send_json_error( array( 'message' => 'Draft a writeup before you check it.' ), 400 );
+	}
+	$mode = isset( $_POST['mode'] ) ? sanitize_key( wp_unslash( $_POST['mode'] ) ) : 'tmdb';
+	if ( ! in_array( $mode, array( 'tmdb', 'manual' ), true ) ) {
+		$mode = 'tmdb';
+	}
+	$tmdb = isset( $_POST['tmdb_id'] ) ? (string) wp_unslash( $_POST['tmdb_id'] ) : '';
+	$tmdb = function_exists( 'abh_normalize_tmdb_id' ) ? abh_normalize_tmdb_id( $tmdb ) : preg_replace( '/[^0-9]/', '', $tmdb );
+	$year = isset( $_POST['year'] ) ? preg_replace( '/[^0-9]/', '', (string) wp_unslash( $_POST['year'] ) ) : '';
+	if ( strlen( $year ) !== 4 ) {
+		$year = '';
+	}
+	$facts = abh_claude_collect_facts(
+		array(
+			'mode'     => $mode,
+			'movie_id' => isset( $_POST['movie_id'] ) ? (int) $_POST['movie_id'] : 0,
+			'tmdb_id'  => $tmdb,
+			'title'    => isset( $_POST['title'] ) ? sanitize_text_field( wp_unslash( $_POST['title'] ) ) : '',
+			'year'     => $year,
+			'director' => isset( $_POST['director'] ) ? sanitize_text_field( wp_unslash( $_POST['director'] ) ) : '',
+			'overview' => isset( $_POST['overview'] ) ? sanitize_textarea_field( wp_unslash( $_POST['overview'] ) ) : '',
+		)
+	);
+	if ( is_wp_error( $facts ) ) {
+		// The film facts are context for the check, not the check itself. A
+		// draft with no facts attached can still be checked on its own.
+		$facts = array();
+	}
+	$report = abh_claude_request_fact_check( $facts, $text );
+	if ( is_wp_error( $report ) ) {
+		$status = $report->get_error_code() === 'abh_claude_key' ? 400 : 502;
+		wp_send_json_error( array( 'message' => $report->get_error_message() ), $status );
+	}
+	wp_send_json_success( array( 'report' => $report ) );
+}
+
+add_action( 'wp_ajax_abh_claude_fact_check', 'abh_ajax_claude_fact_check' );
 
 function abh_ajax_claude_related() {
 	check_ajax_referer( 'abh_claude_related', 'nonce' );
