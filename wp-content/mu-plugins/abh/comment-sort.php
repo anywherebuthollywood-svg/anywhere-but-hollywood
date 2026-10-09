@@ -4,9 +4,10 @@
  *
  * Comments are not paginated (page_comments is off), so every top-level thread
  * is present in the DOM. This adds a small toolbar that reorders the top-level
- * threads client-side by Top (most liked), Newest, or Oldest. Replies stay in
- * chronological order inside their parent thread because only the top-level
- * <li> elements are reordered; each keeps its nested <ol class="children">.
+ * threads client-side by Top (most liked), Newest (the default), or Oldest.
+ * Replies stay in chronological order inside their parent thread because only
+ * the top-level <li> elements are reordered; each keeps its nested
+ * <ol class="children">.
  */
 
 if ( ! defined( 'ABSPATH' ) ) {
@@ -20,13 +21,25 @@ add_action(
 			return;
 		}
 
-		$css  = '.abh-comment-sort{display:flex;align-items:center;gap:.5rem;flex-wrap:wrap;margin:.25rem 0 1.1rem}';
-		$css .= '.abh-comment-sort-label{font-size:.72rem;text-transform:uppercase;letter-spacing:.05em;color:#5c6f7c;font-weight:700}';
-		$css .= '.abh-comment-sort button{appearance:none;-webkit-appearance:none;border:1px solid #d5dee3;background:#fff;color:#304657;font:inherit;font-size:.82rem;font-weight:600;padding:.28rem .72rem;border-radius:999px;cursor:pointer;line-height:1.4;margin:0}';
-		$css .= '.abh-comment-sort button:hover{border-color:#a5874c;color:#a5874c}';
-		$css .= '.abh-comment-sort button:focus-visible{outline:2px solid #a5874c;outline-offset:2px}';
-		$css .= '.abh-comment-sort button[aria-pressed="true"]{background:#2a4657;border-color:#2a4657;color:#fff}';
-		wp_register_style( 'abh-comment-sort', false, array(), '1.0' );
+		$css  = '.abh-comment-tools{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;width:100%;box-sizing:border-box;margin:0 0 1.1rem}';
+		$css .= '.abh-comment-tools .abh-comment-jump-anchor{flex:0 1 auto;min-width:0}';
+		$css .= '.abh-comment-sort{display:flex;align-items:center;margin:0 0 0 auto;flex:0 0 auto}';
+		$css .= '.abh-comment-sort[hidden]{display:none}';
+		$css .= '.abh-comment-sort-control{position:relative;display:inline-flex;align-items:center;max-width:100%}';
+		$css .= '.abh-comment-sort-control::after{content:"";position:absolute;right:14px;top:50%;width:12px;height:12px;margin-top:-2px;transform:translateY(-50%);pointer-events:none;z-index:1;background:url("data:image/svg+xml,%3Csvg xmlns=\'http://www.w3.org/2000/svg\' width=\'20\' height=\'20\' viewBox=\'0 0 20 20\' fill=\'white\'%3E%3Cpath d=\'M5 7l5 5 5-5\'/%3E%3C/svg%3E") center/12px 12px no-repeat}';
+		$css .= '#abh-comment-sort-dropdown{display:block;box-sizing:border-box!important;width:auto!important;min-width:9.5rem;max-width:100%;height:40px;margin:0;padding:0 2.75rem 0 1rem!important;border:1px solid #1f3442!important;border-radius:999px;background:#2A4657!important;background-image:none!important;color:#fff!important;font-size:14px;font-weight:600;line-height:38px;cursor:pointer;appearance:none!important;-webkit-appearance:none!important;-moz-appearance:none!important}';
+		$css .= '#abh-comment-sort-dropdown::-ms-expand{display:none}';
+		$css .= '#abh-comment-sort-dropdown:hover,#abh-comment-sort-dropdown:focus{border-color:#2A4657;outline:none}';
+		$css .= '#abh-comment-sort-dropdown option{background-color:#2A4657;color:#fff}';
+		$css .= '@media (max-width:40em){';
+		$css .= '.abh-comment-tools{flex-wrap:nowrap;gap:8px}';
+		$css .= '.abh-comment-tools .abh-comment-jump-anchor{flex:1 1 auto;min-width:0}';
+		$css .= '.abh-comment-jump-box,.abh-comment-jump{max-width:100%}';
+		$css .= '.abh-comment-sort{margin-left:0}';
+		$css .= '#abh-comment-sort-dropdown{min-width:0;width:7rem!important;height:36px;padding:0 1.85rem 0 .7rem!important;font-size:13px;line-height:34px}';
+		$css .= '.abh-comment-sort-control::after{right:8px}';
+		$css .= '}';
+		wp_register_style( 'abh-comment-sort', false, array(), '1.3' );
 		wp_enqueue_style( 'abh-comment-sort' );
 		wp_add_inline_style( 'abh-comment-sort', $css );
 
@@ -34,7 +47,10 @@ add_action(
 (function () {
   var STORE_KEY = "abhCommentSort";
   var MODES = { top: 1, newest: 1, oldest: 1 };
-  var DEFAULT_MODE = "oldest";
+  var DEFAULT_MODE = "newest";
+  // Top-level threads render oldest-first (comment_order = asc), so "oldest" is
+  // the one mode that needs no DOM work on load; every other mode does.
+  var SERVER_ORDER = "oldest";
 
   function readPref() {
     try {
@@ -99,22 +115,24 @@ add_action(
   function buildToolbar(current) {
     var wrap = document.createElement("div");
     wrap.className = "abh-comment-sort";
-    wrap.setAttribute("role", "group");
-    wrap.setAttribute("aria-label", "Sort comments");
-
-    var label = document.createElement("span");
-    label.className = "abh-comment-sort-label";
-    label.textContent = "Sort by";
-    wrap.appendChild(label);
-
+    var control = document.createElement("div");
+    control.className = "abh-comment-sort-control";
+    var label = document.createElement("label");
+    label.className = "screen-reader-text";
+    label.setAttribute("for", "abh-comment-sort-dropdown");
+    label.textContent = "Sort comments";
+    var sel = document.createElement("select");
+    sel.id = "abh-comment-sort-dropdown";
     [["top", "Top"], ["newest", "Newest"], ["oldest", "Oldest"]].forEach(function (pair) {
-      var btn = document.createElement("button");
-      btn.type = "button";
-      btn.setAttribute("data-sort", pair[0]);
-      btn.setAttribute("aria-pressed", pair[0] === current ? "true" : "false");
-      btn.textContent = pair[1];
-      wrap.appendChild(btn);
+      var opt = document.createElement("option");
+      opt.value = pair[0];
+      opt.textContent = pair[1];
+      if (pair[0] === current) opt.selected = true;
+      sel.appendChild(opt);
     });
+    control.appendChild(label);
+    control.appendChild(sel);
+    wrap.appendChild(control);
     return wrap;
   }
 
@@ -125,24 +143,27 @@ add_action(
 
     var mode = readPref();
     var toolbar = buildToolbar(mode);
-    list.parentNode.insertBefore(toolbar, list);
+    var slot = document.querySelector(".abh-comment-tools .abh-comment-sort");
+    if (slot) {
+      slot.replaceWith(toolbar);
+    } else {
+      list.parentNode.insertBefore(toolbar, list);
+    }
 
-    // Only reorder on load if the stored preference differs from server order.
-    if (mode !== DEFAULT_MODE) {
+    // Only reorder on load if the chosen mode differs from what the server sent.
+    if (mode !== SERVER_ORDER) {
       applySort(list, mode);
     }
 
-    toolbar.addEventListener("click", function (e) {
-      var btn = e.target.closest("button[data-sort]");
-      if (!btn) return;
-      var next = btn.getAttribute("data-sort");
-      if (!MODES[next]) return;
-      Array.prototype.forEach.call(toolbar.querySelectorAll("button[data-sort]"), function (b) {
-        b.setAttribute("aria-pressed", b === btn ? "true" : "false");
+    var sel = toolbar.querySelector("#abh-comment-sort-dropdown");
+    if (sel) {
+      sel.addEventListener("change", function () {
+        var next = sel.value;
+        if (!MODES[next]) return;
+        writePref(next);
+        applySort(list, next);
       });
-      writePref(next);
-      applySort(list, next);
-    });
+    }
   }
 
   if (document.readyState === "loading") {
@@ -152,7 +173,7 @@ add_action(
   }
 })();
 JS;
-		wp_register_script( 'abh-comment-sort', false, array(), '1.0', true );
+		wp_register_script( 'abh-comment-sort', false, array(), '1.3', true );
 		wp_enqueue_script( 'abh-comment-sort' );
 		wp_add_inline_script( 'abh-comment-sort', $js );
 	},

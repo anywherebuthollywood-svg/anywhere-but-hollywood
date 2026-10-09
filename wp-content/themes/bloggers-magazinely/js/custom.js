@@ -1,6 +1,6 @@
 /**
  * Child override of Magazinely custom.js.
- * Keeps My Library in the off-canvas clone (parent strips classes and our
+ * Keeps the watchlist row in the off-canvas clone (parent strips classes and our
  * prior inject could remove-without-replace).
  */
 ( function( $ ) {
@@ -8,7 +8,15 @@
     $( "#primary-menu li" ).has( "ul" ).addClass( "iot-dot-menu" );
     $( ".iot-dot-menu>a" ).addClass( "iot-dot-menu-a" );
 
-    $("#site-navigation").append('<button class="iot-menu-left-open" ><span class="dashicons dashicons-menu"></span></button>');
+    if (!$(".iot-menu-left-open").length) {
+        var $menuOpen = $('<button type="button" class="iot-menu-left-open" aria-label="Open menu"><span class="dashicons dashicons-menu"></span></button>');
+        var $invite = $(".header-library-invite");
+        if ($invite.length) {
+            $invite.prepend($menuOpen);
+        } else {
+            $("#site-navigation").append($menuOpen);
+        }
+    }
 
     $("body").append('<aside id="iot-menu-left"><button class="iot-menu-left-close" ><span class="dashicons dashicons-menu"></span></button></aside><div class="iot-menu-left-filter"></div>');
 
@@ -23,25 +31,30 @@
         this.removeAttribute("class");
     });
 
-    // Pin My Library to the top of the drawer immediately after clone.
+    // Pin the watchlist row to the top of the drawer immediately after clone.
     (function pinLibrary() {
         var $drawer = $("#iot-menu-left > ul.iot-menu-left-ul");
         if (!$drawer.length) return;
 
         var $existing = $drawer.children("li").filter(function () {
             var $a = $(this).children("a").first();
-            return $a.is('[data-abh-library="1"]') || $.trim($a.text()) === "My Library";
+            return $a.is('[data-abh-library="1"]') || $.trim($a.text()) === "My Watchlist";
         });
 
+        if (window.abhLibraryNav && window.abhLibraryNav.hide) {
+            $existing.remove();
+            return;
+        }
+
         var href = (window.abhLibraryNav && window.abhLibraryNav.url) || "";
-        var label = (window.abhLibraryNav && window.abhLibraryNav.label) || "My Library";
+        var label = (window.abhLibraryNav && window.abhLibraryNav.label) || "My Watchlist";
 
         if ($existing.length) {
             var $keep = $existing.first();
             $existing.slice(1).remove();
             $keep.prependTo($drawer);
             $keep.children("a").first().attr("data-abh-library", "1").css({
-                color: "#e2c06a",
+                color: "#F4C15A",
                 fontWeight: "700"
             });
             return;
@@ -61,7 +74,7 @@
                 $("<a></a>")
                     .attr({ href: href, "data-abh-library": "1" })
                     .text(label)
-                    .css({ color: "#e2c06a", fontWeight: "700" })
+                    .css({ color: "#F4C15A", fontWeight: "700" })
             )
             .prependTo($drawer);
     })();

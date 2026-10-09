@@ -7,6 +7,10 @@ function abh_disc_label_max() {
 	return 40;
 }
 
+function abh_disc_discs_max() {
+	return 200;
+}
+
 function abh_disc_year_min() {
 	return 1950;
 }

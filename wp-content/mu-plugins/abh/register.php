@@ -3,17 +3,146 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-function abh_register_redirect() {
-	$fallback = function_exists( 'abh_member_home_url' ) ? abh_member_home_url() : home_url( '/' );
-	$target   = '';
-	if ( ! empty( $_REQUEST['redirect_to'] ) ) {
-		$target = wp_validate_redirect( wp_unslash( $_REQUEST['redirect_to'] ), '' );
-	}
-	if ( $target === '' ) {
-		return $fallback;
-	}
-	return $target;
+function abh_entry_cookie_name() {
+	return 'abh_entry';
 }
+
+function abh_movie_page_url( $url ) {
+	$url = wp_validate_redirect( (string) $url, '' );
+	if ( $url === '' ) {
+		return '';
+	}
+	$path = (string) wp_parse_url( $url, PHP_URL_PATH );
+	if ( preg_match( '#^/movie/[^/]+/?$#', $path ) ) {
+		return $url;
+	}
+	$id = url_to_postid( $url );
+	if ( $id && get_post_type( $id ) === 'movie' ) {
+		$link = get_permalink( $id );
+		return $link ? $link : $url;
+	}
+	return '';
+}
+
+function abh_entry_movie_url() {
+	static $memo = null;
+	if ( $memo !== null ) {
+		return $memo;
+	}
+	$memo = '';
+	if ( empty( $_COOKIE[ abh_entry_cookie_name() ] ) ) {
+		return $memo;
+	}
+	$raw = wp_unslash( $_COOKIE[ abh_entry_cookie_name() ] );
+	if ( $raw === '-' || $raw === '' ) {
+		return $memo;
+	}
+	$memo = abh_movie_page_url( rawurldecode( (string) $raw ) );
+	return $memo;
+}
+
+function abh_set_entry_cookie( $val ) {
+	$name   = abh_entry_cookie_name();
+	$path   = defined( 'COOKIEPATH' ) && COOKIEPATH ? COOKIEPATH : '/';
+	$domain = defined( 'COOKIE_DOMAIN' ) ? COOKIE_DOMAIN : '';
+	if ( ! headers_sent() ) {
+		setcookie(
+			$name,
+			(string) $val,
+			array(
+				'expires'  => time() + WEEK_IN_SECONDS,
+				'path'     => $path,
+				'domain'   => $domain,
+				'secure'   => is_ssl(),
+				'httponly' => false,
+				'samesite' => 'Lax',
+			)
+		);
+	}
+	$_COOKIE[ $name ] = (string) $val;
+}
+
+function abh_clear_entry_cookie() {
+	$name   = abh_entry_cookie_name();
+	$path   = defined( 'COOKIEPATH' ) && COOKIEPATH ? COOKIEPATH : '/';
+	$domain = defined( 'COOKIE_DOMAIN' ) ? COOKIE_DOMAIN : '';
+	if ( ! headers_sent() ) {
+		setcookie(
+			$name,
+			'',
+			array(
+				'expires'  => time() - YEAR_IN_SECONDS,
+				'path'     => $path,
+				'domain'   => $domain,
+				'secure'   => is_ssl(),
+				'httponly' => false,
+				'samesite' => 'Lax',
+			)
+		);
+	}
+	unset( $_COOKIE[ $name ] );
+}
+
+function abh_signup_landing_url( $stored = '' ) {
+	$candidates = array( $stored );
+	if ( ! empty( $_REQUEST['redirect_to'] ) ) {
+		$candidates[] = wp_unslash( $_REQUEST['redirect_to'] );
+	}
+	foreach ( $candidates as $candidate ) {
+		$movie = abh_movie_page_url( $candidate );
+		if ( $movie !== '' ) {
+			return $movie;
+		}
+	}
+	$movie = abh_entry_movie_url();
+	return $movie !== '' ? $movie : home_url( '/' );
+}
+
+function abh_register_redirect() {
+	return abh_signup_landing_url();
+}
+
+add_action(
+	'template_redirect',
+	function () {
+		if ( is_admin() || is_user_logged_in() || wp_doing_ajax() || is_feed() ) {
+			return;
+		}
+		$name = abh_entry_cookie_name();
+		if ( is_singular( 'movie' ) ) {
+			$link = get_permalink();
+			if ( is_string( $link ) && $link !== '' ) {
+				abh_set_entry_cookie( $link );
+			}
+			return;
+		}
+		if ( ! isset( $_COOKIE[ $name ] ) ) {
+			abh_set_entry_cookie( '-' );
+		}
+	},
+	0
+);
+
+add_action(
+	'wp_login',
+	function () {
+		abh_entry_movie_url();
+		abh_clear_entry_cookie();
+	},
+	1
+);
+
+add_action(
+	'wp_footer',
+	function () {
+		if ( is_admin() || is_user_logged_in() ) {
+			return;
+		}
+		$name = abh_entry_cookie_name();
+		echo '<script id="abh-entry-page">(function(){var n=' . wp_json_encode( $name ) . ';var movie=/^\\/movie\\/[^/]+\\/?$/.test(location.pathname);var has=document.cookie.split("; ").some(function(c){return c.indexOf(n+"=")===0;});if(!movie&&has)return;var val=movie?encodeURIComponent(location.origin+location.pathname.replace(/\\/?$/,"/")):"-";document.cookie=n+"="+val+";path=/;max-age=604800;SameSite=Lax"+(location.protocol==="https:"?";Secure":"");})();</script>';
+	},
+	1
+);
 
 function abh_register_errors() {
 	$errors = isset( $GLOBALS['abh_register_errors'] ) ? $GLOBALS['abh_register_errors'] : null;
@@ -83,9 +212,17 @@ add_action(
 			return;
 		}
 
+		$redirect = abh_register_redirect();
+		if ( function_exists( 'abh_email_verify_start' ) ) {
+			abh_email_verify_start( $user_id, $redirect );
+		}
 		wp_set_current_user( $user_id );
 		wp_set_auth_cookie( $user_id, true );
-		wp_safe_redirect( abh_register_redirect() );
+		$user = get_user_by( 'id', $user_id );
+		if ( $user ) {
+			do_action( 'wp_login', $user->user_login, $user );
+		}
+		wp_safe_redirect( $redirect );
 		exit;
 	},
 	20
@@ -107,11 +244,31 @@ add_shortcode(
 		$signin    = wp_login_url( abh_register_redirect() );
 		$google   = function_exists( 'abh_google_button' ) ? abh_google_button( abh_register_redirect() ) : '';
 		$redirect = abh_register_redirect();
+		$status   = isset( $_GET['abh_verify'] ) ? sanitize_key( wp_unslash( $_GET['abh_verify'] ) ) : '';
 
 		ob_start();
 		echo '<div class="abh-register">';
-		echo '<p class="abh-login-title">Create an account</p>';
-		echo '<p class="abh-login-copy">Save movies, write notes, and keep track of where you watched them.</p>';
+		if ( $status === 'sent' || $status === 'resent' ) {
+			echo '<p class="abh-login-title">Check your email</p>';
+			echo '<p class="abh-login-copy">Confirm the address so you can join the discussion. That also opts you in to mail from this site — watchlist notices, comment replies, and any lists you join later.</p>';
+			if ( $status === 'resent' ) {
+				echo '<p class="abh-login-copy">If that address has an unconfirmed account, we sent a new link.</p>';
+			}
+			echo '<form class="abh-register-form" method="post" action="' . esc_url( get_permalink() ) . '">';
+			echo '<p><label for="abh-verify-email">Email</label><input id="abh-verify-email" name="abh_verify_email" type="email" autocomplete="email" required /></p>';
+			wp_nonce_field( 'abh_verify_resend', 'abh_verify_resend_nonce' );
+			echo '<input type="hidden" name="abh_verify_resend" value="1" />';
+			if ( $redirect !== home_url( '/' ) ) {
+				echo '<input type="hidden" name="redirect_to" value="' . esc_attr( $redirect ) . '" />';
+			}
+			echo '<p class="abh-register-submit"><button type="submit" class="abh-submit button">Send a New Link</button></p>';
+			echo '</form>';
+			echo '<p class="abh-login-links"><a href="' . esc_url( $signin ) . '">Already Confirmed? Sign In</a></p>';
+			echo '</div>';
+			return ob_get_clean();
+		}
+		echo '<p class="abh-login-title">Join Free</p>';
+		echo '<p class="abh-login-copy">Create a personal watchlist with notes, ratings, and viewing dates. We’ll email a confirmation link so you can join the discussion.</p>';
 		if ( $google !== '' ) {
 			echo '<div class="abh-login-social">' . $google . '</div>';
 			echo '<p class="abh-login-divider">or</p>';
@@ -128,13 +285,13 @@ add_shortcode(
 		echo '<p><label for="abh-user-login">Username</label><input id="abh-user-login" name="user_login" type="text" autocomplete="username" required value="' . esc_attr( $login ) . '" /></p>';
 		echo '<p><label for="abh-user-email">Email</label><input id="abh-user-email" name="user_email" type="email" autocomplete="email" required value="' . esc_attr( $email ) . '" /></p>';
 		echo '<p><label for="abh-user-pass">Password</label><input id="abh-user-pass" name="user_pass" type="password" autocomplete="new-password" required minlength="8" /></p>';
-		echo '<p><label for="abh-user-pass2">Confirm password</label><input id="abh-user-pass2" name="user_pass2" type="password" autocomplete="new-password" required minlength="8" /></p>';
+		echo '<p><label for="abh-user-pass2">Confirm Password</label><input id="abh-user-pass2" name="user_pass2" type="password" autocomplete="new-password" required minlength="8" /></p>';
 		echo '<input type="hidden" name="redirect_to" value="' . esc_attr( $redirect ) . '" />';
 		wp_nonce_field( 'abh_register', 'abh_register_nonce' );
 		echo '<input type="hidden" name="abh_register" value="1" />';
-		echo '<p class="abh-register-submit"><button type="submit" class="frm_submit button">Create account</button></p>';
+		echo '<p class="abh-register-submit"><button type="submit" class="abh-submit button">Create Account</button></p>';
 		echo '</form>';
-		echo '<p class="abh-login-links"><a href="' . esc_url( $signin ) . '">Already have an account? Sign in</a></p>';
+		echo '<p class="abh-login-links"><a href="' . esc_url( $signin ) . '">Already Have an Account? Sign In</a></p>';
 		echo '</div>';
 		return ob_get_clean();
 	}

@@ -83,6 +83,7 @@ function abh_fb_format_negated( $text, $format ) {
 		"blu-ray"   => "blu-?rays?",
 		"dvd"       => "dvds?",
 		"vhs"       => "vhs",
+		"betamax"   => "betamax|beta",
 		"laserdisc" => "laser\\s*discs?",
 	);
 	if ( ! isset( $words[ $format ] ) ) {
@@ -105,6 +106,9 @@ function abh_fb_formats_in_text( $text ) {
 	}
 	if ( preg_match( "/\\bVHS\\b/i", $text ) ) {
 		$out[] = "vhs";
+	}
+	if ( preg_match( "/\\bBetamax\\b|\\bBeta\\b/i", $text ) ) {
+		$out[] = "betamax";
 	}
 	if ( preg_match( "/laser\\s*disc|\\bLD\\b/i", $text ) ) {
 		$out[] = "laserdisc";
@@ -285,7 +289,7 @@ function abh_fb_staff_comment_message( $fb_post ) {
 	return "";
 }
 
-function abh_apply_physical_notes( $movie_id, $text, $source = "staff" ) {
+function abh_apply_physical_notes( $movie_id, $text, $source = "staff", $parse_editions = true ) {
 	$movie_id = (int) $movie_id;
 	$text     = is_string( $text ) ? trim( wp_unslash( $text ) ) : "";
 	$text     = sanitize_textarea_field( $text );
@@ -313,7 +317,7 @@ function abh_apply_physical_notes( $movie_id, $text, $source = "staff" ) {
 			"added" => 0,
 		);
 	}
-	if ( function_exists( "abh_writeup_is_unpublished" ) && abh_writeup_is_unpublished( $movie_id ) ) {
+	if ( ! $parse_editions || ( function_exists( "abh_writeup_is_unpublished" ) && abh_writeup_is_unpublished( $movie_id ) ) ) {
 		return array(
 			"notes" => true,
 			"added" => 0,

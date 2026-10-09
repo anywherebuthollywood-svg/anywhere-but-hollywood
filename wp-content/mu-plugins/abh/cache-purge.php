@@ -47,13 +47,16 @@ function abh_run_listing_cache_purge() {
 		: null;
 
 	if ( $kinsta_purge && is_object( $kinsta_purge ) ) {
-		$did = false;
 		if ( $primary > 0 && method_exists( $kinsta_purge, 'initiate_purge' ) ) {
-			$result = $kinsta_purge->initiate_purge( $primary );
-			$did    = ( $result !== null && $result !== false );
+			$kinsta_purge->initiate_purge( $primary );
 		}
-		// Full purge if selective was skipped (autopurge off / post controller disabled).
-		if ( ! $did && method_exists( $kinsta_purge, 'purge_complete_caches' ) ) {
+		// The homepage is "Your latest posts", not a page ID. A movie-only
+		// purge leaves guests on the previous listing.
+		$home_id = (int) get_option( 'page_on_front' );
+		if ( $home_id > 0 && $home_id !== $primary && method_exists( $kinsta_purge, 'initiate_purge' ) ) {
+			$kinsta_purge->initiate_purge( $home_id );
+		}
+		if ( method_exists( $kinsta_purge, 'purge_complete_caches' ) ) {
 			$kinsta_purge->purge_complete_caches( true );
 		}
 	}
@@ -67,5 +70,31 @@ function abh_run_listing_cache_purge() {
 	} elseif ( class_exists( 'Breeze_PurgeCache' ) && method_exists( 'Breeze_PurgeCache', 'breeze_cache_flush' ) ) {
 		// Don't flush Object Cache Pro — meta invalidation already happened.
 		Breeze_PurgeCache::breeze_cache_flush( true, false, true );
+	}
+
+	abh_purge_kinsta_edge_cache();
+}
+
+/**
+ * Kinsta nginx handles these paths even without kinsta-mu-plugins.
+ * $kinsta_cache is often missing in cron/CLI, so go-live never cleared guests.
+ */
+function abh_purge_kinsta_edge_cache() {
+	$host = wp_parse_url( home_url( '/' ), PHP_URL_HOST );
+	if ( ! is_string( $host ) || $host === '' ) {
+		return;
+	}
+	foreach ( array( '/kinsta-clear-cache-all', '/kinsta-clear-cache-cdn' ) as $path ) {
+		wp_remote_get(
+			'http://127.0.0.1' . $path,
+			array(
+				'timeout'     => 8,
+				'redirection' => 0,
+				'sslverify'   => false,
+				'headers'     => array(
+					'Host' => $host,
+				),
+			)
+		);
 	}
 }

@@ -46,7 +46,7 @@ Nicolas Gallagher and Jonathan Neal https://necolas.github.io/normalize.css/
  #page{
  	position: relative;
  	margin-top: 30px;
- 	margin-bottom: 30px;
+ 	margin-bottom: 16px;
  }
 
   button:focus,
@@ -1474,7 +1474,7 @@ ul.iot-menu-left-ul,
 	float: left;
 }
 .footer-container #page {
-	margin: 15px auto;
+	margin: 0 auto;
 }
 .footer-container #page p{
 	margin:0;
@@ -1508,11 +1508,31 @@ ul.iot-menu-left-ul,
 	font-size: 14px;
 } 
 .site-info {
-	display: inline-block;
-	float: left;
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: center;
+	gap: 4px 12px;
+	float: none;
 	width: 100%;
-	padding-bottom: 20px;
-	padding-top: 5px;
+	padding: 8px 16px 10px;
+	box-sizing: border-box;
+	text-align: center;
+}
+.footer-copy {
+	flex: 1 1 auto;
+	min-width: 0;
+	line-height: 1.45;
+}
+.abh-footer-contact {
+	float: none;
+	flex: 0 0 auto;
+	color: #fff;
+	font-weight: 700;
+	font-size: 0.95rem;
+	text-decoration: none;
+	white-space: nowrap;
+	margin: 0;
 }
 .about-section h2:after {
 	content: ' ';
@@ -2474,7 +2494,23 @@ input.wpcf7-submit {
 		margin-top: 10px;
 	}
 	.site-info {
-		text-align:center;
+		text-align: center;
+		flex-direction: column;
+		gap: 4px;
+		padding: 8px 16px 10px;
+		font-size: 0.88rem;
+		line-height: 1.4;
+	}
+	.footer-copy {
+		width: 100%;
+	}
+	.footer-rights {
+		display: block;
+	}
+	.abh-footer-contact {
+		float: none;
+		margin: 0;
+		font-size: 0.92rem;
 	}
 	.footer-menu>div {
 		display: inline-block;
@@ -2583,6 +2619,9 @@ input.wpcf7-submit {
 	#primary.content-area {
 		padding-right: 30px;
 	}
+	.page-template-page-fullwidth #primary.content-area {
+		padding-right: 0;
+	}
 	#secondary .widget:first-of-type {
 		margin-top: 0px;
 	}
@@ -2605,13 +2644,13 @@ input.wpcf7-submit {
 	display: flex;
 	align-items: center;
 	justify-content: space-between;
-	gap: 24px;
+	gap: 40px;
 	width: 100%;
 }
 .top-header-wrapper .site-branding.header-left-logo {
 	float: none;
 	flex: 0 0 auto;
-	padding-right: 0;
+	padding-right: 8px;
 }
 .header-promo-area {
 	flex: 1 1 auto;
@@ -2619,8 +2658,101 @@ input.wpcf7-submit {
 	display: flex;
 	align-items: center;
 	justify-content: flex-end;
+	gap: 14px;
 	margin: 0;
 	padding: 0;
+}
+.abh-header-account {
+	position: relative;
+	flex: 0 0 auto;
+	display: flex;
+	align-items: center;
+	gap: 14px;
+}
+a.abh-header-signin,
+a.abh-header-signin:visited,
+a.abh-header-shots,
+a.abh-header-shots:visited,
+.abh-header-admin-toggle {
+	display: inline-flex;
+	align-items: center;
+	background: none;
+	border: 0;
+	padding: 0;
+	color: #fff;
+	font-size: 0.95rem;
+	font-weight: 700;
+	line-height: 1;
+	text-decoration: none;
+	cursor: pointer;
+	font-family: inherit;
+}
+a.abh-header-shots,
+a.abh-header-shots:visited,
+a.abh-header-shots:hover,
+a.abh-header-shots:focus,
+.abh-header-admin-toggle {
+	font-style: italic;
+}
+a.abh-header-signin:hover,
+a.abh-header-signin:focus,
+a.abh-header-shots:hover,
+a.abh-header-shots:focus,
+.abh-header-admin-toggle:hover,
+.abh-header-admin-toggle:focus {
+	color: #F4C15A;
+}
+.abh-header-admin {
+	position: relative;
+	flex: 0 0 auto;
+	padding-bottom: 10px;
+	margin-bottom: -10px;
+}
+.abh-header-admin-menu {
+	display: none;
+	position: absolute;
+	right: 0;
+	top: 100%;
+	/* The account opens from the masthead, over the sticky nav bar
+	   (.navigation-outer-wrapper, z-index 500), so the menu out-stacks it. */
+	z-index: 620;
+	margin: 0;
+	padding: 6px 0;
+	min-width: 10.5rem;
+	list-style: none;
+	background: #1f3442;
+	border: 1px solid #F4C15A;
+	border-radius: 10px;
+	box-shadow: 0 8px 20px rgba(0, 0, 0, 0.28);
+}
+.abh-header-admin.is-open .abh-header-admin-menu,
+.abh-header-admin:focus-within .abh-header-admin-menu {
+	display: block;
+}
+@media (hover: hover) {
+	.abh-header-admin:hover .abh-header-admin-menu {
+		display: block;
+	}
+}
+.abh-header-admin-menu a,
+.abh-header-admin-menu a:visited {
+	display: block;
+	padding: 8px 14px;
+	color: #fff;
+	font-size: 0.9rem;
+	font-weight: 700;
+	line-height: 1.2;
+	text-decoration: none;
+	white-space: nowrap;
+}
+.abh-header-admin-menu a:hover,
+.abh-header-admin-menu a:focus {
+	color: #F4C15A;
+}
+.abh-header-admin-menu .abh-header-admin-signout {
+	margin-top: 4px;
+	padding-top: 4px;
+	border-top: 1px solid rgba(244, 193, 90, 0.4);
 }
 .header-promo-area .widget {
 	margin: 0;
@@ -2637,65 +2769,205 @@ input.wpcf7-submit {
 	height: auto;
 	max-height: 90px;
 }
-a.header-library-invite,
-a.header-library-invite:hover,
-a.header-library-invite:focus,
-a.header-library-invite:visited {
+.header-library-invite {
 	display: flex;
 	align-items: center;
 	justify-content: space-between;
 	gap: 16px;
-	width: 100%;
-	max-width: 728px;
-	min-height: 90px;
-	margin-left: auto;
-	padding: 12px 18px;
+	flex: 1 1 auto;
+	width: auto;
+	max-width: none;
+	min-height: 56px;
+	margin-left: 0;
+	padding: 10px 16px 10px 22px;
 	box-sizing: border-box;
+	overflow: visible;
 	background: #1f3442;
-	border: 2px solid #D48B1F;
+	border: 2px solid #F4C15A;
+	border-radius: 999px;
+	box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25);
 	color: #fff;
 	font-weight: 400;
 	text-decoration: none;
 }
+.header-library-invite .iot-menu-left-open {
+	display: none;
+}
+.header-library-invite-dock {
+	flex: 1 1 auto;
+	width: auto;
+	max-width: none;
+	min-width: 0;
+	min-height: 56px;
+}
+.header-library-invite.is-docked {
+	position: fixed;
+	z-index: 500;
+	max-width: none;
+	min-height: 0;
+	height: auto;
+	padding: 6px 10px 6px 18px;
+	gap: 10px;
+	box-shadow: 0 8px 24px rgba(0, 0, 0, 0.28);
+}
+.header-library-invite.is-docked .header-library-invite-copy span {
+	display: none;
+}
+.header-library-invite.is-docked strong {
+	font-size: 0.92rem;
+	line-height: 1.2;
+}
+.header-library-invite.is-docked .header-library-invite-search {
+	flex: 1 1 220px;
+}
+.header-library-invite.is-docked .header-library-invite-actions {
+	gap: 10px;
+}
+.header-library-invite.is-docked .header-library-invite-action,
+.header-library-invite.is-docked .header-library-invite-action:visited {
+	padding: 5px 12px;
+	font-size: 0.8rem;
+}
 .header-library-invite-copy {
 	min-width: 0;
+	flex: 0 1 auto;
+	color: inherit;
+	text-decoration: none;
 }
-a.header-library-invite strong {
+/* The word that names the watchlist sits beside the menu row, but it is not one
+   more category in that menu, so a rule divides the two — the same 1px bar the
+   search bar draws after "Catalog" (see .abh-search-mode::after). The box's own
+   flex gap spaces it on either side, so it stays centred on every layout. */
+.header-library-invite-sep {
+	flex: 0 0 1px;
+	width: 1px;
+	height: 18px;
+	align-self: center;
+	background: #3d5563;
+	border-radius: 1px;
+}
+/* A member's watchlist link is the word itself, riding with the menu row, so it
+   follows the box convention: white at rest, gold on hover, and gold once you are
+   actually on that shelf (is-current) — no more inverse gold-at-rest /
+   white-on-hover. */
+.header-library-invite.is-logged-in .header-library-invite-copy {
+	display: inline-flex;
+	align-items: center;
+	flex: 0 0 auto;
+	align-self: center;
+	padding: 4px 2px;
+	color: #fff;
+	font-weight: 700;
+	white-space: nowrap;
+}
+.header-library-invite.is-logged-in .header-library-invite-copy:hover,
+.header-library-invite.is-logged-in .header-library-invite-copy:focus,
+.header-library-invite.is-logged-in .header-library-invite-copy.is-current {
+	color: #F4C15A;
+}
+.header-library-invite-search {
+	flex: 1 1 280px;
+	min-width: 0;
+	position: relative;
+	z-index: 6;
+}
+.header-library-invite-copy:hover,
+.header-library-invite-copy:focus {
+	color: inherit;
+	text-decoration: none;
+}
+.header-library-invite:not(.is-logged-in) {
+	min-height: 72px;
+}
+.header-library-invite strong {
 	display: block;
 	color: #F4C15A;
 	font-size: 1.05rem;
 	line-height: 1.25;
 	font-weight: 700;
 }
-a.header-library-invite .header-library-invite-copy span {
+.header-library-invite .header-library-invite-copy span {
 	display: block;
 	margin-top: 4px;
-	color: #e8eef2;
+	color: #fff;
 	font-size: 0.92rem;
 	line-height: 1.35;
 	font-weight: 400;
 }
-a.header-library-invite .header-library-invite-action,
-a.header-library-invite:visited .header-library-invite-action {
+.header-library-invite-actions {
+	display: flex;
+	align-items: center;
+	gap: 14px;
 	flex: 0 0 auto;
+}
+.header-library-invite .abh-header-signin,
+.header-library-invite .abh-header-signin:visited,
+.header-library-invite .abh-header-shots,
+.header-library-invite .abh-header-shots:visited,
+.header-library-invite .abh-header-admin-toggle {
+	color: #fff;
+}
+.header-library-invite .abh-header-signin:hover,
+.header-library-invite .abh-header-signin:focus,
+.header-library-invite .abh-header-shots:hover,
+.header-library-invite .abh-header-shots:focus,
+.header-library-invite .abh-header-admin-toggle:hover,
+.header-library-invite .abh-header-admin-toggle:focus {
+	color: #F4C15A;
+}
+.header-library-invite .header-library-invite-action,
+.header-library-invite .header-library-invite-action:visited {
+	flex: 0 0 auto;
+	display: inline-block;
 	padding: 8px 14px;
 	border-radius: 999px;
-	background: #D48B1F;
-	color: #1f3442;
+	border: 2px solid #B67818;
+	background: linear-gradient(180deg, #F4C15A 0%, #D48B1F 100%);
+	color: #2A4657;
 	font-size: 0.88rem;
 	font-weight: 700;
 	line-height: 1.2;
-}
-a.header-library-invite:hover,
-a.header-library-invite:focus {
-	color: #fff;
 	text-decoration: none;
-	border-color: #F4C15A;
+	box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25);
+	transition: background 0.25s ease, border-color 0.25s ease, box-shadow 0.25s ease, transform 0.25s ease;
 }
-a.header-library-invite:hover .header-library-invite-action,
-a.header-library-invite:focus .header-library-invite-action {
-	background: #F4C15A;
-	color: #1f3442;
+.header-library-invite .header-library-invite-action:hover,
+.header-library-invite .header-library-invite-action:focus {
+	background: linear-gradient(180deg, #FFD67A 0%, #E1A33B 100%);
+	border-color: #C98C28;
+	color: #2A4657;
+	transform: translateY(-2px);
+	box-shadow: 0 4px 10px rgba(0, 0, 0, 0.15);
+}
+.header-library-invite .header-library-invite-action:active {
+	transform: translateY(0);
+	box-shadow: none;
+}
+.header-library-invite .header-library-invite-action-mobile {
+	display: none;
+}
+.header-promo-area > .abh-header-account .abh-header-signin,
+.header-promo-area > .abh-header-account .abh-header-signin:visited,
+.header-promo-area > .abh-header-account .abh-header-shots,
+.header-promo-area > .abh-header-account .abh-header-shots:visited,
+.header-promo-area > .abh-header-account .abh-header-admin-toggle {
+	color: #2A4657;
+}
+.header-promo-area > .abh-header-account .abh-header-signin:hover,
+.header-promo-area > .abh-header-account .abh-header-signin:focus,
+.header-promo-area > .abh-header-account .abh-header-shots:hover,
+.header-promo-area > .abh-header-account .abh-header-shots:focus,
+.header-promo-area > .abh-header-account .abh-header-admin-toggle:hover,
+.header-promo-area > .abh-header-account .abh-header-admin-toggle:focus {
+	color: #D48B1F;
+}
+/* The Admin / Sign out control no longer trails the search in the gold pill; it
+   rides up in the masthead row at the right edge of the logo / promo strip, and
+   keeps the bar's own white -> gold link convention (see a.abh-header-signin). */
+.header-account-area {
+	flex: 0 0 auto;
+	display: flex;
+	align-items: center;
 }
 @media screen and (max-width: 63.9375em) {
 	.top-header-wrapper {
@@ -2706,7 +2978,9 @@ a.header-library-invite:focus .header-library-invite-action {
 	.header-promo-area {
 		justify-content: center;
 		width: 100%;
-		padding: 0 10px 8px;
+		max-width: 100%;
+		padding: 0 10px 12px;
+		box-sizing: border-box;
 	}
 	.header-promo-area img,
 	.header-promo-sample {
@@ -2715,22 +2989,264 @@ a.header-library-invite:focus .header-library-invite-action {
 		max-width: 728px;
 		margin: 0 auto;
 	}
+	.header-library-invite-dock,
 	.header-library-invite {
+		width: 100%;
+		max-width: 100%;
+		min-width: 0;
+		min-height: 0;
 		margin-left: 0;
-		margin-right: auto;
+		margin-right: 0;
+	}
+	.header-library-invite {
+		min-height: 0;
+		padding: 8px 10px 8px 8px;
+		border-radius: 16px;
+		gap: 8px;
+		flex-wrap: nowrap;
+		align-items: center;
+	}
+	.header-library-invite-search {
+		flex: 1 1 auto;
+		order: 1;
+		width: auto;
+		min-width: 0;
+		min-height: 40px;
+	}
+	.header-library-invite-actions {
+		order: 2;
+		gap: 8px;
+		margin-left: 0;
+		flex: 0 0 auto;
+	}
+	.header-library-invite .header-library-invite-copy {
+		display: none;
+	}
+	/* On a phone the member's watchlist link rides right after the hamburger — its
+	   order 0 beats the search's 1 — mirroring the desktop row, where it sits
+	   right of the category menu. */
+	.header-library-invite.is-logged-in .header-library-invite-copy {
+		display: inline-flex;
+		order: 0;
+		flex: 0 0 auto;
+		padding: 0 2px;
+	}
+	.header-library-invite .header-library-invite-copy span {
+		display: none;
+	}
+	.header-library-invite .header-library-invite-action-desktop {
+		display: none;
+	}
+	.header-library-invite .header-library-invite-action-mobile {
+		display: inline-block;
+	}
+	.header-library-invite .abh-movie-search-box {
+		height: 40px;
+		min-height: 40px;
+		flex-wrap: nowrap;
+		gap: 0;
+	}
+	.header-library-invite .abh-search-mode {
+		flex: 0 0 auto;
+		width: auto;
+		max-width: none;
+	}
+	.header-library-invite .abh-movie-search-field {
+		flex: 1 1 auto;
+		min-width: 0;
+		width: auto;
+	}
+	.header-library-invite.is-docked .header-library-invite-search {
+		flex: 1 1 auto;
+		width: auto;
+		min-width: 0;
+	}
+	.header-library-invite.is-docked {
+		padding: 8px 14px;
+		gap: 10px;
+	}
+	.header-library-invite.is-docked strong {
+		font-size: 1.05rem;
+		line-height: 1.25;
+	}
+	.header-library-invite.is-docked .header-library-invite-action,
+	.header-library-invite.is-docked .header-library-invite-action:visited {
+		padding: 8px 14px;
+		font-size: 0.88rem;
+	}
+	.header-promo-area > .abh-header-account {
+		display: none;
+	}
+	.header-account-area {
+		display: none;
+	}
+	.navigation-outer-wrapper {
+		padding: 0;
+	}
+	.navigation-outer-wrapper .nav-bar-inner {
+		min-height: 0;
+		padding: 7px 10px;
+		align-items: center;
+	}
+	#site-navigation span.dashicons.dashicons-menu {
+		padding: 0;
+		width: 30px;
+		height: 30px;
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		line-height: 1;
+	}
+	#site-navigation span.dashicons.dashicons-menu:before {
+		padding: 0;
+		font-size: 22px;
+		line-height: 1;
+	}
+	#page {
+		margin-top: 16px;
 	}
 }
-
 /* Movie search in the menu bar */
+.navigation-outer-wrapper {
+	background:#1b1b1b;
+	overflow: visible;
+	position: sticky;
+	top: 0;
+	z-index: 500;
+}
+.admin-bar .navigation-outer-wrapper {
+	top: 32px;
+}
+@media screen and (max-width: 782px) {
+	.admin-bar .navigation-outer-wrapper {
+		top: 46px;
+	}
+}
 .navigation-outer-wrapper .nav-bar-inner {
 	display: flex;
 	align-items: center;
 	gap: 12px;
+	min-height: 52px;
+	overflow: visible;
 }
-.nav-bar-inner #site-navigation {
+.nav-bar-inner .header-library-invite-dock {
 	flex: 1 1 auto;
-	width: auto;
+	min-width: 0;
 	max-width: none;
+	min-height: 0;
+	width: auto;
+}
+.nav-bar-inner .header-library-invite {
+	width: 100%;
+	max-width: none;
+	min-height: 0;
+	padding: 6px 10px 6px 16px;
+	gap: 10px;
+}
+.nav-bar-inner .header-library-invite-copy span {
+	display: none;
+}
+/* The nav bar used to hold the category menu; that now rides inside the gold
+   invite box, so the emptied nav is hidden. An empty flex item would otherwise
+   add the row gap before the box, nudging it off the page grid. */
+.nav-bar-inner #site-navigation {
+	display: none;
+}
+.nav-bar-inner #primary-menu,
+.nav-bar-inner .menu-iot-menu-main-container {
+	display: none !important;
+}
+/* The category menu lives inside the gold invite box, so it drops the standalone
+   pill chrome and reads as one more control on that row. */
+.abh-browse-nav {
+	display: flex;
+	align-items: center;
+	flex: 0 0 auto;
+	align-self: center;
+}
+.abh-browse-menu {
+	position: relative;
+}
+/* The trigger follows the invite box's own link convention: white at rest,
+   gold on hover, so it reads as one more control on the gold row. */
+.abh-browse-menu summary {
+	list-style: none;
+	cursor: pointer;
+	color: #fff;
+	font-weight: 700;
+	font-size: 14px;
+	letter-spacing: .02em;
+	line-height: 1;
+	padding: 8px 24px 8px 8px;
+	border-radius: 999px;
+	background: transparent;
+	border: 0;
+	position: relative;
+}
+.abh-browse-menu summary:hover,
+.abh-browse-menu summary:focus {
+	color: #F4C15A;
+}
+.abh-browse-menu summary::-webkit-details-marker {
+	display: none;
+}
+.abh-browse-menu summary::after {
+	content: "";
+	position: absolute;
+	right: 8px;
+	top: 50%;
+	width: 0;
+	height: 0;
+	border-left: 4px solid transparent;
+	border-right: 4px solid transparent;
+	border-top: 5px solid currentColor;
+	transform: translateY(-40%);
+}
+.abh-browse-menu ul {
+	position: absolute;
+	z-index: 600;
+	left: 0;
+	top: calc(100% + 6px);
+	min-width: 168px;
+	margin: 0;
+	padding: 6px 0;
+	list-style: none;
+	background: #1f3442;
+	border: 1px solid #C98C28;
+	border-radius: 12px;
+	box-shadow: 0 12px 28px rgba(0,0,0,.35);
+}
+/* Only the row for the shelf you are on is gold; every other row follows the
+   box's link convention of white at rest, gold on hover. The dark theme's
+   generic `html[data-abh-theme="dark"] a` (0,1,2) would tint a bare
+   `.abh-browse-menu a` (0,1,1) gold on its own, so the `.header-library-invite`
+   prefix keeps these rules in charge of the row colour instead of letting every
+   row go gold at once. */
+.header-library-invite .abh-browse-menu a {
+	display: block;
+	padding: 8px 14px;
+	color: #fff;
+	font-weight: 700;
+	font-size: 0.9rem;
+	text-decoration: none;
+	/* The row shrinks to each link's min-content, so a two-word category
+	   would otherwise break across two lines. */
+	white-space: nowrap;
+}
+.header-library-invite .abh-browse-menu li.is-current a,
+.header-library-invite .abh-browse-menu a:hover,
+.header-library-invite .abh-browse-menu a:focus {
+	color: #F4C15A;
+	background: #2A4657;
+}
+/* The trigger names the category you are on in gold, kept gold whether the menu
+   is open or shut. Only "All" (home) is left out and stays white above. */
+.header-library-invite .abh-browse-menu summary.is-current {
+	color: #F4C15A;
+}
+.abh-footer-contact:hover,
+.abh-footer-contact:focus {
+	color: #F4C15A;
 }
 .nav-bar-inner .nav-movie-search,
 .nav-bar-inner .header-right-widget-area.nav-movie-search {
@@ -2751,17 +3267,57 @@ a.header-library-invite:focus .header-library-invite-action {
 	width: 100%;
 }
 @media screen and (max-width: 63.9375em) {
+	.navigation-outer-wrapper .nav-bar-inner {
+		display: flex;
+		align-items: stretch;
+		gap: 0;
+		padding: 8px 10px;
+	}
 	.nav-bar-inner #site-navigation {
+		display: none;
+	}
+	.nav-bar-inner .abh-browse-nav {
+		display: none;
+	}
+	.nav-bar-inner .header-library-invite-dock,
+	.nav-bar-inner .header-library-invite {
+		flex: 1 1 auto;
+		width: 100%;
+		max-width: none;
+		min-width: 0;
+	}
+	.header-library-invite .iot-menu-left-open {
+		order: 0;
+		flex: 0 0 36px;
+		width: 36px;
+		height: 36px;
+		margin: 0;
+		padding: 0;
 		display: flex;
 		align-items: center;
-		min-width: 48px;
+		justify-content: center;
+		align-self: center;
 	}
-	.nav-bar-inner #site-navigation .iot-menu-left-open {
-		margin: 0;
+	.header-library-invite .iot-menu-left-open span.dashicons.dashicons-menu {
+		padding: 0;
+		width: 24px;
+		height: 24px;
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		line-height: 1;
+	}
+	.header-library-invite .iot-menu-left-open span.dashicons.dashicons-menu:before {
+		content: "\f0c9";
+		font-family: "FontAwesome";
+		padding: 0;
+		font-size: 22px;
+		line-height: 1;
+		color: #fff;
 	}
 	.nav-bar-inner .nav-movie-search {
 		flex: 1 1 auto;
-		width: auto;
-		max-width: calc(100% - 56px);
+		width: 100%;
+		max-width: none;
 	}
 }

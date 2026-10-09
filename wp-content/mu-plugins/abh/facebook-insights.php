@@ -6,7 +6,9 @@ if ( ! defined( 'ABSPATH' ) ) {
 /**
  * Cached Facebook post metrics for the Movies admin.
  * Engagement (likes / comments / shares) uses the post object.
- * Views / viewers use Insights when the Page token includes read_insights.
+ * Views, viewers, and link clicks use Insights when the Page token includes
+ * read_insights. The site link rides in the Page's first comment, never in the
+ * caption, so taps on it arrive in the post's link clicks.
  */
 
 function abh_fb_insights_empty() {
@@ -18,6 +20,7 @@ function abh_fb_insights_empty() {
 		'shares'       => 0,
 		'reactions'    => 0,
 		'interactions' => 0,
+		'clicks'       => null,
 		'error'        => '',
 	);
 }
@@ -66,6 +69,33 @@ function abh_fb_insights_value( $row ) {
 	return $last['value'];
 }
 
+/**
+ * Link clicks from the post's click breakdown.
+ *
+ * Facebook returns post_clicks_by_type as something like
+ * {"link clicks":210,"other clicks":645,"photo view":413}. The post's footer
+ * points at the first comment ("— first comment."), where the plugin posts the
+ * movie writeup link, so Facebook counts taps on that comment's link in the
+ * post's link clicks. That makes this the closest figure Facebook gives us for
+ * people who left for the movie page. Any other link in the same comment (a
+ * JustWatch or retailer listing) counts in the same bucket, and the other types
+ * are taps inside the post.
+ *
+ * @param mixed $value Breakdown value from the insights edge.
+ * @return int
+ */
+function abh_fb_insights_link_clicks( $value ) {
+	if ( ! is_array( $value ) ) {
+		return 0;
+	}
+	foreach ( $value as $type => $count ) {
+		if ( is_string( $type ) && strtolower( trim( $type ) ) === 'link clicks' ) {
+			return (int) $count;
+		}
+	}
+	return 0;
+}
+
 function abh_fb_fetch_post_engagement( $fb_post_id ) {
 	if ( ! function_exists( 'abh_fb_graph_get' ) || ! function_exists( 'abh_fb_page_token' ) ) {
 		return new WP_Error( 'abh_fb_insights', 'Facebook is not configured.' );
@@ -94,7 +124,7 @@ function abh_fb_fetch_post_view_insights( $fb_post_id ) {
 	}
 	$url = add_query_arg(
 		array(
-			'metric'       => 'post_media_view,post_total_media_view_unique',
+			'metric'       => 'post_media_view,post_total_media_view_unique,post_clicks_by_type',
 			'period'       => 'lifetime',
 			'access_token' => $token,
 		),
@@ -186,6 +216,8 @@ function abh_fb_refresh_movie_insights( $movie_id ) {
 				$data['views'] = abh_fb_insights_int( $val );
 			} elseif ( $name === 'post_total_media_view_unique' ) {
 				$data['viewers'] = abh_fb_insights_int( $val );
+			} elseif ( $name === 'post_clicks_by_type' ) {
+				$data['clicks'] = abh_fb_insights_link_clicks( $val );
 			}
 		}
 	}
@@ -254,7 +286,7 @@ add_action(
 		}
 		add_submenu_page(
 			'edit.php?post_type=movie',
-			'Facebook performance',
+			'Facebook Performance',
 			'Facebook',
 			'edit_posts',
 			'abh-facebook-performance',
@@ -302,9 +334,10 @@ function abh_fb_performance_page() {
 		}
 	}
 
-	echo '<div class="wrap"><h1>Facebook performance</h1>';
+	echo '<div class="wrap"><h1>Facebook Performance</h1>';
 	echo $notice; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
 	echo '<p>Writeups posted to the Facebook Page. Likes, comments, and shares come from the post. Views and viewers need a Page token with <code>read_insights</code>.</p>';
+	echo '<p><strong>Landings</strong> is counted by the site itself: a reader\'s browser reports that the movie page opened, and the source is read from the link\'s <code>utm_source</code>, so it works the same for any outlet, not only Facebook. The split shows underneath when more than one outlet delivered readers. Sign-in as staff, bots, and addresses listed under Settings → Analytics are excluded; signed-in library members count.</p>';
 	if ( function_exists( 'abh_fb_page_token' ) && abh_fb_page_token() !== '' && ! abh_fb_insights_has_read_scope() ) {
 		echo '<div class="notice notice-warning"><p>This token cannot read Views / Viewers yet. In Graph API Explorer, add <code>read_insights</code>, generate a Page token, and paste it under Settings → Facebook writeups.</p></div>';
 	}
@@ -348,8 +381,10 @@ class ABH_FB_Performance_Table extends WP_List_Table {
 		return array(
 			'title'        => 'Title',
 			'posted'       => 'Posted',
+			'landings'     => 'Landings',
 			'views'        => 'Views',
 			'viewers'      => 'Viewers',
+			'clicks'       => 'Clicks to Site',
 			'interactions' => 'Interactions',
 			'likes'        => 'Likes',
 			'comments'     => 'Comments',
@@ -360,8 +395,10 @@ class ABH_FB_Performance_Table extends WP_List_Table {
 	protected function get_sortable_columns() {
 		return array(
 			'posted'       => array( 'posted', true ),
+			'landings'     => array( 'landings', false ),
 			'views'        => array( 'views', false ),
 			'viewers'      => array( 'viewers', false ),
+			'clicks'       => array( 'clicks', false ),
 			'interactions' => array( 'interactions', false ),
 			'likes'        => array( 'likes', false ),
 		);
@@ -375,8 +412,8 @@ class ABH_FB_Performance_Table extends WP_List_Table {
 		echo '<div class="alignleft actions">';
 		echo '<label class="screen-reader-text" for="abh_fb_range">Range</label>';
 		echo '<select name="abh_fb_range" id="abh_fb_range">';
-		echo '<option value="90"' . selected( $range, '90', false ) . '>Last 90 days</option>';
-		echo '<option value="all"' . selected( $range, 'all', false ) . '>All posted writeups</option>';
+		echo '<option value="90"' . selected( $range, '90', false ) . '>Last 90 Days</option>';
+		echo '<option value="all"' . selected( $range, 'all', false ) . '>All Posted Writeups</option>';
 		echo '</select>';
 		submit_button( 'Filter', '', '', false, array( 'id' => 'post-query-submit' ) );
 		echo '</div>';
@@ -387,6 +424,9 @@ class ABH_FB_Performance_Table extends WP_List_Table {
 		$since                 = $this->range === 'all' ? 0 : ( time() - ( 90 * DAY_IN_SECONDS ) );
 		$ids                   = abh_fb_linked_movie_ids( $since );
 		$rows                  = array();
+		// The window the Landings column reads. "All posted writeups" has no
+		// natural end, so the column borrows an effectively unbounded window.
+		$land_days             = $this->range === 'all' ? 3650 : 90;
 		foreach ( $ids as $id ) {
 			$post = get_post( $id );
 			if ( ! $post || $post->post_type !== 'movie' ) {
@@ -395,12 +435,17 @@ class ABH_FB_Performance_Table extends WP_List_Table {
 			$when = (string) get_post_meta( $id, 'abh_fb_post_time', true );
 			$ts   = $when !== '' ? strtotime( $when ) : 0;
 			$ins  = abh_fb_insights_get( $id );
+			$land = function_exists( 'abh_landings_get' ) ? abh_landings_get( $id, $land_days ) : array( 'total' => 0, 'channels' => array() );
 			$rows[] = array(
 				'id'           => $id,
 				'title'        => get_the_title( $id ),
 				'posted'       => $ts,
+				'landings'     => (int) $land['total'],
+				'landing_days' => $land_days,
+				'landing_by'   => (array) $land['channels'],
 				'views'        => $ins['views'],
 				'viewers'      => $ins['viewers'],
+				'clicks'       => $ins['clicks'] === null ? null : (int) $ins['clicks'],
 				'interactions' => (int) $ins['interactions'],
 				'likes'        => (int) $ins['reactions'] ? (int) $ins['reactions'] : (int) $ins['likes'],
 				'comments'     => (int) $ins['comments'],
@@ -413,7 +458,7 @@ class ABH_FB_Performance_Table extends WP_List_Table {
 
 		$orderby = isset( $_GET['orderby'] ) ? sanitize_key( wp_unslash( $_GET['orderby'] ) ) : 'posted';
 		$order   = isset( $_GET['order'] ) && strtolower( (string) wp_unslash( $_GET['order'] ) ) === 'asc' ? 'asc' : 'desc';
-		$allowed = array( 'posted', 'views', 'viewers', 'interactions', 'likes', 'comments', 'shares', 'title' );
+		$allowed = array( 'posted', 'landings', 'views', 'viewers', 'clicks', 'interactions', 'likes', 'comments', 'shares', 'title' );
 		if ( ! in_array( $orderby, $allowed, true ) ) {
 			$orderby = 'posted';
 		}
@@ -480,6 +525,32 @@ class ABH_FB_Performance_Table extends WP_List_Table {
 			return '—';
 		}
 		return esc_html( wp_date( 'M j, Y g:i a', $item['posted'] ) );
+	}
+
+	/**
+	 * Counted page views of the movie page itself.
+	 *
+	 * This is the first-party figure: the reader's own browser reports that the
+	 * page opened, whoever sent them. "Clicks to Site" beside it is Facebook's
+	 * own tally, which can only see Facebook. When more than one outlet
+	 * delivered readers, the split is shown underneath.
+	 */
+	public function column_landings( $item ) {
+		$total = (int) $item['landings'];
+		if ( $total < 1 ) {
+			return '<span style="color:#646970">—</span>';
+		}
+		$days = isset( $item['landing_days'] ) ? (int) $item['landing_days'] : 90;
+		$html = '<strong title="' . esc_attr( $days . ' days' ) . '">' . esc_html( number_format_i18n( $total ) ) . '</strong>';
+		$by   = isset( $item['landing_by'] ) ? (array) $item['landing_by'] : array();
+		if ( count( $by ) > 1 ) {
+			$parts = array();
+			foreach ( $by as $channel => $hits ) {
+				$parts[] = ( (string) $channel === '' ? 'unknown' : (string) $channel ) . ' ' . number_format_i18n( (int) $hits );
+			}
+			$html .= '<div class="description">' . esc_html( implode( ' · ', $parts ) ) . '</div>';
+		}
+		return $html;
 	}
 
 	public function column_default( $item, $column_name ) {

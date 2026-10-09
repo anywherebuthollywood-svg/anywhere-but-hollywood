@@ -213,6 +213,9 @@ function abh_comment_like_notify( $comment, $liker_id ) {
 	$post  = get_post( (int) $comment->comment_post_ID );
 	$title = $post ? get_the_title( $post ) : 'a movie';
 	$link  = get_comment_link( $comment );
+	if ( function_exists( 'abh_email_click_url' ) ) {
+		$link = abh_email_click_url( $link, 'comment_like' );
+	}
 	$snippet = wp_strip_all_tags( $comment->comment_content );
 	if ( strlen( $snippet ) > 180 ) {
 		$snippet = substr( $snippet, 0, 177 ) . '...';
@@ -256,7 +259,7 @@ function abh_comment_like_markup( $comment ) {
 	$inner      = '<span class="abh-comment-like-label">' . esc_html( $label ) . '</span>' . $count_span;
 
 	if ( ! is_user_logged_in() ) {
-		return '<button type="button" class="abh-comment-like abh-login-gate" data-login-title="Like this comment" data-login-copy="Sign in to like comments and notify the author." aria-label="Like comment">' . $inner . '</button>';
+		return '<button type="button" class="abh-comment-like abh-login-gate" data-login-title="Like This Comment" data-login-copy="Sign in to like comments and notify the author." aria-label="Like comment">' . $inner . '</button>';
 	}
 
 	$pressed = $liked ? 'true' : 'false';

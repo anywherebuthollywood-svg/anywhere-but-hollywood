@@ -61,13 +61,11 @@ function abh_rest_movie_payload( $post_id ) {
 		$rd = trim( (string) get_post_meta( $post_id, 'cf_release_date', true ) );
 		$year = $rd !== '' ? substr( $rd, 0, 4 ) : '';
 	}
-	$poster = '';
-	if ( function_exists( 'abh_movie_poster_source_url' ) ) {
-		$poster = abh_movie_poster_source_url( $post_id );
-	}
-	if ( $poster === '' ) {
-		$thumb = get_the_post_thumbnail_url( $post_id, 'medium' );
-		$poster = is_string( $thumb ) ? $thumb : '';
+	$poster_path    = trim( (string) get_post_meta( $post_id, 'cf_poster_path', true ) );
+	$backdrop_path  = trim( (string) get_post_meta( $post_id, 'cf_backdrop_path', true ) );
+	$poster         = function_exists( 'abh_tmdb_image_url' ) ? abh_tmdb_image_url( $poster_path, 'w500' ) : abh_rest_tmdb_poster_url( $poster_path );
+	if ( $poster === '' && function_exists( 'abh_movie_catalog_poster_url' ) ) {
+		$poster = abh_movie_catalog_poster_url( $post_id );
 	}
 	$editorial = '';
 	if ( function_exists( 'abh_movie_editorial' ) ) {
@@ -82,6 +80,8 @@ function abh_rest_movie_payload( $post_id ) {
 		'title'         => $title,
 		'year'          => $year,
 		'poster'        => $poster,
+		'poster_path'   => $poster_path,
+		'backdrop_path' => $backdrop_path,
 		'permalink'     => get_permalink( $post_id ),
 		'overview'      => abh_rest_overview_snippet( get_post_meta( $post_id, 'cf_overview', true ) ),
 		'has_editorial' => $editorial !== '',
@@ -120,6 +120,9 @@ function abh_rest_movie_response( $post_id ) {
 }
 
 function abh_rest_tmdb_poster_url( $path ) {
+	if ( function_exists( 'abh_tmdb_image_url' ) ) {
+		return abh_tmdb_image_url( $path, 'w500' );
+	}
 	$path = is_string( $path ) ? trim( $path ) : '';
 	if ( $path === '' ) {
 		return '';
@@ -232,18 +235,7 @@ function abh_rest_library_lookup( $entry_id ) {
 	if ( $row ) {
 		return $row;
 	}
-	if ( ! function_exists( 'abh_library_table' ) ) {
-		return null;
-	}
-	global $wpdb;
-	$found = $wpdb->get_row(
-		$wpdb->prepare(
-			'SELECT * FROM ' . abh_library_table() . ' WHERE frm_entry_id = %d LIMIT 1',
-			$entry_id
-		),
-		ARRAY_A
-	);
-	return function_exists( 'abh_library_decode_row' ) ? abh_library_decode_row( $found ) : null;
+	return null;
 }
 
 function abh_rest_own_library_entry( $entry_id ) {
@@ -259,7 +251,7 @@ function abh_rest_own_library_entry( $entry_id ) {
 
 function abh_rest_list_library( $request ) {
 	if ( ! abh_rest_library_form_ready() ) {
-		return new WP_Error( 'abh_unavailable', 'Library is unavailable.', array( 'status' => 503 ) );
+		return new WP_Error( 'abh_unavailable', 'Watchlist is unavailable.', array( 'status' => 503 ) );
 	}
 	$page = max( 1, (int) $request->get_param( 'page' ) );
 	$per  = (int) $request->get_param( 'per_page' );
@@ -270,6 +262,7 @@ function abh_rest_list_library( $request ) {
 			'sort'     => 'recent',
 			'page'     => $page,
 			'per_page' => $per,
+			'q'        => (string) $request->get_param( 'q' ),
 		)
 	);
 	$items = array();
@@ -284,7 +277,7 @@ function abh_rest_list_library( $request ) {
 
 function abh_rest_get_library_entry( $request ) {
 	if ( ! abh_rest_library_form_ready() ) {
-		return new WP_Error( 'abh_unavailable', 'Library is unavailable.', array( 'status' => 503 ) );
+		return new WP_Error( 'abh_unavailable', 'Watchlist is unavailable.', array( 'status' => 503 ) );
 	}
 	$entry = abh_rest_own_library_entry( $request['entry_id'] );
 	if ( is_wp_error( $entry ) ) {
@@ -315,8 +308,8 @@ function abh_rest_sanitize_notes( $value ) {
 	if ( function_exists( 'abh_unwrap_notes' ) ) {
 		$notes = abh_unwrap_notes( $notes );
 	}
-	if ( strlen( $notes ) > 1000 ) {
-		$notes = substr( $notes, 0, 1000 );
+	if ( strlen( $notes ) > 4000 ) {
+		$notes = substr( $notes, 0, 4000 );
 	}
 	return $notes;
 }
@@ -340,7 +333,7 @@ function abh_rest_sanitize_formats( $value ) {
 
 function abh_rest_add_library( $request ) {
 	if ( ! abh_rest_library_form_ready() ) {
-		return new WP_Error( 'abh_unavailable', 'Library is unavailable.', array( 'status' => 503 ) );
+		return new WP_Error( 'abh_unavailable', 'Watchlist is unavailable.', array( 'status' => 503 ) );
 	}
 	$raw  = $request->get_param( 'tmdb_id' );
 	if ( $raw === null || $raw === '' ) {
@@ -395,7 +388,7 @@ function abh_rest_add_library( $request ) {
 
 function abh_rest_update_library_entry( $request ) {
 	if ( ! abh_rest_library_form_ready() ) {
-		return new WP_Error( 'abh_unavailable', 'Library is unavailable.', array( 'status' => 503 ) );
+		return new WP_Error( 'abh_unavailable', 'Watchlist is unavailable.', array( 'status' => 503 ) );
 	}
 	$entry = abh_rest_own_library_entry( $request['entry_id'] );
 	if ( is_wp_error( $entry ) ) {
@@ -443,7 +436,7 @@ function abh_rest_update_library_entry( $request ) {
 
 function abh_rest_delete_library_entry( $request ) {
 	if ( ! abh_rest_library_form_ready() ) {
-		return new WP_Error( 'abh_unavailable', 'Library is unavailable.', array( 'status' => 503 ) );
+		return new WP_Error( 'abh_unavailable', 'Watchlist is unavailable.', array( 'status' => 503 ) );
 	}
 	$entry = abh_rest_own_library_entry( $request['entry_id'] );
 	if ( is_wp_error( $entry ) ) {
@@ -451,7 +444,7 @@ function abh_rest_delete_library_entry( $request ) {
 	}
 	$ok = abh_library_delete_row( (int) $entry['id'], get_current_user_id() );
 	if ( is_wp_error( $ok ) ) {
-		return new WP_Error( 'abh_delete_failed', 'Could not remove from library.', array( 'status' => 500 ) );
+		return new WP_Error( 'abh_delete_failed', 'Could not remove from watchlist.', array( 'status' => 500 ) );
 	}
 	return rest_ensure_response(
 		array(
@@ -543,6 +536,11 @@ add_action(
 							'type'              => 'integer',
 							'default'           => 50,
 							'sanitize_callback' => 'absint',
+						),
+						'q'        => array(
+							'required'          => false,
+							'type'              => 'string',
+							'sanitize_callback' => 'sanitize_text_field',
 						),
 					),
 				),

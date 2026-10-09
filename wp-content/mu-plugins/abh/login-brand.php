@@ -113,6 +113,38 @@ add_filter(
 	3
 );
 
+/**
+ * Logout confirm (wp_nonce_ays) only offers "log out". Add a way back.
+ */
+function abh_logout_confirm_back_url() {
+	$back = wp_get_referer();
+	if ( ! is_string( $back ) || $back === '' ) {
+		$back = home_url( '/' );
+	}
+	$back = wp_validate_redirect( $back, home_url( '/' ) );
+	return $back ? $back : home_url( '/' );
+}
+
+function abh_logout_confirm_die_handler( $message, $title = '', $args = array() ) {
+	$is_logout = is_string( $title ) && str_contains( $title, 'attempting to log out' );
+	if ( $is_logout && is_string( $message ) ) {
+		$back     = abh_logout_confirm_back_url();
+		$message .= '</p><p><a href="' . esc_url( $back ) . '">Stay Signed In</a>';
+	}
+	_default_wp_die_handler( $message, $title, $args );
+}
+
+add_filter(
+	'wp_die_handler',
+	function ( $handler ) {
+		$action = isset( $_REQUEST['action'] ) ? (string) wp_unslash( $_REQUEST['action'] ) : '';
+		if ( $action === 'logout' ) {
+			return 'abh_logout_confirm_die_handler';
+		}
+		return $handler;
+	}
+);
+
 add_action(
 	'login_footer',
 	function () {

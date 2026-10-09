@@ -11,6 +11,202 @@ function abh_nav_library_url() {
 	return $link ? $link : home_url( "/library/" );
 }
 
+/**
+ * The My library / search pill sits in the menu bar so the logo row can hold
+ * a banner. A header-promo widget no longer replaces this pill.
+ */
+function abh_header_shows_library_invite() {
+	return ! is_admin();
+}
+
+function abh_render_header_library_invite() {
+	if ( ! abh_header_shows_library_invite() ) {
+		return;
+	}
+	$abh_library = function_exists( 'abh_nav_library_url' ) ? abh_nav_library_url() : home_url( '/library/' );
+	$on_library  = function_exists( 'abh_library_pages' ) && is_page( abh_library_pages() );
+	// A member's watchlist link rides with the menu row as a hop to the watchlist,
+	// and stands in the bar on the watchlist itself too — same as on every other
+	// page, only inked gold there, the "you are here" the current shelf gets.
+	if ( is_user_logged_in() ) {
+		$abh_invite_url   = $abh_library;
+		$abh_invite_title = 'Watchlist';
+		$abh_invite_copy  = '';
+	} else {
+		$abh_register      = get_permalink( 2112 );
+		$abh_invite_url    = $abh_register ? add_query_arg( 'redirect_to', rawurlencode( $abh_library ), $abh_register ) : wp_registration_url();
+		$abh_invite_title  = 'Add to personal Watchlist';
+		$abh_invite_copy   = 'With notes, ratings, and viewing dates';
+		$abh_invite_action = 'Join free';
+		$abh_mobile_url    = wp_login_url( $abh_library );
+		$abh_mobile_action = 'Sign in';
+	}
+	?>
+	<div class="header-library-invite-dock">
+		<div class="header-library-invite<?php echo is_user_logged_in() ? ' is-logged-in' : ''; ?>">
+			<button type="button" class="iot-menu-left-open" aria-label="Open menu"><span class="dashicons dashicons-menu"></span></button>
+			<?php if ( function_exists( 'abh_render_browse_nav' ) ) : ?>
+				<?php abh_render_browse_nav(); ?>
+			<?php endif; ?>
+			<?php if ( is_user_logged_in() ) : ?>
+			<span class="header-library-invite-sep" aria-hidden="true"></span>
+			<a class="header-library-invite-copy<?php echo $on_library ? ' is-current' : ''; ?>" href="<?php echo esc_url( $abh_invite_url ); ?>" aria-label="<?php echo esc_attr( $abh_invite_title ); ?>"<?php echo $on_library ? ' aria-current="page"' : ''; ?>><?php echo esc_html( $abh_invite_title ); ?></a>
+			<?php endif; ?>
+			<?php if ( function_exists( 'abh_header_combo_search_markup' ) ) : ?>
+			<div class="header-library-invite-search">
+				<?php echo abh_header_combo_search_markup(); ?>
+			</div>
+			<?php endif; ?>
+			<?php if ( ! is_user_logged_in() ) : ?>
+			<a class="header-library-invite-copy" href="<?php echo esc_url( $abh_invite_url ); ?>">
+				<strong><?php echo esc_html( $abh_invite_title ); ?></strong>
+				<?php if ( $abh_invite_copy !== '' ) : ?>
+				<span><?php echo esc_html( $abh_invite_copy ); ?></span>
+				<?php endif; ?>
+			</a>
+			<?php endif; ?>
+			<span class="header-library-invite-actions">
+				<?php if ( ! is_user_logged_in() ) : ?>
+				<a class="header-library-invite-action header-library-invite-action-desktop" href="<?php echo esc_url( $abh_invite_url ); ?>"><?php echo esc_html( $abh_invite_action ); ?></a>
+				<a class="header-library-invite-action header-library-invite-action-mobile" href="<?php echo esc_url( $abh_mobile_url ); ?>"><?php echo esc_html( $abh_mobile_action ); ?></a>
+				<?php endif; ?>
+			</span>
+		</div>
+	</div>
+	<?php
+}
+
+function abh_nav_shots_url() {
+	return admin_url( "edit.php?post_type=movie&abh_list=scheduled" );
+}
+
+function abh_nav_current_movie_id() {
+	if ( ! is_singular( "movie" ) ) {
+		return 0;
+	}
+	$id = (int) get_queried_object_id();
+	if ( $id < 1 ) {
+		$id = (int) get_the_ID();
+	}
+	return $id;
+}
+
+function abh_nav_current_movie_edit() {
+	$id = abh_nav_current_movie_id();
+	if ( $id < 1 ) {
+		return null;
+	}
+	if ( function_exists( "abh_user_can_compose_writeup" ) && ! abh_user_can_compose_writeup() ) {
+		return null;
+	}
+	$url = function_exists( "abh_compose_writeup_url" ) ? abh_compose_writeup_url( $id ) : get_edit_post_link( $id, "raw" );
+	if ( ! $url ) {
+		return null;
+	}
+	$has_writeup = function_exists( "abh_movie_has_writeup" ) && abh_movie_has_writeup( $id );
+	$is_draft    = function_exists( "abh_writeup_is_draft" ) && abh_writeup_is_draft( $id );
+	$is_held     = function_exists( "abh_writeup_is_held" ) && abh_writeup_is_held( $id );
+	$is_catalog  = function_exists( "abh_movie_is_catalog" ) ? abh_movie_is_catalog( $id ) : ( ! $has_writeup && ! $is_draft );
+	if ( $has_writeup || $is_draft || $is_held ) {
+		return array(
+			"key"   => "edit-writeup",
+			"url"   => $url,
+			"label" => "Edit writeup",
+		);
+	}
+	if ( $is_catalog ) {
+		return array(
+			"key"   => "edit-movie",
+			"url"   => $url,
+			"label" => "Edit movie",
+		);
+	}
+	return null;
+}
+
+function abh_nav_current_wp_edit() {
+	if ( ! is_singular( array( "post", "page" ) ) ) {
+		return null;
+	}
+	$id = (int) get_queried_object_id();
+	if ( $id < 1 ) {
+		$id = (int) get_the_ID();
+	}
+	if ( $id < 1 || ! current_user_can( "edit_post", $id ) ) {
+		return null;
+	}
+	$url = get_edit_post_link( $id, "raw" );
+	if ( ! $url ) {
+		return null;
+	}
+	$type = get_post_type( $id );
+	if ( $type === "page" ) {
+		return array(
+			"key"   => "edit-page",
+			"url"   => $url,
+			"label" => "Edit page",
+		);
+	}
+	if ( $type === "post" ) {
+		return array(
+			"key"   => "edit-post",
+			"url"   => $url,
+			"label" => "Edit post",
+		);
+	}
+	return null;
+}
+
+function abh_nav_current_content_edit() {
+	$movie = abh_nav_current_movie_edit();
+	return $movie ? $movie : abh_nav_current_wp_edit();
+}
+
+function abh_nav_admin_links() {
+	$items = array(
+		array(
+			"key"   => "shots",
+			"url"   => abh_nav_shots_url(),
+			"label" => "ABH Movies",
+		),
+		array(
+			"key"   => "users",
+			"url"   => admin_url( "users.php" ),
+			"label" => "Users",
+		),
+		array(
+			"key"   => "settings",
+			"url"   => function_exists( "abh_settings_url" ) ? abh_settings_url() : admin_url( "options-general.php?page=abh" ),
+			"label" => "Settings",
+		),
+	);
+	$edit = abh_nav_current_content_edit();
+	if ( $edit ) {
+		array_unshift( $items, $edit );
+	}
+	return $items;
+}
+
+function abh_nav_script_url( $url ) {
+	return html_entity_decode( (string) $url, ENT_QUOTES | ENT_HTML5, "UTF-8" );
+}
+
+function abh_nav_signout_link() {
+	return array(
+		"key"   => "signout",
+		"url"   => wp_logout_url( home_url( "/" ) ),
+		"label" => "Sign out",
+	);
+}
+
+function abh_nav_admin_menu_items() {
+	$items = abh_nav_admin_links();
+	if ( is_user_logged_in() ) {
+		$items[] = abh_nav_signout_link();
+	}
+	return $items;
+}
+
 function abh_nav_is_library_item( $item ) {
 	$pages = function_exists( "abh_library_pages" ) ? abh_library_pages() : array( 7311 );
 	if ( ! empty( $item->object_id ) && in_array( (int) $item->object_id, $pages, true ) ) {
@@ -33,6 +229,89 @@ function abh_nav_is_auth_item( $item ) {
 	return in_array( $title, array( "sign in", "sign out", "log in", "log out", "login", "logout" ), true );
 }
 
+function abh_nav_item_title( $item ) {
+	return trim( wp_strip_all_tags( isset( $item->title ) ? (string) $item->title : '' ) );
+}
+
+function abh_nav_url_is_current( $url ) {
+	$path = wp_parse_url( (string) $url, PHP_URL_PATH );
+	$req  = isset( $_SERVER['REQUEST_URI'] ) ? wp_parse_url( (string) $_SERVER['REQUEST_URI'], PHP_URL_PATH ) : '';
+	if ( ! is_string( $path ) || $path === '' ) {
+		return false;
+	}
+	return untrailingslashit( $path ) === untrailingslashit( (string) $req );
+}
+
+function abh_primary_menu_items() {
+	$locs = get_nav_menu_locations();
+	if ( empty( $locs['menu-1'] ) ) {
+		return array();
+	}
+	$items = wp_get_nav_menu_items( $locs['menu-1'] );
+	return is_array( $items ) ? $items : array();
+}
+
+function abh_render_browse_nav() {
+	$items     = abh_primary_menu_items();
+	$about_ids = array();
+	foreach ( $items as $item ) {
+		if ( strcasecmp( abh_nav_item_title( $item ), 'About' ) === 0 ) {
+			$about_ids[ (int) $item->ID ] = true;
+		}
+	}
+	$browse  = array();
+	$label   = 'All';
+	$home    = home_url( '/' );
+	// The watchlist is not a shelf in this menu any more: the header invite box's
+	// bookmark (a member) or sign-in action (a guest) is the single way to it, so
+	// the watchlist page leaves the trigger on the bare "All" that any
+	// non-category page (About, a journal entry, …) produces instead of naming a
+	// shelf the menu no longer lists.
+	foreach ( $items as $item ) {
+		$id     = (int) $item->ID;
+		$parent = (int) $item->menu_item_parent;
+		$title  = abh_nav_item_title( $item );
+		if ( abh_nav_is_library_item( $item ) || abh_nav_is_auth_item( $item ) ) {
+			continue;
+		}
+		if ( isset( $about_ids[ $id ] ) || isset( $about_ids[ $parent ] ) ) {
+			continue;
+		}
+		if ( strcasecmp( $title, 'Contact' ) === 0 ) {
+			continue;
+		}
+		if ( $parent !== 0 ) {
+			continue;
+		}
+		if ( isset( $item->object ) && $item->object !== 'movie_category' ) {
+			continue;
+		}
+		$browse[] = $item;
+		if ( abh_nav_url_is_current( $item->url ) ) {
+			$label = $title;
+		}
+	}
+	echo '<div class="abh-browse-nav">';
+	echo '<details class="abh-browse-menu" name="abh-header-menus">';
+	// The trigger names the shelf you are on. A selected category carries that
+	// gold; only the bare "All" home label stays white, because All is the
+	// unfiltered listing rather than a chosen shelf.
+	$current_shelf = ( $label !== 'All' );
+	echo '<summary' . ( $current_shelf ? ' class="is-current"' : '' ) . '>' . esc_html( $label ) . '</summary>';
+	echo '<ul>';
+	// "All" is the home listing, not a selection, so it never carries the gold
+	// "you are here" ink that the current category does.
+	echo '<li><a href="' . esc_url( $home ) . '">All</a></li>';
+	foreach ( $browse as $item ) {
+		$cur = ( $label !== 'All' && strcasecmp( abh_nav_item_title( $item ), $label ) === 0 );
+		echo '<li' . ( $cur ? ' class="is-current"' : '' ) . '><a href="' . esc_url( $item->url ) . '">' . esc_html( abh_nav_item_title( $item ) ) . '</a></li>';
+	}
+	// No watchlist row: the header invite box's bookmark (a member) or sign-in
+	// action (a guest) is the single way to that shelf.
+	echo '</ul></details>';
+	echo '</div>';
+}
+
 function abh_nav_make_item( $id, $title, $url, $parent, $classes ) {
 	$item                     = new stdClass();
 	$item->ID                 = $id;
@@ -43,7 +322,7 @@ function abh_nav_make_item( $id, $title, $url, $parent, $classes ) {
 	$item->object_id          = (string) $id;
 	$item->object             = "custom";
 	$item->type               = "custom";
-	$item->type_label         = "Custom Link";
+	$item->type_label         = "Custom link";
 	$item->classes            = $classes;
 	$item->xfn                = "";
 	$item->target             = "";
@@ -63,100 +342,90 @@ add_filter(
 			return $items;
 		}
 		$kept = array();
+		$about_ids = array();
+		foreach ( $items as $item ) {
+			if ( strcasecmp( abh_nav_item_title( $item ), 'About' ) === 0 ) {
+				$about_ids[ (int) $item->ID ] = true;
+			}
+		}
 		foreach ( $items as $item ) {
 			if ( abh_nav_is_library_item( $item ) || abh_nav_is_auth_item( $item ) ) {
 				continue;
 			}
+			$id     = (int) $item->ID;
+			$parent = (int) $item->menu_item_parent;
+			$title  = abh_nav_item_title( $item );
+			if ( isset( $about_ids[ $id ] ) || isset( $about_ids[ $parent ] ) ) {
+				continue;
+			}
+			if ( strcasecmp( $title, 'Contact' ) === 0 ) {
+				continue;
+			}
 			$kept[] = $item;
 		}
-		$parent_id  = 910001;
-		$user_id    = 910004;
-		$lib_id     = 910002;
-		$lib_top_id = 910006;
-		$profile_id = 910005;
-		$out_id     = 910003;
-		$library    = abh_nav_library_url();
-		$on_lib     = function_exists( "abh_library_pages" ) && is_page( abh_library_pages() );
-		$lib_top    = abh_nav_make_item(
-			$lib_top_id,
-			"My Library",
-			is_user_logged_in() ? $library : wp_login_url( $library ),
-			0,
-			array( "menu-item", "menu-item-type-custom", "menu-item-object-custom", "menu-item-abh-library-top" )
-		);
-		if ( $on_lib && is_user_logged_in() ) {
-			$lib_top->current   = true;
-			$lib_top->classes[] = "current-menu-item";
+		$hide_lib = function_exists( "abh_header_shows_library_invite" ) && abh_header_shows_library_invite();
+		if ( ! $hide_lib ) {
+			$lib_top_id = 910006;
+			$library    = abh_nav_library_url();
+			$on_lib     = function_exists( "abh_library_pages" ) && is_page( abh_library_pages() );
+			$lib_top    = abh_nav_make_item(
+				$lib_top_id,
+				"Watchlist",
+				is_user_logged_in() ? $library : wp_login_url( $library ),
+				0,
+				array( "menu-item", "menu-item-type-custom", "menu-item-object-custom", "menu-item-abh-library-top" )
+			);
+			if ( $on_lib && is_user_logged_in() ) {
+				$lib_top->current   = true;
+				$lib_top->classes[] = "current-menu-item";
+			}
+			$kept[] = $lib_top;
 		}
-		if ( is_user_logged_in() ) {
-			$me       = wp_get_current_user();
-			$username = trim( (string) $me->user_login );
-			if ( $username === "" ) {
-				$username = "Signed in";
-			}
-			$profile    = function_exists( "abh_profile_url" ) ? abh_profile_url( $me ) : home_url( "/" );
-			$on_profile = function_exists( "abh_profile_is_request" ) && abh_profile_is_request() && function_exists( "abh_profile_queried_user" );
-			if ( $on_profile ) {
-				$seen = abh_profile_queried_user();
-				$on_profile = $seen instanceof WP_User && (int) $seen->ID === (int) $me->ID;
-			}
-			$parent  = abh_nav_make_item(
-				$parent_id,
-				"My Account",
-				"#",
-				0,
-				array( "menu-item", "menu-item-type-custom", "menu-item-object-custom", "menu-item-has-children", "menu-item-abh-account" )
-			);
-			$user    = abh_nav_make_item(
-				$user_id,
-				$username,
-				"#",
-				$parent_id,
-				array( "menu-item", "menu-item-type-custom", "menu-item-object-custom", "menu-item-abh-user" )
-			);
-			$out     = abh_nav_make_item(
-				$out_id,
-				"Sign Out",
-				wp_logout_url( home_url( "/" ) ),
-				$parent_id,
-				array( "menu-item", "menu-item-type-custom", "menu-item-object-custom", "menu-item-abh-signout" )
-			);
-			$social_on = function_exists( "abh_social_enabled" ) && abh_social_enabled();
-			if ( ! $social_on ) {
-				$on_profile = false;
-			}
-			if ( $on_lib || $on_profile ) {
-				$parent->current_item_ancestor = true;
-				$parent->current_item_parent   = true;
-				$parent->classes[]             = "current-menu-ancestor";
-				$parent->classes[]             = "current-menu-parent";
-			}
-			$kept[] = $lib_top;
-			$kept[] = $parent;
-			$kept[] = $user;
-			if ( $social_on ) {
-				$prof = abh_nav_make_item(
-					$profile_id,
-					"Profile",
-					$profile,
-					$parent_id,
-					array( "menu-item", "menu-item-type-custom", "menu-item-object-custom", "menu-item-abh-profile" )
-				);
-				if ( $on_profile ) {
-					$prof->current   = true;
-					$prof->classes[] = "current-menu-item";
-				}
-				$kept[] = $prof;
-			}
-			$kept[] = $out;
-		} else {
-			$kept[] = $lib_top;
+		if ( function_exists( "abh_user_can_use_wp_admin" ) && abh_user_can_use_wp_admin() ) {
 			$kept[] = abh_nav_make_item(
-				$parent_id,
-				"Sign In",
-				wp_login_url(),
+				910008,
+				"Admin",
+				"#",
 				0,
-				array( "menu-item", "menu-item-type-custom", "menu-item-object-custom", "menu-item-abh-account" )
+				array( "menu-item", "menu-item-type-custom", "menu-item-object-custom", "menu-item-abh-admin", "menu-item-has-children" )
+			);
+			$child = 910009;
+			foreach ( abh_nav_admin_menu_items() as $link ) {
+				$cls = array( "menu-item", "menu-item-type-custom", "menu-item-object-custom", "menu-item-abh-admin-child" );
+				if ( $link["key"] === "edit-writeup" ) {
+					$cls[] = "menu-item-abh-edit-writeup";
+				}
+				if ( $link["key"] === "edit-movie" ) {
+					$cls[] = "menu-item-abh-edit-movie";
+				}
+				if ( $link["key"] === "edit-page" ) {
+					$cls[] = "menu-item-abh-edit-page";
+				}
+				if ( $link["key"] === "edit-post" ) {
+					$cls[] = "menu-item-abh-edit-post";
+				}
+				if ( $link["key"] === "shots" ) {
+					$cls[] = "menu-item-abh-shots";
+				}
+				if ( $link["key"] === "signout" ) {
+					$cls[] = "menu-item-abh-signout";
+				}
+				$kept[] = abh_nav_make_item(
+					$child,
+					$link["label"],
+					$link["url"],
+					910008,
+					$cls
+				);
+				$child++;
+			}
+		} elseif ( is_user_logged_in() ) {
+			$kept[] = abh_nav_make_item(
+				910007,
+				"Sign out",
+				wp_logout_url( home_url( "/" ) ),
+				0,
+				array( "menu-item", "menu-item-type-custom", "menu-item-object-custom", "menu-item-abh-signout" )
 			);
 		}
 		return $kept;
@@ -165,22 +434,42 @@ add_filter(
 	2
 );
 
-add_filter(
-	"walker_nav_menu_start_el",
-	function ( $item_output, $item ) {
-		if ( empty( $item->classes ) || ! in_array( "menu-item-abh-user", (array) $item->classes, true ) ) {
-			return $item_output;
+/**
+ * Sign In / Sign Out for the top promo bar, not the category menu.
+ */
+function abh_render_header_account( $login_redirect = "" ) {
+	if ( is_page( "register" ) || is_page( 2112 ) ) {
+		return;
+	}
+	$login = $login_redirect !== "" ? wp_login_url( $login_redirect ) : wp_login_url();
+	echo '<div class="abh-header-account">';
+	if ( function_exists( "abh_user_can_use_wp_admin" ) && abh_user_can_use_wp_admin() ) {
+		echo '<div class="abh-header-admin">';
+		echo '<button type="button" class="abh-header-admin-toggle" aria-expanded="false" aria-haspopup="true">Admin</button>';
+		echo '<ul class="abh-header-admin-menu">';
+		foreach ( abh_nav_admin_menu_items() as $link ) {
+			$class = "";
+			if ( $link["key"] === "signout" ) {
+				$class = ' class="abh-header-admin-signout"';
+			} elseif ( strpos( $link["key"], "edit-" ) === 0 ) {
+				$class = ' class="abh-header-admin-edit"';
+			}
+			echo '<li' . $class . '><a href="' . esc_url( $link["url"] ) . '">' . esc_html( $link["label"] ) . '</a></li>';
 		}
-		return '<span class="abh-account-user">' . esc_html( $item->title ) . "</span>";
-	},
-	10,
-	2
-);
+		echo '</ul></div>';
+	} elseif ( is_user_logged_in() ) {
+		echo '<a class="abh-header-signin" href="' . esc_url( wp_logout_url( home_url( "/" ) ) ) . '">Sign out</a>';
+	} else {
+		echo '<a class="abh-header-signin" href="' . esc_url( $login ) . '">Sign in</a>';
+	}
+	echo "</div>";
+}
 
 /**
  * Magazinely's mobile drawer clones #primary-menu and strips id/class from
- * every li/a. Tag My Library / parent items with data attributes that survive
- * the clone, pin My Library to the top, and accordion nested menus.
+ * every li/a. Tag the watchlist row / parent items with data attributes that
+ * survive the clone, pin the watchlist row to the top, and accordion nested
+ * menus.
  */
 add_filter(
 	"nav_menu_link_attributes",
@@ -188,6 +477,27 @@ add_filter(
 		$classes = isset( $item->classes ) ? (array) $item->classes : array();
 		if ( in_array( "menu-item-abh-library-top", $classes, true ) ) {
 			$atts["data-abh-library"] = "1";
+		}
+		if ( in_array( "menu-item-abh-admin", $classes, true ) ) {
+			$atts["data-abh-admin"] = "1";
+		}
+		if ( in_array( "menu-item-abh-edit-writeup", $classes, true ) ) {
+			$atts["data-abh-edit-writeup"] = "1";
+		}
+		if ( in_array( "menu-item-abh-edit-movie", $classes, true ) ) {
+			$atts["data-abh-edit-movie"] = "1";
+		}
+		if ( in_array( "menu-item-abh-edit-page", $classes, true ) ) {
+			$atts["data-abh-edit-page"] = "1";
+		}
+		if ( in_array( "menu-item-abh-edit-post", $classes, true ) ) {
+			$atts["data-abh-edit-post"] = "1";
+		}
+		if ( in_array( "menu-item-abh-shots", $classes, true ) ) {
+			$atts["data-abh-shots"] = "1";
+		}
+		if ( in_array( "menu-item-abh-signout", $classes, true ) ) {
+			$atts["data-abh-signout"] = "1";
 		}
 		if ( in_array( "menu-item-has-children", $classes, true ) ) {
 			$atts["data-abh-parent"] = "1";
@@ -207,14 +517,14 @@ add_action(
 		}
 		$library = abh_nav_library_url();
 		$url     = is_user_logged_in() ? $library : wp_login_url( $library );
-		echo '<template id="abh-mobile-library-item"><li class="abh-mobile-library"><a href="' . esc_url( $url ) . '" data-abh-library="1">My Library</a></li></template>';
+		echo '<template id="abh-mobile-library-item"><li class="abh-mobile-library"><a href="' . esc_url( $url ) . '" data-abh-library="1">Watchlist</a></li></template>';
 	},
 	5
 );
 
 /**
  * Magazinely pins #iot-menu-left at top:0. With the WP admin bar the first
- * drawer item (My Library) sits underneath it and looks "missing".
+ * drawer item (the watchlist row) sits underneath it and looks "missing".
  */
 add_action(
 	"wp_enqueue_scripts",
@@ -223,6 +533,14 @@ add_action(
 			return;
 		}
 		$css = <<<'CSS'
+#primary-menu > .menu-item-abh-library-top {
+  margin-left: auto !important;
+}
+#primary-menu > .menu-item-abh-signout,
+#primary-menu > .menu-item-abh-shots,
+#primary-menu > .menu-item-abh-admin {
+  display: none !important;
+}
 body.admin-bar #iot-menu-left {
   top: 32px !important;
   height: calc(100% - 32px) !important;
@@ -233,18 +551,62 @@ body.admin-bar #iot-menu-left {
     height: calc(100% - 46px) !important;
   }
 }
-.iot-menu-left-ul > li.abh-mobile-library,
-.iot-menu-left-ul > li:has(> a[data-abh-library="1"]) {
-  display: list-item !important;
-  visibility: visible !important;
-  clear: both !important;
-}
 .iot-menu-left-ul a[data-abh-library="1"] {
-  color: #e2c06a !important;
+  background: transparent !important;
+  color: #F4C15A !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  border-bottom: 1px solid rgba(0, 0, 0, 0.04) !important;
   font-weight: 700 !important;
-  display: block !important;
+  font-size: 14px !important;
+  display: inline-block !important;
   float: left !important;
   width: 100% !important;
+  box-sizing: border-box !important;
+  margin: 0 !important;
+  padding: 10px 20px !important;
+  line-height: 140% !important;
+  box-shadow: none !important;
+  transform: none !important;
+  justify-content: flex-start !important;
+  align-items: center !important;
+}
+.iot-menu-left-ul a[data-abh-library="1"]:hover,
+.iot-menu-left-ul a[data-abh-library="1"]:focus {
+  color: #FFD67A !important;
+  background: transparent !important;
+  transform: none !important;
+  box-shadow: none !important;
+}
+.iot-menu-left-ul > li:has(> a[data-abh-admin="1"]),
+.iot-menu-left-ul > li:has(> a[data-abh-shots="1"]) {
+  display: list-item !important;
+  margin-top: 0.85rem;
+  padding-top: 0.65rem;
+  border-top: 1px solid rgba(255, 255, 255, 0.18);
+}
+.iot-menu-left-ul a[data-abh-admin="1"],
+.iot-menu-left-ul a[data-abh-shots="1"] {
+  display: block !important;
+  font-style: italic !important;
+}
+.iot-menu-left-ul > li:has(> a[data-abh-admin="1"]) > ul a {
+  font-style: normal !important;
+}
+.iot-menu-left-ul > li:has(> a[data-abh-signout="1"]) {
+  display: list-item !important;
+  margin-top: 0.85rem;
+  padding-top: 0.65rem;
+  border-top: 1px solid rgba(255, 255, 255, 0.18);
+}
+.iot-menu-left-ul > li:has(> a[data-abh-admin="1"]) + li:has(> a[data-abh-signout="1"]),
+.iot-menu-left-ul > li:has(> a[data-abh-shots="1"]) + li:has(> a[data-abh-signout="1"]) {
+  margin-top: 0;
+  padding-top: 0;
+  border-top: 0;
+}
+.iot-menu-left-ul a[data-abh-signout="1"] {
+  display: block !important;
 }
 CSS;
 		$handle = "magazinely-style";
@@ -273,9 +635,33 @@ add_action(
 		$config  = wp_json_encode(
 			array(
 				"url"   => is_user_logged_in() ? $library : wp_login_url( $library ),
-				"label" => "My Library",
+				"label" => "Watchlist",
+				// The header invite box owns the trip to the watchlist now, so the
+				// off-canvas drawer's cloned row is stripped rather than pinned.
+				"hide"  => true,
 			)
 		);
+		$signout = is_user_logged_in()
+			? wp_json_encode(
+				array(
+					"url"   => abh_nav_script_url( wp_logout_url( home_url( "/" ) ) ),
+					"label" => "Sign out",
+				)
+			)
+			: "null";
+		$admin_items = array();
+		foreach ( abh_nav_admin_menu_items() as $link ) {
+			$link["url"]   = abh_nav_script_url( $link["url"] );
+			$admin_items[] = $link;
+		}
+		$admin   = ( function_exists( "abh_user_can_use_wp_admin" ) && abh_user_can_use_wp_admin() )
+			? wp_json_encode(
+				array(
+					"label" => "Admin",
+					"items" => $admin_items,
+				)
+			)
+			: "null";
 		$js      = <<<'JS'
 jQuery(function ($) {
   function abhMakeLibraryItem(href, label) {
@@ -285,7 +671,7 @@ jQuery(function ($) {
     a.href = href;
     a.setAttribute("data-abh-library", "1");
     a.textContent = label;
-    a.style.color = "#e2c06a";
+    a.style.color = "#F4C15A";
     a.style.fontWeight = "700";
     li.appendChild(a);
     return li;
@@ -302,12 +688,18 @@ jQuery(function ($) {
       var a = li.querySelector(":scope > a");
       if (!a) return;
       var isLib = a.getAttribute("data-abh-library") === "1" ||
-        (a.textContent || "").replace(/\s+/g, " ").trim() === "My Library";
+        (a.textContent || "").replace(/\s+/g, " ").trim() === "Watchlist";
       if (isLib) found.push(li);
     });
+    if (window.abhLibraryNav && window.abhLibraryNav.hide) {
+      for (var h = 0; h < found.length; h++) {
+        found[h].parentNode.removeChild(found[h]);
+      }
+      return;
+    }
 
     var href = (window.abhLibraryNav && window.abhLibraryNav.url) || "";
-    var label = (window.abhLibraryNav && window.abhLibraryNav.label) || "My Library";
+    var label = (window.abhLibraryNav && window.abhLibraryNav.label) || "Watchlist";
     if (!href) {
       var src = document.querySelector("#primary-menu a[data-abh-library='1']");
       if (src) {
@@ -334,7 +726,7 @@ jQuery(function ($) {
     var a = item.querySelector(":scope > a") || item.querySelector("a");
     if (a) {
       a.setAttribute("data-abh-library", "1");
-      a.style.color = "#e2c06a";
+      a.style.color = "#F4C15A";
       a.style.fontWeight = "700";
       if (href) a.setAttribute("href", href);
       if (!(a.textContent || "").trim()) a.textContent = label;
@@ -343,6 +735,108 @@ jQuery(function ($) {
 
     if (drawer.firstElementChild !== item) {
       drawer.insertBefore(item, drawer.firstElementChild);
+    }
+  }
+
+  function abhEnsureMobileAdmin() {
+    var nav = window.abhAdminNav;
+    if (!nav || !nav.items || !nav.items.length) return;
+    var drawer = document.querySelector("#iot-menu-left > ul.iot-menu-left-ul") ||
+      document.querySelector("ul.iot-menu-left-ul");
+    if (!drawer) return;
+
+    Array.prototype.forEach.call(Array.prototype.slice.call(drawer.children), function (li) {
+      if (li.nodeType !== 1) return;
+      var a = li.querySelector(":scope > a");
+      if (!a) return;
+      var label = (a.textContent || "").replace(/\s+/g, " ").trim();
+      // "Shots" is the legacy label for the movie list drawer entry.
+      if (a.getAttribute("data-abh-admin") === "1" || a.getAttribute("data-abh-shots") === "1" || label === "ABH Movies" || label === "Shots" || label === "Admin") {
+        li.parentNode.removeChild(li);
+      }
+    });
+
+    var item = document.createElement("li");
+    var a = document.createElement("a");
+    a.href = "#";
+    a.setAttribute("data-abh-admin", "1");
+    a.setAttribute("data-abh-parent", "1");
+    a.setAttribute("aria-expanded", "false");
+    a.textContent = nav.label || "Admin";
+    item.appendChild(a);
+    var sub = document.createElement("ul");
+    nav.items.forEach(function (row) {
+      var li = document.createElement("li");
+      var link = document.createElement("a");
+      link.href = row.url;
+      link.textContent = row.label || "";
+      if (row.key === "edit-writeup") link.setAttribute("data-abh-edit-writeup", "1");
+      if (row.key === "edit-movie") link.setAttribute("data-abh-edit-movie", "1");
+      if (row.key === "edit-page") link.setAttribute("data-abh-edit-page", "1");
+      if (row.key === "edit-post") link.setAttribute("data-abh-edit-post", "1");
+      if (row.key === "shots") link.setAttribute("data-abh-shots", "1");
+      if (row.key === "signout") link.setAttribute("data-abh-signout", "1");
+      li.appendChild(link);
+      sub.appendChild(li);
+    });
+    item.appendChild(sub);
+    sub.style.display = "none";
+    drawer.appendChild(item);
+  }
+
+  function abhEnsureMobileSignOut() {
+    var drawer = document.querySelector("#iot-menu-left > ul.iot-menu-left-ul") ||
+      document.querySelector("ul.iot-menu-left-ul");
+    if (!drawer) return;
+    if (window.abhAdminNav && window.abhAdminNav.items && window.abhAdminNav.items.length) {
+      Array.prototype.forEach.call(Array.prototype.slice.call(drawer.children), function (li) {
+        if (li.nodeType !== 1) return;
+        var a = li.querySelector(":scope > a");
+        if (!a) return;
+        var label = (a.textContent || "").replace(/\s+/g, " ").trim();
+        if (a.getAttribute("data-abh-signout") === "1" || label === "Sign out") {
+          li.parentNode.removeChild(li);
+        }
+      });
+      return;
+    }
+    var nav = window.abhSignOutNav;
+    if (!nav || !nav.url) return;
+
+    var found = [];
+    Array.prototype.forEach.call(drawer.children, function (li) {
+      if (li.nodeType !== 1) return;
+      var a = li.querySelector(":scope > a");
+      if (!a) return;
+      var label = (a.textContent || "").replace(/\s+/g, " ").trim();
+      if (a.getAttribute("data-abh-signout") === "1" || label === "Sign out") {
+        found.push(li);
+      }
+    });
+
+    var item = found[0] || null;
+    for (var i = 1; i < found.length; i++) {
+      found[i].parentNode.removeChild(found[i]);
+    }
+    if (!item) {
+      item = document.createElement("li");
+      var a = document.createElement("a");
+      a.href = nav.url;
+      a.setAttribute("data-abh-signout", "1");
+      a.textContent = nav.label || "Sign out";
+      item.appendChild(a);
+    } else {
+      var link = item.querySelector(":scope > a") || item.querySelector("a");
+      if (link) {
+        link.setAttribute("data-abh-signout", "1");
+        link.setAttribute("href", nav.url);
+        if (!(link.textContent || "").trim()) {
+          link.textContent = nav.label || "Sign out";
+        }
+      }
+    }
+    if (drawer.lastElementChild !== item) {
+      drawer.appendChild(item);
     }
   }
 
@@ -372,8 +866,27 @@ jQuery(function ($) {
 
   function abhInitMobileNav() {
     abhEnsureMobileLibrary();
+    abhEnsureMobileAdmin();
+    abhEnsureMobileSignOut();
     abhMobileSubmenus();
   }
+
+  $(document).on("click", ".abh-header-admin-toggle", function (e) {
+    e.preventDefault();
+    e.stopPropagation();
+    var $wrap = $(this).closest(".abh-header-admin");
+    var open = !$wrap.hasClass("is-open");
+    $(".abh-header-admin").removeClass("is-open").find(".abh-header-admin-toggle").attr("aria-expanded", "false");
+    if (open) {
+      $wrap.addClass("is-open");
+      $(this).attr("aria-expanded", "true");
+    }
+  });
+  $(document).on("click", function (e) {
+    if (!$(e.target).closest(".abh-header-admin").length) {
+      $(".abh-header-admin").removeClass("is-open").find(".abh-header-admin-toggle").attr("aria-expanded", "false");
+    }
+  });
 
   // Print config before Magazinely clone when possible.
   abhInitMobileNav();
@@ -385,7 +898,7 @@ jQuery(function ($) {
 });
 JS;
 		$handle = "magazinely-custom-js-jquery";
-		$boot   = "window.abhLibraryNav=" . $config . ";";
+		$boot   = "window.abhLibraryNav=" . $config . ";window.abhSignOutNav=" . $signout . ";window.abhAdminNav=" . $admin . ";";
 		if ( wp_script_is( $handle, "registered" ) || wp_script_is( $handle, "enqueued" ) ) {
 			wp_enqueue_script( $handle );
 			// before: available when child custom.js clones the drawer

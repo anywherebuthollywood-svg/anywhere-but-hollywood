@@ -23,8 +23,16 @@ add_action(
 	20
 );
 
+add_action(
+	'wp_head',
+	function () {
+		echo '<style id="abh-header-library-invite">.header-promo-area{display:flex!important}</style>';
+	},
+	999
+);
+
 /**
- * Use child custom.js so the mobile drawer keeps My Library after clone.
+ * Use child custom.js so the mobile drawer keeps the watchlist row after clone.
  */
 add_action(
 	'wp_enqueue_scripts',
@@ -52,7 +60,7 @@ add_action(
 
 
 function bloggers_magazinely_load_google_fonts() {
-	wp_enqueue_style( 'bloggers-magazinely-google-fonts', 'https://fonts.googleapis.com/css?family=Lato:400,400i,700|Open+Sans:300,400,600,' ); 
+	wp_enqueue_style( 'bloggers-magazinely-google-fonts', 'https://fonts.googleapis.com/css?family=Lato:400,400i,700|Open+Sans:300,400,600&display=swap' ); 
 }
 add_action( 'wp_enqueue_scripts', 'bloggers_magazinely_load_google_fonts' );
 

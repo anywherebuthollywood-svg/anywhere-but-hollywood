@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="728" height="90" viewBox="0 0 728 90" role="img" aria-labelledby="title desc">
+  <title id="title">Sample announcement</title>
+  <desc id="desc">Placeholder banner for ads or announcements beside the site logo</desc>
+  <rect width="728" height="90" fill="#2A4657"/>
+  <rect width="8" height="90" fill="#F4C15A"/>
+  <rect y="86" width="728" height="4" fill="#D48B1F"/>
+  <text x="28" y="38" fill="#F4C15A" font-family="Georgia, 'Times New Roman', serif" font-size="22" font-weight="700">SAMPLE ANNOUNCEMENT</text>
+  <text x="28" y="62" fill="#E8EEF1" font-family="Georgia, 'Times New Roman', serif" font-size="14">Replace this with an ad or announcement</text>
+  <text x="700" y="52" fill="#9BB0BB" font-family="Georgia, 'Times New Roman', serif" font-size="12" text-anchor="end">728 x 90</text>
+</svg>

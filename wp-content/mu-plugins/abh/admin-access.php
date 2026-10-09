@@ -28,6 +28,11 @@ add_action(
 		if ( defined( 'DOING_CRON' ) && DOING_CRON ) {
 			return;
 		}
+		// Front-end forms post here. The contact handler checks its own nonce.
+		$action = isset( $_REQUEST['action'] ) ? sanitize_key( wp_unslash( $_REQUEST['action'] ) ) : '';
+		if ( $action === 'abh_contact' ) {
+			return;
+		}
 		if ( abh_user_can_use_wp_admin() ) {
 			return;
 		}
@@ -40,7 +45,7 @@ add_action(
 add_filter(
 	'show_admin_bar',
 	function ( $show ) {
-		if ( is_user_logged_in() && ! abh_user_can_use_wp_admin() ) {
+		if ( ! is_admin() ) {
 			return false;
 		}
 		return $show;
@@ -57,11 +62,7 @@ add_filter(
 		if ( abh_user_can_use_wp_admin( $user ) ) {
 			return $redirect_to;
 		}
-		$target = $requested !== '' ? $requested : (string) $redirect_to;
-		if ( $target !== '' && strpos( $target, 'wp-admin' ) === false && strpos( $target, 'wp-login.php' ) === false && ! preg_match( '#/login(/|$|\?)#', $target ) ) {
-			return $redirect_to;
-		}
-		return abh_member_home_url();
+		return function_exists( 'abh_signup_landing_url' ) ? abh_signup_landing_url( $requested ) : home_url( '/' );
 	},
 	99,
 	3
