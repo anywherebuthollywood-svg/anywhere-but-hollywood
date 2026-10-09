@@ -489,6 +489,9 @@ test.describe('member', () => {
     const postBoxes = modal.getByRole('checkbox', { name: 'Post as public comment' });
     await expect(postBoxes).toHaveCount(1);
     await expect(postBoxes).not.toBeChecked();
+    // An empty row has nothing to publish, so its opt-in sits inert until the
+    // member types into it.
+    await expect(postBoxes).toBeDisabled();
     // A lone note has nothing to sort against, so its grip stays out of sight
     // until a second row gives it a job.
     const grips = modal.locator('.abh-library-note-handle');
@@ -519,6 +522,8 @@ test.describe('member', () => {
     await expect(hint).toBeHidden();
     await expect(rows.first()).not.toHaveClass(/is-invalid/);
     await expect(addNote).toBeEnabled();
+    // The row holds a note now, so its opt-in answers to the member.
+    await expect(postBoxes).toBeEnabled();
     await addNote.click();
     await expect(rows).toHaveCount(2);
     // Rows added by the button are cloned from the same template, so the copy
@@ -529,7 +534,10 @@ test.describe('member', () => {
     );
     await expect(postBoxes).toHaveCount(2);
     await expect(postBoxes.nth(1)).not.toBeChecked();
+    // The copy arrives empty, so its opt-in is inert until it gets a note too.
+    await expect(postBoxes.nth(1)).toBeDisabled();
     await rows.nth(1).locator('.abh-library-note-input').fill(second);
+    await expect(postBoxes.nth(1)).toBeEnabled();
 
     // The grip sorts rows. notes[] is submitted in DOM order, so moving a row is
     // the whole feature: no separate order field to save or keep in sync.
@@ -631,7 +639,18 @@ test.describe('member', () => {
     // comment: the note is saved either way, and the comment is a copy of it.
     const row = modal.locator('.abh-library-note-row').first();
     const postBox = row.getByRole('checkbox', { name: 'Post as public comment' });
+    // There is nothing to publish yet, so the opt-in waits for the note.
+    await expect(postBox).toBeDisabled();
     await row.locator('.abh-library-note-input').fill(note);
+    await expect(postBox).toBeEnabled();
+    await postBox.check();
+    // Clearing the note takes the tick with it: a note that is gone has no
+    // comment to offer, so the box goes back to being inert and unticked.
+    await row.locator('.abh-library-note-input').fill('');
+    await expect(postBox).not.toBeChecked();
+    await expect(postBox).toBeDisabled();
+    await row.locator('.abh-library-note-input').fill(note);
+    await expect(postBox).toBeEnabled();
     await postBox.check();
     await modal.locator('button[type="submit"]').click();
 

@@ -52,9 +52,10 @@ if ( ! function_exists( 'abh_library_note_row_markup' ) ) {
  *
  * The row also carries a "post as public comment" opt-in. Ticking it publishes
  * this row's text as a comment on the movie when the journal is saved; the note
- * itself stays private either way. The flag is read from the DOM at submit time
- * (collectNoteRows), so the input's name only keeps the markup honest without
- * JavaScript.
+ * itself stays private either way. There is nothing to publish from an empty
+ * row, so the box sits inert until that row holds text (syncNotePostBox). The
+ * flag is read from the DOM at submit time (collectNoteRows), so the input's
+ * name only keeps the markup honest without JavaScript.
  *
  * @param string $value Row text.
  * @return string
@@ -820,6 +821,9 @@ html[data-abh-theme="dark"] #abh-library-journal-modal .abh-library-journal > bu
 .abh-library-notes textarea{min-height:56px;margin-top:0;text-transform:none;}
 .abh-library-note-post{grid-column:2;grid-row:2;display:flex;align-items:center;gap:6px;margin:2px 0 0;color:#5c6f7c;font-size:.82rem;font-weight:600;line-height:1.35;text-transform:none;cursor:pointer;}
 .abh-library-note-post input[type="checkbox"]{-webkit-appearance:checkbox;appearance:auto;width:15px!important;height:15px!important;min-width:0;flex:0 0 auto;margin:0 0 0 1px!important;padding:0;accent-color:#B67818;}
+/* The opt-in is inert until its own row holds a note (syncNotePostBox), so it
+   reads as unavailable instead of as a box that answers to nothing. */
+.abh-library-note-post:has(input:disabled){opacity:.6;cursor:not-allowed;}
 .abh-library-note-handle{grid-column:1;grid-row:1;align-self:stretch;display:flex;align-items:flex-start;justify-content:center;width:22px;margin:9px 0 0;padding:0;border:0;background:transparent;color:#8a9aa4;cursor:grab;-webkit-tap-highlight-color:transparent;touch-action:none;}
 .abh-library-note-handle svg{display:block;width:12px;height:20px;fill:currentColor;}
 .abh-library-note-handle:hover,.abh-library-note-handle:focus,.abh-library-note-handle:focus-visible{color:#B67818;outline:none;}
@@ -1453,13 +1457,32 @@ document.addEventListener("DOMContentLoaded", function () {
   function syncAddNoteButton(form) {
     if (!form) return;
     // Runs wherever note rows change (input, add, remove, populate), which is
-    // every place the note text can change, so the format hint stays current.
+    // every place the note text can change, so the format hint and each row's
+    // own opt-in stay current.
     syncNoteHint(form);
+    syncNotePostBoxes(form);
     var btn = form.querySelector(".abh-library-note-add");
     if (!btn) return;
     var allow = canAddNote(form);
     btn.disabled = !allow;
     btn.setAttribute("aria-disabled", allow ? "false" : "true");
+  }
+
+  // Nothing to publish from a row with no note, so its opt-in stays inert. A
+  // tick clears along with the text, which keeps a disabled box from reading
+  // like a comment that is already on its way out.
+  function syncNotePostBox(row) {
+    if (!row) return;
+    var box = row.querySelector(".abh-library-note-post-box");
+    if (!box) return;
+    var filled = noteRowIsFilled(row);
+    box.disabled = !filled;
+    if (!filled) box.checked = false;
+  }
+
+  function syncNotePostBoxes(form) {
+    if (!form) return;
+    form.querySelectorAll(".abh-library-note-row").forEach(syncNotePostBox);
   }
 
   function addNoteRow(form, value) {
