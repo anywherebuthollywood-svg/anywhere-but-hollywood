@@ -904,7 +904,8 @@ function abh_library_log_cal_nav_markup( $month ) {
 	$now_month  = wp_date( 'Y-m' );
 	$prev       = $start->modify( '-1 month' )->format( 'Y-m' );
 	$next       = $start->modify( '+1 month' )->format( 'Y-m' );
-	$month_name = date_i18n( 'F', strtotime( $month . '-15 12:00:00' ) );
+	// Abbreviated ("Oct") so the toolbar label keeps the bookmark row on phones.
+	$month_name = date_i18n( 'M', strtotime( $month . '-15 12:00:00' ) );
 	$form_sort = isset( $_GET['sort'] ) ? sanitize_title( wp_unslash( $_GET['sort'] ) ) : '';
 	if ( ! in_array( $form_sort, array( 'date-down', 'date-up', 'added-down', 'added-up', 'alpha-a-z', 'alpha-z-a', 'note-a-z', 'note-z-a' ), true ) ) {
 		$form_sort = 'date-down';
@@ -1527,7 +1528,13 @@ add_action(
 		$css .= '.abh-log-cal-item{font-size:.62rem;padding:.1rem .15rem;margin:0 0 .15rem;line-height:1.15;max-height:3.6em;overflow:hidden;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;}';
 		$css .= '.abh-log-cal-item-year,.abh-log-cal-format,.abh-log-cal-rating{display:none;}';
 		$css .= '.library-toolbar-modes{gap:8px;flex-wrap:nowrap;width:100%;justify-content:flex-start;padding-right:0;margin-right:0;border-right:0;}';
-		$css .= '.controls-bar-viewings{flex-direction:row;align-items:center;flex-wrap:nowrap;}';
+		// The theme's own Additional CSS stacks the toolbar under 768px (it wraps
+		// .controls-bar and stretches .library-toolbar-modes to a full row) and
+		// that file loads after this inline block, so the viewings row has to
+		// out-specify it: the doubled class beats the theme's single .controls-bar
+		// on the same element and keeps the calendar in step with the
+		// Watchlist/Watchlog icons instead of dropping to its own line.
+		$css .= '.controls-bar.controls-bar-viewings{flex-direction:row;align-items:center;flex-wrap:nowrap;}';
 		$css .= '.controls-bar-viewings .library-toolbar-modes{width:auto;flex:0 0 auto;padding-right:8px;margin-right:0;border-right:1px solid #e2e8ec;}';
 		$css .= '.controls-bar-viewings .library-view-toggle{width:auto;flex:0 0 auto;}';
 		$css .= '.controls-bar-viewings .library-view-opt{flex:0 0 auto;}';
@@ -1540,6 +1547,12 @@ add_action(
 		$css .= '.watch-filter{flex:0 0 auto!important;width:auto!important;height:36px;padding:2px;}';
 		$css .= '.watch-filter-opt{flex:0 0 auto!important;padding:0 6px;font-size:.62rem;}';
 		$css .= '}';
+		// Between 700px and the theme's 768px breakpoint only the theme's mobile
+		// rules fire, so repeat the one-row override across that gap to stop the
+		// calendar dropping below the view icons on small tablets and landscape
+		// phones. The doubled class again carries the extra specificity it needs.
+		$css .= '@media (min-width:701px) and (max-width:768px){.controls-bar.controls-bar-viewings{flex-wrap:nowrap;}.controls-bar.controls-bar-viewings .library-toolbar-modes{width:auto;flex:0 0 auto;}}';
+
 		$css .= '.library-sort{position:relative;display:inline-flex;flex:0 0 auto;align-items:center;max-width:100%;}';
 		$css .= '.library-sort-menu{position:relative;}';
 		$css .= '.library-sort-menu summary{list-style:none;display:block;box-sizing:border-box;height:40px;padding:0 2.75rem 0 1rem;border:1px solid #1f3442;border-radius:999px;background:#2A4657;color:#fff;font-size:14px;font-weight:600;line-height:38px;white-space:nowrap;cursor:pointer;}';
@@ -1765,6 +1778,7 @@ document.addEventListener("DOMContentLoaded", function () {
     var todayIso = cal.getAttribute("data-today") || "";
     var month = cal.getAttribute("data-month") || nowMonth;
     var monthNames = ["January","February","March","April","May","June","July","August","September","October","November","December"];
+    var monthShort = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
     function pad(n) { return n < 10 ? "0" + n : String(n); }
     function shiftMonth(ym, delta) {
       var p = (ym || "").split("-");
@@ -1809,7 +1823,7 @@ document.addEventListener("DOMContentLoaded", function () {
       var prevA = document.querySelector(".abh-log-cal-prev");
       var nextA = document.querySelector(".abh-log-cal-next");
       var todayA = document.querySelector(".abh-log-cal-today");
-      if (monthEl) monthEl.textContent = monthNames[m - 1];
+      if (monthEl) monthEl.textContent = monthShort[m - 1];
       if (yearSel) {
         yearSel.value = String(y);
         yearSel.setAttribute("data-month", pad(m));
