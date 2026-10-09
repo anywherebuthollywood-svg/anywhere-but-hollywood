@@ -1178,6 +1178,14 @@ html[data-abh-theme="dark"] .abh-library-note-row.is-dragging .abh-library-note-
   border-color: rgba(244, 193, 90, 0.4) !important;
 }
 
+html[data-abh-theme="dark"] #abh-library-journal-modal .abh-library-note-post {
+  color: var(--abh-muted) !important;
+}
+
+html[data-abh-theme="dark"] #abh-library-journal-modal .abh-journal-notice {
+  color: #7fd39a !important;
+}
+
 html[data-abh-theme="dark"] .journal-format-chip,
 html[data-abh-theme="dark"] .journal-status:not(.journal-status-watched),
 html[data-abh-theme="dark"] .journal-viewings-list li,

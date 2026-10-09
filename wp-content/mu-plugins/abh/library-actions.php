@@ -50,6 +50,12 @@ if ( ! function_exists( 'abh_library_note_row_markup' ) ) {
  * drag is all the sorting that has to be persisted. A lone row has nothing to
  * sort against, so the stylesheet hides its grip until a sibling row appears.
  *
+ * The row also carries a "post as public comment" opt-in. Ticking it publishes
+ * this row's text as a comment on the movie when the journal is saved; the note
+ * itself stays private either way. The flag is read from the DOM at submit time
+ * (collectNoteRows), so the input's name only keeps the markup honest without
+ * JavaScript.
+ *
  * @param string $value Row text.
  * @return string
  */
@@ -59,6 +65,7 @@ function abh_library_note_row_markup( $value = '' ) {
 	$html  = '<div class="abh-library-note-row">';
 	$html .= '<button type="button" class="abh-library-note-handle" aria-label="Reorder note">' . $grip . '</button>';
 	$html .= '<textarea class="abh-library-note-input" name="notes[]" rows="2" maxlength="1000" aria-label="Note" placeholder="Note, link, or video URL">' . esc_textarea( $value ) . '</textarea>';
+	$html .= '<label class="abh-library-note-post" title="Publishes this note as a public comment on the movie page."><input type="checkbox" class="abh-library-note-post-box" name="note_comment[]" value="1" /> Post as public comment</label>';
 	$html .= '<button type="button" class="abh-library-note-remove" aria-label="Remove note">&times;</button>';
 	$html .= '</div>';
 	return $html;
@@ -147,6 +154,9 @@ function abh_library_journal_form_markup( $row = null, $context = 'add' ) {
 	$html .= '</div>';
 	$html .= '<p class="abh-journal-error" hidden role="alert"></p>';
 	$html .= '</div>';
+	// Sits beside Save (outside the scroll area) so the report on any note
+	// published as a comment is on screen the moment the journal is saved.
+	$html .= '<p class="abh-journal-notice" hidden role="status"></p>';
 	$html .= '<button type="submit" class="abh-submit button abh-gold-hover">Save</button>';
 	$html .= '</form>';
 	return $html;
@@ -289,6 +299,211 @@ add_action( "wp_ajax_abh_remove_from_library", function () {
 	wp_send_json_success( array( "removed" => count( $ids ) ) );
 } );
 
+if ( ! function_exists( 'abh_library_note_comment_text' ) ) {
+/**
+ * Fold text down to something a note and a stored comment can be compared on.
+ *
+ * Comment content is kses-filtered on the way in, so quotes and ampersands come
+ * back HTML-encoded; decoding both sides lets a plain-text note be matched with
+ * the comment it produced.
+ *
+ * @param string $value Text.
+ * @return string
+ */
+function abh_library_note_comment_text( $value ) {
+	$value = html_entity_decode( wp_strip_all_tags( (string) $value ), ENT_QUOTES, 'UTF-8' );
+	return trim( preg_replace( '/\s+/u', ' ', $value ) );
+}
+}
+
+if ( ! function_exists( 'abh_library_note_comment_exists' ) ) {
+/**
+ * This member's comment on the movie that already carries the note text.
+ *
+ * Keeps a note that is saved twice, or saved again after a re-render, from
+ * posting the same comment twice.
+ *
+ * @param int    $post_id Movie post ID.
+ * @param string $text    Note text.
+ * @return WP_Comment|null
+ */
+function abh_library_note_comment_exists( $post_id, $text ) {
+	$want = abh_library_note_comment_text( $text );
+	if ( ! $post_id || $want === '' ) {
+		return null;
+	}
+	$found = get_comments(
+		array(
+			'post_id' => (int) $post_id,
+			'user_id' => get_current_user_id(),
+			'status'  => array( 'approve', 'hold' ),
+			'type'    => 'comment',
+			'number'  => 100,
+			'orderby' => 'comment_date_gmt',
+			'order'   => 'DESC',
+		)
+	);
+	foreach ( $found as $comment ) {
+		if ( abh_library_note_comment_text( $comment->comment_content ) === $want ) {
+			return $comment;
+		}
+	}
+	return null;
+}
+}
+
+if ( ! function_exists( 'abh_library_note_comment_post' ) ) {
+/**
+ * Post one note as a comment on its movie.
+ *
+ * The note stays private: this is an ordinary comment by the signed-in member,
+ * so moderation, flood control, kses and mention emails run exactly as they do
+ * for the movie page's comment form.
+ *
+ * @param string $tmdb  Movie TMDB id.
+ * @param string $text  Note text.
+ * @param int    $index Row index in the submitted notes, for the client.
+ * @return array{index:int,status:string,comment_id:int,url:string,message:string}
+ */
+function abh_library_note_comment_post( $tmdb, $text, $index ) {
+	$row = array(
+		'index'      => (int) $index,
+		'status'     => 'error',
+		'comment_id' => 0,
+		'url'        => '',
+		'message'    => '',
+	);
+	$post_id = function_exists( 'abh_movie_post_id_from_tmdb' ) ? (int) abh_movie_post_id_from_tmdb( $tmdb ) : 0;
+	if ( ! $post_id ) {
+		$row['message'] = 'No movie page to comment on.';
+		return $row;
+	}
+	if ( ! comments_open( $post_id ) ) {
+		$row['status']  = 'closed';
+		$row['message'] = 'Comments are closed on this movie.';
+		return $row;
+	}
+	$existing = abh_library_note_comment_exists( $post_id, $text );
+	if ( $existing ) {
+		$approved = '1' === (string) $existing->comment_approved;
+		$row['status']     = 'already';
+		$row['comment_id'] = (int) $existing->comment_ID;
+		// Same rule as a fresh comment: an unapproved one is not in the public
+		// list yet, so linking to it would land on a thread without it.
+		$row['url']     = $approved ? (string) get_comment_link( $existing ) : '';
+		$row['message'] = $approved ? '' : 'It is awaiting moderation.';
+		return $row;
+	}
+	$user       = wp_get_current_user();
+	$comment_id = wp_new_comment(
+		array(
+			'comment_post_ID'      => $post_id,
+			'comment_content'      => $text,
+			'comment_parent'       => 0,
+			'comment_type'         => 'comment',
+			'user_id'              => (int) $user->ID,
+			'comment_author'       => (string) $user->display_name,
+			'comment_author_email' => (string) $user->user_email,
+			'comment_author_url'   => '',
+		),
+		true
+	);
+	if ( is_wp_error( $comment_id ) ) {
+		$row['message'] = $comment_id->get_error_message();
+		return $row;
+	}
+	$comment  = get_comment( (int) $comment_id );
+	$approved = $comment && '1' === (string) $comment->comment_approved;
+	$row['status']     = $approved ? 'posted' : 'pending';
+	$row['comment_id'] = (int) $comment_id;
+	// An unapproved comment is not in the public list yet, so only an approved
+	// one gets a link: pointing at it would land on a thread without it.
+	$row['url']     = $approved ? (string) get_comment_link( (int) $comment_id ) : '';
+	$row['message'] = $approved ? '' : 'It is awaiting moderation.';
+	return $row;
+}
+}
+
+if ( ! function_exists( 'abh_library_publish_note_comments' ) ) {
+/**
+ * Post every checked journal note as a comment and describe what happened.
+ *
+ * Rows are matched to the saved notes by position: both come from the journal
+ * form in DOM order, and abh_library_note_rows_from_text splits the submitted
+ * notes the same way the client joined them.
+ *
+ * @param string $tmdb  Movie TMDB id.
+ * @param string $notes Submitted notes (rows joined with a blank line).
+ * @param mixed  $flags "1"/"0" per row, JSON string or array.
+ * @return array{rows:array,notice:string,anchor:string}
+ */
+function abh_library_publish_note_comments( $tmdb, $notes, $flags ) {
+	$out = array(
+		'rows'   => array(),
+		'notice' => '',
+		'anchor' => '',
+	);
+	if ( is_string( $flags ) ) {
+		$flags = json_decode( $flags, true );
+	}
+	if ( ! is_array( $flags ) ) {
+		$flags = array();
+	}
+	if ( ! is_string( $notes ) ) {
+		$notes = '';
+	}
+	foreach ( abh_library_note_rows_from_text( $notes ) as $index => $text ) {
+		$text = trim( (string) $text );
+		if ( $text === '' || empty( $flags[ $index ] ) ) {
+			continue;
+		}
+		$out['rows'][] = abh_library_note_comment_post( $tmdb, $text, (int) $index );
+	}
+	if ( ! $out['rows'] ) {
+		return $out;
+	}
+	$published = 0;
+	$pending   = 0;
+	$already   = 0;
+	$problems  = array();
+	foreach ( $out['rows'] as $row ) {
+		if ( 'posted' === $row['status'] ) {
+			$published++;
+		} elseif ( 'pending' === $row['status'] ) {
+			$published++;
+			$pending++;
+		} elseif ( 'already' === $row['status'] ) {
+			$already++;
+		} elseif ( $row['message'] !== '' && ! in_array( $row['message'], $problems, true ) ) {
+			$problems[] = $row['message'];
+		}
+	}
+	$bits = array();
+	if ( 1 === $published ) {
+		$bits[] = 'Posted as a comment.';
+	} elseif ( $published > 1 ) {
+		$bits[] = sprintf( 'Posted %d notes as comments.', $published );
+	}
+	if ( 1 === $pending ) {
+		$bits[] = 1 === $published ? 'It is awaiting moderation.' : 'One is awaiting moderation.';
+	} elseif ( $pending > 1 ) {
+		$bits[] = sprintf( '%d are awaiting moderation.', $pending );
+	}
+	if ( 1 === $already ) {
+		$bits[] = 'Already posted as a comment.';
+	} elseif ( $already > 1 ) {
+		$bits[] = sprintf( '%d were already posted as comments.', $already );
+	}
+	if ( $problems ) {
+		$bits[] = 'Not posted: ' . implode( ' ', $problems );
+	}
+	$post_id       = function_exists( 'abh_movie_post_id_from_tmdb' ) ? (int) abh_movie_post_id_from_tmdb( $tmdb ) : 0;
+	$out['notice'] = implode( ' ', $bits );
+	$out['anchor'] = $post_id ? get_permalink( $post_id ) . '#comments' : '';
+	return $out;
+}
+}
+
 add_action(
 	'wp_ajax_abh_save_library',
 	function () {
@@ -339,6 +554,15 @@ add_action(
 			wp_send_json_error( array( 'message' => $row->get_error_message() ), 500 );
 		}
 		$enriched = function_exists( 'abh_library_enrich' ) ? abh_library_enrich( $row ) : $row;
+		// Checked note rows are published as comments only after the journal
+		// itself is saved, so a failed save never posts anything.
+		$comments = function_exists( 'abh_library_publish_note_comments' )
+			? abh_library_publish_note_comments(
+				$tmdb,
+				isset( $_POST['notes'] ) ? wp_unslash( $_POST['notes'] ) : '',
+				isset( $_POST['note_comment'] ) ? wp_unslash( $_POST['note_comment'] ) : array()
+			)
+			: array( 'rows' => array(), 'notice' => '', 'anchor' => '' );
 		wp_send_json_success(
 			array(
 				'item' => function_exists( 'abh_library_item_payload' ) ? abh_library_item_payload( $row ) : $row,
@@ -346,6 +570,10 @@ add_action(
 				// note video already playing keeps running. Notes are linkified and
 				// video URLs become embeds server-side, so the client cannot rebuild it.
 				'entry_html' => function_exists( 'abh_library_entry_markup' ) ? abh_library_entry_markup( $enriched ) : '',
+				// Report on the notes that went out as comments on the movie.
+				'comments'        => $comments['rows'],
+				'comment_notice'  => $comments['notice'],
+				'comments_anchor' => $comments['anchor'],
 			)
 		);
 	}
@@ -528,6 +756,12 @@ html[data-abh-theme="dark"] .abh-library-watch-opt:has(input:checked){background
 .abh-library-watched{cursor:pointer}
 .abh-journal-error{margin:0;color:#b42318;font-size:0.9rem;}
 .abh-journal-error[hidden]{display:none!important;}
+/* A note published as a comment reports back here, beside Save. The modal id is
+   needed to win the colour and casing the theme stamps on paragraphs, and the
+   z-index lifts the text above the glow the Save button paints above itself. */
+#abh-library-journal-modal .abh-journal-notice{position:relative;z-index:7;flex:0 0 auto;margin:0;color:#1e7e34;font-size:.9rem;line-height:1.35;text-transform:none;}
+#abh-library-journal-modal .abh-journal-notice[hidden]{display:none!important;}
+#abh-library-journal-modal .abh-journal-notice a{color:inherit;font-weight:700;text-decoration:underline;text-underline-offset:2px;}
 #abh-library-journal-modal.abh-confirm{align-items:center;overflow:hidden;padding:12px 12px max(12px,env(safe-area-inset-bottom,0px));background:rgba(20,34,44,.58);}
 #abh-library-journal-modal .abh-journal-card{max-width:460px;width:100%;max-height:calc(100vh - 24px);max-height:calc(100dvh - 24px);max-height:calc(100svh - 24px);margin:auto;padding:16px 16px 12px;border-radius:18px;display:flex;flex-direction:column;min-height:0;overflow:hidden;background:#fff;}
 #abh-library-journal-modal .abh-library-journal{display:flex;flex-direction:column;flex:1 1 0%;min-height:0;overflow:hidden;gap:10px;padding-bottom:0;}
@@ -577,17 +811,22 @@ html[data-abh-theme="dark"] #abh-library-journal-modal .abh-library-journal > bu
 .abh-library-notes-list .abh-library-note-row:only-child{grid-template-columns:minmax(0,1fr);gap:0;}
 .abh-library-notes-list .abh-library-note-row:only-child .abh-library-note-handle,
 .abh-library-notes-list .abh-library-note-row:only-child .abh-library-note-remove{display:none;}
-.abh-library-notes-list .abh-library-note-row:only-child .abh-library-note-input{grid-column:1;}
+.abh-library-notes-list .abh-library-note-row:only-child .abh-library-note-input,
+.abh-library-notes-list .abh-library-note-row:only-child .abh-library-note-post{grid-column:1;}
+/* Rows are placed explicitly: the textarea owns the row's first line, and the
+   "post as public comment" opt-in sits under it, clear of the grip and the X. */
 .abh-library-note-row{display:grid!important;grid-template-columns:22px minmax(0,1fr) 28px;gap:6px;align-items:start;}
-.abh-library-note-input{grid-column:2;min-width:0;width:100%;box-sizing:border-box;}
+.abh-library-note-input{grid-column:2;grid-row:1;min-width:0;width:100%;box-sizing:border-box;}
 .abh-library-notes textarea{min-height:56px;margin-top:0;text-transform:none;}
-.abh-library-note-handle{grid-column:1;align-self:stretch;display:flex;align-items:flex-start;justify-content:center;width:22px;margin:9px 0 0;padding:0;border:0;background:transparent;color:#8a9aa4;cursor:grab;-webkit-tap-highlight-color:transparent;touch-action:none;}
+.abh-library-note-post{grid-column:2;grid-row:2;display:flex;align-items:center;gap:6px;margin:2px 0 0;color:#5c6f7c;font-size:.82rem;font-weight:600;line-height:1.35;text-transform:none;cursor:pointer;}
+.abh-library-note-post input[type="checkbox"]{-webkit-appearance:checkbox;appearance:auto;width:15px!important;height:15px!important;min-width:0;flex:0 0 auto;margin:0 0 0 1px!important;padding:0;accent-color:#B67818;}
+.abh-library-note-handle{grid-column:1;grid-row:1;align-self:stretch;display:flex;align-items:flex-start;justify-content:center;width:22px;margin:9px 0 0;padding:0;border:0;background:transparent;color:#8a9aa4;cursor:grab;-webkit-tap-highlight-color:transparent;touch-action:none;}
 .abh-library-note-handle svg{display:block;width:12px;height:20px;fill:currentColor;}
 .abh-library-note-handle:hover,.abh-library-note-handle:focus,.abh-library-note-handle:focus-visible{color:#B67818;outline:none;}
 .abh-library-note-row.is-dragging{position:relative;z-index:3;}
 .abh-library-note-row.is-dragging .abh-library-note-handle{cursor:grabbing;color:#B67818;}
 .abh-library-note-row.is-dragging .abh-library-note-input{border-color:#C98C28;box-shadow:0 10px 22px rgba(20,34,44,.22);}
-.abh-library-note-remove{grid-column:3;align-self:center;justify-self:end;width:28px;height:28px;margin:0;padding:0;border:0;border-radius:999px;background:transparent;color:#8a9aa4;font-size:1.35rem;line-height:1;cursor:pointer;text-decoration:none;}
+.abh-library-note-remove{grid-column:3;grid-row:1;align-self:center;justify-self:end;width:28px;height:28px;margin:0;padding:0;border:0;border-radius:999px;background:transparent;color:#8a9aa4;font-size:1.35rem;line-height:1;cursor:pointer;text-decoration:none;}
 .abh-library-note-add{align-self:flex-start;margin:4px 0 0;padding:5px 0;border:0;background:transparent;color:#2A4657;font-size:.88rem;font-weight:700;text-transform:none;cursor:pointer;}
 #abh-library-journal-modal .abh-library-notes{margin-bottom:0;}
 .abh-library-note-add:disabled,.abh-library-note-add[aria-disabled="true"]{opacity:.4;cursor:not-allowed;}
@@ -1253,14 +1492,90 @@ document.addEventListener("DOMContentLoaded", function () {
     syncAddNoteButton(form);
   }
 
-  function collectNotes(form) {
+  // One note row's live state: the DOM row, the text that gets saved, and the
+  // "post as public comment" opt-in. Blank rows are dropped, so the rows sent to
+  // the server line up with the rows it splits back out of the notes text.
+  function collectNoteRows(form) {
     var out = [];
-    if (!form) return "";
-    form.querySelectorAll(".abh-library-note-input").forEach(function (area) {
-      var value = (area.value || "").trim().replace(/\n{2,}/g, "\n");
-      if (value) out.push(value);
+    if (!form) return out;
+    form.querySelectorAll(".abh-library-note-row").forEach(function (row) {
+      var area = row.querySelector(".abh-library-note-input");
+      var value = area ? (area.value || "").trim().replace(/\n{2,}/g, "\n") : "";
+      if (!value) return;
+      var box = row.querySelector(".abh-library-note-post-box");
+      out.push({ row: row, text: value, comment: !!(box && box.checked) });
     });
-    return out.join("\n\n");
+    return out;
+  }
+
+  function collectNotes(form) {
+    return collectNoteRows(form)
+      .map(function (entry) {
+        return entry.text;
+      })
+      .join("\n\n");
+  }
+
+  // "1"/"0" per row, in the same order as collectNotes(), so the server reads
+  // these against the rows it splits out of the notes text.
+  function collectNoteComments(form) {
+    return JSON.stringify(
+      collectNoteRows(form).map(function (entry) {
+        return entry.comment ? "1" : "0";
+      })
+    );
+  }
+
+  // Report on the notes that went out as comments, keeping the journal open
+  // until the member has seen the link. A single published comment links straight
+  // to itself; several link to the movie's thread, where they all landed.
+  function showNoteComments(form, payload, rows) {
+    var box = form ? form.querySelector(".abh-journal-notice") : null;
+    if (!box) return;
+    if (!rows.length) {
+      box.hidden = true;
+      box.textContent = "";
+      return;
+    }
+    box.textContent = "";
+    box.appendChild(document.createTextNode(payload.comment_notice || "Saved."));
+    var linked = rows.filter(function (row) {
+      return row && row.url;
+    });
+    var href = "";
+    var label = "";
+    if (linked.length === 1) {
+      href = linked[0].url;
+      label = "View comment";
+    } else if (linked.length > 1 && payload.comments_anchor) {
+      href = payload.comments_anchor;
+      label = "View comments";
+    }
+    if (href && label) {
+      var link = document.createElement("a");
+      link.href = href;
+      link.textContent = label;
+      box.appendChild(document.createTextNode(" "));
+      box.appendChild(link);
+    }
+    box.hidden = false;
+  }
+
+  // A note that is now a comment has done its job, so its opt-in clears. A note
+  // that failed keeps its tick, so saving again is all it takes to retry.
+  function clearPostedNoteRows(form, rows) {
+    if (!form || !rows.length) return;
+    var done = {};
+    rows.forEach(function (row) {
+      if (row && (row.status === "posted" || row.status === "pending" || row.status === "already")) {
+        done[row.index] = true;
+      }
+    });
+    collectNoteRows(form).forEach(function (entry, index) {
+      if (!done[index]) return;
+      var box = entry.row.querySelector(".abh-library-note-post-box");
+      if (box) box.checked = false;
+    });
   }
 
   var noteDrag = null;
@@ -1402,6 +1717,11 @@ document.addEventListener("DOMContentLoaded", function () {
     if (err) {
       err.hidden = true;
       err.textContent = "";
+    }
+    var notice = form.querySelector(".abh-journal-notice");
+    if (notice) {
+      notice.hidden = true;
+      notice.textContent = "";
     }
     setJournalWatched(form, !!(item && item.watched));
     setJournalRating(form, item && item.rating ? item.rating : 0);
@@ -1571,6 +1891,7 @@ document.addEventListener("DOMContentLoaded", function () {
         if (isWatched) body.set("watched", "1");
         var rating = journalForm.querySelector('input[name="rating"]');
         body.set("notes", collectNotes(journalForm));
+        body.set("note_comment", collectNoteComments(journalForm));
         if (isWatched) {
           body.set("rating", rating ? rating.value : "");
           body.set("viewings", JSON.stringify(collectViewings(journalForm)));
@@ -1599,19 +1920,33 @@ document.addEventListener("DOMContentLoaded", function () {
             showJournalError(msg);
             return;
           }
-          closeJournal();
-          var entryHtml = data.data && data.data.entry_html ? data.data.entry_html : "";
+          var saved = data.data || {};
+          var comments = saved.comments ? saved.comments : [];
+          // A note that just went out as a comment needs one more beat on screen
+          // than a plain save: the notice is the only place the "view comment"
+          // link can live, so the popup stays open until the member closes it.
+          showNoteComments(journalForm, saved, comments);
+          clearPostedNoteRows(journalForm, comments);
+          var entryHtml = saved.entry_html ? saved.entry_html : "";
           if (document.body.classList.contains("library-entry") && applyEntryUpdate(entryHtml)) {
+            if (comments.length) return;
             var editBtn = document.querySelector(".movie-actions .abh-library-edit");
             if (editBtn) focusQuiet(editBtn);
+            closeJournal();
             return;
           }
           if (document.body.classList.contains("library-entry")) {
+            if (comments.length) {
+              closeJournal();
+              return;
+            }
             window.location.reload();
             return;
           }
-          var item = data.data && data.data.item ? data.data.item : null;
+          var item = saved.item ? saved.item : null;
           setLibraryState(true, item && item.entry_url ? item.entry_url : "");
+          if (comments.length) return;
+          closeJournal();
           focusVisitLibrary();
         }).catch(function () {
           if (submit) submit.disabled = false;

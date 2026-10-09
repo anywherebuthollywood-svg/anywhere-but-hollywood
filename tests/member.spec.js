@@ -462,6 +462,11 @@ test.describe('member', () => {
       'placeholder',
       'Note, link, or video URL'
     );
+    // Publishing a note as a comment is opt-in per row, so a saved note stays
+    // private until the member ticks its own box.
+    const postBoxes = modal.getByRole('checkbox', { name: 'Post as public comment' });
+    await expect(postBoxes).toHaveCount(1);
+    await expect(postBoxes).not.toBeChecked();
     // A lone note has nothing to sort against, so its grip stays out of sight
     // until a second row gives it a job.
     const grips = modal.locator('.abh-library-note-handle');
@@ -494,11 +499,14 @@ test.describe('member', () => {
     await expect(addNote).toBeEnabled();
     await addNote.click();
     await expect(rows).toHaveCount(2);
-    // Rows added by the button are cloned from the same template, so the copy matches.
+    // Rows added by the button are cloned from the same template, so the copy
+    // matches, opt-in included.
     await expect(rows.nth(1).locator('.abh-library-note-input')).toHaveAttribute(
       'placeholder',
       'Note, link, or video URL'
     );
+    await expect(postBoxes).toHaveCount(2);
+    await expect(postBoxes.nth(1)).not.toBeChecked();
     await rows.nth(1).locator('.abh-library-note-input').fill(second);
 
     // The grip sorts rows. notes[] is submitted in DOM order, so moving a row is
@@ -586,6 +594,69 @@ test.describe('member', () => {
     await expect(rows).toHaveCount(2);
     await expect(rows.first().locator('.abh-library-note-input')).toHaveValue(first);
     await expect(rows.nth(1).locator('.abh-library-note-input')).toHaveValue(second);
+  });
+
+  test('a journal note can be published as a public comment, once', async ({ page, browser }, testInfo) => {
+    const note = `Playwright note comment ${Date.now()}`;
+    await signIn(page, MEMBER);
+    await openWriteup(page, 0);
+
+    await page.getByRole('button', { name: 'Add to Watchlist' }).click();
+    const modal = page.locator('#abh-library-journal-modal');
+    await expect(modal).toBeVisible();
+
+    // Ticking a row's opt-in is the one difference between a private note and a
+    // comment: the note is saved either way, and the comment is a copy of it.
+    const row = modal.locator('.abh-library-note-row').first();
+    const postBox = row.getByRole('checkbox', { name: 'Post as public comment' });
+    await row.locator('.abh-library-note-input').fill(note);
+    await postBox.check();
+    await modal.locator('button[type="submit"]').click();
+
+    // The report sits beside Save, and the sheet waits for the member to read it
+    // rather than closing on a save that acted on another page.
+    const notice = modal.locator('.abh-journal-notice');
+    await expect(notice).toBeVisible();
+    await expect(notice).toContainText('Posted as a comment.');
+    // A member's first comment has no approved comment behind it, so moderation
+    // holds it, and an unapproved comment is not in the public list yet: the
+    // report says so and holds the link back instead of pointing at a thread
+    // without it.
+    await expect(notice).toContainText('awaiting moderation');
+    await expect(notice.locator('a')).toHaveCount(0);
+    // The note is still the note, and the row has nothing left to do, so its
+    // opt-in clears.
+    await expect(row.locator('.abh-library-note-input')).toHaveValue(note);
+    await expect(postBox).not.toBeChecked();
+
+    const approved = wp('approve', { ABH_COMMENT_TOKEN: note });
+    expect(approved.ids.length).toBe(1);
+
+    // Saving the same note again finds that comment instead of posting a second
+    // one, and now that it is approved the report links to it.
+    await postBox.check();
+    await modal.locator('button[type="submit"]').click();
+    await expect(notice).toContainText('Already posted as a comment.');
+    await expect(notice.getByRole('link', { name: 'View comment' })).toHaveAttribute(
+      'href',
+      new RegExp(`#comment-${approved.ids[0]}$`)
+    );
+    await expect(postBox).not.toBeChecked();
+    expect(wp('approve', { ABH_COMMENT_TOKEN: note }).ids.length).toBe(1);
+
+    // It is a public comment on the movie: the author sees it once the page is
+    // reloaded, and so does a member who never opened the journal.
+    await page.reload();
+    await expect(page.locator('.comment', { hasText: note })).toHaveCount(1);
+    const movieUrl = page.url();
+
+    const otherContext = await memberContext(browser, testInfo);
+    const other = await otherContext.newPage();
+    await signIn(other, OTHER);
+    await other.goto(movieUrl);
+    await expect(other.locator('.comment', { hasText: note })).toHaveCount(1);
+
+    await otherContext.close();
   });
 
   test('opening one video folds the last one away', async ({ page }) => {
