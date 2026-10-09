@@ -775,7 +775,7 @@ function abh_library_grid_markup( $items ) {
 		// Title and year sit beneath the cropped poster, matching the public
 		// profile tiles (.abh-profile-tile) so both grids read the same way.
 		// A watched film also carries its latest watch date after the title,
-		// set off by a pipe: the phone breakpoint shows the compact form
+		// set off by a dash: the phone breakpoint shows the compact form
 		// (Jun 3, 2026) and wider screens the full month name (June 3, 2026).
 		$watched_html = '';
 		$watched_raw  = isset( $row['watched_at'] ) ? (string) $row['watched_at'] : '';
@@ -783,7 +783,7 @@ function abh_library_grid_markup( $items ) {
 			$watched_full    = abh_library_format_watched_at( $watched_raw );
 			$watched_compact = abh_library_format_watched_at( $watched_raw, true );
 			if ( $watched_full !== '' ) {
-				$watched_html  = '<span class="abh-library-tile-watched"> | Watched ';
+				$watched_html  = '<span class="abh-library-tile-watched"> - Watched ';
 				$watched_html .= '<span class="abh-watched-full">' . esc_html( $watched_full ) . '</span>';
 				$watched_html .= '<span class="abh-watched-compact">' . esc_html( $watched_compact ) . '</span>';
 				$watched_html .= '</span>';
@@ -1364,7 +1364,7 @@ add_action(
 		$css .= '.abh-library-tile-meta{margin-top:8px;}';
 		$css .= '.abh-library-tile-title{display:block;font-size:.9rem;font-weight:600;color:#2A4657;line-height:1.3;text-decoration:none;overflow-wrap:anywhere;}';
 		$css .= '.abh-library-tile-title:hover,.abh-library-tile-title:focus{color:#D48B1F;}';
-		// Watch date set off from the title by a pipe. The title drops from a
+		// Watch date set off from the title by a dash. The title drops from a
 		// block to an inline box only on tiles that carry a date, so the two
 		// flow on one line; the phone breakpoint trims the date to its
 		// compact form. Muted so the gold title stays the loud part.
