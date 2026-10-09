@@ -1388,10 +1388,6 @@ add_action(
 		$css .= '.movie-actions button.abh-submit.button.abh-remove-library:hover,.movie-actions button.abh-submit.button.abh-remove-library:focus{border-color:#C98C28!important;color:#2A4657!important;background:#fff!important;box-shadow:none!important;transform:none!important;}';
 		$css .= '@media (max-width:63.9375em){.movie-actions{display:grid;grid-template-columns:1fr;gap:8px;margin-top:10px;padding-top:10px;}.movie-actions .abh-submit.button{display:flex!important;align-items:center;justify-content:center;width:100%;margin:0!important;box-sizing:border-box;padding:8px 10px!important;font-size:12px!important;line-height:1.2!important;min-height:0!important;background:transparent!important;color:#2A4657!important;border:1px solid rgba(42,70,87,.28)!important;box-shadow:none!important;transform:none!important;filter:none!important;text-decoration:none!important;}.movie-actions .abh-submit.button:hover,.movie-actions .abh-submit.button:focus,.movie-actions .abh-gold-hover:hover,.movie-actions .abh-gold-hover:focus{background:transparent!important;border-color:#C98C28!important;color:#2A4657!important;box-shadow:none!important;transform:none!important;filter:none!important;}}';
 		$css .= '.library-toolbar-modes{display:inline-flex;align-items:center;gap:14px;flex:0 0 auto;padding-right:12px;margin-right:2px;border-right:1px solid #e2e8ec;}';
-		// The log's phone-only heading above the toolbar is hidden until the phone
-		// layout kicks in. The shelf has no heading to hide: the header's gold
-		// "Watchlist" link already names the view there.
-		$css .= '.abh-library-mobile-title{display:none;}';
 		$css .= '.controls-bar-viewings{align-items:center;flex-wrap:wrap;}';
 		$css .= '.library-view-toggle{display:inline-flex;align-items:stretch;gap:0;border:0;border-radius:0;overflow:visible;background:transparent;flex:0 0 auto;height:40px;box-shadow:inset 0 -2px 0 #e7eef2;}';
 		$css .= '.library-view-opt{display:inline-flex;align-items:center;justify-content:center;padding:0 .65rem;height:100%;color:#7a8b95;text-decoration:none;border-bottom:2px solid transparent;box-sizing:border-box;position:relative;}';
@@ -1518,10 +1514,6 @@ add_action(
 		$css .= '.library-view-opt{padding:0 .45rem;}';
 		$css .= '.watch-filter{flex:0 0 auto!important;width:auto!important;height:36px;padding:2px;}';
 		$css .= '.watch-filter-opt{flex:0 0 auto!important;padding:0 6px;font-size:.62rem;}';
-		// The phone layout finally shows the log heading, directly above the
-		// film/calendar icons and the All/Watched/Unwatched pills. Colour is left
-		// unimportant so dark mode's `[data-abh-theme="dark"] h2` rule supplies it.
-		$css .= '.abh-library-mobile-title{display:block!important;margin:0 0 12px!important;padding:0!important;font-size:1.2rem!important;font-weight:700!important;line-height:1.2!important;letter-spacing:.01em;color:#2A4657!important;}';
 		$css .= '}';
 		$css .= '.library-sort{position:relative;display:inline-flex;flex:0 0 auto;align-items:center;max-width:100%;}';
 		$css .= '.library-sort-menu{position:relative;}';
@@ -1718,17 +1710,7 @@ add_filter( "the_content", function ( $content ) {
 		$empty .= '<button type="button" class="abh-search-try-catalog" data-q="' . esc_attr( $q ) . '">Search the Catalog?</button> ';
 		$empty .= '<a href="' . esc_url( abh_library_listing_url() ) . '">Return to Watchlist</a></p>';
 	}
-	// The header's "Watchlist" link turns gold on this page, so the shelf no
-	// longer repeats that name as a phone-only heading above the toolbar. The log
-	// keeps one: the header link reads "Watchlist" on either view, so on a phone
-	// the calendar icon would otherwise be the only hint of where you are. It is
-	// suppressed while searching, where the "Watchlist" back link already says
-	// where the results come from, and CSS shows it only on the phone layout.
-	$mobile_title = "";
-	if ( $viewings && $q === "" ) {
-		$mobile_title = '<h2 class="abh-library-mobile-title">Watchlog</h2>';
-	}
-	return $back . abh_library_count_markup() . $mobile_title . $toolbar . $empty . $content;
+	return $back . abh_library_count_markup() . $toolbar . $empty . $content;
 }, 12 );
 
 add_action( "wp_footer", function () {
