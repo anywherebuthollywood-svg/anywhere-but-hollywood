@@ -206,13 +206,16 @@ function abh_library_query_filters() {
 			$sort = 'recent';
 		}
 	}
+	// "My rating" and "Recently watched" are the Watched filter's own sorts, so a
+	// stale value reaching the All or Unwatched view drops back to the neutral
+	// order instead of sorting on a column those views no longer offer.
 	if ( ! abh_library_is_viewings_view() && ( $sort === 'rating-down' || $sort === 'rating-up' ) ) {
-		if ( abh_library_is_unwatched_filter() || ! function_exists( 'abh_library_user_has_ratings' ) || ! abh_library_user_has_ratings() ) {
+		if ( ! abh_library_is_watched_filter() || ! function_exists( 'abh_library_user_has_ratings' ) || ! abh_library_user_has_ratings() ) {
 			$sort = 'recent';
 		}
 	}
 	if ( ! abh_library_is_viewings_view() && ( $sort === 'watched-down' || $sort === 'watched-up' ) ) {
-		if ( abh_library_is_unwatched_filter() || ! function_exists( 'abh_library_user_has_watched' ) || ! abh_library_user_has_watched() ) {
+		if ( ! abh_library_is_watched_filter() || ! function_exists( 'abh_library_user_has_watched' ) || ! abh_library_user_has_watched() ) {
 			$sort = 'recent';
 		}
 	}
@@ -1385,8 +1388,9 @@ add_action(
 		$css .= '.movie-actions button.abh-submit.button.abh-remove-library:hover,.movie-actions button.abh-submit.button.abh-remove-library:focus{border-color:#C98C28!important;color:#2A4657!important;background:#fff!important;box-shadow:none!important;transform:none!important;}';
 		$css .= '@media (max-width:63.9375em){.movie-actions{display:grid;grid-template-columns:1fr;gap:8px;margin-top:10px;padding-top:10px;}.movie-actions .abh-submit.button{display:flex!important;align-items:center;justify-content:center;width:100%;margin:0!important;box-sizing:border-box;padding:8px 10px!important;font-size:12px!important;line-height:1.2!important;min-height:0!important;background:transparent!important;color:#2A4657!important;border:1px solid rgba(42,70,87,.28)!important;box-shadow:none!important;transform:none!important;filter:none!important;text-decoration:none!important;}.movie-actions .abh-submit.button:hover,.movie-actions .abh-submit.button:focus,.movie-actions .abh-gold-hover:hover,.movie-actions .abh-gold-hover:focus{background:transparent!important;border-color:#C98C28!important;color:#2A4657!important;box-shadow:none!important;transform:none!important;filter:none!important;}}';
 		$css .= '.library-toolbar-modes{display:inline-flex;align-items:center;gap:14px;flex:0 0 auto;padding-right:12px;margin-right:2px;border-right:1px solid #e2e8ec;}';
-		// Desktop already names the view in the browse menu, so the phone-only
-		// heading above the toolbar is hidden until the phone layout kicks in.
+		// The log's phone-only heading above the toolbar is hidden until the phone
+		// layout kicks in. The shelf has no heading to hide: the header's gold
+		// "Watchlist" link already names the view there.
 		$css .= '.abh-library-mobile-title{display:none;}';
 		$css .= '.controls-bar-viewings{align-items:center;flex-wrap:wrap;}';
 		$css .= '.library-view-toggle{display:inline-flex;align-items:stretch;gap:0;border:0;border-radius:0;overflow:visible;background:transparent;flex:0 0 auto;height:40px;box-shadow:inset 0 -2px 0 #e7eef2;}';
@@ -1514,7 +1518,7 @@ add_action(
 		$css .= '.library-view-opt{padding:0 .45rem;}';
 		$css .= '.watch-filter{flex:0 0 auto!important;width:auto!important;height:36px;padding:2px;}';
 		$css .= '.watch-filter-opt{flex:0 0 auto!important;padding:0 6px;font-size:.62rem;}';
-		// The phone layout finally shows the view heading, directly above the
+		// The phone layout finally shows the log heading, directly above the
 		// film/calendar icons and the All/Watched/Unwatched pills. Colour is left
 		// unimportant so dark mode's `[data-abh-theme="dark"] h2` rule supplies it.
 		$css .= '.abh-library-mobile-title{display:block!important;margin:0 0 12px!important;padding:0!important;font-size:1.2rem!important;font-weight:700!important;line-height:1.2!important;letter-spacing:.01em;color:#2A4657!important;}';
@@ -1663,10 +1667,16 @@ add_filter( "the_content", function ( $content ) {
 		$toolbar .= abh_library_log_cal_nav_markup( $cal_month );
 	}
 	if ( ! $viewings ) {
-		$has_ratings = ! abh_library_is_unwatched_filter()
+		// "My rating" and "Recently watched" only say something about rows that
+		// have been watched, so the shelf keeps both pairs under the Watched
+		// filter and leaves them off the All view, which asks the neutral sorts
+		// alone. The counts guard the pairs, too: a view with nothing to show
+		// gets no option for it.
+		$is_watched_filter = abh_library_is_watched_filter();
+		$has_ratings = $is_watched_filter
 			&& function_exists( 'abh_library_user_has_ratings' )
 			&& abh_library_user_has_ratings();
-		$has_watched = ! abh_library_is_unwatched_filter()
+		$has_watched = $is_watched_filter
 			&& function_exists( 'abh_library_user_has_watched' )
 			&& abh_library_user_has_watched();
 		// A native <select> draws its option list with the OS, so its hover can
@@ -1708,14 +1718,15 @@ add_filter( "the_content", function ( $content ) {
 		$empty .= '<button type="button" class="abh-search-try-catalog" data-q="' . esc_attr( $q ) . '">Search the Catalog?</button> ';
 		$empty .= '<a href="' . esc_url( abh_library_listing_url() ) . '">Return to Watchlist</a></p>';
 	}
-	// A phone gets no page title: the theme hides h1.entry-title on the library
-	// and the icon toolbar only implies the view. A small heading names the shelf
-	// ("Watchlist") or the log ("Watchlog") directly above that toolbar. It is
+	// The header's "Watchlist" link turns gold on this page, so the shelf no
+	// longer repeats that name as a phone-only heading above the toolbar. The log
+	// keeps one: the header link reads "Watchlist" on either view, so on a phone
+	// the calendar icon would otherwise be the only hint of where you are. It is
 	// suppressed while searching, where the "Watchlist" back link already says
 	// where the results come from, and CSS shows it only on the phone layout.
 	$mobile_title = "";
-	if ( $q === "" ) {
-		$mobile_title = '<h2 class="abh-library-mobile-title">' . esc_html( $viewings ? 'Watchlog' : 'Watchlist' ) . '</h2>';
+	if ( $viewings && $q === "" ) {
+		$mobile_title = '<h2 class="abh-library-mobile-title">Watchlog</h2>';
 	}
 	return $back . abh_library_count_markup() . $mobile_title . $toolbar . $empty . $content;
 }, 12 );
@@ -1898,9 +1909,13 @@ document.addEventListener("DOMContentLoaded", function () {
   radios.forEach(function (radio) {
     radio.checked = radio.value === current;
   });
+  // "My rating" and "Recently watched" are the Watched filter's own sorts, so
+  // leaving it drops back to the neutral order instead of stranding a sort the
+  // All and Unwatched views no longer offer.
   function nextSortForWatch(filter) {
     var sort = params.get("sort") || sortCurrent || "recent";
-    if (filter === "unwatched" && (sort === "watched-down" || sort === "watched-up")) {
+    var watchedOnly = ["watched-down", "watched-up", "rating-down", "rating-up"];
+    if (filter !== "watched" && watchedOnly.indexOf(sort) !== -1) {
       return "recent";
     }
     return sort;

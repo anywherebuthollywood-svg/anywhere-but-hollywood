@@ -54,6 +54,12 @@ async function addToLibrary(page, options = {}) {
     await modal.locator('label.abh-library-watched').click();
     await modal.getByRole('button', { name: 'Today' }).click();
   }
+  // A rating is a second, optional part of the same sheet: it makes the member
+  // "have ratings", which is what puts the rating sorts on the Watched shelf.
+  if (options.rating) {
+    const label = options.rating === 1 ? '1 star' : `${options.rating} stars`;
+    await modal.getByRole('radio', { name: label, exact: true }).click();
+  }
   await modal.locator('button[type="submit"]').click();
   await page.waitForLoadState('networkidle', { timeout: 15_000 }).catch(() => {});
   await expect(page.getByRole('link', { name: 'View Watchlist entry' })).toBeVisible({ timeout: 15_000 });
@@ -188,7 +194,9 @@ test.describe('member', () => {
     const unwatched = await openWriteup(page, 0);
     await addToLibrary(page);
     const watched = await openWriteup(page, 1);
-    await addToLibrary(page, { watched: true });
+    // A rated watched entry, so the Watched view has both of its own sort pairs
+    // to offer; dating it keeps a viewing in the log the test checks below.
+    await addToLibrary(page, { watched: true, rating: 5 });
 
     await page.goto('/library/');
     const librarySearch = page.locator('.header-library-invite form.abh-movie-search');
@@ -225,16 +233,17 @@ test.describe('member', () => {
     }
 
     await page.goto('/library/');
-    // A phone names the view with a heading above the toolbar; the desktop
-    // browse menu drops the watchlist row, so the heading is phone-only.
+    // The header's "Watchlist" link turns gold on this page, so the shelf does
+    // not repeat the name as a heading above the toolbar. Only the log still
+    // names itself, and only on a phone.
     const libraryTitle = page.locator('.abh-library-mobile-title');
-    if (mobileNav(page)) {
-      await expect(libraryTitle).toBeVisible();
-      await expect(libraryTitle).toHaveText('Watchlist');
-    } else {
-      await expect(libraryTitle).toBeHidden();
-    }
-    await expect(page.locator('.library-sort-menu a[data-sort="watched-down"]')).toHaveCount(1);
+    await expect(libraryTitle).toHaveCount(0);
+    // "Recently watched" and "My rating" only describe rows that have been
+    // watched, so the All view drops both pairs and keeps the neutral sorts.
+    await expect(page.locator('.library-sort-menu a[data-sort="watched-down"]')).toHaveCount(0);
+    await expect(page.locator('.library-sort-menu a[data-sort="rating-down"]')).toHaveCount(0);
+    await expect(page.locator('.library-sort-menu a[data-sort="recent"]')).toHaveCount(1);
+    await expect(page.locator('.library-sort-menu a[data-sort="alpha-a-z"]')).toHaveCount(1);
     await page.locator('.library-sort-menu summary').click();
     await page.locator('.library-sort-menu a[data-sort="alpha-a-z"]').click();
     await expect(page).toHaveURL(/sort=alpha-a-z/);
@@ -243,24 +252,37 @@ test.describe('member', () => {
     await expect(page).toHaveURL(/unwatched=1/);
     await expect.poll(async () => page.locator('.abh-library-grid img').evaluateAll((imgs) => imgs.map((img) => img.alt))).toEqual([expect.stringContaining(unwatched)]);
     await expect(page.locator('.library-sort-menu a[data-sort="watched-down"]')).toHaveCount(0);
+    await expect(page.locator('.library-sort-menu a[data-sort="rating-down"]')).toHaveCount(0);
 
     await watchFilter(page, 'watched').click();
     await expect(page).toHaveURL(/watched=1/);
     await expect(page).toHaveURL(/sort=watched-down/);
     await expect.poll(async () => page.locator('.abh-library-grid img').evaluateAll((imgs) => imgs.map((img) => img.alt))).toEqual([expect.stringContaining(watched)]);
     await expect(page.locator('.library-sort-menu li.is-current a')).toHaveAttribute('data-sort', 'watched-down');
+    // The Watched filter is the one view that keeps both sort pairs.
+    await expect(page.locator('.library-sort-menu a[data-sort="watched-down"]')).toHaveCount(1);
+    await expect(page.locator('.library-sort-menu a[data-sort="watched-up"]')).toHaveCount(1);
+    await expect(page.locator('.library-sort-menu a[data-sort="rating-down"]')).toHaveCount(1);
+    await expect(page.locator('.library-sort-menu a[data-sort="rating-up"]')).toHaveCount(1);
 
     await watchFilter(page, 'all').click();
-    await expect(page).toHaveURL(/sort=watched-down/);
-    await expect(page.locator('.library-sort-menu a[data-sort="watched-down"]')).toHaveCount(1);
+    // Leaving the Watched filter drops the watch/rating order rather than
+    // stranding a sort the All view no longer offers.
+    await expect(page).toHaveURL(/sort=recent/);
+    await expect(page.locator('.library-sort-menu a[data-sort="watched-down"]')).toHaveCount(0);
+    await expect(page.locator('.library-sort-menu a[data-sort="rating-down"]')).toHaveCount(0);
 
     await page.getByRole('link', { name: 'Watchlog', exact: true }).click();
     await expect(page).toHaveURL(/view=viewings/);
     await expect(page.locator('.abh-log-calendar')).toContainText(watched);
     await expect(page.locator('.abh-log-cal-item', { hasText: watched })).toHaveCount(1);
-    // The heading follows the active view, so the log page reads "Watchlog".
+    // The log is the one view that still names itself, and only on a phone: the
+    // header link reads "Watchlist" on either view.
     if (mobileNav(page)) {
+      await expect(libraryTitle).toBeVisible();
       await expect(libraryTitle).toHaveText('Watchlog');
+    } else {
+      await expect(libraryTitle).toBeHidden();
     }
   });
 
