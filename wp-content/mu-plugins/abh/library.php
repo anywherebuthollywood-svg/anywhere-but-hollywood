@@ -904,8 +904,12 @@ function abh_library_log_cal_nav_markup( $month ) {
 	$now_month  = wp_date( 'Y-m' );
 	$prev       = $start->modify( '-1 month' )->format( 'Y-m' );
 	$next       = $start->modify( '+1 month' )->format( 'Y-m' );
-	// Abbreviated ("Oct") so the toolbar label keeps the bookmark row on phones.
-	$month_name = date_i18n( 'M', strtotime( $month . '-15 12:00:00' ) );
+	// Render both forms and let CSS pick: the full name ("October") reads better
+	// on desktop, the abbreviation ("Oct") keeps the toolbar row from wrapping on
+	// phones. The grid's own aria-label stays a full-name string regardless.
+	$month_stamp = strtotime( $month . '-15 12:00:00' );
+	$month_long  = date_i18n( 'F', $month_stamp );
+	$month_short = date_i18n( 'M', $month_stamp );
 	$form_sort = isset( $_GET['sort'] ) ? sanitize_title( wp_unslash( $_GET['sort'] ) ) : '';
 	if ( ! in_array( $form_sort, array( 'date-down', 'date-up', 'added-down', 'added-up', 'alpha-a-z', 'alpha-z-a', 'note-a-z', 'note-z-a' ), true ) ) {
 		$form_sort = 'date-down';
@@ -916,7 +920,7 @@ function abh_library_log_cal_nav_markup( $month ) {
 	$html  .= '<input type="hidden" name="month" value="' . esc_attr( $month ) . '" />';
 	$html .= '<div class="abh-log-cal-nav">';
 	$html .= '<a class="abh-log-cal-prev" href="' . esc_url( abh_library_calendar_month_url( $prev ) ) . '"><span aria-hidden="true">‹</span><span class="screen-reader-text">Previous month</span></a>';
-	$html .= '<h2 class="abh-log-cal-heading"><span class="abh-log-cal-month">' . esc_html( $month_name ) . '</span>';
+	$html .= '<h2 class="abh-log-cal-heading"><span class="abh-log-cal-month"><span class="abh-log-cal-month-full">' . esc_html( $month_long ) . '</span><span class="abh-log-cal-month-short">' . esc_html( $month_short ) . '</span></span>';
 	$bounds   = function_exists( 'abh_library_viewings_year_bounds' ) ? abh_library_viewings_year_bounds( get_current_user_id() ) : array( 'min' => (int) $month_year, 'max' => (int) wp_date( 'Y' ) );
 	$min_year = (int) $bounds['min'];
 	$max_year = (int) $bounds['max'];
@@ -1481,6 +1485,7 @@ add_action(
 		$css .= '.abh-log-cal-nav{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0 0 12px;}';
 		$css .= '.abh-log-cal-heading{margin:0;flex:1;display:flex;align-items:center;justify-content:center;gap:.5rem;font-size:1.15rem;font-weight:700;color:#2A4657;line-height:1.2;}';
 		$css .= '.abh-log-cal-month{display:inline-block;}';
+		$css .= '.abh-log-cal-month-full{display:inline;}.abh-log-cal-month-short{display:none;}';
 		$css .= '.abh-log-cal-year-form{margin:0;padding:0;border:0;background:none;max-width:none;}';
 		$css .= '.abh-log-cal-year-go{display:inline-block;height:36px;margin:0 0 12px;padding:0 .9rem;border:1px solid #1f3442;border-radius:999px;background:#2A4657;color:#fff;font-size:.85rem;font-weight:700;line-height:34px;cursor:pointer;}';
 		$css .= '#abh-log-cal-year{display:inline-block;box-sizing:border-box;width:auto!important;max-width:7.5rem;flex:0 0 auto;height:36px;margin:0;padding:0 2rem 0 .75rem;border:1px solid #1f3442;border-radius:999px;background:#2A4657;color:#fff;font-size:.95rem;font-weight:700;line-height:34px;cursor:pointer;appearance:none;-webkit-appearance:none;background-image:url("data:image/svg+xml,%3Csvg xmlns=\'http://www.w3.org/2000/svg\' width=\'20\' height=\'20\' viewBox=\'0 0 20 20\' fill=\'white\'%3E%3Cpath d=\'M5 7l5 5 5-5\'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right .55rem center;background-size:12px 12px;}';
@@ -1552,6 +1557,9 @@ add_action(
 		// calendar dropping below the view icons on small tablets and landscape
 		// phones. The doubled class again carries the extra specificity it needs.
 		$css .= '@media (min-width:701px) and (max-width:768px){.controls-bar.controls-bar-viewings{flex-wrap:nowrap;}.controls-bar.controls-bar-viewings .library-toolbar-modes{width:auto;flex:0 0 auto;}}';
+		// Below the theme's 768px breakpoint the toolbar is mobile-stacked, so swap
+		// the month to its abbreviation there to keep the row on a single line.
+		$css .= '@media (max-width:768px){.abh-log-cal-month-full{display:none;}.abh-log-cal-month-short{display:inline;}}';
 
 		$css .= '.library-sort{position:relative;display:inline-flex;flex:0 0 auto;align-items:center;max-width:100%;}';
 		$css .= '.library-sort-menu{position:relative;}';
@@ -1816,14 +1824,16 @@ document.addEventListener("DOMContentLoaded", function () {
       var heading = monthNames[m - 1] + " " + y;
       var prev = shiftMonth(month, -1);
       var next = shiftMonth(month, 1);
-      var monthEl = document.querySelector(".abh-log-cal-month");
+      var monthFullEl = document.querySelector(".abh-log-cal-month-full");
+      var monthShortEl = document.querySelector(".abh-log-cal-month-short");
       var yearSel = document.getElementById("abh-log-cal-year");
       var daysEl = cal.querySelector(".abh-log-cal-days");
       var extras = cal.querySelector(".abh-log-cal-extras");
       var prevA = document.querySelector(".abh-log-cal-prev");
       var nextA = document.querySelector(".abh-log-cal-next");
       var todayA = document.querySelector(".abh-log-cal-today");
-      if (monthEl) monthEl.textContent = monthShort[m - 1];
+      if (monthFullEl) monthFullEl.textContent = monthNames[m - 1];
+      if (monthShortEl) monthShortEl.textContent = monthShort[m - 1];
       if (yearSel) {
         yearSel.value = String(y);
         yearSel.setAttribute("data-month", pad(m));
