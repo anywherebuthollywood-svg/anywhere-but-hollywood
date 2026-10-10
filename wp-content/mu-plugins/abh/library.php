@@ -1059,7 +1059,16 @@ function abh_library_viewings_table_markup( $items, $month = '' ) {
 			$class .= ' is-filled';
 		}
 		$html .= '<div class="' . esc_attr( $class ) . '" data-date="' . esc_attr( $iso ) . '">';
-		$html .= '<span class="abh-log-cal-num">' . esc_html( (string) $d ) . '</span>';
+		if ( $day_items ) {
+			// A crowded day clips its list to the cell height, so the day
+			// number doubles as the opener for a popup that shows every film.
+			// Keeping the opener on the number leaves the film links free to
+			// navigate, on the desktop hover and on a phone tap alike.
+			$day_label = date_i18n( 'l, F j', strtotime( $iso . ' 12:00:00' ) );
+			$html     .= '<button type="button" class="abh-log-cal-num" aria-haspopup="dialog" aria-expanded="false" aria-label="' . esc_attr( 'Show all films watched on ' . $day_label ) . '">' . esc_html( (string) $d ) . '</button>';
+		} else {
+			$html .= '<span class="abh-log-cal-num">' . esc_html( (string) $d ) . '</span>';
+		}
 		foreach ( $day_items as $row ) {
 			$html .= abh_library_viewing_chip_html( $row );
 		}
@@ -1510,6 +1519,12 @@ add_action(
 		$css .= '.abh-log-cal-day.is-today{box-shadow:inset 0 0 0 2px #2A4657;}';
 		$css .= '.abh-log-cal-day.is-jump{box-shadow:inset 0 0 0 2px #D48B1F;}';
 		$css .= '.abh-log-cal-num{display:block;font-size:.78rem;font-weight:700;color:#2A4657;margin:0 0 .3rem;}';
+		// A busy day's number is a button that opens the full-list popup; strip
+		// the button chrome and add a pointer cursor plus a focus ring so it
+		// still reads as the day label it replaces.
+		$css .= 'button.abh-log-cal-num{width:100%;box-sizing:border-box;padding:0;border:0;background:transparent;font:inherit;font-size:.78rem;font-weight:700;color:#2A4657;line-height:1.3;text-align:left;cursor:pointer;appearance:none;-webkit-appearance:none;border-radius:4px;}';
+		$css .= 'button.abh-log-cal-num:hover{color:#D48B1F;}';
+		$css .= 'button.abh-log-cal-num:focus-visible{color:#D48B1F;outline:2px solid #C98C28;outline-offset:2px;}';
 		$css .= '.abh-log-cal-item{display:block;margin:0 0 .28rem;padding:.2rem .3rem;border-radius:6px;background:#f3f7f9;color:#2A4657;text-decoration:none;font-size:.78rem;line-height:1.25;font-weight:600;}';
 		$css .= '.abh-log-cal-item:hover,.abh-log-cal-item:focus{color:#D48B1F;background:#eef3f6;}';
 		$css .= '.abh-log-cal-format{display:block;font-weight:500;color:#6b7c86;font-size:.7rem;}';
@@ -1518,6 +1533,17 @@ add_action(
 		$css .= '.abh-log-cal-bucket{margin:1.1rem 0 0;padding-top:.85rem;border-top:1px solid #e2e8ec;}';
 		$css .= '.abh-log-cal-bucket h3{margin:0 0 .55rem;font-size:.72rem;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:#7a8b95;}';
 		$css .= '.abh-log-cal-bucket .abh-log-cal-item{display:inline-block;margin:0 .45rem .45rem 0;}';
+		// The full-list popup lives on <body> (not in the cell) so the grid's
+		// own overflow:hidden never clips it. It reuses the day chips, but shows
+		// the year, format and rating that a phone hides inline.
+		$css .= '#abh-log-cal-pop{position:fixed;left:0;top:0;z-index:900;display:none;box-sizing:border-box;width:max-content;min-width:12rem;max-width:min(22rem,calc(100vw - 1rem));max-height:min(70vh,26rem);overflow:auto;-webkit-overflow-scrolling:touch;padding:.55rem .6rem .6rem;border:1px solid #C98C28;border-radius:12px;background:#fff;box-shadow:0 14px 34px rgba(0,0,0,.26);}';
+		$css .= '#abh-log-cal-pop.is-open{display:block;}';
+		$css .= '#abh-log-cal-pop .abh-log-cal-pop-head{margin:0 0 .5rem;font-size:.72rem;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:#7a8b95;}';
+		$css .= '#abh-log-cal-pop .abh-log-cal-pop-list{display:flex;flex-direction:column;gap:.3rem;margin:0;padding:0;}';
+		$css .= '#abh-log-cal-pop .abh-log-cal-item{margin:0;padding:.3rem .42rem;font-size:.8rem;line-height:1.3;max-height:none;overflow:visible;display:block;-webkit-line-clamp:unset;white-space:normal;}';
+		$css .= '#abh-log-cal-pop .abh-log-cal-item-year{display:inline;font-weight:500;}';
+		$css .= '#abh-log-cal-pop .abh-log-cal-format{display:block;font-size:.72rem;}';
+		$css .= '#abh-log-cal-pop .abh-log-cal-rating{display:block;}';
 		$css .= '@media (max-width:700px){';
 		$css .= '.abh-log-cal-nav{flex-wrap:wrap;gap:6px;margin:0 0 8px;}';
 		$css .= '.abh-log-cal-heading{font-size:.95rem;gap:.35rem;min-width:0;}';
@@ -1870,7 +1896,7 @@ document.addEventListener("DOMContentLoaded", function () {
       });
       if (daysEl) {
         var html = "";
-        var i, d, key, iso, cls, chips;
+        var i, d, key, iso, cls, chips, num;
         for (i = 0; i < lead; i++) html += '<div class="abh-log-cal-day is-pad"></div>';
         for (d = 1; d <= daysIn; d++) {
           key = pad(d);
@@ -1879,7 +1905,13 @@ document.addEventListener("DOMContentLoaded", function () {
           if (iso === todayIso) cls += " is-today";
           chips = byDay[key] || [];
           if (chips.length) cls += " is-filled";
-          html += '<div class="' + cls + '" data-date="' + iso + '"><span class="abh-log-cal-num">' + d + "</span>" + chips.join("") + "</div>";
+          // A day with films gets its number as a popup opener, matching the
+          // server pass so the opener survives a client-side month change.
+          num = chips.length
+            ? '<button type="button" class="abh-log-cal-num" aria-haspopup="dialog" aria-expanded="false" aria-label="' +
+              calEscAttr("Show all films watched on " + calPrettyDate(iso)) + '">' + d + "</button>"
+            : '<span class="abh-log-cal-num">' + d + "</span>";
+          html += '<div class="' + cls + '" data-date="' + iso + '">' + num + chips.join("") + "</div>";
         }
         daysEl.innerHTML = html;
       }
@@ -1892,6 +1924,157 @@ document.addEventListener("DOMContentLoaded", function () {
       }
       replaceUrl(month);
     }
+    // A day cell only has room for a few films, so its list is clipped to the
+    // cell height. Hovering the cell (desktop) or tapping its day number (touch
+    // and keyboard) opens a popup on <body> that lists every film watched that
+    // day. The popup sits outside the grid so the calendar's overflow:hidden
+    // never clips it, and the film links stay free to navigate.
+    var popHideTimer = null;
+    var popCell = null;
+    var popEl = null;
+    function calCancelHide() {
+      if (popHideTimer) { clearTimeout(popHideTimer); popHideTimer = null; }
+    }
+    function calScheduleHide() {
+      calCancelHide();
+      popHideTimer = setTimeout(calHidePop, 140);
+    }
+    function calPrettyDate(iso) {
+      var p = String(iso).split("-");
+      if (p.length !== 3) return iso;
+      var dt = new Date(parseInt(p[0], 10), parseInt(p[1], 10) - 1, parseInt(p[2], 10));
+      try {
+        return dt.toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric" });
+      } catch (e) {
+        return iso;
+      }
+    }
+    function calEscAttr(value) {
+      return String(value)
+        .replace(/&/g, "&amp;")
+        .replace(/"/g, "&quot;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;");
+    }
+    function calDayChips(iso) {
+      var out = [];
+      items.forEach(function (row) {
+        if (row && String(row.watched_at || "") === iso && row.chip) out.push(row.chip);
+      });
+      return out;
+    }
+    function calEnsurePop() {
+      if (popEl && document.body.contains(popEl)) return popEl;
+      popEl = document.createElement("div");
+      popEl.id = "abh-log-cal-pop";
+      popEl.className = "abh-log-cal-pop";
+      popEl.setAttribute("role", "dialog");
+      popEl.setAttribute("aria-label", "Films watched on this day");
+      document.body.appendChild(popEl);
+      popEl.addEventListener("mouseenter", calCancelHide);
+      popEl.addEventListener("mouseleave", calScheduleHide);
+      return popEl;
+    }
+    function calPositionPop(cell) {
+      var pop = popEl;
+      if (!pop) return;
+      // Nudge the popup into the cell by two pixels so the pointer can travel
+      // straight from the cell onto the popup without grazing a neighbour.
+      var overlap = 2;
+      var edge = 8;
+      var r = cell.getBoundingClientRect();
+      pop.style.left = "0px";
+      pop.style.top = "0px";
+      var w = pop.offsetWidth;
+      var h = pop.offsetHeight;
+      var left = r.left;
+      if (left + w > window.innerWidth - edge) left = window.innerWidth - edge - w;
+      if (left < edge) left = edge;
+      var top = r.bottom - overlap;
+      if (top + h > window.innerHeight - edge) top = r.top - h + overlap;
+      if (top < edge) top = edge;
+      pop.style.left = Math.round(left) + "px";
+      pop.style.top = Math.round(top) + "px";
+    }
+    function calSetExpanded(cell, on) {
+      var btn = cell ? cell.querySelector("button.abh-log-cal-num") : null;
+      if (btn) btn.setAttribute("aria-expanded", on ? "true" : "false");
+    }
+    function calShowPop(cell) {
+      if (!cell) return;
+      calCancelHide();
+      if (cell === popCell && popEl && popEl.classList.contains("is-open")) return;
+      var iso = cell.getAttribute("data-date") || "";
+      var chips = calDayChips(iso);
+      if (!chips.length) return;
+      var pop = calEnsurePop();
+      pop.innerHTML = '<p class="abh-log-cal-pop-head">' + calPrettyDate(iso) + '</p>' +
+        '<div class="abh-log-cal-pop-list">' + chips.join("") + '</div>';
+      pop.classList.add("is-open");
+      calSetExpanded(popCell, false);
+      popCell = cell;
+      calPositionPop(cell);
+      calSetExpanded(cell, true);
+    }
+    function calHidePop() {
+      calCancelHide();
+      if (popEl) popEl.classList.remove("is-open");
+      calSetExpanded(popCell, false);
+      popCell = null;
+    }
+    function calFilledCell(node) {
+      if (!node || typeof node.closest !== "function") return null;
+      var cell = node.closest(".abh-log-cal-day.is-filled");
+      return cell && cal.contains(cell) ? cell : null;
+    }
+    function calMovedWithin(cell, to) {
+      return !!(to && (cell.contains(to) || (popEl && popEl.contains(to))));
+    }
+    cal.addEventListener("mouseover", function (event) {
+      var cell = calFilledCell(event.target);
+      if (cell) calShowPop(cell);
+    });
+    cal.addEventListener("mouseout", function (event) {
+      var cell = calFilledCell(event.target);
+      if (!cell || calMovedWithin(cell, event.relatedTarget)) return;
+      calScheduleHide();
+    });
+    cal.addEventListener("focusin", function (event) {
+      var cell = calFilledCell(event.target);
+      if (cell) calShowPop(cell);
+    });
+    cal.addEventListener("focusout", function (event) {
+      var cell = calFilledCell(event.target);
+      if (!cell || calMovedWithin(cell, event.relatedTarget)) return;
+      calScheduleHide();
+    });
+    cal.addEventListener("click", function (event) {
+      var btn = typeof event.target.closest === "function"
+        ? event.target.closest("button.abh-log-cal-num")
+        : null;
+      if (!btn || !cal.contains(btn)) return;
+      event.preventDefault();
+      var cell = calFilledCell(btn);
+      if (cell) calShowPop(cell);
+    });
+    document.addEventListener("click", function (event) {
+      if (!popEl || !popEl.classList.contains("is-open")) return;
+      if (typeof event.target.closest !== "function") return;
+      if (event.target.closest("#abh-log-cal-pop") || event.target.closest(".abh-log-cal-day")) return;
+      calHidePop();
+    });
+    document.addEventListener("keydown", function (event) {
+      if (event.key === "Escape") calHidePop();
+    });
+    window.addEventListener("scroll", function (event) {
+      if (!popEl || !popEl.classList.contains("is-open")) return;
+      var t = event.target;
+      if (t && (t === popEl || (t.nodeType === 1 && popEl.contains(t)))) return;
+      calHidePop();
+    }, true);
+    window.addEventListener("resize", function () {
+      if (popEl && popEl.classList.contains("is-open")) calHidePop();
+    });
     document.addEventListener("click", function (event) {
       var a = event.target.closest("a");
       if (!a) return;

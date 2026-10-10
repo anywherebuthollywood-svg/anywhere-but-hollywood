@@ -569,6 +569,26 @@ html[data-abh-theme="dark"] .abh-log-cal-item:focus {
   color: var(--abh-gold);
 }
 
+html[data-abh-theme="dark"] #abh-log-cal-pop {
+  background: var(--abh-card-2);
+  border-color: var(--abh-gold);
+  box-shadow: 0 14px 34px rgba(0, 0, 0, 0.55);
+}
+
+html[data-abh-theme="dark"] #abh-log-cal-pop .abh-log-cal-pop-head {
+  color: var(--abh-muted);
+}
+
+html[data-abh-theme="dark"] #abh-log-cal-pop .abh-log-cal-item {
+  background: var(--abh-card);
+  color: var(--abh-text);
+}
+
+html[data-abh-theme="dark"] #abh-log-cal-pop .abh-log-cal-item:hover,
+html[data-abh-theme="dark"] #abh-log-cal-pop .abh-log-cal-item:focus {
+  color: var(--abh-gold);
+}
+
 html[data-abh-theme="dark"] #abh-log-cal-year,
 html[data-abh-theme="dark"] .abh-log-cal-year-go,
 html[data-abh-theme="dark"] .abh-log-cal-today {
