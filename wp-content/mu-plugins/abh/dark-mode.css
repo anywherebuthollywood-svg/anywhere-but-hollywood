@@ -538,6 +538,15 @@ html[data-abh-theme="dark"] .abh-log-cal-num {
   color: var(--abh-text);
 }
 
+html[data-abh-theme="dark"] .abh-log-cal-more {
+  color: var(--abh-gold);
+}
+
+html[data-abh-theme="dark"] .abh-log-cal-more:hover,
+html[data-abh-theme="dark"] .abh-log-cal-more:focus-visible {
+  color: var(--abh-text);
+}
+
 html[data-abh-theme="dark"] .abh-log-cal-weekdays span,
 html[data-abh-theme="dark"] .abh-log-cal-bucket h3,
 html[data-abh-theme="dark"] .abh-log-cal-format {
