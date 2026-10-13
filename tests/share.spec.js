@@ -1,0 +1,90 @@
+const { test, expect } = require('@playwright/test');
+const { newAbhContext, openFirstWriteup, tap } = require('./support/nav');
+
+function livePermalink(page) {
+  return `https://anywherebuthollywood.com${new URL(page.url()).pathname}`;
+}
+
+test.describe('movie share buttons', { tag: '@anonymous' }, () => {
+  test('share links carry the live permalink and the film title', async ({ page }) => {
+    await openFirstWriteup(page);
+    const share = page.locator('.abh-movie-share');
+    await expect(share).toBeVisible();
+
+    const permalink = livePermalink(page);
+    const title = ((await page.locator('h1.movie-page-title').textContent()) || '').trim();
+
+    const facebook = decodeURIComponent(await share.locator('.abh-movie-share-facebook').getAttribute('href'));
+    expect(facebook).toContain('facebook.com/sharer');
+    expect(facebook).toContain(permalink);
+
+    const threads = decodeURIComponent(await share.locator('.abh-movie-share-threads').getAttribute('href'));
+    expect(threads).toContain(permalink);
+    expect(threads).toContain(title);
+
+    const reddit = decodeURIComponent(await share.locator('.abh-movie-share-reddit').getAttribute('href'));
+    expect(reddit).toContain(permalink);
+
+    const email = decodeURIComponent(await share.locator('.abh-movie-share-email').getAttribute('href'));
+    expect(email).toMatch(/^mailto:/);
+    expect(email).toContain(permalink);
+
+    for (const id of ['facebook', 'instagram', 'threads', 'reddit', 'email', 'copy', 'more']) {
+      await expect(share.locator(`.abh-movie-share-${id}`)).toHaveAttribute('data-tip', /\S/);
+    }
+
+    await expect(share.locator('.abh-movie-share-copy')).toHaveAttribute('data-abh-copy', permalink);
+  });
+
+  test('the copy button reports the link and fills the clipboard', async ({ browser }, testInfo) => {
+    const context = await newAbhContext(browser, testInfo);
+    await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+    const page = await context.newPage();
+    try {
+      await openFirstWriteup(page);
+      const permalink = livePermalink(page);
+
+      const copy = page.locator('.abh-movie-share-copy');
+      await expect(copy).toBeVisible();
+      await tap(copy);
+
+      await expect(page.locator('.abh-movie-share-note')).toHaveText('Link copied.');
+      await expect
+        .poll(async () => page.evaluate(() => navigator.clipboard.readText()))
+        .toBe(permalink);
+    } finally {
+      await context.close();
+    }
+  });
+
+  test('the native share sheet is offered and posts the live permalink', async ({ browser }, testInfo) => {
+    const context = await newAbhContext(browser, testInfo);
+    await context.addInitScript(() => {
+      window.__abhShareCalls = [];
+      Object.defineProperty(navigator, 'share', {
+        configurable: true,
+        value: (data) => {
+          window.__abhShareCalls.push(data);
+          return Promise.resolve();
+        },
+      });
+    });
+    const page = await context.newPage();
+    try {
+      await openFirstWriteup(page);
+      const permalink = livePermalink(page);
+
+      const more = page.locator('.abh-movie-share-more');
+      await expect(more).toBeVisible();
+      await expect(more).toHaveAttribute('data-abh-share-url', permalink);
+
+      await tap(more);
+      const calls = await page.evaluate(() => window.__abhShareCalls);
+      expect(calls).toHaveLength(1);
+      expect(calls[0].url).toBe(permalink);
+      expect(String(calls[0].title)).not.toBe('');
+    } finally {
+      await context.close();
+    }
+  });
+});

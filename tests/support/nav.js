@@ -1,0 +1,320 @@
+const { expect } = require('@playwright/test');
+const { applyAbhTheme, abhThemeStorageState } = require('./theme');
+
+const PASSWORD = 'Local-playwright-1';
+const LOGIN_PATH = /\/login\/?/;
+
+async function loginErrorText(page) {
+  const error = page.locator('#login_error');
+  if (!(await error.count())) {
+    return '';
+  }
+  return (await error.innerText()).replace(/\s+/g, ' ').trim();
+}
+
+/**
+ * Sign in through the real /login/ form.
+ *
+ * WordPress answers a refused login with another /login/ render, so "the URL is
+ * still /login/" cannot tell a bad password from a click that never reached the
+ * submit control: the theme re-parents the Google button next to #wp-submit on
+ * load, and a mobile tap occasionally lands on that instead. Wait for the
+ * navigation and for #login_error in parallel, report the real reason when the
+ * login was refused, and only re-submit when the form was never sent at all.
+ */
+async function signIn(page, login, password = PASSWORD, options = {}) {
+  const { clearCookies = false, redirectTo = '' } = options;
+  const target = redirectTo
+    ? `/login/?redirect_to=${encodeURIComponent(redirectTo)}`
+    : '/login/';
+  let cookieError = '';
+  if (clearCookies) {
+    await page.context().clearCookies();
+  }
+  for (let attempt = 1; attempt <= 3; attempt += 1) {
+    // Reloading /login/ also refreshes the form's nonce and test cookie, so a
+    // retry starts from a clean page rather than a half-submitted one.
+    await page.goto(target);
+    await expect(page.locator('#loginform')).toBeVisible();
+    await page.locator('#user_login').fill(login, { force: true });
+    await page.locator('#user_pass').fill(password, { force: true });
+
+    if (attempt === 3) {
+      // Both real clicks missed the form: submit it directly.
+      await page.locator('#loginform').evaluate((form) => form.requestSubmit());
+    } else {
+      await page.getByRole('button', { name: 'Sign in' }).click();
+    }
+
+    const outcome = await Promise.race([
+      page
+        .waitForURL((url) => !LOGIN_PATH.test(url.pathname), { timeout: 10_000 })
+        .then(() => 'navigated', () => 'stalled'),
+      page
+        .locator('#login_error')
+        .waitFor({ state: 'visible', timeout: 10_000 })
+        .then(() => 'rejected', () => 'stalled'),
+    ]);
+
+    if (outcome === 'navigated') {
+      return;
+    }
+    if (outcome === 'rejected') {
+      const text = await loginErrorText(page);
+      // A blocked or missing test cookie is a first-load artifact that the next
+      // attempt fixes by loading /login/ again; a password is not.
+      if (!/cookie/i.test(text)) {
+        throw new Error(`Sign in as ${login} was refused: ${text}`);
+      }
+      cookieError = text;
+    }
+  }
+  throw new Error(
+    `Sign in as ${login} never left ${page.url()}${cookieError ? `: ${cookieError}` : ''}`
+  );
+}
+
+/**
+ * Clears WordPress' "confirm your admin email" interstitial after an admin login.
+ */
+async function dismissAdminEmailConfirm(page) {
+  if (!page.url().includes('confirm_admin_email')) {
+    return;
+  }
+  await page.getByRole('link', { name: 'Remind me later' }).click();
+  await page.waitForURL((url) => !url.toString().includes('/login'));
+}
+
+async function tap(locator) {
+  await locator.evaluate((el) => el.scrollIntoView({ block: 'center', inline: 'center' }));
+  const box = await locator.boundingBox();
+  if (!box) {
+    throw new Error('element is not visible');
+  }
+  await locator.page().mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+}
+
+function mobileNav(page) {
+  const width = page.viewportSize()?.width ?? 1280;
+  return width <= 1023;
+}
+
+async function drawerIsOpen(page) {
+  const drawer = page.locator('#iot-menu-left');
+  if (!(await drawer.count())) {
+    return false;
+  }
+  const left = await drawer.evaluate((el) => getComputedStyle(el).left);
+  return left === '0px';
+}
+
+async function closeDrawer(page) {
+  const drawer = page.locator('#iot-menu-left');
+  if (!(await drawer.count()) || !(await drawerIsOpen(page))) {
+    return;
+  }
+  await page.locator('.iot-menu-left-filter').click({ force: true });
+  await expect(drawer).not.toHaveCSS('left', '0px', { timeout: 4000 });
+}
+
+/**
+ * My Library rides in neither menu any more: the off-canvas drawer (a
+ * #primary-menu clone) and the desktop primary menu both drop the watchlist
+ * row. The header invite box is the single affordance on every layout — the
+ * watchlist link for a member, the sign-in action for a guest.
+ *
+ * @param {import('@playwright/test').Page} page
+ * @param {'library'|'login'} href Where the header affordance points. A
+ *   signed-out visitor gets the login screen (which carries the register link,
+ *   and redirect_to brings them back to the library); a member goes straight in.
+ */
+async function expectLibraryNav(page, href = 'library') {
+  await expect(page.locator('#iot-menu-left a[data-abh-library="1"]')).toHaveCount(0);
+  await expect(page.locator('#primary-menu a[data-abh-library="1"]')).toHaveCount(0);
+
+  if (href === 'login') {
+    // A guest's way in is the invite's compact sign-in control, which carries
+    // the library as redirect_to.
+    await expect(page.locator('.header-library-invite-action-mobile')).toHaveAttribute(
+      'href',
+      /\/login\/?(\?|$)/
+    );
+    return;
+  }
+  // A member taps the watchlist link. It stands in the bar on the library page
+  // itself as well — inked current there rather than dropped — so it is always
+  // there to assert.
+  await expect(page.locator('.header-library-invite-copy')).toHaveAttribute(
+    'href',
+    /\/library\/?(\?|$)/
+  );
+}
+
+async function openDrawer(page) {
+  const drawer = page.locator('#iot-menu-left');
+  const hamburger = page.locator('.iot-menu-left-open');
+  for (let attempt = 0; attempt < 5; attempt += 1) {
+    await page.waitForLoadState('domcontentloaded');
+    await hamburger.waitFor({ state: 'visible' });
+    await drawer.waitFor({ state: 'attached' });
+    if (await drawerIsOpen(page)) {
+      return;
+    }
+    await hamburger.click();
+    try {
+      await expect(drawer).toHaveCSS('left', '0px', { timeout: 4000 });
+      return;
+    } catch (err) {
+      if (attempt === 4) {
+        throw err;
+      }
+    }
+  }
+}
+
+async function openFirstWriteup(page) {
+  await page.goto('/');
+  await page.locator('#primary article.type-movie h2.entry-title').first().click();
+  await expect(page).toHaveURL(/\/movie\/[^/]+\/?$/);
+  // The movie page prints its library and share handlers in inline scripts at the
+  // end of the body, so a click fired the moment the URL changes can be lost.
+  // Wait for the document to finish parsing before a caller clicks anything.
+  await page.waitForLoadState('domcontentloaded');
+}
+
+async function openMyLibrary(page) {
+  // Anything left on top of the page would swallow these taps: a drawer opened
+  // by a previous step keeps its .iot-menu-left-filter overlay over the invite,
+  // and Playwright then retries the click until the test times out.
+  await closeDrawer(page);
+  const invite = page.locator('.header-library-invite');
+  if (await invite.count()) {
+    if (await invite.evaluate((el) => el.classList.contains('is-logged-in'))) {
+      // The invite copy is the watchlist link on a member, and the only way in
+      // now that the drawer no longer carries a watchlist row — on every layout.
+      await invite.locator('.header-library-invite-copy').click();
+      return;
+    }
+    const mobileAction = invite.locator('.header-library-invite-action-mobile');
+    if (await mobileAction.isVisible()) {
+      await mobileAction.click();
+      return;
+    }
+    // The sign-in control rides in the masthead now, above the search bar.
+    await page.locator('.header-account-area .abh-header-signin').click();
+    return;
+  }
+  await page.goto('/library/');
+}
+
+async function openAdminMenu(page) {
+  if (await mobileNav(page)) {
+    await openDrawer(page);
+    await page.waitForFunction(() => {
+      const menu = document.querySelector('#iot-menu-left > ul.iot-menu-left-ul');
+      return Boolean(menu && window.jQuery && window.jQuery(menu).data('abh-accordion'));
+    });
+    const toggle = page.locator('#iot-menu-left a[data-abh-admin="1"]');
+    await expect(toggle).toBeVisible();
+    await toggle.click();
+    const menu = toggle.locator('xpath=..').locator('ul');
+    await expect(menu.getByRole('link', { name: 'ABH Movies', exact: true })).toBeVisible();
+    return menu;
+  }
+  await page.getByRole('button', { name: 'Admin' }).click();
+  const menu = page.locator('.abh-header-admin-menu');
+  await expect(menu).toBeVisible();
+  return menu;
+}
+
+async function signOut(page) {
+  if (await mobileNav(page)) {
+    await openDrawer(page);
+    const admin = page.locator('#iot-menu-left a[data-abh-admin="1"]');
+    if (await admin.count()) {
+      await admin.click();
+    }
+    await page.locator('#iot-menu-left a[data-abh-signout="1"]').click();
+    return;
+  }
+  await page.locator('.abh-header-account a', { hasText: 'Sign out' }).click();
+}
+
+async function expectSignedIn(page) {
+  if (await mobileNav(page)) {
+    await openDrawer(page);
+    await expect(page.locator('#iot-menu-left a[data-abh-signout="1"]')).toBeVisible();
+    await closeDrawer(page);
+    return;
+  }
+  await expect(page.locator('.abh-header-account')).toContainText('Sign out');
+}
+
+async function expectSignedOut(page) {
+  if (await mobileNav(page)) {
+    await openDrawer(page);
+    await expect(page.locator('#iot-menu-left a[data-abh-signout="1"]')).toHaveCount(0);
+    // Close again so the next step starts from the same state as the caller's:
+    // an open drawer overlays the page and blocks every later click.
+    await closeDrawer(page);
+    return;
+  }
+  await expect(page.locator('.abh-header-account')).toContainText('Sign in');
+}
+
+async function expectNoStaffEditLinks(scope) {
+  await expect(scope.getByRole('link', { name: 'Edit writeup', exact: true })).toHaveCount(0);
+  await expect(scope.getByRole('link', { name: 'Edit movie', exact: true })).toHaveCount(0);
+  await expect(scope.getByRole('link', { name: 'Edit page', exact: true })).toHaveCount(0);
+  await expect(scope.getByRole('link', { name: 'Edit post', exact: true })).toHaveCount(0);
+}
+
+function contextOptions(testInfo) {
+  const use = testInfo.project.use;
+  const options = {
+    ignoreHTTPSErrors: true,
+    extraHTTPHeaders: {
+      ...(use.extraHTTPHeaders || {}),
+      'X-ABH-Playwright': '1',
+    },
+    viewport: use.viewport,
+    userAgent: use.userAgent,
+    isMobile: use.isMobile,
+    hasTouch: use.hasTouch,
+    deviceScaleFactor: use.deviceScaleFactor,
+    colorScheme: use.colorScheme,
+  };
+  const themeState = abhThemeStorageState();
+  if (themeState && !use.storageState) {
+    options.storageState = themeState;
+  } else if (use.storageState) {
+    options.storageState = use.storageState;
+  }
+  return options;
+}
+
+async function newAbhContext(browser, testInfo, extra = {}) {
+  const context = await browser.newContext({ ...contextOptions(testInfo), ...extra });
+  await applyAbhTheme(context);
+  return context;
+}
+
+module.exports = {
+  PASSWORD,
+  signIn,
+  dismissAdminEmailConfirm,
+  tap,
+  mobileNav,
+  openDrawer,
+  closeDrawer,
+  expectLibraryNav,
+  openFirstWriteup,
+  openMyLibrary,
+  openAdminMenu,
+  signOut,
+  expectSignedIn,
+  expectSignedOut,
+  expectNoStaffEditLinks,
+  newAbhContext,
+  contextOptions,
+};

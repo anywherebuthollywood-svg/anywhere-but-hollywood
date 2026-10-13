@@ -28,10 +28,10 @@ add_filter(
 				continue;
 			}
 			if ( is_user_logged_in() ) {
-				$item->title = 'Sign Out';
+				$item->title = 'Sign out';
 				$item->url   = wp_logout_url( home_url( '/' ) );
 			} else {
-				$item->title = 'Sign In';
+				$item->title = 'Sign in';
 				$item->url   = wp_login_url( home_url( '/' ) );
 			}
 		}

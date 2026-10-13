@@ -34,7 +34,7 @@
 	</div>
 	<div class="entry-content-readmore">
 		<a href="<?php esc_url(the_permalink()); ?>" title="<?php esc_html(the_title_attribute()); ?>">
-			<?php echo esc_html_e('Continue Reading', 'bloggers-magazinely'); ?>
+			<?php echo esc_html_e('Continue reading', 'bloggers-magazinely'); ?>
 		</a>
 	</div>
 

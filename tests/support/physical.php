@@ -1,0 +1,2438 @@
+<?php
+/**
+ * Local-only helpers for physical-media Playwright tests.
+ * Invoked with `wp eval-file` inside the DevKinsta PHP container.
+ * Does not call UPCMDB, UPCitemdb, eBay, or Claude.
+ */
+
+if ( ! defined( 'ABSPATH' ) ) {
+	exit;
+}
+
+$action = getenv( 'ABH_TEST_ACTION' ) ? getenv( 'ABH_TEST_ACTION' ) : 'guards';
+
+function abh_test_physical_json( $payload ) {
+	echo "\nABH_JSON:" . wp_json_encode( $payload ) . "\n";
+}
+
+function abh_test_physical_pick_movies() {
+	$with    = 0;
+	$without = 0;
+	$q       = new WP_Query(
+		array(
+			'post_type'              => 'movie',
+			'post_status'            => 'publish',
+			'posts_per_page'         => 80,
+			'fields'                 => 'ids',
+			'no_found_rows'          => true,
+			'ignore_sticky_posts'    => true,
+			'update_post_term_cache' => false,
+		)
+	);
+	foreach ( $q->posts as $id ) {
+		$id = (int) $id;
+		if ( abh_physical_movie_listing_empty( $id ) ) {
+			if ( ! $without ) {
+				$without = $id;
+			}
+		} elseif ( ! $with ) {
+			$with = $id;
+		}
+		if ( $with && $without ) {
+			break;
+		}
+	}
+	return array(
+		'with'    => $with,
+		'without' => $without,
+	);
+}
+
+function abh_test_physical_restore_queue() {
+	$snap = get_option( 'abh_playwright_physical_queue', null );
+	delete_option( 'abh_playwright_physical_queue' );
+	if ( $snap === null ) {
+		return;
+	}
+	abh_physical_empty_queue_save( is_array( $snap ) ? $snap : array() );
+}
+
+function abh_test_physical_restore_thin() {
+	$snap = get_option( 'abh_playwright_physical_thin', null );
+	delete_option( 'abh_playwright_physical_thin' );
+	if ( $snap === null ) {
+		return;
+	}
+	$snap = is_array( $snap ) ? $snap : array();
+	if ( ! $snap ) {
+		delete_option( 'abh_physical_thin_queue' );
+		return;
+	}
+	abh_physical_thin_queue_save( $snap );
+}
+
+function abh_test_physical_restore_quota() {
+	$snap = get_option( 'abh_playwright_physical_quota', null );
+	delete_option( 'abh_playwright_physical_quota' );
+	if ( $snap === null ) {
+		return;
+	}
+	if ( is_array( $snap ) && $snap ) {
+		update_option( 'abh_physical_quota_alert', $snap, false );
+		return;
+	}
+	abh_physical_quota_alert_clear();
+}
+
+function abh_test_physical_restore_last() {
+	$snap = get_option( 'abh_playwright_physical_last', null );
+	delete_option( 'abh_playwright_physical_last' );
+	if ( $snap === null ) {
+		return;
+	}
+	if ( is_array( $snap ) && $snap ) {
+		update_option( 'abh_physical_refresh_last', $snap, false );
+		return;
+	}
+	delete_option( 'abh_physical_refresh_last' );
+}
+
+function abh_test_physical_delete_play_discs() {
+	$posts = get_posts(
+		array(
+			'post_type'      => 'abh_disc',
+			'post_status'    => 'any',
+			'posts_per_page' => 20,
+			'meta_key'       => 'abh_disc_label',
+			'meta_value'     => 'ABH Playwright Physical',
+		)
+	);
+	foreach ( $posts as $post ) {
+		wp_delete_post( (int) $post->ID, true );
+	}
+}
+
+if ( $action === 'snapshot' ) {
+	update_option( 'abh_playwright_physical_queue', abh_physical_empty_queue_get(), false );
+	// The thin-catalog notice borrows a published film, so a stale entry from an
+	// earlier aborted run would name the same film the empty-listing notice does.
+	// Snapshot it like the other queues and start the run with a clean one.
+	update_option( 'abh_playwright_physical_thin', abh_physical_thin_queue_get(), false );
+	abh_physical_thin_queue_save( array() );
+	$quota = abh_physical_quota_alert_get();
+	update_option( 'abh_playwright_physical_quota', $quota ? $quota : array(), false );
+	$last = get_option( 'abh_physical_refresh_last', array() );
+	update_option( 'abh_playwright_physical_last', is_array( $last ) ? $last : array(), false );
+	abh_test_physical_json( array( 'ok' => true ) );
+	return;
+}
+
+if ( $action === 'cleanup' ) {
+	abh_test_physical_restore_queue();
+	abh_test_physical_restore_thin();
+	abh_test_physical_restore_quota();
+	abh_test_physical_restore_last();
+	abh_test_physical_delete_play_discs();
+	abh_test_physical_json( array( 'ok' => true ) );
+	return;
+}
+
+if ( $action === 'guards' ) {
+	$ids  = abh_physical_refresh_due_ids( 8 );
+	$imdb = true;
+	foreach ( $ids as $id ) {
+		if ( trim( (string) get_post_meta( $id, 'cf_imdb_id', true ) ) === '' ) {
+			$imdb = false;
+		}
+	}
+	$movie    = $ids ? (int) $ids[0] : 0;
+	$fields   = array(
+		'format'  => 'uhd',
+		'country' => 'US',
+		'region'  => '',
+		'label'   => 'ABH Playwright Reject',
+		'year'    => '1999',
+		'upc'     => '',
+		'discs'   => '1',
+	);
+	$rejected = false;
+	if ( $movie ) {
+		abh_edition_reject( $movie, $fields );
+		$rejected = abh_add_edition( $movie, $fields, array( 'source' => 'catalog', 'author' => 0 ) ) === 0;
+		abh_edition_clear_rejected( $movie, $fields );
+	}
+	$prev                  = abh_physical_empty_queue_get();
+	$picked                = abh_test_physical_pick_movies();
+	$with                  = $picked['with'];
+	$without               = $picked['without'];
+	abh_physical_empty_queue_save( array( $with, $without ) );
+	$pruned                = abh_physical_empty_queue_prune();
+	abh_physical_empty_queue_save( $prev );
+	abh_test_physical_json(
+		array(
+			'enabled'                 => abh_physical_refresh_enabled(),
+			'scheduled'               => (bool) wp_next_scheduled( 'abh_physical_refresh_cron' ),
+			'count'                   => count( $ids ),
+			'all_imdb'                => $imdb,
+			'rejects_catalog'         => $rejected,
+			'with'                    => $with,
+			'without'                 => $without,
+			'pruned_kept_empty'       => in_array( $without, $pruned, true ),
+			'pruned_dropped_listed'   => ! in_array( $with, $pruned, true ),
+		)
+	);
+	return;
+}
+
+if ( $action === 'cron-local' ) {
+	$queue = abh_physical_empty_queue_get();
+	$due   = abh_physical_refresh_due_ids( 12 );
+	$stamps = array();
+	foreach ( $due as $id ) {
+		$stamps[ (string) $id ] = (string) get_post_meta( $id, 'abh_physical_refreshed_at', true );
+	}
+	abh_physical_refresh_cron();
+	$after = array();
+	foreach ( $due as $id ) {
+		$after[ (string) $id ] = (string) get_post_meta( $id, 'abh_physical_refreshed_at', true );
+	}
+	abh_test_physical_json(
+		array(
+			'env'            => function_exists( 'abh_environment_name' ) ? abh_environment_name() : '',
+			'queue_same'     => abh_physical_empty_queue_get() === $queue,
+			'stamps_same'    => $stamps === $after,
+			'due'            => count( $due ),
+		)
+	);
+	return;
+}
+
+if ( $action === 'owned' ) {
+	$picked = abh_test_physical_pick_movies();
+	$movie  = $picked['with'] ? $picked['with'] : $picked['without'];
+	if ( ! $movie ) {
+		abh_test_physical_json( array( 'error' => 'No published movie.' ) );
+		return;
+	}
+	$fields = array(
+		'format'  => 'dvd',
+		'country' => 'US',
+		'region'  => '1',
+		'label'   => 'ABH Playwright Physical',
+		'year'    => '1994',
+		'upc'     => '190199401234',
+		'discs'   => '1',
+	);
+	$member_id = abh_add_edition( $movie, $fields, array( 'source' => 'member', 'author' => 1 ) );
+	$catalog   = $fields;
+	unset( $catalog['upc'] );
+	$catalog['upc'] = '';
+	$skip_member = $member_id ? abh_physical_refresh_skips_owned( $movie, $catalog ) : false;
+	if ( $member_id ) {
+		wp_delete_post( (int) $member_id, true );
+	}
+	$staff_id = abh_add_edition( $movie, $fields, array( 'source' => 'staff', 'author' => 1 ) );
+	if ( $staff_id ) {
+		update_post_meta( $staff_id, 'abh_disc_edited_by', 1 );
+	}
+	$skip_staff = $staff_id ? abh_physical_refresh_skips_owned( $movie, $catalog ) : false;
+	if ( $staff_id ) {
+		wp_delete_post( (int) $staff_id, true );
+	}
+	abh_test_physical_json(
+		array(
+			'movie'        => (int) $movie,
+			'member_id'    => (int) $member_id,
+			'skip_member'  => $skip_member,
+			'skip_staff'   => $skip_staff,
+		)
+	);
+	return;
+}
+
+if ( $action === 'setup-notice' ) {
+	$picked = abh_test_physical_pick_movies();
+	$id     = (int) $picked['without'];
+	if ( $id < 1 ) {
+		abh_test_physical_json( array( 'error' => 'No empty physical listing.' ) );
+		return;
+	}
+	abh_physical_empty_queue_save( array( $id ) );
+	$edit = get_edit_post_link( $id, 'raw' );
+	abh_test_physical_json(
+		array(
+			'id'    => $id,
+			'label' => abh_physical_empty_movie_label( $id ),
+			'edit'  => is_string( $edit ) ? $edit : '',
+		)
+	);
+	return;
+}
+
+if ( $action === 'mail' ) {
+	$picked = abh_test_physical_pick_movies();
+	$id     = (int) $picked['without'];
+	if ( $id < 1 ) {
+		abh_test_physical_json( array( 'error' => 'No empty physical listing.' ) );
+		return;
+	}
+	$label = abh_physical_empty_movie_label( $id );
+	$sent  = abh_physical_empty_alert_mail( array( $id ) );
+	abh_test_physical_json(
+		array(
+			'sent'  => (bool) $sent,
+			'id'    => $id,
+			'label' => $label,
+			'to'    => (string) get_option( 'admin_email' ),
+		)
+	);
+	return;
+}
+
+if ( $action === 'empty-listing' ) {
+	$list = abh_physical_empty_listing();
+	$open_empty      = true;
+	$open_unscanned  = true;
+	foreach ( $list['open'] as $id ) {
+		if ( ! abh_physical_movie_listing_empty( $id ) ) {
+			$open_empty = false;
+		}
+		if ( (int) get_post_meta( $id, 'abh_physical_refreshed_at', true ) >= 1 ) {
+			$open_unscanned = false;
+		}
+	}
+	$more_empty = true;
+	foreach ( $list['more'] as $id ) {
+		if ( ! abh_physical_movie_listing_empty( $id ) ) {
+			$more_empty = false;
+		}
+	}
+	$open_first = $list['open'] ? abh_physical_empty_movie_label( $list['open'][0] ) : '';
+	$more_first = $list['more'] ? abh_physical_empty_movie_label( $list['more'][0] ) : '';
+	$rest       = count( $list['more'] );
+	abh_test_physical_json(
+		array(
+			'total'           => (int) $list['total'],
+			'open_count'      => count( $list['open'] ),
+			'more_count'      => $rest,
+			'open_capped'     => count( $list['open'] ) <= 12,
+			'open_empty'      => $open_empty,
+			'open_unscanned'  => $open_unscanned,
+			'more_empty'      => $more_empty,
+			'open_first'      => $open_first,
+			'more_first'      => $more_first,
+			'more_summary'    => $rest === 1 ? '1 more without discs' : ( $rest ? $rest . ' more without discs' : '' ),
+			'total_label'     => (int) $list['total'] === 1 ? '1 film without discs.' : (int) $list['total'] . ' films without discs.',
+		)
+	);
+	return;
+}
+
+if ( $action === 'last-run-setup' ) {
+	$picked  = abh_test_physical_pick_movies();
+	$hit     = (int) $picked['with'];
+	$miss    = (int) $picked['without'];
+	if ( $hit < 1 || $miss < 1 ) {
+		abh_test_physical_json( array( 'error' => 'Need one listed film and one empty listing.' ) );
+		return;
+	}
+	$kept = 0;
+	$q    = new WP_Query(
+		array(
+			'post_type'              => 'movie',
+			'post_status'            => 'publish',
+			'posts_per_page'         => 80,
+			'fields'                 => 'ids',
+			'no_found_rows'          => true,
+			'ignore_sticky_posts'    => true,
+			'update_post_term_cache' => false,
+		)
+	);
+	foreach ( $q->posts as $id ) {
+		$id = (int) $id;
+		if ( $id === $hit || $id === $miss || abh_physical_movie_listing_empty( $id ) ) {
+			continue;
+		}
+		$kept = $id;
+		break;
+	}
+	$results = array(
+		array(
+			'id'    => $hit,
+			'added' => 2,
+			'empty' => false,
+			'found' => 4,
+		),
+		array(
+			'id'    => $miss,
+			'added' => 0,
+			'empty' => true,
+			'found' => 0,
+		),
+	);
+	if ( $kept ) {
+		$results[] = array(
+			'id'    => $kept,
+			'added' => 0,
+			'empty' => false,
+			'found' => 1,
+		);
+	}
+	update_option(
+		'abh_physical_refresh_last',
+		array(
+			'at'      => time(),
+			'movies'  => count( $results ),
+			'added'   => 2,
+			'empty'   => 1,
+			'error'   => '',
+			'pending' => count( $results ),
+			'results' => $results,
+		),
+		false
+	);
+	$groups = abh_physical_refresh_last_groups();
+	abh_test_physical_json(
+		array(
+			'hit'          => $hit,
+			'miss'         => $miss,
+			'kept'         => $kept,
+			'hit_label'    => abh_physical_empty_movie_label( $hit ),
+			'miss_label'   => abh_physical_empty_movie_label( $miss ),
+			'kept_label'   => $kept ? abh_physical_empty_movie_label( $kept ) : '',
+			'grouped_hit'  => $groups['hits'] === array( $hit ),
+			'grouped_miss' => $groups['misses'] === array( $miss ),
+			'grouped_kept' => $kept ? $groups['kept'] === array( $kept ) : $groups['kept'] === array(),
+		)
+	);
+	return;
+}
+
+if ( $action === 'manual-scan' ) {
+	$picked = abh_test_physical_pick_movies();
+	$id     = (int) $picked['without'];
+	if ( $id < 1 ) {
+		abh_test_physical_json( array( 'error' => 'No empty physical listing.' ) );
+		return;
+	}
+	$prev_seen  = (string) get_post_meta( $id, 'abh_physical_refreshed_at', true );
+	$prev_rev   = (string) get_post_meta( $id, 'abh_physical_search_rev', true );
+	$prev_queue = abh_physical_empty_queue_get();
+	$prev_last  = get_option( 'abh_physical_refresh_last', array() );
+	delete_post_meta( $id, 'abh_physical_refreshed_at' );
+
+	$no_movie = abh_physical_record_manual_search( 0, array( array( 'format' => 'dvd' ) ) );
+	$quota    = abh_physical_record_manual_search( $id, new WP_Error( 'abh_upcmdb_quota', 'UPCMDB monthly request limit reached.' ) );
+	$upc      = abh_physical_record_manual_search( $id, new WP_Error( 'abh_upcitemdb_quota', 'UPCitemdb monthly request limit reached.' ) );
+	$auth     = abh_physical_record_manual_search( $id, new WP_Error( 'abh_upcmdb_auth', 'UPCMDB rejected the key.' ) );
+	$http     = abh_physical_record_manual_search( $id, new WP_Error( 'abh_upcmdb_http', 'Network blip.' ) );
+	$failed   = (int) get_post_meta( $id, 'abh_physical_refreshed_at', true );
+
+	$empty       = abh_physical_record_manual_search( $id, new WP_Error( 'abh_claude_empty', 'No disc editions were found.' ) );
+	$empty_stamp = (int) get_post_meta( $id, 'abh_physical_refreshed_at', true );
+	$after_empty = abh_physical_empty_listing();
+	$last_after_empty = get_option( 'abh_physical_refresh_last', array() );
+
+	delete_post_meta( $id, 'abh_physical_refreshed_at' );
+	$found       = abh_physical_record_manual_search( $id, array( array( 'format' => 'dvd', 'label' => 'ABH Playwright Physical' ) ) );
+	$found_stamp = (int) get_post_meta( $id, 'abh_physical_refreshed_at', true );
+	$after_found = abh_physical_empty_listing();
+	$last_after_found = get_option( 'abh_physical_refresh_last', array() );
+
+	if ( $prev_seen !== '' ) {
+		update_post_meta( $id, 'abh_physical_refreshed_at', $prev_seen );
+	} else {
+		delete_post_meta( $id, 'abh_physical_refreshed_at' );
+	}
+	if ( $prev_rev !== '' ) {
+		update_post_meta( $id, 'abh_physical_search_rev', $prev_rev );
+	} else {
+		delete_post_meta( $id, 'abh_physical_search_rev' );
+	}
+	abh_physical_empty_queue_save( $prev_queue );
+	if ( is_array( $prev_last ) && $prev_last ) {
+		update_option( 'abh_physical_refresh_last', $prev_last, false );
+	} else {
+		delete_option( 'abh_physical_refresh_last' );
+	}
+
+	abh_test_physical_json(
+		array(
+			'id'                 => $id,
+			'no_movie'           => $no_movie === false,
+			'quota_ignored'      => $quota === false,
+			'upc_quota_ignored'  => $upc === false,
+			'auth_ignored'       => $auth === false,
+			'http_ignored'       => $http === false,
+			'failed_unstamped'   => $failed < 1,
+			'empty_noted'        => (bool) $empty,
+			'empty_stamped'      => $empty_stamp >= 1,
+			'empty_in_open'      => in_array( $id, $after_empty['open'], true ),
+			'empty_in_more'      => in_array( $id, $after_empty['more'], true ),
+			'found_noted'        => (bool) $found,
+			'found_stamped'      => $found_stamp >= 1,
+			'found_in_open'      => in_array( $id, $after_found['open'], true ),
+			'found_in_more'      => in_array( $id, $after_found['more'], true ),
+			'last_run_untouched' => $last_after_empty === $prev_last && $last_after_found === $prev_last,
+		)
+	);
+	return;
+}
+
+if ( $action === 'quota-setup' ) {
+	abh_physical_quota_alert_clear();
+	$ignored = abh_physical_quota_alert_raise( new WP_Error( 'abh_upcmdb_http', 'Network blip.' ) );
+	$error   = new WP_Error( 'abh_upcmdb_quota', 'UPCMDB monthly request limit reached.' );
+	$first   = abh_physical_quota_alert_raise( $error );
+	$second  = abh_physical_quota_alert_raise( $error );
+	$have    = abh_physical_quota_alert_get();
+	abh_test_physical_json(
+		array(
+			'ignored'       => $ignored === array(),
+			'mailed'        => ! empty( $first['mailed'] ),
+			'source'        => isset( $first['source'] ) ? $first['source'] : '',
+			'message'       => isset( $first['message'] ) ? $first['message'] : '',
+			'same_alert'    => isset( $first['at'], $second['at'] ) && (int) $first['at'] === (int) $second['at'],
+			'stored'        => ! empty( $have['code'] ) && $have['code'] === 'abh_upcmdb_quota',
+		)
+	);
+	return;
+}
+
+if ( $action === 'quota-check' ) {
+	$have = abh_physical_quota_alert_get();
+	abh_test_physical_json(
+		array(
+			'cleared' => $have === array(),
+		)
+	);
+	return;
+}
+
+if ( $action === 'upcitemdb-state' ) {
+	$raw = get_option( 'abh_upcitemdb_search', '__missing__' );
+	abh_test_physical_json(
+		array(
+			'switch_option' => is_string( $raw ) ? $raw : '__missing__',
+			'switch_gone'   => '__missing__' === $raw,
+			'switch_helper' => function_exists( 'abh_upcitemdb_search_enabled' ),
+			'ready'         => function_exists( 'abh_upcitemdb_ready' ) && abh_upcitemdb_ready(),
+		)
+	);
+	return;
+}
+
+/**
+ * The switch on a row: a row that is switched off keeps its saved key and is
+ * never asked, a row that is left on is asked as before, and when every row is
+ * off the backup button goes dead rather than promising a search it cannot run.
+ * Switching the top row off is not a way to empty the list: the lead passes to
+ * the first row left on, so 'primary' still has a database to ask.
+ *
+ * Each provider appears once and is counted by host, so "not asked" is proved
+ * by the host that never appeared in a request rather than by a count. The
+ * saved list and the cached eBay token are put back before the action answers,
+ * which is why the page right after this one is unchanged.
+ */
+if ( $action === 'catalog-toggle' ) {
+	$snapshot = get_option( 'abh_physical_catalogs', null );
+	$ebay_app = 'ABHPLAYWRIGHTAPPID';
+	$ebay_cert = 'ABHPLAYWRIGHTCERTID';
+	$upc_key   = 'PWUPCITEMDBKEY00000000000000000001';
+	$facts     = array(
+		'title' => 'ABH Playwright Catalog Switch',
+		'year'  => 1999,
+	);
+	$asked     = array();
+	$reply     = function ( $body ) {
+		return array(
+			'headers'  => array(),
+			'body'     => $body,
+			'response' => array( 'code' => 200, 'message' => 'OK' ),
+			'cookies'  => array(),
+			'filename' => null,
+		);
+	};
+	$stub      = function ( $preempt, $args, $url ) use ( &$asked, $reply ) {
+		$url     = (string) $url;
+		$host    = (string) wp_parse_url( $url, PHP_URL_HOST );
+		$asked[] = $host;
+		if ( false !== strpos( $url, 'identity/v1/oauth2/token' ) ) {
+			return $reply( wp_json_encode( array( 'access_token' => 'ABH-PLAYWRIGHT-TOKEN', 'expires_in' => 7200 ) ) );
+		}
+		if ( false !== strpos( $host, 'ebay' ) ) {
+			return $reply( wp_json_encode( array( 'total' => 0, 'itemSummaries' => array() ) ) );
+		}
+		if ( false !== strpos( $host, 'upcitemdb' ) ) {
+			return $reply( wp_json_encode( array( 'code' => 'OK', 'total' => 0, 'items' => array() ) ) );
+		}
+		return $reply( wp_json_encode( array( 'results' => array() ) ) );
+	};
+	$hosts     = function ( $urls ) {
+		$out = array(
+			'upcmdb'    => 0,
+			'upcitemdb' => 0,
+			'ebay'      => 0,
+			'other'     => 0,
+		);
+		foreach ( $urls as $host ) {
+			if ( false !== strpos( $host, 'upcitemdb' ) ) {
+				$out['upcitemdb']++;
+			} elseif ( false !== strpos( $host, 'ebay' ) ) {
+				$out['ebay']++;
+			} elseif ( false !== strpos( $host, 'upcmdb' ) ) {
+				$out['upcmdb']++;
+			} else {
+				$out['other']++;
+			}
+		}
+		return $out;
+	};
+
+	// Rows as the settings page posts them: every row carries its own switch, the
+	// top row included, so the middle row here is the only one unchecked and the
+	// eBay row is ticked.
+	$one_off = abh_physical_catalog_entries_from_post(
+		array(
+			'p1' => array(
+				'provider' => 'upcmdb',
+				'key'      => 'PWUPCMDBKEY0000000000000000000001',
+				'enabled'  => '1',
+			),
+			'b1' => array( 'provider' => 'upcitemdb', 'key' => $upc_key ),
+			'b2' => array(
+				'provider' => 'ebay',
+				'app_id'   => $ebay_app,
+				'cert_id'  => $ebay_cert,
+				'enabled'  => '1',
+			),
+		),
+		array()
+	);
+	update_option( 'abh_physical_catalogs', $one_off, false );
+
+	$listed   = abh_physical_catalog_entries();
+	$flags    = array();
+	foreach ( $listed as $entry ) {
+		$flags[] = abh_physical_catalog_enabled( $entry );
+	}
+	$named      = abh_physical_catalog_named_list();
+	$buttons    = abh_physical_search_buttons();
+	$any_backup = abh_physical_catalog_any_ready( false );
+	$ready_off  = isset( $listed[1] ) && abh_physical_catalog_ready( $listed[1] );
+	$kept_key    = abh_physical_catalog_field( 'upcitemdb', 'key', 0 );
+	$primary_key = abh_physical_catalog_field( 'upcmdb', 'key', 0 );
+
+	// UPCitemdb caches an answer for an hour, and the stubs answer this title
+	// with nothing, so a cached run would read as "never asked" even though the
+	// row was asked. Clearing the cache makes the hosts counted below the
+	// requests this action really made, which is what the assertions read.
+	global $wpdb;
+	$wpdb->query(
+		"DELETE FROM {$wpdb->options}
+		 WHERE option_name LIKE '\\_transient\\_abh\\_upcitemdb\\_%'
+		    OR option_name LIKE '\\_transient\\_timeout\\_abh\\_upcitemdb\\_%'"
+	);
+
+	delete_transient( 'abh_ebay_oauth_token' );
+	add_filter( 'pre_http_request', $stub, 10, 3 );
+	$one_run = abh_physical_catalog_run( $facts, '', 'backup' );
+	remove_filter( 'pre_http_request', $stub, 10 );
+	delete_transient( 'abh_ebay_oauth_token' );
+	$one_hits = $hosts( $asked );
+
+	// The same two backups with both switches off: nothing left to ask, so the
+	// backup button stops offering a search it cannot run.
+	$both_off = abh_physical_catalog_entries_from_post(
+		array(
+			'p1' => array(
+				'provider' => 'upcmdb',
+				'key'      => 'PWUPCMDBKEY0000000000000000000001',
+				'enabled'  => '1',
+			),
+			'b1' => array( 'provider' => 'upcitemdb', 'key' => $upc_key ),
+			'b2' => array(
+				'provider' => 'ebay',
+				'app_id'   => $ebay_app,
+				'cert_id'  => $ebay_cert,
+			),
+		),
+		array()
+	);
+	update_option( 'abh_physical_catalogs', $both_off, false );
+	$off_named     = abh_physical_catalog_named_list();
+	$off_button    = abh_physical_search_buttons();
+	$off_any       = abh_physical_catalog_any_ready( false );
+	$off_key_saved = abh_physical_catalog_field( 'upcitemdb', 'key', 0 );
+	$asked      = array();
+	delete_transient( 'abh_ebay_oauth_token' );
+	add_filter( 'pre_http_request', $stub, 10, 3 );
+	$off_run = abh_physical_catalog_run( $facts, '', 'backup' );
+	remove_filter( 'pre_http_request', $stub, 10 );
+	delete_transient( 'abh_ebay_oauth_token' );
+	$off_hits = $hosts( $asked );
+
+	// The top row switched off. The switch is not a delete, so the primary button
+	// is not dead: the lead is the first row left on, which makes UPCitemdb the
+	// database a search starts from and eBay the one behind it. 'primary' asks
+	// UPCitemdb alone and 'backup' asks eBay alone, so switching a row off hands
+	// the lead down the list rather than emptying it.
+	$lead_off = abh_physical_catalog_entries_from_post(
+		array(
+			'p1' => array( 'provider' => 'upcmdb', 'key' => 'PWUPCMDBKEY0000000000000000000001' ),
+			'b1' => array( 'provider' => 'upcitemdb', 'key' => $upc_key, 'enabled' => '1' ),
+			'b2' => array(
+				'provider' => 'ebay',
+				'app_id'   => $ebay_app,
+				'cert_id'  => $ebay_cert,
+				'enabled'  => '1',
+			),
+		),
+		array()
+	);
+	update_option( 'abh_physical_catalogs', $lead_off, false );
+	$lead_named  = abh_physical_catalog_named_list();
+	$lead_button = abh_physical_search_buttons();
+	// The row that lost the lead is the top row, and its key is read back here so
+	// the page can be told a cleared box is not a deleted row.
+	$lead_lost_key = abh_physical_catalog_field( 'upcmdb', 'key', 0 );
+	$asked       = array();
+	delete_transient( 'abh_ebay_oauth_token' );
+	add_filter( 'pre_http_request', $stub, 10, 3 );
+	$lead_run = abh_physical_catalog_run( $facts, '', 'primary' );
+	remove_filter( 'pre_http_request', $stub, 10 );
+	delete_transient( 'abh_ebay_oauth_token' );
+	$lead_hits = $hosts( $asked );
+	$asked     = array();
+	delete_transient( 'abh_ebay_oauth_token' );
+	add_filter( 'pre_http_request', $stub, 10, 3 );
+	$lead_backup_run = abh_physical_catalog_run( $facts, '', 'backup' );
+	remove_filter( 'pre_http_request', $stub, 10 );
+	delete_transient( 'abh_ebay_oauth_token' );
+	$lead_backup_hits = $hosts( $asked );
+
+	if ( is_array( $snapshot ) && $snapshot ) {
+		update_option( 'abh_physical_catalogs', $snapshot, false );
+	} else {
+		delete_option( 'abh_physical_catalogs' );
+	}
+
+	abh_test_physical_json(
+		array(
+			'flags'         => $flags,
+			'primary_ready' => $buttons['primary']['ready'],
+			'kept_key'      => $kept_key,
+			'primary_key'   => $primary_key,
+			'off_key'       => $upc_key,
+			'ready_off'     => $ready_off,
+			'usable_off'    => function_exists( 'abh_physical_catalog_usable' ) && abh_physical_catalog_usable(
+				array(
+					'provider' => 'upcitemdb',
+					'enabled'  => false,
+				)
+			),
+			'naming'        => $named,
+			'backup_ready'  => $buttons['backup']['ready'],
+			'backup_help'   => $buttons['backup']['help'],
+			'backup_any'    => $any_backup,
+			'one_hits'      => $one_hits,
+			'one_rows'      => is_array( $one_run['editions'] ) ? count( $one_run['editions'] ) : -1,
+			'off_naming'    => $off_named,
+			'off_ready'     => $off_button['backup']['ready'],
+			'off_help'      => $off_button['backup']['help'],
+			'off_any'       => $off_any,
+			'off_hits'      => $off_hits,
+			'off_rows'      => is_array( $off_run['editions'] ) ? count( $off_run['editions'] ) : -1,
+			'off_kept_key'  => $off_key_saved,
+			'lead_naming'   => $lead_named,
+			'lead_ready'    => $lead_button['primary']['ready'],
+			'lead_help'     => $lead_button['primary']['help'],
+			'lead_backup_ready' => $lead_button['backup']['ready'],
+			'lead_lost_key' => $lead_lost_key,
+			'lead_hits'     => $lead_hits,
+			'lead_rows'     => is_array( $lead_run['editions'] ) ? count( $lead_run['editions'] ) : -1,
+			'lead_backup_hits' => $lead_backup_hits,
+			'lead_backup_rows' => is_array( $lead_backup_run['editions'] ) ? count( $lead_backup_run['editions'] ) : -1,
+			'restored'      => get_option( 'abh_physical_catalogs', null ) === $snapshot,
+		)
+	);
+	return;
+}
+
+/**
+ * Reordering the list keeps every saved value with the row it belongs to.
+ *
+ * The page posts the same rows in a new order with every credential field blank,
+ * which is what it sends for a key that is already on file. Each row has to come
+ * back holding its own value, not the value of the row it changed places with,
+ * and a row posted as a different database must not inherit a field of the same
+ * name from the database it used to be: UPCMDB and UPCitemdb both call their key
+ * "key", so that mix-up would spend the wrong credential. The database that row
+ * used to be is still on the list, carried back with its own saved key and an id
+ * of its own, so one row per database is what comes out.
+ *
+ * The page is read as well: one row per database in the registry and no other
+ * row, no database picker on a row, no hidden template to add one, and no line
+ * or control for adding or removing. The option is put back before the action
+ * answers, so the page right after this one is unchanged.
+ */
+if ( $action === 'catalog-order' ) {
+	$snapshot  = get_option( 'abh_physical_catalogs', null );
+	$upcmdb    = 'PWUPCMDBKEY0000000000000000000001';
+	$upcitemdb = 'PWUPCITEMDBKEY00000000000000000001';
+	$app_id    = 'APPID0000000000000001';
+	$cert_id   = 'CERTID00000000000001';
+	$saved     = array(
+		array(
+			'id'       => 'o1',
+			'provider' => 'upcmdb',
+			'fields'   => array( 'key' => $upcmdb ),
+			'enabled'  => true,
+		),
+		array(
+			'id'       => 'o2',
+			'provider' => 'upcitemdb',
+			'fields'   => array( 'key' => $upcitemdb ),
+			'enabled'  => true,
+		),
+		array(
+			'id'       => 'o3',
+			'provider' => 'ebay',
+			'fields'   => array( 'app_id' => $app_id, 'cert_id' => $cert_id ),
+			'enabled'  => true,
+		),
+	);
+	update_option( 'abh_physical_catalogs', $saved, false );
+
+	$before = array();
+	foreach ( abh_physical_catalog_entries() as $entry ) {
+		$before[] = abh_physical_catalog_entry_name( $entry );
+	}
+
+	// eBay moves to the top. Every field ships blank and each row posts its own
+	// switch, which is the post the page sends when nothing was touched. Every
+	// registry database that is not in the post is carried over as well, so this
+	// is also the stale-page case.
+	$moved = abh_physical_catalog_entries_from_post(
+		array(
+			'o3' => array( 'provider' => 'ebay', 'app_id' => '', 'cert_id' => '', 'enabled' => '1' ),
+			'o1' => array( 'provider' => 'upcmdb', 'key' => '', 'enabled' => '1' ),
+			'o2' => array( 'provider' => 'upcitemdb', 'key' => '', 'enabled' => '1' ),
+		),
+		$saved
+	);
+	update_option( 'abh_physical_catalogs', $moved, false );
+
+	$order = array();
+	$named = array();
+	$keys  = array();
+	$flags = array();
+	foreach ( abh_physical_catalog_entries() as $index => $entry ) {
+		$order[]              = $entry['id'] . ':' . abh_physical_catalog_entry_name( $entry );
+		$named[]              = abh_physical_catalog_slot_label( $index ) . ': ' . abh_physical_catalog_entry_name( $entry );
+		$keys[ $entry['id'] ] = implode( '|', $entry['fields'] );
+		$flags[]              = abh_physical_catalog_enabled( $entry );
+	}
+
+	// The same row posted as a different database, which is how a credential used
+	// to be carried across providers: the blank key stays blank, because the
+	// saved value belongs to the database that issued it.
+	$swapped     = abh_physical_catalog_entries_from_post(
+		array( 'o1' => array( 'provider' => 'upcitemdb', 'key' => '' ) ),
+		$saved
+	);
+	$swapped_key = isset( $swapped[0]['fields']['key'] ) ? $swapped[0]['fields']['key'] : 'not read';
+
+	$page_html = abh_physical_catalog_settings_html();
+
+	if ( is_array( $snapshot ) && $snapshot ) {
+		update_option( 'abh_physical_catalogs', $snapshot, false );
+	} else {
+		delete_option( 'abh_physical_catalogs' );
+	}
+
+	abh_test_physical_json(
+		array(
+			'before'         => $before,
+			'order'          => $order,
+			'named'          => $named,
+			'keys'           => $keys,
+			'flags'          => $flags,
+			'upcmdb_key'     => $upcmdb,
+			'upcitemdb_key'  => $upcitemdb,
+			'ebay_fields'    => $app_id . '|' . $cert_id,
+			'swapped_key'    => $swapped_key,
+			'swapped_names'  => array_map( 'abh_physical_catalog_entry_name', $swapped ),
+			'swapped_ids'    => array_map(
+				function ( $entry ) {
+					return $entry['id'];
+				},
+				$swapped
+			),
+			'rows'           => substr_count( $page_html, 'data-index="' ),
+			'templates'      => substr_count( $page_html, 'abh-catalog-template' ),
+			'row_count'      => strpos( $page_html, 'id="abh_catalog_rows" data-count="' . count( abh_physical_catalog_providers() ) . '"' ) !== false,
+			// No way to add or remove a row: no picker, no button, no line about
+			// the list being full, and no Remove on a row.
+			'add_gone'       => strpos( $page_html, 'abh_catalog_add' ) === false
+				&& strpos( $page_html, 'abh_catalog_new' ) === false
+				&& strpos( $page_html, 'abh-catalog-add' ) === false
+				&& strpos( $page_html, 'abh-catalog-limit' ) === false
+				&& strpos( $page_html, 'abh-catalog-remove' ) === false,
+			'providers'      => array_keys( abh_physical_catalog_providers() ),
+			'row_select'     => strpos( $page_html, 'abh-catalog-provider' ) !== false,
+			'other_database' => strpos( $page_html, 'Other database' ) !== false,
+			'restored'       => get_option( 'abh_physical_catalogs', null ) === $snapshot,
+		)
+	);
+	return;
+}
+
+/**
+ * The list is one row per database in the registry, and there is no way to add or
+ * remove a row.
+ *
+ * Proves the rows come from the registry rather than from the post: a post with a
+ * database the registry does not know and a database it already has reads as one
+ * row per provider, first row wins. A list written straight to the option reads
+ * the same way, in the order it was saved in, and a provider the option does not
+ * mention at all still gets a row — which is how a database added to
+ * abh_physical_catalog_providers() lands on the page by itself, switched on.
+ * Proves the page offers no add and no remove: no picker, no button, no line
+ * about a full list, no Remove on a row, and no hidden template.
+ */
+if ( $action === 'catalog-list' ) {
+	$snapshot = get_option( 'abh_physical_catalogs', null );
+
+	// A post naming a database the registry does not know, then one database
+	// posted twice: the unknown row is dropped and the second eBay row is
+	// dropped, so a save carries one row per database and only databases that a
+	// search could actually ask.
+	$posted = abh_physical_catalog_entries_from_post(
+		array(
+			'p1' => array(
+				'provider' => 'upcmdb',
+				'key'      => 'PWUPCMDBKEY0000000000000000000001',
+				'enabled'  => '1',
+			),
+			'x1' => array(
+				'provider' => 'nosuchdb',
+				'key'      => 'NOSUCHKEY0000000000000000000000001',
+				'enabled'  => '1',
+			),
+			'b1' => array(
+				'provider' => 'upcitemdb',
+				'key'      => 'PWUPCITEMDBKEY00000000000000000001',
+				'enabled'  => '1',
+			),
+			'b2' => array(
+				'provider' => 'ebay',
+				'app_id'   => 'APPID0000000000000001',
+				'cert_id'  => 'CERTID00000000000001',
+				'enabled'  => '1',
+			),
+			'b3' => array(
+				'provider' => 'ebay',
+				'app_id'   => 'APPID0000000000000002',
+				'cert_id'  => 'CERTID00000000000002',
+				'enabled'  => '1',
+			),
+		),
+		array()
+	);
+	update_option( 'abh_physical_catalogs', $posted, false );
+	$post_names = array();
+	foreach ( abh_physical_catalog_entries() as $entry ) {
+		$post_names[] = abh_physical_catalog_entry_name( $entry );
+	}
+	// Read while the option still holds what the post saved.
+	$post_app   = abh_physical_catalog_field( 'ebay', 'app_id', 0 );
+	$full_page  = abh_physical_catalog_settings_html();
+
+	// The same rows written straight to the option, with eBay first so the order
+	// they are kept in is visible, and eBay twice so the second row of a database
+	// shows up as dropped rather than asked.
+	update_option(
+		'abh_physical_catalogs',
+		array(
+			array(
+				'id'       => 'cap1',
+				'provider' => 'ebay',
+				'fields'   => array( 'app_id' => 'APPID0000000000000001', 'cert_id' => 'CERTID00000000000001' ),
+				'enabled'  => true,
+			),
+			array(
+				'id'       => 'cap2',
+				'provider' => 'upcmdb',
+				'fields'   => array( 'key' => 'PWUPCMDBKEY0000000000000000000001' ),
+				'enabled'  => true,
+			),
+			array(
+				'id'       => 'cap3',
+				'provider' => 'upcitemdb',
+				'fields'   => array( 'key' => 'PWUPCITEMDBKEY00000000000000000001' ),
+				'enabled'  => true,
+			),
+			array(
+				'id'       => 'cap4',
+				'provider' => 'ebay',
+				'fields'   => array( 'app_id' => 'APPID0000000000000002', 'cert_id' => 'CERTID00000000000002' ),
+				'enabled'  => true,
+			),
+		),
+		false
+	);
+	$read_names = array();
+	$read_app   = '';
+	foreach ( abh_physical_catalog_entries() as $entry ) {
+		$read_names[] = abh_physical_catalog_entry_name( $entry );
+		if ( $entry['provider'] === 'ebay' ) {
+			$read_app = isset( $entry['fields']['app_id'] ) ? (string) $entry['fields']['app_id'] : '';
+		}
+	}
+	$read_count = count( abh_physical_catalog_named_list() );
+
+	// Two rows saved. The third database is in the registry and not in the
+	// option, so it comes back with a row of its own, switched on and blank.
+	update_option(
+		'abh_physical_catalogs',
+		array(
+			array(
+				'id'       => 'cap1',
+				'provider' => 'upcmdb',
+				'fields'   => array( 'key' => 'PWUPCMDBKEY0000000000000000000001' ),
+				'enabled'  => true,
+			),
+			array(
+				'id'       => 'cap2',
+				'provider' => 'ebay',
+				'fields'   => array( 'app_id' => 'APPID0000000000000001', 'cert_id' => 'CERTID00000000000001' ),
+				'enabled'  => true,
+			),
+		),
+		false
+	);
+	$room       = abh_physical_catalog_entries();
+	$room_names = array();
+	$room_added = isset( $room[2] ) ? $room[2] : array();
+	foreach ( $room as $entry ) {
+		$room_names[] = abh_physical_catalog_entry_name( $entry );
+	}
+	$room_page = abh_physical_catalog_settings_html();
+
+	if ( is_array( $snapshot ) && $snapshot ) {
+		update_option( 'abh_physical_catalogs', $snapshot, false );
+	} else {
+		delete_option( 'abh_physical_catalogs' );
+	}
+
+	// Every row carries the slot it sits in, which the container that holds them
+	// does not, so this counts the rows on the page, switched off or not.
+	$row_pattern = 'data-index="';
+	$add_gone    = function ( $page ) {
+		return strpos( $page, 'abh_catalog_add' ) === false
+			&& strpos( $page, 'abh_catalog_new' ) === false
+			&& strpos( $page, 'abh-catalog-add' ) === false
+			&& strpos( $page, 'abh-catalog-limit' ) === false
+			&& strpos( $page, 'abh-catalog-remove' ) === false
+			&& strpos( $page, 'abh-catalog-template' ) === false;
+	};
+
+	abh_test_physical_json(
+		array(
+			'max'            => abh_physical_catalog_max_rows(),
+			'post_names'     => $post_names,
+			'post_count'     => count( $posted ),
+			'post_app'       => $post_app,
+			'read_names'     => $read_names,
+			'read_count'     => $read_count,
+			'read_app'       => $read_app,
+			'rows_shown'     => substr_count( $full_page, $row_pattern ),
+			'row_count_attr' => strpos( $full_page, 'id="abh_catalog_rows" data-count="' . abh_physical_catalog_max_rows() . '"' ) !== false,
+			'add_gone'       => $add_gone( $full_page ),
+			'room_names'     => $room_names,
+			'room_added_id'  => isset( $room_added['id'] ) ? (string) $room_added['id'] : '',
+			'room_added_on'  => isset( $room_added['enabled'] ) && abh_physical_catalog_enabled( $room_added ),
+			'room_added_blank' => ! isset( $room_added['fields']['key'] ) || trim( (string) $room_added['fields']['key'] ) === '',
+			'room_rows'      => substr_count( $room_page, $row_pattern ),
+			'room_add_gone'  => $add_gone( $room_page ),
+			'restored'       => get_option( 'abh_physical_catalogs', null ) === $snapshot,
+		)
+	);
+	return;
+}
+
+/**
+ * Proves the catalog-creation seed never asks UPCitemdb, and that the on-demand
+ * leg Search Physical Media uses still does. Both provider hosts are stubbed so
+ * nothing leaves the box and no quota is spent: UPCMDB answers with an empty
+ * but successful payload, which is the one case that used to send the seed on
+ * to UPCitemdb (abh_upcitemdb_should_append() is true whenever fewer than three
+ * rows came back), while api.upcitemdb.com is counted.
+ */
+if ( $action === 'upcitemdb-guard' ) {
+	global $wpdb;
+	$wpdb->query(
+		"DELETE FROM {$wpdb->options}
+		 WHERE option_name LIKE '\\_transient\\_abh\\_upcitemdb\\_%'
+		    OR option_name LIKE '\\_transient\\_timeout\\_abh\\_upcitemdb\\_%'"
+	);
+	$facts = array(
+		'title' => 'ABH Playwright Physical Guard',
+		'year'  => 1999,
+	);
+	$calls = array(
+		'upcmdb'    => 0,
+		'upcitemdb' => 0,
+	);
+	$stub  = function ( $preempt, $args, $url ) use ( &$calls ) {
+		$url = (string) $url;
+		if ( false !== strpos( $url, 'api.upcitemdb.com' ) ) {
+			$calls['upcitemdb']++;
+			return array(
+				'headers'  => array(),
+				'body'     => wp_json_encode( array( 'code' => 'OK', 'total' => 0, 'items' => array() ) ),
+				'response' => array( 'code' => 200, 'message' => 'OK' ),
+				'cookies'  => array(),
+				'filename' => null,
+			);
+		}
+		if ( false !== strpos( $url, 'upcmdb' ) ) {
+			$calls['upcmdb']++;
+			return array(
+				'headers'  => array(),
+				'body'     => wp_json_encode( array( 'results' => array() ) ),
+				'response' => array( 'code' => 200, 'message' => 'OK' ),
+				'cookies'  => array(),
+				'filename' => null,
+			);
+		}
+		return $preempt;
+	};
+	add_filter( 'pre_http_request', $stub, 10, 3 );
+
+	// The creation seed. It runs UPCMDB and must stop there.
+	$create        = array();
+	$create_movie  = (int) wp_insert_post(
+		array(
+			'post_type'   => 'movie',
+			'post_status' => 'draft',
+			'post_title'  => 'ABH Playwright Physical Guard',
+		)
+	);
+	if ( $create_movie > 0 && function_exists( 'abh_physical_refill_upcmdb' ) ) {
+		update_post_meta( $create_movie, 'cf_imdb_id', 'tt0000001' );
+		$create = abh_physical_refill_upcmdb( $create_movie );
+	}
+	$create_calls  = $calls['upcitemdb'];
+	$create_upcmdb = $calls['upcmdb'];
+	if ( $create_movie > 0 ) {
+		wp_delete_post( $create_movie, true );
+	}
+
+	// The on-demand leg: what Search Physical Media reaches.
+	$kept = function_exists( 'abh_upcitemdb_append_editions' )
+		? abh_upcitemdb_append_editions(
+			array(
+				array(
+					'format' => 'dvd',
+					'label'  => 'ABH Playwright Physical',
+				),
+			),
+			$facts,
+			''
+		)
+		: array();
+	$on_calls = $calls['upcitemdb'] - $create_calls;
+
+	remove_filter( 'pre_http_request', $stub, 10 );
+
+	abh_test_physical_json(
+		array(
+			'ready'           => function_exists( 'abh_upcitemdb_ready' ) && abh_upcitemdb_ready(),
+			'create_upcmdb'   => $create_upcmdb,
+			'create_calls'    => $create_calls,
+			'create_rows'     => is_array( $create ) ? count( $create ) : -1,
+			'on_demand_calls' => $on_calls,
+			'kept_count'      => is_array( $kept ) ? count( $kept ) : -1,
+			'kept_row'        => is_array( $kept ) && ! empty( $kept[0]['label'] ) && 'ABH Playwright Physical' === $kept[0]['label'],
+		)
+	);
+	return;
+}
+
+/**
+ * A film still in theatres has no disc editions, so a search answers empty
+ * without asking anyone: an exact title like "Resident Evil" only turns up an
+ * earlier film that shares it, which is how the 2002 discs landed on the 2026
+ * release. The stub answers every title search with the 2002 film's discs, so an
+ * empty answer can only mean the search never ran, and asked=false proves the
+ * skip rather than a dropped row.
+ *
+ * Off the theatrical window the search does run, and every record is checked
+ * against the film: one that names another film, by imdbID or by its own altYear
+ * (year is the edition's, altYear the film's), is dropped, while the film's own
+ * records are kept.
+ */
+if ( $action === 'film-identity' ) {
+	$snapshot = get_option( 'abh_physical_catalogs', null );
+	update_option(
+		'abh_physical_catalogs',
+		abh_physical_catalog_entries_from_post(
+			array(
+				'p1' => array(
+					'provider' => 'upcmdb',
+					'key'      => 'PWUPCMDBKEY0000000000000000000001',
+					'enabled'  => '1',
+				),
+			),
+			array()
+		),
+		false
+	);
+
+	$reply = function ( $payload ) {
+		return array(
+			'headers'  => array(),
+			'body'     => wp_json_encode( $payload ),
+			'response' => array( 'code' => 200, 'message' => 'OK' ),
+			'cookies'  => array(),
+			'filename' => null,
+		);
+	};
+	// The 2002 film the same title keeps answering with: two discs, named by its
+	// own imdb id and its own year.
+	$earlier = array(
+		array( 'format' => 'BLURAY', 'publisher' => 'Sony Pictures', 'upc' => '043396212275', 'title' => 'Resident Evil', 'imdbID' => 'tt0120804', 'altYear' => '2002' ),
+		array( 'format' => 'DVD', 'publisher' => 'Sony Pictures', 'upc' => '043396015340', 'title' => 'Resident Evil', 'imdbID' => 'tt0120804', 'altYear' => '2002' ),
+	);
+	$urls  = array();
+	$stub  = function ( $preempt, $args, $url ) use ( &$urls, $reply, $earlier ) {
+		unset( $args );
+		if ( false === strpos( (string) $url, 'upcmdb' ) ) {
+			return $preempt;
+		}
+		$urls[] = (string) $url;
+		if ( false !== strpos( (string) $url, 'lookup/imdb' ) ) {
+			return $reply( array( 'results' => array() ) );
+		}
+		return $reply( array( 'results' => $earlier ) );
+	};
+	add_filter( 'pre_http_request', $stub, 10, 3 );
+
+	// Still in theatres: the search answers empty and asks no catalog at all.
+	$urls     = array();
+	$theatres = abh_claude_request_physical(
+		array(
+			'title'          => 'Resident Evil',
+			'original_title' => 'Resident Evil',
+			'year'           => '2026',
+			'release_date'   => gmdate( 'Y-m-d', time() - 3 * DAY_IN_SECONDS ),
+			'imdb'           => 'tt35538033',
+		),
+		array(),
+		'',
+		'all'
+	);
+	$theatres_asked = $urls !== array();
+
+	// Off the window, with an IMDb id that is not the earlier film's: the earlier
+	// discs are asked for but dropped.
+	$urls       = array();
+	$wrong_imdb = abh_upcmdb_search_editions( array( 'title' => 'Resident Evil', 'year' => '2026', 'imdb' => 'tt35538033' ), '' );
+
+	// Off the window, no IMDb id: altYear alone names the earlier film, so it is
+	// dropped too.
+	$urls       = array();
+	$wrong_year = abh_upcmdb_search_editions( array( 'title' => 'Resident Evil', 'year' => '2026', 'imdb' => '' ), '' );
+
+	// The film's own records are kept.
+	$urls = array();
+	$own  = abh_upcmdb_search_editions( array( 'title' => 'Resident Evil', 'year' => '2002', 'imdb' => 'tt0120804' ), '' );
+
+	remove_filter( 'pre_http_request', $stub, 10 );
+
+	// The disc window is shorter than the absence window on purpose: a film 75
+	// days out is asked (a disc can exist by then), but an empty answer is still
+	// the expected one, so it is not queued as a film missing discs. A film well
+	// past both is asked and its empty answer is a real miss.
+	$day     = gmdate( 'Y-m-d', time() - 75 * DAY_IN_SECONDS );
+	$boundary_facts = array( 'title' => 'ABH Playwright Theatrical Boundary', 'year' => substr( $day, 0, 4 ), 'release_date' => $day );
+	$old_facts      = array( 'title' => 'ABH Playwright Old Enough', 'year' => '2000', 'release_date' => gmdate( 'Y-m-d', time() - 400 * DAY_IN_SECONDS ) );
+	$boundary       = array(
+		'asked'   => ! abh_physical_film_in_theatres( $boundary_facts ),
+		'missed'  => abh_physical_film_absence_expected( $boundary_facts ),
+		'queued'  => false,
+	);
+	$old = array(
+		'asked'  => ! abh_physical_film_in_theatres( $old_facts ),
+		'missed' => abh_physical_film_absence_expected( $old_facts ),
+	);
+	$prev_queue = abh_physical_empty_queue_get();
+	$boundary_id = wp_insert_post(
+		array(
+			'post_type'   => 'movie',
+			'post_status' => 'publish',
+			'post_title'  => $boundary_facts['title'],
+		)
+	);
+	$boundary_id = is_wp_error( $boundary_id ) ? 0 : (int) $boundary_id;
+	if ( $boundary_id > 0 ) {
+		update_post_meta( $boundary_id, 'cf_release_date', $boundary_facts['release_date'] );
+		update_post_meta( $boundary_id, 'cf_release_year', $boundary_facts['year'] );
+		// True only if the queue guard let a film this new through.
+		$boundary['queued'] = abh_physical_empty_queue_add( $boundary_id );
+		wp_delete_post( $boundary_id, true );
+	}
+	abh_physical_empty_queue_save( $prev_queue );
+
+	if ( is_array( $snapshot ) && $snapshot ) {
+		update_option( 'abh_physical_catalogs', $snapshot, false );
+	} else {
+		delete_option( 'abh_physical_catalogs' );
+	}
+
+	abh_test_physical_json(
+		array(
+			'ready'            => function_exists( 'abh_upcmdb_ready' ) && abh_upcmdb_ready(),
+			'theatres_count'   => is_array( $theatres ) ? count( $theatres ) : -1,
+			'theatres_asked'   => $theatres_asked,
+			'wrong_imdb_count' => is_array( $wrong_imdb ) ? count( $wrong_imdb ) : -1,
+			'wrong_year_count' => is_array( $wrong_year ) ? count( $wrong_year ) : -1,
+			'own_count'        => is_array( $own ) ? count( $own ) : -1,
+			'boundary_asked'   => $boundary['asked'],
+			'boundary_missed'  => $boundary['missed'],
+			'boundary_queued'  => $boundary['queued'],
+			'old_asked'        => $old['asked'],
+			'old_missed'       => $old['missed'],
+		)
+	);
+	return;
+}
+
+/**
+ * TMDB's physical row (release_dates type 5) is read, and it is the disc date
+ * the window rules run on; the type 4 row beside it is the digital street date.
+ *
+ * Nothing here calls TMDB or a catalog: abh_tmdb_physical_release(),
+ * abh_tmdb_digital_release() and abh_movie_meta_from_tmdb() take the payload,
+ * so the shape under test is the documented response with the types the live
+ * probe found (2, 3, 4 and 5). The
+ * predicate legs are facts arrays, which is what the search paths pass around,
+ * plus one legs pair through a real movie post so a stored cf_physical_release
+ * is proven to reach them.
+ *
+ * Dates are relative to today, so a future street date stays future.
+ */
+if ( $action === 'disc-dates' ) {
+	if ( ! function_exists( 'abh_tmdb_physical_release' ) || ! function_exists( 'abh_movie_meta_from_tmdb' ) ) {
+		abh_test_physical_json( array( 'error' => 'TMDB readers are missing.' ) );
+		return;
+	}
+	$payload = array(
+		'id'           => 1234,
+		'release_date' => '2026-08-28',
+		'title'        => 'ABH Playwright Disc Dates',
+		'release_dates' => array(
+			'results' => array(
+				array(
+					'iso_3166_1'     => 'GB',
+					'release_dates'  => array(
+						// Not US, so not read even though it is the earliest.
+						array( 'type' => 5, 'release_date' => '2020-01-01T00:00:00.000Z' ),
+					),
+				),
+				array(
+					'iso_3166_1'     => 'US',
+					'release_dates'  => array(
+						array( 'type' => 3, 'release_date' => '2026-08-28T00:00:00.000Z' ),
+						array( 'type' => 4, 'release_date' => '2026-09-29T00:00:00.000Z' ),
+						// A later digital listing of the same film: the
+						// digital street date is the earlier one.
+						array( 'type' => 4, 'release_date' => '2027-06-01T00:00:00.000Z' ),
+						array( 'type' => 5, 'release_date' => '2027-03-15T00:00:00.000Z' ),
+						// A later edition of the same film: the disc's own street
+						// date is the earlier one, not the re-release.
+						array( 'type' => 5, 'release_date' => '2026-12-01T00:00:00.000Z' ),
+					),
+				),
+			),
+		),
+	);
+	$meta    = abh_movie_meta_from_tmdb( $payload );
+	$digital = array(
+		'release_dates' => array(
+			'results' => array(
+				array(
+					'iso_3166_1'    => 'US',
+					'release_dates' => array(
+						array( 'type' => 3, 'release_date' => '2026-08-28T00:00:00.000Z' ),
+						array( 'type' => 4, 'release_date' => '2026-09-29T00:00:00.000Z' ),
+					),
+				),
+			),
+		),
+	);
+
+	// A disc date with no type 4 row anywhere: there is no digital date to read.
+	$disc_only = array(
+		'release_dates' => array(
+			'results' => array(
+				array(
+					'iso_3166_1'    => 'US',
+					'release_dates' => array(
+						array( 'type' => 5, 'release_date' => '2027-03-15T00:00:00.000Z' ),
+					),
+				),
+			),
+		),
+	);
+	// A digital row that is not US: not read, even though it is the earliest.
+	$gb_digital = array(
+		'release_dates' => array(
+			'results' => array(
+				array(
+					'iso_3166_1'    => 'GB',
+					'release_dates' => array(
+						array( 'type' => 4, 'release_date' => '2020-01-01T00:00:00.000Z' ),
+					),
+				),
+			),
+		),
+	);
+
+	$ahead  = gmdate( 'Y-m-d', time() + 20 * DAY_IN_SECONDS );
+	$passed = gmdate( 'Y-m-d', time() - 10 * DAY_IN_SECONDS );
+	$recent = gmdate( 'Y-m-d', time() - 30 * DAY_IN_SECONDS );
+	$old    = gmdate( 'Y-m-d', time() - 400 * DAY_IN_SECONDS );
+
+	// A disc date ahead of the film, with no release date to fall back on: the
+	// date alone has to hold the search closed and keep the miss unreported.
+	$announced = array( 'title' => 'ABH Playwright Announced Disc', 'year' => '2026', 'physical' => $ahead );
+	// A disc that has already shipped on a film long past both windows: it is
+	// asked, and an empty answer is a real gap.
+	$shipped = array( 'title' => 'ABH Playwright Shipped Disc', 'year' => '2025', 'release_date' => $old, 'physical' => $passed );
+	// The same old film whose first disc is still ahead of it: not asked, and not
+	// reported missing until the street date is the past.
+	$waiting = array( 'title' => 'ABH Playwright Waiting Disc', 'year' => '2025', 'release_date' => $old, 'physical' => $ahead );
+	// A street date that has passed on a film inside the disc window does not
+	// open the window on its own: the age rule still decides when to ask.
+	$street = array( 'title' => 'ABH Playwright Street Date', 'year' => '2026', 'release_date' => $recent, 'physical' => $passed );
+	// Anything that is not a date is ignored rather than trusted.
+	$junk = array( 'title' => 'ABH Playwright Junk Disc Date', 'year' => '2025', 'release_date' => $old, 'physical' => 'TBA' );
+
+	$posted_id = wp_insert_post(
+		array(
+			'post_type'   => 'movie',
+			'post_status' => 'publish',
+			'post_title'  => 'ABH Playwright Stored Disc Date',
+		)
+	);
+	$posted_id = is_wp_error( $posted_id ) ? 0 : (int) $posted_id;
+	$posted    = array( 'asked' => false, 'missed' => false );
+	if ( $posted_id > 0 ) {
+		update_post_meta( $posted_id, 'cf_release_year', '2026' );
+		update_post_meta( $posted_id, 'cf_release_date', gmdate( 'Y-m-d', time() - 3 * DAY_IN_SECONDS ) );
+		update_post_meta( $posted_id, 'cf_physical_release', $ahead );
+		$posted = array(
+			'asked'  => ! abh_physical_movie_in_theatres( $posted_id ),
+			'missed' => abh_physical_movie_absence_expected( $posted_id ),
+		);
+		wp_delete_post( $posted_id, true );
+	}
+
+	abh_test_physical_json(
+		array(
+			// US only, earliest first, and never a theatrical or digital row.
+			'tmdb_physical'       => abh_tmdb_physical_release( $payload ),
+			'tmdb_physical_none'  => abh_tmdb_physical_release( $digital ),
+			'meta_physical'       => isset( $meta['cf_physical_release'] ) ? (string) $meta['cf_physical_release'] : 'missing',
+			// Digital is the buy/rent street date, read the same way: US only,
+			// earliest first, and never a disc or theatrical row.
+			'tmdb_digital'        => abh_tmdb_digital_release( $payload ),
+			'tmdb_digital_gb'     => abh_tmdb_digital_release( $gb_digital ),
+			'tmdb_digital_none'   => abh_tmdb_digital_release( $disc_only ),
+			'meta_digital'        => isset( $meta['cf_digital_release'] ) ? (string) $meta['cf_digital_release'] : 'missing',
+			// Announced: not asked, not reported missing.
+			'announced_asked'     => ! abh_physical_film_in_theatres( $announced ),
+			'announced_missed'    => abh_physical_film_absence_expected( $announced ),
+			// A disc already on shelves: asked, and a miss is a real gap.
+			'shipped_asked'       => ! abh_physical_film_in_theatres( $shipped ),
+			'shipped_missed'      => abh_physical_film_absence_expected( $shipped ),
+			// The same film waiting on a first disc: held closed until it ships.
+			'waiting_asked'       => ! abh_physical_film_in_theatres( $waiting ),
+			'waiting_missed'      => abh_physical_film_absence_expected( $waiting ),
+			// A passed street date on a film inside the window leaves the window
+			// in charge.
+			'street_asked'        => ! abh_physical_film_in_theatres( $street ),
+			'street_missed'       => abh_physical_film_absence_expected( $street ),
+			// A date that does not parse decides nothing, so the age rule does.
+			'junk_asked'          => ! abh_physical_film_in_theatres( $junk ),
+			// Stored meta reaches the predicates the search paths call.
+			'posted_asked'        => $posted['asked'],
+			'posted_missed'       => $posted['missed'],
+			'posted_had_post'     => $posted_id > 0,
+		)
+	);
+	return;
+}
+
+/**
+ * A new catalog entry whose seed leaves two or fewer disc editions is queued,
+ * mailed once, and dismissible.
+ *
+ * abh_physical_seed_new_movie() is the only production caller of
+ * abh_physical_refill_upcmdb(), so driving it is driving catalog creation.
+ * UPCMDB is stubbed and counted; nothing leaves the box. The rows are shaped to
+ * survive abh_upcmdb_search_editions()' per-format cap (two per format, bar
+ * VHS/Betamax/LaserDisc), which makes the three-row leg a real negative rather
+ * than an argument count. three_calls proves UPCMDB was reached, so "no alert
+ * at three rows" cannot pass because the seed quietly did nothing.
+ */
+if ( $action === 'thin-alert' ) {
+	global $wpdb;
+	$wpdb->query(
+		"DELETE FROM {$wpdb->options}
+		 WHERE option_name LIKE '\\_transient\\_abh\\_upcmdb\\_%'
+		    OR option_name LIKE '\\_transient\\_timeout\\_abh\\_upcmdb\\_%'"
+	);
+	abh_physical_thin_alert_clear();
+
+	$mails  = array();
+	$record = function ( $args ) use ( &$mails ) {
+		$mails[] = array(
+			'to'      => isset( $args['to'] ) ? $args['to'] : '',
+			'subject' => isset( $args['subject'] ) ? $args['subject'] : '',
+			'body'    => isset( $args['message'] ) ? $args['message'] : '',
+		);
+		return $args;
+	};
+	add_filter( 'wp_mail', $record, 5 );
+
+	$row = function ( $format, $upc, $label ) {
+		return array(
+			'format'    => $format,
+			'publisher' => $label,
+			'upc'       => $upc,
+			'title'     => 'ABH Playwright Thin',
+		);
+	};
+	$rows_for = function ( $n ) use ( $row ) {
+		$rows = array();
+		if ( $n >= 1 ) {
+			$rows[] = $row( 'DVD', '012345678905', 'ABH Thin One' );
+		}
+		if ( $n >= 2 ) {
+			$rows[] = $row( 'DVD', '012345678912', 'ABH Thin Two' );
+		}
+		if ( $n >= 3 ) {
+			$rows[] = $row( 'Blu-ray', '012345678929', 'ABH Thin Three' );
+		}
+		if ( $n >= 4 ) {
+			$rows[] = $row( 'Blu-ray', '012345678936', 'ABH Thin Four' );
+		}
+		return $rows;
+	};
+
+	$payload = $rows_for( 3 );
+	$calls   = 0;
+	$stub    = function ( $preempt, $args, $url ) use ( &$payload, &$calls ) {
+		if ( false !== strpos( (string) $url, 'upcmdb' ) ) {
+			$calls++;
+			return array(
+				'headers'  => array(),
+				'body'     => wp_json_encode( array( 'results' => $payload ) ),
+				'response' => array( 'code' => 200, 'message' => 'OK' ),
+				'cookies'  => array(),
+				'filename' => null,
+			);
+		}
+		return $preempt;
+	};
+	add_filter( 'pre_http_request', $stub, 10, 3 );
+
+	// Create one film through the real creation seed, resetting the mail log.
+	$seed = function ( $title, $imdb, $rows ) use ( &$payload, &$mails ) {
+		$payload = $rows;
+		$mails   = array();
+		$id      = (int) wp_insert_post(
+			array(
+				'post_type'   => 'movie',
+				'post_status' => 'draft',
+				'post_title'  => $title,
+			)
+		);
+		if ( $id < 1 ) {
+			return 0;
+		}
+		update_post_meta( $id, 'cf_imdb_id', $imdb );
+		abh_physical_seed_new_movie( $id );
+		return $id;
+	};
+
+	// Three rows is not thin.
+	$calls     = 0;
+	$three     = $seed( 'ABH Playwright Thin Three', 'tt0000103', $rows_for( 3 ) );
+	$q3        = abh_physical_thin_queue_get();
+	$m3        = count( $mails );
+	$c3        = $calls;
+
+	// Two rows is the boundary: still thin.
+	$two       = $seed( 'ABH Playwright Thin Two', 'tt0000102', $rows_for( 2 ) );
+	$q2        = abh_physical_thin_queue_get();
+	$m2        = count( $mails );
+	$two_count = isset( $q2[ $two ] ) ? (int) $q2[ $two ] : -1;
+
+	// No rows at all: thin, and the count reads as none.
+	$zero       = $seed( 'ABH Playwright Thin Zero', 'tt0000100', array() );
+	$q0         = abh_physical_thin_queue_get();
+	$m0         = $mails;
+	$zero_count = isset( $q0[ $zero ] ) ? (int) $q0[ $zero ] : -1;
+
+	// Re-raising the same film must not queue or mail twice.
+	$mails  = array();
+	$again  = abh_physical_thin_alert_raise( $zero, 0 );
+	$dedupe = count( $mails );
+	$queued = abh_physical_thin_queue_get();
+
+	// Dismissal drops one film and leaves the other.
+	abh_physical_thin_queue_remove( $zero );
+	$after_remove = abh_physical_thin_queue_get();
+
+	// A deleted film is pruned out of the queue.
+	if ( $two > 0 ) {
+		if ( function_exists( 'abh_edition_list' ) ) {
+			foreach ( abh_edition_list( $two ) as $edition ) {
+				wp_delete_post( (int) $edition->ID, true );
+			}
+		}
+		wp_delete_post( $two, true );
+	}
+	$after_prune = abh_physical_thin_queue_prune();
+
+	abh_physical_thin_alert_clear();
+	$after_clear = abh_physical_thin_queue_get();
+
+	remove_filter( 'pre_http_request', $stub, 10 );
+	remove_filter( 'wp_mail', $record, 5 );
+
+	foreach ( array( $three, $zero ) as $id ) {
+		if ( $id > 0 && function_exists( 'abh_edition_list' ) ) {
+			foreach ( abh_edition_list( $id ) as $edition ) {
+				wp_delete_post( (int) $edition->ID, true );
+			}
+		}
+		if ( $id > 0 ) {
+			wp_delete_post( $id, true );
+		}
+	}
+
+	$first = isset( $m0[0] ) ? $m0[0] : array();
+	abh_test_physical_json(
+		array(
+			'three_calls'   => $c3,
+			'three_queued'  => isset( $q3[ $three ] ),
+			'three_mails'   => $m3,
+			'two_count'     => $two_count,
+			'two_mails'     => $m2,
+			'zero_count'    => $zero_count,
+			'zero_mails'    => count( $m0 ),
+			'zero_to'       => isset( $first['to'] ) ? $first['to'] : '',
+			'admin_email'   => (string) get_option( 'admin_email' ),
+			'zero_subject'  => isset( $first['subject'] ) && false !== strpos( (string) $first['subject'], 'few disc editions' ),
+			'zero_body'     => isset( $first['body'] ) && false !== strpos( (string) $first['body'], 'no disc editions' ),
+			'label_zero'    => abh_physical_thin_count_label( 0 ),
+			'label_one'     => abh_physical_thin_count_label( 1 ),
+			'label_two'     => abh_physical_thin_count_label( 2 ),
+			'label_three'   => abh_physical_thin_count_label( 3 ),
+			'dedupe_queued' => ! empty( $again['queued'] ),
+			'dedupe_mailed' => ! empty( $again['mailed'] ),
+			'dedupe_mails'  => $dedupe,
+			'dedupe_count'  => count( $queued ),
+			'removed'       => ! isset( $after_remove[ $zero ] ),
+			'others_kept'   => isset( $after_remove[ $two ] ),
+			'pruned'        => ! isset( $after_prune[ $two ] ),
+			'cleared'       => $after_clear === array(),
+		)
+	);
+	return;
+}
+
+/**
+ * Borrow a published film so the creation notice has something to render. The
+ * notice prunes anything that is not a movie, so the borrowed id must be real.
+ */
+if ( $action === 'thin-notice' ) {
+	$picked = abh_test_physical_pick_movies();
+	$id     = (int) $picked['without'];
+	if ( $id < 1 ) {
+		$id = (int) $picked['with'];
+	}
+	if ( $id < 1 ) {
+		abh_test_physical_json( array( 'error' => 'No published movie to borrow.' ) );
+		return;
+	}
+	abh_physical_thin_queue_save( array( $id => 0 ) );
+	$edit = get_edit_post_link( $id, 'raw' );
+	abh_test_physical_json(
+		array(
+			'id'    => $id,
+			'label' => abh_physical_empty_movie_label( $id ),
+			'edit'  => is_string( $edit ) ? $edit : '',
+		)
+	);
+	return;
+}
+
+/**
+ * Orbit DVD is read one film at a time, and what happens when the shop refuses
+ * is as much the point as what it answers: nothing in a test may reach a third
+ * party, so both are stubbed here.
+ *
+ * The stub answers the shapes the shop really sends — a search with its products
+ * nested under resources.results, a product read with the product on its own —
+ * for the case this leg exists for: The Fury, a Twilight Time Blu-ray no in-print
+ * catalog carries, where the shop's own SKU is the barcode (851789003443, and
+ * 851789003443U on the second-hand copy). The rows below are that harvest's own
+ * reading, not an invention.
+ *
+ * Under test: the reading (format, label, barcode, region), the search (one
+ * request, the title alone, unavailable products asked for), the cache (a second
+ * call answers with no request at all), the folding (two copies of one pressing
+ * are one row), and the padding rule that leaves Orbit switched off until an
+ * admin turns it on.
+ */
+if ( $action === 'orbit-leg' ) {
+	// A search files what it read into the copy kept beside this leg, so this
+	// pass has to know where the table stood before it began: the rows it adds
+	// are its own, and they go back out with it.
+	global $wpdb;
+	abh_orbit_snapshot_maybe_install();
+	$table  = abh_orbit_snapshot_table();
+	$max_id = (int) $wpdb->get_var( 'SELECT MAX(id) FROM ' . $table );
+	// The leg's own caches and any pause are this action's business, and a raw
+	// DELETE would not do: get_transient() keeps what it reads for the rest of
+	// the request, so clearing has to go through the API to be seen.
+	$forget = function () {
+		abh_orbit_forget_refusal();
+		foreach ( array( 'suggest:The Fury', 'product:the-fury-twilight-time', 'product:the-fury-twilight-time-used' ) as $part ) {
+			delete_transient( abh_orbit_cache_key( $part ) );
+		}
+	};
+	$forget();
+
+	$asked   = array();
+	$headers = array();
+	$reply   = function ( $payload, $code = 200 ) {
+		return array(
+			'headers'  => array(),
+			'body'     => is_string( $payload ) ? $payload : wp_json_encode( $payload ),
+			'response' => array( 'code' => (int) $code, 'message' => 'OK' ),
+			'cookies'  => array(),
+			'filename' => null,
+		);
+	};
+	$stub    = function ( $preempt, $args, $url ) use ( &$asked, &$headers, $reply ) {
+		$url = (string) $url;
+		if ( false === strpos( $url, 'orbitdvd.com' ) ) {
+			return $preempt;
+		}
+		$asked[]   = $url;
+		$headers[] = isset( $args['headers'] ) && is_array( $args['headers'] ) ? $args['headers'] : array();
+		if ( false !== strpos( $url, 'the-fury-twilight-time-used.json' ) ) {
+			// The read that turns the second-hand row into a barcode, and names
+			// the format the search answer left out.
+			return $reply(
+				array(
+					'product' => array(
+						'title'        => 'The Fury (Twilight Time) USED',
+						'handle'       => 'the-fury-twilight-time-used',
+						'vendor'       => 'Orbit DVD',
+						'product_type' => 'Used Blu-Ray',
+						'body_html'    => '<p>Region Free.</p>',
+						'tags'         => array( 'Used', 'Used Movies' ),
+						'variants'     => array(
+							array( 'sku' => '851789003443U', 'barcode' => '', 'available' => false ),
+						),
+					),
+				)
+			);
+		}
+		if ( false !== strpos( $url, 'the-fury-twilight-time.json' ) ) {
+			return $reply(
+				array(
+					'product' => array(
+						'title'        => 'The Fury (Twilight Time)',
+						'handle'       => 'the-fury-twilight-time',
+						'vendor'       => 'Orbit DVD',
+						'product_type' => 'New Blu-Ray',
+						'body_html'    => '<p>Region Free.</p>',
+						'tags'         => array( 'Twilight Time' ),
+						'variants'     => array(
+							array( 'sku' => '851789003443', 'barcode' => '', 'available' => false ),
+						),
+					),
+				)
+			);
+		}
+		return $reply(
+			array(
+				'resources' => array(
+					'results' => array(
+						'products' => array(
+							array(
+								// A search answer's own shape, as the live probe
+								// found it: the type under `type`, no variants at
+								// all, and the format in the tags.
+								'title'    => 'The Fury (Twilight Time)',
+								'handle'   => 'the-fury-twilight-time',
+								'vendor'   => 'Orbit DVD',
+								'type'     => '',
+								'body'     => '<p>Region Free.</p>',
+								'tags'     => array( 'New Blu-Ray', 'Twilight Time' ),
+								'variants' => array(),
+							),
+							array(
+								// A second-hand row as the shop really files it:
+								// no type, no variants, and tags that name no
+								// format — so its format and its barcode are only
+								// in the product read.
+								'title'    => 'The Fury (Twilight Time) USED',
+								'handle'   => 'the-fury-twilight-time-used',
+								'vendor'   => 'Orbit DVD',
+								'type'     => '',
+								'tags'     => array( 'Used', 'Used Movies' ),
+								'variants' => array(),
+							),
+							array(
+								'title'    => 'The Fury Poster Only',
+								'handle'   => 'the-fury-poster',
+								'vendor'   => 'Orbit DVD',
+								'type'     => '',
+								'tags'     => array(),
+								'variants' => array(),
+							),
+						),
+					),
+				),
+			)
+		);
+	};
+	add_filter( 'pre_http_request', $stub, 10, 3 );
+
+	$facts = array( 'title' => 'The Fury', 'year' => '1978' );
+	$rows  = abh_orbit_search_editions( $facts, '' );
+	$first = count( $asked );
+	$row   = is_array( $rows ) && isset( $rows[0] ) ? $rows[0] : array();
+
+	// A second call: the same answer, out of the cache.
+	$again  = abh_orbit_search_editions( $facts, '' );
+	$second = count( $asked );
+	remove_filter( 'pre_http_request', $stub, 10 );
+
+	$raw    = isset( $asked[0] ) ? (string) $asked[0] : '';
+	$url    = urldecode( $raw );
+	$agent  = isset( $headers[0]['User-Agent'] ) ? (string) $headers[0]['User-Agent'] : '';
+	$have   = array( array( 'format' => 'blu-ray', 'label' => 'Twilight Time', 'upc' => '851789003443' ) );
+	$merged = abh_orbit_merge_rows( $have, $rows );
+	$fury   = abh_orbit_product_to_fields(
+		array(
+			'title'        => 'The Fury (Twilight Time) USED',
+			'vendor'       => 'Orbit DVD',
+			'product_type' => 'Used Blu-Ray',
+			'tags'         => array(),
+			'variants'     => array( array( 'sku' => '851789003443U', 'barcode' => '', 'available' => false ) ),
+		),
+		$facts
+	);
+
+	// How a provider that is not in a saved list arrives: this asks the padding
+	// rule directly rather than editing the saved list.
+	$fresh = abh_physical_catalog_entries_from_post( array(), array() );
+	$pad   = array();
+	foreach ( $fresh as $entry ) {
+		$pad[ $entry['provider'] ] = abh_physical_catalog_enabled( $entry );
+	}
+
+	// Leave nothing behind: not a cached answer, not a pause, and not the row
+	// the stub's reading filed in the copy of the shop's catalog.
+	$forget();
+	$wpdb->query( sprintf( 'DELETE FROM %s WHERE id > %d', $table, $max_id ) );
+	$left = (int) $wpdb->get_var( sprintf( 'SELECT COUNT(*) FROM %s WHERE id > %d', $table, $max_id ) );
+
+	abh_test_physical_json(
+		array(
+			'requests'          => $first,
+			'cached_requests'   => $second - $first,
+			'title_only'        => $url !== '' && false !== strpos( $url, 'q=The Fury' ) && false === strpos( $url, '1978' ),
+			'unavailable_asked' => false !== strpos( $url, '[unavailable_products]=show' ),
+			// The title is encoded in the URL itself — a raw space is not a URL,
+			// which is why the live probe answered nothing for one — and no
+			// `fields` argument is sent, because this shop answers one with 422.
+			'encoded_query'     => $raw !== '' && false === strpos( $raw, ' ' ),
+			'no_fields_arg'     => $url !== '' && false === strpos( $url, '[fields]' ),
+			'named_agent'       => $agent !== '' && false !== stripos( $agent, 'anywherebuthollywood' ),
+			'rows'              => is_array( $rows ) ? count( $rows ) : -1,
+			'format'            => isset( $row['format'] ) ? (string) $row['format'] : '',
+			'label'             => isset( $row['label'] ) ? (string) $row['label'] : '',
+			'upc'               => isset( $row['upc'] ) ? (string) $row['upc'] : '',
+			'region'            => isset( $row['region'] ) ? (string) $row['region'] : '',
+			'second_rows'       => is_array( $again ) ? count( $again ) : -1,
+			'merged'            => count( $merged ),
+			'fury_upc'          => is_array( $fury ) && isset( $fury['upc'] ) ? (string) $fury['upc'] : '',
+			'fury_us_format'    => is_array( $fury ) && isset( $fury['format'] ) ? (string) $fury['format'] : '',
+			'fury_us_label'     => is_array( $fury ) && isset( $fury['label'] ) ? (string) $fury['label'] : '',
+			'padded_orbit_on'   => isset( $pad['orbit'] ) ? (bool) $pad['orbit'] : true,
+			'padded_upcmdb_on'  => isset( $pad['upcmdb'] ) ? (bool) $pad['upcmdb'] : false,
+			'left'              => abh_orbit_budget_left(),
+			'cooling'           => abh_orbit_cooling_down(),
+			// The copy is left as it was found: what this pass filed went back
+			// out with it, so no later test reads a stub's row as a real one.
+			'snapshot_left'     => $left,
+		)
+	);
+	return;
+}
+
+/**
+ * When the shop refuses, the leg leaves the cascade alone.
+ *
+ * Orbit answers a burst with HTTP 429 and a "Verifying your connection…" page,
+ * which is what this stub sends — once as a status, and once as a 200 whose body
+ * is the challenge, since the shop does both. The leg must answer with no rows
+ * rather than with an error (abh_physical_catalog_run() stops asking the
+ * databases behind a lead that errors while nothing has been found yet, which is
+ * not a cost a bonus source may charge), it must remember the refusal, and while
+ * it remembers it must not send one further request.
+ */
+if ( $action === 'orbit-pause' ) {
+	$forget = function () {
+		abh_orbit_forget_refusal();
+		delete_transient( abh_orbit_cache_key( 'suggest:ABH Playwright Orbit Pause' ) );
+	};
+	$forget();
+
+	$asked   = array();
+	$body    = '<!DOCTYPE html><html><head><title>Verifying your connection...</title></head><body>Checking your browser.</body></html>';
+	$answer  = function ( $code ) use ( $body ) {
+		return array(
+			'headers'  => array(),
+			'body'     => $body,
+			'response' => array( 'code' => (int) $code, 'message' => 'Whatever' ),
+			'cookies'  => array(),
+			'filename' => null,
+		);
+	};
+	$stub    = function ( $preempt, $args, $url ) use ( &$asked, $answer ) {
+		unset( $args );
+		if ( false === strpos( (string) $url, 'orbitdvd.com' ) ) {
+			return $preempt;
+		}
+		$asked[] = (string) $url;
+		return $answer( 429 );
+	};
+	$facts    = array( 'title' => 'ABH Playwright Orbit Pause', 'year' => 1999 );
+	$existing = array( array( 'format' => 'dvd', 'label' => 'ABH Playwright Physical' ) );
+
+	add_filter( 'pre_http_request', $stub, 10, 3 );
+	$kept    = abh_physical_catalog_leg( 'orbit', $existing, $facts, '' );
+	$refused = count( $asked );
+	$paused  = abh_orbit_cooling_down();
+
+	// While the refusal stands, nothing else leaves the box: not the search the
+	// cascade would make, and not the product read either.
+	$asked = array();
+	$again = abh_physical_catalog_leg( 'orbit', $existing, $facts, '' );
+	$quiet = count( $asked );
+	$rows  = abh_orbit_search_editions( $facts, '' );
+	$quiet2 = count( $asked );
+	remove_filter( 'pre_http_request', $stub, 10 );
+
+	// A 200 whose body is the challenge is the same refusal.
+	$forget();
+	$asked = array();
+	$soft = function ( $preempt, $args, $url ) use ( &$asked, $answer ) {
+		unset( $args );
+		if ( false === strpos( (string) $url, 'orbitdvd.com' ) ) {
+			return $preempt;
+		}
+		$asked[] = (string) $url;
+		return $answer( 200 );
+	};
+	add_filter( 'pre_http_request', $soft, 10, 3 );
+	$challenged = abh_orbit_search_editions( $facts, '' );
+	remove_filter( 'pre_http_request', $soft, 10 );
+	$challenge_paused = abh_orbit_cooling_down();
+	$challenge_asked  = count( $asked );
+
+	// Hand the site back exactly as it was found.
+	$forget();
+	$restored = ! abh_orbit_cooling_down();
+
+	abh_test_physical_json(
+		array(
+			'refused_requests' => $refused,
+			'not_error'        => ! is_wp_error( $kept ),
+			'kept_rows'        => is_array( $kept ) ? count( $kept ) : -1,
+			'kept_same'        => is_array( $kept ) && isset( $kept[0]['label'] ) && 'ABH Playwright Physical' === $kept[0]['label'],
+			'paused'           => $paused,
+			'quiet_requests'   => $quiet,
+			'quiet_search'     => $quiet2 === $quiet,
+			'quiet_rows'       => is_array( $rows ) ? count( $rows ) : -1,
+			'quiet_same'       => is_array( $again ) && isset( $again[0]['label'] ) && 'ABH Playwright Physical' === $again[0]['label'],
+			'challenge_asked'  => $challenge_asked,
+			'challenge_paused' => $challenge_paused,
+			'challenge_rows'   => is_array( $challenged ) ? count( $challenged ) : -1,
+			'restored'         => $restored,
+		)
+	);
+	return;
+}
+
+/**
+ * The copy of Orbit's catalog that is kept beside this leg: what a search files
+ * into it, what it answers with when the shop pauses, and what the admin is told
+ * about both.
+ *
+ * Nothing here reaches the shop. The search, the two product reads and the
+ * refusal are all answered by a stub, and every row carries an ABH Playwright
+ * handle, so the table can be given back exactly as it was found. The saved
+ * catalog list and the two alert options are backed up rather than put back,
+ * because the notices they raise are read by the page the next test opens — the
+ * check action is what restores them.
+ */
+if ( $action === 'orbit-snapshot' ) {
+	global $wpdb;
+	abh_orbit_snapshot_maybe_install();
+	$table = abh_orbit_snapshot_table();
+
+	$backup = get_option( 'abh_playwright_orbit_saved', array() );
+	if ( ! is_array( $backup ) || $backup === array() ) {
+		$backup = array();
+		foreach ( array( 'abh_physical_catalogs', 'abh_orbit_used_log', 'abh_orbit_alert_used', 'abh_orbit_alert_blocked' ) as $name ) {
+			$backup[ $name ] = get_option( $name, '__missing__' );
+		}
+	}
+	// Saved once and then kept: a re-run must not hand the check action its own
+	// modified list to call "as it was".
+	update_option( 'abh_playwright_orbit_saved', $backup, false );
+
+	// Only Orbit is left switched on, so nothing else in the cascade can be
+	// asked by accident, and the two alert options start empty so the mail this
+	// pass sends is really sent rather than suppressed as today's second note.
+	$list = array();
+	foreach ( abh_physical_catalog_entries() as $entry ) {
+		$list[] = array(
+			'id'       => $entry['id'],
+			'provider' => $entry['provider'],
+			'fields'   => isset( $entry['fields'] ) ? $entry['fields'] : array(),
+			'enabled'  => 'orbit' === $entry['provider'],
+		);
+	}
+	update_option( 'abh_physical_catalogs', $list );
+	$on = false;
+	foreach ( $list as $entry ) {
+		if ( 'orbit' === $entry['provider'] ) {
+			$on = true;
+		}
+	}
+	foreach ( array( 'abh_orbit_used_log', 'abh_orbit_alert_used', 'abh_orbit_alert_blocked' ) as $name ) {
+		delete_option( $name );
+	}
+	$wpdb->query( "DELETE FROM " . $table . " WHERE handle LIKE 'abh-playwright%'" );
+	// The leg's own caches and any pause are this action's business: without
+	// this, a second run inside the cache's hour would answer the search from
+	// the transient and cost no request at all, which is not what is asserted.
+	abh_orbit_forget_refusal();
+	foreach ( array( 'suggest:ABH Playwright Orbit Copy', 'product:abh-playwright-orbit-copy', 'product:abh-playwright-orbit-copy-used' ) as $part ) {
+		delete_transient( abh_orbit_cache_key( $part ) );
+	}
+
+	$facts = array( 'title' => 'ABH Playwright Orbit Copy', 'year' => '1978' );
+	$asked = array();
+	$reply = function ( $payload, $code = 200 ) {
+		return array(
+			'headers'  => array(),
+			'body'     => is_string( $payload ) ? $payload : wp_json_encode( $payload ),
+			'response' => array( 'code' => (int) $code, 'message' => 'OK' ),
+			'cookies'  => array(),
+			'filename' => null,
+		);
+	};
+	// The shop's own shapes: a search answer with its rows nested under
+	// resources.results and no variants at all, and a product read with the
+	// product on its own. The poster is the row a search answer carries that this
+	// leg drops, and the second-hand copy is the row whose format and barcode
+	// exist only in the product read.
+	$stub = function ( $preempt, $args, $url ) use ( &$asked, $reply ) {
+		unset( $args );
+		$url = (string) $url;
+		if ( false === strpos( $url, 'orbitdvd.com' ) ) {
+			return $preempt;
+		}
+		$asked[] = $url;
+		if ( false !== strpos( $url, 'abh-playwright-orbit-copy-used.json' ) ) {
+			return $reply(
+				array(
+					'product' => array(
+						'title'        => 'ABH Playwright Orbit Copy USED',
+						'handle'       => 'abh-playwright-orbit-copy-used',
+						'vendor'       => 'Orbit DVD',
+						'product_type' => 'Used Blu-Ray',
+						'body_html'    => '<p>Region Free.</p>',
+						'tags'         => array( 'Used', 'Used Movies' ),
+						'variants'     => array( array( 'sku' => '851789003443U', 'barcode' => '', 'available' => false ) ),
+					),
+				)
+			);
+		}
+		if ( false !== strpos( $url, 'abh-playwright-orbit-copy.json' ) ) {
+			return $reply(
+				array(
+					'product' => array(
+						'title'        => 'ABH Playwright Orbit Copy',
+						'handle'       => 'abh-playwright-orbit-copy',
+						'vendor'       => 'Orbit DVD',
+						'product_type' => 'New Blu-Ray',
+						'body_html'    => '<p>Region Free.</p>',
+						'tags'         => array( 'Twilight Time' ),
+						'variants'     => array( array( 'sku' => '851789003443', 'barcode' => '', 'available' => false ) ),
+					),
+				)
+			);
+		}
+		return $reply(
+			array(
+				'resources' => array(
+					'results' => array(
+						'products' => array(
+							array(
+								'title'    => 'ABH Playwright Orbit Copy',
+								'handle'   => 'abh-playwright-orbit-copy',
+								'vendor'   => 'Orbit DVD',
+								'type'     => '',
+								'body'     => '<p>Region Free.</p>',
+								'tags'     => array( 'New Blu-Ray', 'Twilight Time' ),
+								'variants' => array(),
+							),
+							array(
+								'title'    => 'ABH Playwright Orbit Copy USED',
+								'handle'   => 'abh-playwright-orbit-copy-used',
+								'vendor'   => 'Orbit DVD',
+								'type'     => '',
+								'tags'     => array( 'Used', 'Used Movies' ),
+								'variants' => array(),
+							),
+							array(
+								'title'    => 'ABH Playwright Orbit Copy Poster Only',
+								'handle'   => 'abh-playwright-orbit-copy-poster',
+								'vendor'   => 'Orbit DVD',
+								'type'     => '',
+								'tags'     => array(),
+								'variants' => array(),
+							),
+						),
+					),
+				),
+			)
+		);
+	};
+	add_filter( 'pre_http_request', $stub, 10, 3 );
+
+	$enabled  = abh_orbit_snapshot_enabled();
+	$live     = abh_physical_catalog_leg( 'orbit', array(), $facts, '' );
+	$requests = count( $asked );
+	$row      = is_array( $live ) && isset( $live[0] ) ? $live[0] : array();
+	$used     = abh_orbit_alert_used_get();
+	$filed    = (int) $wpdb->get_var( "SELECT COUNT(*) FROM " . $table . " WHERE handle LIKE 'abh-playwright%'" );
+	$formats  = (array) $wpdb->get_col( "SELECT DISTINCT format FROM " . $table . " WHERE handle LIKE 'abh-playwright%'" );
+	$poster   = (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM " . $table . " WHERE handle = %s", 'abh-playwright-orbit-copy-poster' ) );
+
+	// The pause. The search answer is forgotten so the refusal is really asked
+	// for, and the shop answers the way it does when it thinks it is being
+	// scraped: a 429, which the leg remembers as a pause rather than as a
+	// failure. What comes back is the copy, tagged, and never an error.
+	$break = function ( $preempt, $args, $url ) use ( &$asked, $reply ) {
+		unset( $args );
+		if ( false === strpos( (string) $url, 'orbitdvd.com' ) ) {
+			return $preempt;
+		}
+		$asked[] = (string) $url;
+		return $reply( '<!DOCTYPE html><html><head><title>Verifying your connection...</title></head></html>', 429 );
+	};
+	remove_filter( 'pre_http_request', $stub, 10 );
+	add_filter( 'pre_http_request', $break, 10, 3 );
+	delete_transient( abh_orbit_cache_key( 'suggest:ABH Playwright Orbit Copy' ) );
+	$before = count( $asked );
+	$stopped = abh_physical_catalog_leg( 'orbit', array(), $facts, '' );
+	$pause_requests = count( $asked ) - $before;
+	remove_filter( 'pre_http_request', $break, 10 );
+	$cooling = abh_orbit_cooling_down();
+	$copy    = is_array( $stopped ) && isset( $stopped[0] ) ? $stopped[0] : array();
+	$blocked = abh_orbit_alert_blocked_get();
+	$again   = abh_orbit_alert_used_get();
+	$report  = function_exists( 'abh_orbit_snapshot_report' ) ? abh_orbit_snapshot_report() : '';
+	$counts  = abh_orbit_snapshot_counts();
+
+	// The pause itself is handed back here: the notices are what the page test
+	// reads, and a cooldown left behind would only make the next Orbit test wait.
+	abh_orbit_forget_refusal();
+
+	abh_test_physical_json(
+		array(
+			'enabled'           => $enabled,
+			'catalog_on'        => $on,
+			// The shop is asked first: one search and the two product reads the
+			// two real rows cost, with the poster dropped before any read.
+			'requests'          => $requests,
+			'rows'              => is_array( $live ) ? count( $live ) : -1,
+			'not_error'         => ! is_wp_error( $live ),
+			'provider'          => isset( $row['provider'] ) ? (string) $row['provider'] : '',
+			'format'            => isset( $row['format'] ) ? (string) $row['format'] : '',
+			'label'             => isset( $row['label'] ) ? (string) $row['label'] : '',
+			'upc'               => isset( $row['upc'] ) ? (string) $row['upc'] : '',
+			'region'            => isset( $row['region'] ) ? (string) $row['region'] : '',
+			// What the same search filed while it read, which is the copy growing
+			// with no extra request: two pressings, and no poster.
+			'filed'             => $filed,
+			'filed_formats'     => $formats,
+			'poster_filed'      => $poster,
+			// The receipt.
+			'used_alert'        => $used !== array(),
+			'used_films'        => isset( $used['films'] ) ? (int) $used['films'] : 0,
+			'used_mailed'       => ! empty( $used['mailed'] ),
+			'used_total'        => isset( $used['total'] ) ? (int) $used['total'] : 0,
+			// The refusal: one request, the pause remembered, and the copy
+			// answering with the row the search just filed.
+			'pause_requests'    => $pause_requests,
+			'cooling'           => $cooling,
+			'fallback_rows'     => is_array( $stopped ) ? count( $stopped ) : -1,
+			'fallback_error'    => is_wp_error( $stopped ),
+			'fallback_provider' => isset( $copy['provider'] ) ? (string) $copy['provider'] : '',
+			'fallback_format'   => isset( $copy['format'] ) ? (string) $copy['format'] : '',
+			'fallback_label'    => isset( $copy['label'] ) ? (string) $copy['label'] : '',
+			'fallback_upc'      => isset( $copy['upc'] ) ? (string) $copy['upc'] : '',
+			'used_after'        => isset( $again['total'] ) ? (int) $again['total'] : 0,
+			// The warning.
+			'blocked_alert'     => $blocked !== array(),
+			'blocked_rows'      => isset( $blocked['rows'] ) ? (int) $blocked['rows'] : 0,
+			'blocked_mailed'    => ! empty( $blocked['mailed'] ),
+			'blocked_pause'     => isset( $blocked['message'] ) && false !== strpos( (string) $blocked['message'], 'pause' ),
+			// The line the settings row shows, and the copy's own count.
+			'report_orbit'      => false !== strpos( $report, 'Orbit DVD:' ),
+			'report_copy'       => false !== strpos( $report, 'copy of its catalog is filed here' ),
+			'counts'            => isset( $counts['rows'] ) ? (int) $counts['rows'] : 0,
+		)
+	);
+	return;
+}
+
+
+/**
+ * The slow walk: one page at a time, off Live, and the export that puts a table
+ * back after a deploy did not carry it.
+ *
+ * The stub answers a page of two pressings, which is short of the page size, so
+ * the walk reads the catalog as covered: it notes the date and writes the copy
+ * beside the plugin. That file is put back byte for byte before this answers, so
+ * a test run never leaves its own rows in a committed file.
+ */
+if ( $action === 'orbit-snapshot-walk' ) {
+	global $wpdb;
+	abh_orbit_snapshot_maybe_install();
+	$table = abh_orbit_snapshot_table();
+
+	$saved = array();
+	foreach ( array( 'abh_physical_catalogs', 'abh_orbit_snapshot_page', 'abh_orbit_snapshot_at', 'abh_orbit_snapshot_last' ) as $name ) {
+		$saved[ $name ] = get_option( $name, '__missing__' );
+	}
+	$file = abh_orbit_snapshot_export_path();
+	$held = is_readable( $file ) ? (string) file_get_contents( $file ) : null;
+
+	$on = array();
+	foreach ( abh_physical_catalog_entries() as $entry ) {
+		$on[] = array(
+			'id'       => $entry['id'],
+			'provider' => $entry['provider'],
+			'fields'   => isset( $entry['fields'] ) ? $entry['fields'] : array(),
+			'enabled'  => 'orbit' === $entry['provider'],
+		);
+	}
+	update_option( 'abh_physical_catalogs', $on );
+	delete_option( 'abh_orbit_snapshot_page' );
+	delete_option( 'abh_orbit_snapshot_at' );
+	$wpdb->query( "DELETE FROM " . $table . " WHERE handle LIKE 'abh-playwright%'" );
+	abh_orbit_forget_refusal();
+
+	$asked = array();
+	$reply = function ( $payload ) {
+		return array(
+			'headers'  => array(),
+			'body'     => wp_json_encode( $payload ),
+			'response' => array( 'code' => 200, 'message' => 'OK' ),
+			'cookies'  => array(),
+			'filename' => null,
+		);
+	};
+	$stub = function ( $preempt, $args, $url ) use ( &$asked, $reply ) {
+		unset( $args );
+		if ( false === strpos( (string) $url, 'orbitdvd.com' ) ) {
+			return $preempt;
+		}
+		$asked[] = (string) $url;
+		return $reply(
+			array(
+				'products' => array(
+					array(
+						'title'    => 'ABH Playwright Orbit Walk One',
+						'handle'   => 'abh-playwright-walk-one',
+						'vendor'   => 'Orbit DVD',
+						'type'     => '',
+						'tags'     => array( 'New Blu-Ray', 'Twilight Time' ),
+						'variants' => array(),
+					),
+					array(
+						'title'    => 'ABH Playwright Orbit Walk Two',
+						'handle'   => 'abh-playwright-walk-two',
+						'vendor'   => 'Orbit DVD',
+						'type'     => '',
+						'tags'     => array( 'New DVD' ),
+						'variants' => array(),
+					),
+				),
+			)
+		);
+	};
+	add_filter( 'pre_http_request', $stub, 10, 3 );
+
+	// The cron wrapper first: a walk off Live asks the shop for nothing at all.
+	abh_orbit_snapshot_walk();
+	$cron_run = count( $asked );
+
+	$log    = abh_orbit_snapshot_refill( 1 );
+	$walked = count( $asked ) - $cron_run;
+	remove_filter( 'pre_http_request', $stub, 10, 3 );
+
+
+	$written = (int) $wpdb->get_var( "SELECT COUNT(*) FROM " . $table . " WHERE handle LIKE 'abh-playwright-walk%'" );
+	$at      = abh_orbit_snapshot_at();
+	$counts  = abh_orbit_snapshot_counts();
+	$next    = (int) get_option( 'abh_orbit_snapshot_page', 0 );
+	$load    = is_readable( $file ) ? (string) file_get_contents( $file ) : '';
+	$parsed  = '' !== $load ? json_decode( $load, true ) : null;
+	$export  = isset( $log['export'] ) && is_array( $log['export'] ) ? $log['export'] : array();
+	$path    = isset( $export['path'] ) ? (string) $export['path'] : '';
+	$parsed  = is_array( $parsed ) ? $parsed : array();
+
+	// Hand the file back first, then the table and the options.
+	if ( null !== $held ) {
+		@file_put_contents( $file, $held );
+	}
+	$wpdb->query( "DELETE FROM " . $table . " WHERE handle LIKE 'abh-playwright%'" );
+	foreach ( $saved as $name => $value ) {
+		if ( '__missing__' === $value ) {
+			delete_option( $name );
+		} else {
+			update_option( $name, $value );
+		}
+	}
+	$back = is_readable( $file ) ? (string) file_get_contents( $file ) : null;
+
+	abh_test_physical_json(
+		array(
+			// The cron wrapper asks for nothing off Live, and one page is one
+			// request when it is asked for directly.
+			'cron_run'          => $cron_run,
+			'walked'            => $walked,
+			'rows'              => isset( $log['rows'] ) ? (int) $log['rows'] : -1,
+			'pages'             => isset( $log['pages'] ) ? (int) $log['pages'] : -1,
+			'done'              => ! empty( $log['done'] ),
+			'error'             => isset( $log['error'] ) ? (string) $log['error'] : 'missing',
+			// Two rows filed, the page count reset for the next walk, and the
+			// date noted, which is what tells the next run the walk is fresh.
+			'written'           => $written,
+			'page_after'        => $next,
+			'at'                => $at,
+			'counts'            => isset( $counts['rows'] ) ? (int) $counts['rows'] : 0,
+			// The export: written beside the plugin, and readable as the copy.
+			'export_rows'       => isset( $export['rows'] ) ? (int) $export['rows'] : -1,
+			'export_bytes'      => isset( $export['bytes'] ) ? (int) $export['bytes'] : -1,
+			'export_error'      => isset( $export['error'] ) ? (string) $export['error'] : 'missing',
+			'export_path'       => $path,
+			'export_in_exports' => false !== strpos( $path, 'exports/orbit-products.json' ),
+			'export_at'         => isset( $parsed['at'] ) && (int) $parsed['at'] > 0,
+			'export_source'     => isset( $parsed['source'] ) ? (string) $parsed['source'] : '',
+			'export_products'   => isset( $parsed['products'] ) && is_array( $parsed['products'] ) ? count( $parsed['products'] ) : -1,
+			'export_count'      => isset( $parsed['count'] ) ? (int) $parsed['count'] : -1,
+			'export_has_walk'   => false !== strpos( $load, 'abh-playwright-walk' ),
+			// The committed file is back as it was, and so is the table.
+			'export_restored'   => null !== $held && $back === $held,
+			'held'              => null !== $held,
+		)
+	);
+	return;
+}
+
+/**
+ * The last word on the two notices: that the page's own Dismiss links cleared
+ * them, and that the site is handed back as it was found.
+ *
+ * The alerts are left in place by the action that raised them because the
+ * notices are read by the page the spec opens next; this reads them after that
+ * page has been dismissed, then restores the saved catalog list, clears the two
+ * alert options and the running log, and takes the test's own rows out of the
+ * filing table.
+ */
+if ( $action === 'orbit-alert' ) {
+	global $wpdb;
+	$table = abh_orbit_snapshot_table();
+
+	$used    = abh_orbit_alert_used_get();
+	$blocked = abh_orbit_alert_blocked_get();
+	$log     = abh_orbit_used_log();
+	$saved   = get_option( 'abh_playwright_orbit_saved', array() );
+
+	$restored = false;
+	if ( is_array( $saved ) && isset( $saved['abh_physical_catalogs'] ) ) {
+		foreach ( $saved as $name => $value ) {
+			if ( '__missing__' === $value ) {
+				delete_option( $name );
+			} else {
+				update_option( $name, $value );
+			}
+		}
+		$now      = get_option( 'abh_physical_catalogs', '__missing__' );
+		$restored = $now === $saved['abh_physical_catalogs'];
+	}
+	delete_option( 'abh_playwright_orbit_saved' );
+	$wpdb->query( "DELETE FROM " . $table . " WHERE handle LIKE 'abh-playwright%'" );
+	abh_orbit_forget_refusal();
+
+	$left = (int) $wpdb->get_var( "SELECT COUNT(*) FROM " . $table . " WHERE handle LIKE 'abh-playwright%'" );
+	$on   = false;
+	foreach ( abh_physical_catalog_entries() as $entry ) {
+		if ( isset( $entry['provider'] ) && 'orbit' === $entry['provider'] ) {
+			$on = function_exists( 'abh_physical_catalog_enabled' ) ? (bool) abh_physical_catalog_enabled( $entry ) : false;
+		}
+	}
+
+	abh_test_physical_json(
+		array(
+			// Dismissed, not destroyed: the receipt is gone from the screen while
+			// the running summary it fed is still there to be read.
+			'used_cleared'    => $used === array(),
+			'blocked_cleared' => $blocked === array(),
+			'log_films'       => (int) $log['films'],
+			'log_blocked'     => (int) $log['blocked'],
+			// Handed back.
+			'restored'        => $restored,
+			'had_saved'       => is_array( $saved ) && $saved !== array(),
+			'rows_left'       => $left,
+			'cooling'         => abh_orbit_cooling_down(),
+			'orbit_on'        => $on,
+		)
+	);
+	return;
+}
+
+abh_test_physical_json( array( 'error' => 'Unknown action.' ) );

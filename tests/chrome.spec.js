@@ -1,0 +1,338 @@
+const { test, expect } = require('@playwright/test');
+const { execFileSync } = require('node:child_process');
+const { expectLibraryNav, mobileNav, openFirstWriteup, openMyLibrary, signIn, tap } = require('./support/nav');
+
+const MEMBER = 'abhplay1';
+
+function wp(action, env = {}) {
+  const output = execFileSync(
+    'docker',
+    [
+      'exec',
+      '-e',
+      `ABH_TEST_ACTION=${action}`,
+      ...Object.entries(env).flatMap(([key, value]) => ['-e', `${key}=${value}`]),
+      'devkinsta_fpm',
+      'wp',
+      '--allow-root',
+      '--path=/www/kinsta/public/anywherebuthollywood',
+      'eval-file',
+      '/www/kinsta/public/anywherebuthollywood/tests/support/members.php',
+    ],
+    { encoding: 'utf8' }
+  );
+  const line = output.split('\n').find((row) => row.startsWith('ABH_JSON:'));
+  if (!line) {
+    throw new Error(output);
+  }
+  return JSON.parse(line.slice('ABH_JSON:'.length));
+}
+
+async function openWriteup(page, index = 0) {
+  await page.goto('/');
+  const title = page.locator('#primary article.type-movie h2.entry-title').nth(index);
+  const name = (await title.innerText()).trim();
+  await title.click();
+  await expect(page).toHaveURL(/\/movie\/[^/]+\/?$/);
+  // The movie page's inline script binds the library controls on DOMContentLoaded,
+  // so a click that lands before that is lost. Wait for it before any caller clicks.
+  await page.waitForLoadState('domcontentloaded');
+  return name;
+}
+
+async function addWatched(page) {
+  await page.getByRole('button', { name: 'Add to Watchlist' }).click();
+  const modal = page.locator('#abh-library-journal-modal');
+  await expect(modal).toBeVisible();
+  await modal.locator('label.abh-library-watched').click();
+  await modal.getByRole('button', { name: 'Today' }).click();
+  await modal.locator('button[type="submit"]').click();
+  await expect(page.getByRole('link', { name: 'View Watchlist entry' })).toBeVisible({ timeout: 15_000 });
+}
+
+async function postComment(page, text) {
+  wp('release');
+  await page.locator('#comment').fill(text);
+  await page.getByRole('button', { name: 'Post' }).click();
+  await expect(page).not.toHaveURL(/wp-comments-post\.php/);
+  await expect(page.locator('.comment-content', { hasText: text })).toBeVisible();
+}
+
+test.describe('header chrome as a guest', { tag: '@anonymous' }, () => {
+  test('the homepage invite, search, and catalog stay; My Library lives in the drawer', async ({ page }) => {
+    await page.goto('/');
+    const invite = page.locator('.header-library-invite');
+    await expect(invite).toBeVisible();
+    await expect(invite.locator('strong')).toHaveText('Add to personal Watchlist');
+    await expect(invite).not.toHaveClass(/is-logged-in/);
+    // No watchlist word rides beside the menu for a guest, so no rule divides that
+    // row either.
+    await expect(invite.locator('.header-library-invite-sep')).toHaveCount(0);
+    await expect(page.locator('.abh-movie-search input[type="search"]')).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Search', exact: true }).first()).toBeVisible();
+
+    if (mobileNav(page)) {
+      await expect(page.locator('.header-library-invite-action-mobile')).toBeVisible();
+      await expect(page.locator('.header-library-invite-action-mobile')).toHaveText('Sign in');
+      await expect(page.locator('.header-library-invite-action-desktop')).toBeHidden();
+      const dockMin = await page.locator('.header-library-invite-dock').evaluate((el) => getComputedStyle(el).minHeight);
+      expect(parseFloat(dockMin)).toBe(0);
+    } else {
+      await expect(page.locator('.header-library-invite-action-desktop')).toBeVisible();
+      await expect(page.locator('.header-library-invite-action-desktop')).toHaveText('Join free');
+      await expect(page.locator('.header-library-invite-action-mobile')).toBeHidden();
+    }
+
+    await expectLibraryNav(page, 'login');
+  });
+
+  test('the site stays dark with no theme toggle', async ({ page }) => {
+    await page.goto('/');
+    await expect(page.locator('.abh-theme-toggle')).toHaveCount(0);
+    await expect.poll(async () => page.evaluate(() => document.documentElement.getAttribute('data-abh-theme'))).toBe('dark');
+  });
+
+  test('the invite follows a guest onto interior pages and My Library lives in the drawer', async ({ page }) => {
+    await page.goto('/about/');
+    const invite = page.locator('.header-library-invite');
+    await expect(invite).toBeVisible();
+    await expect(invite.locator('strong')).toHaveText('Add to personal Watchlist');
+    await expect(invite).not.toHaveClass(/is-logged-in/);
+    await expectLibraryNav(page, 'login');
+  });
+
+  test('a movie page shows the invite and a non-sticky conversation prompt', async ({ page }) => {
+    await openFirstWriteup(page);
+    const invite = page.locator('.header-library-invite');
+    await expect(invite).toBeVisible();
+    await expect(invite.locator('strong')).toHaveText('Add to personal Watchlist');
+    await expectLibraryNav(page, 'login');
+
+    await expect(page.getByRole('button', { name: 'Save with notes' })).toBeVisible();
+    await expect(page.locator('.movie-page-watch')).toContainText('Where to watch');
+
+    const jump = page.locator('.abh-comment-jump-wrap');
+    if (await jump.count()) {
+      const position = await jump.evaluate((el) => getComputedStyle(el).position);
+      expect(position).not.toBe('sticky');
+      expect(position).not.toBe('fixed');
+      await expect(page.locator('.abh-comment-jump')).toContainText('Sign in to add to the conversation');
+    }
+  });
+});
+
+test.describe('header chrome as a member', { tag: '@local' }, () => {
+  let socialWas = '0';
+
+  test.beforeAll(() => {
+    const result = wp('ensure');
+    if (result.error) {
+      throw new Error(result.error);
+    }
+    socialWas = result.social || '0';
+  });
+
+  test.afterAll(() => {
+    wp('cleanup', { ABH_SOCIAL_WAS: socialWas });
+  });
+
+  test.beforeEach(() => {
+    wp('reset');
+  });
+
+  test('the invite wears the watchlist word, skips Open, and opens the library', async ({ page }) => {
+    await signIn(page, MEMBER);
+    await page.goto('/');
+    const invite = page.locator('.header-library-invite');
+    await expect(invite).toBeVisible();
+    await expect(invite).toHaveClass(/is-logged-in/);
+    // A member's copy spells the shelf out as a word; the aria-label carries the
+    // same name, and no <strong> rides alongside it.
+    await expect(invite.locator('.header-library-invite-copy')).toBeVisible();
+    await expect(invite.locator('.header-library-invite-copy')).toHaveText('Watchlist');
+    await expect(invite.locator('strong')).toHaveCount(0);
+    // A rule divides the word from the menu row it rides beside, so the watchlist
+    // does not read as one more category in that menu — the same bar the search
+    // bar draws after "Catalog". It sits between the two on every layout: the
+    // dropdown on a desktop, the hamburger on a phone.
+    await expect(invite.locator('.abh-browse-nav + .header-library-invite-sep')).toHaveCount(1);
+    await expect(invite.locator('.header-library-invite-sep + .header-library-invite-copy')).toHaveCount(1);
+    await expect(page.locator('.header-library-invite-action')).toHaveCount(0);
+    await expect(invite.getByText('Open', { exact: true })).toHaveCount(0);
+    await expect(page.locator('.abh-movie-search input[type="search"]')).toBeVisible();
+    const catalog = invite.getByRole('button', { name: 'Catalog' });
+    const library = invite.getByRole('button', { name: 'Watchlist' });
+    if (mobileNav(page)) {
+      await expect(catalog).toBeHidden();
+      await expect(library).toBeHidden();
+    } else {
+      await expect(catalog).toBeVisible();
+      await expect(library).toBeVisible();
+    }
+    // Catalog is the default mode on every page, the homepage included.
+    await expect(catalog).toHaveAttribute('aria-pressed', 'true');
+    await expect(library).toHaveAttribute('aria-pressed', 'false');
+    await expectLibraryNav(page);
+
+    // The invite copy is the affordance for this tap on every layout now that
+    // neither menu row carries a watchlist hop, so the helper picks it.
+    await openMyLibrary(page);
+    await expect(page).toHaveURL(/\/library\/?$/);
+  });
+
+  test('the invite follows a member onto interior pages and My Library lives in the drawer', async ({ page }) => {
+    await signIn(page, MEMBER);
+    await page.goto('/about/');
+    const invite = page.locator('.header-library-invite');
+    await expect(invite).toBeVisible();
+    await expect(invite).toHaveClass(/is-logged-in/);
+    await expect(invite.locator('.header-library-invite-copy')).toBeVisible();
+    await expect(invite.locator('strong')).toHaveCount(0);
+    await expectLibraryNav(page);
+  });
+
+  test('the library page keeps the invite box, with the watchlist link inked current', async ({ page }) => {
+    await signIn(page, MEMBER);
+    await page.goto('/library/');
+    const invite = page.locator('.header-library-invite');
+    await expect(invite).toBeVisible();
+    await expect(invite).toHaveClass(/is-logged-in/);
+    // Standing on the shelf the link points at, it stays in the bar the way it
+    // does everywhere else, only inked gold as the page you are on.
+    const copy = invite.locator('.header-library-invite-copy');
+    await expect(copy).toBeVisible();
+    await expect(copy).toHaveText('Watchlist');
+    await expect(copy).toHaveClass(/is-current/);
+    await expect(copy).toHaveAttribute('aria-current', 'page');
+    // The watchlist left the browse menu entirely, so on the watchlist page the
+    // trigger keeps the bare "All" instead of naming the shelf you are already on.
+    const browse = page.locator('.abh-browse-menu summary');
+    await expect(browse).toHaveText('All');
+    await expect(browse).not.toHaveClass(/is-current/);
+    await expect(page.locator('.abh-movie-search input[type="search"]')).toBeVisible();
+    const library = invite.getByRole('button', { name: 'Watchlist' });
+    if (mobileNav(page)) {
+      await expect(library).toBeHidden();
+    } else {
+      await expect(library).toBeVisible();
+    }
+    // The box still opens on Catalog here rather than the member's own rows.
+    await expect(invite.getByRole('button', { name: 'Catalog' })).toHaveAttribute('aria-pressed', 'true');
+    await expect(library).toHaveAttribute('aria-pressed', 'false');
+    await expectLibraryNav(page);
+  });
+
+  test('the homepage invite docks on scroll', async ({ page }) => {
+    await signIn(page, MEMBER);
+    await page.goto('/');
+    const bar = page.locator('.navigation-outer-wrapper');
+    const box = page.locator('.header-library-invite');
+    await expect(box).toBeVisible();
+    await expect.poll(async () => bar.evaluate((el) => getComputedStyle(el).position)).toBe('sticky');
+    await page.evaluate(() => window.scrollTo(0, 800));
+    await expect.poll(async () => box.evaluate((el) => el.getBoundingClientRect().top)).toBeLessThan(80);
+    await expect(box).toBeVisible();
+    await page.evaluate(() => window.scrollTo(0, 0));
+  });
+
+  test('a journal viewing date jumps to that day on the calendar', async ({ page }) => {
+    await signIn(page, MEMBER);
+    await openWriteup(page, 0);
+    await addWatched(page);
+    await page.getByRole('link', { name: 'View Watchlist entry' }).click();
+    const date = page.locator('a.journal-viewing-date');
+    const href = await date.getAttribute('href');
+    expect(href).toMatch(/view=viewings/);
+    expect(href).toMatch(/#day-\d{4}-\d{2}-\d{2}/);
+    await date.click();
+    await expect(page).toHaveURL(/view=viewings/);
+    const hash = new URL(page.url()).hash;
+    expect(hash).toMatch(/^#day-\d{4}-\d{2}-\d{2}$/);
+    const jumped = hash.slice(5);
+    await expect(page.locator(`.abh-log-cal-day[data-date="${jumped}"]`)).toHaveClass(/is-jump/);
+  });
+
+  test('library watch filters stay on one compact row', async ({ page }) => {
+    await signIn(page, MEMBER);
+    await openWriteup(page, 0);
+    await addWatched(page);
+    await page.goto('/library/');
+    const filter = page.locator('.watch-filter');
+    await expect(filter).toBeVisible();
+    await expect(page.getByRole('radiogroup', { name: 'Watch status' })).toContainText(/Unwatched \(\d+\)/);
+    await expect(page.locator('.library-count')).toHaveCount(0);
+    const wrap = await filter.evaluate((el) => getComputedStyle(el).flexWrap);
+    expect(wrap).toBe('nowrap');
+    if (mobileNav(page)) {
+      const height = await filter.evaluate((el) => el.getBoundingClientRect().height);
+      expect(height).toBeLessThanOrEqual(44);
+    }
+  });
+
+  test('the gold library button stays gold through hover on a narrow screen', async ({ page }) => {
+    await signIn(page, MEMBER);
+    await openWriteup(page, 0);
+    await addWatched(page);
+
+    // The compact outline the narrow-screen rules give the secondary actions used
+    // to outrank every .abh-gold-hover rule, so a stuck :hover (touch devices)
+    // flattened the CTA into dark text on nothing.
+    const visit = page.getByRole('link', { name: 'View Watchlist entry' });
+    await expect(visit).toHaveCSS('background-image', /linear-gradient/);
+
+    await visit.hover();
+    await expect(visit).toHaveCSS('background-image', /linear-gradient/);
+    await expect.poll(() => visit.evaluate((el) => getComputedStyle(el).transform)).toBe('matrix(1, 0, 0, 1, 0, -2)');
+
+    // The secondary Remove button keeps its own text colour either way.
+    const remove = page.locator('.abh-remove-library');
+    const idle = await remove.evaluate((el) => getComputedStyle(el).color);
+    await remove.hover();
+    await expect.poll(() => remove.evaluate((el) => getComputedStyle(el).color)).toBe(idle);
+  });
+
+
+  test('conversation tools sit in one row, stay in flow, and the arrow returns to comments', async ({ page }) => {
+    await signIn(page, MEMBER);
+    await openWriteup(page, 0);
+    const older = `chrome-older-${Date.now()}`;
+    const newer = `chrome-newer-${Date.now()}`;
+    await postComment(page, older);
+    expect(wp('approve', { ABH_COMMENT_TOKEN: older }).ids.length).toBeGreaterThan(0);
+    await page.reload();
+    await postComment(page, newer);
+    expect(wp('approve', { ABH_COMMENT_TOKEN: newer }).ids.length).toBeGreaterThan(0);
+    await page.reload();
+
+    const tools = page.locator('.abh-comment-tools');
+    await expect(tools).toBeVisible();
+    await expect(page.locator('.abh-comment-jump')).toContainText('Add to the conversation');
+    const jumpPos = await page.locator('.abh-comment-jump-wrap').evaluate((el) => getComputedStyle(el).position);
+    expect(jumpPos).not.toBe('sticky');
+    expect(jumpPos).not.toBe('fixed');
+
+    const sort = page.locator('#abh-comment-sort-dropdown');
+    await expect(sort).toBeVisible();
+    const toolsBox = await tools.boundingBox();
+    const sortBox = await sort.boundingBox();
+    expect(toolsBox && sortBox).toBeTruthy();
+    expect(Math.abs(toolsBox.y - sortBox.y)).toBeLessThan(24);
+
+    await expect(page.locator('#respond .form-submit .abh-back-top')).toBeVisible();
+    await expect(page.locator('a.abh-back-top')).toHaveAttribute('href', '#comments');
+
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await tap(page.locator('a.abh-back-top'));
+    await expect.poll(async () =>
+      page.locator('#comments').evaluate((el) => Math.abs(el.getBoundingClientRect().top))
+    ).toBeLessThan(160);
+
+    await tap(page.locator('a.abh-comment-jump'));
+    await expect.poll(async () =>
+      page.locator('#respond').evaluate((el) => {
+        const r = el.getBoundingClientRect();
+        return r.top < window.innerHeight && r.bottom > 0;
+      })
+    ).toBe(true);
+  });
+});

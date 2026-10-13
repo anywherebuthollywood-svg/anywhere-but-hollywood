@@ -152,7 +152,7 @@ function abh_movie_share_buttons( $movie_id = 0 ) {
 		),
 		array(
 			'id'    => 'copy',
-			'label' => 'Copy Link',
+			'label' => 'Copy link',
 			'tip'   => 'Copy link',
 			'copy'  => $url,
 			'note'  => 'Link copied.',
@@ -373,7 +373,7 @@ function abh_movie_share_links_html( $movie_id ) {
 		. 'navigator.clipboard.writeText(box.value).then(done,function(){box.select();document.execCommand("copy");done();});'
 		. '}else{box.select();document.execCommand("copy");done();}});})(bs[i]);}})();';
 	return '<div class="abh-field abh-share-links">'
-		. '<label>Links to Send</label>'
+		. '<label>Links to send</label>'
 		. $inner
 		. '<p class="description">Tagged so the Landings column knows which outlet sent the reader — email reads as email, SMS as sms. Paste it into the email or the text. Nothing sends by itself.</p>'
 		. '<script>' . $js . '</script>'

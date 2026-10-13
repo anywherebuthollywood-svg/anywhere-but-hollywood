@@ -4,7 +4,7 @@ wp-config.php
 node_modules/
 test-results/
 playwright-report/
-/tests/
-/playwright.config.js
-/package.json
-/package-lock.json
+# The Playwright suite is intentionally tracked here (tests/, playwright.config.js,
+# package.json, package-lock.json) and must NOT be ignored. Ignoring it kept the
+# suite off the Kinsta remote, so the 2026-10-05 DevKinsta pull --delete removed
+# the local-only copy. Tracked-and-pushed is what makes it recoverable.

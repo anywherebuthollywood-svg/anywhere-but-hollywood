@@ -129,7 +129,7 @@ function abh_logout_confirm_die_handler( $message, $title = '', $args = array() 
 	$is_logout = is_string( $title ) && str_contains( $title, 'attempting to log out' );
 	if ( $is_logout && is_string( $message ) ) {
 		$back     = abh_logout_confirm_back_url();
-		$message .= '</p><p><a href="' . esc_url( $back ) . '">Stay Signed In</a>';
+		$message .= '</p><p><a href="' . esc_url( $back ) . '">Stay signed in</a>';
 	}
 	_default_wp_die_handler( $message, $title, $args );
 }
