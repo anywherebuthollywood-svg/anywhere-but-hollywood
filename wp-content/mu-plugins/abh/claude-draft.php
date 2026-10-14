@@ -1510,6 +1510,153 @@ function abh_claude_strip_title_restarts( $text ) {
 }
 
 /**
+ * Words in a piece of prose, punctuation dropped, for comparing two texts.
+ *
+ * @param string $text
+ * @return string[] Tokens in the order they appear, original case kept.
+ */
+function abh_claude_compare_words( $text ) {
+	$text = wp_strip_all_tags( (string) $text );
+	$text = html_entity_decode( $text, ENT_QUOTES | ENT_HTML5, 'UTF-8' );
+	$text = preg_replace( '/[^\p{L}\p{N}\'’]+/u', ' ', $text );
+	$text = trim( (string) $text );
+	if ( $text === '' ) {
+		return array();
+	}
+	$words = preg_split( '/\s+/u', $text );
+	return is_array( $words ) ? $words : array();
+}
+
+/**
+ * The runs of words a draft shares with one source text.
+ *
+ * Matching slides a window along both texts, so a run of ten words means three
+ * matching windows at the default of eight. Case and punctuation are ignored.
+ *
+ * @param string $draft
+ * @param string $source
+ * @param int    $window
+ * @return array[] Each with start, words, and the passage as the draft wrote it.
+ */
+function abh_claude_overlap_runs( $draft, $source, $window = 8 ) {
+	$window = max( 2, (int) $window );
+	$draft  = abh_claude_compare_words( $draft );
+	$source = abh_claude_compare_words( $source );
+	if ( count( $draft ) < $window || count( $source ) < $window ) {
+		return array();
+	}
+
+	$seen  = array();
+	$limit = count( $source ) - $window;
+	for ( $i = 0; $i <= $limit; $i++ ) {
+		$seen[ mb_strtolower( implode( ' ', array_slice( $source, $i, $window ) ) ) ] = true;
+	}
+
+	$runs  = array();
+	$start = -1;
+	$limit = count( $draft ) - $window;
+	for ( $i = 0; $i <= $limit; $i++ ) {
+		$key = mb_strtolower( implode( ' ', array_slice( $draft, $i, $window ) ) );
+		if ( isset( $seen[ $key ] ) ) {
+			if ( $start < 0 ) {
+				$start = $i;
+			}
+			continue;
+		}
+		if ( $start >= 0 ) {
+			$runs[] = array(
+				'start' => $start,
+				'words' => $i + $window - 1 - $start,
+			);
+			$start  = -1;
+		}
+	}
+	if ( $start >= 0 ) {
+		$runs[] = array(
+			'start' => $start,
+			'words' => count( $draft ) - $start,
+		);
+	}
+
+	$out = array();
+	foreach ( $runs as $run ) {
+		$out[] = array(
+			'start' => $run['start'],
+			'words' => $run['words'],
+			'text'  => implode( ' ', array_slice( $draft, $run['start'], $run['words'] ) ),
+		);
+	}
+	return $out;
+}
+
+/**
+ * Passages a draft shares with prose it was told not to copy.
+ *
+ * A writeup of the same film will share the title, the cast and the odd phrase
+ * either way, so short runs are noise. Twelve words in a row is the default.
+ *
+ * @param string   $draft
+ * @param string[] $sources Label => text.
+ * @param int      $min_words
+ * @return array[] Each with source, start, words, and text, longest first.
+ */
+function abh_claude_borrowed_passages( $draft, $sources, $min_words = 12 ) {
+	$min_words = max( 2, (int) $min_words );
+	$found     = array();
+	foreach ( (array) $sources as $label => $text ) {
+		if ( ! is_string( $text ) || trim( $text ) === '' ) {
+			continue;
+		}
+		foreach ( abh_claude_overlap_runs( $draft, $text ) as $run ) {
+			if ( $run['words'] < $min_words ) {
+				continue;
+			}
+			$found[] = array(
+				'source' => (string) $label,
+				'start'  => (int) $run['start'],
+				'words'  => (int) $run['words'],
+				'text'   => (string) $run['text'],
+			);
+		}
+	}
+	usort(
+		$found,
+		function ( $a, $b ) {
+			return $b['words'] <=> $a['words'];
+		}
+	);
+	return $found;
+}
+
+/**
+ * The published prose a draft for this film must not echo: the TMDB synopsis and
+ * tagline stored with the movie.
+ *
+ * Those two fields never reach the prompt, so a match here came out of the
+ * model's own memory of the film. Nothing looked for that until now.
+ *
+ * @param int    $movie_id
+ * @param string $draft
+ * @param int    $min_words
+ * @return array[]
+ */
+function abh_claude_draft_borrowings( $movie_id, $draft, $min_words = 12 ) {
+	$movie_id = (int) $movie_id;
+	$sources  = array();
+
+	$overview = trim( (string) get_post_meta( $movie_id, 'cf_overview', true ) );
+	if ( $overview !== '' ) {
+		$sources['the TMDB synopsis'] = $overview;
+	}
+	$tagline = trim( (string) get_post_meta( $movie_id, 'cf_tagline', true ) );
+	if ( $tagline !== '' ) {
+		$sources['the TMDB tagline'] = $tagline;
+	}
+
+	return abh_claude_borrowed_passages( $draft, $sources, $min_words );
+}
+
+/**
  * Claude alone, for the Search with Claude button.
  *
  * @param array  $facts
