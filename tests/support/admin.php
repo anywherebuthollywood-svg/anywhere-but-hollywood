@@ -405,6 +405,114 @@ if ( $action === 'pattern-slot' ) {
 	return;
 }
 
+if ( $action === 'landings-setup' ) {
+	if ( ! function_exists( 'abh_landings_table' ) || ! function_exists( 'abh_landing_day' ) ) {
+		echo "\nABH_JSON:" . wp_json_encode( array( 'error' => 'landings helpers missing.' ) ) . "\n";
+		return;
+	}
+	global $wpdb;
+	$days  = function_exists( 'abh_movie_admin_landing_days' ) ? abh_movie_admin_landing_days() : 90;
+	$table = abh_landings_table();
+	$since = wp_date( 'Y-m-d', time() - ( ( $days - 1 ) * DAY_IN_SECONDS ) );
+	// Above every total already in the window, so a descending sort is provable.
+	$max  = (int) $wpdb->get_var(
+		$wpdb->prepare(
+			"SELECT MAX(n) FROM ( SELECT SUM(hits) AS n FROM {$table} WHERE day >= %s GROUP BY movie_id ) abh_max",
+			$since
+		)
+	);
+	$seed = $max + 50;
+	// The Published view is published + a writeup, not held and not a draft —
+	// the same set abh_movie_admin_status_counts() counts as on_site. The seed
+	// has to land in that list for the sort to be provable.
+	$now = time();
+	$ids = $wpdb->get_col(
+		$wpdb->prepare(
+			"SELECT p.ID FROM {$wpdb->posts} p
+			WHERE p.post_type = 'movie' AND p.post_status = 'publish'
+			AND p.post_name NOT LIKE 'abhplay-%%'
+			AND EXISTS ( SELECT 1 FROM {$wpdb->postmeta} m WHERE m.post_id = p.ID AND m.meta_key = 'abh_editorial' AND TRIM(m.meta_value) <> '' )
+			AND NOT EXISTS ( SELECT 1 FROM {$wpdb->postmeta} h WHERE h.post_id = p.ID AND h.meta_key = 'abh_writeup_hold_until' AND h.meta_value+0 > %d )
+			AND NOT EXISTS ( SELECT 1 FROM {$wpdb->postmeta} d WHERE d.post_id = p.ID AND d.meta_key = 'abh_writeup_draft' AND d.meta_value = '1' )
+			AND p.ID NOT IN ( SELECT movie_id FROM {$table} WHERE day >= %s )
+			ORDER BY p.ID ASC LIMIT 1",
+			$now,
+			$since
+		)
+	);
+	$id = $ids ? (int) $ids[0] : 0;
+	if ( $id < 1 ) {
+		echo "\nABH_JSON:" . wp_json_encode( array( 'error' => 'no published movie without landings.' ) ) . "\n";
+		return;
+	}
+	// campaign is the marker cleanup deletes on; the column never shows it.
+	$day      = abh_landing_day();
+	$visitors = array(
+		'11111111111111111111111111111111',
+		'22222222222222222222222222222222',
+	);
+	$wpdb->query( 'DELETE FROM ' . abh_landings_visitors_table() . $wpdb->prepare( ' WHERE movie_id = %d', $id ) );
+	foreach ( array( array( 'facebook', $seed ), array( 'direct', 7 ) ) as $row ) {
+		$wpdb->query(
+			$wpdb->prepare(
+				"INSERT INTO {$table} (movie_id, day, channel, campaign, hits) VALUES (%d, %s, %s, %s, %d)",
+				$id,
+				$day,
+				$row[0],
+				'playwright-landings',
+				$row[1]
+			)
+		);
+	}
+	// Two browsers, so the cell can be asserted as a total and a head count.
+	foreach ( $visitors as $visitor ) {
+		abh_landing_record_visitor( $id, $day, $visitor );
+	}
+	update_option( 'abh_playwright_landing_movie', $id, false );
+	update_option( 'abh_playwright_landing_visitors', $visitors, false );
+	$total = $seed + 7;
+	echo "\nABH_JSON:" . wp_json_encode(
+		array(
+			'id'         => $id,
+			'title'      => get_the_title( $id ),
+			'total'      => $total,
+			'totalLabel' => number_format_i18n( $total ),
+			'unique'     => count( $visitors ),
+			'cell'       => number_format_i18n( $total ) . '/' . number_format_i18n( count( $visitors ) ),
+			'facebook'   => $seed,
+			'days'       => $days,
+		)
+	) . "\n";
+	return;
+}
+
+if ( $action === 'landings-cleanup' ) {
+	global $wpdb;
+	$deleted  = 0;
+	$visitors = 0;
+	$id       = (int) get_option( 'abh_playwright_landing_movie', 0 );
+	$people   = array_filter( (array) get_option( 'abh_playwright_landing_visitors', array() ) );
+	delete_option( 'abh_playwright_landing_movie' );
+	delete_option( 'abh_playwright_landing_visitors' );
+	if ( function_exists( 'abh_landings_table' ) ) {
+		$table   = abh_landings_table();
+		$deleted = (int) $wpdb->query( $wpdb->prepare( "DELETE FROM {$table} WHERE campaign = %s", 'playwright-landings' ) );
+	}
+	if ( $id > 0 && $people && function_exists( 'abh_landings_visitors_table' ) ) {
+		$in       = "'" . implode( "','", array_map( 'sanitize_text_field', $people ) ) . "'";
+		$visitors = (int) $wpdb->query(
+			$wpdb->prepare( 'DELETE FROM ' . abh_landings_visitors_table() . " WHERE movie_id = %d AND visitor IN ({$in})", $id )
+		);
+	}
+	echo "\nABH_JSON:" . wp_json_encode(
+		array(
+			'deleted'  => $deleted,
+			'visitors' => $visitors,
+		)
+	) . "\n";
+	return;
+}
+
 if ( $action === 'catalog-url' ) {
 	$q = new WP_Query(
 		array(

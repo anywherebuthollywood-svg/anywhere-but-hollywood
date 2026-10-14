@@ -1469,6 +1469,59 @@ function abh_movie_admin_photo_count( $movie_id ) {
 }
 
 /**
+ * The window the Landings column, and the sort behind it, read.
+ *
+ * One number so a cell cannot say 235 while the sort that ranks the column
+ * disagrees with it.
+ *
+ * @return int
+ */
+function abh_movie_admin_landing_days() {
+	return defined( 'ABH_LANDINGS_WINDOW_DAYS' ) ? (int) ABH_LANDINGS_WINDOW_DAYS : 90;
+}
+
+/**
+ * Landings for movie IDs on the current list screen, split by channel.
+ *
+ * The shape abh_landings_get() returns, read for the whole page at once:
+ * the column asks once per row, and two queries per row would be forty round
+ * trips for a screen of twenty. Landings are counted by the site itself — a
+ * reader's browser reports that the movie page opened, and the outlet is read
+ * from the link's utm_source.
+ *
+ * @param int $movie_id
+ * @return array{total:int,unique:int,channels:array<string,int>,days:int}
+ */
+function abh_movie_admin_landings( $movie_id ) {
+	static $map  = null;
+	static $days = 0;
+	$movie_id = (int) $movie_id;
+	if ( $map === null ) {
+		$map  = array();
+		$days = abh_movie_admin_landing_days();
+		if ( function_exists( 'abh_landings_get_many' ) ) {
+			global $wp_query;
+			$ids = array();
+			if ( isset( $wp_query->posts ) && is_array( $wp_query->posts ) ) {
+				foreach ( $wp_query->posts as $post ) {
+					$ids[] = is_object( $post ) ? (int) $post->ID : (int) $post;
+				}
+			}
+			$map = abh_landings_get_many( $ids, $days );
+		}
+	}
+	if ( isset( $map[ $movie_id ] ) ) {
+		return $map[ $movie_id ];
+	}
+	return array(
+		'total'    => 0,
+		'unique'   => 0,
+		'channels' => array(),
+		'days'     => $days > 0 ? $days : abh_movie_admin_landing_days(),
+	);
+}
+
+/**
  * Pending and Not on site are draggable only in morning order.
  *
  * That is the default list and Writeup ascending. Other columns, or
@@ -2514,7 +2567,19 @@ add_action(
 add_action(
 	'quick_edit_custom_box',
 	function ( $column, $post_type ) {
-		if ( $post_type !== 'movie' || $column !== 'abh_writeup' ) {
+		if ( $post_type !== 'movie' ) {
+			return;
+		}
+		// The list this box was opened from. The saved row comes back in a
+		// request of its own, where the URL no longer names the list, and core
+		// fires this only for the columns the list is showing, so whichever of
+		// these two the list has speaks for it: Landings where the column
+		// rides, the Writeup column beside it everywhere else.
+		$marker = abh_movie_list_shows_landings() ? 'abh_landings' : 'abh_writeup';
+		if ( $column === $marker ) {
+			echo '<input type="hidden" name="abh_list_view" value="' . esc_attr( abh_movie_admin_list_filter() ) . '" />';
+		}
+		if ( $column !== 'abh_writeup' ) {
 			return;
 		}
 		if ( ! function_exists( 'abh_user_can_compose_writeup' ) || ! abh_user_can_compose_writeup() ) {
@@ -2823,6 +2888,61 @@ function abh_movie_list_author_cell( $post_id ) {
 	echo '<a href="' . esc_url( $url ) . '">' . esc_html( $user->display_name ) . '</a>';
 }
 
+/**
+ * A Movies list column heading, with its explanation on hover.
+ *
+ * Wrapped in a span rather than set on the `th` because the heading's markup
+ * does not exist yet when this filter runs: a sortable heading is a link around
+ * a span of its own. Screen Options reads the tags off the label for its
+ * checkbox list, so the words are all that is left there.
+ *
+ * @param string $label Visible heading.
+ * @param string $help  Explanation, shown on hover.
+ * @return string
+ */
+function abh_movie_list_heading( $label, $help ) {
+	return '<span title="' . esc_attr( $help ) . '">' . esc_html( $label ) . '</span>';
+}
+
+/**
+ * Whether the Landings column belongs on the list being drawn.
+ *
+ * Landings are a reading of a live page, so the column rides the Published
+ * list alone: the queue, the drafts, the Facebook work and the catalog views
+ * are read for their own state, not for traffic.
+ *
+ * @return bool
+ */
+function abh_movie_list_shows_landings() {
+	// Quick Edit redraws one row in a request of its own, with no list in the
+	// URL: the box posts the list back, so the redrawn row keeps its columns.
+	$view = isset( $_POST['abh_list_view'] )
+		? sanitize_key( wp_unslash( $_POST['abh_list_view'] ) )
+		: abh_movie_admin_list_filter();
+	return $view === 'on_site';
+}
+
+/**
+ * The columns this plugin adds to the Movies list, in the order they appear.
+ *
+ * One list so the heading and its explanation cannot drift apart: the label is
+ * what the column shows, the help is the one short sentence hovering it says.
+ *
+ * @return array<string,array{0:string,1:string}> column => label, help.
+ */
+function abh_movie_list_headings() {
+	$headings = array(
+		'abh_writeup'  => array( 'Writeup', 'Where the writeup stands: Catalog, Draft, Needs Approval, Scheduled or Published.' ),
+		'abh_photos'   => array( 'Photos', 'How many photos are in the writeup gallery.' ),
+		'abh_media'    => array( 'Media', 'How many disc editions are on file for the film.' ),
+		'abh_facebook' => array( 'Facebook', 'Where the writeup’s Facebook post stands: Posted, When live or Not posted.' ),
+	);
+	if ( abh_movie_list_shows_landings() ) {
+		$headings['abh_landings'] = array( 'Landings', sprintf( 'Movie page opens in the last %d days and how many different people were behind them: total/unique.', abh_movie_admin_landing_days() ) );
+	}
+	return $headings;
+}
+
 add_filter(
 	'manage_movie_posts_columns',
 	function ( $cols ) {
@@ -2835,13 +2955,12 @@ add_filter(
 			}
 			$new[ $key ] = $label;
 			if ( $key === 'title' ) {
-				$new['abh_writeup']  = 'Writeup';
-				$new['abh_photos']   = 'Photos';
-				$new['abh_media']    = 'Physical Media';
-				$new['abh_facebook'] = 'Facebook';
+				foreach ( abh_movie_list_headings() as $column => $spec ) {
+					$new[ $column ] = abh_movie_list_heading( $spec[0], $spec[1] );
+				}
 			}
 			if ( $key === 'taxonomy-movie_category' ) {
-				$new[ $key ] = 'Category';
+				$new[ $key ] = abh_movie_list_heading( 'Category', 'The categories the film is filed under.' );
 			}
 		}
 		if ( $author !== null ) {
@@ -2907,6 +3026,43 @@ add_action(
 			echo esc_html( (string) $n );
 			return;
 		}
+		if ( $column === 'abh_landings' ) {
+			$land   = abh_movie_admin_landings( $post_id );
+			$n      = (int) $land['total'];
+			$unique = isset( $land['unique'] ) ? (int) $land['unique'] : 0;
+			if ( $n < 1 ) {
+				echo '<span style="color:#646970">—</span>';
+				return;
+			}
+			// Landings / people. The total leads, the second figure is how many
+			// people it took, and the outlet split rides in the tooltip so a
+			// list row stays one line.
+			$parts = array();
+			$by    = (array) $land['channels'];
+			if ( count( $by ) > 1 ) {
+				foreach ( $by as $channel => $hits ) {
+					$parts[] = ( (string) $channel === '' ? 'unknown' : (string) $channel ) . ' ' . number_format_i18n( (int) $hits );
+				}
+			}
+			$parts[] = (int) $land['days'] . ' days';
+			if ( $unique > 0 ) {
+				$parts[] = number_format_i18n( $unique ) . ' unique of ' . number_format_i18n( $n );
+			} elseif ( function_exists( 'abh_landing_visitors_since' ) && abh_landing_visitors_since() !== '' ) {
+				// Counted before the visitor table existed: a total with no
+				// people. Say so, so the dash reads as "not recorded" rather
+				// than as nobody.
+				$parts[] = 'uniques counted from ' . abh_landing_visitors_since();
+			}
+			echo '<strong title="' . esc_attr( implode( ' · ', $parts ) ) . '">';
+			echo esc_html( number_format_i18n( $n ) ) . '/';
+			if ( $unique > 0 ) {
+				echo esc_html( number_format_i18n( $unique ) );
+			} else {
+				echo '<span style="color:#646970">—</span>';
+			}
+			echo '</strong>';
+			return;
+		}
 		if ( $column !== 'abh_facebook' ) {
 			return;
 		}
@@ -2946,6 +3102,9 @@ add_filter(
 		$cols['abh_writeup']              = 'abh_writeup';
 		$cols['abh_photos']               = 'abh_photos';
 		$cols['abh_facebook']             = 'abh_facebook';
+		if ( abh_movie_list_shows_landings() ) {
+			$cols['abh_landings']       = 'abh_landings';
+		}
 		$cols['abh_media']                = 'abh_media';
 		$cols['taxonomy-movie_category']  = 'movie_category';
 		$cols['abh_author']               = 'author';
@@ -2964,7 +3123,7 @@ add_filter(
 		}
 		$orderby = isset( $_GET['orderby'] ) ? sanitize_key( wp_unslash( $_GET['orderby'] ) ) : '';
 		$order   = strtoupper( (string) $query->get( 'order' ) ) === 'DESC' ? 'DESC' : 'ASC';
-		if ( ! in_array( $orderby, array( 'abh_writeup', 'abh_photos', 'abh_facebook', 'abh_media', 'movie_category' ), true ) ) {
+		if ( ! in_array( $orderby, array( 'abh_writeup', 'abh_photos', 'abh_facebook', 'abh_media', 'abh_landings', 'movie_category' ), true ) ) {
 			return $clauses;
 		}
 		global $wpdb;
@@ -2989,6 +3148,16 @@ add_filter(
 			);
 			$nulls = $order === 'ASC' ? 'IS NULL, abh_cat.cat_name ASC' : 'IS NOT NULL, abh_cat.cat_name DESC';
 			$clauses['orderby'] = "abh_cat.cat_name {$nulls}, {$p}.post_title ASC";
+			return $clauses;
+		}
+		if ( $orderby === 'abh_landings' ) {
+			if ( ! function_exists( 'abh_landings_table' ) ) {
+				return $clauses;
+			}
+			$table = abh_landings_table();
+			$since = esc_sql( wp_date( 'Y-m-d', time() - ( ( abh_movie_admin_landing_days() - 1 ) * DAY_IN_SECONDS ) ) );
+			$clauses['join'] .= " LEFT JOIN ( SELECT movie_id, SUM(hits) AS n FROM {$table} WHERE day >= '{$since}' GROUP BY movie_id ) abh_land ON abh_land.movie_id = {$p}.ID";
+			$clauses['orderby'] = "IFNULL(abh_land.n, 0) {$order}, {$p}.post_title ASC";
 			return $clauses;
 		}
 		$clauses['join'] .= " LEFT JOIN ( SELECT post_id, MAX(meta_value) AS v FROM {$m} WHERE meta_key = 'abh_editorial' GROUP BY post_id ) abh_ed ON abh_ed.post_id = {$p}.ID";
@@ -3034,8 +3203,8 @@ add_filter(
 			'scheduled' => 'Scheduled',
 			'on_site'   => 'Published',
 			'facebook'  => 'Facebook',
-			'has_media' => 'Has Physical Media',
-			'no_media'  => 'No Physical Media',
+			'has_media' => 'Has Media',
+			'no_media'  => 'No Media',
 		);
 		$extra = array();
 		foreach ( $items as $key => $name ) {

@@ -189,6 +189,99 @@ test.describe('administrator', { tag: '@local' }, () => {
     await expect(page.getByRole('heading', { name: 'ABH Movies', exact: true, level: 1 })).toBeVisible();
     await expect(page.locator('ul.subsubsub a.current')).toContainText('Scheduled');
     await expect(page.locator('table.wp-list-table')).toBeVisible();
+    // Landings read a live page, so the column rides the Published list alone;
+    // the writeup column it sits beside stays on every list.
+    const head = page.locator('table.wp-list-table thead');
+    await expect(head.locator('th#abh_landings')).toHaveCount(0);
+    await expect(head.locator('th#abh_writeup')).toHaveCount(1);
+  });
+
+  test('only the Published list carries the Landings column', async ({ page }) => {
+    await signIn(page);
+
+    // Every list the Movies menu can open, Published aside: the empty one is
+    // the unfiltered list WordPress shows by default.
+    const lists = ['', 'catalog', 'pending', 'scheduled', 'facebook', 'has_media', 'no_media'];
+    for (const list of lists) {
+      const url = `/wp-admin/edit.php?post_type=movie${list ? `&abh_list=${list}` : ''}`;
+      await page.goto(url);
+      await expect(page.locator('table.wp-list-table thead th#abh_landings'), url).toHaveCount(0);
+    }
+
+    await page.goto('/wp-admin/edit.php?post_type=movie&abh_list=on_site');
+    await expect(page.locator('table.wp-list-table thead th#abh_landings')).toHaveCount(1);
+  });
+
+  test('the movie list shows Landings and sorts by them', async ({ page }) => {
+    const seed = wp('landings-setup');
+    if (seed.error) {
+      throw new Error(seed.error);
+    }
+
+    try {
+      await signIn(page);
+      await page.goto(
+        '/wp-admin/edit.php?post_type=movie&abh_list=on_site&orderby=abh_landings&order=desc'
+      );
+
+      const table = page.locator('table.wp-list-table');
+      await expect(table).toBeVisible();
+      await expect(table.locator('thead th#abh_landings')).toHaveText('Landings');
+
+      // Every heading this plugin adds carries its explanation on hover: one
+      // short sentence each, and the disc count goes by Media now, in the
+      // heading and in the filters.
+      const heads = {
+        abh_writeup: 'Where the writeup stands: Catalog, Draft, Needs Approval, Scheduled or Published.',
+        abh_photos: 'How many photos are in the writeup gallery.',
+        abh_media: 'How many disc editions are on file for the film.',
+        abh_facebook: 'Where the writeup’s Facebook post stands: Posted, When live or Not posted.',
+        abh_landings:
+          'Movie page opens in the last 90 days and how many different people were behind them: total/unique.',
+      };
+      for (const [column, help] of Object.entries(heads)) {
+        await expect(table.locator(`thead th#${column} span[title]`)).toHaveAttribute('title', help);
+      }
+      await expect(table.locator('thead th#abh_media')).toContainText('Media');
+      await expect(table.locator('thead th#abh_media')).not.toContainText('Physical');
+      await expect(page.locator('ul.subsubsub')).toContainText('Has Media');
+      await expect(page.locator('ul.subsubsub')).not.toContainText('Physical Media');
+
+      // Seeded above every other total in the window, so descending landings
+      // puts it first, and the cell is that same sum with its head count.
+      const row = page.locator('#the-list tr').first();
+      await expect(row).toHaveAttribute('id', `post-${seed.id}`);
+      const cell = row.locator('td.column-abh_landings');
+      await expect(cell).toHaveText(seed.cell);
+      await expect(cell.locator('strong')).toHaveAttribute(
+        'title',
+        new RegExp(
+          `facebook ${seed.facebook} · direct 7 · ${seed.days} days · ${seed.unique} unique of ${seed.total}`
+        )
+      );
+
+      // Quick Edit redraws a row in a request of its own, with no list in the
+      // URL: the box posts the list back, so a Published row keeps the column.
+      await row.hover();
+      if (await mobileNav(page)) {
+        await tap(row.locator('.toggle-row'));
+      }
+      await tap(row.locator('button.editinline'));
+      const editor = page.locator(`#edit-${seed.id}`);
+      await expect(editor).toBeVisible();
+      await editor.locator('button.save').click();
+
+      // The edit row goes only when the save lands, so this waits for the row
+      // the server drew back rather than reading the one still on screen.
+      // The row the server drew back keeps the cell where it was. What the cell
+      // says is its own question: the figure comes from the screen's batch read,
+      // and Quick Edit asks for a single row.
+      await expect(editor).toHaveCount(0);
+      await expect(page.locator('table.wp-list-table thead th#abh_landings')).toHaveCount(1);
+      await expect(page.locator(`#post-${seed.id} td.column-abh_landings`)).toHaveCount(1);
+    } finally {
+      wp('landings-cleanup');
+    }
   });
 
   test('settings tabs open their own forms', async ({ page }) => {
@@ -204,6 +297,7 @@ test.describe('administrator', { tag: '@local' }, () => {
       ['Facebook Writeups', 'facebook', 'Facebook Page ID'],
       ['Google Sign-In', 'google', 'Client ID'],
       ['Analytics', 'analytics', 'Measurement ID'],
+      ['Weekly Digest', 'digest', 'Category'],
       ['Social', 'social', 'Enable public profiles and follow'],
     ];
     for (const [name, tab, field] of tabs) {
@@ -242,6 +336,11 @@ test.describe('administrator', { tag: '@local' }, () => {
 
     await expect(page.locator(`#post-${scheduled.id}`)).toBeVisible();
     await expect(page.locator(`#post-${scheduled.id} .abh-schedule-when`)).toHaveText(scheduled.pinLabel);
+
+    // The Scheduled queue leaves the Landings column out, and the row that comes
+    // back from Quick Edit keeps that shape.
+    await expect(page.locator('table.wp-list-table thead th#abh_landings')).toHaveCount(0);
+    await expect(page.locator(`#post-${scheduled.id} td.column-abh_landings`)).toHaveCount(0);
 
     const saved = wp('schedule-check');
     if (saved.error) {
