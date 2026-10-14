@@ -483,6 +483,8 @@ test.describe('physical media refresh', () => {
       await expect(btn).not.toBeEmpty();
     }
     await expect(page.locator('#abh_editorial_physical_status')).toContainText('Primary:');
+    await expect(page.locator('#abh_physical_search_title')).toBeVisible();
+    await expect(page.locator('#abh_physical_search_year')).toBeVisible();
 
     // Compose: the same three, from the same registry.
     await openWpAdmin(page, `/wp-admin/edit.php?post_type=movie&page=abh-compose-writeup&movie=${id}`);
@@ -493,6 +495,22 @@ test.describe('physical media refresh', () => {
       await expect(btn).not.toBeEmpty();
     }
     await expect(page.locator('#abh_physical_status')).toContainText('Primary:');
+    await expect(page.locator('#abh_physical_search_title')).toBeVisible();
+    await expect(page.locator('#abh_physical_search_year')).toBeVisible();
+  });
+
+  test('a catalog title and year replace the film name for disc search', () => {
+    const check = wp('search-query');
+    expect(check.over_title).toBe('Chats perches');
+    expect(check.over_year).toBe('2005');
+    expect(check.over_original).toBe('Chats perchés');
+    expect(check.empty_title).toBe('The Case of the Grinning Cat');
+    expect(check.empty_year).toBe('2004');
+    expect(check.query_uses_aka).toBe(true);
+    expect(check.query_skips_en).toBe(true);
+    expect(check.saved).toBe(true);
+    expect(check.meta_title).toBe('Chats perches');
+    expect(check.meta_year).toBe('2005');
   });
 
   test('a film still in theatres returns no disc editions', () => {

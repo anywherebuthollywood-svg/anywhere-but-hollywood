@@ -2435,4 +2435,53 @@ if ( $action === 'orbit-alert' ) {
 	return;
 }
 
+if ( $action === 'search-query' ) {
+	$base = array(
+		'title'          => 'The Case of the Grinning Cat',
+		'year'           => '2004',
+		'original_title' => 'Chats perchés',
+	);
+	$over = function_exists( 'abh_physical_apply_search_query' )
+		? abh_physical_apply_search_query( $base, 'Chats perches', '2005' )
+		: array();
+	$empty = function_exists( 'abh_physical_apply_search_query' )
+		? abh_physical_apply_search_query( $base, '', '20' )
+		: array();
+	$queries = function_exists( 'abh_upcitemdb_search_queries' )
+		? abh_upcitemdb_search_queries( $over['title'], $over, '' )
+		: array();
+	$movie_id = wp_insert_post(
+		array(
+			'post_type'   => 'movie',
+			'post_status' => 'draft',
+			'post_title'  => 'ABH search query fixture',
+		)
+	);
+	$saved = false;
+	$from_meta = array();
+	if ( $movie_id && ! is_wp_error( $movie_id ) && function_exists( 'abh_physical_save_search_query' ) ) {
+		abh_physical_save_search_query( (int) $movie_id, 'Chats perches', '2005' );
+		$saved     = get_post_meta( (int) $movie_id, 'abh_physical_search_title', true ) === 'Chats perches'
+			&& get_post_meta( (int) $movie_id, 'abh_physical_search_year', true ) === '2005';
+		$from_meta = abh_physical_apply_search_query( $base, null, null, (int) $movie_id );
+		wp_delete_post( (int) $movie_id, true );
+	}
+	abh_test_physical_json(
+		array(
+			'over_title'     => isset( $over['title'] ) ? $over['title'] : '',
+			'over_year'      => isset( $over['year'] ) ? $over['year'] : '',
+			'over_original'  => isset( $over['original_title'] ) ? $over['original_title'] : '',
+			'empty_title'    => isset( $empty['title'] ) ? $empty['title'] : '',
+			'empty_year'     => isset( $empty['year'] ) ? $empty['year'] : '',
+			'query_uses_aka' => in_array( 'Chats perches', $queries, true ) || in_array( 'Chats perches 2005', $queries, true ),
+			'query_skips_en' => ! in_array( 'The Case of the Grinning Cat', $queries, true )
+				&& ! in_array( 'The Case of the Grinning Cat 2005', $queries, true ),
+			'saved'          => $saved,
+			'meta_title'     => isset( $from_meta['title'] ) ? $from_meta['title'] : '',
+			'meta_year'      => isset( $from_meta['year'] ) ? $from_meta['year'] : '',
+		)
+	);
+	return;
+}
+
 abh_test_physical_json( array( 'error' => 'Unknown action.' ) );

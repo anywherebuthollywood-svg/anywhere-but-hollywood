@@ -825,6 +825,8 @@ function abh_merge_movie_into( $from_id, $into_id ) {
 		'abh_claude_angle',
 		'abh_claude_related_ids',
 		'abh_claude_physical_prompt',
+		'abh_physical_search_title',
+		'abh_physical_search_year',
 	);
 	foreach ( $copy_keys as $key ) {
 		if ( get_post_meta( $into_id, $key, true ) ) {

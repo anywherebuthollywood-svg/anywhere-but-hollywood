@@ -1557,6 +1557,9 @@ function abh_claude_request_physical( $facts, $examples, $prompt = '', $source =
 	if ( abh_physical_film_in_theatres( $facts ) ) {
 		return array();
 	}
+	if ( function_exists( 'abh_physical_facts_for_catalog' ) ) {
+		$facts = abh_physical_facts_for_catalog( $facts );
+	}
 	$source = abh_physical_search_source( $source );
 	if ( $source === 'claude' ) {
 		return abh_claude_physical_from_claude( $facts, $examples, $prompt );
@@ -1642,6 +1645,14 @@ function abh_ajax_claude_physical() {
 		wp_send_json_error( array( 'message' => $facts->get_error_message() ), 400 );
 	}
 	$exclude = isset( $_POST['movie_id'] ) ? (int) $_POST['movie_id'] : 0;
+	if ( function_exists( 'abh_physical_facts_with_search' ) ) {
+		$facts = abh_physical_facts_with_search(
+			$facts,
+			isset( $_POST['search_title'] ) ? wp_unslash( $_POST['search_title'] ) : null,
+			isset( $_POST['search_year'] ) ? wp_unslash( $_POST['search_year'] ) : null,
+			$exclude
+		);
+	}
 	$prompt  = isset( $_POST['prompt'] ) ? sanitize_textarea_field( wp_unslash( $_POST['prompt'] ) ) : '';
 	$prompt  = abh_claude_trim_text( $prompt, 1500 );
 	$source  = isset( $_POST['source'] ) ? abh_physical_search_source( wp_unslash( $_POST['source'] ) ) : 'all';

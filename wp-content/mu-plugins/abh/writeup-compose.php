@@ -235,6 +235,8 @@ function abh_publish_movie_writeup( $movie_id, $args ) {
 			'angle'                     => null,
 			'related_ids'               => null,
 			'physical_prompt'           => null,
+			'physical_search_title'     => null,
+			'physical_search_year'      => null,
 			'keep_live'                 => false,
 			'skip_tmdb_fill'            => false,
 		)
@@ -316,6 +318,13 @@ function abh_publish_movie_writeup( $movie_id, $args ) {
 
 	if ( $args['physical_prompt'] !== null && function_exists( 'abh_claude_save_physical_prompt' ) ) {
 		abh_claude_save_physical_prompt( $movie_id, (string) $args['physical_prompt'] );
+	}
+	if ( ( $args['physical_search_title'] !== null || $args['physical_search_year'] !== null ) && function_exists( 'abh_physical_save_search_query' ) ) {
+		abh_physical_save_search_query(
+			$movie_id,
+			$args['physical_search_title'] !== null ? (string) $args['physical_search_title'] : get_post_meta( $movie_id, 'abh_physical_search_title', true ),
+			$args['physical_search_year'] !== null ? (string) $args['physical_search_year'] : get_post_meta( $movie_id, 'abh_physical_search_year', true )
+		);
 	}
 
 	// An already-live writeup stays on the homepage. Save draft and a future time are the ways off it.
@@ -673,9 +682,13 @@ add_action(
 .abh-compose-wrap .abh-claude-brief .abh-field { margin-bottom: 1rem; }
 .abh-compose-wrap .abh-claude-brief input[type="search"],
 .abh-compose-wrap .abh-claude-brief textarea,
-.abh-compose-wrap #abh_claude_physical_prompt { width: 100%; max-width: 100%; height: 30px; min-height: 30px; box-sizing: border-box; line-height: 28px; padding: 0 8px; }
+.abh-compose-wrap #abh_claude_physical_prompt,
+.abh-compose-wrap #abh_physical_search_title,
+.abh-compose-wrap #abh_physical_search_year { width: 100%; max-width: 100%; height: 30px; min-height: 30px; box-sizing: border-box; line-height: 28px; padding: 0 8px; }
 .abh-compose-wrap .abh-claude-brief textarea,
 .abh-compose-wrap #abh_claude_physical_prompt { resize: vertical; overflow: auto; }
+.abh-compose-wrap .abh-physical-search-fields { display: grid; grid-template-columns: minmax(12rem,1.6fr) minmax(10rem,1.2fr) 6.5rem; gap: .75rem; align-items: start; }
+@media (max-width: 782px) { .abh-compose-wrap .abh-physical-search-fields { grid-template-columns: 1fr; } }
 @media (max-width: 782px) { .abh-compose-wrap .abh-claude-brief { grid-template-columns: 1fr; } }
 .abh-compose-wrap .abh-field label { display: block; font-weight: 600; margin: 0 0 .35rem; }
 .abh-compose-wrap .abh-writeup-head { display: flex; align-items: center; justify-content: space-between; gap: .75rem; margin: 0 0 .35rem; flex-wrap: wrap; }
@@ -830,6 +843,29 @@ function abh_compose_writeup_handle_post() {
 			'fb_retracted' => true,
 			'fb_deleted'   => ! empty( $out['deleted'] ),
 			'fb_warning'   => isset( $out['warning'] ) ? (string) $out['warning'] : '',
+		);
+	}
+
+	if ( ! empty( $_POST['abh_compose_repair_link'] ) ) {
+		$movie_id = isset( $_POST['abh_movie_id'] ) ? (int) $_POST['abh_movie_id'] : 0;
+		$post     = $movie_id ? get_post( $movie_id ) : null;
+		if ( ! $post || $post->post_type !== 'movie' ) {
+			return new WP_Error( 'abh_movie', 'Open a movie before repairing its Facebook link.' );
+		}
+		if ( ! function_exists( 'abh_fb_repair_first_comment_link' ) ) {
+			return new WP_Error( 'abh_fb_repair', 'Facebook link repair is not available.' );
+		}
+		$out = abh_fb_repair_first_comment_link( $movie_id );
+		return array(
+			'movie_id'          => $movie_id,
+			'title'             => get_the_title( $movie_id ),
+			'url'               => get_permalink( $movie_id ),
+			'local'             => false,
+			'fb'                => null,
+			'fb_repaired'       => true,
+			'fb_repair_changed' => ( is_array( $out ) && ! empty( $out['changed'] ) ),
+			'fb_repair_url'     => ( is_array( $out ) && ! empty( $out['url'] ) ) ? (string) $out['url'] : '',
+			'fb_repair_error'   => is_wp_error( $out ) ? $out->get_error_message() : '',
 		);
 	}
 
@@ -1008,6 +1044,8 @@ function abh_compose_writeup_handle_post() {
 			'angle'                     => isset( $_POST['abh_claude_angle'] ) ? wp_unslash( $_POST['abh_claude_angle'] ) : null,
 			'related_ids'               => isset( $_POST['abh_claude_related_ids'] ) ? wp_unslash( $_POST['abh_claude_related_ids'] ) : null,
 			'physical_prompt'           => isset( $_POST['abh_claude_physical_prompt'] ) ? wp_unslash( $_POST['abh_claude_physical_prompt'] ) : null,
+			'physical_search_title'     => isset( $_POST['abh_physical_search_title'] ) ? wp_unslash( $_POST['abh_physical_search_title'] ) : null,
+			'physical_search_year'      => isset( $_POST['abh_physical_search_year'] ) ? wp_unslash( $_POST['abh_physical_search_year'] ) : null,
 			'keep_live'                 => $keep_live,
 		)
 	);
@@ -1489,6 +1527,8 @@ function abh_compose_movie_form_state( $movie_id ) {
 		'when'      => $when,
 		'angle'     => (string) get_post_meta( $movie_id, 'abh_claude_angle', true ),
 		'prompt'    => (string) get_post_meta( $movie_id, 'abh_claude_physical_prompt', true ),
+		'search_title' => (string) get_post_meta( $movie_id, 'abh_physical_search_title', true ),
+		'search_year'  => (string) get_post_meta( $movie_id, 'abh_physical_search_year', true ),
 		'related'   => function_exists( 'abh_claude_related_cards' ) ? abh_claude_related_cards( get_post_meta( $movie_id, 'abh_claude_related_ids', true ) ) : array(),
 		'facts'     => $facts,
 	);
@@ -1500,7 +1540,7 @@ function abh_compose_writeup_page() {
 	}
 
 	$result = null;
-	if ( isset( $_POST['abh_compose_submit'] ) || isset( $_POST['abh_compose_push_fb'] ) || isset( $_POST['abh_compose_draft'] ) || isset( $_POST['abh_compose_facts'] ) || isset( $_POST['abh_compose_pending'] ) || isset( $_POST['abh_compose_retract_fb'] ) ) {
+	if ( isset( $_POST['abh_compose_submit'] ) || isset( $_POST['abh_compose_push_fb'] ) || isset( $_POST['abh_compose_draft'] ) || isset( $_POST['abh_compose_facts'] ) || isset( $_POST['abh_compose_pending'] ) || isset( $_POST['abh_compose_retract_fb'] ) || isset( $_POST['abh_compose_repair_link'] ) ) {
 		$result = abh_compose_writeup_handle_post();
 	}
 	$draft_saved   = is_array( $result ) && ! empty( $result['draft'] ) && ! empty( $result['movie_id'] );
@@ -1508,6 +1548,7 @@ function abh_compose_writeup_page() {
 	$updated       = is_array( $result ) && ! empty( $result['updated'] ) && ! empty( $result['movie_id'] );
 	$facts_saved   = is_array( $result ) && ! empty( $result['facts_saved'] ) && ! empty( $result['movie_id'] );
 	$fb_retracted  = is_array( $result ) && ! empty( $result['fb_retracted'] ) && ! empty( $result['movie_id'] );
+	$fb_repaired   = is_array( $result ) && ! empty( $result['fb_repaired'] ) && ! empty( $result['movie_id'] );
 
 	$sticky        = is_wp_error( $result );
 	$sticky_mode   = 'tmdb';
@@ -1534,6 +1575,8 @@ function abh_compose_writeup_page() {
 	}
 	$sticky_angle      = '';
 	$sticky_prompt     = '';
+	$sticky_search_title = '';
+	$sticky_search_year  = '';
 	$sticky_related    = array();
 	$sticky_facts      = array();
 	if ( $sticky ) {
@@ -1558,13 +1601,15 @@ function abh_compose_writeup_page() {
 		$sticky_cats      = abh_compose_posted_category_slugs();
 		$sticky_angle     = isset( $_POST['abh_claude_angle'] ) ? sanitize_textarea_field( wp_unslash( $_POST['abh_claude_angle'] ) ) : '';
 		$sticky_prompt    = isset( $_POST['abh_claude_physical_prompt'] ) ? sanitize_textarea_field( wp_unslash( $_POST['abh_claude_physical_prompt'] ) ) : '';
+		$sticky_search_title = isset( $_POST['abh_physical_search_title'] ) ? sanitize_text_field( wp_unslash( $_POST['abh_physical_search_title'] ) ) : '';
+		$sticky_search_year  = isset( $_POST['abh_physical_search_year'] ) ? preg_replace( '/[^0-9]/', '', wp_unslash( $_POST['abh_physical_search_year'] ) ) : '';
 		$sticky_related   = function_exists( 'abh_claude_related_cards' ) ? abh_claude_related_cards( isset( $_POST['abh_claude_related_ids'] ) ? wp_unslash( $_POST['abh_claude_related_ids'] ) : '' ) : array();
 		if ( isset( $_POST['abh_published_at'] ) ) {
 			$sticky_when = sanitize_text_field( wp_unslash( $_POST['abh_published_at'] ) );
 		}
 		$sticky_facts = abh_compose_posted_film_facts();
 	} else {
-		$load_id = ( $draft_saved || $pending_saved || $updated || $facts_saved || $fb_retracted ) ? (int) $result['movie_id'] : ( isset( $_GET['movie'] ) ? absint( $_GET['movie'] ) : 0 );
+		$load_id = ( $draft_saved || $pending_saved || $updated || $facts_saved || $fb_retracted || $fb_repaired ) ? (int) $result['movie_id'] : ( isset( $_GET['movie'] ) ? absint( $_GET['movie'] ) : 0 );
 		if ( $load_id ) {
 			$state = abh_compose_movie_form_state( $load_id );
 			if ( is_array( $state ) ) {
@@ -1587,12 +1632,14 @@ function abh_compose_writeup_page() {
 				$sticky_when      = $state['when'];
 				$sticky_angle     = isset( $state['angle'] ) ? $state['angle'] : '';
 				$sticky_prompt    = isset( $state['prompt'] ) ? $state['prompt'] : '';
+				$sticky_search_title = isset( $state['search_title'] ) ? $state['search_title'] : '';
+				$sticky_search_year  = isset( $state['search_year'] ) ? preg_replace( '/[^0-9]/', '', $state['search_year'] ) : '';
 				$sticky_related   = isset( $state['related'] ) && is_array( $state['related'] ) ? $state['related'] : array();
 				$sticky_facts     = isset( $state['facts'] ) && is_array( $state['facts'] ) ? $state['facts'] : array();
 			}
 		}
 	}
-	$show_form    = ! is_array( $result ) || $draft_saved || $pending_saved || $updated || $facts_saved || $fb_retracted;
+	$show_form    = ! is_array( $result ) || $draft_saved || $pending_saved || $updated || $facts_saved || $fb_retracted || $fb_repaired;
 	$movie_kind   = $sticky_movie > 0 ? abh_compose_movie_kind( $sticky_movie ) : 'new';
 	$publish_ts   = abh_timestamp_from_site_datetime( $sticky_when );
 	if ( $publish_ts > time() + 30 ) {
@@ -1767,6 +1814,27 @@ function abh_compose_writeup_page() {
 			</p></div>
 			<?php if ( ! empty( $result['fb_warning'] ) ) : ?>
 				<div class="notice notice-warning"><p><?php echo esc_html( (string) $result['fb_warning'] ); ?></p></div>
+			<?php endif; ?>
+		<?php endif; ?>
+
+		<?php if ( $fb_repaired && $sticky_movie ) : ?>
+			<?php if ( ! empty( $result['fb_repair_error'] ) ) : ?>
+				<div class="notice notice-error"><p>Facebook first-comment link: <?php echo esc_html( (string) $result['fb_repair_error'] ); ?></p></div>
+			<?php elseif ( ! empty( $result['fb_repair_changed'] ) ) : ?>
+				<div class="notice notice-success is-dismissible"><p>
+					Put the first-comment link back on the Facebook Page post for <strong><?php echo esc_html( get_the_title( $sticky_movie ) ); ?></strong>.
+					The copy on the post was left as it was.
+					<?php if ( ! empty( $result['fb_repair_url'] ) ) : ?>
+						<a href="<?php echo esc_url( (string) $result['fb_repair_url'] ); ?>" target="_blank" rel="noopener">View Comment</a>
+					<?php endif; ?>
+				</p></div>
+			<?php else : ?>
+				<div class="notice notice-success is-dismissible"><p>
+					The first-comment link is already on the Facebook Page post for <strong><?php echo esc_html( get_the_title( $sticky_movie ) ); ?></strong>.
+					<?php if ( ! empty( $result['fb_repair_url'] ) ) : ?>
+						<a href="<?php echo esc_url( (string) $result['fb_repair_url'] ); ?>" target="_blank" rel="noopener">View Comment</a>
+					<?php endif; ?>
+				</p></div>
 			<?php endif; ?>
 		<?php endif; ?>
 
@@ -2087,9 +2155,21 @@ function abh_compose_writeup_page() {
 				</div>
 				<?php if ( $physical_ready ) : ?>
 				<div class="abh-field abh-claude-for-tmdb">
-					<label for="abh_claude_physical_prompt"><?php echo $physical_catalogs ? 'Search hint' : 'Prompt for Claude'; ?> <span style="font-weight:400;color:#646970">(optional)</span></label>
-					<textarea name="abh_claude_physical_prompt" id="abh_claude_physical_prompt" rows="1" placeholder="<?php echo esc_attr( 'Example: Criterion DVD in 2003 and Region A Blu-ray in 2011 only' ); ?>"><?php echo esc_textarea( $sticky_prompt ); ?></textarea>
-					<p class="description"><?php echo $physical_catalogs ? 'Prefers matching labels or formats in the catalog results. Search adds to the list; existing editions stay unless you remove them.' : 'Sent with Search with Claude. It can limit which editions to include. Search adds to the list; existing editions stay unless you remove them.'; ?></p>
+					<div class="abh-physical-search-fields">
+						<div>
+							<label for="abh_claude_physical_prompt"><?php echo $physical_catalogs ? 'Search hint' : 'Prompt for Claude'; ?> <span style="font-weight:400;color:#646970">(optional)</span></label>
+							<textarea name="abh_claude_physical_prompt" id="abh_claude_physical_prompt" rows="1" placeholder="<?php echo esc_attr( 'Example: Criterion DVD in 2003 and Region A Blu-ray in 2011 only' ); ?>"><?php echo esc_textarea( $sticky_prompt ); ?></textarea>
+						</div>
+						<div>
+							<label for="abh_physical_search_title">Catalog title <span style="font-weight:400;color:#646970">(optional)</span></label>
+							<input type="text" name="abh_physical_search_title" id="abh_physical_search_title" value="<?php echo esc_attr( $sticky_search_title ); ?>" placeholder="<?php echo esc_attr( 'e.g. Chats perchés' ); ?>" />
+						</div>
+						<div>
+							<label for="abh_physical_search_year">Catalog year <span style="font-weight:400;color:#646970">(optional)</span></label>
+							<input type="text" name="abh_physical_search_year" id="abh_physical_search_year" value="<?php echo esc_attr( $sticky_search_year ); ?>" inputmode="numeric" maxlength="4" placeholder="YYYY" />
+						</div>
+					</div>
+					<p class="description"><?php echo $physical_catalogs ? 'Prefers matching labels or formats in the catalog results. A catalog title or year is used instead of the film’s page name when discs were issued under an aka. Search adds to the list; existing editions stay unless you remove them.' : 'Sent with Search with Claude. It can limit which editions to include. A catalog title or year is used instead of the film’s page name when discs were issued under an aka. Search adds to the list; existing editions stay unless you remove them.'; ?></p>
 				</div>
 				<?php endif; ?>
 				<div class="abh-field">
@@ -2188,6 +2268,16 @@ function abh_compose_writeup_page() {
 					</p>
 					<button type="submit" name="abh_compose_retract_fb" value="1" class="button" onclick="return confirm('Delete the Facebook Page post and unlink it from this writeup?');">Take Down Facebook Post</button>
 					<p class="description">Use this after a test post. It deletes the Page post and clears the link so a scheduled writeup can still post when it goes live.</p>
+					<?php $form_fb_comment_url = $sticky_movie ? (string) get_post_meta( $sticky_movie, 'abh_fb_first_comment_url', true ) : ''; ?>
+					<?php if ( function_exists( 'abh_fb_repair_first_comment_link' ) ) : ?>
+						<button type="submit" name="abh_compose_repair_link" value="1" class="button">Repair First Comment Link</button>
+						<p class="description">
+							<?php if ( $form_fb_comment_url !== '' ) : ?>
+								First comment link: <a href="<?php echo esc_url( $form_fb_comment_url ); ?>" target="_blank" rel="noopener"><?php echo esc_html( $form_fb_comment_url ); ?></a>.
+							<?php endif; ?>
+							Use this when the Page post no longer shows the first comment link. The copy on the post is left as it is: only the link on the end is put back.
+						</p>
+					<?php endif; ?>
 				</div>
 				<?php endif; ?>
 				<?php $show_pending = in_array( $movie_kind, array( 'new', 'draft', 'catalog' ), true ); ?>
@@ -3137,6 +3227,10 @@ function abh_compose_writeup_page() {
 				fd.append("overview", overviewEl ? overviewEl.value : "");
 				var promptEl = document.getElementById("abh_claude_physical_prompt");
 				fd.append("prompt", promptEl ? promptEl.value : "");
+				var searchTitleEl = document.getElementById("abh_physical_search_title");
+				var searchYearEl = document.getElementById("abh_physical_search_year");
+				fd.append("search_title", searchTitleEl ? searchTitleEl.value : "");
+				fd.append("search_year", searchYearEl ? searchYearEl.value : "");
 				fetch(ajaxUrl, { method: "POST", body: fd, credentials: "same-origin" })
 					.then(function (r) { return r.json().then(function (json) { return { ok: r.ok, json: json }; }); })
 					.then(function (res) {

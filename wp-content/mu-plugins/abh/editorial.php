@@ -1038,9 +1038,17 @@ add_action(
 				}
 				if ( $can_physical ) {
 					$saved_prompt = (string) get_post_meta( $post->ID, 'abh_claude_physical_prompt', true );
-					echo '<p style="margin:1rem 0 .35rem"><label for="abh_claude_physical_prompt"><strong>' . ( $physical_catalogs ? 'Search hint' : 'Prompt for Claude' ) . '</strong> <span style="font-weight:400;color:#646970">(optional)</span></label></p>';
-					echo '<textarea name="abh_claude_physical_prompt" id="abh_claude_physical_prompt" rows="1" placeholder="' . esc_attr( 'Example: Criterion DVD in 2003 and Region A Blu-ray in 2011 only' ) . '" style="width:100%;max-width:100%;height:30px;min-height:30px;box-sizing:border-box;line-height:28px;padding:0 8px;resize:vertical;overflow:auto">' . esc_textarea( $saved_prompt ) . '</textarea>';
-					echo '<p class="description">' . ( $physical_catalogs ? 'Prefers matching labels or formats in the catalog results. Search adds to the list; existing editions stay unless you remove them.' : 'Sent with Search with Claude. It can limit which editions to include. Search adds to the list; existing editions stay unless you remove them.' ) . '</p>';
+					$saved_search_title = (string) get_post_meta( $post->ID, 'abh_physical_search_title', true );
+					$saved_search_year  = (string) get_post_meta( $post->ID, 'abh_physical_search_year', true );
+					echo '<div class="abh-physical-search-fields" style="display:grid;grid-template-columns:minmax(12rem,1.6fr) minmax(10rem,1.2fr) 6.5rem;gap:.75rem;align-items:start;margin:1rem 0 0">';
+					echo '<div><p style="margin:0 0 .35rem"><label for="abh_claude_physical_prompt"><strong>' . ( $physical_catalogs ? 'Search hint' : 'Prompt for Claude' ) . '</strong> <span style="font-weight:400;color:#646970">(optional)</span></label></p>';
+					echo '<textarea name="abh_claude_physical_prompt" id="abh_claude_physical_prompt" rows="1" placeholder="' . esc_attr( 'Example: Criterion DVD in 2003 and Region A Blu-ray in 2011 only' ) . '" style="width:100%;max-width:100%;height:30px;min-height:30px;box-sizing:border-box;line-height:28px;padding:0 8px;resize:vertical;overflow:auto">' . esc_textarea( $saved_prompt ) . '</textarea></div>';
+					echo '<div><p style="margin:0 0 .35rem"><label for="abh_physical_search_title"><strong>Catalog title</strong> <span style="font-weight:400;color:#646970">(optional)</span></label></p>';
+					echo '<input type="text" name="abh_physical_search_title" id="abh_physical_search_title" value="' . esc_attr( $saved_search_title ) . '" placeholder="' . esc_attr( 'e.g. Chats perchés' ) . '" style="width:100%;max-width:100%;height:30px;min-height:30px;box-sizing:border-box;line-height:28px;padding:0 8px" /></div>';
+					echo '<div><p style="margin:0 0 .35rem"><label for="abh_physical_search_year"><strong>Catalog year</strong> <span style="font-weight:400;color:#646970">(optional)</span></label></p>';
+					echo '<input type="text" name="abh_physical_search_year" id="abh_physical_search_year" value="' . esc_attr( $saved_search_year ) . '" inputmode="numeric" maxlength="4" placeholder="YYYY" style="width:100%;max-width:100%;height:30px;min-height:30px;box-sizing:border-box;line-height:28px;padding:0 8px" /></div>';
+					echo '</div>';
+					echo '<p class="description">' . ( $physical_catalogs ? 'Prefers matching labels or formats in the catalog results. A catalog title or year is used instead of the film’s page name when discs were issued under an aka. Search adds to the list; existing editions stay unless you remove them.' : 'Sent with Search with Claude. It can limit which editions to include. A catalog title or year is used instead of the film’s page name when discs were issued under an aka. Search adds to the list; existing editions stay unless you remove them.' ) . '</p>';
 				}
 				$edition_rows = function_exists( 'abh_edition_rows_for_movie' ) ? abh_edition_rows_for_movie( $post->ID ) : array();
 				echo '<p style="margin:1rem 0 .35rem"><strong>Disc editions</strong></p>';
@@ -1084,6 +1092,10 @@ add_action(
     fd.append("tmdb_id", ' . wp_json_encode( $claude_tmdb ) . ');
     var promptEl = document.getElementById("abh_claude_physical_prompt");
     fd.append("prompt", promptEl ? promptEl.value : "");
+    var searchTitleEl = document.getElementById("abh_physical_search_title");
+    var searchYearEl = document.getElementById("abh_physical_search_year");
+    fd.append("search_title", searchTitleEl ? searchTitleEl.value : "");
+    fd.append("search_year", searchYearEl ? searchYearEl.value : "");
     fetch(ajaxurl, { method: "POST", body: fd, credentials: "same-origin" })
       .then(function(r){ return r.json().then(function(json){ return { json: json }; }); })
       .then(function(res){
@@ -1163,6 +1175,19 @@ add_action(
 					);
 					echo '<p><a class="button" href="' . esc_url( $retract ) . '" onclick="return confirm(\'Delete the Facebook Page post and unlink it from this writeup?\');">Take Down Facebook Post</a></p>';
 					echo '<p class="description">Use this after a test post. It deletes the Page post and clears the link so a scheduled writeup can still post when it goes live.</p>';
+				}
+				if ( $fb_id !== '' && current_user_can( 'edit_post', $post->ID ) && function_exists( 'abh_fb_repair_first_comment_link' ) && ( ! function_exists( 'abh_fb_want_first_comment' ) || abh_fb_want_first_comment( $post->ID ) ) ) {
+					$repair = wp_nonce_url(
+						admin_url( 'admin-post.php?action=abh_fb_repair_link&movie_id=' . (int) $post->ID ),
+						'abh_fb_repair_link_' . (int) $post->ID
+					);
+					echo '<p><a class="button" href="' . esc_url( $repair ) . '">Repair First Comment Link</a></p>';
+					$fb_comment_url = (string) get_post_meta( $post->ID, 'abh_fb_first_comment_url', true );
+					$repair_note    = 'The copy on the Page post is left as it is: only the link to the comment is put back.';
+					if ( $fb_comment_url !== '' ) {
+						$repair_note = 'First comment link: <a href="' . esc_url( $fb_comment_url ) . '" target="_blank" rel="noopener">' . esc_html( $fb_comment_url ) . '</a>. ' . $repair_note;
+					}
+					echo '<p class="description">' . $repair_note . '</p>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
 				}
 				if ( $error !== '' ) {
 					echo '<p style="color:#b32d2e">Last Facebook error: ' . esc_html( $error ) . '</p>';
@@ -1323,6 +1348,13 @@ add_action(
 		}
 		if ( isset( $_POST['abh_claude_physical_prompt'] ) && function_exists( 'abh_claude_save_physical_prompt' ) ) {
 			abh_claude_save_physical_prompt( (int) $post_id, wp_unslash( $_POST['abh_claude_physical_prompt'] ) );
+		}
+		if ( function_exists( 'abh_physical_save_search_query' ) && ( isset( $_POST['abh_physical_search_title'] ) || isset( $_POST['abh_physical_search_year'] ) ) ) {
+			abh_physical_save_search_query(
+				(int) $post_id,
+				isset( $_POST['abh_physical_search_title'] ) ? wp_unslash( $_POST['abh_physical_search_title'] ) : '',
+				isset( $_POST['abh_physical_search_year'] ) ? wp_unslash( $_POST['abh_physical_search_year'] ) : ''
+			);
 		}
 		update_post_meta( $post_id, 'abh_editorial_manual', '1' );
 		if ( $text !== '' && ! get_post_meta( $post_id, 'abh_fb_post_time', true ) ) {

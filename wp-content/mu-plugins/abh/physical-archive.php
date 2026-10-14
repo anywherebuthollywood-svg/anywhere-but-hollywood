@@ -272,6 +272,9 @@ function abh_movie_ensure_physical_editions( $movie_id, $prompt = "" ) {
 	if ( is_wp_error( $facts ) || ! is_array( $facts ) || empty( $facts["title"] ) ) {
 		return array();
 	}
+	if ( function_exists( "abh_physical_facts_with_search" ) ) {
+		$facts = abh_physical_facts_with_search( $facts, null, null, $movie_id );
+	}
 	$prompt = trim( (string) $prompt );
 	if ( $prompt === "" ) {
 		$prompt = (string) get_post_meta( $movie_id, "abh_claude_physical_prompt", true );
@@ -339,6 +342,9 @@ function abh_physical_refill_upcmdb( $movie_id ) {
 	$facts = function_exists( "abh_claude_facts_from_movie" ) ? abh_claude_facts_from_movie( $movie_id ) : array();
 	if ( ! is_array( $facts ) || empty( $facts["title"] ) ) {
 		return new WP_Error( "abh_claude_film", "Could not load the film." );
+	}
+	if ( function_exists( "abh_physical_apply_search_query" ) ) {
+		$facts = abh_physical_apply_search_query( $facts, null, null, $movie_id );
 	}
 	$prompt = (string) get_post_meta( $movie_id, "abh_claude_physical_prompt", true );
 	// IMDb only: the title-search leg is a second UPCMDB request on the click
@@ -456,6 +462,9 @@ function abh_physical_refresh_movie( $movie_id ) {
 			"added"    => 0,
 			"empty"    => false,
 		);
+	}
+	if ( function_exists( "abh_physical_apply_search_query" ) ) {
+		$facts = abh_physical_apply_search_query( $facts, null, null, $movie_id );
 	}
 	$prompt   = (string) get_post_meta( $movie_id, "abh_claude_physical_prompt", true );
 	$editions = abh_upcmdb_search_editions( $facts, $prompt, true );

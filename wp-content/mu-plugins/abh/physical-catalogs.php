@@ -1067,3 +1067,121 @@ function abh_physical_catalog_settings_html() {
 	return $html;
 }
 
+/**
+ * Optional catalog title, when discs are listed under an aka rather than the
+ * film's page title.
+ *
+ * @param mixed $raw
+ * @return string
+ */
+function abh_physical_sanitize_search_title( $raw ) {
+	return sanitize_text_field( trim( (string) $raw ) );
+}
+
+/**
+ * Optional catalog year. Empty unless it is four digits.
+ *
+ * @param mixed $raw
+ * @return string
+ */
+function abh_physical_sanitize_search_year( $raw ) {
+	$year = preg_replace( '/[^0-9]/', '', (string) $raw );
+	return strlen( $year ) === 4 ? $year : '';
+}
+
+/**
+ * Keep (or clear) the optional catalog title and year with the film.
+ *
+ * @param int    $movie_id
+ * @param mixed  $title
+ * @param mixed  $year
+ */
+function abh_physical_save_search_query( $movie_id, $title, $year ) {
+	$movie_id = (int) $movie_id;
+	if ( $movie_id < 1 ) {
+		return;
+	}
+	$title = abh_physical_sanitize_search_title( $title );
+	$year  = abh_physical_sanitize_search_year( $year );
+	if ( $title === '' ) {
+		delete_post_meta( $movie_id, 'abh_physical_search_title' );
+	} else {
+		update_post_meta( $movie_id, 'abh_physical_search_title', $title );
+	}
+	if ( $year === '' ) {
+		delete_post_meta( $movie_id, 'abh_physical_search_year' );
+	} else {
+		update_post_meta( $movie_id, 'abh_physical_search_year', $year );
+	}
+}
+
+/**
+ * Swap the film's title and/or year for a catalog lookup. Empty values leave
+ * the film facts as they are. Pass null for both title and year to read the
+ * saved overrides for $movie_id.
+ *
+ * Theatrical-window checks should keep the film's own year, so this is only
+ * for catalog and Claude disc searches.
+ *
+ * @param array      $facts
+ * @param mixed|null $title
+ * @param mixed|null $year
+ * @param int        $movie_id
+ * @return array
+ */
+function abh_physical_apply_search_query( $facts, $title = null, $year = null, $movie_id = 0 ) {
+	if ( ! is_array( $facts ) ) {
+		return $facts;
+	}
+	if ( $title === null && $year === null && (int) $movie_id > 0 ) {
+		$title = get_post_meta( (int) $movie_id, 'abh_physical_search_title', true );
+		$year  = get_post_meta( (int) $movie_id, 'abh_physical_search_year', true );
+	}
+	$title = abh_physical_sanitize_search_title( $title );
+	$year  = abh_physical_sanitize_search_year( $year );
+	if ( $title !== '' ) {
+		$facts['title'] = $title;
+	}
+	if ( $year !== '' ) {
+		$facts['year'] = $year;
+	}
+	return $facts;
+}
+
+/**
+ * Carry optional catalog title/year on the facts until after the theatrical
+ * window has been judged from the film's own dates.
+ *
+ * @param array      $facts
+ * @param mixed|null $title
+ * @param mixed|null $year
+ * @param int        $movie_id
+ * @return array
+ */
+function abh_physical_facts_with_search( $facts, $title, $year, $movie_id = 0 ) {
+	if ( ! is_array( $facts ) ) {
+		return $facts;
+	}
+	$facts['_physical_search_title'] = $title;
+	$facts['_physical_search_year']  = $year;
+	$facts['_physical_search_movie'] = (int) $movie_id;
+	return $facts;
+}
+
+/**
+ * Apply a stashed catalog title/year, then drop the stash so providers never see it.
+ *
+ * @param array $facts
+ * @return array
+ */
+function abh_physical_facts_for_catalog( $facts ) {
+	if ( ! is_array( $facts ) ) {
+		return $facts;
+	}
+	$title = array_key_exists( '_physical_search_title', $facts ) ? $facts['_physical_search_title'] : null;
+	$year  = array_key_exists( '_physical_search_year', $facts ) ? $facts['_physical_search_year'] : null;
+	$movie = isset( $facts['_physical_search_movie'] ) ? (int) $facts['_physical_search_movie'] : 0;
+	unset( $facts['_physical_search_title'], $facts['_physical_search_year'], $facts['_physical_search_movie'] );
+	return abh_physical_apply_search_query( $facts, $title, $year, $movie );
+}
+
