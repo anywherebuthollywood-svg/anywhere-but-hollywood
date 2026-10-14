@@ -62,7 +62,14 @@ require_once __DIR__ . "/abh/perf.php";
 require_once __DIR__ . "/abh/movie-categories.php";
 require_once __DIR__ . "/abh/blog-single.php";
 require_once __DIR__ . "/abh/rest-api.php";
-require_once __DIR__ . "/abh/local-mail.php";
+
+// Dev-only: the local mail catcher hands wp_mail() back to core so the FPM
+// container's mhsendmail reaches Mailhog, and Live has never carried a copy.
+// Required only where a deploy put it — a one-file upload of this bootstrap
+// must not fatal the target on a module its manifest does not carry.
+if ( is_readable( __DIR__ . "/abh/local-mail.php" ) ) {
+	require_once __DIR__ . "/abh/local-mail.php";
+}
 
 add_action(
 	"init",
