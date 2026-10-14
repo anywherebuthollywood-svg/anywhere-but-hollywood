@@ -25,6 +25,11 @@ function abh_settings_tabs() {
 			"legacy"   => "abh-analytics",
 			"callback" => "abh_analytics_settings_page",
 		),
+		"digest"    => array(
+			"label"    => "Weekly Digest",
+			"legacy"   => "abh-digest",
+			"callback" => "abh_digest_settings_page",
+		),
 		"social"    => array(
 			"label"    => "Social",
 			"legacy"   => "abh-social",
