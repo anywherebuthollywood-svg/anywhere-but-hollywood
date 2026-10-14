@@ -242,6 +242,82 @@ if ( $action === 'cleanup-retract' ) {
 	return;
 }
 
+if ( $action === 'repair-link' ) {
+	$id = abh_test_facebook_pick_any();
+	if ( $id < 1 ) {
+		abh_test_facebook_json( array( 'error' => 'No published movie.' ) );
+		return;
+	}
+	if ( ! function_exists( 'abh_fb_first_comment_link_message' ) || ! function_exists( 'abh_fb_repair_first_comment_link' ) ) {
+		abh_test_facebook_json( array( 'error' => 'first-comment link repair is missing.' ) );
+		return;
+	}
+	$link  = 'https://www.facebook.com/12345?comment_id=678';
+	$other = 'https://www.facebook.com/12345?comment_id=999';
+	$stale = 'https://www.facebook.com/12345?comment_id=111';
+	$base  = "Where to watch and a place to log it:\n\nhttps://anywherebuthollywood.com/movie/cat/";
+
+	$snap = abh_test_facebook_link_snapshot( $id );
+
+	// Nothing posted to Facebook yet: the repair will not guess at a comment.
+	delete_post_meta( $id, 'abh_fb_post_id' );
+	delete_post_meta( $id, 'abh_fb_physical_comment_id' );
+	$unlinked = abh_fb_repair_first_comment_link( $id );
+
+	// Linked, but outbound posting is off on this environment, so the repair
+	// has to stop before it writes anything.
+	update_post_meta( $id, 'abh_fb_post_id', 'TEST_POST_ID' );
+	update_post_meta( $id, 'abh_fb_physical_comment_id', 'TEST_COMMENT_ID' );
+	$off       = abh_fb_repair_first_comment_link( $id );
+	$wrote_url = (string) get_post_meta( $id, 'abh_fb_first_comment_url', true );
+
+	abh_test_facebook_restore_snapshot( $id, $snap );
+
+	abh_test_facebook_json(
+		array(
+			'id'             => $id,
+			'base'           => $base,
+			'unlinked_error' => is_wp_error( $unlinked ) ? $unlinked->get_error_message() : '',
+			'off_error'      => is_wp_error( $off ) ? $off->get_error_message() : '',
+			'wrote_url'      => $wrote_url,
+			'appended'       => abh_fb_first_comment_link_message( $base, $link ),
+			'kept'           => abh_fb_first_comment_link_message( $base . "\n" . $link, $link ),
+			'replaced'       => abh_fb_first_comment_link_message( $base . "\n" . $stale, $link, $stale ),
+			'stripped'       => abh_fb_first_comment_link_message( $base . "\n" . $other, $link ),
+			'no_link'        => abh_fb_first_comment_link_message( $base, '' ),
+		)
+	);
+	return;
+}
+
+if ( $action === 'seed-repair' ) {
+	$id = abh_test_facebook_pick_any();
+	if ( $id < 1 ) {
+		abh_test_facebook_json( array( 'error' => 'No published movie.' ) );
+		return;
+	}
+	update_option( 'abh_playwright_fb_repair', array( 'id' => $id, 'snap' => abh_test_facebook_link_snapshot( $id ) ), false );
+	update_post_meta( $id, 'abh_fb_post_id', 'TEST_POST_ID' );
+	update_post_meta( $id, 'abh_fb_post_url', 'https://www.facebook.com/test' );
+	abh_test_facebook_json(
+		array(
+			'id'  => $id,
+			'url' => admin_url( 'edit.php?post_type=movie&page=abh-compose-writeup&movie=' . $id ),
+		)
+	);
+	return;
+}
+
+if ( $action === 'cleanup-repair' ) {
+	$stored = get_option( 'abh_playwright_fb_repair', null );
+	delete_option( 'abh_playwright_fb_repair' );
+	if ( is_array( $stored ) && ! empty( $stored['id'] ) && isset( $stored['snap'] ) ) {
+		abh_test_facebook_restore_snapshot( (int) $stored['id'], $stored['snap'] );
+	}
+	abh_test_facebook_json( array( 'ok' => true ) );
+	return;
+}
+
 function abh_test_facebook_gap_slug( $suffix = '' ) {
 	$suffix = preg_replace( '/[^a-z0-9-]/', '', strtolower( (string) $suffix ) );
 	return $suffix !== '' ? 'abhplay-fb-gap-' . $suffix : 'abhplay-fb-gap';

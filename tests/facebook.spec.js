@@ -173,6 +173,43 @@ test.describe('facebook traffic copy', () => {
     }
   });
 
+  test('a first-comment link can be put back on the Page post', () => {
+    const check = wp('repair-link');
+    if (check.error) {
+      throw new Error(check.error);
+    }
+    expect(check.unlinked_error).toMatch(/not linked to a Facebook Page post/i);
+    expect(check.off_error).toMatch(/turned off/i);
+    expect(check.wrote_url).toBe('');
+    const link = 'https://www.facebook.com/12345?comment_id=678';
+    expect(check.appended).toBe(`${check.base}\n${link}`);
+    expect(check.kept).toBe(check.appended);
+    expect(check.replaced).toBe(check.appended);
+    expect(check.stripped).toBe(check.appended);
+    expect(check.no_link).toBe(check.base);
+  });
+
+  test('compose can repair the first-comment link on a test Facebook post', async ({ page }) => {
+    const admin = wp('ensure', 'admin.php');
+    if (admin.error) {
+      throw new Error(admin.error);
+    }
+    const seed = wp('seed-repair');
+    if (seed.error) {
+      throw new Error(seed.error);
+    }
+    try {
+      await signIn(page);
+      await page.goto(seed.url, { waitUntil: 'domcontentloaded' });
+      const repair = page.getByRole('button', { name: 'Repair First Comment Link' });
+      await expect(repair).toBeVisible();
+      await repair.click();
+      await expect(page.getByText('Facebook first-comment link:')).toBeVisible();
+    } finally {
+      wp('cleanup-repair');
+    }
+  });
+
   test('Facebook outbound stays off Live', () => {
     const check = wp('outbound');
     if (check.error) {

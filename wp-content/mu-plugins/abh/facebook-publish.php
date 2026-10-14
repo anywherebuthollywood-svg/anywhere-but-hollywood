@@ -471,6 +471,224 @@ function abh_fb_add_first_comment_link_to_post( $movie_id, $fb_comment_id ) {
 }
 
 /**
+ * Page post message with the first-comment link on the end.
+ *
+ * Pure: the caller hands over the copy that is on the post, so a repair edits
+ * what is there instead of rewriting the post from the writeup. A link left by
+ * an earlier comment is dropped first, so a repair cannot leave two behind.
+ *
+ * @param string $message Live Page post message.
+ * @param string $link    Comment permalink to put on the post.
+ * @param string $stale   Link stored for this movie that is being replaced.
+ * @return string
+ */
+function abh_fb_first_comment_link_message( $message, $link, $stale = '' ) {
+	$message = (string) $message;
+	$link    = (string) $link;
+	if ( $link === '' ) {
+		return $message;
+	}
+	if ( stripos( $message, $link ) !== false ) {
+		return $message;
+	}
+	$stale = (string) $stale;
+	if ( $stale !== '' && $stale !== $link ) {
+		$message = str_replace( $stale, '', $message );
+	}
+	// Any other link to a Facebook comment goes too: the post should carry one
+	// link, to the comment underneath it.
+	$message = preg_replace( '~^[ \t]*https?://(?:[a-z0-9-]+\.)*facebook\.com/[^\s]*[?&]comment_id=[^\s]*[ \t]*$~imu', '', $message );
+	$message = rtrim( (string) $message );
+	if ( $message === '' ) {
+		return $link;
+	}
+	return $message . "\n" . $link;
+}
+
+/**
+ * Whether a Facebook comment is still there.
+ *
+ * @param string $comment_id Graph comment id.
+ */
+function abh_fb_comment_still_exists( $comment_id ) {
+	$comment_id = (string) $comment_id;
+	$token      = function_exists( 'abh_fb_page_token' ) ? abh_fb_page_token() : '';
+	if ( $comment_id === '' ) {
+		return false;
+	}
+	if ( $token === '' || ! function_exists( 'abh_fb_graph_get' ) ) {
+		return true;
+	}
+	$url  = add_query_arg(
+		array(
+			'fields'       => 'id',
+			'access_token' => $token,
+		),
+		'https://graph.facebook.com/' . abh_fb_graph_api_version() . '/' . rawurlencode( $comment_id )
+	);
+	$body = abh_fb_graph_get( $url );
+	if ( is_wp_error( $body ) ) {
+		// Only a "gone" answer counts; a refused read is not proof either way.
+		return ! abh_fb_graph_error_is_missing( $body );
+	}
+	return is_array( $body ) && ! empty( $body['id'] );
+}
+
+/**
+ * Graph comment id of the Page post's first comment.
+ *
+ * The stored id wins while Facebook still has that comment. Otherwise the
+ * post's own comment list is read and the first one that reads as the
+ * writeup's first comment is taken, so a post whose id was never saved can
+ * still be repaired.
+ *
+ * @param int    $movie_id Movie post ID.
+ * @param string $fb_id    Graph Page post id.
+ * @return string Empty when no comment can be identified.
+ */
+function abh_fb_find_post_first_comment( $movie_id, $fb_id ) {
+	$movie_id = (int) $movie_id;
+	$stored   = (string) get_post_meta( $movie_id, 'abh_fb_physical_comment_id', true );
+	if ( $stored !== '' && abh_fb_comment_still_exists( $stored ) ) {
+		return $stored;
+	}
+	$rows = function_exists( 'abh_fb_fetch_post_comments' )
+		? abh_fb_fetch_post_comments( $fb_id, 25 )
+		: new WP_Error( 'abh_fb_missing', 'The Facebook comment list is not available.' );
+	if ( is_wp_error( $rows ) ) {
+		return '';
+	}
+	foreach ( $rows as $row ) {
+		$cid = isset( $row['id'] ) ? (string) $row['id'] : '';
+		if ( $cid === '' ) {
+			continue;
+		}
+		if ( function_exists( 'abh_fb_graph_comment_is_page_first' ) && abh_fb_graph_comment_is_page_first( $row, $movie_id ) ) {
+			return $cid;
+		}
+	}
+	return '';
+}
+
+/**
+ * Record the comment and link a repair settled on.
+ *
+ * @param int    $movie_id   Movie post ID.
+ * @param string $comment_id Graph comment id.
+ * @param string $link       Comment permalink.
+ */
+function abh_fb_remember_first_comment_link( $movie_id, $comment_id, $link ) {
+	$movie_id = (int) $movie_id;
+	if ( $comment_id !== '' && $comment_id !== (string) get_post_meta( $movie_id, 'abh_fb_physical_comment_id', true ) ) {
+		update_post_meta( $movie_id, 'abh_fb_physical_comment_id', $comment_id );
+	}
+	if ( $link !== '' && $link !== (string) get_post_meta( $movie_id, 'abh_fb_first_comment_url', true ) ) {
+		update_post_meta( $movie_id, 'abh_fb_first_comment_url', $link );
+	}
+}
+
+/**
+ * Put the first comment's link back on an already-posted Page post.
+ *
+ * Facebook sometimes takes the comment but drops the edit that adds the
+ * comment's URL to the post, and a post made before the link existed never had
+ * one. This finds the comment again (stored id first, otherwise the post's own
+ * comment list), builds the permalink, writes it onto the Page post, and reads
+ * the post back to confirm it stayed.
+ *
+ * @param int   $movie_id Movie post ID.
+ * @param array $args {
+ *   @type bool $force Rewrite the post even when the link already reads back.
+ * }
+ * @return array|WP_Error {
+ *   @type string $url        Comment permalink now on the post.
+ *   @type string $comment_id Graph comment id the link points at.
+ *   @type bool   $changed    Whether the Page post was edited.
+ *   @type int    $attempts   How many edits it took.
+ * }
+ */
+function abh_fb_repair_first_comment_link( $movie_id, $args = array() ) {
+	$movie_id = (int) $movie_id;
+	$args     = wp_parse_args( $args, array( 'force' => false ) );
+	$post     = get_post( $movie_id );
+	if ( ! $post || $post->post_type !== 'movie' ) {
+		return new WP_Error( 'abh_fb_link_movie', 'Not a movie page.' );
+	}
+	$fb_id = (string) get_post_meta( $movie_id, 'abh_fb_post_id', true );
+	if ( $fb_id === '' ) {
+		return new WP_Error( 'abh_fb_link_nopost', 'This writeup is not linked to a Facebook Page post yet.' );
+	}
+	if ( ! abh_fb_outbound_allowed() ) {
+		return new WP_Error( 'abh_fb_disabled', abh_fb_outbound_disabled_message() );
+	}
+	if ( function_exists( 'set_time_limit' ) ) {
+		@set_time_limit( 120 );
+	}
+	$comment_id = abh_fb_find_post_first_comment( $movie_id, $fb_id );
+	if ( $comment_id === '' ) {
+		return new WP_Error( 'abh_fb_link_nocomment', 'No first comment found on the Facebook post. Post the first comment first.' );
+	}
+	$link = abh_fb_first_comment_permalink(
+		$comment_id,
+		$fb_id,
+		(string) get_post_meta( $movie_id, 'abh_fb_post_url', true )
+	);
+	if ( $link === '' ) {
+		return new WP_Error( 'abh_fb_link_nolink', 'Could not build a Facebook comment link.' );
+	}
+
+	$stored = (string) get_post_meta( $movie_id, 'abh_fb_first_comment_url', true );
+	$single = function_exists( 'abh_fb_fetch_single_post' ) ? abh_fb_fetch_single_post( $fb_id ) : null;
+	if ( ! is_array( $single ) || ! isset( $single['message'] ) ) {
+		return new WP_Error( 'abh_fb_link_unreadable', 'Facebook did not return the Page post, so the first-comment link could not be checked. Try again in a minute.' );
+	}
+	$live = (string) $single['message'];
+	if ( trim( $live ) === '' ) {
+		return new WP_Error( 'abh_fb_link_empty', 'The Page post has no copy to add the first-comment link to.' );
+	}
+
+	$out = array(
+		'url'        => $link,
+		'comment_id' => $comment_id,
+		'changed'    => false,
+		'attempts'   => 0,
+	);
+
+	if ( empty( $args['force'] ) && stripos( $live, $link ) !== false ) {
+		// Already on the post: only the bookkeeping needed writing.
+		abh_fb_remember_first_comment_link( $movie_id, $comment_id, $link );
+		return $out;
+	}
+
+	$want = abh_fb_first_comment_link_message( $live, $link, $stored );
+	if ( $want === '' ) {
+		return new WP_Error( 'abh_fb_link_empty', 'The Page post has no copy to add the first-comment link to.' );
+	}
+	$out['changed'] = true;
+
+	$verified = false;
+	do {
+		$out['attempts']++;
+		$body = abh_fb_graph_post( rawurlencode( $fb_id ), array( 'message' => $want ) );
+		if ( is_wp_error( $body ) ) {
+			return $body;
+		}
+		$check = abh_fb_fetch_single_post( $fb_id );
+		$now   = ( is_array( $check ) && isset( $check['message'] ) ) ? (string) $check['message'] : '';
+		if ( $now !== '' && stripos( $now, $link ) !== false ) {
+			$verified = true;
+			break;
+		}
+	} while ( $out['attempts'] < 2 );
+
+	if ( ! $verified ) {
+		return new WP_Error( 'abh_fb_link_unverified', 'Facebook did not keep the first-comment link on the Page post. Try again in a minute.' );
+	}
+	abh_fb_remember_first_comment_link( $movie_id, $comment_id, $link );
+	return $out;
+}
+
+/**
  * Image MIME types Facebook's photo upload accepts.
  *
  * @return string[]
@@ -2159,6 +2377,63 @@ add_action(
 		}
 		wp_safe_redirect( $redirect );
 		exit;
+	}
+);
+
+add_action(
+	'admin_post_abh_fb_repair_link',
+	function () {
+		$movie_id = isset( $_GET['movie_id'] ) ? (int) $_GET['movie_id'] : 0;
+		if ( $movie_id < 1 || ! current_user_can( 'edit_post', $movie_id ) ) {
+			wp_die( esc_html__( 'You cannot repair this Facebook post.', 'abh' ) );
+		}
+		check_admin_referer( 'abh_fb_repair_link_' . $movie_id );
+		$notice_key = 'abh_fb_repair_notice_' . get_current_user_id();
+		if ( ! function_exists( 'abh_fb_repair_first_comment_link' ) ) {
+			set_transient( $notice_key, array( 'ok' => false, 'error' => 'Facebook link repair is not available.' ), 120 );
+		} else {
+			$out = abh_fb_repair_first_comment_link( $movie_id );
+			if ( is_wp_error( $out ) ) {
+				set_transient( $notice_key, array( 'ok' => false, 'error' => $out->get_error_message() ), 120 );
+			} else {
+				set_transient( $notice_key, array_merge( array( 'ok' => true ), $out ), 120 );
+			}
+		}
+		// Come back to the screen that asked, so the movie editor and the
+		// Facebook table both land where the button was clicked.
+		$redirect = wp_get_referer();
+		if ( ! is_string( $redirect ) || $redirect === '' ) {
+			$redirect = get_edit_post_link( $movie_id, 'raw' );
+		}
+		if ( ! is_string( $redirect ) || $redirect === '' ) {
+			$redirect = admin_url( 'edit.php?post_type=movie' );
+		}
+		wp_safe_redirect( $redirect );
+		exit;
+	}
+);
+
+add_action(
+	'admin_notices',
+	function () {
+		$key  = 'abh_fb_repair_notice_' . get_current_user_id();
+		$note = get_transient( $key );
+		if ( ! is_array( $note ) ) {
+			return;
+		}
+		delete_transient( $key );
+		if ( empty( $note['ok'] ) ) {
+			echo '<div class="notice notice-error"><p>Facebook first-comment link: ' . esc_html( (string) ( isset( $note['error'] ) ? $note['error'] : 'Repair failed.' ) ) . '</p></div>';
+			return;
+		}
+		echo '<div class="notice notice-success"><p>';
+		echo empty( $note['changed'] )
+			? 'The first-comment link is already on the Facebook Page post.'
+			: 'Put the first-comment link back on the Facebook Page post.';
+		if ( ! empty( $note['url'] ) ) {
+			echo ' — <a href="' . esc_url( (string) $note['url'] ) . '" target="_blank" rel="noopener">View Comment</a>';
+		}
+		echo '</p></div>';
 	}
 );
 

@@ -511,6 +511,13 @@ class ABH_FB_Performance_Table extends WP_List_Table {
 		if ( $item['fb_url'] !== '' ) {
 			$links[] = '<a href="' . esc_url( $item['fb_url'] ) . '" target="_blank" rel="noopener">Facebook</a>';
 		}
+		if ( function_exists( 'abh_fb_repair_first_comment_link' ) ) {
+			$repair  = wp_nonce_url(
+				admin_url( 'admin-post.php?action=abh_fb_repair_link&movie_id=' . (int) $item['id'] ),
+				'abh_fb_repair_link_' . (int) $item['id']
+			);
+			$links[] = '<a href="' . esc_url( $repair ) . '">Repair link</a>';
+		}
 		if ( $links ) {
 			$html .= '<div class="row-actions">' . implode( ' | ', $links ) . '</div>';
 		}
