@@ -337,7 +337,7 @@ function abh_fb_performance_page() {
 	echo '<div class="wrap"><h1>Facebook Performance</h1>';
 	echo $notice; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
 	echo '<p>Writeups posted to the Facebook Page. Likes, comments, and shares come from the post. Views and viewers need a Page token with <code>read_insights</code>.</p>';
-	echo '<p><strong>Landings</strong> is counted by the site itself: a reader\'s browser reports that the movie page opened, and the source is read from the link\'s <code>utm_source</code>, so it works the same for any outlet, not only Facebook. The split shows underneath when more than one outlet delivered readers. Sign-in as staff, bots, and addresses listed under Settings → Analytics are excluded; signed-in library members count.</p>';
+	echo '<p><strong>Landings</strong> is counted by the site itself: a reader\'s browser reports that the movie page opened, and the source is read from the link\'s <code>utm_source</code>, so it works the same for any outlet, not only Facebook. The split shows underneath when more than one outlet delivered readers. Sign-in as staff, previews, bots, and addresses listed under Settings → Analytics are excluded; signed-in library members count.</p>';
 	if ( function_exists( 'abh_fb_page_token' ) && abh_fb_page_token() !== '' && ! abh_fb_insights_has_read_scope() ) {
 		echo '<div class="notice notice-warning"><p>This token cannot read Views / Viewers yet. In Graph API Explorer, add <code>read_insights</code>, generate a Page token, and paste it under Settings → Facebook writeups.</p></div>';
 	}
