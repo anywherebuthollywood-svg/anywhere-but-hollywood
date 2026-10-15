@@ -61,7 +61,10 @@ leave that finding and a word the pages carry not traded down for a softer one o
 the check's own, a verb a draft lays over a list of deeds read deed by deed with
 the pages' own thefts named in its place, the purpose clause a draft hangs over
 them read the same way against the page's own reason for each, a check's own count
-read against its own list, a verb a draft writes read as the bound of the claim it
+read against its own list,
+a reason a draft hangs on a deed read off the page's own reason for it with the
+check's own wording named as a third no page gives and the page's own hedge read
+whole before any second page's finding, a verb a draft writes read as the bound of the claim it
 stands in with a hint at another word left to the words to write,
 every detail in one
 carried by the sources the finding names, a set a draft's own sentence gathers
@@ -83,6 +86,9 @@ read off the page that tells it when it has no page of its own, with the year of
 earlier work the page's own and no decade or country the pages do not give,
 an ending read off the page's own words for it with the change read as a claim
 with two sides and the page's quotation left as the quoted person's words,
+a hook's prizes read one at a time off the film's own award list with the page's
+own name for the festival and the prize and a nomination kept apart from a prize,
+and a name the draft never mentions given with the page's own words for the part,
 and a draft that ends on where a film stands taking the source's own count,
 stated the way a source states it rather than as a grouping the check assembled,
 that is worth building on, and that a clean report is not finished without when
@@ -92,7 +98,7 @@ is pinned by
 two PHP harnesses, neither of which calls the provider:
 
 ```bash
-# Offline: the handler against a stub WordPress. 399 assertions, no site.
+# Offline: the handler against a stub WordPress. 412 assertions, no site.
 docker run --rm -v "$PWD":/app php:7.4-cli php /app/tests/support/fact-check.php
 
 # Live: the real site's options, AJAX door and meter, and the films the check
