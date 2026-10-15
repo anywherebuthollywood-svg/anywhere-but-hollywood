@@ -37,7 +37,9 @@ distillation of it, so a claim a draft shares with the record is still unchecked
 a sentence more specific than that one-line synopsis goes to a plot summary
 instead, and what happens in the film is a claim whether or not it names anyone:
 the scene a draft opens on and who it leaves alive at the end are the two a draft
-is least likely to have checked)
+is least likely to have checked, and the real people and events behind the film
+are claims among them, the maker's own life read off his page and his own words
+rather than off a scene the film invents)
 and the echo check on the report it hands back, the shape the report is held to
 (findings, each part of a sentence judged on its own both ways, the part that
 failed, the word a claim the sources do carry hangs on it that they do not and
@@ -48,18 +50,20 @@ them, and an example among examples included, the page a fact is on named rather
 than the site, by its own title and only where it carries the fact, a reading the
 film supports left to the writer whether it is a degree or what the film means by
 what it shows, then at most one `Hook:` line — the record's director or a lead
-the draft never names, read off the draft's own text, then money, distribution,
-awards or a near miss, an award named with the award, the year a source gives it,
-the film it was won for and the page's own name for it, and a draft that ends on
-where a film stands taking the source's own count, stated the way a source states
-it rather than as a grouping the check assembled, that is worth building on, and
-that a clean report is not finished without when the record or the search holds
-one), the meter, and the record a finished check leaves on the film —
+the draft never names, read off the draft's own text, and the part a film is
+built on among those names, with what a page carries about the man behind it,
+then money, distribution, awards or a near miss, an award named with the award,
+the year a source gives it, the film it was won for and the page's own name for
+it, and a draft that ends on where a film stands taking the source's own count,
+stated the way a source states it rather than as a grouping the check assembled,
+that is worth building on, and that a clean report is not finished without when
+the record or the search holds one), the meter, and the record a finished check
+leaves on the film —
 is pinned by
 two PHP harnesses, neither of which calls the provider:
 
 ```bash
-# Offline: the handler against a stub WordPress. 322 assertions, no site.
+# Offline: the handler against a stub WordPress. 326 assertions, no site.
 docker run --rm -v "$PWD":/app php:7.4-cli php /app/tests/support/fact-check.php
 
 # Live: the real site's options, AJAX door and meter, and the films the check

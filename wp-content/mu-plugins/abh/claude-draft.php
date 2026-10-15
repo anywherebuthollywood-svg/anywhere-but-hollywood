@@ -3780,14 +3780,70 @@ function abh_claude_fact_check_note( $movie_id ) {
  * keeps out of a finding, and the hook rule now takes the award's name, and the
  * page, from that page.
  *
+ * The next round set a film's inventions in the maker's own life, which the claim list
+ * had not reached. The Au revoir les enfants (1987) draft opens on a director who waited
+ * more than forty years and could tell it only by calling it fiction, and closes on "the
+ * price one unthinking act can carry for the rest of a life". The pages carry the
+ * waiting and the fiction and not the rest of it: the film's closing voice-over is
+ * Malle's "plus de quarante ans ont passé", the Genèse section of the film article on
+ * French Wikipedia has him refusing to touch the story for years ("j'ai purement et
+ * simplement refusé de m'y attaquer"), and the shoot ran 26 January to 27 March 1987,
+ * when he was 54. He died in November 1995 at 63, so May Fools (1990), Damage (1992) and
+ * Vanya on 42nd Street (1994) were still to come, and "near the end of his life" is the
+ * draft's framing of a man with three features and eight years left to him. The part the
+ * draft gives him is the film's too: the plot has Julien give Bonnet away by looking in
+ * his direction, the film article's account of the real events says the betrayer is
+ * clearer in the film than in history, the friendship between the two boys is invented
+ * (Billard's Le Rebelle solitaire, by way of the same Genèse section, where Malle's
+ * regret at never having had it is one of the things that motivated the film), and the
+ * one thing his own words carry is a guilt he kept rather than a part he played: "une
+ * culpabilité que j'ai gardée et qui a certainement influencé ma vie", in Positif by way
+ * of the Père Jacques site, whose own sentence on the look ends "Peut-être…". Our check
+ * named the third claim of the three, the ending drawn from a memory the camp ledgers
+ * replaced (Los Angeles Times, 18 February 1988: the friend "marched directly from the
+ * train to the gas chamber at Auschwitz", recorded in a ledger), and left the other two
+ * standing. The competing check caught those two, missed the three ours named, and
+ * traded the draft's "his part in it" for a line of its own, "the guilt of a witness who
+ * had done nothing wrong", which the man's words do not carry either, its opening
+ * sentence counting three claims against a list of two fixes. So the claim list now
+ * reads the real people and events behind the film as claims like any other, with the
+ * maker's own life read off his page and his own words rather than off the film.
+ *
+ * The hook on the same draft is the loser's case the record's-names entry was waiting
+ * for. It went to the money, Malle turned down at Gaumont and by Claude Berri, who told
+ * him war stories bored everyone, and backed by Marin Karmitz's MK2 for half the
+ * producer's receipts, then to the Golden Lion that followed, while the page whose names
+ * were being read says in its own lead that the film "is based on the actions of Père
+ * Jacques", the priest whose farewell gives the film its title, played by Philippe
+ * Morier-Genoud and unnamed in a draft that names Malle and both boys. The line was
+ * there to take on the same page: its account of the actual events has the priest
+ * arrested with the three Jewish boys, dead a week after the liberation of Mauthausen
+ * after refusing to leave until the last French prisoner was repatriated, and honored by
+ * Yad Vashem forty years later, which that article and the Père Jacques page both date
+ * to 1985; and the awards the check did not name are the seven Césars of 1988 including
+ * Best Film and Best Director, the Louis-Delluc for 1987, and the two Academy Award
+ * nominations, both lost. The competing check had the priest and the Césars in hand and
+ * spent them on an "Accurate:" list and a "Worth adding:" list, which is the draft
+ * advice the shape forbids and, for the priest, half a hook. The omission rule now reads
+ * the part a film is built on among the names the record holds.
+ *
  * The footing does not move. "Paid" stays at two. The money word stands as it was,
  * against the $3 million the film article's infobox gives and no source calling that
  * budget modest. The box office is still a watch item and no worse: the article's
  * infobox gross reads $17 million on Box Office Mojo's figure, against the $15.9
  * million the last hook quoted as the record's. The two source names nobody here has
  * found stand, the BAFTA heritage notes and the Los Angeles Times piece on Antonia's
- * Line. The near miss went unused again, Hong Kong's submission for the 73rd Academy
- * Awards, which was not nominated.
+ * Line. The Los Angeles Times archive URL works where the paper's login page does not,
+ * which is how this round's 18 February 1988 piece was read, and the Antonia's Line
+ * piece sits in the same archive. Two source names joined them from this round: the
+ * money behind Au revoir les enfants as the hook told it, Berri telling Malle that war
+ * stories bored everyone and Karmitz's MK2 backing the film for half the producer's
+ * receipts, hangs on a Le Monde piece and a BFI Player page nobody here has read, while
+ * French Wikipedia's Développement section has Malle producing through his own Nouvelles
+ * éditions de films with Karmitz's MK2 Productions as associate producer and distributor.
+ * The near miss went unused again, Hong Kong's submission for the 73rd Academy Awards,
+ * which was not nominated, and so did this round's: the two Academy Award nominations the
+ * film lost, with the Golden Lion and the Césars it won beside them.
  *
 
  * @param array  $facts
@@ -3798,6 +3854,7 @@ function abh_claude_fact_check_messages( $facts, $text ) {
 	$system = 'You fact-check first drafts for Anywhere But Hollywood, a site about cult, independent, and international film.'
 		. ' Use the web_search tool to check the factual claims in the draft: names, dates, places, cast, crew, awards, box office, release details, certification, runtime, how the film was written and shot, and what the film states about its own story and characters.'
 		. ' Who a character is, what they want, why they do it, how they end up, and what happens in the film are claims like any other, whether or not the sentence names anyone: the scene a draft opens on and who it leaves alive at the end are the two it is least likely to have checked.'
+		. " Claims about the real people and events behind the film are claims like any other, and the maker's own life is one of them: how old he was when he made it and what he made afterwards are read off his page and the work it lists, and what he did or felt in the events the film is based on is read off what he said and what the sources say happened, never off the film, because a scene the film invents belongs to the film. Malle was 54 through the shoot of Au revoir les enfants and made three more features before his death eight years later, so near the end of his life is the draft's framing, and the look that gives the boy away is the film's own scene, so his part in it is the film's invention read onto the man, while the guilt the sources do carry is the one his own words keep."
 		. "\n\nRules:\n"
 		. "- Report only the claims that are wrong or that you could not confirm. When a claim is right, leave it out.\n"
 		. "- Start each finding on its own line with a hyphen, in this shape: the claim as written - what you found - the source name.\n"
@@ -3807,7 +3864,7 @@ function abh_claude_fact_check_messages( $facts, $text ) {
 		. "- The synopsis and tagline in the facts are third-party copy, there to show you the film the draft is describing. Never quote them and never reuse their wording in a finding.\n"
 		. "- Never rewrite the writeup. Never comment on style, grammar, or length. Facts only.\n"
 		. "- Write findings and nothing else. No headings, no sections, and no praise for what is right.\n"
-		. "- You may end with one line that starts with Hook: naming a fact from the search or the film's own record that is worth building the writeup around. Read the record's own names against the draft's text first. When the record's director or the leading names in its cast are missing from the draft, the name the draft never mentions is the line, because the record carries it and the draft's silence is the gap. When the draft has named them, the facts that earn the line when the draft leaves them out are how the money was raised and who put it up, who released the film, awards and nominations, and near misses. An award the line counts is named with the award and the year a source gives it, because a ceremony lags a film and the year is half of what makes the line usable: Best Screenplay - Adaptation is the New Zealand Film and TV Awards, 1987, on a 1985 film. The name is the one the page the fact is read on gives it, and that page is named rather than the site, because one prize carries a name in each language: the Cannes 2000 award is the Technical Grand Prize on this film's own page and on the festival's own 2000 results page, and the French palmarès labels the same prize after the commission that gives it, so a name brought over from the other language's page is the check's wording for the prize. The film is named with the award too, because a trilogy shares its crew and a prize drifts between the films in it: the Technical Grand Prize at Cannes 2000 is the one this film won, taken by Christopher Doyle, Mark Lee Ping-bing and William Chang, and 2046, the film that completes the trilogy, won nothing at Cannes, where the 2004 technical award went to Éric Gautier. When the draft's own line is about where a film stands, in its country's cinema or in a genre, the fact that earns the hook is the count the sources state for that standing, a sweep or a first they name themselves, rather than one of ten awards a film won. The line states what a source states and nothing you assembled: no grouping, trilogy, era, or first, middle or last of anything the sources do not name that way themselves. A clean report is when the hook is worth most, because it is then the only thing the check has to say, and a clean report is not finished at the clean line: when the record or the search holds a name, an award, the money or a near miss the draft leaves out, that hook goes under No factual problems found. and the report ends there. A clean line on its own is for a film with none of those facts missing. One line, and no other suggestions.\n"
+		. "- You may end with one line that starts with Hook: naming a fact from the search or the film's own record that is worth building the writeup around. Read the record's own names against the draft's text first. When the record's director or the leading names in its cast are missing from the draft, the name the draft never mentions is the line, because the record carries it and the draft's silence is the gap. The part a film is built on counts among those names, and the page the names are read off says so in its own lead: Au revoir les enfants is based on the actions of Père Jacques, the priest whose farewell gives the film its title and who is played by Philippe Morier-Genoud, and the same page's account of the actual events carries his arrest with the three boys, his death weeks after the liberation of Mauthausen, and Yad Vashem naming him in 1985, so a draft that names the director and the two boys and never names the priest leaves the film's own subject to a hook that went to the money. When the draft has named them, the facts that earn the line when the draft leaves them out are how the money was raised and who put it up, who released the film, awards and nominations, and near misses. An award the line counts is named with the award and the year a source gives it, because a ceremony lags a film and the year is half of what makes the line usable: Best Screenplay - Adaptation is the New Zealand Film and TV Awards, 1987, on a 1985 film. The name is the one the page the fact is read on gives it, and that page is named rather than the site, because one prize carries a name in each language: the Cannes 2000 award is the Technical Grand Prize on this film's own page and on the festival's own 2000 results page, and the French palmarès labels the same prize after the commission that gives it, so a name brought over from the other language's page is the check's wording for the prize. The film is named with the award too, because a trilogy shares its crew and a prize drifts between the films in it: the Technical Grand Prize at Cannes 2000 is the one this film won, taken by Christopher Doyle, Mark Lee Ping-bing and William Chang, and 2046, the film that completes the trilogy, won nothing at Cannes, where the 2004 technical award went to Éric Gautier. When the draft's own line is about where a film stands, in its country's cinema or in a genre, the fact that earns the hook is the count the sources state for that standing, a sweep or a first they name themselves, rather than one of ten awards a film won. The line states what a source states and nothing you assembled: no grouping, trilogy, era, or first, middle or last of anything the sources do not name that way themselves. A clean report is when the hook is worth most, because it is then the only thing the check has to say, and a clean report is not finished at the clean line: when the record or the search holds a name, an award, the money or a near miss the draft leaves out, that hook goes under No factual problems found. and the report ends there. A clean line on its own is for a film with none of those facts missing. One line, and no other suggestions.\n"
 		. "- Never invent a source. Never treat your own memory of the film as a finding. A scene, a notice, a line of on-screen text, or a name that no source carries stays out of the finding, and a detail the sources you name do not carry does not ride along inside it, an example among examples included: a list of cutouts, a cast list or a set of figures carries only the items in it, and a set a draft's own sentence gathers is read member by member the same way: a household, a circle or a following cannot hold a man the sources keep in his own house, so Crooked Finger, who refuses to leave his house, is not of Antonia's household, and a set's name is read the same way, because a name a draft gives a set is a claim like a member of it: the sources call Wong's three films an informal trilogy and give the set no name, so a draft's Love Trilogy for them is the draft's wording rather than theirs. Name the page that carries the fact rather than the site, because a site is a shelf and a page is where a fact is read: an article whose plot has been rewritten since is not the page the fact was on, a redirect is a signpost rather than a page, so the article is Antonia's Line and Antonia (1995 film) only arrives there, and a page named beside a fact has to be the page that carries it, since the article that gives the budget gives Meteor Film as the distributor and First Look Pictures is another page's fact. When the search turned up nothing either way, say the claim was unconfirmed. When a source contradicts the claim, report what that source says: the search found an answer, so the claim is wrong, not unconfirmed.\n"
 		. "- When every checkable claim holds up, reply with one line: No factual problems found.\n"
 		. "- Do not use em dashes. Use commas and periods.\n"
