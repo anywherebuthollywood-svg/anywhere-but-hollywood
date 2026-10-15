@@ -18,6 +18,17 @@ about a film.
   and street-date spine that turns an edition into news ("going out of print",
   "back in print", "coming soon"), who fills it, and the specific changes the
   "More Like This" ranking needs.
+- **[tmdb-prose-audit.md](tmdb-prose-audit.md)** — what the published writeups
+  actually share with the TMDB synopsis and tagline stored on the same film: the
+  method, the control that sets the noise floor, the eight hits and what they are
+  made of, the deployment gap that stops the check running on live, and why the
+  gate belongs at 8 words rather than 12.
+- **[tmdb-compliance.md](tmdb-compliance.md)** — what TMDB's API terms actually
+  bind us to (attribution, the six-month cache ceiling, non-sublicensable, and
+  the clause reserving AI rights to TMDB), the two credit-block defects that were
+  wrong and are now fixed, how the ceiling on derived plot beats is wired into the
+  refresh cycle and the one product call that wiring left open, and the
+  commercial-licence question that is still open and no commit can close.
 
 ## Status
 
@@ -27,7 +38,8 @@ legal standing so the decision is not re-made from scratch later, but nothing is
 being built against it now.
 
 Both documents are **proposals awaiting decisions**, and this work sits on the
-`physical_media_search_updates` branch beside the Orbit leg.
+`physical_media_search_updates` branch beside the Orbit leg. `tmdb-prose-audit.md`
+is the exception: a record of what was measured, not a proposal.
 
 ## Why these live here
 
