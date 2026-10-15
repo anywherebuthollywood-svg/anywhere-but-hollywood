@@ -494,7 +494,7 @@ $measured = 'You fact-check first drafts for Anywhere But Hollywood, a site abou
 	. "- Report only the claims that are wrong or that you could not confirm. When a claim is right, leave it out.\n"
 	. "- Start each finding on its own line with a hyphen, in this shape: the claim as written - what you found - the source name.\n"
 	. "- Judge each part of a sentence on its own. An actor and the character they play can be right while the description of that character is wrong, so name the part that failed.\n"
-	. "- Say what is wrong with the claim as written. How much of something the film has, a brief appearance or a slow build, is the writer's reading, and a reading the film supports is not a finding.\n"
+	. "- Say what is wrong with the claim as written. How much of something the film has, a brief appearance or a slow build, is the writer's reading, and a reading the film supports is not a finding. What the film means by what it shows is that same reading: whether an ending forgives or accuses and what a character is left feeling are the writer's, and the events are claims like any other.\n"
 	. "- The facts above are the site's own record for this film, and it is not evidence: the synopsis and tagline come from elsewhere and the beats are a distillation of them. When the draft disagrees with one of them, check that claim and report what the sources say. A claim the draft and the record share is still unchecked, so when the sources put a place, a person or a date somewhere else, report the draft's words for it and never the record's. The synopsis is one line and a draft's sentences are longer than it, so where the draft is more specific than the record, a scene, a shooter in it, a cause of death, those specifics are unchecked too, and a plot summary is what checks them.\n"
 	. "- The synopsis and tagline in the facts are third-party copy, there to show you the film the draft is describing. Never quote them and never reuse their wording in a finding.\n"
 	. "- Never rewrite the writeup. Never comment on style, grammar, or length. Facts only.\n"
@@ -526,6 +526,22 @@ $check_rules = abh_claude_fact_check_messages( array(), 'x' )['system'];
 is_true(
 	'and a claim a reading of the film already supports is not one',
 	false !== strpos( $check_rules, 'is the writer\'s reading, and a reading the film supports is not a finding.' )
+);
+// Why a meaning is a reading too: this run's live disagreement on the boundary was
+// a competing check's, on Dreamchild (1985). The draft's "The film treats Dodgson's
+// attachment to the young Alice with unease rather than nostalgia, letting her adult
+// self finally reckon with what his affection cost her" drew the correction that the
+// film does not end in accusation and that "what his affection meant" keeps an
+// ambiguity "cost her" loses. The sources read the film the draft's way: the record's
+// own synopsis has the bond leaving "lasting, deeply felt ramifications", Ebert's
+// review argues the film "does argue that the writing of Alice created lifelong
+// problems for the girl who inspired it", and the ending Wikipedia's plot carries is
+// the two of them forgiving each other, which does not unsay the cost. A reading
+// traded for a reading is not a finding either, so what a film means by what it shows
+// is named the writer's the way a degree is, with the events still claims.
+is_true(
+	'and what a film means by what it shows left to the writer as well',
+	false !== strpos( $check_rules, 'What the film means by what it shows is that same reading' )
 );
 is_true(
 	'while how the film was written and shot is a claim like any other',
@@ -561,7 +577,14 @@ is_true(
 // Why the parts of a sentence are judged one at a time: the same Decline opening
 // pairs a year the sources give with a weekday none of them does, and the finding
 // that came back named the day while the year stood, rather than calling the
-// sentence wrong as a whole.
+// sentence wrong as a whole. Dreamchild (1985) gave the rule its first live catch:
+// "Peter Gallagher as the American journalist who draws her memories out" held the
+// actor and the character while the sources have Jack Dolan an ex-reporter who
+// becomes Alice's agent and finds endorsement opportunities for her and who romances
+// her companion Lucy, so the check named the function and left the rest of the
+// sentence standing. The competing check on the same draft listed "Peter Gallagher
+// as the journalist" among the claims that held, which is the whole sentence this
+// rule asks a check to split.
 is_true(
 	'and the parts of a sentence judged one at a time, the failed part named',
 	false !== strpos( $check_rules, 'Judge each part of a sentence on its own. An actor and the character they play can be right' )
@@ -614,7 +637,14 @@ is_true(
 // director among them. Love Serenade (1996) then held the bound the wording draws:
 // the record's cast line runs six names deep, the draft named the top three, and
 // the hook went to the Caméra d'Or the competing check led with rather than to the
-// supporting player the draft leaves out.
+// supporting player the draft leaves out. Dreamchild (1985) held the same bound with
+// a co-lead among the skipped names: TMDB's cast line runs ten deep, the draft named
+// the top three and Amelia Shankley at seven, and the hook counted the film's two
+// BAFTA nominations while Nicola Cowper's Lucy and Jane Asher's Mrs. Liddell went
+// unnamed. TMDB bills Caris Corfman's Sally Mackeson fourth, above Lucy, so the order
+// in the record is not the film's own credit order and the line reads leading names
+// rather than every name in it. A second hook that counts an award while a co-lead
+// the draft never names sits in the record's line is the case that moves the bound.
 is_true(
 	'with the record\'s names read against the draft before the money',
 	false !== strpos( $check_rules, "Read the record's own names against the draft's text first." )

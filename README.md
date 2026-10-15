@@ -39,16 +39,19 @@ instead, and what happens in the film is a claim whether or not it names anyone:
 the scene a draft opens on and who it leaves alive at the end are the two a draft
 is least likely to have checked)
 and the echo check on the report it hands back, the shape the report is held to
-(findings, every detail in one carried by the sources the finding names, then at
-most one `Hook:` line — the record's director or a lead the draft never names, read
-off the draft's own text, then money, distribution, awards or a near miss, stated
-the way a source states it rather than as a grouping the check assembled, that is
-worth building on), the meter, and the record a finished check leaves on the film —
+(findings, each part of a sentence judged on its own with the part that failed
+named, every detail in one carried by the sources the finding names, a reading the
+film supports left to the writer whether it is a degree or what the film means by
+what it shows, then at most one `Hook:` line — the record's director or a lead the
+draft never names, read off the draft's own text, then money, distribution, awards
+or a near miss, stated the way a source states it rather than as a grouping the
+check assembled, that is worth building on), the meter, and the record a finished
+check leaves on the film —
 is pinned by
 two PHP harnesses, neither of which calls the provider:
 
 ```bash
-# Offline: the handler against a stub WordPress. 303 assertions, no site.
+# Offline: the handler against a stub WordPress. 304 assertions, no site.
 docker run --rm -v "$PWD":/app php:7.4-cli php /app/tests/support/fact-check.php
 
 # Live: the real site's options, AJAX door and meter, and the films the check

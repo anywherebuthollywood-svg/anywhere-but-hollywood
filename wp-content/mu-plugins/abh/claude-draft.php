@@ -3520,6 +3520,44 @@ function abh_claude_fact_check_note( $movie_id ) {
  * while the CNC dossier it leans on has Victoire resisting the scripted text of
  * the hospital scene, so how the film was written and shot joined the list.
  *
+ * The reading rule's other half came out of a competing check on Dreamchild
+ * (1985), which corrected the draft's "The film treats Dodgson's attachment to the
+ * young Alice with unease rather than nostalgia, letting her adult self finally
+ * reckon with what his affection cost her" for leaning further than the film does:
+ * it does not end in accusation, that check wrote, so the line should read "what
+ * his affection meant". The sources read the film the way the draft does. The
+ * record's own synopsis has the bond leaving "lasting, deeply felt ramifications",
+ * Ebert's review argues that the film "does argue that the writing of Alice created
+ * lifelong problems for the girl who inspired it" and has Alice realize "her whole
+ * life has been shaped by things that happened 70 years before", and the ending the
+ * plot summary carries is mutual, the two of them forgiving each other and making
+ * peace, which does not unsay the cost. A reading traded for a reading is not a
+ * finding either, so the rule names what a film means by what it shows, an ending
+ * that forgives or accuses and what a character is left feeling, as the writer's
+ * the way it names a degree, and keeps the events in it as claims like any other.
+ *
+ * The same draft gave the parts-of-a-sentence rule its first live catch: "Peter
+ * Gallagher as the American journalist who draws her memories out" held the actor
+ * and the character while the sources have Jack Dolan an ex-reporter who becomes
+ * Alice's agent and finds endorsement opportunities for her and who romances her
+ * companion Lucy, so the check named the function and left the rest standing, where
+ * the competing check listed the sentence whole among the claims that held. Its
+ * hook went to the film's BAFTAs and stands, and three things about this draft are
+ * worth recording for later. The record's cast line runs ten names deep from TMDB's
+ * order and the draft named the top three plus Amelia Shankley at seven, which is
+ * the bound Love Serenade set for a supporting name, though TMDB bills Caris
+ * Corfman's Sally Mackeson above Nicola Cowper's Lucy, so the order in the record
+ * is not the film's own credit order. The two nominations the hook counts, Makeup
+ * and Hair and Special Visual Effects, are the make-up artist's and the effects
+ * team's rather than the director and writer the line pairs them with, which is
+ * where a writer building on the draft's Creature Shop sentence wants the category.
+ * And the check's "paid agent for endorsements" adds a word the sources it named do
+ * not carry, the first time out after the rule against a detail riding along inside
+ * a finding landed, so it joins the Gates letter's "open" and "theaters", the
+ * Decline rewrite's "you may be filmed" notices, and the hook's own "BAFTA heritage
+ * notes" as watch items, a source name nobody here has found while the 40th awards
+ * list carries Dreamchild at two.
+ *
  * The word a finding lands under is a scar as well. A check of Love Serenade
  * (1996) raised the draft's Barry White going out "at night" and "each unaware
  * the other is also sneaking next door", and filed the second as unconfirmed
@@ -3542,7 +3580,7 @@ function abh_claude_fact_check_messages( $facts, $text ) {
 		. "- Report only the claims that are wrong or that you could not confirm. When a claim is right, leave it out.\n"
 		. "- Start each finding on its own line with a hyphen, in this shape: the claim as written - what you found - the source name.\n"
 		. "- Judge each part of a sentence on its own. An actor and the character they play can be right while the description of that character is wrong, so name the part that failed.\n"
-		. "- Say what is wrong with the claim as written. How much of something the film has, a brief appearance or a slow build, is the writer's reading, and a reading the film supports is not a finding.\n"
+		. "- Say what is wrong with the claim as written. How much of something the film has, a brief appearance or a slow build, is the writer's reading, and a reading the film supports is not a finding. What the film means by what it shows is that same reading: whether an ending forgives or accuses and what a character is left feeling are the writer's, and the events are claims like any other.\n"
 		. "- The facts above are the site's own record for this film, and it is not evidence: the synopsis and tagline come from elsewhere and the beats are a distillation of them. When the draft disagrees with one of them, check that claim and report what the sources say. A claim the draft and the record share is still unchecked, so when the sources put a place, a person or a date somewhere else, report the draft's words for it and never the record's. The synopsis is one line and a draft's sentences are longer than it, so where the draft is more specific than the record, a scene, a shooter in it, a cause of death, those specifics are unchecked too, and a plot summary is what checks them.\n"
 		. "- The synopsis and tagline in the facts are third-party copy, there to show you the film the draft is describing. Never quote them and never reuse their wording in a finding.\n"
 		. "- Never rewrite the writeup. Never comment on style, grammar, or length. Facts only.\n"
