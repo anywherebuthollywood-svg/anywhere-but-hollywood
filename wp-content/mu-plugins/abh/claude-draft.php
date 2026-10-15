@@ -3631,6 +3631,61 @@ function abh_claude_fact_check_note( $movie_id ) {
  * moved on and the check left standing, waiting for a case where that clause is the
  * wrong one.
  *
+ * The Antonia's Line (1995) check came back clean and left two claims standing
+ * that the sources do not carry, which is where two rules were read one step
+ * further out. The draft's "the first solo-directed win by a woman in that
+ * category" hangs a narrowing word on a record no source narrows: Wikipedia's
+ * Marleen Gorris page has her film win the Oscar for Best Foreign Language Film in
+ * 1995, "making her first woman to win in this category", and no woman had won the
+ * category before her, alone or with anyone else, so a first with a condition hung
+ * on it says the field had winners before it. That is the parts rule with a
+ * superlative where its pay word was, and the competing check caught that one
+ * while calling it a wording issue. The draft's "she gathers around her a household
+ * of outsiders, the eccentric philosopher Crooked Finger and a suitor named Bas
+ * among them" puts two men inside a household the sources keep them out of: the
+ * film article's plot has Crooked Finger "a depressed intellectual who refuses to
+ * leave his house", and TCM's notes have Boer Bas a widowed farmer who asks Antonia
+ * to raise his five sons and settles for a weekly romance when she turns him down.
+ * The competing check named Crooked Finger and missed Bas, and the rule now reads a
+ * set a draft's own sentence gathers member by member, the way it already read the
+ * items of a list a finding writes.
+ *
+ * The hook holds and its sourcing did not, twice over. Funding from the
+ * Netherlands, Belgium and the UK and the £1.5 million budget are the article's own
+ * Production section, which sources them to the Austin Chronicle and to Bainbridge,
+ * and First Look Pictures, the 1996 subtitled US release, is IMDb's company credits
+ * page. The line hung First Look Pictures on the Wikipedia article, whose infobox
+ * names Meteor Film as the distributor and has no First Look anywhere, and it named
+ * that article "Antonia (1995 film)", the film's original title and a redirect,
+ * where the page the budget is read on is titled Antonia's Line. Both halves went
+ * into the source rule: a redirect is a signpost rather than a page, and a page
+ * named beside a fact has to be the page that carries it. The line also names a Los
+ * Angeles Times piece, "'Antonia's' Director Has One Dream Come True", for the $2.7
+ * million the budget is given as there, and no search run here reached a page by
+ * that name, so it sits with the BAFTA heritage notes as a source name nobody here
+ * has found. The hook's shape was right and the draft left it nothing else: it
+ * names Gorris and Willeke van Ammelrooy, so the line went to the money and the
+ * release, and the nomination the record also holds, Film Not in the English
+ * Language at the 50th BAFTAs for Hans de Weers and Gorris, went unused.
+ *
+ * The competing check spent its shape the way the Quiet Earth check did and had one
+ * catch in it. It led with "Accurate, with one wording issue", graded its findings
+ * under Fix and Minor, listed the claims that held under Accurate, and closed on
+ * "Worth adding: the film is framed as Antonia's last day, narrated by her
+ * great-granddaughter Sarah", which is a story fact the hook's categories do not
+ * take, the way the survivors' rule was on that check, and both halves of it are
+ * carried: TCM's opening note reads "this is the last day of Antonia's life" and
+ * its narration credit has Lineke Rijxman's voice for Sarah. Its "raise four
+ * generations" note is the writer's count rather than a fact: the four are Antonia,
+ * Danielle, Thérèse and Sarah, so the first of them is not one Antonia raises. Its
+ * Crooked Finger point is the catch, and it is the one of the two men in that
+ * household it found. Two things stand as they were: "paid" stays at two, and the
+ * clause a sentence turns on is still waiting for a case where the clause is the
+ * wrong one. The draft's other facts hold, the same list the competing check marked
+ * Accurate, from the postwar return with Danielle and the farm her mother leaves
+ * her to Bas's turned-down proposal, Gorris as writer and director, and the Oscar
+ * the record carries at the 68th Academy Awards on 25 March 1996.
+ *
 
  * @param array  $facts
  * @param string $text
@@ -3643,14 +3698,14 @@ function abh_claude_fact_check_messages( $facts, $text ) {
 		. "\n\nRules:\n"
 		. "- Report only the claims that are wrong or that you could not confirm. When a claim is right, leave it out.\n"
 		. "- Start each finding on its own line with a hyphen, in this shape: the claim as written - what you found - the source name.\n"
-		. "- Judge each part of a sentence on its own, and read it both ways. An actor and the character they play can be right while the description of that character is wrong, so name the part that failed. A claim the sources do carry can also come with a word the draft hangs on it that none of them carries, and pay is the word drafts add most: a source's agent for endorsements is not a paid agent, and a fee, a salary or a cut is unconfirmed when no source states it. Name that word, and say what the sources have in its place.\n"
+		. "- Judge each part of a sentence on its own, and read it both ways. An actor and the character they play can be right while the description of that character is wrong, so name the part that failed. A claim the sources do carry can also come with a word the draft hangs on it that none of them carries, and pay is the word drafts add most: a source's agent for endorsements is not a paid agent, and a fee, a salary or a cut is unconfirmed when no source states it. A word that narrows a record is the same word, because a first with a condition hung on it says the field had winners before: Gorris was the first woman to win Best Foreign Language Film, and no source narrows that to a solo-directed first, which would put a co-directed win by a woman before her. Name that word, and say what the sources have in its place.\n"
 		. "- Say what is wrong with the claim as written. How much of something the film has, a brief appearance or a slow build, is the writer's reading, and a reading the film supports is not a finding. What the film means by what it shows is that same reading: whether an ending forgives or accuses and what a character is left feeling are the writer's, and the events are claims like any other.\n"
 		. "- The facts above are the site's own record for this film, and it is not evidence: the synopsis and tagline come from elsewhere and the beats are a distillation of them. When the draft disagrees with one of them, check that claim and report what the sources say. A claim the draft and the record share is still unchecked, so when the sources put a place, a person or a date somewhere else, report the draft's words for it and never the record's. The synopsis is one line and a draft's sentences are longer than it, so where the draft is more specific than the record, a scene, a shooter in it, a cause of death, those specifics are unchecked too, and a plot summary is what checks them.\n"
 		. "- The synopsis and tagline in the facts are third-party copy, there to show you the film the draft is describing. Never quote them and never reuse their wording in a finding.\n"
 		. "- Never rewrite the writeup. Never comment on style, grammar, or length. Facts only.\n"
 		. "- Write findings and nothing else. No headings, no sections, and no praise for what is right.\n"
 		. "- You may end with one line that starts with Hook: naming a fact from the search or the film's own record that is worth building the writeup around. Read the record's own names against the draft's text first. When the record's director or the leading names in its cast are missing from the draft, the name the draft never mentions is the line, because the record carries it and the draft's silence is the gap. When the draft has named them, the facts that earn the line when the draft leaves them out are how the money was raised and who put it up, who released the film, awards and nominations, and near misses. An award the line counts is named with the award and the year a source gives it, because a ceremony lags a film and the year is half of what makes the line usable: Best Screenplay - Adaptation is the New Zealand Film and TV Awards, 1987, on a 1985 film. When the draft's own line is about where a film stands, in its country's cinema or in a genre, the fact that earns the hook is the count the sources state for that standing, a sweep or a first they name themselves, rather than one of ten awards a film won. The line states what a source states and nothing you assembled: no grouping, trilogy, era, or first, middle or last of anything the sources do not name that way themselves. A clean report is when the hook is worth most, because it is then the only thing the check has to say, and a clean report is not finished at the clean line: when the record or the search holds a name, an award, the money or a near miss the draft leaves out, that hook goes under No factual problems found. and the report ends there. A clean line on its own is for a film with none of those facts missing. One line, and no other suggestions.\n"
-		. "- Never invent a source. Never treat your own memory of the film as a finding. A scene, a notice, a line of on-screen text, or a name that no source carries stays out of the finding, and a detail the sources you name do not carry does not ride along inside it, an example among examples included: a list of cutouts, a cast list or a set of figures carries only the items in it. Name the page that carries the fact rather than the site, because a site is a shelf and a page is where a fact is read: an article whose plot has been rewritten since is not the page the fact was on. When the search turned up nothing either way, say the claim was unconfirmed. When a source contradicts the claim, report what that source says: the search found an answer, so the claim is wrong, not unconfirmed.\n"
+		. "- Never invent a source. Never treat your own memory of the film as a finding. A scene, a notice, a line of on-screen text, or a name that no source carries stays out of the finding, and a detail the sources you name do not carry does not ride along inside it, an example among examples included: a list of cutouts, a cast list or a set of figures carries only the items in it, and a set a draft's own sentence gathers is read member by member the same way: a household, a circle or a following cannot hold a man the sources keep in his own house, so Crooked Finger, who refuses to leave his house, is not of Antonia's household. Name the page that carries the fact rather than the site, because a site is a shelf and a page is where a fact is read: an article whose plot has been rewritten since is not the page the fact was on, a redirect is a signpost rather than a page, so the article is Antonia's Line and Antonia (1995 film) only arrives there, and a page named beside a fact has to be the page that carries it, since the article that gives the budget gives Meteor Film as the distributor and First Look Pictures is another page's fact. When the search turned up nothing either way, say the claim was unconfirmed. When a source contradicts the claim, report what that source says: the search found an answer, so the claim is wrong, not unconfirmed.\n"
 		. "- When every checkable claim holds up, reply with one line: No factual problems found.\n"
 		. "- Do not use em dashes. Use commas and periods.\n"
 		. '- Keep the whole report under 200 words. Plain text only.';
