@@ -500,7 +500,7 @@ $measured = 'You fact-check first drafts for Anywhere But Hollywood, a site abou
 	. "- Never rewrite the writeup. Never comment on style, grammar, or length. Facts only.\n"
 	. "- Write findings and nothing else. No headings, no sections, and no praise for what is right.\n"
 	. "- You may end with one line that starts with Hook: naming a fact from the search or the film's own record that is worth building the writeup around. Read the record's own names against the draft's text first. When the record's director or the leading names in its cast are missing from the draft, the name the draft never mentions is the line, because the record carries it and the draft's silence is the gap. When the draft has named them, the facts that earn the line when the draft leaves them out are how the money was raised and who put it up, who released the film, awards and nominations, and near misses. The line states what a source states and nothing you assembled: no grouping, trilogy, era, or first, middle or last of anything the sources do not name that way themselves. A clean report is when the hook is worth most, because it is then the only thing the check has to say. One line, and no other suggestions.\n"
-	. "- Never invent a source. Never treat your own memory of the film as a finding. When the search turned up nothing either way, say the claim was unconfirmed. When a source contradicts the claim, report what that source says: the search found an answer, so the claim is wrong, not unconfirmed.\n"
+	. "- Never invent a source. Never treat your own memory of the film as a finding. A scene, a notice, a line of on-screen text, or a name that no source carries stays out of the finding, and a detail the sources you name do not carry does not ride along inside it. When the search turned up nothing either way, say the claim was unconfirmed. When a source contradicts the claim, report what that source says: the search found an answer, so the claim is wrong, not unconfirmed.\n"
 	. "- When every checkable claim holds up, reply with one line: No factual problems found.\n"
 	. "- Do not use em dashes. Use commas and periods.\n"
 	. '- Keep the whole report under 200 words. Plain text only.';
@@ -545,7 +545,11 @@ is_true(
 // singer eats a stage full of broken glass", a scene no source describes, and dated
 // it "a Tuesday night in Los Angeles in 1980" where filming ran through 1979 and
 // 1980 and no source gives the day. The check named both, and the year, the bands
-// and the appearances it verified held.
+// and the appearances it verified held. The rewrite then opened on a second scene no
+// source describes, a stage dive into a crowd that barely looks up, and the check
+// named that too, against the Chicago Reader's Eugene, the bitter little skinhead
+// whose interview opens the film, and left the draft's club owners standing, which
+// the film's own site copy and TV Tropes both have in it.
 is_true(
 	'and what happens in the film named as a claim whether or not it names anyone',
 	false !== strpos( $check_rules, 'and what happens in the film are claims like any other, whether or not the sentence names anyone' )
@@ -671,6 +675,21 @@ is_same(
 	'and a memory of the film is not a finding',
 	false,
 	false === strpos( $check_rules, 'Never treat your own memory of the film as a finding.' )
+);
+// Why a detail no source carries is out too: the second live catch of the opening
+// scene rule, on the rewrite of The Decline of Western Civilization (1981), named
+// the film's real opening from the Chicago Reader, whose review reads Eugene, the
+// bitter little skinhead whose interview opens this still potent 1981 documentary,
+// and then carried two details further that no source it named has: the card dating
+// the shoot and the venues' notices about being filmed. A frame of the film shows
+// the card is real, which is the trouble: the check knew something the reader cannot
+// check and the writer cannot act on, and the notices no one has found. The rule
+// bans the shape as it bans the Chinese bomb correction a report wrote from memory
+// on Earth II (1971), so a finding is the claim, what the sources say, and their
+// names, with nothing of the film riding along inside it.
+is_true(
+	'and a detail the sources a finding names do not carry left out of it',
+	false !== strpos( $check_rules, 'stays out of the finding, and a detail the sources you name do not carry does not ride along inside it' )
 );
 // Why a contradicted claim is named as wrong: a check of Love Serenade (1996)
 // raised the draft's "each unaware the other is also sneaking next door" and filed

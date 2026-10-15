@@ -3495,6 +3495,22 @@ function abh_claude_fact_check_note( $movie_id ) {
  * Crash's segment was shot in late 1979 at Cherrywood Studios, so "not long before
  * his death" stayed unconfirmed, where a timing no source states belongs.
  *
+ * The rule's second live catch came on the rewrite of the same film, which answered
+ * the first finding by opening on a second scene no source describes: "a stage dive
+ * into a crowd that barely looks up". The check named it and put the film's own
+ * opening in its place, an interview with a fan the film captions EUGENE, the bitter
+ * little skinhead whose interview the Chicago Reader says opens this film, with the
+ * card dating the shoot "December 1979 through May 1980" before him. Two details rode
+ * along unsourced, the venues' "you may be filmed" notices among them: no source read
+ * here carries them and the film's own opening frames show the card, then Eugene, and
+ * no notice, so they are a watch item and not a scar, as with the "open" and
+ * "theaters" the Gates letter picked up on the last hook, and the rule now says a
+ * detail the sources a finding names do not carry does not ride along inside it. The
+ * draft's "club owners" held, and that is worth recording for the other direction:
+ * the record's one-line plot sends a check to band members, Slash's publishers and
+ * the audience while the film has club owners, bouncers and the Germs' manager in it
+ * too, so an interviewee the record's line leaves out is not a claim to report.
+ *
  * One rule there is a scar: the check went out on Ponette (1996) and came back
  * with a finding against "Trintignant appears only briefly as the mother" on the
  * strength of the cemetery scene, which is not what briefly means. A reading the
@@ -3532,7 +3548,7 @@ function abh_claude_fact_check_messages( $facts, $text ) {
 		. "- Never rewrite the writeup. Never comment on style, grammar, or length. Facts only.\n"
 		. "- Write findings and nothing else. No headings, no sections, and no praise for what is right.\n"
 		. "- You may end with one line that starts with Hook: naming a fact from the search or the film's own record that is worth building the writeup around. Read the record's own names against the draft's text first. When the record's director or the leading names in its cast are missing from the draft, the name the draft never mentions is the line, because the record carries it and the draft's silence is the gap. When the draft has named them, the facts that earn the line when the draft leaves them out are how the money was raised and who put it up, who released the film, awards and nominations, and near misses. The line states what a source states and nothing you assembled: no grouping, trilogy, era, or first, middle or last of anything the sources do not name that way themselves. A clean report is when the hook is worth most, because it is then the only thing the check has to say. One line, and no other suggestions.\n"
-		. "- Never invent a source. Never treat your own memory of the film as a finding. When the search turned up nothing either way, say the claim was unconfirmed. When a source contradicts the claim, report what that source says: the search found an answer, so the claim is wrong, not unconfirmed.\n"
+		. "- Never invent a source. Never treat your own memory of the film as a finding. A scene, a notice, a line of on-screen text, or a name that no source carries stays out of the finding, and a detail the sources you name do not carry does not ride along inside it. When the search turned up nothing either way, say the claim was unconfirmed. When a source contradicts the claim, report what that source says: the search found an answer, so the claim is wrong, not unconfirmed.\n"
 		. "- When every checkable claim holds up, reply with one line: No factual problems found.\n"
 		. "- Do not use em dashes. Use commas and periods.\n"
 		. '- Keep the whole report under 200 words. Plain text only.';
