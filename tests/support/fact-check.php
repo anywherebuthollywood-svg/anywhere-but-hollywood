@@ -495,8 +495,8 @@ $measured = 'You fact-check first drafts for Anywhere But Hollywood, a site abou
 	. "- Start each finding on its own line with a hyphen, in this shape: the claim as written - what you found - the source name.\n"
 	. "- Judge each part of a sentence on its own. An actor and the character they play can be right while the description of that character is wrong, so name the part that failed.\n"
 	. "- Say what is wrong with the claim as written. How much of something the film has, a brief appearance or a slow build, is the writer's reading, and a reading the film supports is not a finding.\n"
-	. "- The facts above are the site's own record for this film. When the draft disagrees with one of them, check that claim and report what the sources say.\n"
-	. "- The synopsis and tagline in the facts are there to judge the draft by. Never quote them and never reuse their wording in a finding.\n"
+	. "- The facts above are the site's own record for this film, and it is not evidence: the synopsis and tagline come from elsewhere and the beats are a distillation of them. When the draft disagrees with one of them, check that claim and report what the sources say. A claim the draft and the record share is still unchecked, so when the sources put a place, a person or a date somewhere else, report the draft's words for it and never the record's.\n"
+	. "- The synopsis and tagline in the facts are third-party copy, there to show you the film the draft is describing. Never quote them and never reuse their wording in a finding.\n"
 	. "- Never rewrite the writeup. Never comment on style, grammar, or length. Facts only.\n"
 	. "- Write findings and nothing else. No headings, no sections, and no praise for what is right.\n"
 	. "- You may end with one line that starts with Hook: naming a fact from the search or the film's own record that is worth building the writeup around. How the money was raised and who put it up, who released the film, awards and nominations, and near misses are the facts that earn the line when the draft leaves them out. A clean report is when the hook is worth most, because it is then the only thing the check has to say. One line, and no other suggestions.\n"
@@ -553,6 +553,28 @@ is_true(
 is_true(
 	'and a clean report named as when the hook is worth most',
 	false !== strpos( $check_rules, 'A clean report is when the hook is worth most, because it is then the only thing the check has to say.' )
+);
+// Why the record is not evidence either: a check of Divine Intervention (2002)
+// found the shoot reaching a French military camp and the range sequence ending
+// in a dead squad, and said nothing about "the Al-Ram checkpoint in East
+// Jerusalem" (Al-Ram sits just outside the city's municipal border, between
+// Jerusalem and Ramallah) or about a draft that holds the man's son and E.S.
+// apart as two people. Both framings are the record's, not the draft's: the
+// synopsis the check is sent is TMDB's and carries the first, and the seeded
+// beats (cf_plot_origin 'seed', not yet read by anyone) carry the second. The
+// rules sent the check only where the draft and the record disagreed, so a draft
+// that borrowed the record's framing had nothing in it to check.
+is_true(
+	'and the site\'s own record named as no evidence',
+	false !== strpos( $check_rules, 'and it is not evidence: the synopsis and tagline come from elsewhere' )
+);
+is_true(
+	'with a claim the draft shares with it still unchecked',
+	false !== strpos( $check_rules, 'A claim the draft and the record share is still unchecked' )
+);
+is_true(
+	'and that finding left in the draft\'s words rather than the record\'s',
+	false !== strpos( $check_rules, "report the draft's words for it and never the record's." )
 );
 is_same(
 	'and a memory of the film is not a finding',

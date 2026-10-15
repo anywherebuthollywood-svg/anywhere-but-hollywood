@@ -3431,6 +3431,21 @@ function abh_claude_fact_check_note( $movie_id ) {
  * rest is what the check is told and no draft is: the synopsis, the tagline and
  * the money. See abh_claude_format_check_facts().
  *
+ * The record is not evidence, which is the third scar. A check of Divine
+ * Intervention (2002) found the shoot reaching a French military camp and the
+ * range sequence ending in a dead squad, and said nothing about "the Al-Ram
+ * checkpoint in East Jerusalem", a checkpoint between Jerusalem and Ramallah, or
+ * about a draft that holds the man's son and E.S. apart as two people. Both
+ * framings are the record's, not the draft's invention: the synopsis is TMDB's
+ * and reads "Al-Ram checkpoint in East Jerusalem", and the beats
+ * (cf_plot_origin 'seed', distilled unattended, not yet read by anyone) read "a
+ * man suffers a heart attack and receives a hospital visit from his son" without
+ * ever naming E.S. The rules sent the check only where the draft and the record
+ * disagreed, and the synopsis was called something to judge the draft by, so a
+ * draft that borrowed the record's framing had nothing in it to check. The rule
+ * now says a claim the two share is unchecked as well, and the synopsis line
+ * stopped calling itself a yardstick.
+ *
  * One rule there is a scar: the check went out on Ponette (1996) and came back
  * with a finding against "Trintignant appears only briefly as the mother" on the
  * strength of the cemetery scene, which is not what briefly means. A reading the
@@ -3453,8 +3468,8 @@ function abh_claude_fact_check_messages( $facts, $text ) {
 		. "- Start each finding on its own line with a hyphen, in this shape: the claim as written - what you found - the source name.\n"
 		. "- Judge each part of a sentence on its own. An actor and the character they play can be right while the description of that character is wrong, so name the part that failed.\n"
 		. "- Say what is wrong with the claim as written. How much of something the film has, a brief appearance or a slow build, is the writer's reading, and a reading the film supports is not a finding.\n"
-		. "- The facts above are the site's own record for this film. When the draft disagrees with one of them, check that claim and report what the sources say.\n"
-		. "- The synopsis and tagline in the facts are there to judge the draft by. Never quote them and never reuse their wording in a finding.\n"
+		. "- The facts above are the site's own record for this film, and it is not evidence: the synopsis and tagline come from elsewhere and the beats are a distillation of them. When the draft disagrees with one of them, check that claim and report what the sources say. A claim the draft and the record share is still unchecked, so when the sources put a place, a person or a date somewhere else, report the draft's words for it and never the record's.\n"
+		. "- The synopsis and tagline in the facts are third-party copy, there to show you the film the draft is describing. Never quote them and never reuse their wording in a finding.\n"
 		. "- Never rewrite the writeup. Never comment on style, grammar, or length. Facts only.\n"
 		. "- Write findings and nothing else. No headings, no sections, and no praise for what is right.\n"
 		. "- You may end with one line that starts with Hook: naming a fact from the search or the film's own record that is worth building the writeup around. How the money was raised and who put it up, who released the film, awards and nominations, and near misses are the facts that earn the line when the draft leaves them out. A clean report is when the hook is worth most, because it is then the only thing the check has to say. One line, and no other suggestions.\n"
