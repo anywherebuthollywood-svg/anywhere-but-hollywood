@@ -25,6 +25,49 @@ npm test                 # chromium + mobile
 npm run test:anonymous   # guest-only specs, safe to point at staging
 ```
 
+### The fact check, from both ends
+
+`tests/fact-check.spec.js` drives both Fact Check buttons with the provider
+answered in the browser, so a run spends nothing and can still reach the states
+that only appear after a real reply. The handler contract behind them — the AJAX
+door, the Anthropic/DeepSeek key slots, the request the provider would receive,
+the film facts the check is shown and the echo check on the report it hands back,
+the shape the report is held to (findings, then at most one `Hook:` line), the
+meter — is pinned by two PHP harnesses, neither of which calls the provider:
+
+```bash
+# Offline: the handler against a stub WordPress. 263 assertions, no site.
+docker run --rm -v "$PWD":/app php:7.4-cli php /app/tests/support/fact-check.php
+
+# Live: the real site's options, AJAX door and meter, put back as they were
+# found before it exits. Prints ABH_JSON: for the spec above to arm and disarm.
+# `ensure` also opens the drafting slot with a shape-valid local-only string, so
+# the Re-draft button below is on the page for the spec to drive; `cleanup` puts
+# that slot back with the rest.
+docker exec -u www-data -w /www/kinsta/public/anywherebuthollywood devkinsta_fpm \
+  wp --allow-root eval-file /www/kinsta/public/anywherebuthollywood/tests/support/fact-check-live.php
+```
+
+Both panels also carry a `Re-draft From Findings` button, the one control in
+either of them that rewrites the writeup. It appears only when a report has a
+finding in it, replaces the box behind the confirm Draft With Claude already
+uses, and sends the findings back to the drafting call under `notes`, with the
+writeup they were raised against under `writeup`. That writeup is what makes it a
+correction rather than a second roll at a first draft: every sentence the check
+did not name comes back as it went in, hand edits included, because a re-draft
+asked to write a first draft again redraws the claims nobody flagged and the next
+check finds more than the one before it did. The hook a check may add is
+deliberately left behind: it names a fact worth building a writeup around, which
+is the Angle box's job, while a finding is a claim the search would not stand
+behind. So the rules a re-draft adds name the middle of a finding as the check's
+reading rather than a fact from the film facts, and name the repairing move as
+taking the claim out rather than holding the sentence up with another date, name,
+place, or number. All of it is pinned offline: the reader that pulls findings out
+of the report shape, the correction message byte for byte, and the budget, which
+is the one a plain draft gets rather than the wider one findings used to buy.
+After a re-draft the panel retires the report that judged the writeup it just
+replaced, rather than leaving it standing over a draft it never saw.
+
 The suite was briefly kept in a separate `anywherebuthollywood-playwright` repo
 after a DevKinsta pull deleted it. That repo is retired — this is the one copy.
 

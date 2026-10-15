@@ -680,6 +680,26 @@ add_action(
 .abh-compose-wrap .abh-field label { display: block; font-weight: 600; margin: 0 0 .35rem; }
 .abh-compose-wrap .abh-writeup-head { display: flex; align-items: center; justify-content: space-between; gap: .75rem; margin: 0 0 .35rem; flex-wrap: wrap; }
 .abh-compose-wrap .abh-writeup-head label { margin: 0; }
+.abh-compose-wrap .abh-writeup-actions { display: inline-flex; align-items: center; gap: .5rem; flex-wrap: wrap; }
+.abh-compose-wrap .abh-fact-check { margin: .6rem 0 0; padding: .75rem 1rem; background: #fff8e5; border: 1px solid #dcdcde; border-left: 4px solid #dba617; border-radius: 4px; }
+.abh-compose-wrap .abh-fact-check[hidden] { display: none; }
+.abh-compose-wrap .abh-fact-check.is-clean { background: #edfaef; border-left-color: #00a32a; }
+.abh-compose-wrap .abh-fact-check.is-error { background: #fcf0f1; border-left-color: #d63638; }
+.abh-compose-wrap .abh-fact-check-head { margin: 0 0 .4rem; }
+.abh-compose-wrap .abh-fact-check-body { white-space: pre-wrap; }
+.abh-compose-wrap .abh-fact-check-wait { display: flex; align-items: center; gap: .6rem; margin: 0 0 .5rem; }
+.abh-compose-wrap .abh-fact-check-wait[hidden] { display: none; }
+/* wp-admin gives every .button a display of its own, which beats the rule a
+   browser applies to [hidden], so a hidden button has to say so. The Re-draft
+   button is the one button in this panel that comes and goes. */
+.abh-compose-wrap .abh-fact-check-redo[hidden] { display: none; }
+.abh-compose-wrap .abh-fact-check-bar { flex: 1 1 auto; height: 6px; background: #ecd9a4; border-radius: 3px; overflow: hidden; }
+.abh-compose-wrap .abh-fact-check-bar span { display: block; width: 32%; height: 100%; background: #dba617; border-radius: 3px; animation: abh-fact-check-sweep 1.5s ease-in-out infinite; }
+.abh-compose-wrap .abh-fact-check.is-clean .abh-fact-check-bar span { background: #00a32a; }
+.abh-compose-wrap .abh-fact-check.is-error .abh-fact-check-bar span { background: #d63638; }
+.abh-compose-wrap .abh-fact-check-clock { color: #646970; font-variant-numeric: tabular-nums; white-space: nowrap; }
+@keyframes abh-fact-check-sweep { from { margin-left: -32%; } to { margin-left: 100%; } }
+@media (prefers-reduced-motion: reduce) { .abh-compose-wrap .abh-fact-check-bar span { animation: none; width: 100%; } }
 .abh-compose-wrap .abh-physical-buttons { display: flex; flex-wrap: wrap; gap: .4rem; margin-left: auto; }
 .abh-compose-wrap .abh-writeup-label { display: inline-flex; align-items: baseline; gap: .5rem; }
 .abh-compose-wrap .abh-writeup-label .description { margin: 0; font-weight: 400; }
@@ -689,6 +709,30 @@ add_action(
 .abh-compose-wrap .abh-claude-sample:first-of-type { margin-top: .75rem; }
 .abh-compose-wrap .abh-claude-sample-title { margin: 0 0 .4rem; font-weight: 600; }
 .abh-compose-wrap .abh-claude-sample-text { white-space: normal; line-height: 1.5; }
+.abh-compose-wrap .abh-plot-facts { margin: .75rem 0 0; padding: .75rem 1rem; background: #f6f7f7; border: 1px solid #dcdcde; border-radius: 6px; }
+.abh-compose-wrap .abh-plot-facts > summary { cursor: pointer; font-weight: 600; }
+.abh-compose-wrap .abh-plot-facts > summary .abh-plot-facts-origin { font-weight: 400; color: #646970; }
+.abh-compose-wrap .abh-plot-facts-text { margin: .75rem 0 0; white-space: normal; line-height: 1.5; }
+.abh-compose-wrap .abh-plot-facts .description { margin: .4rem 0 0; }
+.abh-compose-wrap .abh-plot-borrowed {
+  margin: 0 0 1rem; padding: .75rem 1rem; background: #fcf9e8;
+  border: 1px solid #dba617; border-left-width: 4px; border-radius: 6px;
+}
+.abh-compose-wrap .abh-plot-borrowed p { margin: 0 0 .5rem; }
+.abh-compose-wrap .abh-plot-borrowed ul { margin: 0; padding-left: 1.25rem; list-style: disc; }
+.abh-compose-wrap .abh-plot-borrowed li { margin: 0 0 .5rem; }
+.abh-compose-wrap .abh-plot-borrowed-src { font-weight: 600; }
+.abh-compose-wrap .abh-plot-borrowed q { font-style: italic; }
+.abh-compose-wrap .abh-report-borrowed {
+  margin: .6rem 0 0; padding: .75rem 1rem; background: #fff;
+  border: 1px solid #dcdcde; border-left: 4px solid #d63638; border-radius: 6px;
+}
+.abh-compose-wrap .abh-report-borrowed p { margin: 0 0 .5rem; }
+.abh-compose-wrap .abh-report-borrowed ul { margin: 0; padding-left: 1.25rem; list-style: disc; }
+.abh-compose-wrap .abh-report-borrowed li { margin: 0 0 .5rem; }
+.abh-compose-wrap .abh-report-borrowed-src { font-weight: 600; }
+.abh-compose-wrap .abh-report-borrowed q { font-style: italic; }
+.abh-compose-wrap.is-manual-entry .abh-plot-borrowed { display: none !important; }
 .abh-compose-wrap .abh-suggest-steer { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; margin: .5rem 0 0; }
 .abh-compose-wrap .abh-steer-heading { display: block; font-weight: 600; margin: 0 0 .35rem; }
 .abh-compose-wrap .abh-steer-leans { display: flex; gap: .5rem; flex-wrap: wrap; margin: 0 0 .35rem; }
@@ -1213,6 +1257,12 @@ function abh_compose_film_fact_fields() {
 		'cf_certification'        => array( 'label' => 'Certification', 'wide' => false, 'digits' => false ),
 		'cf_tagline'              => array( 'label' => 'Tagline', 'wide' => true, 'digits' => false ),
 		'cf_overview'             => array( 'label' => 'Overview', 'wide' => true, 'digits' => false ),
+		'cf_plot'                 => array(
+			'label'  => 'Plot facts',
+			'wide'   => true,
+			'digits' => false,
+			'hint'   => 'What the draft may use for plot. Paste a synopsis and click Reduce to plot facts, or write the beats yourself. The box holds facts, never the synopsis it came from. A read-only copy of what the draft is told sits under the Draft box.',
+		),
 		'cf_trailer_url'          => array(
 			'label'  => 'Trailer URL',
 			'wide'   => true,
@@ -1254,7 +1304,7 @@ function abh_compose_posted_film_facts() {
 		$value = isset( $raw[ $key ] ) ? (string) $raw[ $key ] : '';
 		if ( ! empty( $field['digits'] ) ) {
 			$value = preg_replace( '/[^0-9]/', '', $value );
-		} elseif ( $key === 'cf_overview' || $key === 'cf_cast' ) {
+		} elseif ( $key === 'cf_overview' || $key === 'cf_cast' || $key === 'cf_plot' ) {
 			$value = sanitize_textarea_field( $value );
 		} else {
 			// cf_trailer_url lands here as well: esc_url_raw() would turn a bare
@@ -1332,10 +1382,20 @@ function abh_compose_save_film_facts( $movie_id ) {
 	}
 	$trailer_changed = is_array( $trailer )
 		&& ( $trailer['cf_trailer_url'] !== $prev_url || $trailer['cf_trailer_key'] !== $prev_key );
+	$plot_changed = false;
 	foreach ( $posted as $key => $value ) {
 		$current = (string) get_post_meta( $movie_id, $key, true );
-		if ( $value !== $current ) {
+		// cf_plot is the one fact here that is derived rather than observed: it is
+		// a reduction of cf_overview. Editing it must not pin it, or the beats
+		// could never be re-derived when the synopsis moves, which is the whole
+		// reason they are stored as a reduction instead of left as prose. An
+		// editor who wants one particular set kept locks the field by hand, and
+		// the refresh honours that.
+		if ( $value !== $current && $key !== 'cf_plot' ) {
 			$locks[] = $key;
+		}
+		if ( $key === 'cf_plot' && $value !== $current ) {
+			$plot_changed = true;
 		}
 		update_post_meta( $movie_id, $key, $value );
 		if ( $key === 'cf_movie_name' && $value !== '' && $value !== $post->post_title ) {
@@ -1345,6 +1405,30 @@ function abh_compose_save_film_facts( $movie_id ) {
 					'post_title' => $value,
 				)
 			);
+		}
+	}
+	if ( $plot_changed ) {
+		if ( trim( (string) $posted['cf_plot'] ) === '' ) {
+			// Cleared on purpose, so drop the provenance and let the refresh stop
+			// treating this as a film whose beats it maintains.
+			delete_post_meta( $movie_id, 'cf_plot_source_hash' );
+			delete_post_meta( $movie_id, 'cf_plot_reduced_at' );
+			delete_post_meta( $movie_id, 'cf_plot_origin' );
+		} else {
+			// Which synopsis these were reduced from, and when. Compose reads both
+			// to say whether the beats have fallen behind; the TMDB refresh reads
+			// them through abh_claude_ensure_plot_facts(). The source comes through
+			// the resolver so the hash agrees with the staleness check if the
+			// reducing input ever moves off cf_overview.
+			$plot_source = function_exists( 'abh_claude_plot_source' )
+				? abh_claude_plot_source( $movie_id )
+				: (string) get_post_meta( $movie_id, 'cf_overview', true );
+			update_post_meta( $movie_id, 'cf_plot_source_hash', md5( $plot_source ) );
+			update_post_meta( $movie_id, 'cf_plot_reduced_at', (string) time() );
+			// Saved by hand, so these are an editor's beats: the draft's
+			// borrowings check compares against them, and Compose labels them as
+			// read. See abh_claude_plot_origin().
+			update_post_meta( $movie_id, 'cf_plot_origin', 'editor' );
 		}
 	}
 	if ( is_array( $trailer ) ) {
@@ -1616,6 +1700,11 @@ function abh_compose_writeup_page() {
 	$tmdb_ready    = function_exists( 'abh_tmdb_api_key' ) && abh_tmdb_api_key() !== '';
 	$saved_suggestions = function_exists( 'abh_claude_stored_suggestions' ) ? abh_claude_stored_suggestions() : array();
 	$claude_ready = function_exists( 'abh_claude_api_key' ) && abh_claude_api_key() !== '';
+	// The fact check is a separate option on a separate provider's key, and it
+	// drafts nothing, so it is ready without the Anthropic key.
+	$fact_check_ready    = function_exists( 'abh_claude_fact_check_ready' ) && abh_claude_fact_check_ready();
+	$fact_check_provider = $fact_check_ready && function_exists( 'abh_claude_provider_label' ) ? abh_claude_provider_label( abh_fact_check_provider() ) : '';
+	$plot_ready   = function_exists( 'abh_claude_plot_ready' ) && abh_claude_plot_ready();
 	$claude_physical = function_exists( 'abh_claude_physical_ready' ) && abh_claude_physical_ready();
 	$physical_catalogs = function_exists( 'abh_physical_catalog_any_ready' ) && abh_physical_catalog_any_ready();
 	$physical_buttons = function_exists( 'abh_physical_search_buttons' ) ? abh_physical_search_buttons() : array();
@@ -2028,7 +2117,12 @@ function abh_compose_writeup_page() {
 							<label for="abh_writeup">Writeup</label>
 							<span id="abh_writeup_words" class="description"></span>
 						</span>
-						<button type="button" class="button abh-claude-for-tmdb" id="abh_claude_draft" <?php disabled( ! $claude_ready ); ?>>Draft With Claude</button>
+						<span class="abh-writeup-actions">
+							<button type="button" class="button abh-claude-for-tmdb" id="abh_claude_draft" <?php disabled( ! $claude_ready ); ?>>Draft With Claude</button>
+							<?php if ( $fact_check_ready ) : ?>
+								<button type="button" class="button" id="abh_fact_check" title="Check the claims in this writeup against the web">Fact Check</button>
+							<?php endif; ?>
+						</span>
 					</div>
 					<textarea class="abh-writeup" name="abh_writeup" id="abh_writeup"><?php echo esc_textarea( $sticky_write ); ?></textarea>
 					<?php if ( is_wp_error( $result ) && $result->get_error_code() === 'abh_title_mismatch' ) : ?>
@@ -2038,13 +2132,57 @@ function abh_compose_writeup_page() {
 					<?php endif; ?>
 					<?php if ( $claude_ready ) : ?>
 						<p class="description abh-claude-for-tmdb" id="abh_claude_status">Uses the five Facebook writeups that drew the most link clicks — the site link rides in the first comment — then the most engagement. A comment counts more than a like. Under 200 words, in short paragraphs, with the title held until the second paragraph or later. It fills this box only. Edit before you publish.</p>
-						<?php if ( function_exists( 'abh_claude_render_style_examples' ) ) : ?>
-							<div class="abh-claude-for-tmdb"><?php abh_claude_render_style_examples( $sticky_movie ); ?></div>
-						<?php endif; ?>
+					<?php elseif ( $fact_check_ready ) : ?>
+						<p class="description abh-claude-for-tmdb" id="abh_claude_status">Add an <a href="<?php echo esc_url( $claude_settings ); ?>">Anthropic API Key</a> to draft the writeup. The Fact Check button works without it.</p>
 					<?php else : ?>
 						<p class="description abh-claude-for-tmdb" id="abh_claude_status">Add an <a href="<?php echo esc_url( $claude_settings ); ?>">Anthropic API Key</a> to draft the writeup with Claude.</p>
 					<?php endif; ?>
+					<?php if ( $fact_check_ready ) : ?>
+					<div class="abh-fact-check" id="abh_fact_check_box" hidden>
+						<p class="abh-fact-check-head"><strong>Fact check</strong> <span class="description" id="abh_fact_check_meta">Checked against the web with <?php echo esc_html( $fact_check_provider ); ?>. Claims that are wrong or that the search could not confirm are listed, with a hook under them when the facts turned one up. Nothing here edits the writeup.</span></p>
+						<div class="abh-fact-check-wait" id="abh_fact_check_wait" hidden>
+							<div class="abh-fact-check-bar" role="progressbar" aria-label="Checking the draft against the web"><span></span></div>
+							<span class="abh-fact-check-clock" id="abh_fact_check_clock">0:00</span>
+						</div>
+						<div class="abh-fact-check-body" id="abh_fact_check_report"></div>
+						<div class="abh-report-borrowed" id="abh_fact_check_borrowed" hidden></div>
+						<?php
+						// The one control in this panel that touches the writeup.
+						// It takes the findings back to the draft behind the same
+						// confirm Draft With Claude uses, so the check itself
+						// still writes nothing, which is what the panel says.
+						//
+						// Only when a draft can be asked for: without the key the
+						// button would be a door with nothing behind it. It stays
+						// hidden until a report has a finding to hand back.
+						if ( $claude_ready ) :
+							?>
+							<p class="abh-fact-check-actions"><button type="button" class="button abh-fact-check-redo" id="abh_fact_check_redo" hidden>Re-draft From Findings</button></p>
+						<?php endif; ?>
+					</div>
+					<?php endif; ?>
+					<?php
+					// Read-only. What the draft is told about plot, shown with the
+					// box it fills rather than at the foot of the writeup field
+					// where it sat above Film Facts, the way the voice samples
+					// show what the draft is told about voice. The textarea in
+					// Film Facts stays the only place the beats are changed.
+					// Picking a film fills this slot from the ensure response, so
+					// the beats read here the moment a film is chosen for a
+					// writeup — the same moment they are distilled for it.
+					echo '<div id="abh_plot_facts_slot">';
+					if ( $sticky_movie > 0 && function_exists( 'abh_claude_render_plot_facts' ) ) {
+						abh_claude_render_plot_facts( $sticky_movie, isset( $sticky_facts['cf_plot'] ) ? (string) $sticky_facts['cf_plot'] : '' );
+					}
+					echo '</div>';
+					?>
+					<?php if ( $claude_ready && function_exists( 'abh_claude_render_style_examples' ) ) : ?>
+						<div class="abh-claude-for-tmdb"><?php abh_claude_render_style_examples( $sticky_movie ); ?></div>
+					<?php endif; ?>
 				</div>
+				<?php if ( $claude_ready ) : ?>
+					<div class="abh-plot-borrowed" id="abh_claude_borrowings" hidden></div>
+				<?php endif; ?>
 				<?php
 				$cat_options = array(
 					'cult'          => 'Cult',
@@ -2215,19 +2353,82 @@ function abh_compose_writeup_page() {
 							?>
 							<div class="abh-field<?php echo $fact_wide ? ' abh-span' : ''; ?>">
 								<label for="<?php echo esc_attr( $fact_id ); ?>"><?php echo esc_html( $fact_field['label'] ); ?></label>
-								<?php if ( $fact_key === 'cf_overview' || $fact_key === 'cf_cast' ) : ?>
-									<textarea name="abh_fact[<?php echo esc_attr( $fact_key ); ?>]" id="<?php echo esc_attr( $fact_id ); ?>" rows="<?php echo $fact_key === 'cf_overview' ? '4' : '3'; ?>"><?php echo esc_textarea( $fact_value ); ?></textarea>
+								<?php if ( $fact_key === 'cf_overview' || $fact_key === 'cf_cast' || $fact_key === 'cf_plot' ) : ?>
+									<textarea name="abh_fact[<?php echo esc_attr( $fact_key ); ?>]" id="<?php echo esc_attr( $fact_id ); ?>"<?php echo $fact_key === 'cf_plot' ? ' data-saved="' . esc_attr( $fact_value ) . '"' : ''; ?> rows="<?php echo in_array( $fact_key, array( 'cf_overview', 'cf_plot' ), true ) ? '4' : '3'; ?>"><?php echo esc_textarea( $fact_value ); ?></textarea>
 								<?php else : ?>
 									<input type="text" name="abh_fact[<?php echo esc_attr( $fact_key ); ?>]" id="<?php echo esc_attr( $fact_id ); ?>" value="<?php echo esc_attr( $fact_value ); ?>" />
 								<?php endif; ?>
 								<?php if ( ! empty( $fact_field['hint'] ) ) : ?>
 									<p class="description"><?php echo esc_html( $fact_field['hint'] ); ?></p>
 								<?php endif; ?>
+								<?php if ( $fact_key === 'cf_plot' ) : ?>
+									<p>
+										<button type="button" class="button" id="abh_plot_fill">Fill from overview</button>
+										<button type="button" class="button" id="abh_plot_reduce"<?php disabled( ! $plot_ready ); ?>>Reduce to plot facts</button>
+										<span class="description" id="abh_plot_status"></span>
+									</p>
+								<?php endif; ?>
 							</div>
 						<?php endforeach; ?>
 					</div>
 					<p><button type="submit" name="abh_compose_facts" value="1" class="button">Save Film Facts</button></p>
 				</details>
+				<script>
+				(function () {
+					var plot = document.getElementById("abh_fact_cf_plot");
+					if (!plot) return;
+					var status = document.getElementById("abh_plot_status");
+					var fill = document.getElementById("abh_plot_fill");
+					var reduce = document.getElementById("abh_plot_reduce");
+					function say(text) { if (status) status.textContent = text; }
+					if (fill) {
+						fill.addEventListener("click", function () {
+							var source = document.getElementById("abh_fact_cf_overview") || document.getElementById("abh_overview");
+							var text = source && source.value ? source.value.trim() : "";
+							if (!text) { say("There is no overview to copy."); return; }
+							if (plot.value.trim() && !window.confirm("Replace the plot facts already in this box?")) return;
+							plot.value = text;
+							say("Copied the overview. Reduce it to facts before you save.");
+						});
+					}
+					if (!reduce) return;
+					reduce.addEventListener("click", function () {
+						var text = plot.value.trim();
+						if (!text) { say("Paste a synopsis in this box first."); plot.focus(); return; }
+						if (!window.confirm("Send this text to Claude and replace it with plot facts?")) return;
+						reduce.disabled = true;
+						say("Reducing…");
+						var titleEl = document.getElementById("abh_title");
+						var yearEl = document.getElementById("abh_year");
+						var fd = new FormData();
+						fd.append("action", "abh_claude_plot");
+						fd.append("nonce", <?php echo wp_json_encode( $claude_nonce ); ?>);
+						fd.append("movie_id", <?php echo (int) $sticky_movie; ?>);
+						fd.append("source", text);
+						fd.append("title", titleEl ? titleEl.value : "");
+						fd.append("year", yearEl ? yearEl.value : "");
+						fetch(<?php echo wp_json_encode( $ajax_url ); ?>, { method: "POST", body: fd, credentials: "same-origin" })
+							.then(function (r) { return r.json(); })
+							.then(function (json) {
+								reduce.disabled = false;
+								if (json && json.success && json.data && json.data.facts) {
+									plot.value = json.data.facts;
+									// The handler saves the beats to the film as it
+									// answers, so the box and the saved copy agree and
+									// the draft's unsaved-changes guard stays quiet.
+									plot.setAttribute("data-saved", json.data.facts);
+									say(json.data.message || "Facts written.");
+								} else {
+									say(json && json.data && json.data.message ? json.data.message : "That did not work.");
+								}
+							})
+							.catch(function () {
+								reduce.disabled = false;
+								say("That did not work.");
+							});
+					});
+				})();
+				</script>
 				<?php endif; ?>
 			</div>
 		</form>
@@ -2432,11 +2633,28 @@ function abh_compose_writeup_page() {
 		var tmdbReady = <?php echo ! empty( $tmdb_ready ) ? 'true' : 'false'; ?>;
 		var savedSuggestions = <?php echo wp_json_encode( $saved_suggestions ); ?>;
 		var claudeReady = <?php echo $claude_ready ? 'true' : 'false'; ?>;
+		var factCheckReady = <?php echo $fact_check_ready ? 'true' : 'false'; ?>;
+		var factCheckProvider = <?php echo wp_json_encode( $fact_check_provider ); ?>;
 		var physicalReady = <?php echo $physical_ready ? 'true' : 'false'; ?>;
 		var pendingListUrl = <?php echo wp_json_encode( admin_url( 'edit.php?post_type=movie&abh_list=pending' ) ); ?>;
 		var queryInput = document.getElementById("abh_tmdb_query");
 		var resultsEl = document.getElementById("abh_tmdb_results");
 		var selectedEl = document.getElementById("abh_tmdb_selected");
+		// The read-only copy of the beats points at the Film Facts box, so an
+		// editor who wants to change them does not have to find a collapsed
+		// panel below the fold. Delegated, because picking a film fills that
+		// slot with a fresh copy of the box after this script has run.
+		document.addEventListener("click", function (e) {
+			var jump = e.target && e.target.closest ? e.target.closest(".abh-plot-jump") : null;
+			if (!jump) return;
+			e.preventDefault();
+			var wrap = document.querySelector(".abh-film-facts-wrap");
+			if (wrap) wrap.open = true;
+			var target = document.getElementById(jump.getAttribute("data-target") || "");
+			if (!target) return;
+			target.focus();
+			if (target.scrollIntoView) target.scrollIntoView({ block: "center" });
+		});
 		var tmdbIdInput = document.getElementById("abh_tmdb_id");
 		var movieIdInput = document.getElementById("abh_movie_id");
 		var searchTimer = null;
@@ -2481,6 +2699,10 @@ function abh_compose_writeup_page() {
 			fd.append("action", "abh_ensure_movie");
 			fd.append("nonce", ensureNonce);
 			fd.append("tmdb_id", String(item.id));
+			// Picking a film for a writeup, not browsing the catalog. The handler
+			// distils the plot beats for this source and no other, and hands back
+			// the read-only copy of them to drop in below.
+			fd.append("source", "draft");
 			fetch(ajaxUrl, { method: "POST", body: fd, credentials: "same-origin" })
 				.then(function (r) { return r.json(); })
 				.then(function (json) {
@@ -2489,6 +2711,12 @@ function abh_compose_writeup_page() {
 					item.previewUrl = json.data.preview_url || "";
 					renderSelected(item, json.data.url || "");
 					applyCategories(json.data.categories);
+					// The beats this draft will work from, on the page as soon as
+					// the film is. Empty for anyone who cannot compose.
+					var factsSlot = document.getElementById("abh_plot_facts_slot");
+					if (factsSlot && typeof json.data.plot_html === "string") {
+						factsSlot.innerHTML = json.data.plot_html;
+					}
 				})
 				.catch(function () {});
 		}
@@ -3008,6 +3236,46 @@ function abh_compose_writeup_page() {
 			if (!draftStatus) return;
 			draftStatus.textContent = text;
 		}
+		var borrowBox = document.getElementById("abh_claude_borrowings");
+		function renderBorrowings(rows) {
+			if (!borrowBox) return;
+			borrowBox.textContent = "";
+			rows = Array.isArray(rows) ? rows : [];
+			if (!rows.length) {
+				borrowBox.hidden = true;
+				return;
+			}
+			var head = document.createElement("p");
+			var strong = document.createElement("strong");
+			strong.textContent = rows.length === 1
+				? "This draft repeats a passage from prose it was meant to leave alone."
+				: "This draft repeats " + rows.length + " passages from prose it was meant to leave alone.";
+			head.appendChild(strong);
+			head.appendChild(document.createTextNode(" Rewrite them in your own words before you publish."));
+			borrowBox.appendChild(head);
+			var list = document.createElement("ul");
+			rows.forEach(function (row) {
+				var li = document.createElement("li");
+				if (row && row.source) {
+					var source = document.createElement("span");
+					source.className = "abh-plot-borrowed-src";
+					source.textContent = row.source;
+					li.appendChild(source);
+					li.appendChild(document.createTextNode(" "));
+				}
+				var quote = document.createElement("q");
+				quote.textContent = row && row.text ? row.text : "";
+				li.appendChild(quote);
+				li.appendChild(document.createTextNode(" "));
+				var count = document.createElement("span");
+				count.className = "description";
+				count.textContent = (row && row.words ? row.words : 0) + " words";
+				li.appendChild(count);
+				list.appendChild(li);
+			});
+			borrowBox.appendChild(list);
+			borrowBox.hidden = false;
+		}
 		if (draftBtn && writeupEl && claudeReady) {
 			draftBtn.addEventListener("click", function () {
 				var mode = "tmdb";
@@ -3031,11 +3299,21 @@ function abh_compose_writeup_page() {
 					if (queryInput) queryInput.focus();
 					return;
 				}
+				// The draft reads the beats saved on the film, not what is in the
+				// Plot facts box, so unsaved edits in there would be silently
+				// ignored. Say so rather than let it happen quietly.
+				var plotBox = document.getElementById("abh_fact_cf_plot");
+				if (plotBox && plotBox.value.trim() && plotBox.value.trim() !== String(plotBox.getAttribute("data-saved") || "").trim()) {
+					if (!window.confirm("The Plot facts box has changes that were not saved. The draft uses the beats saved on the film, not what is in that box. Continue anyway?")) {
+						return;
+					}
+				}
 				if (writeupEl.value.trim() && !window.confirm("Replace the writeup with a new Claude draft?")) {
 					return;
 				}
 				draftBtn.disabled = true;
 				setDraftStatus("Drafting…");
+				renderBorrowings([]);
 				var fd = new FormData();
 				fd.append("action", "abh_claude_draft");
 				fd.append("nonce", claudeNonce);
@@ -3079,9 +3357,11 @@ function abh_compose_writeup_page() {
 						var n = json.data && json.data.examples ? json.data.examples : 0;
 						var photos = ids.length ? " " + ids.length + " TMDB still" + (ids.length === 1 ? "" : "s") + " are in the gallery." : "";
 						var discs = editions.length ? " " + editions.length + " disc edition" + (editions.length === 1 ? "" : "s") + " are in Physical media." : "";
-						setDraftStatus(n
+						var plotNote = json.data && json.data.plot_note ? " Plot facts were not distilled: " + json.data.plot_note : "";
+						setDraftStatus((n
 							? "The writeup is in the box, modeled on " + n + " published writeup" + (n === 1 ? "" : "s") + "." + photos + discs + " Viewing options were left as they are. Edit before you publish."
-							: "The writeup is in the box." + photos + discs + " Viewing options were left as they are. Edit before you publish.");
+							: "The writeup is in the box." + photos + discs + " Viewing options were left as they are. Edit before you publish.") + plotNote);
+						renderBorrowings(json.data && json.data.borrowings ? json.data.borrowings : []);
 					})
 					.catch(function () {
 						setDraftStatus("Draft failed. Try again.");
@@ -3090,6 +3370,300 @@ function abh_compose_writeup_page() {
 						draftBtn.disabled = false;
 					});
 			});
+		}
+
+		// The fact check reads the box and writes to its own panel. It never
+		// touches the writeup, so there is no confirm and no save.
+		var factCheckBtn = document.getElementById("abh_fact_check");
+		var factCheckBox = document.getElementById("abh_fact_check_box");
+		var factCheckReport = document.getElementById("abh_fact_check_report");
+		var factCheckMeta = document.getElementById("abh_fact_check_meta");
+		var factCheckWait = document.getElementById("abh_fact_check_wait");
+		var factCheckClock = document.getElementById("abh_fact_check_clock");
+		var factCheckTicks = 0;
+		var factCheckTimer = 0;
+		var factCheckRunning = false;
+		// The findings a report carries, which is what the Re-draft button
+		// hands back to the draft. Empty means no report, a clean report, or a
+		// report that only turned up a hook, and the button stays away.
+		var factCheckFindings = [];
+		var factCheckRedo = document.getElementById("abh_fact_check_redo");
+		// The reply is one blocking request, so there is no percentage to show:
+		// the server learns nothing until the provider answers. The bar sweeps
+		// to say the check is alive, and the clock says how long it has been
+		// against the two minutes the door waits before it gives up.
+		function factCheckElapsed(seconds) {
+			var minutes = Math.floor(seconds / 60);
+			var rest = seconds % 60;
+			return minutes + ":" + (rest < 10 ? "0" : "") + rest;
+		}
+		function factCheckStart() {
+			factCheckRunning = true;
+			if (!factCheckWait || !factCheckClock) return;
+			factCheckTicks = 0;
+			factCheckClock.textContent = "0:00";
+			factCheckWait.hidden = false;
+			factCheckTimer = window.setInterval(function () {
+				factCheckTicks++;
+				if (factCheckTicks === 90) {
+					factCheckClock.textContent = "1:30, still searching";
+					return;
+				}
+				factCheckClock.textContent = factCheckElapsed(factCheckTicks);
+			}, 1000);
+		}
+		function factCheckStop() {
+			factCheckRunning = false;
+			if (factCheckTimer) {
+				window.clearInterval(factCheckTimer);
+				factCheckTimer = 0;
+			}
+			if (factCheckWait) factCheckWait.hidden = true;
+		}
+		// The wait and the answer land under the box the editor is typing in,
+		// which on a laptop is a screen below the button that asked for them.
+		// Bring the panel up when it is not already readable, and leave a page
+		// someone is reading alone.
+		function factCheckInView() {
+			if (!factCheckBox || factCheckBox.hidden) return;
+			var rect = factCheckBox.getBoundingClientRect();
+			var adminBar = document.getElementById("wpadminbar");
+			var lead = adminBar ? adminBar.offsetHeight : 0;
+			if (rect.top >= lead && rect.bottom <= window.innerHeight) return;
+			var still = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+			window.scrollTo({
+				top: Math.max(0, rect.top + (window.pageYOffset || 0) - lead - 12),
+				behavior: still ? "auto" : "smooth"
+			});
+		}
+		function factCheckTook(seconds) {
+			return seconds < 60 ? seconds + (seconds === 1 ? " second" : " seconds") : factCheckElapsed(seconds);
+		}
+		function setFactCheck(state, text) {
+			if (!factCheckBox) return;
+			factCheckBox.hidden = false;
+			factCheckBox.classList.remove("is-clean", "is-error");
+			if (state) factCheckBox.classList.add(state);
+			if (factCheckReport) factCheckReport.textContent = text || "";
+			factCheckInView();
+		}
+		// The findings in a report, read out of the shape the check is held to:
+		// a line that starts with a hyphen and carries the separator, which is
+		// what makes it a finding rather than a note about the writing. The
+		// hook is left behind on purpose. It names a fact worth building a
+		// writeup around, which is the Angle box's job, and a draft handed one
+		// as a correction would be shaped by a suggestion nobody chose. The
+		// server reads the report back the same way, in
+		// abh_claude_report_findings(), and only its reading is sent.
+		function reportFindings(text) {
+			return String(text || "").split(/\r\n|\r|\n/).map(function (line) { return line.trim(); })
+				.filter(function (line) {
+					return /^[-*\u2022]\s*\S/.test(line)
+						&& line.indexOf(" - ") > -1
+						&& !/^[-*\u2022]\s*hook\b/i.test(line);
+				});
+		}
+		// The check is judged against the film's own synopsis and tagline, so an
+		// answer that comes back in TMDB's words is the one line an editor must
+		// not copy into the post. The server counts the matching passages and
+		// they are shown here, under the report, the way a draft's are shown
+		// under its box.
+		var factCheckBorrowed = document.getElementById("abh_fact_check_borrowed");
+		function renderReportBorrowings(rows) {
+			if (!factCheckBorrowed) return;
+			factCheckBorrowed.textContent = "";
+			rows = Array.isArray(rows) ? rows : [];
+			if (!rows.length) {
+				factCheckBorrowed.hidden = true;
+				return;
+			}
+			var head = document.createElement("p");
+			var strong = document.createElement("strong");
+			strong.textContent = rows.length === 1
+				? "This report repeats a passage from the film's own synopsis or tagline."
+				: "This report repeats " + rows.length + " passages from the film's own synopsis or tagline.";
+			head.appendChild(strong);
+			head.appendChild(document.createTextNode(" Do not paste that wording into the post."));
+			factCheckBorrowed.appendChild(head);
+			var list = document.createElement("ul");
+			rows.forEach(function (row) {
+				var li = document.createElement("li");
+				if (row && row.source) {
+					var source = document.createElement("span");
+					source.className = "abh-report-borrowed-src";
+					source.textContent = row.source;
+					li.appendChild(source);
+					li.appendChild(document.createTextNode(" "));
+				}
+				var quote = document.createElement("q");
+				quote.textContent = row && row.text ? row.text : "";
+				li.appendChild(quote);
+				li.appendChild(document.createTextNode(" "));
+				var count = document.createElement("span");
+				count.className = "description";
+				count.textContent = (row && row.words ? row.words : 0) + " words";
+				li.appendChild(count);
+				list.appendChild(li);
+			});
+			factCheckBorrowed.appendChild(list);
+			factCheckBorrowed.hidden = false;
+		}
+		if (factCheckBtn && writeupEl && factCheckReady) {
+			// The report lives in this page and nowhere else, so a reload or a
+			// navigation mid-check throws a paid-for answer away. Say so.
+			window.addEventListener("beforeunload", function (e) {
+				if (!factCheckRunning) return;
+				e.preventDefault();
+				e.returnValue = "";
+			});
+			factCheckBtn.addEventListener("click", function () {
+				var text = writeupEl.value.trim();
+				if (!text) {
+					setFactCheck("is-error", "Draft or paste a writeup first, then check it.");
+					writeupEl.focus();
+					return;
+				}
+				factCheckBtn.disabled = true;
+				setFactCheck("", "Checking the draft against the web with " + factCheckProvider + ". Usually under a minute.");
+				renderReportBorrowings([]);
+				// A report is about to be replaced, so the findings the last
+				// one offered, and the button that hands them back, go with it
+				// rather than sitting over a check that is still out.
+				factCheckFindings = [];
+				if (factCheckRedo) factCheckRedo.hidden = true;
+				factCheckStart();
+				var mode = "tmdb";
+				var checked = form.querySelector(".abh-compose-modes input:checked");
+				if (checked) mode = checked.value;
+				var titleEl = document.getElementById("abh_title");
+				var yearEl = document.getElementById("abh_year");
+				var directorEl = document.getElementById("abh_director");
+				var overviewEl = document.getElementById("abh_overview");
+				var fd = new FormData();
+				fd.append("action", "abh_claude_fact_check");
+				fd.append("nonce", claudeNonce);
+				fd.append("mode", mode);
+				fd.append("movie_id", movieIdInput ? movieIdInput.value : "");
+				fd.append("tmdb_id", tmdbIdInput ? tmdbIdInput.value.trim() : "");
+				fd.append("title", titleEl ? titleEl.value : "");
+				fd.append("year", yearEl ? yearEl.value : "");
+				fd.append("director", directorEl ? directorEl.value : "");
+				fd.append("overview", overviewEl ? overviewEl.value : "");
+				fd.append("writeup", text);
+				fetch(ajaxUrl, { method: "POST", body: fd, credentials: "same-origin" })
+					.then(function (r) { return r.json().then(function (json) { return { json: json }; }); })
+					.then(function (res) {
+						var json = res.json || {};
+						if (!json.success) {
+							setFactCheck("is-error", (json.data && json.data.message) ? json.data.message : "The fact check failed. Try again.");
+							return;
+						}
+						var report = (json.data && json.data.report) ? json.data.report : "";
+						var provider = (json.data && json.data.provider) ? json.data.provider : factCheckProvider;
+						if (/^no factual problems found\.?(\s*\n+\s*hook:[\s\S]*)?$/i.test(report.trim())) {
+							setFactCheck("is-clean", report.trim());
+						} else {
+							setFactCheck("", report);
+						}
+						renderReportBorrowings(json.data && json.data.borrowings ? json.data.borrowings : []);
+						// Only a report with a finding in it has anything to
+						// hand back to the draft, so that is when the button
+						// appears. A clean answer leaves it away.
+						factCheckFindings = reportFindings(report);
+						if (factCheckRedo) factCheckRedo.hidden = !factCheckFindings.length;
+						var seconds = (json.data && json.data.seconds) ? Number(json.data.seconds) : 0;
+						if (factCheckMeta) {
+							factCheckMeta.textContent = "Checked against the web with " + provider
+								+ (seconds > 0 ? " in " + factCheckTook(seconds) : "")
+								+ ". Claims that are wrong or that the search could not confirm are listed, with a hook under them when the facts turned one up. Nothing here edits the writeup.";
+						}
+					})
+					.catch(function () {
+						setFactCheck("is-error", "The fact check failed. Try again.");
+					})
+					.then(function () {
+						factCheckStop();
+						factCheckBtn.disabled = false;
+					});
+			});
+			// The one control in this panel that rewrites the writeup: the
+			// findings go back to the draft, the same call Draft With Claude
+			// makes, with the same confirm, because it replaces the same box.
+			// The check itself still writes nothing, and the line under the
+			// report that says so stays true.
+			if (factCheckRedo && claudeReady) {
+				factCheckRedo.addEventListener("click", function () {
+					if (!factCheckFindings.length) return;
+					if (writeupEl.value.trim() && !window.confirm("Replace the writeup with a re-draft written against these findings?")) {
+						return;
+					}
+					factCheckRedo.disabled = true;
+					setFactCheck("", "Re-drafting with " + factCheckFindings.length + (factCheckFindings.length === 1 ? " finding" : " findings") + "…");
+					renderBorrowings([]);
+					var mode = "tmdb";
+					var checked = form.querySelector(".abh-compose-modes input:checked");
+					if (checked) mode = checked.value;
+					var titleEl = document.getElementById("abh_title");
+					var yearEl = document.getElementById("abh_year");
+					var directorEl = document.getElementById("abh_director");
+					var overviewEl = document.getElementById("abh_overview");
+					var angleEl = document.getElementById("abh_claude_angle");
+					var promptEl = document.getElementById("abh_claude_physical_prompt");
+					var fd = new FormData();
+					fd.append("action", "abh_claude_draft");
+					fd.append("nonce", claudeNonce);
+					fd.append("mode", mode);
+					fd.append("movie_id", movieIdInput ? movieIdInput.value : "");
+					fd.append("tmdb_id", tmdbIdInput ? tmdbIdInput.value.trim() : "");
+					fd.append("title", titleEl ? titleEl.value : "");
+					fd.append("year", yearEl ? yearEl.value : "");
+					fd.append("director", directorEl ? directorEl.value : "");
+					fd.append("overview", overviewEl ? overviewEl.value : "");
+					fd.append("angle", angleEl ? angleEl.value : "");
+					fd.append("related_ids", relatedIdsInput ? relatedIdsInput.value : "");
+					fd.append("prompt", promptEl ? promptEl.value : "");
+					// Findings only, in the shape the draft is told to read
+					// them in. The hook stayed behind on the way in.
+					fd.append("notes", factCheckFindings.join("\n"));
+					// The writeup they were raised against, sent the way
+					// the check sends the draft it judges, so the re-draft
+					// takes the flagged claims out of this text rather than
+					// drafting the film over again.
+					fd.append("writeup", writeupEl.value.trim());
+					fetch(ajaxUrl, { method: "POST", body: fd, credentials: "same-origin" })
+						.then(function (r) { return r.json().then(function (json) { return { ok: r.ok, json: json }; }); })
+						.then(function (res) {
+							var json = res.json || {};
+							if (!json.success) {
+								setFactCheck("is-error", (json.data && json.data.message) ? json.data.message : "The re-draft failed. Try again.");
+								return;
+							}
+							writeupEl.value = (json.data && json.data.writeup) ? json.data.writeup : "";
+							writeupEl.dispatchEvent(new Event("input", { bubbles: true }));
+							var ids = json.data && json.data.tokens ? json.data.tokens : [];
+							ids = (ids || []).map(function (id) { return String(id || "").trim(); }).filter(Boolean);
+							if (ids.length && writeupGallery && writeupGallery.setIds && !currentPhotoIds().length) {
+								writeupGallery.setIds(ids);
+								syncPhotosButton();
+							}
+							renderBorrowings(json.data && json.data.borrowings ? json.data.borrowings : []);
+							setDraftStatus("The re-draft is in the box, written against the findings. Edit before you publish.");
+							// The report judged the writeup that just went away,
+							// so it cannot stand over this one. Say that rather
+							// than leave an editor reading it as current, and
+							// take the findings with it.
+							setFactCheck("", "A new draft is in the box. That report was about the last one. Run the check again to judge this one.");
+							factCheckFindings = [];
+							factCheckRedo.hidden = true;
+						})
+						.catch(function () {
+							setFactCheck("is-error", "The re-draft failed. Try again.");
+						})
+						.then(function () {
+							factCheckRedo.disabled = false;
+						});
+				});
+			}
 		}
 
 		var physicalBtns = Array.prototype.slice.call(document.querySelectorAll(".abh-physical-search"));

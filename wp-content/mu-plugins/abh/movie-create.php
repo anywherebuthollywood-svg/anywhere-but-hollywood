@@ -60,6 +60,23 @@ function abh_ajax_ensure_movie() {
 	if ( $source === 'search' && $before < 1 && (int) $post_id > 0 && $signed_in ) {
 		abh_credit_search_created_movie( (int) $post_id, get_current_user_id() );
 	}
+	// Selecting a film for a writeup is the moment its beats earn their keep:
+	// the response carries the copy of them below, so the editor reads what the
+	// draft will work from while composing, and the draft that follows finds a
+	// set that is already level rather than paying for the reduction itself.
+	// Catalog creation is deliberately outside this. The search door is public,
+	// so a film a visitor only browsed would spend a token for nothing, and a
+	// signed-out caller must not be able to ask for one at all.
+	$plot_html = '';
+	if ( $source === 'draft'
+		&& function_exists( 'abh_user_can_compose_writeup' ) && abh_user_can_compose_writeup()
+		&& function_exists( 'abh_claude_plot_facts_html' ) ) {
+		if ( function_exists( 'abh_claude_seed_plot_facts' )
+			&& apply_filters( 'abh_claude_plot_seed_on_pick', true, (int) $post_id ) ) {
+			abh_claude_seed_plot_facts( (int) $post_id );
+		}
+		$plot_html = abh_claude_plot_facts_html( (int) $post_id, '', false );
+	}
 	// Suggest categories for the Compose checkboxes without recording them.
 	// Prefer categories already saved on the movie (from a prior publish); otherwise
 	// compute a TMDB guess that stays in memory until the writeup is published/scheduled.
@@ -82,6 +99,7 @@ function abh_ajax_ensure_movie() {
 			'url'         => $url,
 			'preview_url' => $preview,
 			'categories'  => array_values( $cats ),
+			'plot_html'   => $plot_html,
 		)
 	);
 }
