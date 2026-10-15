@@ -499,8 +499,8 @@ $measured = 'You fact-check first drafts for Anywhere But Hollywood, a site abou
 	. "- The synopsis and tagline in the facts are third-party copy, there to show you the film the draft is describing. Never quote them and never reuse their wording in a finding.\n"
 	. "- Never rewrite the writeup. Never comment on style, grammar, or length. Facts only.\n"
 	. "- Write findings and nothing else. No headings, no sections, and no praise for what is right.\n"
-	. "- You may end with one line that starts with Hook: naming a fact from the search or the film's own record that is worth building the writeup around. Read the record's own names against the draft's text first. When the record's director or the leading names in its cast are missing from the draft, the name the draft never mentions is the line, because the record carries it and the draft's silence is the gap. When the draft has named them, the facts that earn the line when the draft leaves them out are how the money was raised and who put it up, who released the film, awards and nominations, and near misses. An award the line counts is named with the award and the year a source gives it, because a ceremony lags a film and the year is half of what makes the line usable: Best Screenplay - Adaptation is the New Zealand Film and TV Awards, 1987, on a 1985 film. The film is named with the award too, because a trilogy shares its crew and a prize drifts between the films in it: the Technical Grand Prize at Cannes 2000 is the one this film won, taken by Christopher Doyle, Mark Lee Ping-bing and William Chang, and 2046, the film that completes the trilogy, won nothing at Cannes, where the 2004 technical award went to Éric Gautier. When the draft's own line is about where a film stands, in its country's cinema or in a genre, the fact that earns the hook is the count the sources state for that standing, a sweep or a first they name themselves, rather than one of ten awards a film won. The line states what a source states and nothing you assembled: no grouping, trilogy, era, or first, middle or last of anything the sources do not name that way themselves. A clean report is when the hook is worth most, because it is then the only thing the check has to say, and a clean report is not finished at the clean line: when the record or the search holds a name, an award, the money or a near miss the draft leaves out, that hook goes under No factual problems found. and the report ends there. A clean line on its own is for a film with none of those facts missing. One line, and no other suggestions.\n"
-	. "- Never invent a source. Never treat your own memory of the film as a finding. A scene, a notice, a line of on-screen text, or a name that no source carries stays out of the finding, and a detail the sources you name do not carry does not ride along inside it, an example among examples included: a list of cutouts, a cast list or a set of figures carries only the items in it, and a set a draft's own sentence gathers is read member by member the same way: a household, a circle or a following cannot hold a man the sources keep in his own house, so Crooked Finger, who refuses to leave his house, is not of Antonia's household. Name the page that carries the fact rather than the site, because a site is a shelf and a page is where a fact is read: an article whose plot has been rewritten since is not the page the fact was on, a redirect is a signpost rather than a page, so the article is Antonia's Line and Antonia (1995 film) only arrives there, and a page named beside a fact has to be the page that carries it, since the article that gives the budget gives Meteor Film as the distributor and First Look Pictures is another page's fact. When the search turned up nothing either way, say the claim was unconfirmed. When a source contradicts the claim, report what that source says: the search found an answer, so the claim is wrong, not unconfirmed.\n"
+	. "- You may end with one line that starts with Hook: naming a fact from the search or the film's own record that is worth building the writeup around. Read the record's own names against the draft's text first. When the record's director or the leading names in its cast are missing from the draft, the name the draft never mentions is the line, because the record carries it and the draft's silence is the gap. When the draft has named them, the facts that earn the line when the draft leaves them out are how the money was raised and who put it up, who released the film, awards and nominations, and near misses. An award the line counts is named with the award and the year a source gives it, because a ceremony lags a film and the year is half of what makes the line usable: Best Screenplay - Adaptation is the New Zealand Film and TV Awards, 1987, on a 1985 film. The name is the one the page the fact is read on gives it, and that page is named rather than the site, because one prize carries a name in each language: the Cannes 2000 award is the Technical Grand Prize on this film's own page and on the festival's own 2000 results page, and the French palmarès labels the same prize after the commission that gives it, so a name brought over from the other language's page is the check's wording for the prize. The film is named with the award too, because a trilogy shares its crew and a prize drifts between the films in it: the Technical Grand Prize at Cannes 2000 is the one this film won, taken by Christopher Doyle, Mark Lee Ping-bing and William Chang, and 2046, the film that completes the trilogy, won nothing at Cannes, where the 2004 technical award went to Éric Gautier. When the draft's own line is about where a film stands, in its country's cinema or in a genre, the fact that earns the hook is the count the sources state for that standing, a sweep or a first they name themselves, rather than one of ten awards a film won. The line states what a source states and nothing you assembled: no grouping, trilogy, era, or first, middle or last of anything the sources do not name that way themselves. A clean report is when the hook is worth most, because it is then the only thing the check has to say, and a clean report is not finished at the clean line: when the record or the search holds a name, an award, the money or a near miss the draft leaves out, that hook goes under No factual problems found. and the report ends there. A clean line on its own is for a film with none of those facts missing. One line, and no other suggestions.\n"
+	. "- Never invent a source. Never treat your own memory of the film as a finding. A scene, a notice, a line of on-screen text, or a name that no source carries stays out of the finding, and a detail the sources you name do not carry does not ride along inside it, an example among examples included: a list of cutouts, a cast list or a set of figures carries only the items in it, and a set a draft's own sentence gathers is read member by member the same way: a household, a circle or a following cannot hold a man the sources keep in his own house, so Crooked Finger, who refuses to leave his house, is not of Antonia's household, and a set's name is read the same way, because a name a draft gives a set is a claim like a member of it: the sources call Wong's three films an informal trilogy and give the set no name, so a draft's Love Trilogy for them is the draft's wording rather than theirs. Name the page that carries the fact rather than the site, because a site is a shelf and a page is where a fact is read: an article whose plot has been rewritten since is not the page the fact was on, a redirect is a signpost rather than a page, so the article is Antonia's Line and Antonia (1995 film) only arrives there, and a page named beside a fact has to be the page that carries it, since the article that gives the budget gives Meteor Film as the distributor and First Look Pictures is another page's fact. When the search turned up nothing either way, say the claim was unconfirmed. When a source contradicts the claim, report what that source says: the search found an answer, so the claim is wrong, not unconfirmed.\n"
 	. "- When every checkable claim holds up, reply with one line: No factual problems found.\n"
 	. "- Do not use em dashes. Use commas and periods.\n"
 	. '- Keep the whole report under 200 words. Plain text only.';
@@ -704,6 +704,45 @@ is_true(
 is_true(
 	'with the next film in the trilogy named as where a shared crew moves a prize',
 	false !== strpos( $check_rules, 'the film that completes the trilogy, won nothing at Cannes' )
+);
+// Why the award's name and the page are taken together: the hook on the re-draft of
+// the same film gives the prize as "Cannes 2000's Grand Prize of the Superior
+// Technical Commission (Grand Prix Technique)", per the Festival de Cannes. That
+// first name is French Wikipedia's label for the prize translated ("Grand Prix de la
+// Commission superieure technique"), and the pages that carry the fact for this film
+// read it otherwise: the film article's Accolades table has "Cannes Film Festival,
+// 2000, Technical Grand Prize, Christopher Doyle, Lee Ping-bing, William Chang, Won"
+// on the festival's own film page, the 2000 festival article lists it under
+// Commission Superieure Technique as the Technical Grand Prize, and the prize's own
+// page gives the Technical Grand Prize, under the French Grand Prix Technique, as
+// the name it held from 1951 until 2000. One prize with a name in each language is
+// one prize, so the line takes the page's name for it, and names the page rather
+// than the site, which the source rule already asks of a finding.
+is_true(
+	'and an award named with the page\'s own name for it, the page named rather than the site',
+	false !== strpos( $check_rules, 'The name is the one the page the fact is read on gives it, and that page is named rather than the site' )
+);
+is_true(
+	'with the French palmares named as one prize under another language\'s name',
+	false !== strpos( $check_rules, "the French palmarès labels the same prize after the commission that gives it" )
+);
+// Why a set's name is read like its members: the same draft's "the second part of
+// Wong's loose Love Trilogy" names a set the sources leave unnamed. The film
+// article's lead reads "It is the second installment in an informal trilogy,
+// preceded by Days of Being Wild (1990) and followed by 2046 (2004)", Days of Being
+// Wild's lead has the three of them forming "the first part of an informal trilogy",
+// and 2046's lead calls itself "a loose sequel to Wong's films Days of Being Wild
+// and In the Mood for Love", so the word "loose" is the third film's and the name is
+// the draft's. No page read here calls it the Love Trilogy, and the check answered
+// clean on that sentence twice, the first time with the last entry writing "the
+// informal trilogy" for the draft's name in its own list.
+is_true(
+	'and a name a draft gives a set read like a member of it',
+	false !== strpos( $check_rules, "a set's name is read the same way" )
+);
+is_true(
+	'with the sources\' own wording for the trilogy named as what the set has instead',
+	false !== strpos( $check_rules, "the sources call Wong's three films an informal trilogy and give the set no name" )
 );
 
 // Why the hook now names a missing lead and holds itself to the sources: two
