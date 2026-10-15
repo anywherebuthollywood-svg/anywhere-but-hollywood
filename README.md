@@ -51,10 +51,12 @@ draft moves read off the page's own words for the setting, with a shooting note
 kept apart from it, a word laid over a whole cast read member by member with the
 member that splits it named, a rank a draft gives a character read off the page's
 own words for him, a count a draft gives for a set of prizes read the same way off
-the page's own list and the ceremony's own winner with it, a verb a draft writes
-read as the bound of the claim it stands in, every detail in one carried by the
-sources the finding names, a set a draft's own sentence gathers read member by
-member and a credit line that
+the page's own list and the ceremony's own winner with it, the count of members
+read apart from the count of the headings they stand under and the heading that
+carries two named, a verb a draft writes read as the bound of the claim it stands
+in with a hint at another word left to the words to write, every detail in one
+carried by the sources the finding names, a set a draft's own sentence gathers
+read member by member and a credit line that
 names two people with it, the name a draft gives that set among them, a correction
 of a claim taken as that claim's finding rather than as an addition and a fact
 that settles nothing or that the draft leaves out left out of the shape, with the
@@ -76,7 +78,7 @@ is pinned by
 two PHP harnesses, neither of which calls the provider:
 
 ```bash
-# Offline: the handler against a stub WordPress. 353 assertions, no site.
+# Offline: the handler against a stub WordPress. 360 assertions, no site.
 docker run --rm -v "$PWD":/app php:7.4-cli php /app/tests/support/fact-check.php
 
 # Live: the real site's options, AJAX door and meter, and the films the check
