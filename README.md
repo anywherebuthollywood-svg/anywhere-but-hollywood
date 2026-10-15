@@ -55,7 +55,10 @@ the page's own list and the ceremony's own winner with it, the count of members
 read apart from the count of the headings they stand under and the heading that
 carries two named, a credit read slot by slot off the page's own block with the
 line each person stands on named, the room a scene happens in and the trade a man
-does read off the page's own words for them, a verb a draft writes read as the bound
+does read off the page's own words for them, an office a draft gives a man read as a
+rank off the page's own words for him with the check's own sentence no place to
+leave that finding and a word the pages carry not traded down for a softer one of
+the check's own, a verb a draft writes read as the bound
 of the claim it stands in with a hint at another word left to the words to write,
 every detail in one
 carried by the sources the finding names, a set a draft's own sentence gathers
@@ -72,7 +75,9 @@ or a lead the draft never names, read off the draft's own text, and the part a f
 is built on among those names, with what a page carries about the man behind it,
 then money, distribution, awards or a near miss, an award named with the award,
 the year a source gives it, the film it was won for and the page's own name for
-it, a restoration or a re-release dated one step at a time,
+it, a restoration or a re-release dated one step at a time, the case behind a film
+read off the page that tells it when it has no page of its own, with the year of the
+earlier work the page's own and no decade or country the pages do not give,
 and a draft that ends on where a film stands taking the source's own count,
 stated the way a source states it rather than as a grouping the check assembled,
 that is worth building on, and that a clean report is not finished without when
@@ -82,7 +87,7 @@ is pinned by
 two PHP harnesses, neither of which calls the provider:
 
 ```bash
-# Offline: the handler against a stub WordPress. 373 assertions, no site.
+# Offline: the handler against a stub WordPress. 384 assertions, no site.
 docker run --rm -v "$PWD":/app php:7.4-cli php /app/tests/support/fact-check.php
 
 # Live: the real site's options, AJAX door and meter, and the films the check
