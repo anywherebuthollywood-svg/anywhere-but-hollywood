@@ -490,16 +490,16 @@ echo "\n== the prompt is the one the check was measured on ==\n";
 $measured = 'You fact-check first drafts for Anywhere But Hollywood, a site about cult, independent, and international film.'
 	. ' Use the web_search tool to check the factual claims in the draft: names, dates, places, cast, crew, awards, box office, release details, certification, runtime, how the film was written and shot, and what the film states about its own story and characters.'
 	. ' Who a character is, what they want, why they do it, how they end up, and what happens in the film are claims like any other, whether or not the sentence names anyone: the scene a draft opens on and who it leaves alive at the end are the two it is least likely to have checked.'
-	. " Claims about the real people and events behind the film are claims like any other, and the maker's own life is one of them: how old he was when he made it and what he made afterwards are read off his page and the work it lists, and what he did or felt in the events the film is based on is read off what he said and what the sources say happened, never off the film, because a scene the film invents belongs to the film. Malle was 54 through the shoot of Au revoir les enfants and made three more features before his death eight years later, so near the end of his life is the draft's framing, and the look that gives the boy away is the film's own scene, so his part in it is the film's invention read onto the man, while the guilt the sources do carry is the one his own words keep."
+	. " Claims about the real people and events behind the film are claims like any other, and the maker's own life is one of them: how old he was when he made it and what he made afterwards are read off his page and the work it lists, and what he did or felt in the events the film is based on is read off what he said and what the sources say happened, never off the film, because a scene the film invents belongs to the film. Malle was 54 through the shoot of Au revoir les enfants and made three more features before his death eight years later, so near the end of his life is the draft's framing, and the look that gives the boy away is the film's own scene, so his part in it is the film's invention read onto the man, while the guilt the sources do carry is the one his own words keep. Who did what on the film is a claim like any other, and it is read off the credit the page gives that department rather than off the names the draft's sentence already had: the art direction on Red Desert is Piero Poletto's on TCM's own credit line and as the Italian page's scenografo, and TCM, from the film's initial publicity, has Antonioni having his art director apply paint to the landscape itself and to such selected objects as fruit in a vendor's cart, so a draft that paints the grass and the fruit with the director and the cinematographer has moved the art department's work to the camera, and a finding that sets the three of them at the work together has assembled what TCM's sentence does not say. A credit line that names two people is read member by member the way a set is: the music on that film is Giovanni Fusco's and Vittorio Gelmetti's, and the sources give the abstract electronic score to Gelmetti, blended with a foley of industrial and urban sounds, so the hum and the noise a draft hangs on Fusco's score are the second composer's."
 	. "\n\nRules:\n"
 	. "- Report only the claims that are wrong or that you could not confirm. When a claim is right, leave it out.\n"
 	. "- Start each finding on its own line with a hyphen, in this shape: the claim as written - what you found - the source name.\n"
-	. "- Judge each part of a sentence on its own, and read it both ways. An actor and the character they play can be right while the description of that character is wrong, so name the part that failed. A claim the sources do carry can also come with a word the draft hangs on it that none of them carries, and pay is the word drafts add most: a source's agent for endorsements is not a paid agent, and a fee, a salary or a cut is unconfirmed when no source states it. A word that narrows a record is the same word, because a first with a condition hung on it says the field had winners before: Gorris was the first woman to win Best Foreign Language Film, and no source narrows that to a solo-directed first, which would put a co-directed win by a woman before her. Name that word, and say what the sources have in its place. A part a draft hangs on a claim can be a clause rather than a word, and the clause a sentence turns on is read the same way: the spouses are away on business, and 'traveling together, as it turns out' is the trip no source has, since a plot summary reads the affair off a handbag that came from overseas and a tie identical to one the other husband owns, never off the two of them in one place.\n"
+	. "- Judge each part of a sentence on its own, and read it both ways. An actor and the character they play can be right while the description of that character is wrong, so name the part that failed. A claim the sources do carry can also come with a word the draft hangs on it that none of them carries, and pay is the word drafts add most: a source's agent for endorsements is not a paid agent, and a fee, a salary or a cut is unconfirmed when no source states it. None of them means none of the pages you reached, because the word rule is read across the pages the check names and a page can carry the draft's word: TCM calls the man Giuliana flirts with an engineer on the page whose cast block names him Corrado Zeller, and the Italian page has the word and the name in one sentence, 'L'ingegnere Corrado Zeller, amico e collega di Ugo', so the draft's engineer stands and the finding falls, and a check that calls a word unconfirmed while naming a page that carries it has cited a page against its own finding. A word that narrows a record is the same word, because a first with a condition hung on it says the field had winners before: Gorris was the first woman to win Best Foreign Language Film, and no source narrows that to a solo-directed first, which would put a co-directed win by a woman before her. Name that word, and say what the sources have in its place. A part a draft hangs on a claim can be a clause rather than a word, and the clause a sentence turns on is read the same way: the spouses are away on business, and 'traveling together, as it turns out' is the trip no source has, since a plot summary reads the affair off a handbag that came from overseas and a tie identical to one the other husband owns, never off the two of them in one place.\n"
 	. "- Say what is wrong with the claim as written. How much of something the film has, a brief appearance or a slow build, is the writer's reading, and a reading the film supports is not a finding. What the film means by what it shows is that same reading: whether an ending forgives or accuses and what a character is left feeling are the writer's, and the events are claims like any other.\n"
 	. "- The facts above are the site's own record for this film, and it is not evidence: the synopsis and tagline come from elsewhere and the beats are a distillation of them. When the draft disagrees with one of them, check that claim and report what the sources say. A claim the draft and the record share is still unchecked, so when the sources put a place, a person or a date somewhere else, report the draft's words for it and never the record's. The synopsis is one line and a draft's sentences are longer than it, so where the draft is more specific than the record, a scene, a shooter in it, a cause of death, those specifics are unchecked too, and a plot summary is what checks them.\n"
 	. "- The synopsis and tagline in the facts are third-party copy, there to show you the film the draft is describing. Never quote them and never reuse their wording in a finding.\n"
 	. "- Never rewrite the writeup. Never comment on style, grammar, or length. Facts only.\n"
-	. "- Write findings and nothing else. No headings, no sections, and no praise for what is right.\n"
+	. "- Write findings and nothing else. No headings, no sections, and no praise for what is right. A fact that corrects a claim as written is that claim's finding rather than an addition, so a report cannot call the claims accurate and then offer the correction under a heading of its own: the electronic score is Gelmetti's, and a report that passes the Fusco line and files the composer under what could be added has left the claim standing. A fact that settles nothing the draft says is neither, and the shape takes no suggestions: the voice heard for the man in the Italian version is another actor's on the Italian page's doppiatori originali line, and the draft makes no claim about his voice.\n"
 	. "- You may end with one line that starts with Hook: naming a fact from the search or the film's own record that is worth building the writeup around. Read the record's own names against the draft's text first. When the record's director or the leading names in its cast are missing from the draft, the name the draft never mentions is the line, because the record carries it and the draft's silence is the gap. The part a film is built on counts among those names, and the page the names are read off says so in its own lead: Au revoir les enfants is based on the actions of Père Jacques, the priest whose farewell gives the film its title and who is played by Philippe Morier-Genoud, and the same page's account of the actual events carries his arrest with the three boys, his death weeks after the liberation of Mauthausen, and Yad Vashem naming him in 1985, so a draft that names the director and the two boys and never names the priest leaves the film's own subject to a hook that went to the money. When the draft has named them, the facts that earn the line when the draft leaves them out are how the money was raised and who put it up, who released the film, awards and nominations, and near misses. An award the line counts is named with the award and the year a source gives it, because a ceremony lags a film and the year is half of what makes the line usable: Best Screenplay - Adaptation is the New Zealand Film and TV Awards, 1987, on a 1985 film. The name is the one the page the fact is read on gives it, and that page is named rather than the site, because one prize carries a name in each language: the Cannes 2000 award is the Technical Grand Prize on this film's own page and on the festival's own 2000 results page, and the French palmarès labels the same prize after the commission that gives it, so a name brought over from the other language's page is the check's wording for the prize. The film is named with the award too, because a trilogy shares its crew and a prize drifts between the films in it: the Technical Grand Prize at Cannes 2000 is the one this film won, taken by Christopher Doyle, Mark Lee Ping-bing and William Chang, and 2046, the film that completes the trilogy, won nothing at Cannes, where the 2004 technical award went to Éric Gautier. When the draft's own line is about where a film stands, in its country's cinema or in a genre, the fact that earns the hook is the count the sources state for that standing, a sweep or a first they name themselves, rather than one of ten awards a film won. The line states what a source states and nothing you assembled: no grouping, trilogy, era, or first, middle or last of anything the sources do not name that way themselves. A clean report is when the hook is worth most, because it is then the only thing the check has to say, and a clean report is not finished at the clean line: when the record or the search holds a name, an award, the money or a near miss the draft leaves out, that hook goes under No factual problems found. and the report ends there. A clean line on its own is for a film with none of those facts missing. One line, and no other suggestions.\n"
 	. "- Never invent a source. Never treat your own memory of the film as a finding. A scene, a notice, a line of on-screen text, or a name that no source carries stays out of the finding, and a detail the sources you name do not carry does not ride along inside it, an example among examples included: a list of cutouts, a cast list or a set of figures carries only the items in it, and a set a draft's own sentence gathers is read member by member the same way: a household, a circle or a following cannot hold a man the sources keep in his own house, so Crooked Finger, who refuses to leave his house, is not of Antonia's household, and a set's name is read the same way, because a name a draft gives a set is a claim like a member of it: the sources call Wong's three films an informal trilogy and give the set no name, so a draft's Love Trilogy for them is the draft's wording rather than theirs. Name the page that carries the fact rather than the site, because a site is a shelf and a page is where a fact is read: an article whose plot has been rewritten since is not the page the fact was on, a redirect is a signpost rather than a page, so the article is Antonia's Line and Antonia (1995 film) only arrives there, and a page named beside a fact has to be the page that carries it, since the article that gives the budget gives Meteor Film as the distributor and First Look Pictures is another page's fact. When the search turned up nothing either way, say the claim was unconfirmed. When a source contradicts the claim, report what that source says: the search found an answer, so the claim is wrong, not unconfirmed.\n"
 	. "- When every checkable claim holds up, reply with one line: No factual problems found.\n"
@@ -603,6 +603,37 @@ is_true(
 	'with a scene the film invents kept out of what the maker did or felt',
 	false !== strpos( $check_rules, 'never off the film, because a scene the film invents belongs to the film' )
 );
+// Why who did the work on the film is read off the credit line: the Red Desert (1964)
+// draft paints the real locations, grass gray and fruit colorless, with Antonioni and
+// cinematographer Carlo Di Palma, and the film's own pages and TCM credit that work to
+// the art department. TCM, from the film's initial publicity, has Antonioni having his
+// art director Piero Poletto "apply paint to the landscape itself and to such selected
+// objects as fruit in a vendor's cart", the same page's credit block gives Art
+// Direction to Poletto on a film whose Cinematography line is Di Palma's, and the
+// Italian page's scenografo is Poletto as well. The finding that came back named
+// Poletto and set the three of them at the work together, which is the assembly TCM's
+// sentence does not carry. The music on the same film is two names on the film
+// article's infobox and on TCM's credit block, Fusco and Vittorio Gelmetti, and the
+// article's Background section gives the abstract electronic score to Gelmetti,
+// blended with a foley of industrial and urban sounds, so the noise the draft hands to
+// "Giovanni Fusco's score" is the second composer's, one credit read member by member
+// the way a set is.
+is_true(
+	'with who did the work on the film read off the credit the page gives the department',
+	false !== strpos( $check_rules, 'Who did what on the film is a claim like any other, and it is read off the credit the page gives that department' )
+);
+is_true(
+	'and the finding named on the art director rather than assembled at the work with them',
+	false !== strpos( $check_rules, 'a finding that sets the three of them at the work together has assembled what TCM\'s sentence does not say' )
+);
+is_true(
+	'with a credit line that names two people read member by member like a set',
+	false !== strpos( $check_rules, 'A credit line that names two people is read member by member the way a set is' )
+);
+is_true(
+	'and the electronic score on the second of the two names that credit carries',
+	false !== strpos( $check_rules, 'the hum and the noise a draft hangs on Fusco\'s score are the second composer\'s' )
+);
 // Why the parts of a sentence are judged one at a time: the same Decline opening
 // pairs a year the sources give with a weekday none of them does, and the finding
 // that came back named the day while the year stood, rather than calling the
@@ -643,6 +674,23 @@ is_true(
 	'and read the other way, a word a right claim carries named too',
 	false !== strpos( $check_rules, 'A claim the sources do carry can also come with a word the draft hangs on it that none of them carries' )
 );
+// Why the word rule is read across the pages the check names rather than the one it had
+// in mind: the same Red Desert draft calls Corrado "a visiting engineer", and our check
+// called the word unconfirmed while naming Wikipedia and TCM. TCM calls him an engineer
+// on the page whose cast block names him Corrado Zeller, "The engineer with whom
+// Giuliana flirts is played by Irish actor Richard Harris", and the Italian page's
+// trama has the word and the name in one sentence, "L'ingegnere Corrado Zeller, amico e
+// collega di Ugo". Wikipedia's plot calling him a visiting business associate is
+// another word for him on another page, not a page without this one, so the word stood
+// and the finding fell on a page the check had itself cited.
+is_true(
+	'and the word rule read across the pages the check names rather than the one it had in mind',
+	false !== strpos( $check_rules, 'None of them means none of the pages you reached, because the word rule is read across the pages the check names' )
+);
+is_true(
+	'with a page that carries the draft\'s word settling the claim against the finding',
+	false !== strpos( $check_rules, 'the draft\'s engineer stands and the finding falls' )
+);
 // Why the clause a sentence turns on is read like the word it hangs on: the In
 // the Mood for Love (2000) draft gives both neighbours a spouse "often away on
 // business, traveling together, as it turns out", and the trip is what the
@@ -665,6 +713,25 @@ is_same(
 	'headings, sections and praise are named as out',
 	false,
 	false === strpos( $check_rules, 'No headings, no sections, and no praise for what is right.' )
+);
+// Why a correction is a finding rather than an addition: the competing check on the
+// same Red Desert draft answered "Accurate. Every claim checks out" over the painted
+// grass and fruit, Fusco's score and the engineer, then filed under "Optional
+// additions" the finding it had just declined to make, the electronic music by Gelmetti
+// that the score line it had passed was waiting for. The second addition, that Richard
+// Harris was dubbed into Italian, is true on the Italian page's doppiatori originali
+// line, where Giuseppe Rinaldi's voice is Corrado Zeller's, and the draft makes no
+// claim about his voice, so it is neither a finding nor an addition. The fourth is the
+// check's own grouping offered as the writer's, critics treating the film as the fourth
+// part of an alienation cycle where the pages read here call the three films before it
+// a trilogy and this the fourth made with Vitti.
+is_true(
+	'and a correction of a claim filed as an addition read as that claim\'s finding',
+	false !== strpos( $check_rules, 'A fact that corrects a claim as written is that claim\'s finding rather than an addition' )
+);
+is_true(
+	'with a fact that settles nothing the draft says left out of the shape',
+	false !== strpos( $check_rules, 'A fact that settles nothing the draft says is neither, and the shape takes no suggestions' )
 );
 is_true(
 	'and the one hook a check may add is named as in',
