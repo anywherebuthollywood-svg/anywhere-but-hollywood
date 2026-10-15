@@ -37,9 +37,13 @@ written down and parked, not dropped — the register keeps the option and its
 legal standing so the decision is not re-made from scratch later, but nothing is
 being built against it now.
 
-Both documents are **proposals awaiting decisions**, and this work sits on the
-`physical_media_search_updates` branch beside the Orbit leg. `tmdb-prose-audit.md`
-is the exception: a record of what was measured, not a proposal.
+Both documents are **proposals awaiting decisions**, and the ingestion work they
+describe sits on the `physical_media_search_updates` branch beside the Orbit leg.
+The two TMDB records added here travel with the writeup work on
+`writeup-draft-enhancements`, because that is where the fact-check prompt they came
+out of and the borrowing check they were measured with both live.
+`tmdb-prose-audit.md` is the exception: a record of what was measured, not a
+proposal.
 
 ## Why these live here
 
