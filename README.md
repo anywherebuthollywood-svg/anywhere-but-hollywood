@@ -46,12 +46,15 @@ and the echo check on the report it hands back, the shape the report is held to
 (findings, each part of a sentence judged on its own both ways, the part that
 failed, the word a claim the sources do carry hangs on it that they do not, read
 across the pages the check names rather than the one it had in mind, and the
-clause a sentence turns on among them, a word that narrows a record, every detail
-in one carried by the sources the finding names, a set a draft's own sentence
-gathers read member by member and a credit line that names two people with it,
-the name a draft gives that set among them, a correction of a claim taken as that
-claim's finding rather than as an addition and a fact that settles nothing left
-out of the shape, and an example among examples included, the page a fact is on
+clause a sentence turns on among them, a word that narrows a record and a place a
+draft moves read off the page's own words for the setting, with a shooting note
+kept apart from it, every detail in one carried by the sources the finding names,
+a set a draft's own sentence gathers read member by member and a credit line that
+names two people with it, the name a draft gives that set among them, a correction
+of a claim taken as that claim's finding rather than as an addition and a fact
+that settles nothing or that the draft leaves out left out of the shape, with the
+words to write it back and a claim about how a sentence reads out with them, and
+an example among examples included, the page a fact is on
 named rather than the site, by its own title and only where it carries the fact,
 a reading the film supports left to the writer whether it is a degree or what the
 film means by what it shows, then at most one `Hook:` line — the record's director
@@ -68,7 +71,7 @@ is pinned by
 two PHP harnesses, neither of which calls the provider:
 
 ```bash
-# Offline: the handler against a stub WordPress. 334 assertions, no site.
+# Offline: the handler against a stub WordPress. 340 assertions, no site.
 docker run --rm -v "$PWD":/app php:7.4-cli php /app/tests/support/fact-check.php
 
 # Live: the real site's options, AJAX door and meter, and the films the check
