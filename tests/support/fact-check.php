@@ -743,6 +743,72 @@ fact_ajax();
 is_same( 'a missing key is a 400 instead', 400, $GLOBALS['json']['status'] );
 is_same( 'with the hint for that provider', 'Add an Anthropic API key under Settings → Writeup drafts.', $GLOBALS['json']['data']['message'] );
 
+// A check leaves one thing behind on the film it judged: the record both panels
+// read back under the writeup box. The writeup is not touched — that promise is
+// the reason an editor can run this on a draft they are still typing — and the
+// record is tied to the text by a hash rather than by a flag, so a writeup that
+// moves afterwards takes the record out of date on its own, whichever door moved
+// it. A check that failed, and a check with no film to hang a record on, leave
+// the film exactly as they found it.
+echo "\n== what a check leaves on the film ==\n";
+$GLOBALS['meta'] = array();
+fact_reset( $settings );
+$_POST           = array( 'writeup' => $draft_text, 'mode' => 'manual', 'title' => 'The Example' );
+$GLOBALS['http'] = array( abh_canned( 'No factual problems found.', array( 'input_tokens' => 700, 'output_tokens' => 15 ) ) );
+fact_ajax();
+is_same( 'a check with no film to hang a record on leaves the library alone', array(), $GLOBALS['meta'] );
+is_same( 'and sends the panel no line to show', '', $GLOBALS['json']['data']['checked'] );
+
+$rec_report = "- Came out in 1975 - released May 3, 1985 - Wikipedia.\n"
+	. "- Shot in Yugoslavia - no source could confirm the location - no source found.\n"
+	. "\nHook: it was made as a pilot for a series that never got picked up.";
+fact_reset( $settings );
+$_POST           = array( 'writeup' => $draft_text, 'mode' => 'tmdb', 'movie_id' => 15063 );
+$GLOBALS['http'] = array( abh_canned( $rec_report, array( 'input_tokens' => 700, 'output_tokens' => 40 ) ) );
+fact_ajax();
+is_same( 'a check on a film still answers success', true, $GLOBALS['json']['success'] );
+is_true( 'and records when the check ran', (int) get_post_meta( 15063, 'abh_fact_check_at', true ) > 0 );
+is_same( 'with the provider that ran it', 'deepseek', get_post_meta( 15063, 'abh_fact_check_provider', true ) );
+is_same( 'and how many claims it flagged, the hook not counting', '2', get_post_meta( 15063, 'abh_fact_check_findings', true ) );
+is_same( 'tied to the text it read by hash', md5( $draft_text ), get_post_meta( 15063, 'abh_fact_check_text_hash', true ) );
+is_same( 'and the writeup itself is untouched', '', (string) get_post_meta( 15063, 'abh_editorial', true ) );
+
+// The line the panels show is built from that record, and the facts the check
+// was shown are part of it: a check with no synopsis and no beats read the story
+// off the web alone, and the line says so rather than leaving a thin check
+// looking like a verdict.
+$rec_note = (string) $GLOBALS['json']['data']['checked'];
+is_true( 'the panel is sent the line ready to show', false !== strpos( $rec_note, 'Last checked with DeepSeek on ' ) );
+is_true( 'with the count of claims in it', false !== strpos( $rec_note, '2 claims flagged.' ) );
+is_true( 'and the warning that the story went to the web alone', false !== strpos( $rec_note, 'no synopsis and no plot beats' ) );
+is_true( 'the film does not hold the checked text, so the check is behind it', false !== strpos( $rec_note, 'covers earlier text' ) );
+
+// The writeup catching up is what closes that gap, and the line says so without
+// anything having to be kept true by hand: the one thing that would go stale is
+// the one thing a hash keeps honest by itself.
+$GLOBALS['meta'][15063]['abh_editorial'] = $draft_text;
+is_true( 'once the film holds that text, the check covers the writeup on file', false !== strpos( abh_claude_fact_check_note( 15063 ), 'covers the writeup on the film' ) );
+$GLOBALS['meta'][15063]['abh_editorial'] = $draft_text . ' One line an editor added.';
+is_true( 'and one edit later it says it covers earlier text', false !== strpos( abh_claude_fact_check_note( 15063 ), 'covers earlier text' ) );
+
+// The fields the record names are the ones the check was actually handed, which
+// is the rule abh_claude_format_labelled_facts() applies when it writes them.
+is_same(
+	'what a check is shown beyond a draft is the synopsis, the tagline and the beats',
+	array( 'plot', 'overview', 'tagline' ),
+	abh_claude_fact_check_shown( array( 'title' => 'The Example', 'plot' => 'The beats.', 'overview' => 'A synopsis.', 'tagline' => 'A line.', 'budget' => '', 'runtime' => '96' ) )
+);
+is_same( 'and a check shown none of them records none', '', implode( ',', abh_claude_fact_check_shown( array( 'title' => 'The Example' ) ) ) );
+
+// A provider that never answered has nothing to record.
+fact_reset( $settings );
+$_POST           = array( 'writeup' => $draft_text, 'mode' => 'tmdb', 'movie_id' => 15063 );
+$GLOBALS['http'] = array( array( '_code' => 500, 'error' => array( 'message' => 'rate limited' ) ) );
+$GLOBALS['meta'] = array();
+fact_ajax();
+is_same( 'a refused check is a 502', 502, $GLOBALS['json']['status'] );
+is_same( 'and leaves the film exactly as it found it', array(), $GLOBALS['meta'] );
+
 // The findings from a check go back to the draft when the panel's Re-draft
 // button asks for them, and only the findings do. The hook names a fact worth
 // building a writeup around rather than a correction, and a draft handed one
@@ -957,6 +1023,11 @@ is_true( 'and says nothing in it can edit the writeup', false !== strpos( $compo
 is_true( 'the wait row and its clock ship inside the panel', false !== strpos( $compose_ui, 'id="abh_fact_check_wait" hidden' ) && false !== strpos( $compose_ui, 'id="abh_fact_check_clock"' ) );
 is_true( 'the label comes from the provider setting', false !== strpos( $compose_src, 'abh_claude_provider_label( abh_fact_check_provider() )' ) );
 is_true( 'a check with no key still leaves the drafting hint alone', false !== strpos( $compose_src, 'The Fact Check button works without it.' ) );
+// What the last check left on the film sits under the box it judged, and is
+// filled from the reply when a check finishes here, so the line is right without
+// a reload. It stays hidden for a film nobody has checked.
+is_true( 'what the last check left sits under the writeup box', false !== strpos( $compose_src, 'id="abh_fact_check_record"' ) );
+is_true( 'and stays hidden until a film has been checked', false !== strpos( $compose_src, "id=\"abh_fact_check_record\"<?php echo '' === \$fact_check_note ? ' hidden' : ''; ?>" ) );
 
 $compose_js = $slice( $compose_src, 'var factCheckBtn = document.getElementById("abh_fact_check");', 'factCheckBtn.disabled = false;' );
 is_true( 'the Compose script is found', '' !== $compose_js );
@@ -983,6 +1054,11 @@ is_true( 'and a check past a minute and a half says so rather than lying still',
 is_true( 'the panel brings itself on screen', false !== strpos( $compose_js, 'function factCheckInView()' ) && false !== strpos( $compose_js, 'factCheckInView();' ) );
 is_true( 'and the reply says how long the door was out, so a clean report reads as work done', false !== strpos( $compose_js, 'json.data.seconds' ) );
 is_true( 'a reload mid-check warns before the paid answer is thrown away', false !== strpos( $compose_js, 'beforeunload' ) && false !== strpos( $compose_js, 'factCheckRunning' ) );
+// The door rebuilds the record into one line and sends it back, so the panel
+// shows the same sentence the page would have rendered, and says nothing at all
+// when there was no film to hang a record on.
+is_true( 'and the line is taken from the reply, not rebuilt in the browser', false !== strpos( $compose_js, 'factCheckRecord.textContent = checked;' ) );
+is_true( 'shown when the reply carries one, hidden when it does not', false !== strpos( $compose_js, 'factCheckRecord.hidden = !checked;' ) );
 
 // The report is prose an editor may paste into the post, and the check now
 // reads the synopsis, so a report that hands TMDB's wording back is the one
@@ -1015,6 +1091,11 @@ is_true( 'and carries the same three states as Compose', false !== strpos( $edit
 is_true( 'the editor wait row and its clock ship inside its panel too', false !== strpos( $editorial_panel, 'id="abh_editorial_fact_check_wait" hidden' ) && false !== strpos( $editorial_panel, 'id="abh_editorial_fact_check_clock"' ) );
 is_true( 'the editor head says it edits nothing', false !== strpos( $editorial_panel, 'Nothing here edits the writeup.' ) );
 is_true( 'and names the hook the same way Compose does', false !== strpos( $editorial_panel, 'with a hook under them when the facts turned one up' ) );
+// The same line Compose shows, under the same box, from the same record. It sits
+// above the check panel, which is why it is read out of the page source rather
+// than the panel slice.
+is_true( 'the line the last check left sits under the editor writeup box too', false !== strpos( $editorial_src, 'id="abh_editorial_fact_check_record"' ) );
+is_true( 'and is hidden until this film has been checked', false !== strpos( $editorial_src, "id=\"abh_editorial_fact_check_record\"' . ( '' === \$fact_check_note ? ' hidden' : '' )" ) );
 
 $editorial_js = $slice( $editorial_src, 'var btn = document.getElementById("abh_editorial_fact_check");', 'btn.disabled = false;' );
 is_true( 'the editor script is found', '' !== $editorial_js );
@@ -1034,6 +1115,7 @@ is_true( 'and its head says how long the door was out', false !== strpos( $edito
 is_true( 'the editor panel carries the same box for the report borrowings', false !== strpos( $editorial_src, 'id="abh_editorial_fact_check_borrowed" hidden' ) && false !== strpos( $editorial_src, '.abh-report-borrowed{' ) );
 is_true( 'dropped under the report from the reply', false !== strpos( $editorial_js, 'renderBorrowed(json.data && json.data.borrowings ? json.data.borrowings : [])' ) );
 is_true( 'and written as text there too, never as html', false !== strpos( $editorial_js, 'quote.textContent = row && row.text ? row.text : "";' ) );
+is_true( 'and the line the last check left is taken from the reply, not rebuilt here', false !== strpos( $editorial_js, 'record.textContent = checked;' ) && false !== strpos( $editorial_js, 'record.hidden = !checked;' ) );
 
 // The Re-draft button is the one control in either panel that rewrites the
 // writeup. The check still writes nothing, which is what the line under the

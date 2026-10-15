@@ -33,20 +33,38 @@ that only appear after a real reply. The handler contract behind them — the AJ
 door, the Anthropic/DeepSeek key slots, the request the provider would receive,
 the film facts the check is shown and the echo check on the report it hands back,
 the shape the report is held to (findings, then at most one `Hook:` line), the
-meter — is pinned by two PHP harnesses, neither of which calls the provider:
+meter, and the record a finished check leaves on the film — is pinned by two PHP
+harnesses, neither of which calls the provider:
 
 ```bash
-# Offline: the handler against a stub WordPress. 263 assertions, no site.
+# Offline: the handler against a stub WordPress. 288 assertions, no site.
 docker run --rm -v "$PWD":/app php:7.4-cli php /app/tests/support/fact-check.php
 
-# Live: the real site's options, AJAX door and meter, put back as they were
-# found before it exits. Prints ABH_JSON: for the spec above to arm and disarm.
+# Live: the real site's options, AJAX door and meter, and the films the check
+# wrote its record to — including one already holding a writeup, so the record's
+# on-file half is read back through the real reader — put back as they were found
+# before it exits. Prints ABH_JSON: for the spec above to arm and disarm.
 # `ensure` also opens the drafting slot with a shape-valid local-only string, so
 # the Re-draft button below is on the page for the spec to drive; `cleanup` puts
 # that slot back with the rest.
 docker exec -u www-data -w /www/kinsta/public/anywherebuthollywood devkinsta_fpm \
   wp --allow-root eval-file /www/kinsta/public/anywherebuthollywood/tests/support/fact-check-live.php
 ```
+
+A finished check writes nothing into the writeup — that promise is why it can be
+run on a draft someone is still typing — but it does leave a record on the film:
+when, which provider, how many claims were flagged, which facts the check was
+shown, and an md5 of the text it read. Both panels show it as one line under the
+writeup box, built by `abh_claude_fact_check_note()` and sent back with the report
+so neither screen has to know how it is put together. The hash is what makes the
+line honest on its own: `abh_claude_fact_check_record()` re-reads the writeup
+through `abh_movie_editorial()`, the same reader both panels fill their box
+through, so an edit by any door — Compose, the movie editor, Facebook sync —
+takes the record out of date without a flag anyone has to remember to clear. It
+is admin-only on purpose: a report lists the claims that were wrong or that the
+search could not confirm, so the sources in it stand behind claims that were
+taken *out* of the writeup, and publishing them as the writeup's own citations
+would cite sources for prose that no longer exists.
 
 Both panels also carry a `Re-draft From Findings` button, the one control in
 either of them that rewrites the writeup. It appears only when a report has a

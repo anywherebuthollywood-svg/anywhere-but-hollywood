@@ -7,9 +7,10 @@
  * the plugin built is captured and read back, and the reply it would have got is
  * handed to it. Nothing is spent, and no key is ever printed.
  *
- * The switch, the provider, both key slots, the model and the meter are
- * snapshotted before the run and put back exactly as they were found, including
- * the options that did not exist yet, so a local site comes out unchanged.
+ * The switch, the provider, both key slots, the model, the meter, and the record
+ * a check leaves on the film it judged are snapshotted before the run and put
+ * back exactly as they were found, including the ones that did not exist yet, so
+ * a local site comes out unchanged.
  *
  * Unlike tests/support/fact-check.php, which stubs WordPress out and needs no
  * site, this one needs a running one:
@@ -98,6 +99,48 @@ function fc_snapshot_option() {
 	return 'abh_fact_check_test_snapshot';
 }
 
+/**
+ * The film-side half of a run. A check through this harness is a real check
+ * against a real film, and the door now records one on the film it judged, so
+ * the film is part of what has to come out of the run as it went in: the five
+ * keys that record is made of, and the writeup itself, which the check promises
+ * never to touch.
+ */
+function fc_meta_names() {
+	return array( 'abh_fact_check_at', 'abh_fact_check_provider', 'abh_fact_check_findings', 'abh_fact_check_fields', 'abh_fact_check_text_hash', 'abh_editorial' );
+}
+
+function fc_meta_now( $movie, $name ) {
+	return metadata_exists( 'post', $movie, $name ) ? get_post_meta( $movie, $name, true ) : null;
+}
+
+function fc_snapshot_meta( $movie ) {
+	$snap = array();
+	foreach ( fc_meta_names() as $name ) {
+		$snap[ $name ] = fc_meta_now( $movie, $name );
+	}
+	return $snap;
+}
+
+function fc_restore_meta( $movie, $snap ) {
+	foreach ( $snap as $name => $value ) {
+		if ( null === $value ) {
+			delete_post_meta( $movie, $name );
+			continue;
+		}
+		update_post_meta( $movie, $name, $value );
+	}
+}
+
+function fc_meta_matches( $movie, $snap ) {
+	foreach ( $snap as $name => $value ) {
+		if ( (string) maybe_serialize( $value ) !== (string) maybe_serialize( fc_meta_now( $movie, $name ) ) ) {
+			return false;
+		}
+	}
+	return true;
+}
+
 /** A published film the check can be pointed at: a TMDB slug with a synopsis. */
 function fc_movie() {
 	foreach ( get_posts(
@@ -129,6 +172,32 @@ function fc_movie_json() {
 		'tmdb_id' => (string) get_post_field( 'post_name', $movie ),
 		'title'   => (string) get_the_title( $movie ),
 	);
+}
+
+/**
+ * A published film that is holding a writeup. The record's on-file half can only
+ * be exercised against text that is really on a film, read through the same
+ * abh_movie_editorial() both panels fill their box through, so this is the film
+ * that half is checked on. `$public = true` reads the text past the capability
+ * check the reader does for the site's own visitors.
+ */
+function fc_movie_holding_writeup() {
+	foreach ( get_posts(
+		array(
+			'post_type'      => 'movie',
+			'post_status'    => 'publish',
+			'posts_per_page' => 30,
+			'fields'         => 'ids',
+			'orderby'        => 'ID',
+			'order'          => 'DESC',
+		)
+	) as $id ) {
+		$id = (int) $id;
+		if ( '' !== (string) abh_movie_editorial( $id, true ) ) {
+			return $id;
+		}
+	}
+	return 0;
 }
 
 $action = getenv( 'ABH_TEST_ACTION' ) ? (string) getenv( 'ABH_TEST_ACTION' ) : 'check';
@@ -306,6 +375,7 @@ $call = function ( $post, $user ) {
 $meter_option = 'abh_claude_usage';
 $snapshot     = fc_snapshot( fc_option_names() );
 $meter_before = get_option( $meter_option, null );
+$meta_before  = fc_snapshot_meta( $movie );
 
 update_option( 'abh_claude_fact_check', '1', false );
 update_option( 'abh_fact_check_provider', 'deepseek', false );
@@ -377,6 +447,37 @@ fc_yes( 'and the provider that answered', 'DeepSeek' === $out['json']['data']['p
 fc_yes(
 	'and the wall clock the door took',
 	isset( $out['json']['data']['seconds'] ) && (int) $out['json']['data']['seconds'] >= 1
+);
+
+// The check leaves a record on the film it judged, and nothing else. The record
+// is what both panels read back under the writeup box, and the writeup itself
+// comes out of the run untouched, which is the promise that makes this safe to
+// run on a draft someone is still typing. The film goes back as it was found at
+// the end, with the options.
+fc_yes( 'the check left a record on the film', (int) get_post_meta( $movie, 'abh_fact_check_at', true ) > 0 );
+fc_yes( 'naming the provider that ran it', 'deepseek' === (string) get_post_meta( $movie, 'abh_fact_check_provider', true ) );
+fc_yes( 'tied by hash to the draft it read', md5( trim( $draft ) ) === (string) get_post_meta( $movie, 'abh_fact_check_text_hash', true ) );
+fc_yes( 'a clean report recorded as no claims flagged', '0' === (string) get_post_meta( $movie, 'abh_fact_check_findings', true ) );
+fc_yes(
+	'and the facts the check was shown are the ones the film has',
+	implode( ',', abh_claude_fact_check_shown( $facts ) ) === (string) get_post_meta( $movie, 'abh_fact_check_fields', true )
+);
+fc_yes(
+	'and the line the panels show is that record read back',
+	abh_claude_fact_check_note( $movie ) === (string) $out['json']['data']['checked']
+);
+// Whether that line says the check covers the writeup on file is a question
+// about the text the film is holding, read the way the panels read it, against
+// the text the check was shown. It has to agree with the live writeup, or the
+// line is telling an editor something the box below it contradicts.
+fc_yes(
+	'and it says whether the text it read is the writeup on file',
+	( false !== strpos( (string) $out['json']['data']['checked'], 'covers the writeup on the film' ) )
+		=== ( trim( abh_movie_editorial( $movie ) ) === trim( $draft ) )
+);
+fc_yes(
+	'with the writeup itself exactly what it was',
+	(string) fc_meta_now( $movie, 'abh_editorial' ) === (string) $meta_before['abh_editorial']
 );
 
 $sent = $out['sent'] ? $out['sent'][0] : array();
@@ -656,9 +757,53 @@ fc_yes(
 	false === strpos( abh_claude_format_facts( abh_claude_facts_from_movie( $movie ) ), 'Synopsis' )
 );
 
-// Put the site back exactly as it was found, key and meter included.
+// The other half of the record: a check of the text the film is actually
+// holding. This is the branch the offline harness can only reach with raw meta,
+// because the reader it has to agree with — abh_movie_editorial(), the one both
+// panels fill their box through — lives in the editorial file the offline
+// harness does not include. If the two ever drift, this is where it shows: the
+// hash is taken from the same reader, so the line an editor sees cannot
+// contradict the box under it.
+echo "\n== a check of the writeup the film is holding ==\n";
+$holding = fc_movie_holding_writeup();
+$held    = $holding ? (string) abh_movie_editorial( $holding, true ) : '';
+if ( '' === $held ) {
+	echo "  --   no film on this site holds a writeup, so this half is left to the offline harness\n";
+} else {
+	// The record this check leaves goes on this film rather than the one above,
+	// so it is snapshotted here and put back before the run goes on.
+	$holding_meta          = fc_snapshot_meta( $holding );
+	$GLOBALS['fc_answers'] = array();
+	$out                   = $call(
+		array(
+			'nonce'    => fc_nonce( $admin ),
+			'mode'     => 'tmdb',
+			'movie_id' => $holding,
+			'tmdb_id'  => '',
+			'writeup'  => $held,
+		),
+		$admin
+	);
+	fc_yes( 'a check of the text the film holds answers success', true === $out['json']['success'] );
+	fc_yes(
+		'and the line says the check covers the writeup on file',
+		false !== strpos( (string) $out['json']['data']['checked'], 'covers the writeup on the film' )
+	);
+	fc_yes(
+		'because the hash was taken from the reader both panels use',
+		md5( trim( $held ) ) === (string) get_post_meta( $holding, 'abh_fact_check_text_hash', true )
+	);
+	fc_yes( 'and the check wrote that record onto the film it read', false === fc_meta_matches( $holding, $holding_meta ) );
+	fc_restore_meta( $holding, $holding_meta );
+	fc_yes( 'and the snapshot puts the film back as it was found', fc_meta_matches( $holding, $holding_meta ) );
+	fc_yes( 'with nothing of the check left on it', '' === (string) get_post_meta( $holding, 'abh_fact_check_at', true ) );
+}
+
+// Put the site back exactly as it was found: the key, the meter, and the film
+// the check left its record on.
 fc_restore( $snapshot );
 fc_restore( array( $meter_option => $meter_before ) );
+fc_restore_meta( $movie, $meta_before );
 wp_set_current_user( 0 );
 
 $back = true;
@@ -673,6 +818,7 @@ fc_yes(
 	'and the meter was not left holding this run',
 	(string) maybe_serialize( get_option( $meter_option, null ) ) === (string) maybe_serialize( $meter_before )
 );
+fc_yes( 'and the film carries no record of the check either', fc_meta_matches( $movie, $meta_before ) );
 
 echo "\n------------------------------\n";
 echo "passed: {$GLOBALS['fc_live']['pass']}   failed: {$GLOBALS['fc_live']['fail']}\n";

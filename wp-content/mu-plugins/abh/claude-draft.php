@@ -799,7 +799,7 @@ function abh_claude_settings_page() {
 	echo '<p class="description">Off by default, because it spends money. On, plot beats are distilled from the synopsis and kept on each film: <strong>Reduce to plot facts</strong> in the Film Facts panel does it by hand, and so does the first draft for a film that has none, a synopsis arriving from TMDB, and the nightly refresh when a synopsis moves. One Haiku call per film, then kept, so drafting again costs nothing. The beats are what the writeup prompt may use; the synopsis itself never reaches it. Run <code>wp abh seed-plot-facts --dry-run</code> to see what an existing library would cost.</p>';
 	echo '</td></tr><tr><th>Fact Check Writeups</th><td>';
 	echo '<label><input type="checkbox" name="abh_claude_fact_check" value="1"' . checked( abh_claude_fact_check_enabled(), true, false ) . ' /> Fact check a draft against the web</label>';
-	echo '<p class="description">Off by default. On, a <strong>Fact check</strong> button appears under the writeup box on Compose and the movie editor. It sends the drafted writeup and the film facts to the provider below with web search, then lists the claims that are wrong or that the search could not confirm. It never edits the writeup. Each check runs several searches, ten at most on DeepSeek and six on Claude, and the provider below bills for them.</p>';
+	echo '<p class="description">Off by default. On, a <strong>Fact check</strong> button appears under the writeup box on Compose and the movie editor. It sends the drafted writeup and the film facts to the provider below with web search, then lists the claims that are wrong or that the search could not confirm. It never edits the writeup. It does leave a record on the film — which provider ran it, when, how many claims it flagged, and whether the text has moved since — and both screens show that line under the writeup box, so a checked writeup is never mistaken for an unchecked one. Each check runs several searches, ten at most on DeepSeek and six on Claude, and the provider below bills for them.</p>';
 	echo '</td></tr><tr><th><label for="abh_fact_check_provider">Fact Check Provider</label></th><td>';
 	echo '<select id="abh_fact_check_provider" name="abh_fact_check_provider">';
 	$fact_provider = abh_fact_check_provider();
@@ -3242,6 +3242,175 @@ function abh_claude_report_findings( $report ) {
 }
 
 /**
+ * The fact fields a check was actually shown, as keys.
+ *
+ * A check is handed more than a draft is: the synopsis, the tagline and the
+ * money, plus the plot beats the draft also gets. The rule for "shown" is the
+ * one abh_claude_format_labelled_facts() applies when it writes those labels
+ * out, a field with nothing in it is not written and is not shown.
+ *
+ * This is recorded because a thin check is a quiet one: a film with no synopsis
+ * and no beats sends every claim about the story to the web search alone, and a
+ * record that says so is the difference between a verdict and a guess.
+ *
+ * @param array $facts
+ * @return string[] Keys, in the order the prompt holds them.
+ */
+function abh_claude_fact_check_shown( $facts ) {
+	$shown = array();
+	foreach ( array( 'plot', 'overview', 'tagline', 'budget', 'revenue' ) as $key ) {
+		if ( ! isset( $facts[ $key ] ) ) {
+			continue;
+		}
+		if ( trim( (string) $facts[ $key ] ) === '' ) {
+			continue;
+		}
+		$shown[] = $key;
+	}
+	return $shown;
+}
+
+/**
+ * The writeup a check is about, read the way both panels read it.
+ *
+ * The hash a check leaves has to agree with the hash the panel asks about
+ * afterwards, and both panels fill their box through abh_movie_editorial(),
+ * which trims and takes a Facebook-facing line off the end. A hash taken from
+ * raw meta would disagree with the text the editor posted back the moment
+ * either side was touched, so a finished check would read as stale on arrival.
+ * One reader for both ends is what stops that. The harness includes this file
+ * without the editorial file, so raw meta is the fallback there.
+ *
+ * @param int $movie_id
+ * @return string
+ */
+function abh_claude_fact_check_writeup( $movie_id ) {
+	$movie_id = (int) $movie_id;
+	if ( $movie_id < 1 ) {
+		return '';
+	}
+	$text = function_exists( 'abh_movie_editorial' )
+		? abh_movie_editorial( $movie_id )
+		: get_post_meta( $movie_id, 'abh_editorial', true );
+	return trim( (string) $text );
+}
+
+/**
+ * The one hash a check is tied to, taken the same way at both ends.
+ *
+ * @param string $text
+ * @return string
+ */
+function abh_claude_fact_check_text_hash( $text ) {
+	return md5( trim( (string) $text ) );
+}
+
+/**
+ * Record a check on the film it judged. The one write path.
+ *
+ * The report itself is transient — it lands in the panel, an editor works off
+ * it and it is gone — but the fact that a check ran is worth keeping, because
+ * the next person to open the film cannot tell a checked writeup from an
+ * unchecked one. Five values that have to agree go down together, the way the
+ * plot facts do: when, which provider, how many findings, which facts the check
+ * was given, and the hash of the text it read.
+ *
+ * The writeup is not touched. That promise is why an editor can run this on a
+ * draft they are still typing, and a record beside the writeup keeps it: the
+ * film is only ever holding one more thing *about* the writeup, never a change
+ * to it. A check that failed never reaches here, so a refused or unreachable
+ * provider leaves the film exactly as it was found.
+ *
+ * @param int    $movie_id
+ * @param string $text   The writeup the check was shown.
+ * @param array  $facts  The facts it was shown.
+ * @param string $report The shaped report.
+ * @return bool True when something was written.
+ */
+function abh_claude_store_fact_check( $movie_id, $text, $facts, $report ) {
+	$movie_id = (int) $movie_id;
+	$text     = trim( (string) $text );
+	if ( $movie_id < 1 || '' === $text ) {
+		return false;
+	}
+	$provider = abh_fact_check_provider();
+	update_post_meta( $movie_id, 'abh_fact_check_at', (string) time() );
+	update_post_meta( $movie_id, 'abh_fact_check_provider', in_array( $provider, array( 'deepseek', 'claude' ), true ) ? $provider : '' );
+	update_post_meta( $movie_id, 'abh_fact_check_text_hash', abh_claude_fact_check_text_hash( $text ) );
+	update_post_meta( $movie_id, 'abh_fact_check_findings', (string) count( abh_claude_report_findings( $report ) ) );
+	update_post_meta( $movie_id, 'abh_fact_check_fields', implode( ',', abh_claude_fact_check_shown( $facts ) ) );
+	return true;
+}
+
+/**
+ * The record a check left on a film, or nothing when it has never been checked.
+ *
+ * `on_file` is the question the panel shows: whether the text that was checked
+ * is still the writeup the film is holding. It is worked out here rather than
+ * stored, because the writeup moves through several doors — Compose, the movie
+ * editor, Facebook sync — and a flag every one of them had to remember to clear
+ * would be wrong within a week. A hash cannot forget, which is the same reason
+ * the plot facts carry one.
+ *
+ * @param int $movie_id
+ * @return array Keys: at, provider, findings, fields, on_file, or nothing.
+ */
+function abh_claude_fact_check_record( $movie_id ) {
+	$movie_id = (int) $movie_id;
+	$at       = $movie_id > 0 ? (int) get_post_meta( $movie_id, 'abh_fact_check_at', true ) : 0;
+	if ( $at < 1 ) {
+		return array();
+	}
+	$provider = (string) get_post_meta( $movie_id, 'abh_fact_check_provider', true );
+	$hash     = (string) get_post_meta( $movie_id, 'abh_fact_check_text_hash', true );
+	$fields   = preg_split( '/\s*,\s*/', (string) get_post_meta( $movie_id, 'abh_fact_check_fields', true ) );
+	return array(
+		'at'       => $at,
+		'provider' => in_array( $provider, array( 'deepseek', 'claude' ), true ) ? $provider : '',
+		'findings' => max( 0, (int) get_post_meta( $movie_id, 'abh_fact_check_findings', true ) ),
+		'fields'   => array_values( array_filter( (array) $fields, 'strlen' ) ),
+		'on_file'  => '' !== $hash && $hash === abh_claude_fact_check_text_hash( abh_claude_fact_check_writeup( $movie_id ) ),
+	);
+}
+
+/**
+ * What an editor is told about the last check on a film, in one line.
+ *
+ * The panels show this under the writeup box, where whoever is looking at the
+ * screen can see whether the text in front of them has been run over, and
+ * whether anything has moved since it was. It is deliberately admin-only for
+ * now. The sources a check named are sources standing behind claims that were
+ * taken *out* — a report lists what was wrong or unconfirmed, and a claim that
+ * held up is left out of it by design — so publishing them as the writeup's own
+ * citations would cite sources for prose that no longer exists, in words
+ * nothing here can verify. What is publishable, and what this records, is the
+ * attestation: who checked, when, and what the check was shown.
+ *
+ * @param int $movie_id
+ * @return string One line, or '' when the film has never been checked.
+ */
+function abh_claude_fact_check_note( $movie_id ) {
+	$record = abh_claude_fact_check_record( $movie_id );
+	if ( ! $record ) {
+		return '';
+	}
+	$line = 'Last checked with ' . ( $record['provider'] === '' ? 'the provider' : abh_claude_provider_label( $record['provider'] ) )
+		. ' on ' . wp_date( 'j M Y, H:i', $record['at'] ) . ': ';
+	if ( $record['findings'] < 1 ) {
+		$line .= 'no claims flagged.';
+	} else {
+		$line .= $record['findings'] . ( $record['findings'] === 1 ? ' claim flagged.' : ' claims flagged.' );
+	}
+	$line .= $record['on_file']
+		? ' That check covers the writeup on the film.'
+		: ' The writeup has changed since, so that check covers earlier text.';
+	if ( ! array_intersect( array( 'plot', 'overview' ), $record['fields'] ) ) {
+		$line .= ' It was shown no synopsis and no plot beats, so claims about the story went to the web alone.';
+	}
+	return $line;
+}
+
+/**
  * Prompt for checking a draft writeup against the web.
  *
  * The rules are the ones the fact-check harness was measured on: report only
@@ -3349,7 +3518,15 @@ function abh_claude_request_fact_check( $facts, $text ) {
 }
 
 /**
- * AJAX: check the writeup in the box against the web. Read-only.
+ * AJAX: check the writeup in the box against the web.
+ *
+ * It writes nothing into the writeup, which is the promise both panels make on
+ * the screen: an editor can run this on a draft they are still typing. What it
+ * does leave is a record on the film — see abh_claude_store_fact_check() — so
+ * that the next person to open the film can see the writeup in front of them
+ * has been run over, and whether it has moved since. The record travels back
+ * with the report as one line ready to show, so neither panel has to know how
+ * it is built.
  */
 function abh_ajax_claude_fact_check() {
 	check_ajax_referer( 'abh_claude_draft', 'nonce' );
@@ -3413,12 +3590,22 @@ function abh_ajax_claude_fact_check() {
 	$movie_id   = isset( $_POST['movie_id'] ) ? (int) $_POST['movie_id'] : 0;
 	$borrowings = abh_claude_report_borrowings( $movie_id, $report );
 
+	// The check has finished, so this is the one moment a record of it can be
+	// written: after the provider answered and before the panel is told. A
+	// failure came back above as an error and left the film alone. A check with
+	// no film to hang on — a title typed by hand in Compose — has nowhere to put
+	// one, and says so by sending nothing back.
+	$checked = abh_claude_store_fact_check( $movie_id, $text, $facts, $report )
+		? abh_claude_fact_check_note( $movie_id )
+		: '';
+
 	wp_send_json_success(
 		array(
 			'report'     => $report,
 			'provider'   => abh_claude_provider_label( abh_fact_check_provider() ),
 			'seconds'    => max( 1, (int) round( microtime( true ) - $started ) ),
 			'borrowings' => $borrowings,
+			'checked'    => $checked,
 		)
 	);
 }

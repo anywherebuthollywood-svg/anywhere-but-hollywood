@@ -2137,6 +2137,16 @@ function abh_compose_writeup_page() {
 					<?php else : ?>
 						<p class="description abh-claude-for-tmdb" id="abh_claude_status">Add an <a href="<?php echo esc_url( $claude_settings ); ?>">Anthropic API Key</a> to draft the writeup with Claude.</p>
 					<?php endif; ?>
+					<?php
+					// What the last check left on the film: which provider ran
+					// it, when, how many claims it flagged, and whether the
+					// writeup has moved since. Read-only, and admin-only for
+					// now — see abh_claude_fact_check_note(). Filled from the
+					// check response when one finishes here, so the line is
+					// right without a reload.
+					$fact_check_note = ( $sticky_movie > 0 && function_exists( 'abh_claude_fact_check_note' ) ) ? abh_claude_fact_check_note( $sticky_movie ) : '';
+					?>
+					<p class="description abh-fact-check-record" id="abh_fact_check_record"<?php echo '' === $fact_check_note ? ' hidden' : ''; ?>><?php echo esc_html( $fact_check_note ); ?></p>
 					<?php if ( $fact_check_ready ) : ?>
 					<div class="abh-fact-check" id="abh_fact_check_box" hidden>
 						<p class="abh-fact-check-head"><strong>Fact check</strong> <span class="description" id="abh_fact_check_meta">Checked against the web with <?php echo esc_html( $fact_check_provider ); ?>. Claims that are wrong or that the search could not confirm are listed, with a hook under them when the facts turned one up. Nothing here edits the writeup.</span></p>
@@ -3378,6 +3388,8 @@ function abh_compose_writeup_page() {
 		var factCheckBox = document.getElementById("abh_fact_check_box");
 		var factCheckReport = document.getElementById("abh_fact_check_report");
 		var factCheckMeta = document.getElementById("abh_fact_check_meta");
+		// The line a finished check leaves behind, under the writeup box.
+		var factCheckRecord = document.getElementById("abh_fact_check_record");
 		var factCheckWait = document.getElementById("abh_fact_check_wait");
 		var factCheckClock = document.getElementById("abh_fact_check_clock");
 		var factCheckTicks = 0;
@@ -3576,6 +3588,16 @@ function abh_compose_writeup_page() {
 							factCheckMeta.textContent = "Checked against the web with " + provider
 								+ (seconds > 0 ? " in " + factCheckTook(seconds) : "")
 								+ ". Claims that are wrong or that the search could not confirm are listed, with a hook under them when the facts turned one up. Nothing here edits the writeup.";
+						}
+						// The check left a record on the film, and the door
+						// sends it back ready to show, so neither panel has to
+						// build the line. Empty means there was no film to hang
+						// one on — a title typed by hand — and the line stays
+						// away rather than saying nothing was checked.
+						if (factCheckRecord) {
+							var checked = (json.data && json.data.checked) ? json.data.checked : "";
+							factCheckRecord.textContent = checked;
+							factCheckRecord.hidden = !checked;
 						}
 					})
 					.catch(function () {

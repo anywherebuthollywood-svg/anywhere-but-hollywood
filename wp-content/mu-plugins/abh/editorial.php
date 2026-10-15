@@ -572,6 +572,13 @@ add_action(
 				}
 				echo '</p>';
 				echo '<textarea id="abh_editorial_text" name="abh_editorial" rows="12" style="width:100%">' . esc_textarea( $text ) . '</textarea>';
+				// What the last check left on the film, shown the way Compose
+				// shows it: who ran it, when, how many claims were flagged, and
+				// whether the writeup has moved since. Read-only, admin-only
+				// for now — see abh_claude_fact_check_note() — and hidden until
+				// this film has been checked at all.
+				$fact_check_note = ( $fact_check_ready && function_exists( 'abh_claude_fact_check_note' ) ) ? abh_claude_fact_check_note( $post->ID ) : '';
+				echo '<p class="description" id="abh_editorial_fact_check_record"' . ( '' === $fact_check_note ? ' hidden' : '' ) . '>' . esc_html( $fact_check_note ) . '</p>';
 				if ( $fact_check_ready ) {
 					// Read-only. The report lands here and nothing else on the
 					// page moves. Same three states as the Compose panel.
@@ -780,6 +787,8 @@ add_action(
   var wait = document.getElementById("abh_editorial_fact_check_wait");
   var clock = document.getElementById("abh_editorial_fact_check_clock");
   var meta = document.getElementById("abh_editorial_fact_check_meta");
+  // The line a finished check leaves behind, under the writeup box.
+  var record = document.getElementById("abh_editorial_fact_check_record");
   var ticks = 0, timer = 0, running = false;
   // The findings a report carries, which is what the Re-draft button hands back
   // to the draft. Empty means no report, a clean report, or a report that only
@@ -944,6 +953,15 @@ add_action(
         if (meta && seconds > 0) {
           meta.textContent = "Checked against the web with " + ((json.data && json.data.provider) ? json.data.provider : "the provider")
             + " in " + took(seconds) + ". Claims that are wrong or that the search could not confirm are listed, with a hook under them when the facts turned one up. Nothing here edits the writeup.";
+        }
+        // The check left a record on the film, and the door sends it back ready
+        // to show, so neither panel has to build the line. Empty means there
+        // was no film to hang one on, and the line stays away rather than
+        // saying nothing was checked.
+        if (record) {
+          var checked = (json.data && json.data.checked) ? json.data.checked : "";
+          record.textContent = checked;
+          record.hidden = !checked;
         }
       })
       .catch(function(){

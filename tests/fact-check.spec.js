@@ -9,6 +9,11 @@ const DRAFT =
 // a different draft on purpose: the spec has to see the box change.
 const REDRAFT =
   'A gold medal gymnast was sent to Parmistan, and the film that came back was shot at Jadran Film in Yugoslavia.';
+// The line the door sends back after a check: the record it left on the film,
+// read back ready to show. Neither panel builds it, so this is what the screen
+// under the writeup box has to say, word for word.
+const CHECKED =
+  'Last checked with DeepSeek on 14 Oct 2026, 09:20: 1 claim flagged. That check covers the writeup on the film.';
 
 // Nothing here spends: the answer a check would get is served by the route, so
 // both panels can be driven end to end at no cost, including the states that
@@ -99,6 +104,10 @@ async function answerChecks(page, state) {
           // What the door sends when the report repeats the film's own
           // synopsis or tagline. The panel shows these under the report.
           borrowings: state.borrowings || [],
+          // And the record it left on the film, as one line for the panel to
+          // show under the writeup box. Empty is what a check with no film to
+          // hang a record on sends, and the line stays away for it.
+          checked: state.checked || '',
         },
       }),
     });
@@ -131,6 +140,7 @@ test.describe('the fact check button', { tag: '@local' }, () => {
       // search found, and the source. The panel reads findings out of that
       // shape, so a report written any other way is not something to draft by.
       report: '- A gold medal win is unconfirmed - no source lists it - no source found.',
+      checked: CHECKED,
       borrowings: [
         {
           source: 'the TMDB synopsis',
@@ -191,6 +201,13 @@ test.describe('the fact check button', { tag: '@local' }, () => {
     await expect(borrowed).toContainText(state.borrowings[0].text);
     await expect(borrowed).toContainText('16 words');
 
+    // The check leaves a record on the film, and the panel shows it under the box
+    // it judged: who ran it, how much it flagged, and whether the text has moved
+    // since. The door builds the line, so this is the reply, word for word.
+    const record = page.locator('#abh_fact_check_record');
+    await expect(record).toBeVisible();
+    await expect(record).toHaveText(state.checked);
+
     // The report names the claims a search would not stand behind, and the one
     // control in this panel that touches the writeup hands them back to the
     // draft. It asks first, the way Draft With Claude does, because it replaces
@@ -248,6 +265,13 @@ test.describe('the fact check button', { tag: '@local' }, () => {
       'No factual problems found. Hook: made as a pilot for a series that never got picked up.'
     );
     expect(state.posts).toHaveLength(3);
+
+    // A check with no film to hang a record on sends no line back, and the panel
+    // says nothing rather than leaving the last film's record standing under the
+    // box, where it would read as a verdict on a draft nobody checked.
+    state.checked = '';
+    await btn.click();
+    await expect(record).toBeHidden();
   });
 
   test('the wait is on the page while the check is out', async ({ page }) => {
@@ -296,6 +320,7 @@ test.describe('the fact check button', { tag: '@local' }, () => {
     const state = {
       posts: [],
       report: '- Shot in Yugoslavia is unconfirmed - no source lists the location - no source found.',
+      checked: CHECKED,
       borrowings: [
         {
           source: 'the TMDB synopsis',
@@ -339,6 +364,12 @@ test.describe('the fact check button', { tag: '@local' }, () => {
     expect(state.posts[0]).toContain(DRAFT);
     // The post it is about travels with it, which is where the film facts come from.
     expect(state.posts[0]).toContain(String(film.id));
+
+    // The same record under the same box as Compose: a writeup run over on this
+    // screen is not a writeup that looks checked on the other one.
+    const record = page.locator('#abh_editorial_fact_check_record');
+    await expect(record).toBeVisible();
+    await expect(record).toHaveText(state.checked);
 
     // The same control as Compose, on the same handler: the findings go back to
     // the draft, the box is replaced behind a confirm, and the report that
