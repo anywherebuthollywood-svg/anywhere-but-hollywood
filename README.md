@@ -32,12 +32,13 @@ answered in the browser, so a run spends nothing and can still reach the states
 that only appear after a real reply. The handler contract behind them — the AJAX
 door, the Anthropic/DeepSeek key slots, the request the provider would receive,
 the film facts the check is shown and the echo check on the report it hands back,
-the shape the report is held to (findings, then at most one `Hook:` line), the
+the shape the report is held to (findings, then at most one `Hook:` line — a fact
+the draft left out, money, distribution, awards, that is worth building on), the
 meter, and the record a finished check leaves on the film — is pinned by two PHP
 harnesses, neither of which calls the provider:
 
 ```bash
-# Offline: the handler against a stub WordPress. 288 assertions, no site.
+# Offline: the handler against a stub WordPress. 290 assertions, no site.
 docker run --rm -v "$PWD":/app php:7.4-cli php /app/tests/support/fact-check.php
 
 # Live: the real site's options, AJAX door and meter, and the films the check

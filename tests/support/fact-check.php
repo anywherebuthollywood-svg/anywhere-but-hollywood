@@ -499,7 +499,7 @@ $measured = 'You fact-check first drafts for Anywhere But Hollywood, a site abou
 	. "- The synopsis and tagline in the facts are there to judge the draft by. Never quote them and never reuse their wording in a finding.\n"
 	. "- Never rewrite the writeup. Never comment on style, grammar, or length. Facts only.\n"
 	. "- Write findings and nothing else. No headings, no sections, and no praise for what is right.\n"
-	. "- You may end with one line that starts with Hook: naming a fact from the search or the film's own record that is worth building the writeup around. One line, and no other suggestions.\n"
+	. "- You may end with one line that starts with Hook: naming a fact from the search or the film's own record that is worth building the writeup around. How the money was raised and who put it up, who released the film, awards and nominations, and near misses are the facts that earn the line when the draft leaves them out. A clean report is when the hook is worth most, because it is then the only thing the check has to say. One line, and no other suggestions.\n"
 	. "- Never invent a source. Never treat your own memory of the film as a finding. When the search turned up nothing either way, say the claim was unconfirmed.\n"
 	. "- When every checkable claim holds up, reply with one line: No factual problems found.\n"
 	. "- Do not use em dashes. Use commas and periods.\n"
@@ -539,6 +539,20 @@ is_same(
 is_true(
 	'and the one hook a check may add is named as in',
 	false !== strpos( $check_rules, 'You may end with one line that starts with Hook:' )
+);
+// Why the hook rule names its categories: a check of A Woman Under the
+// Influence (1974) answered "No factual problems found." and nothing else on a
+// draft that never mentions Peter Falk's $500,000 or Cassavetes releasing the
+// film himself, both of which the search the check ran had in hand. A clean
+// report is where a silent hook costs the most, because the line is the only
+// thing the check has to say, so the rule says which facts earn it.
+is_true(
+	'with the facts that earn the hook named as the ones a clean draft leaves out',
+	false !== strpos( $check_rules, 'are the facts that earn the line when the draft leaves them out.' )
+);
+is_true(
+	'and a clean report named as when the hook is worth most',
+	false !== strpos( $check_rules, 'A clean report is when the hook is worth most, because it is then the only thing the check has to say.' )
 );
 is_same(
 	'and a memory of the film is not a finding',

@@ -3418,8 +3418,14 @@ function abh_claude_fact_check_note( $movie_id ) {
  * rewriting, and the same sentence back when everything holds up. One hook line
  * is allowed on the end, because the film's own record keeps turning up facts an
  * editor could build a writeup around ("made as a pilot for a series that never
- * got picked up"). abh_claude_fact_check_report() holds that shape when a model
- * answers with a review instead.
+ * got picked up"). The rule names the facts that earn it, how the money was
+ * raised, who released the film, awards and near misses, because the hook went
+ * empty where it was worth the most: a check of A Woman Under the Influence
+ * (1974) answered "No factual problems found." and nothing else while the search
+ * it had just run held Peter Falk's $500,000 and the fact that Cassavetes
+ * released the film himself, neither of them anywhere in the draft.
+ * abh_claude_fact_check_report() holds that shape when a model answers with a
+ * review instead.
  *
  * The first line of the film facts is what a draft is told about the film. The
  * rest is what the check is told and no draft is: the synopsis, the tagline and
@@ -3451,7 +3457,7 @@ function abh_claude_fact_check_messages( $facts, $text ) {
 		. "- The synopsis and tagline in the facts are there to judge the draft by. Never quote them and never reuse their wording in a finding.\n"
 		. "- Never rewrite the writeup. Never comment on style, grammar, or length. Facts only.\n"
 		. "- Write findings and nothing else. No headings, no sections, and no praise for what is right.\n"
-		. "- You may end with one line that starts with Hook: naming a fact from the search or the film's own record that is worth building the writeup around. One line, and no other suggestions.\n"
+		. "- You may end with one line that starts with Hook: naming a fact from the search or the film's own record that is worth building the writeup around. How the money was raised and who put it up, who released the film, awards and nominations, and near misses are the facts that earn the line when the draft leaves them out. A clean report is when the hook is worth most, because it is then the only thing the check has to say. One line, and no other suggestions.\n"
 		. "- Never invent a source. Never treat your own memory of the film as a finding. When the search turned up nothing either way, say the claim was unconfirmed.\n"
 		. "- When every checkable claim holds up, reply with one line: No factual problems found.\n"
 		. "- Do not use em dashes. Use commas and periods.\n"
