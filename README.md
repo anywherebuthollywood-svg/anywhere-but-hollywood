@@ -41,19 +41,22 @@ is least likely to have checked)
 and the echo check on the report it hands back, the shape the report is held to
 (findings, each part of a sentence judged on its own both ways, the part that
 failed and the word a claim the sources do carry hangs on it that they do not,
-every detail in one carried by the sources the finding names, a reading the
+every detail in one carried by the sources the finding names, an example among
+examples included and the page a fact is on named rather than the site, a reading the
 film supports left to the writer whether it is a degree or what the film means by
 what it shows, then at most one `Hook:` line — the record's director or a lead the
 draft never names, read off the draft's own text, then money, distribution, awards
-or a near miss, stated the way a source states it rather than as a grouping the
-check assembled, that is worth building on, and that a clean report is not
-finished without when the record or the search holds one), the meter, and the
-record a finished check leaves on the film —
+or a near miss, an award named with the award and the year a source gives it and a
+draft that ends on where a film stands taking the source's own count, stated the
+way a source states it rather than as a grouping the check assembled, that is worth
+building on, and that a clean report is not finished without when the record or
+the search holds one), the meter, and the record a finished check leaves on the
+film —
 is pinned by
 two PHP harnesses, neither of which calls the provider:
 
 ```bash
-# Offline: the handler against a stub WordPress. 306 assertions, no site.
+# Offline: the handler against a stub WordPress. 310 assertions, no site.
 docker run --rm -v "$PWD":/app php:7.4-cli php /app/tests/support/fact-check.php
 
 # Live: the real site's options, AJAX door and meter, and the films the check

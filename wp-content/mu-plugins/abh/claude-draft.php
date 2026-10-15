@@ -3593,6 +3593,45 @@ function abh_claude_fact_check_note( $movie_id ) {
  * search that came back with the opposite answer did not come up empty, so a
  * claim a source contradicts is named as wrong now.
  *
+ * The Quiet Earth (1985) took the source rule to the page and the parts rule to an
+ * example inside a finding. Its check named the draft's "then to mannequins" against
+ * IMDb's quotes, where Zac addresses a cardboard cut-out of Adolf Hitler, and
+ * carried "including Adolf Hitler and Queen Elizabeth II" behind it: the pages that
+ * hold the scene name Hitler, and the film article's own first revision, the 2006
+ * split from the novel, lists "Adolf Hitler, Richard Nixon, and Pope John Paul II",
+ * so no source read here has the Queen among the cutouts, and the second of two
+ * examples rode along the way the Decline rewrite's notices did. That finding named
+ * Wikipedia, and the article no longer carries the scene at all: its plot runs four
+ * short paragraphs from the Effect to the ringed planet, so the rule now asks for
+ * the page a fact is on rather than the site. The hook stands and is thin: the three
+ * writers won Best Screenplay - Adaptation, which IMDb's award list and the 1987 in
+ * New Zealand page place at the New Zealand Film and TV Awards of 1987, on a 1985
+ * film, and a category with no award under it is a line a writer cannot use. The
+ * same record held the fact the draft's closing line asks for, the first
+ * science-fiction film produced in New Zealand, and the sweep its trivia counts,
+ * eight wins from eight nominations, so the hook reaches for the count a source
+ * states when the draft ends on where a film stands.
+ *
+ * The competing check on that draft corrected a clause the sources carry, which is
+ * the reading rule's second case from the other side. The draft's "then to God"
+ * stands: the film has Zac aim a shotgun at a crucifix and threaten the God he is
+ * talking at, what he declares himself is "President of this Quiet Earth", and
+ * "You're God" is Joanne's line in IMDb's quotes, so "he doesn't so much talk to God
+ * as declare himself God" trades a reading for a reading and hands over a rewrite
+ * with it. That report broke the rest of the shape the same way, leading with "Very
+ * close", listing the claims that held under Accurate, and spending a second
+ * addition on the survivors' rule, a story fact the hook's categories do not take.
+ * Its location point is the check's own, that the film was shot in Hamilton as well
+ * as Auckland, and the source this check named for it is real and on point: the
+ * Waikato draft is a Hamilton monthly whose "Kirikiriroa on Film: The Quiet Earth"
+ * says Hamilton plays itself, against the BAFTA heritage notes nobody here has
+ * found. Two things stay open. The money word: the draft's "modest budget" against
+ * the $3 million Wikipedia's infobox gives the film, with no source read here
+ * calling it modest. And the clause a sentence turns on, which the competing check
+ * moved on and the check left standing, waiting for a case where that clause is the
+ * wrong one.
+ *
+
  * @param array  $facts
  * @param string $text
  * @return array
@@ -3610,8 +3649,8 @@ function abh_claude_fact_check_messages( $facts, $text ) {
 		. "- The synopsis and tagline in the facts are third-party copy, there to show you the film the draft is describing. Never quote them and never reuse their wording in a finding.\n"
 		. "- Never rewrite the writeup. Never comment on style, grammar, or length. Facts only.\n"
 		. "- Write findings and nothing else. No headings, no sections, and no praise for what is right.\n"
-		. "- You may end with one line that starts with Hook: naming a fact from the search or the film's own record that is worth building the writeup around. Read the record's own names against the draft's text first. When the record's director or the leading names in its cast are missing from the draft, the name the draft never mentions is the line, because the record carries it and the draft's silence is the gap. When the draft has named them, the facts that earn the line when the draft leaves them out are how the money was raised and who put it up, who released the film, awards and nominations, and near misses. The line states what a source states and nothing you assembled: no grouping, trilogy, era, or first, middle or last of anything the sources do not name that way themselves. A clean report is when the hook is worth most, because it is then the only thing the check has to say, and a clean report is not finished at the clean line: when the record or the search holds a name, an award, the money or a near miss the draft leaves out, that hook goes under No factual problems found. and the report ends there. A clean line on its own is for a film with none of those facts missing. One line, and no other suggestions.\n"
-		. "- Never invent a source. Never treat your own memory of the film as a finding. A scene, a notice, a line of on-screen text, or a name that no source carries stays out of the finding, and a detail the sources you name do not carry does not ride along inside it. When the search turned up nothing either way, say the claim was unconfirmed. When a source contradicts the claim, report what that source says: the search found an answer, so the claim is wrong, not unconfirmed.\n"
+		. "- You may end with one line that starts with Hook: naming a fact from the search or the film's own record that is worth building the writeup around. Read the record's own names against the draft's text first. When the record's director or the leading names in its cast are missing from the draft, the name the draft never mentions is the line, because the record carries it and the draft's silence is the gap. When the draft has named them, the facts that earn the line when the draft leaves them out are how the money was raised and who put it up, who released the film, awards and nominations, and near misses. An award the line counts is named with the award and the year a source gives it, because a ceremony lags a film and the year is half of what makes the line usable: Best Screenplay - Adaptation is the New Zealand Film and TV Awards, 1987, on a 1985 film. When the draft's own line is about where a film stands, in its country's cinema or in a genre, the fact that earns the hook is the count the sources state for that standing, a sweep or a first they name themselves, rather than one of ten awards a film won. The line states what a source states and nothing you assembled: no grouping, trilogy, era, or first, middle or last of anything the sources do not name that way themselves. A clean report is when the hook is worth most, because it is then the only thing the check has to say, and a clean report is not finished at the clean line: when the record or the search holds a name, an award, the money or a near miss the draft leaves out, that hook goes under No factual problems found. and the report ends there. A clean line on its own is for a film with none of those facts missing. One line, and no other suggestions.\n"
+		. "- Never invent a source. Never treat your own memory of the film as a finding. A scene, a notice, a line of on-screen text, or a name that no source carries stays out of the finding, and a detail the sources you name do not carry does not ride along inside it, an example among examples included: a list of cutouts, a cast list or a set of figures carries only the items in it. Name the page that carries the fact rather than the site, because a site is a shelf and a page is where a fact is read: an article whose plot has been rewritten since is not the page the fact was on. When the search turned up nothing either way, say the claim was unconfirmed. When a source contradicts the claim, report what that source says: the search found an answer, so the claim is wrong, not unconfirmed.\n"
 		. "- When every checkable claim holds up, reply with one line: No factual problems found.\n"
 		. "- Do not use em dashes. Use commas and periods.\n"
 		. '- Keep the whole report under 200 words. Plain text only.';
