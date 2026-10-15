@@ -499,8 +499,8 @@ $measured = 'You fact-check first drafts for Anywhere But Hollywood, a site abou
 	. "- The synopsis and tagline in the facts are third-party copy, there to show you the film the draft is describing. Never quote them and never reuse their wording in a finding.\n"
 	. "- Never rewrite the writeup. Never comment on style, grammar, or length. Facts only.\n"
 	. "- Write findings and nothing else. No headings, no sections, and no praise for what is right.\n"
-	. "- You may end with one line that starts with Hook: naming a fact from the search or the film's own record that is worth building the writeup around. How the money was raised and who put it up, who released the film, awards and nominations, a lead the draft never names, and near misses are the facts that earn the line when the draft leaves them out. The line states what a source states and nothing you assembled: no grouping, trilogy, era, or first, middle or last of anything the sources do not name that way themselves. A clean report is when the hook is worth most, because it is then the only thing the check has to say. One line, and no other suggestions.\n"
-	. "- Never invent a source. Never treat your own memory of the film as a finding. When the search turned up nothing either way, say the claim was unconfirmed.\n"
+	. "- You may end with one line that starts with Hook: naming a fact from the search or the film's own record that is worth building the writeup around. Read the record's own names against the draft's text first. When the record's director or the leading names in its cast are missing from the draft, the name the draft never mentions is the line, because the record carries it and the draft's silence is the gap. When the draft has named them, the facts that earn the line when the draft leaves them out are how the money was raised and who put it up, who released the film, awards and nominations, and near misses. The line states what a source states and nothing you assembled: no grouping, trilogy, era, or first, middle or last of anything the sources do not name that way themselves. A clean report is when the hook is worth most, because it is then the only thing the check has to say. One line, and no other suggestions.\n"
+	. "- Never invent a source. Never treat your own memory of the film as a finding. When the search turned up nothing either way, say the claim was unconfirmed. When a source contradicts the claim, report what that source says: the search found an answer, so the claim is wrong, not unconfirmed.\n"
 	. "- When every checkable claim holds up, reply with one line: No factual problems found.\n"
 	. "- Do not use em dashes. Use commas and periods.\n"
 	. '- Keep the whole report under 200 words. Plain text only.';
@@ -540,7 +540,12 @@ is_true(
 // Castin, leaving two alive. Both sentences name nobody and carry no date, which
 // is what they have in common, and both are the record's own overview ("a group of
 // angry diamond prospectors revolt when the local government undertakes a violent
-// crackdown") with a scene and a cause of death added to it.
+// crackdown") with a scene and a cause of death added to it. The Decline of Western
+// Civilization (1981) gave the rule its first live catch: a draft that opened on "a
+// singer eats a stage full of broken glass", a scene no source describes, and dated
+// it "a Tuesday night in Los Angeles in 1980" where filming ran through 1979 and
+// 1980 and no source gives the day. The check named both, and the year, the bands
+// and the appearances it verified held.
 is_true(
 	'and what happens in the film named as a claim whether or not it names anyone',
 	false !== strpos( $check_rules, 'and what happens in the film are claims like any other, whether or not the sentence names anyone' )
@@ -548,6 +553,14 @@ is_true(
 is_true(
 	'with the scene a draft opens on and who is left alive named as the two to check',
 	false !== strpos( $check_rules, 'the scene a draft opens on and who it leaves alive at the end are the two it is least likely to have checked' )
+);
+// Why the parts of a sentence are judged one at a time: the same Decline opening
+// pairs a year the sources give with a weekday none of them does, and the finding
+// that came back named the day while the year stood, rather than calling the
+// sentence wrong as a whole.
+is_true(
+	'and the parts of a sentence judged one at a time, the failed part named',
+	false !== strpos( $check_rules, 'Judge each part of a sentence on its own. An actor and the character they play can be right' )
 );
 is_same(
 	'headings, sections and praise are named as out',
@@ -565,8 +578,8 @@ is_true(
 // report is where a silent hook costs the most, because the line is the only
 // thing the check has to say, so the rule says which facts earn it.
 is_true(
-	'with the facts that earn the hook named as the ones a clean draft leaves out',
-	false !== strpos( $check_rules, 'are the facts that earn the line when the draft leaves them out.' )
+	'with money, distribution, awards and near misses still named among the facts that earn the hook',
+	false !== strpos( $check_rules, 'the facts that earn the line when the draft leaves them out are how the money was raised' )
 );
 is_true(
 	'and a clean report named as when the hook is worth most',
@@ -581,12 +594,39 @@ is_true(
 // while the record's cast line held Georges Marchal (Chark), the male lead, and
 // the draft's cast paragraph named four other people instead. A hook that supplies
 // its own frame is the one line in the report with no check behind it, so the
-// categories now include a lead the draft never names and the line may only state
+// categories took in a lead the draft never names and the line may only state
 // what a source states.
+// Why the omission comes first and reaches the director: two Alphaville (1965)
+// checks had the missing name in hand and spent the hook elsewhere. The first used
+// it on a true fact, that the film opened the 1965 New York Film Festival, while
+// the record's cast line held Akim Tamiroff (Henri Dickson), third in the credits,
+// unnamed in the draft's plot paragraph. The second followed the writer fixing that
+// check's one finding, "Jean-Louis Godard" for Jean-Luc, by deleting the name: the
+// hook went to the money (Bitsch's unread 30-page treatment, the German backers who
+// asked for it back) while the draft no longer said Godard anywhere, and a
+// competing check on the same draft led with exactly that gap. A name the record
+// holds and the draft lacks is the one hook a search cannot disagree with, so the
+// rule reads the draft's own text against the record's names first and counts the
+// director among them. Love Serenade (1996) then held the bound the wording draws:
+// the record's cast line runs six names deep, the draft named the top three, and
+// the hook went to the Caméra d'Or the competing check led with rather than to the
+// supporting player the draft leaves out.
 is_true(
-	'with a lead the draft never names among the facts that earn the hook',
-	false !== strpos( $check_rules, 'a lead the draft never names, and near misses are the facts that earn the line' )
+	'with the record\'s names read against the draft before the money',
+	false !== strpos( $check_rules, "Read the record's own names against the draft's text first." )
 );
+is_true(
+	'and a name the draft never names, the director among them, named as the line',
+	false !== strpos( $check_rules, "the record's director or the leading names in its cast are missing from the draft, the name the draft never mentions is the line" )
+);
+// Why two words matter as much as a frame: the hook on The Decline of Western
+// Civilization (1981) restated the sources' poster and album cover line almost word
+// for word (a close-up frame of Darby Crash lying on stage with his eyes closed,
+// designed before his death), then gave the Gates letter an "open" and a reader,
+// theaters, that neither source read here uses: Spheeris's own bio and Pitchfork
+// both have Gates writing a letter demanding the film not be shown again in the
+// city. No source for either word has turned up yet, so it is a watch item and not
+// a scar.
 is_true(
 	'and the hook held to what a source states rather than what the check assembled',
 	false !== strpos( $check_rules, 'no grouping, trilogy, era, or first, middle or last of anything the sources do not name that way themselves' )
@@ -631,6 +671,18 @@ is_same(
 	'and a memory of the film is not a finding',
 	false,
 	false === strpos( $check_rules, 'Never treat your own memory of the film as a finding.' )
+);
+// Why a contradicted claim is named as wrong: a check of Love Serenade (1996)
+// raised the draft's "each unaware the other is also sneaking next door" and filed
+// it as unconfirmed while the sources it named, ASO's synopsis and Paul Byrnes'
+// curator's notes, had the sisters vying for the man's attention and Dimity's move
+// read as a declaration of war on her sister. A competing check on the same draft
+// called the claim wrong and wrote the correction. Unconfirmed asks a writer to
+// cut the detail and wrong asks for the correction, so the answer a search came
+// back with is what a claim it contradicts is named as now.
+is_true(
+	'and a contradicted claim named as wrong rather than unconfirmed',
+	false !== strpos( $check_rules, 'the search found an answer, so the claim is wrong, not unconfirmed' )
 );
 fact_reset( $settings );
 $GLOBALS['http'] = array(

@@ -3418,21 +3418,34 @@ function abh_claude_fact_check_note( $movie_id ) {
  * rewriting, and the same sentence back when everything holds up. One hook line
  * is allowed on the end, because the film's own record keeps turning up facts an
  * editor could build a writeup around ("made as a pilot for a series that never
- * got picked up"). The rule names the facts that earn it, how the money was
- * raised, who released the film, awards and near misses, because the hook went
- * empty where it was worth the most: a check of A Woman Under the Influence
- * (1974) answered "No factual problems found." and nothing else while the search
- * it had just run held Peter Falk's $500,000 and the fact that Cassavetes
- * released the film himself, neither of them anywhere in the draft. Two hooks since
- * have mis-framed their fact instead: a check of Tampopo (1985) gave the 2016
- * restoration to "Janus Films' 4K restoration" when it was the Criterion
- * Collection that prepared it, and a check of Death in the Garden (1956) called
- * the film "the middle entry of Buñuel's Latin American political trilogy", a
- * grouping no source it read names. The rule now puts a lead the draft never names
- * among the facts that earn the line, because the record's cast line for that film
- * carried Georges Marchal (Chark) while the draft's cast paragraph named four
- * others, and it holds the line to what a source states rather than what the check
- * assembled.
+ * got picked up"). The rule names the facts that earn it, a name the draft never
+ * names, how the money was raised, who released the film, awards and near misses,
+ * because the hook went empty where it was worth the most: a check of A Woman
+ * Under the Influence (1974) answered "No factual problems found." and nothing
+ * else while the search it had just run held Peter Falk's $500,000 and the fact
+ * that Cassavetes released the film himself, neither of them anywhere in the
+ * draft. Two hooks since have mis-framed their fact instead: a check of Tampopo
+ * (1985) gave the 2016 restoration to "Janus Films' 4K restoration" when it was
+ * the Criterion Collection that prepared it, and a check of Death in the Garden
+ * (1956) called the film "the middle entry of Buñuel's Latin American political
+ * trilogy", a grouping no source it read names. The rule then put a lead the
+ * draft never names among the facts that earn the line, because the record's cast
+ * line for that film carried Georges Marchal (Chark) while the draft's cast
+ * paragraph named four others, and it holds the line to what a source states
+ * rather than what the check assembled.
+ *
+ * The omission comes first now, and it reads the record's director as well as its
+ * cast, which two checks of Alphaville (1965) called for. The first put its hook on
+ * a true fact, that the film opened the 1965 New York Film Festival, while the
+ * record's cast line carried Akim Tamiroff (Henri Dickson), third in the credits,
+ * and the draft's plot paragraph never named him. The second came after the writer
+ * fixed that check's one finding, "Jean-Louis Godard" for Jean-Luc, by cutting the
+ * name out of the sentence: its hook went to the money, Bitsch's thirty-page
+ * treatment that Godard never read, translated into German to raise finance from
+ * backers who later asked for it back, the first category on the list. Nothing in
+ * the report said that a Godard film no longer named Godard. A competing check on
+ * the same draft led with that gap and nothing else. A name the record holds and
+ * the draft lacks needs no search to agree with it.
  * abh_claude_fact_check_report() holds that shape when a model answers with a
  * review instead.
  *
@@ -3471,7 +3484,16 @@ function abh_claude_fact_check_note( $movie_id ) {
  * with no name in it and a cause of death. The rules now name what happens in the
  * film as a claim whether or not it names anyone, the opening scene and the
  * survivors at the end as the two to check, and a sentence more specific than the
- * one-line synopsis as one a plot summary has to settle.
+ * one-line synopsis as one a plot summary has to settle. The Decline of Western
+ * Civilization (1981) gave that rule its first live catch: a draft that opened on
+ * "a singer eats a stage full of broken glass", a scene no source describes, where
+ * the glass the sources do have is the Germs' bottles broken and rolled in and the
+ * filmed Germs set, in Janet Maslin's review for the New York Times, is Crash
+ * slurring and crawling while the crowd writes on him with markers. The check named
+ * the opener and left the year, the bands and the appearances standing, and it
+ * split the same sentence to name the invented "Tuesday night" while 1980 held.
+ * Crash's segment was shot in late 1979 at Cherrywood Studios, so "not long before
+ * his death" stayed unconfirmed, where a timing no source states belongs.
  *
  * One rule there is a scar: the check went out on Ponette (1996) and came back
  * with a finding against "Trintignant appears only briefly as the mother" on the
@@ -3481,6 +3503,16 @@ function abh_claude_fact_check_note( $movie_id ) {
  * way, saying nothing about "without a conventional script for its child cast"
  * while the CNC dossier it leans on has Victoire resisting the scripted text of
  * the hospital scene, so how the film was written and shot joined the list.
+ *
+ * The word a finding lands under is a scar as well. A check of Love Serenade
+ * (1996) raised the draft's Barry White going out "at night" and "each unaware
+ * the other is also sneaking next door", and filed the second as unconfirmed
+ * while the curator's notes it cited had the sisters vying for the man's
+ * attention and Dimity throwing herself at him read as a declaration of war on
+ * her sister. A check run alongside it called that claim wrong and wrote the
+ * line to put in its place. Unconfirmed asks a writer to cut the detail, and a
+ * search that came back with the opposite answer did not come up empty, so a
+ * claim a source contradicts is named as wrong now.
  *
  * @param array  $facts
  * @param string $text
@@ -3499,8 +3531,8 @@ function abh_claude_fact_check_messages( $facts, $text ) {
 		. "- The synopsis and tagline in the facts are third-party copy, there to show you the film the draft is describing. Never quote them and never reuse their wording in a finding.\n"
 		. "- Never rewrite the writeup. Never comment on style, grammar, or length. Facts only.\n"
 		. "- Write findings and nothing else. No headings, no sections, and no praise for what is right.\n"
-		. "- You may end with one line that starts with Hook: naming a fact from the search or the film's own record that is worth building the writeup around. How the money was raised and who put it up, who released the film, awards and nominations, a lead the draft never names, and near misses are the facts that earn the line when the draft leaves them out. The line states what a source states and nothing you assembled: no grouping, trilogy, era, or first, middle or last of anything the sources do not name that way themselves. A clean report is when the hook is worth most, because it is then the only thing the check has to say. One line, and no other suggestions.\n"
-		. "- Never invent a source. Never treat your own memory of the film as a finding. When the search turned up nothing either way, say the claim was unconfirmed.\n"
+		. "- You may end with one line that starts with Hook: naming a fact from the search or the film's own record that is worth building the writeup around. Read the record's own names against the draft's text first. When the record's director or the leading names in its cast are missing from the draft, the name the draft never mentions is the line, because the record carries it and the draft's silence is the gap. When the draft has named them, the facts that earn the line when the draft leaves them out are how the money was raised and who put it up, who released the film, awards and nominations, and near misses. The line states what a source states and nothing you assembled: no grouping, trilogy, era, or first, middle or last of anything the sources do not name that way themselves. A clean report is when the hook is worth most, because it is then the only thing the check has to say. One line, and no other suggestions.\n"
+		. "- Never invent a source. Never treat your own memory of the film as a finding. When the search turned up nothing either way, say the claim was unconfirmed. When a source contradicts the claim, report what that source says: the search found an answer, so the claim is wrong, not unconfirmed.\n"
 		. "- When every checkable claim holds up, reply with one line: No factual problems found.\n"
 		. "- Do not use em dashes. Use commas and periods.\n"
 		. '- Keep the whole report under 200 words. Plain text only.';
