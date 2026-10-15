@@ -33,15 +33,20 @@ that only appear after a real reply. The handler contract behind them — the AJ
 door, the Anthropic/DeepSeek key slots, the request the provider would receive,
 the film facts the check is shown (the site's own record, and the check is told
 that record is not evidence — the synopsis is TMDB's and the beats are a
-distillation of it, so a claim a draft shares with the record is still unchecked)
+distillation of it, so a claim a draft shares with the record is still unchecked,
+a sentence more specific than that one-line synopsis goes to a plot summary
+instead, and what happens in the film is a claim whether or not it names anyone:
+the scene a draft opens on and who it leaves alive at the end are the two a draft
+is least likely to have checked)
 and the echo check on the report it hands back, the shape the report is held to
 (findings, then at most one `Hook:` line — a fact the draft left out, money,
-distribution, awards, that is worth building on), the meter, and the record a
-finished check leaves on the film — is pinned by two PHP harnesses, neither of
-which calls the provider:
+distribution, awards or a lead the draft never names, stated the way a source
+states it rather than as a grouping the check assembled, that is worth building
+on), the meter, and the record a finished check leaves on the film — is pinned by
+two PHP harnesses, neither of which calls the provider:
 
 ```bash
-# Offline: the handler against a stub WordPress. 293 assertions, no site.
+# Offline: the handler against a stub WordPress. 299 assertions, no site.
 docker run --rm -v "$PWD":/app php:7.4-cli php /app/tests/support/fact-check.php
 
 # Live: the real site's options, AJAX door and meter, and the films the check

@@ -3423,7 +3423,16 @@ function abh_claude_fact_check_note( $movie_id ) {
  * empty where it was worth the most: a check of A Woman Under the Influence
  * (1974) answered "No factual problems found." and nothing else while the search
  * it had just run held Peter Falk's $500,000 and the fact that Cassavetes
- * released the film himself, neither of them anywhere in the draft.
+ * released the film himself, neither of them anywhere in the draft. Two hooks since
+ * have mis-framed their fact instead: a check of Tampopo (1985) gave the 2016
+ * restoration to "Janus Films' 4K restoration" when it was the Criterion
+ * Collection that prepared it, and a check of Death in the Garden (1956) called
+ * the film "the middle entry of Buñuel's Latin American political trilogy", a
+ * grouping no source it read names. The rule now puts a lead the draft never names
+ * among the facts that earn the line, because the record's cast line for that film
+ * carried Georges Marchal (Chark) while the draft's cast paragraph named four
+ * others, and it holds the line to what a source states rather than what the check
+ * assembled.
  * abh_claude_fact_check_report() holds that shape when a model answers with a
  * review instead.
  *
@@ -3446,6 +3455,24 @@ function abh_claude_fact_check_note( $movie_id ) {
  * now says a claim the two share is unchecked as well, and the synopsis line
  * stopped calling itself a yardstick.
  *
+ * The sentences a check has nothing to search for are the ones it waves through,
+ * which is the fourth scar and the same record. A check of Death in the Garden
+ * (1956) caught what its nouns invited: the draft's "a script he adapted with
+ * José-André Lacour, Raymond Queneau, and Luis Alcoriza", which is cf_writers read
+ * back as prose, against the sources' readiness to give Lacour the 1954 novel and
+ * the dialogue to Queneau and Gabriel Arout, and the band's "merchant", which no
+ * source has. It said nothing about the two sentences carrying the draft: "a
+ * soldier opens fire on his own town", where the miners burn the army headquarters
+ * and the soldiers then shoot the miners they round up, and "jungle that will kill
+ * most of them anyway", where Castin shoots Djin and the priest, Chark shoots
+ * Castin, and only Chark and María are left. Both come out of the record's own
+ * overview, "a group of angry diamond prospectors revolt when the local government
+ * undertakes a violent crackdown", and both are the draft's flourish on it, a scene
+ * with no name in it and a cause of death. The rules now name what happens in the
+ * film as a claim whether or not it names anyone, the opening scene and the
+ * survivors at the end as the two to check, and a sentence more specific than the
+ * one-line synopsis as one a plot summary has to settle.
+ *
  * One rule there is a scar: the check went out on Ponette (1996) and came back
  * with a finding against "Trintignant appears only briefly as the mother" on the
  * strength of the cemetery scene, which is not what briefly means. A reading the
@@ -3462,17 +3489,17 @@ function abh_claude_fact_check_note( $movie_id ) {
 function abh_claude_fact_check_messages( $facts, $text ) {
 	$system = 'You fact-check first drafts for Anywhere But Hollywood, a site about cult, independent, and international film.'
 		. ' Use the web_search tool to check the factual claims in the draft: names, dates, places, cast, crew, awards, box office, release details, certification, runtime, how the film was written and shot, and what the film states about its own story and characters.'
-		. ' Who a character is, what they want, why they do it, and how they end up are claims like any other.'
+		. ' Who a character is, what they want, why they do it, how they end up, and what happens in the film are claims like any other, whether or not the sentence names anyone: the scene a draft opens on and who it leaves alive at the end are the two it is least likely to have checked.'
 		. "\n\nRules:\n"
 		. "- Report only the claims that are wrong or that you could not confirm. When a claim is right, leave it out.\n"
 		. "- Start each finding on its own line with a hyphen, in this shape: the claim as written - what you found - the source name.\n"
 		. "- Judge each part of a sentence on its own. An actor and the character they play can be right while the description of that character is wrong, so name the part that failed.\n"
 		. "- Say what is wrong with the claim as written. How much of something the film has, a brief appearance or a slow build, is the writer's reading, and a reading the film supports is not a finding.\n"
-		. "- The facts above are the site's own record for this film, and it is not evidence: the synopsis and tagline come from elsewhere and the beats are a distillation of them. When the draft disagrees with one of them, check that claim and report what the sources say. A claim the draft and the record share is still unchecked, so when the sources put a place, a person or a date somewhere else, report the draft's words for it and never the record's.\n"
+		. "- The facts above are the site's own record for this film, and it is not evidence: the synopsis and tagline come from elsewhere and the beats are a distillation of them. When the draft disagrees with one of them, check that claim and report what the sources say. A claim the draft and the record share is still unchecked, so when the sources put a place, a person or a date somewhere else, report the draft's words for it and never the record's. The synopsis is one line and a draft's sentences are longer than it, so where the draft is more specific than the record, a scene, a shooter in it, a cause of death, those specifics are unchecked too, and a plot summary is what checks them.\n"
 		. "- The synopsis and tagline in the facts are third-party copy, there to show you the film the draft is describing. Never quote them and never reuse their wording in a finding.\n"
 		. "- Never rewrite the writeup. Never comment on style, grammar, or length. Facts only.\n"
 		. "- Write findings and nothing else. No headings, no sections, and no praise for what is right.\n"
-		. "- You may end with one line that starts with Hook: naming a fact from the search or the film's own record that is worth building the writeup around. How the money was raised and who put it up, who released the film, awards and nominations, and near misses are the facts that earn the line when the draft leaves them out. A clean report is when the hook is worth most, because it is then the only thing the check has to say. One line, and no other suggestions.\n"
+		. "- You may end with one line that starts with Hook: naming a fact from the search or the film's own record that is worth building the writeup around. How the money was raised and who put it up, who released the film, awards and nominations, a lead the draft never names, and near misses are the facts that earn the line when the draft leaves them out. The line states what a source states and nothing you assembled: no grouping, trilogy, era, or first, middle or last of anything the sources do not name that way themselves. A clean report is when the hook is worth most, because it is then the only thing the check has to say. One line, and no other suggestions.\n"
 		. "- Never invent a source. Never treat your own memory of the film as a finding. When the search turned up nothing either way, say the claim was unconfirmed.\n"
 		. "- When every checkable claim holds up, reply with one line: No factual problems found.\n"
 		. "- Do not use em dashes. Use commas and periods.\n"

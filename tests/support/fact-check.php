@@ -489,17 +489,17 @@ is_same( 'an empty answer is an error, not a blank report', 'DeepSeek returned a
 echo "\n== the prompt is the one the check was measured on ==\n";
 $measured = 'You fact-check first drafts for Anywhere But Hollywood, a site about cult, independent, and international film.'
 	. ' Use the web_search tool to check the factual claims in the draft: names, dates, places, cast, crew, awards, box office, release details, certification, runtime, how the film was written and shot, and what the film states about its own story and characters.'
-	. ' Who a character is, what they want, why they do it, and how they end up are claims like any other.'
+	. ' Who a character is, what they want, why they do it, how they end up, and what happens in the film are claims like any other, whether or not the sentence names anyone: the scene a draft opens on and who it leaves alive at the end are the two it is least likely to have checked.'
 	. "\n\nRules:\n"
 	. "- Report only the claims that are wrong or that you could not confirm. When a claim is right, leave it out.\n"
 	. "- Start each finding on its own line with a hyphen, in this shape: the claim as written - what you found - the source name.\n"
 	. "- Judge each part of a sentence on its own. An actor and the character they play can be right while the description of that character is wrong, so name the part that failed.\n"
 	. "- Say what is wrong with the claim as written. How much of something the film has, a brief appearance or a slow build, is the writer's reading, and a reading the film supports is not a finding.\n"
-	. "- The facts above are the site's own record for this film, and it is not evidence: the synopsis and tagline come from elsewhere and the beats are a distillation of them. When the draft disagrees with one of them, check that claim and report what the sources say. A claim the draft and the record share is still unchecked, so when the sources put a place, a person or a date somewhere else, report the draft's words for it and never the record's.\n"
+	. "- The facts above are the site's own record for this film, and it is not evidence: the synopsis and tagline come from elsewhere and the beats are a distillation of them. When the draft disagrees with one of them, check that claim and report what the sources say. A claim the draft and the record share is still unchecked, so when the sources put a place, a person or a date somewhere else, report the draft's words for it and never the record's. The synopsis is one line and a draft's sentences are longer than it, so where the draft is more specific than the record, a scene, a shooter in it, a cause of death, those specifics are unchecked too, and a plot summary is what checks them.\n"
 	. "- The synopsis and tagline in the facts are third-party copy, there to show you the film the draft is describing. Never quote them and never reuse their wording in a finding.\n"
 	. "- Never rewrite the writeup. Never comment on style, grammar, or length. Facts only.\n"
 	. "- Write findings and nothing else. No headings, no sections, and no praise for what is right.\n"
-	. "- You may end with one line that starts with Hook: naming a fact from the search or the film's own record that is worth building the writeup around. How the money was raised and who put it up, who released the film, awards and nominations, and near misses are the facts that earn the line when the draft leaves them out. A clean report is when the hook is worth most, because it is then the only thing the check has to say. One line, and no other suggestions.\n"
+	. "- You may end with one line that starts with Hook: naming a fact from the search or the film's own record that is worth building the writeup around. How the money was raised and who put it up, who released the film, awards and nominations, a lead the draft never names, and near misses are the facts that earn the line when the draft leaves them out. The line states what a source states and nothing you assembled: no grouping, trilogy, era, or first, middle or last of anything the sources do not name that way themselves. A clean report is when the hook is worth most, because it is then the only thing the check has to say. One line, and no other suggestions.\n"
 	. "- Never invent a source. Never treat your own memory of the film as a finding. When the search turned up nothing either way, say the claim was unconfirmed.\n"
 	. "- When every checkable claim holds up, reply with one line: No factual problems found.\n"
 	. "- Do not use em dashes. Use commas and periods.\n"
@@ -531,6 +531,24 @@ is_true(
 	'while how the film was written and shot is a claim like any other',
 	false !== strpos( $check_rules, 'runtime, how the film was written and shot, and what the film states' )
 );
+// Why what happens in the film is named as a claim: a check of Death in the
+// Garden (1956) caught the draft's writers and its band's "merchant" and said
+// nothing about the opening, "a soldier opens fire on his own town", or the
+// closing "jungle that will kill most of them anyway". The film has the miners
+// burning the army headquarters and the soldiers then shooting the miners they
+// round up, and it has Castin shooting Djin and the priest and Chark shooting
+// Castin, leaving two alive. Both sentences name nobody and carry no date, which
+// is what they have in common, and both are the record's own overview ("a group of
+// angry diamond prospectors revolt when the local government undertakes a violent
+// crackdown") with a scene and a cause of death added to it.
+is_true(
+	'and what happens in the film named as a claim whether or not it names anyone',
+	false !== strpos( $check_rules, 'and what happens in the film are claims like any other, whether or not the sentence names anyone' )
+);
+is_true(
+	'with the scene a draft opens on and who is left alive named as the two to check',
+	false !== strpos( $check_rules, 'the scene a draft opens on and who it leaves alive at the end are the two it is least likely to have checked' )
+);
 is_same(
 	'headings, sections and praise are named as out',
 	false,
@@ -554,6 +572,25 @@ is_true(
 	'and a clean report named as when the hook is worth most',
 	false !== strpos( $check_rules, 'A clean report is when the hook is worth most, because it is then the only thing the check has to say.' )
 );
+// Why the hook now names a missing lead and holds itself to the sources: two
+// checks in a row walked past the record's own cast line. Tampopo (1985) gave its
+// hook to producers and a distributor while the draft never said Nobuko Miyamoto
+// was Itami's wife and starred in the film, and Death in the Garden (1956) named
+// the producers and the distributor and called the film "the middle entry of
+// Buñuel's Latin American political trilogy", a grouping no source it read names,
+// while the record's cast line held Georges Marchal (Chark), the male lead, and
+// the draft's cast paragraph named four other people instead. A hook that supplies
+// its own frame is the one line in the report with no check behind it, so the
+// categories now include a lead the draft never names and the line may only state
+// what a source states.
+is_true(
+	'with a lead the draft never names among the facts that earn the hook',
+	false !== strpos( $check_rules, 'a lead the draft never names, and near misses are the facts that earn the line' )
+);
+is_true(
+	'and the hook held to what a source states rather than what the check assembled',
+	false !== strpos( $check_rules, 'no grouping, trilogy, era, or first, middle or last of anything the sources do not name that way themselves' )
+);
 // Why the record is not evidence either: a check of Divine Intervention (2002)
 // found the shoot reaching a French military camp and the range sequence ending
 // in a dead squad, and said nothing about "the Al-Ram checkpoint in East
@@ -575,6 +612,20 @@ is_true(
 is_true(
 	'and that finding left in the draft\'s words rather than the record\'s',
 	false !== strpos( $check_rules, "report the draft's words for it and never the record's." )
+);
+// Why a more specific sentence is called out: the same Death in the Garden check
+// had the record's one-line overview in hand and the draft's elaborations on it,
+// and the elaboration is the part no source supports. A sentence the writer made
+// longer than the synopsis, a scene, a shooter in it, a cause of death, is where
+// the record agrees with the draft most comfortably and proves the least, so the
+// rule sends it to a plot summary rather than to the record.
+is_true(
+	'and a draft more specific than the one-line synopsis named as unchecked too',
+	false !== strpos( $check_rules, 'where the draft is more specific than the record' )
+);
+is_true(
+	'with a plot summary named as what checks it',
+	false !== strpos( $check_rules, 'a plot summary is what checks them' )
 );
 is_same(
 	'and a memory of the film is not a finding',
