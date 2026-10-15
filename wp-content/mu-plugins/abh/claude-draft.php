@@ -3686,6 +3686,52 @@ function abh_claude_fact_check_note( $movie_id ) {
  * her to Bas's turned-down proposal, Gorris as writer and director, and the Oscar
  * the record carries at the 68th Academy Awards on 25 March 1996.
  *
+ * The In the Mood for Love (2000) draft drew one finding, and it closed the item
+ * the word rule had been waiting on. The opening gives both neighbours a spouse
+ * "often away on business, traveling together, as it turns out", and the trip is
+ * what the sentence is built on: "as it turns out" delivers it. The check found
+ * the affair in the sources it ran, the Washington Post review and the AFI Silver
+ * synopsis, and no statement that the two of them travel together, and Wikipedia's
+ * plot reads the affair off objects instead, a handbag available only overseas
+ * that Su's husband bought her and a tie of Su's husband identical to one Chow
+ * owns, a gift from Chow's wife. So the clause a sentence turns on is now read
+ * where the word a claim hangs on it is read, one size up from the word.
+ *
+ * The competing check called that draft accurate throughout and offered two
+ * additions, and the first is carried where the second is not. "Yumeji's Theme"
+ * was written for Seijun Suzuki's Yumeji (1991): Umebayashi's own page has him
+ * best known in the West for it and for its inclusion in this film, so the waltz
+ * is his either way, and a borrowed theme is a music fact the hook's categories do
+ * not take. The second hangs this film's prize on the film it recommends adding:
+ * "The third film. Naming 2046 (2004) would complete the trilogy reference. It
+ * also won the Technical Grand Prize at Cannes, shared by Doyle, Lee, and William
+ * Chang, the production designer and editor who also oversaw the cheongsams." That
+ * prize is this film's, taken at Cannes 2000 by Christopher Doyle and Mark Lee
+ * Ping-bing for its cinematography and William Chang for its editing, and 2046
+ * took nothing at Cannes, where the 2004 technical award went to Éric Gautier for
+ * Clean and The Motorcycle Diaries. Mark Lee Ping-bing did not shoot 2046 at all,
+ * whose own infobox gives its cinematography to Christopher Doyle, Kwan Pun Leung
+ * and Lai Yiu-fai, so the three names on the prize are what date it to this film,
+ * and the check's own hook had it right, naming the prize with the film and the
+ * year. The hook rule now names the film with the award and the year, because a
+ * trilogy shares its crew and a prize drifts between the films in it.
+ *
+ * Two items stand as they were and one is new. "Paid" stays at two. The clause a
+ * sentence turns on has arrived and is read. The box office the hook quotes as the
+ * record's is a watch item: a budget of $3 million is the film article's own
+ * infobox figure, and against it the hook gives a $15.9 million gross where the
+ * article's infobox and Box Office Mojo carry $17 million and $17,011,280 and The
+ * Numbers carries $14,031,284, so no page reached here gives the $15.9 million and
+ * it sits where the Los Angeles Times budget page did. The draft's other facts
+ * hold, the same list the competing check marks accurate: the 1962 setting, Maggie
+ * Cheung as Su Li-zhen and Tony Leung Chiu-wai as Chow Mo-wan, the Doyle and Lee
+ * Ping-bing split, the cheongsams, Umebayashi's waltz, the film as the second
+ * installment of the informal trilogy Days of Being Wild opens and 2046 closes,
+ * and Tony Leung's Best Actor at Cannes, the first Hong Kong actor to take it. The
+ * record's own near miss went unused with the hook spent on the prize and the
+ * money: Hong Kong's submission for the 73rd Academy Awards, which was not
+ * nominated.
+ *
 
  * @param array  $facts
  * @param string $text
@@ -3698,13 +3744,13 @@ function abh_claude_fact_check_messages( $facts, $text ) {
 		. "\n\nRules:\n"
 		. "- Report only the claims that are wrong or that you could not confirm. When a claim is right, leave it out.\n"
 		. "- Start each finding on its own line with a hyphen, in this shape: the claim as written - what you found - the source name.\n"
-		. "- Judge each part of a sentence on its own, and read it both ways. An actor and the character they play can be right while the description of that character is wrong, so name the part that failed. A claim the sources do carry can also come with a word the draft hangs on it that none of them carries, and pay is the word drafts add most: a source's agent for endorsements is not a paid agent, and a fee, a salary or a cut is unconfirmed when no source states it. A word that narrows a record is the same word, because a first with a condition hung on it says the field had winners before: Gorris was the first woman to win Best Foreign Language Film, and no source narrows that to a solo-directed first, which would put a co-directed win by a woman before her. Name that word, and say what the sources have in its place.\n"
+		. "- Judge each part of a sentence on its own, and read it both ways. An actor and the character they play can be right while the description of that character is wrong, so name the part that failed. A claim the sources do carry can also come with a word the draft hangs on it that none of them carries, and pay is the word drafts add most: a source's agent for endorsements is not a paid agent, and a fee, a salary or a cut is unconfirmed when no source states it. A word that narrows a record is the same word, because a first with a condition hung on it says the field had winners before: Gorris was the first woman to win Best Foreign Language Film, and no source narrows that to a solo-directed first, which would put a co-directed win by a woman before her. Name that word, and say what the sources have in its place. A part a draft hangs on a claim can be a clause rather than a word, and the clause a sentence turns on is read the same way: the spouses are away on business, and 'traveling together, as it turns out' is the trip no source has, since a plot summary reads the affair off a handbag that came from overseas and a tie identical to one the other husband owns, never off the two of them in one place.\n"
 		. "- Say what is wrong with the claim as written. How much of something the film has, a brief appearance or a slow build, is the writer's reading, and a reading the film supports is not a finding. What the film means by what it shows is that same reading: whether an ending forgives or accuses and what a character is left feeling are the writer's, and the events are claims like any other.\n"
 		. "- The facts above are the site's own record for this film, and it is not evidence: the synopsis and tagline come from elsewhere and the beats are a distillation of them. When the draft disagrees with one of them, check that claim and report what the sources say. A claim the draft and the record share is still unchecked, so when the sources put a place, a person or a date somewhere else, report the draft's words for it and never the record's. The synopsis is one line and a draft's sentences are longer than it, so where the draft is more specific than the record, a scene, a shooter in it, a cause of death, those specifics are unchecked too, and a plot summary is what checks them.\n"
 		. "- The synopsis and tagline in the facts are third-party copy, there to show you the film the draft is describing. Never quote them and never reuse their wording in a finding.\n"
 		. "- Never rewrite the writeup. Never comment on style, grammar, or length. Facts only.\n"
 		. "- Write findings and nothing else. No headings, no sections, and no praise for what is right.\n"
-		. "- You may end with one line that starts with Hook: naming a fact from the search or the film's own record that is worth building the writeup around. Read the record's own names against the draft's text first. When the record's director or the leading names in its cast are missing from the draft, the name the draft never mentions is the line, because the record carries it and the draft's silence is the gap. When the draft has named them, the facts that earn the line when the draft leaves them out are how the money was raised and who put it up, who released the film, awards and nominations, and near misses. An award the line counts is named with the award and the year a source gives it, because a ceremony lags a film and the year is half of what makes the line usable: Best Screenplay - Adaptation is the New Zealand Film and TV Awards, 1987, on a 1985 film. When the draft's own line is about where a film stands, in its country's cinema or in a genre, the fact that earns the hook is the count the sources state for that standing, a sweep or a first they name themselves, rather than one of ten awards a film won. The line states what a source states and nothing you assembled: no grouping, trilogy, era, or first, middle or last of anything the sources do not name that way themselves. A clean report is when the hook is worth most, because it is then the only thing the check has to say, and a clean report is not finished at the clean line: when the record or the search holds a name, an award, the money or a near miss the draft leaves out, that hook goes under No factual problems found. and the report ends there. A clean line on its own is for a film with none of those facts missing. One line, and no other suggestions.\n"
+		. "- You may end with one line that starts with Hook: naming a fact from the search or the film's own record that is worth building the writeup around. Read the record's own names against the draft's text first. When the record's director or the leading names in its cast are missing from the draft, the name the draft never mentions is the line, because the record carries it and the draft's silence is the gap. When the draft has named them, the facts that earn the line when the draft leaves them out are how the money was raised and who put it up, who released the film, awards and nominations, and near misses. An award the line counts is named with the award and the year a source gives it, because a ceremony lags a film and the year is half of what makes the line usable: Best Screenplay - Adaptation is the New Zealand Film and TV Awards, 1987, on a 1985 film. The film is named with the award too, because a trilogy shares its crew and a prize drifts between the films in it: the Technical Grand Prize at Cannes 2000 is the one this film won, taken by Christopher Doyle, Mark Lee Ping-bing and William Chang, and 2046, the film that completes the trilogy, won nothing at Cannes, where the 2004 technical award went to Éric Gautier. When the draft's own line is about where a film stands, in its country's cinema or in a genre, the fact that earns the hook is the count the sources state for that standing, a sweep or a first they name themselves, rather than one of ten awards a film won. The line states what a source states and nothing you assembled: no grouping, trilogy, era, or first, middle or last of anything the sources do not name that way themselves. A clean report is when the hook is worth most, because it is then the only thing the check has to say, and a clean report is not finished at the clean line: when the record or the search holds a name, an award, the money or a near miss the draft leaves out, that hook goes under No factual problems found. and the report ends there. A clean line on its own is for a film with none of those facts missing. One line, and no other suggestions.\n"
 		. "- Never invent a source. Never treat your own memory of the film as a finding. A scene, a notice, a line of on-screen text, or a name that no source carries stays out of the finding, and a detail the sources you name do not carry does not ride along inside it, an example among examples included: a list of cutouts, a cast list or a set of figures carries only the items in it, and a set a draft's own sentence gathers is read member by member the same way: a household, a circle or a following cannot hold a man the sources keep in his own house, so Crooked Finger, who refuses to leave his house, is not of Antonia's household. Name the page that carries the fact rather than the site, because a site is a shelf and a page is where a fact is read: an article whose plot has been rewritten since is not the page the fact was on, a redirect is a signpost rather than a page, so the article is Antonia's Line and Antonia (1995 film) only arrives there, and a page named beside a fact has to be the page that carries it, since the article that gives the budget gives Meteor Film as the distributor and First Look Pictures is another page's fact. When the search turned up nothing either way, say the claim was unconfirmed. When a source contradicts the claim, report what that source says: the search found an answer, so the claim is wrong, not unconfirmed.\n"
 		. "- When every checkable claim holds up, reply with one line: No factual problems found.\n"
 		. "- Do not use em dashes. Use commas and periods.\n"
