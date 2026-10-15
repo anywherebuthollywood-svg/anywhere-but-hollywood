@@ -3929,6 +3929,56 @@ function abh_claude_fact_check_note( $movie_id ) {
  * record held the Golden Lion, and our check restated that hook on the re-draft, which is
  * what a re-check owes a draft it is judging a second time.
  *
+ * The next round was a new film, The Battle of Algiers (1966), and our check came back
+ * clean with one hook while the competing check answered "Accurate overall, with two
+ * refinements." The first refinement is the finding the cast sentence was waiting for and
+ * our check missed it. The draft's "using a cast of nonprofessionals" is an absolute laid
+ * over a whole, and the record's own exception moves it: the film article's Cast section
+ * has Pontecorvo choosing to cast non-professional Algerians and then names the one who
+ * was not, "The sole professional actor of the movie was Jean Martin, who played Colonel
+ * Mathieu; Martin was a French actor who had worked primarily in theatre", and the Italian
+ * page's Produzione puts the same exception in one phrase, "Con la sola eccezione di Jean
+ * Martin, tutti gli interpreti che recitano nella pellicola non sono professionisti". The
+ * exception is not a face in the crowd, because Martin plays the film's principal French
+ * character, which the film article's plot says of him outright, so the word is the word
+ * the page's own member splits and the exception is the finding, and the rule now reads a
+ * word laid over a whole cast member by member.
+ *
+ * The second refinement runs the other way, a correction of a rank the draft never wrote.
+ * "Ali becomes the FLN's most famous fighter and the French army's most wanted man, but he
+ * isn't the organization's leader. Yacef's character, Djafar, is above him" arrives with
+ * the words to write, "Rises to become the FLN's most wanted fighter is safer", and it
+ * reads the draft's "guerrilla leader" as the head of the organization. That is not what
+ * the word says and not what the pages say: Ali's own page calls him "one of the FLN
+ * commanders during the Battle of Algiers" and, of his recruitment in prison, "he became
+ * one of their key lieutenants in Algiers", so the draft's word is the record's word and
+ * the finding falls. The man above him is real and named, and the pages name him: the film
+ * article's plot has Ali recruited by "FLN commander El-Hadi Jafar, played by Saadi Yacef,
+ * who was a veteran FLN commander", and Yacef's own page gives his rank as "FLN military
+ * chief of the Zone Autonome d'Alger", "making him one of the leaders on the Algerian side
+ * in the Battle of Algiers". That is the man the draft's "many of whom had lived through
+ * the events themselves" generalizes and the record holds twice more, as the film's
+ * producer and as the author of the memoir it is based on, Souvenirs de la Bataille
+ * d'Alger, which is the name our check's hook spent, so the round's other lesson is that
+ * the name belongs in the hook rather than in a finding about the draft's word: the rule
+ * now reads a rank off the page's own words for the character and leaves the man the
+ * pages put above him to the hook.
+ *
+ * The competing check's "Worth adding" carried the Golden Lion at Venice in 1966 and the
+ * years France kept the film out of theaters, and both are facts the draft never mentions,
+ * so the shape takes neither as a finding. Both are carried, and both are the kind the one
+ * hook line counts: the film article's lead gives the Golden Lion at the 27th Venice Film
+ * Festival, that edition's own page gives that Golden Lion to this film, and the Italian
+ * page's Riconoscimenti hands the Leone d'Oro to Pontecorvo, while the film article's
+ * Initial reception has the film "formally banned by the French government for one year,
+ * though it did not see release in France for several more years because no private
+ * distributor would take the film", with the certificate that finally came followed by a
+ * release delayed "until 1971 because of terroristic threats as well as civil opposition
+ * from veterans' groups", which the Italian page's Distribuzione compresses to "La
+ * proiezione del film in Francia fu proibita fino al 1971". The award and the five years
+ * stand unused on a draft whose hook went to the man instead, which is the order the hook
+ * rule asks for, and the closing about power is where the censorship fact would have gone.
+ *
  * The footing does not move. "Paid" stays at two. The three watch items stand as they
  * were, all three on Au revoir les enfants: games in the snow, unconfirmed by any page
  * read here; the financing hook, which hangs on a Le Monde piece and a BFI Player page
@@ -3945,6 +3995,24 @@ function abh_claude_fact_check_note( $movie_id ) {
  * 1965 and the 1968 Kansas City Film Critics Circle award for Best Foreign Film, both on
  * the Italian page under the Golden Lion, which the hook spent a second time.
  *
+ * This round adds one watch item and leaves one wording to the competing check. The
+ * notice the draft's disclaimer rides on is the film article's own sentence, "American
+ * releases carried a notice that 'not one foot' of newsreel was used", sourced to J. David
+ * Slocum's Terrorism, Media, Liberation rather than to a page, so the film's own title card
+ * and the publicity it came from are unread here, which is the shape the paint sentence
+ * arrived in before TCM was read. The competing check's "the French army's most wanted man"
+ * is its wording rather than a page's: no page read here calls Ali that, and the pages read
+ * here call him one of the FLN commanders and one of their key lieutenants in Algiers. The
+ * man the hook named carries a name per page, El-Hadi Jafar on the film article's cast list
+ * and Saari Kader on the Italian page's interpreti, and the hook took the name from the
+ * English page it read. The hook the round spent stands, and the film's unused facts stand
+ * with it: the Golden Lion at the 27th Venice Film Festival, the three Academy Award
+ * nominations taken in non-consecutive years, which the film article calls a unique
+ * achievement, the Silver Ribbon for director, photography and producer, and the 1960s
+ * screenings in Argentina the article carries in its own section beside the Pentagon's,
+ * whose flyer the article quotes and this round's opening sentence paraphrases without its
+ * words, "Children shoot soldiers at point-blank range."
+ *
 
  * @param array  $facts
  * @param string $text
@@ -3958,7 +4026,7 @@ function abh_claude_fact_check_messages( $facts, $text ) {
 		. "\n\nRules:\n"
 		. "- Report only the claims that are wrong or that you could not confirm. When a claim is right, leave it out.\n"
 		. "- Start each finding on its own line with a hyphen, in this shape: the claim as written - what you found - the source name.\n"
-		. "- Judge each part of a sentence on its own, and read it both ways. An actor and the character they play can be right while the description of that character is wrong, so name the part that failed. A claim the sources do carry can also come with a word the draft hangs on it that none of them carries, and pay is the word drafts add most: a source's agent for endorsements is not a paid agent, and a fee, a salary or a cut is unconfirmed when no source states it. None of them means none of the pages you reached, because the word rule is read across the pages the check names and a page can carry the draft's word: TCM calls the man Giuliana flirts with an engineer on the page whose cast block names him Corrado Zeller, and the Italian page has the word and the name in one sentence, 'L'ingegnere Corrado Zeller, amico e collega di Ugo', so the draft's engineer stands and the finding falls, and a check that calls a word unconfirmed while naming a page that carries it has cited a page against its own finding. A word that narrows a record is the same word, because a first with a condition hung on it says the field had winners before: Gorris was the first woman to win Best Foreign Language Film, and no source narrows that to a solo-directed first, which would put a co-directed win by a woman before her. Name that word, and say what the sources have in its place. A part a draft hangs on a claim can be a clause rather than a word, and the clause a sentence turns on is read the same way: the spouses are away on business, and 'traveling together, as it turns out' is the trip no source has, since a plot summary reads the affair off a handbag that came from overseas and a tie identical to one the other husband owns, never off the two of them in one place. A place a draft moves is that same word read off the page's own words for where the film is set: Red Desert is set in the industrial area of 1960s Ravenna on the film article's Background, which is Ravenna itself and not a town beside it, and the TCM article has the story set in Ravenna, an Italian coastal city that industrialized after the war, so a draft that follows its woman through an industrial town near Ravenna has put the film in a town no page has. Where a film was shot is not where it is set, and one page can carry both: the Italian page's Ambientazione has the film set in 'una Ravenna completamente disumanizzata' and names the Bolognese countryside for the antennas, at the Medicina radio observatory, so those scenes were shot in the countryside while the film is still set in Ravenna, and a shooting note settles no setting while a setting settles no shooting. Name the place the page gives, and say where the draft has moved it.\n"
+		. "- Judge each part of a sentence on its own, and read it both ways. An actor and the character they play can be right while the description of that character is wrong, so name the part that failed. A claim the sources do carry can also come with a word the draft hangs on it that none of them carries, and pay is the word drafts add most: a source's agent for endorsements is not a paid agent, and a fee, a salary or a cut is unconfirmed when no source states it. None of them means none of the pages you reached, because the word rule is read across the pages the check names and a page can carry the draft's word: TCM calls the man Giuliana flirts with an engineer on the page whose cast block names him Corrado Zeller, and the Italian page has the word and the name in one sentence, 'L'ingegnere Corrado Zeller, amico e collega di Ugo', so the draft's engineer stands and the finding falls, and a check that calls a word unconfirmed while naming a page that carries it has cited a page against its own finding. A word that narrows a record is the same word, because a first with a condition hung on it says the field had winners before: Gorris was the first woman to win Best Foreign Language Film, and no source narrows that to a solo-directed first, which would put a co-directed win by a woman before her. Name that word, and say what the sources have in its place. A part a draft hangs on a claim can be a clause rather than a word, and the clause a sentence turns on is read the same way: the spouses are away on business, and 'traveling together, as it turns out' is the trip no source has, since a plot summary reads the affair off a handbag that came from overseas and a tie identical to one the other husband owns, never off the two of them in one place. A place a draft moves is that same word read off the page's own words for where the film is set: Red Desert is set in the industrial area of 1960s Ravenna on the film article's Background, which is Ravenna itself and not a town beside it, and the TCM article has the story set in Ravenna, an Italian coastal city that industrialized after the war, so a draft that follows its woman through an industrial town near Ravenna has put the film in a town no page has. Where a film was shot is not where it is set, and one page can carry both: the Italian page's Ambientazione has the film set in 'una Ravenna completamente disumanizzata' and names the Bolognese countryside for the antennas, at the Medicina radio observatory, so those scenes were shot in the countryside while the film is still set in Ravenna, and a shooting note settles no setting while a setting settles no shooting. Name the place the page gives, and say where the draft has moved it. A word a draft lays over a whole set is that same word, read member by member, and the member that splits it is the finding: Pontecorvo chose to cast non-professional Algerians, the film article's cast section says the sole professional actor of the movie was Jean Martin, who played Colonel Mathieu, the film's principal French character, and the Italian page puts the same exception in one phrase, 'Con la sola eccezione di Jean Martin, tutti gli interpreti che recitano nella pellicola non sono professionisti', so a draft's cast of nonprofessionals is the word the page's own exception moves, and the exception is named. A rank a draft gives a character is read the same way, off the page's own words for him, and a page that carries the draft's rank settles the claim against the finding: Ali la Pointe is one of the FLN commanders during the Battle of Algiers on his own page and one of their key lieutenants in Algiers, so a draft's guerrilla leader stands while a correction that reads it as the organization's head has named a rank the draft never wrote, and the man the pages do put above him is a name, not a finding: the film article's plot has Ali recruited by FLN commander El-Hadi Jafar, played by Saadi Yacef, who was a veteran FLN commander, and Yacef's own page gives his rank as FLN military chief of the Zone Autonome d'Alger, so that name belongs in the hook rather than in a finding about the draft's word.\n"
 		. "- Say what is wrong with the claim as written. How much of something the film has, a brief appearance or a slow build, is the writer's reading, and a reading the film supports is not a finding. What the film means by what it shows is that same reading: whether an ending forgives or accuses and what a character is left feeling are the writer's, and the events are claims like any other.\n"
 		. "- The facts above are the site's own record for this film, and it is not evidence: the synopsis and tagline come from elsewhere and the beats are a distillation of them. When the draft disagrees with one of them, check that claim and report what the sources say. A claim the draft and the record share is still unchecked, so when the sources put a place, a person or a date somewhere else, report the draft's words for it and never the record's. The synopsis is one line and a draft's sentences are longer than it, so where the draft is more specific than the record, a scene, a shooter in it, a cause of death, those specifics are unchecked too, and a plot summary is what checks them.\n"
 		. "- The synopsis and tagline in the facts are third-party copy, there to show you the film the draft is describing. Never quote them and never reuse their wording in a finding.\n"
