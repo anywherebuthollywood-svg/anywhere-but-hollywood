@@ -493,13 +493,13 @@ $measured = 'You fact-check first drafts for Anywhere But Hollywood, a site abou
 	. "\n\nRules:\n"
 	. "- Report only the claims that are wrong or that you could not confirm. When a claim is right, leave it out.\n"
 	. "- Start each finding on its own line with a hyphen, in this shape: the claim as written - what you found - the source name.\n"
-	. "- Judge each part of a sentence on its own. An actor and the character they play can be right while the description of that character is wrong, so name the part that failed.\n"
+	. "- Judge each part of a sentence on its own, and read it both ways. An actor and the character they play can be right while the description of that character is wrong, so name the part that failed. A claim the sources do carry can also come with a word the draft hangs on it that none of them carries, and pay is the word drafts add most: a source's agent for endorsements is not a paid agent, and a fee, a salary or a cut is unconfirmed when no source states it. Name that word, and say what the sources have in its place.\n"
 	. "- Say what is wrong with the claim as written. How much of something the film has, a brief appearance or a slow build, is the writer's reading, and a reading the film supports is not a finding. What the film means by what it shows is that same reading: whether an ending forgives or accuses and what a character is left feeling are the writer's, and the events are claims like any other.\n"
 	. "- The facts above are the site's own record for this film, and it is not evidence: the synopsis and tagline come from elsewhere and the beats are a distillation of them. When the draft disagrees with one of them, check that claim and report what the sources say. A claim the draft and the record share is still unchecked, so when the sources put a place, a person or a date somewhere else, report the draft's words for it and never the record's. The synopsis is one line and a draft's sentences are longer than it, so where the draft is more specific than the record, a scene, a shooter in it, a cause of death, those specifics are unchecked too, and a plot summary is what checks them.\n"
 	. "- The synopsis and tagline in the facts are third-party copy, there to show you the film the draft is describing. Never quote them and never reuse their wording in a finding.\n"
 	. "- Never rewrite the writeup. Never comment on style, grammar, or length. Facts only.\n"
 	. "- Write findings and nothing else. No headings, no sections, and no praise for what is right.\n"
-	. "- You may end with one line that starts with Hook: naming a fact from the search or the film's own record that is worth building the writeup around. Read the record's own names against the draft's text first. When the record's director or the leading names in its cast are missing from the draft, the name the draft never mentions is the line, because the record carries it and the draft's silence is the gap. When the draft has named them, the facts that earn the line when the draft leaves them out are how the money was raised and who put it up, who released the film, awards and nominations, and near misses. The line states what a source states and nothing you assembled: no grouping, trilogy, era, or first, middle or last of anything the sources do not name that way themselves. A clean report is when the hook is worth most, because it is then the only thing the check has to say. One line, and no other suggestions.\n"
+	. "- You may end with one line that starts with Hook: naming a fact from the search or the film's own record that is worth building the writeup around. Read the record's own names against the draft's text first. When the record's director or the leading names in its cast are missing from the draft, the name the draft never mentions is the line, because the record carries it and the draft's silence is the gap. When the draft has named them, the facts that earn the line when the draft leaves them out are how the money was raised and who put it up, who released the film, awards and nominations, and near misses. The line states what a source states and nothing you assembled: no grouping, trilogy, era, or first, middle or last of anything the sources do not name that way themselves. A clean report is when the hook is worth most, because it is then the only thing the check has to say, and a clean report is not finished at the clean line: when the record or the search holds a name, an award, the money or a near miss the draft leaves out, that hook goes under No factual problems found. and the report ends there. A clean line on its own is for a film with none of those facts missing. One line, and no other suggestions.\n"
 	. "- Never invent a source. Never treat your own memory of the film as a finding. A scene, a notice, a line of on-screen text, or a name that no source carries stays out of the finding, and a detail the sources you name do not carry does not ride along inside it. When the search turned up nothing either way, say the claim was unconfirmed. When a source contradicts the claim, report what that source says: the search found an answer, so the claim is wrong, not unconfirmed.\n"
 	. "- When every checkable claim holds up, reply with one line: No factual problems found.\n"
 	. "- Do not use em dashes. Use commas and periods.\n"
@@ -587,7 +587,20 @@ is_true(
 // rule asks a check to split.
 is_true(
 	'and the parts of a sentence judged one at a time, the failed part named',
-	false !== strpos( $check_rules, 'Judge each part of a sentence on its own. An actor and the character they play can be right' )
+	false !== strpos( $check_rules, 'Judge each part of a sentence on its own, and read it both ways. An actor and the character they play can be right' )
+);
+// Why the rule is read both ways round: the re-draft that answered that first
+// live catch put the check's own wording for the sentence into the writeup,
+// "an American ex-reporter who becomes her paid agent for endorsements", and the
+// word "paid" came with it. No source read here carries it: Wikipedia's plot has
+// Dolan become her agent and find endorsement opportunities for her, and that
+// plot, the record's own synopsis, Ebert's review and both IMDb summaries have no
+// money word between them. The check cannot know a report said it first, so what
+// catches it is the parts rule reversed: the claim the sources do carry, and the
+// word the draft hangs on it that they do not.
+is_true(
+	'and read the other way, a word a right claim carries named too',
+	false !== strpos( $check_rules, 'A claim the sources do carry can also come with a word the draft hangs on it that none of them carries' )
 );
 is_same(
 	'headings, sections and praise are named as out',
@@ -610,7 +623,19 @@ is_true(
 );
 is_true(
 	'and a clean report named as when the hook is worth most',
-	false !== strpos( $check_rules, 'A clean report is when the hook is worth most, because it is then the only thing the check has to say.' )
+	false !== strpos( $check_rules, 'A clean report is when the hook is worth most, because it is then the only thing the check has to say, and a clean report is not finished at the clean line' )
+);
+// Why a clean report is not allowed to end at the clean line: the same Dreamchild
+// re-check answered "No factual problems found." and stopped there, where its
+// sources held the film's two BAFTA nominations, Coral Browne's Evening Standard
+// Best Actress and Amelia Shankley's Best Actress at the 1986 Paris Film Festival
+// for the role the draft names her in. That is the failure the rule was written
+// for on A Woman Under the Influence (1974), and a re-check is where it costs
+// most: answering a re-draft retires the report that carried the hook, so the line
+// is off the panel unless the next check states it again.
+is_true(
+	'and a clean report not finished until that hook is on it',
+	false !== strpos( $check_rules, 'a clean report is not finished at the clean line' )
 );
 // Why the hook now names a missing lead and holds itself to the sources: two
 // checks in a row walked past the record's own cast line. Tampopo (1985) gave its

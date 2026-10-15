@@ -39,19 +39,21 @@ instead, and what happens in the film is a claim whether or not it names anyone:
 the scene a draft opens on and who it leaves alive at the end are the two a draft
 is least likely to have checked)
 and the echo check on the report it hands back, the shape the report is held to
-(findings, each part of a sentence judged on its own with the part that failed
-named, every detail in one carried by the sources the finding names, a reading the
+(findings, each part of a sentence judged on its own both ways, the part that
+failed and the word a claim the sources do carry hangs on it that they do not,
+every detail in one carried by the sources the finding names, a reading the
 film supports left to the writer whether it is a degree or what the film means by
 what it shows, then at most one `Hook:` line — the record's director or a lead the
 draft never names, read off the draft's own text, then money, distribution, awards
 or a near miss, stated the way a source states it rather than as a grouping the
-check assembled, that is worth building on), the meter, and the record a finished
-check leaves on the film —
+check assembled, that is worth building on, and that a clean report is not
+finished without when the record or the search holds one), the meter, and the
+record a finished check leaves on the film —
 is pinned by
 two PHP harnesses, neither of which calls the provider:
 
 ```bash
-# Offline: the handler against a stub WordPress. 304 assertions, no site.
+# Offline: the handler against a stub WordPress. 306 assertions, no site.
 docker run --rm -v "$PWD":/app php:7.4-cli php /app/tests/support/fact-check.php
 
 # Live: the real site's options, AJAX door and meter, and the films the check
@@ -94,9 +96,14 @@ is the Angle box's job, while a finding is a claim the search would not stand
 behind. So the rules a re-draft adds name the middle of a finding as the check's
 reading rather than a fact from the film facts, and name the repairing move as
 taking the claim out rather than holding the sentence up with another date, name,
-place, or number. All of it is pinned offline: the reader that pulls findings out
-of the report shape, the correction message byte for byte, and the budget, which
-is the one a plain draft gets rather than the wider one findings used to buy.
+place, or number. What comes back is read as fresh text: a sentence repaired out
+of a finding can carry the check's own words for it into the writeup, which is a
+claim the next check reads against the sources like any other, and a clean report
+on a re-draft is where the hook has to be stated again, because answering a
+re-draft retires the report that carried it. All of it is pinned offline: the
+reader that pulls findings out of the report shape, the correction message byte
+for byte, and the budget, which is the one a plain draft gets rather than the
+wider one findings used to buy.
 After a re-draft the panel retires the report that judged the writeup it just
 replaced, rather than leaving it standing over a draft it never saw.
 
