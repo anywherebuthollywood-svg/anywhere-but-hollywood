@@ -65,6 +65,10 @@ async function answerChecks(page, state) {
     // the body is kept so what the panel sent can be read back.
     if (posted.includes('abh_claude_draft')) {
       state.drafts = state.drafts || [];
+      // The first drafting call a page makes is a first draft; the second, when
+      // there is one, is the re-draft. Separate answers let a spec see the box
+      // change between them, which is the whole point of the round.
+      const first = state.drafts.length === 0;
       state.drafts.push(posted);
       await route.fulfill({
         status: 200,
@@ -72,7 +76,7 @@ async function answerChecks(page, state) {
         body: JSON.stringify({
           success: true,
           data: {
-            writeup: state.redraft || REDRAFT,
+            writeup: (first && state.draft) || state.redraft || REDRAFT,
             tokens: [],
             borrowings: [],
             plot_note: '',
@@ -390,5 +394,141 @@ test.describe('the fact check button', { tag: '@local' }, () => {
     );
     expect(state.drafts[0]).toContain('name="writeup"');
     expect(state.drafts[0]).toContain(DRAFT);
+  });
+
+  test('Draft With Fact Check runs the round on Compose', async ({ page }) => {
+    const state = {
+      posts: [],
+      drafts: [],
+      draft: DRAFT,
+      redraft: REDRAFT,
+      report: '- A gold medal win is unconfirmed - no source lists it - no source found.',
+      checked: CHECKED,
+    };
+    await answerChecks(page, state);
+    await signIn(page);
+    await page.goto(`/wp-admin/edit.php?post_type=movie&page=abh-compose-writeup&movie=${film.id}`, {
+      waitUntil: 'domcontentloaded',
+    });
+
+    const round = page.locator('#abh_draft_check');
+    const box = page.locator('#abh_writeup');
+    const panel = page.locator('#abh_fact_check_box');
+    const report = page.locator('#abh_fact_check_report');
+    await expect(round).toBeVisible();
+    await box.fill('');
+    await round.click();
+
+    // The three calls the buttons above make, in that order: a first draft, the
+    // check on that draft, then the re-draft from what the check flagged.
+    await expect(box).toHaveValue(REDRAFT);
+    expect(state.drafts).toHaveLength(2);
+    expect(state.drafts[0]).toContain('abh_claude_draft');
+    expect(state.drafts[0]).not.toContain('name="notes"');
+    expect(state.drafts[1]).toContain('name="notes"');
+    expect(state.drafts[1]).toContain(
+      '- A gold medal win is unconfirmed - no source lists it - no source found.'
+    );
+    // The writeup the check judged travels with the re-draft, so the flagged
+    // claims come out of the draft that was read.
+    expect(state.drafts[1]).toContain('name="writeup"');
+    expect(state.drafts[1]).toContain(DRAFT);
+    expect(state.posts).toHaveLength(1);
+    expect(state.posts[0]).toContain('abh_claude_fact_check');
+    // The check read the draft the round asked for, not the empty box it found.
+    expect(state.posts[0]).toContain(DRAFT);
+
+    // The report judged the draft that went away, so it is retired rather than
+    // left over this one, and every button the round took out of reach is back.
+    await expect(panel).toBeVisible();
+    await expect(report).toHaveText(
+      'A new draft is in the box. That report was about the last one. Run the check again to judge this one.'
+    );
+    await expect(round).toBeEnabled();
+    await expect(page.locator('#abh_fact_check')).toBeEnabled();
+    await expect(page.locator('#abh_claude_draft')).toBeEnabled();
+  });
+
+  test('a clean report ends the Compose round with the draft in the box', async ({ page }) => {
+    const state = {
+      posts: [],
+      drafts: [],
+      draft: DRAFT,
+      redraft: REDRAFT,
+      report: 'No factual problems found.',
+      checked: CHECKED,
+    };
+    await answerChecks(page, state);
+    await signIn(page);
+    await page.goto(`/wp-admin/edit.php?post_type=movie&page=abh-compose-writeup&movie=${film.id}`, {
+      waitUntil: 'domcontentloaded',
+    });
+
+    const round = page.locator('#abh_draft_check');
+    const box = page.locator('#abh_writeup');
+    const panel = page.locator('#abh_fact_check_box');
+    const report = page.locator('#abh_fact_check_report');
+    await box.fill('');
+    await round.click();
+
+    // Two calls and the round is over: a re-draft with no finding in hand is a
+    // second roll at a first draft, so the round does not spend on one.
+    await expect(box).toHaveValue(DRAFT);
+    await expect(panel).toHaveClass(/is-clean/);
+    await expect(report).toHaveText('No factual problems found.');
+    await expect(page.locator('#abh_claude_status')).toContainText(
+      'The draft is in the box and the check flagged nothing to correct.'
+    );
+    expect(state.drafts).toHaveLength(1);
+    expect(state.posts).toHaveLength(1);
+    await expect(round).toBeEnabled();
+  });
+
+  test('the movie editor runs the round in place', async ({ page }) => {
+    const state = {
+      posts: [],
+      drafts: [],
+      draft: DRAFT,
+      redraft: REDRAFT,
+      report: '- Shot in Yugoslavia is unconfirmed - no source lists the location - no source found.',
+      checked: CHECKED,
+    };
+    await answerChecks(page, state);
+    await signIn(page);
+    await page.goto(`/wp-admin/post.php?post=${film.id}&action=edit&abh_page=1`, {
+      waitUntil: 'domcontentloaded',
+    });
+
+    const round = page.locator('#abh_editorial_draft_check');
+    const btn = page.locator('#abh_editorial_fact_check');
+    const panel = page.locator('#abh_editorial_fact_check_box');
+    const report = page.locator('#abh_editorial_fact_check_report');
+    const box = page.locator('#abh_editorial_text');
+    await expect(round).toBeVisible();
+    await expect(panel).toBeHidden();
+
+    // The round replaces whatever is in the box, so it asks first.
+    await box.fill('');
+    await round.click();
+
+    // The same three calls as Compose, against the same handler, on a screen
+    // that carries the same three buttons.
+    await expect(box).toHaveValue(REDRAFT);
+    await expect(panel).toBeVisible();
+    await expect(report).toHaveText(
+      'A new draft is in the box. That report was about the last one. Run the check again to judge this one.'
+    );
+    expect(state.drafts).toHaveLength(2);
+    expect(state.drafts[0]).not.toContain('name="notes"');
+    expect(state.drafts[1]).toContain('name="notes"');
+    expect(state.drafts[1]).toContain(
+      '- Shot in Yugoslavia is unconfirmed - no source lists the location - no source found.'
+    );
+    expect(state.drafts[1]).toContain(DRAFT);
+    expect(state.posts).toHaveLength(1);
+    // The post it is about travels with the check, which is where the facts come from.
+    expect(state.posts[0]).toContain(String(film.id));
+    await expect(round).toBeEnabled();
+    await expect(btn).toBeEnabled();
   });
 });

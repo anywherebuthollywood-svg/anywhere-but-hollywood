@@ -27,9 +27,12 @@ npm run test:anonymous   # guest-only specs, safe to point at staging
 
 ### The fact check, from both ends
 
-`tests/fact-check.spec.js` drives both Fact Check buttons with the provider
-answered in the browser, so a run spends nothing and can still reach the states
-that only appear after a real reply. The handler contract behind them — the AJAX
+`tests/fact-check.spec.js` drives both Fact Check buttons, the Re-draft button
+each panel puts under a report, and the Draft With Fact Check round — a first
+draft, the check on that draft, and the re-draft from what the check flagged,
+sent as the three requests those buttons send — with the provider answered in
+the browser, so a run spends nothing and can still reach the states that only
+appear after a real reply. The handler contract behind them — the AJAX
 door, the Anthropic/DeepSeek key slots, the request the provider would receive,
 the film facts the check is shown (the site's own record, and the check is told
 that record is not evidence — the synopsis is TMDB's and the beats are a
@@ -109,7 +112,7 @@ is pinned by
 two PHP harnesses, neither of which calls the provider:
 
 ```bash
-# Offline: the handler against a stub WordPress. 438 assertions, no site.
+# Offline: the handler against a stub WordPress. 478 assertions, no site.
 docker run --rm -v "$PWD":/app php:7.4-cli php /app/tests/support/fact-check.php
 
 # Live: the real site's options, AJAX door and meter, and the films the check
@@ -117,8 +120,8 @@ docker run --rm -v "$PWD":/app php:7.4-cli php /app/tests/support/fact-check.php
 # on-file half is read back through the real reader — put back as they were found
 # before it exits. Prints ABH_JSON: for the spec above to arm and disarm.
 # `ensure` also opens the drafting slot with a shape-valid local-only string, so
-# the Re-draft button below is on the page for the spec to drive; `cleanup` puts
-# that slot back with the rest.
+# the Re-draft button below and the Draft With Fact Check round are on the page
+# for the spec to drive; `cleanup` puts that slot back with the rest.
 docker exec -u www-data -w /www/kinsta/public/anywherebuthollywood devkinsta_fpm \
   wp --allow-root eval-file /www/kinsta/public/anywherebuthollywood/tests/support/fact-check-live.php
 ```
@@ -162,6 +165,20 @@ for byte, and the budget, which is the one a plain draft gets rather than the
 wider one findings used to buy.
 After a re-draft the panel retires the report that judged the writeup it just
 replaced, rather than leaving it standing over a draft it never saw.
+
+`Draft With Fact Check` stands beside those buttons on both screens, and is the
+three of them in one action: a first draft, the check on that draft, and the
+re-draft from what the check flagged, sent as the three requests those buttons
+send, in that order, on the one nonce both calls already use. It is drawn only
+where the drafting key and the check's are both set, it asks before it replaces a
+writeup the way Draft With Claude asks, and it builds no request of its own: each
+step is the call its own button makes, so the round cannot spend on anything the
+buttons would not, and the panel that reports the steps is the panel they report
+to. It stops short of spending twice on the same question — a draft that comes
+back empty is not sent to the check, and a report with no finding in it ends the
+round with the draft in the box, because a re-draft with nothing to correct is a
+second roll at a first draft — and a failure names the step that failed and which
+draft the box is holding when it stops rather than the step that came after it.
 
 The suite was briefly kept in a separate `anywherebuthollywood-playwright` repo
 after a DevKinsta pull deleted it. That repo is retired — this is the one copy.

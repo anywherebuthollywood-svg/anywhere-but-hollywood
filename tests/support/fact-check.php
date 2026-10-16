@@ -4,7 +4,9 @@
  *
  * The switch, the provider, the request each provider gets, the prompt, the
  * meter entry, and the AJAX handler are all run here, and the two pages that
- * show the button are read as source and pinned by string, the way the
+ * show the button are read as source and pinned by string — the Fact Check
+ * button, the Re-draft button under a report, and the Draft With Fact Check
+ * round that sends the same three requests those two buttons send — the way the
  * plot-facts block in tests/support/claude-meter.php pins Compose.
  *
  * Like claude-meter.php this one is standalone rather than an eval-file script.
@@ -2273,12 +2275,17 @@ $compose_redo = $slice( $compose_src, 'if (factCheckRedo && claudeReady) {', 'fa
 is_true( 'the Compose panel carries the Re-draft button', false !== strpos( $compose_src, 'id="abh_fact_check_redo"' ) );
 is_true( 'hidden until a report has a finding to hand back', false !== strpos( $compose_src, 'id="abh_fact_check_redo" hidden' ) );
 is_true( 'it only appears when a draft can be asked for, the panel is built behind the drafting gate', false !== strpos( $compose_src, 'if ( $claude_ready ) :' ) && '' !== $compose_redo );
-is_true( 'it asks before it replaces a writeup, the way Draft With Claude does', false !== strpos( $compose_redo, 'window.confirm("Replace the writeup with a re-draft written against these findings?")' ) );
-is_same( 'it posts to the drafting handler', 1, substr_count( $compose_redo, 'fd.append("action", "abh_claude_draft")' ) );
-is_true( 'with the findings under the name the handler reads', false !== strpos( $compose_redo, 'fd.append("notes", factCheckFindings.join("\n"))' ) );
+is_true( 'it asks before it replaces a writeup, the way Draft With Claude does', false !== strpos( $compose_redo, 'draftReady("Replace the writeup with a re-draft written against these findings?")' ) );
+// The confirm itself lives in the one place both drafting paths ask it, so the
+// round and the button cannot drift into confirming different things.
+is_true( 'with the confirm in the one place both drafting paths ask it', false !== strpos( $compose_src, 'if (replacing && writeupEl.value.trim() && !window.confirm(replacing)) {' ) );
+is_true( 'and the draft button asking its own question through it', false !== strpos( $compose_src, 'draftReady("Replace the writeup with a new Claude draft?")' ) );
+is_same( 'and building no request of its own, the drafting body is shared', 0, substr_count( $compose_redo, 'fd.append(' ) );
+is_same( 'one drafting body for the panel, the one the draft button sends', 1, substr_count( $compose_src, 'fd.append("action", "abh_claude_draft")' ) );
+is_true( 'with the findings under the name the handler reads', false !== strpos( $compose_src, 'fd.append("notes", notes.join("\n"))' ) );
 // A re-draft corrects the writeup in the box, so the box travels with the
 // findings, sent the way the check sends the draft it judges.
-is_true( 'and the writeup they were raised against', false !== strpos( $compose_redo, 'fd.append("writeup", writeupEl.value.trim())' ) );
+is_true( 'and the writeup they were raised against', false !== strpos( $compose_src, 'fd.append("writeup", correct)' ) && false !== strpos( $compose_redo, 'draftSend(redraftFields(factCheckFindings, writeupEl.value.trim()))' ) );
 is_true( 'and a report is read as findings by the same separator the shape asks for', false !== strpos( $compose_src, 'line.indexOf(" - ") > -1' ) );
 is_true( 'so a clean report offers nothing to re-draft by', false !== strpos( $compose_src, 'factCheckRedo.hidden = !factCheckFindings.length' ) );
 is_true( 'the report about the writeup that just went away is retired, not left over it', false !== strpos( $compose_redo, 'That report was about the last one.' ) );
@@ -2291,11 +2298,73 @@ $editorial_redo = $slice( $editorial_src, 'if (redo) {', 'redo.disabled = false;
 is_true( 'the editor panel carries its own Re-draft button', false !== strpos( $editorial_src, 'id="abh_editorial_fact_check_redo"' ) );
 is_true( 'hidden the same way', false !== strpos( $editorial_src, 'id="abh_editorial_fact_check_redo" hidden' ) );
 is_true( 'it asks before it replaces the writeup there too', false !== strpos( $editorial_redo, 'window.confirm("Replace the writeup with a re-draft written against these findings?")' ) );
-is_same( 'and posts one drafting call with the findings', 1, substr_count( $editorial_redo, 'fd.append("action", "abh_claude_draft")' ) );
-is_true( 'under the same name', false !== strpos( $editorial_redo, 'fd.append("notes", findings.join("\n"))' ) );
-is_true( 'and the writeup to correct under it too', false !== strpos( $editorial_redo, 'fd.append("writeup", box.value.trim())' ) );
+is_same( 'and building no request of its own, the drafting body is shared', 0, substr_count( $editorial_redo, 'fd.append(' ) );
+is_true( 'it sends that body with the findings folded in', false !== strpos( $editorial_redo, 'draftSend(redraftFields(findings, box.value.trim()))' ) );
+// One drafting body for this panel script: the request the check reads as a
+// re-draft is built in one place, and the round sends the same one.
+$editorial_draft_body = $slice( $editorial_src, 'function draftFields(mode){', 'function redraftFields(' );
+is_same( 'one drafting body behind the re-draft and the round', 1, substr_count( $editorial_draft_body, 'fd.append("action", "abh_claude_draft")' ) );
+is_true( 'under the same name', false !== strpos( $editorial_src, 'fd.append("notes", notes.join("\n"))' ) );
+is_true( 'and the writeup to correct under it too', false !== strpos( $editorial_src, 'fd.append("writeup", correct)' ) );
 is_true( 'and the report goes the same way', false !== strpos( $editorial_redo, 'That report was about the last one.' ) );
 is_true( 'with the same rule for a hidden button, wp-admin styles .button', false !== strpos( $editorial_src, '.abh-fact-check-redo[hidden]{display:none}' ) );
+
+// Draft With Fact Check: the three buttons above in one action, on both screens
+// that carry all three. It rests on both keys, it sends the same three requests
+// in order, and a check that flags nothing ends the round rather than re-drafting
+// a writeup with no finding in hand. Each step is the call its own button makes,
+// so the round cannot spend on anything the buttons would not.
+$compose_chain = $slice( $compose_src, 'var chainBtn = document.getElementById("abh_draft_check");', 'if (factCheckRedo) factCheckRedo.disabled = false;' );
+is_true( 'the Compose round is found', '' !== $compose_chain );
+is_true( 'its button carries the id the script reads', false !== strpos( $compose_src, 'id="abh_draft_check"' ) );
+is_true( 'and is written out behind both keys, so it only shows where every step can run', 1 === substr_count( $compose_src, '<?php if ( $claude_ready && $fact_check_ready ) : ?>' ) );
+is_true( 'it needs both paths live before it binds', false !== strpos( $compose_chain, 'if (chainBtn && draftBtn && claudeReady)' ) );
+is_same( 'and builds no request of its own, every step is the call its own button sends', 0, substr_count( $compose_chain, 'fd.append(' ) );
+is_true( 'it drafts through the body the draft button sends', false !== strpos( $compose_chain, 'draftSend(draftFields())' ) );
+is_true( 'then checks the draft it just put in the box, not some other text', false !== strpos( $compose_chain, 'checkSend(checkFields(draft))' ) );
+is_true( 'and re-drafts from the findings and the writeup the check judged', false !== strpos( $compose_chain, 'draftSend(redraftFields(findings, writeupEl.value.trim()))' ) );
+is_true( 'an empty first draft ends the round rather than spending on a check', false !== strpos( $compose_chain, 'The draft came back empty, so there was nothing to check.' ) );
+is_true( 'a clean report ends it with the draft in the box', false !== strpos( $compose_chain, 'The draft is in the box and the check flagged nothing to correct.' ) );
+// The clean report stays in the panel: it is the one an editor may be reading
+// for the hook it is allowed to carry, so the round says what it did with it on
+// the status line instead of talking over the answer.
+is_true( 'and the answer is left where it is, not talked over', false === strpos( $slice( $compose_chain, 'if (!findings.length) {', 'return null;' ), 'setFactCheck(' ) );
+is_true( 'the round says which step failed, not which step came after it', 3 === substr_count( $compose_chain, 'step = "' ) && false !== strpos( $compose_chain, 'if (step === "draft")' ) );
+is_true( 'and which draft an editor is left looking at', false !== strpos( $compose_chain, ' The draft in the box has not been checked.' ) && false !== strpos( $compose_chain, ' The draft that was checked is in the box.' ) );
+is_true( 'the wait the panel shows is the check wait, held open across the round', false !== strpos( $compose_chain, 'factCheckStart();' ) && false !== strpos( $compose_chain, 'factCheckStop();' ) );
+is_true( 'the report goes the way the Re-draft button sends it', false !== strpos( $compose_chain, 'That report was about the last one.' ) );
+is_true( 'and every button it took out of reach comes back', false !== strpos( $compose_chain, 'chainBtn.disabled = false;' ) && false !== strpos( $compose_chain, 'draftBtn.disabled = false;' ) && false !== strpos( $compose_chain, 'factCheckBtn.disabled = false;' ) );
+// One paid call at a time out of the panel: the round and each button hold the
+// other while they are out, so two answers cannot race into one box.
+$compose_check_call = $slice( $compose_src, 'factCheckBtn.disabled = true;', 'if (chainBtn) chainBtn.disabled = false;' );
+is_true( 'the check holds the round while it is out, and hands it back when it ends', false !== strpos( $compose_check_call, 'if (chainBtn) chainBtn.disabled = true;' ) && false !== strpos( $compose_check_call, 'if (chainBtn) chainBtn.disabled = false;' ) );
+$compose_draft_call = $slice( $compose_src, 'draftBtn.disabled = true;', 'if (chainBtn) chainBtn.disabled = false;' );
+is_true( 'and so does a plain draft, the round asking for the same box', false !== strpos( $compose_draft_call, 'if (chainBtn) chainBtn.disabled = true;' ) && false !== strpos( $compose_draft_call, 'if (chainBtn) chainBtn.disabled = false;' ) );
+
+$editorial_chain = $slice( $editorial_src, 'var chainBtn = document.getElementById("abh_editorial_draft_check");', 'if (redo) redo.disabled = false;' );
+is_true( 'the editor round is found', '' !== $editorial_chain );
+is_true( 'its button carries the id the script reads', false !== strpos( $editorial_src, 'id="abh_editorial_draft_check"' ) );
+is_true( 'and is written out behind both keys, so it only shows where every step can run', 1 === substr_count( $editorial_src, 'if ( $claude_ready && $fact_check_ready ) {' ) );
+is_true( 'it reads its own button, so a site with neither key is untouched', false !== strpos( $editorial_chain, 'if (chainBtn) {' ) );
+is_same( 'and builds no request of its own, every step is the call its own button sends', 0, substr_count( $editorial_chain, 'fd.append(' ) );
+is_true( 'it drafts through the shared body, in the mode the draft button asks in', false !== strpos( $editorial_chain, 'draftSend(draftFields(draftMode))' ) );
+is_true( 'then checks the draft it just put in the box, not some other text', false !== strpos( $editorial_chain, 'checkSend(checkFields(draft))' ) );
+is_true( 'and re-drafts from the findings and the writeup the check judged', false !== strpos( $editorial_chain, 'draftSend(redraftFields(found, box.value.trim()))' ) );
+is_true( 'an empty first draft ends the round rather than spending on a check', false !== strpos( $editorial_chain, 'The draft came back empty, so there was nothing to check.' ) );
+is_true( 'a clean report keeps its place, with the round saying what it did with it', false !== strpos( $editorial_chain, 'report.textContent = report.textContent + ' ) && false !== strpos( $editorial_chain, 'so nothing was re-drafted.' ) );
+is_true( 'the round says which step failed, not which step came after it', 3 === substr_count( $editorial_chain, 'step = "' ) && false !== strpos( $editorial_chain, 'if (step === "draft")' ) );
+is_true( 'and which draft an editor is left looking at', false !== strpos( $editorial_chain, ' The draft in the box has not been checked.' ) && false !== strpos( $editorial_chain, ' The draft that was checked is in the box.' ) );
+// The round runs the check in the panel the check reports to, so its clock is
+// that panel's clock, and a reload mid-round is caught the way a mid-check
+// reload is: both the draft and the re-draft are paid answers too.
+is_true( 'it starts and stops the check wait', false !== strpos( $editorial_chain, 'startClock();' ) && false !== strpos( $editorial_chain, 'stopClock();' ) );
+is_true( 'a reload mid-round warns before the paid answers are thrown away', false !== strpos( $editorial_src, 'if (!running && !chaining) return;' ) && false !== strpos( $editorial_chain, 'chaining = true;' ) && false !== strpos( $editorial_chain, 'chaining = false;' ) );
+is_true( 'the report goes the way the Re-draft button sends it', false !== strpos( $editorial_chain, 'That report was about the last one.' ) );
+is_true( 'and every button it took out of reach comes back', false !== strpos( $editorial_chain, 'chainBtn.disabled = false;' ) && false !== strpos( $editorial_chain, 'btn.disabled = false;' ) );
+// The same invariant on the editor: the check there holds the round while it is
+// out. The draft button above it is a script of its own and keeps to itself.
+$editorial_check_call = $slice( $editorial_src, 'Draft or paste a writeup first, then check it.', 'if (chainBtn) chainBtn.disabled = false;' );
+is_true( 'the editor check holds the round while it is out, and hands it back when it ends', false !== strpos( $editorial_check_call, 'if (chainBtn) chainBtn.disabled = true;' ) && false !== strpos( $editorial_check_call, 'if (chainBtn) chainBtn.disabled = false;' ) );
 
 echo "\n------------------------------\n";
 echo "passed: {$pass}   failed: {$fail}\n";

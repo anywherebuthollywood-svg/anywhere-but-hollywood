@@ -2122,6 +2122,15 @@ function abh_compose_writeup_page() {
 							<?php if ( $fact_check_ready ) : ?>
 								<button type="button" class="button" id="abh_fact_check" title="Check the claims in this writeup against the web">Fact Check</button>
 							<?php endif; ?>
+							<?php if ( $claude_ready && $fact_check_ready ) : ?>
+								<?php
+								// The three buttons above in one action: draft,
+								// check that draft, re-draft from what the
+								// check flags. It rests on both keys, so it
+								// only shows where every step of it can run.
+								?>
+								<button type="button" class="button abh-claude-for-tmdb" id="abh_draft_check" title="Draft with Claude, check that draft against the web, then re-draft from what the check flags">Draft With Fact Check</button>
+							<?php endif; ?>
 						</span>
 					</div>
 					<textarea class="abh-writeup" name="abh_writeup" id="abh_writeup"><?php echo esc_textarea( $sticky_write ); ?></textarea>
@@ -3286,98 +3295,153 @@ function abh_compose_writeup_page() {
 			borrowBox.appendChild(list);
 			borrowBox.hidden = false;
 		}
+		// One drafting body for every control that asks for a draft: the button
+		// above the box, the Re-draft button under a report, and the Draft With
+		// Fact Check round. They read the same fields off the same page, so a
+		// field added for one of them cannot go missing from another.
+		function draftFields() {
+			var mode = "tmdb";
+			var checked = form.querySelector(".abh-compose-modes input:checked");
+			if (checked) mode = checked.value;
+			var titleEl = document.getElementById("abh_title");
+			var yearEl = document.getElementById("abh_year");
+			var directorEl = document.getElementById("abh_director");
+			var overviewEl = document.getElementById("abh_overview");
+			var angleEl = document.getElementById("abh_claude_angle");
+			var promptEl = document.getElementById("abh_claude_physical_prompt");
+			var fd = new FormData();
+			fd.append("action", "abh_claude_draft");
+			fd.append("nonce", claudeNonce);
+			fd.append("mode", mode);
+			fd.append("movie_id", movieIdInput ? movieIdInput.value : "");
+			fd.append("tmdb_id", tmdbIdInput ? tmdbIdInput.value.trim() : "");
+			fd.append("title", titleEl ? titleEl.value : "");
+			fd.append("year", yearEl ? yearEl.value : "");
+			fd.append("director", directorEl ? directorEl.value : "");
+			fd.append("overview", overviewEl ? overviewEl.value : "");
+			fd.append("angle", angleEl ? angleEl.value : "");
+			fd.append("related_ids", relatedIdsInput ? relatedIdsInput.value : "");
+			fd.append("prompt", promptEl ? promptEl.value : "");
+			return fd;
+		}
+		// A re-draft is that same body with the findings folded in: the lines the
+		// check flagged, in the shape the draft is told to read them in, and the
+		// writeup they were raised against, sent the way the check sends the
+		// draft it judges, so the re-draft takes the flagged claims out of this
+		// text rather than drafting the film over again. The hook stayed behind
+		// on the way in, so nothing here can shape a draft by a suggestion
+		// nobody chose.
+		function redraftFields(notes, correct) {
+			var fd = draftFields();
+			fd.append("notes", notes.join("\n"));
+			fd.append("writeup", correct);
+			return fd;
+		}
+		// The checks both drafting paths make before a cent is spent: something
+		// to draft from, unsaved plot beats called out because the draft reads
+		// the beats saved on the film rather than that box, and — when the box
+		// already holds a writeup — the confirm that names what is about to be
+		// replaced. Returns true when the round may go.
+		function draftReady(replacing) {
+			var mode = "tmdb";
+			var checked = form.querySelector(".abh-compose-modes input:checked");
+			if (checked) mode = checked.value;
+			var movieId = movieIdInput ? movieIdInput.value : "";
+			var tmdbId = tmdbIdInput ? tmdbIdInput.value.trim() : "";
+			var titleEl = document.getElementById("abh_title");
+			var title = titleEl ? titleEl.value.trim() : "";
+			if (mode === "manual") {
+				if (!title && !movieId) {
+					setDraftStatus("Enter a title before drafting.");
+					if (titleEl) titleEl.focus();
+					return false;
+				}
+			} else if (!movieId && !tmdbId) {
+				setDraftStatus("Pick a movie before drafting.");
+				if (queryInput) queryInput.focus();
+				return false;
+			}
+			// The draft reads the beats saved on the film, not what is in the
+			// Plot facts box, so unsaved edits in there would be silently
+			// ignored. Say so rather than let it happen quietly.
+			var plotBox = document.getElementById("abh_fact_cf_plot");
+			if (plotBox && plotBox.value.trim() && plotBox.value.trim() !== String(plotBox.getAttribute("data-saved") || "").trim()) {
+				if (!window.confirm("The Plot facts box has changes that were not saved. The draft uses the beats saved on the film, not what is in that box. Continue anyway?")) {
+					return false;
+				}
+			}
+			if (replacing && writeupEl.value.trim() && !window.confirm(replacing)) {
+				return false;
+			}
+			return true;
+		}
+		// The drafting handler answers with a writeup, the stills it picked and
+		// any disc editions it found, and the apply is the same whether the call
+		// was a first draft or a re-draft. What it put in the page is returned,
+		// so a caller that reports on it does not have to read the reply again.
+		function draftApply(json) {
+			writeupEl.value = (json.data && json.data.writeup) ? json.data.writeup : "";
+			writeupEl.dispatchEvent(new Event("input", { bubbles: true }));
+			var ids = json.data && json.data.tokens ? json.data.tokens : (json.data && json.data.ids ? json.data.ids : []);
+			ids = (ids || []).map(function (id) { return String(id || "").trim(); }).filter(Boolean);
+			if (ids.length && writeupGallery && writeupGallery.setIds && !currentPhotoIds().length) {
+				writeupGallery.setIds(ids);
+				syncPhotosButton();
+			}
+			var editions = json.data && json.data.editions ? json.data.editions : [];
+			var editor = window.abhEditionEditor;
+			if (editions.length && editor && editor.merge && !editor.hasValues()) {
+				editor.merge(editions);
+			}
+			if (movieIdInput && json.data && json.data.movie_id) {
+				movieIdInput.value = String(json.data.movie_id);
+			}
+			return { ids: ids, editions: editions };
+		}
+		// One place for the call itself, so every caller fails the same way and
+		// reports the handler's own sentence rather than a guess of its own.
+		function draftSend(fd) {
+			return fetch(ajaxUrl, { method: "POST", body: fd, credentials: "same-origin" })
+				.then(function (r) { return r.json().then(function (json) { return { ok: r.ok, json: json }; }); })
+				.then(function (res) {
+					var json = res.json || {};
+					if (!json.success) {
+						var said = new Error((json.data && json.data.message) ? json.data.message : "Draft failed.");
+						said.said = true;
+						throw said;
+					}
+					return json;
+				});
+		}
 		if (draftBtn && writeupEl && claudeReady) {
 			draftBtn.addEventListener("click", function () {
-				var mode = "tmdb";
-				var checked = form.querySelector(".abh-compose-modes input:checked");
-				if (checked) mode = checked.value;
-				var movieId = movieIdInput ? movieIdInput.value : "";
-				var tmdbId = tmdbIdInput ? tmdbIdInput.value.trim() : "";
-				var titleEl = document.getElementById("abh_title");
-				var yearEl = document.getElementById("abh_year");
-				var directorEl = document.getElementById("abh_director");
-				var overviewEl = document.getElementById("abh_overview");
-				var title = titleEl ? titleEl.value.trim() : "";
-				if (mode === "manual") {
-					if (!title && !movieId) {
-						setDraftStatus("Enter a title before drafting.");
-						if (titleEl) titleEl.focus();
-						return;
-					}
-				} else if (!movieId && !tmdbId) {
-					setDraftStatus("Pick a movie before drafting.");
-					if (queryInput) queryInput.focus();
-					return;
-				}
-				// The draft reads the beats saved on the film, not what is in the
-				// Plot facts box, so unsaved edits in there would be silently
-				// ignored. Say so rather than let it happen quietly.
-				var plotBox = document.getElementById("abh_fact_cf_plot");
-				if (plotBox && plotBox.value.trim() && plotBox.value.trim() !== String(plotBox.getAttribute("data-saved") || "").trim()) {
-					if (!window.confirm("The Plot facts box has changes that were not saved. The draft uses the beats saved on the film, not what is in that box. Continue anyway?")) {
-						return;
-					}
-				}
-				if (writeupEl.value.trim() && !window.confirm("Replace the writeup with a new Claude draft?")) {
+				if (!draftReady("Replace the writeup with a new Claude draft?")) {
 					return;
 				}
 				draftBtn.disabled = true;
+				// One paid call at a time out of this panel: the round asks for
+				// the same box and the same key, so it waits its turn.
+				if (chainBtn) chainBtn.disabled = true;
 				setDraftStatus("Drafting…");
 				renderBorrowings([]);
-				var fd = new FormData();
-				fd.append("action", "abh_claude_draft");
-				fd.append("nonce", claudeNonce);
-				fd.append("mode", mode);
-				fd.append("movie_id", movieId);
-				fd.append("tmdb_id", tmdbId);
-				fd.append("title", title);
-				fd.append("year", yearEl ? yearEl.value : "");
-				fd.append("director", directorEl ? directorEl.value : "");
-				fd.append("overview", overviewEl ? overviewEl.value : "");
-				var angleEl = document.getElementById("abh_claude_angle");
-				fd.append("angle", angleEl ? angleEl.value : "");
-				fd.append("related_ids", relatedIdsInput ? relatedIdsInput.value : "");
-				var promptEl = document.getElementById("abh_claude_physical_prompt");
-				fd.append("prompt", promptEl ? promptEl.value : "");
-				fetch(ajaxUrl, { method: "POST", body: fd, credentials: "same-origin" })
-					.then(function (r) { return r.json().then(function (json) { return { ok: r.ok, json: json }; }); })
-					.then(function (res) {
-						var json = res.json || {};
-						if (!json.success) {
-							var msg = json.data && json.data.message ? json.data.message : "Draft failed.";
-							setDraftStatus(msg);
-							return;
-						}
-						writeupEl.value = (json.data && json.data.writeup) ? json.data.writeup : "";
-						writeupEl.dispatchEvent(new Event("input", { bubbles: true }));
-						var ids = json.data && json.data.tokens ? json.data.tokens : (json.data && json.data.ids ? json.data.ids : []);
-						ids = (ids || []).map(function (id) { return String(id || "").trim(); }).filter(Boolean);
-						if (ids.length && writeupGallery && writeupGallery.setIds && !currentPhotoIds().length) {
-							writeupGallery.setIds(ids);
-							syncPhotosButton();
-						}
-						var editions = json.data && json.data.editions ? json.data.editions : [];
-						var editor = window.abhEditionEditor;
-						if (editions.length && editor && editor.merge && !editor.hasValues()) {
-							editor.merge(editions);
-						}
-						if (movieIdInput && json.data && json.data.movie_id) {
-							movieIdInput.value = String(json.data.movie_id);
-						}
+				draftSend(draftFields())
+					.then(function (json) {
+						var applied = draftApply(json);
 						var n = json.data && json.data.examples ? json.data.examples : 0;
-						var photos = ids.length ? " " + ids.length + " TMDB still" + (ids.length === 1 ? "" : "s") + " are in the gallery." : "";
-						var discs = editions.length ? " " + editions.length + " disc edition" + (editions.length === 1 ? "" : "s") + " are in Physical media." : "";
+						var photos = applied.ids.length ? " " + applied.ids.length + " TMDB still" + (applied.ids.length === 1 ? "" : "s") + " are in the gallery." : "";
+						var discs = applied.editions.length ? " " + applied.editions.length + " disc edition" + (applied.editions.length === 1 ? "" : "s") + " are in Physical media." : "";
 						var plotNote = json.data && json.data.plot_note ? " Plot facts were not distilled: " + json.data.plot_note : "";
 						setDraftStatus((n
 							? "The writeup is in the box, modeled on " + n + " published writeup" + (n === 1 ? "" : "s") + "." + photos + discs + " Viewing options were left as they are. Edit before you publish."
 							: "The writeup is in the box." + photos + discs + " Viewing options were left as they are. Edit before you publish.") + plotNote);
 						renderBorrowings(json.data && json.data.borrowings ? json.data.borrowings : []);
 					})
-					.catch(function () {
-						setDraftStatus("Draft failed. Try again.");
+					.catch(function (err) {
+						setDraftStatus(err && err.said ? err.message : "Draft failed. Try again.");
 					})
 					.then(function () {
 						draftBtn.disabled = false;
+						if (chainBtn) chainBtn.disabled = false;
 					});
 			});
 		}
@@ -3520,6 +3584,81 @@ function abh_compose_writeup_page() {
 			factCheckBorrowed.appendChild(list);
 			factCheckBorrowed.hidden = false;
 		}
+		// One checking body for both controls that ask for a check: the button
+		// beside the box and the Draft With Fact Check round. The round checks
+		// the draft it just put in the box, so its check has to be the check the
+		// button runs, down to the facts it carries with the text.
+		function checkFields(text) {
+			var mode = "tmdb";
+			var checked = form.querySelector(".abh-compose-modes input:checked");
+			if (checked) mode = checked.value;
+			var titleEl = document.getElementById("abh_title");
+			var yearEl = document.getElementById("abh_year");
+			var directorEl = document.getElementById("abh_director");
+			var overviewEl = document.getElementById("abh_overview");
+			var fd = new FormData();
+			fd.append("action", "abh_claude_fact_check");
+			fd.append("nonce", claudeNonce);
+			fd.append("mode", mode);
+			fd.append("movie_id", movieIdInput ? movieIdInput.value : "");
+			fd.append("tmdb_id", tmdbIdInput ? tmdbIdInput.value.trim() : "");
+			fd.append("title", titleEl ? titleEl.value : "");
+			fd.append("year", yearEl ? yearEl.value : "");
+			fd.append("director", directorEl ? directorEl.value : "");
+			fd.append("overview", overviewEl ? overviewEl.value : "");
+			fd.append("writeup", text);
+			return fd;
+		}
+		// The call itself, so the round fails the way the button fails and
+		// reports the handler's own sentence rather than a guess of its own.
+		function checkSend(fd) {
+			return fetch(ajaxUrl, { method: "POST", body: fd, credentials: "same-origin" })
+				.then(function (r) { return r.json().then(function (json) { return { json: json }; }); })
+				.then(function (res) {
+					var json = res.json || {};
+					if (!json.success) {
+						var said = new Error((json.data && json.data.message) ? json.data.message : "The fact check failed.");
+						said.said = true;
+						throw said;
+					}
+					return json;
+				});
+		}
+		// The answer as the panel shows it, and the findings it leaves for the
+		// Re-draft button. The findings are returned so a caller that runs the
+		// check as one step of a round can see whether there is anything to
+		// re-draft by.
+		function checkReport(json) {
+			var report = (json.data && json.data.report) ? json.data.report : "";
+			var provider = (json.data && json.data.provider) ? json.data.provider : factCheckProvider;
+			if (/^no factual problems found\.?(\s*\n+\s*hook:[\s\S]*)?$/i.test(report.trim())) {
+				setFactCheck("is-clean", report.trim());
+			} else {
+				setFactCheck("", report);
+			}
+			renderReportBorrowings(json.data && json.data.borrowings ? json.data.borrowings : []);
+			// Only a report with a finding in it has anything to hand back to
+			// the draft, so that is when the button appears. A clean answer
+			// leaves it away.
+			factCheckFindings = reportFindings(report);
+			if (factCheckRedo) factCheckRedo.hidden = !factCheckFindings.length;
+			var seconds = (json.data && json.data.seconds) ? Number(json.data.seconds) : 0;
+			if (factCheckMeta) {
+				factCheckMeta.textContent = "Checked against the web with " + provider
+					+ (seconds > 0 ? " in " + factCheckTook(seconds) : "")
+					+ ". Claims that are wrong or that the search could not confirm are listed, with a hook under them when the facts turned one up. Nothing here edits the writeup.";
+			}
+			// The check left a record on the film, and the door sends it back
+			// ready to show, so neither panel has to build the line. Empty means
+			// there was no film to hang one on — a title typed by hand — and the
+			// line stays away rather than saying nothing was checked.
+			if (factCheckRecord) {
+				var checked = (json.data && json.data.checked) ? json.data.checked : "";
+				factCheckRecord.textContent = checked;
+				factCheckRecord.hidden = !checked;
+			}
+			return factCheckFindings;
+		}
 		if (factCheckBtn && writeupEl && factCheckReady) {
 			// The report lives in this page and nowhere else, so a reload or a
 			// navigation mid-check throws a paid-for answer away. Say so.
@@ -3536,6 +3675,9 @@ function abh_compose_writeup_page() {
 					return;
 				}
 				factCheckBtn.disabled = true;
+				// One paid check at a time out of this panel, the way the button
+				// has always held itself, and the round waits its turn with it.
+				if (chainBtn) chainBtn.disabled = true;
 				setFactCheck("", "Checking the draft against the web with " + factCheckProvider + ". Usually under a minute.");
 				renderReportBorrowings([]);
 				// A report is about to be replaced, so the findings the last
@@ -3544,68 +3686,17 @@ function abh_compose_writeup_page() {
 				factCheckFindings = [];
 				if (factCheckRedo) factCheckRedo.hidden = true;
 				factCheckStart();
-				var mode = "tmdb";
-				var checked = form.querySelector(".abh-compose-modes input:checked");
-				if (checked) mode = checked.value;
-				var titleEl = document.getElementById("abh_title");
-				var yearEl = document.getElementById("abh_year");
-				var directorEl = document.getElementById("abh_director");
-				var overviewEl = document.getElementById("abh_overview");
-				var fd = new FormData();
-				fd.append("action", "abh_claude_fact_check");
-				fd.append("nonce", claudeNonce);
-				fd.append("mode", mode);
-				fd.append("movie_id", movieIdInput ? movieIdInput.value : "");
-				fd.append("tmdb_id", tmdbIdInput ? tmdbIdInput.value.trim() : "");
-				fd.append("title", titleEl ? titleEl.value : "");
-				fd.append("year", yearEl ? yearEl.value : "");
-				fd.append("director", directorEl ? directorEl.value : "");
-				fd.append("overview", overviewEl ? overviewEl.value : "");
-				fd.append("writeup", text);
-				fetch(ajaxUrl, { method: "POST", body: fd, credentials: "same-origin" })
-					.then(function (r) { return r.json().then(function (json) { return { json: json }; }); })
-					.then(function (res) {
-						var json = res.json || {};
-						if (!json.success) {
-							setFactCheck("is-error", (json.data && json.data.message) ? json.data.message : "The fact check failed. Try again.");
-							return;
-						}
-						var report = (json.data && json.data.report) ? json.data.report : "";
-						var provider = (json.data && json.data.provider) ? json.data.provider : factCheckProvider;
-						if (/^no factual problems found\.?(\s*\n+\s*hook:[\s\S]*)?$/i.test(report.trim())) {
-							setFactCheck("is-clean", report.trim());
-						} else {
-							setFactCheck("", report);
-						}
-						renderReportBorrowings(json.data && json.data.borrowings ? json.data.borrowings : []);
-						// Only a report with a finding in it has anything to
-						// hand back to the draft, so that is when the button
-						// appears. A clean answer leaves it away.
-						factCheckFindings = reportFindings(report);
-						if (factCheckRedo) factCheckRedo.hidden = !factCheckFindings.length;
-						var seconds = (json.data && json.data.seconds) ? Number(json.data.seconds) : 0;
-						if (factCheckMeta) {
-							factCheckMeta.textContent = "Checked against the web with " + provider
-								+ (seconds > 0 ? " in " + factCheckTook(seconds) : "")
-								+ ". Claims that are wrong or that the search could not confirm are listed, with a hook under them when the facts turned one up. Nothing here edits the writeup.";
-						}
-						// The check left a record on the film, and the door
-						// sends it back ready to show, so neither panel has to
-						// build the line. Empty means there was no film to hang
-						// one on — a title typed by hand — and the line stays
-						// away rather than saying nothing was checked.
-						if (factCheckRecord) {
-							var checked = (json.data && json.data.checked) ? json.data.checked : "";
-							factCheckRecord.textContent = checked;
-							factCheckRecord.hidden = !checked;
-						}
+				checkSend(checkFields(text))
+					.then(function (json) {
+						checkReport(json);
 					})
-					.catch(function () {
-						setFactCheck("is-error", "The fact check failed. Try again.");
+					.catch(function (err) {
+						setFactCheck("is-error", (err && err.said && err.message) ? err.message : "The fact check failed. Try again.");
 					})
 					.then(function () {
 						factCheckStop();
 						factCheckBtn.disabled = false;
+						if (chainBtn) chainBtn.disabled = false;
 					});
 			});
 			// The one control in this panel that rewrites the writeup: the
@@ -3616,58 +3707,15 @@ function abh_compose_writeup_page() {
 			if (factCheckRedo && claudeReady) {
 				factCheckRedo.addEventListener("click", function () {
 					if (!factCheckFindings.length) return;
-					if (writeupEl.value.trim() && !window.confirm("Replace the writeup with a re-draft written against these findings?")) {
+					if (!draftReady("Replace the writeup with a re-draft written against these findings?")) {
 						return;
 					}
 					factCheckRedo.disabled = true;
 					setFactCheck("", "Re-drafting with " + factCheckFindings.length + (factCheckFindings.length === 1 ? " finding" : " findings") + "…");
 					renderBorrowings([]);
-					var mode = "tmdb";
-					var checked = form.querySelector(".abh-compose-modes input:checked");
-					if (checked) mode = checked.value;
-					var titleEl = document.getElementById("abh_title");
-					var yearEl = document.getElementById("abh_year");
-					var directorEl = document.getElementById("abh_director");
-					var overviewEl = document.getElementById("abh_overview");
-					var angleEl = document.getElementById("abh_claude_angle");
-					var promptEl = document.getElementById("abh_claude_physical_prompt");
-					var fd = new FormData();
-					fd.append("action", "abh_claude_draft");
-					fd.append("nonce", claudeNonce);
-					fd.append("mode", mode);
-					fd.append("movie_id", movieIdInput ? movieIdInput.value : "");
-					fd.append("tmdb_id", tmdbIdInput ? tmdbIdInput.value.trim() : "");
-					fd.append("title", titleEl ? titleEl.value : "");
-					fd.append("year", yearEl ? yearEl.value : "");
-					fd.append("director", directorEl ? directorEl.value : "");
-					fd.append("overview", overviewEl ? overviewEl.value : "");
-					fd.append("angle", angleEl ? angleEl.value : "");
-					fd.append("related_ids", relatedIdsInput ? relatedIdsInput.value : "");
-					fd.append("prompt", promptEl ? promptEl.value : "");
-					// Findings only, in the shape the draft is told to read
-					// them in. The hook stayed behind on the way in.
-					fd.append("notes", factCheckFindings.join("\n"));
-					// The writeup they were raised against, sent the way
-					// the check sends the draft it judges, so the re-draft
-					// takes the flagged claims out of this text rather than
-					// drafting the film over again.
-					fd.append("writeup", writeupEl.value.trim());
-					fetch(ajaxUrl, { method: "POST", body: fd, credentials: "same-origin" })
-						.then(function (r) { return r.json().then(function (json) { return { ok: r.ok, json: json }; }); })
-						.then(function (res) {
-							var json = res.json || {};
-							if (!json.success) {
-								setFactCheck("is-error", (json.data && json.data.message) ? json.data.message : "The re-draft failed. Try again.");
-								return;
-							}
-							writeupEl.value = (json.data && json.data.writeup) ? json.data.writeup : "";
-							writeupEl.dispatchEvent(new Event("input", { bubbles: true }));
-							var ids = json.data && json.data.tokens ? json.data.tokens : [];
-							ids = (ids || []).map(function (id) { return String(id || "").trim(); }).filter(Boolean);
-							if (ids.length && writeupGallery && writeupGallery.setIds && !currentPhotoIds().length) {
-								writeupGallery.setIds(ids);
-								syncPhotosButton();
-							}
+					draftSend(redraftFields(factCheckFindings, writeupEl.value.trim()))
+						.then(function (json) {
+							draftApply(json);
 							renderBorrowings(json.data && json.data.borrowings ? json.data.borrowings : []);
 							setDraftStatus("The re-draft is in the box, written against the findings. Edit before you publish.");
 							// The report judged the writeup that just went away,
@@ -3678,11 +3726,106 @@ function abh_compose_writeup_page() {
 							factCheckFindings = [];
 							factCheckRedo.hidden = true;
 						})
-						.catch(function () {
-							setFactCheck("is-error", "The re-draft failed. Try again.");
+						.catch(function (err) {
+							setFactCheck("is-error", (err && err.said && err.message) ? err.message : "The re-draft failed. Try again.");
 						})
 						.then(function () {
 							factCheckRedo.disabled = false;
+						});
+				});
+			}
+			// Draft With Fact Check: the round an editor otherwise makes by
+			// hand with the three buttons around this box — a first draft, the
+			// check on that draft, then the re-draft from what the check flags
+			// — sent as the three requests those buttons send, in order. Each
+			// step is the call its own button makes, so the round cannot cost
+			// more than the buttons do, and the panel that reports them is the
+			// panel they report to. A check that flags nothing ends the round
+			// with the draft in the box: a re-draft with no finding in hand is
+			// a second roll at a first draft.
+			var chainBtn = document.getElementById("abh_draft_check");
+			if (chainBtn && draftBtn && claudeReady) {
+				chainBtn.addEventListener("click", function () {
+					if (!draftReady("Replace the writeup with a new Claude draft?")) {
+						return;
+					}
+					// Which step the round is on, so a failure names the step
+					// that failed rather than the step that came after it.
+					var step = "draft";
+					chainBtn.disabled = true;
+					draftBtn.disabled = true;
+					factCheckBtn.disabled = true;
+					if (factCheckRedo) factCheckRedo.disabled = true;
+					renderBorrowings([]);
+					setDraftStatus("Drafting…");
+					draftSend(draftFields())
+						.then(function (json) {
+							draftApply(json);
+							var draft = writeupEl.value.trim();
+							// The check refuses an empty box and spends
+							// nothing on it, but the round would then read as
+							// a check with no report. Stop here instead and
+							// say which step came back empty.
+							if (!draft) {
+								var empty = new Error("The draft came back empty, so there was nothing to check.");
+								empty.own = true;
+								throw empty;
+							}
+							step = "check";
+							setDraftStatus("The draft is in the box. Checking it against the web…");
+							setFactCheck("", "Checking the draft against the web with " + factCheckProvider + ". Usually under a minute.");
+							renderReportBorrowings([]);
+							factCheckFindings = [];
+							if (factCheckRedo) factCheckRedo.hidden = true;
+							factCheckStart();
+							return checkSend(checkFields(draft));
+						})
+						.then(function (json) {
+							var findings = checkReport(json);
+							if (!findings.length) {
+								setDraftStatus("The draft is in the box and the check flagged nothing to correct. Nothing was re-drafted.");
+								return null;
+							}
+							step = "redraft";
+							setDraftStatus("The check flagged " + findings.length + (findings.length === 1 ? " claim" : " claims") + ". Re-drafting…");
+							renderBorrowings([]);
+							return draftSend(redraftFields(findings, writeupEl.value.trim()));
+						})
+						.then(function (json) {
+							if (!json) return;
+							draftApply(json);
+							renderBorrowings(json.data && json.data.borrowings ? json.data.borrowings : []);
+							setDraftStatus("The re-draft is in the box, written against the findings. Edit before you publish.");
+							// The report judged the draft that just went away,
+							// so it goes the way the Re-draft button sends it.
+							setFactCheck("", "A new draft is in the box. That report was about the last one. Run the check again to judge this one.");
+							factCheckFindings = [];
+							if (factCheckRedo) factCheckRedo.hidden = true;
+						})
+						.catch(function (err) {
+							// A step that stopped itself, and a handler that
+							// refused, both say why; a call that never landed
+							// says nothing an editor can use, so the step names
+							// itself instead.
+							var said = (err && (err.said || err.own) && err.message) ? err.message : "";
+							if (step === "draft") {
+								setDraftStatus(said || "Draft failed. Try again.");
+								return;
+							}
+							// The draft in the box is the one the step before
+							// the failure left, and the panel says which draft
+							// that is rather than let an editor guess.
+							var failed = said || (step === "redraft" ? "The re-draft failed. Try again." : "The fact check failed. Try again.");
+							setFactCheck("is-error", failed + (step === "redraft"
+								? " The draft that was checked is in the box."
+								: " The draft in the box has not been checked."));
+						})
+						.then(function () {
+							factCheckStop();
+							chainBtn.disabled = false;
+							draftBtn.disabled = false;
+							factCheckBtn.disabled = false;
+							if (factCheckRedo) factCheckRedo.disabled = false;
 						});
 				});
 			}
