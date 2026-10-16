@@ -657,6 +657,16 @@ function abh_physical_catalog_named_list() {
 }
 
 /**
+ * The name of the provider the disc search is set to, or Claude when the
+ * drafting plugin that owns the setting is not loaded.
+ *
+ * @return string
+ */
+function abh_physical_provider_name() {
+	return function_exists( 'abh_physical_provider_label' ) ? abh_physical_provider_label() : 'Claude';
+}
+
+/**
  * The three Search Physical Media buttons: the label, whether it can run, and
  * what it will ask. The movie editor and Compose both render from this, so the
  * buttons and the copy never drift from the saved databases.
@@ -690,6 +700,7 @@ function abh_physical_search_buttons() {
 		}
 	}
 	$claude_on = function_exists( 'abh_claude_physical_search_enabled' ) && abh_claude_physical_search_enabled();
+	$provider  = abh_physical_provider_name();
 	$primary_help = 'Add a database under Settings → Writeup drafts.';
 	if ( $primary !== '' ) {
 		$primary_help = 'Asks ' . $primary . '.';
@@ -718,28 +729,29 @@ function abh_physical_search_buttons() {
 			'help'  => $backup_help === '' ? 'Turn on another database under Settings → Writeup drafts.' : $backup_help,
 		),
 		'claude'  => array(
-			'label' => 'Search With Claude',
+			'label' => 'Search With ' . $provider,
 			'ready' => function_exists( 'abh_claude_physical_ready' ) && abh_claude_physical_ready(),
-			'help'  => $claude_on ? 'Asks Claude, without the databases.' : 'Claude physical search is off. Turn it on under Settings → Writeup drafts.',
+			'help'  => $claude_on ? 'Asks ' . $provider . ', without the databases.' : $provider . ' physical search is off. Turn it on under Settings → Writeup drafts.',
 		),
 	);
 }
 
 /**
  * The line under the Disc editions buttons, naming every database Search
- * Physical Media will ask and where Claude stands.
+ * Physical Media will ask and where the disc search's provider stands.
  *
  * @param string $tail Sentence to close on, worded for the screen.
  * @return string
  */
 function abh_physical_search_status_text( $tail = '' ) {
-	$named = abh_physical_catalog_named_list();
-	$on    = function_exists( 'abh_claude_physical_search_enabled' ) && abh_claude_physical_search_enabled();
-	$text  = 'Drafting a writeup searches automatically if the list is empty.';
-	$text .= $named ? ' ' . implode( '. ', $named ) . '.' : ' No catalog is set up yet.';
-	$text .= $on
-		? ' Claude answers when the catalogs come up short.'
-		: ' Claude is off, so the catalogs answer alone.';
+	$named    = abh_physical_catalog_named_list();
+	$on       = function_exists( 'abh_claude_physical_search_enabled' ) && abh_claude_physical_search_enabled();
+	$provider = abh_physical_provider_name();
+	$text     = 'Drafting a writeup searches automatically if the list is empty.';
+	$text    .= $named ? ' ' . implode( '. ', $named ) . '.' : ' No catalog is set up yet.';
+	$text    .= $on
+		? ' ' . $provider . ' answers when the catalogs come up short.'
+		: ' ' . $provider . ' is off, so the catalogs answer alone.';
 	$tail = trim( (string) $tail );
 	return $tail === '' ? $text : $text . ' ' . $tail;
 }
@@ -751,11 +763,12 @@ function abh_physical_search_status_text( $tail = '' ) {
  * @return string
  */
 function abh_physical_catalog_empty_message( $source = 'all' ) {
+	$provider = abh_physical_provider_name();
 	if ( $source === 'primary' ) {
-		return 'The primary database did not find disc editions. Try a backup database, ask Claude, or add them by hand.';
+		return 'The primary database did not find disc editions. Try a backup database, ask ' . $provider . ', or add them by hand.';
 	}
 	if ( $source === 'backup' ) {
-		return 'The backup databases did not find disc editions. Try the primary database, ask Claude, or add them by hand.';
+		return 'The backup databases did not find disc editions. Try the primary database, ask ' . $provider . ', or add them by hand.';
 	}
 	return 'No disc editions were found. Try again or add them by hand.';
 }

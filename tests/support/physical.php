@@ -2435,4 +2435,128 @@ if ( $action === 'orbit-alert' ) {
 	return;
 }
 
+/**
+ * The AI disc search on its own provider switch: DeepSeek when the settings say
+ * so, Claude otherwise, with the buttons, the status line, and the empty-answer
+ * copy all naming whoever is set. The provider is never called — `pre_http_request`
+ * answers with a canned DeepSeek reply and keeps the request that was built, so
+ * the host, the key header, the model, and the search budget can be read back.
+ * The switch, the provider, the key slot and the meter are put back as found, and
+ * no key is ever printed: the header is compared, never echoed.
+ */
+if ( $action === 'search-provider' ) {
+	$names = array( 'abh_claude_physical_search', 'abh_physical_provider', 'abh_deepseek_api_key', 'abh_claude_usage' );
+	$was   = array();
+	foreach ( $names as $name ) {
+		$was[ $name ] = get_option( $name, null );
+	}
+
+	$facts = array(
+		'title'    => 'ABH Playwright Disc Search Probe',
+		'year'     => '1998',
+		'director' => 'Probe Director',
+	);
+	$sent  = array();
+	$reply = function ( $body ) {
+		return array(
+			'headers'  => array(),
+			'body'     => $body,
+			'response' => array( 'code' => 200, 'message' => 'OK' ),
+			'cookies'  => array(),
+			'filename' => null,
+		);
+	};
+	$stub  = function ( $preempt, $args, $url ) use ( &$sent, $reply ) {
+		$sent[] = array( 'url' => (string) $url, 'args' => $args );
+		return $reply(
+			wp_json_encode(
+				array(
+					'stop_reason' => 'end_turn',
+					'content'     => array(
+						array(
+							'type' => 'text',
+							'text' => '{"editions":[{"format":"blu-ray","label":"Criterion","year":"1998","country":"US","region":"A","upc":"","discs":"1"}]}',
+						),
+					),
+					'usage'       => array(
+						'input_tokens'     => 1100,
+						'output_tokens'    => 130,
+						'server_tool_use'  => array( 'web_search_requests' => 3 ),
+					),
+				)
+			)
+		);
+	};
+
+	update_option( 'abh_claude_physical_search', '1', false );
+	update_option( 'abh_physical_provider', 'deepseek', false );
+	if ( trim( (string) get_option( 'abh_deepseek_api_key', '' ) ) === '' ) {
+		update_option( 'abh_deepseek_api_key', 'sk-abhplaydeepseek', false );
+	}
+	$saved_key       = (string) get_option( 'abh_deepseek_api_key', '' );
+	$deepseek_button = abh_physical_search_buttons();
+	$deepseek_status = abh_physical_search_status_text();
+	$deepseek_empty  = abh_physical_catalog_empty_message( 'primary' );
+	$deepseek_ready  = abh_claude_physical_ready();
+
+	add_filter( 'pre_http_request', $stub, 10, 3 );
+	$editions = abh_claude_request_physical( $facts, array(), '', 'claude' );
+	remove_filter( 'pre_http_request', $stub, 10 );
+
+	$body  = $sent ? json_decode( (string) $sent[0]['args']['body'], true ) : array();
+	$body  = is_array( $body ) ? $body : array();
+	$meter = abh_claude_usage_store();
+	$deep  = array(
+		'ready'         => (bool) $deepseek_ready,
+		'label'         => (string) $deepseek_button['claude']['label'],
+		'help'          => (string) $deepseek_button['claude']['help'],
+		'status'        => false !== strpos( $deepseek_status, 'DeepSeek answers when the catalogs come up short.' ),
+		'empty_copy'    => false !== strpos( $deepseek_empty, 'ask DeepSeek' ),
+		'requests'      => count( $sent ),
+		'url'           => $sent ? (string) $sent[0]['url'] : '',
+		'deepseek_key'  => $sent && $saved_key !== '' && (string) $sent[0]['args']['headers']['x-api-key'] === $saved_key,
+		'anthropic_key' => $sent && (string) $sent[0]['args']['headers']['x-api-key'] === (string) get_option( 'abh_anthropic_api_key', '' ),
+		'workspace'     => $sent && isset( $sent[0]['args']['headers']['anthropic-workspace-id'] ),
+		'model'         => isset( $body['model'] ) ? (string) $body['model'] : '',
+		'deepseek_model'=> isset( $body['model'] ) && $body['model'] === abh_deepseek_model(),
+		'thinking'      => isset( $body['thinking']['type'] ) ? (string) $body['thinking']['type'] : '',
+		'searches'      => isset( $body['tools'][0]['max_uses'] ) ? (int) $body['tools'][0]['max_uses'] : 0,
+		'timeout'       => $sent ? (int) $sent[0]['args']['timeout'] : 0,
+		'rows'          => is_array( $editions ) ? count( $editions ) : 0,
+		'format'        => ( is_array( $editions ) && isset( $editions[0]['format'] ) ) ? (string) $editions[0]['format'] : '',
+		'error'         => is_wp_error( $editions ) ? $editions->get_error_message() : '',
+		'surface'       => isset( $meter['recent'][0]['surface'] ) ? (string) $meter['recent'][0]['surface'] : '',
+		'meter_model'   => isset( $meter['recent'][0]['model'] ) ? (string) $meter['recent'][0]['model'] : '',
+	);
+
+	update_option( 'abh_physical_provider', 'claude', false );
+	$claude_button = abh_physical_search_buttons();
+	$claude_status = abh_physical_search_status_text();
+	$claude_empty  = abh_physical_catalog_empty_message( 'primary' );
+	$claude        = array(
+		'label'      => (string) $claude_button['claude']['label'],
+		'help'       => (string) $claude_button['claude']['help'],
+		'status'     => false !== strpos( $claude_status, 'Claude answers when the catalogs come up short.' ),
+		'empty_copy' => false !== strpos( $claude_empty, 'ask Claude' ),
+		'ready'      => (bool) abh_claude_physical_ready(),
+	);
+
+	foreach ( $was as $name => $value ) {
+		if ( null === $value ) {
+			delete_option( $name );
+			continue;
+		}
+		update_option( $name, $value, false );
+	}
+	$back = true;
+	foreach ( $was as $name => $value ) {
+		if ( get_option( $name, null ) !== $value ) {
+			$back = false;
+		}
+	}
+
+	abh_test_physical_json( array( 'deepseek' => $deep, 'claude' => $claude, 'settings_back' => $back ) );
+	return;
+}
+
 abh_test_physical_json( array( 'error' => 'Unknown action.' ) );

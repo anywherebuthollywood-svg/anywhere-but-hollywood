@@ -536,6 +536,9 @@ add_action(
 				$can_physical      = function_exists( 'abh_user_can_compose_writeup' ) && abh_user_can_compose_writeup();
 				$physical_buttons  = $can_physical && function_exists( 'abh_physical_search_buttons' ) ? abh_physical_search_buttons() : array();
 				$physical_catalogs = function_exists( 'abh_physical_catalog_any_ready' ) && abh_physical_catalog_any_ready();
+				// The disc search is its own provider on its own key, so the
+				// prompt box is named for whoever is set to answer it.
+				$physical_provider = function_exists( 'abh_physical_provider_label' ) ? abh_physical_provider_label() : 'Claude';
 				// Capability plus the chosen provider's key. Independent of
 				// $claude_ready, because the check may well run on DeepSeek.
 				$fact_check_ready  = function_exists( 'abh_user_can_compose_writeup' ) && abh_user_can_compose_writeup()
@@ -1512,9 +1515,9 @@ add_action(
 				}
 				if ( $can_physical ) {
 					$saved_prompt = (string) get_post_meta( $post->ID, 'abh_claude_physical_prompt', true );
-					echo '<p style="margin:1rem 0 .35rem"><label for="abh_claude_physical_prompt"><strong>' . ( $physical_catalogs ? 'Search hint' : 'Prompt for Claude' ) . '</strong> <span style="font-weight:400;color:#646970">(optional)</span></label></p>';
+					echo '<p style="margin:1rem 0 .35rem"><label for="abh_claude_physical_prompt"><strong>' . ( $physical_catalogs ? 'Search hint' : 'Prompt for ' . esc_html( $physical_provider ) ) . '</strong> <span style="font-weight:400;color:#646970">(optional)</span></label></p>';
 					echo '<textarea name="abh_claude_physical_prompt" id="abh_claude_physical_prompt" rows="1" placeholder="' . esc_attr( 'Example: Criterion DVD in 2003 and Region A Blu-ray in 2011 only' ) . '" style="width:100%;max-width:100%;height:30px;min-height:30px;box-sizing:border-box;line-height:28px;padding:0 8px;resize:vertical;overflow:auto">' . esc_textarea( $saved_prompt ) . '</textarea>';
-					echo '<p class="description">' . ( $physical_catalogs ? 'Prefers matching labels or formats in the catalog results. Search adds to the list; existing editions stay unless you remove them.' : 'Sent with Search with Claude. It can limit which editions to include. Search adds to the list; existing editions stay unless you remove them.' ) . '</p>';
+					echo '<p class="description">' . ( $physical_catalogs ? 'Prefers matching labels or formats in the catalog results. Search adds to the list; existing editions stay unless you remove them.' : 'Sent with the ' . esc_html( $physical_provider ) . ' search. It can limit which editions to include. Search adds to the list; existing editions stay unless you remove them.' ) . '</p>';
 				}
 				$edition_rows = function_exists( 'abh_edition_rows_for_movie' ) ? abh_edition_rows_for_movie( $post->ID ) : array();
 				echo '<p style="margin:1rem 0 .35rem"><strong>Disc editions</strong></p>';

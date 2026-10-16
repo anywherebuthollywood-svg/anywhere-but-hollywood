@@ -55,17 +55,24 @@ function abh_claude_physical_model() {
 }
 
 /**
- * Whether Search Physical Media may fall back to Claude once the catalogs come
- * up short. Off by default: the new-movie and drafting paths should reach for
- * the databases first, and asking Claude is a deliberate choice on its own
- * button.
+ * Whether Search Physical Media may fall back to the provider chosen for it
+ * once the catalogs come up short. Off by default: the new-movie and drafting
+ * paths should reach for the databases first, and asking a provider is a
+ * deliberate choice on its own button.
  */
 function abh_claude_physical_search_enabled() {
 	return (string) get_option( 'abh_claude_physical_search', '0' ) !== '0';
 }
 
+/**
+ * Ready when the disc search is on and its own provider has a key. The disc
+ * search and the fact check are separate surfaces on separate keys, so a site
+ * set up for one of them still gets that one.
+ *
+ * @return bool
+ */
 function abh_claude_physical_ready() {
-	return abh_claude_physical_search_enabled() && abh_claude_api_key() !== '';
+	return abh_claude_physical_search_enabled() && abh_claude_provider_key( abh_physical_provider() ) !== '';
 }
 
 /**
@@ -96,6 +103,42 @@ function abh_fact_check_provider() {
 		return $saved;
 	}
 	return 'deepseek';
+}
+
+/**
+ * Which provider answers the disc search. The same two names as the check, and
+ * deliberately a setting of its own: a site that wants DeepSeek on the check
+ * keeps Claude on the disc search until it says otherwise, and the other way
+ * round. Claude stays the default here because Haiku is the model every disc
+ * search so far was measured on, and the disc search was not the surface that
+ * asked for a cheaper provider.
+ *
+ * @return array<string,string>
+ */
+function abh_physical_providers() {
+	return abh_fact_check_providers();
+}
+
+/**
+ * @return string claude|deepseek
+ */
+function abh_physical_provider() {
+	$saved   = get_option( 'abh_physical_provider', '' );
+	$choices = abh_physical_providers();
+	if ( is_string( $saved ) && isset( $choices[ $saved ] ) ) {
+		return $saved;
+	}
+	return 'claude';
+}
+
+/**
+ * The name of whichever provider the disc search is set to, for the copy that
+ * names it and for the errors an editor reads when it refuses.
+ *
+ * @return string
+ */
+function abh_physical_provider_label() {
+	return abh_claude_provider_label( abh_physical_provider() );
 }
 
 /**
@@ -702,6 +745,11 @@ function abh_claude_settings_page() {
 		if ( isset( $fact_providers[ $fact_provider ] ) ) {
 			update_option( 'abh_fact_check_provider', $fact_provider, false );
 		}
+		$physical_providers = abh_physical_providers();
+		$physical_provider  = isset( $_POST['abh_physical_provider'] ) ? sanitize_key( wp_unslash( $_POST['abh_physical_provider'] ) ) : '';
+		if ( isset( $physical_providers[ $physical_provider ] ) ) {
+			update_option( 'abh_physical_provider', $physical_provider, false );
+		}
 		if ( isset( $_POST['abh_deepseek_api_key'] ) && $_POST['abh_deepseek_api_key'] !== '' ) {
 			$deepseek_in = sanitize_text_field( wp_unslash( $_POST['abh_deepseek_api_key'] ) );
 			if ( preg_match( '/^sk-[A-Za-z0-9]/', $deepseek_in ) && ! preg_match( '/^sk-ant-/', $deepseek_in ) ) {
@@ -790,10 +838,18 @@ function abh_claude_settings_page() {
 		echo '<option value="' . esc_attr( $model_id ) . '"' . selected( $physical_model, $model_id, false ) . '>' . esc_html( $model_label ) . '</option>';
 	}
 	echo '</select>';
-	echo '<p class="description">Used by Search Physical Media when Claude is allowed below. Haiku 4.5 is the default.</p>';
-	echo '</td></tr><tr><th>Claude Physical Search</th><td>';
-	echo '<label><input type="checkbox" name="abh_claude_physical_search" value="1"' . checked( abh_claude_physical_search_enabled(), true, false ) . ' /> Let the automatic searches fall back to Claude</label>';
-	echo '<p class="description">Off by default. On, drafting a writeup for a film with no editions asks Claude once the databases come up short, and so does the nightly refresh. <strong>Search With Claude</strong> on the movie editor and Compose asks Claude either way.</p>';
+	echo '<p class="description">Used by Search Physical Media when Claude is the provider below. Haiku 4.5 is the default.</p>';
+	echo '</td></tr><tr><th><label for="abh_physical_provider">Physical Media Provider</label></th><td>';
+	echo '<select id="abh_physical_provider" name="abh_physical_provider">';
+	$physical_provider = abh_physical_provider();
+	foreach ( abh_physical_providers() as $provider_id => $provider_label ) {
+		echo '<option value="' . esc_attr( $provider_id ) . '"' . selected( $physical_provider, $provider_id, false ) . '>' . esc_html( $provider_label ) . '</option>';
+	}
+	echo '</select>';
+	echo '<p class="description">Who answers the disc search button on the movie editor and Compose, and the automatic fallback, and it does not have to be the same provider as the fact check. Claude is the default and uses the model above. DeepSeek uses the DeepSeek model below and runs its own web search, which bills nothing for the searches themselves, so a disc search costs a fraction of a cent; its key has to be saved below.</p>';
+	echo '</td></tr><tr><th>Physical Search Fallback</th><td>';
+	echo '<label><input type="checkbox" name="abh_claude_physical_search" value="1"' . checked( abh_claude_physical_search_enabled(), true, false ) . ' /> Let the automatic searches fall back to Claude or DeepSeek</label>';
+	echo '<p class="description">Off by default. On, drafting a writeup for a film with no editions asks the provider above once the databases come up short, and so does the nightly refresh. The disc search button on the movie editor and Compose asks that provider either way.</p>';
 	echo '</td></tr><tr><th>Plot Facts</th><td>';
 	echo '<label><input type="checkbox" name="abh_claude_plot_facts" value="1"' . checked( abh_claude_plot_facts_enabled(), true, false ) . ' /> Let Compose reduce a synopsis to plot facts</label>';
 	echo '<p class="description">Off by default, because it spends money. On, plot beats are distilled from the synopsis and kept on each film: <strong>Reduce to plot facts</strong> in the Film Facts panel does it by hand, and so does the first draft for a film that has none, a synopsis arriving from TMDB, and the nightly refresh when a synopsis moves. One Haiku call per film, then kept, so drafting again costs nothing. The beats are what the writeup prompt may use; the synopsis itself never reaches it. Run <code>wp abh seed-plot-facts --dry-run</code> to see what an existing library would cost.</p>';
@@ -811,7 +867,7 @@ function abh_claude_settings_page() {
 	echo '</td></tr><tr><th><label for="abh_deepseek_api_key">DeepSeek API Key</label></th><td>';
 	$deepseek_key = abh_deepseek_api_key();
 	echo '<input class="regular-text" type="password" id="abh_deepseek_api_key" name="abh_deepseek_api_key" value="" autocomplete="new-password" placeholder="' . ( $deepseek_key !== '' ? 'Key saved, paste to replace' : 'Paste API key' ) . '" />';
-	echo '<p class="description">From <a href="https://platform.deepseek.com/api_keys" target="_blank" rel="noopener">platform.deepseek.com</a>. It starts with <code>sk-</code>. Used only for the fact check, and only while DeepSeek is the provider above.</p>';
+	echo '<p class="description">From <a href="https://platform.deepseek.com/api_keys" target="_blank" rel="noopener">platform.deepseek.com</a>. It starts with <code>sk-</code>. Used by the fact check and by the disc search whenever DeepSeek is their provider above.</p>';
 	if ( $deepseek_key !== '' ) {
 		echo '<p style="color:#1e7e34">Key saved.</p>';
 	}
@@ -822,7 +878,7 @@ function abh_claude_settings_page() {
 		echo '<option value="' . esc_attr( $deepseek_id ) . '"' . selected( $deepseek_model, $deepseek_id, false ) . '>' . esc_html( $deepseek_label ) . '</option>';
 	}
 	echo '</select>';
-	echo '<p class="description">Flash is the default and it is the model the fact check was measured on. V4 Pro costs about four times as much per check.</p>';
+	echo '<p class="description">Flash is the default and it is the model the fact check was measured on. V4 Pro costs about four times as much per check or per disc search.</p>';
 	echo '</td></tr><tr><th><label for="abh_writeup_default_time">Default Publish Time</label></th><td>';
 	echo '<input type="time" id="abh_writeup_default_time" name="abh_writeup_default_time" value="' . esc_attr( abh_writeup_default_clock() ) . '" />';
 	$tz_label = function_exists( 'wp_timezone_string' ) ? wp_timezone_string() : '';
@@ -2371,7 +2427,8 @@ function abh_claude_message_text( $data ) {
  * @param bool   $search   Look up current facts on the web before answering.
  * @param string $model    Override the saved model. Empty uses the saved one.
  * @param string $surface  Meter label for this call, such as "draft".
- * @param string $provider "claude" or "deepseek". Only the fact check passes the latter.
+ * @param string $provider "claude" or "deepseek". The fact check and the disc
+ *                         search both pass their own setting through.
  * @return string|WP_Error
  */
 function abh_claude_message( $system, $user, $max_tokens, $search = false, $model = '', $surface = '', $provider = 'claude' ) {
@@ -2959,28 +3016,37 @@ function abh_claude_report_borrowings( $movie_id, $report, $min_words = 12 ) {
 }
 
 /**
- * Claude alone, for the Search with Claude button.
+ * One provider alone, for the disc search button.
+ *
+ * Which provider answers is the site's choice, and it is not the fact check's:
+ * the button, the automatic fallback, and the model all follow the one setting.
+ * DeepSeek is sent the model saved for it, because its endpoint remaps a name
+ * it does not know; Claude is sent nothing so the physical model decides, which
+ * is what every disc search before this did.
  *
  * @param array  $facts
  * @param array  $examples
  * @param string $prompt
  * @return array[]|WP_Error
  */
-function abh_claude_physical_from_claude( $facts, $examples, $prompt = '' ) {
-	if ( abh_claude_api_key() === '' ) {
-		return new WP_Error( 'abh_claude_key', 'Add an Anthropic API key under Settings → Writeup drafts.' );
+function abh_claude_physical_from_provider( $facts, $examples, $prompt = '' ) {
+	$provider = abh_physical_provider();
+	$label    = abh_claude_provider_label( $provider );
+	if ( abh_claude_provider_key( $provider ) === '' ) {
+		return new WP_Error( 'abh_claude_key', abh_claude_provider_key_hint( $provider ) );
 	}
 	if ( ! abh_claude_physical_search_enabled() ) {
-		return new WP_Error( 'abh_claude_physical_off', 'Claude physical search is off. Turn it on under Settings → Writeup drafts.' );
+		return new WP_Error( 'abh_claude_physical_off', $label . ' physical search is off. Turn it on under Settings → Writeup drafts.' );
 	}
 	$messages = abh_claude_physical_messages( $facts, $examples, $prompt );
-	$text     = abh_claude_message( $messages['system'], $messages['user'], 4096, true, '', 'physical search' );
+	$model    = $provider === 'deepseek' ? abh_deepseek_model() : '';
+	$text     = abh_claude_message( $messages['system'], $messages['user'], 4096, true, $model, 'physical search', $provider );
 	if ( is_wp_error( $text ) ) {
 		return $text;
 	}
 	$editions = abh_claude_editions_from_response( $text );
 	if ( ! $editions ) {
-		return new WP_Error( 'abh_claude_empty', 'Claude did not find disc editions. Try again or add them by hand.' );
+		return new WP_Error( 'abh_claude_empty', $label . ' did not find disc editions. Try again or add them by hand.' );
 	}
 	return $editions;
 }
@@ -2989,9 +3055,11 @@ function abh_claude_physical_from_claude( $facts, $examples, $prompt = '' ) {
  * Disc editions for a film, from the saved databases and from Claude.
  *
  * Drafting a writeup for a film with no editions passes no source and gets the
- * whole cascade: every saved database in order, primary first, then Claude when
- * it is allowed. The buttons on the movie editor and Compose pass 'primary',
- * 'backup', or 'claude' and get that one answer alone.
+ * whole cascade: every saved database in order, primary first, then the disc
+ * search's provider when it is allowed. The buttons on the movie editor and
+ * Compose pass 'primary', 'backup', or 'claude' and get that one answer alone.
+ * 'claude' is the slug the AI button has always posted; it now means whichever
+ * provider the disc search is set to.
  *
  * @param array  $facts
  * @param array  $examples
@@ -3008,7 +3076,7 @@ function abh_claude_request_physical( $facts, $examples, $prompt = '', $source =
 	}
 	$source = abh_physical_search_source( $source );
 	if ( $source === 'claude' ) {
-		return abh_claude_physical_from_claude( $facts, $examples, $prompt );
+		return abh_claude_physical_from_provider( $facts, $examples, $prompt );
 	}
 	if ( $source === 'primary' && ! abh_physical_catalog_any_ready( true ) ) {
 		return new WP_Error( 'abh_physical_primary_off', 'Turn on a database and save its key under Settings → Writeup drafts.' );
@@ -3034,20 +3102,22 @@ function abh_claude_request_physical( $facts, $examples, $prompt = '', $source =
 	if ( $editions && ( $has_hd || ! $itemdb_blocked || ! $need_hd ) ) {
 		return $editions;
 	}
-	$key = abh_claude_api_key();
+	$provider = abh_physical_provider();
+	$label    = abh_claude_provider_label( $provider );
+	$key      = abh_claude_provider_key( $provider );
 	if ( $key !== '' && abh_claude_physical_search_enabled() ) {
-		$from_claude = abh_claude_physical_from_claude( $facts, $examples, $prompt );
-		if ( ! is_wp_error( $from_claude ) ) {
+		$from_provider = abh_claude_physical_from_provider( $facts, $examples, $prompt );
+		if ( ! is_wp_error( $from_provider ) ) {
 			$editions = function_exists( 'abh_upcitemdb_merge_rows' )
-				? abh_upcitemdb_merge_rows( $editions, $from_claude )
-				: array_merge( $editions, $from_claude );
+				? abh_upcitemdb_merge_rows( $editions, $from_provider )
+				: array_merge( $editions, $from_provider );
 		} elseif ( ! $editions ) {
-			return $from_claude;
+			return $from_provider;
 		}
 		if ( $editions ) {
 			return $editions;
 		}
-		return new WP_Error( 'abh_claude_empty', 'Claude did not find disc editions. Try again or add them by hand.' );
+		return new WP_Error( 'abh_claude_empty', $label . ' did not find disc editions. Try again or add them by hand.' );
 	}
 	if ( $editions ) {
 		return $editions;
@@ -3056,9 +3126,13 @@ function abh_claude_request_physical( $facts, $examples, $prompt = '', $source =
 		return new WP_Error( 'abh_claude_empty', abh_physical_catalog_empty_message( 'all' ) );
 	}
 	if ( $key !== '' && ! abh_claude_physical_search_enabled() ) {
-		return new WP_Error( 'abh_claude_physical_off', 'Claude physical search is off. Turn it on under Settings → Writeup drafts, or add a catalog key.' );
+		return new WP_Error( 'abh_claude_physical_off', $label . ' physical search is off. Turn it on under Settings → Writeup drafts, or add a catalog key.' );
 	}
-	return new WP_Error( 'abh_claude_key', 'Add a database and its key under Settings → Writeup drafts, or an Anthropic API key.' );
+	return new WP_Error(
+		'abh_claude_key',
+		'Add a database and its key under Settings → Writeup drafts, or '
+			. ( $provider === 'deepseek' ? 'a DeepSeek API key.' : 'an Anthropic API key.' )
+	);
 }
 
 function abh_ajax_claude_physical() {

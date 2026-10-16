@@ -126,7 +126,7 @@ test.describe('physical media refresh', () => {
     const box = page.locator('.notice.notice-warning', { hasText: 'UPCMDB found no disc editions' });
     await expect(box).toBeVisible();
     await expect(box).toContainText(notice.label);
-    await expect(box).toContainText('Daily lookup does not ask Claude');
+    await expect(box).toContainText('Daily lookup does not ask Claude or DeepSeek');
     await box.getByRole('link', { name: 'Dismiss', exact: true }).click();
     // Scope to this notice: the thin-catalog warning can name the same film.
     await expect(
@@ -661,6 +661,59 @@ test.describe('physical media refresh', () => {
     await box.getByRole('link', { name: 'Dismiss' }).click();
     await expect(page.locator('.notice.notice-error', { hasText: 'monthly request limit' })).toHaveCount(0);
     expect(wp('quota-check').cleared).toBe(true);
+  });
+
+  // The AI leg of the disc search carries a provider switch of its own, the way
+  // the fact check does, and it is set apart from the fact check's: it is a
+  // different option with a different default. Nothing is asked of a provider
+  // here. The harness answers the request itself, so the door the call reaches,
+  // the key it carries, the model it asks for, and the copy on the buttons can
+  // all be read back from one run.
+  test('the AI disc search follows a provider switch of its own', () => {
+    const run = wp('search-provider');
+    if (run.error) {
+      throw new Error(run.error);
+    }
+    // DeepSeek set: one request, to DeepSeek's own door, carrying DeepSeek's
+    // saved key rather than Anthropic's, and no workspace header, which is
+    // Anthropic's alone.
+    expect(run.deepseek.ready).toBe(true);
+    expect(run.deepseek.requests).toBe(1);
+    expect(run.deepseek.url).toBe('https://api.deepseek.com/anthropic/v1/messages');
+    expect(run.deepseek.deepseek_key).toBe(true);
+    expect(run.deepseek.anthropic_key).toBe(false);
+    expect(run.deepseek.workspace).toBe(false);
+    // The saved DeepSeek model rides along, thinking is on, and the search budget
+    // is the one the disc search asks for. Claude sends no model of its own:
+    // Haiku is the drafting default and the plugin leaves it that way.
+    expect(run.deepseek.deepseek_model).toBe(true);
+    expect(run.deepseek.model).not.toBe('');
+    expect(run.deepseek.thinking).toBe('enabled');
+    expect(run.deepseek.searches).toBe(10);
+    expect(run.deepseek.timeout).toBe(120);
+    // The canned reply reads back as an edition, so the leg is joined up end to
+    // end, and the spend is metered against the disc search under DeepSeek.
+    expect(run.deepseek.error).toBe('');
+    expect(run.deepseek.rows).toBe(1);
+    expect(run.deepseek.format).toBe('blu-ray');
+    expect(run.deepseek.surface).toBe('physical search');
+    expect(run.deepseek.meter_model).toBe(run.deepseek.model);
+    // Every piece of copy names whoever is set, not Claude: the button, the
+    // help line under it, the status line, and what an empty answer says.
+    expect(run.deepseek.label).toBe('Search With DeepSeek');
+    expect(run.deepseek.help).toBe('Asks DeepSeek, without the databases.');
+    expect(run.deepseek.status).toBe(true);
+    expect(run.deepseek.empty_copy).toBe(true);
+    // Switched back, the same four places say Claude again, so neither reading
+    // is hard-wired into the plugin.
+    expect(run.claude.ready).toBe(true);
+    expect(run.claude.label).toBe('Search With Claude');
+    expect(run.claude.help).toBe('Asks Claude, without the databases.');
+    expect(run.claude.status).toBe(true);
+    expect(run.claude.empty_copy).toBe(true);
+    // And the site is handed back: the switch, the provider, the key slot and the
+    // meter are as the run found them.
+    expect(run.settings_back).toBe(true);
   });
 
   test('Orbit DVD answers one request at a time, and a refusal never ends the cascade', () => {

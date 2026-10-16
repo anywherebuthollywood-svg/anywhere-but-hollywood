@@ -785,7 +785,7 @@ function abh_physical_empty_alert_mail( $movie_ids ) {
 			$body .= "  " . $edit . "\n";
 		}
 	}
-	$body .= "\nClaude is not used on the daily lookup. Add editions by hand or use Search Physical Media.\n";
+	$body .= "\nDaily lookup does not ask Claude or DeepSeek. Add editions by hand or use Search Physical Media.\n";
 	return wp_mail(
 		$to,
 		$subj,
@@ -1110,7 +1110,7 @@ add_action(
 		$more = count( $ids ) - count( $show );
 		echo '<div class="notice notice-warning"><p>UPCMDB found no disc editions for ';
 		echo esc_html( count( $ids ) === 1 ? "this film" : count( $ids ) . " films" );
-		echo ". Daily lookup does not ask Claude — add them by hand or use Search Physical Media.</p><ul>";
+		echo ". Daily lookup does not ask Claude or DeepSeek — add them by hand or use Search Physical Media.</p><ul>";
 		foreach ( $show as $id ) {
 			$edit = get_edit_post_link( $id, "raw" );
 			$drop = wp_nonce_url(

@@ -180,6 +180,37 @@ round with the draft in the box, because a re-draft with nothing to correct is a
 second roll at a first draft — and a failure names the step that failed and which
 draft the box is holding when it stops rather than the step that came after it.
 
+### The disc search's AI leg
+
+`Search Physical Media` asks the databases in their saved order and, when they come
+up short, hands the film to the provider set for **that** search. `abh_physical_provider`
+is an option of its own, so the disc search can run on DeepSeek while the fact check
+runs on Claude or the other way round. Claude is the default: it answers with the model
+this search has of its own — Haiku 4.5 unless that is changed — and its searches are
+billed one apiece, six at most. DeepSeek sends its own saved model with thinking on and
+ten searches, and bills nothing for the searches themselves, which is what makes a
+DeepSeek disc search cost a fraction of a cent. `abh_claude_physical_ready()` reads the
+key of whichever provider is set, and the button, the help line under it, the status
+line, and what an empty answer says all name that provider rather than Claude.
+
+Neither harness calls a provider, and neither prints a key: the live one answers the
+request itself and compares the key it carried against the slot it should have come
+from. Both put back every option they moved.
+
+```bash
+# Offline: the meter, the request builder, and the disc search's routing against a
+# stub WordPress. 333 assertions, no site.
+docker run --rm -v "$PWD":/app php:7.4-cli php /app/tests/support/claude-meter.php
+
+# Live: the real options and the real request builder, switched to each provider in
+# turn with the HTTP call answered here, so the door the call reaches, the key, the
+# model, and the search budget are read back from one run. Prints ABH_JSON: for
+# `tests/physical.spec.js` to assert against.
+docker exec -e ABH_TEST_ACTION=search-provider \
+  -u www-data -w /www/kinsta/public/anywherebuthollywood devkinsta_fpm \
+  wp --allow-root eval-file /www/kinsta/public/anywherebuthollywood/tests/support/physical.php
+```
+
 The suite was briefly kept in a separate `anywherebuthollywood-playwright` repo
 after a DevKinsta pull deleted it. That repo is retired — this is the one copy.
 

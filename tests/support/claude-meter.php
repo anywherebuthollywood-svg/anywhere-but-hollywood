@@ -102,20 +102,28 @@ $GLOBALS['wpdb'] = new class {
 };
 
 /**
- * Canned Anthropic traffic. $GLOBALS['http'] holds queued responses; every
+ * Canned provider traffic. $GLOBALS['http'] holds queued responses; every
  * request body the plugin sends is kept in $GLOBALS['http_sent'] so a test can
- * assert on the model, tools, and messages that actually went out.
+ * assert on the model, tools, and messages that actually went out, and the URL
+ * and the arguments are kept in $GLOBALS['http_calls'] so a test can tell
+ * Anthropic's host from DeepSeek's. A queued $GLOBALS['http_code'], used once,
+ * fails the next reply, for the paths that read the provider's own words back.
  */
-$GLOBALS['http']      = array();
-$GLOBALS['http_sent'] = array();
+$GLOBALS['http']       = array();
+$GLOBALS['http_sent']  = array();
+$GLOBALS['http_calls'] = array();
+$GLOBALS['http_code']  = null;
 function wp_remote_post( $url, $args ) {
-	$GLOBALS['http_sent'][] = json_decode( $args['body'], true );
-	$next                   = array_shift( $GLOBALS['http'] );
+	$GLOBALS['http_calls'][] = array( 'url' => $url, 'args' => $args );
+	$GLOBALS['http_sent'][]  = json_decode( $args['body'], true );
+	$next                    = array_shift( $GLOBALS['http'] );
 	if ( null === $next ) {
 		$next = array( 'error' => array( 'message' => 'nothing queued' ) );
 	}
+	$code                 = null === $GLOBALS['http_code'] ? 200 : (int) $GLOBALS['http_code'];
+	$GLOBALS['http_code'] = null;
 	return array(
-		'code' => 200,
+		'code' => $code,
 		'body' => json_encode( $next ),
 	);
 }
@@ -452,6 +460,90 @@ $GLOBALS['http']      = array( abh_canned( 'A draft that ran out of room', array
 $reply                = abh_claude_message( 'system', 'user', 900, false, '', 'draft' );
 is_same( 'a plain call keeps its text, only a searching turn is held to the cap', 'A draft that ran out of room', $reply );
 is_same( 'and asks once', 1, count( $GLOBALS['http_sent'] ) );
+
+// The disc search has a provider of its own on a key of its own, and it is not
+// the fact check's: a site that moved the check to DeepSeek keeps Claude on the
+// disc search until it says so, which is what every disc search did before this
+// setting existed.
+echo "\n== the disc search has its own provider switch ==\n";
+$GLOBALS['opts']['abh_anthropic_api_key']      = 'sk-ant-test';
+$GLOBALS['opts']['abh_deepseek_api_key']       = 'sk-deepseek-test';
+$GLOBALS['opts']['abh_claude_physical_search'] = '1';
+unset( $GLOBALS['opts']['abh_physical_provider'] );
+is_same( 'claude until an editor says otherwise', 'claude', abh_physical_provider() );
+is_same( 'and the copy names it', 'Claude', abh_physical_provider_label() );
+is_true( 'on, it is ready on the Anthropic key', abh_claude_physical_ready() );
+$GLOBALS['opts']['abh_physical_provider'] = 'gemini';
+is_same( 'a provider it does not offer falls back to Claude', 'claude', abh_physical_provider() );
+$GLOBALS['opts']['abh_physical_provider'] = 'deepseek';
+is_same( 'the switch reads back', 'deepseek', abh_physical_provider() );
+is_same( 'the copy follows it', 'DeepSeek', abh_physical_provider_label() );
+is_true( 'ready on the DeepSeek key alone', abh_claude_physical_ready() );
+is_same( 'and it is the key that will be spent', 'sk-deepseek-test', abh_claude_provider_key( abh_physical_provider() ) );
+
+echo "\n== a disc search on DeepSeek goes to DeepSeek ==\n";
+abh_claude_usage_reset();
+$GLOBALS['http_calls'] = array();
+$GLOBALS['http_sent']  = array();
+$editions_json         = '{"editions":[{"format":"blu-ray","label":"Criterion","year":"1998","country":"US","region":"A","upc":""}]}';
+$GLOBALS['http']       = array(
+	abh_canned(
+		$editions_json,
+		array( 'input_tokens' => 1200, 'output_tokens' => 140, 'server_tool_use' => array( 'web_search_requests' => 3 ) )
+	),
+);
+$reply = abh_claude_message( 'system', 'user', 4096, true, abh_deepseek_model(), 'physical search', abh_physical_provider() );
+is_same( 'one request went out', 1, count( $GLOBALS['http_calls'] ) );
+is_same( "to DeepSeek's host, not Anthropic's", 'https://api.deepseek.com/anthropic/v1/messages', $GLOBALS['http_calls'][0]['url'] );
+is_same( 'carrying the DeepSeek key', 'sk-deepseek-test', $GLOBALS['http_calls'][0]['args']['headers']['x-api-key'] );
+is_same( 'and no Anthropic workspace header', false, isset( $GLOBALS['http_calls'][0]['args']['headers']['anthropic-workspace-id'] ) );
+is_same( 'the DeepSeek model the settings saved', abh_deepseek_model(), $GLOBALS['http_sent'][0]['model'] );
+is_same( "thinking, in DeepSeek's documented shape", array( 'type' => 'enabled' ), $GLOBALS['http_sent'][0]['thinking'] );
+is_same( 'and nothing Anthropic calls effort', false, isset( $GLOBALS['http_sent'][0]['output_config'] ) );
+is_same( 'web search is declared', 'web_search', $GLOBALS['http_sent'][0]['tools'][0]['name'] );
+is_same( "ten searches, because DeepSeek's bill nothing", 10, (int) $GLOBALS['http_sent'][0]['tools'][0]['max_uses'] );
+is_same( 'and two minutes for a turn that searches', 120, (int) $GLOBALS['http_calls'][0]['args']['timeout'] );
+is_same( 'the JSON comes back untouched', $editions_json, $reply );
+$store = abh_claude_usage_store();
+is_same( 'the search is metered on the disc surface', 'physical search', $store['recent'][0]['surface'] );
+is_same( 'under the DeepSeek model', abh_deepseek_model(), $store['recent'][0]['model'] );
+is_same( 'with its searches counted', 3, (int) $store['total']['searches'] );
+
+echo "\n== the same disc search on Claude is what it always was ==\n";
+$GLOBALS['opts']['abh_physical_provider'] = 'claude';
+$GLOBALS['http_calls'] = array();
+$GLOBALS['http_sent']  = array();
+$GLOBALS['http']       = array( abh_canned( '{"editions":[]}', array( 'input_tokens' => 900, 'output_tokens' => 60 ) ) );
+abh_claude_message( 'system', 'user', 4096, true, abh_claude_physical_model(), 'physical search', abh_physical_provider() );
+is_same( 'back to Anthropic', 'https://api.anthropic.com/v1/messages', $GLOBALS['http_calls'][0]['url'] );
+is_same( 'on the Anthropic key', 'sk-ant-test', $GLOBALS['http_calls'][0]['args']['headers']['x-api-key'] );
+is_same( 'asking Haiku, as Search With Claude always did', 'claude-haiku-4-5', $GLOBALS['http_sent'][0]['model'] );
+is_same( 'with no thinking block for Haiku', false, isset( $GLOBALS['http_sent'][0]['thinking'] ) );
+is_same( 'six searches, the Anthropic allowance', 6, (int) $GLOBALS['http_sent'][0]['tools'][0]['max_uses'] );
+is_same( 'and ninety seconds', 90, (int) $GLOBALS['http_calls'][0]['args']['timeout'] );
+
+echo "\n== a DeepSeek refusal is read in DeepSeek's own words ==\n";
+$GLOBALS['opts']['abh_physical_provider'] = 'deepseek';
+$GLOBALS['http_sent'] = array();
+$GLOBALS['http']      = array( array( 'error' => array( 'message' => 'Insufficient Balance' ) ) );
+$GLOBALS['http_code'] = 402;
+$reply                = abh_claude_message( 'system', 'user', 4096, true, abh_deepseek_model(), 'physical search', abh_physical_provider() );
+is_true( 'the door is told the request failed', is_object( $reply ) && 'abh_claude_http' === $reply->get_error_code() );
+is_same( 'and gets the provider sentence itself', 'Insufficient Balance', $reply->get_error_message() );
+$GLOBALS['http'] = array( abh_canned( 'ok', array( 'input_tokens' => 1, 'output_tokens' => 1 ) ) );
+is_same( 'a failing code is used once, not kept', 'ok', abh_claude_message( 'system', 'user', 100, false, '', 'test' ) );
+
+echo "\n== the disc search names the key it is missing ==\n";
+$GLOBALS['opts']['abh_deepseek_api_key'] = '';
+$err = abh_claude_physical_from_provider( array(), array() );
+is_true( 'the leg refuses on the DeepSeek key', is_object( $err ) && 'abh_claude_key' === $err->get_error_code() );
+is_same( 'naming DeepSeek, not Anthropic', 'Add a DeepSeek API key under Settings → Writeup drafts.', $err->get_error_message() );
+$GLOBALS['opts']['abh_deepseek_api_key']       = 'sk-deepseek-test';
+$GLOBALS['opts']['abh_claude_physical_search'] = '0';
+$err = abh_claude_physical_from_provider( array(), array() );
+is_true( 'and refuses when the search is switched off', is_object( $err ) && 'abh_claude_physical_off' === $err->get_error_code() );
+is_same( 'in the provider name it is set to', 'DeepSeek physical search is off. Turn it on under Settings → Writeup drafts.', $err->get_error_message() );
+$GLOBALS['opts']['abh_claude_physical_search'] = '1';
 
 echo "\n== drafting still leaves the synopsis out ==\n";
 $GLOBALS['opts']['abh_anthropic_api_key'] = 'sk-ant-test';

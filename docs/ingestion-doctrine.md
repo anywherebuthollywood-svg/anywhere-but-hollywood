@@ -227,7 +227,7 @@ tree. It was built for other reasons and it fits.
 |---|---|
 | Voice-matched synthesis | `claude-draft.php` (5 Facebook writeups with the most link clicks — the site link rides in the Page's first comment — then the most engagement, as voice examples) |
 | Proposes without publishing | `claude-draft.php`, stated in its header |
-| Physical-discovery leg | `abh_claude_physical_from_claude()` |
+| Physical-discovery leg | `abh_claude_physical_from_provider()` — on the provider the disc search is set to, Claude or DeepSeek |
 | Scheduled publication + future go-live + Quick Edit | `editorial.php`, `abh_list=scheduled` |
 | Source etiquette: budgets, cooldown, snapshot, off by default | `orbit.php`, `orbit-snapshot.php` |
 | Versioned schema migration | `ABH_LIBRARY_DB_VERSION` + `dbDelta` in `library-store.php` |
