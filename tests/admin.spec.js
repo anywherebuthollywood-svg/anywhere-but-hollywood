@@ -426,4 +426,25 @@ test.describe('administrator', { tag: '@local' }, () => {
     expect(check.clocks).toContain(firstClock);
     expect(check.clocks).toContain(secondClock);
   });
+
+  test('a draft that echoes a source is flagged, and a short echo is not', () => {
+    const check = wp('borrow-check');
+    if (check.error) {
+      throw new Error(check.error);
+    }
+    expect(check.copy.count).toBe(1);
+    expect(check.copy.words).toBe(17);
+    expect(check.copy.start).toBe(5);
+    expect(check.copy.source).toBe('the fixture source');
+    expect(check.copy.text).toMatch(/^ON AN ISLAND OFF THE COAST OF MAINE/);
+    // Ten shared words stay quiet at the default bar and show up when it drops.
+    expect(check.short.atDefault).toBe(0);
+    expect(check.short.atEight).toBe(1);
+    expect(check.short.words).toBe(10);
+    expect(check.clean).toBe(0);
+    // Case and diacritics do not hide a match: the whole Czech line is echoed.
+    expect(check.unicode).toBe(12);
+    expect(check.tinySource).toBe(0);
+    expect(check.noMeta).toBe(0);
+  });
 });

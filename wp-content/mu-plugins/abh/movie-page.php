@@ -725,10 +725,11 @@ if ( ! function_exists( 'abh_tmdb_attribution_markup' ) ) {
 function abh_tmdb_attribution_markup( $variant = 'block' ) {
 	$variant = $variant === 'compact' ? 'compact' : 'block';
 	$class   = 'abh-tmdb-credit abh-tmdb-credit--' . $variant;
-	$notice  = 'This website uses TMDB and the TMDB APIs but is not endorsed, certified, or otherwise approved by TMDB.';
+	// TMDB's API FAQ specifies this notice verbatim. Do not reword or "improve" it.
+	$notice  = 'This product uses the TMDB API but is not endorsed or certified by TMDB.';
 	$html    = '<p class="' . esc_attr( $class ) . '">';
 	$html   .= '<a class="abh-tmdb-credit-logo" href="https://www.themoviedb.org/" target="_blank" rel="noopener noreferrer">';
-	$html   .= '<img src="' . esc_url( abh_tmdb_logo_url() ) . '" alt="The Movie Database" width="80" height="36" />';
+	$html   .= '<img src="' . esc_url( abh_tmdb_logo_url() ) . '" alt="The Movie Database (TMDB)" width="72" height="31" />';
 	$html   .= '</a>';
 	$html   .= '<span class="abh-tmdb-credit-text">' . esc_html( $notice ) . '</span>';
 	$html   .= '</p>';

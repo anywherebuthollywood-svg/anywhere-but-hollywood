@@ -790,6 +790,23 @@ function abh_apply_tmdb_to_movie_post( $post_id, $tmdb_id, $replace_poster = fal
 		}
 		update_post_meta( $post_id, $key, $value );
 	}
+	// The plot beats are a reduction of cf_overview, so they carry the same cache
+	// ceiling as the synopsis and have to be re-derived when it moves. Called here
+	// rather than in the batch loop so a refresh by any route keeps it true. The
+	// function is opt-in, idempotent, and skips a hand-locked cf_plot, so this is a
+	// no-op on a site that has not turned Plot Facts on.
+	if ( function_exists( 'abh_claude_ensure_plot_facts' ) ) {
+		abh_claude_ensure_plot_facts( $post_id );
+	}
+	// A synopsis landing is also the moment to distil beats for a film that has
+	// none, so a refreshed library fills itself in rather than only staying true
+	// for the films an editor already reduced by hand. Same gate, same ceiling,
+	// same lock, and free on a film that already has beats. Filter it off if the
+	// spend needs to wait for `wp abh seed-plot-facts`.
+	if ( function_exists( 'abh_claude_seed_plot_facts' )
+		&& apply_filters( 'abh_claude_plot_seed_on_refresh', true, $post_id ) ) {
+		abh_claude_seed_plot_facts( $post_id );
+	}
 	abh_tmdb_mark_fetched( $post_id );
 	// Categories are recorded only when a writeup is published/scheduled, not on TMDB refresh.
 	clean_post_cache( $post_id );

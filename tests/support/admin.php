@@ -405,6 +405,46 @@ if ( $action === 'pattern-slot' ) {
 	return;
 }
 
+if ( $action === 'borrow-check' ) {
+	if ( ! function_exists( 'abh_claude_borrowed_passages' ) || ! function_exists( 'abh_claude_overlap_runs' ) ) {
+		echo "\nABH_JSON:" . wp_json_encode( array( 'error' => 'borrow helpers missing.' ) ) . "\n";
+		return;
+	}
+	$source  = 'On an island off the coast of Maine, a lighthouse keeper counts the ships that never arrive, and the winter closes the harbor for good.';
+	$copy    = 'At dusk the story opens. ON AN ISLAND OFF THE COAST OF MAINE A LIGHTHOUSE KEEPER COUNTS THE SHIPS THAT NEVER ARRIVE, before it turns to the keeper.';
+	$short   = 'The story begins on an island off the coast of Maine, a lighthouse stands alone.';
+	$clean   = 'A keeper marks the seasons by the ships that fail to appear, while the harbor ices over and the island empties.';
+	$czech   = 'The Czech director Jaromil Jireš filmed Valerie a týden divů in Prague.';
+	$czechLc = 'the czech director jaromil jireš filmed valerie a týden divů in prague';
+	$sources = array( 'the fixture source' => $source );
+
+	$copyHits   = abh_claude_borrowed_passages( $copy, $sources );
+	$shortWide  = abh_claude_borrowed_passages( $short, $sources, 8 );
+	$czechHits  = abh_claude_borrowed_passages( $czechLc, array( 'the fixture script' => $czech ) );
+
+	echo "\nABH_JSON:" . wp_json_encode(
+		array(
+			'copy'       => array(
+				'count'  => count( $copyHits ),
+				'words'  => $copyHits ? (int) $copyHits[0]['words'] : 0,
+				'start'  => $copyHits ? (int) $copyHits[0]['start'] : -1,
+				'text'   => $copyHits ? (string) $copyHits[0]['text'] : '',
+				'source' => $copyHits ? (string) $copyHits[0]['source'] : '',
+			),
+			'short'      => array(
+				'atDefault' => count( abh_claude_borrowed_passages( $short, $sources ) ),
+				'atEight'   => count( $shortWide ),
+				'words'     => $shortWide ? (int) $shortWide[0]['words'] : 0,
+			),
+			'clean'      => count( abh_claude_borrowed_passages( $clean, $sources ) ),
+			'unicode'    => $czechHits ? (int) $czechHits[0]['words'] : 0,
+			'tinySource' => count( abh_claude_overlap_runs( $copy, 'Two words' ) ),
+			'noMeta'     => count( abh_claude_draft_borrowings( 0, $copy ) ),
+		)
+	) . "\n";
+	return;
+}
+
 if ( $action === 'landings-setup' ) {
 	if ( ! function_exists( 'abh_landings_table' ) || ! function_exists( 'abh_landing_day' ) ) {
 		echo "\nABH_JSON:" . wp_json_encode( array( 'error' => 'landings helpers missing.' ) ) . "\n";

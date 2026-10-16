@@ -536,6 +536,10 @@ add_action(
 				$can_physical      = function_exists( 'abh_user_can_compose_writeup' ) && abh_user_can_compose_writeup();
 				$physical_buttons  = $can_physical && function_exists( 'abh_physical_search_buttons' ) ? abh_physical_search_buttons() : array();
 				$physical_catalogs = function_exists( 'abh_physical_catalog_any_ready' ) && abh_physical_catalog_any_ready();
+				// Capability plus the chosen provider's key. Independent of
+				// $claude_ready, because the check may well run on DeepSeek.
+				$fact_check_ready  = function_exists( 'abh_user_can_compose_writeup' ) && abh_user_can_compose_writeup()
+					&& function_exists( 'abh_claude_fact_check_ready' ) && abh_claude_fact_check_ready();
 				$claude_ready      = $can_claude && ( $claude_is_draft || $claude_is_catalog );
 				if ( $claude_ready ) {
 					$saved_angle   = (string) get_post_meta( $post->ID, 'abh_claude_angle', true );
@@ -556,11 +560,58 @@ add_action(
 				}
 				echo '<p style="display:flex;align-items:center;justify-content:space-between;gap:.75rem;margin:0 0 .35rem">';
 				echo '<span style="display:inline-flex;align-items:baseline;gap:.5rem"><label for="abh_editorial_text"><strong>Writeup</strong></label> <span id="abh_editorial_words" class="description"></span></span>';
-				if ( $claude_ready ) {
-					echo '<button type="button" class="button" id="abh_editorial_claude">Draft With Claude</button>';
+				if ( $claude_ready || $fact_check_ready ) {
+					echo '<span style="display:inline-flex;gap:.5rem">';
+					if ( $claude_ready ) {
+						echo '<button type="button" class="button" id="abh_editorial_claude">Draft With Claude</button>';
+					}
+					if ( $fact_check_ready ) {
+						echo '<button type="button" class="button" id="abh_editorial_fact_check" title="Check the claims in this writeup against the web">Fact Check</button>';
+					}
+					if ( $claude_ready && $fact_check_ready ) {
+						// Draft, check and re-draft in one action: the round
+						// the buttons above make by hand. It rests on both
+						// keys, so it shows only where every step of it can
+						// run. Its script reads the button, so a site without
+						// one drafts and checks the way it always did.
+						echo '<button type="button" class="button" id="abh_editorial_draft_check" title="Draft with Claude, check that draft against the web, then re-draft from what the check flags">Draft With Fact Check</button>';
+					}
+					echo '</span>';
 				}
 				echo '</p>';
 				echo '<textarea id="abh_editorial_text" name="abh_editorial" rows="12" style="width:100%">' . esc_textarea( $text ) . '</textarea>';
+				// What the last check left on the film, shown the way Compose
+				// shows it: who ran it, when, how many claims were flagged, and
+				// whether the writeup has moved since. Read-only, admin-only
+				// for now — see abh_claude_fact_check_note() — and hidden until
+				// this film has been checked at all.
+				$fact_check_note = ( $fact_check_ready && function_exists( 'abh_claude_fact_check_note' ) ) ? abh_claude_fact_check_note( $post->ID ) : '';
+				echo '<p class="description" id="abh_editorial_fact_check_record"' . ( '' === $fact_check_note ? ' hidden' : '' ) . '>' . esc_html( $fact_check_note ) . '</p>';
+				if ( $fact_check_ready ) {
+					// Read-only. The report lands here and nothing else on the
+					// page moves. Same three states as the Compose panel.
+					echo '<style>.abh-fact-check{margin:.6rem 0 0;padding:.75rem 1rem;background:#fff8e5;border:1px solid #dcdcde;border-left:4px solid #dba617;border-radius:4px}.abh-fact-check[hidden]{display:none}.abh-fact-check.is-clean{background:#edfaef;border-left-color:#00a32a}.abh-fact-check.is-error{background:#fcf0f1;border-left-color:#d63638}.abh-fact-check-head{margin:0 0 .4rem}.abh-fact-check-wait{display:flex;align-items:center;gap:.6rem;margin:0 0 .5rem}.abh-fact-check-wait[hidden]{display:none}.abh-fact-check-bar{flex:1 1 auto;height:6px;background:#ecd9a4;border-radius:3px;overflow:hidden}.abh-fact-check-bar span{display:block;width:32%;height:100%;background:#dba617;border-radius:3px;animation:abh-fact-check-sweep 1.5s ease-in-out infinite}.abh-fact-check.is-clean .abh-fact-check-bar span{background:#00a32a}.abh-fact-check.is-error .abh-fact-check-bar span{background:#d63638}.abh-fact-check-clock{color:#646970;font-variant-numeric:tabular-nums;white-space:nowrap}@keyframes abh-fact-check-sweep{0%{margin-left:-32%}100%{margin-left:100%}}@media (prefers-reduced-motion:reduce){.abh-fact-check-bar span{animation:none;width:100%}}.abh-fact-check-body{white-space:pre-wrap}.abh-report-borrowed{margin:.6rem 0 0;padding:.75rem 1rem;background:#fff;border:1px solid #dcdcde;border-left:4px solid #d63638;border-radius:6px}.abh-report-borrowed[hidden]{display:none}.abh-report-borrowed p{margin:0 0 .5rem}.abh-report-borrowed ul{margin:0;padding-left:1.25rem;list-style:disc}.abh-report-borrowed li{margin:0 0 .5rem}.abh-report-borrowed-src{font-weight:600}.abh-report-borrowed q{font-style:italic}.abh-fact-check-actions{margin:.6rem 0 0}.abh-fact-check-redo[hidden]{display:none}</style>';
+					echo '<div class="abh-fact-check" id="abh_editorial_fact_check_box" hidden>';
+					echo '<p class="abh-fact-check-head"><strong>Fact check</strong> <span class="description" id="abh_editorial_fact_check_meta">Claims that are wrong or that the search could not confirm are listed, with a hook under them when the facts turned one up. Nothing here edits the writeup.</span></p>';
+					// The reply is one blocking request, so there is no percentage
+					// to show. The bar sweeps and the clock counts the seconds
+					// against the two minutes the door waits before it gives up.
+					echo '<div class="abh-fact-check-wait" id="abh_editorial_fact_check_wait" hidden><div class="abh-fact-check-bar" role="progressbar" aria-label="Checking the draft against the web"><span></span></div><span class="abh-fact-check-clock" id="abh_editorial_fact_check_clock">0:00</span></div>';
+					echo '<div class="abh-fact-check-body" id="abh_editorial_fact_check_report"></div>';
+					// The report is prose an editor may paste into the post, so a
+					// passage it took from the film's own synopsis or tagline is
+					// called out here, before anyone copies a line.
+					echo '<div class="abh-report-borrowed" id="abh_editorial_fact_check_borrowed" hidden></div>';
+					if ( $claude_ready ) {
+						// The panel's one control that rewrites the writeup:
+						// the findings go back to the draft behind the same
+						// confirm the Draft With Claude button uses, so the
+						// check itself still writes nothing. Hidden until a
+						// report has a finding to hand back.
+						echo '<p class="abh-fact-check-actions"><button type="button" class="button abh-fact-check-redo" id="abh_editorial_fact_check_redo" hidden>Re-draft From Findings</button></p>';
+					}
+					echo '</div>';
+				}
 				if ( $claude_ready ) {
 					$claude_nonce = wp_create_nonce( 'abh_claude_draft' );
 					$claude_manual = get_post_meta( $post->ID, 'abh_manual_movie', true ) === '1';
@@ -720,6 +771,429 @@ add_action(
       })
       .then(function(){ btn.disabled = false; });
   });
+})();
+</script>';
+				}
+				if ( $fact_check_ready ) {
+					// The facts come from the movie's own meta, which is richer
+					// than the fields on this screen, so the request asks for
+					// mode=tmdb with the post id. A film with no meta falls back
+					// to a check with no facts; the draft is what gets read.
+					$fact_nonce = wp_create_nonce( 'abh_claude_draft' );
+					$fact_tmdb  = '';
+					if ( preg_match( '/^[0-9]+$/', (string) $post->post_name ) ) {
+						$fact_tmdb = (string) (int) $post->post_name;
+					} elseif ( function_exists( 'abh_normalize_tmdb_id' ) ) {
+						$fact_tmdb = abh_normalize_tmdb_id( get_post_meta( $post->ID, 'cf_tmdb_id', true ) );
+					}
+					// The mode the Draft With Claude button above sends. The
+					// round asks for its first draft the same way, so a film
+					// typed by hand drafts the way the button drafts it.
+					$fact_manual = get_post_meta( $post->ID, 'abh_manual_movie', true ) === '1' ? 'manual' : 'tmdb';
+					echo '<script>
+(function(){
+  var btn = document.getElementById("abh_editorial_fact_check");
+  var box = document.getElementById("abh_editorial_text");
+  var panel = document.getElementById("abh_editorial_fact_check_box");
+  var report = document.getElementById("abh_editorial_fact_check_report");
+  var wait = document.getElementById("abh_editorial_fact_check_wait");
+  var clock = document.getElementById("abh_editorial_fact_check_clock");
+  var meta = document.getElementById("abh_editorial_fact_check_meta");
+  // The line a finished check leaves behind, under the writeup box.
+  var record = document.getElementById("abh_editorial_fact_check_record");
+  var ticks = 0, timer = 0, running = false;
+  // The findings a report carries, which is what the Re-draft button hands back
+  // to the draft. Empty means no report, a clean report, or a report that only
+  // turned up a hook, and the button stays away.
+  var redo = document.getElementById("abh_editorial_fact_check_redo");
+  var findings = [];
+  // A round is out, and the same guard the wait row uses covers it: a reload
+  // mid-draft or mid-re-draft throws paid work away just as a check does.
+  var chaining = false;
+  // The findings in a report, read out of the shape the check is held to: a
+  // line that starts with a hyphen and carries the separator. The hook is left
+  // behind on purpose: it names a fact worth building a writeup around, which
+  // belongs in the Angle box, and a draft handed one as a correction would be
+  // shaped by a suggestion nobody chose. The server reads the report back the
+  // same way, in abh_claude_report_findings(), and only its reading is sent.
+  function reportFindings(text){
+    return String(text || "").split(/\r\n|\r|\n/).map(function(line){ return line.trim(); })
+      .filter(function(line){
+        return /^[-*\u2022]\s*\S/.test(line)
+          && line.indexOf(" - ") > -1
+          && !/^[-*\u2022]\s*hook\b/i.test(line);
+      });
+  }
+  function elapsed(n){
+    var m = Math.floor(n / 60), s = n % 60;
+    return m + ":" + (s < 10 ? "0" : "") + s;
+  }
+  function startClock(){
+    running = true;
+    if (!wait || !clock) return;
+    ticks = 0;
+    clock.textContent = "0:00";
+    wait.hidden = false;
+    timer = window.setInterval(function(){
+      ticks++;
+      if (ticks === 90) { clock.textContent = "1:30, still searching"; return; }
+      clock.textContent = elapsed(ticks);
+    }, 1000);
+  }
+  function stopClock(){
+    running = false;
+    if (timer) { window.clearInterval(timer); timer = 0; }
+    if (wait) wait.hidden = true;
+  }
+  var movieId = ' . (int) $post->ID . ';
+  // The mode the Draft With Claude button above sends, so the round asks for
+  // its first draft the way that button asks for one.
+  var draftMode = ' . wp_json_encode( $fact_manual ) . ';
+  if (!btn || !box || !panel || !report) return;
+  // The report lives in this page and nowhere else, so a reload or a navigation
+  // mid-check throws a paid-for answer away. Say so.
+  window.addEventListener("beforeunload", function(e){
+    if (!running && !chaining) return;
+    e.preventDefault();
+    e.returnValue = "";
+  });
+  function took(n){
+    return n < 60 ? n + (n === 1 ? " second" : " seconds") : elapsed(n);
+  }
+  // The wait and the answer land under the writeup box, a screen below the
+  // button that asked for them on a laptop: bring the panel up when it is not
+  // already readable, and leave a page someone is reading alone.
+  function bring(){
+    if (panel.hidden) return;
+    var rect = panel.getBoundingClientRect();
+    var bar = document.getElementById("wpadminbar");
+    var lead = bar ? bar.offsetHeight : 0;
+    if (rect.top >= lead && rect.bottom <= window.innerHeight) return;
+    var still = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    window.scrollTo({
+      top: Math.max(0, rect.top + (window.pageYOffset || 0) - lead - 12),
+      behavior: still ? "auto" : "smooth"
+    });
+  }
+  function show(state, text){
+    panel.hidden = false;
+    panel.classList.remove("is-clean", "is-error");
+    if (state) panel.classList.add(state);
+    report.textContent = text || "";
+    bring();
+  }
+  var borrowed = document.getElementById("abh_editorial_fact_check_borrowed");
+  // The check judges the writeup against the film\'s own synopsis and tagline,
+  // so an answer that comes back in TMDB\'s words is the one line an editor must
+  // not copy into the post. The server counts the matching passages, and they
+  // are shown here the way a draft\'s are shown under the Compose box.
+  function renderBorrowed(rows){
+    if (!borrowed) return;
+    borrowed.textContent = "";
+    rows = Array.isArray(rows) ? rows : [];
+    if (!rows.length) { borrowed.hidden = true; return; }
+    var head = document.createElement("p");
+    var strong = document.createElement("strong");
+    strong.textContent = rows.length === 1
+      ? "This report repeats a passage from the film\'s own synopsis or tagline."
+      : "This report repeats " + rows.length + " passages from the film\'s own synopsis or tagline.";
+    head.appendChild(strong);
+    head.appendChild(document.createTextNode(" Do not paste that wording into the post."));
+    borrowed.appendChild(head);
+    var list = document.createElement("ul");
+    rows.forEach(function(row){
+      var li = document.createElement("li");
+      if (row && row.source) {
+        var source = document.createElement("span");
+        source.className = "abh-report-borrowed-src";
+        source.textContent = row.source;
+        li.appendChild(source);
+        li.appendChild(document.createTextNode(" "));
+      }
+      var quote = document.createElement("q");
+      quote.textContent = row && row.text ? row.text : "";
+      li.appendChild(quote);
+      li.appendChild(document.createTextNode(" "));
+      var count = document.createElement("span");
+      count.className = "description";
+      count.textContent = (row && row.words ? row.words : 0) + " words";
+      li.appendChild(count);
+      list.appendChild(li);
+    });
+    borrowed.appendChild(list);
+    borrowed.hidden = false;
+  }
+  // One checking body for both controls that ask for a check: the button above
+  // and the Draft With Fact Check round. The round checks the draft it just put
+  // in the box, so its check has to be the check the button runs, down to the
+  // facts the handler reads for itself.
+  function checkFields(text){
+    var fd = new FormData();
+    fd.append("action", "abh_claude_fact_check");
+    fd.append("nonce", ' . wp_json_encode( $fact_nonce ) . ');
+    fd.append("mode", "tmdb");
+    fd.append("movie_id", String(movieId));
+    fd.append("tmdb_id", ' . wp_json_encode( $fact_tmdb ) . ');
+    fd.append("writeup", text);
+    return fd;
+  }
+  // The call itself, so the round fails the way the button fails and reports
+  // the sentence the handler sent rather than a guess of its own.
+  function checkSend(fd){
+    return fetch(ajaxurl, { method: "POST", body: fd, credentials: "same-origin" })
+      .then(function(r){ return r.json().then(function(json){ return { json: json }; }); })
+      .then(function(res){
+        var json = res.json || {};
+        if (!json.success) {
+          var said = new Error((json.data && json.data.message) ? json.data.message : "The fact check failed.");
+          said.said = true;
+          throw said;
+        }
+        return json;
+      });
+  }
+  // The answer as the panel shows it, and the findings it leaves for the
+  // Re-draft button. The findings are returned so a caller that runs the check
+  // as one step of a round can see whether there is anything to re-draft by.
+  function applyReport(json){
+    var out = (json.data && json.data.report) ? json.data.report : "";
+    if (/^no factual problems found\.?(\s*\n+\s*hook:[\s\S]*)?$/i.test(out.trim())) {
+      show("is-clean", out.trim());
+    } else {
+      show("", out);
+    }
+    renderBorrowed(json.data && json.data.borrowings ? json.data.borrowings : []);
+    // Only a report with a finding in it has anything to hand back to the
+    // draft, so that is when the button appears. A clean answer, or one that
+    // only turned up a hook, leaves it away.
+    findings = reportFindings(out);
+    if (redo) redo.hidden = !findings.length;
+    var seconds = (json.data && json.data.seconds) ? Number(json.data.seconds) : 0;
+    if (meta && seconds > 0) {
+      meta.textContent = "Checked against the web with " + ((json.data && json.data.provider) ? json.data.provider : "the provider")
+        + " in " + took(seconds) + ". Claims that are wrong or that the search could not confirm are listed, with a hook under them when the facts turned one up. Nothing here edits the writeup.";
+    }
+    // The check left a record on the film, and the door sends it back ready
+    // to show, so neither panel has to build the line. Empty means there was
+    // no film to hang one on, and the line stays away rather than saying
+    // nothing was checked.
+    if (record) {
+      var checked = (json.data && json.data.checked) ? json.data.checked : "";
+      record.textContent = checked;
+      record.hidden = !checked;
+    }
+    return findings;
+  }
+  btn.addEventListener("click", function(e){
+    e.preventDefault();
+    var text = box.value.trim();
+    if (!text) {
+      show("is-error", "Draft or paste a writeup first, then check it.");
+      box.focus();
+      return;
+    }
+    btn.disabled = true;
+    // One paid call at a time out of this panel: the round asks for the same
+    // box and the same key, so it waits its turn with the button.
+    if (chainBtn) chainBtn.disabled = true;
+    show("", "Checking the draft against the web. Usually under a minute.");
+    renderBorrowed([]);
+    // A report is about to be replaced, so the findings the last one offered,
+    // and the button that hands them back, go with it rather than sitting over
+    // a check that is still out.
+    findings = [];
+    if (redo) redo.hidden = true;
+    startClock();
+    checkSend(checkFields(text))
+      .then(function(json){ applyReport(json); })
+      .catch(function(err){
+        show("is-error", (err && err.said && err.message) ? err.message : "The fact check failed. Try again.");
+      })
+      .then(function(){ stopClock(); btn.disabled = false; if (chainBtn) chainBtn.disabled = false; });
+  });
+  // One drafting body for every control in this panel that asks for a draft:
+  // the Re-draft button under a report and the Draft With Fact Check round.
+  // They read the same fields off the same page, so a field added for one of
+  // them cannot go missing from another.
+  function draftFields(mode){
+    var angleEl = document.getElementById("abh_claude_angle");
+    var relatedEl = document.getElementById("abh_claude_related_ids");
+    var promptEl = document.getElementById("abh_claude_physical_prompt");
+    var fd = new FormData();
+    fd.append("action", "abh_claude_draft");
+    fd.append("nonce", ' . wp_json_encode( $fact_nonce ) . ');
+    fd.append("mode", mode);
+    fd.append("movie_id", String(movieId));
+    fd.append("tmdb_id", ' . wp_json_encode( $fact_tmdb ) . ');
+    fd.append("angle", angleEl ? angleEl.value : "");
+    fd.append("related_ids", relatedEl ? relatedEl.value : "");
+    fd.append("prompt", promptEl ? promptEl.value : "");
+    return fd;
+  }
+  // A re-draft is that same body with the findings folded in: the lines the
+  // check flagged, in the shape the draft is told to read them in, and the
+  // writeup they were raised against, sent the way the check sends the draft
+  // it judges, so the re-draft takes the flagged claims out of this text
+  // rather than drafting the film over again. The hook stayed behind on the
+  // way in, and the facts come from the meta saved on the film, so a re-draft
+  // asks for mode=tmdb the way the check asks for it.
+  function redraftFields(notes, correct){
+    var fd = draftFields("tmdb");
+    fd.append("notes", notes.join("\n"));
+    fd.append("writeup", correct);
+    return fd;
+  }
+  // What the drafting handler put in the page: the writeup, the stills it
+  // picked and any disc editions it found. The same apply serves a first draft
+  // and a re-draft, so the two cannot leave the page in different states.
+  function draftApply(json){
+    box.value = (json.data && json.data.writeup) ? json.data.writeup : "";
+    box.dispatchEvent(new Event("input", { bubbles: true }));
+    var ids = json.data && json.data.tokens ? json.data.tokens : [];
+    ids = (ids || []).map(function(id){ return String(id || "").trim(); }).filter(Boolean);
+    var hidden = document.getElementById("abh_image_ids");
+    if (ids.length && hidden && !hidden.value) {
+      hidden.value = ids.join(",");
+      hidden.dispatchEvent(new Event("abh-stills"));
+    }
+    var editions = json.data && json.data.editions ? json.data.editions : [];
+    var editor = window.abhEditionEditor;
+    if (editions.length && editor && editor.merge && !editor.hasValues()) {
+      editor.merge(editions);
+    }
+    return { ids: ids, editions: editions };
+  }
+  // The call itself, so every caller fails the same way and reports the
+  // sentence the handler sent rather than a guess of its own.
+  function draftSend(fd){
+    return fetch(ajaxurl, { method: "POST", body: fd, credentials: "same-origin" })
+      .then(function(r){ return r.json().then(function(json){ return { json: json }; }); })
+      .then(function(res){
+        var json = res.json || {};
+        if (!json.success) {
+          var said = new Error((json.data && json.data.message) ? json.data.message : "Draft failed.");
+          said.said = true;
+          throw said;
+        }
+        return json;
+      });
+  }
+  // The one control in this panel that rewrites the writeup: the findings go
+  // back to the draft, the same call the Draft With Claude button makes, with
+  // the same confirm, because it replaces the same box. The check itself still
+  // writes nothing, and the line under the report that says so stays true.
+  if (redo) {
+    redo.addEventListener("click", function(e){
+      e.preventDefault();
+      if (!findings.length) return;
+      if (box.value.trim() && !window.confirm("Replace the writeup with a re-draft written against these findings?")) return;
+      redo.disabled = true;
+      show("", "Re-drafting with " + findings.length + (findings.length === 1 ? " finding" : " findings") + "…");
+      draftSend(redraftFields(findings, box.value.trim()))
+        .then(function(json){
+          draftApply(json);
+          // The report judged the writeup that just went away, so it cannot
+          // stand over this one. Say that rather than leave an editor reading
+          // it as current, and take the findings with it.
+          show("", "A new draft is in the box. That report was about the last one. Run the check again to judge this one.");
+          findings = [];
+          redo.hidden = true;
+        })
+        .catch(function(err){
+          show("is-error", (err && err.said && err.message) ? err.message : "The re-draft failed. Try again.");
+        })
+        .then(function(){ redo.disabled = false; });
+    });
+  }
+  // Draft With Fact Check: the round an editor otherwise makes by hand with
+  // the three buttons at the top of the writeup — a first draft, the check on
+  // that draft, then the re-draft from what the check flags — sent as the
+  // three requests those buttons send, in order. Its own script reads this
+  // button, so the gate is the page itself: it is only there where both the
+  // drafting key and the check key are set. A check that flags nothing ends
+  // the round with the draft in the box, because a re-draft with no finding in
+  // hand is a second roll at a first draft.
+  var chainBtn = document.getElementById("abh_editorial_draft_check");
+  if (chainBtn) {
+    chainBtn.addEventListener("click", function(e){
+      e.preventDefault();
+      if (box.value.trim() && !window.confirm("Replace the writeup with a new Claude draft?")) return;
+      // Which step the round is on, so a failure names the step that failed
+      // rather than the step that came after it.
+      var step = "draft";
+      chaining = true;
+      chainBtn.disabled = true;
+      btn.disabled = true;
+      if (redo) redo.disabled = true;
+      show("", "Drafting…");
+      draftSend(draftFields(draftMode))
+        .then(function(json){
+          draftApply(json);
+          var draft = box.value.trim();
+          // The check refuses an empty box and spends nothing on it, but the
+          // round would then read as a check with no report. Stop here instead
+          // and say which step came back empty.
+          if (!draft) {
+            var empty = new Error("The draft came back empty, so there was nothing to check.");
+            empty.own = true;
+            throw empty;
+          }
+          step = "check";
+          show("", "The draft is in the box. Checking it against the web…");
+          renderBorrowed([]);
+          findings = [];
+          if (redo) redo.hidden = true;
+          startClock();
+          return checkSend(checkFields(draft));
+        })
+        .then(function(json){
+          var found = applyReport(json);
+          if (!found.length) {
+            // The report stays where it is: a clean answer is the one an editor
+            // may be reading for the hook the check is allowed to add. The
+            // round only says what it did with it, at the end of the report.
+            report.textContent = report.textContent + " The draft is in the box and the check flagged nothing to correct, so nothing was re-drafted.";
+            return null;
+          }
+          step = "redraft";
+          show("", "The check flagged " + found.length + (found.length === 1 ? " claim" : " claims") + ". Re-drafting…");
+          return draftSend(redraftFields(found, box.value.trim()));
+        })
+        .then(function(json){
+          if (!json) return;
+          draftApply(json);
+          // The report judged the draft that just went away, so it goes the
+          // way the Re-draft button sends it.
+          show("", "A new draft is in the box. That report was about the last one. Run the check again to judge this one.");
+          findings = [];
+          if (redo) redo.hidden = true;
+        })
+        .catch(function(err){
+          // A step that stopped itself, and a handler that refused, both say
+          // why; a call that never landed says nothing an editor can use, so
+          // the step names itself instead.
+          var said = (err && (err.said || err.own) && err.message) ? err.message : "";
+          if (step === "draft") {
+            show("is-error", said || "Draft failed. Try again.");
+            return;
+          }
+          // The draft in the box is the one the step before the failure left,
+          // and the panel says which draft that is rather than let an editor
+          // guess.
+          var failed = said || (step === "redraft" ? "The re-draft failed. Try again." : "The fact check failed. Try again.");
+          show("is-error", failed + (step === "redraft"
+            ? " The draft that was checked is in the box."
+            : " The draft in the box has not been checked."));
+        })
+        .then(function(){
+          stopClock();
+          chaining = false;
+          chainBtn.disabled = false;
+          btn.disabled = false;
+          if (redo) redo.disabled = false;
+        });
+    });
+  }
 })();
 </script>';
 				}

@@ -25,6 +25,161 @@ npm test                 # chromium + mobile
 npm run test:anonymous   # guest-only specs, safe to point at staging
 ```
 
+### The fact check, from both ends
+
+`tests/fact-check.spec.js` drives both Fact Check buttons, the Re-draft button
+each panel puts under a report, and the Draft With Fact Check round — a first
+draft, the check on that draft, and the re-draft from what the check flagged,
+sent as the three requests those buttons send — with the provider answered in
+the browser, so a run spends nothing and can still reach the states that only
+appear after a real reply. The handler contract behind them — the AJAX
+door, the Anthropic/DeepSeek key slots, the request the provider would receive,
+the film facts the check is shown (the site's own record, and the check is told
+that record is not evidence — the synopsis is TMDB's and the beats are a
+distillation of it, so a claim a draft shares with the record is still unchecked,
+a sentence more specific than that one-line synopsis goes to a plot summary
+instead, and what happens in the film is a claim whether or not it names anyone:
+the scene a draft opens on and who it leaves alive at the end are the two a draft
+is least likely to have checked, and the real people and events behind the film
+are claims among them, the maker's own life read off his page and his own words
+rather than off a scene the film invents, and so is who did what on the film,
+read off the credit the page gives that department rather than off the names the
+draft's sentence already has)
+and the echo check on the report it hands back, the shape the report is held to
+(findings, each part of a sentence judged on its own both ways, the part that
+failed, the word a claim the sources do carry hangs on it that they do not, read
+across the pages the check names rather than the one it had in mind, a page read
+whole with its own lead against its own sections, and the clause a sentence turns
+on among them, a word that narrows a record and a place a
+draft moves read off the page's own words for the setting, with a shooting note
+kept apart from it, a place name read off the page's own spelling with the page's
+own alternates named, a word laid over a whole cast read member by member with the
+member that splits it named, a rank a draft gives a character read off the page's
+own words for him, a count a draft gives for a set of prizes read the same way off
+the page's own list and the ceremony's own winner with it, the count of members
+read apart from the count of the headings they stand under and the heading that
+carries two named, a credit read slot by slot off the page's own block with the
+line each person stands on named, the room a scene happens in and the trade a man
+does read off the page's own words for them, an office a draft gives a man read as a
+rank off the page's own words for him with the check's own sentence no place to
+leave that finding and a word the pages carry not traded down for a softer one of
+the check's own, a relation a draft's sentence makes between two people read off the
+page's own words for the pair with the check's own softer word named as no page's,
+a job's orders read apart from the hit's own count with the page's own sentence
+keeping the one survivor, a verb a draft lays over a list of deeds read deed by deed with
+the pages' own thefts named in its place, the purpose clause a draft hangs over
+them read the same way against the page's own reason for each, a check's own count
+read against its own list,
+a reason a draft hangs on a deed read off the page's own reason for it with the
+check's own wording named as a third no page gives and the page's own hedge read
+whole before any second page's finding, a verb a draft writes read as the bound of the claim it
+stands in with a hint at another word left to the words to write,
+every detail in one
+carried by the sources the finding names, a set a draft's own sentence gathers
+read member by member and a credit line that
+names two people with it, the name a draft gives that set among them, a correction
+of a claim taken as that claim's finding rather than as an addition and a fact
+that settles nothing or that the draft leaves out left out of the shape, with the
+words to write it back and a claim about how a sentence reads out with them, and
+an example among examples included, the page a fact is on
+named rather than the site, by its own title and only where it carries the fact,
+a reading the film supports left to the writer whether it is a degree or what the
+film means by what it shows, then at most one `Hook:` line — the record's director
+or a lead the draft never names, read off the draft's own text, and the part a film
+is built on among those names, with what a page carries about the man behind it,
+then money, distribution, awards or a near miss, an award named with the award,
+the year a source gives it, the film it was won for and the page's own name for
+it, a restoration or a re-release dated one step at a time, the case behind a film
+read off the page that tells it when it has no page of its own, with the year of the
+earlier work the page's own and no decade or country the pages do not give,
+an ending read off the page's own words for it with the change read as a claim
+with two sides and the page's quotation left as the quoted person's words,
+a hook's prizes read one at a time off the film's own award list with the page's
+own name for the festival and the prize and a nomination kept apart from a prize,
+and a name the draft never mentions given with the page's own words for the part,
+a hook's own name for a part read with the page's own words for the man and the
+page's own order for his career, and an addition read off the page's own words
+for it with the page's own cause kept, and a protocol read as the page's own words
+for the device the draft rests on rather than a fact worth adding with the hook's
+menu left as the menu, and a hook's own name for a prize read with the page's own
+words for it,
+and a draft that ends on where a film stands taking the source's own count,
+stated the way a source states it rather than as a grouping the check assembled,
+that is worth building on, and that a clean report is not finished without when
+the record or the search holds one), the meter, and the record a finished check
+leaves on the film —
+is pinned by
+two PHP harnesses, neither of which calls the provider:
+
+```bash
+# Offline: the handler against a stub WordPress. 478 assertions, no site.
+docker run --rm -v "$PWD":/app php:7.4-cli php /app/tests/support/fact-check.php
+
+# Live: the real site's options, AJAX door and meter, and the films the check
+# wrote its record to — including one already holding a writeup, so the record's
+# on-file half is read back through the real reader — put back as they were found
+# before it exits. Prints ABH_JSON: for the spec above to arm and disarm.
+# `ensure` also opens the drafting slot with a shape-valid local-only string, so
+# the Re-draft button below and the Draft With Fact Check round are on the page
+# for the spec to drive; `cleanup` puts that slot back with the rest.
+docker exec -u www-data -w /www/kinsta/public/anywherebuthollywood devkinsta_fpm \
+  wp --allow-root eval-file /www/kinsta/public/anywherebuthollywood/tests/support/fact-check-live.php
+```
+
+A finished check writes nothing into the writeup — that promise is why it can be
+run on a draft someone is still typing — but it does leave a record on the film:
+when, which provider, how many claims were flagged, which facts the check was
+shown, and an md5 of the text it read. Both panels show it as one line under the
+writeup box, built by `abh_claude_fact_check_note()` and sent back with the report
+so neither screen has to know how it is put together. The hash is what makes the
+line honest on its own: `abh_claude_fact_check_record()` re-reads the writeup
+through `abh_movie_editorial()`, the same reader both panels fill their box
+through, so an edit by any door — Compose, the movie editor, Facebook sync —
+takes the record out of date without a flag anyone has to remember to clear. It
+is admin-only on purpose: a report lists the claims that were wrong or that the
+search could not confirm, so the sources in it stand behind claims that were
+taken *out* of the writeup, and publishing them as the writeup's own citations
+would cite sources for prose that no longer exists.
+
+Both panels also carry a `Re-draft From Findings` button, the one control in
+either of them that rewrites the writeup. It appears only when a report has a
+finding in it, replaces the box behind the confirm Draft With Claude already
+uses, and sends the findings back to the drafting call under `notes`, with the
+writeup they were raised against under `writeup`. That writeup is what makes it a
+correction rather than a second roll at a first draft: every sentence the check
+did not name comes back as it went in, hand edits included, because a re-draft
+asked to write a first draft again redraws the claims nobody flagged and the next
+check finds more than the one before it did. The hook a check may add is
+deliberately left behind: it names a fact worth building a writeup around, which
+is the Angle box's job, while a finding is a claim the search would not stand
+behind. So the rules a re-draft adds name the middle of a finding as the check's
+reading rather than a fact from the film facts, and name the repairing move as
+taking the claim out rather than holding the sentence up with another date, name,
+place, or number. What comes back is read as fresh text: a sentence repaired out
+of a finding can carry the check's own words for it into the writeup, which is a
+claim the next check reads against the sources like any other, and a clean report
+on a re-draft is where the hook has to be stated again, because answering a
+re-draft retires the report that carried it. All of it is pinned offline: the
+reader that pulls findings out of the report shape, the correction message byte
+for byte, and the budget, which is the one a plain draft gets rather than the
+wider one findings used to buy.
+After a re-draft the panel retires the report that judged the writeup it just
+replaced, rather than leaving it standing over a draft it never saw.
+
+`Draft With Fact Check` stands beside those buttons on both screens, and is the
+three of them in one action: a first draft, the check on that draft, and the
+re-draft from what the check flagged, sent as the three requests those buttons
+send, in that order, on the one nonce both calls already use. It is drawn only
+where the drafting key and the check's are both set, it asks before it replaces a
+writeup the way Draft With Claude asks, and it builds no request of its own: each
+step is the call its own button makes, so the round cannot spend on anything the
+buttons would not, and the panel that reports the steps is the panel they report
+to. It stops short of spending twice on the same question — a draft that comes
+back empty is not sent to the check, and a report with no finding in it ends the
+round with the draft in the box, because a re-draft with nothing to correct is a
+second roll at a first draft — and a failure names the step that failed and which
+draft the box is holding when it stops rather than the step that came after it.
+
 The suite was briefly kept in a separate `anywherebuthollywood-playwright` repo
 after a DevKinsta pull deleted it. That repo is retired — this is the one copy.
 
