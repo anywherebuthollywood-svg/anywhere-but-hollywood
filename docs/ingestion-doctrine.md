@@ -229,6 +229,8 @@ tree. It was built for other reasons and it fits.
 | Proposes without publishing | `claude-draft.php`, stated in its header |
 | Physical-discovery leg | `abh_claude_physical_from_provider()` — on the provider the disc search is set to, Claude or DeepSeek |
 | Scheduled publication + future go-live + Quick Edit | `editorial.php`, `abh_list=scheduled` |
+| Moving a scheduled writeup back to Draft, one film or in bulk | `editorial.php`, `abh_writeup_move_to_draft()`, Quick Edit's and Bulk Edit's Status column |
+| A Quick Edit click answered even when the page came back without its row handler | `editorial.php`, the movies list footer script |
 | Source etiquette: budgets, cooldown, snapshot, off by default | `orbit.php`, `orbit-snapshot.php` |
 | Versioned schema migration | `ABH_LIBRARY_DB_VERSION` + `dbDelta` in `library-store.php` |
 | AI cost discipline | `tests/support/quota.php` |

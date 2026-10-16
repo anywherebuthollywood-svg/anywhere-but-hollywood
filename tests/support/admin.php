@@ -135,11 +135,13 @@ function abh_test_golive_stamp_cleanup() {
 }
 
 function abh_test_schedule_movie() {
+	// 'any' leaves drafts out, and a test that moves the writeup to Draft still
+	// has to find the film again — for the check and for cleanup.
 	$posts = get_posts(
 		array(
 			'name'           => abh_test_schedule_movie_slug(),
 			'post_type'      => 'movie',
-			'post_status'    => 'any',
+			'post_status'    => array( 'publish', 'draft', 'pending', 'future', 'private', 'trash' ),
 			'posts_per_page' => 1,
 		)
 	);
@@ -271,6 +273,8 @@ if ( $action === 'schedule-check' ) {
 	echo "\nABH_JSON:" . wp_json_encode(
 		array(
 			'id'     => (int) $post->ID,
+			'status' => (string) get_post_status( $post->ID ),
+			'draft'  => (string) get_post_meta( $post->ID, 'abh_writeup_draft', true ),
 			'hold'   => $hold,
 			'when'   => $hold ? wp_date( 'Y-m-d\TH:i', $hold ) : '',
 			'label'  => $hold ? wp_date( 'D, M j, g:i a', $hold ) : '',
@@ -340,6 +344,7 @@ if ( $action === 'schedule-setup' ) {
 			'clock'     => $clock,
 			'fromWhen'  => wp_date( 'Y-m-d\TH:i', $from ),
 			'fromLabel' => wp_date( 'D, M j, g:i a', $from ),
+			'fromTs'    => $from,
 			'pinWhen'   => wp_date( 'Y-m-d\TH:i', $pin ),
 			'pinLabel'  => wp_date( 'D, M j, g:i a', $pin ),
 			'pinTs'     => $pin,

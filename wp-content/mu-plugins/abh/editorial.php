@@ -233,6 +233,40 @@ function abh_writeup_is_draft( $post_id ) {
 }
 
 /**
+ * Take a writeup off the schedule and put it back in the draft pile.
+ *
+ * The movie post stays published either way — its page is the disc shelf and the
+ * search entry — so only the writeup goes back to draft. That is what the movie
+ * editor's Writeup draft status does one film at a time.
+ *
+ * A scheduled film keeps the morning it was given, the way Quick Edit keeps it:
+ * drafts are left out of the go-live queue, so the clock frees up for the films
+ * behind it and a later publishing picks its own time again.
+ *
+ * @param int $post_id Movie post ID.
+ * @return bool True when the movie was moved.
+ */
+function abh_writeup_move_to_draft( $post_id ) {
+	$post_id = (int) $post_id;
+	if ( $post_id < 1 ) {
+		return false;
+	}
+	$post = get_post( $post_id );
+	if ( ! $post || $post->post_type !== 'movie' ) {
+		return false;
+	}
+	update_post_meta( $post_id, 'abh_writeup_draft', '1' );
+	if ( ! get_post_meta( $post_id, 'abh_writeup_draft_when', true ) ) {
+		update_post_meta( $post_id, 'abh_writeup_draft_when', current_time( 'mysql' ) );
+	}
+	// A draft has no go-live morning. Dropping the pending time closes the gap so
+	// the drafts behind it keep the pattern clocks.
+	delete_post_meta( $post_id, 'abh_writeup_pending_at' );
+	abh_writeup_pack_timed_queue( 0, 0, 'pending' );
+	return true;
+}
+
+/**
  * Future time reserved on a draft, which does not publish it.
  *
  * @param int $post_id Movie post ID.
@@ -3085,15 +3119,38 @@ add_action(
 		if ( defined( 'DOING_AUTOSAVE' ) && DOING_AUTOSAVE ) {
 			return;
 		}
-		if ( ! isset( $_POST['_inline_edit'] ) || ! wp_verify_nonce( wp_unslash( $_POST['_inline_edit'] ), 'inlineeditnonce' ) ) {
+		// Quick Edit posts one row over Ajax. Bulk edit is a GET on edit.php, where
+		// the bulk-posts nonce is the proof the screen meant it.
+		$inline = isset( $_POST['_inline_edit'] ) && wp_verify_nonce( wp_unslash( $_POST['_inline_edit'] ), 'inlineeditnonce' );
+		$bulk   = isset( $_REQUEST['bulk_edit'] ) && isset( $_REQUEST['_wpnonce'] ) && wp_verify_nonce( wp_unslash( $_REQUEST['_wpnonce'] ), 'bulk-posts' );
+		if ( ! $inline && ! $bulk ) {
 			return;
 		}
 		if ( ! current_user_can( 'edit_post', $post_id ) || ! function_exists( 'abh_user_can_compose_writeup' ) || ! abh_user_can_compose_writeup() ) {
 			return;
 		}
 		$kind   = isset( $_POST['abh_schedule_kind'] ) ? sanitize_key( wp_unslash( $_POST['abh_schedule_kind'] ) ) : '';
-		$status = isset( $_POST['_status'] ) ? sanitize_key( wp_unslash( $_POST['_status'] ) ) : '';
+		$status = isset( $_REQUEST['_status'] ) ? sanitize_key( wp_unslash( $_REQUEST['_status'] ) ) : '';
 		$held   = function_exists( 'abh_writeup_is_held' ) && abh_writeup_is_held( $post_id );
+		// Status is an outright ask for the draft, in Quick Edit and in bulk edit
+		// alike, so it is read before the Go Live time: a published film already
+		// on the schedule goes back to draft instead of being pinned to its
+		// morning. Quick Edit draws the Go Live field for those rows, so the guard
+		// below used to answer first and the choice was lost.
+		if ( $status === 'abh_writeup_draft' ) {
+			$when = isset( $_POST['abh_writeup_pending_at'] ) ? sanitize_text_field( wp_unslash( $_POST['abh_writeup_pending_at'] ) ) : '';
+			$when = str_replace( ' ', 'T', trim( $when ) );
+			if ( $when === '' ) {
+				abh_writeup_move_to_draft( $post_id );
+				return;
+			}
+			update_post_meta( $post_id, 'abh_writeup_draft', '1' );
+			if ( ! get_post_meta( $post_id, 'abh_writeup_draft_when', true ) ) {
+				update_post_meta( $post_id, 'abh_writeup_draft_when', current_time( 'mysql' ) );
+			}
+			abh_writeup_place_pending( $post_id, $when );
+			return;
+		}
 		if ( $kind === 'held' || $held ) {
 			$when = isset( $_POST['abh_writeup_hold_at'] ) ? sanitize_text_field( wp_unslash( $_POST['abh_writeup_hold_at'] ) ) : '';
 			$when = str_replace( ' ', 'T', trim( $when ) );
@@ -3103,21 +3160,6 @@ add_action(
 					abh_writeup_place_held( $post_id, $ts );
 				}
 			}
-			return;
-		}
-		if ( $status === 'abh_writeup_draft' ) {
-			update_post_meta( $post_id, 'abh_writeup_draft', '1' );
-			if ( ! get_post_meta( $post_id, 'abh_writeup_draft_when', true ) ) {
-				update_post_meta( $post_id, 'abh_writeup_draft_when', current_time( 'mysql' ) );
-			}
-			$when = isset( $_POST['abh_writeup_pending_at'] ) ? sanitize_text_field( wp_unslash( $_POST['abh_writeup_pending_at'] ) ) : '';
-			$when = str_replace( ' ', 'T', $when );
-			if ( $when === '' ) {
-				delete_post_meta( $post_id, 'abh_writeup_pending_at' );
-				abh_writeup_pack_timed_queue( 0, 0, 'pending' );
-				return;
-			}
-			abh_writeup_place_pending( $post_id, $when );
 			return;
 		}
 		if ( $status === 'publish' && abh_writeup_is_draft( $post_id ) ) {
@@ -3148,7 +3190,7 @@ add_action(
 		if ( $can_compose ) {
 			echo 'function refreshQueue(){var ids=$("#the-list tr[id^=\'post-\']").map(function(){return String(this.id||"").replace("post-","");}).get();if(!ids.length)return;$.post(ajaxurl,{action:"abh_writeup_queue_labels",_ajax_nonce:"' . esc_js( $nonce ) . '",ids:ids}).done(function(res){if(!res||!res.success||!res.data||!res.data.rows){window.location.reload();return;}paintQueue(res.data.rows,' . esc_js( $sort ) . ');}).fail(function(){window.location.reload();});}$(document).ajaxSuccess(function(e,xhr,settings){var data=settings&&settings.data;if(typeof data!=="string")return;if(!/(?:^|&)action=inline-save(?:&|$)/.test(data))return;setTimeout(refreshQueue,150);});';
 		}
-		echo 'if(typeof inlineEditPost==="undefined")return;var edit=inlineEditPost.edit;function paintPending(row){var status=row.find("select[name=_status]").val();var held=$.trim(row.find("input[name=abh_writeup_hold_at]").val());var isDraft=status==="abh_writeup_draft";var isHeld=held!==""&&!isDraft;row.find(".abh-quick-pending").toggle(isHeld||isDraft);row.find(".abh-quick-hold").toggle(isHeld);row.find(".abh-quick-pending-time").toggle(isDraft);row.find("input[name=abh_schedule_kind]").val(isHeld?"held":(isDraft?"pending":""));}inlineEditPost.edit=function(id){var result=edit.apply(this,arguments);var realId=typeof id==="object"?this.getId(id):id;var row=$("tr.inline-edit-row");var mark=$("#inline_"+realId+" .abh_writeup_draft").text();if(mark==="1"){row.find("select[name=_status]").val("abh_writeup_draft");}var pending=$.trim($("#inline_"+realId+" .abh_writeup_pending").text());row.find("input[name=abh_writeup_pending_at]").val(pending);var held=$.trim($("#inline_"+realId+" .abh_writeup_held").text());row.find("input[name=abh_writeup_hold_at]").val(held);paintPending(row);row.find("select[name=_status]").off("change.abhPending").on("change.abhPending",function(){paintPending(row);});return result;};});</script>';
+		echo 'if(typeof inlineEditPost==="undefined")return;var edit=inlineEditPost.edit;function paintPending(row){var status=row.find("select[name=_status]").val();var held=$.trim(row.find("input[name=abh_writeup_hold_at]").val());var isDraft=status==="abh_writeup_draft";var isHeld=held!==""&&!isDraft;row.find(".abh-quick-pending").toggle(isHeld||isDraft);row.find(".abh-quick-hold").toggle(isHeld);row.find(".abh-quick-pending-time").toggle(isDraft);row.find("input[name=abh_schedule_kind]").val(isHeld?"held":(isDraft?"pending":""));}inlineEditPost.edit=function(id){var result=edit.apply(this,arguments);var realId=typeof id==="object"?this.getId(id):id;var row=$("tr.inline-edit-row");var mark=$("#inline_"+realId+" .abh_writeup_draft").text();if(mark==="1"){row.find("select[name=_status]").val("abh_writeup_draft");}var pending=$.trim($("#inline_"+realId+" .abh_writeup_pending").text());row.find("input[name=abh_writeup_pending_at]").val(pending);var held=$.trim($("#inline_"+realId+" .abh_writeup_held").text());row.find("input[name=abh_writeup_hold_at]").val(held);paintPending(row);row.find("select[name=_status]").off("change.abhPending").on("change.abhPending",function(){paintPending(row);});return result;};/* A list page can come back with its row handler gone -- a tab that sat open across a deploy answers a Quick Edit click with nothing at all -- so a click that leaves no editor on screen is opened from here. */document.addEventListener("click",function(event){var button=event.target&&event.target.closest?event.target.closest("button.editinline, a.editinline"):null;if(!button||!button.closest("#the-list"))return;var row=button.closest("tr");var id=row&&row.id?String(row.id).replace("post-",""):"";if(!id)return;setTimeout(function(){if(document.getElementById("edit-"+id))return;button.setAttribute("aria-expanded","true");inlineEditPost.edit(button);},0);},true);});</script>';
 	}
 );
 
@@ -3659,6 +3701,63 @@ add_filter(
 	2
 );
 
+/**
+ * Movies list: move writeups back to Draft without taking the pages down.
+ *
+ * A movie page is the disc shelf and the search entry, so the bulk action only
+ * moves the writeup. It is the same move the Status column makes in Bulk edit
+ * when Writeup draft is the choice — one click instead of two.
+ */
+add_filter(
+	'bulk_actions-edit-movie',
+	function ( $actions ) {
+		if ( ! function_exists( 'abh_user_can_compose_writeup' ) || ! abh_user_can_compose_writeup() ) {
+			return $actions;
+		}
+		// The Trash list restores and deletes; a draft is not one of its moves.
+		if ( isset( $actions['untrash'] ) ) {
+			return $actions;
+		}
+		$actions['abh_writeup_draft'] = 'Move writeup to Draft';
+		return $actions;
+	}
+);
+
+add_filter(
+	'handle_bulk_actions-edit-movie',
+	function ( $sendback, $doaction, $post_ids ) {
+		if ( $doaction !== 'abh_writeup_draft' ) {
+			return $sendback;
+		}
+		if ( ! function_exists( 'abh_user_can_compose_writeup' ) || ! abh_user_can_compose_writeup() ) {
+			return $sendback;
+		}
+		$moved = 0;
+		$kept  = 0;
+		foreach ( (array) $post_ids as $post_id ) {
+			$post_id = (int) $post_id;
+			if ( $post_id < 1 || ! current_user_can( 'edit_post', $post_id ) || abh_writeup_is_draft( $post_id ) ) {
+				$kept++;
+				continue;
+			}
+			if ( abh_writeup_move_to_draft( $post_id ) ) {
+				$moved++;
+			} else {
+				$kept++;
+			}
+		}
+		return add_query_arg(
+			array(
+				'abh_drafted'    => $moved,
+				'abh_draft_kept' => $kept,
+			),
+			$sendback
+		);
+	},
+	10,
+	3
+);
+
 add_filter(
 	'views_edit-movie',
 	function ( $views ) {
@@ -3989,8 +4088,36 @@ add_action(
 			$second_label = function_exists( 'abh_writeup_default_clock_second_label' ) ? abh_writeup_default_clock_second_label() : '3:00 pm';
 			$drag_help    = 'Drag a ' . $noun . ' by the handle to move it — on a phone, press and drag the ☰ next to the title. Rows alternate ' . $first . ' and ' . $second_label . ', two films to a day.';
 		}
-		$extra = $held ? ' This changes the go-live time.' : ' Schedule on site is still the approval.';
+		$extra = $held
+			? ' This changes the go-live time. Move writeup to Draft in the bulk menu or the Status column in Bulk edit takes a writeup off the schedule and keeps the film page up.'
+			: ' Schedule on site is still the approval.';
 		echo '<div class="notice notice-info"><p>' . esc_html( $drag_help . $extra ) . '</p></div>';
+	}
+);
+
+/**
+ * What the Movies list bulk move to Draft did, counted.
+ */
+add_action(
+	'admin_notices',
+	function () {
+		if ( ! isset( $_GET['abh_drafted'] ) ) {
+			return;
+		}
+		$screen = function_exists( 'get_current_screen' ) ? get_current_screen() : null;
+		if ( ! $screen || $screen->base !== 'edit' || $screen->post_type !== 'movie' ) {
+			return;
+		}
+		$moved = (int) $_GET['abh_drafted'];
+		$kept  = isset( $_GET['abh_draft_kept'] ) ? (int) $_GET['abh_draft_kept'] : 0;
+		$msg   = $moved > 0
+			? 'Moved ' . ( 1 === $moved ? '1 writeup' : number_format_i18n( $moved ) . ' writeups' ) . ' to Draft. The movie pages stay up.'
+			: 'No writeups moved.';
+		if ( $kept > 0 ) {
+			$msg .= ' ' . ( 1 === $kept ? '1 was' : number_format_i18n( $kept ) . ' were' ) . ' already a draft.';
+		}
+		$class = $moved > 0 ? 'notice notice-success is-dismissible' : 'notice notice-warning is-dismissible';
+		echo '<div class="' . esc_attr( $class ) . '"><p>' . esc_html( $msg ) . '</p></div>';
 	}
 );
 
