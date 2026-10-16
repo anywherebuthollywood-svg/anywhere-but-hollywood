@@ -45,10 +45,12 @@ draft's sentence already has)
 and the echo check on the report it hands back, the shape the report is held to
 (findings, each part of a sentence judged on its own both ways, the part that
 failed, the word a claim the sources do carry hangs on it that they do not, read
-across the pages the check names rather than the one it had in mind, and the
-clause a sentence turns on among them, a word that narrows a record and a place a
+across the pages the check names rather than the one it had in mind, a page read
+whole with its own lead against its own sections, and the clause a sentence turns
+on among them, a word that narrows a record and a place a
 draft moves read off the page's own words for the setting, with a shooting note
-kept apart from it, a word laid over a whole cast read member by member with the
+kept apart from it, a place name read off the page's own spelling with the page's
+own alternates named, a word laid over a whole cast read member by member with the
 member that splits it named, a rank a draft gives a character read off the page's
 own words for him, a count a draft gives for a set of prizes read the same way off
 the page's own list and the ceremony's own winner with it, the count of members
@@ -89,6 +91,9 @@ with two sides and the page's quotation left as the quoted person's words,
 a hook's prizes read one at a time off the film's own award list with the page's
 own name for the festival and the prize and a nomination kept apart from a prize,
 and a name the draft never mentions given with the page's own words for the part,
+a hook's own name for a part read with the page's own words for the man and the
+page's own order for his career, and an addition read off the page's own words
+for it with the page's own cause kept,
 and a draft that ends on where a film stands taking the source's own count,
 stated the way a source states it rather than as a grouping the check assembled,
 that is worth building on, and that a clean report is not finished without when
@@ -98,7 +103,7 @@ is pinned by
 two PHP harnesses, neither of which calls the provider:
 
 ```bash
-# Offline: the handler against a stub WordPress. 412 assertions, no site.
+# Offline: the handler against a stub WordPress. 426 assertions, no site.
 docker run --rm -v "$PWD":/app php:7.4-cli php /app/tests/support/fact-check.php
 
 # Live: the real site's options, AJAX door and meter, and the films the check
