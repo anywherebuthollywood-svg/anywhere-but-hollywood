@@ -60,7 +60,10 @@ line each person stands on named, the room a scene happens in and the trade a ma
 does read off the page's own words for them, an office a draft gives a man read as a
 rank off the page's own words for him with the check's own sentence no place to
 leave that finding and a word the pages carry not traded down for a softer one of
-the check's own, a verb a draft lays over a list of deeds read deed by deed with
+the check's own, a relation a draft's sentence makes between two people read off the
+page's own words for the pair with the check's own softer word named as no page's,
+a job's orders read apart from the hit's own count with the page's own sentence
+keeping the one survivor, a verb a draft lays over a list of deeds read deed by deed with
 the pages' own thefts named in its place, the purpose clause a draft hangs over
 them read the same way against the page's own reason for each, a check's own count
 read against its own list,
@@ -93,7 +96,10 @@ own name for the festival and the prize and a nomination kept apart from a prize
 and a name the draft never mentions given with the page's own words for the part,
 a hook's own name for a part read with the page's own words for the man and the
 page's own order for his career, and an addition read off the page's own words
-for it with the page's own cause kept,
+for it with the page's own cause kept, and a protocol read as the page's own words
+for the device the draft rests on rather than a fact worth adding with the hook's
+menu left as the menu, and a hook's own name for a prize read with the page's own
+words for it,
 and a draft that ends on where a film stands taking the source's own count,
 stated the way a source states it rather than as a grouping the check assembled,
 that is worth building on, and that a clean report is not finished without when
@@ -103,7 +109,7 @@ is pinned by
 two PHP harnesses, neither of which calls the provider:
 
 ```bash
-# Offline: the handler against a stub WordPress. 426 assertions, no site.
+# Offline: the handler against a stub WordPress. 438 assertions, no site.
 docker run --rm -v "$PWD":/app php:7.4-cli php /app/tests/support/fact-check.php
 
 # Live: the real site's options, AJAX door and meter, and the films the check
