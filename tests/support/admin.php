@@ -284,6 +284,65 @@ if ( $action === 'schedule-check' ) {
 	return;
 }
 
+if ( $action === 'schedule-lock' ) {
+	// A second session editing the film holds the post lock, which is the state
+	// the list screen draws as a locked row and the heartbeat reports. Core
+	// ignores a lock whose holder has gone, so the holder is a real user here,
+	// and it is not the account the tests sign in with: a lock the reader holds
+	// themselves is not a lock at all.
+	$post = abh_test_schedule_movie();
+	if ( ! $post ) {
+		echo "\nABH_JSON:" . wp_json_encode( array( 'error' => 'missing test movie' ) ) . "\n";
+		return;
+	}
+	$test_user = abh_test_admin_user();
+	$others    = get_users(
+		array(
+			'role__in' => array( 'administrator', 'editor' ),
+			'exclude'  => array( $test_user ? (int) $test_user->ID : 0 ),
+			'number'   => 1,
+			'fields'   => 'ID',
+		)
+	);
+	$holder    = $others ? (int) $others[0] : 0;
+	if ( $holder < 1 ) {
+		echo "\nABH_JSON:" . wp_json_encode( array( 'error' => 'no second administrator' ) ) . "\n";
+		return;
+	}
+	if ( ! function_exists( 'wp_check_post_lock' ) ) {
+		require_once ABSPATH . 'wp-admin/includes/post.php';
+	}
+	update_post_meta( (int) $post->ID, '_edit_lock', time() . ':' . $holder );
+	echo "\nABH_JSON:" . wp_json_encode(
+		array(
+			'id'     => (int) $post->ID,
+			'holder' => $holder,
+			'check'  => (int) wp_check_post_lock( (int) $post->ID ),
+		)
+	) . "\n";
+	return;
+}
+
+if ( $action === 'schedule-unlock' ) {
+	// The other session closed the editor: the lock goes with it.
+	$post = abh_test_schedule_movie();
+	if ( ! $post ) {
+		echo "\nABH_JSON:" . wp_json_encode( array( 'error' => 'missing test movie' ) ) . "\n";
+		return;
+	}
+	delete_post_meta( (int) $post->ID, '_edit_lock' );
+	if ( ! function_exists( 'wp_check_post_lock' ) ) {
+		require_once ABSPATH . 'wp-admin/includes/post.php';
+	}
+	echo "\nABH_JSON:" . wp_json_encode(
+		array(
+			'id'    => (int) $post->ID,
+			'check' => (int) wp_check_post_lock( (int) $post->ID ),
+		)
+	) . "\n";
+	return;
+}
+
 if ( $action === 'schedule-setup' ) {
 	abh_test_schedule_cleanup();
 	$snapshot = array();

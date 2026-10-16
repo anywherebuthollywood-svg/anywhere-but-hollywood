@@ -231,6 +231,7 @@ tree. It was built for other reasons and it fits.
 | Scheduled publication + future go-live + Quick Edit | `editorial.php`, `abh_list=scheduled` |
 | Moving a scheduled writeup back to Draft, one film or in bulk | `editorial.php`, `abh_writeup_move_to_draft()`, Quick Edit's and Bulk Edit's Status column |
 | A Quick Edit click answered even when the page came back without its row handler | `editorial.php`, the movies list footer script |
+| Why Quick Edit is missing on a row another session is editing | Core, not the plugin: `_edit_lock` marks the row `wp-locked` and `list-tables.css` hides `.row-actions .inline` and `.trash` on it until the 150s window (`wp_check_post_lock()`) passes |
 | Source etiquette: budgets, cooldown, snapshot, off by default | `orbit.php`, `orbit-snapshot.php` |
 | Versioned schema migration | `ABH_LIBRARY_DB_VERSION` + `dbDelta` in `library-store.php` |
 | AI cost discipline | `tests/support/quota.php` |
