@@ -25,9 +25,10 @@ leg it generalises from.
   press of **Search Everything** and a daily thin pass both ask it, its rows join
   the answer, and `abh_claude_physical_known_block()` briefs the provider on them.
   No wiring is outstanding; only the row's switch and a walked copy are.
-- **Vinegar Syndrome is not code.** `grep -i vinegar` finds the register, this
-  doc's brief, and two label lists. There is no provider, no adapter, no walker
-  pointed at `vinegarsyndrome.com`.
+- **Vinegar Syndrome is not code.** It appears in three places, all of them
+  vocabulary: a label list in `disc-import.php`, the eBay brand list, and the
+  labels the provider prompt prefers. There is no provider, no adapter and no
+  walker pointed at `vinegarsyndrome.com`.
 - One store is a leg. Two stores, and a third, are a platform with a per-store
   config row — which is the whole point of the register's "one adapter"
   instruction.
