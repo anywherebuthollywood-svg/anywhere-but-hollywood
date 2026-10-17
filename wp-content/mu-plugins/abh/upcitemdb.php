@@ -524,8 +524,14 @@ function abh_upcitemdb_discs_from_text( $text ) {
 	return "";
 }
 
-function abh_upcitemdb_item_to_fields( $item, $facts ) {
-	if ( ! is_array( $item ) || ! abh_upcitemdb_item_matches( $item, $facts ) ) {
+function abh_upcitemdb_item_to_fields( $item, $facts, $trusted = false ) {
+	if ( ! is_array( $item ) ) {
+		return null;
+	}
+	// A lookup by barcode is the one search where the code is the query and the
+	// answer at once, so the title gate that guards a title search is skipped
+	// there: there is no title to match, only the barcode that was asked about.
+	if ( ! $trusted && ! abh_upcitemdb_item_matches( $item, $facts ) ) {
 		return null;
 	}
 	$blob   = abh_upcitemdb_item_blob( $item );
@@ -548,12 +554,9 @@ function abh_upcitemdb_item_to_fields( $item, $facts ) {
 	}
 	$upc = "";
 	foreach ( array( "upc", "ean", "gtin" ) as $key ) {
-		$digits = preg_replace( "/\D/", "", isset( $item[ $key ] ) ? (string) $item[ $key ] : "" );
-		if ( $digits !== "" && in_array( strlen( $digits ), array( 8, 12, 13, 14 ), true ) ) {
-			$upc = $digits;
-			if ( strlen( $upc ) === 13 && substr( $upc, 0, 1 ) === "0" ) {
-				$upc = substr( $upc, 1 );
-			}
+		$code = abh_upcitemdb_normalize_upc( isset( $item[ $key ] ) ? (string) $item[ $key ] : "" );
+		if ( $code !== "" ) {
+			$upc = $code;
 			break;
 		}
 	}
@@ -582,6 +585,63 @@ function abh_upcitemdb_item_to_fields( $item, $facts ) {
 		return abh_claude_sanitize_edition_row( $fields );
 	}
 	return function_exists( "abh_disc_sanitize_fields" ) ? abh_disc_sanitize_fields( $fields ) : $fields;
+}
+
+/**
+ * A barcode in the one spelling the rows use.
+ *
+ * Tests for a real code rather than a number: eight, twelve, thirteen, or
+ * fourteen digits, with the leading zero a thirteen-digit EAN carries dropped so
+ * that one pressing has one spelling here.
+ *
+ * @param string $value
+ * @return string
+ */
+function abh_upcitemdb_normalize_upc( $value ) {
+	$digits = preg_replace( "/\D/", "", (string) $value );
+	if ( ! in_array( strlen( $digits ), array( 8, 12, 13, 14 ), true ) ) {
+		return "";
+	}
+	if ( strlen( $digits ) === 13 && substr( $digits, 0, 1 ) === "0" ) {
+		$digits = substr( $digits, 1 );
+	}
+	return $digits;
+}
+
+/**
+ * What UPCitemdb says a barcode is.
+ *
+ * The lookup endpoint takes the code itself, so this is the one ask that does
+ * not need the film to be named, and the item that comes back is the database's
+ * reading of the code rather than a title match that happened to look right.
+ * An item whose own barcode is not the one asked about is dropped: the endpoint
+ * answers about a press of a disc, and a neighbour's code is not an answer to
+ * this question.
+ *
+ * @param string $upc   The barcode, with or without separators.
+ * @param array  $facts Film facts, for the year and the format read.
+ * @return array|WP_Error Fields for that barcode; empty when it is not on file.
+ */
+function abh_upcitemdb_upc_lookup_fields( $upc, $facts = array() ) {
+	$code = abh_upcitemdb_normalize_upc( $upc );
+	if ( $code === "" ) {
+		return array();
+	}
+	$items = abh_upcitemdb_lookup_items( array( $code ) );
+	if ( is_wp_error( $items ) ) {
+		return $items;
+	}
+	foreach ( (array) $items as $item ) {
+		if ( ! is_array( $item ) ) {
+			continue;
+		}
+		$fields = abh_upcitemdb_item_to_fields( $item, is_array( $facts ) ? $facts : array(), true );
+		if ( ! $fields || (string) $fields["upc"] !== $code ) {
+			continue;
+		}
+		return $fields;
+	}
+	return array();
 }
 
 function abh_upcitemdb_search_base( $title, $facts ) {

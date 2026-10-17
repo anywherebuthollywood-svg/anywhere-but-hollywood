@@ -582,6 +582,100 @@ function abh_physical_catalog_leg( $provider, $editions, $facts, $prompt ) {
 }
 
 /**
+ * One catalog's answer for a barcode.
+ *
+ * Only a barcode database can be handed a code. The shop and the market are
+ * searched by title, so they have no way to answer about a number, and a
+ * provider that cannot answer says nothing rather than guessing.
+ *
+ * @param string $provider
+ * @param string $upc
+ * @param array  $facts
+ * @return array Fields, or empty when this provider has no answer.
+ */
+function abh_physical_catalog_upc_leg( $provider, $upc, $facts = array() ) {
+	if ( $provider === 'upcitemdb' && function_exists( 'abh_upcitemdb_upc_lookup_fields' ) ) {
+		$fields = abh_upcitemdb_upc_lookup_fields( $upc, $facts );
+		return is_array( $fields ) ? $fields : array();
+	}
+	return array();
+}
+
+/**
+ * What the saved databases say this barcode is.
+ *
+ * The same order the title search runs in, so the database that leads an
+ * answer is the one that leads the reading of a code.
+ *
+ * @param string $upc
+ * @param array  $facts
+ * @return array
+ */
+function abh_physical_catalog_upc_fields( $upc, $facts = array() ) {
+	foreach ( abh_physical_catalog_entries() as $entry ) {
+		if ( ! abh_physical_catalog_usable( $entry ) ) {
+			continue;
+		}
+		$fields = abh_physical_catalog_upc_leg(
+			isset( $entry['provider'] ) ? $entry['provider'] : '',
+			$upc,
+			$facts
+		);
+		if ( $fields ) {
+			return $fields;
+		}
+	}
+	return array();
+}
+
+/**
+ * Let the databases answer for the barcodes a provider named.
+ *
+ * A provider row that carries a UPC is the one row where the code is worth more
+ * than the title: the barcode names a single pressing, so the database is asked
+ * what that code is, and where it answers, the database's reading of the edition
+ * is the one the row keeps. The provider's own fields survive only in the blanks
+ * the database left, because the code is the provider's claim and the catalog is
+ * what checks it. Where no catalog answers the row is left exactly as the
+ * provider wrote it: an unchecked barcode is evidence, it is just not authority.
+ *
+ * This is what makes a looked-up barcode authoritative for its own edition
+ * rather than for the film: only the row that named the code is rewritten, so a
+ * second pressing of the same film keeps what its own provider said.
+ *
+ * @param array $rows  Provider rows.
+ * @param array $facts Film facts, for the year and the format read.
+ * @return array
+ */
+function abh_physical_upc_confirmed_rows( $rows, $facts = array() ) {
+	$rows = is_array( $rows ) ? $rows : array();
+	if ( ! $rows || ! function_exists( 'abh_edition_merge_fields' ) ) {
+		return $rows;
+	}
+	foreach ( $rows as $i => $row ) {
+		if ( ! is_array( $row ) ) {
+			continue;
+		}
+		$upc = isset( $row['upc'] ) ? trim( (string) $row['upc'] ) : '';
+		if ( $upc === '' ) {
+			continue;
+		}
+		$fields = abh_physical_catalog_upc_fields( $upc, $facts );
+		if ( ! $fields ) {
+			continue;
+		}
+		// The database leads, so it is the base of the merge: a field both rows
+		// carry is kept from the catalog, and the provider only closes the blanks
+		// the catalog left. A key the merge does not carry at all — a provider's
+		// own note, its own key — stays with the row beside it, which is why the
+		// merged row leads and the row only adds what it has and the merge lacks.
+		$merged     = abh_edition_merge_fields( $fields, $row );
+		$rows[ $i ] = array_merge( $merged, array_diff_key( $row, $merged ) );
+	}
+	return $rows;
+}
+
+/**
  * Run the configured catalogs: the row that leads first, then each row behind it
  * in the saved order. A provider that is not set up yet is skipped, not failed,
  * and so is a row whose switch is off: the switch keeps the key without spending

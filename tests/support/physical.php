@@ -1821,7 +1821,18 @@ if ( $action === 'thin-fallback' ) {
 	$on_body = is_array( $on_body ) ? $on_body : array();
 	$on_queue = abh_physical_thin_queue_get();
 	$meter    = abh_claude_usage_store();
-	$on_requests = count( $sent );
+	// The provider door and the catalogs behind it are counted apart: the pass
+	// asks the provider once per film, and then asks a database about each
+	// barcode the provider named, which is the check every looked-up code gets.
+	$on_requests = 0;
+	$on_catalog  = 0;
+	foreach ( $sent as $call ) {
+		if ( false !== strpos( (string) $call['url'], 'upcitemdb' ) ) {
+			$on_catalog++;
+		} elseif ( false !== strpos( (string) $call['url'], 'deepseek' ) ) {
+			$on_requests++;
+		}
+	}
 	$on_mails    = count( $mails );
 	$first_mail  = $mails ? $mails[0] : array();
 	$on_key      = $sent ? (string) $sent[0]['args']['headers']['x-api-key'] : '';
@@ -1863,6 +1874,7 @@ if ( $action === 'thin-fallback' ) {
 		'on_asked'             => isset( $on['asked'] ) ? (int) $on['asked'] : -1,
 		'on_films'             => isset( $on['films'] ) ? count( $on['films'] ) : -1,
 		'on_requests'          => $on_requests,
+		'on_catalog_asks'      => $on_catalog,
 		'on_url'               => $on_url,
 		'on_deepseek_key'      => '' !== $on_key && $on_key === $key,
 		'on_anthropic_key'     => $on_home,
@@ -2834,6 +2846,140 @@ if ( $action === 'search-provider' ) {
 	}
 
 	abh_test_physical_json( array( 'deepseek' => $deep, 'off' => $off, 'claude' => $claude, 'settings_back' => $back ) );
+	return;
+}
+
+/**
+ * A barcode a provider names is looked up, and the database that answers it is
+ * what the row keeps.
+ *
+ * The provider leg never sees the film (a real search only ever returns rows for
+ * the film it was asked about), so the stub answers the code with a Kino Lorber
+ * Blu-ray whose own text says 2019, and the row a provider wrote says 1994: the
+ * year the film came out. What the databases say about the code wins, and the
+ * row beside it, which named no code, is left alone. With no database set up,
+ * nothing is asked and the provider's own reading stands.
+ */
+if ( $action === 'barcode' ) {
+	$barcode = '012345678905';
+	$facts   = array( 'title' => 'ABH Playwright Barcode', 'year' => 1994 );
+	$rows    = array(
+		array(
+			'format'  => 'blu-ray',
+			'label'   => 'Kino',
+			'year'    => '1994',
+			'country' => '',
+			'region'  => '',
+			'upc'     => $barcode,
+			'note'    => 'ABH play barcode',
+		),
+		array(
+			'format' => 'vhs',
+			'label'  => '',
+			'year'   => '1998',
+			'upc'    => '',
+		),
+	);
+	$calls  = 0;
+	$lookup = '';
+	$stub   = function ( $preempt, $args, $url ) use ( &$calls, &$lookup, $barcode ) {
+		$url = (string) $url;
+		if ( false === strpos( $url, 'api.upcitemdb.com' ) ) {
+			return $preempt;
+		}
+		$calls++;
+		$lookup = $url;
+		return array(
+			'headers'  => array(),
+			'body'     => wp_json_encode(
+				array(
+					'code'  => 'OK',
+					'total' => 1,
+					'items' => array(
+						array(
+							'title'       => 'ABH Playwright Barcode Blu-ray',
+							'brand'       => 'Kino Lorber',
+							'upc'         => $barcode,
+							'category'    => 'Movies & TV > Blu-ray',
+							'description' => 'United States, Region A, 2019, 2 Discs',
+						),
+					),
+				)
+			),
+			'response' => array( 'code' => 200, 'message' => 'OK' ),
+			'cookies'  => array(),
+			'filename' => null,
+		);
+	};
+
+	// A cached answer would read as a database that was never asked, so the code's
+	// own cache entry is cleared before the request is counted.
+	delete_transient( abh_upcitemdb_cache_key( 'lookup:' . $barcode ) );
+
+	$snapshot = get_option( 'abh_physical_catalogs', null );
+	update_option(
+		'abh_physical_catalogs',
+		abh_physical_catalog_entries_from_post(
+			array(
+				'a1' => array(
+					'provider' => 'upcitemdb',
+					'key'      => 'ABHPLAYWRIGHTBARCODEKEY00000001',
+					'enabled'  => '1',
+				),
+			),
+			array()
+		),
+		false
+	);
+	add_filter( 'pre_http_request', $stub, 10, 3 );
+	$confirmed = abh_physical_upc_confirmed_rows( $rows, $facts );
+	remove_filter( 'pre_http_request', $stub, 10 );
+	$asked        = $calls;
+	$asked_lookup = $lookup;
+	delete_transient( abh_upcitemdb_cache_key( 'lookup:' . $barcode ) );
+
+	// The code is the only thing that is asked about: a row that named nothing has
+	// nothing to check, so it is not looked up, and its own reading stands. The
+	// catalog is left saved here — UPCitemdb answers on a blank key, so clearing
+	// the list would change nothing — which is what makes this ask count the one
+	// thing this rule is about.
+	$calls = 0;
+	$lookup = '';
+	add_filter( 'pre_http_request', $stub, 10, 3 );
+	$unasked = abh_physical_upc_confirmed_rows( array( $rows[1] ), $facts );
+	remove_filter( 'pre_http_request', $stub, 10 );
+	$bare        = $calls;
+	$blind_lookup = $lookup;
+	delete_transient( abh_upcitemdb_cache_key( 'lookup:' . $barcode ) );
+	if ( is_array( $snapshot ) && $snapshot ) {
+		update_option( 'abh_physical_catalogs', $snapshot, false );
+	} else {
+		delete_option( 'abh_physical_catalogs' );
+	}
+
+	$row = isset( $confirmed[0] ) && is_array( $confirmed[0] ) ? $confirmed[0] : array();
+	$off = isset( $unasked[0] ) && is_array( $unasked[0] ) ? $unasked[0] : array();
+
+	abh_test_physical_json(
+		array(
+			'asked'          => $asked,
+			'lookup_path'    => false !== strpos( $asked_lookup, 'lookup?' ),
+			'lookup_code'    => false !== strpos( $asked_lookup, 'upc=' . $barcode ),
+			'year'           => isset( $row['year'] ) ? (string) $row['year'] : '',
+			'country'        => isset( $row['country'] ) ? (string) $row['country'] : '',
+			'label'          => isset( $row['label'] ) ? (string) $row['label'] : '',
+			'upc'            => isset( $row['upc'] ) ? (string) $row['upc'] : '',
+			'region_read'    => in_array( isset( $row['region'] ) ? (string) $row['region'] : '', array( 'bd-a', 'A' ), true ),
+			'format'         => isset( $row['format'] ) ? (string) $row['format'] : '',
+			'note_kept'      => isset( $row['note'] ) ? (string) $row['note'] : '',
+			'beside_year'    => isset( $confirmed[1]['year'] ) ? (string) $confirmed[1]['year'] : '',
+			'rows'           => count( $confirmed ),
+			'asked_blind'    => $bare,
+			'blind_url'      => $blind_lookup,
+			'off_year'       => isset( $off['year'] ) ? (string) $off['year'] : '',
+			'restored'       => get_option( 'abh_physical_catalogs', null ) === $snapshot,
+		)
+	);
 	return;
 }
 

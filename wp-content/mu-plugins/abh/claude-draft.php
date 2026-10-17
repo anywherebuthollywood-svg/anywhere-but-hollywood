@@ -2627,7 +2627,9 @@ function abh_claude_physical_messages( $facts, $examples, $prompt = '' ) {
 		. 'Do not include citations, source names, URLs, or commentary. '
 		. 'Output JSON only, with this shape: {"editions":[{"format":"blu-ray","label":"","year":"","country":"","region":"","upc":""}]}. '
 		. 'format must be one of: ' . $formats . '. '
-		. 'year is a 4-digit year when known. country is an ISO country code or country name. '
+		. 'year is a 4-digit year when known, and it is the year this edition was released, not the year the film was first shown: '
+		. 'a 1994 film reissued on Blu-ray in 2019 is year 2019, and an edition whose own release year the search does not give takes an empty year rather than the film\'s. '
+		. 'country is an ISO country code or country name. '
 		. 'region is a disc region such as A, B, C, 1, 2, or free. upc is digits only when search found a barcode. '
 		. 'If no editions are found, return {"editions":[]}.';
 	$user = "Film:\n\n" . abh_claude_format_facts( $facts );
@@ -2764,6 +2766,47 @@ function abh_claude_editions_from_response( $text ) {
 		}
 	}
 	return $out;
+}
+
+/**
+ * Drop a provider's year where the format makes it impossible.
+ *
+ * The row's year is the year that pressing was released. A provider searching
+ * for discs knows the film's own year better than any disc's, so a row that
+ * repeats it is the theatrical year echoed back: a 1994 film's Blu-ray row
+ * claiming 1994 cannot be dated, because no Blu-ray shipped in 1994. The film's
+ * year is already on the film, so the year is emptied rather than stored, and
+ * the editor fills it from an edition that names its own release year. A format
+ * that existed in the film's own year keeps the year: a 1998 film's DVD row
+ * claiming 1998 may well be right.
+ *
+ * @param array $editions Rows from a provider, already sanitized.
+ * @param array $facts    Film facts, for the year the film was released.
+ * @return array
+ */
+function abh_claude_edition_media_years( $editions, $facts ) {
+	$editions = is_array( $editions ) ? $editions : array();
+	$facts    = is_array( $facts ) ? $facts : array();
+	$film     = isset( $facts['year'] ) ? trim( (string) $facts['year'] ) : '';
+	if ( ! preg_match( '/^\d{4}$/', $film ) ) {
+		return $editions;
+	}
+	if ( ! function_exists( 'abh_edition_year_plausible' ) ) {
+		return $editions;
+	}
+	foreach ( $editions as $i => $row ) {
+		if ( ! is_array( $row ) ) {
+			continue;
+		}
+		$year = isset( $row['year'] ) ? trim( (string) $row['year'] ) : '';
+		if ( $year !== $film ) {
+			continue;
+		}
+		if ( ! abh_edition_year_plausible( $year, isset( $row['format'] ) ? $row['format'] : '' ) ) {
+			$editions[ $i ]['year'] = '';
+		}
+	}
+	return $editions;
 }
 
 /**
@@ -3054,6 +3097,15 @@ function abh_claude_physical_from_provider( $facts, $examples, $prompt = '' ) {
 	$editions = abh_claude_editions_from_response( $text );
 	if ( ! $editions ) {
 		return new WP_Error( 'abh_claude_empty', $label . ' did not find disc editions. Try again or add them by hand.' );
+	}
+	// Two passes over what the provider wrote, in this order: a year the format
+	// makes impossible goes first, because it is the provider's own mistake, and
+	// then the databases answer for the barcodes it named, because a looked-up
+	// code outranks the title the row was found under. See
+	// abh_claude_edition_media_years() and abh_physical_upc_confirmed_rows().
+	$editions = abh_claude_edition_media_years( $editions, $facts );
+	if ( function_exists( 'abh_physical_upc_confirmed_rows' ) ) {
+		$editions = abh_physical_upc_confirmed_rows( $editions, $facts );
 	}
 	return $editions;
 }

@@ -218,8 +218,9 @@ waits on the answer — or `wp abh physical-thin-search [--limit=<n>] [--id=<n>]
 spends nothing.
 
 ```bash
-# Offline: the meter, the request builder, and the disc search's routing against a
-# stub WordPress. 333 assertions, no site.
+# Offline: the meter, the request builder, the disc search's routing, and the
+# barcode a database answers for — the lookup included, with its own HTTP call
+# answered from the queue — against a stub WordPress. 392 assertions, no site.
 docker run --rm -v "$PWD":/app php:7.4-cli php /app/tests/support/claude-meter.php
 
 # Live: the real options and the real request builder, switched to each provider in
@@ -234,6 +235,14 @@ docker exec -e ABH_TEST_ACTION=search-provider \
 # is mailed, and which provider and key the request carries — with DeepSeek answered
 # here. Prints ABH_JSON: for `tests/physical.spec.js` to assert against.
 docker exec -e ABH_TEST_ACTION=thin-fallback \
+  -u www-data -w /www/kinsta/public/anywherebuthollywood devkinsta_fpm \
+  wp --allow-root eval-file /www/kinsta/public/anywherebuthollywood/tests/support/physical.php
+
+# Live: the barcode rule against the real catalogs — the code handed to the lookup
+# itself, the database's reading of the edition leading the row that named it, and
+# the row beside it, which named none, left as written. UPCitemdb is answered here,
+# so nothing is spent and no key is needed. Prints ABH_JSON: for the spec above.
+docker exec -e ABH_TEST_ACTION=barcode \
   -u www-data -w /www/kinsta/public/anywherebuthollywood devkinsta_fpm \
   wp --allow-root eval-file /www/kinsta/public/anywherebuthollywood/tests/support/physical.php
 ```

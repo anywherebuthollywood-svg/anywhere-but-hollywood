@@ -364,6 +364,148 @@ function abh_disc_match_region( $value ) {
 	return isset( $map[ $raw ] ) ? $map[ $raw ] : "";
 }
 
+/**
+ * The countries that share a disc region, one row per region.
+ *
+ * Only countries listed in abh_disc_countries() are named, and only where the
+ * region is settled: a country that is left out has no region on file, which is
+ * not the same as a country whose discs are region free. The table is here to
+ * catch the obvious contradiction, a United States pressing offered as Region 2,
+ * and nothing finer than that.
+ *
+ * DVD is the 1996 map: the United States, Canada, and Puerto Rico are 1, Japan
+ * and most of Europe are 2, Hong Kong and South Korea are 3, and Mexico is 1 and
+ * 4 both. Blu-ray is looser: the Americas and East Asia share A, Europe and the
+ * Commonwealth are B, and Africa is reached by a European and an Asian pressing
+ * at once, so the continent is listed under B and C and a claim of either stands.
+ *
+ * @return array[] Each row: kind (dvd|bd), region key, space-separated ISO codes.
+ */
+function abh_disc_region_groups() {
+	// The continent on one line. The same countries are region 5 on DVD and
+	// arrive on Blu-ray as B and as C, so they are named once and used three
+	// times rather than drifting apart across three lists.
+	$africa = "DZ AO BJ BW BF BI CM CV CF TD KM CG CD CI DJ EG GQ ER SZ ET GA GM GH GN GW KE LR LY MG MW ML MR MU MA MZ NE NG RW ST SN SC SL SO SD SS TZ TG TN UG ZM ZW";
+	return array(
+		array( "kind" => "dvd", "region" => "dvd-1", "countries" => "US CA PR" ),
+		array( "kind" => "dvd", "region" => "dvd-2", "countries" => "AT BE BG HR CY CZ DK EE FI FR DE GR HU IE IT LV LT LU MT NL PL PT RO SK SI ES SE GB CH NO IS LI AD MC SM VA JP EG IL TR SA AE QA KW BH OM JO LB SY IQ IR YE ZA LS SZ" ),
+		array( "kind" => "dvd", "region" => "dvd-3", "countries" => "HK MO TW KR TH VN MY SG ID PH KH LA MM BN" ),
+		array( "kind" => "dvd", "region" => "dvd-4", "countries" => "AU NZ MX AR BO BR CL CO CR CU DO EC SV GT HN HT JM NI PA PE PY UY VE TT BB BS BZ GD GY SR AG DM KN LC VC FJ PG WS TO VU SB" ),
+		array( "kind" => "dvd", "region" => "dvd-5", "countries" => $africa . " IN PK BD LK NP BT MV AF RU UA BY MD GE AM AZ KZ UZ TM KG TJ MN KP" ),
+		array( "kind" => "dvd", "region" => "dvd-6", "countries" => "CN" ),
+		array( "kind" => "bd", "region" => "bd-a", "countries" => "US CA PR MX AR BO BR CL CO CR CU DO EC SV GT HN HT JM NI PA PE PY UY VE TT BB BS BZ GD GY SR AG DM KN LC VC JP HK MO TW KR TH VN MY SG ID PH KH LA MM BN" ),
+		array( "kind" => "bd", "region" => "bd-b", "countries" => "AT BE BG HR CY CZ DK EE FI FR DE GR HU IE IT LV LT LU MT NL PL PT RO SK SI ES SE GB CH NO IS LI AD MC SM VA AU NZ FJ PG WS TO VU SB IL TR SA AE QA KW BH OM JO LB SY IQ IR YE ZA LS SZ " . $africa ),
+		// Southern Africa is reached as B through Europe and as C through Asia,
+		// so both keys stand for it; the rest of the continent is in $africa.
+		array( "kind" => "bd", "region" => "bd-c", "countries" => "CN IN PK BD LK NP BT MV AF RU UA BY MD GE AM AZ KZ UZ TM KG TJ MN KP ZA LS " . $africa ),
+	);
+}
+
+/**
+ * The region keys on file for a country, split by disc format.
+ *
+ * @param string $country ISO code, country name, or empty.
+ * @return array dvd => keys, bd => keys; both empty when the country is unknown.
+ */
+function abh_disc_country_regions( $country ) {
+	static $map = null;
+	if ( $map === null ) {
+		$map = array();
+		foreach ( abh_disc_region_groups() as $group ) {
+			foreach ( preg_split( "/\s+/", trim( $group["countries"] ) ) as $code ) {
+				if ( $code === "" ) {
+					continue;
+				}
+				if ( ! isset( $map[ $code ][ $group["kind"] ] ) ) {
+					$map[ $code ][ $group["kind"] ] = array();
+				}
+				$map[ $code ][ $group["kind"] ][] = $group["region"];
+			}
+		}
+	}
+	$country = abh_disc_match_country( $country );
+	return isset( $map[ $country ] ) ? $map[ $country ] : array();
+}
+
+/**
+ * Which zone kind a region key is, if it is a zone at all.
+ *
+ * Region free, A+B+C, NTSC, and PAL are not zones a country can contradict, so
+ * they answer empty and fit everywhere.
+ *
+ * @param string $region
+ * @return string dvd|bd|""
+ */
+function abh_disc_region_kind( $region ) {
+	$region = abh_disc_match_region( $region );
+	if ( in_array( $region, array( "", "free", "dvd-0", "bd-abc", "ntsc", "pal" ), true ) ) {
+		return "";
+	}
+	if ( strpos( $region, "dvd-" ) === 0 ) {
+		return "dvd";
+	}
+	if ( strpos( $region, "bd-" ) === 0 ) {
+		return "bd";
+	}
+	return "";
+}
+
+/**
+ * Whether a region can belong to a country.
+ *
+ * True when either side is unknown. The rule is here to catch a contradiction,
+ * not to demand a zone list, so a disc we cannot place is never refused.
+ *
+ * @param string $region  As stored, or as a provider wrote it.
+ * @param string $country ISO code, country name, or empty.
+ * @return bool
+ */
+function abh_disc_region_fits_country( $region, $country ) {
+	$kind = abh_disc_region_kind( $region );
+	if ( $kind === "" ) {
+		return true;
+	}
+	$country = abh_disc_match_country( $country );
+	if ( $country === "" ) {
+		return true;
+	}
+	$known = abh_disc_country_regions( $country );
+	if ( empty( $known[ $kind ] ) ) {
+		return true;
+	}
+	return in_array( abh_disc_match_region( $region ), $known[ $kind ], true );
+}
+
+/**
+ * Whether a region can belong to a format.
+ *
+ * A DVD region code on a Blu-ray, or a Blu-ray zone on a tape, is a
+ * contradiction rather than a second fact. UHD shares Blu-ray's zones.
+ *
+ * @param string $region
+ * @param string $format
+ * @return bool
+ */
+function abh_disc_region_fits_format( $region, $format ) {
+	$region = abh_disc_match_region( $region );
+	$format = sanitize_key( $format );
+	if ( $region === "" || $format === "" ) {
+		return true;
+	}
+	if ( $region === "ntsc" || $region === "pal" ) {
+		// A video system, so tape and the DVD era, never a Blu-ray.
+		return in_array( $format, array( "dvd", "vhs", "betamax", "laserdisc", "other" ), true );
+	}
+	$kind = abh_disc_region_kind( $region );
+	if ( $kind === "dvd" ) {
+		return $format === "dvd";
+	}
+	if ( $kind === "bd" ) {
+		return in_array( $format, array( "blu-ray", "uhd" ), true );
+	}
+	return true;
+}
+
 function abh_disc_region_label( $stored ) {
 	$key = abh_disc_match_region( $stored );
 	if ( $key === "" ) {

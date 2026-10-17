@@ -482,6 +482,10 @@ test.describe('physical media refresh', () => {
     expect(thin.on_asked).toBe(2);
     expect(thin.on_films).toBe(2);
     expect(thin.on_requests).toBe(2);
+    // Each barcode the provider named is then handed to the databases, which is
+    // the same check a looked-up code gets everywhere else in the import — so a
+    // pass that fills a film also confirms the codes it filled it with.
+    expect(thin.on_catalog_asks).toBe(3);
     // DeepSeek only: its door, its key, its model, and no Claude header or key.
     expect(thin.on_url_is_deepseek).toBe(true);
     expect(thin.on_anthropic_key).toBe(false);
@@ -986,5 +990,32 @@ test.describe('physical media refresh', () => {
     expect(check.restored).toBe(true);
     expect(check.rows_left).toBe(0);
     expect(check.cooling).toBe(false);
+  });
+
+  test('a barcode a provider names is answered by the database', () => {
+    const check = wp('barcode');
+    // The code is handed to the lookup itself, which is the one search that does
+    // not need the film: a title search for this film would never find this row.
+    expect(check.asked).toBe(1);
+    expect(check.lookup_path).toBe(true);
+    expect(check.lookup_code).toBe(true);
+    // The database's reading of the code is what the row keeps: the edition's own
+    // release year rather than the year the film came out, and the country, the
+    // region, the label, and the format that came with it.
+    expect(check.year).toBe('2019');
+    expect(check.country).toBe('US');
+    expect(check.region_read).toBe(true);
+    expect(check.format).toBe('blu-ray');
+    expect(check.upc).toBe('012345678905');
+    expect(check.label).toBe('Kino Lorber');
+    // A field the merge does not carry at all stays with the row beside it.
+    expect(check.note_kept).toBe('ABH play barcode');
+    // The row that named no code is a different pressing, is not looked up, and is
+    // left exactly as written.
+    expect(check.rows).toBe(2);
+    expect(check.beside_year).toBe('1998');
+    expect(check.asked_blind).toBe(0);
+    expect(check.off_year).toBe('1998');
+    expect(check.restored).toBe(true);
   });
 });

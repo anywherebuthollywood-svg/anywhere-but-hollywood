@@ -54,9 +54,12 @@ Two fields and a history.
 | `oop` | Gone | VS `sold-out-oop`; Orbit `available = 0` |
 | `back_in_print` | Reissued after being `oop` | A handle reappearing in `preorder` after an `oop` |
 
-**`abh_disc_street_date`** — `Y-m-d`, when this pressing ships. `abh_disc_year` stays: the
-year is when the *film* was made, the street date is when the *edition* lands, and they are
-different questions.
+**`abh_disc_street_date`** — `Y-m-d`, when this pressing ships. `abh_disc_year` stays, and it is
+read as the edition's own release year, the one a label's listing carries and both barcode
+databases already scan for while excluding the film's year; the street date adds the day the
+pressing lands, which is what a coming-soon state needs and a year cannot express. See
+"How two readings of one edition settle" in §2 for how a row that repeats the film's own year
+instead is handled.
 
 **`abh_disc_status_log`** — the transitions. Not a nice-to-have: **an alert is a transition,
 not a state.** A title sitting in `going-out-of-print` on the day the collection is first
@@ -108,6 +111,55 @@ which are two separate problems and neither is fixed by scraping harder: its row
 exactly the dedupe and merge this site already does itself, with none of the licence and none
 of the stability. It is a good page to link a reader to and a poor thing to build on.
 *Link out; do not ingest.*
+
+### How two readings of one edition settle
+
+Every source above describes the same pressing differently, so the import path needs a rule for
+each kind of disagreement rather than a vote. Three rules, and each one is a named function:
+
+**A blank fills, unless geography contradicts it.** The default is belief: a provider that knows
+a country, a year, a barcode, or a disc count for an edition the row on file left blank closes
+that blank. Geography is the exception, because the two fields are not independent claims —
+country and region describe one pressing, so a `dvd-2` on a United States row is a contradiction
+rather than a second fact, and writing it would leave the row answering its own question twice.
+`abh_edition_fill_guard()` holds the merge back (`abh_edition_merge_fields()` fills through it),
+and it asks `abh_disc_region_fits_country()` / `abh_disc_region_fits_format()` from the
+vocabulary in `disc-geo.php` — the same table the region picker and the geo warnings already
+read, so a code is never valid in one place and invalid in another. Two details matter: an
+*unknown* on either side fits everything, because the guard exists to catch a contradiction and
+not to enforce a code, and a DVD zone never fits a Blu-ray (UHD shares the Blu-ray zones).
+`abh_edition_geography_guard()` runs the same test on the way *out*, in
+`abh_edition_annotate_search()`, so the editor is never offered a fill that the save would
+refuse.
+
+**A looked-up barcode is authoritative for its own edition — and only its own.** A provider row
+that carries a UPC is the one row where the code is worth more than the title, because the code
+names a single pressing. `abh_physical_upc_confirmed_rows()` hands each such code to
+`abh_physical_catalog_upc_fields()`, which asks the saved databases in their configured order
+over that code alone — a lookup by barcode is the one search that does not need the film named,
+which is why a row no title search would surface can still be checked, and UPCitemdb answers on a
+blank key, so a row with a code is checked even where no key is saved. Where a database answers,
+its reading is the base of the merge and the provider's fields survive only in the blanks the
+database left: the code is the provider's claim and the catalog is what checks it. A key the
+merge does not carry at all — a provider's own note, a key of its own — stays with the row beside
+it, because only the fields both readings can hold are settled by the direction of the merge.
+Only the row that named the code is rewritten, so a second pressing of the same film keeps what
+its own provider said, and a row with no barcode is not looked up at all: it is left exactly as
+written, because an unchecked barcode is evidence, it is just not authority. Upstream of this,
+`abh_edition_merge_fields()` still lets the row holding any barcode lead a merge, and
+`abh_add_edition()` still keeps the row that has one when a search agrees with a row on file.
+
+**The media year beats the theatrical year.** A row's year dates the pressing, which is what both
+database legs already compute: they read the edition's own release year out of the listing and
+deliberately exclude the film's year from that scan (`abh_upcitemdb_item_to_fields()`,
+`abh_upcmdb_record_to_fields()`). The provider leg is now told the same thing — the search prompt
+asks for the year *this edition* was released, not the year the film was first shown — and the
+echo is caught where a prompt cannot be trusted: `abh_claude_edition_media_years()` empties a row
+whose year repeats the film's own year on a format that did not exist yet, since no Blu-ray
+shipped in 1994 and no DVD in 1994, so a 1994 film's row claiming 1994 is the theatrical year
+rather than a date (`abh_edition_format_year_floor()` / `abh_edition_year_plausible()`). A VHS
+carrying the film's own year is left alone, because that year is possible. The film's year is on
+the film; repeating it on every edition adds nothing, so an empty year is the better answer.
 
 ## 3. The per-film catalog, made worth looking at
 
