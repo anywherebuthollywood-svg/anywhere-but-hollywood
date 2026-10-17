@@ -54,9 +54,10 @@ disc search and shipped switched off, and the combined **Search Everything** pre
 and the daily thin pass ask it when it is on. What is still unbuilt is the Shopify
 adapter that would point the same machinery at Vinegar Syndrome — see
 `shopify-adapter.md`.
-The two TMDB records added here travel with the writeup work on
-`writeup-draft-enhancements`, because that is where the fact-check prompt they came
-out of and the borrowing check they were measured with both live.
+
+The two TMDB records travel with the writeup work they came out of, which is on
+`main` beside them: that is where the fact-check prompt they were measured with
+and the borrowing check both live.
 `tmdb-prose-audit.md` is the exception: a record of what was measured, not a
 proposal.
 
