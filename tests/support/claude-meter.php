@@ -1397,6 +1397,76 @@ is_same( 'an edition that names its own release year keeps it', '2019', $years[1
 is_same( 'a tape released in the film year keeps it', '1994', $years[2]['year'] );
 is_same( 'a year the format allows is kept', '2006', $years[3]['year'] );
 is_same( 'a film whose own year the disc names is untouched', '1998', abh_claude_edition_media_years( array( array( 'format' => 'dvd', 'year' => '1998' ) ), array( 'year' => '1998' ) )[0]['year'] );
+// The film's year is one way a wrong year arrives, not the only one: a product
+// filed under the film's Japanese year says 1962 for a film the record dates
+// 1963, and the format forbids it just the same.
+is_same( 'a year the film does not carry but the format forbids is dropped too', '', abh_claude_edition_media_years( array( array( 'format' => 'blu-ray', 'year' => '1962' ) ), array( 'year' => '1963' ) )[0]['year'] );
+is_same( 'and the DVD beside it', '', abh_claude_edition_media_years( array( array( 'format' => 'dvd', 'year' => '1962' ) ), array( 'year' => '1963' ) )[0]['year'] );
+
+echo "\n== physical: a database that files a box names the box ==\n";
+// A database knows a barcode by the name the studio gave the product, and a box
+// is filed under the box's name. King Kong vs. Godzilla's only United States
+// Blu-ray is its share of the Criterion Showa set, so the row that carries that
+// set's barcode has to say which set it belongs to — and the 1962 in the
+// product's own title must not become the disc's year.
+$kkvg_facts = array( 'title' => 'King Kong vs. Godzilla', 'year' => '1963' );
+is_same( 'a product title loses the shop brackets', 'King Kong Vs Godzilla', abh_disc_product_bare_title( 'King Kong Vs Godzilla [Blu-ray]' ) );
+is_same( 'and the trailing format word', 'King Kong Vs Godzilla', abh_disc_product_bare_title( 'King Kong Vs Godzilla Blu-ray' ) );
+is_same( 'a box title keeps its own words', 'Godzilla: The Showa-Era Films 1954-1975', abh_disc_product_bare_title( 'Godzilla: The Showa-Era Films  1954-1975 (Criterion Collection)' ) );
+is_same( 'the same film in two spellings has one key', abh_disc_title_key( 'King Kong vs. Godzilla' ), abh_disc_title_key( 'King Kong Vs Godzilla' ) );
+is_same( 'a set counted in words is counted', 8, abh_disc_disc_count_text( 'Eight-disc set includes' ) );
+is_same( 'a single film sold as two discs is not a box', '', abh_disc_set_from_product( 'Godzilla, King of the Monsters! [Blu-ray]', '2-disc special edition', array( 'title' => 'Godzilla' ) ) );
+
+$box_item = array(
+	'title'       => 'Godzilla: The Showa-Era Films  1954-1975 (Criterion Collection)',
+	'brand'       => 'Image Entertainment',
+	'upc'         => '715515236416',
+	'category'    => 'Movies & TV > Blu-ray',
+	'description' => 'Eight-disc set includes Godzilla, Godzilla Raids Again, King Kong vs. Godzilla, Mothra vs. Godzilla and eleven more. In Japanese with English subtitles.',
+);
+$box_row = abh_upcitemdb_item_to_fields( $box_item, $kkvg_facts, true );
+is_same( 'the box is named by its own title', 'Godzilla: The Showa-Era Films 1954-1975', $box_row['set'] );
+is_same( 'the eight discs it counts are read', '8-disc set', $box_row['discs'] );
+is_same( 'a box the database does not date keeps no year', '', $box_row['year'] );
+
+$single_item = array(
+	'title'       => 'King Kong Vs Godzilla [Blu-ray]',
+	'brand'       => 'SDS',
+	'upc'         => '025192231612',
+	'category'    => 'Movies & TV > Blu-ray',
+	'description' => 'King Kong vs. Godzilla (1962), the Japanese cut, restored.',
+);
+$single_row = abh_upcitemdb_item_to_fields( $single_item, $kkvg_facts, true );
+is_same( 'a Blu-ray cannot be dated to the film year its title carries', '', $single_row['year'] );
+is_same( 'and the film\'s own pressing names no box', '', $single_row['set'] );
+
+$box_record = abh_upcmdb_record_to_fields(
+	array(
+		'title'        => 'Godzilla: The Showa-Era Films 1954-1975 (Criterion Collection)',
+		'format'       => 'Blu-ray',
+		'publisher'    => 'Image Entertainment',
+		'release_year' => '1962',
+		'upc'          => '715515236416',
+		'edition'      => 'Eight-disc set',
+	),
+	$kkvg_facts
+);
+is_same( 'the record\'s own year is dropped when the format forbids it', '', $box_record['year'] );
+is_same( 'and the record names the same box', 'Godzilla: The Showa-Era Films 1954-1975', $box_record['set'] );
+
+$real_record = abh_upcmdb_record_to_fields(
+	array(
+		'title'        => 'King Kong Vs Godzilla [Blu-ray]',
+		'format'       => 'Blu-ray',
+		'publisher'    => 'SDS',
+		'release_year' => '2019',
+		'upc'          => '025192231612',
+	),
+	$kkvg_facts
+);
+is_same( 'an edition that names its own release year keeps it', '2019', $real_record['year'] );
+is_same( 'beside no set', '', $real_record['set'] );
+
 
 $draft_src = $read( 'claude-draft.php' );
 is_true( 'the disc search is readable', '' !== $draft_src );

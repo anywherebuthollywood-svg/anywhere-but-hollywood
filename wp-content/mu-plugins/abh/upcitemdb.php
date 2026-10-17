@@ -512,14 +512,14 @@ function abh_upcitemdb_country_from_text( $text ) {
 }
 
 function abh_upcitemdb_discs_from_text( $text ) {
-	if ( preg_match( "/\b(\d{1,2})\s*[\- ]?discs?\b/i", (string) $text, $match ) ) {
-		$n = (int) $match[1];
-		if ( $n === 1 ) {
-			return "Single disc";
-		}
-		if ( $n > 1 && $n < 12 ) {
-			return $n . "-disc set";
-		}
+	$count = function_exists( "abh_disc_disc_count_text" )
+		? abh_disc_disc_count_text( $text )
+		: ( preg_match( "/\b(\d{1,2})\s*[\- ]?discs?\b/i", (string) $text, $match ) ? (int) $match[1] : 0 );
+	if ( $count === 1 ) {
+		return "Single disc";
+	}
+	if ( $count > 1 && $count < 12 ) {
+		return $count . "-disc set";
 	}
 	return "";
 }
@@ -547,7 +547,20 @@ function abh_upcitemdb_item_to_fields( $item, $facts, $trusted = false ) {
 	$film  = isset( $facts["year"] ) ? (string) $facts["year"] : "";
 	$year  = "";
 	if ( preg_match_all( "/\b(19[5-9]\d|20[0-3]\d)\b/", $blob, $match ) ) {
-		$found = array_diff( $match[1], array( $film ) );
+		$found = array();
+		foreach ( $match[1] as $candidate ) {
+			if ( $candidate === $film ) {
+				continue;
+			}
+			// The product's own words carry the film's year: a 1962 film's Blu-ray
+			// is filed "King Kong vs. Godzilla 1962", and that year dates the film,
+			// not the disc. No Blu-ray shipped in 1962, so a year the format could
+			// not have shipped in is not the edition's and is dropped.
+			if ( function_exists( "abh_edition_year_plausible" ) && ! abh_edition_year_plausible( $candidate, $format ) ) {
+				continue;
+			}
+			$found[] = $candidate;
+		}
 		if ( $found ) {
 			$year = (string) max( $found );
 		}
@@ -580,6 +593,9 @@ function abh_upcitemdb_item_to_fields( $item, $facts, $trusted = false ) {
 		"region"  => $region,
 		"upc"     => $upc,
 		"discs"   => abh_upcitemdb_discs_from_text( $blob ),
+		"set"     => function_exists( "abh_disc_set_from_product" )
+			? abh_disc_set_from_product( isset( $item["title"] ) ? (string) $item["title"] : "", $blob, $facts )
+			: "",
 	);
 	if ( function_exists( "abh_claude_sanitize_edition_row" ) ) {
 		return abh_claude_sanitize_edition_row( $fields );

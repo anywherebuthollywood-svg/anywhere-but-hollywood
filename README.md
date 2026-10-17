@@ -222,8 +222,9 @@ spends nothing.
 # barcode a database answers for — the lookup included, with its own HTTP call
 # answered from the queue — the barcode that is one product in either form, the
 # box set key one box keeps across every film that holds it, the prompt that
-# asks a search for the box as well as the film, and the shelf order a disc list
-# reads in, against a stub WordPress. 439 assertions, no site.
+# asks a search for the box as well as the film, the box a barcode database files under
+# the product's own name, and the shelf order a disc list reads in, against a stub
+# WordPress. 456 assertions, no site.
 docker run --rm -v "$PWD":/app php:7.4-cli php /app/tests/support/claude-meter.php
 
 # Live: the real options and the real request builder, switched to each provider in

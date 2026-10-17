@@ -166,6 +166,134 @@ function abh_disc_set_name( $value ) {
 	return $text;
 }
 
+/**
+ * A title reduced to the words it is made of, so one title can be compared with
+ * another: case, accents kept, punctuation gone. "King Kong vs. Godzilla" and
+ * "King Kong Vs Godzilla" are the same film to anyone reading a shelf, and the
+ * test for whether a product is named after the film has to say so too.
+ *
+ * @param string $text
+ * @return string
+ */
+function abh_disc_title_key( $text ) {
+	$text = html_entity_decode( (string) $text, ENT_QUOTES, "UTF-8" );
+	$text = str_replace( "&", " and ", $text );
+	$text = preg_replace( "/[^\\p{L}\\p{N}]+/u", " ", $text );
+	$text = function_exists( "mb_strtolower" ) ? mb_strtolower( trim( (string) $text ) ) : strtolower( trim( (string) $text ) );
+	return trim( preg_replace( "/\\s+/", " ", (string) $text ) );
+}
+
+/**
+ * A product's title with the shop's own additions taken off: the bracketed
+ * format and label ("[Blu-ray]", "(Criterion Collection)") and the format word
+ * a retailer bolts on the end ("King Kong Vs Godzilla Blu-ray"). What is left
+ * is the name the studio gave the product, which is the name a box is filed
+ * under and the name the film is compared with.
+ *
+ * @param string $title
+ * @return string
+ */
+function abh_disc_product_bare_title( $title ) {
+	$text = wp_strip_all_tags( (string) $title );
+	for ( $pass = 0; $pass < 4; $pass++ ) {
+		$before = $text;
+		$text   = preg_replace( "/\\s*[\\(\\[][^\\)\\]]*[\\)\\]]/u", " ", (string) $text );
+		$text   = preg_replace(
+			"/\\b(?:blu\\s*-?\\s*ray|dvd|4k|uhd|vhs|betamax|laserdisc|laser\\s+disc|digital|widescreen|widescreen\\s+edition|full\\s*screen|special\\s+edition|collector'?s\\s+edition|anniversary\\s+edition|remastered|restored)\\b\\.?\\s*$/i",
+			" ",
+			(string) $text
+		);
+		$text = trim( preg_replace( "/\\s+/", " ", (string) $text ) );
+		if ( $text === $before ) {
+			break;
+		}
+	}
+	return $text;
+}
+
+/**
+ * How many discs a product's own words count: "2 Discs", "Eight-disc set",
+ * "single disc". Zero when it counts none, so a caller can tell "one disc" from
+ * "never said".
+ *
+ * @param string $text
+ * @return int
+ */
+function abh_disc_disc_count_text( $text ) {
+	$text = (string) $text;
+	if ( preg_match( "/\\b(\\d{1,2})\\s*[\\- ]?discs?\\b/i", $text, $match ) ) {
+		return (int) $match[1];
+	}
+	$words = array(
+		"single" => 1,
+		"one"    => 1,
+		"two"    => 2,
+		"three"  => 3,
+		"four"   => 4,
+		"five"   => 5,
+		"six"    => 6,
+		"seven"  => 7,
+		"eight"  => 8,
+		"nine"   => 9,
+		"ten"    => 10,
+		"eleven" => 11,
+		"twelve" => 12,
+	);
+	foreach ( $words as $word => $count ) {
+		if ( preg_match( "/\\b" . $word . "[\\s\\-]+discs?\\b/i", $text ) ) {
+			return (int) $count;
+		}
+	}
+	return 0;
+}
+
+/**
+ * The box a product names, when the product is a box rather than this film's
+ * own pressing.
+ *
+ * A database knows a barcode by the name the studio gave the product, and a box
+ * is filed under the box's name: the Criterion Showa set is "Godzilla: The
+ * Showa-Era Films 1954-1975", which is what King Kong vs. Godzilla's row has to
+ * say while it carries that set's barcode. A product named after the film is
+ * that film's pressing and names no box, so the title is compared with the
+ * film's own title first, with the shop's format and label noise taken off.
+ * What is left has to read like a box as well: a collection, an anthology, a run
+ * of films, or a description that calls itself a set. A disc count alone is not
+ * enough, because a single film can be sold as a two-disc edition, and reading
+ * one as a box would put a phantom set on the film's own page.
+ *
+ * @param string $title The product's own title.
+ * @param string $blob  The product's title and description.
+ * @param array  $facts Film facts, for the titles the product must differ from.
+ * @return string
+ */
+function abh_disc_set_from_product( $title, $blob, $facts ) {
+	$bare = abh_disc_product_bare_title( $title );
+	if ( $bare === "" ) {
+		return "";
+	}
+	$facts = is_array( $facts ) ? $facts : array();
+	$key   = abh_disc_title_key( $bare );
+	if ( $key === "" ) {
+		return "";
+	}
+	foreach ( array( "title", "original_title" ) as $field ) {
+		if ( empty( $facts[ $field ] ) ) {
+			continue;
+		}
+		// The product is this film's own pressing, whatever else it says.
+		if ( abh_disc_title_key( $facts[ $field ] ) === $key ) {
+			return "";
+		}
+	}
+	$looks = (bool) preg_match( "/\\b(?:collection|box|box\\s*set|boxed\\s*set|anthology|trilogy|films|series)\\b/i", $bare );
+	$says  = (bool) preg_match( "/\\b(?:disc\\s*set|set\\s+includes|box\\s*set|boxed\\s*set|films?\\s+collection)\\b/i", (string) $blob );
+	if ( ! $looks && ! $says ) {
+		return "";
+	}
+	return abh_disc_set_name( $bare );
+}
+
 function abh_disc_sanitize_fields( $src ) {
 	$formats = abh_disc_formats();
 	$format  = isset( $src["format"] ) ? sanitize_key( wp_unslash( $src["format"] ) ) : "";

@@ -265,10 +265,12 @@ function abh_upcmdb_record_to_fields( $row, $facts ) {
 	if ( ! is_array( $row ) || ! abh_upcmdb_record_matches_film( $row, $facts ) ) {
 		return null;
 	}
+	$title = isset( $row["title"] ) ? (string) $row["title"] : "";
 	$blob = implode(
 		" ",
 		array_filter(
 			array(
+				$title,
 				isset( $row["format"] ) ? (string) $row["format"] : "",
 				isset( $row["special_features"] ) ? (string) $row["special_features"] : "",
 				isset( $row["edition"] ) ? (string) $row["edition"] : "",
@@ -291,13 +293,31 @@ function abh_upcmdb_record_to_fields( $row, $facts ) {
 	$film_year = isset( $facts["year"] ) ? (string) $facts["year"] : "";
 	$year      = "";
 	foreach ( array( "release_year", "edition_year", "street_year" ) as $key ) {
-		if ( ! empty( $row[ $key ] ) && preg_match( "/^(19[5-9]\d|20[0-3]\d)$/", (string) $row[ $key ] ) ) {
-			$year = (string) $row[ $key ];
-			break;
+		if ( empty( $row[ $key ] ) || ! preg_match( "/^(19[5-9]\d|20[0-3]\d)$/", (string) $row[ $key ] ) ) {
+			continue;
 		}
+		// The record's own year is the edition's, but a database that files a
+		// 1962 film's Blu-ray under 1962 has filed the film's year, and no
+		// Blu-ray shipped then: what the format forbids is not a release date.
+		if ( function_exists( "abh_edition_year_plausible" ) && ! abh_edition_year_plausible( (string) $row[ $key ], $format ) ) {
+			continue;
+		}
+		$year = (string) $row[ $key ];
+		break;
 	}
 	if ( $year === "" && $blob !== "" && preg_match_all( "/\b(19[5-9]\d|20[0-3]\d)\b/", $blob, $match ) ) {
-		$found = array_diff( $match[1], array( $film_year ) );
+		$found = array();
+		foreach ( $match[1] as $candidate ) {
+			if ( $candidate === $film_year ) {
+				continue;
+			}
+			// The record's words carry the film's year as readily as the disc's,
+			// so a year the format could not have shipped in is dropped here too.
+			if ( function_exists( "abh_edition_year_plausible" ) && ! abh_edition_year_plausible( $candidate, $format ) ) {
+				continue;
+			}
+			$found[] = $candidate;
+		}
 		if ( $found ) {
 			$year = (string) max( $found );
 		}
@@ -318,6 +338,9 @@ function abh_upcmdb_record_to_fields( $row, $facts ) {
 		"region"  => abh_upcmdb_region_from_record( $row ),
 		"upc"     => $upc,
 		"discs"   => isset( $row["discs"] ) ? (string) $row["discs"] : "",
+		"set"     => function_exists( "abh_disc_set_from_product" )
+			? abh_disc_set_from_product( $title, $title . " " . $blob, $facts )
+			: "",
 	);
 	if ( function_exists( "abh_claude_sanitize_edition_row" ) ) {
 		return abh_claude_sanitize_edition_row( $fields );

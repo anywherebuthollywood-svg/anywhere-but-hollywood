@@ -150,19 +150,23 @@ written, because an unchecked barcode is evidence, it is just not authority. Ups
 `abh_add_edition()` still keeps the row that has one when a search agrees with a row on file.
 
 **The media year beats the theatrical year.** A row's year dates the pressing, which is what both
-database legs already compute: they read the edition's own release year out of the listing and
-deliberately exclude the film's year from that scan (`abh_upcitemdb_item_to_fields()`,
-`abh_upcmdb_record_to_fields()`). The provider leg is now told the same thing — the search prompt
-asks for the year *this edition* was released, not the year the film was first shown — and the
-echo is caught where a prompt cannot be trusted: `abh_claude_edition_media_years()` empties a row
-whose year repeats the film's own year on a format that did not exist yet, since no Blu-ray
-shipped in 1994 and no DVD in 1994, so a 1994 film's row claiming 1994 is the theatrical year
-rather than a date (`abh_edition_format_year_floor()` / `abh_edition_year_plausible()`). A VHS
-carrying the film's own year is left alone, because that year is possible. The film's year is on
-the film; repeating it on every edition adds nothing, so an empty year is the better answer. The
-same test holds a merge back: `abh_edition_fill_guard()` will not let a fill write a year the
-format could not have been pressed at, so a 1974 film's Blu-ray cannot be handed a 1974 date by
-its own provider row.
+database legs compute: they read a year out of the listing and deliberately exclude the film's
+own from that scan (`abh_upcitemdb_item_to_fields()`, `abh_upcmdb_record_to_fields()`). Excluding
+one year is not enough on its own, because a product is filed under the film's name and its year:
+the Criterion Showa set's title runs from 1954 to 1975, and a Universal Blu-ray of a 1962 film is
+listed as "King Kong vs. Godzilla 1962". So every year a record offers — its `release_year`, its
+`edition_year`, and each year in its own words — is kept only when the *format* makes it possible
+(`abh_edition_format_year_floor()` / `abh_edition_year_plausible()`); no Blu-ray shipped in 1962,
+so that year dates the film and not the disc, and the row keeps an empty year instead. The same
+floor is what the provider leg checks: the search prompt asks for the year *this edition* was
+released, not the year the film was first shown, and `abh_claude_edition_media_years()` empties
+any year the format forbids rather than only one that repeats the film's, because a model
+recalling a Japanese premiere says 1962 for a film the record dates 1963. A VHS carrying the
+film's own year is left alone, because that year is possible. The film's year is on the film;
+repeating it on every edition adds nothing, so an empty year is the better answer. The same test
+holds a merge back: `abh_edition_fill_guard()` will not let a fill write a year the format could
+not have been pressed at, so a 1974 film's Blu-ray cannot be handed a 1974 date by its own
+provider row.
 
 **A barcode names a product, not a string.** The same code prints as twelve digits on US
 packaging and as thirteen with a leading zero on a European listing, so `760137152804` and
@@ -227,6 +231,19 @@ drift. It keys on the box's own barcode, through the same padding every other ba
 `upc:00715515236416`. A box nobody barcoded falls back to its name (`name:the-fury-box`), and a
 row with no name has no key at all. Territory variants stay distinct sets, which is the same rule
 the editions themselves follow.
+
+**A database that files a box names it.** Neither catalog can be asked which box a film is in, but
+both can be asked about a barcode, and a box's barcode answers with the box's own product name:
+`715515236416` is "Godzilla: The Showa-Era Films 1954-1975 (Criterion Collection)", whose
+description counts eight discs. `abh_disc_set_from_product()` reads that name into `set`, after
+`abh_disc_product_bare_title()` takes off the shop's brackets and trailing format words. Two
+things keep a single film from being read as a box holding itself: the bare title has to differ
+from the film's own title (compared through `abh_disc_title_key()`, so "vs." and "Vs" agree), and
+what is left has to read like a box — a collection, an anthology, a run of films, or a
+description that calls itself a set. A disc count alone is not enough, because a single film is
+sold as a two-disc edition, and naming that as a set would put a phantom box on the film's own
+page. The same title is what makes the year wrong, which is why the two rules are read together:
+the box's title spans 1954 to 1975 and neither year dates the pressing.
 
 **Editing one row edits the set.** `abh_disc_update()` reads the key before it writes, and after
 the write `abh_disc_set_sync()` walks the siblings — by the new key *and* the previous one, so a

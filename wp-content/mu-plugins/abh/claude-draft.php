@@ -2773,26 +2773,27 @@ function abh_claude_editions_from_response( $text ) {
 /**
  * Drop a provider's year where the format makes it impossible.
  *
- * The row's year is the year that pressing was released. A provider searching
- * for discs knows the film's own year better than any disc's, so a row that
- * repeats it is the theatrical year echoed back: a 1994 film's Blu-ray row
- * claiming 1994 cannot be dated, because no Blu-ray shipped in 1994. The film's
- * year is already on the film, so the year is emptied rather than stored, and
- * the editor fills it from an edition that names its own release year. A format
- * that existed in the film's own year keeps the year: a 1998 film's DVD row
- * claiming 1998 may well be right.
+ * The row's year is the year that pressing was released, and a provider that
+ * knows the film's own year better than any disc's hands it back: a 1994 film's
+ * Blu-ray row claiming 1994 cannot be dated, because no Blu-ray shipped in 1994.
+ * The film's year is already on the film, so the year is emptied rather than
+ * stored, and the editor fills it from an edition that names its own release
+ * year. A format that existed in the film's own year keeps the year: a 1998
+ * film's DVD row claiming 1998 may well be right.
+ *
+ * The film's year is the common way a wrong year arrives, not the only one: a
+ * product filed under the film's Japanese year hands back 1962 for a 1963 film,
+ * and a model recalling the premiere does the same. So every year is checked
+ * against the format's own floor rather than only the one that matches the
+ * film, which is the fact that decides either way.
  *
  * @param array $editions Rows from a provider, already sanitized.
- * @param array $facts    Film facts, for the year the film was released.
+ * @param array $facts    Film facts.
  * @return array
  */
 function abh_claude_edition_media_years( $editions, $facts ) {
 	$editions = is_array( $editions ) ? $editions : array();
 	$facts    = is_array( $facts ) ? $facts : array();
-	$film     = isset( $facts['year'] ) ? trim( (string) $facts['year'] ) : '';
-	if ( ! preg_match( '/^\d{4}$/', $film ) ) {
-		return $editions;
-	}
 	if ( ! function_exists( 'abh_edition_year_plausible' ) ) {
 		return $editions;
 	}
@@ -2801,7 +2802,7 @@ function abh_claude_edition_media_years( $editions, $facts ) {
 			continue;
 		}
 		$year = isset( $row['year'] ) ? trim( (string) $row['year'] ) : '';
-		if ( $year !== $film ) {
+		if ( $year === '' ) {
 			continue;
 		}
 		if ( ! abh_edition_year_plausible( $year, isset( $row['format'] ) ? $row['format'] : '' ) ) {
