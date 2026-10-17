@@ -39,6 +39,18 @@ async function signIn(page) {
   await expect(page.getByRole('button', { name: 'Admin' })).toBeVisible();
 }
 
+// The list table draws its bulk actions twice, once above the list and once
+// below it, and a narrow screen hides the top pair. Drive whichever pair the
+// screen shows.
+function bulkToolbar(page) {
+  return {
+    actions: page
+      .locator('#bulk-action-selector-top:visible, #bulk-action-selector-bottom:visible')
+      .first(),
+    apply: page.locator('#doaction:visible, #doaction2:visible').first(),
+  };
+}
+
 test.describe('administrator', { tag: '@local' }, () => {
   test.describe.configure({ mode: 'serial' });
   test.setTimeout(60_000);
@@ -350,6 +362,275 @@ test.describe('administrator', { tag: '@local' }, () => {
     expect(saved.hold).toBe(scheduled.pinTs);
     expect(saved.fbWhen).toBe(scheduled.pinWhen);
   });
+
+  test('Quick Edit saves a go-live time on the Published list', async ({ page }) => {
+    // The Published screen is the one staff work from, and a film on the
+    // schedule is a published post holding a go-live time, so its row is drawn
+    // here as well as under Scheduled. Quick Edit has to work from this screen
+    // too, and the save has to keep the time it was handed.
+    const scheduled = wp('schedule-setup');
+    if (scheduled.error) {
+      throw new Error(scheduled.error);
+    }
+
+    try {
+      await signIn(page);
+      await page.goto(
+        `/wp-admin/edit.php?post_type=movie&post_status=publish&s=${encodeURIComponent(scheduled.title)}`
+      );
+      const row = page.locator(`#post-${scheduled.id}`);
+      await expect(row).toBeVisible();
+
+      await row.hover();
+      if (await mobileNav(page)) {
+        await tap(row.locator('.toggle-row'));
+      }
+      await tap(row.locator('button.editinline'));
+      const editor = page.locator(`#edit-${scheduled.id}`);
+      await expect(editor).toBeVisible();
+      await expect(editor.locator('input[name="post_title"]')).not.toHaveValue('');
+
+      // The box draws the film's own go-live time, and the save keeps it.
+      const goLive = editor.locator('input[name="abh_writeup_hold_at"]');
+      await expect(goLive).toBeVisible();
+      await goLive.fill(scheduled.pinWhen);
+      await editor.locator('button.save').click();
+      await expect(editor).toHaveCount(0);
+
+      const saved = wp('schedule-check');
+      if (saved.error) {
+        throw new Error(saved.error);
+      }
+      expect(saved.when).toBe(scheduled.pinWhen);
+      expect(saved.hold).toBe(scheduled.pinTs);
+      // Quick Edit leaves the writeup where it was: still published.
+      expect(saved.status).toBe('publish');
+
+      await page.reload();
+      await expect(page.locator(`#the-list #post-${scheduled.id}`)).toBeVisible();
+    } finally {
+      wp('schedule-cleanup');
+    }
+  });
+
+  test('a locked row keeps Quick Edit off the screen until the lock goes', async ({ page }) => {
+    // A film somebody else is editing is drawn locked: core greys the row and
+    // takes Quick Edit and Trash off it (list-tables.css hides .row-actions
+    // .inline on a locked row), so the control is in the page but cannot be
+    // clicked. That reads as Quick Edit being broken on the Published list
+    // when a second session on the same film is holding the lock.
+    const scheduled = wp('schedule-setup');
+    if (scheduled.error) {
+      throw new Error(scheduled.error);
+    }
+
+    try {
+      const locked = wp('schedule-lock');
+      if (locked.error) {
+        throw new Error(locked.error);
+      }
+      // The lock is real before anything is clicked: the screen and the
+      // heartbeat read the same meta.
+      expect(locked.check).toBe(locked.holder);
+
+      await signIn(page);
+      await page.goto(
+        `/wp-admin/edit.php?post_type=movie&post_status=publish&s=${encodeURIComponent(scheduled.title)}`
+      );
+      const row = page.locator(`#post-${scheduled.id}`);
+      await expect(row).toBeVisible();
+      await expect(row).toHaveClass(/wp-locked/);
+      await expect(row.locator('.locked-info')).toContainText('is currently editing');
+
+      // Quick Edit is in the page and hidden, not gone, so its absence is a
+      // lock being held rather than a list that failed to build.
+      await expect(row.locator('.row-actions .editinline')).toHaveCount(1);
+      await expect(row.locator('.row-actions .inline')).toBeHidden();
+      await row.hover();
+      if (await mobileNav(page)) {
+        await tap(row.locator('.toggle-row'));
+      }
+      await expect(row.locator('.editinline')).toBeHidden();
+      // The plain Edit link stays: the row is refused Quick Edit, not the film.
+      await expect(row.locator('.row-actions .edit a')).toBeVisible();
+
+      // The other session closes the editor, and the next load offers it again.
+      const unlocked = wp('schedule-unlock');
+      if (unlocked.error) {
+        throw new Error(unlocked.error);
+      }
+      expect(unlocked.check).toBe(0);
+      await page.reload();
+      const free = page.locator(`#post-${scheduled.id}`);
+      await expect(free).not.toHaveClass(/wp-locked/);
+      await free.hover();
+      if (await mobileNav(page)) {
+        await tap(free.locator('.toggle-row'));
+      }
+      await tap(free.locator('button.editinline'));
+      const editor = page.locator(`#edit-${scheduled.id}`);
+      await expect(editor).toBeVisible();
+      await expect(editor.locator('input[name="post_title"]')).not.toHaveValue('');
+      await tap(editor.locator('button.cancel'));
+      await expect(editor).toHaveCount(0);
+    } finally {
+      wp('schedule-cleanup');
+    }
+  });
+
+  test('Quick Edit moves a scheduled writeup to Draft and leaves the film page up', async ({ page }) => {
+    const scheduled = wp('schedule-setup');
+    if (scheduled.error) {
+      throw new Error(scheduled.error);
+    }
+
+    await signIn(page);
+    await page.goto(
+      `/wp-admin/edit.php?post_type=movie&abh_list=scheduled&s=${encodeURIComponent(scheduled.title)}`
+    );
+    const row = page.locator(`#post-${scheduled.id}`);
+    await expect(row).toBeVisible();
+    await expect(row.locator('.abh-schedule-when')).toHaveText(scheduled.fromLabel);
+
+    // A film on the schedule is a published post with a go-live time, so its
+    // Quick Edit box draws the Go Live field. Status still has the last word:
+    // Writeup draft takes the writeup off the schedule rather than pinning it.
+    await row.hover();
+    if (await mobileNav(page)) {
+      await tap(row.locator('.toggle-row'));
+    }
+    await tap(row.locator('button.editinline'));
+    const editor = page.locator(`#edit-${scheduled.id}`);
+    await expect(editor).toBeVisible();
+    await editor.locator('select[name="_status"]').selectOption('abh_writeup_draft');
+    await expect(editor.locator('input[name="abh_writeup_pending_at"]')).toBeVisible();
+    await editor.locator('button.save').click();
+
+    // Quick Edit redraws the one row it saved, so the row stays on screen until
+    // the next load, the way any status change does. The edit row goes only when
+    // the save lands; the reload is what asks the list again.
+    await expect(editor).toHaveCount(0);
+    await page.reload();
+    await expect(page.locator(`#the-list #post-${scheduled.id}`)).toHaveCount(0);
+    await expect(page.locator('#the-list tr').first()).toBeVisible();
+
+    const saved = wp('schedule-check');
+    if (saved.error) {
+      throw new Error(saved.error);
+    }
+    expect(saved.draft).toBe('1');
+    // A writeup draft is not a WordPress draft: the movie page stays up.
+    expect(saved.status).toBe('publish');
+    expect(saved.hold).toBe(scheduled.fromTs);
+
+    // The moved writeup lands under Draft, labelled for what it is.
+    await page.goto(
+      `/wp-admin/edit.php?post_type=movie&post_status=draft&s=${encodeURIComponent(scheduled.title)}`
+    );
+    const drafted = page.locator(`#post-${scheduled.id}`);
+    await expect(drafted).toBeVisible();
+    await expect(drafted.locator('.post-state')).toContainText('Writeup draft');
+  });
+
+  test('Bulk Edit moves a scheduled writeup to Draft and leaves the film page up', async ({ page }) => {
+    const scheduled = wp('schedule-setup');
+    if (scheduled.error) {
+      throw new Error(scheduled.error);
+    }
+
+    await signIn(page);
+    await page.goto(
+      `/wp-admin/edit.php?post_type=movie&abh_list=scheduled&s=${encodeURIComponent(scheduled.title)}`
+    );
+    await expect(page.locator(`#post-${scheduled.id}`)).toBeVisible();
+
+    // Bulk edit posts over GET, so the plugin has to read the request, not $_POST,
+    // and a film already on the schedule has to end up drafted rather than pinned.
+    const bulk = bulkToolbar(page);
+    await page.locator(`#cb-select-${scheduled.id}`).check();
+    await bulk.actions.selectOption('edit');
+    await bulk.apply.click();
+    await expect(page.locator('#bulk-edit')).toBeVisible();
+    await page.selectOption('#bulk-edit select[name="_status"]', 'abh_writeup_draft');
+    await page.click('#bulk_edit');
+    await page.waitForLoadState('load');
+
+    // The writeup is a draft, so the film leaves the Scheduled list.
+    await expect(page.locator(`#the-list #post-${scheduled.id}`)).toHaveCount(0);
+
+    const saved = wp('schedule-check');
+    if (saved.error) {
+      throw new Error(saved.error);
+    }
+    expect(saved.draft).toBe('1');
+    // A writeup draft is not a WordPress draft: the movie page stays up.
+    expect(saved.status).toBe('publish');
+  });
+
+  test('Move writeup to Draft in the bulk menu takes a scheduled film off the schedule', async ({ page }) => {
+    const scheduled = wp('schedule-setup');
+    if (scheduled.error) {
+      throw new Error(scheduled.error);
+    }
+
+    await signIn(page);
+    await page.goto(
+      `/wp-admin/edit.php?post_type=movie&abh_list=scheduled&s=${encodeURIComponent(scheduled.title)}`
+    );
+    await expect(page.locator(`#post-${scheduled.id}`)).toBeVisible();
+
+    const bulk = bulkToolbar(page);
+    await page.locator(`#cb-select-${scheduled.id}`).check();
+    await bulk.actions.selectOption('abh_writeup_draft');
+    await bulk.apply.click();
+    await page.waitForLoadState('load');
+
+    await expect(page.locator('.notice-success')).toContainText(
+      'Moved 1 writeup to Draft. The movie pages stay up.'
+    );
+    await expect(page.locator(`#the-list #post-${scheduled.id}`)).toHaveCount(0);
+
+    const saved = wp('schedule-check');
+    if (saved.error) {
+      throw new Error(saved.error);
+    }
+    expect(saved.draft).toBe('1');
+    expect(saved.status).toBe('publish');
+
+    // The moved writeup lands under Draft, labelled for what it is.
+    await page.goto(
+      `/wp-admin/edit.php?post_type=movie&post_status=draft&s=${encodeURIComponent(scheduled.title)}`
+    );
+    const drafted = page.locator(`#post-${scheduled.id}`);
+    await expect(drafted).toBeVisible();
+    await expect(drafted.locator('.post-state')).toContainText('Writeup draft');
+  });
+
+  test('Quick Edit opens when the list row handler is gone', async ({ page }) => {
+    await signIn(page);
+    await page.goto('/wp-admin/edit.php?post_type=movie&abh_list=on_site');
+    const row = page.locator('#the-list tr[id^="post-"]').first();
+    await expect(row).toBeVisible();
+    const id = (await row.getAttribute('id')).replace('post-', '');
+
+    // A list page can come back with its row handler detached — a tab left open
+    // across a deploy did exactly that, and its Quick Edit click was answered by
+    // nothing at all: no box, no request, no error. The plugin keeps its own
+    // listener so that click still opens the editor.
+    await page.evaluate(() => window.jQuery('#the-list').off('click', '.editinline'));
+
+    await row.hover();
+    if (await mobileNav(page)) {
+      await tap(row.locator('.toggle-row'));
+    }
+    await tap(row.locator('button.editinline'));
+    const editor = page.locator(`#edit-${id}`);
+    await expect(editor).toBeVisible();
+    await expect(editor.locator('input[name="post_title"]')).not.toHaveValue('');
+    await tap(editor.locator('button.cancel'));
+    await expect(editor).toHaveCount(0);
+  });
+
 
   test('homepage uses today when go-live leaves a leftover future stamp', async ({ page }) => {
     const setup = wp('go-live-stamp-setup');

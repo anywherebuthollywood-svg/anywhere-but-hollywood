@@ -102,25 +102,72 @@ $GLOBALS['wpdb'] = new class {
 };
 
 /**
- * Canned Anthropic traffic. $GLOBALS['http'] holds queued responses; every
+ * Canned provider traffic. $GLOBALS['http'] holds queued responses; every
  * request body the plugin sends is kept in $GLOBALS['http_sent'] so a test can
- * assert on the model, tools, and messages that actually went out.
+ * assert on the model, tools, and messages that actually went out, and the URL
+ * and the arguments are kept in $GLOBALS['http_calls'] so a test can tell
+ * Anthropic's host from DeepSeek's. A queued $GLOBALS['http_code'], used once,
+ * fails the next reply, for the paths that read the provider's own words back.
  */
-$GLOBALS['http']      = array();
-$GLOBALS['http_sent'] = array();
+$GLOBALS['http']       = array();
+$GLOBALS['http_sent']  = array();
+$GLOBALS['http_calls'] = array();
+$GLOBALS['http_code']  = null;
 function wp_remote_post( $url, $args ) {
-	$GLOBALS['http_sent'][] = json_decode( $args['body'], true );
-	$next                   = array_shift( $GLOBALS['http'] );
+	$GLOBALS['http_calls'][] = array( 'url' => $url, 'args' => $args );
+	$GLOBALS['http_sent'][]  = json_decode( $args['body'], true );
+	$next                    = array_shift( $GLOBALS['http'] );
 	if ( null === $next ) {
 		$next = array( 'error' => array( 'message' => 'nothing queued' ) );
 	}
+	$code                 = null === $GLOBALS['http_code'] ? 200 : (int) $GLOBALS['http_code'];
+	$GLOBALS['http_code'] = null;
 	return array(
-		'code' => 200,
+		'code' => $code,
 		'body' => json_encode( $next ),
 	);
 }
 function wp_remote_retrieve_response_code( $r ) { return isset( $r['code'] ) ? $r['code'] : 0; }
 function wp_remote_retrieve_body( $r ) { return isset( $r['body'] ) ? $r['body'] : ''; }
+
+/**
+ * The barcode lookup walks the same queued answers, so the path that asks a
+ * database what a code is runs here too rather than only on a site:
+ * wp_remote_get() mirrors wp_remote_post(), transients are a plain array, and
+ * add_query_arg() builds the query the plugin puts in its URL.
+ */
+function wp_remote_get( $url, $args = array() ) {
+	$GLOBALS['http_calls'][] = array( 'url' => $url, 'args' => $args );
+	$next                    = array_shift( $GLOBALS['http'] );
+	if ( null === $next ) {
+		$next = array( 'error' => array( 'message' => 'nothing queued' ) );
+	}
+	$code                 = null === $GLOBALS['http_code'] ? 200 : (int) $GLOBALS['http_code'];
+	$GLOBALS['http_code'] = null;
+	return array(
+		'code' => $code,
+		'body' => json_encode( $next ),
+	);
+}
+function add_query_arg( $key, $value = null, $url = null ) {
+	if ( is_array( $key ) ) {
+		$url   = is_string( $value ) ? $value : '';
+		$query = $key;
+	} else {
+		$query = array( $key => $value );
+	}
+	$sep   = false === strpos( (string) $url, '?' ) ? '?' : '&';
+	$parts = array();
+	foreach ( $query as $k => $v ) {
+		$parts[] = rawurlencode( $k ) . '=' . rawurlencode( $v );
+	}
+	return (string) $url . $sep . implode( '&', $parts );
+}
+$GLOBALS['transients'] = array();
+function get_transient( $k ) { return isset( $GLOBALS['transients'][ $k ] ) ? $GLOBALS['transients'][ $k ] : false; }
+function set_transient( $k, $v, $t = 0 ) { $GLOBALS['transients'][ $k ] = $v; return true; }
+function delete_transient( $k ) { unset( $GLOBALS['transients'][ $k ] ); return true; }
+if ( ! defined( 'HOUR_IN_SECONDS' ) ) { define( 'HOUR_IN_SECONDS', 3600 ); }
 
 $plugin = getenv( 'ABH_PLUGIN_FILE' );
 if ( ! $plugin ) {
@@ -131,6 +178,32 @@ if ( ! is_readable( $plugin ) ) {
 	exit( 2 );
 }
 require $plugin;
+// The disc rows these helpers write live in discs.php, which pulls in the
+// geography vocabulary beside it. Both are array work plus the stubs above, so
+// the conflict rules the import path runs through are checked on the same run.
+$discs = getenv( 'ABH_DISCS_FILE' );
+if ( ! $discs ) {
+	$discs = dirname( __DIR__, 2 ) . '/wp-content/mu-plugins/abh/discs.php';
+}
+if ( ! is_readable( $discs ) ) {
+	fwrite( STDERR, "Cannot read {$discs}\n" );
+	exit( 2 );
+}
+require_once $discs;
+
+// The barcode leg asks UPCitemdb, which reads the category through the UPCMDB
+// vocabulary beside it, and the merge that decides whose reading a checked row
+// keeps lives in physical-catalogs.php. All of it is array work over the stubs
+// above, so the wrapper itself runs here rather than only in the live harness —
+// which is where the direction of that merge was once wrong.
+foreach ( array( 'upcmdb.php', 'upcitemdb.php', 'physical-catalogs.php' ) as $name ) {
+	$path = dirname( __DIR__, 2 ) . '/wp-content/mu-plugins/abh/' . $name;
+	if ( ! is_readable( $path ) ) {
+		fwrite( STDERR, "Cannot read {$path}\n" );
+		exit( 2 );
+	}
+	require_once $path;
+}
 
 $pass = 0;
 $fail = 0;
@@ -452,6 +525,95 @@ $GLOBALS['http']      = array( abh_canned( 'A draft that ran out of room', array
 $reply                = abh_claude_message( 'system', 'user', 900, false, '', 'draft' );
 is_same( 'a plain call keeps its text, only a searching turn is held to the cap', 'A draft that ran out of room', $reply );
 is_same( 'and asks once', 1, count( $GLOBALS['http_sent'] ) );
+
+// The disc search has a provider of its own on a key of its own, and it is not
+// the fact check's: a site that moved the check to DeepSeek keeps Claude on the
+// disc search until it says so, which is what every disc search did before this
+// setting existed.
+echo "\n== the disc search has its own provider switch ==\n";
+$GLOBALS['opts']['abh_anthropic_api_key']      = 'sk-ant-test';
+$GLOBALS['opts']['abh_deepseek_api_key']       = 'sk-deepseek-test';
+$GLOBALS['opts']['abh_claude_physical_search'] = '1';
+unset( $GLOBALS['opts']['abh_physical_provider'] );
+is_same( 'claude until an editor says otherwise', 'claude', abh_physical_provider() );
+is_same( 'and the copy names it', 'Claude', abh_physical_provider_label() );
+is_true( 'on, it is ready on the Anthropic key', abh_claude_physical_ready() );
+$GLOBALS['opts']['abh_physical_provider'] = 'gemini';
+is_same( 'a provider it does not offer falls back to Claude', 'claude', abh_physical_provider() );
+$GLOBALS['opts']['abh_physical_provider'] = 'deepseek';
+is_same( 'the switch reads back', 'deepseek', abh_physical_provider() );
+is_same( 'the copy follows it', 'DeepSeek', abh_physical_provider_label() );
+is_true( 'ready on the DeepSeek key alone', abh_claude_physical_ready() );
+is_same( 'and it is the key that will be spent', 'sk-deepseek-test', abh_claude_provider_key( abh_physical_provider() ) );
+
+echo "\n== a disc search on DeepSeek goes to DeepSeek ==\n";
+abh_claude_usage_reset();
+$GLOBALS['http_calls'] = array();
+$GLOBALS['http_sent']  = array();
+$editions_json         = '{"editions":[{"format":"blu-ray","label":"Criterion","year":"1998","country":"US","region":"A","upc":""}]}';
+$GLOBALS['http']       = array(
+	abh_canned(
+		$editions_json,
+		array( 'input_tokens' => 1200, 'output_tokens' => 140, 'server_tool_use' => array( 'web_search_requests' => 3 ) )
+	),
+);
+$reply = abh_claude_message( 'system', 'user', 4096, true, abh_deepseek_model(), 'physical search', abh_physical_provider() );
+is_same( 'one request went out', 1, count( $GLOBALS['http_calls'] ) );
+is_same( "to DeepSeek's host, not Anthropic's", 'https://api.deepseek.com/anthropic/v1/messages', $GLOBALS['http_calls'][0]['url'] );
+is_same( 'carrying the DeepSeek key', 'sk-deepseek-test', $GLOBALS['http_calls'][0]['args']['headers']['x-api-key'] );
+is_same( 'and no Anthropic workspace header', false, isset( $GLOBALS['http_calls'][0]['args']['headers']['anthropic-workspace-id'] ) );
+is_same( 'the DeepSeek model the settings saved', abh_deepseek_model(), $GLOBALS['http_sent'][0]['model'] );
+is_same( "thinking, in DeepSeek's documented shape", array( 'type' => 'enabled' ), $GLOBALS['http_sent'][0]['thinking'] );
+is_same( 'and nothing Anthropic calls effort', false, isset( $GLOBALS['http_sent'][0]['output_config'] ) );
+is_same( 'web search is declared', 'web_search', $GLOBALS['http_sent'][0]['tools'][0]['name'] );
+is_same( "ten searches, because DeepSeek's bill nothing", 10, (int) $GLOBALS['http_sent'][0]['tools'][0]['max_uses'] );
+is_same( 'and two minutes for a turn that searches', 120, (int) $GLOBALS['http_calls'][0]['args']['timeout'] );
+is_same( 'the JSON comes back untouched', $editions_json, $reply );
+$store = abh_claude_usage_store();
+is_same( 'the search is metered on the disc surface', 'physical search', $store['recent'][0]['surface'] );
+is_same( 'under the DeepSeek model', abh_deepseek_model(), $store['recent'][0]['model'] );
+is_same( 'with its searches counted', 3, (int) $store['total']['searches'] );
+
+echo "\n== the same disc search on Claude is what it always was ==\n";
+$GLOBALS['opts']['abh_physical_provider'] = 'claude';
+$GLOBALS['http_calls'] = array();
+$GLOBALS['http_sent']  = array();
+$GLOBALS['http']       = array( abh_canned( '{"editions":[]}', array( 'input_tokens' => 900, 'output_tokens' => 60 ) ) );
+abh_claude_message( 'system', 'user', 4096, true, abh_claude_physical_model(), 'physical search', abh_physical_provider() );
+is_same( 'back to Anthropic', 'https://api.anthropic.com/v1/messages', $GLOBALS['http_calls'][0]['url'] );
+is_same( 'on the Anthropic key', 'sk-ant-test', $GLOBALS['http_calls'][0]['args']['headers']['x-api-key'] );
+is_same( 'asking Haiku, as Search With Claude always did', 'claude-haiku-4-5', $GLOBALS['http_sent'][0]['model'] );
+is_same( 'with no thinking block for Haiku', false, isset( $GLOBALS['http_sent'][0]['thinking'] ) );
+is_same( 'six searches, the Anthropic allowance', 6, (int) $GLOBALS['http_sent'][0]['tools'][0]['max_uses'] );
+is_same( 'and ninety seconds', 90, (int) $GLOBALS['http_calls'][0]['args']['timeout'] );
+
+echo "\n== a DeepSeek refusal is read in DeepSeek's own words ==\n";
+$GLOBALS['opts']['abh_physical_provider'] = 'deepseek';
+$GLOBALS['http_sent'] = array();
+$GLOBALS['http']      = array( array( 'error' => array( 'message' => 'Insufficient Balance' ) ) );
+$GLOBALS['http_code'] = 402;
+$reply                = abh_claude_message( 'system', 'user', 4096, true, abh_deepseek_model(), 'physical search', abh_physical_provider() );
+is_true( 'the door is told the request failed', is_object( $reply ) && 'abh_claude_http' === $reply->get_error_code() );
+is_same( 'and gets the provider sentence itself', 'Insufficient Balance', $reply->get_error_message() );
+$GLOBALS['http'] = array( abh_canned( 'ok', array( 'input_tokens' => 1, 'output_tokens' => 1 ) ) );
+is_same( 'a failing code is used once, not kept', 'ok', abh_claude_message( 'system', 'user', 100, false, '', 'test' ) );
+
+echo "\n== the disc search names the key it is missing ==\n";
+$GLOBALS['opts']['abh_deepseek_api_key'] = '';
+$err = abh_claude_physical_from_provider( array(), array() );
+is_true( 'the leg refuses on the DeepSeek key', is_object( $err ) && 'abh_claude_key' === $err->get_error_code() );
+is_same( 'naming DeepSeek, not Anthropic', 'Add a DeepSeek API key under Settings → Writeup drafts.', $err->get_error_message() );
+is_same( 'and with no key the button is not ready', false, abh_claude_physical_ready() );
+
+// The switch is the automatic side only. Off, the key still makes the button
+// ready: a search an editor asks for by hand is not the site spending on a
+// schedule, so it is not what the switch is there to stop.
+$GLOBALS['opts']['abh_deepseek_api_key']       = 'sk-deepseek-test';
+$GLOBALS['opts']['abh_claude_physical_search'] = '0';
+is_same( 'the switch reads off', false, abh_claude_physical_search_enabled() );
+is_same( 'and the button is ready on the key anyway', true, abh_claude_physical_ready() );
+$GLOBALS['opts']['abh_claude_physical_search'] = '1';
+is_same( 'on, it is ready on the key as well', true, abh_claude_physical_ready() );
 
 echo "\n== drafting still leaves the synopsis out ==\n";
 $GLOBALS['opts']['abh_anthropic_api_key'] = 'sk-ant-test';
@@ -984,6 +1146,146 @@ is_true( 'the pick says it is a pick', false !== strpos( $compose_src, 'fd.appen
 is_true( 'and drops the returned copy into the slot', false !== strpos( $compose_src, 'factsSlot.innerHTML = json.data.plot_html' ) );
 is_true( 'the jump control is delegated, so a filled slot is wired', false !== strpos( $compose_src, 'closest(".abh-plot-jump")' ) );
 is_true( 'and no longer bound once at load', false === strpos( $compose_src, 'querySelectorAll(".abh-plot-jump")' ) );
+
+echo "\n== physical: a blank fills unless the geography contradicts it ==\n";
+// A country and a region describe the same pressing, so a code the country
+// rules out is not a second fact but a contradiction: it must not fill a blank.
+is_same( 'Region 1 fits a US row', true, abh_disc_region_fits_country( 'dvd-1', 'US' ) );
+is_same( 'Region 1 does not fit a Japanese row', false, abh_disc_region_fits_country( 'dvd-1', 'JP' ) );
+is_same( 'Southern Africa is reachable as zone B', true, abh_disc_region_fits_country( 'bd-b', 'ZA' ) );
+is_same( 'and as zone C', true, abh_disc_region_fits_country( 'bd-c', 'ZA' ) );
+is_same( 'a DVD zone does not fit a Blu-ray', false, abh_disc_region_fits_format( 'dvd-2', 'blu-ray' ) );
+is_same( 'a Blu-ray zone fits 4K, which shares it', true, abh_disc_region_fits_format( 'bd-b', 'uhd' ) );
+is_same( 'an unanswered country contradicts nothing', true, abh_disc_region_fits_country( 'dvd-1', '' ) );
+is_same( 'nor does an unreadable code', true, abh_disc_region_fits_country( '', 'US' ) );
+is_same( 'a worldwide code fits anywhere', true, abh_disc_region_fits_country( 'free', 'XX' ) );
+
+$us_dvd = array( 'format' => 'dvd', 'country' => 'US', 'label' => 'Kino', 'year' => '1998' );
+is_same( 'a region that fits fills the blank', 'dvd-1', abh_edition_merge_fields( $us_dvd, array( 'format' => 'dvd', 'region' => 'dvd-1' ) )['region'] );
+is_same( 'a region the country rules out is refused', '', abh_edition_merge_fields( $us_dvd, array( 'format' => 'dvd', 'region' => 'dvd-2' ) )['region'] );
+$b_region = array( 'format' => 'blu-ray', 'region' => 'B', 'label' => 'Indicator', 'year' => '2015' );
+is_same( 'a country the region rules out is refused', '', abh_edition_merge_fields( $b_region, array( 'format' => 'blu-ray', 'country' => 'JP' ) )['country'] );
+is_same( 'and one it allows is kept', 'GB', abh_edition_merge_fields( $b_region, array( 'format' => 'blu-ray', 'country' => 'GB' ) )['country'] );
+// Geography is the only field held back: everything else fills as it did.
+$plain = abh_edition_merge_fields( array( 'format' => 'dvd', 'label' => 'X' ), array( 'format' => 'dvd', 'region' => 'dvd-2', 'discs' => '2', 'year' => '2004' ) );
+is_same( 'a region on a row with no country fills anyway', 'dvd-2', $plain['region'] );
+is_same( 'and a disc count fills as before', '2', $plain['discs'] );
+is_same( 'and a year fills as before', '2004', $plain['year'] );
+// The editor is offered the same fill the save will accept: the guard runs on
+// the way out as well as on the way in.
+$offer = abh_edition_geography_guard(
+	array( 'format' => 'dvd', 'region' => 'dvd-2', 'label' => 'Kino', 'year' => '2004' ),
+	array( 'format' => 'dvd', 'country' => 'US', 'label' => '', 'year' => '' )
+);
+is_same( 'the offer drops the region', '', $offer['region'] );
+is_same( 'and keeps the rest of the row', 'Kino', $offer['label'] );
+$offer_ok = abh_edition_geography_guard(
+	array( 'format' => 'dvd', 'region' => 'dvd-2', 'country' => 'US' ),
+	array( 'format' => 'dvd', 'country' => 'JP' )
+);
+is_same( 'an offer that fits is left whole', 'dvd-2', $offer_ok['region'] );
+is_same( 'and a country on a row that already holds one is left to the editor', 'US', $offer_ok['country'] );
+
+echo "\n== physical: a looked-up barcode answers for its own edition ==\n";
+// abh_physical_upc_confirmed_rows() merges the database in ahead of the provider
+// row, so the direction of the merge is what makes the code authoritative. That
+// direction is checked here; the lookup itself is run against the databases in
+// tests/physical.php, where a barcode can be answered for real.
+$db_row = array( 'format' => 'blu-ray', 'label' => 'Kino Lorber', 'year' => '2019', 'country' => 'US', 'region' => 'A', 'upc' => '012345678905', 'discs' => '1' );
+$ai_row = array( 'format' => 'blu-ray', 'label' => 'Kino', 'year' => '1994', 'upc' => '012345678905' );
+$confirmed = abh_edition_merge_fields( $db_row, $ai_row );
+is_same( 'the database year is the year kept', '2019', $confirmed['year'] );
+is_same( 'the database country is kept', 'US', $confirmed['country'] );
+is_same( 'the database region is kept in the row spelling', 'bd-a', $confirmed['region'] );
+is_same( 'the database disc count is kept', '1', $confirmed['discs'] );
+is_same( 'and the barcode the database answered for', '012345678905', $confirmed['upc'] );
+is_same( 'a richer label still wins on its own rule', 'Kino Lorber', $confirmed['label'] );
+is_same( 'the other order lets the provider win, which is why the catalog leads', '1994', abh_edition_merge_fields( $ai_row, $db_row )['year'] );
+is_same( 'a blank the database left is still filled by the provider', '1994', abh_edition_merge_fields( array( 'format' => 'blu-ray', 'upc' => '012345678905', 'year' => '' ), $ai_row )['year'] );
+
+// The direction above is the merge's; the wrapper is what puts the catalog first,
+// so it is run end to end with the lookup answered from the queue. A wrapper that
+// merged the other way — or that read the item's barcode and kept the provider's
+// fields anyway — leaves the provider's own year on the row, which is the bug this
+// covers.
+$barcode_rows = array(
+	array( 'format' => 'blu-ray', 'label' => 'Kino', 'year' => '1994', 'upc' => '012345678905' ),
+	array( 'format' => 'vhs', 'label' => '', 'year' => '1998', 'upc' => '' ),
+);
+$barcode      = '012345678905';
+$answer       = array(
+	'code'  => 'OK',
+	'total' => 1,
+	'items' => array(
+		array(
+			'title'       => 'ABH Meter Barcode Blu-ray',
+			'brand'       => 'Kino Lorber',
+			'upc'         => $barcode,
+			'category'    => 'Movies & TV > Blu-ray',
+			'description' => 'United States, Region A, 2019',
+		),
+	),
+);
+$queued       = $GLOBALS['http'];
+$GLOBALS['http']       = array( $answer );
+$GLOBALS['http_calls'] = array();
+delete_transient( abh_upcitemdb_cache_key( 'lookup:' . $barcode ) );
+$checked = abh_physical_upc_confirmed_rows( $barcode_rows, array( 'title' => 'ABH Meter Barcode', 'year' => 1994 ) );
+is_same( 'a barcode the provider named is looked up once', 1, count( $GLOBALS['http_calls'] ) );
+is_true( 'at the lookup endpoint, carrying the code', false !== strpos( $GLOBALS['http_calls'][0]['url'], 'lookup?upc=' . $barcode ) );
+is_same( 'and the year the database reads is the year the row keeps', '2019', $checked[0]['year'] );
+is_same( 'with the country it read', 'US', $checked[0]['country'] );
+is_same( 'and the region', 'bd-a', $checked[0]['region'] );
+is_same( 'and the label its richer reading chose', 'Kino Lorber', $checked[0]['label'] );
+is_same( 'and the barcode it answered for', $barcode, $checked[0]['upc'] );
+is_same( 'the row beside it, which named no code, keeps its own year', '1998', $checked[1]['year'] );
+
+$GLOBALS['http']       = array( $answer );
+$GLOBALS['http_calls'] = array();
+$blind                 = abh_physical_upc_confirmed_rows( array( $barcode_rows[1] ), array( 'title' => 'ABH Meter Barcode', 'year' => 1994 ) );
+is_same( 'a row that named no barcode is not looked up at all', 0, count( $GLOBALS['http_calls'] ) );
+is_same( 'so it is left exactly as the provider wrote it', '1998', $blind[0]['year'] );
+is_same( 'and the answer is still waiting to be asked for', 1, count( $GLOBALS['http'] ) );
+
+$GLOBALS['http'] = $queued;
+delete_transient( abh_upcitemdb_cache_key( 'lookup:' . $barcode ) );
+
+echo "\n== physical: the media year beats the theatrical year ==\n";
+// A row's year dates the pressing. A provider that repeats the film's own year
+// on a format that did not exist yet is echoing the theatrical year back, and
+// the film already carries that year, so the row takes an empty year instead.
+is_same( 'no Blu-ray shipped before 2006', 2006, abh_edition_format_year_floor( 'blu-ray' ) );
+is_same( 'so a 1994 film on Blu-ray cannot be dated 1994', false, abh_edition_year_plausible( '1994', 'blu-ray' ) );
+is_same( 'nor on DVD, which arrived in 1997', false, abh_edition_year_plausible( '1994', 'dvd' ) );
+is_same( 'a 1994 VHS can carry the film year', true, abh_edition_year_plausible( '1994', 'vhs' ) );
+is_same( 'and a 1998 film whose DVD says 1998 can too', true, abh_edition_year_plausible( '1998', 'dvd' ) );
+is_same( 'a format with no floor named is trusted', true, abh_edition_year_plausible( '1994', 'other' ) );
+$years = abh_claude_edition_media_years(
+	array(
+		array( 'format' => 'blu-ray', 'year' => '1994', 'label' => 'Kino' ),
+		array( 'format' => 'blu-ray', 'year' => '2019', 'label' => 'Kino' ),
+		array( 'format' => 'vhs', 'year' => '1994', 'label' => '' ),
+		array( 'format' => 'blu-ray', 'year' => '2006', 'label' => '' ),
+	),
+	array( 'year' => '1994' )
+);
+is_same( 'the echoed theatrical year is emptied', '', $years[0]['year'] );
+is_same( 'an edition that names its own release year keeps it', '2019', $years[1]['year'] );
+is_same( 'a tape released in the film year keeps it', '1994', $years[2]['year'] );
+is_same( 'a year the format allows is kept', '2006', $years[3]['year'] );
+is_same( 'a film whose own year the disc names is untouched', '1998', abh_claude_edition_media_years( array( array( 'format' => 'dvd', 'year' => '1998' ) ), array( 'year' => '1998' ) )[0]['year'] );
+
+$draft_src = $read( 'claude-draft.php' );
+is_true( 'the disc search is readable', '' !== $draft_src );
+is_true( 'the search prompt asks for the edition year, not the film year', false !== strpos( $draft_src, 'the year this edition was released' ) );
+is_true( 'and says an unconfirmed edition year stays empty', false !== strpos( $draft_src, 'takes an empty year rather than the film' ) );
+// Both passes hang off the one function every provider row goes through, and the
+// year goes first so a confirmed barcode still has the last word.
+$provider_leg = $slice( $draft_src, 'function abh_claude_physical_from_provider(' );
+is_true( 'the provider leg is found', '' !== $provider_leg );
+is_true( 'the provider leg drops a year the format forbids', false !== strpos( $provider_leg, 'abh_claude_edition_media_years(' ) );
+is_true( 'and lets the databases answer for the barcodes it named', false !== strpos( $provider_leg, 'abh_physical_upc_confirmed_rows(' ) );
+is_true( 'in that order', strpos( $provider_leg, 'abh_claude_edition_media_years(' ) < strpos( $provider_leg, 'abh_physical_upc_confirmed_rows(' ) );
 
 echo "\n------------------------------\n";
 echo "passed: {$pass}   failed: {$fail}\n";

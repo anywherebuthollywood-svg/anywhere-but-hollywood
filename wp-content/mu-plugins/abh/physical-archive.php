@@ -785,7 +785,7 @@ function abh_physical_empty_alert_mail( $movie_ids ) {
 			$body .= "  " . $edit . "\n";
 		}
 	}
-	$body .= "\nClaude is not used on the daily lookup. Add editions by hand or use Search Physical Media.\n";
+	$body .= "\nDaily lookup does not ask Claude or DeepSeek. Add editions by hand or use Search Physical Media.\n";
 	return wp_mail(
 		$to,
 		$subj,
@@ -899,6 +899,27 @@ function abh_physical_thin_queue_add( $movie_id, $count ) {
 	return true;
 }
 
+/**
+ * Record the count a film's notice should read after a later search.
+ *
+ * Add() refuses a film that is already queued, which is what keeps the notice
+ * and the mail once per film. The provider fallback can change the count on a
+ * film that is already there, so it needs a way to correct it without mailing
+ * the admin a second time.
+ *
+ * @param int $movie_id
+ * @param int $count
+ */
+function abh_physical_thin_queue_set( $movie_id, $count ) {
+	$movie_id = (int) $movie_id;
+	if ( $movie_id < 1 ) {
+		return;
+	}
+	$queue              = abh_physical_thin_queue_get();
+	$queue[ $movie_id ] = max( 0, (int) $count );
+	abh_physical_thin_queue_save( $queue );
+}
+
 function abh_physical_thin_queue_remove( $movie_id ) {
 	$movie_id = (int) $movie_id;
 	$queue    = abh_physical_thin_queue_get();
@@ -936,6 +957,273 @@ function abh_physical_thin_count_label( $count ) {
 		return "no disc editions";
 	}
 	return $count === 1 ? "1 disc edition" : $count . " disc editions";
+}
+
+/**
+ * Whoever the disc search is set to, for copy that names them.
+ *
+ * @return string
+ */
+function abh_physical_thin_fallback_label() {
+	return function_exists( "abh_physical_provider_name" ) ? abh_physical_provider_name() : "the disc search provider";
+}
+
+/**
+ * Whether the daily pass may ask the disc search's provider about a thin film.
+ *
+ * This is the same switch the drafting paths read, so there is one place to turn
+ * the automatic spending on. It is the automatic side only: the button on the
+ * movie editor reads a saved key and not this, so turning this off leaves a
+ * search an editor presses by hand working. The key that has to be saved is the
+ * key of whoever the disc search is set to, which is why nothing here names
+ * Claude unless Claude is the provider that is set.
+ *
+ * @return bool
+ */
+function abh_physical_thin_fallback_ready() {
+	if ( ! function_exists( "abh_claude_physical_search_enabled" ) || ! abh_claude_physical_search_enabled() ) {
+		return false;
+	}
+	if ( ! function_exists( "abh_physical_provider" ) || ! function_exists( "abh_claude_provider_key" ) ) {
+		return false;
+	}
+	return "" !== abh_claude_provider_key( abh_physical_provider() );
+}
+
+/**
+ * Films whose thin catalog a search should be asked about.
+ *
+ * The thin queue and the empty queue are kept apart for the notices, but they
+ * are the same question to a search: two or fewer rows. One pass reads both and
+ * dedupes, so a film sitting in both is asked about once. The count comes from
+ * the disc rows on file rather than from the queue, because the queue is a note
+ * about what creation found and this is a decision about what to search now.
+ *
+ * A film whose disc cannot exist yet is skipped: there is nothing to find, and
+ * the disc window already says so.
+ *
+ * @param int $limit
+ * @return array<int,int> movie_id => disc rows on file
+ */
+function abh_physical_thin_fallback_films( $limit = 12 ) {
+	$limit = max( 1, min( 50, (int) $limit ) );
+	$ids   = array();
+	foreach ( abh_physical_thin_queue_prune() as $id => $count ) {
+		$ids[ (int) $id ] = max( 0, (int) $count );
+	}
+	foreach ( abh_physical_empty_queue_prune() as $id ) {
+		$id = (int) $id;
+		if ( ! isset( $ids[ $id ] ) ) {
+			$ids[ $id ] = 0;
+		}
+	}
+	$films = array();
+	foreach ( $ids as $id => $count ) {
+		if ( count( $films ) >= $limit ) {
+			break;
+		}
+		if ( $id < 1 || "movie" !== get_post_type( $id ) ) {
+			continue;
+		}
+		$have = function_exists( "abh_edition_rows_for_movie" ) ? count( abh_edition_rows_for_movie( $id ) ) : $count;
+		if ( $have > 2 ) {
+			// Something filled it since the notice went up, so there is nothing
+			// left to look for.
+			continue;
+		}
+		$facts = function_exists( "abh_claude_facts_from_movie" ) ? abh_claude_facts_from_movie( $id ) : array();
+		if ( is_array( $facts ) && function_exists( "abh_physical_film_in_theatres" ) && abh_physical_film_in_theatres( $facts ) ) {
+			continue;
+		}
+		$films[ $id ] = $have;
+	}
+	return $films;
+}
+
+/**
+ * Ask the provider about one thin film and file what comes back.
+ *
+ * Rows are merged through the same writer the catalogs use, so a staff edit, a
+ * member listing, or a row an editor removed stays put. The count afterwards is
+ * read from the disc rows on file, which is the number the notice shows.
+ *
+ * @param int $movie_id
+ * @return array{movie_id:int,asked:bool,before:int,after:int,added:int,error:string}
+ */
+function abh_physical_thin_fallback_run( $movie_id ) {
+	$movie_id = (int) $movie_id;
+	$before   = function_exists( "abh_edition_rows_for_movie" ) ? count( abh_edition_rows_for_movie( $movie_id ) ) : 0;
+	$out      = array(
+		"movie_id" => $movie_id,
+		"asked"    => false,
+		"before"   => $before,
+		"after"    => $before,
+		"added"    => 0,
+		"error"    => "",
+	);
+	if ( $movie_id < 1 || ! function_exists( "abh_claude_physical_from_provider" ) ) {
+		$out["error"] = "The disc search is not available.";
+		return $out;
+	}
+	if ( ! abh_physical_thin_fallback_ready() ) {
+		$out["error"] = "The automatic fallback is off, or " . abh_physical_thin_fallback_label() . " has no API key saved.";
+		return $out;
+	}
+	$facts = function_exists( "abh_claude_facts_from_movie" ) ? abh_claude_facts_from_movie( $movie_id ) : array();
+	if ( ! is_array( $facts ) || empty( $facts["title"] ) ) {
+		$out["error"] = "Could not load the film.";
+		return $out;
+	}
+	$prompt   = (string) get_post_meta( $movie_id, "abh_claude_physical_prompt", true );
+	$examples = function_exists( "abh_claude_style_examples" ) ? abh_claude_style_examples( $movie_id ) : array();
+	if ( function_exists( "set_time_limit" ) ) {
+		set_time_limit( 180 );
+	}
+	$out["asked"] = true;
+	$editions     = abh_claude_physical_from_provider( $facts, $examples, $prompt );
+	if ( is_wp_error( $editions ) ) {
+		$out["error"] = $editions->get_error_message();
+		if ( function_exists( "abh_physical_quota_alert_raise" ) ) {
+			abh_physical_quota_alert_raise( $editions );
+		}
+		return $out;
+	}
+	if ( is_array( $editions ) && $editions && function_exists( "abh_physical_save_catalog_editions" ) ) {
+		$out["added"] = (int) abh_physical_save_catalog_editions( $movie_id, $editions );
+	}
+	$out["after"] = function_exists( "abh_edition_rows_for_movie" ) ? count( abh_edition_rows_for_movie( $movie_id ) ) : $before;
+	return $out;
+}
+
+/**
+ * One mail for a run, naming the films the provider could not fill.
+ *
+ * Per film, once ever: each film is marked when the mail goes out, so a catalog
+ * that really is two rows does not land in the inbox every morning. The notice
+ * keeps listing it, which is where a standing gap belongs.
+ *
+ * @param array<int,int> $films movie_id => disc rows after the search
+ * @return array<int,int> Films this mail named, empty when nothing was sent.
+ */
+function abh_physical_thin_fallback_mail( $films ) {
+	$films = is_array( $films ) ? $films : array();
+	$fresh = array();
+	foreach ( $films as $id => $count ) {
+		$id = (int) $id;
+		if ( $id < 1 || "" !== (string) get_post_meta( $id, "abh_physical_thin_fallback_at", true ) ) {
+			continue;
+		}
+		$fresh[ $id ] = (int) $count;
+	}
+	if ( ! $fresh || ! abh_physical_thin_alert_mail( $fresh ) ) {
+		return array();
+	}
+	foreach ( $fresh as $id => $count ) {
+		update_post_meta( (int) $id, "abh_physical_thin_fallback_at", time() );
+	}
+	return $fresh;
+}
+
+/**
+ * Work the thin films the way the daily pass does.
+ *
+ * Each film is asked about once, its rows are merged, and then it either leaves
+ * both queues or stays in them with a truer count. The admin can run the same
+ * thing by hand from the notice, or with
+ * `wp abh physical-thin-search [--limit=<n>] [--id=<n>] [--dry-run]`, which
+ * lists the films and spends nothing.
+ *
+ * @param int  $limit
+ * @param bool $dry_run
+ * @param int  $only     One movie id, or 0 for the queue.
+ * @return array<string,mixed>
+ */
+function abh_physical_thin_fallback_pass( $limit = 12, $dry_run = false, $only = 0 ) {
+	$only  = (int) $only;
+	$films = array();
+	if ( $only > 0 ) {
+		$films[ $only ] = function_exists( "abh_edition_rows_for_movie" ) ? count( abh_edition_rows_for_movie( $only ) ) : 0;
+	} else {
+		$films = abh_physical_thin_fallback_films( $limit );
+	}
+	$log = array(
+		"at"      => time(),
+		"dry_run" => (bool) $dry_run,
+		"manual"  => false,
+		"label"   => abh_physical_thin_fallback_label(),
+		"films"   => $films,
+		"asked"   => 0,
+		"filled"  => 0,
+		"rows"    => 0,
+		"still"   => array(),
+		"mailed"  => array(),
+		"error"   => "",
+	);
+	if ( ! $films || $dry_run ) {
+		update_option( "abh_physical_thin_fallback_last", $log, false );
+		return $log;
+	}
+	if ( ! abh_physical_thin_fallback_ready() ) {
+		$log["error"] = "The automatic fallback is off, or " . abh_physical_thin_fallback_label() . " has no API key saved.";
+		update_option( "abh_physical_thin_fallback_last", $log, false );
+		return $log;
+	}
+	// A queue is a note about what creation found, so a film someone has since
+	// filled to three rows or more is not thin any more and should not keep its
+	// place in the notice.
+	if ( function_exists( "abh_edition_rows_for_movie" ) ) {
+		foreach ( abh_physical_thin_queue_get() as $queued_id => $queued_count ) {
+			if ( count( abh_edition_rows_for_movie( (int) $queued_id ) ) > 2 ) {
+				abh_physical_thin_queue_remove( (int) $queued_id );
+			}
+		}
+	}
+	$still = array();
+	foreach ( $films as $id => $count ) {
+		$run = abh_physical_thin_fallback_run( (int) $id );
+		if ( ! empty( $run["asked"] ) ) {
+			$log["asked"]++;
+		}
+		if ( $run["error"] !== "" && $log["error"] === "" ) {
+			$log["error"] = "Film " . (int) $id . ": " . $run["error"];
+		}
+		$log["rows"] += (int) $run["added"];
+		if ( (int) $run["after"] > 2 ) {
+			$log["filled"]++;
+			abh_physical_thin_queue_remove( (int) $id );
+			abh_physical_empty_queue_remove( (int) $id );
+			continue;
+		}
+		// Still thin after a search: keep it in the notice the admin can act on,
+		// at the count that is true now.
+		$still[ (int) $id ] = (int) $run["after"];
+		abh_physical_thin_queue_set( (int) $id, (int) $run["after"] );
+	}
+	$log["still"]  = $still;
+	$log["mailed"] = abh_physical_thin_fallback_mail( $still );
+	update_option( "abh_physical_thin_fallback_last", $log, false );
+	return $log;
+}
+
+/**
+ * The "search these now" link for the two notices.
+ *
+ * Offered only when a click would do something, which is the switch on and the
+ * provider's key saved. Off, the notice says what to do instead, and the
+ * settings row that turns it on is a page away.
+ *
+ * @return string
+ */
+function abh_physical_thin_search_link_html() {
+	if ( ! abh_physical_thin_fallback_ready() ) {
+		return "";
+	}
+	$go = wp_nonce_url(
+		admin_url( "admin-post.php?action=abh_physical_thin_search" ),
+		"abh_physical_thin_search"
+	);
+	return '<p><a class="button" href="' . esc_url( $go ) . '">Search these with '
+		. esc_html( abh_physical_thin_fallback_label() ) . ' now</a></p>';
 }
 
 /**
@@ -1058,6 +1346,10 @@ function abh_physical_refresh_batch( $limit = 12 ) {
 	if ( $fresh ) {
 		abh_physical_empty_alert_mail( $fresh );
 	}
+	// The daily fallback: the films the databases answered thinly, which is the
+	// thin queue and the empty queue together, handed to whoever the disc search
+	// is set to when that switch is on. Off, it spends nothing and says so.
+	$thin = abh_physical_thin_fallback_pass( $limit );
 	$log = array(
 		"at"      => time(),
 		"movies"  => $movies,
@@ -1066,6 +1358,7 @@ function abh_physical_refresh_batch( $limit = 12 ) {
 		"error"   => $error,
 		"pending" => count( $ids ),
 		"results" => $results,
+		"thin"    => $thin,
 	);
 	update_option( "abh_physical_refresh_last", $log, false );
 	return $log;
@@ -1110,7 +1403,11 @@ add_action(
 		$more = count( $ids ) - count( $show );
 		echo '<div class="notice notice-warning"><p>UPCMDB found no disc editions for ';
 		echo esc_html( count( $ids ) === 1 ? "this film" : count( $ids ) . " films" );
-		echo ". Daily lookup does not ask Claude — add them by hand or use Search Physical Media.</p><ul>";
+		echo ". Daily lookup asks the databases alone";
+		if ( abh_physical_thin_fallback_ready() ) {
+			echo " — " . esc_html( abh_physical_thin_fallback_label() ) . " is asked for these by the daily pass, or now";
+		}
+		echo " — add them by hand or use Search Physical Media.</p><ul>";
 		foreach ( $show as $id ) {
 			$edit = get_edit_post_link( $id, "raw" );
 			$drop = wp_nonce_url(
@@ -1133,6 +1430,7 @@ add_action(
 			admin_url( "admin-post.php?action=abh_physical_empty_dismiss&movie_id=0" ),
 			"abh_physical_empty_dismiss"
 		);
+		echo abh_physical_thin_search_link_html();
 		echo '<p><a href="' . esc_url( $clear ) . '">Dismiss All</a></p></div>';
 	}
 );
@@ -1213,7 +1511,11 @@ add_action(
 		}
 		$show = array_slice( $films, 0, 8, true );
 		$more = count( $films ) - count( $show );
-		echo '<div class="notice notice-warning"><p>New films came in with two or fewer disc editions. Page creation searches UPCMDB alone — add editions by hand or use Search Physical Media.</p><ul>';
+		echo '<div class="notice notice-warning"><p>New films came in with two or fewer disc editions. Page creation searches UPCMDB alone';
+		if ( abh_physical_thin_fallback_ready() ) {
+			echo " — " . esc_html( abh_physical_thin_fallback_label() ) . " is asked for these by the daily pass, or now";
+		}
+		echo " — add editions by hand or use Search Physical Media.</p><ul>";
 		foreach ( $show as $id => $count ) {
 			$id   = (int) $id;
 			$edit = get_edit_post_link( $id, "raw" );
@@ -1238,6 +1540,7 @@ add_action(
 			admin_url( "admin-post.php?action=abh_physical_thin_dismiss&movie_id=0" ),
 			"abh_physical_thin_dismiss"
 		);
+		echo abh_physical_thin_search_link_html();
 		echo '<p><a href="' . esc_url( $clear ) . '">Dismiss All</a></p></div>';
 	}
 );
@@ -1263,3 +1566,124 @@ add_action(
 		exit;
 	}
 );
+
+// The manual run: the same pass the daily cron makes, on demand. Capped at four
+// films rather than the cron's twelve, because a click waits on the answer and a
+// disc search can take a minute on its own; clicking again works the next four.
+add_action(
+	"admin_post_abh_physical_thin_search",
+	function () {
+		if ( ! current_user_can( "manage_options" ) ) {
+			wp_die( "You do not have permission to run this search." );
+		}
+		check_admin_referer( "abh_physical_thin_search" );
+		$log           = abh_physical_thin_fallback_pass( 4 );
+		$log["manual"] = true;
+		update_option( "abh_physical_thin_fallback_last", $log, false );
+		$back = wp_get_referer();
+		if ( ! is_string( $back ) || $back === "" ) {
+			$back = admin_url( "options-general.php?page=abh-claude" );
+		}
+		wp_safe_redirect( $back );
+		exit;
+	}
+);
+
+add_action(
+	"admin_post_abh_physical_thin_search_dismiss",
+	function () {
+		if ( ! current_user_can( "manage_options" ) ) {
+			wp_die( "You do not have permission to dismiss this notice." );
+		}
+		check_admin_referer( "abh_physical_thin_search_dismiss" );
+		delete_option( "abh_physical_thin_fallback_last" );
+		$back = wp_get_referer();
+		if ( ! is_string( $back ) || $back === "" ) {
+			$back = admin_url( "options-general.php?page=abh-claude" );
+		}
+		wp_safe_redirect( $back );
+		exit;
+	}
+);
+
+// What a manual run found, so the click says what it did rather than leaving the
+// admin to read it off a notice that only got shorter.
+add_action(
+	"admin_notices",
+	function () {
+		if ( ! current_user_can( "manage_options" ) ) {
+			return;
+		}
+		$log = get_option( "abh_physical_thin_fallback_last", array() );
+		if ( ! is_array( $log ) || empty( $log["manual"] ) ) {
+			return;
+		}
+		$label = isset( $log["label"] ) ? (string) $log["label"] : "The disc search";
+		$asked = isset( $log["asked"] ) ? (int) $log["asked"] : 0;
+		$fill  = isset( $log["filled"] ) ? (int) $log["filled"] : 0;
+		$left  = isset( $log["still"] ) && is_array( $log["still"] ) ? count( $log["still"] ) : 0;
+		if ( isset( $log["error"] ) && (string) $log["error"] !== "" ) {
+			$msg = (string) $log["error"];
+		} else {
+			$msg = $label . " was asked about " . $asked . ( 1 === $asked ? " film. " : " films. " )
+				. ( $fill > 0 ? $fill . ( 1 === $fill ? " now has" : " now have" ) . " disc editions. " : "" )
+				. ( $left > 0
+					? $left . ( 1 === $left ? " is" : " are" ) . " still thin."
+					: "Nothing is left thin." );
+		}
+		$drop = wp_nonce_url(
+			admin_url( "admin-post.php?action=abh_physical_thin_search_dismiss" ),
+			"abh_physical_thin_search_dismiss"
+		);
+		echo '<div class="notice notice-info"><p>';
+		echo esc_html( $msg );
+		echo ' <a href="' . esc_url( $drop ) . '">Dismiss</a></p></div>';
+	}
+);
+
+/**
+ * Run the thin-catalog fallback by hand.
+ *
+ *   wp abh physical-thin-search [--limit=<n>] [--id=<n>] [--dry-run]
+ *
+ * The same pass the daily cron makes, with the same cap, so one run is a screen
+ * of films rather than a library. --dry-run lists them and spends nothing, and
+ * --id=<n> works one film, which is what a notice naming a single film wants.
+ */
+if ( defined( "WP_CLI" ) && WP_CLI ) {
+	WP_CLI::add_command(
+		"abh physical-thin-search",
+		function ( $args, $assoc ) {
+			$dry   = ! empty( $assoc["dry-run"] );
+			$only  = isset( $assoc["id"] ) ? (int) $assoc["id"] : 0;
+			$limit = isset( $assoc["limit"] ) ? (int) $assoc["limit"] : 12;
+			$log   = abh_physical_thin_fallback_pass( $limit, $dry, $only );
+			$films = isset( $log["films"] ) && is_array( $log["films"] ) ? $log["films"] : array();
+			if ( ! $films ) {
+				WP_CLI::success( "No film is waiting on a thin disc list." );
+				return;
+			}
+			foreach ( $films as $id => $count ) {
+				WP_CLI::log( $id . "  " . get_the_title( (int) $id ) . "  " . abh_physical_thin_count_label( $count ) );
+			}
+			if ( $dry ) {
+				WP_CLI::success( count( $films ) . " film(s) would be searched. Nothing was spent." );
+				return;
+			}
+			if ( isset( $log["error"] ) && (string) $log["error"] !== "" ) {
+				WP_CLI::warning( (string) $log["error"] );
+			}
+			WP_CLI::success(
+				sprintf(
+					"%s was asked about %d film(s): %d filled, %d still thin, %d row(s) added, %d mailed.",
+					isset( $log["label"] ) ? (string) $log["label"] : "The disc search",
+					(int) $log["asked"],
+					(int) $log["filled"],
+					count( (array) $log["still"] ),
+					(int) $log["rows"],
+					count( (array) $log["mailed"] )
+				)
+			);
+		}
+	);
+}

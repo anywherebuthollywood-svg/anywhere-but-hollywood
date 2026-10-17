@@ -1059,6 +1059,11 @@ function abh_edition_annotate_search( $movie_id, $editions ) {
 		$fields['prior'] = abh_edition_search_prior( $movie_id, $fields );
 		$have            = abh_edition_published_match( $movie_id, $fields );
 		if ( $have ) {
+			// The row this search found takes its blanks from what is already on
+			// file, so anything its own geography rules out is dropped before the
+			// editor can offer it: a fill that would be refused on save is not a
+			// fill.
+			$fields           = abh_edition_geography_guard( $fields, $have['fields'] );
 			$fields['saved']    = $have['fields'];
 			$fields['saved_id'] = $have['id'];
 		}
@@ -1239,6 +1244,114 @@ function abh_edition_fields_equal( $a, $b ) {
 	return abh_edition_norm_label( $a["label"] ) === abh_edition_norm_label( $b["label"] );
 }
 
+/**
+ * Whether a value may fill a blank on a row we already hold.
+ *
+ * Filling is the default. A provider that knows a country, a year, a barcode, or
+ * a disc count for an edition the row on file left blank is believed, and the
+ * blank is closed. Geography is the exception, because the two fields are not
+ * independent claims: a country and a region describe the same pressing, so a
+ * Region 2 code on a United States row is not a second fact but a contradiction,
+ * and writing it would leave the row answering its own question twice. See
+ * abh_disc_region_fits_country().
+ *
+ * @param array  $base  The row on file, as it stands.
+ * @param string $key   country|region.
+ * @param string $value The value that wants to fill it.
+ * @return bool
+ */
+function abh_edition_fill_guard( $base, $key, $value ) {
+	$base  = is_array( $base ) ? $base : array();
+	$value = trim( (string) $value );
+	if ( $value === "" ) {
+		return false;
+	}
+	if ( $key !== "country" && $key !== "region" ) {
+		return true;
+	}
+	if ( $key === "region" ) {
+		// The country the row already states decides, and then the format: a DVD
+		// code on a Blu-ray is the same kind of contradiction as a Region 2 code
+		// on an American pressing.
+		return abh_disc_region_fits_country( $value, abh_edition_field_value( $base, "country" ) )
+			&& abh_disc_region_fits_format( $value, abh_edition_field_value( $base, "format" ) );
+	}
+	return abh_disc_region_fits_country( abh_edition_field_value( $base, "region" ), $value );
+}
+
+/**
+ * Drop the values a row on file rules out.
+ *
+ * The editor offers an edition's blanks to a search that found it, and that
+ * offer is made in the browser, so the contradiction has to be caught on the way
+ * out as well as on the way in: what cannot be written is never put in front of
+ * anyone as a fill.
+ *
+ * @param array $fields  The incoming row.
+ * @param array $against The row its blanks would be filled into.
+ * @return array
+ */
+function abh_edition_geography_guard( $fields, $against ) {
+	$fields  = is_array( $fields ) ? $fields : array();
+	$against = is_array( $against ) ? $against : array();
+	foreach ( array( "region", "country" ) as $key ) {
+		$value = isset( $fields[ $key ] ) ? trim( (string) $fields[ $key ] ) : "";
+		if ( $value === "" ) {
+			continue;
+		}
+		// Only a blank is at risk: where the row already carries the key, the
+		// incoming value is not a fill, it is a disagreement the editor decides.
+		if ( abh_edition_value_filled( abh_edition_field_value( $against, $key ), $key ) ) {
+			continue;
+		}
+		$probe = $against;
+		if ( ! abh_edition_fill_guard( $probe, $key, $value ) ) {
+			$fields[ $key ] = "";
+		}
+	}
+	return $fields;
+}
+
+/**
+ * The first year a format could be pressed at all.
+ *
+ * Used to tell a media year from the theatrical year the provider echoed: no
+ * Blu-ray shipped in 1994, so a 1994 film's Blu-ray row claiming 1994 is
+ * repeating the film's own year rather than dating the disc. A format with no
+ * floor named answers 0 and is trusted with any year.
+ *
+ * @param string $format
+ * @return int
+ */
+function abh_edition_format_year_floor( $format ) {
+	$floors = array(
+		"betamax"   => 1975,
+		"vhs"       => 1977,
+		"laserdisc" => 1978,
+		"dvd"       => 1997,
+		"blu-ray"   => 2006,
+		"uhd"       => 2016,
+	);
+	$format = sanitize_key( $format );
+	return isset( $floors[ $format ] ) ? $floors[ $format ] : 0;
+}
+
+/**
+ * Whether a year can be the year this pressing was released.
+ *
+ * @param string $year
+ * @param string $format
+ * @return bool
+ */
+function abh_edition_year_plausible( $year, $format ) {
+	$year = trim( (string) $year );
+	if ( ! preg_match( "/^\d{4}$/", $year ) ) {
+		return false;
+	}
+	$floor = abh_edition_format_year_floor( $format );
+	return $floor < 1 || (int) $year >= $floor;
+}
+
 function abh_edition_merge_fields( $base, $extra ) {
 	$base  = abh_disc_sanitize_fields( $base );
 	$extra = abh_disc_sanitize_fields( $extra );
@@ -1252,7 +1365,7 @@ function abh_edition_merge_fields( $base, $extra ) {
 		if ( abh_edition_value_filled( $base[ $key ], $key ) ) {
 			continue;
 		}
-		if ( abh_edition_value_filled( $extra[ $key ], $key ) ) {
+		if ( abh_edition_value_filled( $extra[ $key ], $key ) && abh_edition_fill_guard( $base, $key, $extra[ $key ] ) ) {
 			$base[ $key ] = $extra[ $key ];
 		}
 	}

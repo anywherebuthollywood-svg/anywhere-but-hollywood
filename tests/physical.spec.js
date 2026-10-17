@@ -126,7 +126,7 @@ test.describe('physical media refresh', () => {
     const box = page.locator('.notice.notice-warning', { hasText: 'UPCMDB found no disc editions' });
     await expect(box).toBeVisible();
     await expect(box).toContainText(notice.label);
-    await expect(box).toContainText('Daily lookup does not ask Claude');
+    await expect(box).toContainText('Daily lookup asks the databases alone');
     await box.getByRole('link', { name: 'Dismiss', exact: true }).click();
     // Scope to this notice: the thin-catalog warning can name the same film.
     await expect(
@@ -467,6 +467,64 @@ test.describe('physical media refresh', () => {
     expect(thin.cleared).toBe(true);
   });
 
+  test('the daily pass asks the disc search provider about thin films', () => {
+    const thin = wp('thin-fallback');
+    // The fixtures landed: one row is thin and three is not, or this would pass
+    // without a search ever running.
+    expect(thin.fixture_thin_rows).toBe(1);
+    expect(thin.fixture_full_rows).toBe(3);
+    // Off by default: nothing is asked, the notice is left alone, nobody is told.
+    expect(thin.off_asked).toBe(0);
+    expect(thin.off_kept).toBe(3);
+    expect(thin.off_mails).toBe(0);
+    expect(thin.off_error).toContain('no API key saved');
+    // On: the two films with one or two rows are asked about, once each.
+    expect(thin.on_asked).toBe(2);
+    expect(thin.on_films).toBe(2);
+    expect(thin.on_requests).toBe(2);
+    // Each barcode the provider named is then handed to the databases, which is
+    // the same check a looked-up code gets everywhere else in the import — so a
+    // pass that fills a film also confirms the codes it filled it with.
+    expect(thin.on_catalog_asks).toBe(3);
+    // DeepSeek only: its door, its key, its model, and no Claude header or key.
+    expect(thin.on_url_is_deepseek).toBe(true);
+    expect(thin.on_anthropic_key).toBe(false);
+    expect(thin.on_deepseek_key).toBe(true);
+    expect(thin.on_model_deepseek).toBe(true);
+    expect(thin.on_searches).toBe(10);
+    // Metered like every other disc search.
+    expect(thin.on_surface).toBe('physical search');
+    expect(thin.on_meter_model).toBe(thin.on_model);
+    // What came back is filed, and that film leaves the notice.
+    expect(thin.on_rows).toBe(3);
+    expect(thin.filled_rows).toBe(4);
+    expect(thin.thin_cleared).toBe(true);
+    // A film the provider could not fill stays in the notice, at a truer count,
+    // and is mailed about once and not again the next morning.
+    expect(thin.on_filled).toBe(1);
+    expect(thin.on_still).toBe(1);
+    expect(thin.empty_kept).toBe(true);
+    expect(thin.empty_count).toBe(0);
+    expect(thin.mail_first).toBe(1);
+    expect(thin.mail_to).toContain('@');
+    expect(thin.mail_body).toBe(true);
+    expect(thin.mail_body_no_claude).toBe(true);
+    expect(thin.mail_again).toBe(0);
+    expect(thin.second_asked).toBe(1);
+    // A queue entry someone has since filled is dropped; one still inside the
+    // disc window is left alone, because there is nothing to find yet.
+    expect(thin.full_dropped).toBe(true);
+    expect(thin.window_kept).toBe(true);
+    // The manual runs: --dry-run lists and spends nothing, --id=<n> works one
+    // film, which is what the notice's button does.
+    expect(thin.dry_asked).toBe(0);
+    expect(thin.dry_films).toBe(1);
+    expect(thin.dry_kept).toBe(2);
+    expect(thin.only_asked).toBe(1);
+    expect(thin.only_films).toBe(1);
+    expect(thin.only_still).toBe(1);
+  });
+
   test('the movie editor and Compose each offer the three searches', async ({ page }) => {
     const pick = wp('guards');
     const id = pick.with || pick.without;
@@ -661,6 +719,69 @@ test.describe('physical media refresh', () => {
     await box.getByRole('link', { name: 'Dismiss' }).click();
     await expect(page.locator('.notice.notice-error', { hasText: 'monthly request limit' })).toHaveCount(0);
     expect(wp('quota-check').cleared).toBe(true);
+  });
+
+  // The AI leg of the disc search carries a provider switch of its own, the way
+  // the fact check does, and it is set apart from the fact check's: it is a
+  // different option with a different default. Nothing is asked of a provider
+  // here. The harness answers the request itself, so the door the call reaches,
+  // the key it carries, the model it asks for, and the copy on the buttons can
+  // all be read back from one run.
+  test('the AI disc search follows a provider switch of its own', () => {
+    const run = wp('search-provider');
+    if (run.error) {
+      throw new Error(run.error);
+    }
+    // DeepSeek set: one request, to DeepSeek's own door, carrying DeepSeek's
+    // saved key rather than Anthropic's, and no workspace header, which is
+    // Anthropic's alone.
+    expect(run.deepseek.ready).toBe(true);
+    expect(run.deepseek.requests).toBe(1);
+    expect(run.deepseek.url).toBe('https://api.deepseek.com/anthropic/v1/messages');
+    expect(run.deepseek.deepseek_key).toBe(true);
+    expect(run.deepseek.anthropic_key).toBe(false);
+    expect(run.deepseek.workspace).toBe(false);
+    // The saved DeepSeek model rides along, thinking is on, and the search budget
+    // is the one the disc search asks for. Claude sends no model of its own:
+    // Haiku is the drafting default and the plugin leaves it that way.
+    expect(run.deepseek.deepseek_model).toBe(true);
+    expect(run.deepseek.model).not.toBe('');
+    expect(run.deepseek.thinking).toBe('enabled');
+    expect(run.deepseek.searches).toBe(10);
+    expect(run.deepseek.timeout).toBe(120);
+    // The canned reply reads back as an edition, so the leg is joined up end to
+    // end, and the spend is metered against the disc search under DeepSeek.
+    expect(run.deepseek.error).toBe('');
+    expect(run.deepseek.rows).toBe(1);
+    expect(run.deepseek.format).toBe('blu-ray');
+    expect(run.deepseek.surface).toBe('physical search');
+    expect(run.deepseek.meter_model).toBe(run.deepseek.model);
+    // Every piece of copy names whoever is set, not Claude: the button, the
+    // help line under it, the status line, and what an empty answer says.
+    expect(run.deepseek.label).toBe('Search With DeepSeek');
+    expect(run.deepseek.help).toBe('Asks DeepSeek, without the databases.');
+    expect(run.deepseek.status).toBe(true);
+    expect(run.deepseek.empty_copy).toBe(true);
+    // The switch is the automatic side only. With it off, the button is still
+    // ready on the saved key, still names the provider, and still gets an answer
+    // when an editor presses it; only the searches the site runs on its own stop.
+    expect(run.off.ready).toBe(true);
+    expect(run.off.label).toBe('Search With DeepSeek');
+    expect(run.off.help).toBe('Asks DeepSeek, without the databases.');
+    expect(run.off.status).toBe(true);
+    expect(run.off.requests).toBe(1);
+    expect(run.off.rows).toBe(1);
+    expect(run.off.auto).toBe(false);
+    // Switched back, the same four places say Claude again, so neither reading
+    // is hard-wired into the plugin.
+    expect(run.claude.ready).toBe(true);
+    expect(run.claude.label).toBe('Search With Claude');
+    expect(run.claude.help).toBe('Asks Claude, without the databases.');
+    expect(run.claude.status).toBe(true);
+    expect(run.claude.empty_copy).toBe(true);
+    // And the site is handed back: the switch, the provider, the key slot and the
+    // meter are as the run found them.
+    expect(run.settings_back).toBe(true);
   });
 
   test('Orbit DVD answers one request at a time, and a refusal never ends the cascade', () => {
@@ -869,5 +990,32 @@ test.describe('physical media refresh', () => {
     expect(check.restored).toBe(true);
     expect(check.rows_left).toBe(0);
     expect(check.cooling).toBe(false);
+  });
+
+  test('a barcode a provider names is answered by the database', () => {
+    const check = wp('barcode');
+    // The code is handed to the lookup itself, which is the one search that does
+    // not need the film: a title search for this film would never find this row.
+    expect(check.asked).toBe(1);
+    expect(check.lookup_path).toBe(true);
+    expect(check.lookup_code).toBe(true);
+    // The database's reading of the code is what the row keeps: the edition's own
+    // release year rather than the year the film came out, and the country, the
+    // region, the label, and the format that came with it.
+    expect(check.year).toBe('2019');
+    expect(check.country).toBe('US');
+    expect(check.region_read).toBe(true);
+    expect(check.format).toBe('blu-ray');
+    expect(check.upc).toBe('012345678905');
+    expect(check.label).toBe('Kino Lorber');
+    // A field the merge does not carry at all stays with the row beside it.
+    expect(check.note_kept).toBe('ABH play barcode');
+    // The row that named no code is a different pressing, is not looked up, and is
+    // left exactly as written.
+    expect(check.rows).toBe(2);
+    expect(check.beside_year).toBe('1998');
+    expect(check.asked_blind).toBe(0);
+    expect(check.off_year).toBe('1998');
+    expect(check.restored).toBe(true);
   });
 });

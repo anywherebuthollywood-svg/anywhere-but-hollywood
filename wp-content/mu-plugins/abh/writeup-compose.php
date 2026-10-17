@@ -1706,6 +1706,9 @@ function abh_compose_writeup_page() {
 	$fact_check_provider = $fact_check_ready && function_exists( 'abh_claude_provider_label' ) ? abh_claude_provider_label( abh_fact_check_provider() ) : '';
 	$plot_ready   = function_exists( 'abh_claude_plot_ready' ) && abh_claude_plot_ready();
 	$claude_physical = function_exists( 'abh_claude_physical_ready' ) && abh_claude_physical_ready();
+	// The disc search runs on its own provider, so the prompt box is named for
+	// whoever is set to answer it rather than for Claude.
+	$physical_provider = function_exists( 'abh_physical_provider_label' ) ? abh_physical_provider_label() : 'Claude';
 	$physical_catalogs = function_exists( 'abh_physical_catalog_any_ready' ) && abh_physical_catalog_any_ready();
 	$physical_buttons = function_exists( 'abh_physical_search_buttons' ) ? abh_physical_search_buttons() : array();
 	$physical_ready = $claude_physical || $physical_catalogs;
@@ -2244,9 +2247,9 @@ function abh_compose_writeup_page() {
 				</div>
 				<?php if ( $physical_ready ) : ?>
 				<div class="abh-field abh-claude-for-tmdb">
-					<label for="abh_claude_physical_prompt"><?php echo $physical_catalogs ? 'Search hint' : 'Prompt for Claude'; ?> <span style="font-weight:400;color:#646970">(optional)</span></label>
+					<label for="abh_claude_physical_prompt"><?php echo $physical_catalogs ? 'Search hint' : 'Prompt for ' . esc_html( $physical_provider ); ?> <span style="font-weight:400;color:#646970">(optional)</span></label>
 					<textarea name="abh_claude_physical_prompt" id="abh_claude_physical_prompt" rows="1" placeholder="<?php echo esc_attr( 'Example: Criterion DVD in 2003 and Region A Blu-ray in 2011 only' ); ?>"><?php echo esc_textarea( $sticky_prompt ); ?></textarea>
-					<p class="description"><?php echo $physical_catalogs ? 'Prefers matching labels or formats in the catalog results. Search adds to the list; existing editions stay unless you remove them.' : 'Sent with Search with Claude. It can limit which editions to include. Search adds to the list; existing editions stay unless you remove them.'; ?></p>
+					<p class="description"><?php echo $physical_catalogs ? 'Prefers matching labels or formats in the catalog results. Search adds to the list; existing editions stay unless you remove them.' : 'Sent with the ' . esc_html( $physical_provider ) . ' search. It can limit which editions to include. Search adds to the list; existing editions stay unless you remove them.'; ?></p>
 				</div>
 				<?php endif; ?>
 				<div class="abh-field">

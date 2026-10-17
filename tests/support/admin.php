@@ -135,11 +135,13 @@ function abh_test_golive_stamp_cleanup() {
 }
 
 function abh_test_schedule_movie() {
+	// 'any' leaves drafts out, and a test that moves the writeup to Draft still
+	// has to find the film again — for the check and for cleanup.
 	$posts = get_posts(
 		array(
 			'name'           => abh_test_schedule_movie_slug(),
 			'post_type'      => 'movie',
-			'post_status'    => 'any',
+			'post_status'    => array( 'publish', 'draft', 'pending', 'future', 'private', 'trash' ),
 			'posts_per_page' => 1,
 		)
 	);
@@ -271,10 +273,71 @@ if ( $action === 'schedule-check' ) {
 	echo "\nABH_JSON:" . wp_json_encode(
 		array(
 			'id'     => (int) $post->ID,
+			'status' => (string) get_post_status( $post->ID ),
+			'draft'  => (string) get_post_meta( $post->ID, 'abh_writeup_draft', true ),
 			'hold'   => $hold,
 			'when'   => $hold ? wp_date( 'Y-m-d\TH:i', $hold ) : '',
 			'label'  => $hold ? wp_date( 'D, M j, g:i a', $hold ) : '',
 			'fbWhen' => $fb_ts ? wp_date( 'Y-m-d\TH:i', $fb_ts ) : '',
+		)
+	) . "\n";
+	return;
+}
+
+if ( $action === 'schedule-lock' ) {
+	// A second session editing the film holds the post lock, which is the state
+	// the list screen draws as a locked row and the heartbeat reports. Core
+	// ignores a lock whose holder has gone, so the holder is a real user here,
+	// and it is not the account the tests sign in with: a lock the reader holds
+	// themselves is not a lock at all.
+	$post = abh_test_schedule_movie();
+	if ( ! $post ) {
+		echo "\nABH_JSON:" . wp_json_encode( array( 'error' => 'missing test movie' ) ) . "\n";
+		return;
+	}
+	$test_user = abh_test_admin_user();
+	$others    = get_users(
+		array(
+			'role__in' => array( 'administrator', 'editor' ),
+			'exclude'  => array( $test_user ? (int) $test_user->ID : 0 ),
+			'number'   => 1,
+			'fields'   => 'ID',
+		)
+	);
+	$holder    = $others ? (int) $others[0] : 0;
+	if ( $holder < 1 ) {
+		echo "\nABH_JSON:" . wp_json_encode( array( 'error' => 'no second administrator' ) ) . "\n";
+		return;
+	}
+	if ( ! function_exists( 'wp_check_post_lock' ) ) {
+		require_once ABSPATH . 'wp-admin/includes/post.php';
+	}
+	update_post_meta( (int) $post->ID, '_edit_lock', time() . ':' . $holder );
+	echo "\nABH_JSON:" . wp_json_encode(
+		array(
+			'id'     => (int) $post->ID,
+			'holder' => $holder,
+			'check'  => (int) wp_check_post_lock( (int) $post->ID ),
+		)
+	) . "\n";
+	return;
+}
+
+if ( $action === 'schedule-unlock' ) {
+	// The other session closed the editor: the lock goes with it.
+	$post = abh_test_schedule_movie();
+	if ( ! $post ) {
+		echo "\nABH_JSON:" . wp_json_encode( array( 'error' => 'missing test movie' ) ) . "\n";
+		return;
+	}
+	delete_post_meta( (int) $post->ID, '_edit_lock' );
+	if ( ! function_exists( 'wp_check_post_lock' ) ) {
+		require_once ABSPATH . 'wp-admin/includes/post.php';
+	}
+	echo "\nABH_JSON:" . wp_json_encode(
+		array(
+			'id'    => (int) $post->ID,
+			'check' => (int) wp_check_post_lock( (int) $post->ID ),
 		)
 	) . "\n";
 	return;
@@ -340,6 +403,7 @@ if ( $action === 'schedule-setup' ) {
 			'clock'     => $clock,
 			'fromWhen'  => wp_date( 'Y-m-d\TH:i', $from ),
 			'fromLabel' => wp_date( 'D, M j, g:i a', $from ),
+			'fromTs'    => $from,
 			'pinWhen'   => wp_date( 'Y-m-d\TH:i', $pin ),
 			'pinLabel'  => wp_date( 'D, M j, g:i a', $pin ),
 			'pinTs'     => $pin,

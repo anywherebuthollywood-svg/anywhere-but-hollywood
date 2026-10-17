@@ -180,6 +180,73 @@ round with the draft in the box, because a re-draft with nothing to correct is a
 second roll at a first draft — and a failure names the step that failed and which
 draft the box is holding when it stops rather than the step that came after it.
 
+### The disc search's AI leg
+
+`Search Physical Media` asks the databases in their saved order and, when they come
+up short, hands the film to the provider set for **that** search. `abh_physical_provider`
+is an option of its own, so the disc search can run on DeepSeek while the fact check
+runs on Claude or the other way round. Claude is the default: it answers with the model
+this search has of its own — Haiku 4.5 unless that is changed — and its searches are
+billed one apiece, six at most. DeepSeek sends its own saved model with thinking on and
+ten searches, and bills nothing for the searches themselves, which is what makes a
+DeepSeek disc search cost a fraction of a cent. `abh_claude_physical_ready()` reads the
+key of whichever provider is set, and that key is all the button needs: **Physical Search
+Fallback** is the automatic switch, so the button is live whether or not it is on. The
+button, the help line under it, the status line, and what an empty answer says all name that
+provider rather than Claude.
+
+Neither harness calls a provider, and neither prints a key: the live one answers the
+request itself and compares the key it carried against the slot it should have come
+from. Both put back every option they moved.
+
+The automatic side is the same provider on the same switch. **Physical Search Fallback**
+gates every search the site runs on its own — the drafting path, and the daily pass below —
+while the button reads the key alone, so turning the switch off takes the spending off the
+clock without taking a hand-pressed search out of reach. The pass that answers this question
+is `abh_physical_thin_fallback_pass()`: it reads the thin queue and
+the empty queue together — a film created with two or fewer rows, and a film the
+daily lookup found nothing for — asks the provider about each once, merges whatever
+comes back through the catalogs' own writer, then either drops the film from both
+notices or leaves it there at a truer count. A film the provider cannot fill is mailed
+about once, marked on the film itself, so a catalog that really is two rows becomes a
+standing notice rather than an email every morning; a queue entry someone has since
+filled past two rows is dropped, and one still inside the disc window is left alone
+because there is nothing to find yet. The admin can run the same pass by hand with the
+**Search these now** button on either notice — four films a click, because the click
+waits on the answer — or `wp abh physical-thin-search [--limit=<n>] [--id=<n>]
+[--dry-run]`, which is the same code with no cap but the one asked for, and `--dry-run`
+spends nothing.
+
+```bash
+# Offline: the meter, the request builder, the disc search's routing, and the
+# barcode a database answers for — the lookup included, with its own HTTP call
+# answered from the queue — against a stub WordPress. 392 assertions, no site.
+docker run --rm -v "$PWD":/app php:7.4-cli php /app/tests/support/claude-meter.php
+
+# Live: the real options and the real request builder, switched to each provider in
+# turn with the HTTP call answered here, so the door the call reaches, the key, the
+# model, and the search budget are read back from one run. Prints ABH_JSON: for
+# `tests/physical.spec.js` to assert against.
+docker exec -e ABH_TEST_ACTION=search-provider \
+  -u www-data -w /www/kinsta/public/anywherebuthollywood devkinsta_fpm \
+  wp --allow-root eval-file /www/kinsta/public/anywherebuthollywood/tests/support/physical.php
+
+# Live: the daily fallback for thin films — which queues it reads, what it files, who
+# is mailed, and which provider and key the request carries — with DeepSeek answered
+# here. Prints ABH_JSON: for `tests/physical.spec.js` to assert against.
+docker exec -e ABH_TEST_ACTION=thin-fallback \
+  -u www-data -w /www/kinsta/public/anywherebuthollywood devkinsta_fpm \
+  wp --allow-root eval-file /www/kinsta/public/anywherebuthollywood/tests/support/physical.php
+
+# Live: the barcode rule against the real catalogs — the code handed to the lookup
+# itself, the database's reading of the edition leading the row that named it, and
+# the row beside it, which named none, left as written. UPCitemdb is answered here,
+# so nothing is spent and no key is needed. Prints ABH_JSON: for the spec above.
+docker exec -e ABH_TEST_ACTION=barcode \
+  -u www-data -w /www/kinsta/public/anywherebuthollywood devkinsta_fpm \
+  wp --allow-root eval-file /www/kinsta/public/anywherebuthollywood/tests/support/physical.php
+```
+
 The suite was briefly kept in a separate `anywherebuthollywood-playwright` repo
 after a DevKinsta pull deleted it. That repo is retired — this is the one copy.
 
