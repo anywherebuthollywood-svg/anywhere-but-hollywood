@@ -758,8 +758,12 @@ function abh_orbit_rows_from_products( $candidates, $facts ) {
 		}
 		$count[ $format ]++;
 		// Which shop answered is recorded on the row, so an edition added from
-		// this leg can still be told apart from one a database answered later.
+		// this leg can still be told apart from one a database answered later,
+		// and the product page it was read on is kept with it.
 		$fields['provider'] = 'orbit';
+		if ( ! empty( $read['handle'] ) ) {
+			$fields['source_url'] = 'https://orbitdvd.com/products/' . rawurlencode( (string) $read['handle'] );
+		}
 		$out[]              = $fields;
 		if ( count( $out ) >= 4 ) {
 			break;

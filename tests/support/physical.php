@@ -2743,8 +2743,23 @@ if ( $action === 'search-provider' ) {
 					'stop_reason' => 'end_turn',
 					'content'     => array(
 						array(
+							'type'    => 'web_search_tool_result',
+							'content' => array(
+								array(
+									'type'  => 'web_search_result',
+									'url'   => 'https://www.blu-ray.com/movies/ABH-Playwright-Disc-Search-Probe-Blu-ray/123456/',
+									'title' => 'ABH Playwright Disc Search Probe Blu-ray',
+								),
+								array(
+									'type'  => 'web_search_result',
+									'url'   => 'https://www.amazon.com/dp/B000PLAYWRIGHT',
+									'title' => 'ABH Playwright Disc Search Probe DVD',
+								),
+							),
+						),
+						array(
 							'type' => 'text',
-							'text' => '{"editions":[{"format":"blu-ray","label":"Criterion","year":"1998","country":"US","region":"A","upc":"","discs":"1"}]}',
+							'text' => '{"editions":[{"format":"blu-ray","label":"Criterion","year":"1998","country":"US","region":"A","upc":"","discs":"1","source":"Blu-ray.com","source_url":"https://www.blu-ray.com/movies/ABH-Playwright-Disc-Search-Probe-Blu-ray/123456/?utm_source=deepseek"}]}',
 						),
 					),
 					'usage'       => array(
@@ -2796,6 +2811,17 @@ if ( $action === 'search-provider' ) {
 		'error'         => is_wp_error( $editions ) ? $editions->get_error_message() : '',
 		'surface'       => isset( $meter['recent'][0]['surface'] ) ? (string) $meter['recent'][0]['surface'] : '',
 		'meter_model'   => isset( $meter['recent'][0]['model'] ) ? (string) $meter['recent'][0]['model'] : '',
+		// Provenance: the provider is stamped on the row, the citation is kept
+		// only because the search read that page, and the tracking query the
+		// model appended is dropped in favour of the result's own URL.
+		'provider'      => ( is_array( $editions ) && isset( $editions[0]['provider'] ) ) ? (string) $editions[0]['provider'] : '',
+		'source_url'    => ( is_array( $editions ) && isset( $editions[0]['source_url'] ) ) ? (string) $editions[0]['source_url'] : '',
+		'source_name'   => ( is_array( $editions ) && isset( $editions[0]['source_name'] ) ) ? (string) $editions[0]['source_name'] : '',
+		'sources'       => count( abh_claude_search_sources() ),
+		'source_host'   => ( function () {
+			$list = abh_claude_search_sources();
+			return isset( $list[0]['host'] ) ? (string) $list[0]['host'] : '';
+		} )(),
 	);
 
 	// The switch is the automatic side only. Off, the button is still ready on
@@ -3174,6 +3200,140 @@ if ( $action === 'set' ) {
 	} finally {
 		foreach ( array_filter( $cleanup ) as $disc_id ) {
 			wp_delete_post( (int) $disc_id, true );
+		}
+		$out['cleaned'] = true;
+	}
+	abh_test_physical_json( $out );
+	return;
+}
+
+/**
+ * Provenance on an edition: which catalog answered, the page it read, and how
+ * all three keys survive the ways a row is written.
+ *
+ * The move is the same in every case: the first reading is kept, and a later
+ * save only fills what was blank. A search's row reaches the editor with the
+ * catalog and page beside its fields, the editor posts them back as hidden
+ * inputs, and the save path reads them without ever treating them as fields.
+ */
+if ( $action === 'edition-provenance' ) {
+	$out   = array();
+	$movie = (int) wp_insert_post(
+		array(
+			'post_type'   => 'movie',
+			'post_status' => 'draft',
+			'post_title'  => 'ABH Playwright Provenance',
+		)
+	);
+	$url      = 'https://www.upcitemdb.com/upc/012345678905';
+	$disc     = 0;
+	$second   = 0;
+	try {
+		$row  = array(
+			'format'      => 'blu-ray',
+			'label'       => 'Kino Lorber',
+			'year'        => '2019',
+			'upc'         => '012345678905',
+			'provider'    => 'upcitemdb',
+			'source_url'  => $url,
+			'source_name' => 'Kino Lorber: ABH Playwright Provenance',
+		);
+		$disc = (int) abh_add_edition( $movie, $row, array( 'source' => 'staff' ) );
+		$out['disc']        = $disc;
+		$out['provider']    = $disc ? abh_disc_meta( $disc, 'abh_disc_provider' ) : '';
+		$out['source_url']  = $disc ? abh_disc_meta( $disc, 'abh_disc_source_url' ) : '';
+		$out['source_name'] = $disc ? abh_disc_meta( $disc, 'abh_disc_source_name' ) : '';
+
+		$rows                = abh_edition_rows_for_movie( $movie );
+		$first               = $rows ? $rows[0] : array();
+		$out['row_provider'] = isset( $first['provider'] ) ? $first['provider'] : '';
+		$out['row_url']      = isset( $first['source_url'] ) ? $first['source_url'] : '';
+		$out['row_label']    = isset( $first['source_label'] ) ? $first['source_label'] : '';
+
+		$html              = abh_edition_admin_row_html( $first, 0 );
+		$out['html_link']  = false !== strpos( $html, 'href="' . $url . '"' );
+		$out['html_label'] = false !== strpos( $html, '>UPCitemdb</a>' );
+		$out['html_page']  = false !== strpos( $html, 'Kino Lorber: ABH Playwright Provenance' );
+		$out['html_hidden'] = false !== strpos( $html, 'name="abh_editions[0][provider]"' )
+			&& false !== strpos( $html, 'name="abh_editions[0][source_url]"' )
+			&& false !== strpos( $html, 'name="abh_editions[0][source_name]"' );
+
+		// A later catalog that agrees does not become the row's origin.
+		$again   = array(
+			'format'     => 'blu-ray',
+			'label'      => 'Kino Lorber',
+			'year'       => '2019',
+			'upc'        => '012345678905',
+			'provider'   => 'ebay',
+			'source_url' => 'https://www.ebay.com/itm/1234567890',
+		);
+		$merged  = (int) abh_add_edition( $movie, $again, array( 'source' => 'staff' ) );
+		$out['merged_into_first'] = $merged === $disc;
+		$out['provider_kept']     = $merged && abh_disc_meta( $merged, 'abh_disc_provider' ) === 'upcitemdb';
+		$out['url_kept']          = $merged && abh_disc_meta( $merged, 'abh_disc_source_url' ) === $url;
+
+		// An edit is a new year, not a new source.
+		$edit        = abh_edition_fields_from_post( $disc );
+		$edit['year'] = '2020';
+		$out['edited']        = (int) abh_disc_update( $movie, $disc, $edit );
+		$out['provider_after_edit'] = abh_disc_meta( $disc, 'abh_disc_provider' );
+		$out['url_after_edit']      = abh_disc_meta( $disc, 'abh_disc_source_url' );
+
+		// The row a search answers with, the way the editor posts it back, and
+		// the row the save path builds from that post.
+		$posted = array(
+			array(
+				'id'          => $disc,
+				'format'      => 'blu-ray',
+				'label'       => 'Kino Lorber',
+				'year'        => '2021',
+				'upc'         => '012345678905',
+				'provider'    => 'upcitemdb',
+				'source_url'  => $url,
+				'source_name' => 'Kino Lorber: ABH Playwright Provenance',
+			),
+			array(
+				'id'          => 0,
+				'format'      => 'dvd',
+				'label'       => 'Kino Lorber',
+				'year'        => '2004',
+				'upc'         => '012345678912',
+				'provider'    => 'deepseek',
+				'source_url'  => 'https://www.blu-ray.com/dvd/ABH-Playwright-Provenance-DVD/654321/',
+				'source_name' => 'ABH Playwright Provenance DVD',
+			),
+		);
+		$request = abh_edition_rows_from_request( $posted );
+		$out['posted_rows']     = count( $request );
+		$out['posted_provider'] = isset( $request[1]['provider'] ) ? $request[1]['provider'] : '';
+		$out['posted_url']      = isset( $request[1]['source_url'] ) ? $request[1]['source_url'] : '';
+		$saved                  = abh_save_movie_editions( $movie, $request );
+		$out['saved']           = (int) $saved;
+		foreach ( abh_edition_list( $movie ) as $post ) {
+			if ( (int) $post->ID !== (int) $disc ) {
+				$second = (int) $post->ID;
+			}
+		}
+		$out['second_disc']       = $second;
+		$out['second_provider']   = $second ? abh_disc_meta( $second, 'abh_disc_provider' ) : '';
+		$out['second_url']        = $second ? abh_disc_meta( $second, 'abh_disc_source_url' ) : '';
+		$out['second_label']      = $second ? abh_disc_provider_label( abh_disc_meta( $second, 'abh_disc_provider' ) ) : '';
+
+		// A page that is not a web page is not a link, and a provider with no
+		// page still names itself.
+		$out['javascript_dropped'] = abh_disc_source_url( 'javascript:alert(1)' ) === '';
+		$out['ftp_dropped']        = abh_disc_source_url( 'ftp://example.com/x' ) === '';
+		$labels                    = array();
+		foreach ( array( 'upcmdb', 'upcitemdb', 'ebay', 'orbit', 'orbit_snapshot', 'deepseek', 'claude' ) as $slug ) {
+			$labels[ $slug ] = abh_disc_provider_label( $slug );
+		}
+		$out['labels'] = $labels;
+	} finally {
+		foreach ( array_filter( array( $disc, $second ) ) as $disc_id ) {
+			wp_delete_post( (int) $disc_id, true );
+		}
+		if ( $movie > 0 ) {
+			wp_delete_post( $movie, true );
 		}
 		$out['cleaned'] = true;
 	}

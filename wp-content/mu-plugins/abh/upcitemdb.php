@@ -871,6 +871,12 @@ function abh_upcitemdb_search_editions( $facts, $prompt = "" ) {
 		}
 		$seen[ $key ]     = true;
 		$count[ $format ]++;
+		// The barcode names one product, and UPCitemdb serves a page for it, so
+		// the row carries both the catalog and the page it can be checked on.
+		$fields["provider"] = "upcitemdb";
+		if ( $fields["upc"] !== "" ) {
+			$fields["source_url"] = "https://www.upcitemdb.com/upc/" . rawurlencode( $fields["upc"] );
+		}
 		$out[]            = $fields;
 		if ( count( $out ) >= 8 ) {
 			break;

@@ -708,6 +708,17 @@ function abh_ebay_search_editions( $facts, $prompt = "" ) {
 				continue;
 			}
 			$seen[ $key ] = true;
+			// A listing is a page as well as a reading, so the row carries the
+			// item it came from. The Browse API answers with its own URL; the id
+			// builds one when a tightened response leaves the URL out.
+			$fields["provider"] = "ebay";
+			$url = isset( $item["itemWebUrl"] ) && function_exists( "abh_disc_source_url" ) ? abh_disc_source_url( $item["itemWebUrl"] ) : "";
+			if ( $url === "" && $item_id !== "" ) {
+				$url = "https://www.ebay.com/itm/" . rawurlencode( $item_id );
+			}
+			if ( $url !== "" ) {
+				$fields["source_url"] = $url;
+			}
 			$out[]        = $fields;
 			$picked++;
 		}

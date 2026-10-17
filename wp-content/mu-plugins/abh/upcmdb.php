@@ -500,6 +500,10 @@ function abh_upcmdb_search_editions( $facts, $prompt = "", $imdb_only = false ) 
 		}
 		$seen[ $key ]     = true;
 		$count[ $format ]++;
+		// Which catalog answered rides with the row, so an edition added from
+		// this database still says so later. UPCMDB is an API rather than a
+		// shop, so there is no page to link: the name is the whole receipt.
+		$fields["provider"] = "upcmdb";
 		$out[]            = $fields;
 		if ( count( $out ) >= 8 ) {
 			break;

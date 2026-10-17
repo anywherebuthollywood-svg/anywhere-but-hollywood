@@ -2537,6 +2537,12 @@ function abh_claude_message( $system, $user, $max_tokens, $search = false, $mode
 		);
 		$stop    = isset( $data['stop_reason'] ) ? (string) $data['stop_reason'] : '';
 		$content = ( isset( $data['content'] ) && is_array( $data['content'] ) ) ? $data['content'] : array();
+		// Every round is read for the pages the hosted search used, not only the
+		// last one: a search that pauses for its results carries them in the
+		// paused turn, and the turn that finishes the answer may carry none.
+		if ( $search ) {
+			abh_claude_search_sources_collect( $content );
+		}
 		// A turn that stopped at the cap is not an answer. A thinking model
 		// spends this same budget on its own reasoning, and the check that ran
 		// out of room came back as one bare lead-in with no findings under it,
@@ -2624,8 +2630,9 @@ function abh_claude_physical_messages( $facts, $examples, $prompt = '' ) {
 		. 'Do not invent a release, label, year, country, region, UPC, or collection name. If search does not confirm a field, leave that field as an empty string. '
 		. 'Skip streaming, digital, VOD, and rental-only listings. Skip rumours. '
 		. 'Prefer boutique and official labels (Criterion, Arrow, Indicator, Radiance, Vinegar Syndrome, Eureka, Second Run, and similar). '
-		. 'Do not include citations, source names, URLs, or commentary. '
-		. 'Output JSON only, with this shape: {"editions":[{"format":"blu-ray","label":"","year":"","country":"","region":"","upc":"","set":""}]}. '
+		. 'Do not include commentary. Name the page that confirmed each edition: source_url is the full URL of that search result, copied exactly, and source is the site name, such as Blu-ray.com or Amazon. '
+		. 'Leave both empty when no page confirmed the edition, and never invent or guess a URL. '
+		. 'Output JSON only, with this shape: {"editions":[{"format":"blu-ray","label":"","year":"","country":"","region":"","upc":"","set":"","source":"","source_url":""}]}. '
 		. 'format must be one of: ' . $formats . '. '
 		. 'year is a 4-digit year when known, and it is the year this edition was released, not the year the film was first shown: '
 		. 'a 1994 film reissued on Blu-ray in 2019 is year 2019, and an edition whose own release year the search does not give takes an empty year rather than the film\'s. '
@@ -2699,6 +2706,18 @@ function abh_claude_sanitize_edition_row( $row ) {
 	$fields = abh_disc_sanitize_fields( $row );
 	if ( $fields['format'] === '' ) {
 		return null;
+	}
+	// The page a provider named is kept beside the fields rather than in them:
+	// the eight disc keys are what the merge and dedupe layer reads, and a
+	// citation is provenance. It is checked against the search's own results
+	// before it is stored. See abh_claude_editions_stamp_provenance().
+	foreach ( array( 'source', 'source_url' ) as $key ) {
+		if ( isset( $row[ $key ] ) && is_string( $row[ $key ] ) && trim( $row[ $key ] ) !== '' ) {
+			$fields[ $key ] = trim( $row[ $key ] );
+		}
+	}
+	if ( isset( $row['provider'] ) && is_string( $row['provider'] ) && trim( $row['provider'] ) !== '' ) {
+		$fields['provider'] = sanitize_key( $row['provider'] );
 	}
 	return $fields;
 }
@@ -3067,6 +3086,180 @@ function abh_claude_report_borrowings( $movie_id, $report, $min_words = 12 ) {
 }
 
 /**
+ * The pages a searching provider actually read, kept for this request.
+ *
+ * A model's answer is not the only thing a search returns: the hosted search
+ * sends back the results it used, with the URL and title of each page. Those are
+ * the receipts worth showing an editor, because they are what the provider read
+ * rather than what it remembered, and they are what a row's own source is
+ * checked against. Passing an array replaces the list; calling with no argument
+ * reads it.
+ *
+ * @param array|null $list
+ * @return array[] Each with url, title, host.
+ */
+function abh_claude_search_sources( $list = null ) {
+	static $sources = array();
+	if ( is_array( $list ) ) {
+		$sources = $list;
+	}
+	return $sources;
+}
+
+/**
+ * Start a search with an empty receipt.
+ *
+ * @return void
+ */
+function abh_claude_search_sources_reset() {
+	abh_claude_search_sources( array() );
+}
+
+/**
+ * A URL's identity for matching a row's citation to a search result.
+ *
+ * The model rewrites a citation as readily as it copies one (a tracking query,
+ * a trailing slash, a fragment), so the scheme, the query, and the fragment are
+ * set aside: the host and the path are what name the page.
+ *
+ * @param string $url
+ * @return string
+ */
+function abh_claude_search_source_key( $url ) {
+	$parts = wp_parse_url( (string) $url );
+	if ( ! is_array( $parts ) || empty( $parts['host'] ) ) {
+		return '';
+	}
+	$host = strtolower( (string) $parts['host'] );
+	$path = isset( $parts['path'] ) ? rtrim( (string) $parts['path'], '/' ) : '';
+	return $host . $path;
+}
+
+/**
+ * Keep the search results out of one response.
+ *
+ * Both shapes the two providers speak are read: the hosted search's result
+ * block, and the citations a text block can carry. Anything that is not a web
+ * page is dropped, and a page already seen is not added twice.
+ *
+ * @param array $content Response content blocks.
+ * @return void
+ */
+function abh_claude_search_sources_collect( $content ) {
+	if ( ! is_array( $content ) ) {
+		return;
+	}
+	$sources = abh_claude_search_sources();
+	$seen    = array();
+	foreach ( $sources as $row ) {
+		if ( isset( $row['url'] ) ) {
+			$seen[ abh_claude_search_source_key( $row['url'] ) ] = true;
+		}
+	}
+	$add = function ( $url, $title ) use ( &$sources, &$seen ) {
+		$url = esc_url_raw( (string) $url, array( 'http', 'https' ) );
+		if ( ! is_string( $url ) || $url === '' ) {
+			return;
+		}
+		$key = abh_claude_search_source_key( $url );
+		if ( $key === '' || isset( $seen[ $key ] ) ) {
+			return;
+		}
+		$seen[ $key ] = true;
+		$parts        = wp_parse_url( $url );
+		$sources[]    = array(
+			'url'   => $url,
+			'title' => function_exists( 'abh_disc_source_name' ) ? abh_disc_source_name( $title ) : sanitize_text_field( (string) $title ),
+			'host'  => isset( $parts['host'] ) ? strtolower( (string) $parts['host'] ) : '',
+		);
+	};
+	foreach ( $content as $block ) {
+		if ( ! is_array( $block ) ) {
+			continue;
+		}
+		$type = isset( $block['type'] ) ? (string) $block['type'] : '';
+		if ( $type === 'web_search_tool_result' && isset( $block['content'] ) && is_array( $block['content'] ) ) {
+			foreach ( $block['content'] as $result ) {
+				if ( ! is_array( $result ) || empty( $result['url'] ) ) {
+					continue;
+				}
+				if ( isset( $result['type'] ) && $result['type'] !== 'web_search_result' ) {
+					continue;
+				}
+				$add( $result['url'], isset( $result['title'] ) ? $result['title'] : '' );
+			}
+		}
+		if ( ! empty( $block['citations'] ) && is_array( $block['citations'] ) ) {
+			foreach ( $block['citations'] as $citation ) {
+				if ( is_array( $citation ) && ! empty( $citation['url'] ) ) {
+					$add( $citation['url'], isset( $citation['title'] ) ? $citation['title'] : '' );
+				}
+			}
+		}
+	}
+	abh_claude_search_sources( $sources );
+}
+
+/**
+ * The search result a row's URL names, or null when the provider made it up.
+ *
+ * @param string  $url
+ * @param array[] $sources
+ * @return array|null
+ */
+function abh_claude_search_source_match( $url, $sources ) {
+	$key = abh_claude_search_source_key( $url );
+	if ( $key === '' ) {
+		return null;
+	}
+	foreach ( (array) $sources as $source ) {
+		if ( is_array( $source ) && isset( $source['url'] ) && abh_claude_search_source_key( $source['url'] ) === $key ) {
+			return $source;
+		}
+	}
+	return null;
+}
+
+/**
+ * Put a provider's name and its verified page on each row it answered with.
+ *
+ * A row's URL is kept only when it is one of the pages the search actually
+ * read: a model asked for a citation will produce a plausible one, and a link
+ * nobody followed is worse than no link at all. A row that cites nothing keeps
+ * the provider's name alone, which still says where the row came from.
+ *
+ * @param array   $editions
+ * @param string  $provider
+ * @param array[] $sources
+ * @return array[]
+ */
+function abh_claude_editions_stamp_provenance( $editions, $provider, $sources = array() ) {
+	$provider = sanitize_key( (string) $provider );
+	$sources  = is_array( $sources ) ? $sources : array();
+	$out      = array();
+	foreach ( (array) $editions as $row ) {
+		if ( ! is_array( $row ) ) {
+			continue;
+		}
+		if ( $provider !== '' ) {
+			$row['provider'] = $provider;
+		}
+		$url   = isset( $row['source_url'] ) && function_exists( 'abh_disc_source_url' ) ? abh_disc_source_url( $row['source_url'] ) : '';
+		$name  = isset( $row['source'] ) && is_string( $row['source'] ) ? $row['source'] : '';
+		$match = $url !== '' ? abh_claude_search_source_match( $url, $sources ) : null;
+		if ( $match ) {
+			$row['source_url']  = $match['url'];
+			$row['source_name'] = ! empty( $match['title'] ) ? $match['title'] : $name;
+		} else {
+			unset( $row['source_url'], $row['source_name'] );
+		}
+		unset( $row['source'] );
+		$out[] = $row;
+	}
+	return $out;
+}
+
+/**
  * One provider alone, for the disc search button.
  *
  * Which provider answers is the site's choice, and it is not the fact check's:
@@ -3091,6 +3284,9 @@ function abh_claude_physical_from_provider( $facts, $examples, $prompt = '' ) {
 	if ( abh_claude_provider_key( $provider ) === '' ) {
 		return new WP_Error( 'abh_claude_key', abh_claude_provider_key_hint( $provider ) );
 	}
+	// One search, one receipt: the pages listed with the answer are the ones
+	// this call read, not every page any earlier search in the request read.
+	abh_claude_search_sources_reset();
 	$messages = abh_claude_physical_messages( $facts, $examples, $prompt );
 	$model    = $provider === 'deepseek' ? abh_deepseek_model() : '';
 	$text     = abh_claude_message( $messages['system'], $messages['user'], 4096, true, $model, 'physical search', $provider );
@@ -3110,6 +3306,10 @@ function abh_claude_physical_from_provider( $facts, $examples, $prompt = '' ) {
 	if ( function_exists( 'abh_physical_upc_confirmed_rows' ) ) {
 		$editions = abh_physical_upc_confirmed_rows( $editions, $facts );
 	}
+	// Which provider answered, and which of the pages it read each row came
+	// from. The receipt is read here rather than at the call site so a row and
+	// the search that produced it are stamped together.
+	$editions = abh_claude_editions_stamp_provenance( $editions, $provider, abh_claude_search_sources() );
 	return $editions;
 }
 
@@ -3230,6 +3430,10 @@ function abh_ajax_claude_physical() {
 	$prompt  = isset( $_POST['prompt'] ) ? sanitize_textarea_field( wp_unslash( $_POST['prompt'] ) ) : '';
 	$prompt  = abh_claude_trim_text( $prompt, 1500 );
 	$source  = isset( $_POST['source'] ) ? abh_physical_search_source( wp_unslash( $_POST['source'] ) ) : 'all';
+	// The receipt is for this search alone, so it starts empty: a cascade asks
+	// one provider after another, and the pages listed are the ones the
+	// searching provider read.
+	abh_claude_search_sources_reset();
 	$editions = abh_claude_request_physical( $facts, abh_claude_style_examples( $exclude ), $prompt, $source );
 	$movie_id = isset( $_POST['movie_id'] ) ? (int) $_POST['movie_id'] : 0;
 	if ( is_wp_error( $editions ) ) {
@@ -3251,8 +3455,10 @@ function abh_ajax_claude_physical() {
 	}
 	wp_send_json_success(
 		array(
-			'editions' => $editions,
-			'notes'    => $notes,
+			'editions'      => $editions,
+			'notes'         => $notes,
+			'sources'       => abh_claude_search_sources(),
+			'sources_label' => abh_physical_provider_name(),
 		)
 	);
 }

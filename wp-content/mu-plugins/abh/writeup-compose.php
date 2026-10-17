@@ -3893,6 +3893,7 @@ function abh_compose_writeup_page() {
 							return;
 						}
 						var stats = editor ? editor.merge(editions) : null;
+						if (editor && editor.showSources) editor.showSources(json.data.sources, json.data.sources_label);
 						setPhysicalStatus(editor && editor.describe ? editor.describe(stats) + " Save to store any new or restored ones." : ("Found " + editions.length + " disc edition" + (editions.length === 1 ? "" : "s") + ". Existing editions were kept. Save to store any new ones."));
 					})
 					.catch(function () {

@@ -1546,16 +1546,27 @@ function abh_edition_annotate_search( $movie_id, $editions ) {
 			? abh_disc_sanitize_fields( $row['catalog_alt'] )
 			: array();
 		$fields          = abh_disc_sanitize_fields( $row );
+		// The catalog and the page it read ride beside the fields. The editor
+		// draws its Sources line from these and posts them back as hidden
+		// inputs, so a search that is saved records where each row came from.
+		$provenance = abh_disc_provenance( $row );
+		$fields     = array_merge( $fields, $provenance );
+		$fields["source_label"] = abh_disc_provenance_label( $fields );
 		$fields['prior'] = abh_edition_search_prior( $movie_id, $fields );
 		$have            = abh_edition_published_match( $movie_id, $fields );
 		if ( $have ) {
 			// The row this search found takes its blanks from what is already on
 			// file, so anything its own geography rules out is dropped before the
 			// editor can offer it: a fill that would be refused on save is not a
-			// fill.
-			$fields           = abh_edition_geography_guard( $fields, $have['fields'] );
+			// fill. The guard answers with the eight disc fields, so provenance
+			// is put back beside them.
+			$fields           = array_merge( abh_edition_geography_guard( $fields, $have['fields'] ), $provenance );
 			$fields['saved']    = $have['fields'];
 			$fields['saved_id'] = $have['id'];
+			// What is already on file keeps its own provenance, which is what the
+			// editor shows when it restores a saved row beside the new one.
+			$fields['saved'] = array_merge( $fields['saved'], abh_disc_provenance_from_post( $have['id'] ) );
+			$fields['saved']['source_label'] = abh_disc_provenance_label( $fields['saved'] );
 		}
 		if ( $alt && ! abh_edition_fields_equal( $fields, $alt ) ) {
 			$fields['catalog_alt'] = $alt;
@@ -1962,17 +1973,12 @@ function abh_add_edition( $movie_id, $fields, $args = array() ) {
 	}
 	// Which catalog answered is read before the fields are reduced, because the
 	// reduction keeps the eight disc keys and nothing else: a row that arrived
-	// from a catalog carries that catalog's name beside them, and the name is
-	// kept on the disc so an edition from a boutique shop can still be told
-	// apart later from one a database answered.
-	$provider = "";
-	$from_row = is_array( $fields ) && isset( $fields["provider"] ) ? $fields["provider"] : "";
-	$from_arg = isset( $args["provider"] ) ? $args["provider"] : "";
-	foreach ( array( $from_row, $from_arg ) as $candidate ) {
-		if ( is_string( $candidate ) && trim( $candidate ) !== "" ) {
-			$provider = sanitize_key( $candidate );
-			break;
-		}
+	// from a catalog carries that catalog's name beside them, along with the
+	// page it was read on, and all three are kept on the disc so an edition from
+	// a boutique shop can still be told apart later from one a database answered.
+	$provenance = abh_disc_provenance( $fields );
+	if ( $provenance["provider"] === "" && isset( $args["provider"] ) ) {
+		$provenance["provider"] = sanitize_key( (string) $args["provider"] );
 	}
 	$fields = abh_disc_sanitize_fields( $fields );
 	if ( $fields["format"] === "" ) {
@@ -2015,11 +2021,9 @@ function abh_add_edition( $movie_id, $fields, $args = array() ) {
 			abh_disc_write_fields( $keep, $merged );
 		}
 		// A catalog that agrees with a row already on file does not become what
-		// that row came from: the provider is only filled in where nothing is
-		// recorded, so the first reading of a pressing is the one kept.
-		if ( $provider !== "" && (string) get_post_meta( $keep, "abh_disc_provider", true ) === "" ) {
-			update_post_meta( $keep, "abh_disc_provider", $provider );
-		}
+		// that row came from: the provider and the page are only filled in where
+		// nothing is recorded, so the first reading of a pressing is the one kept.
+		abh_disc_record_provenance( $keep, $provenance );
 		return $keep;
 	}
 	if ( $source !== "member" ) {
@@ -2050,9 +2054,7 @@ function abh_add_edition( $movie_id, $fields, $args = array() ) {
 	}
 	abh_disc_write_fields( $disc_id, $fields );
 	update_post_meta( $disc_id, "abh_disc_source", $source !== "" ? $source : "member" );
-	if ( $provider !== "" ) {
-		update_post_meta( $disc_id, "abh_disc_provider", $provider );
-	}
+	abh_disc_record_provenance( $disc_id, $provenance );
 	if ( $source === "member" ) {
 		abh_edition_clear_rejected( $movie_id, $fields );
 	}
@@ -2210,12 +2212,17 @@ function abh_disc_update( $movie_id, $disc_id, $fields ) {
 	if ( ! $disc || $disc->post_type !== "abh_disc" || (int) $disc->post_parent !== $movie_id ) {
 		return 0;
 	}
-	$fields = abh_disc_sanitize_fields( $fields );
+	// Provenance is not an edited field, so it is read before the row is reduced
+	// and only ever fills a blank. A row an editor retypes keeps the page it was
+	// found on; a row that had none takes the one its first search brought.
+	$provenance = abh_disc_provenance( $fields );
+	$fields     = abh_disc_sanitize_fields( $fields );
 	if ( $fields["format"] === "" ) {
 		return 0;
 	}
 	$previous_set_key = abh_disc_meta( $disc_id, "abh_disc_set_key" );
 	abh_disc_write_fields( $disc_id, $fields );
+	abh_disc_record_provenance( $disc_id, $provenance );
 	abh_disc_record_edit( $disc_id );
 	// A box set is one object told fifteen times, so the edit is not finished
 	// until the other films holding it agree.
@@ -2290,12 +2297,144 @@ function abh_disc_provider_label( $provider ) {
 	$labels = array(
 		"orbit"          => "Orbit DVD",
 		"orbit_snapshot" => "Orbit DVD (local copy)",
+		"upcmdb"         => "UPCMDB",
+		"upcitemdb"      => "UPCitemdb",
+		"ebay"           => "eBay",
+		"deepseek"       => "DeepSeek search",
+		"claude"         => "Claude search",
 	);
 	$slug   = sanitize_key( (string) $provider );
 	if ( $slug === "" ) {
 		return "";
 	}
 	return isset( $labels[ $slug ] ) ? $labels[ $slug ] : ucwords( str_replace( "_", " ", $slug ) );
+}
+
+/**
+ * A page an edition was read from, kept only when it is a web page.
+ *
+ * The link is provenance rather than a field: it is written once, when the row
+ * first arrives, and an editor changing the row's year does not change where
+ * the row came from. Anything that is not http or https is dropped, so a
+ * provider's own scheme (or a javascript: URL) never becomes a link in wp-admin.
+ *
+ * @param mixed $url
+ * @return string
+ */
+function abh_disc_source_url( $url ) {
+	if ( ! is_string( $url ) ) {
+		return "";
+	}
+	$url = trim( $url );
+	if ( $url === "" ) {
+		return "";
+	}
+	$clean = esc_url_raw( $url, array( "http", "https" ) );
+	return is_string( $clean ) ? $clean : "";
+}
+
+/**
+ * What to call the page a row was read from, such as a search result's title.
+ *
+ * @param mixed $name
+ * @return string
+ */
+function abh_disc_source_name( $name ) {
+	if ( ! is_string( $name ) ) {
+		return "";
+	}
+	$name = trim( preg_replace( "/\\s+/", " ", $name ) );
+	if ( $name === "" ) {
+		return "";
+	}
+	return mb_substr( sanitize_text_field( $name ), 0, 120 );
+}
+
+/**
+ * The provenance a row carries: which catalog answered, and the page it read.
+ *
+ * Kept apart from the eight disc fields because it is not edited. A row posted
+ * by the editor carries these three keys beside the fields it does edit, and
+ * the save path keeps them the way it keeps the provider: the first reading of
+ * a pressing is the one recorded.
+ *
+ * @param mixed $fields
+ * @return array provider, source_url, source_name
+ */
+function abh_disc_provenance( $fields ) {
+	$fields = is_array( $fields ) ? $fields : array();
+	return array(
+		"provider"    => isset( $fields["provider"] ) ? sanitize_key( (string) $fields["provider"] ) : "",
+		"source_url"  => isset( $fields["source_url"] ) ? abh_disc_source_url( $fields["source_url"] ) : "",
+		"source_name" => isset( $fields["source_name"] ) ? abh_disc_source_name( $fields["source_name"] ) : "",
+	);
+}
+
+/**
+ * Store a row's provenance, filling only what is not recorded yet.
+ *
+ * @param int   $disc_id
+ * @param array $provenance
+ * @return void
+ */
+function abh_disc_record_provenance( $disc_id, $provenance ) {
+	$disc_id = (int) $disc_id;
+	if ( $disc_id < 1 || ! is_array( $provenance ) ) {
+		return;
+	}
+	$meta = array(
+		"provider"    => "abh_disc_provider",
+		"source_url"  => "abh_disc_source_url",
+		"source_name" => "abh_disc_source_name",
+	);
+	foreach ( $meta as $key => $name ) {
+		$value = isset( $provenance[ $key ] ) ? (string) $provenance[ $key ] : "";
+		if ( $value === "" || (string) get_post_meta( $disc_id, $name, true ) !== "" ) {
+			continue;
+		}
+		update_post_meta( $disc_id, $name, $value );
+	}
+}
+
+/**
+ * A saved disc's provenance, as the editor reads it.
+ *
+ * @param int $disc_id
+ * @return array provider, source_url, source_name
+ */
+function abh_disc_provenance_from_post( $disc_id ) {
+	$disc_id = (int) $disc_id;
+	return array(
+		"provider"    => $disc_id ? (string) get_post_meta( $disc_id, "abh_disc_provider", true ) : "",
+		"source_url"  => $disc_id ? (string) get_post_meta( $disc_id, "abh_disc_source_url", true ) : "",
+		"source_name" => $disc_id ? (string) get_post_meta( $disc_id, "abh_disc_source_name", true ) : "",
+	);
+}
+
+/**
+ * The words on a Sources line: the catalog's name, or the page it read.
+ *
+ * @param array $provenance
+ * @return string
+ */
+function abh_disc_provenance_label( $provenance ) {
+	$provenance = is_array( $provenance ) ? $provenance : array();
+	$label      = abh_disc_provider_label( isset( $provenance["provider"] ) ? $provenance["provider"] : "" );
+	if ( $label !== "" ) {
+		return $label;
+	}
+	$name = isset( $provenance["source_name"] ) ? (string) $provenance["source_name"] : "";
+	if ( $name !== "" ) {
+		return $name;
+	}
+	$url = isset( $provenance["source_url"] ) ? (string) $provenance["source_url"] : "";
+	if ( $url !== "" ) {
+		$host = wp_parse_url( $url, PHP_URL_HOST );
+		if ( is_string( $host ) && $host !== "" ) {
+			return $host;
+		}
+	}
+	return "";
 }
 
 function abh_disc_is_staff() {
@@ -3152,9 +3291,14 @@ add_action(
 function abh_edition_rows_for_movie( $movie_id ) {
 	$rows = array();
 	foreach ( abh_edition_list( $movie_id ) as $post ) {
-		$fields         = abh_edition_fields_from_post( $post->ID );
-		$fields["id"]   = (int) $post->ID;
-		$rows[]         = $fields;
+		$fields       = abh_edition_fields_from_post( $post->ID );
+		$fields["id"] = (int) $post->ID;
+		// Provenance rides beside the fields for the editor to draw a Sources
+		// line, and is never posted back as a field: the save path reads it from
+		// the row and keeps the first reading. See abh_disc_provenance().
+		$fields = array_merge( $fields, abh_disc_provenance_from_post( $post->ID ) );
+		$fields["source_label"] = abh_disc_provenance_label( $fields );
+		$rows[] = $fields;
 	}
 	return $rows;
 }
@@ -3182,7 +3326,10 @@ function abh_edition_rows_from_request( $src = null ) {
 		if ( $fields["format"] === "" && $fields["label"] === "" && $fields["year"] === "" ) {
 			continue;
 		}
-		$out[] = $fields;
+		// The row carries its provenance in hidden inputs, so a search result
+		// saved from the editor keeps the catalog and page it came from.
+		$fields = array_merge( $fields, abh_disc_provenance( $row ) );
+		$out[]  = $fields;
 	}
 	return $out;
 }
@@ -3303,6 +3450,41 @@ function abh_edition_admin_options_html( $choices, $current = "" ) {
 }
 
 /**
+ * The Sources line on one staff disc-edition row.
+ *
+ * It names the catalog that answered and links the page the row was read on.
+ * A row added by hand has neither, and says nothing rather than claiming a
+ * source it does not have. The page's own title rides beside the link when it
+ * says something the catalog's name does not.
+ *
+ * @param array $row
+ * @return string
+ */
+function abh_edition_admin_source_html( $row = array() ) {
+	$row   = is_array( $row ) ? $row : array();
+	$url   = isset( $row["source_url"] ) ? abh_disc_source_url( $row["source_url"] ) : "";
+	$name  = isset( $row["source_name"] ) ? abh_disc_source_name( $row["source_name"] ) : "";
+	$label = isset( $row["source_label"] ) ? trim( (string) $row["source_label"] ) : "";
+	if ( $label === "" ) {
+		$label = abh_disc_provenance_label( $row );
+	}
+	if ( $label === "" && $url === "" ) {
+		return '<p class="abh-edition-source" data-label="" hidden><span class="abh-edition-source-label">Source: </span></p>';
+	}
+	$html = '<p class="abh-edition-source" data-label="' . esc_attr( $label ) . '"><span class="abh-edition-source-label">Source: </span>';
+	if ( $url !== "" ) {
+		$text  = $label !== "" ? $label : $url;
+		$html .= '<a href="' . esc_url( $url ) . '" target="_blank" rel="noopener"' . ( $name !== "" && $name !== $text ? ' title="' . esc_attr( $name ) . '"' : '' ) . '>' . esc_html( $text ) . "</a>";
+	} else {
+		$html .= esc_html( $label );
+	}
+	if ( $name !== "" && $name !== $label ) {
+		$html .= ' <span class="abh-edition-source-page">' . esc_html( $name ) . "</span>";
+	}
+	return $html . "</p>";
+}
+
+/**
  * One staff disc-edition row.
  *
  * @param array $row
@@ -3313,21 +3495,31 @@ function abh_edition_admin_row_html( $row = array(), $index = 0 ) {
 	$row = wp_parse_args(
 		$row,
 		array(
-			"id"      => 0,
-			"format"  => "",
-			"country" => "",
-			"region"  => "",
-			"label"   => "",
-			"set"     => "",
-			"year"    => "",
-			"upc"     => "",
-			"discs"   => "",
+			"id"           => 0,
+			"format"       => "",
+			"country"      => "",
+			"region"       => "",
+			"label"        => "",
+			"set"          => "",
+			"year"         => "",
+			"upc"          => "",
+			"discs"        => "",
+			"provider"     => "",
+			"source_url"   => "",
+			"source_name"  => "",
+			"source_label" => "",
 		)
 	);
 	$index = (int) $index;
 	$base  = "abh_editions[" . $index . "]";
 	$html  = '<div class="abh-edition-row">';
 	$html .= '<input type="hidden" name="' . esc_attr( $base . "[id]" ) . '" value="' . esc_attr( (string) (int) $row["id"] ) . '" />';
+	// Provenance is carried, not edited: the hidden keys are how a row found by
+	// a search keeps the catalog and the page it came from through the save.
+	$html .= '<input type="hidden" name="' . esc_attr( $base . "[provider]" ) . '" value="' . esc_attr( (string) $row["provider"] ) . '" />';
+	$html .= '<input type="hidden" name="' . esc_attr( $base . "[source_url]" ) . '" value="' . esc_attr( (string) $row["source_url"] ) . '" />';
+	$html .= '<input type="hidden" name="' . esc_attr( $base . "[source_name]" ) . '" value="' . esc_attr( (string) $row["source_name"] ) . '" />';
+	$html .= abh_edition_admin_source_html( $row );
 	$html .= '<p class="abh-edition-field"><label>Format</label>';
 	$html .= '<select name="' . esc_attr( $base . "[format]" ) . '">';
 	$html .= '<option value="">Choose…</option>';
@@ -3370,12 +3562,13 @@ function abh_edition_admin_editor_html( $rows = array() ) {
 		$rows[] = array();
 	}
 	$html  = '<div class="abh-edition-editor" id="abh_edition_editor">';
-	$html .= '<style>.abh-edition-prior{grid-column:1/-1;margin:.45rem 0 0;color:#646970;font-size:12px;line-height:1.45}.abh-edition-prior-head{margin:0 0 .35rem}.abh-edition-diffs{margin:0;padding:0;list-style:none}.abh-edition-diffs li{display:flex;align-items:baseline;justify-content:space-between;gap:.75rem;flex-wrap:wrap;margin:0 0 .3rem}.abh-edition-diffs .abh-edition-diff-text{flex:1 1 16rem}.abh-edition-restore-field,.abh-edition-restore-all{padding:0;border:0;background:none;color:#2271b1;cursor:pointer;font-size:12px;text-decoration:underline}.abh-edition-restore-field:hover,.abh-edition-restore-all:hover{color:#135e96}.abh-edition-row.is-edited{box-shadow:inset 3px 0 0 #d48b1f}.abh-edition-row.is-catalog{box-shadow:inset 3px 0 0 #2A4657}#abh_edition_prior{margin:.75rem 0;padding:.75rem 1rem;background:#fff8e8;border:1px solid #e6d3a3;border-radius:6px}#abh_edition_prior[hidden]{display:none!important}#abh_edition_prior_list{margin:.4rem 0 0;padding:0;list-style:none}#abh_edition_prior_list li{display:flex;align-items:center;justify-content:space-between;gap:.75rem;margin:0 0 .45rem;flex-wrap:wrap}#abh_edition_prior_list .abh-edition-prior-text{flex:1 1 16rem}</style>';
+	$html .= '<style>.abh-edition-prior{grid-column:1/-1;margin:.45rem 0 0;color:#646970;font-size:12px;line-height:1.45}.abh-edition-prior-head{margin:0 0 .35rem}.abh-edition-diffs{margin:0;padding:0;list-style:none}.abh-edition-diffs li{display:flex;align-items:baseline;justify-content:space-between;gap:.75rem;flex-wrap:wrap;margin:0 0 .3rem}.abh-edition-diffs .abh-edition-diff-text{flex:1 1 16rem}.abh-edition-restore-field,.abh-edition-restore-all{padding:0;border:0;background:none;color:#2271b1;cursor:pointer;font-size:12px;text-decoration:underline}.abh-edition-restore-field:hover,.abh-edition-restore-all:hover{color:#135e96}.abh-edition-row.is-edited{box-shadow:inset 3px 0 0 #d48b1f}.abh-edition-row.is-catalog{box-shadow:inset 3px 0 0 #2A4657}.abh-edition-source{grid-column:1/-1;margin:-.15rem 0 .35rem;color:#646970;font-size:12px;line-height:1.45}.abh-edition-source[hidden]{display:none!important}.abh-edition-source .abh-edition-source-page{margin-left:.35rem;color:#8c8f94}.abh-edition-source .abh-edition-source-page:before{content:"· ";}#abh_edition_sources{margin:.5rem 0 .75rem;padding:.5rem .75rem;background:#f6f7f7;border:1px solid #dcdcde;border-radius:6px;font-size:12px;line-height:1.5;color:#50575e}#abh_edition_sources[hidden]{display:none!important}#abh_edition_sources a{text-decoration:none}#abh_edition_sources a:hover{text-decoration:underline}#abh_edition_prior{margin:.75rem 0;padding:.75rem 1rem;background:#fff8e8;border:1px solid #e6d3a3;border-radius:6px}#abh_edition_prior[hidden]{display:none!important}#abh_edition_prior_list{margin:.4rem 0 0;padding:0;list-style:none}#abh_edition_prior_list li{display:flex;align-items:center;justify-content:space-between;gap:.75rem;margin:0 0 .45rem;flex-wrap:wrap}#abh_edition_prior_list .abh-edition-prior-text{flex:1 1 16rem}</style>';
 	$html .= '<div id="abh_edition_rows">';
 	foreach ( $rows as $i => $row ) {
 		$html .= abh_edition_admin_row_html( $row, $i );
 	}
 	$html .= "</div>";
+	$html .= '<div id="abh_edition_sources" hidden><span id="abh_edition_sources_list"></span></div>';
 	$html .= '<div id="abh_edition_prior" hidden><p class="description" style="margin:0 0 .35rem">Search found editions you previously removed. Restore one to put it back in the list before you save.</p><ul id="abh_edition_prior_list"></ul></div>';
 	$html .= '<div id="abh_edition_removed"></div>';
 	$html .= '<p><button type="button" class="button" id="abh_edition_add">Add edition</button></p>';
@@ -3420,6 +3613,57 @@ function abh_edition_admin_script() {
     var el = field(row, name);
     if (el) el.value = value || "";
   }
+  // Provenance is drawn, not edited: the catalog's name and the page it read
+  // are kept in hidden inputs beside the fields, and the line above them says
+  // where the row came from. A hand-made row has neither and shows nothing.
+  function paintSource(row, label, url, name, provider) {
+    var line = row ? row.querySelector(".abh-edition-source") : null;
+    if (!line) return;
+    var oldLink = line.querySelector("a");
+    if (oldLink) oldLink.remove();
+    var oldPage = line.querySelector(".abh-edition-source-page");
+    if (oldPage) oldPage.remove();
+    var text = String(label || "").trim();
+    var link = String(url || "").trim();
+    var page = String(name || "").trim();
+    if (!text) text = provider ? String(provider) : "";
+    line.setAttribute("data-label", text);
+    if (!text && !link) {
+      line.hidden = true;
+      return;
+    }
+    line.hidden = false;
+    if (link) {
+      var a = document.createElement("a");
+      a.href = link;
+      a.target = "_blank";
+      a.rel = "noopener";
+      a.textContent = text || link;
+      if (page && page !== text) a.title = page;
+      line.appendChild(a);
+    } else {
+      line.appendChild(document.createTextNode(text));
+    }
+    if (page && page !== text) {
+      var span = document.createElement("span");
+      span.className = "abh-edition-source-page";
+      span.textContent = page;
+      line.appendChild(span);
+    }
+  }
+  function setProvenance(row, data) {
+    if (!row || !data) return;
+    var provider = String(data.provider || "").trim();
+    var url = String(data.source_url || "").trim();
+    var name = String(data.source_name || "").trim();
+    var label = String(data.source_label || "").trim();
+    if (provider || url) {
+      setVal(row, "provider", provider);
+      setVal(row, "source_url", url);
+      setVal(row, "source_name", name);
+    }
+    paintSource(row, label, url, name, provider);
+  }
   function fillRow(row, data) {
     if (!row || !data) return;
     setVal(row, "id", "");
@@ -3434,6 +3678,7 @@ function abh_edition_admin_script() {
     setVal(row, "year", data.year || "");
     setVal(row, "upc", data.upc || "");
     setVal(row, "discs", data.discs || "");
+    setProvenance(row, data);
   }
   function addRow(data) {
     var node = tpl.content.cloneNode(true);
@@ -3472,7 +3717,16 @@ function abh_edition_admin_script() {
       set: get(row, "set"),
       year: get(row, "year"),
       upc: get(row, "upc"),
-      discs: get(row, "discs")
+      discs: get(row, "discs"),
+      // A removed row restored from the list below the editor keeps where it
+      // came from, because the snapshot is the whole row, provenance included.
+      provider: get(row, "provider"),
+      source_url: get(row, "source_url"),
+      source_name: get(row, "source_name"),
+      source_label: (function () {
+        var line = row.querySelector(".abh-edition-source");
+        return line ? String(line.getAttribute("data-label") || "") : "";
+      })()
     };
   }
   function upcKey(v) {
@@ -3680,6 +3934,11 @@ function abh_edition_admin_script() {
           ["country", "region", "label", "set", "year", "upc", "discs"].forEach(function (name) {
             if (!get(matched, name) && data[name]) setVal(matched, name, data[name]);
           });
+          // The row stays what it was, but a row with no provenance yet takes
+          // the first search's, which is the same rule the save path keeps.
+          if (!get(matched, "provider") && !get(matched, "source_url") && (data.provider || data.source_url)) {
+            setProvenance(matched, data);
+          }
           stats.kept += 1;
         }
         return;
@@ -3737,10 +3996,43 @@ function abh_edition_admin_script() {
     }
     if (!list.querySelector(".abh-edition-row")) addRow({});
   });
+  function hostOf(url) {
+    var match = String(url || "").match(/^https?:\/\/([^\/?#]+)/i);
+    return match ? match[1].replace(/^www\./i, "") : "";
+  }
+  // The pages a searching provider actually read, listed above the list. It is
+  // the search's own receipt rather than a row's: a row keeps the single page it
+  // came from, and this is everything the provider looked at to answer.
+  function showSources(list, label) {
+    var box = document.getElementById("abh_edition_sources");
+    var out = document.getElementById("abh_edition_sources_list");
+    if (!box || !out) return;
+    out.innerHTML = "";
+    var rows = Array.isArray(list) ? list.filter(function (src) { return src && src.url; }) : [];
+    if (!rows.length) {
+      box.hidden = true;
+      return;
+    }
+    var head = document.createElement("strong");
+    head.textContent = (label ? String(label) : "The search") + " read " + rows.length + (rows.length === 1 ? " page" : " pages") + ": ";
+    out.appendChild(head);
+    rows.forEach(function (src, i) {
+      if (i) out.appendChild(document.createTextNode(" · "));
+      var a = document.createElement("a");
+      a.href = src.url;
+      a.target = "_blank";
+      a.rel = "noopener";
+      a.textContent = src.title || src.host || hostOf(src.url) || src.url;
+      if (src.title && src.host) a.title = src.host;
+      out.appendChild(a);
+    });
+    box.hidden = false;
+  }
   window.abhEditionEditor = {
     replace: mergeRows,
     merge: mergeRows,
     hasValues: hasValues,
+    showSources: showSources,
     describe: function (stats) {
       stats = stats || {};
       var n = stats.total || 0;

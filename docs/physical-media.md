@@ -35,10 +35,35 @@ Everything below follows from that sentence.
 | Orbit DVD cached catalog, `available` per handle | `abh_orbit_snapshot` table — `orbit-snapshot.php` |
 | Per-film snapshot and restore of its editions | `abh_physical_claude_archive` — `physical-archive.php` |
 | Member submissions, staff edits, comment import | `discs.php`, `disc-import.php` |
-| Provenance on every row | `abh_disc_source` (`member`, `staff`, `facebook`, `import`), `abh_disc_provider` |
+| Provenance on every row | `abh_disc_source` (`member`, `staff`, `facebook`, `import`), `abh_disc_provider`, `abh_disc_source_url`, `abh_disc_source_name` |
 | The section on the movie page | `abh_disc_markup()` — `movie-page.php:910` |
 
 **Missing: a status, a street date, cover art, and a feed.** Those four are the whole job.
+
+## 0. Where a row came from
+
+Each edition carries three provenance keys beside its fields, written once and never
+edited:
+
+| Key | Holds | Example |
+|---|---|---|
+| `abh_disc_provider` | The catalog that answered | `upcmdb`, `upcitemdb`, `ebay`, `orbit`, `orbit_snapshot`, `deepseek`, `claude` |
+| `abh_disc_source_url` | The page the row was read on, http(s) only | `https://www.upcitemdb.com/upc/012345678905` |
+| `abh_disc_source_name` | That page's own title | `Godzilla: The Showa-Era Films Blu-ray` |
+
+Every search leg stamps the provider on the rows it answers with, and every leg that
+has a page to point at stamps that too: UPCitemdb's barcode page, an eBay item, an
+Orbit product. UPCMDB is an API with no public page, so it names itself alone. The AI
+leg is asked for a `source_url` per edition, and that URL is kept **only** when it is
+one of the pages the hosted search actually returned for this call — a model's
+plausible-looking citation is dropped rather than linked. See
+`abh_claude_editions_stamp_provenance()` and `abh_claude_search_sources()`.
+
+The first reading wins: a catalog that agrees with a row already on file fills only
+what is blank, and an editor changing the year does not change the source. Both the
+movie editor and Compose draw a **Source:** line on each row (name linked where there
+is a page) and, after a search, a receipt above the list: *DeepSeek search read 6
+pages: …* with each page linked. Staff-only; nothing here reaches the movie page.
 
 ## 1. Give the edition a clock
 

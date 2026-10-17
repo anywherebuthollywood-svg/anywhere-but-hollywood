@@ -577,6 +577,14 @@ test.describe('physical media refresh', () => {
           success: true,
           data: {
             notes: '',
+            sources: [
+              {
+                url: 'https://www.blu-ray.com/movies/Godzilla-The-Showa-Era-Films-Blu-ray/236416/',
+                title: 'Godzilla: The Showa-Era Films Blu-ray',
+                host: 'www.blu-ray.com',
+              },
+            ],
+            sources_label: 'DeepSeek',
             editions: [
               {
                 format: 'blu-ray',
@@ -588,6 +596,10 @@ test.describe('physical media refresh', () => {
                 discs: '8',
                 set: 'Godzilla: The Showa-Era Films, 1954-1975',
                 prior: 'new',
+                provider: 'deepseek',
+                source_url: 'https://www.blu-ray.com/movies/Godzilla-The-Showa-Era-Films-Blu-ray/236416/',
+                source_name: 'Godzilla: The Showa-Era Films Blu-ray',
+                source_label: 'DeepSeek search',
               },
             ],
           },
@@ -614,6 +626,34 @@ test.describe('physical media refresh', () => {
     expect(rows.some((row) => row.upc === '715515236416')).toBe(true);
     expect(rows.some((row) => row.set === 'Godzilla: The Showa-Era Films, 1954-1975')).toBe(true);
     expect(rows.some((row) => row.upc === '715515236416' && row.set === 'Godzilla: The Showa-Era Films, 1954-1975')).toBe(true);
+
+    // The row says where it came from: the catalog's name links the page the
+    // search read, and the provenance rides in hidden keys beside the fields so
+    // the save keeps it without the editor ever typing it.
+    const sourced = await page.$$eval('#abh_edition_rows .abh-edition-row', (els) =>
+      els.map((row) => {
+        const link = row.querySelector('.abh-edition-source a');
+        const provider = row.querySelector('[name$="[provider]"]');
+        const url = row.querySelector('[name$="[source_url]"]');
+        return {
+          href: link ? link.getAttribute('href') : '',
+          label: link ? link.textContent : '',
+          provider: provider ? provider.value : '',
+          url: url ? url.value : '',
+        };
+      })
+    );
+    const godzilla = sourced.find((row) => row.url.includes('236416'));
+    expect(godzilla).toBeTruthy();
+    expect(godzilla.provider).toBe('deepseek');
+    expect(godzilla.label).toBe('DeepSeek search');
+    expect(godzilla.href).toContain('blu-ray.com');
+
+    // The search's own receipt, above the list: the pages it read, not just the
+    // one page each row came from.
+    await expect(page.locator('#abh_edition_sources')).toBeVisible();
+    await expect(page.locator('#abh_edition_sources')).toContainText('DeepSeek read 1 page');
+    await expect(page.locator('#abh_edition_sources a')).toHaveAttribute('href', /blu-ray\.com/);
   });
 
   test('a film still in theatres returns no disc editions', () => {
@@ -819,6 +859,15 @@ test.describe('physical media refresh', () => {
     expect(run.deepseek.format).toBe('blu-ray');
     expect(run.deepseek.surface).toBe('physical search');
     expect(run.deepseek.meter_model).toBe(run.deepseek.model);
+    // The row keeps the provider that answered, and the page it cited is kept
+    // only because the search actually read it: the tracking query the model
+    // appended is dropped in favour of the result's own URL, and the result's
+    // title becomes the page's name. The receipt lists every page read.
+    expect(run.deepseek.provider).toBe('deepseek');
+    expect(run.deepseek.source_url).toBe('https://www.blu-ray.com/movies/ABH-Playwright-Disc-Search-Probe-Blu-ray/123456/');
+    expect(run.deepseek.source_name).toBe('ABH Playwright Disc Search Probe Blu-ray');
+    expect(run.deepseek.sources).toBe(2);
+    expect(run.deepseek.source_host).toBe('www.blu-ray.com');
     // Every piece of copy names whoever is set, not Claude: the button, the
     // help line under it, the status line, and what an empty answer says.
     expect(run.deepseek.label).toBe('Search With DeepSeek');
@@ -845,6 +894,56 @@ test.describe('physical media refresh', () => {
     // And the site is handed back: the switch, the provider, the key slot and the
     // meter are as the run found them.
     expect(run.settings_back).toBe(true);
+  });
+
+  // An edition's provenance is written once and never edited: the catalog and
+  // the page it read are filled where they are blank, kept through an edit, and
+  // carried by the hidden keys the editor posts back.
+  test('an edition keeps the catalog and the page it came from', () => {
+    const run = wp('edition-provenance');
+    if (run.error) {
+      throw new Error(run.error);
+    }
+    expect(run.disc).toBeGreaterThan(0);
+    expect(run.provider).toBe('upcitemdb');
+    expect(run.source_url).toBe('https://www.upcitemdb.com/upc/012345678905');
+    expect(run.source_name).toBe('Kino Lorber: ABH Playwright Provenance');
+    // The editor is handed the row with its provenance, and the words for it.
+    expect(run.row_provider).toBe('upcitemdb');
+    expect(run.row_url).toBe('https://www.upcitemdb.com/upc/012345678905');
+    expect(run.row_label).toBe('UPCitemdb');
+    // The row draws a link, and the three keys ride in hidden inputs.
+    expect(run.html_link).toBe(true);
+    expect(run.html_label).toBe(true);
+    expect(run.html_page).toBe(true);
+    expect(run.html_hidden).toBe(true);
+    // A later catalog that agrees with the row does not become its origin.
+    expect(run.merged_into_first).toBe(true);
+    expect(run.provider_kept).toBe(true);
+    expect(run.url_kept).toBe(true);
+    // An edit is a new year, not a new source.
+    expect(run.edited).toBeGreaterThan(0);
+    expect(run.provider_after_edit).toBe('upcitemdb');
+    expect(run.url_after_edit).toBe('https://www.upcitemdb.com/upc/012345678905');
+    // What the editor posts back is read as provenance, then stored on a row
+    // the save path creates.
+    expect(run.posted_rows).toBe(2);
+    expect(run.posted_provider).toBe('deepseek');
+    expect(run.posted_url).toBe('https://www.blu-ray.com/dvd/ABH-Playwright-Provenance-DVD/654321/');
+    expect(run.second_provider).toBe('deepseek');
+    expect(run.second_url).toBe('https://www.blu-ray.com/dvd/ABH-Playwright-Provenance-DVD/654321/');
+    expect(run.second_label).toBe('DeepSeek search');
+    // Only web pages become links, and every provider has words.
+    expect(run.javascript_dropped).toBe(true);
+    expect(run.ftp_dropped).toBe(true);
+    expect(run.labels.upcmdb).toBe('UPCMDB');
+    expect(run.labels.upcitemdb).toBe('UPCitemdb');
+    expect(run.labels.ebay).toBe('eBay');
+    expect(run.labels.orbit).toBe('Orbit DVD');
+    expect(run.labels.orbit_snapshot).toBe('Orbit DVD (local copy)');
+    expect(run.labels.deepseek).toBe('DeepSeek search');
+    expect(run.labels.claude).toBe('Claude search');
+    expect(run.cleaned).toBe(true);
   });
 
   test('Orbit DVD answers one request at a time, and a refusal never ends the cascade', () => {
