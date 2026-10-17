@@ -1367,6 +1367,10 @@ test.describe('physical media refresh', () => {
     expect(check.markup_has_set_line).toBe(true);
     expect(check.markup_set_text).toBe(true);
     expect(check.markup_has_box_upc).toBe(true);
+    // No "who added it, when" line on the card: it names the account behind the
+    // row, and a catalog import credits whoever ran it on every film it touched.
+    expect(check.markup_has_by_line).toBe(false);
+    expect(check.markup_has_added).toBe(false);
     // An edit is an edit of the set: correcting the year on one film's row
     // corrects the year on every film holding it.
     expect(check.a_year_after_edit).toBe('2020');

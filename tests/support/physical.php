@@ -3451,6 +3451,10 @@ if ( $action === 'set' ) {
 		$out['markup_has_set_line'] = false !== strpos( $markup, 'abh-disc-set' );
 		$out['markup_set_text']     = false !== strpos( $markup, 'Part of ' . $set_name );
 		$out['markup_has_box_upc']  = false !== strpos( $markup, $test_upc );
+		// The card says what the disc is, not which account created the row:
+		// every imported row would otherwise credit whoever ran the import.
+		$out['markup_has_by_line'] = false !== strpos( $markup, 'abh-disc-by' );
+		$out['markup_has_added']   = false !== strpos( $markup, ' added ' );
 
 		$edit         = abh_edition_fields_from_post( $disc_a );
 		$edit['year'] = '2020';

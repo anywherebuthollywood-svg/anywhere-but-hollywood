@@ -2242,21 +2242,6 @@ function abh_disc_record_edit( $disc_id, $user_id = 0 ) {
 	update_post_meta( $disc_id, "abh_disc_edited_at", time() );
 }
 
-function abh_disc_mention_html( $user ) {
-	if ( ! $user ) {
-		return "a member";
-	}
-	$login   = $user->user_login !== "" ? $user->user_login : "";
-	$mention = function_exists( "abh_mention_handle" ) ? abh_mention_handle( $user ) : "";
-	if ( $mention === "" ) {
-		$mention = $user->user_nicename !== "" ? $user->user_nicename : $login;
-	}
-	if ( $login === "" || $mention === "" ) {
-		return "a member";
-	}
-	return '<a class="abh-disc-mention" href="#respond" data-abh-mention="' . esc_attr( $mention ) . '" data-mention="' . esc_attr( $mention ) . '">' . esc_html( $login ) . "</a>";
-}
-
 function abh_disc_short_date( $time ) {
 	$ts = is_numeric( $time ) ? (int) $time : strtotime( (string) $time );
 	if ( ! $ts ) {
@@ -2633,8 +2618,6 @@ function abh_disc_card_html( $disc, $movie_id ) {
 	$upc     = abh_disc_meta( $disc->ID, "abh_disc_upc" );
 	$discs   = abh_disc_normalize_discs( abh_disc_meta( $disc->ID, "abh_disc_discs" ) );
 	$set     = abh_disc_set_name( abh_disc_meta( $disc->ID, "abh_disc_set" ) );
-	$author = get_userdata( $disc->post_author );
-	$when   = get_the_date( "n/j/Y", $disc );
 
 	if ( abh_disc_placeholder_text( $country ) ) {
 		$country = "";
@@ -2679,21 +2662,6 @@ function abh_disc_card_html( $disc, $movie_id ) {
 		// disc count: it is not this film's pressing but its share of a set.
 		$html .= '<p class="abh-disc-set">Part of ' . esc_html( $set ) . "</p>";
 	}
-	$html .= '<p class="abh-disc-by">' . abh_disc_mention_html( $author ) . " added " . esc_html( $when );
-	$editor_id = (int) get_post_meta( $disc->ID, "abh_disc_edited_by", true );
-	$edited_at = (int) get_post_meta( $disc->ID, "abh_disc_edited_at", true );
-	if ( $editor_id > 0 && $edited_at > 0 ) {
-		$editor     = get_userdata( $editor_id );
-		$edited_on  = abh_disc_short_date( $edited_at );
-		$same_person = $editor && $author && (int) $editor->ID === (int) $author->ID;
-		$html       .= " · ";
-		if ( $same_person ) {
-			$html .= "edited " . esc_html( $edited_on );
-		} else {
-			$html .= abh_disc_mention_html( $editor ) . " edited " . esc_html( $edited_on );
-		}
-	}
-	$html .= "</p>";
 	$shop_fields = array(
 		"format" => abh_disc_meta( $disc->ID, "abh_disc_format" ),
 		"label"  => $label,
