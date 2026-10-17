@@ -218,9 +218,10 @@ waits on the answer — or `wp abh physical-thin-search [--limit=<n>] [--id=<n>]
 spends nothing.
 
 ```bash
-# Offline: the meter, the request builder, the disc search's routing, and the
+# Offline: the meter, the request builder, the disc search's routing, the
 # barcode a database answers for — the lookup included, with its own HTTP call
-# answered from the queue — against a stub WordPress. 392 assertions, no site.
+# answered from the queue — and the shelf order a disc list reads in, against a
+# stub WordPress. 404 assertions, no site.
 docker run --rm -v "$PWD":/app php:7.4-cli php /app/tests/support/claude-meter.php
 
 # Live: the real options and the real request builder, switched to each provider in
@@ -243,6 +244,15 @@ docker exec -e ABH_TEST_ACTION=thin-fallback \
 # the row beside it, which named none, left as written. UPCitemdb is answered here,
 # so nothing is spent and no key is needed. Prints ABH_JSON: for the spec above.
 docker exec -e ABH_TEST_ACTION=barcode \
+  -u www-data -w /www/kinsta/public/anywherebuthollywood devkinsta_fpm \
+  wp --allow-root eval-file /www/kinsta/public/anywherebuthollywood/tests/support/physical.php
+
+# Live: the order a film's disc list reads in, read back through the query the
+# page prints from — newest release year first, undated rows last, and the format
+# deciding within a year (4K, Blu-ray, DVD, VHS, Betamax, LaserDisc, other). The
+# widest list it read comes back as year:format pairs. Prints ABH_JSON: for the
+# spec above.
+docker exec -e ABH_TEST_ACTION=release-order \
   -u www-data -w /www/kinsta/public/anywherebuthollywood devkinsta_fpm \
   wp --allow-root eval-file /www/kinsta/public/anywherebuthollywood/tests/support/physical.php
 ```

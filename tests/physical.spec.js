@@ -1018,4 +1018,25 @@ test.describe('physical media refresh', () => {
     expect(check.off_year).toBe('1998');
     expect(check.restored).toBe(true);
   });
+
+  test('the disc list reads newest release first, then the modern format', () => {
+    const check = wp('release-order');
+    // Every film with more than one edition is read back through the query the
+    // page prints from, and the order is checked against the two rules rather
+    // than against the comparator's own answer: a dated row may not follow an
+    // undated one, a newer year may not follow an older one, and within a year
+    // (or between two undated rows) 4K comes before Blu-ray before DVD before
+    // the vintage formats.
+    expect(check.movies).toBeGreaterThan(0);
+    expect(check.violations).toBe(0);
+    // The tie-breaks are exercised on real rows, not just in theory: the catalog
+    // holds films with two releases from the same year, and films where nothing
+    // is dated, so both comparisons actually run.
+    expect(check.same_year).toBeGreaterThan(0);
+    expect(check.undated).toBeGreaterThan(0);
+    // The widest list it read comes back as year:format pairs in page order, so
+    // a failure shows the order that was wrong.
+    expect(check.sample.length).toBeGreaterThan(1);
+    expect(check.sample[0]).not.toMatch(/^0:/);
+  });
 });

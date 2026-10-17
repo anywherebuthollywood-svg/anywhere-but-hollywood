@@ -164,9 +164,14 @@ the film; repeating it on every edition adds nothing, so an empty year is the be
 ## 3. The per-film catalog, made worth looking at
 
 Today the section is a list of grey text lines (`<p class="abh-disc-main">`), ordered by
-edition year, newest first (`abh_disc_query()` — no-year rows last, ties by row id). That is a
-real ordering, but a year cannot tell a `coming soon` apart from a `long gone`: both are just
-years. Three changes.
+edition year, newest first, rows with no year last (`abh_disc_query()`). A year cannot
+separate two presses of the same film, and a source that dates nothing would leave a whole
+list undecided, so the format decides within a year and among the undated rows:
+`abh_disc_format_rank()` — 4K UHD, Blu-ray, DVD, VHS, Betamax, LaserDisc, then anything
+else — compared by `abh_edition_shelf_order()`, which the grouped summary beside the list
+reads through too, the newest row breaking what is left of a tie. That is a real ordering,
+but a year still cannot tell a `coming soon` apart from a `long gone`: both are just years.
+Three changes.
 
 **Art-led rows.** Cover art on the left at a fixed aspect, the facts on the right: edition
 name, format chip, label, country and region, street date, and a **status chip**. Where there

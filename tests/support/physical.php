@@ -2983,4 +2983,69 @@ if ( $action === 'barcode' ) {
 	return;
 }
 
+if ( $action === 'release-order' ) {
+	// The rule itself is pinned in the offline meter. This reads the list the
+	// page prints — abh_disc_query(), in the order the markup loops over — and
+	// checks the invariants off the result rather than against the comparator's
+	// own answer: no dated row after an undated one, no newer year after an
+	// older one, and within a year (or between two undated rows) the format
+	// ranked 4K, Blu-ray, DVD, VHS, Betamax, LaserDisc, other.
+	$checked    = 0;
+	$same_year  = 0;
+	$undated    = 0;
+	$violations = 0;
+	$sample     = array();
+	$widest     = 0;
+	foreach ( abh_movies_with_editions() as $movie_id ) {
+		$discs = abh_disc_query( $movie_id );
+		if ( count( $discs ) < 2 ) {
+			continue;
+		}
+		$checked++;
+		$prev = null;
+		$read = array();
+		foreach ( $discs as $disc ) {
+			$format = (string) abh_disc_meta( $disc->ID, 'abh_disc_format' );
+			$year   = (int) abh_disc_meta( $disc->ID, 'abh_disc_year' );
+			$rank   = abh_disc_format_rank( $format );
+			$read[] = $year . ':' . $format;
+			if ( $prev !== null ) {
+				if ( $prev['year'] < 1 && $year >= 1 ) {
+					$violations++; // a dated row after the undated ones
+				} elseif ( $year > 0 && $year > $prev['year'] ) {
+					$violations++; // a newer release after an older one
+				}
+				if ( $year === $prev['year'] ) {
+					if ( $year >= 1 ) {
+						$same_year++;
+					} else {
+						$undated++;
+					}
+					if ( $rank < $prev['rank'] ) {
+						$violations++; // the vintage format ahead of the modern one
+					}
+				}
+			}
+			$prev = array(
+				'year' => $year,
+				'rank' => $rank,
+			);
+		}
+		if ( count( $discs ) > $widest ) {
+			$widest = count( $discs );
+			$sample = $read;
+		}
+	}
+	abh_test_physical_json(
+		array(
+			'movies'     => $checked,
+			'same_year'  => $same_year,
+			'undated'    => $undated,
+			'violations' => $violations,
+			'sample'     => $sample,
+		)
+	);
+	return;
+}
+
 abh_test_physical_json( array( 'error' => 'Unknown action.' ) );

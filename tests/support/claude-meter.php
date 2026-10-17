@@ -70,7 +70,9 @@ function wp_date( $f, $ts = null ) { return date( $f, null === $ts ? time() : $t
 function date_i18n( $f, $ts = null ) { return wp_date( $f, $ts ); }
 function sanitize_text_field( $t ) { return trim( (string) $t ); }
 function sanitize_textarea_field( $t ) { return trim( (string) $t ); }
-function sanitize_key( $t ) { return strtolower( preg_replace( '/[^a-z0-9_\-]/', '', (string) $t ) ); }
+// Lowercased before the strip, the way WordPress does it: 'Blu-ray' is
+// 'blu-ray', not 'lu-ray'.
+function sanitize_key( $t ) { return preg_replace( '/[^a-z0-9_\-]/', '', strtolower( (string) $t ) ); }
 function wp_unslash( $t ) { return $t; }
 function wp_json_encode( $t ) { return json_encode( $t ); }
 function admin_url( $p = '' ) { return 'http://example.test/wp-admin/' . $p; }
@@ -1286,6 +1288,62 @@ is_true( 'the provider leg is found', '' !== $provider_leg );
 is_true( 'the provider leg drops a year the format forbids', false !== strpos( $provider_leg, 'abh_claude_edition_media_years(' ) );
 is_true( 'and lets the databases answer for the barcodes it named', false !== strpos( $provider_leg, 'abh_physical_upc_confirmed_rows(' ) );
 is_true( 'in that order', strpos( $provider_leg, 'abh_claude_edition_media_years(' ) < strpos( $provider_leg, 'abh_physical_upc_confirmed_rows(' ) );
+
+echo "\n== physical: the shelf reads newest first, then the modern format ==\n";
+// A year cannot separate two presses of the same film, and a source that dates
+// nothing leaves a whole list undecided, so the format decides within a year and
+// among the undated rows: 4K, Blu-ray, DVD, VHS, Betamax, LaserDisc, then
+// whatever else. A year still outranks it: a 1998 tape comes before an undated 4K.
+is_same( '4K leads', 0, abh_disc_format_rank( 'uhd' ) );
+is_same( 'Blu-ray next', 1, abh_disc_format_rank( 'blu-ray' ) );
+is_same( 'then DVD', 2, abh_disc_format_rank( 'dvd' ) );
+is_same( 'then VHS', 3, abh_disc_format_rank( 'vhs' ) );
+is_same( 'then LaserDisc', 5, abh_disc_format_rank( 'laserdisc' ) );
+is_same( 'a label a legacy row stores as its key sorts the same', 1, abh_disc_format_rank( 'Blu-ray' ) );
+is_same( 'an unknown format sorts behind them all', 7, abh_disc_format_rank( 'minidisc' ) );
+$shelf = array(
+	array( 'label' => 'vhs 1998', 'year' => '1998', 'format' => 'vhs' ),
+	array( 'label' => 'dvd undated', 'year' => '', 'format' => 'dvd' ),
+	array( 'label' => 'uhd undated', 'year' => '', 'format' => 'uhd' ),
+	array( 'label' => 'bd 2010', 'year' => '2010', 'format' => 'blu-ray' ),
+	array( 'label' => 'dvd 2010', 'year' => '2010', 'format' => 'dvd' ),
+	array( 'label' => 'ld undated', 'year' => '', 'format' => 'laserdisc' ),
+	array( 'label' => 'bd undated', 'year' => '', 'format' => 'blu-ray' ),
+	array( 'label' => 'uhd 2023', 'year' => '2023', 'format' => 'uhd' ),
+	array( 'label' => 'beta undated', 'year' => '', 'format' => 'betamax' ),
+	array( 'label' => 'other 2010', 'year' => '2010', 'format' => 'other' ),
+);
+$shelf_keys = array();
+foreach ( $shelf as $i => $row ) {
+	$shelf_keys[] = array( abh_edition_shelf_key( $row, $i + 1 ), $row['label'] );
+}
+usort(
+	$shelf_keys,
+	function ( $a, $b ) {
+		return abh_edition_shelf_order( $a[0], $b[0] );
+	}
+);
+$shelf_order = array();
+foreach ( $shelf_keys as $pair ) {
+	$shelf_order[] = $pair[1];
+}
+is_same(
+	'the list reads 2023, then 2010 by format, then 1998, then the undated by format',
+	array( 'uhd 2023', 'bd 2010', 'dvd 2010', 'other 2010', 'vhs 1998', 'uhd undated', 'bd undated', 'dvd undated', 'beta undated', 'ld undated' ),
+	$shelf_order
+);
+is_same( 'what is left of a tie falls to the newest row', 3, abh_edition_shelf_order( array( 2010, 'dvd', 10 ), array( 2010, 'dvd', 13 ) ) );
+$grouped = abh_physical_group_editions(
+	array(
+		array( 'format' => 'dvd', 'year' => '2010', 'label' => 'DVD 2010' ),
+		array( 'format' => 'blu-ray', 'year' => '2010', 'label' => 'BD 2010' ),
+		array( 'format' => 'uhd', 'year' => '', 'label' => 'UHD undated' ),
+		array( 'format' => 'vhs', 'year' => '1998', 'label' => 'Tape 1998' ),
+	)
+);
+is_same( 'the grouped summary keeps the page order', 'BD 2010', $grouped['current'][0]['label'] );
+is_same( 'and puts the undated row last', 'UHD undated', $grouped['current'][2]['label'] );
+is_same( 'while the tape is summarized rather than listed', array( 'vhs' => 'VHS' ), $grouped['obsolete'] );
 
 echo "\n------------------------------\n";
 echo "passed: {$pass}   failed: {$fail}\n";

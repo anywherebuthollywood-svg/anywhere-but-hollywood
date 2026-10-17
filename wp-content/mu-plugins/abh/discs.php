@@ -409,6 +409,68 @@ function abh_disc_canonical_label( $label ) {
 	return $label;
 }
 
+/**
+ * Where a format sits on the shelf: 4K UHD, Blu-ray, DVD, VHS, Betamax,
+ * LaserDisc, then anything unrecognised. A year cannot separate two presses of
+ * the same film, so this is what orders releases that share a year — and what
+ * orders the whole list when no source dated anything.
+ *
+ * @param string $format
+ * @return int
+ */
+function abh_disc_format_rank( $format ) {
+	$order = array_keys( abh_disc_formats() );
+	$rank  = array_search( sanitize_key( (string) $format ), $order, true );
+	return $rank === false ? count( $order ) : (int) $rank;
+}
+
+/**
+ * The three facts a release is ordered by, in comparison order.
+ *
+ * @param array $fields
+ * @param int   $id
+ * @return array
+ */
+function abh_edition_shelf_key( $fields, $id = 0 ) {
+	return array(
+		isset( $fields["year"] ) ? (int) $fields["year"] : 0,
+		isset( $fields["format"] ) ? (string) $fields["format"] : "",
+		(int) $id,
+	);
+}
+
+/**
+ * Newest release year first, rows with no year after every dated row, and
+ * within one year — or among the rows that carry no year — the modern format
+ * before the vintage one, so a list no source dated still reads 4K, Blu-ray,
+ * DVD, VHS, LaserDisc. A year outranks the format: a 1998 tape comes before an
+ * undated 4K. The newest row wins whatever is left, so the order does not move
+ * between loads.
+ *
+ * @param array $a from abh_edition_shelf_key()
+ * @param array $b from abh_edition_shelf_key()
+ * @return int
+ */
+function abh_edition_shelf_order( $a, $b ) {
+	$year_a = isset( $a[0] ) ? (int) $a[0] : 0;
+	$year_b = isset( $b[0] ) ? (int) $b[0] : 0;
+	if ( $year_a !== $year_b ) {
+		if ( $year_a < 1 ) {
+			return 1;
+		}
+		if ( $year_b < 1 ) {
+			return -1;
+		}
+		return $year_b - $year_a;
+	}
+	$rank_a = abh_disc_format_rank( isset( $a[1] ) ? $a[1] : "" );
+	$rank_b = abh_disc_format_rank( isset( $b[1] ) ? $b[1] : "" );
+	if ( $rank_a !== $rank_b ) {
+		return $rank_a - $rank_b;
+	}
+	return ( isset( $b[2] ) ? (int) $b[2] : 0 ) - ( isset( $a[2] ) ? (int) $a[2] : 0 );
+}
+
 function abh_disc_query( $movie_id ) {
 	$movie_id = (int) $movie_id;
 	if ( $movie_id < 1 ) {
@@ -428,21 +490,22 @@ function abh_disc_query( $movie_id ) {
 	usort(
 		$posts,
 		function ( $a, $b ) {
-			$year_a = (int) abh_disc_meta( $a->ID, "abh_disc_year" );
-			$year_b = (int) abh_disc_meta( $b->ID, "abh_disc_year" );
-			if ( $year_a < 1 && $year_b < 1 ) {
-				return (int) $b->ID - (int) $a->ID;
-			}
-			if ( $year_a < 1 ) {
-				return 1;
-			}
-			if ( $year_b < 1 ) {
-				return -1;
-			}
-			if ( $year_a === $year_b ) {
-				return (int) $b->ID - (int) $a->ID;
-			}
-			return $year_b - $year_a;
+			return abh_edition_shelf_order(
+				abh_edition_shelf_key(
+					array(
+						"year"   => abh_disc_meta( $a->ID, "abh_disc_year" ),
+						"format" => abh_disc_meta( $a->ID, "abh_disc_format" ),
+					),
+					$a->ID
+				),
+				abh_edition_shelf_key(
+					array(
+						"year"   => abh_disc_meta( $b->ID, "abh_disc_year" ),
+						"format" => abh_disc_meta( $b->ID, "abh_disc_format" ),
+					),
+					$b->ID
+				)
+			);
 		}
 	);
 	return $posts;
@@ -550,18 +613,9 @@ function abh_physical_group_editions( $rows ) {
 	usort(
 		$current,
 		function ( $a, $b ) {
-			$year_a = isset( $a["year"] ) ? (int) $a["year"] : 0;
-			$year_b = isset( $b["year"] ) ? (int) $b["year"] : 0;
-			if ( $year_a === $year_b ) {
-				return 0;
-			}
-			if ( $year_a < 1 ) {
-				return 1;
-			}
-			if ( $year_b < 1 ) {
-				return -1;
-			}
-			return $year_b - $year_a;
+			// Same order the page reads in: newest year first, and within a year
+			// the modern format before the vintage one.
+			return abh_edition_shelf_order( abh_edition_shelf_key( $a ), abh_edition_shelf_key( $b ) );
 		}
 	);
 	return array(
