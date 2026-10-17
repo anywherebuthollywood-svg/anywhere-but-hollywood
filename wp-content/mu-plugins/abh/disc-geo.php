@@ -11,6 +11,17 @@ function abh_disc_discs_max() {
 	return 200;
 }
 
+/**
+ * Longest a box-set name may be. A set's name is a product title — "Godzilla:
+ * The Showa-Era Films, 1954–1975" — so it gets more room than a label and less
+ * than the discs note.
+ *
+ * @return int
+ */
+function abh_disc_set_max() {
+	return 120;
+}
+
 function abh_disc_year_min() {
 	return 1950;
 }

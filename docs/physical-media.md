@@ -207,6 +207,62 @@ history, not a shop.
 all read from one shop should say that too. This is the doctrine's fifth rule on the disc side:
 a source that returns nothing must be loud.
 
+### Box sets
+
+A box is one object sold once and holding fifteen films, and every one of those films should be
+able to say so. The row stays what it has always been — **one row per edition, parented to the
+film** — and a box is a marker on the rows rather than a shared row with a list of films on it.
+That choice is the whole design: `post_parent` stays true, so the per-film list, the counts, the
+filters, the permissions and the cache purges all keep working without knowing a box exists. A
+shared row with films attached would have broken every one of them.
+
+**`abh_disc_set`** — the box's name, `Godzilla: The Showa-Era Films`. Trimmed, inner runs of
+space closed up, cut to `abh_disc_set_max()` (120), and a placeholder (`Unknown`, `N/A`, `TBD`)
+is not a name — `abh_disc_set_name()` decides that once, so the field, the member form and the
+import path cannot disagree.
+
+**`abh_disc_set_key`** — what makes two rows one box, because a name typed on fifteen films will
+drift. It keys on the box's own barcode, through the same padding every other barcode here uses
+(`abh_disc_upc_key()`), so the UPC-A on one page and the EAN-13 on the next are one set:
+`upc:00715515236416`. A box nobody barcoded falls back to its name (`name:the-fury-box`), and a
+row with no name has no key at all. Territory variants stay distinct sets, which is the same rule
+the editions themselves follow.
+
+**Editing one row edits the set.** `abh_disc_update()` reads the key before it writes, and after
+the write `abh_disc_set_sync()` walks the siblings — by the new key *and* the previous one, so a
+rename or a cleared name still reaches the rows that carried the old one — and applies the edited
+values to each. Correcting the year on the King Kong vs. Godzilla row corrects it on all fifteen.
+Clearing the name takes the set apart: the rows stay, without their marker, as the standalone
+pressings they also are. The member form has no field for the set and so preserves whatever is
+already on the row rather than blanking it.
+
+**Putting it on the other films.** `abh_edition_share( $disc_id, $film_ids )` clones the row onto
+each film, skipping any film that already carries it (a barcode match, so re-running is safe),
+and refuses a row with no set name — there is nothing to share. From the shell:
+`wp abh edition-share <disc id> <movie id>...`.
+
+**The search is asked for it.** The disc search's prompt carries `set` in its JSON shape, and one
+instruction behind it: when a box holds the film and no separate disc of the film exists, return
+the box as a row, with the box's own format, label, year, country and barcode, and its title in
+`set`. A name that comes back survives the panel's merge and `abh_disc_sanitize_fields()`, so a
+search can create the row that `edition-share` then spreads, instead of the row landing as one
+more single-film pressing. The merge is the part that had to be taught: the panel knows the
+fields it writes, and a field outside that list is dropped between the answer and the input, so
+`set` is in the same five lists as `label` and `upc` — fill, read, empty-check, diff labels, and
+the blanks a kept row fills from the search.
+Asked about King Kong vs. Godzilla before the change, the model returned Criterion's 2019 US
+release as a plain DVD carrying `715515235914`, which is When We Were Kings; asked again with
+`set` in the shape it returns a Blu-ray from Image Entertainment, United States, 2019, barcode
+`715515236416`, `set` reading `Godzilla: The Showa-Era Films, 1954–1975`, and UPCitemdb agrees
+that code is the set. A barcode that arrives without a listing behind it is still worth one
+lookup, because a set row that is wrong is wrong on every film it is shared to.
+
+**On the page** the row reads `Part of Godzilla: The Showa-Era Films` in a `.abh-disc-set` line
+above the facts, which is the one thing a reader needs from a box: that this pressing is not the
+film on its own.
+
+The Criterion Godzilla set is the case that motivated it — fifteen films, one box, one row each.
+
 ## 4. The feed — the thing nobody else has
 
 > Physical-media news, for the films you already care about.

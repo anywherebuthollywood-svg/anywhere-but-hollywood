@@ -553,6 +553,69 @@ test.describe('physical media refresh', () => {
     await expect(page.locator('#abh_physical_status')).toContainText('Primary:');
   });
 
+  test('a search that names the box fills the Box set field', async ({ page }) => {
+    const pick = wp('guards');
+    const id = pick.without || pick.with;
+    expect(id).toBeGreaterThan(0);
+
+    // The provider is answered here, so the search spends nothing. One row, in
+    // the shape a Criterion multi-film box comes back as: the box's own format,
+    // label, year and barcode, with the collection's name in set.
+    await page.route('**/admin-ajax.php', async (route) => {
+      const req = route.request();
+      // The button posts FormData, so the body arrives as multipart: the action
+      // is a part named "action" holding the value, not a query pair.
+      const body = req.postData() || (req.postDataBuffer() ? req.postDataBuffer().toString('utf8') : '');
+      if (!body.includes('abh_claude_physical')) {
+        await route.continue();
+        return;
+      }
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          success: true,
+          data: {
+            notes: '',
+            editions: [
+              {
+                format: 'blu-ray',
+                label: 'Criterion Collection',
+                year: '2019',
+                country: 'United States',
+                region: 'A',
+                upc: '715515236416',
+                discs: '8',
+                set: 'Godzilla: The Showa-Era Films, 1954-1975',
+                prior: 'new',
+              },
+            ],
+          },
+        }),
+      });
+    });
+
+    await openWpAdmin(page, `/wp-admin/post.php?post=${id}&action=edit&abh_page=1`);
+    await page.locator('#abh_editorial_physical_claude').click();
+    await expect(page.locator('#abh_editorial_physical_status')).toContainText('Found 1 disc edition');
+
+    // The name reaches the row the editor saves, beside the box's barcode. The
+    // panel merges by a list of fields it knows, so a field left out of that
+    // list is dropped here even when the search returned it.
+    const rows = await page.$$eval('#abh_edition_rows .abh-edition-row', (els) =>
+      els.map((row) => {
+        const value = (name) => {
+          const el = row.querySelector(`[name$="[${name}]"]`);
+          return el ? String(el.value || '').trim() : '';
+        };
+        return { upc: value('upc'), set: value('set') };
+      })
+    );
+    expect(rows.some((row) => row.upc === '715515236416')).toBe(true);
+    expect(rows.some((row) => row.set === 'Godzilla: The Showa-Era Films, 1954-1975')).toBe(true);
+    expect(rows.some((row) => row.upc === '715515236416' && row.set === 'Godzilla: The Showa-Era Films, 1954-1975')).toBe(true);
+  });
+
   test('a film still in theatres returns no disc editions', () => {
     const check = wp('film-identity');
     if (check.error) {
@@ -1045,5 +1108,48 @@ test.describe('physical media refresh', () => {
     // a failure shows the order that was wrong.
     expect(check.sample.length).toBeGreaterThan(1);
     expect(check.sample[0]).not.toMatch(/^0:/);
+  });
+
+  test('a box set is one edition on every film the box holds', () => {
+    const check = wp('set');
+    if (check.error) {
+      throw new Error(check.error);
+    }
+    // The row staff made carries the set's name, and its key is the box's own
+    // barcode — padded like every other barcode here, so the same box typed as
+    // UPC-A on one film and EAN-13 on the next still names one set.
+    expect(check.a_set).toBe('ABH Playwright Set');
+    expect(check.a_key_is_the_box_code).toBe(true);
+    // Sharing it put a row of its own on the second film: that film's page is
+    // what lists editions of that film, so a set cannot be one row on a home
+    // film with the other fourteen pages empty.
+    expect(check.shared).toBe(1);
+    expect(check.b_set).toBe('ABH Playwright Set');
+    expect(check.b_key_matches).toBe(true);
+    expect(check.b_parent_is_film_b).toBe(true);
+    expect(check.b_upc_key).toBe('00999999999999');
+    expect(check.b_listed).toBe(true);
+    // The box's disc count travels with it: eight discs is the truth about the
+    // object, and the page says so beside the set it belongs to.
+    expect(check.b_discs).toBe('8 discs');
+    expect(check.markup_has_set_line).toBe(true);
+    expect(check.markup_set_text).toBe(true);
+    expect(check.markup_has_box_upc).toBe(true);
+    // An edit is an edit of the set: correcting the year on one film's row
+    // corrects the year on every film holding it.
+    expect(check.a_year_after_edit).toBe('2020');
+    expect(check.b_year_after_edit).toBe('2020');
+    expect(check.b_set_after_edit).toBe('ABH Playwright Set');
+    // And clearing the name takes the set apart, without taking the edition
+    // with it: the row stays on the film as a standalone pressing.
+    expect(check.a_set_cleared).toBe(true);
+    expect(check.b_set_cleared).toBe(true);
+    expect(check.b_key_cleared).toBe(true);
+    expect(check.b_upc_kept).toBe(true);
+    // A row with no set name is not a set, so there is nothing to share.
+    expect(check.share_without_set_refused).toBe(true);
+    // The test's own rows are gone, on films that had none before.
+    expect(check.cleaned).toBe(true);
+    expect(check.films_were_empty).toBe(true);
   });
 });

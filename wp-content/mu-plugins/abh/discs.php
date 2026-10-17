@@ -139,6 +139,33 @@ function abh_disc_raw_field( $src, $key ) {
 	return trim( (string) wp_unslash( $src[ $key ] ) );
 }
 
+/**
+ * The name of the box set a pressing ships in, if it ships in one.
+ *
+ * One edition is one row per film, so a fifteen-film box is fifteen rows that
+ * describe the same object. The set's name is what says so: it is written on
+ * every row the set was shared onto, and it is the one field a saved row shows
+ * under the facts rather than inside them. Empty is the normal case — a
+ * standalone pressing has no set, and the field then costs nothing.
+ *
+ * @param string $value
+ * @return string
+ */
+function abh_disc_set_name( $value ) {
+	$text = trim( wp_strip_all_tags( (string) $value ) );
+	$text = trim( preg_replace( "/\s+/", " ", $text ) );
+	if ( $text === "" || abh_disc_placeholder_text( $text ) ) {
+		return "";
+	}
+	$max = function_exists( "abh_disc_set_max" ) ? abh_disc_set_max() : 120;
+	if ( function_exists( "mb_strlen" ) && mb_strlen( $text ) > $max ) {
+		$text = mb_substr( $text, 0, $max );
+	} elseif ( ! function_exists( "mb_strlen" ) && strlen( $text ) > $max ) {
+		$text = substr( $text, 0, $max );
+	}
+	return $text;
+}
+
 function abh_disc_sanitize_fields( $src ) {
 	$formats = abh_disc_formats();
 	$format  = isset( $src["format"] ) ? sanitize_key( wp_unslash( $src["format"] ) ) : "";
@@ -148,6 +175,7 @@ function abh_disc_sanitize_fields( $src ) {
 	$country = abh_disc_match_country( abh_disc_raw_field( $src, "country" ) );
 	$region  = abh_disc_match_region( abh_disc_raw_field( $src, "region" ) );
 	$label   = abh_disc_canonical_label( abh_disc_raw_field( $src, "label" ) );
+	$set     = abh_disc_set_name( abh_disc_raw_field( $src, "set" ) );
 	$year_raw = abh_disc_raw_field( $src, "release_year" );
 	if ( $year_raw === "" ) {
 		$year_raw = abh_disc_raw_field( $src, "year" );
@@ -171,6 +199,7 @@ function abh_disc_sanitize_fields( $src ) {
 		"country"      => $country,
 		"region"       => $region,
 		"label"        => $label,
+		"set"          => $set,
 		"year"         => $year,
 		"upc"          => $upc,
 		"discs"        => abh_disc_normalize_discs( abh_disc_raw_field( $src, "discs" ) ),
@@ -856,6 +885,230 @@ function abh_disc_upc_key( $upc ) {
 	return str_pad( $digits, 14, "0", STR_PAD_LEFT );
 }
 
+/**
+ * The identity of a box set, carried on every row the set was shared onto.
+ *
+ * The barcode is the set's own: a box has one, it belongs to the whole box, and
+ * padding it means a UPC-A and its EAN-13 form name the same set. Two editions
+ * of one box in different territories have different barcodes and so stay two
+ * sets — the United States and United Kingdom pressings really are different
+ * objects, with their own regions and often their own disc counts.
+ *
+ * A set whose barcode nobody recorded keys by its name instead. That is weaker,
+ * so it is spelled differently: the prefix says which reading the key is, and a
+ * row that later gains a barcode moves to the stronger key on the next save.
+ *
+ * @param array $fields
+ * @return string
+ */
+function abh_disc_set_key( $fields ) {
+	$fields = is_array( $fields ) ? $fields : array();
+	$set    = isset( $fields["set"] ) ? abh_disc_set_name( $fields["set"] ) : "";
+	if ( $set === "" ) {
+		return "";
+	}
+	$upc = abh_disc_upc_key( isset( $fields["upc"] ) ? $fields["upc"] : "" );
+	if ( $upc !== "" ) {
+		return "upc:" . $upc;
+	}
+	return "name:" . sanitize_title( $set );
+}
+
+/**
+ * Every disc row that carries a set key, trashed rows aside.
+ *
+ * Drafts and private rows are read too: staff can build a set before it is
+ * published, and an edit to one row should still reach its siblings then.
+ *
+ * @param string $key
+ * @return int[]
+ */
+function abh_disc_set_rows( $key ) {
+	$key = trim( (string) $key );
+	if ( $key === "" ) {
+		return array();
+	}
+	return array_map(
+		"intval",
+		get_posts(
+			array(
+				"post_type"      => "abh_disc",
+				"post_status"    => array( "publish", "draft", "pending", "private" ),
+				"posts_per_page" => 200,
+				"fields"         => "ids",
+				"no_found_rows"  => true,
+				"meta_key"       => "abh_disc_set_key",
+				"meta_value"     => $key,
+			)
+		)
+	);
+}
+
+/**
+ * Copy an edited set row's facts onto every other row in the same set.
+ *
+ * A set is one object, so its year, barcode, disc count, label, region and name
+ * cannot differ between the films it holds. The row that was edited decides
+ * them; a field it has left blank borrows from a sibling, so a set entered
+ * across several sittings ends up whole. Clearing the set name unlinks the
+ * whole set, which is what makes the field removable again.
+ *
+ * The previous key is passed in because the row has already been written: when
+ * a set is renamed or cleared, the rows still holding the old key are the ones
+ * that need the news.
+ *
+ * @param int    $disc_id
+ * @param string $previous_key
+ * @return int Rows changed.
+ */
+function abh_disc_set_sync( $disc_id, $previous_key = "" ) {
+	$disc_id = (int) $disc_id;
+	$disc    = $disc_id ? get_post( $disc_id ) : null;
+	if ( ! $disc || $disc->post_type !== "abh_disc" ) {
+		return 0;
+	}
+	$fields = abh_edition_fields_from_post( $disc_id );
+	$key    = abh_disc_set_key( $fields );
+	$old    = trim( (string) $previous_key );
+	if ( $key === "" && $old === "" ) {
+		return 0;
+	}
+	$members = array();
+	foreach ( array( $key, $old ) as $candidate ) {
+		foreach ( abh_disc_set_rows( $candidate ) as $member_id ) {
+			if ( $member_id > 0 && $member_id !== $disc_id ) {
+				$members[ $member_id ] = true;
+			}
+		}
+	}
+	if ( ! $members ) {
+		return 0;
+	}
+	$best = $fields;
+	foreach ( array_keys( $members ) as $member_id ) {
+		$best = abh_edition_merge_fields( $best, abh_edition_fields_from_post( $member_id ) );
+	}
+	// The edited row names the set, including when it has just been emptied.
+	$best["set"] = $fields["set"];
+	$best        = abh_disc_sanitize_fields( $best );
+	$changed     = 0;
+	foreach ( array_keys( $members ) as $member_id ) {
+		$have = abh_edition_fields_from_post( $member_id );
+		if ( abh_edition_fields_equal( $have, $best ) && $have["set"] === $best["set"] ) {
+			continue;
+		}
+		abh_disc_write_fields( $member_id, $best );
+		$changed++;
+		$parent = (int) get_post_field( "post_parent", $member_id );
+		if ( $parent > 0 && function_exists( "abh_schedule_listing_cache_purge" ) ) {
+			abh_schedule_listing_cache_purge( $parent );
+		}
+	}
+	return $changed;
+}
+
+/**
+ * Put one edition on the other films a box set holds.
+ *
+ * The row staff started from is the template: the same format, barcode, disc
+ * count and set name are written as their own row on each film named, because
+ * an edition of fifteen films is fifteen editions. A film that already holds
+ * the set, by name or by barcode, is skipped rather than doubled.
+ *
+ * @param int   $disc_id
+ * @param int[] $movie_ids
+ * @param array $args author, dry_run
+ * @return array{shared:array[],skipped:array[],error?:string}
+ */
+function abh_edition_share( $disc_id, $movie_ids, $args = array() ) {
+	$disc_id = (int) $disc_id;
+	$disc    = $disc_id ? get_post( $disc_id ) : null;
+	$out     = array(
+		"shared"  => array(),
+		"skipped" => array(),
+	);
+	if ( ! $disc || $disc->post_type !== "abh_disc" ) {
+		$out["error"] = "There is no edition #" . $disc_id . ".";
+		return $out;
+	}
+	$fields = abh_edition_fields_from_post( $disc_id );
+	if ( $fields["format"] === "" ) {
+		$out["error"] = "Edition #" . $disc_id . " has no format, so there is nothing to copy.";
+		return $out;
+	}
+	if ( $fields["set"] === "" ) {
+		$out["error"] = "Name the box set on edition #" . $disc_id . " first: the name is how the rows find each other.";
+		return $out;
+	}
+	$dry    = ! empty( $args["dry_run"] );
+	$home   = (int) $disc->post_parent;
+	$author = isset( $args["author"] ) ? (int) $args["author"] : get_current_user_id();
+	foreach ( (array) $movie_ids as $movie_id ) {
+		$movie_id = (int) $movie_id;
+		if ( $movie_id < 1 ) {
+			$out["skipped"][] = array( "movie" => $movie_id, "why" => "not a film id" );
+			continue;
+		}
+		if ( $movie_id === $home ) {
+			$out["skipped"][] = array( "movie" => $movie_id, "why" => "that is the edition's own film" );
+			continue;
+		}
+		$movie = get_post( $movie_id );
+		if ( ! $movie || $movie->post_type !== "movie" ) {
+			$out["skipped"][] = array( "movie" => $movie_id, "why" => "no film with that id" );
+			continue;
+		}
+		$title = (string) get_the_title( $movie_id );
+		$have  = 0;
+		foreach ( abh_edition_list( $movie_id ) as $post ) {
+			$other = abh_edition_fields_from_post( $post->ID );
+			if ( $other["set"] === $fields["set"] || abh_edition_matches( $other, $fields ) ) {
+				$have = (int) $post->ID;
+				break;
+			}
+		}
+		if ( $have ) {
+			$out["skipped"][] = array(
+				"movie" => $movie_id,
+				"why"   => "already holds this edition (#" . $have . ")",
+				"title" => $title,
+			);
+			continue;
+		}
+		if ( $dry ) {
+			$out["shared"][] = array(
+				"movie"   => $movie_id,
+				"disc"    => 0,
+				"title"   => $title,
+				"dry_run" => true,
+			);
+			continue;
+		}
+		$new_id = abh_add_edition(
+			$movie_id,
+			$fields,
+			array(
+				"source" => "staff",
+				"author" => $author,
+			)
+		);
+		if ( ! $new_id ) {
+			$out["skipped"][] = array(
+				"movie" => $movie_id,
+				"why"   => "the catalog would not write it",
+				"title" => $title,
+			);
+			continue;
+		}
+		$out["shared"][] = array(
+			"movie" => $movie_id,
+			"disc"  => (int) $new_id,
+			"title" => $title,
+		);
+	}
+	return $out;
+}
+
 function abh_edition_likely_duplicate( $a, $b ) {
 	$a = abh_disc_sanitize_fields( $a );
 	$b = abh_disc_sanitize_fields( $b );
@@ -941,6 +1194,7 @@ function abh_edition_fields_from_post( $disc_id ) {
 			"country" => abh_disc_meta( $disc_id, "abh_disc_country" ),
 			"region"  => abh_disc_meta( $disc_id, "abh_disc_region" ),
 			"label"   => abh_disc_meta( $disc_id, "abh_disc_label" ),
+			"set"     => abh_disc_meta( $disc_id, "abh_disc_set" ),
 			"year"    => abh_disc_meta( $disc_id, "abh_disc_year" ),
 			"upc"     => abh_disc_meta( $disc_id, "abh_disc_upc" ),
 			"discs"   => abh_disc_meta( $disc_id, "abh_disc_discs" ),
@@ -1344,7 +1598,7 @@ function abh_edition_identities_match( $have, $want, $subset = true ) {
 function abh_edition_fields_equal( $a, $b ) {
 	$a = abh_disc_sanitize_fields( $a );
 	$b = abh_disc_sanitize_fields( $b );
-	foreach ( array( "format", "country", "region", "year", "upc", "discs" ) as $key ) {
+	foreach ( array( "format", "country", "region", "year", "upc", "discs", "set" ) as $key ) {
 		if ( (string) $a[ $key ] !== (string) $b[ $key ] ) {
 			return false;
 		}
@@ -1477,7 +1731,7 @@ function abh_edition_merge_fields( $base, $extra ) {
 		$extra = $swap;
 	}
 	$label = abh_edition_choose_label( $base["label"], $extra["label"] );
-	foreach ( array( "country", "region", "year", "upc", "discs" ) as $key ) {
+	foreach ( array( "country", "region", "year", "upc", "discs", "set" ) as $key ) {
 		if ( abh_edition_value_filled( $base[ $key ], $key ) ) {
 			continue;
 		}
@@ -1807,6 +2061,8 @@ function abh_disc_write_fields( $disc_id, $fields ) {
 	update_post_meta( $disc_id, "abh_disc_year", $fields["year"] );
 	update_post_meta( $disc_id, "abh_disc_upc", $fields["upc"] );
 	update_post_meta( $disc_id, "abh_disc_discs", isset( $fields["discs"] ) ? $fields["discs"] : "" );
+	update_post_meta( $disc_id, "abh_disc_set", isset( $fields["set"] ) ? $fields["set"] : "" );
+	update_post_meta( $disc_id, "abh_disc_set_key", abh_disc_set_key( $fields ) );
 	if ( $fields["label"] !== "" ) {
 		abh_disc_unhide_label( $fields["label"] );
 	}
@@ -1830,8 +2086,12 @@ function abh_disc_update( $movie_id, $disc_id, $fields ) {
 	if ( $fields["format"] === "" ) {
 		return 0;
 	}
+	$previous_set_key = abh_disc_meta( $disc_id, "abh_disc_set_key" );
 	abh_disc_write_fields( $disc_id, $fields );
 	abh_disc_record_edit( $disc_id );
+	// A box set is one object told fifteen times, so the edit is not finished
+	// until the other films holding it agree.
+	abh_disc_set_sync( $disc_id, $previous_set_key );
 	abh_edition_supersede_poorer( $movie_id, $fields, $disc_id );
 	abh_collapse_edition_duplicates( $movie_id );
 	return $disc_id;
@@ -2007,7 +2267,13 @@ add_action(
 			if ( ! empty( $_POST["abh_disc_website"] ) ) {
 				abh_disc_redirect( $movie_id, array( "abh_disc" => "updated" ) );
 			}
-			$fields = abh_disc_sanitize_fields( $_POST );
+			$src = $_POST;
+			// The member's form has no set field, so a member editing their own
+			// row must not quietly drop it out of the box it belongs to.
+			if ( ! array_key_exists( "set", $src ) ) {
+				$src["set"] = abh_disc_meta( $disc_id, "abh_disc_set" );
+			}
+			$fields = abh_disc_sanitize_fields( $src );
 			$error  = abh_disc_validate_fields( $fields, $_POST );
 			if ( $error !== "" ) {
 				abh_disc_redirect( $movie_id, array( "abh_disc" => "error", "abh_disc_msg" => $error, "abh_disc_id" => $disc_id ) );
@@ -2099,6 +2365,7 @@ function abh_disc_card_html( $disc, $movie_id ) {
 	$year    = abh_disc_meta( $disc->ID, "abh_disc_year" );
 	$upc     = abh_disc_meta( $disc->ID, "abh_disc_upc" );
 	$discs   = abh_disc_normalize_discs( abh_disc_meta( $disc->ID, "abh_disc_discs" ) );
+	$set     = abh_disc_set_name( abh_disc_meta( $disc->ID, "abh_disc_set" ) );
 	$author = get_userdata( $disc->post_author );
 	$when   = get_the_date( "n/j/Y", $disc );
 
@@ -2140,6 +2407,11 @@ function abh_disc_card_html( $disc, $movie_id ) {
 
 	$html  = '<div class="abh-disc-card">';
 	$html .= '<p class="abh-disc-main">' . implode( '<span class="abh-disc-sep" aria-hidden="true">·</span>', $bits ) . "</p>";
+	if ( $set !== "" ) {
+		// Why a Blu-ray of a 1962 film carries a fifteen-film box's barcode and
+		// disc count: it is not this film's pressing but its share of a set.
+		$html .= '<p class="abh-disc-set">Part of ' . esc_html( $set ) . "</p>";
+	}
 	$html .= '<p class="abh-disc-by">' . abh_disc_mention_html( $author ) . " added " . esc_html( $when );
 	$editor_id = (int) get_post_meta( $disc->ID, "abh_disc_edited_by", true );
 	$edited_at = (int) get_post_meta( $disc->ID, "abh_disc_edited_at", true );
@@ -2524,7 +2796,7 @@ function abh_disc_markup( $movie_id = 0 ) {
 	$code   = ! empty( $_GET["abh_disc"] ) ? sanitize_key( wp_unslash( $_GET["abh_disc"] ) ) : "";
 	$open   = ( ( $code === "error" && abh_disc_request_id() < 1 ) || $code === "label_hidden" ) ? " open" : "";
 	$html   = '<section class="abh-discs" id="abh-discs" aria-label="Physical media">';
-	$html  .= '<style>.abh-disc-fb-notes,.abh-disc-fb-notes p{float:none!important;word-spacing:normal!important;letter-spacing:normal!important}.abh-disc-shop{color:#2A4657!important;font-size:.8rem;font-weight:700;text-decoration:underline!important;text-underline-offset:2px;background:none!important;padding:0!important}.abh-disc-shop:hover,.abh-disc-shop:focus{color:#D48B1F!important}.abh-disc-upc a{color:#2A4657!important;font-weight:600;text-decoration:underline!important;text-underline-offset:2px;background:none!important;padding:0!important}.abh-disc-upc a:hover,.abh-disc-upc a:focus{color:#D48B1F!important}.abh-disc-ebay-note{margin:8px 0 0;color:#919191;font-size:.72rem;line-height:1.3}.abh-disc-toolbar{display:flex;align-items:flex-start;flex-wrap:wrap;gap:.35rem 1.35rem;margin:8px 0 0}.abh-disc-toolbar .abh-disc-add{margin:0;flex:1 1 auto;min-width:0}.abh-disc-toolbar .abh-discs-login{margin:0;flex:0 1 auto}.abh-disc-correct{flex:0 0 auto;font-size:.88rem;font-weight:600;color:#D48B1F;text-decoration:underline;text-underline-offset:3px;white-space:nowrap}.abh-disc-correct:hover,.abh-disc-correct:focus{color:#2A4657}.abh-disc-label-field{overflow:visible;position:relative;z-index:5}.abh-disc-label-combo{position:relative;display:block}.abh-disc-label-suggest{position:fixed;z-index:100000;margin:0;padding:6px 0;list-style:none;background:#fff;border:1px solid rgba(0,0,0,.12);border-radius:12px;box-shadow:0 12px 28px rgba(0,0,0,.18);max-height:340px;overflow:auto}.abh-disc-label-suggest:not([hidden]){display:block!important}.abh-disc-label-suggest li{display:flex;align-items:center;margin:0;padding:0}.abh-disc-label-suggest .abh-disc-label-pick{flex:1 1 auto;display:block;width:100%;padding:8px 12px;border:0;background:transparent;text-align:left;cursor:pointer;color:#2A4657;font:inherit;font-size:13px;font-weight:700;line-height:1.25}.abh-disc-label-suggest li.is-active .abh-disc-label-pick,.abh-disc-label-suggest .abh-disc-label-pick:hover{background:#f6f1e6}.abh-disc-label-suggest .abh-disc-label-empty{padding:10px 12px;font-size:13px;color:#6b7c86}.abh-disc-label-suggest .abh-disc-label-remove{flex:0 0 auto;margin:0 6px 0 0;padding:4px 8px;border:0;background:transparent;color:#6b7c86;font-size:1rem;line-height:1;cursor:pointer}.abh-disc-label-suggest .abh-disc-label-remove:hover{color:#8a3b2b}</style>';
+	$html  .= '<style>.abh-disc-fb-notes,.abh-disc-fb-notes p{float:none!important;word-spacing:normal!important;letter-spacing:normal!important}.abh-disc-shop{color:#2A4657!important;font-size:.8rem;font-weight:700;text-decoration:underline!important;text-underline-offset:2px;background:none!important;padding:0!important}.abh-disc-shop:hover,.abh-disc-shop:focus{color:#D48B1F!important}.abh-disc-upc a{color:#2A4657!important;font-weight:600;text-decoration:underline!important;text-underline-offset:2px;background:none!important;padding:0!important}.abh-disc-upc a:hover,.abh-disc-upc a:focus{color:#D48B1F!important}.abh-disc-ebay-note{margin:8px 0 0;color:#919191;font-size:.72rem;line-height:1.3}.abh-disc-toolbar{display:flex;align-items:flex-start;flex-wrap:wrap;gap:.35rem 1.35rem;margin:8px 0 0}.abh-disc-toolbar .abh-disc-add{margin:0;flex:1 1 auto;min-width:0}.abh-disc-toolbar .abh-discs-login{margin:0;flex:0 1 auto}.abh-disc-correct{flex:0 0 auto;font-size:.88rem;font-weight:600;color:#D48B1F;text-decoration:underline;text-underline-offset:3px;white-space:nowrap}.abh-disc-correct:hover,.abh-disc-correct:focus{color:#2A4657}.abh-disc-label-field{overflow:visible;position:relative;z-index:5}.abh-disc-label-combo{position:relative;display:block}.abh-disc-label-suggest{position:fixed;z-index:100000;margin:0;padding:6px 0;list-style:none;background:#fff;border:1px solid rgba(0,0,0,.12);border-radius:12px;box-shadow:0 12px 28px rgba(0,0,0,.18);max-height:340px;overflow:auto}.abh-disc-label-suggest:not([hidden]){display:block!important}.abh-disc-label-suggest li{display:flex;align-items:center;margin:0;padding:0}.abh-disc-label-suggest .abh-disc-label-pick{flex:1 1 auto;display:block;width:100%;padding:8px 12px;border:0;background:transparent;text-align:left;cursor:pointer;color:#2A4657;font:inherit;font-size:13px;font-weight:700;line-height:1.25}.abh-disc-label-suggest li.is-active .abh-disc-label-pick,.abh-disc-label-suggest .abh-disc-label-pick:hover{background:#f6f1e6}.abh-disc-label-suggest .abh-disc-label-empty{padding:10px 12px;font-size:13px;color:#6b7c86}.abh-disc-label-suggest .abh-disc-label-remove{flex:0 0 auto;margin:0 6px 0 0;padding:4px 8px;border:0;background:transparent;color:#6b7c86;font-size:1rem;line-height:1;cursor:pointer}.abh-disc-label-suggest .abh-disc-label-remove:hover{color:#8a3b2b}.abh-disc-set{margin:4px 0 0;color:#2A4657;font-size:.78rem;font-weight:600}</style>';
 	$html  .= '<p class="abh-discs-title">Physical media</p>';
 	$html  .= abh_disc_notice_html();
 	$rows = function_exists( "abh_edition_rows_for_movie" ) ? abh_edition_rows_for_movie( $movie_id ) : array();
@@ -2599,6 +2871,7 @@ add_action(
 					"country" => abh_disc_match_country( abh_disc_meta( $post->ID, "abh_disc_country" ) ),
 					"region"  => abh_disc_match_region( abh_disc_meta( $post->ID, "abh_disc_region" ) ),
 					"label"   => abh_disc_meta( $post->ID, "abh_disc_label" ),
+					"set"     => abh_disc_set_name( abh_disc_meta( $post->ID, "abh_disc_set" ) ),
 					"year"    => abh_disc_meta( $post->ID, "abh_disc_year" ),
 					"upc"     => abh_disc_meta( $post->ID, "abh_disc_upc" ),
 					"discs"   => abh_disc_normalize_discs( abh_disc_meta( $post->ID, "abh_disc_discs" ) ),
@@ -2628,6 +2901,8 @@ add_action(
 					echo '<option value="' . esc_attr( $name ) . '"></option>';
 				}
 				echo "</datalist>";
+				echo '<p><label>Box set<br /><input type="text" name="abh_disc_set" value="' . esc_attr( $fields["set"] ) . '" class="widefat" maxlength="' . (int) abh_disc_set_max() . '" placeholder="Only when this pressing ships in one" /></label></p>';
+				echo '<p class="description">Name the set once, then put this edition on the other films it holds with <code>wp abh edition-share ' . (int) $post->ID . ' &lt;film-id&gt;…</code>. Every row in a set carries the box\'s barcode, so the set is the rows with that barcode.</p>';
 				echo '<p><label>Year<br /><input type="text" name="abh_disc_year" value="' . esc_attr( $fields["year"] ) . '" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" /></label></p>';
 				echo '<p><label>UPC<br /><input type="text" name="abh_disc_upc" value="' . esc_attr( $fields["upc"] ) . '" inputmode="numeric" pattern="[0-9]*" maxlength="14" /></label></p>';
 				echo '<p><label>Discs<br /><input type="text" name="abh_disc_discs" value="' . esc_attr( $fields["discs"] ) . '" class="widefat" maxlength="' . (int) ( function_exists( "abh_disc_discs_max" ) ? abh_disc_discs_max() : 200 ) . '" /></label></p>';
@@ -2680,11 +2955,13 @@ add_action(
 				"country" => isset( $_POST["abh_disc_country"] ) ? $_POST["abh_disc_country"] : "",
 				"region"  => isset( $_POST["abh_disc_region"] ) ? $_POST["abh_disc_region"] : "",
 				"label"   => isset( $_POST["abh_disc_label"] ) ? $_POST["abh_disc_label"] : "",
+				"set"     => isset( $_POST["abh_disc_set"] ) ? $_POST["abh_disc_set"] : "",
 				"year"    => isset( $_POST["abh_disc_year"] ) ? $_POST["abh_disc_year"] : "",
 				"upc"     => isset( $_POST["abh_disc_upc"] ) ? $_POST["abh_disc_upc"] : "",
 				"discs"   => isset( $_POST["abh_disc_discs"] ) ? $_POST["abh_disc_discs"] : "",
 			)
 		);
+		$previous_set_key = abh_disc_meta( $post_id, "abh_disc_set_key" );
 		update_post_meta( $post_id, "abh_disc_format", $fields["format"] );
 		update_post_meta( $post_id, "abh_disc_country", $fields["country"] );
 		update_post_meta( $post_id, "abh_disc_region", $fields["region"] );
@@ -2692,10 +2969,13 @@ add_action(
 		update_post_meta( $post_id, "abh_disc_year", $fields["year"] );
 		update_post_meta( $post_id, "abh_disc_upc", $fields["upc"] );
 		update_post_meta( $post_id, "abh_disc_discs", $fields["discs"] );
+		update_post_meta( $post_id, "abh_disc_set", $fields["set"] );
+		update_post_meta( $post_id, "abh_disc_set_key", abh_disc_set_key( $fields ) );
 		if ( $fields["label"] !== "" ) {
 			abh_disc_unhide_label( $fields["label"] );
 		}
 		abh_disc_record_edit( $post_id );
+		abh_disc_set_sync( $post_id, $previous_set_key );
 	}
 );
 
@@ -2910,6 +3190,7 @@ function abh_edition_admin_row_html( $row = array(), $index = 0 ) {
 			"country" => "",
 			"region"  => "",
 			"label"   => "",
+			"set"     => "",
 			"year"    => "",
 			"upc"     => "",
 			"discs"   => "",
@@ -2936,6 +3217,8 @@ function abh_edition_admin_row_html( $row = array(), $index = 0 ) {
 	$html .= "</select></p>";
 	$html .= '<p class="abh-edition-field abh-edition-label"><label>Label</label>';
 	$html .= '<input type="text" name="' . esc_attr( $base . "[label]" ) . '" value="' . esc_attr( $row["label"] ) . '" list="abh-edition-label-options" maxlength="' . (int) abh_disc_label_max() . '" placeholder="Label" autocomplete="off" title="' . esc_attr( $row["label"] ) . '" /></p>';
+	$html .= '<p class="abh-edition-field abh-edition-set"><label>Box set</label>';
+	$html .= '<input type="text" name="' . esc_attr( $base . "[set]" ) . '" value="' . esc_attr( $row["set"] ) . '" maxlength="' . (int) ( function_exists( "abh_disc_set_max" ) ? abh_disc_set_max() : 120 ) . '" placeholder="Part of a set" title="' . esc_attr( $row["set"] ) . '" /></p>';
 	$html .= '<p class="abh-edition-field"><label>Year</label>';
 	$html .= '<input type="text" name="' . esc_attr( $base . "[year]" ) . '" value="' . esc_attr( $row["year"] ) . '" inputmode="numeric" maxlength="4" placeholder="Year" /></p>';
 	$html .= '<p class="abh-edition-field"><label>UPC</label>';
@@ -3016,6 +3299,10 @@ function abh_edition_admin_script() {
     setVal(row, "country", data.country || "");
     setVal(row, "region", data.region || "");
     setVal(row, "label", data.label || "");
+    // A box set is a field like any other, so a search that names the box puts
+    // the name in the row the editor saves: without this the row landed as one
+    // more single-film pressing, with an empty Box set and the box's barcode.
+    setVal(row, "set", data.set || "");
     setVal(row, "year", data.year || "");
     setVal(row, "upc", data.upc || "");
     setVal(row, "discs", data.discs || "");
@@ -3033,7 +3320,7 @@ function abh_edition_admin_script() {
     return row;
   }
   function rowEmpty(row) {
-    return !["format", "label", "year", "upc", "discs"].some(function (name) {
+    return !["format", "label", "set", "year", "upc", "discs"].some(function (name) {
       return get(row, name);
     });
   }
@@ -3054,6 +3341,7 @@ function abh_edition_admin_script() {
       country: get(row, "country"),
       region: get(row, "region"),
       label: get(row, "label"),
+      set: get(row, "set"),
       year: get(row, "year"),
       upc: get(row, "upc"),
       discs: get(row, "discs")
@@ -3075,6 +3363,12 @@ function abh_edition_admin_script() {
     var la = norm(a && a.label);
     var lb = norm(b && b.label);
     if (la && lb && la !== lb) return false;
+    // Two boxes from one label in one year are still two objects, so a set name
+    // is compared the same way. A blank one is not a mismatch: that is the row a
+    // search fills a box into.
+    var sa = norm(a && a.set);
+    var sb = norm(b && b.set);
+    if (sa && sb && sa !== sb) return false;
     var y1 = String(a && a.year ? a.year : "");
     var y2 = String(b && b.year ? b.year : "");
     if (y1 && y2 && y1 !== y2) return false;
@@ -3084,7 +3378,7 @@ function abh_edition_admin_script() {
     return dataMatch(rowData(row), data);
   }
   function fieldLabels() {
-    return { format: "Format", country: "Country", region: "Region", label: "Label", year: "Year", upc: "UPC", discs: "Discs" };
+    return { format: "Format", country: "Country", region: "Region", label: "Label", set: "Box set", year: "Year", upc: "UPC", discs: "Discs" };
   }
   function optionLabel(row, name, value) {
     value = String(value || "").trim();
@@ -3255,7 +3549,7 @@ function abh_edition_admin_script() {
           markDiffs(matched, other, "catalog");
           stats.catalog += 1;
         } else {
-          ["country", "region", "label", "year", "upc", "discs"].forEach(function (name) {
+          ["country", "region", "label", "set", "year", "upc", "discs"].forEach(function (name) {
             if (!get(matched, name) && data[name]) setVal(matched, name, data[name]);
           });
           stats.kept += 1;
@@ -3336,4 +3630,72 @@ function abh_edition_admin_script() {
 })();
 </script>
 JS;
+}
+
+if ( defined( "WP_CLI" ) && WP_CLI ) {
+	/**
+	 * Put one box-set edition on the other films the box holds.
+	 *
+	 * A fifteen-film box is fifteen disc rows that describe one object, so staff
+	 * name the set on the row they made, then share that row onto the films the
+	 * box contains. Each film gets its own row, carrying the box's barcode, disc
+	 * count and set name; the set line on the movie page is that name. Editing
+	 * any of the rows writes the corrected facts to the rest of the set.
+	 *
+	 * ## OPTIONS
+	 *
+	 * <disc-id>
+	 * : The edition to copy. It must already carry a set name.
+	 *
+	 * <movie-id>...
+	 * : The films the box also holds.
+	 *
+	 * [--dry-run]
+	 * : Say what would be written, and write nothing.
+	 *
+	 * [--author=<id>]
+	 * : User the new rows are attributed to. Defaults to the current user.
+	 *
+	 * ## EXAMPLES
+	 *
+	 *     wp abh edition-share 48213 15324 15325 --dry-run
+	 *     wp abh edition-share 48213 15324 15325
+	 *
+	 * @param array $args
+	 * @param array $assoc_args
+	 */
+	WP_CLI::add_command(
+		"abh edition-share",
+		function ( $args, $assoc_args ) {
+			$disc_id   = isset( $args[0] ) ? (int) $args[0] : 0;
+			$movie_ids = array_slice( (array) $args, 1 );
+			if ( $disc_id < 1 || ! $movie_ids ) {
+				WP_CLI::error( "Give an edition id and at least one film id: wp abh edition-share <disc-id> <movie-id>..." );
+			}
+			$result = abh_edition_share(
+				$disc_id,
+				$movie_ids,
+				array(
+					"dry_run" => ! empty( $assoc_args["dry-run"] ),
+					"author"  => isset( $assoc_args["author"] ) ? (int) $assoc_args["author"] : get_current_user_id(),
+				)
+			);
+			if ( isset( $result["error"] ) ) {
+				WP_CLI::error( $result["error"] );
+			}
+			foreach ( $result["shared"] as $row ) {
+				$where = "#" . (int) $row["movie"] . " " . $row["title"];
+				WP_CLI::log( ( ! empty( $row["dry_run"] ) ? "would add to " : "added to " ) . $where . ( ! empty( $row["disc"] ) ? " as #" . (int) $row["disc"] : "" ) );
+			}
+			foreach ( $result["skipped"] as $row ) {
+				WP_CLI::log( "skipped #" . (int) $row["movie"] . ": " . $row["why"] );
+			}
+			$n = count( $result["shared"] );
+			if ( ! empty( $assoc_args["dry-run"] ) ) {
+				WP_CLI::success( $n . " film" . ( $n === 1 ? "" : "s" ) . " would receive edition #" . $disc_id . ". Nothing was written." );
+				return;
+			}
+			WP_CLI::success( $n . " film" . ( $n === 1 ? "" : "s" ) . " received edition #" . $disc_id . "." );
+		}
+	);
 }

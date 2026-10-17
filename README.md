@@ -220,9 +220,10 @@ spends nothing.
 ```bash
 # Offline: the meter, the request builder, the disc search's routing, the
 # barcode a database answers for — the lookup included, with its own HTTP call
-# answered from the queue — the barcode that is one product in either form, and
-# the shelf order a disc list reads in, against a stub WordPress. 422
-# assertions, no site.
+# answered from the queue — the barcode that is one product in either form, the
+# box set key one box keeps across every film that holds it, the prompt that
+# asks a search for the box as well as the film, and the shelf order a disc list
+# reads in, against a stub WordPress. 439 assertions, no site.
 docker run --rm -v "$PWD":/app php:7.4-cli php /app/tests/support/claude-meter.php
 
 # Live: the real options and the real request builder, switched to each provider in
@@ -255,6 +256,16 @@ docker exec -e ABH_TEST_ACTION=barcode \
 # widest list it read comes back as year:format pairs. Prints ABH_JSON: for the
 # spec above.
 docker exec -e ABH_TEST_ACTION=release-order \
+  -u www-data -w /www/kinsta/public/anywherebuthollywood devkinsta_fpm \
+  wp --allow-root eval-file /www/kinsta/public/anywherebuthollywood/tests/support/physical.php
+
+# Live: a box set as one edition on every film it holds — the row made on one
+# film, shared onto a second (which had none), the "Part of …" line the second
+# film's page then prints, an edit on the first reaching the second, and the
+# name cleared taking the set apart without taking the rows with it. Uses a
+# barcode no product has and deletes its own rows. Prints ABH_JSON: for the
+# spec above.
+docker exec -e ABH_TEST_ACTION=set \
   -u www-data -w /www/kinsta/public/anywherebuthollywood devkinsta_fpm \
   wp --allow-root eval-file /www/kinsta/public/anywherebuthollywood/tests/support/physical.php
 ```

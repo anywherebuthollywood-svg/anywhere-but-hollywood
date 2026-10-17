@@ -3067,4 +3067,118 @@ if ( $action === 'release-order' ) {
 	return;
 }
 
+if ( $action === 'set' ) {
+	// A box set is one object and one row per film it holds. This action makes
+	// the row on one film, shares it onto a second, checks that the second film's
+	// page says which set the row belongs to, edits the first and checks the
+	// second followed, then clears the name and checks the set came apart again.
+	// The barcode is one no product has, so a run that died mid-way can be swept
+	// by it and can never be mistaken for a real box.
+	$test_upc = '999999999999';
+	$test_key = 'upc:' . abh_disc_upc_key( $test_upc );
+	$set_name = 'ABH Playwright Set';
+	$cleanup  = array();
+	foreach ( abh_disc_set_rows( $test_key ) as $stale ) {
+		wp_delete_post( (int) $stale, true );
+	}
+	$films = get_posts(
+		array(
+			'post_type'      => 'movie',
+			'post_status'    => 'publish',
+			'posts_per_page' => 120,
+			'fields'         => 'ids',
+			'no_found_rows'  => true,
+		)
+	);
+	$empty = array();
+	foreach ( (array) $films as $film_id ) {
+		$film_id = (int) $film_id;
+		if ( $film_id < 1 || abh_edition_list( $film_id ) ) {
+			continue;
+		}
+		$empty[] = $film_id;
+		if ( count( $empty ) === 2 ) {
+			break;
+		}
+	}
+	$pair = $empty;
+	if ( count( $pair ) < 2 ) {
+		$pair = array_slice( array_map( 'intval', (array) $films ), 0, 2 );
+	}
+	if ( count( $pair ) < 2 ) {
+		abh_test_physical_json( array( 'error' => 'Two published films are needed.' ) );
+		return;
+	}
+	list( $film_a, $film_b ) = $pair;
+	$out                     = array(
+		'films'       => array( $film_a, $film_b ),
+		'film_titles' => array( get_the_title( $film_a ), get_the_title( $film_b ) ),
+		'films_were_empty' => count( $empty ) === 2,
+	);
+	try {
+		$fields        = array(
+			'format'  => 'blu-ray',
+			'country' => 'US',
+			'label'   => 'The Criterion Collection',
+			'year'    => '2019',
+			'upc'     => $test_upc,
+			'discs'   => '8 discs',
+			'set'     => $set_name,
+		);
+		$disc_a        = (int) abh_add_edition( $film_a, $fields, array( 'source' => 'staff' ) );
+		$cleanup[]     = $disc_a;
+		$out['disc_a'] = $disc_a;
+		$out['a_set']  = abh_disc_meta( $disc_a, 'abh_disc_set' );
+		$out['a_key_is_the_box_code'] = abh_disc_meta( $disc_a, 'abh_disc_set_key' ) === $test_key;
+
+		$share          = abh_edition_share( $disc_a, array( $film_b ) );
+		$out['shared']  = count( $share['shared'] );
+		$out['skipped'] = $share['skipped'];
+		$disc_b         = isset( $share['shared'][0]['disc'] ) ? (int) $share['shared'][0]['disc'] : 0;
+		$cleanup[]      = $disc_b;
+		$out['disc_b']  = $disc_b;
+		$out['b_set']   = $disc_b ? abh_disc_meta( $disc_b, 'abh_disc_set' ) : '';
+		$out['b_key_matches']      = $disc_b && abh_disc_meta( $disc_b, 'abh_disc_set_key' ) === $test_key;
+		$out['b_upc_key']          = $disc_b ? abh_disc_upc_key( abh_disc_meta( $disc_b, 'abh_disc_upc' ) ) : '';
+		$out['b_parent_is_film_b'] = $disc_b ? (int) get_post_field( 'post_parent', $disc_b ) === $film_b : false;
+		$out['b_discs']            = $disc_b ? abh_disc_meta( $disc_b, 'abh_disc_discs' ) : '';
+
+		$listed = array();
+		foreach ( abh_disc_query( $film_b ) as $row ) {
+			$listed[] = (int) $row->ID;
+		}
+		$out['b_listed'] = in_array( $disc_b, $listed, true );
+
+		$markup                     = abh_disc_markup( $film_b );
+		$out['markup_has_set_line'] = false !== strpos( $markup, 'abh-disc-set' );
+		$out['markup_set_text']     = false !== strpos( $markup, 'Part of ' . $set_name );
+		$out['markup_has_box_upc']  = false !== strpos( $markup, $test_upc );
+
+		$edit         = abh_edition_fields_from_post( $disc_a );
+		$edit['year'] = '2020';
+		$out['edited'] = (int) abh_disc_update( $film_a, $disc_a, $edit );
+		$out['a_year_after_edit'] = abh_disc_meta( $disc_a, 'abh_disc_year' );
+		$out['b_year_after_edit'] = abh_disc_meta( $disc_b, 'abh_disc_year' );
+		$out['b_set_after_edit']  = abh_disc_meta( $disc_b, 'abh_disc_set' );
+
+		$clear        = abh_edition_fields_from_post( $disc_a );
+		$clear['set'] = '';
+		abh_disc_update( $film_a, $disc_a, $clear );
+		$out['a_set_cleared'] = abh_disc_meta( $disc_a, 'abh_disc_set' ) === '';
+		$out['b_set_cleared'] = abh_disc_meta( $disc_b, 'abh_disc_set' ) === '';
+		$out['b_key_cleared'] = abh_disc_meta( $disc_b, 'abh_disc_set_key' ) === '';
+		$out['b_upc_kept']    = abh_disc_meta( $disc_b, 'abh_disc_upc' ) === $test_upc;
+
+		$refuse = abh_edition_share( $disc_a, array( $film_b ) );
+		$out['share_without_set_refused'] = isset( $refuse['error'] );
+	} finally {
+		foreach ( array_filter( $cleanup ) as $disc_id ) {
+			wp_delete_post( (int) $disc_id, true );
+		}
+		$out['cleaned'] = true;
+	}
+	abh_test_physical_json( $out );
+	return;
+}
+
 abh_test_physical_json( array( 'error' => 'Unknown action.' ) );

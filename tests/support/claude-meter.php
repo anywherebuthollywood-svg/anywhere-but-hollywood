@@ -73,6 +73,8 @@ function sanitize_textarea_field( $t ) { return trim( (string) $t ); }
 // Lowercased before the strip, the way WordPress does it: 'Blu-ray' is
 // 'blu-ray', not 'lu-ray'.
 function sanitize_key( $t ) { return preg_replace( '/[^a-z0-9_\-]/', '', strtolower( (string) $t ) ); }
+// Only the shape the set key needs: an id WordPress can store in a meta value.
+function sanitize_title( $t ) { return trim( preg_replace( '/[^a-z0-9]+/', '-', strtolower( (string) $t ) ), '-' ); }
 function wp_unslash( $t ) { return $t; }
 function wp_json_encode( $t ) { return json_encode( $t ); }
 function admin_url( $p = '' ) { return 'http://example.test/wp-admin/' . $p; }
@@ -576,7 +578,22 @@ is_same( 'the search is metered on the disc surface', 'physical search', $store[
 is_same( 'under the DeepSeek model', abh_deepseek_model(), $store['recent'][0]['model'] );
 is_same( 'with its searches counted', 3, (int) $store['total']['searches'] );
 
-echo "\n== the same disc search on Claude is what it always was ==\n";
+echo "\n== the disc search is asked for the box as well as the film ==\n";
+$prompt = abh_claude_physical_messages(
+	array(
+		'title'          => 'King Kong vs. Godzilla',
+		'year'           => '1963',
+		'original_title' => 'King Kong vs. Godzilla',
+	),
+	array()
+);
+is_true( 'the JSON shape carries a set key', false !== strpos( $prompt['system'], '"set":""' ) );
+is_true( 'the model is told what a set is', false !== strpos( $prompt['system'], 'multi-film box' ) );
+is_true( 'a box holding the film comes back as a row', false !== strpos( $prompt['system'], 'return the box as a row' ) );
+is_true( 'the box keeps its own barcode', false !== strpos( $prompt['system'], 'the box\'s own format, label, year, country, and upc' ) );
+is_true( 'and a collection name is never invented', false !== strpos( $prompt['system'], 'UPC, or collection name' ) );
+
+
 $GLOBALS['opts']['abh_physical_provider'] = 'claude';
 $GLOBALS['http_calls'] = array();
 $GLOBALS['http_sent']  = array();
@@ -1235,6 +1252,77 @@ is_true(
 	abh_edition_matches(
 		array( 'format' => 'blu-ray', 'upc' => '0760137152804' ),
 		array( 'format' => 'blu-ray', 'upc' => '760137152804' )
+	)
+);
+
+echo "\n== physical: a box set is one edition told once per film ==\n";
+// A box is one object and the rows are the films it holds, so the set's name is
+// what says a row belongs to one. The key is the box's own barcode, padded the
+// way every other barcode here is: the same set recorded as UPC-A on one film
+// and EAN-13 on the next still names one set.
+is_same(
+	'a set with a barcode keys on the padded box code',
+	'00715515233928',
+	substr( abh_disc_set_key( array( 'set' => 'Godzilla: The Showa-Era Films', 'upc' => '715515233928' ) ), 4 )
+);
+is_same(
+	'and the EAN-13 form of that code keys the same set',
+	abh_disc_set_key( array( 'set' => 'Godzilla: The Showa-Era Films', 'upc' => '715515233928' ) ),
+	abh_disc_set_key( array( 'set' => 'Godzilla: The Showa-Era Films', 'upc' => '0715515233928' ) )
+);
+is_same(
+	'a set nobody barcoded falls back to its name',
+	'name:the-fury-box',
+	abh_disc_set_key( array( 'set' => 'The Fury box', 'upc' => '' ) )
+);
+is_same( 'and a row outside a set keys as empty', '', abh_disc_set_key( array( 'set' => '', 'upc' => '715515233928' ) ) );
+is_same( 'the name is trimmed and its spacing closed up', 'The Fury box', abh_disc_set_name( "  The   Fury\nbox  " ) );
+is_same( 'a placeholder is not a set name', '', abh_disc_set_name( 'Unknown' ) );
+is_same(
+	'and a name longer than the field is cut to fit',
+	abh_disc_set_max(),
+	strlen( abh_disc_set_name( str_repeat( 'a', abh_disc_set_max() + 20 ) ) )
+);
+$set_row = abh_disc_sanitize_fields(
+	array(
+		'format' => 'blu-ray',
+		'label'  => 'The Criterion Collection',
+		'upc'    => '715515233928',
+		'set'    => ' Godzilla: The Showa-Era Films ',
+	)
+);
+is_same( 'the set is carried on the sanitized row', 'Godzilla: The Showa-Era Films', $set_row['set'] );
+// A set's name is packaging, not the pressing's identity: the same barcode is
+// one release whether or not either page was told about the box.
+is_true(
+	'a named set does not stop two rows for one box being duplicates',
+	abh_edition_likely_duplicate(
+		array( 'format' => 'blu-ray', 'upc' => '715515233928', 'set' => 'Godzilla: The Showa-Era Films' ),
+		array( 'format' => 'blu-ray', 'upc' => '0715515233928' )
+	)
+);
+is_same(
+	'and a blank set on a sibling is filled from the row that has it',
+	'Godzilla: The Showa-Era Films',
+	abh_edition_merge_fields(
+		array( 'format' => 'blu-ray', 'upc' => '715515233928', 'set' => '' ),
+		array( 'format' => 'blu-ray', 'upc' => '715515233928', 'set' => 'Godzilla: The Showa-Era Films' )
+	)['set']
+);
+is_same(
+	'while a set already named is not overwritten by another',
+	'Godzilla: The Showa-Era Films',
+	abh_edition_merge_fields(
+		array( 'format' => 'blu-ray', 'upc' => '715515233928', 'set' => 'Godzilla: The Showa-Era Films' ),
+		array( 'format' => 'blu-ray', 'upc' => '715515233928', 'set' => 'Something Else' )
+	)['set']
+);
+is_same(
+	'a row in a set is not equal to the same row outside it',
+	false,
+	abh_edition_fields_equal(
+		array( 'format' => 'blu-ray', 'upc' => '715515233928', 'set' => 'Godzilla: The Showa-Era Films' ),
+		array( 'format' => 'blu-ray', 'upc' => '715515233928' )
 	)
 );
 

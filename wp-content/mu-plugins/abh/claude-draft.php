@@ -2621,16 +2621,18 @@ function abh_claude_physical_messages( $facts, $examples, $prompt = '' ) {
 		. 'Also search for vintage video formats: VHS, Betamax, and LaserDisc, plus CED or Video8 when a release is confirmed. '
 		. 'Do a separate search for tape and LaserDisc issues, not only modern discs. Use the English title and the original-language title. '
 		. 'Do not list every public-domain or generic VHS issue. If tape releases are known to have circulated, include one vhs edition so we know they exist. Label and year may be empty. '
-		. 'Do not invent a release, label, year, country, region, or UPC. If search does not confirm a field, leave that field as an empty string. '
+		. 'Do not invent a release, label, year, country, region, UPC, or collection name. If search does not confirm a field, leave that field as an empty string. '
 		. 'Skip streaming, digital, VOD, and rental-only listings. Skip rumours. '
 		. 'Prefer boutique and official labels (Criterion, Arrow, Indicator, Radiance, Vinegar Syndrome, Eureka, Second Run, and similar). '
 		. 'Do not include citations, source names, URLs, or commentary. '
-		. 'Output JSON only, with this shape: {"editions":[{"format":"blu-ray","label":"","year":"","country":"","region":"","upc":""}]}. '
+		. 'Output JSON only, with this shape: {"editions":[{"format":"blu-ray","label":"","year":"","country":"","region":"","upc":"","set":""}]}. '
 		. 'format must be one of: ' . $formats . '. '
 		. 'year is a 4-digit year when known, and it is the year this edition was released, not the year the film was first shown: '
 		. 'a 1994 film reissued on Blu-ray in 2019 is year 2019, and an edition whose own release year the search does not give takes an empty year rather than the film\'s. '
 		. 'country is an ISO country code or country name. '
 		. 'region is a disc region such as A, B, C, 1, 2, or free. upc is digits only when search found a barcode. '
+		. 'set names the multi-film box this edition is sold in, written as the box\'s own title, and is empty for an edition sold on its own. '
+		. 'When a box holds this film and no separate disc of the film exists, return the box as a row: the box\'s own format, label, year, country, and upc, with its title in set. '
 		. 'If no editions are found, return {"editions":[]}.';
 	$user = "Film:\n\n" . abh_claude_format_facts( $facts );
 	$prompt = trim( (string) $prompt );
