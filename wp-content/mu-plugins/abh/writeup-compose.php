@@ -693,6 +693,12 @@ add_action(
    browser applies to [hidden], so a hidden button has to say so. The Re-draft
    button is the one button in this panel that comes and goes. */
 .abh-compose-wrap .abh-fact-check-redo[hidden] { display: none; }
+.abh-compose-wrap .abh-writeup-sources { margin: .5rem 0 0; padding: .6rem .9rem; background: #f6f7f7; border: 1px solid #dcdcde; border-radius: 4px; }
+.abh-compose-wrap .abh-writeup-sources[hidden] { display: none; }
+.abh-compose-wrap .abh-writeup-sources-head { margin: 0 0 .35rem; }
+.abh-compose-wrap .abh-writeup-sources ul { margin: 0; padding-left: 1.2rem; list-style: disc; }
+.abh-compose-wrap .abh-writeup-sources li { margin: 0 0 .2rem; }
+.abh-compose-wrap .abh-writeup-sources-host { color: #646970; }
 .abh-compose-wrap .abh-fact-check-bar { flex: 1 1 auto; height: 6px; background: #ecd9a4; border-radius: 3px; overflow: hidden; }
 .abh-compose-wrap .abh-fact-check-bar span { display: block; width: 32%; height: 100%; background: #dba617; border-radius: 3px; animation: abh-fact-check-sweep 1.5s ease-in-out infinite; }
 .abh-compose-wrap .abh-fact-check.is-clean .abh-fact-check-bar span { background: #00a32a; }
@@ -2160,6 +2166,16 @@ function abh_compose_writeup_page() {
 					?>
 					<p class="description abh-fact-check-record" id="abh_fact_check_record"<?php echo '' === $fact_check_note ? ' hidden' : ''; ?>><?php echo esc_html( $fact_check_note ); ?></p>
 					<?php if ( $fact_check_ready ) : ?>
+					<?php
+					// The pages the check read, under the line that says who
+					// ran it. Staff only, and a receipt for the check rather
+					// than citations for the prose — see
+					// abh_writeup_sources_markup(). Filled from the check
+					// response when one finishes here, so the receipt is right
+					// without a reload.
+					$fact_check_sources = function_exists( 'abh_writeup_sources_html' ) ? abh_writeup_sources_html( $sticky_movie ) : '';
+					?>
+					<div class="abh-writeup-sources" id="abh_fact_check_sources"<?php echo '' === $fact_check_sources ? ' hidden' : ''; ?>><?php echo $fact_check_sources; ?></div>
 					<div class="abh-fact-check" id="abh_fact_check_box" hidden>
 						<p class="abh-fact-check-head"><strong>Fact check</strong> <span class="description" id="abh_fact_check_meta">Checked against the web with <?php echo esc_html( $fact_check_provider ); ?>. Claims that are wrong or that the search could not confirm are listed, with a hook under them when the facts turned one up. Nothing here edits the writeup.</span></p>
 						<div class="abh-fact-check-wait" id="abh_fact_check_wait" hidden>
@@ -3457,6 +3473,8 @@ function abh_compose_writeup_page() {
 		var factCheckMeta = document.getElementById("abh_fact_check_meta");
 		// The line a finished check leaves behind, under the writeup box.
 		var factCheckRecord = document.getElementById("abh_fact_check_record");
+		// The pages that check read, under the line.
+		var factCheckSources = document.getElementById("abh_fact_check_sources");
 		var factCheckWait = document.getElementById("abh_fact_check_wait");
 		var factCheckClock = document.getElementById("abh_fact_check_clock");
 		var factCheckTicks = 0;
@@ -3659,6 +3677,15 @@ function abh_compose_writeup_page() {
 				var checked = (json.data && json.data.checked) ? json.data.checked : "";
 				factCheckRecord.textContent = checked;
 				factCheckRecord.hidden = !checked;
+			}
+			// The pages the check read travel back laid out by the door, so the
+			// receipt under the line is right the moment the answer lands. An
+			// empty string means no receipt on file, and the box stays away
+			// rather than heading an empty list.
+			if (factCheckSources) {
+				var checkedSources = (json.data && json.data.sources_html) ? json.data.sources_html : "";
+				factCheckSources.innerHTML = checkedSources;
+				factCheckSources.hidden = !checkedSources;
 			}
 			return factCheckFindings;
 		}

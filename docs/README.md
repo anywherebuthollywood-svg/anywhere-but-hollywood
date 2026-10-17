@@ -29,6 +29,10 @@ about a film.
   wrong and are now fixed, how the ceiling on derived plot beats is wired into the
   refresh cycle and the one product call that wiring left open, and the
   commercial-licence question that is still open and no commit can close.
+- **[writeup-sources.md](writeup-sources.md)** — where a writeup's sources come
+  from: the fact check is the only writeup surface that reads the web, so its
+  receipt is what is kept on the film, shown to staff only, and why publishing it
+  would need a different report and a different decision.
 
 ## Status
 

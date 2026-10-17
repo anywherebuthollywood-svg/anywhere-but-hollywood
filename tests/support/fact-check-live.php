@@ -103,11 +103,11 @@ function fc_snapshot_option() {
  * The film-side half of a run. A check through this harness is a real check
  * against a real film, and the door now records one on the film it judged, so
  * the film is part of what has to come out of the run as it went in: the five
- * keys that record is made of, and the writeup itself, which the check promises
- * never to touch.
+ * keys that record is made of, the three the source receipt adds, and the
+ * writeup itself, which the check promises never to touch.
  */
 function fc_meta_names() {
-	return array( 'abh_fact_check_at', 'abh_fact_check_provider', 'abh_fact_check_findings', 'abh_fact_check_fields', 'abh_fact_check_text_hash', 'abh_editorial' );
+	return array( 'abh_fact_check_at', 'abh_fact_check_provider', 'abh_fact_check_findings', 'abh_fact_check_fields', 'abh_fact_check_text_hash', 'abh_writeup_sources', 'abh_writeup_sources_at', 'abh_writeup_sources_provider', 'abh_editorial' );
 }
 
 function fc_meta_now( $movie, $name ) {
@@ -292,7 +292,31 @@ function fc_reply( $code, $body ) {
 	);
 }
 
-function fc_search_reply( $text, $searches = 3 ) {
+function fc_search_reply( $text, $searches = 3, $pages = null ) {
+	$pages = is_array( $pages ) ? $pages : array(
+		array( 'url' => 'https://en.wikipedia.org/wiki/Gymkata', 'title' => 'Gymkata - Wikipedia' ),
+		array( 'url' => 'https://www.imdb.com/title/tt0089243/', 'title' => 'Gymkata (1985) - IMDb' ),
+	);
+	$content = array();
+	if ( $pages ) {
+		$results = array();
+		foreach ( $pages as $page ) {
+			$results[] = array(
+				'type'  => 'web_search_result',
+				'url'   => $page['url'],
+				'title' => $page['title'],
+			);
+		}
+		$content[] = array(
+			'type'        => 'web_search_tool_result',
+			'tool_use_id' => 'srvtoolu_fc_live',
+			'content'     => $results,
+		);
+	}
+	$content[] = array(
+		'type' => 'text',
+		'text' => $text,
+	);
 	return fc_reply(
 		200,
 		array(
@@ -300,12 +324,7 @@ function fc_search_reply( $text, $searches = 3 ) {
 			'type'        => 'message',
 			'role'        => 'assistant',
 			'stop_reason' => 'end_turn',
-			'content'     => array(
-				array(
-					'type' => 'text',
-					'text' => $text,
-				),
-			),
+			'content'     => $content,
 			'usage'       => array(
 				'input_tokens'    => 640,
 				'output_tokens'   => 74,
@@ -478,6 +497,28 @@ fc_yes(
 fc_yes(
 	'with the writeup itself exactly what it was',
 	(string) fc_meta_now( $movie, 'abh_editorial' ) === (string) $meta_before['abh_editorial']
+);
+
+// The pages the check read are kept on the film it judged, with the check that
+// read them: the receipt both panels show under the record line. The pages come
+// from the search's own result block, in its own order, and nowhere from the
+// model's prose — see docs/writeup-sources.md.
+$stored = abh_writeup_sources_record( $movie );
+$rows   = isset( $stored['sources'] ) ? $stored['sources'] : array();
+fc_yes( 'the pages the search read are kept on the film', 2 === count( $rows ) );
+fc_yes( 'in the order the search returned them', isset( $rows[0]['url'] ) && 'https://en.wikipedia.org/wiki/Gymkata' === $rows[0]['url'] );
+fc_yes( 'with the title and host they came with', isset( $rows[0]['title'] ) && 'Gymkata - Wikipedia' === $rows[0]['title'] && 'en.wikipedia.org' === $rows[0]['host'] );
+fc_yes( 'naming the provider that ran the check and when', 'deepseek' === $stored['provider'] && $stored['at'] > 0 );
+fc_yes(
+	'and the line names the count and the check that read them',
+	0 === strpos( abh_writeup_sources_note( $stored ), 'The 2 pages the check on ' )
+);
+// The panels do not build the receipt, so the door hands it back laid out.
+fc_yes(
+	'and the door sends the receipt back for the panels',
+	false !== strpos( (string) $out['json']['data']['sources_html'], 'https://en.wikipedia.org/wiki/Gymkata' )
+		&& false !== strpos( (string) $out['json']['data']['sources_html'], 'Gymkata - Wikipedia' )
+		&& false !== strpos( (string) $out['json']['data']['sources_html'], 'not citations for the writeup' )
 );
 
 $sent = $out['sent'] ? $out['sent'][0] : array();
@@ -798,6 +839,31 @@ if ( '' === $held ) {
 	fc_yes( 'and the snapshot puts the film back as it was found', fc_meta_matches( $holding, $holding_meta ) );
 	fc_yes( 'with nothing of the check left on it', '' === (string) get_post_meta( $holding, 'abh_fact_check_at', true ) );
 }
+
+// A check whose answer carries no result block — a paused turn that finished
+// without one, or a provider that answered from its own index — writes no
+// receipt. The film's own stays, because the line over it carries the date of
+// the check that read those pages, and an empty list is not a record. Last, so
+// the meter arithmetic above is not disturbed by one more billed call.
+echo "\n== a check that reads no pages ==\n";
+$sources_before        = fc_meta_now( $movie, 'abh_writeup_sources' );
+$GLOBALS['fc_answers'] = array( fc_search_reply( 'No factual problems found.', 2, array() ) );
+$out                   = $call(
+	array(
+		'nonce'    => fc_nonce( $admin ),
+		'mode'     => 'tmdb',
+		'movie_id' => $movie,
+		'tmdb_id'  => $tmdb,
+		'writeup'  => $draft,
+	),
+	$admin
+);
+fc_yes( 'the check still runs', true === $out['json']['success'] );
+fc_yes( 'a check that read no pages leaves the receipt on file', fc_meta_now( $movie, 'abh_writeup_sources' ) === $sources_before );
+fc_yes(
+	'and the panels are sent it rather than an empty list',
+	false !== strpos( (string) $out['json']['data']['sources_html'], 'Gymkata - Wikipedia' )
+);
 
 // Put the site back exactly as it was found: the key, the meter, and the film
 // the check left its record on.

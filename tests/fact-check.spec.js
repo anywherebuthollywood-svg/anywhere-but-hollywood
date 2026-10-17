@@ -14,6 +14,19 @@ const REDRAFT =
 // under the writeup box has to say, word for word.
 const CHECKED =
   'Last checked with DeepSeek on 14 Oct 2026, 09:20: 1 claim flagged. That check covers the writeup on the film.';
+// The receipt the door sends for the pages a check read, laid out. Neither
+// panel builds it, so this is the block that has to appear under the record
+// line, word for word — staff only, and a receipt rather than citations.
+const SOURCES =
+  '<p class="abh-writeup-sources-head"><strong>Sources</strong> <span class="description">' +
+  'The 2 pages the check on 14 Oct 2026, 09:20 read with DeepSeek. ' +
+  'Staff only: these are the pages the check consulted, not citations for the writeup.</span></p>' +
+  '<ul>' +
+  '<li><a href="https://en.wikipedia.org/wiki/Gymkata" target="_blank" rel="noopener noreferrer">Gymkata - Wikipedia</a> ' +
+  '<span class="abh-writeup-sources-host">en.wikipedia.org</span></li>' +
+  '<li><a href="https://www.imdb.com/title/tt0089243/" target="_blank" rel="noopener noreferrer">Gymkata (1985) - IMDb</a> ' +
+  '<span class="abh-writeup-sources-host">www.imdb.com</span></li>' +
+  '</ul>';
 
 // Nothing here spends: the answer a check would get is served by the route, so
 // both panels can be driven end to end at no cost, including the states that
@@ -112,6 +125,9 @@ async function answerChecks(page, state) {
           // show under the writeup box. Empty is what a check with no film to
           // hang a record on sends, and the line stays away for it.
           checked: state.checked || '',
+          // The receipt for the pages it read, laid out by the door. Empty is
+          // a film with no receipt on file, and the box stays away.
+          sources_html: state.sourcesHtml || '',
         },
       }),
     });
@@ -145,6 +161,7 @@ test.describe('the fact check button', { tag: '@local' }, () => {
       // shape, so a report written any other way is not something to draft by.
       report: '- A gold medal win is unconfirmed - no source lists it - no source found.',
       checked: CHECKED,
+      sourcesHtml: SOURCES,
       borrowings: [
         {
           source: 'the TMDB synopsis',
@@ -163,9 +180,12 @@ test.describe('the fact check button', { tag: '@local' }, () => {
     const panel = page.locator('#abh_fact_check_box');
     const report = page.locator('#abh_fact_check_report');
     const box = page.locator('#abh_writeup');
+    const sources = page.locator('#abh_fact_check_sources');
     await expect(btn).toBeVisible();
     // The panel stays out of the way until it has something to say.
     await expect(panel).toBeHidden();
+    // So does the receipt: the film has none on file until a check runs.
+    await expect(sources).toBeHidden();
 
     // An empty box is caught on the page, before a cent is spent.
     await box.fill('');
@@ -211,6 +231,18 @@ test.describe('the fact check button', { tag: '@local' }, () => {
     const record = page.locator('#abh_fact_check_record');
     await expect(record).toBeVisible();
     await expect(record).toHaveText(state.checked);
+    // The pages the check read arrive laid out by the door, under the line:
+    // two links, each with its host, and the sentence that says what they are.
+    await expect(sources).toBeVisible();
+    await expect(sources).toContainText(
+      'The 2 pages the check on 14 Oct 2026, 09:20 read with DeepSeek.'
+    );
+    await expect(sources).toContainText('not citations for the writeup');
+    await expect(sources.locator('a')).toHaveCount(2);
+    await expect(sources.locator('a').first()).toHaveAttribute(
+      'href',
+      'https://en.wikipedia.org/wiki/Gymkata'
+    );
 
     // The report names the claims a search would not stand behind, and the one
     // control in this panel that touches the writeup hands them back to the
@@ -274,8 +306,10 @@ test.describe('the fact check button', { tag: '@local' }, () => {
     // says nothing rather than leaving the last film's record standing under the
     // box, where it would read as a verdict on a draft nobody checked.
     state.checked = '';
+    state.sourcesHtml = '';
     await btn.click();
     await expect(record).toBeHidden();
+    await expect(sources).toBeHidden();
   });
 
   test('the wait is on the page while the check is out', async ({ page }) => {
@@ -325,6 +359,7 @@ test.describe('the fact check button', { tag: '@local' }, () => {
       posts: [],
       report: '- Shot in Yugoslavia is unconfirmed - no source lists the location - no source found.',
       checked: CHECKED,
+      sourcesHtml: SOURCES,
       borrowings: [
         {
           source: 'the TMDB synopsis',
@@ -343,8 +378,11 @@ test.describe('the fact check button', { tag: '@local' }, () => {
     const panel = page.locator('#abh_editorial_fact_check_box');
     const report = page.locator('#abh_editorial_fact_check_report');
     const box = page.locator('#abh_editorial_text');
+    const sources = page.locator('#abh_editorial_sources');
     await expect(btn).toBeVisible();
     await expect(panel).toBeHidden();
+    // The film has no receipt on file until a check runs.
+    await expect(sources).toBeHidden();
 
     await box.fill('');
     await btn.click();
@@ -374,6 +412,19 @@ test.describe('the fact check button', { tag: '@local' }, () => {
     const record = page.locator('#abh_editorial_fact_check_record');
     await expect(record).toBeVisible();
     await expect(record).toHaveText(state.checked);
+    // And the same receipt under it, from the same door, with the same line
+    // saying what the pages are: a writeup checked on this screen carries its
+    // sources on the other one.
+    await expect(sources).toBeVisible();
+    await expect(sources).toContainText(
+      'The 2 pages the check on 14 Oct 2026, 09:20 read with DeepSeek.'
+    );
+    await expect(sources).toContainText('not citations for the writeup');
+    await expect(sources.locator('a')).toHaveCount(2);
+    await expect(sources.locator('a').nth(1)).toHaveAttribute(
+      'href',
+      'https://www.imdb.com/title/tt0089243/'
+    );
 
     // The same control as Compose, on the same handler: the findings go back to
     // the draft, the box is replaced behind a confirm, and the report that

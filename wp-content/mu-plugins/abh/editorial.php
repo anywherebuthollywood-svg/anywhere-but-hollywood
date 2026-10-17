@@ -624,10 +624,19 @@ add_action(
 				// this film has been checked at all.
 				$fact_check_note = ( $fact_check_ready && function_exists( 'abh_claude_fact_check_note' ) ) ? abh_claude_fact_check_note( $post->ID ) : '';
 				echo '<p class="description" id="abh_editorial_fact_check_record"' . ( '' === $fact_check_note ? ' hidden' : '' ) . '>' . esc_html( $fact_check_note ) . '</p>';
+				// The pages the check read, under the line that says who ran
+				// it. Staff only, and a receipt for the check rather than
+				// citations for the prose — see abh_writeup_sources_markup().
+				// Rendered here so the record reads on load, and replaced from
+				// the check response when one finishes without a reload.
+				if ( $fact_check_ready ) {
+					$fact_check_sources = function_exists( 'abh_writeup_sources_html' ) ? abh_writeup_sources_html( $post->ID ) : '';
+					echo '<div class="abh-writeup-sources" id="abh_editorial_sources"' . ( '' === $fact_check_sources ? ' hidden' : '' ) . '>' . $fact_check_sources . '</div>';
+				}
 				if ( $fact_check_ready ) {
 					// Read-only. The report lands here and nothing else on the
 					// page moves. Same three states as the Compose panel.
-					echo '<style>.abh-fact-check{margin:.6rem 0 0;padding:.75rem 1rem;background:#fff8e5;border:1px solid #dcdcde;border-left:4px solid #dba617;border-radius:4px}.abh-fact-check[hidden]{display:none}.abh-fact-check.is-clean{background:#edfaef;border-left-color:#00a32a}.abh-fact-check.is-error{background:#fcf0f1;border-left-color:#d63638}.abh-fact-check-head{margin:0 0 .4rem}.abh-fact-check-wait{display:flex;align-items:center;gap:.6rem;margin:0 0 .5rem}.abh-fact-check-wait[hidden]{display:none}.abh-fact-check-bar{flex:1 1 auto;height:6px;background:#ecd9a4;border-radius:3px;overflow:hidden}.abh-fact-check-bar span{display:block;width:32%;height:100%;background:#dba617;border-radius:3px;animation:abh-fact-check-sweep 1.5s ease-in-out infinite}.abh-fact-check.is-clean .abh-fact-check-bar span{background:#00a32a}.abh-fact-check.is-error .abh-fact-check-bar span{background:#d63638}.abh-fact-check-clock{color:#646970;font-variant-numeric:tabular-nums;white-space:nowrap}@keyframes abh-fact-check-sweep{0%{margin-left:-32%}100%{margin-left:100%}}@media (prefers-reduced-motion:reduce){.abh-fact-check-bar span{animation:none;width:100%}}.abh-fact-check-body{white-space:pre-wrap}.abh-report-borrowed{margin:.6rem 0 0;padding:.75rem 1rem;background:#fff;border:1px solid #dcdcde;border-left:4px solid #d63638;border-radius:6px}.abh-report-borrowed[hidden]{display:none}.abh-report-borrowed p{margin:0 0 .5rem}.abh-report-borrowed ul{margin:0;padding-left:1.25rem;list-style:disc}.abh-report-borrowed li{margin:0 0 .5rem}.abh-report-borrowed-src{font-weight:600}.abh-report-borrowed q{font-style:italic}.abh-fact-check-actions{margin:.6rem 0 0}.abh-fact-check-redo[hidden]{display:none}</style>';
+					echo '<style>.abh-fact-check{margin:.6rem 0 0;padding:.75rem 1rem;background:#fff8e5;border:1px solid #dcdcde;border-left:4px solid #dba617;border-radius:4px}.abh-fact-check[hidden]{display:none}.abh-fact-check.is-clean{background:#edfaef;border-left-color:#00a32a}.abh-fact-check.is-error{background:#fcf0f1;border-left-color:#d63638}.abh-fact-check-head{margin:0 0 .4rem}.abh-fact-check-wait{display:flex;align-items:center;gap:.6rem;margin:0 0 .5rem}.abh-fact-check-wait[hidden]{display:none}.abh-fact-check-bar{flex:1 1 auto;height:6px;background:#ecd9a4;border-radius:3px;overflow:hidden}.abh-fact-check-bar span{display:block;width:32%;height:100%;background:#dba617;border-radius:3px;animation:abh-fact-check-sweep 1.5s ease-in-out infinite}.abh-fact-check.is-clean .abh-fact-check-bar span{background:#00a32a}.abh-fact-check.is-error .abh-fact-check-bar span{background:#d63638}.abh-fact-check-clock{color:#646970;font-variant-numeric:tabular-nums;white-space:nowrap}@keyframes abh-fact-check-sweep{0%{margin-left:-32%}100%{margin-left:100%}}@media (prefers-reduced-motion:reduce){.abh-fact-check-bar span{animation:none;width:100%}}.abh-fact-check-body{white-space:pre-wrap}.abh-report-borrowed{margin:.6rem 0 0;padding:.75rem 1rem;background:#fff;border:1px solid #dcdcde;border-left:4px solid #d63638;border-radius:6px}.abh-report-borrowed[hidden]{display:none}.abh-report-borrowed p{margin:0 0 .5rem}.abh-report-borrowed ul{margin:0;padding-left:1.25rem;list-style:disc}.abh-report-borrowed li{margin:0 0 .5rem}.abh-report-borrowed-src{font-weight:600}.abh-report-borrowed q{font-style:italic}.abh-fact-check-actions{margin:.6rem 0 0}.abh-fact-check-redo[hidden]{display:none}.abh-writeup-sources{margin:.5rem 0 0;padding:.6rem .9rem;background:#f6f7f7;border:1px solid #dcdcde;border-radius:4px}.abh-writeup-sources[hidden]{display:none}.abh-writeup-sources-head{margin:0 0 .35rem}.abh-writeup-sources ul{margin:0;padding-left:1.2rem;list-style:disc}.abh-writeup-sources li{margin:0 0 .2rem}.abh-writeup-sources-host{color:#646970}</style>';
 					echo '<div class="abh-fact-check" id="abh_editorial_fact_check_box" hidden>';
 					echo '<p class="abh-fact-check-head"><strong>Fact check</strong> <span class="description" id="abh_editorial_fact_check_meta">Claims that are wrong or that the search could not confirm are listed, with a hook under them when the facts turned one up. Nothing here edits the writeup.</span></p>';
 					// The reply is one blocking request, so there is no percentage
@@ -838,6 +847,8 @@ add_action(
   var meta = document.getElementById("abh_editorial_fact_check_meta");
   // The line a finished check leaves behind, under the writeup box.
   var record = document.getElementById("abh_editorial_fact_check_record");
+  // The pages that check read, under the line.
+  var sources = document.getElementById("abh_editorial_sources");
   var ticks = 0, timer = 0, running = false;
   // The findings a report carries, which is what the Re-draft button hands back
   // to the draft. Empty means no report, a clean report, or a report that only
@@ -1018,6 +1029,15 @@ add_action(
       var checked = (json.data && json.data.checked) ? json.data.checked : "";
       record.textContent = checked;
       record.hidden = !checked;
+    }
+    // The pages the check read travel back laid out by the door, so the
+    // receipt under the line is right the moment the answer lands. An empty
+    // string means the film has no receipt, and the box stays away rather
+    // than heading an empty list.
+    if (sources) {
+      var receipt = (json.data && json.data.sources_html) ? json.data.sources_html : "";
+      sources.innerHTML = receipt;
+      sources.hidden = !receipt;
     }
     return findings;
   }

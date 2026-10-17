@@ -3753,6 +3753,188 @@ function abh_claude_fact_check_note( $movie_id ) {
 }
 
 /**
+ * How many pages a film's source record keeps.
+ *
+ * A check runs four to ten searches and a search returns a handful of pages, so
+ * the cap is above any one check's receipt and well below a page of links. It
+ * is a ceiling on the meta, not a ranking: the provider's own order is kept.
+ *
+ * @return int
+ */
+function abh_writeup_sources_limit() {
+	return 24;
+}
+
+/**
+ * The pages a search read, cleaned into the shape the record stores.
+ *
+ * The provider's receipt is the only source of these. A model asked for a list
+ * of pages writes one from memory, which is why the disc rows verify their
+ * citations against the search and why nothing here is asked for: the pages are
+ * what the hosted search actually returned. A row without a usable http(s) URL
+ * is dropped, a page already in the list is not added twice (two findings cite
+ * the same page often enough), and the list stops at
+ * abh_writeup_sources_limit().
+ *
+ * @param array $sources Rows as abh_claude_search_sources_collect() builds them.
+ * @return array[] Rows of url, title, host.
+ */
+function abh_writeup_sources_clean( $sources ) {
+	$clean = array();
+	$seen  = array();
+	foreach ( (array) $sources as $row ) {
+		if ( ! is_array( $row ) || empty( $row['url'] ) ) {
+			continue;
+		}
+		$url = esc_url_raw( (string) $row['url'], array( 'http', 'https' ) );
+		$key = abh_claude_search_source_key( $url );
+		if ( '' === $url || '' === $key || isset( $seen[ $key ] ) ) {
+			continue;
+		}
+		$seen[ $key ] = true;
+		$parts        = wp_parse_url( $url );
+		$title        = isset( $row['title'] ) ? (string) $row['title'] : '';
+		$clean[]      = array(
+			'url'   => $url,
+			'title' => function_exists( 'abh_disc_source_name' ) ? abh_disc_source_name( $title ) : sanitize_text_field( $title ),
+			'host'  => isset( $parts['host'] ) ? strtolower( (string) $parts['host'] ) : '',
+		);
+		if ( count( $clean ) >= abh_writeup_sources_limit() ) {
+			break;
+		}
+	}
+	return $clean;
+}
+
+/**
+ * The pages the last check that read any left on a film.
+ *
+ * The record describes one check: the pages its search returned, the provider
+ * that ran it, and when. A later check that read no pages does not erase it —
+ * the line the panels show carries its own date, so an old receipt stays honest
+ * under a newer check rather than reading as pages that check read. Nothing
+ * here is edited by hand, so the meta is read defensively: a URL that is not
+ * http(s) on the way back is dropped rather than linked.
+ *
+ * @param int $movie_id
+ * @return array Keys: sources, provider, at, or nothing when none is on file.
+ */
+function abh_writeup_sources_record( $movie_id ) {
+	$movie_id = (int) $movie_id;
+	if ( $movie_id < 1 ) {
+		return array();
+	}
+	$sources = abh_writeup_sources_clean( get_post_meta( $movie_id, 'abh_writeup_sources', true ) );
+	if ( ! $sources ) {
+		return array();
+	}
+	$provider = (string) get_post_meta( $movie_id, 'abh_writeup_sources_provider', true );
+	return array(
+		'sources'  => $sources,
+		'provider' => in_array( $provider, array( 'deepseek', 'claude' ), true ) ? $provider : '',
+		'at'       => max( 0, (int) get_post_meta( $movie_id, 'abh_writeup_sources_at', true ) ),
+	);
+}
+
+/**
+ * Write one check's receipt onto the film it judged.
+ *
+ * Called from the check's door and nowhere else, because the pages only exist
+ * while the provider's answer is in hand. A check that read no pages writes
+ * nothing: the old record stays, and an empty list is not a record. The receipt
+ * is replaced rather than merged when there is one, since a check speaks for
+ * the text it read and that text is the writeup the film is holding.
+ *
+ * @param int    $movie_id
+ * @param array  $sources  Rows as abh_claude_search_sources() returns them.
+ * @param string $provider
+ * @return bool Whether a record was written.
+ */
+function abh_writeup_sources_store( $movie_id, $sources, $provider ) {
+	$movie_id = (int) $movie_id;
+	$sources  = abh_writeup_sources_clean( $sources );
+	if ( $movie_id < 1 || ! $sources ) {
+		return false;
+	}
+	$provider = sanitize_key( (string) $provider );
+	update_post_meta( $movie_id, 'abh_writeup_sources', $sources );
+	update_post_meta( $movie_id, 'abh_writeup_sources_at', time() );
+	update_post_meta( $movie_id, 'abh_writeup_sources_provider', in_array( $provider, array( 'deepseek', 'claude' ), true ) ? $provider : '' );
+	return true;
+}
+
+/**
+ * What a source record says about itself, in one line.
+ *
+ * "The 6 pages the check on 17 Oct 2026, 09:20 read with DeepSeek." The date is
+ * the check's own, not the film's, so a receipt left standing under a newer
+ * check says which check read it.
+ *
+ * @param array $record As abh_writeup_sources_record() returns it.
+ * @return string One line, or '' when the record holds no pages.
+ */
+function abh_writeup_sources_note( $record ) {
+	$sources = ( is_array( $record ) && ! empty( $record['sources'] ) && is_array( $record['sources'] ) ) ? $record['sources'] : array();
+	if ( ! $sources ) {
+		return '';
+	}
+	$count = count( $sources );
+	$line  = 1 === $count ? 'The page the check' : 'The ' . $count . ' pages the check';
+	if ( ! empty( $record['at'] ) ) {
+		$line .= ' on ' . wp_date( 'j M Y, H:i', (int) $record['at'] );
+	}
+	$line .= ' read';
+	if ( ! empty( $record['provider'] ) ) {
+		$line .= ' with ' . abh_claude_provider_label( (string) $record['provider'] );
+	}
+	return $line . '.';
+}
+
+/**
+ * The source record as the panels show it: one line and a list of links.
+ *
+ * Staff only. The check reports what was wrong or unconfirmed, so the pages it
+ * read stand behind claims that were taken *out* of the writeup as often as
+ * behind the prose that stayed — the argument in abh_claude_fact_check_note()
+ * for not publishing them. Shown to the editor, they are a receipt for the
+ * check; the line says so rather than leaving anyone to read them as citations.
+ * The markup is returned rather than echoed so the door can send it back with
+ * the answer and neither panel has to rebuild the list.
+ *
+ * @param array $record As abh_writeup_sources_record() returns it.
+ * @return string Rows and line, or '' when the record holds no pages.
+ */
+function abh_writeup_sources_markup( $record ) {
+	$sources = ( is_array( $record ) && ! empty( $record['sources'] ) && is_array( $record['sources'] ) ) ? $record['sources'] : array();
+	if ( ! $sources ) {
+		return '';
+	}
+	$html = '<p class="abh-writeup-sources-head"><strong>Sources</strong> <span class="description">'
+		. esc_html( abh_writeup_sources_note( $record ) )
+		. ' Staff only: these are the pages the check consulted, not citations for the writeup.</span></p>';
+	$html .= '<ul>';
+	foreach ( $sources as $row ) {
+		$label = isset( $row['title'] ) && '' !== $row['title'] ? (string) $row['title'] : (string) $row['url'];
+		$html .= '<li><a href="' . esc_url( (string) $row['url'] ) . '" target="_blank" rel="noopener noreferrer">' . esc_html( $label ) . '</a>';
+		if ( ! empty( $row['host'] ) && 0 !== strcasecmp( $label, (string) $row['host'] ) ) {
+			$html .= ' <span class="abh-writeup-sources-host">' . esc_html( (string) $row['host'] ) . '</span>';
+		}
+		$html .= '</li>';
+	}
+	return $html . '</ul>';
+}
+
+/**
+ * The source record on a film, as markup, for a panel that is rendering fresh.
+ *
+ * @param int $movie_id
+ * @return string
+ */
+function abh_writeup_sources_html( $movie_id ) {
+	return abh_writeup_sources_markup( abh_writeup_sources_record( $movie_id ) );
+}
+
+/**
  * Prompt for checking a draft writeup against the web.
  *
  * The rules are the ones the fact-check harness was measured on: report only
@@ -4938,7 +5120,10 @@ function abh_ajax_claude_fact_check() {
 	// can be told about the work: a clean report with no time against it reads
 	// as though nothing ran at all.
 	$started = microtime( true );
-	$report  = abh_claude_request_fact_check( $facts, $text );
+	// The receipt is per check, so it starts empty even if this process read
+	// pages for something else first: one check's pages are not another's.
+	abh_claude_search_sources_reset();
+	$report = abh_claude_request_fact_check( $facts, $text );
 	if ( is_wp_error( $report ) ) {
 		$status = in_array( $report->get_error_code(), array( 'abh_claude_key', 'abh_claude_fact_check_off', 'abh_claude_fact_check_empty' ), true ) ? 400 : 502;
 		wp_send_json_error( array( 'message' => $report->get_error_message() ), $status );
@@ -4962,13 +5147,27 @@ function abh_ajax_claude_fact_check() {
 		? abh_claude_fact_check_note( $movie_id )
 		: '';
 
+	// The check is the only writeup surface that reads the web, so it is the
+	// one that can say which pages a writeup was measured against. The pages
+	// are kept with the check that read them and shown to staff only: a report
+	// names sources for claims that were taken out, so they are a receipt for
+	// the check rather than citations for the prose. A check that read nothing
+	// writes nothing, and the film's older receipt comes back instead — see
+	// abh_writeup_sources_record(). See docs/writeup-sources.md.
+	$sources_html = '';
+	if ( $movie_id > 0 ) {
+		abh_writeup_sources_store( $movie_id, abh_claude_search_sources(), abh_fact_check_provider() );
+		$sources_html = abh_writeup_sources_html( $movie_id );
+	}
+
 	wp_send_json_success(
 		array(
-			'report'     => $report,
-			'provider'   => abh_claude_provider_label( abh_fact_check_provider() ),
-			'seconds'    => max( 1, (int) round( microtime( true ) - $started ) ),
-			'borrowings' => $borrowings,
-			'checked'    => $checked,
+			'report'       => $report,
+			'provider'     => abh_claude_provider_label( abh_fact_check_provider() ),
+			'seconds'      => max( 1, (int) round( microtime( true ) - $started ) ),
+			'borrowings'   => $borrowings,
+			'checked'      => $checked,
+			'sources_html' => $sources_html,
 		)
 	);
 }
