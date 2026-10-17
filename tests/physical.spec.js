@@ -126,7 +126,7 @@ test.describe('physical media refresh', () => {
     const box = page.locator('.notice.notice-warning', { hasText: 'UPCMDB found no disc editions' });
     await expect(box).toBeVisible();
     await expect(box).toContainText(notice.label);
-    await expect(box).toContainText('Daily lookup does not ask Claude or DeepSeek');
+    await expect(box).toContainText('Daily lookup asks the databases alone');
     await box.getByRole('link', { name: 'Dismiss', exact: true }).click();
     // Scope to this notice: the thin-catalog warning can name the same film.
     await expect(
@@ -467,6 +467,60 @@ test.describe('physical media refresh', () => {
     expect(thin.cleared).toBe(true);
   });
 
+  test('the daily pass asks the disc search provider about thin films', () => {
+    const thin = wp('thin-fallback');
+    // The fixtures landed: one row is thin and three is not, or this would pass
+    // without a search ever running.
+    expect(thin.fixture_thin_rows).toBe(1);
+    expect(thin.fixture_full_rows).toBe(3);
+    // Off by default: nothing is asked, the notice is left alone, nobody is told.
+    expect(thin.off_asked).toBe(0);
+    expect(thin.off_kept).toBe(3);
+    expect(thin.off_mails).toBe(0);
+    expect(thin.off_error).toContain('no API key saved');
+    // On: the two films with one or two rows are asked about, once each.
+    expect(thin.on_asked).toBe(2);
+    expect(thin.on_films).toBe(2);
+    expect(thin.on_requests).toBe(2);
+    // DeepSeek only: its door, its key, its model, and no Claude header or key.
+    expect(thin.on_url_is_deepseek).toBe(true);
+    expect(thin.on_anthropic_key).toBe(false);
+    expect(thin.on_deepseek_key).toBe(true);
+    expect(thin.on_model_deepseek).toBe(true);
+    expect(thin.on_searches).toBe(10);
+    // Metered like every other disc search.
+    expect(thin.on_surface).toBe('physical search');
+    expect(thin.on_meter_model).toBe(thin.on_model);
+    // What came back is filed, and that film leaves the notice.
+    expect(thin.on_rows).toBe(3);
+    expect(thin.filled_rows).toBe(4);
+    expect(thin.thin_cleared).toBe(true);
+    // A film the provider could not fill stays in the notice, at a truer count,
+    // and is mailed about once and not again the next morning.
+    expect(thin.on_filled).toBe(1);
+    expect(thin.on_still).toBe(1);
+    expect(thin.empty_kept).toBe(true);
+    expect(thin.empty_count).toBe(0);
+    expect(thin.mail_first).toBe(1);
+    expect(thin.mail_to).toContain('@');
+    expect(thin.mail_body).toBe(true);
+    expect(thin.mail_body_no_claude).toBe(true);
+    expect(thin.mail_again).toBe(0);
+    expect(thin.second_asked).toBe(1);
+    // A queue entry someone has since filled is dropped; one still inside the
+    // disc window is left alone, because there is nothing to find yet.
+    expect(thin.full_dropped).toBe(true);
+    expect(thin.window_kept).toBe(true);
+    // The manual runs: --dry-run lists and spends nothing, --id=<n> works one
+    // film, which is what the notice's button does.
+    expect(thin.dry_asked).toBe(0);
+    expect(thin.dry_films).toBe(1);
+    expect(thin.dry_kept).toBe(2);
+    expect(thin.only_asked).toBe(1);
+    expect(thin.only_films).toBe(1);
+    expect(thin.only_still).toBe(1);
+  });
+
   test('the movie editor and Compose each offer the three searches', async ({ page }) => {
     const pick = wp('guards');
     const id = pick.with || pick.without;
@@ -704,6 +758,16 @@ test.describe('physical media refresh', () => {
     expect(run.deepseek.help).toBe('Asks DeepSeek, without the databases.');
     expect(run.deepseek.status).toBe(true);
     expect(run.deepseek.empty_copy).toBe(true);
+    // The switch is the automatic side only. With it off, the button is still
+    // ready on the saved key, still names the provider, and still gets an answer
+    // when an editor presses it; only the searches the site runs on its own stop.
+    expect(run.off.ready).toBe(true);
+    expect(run.off.label).toBe('Search With DeepSeek');
+    expect(run.off.help).toBe('Asks DeepSeek, without the databases.');
+    expect(run.off.status).toBe(true);
+    expect(run.off.requests).toBe(1);
+    expect(run.off.rows).toBe(1);
+    expect(run.off.auto).toBe(false);
     // Switched back, the same four places say Claude again, so neither reading
     // is hard-wired into the plugin.
     expect(run.claude.ready).toBe(true);

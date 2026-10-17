@@ -55,24 +55,29 @@ function abh_claude_physical_model() {
 }
 
 /**
- * Whether Search Physical Media may fall back to the provider chosen for it
- * once the catalogs come up short. Off by default: the new-movie and drafting
- * paths should reach for the databases first, and asking a provider is a
- * deliberate choice on its own button.
+ * Whether the searches this site runs on its own may fall back to the provider
+ * chosen for the disc search once the catalogs come up short.
+ *
+ * This is the automatic side only: the drafting paths, and the daily pass over
+ * the films the databases answered with two or fewer rows. A search an editor
+ * asks for by hand is a deliberate press on its own button and reads
+ * abh_claude_physical_ready() instead, so turning this off takes the spending off
+ * the clock without taking the button away.
  */
 function abh_claude_physical_search_enabled() {
 	return (string) get_option( 'abh_claude_physical_search', '0' ) !== '0';
 }
 
 /**
- * Ready when the disc search is on and its own provider has a key. The disc
- * search and the fact check are separate surfaces on separate keys, so a site
- * set up for one of them still gets that one.
+ * Ready when the disc search's own provider has a key saved, which is all the
+ * button needs: pressing it names one film and is its own decision, so it does
+ * not read the automatic switch. The disc search and the fact check are separate
+ * surfaces on separate keys, so a site set up for one of them still gets that one.
  *
  * @return bool
  */
 function abh_claude_physical_ready() {
-	return abh_claude_physical_search_enabled() && abh_claude_provider_key( abh_physical_provider() ) !== '';
+	return abh_claude_provider_key( abh_physical_provider() ) !== '';
 }
 
 /**
@@ -846,10 +851,10 @@ function abh_claude_settings_page() {
 		echo '<option value="' . esc_attr( $provider_id ) . '"' . selected( $physical_provider, $provider_id, false ) . '>' . esc_html( $provider_label ) . '</option>';
 	}
 	echo '</select>';
-	echo '<p class="description">Who answers the disc search button on the movie editor and Compose, and the automatic fallback, and it does not have to be the same provider as the fact check. Claude is the default and uses the model above. DeepSeek uses the DeepSeek model below and runs its own web search, which bills nothing for the searches themselves, so a disc search costs a fraction of a cent; its key has to be saved below.</p>';
+	echo '<p class="description">Who answers <strong>Search With ...</strong> on the movie editor and Compose, which asks it alone, and the automatic fallback below when that is on; it does not have to be the same provider as the fact check. Claude is the default and uses the model above. DeepSeek uses the DeepSeek model below and runs its own web search, which bills nothing for the searches themselves, so a disc search costs a fraction of a cent; its key has to be saved below.</p>';
 	echo '</td></tr><tr><th>Physical Search Fallback</th><td>';
 	echo '<label><input type="checkbox" name="abh_claude_physical_search" value="1"' . checked( abh_claude_physical_search_enabled(), true, false ) . ' /> Let the automatic searches fall back to Claude or DeepSeek</label>';
-	echo '<p class="description">Off by default. On, drafting a writeup for a film with no editions asks the provider above once the databases come up short, and so does the nightly refresh. The disc search button on the movie editor and Compose asks that provider either way.</p>';
+	echo '<p class="description">Off by default, because it spends money without being asked. On, the provider above answers the searches this site runs on its own: drafting a writeup for a film with no editions, the daily pass over every film the databases answered with two or fewer, and the <strong>Search these now</strong> button on the notice those films raise, four films a click. Off, those paths stay on the databases alone, and nothing is spent on the clock. The <strong>Search With ...</strong> button on the movie editor and Compose never reads this switch: it asks the provider above about the one film you name, whenever that provider’s key is saved. <code>wp abh physical-thin-search</code> runs the daily pass by hand.</p>';
 	echo '</td></tr><tr><th>Plot Facts</th><td>';
 	echo '<label><input type="checkbox" name="abh_claude_plot_facts" value="1"' . checked( abh_claude_plot_facts_enabled(), true, false ) . ' /> Let Compose reduce a synopsis to plot facts</label>';
 	echo '<p class="description">Off by default, because it spends money. On, plot beats are distilled from the synopsis and kept on each film: <strong>Reduce to plot facts</strong> in the Film Facts panel does it by hand, and so does the first draft for a film that has none, a synopsis arriving from TMDB, and the nightly refresh when a synopsis moves. One Haiku call per film, then kept, so drafting again costs nothing. The beats are what the writeup prompt may use; the synopsis itself never reaches it. Run <code>wp abh seed-plot-facts --dry-run</code> to see what an existing library would cost.</p>';
@@ -3024,6 +3029,11 @@ function abh_claude_report_borrowings( $movie_id, $report, $min_words = 12 ) {
  * it does not know; Claude is sent nothing so the physical model decides, which
  * is what every disc search before this did.
  *
+ * The key is all this leg needs, and that is the point of it: the automatic
+ * switch is read by the callers that run on their own, so a search an editor
+ * presses by hand goes out whether or not the fallback is on. Off means off the
+ * clock, not out of reach.
+ *
  * @param array  $facts
  * @param array  $examples
  * @param string $prompt
@@ -3034,9 +3044,6 @@ function abh_claude_physical_from_provider( $facts, $examples, $prompt = '' ) {
 	$label    = abh_claude_provider_label( $provider );
 	if ( abh_claude_provider_key( $provider ) === '' ) {
 		return new WP_Error( 'abh_claude_key', abh_claude_provider_key_hint( $provider ) );
-	}
-	if ( ! abh_claude_physical_search_enabled() ) {
-		return new WP_Error( 'abh_claude_physical_off', $label . ' physical search is off. Turn it on under Settings → Writeup drafts.' );
 	}
 	$messages = abh_claude_physical_messages( $facts, $examples, $prompt );
 	$model    = $provider === 'deepseek' ? abh_deepseek_model() : '';
@@ -3126,7 +3133,7 @@ function abh_claude_request_physical( $facts, $examples, $prompt = '', $source =
 		return new WP_Error( 'abh_claude_empty', abh_physical_catalog_empty_message( 'all' ) );
 	}
 	if ( $key !== '' && ! abh_claude_physical_search_enabled() ) {
-		return new WP_Error( 'abh_claude_physical_off', $label . ' physical search is off. Turn it on under Settings → Writeup drafts, or add a catalog key.' );
+		return new WP_Error( 'abh_claude_physical_off', $label . ' is not asked automatically while Physical Search Fallback is off. Turn it on under Settings → Writeup drafts, or add a catalog key.' );
 	}
 	return new WP_Error(
 		'abh_claude_key',

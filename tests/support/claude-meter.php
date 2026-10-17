@@ -538,12 +538,17 @@ $GLOBALS['opts']['abh_deepseek_api_key'] = '';
 $err = abh_claude_physical_from_provider( array(), array() );
 is_true( 'the leg refuses on the DeepSeek key', is_object( $err ) && 'abh_claude_key' === $err->get_error_code() );
 is_same( 'naming DeepSeek, not Anthropic', 'Add a DeepSeek API key under Settings → Writeup drafts.', $err->get_error_message() );
+is_same( 'and with no key the button is not ready', false, abh_claude_physical_ready() );
+
+// The switch is the automatic side only. Off, the key still makes the button
+// ready: a search an editor asks for by hand is not the site spending on a
+// schedule, so it is not what the switch is there to stop.
 $GLOBALS['opts']['abh_deepseek_api_key']       = 'sk-deepseek-test';
 $GLOBALS['opts']['abh_claude_physical_search'] = '0';
-$err = abh_claude_physical_from_provider( array(), array() );
-is_true( 'and refuses when the search is switched off', is_object( $err ) && 'abh_claude_physical_off' === $err->get_error_code() );
-is_same( 'in the provider name it is set to', 'DeepSeek physical search is off. Turn it on under Settings → Writeup drafts.', $err->get_error_message() );
+is_same( 'the switch reads off', false, abh_claude_physical_search_enabled() );
+is_same( 'and the button is ready on the key anyway', true, abh_claude_physical_ready() );
 $GLOBALS['opts']['abh_claude_physical_search'] = '1';
+is_same( 'on, it is ready on the key as well', true, abh_claude_physical_ready() );
 
 echo "\n== drafting still leaves the synopsis out ==\n";
 $GLOBALS['opts']['abh_anthropic_api_key'] = 'sk-ant-test';

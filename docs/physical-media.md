@@ -76,7 +76,32 @@ Ranked by what each can actually do, not by how complete it sounds.
 | **UPCitemdb / UPCMDB** | Barcode from an IMDb id; fills a sparse row | Built |
 | **eBay** | Existence and second-hand price | Built, shop links off |
 | **Members** | Long tail, corrections, "I own this" | Built |
+| **Claude / DeepSeek** | The films the databases come up thin on, on the button and in the daily pass | Built; one switch, off by default |
 | **Blu-ray.com** | **Reference link only** | Never ingested |
+
+**Thin is two or fewer rows.** A film whose catalog answers with two rows or none is queued
+and the admin is told, once at page creation and again in the daily refresh when UPCMDB finds
+nothing. With **Physical Search Fallback** on, the daily pass asks the provider the disc search
+is set to about each of those films once (`abh_physical_thin_fallback_pass()`), merges what
+comes back through the catalogs' own writer, then drops the film from the notice when it lands
+above two rows, or keeps it there at a truer count and mails about it once. A queue entry
+someone has since filled past two rows is dropped, and one still inside the disc window is
+left alone. Run it by hand from the notice's **Search these now** button (four films a
+click) or `wp abh physical-thin-search [--limit=<n>] [--id=<n>] [--dry-run]`. Off — the
+default, because it spends money on a schedule — thin stays a notice and a by-hand job, and
+both of those runs say so rather than spending. The switch is the automatic side only: the
+per-film button below works with it off.
+
+**One film, on the button.** The same provider sits behind **Search With DeepSeek** (or
+Claude) in the **Disc editions** panel of the movie editor's Page writeup box, and in the
+same panel on Compose. It asks the provider alone, not the databases — the other two
+buttons in that row ask those — merges what comes back into the rows on screen, and stores
+nothing until you Update. All it needs is that provider's key saved: **Physical Search
+Fallback** is the automatic switch, so this button is live whether or not it is on, and it
+is greyed out only when the key is missing, with the reason in its tooltip. A film still
+inside its theatrical window answers empty and spends nothing. From the shell, the same call
+for one film is `wp abh physical-thin-search --id=<movie id>` — that one does read the
+switch, because it is the daily pass run by hand.
 
 **On Blu-ray.com.** It is a forum with a database bolted on. There is no API and no curation,
 which are two separate problems and neither is fixed by scraping harder: its rows would need

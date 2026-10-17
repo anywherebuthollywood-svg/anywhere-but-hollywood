@@ -1659,6 +1659,263 @@ if ( $action === 'thin-alert' ) {
 }
 
 /**
+ * The daily fallback for films the databases answered with two or fewer disc
+ * editions: who is asked, what gets filed, who leaves the notice, who is told.
+ *
+ * The provider is answered here through `pre_http_request`, so no key is spent
+ * and the request that was built can be read back — the host, the key, the model,
+ * the search budget — which is what proves there is no Claude call in this path
+ * when the disc search is set to DeepSeek. The switch, the provider, the key
+ * slot, the queues, the meter, and the fixture films are all put back as found.
+ */
+if ( $action === 'thin-fallback' ) {
+	$names = array(
+		'abh_claude_physical_search',
+		'abh_physical_provider',
+		'abh_deepseek_api_key',
+		'abh_physical_thin_queue',
+		'abh_physical_empty_queue',
+		'abh_physical_thin_fallback_last',
+		'abh_claude_usage',
+	);
+	$was = array();
+	foreach ( $names as $name ) {
+		$was[ $name ] = get_option( $name, null );
+	}
+
+	$mails  = array();
+	$record = function ( $args ) use ( &$mails ) {
+		$mails[] = array(
+			'to'      => isset( $args['to'] ) ? $args['to'] : '',
+			'subject' => isset( $args['subject'] ) ? $args['subject'] : '',
+			'body'    => isset( $args['message'] ) ? $args['message'] : '',
+		);
+		return $args;
+	};
+	add_filter( 'wp_mail', $record, 5 );
+
+	// The canned answer: rows for a film that should fill up, and nothing at all
+	// for the one that should stay thin.
+	$sent   = array();
+	$answer = array();
+	$reply  = function ( $body ) {
+		return array(
+			'headers'  => array(),
+			'body'     => $body,
+			'response' => array( 'code' => 200, 'message' => 'OK' ),
+			'cookies'  => array(),
+			'filename' => null,
+		);
+	};
+	$stub = function ( $preempt, $args, $url ) use ( &$sent, &$answer, $reply ) {
+		$call   = count( $sent );
+		$sent[] = array( 'url' => (string) $url, 'args' => $args );
+		$canned = isset( $answer[ $call ] ) ? $answer[ $call ] : array();
+		$rows   = array();
+		foreach ( $canned as $row ) {
+			$rows[] = array(
+				'format' => $row[0],
+				'label'  => $row[1],
+				'upc'    => $row[2],
+				'title'  => 'ABH Playwright Fallback',
+			);
+		}
+		return $reply(
+			wp_json_encode(
+				array(
+					'stop_reason' => 'end_turn',
+					'content'     => array(
+						array(
+							'type' => 'text',
+							'text' => wp_json_encode( array( 'editions' => $rows ) ),
+						),
+					),
+					'usage'       => array(
+						'input_tokens'    => 900,
+						'output_tokens'   => 120,
+						'server_tool_use' => array( 'web_search_requests' => 2 ),
+					),
+				)
+			)
+		);
+	};
+	add_filter( 'pre_http_request', $stub, 10, 3 );
+
+	$make = function ( $title, $rows ) {
+		$id = (int) wp_insert_post(
+			array(
+				'post_type'   => 'movie',
+				'post_status' => 'publish',
+				'post_title'  => $title,
+			)
+		);
+		if ( $id < 1 ) {
+			return 0;
+		}
+		update_post_meta( $id, 'cf_imdb_id', 'tt' . $id );
+		update_post_meta( $id, 'cf_release_date', '1998-05-01' );
+		if ( $rows > 0 ) {
+			$seeded = array();
+			for ( $i = 1; $i <= $rows; $i++ ) {
+				$seeded[] = array(
+					'format' => 'DVD',
+					'label'  => 'ABH Seeded ' . $i,
+					'upc'    => '0999999990' . $i,
+					'title'  => $title,
+				);
+			}
+			abh_physical_save_catalog_editions( $id, $seeded );
+		}
+		return $id;
+	};
+
+	$thin  = $make( 'ABH Playwright Fallback Thin', 1 );
+	$empty = $make( 'ABH Playwright Fallback Empty', 0 );
+	$full  = $make( 'ABH Playwright Fallback Full', 3 );
+	$stage = $make( 'ABH Playwright Fallback Window', 2 );
+
+	// The queues the notices fill: one row is thin, no row is empty, and a film
+	// still inside the disc window is not a gap at all.
+	update_post_meta( $stage, 'cf_release_date', gmdate( 'Y-m-d' ) );
+	abh_physical_thin_queue_save( array( $thin => 1, $full => 3, $stage => 2 ) );
+	abh_physical_empty_queue_save( array( $empty ) );
+
+	$fixture = array(
+		'thin_rows' => count( abh_edition_rows_for_movie( $thin ) ),
+		'full_rows' => count( abh_edition_rows_for_movie( $full ) ),
+	);
+
+	// Off, the pass spends nothing and leaves the queues as they were.
+	update_option( 'abh_claude_physical_search', '0', false );
+	update_option( 'abh_physical_provider', 'deepseek', false );
+	$sent      = array();
+	$mails     = array();
+	$off       = abh_physical_thin_fallback_pass( 12 );
+	$off_asked = count( $sent );
+	$off_queue = abh_physical_thin_queue_get();
+	$off_mails = count( $mails );
+	$off_error = isset( $off['error'] ) ? (string) $off['error'] : '';
+
+	// On, the films with one or two rows are asked about. The full one and the
+	// one still inside the window are not.
+	update_option( 'abh_claude_physical_search', '1', false );
+	if ( trim( (string) get_option( 'abh_deepseek_api_key', '' ) ) === '' ) {
+		update_option( 'abh_deepseek_api_key', 'sk-abhplaydeepseek', false );
+	}
+	$key    = (string) get_option( 'abh_deepseek_api_key', '' );
+	$sent   = array();
+	$mails  = array();
+	// The first film asked gets three rows and fills up; the second gets nothing
+	// and stays thin, which is the case the admin is mailed about.
+	$answer = array(
+		array(
+			array( 'Blu-ray', 'Criterion', '099999999990' ),
+			array( 'Blu-ray', 'Arrow', '099999999991' ),
+			array( 'DVD', 'Shout Factory', '099999999992' ),
+		),
+		array(),
+	);
+	$on     = abh_physical_thin_fallback_pass( 12 );
+	$on_url = $sent ? (string) $sent[0]['url'] : '';
+	$on_body = $sent ? json_decode( (string) $sent[0]['args']['body'], true ) : array();
+	$on_body = is_array( $on_body ) ? $on_body : array();
+	$on_queue = abh_physical_thin_queue_get();
+	$meter    = abh_claude_usage_store();
+	$on_requests = count( $sent );
+	$on_mails    = count( $mails );
+	$first_mail  = $mails ? $mails[0] : array();
+	$on_key      = $sent ? (string) $sent[0]['args']['headers']['x-api-key'] : '';
+	$on_home     = $sent && isset( $sent[0]['args']['headers']['anthropic-workspace-id'] );
+
+	// The film that stayed thin is asked again, and mailed about once only.
+	$sent         = array();
+	$answer       = array( array() );
+	$second       = abh_physical_thin_fallback_pass( 12 );
+	$second_asked = count( $sent );
+	$mail_again   = count( $mails ) - $on_mails;
+
+	// A dry run lists the queue and spends nothing.
+	$sent      = array();
+	$answer    = array( array( array( 'Blu-ray', 'Criterion', '099999999993' ) ) );
+	$dry       = abh_physical_thin_fallback_pass( 12, true );
+	$dry_asked = count( $sent );
+	$dry_kept  = count( abh_physical_thin_queue_get() );
+
+	// One film by id, which is what the notice's button and --id=<n> run.
+	$one_line   = $make( 'ABH Playwright Fallback One', 0 );
+	$sent       = array();
+	$answer     = array( array() );
+	$only       = abh_physical_thin_fallback_pass( 12, false, $one_line );
+	$only_asked = count( $sent );
+	$only_films = isset( $only['films'] ) ? count( $only['films'] ) : 0;
+
+	remove_filter( 'pre_http_request', $stub, 10 );
+	remove_filter( 'wp_mail', $record, 5 );
+
+	$filled_rows = count( abh_edition_rows_for_movie( $thin ) );
+	$out         = array(
+		'fixture_thin_rows'    => $fixture['thin_rows'],
+		'fixture_full_rows'    => $fixture['full_rows'],
+		'off_asked'            => $off_asked,
+		'off_error'            => $off_error,
+		'off_kept'             => count( $off_queue ),
+		'off_mails'            => $off_mails,
+		'on_asked'             => isset( $on['asked'] ) ? (int) $on['asked'] : -1,
+		'on_films'             => isset( $on['films'] ) ? count( $on['films'] ) : -1,
+		'on_requests'          => $on_requests,
+		'on_url'               => $on_url,
+		'on_deepseek_key'      => '' !== $on_key && $on_key === $key,
+		'on_anthropic_key'     => $on_home,
+		'on_url_is_deepseek'   => false !== strpos( $on_url, 'deepseek' ),
+		'on_model'             => isset( $on_body['model'] ) ? (string) $on_body['model'] : '',
+		'on_model_deepseek'    => isset( $on_body['model'] ) && $on_body['model'] === abh_deepseek_model(),
+		'on_searches'          => isset( $on_body['tools'][0]['max_uses'] ) ? (int) $on_body['tools'][0]['max_uses'] : 0,
+		'on_surface'           => isset( $meter['recent'][0]['surface'] ) ? (string) $meter['recent'][0]['surface'] : '',
+		'on_meter_model'       => isset( $meter['recent'][0]['model'] ) ? (string) $meter['recent'][0]['model'] : '',
+		'on_rows'              => isset( $on['rows'] ) ? (int) $on['rows'] : -1,
+		'on_filled'            => isset( $on['filled'] ) ? (int) $on['filled'] : -1,
+		'on_still'             => isset( $on['still'] ) ? count( $on['still'] ) : -1,
+		'filled_rows'          => $filled_rows,
+		'thin_cleared'         => ! isset( $on_queue[ $thin ] ),
+		'full_dropped'         => ! isset( $on_queue[ $full ] ),
+		'window_kept'          => isset( $on_queue[ $stage ] ),
+		'empty_kept'           => isset( $on_queue[ $empty ] ),
+		'empty_count'          => isset( $on_queue[ $empty ] ) ? (int) $on_queue[ $empty ] : -1,
+		'mail_first'           => $on_mails,
+		'mail_to'              => isset( $first_mail['to'] ) ? (string) $first_mail['to'] : '',
+		'mail_body'            => isset( $first_mail['body'] ) && false !== strpos( (string) $first_mail['body'], 'two or fewer disc editions' ),
+		'mail_body_no_claude'  => isset( $first_mail['body'] ) && false === strpos( (string) $first_mail['body'], 'Claude' ),
+		'mail_again'           => $mail_again,
+		'second_asked'         => $second_asked,
+		'dry_asked'            => $dry_asked,
+		'dry_films'            => isset( $dry['films'] ) ? count( $dry['films'] ) : -1,
+		'dry_kept'             => $dry_kept,
+		'only_asked'           => $only_asked,
+		'only_films'           => $only_films,
+		'only_still'           => isset( $only['still'] ) ? count( $only['still'] ) : -1,
+	);
+
+	foreach ( array( $thin, $empty, $full, $stage, $one_line ) as $fixture_id ) {
+		if ( $fixture_id > 0 ) {
+			foreach ( abh_edition_list( $fixture_id ) as $edition ) {
+				wp_delete_post( (int) $edition->ID, true );
+			}
+			wp_delete_post( $fixture_id, true );
+		}
+	}
+	foreach ( $was as $name => $value ) {
+		if ( null === $value ) {
+			delete_option( $name );
+		} else {
+			update_option( $name, $value, false );
+		}
+	}
+
+	abh_test_physical_json( $out );
+	return;
+}
+
+/**
  * Borrow a published film so the creation notice has something to render. The
  * notice prunes anything that is not a movie, so the borrowed id must be real.
  */
@@ -2510,7 +2767,7 @@ if ( $action === 'search-provider' ) {
 		'ready'         => (bool) $deepseek_ready,
 		'label'         => (string) $deepseek_button['claude']['label'],
 		'help'          => (string) $deepseek_button['claude']['help'],
-		'status'        => false !== strpos( $deepseek_status, 'DeepSeek answers when the catalogs come up short.' ),
+		'status'        => false !== strpos( $deepseek_status, 'DeepSeek answers automatically when the catalogs come up short.' ),
 		'empty_copy'    => false !== strpos( $deepseek_empty, 'ask DeepSeek' ),
 		'requests'      => count( $sent ),
 		'url'           => $sent ? (string) $sent[0]['url'] : '',
@@ -2529,6 +2786,27 @@ if ( $action === 'search-provider' ) {
 		'meter_model'   => isset( $meter['recent'][0]['model'] ) ? (string) $meter['recent'][0]['model'] : '',
 	);
 
+	// The switch is the automatic side only. Off, the button is still ready on
+	// the saved key, still names the provider, and still gets an answer when it
+	// is pressed — while the daily pass reads the switch and stands down.
+	update_option( 'abh_claude_physical_search', '0', false );
+	$off_button   = abh_physical_search_buttons();
+	$off_status   = abh_physical_search_status_text();
+	$sent         = array();
+	add_filter( 'pre_http_request', $stub, 10, 3 );
+	$off_editions = abh_claude_request_physical( $facts, array(), '', 'claude' );
+	remove_filter( 'pre_http_request', $stub, 10 );
+	$off = array(
+		'ready'    => (bool) abh_claude_physical_ready(),
+		'label'    => (string) $off_button['claude']['label'],
+		'help'     => (string) $off_button['claude']['help'],
+		'status'   => false !== strpos( $off_status, 'DeepSeek answers only the button above' ),
+		'requests' => count( $sent ),
+		'rows'     => is_array( $off_editions ) ? count( $off_editions ) : 0,
+		'auto'     => (bool) abh_physical_thin_fallback_ready(),
+	);
+	update_option( 'abh_claude_physical_search', '1', false );
+
 	update_option( 'abh_physical_provider', 'claude', false );
 	$claude_button = abh_physical_search_buttons();
 	$claude_status = abh_physical_search_status_text();
@@ -2536,7 +2814,7 @@ if ( $action === 'search-provider' ) {
 	$claude        = array(
 		'label'      => (string) $claude_button['claude']['label'],
 		'help'       => (string) $claude_button['claude']['help'],
-		'status'     => false !== strpos( $claude_status, 'Claude answers when the catalogs come up short.' ),
+		'status'     => false !== strpos( $claude_status, 'Claude answers automatically when the catalogs come up short.' ),
 		'empty_copy' => false !== strpos( $claude_empty, 'ask Claude' ),
 		'ready'      => (bool) abh_claude_physical_ready(),
 	);
@@ -2555,7 +2833,7 @@ if ( $action === 'search-provider' ) {
 		}
 	}
 
-	abh_test_physical_json( array( 'deepseek' => $deep, 'claude' => $claude, 'settings_back' => $back ) );
+	abh_test_physical_json( array( 'deepseek' => $deep, 'off' => $off, 'claude' => $claude, 'settings_back' => $back ) );
 	return;
 }
 

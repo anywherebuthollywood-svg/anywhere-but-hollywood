@@ -699,7 +699,7 @@ function abh_physical_search_buttons() {
 			$idle_backups[] = $row['label'];
 		}
 	}
-	$claude_on = function_exists( 'abh_claude_physical_search_enabled' ) && abh_claude_physical_search_enabled();
+	$claude_ready = function_exists( 'abh_claude_physical_ready' ) && abh_claude_physical_ready();
 	$provider  = abh_physical_provider_name();
 	$primary_help = 'Add a database under Settings → Writeup drafts.';
 	if ( $primary !== '' ) {
@@ -730,15 +730,18 @@ function abh_physical_search_buttons() {
 		),
 		'claude'  => array(
 			'label' => 'Search With ' . $provider,
-			'ready' => function_exists( 'abh_claude_physical_ready' ) && abh_claude_physical_ready(),
-			'help'  => $claude_on ? 'Asks ' . $provider . ', without the databases.' : $provider . ' physical search is off. Turn it on under Settings → Writeup drafts.',
+			'ready' => $claude_ready,
+			'help'  => $claude_ready
+				? 'Asks ' . $provider . ', without the databases.'
+				: 'Add a ' . $provider . ' API key under Settings → Writeup drafts.',
 		),
 	);
 }
 
 /**
  * The line under the Disc editions buttons, naming every database Search
- * Physical Media will ask and where the disc search's provider stands.
+ * Physical Media will ask, whether the automatic fallback is on, and where the
+ * disc search's provider stands either way.
  *
  * @param string $tail Sentence to close on, worded for the screen.
  * @return string
@@ -750,8 +753,8 @@ function abh_physical_search_status_text( $tail = '' ) {
 	$text     = 'Drafting a writeup searches automatically if the list is empty.';
 	$text    .= $named ? ' ' . implode( '. ', $named ) . '.' : ' No catalog is set up yet.';
 	$text    .= $on
-		? ' ' . $provider . ' answers when the catalogs come up short.'
-		: ' ' . $provider . ' is off, so the catalogs answer alone.';
+		? ' ' . $provider . ' answers automatically when the catalogs come up short.'
+		: ' ' . $provider . ' answers only the button above, since the automatic fallback is off.';
 	$tail = trim( (string) $tail );
 	return $tail === '' ? $text : $text . ' ' . $tail;
 }
