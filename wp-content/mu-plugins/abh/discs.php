@@ -425,27 +425,58 @@ function abh_disc_format_rank( $format ) {
 }
 
 /**
- * The three facts a release is ordered by, in comparison order.
+ * The year a row with no year is filed at: the earliest year a pressing in that
+ * format could be on a shelf, so a Blu-ray is never listed behind a 1997
+ * LaserDisc and a DVD never behind a 1996 tape. The tape and disc formats
+ * overlap, so the three that shared a shelf are nudged apart — VHS 1980,
+ * Betamax 1979, LaserDisc 1978 — which keeps the format order while leaving
+ * every one of them later than the year it first existed
+ * (abh_edition_format_year_floor()). A format nobody recognises is filed at 0,
+ * behind everything that carries a year.
+ *
+ * @param string $format
+ * @return int
+ */
+function abh_disc_format_shelf_year( $format ) {
+	$years = array(
+		"uhd"       => 2016,
+		"blu-ray"   => 2006,
+		"dvd"       => 1997,
+		"vhs"       => 1980,
+		"betamax"   => 1979,
+		"laserdisc" => 1978,
+	);
+	$format = sanitize_key( (string) $format );
+	return isset( $years[ $format ] ) ? (int) $years[ $format ] : 0;
+}
+
+/**
+ * The four facts a release is ordered by, in comparison order: the year it is
+ * filed at, whether that year was guessed from the format, the format, the row.
  *
  * @param array $fields
  * @param int   $id
  * @return array
  */
 function abh_edition_shelf_key( $fields, $id = 0 ) {
-	return array(
-		isset( $fields["year"] ) ? (int) $fields["year"] : 0,
-		isset( $fields["format"] ) ? (string) $fields["format"] : "",
-		(int) $id,
-	);
+	$year    = isset( $fields["year"] ) ? (int) $fields["year"] : 0;
+	$format  = isset( $fields["format"] ) ? (string) $fields["format"] : "";
+	$guessed = 0;
+	if ( $year < 1 ) {
+		$year    = abh_disc_format_shelf_year( $format );
+		$guessed = 1;
+	}
+	return array( $year, $format, (int) $id, $guessed );
 }
 
 /**
- * Newest release year first, rows with no year after every dated row, and
- * within one year — or among the rows that carry no year — the modern format
- * before the vintage one, so a list no source dated still reads 4K, Blu-ray,
- * DVD, VHS, LaserDisc. A year outranks the format: a 1998 tape comes before an
- * undated 4K. The newest row wins whatever is left, so the order does not move
- * between loads.
+ * Newest filing year first, and within one year a dated row before a row whose
+ * year had to be guessed, then the modern format before the vintage one, so a
+ * list no source dated still reads 4K, Blu-ray, DVD, VHS, Betamax, LaserDisc.
+ * The guess is the year the format began, so no format is ever filed before its
+ * own era: an undated Blu-ray sits above a 1997 LaserDisc, never behind it, and
+ * an undated 4K sits above a 1998 tape. The newest row wins whatever is left,
+ * so the order does not move between loads.
  *
  * @param array $a from abh_edition_shelf_key()
  * @param array $b from abh_edition_shelf_key()
@@ -455,13 +486,12 @@ function abh_edition_shelf_order( $a, $b ) {
 	$year_a = isset( $a[0] ) ? (int) $a[0] : 0;
 	$year_b = isset( $b[0] ) ? (int) $b[0] : 0;
 	if ( $year_a !== $year_b ) {
-		if ( $year_a < 1 ) {
-			return 1;
-		}
-		if ( $year_b < 1 ) {
-			return -1;
-		}
 		return $year_b - $year_a;
+	}
+	$guess_a = isset( $a[3] ) ? (int) $a[3] : 0;
+	$guess_b = isset( $b[3] ) ? (int) $b[3] : 0;
+	if ( $guess_a !== $guess_b ) {
+		return $guess_a - $guess_b;
 	}
 	$rank_a = abh_disc_format_rank( isset( $a[1] ) ? $a[1] : "" );
 	$rank_b = abh_disc_format_rank( isset( $b[1] ) ? $b[1] : "" );
@@ -804,6 +834,28 @@ function abh_edition_choose_label( $keep, $other ) {
 	return $keep;
 }
 
+/**
+ * The digits two barcodes are the same product by.
+ *
+ * A UPC-A is twelve digits and its EAN-13 form is the same code with a leading
+ * zero, so a Radiance Blu-ray typed as 760137152804 and the same disc read off
+ * a page as 0760137152804 are one release, not two. Every code is therefore
+ * left-padded to GTIN-14 before it is compared, which equates the two forms
+ * without touching what the row keeps: the barcode is still shown as it was
+ * entered. Padding only ever adds zeros, so no two different products meet, and
+ * an EAN-8 keeps a space of its own.
+ *
+ * @param string $upc
+ * @return string
+ */
+function abh_disc_upc_key( $upc ) {
+	$digits = preg_replace( "/\D/", "", (string) $upc );
+	if ( $digits === "" ) {
+		return "";
+	}
+	return str_pad( $digits, 14, "0", STR_PAD_LEFT );
+}
+
 function abh_edition_likely_duplicate( $a, $b ) {
 	$a = abh_disc_sanitize_fields( $a );
 	$b = abh_disc_sanitize_fields( $b );
@@ -813,7 +865,7 @@ function abh_edition_likely_duplicate( $a, $b ) {
 	$a_upc = abh_edition_value_filled( $a["upc"], "upc" );
 	$b_upc = abh_edition_value_filled( $b["upc"], "upc" );
 	if ( $a_upc && $b_upc ) {
-		return $a["upc"] === $b["upc"];
+		return abh_disc_upc_key( $a["upc"] ) === abh_disc_upc_key( $b["upc"] );
 	}
 	if ( ! abh_edition_labels_compatible( $a["label"], $b["label"] ) ) {
 		return false;
@@ -875,7 +927,9 @@ function abh_edition_identity( $fields ) {
 		"year"    => $fields["year"],
 		"country" => $fields["country"],
 		"label"   => abh_edition_norm_label( $fields["label"] ),
-		"upc"     => $fields["upc"],
+		// The barcode answers as the product, not as the string it was typed as,
+		// so a reject key and a match agree across UPC-A and its EAN-13 form.
+		"upc"     => abh_disc_upc_key( $fields["upc"] ),
 	);
 }
 
@@ -1303,14 +1357,19 @@ function abh_edition_fields_equal( $a, $b ) {
  *
  * Filling is the default. A provider that knows a country, a year, a barcode, or
  * a disc count for an edition the row on file left blank is believed, and the
- * blank is closed. Geography is the exception, because the two fields are not
- * independent claims: a country and a region describe the same pressing, so a
- * Region 2 code on a United States row is not a second fact but a contradiction,
- * and writing it would leave the row answering its own question twice. See
- * abh_disc_region_fits_country().
+ * blank is closed. Two fields are the exceptions. Geography is one, because the
+ * two fields are not independent claims: a country and a region describe the
+ * same pressing, so a Region 2 code on a United States row is not a second fact
+ * but a contradiction, and writing it would leave the row answering its own
+ * question twice. See abh_disc_region_fits_country().
+ *
+ * The year is the other. No Blu-ray shipped in 1974, so a 1974 film's Blu-ray
+ * offered as a 1974 pressing is repeating the film's own year rather than
+ * dating the disc, and the row would then file below formats it postdates. See
+ * abh_edition_year_plausible().
  *
  * @param array  $base  The row on file, as it stands.
- * @param string $key   country|region.
+ * @param string $key   country|region|year, or any other field.
  * @param string $value The value that wants to fill it.
  * @return bool
  */
@@ -1319,6 +1378,9 @@ function abh_edition_fill_guard( $base, $key, $value ) {
 	$value = trim( (string) $value );
 	if ( $value === "" ) {
 		return false;
+	}
+	if ( $key === "year" ) {
+		return abh_edition_year_plausible( $value, abh_edition_field_value( $base, "format" ) );
 	}
 	if ( $key !== "country" && $key !== "region" ) {
 		return true;
@@ -2997,9 +3059,17 @@ function abh_edition_admin_script() {
       discs: get(row, "discs")
     };
   }
+  function upcKey(v) {
+    var d = String(v || "").replace(/\D/g, "");
+    if (!d) return "";
+    while (d.length < 14) d = "0" + d;
+    return d;
+  }
   function dataMatch(a, b) {
-    var upcA = String(a && a.upc ? a.upc : "").replace(/\D/g, "");
-    var upcB = String(b && b.upc ? b.upc : "").replace(/\D/g, "");
+    // A UPC-A and its EAN-13 form are one product: the code with a leading zero
+    // is not a second release, so both are padded to GTIN-14 before comparing.
+    var upcA = upcKey(a && a.upc);
+    var upcB = upcKey(b && b.upc);
     if (upcA && upcB && upcA === upcB) return true;
     if (String(a && a.format ? a.format : "") !== String(b && b.format ? b.format : "")) return false;
     var la = norm(a && a.label);

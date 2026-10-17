@@ -1203,7 +1203,40 @@ is_same( 'the database disc count is kept', '1', $confirmed['discs'] );
 is_same( 'and the barcode the database answered for', '012345678905', $confirmed['upc'] );
 is_same( 'a richer label still wins on its own rule', 'Kino Lorber', $confirmed['label'] );
 is_same( 'the other order lets the provider win, which is why the catalog leads', '1994', abh_edition_merge_fields( $ai_row, $db_row )['year'] );
-is_same( 'a blank the database left is still filled by the provider', '1994', abh_edition_merge_fields( array( 'format' => 'blu-ray', 'upc' => '012345678905', 'year' => '' ), $ai_row )['year'] );
+is_same( 'a blank the database left is still filled by the provider', '1994', abh_edition_merge_fields( array( 'format' => 'vhs', 'upc' => '012345678905', 'year' => '' ), array( 'format' => 'vhs', 'year' => '1994' ) )['year'] );
+is_same( 'but a year the format could not be pressed at is not a fill', '', abh_edition_merge_fields( array( 'format' => 'blu-ray', 'upc' => '012345678905', 'year' => '' ), $ai_row )['year'] );
+
+echo "\n== physical: a barcode names one product however it is written ==\n";
+// A twelve-digit UPC-A and its thirteen-digit EAN-13 form are the same code with
+// a leading zero, so the same disc read off two pages is one release. Messiah of
+// Evil carried exactly that pair twice on one film — 760137152804 and
+// 0760137152804 — which is what the raw string comparison let through.
+is_same( 'a UPC-A and its EAN-13 form key alike', abh_disc_upc_key( '760137152804' ), abh_disc_upc_key( '0760137152804' ) );
+is_same( 'as do the same digits behind two zeros', abh_disc_upc_key( '012236112662' ), abh_disc_upc_key( '0012236112662' ) );
+is_same( 'the key is the code padded, so a barcode still reads as itself', '00760137152804', abh_disc_upc_key( '760137152804' ) );
+is_same( 'and an empty barcode keys as empty', '', abh_disc_upc_key( ' ' ) );
+is_true(
+	'so the same Radiance Blu-ray is a duplicate of itself',
+	abh_edition_likely_duplicate(
+		array( 'format' => 'blu-ray', 'label' => 'Radiance', 'upc' => '0760137152804' ),
+		array( 'format' => 'blu-ray', 'label' => 'Radiance Films', 'year' => '1974', 'country' => 'US', 'upc' => '760137152804' )
+	)
+);
+is_same(
+	'while codes one digit apart still name two releases',
+	false,
+	abh_edition_likely_duplicate(
+		array( 'format' => 'blu-ray', 'upc' => '5060974680542' ),
+		array( 'format' => 'blu-ray', 'upc' => '5060974680559' )
+	)
+);
+is_true(
+	'and the identity an offer is matched by agrees across the two forms',
+	abh_edition_matches(
+		array( 'format' => 'blu-ray', 'upc' => '0760137152804' ),
+		array( 'format' => 'blu-ray', 'upc' => '760137152804' )
+	)
+);
 
 // The direction above is the merge's; the wrapper is what puts the catalog first,
 // so it is run end to end with the lookup answered from the queue. A wrapper that
@@ -1292,8 +1325,10 @@ is_true( 'in that order', strpos( $provider_leg, 'abh_claude_edition_media_years
 echo "\n== physical: the shelf reads newest first, then the modern format ==\n";
 // A year cannot separate two presses of the same film, and a source that dates
 // nothing leaves a whole list undecided, so the format decides within a year and
-// among the undated rows: 4K, Blu-ray, DVD, VHS, Betamax, LaserDisc, then
-// whatever else. A year still outranks it: a 1998 tape comes before an undated 4K.
+// a row with no year is filed at the earliest year its format could exist. That
+// is what keeps a Blu-ray from being listed behind a 1997 LaserDisc: a Blu-ray
+// cannot predate 2006, so it is filed above it. A real year still outranks the
+// guess: a 1998 tape comes before an undated 4K.
 is_same( '4K leads', 0, abh_disc_format_rank( 'uhd' ) );
 is_same( 'Blu-ray next', 1, abh_disc_format_rank( 'blu-ray' ) );
 is_same( 'then DVD', 2, abh_disc_format_rank( 'dvd' ) );
@@ -1301,13 +1336,31 @@ is_same( 'then VHS', 3, abh_disc_format_rank( 'vhs' ) );
 is_same( 'then LaserDisc', 5, abh_disc_format_rank( 'laserdisc' ) );
 is_same( 'a label a legacy row stores as its key sorts the same', 1, abh_disc_format_rank( 'Blu-ray' ) );
 is_same( 'an unknown format sorts behind them all', 7, abh_disc_format_rank( 'minidisc' ) );
+// The filing year a row with no year is given, and the promise it makes: never
+// earlier than the year the format first existed, and still in format order.
+is_same( 'an undated Blu-ray is filed at the year Blu-rays began', 2006, abh_disc_format_shelf_year( 'blu-ray' ) );
+is_same( 'an undated 4K at 2016', 2016, abh_disc_format_shelf_year( 'uhd' ) );
+is_same( 'an undated DVD at 1997', 1997, abh_disc_format_shelf_year( 'dvd' ) );
+is_same( 'an unknown format has no year to be filed at', 0, abh_disc_format_shelf_year( 'minidisc' ) );
+$never_predates = true;
+$still_in_order = true;
+$previous_year  = PHP_INT_MAX;
+foreach ( array_keys( abh_disc_formats() ) as $key ) {
+	$floor  = abh_edition_format_year_floor( $key );
+	$filed  = abh_disc_format_shelf_year( $key );
+	$never_predates = $never_predates && ( $filed < 1 || $filed >= $floor );
+	$still_in_order = $still_in_order && $filed < $previous_year;
+	$previous_year  = $filed;
+}
+is_true( 'no undated format is filed before the year it could exist', $never_predates );
+is_true( 'and the filing years keep the format order usable', $still_in_order );
 $shelf = array(
 	array( 'label' => 'vhs 1998', 'year' => '1998', 'format' => 'vhs' ),
 	array( 'label' => 'dvd undated', 'year' => '', 'format' => 'dvd' ),
 	array( 'label' => 'uhd undated', 'year' => '', 'format' => 'uhd' ),
 	array( 'label' => 'bd 2010', 'year' => '2010', 'format' => 'blu-ray' ),
 	array( 'label' => 'dvd 2010', 'year' => '2010', 'format' => 'dvd' ),
-	array( 'label' => 'ld undated', 'year' => '', 'format' => 'laserdisc' ),
+	array( 'label' => 'ld 1997', 'year' => '1997', 'format' => 'laserdisc' ),
 	array( 'label' => 'bd undated', 'year' => '', 'format' => 'blu-ray' ),
 	array( 'label' => 'uhd 2023', 'year' => '2023', 'format' => 'uhd' ),
 	array( 'label' => 'beta undated', 'year' => '', 'format' => 'betamax' ),
@@ -1328,9 +1381,30 @@ foreach ( $shelf_keys as $pair ) {
 	$shelf_order[] = $pair[1];
 }
 is_same(
-	'the list reads 2023, then 2010 by format, then 1998, then the undated by format',
-	array( 'uhd 2023', 'bd 2010', 'dvd 2010', 'other 2010', 'vhs 1998', 'uhd undated', 'bd undated', 'dvd undated', 'beta undated', 'ld undated' ),
+	'the list reads 2023, then the undated 4K at 2016, then 2010 by format, then an undated Blu-ray above the 1997 LaserDisc, then the tapes',
+	array( 'uhd 2023', 'uhd undated', 'bd 2010', 'dvd 2010', 'other 2010', 'bd undated', 'vhs 1998', 'ld 1997', 'dvd undated', 'beta undated' ),
 	$shelf_order
+);
+is_true(
+	'an undated Blu-ray reads above a dated 1997 LaserDisc, not behind it',
+	abh_edition_shelf_order(
+		abh_edition_shelf_key( array( 'year' => '', 'format' => 'blu-ray' ) ),
+		abh_edition_shelf_key( array( 'year' => '1997', 'format' => 'laserdisc' ) )
+	) < 0
+);
+is_true(
+	'an undated 4K is filed at 2016, so it reads above a 1998 tape',
+	abh_edition_shelf_order(
+		abh_edition_shelf_key( array( 'year' => '', 'format' => 'uhd' ) ),
+		abh_edition_shelf_key( array( 'year' => '1998', 'format' => 'vhs' ) )
+	) < 0
+);
+is_true(
+	'a dated row wins the year it shares with an undated one',
+	abh_edition_shelf_order(
+		abh_edition_shelf_key( array( 'year' => '1997', 'format' => 'dvd' ) ),
+		abh_edition_shelf_key( array( 'year' => '', 'format' => 'dvd' ) )
+	) < 0
 );
 is_same( 'what is left of a tie falls to the newest row', 3, abh_edition_shelf_order( array( 2010, 'dvd', 10 ), array( 2010, 'dvd', 13 ) ) );
 $grouped = abh_physical_group_editions(
@@ -1341,8 +1415,9 @@ $grouped = abh_physical_group_editions(
 		array( 'format' => 'vhs', 'year' => '1998', 'label' => 'Tape 1998' ),
 	)
 );
-is_same( 'the grouped summary keeps the page order', 'BD 2010', $grouped['current'][0]['label'] );
-is_same( 'and puts the undated row last', 'UHD undated', $grouped['current'][2]['label'] );
+is_same( 'the grouped summary keeps the page order', 'UHD undated', $grouped['current'][0]['label'] );
+is_same( 'and the same-year pair by format', 'BD 2010', $grouped['current'][1]['label'] );
+is_same( 'down to the DVD', 'DVD 2010', $grouped['current'][2]['label'] );
 is_same( 'while the tape is summarized rather than listed', array( 'vhs' => 'VHS' ), $grouped['obsolete'] );
 
 echo "\n------------------------------\n";

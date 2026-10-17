@@ -220,8 +220,9 @@ spends nothing.
 ```bash
 # Offline: the meter, the request builder, the disc search's routing, the
 # barcode a database answers for — the lookup included, with its own HTTP call
-# answered from the queue — and the shelf order a disc list reads in, against a
-# stub WordPress. 404 assertions, no site.
+# answered from the queue — the barcode that is one product in either form, and
+# the shelf order a disc list reads in, against a stub WordPress. 422
+# assertions, no site.
 docker run --rm -v "$PWD":/app php:7.4-cli php /app/tests/support/claude-meter.php
 
 # Live: the real options and the real request builder, switched to each provider in
@@ -248,7 +249,8 @@ docker exec -e ABH_TEST_ACTION=barcode \
   wp --allow-root eval-file /www/kinsta/public/anywherebuthollywood/tests/support/physical.php
 
 # Live: the order a film's disc list reads in, read back through the query the
-# page prints from — newest release year first, undated rows last, and the format
+# page prints from — newest year first, a row with no year filed at the year its
+# format began (so a Blu-ray never sits behind a 1997 LaserDisc), and the format
 # deciding within a year (4K, Blu-ray, DVD, VHS, Betamax, LaserDisc, other). The
 # widest list it read comes back as year:format pairs. Prints ABH_JSON: for the
 # spec above.

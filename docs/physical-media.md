@@ -159,19 +159,39 @@ whose year repeats the film's own year on a format that did not exist yet, since
 shipped in 1994 and no DVD in 1994, so a 1994 film's row claiming 1994 is the theatrical year
 rather than a date (`abh_edition_format_year_floor()` / `abh_edition_year_plausible()`). A VHS
 carrying the film's own year is left alone, because that year is possible. The film's year is on
-the film; repeating it on every edition adds nothing, so an empty year is the better answer.
+the film; repeating it on every edition adds nothing, so an empty year is the better answer. The
+same test holds a merge back: `abh_edition_fill_guard()` will not let a fill write a year the
+format could not have been pressed at, so a 1974 film's Blu-ray cannot be handed a 1974 date by
+its own provider row.
+
+**A barcode names a product, not a string.** The same code prints as twelve digits on US
+packaging and as thirteen with a leading zero on a European listing, so `760137152804` and
+`0760137152804` are one Radiance Blu-ray, not two. `abh_disc_upc_key()` pads every code to
+GTIN-14 before it is compared, and that one key answers both questions the site asks of a
+barcode — whether a search is offering a row already on file (`abh_edition_likely_duplicate()`)
+and whether two rows are one edition (`abh_edition_identity()`, and so `abh_edition_matches()`
+and the reject key). The row keeps the digits it was entered with; the key is for comparison
+only, so the barcode a reader is shown is the one on the box. The disc form's own duplicate check
+in the browser (`dataMatch()`) pads the same way, so the form and the import agree. Padding only
+adds zeros, so two different products never meet, and an EAN-8 keeps a space of its own.
 
 ## 3. The per-film catalog, made worth looking at
 
 Today the section is a list of grey text lines (`<p class="abh-disc-main">`), ordered by
-edition year, newest first, rows with no year last (`abh_disc_query()`). A year cannot
-separate two presses of the same film, and a source that dates nothing would leave a whole
-list undecided, so the format decides within a year and among the undated rows:
-`abh_disc_format_rank()` — 4K UHD, Blu-ray, DVD, VHS, Betamax, LaserDisc, then anything
-else — compared by `abh_edition_shelf_order()`, which the grouped summary beside the list
-reads through too, the newest row breaking what is left of a tie. That is a real ordering,
-but a year still cannot tell a `coming soon` apart from a `long gone`: both are just years.
-Three changes.
+edition year, newest first (`abh_disc_query()`). A year cannot separate two presses of the
+same film, and a source that dates nothing would leave a whole list undecided, so two things
+settle it. First, a row with no year is still a row with a *format*, and a format has an
+earliest year it could exist at all: `abh_disc_format_shelf_year()` files the row there —
+4K 2016, Blu-ray 2006, DVD 1997, and the three tape-and-disc formats that shared a shelf
+nudged to VHS 1980, Betamax 1979, LaserDisc 1978, none of them earlier than
+`abh_edition_format_year_floor()` says they could be. So an undated Blu-ray reads above a
+1997 LaserDisc and an undated 4K above a 1998 tape, because neither could be that old; a
+format is never filed behind a year it predates. Second, within one year the format decides
+— `abh_disc_format_rank()`, 4K UHD, Blu-ray, DVD, VHS, Betamax, LaserDisc, then anything
+else — with a dated row ahead of one whose year had to be guessed. `abh_edition_shelf_order()`
+compares the two, and the grouped summary beside the list reads through it too, the newest
+row breaking what is left of a tie. That is a real ordering, but a year still cannot tell a
+`coming soon` apart from a `long gone`: both are just years. Three changes.
 
 **Art-led rows.** Cover art on the left at a fixed aspect, the facts on the right: edition
 name, format chip, label, country and region, street date, and a **status chip**. Where there

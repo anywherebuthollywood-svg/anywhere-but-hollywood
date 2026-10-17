@@ -2987,13 +2987,18 @@ if ( $action === 'release-order' ) {
 	// The rule itself is pinned in the offline meter. This reads the list the
 	// page prints — abh_disc_query(), in the order the markup loops over — and
 	// checks the invariants off the result rather than against the comparator's
-	// own answer: no dated row after an undated one, no newer year after an
-	// older one, and within a year (or between two undated rows) the format
-	// ranked 4K, Blu-ray, DVD, VHS, Betamax, LaserDisc, other.
+	// own answer: filing years never step back up the list, a dated row wins its
+	// own year against an undated one, and within a year the format ranked 4K,
+	// Blu-ray, DVD, VHS, Betamax, LaserDisc, other. The row's filing year is the
+	// year it carries, or the year its format began when it carries none, which
+	// is what stops a Blu-ray being listed behind a 1997 LaserDisc.
 	$checked    = 0;
 	$same_year  = 0;
 	$undated    = 0;
 	$violations = 0;
+	$above      = 0;
+	$lifted     = '';
+	$lift_order = array();
 	$sample     = array();
 	$widest     = 0;
 	foreach ( abh_movies_with_editions() as $movie_id ) {
@@ -3005,30 +3010,41 @@ if ( $action === 'release-order' ) {
 		$prev = null;
 		$read = array();
 		foreach ( $discs as $disc ) {
-			$format = (string) abh_disc_meta( $disc->ID, 'abh_disc_format' );
-			$year   = (int) abh_disc_meta( $disc->ID, 'abh_disc_year' );
-			$rank   = abh_disc_format_rank( $format );
-			$read[] = $year . ':' . $format;
+			$format  = (string) abh_disc_meta( $disc->ID, 'abh_disc_format' );
+			$year    = (int) abh_disc_meta( $disc->ID, 'abh_disc_year' );
+			$guessed = $year < 1;
+			$filed   = $guessed ? abh_disc_format_shelf_year( $format ) : $year;
+			$rank    = abh_disc_format_rank( $format );
+			$read[]  = $year . ':' . $format;
 			if ( $prev !== null ) {
-				if ( $prev['year'] < 1 && $year >= 1 ) {
-					$violations++; // a dated row after the undated ones
-				} elseif ( $year > 0 && $year > $prev['year'] ) {
-					$violations++; // a newer release after an older one
-				}
-				if ( $year === $prev['year'] ) {
-					if ( $year >= 1 ) {
-						$same_year++;
-					} else {
-						$undated++;
-					}
-					if ( $rank < $prev['rank'] ) {
+				if ( $filed > $prev['filed'] ) {
+					$violations++; // a newer filing after an older one
+				} elseif ( $filed === $prev['filed'] ) {
+					if ( $prev['guessed'] > $guessed ) {
+						$violations++; // an undated row ahead of a dated one
+					} elseif ( $prev['guessed'] === $guessed && $rank < $prev['rank'] ) {
 						$violations++; // the vintage format ahead of the modern one
+					}
+					if ( $guessed && $prev['guessed'] ) {
+						$undated++;
+					} else {
+						$same_year++;
+					}
+				}
+				if ( $prev['guessed'] && ! $guessed && $prev['filed'] > $year ) {
+					// The case that started this: a format with no year filed
+					// above a dated row older than the year the format began.
+					$above++;
+					if ( '' === $lifted ) {
+						$lifted     = get_the_title( $movie_id );
+						$lift_order = $read;
 					}
 				}
 			}
 			$prev = array(
-				'year' => $year,
-				'rank' => $rank,
+				'filed'   => $filed,
+				'guessed' => $guessed,
+				'rank'    => $rank,
 			);
 		}
 		if ( count( $discs ) > $widest ) {
@@ -3041,6 +3057,9 @@ if ( $action === 'release-order' ) {
 			'movies'     => $checked,
 			'same_year'  => $same_year,
 			'undated'    => $undated,
+			'above'      => $above,
+			'lifted'     => $lifted,
+			'lift_order' => $lift_order,
 			'violations' => $violations,
 			'sample'     => $sample,
 		)

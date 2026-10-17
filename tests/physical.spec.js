@@ -1022,11 +1022,13 @@ test.describe('physical media refresh', () => {
   test('the disc list reads newest release first, then the modern format', () => {
     const check = wp('release-order');
     // Every film with more than one edition is read back through the query the
-    // page prints from, and the order is checked against the two rules rather
-    // than against the comparator's own answer: a dated row may not follow an
-    // undated one, a newer year may not follow an older one, and within a year
-    // (or between two undated rows) 4K comes before Blu-ray before DVD before
-    // the vintage formats.
+    // page prints from, and the order is checked against the rules rather than
+    // against the comparator's own answer: the year a row is filed at may not
+    // step back up the list, a dated row wins its own year against one that had
+    // to be guessed, and within a year 4K comes before Blu-ray before DVD before
+    // the vintage formats. A row with no year is filed at the year its format
+    // began, so no format can be listed behind a year it predates — the case
+    // that matters is a Blu-ray (2006) sitting above a 1997 LaserDisc.
     expect(check.movies).toBeGreaterThan(0);
     expect(check.violations).toBe(0);
     // The tie-breaks are exercised on real rows, not just in theory: the catalog
@@ -1034,6 +1036,11 @@ test.describe('physical media refresh', () => {
     // is dated, so both comparisons actually run.
     expect(check.same_year).toBeGreaterThan(0);
     expect(check.undated).toBeGreaterThan(0);
+    // And the guessed year is doing work: some undated row really is filed above
+    // a dated row older than the year its format began.
+    expect(check.above).toBeGreaterThan(0);
+    expect(check.lifted).toBeTruthy();
+    expect(check.lift_order.length).toBeGreaterThan(1);
     // The widest list it read comes back as year:format pairs in page order, so
     // a failure shows the order that was wrong.
     expect(check.sample.length).toBeGreaterThan(1);
