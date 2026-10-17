@@ -282,12 +282,29 @@ function abh_movie_ensure_physical_editions( $movie_id, $prompt = "" ) {
 	if ( function_exists( "set_time_limit" ) ) {
 		set_time_limit( 180 );
 	}
+	// The receipt is for this search alone: a draft may run after a fact check in
+	// the same request, and one search's pages are not another's.
+	if ( function_exists( "abh_claude_search_sources_reset" ) ) {
+		abh_claude_search_sources_reset();
+	}
 	$editions = abh_claude_request_physical( $facts, $examples, $prompt );
 	if ( function_exists( "abh_physical_quota_alert_raise" ) && is_wp_error( $editions ) ) {
 		abh_physical_quota_alert_raise( $editions );
 	}
 	if ( function_exists( "abh_physical_record_manual_search" ) ) {
 		abh_physical_record_manual_search( $movie_id, $editions );
+	}
+	// A draft's own search keeps its receipt the way the button's does: the
+	// pages the model read are stored on the film so the disc panel still has
+	// them the next time the film is opened, rather than only in the answer that
+	// listed them. A census of saved catalogs reads no pages, so it leaves the
+	// older receipt standing. See abh_edition_search_receipt_store().
+	if ( function_exists( "abh_edition_search_receipt_store" ) ) {
+		abh_edition_search_receipt_store(
+			$movie_id,
+			function_exists( "abh_claude_search_sources" ) ? abh_claude_search_sources() : array(),
+			function_exists( "abh_physical_provider" ) ? abh_physical_provider() : ""
+		);
 	}
 	if ( is_wp_error( $editions ) || ! is_array( $editions ) || ! $editions ) {
 		return array();
@@ -1043,11 +1060,14 @@ function abh_physical_thin_fallback_films( $limit = 12 ) {
 }
 
 /**
- * Ask the provider about one thin film and file what comes back.
+ * Ask about one thin film and file what comes back.
  *
- * Rows are merged through the same writer the catalogs use, so a staff edit, a
- * member listing, or a row an editor removed stays put. The count afterwards is
- * read from the disc rows on file, which is the number the notice shows.
+ * The search is the combined one: the databases, then the provider about what
+ * they left, with the rows the databases answered handed to the provider in its
+ * prompt. Rows are merged through the same writer the catalogs use, so a staff
+ * edit, a member listing, or a row an editor removed stays put. The count
+ * afterwards is read from the disc rows on file, which is the number the notice
+ * shows.
  *
  * @param int $movie_id
  * @return array{movie_id:int,asked:bool,before:int,after:int,added:int,error:string}
@@ -1082,7 +1102,14 @@ function abh_physical_thin_fallback_run( $movie_id ) {
 		set_time_limit( 180 );
 	}
 	$out["asked"] = true;
-	$editions     = abh_claude_physical_from_provider( $facts, $examples, $prompt );
+	// The combined search, the same one the Search Everything button presses:
+	// the databases first, in case a catalog has filled in since the notice went
+	// up, then the provider about what they left, told what they answered. A
+	// provider asked alone cannot see the rows on file, so it can only spend its
+	// searches finding them again.
+	$editions = function_exists( "abh_claude_request_physical" )
+		? abh_claude_request_physical( $facts, $examples, $prompt, "both" )
+		: abh_claude_physical_from_provider( $facts, $examples, $prompt );
 	if ( is_wp_error( $editions ) ) {
 		$out["error"] = $editions->get_error_message();
 		if ( function_exists( "abh_physical_quota_alert_raise" ) ) {

@@ -2281,7 +2281,7 @@ function abh_compose_writeup_page() {
 							</span>
 						<?php endif; ?>
 					</div>
-					<?php echo function_exists( 'abh_edition_admin_editor_html' ) ? abh_edition_admin_editor_html( $sticky_editions ) : ''; ?>
+					<?php echo function_exists( 'abh_edition_admin_editor_html' ) ? abh_edition_admin_editor_html( $sticky_editions, (int) $sticky_movie ) : ''; ?>
 					<?php if ( $physical_ready ) : ?>
 						<p class="description abh-claude-for-tmdb" id="abh_physical_status"><?php echo esc_html( $physical_status ); ?></p>
 					<?php endif; ?>

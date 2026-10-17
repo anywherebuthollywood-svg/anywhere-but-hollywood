@@ -65,6 +65,18 @@ movie editor and Compose draw a **Source:** line on each row (name linked where 
 is a page) and, after a search, a receipt above the list: *DeepSeek search read 6
 pages: …* with each page linked. Staff-only; nothing here reaches the movie page.
 
+That receipt is kept on the film, not only in the answer that drew it, in three meta
+keys of its own: `abh_edition_search_sources` (the pages, in the provider's order),
+`abh_edition_search_at`, and `abh_edition_search_provider`. Both panels read it back
+when they open the film and draw the same line with the search's own date — *DeepSeek
+search read 27 pages on 17 Oct 2026, 16:05: …* — so the pages read as the last search
+that read any rather than as the session reading them. A later search replaces the
+record when it read pages and leaves it alone when it read none. The receipt and a
+row's own page are separate records on purpose: a search reads more pages than it
+answers with, so the pages cannot be put back together from the rows. A search with no
+film behind it — a title typed by hand in Compose — has nowhere to put one and stores
+nothing. See `abh_edition_search_receipt_store()`.
+
 ## 1. Give the edition a clock
 
 Two fields and a history.
@@ -109,27 +121,44 @@ Ranked by what each can actually do, not by how complete it sounds.
 
 **Thin is two or fewer rows.** A film whose catalog answers with two rows or none is queued
 and the admin is told, once at page creation and again in the daily refresh when UPCMDB finds
-nothing. With **Physical Search Fallback** on, the daily pass asks the provider the disc search
-is set to about each of those films once (`abh_physical_thin_fallback_pass()`), merges what
-comes back through the catalogs' own writer, then drops the film from the notice when it lands
-above two rows, or keeps it there at a truer count and mails about it once. A queue entry
-someone has since filled past two rows is dropped, and one still inside the disc window is
-left alone. Run it by hand from the notice's **Search these now** button (four films a
-click) or `wp abh physical-thin-search [--limit=<n>] [--id=<n>] [--dry-run]`. Off — the
-default, because it spends money on a schedule — thin stays a notice and a by-hand job, and
-both of those runs say so rather than spending. The switch is the automatic side only: the
-per-film button below works with it off.
+nothing. With **Physical Search Fallback** on, the daily pass runs the combined search on each of
+those films once (`abh_physical_thin_fallback_pass()`): the databases, in case a catalog has
+filled in since the notice went up, then the provider about what they left, which is told what
+the databases answered. What comes back is merged through the catalogs' own writer, and then the
+film leaves the notice when it lands above two rows, or stays there at a truer count and is
+mailed about once. A queue entry someone has since filled past two rows is dropped, and one still
+inside the disc window is left alone. Run it by hand from the notice's **Search these now**
+button (four films a click) or `wp abh physical-thin-search [--limit=<n>] [--id=<n>]
+[--dry-run]`. Off — the default, because it spends money on a schedule — thin stays a notice and
+a by-hand job, and both of those runs say so rather than spending. The switch is the automatic
+side only: the per-film buttons below work with it off.
 
-**One film, on the button.** The same provider sits behind **Search With DeepSeek** (or
-Claude) in the **Disc editions** panel of the movie editor's Page writeup box, and in the
-same panel on Compose. It asks the provider alone, not the databases — the other two
-buttons in that row ask those — merges what comes back into the rows on screen, and stores
-nothing until you Update. All it needs is that provider's key saved: **Physical Search
-Fallback** is the automatic switch, so this button is live whether or not it is on, and it
-is greyed out only when the key is missing, with the reason in its tooltip. A film still
-inside its theatrical window answers empty and spends nothing. From the shell, the same call
-for one film is `wp abh physical-thin-search --id=<movie id>` — that one does read the
-switch, because it is the daily pass run by hand.
+**One film, on the buttons.** The **Disc editions** panel of the movie editor's Page writeup box
+and the same panel on Compose offer four searches. **Search Primary Database** and **Search
+backup databases** ask the catalogs alone. **Search With DeepSeek** (or Claude) asks the provider
+alone, without the databases. **Search Everything** is the combined search: the catalogs, then
+the provider about what they left, briefed on the rows the catalogs answered — the same path the
+daily pass runs, and the only manual trigger that asks both. Each merges what comes back into the
+rows on screen and stores nothing until you Update. All any of them needs is that source set up:
+**Physical Search Fallback** is the automatic switch, so the buttons are live whether or not it
+is on, and one is greyed out only when what it would ask is missing, with the reason in its
+tooltip. A film still inside its theatrical window answers empty and spends nothing. From the
+shell, the same call for one film is `wp abh physical-thin-search --id=<movie id>` — that one
+does read the switch, because it is the daily pass run by hand.
+
+**What the second opinion is told.** A draft's disc search asks the databases first and reaches the
+provider only when they come up short; Search Everything and the daily pass ask both by design. In
+every one of those the provider is answering an answer, and it used to be sent the film's facts and
+the staff prompt and nothing else, which meant its searches went on re-finding rows already on file
+and a barcode it got wrong had nothing to be checked against.
+`abh_claude_physical_known_block()` writes those rows into the prompt: one line per row as the
+editor summarizes it, then the disc count, the box it came in, the country and the catalog it
+came from, `no barcode` where the barcode is the thing to find, and a closing line naming the
+modern formats with no row at all. The block is an addition rather than a replacement. The system
+prompt still asks for the separate tape and LaserDisc pass, the list is capped so a long one
+cannot crowd the prompt, and the merge behind the answer still keeps the catalog's row, so a
+provider that does not send one back cannot lose it. **Search With DeepSeek** asks the provider
+alone, so it is not briefed: there is no catalog answer for its rows to be merged with.
 
 **On Blu-ray.com.** It is a forum with a database bolted on. There is no API and no curation,
 which are two separate problems and neither is fixed by scraping harder: its rows would need

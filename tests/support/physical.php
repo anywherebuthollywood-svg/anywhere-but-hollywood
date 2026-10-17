@@ -1662,11 +1662,14 @@ if ( $action === 'thin-alert' ) {
  * The daily fallback for films the databases answered with two or fewer disc
  * editions: who is asked, what gets filed, who leaves the notice, who is told.
  *
- * The provider is answered here through `pre_http_request`, so no key is spent
- * and the request that was built can be read back — the host, the key, the model,
- * the search budget — which is what proves there is no Claude call in this path
- * when the disc search is set to DeepSeek. The switch, the provider, the key
- * slot, the queues, the meter, and the fixture films are all put back as found.
+ * The search is the combined one, so the databases are answered empty here and
+ * the provider is answered through `pre_http_request`: no key is spent, and the
+ * request that was built can be read back — the host, the key, the model, the
+ * search budget — which is what proves there is no Claude call in this path
+ * when the disc search is set to DeepSeek. The catalogs are pinned to one
+ * database for the run, so the same calls are made on any site, and the switch,
+ * the provider, the key slot, the catalogs, the queues, the meter, and the
+ * fixture films are all put back as found.
  */
 if ( $action === 'thin-fallback' ) {
 	$names = array(
@@ -1677,11 +1680,33 @@ if ( $action === 'thin-fallback' ) {
 		'abh_physical_empty_queue',
 		'abh_physical_thin_fallback_last',
 		'abh_claude_usage',
+		'abh_physical_catalogs',
 	);
 	$was = array();
 	foreach ( $names as $name ) {
 		$was[ $name ] = get_option( $name, null );
 	}
+	update_option(
+		'abh_physical_catalogs',
+		array(
+			array(
+				'id'       => 'fallback1',
+				'provider' => 'upcmdb',
+				'fields'   => array( 'key' => 'PWUPCMDBKEY0000000000000000000001' ),
+				'enabled'  => true,
+			),
+		),
+		false
+	);
+	// A cached empty answer would answer UPCitemdb without asking it, so the
+	// call counts below would depend on what earlier runs cached. Clear them and
+	// every request this run makes is this run's own.
+	global $wpdb;
+	$wpdb->query(
+		"DELETE FROM {$wpdb->options}
+		 WHERE option_name LIKE '\\_transient\\_abh\\_upcitemdb\\_%'
+		    OR option_name LIKE '\\_transient\\_timeout\\_abh\\_upcitemdb\\_%'"
+	);
 
 	$mails  = array();
 	$record = function ( $args ) use ( &$mails ) {
@@ -1695,9 +1720,12 @@ if ( $action === 'thin-fallback' ) {
 	add_filter( 'wp_mail', $record, 5 );
 
 	// The canned answer: rows for a film that should fill up, and nothing at all
-	// for the one that should stay thin.
+	// for the one that should stay thin. A run asks the catalog first, so the
+	// catalog's own hosts are answered empty here and only the provider's calls
+	// take a canned answer; $asked counts those, not every request.
 	$sent   = array();
 	$answer = array();
+	$asked  = 0;
 	$reply  = function ( $body ) {
 		return array(
 			'headers'  => array(),
@@ -1707,9 +1735,16 @@ if ( $action === 'thin-fallback' ) {
 			'filename' => null,
 		);
 	};
-	$stub = function ( $preempt, $args, $url ) use ( &$sent, &$answer, $reply ) {
-		$call   = count( $sent );
-		$sent[] = array( 'url' => (string) $url, 'args' => $args );
+	$stub = function ( $preempt, $args, $url ) use ( &$sent, &$answer, &$asked, $reply ) {
+		$url    = (string) $url;
+		$sent[] = array( 'url' => $url, 'args' => $args );
+		if ( false !== strpos( $url, 'upcmdb' ) ) {
+			return $reply( wp_json_encode( array( 'results' => array() ) ) );
+		}
+		if ( false !== strpos( $url, 'upcitemdb' ) ) {
+			return $reply( wp_json_encode( array( 'code' => 'OK', 'total' => 0, 'items' => array() ) ) );
+		}
+		$call   = $asked++;
 		$canned = isset( $answer[ $call ] ) ? $answer[ $call ] : array();
 		$rows   = array();
 		foreach ( $canned as $row ) {
@@ -1785,13 +1820,26 @@ if ( $action === 'thin-fallback' ) {
 		'full_rows' => count( abh_edition_rows_for_movie( $full ) ),
 	);
 
+	// What the pass spends is counted by provider call, not by request: the
+	// combined search asks a catalog first, and the barcode checks ask one after.
+	$provider_calls = function () use ( &$sent ) {
+		$n = 0;
+		foreach ( $sent as $call ) {
+			if ( false !== strpos( (string) $call['url'], 'deepseek' ) ) {
+				$n++;
+			}
+		}
+		return $n;
+	};
+
 	// Off, the pass spends nothing and leaves the queues as they were.
 	update_option( 'abh_claude_physical_search', '0', false );
 	update_option( 'abh_physical_provider', 'deepseek', false );
 	$sent      = array();
+	$asked     = 0;
 	$mails     = array();
 	$off       = abh_physical_thin_fallback_pass( 12 );
-	$off_asked = count( $sent );
+	$off_asked = $provider_calls();
 	$off_queue = abh_physical_thin_queue_get();
 	$off_mails = count( $mails );
 	$off_error = isset( $off['error'] ) ? (string) $off['error'] : '';
@@ -1804,6 +1852,7 @@ if ( $action === 'thin-fallback' ) {
 	}
 	$key    = (string) get_option( 'abh_deepseek_api_key', '' );
 	$sent   = array();
+	$asked  = 0;
 	$mails  = array();
 	// The first film asked gets three rows and fills up; the second gets nothing
 	// and stays thin, which is the case the admin is mailed about.
@@ -1815,49 +1864,65 @@ if ( $action === 'thin-fallback' ) {
 		),
 		array(),
 	);
-	$on     = abh_physical_thin_fallback_pass( 12 );
-	$on_url = $sent ? (string) $sent[0]['url'] : '';
-	$on_body = $sent ? json_decode( (string) $sent[0]['args']['body'], true ) : array();
-	$on_body = is_array( $on_body ) ? $on_body : array();
+	$on      = abh_physical_thin_fallback_pass( 12 );
+	$on_body = array();
+	$on_url  = '';
+	$on_key  = '';
+	$on_home = false;
 	$on_queue = abh_physical_thin_queue_get();
 	$meter    = abh_claude_usage_store();
-	// The provider door and the catalogs behind it are counted apart: the pass
-	// asks the provider once per film, and then asks a database about each
-	// barcode the provider named, which is the check every looked-up code gets.
+	// The catalog half, the barcode checks and the provider are counted apart:
+	// the combined search asks the database about the film first, the provider
+	// once about what it left, and then a database about each barcode the
+	// provider named.
 	$on_requests = 0;
 	$on_catalog  = 0;
+	$on_upcmdb   = 0;
 	foreach ( $sent as $call ) {
-		if ( false !== strpos( (string) $call['url'], 'upcitemdb' ) ) {
+		$url = (string) $call['url'];
+		if ( false !== strpos( $url, 'upcmdb' ) ) {
+			$on_upcmdb++;
+			continue;
+		}
+		if ( false !== strpos( $url, 'upcitemdb' ) ) {
 			$on_catalog++;
-		} elseif ( false !== strpos( (string) $call['url'], 'deepseek' ) ) {
+			continue;
+		}
+		if ( false !== strpos( $url, 'deepseek' ) ) {
 			$on_requests++;
+			$on_url  = $url;
+			$on_key  = isset( $call['args']['headers']['x-api-key'] ) ? (string) $call['args']['headers']['x-api-key'] : '';
+			$on_home = isset( $call['args']['headers']['anthropic-workspace-id'] );
+			$on_body = json_decode( (string) $call['args']['body'], true );
 		}
 	}
+	$on_body     = is_array( $on_body ) ? $on_body : array();
 	$on_mails    = count( $mails );
 	$first_mail  = $mails ? $mails[0] : array();
-	$on_key      = $sent ? (string) $sent[0]['args']['headers']['x-api-key'] : '';
-	$on_home     = $sent && isset( $sent[0]['args']['headers']['anthropic-workspace-id'] );
 
 	// The film that stayed thin is asked again, and mailed about once only.
 	$sent         = array();
+	$asked        = 0;
 	$answer       = array( array() );
 	$second       = abh_physical_thin_fallback_pass( 12 );
-	$second_asked = count( $sent );
+	$second_asked = $provider_calls();
 	$mail_again   = count( $mails ) - $on_mails;
 
 	// A dry run lists the queue and spends nothing.
 	$sent      = array();
+	$asked     = 0;
 	$answer    = array( array( array( 'Blu-ray', 'Criterion', '099999999993' ) ) );
 	$dry       = abh_physical_thin_fallback_pass( 12, true );
-	$dry_asked = count( $sent );
+	$dry_asked = $provider_calls();
 	$dry_kept  = count( abh_physical_thin_queue_get() );
 
 	// One film by id, which is what the notice's button and --id=<n> run.
 	$one_line   = $make( 'ABH Playwright Fallback One', 0 );
 	$sent       = array();
+	$asked      = 0;
 	$answer     = array( array() );
 	$only       = abh_physical_thin_fallback_pass( 12, false, $one_line );
-	$only_asked = count( $sent );
+	$only_asked = $provider_calls();
 	$only_films = isset( $only['films'] ) ? count( $only['films'] ) : 0;
 
 	remove_filter( 'pre_http_request', $stub, 10 );
@@ -1875,6 +1940,7 @@ if ( $action === 'thin-fallback' ) {
 		'on_films'             => isset( $on['films'] ) ? count( $on['films'] ) : -1,
 		'on_requests'          => $on_requests,
 		'on_catalog_asks'      => $on_catalog,
+		'on_upcmdb_asks'       => $on_upcmdb,
 		'on_url'               => $on_url,
 		'on_deepseek_key'      => '' !== $on_key && $on_key === $key,
 		'on_anthropic_key'     => $on_home,
@@ -2876,6 +2942,212 @@ if ( $action === 'search-provider' ) {
 }
 
 /**
+ * The provider leg is told which rows the catalogs already answered.
+ *
+ * A draft's cascade asks the catalogs first and reaches the provider only when
+ * they come up short. Here UPCMDB answers with one DVD and UPCitemdb's quota
+ * refuses the HD pass, which is the case that reaches DeepSeek with a catalog
+ * row in hand: the prompt it is sent names that row, its barcode and the
+ * catalog behind it, and the formats nothing covers. A button press asks the
+ * provider alone, so that prompt carries no rows from a catalog its answer is
+ * never merged with. Every provider host is stubbed, so no key is spent and
+ * the bodies that went out can be read back.
+ */
+if ( $action === 'search-brief' ) {
+	$names = array( 'abh_physical_catalogs', 'abh_claude_physical_search', 'abh_physical_provider', 'abh_deepseek_api_key', 'abh_claude_usage' );
+	$was   = array();
+	foreach ( $names as $name ) {
+		$was[ $name ] = get_option( $name, null );
+	}
+
+	// A cached list from an earlier run would answer UPCitemdb without asking
+	// its host, and an empty list is not the refusal this test needs.
+	global $wpdb;
+	$wpdb->query(
+		"DELETE FROM {$wpdb->options}
+		 WHERE option_name LIKE '\\_transient\\_abh\\_upcitemdb\\_%'
+		    OR option_name LIKE '\\_transient\\_timeout\\_abh\\_upcitemdb\\_%'"
+	);
+
+	update_option(
+		'abh_physical_catalogs',
+		array(
+			array(
+				'id'       => 'brief1',
+				'provider' => 'upcmdb',
+				'fields'   => array( 'key' => 'PWUPCMDBKEY0000000000000000000001' ),
+				'enabled'  => true,
+			),
+			array(
+				'id'       => 'brief2',
+				'provider' => 'upcitemdb',
+				'fields'   => array( 'key' => 'PWUPCITEMDBKEY00000000000000000001' ),
+				'enabled'  => true,
+			),
+		),
+		false
+	);
+	update_option( 'abh_claude_physical_search', '1', false );
+	update_option( 'abh_physical_provider', 'deepseek', false );
+	if ( trim( (string) get_option( 'abh_deepseek_api_key', '' ) ) === '' ) {
+		update_option( 'abh_deepseek_api_key', 'sk-abhplaydeepseek', false );
+	}
+
+	$facts = array(
+		'title'    => 'ABH Playwright Brief Probe',
+		'year'     => '1998',
+		'director' => 'Probe Director',
+	);
+	$sent  = array();
+	$reply = function ( $body, $code = 200 ) {
+		return array(
+			'headers'  => array(),
+			'body'     => $body,
+			'response' => array( 'code' => $code, 'message' => $code === 200 ? 'OK' : 'Too Many Requests' ),
+			'cookies'  => array(),
+			'filename' => null,
+		);
+	};
+	$stub  = function ( $preempt, $args, $url ) use ( &$sent, $reply ) {
+		$url    = (string) $url;
+		$sent[] = array( 'url' => $url, 'args' => $args );
+		if ( false !== strpos( $url, 'api.deepseek.com' ) ) {
+			$rows = array(
+				array(
+					'format'     => 'blu-ray',
+					'label'      => '',
+					'year'       => '',
+					'country'    => '',
+					'region'     => '',
+					'upc'        => '',
+					'set'        => '',
+					'source'     => '',
+					'source_url' => '',
+				),
+			);
+			return $reply(
+				wp_json_encode(
+					array(
+						'stop_reason' => 'end_turn',
+						'content'     => array(
+							array( 'type' => 'text', 'text' => wp_json_encode( array( 'editions' => $rows ) ) ),
+						),
+						'usage'       => array(
+							'input_tokens'    => 900,
+							'output_tokens'   => 80,
+							'server_tool_use' => array( 'web_search_requests' => 2 ),
+						),
+					)
+				)
+			);
+		}
+		if ( false !== strpos( $url, 'api.upcitemdb.com' ) ) {
+			return $reply( wp_json_encode( array( 'code' => 'DAILY_LIMIT', 'message' => 'Daily limit reached.' ) ), 429 );
+		}
+		if ( false !== strpos( $url, 'upcmdb' ) ) {
+			$record = array(
+				'title'        => 'ABH Playwright Brief Probe',
+				'format'       => 'DVD',
+				'upc'          => '012345678905',
+				'publisher'    => 'Kino Lorber',
+				'release_year' => '2004',
+				'altYear'      => '1998',
+			);
+			return $reply( wp_json_encode( array( 'results' => array( $record ) ) ) );
+		}
+		return $preempt;
+	};
+
+	add_filter( 'pre_http_request', $stub, 10, 3 );
+	$cascade = abh_claude_request_physical( $facts, array(), '', 'all' );
+	$deep    = array();
+	foreach ( $sent as $call ) {
+		if ( false !== strpos( $call['url'], 'api.deepseek.com' ) && is_string( $call['args']['body'] ) ) {
+			$deep = (array) json_decode( $call['args']['body'], true );
+		}
+	}
+	$cascade_user = isset( $deep['messages'][0]['content'] ) ? (string) $deep['messages'][0]['content'] : '';
+	$cascade_sys  = isset( $deep['system'] ) ? (string) $deep['system'] : '';
+	$rows         = is_array( $cascade ) ? $cascade : array();
+	$formats      = array();
+	foreach ( $rows as $row ) {
+		$formats[] = isset( $row['format'] ) ? (string) $row['format'] : '';
+	}
+
+	// The button: the provider is asked alone, so there is nothing on file for
+	// it to be briefed on and no catalog is asked at all.
+	$sent  = array();
+	$alone = abh_claude_request_physical( $facts, array(), '', 'claude' );
+	$alone_body = $sent && is_string( $sent[0]['args']['body'] ) ? (array) json_decode( $sent[0]['args']['body'], true ) : array();
+	$alone_user = isset( $alone_body['messages'][0]['content'] ) ? (string) $alone_body['messages'][0]['content'] : '';
+	$alone_requests = count( $sent );
+	$catalog_calls = 0;
+	foreach ( $sent as $call ) {
+		if ( false !== strpos( $call['url'], 'upcmdb' ) || false !== strpos( $call['url'], 'upcitemdb' ) ) {
+			$catalog_calls++;
+		}
+	}
+
+	// The combined button, with the automatic switch off: the press is what
+	// authorizes the spend, so both halves run anyway, and the provider is
+	// briefed on the catalog's row as it was in the draft cascade.
+	update_option( 'abh_claude_physical_search', '0', false );
+	$sent  = array();
+	$both  = abh_claude_request_physical( $facts, array(), '', 'both' );
+	$both_catalogs = 0;
+	$both_provider = 0;
+	foreach ( $sent as $call ) {
+		if ( false !== strpos( $call['url'], 'upcmdb' ) || false !== strpos( $call['url'], 'upcitemdb' ) ) {
+			$both_catalogs++;
+			continue;
+		}
+		if ( false !== strpos( $call['url'], 'api.deepseek.com' ) ) {
+			$both_provider++;
+		}
+	}
+	remove_filter( 'pre_http_request', $stub, 10 );
+
+	foreach ( $was as $name => $value ) {
+		if ( null === $value ) {
+			delete_option( $name );
+			continue;
+		}
+		update_option( $name, $value, false );
+	}
+	$back = true;
+	foreach ( $was as $name => $value ) {
+		if ( get_option( $name, null ) !== $value ) {
+			$back = false;
+		}
+	}
+
+	abh_test_physical_json(
+		array(
+			'cascade_rows'     => count( $rows ),
+			'cascade_formats'  => $formats,
+			'briefed'          => false !== strpos( $cascade_user, 'Already on file' ),
+			'brief_row'        => false !== strpos( $cascade_user, "\n- DVD · " ),
+			'brief_upc'        => false !== strpos( $cascade_user, 'UPC 012345678905' ),
+			'brief_source'     => false !== strpos( $cascade_user, 'UPCMDB' ),
+			'brief_no_barcode' => false === strpos( $cascade_user, 'no barcode' ),
+			'brief_missing'    => false !== strpos( $cascade_user, 'Formats with nothing on file: 4K UHD, Blu-ray.' ),
+			'brief_after_film' => strpos( $cascade_user, 'Title: ABH Playwright Brief Probe' ) < strpos( $cascade_user, 'Already on file' ),
+			'brief_ends_json'  => 'Search first. Return JSON only.' === substr( $cascade_user, -strlen( 'Search first. Return JSON only.' ) ),
+			'system_clean'     => false === strpos( $cascade_sys, 'Already on file' ),
+			'alone_requests'   => $alone_requests,
+			'alone_rows'       => is_array( $alone ) ? count( $alone ) : 0,
+			'alone_briefed'    => false !== strpos( $alone_user, 'Already on file' ),
+			'alone_catalogs'   => $catalog_calls,
+			'both_catalogs'    => $both_catalogs,
+			'both_provider'    => $both_provider,
+			'both_rows'        => is_array( $both ) ? count( $both ) : 0,
+			'settings_back'    => $back,
+		)
+	);
+	return;
+}
+
+/**
  * A barcode a provider names is looked up, and the database that answers it is
  * what the row keeps.
  *
@@ -3338,6 +3610,177 @@ if ( $action === 'edition-provenance' ) {
 		$out['cleaned'] = true;
 	}
 	abh_test_physical_json( $out );
+	return;
+}
+
+/**
+ * A disc search's receipt is kept on the film.
+ *
+ * The panel draws the pages a search read from the answer itself, and the film
+ * keeps them: the same list, cleaned, with the provider and the search's own
+ * time. What is pinned here is the record's shape, the two ways it is left alone
+ * — a search that read nothing, and a film with no receipt at all — the cap, and
+ * the markup both panels render when they are opened fresh.
+ */
+if ( $action === 'search-receipt' ) {
+	$out   = array();
+	$movie = (int) wp_insert_post(
+		array(
+			'post_type'   => 'movie',
+			'post_status' => 'draft',
+			'post_title'  => 'ABH Playwright Search Receipt',
+		)
+	);
+	$other = (int) wp_insert_post(
+		array(
+			'post_type'   => 'movie',
+			'post_status' => 'draft',
+			'post_title'  => 'ABH Playwright No Receipt',
+		)
+	);
+	$pages = array(
+		array(
+			'url'   => 'https://en.wikipedia.org/wiki/Gymkata',
+			'title' => 'Gymkata - Wikipedia',
+			'host'  => 'en.wikipedia.org',
+		),
+		array(
+			'url'   => 'https://www.blu-ray.com/movies/ABH-Playwright-Receipt/111/',
+			'title' => 'ABH Playwright Receipt Blu-ray',
+			'host'  => 'www.blu-ray.com',
+		),
+		// The same page with a tracking query and a fragment is the page already
+		// in the list, and a page that is not a web page is not a page.
+		array(
+			'url'   => 'https://en.wikipedia.org/wiki/Gymkata?utm_source=deepseek#Cast',
+			'title' => 'Gymkata again',
+		),
+		array(
+			'url'   => 'javascript:alert(1)',
+			'title' => 'Not a page',
+		),
+	);
+	try {
+		$out['stored']       = abh_edition_search_receipt_store( $movie, $pages, 'deepseek' );
+		$record              = abh_edition_search_receipt( $movie );
+		$out['count']        = isset( $record['sources'] ) ? count( $record['sources'] ) : 0;
+		$out['provider']     = isset( $record['provider'] ) ? $record['provider'] : '';
+		$out['dated']        = ! empty( $record['at'] );
+		$out['first_url']    = isset( $record['sources'][0]['url'] ) ? $record['sources'][0]['url'] : '';
+		$out['first_host']   = isset( $record['sources'][0]['host'] ) ? $record['sources'][0]['host'] : '';
+		$out['second_title'] = isset( $record['sources'][1]['title'] ) ? $record['sources'][1]['title'] : '';
+		$note                = abh_edition_search_receipt_note( $record );
+		$out['note_head']    = false !== strpos( $note, 'DeepSeek search read 2 pages on ' );
+		$out['note_colon']   = ':' === substr( $note, -1 );
+		// The receipt is drawn from meta, so a panel opened later still has it,
+		// and a film with none keeps its box hidden and empty.
+		$html                 = abh_edition_search_receipt_html( $movie );
+		$out['html_link']     = false !== strpos( $html, 'href="https://en.wikipedia.org/wiki/Gymkata"' );
+		$out['html_title']    = false !== strpos( $html, '>Gymkata - Wikipedia</a>' );
+		$out['html_blank']    = false !== strpos( $html, 'target="_blank"' );
+		$out['html_dated']    = false !== strpos( $html, ' on ' );
+		$editor               = abh_edition_admin_editor_html( array(), $movie );
+		$out['editor_shown']  = false !== strpos( $editor, '<div id="abh_edition_sources"><span id="abh_edition_sources_list"><strong>' );
+		$out['editor_link']   = false !== strpos( $editor, 'href="https://www.blu-ray.com/movies/ABH-Playwright-Receipt/111/"' );
+		$empty_editor         = abh_edition_admin_editor_html( array(), $other );
+		$out['editor_hidden'] = false !== strpos( $empty_editor, '<div id="abh_edition_sources" hidden><span id="abh_edition_sources_list"></span></div>' );
+		$out['no_receipt']    = abh_edition_search_receipt( $other ) === array() && '' === abh_edition_search_receipt_html( $other );
+		// A search that read no pages writes nothing and leaves the dated receipt
+		// standing, provider and all.
+		$out['empty_store']   = abh_edition_search_receipt_store( $movie, array(), 'claude' );
+		$kept                 = abh_edition_search_receipt( $movie );
+		$out['kept_count']    = isset( $kept['sources'] ) ? count( $kept['sources'] ) : 0;
+		$out['kept_provider'] = isset( $kept['provider'] ) ? $kept['provider'] : '';
+		// A later search that read a page replaces it, with its own provider.
+		$out['replaced']     = abh_edition_search_receipt_store( $movie, array( array( 'url' => 'https://www.ebay.com/itm/1234567890', 'title' => 'eBay listing' ) ), 'claude' );
+		$new                 = abh_edition_search_receipt( $movie );
+		$out['new_count']    = isset( $new['sources'] ) ? count( $new['sources'] ) : 0;
+		$out['new_provider'] = isset( $new['provider'] ) ? $new['provider'] : '';
+		$out['new_note']     = 0 === strpos( abh_edition_search_receipt_note( $new ), 'Claude search read 1 page on ' );
+		// The cap is the disc search's own: a search reads more pages in one go
+		// than a fact check does.
+		$many = array();
+		for ( $i = 0; $i < abh_edition_search_receipt_limit() + 5; $i++ ) {
+			$many[] = array( 'url' => 'https://example.com/page/' . $i, 'title' => 'Page ' . $i );
+		}
+		abh_edition_search_receipt_store( $movie, $many, 'deepseek' );
+		$capped         = abh_edition_search_receipt( $movie );
+		$out['limit']   = abh_edition_search_receipt_limit();
+		$out['capped']  = isset( $capped['sources'] ) ? count( $capped['sources'] ) : 0;
+		$out['writeup'] = abh_writeup_sources_limit();
+		// With no film to hang a receipt on, nothing is stored.
+		$out['no_film'] = abh_edition_search_receipt_store( 0, $pages, 'deepseek' );
+	} finally {
+		foreach ( array_filter( array( $movie, $other ) ) as $movie_id ) {
+			wp_delete_post( (int) $movie_id, true );
+		}
+		$out['cleaned'] = true;
+	}
+	abh_test_physical_json( $out );
+	return;
+}
+
+/**
+ * A film already carrying a search receipt, for the two panels to open.
+ *
+ * The receipt is written the way a search writes it, and the film is left in
+ * place for the browser to load: `receipt-drop` takes it away again, from the
+ * id kept in an option so an aborted run cannot leave the film behind.
+ */
+if ( $action === 'receipt-panel' ) {
+	$was = (int) get_option( 'abh_playwright_receipt_movie', 0 );
+	if ( $was > 0 ) {
+		wp_delete_post( $was, true );
+		delete_option( 'abh_playwright_receipt_movie' );
+	}
+	$movie = (int) wp_insert_post(
+		array(
+			'post_type'   => 'movie',
+			'post_status' => 'draft',
+			'post_title'  => 'ABH Playwright Receipt Panel',
+		)
+	);
+	if ( $movie < 1 ) {
+		abh_test_physical_json( array( 'error' => 'Could not create the film.' ) );
+		return;
+	}
+	update_option( 'abh_playwright_receipt_movie', $movie, false );
+	$stored = abh_edition_search_receipt_store(
+		$movie,
+		array(
+			array(
+				'url'   => 'https://en.wikipedia.org/wiki/Gymkata',
+				'title' => 'Gymkata - Wikipedia',
+			),
+			array(
+				'url'   => 'https://www.blu-ray.com/movies/ABH-Playwright-Receipt/111/',
+				'title' => 'ABH Playwright Receipt Blu-ray',
+			),
+		),
+		'deepseek'
+	);
+	abh_test_physical_json(
+		array(
+			'id'     => $movie,
+			'stored' => (bool) $stored,
+			'note'   => abh_edition_search_receipt_note( abh_edition_search_receipt( $movie ) ),
+		)
+	);
+	return;
+}
+
+if ( $action === 'receipt-drop' ) {
+	$movie = (int) get_option( 'abh_playwright_receipt_movie', 0 );
+	if ( $movie > 0 ) {
+		wp_delete_post( $movie, true );
+	}
+	delete_option( 'abh_playwright_receipt_movie' );
+	abh_test_physical_json(
+		array(
+			'dropped' => $movie,
+			'gone'    => $movie > 0 && ! get_post( $movie ),
+		)
+	);
 	return;
 }
 

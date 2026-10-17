@@ -3551,12 +3551,170 @@ function abh_edition_admin_row_html( $row = array(), $index = 0 ) {
 }
 
 /**
- * Staff disc-edition editor for Compose and the movie writeup box.
+ * How many pages a film's disc-search receipt keeps.
  *
- * @param array $rows
+ * A disc search reads a page for every result it opens and one real search
+ * answered with twenty-seven, so this cap follows what a search reads rather
+ * than the fact check's, whose check reads a handful. It is a ceiling on the
+ * meta, not a ranking: the provider's own order is kept.
+ *
+ * @return int
+ */
+function abh_edition_search_receipt_limit() {
+	return 40;
+}
+
+/**
+ * The pages a disc search read, cleaned for the film's receipt.
+ *
+ * The same list the panel is handed with the answer, kept: the provider's own
+ * pages, with anything that is not a web page dropped and a page never listed
+ * twice. See abh_search_sources_clean().
+ *
+ * @param array $sources Rows as abh_claude_search_sources() returns them.
+ * @return array[] Rows of url, title, host.
+ */
+function abh_edition_search_receipt_clean( $sources ) {
+	if ( ! function_exists( "abh_search_sources_clean" ) ) {
+		return array();
+	}
+	return abh_search_sources_clean( $sources, abh_edition_search_receipt_limit() );
+}
+
+/**
+ * Keep the pages a disc search read on the film.
+ *
+ * A row keeps the one page it came from; this is everything the search looked
+ * at to answer, which is more than the rows and cannot be put back together
+ * from them. Without it the receipt exists only in the response that listed
+ * it, and closes with the panel.
+ *
+ * A search that read no pages writes nothing and leaves the older receipt
+ * standing: the receipt describes a search, not the film, and carries that
+ * search's own date. A search with no film behind it — a title typed by hand
+ * in Compose — has nowhere to put one and stores nothing.
+ *
+ * @param int    $movie_id
+ * @param array  $sources  Rows as abh_claude_search_sources() returns them.
+ * @param string $provider The disc-search provider's slug, deepseek or claude.
+ * @return bool Whether a receipt was written.
+ */
+function abh_edition_search_receipt_store( $movie_id, $sources, $provider = "" ) {
+	$movie_id = (int) $movie_id;
+	$sources  = abh_edition_search_receipt_clean( $sources );
+	if ( $movie_id < 1 || ! $sources ) {
+		return false;
+	}
+	update_post_meta( $movie_id, "abh_edition_search_sources", $sources );
+	update_post_meta( $movie_id, "abh_edition_search_at", time() );
+	update_post_meta( $movie_id, "abh_edition_search_provider", sanitize_key( (string) $provider ) );
+	return true;
+}
+
+/**
+ * The pages the last disc search that read any left on a film.
+ *
+ * Read defensively, like the writeup record: nothing here is edited by hand,
+ * so a URL that is not http(s) on the way back is dropped rather than linked.
+ *
+ * @param int $movie_id
+ * @return array Keys: sources, provider, at; empty when none is on file.
+ */
+function abh_edition_search_receipt( $movie_id ) {
+	$movie_id = (int) $movie_id;
+	if ( $movie_id < 1 ) {
+		return array();
+	}
+	$sources = abh_edition_search_receipt_clean( get_post_meta( $movie_id, "abh_edition_search_sources", true ) );
+	if ( ! $sources ) {
+		return array();
+	}
+	return array(
+		"sources"  => $sources,
+		"provider" => sanitize_key( (string) get_post_meta( $movie_id, "abh_edition_search_provider", true ) ),
+		"at"       => max( 0, (int) get_post_meta( $movie_id, "abh_edition_search_at", true ) ),
+	);
+}
+
+/**
+ * What a disc-search receipt says about itself, in one line.
+ *
+ * "DeepSeek search read 27 pages on 17 Oct 2026, 16:05:" — the date is the
+ * search's own, so a receipt left standing under a later search that read
+ * nothing says which search read it instead of reading as the newer one's.
+ * The panel's own script draws the same line without the date, because a
+ * search that has just answered cannot be mistaken for an older one.
+ *
+ * @param array $receipt As abh_edition_search_receipt() returns it.
+ * @return string One line, or "" when the receipt holds no pages.
+ */
+function abh_edition_search_receipt_note( $receipt ) {
+	$sources = ( is_array( $receipt ) && ! empty( $receipt["sources"] ) && is_array( $receipt["sources"] ) ) ? $receipt["sources"] : array();
+	if ( ! $sources ) {
+		return "";
+	}
+	$count = count( $sources );
+	$label = isset( $receipt["provider"] ) ? abh_disc_provider_label( (string) $receipt["provider"] ) : "";
+	$line  = $label !== "" ? $label : "The search";
+	$line .= " read " . $count . ( 1 === $count ? " page" : " pages" );
+	if ( ! empty( $receipt["at"] ) ) {
+		$line .= " on " . wp_date( "j M Y, H:i", (int) $receipt["at"] );
+	}
+	return $line . ":";
+}
+
+/**
+ * A receipt as the editor draws it: the line, then every page linked.
+ *
+ * The shape the panel's own script builds after a search, so the box reads the
+ * same whether it was filled live or read back from the film.
+ *
+ * @param array $receipt As abh_edition_search_receipt() returns it.
+ * @return string "" when the receipt holds no pages.
+ */
+function abh_edition_search_receipt_markup( $receipt ) {
+	$sources = ( is_array( $receipt ) && ! empty( $receipt["sources"] ) && is_array( $receipt["sources"] ) ) ? $receipt["sources"] : array();
+	if ( ! $sources ) {
+		return "";
+	}
+	$html = "<strong>" . esc_html( abh_edition_search_receipt_note( $receipt ) ) . "</strong> ";
+	foreach ( array_values( $sources ) as $i => $row ) {
+		if ( $i ) {
+			$html .= " · ";
+		}
+		$label = isset( $row["title"] ) && "" !== $row["title"] ? (string) $row["title"] : (string) $row["url"];
+		$html .= '<a href="' . esc_url( (string) $row["url"] ) . '" target="_blank" rel="noopener noreferrer"';
+		if ( ! empty( $row["title"] ) && ! empty( $row["host"] ) ) {
+			$html .= ' title="' . esc_attr( (string) $row["host"] ) . '"';
+		}
+		$html .= ">" . esc_html( $label ) . "</a>";
+	}
+	return $html;
+}
+
+/**
+ * A film's receipt as markup, for a panel that is rendering fresh.
+ *
+ * @param int $movie_id
  * @return string
  */
-function abh_edition_admin_editor_html( $rows = array() ) {
+function abh_edition_search_receipt_html( $movie_id ) {
+	return abh_edition_search_receipt_markup( abh_edition_search_receipt( $movie_id ) );
+}
+
+/**
+ * Staff disc-edition editor for Compose and the movie writeup box.
+ *
+ * The film's last search receipt is drawn from its own meta rather than left to
+ * the script, so the pages a search read are still on screen when the panel is
+ * opened again. An editor with no film behind it passes 0 and starts with the
+ * box empty and hidden until a search fills it.
+ *
+ * @param array $rows
+ * @param int   $movie_id
+ * @return string
+ */
+function abh_edition_admin_editor_html( $rows = array(), $movie_id = 0 ) {
 	$rows = array_values( (array) $rows );
 	if ( ! $rows ) {
 		$rows[] = array();
@@ -3568,7 +3726,11 @@ function abh_edition_admin_editor_html( $rows = array() ) {
 		$html .= abh_edition_admin_row_html( $row, $i );
 	}
 	$html .= "</div>";
-	$html .= '<div id="abh_edition_sources" hidden><span id="abh_edition_sources_list"></span></div>';
+	// The pages the film's last search read, when one is on file: drawn from
+	// meta rather than the script, so a panel opened later still carries the
+	// receipt, and replaced by the script's own line when a search answers.
+	$receipt = abh_edition_search_receipt_html( (int) $movie_id );
+	$html .= '<div id="abh_edition_sources"' . ( $receipt !== "" ? "" : " hidden" ) . '><span id="abh_edition_sources_list">' . $receipt . "</span></div>";
 	$html .= '<div id="abh_edition_prior" hidden><p class="description" style="margin:0 0 .35rem">Search found editions you previously removed. Restore one to put it back in the list before you save.</p><ul id="abh_edition_prior_list"></ul></div>';
 	$html .= '<div id="abh_edition_removed"></div>';
 	$html .= '<p><button type="button" class="button" id="abh_edition_add">Add edition</button></p>';
@@ -4002,17 +4164,19 @@ function abh_edition_admin_script() {
   }
   // The pages a searching provider actually read, listed above the list. It is
   // the search's own receipt rather than a row's: a row keeps the single page it
-  // came from, and this is everything the provider looked at to answer.
+  // came from, and this is everything the provider looked at to answer. The film
+  // keeps the same list, so the box is drawn from meta when the panel opens and
+  // this is only what a search that just answered replaces it with.
   function showSources(list, label) {
     var box = document.getElementById("abh_edition_sources");
     var out = document.getElementById("abh_edition_sources_list");
     if (!box || !out) return;
-    out.innerHTML = "";
     var rows = Array.isArray(list) ? list.filter(function (src) { return src && src.url; }) : [];
-    if (!rows.length) {
-      box.hidden = true;
-      return;
-    }
+    // A search that read no pages leaves whatever receipt is already there
+    // standing: it carries the date of the search that read those pages, and
+    // hiding it would say the film never had one.
+    if (!rows.length) return;
+    out.innerHTML = "";
     var head = document.createElement("strong");
     head.textContent = (label ? String(label) : "The search") + " read " + rows.length + (rows.length === 1 ? " page" : " pages") + ": ";
     out.appendChild(head);

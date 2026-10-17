@@ -504,12 +504,17 @@ function abh_physical_catalog_entry_labels() {
 /**
  * A posted search source, whitelisted. Anything else means the full cascade.
  *
+ * 'both' is the combined search an editor asks for by hand or the daily pass
+ * runs: the databases first, then the provider about what they left, whether or
+ * not the databases answered well. 'all' is the same cascade with the automatic
+ * side's rule, which stands the provider down once the catalogs have answered.
+ *
  * @param mixed $source
- * @return string primary|backup|claude|all
+ * @return string primary|backup|claude|both|all
  */
 function abh_physical_search_source( $source ) {
 	$source = is_string( $source ) ? sanitize_key( $source ) : '';
-	return in_array( $source, array( 'primary', 'backup', 'claude' ), true ) ? $source : 'all';
+	return in_array( $source, array( 'primary', 'backup', 'claude', 'both' ), true ) ? $source : 'all';
 }
 
 /**
@@ -811,6 +816,21 @@ function abh_physical_search_buttons() {
 	if ( $idle_backups ) {
 		$backup_help .= ( $backup_help === '' ? '' : ' ' ) . 'Skipped until set up: ' . implode( ', ', $idle_backups ) . '.';
 	}
+	// The combined search: every database, then the provider about what they
+	// left. It needs both halves to be a combined search at all, so it is ready
+	// only when a database can answer and the provider has its key; the help
+	// line says which half is missing rather than letting a press do nothing.
+	$both_names = array();
+	if ( $primary_ready ) {
+		$both_names[] = $primary;
+	}
+	$both_names = array_merge( $both_names, $ready_backups );
+	$both_help  = 'Asks ' . ( $both_names ? implode( ', ', $both_names ) : 'the databases' ) . ', then ' . $provider . ' about what they miss.';
+	if ( ! $claude_ready ) {
+		$both_help = 'Add a ' . $provider . ' API key under Settings → Writeup drafts. With it, this asks the databases and ' . $provider . ' in one search.';
+	} elseif ( ! $both_names ) {
+		$both_help = 'Turn on a database under Settings → Writeup drafts. With one on, this asks it and ' . $provider . ' in one search.';
+	}
 	return array(
 		'primary' => array(
 			'label' => 'Search Primary Database',
@@ -828,6 +848,11 @@ function abh_physical_search_buttons() {
 			'help'  => $claude_ready
 				? 'Asks ' . $provider . ', without the databases.'
 				: 'Add a ' . $provider . ' API key under Settings → Writeup drafts.',
+		),
+		'both'    => array(
+			'label' => 'Search Everything',
+			'ready' => $both_names !== array() && $claude_ready,
+			'help'  => $both_help,
 		),
 	);
 }

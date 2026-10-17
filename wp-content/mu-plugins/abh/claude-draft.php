@@ -854,7 +854,7 @@ function abh_claude_settings_page() {
 	echo '<p class="description">Who answers <strong>Search With ...</strong> on the movie editor and Compose, which asks it alone, and the automatic fallback below when that is on; it does not have to be the same provider as the fact check. Claude is the default and uses the model above. DeepSeek uses the DeepSeek model below and runs its own web search, which bills nothing for the searches themselves, so a disc search costs a fraction of a cent; its key has to be saved below.</p>';
 	echo '</td></tr><tr><th>Physical Search Fallback</th><td>';
 	echo '<label><input type="checkbox" name="abh_claude_physical_search" value="1"' . checked( abh_claude_physical_search_enabled(), true, false ) . ' /> Let the automatic searches fall back to Claude or DeepSeek</label>';
-	echo '<p class="description">Off by default, because it spends money without being asked. On, the provider above answers the searches this site runs on its own: drafting a writeup for a film with no editions, the daily pass over every film the databases answered with two or fewer, and the <strong>Search these now</strong> button on the notice those films raise, four films a click. Off, those paths stay on the databases alone, and nothing is spent on the clock. The <strong>Search With ...</strong> button on the movie editor and Compose never reads this switch: it asks the provider above about the one film you name, whenever that provider’s key is saved. <code>wp abh physical-thin-search</code> runs the daily pass by hand.</p>';
+	echo '<p class="description">Off by default, because it spends money without being asked. On, the provider above answers the searches this site runs on its own: drafting a writeup for a film with no editions, and the daily pass over every film the databases answered with two or fewer, which asks the databases again and then the provider about what they left; that pass is also the <strong>Search these now</strong> button on the notice those films raise, four films a click. Off, those paths stay on the databases alone, and nothing is spent on the clock. The buttons on the movie editor and Compose never read this switch: <strong>Search With ...</strong> asks the provider alone, and <strong>Search Everything</strong> asks the databases and then the provider, both about the one film you name, whenever that provider’s key is saved. <code>wp abh physical-thin-search</code> runs the daily pass by hand.</p>';
 	echo '</td></tr><tr><th>Plot Facts</th><td>';
 	echo '<label><input type="checkbox" name="abh_claude_plot_facts" value="1"' . checked( abh_claude_plot_facts_enabled(), true, false ) . ' /> Let Compose reduce a synopsis to plot facts</label>';
 	echo '<p class="description">Off by default, because it spends money. On, plot beats are distilled from the synopsis and kept on each film: <strong>Reduce to plot facts</strong> in the Film Facts panel does it by hand, and so does the first draft for a film that has none, a synopsis arriving from TMDB, and the nightly refresh when a synopsis moves. One Haiku call per film, then kept, so drafting again costs nothing. The beats are what the writeup prompt may use; the synopsis itself never reaches it. Run <code>wp abh seed-plot-facts --dry-run</code> to see what an existing library would cost.</p>';
@@ -2613,14 +2613,115 @@ function abh_claude_physical_paragraph_rules() {
 }
 
 /**
+ * The rows already on file, written into the disc search's prompt.
+ *
+ * A draft's disc search asks the saved databases first and reaches the provider
+ * only when the catalogs come up short, so the provider is the second opinion.
+ * Until this block existed it was a second opinion that could not see the
+ * first: it was sent the film's facts and the staff prompt, and nothing about
+ * the rows already on file, so it spent its searches finding those rows again
+ * and a barcode it got wrong could not be checked against a catalog's.
+ *
+ * The block names each row the way the editor summarizes it, adds the disc
+ * count, the box, the country and the catalog it came from, and then names the
+ * modern formats with no row at all, so the searches can be spent on the gaps.
+ * It asks for every row to be checked against a page, which is an addition to
+ * the search rather than a replacement for it: the system prompt still demands
+ * the vintage tape pass, so a film's tapes are looked for either way, and a row
+ * the provider does not send back is not lost, because the merge keeps the
+ * catalog's. See abh_upcitemdb_merge_rows().
+ *
+ * Rows a catalog answers with are already sanitized, and sanitizing again is
+ * what makes this safe to hand any caller's array: a label that is really text,
+ * a year the format forbids, and a barcode that is not digits all fall away
+ * before they can reach a prompt.
+ *
+ * @param array $known Rows already on file, as the catalogs returned them.
+ * @return string The block, or '' when nothing is on file.
+ */
+function abh_claude_physical_known_block( $known ) {
+	$known = is_array( $known ) ? $known : array();
+	if ( ! function_exists( 'abh_disc_sanitize_fields' ) || ! function_exists( 'abh_edition_summary_line' ) ) {
+		return '';
+	}
+	$rows = array();
+	$seen = array();
+	$have = array();
+	foreach ( $known as $row ) {
+		if ( ! is_array( $row ) ) {
+			continue;
+		}
+		$fields = abh_disc_sanitize_fields( $row );
+		$format = $fields['format'];
+		if ( $format === '' ) {
+			continue;
+		}
+		// Every row counts as on file, even one past the cap below, so the
+		// formats with no row are never a format that is already here.
+		$have[ $format ] = true;
+		$key             = implode( '|', array( $format, $fields['label'], $fields['year'], $fields['upc'], $fields['country'] ) );
+		if ( isset( $seen[ $key ] ) ) {
+			continue;
+		}
+		$seen[ $key ] = true;
+		$line         = abh_edition_summary_line( $fields );
+		if ( $fields['upc'] === '' ) {
+			$line .= ( $line === '' ? '' : ' · ' ) . 'no barcode';
+		}
+		if ( $fields['discs'] !== '' ) {
+			$line .= ' · discs: ' . $fields['discs'];
+		}
+		if ( $fields['set'] !== '' ) {
+			$line .= ' · set: ' . $fields['set'];
+		}
+		if ( $fields['country'] !== '' ) {
+			$line .= ' · ' . $fields['country'];
+		}
+		$source = function_exists( 'abh_disc_provenance_label' ) ? abh_disc_provenance_label( abh_disc_provenance( $row ) ) : '';
+		if ( $source !== '' ) {
+			$line .= ' · ' . $source;
+		}
+		$rows[] = '- ' . $line;
+	}
+	if ( ! $rows ) {
+		return '';
+	}
+	// A catalog answer is a handful of rows. The cap is for a caller holding
+	// more than that, such as the editions already saved on a film: a prompt
+	// that repeats every one of them would cost more searches than it saves.
+	$shown = array_slice( $rows, 0, 20 );
+	$block = 'Already on file, from the databases. Check each row against a page: confirm it, '
+		. 'correct a field it got wrong, and fill in the barcode or page it is missing. Then look '
+		. 'for editions these rows do not cover, rather than sending the same rows back unread.'
+		. "\n" . implode( "\n", $shown );
+	if ( count( $rows ) > count( $shown ) ) {
+		$block .= "\n- and " . ( count( $rows ) - count( $shown ) ) . ' more on file';
+	}
+	// The tapes are asked for unconditionally in the system prompt, so the gap
+	// line is about the formats a film can be bought on today.
+	$missing = array();
+	foreach ( array( 'uhd', 'blu-ray', 'dvd' ) as $format ) {
+		if ( empty( $have[ $format ] ) ) {
+			$missing[] = abh_disc_format_label( $format );
+		}
+	}
+	if ( $missing ) {
+		$block .= "\nFormats with nothing on file: " . implode( ', ', $missing ) . '.';
+	}
+	return $block;
+}
+
+/**
  * Prompt for a structured disc-edition search.
  *
  * @param array  $facts
  * @param array  $examples
  * @param string $prompt
+ * @param array  $known  Rows already on file, so the search can confirm them and
+ *                       look for what they miss. Empty for a provider asked alone.
  * @return array
  */
-function abh_claude_physical_messages( $facts, $examples, $prompt = '' ) {
+function abh_claude_physical_messages( $facts, $examples, $prompt = '', $known = array() ) {
 	$formats = function_exists( 'abh_disc_formats' ) ? implode( ', ', array_keys( abh_disc_formats() ) ) : 'uhd, blu-ray, dvd, vhs, betamax, laserdisc, other';
 	$system  = 'You look up physical home-video releases for Anywhere But Hollywood. '
 		. 'Search the web before you answer. Find announced DVD, Blu-ray, and 4K UHD editions, including upcoming street dates. '
@@ -2642,6 +2743,10 @@ function abh_claude_physical_messages( $facts, $examples, $prompt = '' ) {
 		. 'When a box holds this film and no separate disc of the film exists, return the box as a row: the box\'s own format, label, year, country, and upc, with its title in set. '
 		. 'If no editions are found, return {"editions":[]}.';
 	$user = "Film:\n\n" . abh_claude_format_facts( $facts );
+	$brief = abh_claude_physical_known_block( $known );
+	if ( $brief !== '' ) {
+		$user .= "\n\n" . $brief;
+	}
 	$prompt = trim( (string) $prompt );
 	if ( $prompt !== '' ) {
 		$user .= "\n\nStaff prompt (follow this when choosing which editions to include):\n" . $prompt;
@@ -3276,9 +3381,11 @@ function abh_claude_editions_stamp_provenance( $editions, $provider, $sources = 
  * @param array  $facts
  * @param array  $examples
  * @param string $prompt
+ * @param array  $known  Rows the catalogs already answered, so the provider's
+ *                       searches confirm them and look for what they miss.
  * @return array[]|WP_Error
  */
-function abh_claude_physical_from_provider( $facts, $examples, $prompt = '' ) {
+function abh_claude_physical_from_provider( $facts, $examples, $prompt = '', $known = array() ) {
 	$provider = abh_physical_provider();
 	$label    = abh_claude_provider_label( $provider );
 	if ( abh_claude_provider_key( $provider ) === '' ) {
@@ -3287,7 +3394,7 @@ function abh_claude_physical_from_provider( $facts, $examples, $prompt = '' ) {
 	// One search, one receipt: the pages listed with the answer are the ones
 	// this call read, not every page any earlier search in the request read.
 	abh_claude_search_sources_reset();
-	$messages = abh_claude_physical_messages( $facts, $examples, $prompt );
+	$messages = abh_claude_physical_messages( $facts, $examples, $prompt, $known );
 	$model    = $provider === 'deepseek' ? abh_deepseek_model() : '';
 	$text     = abh_claude_message( $messages['system'], $messages['user'], 4096, true, $model, 'physical search', $provider );
 	if ( is_wp_error( $text ) ) {
@@ -3314,19 +3421,28 @@ function abh_claude_physical_from_provider( $facts, $examples, $prompt = '' ) {
 }
 
 /**
- * Disc editions for a film, from the saved databases and from Claude.
+ * Disc editions for a film, from the saved databases and from the disc search.
  *
  * Drafting a writeup for a film with no editions passes no source and gets the
  * whole cascade: every saved database in order, primary first, then the disc
  * search's provider when it is allowed. The buttons on the movie editor and
- * Compose pass 'primary', 'backup', or 'claude' and get that one answer alone.
+ * Compose pass 'primary', 'backup', 'claude', or 'both' and get that answer.
  * 'claude' is the slug the AI button has always posted; it now means whichever
  * provider the disc search is set to.
+ *
+ * 'both' is the combined search: the databases, and then the provider about
+ * what they left, whether or not the databases answered well. It exists for the
+ * two triggers that are not the automatic side — the Search Everything button,
+ * and the daily pass that backfills sparse listings — because a press or a
+ * scheduled run is the thing authorizing the spend. It is also the only path
+ * that hands the provider the rows the catalogs just answered with, so a second
+ * search confirms them and fills their blanks rather than finding them again.
+ * See abh_claude_physical_known_block().
  *
  * @param array  $facts
  * @param array  $examples
  * @param string $prompt
- * @param string $source primary|backup|claude|all
+ * @param string $source primary|backup|claude|both|all
  * @return array[]|WP_Error
  */
 function abh_claude_request_physical( $facts, $examples, $prompt = '', $source = 'all' ) {
@@ -3346,7 +3462,7 @@ function abh_claude_request_physical( $facts, $examples, $prompt = '', $source =
 	if ( $source === 'backup' && ! abh_physical_catalog_any_ready( false ) ) {
 		return new WP_Error( 'abh_physical_backup_off', 'Turn on another database and save its key under Settings → Writeup drafts.' );
 	}
-	$run            = abh_physical_catalog_run( $facts, $prompt, $source );
+	$run            = abh_physical_catalog_run( $facts, $prompt, $source === 'both' ? 'all' : $source );
 	$editions       = $run['editions'];
 	$itemdb_blocked = $run['blocked'];
 	if ( $source === 'primary' || $source === 'backup' ) {
@@ -3361,14 +3477,22 @@ function abh_claude_request_physical( $facts, $examples, $prompt = '', $source =
 	$has_hd  = function_exists( 'abh_upcitemdb_rows_have_hd' ) && abh_upcitemdb_rows_have_hd( $editions );
 	$film_yr = isset( $facts['year'] ) && preg_match( '/^\d{4}$/', (string) $facts['year'] ) ? (int) $facts['year'] : 0;
 	$need_hd = $film_yr >= 1980 && ! $has_hd;
-	if ( $editions && ( $has_hd || ! $itemdb_blocked || ! $need_hd ) ) {
+	// The automatic side stops at a catalog that answered. A press of Search
+	// Everything and the daily pass do not: both halves are the point of them.
+	if ( $source !== 'both' && $editions && ( $has_hd || ! $itemdb_blocked || ! $need_hd ) ) {
 		return $editions;
 	}
 	$provider = abh_physical_provider();
 	$label    = abh_claude_provider_label( $provider );
 	$key      = abh_claude_provider_key( $provider );
-	if ( $key !== '' && abh_claude_physical_search_enabled() ) {
-		$from_provider = abh_claude_physical_from_provider( $facts, $examples, $prompt );
+	// 'both' is authorized by whoever asked for it: a press of the button, or a
+	// daily pass that read the switch before it started. The switch below is the
+	// automatic side's own rule for the draft cascade.
+	if ( $key !== '' && ( $source === 'both' || abh_claude_physical_search_enabled() ) ) {
+		// The provider is told which rows the databases already answered, so
+		// the second opinion is spent on what the first one missed rather than
+		// on finding the same discs again. See abh_claude_physical_known_block().
+		$from_provider = abh_claude_physical_from_provider( $facts, $examples, $prompt, $editions );
 		if ( ! is_wp_error( $from_provider ) ) {
 			$editions = function_exists( 'abh_upcitemdb_merge_rows' )
 				? abh_upcitemdb_merge_rows( $editions, $from_provider )
@@ -3452,6 +3576,14 @@ function abh_ajax_claude_physical() {
 	}
 	if ( function_exists( 'abh_physical_record_manual_search' ) ) {
 		abh_physical_record_manual_search( $movie_id, $editions );
+	}
+	// The receipt the panel draws from this answer is also kept on the film, so
+	// the pages the search read are still there when the editor or Compose is
+	// opened again. It replaces the older one only when this search read pages,
+	// and a search with no film behind it stores nothing — see
+	// abh_edition_search_receipt_store() and docs/physical-media.md.
+	if ( function_exists( 'abh_edition_search_receipt_store' ) ) {
+		abh_edition_search_receipt_store( $movie_id, abh_claude_search_sources(), abh_physical_provider() );
 	}
 	wp_send_json_success(
 		array(
@@ -3766,20 +3898,26 @@ function abh_writeup_sources_limit() {
 }
 
 /**
- * The pages a search read, cleaned into the shape the record stores.
+ * The pages a search read, cleaned into the shape a receipt stores.
  *
  * The provider's receipt is the only source of these. A model asked for a list
  * of pages writes one from memory, which is why the disc rows verify their
  * citations against the search and why nothing here is asked for: the pages are
  * what the hosted search actually returned. A row without a usable http(s) URL
  * is dropped, a page already in the list is not added twice (two findings cite
- * the same page often enough), and the list stops at
- * abh_writeup_sources_limit().
+ * the same page often enough), and the list stops at $limit.
+ *
+ * Both receipts are built here: the fact check's pages, which
+ * abh_writeup_sources_clean() caps at its own limit, and a disc search's pages,
+ * which one search can read more of and so say in
+ * abh_edition_search_receipt_limit().
  *
  * @param array $sources Rows as abh_claude_search_sources_collect() builds them.
+ * @param int   $limit   How many pages to keep; 0 for the writeup record's cap.
  * @return array[] Rows of url, title, host.
  */
-function abh_writeup_sources_clean( $sources ) {
+function abh_search_sources_clean( $sources, $limit = 0 ) {
+	$limit = (int) $limit > 0 ? (int) $limit : abh_writeup_sources_limit();
 	$clean = array();
 	$seen  = array();
 	foreach ( (array) $sources as $row ) {
@@ -3799,11 +3937,21 @@ function abh_writeup_sources_clean( $sources ) {
 			'title' => function_exists( 'abh_disc_source_name' ) ? abh_disc_source_name( $title ) : sanitize_text_field( $title ),
 			'host'  => isset( $parts['host'] ) ? strtolower( (string) $parts['host'] ) : '',
 		);
-		if ( count( $clean ) >= abh_writeup_sources_limit() ) {
+		if ( count( $clean ) >= $limit ) {
 			break;
 		}
 	}
 	return $clean;
+}
+
+/**
+ * The pages a fact check read, cleaned for the film's source record.
+ *
+ * @param array $sources Rows as abh_claude_search_sources_collect() builds them.
+ * @return array[] Rows of url, title, host.
+ */
+function abh_writeup_sources_clean( $sources ) {
+	return abh_search_sources_clean( $sources, abh_writeup_sources_limit() );
 }
 
 /**

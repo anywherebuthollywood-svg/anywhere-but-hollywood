@@ -593,6 +593,82 @@ is_true( 'a box holding the film comes back as a row', false !== strpos( $prompt
 is_true( 'the box keeps its own barcode', false !== strpos( $prompt['system'], 'the box\'s own format, label, year, country, and upc' ) );
 is_true( 'and a collection name is never invented', false !== strpos( $prompt['system'], 'UPC, or collection name' ) );
 
+echo "\n== the disc search is told what the databases already answered ==\n";
+$known_rows = array(
+	array(
+		'format'     => 'blu-ray',
+		'label'      => 'Criterion',
+		'year'       => '2019',
+		'country'    => 'US',
+		'upc'        => '715515236416',
+		'discs'      => '8',
+		'set'        => 'Godzilla: The Showa Era Films',
+		'provider'   => 'upcitemdb',
+		'source_url' => 'https://www.upcitemdb.com/upc/715515236416',
+	),
+	// The same disc, as a second catalog filed it: one line, not two.
+	array(
+		'format'   => 'blu-ray',
+		'label'    => 'Criterion',
+		'year'     => '2019',
+		'country'  => 'US',
+		'upc'      => '715515236416',
+		'provider' => 'upcmdb',
+	),
+	// A barcode that is not digits, and junk in the list: neither is a row.
+	array(
+		'format' => 'dvd',
+		'label'  => 'Classic Media',
+		'year'   => '1954',
+		'upc'    => 'not a barcode',
+	),
+	'not a row',
+);
+$known = abh_claude_physical_messages(
+	array( 'title' => 'Godzilla', 'year' => '1954' ),
+	array(),
+	'',
+	$known_rows
+);
+is_true( 'the rows on file are named', false !== strpos( $known['user'], 'Already on file' ) );
+is_same( 'one line per disc, a second catalog agreeing folded into it', 2, substr_count( $known['user'], "\n- " ) );
+is_true(
+	'with the label, year, barcode, disc count, box, country and catalog',
+	false !== strpos( $known['user'], '- Blu-ray · Criterion · 2019 · UPC 715515236416 · discs: 8 · set: Godzilla: The Showa Era Films · US · UPCitemdb' )
+);
+is_true( 'a barcode that is not digits never reaches the prompt', false === strpos( $known['user'], 'not a barcode' ) );
+is_true( 'and its row says the barcode is missing', false !== strpos( $known['user'], 'no barcode' ) );
+is_true( 'the formats with no row are named', false !== strpos( $known['user'], 'Formats with nothing on file: 4K UHD.' ) );
+is_true(
+	'and the prompt still ends on the JSON instruction',
+	'Search first. Return JSON only.' === substr( $known['user'], -strlen( 'Search first. Return JSON only.' ) )
+);
+$alone = abh_claude_physical_messages( array( 'title' => 'Godzilla', 'year' => '1954' ), array() );
+is_same( 'a provider asked alone is not briefed on rows it will not be merged with', false, strpos( $alone['user'], 'Already on file' ) );
+$ordered = abh_claude_physical_messages(
+	array( 'title' => 'Godzilla', 'year' => '1954' ),
+	array(),
+	'Prefer Criterion.',
+	$known_rows
+);
+is_true(
+	'the rows sit after the facts and before the staff prompt',
+	strpos( $ordered['user'], 'Title: Godzilla' ) < strpos( $ordered['user'], 'Already on file' )
+		&& strpos( $ordered['user'], 'Already on file' ) < strpos( $ordered['user'], 'Staff prompt' )
+);
+
+// A caller holding more than a catalog answer: the prompt is capped, the rows
+// past the cap still count as on file, and the remainder is counted rather
+// than silently dropped.
+$many = array();
+for ( $i = 1; $i <= 22; $i++ ) {
+	$many[] = array( 'format' => 'blu-ray', 'label' => 'Label ' . $i, 'year' => (string) ( 1999 + $i ) );
+}
+$capped = abh_claude_physical_messages( array( 'title' => 'Godzilla' ), array(), '', $many );
+is_same( 'twenty rows at most', 20, substr_count( $capped['user'], '- Blu-ray · ' ) );
+is_true( 'the rest are counted', false !== strpos( $capped['user'], '- and 2 more on file' ) );
+is_true( 'a format past the cap is still on file', false !== strpos( $capped['user'], 'Formats with nothing on file: 4K UHD, DVD.' ) );
+
 
 $GLOBALS['opts']['abh_physical_provider'] = 'claude';
 $GLOBALS['http_calls'] = array();

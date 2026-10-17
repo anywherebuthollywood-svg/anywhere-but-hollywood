@@ -482,10 +482,13 @@ test.describe('physical media refresh', () => {
     expect(thin.on_asked).toBe(2);
     expect(thin.on_films).toBe(2);
     expect(thin.on_requests).toBe(2);
+    // The pass is the combined search, so each film goes to the catalog first:
+    // UPCMDB answers empty here, in its imdb lookup and its title search.
+    expect(thin.on_upcmdb_asks).toBe(4);
     // Each barcode the provider named is then handed to the databases, which is
-    // the same check a looked-up code gets everywhere else in the import — so a
-    // pass that fills a film also confirms the codes it filled it with.
-    expect(thin.on_catalog_asks).toBe(3);
+    // the same check a looked-up code gets everywhere else in the import: four
+    // UPCitemdb title searches from the catalog half, and three barcode checks.
+    expect(thin.on_catalog_asks).toBe(7);
     // DeepSeek only: its door, its key, its model, and no Claude header or key.
     expect(thin.on_url_is_deepseek).toBe(true);
     expect(thin.on_anthropic_key).toBe(false);
@@ -525,31 +528,33 @@ test.describe('physical media refresh', () => {
     expect(thin.only_still).toBe(1);
   });
 
-  test('the movie editor and Compose each offer the three searches', async ({ page }) => {
+  test('the movie editor and Compose each offer the four searches', async ({ page }) => {
     const pick = wp('guards');
     const id = pick.with || pick.without;
     expect(id).toBeGreaterThan(0);
 
     // The classic movie editor (abh_page=1; the plain edit URL redirects to
-    // Compose for anyone who can write one): three separate buttons, each
-    // naming what it asks.
+    // Compose for anyone who can write one): four separate buttons, each
+    // naming what it asks. Search Everything is the combined one.
     await openWpAdmin(page, `/wp-admin/post.php?post=${id}&action=edit&abh_page=1`);
-    for (const source of ['primary', 'backup', 'claude']) {
+    for (const source of ['primary', 'backup', 'claude', 'both']) {
       const btn = page.locator(`#abh_editorial_physical_${source}`);
       await expect(btn).toBeVisible();
       await expect(btn).toHaveAttribute('data-source', source);
       await expect(btn).not.toBeEmpty();
     }
+    await expect(page.locator('#abh_editorial_physical_both')).toHaveText('Search Everything');
     await expect(page.locator('#abh_editorial_physical_status')).toContainText('Primary:');
 
-    // Compose: the same three, from the same registry.
+    // Compose: the same four, from the same registry.
     await openWpAdmin(page, `/wp-admin/edit.php?post_type=movie&page=abh-compose-writeup&movie=${id}`);
-    for (const source of ['primary', 'backup', 'claude']) {
+    for (const source of ['primary', 'backup', 'claude', 'both']) {
       const btn = page.locator(`#abh_claude_physical_${source}`);
       await expect(btn).toBeVisible();
       await expect(btn).toHaveAttribute('data-source', source);
       await expect(btn).not.toBeEmpty();
     }
+    await expect(page.locator('#abh_claude_physical_both')).toHaveText('Search Everything');
     await expect(page.locator('#abh_physical_status')).toContainText('Primary:');
   });
 
@@ -896,6 +901,51 @@ test.describe('physical media refresh', () => {
     expect(run.settings_back).toBe(true);
   });
 
+  // A draft's disc search asks the databases first and the provider second, so
+  // the provider is now told what the databases already answered: each row it
+  // should check, the barcode it should fill in, and the formats nothing covers.
+  // UPCMDB answers with one DVD and UPCitemdb's quota refuses the HD pass, which
+  // is the case that reaches DeepSeek holding a catalog row; the harness answers
+  // every provider host, so the prompt that went out can be read.
+  test('the AI disc search is told what the databases already answered', () => {
+    const run = wp('search-brief');
+    if (run.error) {
+      throw new Error(run.error);
+    }
+    // The catalog's DVD and the provider's Blu-ray both come back, in the order
+    // the cascade found them.
+    expect(run.cascade_rows).toBe(2);
+    expect(run.cascade_formats).toEqual(['dvd', 'blu-ray']);
+    // The row on file is named with its barcode and the catalog behind it, and
+    // the formats with no row are the two the DVD does not cover.
+    expect(run.briefed).toBe(true);
+    expect(run.brief_row).toBe(true);
+    expect(run.brief_upc).toBe(true);
+    expect(run.brief_source).toBe(true);
+    expect(run.brief_no_barcode).toBe(true);
+    expect(run.brief_missing).toBe(true);
+    // It sits after the film's facts and before the closing instruction, and the
+    // system prompt is untouched: the rules are not rewritten per film.
+    expect(run.brief_after_film).toBe(true);
+    expect(run.brief_ends_json).toBe(true);
+    expect(run.system_clean).toBe(true);
+    // The button asks the provider alone, so its prompt is not briefed on rows
+    // its answer will never be merged with, and no catalog is asked at all.
+    expect(run.alone_requests).toBe(1);
+    expect(run.alone_rows).toBe(1);
+    expect(run.alone_briefed).toBe(false);
+    expect(run.alone_catalogs).toBe(0);
+    // Search Everything asks both halves in one press, with the automatic
+    // switch off: a press is what authorizes the spend, and the answer carries
+    // the catalog's row and the provider's.
+    expect(run.both_catalogs).toBeGreaterThan(0);
+    expect(run.both_provider).toBe(1);
+    expect(run.both_rows).toBe(2);
+    // The catalogs, the switch, the provider, the key slot and the meter are as
+    // the run found them.
+    expect(run.settings_back).toBe(true);
+  });
+
   // An edition's provenance is written once and never edited: the catalog and
   // the page it read are filled where they are blank, kept through an edit, and
   // carried by the hidden keys the editor posts back.
@@ -944,6 +994,89 @@ test.describe('physical media refresh', () => {
     expect(run.labels.deepseek).toBe('DeepSeek search');
     expect(run.labels.claude).toBe('Claude search');
     expect(run.cleaned).toBe(true);
+  });
+
+  // A disc search's receipt is kept on the film, not only in the answer that
+  // drew it: both panels draw it from meta when they are opened again, a search
+  // that read nothing leaves it standing, and a later search that read pages
+  // replaces it whole.
+  test('a disc search keeps the pages it read on the film', () => {
+    const run = wp('search-receipt');
+    if (run.error) {
+      throw new Error(run.error);
+    }
+    expect(run.stored).toBe(true);
+    // Two of the four rows are pages: one repeats a page already listed with a
+    // tracking query, and one is not a web page at all.
+    expect(run.count).toBe(2);
+    expect(run.provider).toBe('deepseek');
+    expect(run.dated).toBe(true);
+    expect(run.first_url).toBe('https://en.wikipedia.org/wiki/Gymkata');
+    expect(run.first_host).toBe('en.wikipedia.org');
+    expect(run.second_title).toBe('ABH Playwright Receipt Blu-ray');
+    // The line names the provider and the search's own date, so an older
+    // receipt cannot read as the session that opened the panel.
+    expect(run.note_head).toBe(true);
+    expect(run.note_colon).toBe(true);
+    // The receipt is drawn for a panel opened fresh, and a film with none of
+    // its own keeps the box hidden.
+    expect(run.html_link).toBe(true);
+    expect(run.html_title).toBe(true);
+    expect(run.html_blank).toBe(true);
+    expect(run.html_dated).toBe(true);
+    expect(run.editor_shown).toBe(true);
+    expect(run.editor_link).toBe(true);
+    expect(run.editor_hidden).toBe(true);
+    expect(run.no_receipt).toBe(true);
+    // A search that read no pages neither writes a receipt nor clears one.
+    expect(run.empty_store).toBe(false);
+    expect(run.kept_count).toBe(2);
+    expect(run.kept_provider).toBe('deepseek');
+    // A later search that read a page replaces it, provider and all.
+    expect(run.replaced).toBe(true);
+    expect(run.new_count).toBe(1);
+    expect(run.new_provider).toBe('claude');
+    expect(run.new_note).toBe(true);
+    // The disc receipt's cap is its own — one search reads more pages than a
+    // fact check — and a search with no film behind it stores nothing.
+    expect(run.limit).toBe(40);
+    expect(run.writeup).toBe(24);
+    expect(run.capped).toBe(40);
+    expect(run.no_film).toBe(false);
+    expect(run.cleaned).toBe(true);
+  });
+
+  // The receipt survives the request that drew it: both panels render it from
+  // the film's meta, so a search's pages are still there when the film is opened
+  // again rather than only in the answer that listed them.
+  test('a film opens with the receipt its last search left', async ({ page }) => {
+    const seeded = wp('receipt-panel');
+    if (seeded.error) {
+      throw new Error(seeded.error);
+    }
+    expect(seeded.stored).toBe(true);
+    expect(seeded.id).toBeGreaterThan(0);
+    try {
+      for (const path of [
+        `/wp-admin/post.php?post=${seeded.id}&action=edit&abh_page=1`,
+        `/wp-admin/edit.php?post_type=movie&page=abh-compose-writeup&movie=${seeded.id}`,
+      ]) {
+        await openWpAdmin(page, path);
+        const box = page.locator('#abh_edition_sources');
+        await expect(box, path).toBeVisible();
+        // The line names the search and its own date, so the pages read as the
+        // last search that read any rather than as this panel's session.
+        await expect(box, path).toContainText('DeepSeek search read 2 pages on ');
+        await expect(box.locator('a'), path).toHaveCount(2);
+        await expect(box.locator('a').first(), path).toHaveAttribute(
+          'href',
+          'https://en.wikipedia.org/wiki/Gymkata'
+        );
+      }
+    } finally {
+      const drop = wp('receipt-drop');
+      expect(drop.gone).toBe(true);
+    }
   });
 
   test('Orbit DVD answers one request at a time, and a refusal never ends the cascade', () => {
