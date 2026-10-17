@@ -18,6 +18,12 @@ about a film.
   and street-date spine that turns an edition into news ("going out of print",
   "back in print", "coming soon"), who fills it, and the specific changes the
   "More Like This" ranking needs.
+- **[shopify-adapter.md](shopify-adapter.md)** — how a boutique storefront becomes
+  a database in the disc search: the two paths that must never merge (a search
+  someone is waiting on, and a cron walk), what the shipped Orbit leg already
+  proves, the per-store config the register asks for, the variant and barcode
+  rules, and an order of work that starts by measuring a walked Orbit before a
+  second store is written.
 - **[tmdb-prose-audit.md](tmdb-prose-audit.md)** — what the published writeups
   actually share with the TMDB synopsis and tagline stored on the same film: the
   method, the control that sets the noise floor, the eight hits and what they are
@@ -41,8 +47,13 @@ written down and parked, not dropped — the register keeps the option and its
 legal standing so the decision is not re-made from scratch later, but nothing is
 being built against it now.
 
-Both documents are **proposals awaiting decisions**, and the ingestion work they
-describe sits on the `physical_media_search_updates` branch beside the Orbit leg.
+The ingestion documents are **proposals awaiting decisions**, but they are no
+longer only proposals: the Orbit DVD leg they were written around is built and on
+`main` (`abh/orbit.php`, `abh/orbit-snapshot.php`), registered as a database in the
+disc search and shipped switched off, and the combined **Search Everything** press
+and the daily thin pass ask it when it is on. What is still unbuilt is the Shopify
+adapter that would point the same machinery at Vinegar Syndrome — see
+`shopify-adapter.md`.
 The two TMDB records added here travel with the writeup work on
 `writeup-draft-enhancements`, because that is where the fact-check prompt they came
 out of and the borrowing check they were measured with both live.
