@@ -19,20 +19,32 @@ This repo lives outside the local WordPress install:
 - Repo: `~/Projects/anywherebuthollywood`
 - DevKinsta site: `~/DevKinsta/public/anywherebuthollywood`
 
-After changing custom code here, copy it into the running site:
+Only `~/DevKinsta/public` is mounted into the containers, so the repo cannot be
+symlinked into the site -- a symlink that leaves the mount dangles inside PHP.
+The site's copy is real, and two readers see it rather than this repo: WordPress
+loading `mu-plugins`, and `wp eval-file .../tests/support/*.php`, which is how
+every PHP helper in the Playwright suite runs. After changing custom code here,
+copy it across:
 
 ```sh
 bin/sync-to-devkinsta.sh
 ```
 
-Add `--dry-run` to see what would change. Set `ABH_DEVKINSTA_SITE` to target a different local site folder.
+`--dry-run` lists what differs without copying anything. `--check` copies
+nothing and exits 1 when the site is stale. Set `ABH_DEVKINSTA_SITE` to target a
+different local site folder.
+
+The suite does this itself: `tests/support/devkinsta-fresh.js` runs `--check`
+before every run against the local site and copies when it has to, so a run
+cannot pass on code the site is not serving. `ABH_SKIP_DEVKINSTA_SYNC=1` skips
+the check.
 
 ## Running the tests
 
 The Playwright suite lives here and is **tracked**, not ignored. It drives the
-DevKinsta site at `https://anywherebuthollywood.local`; the PHP helpers in
-`tests/support/` are already inside the DevKinsta container (the suite sits in the
-mounted site directory), so no helper-copy step is needed.
+DevKinsta site at `https://anywherebuthollywood.local`. The PHP helpers in
+`tests/support/` run inside the container from the site's copy, so the copy step
+above is what puts them there.
 
 ```bash
 npm ci

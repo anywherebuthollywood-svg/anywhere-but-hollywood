@@ -17,7 +17,12 @@ module.exports = defineConfig({
   fullyParallel: false,
   workers: 1,
   retries: 0,
-  globalSetup: require.resolve('./tests/support/run-lock'),
+  globalSetup: [
+    // The lock comes first: syncing the site while another run is driving it
+    // would swap the code under that run mid-test.
+    require.resolve('./tests/support/run-lock'),
+    require.resolve('./tests/support/devkinsta-fresh'),
+  ],
   use,
   projects: [
     {
