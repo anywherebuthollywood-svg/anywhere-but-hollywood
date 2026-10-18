@@ -84,21 +84,6 @@ function abh_tmdb_watch_providers( $tmdb, $country = "US" ) {
 	return $out;
 }
 
-function abh_watch_provider_short_name( $name ) {
-	$map = array(
-		"Amazon Prime Video"              => "Prime",
-		"Amazon Prime Video with Ads"     => "Prime Ads",
-		"Amazon Prime Video Free with Ads" => "Prime Ads",
-		"The Roku Channel"                => "Roku",
-		"Plex Channel"                    => "Plex",
-		"Google Play Movies"              => "Play",
-		"Amazon Video"                    => "Amazon",
-		"Apple TV Store"                  => "Apple TV",
-		"Apple TV"                        => "Apple TV",
-	);
-	return isset( $map[ $name ] ) ? $map[ $name ] : $name;
-}
-
 function abh_justwatch_search_url( $title, $year = "" ) {
 	$title = trim( wp_strip_all_tags( (string) $title ) );
 	$year  = preg_replace( "/[^0-9]/", "", (string) $year );
@@ -129,13 +114,12 @@ function abh_justwatch_markup( $tmdb, $title = "", $year = "" ) {
 			$html .= '<p class="abh-watch-label">' . esc_html( $group["label"] ) . "</p>";
 			$html .= '<div class="abh-watch-providers">';
 			foreach ( $group["providers"] as $provider ) {
-				$full  = $provider["name"];
-				$short = abh_watch_provider_short_name( $full );
-				$html .= '<a class="abh-watch-provider" href="' . esc_url( $link ) . '" target="_blank" rel="noopener noreferrer" title="' . esc_attr( $full ) . '">';
+				$name = $provider["name"];
+				$html .= '<a class="abh-watch-provider" href="' . esc_url( $link ) . '" target="_blank" rel="noopener noreferrer">';
 				if ( $provider["logo"] !== "" ) {
-					$html .= '<img src="' . esc_url( $provider["logo"] ) . '" alt="" width="36" height="36" loading="lazy" />';
+					$html .= '<img src="' . esc_url( $provider["logo"] ) . '" alt="" width="24" height="24" loading="lazy" />';
 				}
-				$html .= '<span>' . esc_html( $short ) . "</span>";
+				$html .= '<span>' . esc_html( $name ) . "</span>";
 				$html .= "</a>";
 			}
 			$html .= "</div></div>";

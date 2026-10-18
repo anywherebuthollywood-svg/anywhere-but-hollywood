@@ -1280,7 +1280,7 @@ body.admin-bar .saved-movie-poster {
   float: none !important;
   clear: both !important;
   width: 100% !important;
-  margin: 0 0 8px;
+  margin: 0 0 10px;
   font-size: 1rem;
   font-weight: 700;
   color: #2A4657;
@@ -1289,16 +1289,16 @@ body.admin-bar .saved-movie-poster {
 
 .abh-watch-group {
   display: grid !important;
-  grid-template-columns: 4.75rem minmax(0, 1fr);
+  grid-template-columns: 3.75rem minmax(0, 1fr);
   column-gap: 8px;
   align-items: start;
   float: none !important;
   width: 100% !important;
-  overflow: hidden;
+  overflow: visible;
 }
 
 .abh-watch-group + .abh-watch-group {
-  margin-top: 7px;
+  margin-top: 8px;
 }
 
 .abh-watch-label,
@@ -1307,12 +1307,14 @@ body.admin-bar .saved-movie-poster {
   float: none !important;
   clear: none !important;
   width: auto !important;
-  margin: 8px 0 0;
-  font-size: 0.68rem;
+  margin: 0 !important;
+  padding-top: 10px;
+  font-size: 0.62rem;
   font-weight: 700;
-  letter-spacing: 0.04em;
-  line-height: 1.25;
-  color: #6b7c86;
+  letter-spacing: 0.09em;
+  line-height: 1.2;
+  text-transform: uppercase;
+  color: #6b7c86 !important;
 }
 
 .abh-watch-providers {
@@ -1320,8 +1322,8 @@ body.admin-bar .saved-movie-poster {
   flex-direction: row !important;
   flex-wrap: wrap !important;
   justify-content: flex-start !important;
-  align-items: flex-start !important;
-  gap: 6px 8px;
+  align-items: center !important;
+  gap: 6px !important;
   float: none !important;
   width: 100% !important;
   max-width: 100%;
@@ -1341,30 +1343,54 @@ body.admin-bar .saved-movie-poster {
 
 .abh-watch-provider,
 .abh-watch-providers a {
-  display: flex !important;
-  flex-direction: column;
+  display: inline-flex !important;
+  flex-direction: row !important;
   align-items: center;
-  gap: 3px;
+  gap: 7px;
   float: none !important;
-  width: 52px;
+  width: auto !important;
+  max-width: 100%;
   margin: 0 !important;
+  padding: 3px 10px 3px 3px;
+  border: 1px solid rgba(42, 70, 87, 0.16);
+  border-radius: 999px;
+  background: #fff;
   text-decoration: none;
-  color: #2A4657;
-  font-size: 10px;
+  color: #2A4657 !important;
+  font-size: 0.8rem;
   font-weight: 600;
-  line-height: 1.15;
-  text-align: center;
+  line-height: 1.25;
+  text-align: left;
+}
+
+.abh-watch-provider span {
+  min-width: 0;
+  overflow-wrap: break-word;
+}
+
+.abh-watch-provider:hover,
+.abh-watch-provider:focus,
+.abh-watch-providers a:hover,
+.abh-watch-providers a:focus {
+  border-color: #D48B1F;
+  color: #A5874C !important;
+}
+
+.abh-watch-provider:focus-visible {
+  outline: 2px solid #C98C28;
+  outline-offset: 2px;
 }
 
 .abh-watch-providers img {
   float: none !important;
   display: block;
-  width: 36px;
-  height: 36px;
+  width: 24px;
+  height: 24px;
   margin: 0 !important;
-  border-radius: 8px;
+  border-radius: 6px;
   background: #f3f5f6;
   object-fit: cover;
+  flex: none;
 }
 
 .abh-justwatch-empty {
@@ -1374,7 +1400,9 @@ body.admin-bar .saved-movie-poster {
 }
 
 .abh-justwatch-more {
-  margin: 8px 0 0;
+  margin: 12px 0 0;
+  padding-top: 9px;
+  border-top: 1px solid rgba(0, 0, 0, 0.07);
   font-size: 0.75rem;
   font-weight: 600;
 }
@@ -1388,6 +1416,22 @@ body.admin-bar .saved-movie-poster {
 .abh-justwatch-more a:focus {
   color: #D48B1F;
   text-decoration: underline;
+}
+
+@media (max-width: 560px) {
+  .abh-watch-group {
+    display: block !important;
+  }
+
+  .abh-watch-label,
+  .abh-watch-group h3 {
+    margin: 0 0 5px !important;
+    padding-top: 0;
+  }
+
+  .abh-watch-group + .abh-watch-group {
+    margin-top: 10px;
+  }
 }
 
 .abh-discs {
