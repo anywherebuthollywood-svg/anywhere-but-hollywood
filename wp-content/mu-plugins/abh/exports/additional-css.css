@@ -1713,7 +1713,8 @@ body.admin-bar .saved-movie-poster {
    which left a tall invisible form overlaying the comments below. */
 details.abh-disc-add:not([open]) > *:not(summary),
 details.abh-disc-edit:not([open]) > *:not(summary),
-details.movie-credits-more:not([open]) > *:not(summary) {
+details.movie-credits-more:not([open]) > *:not(summary),
+details.movie-writeup-sources:not([open]) > *:not(summary) {
   display: none !important;
 }
 
@@ -2975,11 +2976,28 @@ p.form-submit {
   margin-top: 10px;
 }
 
-.movie-credits-more {
+.movie-credits-more,
+.movie-writeup-sources {
   margin: 14px 0 0;
 }
 
-.movie-credits-more summary {
+.movie-writeup-sources {
+  container-type: inline-size;
+}
+
+/* Directly under a writeup, whose own rule already leaves 16px below it. */
+.movie-editorial + .movie-writeup-sources {
+  margin-top: 4px;
+}
+
+/* Clear of the stills below: closed, the heading otherwise reads as their
+   caption. */
+.movie-writeup-sources + .movie-editorial-images {
+  margin-top: 16px;
+}
+
+.movie-credits-more summary,
+.movie-writeup-sources summary {
   cursor: pointer;
   display: inline-flex;
   align-items: center;
@@ -2993,11 +3011,13 @@ p.form-submit {
   text-underline-offset: 3px;
 }
 
-.movie-credits-more summary::-webkit-details-marker {
+.movie-credits-more summary::-webkit-details-marker,
+.movie-writeup-sources summary::-webkit-details-marker {
   display: none;
 }
 
-.movie-credits-more summary::after {
+.movie-credits-more summary::after,
+.movie-writeup-sources summary::after {
   content: "";
   width: 0.4em;
   height: 0.4em;
@@ -3007,13 +3027,100 @@ p.form-submit {
   flex: 0 0 auto;
 }
 
-.movie-credits-more[open] summary::after {
+.movie-credits-more[open] summary::after,
+.movie-writeup-sources[open] summary::after {
   transform: rotate(225deg) translateY(-0.05em);
 }
 
 .movie-credits-more summary:hover,
-.movie-credits-more summary:focus {
+.movie-credits-more summary:focus,
+.movie-writeup-sources summary:hover,
+.movie-writeup-sources summary:focus {
   color: #2A4657;
+}
+
+/* The pages read as an index: one hairline a row, the title in the page's own
+   ink, and the host set small at the right edge. The list is a reference list,
+   not a second run of body links, so the gold stays on hover. The count and
+   date a check carries stay in the panel's receipt. */
+.movie-writeup-sources ul {
+  margin: 6px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.movie-writeup-sources li {
+  display: flex;
+  align-items: baseline;
+  gap: 14px;
+  margin: 0;
+  padding: 4px 0;
+  border-top: 1px solid rgba(120, 140, 150, 0.24);
+  font-size: 0.9rem;
+  line-height: 1.4;
+}
+
+.movie-writeup-sources li:first-child {
+  padding-top: 0;
+  border-top: 0;
+}
+
+.movie-writeup-sources li:last-child {
+  padding-bottom: 0;
+}
+
+.movie-writeup-sources li a {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+/* `.single .content-area a` sets the page's link gold at more weight than the
+   class alone, so the row's ink is set where that rule can hear it. */
+body.single-movie .movie-writeup-sources li a {
+  color: #1f2d36;
+  text-decoration: none;
+}
+
+body.single-movie .movie-writeup-sources li a:hover,
+body.single-movie .movie-writeup-sources li a:focus {
+  color: #A5874C;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.movie-writeup-sources .abh-writeup-sources-host {
+  flex: 0 0 auto;
+  font-size: 0.76em;
+  letter-spacing: 0.01em;
+  color: #6b7b85;
+  white-space: nowrap;
+}
+
+/* A phone has no room for the column; the host returns to the title's line. */
+@media (max-width: 640px) {
+  .movie-writeup-sources li {
+    display: block;
+  }
+
+  .movie-writeup-sources .abh-writeup-sources-host {
+    display: inline;
+    margin-left: 0.4em;
+  }
+}
+
+/* Between the phone and the wide page the theme puts a sidebar beside the
+   column, which leaves it narrower than the viewport suggests. Ask the block
+   itself, so the host goes back into the line before the titles start to
+   stack. */
+@container (max-width: 540px) {
+  .movie-writeup-sources li {
+    display: block;
+  }
+
+  .movie-writeup-sources .abh-writeup-sources-host {
+    display: inline;
+    margin-left: 0.4em;
+  }
 }
 
 .movie-page-tmdb .movie-page-credits dd {

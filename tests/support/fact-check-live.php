@@ -501,12 +501,14 @@ fc_yes(
 
 // The pages the check read are kept on the film it judged, with the check that
 // read them: the receipt both panels show under the record line. The pages come
-// from the search's own result block, in its own order, and nowhere from the
-// model's prose — see docs/writeup-sources.md.
+// from the search's own result block and nowhere from the model's prose — see
+// docs/writeup-sources.md. This answer carries no Source support list, so the
+// record keeps the search's order; a check that ranks its pages is ordered
+// first-hand first, then by what each page carried.
 $stored = abh_writeup_sources_record( $movie );
 $rows   = isset( $stored['sources'] ) ? $stored['sources'] : array();
 fc_yes( 'the pages the search read are kept on the film', 2 === count( $rows ) );
-fc_yes( 'in the order the search returned them', isset( $rows[0]['url'] ) && 'https://en.wikipedia.org/wiki/Gymkata' === $rows[0]['url'] );
+fc_yes( 'in the order the search returned them when the check ranked none', isset( $rows[0]['url'] ) && 'https://en.wikipedia.org/wiki/Gymkata' === $rows[0]['url'] );
 fc_yes( 'with the title and host they came with', isset( $rows[0]['title'] ) && 'Gymkata - Wikipedia' === $rows[0]['title'] && 'en.wikipedia.org' === $rows[0]['host'] );
 fc_yes( 'naming the provider that ran the check and when', 'deepseek' === $stored['provider'] && $stored['at'] > 0 );
 fc_yes(
@@ -519,6 +521,18 @@ fc_yes(
 	false !== strpos( (string) $out['json']['data']['sources_html'], 'https://en.wikipedia.org/wiki/Gymkata' )
 		&& false !== strpos( (string) $out['json']['data']['sources_html'], 'Gymkata - Wikipedia' )
 		&& false !== strpos( (string) $out['json']['data']['sources_html'], 'not citations for the writeup' )
+);
+// The same rows are what a reader gets: the film page prints them through the
+// same builder, collapsed under a heading that names them, and stops there — no
+// dated line, no provider. This is read back through the real reader on the real
+// film, so the published block and the panel receipt cannot drift apart.
+$published = abh_writeup_sources_published_html( $movie );
+fc_yes(
+	'and the film page carries the same pages, closed, under the sources heading',
+	0 === strpos( $published, '<details class="movie-writeup-sources"><summary>Sources for this writeup</summary><ul><li>' )
+		&& false !== strpos( $published, 'https://en.wikipedia.org/wiki/Gymkata' )
+		&& false === strpos( $published, 'with DeepSeek' )
+		&& false === strpos( $published, 'pages the check on' )
 );
 
 $sent = $out['sent'] ? $out['sent'][0] : array();
