@@ -68,8 +68,11 @@ curl -H 'Host: anywherebuthollywood.com' http://127.0.0.1/kinsta-clear-cache-all
 Give it a few seconds. A read taken immediately after the purge can still be a
 `HIT` on the old bytes; `x-kinsta-cache: MISS` on the next one means it took.
 Kinsta also bypasses the cache for URLs carrying a query string, so `?nc=1` shows
-the origin's current answer while a purge is pending. Then check what a crawler
-gets -- it takes a host and exits 1 while any of its eight claims is false:
+the origin's current answer while a purge is pending. The cache is keyed by
+scheme as well as host, so an `http://` copy can outlive the purge and make a
+working redirect look broken -- test the scheme on a URL with a query string
+before believing it. Then check what a crawler gets -- it takes a host and exits
+1 while any of its eleven claims is false:
 
 ```sh
 bin/check-live-seo.sh https://anywherebuthollywood.com

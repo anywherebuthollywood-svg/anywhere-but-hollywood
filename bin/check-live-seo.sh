@@ -70,6 +70,59 @@ case "$privacy" in
 esac
 check "the privacy policy is noindex" "$noindex"
 
+# Four archives that fall back to the tagline give Google four identical
+# snippets. Each should say what it holds, and no two should say the same thing.
+description_of() {
+	fetch "$1" | grep -o '<meta name="description" content="[^"]*"' | head -1 | sed 's/.*content="//; s/"$//'
+}
+
+tagline='Unusual Movies for Unusual People'
+seen=''
+terms=0
+for path in /movies/cult/ /movies/independent/ /movies/international/ /category/the-stories-we-tell-in-the-dark/; do
+	desc="$(description_of "$BASE$path")"
+	if [ -z "$desc" ] || [ "$desc" = "$tagline" ]; then
+		printf '      %s still falls back to the tagline\n' "$path"
+		terms=1
+		continue
+	fi
+	case "$seen" in
+		*"|$desc|"*)
+			printf '      %s repeats another archive description\n' "$path"
+			terms=1
+			;;
+	esac
+	seen="$seen|$desc|"
+done
+check "every term archive describes itself in its own words" "$terms"
+
+# The movie index is built from a shortcode, so there is no excerpt and no prose
+# for the fallback to read; it carries its description where the copy lives.
+index_desc="$(description_of "$BASE/movie-index/")"
+if [ -n "$index_desc" ] && [ "$index_desc" != "$tagline" ]; then
+	index_desc_ok=0
+else
+	index_desc_ok=1
+fi
+check "the movie index describes itself (${#index_desc} characters)" "$index_desc_ok"
+
+# One scheme, one URL. The redirect is seo.php's, not the proxy's, so it is
+# worth checking from outside.
+case "$BASE" in
+	https://*)
+		hop="$(curl -s -o /dev/null -w '%{http_code} %{redirect_url}' --max-time 25 "http://${BASE#https://}")"
+		case "$hop" in
+			'301 https://'*|'308 https://'*)
+				scheme=0
+				;;
+			*)
+				scheme=1
+				;;
+		esac
+		check "http:// redirects to https (got ${hop%% *})" "$scheme"
+		;;
+esac
+
 # Every page that is not a film should describe itself rather than leave it to
 # Google, and should carry a share card.
 home="$(fetch "$BASE/")"

@@ -145,6 +145,23 @@ sitemaps included, so a deploy looks like a no-op until it is. The eight checks
 are `bin/check-live-seo.sh <host>`, which exits 1 while one of them needs work,
 and all eight pass on plain requests now.
 
+A second deploy later on 18 October added the scheme redirect and the last
+missing description: `seo.php` (`6d6278c0…`, 935 lines), with the file it
+replaced at `/www/anywherebuthollywood_264/seo.php.pre-scheme.bak`
+(`7e38195a…`, 882 lines). Four things are worth keeping. `http://` now answers
+301 to the https URL, but only for a URL that is not still in the page cache —
+Kinsta keys the cache by scheme, so the http copy of a popular page answered 200
+for a while after the purge, which reads exactly like a redirect that does not
+work. The redirect tests `X-Forwarded-Proto` and not `is_ssl()`, because
+Cloudflare terminates TLS and the origin cannot see the visitor's scheme: read
+`is_ssl()` there and the redirect either never fires or fires forever. It runs
+on `init`, moves `GET` and `HEAD` only, so a POST is not turned into a GET by the
+301. And `/movie-index/` had no prose to summarise — its body is
+`[abh_movie_index]` — so it now takes its description from copy in the plugin,
+which is the only page that needed an override. `bin/check-live-seo.sh` grew to
+eleven checks: the four term descriptions have to be present, distinct and not
+the tagline, and the scheme has to redirect.
+
 `/wp-sitemap.xml` was submitted on 18 October 2026 and Search Console answered
 `Success` with **0 discovered pages**. That is the expected reading on the day an
 index is submitted: the children are fetched and counted in a later pass, and
@@ -195,7 +212,18 @@ brand competes with three large entities on the word *anywhere*.
    today all four fall back to the same tagline as their meta description.
    Writing a line or two into each term's Description field is a content task
    rather than a code one, and it is the last duplicate description on the site.
-5. `http → https` 301 and HSTS at Cloudflare.
+   **Done 18 October**, in the terms themselves rather than in code, so no deploy
+   carried it: `cult` (134 characters), `independent` (123), `international`
+   (137) and `the-stories-we-tell-in-the-dark` (111), each naming what that
+   archive actually holds. `independent` names no films on purpose — Daisies,
+   House, Dust Devil and Hard to Be a God sit under both it and `international`,
+   so any claim about a specific film's financing there would have been false.
+   `/movie-index/` was the fifth page still on the tagline, and it took a small
+   override because a shortcode has nothing to summarise.
+5. `http → https` 301: **done in `seo.php`**, which is where it could be done
+   without account access; HSTS is still worth setting at Cloudflare, where it
+   covers static assets too and is the layer that would survive a plugin being
+   deactivated.
 6. Decide whether writeups should cross-link automatically — allow the linker to
    run on `movie` as well as `post`. This is the only item here that changes how
    the pages relate rather than how they present.

@@ -9,6 +9,39 @@ if ( ! defined( 'ABSPATH' ) ) {
 }
 
 /**
+ * One scheme, one URL. A crawler that finds http:// and https:// serving the
+ * same page is being asked to pick between them; the canonical settles it, but
+ * a 301 settles it sooner and without spending the crawl.
+ *
+ * The test is X-Forwarded-Proto and not is_ssl(), because Cloudflare terminates
+ * TLS: PHP on this origin cannot see the visitor's scheme, and a redirect that
+ * reads is_ssl() either never fires or fires forever. Cloudflare forwards the
+ * scheme the visitor asked for, so only an http request is moved, and a POST is
+ * left where it is rather than being turned into a GET by the redirect.
+ */
+add_action(
+	'init',
+	function () {
+		if ( is_admin() || wp_doing_ajax() || wp_doing_cron() ) {
+			return;
+		}
+		$method = isset( $_SERVER['REQUEST_METHOD'] ) ? strtoupper( (string) $_SERVER['REQUEST_METHOD'] ) : '';
+		if ( 'GET' !== $method && 'HEAD' !== $method ) {
+			return;
+		}
+		$proto = isset( $_SERVER['HTTP_X_FORWARDED_PROTO'] ) ? (string) $_SERVER['HTTP_X_FORWARDED_PROTO'] : '';
+		$proto = strtolower( trim( (string) strtok( $proto, ',' ) ) );
+		if ( 'http' !== $proto ) {
+			return;
+		}
+		$uri = isset( $_SERVER['REQUEST_URI'] ) ? (string) $_SERVER['REQUEST_URI'] : '/';
+		wp_safe_redirect( set_url_scheme( home_url( $uri ), 'https' ), 301 );
+		exit;
+	},
+	1
+);
+
+/**
  * Published writeup Google should keep. Catalog pages and drafts stay out.
  *
  * @param int $post_id Movie post ID.
@@ -555,10 +588,23 @@ function abh_seo_archive_canonical() {
 }
 
 /**
+ * Pages whose body is a shortcode have no prose of their own to summarise, so
+ * they say it here. Every other page still describes itself from its content.
+ *
+ * @return array<string,string>
+ */
+function abh_seo_page_description_overrides() {
+	return array(
+		'movie-index' => 'Every film written up on the site in one sortable table — by title, year, runtime or original language — each with a poster and a page of its own.',
+	);
+}
+
+/**
  * Description for a page that is not a writeup: the excerpt or the opening
- * words of the page, the term description on an archive, and the tagline when
- * there is nothing else. The front page leads with the site name, so the brand
- * is in the snippet and not only in the title.
+ * words of the page, the term description on an archive, the copy held for a
+ * page built from a shortcode, and the tagline when there is nothing else. The
+ * front page leads with the site name, so the brand is in the snippet and not
+ * only in the title.
  *
  * @return string
  */
@@ -577,6 +623,13 @@ function abh_seo_page_description() {
 	}
 	$text = strip_shortcodes( $text );
 	$text = trim( preg_replace( '/\s+/u', ' ', wp_strip_all_tags( $text ) ) );
+	if ( $text === '' && is_page() ) {
+		$overrides = abh_seo_page_description_overrides();
+		$slug      = (string) get_post_field( 'post_name', get_queried_object_id() );
+		if ( isset( $overrides[ $slug ] ) ) {
+			$text = $overrides[ $slug ];
+		}
+	}
 	if ( $text === '' ) {
 		$text = trim( (string) get_bloginfo( 'description', 'display' ) );
 	}
