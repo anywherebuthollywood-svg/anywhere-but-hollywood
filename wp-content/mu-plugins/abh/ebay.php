@@ -125,7 +125,7 @@ function abh_ebay_earlier_link_html( $movie_id ) {
 		return "";
 	}
 	$rel = abh_ebay_campaign_id() !== "" ? "noopener noreferrer sponsored" : "noopener noreferrer";
-	return '<div class="abh-disc-card abh-disc-ebay-other"><p class="abh-disc-main"><span class="abh-disc-format">Other editions</span></p><div class="abh-disc-actions"><a class="abh-disc-shop" href="' . esc_url( $url ) . '" target="_blank" rel="' . esc_attr( $rel ) . '">eBay</a></div></div>';
+	return '<div class="abh-disc-card abh-disc-ebay-other"><span class="abh-disc-main abh-disc-pill"><span class="abh-disc-format">Other editions</span></span><div class="abh-disc-actions"><a class="abh-disc-shop" href="' . esc_url( $url ) . '" target="_blank" rel="' . esc_attr( $rel ) . '">eBay</a></div></div>';
 }
 
 function abh_ebay_link_html( $movie_id, $fields ) {

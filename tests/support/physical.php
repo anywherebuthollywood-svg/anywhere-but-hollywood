@@ -3451,6 +3451,15 @@ if ( $action === 'set' ) {
 		$out['markup_has_set_line'] = false !== strpos( $markup, 'abh-disc-set' );
 		$out['markup_set_text']     = false !== strpos( $markup, 'Part of ' . $set_name );
 		$out['markup_has_box_upc']  = false !== strpos( $markup, $test_upc );
+		// The barcode is the lookup, so the whole edition pill is the anchor.
+		// The pill is not necessarily the first card on the page (the film can
+		// already carry other editions), so look for the anchor that actually
+		// holds this box's barcode rather than the first pill in the markup.
+		$out['markup_pill_is_link']   = false !== strpos( $markup, '<a class="abh-disc-main abh-disc-pill"' );
+		$out['markup_pill_wraps_upc'] = 1 === preg_match(
+			'/<a class="abh-disc-main abh-disc-pill"[^>]*>(?:(?!<\/a>).)*?' . preg_quote( $test_upc, '/' ) . '/s',
+			$markup
+		);
 		// The card says what the disc is, not which account created the row:
 		// every imported row would otherwise credit whoever ran the import.
 		$out['markup_has_by_line'] = false !== strpos( $markup, 'abh-disc-by' );
