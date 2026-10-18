@@ -389,6 +389,118 @@ add_filter(
 );
 
 /**
+ * Pages that exist for the site's own machinery rather than for a reader:
+ * registering, a member's library, and the search screen. They belong in
+ * neither the index nor the sitemap.
+ *
+ * @return array<int,string>
+ */
+function abh_seo_utility_page_slugs() {
+	return array( 'register', 'library', 'movie-search' );
+}
+
+/**
+ * @return array<int,int>
+ */
+function abh_seo_utility_page_ids() {
+	$ids = array();
+	foreach ( abh_seo_utility_page_slugs() as $slug ) {
+		$page = get_page_by_path( $slug );
+		if ( $page instanceof WP_Post ) {
+			$ids[] = (int) $page->ID;
+		}
+	}
+	return $ids;
+}
+
+/**
+ * An archive with nothing left in it. The previous version of the site left 778
+ * tags and twelve of thirteen categories behind, and every one of them still
+ * answered 200 with an empty loop -- so Google indexed those instead of the
+ * writeups.
+ *
+ * @return bool
+ */
+function abh_seo_archive_is_empty() {
+	if ( is_admin() || ! is_archive() ) {
+		return false;
+	}
+	global $wp_query;
+	if ( ! $wp_query instanceof WP_Query ) {
+		return false;
+	}
+	return 0 === (int) $wp_query->found_posts;
+}
+
+/**
+ * An empty archive is not a page: answer 404 so the next crawl drops it instead
+ * of filing it again as thin content.
+ */
+add_action(
+	'template_redirect',
+	function () {
+		if ( is_feed() || is_robots() || is_trackback() ) {
+			return;
+		}
+		if ( ! abh_seo_archive_is_empty() ) {
+			return;
+		}
+		global $wp_query;
+		$wp_query->set_404();
+		status_header( 404 );
+		nocache_headers();
+	},
+	1
+);
+
+add_filter(
+	'wp_robots',
+	function ( $robots ) {
+		if ( is_404() || abh_seo_archive_is_empty() ) {
+			$robots['noindex'] = true;
+			$robots['follow']  = true;
+			return $robots;
+		}
+		if ( is_author() || is_page( abh_seo_utility_page_slugs() ) ) {
+			$robots['noindex'] = true;
+			$robots['follow']  = true;
+		}
+		return $robots;
+	}
+);
+
+/**
+ * Keep the utility pages out of the page sitemap, and drop the user sitemap
+ * entirely: one author means one thin archive that nothing needs to index.
+ * The taxonomy sitemaps skip empty terms on their own.
+ */
+add_filter(
+	'wp_sitemaps_posts_query_args',
+	function ( $args, $post_type ) {
+		if ( 'page' !== $post_type ) {
+			return $args;
+		}
+		$ids = abh_seo_utility_page_ids();
+		if ( $ids ) {
+			$excluded             = isset( $args['post__not_in'] ) ? (array) $args['post__not_in'] : array();
+			$args['post__not_in'] = array_merge( $excluded, $ids );
+		}
+		return $args;
+	},
+	10,
+	2
+);
+
+add_filter(
+	'wp_sitemaps_add_provider',
+	function ( $provider, $name ) {
+		return 'users' === $name ? false : $provider;
+	},
+	10,
+	2
+);
+
+/**
  * Canonical URL for the current request, or empty when the request is not a
  * page of its own.
  *

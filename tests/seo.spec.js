@@ -112,3 +112,47 @@ test.describe('page metadata', { tag: '@anonymous' }, () => {
     expect(await page.locator('meta[property="og:type"]').count()).toBe(1);
   });
 });
+
+test.describe('empty archives and utility pages', { tag: '@anonymous' }, () => {
+  test('an empty tag archive answers 404, not an empty page', async ({ page, request }) => {
+    const response = await request.get('/wp-json/wp/v2/tags?per_page=100');
+    const tags = await response.json();
+    const empty = tags.find((tag) => tag.count === 0);
+    test.skip(!empty, 'every tag on this site has a published post');
+
+    const res = await page.goto(`/tag/${empty.slug}/`);
+    expect(res.status()).toBe(404);
+    const robots = await page.locator('meta[name="robots"]').getAttribute('content');
+    expect(robots).toContain('noindex');
+  });
+
+  test('an archive with a post still answers 200', async ({ page }) => {
+    const res = await page.goto('/category/the-stories-we-tell-in-the-dark/');
+    expect(res.status()).toBe(200);
+    const robots = await page.locator('meta[name="robots"]').getAttribute('content');
+    expect(robots || '').not.toContain('noindex');
+  });
+
+  test('the registration and search screens stay out of the index', async ({ page }) => {
+    for (const path of ['/register/', '/movie-search/']) {
+      await page.goto(path);
+      const robots = await page.locator('meta[name="robots"]').getAttribute('content');
+      expect(robots, `${path} should be noindex`).toContain('noindex');
+    }
+  });
+
+  test('the page sitemap advertises pages, not machinery', async ({ request }) => {
+    const xml = await (await request.get('/wp-sitemap-posts-page-1.xml')).text();
+    for (const path of ['/register/', '/library/', '/movie-search/']) {
+      expect(xml, `${path} should not be in the sitemap`).not.toContain(path);
+    }
+    expect(xml).toContain('/movie-index/');
+    expect(xml).toContain('/about/');
+  });
+
+  test('there is no user sitemap', async ({ request }) => {
+    const xml = await (await request.get('/wp-sitemap.xml')).text();
+    expect(xml).not.toContain('wp-sitemap-users');
+    expect(xml).toContain('wp-sitemap-posts-movie-1.xml');
+  });
+});

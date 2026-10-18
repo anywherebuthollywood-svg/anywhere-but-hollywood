@@ -88,64 +88,88 @@ links) and otherwise only through links written by hand. On a site whose value
 is 236 opinions about overlooked films, that is the largest structural gap in
 this document.
 
-**The blog is one post.** `/blog/` lists a single entry, and
-`/research-journal-olive-thomas/` has a canonical but no description or share
-card.
+**The blog is one post.** `/blog/` lists a single entry; until the fallback below
+landed, `/research-journal-olive-thomas/` had a canonical but no description or
+share card.
 
-## Why a brand search finds nothing
+## What Search Console showed
 
-Markup was never the reason the site is invisible. Measured on 18 October 2026:
+Connected on 18 October 2026, and it answered the question the rest of this
+document could only narrow down. **Twenty-nine pages indexed, and not one of them
+is a writeup:**
+
+- Twenty-two empty tag archives — `/tag/contactee-movement/`, `/tag/astronaut/`,
+  `/tag/conspiracy/`, `/tag/john-f-kennedy/` and the rest.
+- `/category/the-stories-we-tell-in-the-dark/`, the one category with a post.
+- `/` and `/about/`, last crawled 5 and 18 October.
+- `/page/6/`, pagination of the front page.
+- Five URLs from the old site that now answer 404: `/7007-2/`,
+  `/podcast-9b-cryptids-kooks-conspiracies-discovering-bigfoot-2/`,
+  `/mm-m-49-curses-poltargeist-…`, `/anywhere-but-hollywood-interview-with-steven-richards/`
+  and `/author/john/page/2/`. Those fall out on their own now that they 404.
+
+The cause was sitting in the database. The site still carries **778 tags and
+thirteen categories, and every one of those tags has zero published posts** — as
+do twelve of the thirteen categories. WordPress answers a term archive whether or
+not anything is in it, so roughly 790 URLs returned 200 with an empty loop. They
+are also exactly the URLs Google already knew, because they belonged to the
+previous version of the site. Google crawled the tags on 2–6 October, filed
+twenty-two of them, and never got as far as `/movie/`.
+
+That is a soft-404 farm: the site's shape, as Google sees it, is eight hundred
+empty pages, and the crawl of a young domain went there instead of to the 236
+writeups. Nothing was blocking the writeups — each one is 200, self-canonical, in
+the sitemap, and free of `noindex`, and the homepage links 45 of them.
+
+Markup was not the reason the site is invisible, and neither was crawling:
 
 - `robots.txt` allows everything but `/wp-admin/` and declares the sitemap.
 - Googlebot, bingbot and Applebot each get the full homepage (200, 118 KB), with
-  no `X-Robots-Tag` and no `noindex` meta.
-- There is no `google-site-verification` meta tag and no `_google-site-verification`
-  TXT record, so Search Console is not connected: the sitemap has never been
-  submitted and URL Inspection has never been run. Site Kit *is* installed and
-  firing GA4 through `GT-TBNTTS89`, so connecting Search Console is a few clicks
-  in a plugin that is already there.
-- Nothing on the open web links here, which is the other way a crawler learns a
-  domain exists.
+  no `X-Robots-Tag`.
+- The sitemaps are valid and the taxonomy sitemaps already skip empty terms.
 
-The domain itself has history a crawler remembers even when a person forgets it.
-The Wayback Machine has the brand at this address from 2013 to 2018 ("Cult,
-Vintage, and Obscure Film"), a different site titled "Question Everything" in
-2019, HugeDomains parking in 2022, and in June 2024 a Chinese sports-betting
-doorway (万搏电竞官网) on a 301. It was re-registered on 9 November 2025 and the
-current site was live by 11 February 2026.
+Fixed on `seo-visibility`, measured on DevKinsta: an empty archive answers 404 and
+carries `noindex, follow`; `/register/`, `/library/` and `/movie-search/` are
+`noindex` and out of the pages sitemap; the users sitemap is gone.
 
-No submission, no links, and a domain that spent 2024 as a gambling doorway is
-enough to keep a site out of a brand search for a long time without any single
-thing being broken. Two things also work against the query itself: exact-phrase
-search for "anywhere but hollywood" returns Send Anywhere, Anywhere.com and
-Movies Anywhere, because the brand competes with three large entities on the word
-*anywhere*; and all 236 writeups carry a `lastmod` of 1 October 2026, so the
-content is two weeks old.
+Two things stand unchanged. Nothing on the open web links here, which is the other
+way a crawler learns a domain exists. And the domain has history a crawler
+remembers even when a person forgets it: the Wayback Machine has the brand at this
+address from 2013 to 2018 ("Cult, Vintage, and Obscure Film"), a different site
+titled "Question Everything" in 2019, HugeDomains parking in 2022, and in June
+2024 a Chinese sports-betting doorway (万搏电竞官网). It was re-registered on 9
+November 2025 and the current site was live by 11 February 2026. Whether that
+became a manual action is visible only in Search Console's Manual actions and
+Security issues reports.
 
-Search Console is where this becomes answerable: Crawl stats say whether Googlebot
-has ever fetched a page, and Manual actions and Security issues are the only
-places the domain's own history would surface.
+The query itself is also unforgiving: exact-phrase search for "anywhere but
+hollywood" returns Send Anywhere, Anywhere.com and Movies Anywhere, because the
+brand competes with three large entities on the word *anywhere*.
 
 ## What to try, cheapest first
 
-1. **A `wp_head` fallback in `seo.php`** — done on `seo-visibility`:
+1. **Submit `wp-sitemap.xml` in Search Console, then use URL Inspection →
+   Request indexing** on `/` and three writeups. Nothing else moves 236 known
+   URLs into the index on a domain this young.
+2. **Empty archives** — done on `seo-visibility`: 404 plus `noindex, follow`, so
+   the ~790 leftover terms drop out instead of being refiled as thin content.
+   Deleting the 778 orphaned tags in the database would be tidier still.
+3. **A `wp_head` fallback in `seo.php`** — done on `seo-visibility`:
    `abh_seo_head_fallback()` gives every page that is not a writeup a
    `description` (excerpt, else opening words, else tagline; the front page leads
    with the site name), `og:` and `twitter:` tags, and a `WebSite` entity with the
    brand as `name`. `tests/seo.spec.js` covers it.
-2. Indexing hygiene: `noindex, follow` on `/login/`, `/register/`,
-   `/privacy-policy-2/` and the author archive; drop the users sitemap and the
-   `/library/` entry from the pages sitemap. If the archive is ever meant to be
-   public, give it a real title and canonical first.
-3. Category pages: self-canonical, and a description built from the term
-   description, which needs to be written for all three.
-4. `http → https` 301 and HSTS at Cloudflare.
-5. Decide whether writeups should cross-link automatically — allow the linker to
+4. Remaining hygiene, still open: `noindex` on `/login/` and
+   `/privacy-policy-2/`; category pages self-canonical with a written term
+   description each.
+5. `http → https` 301 and HSTS at Cloudflare.
+6. Decide whether writeups should cross-link automatically — allow the linker to
    run on `movie` as well as `post`. This is the only item here that changes how
    the pages relate rather than how they present.
-6. Everything past that needs Search Console: which queries already land, which
-   writeups get impressions without clicks, and whether `/movie-index/` is
-   spending crawl budget on catalog pages that are noindex by design.
+7. Everything past that needs Google to have indexed something: which queries
+   land, which writeups get impressions without clicks, and whether
+   `/movie-index/` spends crawl budget on catalog pages that are noindex by
+   design.
 
 ## How this was measured
 
