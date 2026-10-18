@@ -1843,7 +1843,7 @@ function abh_claude_draft_messages( $facts, $examples, $angle, $related, $physic
 		. "- Do not put the film's title or year in the first paragraph. Facebook shows that paragraph before See more, and the name should stay hidden until the reader opens the post. Place TITLE (YEAR) in the second paragraph or later.\n"
 		. "- Spell that title exactly as given in the film facts, once. Do not restart it, correct a spelling in the sentence, or write \"or rather\".\n"
 		. "- Craft an intriguing hook in the first paragraph without naming the film. For the hook, use a fact from the film facts or the staff angle. Do not invent one, and do not open by pointing at another post.\n"
-		. "- Never use the words quiet, quietly, built, or builds. Do not write that a film is built on a theme or feeling. State the theme directly. The examples may use those words. You must not.\n"
+		. "- Never use the words quiet, quietly, built, builds, curdle, curdles, curdled, or curdling. Do not write that a film is built on a theme or feeling, and do not write that a tone or a feeling curdles into another. State the theme and the feeling directly. The examples may use those words. You must not.\n"
 		. "- Do not use em dashes. Use periods or commas.\n"
 		. "- In the WRITEUP, use the film facts. If a detail is missing, leave it out. Do not invent plot points, cast, production history, quotes, awards, or box office.\n"
 		. "- If a staff angle is provided, shape the essay around it.\n"
@@ -1937,12 +1937,12 @@ function abh_claude_draft_messages( $facts, $examples, $angle, $related, $physic
 		$user .= "The writeup to correct:\n\n" . $correct . "\n\n";
 		$user .= "Film facts for this film:\n\n" . abh_claude_format_facts( $facts );
 		$user .= "\n\nRewrite that writeup with the flagged claims taken out. Output only the writeup. Leave out physical media and do not add a VIEWING OPTIONS section.";
-		$user .= "\nNever use quiet, quietly, built, or builds.";
+		$user .= "\nNever use quiet, quietly, built, builds, curdle, curdles, curdled, or curdling.";
 		$user .= "\nTake the flagged claims out and put nothing in their place. Change nothing else.";
 	} else {
 		$user .= "Write a first draft for this film:\n\n" . abh_claude_format_facts( $facts );
 		$user .= "\n\nWrite the writeup only. Leave out physical media and do not add a VIEWING OPTIONS section.";
-		$user .= "\nNever use quiet, quietly, built, or builds.";
+		$user .= "\nNever use quiet, quietly, built, builds, curdle, curdles, curdled, or curdling.";
 		if ( '' !== $notes ) {
 			$user .= "\nDo not repeat a claim the check reported.";
 		}
@@ -1994,7 +1994,7 @@ function abh_claude_request_draft( $facts, $examples, $angle = '', $related = ar
 	if ( abh_claude_writeup_has_banned_words( $parsed['writeup'] ) ) {
 		$retry = abh_claude_message(
 			$messages['system'],
-			$messages['user'] . "\n\nRewrite that draft. Remove every use of quiet, quietly, built, and builds. Do not write that a film is built on a theme or feeling. State the theme directly.",
+			$messages['user'] . "\n\nRewrite that draft. Remove every use of quiet, quietly, built, builds, curdle, curdles, curdled, and curdling. Do not write that a film is built on a theme or feeling, and do not write that a tone or a feeling curdles into another. State the theme and the feeling directly.",
 			$tokens,
 			false,
 			'',
@@ -2943,11 +2943,12 @@ function abh_claude_edition_media_years( $editions, $facts ) {
  * @return string
  */
 function abh_claude_writeup_has_banned_words( $text ) {
-	return (bool) preg_match( '/\b(?:quiet|quietly|built|builds)\b/i', (string) $text );
+	return (bool) preg_match( '/\b(?:quiet|quietly|built|builds|curdle|curdles|curdled|curdling)\b/i', (string) $text );
 }
 
 /**
- * Collapse the usual "built on grief" constructions before leftover checks.
+ * Collapse the usual "built on grief" and "curdles into fear" constructions
+ * before leftover checks.
  *
  * @param string $text
  * @return string
@@ -2963,6 +2964,10 @@ function abh_claude_strip_banned_words( $text ) {
 		'/\bbuilds towards\b/i' => 'moves toward',
 		'/\bbuilds toward\b/i'  => 'moves toward',
 		'/\bbuilds to\b/i'      => 'moves to',
+		'/\bcurdle into\b/i'    => 'turn into',
+		'/\bcurdles into\b/i'   => 'turns into',
+		'/\bcurdled into\b/i'   => 'turned into',
+		'/\bcurdling into\b/i'  => 'turning into',
 	);
 	foreach ( $pairs as $pattern => $swap ) {
 		$text = preg_replace( $pattern, $swap, (string) $text );
