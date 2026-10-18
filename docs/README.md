@@ -39,6 +39,13 @@ about a film.
   from: the fact check is the only writeup surface that reads the web, so its
   receipt is what is kept on the film, shown to staff only, and why publishing it
   would need a different report and a different decision.
+- **[seo-baseline.md](seo-baseline.md)** — what a crawler actually gets from the
+  live site as of 18 October 2026: the 236 writeups the sitemap advertises, the
+  catalog pages kept out of it and marked `noindex` to match, and the leaks in
+  between — no description or share card on any page that is not a film, no
+  canonical on the three category pages, four indexable pages that should not be,
+  a sitemap entry that answers 302 to the login screen, and a title-linker that
+  fires on the one blog post instead of the 236 writeups.
 
 ## Status
 
