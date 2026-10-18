@@ -63,6 +63,12 @@ It hashes the same directories on both sides and prints files that differ, files
 only here, files only there, exiting 1 on any of the three. A file that differs
 is not automatically a file to overwrite; check which side is newer first.
 
+Right now those three files are uncommitted work as much as undeployed work: no
+commit holds them, on any branch. `live-snapshot-2026-10-18` is a rescue copy of
+the server's bytes, not a branch to merge. Run the check from a machine that does
+not have the edits -- the one that wrote them reports no drift, which is true of
+that checkout and not of the repository.
+
 Host, port, user and password or key come from MyKinsta's SFTP/SSH panel; nothing
 about them belongs in this repo.
 

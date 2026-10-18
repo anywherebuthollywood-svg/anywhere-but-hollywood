@@ -14,12 +14,16 @@ film and shown to staff. Nothing is published.
 **Live has gone past this document, and this repo has not.** The deployed site
 publishes the same list to visitors, as a collapsed "Sources for this writeup"
 under the prose, and asks the check to rank each page first-hand or second-hand
-by how many of the draft's claims it carries. That work is in three files on the
-server only — `claude-draft.php`, `dark-mode.css` and `movie-page.php` — and
-`bin/check-live-drift.sh` is how to see it. Until it is backported, this repo
-describes the staff half and the server runs both halves; deploying the folder
-would delete the visitor half without an error, because the call is guarded by
-`function_exists()`.
+by how many of the draft's claims it carries. That work lives in three files —
+`claude-draft.php`, `dark-mode.css` and `movie-page.php` — and it is in no
+commit: not on `main`, not on any feature branch, local or remote. It went to the
+server straight from a working tree, so the copy on the machine that wrote it is
+the original, and the branch `live-snapshot-2026-10-18` holds the same bytes so a
+clean checkout there cannot lose them. The fix is to commit it where it was
+written, push, and delete the snapshot. Until then this repo describes the staff
+half and the server runs both halves, and deploying the folder would delete the
+visitor half without an error, because the call is guarded by
+`function_exists()`. `bin/check-live-drift.sh` is how to see where things stand.
 
 ## The check is the only surface that reads the web
 
