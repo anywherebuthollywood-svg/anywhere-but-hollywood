@@ -1993,7 +1993,7 @@ is_same(
 		. "- Shot in Yugoslavia - no source could confirm the location - no source found.\n\n"
 		. "Write a first draft for this film:\n\nTitle: The Example\nYear: 1974\nRuntime (Minutes): 96"
 		. "\n\nWrite the writeup only. Leave out physical media and do not add a VIEWING OPTIONS section."
-		. "\nNever use quiet, quietly, built, or builds."
+		. "\nNever use quiet, quietly, built, builds, curdle, curdles, curdled, or curdling."
 		. "\nDo not repeat a claim the check reported.",
 	$told['user']
 );
@@ -2035,12 +2035,22 @@ is_same(
 		. "The writeup to correct:\n\n" . $first_draft . "\n\n"
 		. "Film facts for this film:\n\nTitle: The Example\nYear: 1974\nRuntime (Minutes): 96"
 		. "\n\nRewrite that writeup with the flagged claims taken out. Output only the writeup. Leave out physical media and do not add a VIEWING OPTIONS section."
-		. "\nNever use quiet, quietly, built, or builds."
+		. "\nNever use quiet, quietly, built, builds, curdle, curdles, curdled, or curdling."
 		. "\nTake the flagged claims out and put nothing in their place. Change nothing else.",
 	$again['user']
 );
 is_true( 'a re-draft is not asked for a first draft', false === strpos( $again['user'], 'Write a first draft for this film' ) );
 is_true( 'and the draft to correct is the text the check read, hand edits and all', false !== strpos( $again['user'], 'The boat never reaches the far bank.' ) );
+
+// The rule against curdle is the new half of the banned-word list, and it needs
+// both ends: a draft that reaches for the figure is caught and rewritten, and a
+// retry that keeps it comes back through the strip, which is written for the
+// shape the word takes, curdle(s|d|ing) into.
+is_true( 'a draft that curdles into something is caught by the banned-word rule', abh_claude_writeup_has_banned_words( 'The joke curdles into something closer to fear.' ) );
+is_true( 'and the rule still reads the words it read before', abh_claude_writeup_has_banned_words( 'A quiet film built on grief.' ) );
+is_true( 'while a draft with none of them passes', ! abh_claude_writeup_has_banned_words( 'A warm film about grief and the people it leaves behind.' ) );
+is_same( 'the strip turns a curdle into the plain verb', 'The joke turns into something closer to fear.', abh_claude_strip_banned_words( 'The joke curdles into something closer to fear.' ) );
+is_same( 'and leaves a literal curdle alone', 'The milk curdled overnight.', abh_claude_strip_banned_words( 'The milk curdled overnight.' ) );
 
 // The door reads the findings and the draft they were raised against off the
 // request the panel sends, so what leaves the site is the message a re-draft is
