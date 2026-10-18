@@ -66,7 +66,7 @@ test.describe('structured data', { tag: '@anonymous' }, () => {
   });
 
   test('a term archive canonicalises to itself', async ({ page }) => {
-    for (const path of ['/category/the-stories-we-tell-in-the-dark/', '/movies/cult/']) {
+    for (const path of ['/movies/cult/', '/movies/international/']) {
       const res = await page.goto(path);
       expect(res.status(), `${path} should answer 200`).toBe(200);
 
@@ -127,21 +127,32 @@ test.describe('page metadata', { tag: '@anonymous' }, () => {
 });
 
 test.describe('empty archives and utility pages', { tag: '@anonymous' }, () => {
-  test('an empty tag archive answers 404, not an empty page', async ({ page, request }) => {
-    const response = await request.get('/wp-json/wp/v2/tags?per_page=100');
-    const tags = await response.json();
-    const empty = tags.find((tag) => tag.count === 0);
-    test.skip(!empty, 'every tag on this site has a published post');
+  test('an empty archive answers 404, not an empty page', async ({ page, request }) => {
+    const tags = await (await request.get('/wp-json/wp/v2/tags?per_page=100')).json();
+    const categories = await (await request.get('/wp-json/wp/v2/categories?per_page=100')).json();
+    const emptyTag = tags.find((tag) => tag.count === 0);
+    const emptyCategory = categories.find((category) => category.count === 0);
+    test.skip(!emptyTag && !emptyCategory, 'every term on this site has a published post');
 
-    const res = await page.goto(`/tag/${empty.slug}/`);
-    expect(res.status()).toBe(404);
-    const robots = await page.locator('meta[name="robots"]').getAttribute('content');
-    expect(robots).toContain('noindex');
+    const urls = [];
+    if (emptyTag) urls.push(`/tag/${emptyTag.slug}/`);
+    if (emptyCategory) urls.push(`/category/${emptyCategory.slug}/`);
+
+    for (const url of urls) {
+      const res = await page.goto(url);
+      expect(res.status(), `${url} should answer 404`).toBe(404);
+      const robots = await page.locator('meta[name="robots"]').getAttribute('content');
+      expect(robots, `${url} should be noindex`).toContain('noindex');
+    }
   });
 
-  test('an archive with a post still answers 200', async ({ page }) => {
-    const res = await page.goto('/category/the-stories-we-tell-in-the-dark/');
-    expect(res.status()).toBe(200);
+  test('an archive with a post in it stays indexable', async ({ page, request }) => {
+    const categories = await (await request.get('/wp-json/wp/v2/categories?per_page=100')).json();
+    const filled = categories.find((category) => category.count > 0);
+    test.skip(!filled, 'no category currently holds a published post');
+
+    const res = await page.goto(`/category/${filled.slug}/`);
+    expect(res.status(), `${filled.slug} should answer 200`).toBe(200);
     const robots = await page.locator('meta[name="robots"]').getAttribute('content');
     expect(robots || '').not.toContain('noindex');
   });
@@ -161,6 +172,18 @@ test.describe('empty archives and utility pages', { tag: '@anonymous' }, () => {
     }
     expect(xml).toContain('/movie-index/');
     expect(xml).toContain('/about/');
+  });
+
+  test('the blog page is advertised exactly when it has something to show', async ({ page, request }) => {
+    const xml = await (await request.get('/wp-sitemap-posts-page-1.xml')).text();
+
+    await page.goto('/blog/');
+    const robots = (await page.locator('meta[name="robots"]').getAttribute('content')) || '';
+
+    expect(
+      xml.includes('/blog/'),
+      'a page that says "No blog posts yet." belongs in neither the sitemap nor the index',
+    ).toBe(!robots.includes('noindex'));
   });
 
   test('there is no user sitemap', async ({ request }) => {

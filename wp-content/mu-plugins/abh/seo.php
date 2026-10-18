@@ -448,6 +448,22 @@ function abh_seo_utility_page_ids() {
 }
 
 /**
+ * The blog page is a shortcode over the posts, so it has nothing to show while
+ * no post is published, and "No blog posts yet." is not a page worth indexing.
+ * This flips back on its own the day one is published.
+ *
+ * @return bool
+ */
+function abh_seo_blog_page_is_empty() {
+	$page = get_page_by_path( 'blog' );
+	if ( ! $page instanceof WP_Post || false === strpos( (string) $page->post_content, 'abh_blog_index' ) ) {
+		return false;
+	}
+	$counts = wp_count_posts( 'post' );
+	return 0 === ( isset( $counts->publish ) ? (int) $counts->publish : 0 );
+}
+
+/**
  * An archive with nothing left in it. The previous version of the site left 778
  * tags and twelve of thirteen categories behind, and every one of them still
  * answered 200 with an empty loop -- so Google indexed those instead of the
@@ -495,7 +511,7 @@ add_filter(
 			$robots['follow']  = true;
 			return $robots;
 		}
-		if ( is_author() || is_page( abh_seo_utility_page_slugs() ) ) {
+		if ( is_author() || is_page( abh_seo_utility_page_slugs() ) || ( is_page( 'blog' ) && abh_seo_blog_page_is_empty() ) ) {
 			$robots['noindex'] = true;
 			$robots['follow']  = true;
 		}
@@ -515,6 +531,12 @@ add_filter(
 			return $args;
 		}
 		$ids = abh_seo_utility_page_ids();
+		if ( abh_seo_blog_page_is_empty() ) {
+			$blog = get_page_by_path( 'blog' );
+			if ( $blog instanceof WP_Post ) {
+				$ids[] = (int) $blog->ID;
+			}
+		}
 		if ( $ids ) {
 			$excluded             = isset( $args['post__not_in'] ) ? (array) $args['post__not_in'] : array();
 			$args['post__not_in'] = array_merge( $excluded, $ids );

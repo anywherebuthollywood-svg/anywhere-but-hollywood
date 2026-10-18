@@ -88,9 +88,11 @@ links) and otherwise only through links written by hand. On a site whose value
 is 236 opinions about overlooked films, that is the largest structural gap in
 this document.
 
-**The blog is one post.** `/blog/` lists a single entry; until the fallback below
-landed, `/research-journal-olive-thomas/` had a canonical but no description or
-share card.
+**The blog is one post — and as of 18 October, none.** `/blog/` listed a single
+entry, `/research-journal-olive-thomas/`, which until the fallback below landed
+had a canonical but no description or share card. That entry is a draft now, so
+the page prints "No blog posts yet." and stays out of both the sitemap and the
+index until something is published there.
 
 ## What Search Console showed
 
@@ -162,6 +164,35 @@ which is the only page that needed an override. `bin/check-live-seo.sh` grew to
 eleven checks: the four term descriptions have to be present, distinct and not
 the tagline, and the scheme has to redirect.
 
+Later on 18 October the last `post` came off the site as well. The only published
+one was *Olive Thomas Research Journal* (ID 5783), a research notebook that was
+never written for a reader, and it was the single thing holding
+`the-stories-we-tell-in-the-dark` open. It is a draft now. That leaves the site
+with no published `post` at all, and three consequences follow on their own: the
+category archive 404s on the empty-archive rule, the posts and category sitemaps
+stop being served, and the index advertises **243 URLs** from three children
+(4 pages, 236 writeups, 3 film categories). The category archive was one of the
+twenty-nine URLs Search Console had indexed, so it leaves the index the same way
+the empty tags do — by answering 404 rather than being left as thin content.
+
+What that change exposed is `/blog/`, which is a shortcode over the posts: with
+none published it prints "No blog posts yet." and, before, carried no
+`noindex` — a thin page advertised in the pages sitemap, created by a content
+decision rather than a code one. `seo.php` now keeps the blog page out of the
+sitemap *and* the index for exactly as long as nothing is published
+(`abh_seo_blog_page_is_empty()`), which flips back on its own the day something
+is, so nobody has to remember to undo it. The checker grew the matching pair of
+claims: a category archive no sitemap advertises answers 404, and the blog page is
+in the sitemap exactly when it is indexable. Thirteen checks, all passing.
+
+One measurement correction worth keeping, because it cost time twice. Two caches
+sit in front of the origin: Kinsta's page cache and Kinsta CDN on Cloudflare,
+visible as `ki-cf-cache-status` alongside `cf-cache-status`, with HTML carrying
+`s-maxage=86400`. The origin purge reaches both, but the edge can go on serving
+the old copy for up to a minute afterwards — and for a day if the purge is
+skipped — so a freshly deployed 404 reads as 200 at the edge while the origin is
+already right. Verify at origin with `?nc=1` before concluding the code is wrong.
+
 `/wp-sitemap.xml` was submitted on 18 October 2026 and Search Console answered
 `Success` with **0 discovered pages**. That is the expected reading on the day an
 index is submitted: the children are fetched and counted in a later pass, and
@@ -219,7 +250,9 @@ brand competes with three large entities on the word *anywhere*.
    House, Dust Devil and Hard to Be a God sit under both it and `international`,
    so any claim about a specific film's financing there would have been false.
    `/movie-index/` was the fifth page still on the tagline, and it took a small
-   override because a shortcode has nothing to summarise.
+   override because a shortcode has nothing to summarise. The story category's
+   copy is now dormant: the archive 404s since its only post was drafted, so the
+   description is there for whenever one is published, and checked by nothing.
 5. `http → https` 301: **done in `seo.php`**, which is where it could be done
    without account access; HSTS is still worth setting at Cloudflare, where it
    covers static assets too and is the layer that would survive a plugin being

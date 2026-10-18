@@ -70,8 +70,48 @@ case "$privacy" in
 esac
 check "the privacy policy is noindex" "$noindex"
 
+# A term archive no sitemap advertises should not answer 200. The category and
+# tag sitemaps are gone because nothing is published under them, so the story
+# category -- one of the twenty-nine URLs Google had indexed -- should 404 now.
+# If a post is ever published there the category sitemap returns and this skips.
+case "$index" in
+	*wp-sitemap-taxonomies-category*)
+		cats_published=1
+		;;
+	*)
+		cats_published=0
+		;;
+esac
+if [ "$cats_published" -eq 0 ]; then
+	code="$(status "$BASE/category/the-stories-we-tell-in-the-dark/")"
+	[ "$code" = "404" ]
+	check "a category archive no sitemap advertises answers 404 (got $code)" $?
+fi
+
+# The blog page is a shortcode over the posts. While no post is published it says
+# "No blog posts yet.", and seo.php keeps it out of both the sitemap and the
+# index until one is. The two should therefore never agree.
+case "$pages" in
+	*"/blog/"*)
+		blog_in_sitemap=1
+		;;
+	*)
+		blog_in_sitemap=0
+		;;
+esac
+blog_noindex=0
+case "$(fetch "$BASE/blog/" | grep -i -m1 'name=.robots.')" in
+	*noindex*)
+		blog_noindex=1
+		;;
+esac
+[ "$blog_in_sitemap" -ne "$blog_noindex" ]
+check "the blog page is in the sitemap exactly when it is indexable" $?
+
 # Four archives that fall back to the tagline give Google four identical
 # snippets. Each should say what it holds, and no two should say the same thing.
+# The film categories are the three that still hold films: the story category
+# lost its only post on 18 October and now 404s, checked below.
 description_of() {
 	fetch "$1" | grep -o '<meta name="description" content="[^"]*"' | head -1 | sed 's/.*content="//; s/"$//'
 }
@@ -79,7 +119,7 @@ description_of() {
 tagline='Unusual Movies for Unusual People'
 seen=''
 terms=0
-for path in /movies/cult/ /movies/independent/ /movies/international/ /category/the-stories-we-tell-in-the-dark/; do
+for path in /movies/cult/ /movies/independent/ /movies/international/; do
 	desc="$(description_of "$BASE$path")"
 	if [ -z "$desc" ] || [ "$desc" = "$tagline" ]; then
 		printf '      %s still falls back to the tagline\n' "$path"
