@@ -501,12 +501,14 @@ fc_yes(
 
 // The pages the check read are kept on the film it judged, with the check that
 // read them: the receipt both panels show under the record line. The pages come
-// from the search's own result block, in its own order, and nowhere from the
-// model's prose — see docs/writeup-sources.md.
+// from the search's own result block and nowhere from the model's prose — see
+// docs/writeup-sources.md. This answer carries no Source support list, so the
+// record keeps the search's order; a check that ranks its pages is ordered
+// first-hand first, then by what each page carried.
 $stored = abh_writeup_sources_record( $movie );
 $rows   = isset( $stored['sources'] ) ? $stored['sources'] : array();
 fc_yes( 'the pages the search read are kept on the film', 2 === count( $rows ) );
-fc_yes( 'in the order the search returned them', isset( $rows[0]['url'] ) && 'https://en.wikipedia.org/wiki/Gymkata' === $rows[0]['url'] );
+fc_yes( 'in the order the search returned them when the check ranked none', isset( $rows[0]['url'] ) && 'https://en.wikipedia.org/wiki/Gymkata' === $rows[0]['url'] );
 fc_yes( 'with the title and host they came with', isset( $rows[0]['title'] ) && 'Gymkata - Wikipedia' === $rows[0]['title'] && 'en.wikipedia.org' === $rows[0]['host'] );
 fc_yes( 'naming the provider that ran the check and when', 'deepseek' === $stored['provider'] && $stored['at'] > 0 );
 fc_yes(

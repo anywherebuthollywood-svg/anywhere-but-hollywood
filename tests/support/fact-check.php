@@ -507,7 +507,8 @@ $measured = 'You fact-check first drafts for Anywhere But Hollywood, a site abou
 	. "- Never invent a source. Never treat your own memory of the film as a finding. A scene, a notice, a line of on-screen text, or a name that no source carries stays out of the finding, and a detail the sources you name do not carry does not ride along inside it, an example among examples included: a list of cutouts, a cast list or a set of figures carries only the items in it, and a set a draft's own sentence gathers is read member by member the same way: a household, a circle or a following cannot hold a man the sources keep in his own house, so Crooked Finger, who refuses to leave his house, is not of Antonia's household, and a set's name is read the same way, because a name a draft gives a set is a claim like a member of it: the sources call Wong's three films an informal trilogy and give the set no name, so a draft's Love Trilogy for them is the draft's wording rather than theirs. Name the page that carries the fact rather than the site, because a site is a shelf and a page is where a fact is read: an article whose plot has been rewritten since is not the page the fact was on, a redirect is a signpost rather than a page, so the article is Antonia's Line and Antonia (1995 film) only arrives there, and a page named beside a fact has to be the page that carries it, since the article that gives the budget gives Meteor Film as the distributor and First Look Pictures is another page's fact. When the search turned up nothing either way, say the claim was unconfirmed. When a source contradicts the claim, report what that source says: the search found an answer, so the claim is wrong, not unconfirmed.\n"
 	. "- When every checkable claim holds up, reply with one line: No factual problems found.\n"
 	. "- Do not use em dashes. Use commas and periods.\n"
-	. '- Keep the whole report under 200 words. Plain text only.';
+	. "- Keep the whole report under 200 words. Plain text only.\n"
+	. "- After the report, under a heading on its own line, Source support:, add one line for every page the search returned: the page's URL | first-hand or second-hand | the number of the draft's checkable claims that page carries. Count a claim once for each page that carries it, including a page you used only to rule a claim out, and write 0 when a page carried none. First-hand is the page that is the record itself: an interview with the filmmaker or a crew member, a studio, festival, archive or catalog page, a scan of a contemporary notice. Second-hand is a page retelling it: an encyclopedia, a database, an aggregator, a review, a blog. That list is read by the desk and never printed, and the 200 words above cover the report and the hook alone.";
 is_same( 'the system prompt, byte for byte', $measured, abh_claude_fact_check_messages( array(), 'x' )['system'] );
 
 // Why the shape is enforced twice: a real report came back with the writeup's own
@@ -1983,6 +1984,90 @@ $receipt = abh_writeup_sources_markup( abh_writeup_sources_record( 15063 ) );
 is_true( 'the panel line still carries the count and the date', false !== strpos( $receipt, '<strong>Sources</strong> <span class="description">The 3 pages the check on 17 Oct 2026, 09:20 read with DeepSeek. Staff only:' ) );
 is_true( 'and still says what the list is', false !== strpos( $receipt, 'Staff only: these are the pages the check consulted' ) );
 is_true( 'the panel and the page print the same rows', false !== strpos( $receipt, 'https://en.wikipedia.org/wiki/The_Example' ) && false !== strpos( $under, 'https://en.wikipedia.org/wiki/The_Example' ) );
+
+// The list is ordered by what the check read off the pages, not by the search's
+// own order: a first-hand page leads, then the pages that carried the most of
+// the draft, and a tie keeps the order the search returned them in. The reading
+// is one line a page after the report, cut off before the report is shaped and
+// matched to the search's own pages by host and path, so a page the search never
+// returned cannot enter the record through it. The counts are never printed.
+echo "\n== the pages are ranked by what they carried ==\n";
+abh_claude_search_sources(
+	array(
+		array( 'url' => 'https://en.wikipedia.org/wiki/The_Example', 'title' => 'The Example - Wikipedia', 'host' => 'en.wikipedia.org' ),
+		array( 'url' => 'https://www.imdb.com/title/tt0000001/', 'title' => '', 'host' => 'www.imdb.com' ),
+		array( 'url' => 'https://example.test/the-example', 'title' => 'example.test', 'host' => 'example.test' ),
+	)
+);
+$raw = "- Closed in 1973, not 1974 - the studio sold the rights in 1973 - AFI Catalog.\n"
+	. "\nSource support:\n"
+	. "https://en.wikipedia.org/wiki/The_Example | second-hand | 1\n"
+	. "https://www.imdb.com/title/tt0000001/ | second-hand | 5 claims\n"
+	. "https://example.test/the-example | first-hand | 0\n"
+	. "https://invented.test/a-page | first-hand | 9\n"
+	. "no page on this line\n";
+is_same( 'the ranking is not part of the report', '- Closed in 1973, not 1974 - the studio sold the rights in 1973 - AFI Catalog.', abh_claude_fact_check_take_support( $raw ) );
+$support = abh_claude_fact_check_support();
+is_same( 'one entry a page the search returned', 3, count( $support ) );
+is_same( 'carrying the count it read', 5, $support['www.imdb.com/title/tt0000001']['claims'] );
+is_true( 'with the page that is the record itself marked first-hand', $support['example.test/the-example']['primary'] );
+is_same( 'a page the search never returned is not a page', false, isset( $support['invented.test/a-page'] ) );
+is_same( 'and a line with no page in it is dropped', 3, count( $support ) );
+is_same( 'a heading with nothing under it leaves the report whole', "A line.\n\nSource support:", abh_claude_fact_check_take_support( "A line.\n\nSource support:" ) );
+
+$provider_rows = array(
+	array( 'url' => 'https://en.wikipedia.org/wiki/The_Example', 'title' => 'The Example - Wikipedia', 'host' => 'en.wikipedia.org' ),
+	array( 'url' => 'https://www.imdb.com/title/tt0000001/', 'title' => '', 'host' => 'www.imdb.com' ),
+	array( 'url' => 'https://example.test/the-example', 'title' => 'example.test', 'host' => 'example.test' ),
+);
+$ranked_rows   = abh_writeup_sources_rank( abh_writeup_sources_with_support( $provider_rows, $support ) );
+is_same( 'first-hand leads', 'https://example.test/the-example', $ranked_rows[0]['url'] );
+is_same( 'then the page that carried the most', 'https://www.imdb.com/title/tt0000001/', $ranked_rows[1]['url'] );
+is_same( 'and the one it carried least last', 'https://en.wikipedia.org/wiki/The_Example', $ranked_rows[2]['url'] );
+is_same(
+	'a record stored before ranking keeps the provider order',
+	array( 'https://en.wikipedia.org/wiki/The_Example', 'https://www.imdb.com/title/tt0000001/', 'https://example.test/the-example' ),
+	array_column( abh_writeup_sources_rank( $provider_rows ), 'url' )
+);
+
+$GLOBALS['meta'][15063]['abh_writeup_sources'] = $ranked_rows;
+$ranked_record = abh_writeup_sources_record( 15063 );
+is_same( 'the count survives the record being read back', 5, $ranked_record['sources'][1]['claims'] );
+is_same( 'and the panel and the page read the same order', $ranked_rows[0]['url'], $ranked_record['sources'][0]['url'] );
+is_true( 'the panel says which order it is', false !== strpos( abh_writeup_sources_markup( $ranked_record ), 'First-hand pages come first' ) );
+is_true( 'and the page leads with the first-hand one', 0 === strpos( abh_writeup_sources_published_html( 15063 ), '<details class="movie-writeup-sources"><summary>Sources for this writeup</summary><ul><li><a href="https://example.test/the-example"' ) );
+is_same( 'while the counts stay off the page', false, strpos( abh_writeup_sources_published_html( 15063 ), '5 claims' ) );
+
+// The store is fed from the answer: a check that read pages keeps their ranking
+// with them, and the panel's report has none of it.
+$GLOBALS['meta'] = array();
+fact_reset( $settings );
+$_POST           = array( 'writeup' => $draft_text, 'mode' => 'tmdb', 'movie_id' => 15063 );
+$GLOBALS['http'] = array(
+	array(
+		'stop_reason' => 'end_turn',
+		'content'     => array(
+			array(
+				'type'    => 'web_search_tool_result',
+				'content' => array(
+					array( 'type' => 'web_search_result', 'url' => 'https://en.wikipedia.org/wiki/The_Example', 'title' => 'The Example - Wikipedia' ),
+					array( 'type' => 'web_search_result', 'url' => 'https://example.test/the-example', 'title' => 'The Example, the record' ),
+				),
+			),
+			array(
+				'type' => 'text',
+				'text' => "No factual problems found.\n\nSource support:\nhttps://example.test/the-example | first-hand | 2\nhttps://en.wikipedia.org/wiki/The_Example | second-hand | 4",
+			),
+		),
+		'usage'       => array( 'input_tokens' => 700, 'output_tokens' => 40 ),
+	),
+);
+fact_ajax();
+$kept = abh_writeup_sources_record( 15063 );
+is_same( 'the check keeps the pages it read', 2, count( $kept['sources'] ) );
+is_same( 'with the ranking the answer carried, first-hand first', 'https://example.test/the-example', $kept['sources'][0]['url'] );
+is_same( 'and the count on the page behind it', 2, $kept['sources'][0]['claims'] );
+is_same( 'the report the panel is handed has no ranking in it', 'No factual problems found.', $GLOBALS['json']['data']['report'] );
 
 // A provider that never answered has nothing to record.
 fact_reset( $settings );

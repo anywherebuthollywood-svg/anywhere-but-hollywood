@@ -30,7 +30,9 @@ search returned while it read the draft.
 On the film, three keys:
 
 - `abh_writeup_sources` — up to 24 rows of `url`, `title`, `host`, in the order
-  the provider returned them.
+  the provider returned them, plus the two fields the check reads off the pages:
+  `primary` (the page is the record itself rather than a retelling) and `claims`
+  (how many of the draft's checkable claims the page carries).
 - `abh_writeup_sources_at` — when that check ran.
 - `abh_writeup_sources_provider` — `deepseek` or `claude`.
 
@@ -41,11 +43,41 @@ carry. A row without a usable http(s) URL is dropped, a page already in the list
 is not added twice, and the list stops at the cap. No list of pages is asked of
 the model, because a model asked for citations writes plausible ones.
 
+The ranking is asked for, and it is asked for about pages the search already
+returned. The check is told to end its answer with a `Source support:` list, one
+line a page: the page's URL, `first-hand` or `second-hand`, and the number of the
+draft's checkable claims the page carries. `abh_claude_fact_check_take_support()`
+cuts that list off before the report is shaped, so no editor ever sees it in the
+findings box, and matches each line to a collected page by host and path: a page
+the search did not return is dropped rather than turned into a row. A URL the
+model rewrote (a tracking query, a fragment, a trailing slash) still finds its
+page for the same reason a row's citation does.
+
 The record replaces the previous one when a check reads any pages, and is left
 alone when a check reads none: a receipt that says which check read it (the date
 is the check's own) stays honest under a newer check, and an empty list is not a
 record. A check with no film to hang one on — a title typed by hand in Compose —
 keeps nothing.
+
+## The order they are shown in
+
+`abh_writeup_sources_rank()` orders the rows on the way out, in
+`abh_writeup_sources_record()`, so the panel and the film page read one order
+from one door. First-hand pages lead; within each group the pages that carried
+the most of the draft come first; a tie keeps the order the search returned them
+in. A record stored before the ranking existed has no counts on the record, so
+every row ties and the provider's order stands.
+
+The count is the check's reading of the draft, not a measured share of the
+published prose. A writeup is drafted from the film's own facts rather than from
+the check's search, so nothing on the film can say what percentage of the text a
+page supplied; the check can say which claims a page it read carries, and that is
+what the order rests on. It is a desk signal, not a public one: the numbers are
+never printed, and the page shows the order without claiming a share.
+
+The staff receipt says which order it is showing (`First-hand pages come first,
+then the ones that carried most of the draft.`) only when the record carries a
+ranking. The published block does not: it is still the heading and the rows.
 
 ## What a visitor sees
 
@@ -84,11 +116,15 @@ apart.
 
 ## What would make it a citation list
 
-Two things, neither of them in this change:
+Two things, neither of them fully answered:
 
 1. A source list that stands behind the prose that stayed, not behind the
    findings. That means the check reporting what held up as well, in a shape an
-   editor can review, rather than the failures-only report it is graded on.
+   editor can review, rather than the failures-only report it is graded on. The
+   ranking is a step toward it: the check now says which claims each page
+   carries, and that count orders the list. It is not the finish, because the
+   count is the check's reading of a draft, it is not printed, and a row is still
+   not a citation for the prose.
 2. A decision on which sources are ours to publish. A hosted search returns pages
    we did not choose; naming them in the body of the article would be an
    editorial endorsement, not a receipt.
@@ -103,8 +139,12 @@ panel.
 
 - `abh_writeup_sources_record()`, `abh_writeup_sources_store()`,
   `abh_writeup_sources_note()`, `abh_writeup_sources_list()`,
-  `abh_writeup_sources_markup()` and `abh_writeup_sources_published_html()` in
+  `abh_writeup_sources_markup()`, `abh_writeup_sources_published_html()`,
+  `abh_writeup_sources_with_support()` and `abh_writeup_sources_rank()` in
   `wp-content/mu-plugins/abh/claude-draft.php`.
+- `abh_claude_fact_check_support()` and
+  `abh_claude_fact_check_take_support()` in the same file read the ranking off
+  the check's answer and cut it off the report.
 - The store is called from `abh_ajax_claude_fact_check()`, the only door that
   runs a check.
 - `abh_movie_page_body()` in `wp-content/mu-plugins/abh/movie-page.php` appends
