@@ -12,6 +12,21 @@ Tracked paths:
 
 Do not commit `wp-config.php`, Kinsta mu-plugins, uploads, or third-party plugins/themes.
 
+## Local development
+
+This repo lives outside the local WordPress install:
+
+- Repo: `~/Projects/anywherebuthollywood`
+- DevKinsta site: `~/DevKinsta/public/anywherebuthollywood`
+
+After changing custom code here, copy it into the running site:
+
+```sh
+bin/sync-to-devkinsta.sh
+```
+
+Add `--dry-run` to see what would change. Set `ABH_DEVKINSTA_SITE` to target a different local site folder.
+
 ## Running the tests
 
 The Playwright suite lives here and is **tracked**, not ignored. It drives the

@@ -4,9 +4,9 @@
 set -e
 
 CONTAINER="${ABH_FPM_CONTAINER:-devkinsta_fpm}"
-ROOT="$(CDPATH= cd -- "$(dirname "$0")/../../.." && pwd)"
-HOST_WP_CONTENT="$ROOT/wp-content"
-REMOTE_WP_CONTENT="/www/kinsta/public/anywherebuthollywood/wp-content"
+SITE="${ABH_DEVKINSTA_SITE:-$HOME/DevKinsta/public/anywherebuthollywood}"
+HOST_WP_CONTENT="$SITE/wp-content"
+REMOTE_WP_CONTENT="/www/kinsta/public/$(basename "$SITE")/wp-content"
 
 if ! command -v docker >/dev/null 2>&1; then
 	echo "sync-uploads: docker not found; skipped."
@@ -19,6 +19,10 @@ fi
 if ! docker inspect "$CONTAINER" >/dev/null 2>&1; then
 	echo "sync-uploads: container $CONTAINER not found; skipped."
 	exit 0
+fi
+if [ ! -d "$HOST_WP_CONTENT" ]; then
+	echo "sync-uploads: site not found at $SITE; set ABH_DEVKINSTA_SITE." >&2
+	exit 1
 fi
 
 echo "sync-uploads: copying container uploads onto the Mac..."
