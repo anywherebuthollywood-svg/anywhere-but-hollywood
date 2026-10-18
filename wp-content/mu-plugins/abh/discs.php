@@ -2609,6 +2609,19 @@ function abh_disc_placeholder_text( $value ) {
 	return strcasecmp( $value, "Unknown" ) === 0 || strcasecmp( $value, "N/A" ) === 0 || strcasecmp( $value, "XX" ) === 0;
 }
 
+/**
+ * The two controls a manager gets in an edition pill. They are icons rather
+ * than words so they fit inside the capsule; the words they replaced travel
+ * with them as a tooltip and an accessible name.
+ */
+function abh_disc_edit_icon() {
+	return '<svg viewBox="0 0 20 20" width="14" height="14" aria-hidden="true" focusable="false"><path fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" d="M4.5 15.5 5.3 12l8.3-8.3a1.9 1.9 0 0 1 2.7 2.7L8 14.7l-3.5.8Z"/><path fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" d="m12.3 5 2.7 2.7"/></svg>';
+}
+
+function abh_disc_remove_icon() {
+	return '<svg viewBox="0 0 20 20" width="14" height="14" aria-hidden="true" focusable="false"><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" d="M5.5 5.5 14.5 14.5M14.5 5.5 5.5 14.5"/></svg>';
+}
+
 function abh_disc_card_html( $disc, $movie_id ) {
 	$format  = abh_disc_format_label( abh_disc_meta( $disc->ID, "abh_disc_format" ) );
 	$country = abh_disc_country_label( abh_disc_meta( $disc->ID, "abh_disc_country" ) );
@@ -2659,13 +2672,17 @@ function abh_disc_card_html( $disc, $movie_id ) {
 	// when a narrow column forces the UPC onto its own line; the dot keeps its
 	// margin, so no visible gap is added.
 	$line = implode( '<span class="abh-disc-sep" aria-hidden="true">·</span>&#8203;', $bits );
+	$can_manage = abh_disc_can_manage( $disc );
+	// A manager's pill reserves room at its right edge for the pencil and the
+	// cross, which are drawn over the capsule rather than in a row beneath it.
+	$pill_class = "abh-disc-main abh-disc-pill" . ( $can_manage ? " abh-disc-pill--manage" : "" );
 	$html = '<div class="abh-disc-card">';
 	if ( $upc_url !== "" ) {
 		// The barcode is the one part of a pressing with a lookup behind it,
 		// so the whole pill is the link, not a few digits inside it.
-		$html .= '<a class="abh-disc-main abh-disc-pill" href="' . esc_url( $upc_url ) . '" target="_blank" rel="noopener noreferrer" title="Search this UPC on Google">' . $line . '<span class="screen-reader-text"> Search this UPC on Google</span></a>';
+		$html .= '<a class="' . esc_attr( $pill_class ) . '" href="' . esc_url( $upc_url ) . '" target="_blank" rel="noopener noreferrer" title="Search this UPC on Google">' . $line . '<span class="screen-reader-text"> Search this UPC on Google</span></a>';
 	} else {
-		$html .= '<span class="abh-disc-main abh-disc-pill">' . $line . "</span>";
+		$html .= '<span class="' . esc_attr( $pill_class ) . '">' . $line . "</span>";
 	}
 	if ( $set !== "" ) {
 		// Why a Blu-ray of a 1962 film carries a fifteen-film box's barcode and
@@ -2687,14 +2704,13 @@ function abh_disc_card_html( $disc, $movie_id ) {
 			$shop .= abh_amazon_link_html( $movie_id, $shop_fields );
 		}
 	}
-	$can_manage = abh_disc_can_manage( $disc );
 	if ( $shop !== "" || $can_manage ) {
 		$open_edit = ( $can_manage && abh_disc_request_id() === (int) $disc->ID && ! empty( $_GET["abh_disc"] ) && sanitize_key( wp_unslash( $_GET["abh_disc"] ) ) === "error" ) ? " open" : "";
 		$html     .= '<div class="abh-disc-actions">';
 		$html     .= $shop;
 		if ( $can_manage ) {
 			$html .= '<details class="abh-disc-edit"' . $open_edit . ">";
-			$html .= "<summary>Edit</summary>";
+			$html .= '<summary aria-label="Edit this edition" data-tooltip="Edit this edition">' . abh_disc_edit_icon() . "</summary>";
 			$html .= abh_disc_form_html( $movie_id, $disc );
 			$html .= "</details>";
 			$html .= '<form class="abh-disc-remove" method="post" action="' . esc_url( get_permalink( $movie_id ) ) . '#abh-discs" onsubmit="return window.confirm(\'Remove this edition from the list?\');">';
@@ -2702,7 +2718,7 @@ function abh_disc_card_html( $disc, $movie_id ) {
 			$html .= '<input type="hidden" name="abh_disc_movie" value="' . (int) $movie_id . '" />';
 			$html .= '<input type="hidden" name="abh_disc_id" value="' . (int) $disc->ID . '" />';
 			$html .= wp_nonce_field( "abh_remove_disc_" . $disc->ID, "abh_disc_nonce", true, false );
-			$html .= '<button type="submit">Remove</button>';
+			$html .= '<button type="submit" aria-label="Remove this edition" data-tooltip="Remove this edition">' . abh_disc_remove_icon() . '</button>';
 			$html .= "</form>";
 		}
 		$html .= "</div>";

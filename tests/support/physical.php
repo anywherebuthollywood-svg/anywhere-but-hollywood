@@ -3447,6 +3447,9 @@ if ( $action === 'set' ) {
 		}
 		$out['b_listed'] = in_array( $disc_b, $listed, true );
 
+		// Read the card as a visitor: the CLI may run as any account, and the
+		// visitor's markup is the one that must carry no controls.
+		wp_set_current_user( 0 );
 		$markup                     = abh_disc_markup( $film_b );
 		$out['markup_has_set_line'] = false !== strpos( $markup, 'abh-disc-set' );
 		$out['markup_set_text']     = false !== strpos( $markup, 'Part of ' . $set_name );
@@ -3460,6 +3463,31 @@ if ( $action === 'set' ) {
 			'/<a class="abh-disc-main abh-disc-pill"[^>]*>(?:(?!<\/a>).)*?' . preg_quote( $test_upc, '/' ) . '/s',
 			$markup
 		);
+		// A visitor gets the pill alone; a manager gets a pencil and a cross
+		// inside it, with the words they replaced kept as tooltips.
+		$out['markup_guest_has_controls'] = false !== strpos( $markup, 'abh-disc-edit' ) || false !== strpos( $markup, 'abh-disc-remove' );
+		$out['markup_guest_pill_room']    = false !== strpos( $markup, 'abh-disc-pill--manage' );
+		$was_user                         = get_current_user_id();
+		$admins                           = get_users(
+			array(
+				'role'   => 'administrator',
+				'number' => 1,
+				'fields' => 'ID',
+			)
+		);
+		$staff_id                         = $admins ? (int) $admins[0] : 0;
+		$staff_markup                     = '';
+		if ( $staff_id ) {
+			wp_set_current_user( $staff_id );
+			$staff_markup = abh_disc_markup( $film_b );
+			wp_set_current_user( $was_user );
+		}
+		$out['markup_staff_edit_tooltip']   = false !== strpos( $staff_markup, '<summary aria-label="Edit this edition" data-tooltip="Edit this edition">' );
+		$out['markup_staff_remove_tooltip'] = false !== strpos( $staff_markup, '<button type="submit" aria-label="Remove this edition" data-tooltip="Remove this edition">' );
+		$out['markup_staff_pill_room']      = false !== strpos( $staff_markup, 'abh-disc-pill--manage' );
+		$out['markup_staff_no_words']       = false === strpos( $staff_markup, '<summary>Edit</summary>' ) && false === strpos( $staff_markup, '<button type="submit">Remove</button>' );
+		$out['markup_staff_icons']          = 1 === preg_match( '/<summary aria-label="Edit this edition"[^>]*><svg /', $staff_markup )
+			&& 1 === preg_match( '/<button type="submit" aria-label="Remove this edition"[^>]*><svg /', $staff_markup );
 		// The card says what the disc is, not which account created the row:
 		// every imported row would otherwise credit whoever ran the import.
 		$out['markup_has_by_line'] = false !== strpos( $markup, 'abh-disc-by' );

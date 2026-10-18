@@ -1370,6 +1370,16 @@ test.describe('physical media refresh', () => {
     // The barcode is the lookup, so the whole edition pill is the link.
     expect(check.markup_pill_is_link).toBe(true);
     expect(check.markup_pill_wraps_upc).toBe(true);
+    // The edit and remove controls are a pencil and a cross inside a manager's
+    // pill, not "Edit" and "Remove" words underneath it. A visitor sees neither,
+    // and the words survive as the tooltips.
+    expect(check.markup_guest_has_controls).toBe(false);
+    expect(check.markup_guest_pill_room).toBe(false);
+    expect(check.markup_staff_edit_tooltip).toBe(true);
+    expect(check.markup_staff_remove_tooltip).toBe(true);
+    expect(check.markup_staff_pill_room).toBe(true);
+    expect(check.markup_staff_no_words).toBe(true);
+    expect(check.markup_staff_icons).toBe(true);
     // No "who added it, when" line on the card: it names the account behind the
     // row, and a catalog import credits whoever ran it on every film it touched.
     expect(check.markup_has_by_line).toBe(false);
