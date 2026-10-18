@@ -42,11 +42,26 @@ the check.
 ## Deploying to Kinsta
 
 Live is not a copy of this repo, so deploy the file you changed rather than the
-folder it lives in. When the SEO fix went out, `claude-draft.php` and
-`dark-mode.css` were both larger on Live than here -- Live carried work this repo
-does not have, and pushing `abh/` would have rolled it back. Pushing the database
-is worse: it would replace Live's posts and users with the local site's, test
-fixtures included.
+folder it lives in. Three files on Live carry work this repo has not received:
+`claude-draft.php`, `dark-mode.css` and `movie-page.php`. Together they publish
+the pages a fact check read, as a collapsed "Sources for this writeup" under the
+prose -- live today on `/movie/the-stone-tape-1972/`. `docs/writeup-sources.md`
+still describes the staff-only half, which is all the repo has. Pushing `abh/`
+would roll the visitor half back *silently*: the call in `movie-page.php` is
+guarded by `function_exists()`, so the block would stop appearing rather than
+error, and the check's prompt would go back to not asking for the page ranking
+that feeds it. Pushing the database is worse: it would replace Live's posts and
+users with the local site's, test fixtures included.
+
+Check for drift before deploying. It is cheap and it moves:
+
+```sh
+ABH_SSH_PORT=<port> bin/check-live-drift.sh <user>@<host>
+```
+
+It hashes the same directories on both sides and prints files that differ, files
+only here, files only there, exiting 1 on any of the three. A file that differs
+is not automatically a file to overwrite; check which side is newer first.
 
 Host, port, user and password or key come from MyKinsta's SFTP/SSH panel; nothing
 about them belongs in this repo.

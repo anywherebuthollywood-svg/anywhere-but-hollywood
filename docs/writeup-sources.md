@@ -11,6 +11,16 @@ against.
 This records the first half of that: the pages behind a writeup, kept on the
 film and shown to staff. Nothing is published.
 
+**Live has gone past this document, and this repo has not.** The deployed site
+publishes the same list to visitors, as a collapsed "Sources for this writeup"
+under the prose, and asks the check to rank each page first-hand or second-hand
+by how many of the draft's claims it carries. That work is in three files on the
+server only — `claude-draft.php`, `dark-mode.css` and `movie-page.php` — and
+`bin/check-live-drift.sh` is how to see it. Until it is backported, this repo
+describes the staff half and the server runs both halves; deploying the folder
+would delete the visitor half without an error, because the call is guarded by
+`function_exists()`.
+
 ## The check is the only surface that reads the web
 
 A draft does not search. `abh_claude_message()` is called with hosted search for
