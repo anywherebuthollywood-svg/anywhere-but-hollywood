@@ -5116,8 +5116,7 @@ body.single-movie .comments-area .comments-title {
 }
 
 body.single-movie .comment-list,
-body.single-movie .comments-area ol.comment-list,
-body.single-movie .comments-area ol.children {
+body.single-movie .comments-area ol.comment-list {
   display: block !important;
   float: none !important;
   margin: 0 !important;
@@ -5235,6 +5234,7 @@ body.single-movie .comment-list .children,
 body.single-movie .comments-area ol.children {
   margin: 0 0 0 14px !important;
   padding: 0 0 0 10px !important;
+  width: auto !important;
   border-left: 2px solid rgba(42, 70, 87, 0.12);
 }
 
@@ -5262,7 +5262,6 @@ body.single-movie .comment-list .comment-content {
 }
 
 body.single-movie .comments-area ol.comment-list,
-body.single-movie .comments-area ol.children,
 body.single-movie .comments-area li {
   float: none !important;
   display: block !important;
