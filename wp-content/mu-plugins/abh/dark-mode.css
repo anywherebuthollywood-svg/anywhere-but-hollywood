@@ -795,6 +795,15 @@ html[data-abh-theme="dark"] .movie-page-fb p {
   color: var(--abh-text) !important;
 }
 
+/* The source rows under a writeup: their own greys are for the light page. */
+html[data-abh-theme="dark"] .movie-writeup-sources li {
+  color: var(--abh-text) !important;
+}
+
+html[data-abh-theme="dark"] .movie-writeup-sources .abh-writeup-sources-host {
+  color: var(--abh-muted) !important;
+}
+
 html[data-abh-theme="dark"] .abh-comment-jump-wrap {
   background: transparent !important;
 }

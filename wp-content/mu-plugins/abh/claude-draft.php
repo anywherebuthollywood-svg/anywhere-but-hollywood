@@ -3857,13 +3857,11 @@ function abh_claude_fact_check_record( $movie_id ) {
  *
  * The panels show this under the writeup box, where whoever is looking at the
  * screen can see whether the text in front of them has been run over, and
- * whether anything has moved since it was. It is deliberately admin-only for
- * now. The sources a check named are sources standing behind claims that were
- * taken *out* — a report lists what was wrong or unconfirmed, and a claim that
- * held up is left out of it by design — so publishing them as the writeup's own
- * citations would cite sources for prose that no longer exists, in words
- * nothing here can verify. What is publishable, and what this records, is the
- * attestation: who checked, when, and what the check was shown.
+ * whether anything has moved since it was. It stays admin-only. The findings it
+ * counts are the desk's reading of a draft, not something to print under the
+ * prose; the pages that reading rests on are published on the film page instead,
+ * by abh_writeup_sources_published_html(), under a line that dates the check and
+ * claims nothing more for them than that.
  *
  * @param int $movie_id
  * @return string One line, or '' when the film has never been checked.
@@ -4023,10 +4021,15 @@ function abh_writeup_sources_store( $movie_id, $sources, $provider ) {
  * the check's own, not the film's, so a receipt left standing under a newer
  * check says which check read it.
  *
- * @param array $record As abh_writeup_sources_record() returns it.
+ * @param array $record        As abh_writeup_sources_record() returns it.
+ * @param bool  $with_provider Whether the line names the provider. The panels
+ *                             do, because the editor is choosing between them;
+ *                             the film page does not, because the machine that
+ *                             read the pages is the desk's business and the
+ *                             pages are the reader's.
  * @return string One line, or '' when the record holds no pages.
  */
-function abh_writeup_sources_note( $record ) {
+function abh_writeup_sources_note( $record, $with_provider = true ) {
 	$sources = ( is_array( $record ) && ! empty( $record['sources'] ) && is_array( $record['sources'] ) ) ? $record['sources'] : array();
 	if ( ! $sources ) {
 		return '';
@@ -4037,35 +4040,28 @@ function abh_writeup_sources_note( $record ) {
 		$line .= ' on ' . wp_date( 'j M Y, H:i', (int) $record['at'] );
 	}
 	$line .= ' read';
-	if ( ! empty( $record['provider'] ) ) {
+	if ( $with_provider && ! empty( $record['provider'] ) ) {
 		$line .= ' with ' . abh_claude_provider_label( (string) $record['provider'] );
 	}
 	return $line . '.';
 }
 
 /**
- * The source record as the panels show it: one line and a list of links.
+ * The pages as a list of links, for the receipt and for the film page.
  *
- * Staff only. The check reports what was wrong or unconfirmed, so the pages it
- * read stand behind claims that were taken *out* of the writeup as often as
- * behind the prose that stayed — the argument in abh_claude_fact_check_note()
- * for not publishing them. Shown to the editor, they are a receipt for the
- * check; the line says so rather than leaving anyone to read them as citations.
- * The markup is returned rather than echoed so the door can send it back with
- * the answer and neither panel has to rebuild the list.
+ * One builder for both surfaces: a record is only worth publishing if the page
+ * and the panel are looking at the same rows, so the host is printed from the
+ * row the record keeps and the URL is escaped once, here.
  *
- * @param array $record As abh_writeup_sources_record() returns it.
- * @return string Rows and line, or '' when the record holds no pages.
+ * @param array $sources Rows of url, title, host as the record holds them.
+ * @return string The ul, or '' when there are no rows.
  */
-function abh_writeup_sources_markup( $record ) {
-	$sources = ( is_array( $record ) && ! empty( $record['sources'] ) && is_array( $record['sources'] ) ) ? $record['sources'] : array();
+function abh_writeup_sources_list( $sources ) {
+	$sources = is_array( $sources ) ? $sources : array();
 	if ( ! $sources ) {
 		return '';
 	}
-	$html = '<p class="abh-writeup-sources-head"><strong>Sources</strong> <span class="description">'
-		. esc_html( abh_writeup_sources_note( $record ) )
-		. ' Staff only: these are the pages the check consulted, not citations for the writeup.</span></p>';
-	$html .= '<ul>';
+	$html = '<ul>';
 	foreach ( $sources as $row ) {
 		$label = isset( $row['title'] ) && '' !== $row['title'] ? (string) $row['title'] : (string) $row['url'];
 		$html .= '<li><a href="' . esc_url( (string) $row['url'] ) . '" target="_blank" rel="noopener noreferrer">' . esc_html( $label ) . '</a>';
@@ -4078,6 +4074,32 @@ function abh_writeup_sources_markup( $record ) {
 }
 
 /**
+ * The receipt both panels show: one line, the pages, and what the list is.
+ *
+ * The check reports what was wrong or unconfirmed, so the pages stand behind
+ * claims taken *out* of the writeup as often as behind the prose that stayed,
+ * and the editor is told so here rather than left to read them as citations.
+ * The film page publishes the same rows behind a heading that says which check
+ * read them — abh_writeup_sources_published_html() — and both surfaces print
+ * them through abh_writeup_sources_list(), so a row on the page is the row the
+ * panel showed. The markup is returned rather than echoed so the door can send
+ * it back with the answer and neither panel has to rebuild the list.
+ *
+ * @param array $record As abh_writeup_sources_record() returns it.
+ * @return string Rows and line, or '' when the record holds no pages.
+ */
+function abh_writeup_sources_markup( $record ) {
+	$sources = ( is_array( $record ) && ! empty( $record['sources'] ) && is_array( $record['sources'] ) ) ? $record['sources'] : array();
+	if ( ! $sources ) {
+		return '';
+	}
+	$html = '<p class="abh-writeup-sources-head"><strong>Sources</strong> <span class="description">'
+		. esc_html( abh_writeup_sources_note( $record ) )
+		. ' Staff only: these are the pages the check consulted, not citations for the writeup.</span></p>';
+	return $html . abh_writeup_sources_list( $sources );
+}
+
+/**
  * The source record on a film, as markup, for a panel that is rendering fresh.
  *
  * @param int $movie_id
@@ -4085,6 +4107,38 @@ function abh_writeup_sources_markup( $record ) {
  */
 function abh_writeup_sources_html( $movie_id ) {
 	return abh_writeup_sources_markup( abh_writeup_sources_record( $movie_id ) );
+}
+
+/**
+ * The source record as a visitor sees it, under the writeup.
+ *
+ * The record was staff-only while the pages were a receipt for the check, and
+ * the list is still the same list: a report names what was wrong or could not
+ * be confirmed, so the pages stand behind lines that came out as often as lines
+ * that stayed. Publishing them asks the block to say what they are rather than
+ * let the heading say it, so the first line names the check — how many pages,
+ * and the date the check carries — and names no provider. "Sources for this
+ * writeup" is the heading the site chose; the dated line under it is what keeps
+ * that heading honest.
+ *
+ * Collapsed by default, like "More credits": the list is a click away and the
+ * film page keeps its shape when a check read ten pages. Whether the writeup is
+ * public is the caller's decision — this renders the record and nothing else.
+ *
+ * @param int $movie_id
+ * @return string The details element, or '' when the film holds no record.
+ */
+function abh_writeup_sources_published_html( $movie_id ) {
+	$record  = abh_writeup_sources_record( $movie_id );
+	$sources = isset( $record['sources'] ) ? $record['sources'] : array();
+	$list    = abh_writeup_sources_list( $sources );
+	if ( '' === $list ) {
+		return '';
+	}
+	$html  = '<details class="movie-writeup-sources">';
+	$html .= '<summary>Sources for this writeup</summary>';
+	$html .= '<p class="movie-writeup-sources-note">' . esc_html( abh_writeup_sources_note( $record, false ) ) . '</p>';
+	return $html . $list . '</details>';
 }
 
 /**

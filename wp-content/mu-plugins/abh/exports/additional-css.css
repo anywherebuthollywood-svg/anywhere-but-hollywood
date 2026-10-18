@@ -1713,7 +1713,8 @@ body.admin-bar .saved-movie-poster {
    which left a tall invisible form overlaying the comments below. */
 details.abh-disc-add:not([open]) > *:not(summary),
 details.abh-disc-edit:not([open]) > *:not(summary),
-details.movie-credits-more:not([open]) > *:not(summary) {
+details.movie-credits-more:not([open]) > *:not(summary),
+details.movie-writeup-sources:not([open]) > *:not(summary) {
   display: none !important;
 }
 
@@ -2975,11 +2976,18 @@ p.form-submit {
   margin-top: 10px;
 }
 
-.movie-credits-more {
+.movie-credits-more,
+.movie-writeup-sources {
   margin: 14px 0 0;
 }
 
-.movie-credits-more summary {
+/* Directly under a writeup, whose own rule already leaves 16px below it. */
+.movie-editorial + .movie-writeup-sources {
+  margin-top: 4px;
+}
+
+.movie-credits-more summary,
+.movie-writeup-sources summary {
   cursor: pointer;
   display: inline-flex;
   align-items: center;
@@ -2993,11 +3001,13 @@ p.form-submit {
   text-underline-offset: 3px;
 }
 
-.movie-credits-more summary::-webkit-details-marker {
+.movie-credits-more summary::-webkit-details-marker,
+.movie-writeup-sources summary::-webkit-details-marker {
   display: none;
 }
 
-.movie-credits-more summary::after {
+.movie-credits-more summary::after,
+.movie-writeup-sources summary::after {
   content: "";
   width: 0.4em;
   height: 0.4em;
@@ -3007,13 +3017,42 @@ p.form-submit {
   flex: 0 0 auto;
 }
 
-.movie-credits-more[open] summary::after {
+.movie-credits-more[open] summary::after,
+.movie-writeup-sources[open] summary::after {
   transform: rotate(225deg) translateY(-0.05em);
 }
 
 .movie-credits-more summary:hover,
-.movie-credits-more summary:focus {
+.movie-credits-more summary:focus,
+.movie-writeup-sources summary:hover,
+.movie-writeup-sources summary:focus {
   color: #2A4657;
+}
+
+/* The line under the summary dates the check; the rows are the pages it read. */
+.movie-writeup-sources-note {
+  margin: 8px 0 0;
+  font-size: 0.98rem;
+  line-height: 1.5;
+  color: #4a5d68;
+}
+
+.movie-writeup-sources ul {
+  margin: 8px 0 0;
+  padding-left: 1.2rem;
+  list-style: disc;
+}
+
+.movie-writeup-sources li {
+  margin: 0 0 4px;
+  font-size: 0.98rem;
+  line-height: 1.5;
+  color: #1f2d36;
+}
+
+.movie-writeup-sources .abh-writeup-sources-host {
+  color: #6b7b85;
+  font-size: 0.9em;
 }
 
 .movie-page-tmdb .movie-page-credits dd {

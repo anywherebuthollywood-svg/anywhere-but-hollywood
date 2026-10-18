@@ -81,6 +81,7 @@ function sanitize_textarea_field( $t ) { return trim( (string) $t ); }
 function sanitize_key( $t ) { return strtolower( preg_replace( '/[^a-z0-9_\-]/', '', (string) $t ) ); }
 function wp_unslash( $t ) { return $t; }
 function wp_json_encode( $t ) { return json_encode( $t ); }
+function wp_parse_url( $url, $component = -1 ) { return parse_url( $url, $component ); }
 function admin_url( $p = '' ) { return 'http://example.test/wp-admin/' . $p; }
 function __( $t, $d = null ) { return $t; }
 function checked( $a, $b = true, $e = true ) { return $a == $b ? ' checked="checked"' : ''; }
@@ -1947,6 +1948,43 @@ is_same(
 	abh_claude_fact_check_shown( array( 'title' => 'The Example', 'plot' => 'The beats.', 'overview' => 'A synopsis.', 'tagline' => 'A line.', 'budget' => '', 'runtime' => '96' ) )
 );
 is_same( 'and a check shown none of them records none', '', implode( ',', abh_claude_fact_check_shown( array( 'title' => 'The Example' ) ) ) );
+
+// The same receipt is what the film page shows, collapsed under the writeup, so
+// a reader can open the pages a check read without the list taking the page
+// over. The block names the check it belongs to and the date it carries rather
+// than asking the reader to take "Sources for this writeup" on trust, and it
+// names no provider: which machine read the pages is the desk's business.
+echo "\n== the sources under the writeup ==\n";
+$GLOBALS['meta'][15063]['abh_writeup_sources'] = array(
+	array( 'url' => 'https://en.wikipedia.org/wiki/The_Example', 'title' => 'The Example - Wikipedia', 'host' => 'en.wikipedia.org' ),
+	array( 'url' => 'https://www.imdb.com/title/tt0000001/', 'title' => '', 'host' => 'www.imdb.com' ),
+	array( 'url' => 'https://example.test/the-example', 'title' => 'example.test', 'host' => 'example.test' ),
+);
+$GLOBALS['meta'][15063]['abh_writeup_sources_at']       = strtotime( '2026-10-17 09:20:00' );
+$GLOBALS['meta'][15063]['abh_writeup_sources_provider'] = 'deepseek';
+$under = abh_writeup_sources_published_html( 15063 );
+$head = '<details class="movie-writeup-sources"><summary>Sources for this writeup</summary>';
+is_same(
+	'closed details, headed the way the site asked',
+	$head,
+	substr( $under, 0, strlen( $head ) )
+);
+is_true(
+	'one line under it dates the check, in place of a claim about the prose',
+	false !== strpos( $under, '<p class="movie-writeup-sources-note">The 3 pages the check on 17 Oct 2026, 09:20 read.</p>' )
+);
+is_same( 'and it names no provider', false, strpos( $under, 'DeepSeek' ) );
+is_true( 'a row with no title is linked by its URL', false !== strpos( $under, '>https://www.imdb.com/title/tt0000001/</a>' ) );
+is_same( 'a row whose title is its host prints the host once', false, strpos( $under, '<span class="abh-writeup-sources-host">example.test</span>' ) );
+is_same( 'and the block closes', '</details>', substr( $under, -10 ) );
+is_same( 'a film with no record publishes nothing', '', abh_writeup_sources_published_html( 404 ) );
+is_same( 'a record with no pages publishes nothing', '', abh_writeup_sources_list( array() ) );
+// The panel keeps its own receipt: same rows, its own line, and the sentence
+// that says these are the pages the check consulted rather than citations.
+$receipt = abh_writeup_sources_markup( abh_writeup_sources_record( 15063 ) );
+is_true( 'the panel line still names the provider', false !== strpos( $receipt, 'with DeepSeek' ) );
+is_true( 'and still says what the list is', false !== strpos( $receipt, 'Staff only: these are the pages the check consulted' ) );
+is_true( 'the panel and the page print the same rows', false !== strpos( $receipt, 'https://en.wikipedia.org/wiki/The_Example' ) && false !== strpos( $under, 'https://en.wikipedia.org/wiki/The_Example' ) );
 
 // A provider that never answered has nothing to record.
 fact_reset( $settings );
