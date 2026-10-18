@@ -1,5 +1,5 @@
 const { test, expect } = require('@playwright/test');
-const { expectNoStaffEditLinks, expectSignedIn, expectSignedOut, mobileNav, newAbhContext, openMyLibrary, signIn, signOut, tap } = require('./support/nav');
+const { expectNoStaffEditLinks, expectSignedIn, expectSignedOut, newAbhContext, openMyLibrary, signIn, signOut, tap } = require('./support/nav');
 const { execFileSync } = require('node:child_process');
 
 const MEMBER = 'abhplay1';
@@ -200,14 +200,17 @@ test.describe('member', () => {
 
     await page.goto('/library/');
     const librarySearch = page.locator('.header-library-invite form.abh-movie-search');
-    // The compact (mobile) header keeps the Catalog / Watchlist toggle inside the
-    // search sheet, so open the field before reading its pressed state.
+    // The compact (mobile) header keeps the Catalog / Watchlist / Featured
+    // toggle inside the search sheet, so open the field before reading its
+    // pressed state.
     await librarySearch.locator('input[type="search"]').click();
+    await librarySearch.locator('.abh-search-mode-menu summary').click();
     // Catalog is the default mode on every page, the library included, so switch
     // to Watchlist before searching the member's own rows.
     await expect(librarySearch.getByRole('button', { name: 'Catalog' })).toHaveAttribute('aria-pressed', 'true');
-    await librarySearch.getByRole('button', { name: 'Watchlist' }).click();
-    await expect(librarySearch.getByRole('button', { name: 'Watchlist' })).toHaveAttribute('aria-pressed', 'true');
+    const watchlistOpt = librarySearch.locator('.abh-search-mode-opt[data-mode="library"]');
+    await watchlistOpt.click();
+    await expect(watchlistOpt).toHaveAttribute('aria-pressed', 'true');
     await librarySearch.locator('input[type="search"]').fill(unwatched);
     await librarySearch.getByRole('button', { name: 'Search', exact: true }).click();
     await expect(page).toHaveURL(/[?&]q=/);
@@ -234,10 +237,9 @@ test.describe('member', () => {
 
     await page.goto('/library/');
     // The header's "Watchlist" link turns gold on this page, so the shelf does
-    // not repeat the name as a heading above the toolbar. Only the log still
-    // names itself, and only on a phone.
-    const libraryTitle = page.locator('.abh-library-mobile-title');
-    await expect(libraryTitle).toHaveCount(0);
+    // not repeat the name as a heading above the toolbar, and the log does not
+    // either: there is no heading on any view or width to find.
+    await expect(page.locator('.abh-library-mobile-title')).toHaveCount(0);
     // "Recently watched" and "My rating" only describe rows that have been
     // watched, so the All view drops both pairs and keeps the neutral sorts.
     await expect(page.locator('.library-sort-menu a[data-sort="watched-down"]')).toHaveCount(0);
@@ -276,14 +278,9 @@ test.describe('member', () => {
     await expect(page).toHaveURL(/view=viewings/);
     await expect(page.locator('.abh-log-calendar')).toContainText(watched);
     await expect(page.locator('.abh-log-cal-item', { hasText: watched })).toHaveCount(1);
-    // The log is the one view that still names itself, and only on a phone: the
-    // header link reads "Watchlist" on either view.
-    if (mobileNav(page)) {
-      await expect(libraryTitle).toBeVisible();
-      await expect(libraryTitle).toHaveText('Watchlog');
-    } else {
-      await expect(libraryTitle).toBeHidden();
-    }
+    // The log names itself through the header link on every width; the view
+    // toggle's "Watchlog" label and the calendar dates are the visible cues.
+    await expect(page.locator('.abh-library-mobile-title')).toHaveCount(0);
   });
 
   test('a public profile shows the library, and a private one stays hidden', async ({ browser }, testInfo) => {
@@ -456,8 +453,14 @@ test.describe('member', () => {
     await expect(page.locator('.abh-library-grid img')).toHaveCount(1);
     await page.getByRole('link', { name: 'Watchlog', exact: true }).click();
     const log = page.locator('.abh-log-calendar');
+    // The calendar shows one film per day and hides the rest behind More…, so
+    // the first viewing (Streaming) is in the cell and the second (DVD) is in
+    // the popup that opener reveals.
     await expect(log.locator('.abh-log-cal-format', { hasText: 'Streaming' })).toHaveCount(1);
-    await expect(log.locator('.abh-log-cal-format', { hasText: 'DVD' })).toHaveCount(1);
+    await log.locator('.abh-log-cal-day.is-today button.abh-log-cal-more').click();
+    const pop = page.locator('#abh-log-cal-pop');
+    await expect(pop).toHaveClass(/is-open/);
+    await expect(pop.locator('.abh-log-cal-format', { hasText: 'DVD' })).toHaveCount(1);
     await expect(log.locator('.abh-log-cal-rating [role="img"]').first()).toHaveAttribute('aria-label', /Rated 4\.0 out of 5/);
   });
 
@@ -805,15 +808,40 @@ test.describe('member', () => {
     await owner.reload();
     const threads = owner.locator('#comments ol.comment-list > li.comment');
     const sort = owner.locator('#abh-comment-sort-dropdown');
+    // The writeup also carries older comments of its own, including the
+    // Facebook threads synced onto the front page, so these two are not the
+    // first threads on the page. Assert where they sit relative to each other.
+    await expect(threads.filter({ hasText: older })).toHaveCount(1);
+    await expect(threads.filter({ hasText: newer })).toHaveCount(1);
+    const order = () =>
+      threads.evaluateAll(
+        (els, [first, second]) => {
+          const text = els.map((el) => el.textContent || '');
+          return {
+            older: text.findIndex((row) => row.includes(first)),
+            newer: text.findIndex((row) => row.includes(second)),
+          };
+        },
+        [older, newer]
+      );
+    const expectBefore = async (before, after) => {
+      await expect
+        .poll(async () => {
+          const at = await order();
+          return at[before] >= 0 && at[after] >= 0 && at[before] < at[after];
+        })
+        .toBe(true);
+    };
+
     // A fresh context has no stored preference, so the toolbar defaults to Newest.
     await expect(sort).toHaveValue('newest');
-    await expect(threads.first()).toContainText(newer);
+    await expectBefore('newer', 'older');
     await sort.selectOption('newest');
-    await expect(threads.first()).toContainText(newer);
+    await expectBefore('newer', 'older');
     await sort.selectOption('oldest');
-    await expect(threads.first()).toContainText(older);
+    await expectBefore('older', 'newer');
     await sort.selectOption('top');
-    await expect(threads.first()).toContainText(older);
+    await expectBefore('older', 'newer');
 
     await ownerContext.close();
     await otherContext.close();

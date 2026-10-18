@@ -309,7 +309,9 @@ test.describe('administrator', { tag: '@local' }, () => {
       ['Facebook Writeups', 'facebook', 'Facebook Page ID'],
       ['Google Sign-In', 'google', 'Client ID'],
       ['Analytics', 'analytics', 'Measurement ID'],
-      ['Weekly Digest', 'digest', 'Category'],
+      // Weekly Digest is not in this checkout: digest.php and its settings tab
+      // live on the unmerged `weekly-digest-email` branch. Add the row back
+      // with that branch rather than asserting a tab the plugin never draws.
       ['Social', 'social', 'Enable public profiles and follow'],
     ];
     for (const [name, tab, field] of tabs) {

@@ -123,6 +123,10 @@ async function openCalendar(page) {
 
 // The month controls (prev/next, the year dropdown, Today) ride the viewings
 // toolbar beside the view toggle, so they live outside .abh-log-calendar.
+//
+// The label draws the full month name and the phone abbreviation inside one
+// span and lets CSS choose between them, so assert the full-name span rather
+// than the wrapper (whose text is "OctoberOct").
 function calNav(page) {
   return page.locator('.controls-bar-viewings .abh-log-cal-nav');
 }
@@ -156,7 +160,7 @@ test.describe('library calendar', { tag: '@local' }, () => {
     // The month controls sit on the toolbar, not in the grid.
     await expect(nav).toHaveCount(1);
     await expect(cal.locator('.abh-log-cal-nav')).toHaveCount(0);
-    await expect(nav.locator('.abh-log-cal-month')).toHaveText(monthName(nowMonth));
+    await expect(nav.locator('.abh-log-cal-month-full')).toHaveText(monthName(nowMonth));
     await expect(nav.locator('.abh-log-cal-next')).toHaveClass(/is-disabled/);
     await expect(cal.locator(`.abh-log-cal-day[data-date="${today}"]`)).toHaveClass(/is-today/);
     await expect(nav.locator('.abh-log-cal-today')).toHaveClass(/is-current/);
@@ -173,7 +177,7 @@ test.describe('library calendar', { tag: '@local' }, () => {
     await prev.click();
     const landed = shiftMonth(nowMonth, -3);
     await expect(cal).toHaveAttribute('data-month', landed);
-    await expect(nav.locator('.abh-log-cal-month')).toHaveText(monthName(landed));
+    await expect(nav.locator('.abh-log-cal-month-full')).toHaveText(monthName(landed));
     await expect(page).toHaveURL(new RegExp(`month=${landed}`));
     await expect(nav.locator('.abh-log-cal-next')).not.toHaveClass(/is-disabled/);
     await expect(nav.locator('.abh-log-cal-today')).not.toHaveClass(/is-current/);
@@ -298,14 +302,14 @@ test.describe('library calendar', { tag: '@local' }, () => {
     // then, so the reader never leaves the page.
     await yearSelect.selectOption(pastYear);
     await expect(cal).toHaveAttribute('data-month', byYear);
-    await expect(nav.locator('.abh-log-cal-month')).toHaveText(monthName(byYear));
+    await expect(nav.locator('.abh-log-cal-month-full')).toHaveText(monthName(byYear));
     await expect(page).toHaveURL(new RegExp(`month=${byYear}`));
     expect(new URL(page.url()).searchParams.get('calyear')).toBe(null);
 
     // And back without a reload, keeping the month the reader had in view.
     await yearSelect.selectOption(thisYear);
     await expect(cal).toHaveAttribute('data-month', nowMonth);
-    await expect(nav.locator('.abh-log-cal-month')).toHaveText(monthName(nowMonth));
+    await expect(nav.locator('.abh-log-cal-month-full')).toHaveText(monthName(nowMonth));
     expect(new URL(page.url()).searchParams.get('calyear')).toBe(null);
   });
 
@@ -339,6 +343,6 @@ test.describe('library calendar', { tag: '@local' }, () => {
     // A posted year retargets the month the reader was looking at.
     await page.goto(`/library/?view=viewings&sort=date-down&month=${shownMonth}&calyear=${pastYear}`);
     await expect(page.locator('.abh-log-calendar')).toHaveAttribute('data-month', byYear);
-    await expect(page.locator('.controls-bar-viewings .abh-log-cal-nav .abh-log-cal-month')).toHaveText(monthName(byYear));
+    await expect(page.locator('.controls-bar-viewings .abh-log-cal-nav .abh-log-cal-month-full')).toHaveText(monthName(byYear));
   });
 });
