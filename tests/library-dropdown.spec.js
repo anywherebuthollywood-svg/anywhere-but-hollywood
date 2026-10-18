@@ -83,8 +83,10 @@ test.describe('header library search', () => {
     await page.goto('/library/');
     const box = page.locator('.header-library-invite form.abh-movie-search');
     await box.locator('input[type="search"]').click();
-    await box.getByRole('button', { name: 'Watchlist' }).click();
-    await expect(box.getByRole('button', { name: 'Watchlist' })).toHaveAttribute('aria-pressed', 'true');
+    await box.locator('.abh-search-mode-menu summary').click();
+    const watchlistOpt = box.locator('.abh-search-mode-opt[data-mode="library"]');
+    await watchlistOpt.click();
+    await expect(watchlistOpt).toHaveAttribute('aria-pressed', 'true');
 
     const field = box.locator('input[type="search"]');
     const rows = page.locator('.abh-movie-search-results li[data-index]');

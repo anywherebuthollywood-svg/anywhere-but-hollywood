@@ -161,23 +161,106 @@ test.describe('header chrome as a member', { tag: '@local' }, () => {
     await expect(invite.getByText('Open', { exact: true })).toHaveCount(0);
     await expect(page.locator('.abh-movie-search input[type="search"]')).toBeVisible();
     const catalog = invite.getByRole('button', { name: 'Catalog' });
+    const featured = invite.getByRole('button', { name: 'Featured' });
     const library = invite.getByRole('button', { name: 'Watchlist' });
     if (mobileNav(page)) {
       await expect(catalog).toBeHidden();
+      await expect(featured).toBeHidden();
       await expect(library).toBeHidden();
+      // The compact layout moves the mode row into the open search sheet.
+      await invite.locator('input[type="search"]').click();
+      await invite.locator('.abh-search-mode-menu summary').click();
     } else {
-      await expect(catalog).toBeVisible();
-      await expect(library).toBeVisible();
+      await invite.locator('.abh-search-mode-menu summary').click();
     }
+    await expect(catalog).toBeVisible();
+    await expect(featured).toBeVisible();
+    await expect(library).toBeVisible();
     // Catalog is the default mode on every page, the homepage included.
     await expect(catalog).toHaveAttribute('aria-pressed', 'true');
+    await expect(featured).toHaveAttribute('aria-pressed', 'false');
     await expect(library).toHaveAttribute('aria-pressed', 'false');
+    if (mobileNav(page)) {
+      await invite.locator('.abh-movie-search-close').click();
+    } else {
+      await invite.locator('.abh-search-mode-menu summary').click();
+    }
     await expectLibraryNav(page);
 
     // The invite copy is the affordance for this tap on every layout now that
     // neither menu row carries a watchlist hop, so the helper picks it.
     await openMyLibrary(page);
     await expect(page).toHaveURL(/\/library\/?$/);
+  });
+
+  test('Featured scopes the header search to the front-page writeups', async ({ page }) => {
+    await signIn(page, MEMBER);
+    await page.goto('/');
+    const form = page.locator('.header-library-invite form.abh-movie-search');
+    const input = form.locator('input[type="search"]');
+    const firstTitle = (await page.locator('#primary article.type-movie h2.entry-title').first().innerText()).trim();
+    expect(firstTitle).not.toBe('');
+
+    // The compact header keeps the mode row inside the open search sheet.
+    await input.click();
+    await form.locator('.abh-search-mode-menu summary').click();
+    // setMode() closes the menu, so read the option by its data attribute
+    // rather than through the now-hidden role query.
+    const featured = form.locator('.abh-search-mode-opt[data-mode="featured"]');
+    await featured.click();
+    await expect(featured).toHaveAttribute('aria-pressed', 'true');
+    await expect(form.locator('.abh-search-mode-label')).toHaveText('Featured');
+    await expect(input).toHaveAttribute('placeholder', 'Search featured films…');
+
+    const request = page.waitForRequest((req) => req.url().includes('/wp-json/abh/v1/featured?'));
+    await input.fill(firstTitle);
+    const featuredRequest = await request;
+    expect(featuredRequest.url()).toContain('query=' + encodeURIComponent(firstTitle));
+
+    const results = form.locator('.abh-movie-search-results li[data-index]');
+    await expect(results.first()).toBeVisible({ timeout: 15_000 });
+    await Promise.all([
+      page.waitForURL(/\/movie\/[^/]+\/?$/),
+      results.first().click(),
+    ]);
+  });
+
+  test('the scope menu stacks above an open result list', async ({ page }) => {
+    test.skip(mobileNav(page), 'the compact sheet keeps the result list in flow below the menu');
+    await signIn(page, MEMBER);
+    await page.goto('/');
+    const form = page.locator('.header-library-invite form.abh-movie-search');
+    const input = form.locator('input[type="search"]');
+
+    await input.fill('matrix');
+    const results = form.locator('.abh-movie-search-results li[data-index]');
+    await expect(results.first()).toBeVisible({ timeout: 15_000 });
+
+    // Opening the scope menu after results are showing must raise the menu
+    // above them, not bury its options under the result list.
+    const menu = form.locator('.abh-search-mode-menu');
+    await form.locator('.abh-search-mode-menu summary').click();
+    await expect(menu).toHaveJSProperty('open', true);
+    const featured = form.locator('.abh-search-mode-opt[data-mode="featured"]');
+    await expect(featured).toBeVisible();
+    const topAt = async (locator) =>
+      locator.evaluate((el) => {
+        const box = el.getBoundingClientRect();
+        const hit = document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2);
+        return Boolean(hit && (hit === el || el.contains(hit)));
+      });
+    expect(await topAt(featured)).toBe(true);
+
+    // Returning to the field closes the scope menu, so the results become the
+    // newest surface and sit above the now-closed menu.
+    await input.click();
+    await expect(menu).toHaveJSProperty('open', false);
+    expect(await topAt(results.first())).toBe(true);
+
+    await form.locator('.abh-search-mode-menu summary').click();
+    await featured.click();
+    await expect(featured).toHaveAttribute('aria-pressed', 'true');
+    await expect(menu).toHaveJSProperty('open', false);
   });
 
   test('the invite follows a member onto interior pages and My Library lives in the drawer', async ({ page }) => {
@@ -211,11 +294,15 @@ test.describe('header chrome as a member', { tag: '@local' }, () => {
     await expect(browse).not.toHaveClass(/is-current/);
     await expect(page.locator('.abh-movie-search input[type="search"]')).toBeVisible();
     const library = invite.getByRole('button', { name: 'Watchlist' });
+    // On a phone the scope menu is hidden until the compact search sheet opens,
+    // and the sheet is what holds the Catalog / Watchlist / Featured toggle.
     if (mobileNav(page)) {
-      await expect(library).toBeHidden();
-    } else {
-      await expect(library).toBeVisible();
+      await invite.locator('input[type="search"]').click();
+      await expect(invite.locator('.abh-movie-search-sheet')).toBeVisible();
     }
+    // The scope options live inside the details menu, so open it first.
+    await invite.locator('.abh-search-mode-menu summary').click();
+    await expect(library).toBeVisible();
     // The box still opens on Catalog here rather than the member's own rows.
     await expect(invite.getByRole('button', { name: 'Catalog' })).toHaveAttribute('aria-pressed', 'true');
     await expect(library).toHaveAttribute('aria-pressed', 'false');

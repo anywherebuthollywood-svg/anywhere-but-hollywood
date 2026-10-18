@@ -883,7 +883,8 @@ html[data-abh-theme="dark"] .abh-search-mode-menu summary {
 }
 html[data-abh-theme="dark"] .abh-search-mode-menu summary:hover,
 html[data-abh-theme="dark"] .abh-search-mode-menu summary:focus,
-html[data-abh-theme="dark"] .abh-search-mode-menu summary.is-library {
+html[data-abh-theme="dark"] .abh-search-mode-menu summary.is-library,
+html[data-abh-theme="dark"] .abh-search-mode-menu summary.is-featured {
   color: var(--abh-gold) !important;
 }
 html[data-abh-theme="dark"] .abh-search-mode-menu ul {

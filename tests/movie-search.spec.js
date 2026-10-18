@@ -17,8 +17,8 @@ test.describe('movie search', { tag: '@anonymous' }, () => {
     await page.goto('/');
     const input = headerSearch(page).locator('input[type="search"]');
     await expect(input).toBeVisible();
-    // Signed out there is no Catalog / Watchlist toggle, so the field names what
-    // it searches on both the compact and the desktop layout.
+    // Signed out there is no Catalog / Watchlist / Featured toggle, so the field
+    // names what it searches on both the compact and the desktop layout.
     await expect(input).toHaveAttribute('placeholder', 'Search (almost) any movie...');
     await expect(headerSearch(page).locator('.abh-search-mode')).toHaveCount(0);
   });
@@ -33,6 +33,16 @@ test.describe('movie search', { tag: '@anonymous' }, () => {
     await expect(form.locator('.abh-movie-search-close')).toBeVisible();
     await form.locator('.abh-movie-search-close').click();
     await expect(form).not.toHaveClass(/is-sheet-open/);
+  });
+
+  test('the featured endpoint rejects a missing or empty query', async ({ request }) => {
+    const missing = await request.get('/wp-json/abh/v1/featured');
+    expect(missing.status()).toBe(400);
+    expect((await missing.json()).code).toBe('rest_missing_callback_param');
+
+    const empty = await request.get('/wp-json/abh/v1/featured?query=');
+    expect(empty.status()).toBe(400);
+    expect((await empty.json()).code).toBe('abh_bad_request');
   });
 
   test('the search endpoint returns TMDB matches', async ({ request }) => {

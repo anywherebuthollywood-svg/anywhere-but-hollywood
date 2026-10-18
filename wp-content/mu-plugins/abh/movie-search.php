@@ -4,8 +4,9 @@ if ( ! defined( 'ABSPATH' ) ) {
 }
 
 /**
- * Header / page movie search. Thin UI that searches TMDB, then creates or
- * finds the movie CPT via abh_ensure_movie_page_from_tmdb().
+ * Header / page movie search. Thin UI for three scopes: TMDB catalog search
+ * (which creates or finds the movie CPT via abh_ensure_movie_page_from_tmdb()),
+ * the member's watchlist, and the published film writeups on the front feed.
  */
 function abh_header_combo_search_markup() {
 	$logged     = is_user_logged_in();
@@ -33,23 +34,28 @@ function abh_movie_search_markup( $args = array() ) {
 	$placeholder = isset( $args['placeholder'] ) ? (string) $args['placeholder'] : 'Search (almost) any movie...';
 	$id          = isset( $args['id'] ) ? (string) $args['id'] : 'abh-movie-search';
 	$combo       = ! empty( $args['combo'] );
-	$mode        = ( isset( $args['mode'] ) && $args['mode'] === 'library' ) ? 'library' : 'catalog';
+	$mode        = isset( $args['mode'] ) && in_array( $args['mode'], array( 'catalog', 'library', 'featured' ), true ) ? (string) $args['mode'] : 'catalog';
 	if ( ! $combo ) {
 		$mode = 'catalog';
 	}
 	$library_url = isset( $args['library_url'] ) ? (string) $args['library_url'] : ( function_exists( 'abh_nav_library_url' ) ? abh_nav_library_url() : home_url( '/library/' ) );
 	$lib_ph      = isset( $args['library_placeholder'] ) ? (string) $args['library_placeholder'] : 'Search personal watchlist…';
+	$feat_ph     = isset( $args['featured_placeholder'] ) ? (string) $args['featured_placeholder'] : 'Search featured films…';
 	$value       = isset( $args['value'] ) ? (string) $args['value'] : '';
-	$shown_ph    = ( $mode === 'library' ) ? $lib_ph : $placeholder;
+	$shown_ph    = ( $mode === 'library' ) ? $lib_ph : ( ( $mode === 'featured' ) ? $feat_ph : $placeholder );
 	// The compact "Search..." copy suits the member combo box, whose Catalog /
-	// Library toggle already names what is being searched. A signed-out box has
-	// no toggle, so on mobile it keeps the full catalog placeholder instead.
+	// Watchlist / Featured toggle already names what is being searched. A
+	// signed-out box has no toggle, so on mobile it keeps the full catalog
+	// placeholder instead.
 	$mobile_ph   = $combo ? 'Search...' : $placeholder;
+	$input_label = ( $mode === 'library' ) ? 'Search Watchlist' : ( ( $mode === 'featured' ) ? 'Search featured films' : 'Search movies' );
+	$mode_label  = ( $mode === 'library' ) ? 'Watchlist' : ( ( $mode === 'featured' ) ? 'Featured' : 'Catalog' );
 
 	$ajax        = admin_url( 'admin-ajax.php' );
 	$nonce       = wp_create_nonce( 'abh_ensure_movie' );
 	$rest        = rest_url( 'abh/v1/search' );
 	$lib_rest    = rest_url( 'abh/v1/library' );
+	$feat_rest   = rest_url( 'abh/v1/featured' );
 	// Cookie-auth REST requests are treated as signed out without this nonce,
 	// and the library list is member-only.
 	$rest_nonce  = wp_create_nonce( 'wp_rest' );
@@ -66,7 +72,7 @@ function abh_movie_search_markup( $args = array() ) {
 	}
 	ob_start();
 	?>
-<form class="<?php echo esc_attr( $form_class ); ?>" id="<?php echo esc_attr( $id ); ?>" role="search" data-ajax="<?php echo esc_url( $ajax ); ?>" data-nonce="<?php echo esc_attr( $nonce ); ?>" data-rest="<?php echo esc_url( $rest ); ?>" data-mode="<?php echo esc_attr( $mode ); ?>" data-library-url="<?php echo esc_url( $library_url ); ?>" data-library-rest="<?php echo esc_url( $lib_rest ); ?>" data-rest-nonce="<?php echo esc_attr( $rest_nonce ); ?>" data-catalog-placeholder="<?php echo esc_attr( $placeholder ); ?>" data-library-placeholder="<?php echo esc_attr( $lib_ph ); ?>" data-catalog-placeholder-mobile="<?php echo esc_attr( $mobile_ph ); ?>" data-library-placeholder-mobile="Search...">
+<form class="<?php echo esc_attr( $form_class ); ?>" id="<?php echo esc_attr( $id ); ?>" role="search" data-ajax="<?php echo esc_url( $ajax ); ?>" data-nonce="<?php echo esc_attr( $nonce ); ?>" data-rest="<?php echo esc_url( $rest ); ?>" data-mode="<?php echo esc_attr( $mode ); ?>" data-library-url="<?php echo esc_url( $library_url ); ?>" data-library-rest="<?php echo esc_url( $lib_rest ); ?>" data-featured-rest="<?php echo esc_url( $feat_rest ); ?>" data-rest-nonce="<?php echo esc_attr( $rest_nonce ); ?>" data-catalog-placeholder="<?php echo esc_attr( $placeholder ); ?>" data-library-placeholder="<?php echo esc_attr( $lib_ph ); ?>" data-featured-placeholder="<?php echo esc_attr( $feat_ph ); ?>" data-catalog-placeholder-mobile="<?php echo esc_attr( $mobile_ph ); ?>" data-library-placeholder-mobile="Search..." data-featured-placeholder-mobile="Search...">
 	<div class="abh-movie-search-sheet">
 		<div class="abh-movie-search-sheet-head">
 			<button type="button" class="abh-movie-search-close">Cancel</button>
@@ -74,10 +80,9 @@ function abh_movie_search_markup( $args = array() ) {
 		<div class="abh-movie-search-box<?php echo $combo ? ' has-modes' : ''; ?>">
 			<div class="abh-movie-search-field">
 			<?php if ( $combo ) : ?>
-			<?php $mode_label = $mode === 'library' ? 'Watchlist' : 'Catalog'; ?>
 			<div class="abh-search-mode">
 				<details class="abh-search-mode-menu" name="abh-header-menus">
-					<summary class="<?php echo $mode === 'library' ? 'is-library' : 'is-catalog'; ?>" aria-label="Search in <?php echo esc_attr( $mode_label ); ?>">
+					<summary class="<?php echo $mode === 'library' ? 'is-library' : ( $mode === 'featured' ? 'is-featured' : 'is-catalog' ); ?>" aria-label="Search in <?php echo esc_attr( $mode_label ); ?>">
 						<span class="abh-search-mode-label"><?php echo esc_html( $mode_label ); ?></span>
 					</summary>
 					<ul>
@@ -87,12 +92,15 @@ function abh_movie_search_markup( $args = array() ) {
 						<li>
 							<button type="button" class="abh-search-mode-opt" data-mode="library" aria-pressed="<?php echo $mode === 'library' ? 'true' : 'false'; ?>">Watchlist</button>
 						</li>
+						<li>
+							<button type="button" class="abh-search-mode-opt" data-mode="featured" aria-pressed="<?php echo $mode === 'featured' ? 'true' : 'false'; ?>">Featured</button>
+						</li>
 					</ul>
 				</details>
 			</div>
 			<?php endif; ?>
 			<div class="abh-movie-search-query">
-			<label class="screen-reader-text" for="<?php echo esc_attr( $id ); ?>-q"><?php echo $mode === 'library' ? 'Search Watchlist' : 'Search movies'; ?></label>
+			<label class="screen-reader-text" for="<?php echo esc_attr( $id ); ?>-q"><?php echo esc_html( $input_label ); ?></label>
 			<input type="search" id="<?php echo esc_attr( $id ); ?>-q" name="q" placeholder="<?php echo esc_attr( $shown_ph ); ?>" value="<?php echo esc_attr( $value ); ?>" autocomplete="off" />
 			<input type="hidden" name="tmdb_id" value="" />
 			<button type="submit" class="abh-movie-search-submit" aria-label="Search">Search</button>
@@ -154,7 +162,7 @@ add_action(
 .abh-search-mode-menu summary::-webkit-details-marker{display:none;}
 .abh-search-mode-menu summary::after{content:"";position:absolute;right:8px;top:50%;width:0;height:0;border-left:4px solid transparent;border-right:4px solid transparent;border-top:5px solid currentColor;transform:translateY(-40%);}
 .abh-search-mode-menu summary:hover,.abh-search-mode-menu summary:focus{color:#F4C15A;outline:none;}
-.abh-search-mode-menu summary.is-library{color:#F4C15A;}
+.abh-search-mode-menu summary.is-library,.abh-search-mode-menu summary.is-featured{color:#F4C15A;}
 .abh-search-mode-label{white-space:nowrap;}
 .abh-search-mode-menu ul{position:absolute;z-index:20;left:0;top:calc(100% + 8px);min-width:168px;margin:0;padding:6px 0;list-style:none;background:#1f3442;border:1px solid #C98C28;border-radius:12px;box-shadow:0 12px 28px rgba(0,0,0,.35);}
 .abh-search-mode-opt{-webkit-appearance:none!important;appearance:none!important;display:flex!important;align-items:center;gap:8px;width:100%;box-sizing:border-box;margin:0!important;border:0!important;border-radius:0!important;background:transparent!important;padding:8px 14px!important;font-size:14px!important;font-weight:700!important;letter-spacing:.02em;line-height:1.2!important;color:#fff!important;cursor:pointer;font-family:inherit;box-shadow:none!important;outline:none;text-align:left;white-space:nowrap;}
@@ -174,6 +182,10 @@ add_action(
 .abh-movie-search-submit:hover,.abh-movie-search-submit:focus{background:#1f3442!important;filter:none;outline:none;}
 .abh-movie-search-submit:disabled{opacity:.4;cursor:not-allowed;filter:none;}
 .abh-movie-search-results{position:absolute;left:0;right:0;top:calc(100% + 6px);z-index:9999;margin:0;padding:6px 0;list-style:none;background:#1f3442;border:1px solid #C98C28;border-radius:16px;box-shadow:0 14px 32px rgba(0,0,0,.38);max-height:340px;overflow:auto;}
+/* The scope menu and the result list overlap. Whichever was opened last sits
+   on top: an open scope menu rises over a result list already showing, and
+   focusing the field closes the menu so fresh results are not covered. */
+.abh-search-mode-menu[open] ul{z-index:10000;}
 .abh-movie-search-results li button{display:flex;align-items:center;gap:10px;width:100%;padding:8px 12px;border:0;background:transparent;text-align:left;cursor:pointer;color:#eef4f8;}
 .abh-movie-search-results li button:hover,.abh-movie-search-results li.is-active button{background:#2A4657;}
 .abh-movie-search-results img{width:32px;height:48px;object-fit:cover;border-radius:3px;background:#1f3442;flex:0 0 32px;}
@@ -213,7 +225,7 @@ body.abh-search-sheet-open{overflow:hidden;}
 .abh-movie-search.is-header.is-sheet-open .abh-movie-search-results img{width:40px;height:60px;flex-basis:40px;}
 }
 ';
-		wp_register_style( 'abh-movie-search', false, array(), '1.17' );
+		wp_register_style( 'abh-movie-search', false, array(), '1.19' );
 		wp_enqueue_style( 'abh-movie-search' );
 		wp_add_inline_style( 'abh-movie-search', $css );
 	}
@@ -240,7 +252,9 @@ add_action(
     var nonce = form.getAttribute("data-nonce") || "";
     var rest = form.getAttribute("data-rest") || "";
     var libRest = form.getAttribute("data-library-rest") || "";
+    var featuredRest = form.getAttribute("data-featured-rest") || "";
     var restNonce = form.getAttribute("data-rest-nonce") || "";
+    var modeMenu = form.querySelector(".abh-search-mode-menu");
     var usesSheet = form.classList.contains("is-header");
     var timer = null;
     var pending = "";
@@ -251,6 +265,10 @@ add_action(
       return form.getAttribute("data-mode") || "catalog";
     }
 
+    function closeModeMenu() {
+      if (modeMenu && modeMenu.open) modeMenu.removeAttribute("open");
+    }
+
     function isCompact() {
       return window.matchMedia && window.matchMedia("(max-width: 63.9375em)").matches;
     }
@@ -259,10 +277,19 @@ add_action(
       return form.classList.contains("is-sheet-open");
     }
 
+    function modeLabel(mode) {
+      if (mode === "library") return "Watchlist";
+      if (mode === "featured") return "Featured";
+      return "Catalog";
+    }
+
     function placeholderFor(mode) {
       var compact = isCompact() && !sheetOpen();
       if (mode === "library") {
         return (compact && form.getAttribute("data-library-placeholder-mobile")) || form.getAttribute("data-library-placeholder") || "";
+      }
+      if (mode === "featured") {
+        return (compact && form.getAttribute("data-featured-placeholder-mobile")) || form.getAttribute("data-featured-placeholder") || "";
       }
       return (compact && form.getAttribute("data-catalog-placeholder-mobile")) || form.getAttribute("data-catalog-placeholder") || "";
     }
@@ -295,21 +322,21 @@ add_action(
     }
 
     function setMode(mode) {
-      if (mode !== "library") mode = "catalog";
+      if (mode !== "library" && mode !== "featured") mode = "catalog";
       form.setAttribute("data-mode", mode);
       form.querySelectorAll(".abh-search-mode-opt").forEach(function (btn) {
         btn.setAttribute("aria-pressed", btn.getAttribute("data-mode") === mode ? "true" : "false");
       });
       var summary = form.querySelector(".abh-search-mode-menu summary");
       var label = form.querySelector(".abh-search-mode-label");
-      var menu = form.querySelector(".abh-search-mode-menu");
-      if (label) label.textContent = mode === "library" ? "Watchlist" : "Catalog";
+      if (label) label.textContent = modeLabel(mode);
       if (summary) {
         summary.classList.toggle("is-library", mode === "library");
-        summary.classList.toggle("is-catalog", mode !== "library");
-        summary.setAttribute("aria-label", "Search in " + (mode === "library" ? "Watchlist" : "Catalog"));
+        summary.classList.toggle("is-featured", mode === "featured");
+        summary.classList.toggle("is-catalog", mode === "catalog");
+        summary.setAttribute("aria-label", "Search in " + modeLabel(mode));
       }
-      if (menu) menu.removeAttribute("open");
+      closeModeMenu();
       applyPlaceholder();
       hideList();
       if (submit) submit.disabled = !(input && (input.value || "").trim());
@@ -346,11 +373,13 @@ add_action(
 
     function render(rows, mode) {
       var library = mode === "library";
+      var featured = mode === "featured";
       items = rows || [];
       active = -1;
       if (!list) return;
       if (!items.length) {
-        list.innerHTML = '<li class="abh-movie-search-empty">' + (library ? "No library entries found." : "No movies found.") + "</li>" + (library ? "" : creditHtml());
+        var empty = library ? "No library entries found." : (featured ? "No featured films found." : "No movies found.");
+        list.innerHTML = '<li class="abh-movie-search-empty">' + empty + "</li>" + (library || featured ? "" : creditHtml());
         list.hidden = false;
         return;
       }
@@ -360,7 +389,7 @@ add_action(
         var posterUrl = row.poster_url || row.poster || "";
         var poster = posterUrl ? '<img src="' + String(posterUrl).replace(/"/g, "&quot;") + '" alt="">' : "";
         return '<li data-index="' + i + '"><button type="button">' + poster + '<span class="abh-movie-search-meta"><span class="abh-movie-search-title">' + title + '</span><span class="abh-movie-search-year">' + year + "</span></span></button></li>";
-      }).join("") + (library ? "" : creditHtml());
+      }).join("") + (library || featured ? "" : creditHtml());
       list.hidden = false;
     }
 
@@ -404,7 +433,7 @@ add_action(
       fetch(rest + (rest.indexOf("?") === -1 ? "?" : "&") + "query=" + encodeURIComponent(query), {
         credentials: "same-origin"
       }).then(function (res) { return res.json(); }).then(function (data) {
-        if ((input.value || "").trim() !== query) return;
+        if (currentMode() !== "catalog" || (input.value || "").trim() !== query) return;
         render(Array.isArray(data) ? data : [], "catalog");
       }).catch(function () {
         showStatus("Could not search movies.");
@@ -432,6 +461,25 @@ add_action(
       });
     }
 
+    // Featured mode searches the published film writeups that make up the
+    // front-page feed. Those rows already have a permalink; nothing is resolved.
+    function searchFeatured(query) {
+      query = (query || "").trim();
+      if (!featuredRest || query.length < 2) {
+        hideList();
+        return;
+      }
+      showStatus("Searching…");
+      fetch(featuredRest + (featuredRest.indexOf("?") === -1 ? "?" : "&") + "query=" + encodeURIComponent(query) + "&per_page=8", {
+        credentials: "same-origin"
+      }).then(function (res) { return res.json(); }).then(function (data) {
+        if (currentMode() !== "featured" || (input.value || "").trim() !== query) return;
+        render(Array.isArray(data) ? data : [], "featured");
+      }).catch(function () {
+        showStatus("Could not search featured films.");
+      });
+    }
+
     function choose(index) {
       var row = items[index];
       if (!row) return;
@@ -447,6 +495,13 @@ add_action(
         if (dest) window.location.href = dest;
         return;
       }
+      if (currentMode() === "featured") {
+        // Featured rows are the site's own writeups, so the permalink is final.
+        var featuredDest = row.permalink || row.url || "";
+        hideList();
+        if (featuredDest) window.location.href = featuredDest;
+        return;
+      }
       if (hidden) hidden.value = row.id;
       if (input) input.value = row.title + (row.year ? " (" + row.year + ")" : "");
       hideList();
@@ -455,6 +510,7 @@ add_action(
 
     if (input) {
       input.addEventListener("focus", function () {
+        closeModeMenu();
         openSheet();
       });
       input.addEventListener("input", function () {
@@ -464,6 +520,10 @@ add_action(
         timer = setTimeout(function () {
           if (currentMode() === "library") {
             searchLibrary(input.value);
+            return;
+          }
+          if (currentMode() === "featured") {
+            searchFeatured(input.value);
             return;
           }
           search(input.value);
@@ -510,6 +570,16 @@ add_action(
         var next = new URL(base, window.location.origin);
         next.searchParams.set("q", q);
         window.location.href = next.pathname + next.search + next.hash;
+        return;
+      }
+      if (currentMode() === "featured") {
+        var featuredQuery = ((input && input.value) || "").trim();
+        if (!featuredQuery) return;
+        if (items.length) {
+          choose(active >= 0 ? active : 0);
+          return;
+        }
+        searchFeatured(featuredQuery);
         return;
       }
       var tmdbId = hidden && hidden.value;

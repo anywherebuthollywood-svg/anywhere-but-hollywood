@@ -181,6 +181,74 @@ function abh_rest_search( $request ) {
 	return rest_ensure_response( $out );
 }
 
+/**
+ * Search the film writeups that make up the front-page feed.
+ *
+ * The set matches home-loop.php: published movies with a non-empty
+ * abh_editorial, minus drafts and writeups still held for a future go-live.
+ */
+function abh_rest_featured_movies( $request ) {
+	$query = trim( (string) $request->get_param( 'query' ) );
+	if ( $query === '' ) {
+		return new WP_Error( 'abh_bad_request', 'Missing query.', array( 'status' => 400 ) );
+	}
+	$per_page = (int) $request->get_param( 'per_page' );
+	$per_page = $per_page > 0 ? min( 20, $per_page ) : 8;
+	$query_args = array(
+		'post_type'           => 'movie',
+		'post_status'         => 'publish',
+		'posts_per_page'      => $per_page,
+		'ignore_sticky_posts' => true,
+		'no_found_rows'       => true,
+		's'                   => $query,
+		// The film title is the only field a visitor searches here; the writeup
+		// body is not part of the homepage card.
+		'search_columns'      => array( 'post_title' ),
+		'meta_query'          => array(
+			'relation' => 'AND',
+			array(
+				'key'     => 'abh_editorial',
+				'value'   => '',
+				'compare' => '!=',
+			),
+			array(
+				'relation' => 'OR',
+				array(
+					'key'     => 'abh_writeup_draft',
+					'compare' => 'NOT EXISTS',
+				),
+				array(
+					'key'     => 'abh_writeup_draft',
+					'value'   => '1',
+					'compare' => '!=',
+				),
+			),
+			array(
+				'relation' => 'OR',
+				array(
+					'key'     => 'abh_writeup_hold_until',
+					'compare' => 'NOT EXISTS',
+				),
+				array(
+					'key'     => 'abh_writeup_hold_until',
+					'value'   => time(),
+					'compare' => '<=',
+					'type'    => 'NUMERIC',
+				),
+			),
+		),
+	);
+	$posts = new WP_Query( $query_args );
+	$out   = array();
+	foreach ( $posts->posts as $post ) {
+		$row = abh_rest_movie_payload( $post->ID );
+		if ( $row ) {
+			$out[] = $row;
+		}
+	}
+	return rest_ensure_response( $out );
+}
+
 function abh_rest_get_movie( $request ) {
 	$tmdb   = function_exists( 'abh_normalize_tmdb_id' ) ? abh_normalize_tmdb_id( $request['tmdb'] ) : (string) (int) $request['tmdb'];
 	$ensure = rest_sanitize_boolean( $request->get_param( 'ensure' ) );
@@ -475,6 +543,28 @@ add_action(
 						'required'          => false,
 						'type'              => 'string',
 						'sanitize_callback' => 'sanitize_text_field',
+					),
+				),
+			)
+		);
+		register_rest_route(
+			$ns,
+			'/featured',
+			array(
+				'methods'             => WP_REST_Server::READABLE,
+				'callback'            => 'abh_rest_featured_movies',
+				'permission_callback' => 'abh_rest_public_permission',
+				'args'                => array(
+					'query'    => array(
+						'required'          => true,
+						'type'              => 'string',
+						'sanitize_callback' => 'sanitize_text_field',
+					),
+					'per_page' => array(
+						'required'          => false,
+						'type'              => 'integer',
+						'default'           => 8,
+						'sanitize_callback' => 'absint',
 					),
 				),
 			)
