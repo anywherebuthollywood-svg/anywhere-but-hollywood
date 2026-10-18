@@ -51,6 +51,14 @@ fixtures included.
 Host, port, user and password or key come from MyKinsta's SFTP/SSH panel; nothing
 about them belongs in this repo.
 
+**Publishing or unpublishing content is not a deploy.** The blog page, the
+category archives and the sitemaps read the database as they build, so drafting
+the last post takes `/blog/` and its category out of both the sitemap and the
+index on the next request, and publishing a post puts them back on the next one.
+`bin/check-live-seo.sh` and `tests/seo.spec.js` both assert on content rather
+than assuming a particular state, so neither needs editing when the blog changes
+shape -- only when the rule itself changes.
+
 ```sh
 scp -P <port> wp-content/mu-plugins/abh/seo.php \
   <user>@<host>:/www/<site>_<id>/public/wp-content/mu-plugins/abh/seo.php

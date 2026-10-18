@@ -185,6 +185,19 @@ is, so nobody has to remember to undo it. The checker grew the matching pair of
 claims: a category archive no sitemap advertises answers 404, and the blog page is
 in the sitemap exactly when it is indexable. Thirteen checks, all passing.
 
+Both directions of that rule were then walked on DevKinsta, because a rule that
+has only ever been seen in one state is a guess. Publishing the notebook again
+brought back the posts and category sitemaps (the index went from 3 children to
+5, and from 243 URLs to 246), returned the story archive to 200 with only
+`max-image-preview` in robots and a self-canonical, and put `/blog/` back in the
+pages sitemap without `noindex` — **no code change, no deploy, nothing to
+remember**. The checker passed the blog claim in that state, and the seo spec
+went from 13 passed / 1 skipped to 14 passed / 0 skipped, since the test that
+skips while no term has a post had something to test. Drafting it again
+restored 3 children, the 404s and the skip. The only thing publishing does not
+restore is participation in the checker's category claim, which skips rather
+than fails while no category sitemap exists.
+
 One measurement correction worth keeping, because it cost time twice. Two caches
 sit in front of the origin: Kinsta's page cache and Kinsta CDN on Cloudflare,
 visible as `ki-cf-cache-status` alongside `cf-cache-status`, with HTML carrying
@@ -192,6 +205,9 @@ visible as `ki-cf-cache-status` alongside `cf-cache-status`, with HTML carrying
 the old copy for up to a minute afterwards — and for a day if the purge is
 skipped — so a freshly deployed 404 reads as 200 at the edge while the origin is
 already right. Verify at origin with `?nc=1` before concluding the code is wrong.
+DevKinsta reproduces the same thing locally: a `/blog/` read within seconds of
+publishing still carried the `noindex` the page had a minute earlier, which is
+how a correct rule was briefly mistaken for a broken one.
 
 `/wp-sitemap.xml` was submitted on 18 October 2026 and Search Console answered
 `Success` with **0 discovered pages**. That is the expected reading on the day an
