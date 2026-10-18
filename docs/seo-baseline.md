@@ -139,10 +139,11 @@ replaced is kept at `/www/anywherebuthollywood_264/seo.php.pre-seo-visibility.ba
 origin afterwards: an empty archive answers 404, the index lists five children
 and no users sitemap, the total is 246, the privacy policy carries
 `max-image-preview:large, noindex, follow` and is out of the pages sitemap, and
-the homepage gained a description and an OG card. Those measurements were taken
-with a query string on each URL, because Kinsta's page cache went on serving the
-old HTML for a while after the upload; the same eight checks are
-`bin/check-live-seo.sh <host>`, which exits 1 while one of them needs work.
+the homepage gained a description and an OG card. The page cache had to be
+cleared first: SFTP does not do it, and the origin went on serving the old HTML,
+sitemaps included, so a deploy looks like a no-op until it is. The eight checks
+are `bin/check-live-seo.sh <host>`, which exits 1 while one of them needs work,
+and all eight pass on plain requests now.
 
 `/wp-sitemap.xml` was submitted on 18 October 2026 and Search Console answered
 `Success` with **0 discovered pages**. That is the expected reading on the day an
