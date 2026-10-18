@@ -9,6 +9,11 @@ playwright-report/
 # suite off the Kinsta remote, so the 2026-10-05 DevKinsta pull --delete removed
 # the local-only copy. Tracked-and-pushed is what makes it recoverable.
 
+# The editor's own rules live beside the site, not on it: DevKinsta's push
+# uses this file as its filter, so an ignored path is also a path that stays
+# off the remote.
+.cursor/
+
 # Playwright
 blob-report/
 /playwright/.cache/
