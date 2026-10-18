@@ -266,7 +266,6 @@ html[data-abh-theme="dark"] .movie-page-fb,
 html[data-abh-theme="dark"] .movie-page-tmdb,
 html[data-abh-theme="dark"] .abh-watch,
 html[data-abh-theme="dark"] .abh-physical,
-html[data-abh-theme="dark"] .abh-disc-card,
 html[data-abh-theme="dark"] .abh-library-actions,
 html[data-abh-theme="dark"] .comments-area,
 html[data-abh-theme="dark"] #comments,
@@ -280,7 +279,6 @@ html[data-abh-theme="dark"] .abh-profile-library-bit {
 html[data-abh-theme="dark"] .movie-page-tmdb,
 html[data-abh-theme="dark"] .abh-watch,
 html[data-abh-theme="dark"] .abh-physical,
-html[data-abh-theme="dark"] .abh-disc-card,
 html[data-abh-theme="dark"] .abh-profile-library-bit,
 html[data-abh-theme="dark"] .comment-body,
 html[data-abh-theme="dark"] #respond,
@@ -347,6 +345,33 @@ html[data-abh-theme="dark"] .single .site-content .entry-content .abh-disc-card 
 html[data-abh-theme="dark"] .page .site-content .entry-content .abh-disc-card .abh-disc-shop,
 html[data-abh-theme="dark"] .abh-disc-by a {
   color: var(--abh-gold) !important;
+}
+
+/* Physical-media editions wear the same capsule as the watch providers. The
+   barcode link makes the whole pill tappable, so the border carries the hover
+   rather than a lone underlined UPC. */
+html[data-abh-theme="dark"] .abh-disc-pill {
+  background: var(--abh-card-2) !important;
+  border-color: rgba(244, 193, 90, 0.18);
+  color: var(--abh-text) !important;
+}
+
+html[data-abh-theme="dark"] .single .site-content .entry-content .abh-disc-card .abh-disc-pill .abh-disc-upc,
+html[data-abh-theme="dark"] .page .site-content .entry-content .abh-disc-card .abh-disc-pill .abh-disc-upc {
+  color: var(--abh-gold) !important;
+}
+
+html[data-abh-theme="dark"] a.abh-disc-pill:hover,
+html[data-abh-theme="dark"] a.abh-disc-pill:focus-visible {
+  border-color: var(--abh-gold);
+}
+
+html[data-abh-theme="dark"] a.abh-disc-pill:focus-visible {
+  outline-color: var(--abh-gold);
+}
+
+html[data-abh-theme="dark"] .abh-disc-card .abh-disc-set {
+  color: var(--abh-muted) !important;
 }
 
 /* The "Add an Edition" toggle inherits the muted --abh-gold-deep (#D48B1F)

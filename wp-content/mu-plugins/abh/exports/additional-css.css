@@ -1484,7 +1484,7 @@ body.admin-bar .saved-movie-poster {
 .abh-disc-list {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 6px 8px;
+  gap: 10px;
   margin: 0 0 10px;
 }
 
@@ -1495,13 +1495,13 @@ body.admin-bar .saved-movie-poster {
 
 .abh-disc-card {
   display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 2px 8px;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 6px;
   margin: 0 !important;
-  padding: 6px 10px !important;
-  background: #f7f8f9;
-  border-radius: 8px;
+  padding: 0 !important;
+  background: none;
+  border-radius: 0;
   box-shadow: none !important;
   float: none !important;
   width: auto !important;
@@ -1512,10 +1512,24 @@ body.admin-bar .saved-movie-poster {
   grid-column: 1 / -1;
 }
 
+.abh-disc-pill {
+  display: block !important;
+  margin: 0 !important;
+  padding: 7px 12px;
+  border: 1px solid rgba(42, 70, 87, 0.16);
+  border-radius: 999px;
+  background: #fff;
+  color: #2A4657;
+  font-size: 0.8rem;
+  font-weight: 600;
+  line-height: 1.35;
+  text-align: left;
+  text-decoration: none;
+  overflow-wrap: break-word;
+}
+
 .single .site-content .entry-content .abh-disc-card p,
-.page .site-content .entry-content .abh-disc-card p,
-.single .site-content .entry-content .abh-disc-card .abh-disc-main,
-.page .site-content .entry-content .abh-disc-card .abh-disc-main {
+.page .site-content .entry-content .abh-disc-card p {
   margin: 0 !important;
   padding: 0 !important;
   line-height: 1.3;
@@ -1523,11 +1537,36 @@ body.admin-bar .saved-movie-poster {
 
 .single .site-content .entry-content .abh-disc-card .abh-disc-main,
 .page .site-content .entry-content .abh-disc-card .abh-disc-main {
-  flex: 1 1 auto;
   min-width: 0;
   color: #2A4657;
-  font-size: 0.86rem;
+  font-size: 0.8rem;
   font-weight: 600;
+}
+
+a.abh-disc-pill:hover,
+a.abh-disc-pill:focus-visible {
+  border-color: #D48B1F;
+}
+
+a.abh-disc-pill:focus-visible {
+  outline: 2px solid #C98C28;
+  outline-offset: 2px;
+}
+
+.abh-disc-pill .abh-disc-upc {
+  color: #A5874C;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.abh-disc-pill .abh-disc-format,
+.abh-disc-pill .abh-disc-region {
+  white-space: nowrap;
+}
+
+a.abh-disc-pill:hover .abh-disc-upc,
+a.abh-disc-pill:focus-visible .abh-disc-upc {
+  text-decoration: underline;
 }
 
 .single .site-content .entry-content .abh-disc-card .abh-disc-format,
@@ -1541,7 +1580,7 @@ body.admin-bar .saved-movie-poster {
 }
 
 .abh-disc-sep {
-  margin: 0 0.15em;
+  margin: 0 0.22em;
   font-weight: 500;
   color: #8a99a1;
 }
@@ -1551,25 +1590,33 @@ body.admin-bar .saved-movie-poster {
 .single .site-content .entry-content .abh-disc-card .abh-disc-country,
 .single .site-content .entry-content .abh-disc-card .abh-disc-region,
 .single .site-content .entry-content .abh-disc-card .abh-disc-year,
-.single .site-content .entry-content .abh-disc-card .abh-disc-upc,
 .page .site-content .entry-content .abh-disc-card .abh-disc-label,
 .page .site-content .entry-content .abh-disc-card .abh-disc-discs,
 .page .site-content .entry-content .abh-disc-card .abh-disc-country,
 .page .site-content .entry-content .abh-disc-card .abh-disc-region,
-.page .site-content .entry-content .abh-disc-card .abh-disc-year,
-.page .site-content .entry-content .abh-disc-card .abh-disc-upc {
+.page .site-content .entry-content .abh-disc-card .abh-disc-year {
   margin: 0;
   font-size: inherit;
   font-weight: 600;
   color: #2A4657;
 }
 
+.single .site-content .entry-content .abh-disc-card .abh-disc-set,
+.page .site-content .entry-content .abh-disc-card .abh-disc-set {
+  margin: 0 !important;
+  padding: 0 12px !important;
+  color: #6b7c86;
+  font-size: 0.72rem;
+  font-weight: 600;
+  line-height: 1.3;
+}
+
 .single .site-content .entry-content .abh-disc-card .abh-disc-notes,
 .single .site-content .entry-content .abh-disc-card .abh-disc-by,
 .page .site-content .entry-content .abh-disc-card .abh-disc-notes,
 .page .site-content .entry-content .abh-disc-card .abh-disc-by {
-  flex: 1 1 100%;
   margin: 0 !important;
+  padding: 0 12px !important;
   color: #919191;
   font-size: 0.72rem;
   font-weight: 500;
@@ -1616,10 +1663,10 @@ body.admin-bar .saved-movie-poster {
 .abh-disc-actions {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px 12px;
+  gap: 6px 12px;
   align-items: baseline;
   margin: 0;
-  flex: 1 1 100%;
+  padding: 0 12px;
 }
 
 .abh-disc-edit {
