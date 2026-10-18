@@ -1495,6 +1495,7 @@ body.admin-bar .saved-movie-poster {
 
 .abh-disc-card {
   display: flex;
+  position: relative;
   flex-direction: column;
   align-items: stretch;
   gap: 6px;
@@ -1526,6 +1527,11 @@ body.admin-bar .saved-movie-poster {
   text-align: left;
   text-decoration: none;
   overflow-wrap: break-word;
+}
+
+/* Room for the pencil and the cross a manager sees at the pill's right edge. */
+.abh-disc-pill--manage {
+  padding-right: 60px;
 }
 
 .single .site-content .entry-content .abh-disc-card p,
@@ -1677,27 +1683,55 @@ a.abh-disc-pill:focus-visible .abh-disc-upc {
   flex: 1 1 100%;
 }
 
-.abh-disc-edit summary {
-  cursor: pointer;
-  display: inline-block;
+/* The pencil and the cross sit over the pill's reserved right edge; the edit
+   form itself stays in the actions row below, so opening it does not change
+   the capsule's shape. */
+.abh-disc-edit > summary,
+.abh-disc-remove button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
   padding: 0;
-  font-size: 0.8rem;
-  font-weight: 600;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
   color: #6b7c86;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.abh-disc-edit > summary {
+  position: absolute;
+  top: 5px;
+  right: 30px;
+  z-index: 3;
   list-style: none;
 }
 
-.abh-disc-edit summary::-webkit-details-marker {
+.abh-disc-edit > summary::-webkit-details-marker {
   display: none;
 }
 
-.abh-disc-edit summary:hover,
-.abh-disc-edit summary:focus {
+.abh-disc-edit > summary svg,
+.abh-disc-remove button svg {
+  display: block;
+  width: 14px;
+  height: 14px;
+}
+
+.abh-disc-edit > summary:hover,
+.abh-disc-edit > summary:focus-visible,
+.abh-disc-edit[open] > summary {
+  background: rgba(212, 139, 31, 0.14);
   color: #D48B1F;
 }
 
-.abh-discs:has(.abh-disc-edit[open]) .abh-disc-edit > summary {
-  display: none;
+.abh-disc-edit > summary:focus-visible,
+.abh-disc-remove button:focus-visible {
+  outline: 2px solid #C98C28;
+  outline-offset: 1px;
 }
 
 .abh-disc-edit .abh-disc-form {
@@ -1705,22 +1739,51 @@ a.abh-disc-pill:focus-visible .abh-disc-upc {
 }
 
 .abh-disc-remove {
+  position: absolute;
+  top: 5px;
+  right: 4px;
+  z-index: 3;
   margin: 0;
 }
 
 .abh-disc-remove button {
-  padding: 0;
-  border: 0;
-  background: none;
-  color: #6b7c86;
-  font-size: 0.8rem;
-  font-weight: 600;
-  cursor: pointer;
+  position: relative;
 }
 
 .abh-disc-remove button:hover,
-.abh-disc-remove button:focus {
+.abh-disc-remove button:focus-visible {
+  background: rgba(138, 59, 43, 0.1);
   color: #8a3b2b;
+}
+
+/* The words the controls used to show, now on hover and keyboard focus. */
+.abh-disc-edit > summary::after,
+.abh-disc-remove button::after {
+  content: attr(data-tooltip);
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  z-index: 4;
+  padding: 4px 8px;
+  border-radius: 6px;
+  background: #2A4657;
+  color: #fff;
+  font-size: 0.7rem;
+  font-weight: 600;
+  line-height: 1.25;
+  white-space: nowrap;
+  pointer-events: none;
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity 0.12s ease, visibility 0.12s ease;
+}
+
+.abh-disc-edit > summary:hover::after,
+.abh-disc-edit > summary:focus-visible::after,
+.abh-disc-remove button:hover::after,
+.abh-disc-remove button:focus-visible::after {
+  opacity: 1;
+  visibility: visible;
 }
 
 .abh-disc-toolbar {
