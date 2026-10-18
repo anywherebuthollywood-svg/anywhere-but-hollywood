@@ -770,9 +770,32 @@ html[data-abh-theme="dark"] .abh-justwatch-more a {
   color: var(--abh-text) !important;
 }
 
-html[data-abh-theme="dark"] .abh-watch-label,
-html[data-abh-theme="dark"] .abh-watch-group h3 {
+html[data-abh-theme="dark"] .abh-justwatch .abh-watch-label,
+html[data-abh-theme="dark"] .abh-justwatch .abh-watch-group h3 {
   color: var(--abh-muted) !important;
+}
+
+html[data-abh-theme="dark"] .abh-justwatch .abh-watch-provider,
+html[data-abh-theme="dark"] .abh-justwatch .abh-watch-providers a {
+  background: var(--abh-card-2) !important;
+  border-color: rgba(244, 193, 90, 0.18);
+  color: var(--abh-text) !important;
+}
+
+html[data-abh-theme="dark"] .abh-justwatch .abh-watch-provider:hover,
+html[data-abh-theme="dark"] .abh-justwatch .abh-watch-provider:focus,
+html[data-abh-theme="dark"] .abh-justwatch .abh-watch-providers a:hover,
+html[data-abh-theme="dark"] .abh-justwatch .abh-watch-providers a:focus {
+  border-color: var(--abh-gold);
+  color: var(--abh-gold) !important;
+}
+
+html[data-abh-theme="dark"] .abh-justwatch .abh-watch-provider:focus-visible {
+  outline-color: var(--abh-gold);
+}
+
+html[data-abh-theme="dark"] .abh-justwatch .abh-justwatch-more {
+  border-top-color: var(--abh-border);
 }
 
 html[data-abh-theme="dark"] .abh-watch-providers img {
