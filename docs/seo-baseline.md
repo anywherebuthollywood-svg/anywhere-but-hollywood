@@ -132,6 +132,18 @@ Fixed on `seo-visibility`, measured on DevKinsta: an empty archive answers 404 a
 carries `noindex, follow`; `/register/`, `/library/` and `/movie-search/` are
 `noindex` and out of the pages sitemap; the users sitemap is gone.
 
+`/wp-sitemap.xml` was submitted on 18 October 2026 and Search Console answered
+`Success` with **0 discovered pages**. That is the expected reading on the day an
+index is submitted: the children are fetched and counted in a later pass, and
+until then the parent shows nothing. The children are healthy — all six answer
+200 `application/xml` to Googlebot's sitemap fetcher and between them declare
+251 URLs (1 post, 9 pages, 236 writeups, 1 category, 3 film categories, 1
+author). Expect the parent to settle near 247 once the branch deploys, since the
+users sitemap and three utility pages leave. A parent still reading zero after
+three days is a Cloudflare question, not a WordPress one: every response carries
+`set-cookie: __cf_bm`, so Bot Management is active in front of the origin, and
+the setting to check is whether verified bots are allowed through.
+
 Two things stand unchanged. Nothing on the open web links here, which is the other
 way a crawler learns a domain exists. And the domain has history a crawler
 remembers even when a person forgets it: the Wayback Machine has the brand at this
@@ -148,9 +160,9 @@ brand competes with three large entities on the word *anywhere*.
 
 ## What to try, cheapest first
 
-1. **Submit `wp-sitemap.xml` in Search Console, then use URL Inspection →
-   Request indexing** on `/` and three writeups. Nothing else moves 236 known
-   URLs into the index on a domain this young.
+1. **Submit `wp-sitemap.xml` in Search Console** — done 18 October. What remains
+   is URL Inspection → **Request indexing** on `/` and three writeups. Nothing
+   else moves 236 known URLs into the index on a domain this young.
 2. **Empty archives** — done on `seo-visibility`: 404 plus `noindex, follow`, so
    the ~790 leftover terms drop out instead of being refiled as thin content.
    Deleting the 778 orphaned tags in the database would be tidier still.
