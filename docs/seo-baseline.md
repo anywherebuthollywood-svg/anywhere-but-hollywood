@@ -138,11 +138,12 @@ index is submitted: the children are fetched and counted in a later pass, and
 until then the parent shows nothing. The children are healthy — all six answer
 200 `application/xml` to Googlebot's sitemap fetcher and between them declare
 251 URLs (1 post, 9 pages, 236 writeups, 1 category, 3 film categories, 1
-author). Expect the parent to settle near 247 once the branch deploys, since the
-users sitemap and three utility pages leave. A parent still reading zero after
-three days is a Cloudflare question, not a WordPress one: every response carries
-`set-cookie: __cf_bm`, so Bot Management is active in front of the origin, and
-the setting to check is whether verified bots are allowed through.
+author). Expect the parent to settle at 246 once the branch deploys, since the
+users sitemap, three utility pages and the privacy policy leave. A parent still
+reading zero after three days is a Cloudflare question, not a WordPress one:
+every response carries `set-cookie: __cf_bm`, so Bot Management is active in
+front of the origin, and the setting to check is whether verified bots are
+allowed through.
 
 Two things stand unchanged. Nothing on the open web links here, which is the other
 way a crawler learns a domain exists. And the domain has history a crawler
@@ -171,9 +172,16 @@ brand competes with three large entities on the word *anywhere*.
    `description` (excerpt, else opening words, else tagline; the front page leads
    with the site name), `og:` and `twitter:` tags, and a `WebSite` entity with the
    brand as `name`. `tests/seo.spec.js` covers it.
-4. Remaining hygiene, still open: `noindex` on `/login/` and
-   `/privacy-policy-2/`; category pages self-canonical with a written term
-   description each.
+4. **Archives and legal pages** — done on `seo-visibility`:
+   `/privacy-policy-2/` is `noindex, follow` and out of the pages sitemap, and
+   `/login/` already carried `noindex, noarchive` from core. Every term archive
+   now prints a self-canonical, and a paged one points at itself rather than at
+   page one. What is still missing is the copy: all four term archives that
+   answer 200 — `the-stories-we-tell-in-the-dark`, `cult` (171 films),
+   `independent` (196) and `international` (174) — have an empty description, so
+   today all four fall back to the same tagline as their meta description.
+   Writing a line or two into each term's Description field is a content task
+   rather than a code one, and it is the last duplicate description on the site.
 5. `http → https` 301 and HSTS at Cloudflare.
 6. Decide whether writeups should cross-link automatically — allow the linker to
    run on `movie` as well as `post`. This is the only item here that changes how

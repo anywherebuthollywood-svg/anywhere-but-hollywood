@@ -390,13 +390,14 @@ add_filter(
 
 /**
  * Pages that exist for the site's own machinery rather than for a reader:
- * registering, a member's library, and the search screen. They belong in
- * neither the index nor the sitemap.
+ * registering, a member's library, the search screen, and the privacy policy,
+ * which is a legal notice and not something anyone arrives looking for. They
+ * belong in neither the index nor the sitemap.
  *
  * @return array<int,string>
  */
 function abh_seo_utility_page_slugs() {
-	return array( 'register', 'library', 'movie-search' );
+	return array( 'register', 'library', 'movie-search', 'privacy-policy-2' );
 }
 
 /**
@@ -525,6 +526,35 @@ function abh_seo_page_url() {
 }
 
 /**
+ * Canonical URL for a term archive, or empty elsewhere.
+ *
+ * Core prints rel=canonical on singular pages only, so until now every tag,
+ * category and film-category archive went without one and relied on Google
+ * picking a URL for it. A paged archive points at itself rather than at page
+ * one, which is what Google asks for on a paginated series.
+ *
+ * @return string
+ */
+function abh_seo_archive_canonical() {
+	if ( ! is_category() && ! is_tag() && ! is_tax() ) {
+		return '';
+	}
+	$term = get_queried_object();
+	if ( ! $term instanceof WP_Term ) {
+		return '';
+	}
+	$url = get_term_link( $term );
+	if ( ! is_string( $url ) || $url === '' ) {
+		return '';
+	}
+	$paged = (int) get_query_var( 'paged' );
+	if ( $paged > 1 ) {
+		$url = trailingslashit( $url ) . user_trailingslashit( 'page/' . $paged );
+	}
+	return $url;
+}
+
+/**
  * Description for a page that is not a writeup: the excerpt or the opening
  * words of the page, the term description on an archive, and the tagline when
  * there is nothing else. The front page leads with the site name, so the brand
@@ -629,6 +659,10 @@ add_action(
 	function () {
 		if ( is_front_page() && ! is_singular() ) {
 			echo '<link rel="canonical" href="' . esc_url( home_url( '/' ) ) . "\" />\n";
+		}
+		$archive_canonical = abh_seo_archive_canonical();
+		if ( $archive_canonical !== '' ) {
+			echo '<link rel="canonical" href="' . esc_url( $archive_canonical ) . "\" />\n";
 		}
 		if ( ! is_singular( 'movie' ) ) {
 			abh_seo_head_fallback();

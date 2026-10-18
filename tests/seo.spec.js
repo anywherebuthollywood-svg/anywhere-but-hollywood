@@ -64,6 +64,19 @@ test.describe('structured data', { tag: '@anonymous' }, () => {
     expect(href).toBeTruthy();
     expect(href.replace(/\/?$/, '/')).toBe(page.url().replace(/\/?$/, '/'));
   });
+
+  test('a term archive canonicalises to itself', async ({ page }) => {
+    for (const path of ['/category/the-stories-we-tell-in-the-dark/', '/movies/cult/']) {
+      const res = await page.goto(path);
+      expect(res.status(), `${path} should answer 200`).toBe(200);
+
+      const hrefs = await page
+        .locator('link[rel="canonical"]')
+        .evaluateAll((els) => els.map((el) => el.getAttribute('href') || ''));
+      expect(hrefs.length, `${path} should print exactly one canonical`).toBe(1);
+      expect(hrefs[0].replace(/\/?$/, '/')).toBe(page.url().replace(/\/?$/, '/'));
+    }
+  });
 });
 
 test.describe('page metadata', { tag: '@anonymous' }, () => {
@@ -133,8 +146,8 @@ test.describe('empty archives and utility pages', { tag: '@anonymous' }, () => {
     expect(robots || '').not.toContain('noindex');
   });
 
-  test('the registration and search screens stay out of the index', async ({ page }) => {
-    for (const path of ['/register/', '/movie-search/']) {
+  test('the registration, search and legal screens stay out of the index', async ({ page }) => {
+    for (const path of ['/register/', '/movie-search/', '/privacy-policy-2/']) {
       await page.goto(path);
       const robots = await page.locator('meta[name="robots"]').getAttribute('content');
       expect(robots, `${path} should be noindex`).toContain('noindex');
@@ -143,7 +156,7 @@ test.describe('empty archives and utility pages', { tag: '@anonymous' }, () => {
 
   test('the page sitemap advertises pages, not machinery', async ({ request }) => {
     const xml = await (await request.get('/wp-sitemap-posts-page-1.xml')).text();
-    for (const path of ['/register/', '/library/', '/movie-search/']) {
+    for (const path of ['/register/', '/library/', '/movie-search/', '/privacy-policy-2/']) {
       expect(xml, `${path} should not be in the sitemap`).not.toContain(path);
     }
     expect(xml).toContain('/movie-index/');
