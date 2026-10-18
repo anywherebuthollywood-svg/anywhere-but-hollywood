@@ -795,13 +795,31 @@ html[data-abh-theme="dark"] .movie-page-fb p {
   color: var(--abh-text) !important;
 }
 
-/* The source rows under a writeup: their own greys are for the light page. */
+/* The source rows under a writeup: their own greys are for the light page,
+   and the row's ink has to out-weigh the entry-content link gold. */
 html[data-abh-theme="dark"] .movie-writeup-sources li {
   color: var(--abh-text) !important;
 }
 
+html[data-abh-theme="dark"] .movie-writeup-sources li a {
+  color: var(--abh-text) !important;
+}
+
+html[data-abh-theme="dark"] .movie-writeup-sources li a:hover,
+html[data-abh-theme="dark"] .movie-writeup-sources li a:focus {
+  color: var(--abh-gold) !important;
+}
+
 html[data-abh-theme="dark"] .movie-writeup-sources .abh-writeup-sources-host {
-  color: var(--abh-muted) !important;
+  color: #8fa6b4 !important;
+}
+
+/* The light page's hover is navy; on the dark page that is the background. */
+html[data-abh-theme="dark"] .movie-credits-more summary:hover,
+html[data-abh-theme="dark"] .movie-credits-more summary:focus,
+html[data-abh-theme="dark"] .movie-writeup-sources summary:hover,
+html[data-abh-theme="dark"] .movie-writeup-sources summary:focus {
+  color: var(--abh-gold) !important;
 }
 
 html[data-abh-theme="dark"] .abh-comment-jump-wrap {
