@@ -54,23 +54,20 @@ this writeup**. The block is a `<details>` with no `open` attribute and is drawn
 like "More credits": closed by default, the same gold summary and chevron, so a
 film page keeps its shape when a check read twenty pages.
 
-The heading is the site's choice; the line under it is what keeps the heading
-honest. It says what the list actually is — "The 18 pages the check on 17 Oct
-2026, 16:33 read." — and the date is the check's own (`abh_writeup_sources_at`).
-That line does not go stale when the writeup moves, because it records a check
-that happened rather than a claim that this sentence was checked. The provider is
-left out: which machine read the pages is the desk's business. So is the count of
-findings, which stays in the panel.
+The heading and the rows are the whole of it. How many pages a check read, the
+date it carries (`abh_writeup_sources_at`) and the provider that ran it stay in
+the panel's receipt: the page names the list and leaves the reading of it to
+whoever opens it.
 
 Two things follow from the record being the check's receipt rather than a
 citation list, and both are known:
 
 - The report lists what was wrong or could not be confirmed, so a page in the
-  list stood behind a line that may have come *out* of the writeup. The dated
-  line is the whole of the block's claim: it names the check, not the prose.
+  list stood behind a line that may have come *out* of the writeup. The heading
+  is the whole of the block's claim — these are the sources for the writeup —
+  and it says nothing about the prose having been checked.
 - The pages are the hosted search's, not ours. We did not choose them and do not
-  endorse them, and the line says they are what the check read, not that they are
-  good.
+  endorse them, and nothing in the block says they are good.
 
 Publishing a writeup is still the film page's decision rather than this block's:
 the block is rendered only where `abh_movie_editorial_html()` returned a writeup,
@@ -97,7 +94,10 @@ Two things, neither of them in this change:
    editorial endorsement, not a receipt.
 
 The third thing this once listed — what happens when the writeup changes after
-the check — is answered by the dated line rather than by taking the block down.
+the check — is answered by the heading and by keeping the date off the page: the
+block never says the prose was checked, so an edit after the check does not make
+it untrue, and the date that would let a reader judge the check's age is in the
+panel.
 
 ## Where it lives
 
@@ -115,7 +115,7 @@ the check — is answered by the dated line rather than by taking the block down
   `wp-content/mu-plugins/abh/dark-mode.css`.
 - The panels render `#abh_editorial_sources` (movie editor) and
   `#abh_fact_check_sources` (Compose).
-- `tests/support/fact-check.php` pins the published markup, the dated line, the
-  no-provider rule and the empty cases; `tests/support/fact-check-live.php` pins
-  the meta, the response and the published block against the live site;
+- `tests/support/fact-check.php` pins the published markup, the absence of a
+  dated line or a provider, and the empty cases; `tests/support/fact-check-live.php`
+  pins the meta, the response and the published block against the live site;
   `tests/fact-check.spec.js` pins the panel's rendering from the response.

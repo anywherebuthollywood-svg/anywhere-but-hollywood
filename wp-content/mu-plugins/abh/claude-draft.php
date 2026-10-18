@@ -3860,8 +3860,8 @@ function abh_claude_fact_check_record( $movie_id ) {
  * whether anything has moved since it was. It stays admin-only. The findings it
  * counts are the desk's reading of a draft, not something to print under the
  * prose; the pages that reading rests on are published on the film page instead,
- * by abh_writeup_sources_published_html(), under a line that dates the check and
- * claims nothing more for them than that.
+ * by abh_writeup_sources_published_html(), under a heading of their own and
+ * nothing more.
  *
  * @param int $movie_id
  * @return string One line, or '' when the film has never been checked.
@@ -4019,17 +4019,14 @@ function abh_writeup_sources_store( $movie_id, $sources, $provider ) {
  *
  * "The 6 pages the check on 17 Oct 2026, 09:20 read with DeepSeek." The date is
  * the check's own, not the film's, so a receipt left standing under a newer
- * check says which check read it.
+ * check says which check read it. The line is the panel's alone: the film page
+ * prints the heading and the rows, and the count, the date and the provider stay
+ * on the desk.
  *
- * @param array $record        As abh_writeup_sources_record() returns it.
- * @param bool  $with_provider Whether the line names the provider. The panels
- *                             do, because the editor is choosing between them;
- *                             the film page does not, because the machine that
- *                             read the pages is the desk's business and the
- *                             pages are the reader's.
+ * @param array $record As abh_writeup_sources_record() returns it.
  * @return string One line, or '' when the record holds no pages.
  */
-function abh_writeup_sources_note( $record, $with_provider = true ) {
+function abh_writeup_sources_note( $record ) {
 	$sources = ( is_array( $record ) && ! empty( $record['sources'] ) && is_array( $record['sources'] ) ) ? $record['sources'] : array();
 	if ( ! $sources ) {
 		return '';
@@ -4040,7 +4037,7 @@ function abh_writeup_sources_note( $record, $with_provider = true ) {
 		$line .= ' on ' . wp_date( 'j M Y, H:i', (int) $record['at'] );
 	}
 	$line .= ' read';
-	if ( $with_provider && ! empty( $record['provider'] ) ) {
+	if ( ! empty( $record['provider'] ) ) {
 		$line .= ' with ' . abh_claude_provider_label( (string) $record['provider'] );
 	}
 	return $line . '.';
@@ -4079,11 +4076,12 @@ function abh_writeup_sources_list( $sources ) {
  * The check reports what was wrong or unconfirmed, so the pages stand behind
  * claims taken *out* of the writeup as often as behind the prose that stayed,
  * and the editor is told so here rather than left to read them as citations.
- * The film page publishes the same rows behind a heading that says which check
- * read them — abh_writeup_sources_published_html() — and both surfaces print
- * them through abh_writeup_sources_list(), so a row on the page is the row the
- * panel showed. The markup is returned rather than echoed so the door can send
- * it back with the answer and neither panel has to rebuild the list.
+ * The film page publishes the same rows behind a heading of its own —
+ * abh_writeup_sources_published_html() — and both surfaces print them through
+ * abh_writeup_sources_list(), so a row on the page is the row the panel showed.
+ * The receipt's line, with the count and the provider, does not go with them.
+ * The markup is returned rather than echoed so the door can send it back with
+ * the answer and neither panel has to rebuild the list.
  *
  * @param array $record As abh_writeup_sources_record() returns it.
  * @return string Rows and line, or '' when the record holds no pages.
@@ -4115,15 +4113,13 @@ function abh_writeup_sources_html( $movie_id ) {
  * The record was staff-only while the pages were a receipt for the check, and
  * the list is still the same list: a report names what was wrong or could not
  * be confirmed, so the pages stand behind lines that came out as often as lines
- * that stayed. Publishing them asks the block to say what they are rather than
- * let the heading say it, so the first line names the check — how many pages,
- * and the date the check carries — and names no provider. "Sources for this
- * writeup" is the heading the site chose; the dated line under it is what keeps
- * that heading honest.
+ * that stayed. The heading the site chose — "Sources for this writeup" — is the
+ * whole of the block's claim, and the rows follow it directly: how many pages a
+ * check read and when is the receipt's line, shown to the editor, not the page.
  *
  * Collapsed by default, like "More credits": the list is a click away and the
- * film page keeps its shape when a check read ten pages. Whether the writeup is
- * public is the caller's decision — this renders the record and nothing else.
+ * film page keeps its shape when a check read twenty pages. Whether the writeup
+ * is public is the caller's decision — this renders the record and nothing else.
  *
  * @param int $movie_id
  * @return string The details element, or '' when the film holds no record.
@@ -4137,7 +4133,6 @@ function abh_writeup_sources_published_html( $movie_id ) {
 	}
 	$html  = '<details class="movie-writeup-sources">';
 	$html .= '<summary>Sources for this writeup</summary>';
-	$html .= '<p class="movie-writeup-sources-note">' . esc_html( abh_writeup_sources_note( $record, false ) ) . '</p>';
 	return $html . $list . '</details>';
 }
 

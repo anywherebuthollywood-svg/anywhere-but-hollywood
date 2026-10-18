@@ -3029,14 +3029,8 @@ p.form-submit {
   color: #2A4657;
 }
 
-/* The line under the summary dates the check; the rows are the pages it read. */
-.movie-writeup-sources-note {
-  margin: 8px 0 0;
-  font-size: 0.98rem;
-  line-height: 1.5;
-  color: #4a5d68;
-}
-
+/* The rows begin directly under the summary; the count and date a check carries
+   stay in the panel's receipt. */
 .movie-writeup-sources ul {
   margin: 8px 0 0;
   padding-left: 1.2rem;

@@ -521,15 +521,16 @@ fc_yes(
 		&& false !== strpos( (string) $out['json']['data']['sources_html'], 'not citations for the writeup' )
 );
 // The same rows are what a reader gets: the film page prints them through the
-// same builder, collapsed under a heading that names them, with the dated line
-// and no provider. This is read back through the real reader on the real film,
-// so the published block and the panel receipt cannot drift apart.
+// same builder, collapsed under a heading that names them, and stops there — no
+// dated line, no provider. This is read back through the real reader on the real
+// film, so the published block and the panel receipt cannot drift apart.
 $published = abh_writeup_sources_published_html( $movie );
 fc_yes(
 	'and the film page carries the same pages, closed, under the sources heading',
-	0 === strpos( $published, '<details class="movie-writeup-sources"><summary>Sources for this writeup</summary>' )
+	0 === strpos( $published, '<details class="movie-writeup-sources"><summary>Sources for this writeup</summary><ul><li>' )
 		&& false !== strpos( $published, 'https://en.wikipedia.org/wiki/Gymkata' )
 		&& false === strpos( $published, 'with DeepSeek' )
+		&& false === strpos( $published, 'pages the check on' )
 );
 
 $sent = $out['sent'] ? $out['sent'][0] : array();

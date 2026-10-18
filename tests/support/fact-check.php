@@ -1949,11 +1949,10 @@ is_same(
 );
 is_same( 'and a check shown none of them records none', '', implode( ',', abh_claude_fact_check_shown( array( 'title' => 'The Example' ) ) ) );
 
-// The same receipt is what the film page shows, collapsed under the writeup, so
-// a reader can open the pages a check read without the list taking the page
-// over. The block names the check it belongs to and the date it carries rather
-// than asking the reader to take "Sources for this writeup" on trust, and it
-// names no provider: which machine read the pages is the desk's business.
+// The same rows are what the film page shows, collapsed under the writeup, so a
+// reader can open the pages a check read without the list taking the page over.
+// The heading is the whole of the block: the rows follow it directly, and the
+// count, the date and the provider a check carries stay in the panel's receipt.
 echo "\n== the sources under the writeup ==\n";
 $GLOBALS['meta'][15063]['abh_writeup_sources'] = array(
 	array( 'url' => 'https://en.wikipedia.org/wiki/The_Example', 'title' => 'The Example - Wikipedia', 'host' => 'en.wikipedia.org' ),
@@ -1963,16 +1962,15 @@ $GLOBALS['meta'][15063]['abh_writeup_sources'] = array(
 $GLOBALS['meta'][15063]['abh_writeup_sources_at']       = strtotime( '2026-10-17 09:20:00' );
 $GLOBALS['meta'][15063]['abh_writeup_sources_provider'] = 'deepseek';
 $under = abh_writeup_sources_published_html( 15063 );
-$head = '<details class="movie-writeup-sources"><summary>Sources for this writeup</summary>';
+$head  = '<details class="movie-writeup-sources"><summary>Sources for this writeup</summary><ul>';
 is_same(
-	'closed details, headed the way the site asked',
+	'closed details, headed the way the site asked, the rows straight after',
 	$head,
 	substr( $under, 0, strlen( $head ) )
 );
-is_true(
-	'one line under it dates the check, in place of a claim about the prose',
-	false !== strpos( $under, '<p class="movie-writeup-sources-note">The 3 pages the check on 17 Oct 2026, 09:20 read.</p>' )
-);
+is_same( 'with no line of prose between the heading and the pages', false, strpos( $under, 'movie-writeup-sources-note' ) );
+is_same( 'the date the check carries stays off the page', false, strpos( $under, '17 Oct 2026' ) );
+is_same( 'and the count of pages with it', false, strpos( $under, '3 pages' ) );
 is_same( 'and it names no provider', false, strpos( $under, 'DeepSeek' ) );
 is_true( 'a row with no title is linked by its URL', false !== strpos( $under, '>https://www.imdb.com/title/tt0000001/</a>' ) );
 is_same( 'a row whose title is its host prints the host once', false, strpos( $under, '<span class="abh-writeup-sources-host">example.test</span>' ) );
@@ -1982,7 +1980,7 @@ is_same( 'a record with no pages publishes nothing', '', abh_writeup_sources_lis
 // The panel keeps its own receipt: same rows, its own line, and the sentence
 // that says these are the pages the check consulted rather than citations.
 $receipt = abh_writeup_sources_markup( abh_writeup_sources_record( 15063 ) );
-is_true( 'the panel line still names the provider', false !== strpos( $receipt, 'with DeepSeek' ) );
+is_true( 'the panel line still carries the count and the date', false !== strpos( $receipt, '<strong>Sources</strong> <span class="description">The 3 pages the check on 17 Oct 2026, 09:20 read with DeepSeek. Staff only:' ) );
 is_true( 'and still says what the list is', false !== strpos( $receipt, 'Staff only: these are the pages the check consulted' ) );
 is_true( 'the panel and the page print the same rows', false !== strpos( $receipt, 'https://en.wikipedia.org/wiki/The_Example' ) && false !== strpos( $under, 'https://en.wikipedia.org/wiki/The_Example' ) );
 
