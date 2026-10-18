@@ -132,18 +132,30 @@ Fixed on `seo-visibility`, measured on DevKinsta: an empty archive answers 404 a
 carries `noindex, follow`; `/register/`, `/library/` and `/movie-search/` are
 `noindex` and out of the pages sitemap; the users sitemap is gone.
 
+That branch is on Live as of 18 October 2026, uploaded as one file:
+`wp-content/mu-plugins/abh/seo.php` (`7e38195a…`, 882 lines). The file it
+replaced is kept at `/www/anywherebuthollywood_264/seo.php.pre-seo-visibility.bak`
+(`5b51fafd…`, 608 lines, the same bytes as `main`). Measured against the Live
+origin afterwards: an empty archive answers 404, the index lists five children
+and no users sitemap, the total is 246, the privacy policy carries
+`max-image-preview:large, noindex, follow` and is out of the pages sitemap, and
+the homepage gained a description and an OG card. Those measurements were taken
+with a query string on each URL, because Kinsta's page cache went on serving the
+old HTML for a while after the upload; the same eight checks are
+`bin/check-live-seo.sh <host>`, which exits 1 while one of them needs work.
+
 `/wp-sitemap.xml` was submitted on 18 October 2026 and Search Console answered
 `Success` with **0 discovered pages**. That is the expected reading on the day an
 index is submitted: the children are fetched and counted in a later pass, and
 until then the parent shows nothing. The children are healthy — all six answer
 200 `application/xml` to Googlebot's sitemap fetcher and between them declare
 251 URLs (1 post, 9 pages, 236 writeups, 1 category, 3 film categories, 1
-author). Expect the parent to settle at 246 once the branch deploys, since the
-users sitemap, three utility pages and the privacy policy leave. A parent still
-reading zero after three days is a Cloudflare question, not a WordPress one:
-every response carries `set-cookie: __cf_bm`, so Bot Management is active in
-front of the origin, and the setting to check is whether verified bots are
-allowed through.
+author). The parent settles at 246 now the branch is deployed, as measured on
+Live, since the users sitemap, three utility pages and the privacy policy leave.
+A parent still reading zero after three days is a Cloudflare question, not a
+WordPress one: every response carries `set-cookie: __cf_bm`, so Bot Management is
+active in front of the origin, and the setting to check is whether verified bots
+are allowed through.
 
 Two things stand unchanged. Nothing on the open web links here, which is the other
 way a crawler learns a domain exists. And the domain has history a crawler

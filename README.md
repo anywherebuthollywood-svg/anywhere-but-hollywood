@@ -39,6 +39,33 @@ before every run against the local site and copies when it has to, so a run
 cannot pass on code the site is not serving. `ABH_SKIP_DEVKINSTA_SYNC=1` skips
 the check.
 
+## Deploying to Kinsta
+
+Live is not a copy of this repo, so deploy the file you changed rather than the
+folder it lives in. When the SEO fix went out, `claude-draft.php` and
+`dark-mode.css` were both larger on Live than here -- Live carried work this repo
+does not have, and pushing `abh/` would have rolled it back. Pushing the database
+is worse: it would replace Live's posts and users with the local site's, test
+fixtures included.
+
+Host, port, user and password or key come from MyKinsta's SFTP/SSH panel; nothing
+about them belongs in this repo.
+
+```sh
+scp -P <port> wp-content/mu-plugins/abh/seo.php \
+  <user>@<host>:/www/<site>_<id>/public/wp-content/mu-plugins/abh/seo.php
+```
+
+Then clear Kinsta's page cache. SFTP does not purge it, and the origin goes on
+serving the old HTML until it is cleared or expires. Kinsta bypasses the cache for
+URLs carrying a query string, so `?nc=1` shows the origin's current answer while a
+purge is still pending, and so does the check below. It takes a host and exits 1
+while any of its eight claims is false:
+
+```sh
+bin/check-live-seo.sh https://anywherebuthollywood.com
+```
+
 ## Running the tests
 
 The Playwright suite lives here and is **tracked**, not ignored. It drives the
