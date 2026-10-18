@@ -1,7 +1,7 @@
 const { test, expect } = require('@playwright/test');
 const { openFirstWriteup } = require('./support/nav');
 
-async function movieSchema(page) {
+async function schemaOfType(page, type) {
   const blocks = await page.locator('script[type="application/ld+json"]').allTextContents();
   for (const raw of blocks) {
     let parsed = null;
@@ -11,12 +11,16 @@ async function movieSchema(page) {
       continue;
     }
     const nodes = Array.isArray(parsed) ? parsed : [parsed];
-    const movie = nodes.find((node) => node && node['@type'] === 'Movie');
-    if (movie) {
-      return movie;
+    const node = nodes.find((entry) => entry && entry['@type'] === type);
+    if (node) {
+      return node;
     }
   }
   return null;
+}
+
+async function movieSchema(page) {
+  return schemaOfType(page, 'Movie');
 }
 
 test.describe('structured data', { tag: '@anonymous' }, () => {
@@ -59,5 +63,52 @@ test.describe('structured data', { tag: '@anonymous' }, () => {
     const href = await page.locator('link[rel="canonical"]').first().getAttribute('href');
     expect(href).toBeTruthy();
     expect(href.replace(/\/?$/, '/')).toBe(page.url().replace(/\/?$/, '/'));
+  });
+});
+
+test.describe('page metadata', { tag: '@anonymous' }, () => {
+  test('the homepage names the site in its description and share tags', async ({ page }) => {
+    await page.goto('/');
+
+    const description = await page.locator('meta[name="description"]').first().getAttribute('content');
+    expect(description, 'the homepage should carry a description').toBeTruthy();
+    expect(description.toLowerCase()).toContain('anywhere but hollywood');
+    expect(description.length).toBeLessThanOrEqual(160);
+
+    const siteName = await page.locator('meta[property="og:site_name"]').first().getAttribute('content');
+    expect(siteName).toBe('Anywhere But Hollywood');
+
+    const ogUrl = await page.locator('meta[property="og:url"]').first().getAttribute('content');
+    expect(ogUrl).toBe(new URL('/', page.url()).href);
+  });
+
+  test('a page that is not a film describes itself too', async ({ page }) => {
+    await page.goto('/about/');
+
+    const description = await page.locator('meta[name="description"]').first().getAttribute('content');
+    expect(description, '/about/ should carry a description').toBeTruthy();
+    expect(description.length).toBeGreaterThan(40);
+
+    const ogType = await page.locator('meta[property="og:type"]').first().getAttribute('content');
+    expect(ogType).toBe('website');
+
+    const ogUrl = await page.locator('meta[property="og:url"]').first().getAttribute('content');
+    expect(ogUrl.replace(/\/?$/, '/')).toBe(page.url().replace(/\/?$/, '/'));
+  });
+
+  test('the homepage publishes a WebSite entity for the brand', async ({ page }) => {
+    await page.goto('/');
+
+    const site = await schemaOfType(page, 'WebSite');
+    expect(site, 'the homepage should emit schema.org WebSite JSON-LD').toBeTruthy();
+    expect(site['@context']).toBe('https://schema.org');
+    expect(site.name).toBe('Anywhere But Hollywood');
+    expect(site.url).toBe(new URL('/', page.url()).href);
+  });
+
+  test('a writeup keeps exactly one description and one og:type', async ({ page }) => {
+    await openFirstWriteup(page);
+    expect(await page.locator('meta[name="description"]').count()).toBe(1);
+    expect(await page.locator('meta[property="og:type"]').count()).toBe(1);
   });
 });

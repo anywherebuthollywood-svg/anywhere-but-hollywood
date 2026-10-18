@@ -388,13 +388,141 @@ add_filter(
 	}
 );
 
+/**
+ * Canonical URL for the current request, or empty when the request is not a
+ * page of its own.
+ *
+ * @return string
+ */
+function abh_seo_page_url() {
+	if ( is_front_page() ) {
+		return home_url( '/' );
+	}
+	if ( is_singular() ) {
+		$url = get_permalink();
+		return is_string( $url ) ? $url : '';
+	}
+	if ( is_category() || is_tag() || is_tax() ) {
+		$term = get_queried_object();
+		if ( $term instanceof WP_Term ) {
+			$url = get_term_link( $term );
+			return is_string( $url ) ? $url : '';
+		}
+	}
+	return '';
+}
+
+/**
+ * Description for a page that is not a writeup: the excerpt or the opening
+ * words of the page, the term description on an archive, and the tagline when
+ * there is nothing else. The front page leads with the site name, so the brand
+ * is in the snippet and not only in the title.
+ *
+ * @return string
+ */
+function abh_seo_page_description() {
+	$text = '';
+	if ( is_singular() ) {
+		$post = get_queried_object();
+		if ( $post instanceof WP_Post ) {
+			$text = (string) $post->post_excerpt;
+			if ( trim( $text ) === '' ) {
+				$text = (string) $post->post_content;
+			}
+		}
+	} elseif ( is_category() || is_tag() || is_tax() ) {
+		$text = (string) term_description();
+	}
+	$text = strip_shortcodes( $text );
+	$text = trim( preg_replace( '/\s+/u', ' ', wp_strip_all_tags( $text ) ) );
+	if ( $text === '' ) {
+		$text = trim( (string) get_bloginfo( 'description', 'display' ) );
+	}
+	if ( $text === '' ) {
+		return '';
+	}
+	if ( is_front_page() ) {
+		$name = trim( (string) get_bloginfo( 'name', 'display' ) );
+		if ( $name !== '' && stripos( $text, $name ) === false ) {
+			$text = $name . ': ' . $text;
+		}
+	}
+	return wp_html_excerpt( $text, 155, '…' );
+}
+
+/**
+ * Description, share card and, on the front page, the WebSite entity, for every
+ * page that is not a writeup. Writeups carry their own, from movie-page.php.
+ */
+function abh_seo_head_fallback() {
+	if ( is_404() || is_search() ) {
+		return;
+	}
+	$url   = abh_seo_page_url();
+	$title = wp_get_document_title();
+	$desc  = abh_seo_page_description();
+	$icon  = get_site_icon_url( 512 );
+	$icon  = is_string( $icon ) ? $icon : '';
+	if ( is_front_page() ) {
+		$site = array(
+			'@context'   => 'https://schema.org',
+			'@type'      => 'WebSite',
+			'name'       => get_bloginfo( 'name', 'display' ),
+			'url'        => home_url( '/' ),
+			'inLanguage' => get_bloginfo( 'language' ),
+		);
+		if ( $desc !== '' ) {
+			$site['description'] = $desc;
+		}
+		if ( $icon !== '' ) {
+			$site['publisher'] = array(
+				'@type' => 'Organization',
+				'name'  => get_bloginfo( 'name', 'display' ),
+				'url'   => home_url( '/' ),
+				'logo'  => array(
+					'@type' => 'ImageObject',
+					'url'   => $icon,
+				),
+			);
+		}
+		echo '<script type="application/ld+json">' . wp_json_encode( $site, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE ) . "</script>\n";
+	}
+	if ( $desc !== '' ) {
+		echo '<meta name="description" content="' . esc_attr( $desc ) . "\" />\n";
+	}
+	echo '<meta property="og:type" content="' . esc_attr( is_singular( 'post' ) ? 'article' : 'website' ) . "\" />\n";
+	echo '<meta property="og:site_name" content="' . esc_attr( get_bloginfo( 'name', 'display' ) ) . "\" />\n";
+	if ( $url !== '' ) {
+		echo '<meta property="og:url" content="' . esc_url( $url ) . "\" />\n";
+	}
+	if ( $title !== '' ) {
+		echo '<meta property="og:title" content="' . esc_attr( $title ) . "\" />\n";
+		echo '<meta name="twitter:title" content="' . esc_attr( $title ) . "\" />\n";
+	}
+	if ( $desc !== '' ) {
+		echo '<meta property="og:description" content="' . esc_attr( $desc ) . "\" />\n";
+		echo '<meta name="twitter:description" content="' . esc_attr( $desc ) . "\" />\n";
+	}
+	if ( $icon !== '' ) {
+		echo '<meta property="og:image" content="' . esc_url( $icon ) . "\" />\n";
+		echo '<meta name="twitter:image" content="' . esc_url( $icon ) . "\" />\n";
+		echo '<meta name="twitter:card" content="summary_large_image" />' . "\n";
+	} else {
+		echo '<meta name="twitter:card" content="summary" />' . "\n";
+	}
+}
+
 add_action(
 	'wp_head',
 	function () {
 		if ( is_front_page() && ! is_singular() ) {
 			echo '<link rel="canonical" href="' . esc_url( home_url( '/' ) ) . "\" />\n";
 		}
-		if ( ! is_singular( 'movie' ) || ! abh_movie_is_indexable( get_queried_object_id() ) ) {
+		if ( ! is_singular( 'movie' ) ) {
+			abh_seo_head_fallback();
+			return;
+		}
+		if ( ! abh_movie_is_indexable( get_queried_object_id() ) ) {
 			return;
 		}
 		$post_id = (int) get_queried_object_id();

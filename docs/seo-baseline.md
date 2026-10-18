@@ -47,6 +47,9 @@ Sitemap counts as published today:
 
 ## Where it leaks
 
+Everything below was true when it was measured. The first item under *What to
+try* is now implemented on `seo-visibility`; the rest is still open.
+
 **Nothing except a film has a description or a share card.** The homepage
 returns zero matches for `name="description"` and `property="og:`. So do
 `/about/`, `/blog/`, `/movie-index/`, `/movie-search/`, `/contact/`,
@@ -89,12 +92,47 @@ this document.
 `/research-journal-olive-thomas/` has a canonical but no description or share
 card.
 
+## Why a brand search finds nothing
+
+Markup was never the reason the site is invisible. Measured on 18 October 2026:
+
+- `robots.txt` allows everything but `/wp-admin/` and declares the sitemap.
+- Googlebot, bingbot and Applebot each get the full homepage (200, 118 KB), with
+  no `X-Robots-Tag` and no `noindex` meta.
+- There is no `google-site-verification` meta tag and no `_google-site-verification`
+  TXT record, so Search Console is not connected: the sitemap has never been
+  submitted and URL Inspection has never been run. Site Kit *is* installed and
+  firing GA4 through `GT-TBNTTS89`, so connecting Search Console is a few clicks
+  in a plugin that is already there.
+- Nothing on the open web links here, which is the other way a crawler learns a
+  domain exists.
+
+The domain itself has history a crawler remembers even when a person forgets it.
+The Wayback Machine has the brand at this address from 2013 to 2018 ("Cult,
+Vintage, and Obscure Film"), a different site titled "Question Everything" in
+2019, HugeDomains parking in 2022, and in June 2024 a Chinese sports-betting
+doorway (万搏电竞官网) on a 301. It was re-registered on 9 November 2025 and the
+current site was live by 11 February 2026.
+
+No submission, no links, and a domain that spent 2024 as a gambling doorway is
+enough to keep a site out of a brand search for a long time without any single
+thing being broken. Two things also work against the query itself: exact-phrase
+search for "anywhere but hollywood" returns Send Anywhere, Anywhere.com and
+Movies Anywhere, because the brand competes with three large entities on the word
+*anywhere*; and all 236 writeups carry a `lastmod` of 1 October 2026, so the
+content is two weeks old.
+
+Search Console is where this becomes answerable: Crawl stats say whether Googlebot
+has ever fetched a page, and Manual actions and Security issues are the only
+places the domain's own history would surface.
+
 ## What to try, cheapest first
 
-1. A `wp_head` fallback in `seo.php`: on any page that is not a movie and has no
-   description of its own, emit the excerpt or a trimmed first paragraph as
-   `description`, plus `og:title`, `og:url` and `og:description`. One function,
-   a dozen URLs, no template edits.
+1. **A `wp_head` fallback in `seo.php`** — done on `seo-visibility`:
+   `abh_seo_head_fallback()` gives every page that is not a writeup a
+   `description` (excerpt, else opening words, else tagline; the front page leads
+   with the site name), `og:` and `twitter:` tags, and a `WebSite` entity with the
+   brand as `name`. `tests/seo.spec.js` covers it.
 2. Indexing hygiene: `noindex, follow` on `/login/`, `/register/`,
    `/privacy-policy-2/` and the author archive; drop the users sitemap and the
    `/library/` entry from the pages sitemap. If the archive is ever meant to be
