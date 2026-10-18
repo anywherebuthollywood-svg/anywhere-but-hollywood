@@ -1,0 +1,180 @@
+<?php
+if ( ! defined( 'ABSPATH' ) ) {
+	exit;
+}
+
+/**
+ * What a film search reads.
+ *
+ * The header box has three modes and they used to read different sets: the
+ * Catalog box asks TMDB for a title, the Watchlist asked the member's rows
+ * across the name, the year and the six crew fields, and Featured asked the
+ * title alone, so a director a visitor typed was found in one mode and not
+ * in another. One list answers all three now. It carries the disc editions
+ * filed under the film as well: a label and a UPC are what a collector types
+ * when the title is the one thing they already know.
+ *
+ * A query is read word by word rather than as one phrase, so a format and a
+ * country can be asked for together — see abh_search_movie_ids_sql().
+ */
+function abh_search_movie_meta_keys() {
+	return array(
+		'cf_movie_name',
+		'cf_release_year',
+		'cf_director',
+		'cf_writers',
+		'cf_producers',
+		'cf_cinematography',
+		'cf_music',
+		'cf_cast',
+	);
+}
+
+function abh_search_disc_meta_keys() {
+	return array(
+		'abh_disc_label',
+		'abh_disc_set',
+		'abh_disc_format',
+		'abh_disc_country',
+		'abh_disc_region',
+		'abh_disc_year',
+		'abh_disc_upc',
+		'abh_disc_discs',
+	);
+}
+
+/**
+ * The stored format keys a query names, e.g. "blu" or "4k".
+ *
+ * abh_disc_format holds the key ("uhd") while the label a collector knows
+ * ("4K UHD") is only written into the edition's title, so a prefix of either
+ * one is turned into the stored key. A prefix, not a substring: "the" is not
+ * a format even though it sits inside "other".
+ */
+function abh_search_disc_format_keys( $q ) {
+	$q = strtolower( trim( (string) $q ) );
+	if ( $q === '' || ! function_exists( 'abh_disc_formats' ) ) {
+		return array();
+	}
+	$keys = array();
+	foreach ( abh_disc_formats() as $key => $label ) {
+		$key   = (string) $key;
+		$label = strtolower( (string) $label );
+		if ( strpos( $label, $q ) === 0 || strpos( strtolower( $key ), $q ) === 0 ) {
+			$keys[] = $key;
+		}
+	}
+	return $keys;
+}
+
+/**
+ * A comma-separated list of quoted values, for an IN ( ... ) clause.
+ */
+function abh_search_sql_list( $values ) {
+	global $wpdb;
+	$parts = array();
+	foreach ( (array) $values as $value ) {
+		$parts[] = $wpdb->prepare( '%s', (string) $value );
+	}
+	return $parts ? implode( ', ', $parts ) : "''";
+}
+
+/**
+ * The words a query asks with.
+ *
+ * "VHS Japan" is two questions, not one phrase: no edition is titled that way
+ * — "VHS · Pony Canyon · Japan" is the shape the title takes — so a phrase
+ * search answers nothing and a collector who knows both facts gets an empty
+ * list. Splitting on whitespace lets each word stand on its own, so a format
+ * and a country can be asked for together.
+ *
+ * @return string[]
+ */
+function abh_search_terms( $q ) {
+	// "%" and "_" are the two LIKE wildcards: the watchlist drops both before
+	// building its own LIKE, and dropping them here keeps the three modes
+	// asking the same question. Neither character appears in a title, a label
+	// or a barcode, so nothing searchable is lost.
+	$q     = str_replace( array( '%', '_' ), ' ', (string) $q );
+	$parts = preg_split( '/\s+/', trim( $q ) );
+	$terms = array();
+	foreach ( (array) $parts as $part ) {
+		$part = trim( $part );
+		if ( $part !== '' ) {
+			$terms[] = $part;
+		}
+	}
+	// Past a handful of words it is no longer a search, and every extra word is
+	// another pass over the meta table.
+	if ( count( $terms ) > 6 ) {
+		$terms = array_slice( $terms, 0, 6 );
+	}
+	return $terms;
+}
+
+/**
+ * One word's matches, as rows of (movie_id, term_no).
+ *
+ * LOCATE() rather than LIKE keeps every % out of this SQL. The watchlist and
+ * the featured endpoint splice it into queries that are then handed to
+ * wpdb::prepare(), and a '%star%' pattern would make prepare() read the first
+ * letter of the term as a placeholder. Both wildcards are therefore dropped
+ * before the words are split (see abh_search_terms()) and every other
+ * character is quoted by prepare().
+ *
+ * The disc half matches the edition's own title too: it is written from the
+ * format label, the label and the country, which is what a collector reads.
+ *
+ * @param string $term    One word of the query.
+ * @param int    $term_no Its position, so the words can be counted together.
+ * @return string
+ */
+function abh_search_term_hits_sql( $term, $term_no ) {
+	global $wpdb;
+	$literal     = $wpdb->prepare( '%s', (string) $term );
+	$movie_keys  = abh_search_sql_list( abh_search_movie_meta_keys() );
+	$disc_keys   = abh_search_sql_list( abh_search_disc_meta_keys() );
+	$formats     = '';
+	$format_keys = abh_search_disc_format_keys( $term );
+	if ( $format_keys ) {
+		$formats = " OR ( dm.meta_key = 'abh_disc_format' AND dm.meta_value IN (" . abh_search_sql_list( $format_keys ) . ') )';
+	}
+	$term_no   = (int) $term_no;
+	$movie_sql = "SELECT DISTINCT p.ID AS movie_id, {$term_no} AS term_no FROM {$wpdb->posts} p
+		LEFT JOIN {$wpdb->postmeta} fm ON fm.post_id = p.ID AND fm.meta_key IN ({$movie_keys})
+		WHERE p.post_type = 'movie' AND p.post_status = 'publish'
+			AND ( LOCATE({$literal}, p.post_title) > 0 OR LOCATE({$literal}, fm.meta_value) > 0 )";
+	$disc_sql  = "SELECT DISTINCT d.post_parent AS movie_id, {$term_no} AS term_no FROM {$wpdb->posts} d
+		LEFT JOIN {$wpdb->postmeta} dm ON dm.post_id = d.ID AND dm.meta_key IN ({$disc_keys})
+		WHERE d.post_type = 'abh_disc' AND d.post_status = 'publish' AND d.post_parent > 0
+			AND ( LOCATE({$literal}, d.post_title) > 0 OR LOCATE({$literal}, dm.meta_value) > 0{$formats} )";
+	return "{$movie_sql} UNION ALL {$disc_sql}";
+}
+
+/**
+ * The movies a query reaches, as SQL ready to sit inside IN ( ... ).
+ *
+ * Every word of the query has to be found — on the film, or on one of the
+ * editions filed under it — so "VHS Japan" is a VHS from Japan, "kubrick
+ * criterion" is a Kubrick with a Criterion pressing, and a lone word still
+ * behaves exactly as it did. The words are counted over one hit list rather
+ * than intersected query by query: the meta table is read once per word
+ * instead of once per word per movie.
+ *
+ * The words are not tied to one pressing: "VHS Japan" also answers a film
+ * whose tape came from the US and whose Japanese edition is a DVD. Tying them
+ * together would mean a haystack per edition on every keystroke, and a
+ * collector asking for a format and a country is asking about the film.
+ */
+function abh_search_movie_ids_sql( $q ) {
+	$terms = abh_search_terms( $q );
+	if ( ! $terms ) {
+		return 'SELECT 0 AS ID';
+	}
+	$hits = array();
+	foreach ( $terms as $i => $term ) {
+		$hits[] = abh_search_term_hits_sql( $term, $i );
+	}
+	return 'SELECT hit.movie_id AS ID FROM ( ' . implode( ' UNION ALL ', $hits ) . ' ) hit'
+		. ' GROUP BY hit.movie_id HAVING COUNT(DISTINCT hit.term_no) = ' . count( $terms );
+}

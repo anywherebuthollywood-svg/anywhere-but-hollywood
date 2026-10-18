@@ -1128,19 +1128,12 @@ function abh_library_query( $args = array() ) {
 	$q = trim( (string) $args['q'] );
 	$q = str_replace( array( '%', '_' ), '', $q );
 	if ( $q !== '' ) {
-		$join .= " LEFT JOIN {$wpdb->posts} p ON p.ID = l.movie_post_id
-			LEFT JOIN {$wpdb->postmeta} mt ON mt.post_id = l.movie_post_id AND mt.meta_key = 'cf_movie_name'
-			LEFT JOIN {$wpdb->postmeta} my ON my.post_id = l.movie_post_id AND my.meta_key = 'cf_release_year'
-			LEFT JOIN {$wpdb->postmeta} mc ON mc.post_id = l.movie_post_id AND mc.meta_key IN (
-				'cf_director','cf_writers','cf_producers','cf_cinematography','cf_music','cf_cast'
-			)";
-		$where[] = '(l.notes LIKE %s OR mt.meta_value LIKE %s OR my.meta_value LIKE %s OR p.post_title LIKE %s OR mc.meta_value LIKE %s)';
-		$like    = '%' . $wpdb->esc_like( $q ) . '%';
-		$vals[]  = $like;
-		$vals[]  = $like;
-		$vals[]  = $like;
-		$vals[]  = $like;
-		$vals[]  = $like;
+		// The film's own fields and the disc editions filed under it are one
+		// question, asked once in abh_search_movie_ids_sql(): this list used to
+		// read the name, the year and the crew while Featured read the title
+		// alone, so a director found here went missing there.
+		$where[] = '(l.notes LIKE %s OR l.movie_post_id IN (' . abh_search_movie_ids_sql( $q ) . '))';
+		$vals[]  = '%' . $wpdb->esc_like( $q ) . '%';
 	}
 	$sql_where = ' WHERE ' . implode( ' AND ', $where );
 	$total     = (int) $wpdb->get_var( $wpdb->prepare( 'SELECT COUNT(DISTINCT l.id)' . $join . $sql_where, $vals ) );
@@ -1241,12 +1234,11 @@ function abh_library_viewings_query( $args = array() ) {
 	$q                = trim( (string) $args['q'] );
 	$q                = str_replace( array( '%', '_' ), '', $q );
 	if ( $q !== '' ) {
-		$join   .= " LEFT JOIN {$wpdb->posts} p ON p.ID = l.movie_post_id";
-		$join   .= " LEFT JOIN {$wpdb->postmeta} mt ON mt.post_id = l.movie_post_id AND mt.meta_key = 'cf_movie_name'";
-		$where[] = '(mt.meta_value LIKE %s OR p.post_title LIKE %s OR v.format LIKE %s OR v.note LIKE %s OR l.notes LIKE %s)';
+		// Same field set as the list view: the viewings tab used to find a film
+		// by its name and title only, so a UPC that matched next door found
+		// nothing here.
+		$where[] = '(v.format LIKE %s OR v.note LIKE %s OR l.notes LIKE %s OR l.movie_post_id IN (' . abh_search_movie_ids_sql( $q ) . '))';
 		$like    = '%' . $wpdb->esc_like( $q ) . '%';
-		$vals[]  = $like;
-		$vals[]  = $like;
 		$vals[]  = $like;
 		$vals[]  = $like;
 		$vals[]  = $like;

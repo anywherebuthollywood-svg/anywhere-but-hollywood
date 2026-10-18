@@ -186,8 +186,14 @@ function abh_rest_search( $request ) {
  *
  * The set matches home-loop.php: published movies with a non-empty
  * abh_editorial, minus drafts and writeups still held for a future go-live.
+ *
+ * The query reads the same fields the Watchlist reads (see search-fields.php)
+ * rather than the post title alone: a film named after neither its director
+ * nor its release year was unfindable here while the Watchlist found it, and
+ * the disc editions filed under a film were not searched anywhere.
  */
 function abh_rest_featured_movies( $request ) {
+	global $wpdb;
 	$query = trim( (string) $request->get_param( 'query' ) );
 	if ( $query === '' ) {
 		return new WP_Error( 'abh_bad_request', 'Missing query.', array( 'status' => 400 ) );
@@ -200,10 +206,6 @@ function abh_rest_featured_movies( $request ) {
 		'posts_per_page'      => $per_page,
 		'ignore_sticky_posts' => true,
 		'no_found_rows'       => true,
-		's'                   => $query,
-		// The film title is the only field a visitor searches here; the writeup
-		// body is not part of the homepage card.
-		'search_columns'      => array( 'post_title' ),
 		'meta_query'          => array(
 			'relation' => 'AND',
 			array(
@@ -238,7 +240,17 @@ function abh_rest_featured_movies( $request ) {
 			),
 		),
 	);
+	// WP_Query's own `s` only looks at the post row. The fields a Watchlist
+	// search reads live in postmeta and under the film's disc editions, so the
+	// matching ids arrive as one subquery. The filter is added for this query
+	// alone and removed straight after it: it would otherwise reach every other
+	// query built in the same request.
+	$match = function ( $where ) use ( $wpdb, $query ) {
+		return $where . " AND {$wpdb->posts}.ID IN (" . abh_search_movie_ids_sql( $query ) . ')';
+	};
+	add_filter( 'posts_where', $match );
 	$posts = new WP_Query( $query_args );
+	remove_filter( 'posts_where', $match );
 	$out   = array();
 	foreach ( $posts->posts as $post ) {
 		$row = abh_rest_movie_payload( $post->ID );
