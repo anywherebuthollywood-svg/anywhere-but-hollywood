@@ -15,16 +15,19 @@ film and shown to staff. Nothing is published.
 publishes the same list to visitors, as a collapsed "Sources for this writeup"
 under the prose, and asks the check to rank each page first-hand or second-hand
 by how many of the draft's claims it carries. That work lives in three files —
-`claude-draft.php`, `dark-mode.css` and `movie-page.php` — and it is in no
-commit: not on `main`, not on any feature branch, local or remote. It went to the
-server straight from a working tree, so the copy on the machine that wrote it is
-the original, and the branch `live-snapshot-2026-10-18` holds the same bytes so a
-clean checkout there cannot lose them. The fix is to commit it where it was
-written, push, and delete the snapshot. Until then this repo describes the staff
-half and the server runs both halves, and deploying the folder would delete the
-visitor half without an error, because the call is guarded by
-`function_exists()`. `bin/check-live-drift.sh` is how to see where things stand,
-and `reconciling-machines.md` is the procedure that ends this paragraph.
+`claude-draft.php`, `dark-mode.css` and `movie-page.php` — and in five commits on
+a branch called `public-writeup-sources`, merged into one machine's local `main`
+and never pushed. No ref here holds them: not `main`, not `seo-visibility`, not
+any remote branch. Live was deployed from that machine, so for two days the
+server and that checkout were the only copies; `live-snapshot-2026-10-18` keeps
+the server's bytes so a clean checkout cannot lose them. The fix is to push those
+commits, merge the branch, prove the merged tree matches the server, and delete
+the snapshot — `reconciling-machines.md` is the procedure, and
+`bin/report-machine-state.sh` is how a machine's account of itself is checked
+before any of it happens. Until then this repo describes the staff half while the
+server runs both, and deploying the folder would delete the visitor half without
+an error, because the call in `movie-page.php` is guarded by `function_exists()`.
+`bin/check-live-drift.sh` is how to see where things stand.
 
 ## The check is the only surface that reads the web
 

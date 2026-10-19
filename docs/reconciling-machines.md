@@ -1,14 +1,17 @@
 # Reconciling work from a second machine
 
 Two machines deploy to the same site, and on 18 October one of them put a
-finished feature on Live that no commit anywhere holds: the visitor-facing source
-list under a writeup, 336 lines across `claude-draft.php`, `dark-mode.css` and
-`movie-page.php`. Nothing was lost, but for two days the only complete copies were
-the server and one working tree, and `git fetch` could not have found it.
+finished feature on Live that no remote holds: the visitor-facing source list
+under a writeup, 336 lines across `claude-draft.php`, `dark-mode.css` and
+`movie-page.php`, in five commits on a branch called `public-writeup-sources`,
+merged into that machine's local `main`. Nothing was lost. But for two days the
+only copies were that machine and the server, and `git fetch` could not have
+found it, because nothing had been pushed.
 
-The cause was not the second machine. It was deploying before committing: the
-change existed only in an editor buffer's history when it went out over `ssh`.
-Two machines only made it invisible.
+The cause was not the second machine, and not a forgotten commit: it was pushing
+last. The work was committed, deployed, and still invisible to everyone else,
+because "committed" and "shared" are two different states and only the first one
+feels safe. Two machines only made the gap visible.
 
 ## What "reconciled" means
 
@@ -26,33 +29,55 @@ anything else will get:
 bin/report-machine-state.sh
 ```
 
-Then commit before touching anything else. `git pull`, `git checkout .`,
-`git stash` and `git clean` are how the work dies -- it exists in one working tree
-at this point, and those commands are the ones that empty working trees.
+Then read it in this order. **Branches with no copy on origin** first, **commits
+no remote has** second, **uncommitted** third. The first two are already committed
+and only unsafe from the disk's point of view; the third is the one that dies to
+`git pull`, `git checkout .`, `git stash` and `git clean`, which are the commands
+that empty working trees.
+
+**If uncommitted files are listed**, commit them before anything else, to a branch
+whose name says they are not finished:
 
 ```sh
-git checkout -b published-writeup-sources   # carries the dirty edits with it
-git add -u                                  # tracked edits only
-git add <untracked files the report showed that belong there>
-git commit -m "Publish the pages a fact check read, under the writeup"
-git push -u origin published-writeup-sources
+git checkout -b <work>-wip   # carries the dirty edits with it
+git add -u                   # tracked edits only; the checkout has WP core untracked
+git commit -m "WIP: <what it is>"
 ```
 
-Push only. Do not merge, rebase or pull on that machine: it is the machine whose
-state is in doubt, so it should not be the one resolving anything.
+**Then push every branch**, including that one, because pushing is the only step
+that turns a local copy into one that survives the machine:
 
-If the report also shows commits on other branches that no remote has, push those
-branches too -- one push per branch, no consolidation.
+```sh
+git push origin --all
+```
 
-## 2. Compare their bytes with the server's before merging
+If this machine's `main` has diverged -- "6 to pull, 16 unpushed" is that shape --
+the push is **rejected for `main`**, because `main` is not a descendant of
+`origin/main` and git will not overwrite it. Do not reach for `--force`: it would
+delete the six commits this machine cannot see. Push the same commits under a
+different remote name instead:
+
+```sh
+git push origin main:refs/heads/<machine>-main
+```
+
+Every commit is now on the server, under a name that cannot rewrite anything.
+
+Do not merge, rebase or pull on that machine. It is the machine whose state is in
+doubt, and its `main` is about to become an input to somebody else's merge; it
+should not resolve anything, and it should not gain a merge commit that the other
+machine would then duplicate.
+
+## 2. Compare their commits with the server's before merging
 
 Merging a tree that does not match Live creates a third divergent copy, so gate on
-hashes:
+hashes, and read them out of the **commit**, not off the disk: uncommitted work on
+that machine is not what is being reconciled, and the commit is what merges.
 
 ```sh
 git fetch
 for f in claude-draft.php dark-mode.css movie-page.php; do
-	printf '%s  ' "$(git cat-file -p origin/published-writeup-sources:wp-content/mu-plugins/abh/$f | md5 -q)"
+	printf '%s  ' "$(git cat-file -p origin/public-writeup-sources:wp-content/mu-plugins/abh/$f | md5 -q)"
 	echo "$f"
 done
 ```
@@ -71,12 +96,19 @@ they saved. Settle that file by mtime (`ls -l` on both, remembering the server
 runs UTC) and re-deploy or re-copy the winner before merging. Do not merge blind
 and do not assume the newer machine holds the newer code.
 
-## 3. Merge into one branch
+## 3. Merge the branch, not the machine
 
 ```sh
 git checkout seo-visibility
-git merge --no-ff origin/published-writeup-sources
+git merge --no-ff origin/public-writeup-sources
 ```
+
+Merge the **feature branch**, never `<machine>-main`. A machine that has been
+working for a week has other features on its main too, and every one of them
+merged here becomes trunk without review — and makes step 4 impossible to pass,
+because the merged tree then holds code the server is not running. `git log
+--graph --oneline <machine>-main --not origin/main` says how many separate
+features are waiting; each gets its own merge and its own deploy decision.
 
 The branches should touch disjoint files -- this one writes `seo.php`, `bin/`,
 `tests/` and `docs/`; that one writes the three source-list files -- so a clean
@@ -143,11 +175,26 @@ The snapshot is a rescue copy and has no value once a real commit holds the same
 bytes. Delete it in the sitting that proves the commit, or it becomes a fourth
 copy someone has to reason about.
 
-## 7. Repeat on the other machine
+## 7. Return the other machine to the trunk
 
-`git pull`, then `bin/report-machine-state.sh` should show a clean tree, nothing
-unpushed, and `matches the snapshot of Live` -- or, once the snapshot is deleted,
-the same hashes as the commit. `check-live-drift.sh` should be green there too.
+Once the feature has landed and `origin/main` contains it:
+
+```sh
+git fetch
+git rev-list --count origin/<machine>-main..main   # must be 0
+git checkout main
+git reset --hard origin/main
+```
+
+The count is a precondition, not a formality: `--hard` is safe only when every
+commit that machine holds is already on the remote. Its work is then still
+reachable through `<machine>-main`, and its `main` is the trunk again rather than
+a fork of it.
+
+Run `bin/report-machine-state.sh` there afterwards: clean tree, nothing unpushed,
+`branches with no copy on origin: (none)`, and three files whose worktree, `HEAD`
+and Live rows agree -- with the one exception that is allowed to disagree, a file
+with newer uncommitted work, which the report now names as such.
 
 ## What this deliberately does not do
 

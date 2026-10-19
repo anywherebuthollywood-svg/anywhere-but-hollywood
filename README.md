@@ -63,19 +63,24 @@ It hashes the same directories on both sides and prints files that differ, files
 only here, files only there, exiting 1 on any of the three. A file that differs
 is not automatically a file to overwrite; check which side is newer first.
 
-Right now those three files are uncommitted work as much as undeployed work: no
-commit holds them, on any branch. `live-snapshot-2026-10-18` is a rescue copy of
-the server's bytes, not a branch to merge. Run the check from a machine that does
-not have the edits -- the one that wrote them reports no drift, which is true of
-that checkout and not of the repository.
+Those three files are committed, but their commits have never left the machine
+that wrote them: five commits on `public-writeup-sources`, merged into that
+machine's local `main`, which was 16 commits ahead of `origin/main` and six behind
+it when it was reported on 19 October 2026. Live runs them; `git fetch` cannot see
+them, and a folder deploy from this branch would still delete the visitor half.
+Until the machine pushes, `live-snapshot-2026-10-18` — the server's bytes as a
+branch — is the fallback if it is lost.
 
-`bin/report-machine-state.sh` answers the same question for a checkout you cannot
-see: branch, commits no remote has, uncommitted files, stashes, and a hash for
-each file the site is running. Run it on the other machine and paste the output.
+`bin/report-machine-state.sh` answers what a checkout holds: branches with no copy
+on origin, commits no remote has, and each of those three files three ways —
+working tree, `HEAD`, and the server's bytes. Run it on the other machine and
+paste the output. A `HEAD` that matches Live means the work is committed there,
+which is a different problem from work that exists only on disk, and the two need
+different instructions.
 
 The end-to-end procedure for getting that machine's work into a commit — freeze,
-commit, hash-gate against the server, merge, prove the tree matches, tag the
-deploy — is `docs/reconciling-machines.md`.
+push, hash-gate against the server, merge, prove the tree matches, tag the deploy
+— is `docs/reconciling-machines.md`.
 
 Host, port, user and password or key come from MyKinsta's SFTP/SSH panel; nothing
 about them belongs in this repo.
