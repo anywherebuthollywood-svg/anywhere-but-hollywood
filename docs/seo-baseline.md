@@ -175,6 +175,12 @@ stop being served, and the index advertises **243 URLs** from three children
 twenty-nine URLs Search Console had indexed, so it leaves the index the same way
 the empty tags do — by answering 404 rather than being left as thin content.
 
+Measured again on 19 October the index advertises **244** from the same three
+children, and nothing about the rule changed: *Ballad of a Soldier* (movie ID
+15241) was published on 18 October at 18:30 UTC, after the count above, so the
+writeups are 237 and the pages and film categories are still 4 and 3. A
+content change moves this number; the sitemaps only follow.
+
 What that change exposed is `/blog/`, which is a shortcode over the posts: with
 none published it prints "No blog posts yet." and, before, carried no
 `noindex` — a thin page advertised in the pages sitemap, created by a content
