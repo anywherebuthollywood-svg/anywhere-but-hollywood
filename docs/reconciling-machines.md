@@ -116,6 +116,42 @@ merge is the expected result. **A conflict is information**: it means the other
 machine edited a file this branch also edited, and that file needs a decision
 rather than a default.
 
+### Which branches come across
+
+A machine's `main` is a pile of features in the order they were built, and that
+order is not a decision about what ships. Decide each branch before it lands:
+
+| Branch | What it does | Decision, 19 October 2026 |
+|---|---|---|
+| `public-writeup-sources` | publishes the pages a fact check read, under the writeup | ship: the server already runs it |
+| `comment-children-right-edge` | keeps a reply's right edge on the comments column's right edge | ship |
+| `share-row-gap` | stands the share icons clear of the watchlist button on a phone | ship |
+| `watch-provider-pills` | sets the watch providers as pills, named in full | not shipping |
+| `disc-pills` | wears the watch-provider pill on every disc edition | not shipping |
+| `disc-pill-icons` | moves the edition controls inside the pill, as a pencil and a cross | not shipping |
+
+The three pill styles leave together: each is built on the one before it, so the
+third means nothing without the second and the second without the first. There is
+no partial pickup, and dropping one is not a reason to reopen the other two.
+
+Nothing in that chain reached the server -- the drift check names three files and
+none of them is a pill -- so "we no longer want it" costs nothing to honour. The
+branches stay on the remote as the record of what was built and rejected, and the
+film page keeps the rendering it has.
+
+Two of the three that ship are **cherry-picks, not merges**. `share-row-gap` was
+cut after the pills landed on that machine's main, so taking its merge commit
+would drag the pills in with it; take `ea1a5276` itself. The comment fix predates
+the pills and can come across either way, but take `78928d7e` for the same
+reason: a patch, not a history. A conflict on either is the answer to a real
+question -- whether that fix depended on pill markup -- and the patch gets
+rewritten against the current page rather than the dependency returning.
+
+The uncommitted styling on that machine gets the same question before it becomes
+a branch: if `dark-mode.css` and `exports/additional-css.css` were being shaped to
+dress the pills, they leave with them; if they are a pass of their own over the
+film page, they ship on their own and get their own deploy.
+
 ## 4. Prove the result is what the server serves
 
 ```sh
@@ -163,8 +199,15 @@ git push origin live-2026-10-18
 ```
 
 That tag is what "main is what is deployed" actually needs, and a `production`
-branch can point at those tags later without re-rooting anything. Then, and only
-then:
+branch can point at those tags later without re-rooting anything.
+
+With more than one feature arriving, tag the commit that step 4 proved, not the
+tip of the branch afterwards. `live-2026-10-18` means "this tree is what the
+server serves", so it cannot contain a feature still waiting for its own deploy;
+land the rest after the tag, test them, deploy them, and tag again once the
+server has them. One tag per deploy, each one checkable against a hash.
+
+Then, and only then:
 
 ```sh
 git push origin --delete live-snapshot-2026-10-18
