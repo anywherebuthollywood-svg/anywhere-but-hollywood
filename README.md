@@ -69,6 +69,10 @@ the server's bytes, not a branch to merge. Run the check from a machine that doe
 not have the edits -- the one that wrote them reports no drift, which is true of
 that checkout and not of the repository.
 
+`bin/report-machine-state.sh` answers the same question for a checkout you cannot
+see: branch, commits no remote has, uncommitted files, stashes, and a hash for
+each file the site is running. Run it on the other machine and paste the output.
+
 Host, port, user and password or key come from MyKinsta's SFTP/SSH panel; nothing
 about them belongs in this repo.
 
