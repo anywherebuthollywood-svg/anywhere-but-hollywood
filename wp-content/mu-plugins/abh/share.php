@@ -273,7 +273,7 @@ html[data-abh-theme="dark"] .abh-movie-share-btn{background:#243744;border-color
 .abh-movie-share-btn[data-tip]::after{content:attr(data-tip);position:absolute;top:calc(100% + 8px);left:50%;transform:translateX(-50%);padding:5px 9px;border-radius:6px;background:#2A4657;color:#fff;font-size:.75rem;font-weight:500;line-height:1.25;white-space:nowrap;pointer-events:none;box-shadow:0 4px 12px rgba(42,70,87,.22);opacity:0;visibility:hidden;transition:opacity .12s ease;z-index:6}
 .abh-movie-share-btn[data-tip]:hover::after,.abh-movie-share-btn[data-tip]:focus-visible::after{opacity:1;visibility:visible}
 html[data-abh-theme="dark"] .abh-movie-share-btn[data-tip]::after{background:#F4C15A;color:#1b2a33;box-shadow:0 4px 12px rgba(0,0,0,.35)}
-@media (max-width:768px){.movie-page-heading{flex-direction:column;align-items:stretch;gap:10px}.movie-page-heading .movie-page-title{flex:none;width:100%}.movie-page-heading .abh-movie-share{width:100%;text-align:left;margin:0}.movie-page-heading .abh-movie-share-list{justify-content:flex-start}.abh-movie-share{margin:0 0 .55rem}}
+@media (max-width:768px){.movie-page-heading{flex-direction:column;align-items:stretch;gap:10px}.movie-page-heading .movie-page-title{flex:none;width:100%}.movie-page-heading .abh-movie-share{width:100%;text-align:left;margin:0 0 .5rem}.movie-page-heading .abh-movie-share-list{justify-content:flex-start}.abh-movie-share{margin:0 0 .55rem}}
 </style>' . "\n";
 	},
 	40
