@@ -366,13 +366,16 @@ html[data-abh-theme="dark"] .abh-disc-by a {
   color: var(--abh-gold) !important;
 }
 
-/* Physical-media editions wear the same capsule as the watch providers. The
-   barcode link makes the whole pill tappable, so the border carries the hover
-   rather than a lone underlined UPC. */
+/* Physical-media editions are plain rows, same as the watch providers. The
+   barcode link still makes the whole row tappable; hover is gold text rather
+   than a second bubble border. */
 html[data-abh-theme="dark"] .abh-disc-pill {
-  background: var(--abh-card-2) !important;
-  border-color: rgba(244, 193, 90, 0.18);
+  background: transparent !important;
   color: var(--abh-text) !important;
+}
+
+html[data-abh-theme="dark"] .abh-disc-card + .abh-disc-card {
+  border-top-color: var(--abh-border);
 }
 
 html[data-abh-theme="dark"] .single .site-content .entry-content .abh-disc-card .abh-disc-pill .abh-disc-upc,
@@ -382,7 +385,7 @@ html[data-abh-theme="dark"] .page .site-content .entry-content .abh-disc-card .a
 
 html[data-abh-theme="dark"] a.abh-disc-pill:hover,
 html[data-abh-theme="dark"] a.abh-disc-pill:focus-visible {
-  border-color: var(--abh-gold);
+  color: var(--abh-gold) !important;
 }
 
 html[data-abh-theme="dark"] a.abh-disc-pill:focus-visible {
@@ -821,8 +824,8 @@ html[data-abh-theme="dark"] .abh-justwatch .abh-watch-group h3 {
 
 html[data-abh-theme="dark"] .abh-justwatch .abh-watch-provider,
 html[data-abh-theme="dark"] .abh-justwatch .abh-watch-providers a {
-  background: var(--abh-card-2) !important;
-  border-color: rgba(244, 193, 90, 0.18);
+  background: transparent !important;
+  border: 0;
   color: var(--abh-text) !important;
 }
 
@@ -830,7 +833,6 @@ html[data-abh-theme="dark"] .abh-justwatch .abh-watch-provider:hover,
 html[data-abh-theme="dark"] .abh-justwatch .abh-watch-provider:focus,
 html[data-abh-theme="dark"] .abh-justwatch .abh-watch-providers a:hover,
 html[data-abh-theme="dark"] .abh-justwatch .abh-watch-providers a:focus {
-  border-color: var(--abh-gold);
   color: var(--abh-gold) !important;
 }
 
