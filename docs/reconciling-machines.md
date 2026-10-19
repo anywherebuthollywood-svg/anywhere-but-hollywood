@@ -139,6 +139,20 @@ none of them is a pill -- so "we no longer want it" costs nothing to honour. The
 branches stay on the remote as the record of what was built and rejected, and the
 film page keeps the rendering it has.
 
+**The styling is part of the same record, so it goes on the same stack.** A look
+is only reconsiderable if the markup it dresses sits under it: a styling branch
+cut from `main` shows a pill with no pill beneath it, and a month later nobody can
+tell what was being tried. Stack it on the tip of the chain (`7f8540e8`) so
+`git log --oneline --graph` from the top reads markup, then dress, then revision.
+The order is the argument. If those branches are ever deleted, tag the top of the
+stack first; a tag survives a deleted branch and costs nothing.
+
+The one thing not to do is let the same bytes live twice. If a loose commit mixes
+pill dressing with film-page work, split it and send each half to its own
+ancestry -- otherwise the next person applies both and wonders why nothing
+changed. Anything that survives the split as film-page work ships on its own,
+with its own deploy.
+
 Two of the three that ship are **cherry-picks, not merges**. `share-row-gap` was
 cut after the pills landed on that machine's main, so taking its merge commit
 would drag the pills in with it; take `ea1a5276` itself. The comment fix predates
