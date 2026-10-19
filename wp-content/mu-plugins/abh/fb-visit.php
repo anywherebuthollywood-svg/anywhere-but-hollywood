@@ -569,7 +569,7 @@ add_action(
 		$css .= '.movie-page-watch .abh-discs,.movie-page-columns .abh-discs{margin:0}';
 		$css .= 'body.single-movie .movie-page-layout .movie-page-heading{flex-direction:column;align-items:stretch;justify-content:flex-start;gap:10px}';
 		$css .= 'body.single-movie .movie-page-layout .movie-page-heading .movie-page-title{flex:none;width:100%}';
-		$css .= 'body.single-movie .movie-page-layout .movie-page-heading .abh-movie-share{width:100%;text-align:left;margin:0}';
+		$css .= 'body.single-movie .movie-page-layout .movie-page-heading .abh-movie-share{width:100%;text-align:left;margin:0 0 .5rem}';
 		$css .= 'body.single-movie .movie-page-layout .movie-page-heading .abh-movie-share .abh-movie-share-list{justify-content:flex-start}';
 		$css .= '}';
 		$css .= '.abh-guest-log{display:flex;flex-wrap:wrap;align-items:center;gap:.55rem .9rem;width:100%;margin:0}';
