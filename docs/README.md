@@ -46,6 +46,13 @@ about a film.
   canonical on the three category pages, four indexable pages that should not be,
   a sitemap entry that answers 302 to the login screen, and a title-linker that
   fires on the one blog post instead of the 236 writeups.
+- **[reconciling-machines.md](reconciling-machines.md)** — the procedure for work
+  that reached the server from a second machine and never reached a commit: freeze
+  that checkout with `bin/report-machine-state.sh`, commit and push from there,
+  hash-gate the pushed bytes against what the server serves, merge, prove the
+  merged tree is byte-identical with `bin/check-live-drift.sh`, then tag the
+  commit that matches the deploy. Also the three things it deliberately does not
+  do, including making Live the trunk.
 
 ## Status
 

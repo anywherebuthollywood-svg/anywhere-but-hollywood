@@ -73,6 +73,10 @@ that checkout and not of the repository.
 see: branch, commits no remote has, uncommitted files, stashes, and a hash for
 each file the site is running. Run it on the other machine and paste the output.
 
+The end-to-end procedure for getting that machine's work into a commit — freeze,
+commit, hash-gate against the server, merge, prove the tree matches, tag the
+deploy — is `docs/reconciling-machines.md`.
+
 Host, port, user and password or key come from MyKinsta's SFTP/SSH panel; nothing
 about them belongs in this repo.
 

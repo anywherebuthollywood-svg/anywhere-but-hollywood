@@ -23,7 +23,8 @@ clean checkout there cannot lose them. The fix is to commit it where it was
 written, push, and delete the snapshot. Until then this repo describes the staff
 half and the server runs both halves, and deploying the folder would delete the
 visitor half without an error, because the call is guarded by
-`function_exists()`. `bin/check-live-drift.sh` is how to see where things stand.
+`function_exists()`. `bin/check-live-drift.sh` is how to see where things stand,
+and `reconciling-machines.md` is the procedure that ends this paragraph.
 
 ## The check is the only surface that reads the web
 
