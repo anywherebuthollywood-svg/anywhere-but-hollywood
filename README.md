@@ -42,16 +42,12 @@ the check.
 ## Deploying to Kinsta
 
 Live is not a copy of this repo, so deploy the file you changed rather than the
-folder it lives in. Three files on Live carry work this repo has not received:
-`claude-draft.php`, `dark-mode.css` and `movie-page.php`. Together they publish
-the pages a fact check read, as a collapsed "Sources for this writeup" under the
-prose -- live today on `/movie/the-stone-tape-1972/`. `docs/writeup-sources.md`
-still describes the staff-only half, which is all the repo has. Pushing `abh/`
-would roll the visitor half back *silently*: the call in `movie-page.php` is
-guarded by `function_exists()`, so the block would stop appearing rather than
-error, and the check's prompt would go back to not asking for the page ranking
-that feeds it. Pushing the database is worse: it would replace Live's posts and
-users with the local site's, test fixtures included.
+folder it lives in. The visitor half of the sources work -- `claude-draft.php`,
+`dark-mode.css` and `movie-page.php` -- is committed and merged into `main`; the
+19 October deploy is tagged `live-2026-10-19`, and `bin/check-live-drift.sh`
+reports no drift. Deploying the folder is still unsafe: it can overwrite files
+this branch does not carry. Pushing the database is worse: it would replace
+Live's posts and users with the local site's, test fixtures included.
 
 Check for drift before deploying. It is cheap and it moves:
 
@@ -63,13 +59,10 @@ It hashes the same directories on both sides and prints files that differ, files
 only here, files only there, exiting 1 on any of the three. A file that differs
 is not automatically a file to overwrite; check which side is newer first.
 
-Those three files are committed, but their commits have never left the machine
-that wrote them: five commits on `public-writeup-sources`, merged into that
-machine's local `main`, which was 16 commits ahead of `origin/main` and six behind
-it when it was reported on 19 October 2026. Live runs them; `git fetch` cannot see
-them, and a folder deploy from this branch would still delete the visitor half.
-Until the machine pushes, `live-snapshot-2026-10-18` — the server's bytes as a
-branch — is the fallback if it is lost.
+The writeup-sources reconciliation is complete: the three server-side files are
+in `origin/main`, and the deploy is tagged `live-2026-10-19`. The old rescue
+branch `live-snapshot-2026-10-18` has been retired, so `origin/main` and that tag
+are the single source of truth for what Live serves.
 
 `bin/report-machine-state.sh` answers what a checkout holds: branches with no copy
 on origin, commits no remote has, and each of those three files three ways —

@@ -1,5 +1,10 @@
 # Reconciling work from a second machine
 
+> **Status:** This reconciliation finished on 19 October 2026. The deployed
+> tree is tagged `live-2026-10-19`, and `live-snapshot-2026-10-18` has been
+> retired. The commands below record the 18 October procedure; the snapshot ref
+> they mention no longer exists.
+
 Two machines deploy to the same site, and on 18 October one of them put a
 finished feature on Live that no remote holds: the visitor-facing source list
 under a writeup, 336 lines across `claude-draft.php`, `dark-mode.css` and

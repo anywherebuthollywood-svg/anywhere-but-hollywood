@@ -94,10 +94,10 @@ fi
 # The three files the sources work lives in, reported three ways, because the
 # question is not "is this file here" but "does a commit hold the bytes the
 # server runs". The working tree is what a folder deploy would send, HEAD is what
-# a push would carry, and the snapshot branch holds the server's bytes. A machine
-# whose HEAD matches the server is reconciled even if it never pushed; a machine
-# whose working tree matches and whose HEAD does not is the 18 October failure.
-SNAPSHOT="origin/live-snapshot-2026-10-18"
+# a push would carry, and the live tag holds the server's bytes. A machine whose
+# HEAD matches the server is reconciled even if it never pushed; a machine whose
+# working tree matches and whose HEAD does not is the 18 October failure.
+LIVE_REF="${ABH_LIVE_REF:-live-2026-10-19}"
 echo
 echo "the three files the published sources live in:"
 for f in wp-content/mu-plugins/abh/claude-draft.php \
@@ -114,9 +114,9 @@ for f in wp-content/mu-plugins/abh/claude-draft.php \
 	else
 		head_sum="(not in HEAD)"
 	fi
-	live="(no snapshot ref)"
-	if git rev-parse --verify --quiet "$SNAPSHOT" > /dev/null 2>&1; then
-		live="$(git cat-file -p "$SNAPSHOT:$f" 2>/dev/null | hash_stdin)"
+	live="(no live ref)"
+	if git rev-parse --verify --quiet "$LIVE_REF" > /dev/null 2>&1; then
+		live="$(git cat-file -p "$LIVE_REF:$f" 2>/dev/null | hash_stdin)"
 	fi
 
 	if [ "$work" = "$live" ] && [ "$head_sum" = "$live" ]; then
