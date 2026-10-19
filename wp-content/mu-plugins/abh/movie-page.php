@@ -772,6 +772,12 @@ function abh_movie_page_body() {
 	$fb = "";
 	if ( $has_editorial ) {
 		$fb .= '<div class="movie-editorial">' . $editorial . "</div>";
+		// The pages the fact check read, collapsed under the writeup. Only a
+		// writeup the film page itself is showing gets one: $has_editorial is
+		// already false for a draft or a held writeup no visitor may read.
+		if ( function_exists( "abh_writeup_sources_published_html" ) ) {
+			$fb .= abh_writeup_sources_published_html( (int) get_the_ID() );
+		}
 	}
 	if ( $fb_images !== "" ) {
 		$fb .= $fb_images;

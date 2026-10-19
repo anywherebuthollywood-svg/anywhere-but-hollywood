@@ -3603,6 +3603,107 @@ function abh_ajax_claude_physical() {
 add_action( 'wp_ajax_abh_claude_physical', 'abh_ajax_claude_physical' );
 
 /**
+ * The page-by-page reading a check leaves beside its report.
+ *
+ * Static for the same reason the search receipt is: the check reads it out of
+ * the answer and the AJAX door stores it, with only the shaped report travelling
+ * between them. It is reset at the top of every check, so one check's ranking is
+ * never read as another's.
+ *
+ * Keys are abh_claude_search_source_key() values. Each value is `primary`
+ * (whether the page is the record itself rather than a retelling) and `claims`
+ * (how many of the draft's checkable claims the page carries).
+ *
+ * @param array|null $list Map to set, or null to read the current one.
+ * @return array
+ */
+function abh_claude_fact_check_support( $list = null ) {
+	static $support = array();
+	if ( is_array( $list ) ) {
+		$support = $list;
+	}
+	return $support;
+}
+
+/**
+ * Take the desk's page ranking out of a check's answer.
+ *
+ * The check is asked for one extra section after the report: one line a page,
+ * the page's URL, whether it is first-hand, and how many of the draft's claims
+ * it carries. That section is for the desk, never for the panel, so it is cut
+ * off before abh_claude_fact_check_report() shapes anything; nothing else about
+ * the report changes.
+ *
+ * Models drift, so this is written to fail soft: a heading with no page line
+ * under it leaves the report whole, and a line whose URL the search did not
+ * return is dropped rather than turned into a page of its own. A URL is matched
+ * through abh_claude_search_source_key(), so a citation carrying a tracking
+ * query or a fragment still names the page it came from. A page named twice
+ * keeps the higher count and is first-hand if either line says so.
+ *
+ * @param string $report The check's raw answer.
+ * @return string The report without the support section.
+ */
+function abh_claude_fact_check_take_support( $report ) {
+	$report = (string) $report;
+	$lines  = preg_split( '/\r\n|\r|\n/', $report );
+	if ( ! is_array( $lines ) ) {
+		return $report;
+	}
+	$at = -1;
+	foreach ( $lines as $i => $line ) {
+		$bare = trim( (string) preg_replace( '/^[*_#>\s]+/', '', (string) $line ) );
+		if ( preg_match( '/^source support\b/i', $bare ) ) {
+			$at = $i;
+			break;
+		}
+	}
+	if ( $at < 0 ) {
+		return $report;
+	}
+	// Only pages the search actually returned can be ranked: a model's answer is
+	// not a place a new page can enter a record from.
+	$known = array();
+	foreach ( (array) abh_claude_search_sources() as $known_row ) {
+		if ( is_array( $known_row ) && ! empty( $known_row['url'] ) ) {
+			$known[ abh_claude_search_source_key( (string) $known_row['url'] ) ] = true;
+		}
+	}
+	$rows = array();
+	foreach ( array_slice( $lines, $at ) as $line ) {
+		if ( ! preg_match( '#https?://[^\s|<>"\']+#i', (string) $line, $found ) ) {
+			continue;
+		}
+		$url = rtrim( $found[0], '.,;:)]}>' );
+		$key = abh_claude_search_source_key( $url );
+		if ( '' === $key || ! isset( $known[ $key ] ) ) {
+			continue;
+		}
+		$rest    = (string) substr( (string) $line, (int) strpos( (string) $line, $found[0] ) + strlen( $found[0] ) );
+		$primary = (bool) preg_match( '/\bfirst[- ]?hand\b|\bprimary\b/i', $rest );
+		$claims  = 0;
+		if ( preg_match_all( '/\b(\d{1,3})\b/', $rest, $numbers ) && ! empty( $numbers[1] ) ) {
+			$claims = (int) end( $numbers[1] );
+		}
+		$claims = min( 99, max( 0, $claims ) );
+		if ( ! isset( $rows[ $key ] ) ) {
+			$rows[ $key ] = array(
+				'primary' => $primary,
+				'claims'  => $claims,
+			);
+			continue;
+		}
+		$rows[ $key ]['primary'] = $rows[ $key ]['primary'] || $primary;
+		$rows[ $key ]['claims']  = max( $rows[ $key ]['claims'], $claims );
+	}
+	if ( ! $rows ) {
+		return $report;
+	}
+	abh_claude_fact_check_support( $rows );
+	return trim( implode( "\n", array_slice( $lines, 0, $at ) ) );
+}
+
+/**
  * The report, shaped the way the panel promises it: findings, then one hook.
  *
  * The panel says findings and a model sometimes answers with a review. One came
@@ -3857,13 +3958,11 @@ function abh_claude_fact_check_record( $movie_id ) {
  *
  * The panels show this under the writeup box, where whoever is looking at the
  * screen can see whether the text in front of them has been run over, and
- * whether anything has moved since it was. It is deliberately admin-only for
- * now. The sources a check named are sources standing behind claims that were
- * taken *out* — a report lists what was wrong or unconfirmed, and a claim that
- * held up is left out of it by design — so publishing them as the writeup's own
- * citations would cite sources for prose that no longer exists, in words
- * nothing here can verify. What is publishable, and what this records, is the
- * attestation: who checked, when, and what the check was shown.
+ * whether anything has moved since it was. It stays admin-only. The findings it
+ * counts are the desk's reading of a draft, not something to print under the
+ * prose; the pages that reading rests on are published on the film page instead,
+ * by abh_writeup_sources_published_html(), under a heading of their own and
+ * nothing more.
  *
  * @param int $movie_id
  * @return string One line, or '' when the film has never been checked.
@@ -3894,7 +3993,9 @@ function abh_claude_fact_check_note( $movie_id ) {
  *
  * A check runs four to ten searches and a search returns a handful of pages, so
  * the cap is above any one check's receipt and well below a page of links. It
- * is a ceiling on the meta, not a ranking: the provider's own order is kept.
+ * is a ceiling on the meta, not a ranking: the rows keep the order the check
+ * returned them in, and abh_writeup_sources_rank() orders the list on the way
+ * out.
  *
  * @return int
  */
@@ -3912,6 +4013,11 @@ function abh_writeup_sources_limit() {
  * is dropped, a page already in the list is not added twice (two findings cite
  * the same page often enough), and the list stops at $limit.
  *
+ * The two fields a writeup record can carry beyond a page's address — `primary`
+ * and `claims`, read off the check by abh_claude_fact_check_take_support() —
+ * travel through here so a record read back is the record that was stored. A
+ * disc receipt has neither and is unchanged.
+ *
  * Both receipts are built here: the fact check's pages, which
  * abh_writeup_sources_clean() caps at its own limit, and a disc search's pages,
  * which one search can read more of and so say in
@@ -3919,7 +4025,7 @@ function abh_writeup_sources_limit() {
  *
  * @param array $sources Rows as abh_claude_search_sources_collect() builds them.
  * @param int   $limit   How many pages to keep; 0 for the writeup record's cap.
- * @return array[] Rows of url, title, host.
+ * @return array[] Rows of url, title, host, and the writeup's primary and claims.
  */
 function abh_search_sources_clean( $sources, $limit = 0 ) {
 	$limit = (int) $limit > 0 ? (int) $limit : abh_writeup_sources_limit();
@@ -3937,11 +4043,18 @@ function abh_search_sources_clean( $sources, $limit = 0 ) {
 		$seen[ $key ] = true;
 		$parts        = wp_parse_url( $url );
 		$title        = isset( $row['title'] ) ? (string) $row['title'] : '';
-		$clean[]      = array(
+		$clean_row    = array(
 			'url'   => $url,
 			'title' => function_exists( 'abh_disc_source_name' ) ? abh_disc_source_name( $title ) : sanitize_text_field( $title ),
 			'host'  => isset( $parts['host'] ) ? strtolower( (string) $parts['host'] ) : '',
 		);
+		if ( isset( $row['primary'] ) ) {
+			$clean_row['primary'] = (bool) $row['primary'];
+		}
+		if ( isset( $row['claims'] ) ) {
+			$clean_row['claims'] = max( 0, (int) $row['claims'] );
+		}
+		$clean[] = $clean_row;
 		if ( count( $clean ) >= $limit ) {
 			break;
 		}
@@ -3960,6 +4073,82 @@ function abh_writeup_sources_clean( $sources ) {
 }
 
 /**
+ * Put the check's reading of each page onto the rows it read.
+ *
+ * The ranking comes from abh_claude_fact_check_support(), which is keyed the way
+ * a citation is matched: host and path, so a URL carrying a tracking query or a
+ * fragment still finds its page. A page the ranking does not name keeps only its
+ * address, which is what a record stored before rankings existed looks like.
+ *
+ * @param array $sources Rows as abh_claude_search_sources() returns them.
+ * @param array $support Map of page key to primary and claims.
+ * @return array[] The rows, with primary and claims where the check had them.
+ */
+function abh_writeup_sources_with_support( $sources, $support ) {
+	$support = is_array( $support ) ? $support : array();
+	$rows    = array();
+	foreach ( (array) $sources as $row ) {
+		if ( ! is_array( $row ) || empty( $row['url'] ) ) {
+			continue;
+		}
+		$key = abh_claude_search_source_key( (string) $row['url'] );
+		if ( '' !== $key && isset( $support[ $key ] ) ) {
+			$row['primary'] = ! empty( $support[ $key ]['primary'] );
+			$row['claims']  = max( 0, (int) $support[ $key ]['claims'] );
+		}
+		$rows[] = $row;
+	}
+	return $rows;
+}
+
+/**
+ * Order the pages by how much of the writeup they stand behind.
+ *
+ * First-hand pages lead, then the pages that carried the most of the draft, and
+ * a tie keeps the order the search returned them in. The counts are the check's
+ * reading of the draft, not a measured share, so they are never printed: the
+ * order is the whole of what a reader sees. A record stored before this existed
+ * has no counts on it, so every row ties and the provider's order stands.
+ *
+ * usort is not stable before PHP 8, and the site runs 7.4, so the incoming
+ * position is carried and compared rather than trusted to come out level.
+ *
+ * @param array $sources Rows as a record holds them.
+ * @return array[] The same rows, ranked.
+ */
+function abh_writeup_sources_rank( $sources ) {
+	$ranked = array();
+	foreach ( (array) $sources as $at => $row ) {
+		if ( ! is_array( $row ) ) {
+			continue;
+		}
+		$ranked[] = array(
+			'row'    => $row,
+			'at'     => (int) $at,
+			'first'  => ! empty( $row['primary'] ),
+			'claims' => isset( $row['claims'] ) ? max( 0, (int) $row['claims'] ) : 0,
+		);
+	}
+	usort(
+		$ranked,
+		function ( $a, $b ) {
+			if ( $a['first'] !== $b['first'] ) {
+				return $a['first'] ? -1 : 1;
+			}
+			if ( $a['claims'] !== $b['claims'] ) {
+				return $b['claims'] - $a['claims'];
+			}
+			return $a['at'] - $b['at'];
+		}
+	);
+	$rows = array();
+	foreach ( $ranked as $rank ) {
+		$rows[] = $rank['row'];
+	}
+	return $rows;
+}
+
+/**
  * The pages the last check that read any left on a film.
  *
  * The record describes one check: the pages its search returned, the provider
@@ -3968,6 +4157,10 @@ function abh_writeup_sources_clean( $sources ) {
  * under a newer check rather than reading as pages that check read. Nothing
  * here is edited by hand, so the meta is read defensively: a URL that is not
  * http(s) on the way back is dropped rather than linked.
+ *
+ * The order is the record's, not the meta's: the pages are ranked here so both
+ * panels and the film page read one order from one door. The ranking is
+ * abh_writeup_sources_rank()'s — first-hand first, then what each page carried.
  *
  * @param int $movie_id
  * @return array Keys: sources, provider, at, or nothing when none is on file.
@@ -3983,7 +4176,7 @@ function abh_writeup_sources_record( $movie_id ) {
 	}
 	$provider = (string) get_post_meta( $movie_id, 'abh_writeup_sources_provider', true );
 	return array(
-		'sources'  => $sources,
+		'sources'  => abh_writeup_sources_rank( $sources ),
 		'provider' => in_array( $provider, array( 'deepseek', 'claude' ), true ) ? $provider : '',
 		'at'       => max( 0, (int) get_post_meta( $movie_id, 'abh_writeup_sources_at', true ) ),
 	);
@@ -4021,7 +4214,9 @@ function abh_writeup_sources_store( $movie_id, $sources, $provider ) {
  *
  * "The 6 pages the check on 17 Oct 2026, 09:20 read with DeepSeek." The date is
  * the check's own, not the film's, so a receipt left standing under a newer
- * check says which check read it.
+ * check says which check read it. The line is the panel's alone: the film page
+ * prints the heading and the rows, and the count, the date and the provider stay
+ * on the desk.
  *
  * @param array $record As abh_writeup_sources_record() returns it.
  * @return string One line, or '' when the record holds no pages.
@@ -4044,28 +4239,21 @@ function abh_writeup_sources_note( $record ) {
 }
 
 /**
- * The source record as the panels show it: one line and a list of links.
+ * The pages as a list of links, for the receipt and for the film page.
  *
- * Staff only. The check reports what was wrong or unconfirmed, so the pages it
- * read stand behind claims that were taken *out* of the writeup as often as
- * behind the prose that stayed — the argument in abh_claude_fact_check_note()
- * for not publishing them. Shown to the editor, they are a receipt for the
- * check; the line says so rather than leaving anyone to read them as citations.
- * The markup is returned rather than echoed so the door can send it back with
- * the answer and neither panel has to rebuild the list.
+ * One builder for both surfaces: a record is only worth publishing if the page
+ * and the panel are looking at the same rows, so the host is printed from the
+ * row the record keeps and the URL is escaped once, here.
  *
- * @param array $record As abh_writeup_sources_record() returns it.
- * @return string Rows and line, or '' when the record holds no pages.
+ * @param array $sources Rows of url, title, host as the record holds them.
+ * @return string The ul, or '' when there are no rows.
  */
-function abh_writeup_sources_markup( $record ) {
-	$sources = ( is_array( $record ) && ! empty( $record['sources'] ) && is_array( $record['sources'] ) ) ? $record['sources'] : array();
+function abh_writeup_sources_list( $sources ) {
+	$sources = is_array( $sources ) ? $sources : array();
 	if ( ! $sources ) {
 		return '';
 	}
-	$html = '<p class="abh-writeup-sources-head"><strong>Sources</strong> <span class="description">'
-		. esc_html( abh_writeup_sources_note( $record ) )
-		. ' Staff only: these are the pages the check consulted, not citations for the writeup.</span></p>';
-	$html .= '<ul>';
+	$html = '<ul>';
 	foreach ( $sources as $row ) {
 		$label = isset( $row['title'] ) && '' !== $row['title'] ? (string) $row['title'] : (string) $row['url'];
 		$html .= '<li><a href="' . esc_url( (string) $row['url'] ) . '" target="_blank" rel="noopener noreferrer">' . esc_html( $label ) . '</a>';
@@ -4078,6 +4266,44 @@ function abh_writeup_sources_markup( $record ) {
 }
 
 /**
+ * The receipt both panels show: one line, the pages, and what the list is.
+ *
+ * The check reports what was wrong or unconfirmed, so the pages stand behind
+ * claims taken *out* of the writeup as often as behind the prose that stayed,
+ * and the editor is told so here rather than left to read them as citations.
+ * The film page publishes the same rows behind a heading of its own —
+ * abh_writeup_sources_published_html() — and both surfaces print them through
+ * abh_writeup_sources_list(), so a row on the page is the row the panel showed.
+ * The receipt's line, with the count and the provider, does not go with them.
+ * The markup is returned rather than echoed so the door can send it back with
+ * the answer and neither panel has to rebuild the list.
+ *
+ * @param array $record As abh_writeup_sources_record() returns it.
+ * @return string Rows and line, or '' when the record holds no pages.
+ */
+function abh_writeup_sources_markup( $record ) {
+	$sources = ( is_array( $record ) && ! empty( $record['sources'] ) && is_array( $record['sources'] ) ) ? $record['sources'] : array();
+	if ( ! $sources ) {
+		return '';
+	}
+	// A record made before the check ranked its pages has no counts on it, and
+	// the list is in the provider's order. Saying otherwise would describe an
+	// order the desk cannot see.
+	$ranked = false;
+	foreach ( $sources as $row ) {
+		if ( isset( $row['claims'] ) || isset( $row['primary'] ) ) {
+			$ranked = true;
+			break;
+		}
+	}
+	$order = $ranked ? ' First-hand pages come first, then the ones that carried most of the draft.' : '';
+	$html  = '<p class="abh-writeup-sources-head"><strong>Sources</strong> <span class="description">'
+		. esc_html( abh_writeup_sources_note( $record ) )
+		. ' Staff only: these are the pages the check consulted, not citations for the writeup.' . esc_html( $order ) . '</span></p>';
+	return $html . abh_writeup_sources_list( $sources );
+}
+
+/**
  * The source record on a film, as markup, for a panel that is rendering fresh.
  *
  * @param int $movie_id
@@ -4085,6 +4311,35 @@ function abh_writeup_sources_markup( $record ) {
  */
 function abh_writeup_sources_html( $movie_id ) {
 	return abh_writeup_sources_markup( abh_writeup_sources_record( $movie_id ) );
+}
+
+/**
+ * The source record as a visitor sees it, under the writeup.
+ *
+ * The record was staff-only while the pages were a receipt for the check, and
+ * the list is still the same list: a report names what was wrong or could not
+ * be confirmed, so the pages stand behind lines that came out as often as lines
+ * that stayed. The heading the site chose — "Sources for this writeup" — is the
+ * whole of the block's claim, and the rows follow it directly: how many pages a
+ * check read and when is the receipt's line, shown to the editor, not the page.
+ *
+ * Collapsed by default, like "More credits": the list is a click away and the
+ * film page keeps its shape when a check read twenty pages. Whether the writeup
+ * is public is the caller's decision — this renders the record and nothing else.
+ *
+ * @param int $movie_id
+ * @return string The details element, or '' when the film holds no record.
+ */
+function abh_writeup_sources_published_html( $movie_id ) {
+	$record  = abh_writeup_sources_record( $movie_id );
+	$sources = isset( $record['sources'] ) ? $record['sources'] : array();
+	$list    = abh_writeup_sources_list( $sources );
+	if ( '' === $list ) {
+		return '';
+	}
+	$html  = '<details class="movie-writeup-sources">';
+	$html .= '<summary>Sources for this writeup</summary>';
+	return $html . $list . '</details>';
 }
 
 /**
@@ -5153,7 +5408,8 @@ function abh_claude_fact_check_messages( $facts, $text ) {
 		. "- Never invent a source. Never treat your own memory of the film as a finding. A scene, a notice, a line of on-screen text, or a name that no source carries stays out of the finding, and a detail the sources you name do not carry does not ride along inside it, an example among examples included: a list of cutouts, a cast list or a set of figures carries only the items in it, and a set a draft's own sentence gathers is read member by member the same way: a household, a circle or a following cannot hold a man the sources keep in his own house, so Crooked Finger, who refuses to leave his house, is not of Antonia's household, and a set's name is read the same way, because a name a draft gives a set is a claim like a member of it: the sources call Wong's three films an informal trilogy and give the set no name, so a draft's Love Trilogy for them is the draft's wording rather than theirs. Name the page that carries the fact rather than the site, because a site is a shelf and a page is where a fact is read: an article whose plot has been rewritten since is not the page the fact was on, a redirect is a signpost rather than a page, so the article is Antonia's Line and Antonia (1995 film) only arrives there, and a page named beside a fact has to be the page that carries it, since the article that gives the budget gives Meteor Film as the distributor and First Look Pictures is another page's fact. When the search turned up nothing either way, say the claim was unconfirmed. When a source contradicts the claim, report what that source says: the search found an answer, so the claim is wrong, not unconfirmed.\n"
 		. "- When every checkable claim holds up, reply with one line: No factual problems found.\n"
 		. "- Do not use em dashes. Use commas and periods.\n"
-		. '- Keep the whole report under 200 words. Plain text only.';
+		. "- Keep the whole report under 200 words. Plain text only.\n"
+		. "- After the report, under a heading on its own line, Source support:, add one line for every page the search returned: the page's URL | first-hand or second-hand | the number of the draft's checkable claims that page carries. Count a claim once for each page that carries it, including a page you used only to rule a claim out, and write 0 when a page carried none. First-hand is the page that is the record itself: an interview with the filmmaker or a crew member, a studio, festival, archive or catalog page, a scan of a contemporary notice. Second-hand is a page retelling it: an encyclopedia, a database, an aggregator, a review, a blog. That list is read by the desk and never printed, and the 200 words above cover the report and the hook alone.";
 	$user   = '';
 	$blocks = trim( (string) abh_claude_format_facts( $facts ) );
 	// The synopsis, the tagline and the money ride behind the fields a draft is
@@ -5205,6 +5461,9 @@ function abh_claude_request_fact_check( $facts, $text ) {
 	}
 	$messages = abh_claude_fact_check_messages( $facts, abh_claude_trim_text( $text, 12000 ) );
 	$model    = $provider === 'deepseek' ? '' : abh_claude_model();
+	// The ranking a check reads off the pages is per check, like its receipt, so
+	// it starts empty even if this process checked something else first.
+	abh_claude_fact_check_support( array() );
 	// The report is short, but a thinking model shares this budget with its own
 	// reasoning: a check sent 1024 came back with nothing but a lead-in. Same
 	// room as the physical search turn, which also thinks and searches.
@@ -5212,6 +5471,10 @@ function abh_claude_request_fact_check( $facts, $text ) {
 	if ( is_wp_error( $report ) ) {
 		return $report;
 	}
+	// The page ranking rides after the report and is taken off here, before the
+	// report is shaped: the panel is handed findings and a hook, never the desk's
+	// list. See abh_claude_fact_check_take_support().
+	$report = abh_claude_fact_check_take_support( $report );
 	return abh_claude_fact_check_report( abh_claude_strip_emdashes( $report ) );
 }
 
@@ -5309,7 +5572,14 @@ function abh_ajax_claude_fact_check() {
 	// abh_writeup_sources_record(). See docs/writeup-sources.md.
 	$sources_html = '';
 	if ( $movie_id > 0 ) {
-		abh_writeup_sources_store( $movie_id, abh_claude_search_sources(), abh_fact_check_provider() );
+		// The check's ranking of the pages travels with the pages: it is read off
+		// the same answer, so a check that read nothing writes nothing and the
+		// film's older receipt and its order come back instead.
+		abh_writeup_sources_store(
+			$movie_id,
+			abh_writeup_sources_with_support( abh_claude_search_sources(), abh_claude_fact_check_support() ),
+			abh_fact_check_provider()
+		);
 		$sources_html = abh_writeup_sources_html( $movie_id );
 	}
 
