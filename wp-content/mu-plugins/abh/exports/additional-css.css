@@ -1341,26 +1341,48 @@ body.admin-bar .saved-movie-poster {
 
 .abh-watch-provider,
 .abh-watch-providers a {
-  display: flex !important;
-  flex-direction: column;
+  display: inline-flex !important;
+  flex-direction: row !important;
   align-items: center;
-  gap: 3px;
+  gap: 7px;
   float: none !important;
-  width: 52px;
+  width: auto !important;
+  max-width: 100%;
   margin: 0 !important;
+  padding: 2px 6px 2px 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
   text-decoration: none;
-  color: #2A4657;
-  font-size: 10px;
+  color: #2A4657 !important;
+  font-size: 0.8rem;
   font-weight: 600;
-  line-height: 1.15;
-  text-align: center;
+  line-height: 1.25;
+  text-align: left;
+}
+
+.abh-watch-provider span {
+  min-width: 0;
+  overflow-wrap: break-word;
+}
+
+.abh-watch-provider:hover,
+.abh-watch-provider:focus,
+.abh-watch-providers a:hover,
+.abh-watch-providers a:focus {
+  color: #A5874C !important;
+}
+
+.abh-watch-provider:focus-visible {
+  outline: 2px solid #C98C28;
+  outline-offset: 2px;
 }
 
 .abh-watch-providers img {
   float: none !important;
   display: block;
-  width: 36px;
-  height: 36px;
+  width: 24px;
+  height: 24px;
   margin: 0 !important;
   border-radius: 8px;
   background: #f3f5f6;
@@ -1440,7 +1462,7 @@ body.admin-bar .saved-movie-poster {
 .abh-disc-list {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 6px 8px;
+  gap: 0;
   margin: 0 0 10px;
 }
 
@@ -1455,13 +1477,19 @@ body.admin-bar .saved-movie-poster {
   align-items: baseline;
   gap: 2px 8px;
   margin: 0 !important;
-  padding: 6px 10px !important;
-  background: #f7f8f9;
-  border-radius: 8px;
+  padding: 7px 0 !important;
+  background: transparent;
+  border-radius: 0;
   box-shadow: none !important;
   float: none !important;
   width: auto !important;
   max-width: 100%;
+}
+
+.abh-disc-card + .abh-disc-card {
+  margin-top: 6px !important;
+  padding-top: 6px !important;
+  border-top: 1px solid rgba(42, 70, 87, 0.1);
 }
 
 .abh-disc-card:has(.abh-disc-edit[open]) {

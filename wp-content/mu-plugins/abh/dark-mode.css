@@ -280,7 +280,6 @@ html[data-abh-theme="dark"] .abh-profile-library-bit {
 html[data-abh-theme="dark"] .movie-page-tmdb,
 html[data-abh-theme="dark"] .abh-watch,
 html[data-abh-theme="dark"] .abh-physical,
-html[data-abh-theme="dark"] .abh-disc-card,
 html[data-abh-theme="dark"] .abh-profile-library-bit,
 html[data-abh-theme="dark"] .comment-body,
 html[data-abh-theme="dark"] #respond,
@@ -347,6 +346,10 @@ html[data-abh-theme="dark"] .single .site-content .entry-content .abh-disc-card 
 html[data-abh-theme="dark"] .page .site-content .entry-content .abh-disc-card .abh-disc-shop,
 html[data-abh-theme="dark"] .abh-disc-by a {
   color: var(--abh-gold) !important;
+}
+
+html[data-abh-theme="dark"] .abh-disc-card + .abh-disc-card {
+  border-top-color: var(--abh-border);
 }
 
 /* The "Add an Edition" toggle inherits the muted --abh-gold-deep (#D48B1F)
