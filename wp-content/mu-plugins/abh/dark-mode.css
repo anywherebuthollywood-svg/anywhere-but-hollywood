@@ -342,6 +342,25 @@ html[data-abh-theme="dark"] .abh-disc-remove button {
   color: var(--abh-muted) !important;
 }
 
+html[data-abh-theme="dark"] .abh-disc-edit > summary:hover,
+html[data-abh-theme="dark"] .abh-disc-edit > summary:focus-visible,
+html[data-abh-theme="dark"] .abh-disc-edit[open] > summary {
+  background: rgba(244, 193, 90, 0.14);
+  color: var(--abh-gold) !important;
+}
+
+html[data-abh-theme="dark"] .abh-disc-remove button:hover,
+html[data-abh-theme="dark"] .abh-disc-remove button:focus-visible {
+  background: rgba(227, 154, 139, 0.14);
+  color: #E39A8B !important;
+}
+
+html[data-abh-theme="dark"] .abh-disc-edit > summary::after,
+html[data-abh-theme="dark"] .abh-disc-remove button::after {
+  background: var(--abh-gold);
+  color: #16232C;
+}
+
 html[data-abh-theme="dark"] .single .site-content .entry-content .abh-disc-card .abh-disc-shop,
 html[data-abh-theme="dark"] .page .site-content .entry-content .abh-disc-card .abh-disc-shop,
 html[data-abh-theme="dark"] .abh-disc-by a {
