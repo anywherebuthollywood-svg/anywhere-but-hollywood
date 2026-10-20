@@ -206,6 +206,72 @@ test.describe('library calendar', { tag: '@local' }, () => {
     await expect(page.locator('#primary')).toContainText(title);
   });
 
+  test('a busy day shows its first film and hides the rest behind More…', async ({ page }) => {
+    await signIn(page, MEMBER);
+    // Two different films on one day, so the cell has to hide one behind the
+    // opener and the popup has to list the one it hid, not the one on screen.
+    await openWriteup(page, 0);
+    let modal = await openJournal(page);
+    await checkWatched(modal);
+    await tap(modal.locator('.abh-library-viewing').first().getByRole('button', { name: 'Today' }));
+    await saveJournal(page, modal);
+    await expect(page.getByRole('link', { name: 'View Watchlist entry' })).toBeVisible();
+
+    await openWriteup(page, 1);
+    modal = await openJournal(page);
+    await checkWatched(modal);
+    await tap(modal.locator('.abh-library-viewing').first().getByRole('button', { name: 'Today' }));
+    await saveJournal(page, modal);
+    await expect(page.getByRole('link', { name: 'View Watchlist entry' })).toBeVisible();
+
+    const cal = await openCalendar(page);
+    const today = await cal.getAttribute('data-today');
+    const cell = cal.locator(`.abh-log-cal-day[data-date="${today}"]`);
+    await expect(cell).toHaveClass(/is-filled/);
+
+    // Only the first film shows; the rest hang off a More… opener that names
+    // the day it hides films from.
+    const shown = cell.locator('.abh-log-cal-item');
+    await expect(shown).toHaveCount(1);
+    const opener = cell.locator('button.abh-log-cal-more');
+    await expect(opener).toHaveAttribute('aria-haspopup', 'dialog');
+    await expect(opener).toHaveAttribute('aria-expanded', 'false');
+    await expect(opener).toHaveText(/More/);
+    await expect(opener).toHaveAttribute('aria-label', /^Show 1 more film watched on /);
+
+    const pop = page.locator('#abh-log-cal-pop');
+    await expect(pop).toBeHidden();
+
+    await opener.click();
+    await expect(opener).toHaveAttribute('aria-expanded', 'true');
+    await expect(pop).toBeVisible();
+
+    // The popup lists what the cell hid, not the film already on screen.
+    const hidden = pop.locator('.abh-log-cal-item');
+    await expect(hidden).toHaveCount(1);
+    const shownTitle = (await shown.locator('.abh-log-cal-title').innerText()).trim();
+    const hiddenTitle = (await hidden.locator('.abh-log-cal-title').innerText()).trim();
+    expect(hiddenTitle).not.toBe(shownTitle);
+
+    // Escape dismisses it, and the same opener brings it back.
+    await page.keyboard.press('Escape');
+    await expect(pop).toBeHidden();
+    await expect(opener).toHaveAttribute('aria-expanded', 'false');
+    await opener.click();
+    await expect(pop).toBeVisible();
+
+    // Every link still opens a journal entry: the hidden film's and the one
+    // the cell showed.
+    await hidden.click();
+    await expect(page).toHaveURL(/\/library\/entry\/\d+\/?$/);
+    await expect(page.locator('#primary')).toContainText(hiddenTitle);
+
+    await openCalendar(page);
+    await cell.locator('.abh-log-cal-item').click();
+    await expect(page).toHaveURL(/\/library\/entry\/\d+\/?$/);
+    await expect(page.locator('#primary')).toContainText(shownTitle);
+  });
+
   test('month-only, year-only, and undated viewings sit in the extra buckets', async ({ page }) => {
     await signIn(page, MEMBER);
     const probe = await openCalendar(page);
