@@ -254,11 +254,18 @@ test.describe('library calendar', { tag: '@local' }, () => {
     await expect(row.getByRole('group', { name: 'Date' })).toHaveCount(1);
     await expect(row.getByRole('combobox', { name: 'Format' })).toHaveCount(1);
 
-    // Today rides the date row instead of taking a row of its own.
+    // Today rides the date row instead of taking a row of its own. On a phone
+    // the three selects need the full width, so they drop to the next row
+    // beneath the Today button rather than squeezing in beside it.
     const today = await row.getByRole('button', { name: 'Today' }).boundingBox();
     const dates = await row.locator('.abh-library-viewing-date-input').boundingBox();
-    const shared = Math.min(today.y + today.height, dates.y + dates.height) - Math.max(today.y, dates.y);
-    expect(shared).toBeGreaterThan(today.height / 2);
+    if ((page.viewportSize()?.width ?? 1280) > 560) {
+      const shared = Math.min(today.y + today.height, dates.y + dates.height) - Math.max(today.y, dates.y);
+      expect(shared).toBeGreaterThan(today.height / 2);
+    } else {
+      expect(dates.y).toBeGreaterThanOrEqual(today.y + today.height);
+      expect(dates.width).toBeGreaterThan(today.width);
+    }
 
     // The stars speak for themselves now.
     await expect(modal.locator('.abh-library-rating legend')).toHaveCount(0);

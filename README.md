@@ -126,6 +126,7 @@ above is what puts them there.
 ```bash
 npm ci
 npm test                 # chromium + mobile
+npm run test:chrome      # header chrome specs, chromium only
 npm run test:anonymous   # guest-only specs, safe to point at staging
 ```
 
@@ -379,4 +380,4 @@ docker exec -e ABH_TEST_ACTION=set \
 The suite was briefly kept in a separate `anywherebuthollywood-playwright` repo
 after a DevKinsta pull deleted it. That repo is retired — this is the one copy.
 
-Additional CSS in the database is the live source; `exports/additional-css.css` is the last exported copy.
+Additional CSS is the tracked file `wp-content/mu-plugins/abh/exports/additional-css.css`; `perf.php` prints it directly. The database copy is ignored, so edit the tracked file and deploy it rather than using the Customizer's Additional CSS panel.

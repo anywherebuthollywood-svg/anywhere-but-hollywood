@@ -86,6 +86,15 @@ test.describe('header chrome as a guest', { tag: '@anonymous' }, () => {
     await expectLibraryNav(page, 'login');
   });
 
+  test('the tracked Additional CSS is the stylesheet source', async ({ page }) => {
+    await page.goto('/');
+    const href = await page.locator('link#abh-custom-css').getAttribute('href');
+    expect(href).toBeTruthy();
+    expect(href).toContain('/wp-content/mu-plugins/abh/exports/additional-css.css');
+    expect(href).not.toContain('/wp-content/uploads/abh-custom.css');
+    await expect(page.locator('style#wp-custom-css')).toHaveCount(0);
+  });
+
   test('the site stays dark with no theme toggle', async ({ page }) => {
     await page.goto('/');
     await expect(page.locator('.abh-theme-toggle')).toHaveCount(0);

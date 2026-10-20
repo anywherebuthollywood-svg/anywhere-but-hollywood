@@ -4,6 +4,7 @@
   "scripts": {
     "test": "playwright test -c playwright.config.js",
     "test:anonymous": "playwright test -c playwright.config.js --grep @anonymous --no-deps",
+    "test:chrome": "playwright test -c playwright.config.chrome.js",
     "test:dark": "ABH_THEME=dark playwright test -c playwright.config.js",
     "test:light": "ABH_THEME=light playwright test -c playwright.config.js"
   },

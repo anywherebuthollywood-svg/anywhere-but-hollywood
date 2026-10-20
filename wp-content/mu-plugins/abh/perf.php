@@ -192,69 +192,27 @@ add_action(
 add_action(
 	'wp_enqueue_scripts',
 	function () {
-		if ( is_customize_preview() ) {
-			return;
-		}
 		remove_action( 'wp_head', 'wp_custom_css_cb', 101 );
 	},
 	1
 );
 
+/**
+ * Print the tracked Additional CSS.
+ *
+ * The database's Additional CSS is deliberately ignored. This file is the
+ * source of truth and ships with the rest of the mu-plugin, so a deploy is
+ * the only way the visitor-facing styles can change.
+ */
 add_action(
 	'wp_head',
 	function () {
-		if ( is_customize_preview() ) {
+		$file = __DIR__ . '/exports/additional-css.css';
+		if ( ! file_exists( $file ) ) {
 			return;
 		}
-		$hash  = abh_perf_sync_custom_css_file();
-		$paths = abh_perf_custom_css_paths();
-		if ( $hash !== '' && $paths && file_exists( $paths['dir'] ) ) {
-			$ver = (string) filemtime( $paths['dir'] );
-			echo '<link rel="stylesheet" id="abh-custom-css" href="' . esc_url( add_query_arg( 'ver', $ver, $paths['url'] ) ) . '" media="all">' . "\n";
-			return;
-		}
-		wp_custom_css_cb();
+		$url = content_url( 'mu-plugins/abh/exports/additional-css.css' );
+		echo '<link rel="stylesheet" id="abh-custom-css" href="' . esc_url( add_query_arg( 'ver', (string) filemtime( $file ), $url ) ) . '" media="all">' . "\n";
 	},
 	101
 );
-
-function abh_perf_custom_css_paths() {
-	$uploads = wp_upload_dir();
-	if ( ! empty( $uploads['error'] ) ) {
-		return null;
-	}
-	return array(
-		'dir' => trailingslashit( $uploads['basedir'] ) . 'abh-custom.css',
-		'url' => trailingslashit( $uploads['baseurl'] ) . 'abh-custom.css',
-	);
-}
-
-function abh_perf_sync_custom_css_file() {
-	$paths = abh_perf_custom_css_paths();
-	if ( ! $paths ) {
-		return '';
-	}
-	$css = (string) wp_get_custom_css();
-	if ( $css !== '' && ( str_contains( $css, '&gt;' ) || str_contains( $css, '&lt;' ) || str_contains( $css, '&amp;' ) ) ) {
-		$css = html_entity_decode( $css, ENT_QUOTES | ENT_HTML5, 'UTF-8' );
-	}
-	$hash = $css === '' ? '' : hash( 'sha256', $css );
-	$prev = (string) get_option( 'abh_custom_css_hash', '' );
-	if ( $hash === $prev && ( $hash === '' || file_exists( $paths['dir'] ) ) ) {
-		return $hash;
-	}
-	if ( $hash === '' ) {
-		if ( file_exists( $paths['dir'] ) ) {
-			unlink( $paths['dir'] );
-		}
-		update_option( 'abh_custom_css_hash', '', false );
-		return '';
-	}
-	if ( file_put_contents( $paths['dir'], $css ) === false ) {
-		return '';
-	}
-	update_option( 'abh_custom_css_hash', $hash, false );
-	return $hash;
-}
-
-add_action( 'customize_save_after', 'abh_perf_sync_custom_css_file' );

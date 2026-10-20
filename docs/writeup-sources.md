@@ -158,9 +158,10 @@ panel.
   runs a check.
 - `abh_movie_page_body()` in `wp-content/mu-plugins/abh/movie-page.php` appends
   the published block after the writeup, only when it has one.
-- The block's rules are in Additional CSS (post 7895 on the live site, exported to
-  `wp-content/mu-plugins/abh/exports/additional-css.css`), sharing the "More
-  credits" summary styling; the dark theme's overrides are in
+- The block's rules are in the tracked Additional CSS at
+  `wp-content/mu-plugins/abh/exports/additional-css.css`, sharing the "More
+  credits" summary styling; the old database copy (post 7895) is no longer read,
+  and the dark theme's overrides are in
   `wp-content/mu-plugins/abh/dark-mode.css`.
 - The panels render `#abh_editorial_sources` (movie editor) and
   `#abh_fact_check_sources` (Compose).
