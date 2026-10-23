@@ -26,6 +26,280 @@ function abh_disc_shop_links_enabled() {
 	return false;
 }
 
+/**
+ * What a row says about where it sits in a release history.
+ *
+ * These are relationships, not badges: a reissue is a later pressing of an
+ * earlier edition, and a repackage is the same pressing in new packaging. A
+ * "limited" run is a separate fact (see abh_disc_limited_flag()) because a
+ * limited reissue is both. Empty means the relationship was not confirmed,
+ * which is a gap rather than an original edition.
+ *
+ * @return array
+ */
+function abh_disc_edition_types() {
+	return array(
+		"original"  => "Original edition",
+		"reissue"   => "Reissue",
+		"repackage" => "Repackage",
+	);
+}
+
+function abh_disc_edition_type_label( $key ) {
+	$types = abh_disc_edition_types();
+	$key   = sanitize_key( (string) $key );
+	return isset( $types[ $key ] ) ? $types[ $key ] : "";
+}
+
+function abh_disc_edition_type_key( $value ) {
+	$key = sanitize_key( (string) $value );
+	$map = array(
+		"first-pressing" => "original",
+		"first-release"  => "original",
+		"original"       => "original",
+		"re-release"     => "reissue",
+		"rerelease"      => "reissue",
+		"reissue"        => "reissue",
+		"repackaged"     => "repackage",
+		"repackage"      => "repackage",
+	);
+	return isset( $map[ $key ] ) ? $map[ $key ] : "";
+}
+
+/**
+ * The three states a row can be in, and the words the page prints.
+ *
+ * "Unverified" is the default for every row that has not been checked by a
+ * person. A catalog row and an AI row arrive unverified, not because they are
+ * probably wrong but because nobody has confirmed them: the state is a
+ * statement about our evidence, not about the provider's confidence.
+ *
+ * @return array
+ */
+function abh_disc_verification_states() {
+	return array(
+		"unverified" => "Unverified",
+		"verified"   => "Verified",
+		"disputed"   => "Disputed",
+	);
+}
+
+function abh_disc_verification_key( $value ) {
+	$key   = sanitize_key( (string) $value );
+	$state = isset( abh_disc_verification_states()[ $key ] ) ? $key : "";
+	return $state !== "" ? $state : "unverified";
+}
+
+function abh_disc_verification_label( $key ) {
+	$states = abh_disc_verification_states();
+	$key    = abh_disc_verification_key( $key );
+	return isset( $states[ $key ] ) ? $states[ $key ] : $states["unverified"];
+}
+
+/**
+ * A catalog or SKU number, kept as the label prints it.
+ *
+ * Barcodes did not exist for most of the formats this catalog covers, so a
+ * catalog number is the canonical identifier for a LaserDisc, VHS, Betamax, or
+ * early DVD. Case and punctuation are part of how a label writes it ("BFIB1234"
+ * and "BFI BFIB 1234" can both be real), so the display value is left alone;
+ * only identity comparisons use abh_disc_catalog_key().
+ *
+ * @param string $value
+ * @return string
+ */
+function abh_disc_catalog_number( $value ) {
+	$text = sanitize_text_field( (string) $value );
+	$text = trim( preg_replace( "/\s+/", " ", $text ) );
+	if ( $text === "" || abh_disc_placeholder_text( $text ) ) {
+		return "";
+	}
+	$max = 64;
+	if ( function_exists( "mb_strlen" ) && mb_strlen( $text ) > $max ) {
+		$text = mb_substr( $text, 0, $max );
+	} elseif ( strlen( $text ) > $max ) {
+		$text = substr( $text, 0, $max );
+	}
+	return trim( $text );
+}
+
+function abh_disc_catalog_key( $value ) {
+	$text = strtoupper( abh_disc_catalog_number( $value ) );
+	return preg_replace( "/[^A-Z0-9]/", "", $text );
+}
+
+function abh_disc_limited_flag( $value ) {
+	if ( is_bool( $value ) ) {
+		return $value ? "1" : "";
+	}
+	$text = strtolower( trim( (string) $value ) );
+	return in_array( $text, array( "1", "true", "yes", "on", "limited" ), true ) ? "1" : "";
+}
+
+function abh_disc_run_size( $value ) {
+	$digits = preg_replace( "/\D/", "", (string) $value );
+	if ( $digits === "" ) {
+		return "";
+	}
+	$n = (int) $digits;
+	return ( $n >= 1 && $n <= 1000000 ) ? (string) $n : "";
+}
+
+function abh_disc_runtime_minutes( $value ) {
+	$text = trim( (string) $value );
+	if ( $text === "" || ! preg_match( "/^(\d{1,4})(?:\s*(?:min|mins|minutes))?$/i", $text, $match ) ) {
+		return "";
+	}
+	$n = (int) $match[1];
+	return ( $n >= 1 && $n <= 1500 ) ? (string) $n : "";
+}
+
+function abh_disc_short_text( $value, $max = 240 ) {
+	$text = sanitize_text_field( (string) $value );
+	$text = trim( preg_replace( "/\s+/", " ", $text ) );
+	if ( $text === "" || abh_disc_placeholder_text( $text ) ) {
+		return "";
+	}
+	if ( function_exists( "mb_strlen" ) && mb_strlen( $text ) > $max ) {
+		$text = mb_substr( $text, 0, $max );
+	} elseif ( strlen( $text ) > $max ) {
+		$text = substr( $text, 0, $max );
+	}
+	return trim( $text );
+}
+
+/**
+ * A row's evidence, kept apart from its facts.
+ *
+ * The provider and source URL already say where a row was discovered. This is
+ * the later, human claim: someone checked it, or someone found a contradiction.
+ * The URL and note are the trail behind that claim, so a verified badge is never
+ * just an assertion with nothing behind it.
+ *
+ * @param array $src
+ * @return array state, url, note
+ */
+function abh_disc_verification( $src ) {
+	$src   = is_array( $src ) ? $src : array();
+	$state = isset( $src["verification"] ) ? abh_disc_verification_key( $src["verification"] ) : "unverified";
+	$url   = isset( $src["verification_url"] ) ? abh_disc_source_url( $src["verification_url"] ) : "";
+	$note  = isset( $src["verification_note"] ) ? sanitize_textarea_field( wp_unslash( (string) $src["verification_note"] ) ) : "";
+	$note  = trim( preg_replace( "/\s+/", " ", $note ) );
+	if ( $note !== "" && function_exists( "mb_strlen" ) && mb_strlen( $note ) > 280 ) {
+		$note = trim( mb_substr( $note, 0, 280 ) );
+	} elseif ( $note !== "" && strlen( $note ) > 280 ) {
+		$note = trim( substr( $note, 0, 280 ) );
+	}
+	// A confident state without a trail is exactly the failure this field is
+	// meant to prevent. Reviewing a copy in hand still needs the note "In hand"
+	// (or a page); without either, the row stays unverified.
+	if ( $state !== "unverified" && $url === "" && $note === "" ) {
+		$state = "unverified";
+	}
+	return array(
+		"state" => $state,
+		"url"   => $url,
+		"note"  => $note,
+	);
+}
+
+function abh_disc_verification_from_post( $disc_id ) {
+	$disc_id = (int) $disc_id;
+	if ( $disc_id < 1 ) {
+		$verification = array( "state" => "unverified", "url" => "", "note" => "" );
+	} else {
+		$verification = abh_disc_verification(
+			array(
+				"verification"      => abh_disc_meta( $disc_id, "abh_disc_verification" ),
+				"verification_url"  => abh_disc_meta( $disc_id, "abh_disc_verification_url" ),
+				"verification_note" => abh_disc_meta( $disc_id, "abh_disc_verification_note" ),
+			)
+		);
+	}
+	// Two shapes, one reader: state/url/note is how a display reads the record,
+	// and the verification_* keys are what the staff row posts back. Returning
+	// both keeps a saved claim from turning into an empty select in the editor.
+	return array_merge(
+		$verification,
+		array(
+			"verification"      => $verification["state"],
+			"verification_url"  => $verification["url"],
+			"verification_note" => $verification["note"],
+		)
+	);
+}
+
+function abh_disc_write_verification( $disc_id, $verification, $user_id = 0 ) {
+	$disc_id      = (int) $disc_id;
+	$verification = is_array( $verification ) ? $verification : array();
+	if ( $disc_id < 1 ) {
+		return;
+	}
+	$state = isset( $verification["state"] ) ? abh_disc_verification_key( $verification["state"] ) : "unverified";
+	$url   = isset( $verification["url"] ) ? abh_disc_source_url( $verification["url"] ) : "";
+	$note  = isset( $verification["note"] ) ? sanitize_textarea_field( (string) $verification["note"] ) : "";
+	update_post_meta( $disc_id, "abh_disc_verification", $state );
+	update_post_meta( $disc_id, "abh_disc_verification_url", $url );
+	update_post_meta( $disc_id, "abh_disc_verification_note", $note );
+	if ( $state === "unverified" ) {
+		delete_post_meta( $disc_id, "abh_disc_verified_at" );
+		delete_post_meta( $disc_id, "abh_disc_verified_by" );
+		return;
+	}
+	$user_id = $user_id ? (int) $user_id : get_current_user_id();
+	update_post_meta( $disc_id, "abh_disc_verified_at", time() );
+	if ( $user_id > 0 ) {
+		update_post_meta( $disc_id, "abh_disc_verified_by", $user_id );
+	}
+}
+
+/**
+ * The human-facing provenance line for a row.
+ *
+ * The verification source wins when there is one, because that is the page a
+ * person checked. Otherwise the discovery source is shown, or the row says that
+ * no source was recorded. A note can stand in for a URL when the evidence is a
+ * copy in hand or a conversation with a label.
+ *
+ * @param int $disc_id
+ * @return string
+ */
+function abh_disc_trust_html( $disc_id ) {
+	$disc_id = (int) $disc_id;
+	if ( $disc_id < 1 ) {
+		return "";
+	}
+	$verification = abh_disc_verification_from_post( $disc_id );
+	$provenance   = abh_disc_provenance_from_post( $disc_id );
+	$state        = $verification["state"];
+	$url          = $verification["url"];
+	$note         = $verification["note"];
+	$label        = "";
+	if ( $url !== "" ) {
+		$host  = wp_parse_url( $url, PHP_URL_HOST );
+		$label = is_string( $host ) && $host !== "" ? $host : "verification source";
+	} elseif ( $provenance["source_url"] !== "" ) {
+		$url   = $provenance["source_url"];
+		$label = abh_disc_provenance_label( $provenance );
+	}
+	if ( $label === "" ) {
+		$label = abh_disc_provenance_label( $provenance );
+	}
+	$html  = '<p class="abh-disc-trust">';
+	$html .= '<span class="abh-disc-status abh-disc-status--' . esc_attr( $state ) . '">' . esc_html( abh_disc_verification_label( $state ) ) . "</span>";
+	if ( $url !== "" ) {
+		$html .= '<a class="abh-disc-trust-source" href="' . esc_url( $url ) . '" target="_blank" rel="noopener noreferrer">' . esc_html( $label !== "" ? $label : "source" ) . "</a>";
+	} elseif ( $label !== "" ) {
+		$html .= '<span class="abh-disc-trust-source">' . esc_html( $label ) . "</span>";
+	} else {
+		$html .= '<span class="abh-disc-trust-source abh-disc-trust-source--none">No source recorded</span>';
+	}
+	if ( $note !== "" ) {
+		$html .= '<span class="abh-disc-trust-note">' . esc_html( $note ) . "</span>";
+	}
+	return $html . "</p>";
+}
+
 add_action(
 	"init",
 	function () {
@@ -151,18 +425,24 @@ function abh_disc_raw_field( $src, $key ) {
  * @param int    $movie_id
  * @param array  $terms Terms as they appear on the row, in order.
  * @param string $upc
+ * @param string $catalog Catalog number, the canonical identifier for pre-barcode formats.
  * @return string
  */
-function abh_disc_google_search_url( $movie_id, $terms, $upc = "" ) {
-	$upc = preg_replace( "/[^0-9]/", "", (string) $upc );
+function abh_disc_google_search_url( $movie_id, $terms, $upc = "", $catalog = "" ) {
+	$upc     = preg_replace( "/[^0-9]/", "", (string) $upc );
+	$catalog = abh_disc_catalog_number( $catalog );
 	if ( $upc !== "" ) {
 		$query = $upc;
 	} else {
 		$parts = array();
-		foreach ( (array) $terms as $term ) {
-			$term = trim( preg_replace( "/\s+/", " ", wp_strip_all_tags( (string) $term ) ) );
-			if ( $term !== "" && ! in_array( $term, $parts, true ) ) {
-				$parts[] = $term;
+		if ( $catalog !== "" ) {
+			$parts[] = $catalog;
+		} else {
+			foreach ( (array) $terms as $term ) {
+				$term = trim( preg_replace( "/\s+/", " ", wp_strip_all_tags( (string) $term ) ) );
+				if ( $term !== "" && ! in_array( $term, $parts, true ) ) {
+					$parts[] = $term;
+				}
 			}
 		}
 		$title = trim( (string) get_post_meta( (int) $movie_id, "cf_movie_name", true ) );
@@ -376,16 +656,39 @@ function abh_disc_sanitize_fields( $src ) {
 		$upc = "";
 	}
 
+	$catalog_number = abh_disc_catalog_number( abh_disc_raw_field( $src, "catalog_number" ) );
+	$edition_raw    = abh_disc_raw_field( $src, "edition_type" );
+	$edition_type   = abh_disc_edition_type_key( $edition_raw );
+	$limited        = abh_disc_limited_flag( abh_disc_raw_field( $src, "limited" ) );
+	// Some sources use "limited" as the edition type. It is not one: a limited
+	// run can be an original pressing or a reissue, so keep the run fact and
+	// leave the relationship empty rather than inventing a fourth type.
+	if ( sanitize_key( $edition_raw ) === "limited" ) {
+		$limited = "1";
+	}
+	$run_size = abh_disc_run_size( abh_disc_raw_field( $src, "run_size" ) );
+	if ( $run_size !== "" ) {
+		$limited = "1";
+	}
+
 	return array(
-		"format"       => $format,
-		"format_label" => $format !== "" ? $formats[ $format ] : "",
-		"country"      => $country,
-		"region"       => $region,
-		"label"        => $label,
-		"set"          => $set,
-		"year"         => $year,
-		"upc"          => $upc,
-		"discs"        => abh_disc_normalize_discs( abh_disc_raw_field( $src, "discs" ) ),
+		"format"         => $format,
+		"format_label"   => $format !== "" ? $formats[ $format ] : "",
+		"country"        => $country,
+		"region"         => $region,
+		"label"          => $label,
+		"set"            => $set,
+		"year"           => $year,
+		"upc"            => $upc,
+		"catalog_number" => $catalog_number,
+		"edition_type"   => $edition_type,
+		"limited"        => $limited,
+		"run_size"       => $run_size,
+		"transfer"       => abh_disc_short_text( abh_disc_raw_field( $src, "transfer" ), 240 ),
+		"mastering"      => abh_disc_short_text( abh_disc_raw_field( $src, "mastering" ), 240 ),
+		"cut"            => abh_disc_short_text( abh_disc_raw_field( $src, "cut" ), 120 ),
+		"runtime"        => abh_disc_runtime_minutes( abh_disc_raw_field( $src, "runtime" ) ),
+		"discs"          => abh_disc_normalize_discs( abh_disc_raw_field( $src, "discs" ) ),
 	);
 }
 
@@ -458,6 +761,31 @@ function abh_disc_validate_fields( $fields, $raw = array() ) {
 	}
 	if ( $upc_raw !== "" && ! in_array( strlen( $upc_raw ), array( 8, 12, 13, 14 ), true ) ) {
 		return "UPC must be 8, 12, 13, or 14 digits.";
+	}
+	$catalog_raw = abh_disc_raw_field( $raw, "catalog_number" );
+	if ( $catalog_raw !== "" && abh_disc_catalog_number( $catalog_raw ) === "" ) {
+		return "Catalog number is not usable.";
+	}
+	$catalog_clean = trim( preg_replace( "/\s+/", " ", sanitize_text_field( $catalog_raw ) ) );
+	$catalog_len   = function_exists( "mb_strlen" ) ? mb_strlen( $catalog_clean ) : strlen( $catalog_clean );
+	if ( $catalog_len > 64 ) {
+		return "Catalog number must be 64 characters or fewer.";
+	}
+	$run_raw = abh_disc_raw_field( $raw, "run_size" );
+	if ( $run_raw !== "" && abh_disc_run_size( $run_raw ) === "" ) {
+		return "Limited run size must be between 1 and 1,000,000.";
+	}
+	$runtime_raw = abh_disc_raw_field( $raw, "runtime" );
+	if ( $runtime_raw !== "" && abh_disc_runtime_minutes( $runtime_raw ) === "" ) {
+		return "Runtime must be between 1 and 1,500 minutes.";
+	}
+	$verification_raw = abh_disc_raw_field( $raw, "verification" );
+	$verification_key = sanitize_key( $verification_raw );
+	if ( $verification_raw !== "" && ! isset( abh_disc_verification_states()[ $verification_key ] ) ) {
+		return "Choose verified, unverified, or disputed.";
+	}
+	if ( abh_disc_raw_field( $raw, "verification_url" ) !== "" && abh_disc_source_url( abh_disc_raw_field( $raw, "verification_url" ) ) === "" ) {
+		return "Verification source must be an http or https page.";
 	}
 	if ( $fields["country"] === "" ) {
 		$submitted = abh_disc_raw_field( $raw, "country" );
@@ -1090,6 +1418,12 @@ function abh_disc_set_key( $fields ) {
 	if ( $set === "" ) {
 		return "";
 	}
+	// A catalog number is the canonical identifier for pre-barcode formats, so
+	// a boxed LaserDisc or VHS set keys by it before either a UPC or a name.
+	$catalog = abh_disc_catalog_key( isset( $fields["catalog_number"] ) ? $fields["catalog_number"] : "" );
+	if ( $catalog !== "" ) {
+		return "cat:" . $catalog;
+	}
 	$upc = abh_disc_upc_key( isset( $fields["upc"] ) ? $fields["upc"] : "" );
 	if ( $upc !== "" ) {
 		return "upc:" . $upc;
@@ -1226,6 +1560,14 @@ function abh_edition_share( $disc_id, $movie_ids, $args = array() ) {
 	$dry    = ! empty( $args["dry_run"] );
 	$home   = (int) $disc->post_parent;
 	$author = isset( $args["author"] ) ? (int) $args["author"] : get_current_user_id();
+	// The same physical box is on every film it holds, so its source and any
+	// human verification travel with it rather than arriving as ten unverified
+	// copies of one checked row.
+	$share_fields = array_merge(
+		$fields,
+		abh_disc_provenance_from_post( $disc_id ),
+		abh_disc_verification_from_post( $disc_id )
+	);
 	foreach ( (array) $movie_ids as $movie_id ) {
 		$movie_id = (int) $movie_id;
 		if ( $movie_id < 1 ) {
@@ -1269,7 +1611,7 @@ function abh_edition_share( $disc_id, $movie_ids, $args = array() ) {
 		}
 		$new_id = abh_add_edition(
 			$movie_id,
-			$fields,
+			$share_fields,
 			array(
 				"source" => "staff",
 				"author" => $author,
@@ -1302,6 +1644,23 @@ function abh_edition_likely_duplicate( $a, $b ) {
 	$b_upc = abh_edition_value_filled( $b["upc"], "upc" );
 	if ( $a_upc && $b_upc ) {
 		return abh_disc_upc_key( $a["upc"] ) === abh_disc_upc_key( $b["upc"] );
+	}
+	// A catalog number is the canonical identifier where no barcode exists. Two
+	// rows with different catalog numbers are different objects even when the
+	// label, format, country and year are identical; that is exactly the two
+	// Indicator pressings a flat row used to collapse.
+	$a_cat = abh_disc_catalog_key( $a["catalog_number"] );
+	$b_cat = abh_disc_catalog_key( $b["catalog_number"] );
+	if ( $a_cat !== "" && $b_cat !== "" ) {
+		return $a_cat === $b_cat;
+	}
+	// A confirmed relationship or run is also a difference, not a blank to fill.
+	foreach ( array( "edition_type", "limited", "run_size", "transfer", "mastering", "cut", "runtime" ) as $key ) {
+		$a_val = abh_edition_field_value( $a, $key );
+		$b_val = abh_edition_field_value( $b, $key );
+		if ( abh_edition_value_filled( $a_val, $key ) && abh_edition_value_filled( $b_val, $key ) && $a_val !== $b_val ) {
+			return false;
+		}
 	}
 	if ( ! abh_edition_labels_compatible( $a["label"], $b["label"] ) ) {
 		return false;
@@ -1359,13 +1718,22 @@ function abh_edition_enrich_ids( $ids, $fields ) {
 function abh_edition_identity( $fields ) {
 	$fields = abh_disc_sanitize_fields( $fields );
 	return array(
-		"format"  => $fields["format"],
-		"year"    => $fields["year"],
-		"country" => $fields["country"],
-		"label"   => abh_edition_norm_label( $fields["label"] ),
+		"format"         => $fields["format"],
+		"year"           => $fields["year"],
+		"country"        => $fields["country"],
+		"label"          => abh_edition_norm_label( $fields["label"] ),
 		// The barcode answers as the product, not as the string it was typed as,
 		// so a reject key and a match agree across UPC-A and its EAN-13 form.
-		"upc"     => abh_disc_upc_key( $fields["upc"] ),
+		"upc"            => abh_disc_upc_key( $fields["upc"] ),
+		// Pre-barcode formats need a canonical identifier of their own.
+		"catalog_number" => abh_disc_catalog_key( $fields["catalog_number"] ),
+		"edition_type"   => $fields["edition_type"],
+		"limited"        => $fields["limited"],
+		"run_size"       => $fields["run_size"],
+		"transfer"       => $fields["transfer"],
+		"mastering"      => $fields["mastering"],
+		"cut"            => $fields["cut"],
+		"runtime"        => $fields["runtime"],
 	);
 }
 
@@ -1373,14 +1741,22 @@ function abh_edition_fields_from_post( $disc_id ) {
 	$disc_id = (int) $disc_id;
 	return abh_disc_sanitize_fields(
 		array(
-			"format"  => abh_disc_meta( $disc_id, "abh_disc_format" ),
-			"country" => abh_disc_meta( $disc_id, "abh_disc_country" ),
-			"region"  => abh_disc_meta( $disc_id, "abh_disc_region" ),
-			"label"   => abh_disc_meta( $disc_id, "abh_disc_label" ),
-			"set"     => abh_disc_meta( $disc_id, "abh_disc_set" ),
-			"year"    => abh_disc_meta( $disc_id, "abh_disc_year" ),
-			"upc"     => abh_disc_meta( $disc_id, "abh_disc_upc" ),
-			"discs"   => abh_disc_meta( $disc_id, "abh_disc_discs" ),
+			"format"         => abh_disc_meta( $disc_id, "abh_disc_format" ),
+			"country"        => abh_disc_meta( $disc_id, "abh_disc_country" ),
+			"region"         => abh_disc_meta( $disc_id, "abh_disc_region" ),
+			"label"          => abh_disc_meta( $disc_id, "abh_disc_label" ),
+			"set"            => abh_disc_meta( $disc_id, "abh_disc_set" ),
+			"year"           => abh_disc_meta( $disc_id, "abh_disc_year" ),
+			"upc"            => abh_disc_meta( $disc_id, "abh_disc_upc" ),
+			"catalog_number" => abh_disc_meta( $disc_id, "abh_disc_catalog_number" ),
+			"edition_type"   => abh_disc_meta( $disc_id, "abh_disc_edition_type" ),
+			"limited"        => abh_disc_meta( $disc_id, "abh_disc_limited" ),
+			"run_size"       => abh_disc_meta( $disc_id, "abh_disc_run_size" ),
+			"transfer"       => abh_disc_meta( $disc_id, "abh_disc_transfer" ),
+			"mastering"      => abh_disc_meta( $disc_id, "abh_disc_mastering" ),
+			"cut"            => abh_disc_meta( $disc_id, "abh_disc_cut" ),
+			"runtime"        => abh_disc_meta( $disc_id, "abh_disc_runtime" ),
+			"discs"          => abh_disc_meta( $disc_id, "abh_disc_discs" ),
 		)
 	);
 }
@@ -1390,16 +1766,21 @@ function abh_edition_identity_from_post( $disc_id ) {
 }
 
 function abh_edition_reject_key( $fields ) {
-	$ident = abh_edition_identity( $fields );
-	return $ident["format"] . "\n" . $ident["year"] . "\n" . $ident["country"] . "\n" . $ident["label"] . "\n" . $ident["upc"];
+	return implode( "\n", array_values( abh_edition_identity( $fields ) ) );
 }
 
 function abh_edition_matches( $have_fields, $want_fields ) {
 	$have_fields = abh_disc_sanitize_fields( $have_fields );
 	$want_fields = abh_disc_sanitize_fields( $want_fields );
+	if ( $have_fields["format"] === "" || $want_fields["format"] === "" || $have_fields["format"] !== $want_fields["format"] ) {
+		return false;
+	}
 	$have        = abh_edition_identity( $have_fields );
 	$want        = abh_edition_identity( $want_fields );
 	if ( $want["upc"] !== "" && $have["upc"] !== "" && $want["upc"] === $have["upc"] ) {
+		return true;
+	}
+	if ( $want["catalog_number"] !== "" && $have["catalog_number"] !== "" && $want["catalog_number"] === $have["catalog_number"] ) {
 		return true;
 	}
 	return abh_edition_same_family( $have_fields, $want_fields );
@@ -1521,8 +1902,20 @@ function abh_edition_summary_line( $fields ) {
 	if ( ! empty( $fields['year'] ) ) {
 		$bits[] = (string) $fields['year'];
 	}
+	if ( ! empty( $fields['catalog_number'] ) ) {
+		$bits[] = 'Cat. ' . (string) $fields['catalog_number'];
+	}
 	if ( ! empty( $fields['upc'] ) ) {
 		$bits[] = 'UPC ' . (string) $fields['upc'];
+	}
+	if ( ! empty( $fields['edition_type'] ) && function_exists( 'abh_disc_edition_type_label' ) ) {
+		$kind = abh_disc_edition_type_label( $fields['edition_type'] );
+		if ( $kind !== '' ) {
+			$bits[] = $kind;
+		}
+	}
+	if ( ! empty( $fields['limited'] ) ) {
+		$bits[] = ! empty( $fields['run_size'] ) ? 'Limited to ' . number_format_i18n( (int) $fields['run_size'] ) : 'Limited edition';
 	}
 	return implode( ' · ', $bits );
 }
@@ -1618,9 +2011,15 @@ function abh_edition_annotate_search( $movie_id, $editions ) {
 			$fields           = array_merge( abh_edition_geography_guard( $fields, $have['fields'] ), $provenance );
 			$fields['saved']    = $have['fields'];
 			$fields['saved_id'] = $have['id'];
-			// What is already on file keeps its own provenance, which is what the
-			// editor shows when it restores a saved row beside the new one.
-			$fields['saved'] = array_merge( $fields['saved'], abh_disc_provenance_from_post( $have['id'] ) );
+			// What is already on file keeps its own provenance and its human
+			// verification, which is what the editor shows when it restores a
+			// saved row beside the new one. Losing the state here would let the
+			// next save silently turn a verified row unverified.
+			$fields['saved'] = array_merge(
+				$fields['saved'],
+				abh_disc_provenance_from_post( $have['id'] ),
+				abh_disc_verification_from_post( $have['id'] )
+			);
 			$fields['saved']['source_label'] = abh_disc_provenance_label( $fields['saved'] );
 		}
 		if ( $alt && ! abh_edition_fields_equal( $fields, $alt ) ) {
@@ -1709,6 +2108,12 @@ function abh_edition_value_filled( $value, $key ) {
 	if ( $key === "discs" ) {
 		return $value !== "" && ! abh_edition_discs_is_generic( $value );
 	}
+	if ( $key === "limited" ) {
+		return $value === "1";
+	}
+	if ( $key === "edition_type" ) {
+		return $value !== "";
+	}
 	return $value !== "";
 }
 
@@ -1721,7 +2126,22 @@ function abh_edition_discs_is_generic( $value ) {
 }
 
 function abh_edition_detail_keys() {
-	return array( "year", "country", "label", "region", "upc", "discs" );
+	return array(
+		"year",
+		"country",
+		"label",
+		"region",
+		"upc",
+		"catalog_number",
+		"edition_type",
+		"limited",
+		"run_size",
+		"transfer",
+		"mastering",
+		"cut",
+		"runtime",
+		"discs",
+	);
 }
 
 function abh_edition_field_value( $fields, $key ) {
@@ -1730,6 +2150,12 @@ function abh_edition_field_value( $fields, $key ) {
 	}
 	if ( $key === "country" ) {
 		return abh_disc_match_country( isset( $fields[ $key ] ) ? $fields[ $key ] : "" );
+	}
+	if ( $key === "catalog_number" ) {
+		return abh_disc_catalog_key( isset( $fields[ $key ] ) ? $fields[ $key ] : "" );
+	}
+	if ( $key === "limited" ) {
+		return abh_disc_limited_flag( isset( $fields[ $key ] ) ? $fields[ $key ] : "" );
 	}
 	return isset( $fields[ $key ] ) ? trim( (string) $fields[ $key ] ) : "";
 }
@@ -1792,12 +2218,14 @@ function abh_edition_identities_match( $have, $want, $subset = true ) {
 function abh_edition_fields_equal( $a, $b ) {
 	$a = abh_disc_sanitize_fields( $a );
 	$b = abh_disc_sanitize_fields( $b );
-	foreach ( array( "format", "country", "region", "year", "upc", "discs", "set" ) as $key ) {
-		if ( (string) $a[ $key ] !== (string) $b[ $key ] ) {
+	foreach ( array_merge( array( "format", "set" ), abh_edition_detail_keys() ) as $key ) {
+		$a_val = abh_edition_field_value( $a, $key );
+		$b_val = abh_edition_field_value( $b, $key );
+		if ( (string) $a_val !== (string) $b_val ) {
 			return false;
 		}
 	}
-	return abh_edition_norm_label( $a["label"] ) === abh_edition_norm_label( $b["label"] );
+	return true;
 }
 
 /**
@@ -1919,21 +2347,29 @@ function abh_edition_year_plausible( $year, $format ) {
 function abh_edition_merge_fields( $base, $extra ) {
 	$base  = abh_disc_sanitize_fields( $base );
 	$extra = abh_disc_sanitize_fields( $extra );
-	if ( abh_edition_value_filled( $extra["upc"], "upc" ) && ! abh_edition_value_filled( $base["upc"], "upc" ) ) {
+	$base_upc = abh_edition_value_filled( $base["upc"], "upc" );
+	$extra_upc = abh_edition_value_filled( $extra["upc"], "upc" );
+	$base_cat  = abh_disc_catalog_key( $base["catalog_number"] ) !== "";
+	$extra_cat = abh_disc_catalog_key( $extra["catalog_number"] ) !== "";
+	if ( ( $extra_upc && ! $base_upc ) || ( ! $base_upc && ! $extra_upc && $extra_cat && ! $base_cat ) ) {
 		$swap  = $base;
 		$base  = $extra;
 		$extra = $swap;
 	}
 	$label = abh_edition_choose_label( $base["label"], $extra["label"] );
-	foreach ( array( "country", "region", "year", "upc", "discs", "set" ) as $key ) {
-		if ( abh_edition_value_filled( $base[ $key ], $key ) ) {
+	foreach ( abh_edition_detail_keys() as $key ) {
+		if ( ! array_key_exists( $key, $base ) || abh_edition_value_filled( abh_edition_field_value( $base, $key ), $key ) ) {
 			continue;
 		}
-		if ( abh_edition_value_filled( $extra[ $key ], $key ) && abh_edition_fill_guard( $base, $key, $extra[ $key ] ) ) {
+		if ( array_key_exists( $key, $extra ) && abh_edition_value_filled( abh_edition_field_value( $extra, $key ), $key ) && abh_edition_fill_guard( $base, $key, $extra[ $key ] ) ) {
 			$base[ $key ] = $extra[ $key ];
 		}
 	}
 	$base["label"] = $label;
+	$base["set"]   = isset( $base["set"] ) ? $base["set"] : "";
+	if ( $base["set"] === "" && isset( $extra["set"] ) && $extra["set"] !== "" ) {
+		$base["set"] = $extra["set"];
+	}
 	return abh_disc_sanitize_fields( $base );
 }
 
@@ -2044,6 +2480,11 @@ function abh_add_edition( $movie_id, $fields, $args = array() ) {
 	if ( $source === "" ) {
 		$source = "member";
 	}
+	$verification = abh_disc_verification( $fields );
+	if ( $source !== "staff" ) {
+		// A catalog or member row is evidence to check, never a verification.
+		$verification = array( "state" => "unverified", "url" => "", "note" => "" );
+	}
 	if ( $source === "staff" ) {
 		abh_edition_clear_rejected( $movie_id, $fields );
 	} elseif ( $source !== "member" && abh_edition_is_rejected( $movie_id, $fields ) ) {
@@ -2110,6 +2551,7 @@ function abh_add_edition( $movie_id, $fields, $args = array() ) {
 	abh_disc_write_fields( $disc_id, $fields );
 	update_post_meta( $disc_id, "abh_disc_source", $source !== "" ? $source : "member" );
 	abh_disc_record_provenance( $disc_id, $provenance );
+	abh_disc_write_verification( $disc_id, $verification, $author );
 	if ( $source === "member" ) {
 		abh_edition_clear_rejected( $movie_id, $fields );
 	}
@@ -2239,12 +2681,21 @@ function abh_disc_create( $movie_id, $fields, $args = array() ) {
 
 function abh_disc_write_fields( $disc_id, $fields ) {
 	$disc_id = (int) $disc_id;
+	$fields  = abh_disc_sanitize_fields( is_array( $fields ) ? $fields : array() );
 	update_post_meta( $disc_id, "abh_disc_format", $fields["format"] );
 	update_post_meta( $disc_id, "abh_disc_country", $fields["country"] );
 	update_post_meta( $disc_id, "abh_disc_region", $fields["region"] );
 	update_post_meta( $disc_id, "abh_disc_label", $fields["label"] );
 	update_post_meta( $disc_id, "abh_disc_year", $fields["year"] );
 	update_post_meta( $disc_id, "abh_disc_upc", $fields["upc"] );
+	update_post_meta( $disc_id, "abh_disc_catalog_number", $fields["catalog_number"] );
+	update_post_meta( $disc_id, "abh_disc_edition_type", $fields["edition_type"] );
+	update_post_meta( $disc_id, "abh_disc_limited", $fields["limited"] );
+	update_post_meta( $disc_id, "abh_disc_run_size", $fields["run_size"] );
+	update_post_meta( $disc_id, "abh_disc_transfer", $fields["transfer"] );
+	update_post_meta( $disc_id, "abh_disc_mastering", $fields["mastering"] );
+	update_post_meta( $disc_id, "abh_disc_cut", $fields["cut"] );
+	update_post_meta( $disc_id, "abh_disc_runtime", $fields["runtime"] );
 	update_post_meta( $disc_id, "abh_disc_discs", isset( $fields["discs"] ) ? $fields["discs"] : "" );
 	update_post_meta( $disc_id, "abh_disc_set", isset( $fields["set"] ) ? $fields["set"] : "" );
 	update_post_meta( $disc_id, "abh_disc_set_key", abh_disc_set_key( $fields ) );
@@ -2271,13 +2722,32 @@ function abh_disc_update( $movie_id, $disc_id, $fields ) {
 	// and only ever fills a blank. A row an editor retypes keeps the page it was
 	// found on; a row that had none takes the one its first search brought.
 	$provenance = abh_disc_provenance( $fields );
-	$fields     = abh_disc_sanitize_fields( $fields );
+	// Verification is a human claim, not a catalog field. A search row carries no
+	// verification keys, so an update from a search must preserve what a person
+	// already recorded. The staff editor and the disc admin screen post the keys
+	// explicitly, including "unverified", which is how a claim is withdrawn.
+	$verification_posted = array_key_exists( "verification", $fields )
+		|| array_key_exists( "verification_url", $fields )
+		|| array_key_exists( "verification_note", $fields );
+	$verification = $verification_posted
+		? abh_disc_verification(
+			array(
+				"verification"      => isset( $fields["verification"] ) ? $fields["verification"] : "",
+				"verification_url"  => isset( $fields["verification_url"] ) ? $fields["verification_url"] : "",
+				"verification_note" => isset( $fields["verification_note"] ) ? $fields["verification_note"] : "",
+			)
+		)
+		: null;
+	$fields = abh_disc_sanitize_fields( $fields );
 	if ( $fields["format"] === "" ) {
 		return 0;
 	}
 	$previous_set_key = abh_disc_meta( $disc_id, "abh_disc_set_key" );
 	abh_disc_write_fields( $disc_id, $fields );
 	abh_disc_record_provenance( $disc_id, $provenance );
+	if ( $verification !== null ) {
+		abh_disc_write_verification( $disc_id, $verification );
+	}
 	abh_disc_record_edit( $disc_id );
 	// A box set is one object told fifteen times, so the edit is not finished
 	// until the other films holding it agree.
@@ -2678,14 +3148,22 @@ function abh_disc_remove_icon() {
 }
 
 function abh_disc_card_html( $disc, $movie_id ) {
-	$format  = abh_disc_format_label( abh_disc_meta( $disc->ID, "abh_disc_format" ) );
-	$country = abh_disc_country_label( abh_disc_meta( $disc->ID, "abh_disc_country" ) );
-	$region  = abh_disc_region_code( abh_disc_meta( $disc->ID, "abh_disc_region" ) );
-	$label   = abh_disc_meta( $disc->ID, "abh_disc_label" );
-	$year    = abh_disc_meta( $disc->ID, "abh_disc_year" );
-	$upc     = abh_disc_meta( $disc->ID, "abh_disc_upc" );
-	$discs   = abh_disc_normalize_discs( abh_disc_meta( $disc->ID, "abh_disc_discs" ) );
-	$set     = abh_disc_set_name( abh_disc_meta( $disc->ID, "abh_disc_set" ) );
+	$format      = abh_disc_format_label( abh_disc_meta( $disc->ID, "abh_disc_format" ) );
+	$country     = abh_disc_country_label( abh_disc_meta( $disc->ID, "abh_disc_country" ) );
+	$region      = abh_disc_region_code( abh_disc_meta( $disc->ID, "abh_disc_region" ) );
+	$label       = abh_disc_meta( $disc->ID, "abh_disc_label" );
+	$year        = abh_disc_meta( $disc->ID, "abh_disc_year" );
+	$upc         = abh_disc_meta( $disc->ID, "abh_disc_upc" );
+	$catalog     = abh_disc_catalog_number( abh_disc_meta( $disc->ID, "abh_disc_catalog_number" ) );
+	$edition_type = abh_disc_edition_type_label( abh_disc_meta( $disc->ID, "abh_disc_edition_type" ) );
+	$limited     = abh_disc_limited_flag( abh_disc_meta( $disc->ID, "abh_disc_limited" ) );
+	$run_size    = abh_disc_run_size( abh_disc_meta( $disc->ID, "abh_disc_run_size" ) );
+	$transfer    = abh_disc_short_text( abh_disc_meta( $disc->ID, "abh_disc_transfer" ), 240 );
+	$mastering   = abh_disc_short_text( abh_disc_meta( $disc->ID, "abh_disc_mastering" ), 240 );
+	$cut         = abh_disc_short_text( abh_disc_meta( $disc->ID, "abh_disc_cut" ), 120 );
+	$runtime     = abh_disc_runtime_minutes( abh_disc_meta( $disc->ID, "abh_disc_runtime" ) );
+	$discs       = abh_disc_normalize_discs( abh_disc_meta( $disc->ID, "abh_disc_discs" ) );
+	$set         = abh_disc_set_name( abh_disc_meta( $disc->ID, "abh_disc_set" ) );
 
 	if ( abh_disc_placeholder_text( $country ) ) {
 		$country = "";
@@ -2722,13 +3200,17 @@ function abh_disc_card_html( $disc, $movie_id ) {
 		$bits[] = '<span class="abh-disc-year">' . esc_html( $year ) . "</span>";
 		$terms[] = $year;
 	}
+	if ( $catalog !== "" ) {
+		$bits[] = '<span class="abh-disc-catalog">Cat. ' . esc_html( $catalog ) . "</span>";
+		$terms[] = "Cat. " . $catalog;
+	}
 	if ( $upc !== "" ) {
 		$bits[] = '<span class="abh-disc-upc">UPC ' . esc_html( $upc ) . "</span>";
 		$terms[] = "UPC " . $upc;
 	}
 
 	$line = implode( '<span class="abh-disc-sep" aria-hidden="true">·</span>', $bits );
-	$url  = abh_disc_google_search_url( $movie_id, $terms, $upc );
+	$url  = abh_disc_google_search_url( $movie_id, $terms, $upc, $catalog );
 	if ( $url !== "" ) {
 		$line = '<a class="abh-disc-link" href="' . esc_url( $url ) . '" target="_blank" rel="noopener noreferrer" title="Search this edition on Google">' . $line . "</a>";
 	}
@@ -2745,6 +3227,29 @@ function abh_disc_card_html( $disc, $movie_id ) {
 		// disc count: it is not this film's pressing but its share of a set.
 		$html .= '<p class="abh-disc-set">Part of ' . esc_html( $set ) . "</p>";
 	}
+	$edition_bits = array();
+	if ( $edition_type !== "" ) {
+		$edition_bits[] = $edition_type;
+	}
+	if ( $limited !== "" ) {
+		$edition_bits[] = $run_size !== "" ? "Limited to " . number_format_i18n( (int) $run_size ) : "Limited edition";
+	}
+	if ( $cut !== "" ) {
+		$edition_bits[] = $cut;
+	}
+	if ( $runtime !== "" ) {
+		$edition_bits[] = $runtime . " min";
+	}
+	if ( $edition_bits ) {
+		$html .= '<p class="abh-disc-release">' . esc_html( implode( " · ", $edition_bits ) ) . "</p>";
+	}
+	if ( $transfer !== "" ) {
+		$html .= '<p class="abh-disc-transfer"><span>Transfer</span> ' . esc_html( $transfer ) . "</p>";
+	}
+	if ( $mastering !== "" ) {
+		$html .= '<p class="abh-disc-transfer"><span>Master</span> ' . esc_html( $mastering ) . "</p>";
+	}
+	$html .= abh_disc_trust_html( $disc->ID );
 	$shop_fields = array(
 		"format" => abh_disc_meta( $disc->ID, "abh_disc_format" ),
 		"label"  => $label,
@@ -2785,25 +3290,41 @@ function abh_disc_card_html( $disc, $movie_id ) {
 
 function abh_disc_form_values( $disc = null ) {
 	$values = array(
-		"format"  => "",
-		"country" => "",
-		"region"  => "",
-		"label"   => "",
-		"year"    => "",
-		"upc"     => "",
-		"discs"   => "",
+		"format"         => "",
+		"country"        => "",
+		"region"         => "",
+		"label"          => "",
+		"year"           => "",
+		"upc"            => "",
+		"catalog_number" => "",
+		"edition_type"   => "",
+		"limited"        => "",
+		"run_size"       => "",
+		"transfer"       => "",
+		"mastering"      => "",
+		"cut"            => "",
+		"runtime"        => "",
+		"discs"          => "",
 	);
 	if ( ! ( $disc instanceof WP_Post ) ) {
 		return $values;
 	}
-	$country           = abh_disc_match_country( abh_disc_meta( $disc->ID, "abh_disc_country" ) );
-	$values["format"]  = abh_disc_meta( $disc->ID, "abh_disc_format" );
-	$values["country"] = $country;
-	$values["region"]  = abh_disc_match_region( abh_disc_meta( $disc->ID, "abh_disc_region" ) );
-	$values["label"]   = abh_disc_meta( $disc->ID, "abh_disc_label" );
-	$values["year"]    = abh_disc_meta( $disc->ID, "abh_disc_year" );
-	$values["upc"]     = abh_disc_meta( $disc->ID, "abh_disc_upc" );
-	$values["discs"]   = abh_disc_normalize_discs( abh_disc_meta( $disc->ID, "abh_disc_discs" ) );
+	$country                   = abh_disc_match_country( abh_disc_meta( $disc->ID, "abh_disc_country" ) );
+	$values["format"]          = abh_disc_meta( $disc->ID, "abh_disc_format" );
+	$values["country"]         = $country;
+	$values["region"]          = abh_disc_match_region( abh_disc_meta( $disc->ID, "abh_disc_region" ) );
+	$values["label"]           = abh_disc_meta( $disc->ID, "abh_disc_label" );
+	$values["year"]            = abh_disc_meta( $disc->ID, "abh_disc_year" );
+	$values["upc"]             = abh_disc_meta( $disc->ID, "abh_disc_upc" );
+	$values["catalog_number"]  = abh_disc_catalog_number( abh_disc_meta( $disc->ID, "abh_disc_catalog_number" ) );
+	$values["edition_type"]    = abh_disc_edition_type_key( abh_disc_meta( $disc->ID, "abh_disc_edition_type" ) );
+	$values["limited"]         = abh_disc_limited_flag( abh_disc_meta( $disc->ID, "abh_disc_limited" ) );
+	$values["run_size"]        = abh_disc_run_size( abh_disc_meta( $disc->ID, "abh_disc_run_size" ) );
+	$values["transfer"]        = abh_disc_short_text( abh_disc_meta( $disc->ID, "abh_disc_transfer" ), 240 );
+	$values["mastering"]       = abh_disc_short_text( abh_disc_meta( $disc->ID, "abh_disc_mastering" ), 240 );
+	$values["cut"]             = abh_disc_short_text( abh_disc_meta( $disc->ID, "abh_disc_cut" ), 120 );
+	$values["runtime"]         = abh_disc_runtime_minutes( abh_disc_meta( $disc->ID, "abh_disc_runtime" ) );
+	$values["discs"]           = abh_disc_normalize_discs( abh_disc_meta( $disc->ID, "abh_disc_discs" ) );
 	return $values;
 }
 
@@ -2856,11 +3377,34 @@ function abh_disc_form_html( $movie_id, $disc = null ) {
 	$html       .= "</span>";
 	$html       .= '<span class="abh-disc-label-hint">Start typing to pick a saved label, or enter a new one.</span></p>';
 
+	$html .= '<p class="abh-disc-field"><label for="' . esc_attr( $uid ) . '-catalog">Catalog number <span>(optional)</span></label>';
+	$html .= '<input id="' . esc_attr( $uid ) . '-catalog" name="catalog_number" type="text" maxlength="64" autocomplete="off" placeholder="e.g. BFIB1234" value="' . esc_attr( $values["catalog_number"] ) . '" /></p>';
+
 	$html .= '<p class="abh-disc-field"><label for="' . esc_attr( $uid ) . '-year">Release year <span>(optional)</span></label>';
 	$html .= '<input id="' . esc_attr( $uid ) . '-year" name="release_year" type="text" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" autocomplete="off" value="' . esc_attr( $values["year"] ) . '" /></p>';
 
+	$html .= '<p class="abh-disc-field"><label for="' . esc_attr( $uid ) . '-edition-type">Edition type <span>(optional)</span></label>';
+	$html .= '<select id="' . esc_attr( $uid ) . '-edition-type" name="edition_type">';
+	$html .= '<option value="">Not recorded</option>';
+	$html .= abh_edition_admin_options_html( abh_disc_edition_types(), $values["edition_type"] );
+	$html .= "</select></p>";
+
+	$html .= '<p class="abh-disc-field"><label for="' . esc_attr( $uid ) . '-run-size">Limited run size <span>(optional)</span></label>';
+	$html .= '<input id="' . esc_attr( $uid ) . '-run-size" name="run_size" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="7" autocomplete="off" placeholder="e.g. 3000" value="' . esc_attr( $values["run_size"] ) . '" />';
+	$html .= '<label style="display:inline-flex;align-items:center;gap:.35rem;margin-top:.35rem;font-weight:400"><input type="checkbox" name="limited" value="1"' . checked( $values["limited"], "1", false ) . ' /> Limited edition</label></p>';
+
 	$html .= '<p class="abh-disc-field"><label for="' . esc_attr( $uid ) . '-upc">UPC / barcode <span>(optional)</span></label>';
 	$html .= '<input id="' . esc_attr( $uid ) . '-upc" name="upc" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="14" autocomplete="off" value="' . esc_attr( $values["upc"] ) . '" /></p>';
+
+	$html .= '<p class="abh-disc-field"><label for="' . esc_attr( $uid ) . '-cut">Cut / runtime <span>(optional)</span></label>';
+	$html .= '<input id="' . esc_attr( $uid ) . '-cut" name="cut" type="text" maxlength="120" autocomplete="off" placeholder="Director’s cut, theatrical cut…" value="' . esc_attr( $values["cut"] ) . '" />';
+	$html .= '<input id="' . esc_attr( $uid ) . '-runtime" name="runtime" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="4" autocomplete="off" placeholder="Minutes" value="' . esc_attr( $values["runtime"] ) . '" style="margin-top:.35rem" /></p>';
+
+	$html .= '<p class="abh-disc-field"><label for="' . esc_attr( $uid ) . '-transfer">Transfer <span>(optional)</span></label>';
+	$html .= '<input id="' . esc_attr( $uid ) . '-transfer" name="transfer" type="text" maxlength="240" autocomplete="off" placeholder="New 4K restoration from the original camera negative" value="' . esc_attr( $values["transfer"] ) . '" /></p>';
+
+	$html .= '<p class="abh-disc-field"><label for="' . esc_attr( $uid ) . '-mastering">Master lineage <span>(optional)</span></label>';
+	$html .= '<input id="' . esc_attr( $uid ) . '-mastering" name="mastering" type="text" maxlength="240" autocomplete="off" placeholder="Scan, restoration, and mastering chain" value="' . esc_attr( $values["mastering"] ) . '" /></p>';
 
 	$html .= '<p class="abh-disc-field abh-disc-discs-field"><label for="' . esc_attr( $uid ) . '-discs">Discs <span>(optional)</span></label>';
 	$html .= '<input id="' . esc_attr( $uid ) . '-discs" name="discs" type="text" maxlength="' . (int) ( function_exists( "abh_disc_discs_max" ) ? abh_disc_discs_max() : 200 ) . '" autocomplete="off" placeholder="Three-disc set (1 BD-100, 2 BD-50)" value="' . esc_attr( $values["discs"] ) . '" /></p>';
@@ -3114,6 +3658,7 @@ function abh_disc_markup( $movie_id = 0 ) {
 	$open   = ( ( $code === "error" && abh_disc_request_id() < 1 ) || $code === "label_hidden" ) ? " open" : "";
 	$html   = '<section class="abh-discs" id="abh-discs" aria-label="Physical media">';
 	$html  .= '<style>.abh-disc-fb-notes,.abh-disc-fb-notes p{float:none!important;word-spacing:normal!important;letter-spacing:normal!important}.abh-disc-shop{color:#2A4657!important;font-size:.8rem;font-weight:700;text-decoration:underline!important;text-underline-offset:2px;background:none!important;padding:0!important}.abh-disc-shop:hover,.abh-disc-shop:focus{color:#D48B1F!important}.abh-disc-ebay-note{margin:8px 0 0;color:#919191;font-size:.72rem;line-height:1.3}.abh-disc-toolbar{display:flex;align-items:flex-start;flex-wrap:wrap;gap:.35rem 1.35rem;margin:8px 0 0}.abh-disc-toolbar .abh-disc-add{margin:0;flex:1 1 auto;min-width:0}.abh-disc-toolbar .abh-discs-login{margin:0;flex:0 1 auto}.abh-disc-correct{flex:0 0 auto;font-size:.88rem;font-weight:600;color:#D48B1F;text-decoration:underline;text-underline-offset:3px;white-space:nowrap}.abh-disc-correct:hover,.abh-disc-correct:focus{color:#2A4657}.abh-disc-label-field{overflow:visible;position:relative;z-index:5}.abh-disc-label-combo{position:relative;display:block}.abh-disc-label-suggest{position:fixed;z-index:100000;margin:0;padding:6px 0;list-style:none;background:#fff;border:1px solid rgba(0,0,0,.12);border-radius:12px;box-shadow:0 12px 28px rgba(0,0,0,.18);max-height:340px;overflow:auto}.abh-disc-label-suggest:not([hidden]){display:block!important}.abh-disc-label-suggest li{display:flex;align-items:center;margin:0;padding:0}.abh-disc-label-suggest .abh-disc-label-pick{flex:1 1 auto;display:block;width:100%;padding:8px 12px;border:0;background:transparent;text-align:left;cursor:pointer;color:#2A4657;font:inherit;font-size:13px;font-weight:700;line-height:1.25}.abh-disc-label-suggest li.is-active .abh-disc-label-pick,.abh-disc-label-suggest .abh-disc-label-pick:hover{background:#f6f1e6}.abh-disc-label-suggest .abh-disc-label-empty{padding:10px 12px;font-size:13px;color:#6b7c86}.abh-disc-label-suggest .abh-disc-label-remove{flex:0 0 auto;margin:0 6px 0 0;padding:4px 8px;border:0;background:transparent;color:#6b7c86;font-size:1rem;line-height:1;cursor:pointer}.abh-disc-label-suggest .abh-disc-label-remove:hover{color:#8a3b2b}.abh-disc-set{margin:4px 0 0;color:#2A4657;font-size:.78rem;font-weight:600}</style>';
+	$html  .= '<style>.abh-disc-catalog{font-weight:600}.abh-disc-release{margin:4px 0 0!important;color:#2A4657!important;font-size:.82rem!important;font-weight:600!important;line-height:1.35}.abh-disc-transfer{margin:3px 0 0!important;color:#6b7c86!important;font-size:.76rem!important;line-height:1.4}.abh-disc-transfer span{font-weight:700;color:#2A4657}.abh-disc-trust{display:flex;flex-wrap:wrap;align-items:baseline;gap:3px 6px;margin:5px 0 0!important;font-size:.72rem!important;line-height:1.35;color:#6b7c86!important}.abh-disc-status{display:inline-block;padding:1px 6px;border-radius:999px;font-weight:700;letter-spacing:.02em;text-transform:uppercase;font-size:.62rem}.abh-disc-status--unverified{background:#f0f0f1;color:#50575e}.abh-disc-status--verified{background:#edfaef;color:#1e6b34}.abh-disc-status--disputed{background:#fcf0f1;color:#b32d2e}.abh-disc-trust-source{color:#2A4657!important;text-decoration:underline!important;text-underline-offset:2px}.abh-disc-trust-source--none{color:#8c8f94!important;text-decoration:none!important}.abh-disc-trust-note{color:#50575e!important}html[data-abh-theme="dark"] .abh-disc-release,html[data-abh-theme="dark"] .abh-disc-transfer span{color:var(--abh-text)!important}html[data-abh-theme="dark"] .abh-disc-transfer,html[data-abh-theme="dark"] .abh-disc-trust,html[data-abh-theme="dark"] .abh-disc-trust-note{color:var(--abh-muted)!important}html[data-abh-theme="dark"] .abh-disc-trust-source{color:var(--abh-gold)!important}html[data-abh-theme="dark"] .abh-disc-status--unverified{background:rgba(255,255,255,.1);color:var(--abh-muted)}html[data-abh-theme="dark"] .abh-disc-status--verified{background:rgba(46,160,67,.2);color:#9be3a9}html[data-abh-theme="dark"] .abh-disc-status--disputed{background:rgba(214,54,56,.2);color:#ffb3b5}</style>';
 	$html  .= '<p class="abh-discs-title">Physical media</p>';
 	$html  .= abh_disc_notice_html();
 	$rows = function_exists( "abh_edition_rows_for_movie" ) ? abh_edition_rows_for_movie( $movie_id ) : array();
@@ -3184,16 +3729,25 @@ add_action(
 			function ( $post ) {
 				wp_nonce_field( "abh_disc_admin", "abh_disc_admin_nonce" );
 				$fields = array(
-					"format"  => abh_disc_meta( $post->ID, "abh_disc_format" ),
-					"country" => abh_disc_match_country( abh_disc_meta( $post->ID, "abh_disc_country" ) ),
-					"region"  => abh_disc_match_region( abh_disc_meta( $post->ID, "abh_disc_region" ) ),
-					"label"   => abh_disc_meta( $post->ID, "abh_disc_label" ),
-					"set"     => abh_disc_set_name( abh_disc_meta( $post->ID, "abh_disc_set" ) ),
-					"year"    => abh_disc_meta( $post->ID, "abh_disc_year" ),
-					"upc"     => abh_disc_meta( $post->ID, "abh_disc_upc" ),
-					"discs"   => abh_disc_normalize_discs( abh_disc_meta( $post->ID, "abh_disc_discs" ) ),
+					"format"         => abh_disc_meta( $post->ID, "abh_disc_format" ),
+					"country"        => abh_disc_match_country( abh_disc_meta( $post->ID, "abh_disc_country" ) ),
+					"region"         => abh_disc_match_region( abh_disc_meta( $post->ID, "abh_disc_region" ) ),
+					"label"          => abh_disc_meta( $post->ID, "abh_disc_label" ),
+					"set"            => abh_disc_set_name( abh_disc_meta( $post->ID, "abh_disc_set" ) ),
+					"year"           => abh_disc_meta( $post->ID, "abh_disc_year" ),
+					"upc"            => abh_disc_meta( $post->ID, "abh_disc_upc" ),
+					"catalog_number" => abh_disc_catalog_number( abh_disc_meta( $post->ID, "abh_disc_catalog_number" ) ),
+					"edition_type"   => abh_disc_edition_type_key( abh_disc_meta( $post->ID, "abh_disc_edition_type" ) ),
+					"limited"        => abh_disc_limited_flag( abh_disc_meta( $post->ID, "abh_disc_limited" ) ),
+					"run_size"       => abh_disc_run_size( abh_disc_meta( $post->ID, "abh_disc_run_size" ) ),
+					"transfer"       => abh_disc_short_text( abh_disc_meta( $post->ID, "abh_disc_transfer" ), 240 ),
+					"mastering"      => abh_disc_short_text( abh_disc_meta( $post->ID, "abh_disc_mastering" ), 240 ),
+					"cut"            => abh_disc_short_text( abh_disc_meta( $post->ID, "abh_disc_cut" ), 120 ),
+					"runtime"        => abh_disc_runtime_minutes( abh_disc_meta( $post->ID, "abh_disc_runtime" ) ),
+					"discs"          => abh_disc_normalize_discs( abh_disc_meta( $post->ID, "abh_disc_discs" ) ),
 				);
-				$parent = (int) $post->post_parent;
+				$verification = abh_disc_verification_from_post( $post->ID );
+				$parent       = (int) $post->post_parent;
 				echo '<p><label>Movie post ID<br /><input type="number" name="abh_disc_parent" value="' . $parent . '" /></label></p>';
 				echo '<p><label>Format<br /><select name="abh_disc_format">';
 				foreach ( abh_disc_formats() as $key => $label ) {
@@ -3218,11 +3772,29 @@ add_action(
 					echo '<option value="' . esc_attr( $name ) . '"></option>';
 				}
 				echo "</datalist>";
+				echo '<p><label>Catalog number<br /><input type="text" name="abh_disc_catalog_number" value="' . esc_attr( $fields["catalog_number"] ) . '" class="widefat" maxlength="64" placeholder="The label’s own catalog or SKU" /></label></p>';
 				echo '<p><label>Box set<br /><input type="text" name="abh_disc_set" value="' . esc_attr( $fields["set"] ) . '" class="widefat" maxlength="' . (int) abh_disc_set_max() . '" placeholder="Only when this pressing ships in one" /></label></p>';
-				echo '<p class="description">Name the set once, then put this edition on the other films it holds with <code>wp abh edition-share ' . (int) $post->ID . ' &lt;film-id&gt;…</code>. Every row in a set carries the box\'s barcode, so the set is the rows with that barcode.</p>';
+				echo '<p class="description">Name the set once, then put this edition on the other films it holds with <code>wp abh edition-share ' . (int) $post->ID . ' &lt;film-id&gt;…</code>. Every row in a set carries the box’s barcode or catalog number, so the set is the rows with that identifier.</p>';
+				echo '<p><label>Edition type<br /><select name="abh_disc_edition_type">';
+				echo '<option value="">Not recorded</option>';
+				foreach ( abh_disc_edition_types() as $key => $label ) {
+					echo '<option value="' . esc_attr( $key ) . '"' . selected( $fields["edition_type"], $key, false ) . '>' . esc_html( $label ) . '</option>';
+				}
+				echo '</select></label></p>';
 				echo '<p><label>Year<br /><input type="text" name="abh_disc_year" value="' . esc_attr( $fields["year"] ) . '" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" /></label></p>';
 				echo '<p><label>UPC<br /><input type="text" name="abh_disc_upc" value="' . esc_attr( $fields["upc"] ) . '" inputmode="numeric" pattern="[0-9]*" maxlength="14" /></label></p>';
+				echo '<p><label>Limited run size<br /><input type="text" name="abh_disc_run_size" value="' . esc_attr( $fields["run_size"] ) . '" inputmode="numeric" maxlength="7" placeholder="e.g. 3000" /> <span><input type="checkbox" name="abh_disc_limited" value="1"' . checked( $fields["limited"], "1", false ) . ' /> Limited edition</span></label></p>';
 				echo '<p><label>Discs<br /><input type="text" name="abh_disc_discs" value="' . esc_attr( $fields["discs"] ) . '" class="widefat" maxlength="' . (int) ( function_exists( "abh_disc_discs_max" ) ? abh_disc_discs_max() : 200 ) . '" /></label></p>';
+				echo '<p><label>Cut / runtime<br /><input type="text" name="abh_disc_cut" value="' . esc_attr( $fields["cut"] ) . '" class="widefat" maxlength="120" placeholder="Theatrical cut, director’s cut…" /> <input type="text" name="abh_disc_runtime" value="' . esc_attr( $fields["runtime"] ) . '" inputmode="numeric" maxlength="4" placeholder="Minutes" /></label></p>';
+				echo '<p><label>Transfer<br /><input type="text" name="abh_disc_transfer" value="' . esc_attr( $fields["transfer"] ) . '" class="widefat" maxlength="240" placeholder="New 4K restoration from the original camera negative" /></label></p>';
+				echo '<p><label>Master lineage<br /><input type="text" name="abh_disc_mastering" value="' . esc_attr( $fields["mastering"] ) . '" class="widefat" maxlength="240" placeholder="Scan, restoration, and mastering chain" /></label></p>';
+				echo '<p><label>Verification<br /><select name="abh_disc_verification">';
+				foreach ( abh_disc_verification_states() as $key => $label ) {
+					echo '<option value="' . esc_attr( $key ) . '"' . selected( $verification["state"], $key, false ) . '>' . esc_html( $label ) . '</option>';
+				}
+				echo '</select></label></p>';
+				echo '<p><label>Verification source<br /><input type="url" name="abh_disc_verification_url" value="' . esc_attr( $verification["url"] ) . '" class="widefat" placeholder="https://… (one trail is required for Verified or Disputed)" /></label></p>';
+				echo '<p><label>Verification note<br /><textarea name="abh_disc_verification_note" class="widefat" rows="2" maxlength="280" placeholder="What was checked, or what contradicts the row">' . esc_textarea( $verification["note"] ) . '</textarea></label></p>';
 				$editor_id = (int) get_post_meta( $post->ID, "abh_disc_edited_by", true );
 				$edited_at = (int) get_post_meta( $post->ID, "abh_disc_edited_at", true );
 				if ( $editor_id > 0 && $edited_at > 0 ) {
@@ -3268,14 +3840,22 @@ add_action(
 		}
 		$fields = abh_disc_sanitize_fields(
 			array(
-				"format"  => isset( $_POST["abh_disc_format"] ) ? $_POST["abh_disc_format"] : "",
-				"country" => isset( $_POST["abh_disc_country"] ) ? $_POST["abh_disc_country"] : "",
-				"region"  => isset( $_POST["abh_disc_region"] ) ? $_POST["abh_disc_region"] : "",
-				"label"   => isset( $_POST["abh_disc_label"] ) ? $_POST["abh_disc_label"] : "",
-				"set"     => isset( $_POST["abh_disc_set"] ) ? $_POST["abh_disc_set"] : "",
-				"year"    => isset( $_POST["abh_disc_year"] ) ? $_POST["abh_disc_year"] : "",
-				"upc"     => isset( $_POST["abh_disc_upc"] ) ? $_POST["abh_disc_upc"] : "",
-				"discs"   => isset( $_POST["abh_disc_discs"] ) ? $_POST["abh_disc_discs"] : "",
+				"format"         => isset( $_POST["abh_disc_format"] ) ? $_POST["abh_disc_format"] : "",
+				"country"        => isset( $_POST["abh_disc_country"] ) ? $_POST["abh_disc_country"] : "",
+				"region"         => isset( $_POST["abh_disc_region"] ) ? $_POST["abh_disc_region"] : "",
+				"label"          => isset( $_POST["abh_disc_label"] ) ? $_POST["abh_disc_label"] : "",
+				"set"            => isset( $_POST["abh_disc_set"] ) ? $_POST["abh_disc_set"] : "",
+				"year"           => isset( $_POST["abh_disc_year"] ) ? $_POST["abh_disc_year"] : "",
+				"upc"            => isset( $_POST["abh_disc_upc"] ) ? $_POST["abh_disc_upc"] : "",
+				"catalog_number" => isset( $_POST["abh_disc_catalog_number"] ) ? $_POST["abh_disc_catalog_number"] : "",
+				"edition_type"   => isset( $_POST["abh_disc_edition_type"] ) ? $_POST["abh_disc_edition_type"] : "",
+				"limited"        => isset( $_POST["abh_disc_limited"] ) ? $_POST["abh_disc_limited"] : "",
+				"run_size"       => isset( $_POST["abh_disc_run_size"] ) ? $_POST["abh_disc_run_size"] : "",
+				"transfer"       => isset( $_POST["abh_disc_transfer"] ) ? $_POST["abh_disc_transfer"] : "",
+				"mastering"      => isset( $_POST["abh_disc_mastering"] ) ? $_POST["abh_disc_mastering"] : "",
+				"cut"            => isset( $_POST["abh_disc_cut"] ) ? $_POST["abh_disc_cut"] : "",
+				"runtime"        => isset( $_POST["abh_disc_runtime"] ) ? $_POST["abh_disc_runtime"] : "",
+				"discs"          => isset( $_POST["abh_disc_discs"] ) ? $_POST["abh_disc_discs"] : "",
 			)
 		);
 		$previous_set_key = abh_disc_meta( $post_id, "abh_disc_set_key" );
@@ -3285,9 +3865,29 @@ add_action(
 		update_post_meta( $post_id, "abh_disc_label", $fields["label"] );
 		update_post_meta( $post_id, "abh_disc_year", $fields["year"] );
 		update_post_meta( $post_id, "abh_disc_upc", $fields["upc"] );
+		update_post_meta( $post_id, "abh_disc_catalog_number", $fields["catalog_number"] );
+		update_post_meta( $post_id, "abh_disc_edition_type", $fields["edition_type"] );
+		update_post_meta( $post_id, "abh_disc_limited", $fields["limited"] );
+		update_post_meta( $post_id, "abh_disc_run_size", $fields["run_size"] );
+		update_post_meta( $post_id, "abh_disc_transfer", $fields["transfer"] );
+		update_post_meta( $post_id, "abh_disc_mastering", $fields["mastering"] );
+		update_post_meta( $post_id, "abh_disc_cut", $fields["cut"] );
+		update_post_meta( $post_id, "abh_disc_runtime", $fields["runtime"] );
 		update_post_meta( $post_id, "abh_disc_discs", $fields["discs"] );
 		update_post_meta( $post_id, "abh_disc_set", $fields["set"] );
 		update_post_meta( $post_id, "abh_disc_set_key", abh_disc_set_key( $fields ) );
+		if ( abh_disc_is_staff() ) {
+			abh_disc_write_verification(
+				$post_id,
+				abh_disc_verification(
+					array(
+						"verification"      => isset( $_POST["abh_disc_verification"] ) ? $_POST["abh_disc_verification"] : "",
+						"verification_url"  => isset( $_POST["abh_disc_verification_url"] ) ? $_POST["abh_disc_verification_url"] : "",
+						"verification_note" => isset( $_POST["abh_disc_verification_note"] ) ? $_POST["abh_disc_verification_note"] : "",
+					)
+				)
+			);
+		}
 		if ( $fields["label"] !== "" ) {
 			abh_disc_unhide_label( $fields["label"] );
 		}
@@ -3347,6 +3947,7 @@ function abh_edition_rows_for_movie( $movie_id ) {
 		// line, and is never posted back as a field: the save path reads it from
 		// the row and keeps the first reading. See abh_disc_provenance().
 		$fields = array_merge( $fields, abh_disc_provenance_from_post( $post->ID ) );
+		$fields = array_merge( $fields, abh_disc_verification_from_post( $post->ID ) );
 		$fields["source_label"] = abh_disc_provenance_label( $fields );
 		$rows[] = $fields;
 	}
@@ -3379,7 +3980,21 @@ function abh_edition_rows_from_request( $src = null ) {
 		// The row carries its provenance in hidden inputs, so a search result
 		// saved from the editor keeps the catalog and page it came from.
 		$fields = array_merge( $fields, abh_disc_provenance( $row ) );
-		$out[]  = $fields;
+		// Verification is posted only by the staff row editor. A search result
+		// has no such keys, so it cannot overwrite a human claim by omission.
+		if ( array_key_exists( "verification", $row ) || array_key_exists( "verification_url", $row ) || array_key_exists( "verification_note", $row ) ) {
+			$verification = abh_disc_verification( $row );
+			$fields       = array_merge(
+				$fields,
+				$verification,
+				array(
+					"verification"      => $verification["state"],
+					"verification_url"  => $verification["url"],
+					"verification_note" => $verification["note"],
+				)
+			);
+		}
+		$out[] = $fields;
 	}
 	return $out;
 }
@@ -3545,19 +4160,30 @@ function abh_edition_admin_row_html( $row = array(), $index = 0 ) {
 	$row = wp_parse_args(
 		$row,
 		array(
-			"id"           => 0,
-			"format"       => "",
-			"country"      => "",
-			"region"       => "",
-			"label"        => "",
-			"set"          => "",
-			"year"         => "",
-			"upc"          => "",
-			"discs"        => "",
-			"provider"     => "",
-			"source_url"   => "",
-			"source_name"  => "",
-			"source_label" => "",
+			"id"                => 0,
+			"format"            => "",
+			"country"           => "",
+			"region"            => "",
+			"label"             => "",
+			"set"               => "",
+			"year"              => "",
+			"upc"               => "",
+			"catalog_number"    => "",
+			"edition_type"      => "",
+			"limited"           => "",
+			"run_size"          => "",
+			"transfer"          => "",
+			"mastering"         => "",
+			"cut"               => "",
+			"runtime"           => "",
+			"discs"             => "",
+			"provider"          => "",
+			"source_url"        => "",
+			"source_name"       => "",
+			"source_label"      => "",
+			"verification"      => "unverified",
+			"verification_url"  => "",
+			"verification_note" => "",
 		)
 	);
 	$index = (int) $index;
@@ -3587,14 +4213,40 @@ function abh_edition_admin_row_html( $row = array(), $index = 0 ) {
 	$html .= "</select></p>";
 	$html .= '<p class="abh-edition-field abh-edition-label"><label>Label</label>';
 	$html .= '<input type="text" name="' . esc_attr( $base . "[label]" ) . '" value="' . esc_attr( $row["label"] ) . '" list="abh-edition-label-options" maxlength="' . (int) abh_disc_label_max() . '" placeholder="Label" autocomplete="off" title="' . esc_attr( $row["label"] ) . '" /></p>';
+	$html .= '<p class="abh-edition-field"><label>Catalog number</label>';
+	$html .= '<input type="text" name="' . esc_attr( $base . "[catalog_number]" ) . '" value="' . esc_attr( $row["catalog_number"] ) . '" maxlength="64" placeholder="e.g. BFIB1234" title="The label’s own catalog or SKU" /></p>';
 	$html .= '<p class="abh-edition-field abh-edition-set"><label>Box set</label>';
 	$html .= '<input type="text" name="' . esc_attr( $base . "[set]" ) . '" value="' . esc_attr( $row["set"] ) . '" maxlength="' . (int) ( function_exists( "abh_disc_set_max" ) ? abh_disc_set_max() : 120 ) . '" placeholder="Part of a set" title="' . esc_attr( $row["set"] ) . '" /></p>';
+	$html .= '<p class="abh-edition-field"><label>Edition type</label>';
+	$html .= '<select name="' . esc_attr( $base . "[edition_type]" ) . '">';
+	$html .= '<option value="">Not recorded</option>';
+	$html .= abh_edition_admin_options_html( abh_disc_edition_types(), $row["edition_type"] );
+	$html .= '</select></p>';
 	$html .= '<p class="abh-edition-field"><label>Year</label>';
 	$html .= '<input type="text" name="' . esc_attr( $base . "[year]" ) . '" value="' . esc_attr( $row["year"] ) . '" inputmode="numeric" maxlength="4" placeholder="Year" /></p>';
 	$html .= '<p class="abh-edition-field"><label>UPC</label>';
 	$html .= '<input type="text" name="' . esc_attr( $base . "[upc]" ) . '" value="' . esc_attr( $row["upc"] ) . '" inputmode="numeric" maxlength="14" placeholder="UPC" /></p>';
+	$html .= '<p class="abh-edition-field"><label>Limited run</label>';
+	$html .= '<input type="text" name="' . esc_attr( $base . "[run_size]" ) . '" value="' . esc_attr( $row["run_size"] ) . '" inputmode="numeric" maxlength="7" placeholder="e.g. 3000" />';
+	$html .= '<span style="display:flex;align-items:center;gap:.35rem;margin-top:.25rem;font-size:12px"><input type="checkbox" name="' . esc_attr( $base . "[limited]" ) . '" value="1"' . checked( $row["limited"], "1", false ) . ' /> Limited</span></p>';
 	$html .= '<p class="abh-edition-field abh-edition-discs"><label>Discs</label>';
 	$html .= '<input type="text" name="' . esc_attr( $base . "[discs]" ) . '" value="' . esc_attr( $row["discs"] ) . '" maxlength="' . (int) ( function_exists( "abh_disc_discs_max" ) ? abh_disc_discs_max() : 200 ) . '" placeholder="Discs" /></p>';
+	$html .= '<p class="abh-edition-field"><label>Cut</label>';
+	$html .= '<input type="text" name="' . esc_attr( $base . "[cut]" ) . '" value="' . esc_attr( $row["cut"] ) . '" maxlength="120" placeholder="Theatrical, director’s cut…" /></p>';
+	$html .= '<p class="abh-edition-field"><label>Runtime (min)</label>';
+	$html .= '<input type="text" name="' . esc_attr( $base . "[runtime]" ) . '" value="' . esc_attr( $row["runtime"] ) . '" inputmode="numeric" maxlength="4" placeholder="Minutes" /></p>';
+	$html .= '<p class="abh-edition-field" style="grid-column:span 2"><label>Transfer</label>';
+	$html .= '<input type="text" name="' . esc_attr( $base . "[transfer]" ) . '" value="' . esc_attr( $row["transfer"] ) . '" maxlength="240" placeholder="New 4K restoration from the original camera negative" /></p>';
+	$html .= '<p class="abh-edition-field" style="grid-column:span 2"><label>Master lineage</label>';
+	$html .= '<input type="text" name="' . esc_attr( $base . "[mastering]" ) . '" value="' . esc_attr( $row["mastering"] ) . '" maxlength="240" placeholder="Scan, restoration, and mastering chain" /></p>';
+	$html .= '<p class="abh-edition-field"><label>Verification</label>';
+	$html .= '<select name="' . esc_attr( $base . "[verification]" ) . '">';
+	$html .= abh_edition_admin_options_html( abh_disc_verification_states(), abh_disc_verification_key( $row["verification"] ) );
+	$html .= '</select></p>';
+	$html .= '<p class="abh-edition-field" style="grid-column:span 2"><label>Verification source</label>';
+	$html .= '<input type="url" name="' . esc_attr( $base . "[verification_url]" ) . '" value="' . esc_attr( $row["verification_url"] ) . '" maxlength="240" placeholder="https://… (one trail is required for Verified or Disputed)" /></p>';
+	$html .= '<p class="abh-edition-field" style="grid-column:span 3"><label>Verification note</label>';
+	$html .= '<input type="text" name="' . esc_attr( $base . "[verification_note]" ) . '" value="' . esc_attr( $row["verification_note"] ) . '" maxlength="280" placeholder="What was checked, or what contradicts the row" /></p>';
 	$html .= '<p class="abh-edition-remove-wrap"><button type="button" class="button-link-delete abh-edition-remove">Remove</button></p>';
 	$html .= "</div>";
 	return $html;
@@ -3819,11 +4471,18 @@ function abh_edition_admin_script() {
   }
   function get(row, name) {
     var el = field(row, name);
-    return el ? String(el.value || "").trim() : "";
+    if (!el) return "";
+    if (el.type === "checkbox") return el.checked ? String(el.value || "1") : "";
+    return String(el.value || "").trim();
   }
   function setVal(row, name, value) {
     var el = field(row, name);
-    if (el) el.value = value || "";
+    if (!el) return;
+    if (el.type === "checkbox") {
+      el.checked = !!value;
+      return;
+    }
+    el.value = value || "";
   }
   // Provenance is drawn, not edited: the catalog's name and the page it read
   // are kept in hidden inputs beside the fields, and the line above them says
@@ -3889,7 +4548,20 @@ function abh_edition_admin_script() {
     setVal(row, "set", data.set || "");
     setVal(row, "year", data.year || "");
     setVal(row, "upc", data.upc || "");
+    setVal(row, "catalog_number", data.catalog_number || "");
+    setVal(row, "edition_type", data.edition_type || "");
+    setVal(row, "limited", data.limited || "");
+    setVal(row, "run_size", data.run_size || "");
+    setVal(row, "transfer", data.transfer || "");
+    setVal(row, "mastering", data.mastering || "");
+    setVal(row, "cut", data.cut || "");
+    setVal(row, "runtime", data.runtime || "");
     setVal(row, "discs", data.discs || "");
+    // A search row is evidence, not a verification. Only a saved row carries a
+    // human claim, and it posts the state back so the next edit can change it.
+    setVal(row, "verification", data.verification || "unverified");
+    setVal(row, "verification_url", data.verification_url || "");
+    setVal(row, "verification_note", data.verification_note || "");
     setProvenance(row, data);
   }
   function addRow(data) {
@@ -3905,7 +4577,7 @@ function abh_edition_admin_script() {
     return row;
   }
   function rowEmpty(row) {
-    return !["format", "label", "set", "year", "upc", "discs"].some(function (name) {
+    return !["format", "label", "set", "year", "upc", "catalog_number", "edition_type", "limited", "run_size", "transfer", "mastering", "cut", "runtime", "discs"].some(function (name) {
       return get(row, name);
     });
   }
@@ -3929,7 +4601,18 @@ function abh_edition_admin_script() {
       set: get(row, "set"),
       year: get(row, "year"),
       upc: get(row, "upc"),
+      catalog_number: get(row, "catalog_number"),
+      edition_type: get(row, "edition_type"),
+      limited: get(row, "limited"),
+      run_size: get(row, "run_size"),
+      transfer: get(row, "transfer"),
+      mastering: get(row, "mastering"),
+      cut: get(row, "cut"),
+      runtime: get(row, "runtime"),
       discs: get(row, "discs"),
+      verification: get(row, "verification"),
+      verification_url: get(row, "verification_url"),
+      verification_note: get(row, "verification_note"),
       // A removed row restored from the list below the editor keeps where it
       // came from, because the snapshot is the whole row, provenance included.
       provider: get(row, "provider"),
@@ -3953,6 +4636,18 @@ function abh_edition_admin_script() {
     var upcA = upcKey(a && a.upc);
     var upcB = upcKey(b && b.upc);
     if (upcA && upcB && upcA === upcB) return true;
+    var catA = norm(a && a.catalog_number);
+    var catB = norm(b && b.catalog_number);
+    // A catalog number is canonical where there is no barcode, and two
+    // different ones are two different pressings.
+    if (catA && catB) return catA === catB;
+    var identityFields = ["edition_type", "run_size", "transfer", "mastering", "cut", "runtime"];
+    for (var fi = 0; fi < identityFields.length; fi += 1) {
+      var fieldName = identityFields[fi];
+      var va = norm(a && a[fieldName]);
+      var vb = norm(b && b[fieldName]);
+      if (va && vb && va !== vb) return false;
+    }
     if (String(a && a.format ? a.format : "") !== String(b && b.format ? b.format : "")) return false;
     var la = norm(a && a.label);
     var lb = norm(b && b.label);
@@ -3966,13 +4661,30 @@ function abh_edition_admin_script() {
     var y1 = String(a && a.year ? a.year : "");
     var y2 = String(b && b.year ? b.year : "");
     if (y1 && y2 && y1 !== y2) return false;
-    return !!(la || lb || upcA || upcB);
+    return !!(la || lb || upcA || upcB || catA || catB);
   }
   function rowsMatch(row, data) {
     return dataMatch(rowData(row), data);
   }
   function fieldLabels() {
-    return { format: "Format", country: "Country", region: "Region", label: "Label", set: "Box set", year: "Year", upc: "UPC", discs: "Discs" };
+    return {
+      format: "Format",
+      country: "Country",
+      region: "Region",
+      label: "Label",
+      set: "Box set",
+      year: "Year",
+      upc: "UPC",
+      catalog_number: "Catalog number",
+      edition_type: "Edition type",
+      limited: "Limited edition",
+      run_size: "Run size",
+      transfer: "Transfer",
+      mastering: "Master lineage",
+      cut: "Cut",
+      runtime: "Runtime",
+      discs: "Discs"
+    };
   }
   function optionLabel(row, name, value) {
     value = String(value || "").trim();
@@ -4003,6 +4715,7 @@ function abh_edition_admin_script() {
     if (data && data.format) bits.push(data.format);
     if (data && data.label) bits.push(data.label);
     if (data && data.year) bits.push(data.year);
+    if (data && data.catalog_number) bits.push("Cat. " + data.catalog_number);
     if (data && data.upc) bits.push("UPC " + data.upc);
     return bits.join(" · ") || "Edition";
   }
@@ -4143,7 +4856,7 @@ function abh_edition_admin_script() {
           markDiffs(matched, other, "catalog");
           stats.catalog += 1;
         } else {
-          ["country", "region", "label", "set", "year", "upc", "discs"].forEach(function (name) {
+          ["country", "region", "label", "set", "year", "upc", "catalog_number", "edition_type", "limited", "run_size", "transfer", "mastering", "cut", "runtime", "discs"].forEach(function (name) {
             if (!get(matched, name) && data[name]) setVal(matched, name, data[name]);
           });
           // The row stays what it was, but a row with no provenance yet takes

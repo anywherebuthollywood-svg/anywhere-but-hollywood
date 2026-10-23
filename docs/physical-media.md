@@ -27,7 +27,8 @@ Everything below follows from that sentence.
 | Capability | Where |
 |---|---|
 | One row per edition, parented to the film | `abh_disc` CPT, `abh_edition_list()` — `discs.php` |
-| Format, country, region, label, year, UPC, disc count | `abh_disc_*` meta; `disc-geo.php` |
+| Format, country, region, label, year, UPC, catalog number, disc count | `abh_disc_*` meta; `disc-geo.php` |
+| Edition role, limited run, transfer/master lineage, cut/runtime | `abh_disc_edition_type`, `abh_disc_limited`, `abh_disc_run_size`, `abh_disc_transfer`, `abh_disc_mastering`, `abh_disc_cut`, `abh_disc_runtime` |
 | Merge / dedupe / supersede at differing richness | `abh_edition_*` — `discs.php` |
 | Label vocabulary, hidden labels, brand and kind parsing | `abh_disc_known_labels()`, `abh_edition_label_brand()` |
 | Obsolete formats flagged | `abh_edition_format_is_obsolete()` — VHS, Betamax, LaserDisc |
@@ -36,9 +37,53 @@ Everything below follows from that sentence.
 | Per-film snapshot and restore of its editions | `abh_physical_claude_archive` — `physical-archive.php` |
 | Member submissions, staff edits, comment import | `discs.php`, `disc-import.php` |
 | Provenance on every row | `abh_disc_source` (`member`, `staff`, `facebook`, `import`), `abh_disc_provider`, `abh_disc_source_url`, `abh_disc_source_name` |
+| Visible verification on every row | `abh_disc_verification` (`unverified`, `verified`, `disputed`), `abh_disc_verification_url`, `abh_disc_verification_note`, `abh_disc_verified_at`, `abh_disc_verified_by` |
 | The section on the movie page | `abh_disc_markup()` — `movie-page.php:910` |
 
 **Missing: a status, a street date, cover art, and a feed.** Those four are the whole job.
+
+## 0.1 What one row knows
+
+The flat row is still one pressing, but it is no longer a flat set of facts. These
+are the fields that make two pressings distinguishable and a claim auditable:
+
+| Field | Meta key | Holds |
+|---|---|---|
+| Catalog number | `abh_disc_catalog_number` | The label's own catalog or SKU, as printed. Canonical where no barcode exists. |
+| Edition role | `abh_disc_edition_type` | `original`, `reissue`, or `repackage`, or empty when not confirmed. |
+| Limited edition | `abh_disc_limited` | `1` only when the release is confirmed limited; empty is not a claim that it was open. |
+| Run size | `abh_disc_run_size` | Copies pressed, as an integer. Empty is a gap, not zero. |
+| Transfer | `abh_disc_transfer` | The confirmed scan/restoration, in the label's words. |
+| Master lineage | `abh_disc_mastering` | The confirmed master and its chain. |
+| Cut | `abh_disc_cut` | The named cut, such as "Theatrical cut" or "Director's cut". |
+| Runtime | `abh_disc_runtime` | Minutes for that cut. |
+| Box membership | `abh_disc_set` | The set's name on every film it holds; `abh_disc_set_key` groups them by catalog number first, then barcode, then name. |
+| Verification | `abh_disc_verification`, `abh_disc_verification_url`, `abh_disc_verification_note` | A person's state and the trail behind it. The state is `unverified` by default, including every row imported before this schema existed. |
+
+A catalog number is compared with case, spaces, and punctuation set aside
+(`abh_disc_catalog_key()`), but displayed as the label writes it. Two rows with
+different catalog numbers are never merged, even when their label, format,
+country, and year all agree; two rows with the same catalog number are one
+pressing. The box key prefers a catalog number before a barcode, because a
+LaserDisc or VHS box may have no barcode at all.
+
+The verification line is on the public row, not only in the staff editor. Every
+row prints its state and its source, or says **No source recorded**. The states
+mean exactly what they say:
+
+- **Unverified** — no person has checked this row. A catalog or AI result starts here.
+- **Verified** — a person checked it. The verification URL or note is shown beside it.
+- **Disputed** — someone found a contradiction. The note or source that disagrees is shown.
+
+A row cannot be saved as Verified or Disputed with no trail at all: with neither
+a URL nor a note, `abh_disc_verification()` keeps it Unverified rather than
+printing a confident state with nothing behind it. A copy in hand is recorded as
+a note ("In hand"), which is a trail even when there is no page to link.
+
+An empty catalog number, run size, transfer, or cut is printed as nothing. The
+page does not fill a gap with a confident guess, and a later year alone does not
+prove a reissue. That is the difference between a database a collector can trust
+and one that merely looks complete.
 
 ## 0. Where a row came from
 
@@ -63,7 +108,9 @@ The first reading wins: a catalog that agrees with a row already on file fills o
 what is blank, and an editor changing the year does not change the source. Both the
 movie editor and Compose draw a **Source:** line on each row (name linked where there
 is a page) and, after a search, a receipt above the list: *DeepSeek search read 6
-pages: …* with each page linked. Staff-only; nothing here reaches the movie page.
+pages: …* with each page linked. The discovery source is staff-facing; the public
+row prints the shorter trust line described in §0.1, with the verification source
+when a person recorded one and the discovery source when they did not.
 
 That receipt is kept on the film, not only in the answer that drew it, in three meta
 keys of its own: `abh_edition_search_sources` (the pages, in the provider's order),

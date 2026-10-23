@@ -2660,7 +2660,7 @@ function abh_claude_physical_known_block( $known ) {
 		// Every row counts as on file, even one past the cap below, so the
 		// formats with no row are never a format that is already here.
 		$have[ $format ] = true;
-		$key             = implode( '|', array( $format, $fields['label'], $fields['year'], $fields['upc'], $fields['country'] ) );
+		$key             = implode( '|', array( $format, $fields['label'], $fields['year'], $fields['upc'], $fields['catalog_number'], $fields['country'] ) );
 		if ( isset( $seen[ $key ] ) ) {
 			continue;
 		}
@@ -2674,6 +2674,12 @@ function abh_claude_physical_known_block( $known ) {
 		}
 		if ( $fields['set'] !== '' ) {
 			$line .= ' · set: ' . $fields['set'];
+		}
+		if ( $fields['transfer'] !== '' ) {
+			$line .= ' · transfer: ' . $fields['transfer'];
+		}
+		if ( $fields['mastering'] !== '' ) {
+			$line .= ' · master: ' . $fields['mastering'];
 		}
 		if ( $fields['country'] !== '' ) {
 			$line .= ' · ' . $fields['country'];
@@ -2734,14 +2740,19 @@ function abh_claude_physical_messages( $facts, $examples, $prompt = '', $known =
 		. 'Prefer boutique and official labels (Criterion, Arrow, Indicator, Radiance, Vinegar Syndrome, Eureka, Second Run, and similar). '
 		. 'Do not include commentary. Name the page that confirmed each edition: source_url is the full URL of that search result, copied exactly, and source is the site name, such as Blu-ray.com or Amazon. '
 		. 'Leave both empty when no page confirmed the edition, and never invent or guess a URL. '
-		. 'Output JSON only, in this form: {"editions":[{"format":"blu-ray","label":"","year":"","country":"","region":"","upc":"","set":"","source":"","source_url":""}]}. '
+		. 'Output JSON only, in this form: {"editions":[{"format":"blu-ray","label":"","year":"","country":"","region":"","upc":"","catalog_number":"","edition_type":"","limited":false,"run_size":"","transfer":"","mastering":"","cut":"","runtime":"","set":"","source":"","source_url":""}]}. '
 		. 'format must be one of: ' . $formats . '. '
 		. 'year is a 4-digit year when known, and it is the year this edition was released, not the year the film was first shown: '
 		. 'a 1994 film reissued on Blu-ray in 2019 is year 2019, and an edition whose own release year the search does not give takes an empty year rather than the film\'s. '
 		. 'country is an ISO country code or country name. '
 		. 'region is a disc region such as A, B, C, 1, 2, or free. upc is digits only when search found a barcode. '
+		. 'catalog_number is the label\'s own catalog or SKU exactly as the page prints it, and it is required for a pre-barcode format when the page gives one. '
+		. 'edition_type is original, reissue, or repackage, and is empty when the page does not confirm the relationship. A later year alone does not prove a reissue. '
+		. 'limited is true only when the page calls the release limited, and run_size is the number of copies only when the page gives one. '
+		. 'transfer is the confirmed transfer or restoration, and mastering is the confirmed master lineage. cut is the named cut and runtime is that cut\'s length in minutes. '
+		. 'Leave any field empty when the page does not confirm it. A gap marked as a gap is wanted; a confident guess is not. '
 		. 'set names the multi-film box this edition is sold in, written as the box\'s own title, and is empty for an edition sold on its own. '
-		. 'When a box holds this film and no separate disc of the film exists, return the box as a row: the box\'s own format, label, year, country, and upc, with its title in set. '
+		. 'When a box holds this film and no separate disc of the film exists, return the box as a row: the box\'s own format, label, year, country, catalog_number, upc, and set. '
 		. 'If no editions are found, return {"editions":[]}.';
 	$user = "Film:\n\n" . abh_claude_format_facts( $facts );
 	$brief = abh_claude_physical_known_block( $known );

@@ -85,6 +85,58 @@ test.describe('physical media refresh', () => {
     expect(check.pruned_dropped_listed).toBe(true);
   });
 
+  test('catalog numbers, edition roles, and verification survive the schema', () => {
+    const schema = wp('schema');
+    if (schema.error) {
+      throw new Error(schema.error);
+    }
+    // A catalog number is kept as printed but compared without spaces or case.
+    expect(schema.schema_rows.catalog_number).toBe('PHILTD 001');
+    expect(schema.schema_rows.catalog_key).toBe('PHILTD001');
+    expect(schema.schema_rows.limited).toBe('1');
+    expect(schema.schema_rows.run_size).toBe('3000');
+    expect(schema.schema_rows.runtime).toBe('134');
+    expect(schema.schema_rows.edition_type).toBe('reissue');
+    // A confident state needs a source or a note; without one it stays unverified.
+    expect(schema.verified_needs_trail.state).toBe('unverified');
+    // Two Indicator pressings in consecutive years stay two editions when the
+    // catalog numbers differ; the same catalog number is still one edition even
+    // if a year was mistyped. A release role is a difference too.
+    expect(schema.different_catalog).toBe(true);
+    expect(schema.same_catalog).toBe(true);
+    expect(schema.role_differs).toBe(true);
+    expect(schema.transfer_differs).toBe(true);
+    // A pre-barcode box keys by its catalog number, and a barcode still owns
+    // the key when there is one.
+    expect(schema.catalog_set_key).toBe('cat:BOX001');
+    expect(schema.upc_set_key).toMatch(/^upc:/);
+    // Every unsourced row is visibly unverified, not silently trusted.
+    expect(schema.added).toBe(true);
+    expect(schema.default_state.state).toBe('unverified');
+    expect(schema.card_catalog).toBe(true);
+    expect(schema.card_role).toBe(true);
+    expect(schema.card_limited).toBe(true);
+    expect(schema.card_unverified).toBe(true);
+    expect(schema.card_no_source).toBe(true);
+    // A human verification carries a source trail and is not erased by the next
+    // catalog-shaped update.
+    expect(schema.verified_state.state).toBe('verified');
+    expect(schema.verified_state.url).toContain('blu-ray.com');
+    expect(schema.verified_card).toBe(true);
+    expect(schema.preserved_state.state).toBe('verified');
+    expect(schema.preserved_state.url).toContain('blu-ray.com');
+    expect(schema.annotated_saved_state).toBe('verified');
+    // A state posted by the staff editor actually reaches the row.
+    expect(schema.posted_state.state).toBe('disputed');
+    expect(schema.posted_state.note).toContain('label disputes');
+    // Both rows and both catalog numbers survive.
+    expect(schema.count_after_second).toBe(2);
+    expect(schema.second_catalog).toBe('PHILTD002');
+    expect(schema.second_type).toBe('reissue');
+    expect(schema.admin_fields).toBe(true);
+    expect(schema.cleaned).toBe(true);
+  });
+
   test('daily cron does not spend lookup quota off Live', () => {
     const check = wp('cron-local');
     expect(check.env).toBe('local');
@@ -598,6 +650,14 @@ test.describe('physical media refresh', () => {
                 country: 'United States',
                 region: 'A',
                 upc: '715515236416',
+                catalog_number: 'CC-1234',
+                edition_type: 'reissue',
+                limited: true,
+                run_size: '5000',
+                transfer: '4K restoration from the original camera negative',
+                mastering: 'O CN scan, 4K restoration',
+                cut: 'Theatrical cut',
+                runtime: '134',
                 discs: '8',
                 set: 'Godzilla: The Showa-Era Films, 1954-1975',
                 prior: 'new',
@@ -625,12 +685,38 @@ test.describe('physical media refresh', () => {
           const el = row.querySelector(`[name$="[${name}]"]`);
           return el ? String(el.value || '').trim() : '';
         };
-        return { upc: value('upc'), set: value('set') };
+        const limited = row.querySelector('[name$="[limited]"]');
+        return {
+          upc: value('upc'),
+          set: value('set'),
+          catalog_number: value('catalog_number'),
+          edition_type: value('edition_type'),
+          limited: !!(limited && limited.checked),
+          run_size: value('run_size'),
+          transfer: value('transfer'),
+          mastering: value('mastering'),
+          cut: value('cut'),
+          runtime: value('runtime'),
+          verification: value('verification'),
+          verification_url: value('verification_url'),
+        };
       })
     );
-    expect(rows.some((row) => row.upc === '715515236416')).toBe(true);
-    expect(rows.some((row) => row.set === 'Godzilla: The Showa-Era Films, 1954-1975')).toBe(true);
-    expect(rows.some((row) => row.upc === '715515236416' && row.set === 'Godzilla: The Showa-Era Films, 1954-1975')).toBe(true);
+    const found = rows.find((row) => row.upc === '715515236416');
+    expect(found).toBeTruthy();
+    expect(found.set).toBe('Godzilla: The Showa-Era Films, 1954-1975');
+    // A search that names the catalog number and the release relationship puts
+    // both in the row, and a search row arrives unverified with no source claim.
+    expect(found.catalog_number).toBe('CC-1234');
+    expect(found.edition_type).toBe('reissue');
+    expect(found.limited).toBe(true);
+    expect(found.run_size).toBe('5000');
+    expect(found.transfer).toBe('4K restoration from the original camera negative');
+    expect(found.mastering).toBe('O CN scan, 4K restoration');
+    expect(found.cut).toBe('Theatrical cut');
+    expect(found.runtime).toBe('134');
+    expect(found.verification).toBe('unverified');
+    expect(found.verification_url).toBe('');
 
     // The row says where it came from: the catalog's name links the page the
     // search read, and the provenance rides in hidden keys beside the fields so

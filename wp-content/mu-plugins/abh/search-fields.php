@@ -11,8 +11,8 @@ if ( ! defined( 'ABSPATH' ) ) {
  * across the name, the year and the six crew fields, and Featured asked the
  * title alone, so a director a visitor typed was found in one mode and not
  * in another. One list answers all three now. It carries the disc editions
- * filed under the film as well: a label and a UPC are what a collector types
- * when the title is the one thing they already know.
+ * filed under the film as well: a label, a UPC, or a catalog number are what a
+ * collector types when the title is the one thing they already know.
  *
  * A query is read word by word rather than as one phrase, so a format and a
  * country can be asked for together — see abh_search_movie_ids_sql().
@@ -39,6 +39,7 @@ function abh_search_disc_meta_keys() {
 		'abh_disc_region',
 		'abh_disc_year',
 		'abh_disc_upc',
+		'abh_disc_catalog_number',
 		'abh_disc_discs',
 	);
 }

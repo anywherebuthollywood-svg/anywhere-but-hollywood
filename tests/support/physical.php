@@ -3850,6 +3850,175 @@ if ( $action === 'search-receipt' ) {
 }
 
 /**
+ * The edition schema: catalog numbers, release relationships, and verification.
+ *
+ * Two Indicator pressings from the same label in consecutive years used to be
+ * the example a flat row could not carry. The test writes two rows that differ
+ * only by catalog number and edition role, proves the dedupe layer keeps them
+ * apart, then proves a verified row survives a later catalog-shaped update.
+ */
+if ( $action === 'schema' ) {
+	$out = array();
+	$movie = (int) wp_insert_post(
+		array(
+			'post_type'   => 'movie',
+			'post_status' => 'draft',
+			'post_title'  => 'ABH Playwright Schema',
+		)
+	);
+	if ( $movie < 1 ) {
+		abh_test_physical_json( array( 'error' => 'Could not create the film.' ) );
+		return;
+	}
+	$made = array();
+	try {
+		$base = array(
+			'format'         => 'blu-ray',
+			'country'        => 'GB',
+			'label'          => 'ABH Playwright Schema',
+			'year'           => '2020',
+			'upc'            => '',
+			'catalog_number' => 'PHILTD001',
+			'edition_type'   => 'original',
+			'limited'        => '1',
+			'run_size'       => '3000',
+			'transfer'       => 'New 4K restoration from the original camera negative',
+			'mastering'      => 'O CN scan, 4K restoration',
+			'cut'            => 'Theatrical cut',
+			'runtime'        => '134',
+			'set'            => '',
+		);
+		$reissue = array_merge(
+			$base,
+			array(
+				'year'           => '2021',
+				'catalog_number' => 'PHILTD002',
+				'edition_type'   => 'reissue',
+				'run_size'       => '5000',
+				'transfer'       => 'Existing 4K master',
+			)
+		);
+		$out['schema_rows'] = array(
+			'catalog_number' => abh_disc_catalog_number( ' PHILTD 001 ' ),
+			'catalog_key'    => abh_disc_catalog_key( 'philtd-001' ),
+			'limited'        => abh_disc_limited_flag( true ),
+			'run_size'       => abh_disc_run_size( '3,000' ),
+			'runtime'        => abh_disc_runtime_minutes( '134 min' ),
+			'edition_type'   => abh_disc_edition_type_key( 're-release' ),
+		);
+		$out['verified_needs_trail'] = abh_disc_verification( array( 'verification' => 'verified' ) );
+		$out['different_catalog'] = ! abh_edition_likely_duplicate( $base, $reissue );
+		$out['same_catalog']      = abh_edition_likely_duplicate( $base, array_merge( $base, array( 'year' => '2022' ) ) );
+		$out['role_differs']      = ! abh_edition_likely_duplicate(
+			array_merge( $base, array( 'catalog_number' => '' ) ),
+			array_merge( $reissue, array( 'catalog_number' => '' ) )
+		);
+		$out['transfer_differs']  = ! abh_edition_likely_duplicate(
+			$base,
+			array_merge( $base, array( 'catalog_number' => '', 'transfer' => 'Different 2K master' ) )
+		);
+		$out['catalog_set_key'] = abh_disc_set_key(
+			array(
+				'set'            => 'ABH Playwright Box',
+				'upc'            => '',
+				'catalog_number' => 'BOX-001',
+			)
+		);
+		$out['upc_set_key'] = abh_disc_set_key(
+			array(
+				'set'            => 'ABH Playwright Box',
+				'upc'            => '012345678905',
+				'catalog_number' => '',
+			)
+		);
+
+		$id = (int) abh_add_edition( $movie, $base, array( 'source' => 'staff', 'author' => 0 ) );
+		$made[] = $id;
+		$out['added'] = $id > 0;
+		$out['count_after_first'] = count( abh_edition_list( $movie ) );
+		$out['default_state'] = abh_disc_verification_from_post( $id );
+		$card = $id ? abh_disc_card_html( get_post( $id ), $movie ) : '';
+		$out['card_catalog'] = strpos( $card, 'Cat. PHILTD001' ) !== false;
+		$out['card_role'] = strpos( $card, 'Original edition' ) !== false;
+		$out['card_limited'] = strpos( $card, 'Limited to 3,000' ) !== false;
+		$out['card_unverified'] = strpos( $card, 'Unverified' ) !== false;
+		$out['card_no_source'] = strpos( $card, 'No source recorded' ) !== false;
+
+		$verified = array_merge(
+			$base,
+			array(
+				'verification'      => 'verified',
+				'verification_url'  => 'https://www.blu-ray.com/movies/ABH-Playwright-Schema/123/',
+				'verification_note' => 'Checked against the label page and a copy in hand.',
+			)
+		);
+		abh_disc_update( $movie, $id, $verified );
+		$out['verified_state'] = abh_disc_verification_from_post( $id );
+		$verified_card = abh_disc_card_html( get_post( $id ), $movie );
+		$out['verified_card'] = strpos( $verified_card, 'Verified' ) !== false && strpos( $verified_card, 'blu-ray.com' ) !== false;
+
+		// A search-shaped update has no verification keys. It must not turn the
+		// human claim back into the catalog's default.
+		abh_disc_update( $movie, $id, $base );
+		$out['preserved_state'] = abh_disc_verification_from_post( $id );
+
+		// The search panel restores the saved row before a save. That copy must
+		// carry the verified state too, or a search would silently withdraw it.
+		$annotated = abh_edition_annotate_search( $movie, array( $base ) );
+		$out['annotated_saved_state'] = isset( $annotated[0]['saved']['verification'] )
+			? $annotated[0]['saved']['verification']
+			: '';
+
+		// A row posted from the staff editor carries the verification_* keys.
+		// They must survive the request sanitizer and reach the row.
+		$posted = abh_edition_rows_from_request(
+			array(
+				array_merge(
+					$base,
+					array(
+						'id'                => $id,
+						'verification'      => 'disputed',
+						'verification_note' => 'The label disputes this catalog number.',
+					)
+				),
+			)
+		);
+		abh_disc_update( $movie, $id, $posted[0] );
+		$out['posted_state'] = abh_disc_verification_from_post( $id );
+
+		$id2 = (int) abh_add_edition( $movie, $reissue, array( 'source' => 'staff', 'author' => 0 ) );
+		$made[] = $id2;
+		$out['second_added'] = $id2 > 0 && $id2 !== $id;
+		$out['count_after_second'] = count( abh_edition_list( $movie ) );
+		$out['two_indicators'] = $out['second_added'] && $out['count_after_second'] === 2;
+		$out['second_catalog'] = abh_disc_meta( $id2, 'abh_disc_catalog_number' );
+		$out['second_type'] = abh_disc_meta( $id2, 'abh_disc_edition_type' );
+
+		$admin = abh_edition_admin_row_html(
+			array_merge(
+				abh_edition_fields_from_post( $id ),
+				abh_disc_verification_from_post( $id )
+			),
+			0
+		);
+		$out['admin_fields'] = strpos( $admin, '[catalog_number]' ) !== false
+			&& strpos( $admin, '[edition_type]' ) !== false
+			&& strpos( $admin, '[verification]' ) !== false
+			&& strpos( $admin, '[verification_url]' ) !== false;
+	} finally {
+		foreach ( $made as $made_id ) {
+			if ( $made_id > 0 ) {
+				wp_delete_post( (int) $made_id, true );
+			}
+		}
+		wp_delete_post( $movie, true );
+		$out['cleaned'] = true;
+	}
+	abh_test_physical_json( $out );
+	return;
+}
+
+/**
  * A film already carrying a search receipt, for the two panels to open.
  *
  * The receipt is written the way a search writes it, and the film is left in
