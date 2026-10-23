@@ -616,7 +616,7 @@ function abh_collection_plus_icon() {
 }
 
 function abh_collection_correction_icon() {
-	return '<svg viewBox="0 0 20 20" width="13" height="13" aria-hidden="true" focusable="false"><path fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" d="M4.5 15.5 5.3 12l8.3-8.3a1.9 1.9 0 0 1 2.7 2.7L8 14.7l-3.5.8Z"/></svg>';
+	return '<svg viewBox="0 0 20 20" width="13" height="13" aria-hidden="true" focusable="false"><path fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" d="M3.5 4.5h13v8h-7l-3 3v-3h-3z"/><path fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" d="M10 6.5v3M10 11.3v.1"/></svg>';
 }
 
 /**
@@ -661,7 +661,7 @@ function abh_disc_correction_form_html( $disc, $movie_id ) {
 	$movie_id = (int) $movie_id;
 	$disc_id  = (int) $disc->ID;
 	$html     = '<details class="abh-disc-correct-box">';
-	$html    .= '<summary aria-label="Suggest a correction" data-tooltip="Suggest a correction">' . abh_collection_correction_icon() . '</summary>';
+	$html    .= '<summary aria-label="Suggest a correction" data-tooltip="Suggest a correction">' . abh_collection_correction_icon() . '<span class="abh-disc-correct-label">Correct</span></summary>';
 	$html    .= '<form class="abh-disc-correct-form" method="post" action="' . esc_url( get_permalink( $movie_id ) ) . '#abh-discs">';
 	$html    .= '<input type="hidden" name="abh_disc_action" value="correct" />';
 	$html    .= '<input type="hidden" name="abh_disc_movie" value="' . $movie_id . '" />';
