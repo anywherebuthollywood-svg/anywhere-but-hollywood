@@ -1832,8 +1832,9 @@ function abh_claude_draft_messages( $facts, $examples, $angle, $related, $physic
 	// as the tail of the message.
 	$notes   = trim( (string) $notes );
 	$correct = trim( (string) $correct );
-	$system = 'You write first-draft homepage writeups for Anywhere But Hollywood, a site about cult, independent, and international film.'
-		. ' Match the shape of the example writeups: an intriguing hook, then context, then why the film matters. When style and a fact compete, keep the fact.'
+	$banned  = 'Never use quiet, quietly, built, builds, curdle, curdles, curdled, curdling, shapes, shaped, shaping, reshape, reshapes, reshaped, or reshaping. Never use the phrases something like or something closer to.';
+	$system  = 'You write first-draft homepage writeups for Anywhere But Hollywood, a site about cult, independent, and international film.'
+		. ' Match the structure of the example writeups: an intriguing hook, then context, then why the film matters. When style and a fact compete, keep the fact.'
 		. ' The title appears in CAPITALS with the year in parentheses once, inside the prose, not as a heading.'
 		. "\n\nRules:\n"
 		. "- Plain text only. Separate paragraphs with a blank line.\n"
@@ -1843,10 +1844,10 @@ function abh_claude_draft_messages( $facts, $examples, $angle, $related, $physic
 		. "- Do not put the film's title or year in the first paragraph. Facebook shows that paragraph before See more, and the name should stay hidden until the reader opens the post. Place TITLE (YEAR) in the second paragraph or later.\n"
 		. "- Spell that title exactly as given in the film facts, once. Do not restart it, correct a spelling in the sentence, or write \"or rather\".\n"
 		. "- Craft an intriguing hook in the first paragraph without naming the film. For the hook, use a fact from the film facts or the staff angle. Do not invent one, and do not open by pointing at another post.\n"
-		. "- Never use the words quiet, quietly, built, builds, curdle, curdles, curdled, or curdling. Do not write that a film is built on a theme or feeling, and do not write that a tone or a feeling curdles into another. State the theme and the feeling directly. The examples may use those words. You must not.\n"
+		. "- $banned Do not write that a film is built on a theme or feeling. State the theme and the feeling directly. The examples may use those words. You must not.\n"
 		. "- Do not use em dashes. Use periods or commas.\n"
 		. "- In the WRITEUP, use the film facts. If a detail is missing, leave it out. Do not invent plot points, cast, production history, quotes, awards, or box office.\n"
-		. "- If a staff angle is provided, shape the essay around it.\n"
+		. "- If a staff angle is provided, center the essay on it.\n"
 		. "- Do not mention a previous post, a film this site has already written about, or that the reader has seen another piece here. The essay stands on this film.\n"
 		. "- Name another film only when the staff angle asks for that comparison. Then use the angle's words only, and do not add plot, cast, or production details about the other film.\n"
 		. "- Related writeups and the examples are private context for voice. Do not quote them or name them unless the staff angle asks for that film.\n"
@@ -1937,12 +1938,12 @@ function abh_claude_draft_messages( $facts, $examples, $angle, $related, $physic
 		$user .= "The writeup to correct:\n\n" . $correct . "\n\n";
 		$user .= "Film facts for this film:\n\n" . abh_claude_format_facts( $facts );
 		$user .= "\n\nRewrite that writeup with the flagged claims taken out. Output only the writeup. Leave out physical media and do not add a VIEWING OPTIONS section.";
-		$user .= "\nNever use quiet, quietly, built, builds, curdle, curdles, curdled, or curdling.";
+		$user .= "\n" . $banned;
 		$user .= "\nTake the flagged claims out and put nothing in their place. Change nothing else.";
 	} else {
 		$user .= "Write a first draft for this film:\n\n" . abh_claude_format_facts( $facts );
 		$user .= "\n\nWrite the writeup only. Leave out physical media and do not add a VIEWING OPTIONS section.";
-		$user .= "\nNever use quiet, quietly, built, builds, curdle, curdles, curdled, or curdling.";
+		$user .= "\n" . $banned;
 		if ( '' !== $notes ) {
 			$user .= "\nDo not repeat a claim the check reported.";
 		}
@@ -1994,7 +1995,7 @@ function abh_claude_request_draft( $facts, $examples, $angle = '', $related = ar
 	if ( abh_claude_writeup_has_banned_words( $parsed['writeup'] ) ) {
 		$retry = abh_claude_message(
 			$messages['system'],
-			$messages['user'] . "\n\nRewrite that draft. Remove every use of quiet, quietly, built, builds, curdle, curdles, curdled, and curdling. Do not write that a film is built on a theme or feeling, and do not write that a tone or a feeling curdles into another. State the theme and the feeling directly.",
+			$messages['user'] . "\n\nRewrite that draft. Remove every use of quiet, quietly, built, builds, curdle, curdles, curdled, curdling, shapes, shaped, shaping, reshape, reshapes, reshaped, and reshaping. Remove the phrases something like and something closer to. Do not write that a film is built on a theme or feeling. State the theme and the feeling directly.",
 			$tokens,
 			false,
 			'',
@@ -2733,7 +2734,7 @@ function abh_claude_physical_messages( $facts, $examples, $prompt = '', $known =
 		. 'Prefer boutique and official labels (Criterion, Arrow, Indicator, Radiance, Vinegar Syndrome, Eureka, Second Run, and similar). '
 		. 'Do not include commentary. Name the page that confirmed each edition: source_url is the full URL of that search result, copied exactly, and source is the site name, such as Blu-ray.com or Amazon. '
 		. 'Leave both empty when no page confirmed the edition, and never invent or guess a URL. '
-		. 'Output JSON only, with this shape: {"editions":[{"format":"blu-ray","label":"","year":"","country":"","region":"","upc":"","set":"","source":"","source_url":""}]}. '
+		. 'Output JSON only, in this form: {"editions":[{"format":"blu-ray","label":"","year":"","country":"","region":"","upc":"","set":"","source":"","source_url":""}]}. '
 		. 'format must be one of: ' . $formats . '. '
 		. 'year is a 4-digit year when known, and it is the year this edition was released, not the year the film was first shown: '
 		. 'a 1994 film reissued on Blu-ray in 2019 is year 2019, and an edition whose own release year the search does not give takes an empty year rather than the film\'s. '
@@ -2937,18 +2938,17 @@ function abh_claude_edition_media_years( $editions, $facts ) {
 }
 
 /**
- * Replace em dashes, and spaced double hyphens, with commas.
+ * Whether a draft uses a word or phrase the writeups avoid.
  *
  * @param string $text
- * @return string
+ * @return bool
  */
 function abh_claude_writeup_has_banned_words( $text ) {
-	return (bool) preg_match( '/\b(?:quiet|quietly|built|builds|curdle|curdles|curdled|curdling)\b/i', (string) $text );
+	return (bool) preg_match( '/\b(?:quiet|quietly|built|builds|curdle|curdles|curdled|curdling|shapes|shaped|shaping|reshape|reshapes|reshaped|reshaping)\b|\bsomething\s+(?:like|closer\s+to)\b/i', (string) $text );
 }
 
 /**
- * Collapse the usual "built on grief" and "curdles into fear" constructions
- * before leftover checks.
+ * Collapse the usual banned constructions before leftover checks.
  *
  * @param string $text
  * @return string
@@ -2964,10 +2964,27 @@ function abh_claude_strip_banned_words( $text ) {
 		'/\bbuilds towards\b/i' => 'moves toward',
 		'/\bbuilds toward\b/i'  => 'moves toward',
 		'/\bbuilds to\b/i'      => 'moves to',
+		'/\bcurdles into something closer to\b/i' => 'turns into',
+		'/\bcurdles into something like\b/i'       => 'turns into',
+		'/\bcurdling into something closer to\b/i' => 'turning into',
+		'/\bcurdling into something like\b/i'      => 'turning into',
+		'/\bcurdled into something closer to\b/i'  => 'turned into',
+		'/\bcurdled into something like\b/i'       => 'turned into',
+		'/\bcurdle into something closer to\b/i'   => 'turn into',
+		'/\bcurdle into something like\b/i'        => 'turn into',
 		'/\bcurdle into\b/i'    => 'turn into',
 		'/\bcurdles into\b/i'   => 'turns into',
 		'/\bcurdled into\b/i'   => 'turned into',
 		'/\bcurdling into\b/i'  => 'turning into',
+		'/\bsomething closer to\b/i' => 'closer to',
+		'/\bsomething like\b/i'      => 'like',
+		'/\breshapes\b/i'       => 'recasts',
+		'/\breshaping\b/i'      => 'recasting',
+		'/\breshaped\b/i'       => 'recast',
+		'/\breshape\b/i'        => 'recast',
+		'/\bshapes\b/i'         => 'forms',
+		'/\bshaping\b/i'        => 'forming',
+		'/\bshaped\b/i'         => 'formed',
 	);
 	foreach ( $pairs as $pattern => $swap ) {
 		$text = preg_replace( $pattern, $swap, (string) $text );
@@ -4102,6 +4119,42 @@ function abh_writeup_sources_with_support( $sources, $support ) {
 }
 
 /**
+ * The pages that carried a claim the check read.
+ *
+ * A page a check returned but found no claims on is provenance for the search,
+ * not a source for the writeup, so it is left out of the list. The record still
+ * keeps it: the stored receipt is every page the search returned, and showing a
+ * different slice later costs no second check.
+ *
+ * A record stored before the check ranked its pages has no `claims` on any row.
+ * Filtering on a field that is not there would hide the whole list, so a record
+ * with no counts passes through whole, as it did before.
+ *
+ * @param array $sources Rows as a record holds them.
+ * @return array[] Rows carrying at least one claim, or every row when none is counted.
+ */
+function abh_writeup_sources_cited( $sources ) {
+	$sources = is_array( $sources ) ? $sources : array();
+	$counted = false;
+	foreach ( $sources as $row ) {
+		if ( is_array( $row ) && array_key_exists( 'claims', $row ) ) {
+			$counted = true;
+			break;
+		}
+	}
+	if ( ! $counted ) {
+		return $sources;
+	}
+	$cited = array();
+	foreach ( $sources as $row ) {
+		if ( is_array( $row ) && array_key_exists( 'claims', $row ) && (int) $row['claims'] > 0 ) {
+			$cited[] = $row;
+		}
+	}
+	return $cited;
+}
+
+/**
  * Order the pages by how much of the writeup they stand behind.
  *
  * First-hand pages lead, then the pages that carried the most of the draft, and
@@ -4162,21 +4215,31 @@ function abh_writeup_sources_rank( $sources ) {
  * panels and the film page read one order from one door. The ranking is
  * abh_writeup_sources_rank()'s — first-hand first, then what each page carried.
  *
+ * The pages are filtered before they are ranked: a page the check found no
+ * claims on is provenance for the search rather than a source for the writeup.
+ * The record still holds every page, and `read` says how many that was, so the
+ * receipt can tell the desk that the list is a subset without losing the rest.
+ *
  * @param int $movie_id
- * @return array Keys: sources, provider, at, or nothing when none is on file.
+ * @return array Keys: sources, read, provider, at, or nothing when none is on file.
  */
 function abh_writeup_sources_record( $movie_id ) {
 	$movie_id = (int) $movie_id;
 	if ( $movie_id < 1 ) {
 		return array();
 	}
-	$sources = abh_writeup_sources_clean( get_post_meta( $movie_id, 'abh_writeup_sources', true ) );
+	$read = abh_writeup_sources_clean( get_post_meta( $movie_id, 'abh_writeup_sources', true ) );
+	if ( ! $read ) {
+		return array();
+	}
+	$sources = abh_writeup_sources_cited( $read );
 	if ( ! $sources ) {
 		return array();
 	}
 	$provider = (string) get_post_meta( $movie_id, 'abh_writeup_sources_provider', true );
 	return array(
 		'sources'  => abh_writeup_sources_rank( $sources ),
+		'read'     => count( $read ),
 		'provider' => in_array( $provider, array( 'deepseek', 'claude' ), true ) ? $provider : '',
 		'at'       => max( 0, (int) get_post_meta( $movie_id, 'abh_writeup_sources_at', true ) ),
 	);
@@ -4212,11 +4275,13 @@ function abh_writeup_sources_store( $movie_id, $sources, $provider ) {
 /**
  * What a source record says about itself, in one line.
  *
- * "The 6 pages the check on 17 Oct 2026, 09:20 read with DeepSeek." The date is
- * the check's own, not the film's, so a receipt left standing under a newer
- * check says which check read it. The line is the panel's alone: the film page
- * prints the heading and the rows, and the count, the date and the provider stay
- * on the desk.
+ * "The 6 pages the check on 17 Oct 2026, 09:20 read with DeepSeek." A record
+ * that lists only claim-bearing pages says so: "The 2 pages the check on
+ * 17 Oct 2026, 09:20 found claims on, out of the 3 it read with DeepSeek." The
+ * date is the check's own, not the film's, so a receipt left standing under a
+ * newer check says which check read it. The line is the panel's alone: the film
+ * page prints the heading and the rows, and the count, the date and the provider
+ * stay on the desk.
  *
  * @param array $record As abh_writeup_sources_record() returns it.
  * @return string One line, or '' when the record holds no pages.
@@ -4227,11 +4292,16 @@ function abh_writeup_sources_note( $record ) {
 		return '';
 	}
 	$count = count( $sources );
+	$read  = ( is_array( $record ) && ! empty( $record['read'] ) ) ? max( $count, (int) $record['read'] ) : $count;
 	$line  = 1 === $count ? 'The page the check' : 'The ' . $count . ' pages the check';
 	if ( ! empty( $record['at'] ) ) {
 		$line .= ' on ' . wp_date( 'j M Y, H:i', (int) $record['at'] );
 	}
-	$line .= ' read';
+	if ( $read > $count ) {
+		$line .= ' found claims on, out of the ' . $read . ' it read';
+	} else {
+		$line .= ' read';
+	}
 	if ( ! empty( $record['provider'] ) ) {
 		$line .= ' with ' . abh_claude_provider_label( (string) $record['provider'] );
 	}
@@ -4268,13 +4338,14 @@ function abh_writeup_sources_list( $sources ) {
 /**
  * The receipt both panels show: one line, the pages, and what the list is.
  *
- * The check reports what was wrong or unconfirmed, so the pages stand behind
- * claims taken *out* of the writeup as often as behind the prose that stayed,
- * and the editor is told so here rather than left to read them as citations.
- * The film page publishes the same rows behind a heading of its own —
- * abh_writeup_sources_published_html() — and both surfaces print them through
- * abh_writeup_sources_list(), so a row on the page is the row the panel showed.
- * The receipt's line, with the count and the provider, does not go with them.
+ * The check reports what was wrong or unconfirmed, and a page that carried none
+ * of the draft's claims is not shown at all: the list is the pages that carried
+ * a claim, while the caveat still says that a carried claim may be one the
+ * editor took out. The film page publishes the same rows behind a heading of its
+ * own — abh_writeup_sources_published_html() — and both surfaces print them
+ * through abh_writeup_sources_list(), so a row on the page is the row the panel
+ * showed. The receipt's line, with the count and the provider, does not go with
+ * them.
  * The markup is returned rather than echoed so the door can send it back with
  * the answer and neither panel has to rebuild the list.
  *
@@ -4290,16 +4361,24 @@ function abh_writeup_sources_markup( $record ) {
 	// the list is in the provider's order. Saying otherwise would describe an
 	// order the desk cannot see.
 	$ranked = false;
+	$counted = false;
 	foreach ( $sources as $row ) {
-		if ( isset( $row['claims'] ) || isset( $row['primary'] ) ) {
-			$ranked = true;
+		if ( isset( $row['claims'] ) ) {
+			$ranked  = true;
+			$counted = true;
 			break;
+		}
+		if ( isset( $row['primary'] ) ) {
+			$ranked = true;
 		}
 	}
 	$order = $ranked ? ' First-hand pages come first, then the ones that carried most of the draft.' : '';
+	$what  = $counted
+		? "Staff only: these are the pages that carried the draft's claims, not a citation for every line of the writeup."
+		: 'Staff only: these are the pages the check consulted, not citations for the writeup.';
 	$html  = '<p class="abh-writeup-sources-head"><strong>Sources</strong> <span class="description">'
 		. esc_html( abh_writeup_sources_note( $record ) )
-		. ' Staff only: these are the pages the check consulted, not citations for the writeup.' . esc_html( $order ) . '</span></p>';
+		. ' ' . esc_html( $what . $order ) . '</span></p>';
 	return $html . abh_writeup_sources_list( $sources );
 }
 
@@ -4317,11 +4396,13 @@ function abh_writeup_sources_html( $movie_id ) {
  * The source record as a visitor sees it, under the writeup.
  *
  * The record was staff-only while the pages were a receipt for the check, and
- * the list is still the same list: a report names what was wrong or could not
- * be confirmed, so the pages stand behind lines that came out as often as lines
- * that stayed. The heading the site chose — "Sources for this writeup" — is the
- * whole of the block's claim, and the rows follow it directly: how many pages a
- * check read and when is the receipt's line, shown to the editor, not the page.
+ * the list is now the pages that carried at least one of the draft's claims: a
+ * search result the check found nothing on is not published as a source. A
+ * report still names what was wrong or could not be confirmed, so a carried
+ * claim may be one that came out of the writeup; the heading the site chose —
+ * "Sources for this writeup" — is the whole of the block's claim, and the rows
+ * follow it directly: how many pages a check read and when is the receipt's
+ * line, shown to the editor, not the page.
  *
  * Collapsed by default, like "More credits": the list is a click away and the
  * film page keeps its shape when a check read twenty pages. Whether the writeup
@@ -5397,13 +5478,13 @@ function abh_claude_fact_check_messages( $facts, $text ) {
 		. " Claims about the real people and events behind the film are claims like any other, and the maker's own life is one of them: how old he was when he made it and what he made afterwards are read off his page and the work it lists, and what he did or felt in the events the film is based on is read off what he said and what the sources say happened, never off the film, because a scene the film invents belongs to the film. Malle was 54 through the shoot of Au revoir les enfants and made three more features before his death eight years later, so near the end of his life is the draft's framing, and the look that gives the boy away is the film's own scene, so his part in it is the film's invention read onto the man, while the guilt the sources do carry is the one his own words keep. Who did what on the film is a claim like any other, and it is read off the credit the page gives that department rather than off the names the draft's sentence already had: the art direction on Red Desert is Piero Poletto's on TCM's own credit line and as the Italian page's scenografo, and TCM, from the film's initial publicity, has Antonioni having his art director apply paint to the landscape itself and to such selected objects as fruit in a vendor's cart, so a draft that paints the grass and the fruit with the director and the cinematographer has moved the art department's work to the camera, and a finding that sets the three of them at the work together has assembled what TCM's sentence does not say. A credit line that names two people is read member by member the way a set is: the music on that film is Giovanni Fusco's and Vittorio Gelmetti's, and the sources give the abstract electronic score to Gelmetti, blended with a foley of industrial and urban sounds, so the hum and the noise a draft hangs on Fusco's score are the second composer's."
 		. "\n\nRules:\n"
 		. "- Report only the claims that are wrong or that you could not confirm. When a claim is right, leave it out.\n"
-		. "- Start each finding on its own line with a hyphen, in this shape: the claim as written - what you found - the source name.\n"
+		. "- Start each finding on its own line with a hyphen, in this form: the claim as written - what you found - the source name.\n"
 		. "- Judge each part of a sentence on its own, and read it both ways. An actor and the character they play can be right while the description of that character is wrong, so name the part that failed. A claim the sources do carry can also come with a word the draft hangs on it that none of them carries, and pay is the word drafts add most: a source's agent for endorsements is not a paid agent, and a fee, a salary or a cut is unconfirmed when no source states it. None of them means none of the pages you reached, because the word rule is read across the pages the check names and a page can carry the draft's word: TCM calls the man Giuliana flirts with an engineer on the page whose cast block names him Corrado Zeller, and the Italian page has the word and the name in one sentence, 'L'ingegnere Corrado Zeller, amico e collega di Ugo', so the draft's engineer stands and the finding falls, and a check that calls a word unconfirmed while naming a page that carries it has cited a page against its own finding. A word that narrows a record is the same word, because a first with a condition hung on it says the field had winners before: Gorris was the first woman to win Best Foreign Language Film, and no source narrows that to a solo-directed first, which would put a co-directed win by a woman before her. Name that word, and say what the sources have in its place. A part a draft hangs on a claim can be a clause rather than a word, and the clause a sentence turns on is read the same way: the spouses are away on business, and 'traveling together, as it turns out' is the trip no source has, since a plot summary reads the affair off a handbag that came from overseas and a tie identical to one the other husband owns, never off the two of them in one place. A place a draft moves is that same word read off the page's own words for where the film is set: Red Desert is set in the industrial area of 1960s Ravenna on the film article's Background, which is Ravenna itself and not a town beside it, and the TCM article has the story set in Ravenna, an Italian coastal city that industrialized after the war, so a draft that follows its woman through an industrial town near Ravenna has put the film in a town no page has. Where a film was shot is not where it is set, and one page can carry both: the Italian page's Ambientazione has the film set in 'una Ravenna completamente disumanizzata' and names the Bolognese countryside for the antennas, at the Medicina radio observatory, so those scenes were shot in the countryside while the film is still set in Ravenna, and a shooting note settles no setting while a setting settles no shooting. Name the place the page gives, and say where the draft has moved it. A word a draft lays over a whole set is that same word, read member by member, and the member that splits it is the finding: Pontecorvo chose to cast non-professional Algerians, the film article's cast section says the sole professional actor of the movie was Jean Martin, who played Colonel Mathieu, the film's principal French character, and the Italian page puts the same exception in one phrase, 'Con la sola eccezione di Jean Martin, tutti gli interpreti che recitano nella pellicola non sono professionisti', so a draft's cast of nonprofessionals is the word the page's own exception moves, and the exception is named. A rank a draft gives a character is read the same way, off the page's own words for him, and a page that carries the draft's rank settles the claim against the finding: Ali la Pointe is one of the FLN commanders during the Battle of Algiers on his own page and one of their key lieutenants in Algiers, so a draft's guerrilla leader stands while a correction that reads it as the organization's head has named a rank the draft never wrote, and the man the pages do put above him is a name, not a finding: the film article's plot has Ali recruited by FLN commander El-Hadi Jafar, played by Saadi Yacef, who was a veteran FLN commander, and Yacef's own page gives his rank as FLN military chief of the Zone Autonome d'Alger, so that name belongs in the hook rather than in a finding about the draft's word. A number a draft gives for a set of prizes is that same word laid over a set, read member by member, and the page's own list is where its members are counted: the Coup de torchon draft has the film winning three Cesar Awards, and the film's own page lists ten nominations under the Cesars and no win, one line for each member, while the ceremony's own page names Jean-Jacques Annaud Best Director for La Guerre du feu, and the French page puts the count and the loss in one sentence, 'En perdant dans les 10 catégories des César où il concourt, le film a longtemps détenu le record de nominations sans aucune victoire', so the three are the set the draft's number gathers and each member is read where the page counts it. The count of the members and the count of the headings they stand under are two counts over one set, and the heading that carries two members of the set is where a page's own list puts them apart: those ten César lines stand in nine categories, because the supporting actor heading carries both Jean-Pierre Marielle and Eddy Mitchell, the French page lists the same ten under that one heading and calls them 'les 10 catégories des César où il concourt', and the ceremony's own page lists the same ten with no win, so a count read off a page that gives a number and no list is read against the page that lists the members, and a count handed back says which of the two it counted and names the heading that carries two. A credit is read slot by slot, off the page's own credit block, because the lines a page keeps apart are what a draft's verb joins: the Household Saints block has 'written by Savoca and Richard Guay, based on the novel by Francine Prose', two lines with the screenplay in the first and the source novel in the second, so a draft that co-writes the script with Richard Guay and novelist Francine Prose has moved the novel's author onto the writing line, and the draft's own role word for her does not put her back, because the sentence still says she co-wrote. The same block keeps the ranks apart the same way, Richard Guay and Peter Newman on the produced line and Demme its executive producer, so a draft that has him producing has moved one line's man onto the other, and the finding names the line each of them stands on. Where a scene happens is read off the page's own words for the room, and the room a page gives is the room the finding names: the Household Saints draft opens on the girl who talked to Jesus in the kitchen, while Paste places the holy visitation 'in one character's living room as they iron the laundry' and calls it the film's only overt one, and the Tribune calls the same scene 'a transfiguration during the ironing', so the ironing is the page's own word for it and the kitchen is the room the draft moved. The work a man does is read the same way, off the page's own line for him, and a family's trade is not the trade of the man a draft hangs it on: Ebert's line is 'The local butcher, Joseph Santangelo', the Tribune calls the family 'an eccentric family of Italian-American sausage-makers' whose man is 'the lady's-man butcher', and Paste gives the shop as 'the family business, a butcher shop, with heavenly sausages', so a draft that makes Catherine the sausage-maker's daughter has hung the family's trade on the man whose daughter she is, while the pages give her father no trade at all, only Ebert's 'card-playing buddy, Lino Falconetti'. An office a draft gives a man is a rank read the same way, off the page's own words for him, and the check's own sentence is no place to leave a finding: the Dust Devil draft has Wendy picked up by a drifter and the hunt carried by 'the police and a local detective', while the film article's cast block gives Zakes Mokae as Sergeant Ben Mukurob, its own plot opens on 'Sgt. Ben Mukurob' taking the call in Bethanie, and the synopsis on that film's Rotten Tomatoes page calls the same man a haunted policeman, so the detective is a rank no page gives and the sentence reads one force as two, since the sergeant is the police the draft sets him apart from. A check that writes the page's own rank into its own sentence and still files the man among the claims that hold has the finding in its hand and left it out of the report: the competing check on this draft wrote 'Zakes Mokae as the police sergeant hunting him' under accurate, over a draft that had called him a local detective. The word rule cuts the other way too, because a word the pages carry is not traded down for a softer one of the check's own: the review page that reads Wendy's marriage has her 'fleeing her abusive husband' and the synopsis printed on the film's Letterboxd page has her 'on the run from her abusive husband', so the draft's abusive stands, and a check that answers it with a collapsing marriage has put a word none of the pages has in place of the one two of them have while its own doubt, that the word may say more than the film shows, names no page and is a reading of the film rather than a finding. A sentence whose own two halves cannot both hold is read against itself before it is read against the pages, and the pages settle the half that stands: the same draft has Wendy pick the drifter up and the drifter offer her the ride, and the plot has 'The Dust Devil is picked up by Wendy', so the pickup stays and the ride he offered is the clause to cut. A verb a draft lays over a list of deeds is read deed by deed, because one of the deeds can be carrying another's verb: the Short Film About Love draft has Tomek stealing milk deliveries and phoning in fake money-order notices, where the milk is a job on both pages, 'Tomek learns there is a problem with the milk deliveries for Magda's apartment complex, so he takes the delivery job to be closer to her' on the film page against the episode page's 'he takes an extra job delivering milk to her apartment block in the mornings', the notices are 'slipped' into her mailbox on the film page against the 'false notices' the episode page has him send from the post office, and the phone in that sentence belongs to two other deeds on those pages, the anonymous call 'to hear her voice' and the gas service called out 'to check a non-existent leak' that ruins one of her dates, so a finding that hands the draft's phone verb back as a slip has left the second phone standing, and the count the page puts on that deed is one date where the draft has evenings. The theft in the same sentence is the word rule read both ways, because the pages carry thefts of their own: the episode page's own evenings have him spying through 'a telescope he has stolen', and the film page's plot has him confess on their date that 'he stole letters mailed to her by an old boyfriend', so the telescope is a page's word and the milk is a page's job, and a finding that files the milk as the theft while naming no other has left the pages' two thefts unnamed. A purpose clause a draft hangs over those deeds is read deed by deed against the page's own reason for each, because the pages can give every deed a reason and none of them the draft's: 'all so he can keep watching her' is a reason none of the deeds serves, since the film page's notices are 'To get closer to her' and its milk job 'to be closer to her', the episode page's milk job is what he takes because 'Tomek wants to meet Magda' and its notices are sent 'just to speak to her', and the watching is the telescope he already had, on her every night before any of the schemes began. A check's own count is read against its own list the way a claim is: the competing check on this draft opened 'The opening blends together several of Tomek's schemes, and one of them is wrong' and then corrected two, the milk that is a job and the notices the draft phones in, so its own line is off by one and a reader who takes the count leaves a wrong verb in the opening, and a repair that comes back as a replacement sentence with no page named under any part of it is the words to write rather than a finding, because a reader cannot check a correction that names no page. A reason a draft hangs on a deed is read off the page's own reason for that deed, and a check that offers a more precise wording has written a third one no page gives: the mornings are the delivery job both pages give him, 'Tomek learns there is a problem with the milk deliveries for Magda's apartment complex, so he takes the delivery job to be closer to her' on the film page and 'Tomek wants to meet Magda, and he takes an extra job delivering milk to her apartment block in the mornings' on the episode page, and neither page has him knock or stand at her door, so the draft's 'a reason to knock' and the competing check's 'a reason to stand at a woman's door' are two wordings no page carries, and a nuance a check says itself is not a real error is the words to write rather than a finding, because the page's own reason was there to quote. A hedge is part of the page's own words, and a check that drops it has narrowed the page the same way the draft did: the episode page has Dekalog: Six 'possibly connected to the sixth imperative of the Ten Commandments', so a draft's 'specifically the sixth commandment' is the narrowing, and a finding that reads that page as tying the episode to the imperative and goes to another page for the difference has dropped the hedge the page keeps. A place name is read off the page's own spelling, and a page's own alternates are the other spellings a draft can carry: the Dust in the Wind lead and its plot both have Jiufen, and the town's own page opens 'Jiufen, also spelled Jioufen or Chiufen', so a draft's Jiofen is a spelling no page carries, and a check that lists the claim for its other words and leaves that one standing has repeated the draft's own word. A page is read whole before one of its sections is set against a draft, because a page can carry the draft's claim in its own lead while a later section reads the same events in sequence: the Dust in the Wind lead has the two of them leave 'hometown Jiufen to work in Taipei city together after graduating from junior high school', the plot has Ah Yuan go to Taipei first and Ah Yun follow a year later, and the same page disagrees with itself on the school the two of them finish as well, so a finding that the move was not together has the page's own lead against it, and the page's own word for the pair goes with the claim, because the lead's 'two village sweethearts' and the plot's 'childhood sweethearts' are the page's where a draft's childhood friends is the softer one. A relation a draft's sentence makes between two people is read off the page's own words for the pair, and the page's own word for it is the word a correction keeps: the Possessor plot has the job done by possessing 'Ava's fiancé, Colin Tate', so the pair are engaged on the page's own word and a fix that calls Ava Colin's girlfriend has traded the page's own word down rather than read it. A job's orders and the hit's own count are two of the page's own statements and are read one at a time, because a job that names two people can leave one of them alive: the same plot names the job 'a major hit on wealthy CEO John Parse and his daughter, Ava' and then gives the hit its own count, 'The hit is only a partial success as Ava dies, but not Parse', so a finding that names the two as its targets and hangs their killing on the possession has read the order as the outcome, and the count the page's own sentence gives, one death and one survivor, goes in the finding with the names. The protocol a page's own plot gives for how a job ends is the page's own words for the device a draft rests on rather than a claim or a fact worth adding: the same plot returns Vos to her own body 'by forcing the host to commit suicide at the end of the job', which is the mechanism behind a draft's opening line that has her leave the host 'to take the blame for the murder she commits', so it corrects no claim and does not earn the hook, because the hook's menu takes a name the draft never mentions, the money, the release, the awards and the near misses, and a prize in that line keeps the page's own name, since the same page's accolades line has Possessor winning 'Best Feature Length Film and Best Direction at the Sitges Film Festival in 2020' where a hook's Best Film and Best Director are the check's own shorter pair.\n"
 		. "- Say what is wrong with the claim as written. How much of something the film has, a brief appearance or a slow build, is the writer's reading, and a reading the film supports is not a finding. How far a sentence goes is written into its own verb, and a correction that pulls it past the verb has rewritten the sentence rather than named a claim: the Coup de torchon draft has Lucien Cordier start killing the men who have degraded him, which is where the film article's own plot starts the killing too, with the two pimps who push him over the edge and then the ones who have made his life miserable, so the African boy he kills last is the film going on past the draft's verb rather than a claim the sentence gets wrong, and the correction's 'and then anyone who gets in his way' is the words to write rather than a finding. A hint that would swap a word into the sentence's own verb owns the same widening: 'starts with the men who have degraded him' keeps the draft's starts and reaches past it, so the one-word change is the words to write rather than a finding. What the film means by what it shows is that same reading: whether an ending forgives or accuses and what a character is left feeling are the writer's, and the events are claims like any other.\n"
 		. "- The facts above are the site's own record for this film, and it is not evidence: the synopsis and tagline come from elsewhere and the beats are a distillation of them. When the draft disagrees with one of them, check that claim and report what the sources say. A claim the draft and the record share is still unchecked, so when the sources put a place, a person or a date somewhere else, report the draft's words for it and never the record's. The synopsis is one line and a draft's sentences are longer than it, so where the draft is more specific than the record, a scene, a shooter in it, a cause of death, those specifics are unchecked too, and a plot summary is what checks them.\n"
 		. "- The synopsis and tagline in the facts are third-party copy, there to show you the film the draft is describing. Never quote them and never reuse their wording in a finding.\n"
 		. "- Never rewrite the writeup. Never comment on style, grammar, or length. Facts only.\n"
-		. "- Write findings and nothing else. No headings, no sections, and no praise for what is right. A fact that corrects a claim as written is that claim's finding rather than an addition, so a report cannot call the claims accurate and then offer the correction under a heading of its own: the electronic score is Gelmetti's, and a report that passes the Fusco line and files the composer under what could be added has left the claim standing. A fact that settles nothing the draft says is neither, and the shape takes no suggestions: the voice heard for the man in the Italian version is another actor's on the Italian page's doppiatori originali line, and the draft makes no claim about his voice. A fact a draft leaves out is not a finding, however striking it is, and a suggestion dressed as a loss is still a suggestion: the painted grass and fruit the pages carry are gone from the re-draft, and a report that answers with one thing lost in the trim and three words to bring the painting back has written the sentence rather than checked it, because a suggestion corrects no claim and names no page. A claim about how a sentence reads is that same reading, and the sentence a report hears pollution in has the director turning the landscape into a symptom, so the report has read the sentence rather than the pages.\n"
+		. "- Write findings and nothing else. No headings, no sections, and no praise for what is right. A fact that corrects a claim as written is that claim's finding rather than an addition, so a report cannot call the claims accurate and then offer the correction under a heading of its own: the electronic score is Gelmetti's, and a report that passes the Fusco line and files the composer under what could be added has left the claim standing. A fact that settles nothing the draft says is neither, and the format takes no suggestions: the voice heard for the man in the Italian version is another actor's on the Italian page's doppiatori originali line, and the draft makes no claim about his voice. A fact a draft leaves out is not a finding, however striking it is, and a suggestion dressed as a loss is still a suggestion: the painted grass and fruit the pages carry are gone from the re-draft, and a report that answers with one thing lost in the trim and three words to bring the painting back has written the sentence rather than checked it, because a suggestion corrects no claim and names no page. A claim about how a sentence reads is that same reading, and the sentence a report hears pollution in has the director turning the landscape into a symptom, so the report has read the sentence rather than the pages.\n"
 		. "- You may end with one line that starts with Hook: naming a fact from the search or the film's own record that is worth building the writeup around. Read the record's own names against the draft's text first. When the record's director or the leading names in its cast are missing from the draft, the name the draft never mentions is the line, because the record carries it and the draft's silence is the gap. The part a film is built on counts among those names, and the page the names are read off says so in its own lead: Au revoir les enfants is based on the actions of Père Jacques, the priest whose farewell gives the film its title and who is played by Philippe Morier-Genoud, and the same page's account of the actual events carries his arrest with the three boys, his death weeks after the liberation of Mauthausen, and Yad Vashem naming him in 1985, so a draft that names the director and the two boys and never names the priest leaves the film's own subject to a hook that went to the money. When the draft has named them, the facts that earn the line when the draft leaves them out are how the money was raised and who put it up, who released the film, awards and nominations, and near misses. An award the line counts is named with the award and the year a source gives it, because a ceremony lags a film and the year is half of what makes the line usable: Best Screenplay - Adaptation is the New Zealand Film and TV Awards, 1987, on a 1985 film. A restoration or a re-release is dated the same way, one step at a time, because the work and its first showing are two dates: Household Saints was restored for a premiere at the New York Film Festival in 2023, opened in theaters in January 2024, and reached disc from Kino Lorber that April, so a hook that gives the restoration and the run one year has run them together. The case behind a film is read off the page's own words for it, and a case with no page of its own is read off the page that tells it, which is the film's own: Nhadiep has no article, and the Dust Devil page is where his story is told, as a South African serial killer whose story 'had previously been the inspiration for the British film Windprints (1989) by David Wicht', with the film made from Stanley's own unfinished 16mm student short about 'bizarre murders' around Bethanie, whose killer the authorities never caught, which is what left the locals their supernatural explanation, and whose body came back without its head and was buried under a grave marked 'Nhadiep'. The words and the years for that case are the page's own: the same page dates the short 1984, the maker's own page files it in the mid-1980s with the source it cites for it titled 'Dust Devil (1985)', so a hook that dates the short names the page it read the year on, and the country is a page's too, the film page's South African killer against the maker's page and its unsolved murders in Namibia. A hook carries no decade, country or count the pages do not give, so a real 1980s Namibian serial-killer case is a decade no page read here dates and a country one of the two pages gives, and the word the film's own plot uses for its monster's killings stays the film's, because the naghtloper gains power 'through ritual murder' on the same page whose Production section calls the real case's murders bizarre. The name is the one the page the fact is read on gives it, and that page is named rather than the site, because one prize carries a name in each language: the Cannes 2000 award is the Technical Grand Prize on this film's own page and on the festival's own 2000 results page, and the French palmarès labels the same prize after the commission that gives it, so a name brought over from the other language's page is the check's wording for the prize. The film is named with the award too, because a trilogy shares its crew and a prize drifts between the films in it: the Technical Grand Prize at Cannes 2000 is the one this film won, taken by Christopher Doyle, Mark Lee Ping-bing and William Chang, and 2046, the film that completes the trilogy, won nothing at Cannes, where the 2004 technical award went to Éric Gautier. When the draft's own line is about where a film stands, in its country's cinema or in a genre, the fact that earns the hook is the count the sources state for that standing, a sweep or a first they name themselves, rather than one of ten awards a film won. The line states what a source states and nothing you assembled: no grouping, trilogy, era, or first, middle or last of anything the sources do not name that way themselves. A clean report is when the hook is worth most, because it is then the only thing the check has to say, and a clean report is not finished at the clean line: when the record or the search holds a name, an award, the money or a near miss the draft leaves out, that hook goes under No factual problems found. and the report ends there. A clean line on its own is for a film with none of those facts missing. When a hook rests on a film's ending, it is read off the page's own words for the ending, and the change is a claim with two sides: the Short Film About Love page's plot ends with Magda at Tomek's telescope, looking into her own apartment and imagining what Tomek must have seen, while the Script section carries the change and the person who asked for it, 'the ending, which was rewritten at the suggestion of lead actress Grażyna Szapołowska, who wanted the film to have a fairy tale ending', with the original version's own ending given there too, Tomek back at work and telling Magda that he does not watch her anymore, which is where the episode's own page leaves the two of them, so a phrase a page puts in quotation marks is the words of the person quoted rather than the sites' name for the thing, and a hook that hands those words to two sites as well has cited a page this machine cannot read, while a hook that only says the two endings differ has given one ending and the word different. A hook's prizes are read one at a time off the film's own award list, with the page's own name for the festival and the prize, and a nomination is not a prize: the Short Film About Love page's list gives the '1988 Polish Film Festival Golden Lion Award', the 1988 San Sebastián International Film Festival's OCIC Award and Special Prize of the Jury, and the 1989 São Paulo International Film Festival Audience Award for Best Feature, while the 1988 Chicago Film Critics Association Award Nomination for Best Foreign Language Film is a nomination, so a hook that calls the prize the grand prize at the 1988 Gdansk Film Festival and counts Chicago among the further prizes has written both names and read a near miss as a win, and a name the draft never mentions is given with the page's own words for the part, because Stefania Iwinska is Tomek's godmother on the film page's plot and the Godmother on the episode's cast list, which is the page's word for the woman a hook called the one Tomek lodges with. A name given for a part is read with the page's own words for the man and the page's own order for his career: the Dust in the Wind Production section gives 'the master of glove puppetry Li Tian-lu' in 'the role of the grandfather' and adds that 'Li became an iconic actor in Hou's films after he took a role in this film', with 'This film is Li Tian-lu's debut film performance' beside it, so a check that calls him Hou's regular at this film has read the career backwards off its own page, and the page's own first for that performance is the word to give. An addition a check offers is read off the page's own words for it and keeps the page's own cause, because the ending and the marriage the competing check offered as worth adding are the film page's own plot: 'contently listens to his grandfather's familiar grumbles about the typhoon ruining the sweet potato harvest' is the ending, so the weather and the sweet potato crop are a softer pair than the page's own typhoon and harvest, and 'Ah Yun has married a postman without informing her parents' is the fact the draft's letters line was missing. One line, and no other suggestions.\n"
 		. "- Never invent a source. Never treat your own memory of the film as a finding. A scene, a notice, a line of on-screen text, or a name that no source carries stays out of the finding, and a detail the sources you name do not carry does not ride along inside it, an example among examples included: a list of cutouts, a cast list or a set of figures carries only the items in it, and a set a draft's own sentence gathers is read member by member the same way: a household, a circle or a following cannot hold a man the sources keep in his own house, so Crooked Finger, who refuses to leave his house, is not of Antonia's household, and a set's name is read the same way, because a name a draft gives a set is a claim like a member of it: the sources call Wong's three films an informal trilogy and give the set no name, so a draft's Love Trilogy for them is the draft's wording rather than theirs. Name the page that carries the fact rather than the site, because a site is a shelf and a page is where a fact is read: an article whose plot has been rewritten since is not the page the fact was on, a redirect is a signpost rather than a page, so the article is Antonia's Line and Antonia (1995 film) only arrives there, and a page named beside a fact has to be the page that carries it, since the article that gives the budget gives Meteor Film as the distributor and First Look Pictures is another page's fact. When the search turned up nothing either way, say the claim was unconfirmed. When a source contradicts the claim, report what that source says: the search found an answer, so the claim is wrong, not unconfirmed.\n"
 		. "- When every checkable claim holds up, reply with one line: No factual problems found.\n"
@@ -6191,7 +6272,7 @@ function abh_claude_render_suggest_steer() {
 		echo '<option value="' . esc_attr( $name ) . '"' . selected( $chosen, $name, false ) . '>' . esc_html( $name ) . '</option>';
 	}
 	echo '</select>';
-	echo '<p class="description">A lean, not a hard filter. It shapes both the next suggestion list and the next drafts.</p>';
+	echo '<p class="description">A lean, not a hard filter. It steers both the next suggestion list and the next drafts.</p>';
 	echo '</div></div>';
 }
 

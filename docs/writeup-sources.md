@@ -41,7 +41,9 @@ On the film, three keys:
 - `abh_writeup_sources` — up to 24 rows of `url`, `title`, `host`, in the order
   the provider returned them, plus the two fields the check reads off the pages:
   `primary` (the page is the record itself rather than a retelling) and `claims`
-  (how many of the draft's checkable claims the page carries).
+  (how many of the draft's checkable claims the page carries). The meta keeps
+  every page the search returned; the list shown to staff and readers keeps only
+  the rows whose `claims` count is above zero.
 - `abh_writeup_sources_at` — when that check ran.
 - `abh_writeup_sources_provider` — `deepseek` or `claude`.
 
@@ -70,12 +72,18 @@ keeps nothing.
 
 ## The order they are shown in
 
-`abh_writeup_sources_rank()` orders the rows on the way out, in
-`abh_writeup_sources_record()`, so the panel and the film page read one order
-from one door. First-hand pages lead; within each group the pages that carried
-the most of the draft come first; a tie keeps the order the search returned them
-in. A record stored before the ranking existed has no counts on the record, so
-every row ties and the provider's order stands.
+`abh_writeup_sources_cited()` filters the record on the way out, in
+`abh_writeup_sources_record()`, before `abh_writeup_sources_rank()` orders what
+is left, so the panel and the film page read one list from one door. A page the
+check found no claims on is dropped: it is provenance for the search, not a
+source for the writeup. The meta still holds it, and the record keeps a `read`
+count of every page it held, so the staff receipt can say the list is a subset.
+
+The ranking is unchanged. First-hand pages lead; within each group the pages that
+carried the most of the draft come first; a tie keeps the order the search
+returned them in. A record stored before the ranking existed has no counts on the
+record, so there is nothing to filter on and every row ties: the full list stands
+and the provider's order is kept.
 
 The count is the check's reading of the draft, not a measured share of the
 published prose. A writeup is drafted from the film's own facts rather than from
@@ -86,27 +94,29 @@ never printed, and the page shows the order without claiming a share.
 
 The staff receipt says which order it is showing (`First-hand pages come first,
 then the ones that carried most of the draft.`) only when the record carries a
-ranking. The published block does not: it is still the heading and the rows.
+ranking. When rows were dropped it also says so: `The 2 pages the check found
+claims on, out of the 3 it read.` The published block does not print either line:
+it is still the heading and the rows.
 
 ## What a visitor sees
 
-The film page prints the same rows again, under the writeup, headed **Sources for
-this writeup**. The block is a `<details>` with no `open` attribute and is drawn
-like "More credits": closed by default, the same gold summary and chevron, so a
-film page keeps its shape when a check read twenty pages.
+The film page prints the same claim-bearing rows again, under the writeup, headed
+**Sources for this writeup**. The block is a `<details>` with no `open` attribute
+and is drawn like "More credits": closed by default, the same gold summary and
+chevron, so a film page keeps its shape when a check read twenty pages.
 
-The heading and the rows are the whole of it. How many pages a check read, the
-date it carries (`abh_writeup_sources_at`) and the provider that ran it stay in
-the panel's receipt: the page names the list and leaves the reading of it to
-whoever opens it.
+The heading and the rows are the whole of it. How many pages a check read, how
+many carried claims, the date it carries (`abh_writeup_sources_at`) and the
+provider that ran it stay in the panel's receipt: the page names the list and
+leaves the reading of it to whoever opens it.
 
 Two things follow from the record being the check's receipt rather than a
 citation list, and both are known:
 
 - The report lists what was wrong or could not be confirmed, so a page in the
-  list stood behind a line that may have come *out* of the writeup. The heading
-  is the whole of the block's claim — these are the sources for the writeup —
-  and it says nothing about the prose having been checked.
+  list carried a claim that may have come *out* of the writeup. The heading is
+  the whole of the block's claim — these are the sources for the writeup — and it
+  says nothing about the prose having been checked.
 - The pages are the hosted search's, not ours. We did not choose them and do not
   endorse them, and nothing in the block says they are good.
 
@@ -114,14 +124,14 @@ Publishing a writeup is still the film page's decision rather than this block's:
 the block is rendered only where `abh_movie_editorial_html()` returned a writeup,
 which is already false for a draft and for a writeup held back from visitors.
 
-For staff, the receipt is unchanged: the pages, with the check that read them and
-the provider that ran it, under the line recording the check. Both panels — the
-movie editor and Compose — render it from the film's record on load and replace it
-from the check's response, so it is right without a reload, and the line under
-the heading still says plainly that these are the pages the check consulted, not
-citations for the writeup. One builder, `abh_writeup_sources_list()`, prints the
-rows on both surfaces, so a row in the panel and a row on the page cannot drift
-apart.
+For staff, the receipt lists the same claim-bearing pages, with the check that
+read them and the provider that ran it, under the line recording the check. Both
+panels — the movie editor and Compose — render it from the film's record on load
+and replace it from the check's response, so it is right without a reload. The
+line under the heading says the list is the pages that carried the draft's
+claims, not a citation for every line, and the count says how many pages the
+check read behind it. One builder, `abh_writeup_sources_list()`, prints the rows
+on both surfaces, so a row in the panel and a row on the page cannot drift apart.
 
 ## What would make it a citation list
 
@@ -130,10 +140,11 @@ Two things, neither of them fully answered:
 1. A source list that stands behind the prose that stayed, not behind the
    findings. That means the check reporting what held up as well, in a shape an
    editor can review, rather than the failures-only report it is graded on. The
-   ranking is a step toward it: the check now says which claims each page
-   carries, and that count orders the list. It is not the finish, because the
-   count is the check's reading of a draft, it is not printed, and a row is still
-   not a citation for the prose.
+   ranking and the filter are steps toward it: the check now says which claims
+   each page carries, that count orders the list, and a page carrying none is not
+   shown. It is not the finish, because the count includes a page used only to
+   rule a claim out, it is the check's reading of a draft, it is not printed, and
+   a row is still not a citation for the prose.
 2. A decision on which sources are ours to publish. A hosted search returns pages
    we did not choose; naming them in the body of the article would be an
    editorial endorsement, not a receipt.
@@ -147,10 +158,10 @@ panel.
 ## Where it lives
 
 - `abh_writeup_sources_record()`, `abh_writeup_sources_store()`,
-  `abh_writeup_sources_note()`, `abh_writeup_sources_list()`,
-  `abh_writeup_sources_markup()`, `abh_writeup_sources_published_html()`,
-  `abh_writeup_sources_with_support()` and `abh_writeup_sources_rank()` in
-  `wp-content/mu-plugins/abh/claude-draft.php`.
+  `abh_writeup_sources_note()`, `abh_writeup_sources_cited()`,
+  `abh_writeup_sources_list()`, `abh_writeup_sources_markup()`,
+  `abh_writeup_sources_published_html()`, `abh_writeup_sources_with_support()`
+  and `abh_writeup_sources_rank()` in `wp-content/mu-plugins/abh/claude-draft.php`.
 - `abh_claude_fact_check_support()` and
   `abh_claude_fact_check_take_support()` in the same file read the ranking off
   the check's answer and cut it off the report.
