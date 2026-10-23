@@ -36,6 +36,7 @@ Everything below follows from that sentence.
 | Orbit DVD cached catalog, `available` per handle | `abh_orbit_snapshot` table — `orbit-snapshot.php` |
 | Per-film snapshot and restore of its editions | `abh_physical_claude_archive` — `physical-archive.php` |
 | Member submissions, staff edits, comment import | `discs.php`, `disc-import.php` |
+| Member collection, ownership, corrections, contribution credit | `collection.php`, `wp_abh_collection`, `abh_correction` |
 | Provenance on every row | `abh_disc_source` (`member`, `staff`, `facebook`, `import`), `abh_disc_provider`, `abh_disc_source_url`, `abh_disc_source_name` |
 | Visible verification on every row | `abh_disc_verification` (`unverified`, `verified`, `disputed`), `abh_disc_verification_url`, `abh_disc_verification_note`, `abh_disc_verified_at`, `abh_disc_verified_by` |
 | The section on the movie page | `abh_disc_markup()` — `movie-page.php:910` |
@@ -165,6 +166,43 @@ Ranked by what each can actually do, not by how complete it sounds.
 | **Members** | Long tail, corrections, "I own this" | Built |
 | **Claude / DeepSeek** | The films the databases come up thin on, on the button and in the daily pass | Built; one switch, off by default |
 | **Blu-ray.com** | **Reference link only** | Never ingested |
+
+### The member loop
+
+A visitor can read the catalog without an account. An account is required to change it:
+**Add an edition** is a signed-in form, and **Submit a correction** is now an account-gated,
+per-row note rather than a link to the contact page. A correction is a pending
+`abh_correction` post with the film as its parent and the exact disc in
+`abh_correction_disc`; it is not public and it is not counted until an editor accepts it.
+The review box on the correction says the order plainly: apply the change to the edition
+first, then **Accept for credit**, because accepting publishes the correction and credits
+the contributor but does not edit the edition itself.
+
+`wp_abh_collection` stores one row per member and disc (`UNIQUE KEY user_disc`) with the film
+id and the date added. The movie row renders **I own this** for a signed-in member and turns
+into **In your collection** once claimed; the same toggle appears in the collection view. The
+collection view lives under the existing gated `/library/` app at
+`?view=collection`, grouped by film and ordered newest first. It is a live join against the
+film and disc posts, so an edited edition is never shown from a stale shelf copy.
+
+`?view=missing` is the contribution worklist. It reads published films with fewer than two
+published editions, splits them into **No edition yet** and **Only one edition**, and links
+each straight to the film's edition panel. A film still inside the same absence window the
+admin queue uses is left out, because a disc that cannot exist yet is not a gap. The worklist
+is cached for ten minutes and invalidated whenever an `abh_disc` is saved, trashed, restored,
+or deleted.
+
+Contribution counts are derived, not stored: published `abh_disc` rows authored by the member
+with `abh_disc_source = member`, plus published `abh_correction` posts authored by the member.
+The public profile prints the breakdown as **N editions · M corrections contributed to the
+catalog**. A pending correction deliberately does not appear. A member edition that staff
+later trashes stops counting, because the count reads published posts only.
+
+The eBay Partner Network side was already in place: `ebay.php` builds a search link for
+obsolete formats and editions older than eight years, adds `campid` and the rest of the EPN
+parameters when a campaign id is saved under Settings → Writeup drafts, marks the link
+`sponsored`, and prints the disclosure. That remains the out-of-print commerce path; Amazon
+still handles the in-print case.
 
 **Thin is two or fewer rows.** A film whose catalog answers with two rows or none is queued
 and the admin is told, once at page creation and again in the daily refresh when UPCMDB finds

@@ -584,6 +584,13 @@ function abh_profile_head_markup( $user ) {
 		$html .= '<div class="abh-profile-bio">' . nl2br( esc_html( $bio ) ) . "</div>";
 	}
 	$html .= '<p class="abh-profile-follows">' . esc_html( (string) $following ) . " following / " . esc_html( (string) $followers ) . " followers</p>";
+	if ( function_exists( 'abh_member_contribution_counts' ) ) {
+		$contributions = abh_member_contribution_counts( $user->ID );
+		$contribution_label = function_exists( 'abh_member_contribution_label' ) ? abh_member_contribution_label( $contributions ) : '';
+		if ( $contribution_label !== '' ) {
+			$html .= '<p class="abh-profile-follows abh-profile-contributions">' . esc_html( $contribution_label ) . " contributed to the catalog</p>";
+		}
+	}
 	$html .= '<div class="abh-profile-actions">' . abh_profile_follow_button( $user ) . "</div>";
 	$html .= "</div></header>";
 	return $html;
@@ -614,6 +621,9 @@ add_filter(
 			return $content;
 		}
 		if ( function_exists( "abh_library_is_entry" ) && abh_library_is_entry() ) {
+			return $content;
+		}
+		if ( function_exists( "abh_library_is_catalog_view" ) && abh_library_is_catalog_view() ) {
 			return $content;
 		}
 		return abh_profile_settings_markup( true ) . $content;

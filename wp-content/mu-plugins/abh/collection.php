@@ -1,0 +1,1032 @@
+<?php
+if ( ! defined( 'ABSPATH' ) ) {
+	exit;
+}
+
+/**
+ * Members' physical-media collection and the catalog contributions that earn
+ * them credit.
+ *
+ * The collection is a table rather than user meta because a shelf is queried
+ * by disc and by film, and a row must survive a disc being edited. A correction
+ * is a pending post until an editor accepts it, so a note in the queue is not
+ * counted as a contribution before someone has read it.
+ */
+define( 'ABH_COLLECTION_DB_VER', 1 );
+
+function abh_collection_table() {
+	global $wpdb;
+	return $wpdb->prefix . 'abh_collection';
+}
+
+function abh_collection_table_ready() {
+	static $ready = false;
+	if ( $ready ) {
+		return true;
+	}
+	global $wpdb;
+	$table = abh_collection_table();
+	$found = $wpdb->get_var( $wpdb->prepare( 'SHOW TABLES LIKE %s', $table ) );
+	$ready = $found === $table;
+	return $ready;
+}
+
+function abh_collection_install_table() {
+	$installed = (int) get_option( 'abh_collection_db_ver', 0 );
+	if ( $installed >= ABH_COLLECTION_DB_VER ) {
+		return;
+	}
+	if ( abh_collection_table_ready() ) {
+		update_option( 'abh_collection_db_ver', ABH_COLLECTION_DB_VER, true );
+		return;
+	}
+	global $wpdb;
+	require_once ABSPATH . 'wp-admin/includes/upgrade.php';
+	$table   = abh_collection_table();
+	$charset = $wpdb->get_charset_collate();
+	$sql     = "CREATE TABLE {$table} (
+		id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+		user_id bigint(20) unsigned NOT NULL,
+		disc_id bigint(20) unsigned NOT NULL,
+		movie_id bigint(20) unsigned NOT NULL,
+		created_at datetime NOT NULL,
+		PRIMARY KEY  (id),
+		UNIQUE KEY user_disc (user_id, disc_id),
+		KEY user_id (user_id),
+		KEY disc_id (disc_id),
+		KEY movie_id (movie_id)
+	) {$charset};";
+	dbDelta( $sql );
+	update_option( 'abh_collection_db_ver', ABH_COLLECTION_DB_VER, true );
+}
+
+add_action( 'init', 'abh_collection_install_table', 1 );
+
+/**
+ * A valid disc is a published physical-media post with a published film parent.
+ *
+ * @param int $disc_id
+ * @return WP_Post|null
+ */
+function abh_collection_disc_post( $disc_id ) {
+	$disc = get_post( (int) $disc_id );
+	if ( ! ( $disc instanceof WP_Post ) || $disc->post_type !== 'abh_disc' || $disc->post_status !== 'publish' ) {
+		return null;
+	}
+	$movie = get_post( (int) $disc->post_parent );
+	if ( ! ( $movie instanceof WP_Post ) || $movie->post_type !== 'movie' || $movie->post_status !== 'publish' ) {
+		return null;
+	}
+	return $disc;
+}
+
+function abh_collection_user_owns( $disc_id, $user_id = 0 ) {
+	$disc_id = (int) $disc_id;
+	$user_id = $user_id ? (int) $user_id : get_current_user_id();
+	if ( $disc_id < 1 || $user_id < 1 || ! abh_collection_table_ready() ) {
+		return false;
+	}
+	global $wpdb;
+	$table = abh_collection_table();
+	return (bool) $wpdb->get_var(
+		$wpdb->prepare(
+			"SELECT 1 FROM {$table} WHERE user_id = %d AND disc_id = %d LIMIT 1",
+			$user_id,
+			$disc_id
+		)
+	);
+}
+
+/**
+ * Add or remove one disc from a member's collection.
+ *
+ * @param int  $user_id
+ * @param int  $disc_id
+ * @param bool $owns
+ * @return bool
+ */
+function abh_collection_set( $user_id, $disc_id, $owns ) {
+	$user_id = (int) $user_id;
+	$disc_id = (int) $disc_id;
+	if ( $user_id < 1 || ! abh_collection_disc_post( $disc_id ) || ! abh_collection_table_ready() ) {
+		return false;
+	}
+	global $wpdb;
+	$table = abh_collection_table();
+	if ( ! $owns ) {
+		$wpdb->delete(
+			$table,
+			array(
+				'user_id' => $user_id,
+				'disc_id' => $disc_id,
+			),
+			array( '%d', '%d' )
+		);
+		do_action( 'abh_collection_changed', $user_id, $disc_id, false );
+		return true;
+	}
+	$movie_id = (int) get_post_field( 'post_parent', $disc_id );
+	$exists   = abh_collection_user_owns( $disc_id, $user_id );
+	if ( ! $exists ) {
+		$wpdb->insert(
+			$table,
+			array(
+				'user_id'    => $user_id,
+				'disc_id'    => $disc_id,
+				'movie_id'   => $movie_id,
+				'created_at' => current_time( 'mysql' ),
+			),
+			array( '%d', '%d', '%d', '%s' )
+		);
+	}
+	do_action( 'abh_collection_changed', $user_id, $disc_id, true );
+	return true;
+}
+
+function abh_collection_count( $user_id ) {
+	$user_id = (int) $user_id;
+	if ( $user_id < 1 || ! abh_collection_table_ready() ) {
+		return 0;
+	}
+	global $wpdb;
+	$table = abh_collection_table();
+	return (int) $wpdb->get_var(
+		$wpdb->prepare( "SELECT COUNT(*) FROM {$table} WHERE user_id = %d", $user_id )
+	);
+}
+
+/**
+ * The collection, newest first, with films and rows joined live so a renamed
+ * film or an edited edition is never shown from a stale copy.
+ *
+ * @param int $user_id
+ * @param int $limit
+ * @return array[]
+ */
+function abh_collection_items( $user_id, $limit = 500 ) {
+	$user_id = (int) $user_id;
+	$limit   = max( 1, min( 1000, (int) $limit ) );
+	if ( $user_id < 1 || ! abh_collection_table_ready() ) {
+		return array();
+	}
+	global $wpdb;
+	$table = abh_collection_table();
+	$rows  = $wpdb->get_results(
+		$wpdb->prepare(
+			"SELECT c.disc_id, d.post_parent AS movie_id, c.created_at
+			FROM {$table} c
+			INNER JOIN {$wpdb->posts} d ON d.ID = c.disc_id AND d.post_type = 'abh_disc' AND d.post_status = 'publish'
+			INNER JOIN {$wpdb->posts} p ON p.ID = d.post_parent AND p.post_type = 'movie' AND p.post_status = 'publish'
+			WHERE c.user_id = %d
+			ORDER BY c.created_at DESC, c.id DESC
+			LIMIT %d",
+			$user_id,
+			$limit
+		)
+	);
+	$out = array();
+	foreach ( (array) $rows as $row ) {
+		$out[] = array(
+			'disc_id'    => (int) $row->disc_id,
+			'movie_id'   => (int) $row->movie_id,
+			'created_at' => (string) $row->created_at,
+		);
+	}
+	return $out;
+}
+
+/**
+ * What a member has given the catalog: published member rows, and corrections
+ * an editor has accepted. A pending correction is deliberately not counted.
+ *
+ * @param int $user_id
+ * @return array{editions:int,corrections:int,total:int}
+ */
+function abh_member_contribution_counts( $user_id ) {
+	$user_id = (int) $user_id;
+	$empty   = array(
+		'editions'    => 0,
+		'corrections' => 0,
+		'total'       => 0,
+	);
+	if ( $user_id < 1 ) {
+		return $empty;
+	}
+	$editions = get_posts(
+		array(
+			'post_type'      => 'abh_disc',
+			'post_status'    => 'publish',
+			'author'         => $user_id,
+			'posts_per_page' => -1,
+			'fields'         => 'ids',
+			'no_found_rows'  => true,
+			'meta_query'     => array(
+				array(
+					'key'   => 'abh_disc_source',
+					'value' => 'member',
+				),
+			),
+		)
+	);
+	$corrections = get_posts(
+		array(
+			'post_type'      => 'abh_correction',
+			'post_status'    => 'publish',
+			'author'         => $user_id,
+			'posts_per_page' => -1,
+			'fields'         => 'ids',
+			'no_found_rows'  => true,
+		)
+	);
+	$n = count( $editions );
+	$m = count( $corrections );
+	return array(
+		'editions'    => $n,
+		'corrections' => $m,
+		'total'       => $n + $m,
+	);
+}
+
+function abh_member_contribution_label( $counts ) {
+	$counts = is_array( $counts ) ? $counts : array();
+	$ed     = isset( $counts['editions'] ) ? (int) $counts['editions'] : 0;
+	$co     = isset( $counts['corrections'] ) ? (int) $counts['corrections'] : 0;
+	$bits   = array();
+	if ( $ed > 0 ) {
+		$bits[] = sprintf( _n( '%s edition', '%s editions', $ed, 'abh' ), number_format_i18n( $ed ) );
+	}
+	if ( $co > 0 ) {
+		$bits[] = sprintf( _n( '%s correction', '%s corrections', $co, 'abh' ), number_format_i18n( $co ) );
+	}
+	return implode( ' · ', $bits );
+}
+
+add_action(
+	'init',
+	function () {
+		register_post_type(
+			'abh_correction',
+			array(
+				'labels'              => array(
+					'name'          => 'Corrections',
+					'singular_name' => 'Correction',
+					'menu_name'     => 'Corrections',
+					'add_new_item'  => 'Add correction',
+					'edit_item'     => 'Review correction',
+					'search_items'  => 'Search corrections',
+					'not_found'     => 'No corrections found.',
+				),
+				'public'              => false,
+				'publicly_queryable'  => false,
+				'show_ui'             => true,
+				'show_in_menu'        => 'edit.php?post_type=movie',
+				'show_in_admin_bar'   => false,
+				'show_in_nav_menus'   => false,
+				'show_in_rest'        => false,
+				'exclude_from_search' => true,
+				'has_archive'         => false,
+				'hierarchical'        => false,
+				'capability_type'     => 'post',
+				'map_meta_cap'        => true,
+				'rewrite'             => false,
+				'query_var'           => false,
+				'supports'            => array( 'title', 'editor', 'author' ),
+			)
+		);
+	},
+	1
+);
+
+function abh_correction_disc_id( $correction_id ) {
+	return (int) get_post_meta( (int) $correction_id, 'abh_correction_disc', true );
+}
+
+function abh_correction_movie_id( $correction_id ) {
+	$movie_id = (int) get_post_meta( (int) $correction_id, 'abh_correction_movie', true );
+	if ( $movie_id < 1 ) {
+		$movie_id = (int) get_post_field( 'post_parent', (int) $correction_id );
+	}
+	return $movie_id;
+}
+
+function abh_correction_source_url( $correction_id ) {
+	return (string) get_post_meta( (int) $correction_id, 'abh_correction_source_url', true );
+}
+
+/**
+ * File a correction for a specific edition. The queue is pending until staff
+ * accept it, so submitting one is not itself a credited contribution.
+ *
+ * @param int    $movie_id
+ * @param int    $disc_id
+ * @param string $message
+ * @param string $source_url
+ * @param int    $author_id
+ * @return int Correction post ID, or 0.
+ */
+function abh_correction_submit( $movie_id, $disc_id, $message, $source_url = '', $author_id = 0 ) {
+	$movie_id  = (int) $movie_id;
+	$disc_id   = (int) $disc_id;
+	$author_id = $author_id ? (int) $author_id : get_current_user_id();
+	$movie     = get_post( $movie_id );
+	$disc      = abh_collection_disc_post( $disc_id );
+	if ( $author_id < 1 || ! $movie || $movie->post_type !== 'movie' || $movie->post_status !== 'publish' || ! $disc || (int) $disc->post_parent !== $movie_id ) {
+		return 0;
+	}
+	$message = sanitize_textarea_field( (string) $message );
+	if ( strlen( trim( $message ) ) < 5 ) {
+		return 0;
+	}
+	$source_url = function_exists( 'abh_disc_source_url' ) ? abh_disc_source_url( $source_url ) : esc_url_raw( (string) $source_url );
+	$title      = 'Correction: ' . get_the_title( $movie_id );
+	$disc_title = get_the_title( $disc_id );
+	if ( is_string( $disc_title ) && $disc_title !== '' ) {
+		$title .= ' — ' . $disc_title;
+	}
+	$id = wp_insert_post(
+		array(
+			'post_type'    => 'abh_correction',
+			'post_status'  => 'pending',
+			'post_author'  => $author_id,
+			'post_parent'  => $movie_id,
+			'post_title'   => wp_strip_all_tags( $title ),
+			'post_content' => $message,
+		),
+		true
+	);
+	if ( is_wp_error( $id ) || ! $id ) {
+		return 0;
+	}
+	update_post_meta( $id, 'abh_correction_disc', $disc_id );
+	update_post_meta( $id, 'abh_correction_movie', $movie_id );
+	update_post_meta( $id, 'abh_correction_source_url', $source_url );
+	update_post_meta( $id, 'abh_correction_submitted_at', time() );
+	return (int) $id;
+}
+
+function abh_correction_user_over_limit( $user_id ) {
+	$user_id = (int) $user_id;
+	if ( $user_id < 1 ) {
+		return true;
+	}
+	$count = count(
+		get_posts(
+			array(
+				'post_type'      => 'abh_correction',
+				'post_status'    => array( 'pending', 'publish' ),
+				'author'         => $user_id,
+				'posts_per_page' => 13,
+				'fields'         => 'ids',
+				'no_found_rows'  => true,
+				'date_query'     => array(
+					array( 'after' => '24 hours ago' ),
+				),
+			)
+		)
+	);
+	return $count >= 12;
+}
+
+
+function abh_collection_base_url() {
+	$base = function_exists( 'abh_nav_library_url' ) ? abh_nav_library_url() : home_url( '/library/' );
+	$base = remove_query_arg(
+		array( 'view', 'entry', 'pg', 'q', 'sort', 'watched', 'unwatched', 'month', 'calyear' ),
+		$base
+	);
+	return $base;
+}
+
+function abh_collection_url() {
+	return add_query_arg( 'view', 'collection', abh_collection_base_url() );
+}
+
+function abh_missing_editions_url() {
+	return add_query_arg( 'view', 'missing', abh_collection_base_url() );
+}
+
+function abh_collection_login_url( $movie_id = 0 ) {
+	$redirect = $movie_id ? get_permalink( (int) $movie_id ) : abh_collection_url();
+	if ( ! is_string( $redirect ) || $redirect === '' ) {
+		$redirect = home_url( '/' );
+	}
+	return wp_login_url( $redirect . '#abh-discs' );
+}
+
+function abh_collection_redirect( $movie_id, $args = array() ) {
+	if ( ! empty( $_POST['abh_collection_return'] ) ) {
+		$url = abh_collection_url();
+		if ( ! empty( $args['abh_disc'] ) ) {
+			$url = add_query_arg( 'abh_disc', sanitize_key( (string) $args['abh_disc'] ), $url );
+		}
+		wp_safe_redirect( $url );
+		exit;
+	}
+	if ( function_exists( 'abh_disc_redirect' ) ) {
+		abh_disc_redirect( $movie_id, $args );
+	}
+	wp_safe_redirect( get_permalink( (int) $movie_id ) );
+	exit;
+}
+
+add_action(
+	'template_redirect',
+	function () {
+		if ( ! isset( $_SERVER['REQUEST_METHOD'] ) || $_SERVER['REQUEST_METHOD'] !== 'POST' || empty( $_POST['abh_disc_action'] ) ) {
+			return;
+		}
+		$action   = sanitize_key( wp_unslash( $_POST['abh_disc_action'] ) );
+		$movie_id = isset( $_POST['abh_disc_movie'] ) ? (int) $_POST['abh_disc_movie'] : 0;
+		$disc_id  = isset( $_POST['abh_disc_id'] ) ? (int) $_POST['abh_disc_id'] : 0;
+		if ( ! in_array( $action, array( 'own', 'unown', 'correct' ), true ) ) {
+			return;
+		}
+		if ( ! is_user_logged_in() ) {
+			wp_safe_redirect( abh_collection_login_url( $movie_id ) );
+			exit;
+		}
+		if ( $movie_id < 1 ) {
+			abh_collection_redirect( $movie_id, array( 'abh_disc' => 'error' ) );
+		}
+		$nonce_action = $action === 'correct' ? 'abh_correct_disc_' . $disc_id : 'abh_own_disc_' . $disc_id;
+		if ( ! isset( $_POST['abh_disc_nonce'] ) || ! wp_verify_nonce( wp_unslash( $_POST['abh_disc_nonce'] ), $nonce_action ) ) {
+			abh_collection_redirect( $movie_id, array( 'abh_disc' => 'error', 'abh_disc_msg' => 'Please try again.' ) );
+		}
+		$disc = abh_collection_disc_post( $disc_id );
+		if ( ! $disc || (int) $disc->post_parent !== $movie_id ) {
+			abh_collection_redirect( $movie_id, array( 'abh_disc' => 'error', 'abh_disc_msg' => 'Could not find that edition.' ) );
+		}
+		if ( $action === 'own' || $action === 'unown' ) {
+			$ok = abh_collection_set( get_current_user_id(), $disc_id, $action === 'own' );
+			abh_collection_redirect(
+				$movie_id,
+				array(
+					'abh_disc' => $ok ? ( $action === 'own' ? 'owned' : 'unowned' ) : 'error',
+				)
+			);
+		}
+		if ( ! empty( $_POST['abh_disc_website'] ) ) {
+			abh_collection_redirect( $movie_id, array( 'abh_disc' => 'corrected' ) );
+		}
+		if ( abh_correction_user_over_limit( get_current_user_id() ) ) {
+			abh_collection_redirect( $movie_id, array( 'abh_disc' => 'error', 'abh_disc_msg' => 'You can send up to 12 corrections per day.' ) );
+		}
+		$message = isset( $_POST['abh_correction_message'] ) ? wp_unslash( $_POST['abh_correction_message'] ) : '';
+		$source  = isset( $_POST['abh_correction_source'] ) ? wp_unslash( $_POST['abh_correction_source'] ) : '';
+		$id      = abh_correction_submit( $movie_id, $disc_id, $message, $source );
+		abh_collection_redirect(
+			$movie_id,
+			array(
+				'abh_disc'     => $id ? 'corrected' : 'error',
+				'abh_disc_msg' => $id ? '' : 'Add a note of at least five characters.',
+			)
+		);
+	},
+	5
+);
+
+
+add_action(
+	'add_meta_boxes',
+	function () {
+		add_meta_box(
+			'abh_correction_review',
+			'Correction review',
+			'abh_correction_review_box',
+			'abh_correction',
+			'side',
+			'high'
+		);
+	}
+);
+
+function abh_correction_review_box( $post ) {
+	$movie_id = abh_correction_movie_id( $post->ID );
+	$disc_id  = abh_correction_disc_id( $post->ID );
+	$source   = abh_correction_source_url( $post->ID );
+	echo '<p><strong>Film:</strong> ';
+	if ( $movie_id && get_edit_post_link( $movie_id ) ) {
+		echo '<a href="' . esc_url( get_edit_post_link( $movie_id ) ) . '">' . esc_html( get_the_title( $movie_id ) ) . '</a>';
+	} else {
+		echo '—';
+	}
+	echo '</p><p><strong>Edition:</strong> ';
+	if ( $disc_id && get_edit_post_link( $disc_id ) ) {
+		echo '<a href="' . esc_url( get_edit_post_link( $disc_id ) ) . '">' . esc_html( get_the_title( $disc_id ) ) . '</a>';
+	} else {
+		echo '—';
+	}
+	echo '</p>';
+	if ( $source !== '' ) {
+		echo '<p><strong>Source:</strong> <a href="' . esc_url( $source ) . '" target="_blank" rel="noopener noreferrer">' . esc_html( $source ) . '</a></p>';
+	}
+	echo '<p class="description">Apply the change to the edition first. Accepting is what credits the contributor; it does not edit the edition itself.</p>';
+	if ( $post->post_status === 'publish' ) {
+		$reviewer = (int) get_post_meta( $post->ID, 'abh_correction_reviewed_by', true );
+		echo '<p><strong>Accepted</strong>';
+		if ( $reviewer ) {
+			$user = get_userdata( $reviewer );
+			echo ' by ' . esc_html( $user ? $user->display_name : 'staff' );
+		}
+		echo '.</p>';
+		return;
+	}
+	echo '<form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '">';
+	echo '<input type="hidden" name="action" value="abh_correction_review" />';
+	echo '<input type="hidden" name="correction" value="' . (int) $post->ID . '" />';
+	wp_nonce_field( 'abh_correction_review_' . $post->ID, 'abh_correction_nonce' );
+	echo '<p><button type="submit" name="decision" value="accept" class="button button-primary">Accept for credit</button></p>';
+	echo '<p><button type="submit" name="decision" value="decline" class="button">Decline</button></p>';
+	echo '</form>';
+}
+
+add_action(
+	'admin_post_abh_correction_review',
+	function () {
+		$id = isset( $_POST['correction'] ) ? (int) $_POST['correction'] : 0;
+		if ( $id < 1 || ! current_user_can( 'edit_post', $id ) ) {
+			wp_die( 'You cannot review that correction.' );
+		}
+		check_admin_referer( 'abh_correction_review_' . $id, 'abh_correction_nonce' );
+		$decision = isset( $_POST['decision'] ) ? sanitize_key( wp_unslash( $_POST['decision'] ) ) : '';
+		if ( $decision === 'accept' ) {
+			wp_update_post(
+				array(
+					'ID'          => $id,
+					'post_status' => 'publish',
+				)
+			);
+			update_post_meta( $id, 'abh_correction_reviewed_by', get_current_user_id() );
+			update_post_meta( $id, 'abh_correction_reviewed_at', time() );
+			$notice = 'accepted';
+		} elseif ( $decision === 'decline' ) {
+			wp_trash_post( $id );
+			$notice = 'declined';
+		} else {
+			wp_safe_redirect( get_edit_post_link( $id, 'raw' ) );
+			exit;
+		}
+		$back = add_query_arg( 'abh_correction', $notice, get_edit_post_link( $id, 'raw' ) );
+		wp_safe_redirect( $back );
+		exit;
+	}
+);
+
+add_filter(
+	'manage_abh_correction_posts_columns',
+	function ( $columns ) {
+		$out = array();
+		foreach ( $columns as $key => $label ) {
+			$out[ $key ] = $label;
+			if ( $key === 'title' ) {
+				$out['abh_film']    = 'Film';
+				$out['abh_edition'] = 'Edition';
+				$out['abh_source']  = 'Source';
+			}
+		}
+		return $out;
+	}
+);
+
+add_action(
+	'manage_abh_correction_posts_custom_column',
+	function ( $column, $post_id ) {
+		if ( $column === 'abh_film' ) {
+			$movie_id = abh_correction_movie_id( $post_id );
+			echo $movie_id ? esc_html( get_the_title( $movie_id ) ) : '—';
+		} elseif ( $column === 'abh_edition' ) {
+			$disc_id = abh_correction_disc_id( $post_id );
+			echo $disc_id ? esc_html( get_the_title( $disc_id ) ) : '—';
+		} elseif ( $column === 'abh_source' ) {
+			$url = abh_correction_source_url( $post_id );
+			echo $url !== '' ? '<a href="' . esc_url( $url ) . '" target="_blank" rel="noopener noreferrer">source</a>' : '—';
+		}
+	},
+	10,
+	2
+);
+
+
+function abh_collection_check_icon() {
+	return '<svg viewBox="0 0 20 20" width="13" height="13" aria-hidden="true" focusable="false"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="m4.5 10.5 3.5 3.5 7.5-8"/></svg>';
+}
+
+function abh_collection_plus_icon() {
+	return '<svg viewBox="0 0 20 20" width="13" height="13" aria-hidden="true" focusable="false"><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" d="M10 4.5v11M4.5 10h11"/></svg>';
+}
+
+function abh_collection_correction_icon() {
+	return '<svg viewBox="0 0 20 20" width="13" height="13" aria-hidden="true" focusable="false"><path fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" d="M4.5 15.5 5.3 12l8.3-8.3a1.9 1.9 0 0 1 2.7 2.7L8 14.7l-3.5.8Z"/></svg>';
+}
+
+/**
+ * The per-row ownership toggle. Only a signed-in member sees it: a guest gets
+ * the sign-in invitation in the toolbar instead.
+ *
+ * @param WP_Post $disc
+ * @param int     $movie_id
+ * @return string
+ */
+function abh_collection_own_form_html( $disc, $movie_id ) {
+	if ( ! ( $disc instanceof WP_Post ) || ! is_user_logged_in() ) {
+		return '';
+	}
+	$movie_id = (int) $movie_id;
+	$disc_id  = (int) $disc->ID;
+	$owns     = abh_collection_user_owns( $disc_id );
+	$label    = $owns ? 'In your collection' : 'I own this';
+	$html     = '<form class="abh-disc-own-form" method="post" action="' . esc_url( get_permalink( $movie_id ) ) . '#abh-discs">';
+	$html    .= '<input type="hidden" name="abh_disc_action" value="' . ( $owns ? 'unown' : 'own' ) . '" />';
+	$html    .= '<input type="hidden" name="abh_disc_movie" value="' . $movie_id . '" />';
+	$html    .= '<input type="hidden" name="abh_disc_id" value="' . $disc_id . '" />';
+	$html    .= wp_nonce_field( 'abh_own_disc_' . $disc_id, 'abh_disc_nonce', true, false );
+	$html    .= '<button type="submit" class="abh-disc-own' . ( $owns ? ' is-owned' : '' ) . '" aria-pressed="' . ( $owns ? 'true' : 'false' ) . '" title="' . esc_attr( $owns ? 'Remove this edition from your collection' : 'Add this edition to your collection' ) . '">';
+	$html    .= $owns ? abh_collection_check_icon() : abh_collection_plus_icon();
+	$html    .= '<span>' . esc_html( $label ) . '</span></button></form>';
+	return $html;
+}
+
+/**
+ * A correction is filed against one edition, so two pressings cannot be
+ * confused in the queue.
+ *
+ * @param WP_Post $disc
+ * @param int     $movie_id
+ * @return string
+ */
+function abh_disc_correction_form_html( $disc, $movie_id ) {
+	if ( ! ( $disc instanceof WP_Post ) || ! is_user_logged_in() ) {
+		return '';
+	}
+	$movie_id = (int) $movie_id;
+	$disc_id  = (int) $disc->ID;
+	$html     = '<details class="abh-disc-correct-box">';
+	$html    .= '<summary aria-label="Suggest a correction" data-tooltip="Suggest a correction">' . abh_collection_correction_icon() . '</summary>';
+	$html    .= '<form class="abh-disc-correct-form" method="post" action="' . esc_url( get_permalink( $movie_id ) ) . '#abh-discs">';
+	$html    .= '<input type="hidden" name="abh_disc_action" value="correct" />';
+	$html    .= '<input type="hidden" name="abh_disc_movie" value="' . $movie_id . '" />';
+	$html    .= '<input type="hidden" name="abh_disc_id" value="' . $disc_id . '" />';
+	$html    .= wp_nonce_field( 'abh_correct_disc_' . $disc_id, 'abh_disc_nonce', true, false );
+	$html    .= '<p class="abh-disc-honeypot"><label>Website <input type="text" name="abh_disc_website" value="" tabindex="-1" autocomplete="off" /></label></p>';
+	$html    .= '<p class="abh-disc-field"><label>What should be corrected?<textarea name="abh_correction_message" rows="3" maxlength="2000" required placeholder="The catalog number is…, the year should be…"></textarea></label></p>';
+	$html    .= '<p class="abh-disc-field"><label>Source URL <span>(optional)</span><input type="url" name="abh_correction_source" maxlength="500" placeholder="https://…" /></label></p>';
+	$html    .= '<p class="abh-disc-submit"><button type="submit" class="abh-submit button">Send correction</button></p>';
+	$html    .= '</form></details>';
+	return $html;
+}
+
+
+function abh_collection_styles() {
+	$css  = '.abh-collection,.abh-missing{max-width:100%;margin:0 0 2rem;color:#2A4657;}';
+	$css .= '.abh-library-subnav{display:flex;flex-wrap:wrap;gap:.35rem 1.1rem;margin:0 0 1rem;padding:0 0 .75rem;border-bottom:1px solid rgba(42,70,87,.14);}';
+	$css .= '.abh-library-subnav a{font-size:.78rem;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:#5c6f7c;text-decoration:none;}';
+	$css .= '.abh-library-subnav a:hover,.abh-library-subnav a:focus{color:#C98C28;}';
+	$css .= '.abh-library-subnav a.is-current{color:#2A4657;text-decoration:underline;text-underline-offset:3px;}';
+	$css .= '.abh-collection-head,.abh-missing-head{margin:0 0 1.2rem;}';
+	$css .= '.abh-collection-head h1,.abh-missing-head h1{margin:0 0 .35rem;font-size:1.65rem;line-height:1.15;color:#2A4657;}';
+	$css .= '.abh-collection-head p,.abh-missing-head p{margin:.25rem 0;color:#5c6f7c;font-size:.95rem;line-height:1.5;}';
+	$css .= '.abh-collection-group{border:1px solid rgba(42,70,87,.16);border-radius:14px;background:#fff;margin:0 0 1rem;overflow:hidden;}';
+	$css .= '.abh-collection-group-head{display:flex;align-items:baseline;justify-content:space-between;gap:1rem;padding:.85rem 1rem;background:#f6f1e6;border-bottom:1px solid rgba(42,70,87,.1);}';
+	$css .= '.abh-collection-group-head h2{margin:0;font-size:1rem;line-height:1.3;}';
+	$css .= '.abh-collection-group-head h2 a{color:#2A4657;text-decoration:none;}';
+	$css .= '.abh-collection-group-head h2 a:hover,.abh-collection-group-head h2 a:focus{color:#C98C28;}';
+	$css .= '.abh-collection-group-head .abh-collection-year{font-size:.8rem;font-weight:600;color:#7a8b95;}';
+	$css .= '.abh-collection-row{display:flex;align-items:flex-start;justify-content:space-between;gap:1rem;padding:.8rem 1rem;border-top:1px solid rgba(42,70,87,.08);}';
+	$css .= '.abh-collection-row:first-of-type{border-top:0;}';
+	$css .= '.abh-collection-row-main{min-width:0;}';
+	$css .= '.abh-collection-format{display:inline-block;margin:0 .35rem 0 0;font-size:.78rem;font-weight:800;letter-spacing:.03em;text-transform:uppercase;color:#2A4657;}';
+	$css .= '.abh-collection-meta{margin:0;font-size:.82rem;line-height:1.4;color:#5c6f7c;overflow-wrap:anywhere;}';
+	$css .= '.abh-collection-meta a{color:#C98C28;text-decoration:underline;text-underline-offset:2px;}';
+	$css .= '.abh-collection-row .abh-disc-trust{margin:.35rem 0 0;}';
+	$css .= '.abh-collection-remove{flex:0 0 auto;margin:0;}';
+	$css .= '.abh-collection-remove button{display:inline-flex;align-items:center;gap:.3rem;margin:0;padding:.35rem .6rem;border:1px solid rgba(42,70,87,.22);border-radius:999px;background:#fff;color:#5c6f7c;font:inherit;font-size:.72rem;font-weight:700;letter-spacing:.03em;cursor:pointer;}';
+	$css .= '.abh-collection-remove button:hover,.abh-collection-remove button:focus{border-color:#C98C28;color:#2A4657;outline:none;}';
+	$css .= '.abh-collection-empty,.abh-missing-empty{padding:1.2rem;border:1px dashed rgba(42,70,87,.24);border-radius:14px;background:#fbf8f1;color:#5c6f7c;}';
+	$css .= '.abh-collection-empty a,.abh-missing-empty a{color:#C98C28;font-weight:700;}';
+	$css .= '.abh-missing-group{margin:0 0 1.35rem;}';
+	$css .= '.abh-missing-group h2{margin:0 0 .2rem;font-size:1rem;line-height:1.3;}';
+	$css .= '.abh-missing-group .abh-missing-note{margin:0 0 .55rem;color:#5c6f7c;font-size:.86rem;line-height:1.4;}';
+	$css .= '.abh-missing-list{list-style:none;margin:0;padding:0;border:1px solid rgba(42,70,87,.16);border-radius:14px;background:#fff;overflow:hidden;}';
+
+	$css .= '.abh-missing-item{display:flex;align-items:baseline;justify-content:space-between;gap:1rem;padding:.65rem .95rem;border-top:1px solid rgba(42,70,87,.08);}';
+	$css .= '.abh-missing-item:first-child{border-top:0;}';
+	$css .= '.abh-missing-item a{color:#2A4657;font-weight:700;text-decoration:none;}';
+	$css .= '.abh-missing-item a:hover,.abh-missing-item a:focus{color:#C98C28;}';
+	$css .= '.abh-missing-item .abh-missing-count{flex:0 0 auto;font-size:.72rem;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:#7a8b95;}';
+	$css .= '.abh-missing-item .abh-missing-add{flex:0 0 auto;font-size:.74rem;font-weight:700;color:#C98C28;text-decoration:underline;text-underline-offset:2px;}';
+	$css .= '@media (max-width:600px){.abh-collection-row{flex-direction:column;gap:.55rem;}.abh-collection-remove{align-self:flex-start;}.abh-missing-item{flex-wrap:wrap;gap:.25rem .75rem;}}';
+	$css .= 'html[data-abh-theme="dark"] .abh-collection,html[data-abh-theme="dark"] .abh-missing{color:#eef4f8;}';
+	$css .= 'html[data-abh-theme="dark"] .abh-collection-head h1,html[data-abh-theme="dark"] .abh-missing-head h1,html[data-abh-theme="dark"] .abh-collection-group-head h2 a,html[data-abh-theme="dark"] .abh-missing-item a{color:#eef4f8;}';
+	$css .= 'html[data-abh-theme="dark"] .abh-collection-group,html[data-abh-theme="dark"] .abh-missing-list{background:#142b38;border-color:rgba(238,244,248,.18);}';
+	$css .= 'html[data-abh-theme="dark"] .abh-collection-group-head{background:#1b3442;border-color:rgba(238,244,248,.16);}';
+	$css .= 'html[data-abh-theme="dark"] .abh-collection-head p,html[data-abh-theme="dark"] .abh-missing-head p,html[data-abh-theme="dark"] .abh-collection-meta,html[data-abh-theme="dark"] .abh-missing-group .abh-missing-note{color:#c3d2dc;}';
+	$css .= 'html[data-abh-theme="dark"] .abh-collection-empty,html[data-abh-theme="dark"] .abh-missing-empty{background:#142b38;border-color:rgba(238,244,248,.22);color:#c3d2dc;}';
+	$css .= 'html[data-abh-theme="dark"] .abh-collection-remove button{background:#142b38;border-color:rgba(238,244,248,.22);color:#c3d2dc;}';
+	return '<style id="abh-collection-css">' . $css . '</style>';
+}
+
+function abh_library_subnav_html( $current ) {
+	$items = array(
+		'watchlist'  => array( abh_collection_base_url(), 'Watchlist' ),
+		'watchlog'   => array( add_query_arg( 'view', 'viewings', abh_collection_base_url() ), 'Watchlog' ),
+		'collection' => array( abh_collection_url(), 'My collection' ),
+		'missing'    => array( abh_missing_editions_url(), 'Missing editions' ),
+	);
+	$html = '<nav class="abh-library-subnav" aria-label="Library sections">';
+	foreach ( $items as $key => $item ) {
+		$is_current = $key === $current;
+		$html      .= '<a href="' . esc_url( $item[0] ) . '"' . ( $is_current ? ' class="is-current" aria-current="page"' : '' ) . '>' . esc_html( $item[1] ) . '</a>';
+	}
+	return $html . '</nav>';
+}
+
+
+function abh_collection_movie_parts( $movie_id ) {
+	$movie_id = (int) $movie_id;
+	$title    = '';
+	$year     = '';
+	if ( function_exists( 'abh_claude_movie_label_parts' ) ) {
+		$parts = abh_claude_movie_label_parts( $movie_id );
+		$title = isset( $parts['title'] ) ? trim( (string) $parts['title'] ) : '';
+		$year  = isset( $parts['year'] ) ? trim( (string) $parts['year'] ) : '';
+	}
+	if ( $title === '' ) {
+		$title = get_the_title( $movie_id );
+	}
+	if ( $year === '' ) {
+		$released = (string) get_post_meta( $movie_id, 'cf_release_date', true );
+		if ( preg_match( '/^(\d{4})/', $released, $m ) ) {
+			$year = $m[1];
+		}
+	}
+	return array(
+		'title' => $title !== '' ? $title : 'Movie #' . $movie_id,
+		'year'  => $year,
+	);
+}
+
+function abh_collection_disc_bits( $disc_id ) {
+	$disc_id = (int) $disc_id;
+	$bits    = array();
+	$format  = function_exists( 'abh_disc_format_label' ) ? abh_disc_format_label( abh_disc_meta( $disc_id, 'abh_disc_format' ) ) : '';
+	$label   = function_exists( 'abh_disc_meta' ) ? abh_disc_meta( $disc_id, 'abh_disc_label' ) : '';
+	$year    = function_exists( 'abh_disc_meta' ) ? abh_disc_meta( $disc_id, 'abh_disc_year' ) : '';
+	$catalog = function_exists( 'abh_disc_catalog_number' ) ? abh_disc_catalog_number( abh_disc_meta( $disc_id, 'abh_disc_catalog_number' ) ) : '';
+	$upc     = function_exists( 'abh_disc_meta' ) ? abh_disc_meta( $disc_id, 'abh_disc_upc' ) : '';
+	if ( $format !== '' ) {
+		$bits[] = '<span class="abh-collection-format">' . esc_html( $format ) . '</span>';
+	}
+	$meta = array();
+	if ( $label !== '' ) {
+		$meta[] = $label;
+	}
+	if ( $year !== '' ) {
+		$meta[] = $year;
+	}
+	if ( $catalog !== '' ) {
+		$meta[] = 'Cat. ' . $catalog;
+	}
+	if ( $upc !== '' ) {
+		$meta[] = 'UPC ' . $upc;
+	}
+	$out = implode( '', $bits );
+	if ( $meta ) {
+		$out .= '<span class="abh-collection-detail">' . esc_html( implode( ' · ', $meta ) ) . '</span>';
+	}
+	return $out;
+}
+
+function abh_collection_markup( $user_id = 0 ) {
+	$user_id = $user_id ? (int) $user_id : get_current_user_id();
+	$items   = abh_collection_items( $user_id );
+	$groups  = array();
+	foreach ( $items as $item ) {
+		$movie_id = (int) $item['movie_id'];
+		if ( ! isset( $groups[ $movie_id ] ) ) {
+			$parts                  = abh_collection_movie_parts( $movie_id );
+			$groups[ $movie_id ]     = array(
+				'title'     => $parts['title'],
+				'year'      => $parts['year'],
+				'permalink' => get_permalink( $movie_id ),
+				'rows'      => array(),
+			);
+		}
+		$groups[ $movie_id ]['rows'][] = (int) $item['disc_id'];
+	}
+	$films = count( $groups );
+	$html  = abh_collection_styles();
+	$html .= '<section class="abh-collection" aria-labelledby="abh-collection-title">';
+	$html .= function_exists( 'abh_disc_notice_html' ) ? abh_disc_notice_html() : '';
+	$html .= abh_library_subnav_html( 'collection' );
+	$html .= '<header class="abh-collection-head"><h1 id="abh-collection-title">My collection</h1>';
+	$disc_label = sprintf(
+		_n( '%s disc', '%s discs', count( $items ), 'abh' ),
+		number_format_i18n( count( $items ) )
+	);
+	$film_label = sprintf(
+		_n( '%s film', '%s films', $films, 'abh' ),
+		number_format_i18n( $films )
+	);
+	$html .= '<p>' . esc_html( $disc_label . ' across ' . $film_label . '.' ) . '</p></header>';
+	if ( ! $items ) {
+		$html .= '<div class="abh-collection-empty"><p>Nothing on your shelf yet. On any film page, choose <strong>I own this</strong> beside the pressing you have.</p>';
+		$html .= '<p><a href="' . esc_url( abh_collection_base_url() ) . '">Back to Watchlist</a> · <a href="' . esc_url( abh_missing_editions_url() ) . '">Help fill missing editions</a></p></div>';
+		return $html . '</section>';
+	}
+	foreach ( $groups as $movie_id => $group ) {
+		$href  = is_string( $group['permalink'] ) && $group['permalink'] !== '' ? $group['permalink'] : home_url( '/' );
+		$html .= '<article class="abh-collection-group">';
+		$html .= '<div class="abh-collection-group-head"><h2><a href="' . esc_url( $href ) . '">' . esc_html( $group['title'] ) . '</a></h2>';
+		if ( $group['year'] !== '' ) {
+			$html .= '<span class="abh-collection-year">' . esc_html( $group['year'] ) . '</span>';
+		}
+		$html .= '</div>';
+		foreach ( $group['rows'] as $disc_id ) {
+			$html .= '<div class="abh-collection-row">';
+			$html .= '<div class="abh-collection-row-main"><p class="abh-collection-meta">' . abh_collection_disc_bits( $disc_id ) . '</p>';
+			if ( function_exists( 'abh_disc_trust_html' ) ) {
+				$html .= abh_disc_trust_html( $disc_id );
+			}
+			$html .= '</div>';
+			$html .= '<form class="abh-collection-remove" method="post" action="' . esc_url( $href ) . '#abh-discs">';
+			$html .= '<input type="hidden" name="abh_disc_action" value="unown" />';
+			$html .= '<input type="hidden" name="abh_disc_movie" value="' . (int) $movie_id . '" />';
+			$html .= '<input type="hidden" name="abh_disc_id" value="' . (int) $disc_id . '" />';
+			$html .= '<input type="hidden" name="abh_collection_return" value="1" />';
+			$html .= wp_nonce_field( 'abh_own_disc_' . $disc_id, 'abh_disc_nonce', true, false );
+			$html .= '<button type="submit" aria-label="Remove this edition from your collection">Remove</button></form>';
+			$html .= '</div>';
+		}
+		$html .= '</article>';
+	}
+	return $html . '</section>';
+}
+
+
+function abh_missing_editions_rev() {
+	return (string) get_option( 'abh_missing_editions_rev', '1' );
+}
+
+function abh_missing_editions_bust() {
+	update_option( 'abh_missing_editions_rev', (string) microtime( true ), false );
+}
+
+/**
+ * Published films with fewer than two editions on file, zero-edition gaps first.
+ *
+ * A film that is too new to have a disc is not a gap: the same absence window
+ * the admin queue uses keeps a fresh release out of the worklist.
+ *
+ * @param int $limit
+ * @return array{gaps:array,total:int,no_edition:int,thin:int}
+ */
+function abh_missing_edition_gaps( $limit = 80 ) {
+	$limit = max( 10, min( 200, (int) $limit ) );
+	$key   = 'abh_missing_gaps_' . $limit . '_' . md5( abh_missing_editions_rev() );
+	$cache = get_transient( $key );
+	if ( is_array( $cache ) ) {
+		return $cache;
+	}
+	global $wpdb;
+	$rows = $wpdb->get_results(
+		$wpdb->prepare(
+			"SELECT p.ID, COUNT(d.ID) AS editions
+			FROM {$wpdb->posts} p
+			LEFT JOIN {$wpdb->posts} d ON d.post_parent = p.ID AND d.post_type = 'abh_disc' AND d.post_status = 'publish'
+			WHERE p.post_type = 'movie' AND p.post_status = 'publish'
+			GROUP BY p.ID
+			HAVING editions < 2
+			ORDER BY editions ASC, p.post_title ASC
+			LIMIT %d",
+			$limit * 4
+		)
+	);
+	$all         = array();
+	$no_edition  = 0;
+	$thin        = 0;
+	foreach ( (array) $rows as $row ) {
+		$movie_id = (int) $row->ID;
+		$count    = (int) $row->editions;
+		if ( $movie_id < 1 ) {
+			continue;
+		}
+		if ( $count === 0 && function_exists( 'abh_physical_movie_absence_expected' ) && abh_physical_movie_absence_expected( $movie_id ) ) {
+			continue;
+		}
+		$parts = abh_collection_movie_parts( $movie_id );
+		$all[] = array(
+			'id'       => $movie_id,
+			'title'    => $parts['title'],
+			'year'     => $parts['year'],
+			'editions' => $count,
+			'permalink' => get_permalink( $movie_id ),
+		);
+		if ( $count === 0 ) {
+			$no_edition++;
+		} else {
+			$thin++;
+		}
+	}
+	$out = array(
+		'gaps'       => array_slice( $all, 0, $limit ),
+		'total'      => count( $all ),
+		'no_edition' => $no_edition,
+		'thin'       => $thin,
+	);
+	set_transient( $key, $out, 10 * MINUTE_IN_SECONDS );
+	return $out;
+}
+
+function abh_missing_editions_markup() {
+	$data = abh_missing_edition_gaps( 80 );
+	$html = abh_collection_styles();
+	$html .= '<section class="abh-missing" aria-labelledby="abh-missing-title">';
+	$html .= abh_library_subnav_html( 'missing' );
+	$html .= '<header class="abh-missing-head"><h1 id="abh-missing-title">Missing editions</h1>';
+	$html .= '<p>Films with no edition on file, or only one pressing. If you own a release we are missing, add it to the film page and it will credit you.</p></header>';
+	if ( ! $data['gaps'] ) {
+		$html .= '<div class="abh-missing-empty"><p>Every published film has at least two editions on file.</p>';
+		$html .= '<p><a href="' . esc_url( abh_collection_url() ) . '">Back to my collection</a></p></div>';
+		return $html . '</section>';
+	}
+	$groups = array(
+		0 => array(
+			'label' => 'No edition yet',
+			'note'  => 'Nothing has been filed for these films.',
+			'rows'  => array(),
+		),
+		1 => array(
+			'label' => 'Only one edition',
+			'note'  => 'A second pressing, reissue, or regional release would make the catalog useful.',
+			'rows'  => array(),
+		),
+	);
+	foreach ( $data['gaps'] as $gap ) {
+		$key = $gap['editions'] < 1 ? 0 : 1;
+		$groups[ $key ]['rows'][] = $gap;
+	}
+	foreach ( $groups as $group ) {
+		if ( ! $group['rows'] ) {
+			continue;
+		}
+		$html .= '<div class="abh-missing-group"><h2>' . esc_html( $group['label'] ) . '</h2>';
+		$html .= '<p class="abh-missing-note">' . esc_html( $group['note'] ) . '</p><ul class="abh-missing-list">';
+		foreach ( $group['rows'] as $gap ) {
+			$href  = is_string( $gap['permalink'] ) && $gap['permalink'] !== '' ? $gap['permalink'] : home_url( '/' );
+			$label = $gap['title'];
+			if ( $gap['year'] !== '' ) {
+				$label .= ' (' . $gap['year'] . ')';
+			}
+			$html .= '<li class="abh-missing-item"><a href="' . esc_url( $href . '#abh-discs' ) . '">' . esc_html( $label ) . '</a>';
+			$html .= '<span class="abh-missing-count">' . esc_html( $gap['editions'] < 1 ? 'No editions' : '1 edition' ) . '</span>';
+			$html .= '<a class="abh-missing-add" href="' . esc_url( $href . '#abh-discs' ) . '">Add one</a></li>';
+		}
+		$html .= '</ul></div>';
+	}
+	if ( $data['total'] > count( $data['gaps'] ) ) {
+		$html .= '<p class="abh-missing-note">Showing the first ' . esc_html( number_format_i18n( count( $data['gaps'] ) ) ) . ' of ' . esc_html( number_format_i18n( $data['total'] ) ) . ' gaps.</p>';
+	}
+	return $html . '</section>';
+}
+
+add_action( 'save_post_abh_disc', 'abh_missing_editions_bust' );
+add_action(
+	'trashed_post',
+	function ( $post_id ) {
+		if ( get_post_type( $post_id ) === 'abh_disc' ) {
+			abh_missing_editions_bust();
+		}
+	}
+);
+add_action(
+	'untrashed_post',
+	function ( $post_id ) {
+		if ( get_post_type( $post_id ) === 'abh_disc' ) {
+			abh_missing_editions_bust();
+		}
+	}
+);
+add_action(
+	'deleted_post',
+	function ( $post_id ) {
+		if ( get_post_type( $post_id ) !== 'abh_disc' ) {
+			return;
+		}
+		abh_missing_editions_bust();
+		if ( abh_collection_table_ready() ) {
+			global $wpdb;
+			$wpdb->delete( abh_collection_table(), array( 'disc_id' => (int) $post_id ), array( '%d' ) );
+		}
+	}
+);
+
+add_action(
+	'deleted_user',
+	function ( $user_id ) {
+		if ( abh_collection_table_ready() ) {
+			global $wpdb;
+			$wpdb->delete( abh_collection_table(), array( 'user_id' => (int) $user_id ), array( '%d' ) );
+		}
+	}
+);
+

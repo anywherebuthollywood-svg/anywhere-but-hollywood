@@ -40,6 +40,7 @@ require_once __DIR__ . "/abh/orbit.php";
 require_once __DIR__ . "/abh/orbit-snapshot.php";
 require_once __DIR__ . "/abh/amazon.php";
 require_once __DIR__ . "/abh/discs.php";
+require_once __DIR__ . "/abh/collection.php";
 require_once __DIR__ . "/abh/physical-archive.php";
 require_once __DIR__ . "/abh/disc-import.php";
 require_once __DIR__ . "/abh/movie-ensure.php";

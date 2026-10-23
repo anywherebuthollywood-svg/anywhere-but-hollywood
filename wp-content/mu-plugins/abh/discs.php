@@ -3109,6 +3109,12 @@ function abh_disc_notice_html() {
 		$msg    = "Not enough unique information for new edition.";
 	} elseif ( $code === "updated" ) {
 		$msg = "Edition updated.";
+	} elseif ( $code === "owned" ) {
+		$msg = "Added to your collection.";
+	} elseif ( $code === "unowned" ) {
+		$msg = "Removed from your collection.";
+	} elseif ( $code === "corrected" ) {
+		$msg = "Correction sent for review. If an editor accepts it, it counts toward your catalog contributions.";
 	} elseif ( $code === "label_hidden" ) {
 		$msg = "Label removed from the shared list.";
 	} elseif ( $code === "removed" ) {
@@ -3216,11 +3222,13 @@ function abh_disc_card_html( $disc, $movie_id ) {
 	}
 
 	$can_manage = abh_disc_can_manage( $disc );
+	$own        = function_exists( "abh_collection_own_form_html" ) ? abh_collection_own_form_html( $disc, $movie_id ) : "";
+	$correct    = function_exists( "abh_disc_correction_form_html" ) ? abh_disc_correction_form_html( $disc, $movie_id ) : "";
 	// A manager's row reserves room at its right edge for the pencil and the
 	// cross, which are drawn over the row rather than in a row beneath it.
 	$card_class = "abh-disc-card" . ( $can_manage ? " abh-disc-card--manage" : "" );
 
-	$html  = '<div class="' . esc_attr( $card_class ) . '">';
+	$html  = '<div class="' . esc_attr( $card_class ) . '" data-disc-id="' . (int) $disc->ID . '">';
 	$html .= '<p class="abh-disc-main">' . $line . "</p>";
 	if ( $set !== "" ) {
 		// Why a Blu-ray of a 1962 film carries a fifteen-film box's barcode and
@@ -3265,10 +3273,12 @@ function abh_disc_card_html( $disc, $movie_id ) {
 			$shop .= abh_amazon_link_html( $movie_id, $shop_fields );
 		}
 	}
-	if ( $shop !== "" || $can_manage ) {
+	if ( $shop !== "" || $can_manage || $own !== "" || $correct !== "" ) {
 		$open_edit = ( $can_manage && abh_disc_request_id() === (int) $disc->ID && ! empty( $_GET["abh_disc"] ) && sanitize_key( wp_unslash( $_GET["abh_disc"] ) ) === "error" ) ? " open" : "";
 		$html     .= '<div class="abh-disc-actions">';
+		$html     .= $own;
 		$html     .= $shop;
+		$html     .= $correct;
 		if ( $can_manage ) {
 			$html .= '<details class="abh-disc-edit"' . $open_edit . ">";
 			$html .= '<summary aria-label="Edit this edition" data-tooltip="Edit this edition">' . abh_disc_edit_icon() . "</summary>";
@@ -3657,7 +3667,7 @@ function abh_disc_markup( $movie_id = 0 ) {
 	$code   = ! empty( $_GET["abh_disc"] ) ? sanitize_key( wp_unslash( $_GET["abh_disc"] ) ) : "";
 	$open   = ( ( $code === "error" && abh_disc_request_id() < 1 ) || $code === "label_hidden" ) ? " open" : "";
 	$html   = '<section class="abh-discs" id="abh-discs" aria-label="Physical media">';
-	$html  .= '<style>.abh-disc-fb-notes,.abh-disc-fb-notes p{float:none!important;word-spacing:normal!important;letter-spacing:normal!important}.abh-disc-shop{color:#2A4657!important;font-size:.8rem;font-weight:700;text-decoration:underline!important;text-underline-offset:2px;background:none!important;padding:0!important}.abh-disc-shop:hover,.abh-disc-shop:focus{color:#D48B1F!important}.abh-disc-ebay-note{margin:8px 0 0;color:#919191;font-size:.72rem;line-height:1.3}.abh-disc-toolbar{display:flex;align-items:flex-start;flex-wrap:wrap;gap:.35rem 1.35rem;margin:8px 0 0}.abh-disc-toolbar .abh-disc-add{margin:0;flex:1 1 auto;min-width:0}.abh-disc-toolbar .abh-discs-login{margin:0;flex:0 1 auto}.abh-disc-correct{flex:0 0 auto;font-size:.88rem;font-weight:600;color:#D48B1F;text-decoration:underline;text-underline-offset:3px;white-space:nowrap}.abh-disc-correct:hover,.abh-disc-correct:focus{color:#2A4657}.abh-disc-label-field{overflow:visible;position:relative;z-index:5}.abh-disc-label-combo{position:relative;display:block}.abh-disc-label-suggest{position:fixed;z-index:100000;margin:0;padding:6px 0;list-style:none;background:#fff;border:1px solid rgba(0,0,0,.12);border-radius:12px;box-shadow:0 12px 28px rgba(0,0,0,.18);max-height:340px;overflow:auto}.abh-disc-label-suggest:not([hidden]){display:block!important}.abh-disc-label-suggest li{display:flex;align-items:center;margin:0;padding:0}.abh-disc-label-suggest .abh-disc-label-pick{flex:1 1 auto;display:block;width:100%;padding:8px 12px;border:0;background:transparent;text-align:left;cursor:pointer;color:#2A4657;font:inherit;font-size:13px;font-weight:700;line-height:1.25}.abh-disc-label-suggest li.is-active .abh-disc-label-pick,.abh-disc-label-suggest .abh-disc-label-pick:hover{background:#f6f1e6}.abh-disc-label-suggest .abh-disc-label-empty{padding:10px 12px;font-size:13px;color:#6b7c86}.abh-disc-label-suggest .abh-disc-label-remove{flex:0 0 auto;margin:0 6px 0 0;padding:4px 8px;border:0;background:transparent;color:#6b7c86;font-size:1rem;line-height:1;cursor:pointer}.abh-disc-label-suggest .abh-disc-label-remove:hover{color:#8a3b2b}.abh-disc-set{margin:4px 0 0;color:#2A4657;font-size:.78rem;font-weight:600}</style>';
+	$html  .= '<style>.abh-disc-fb-notes,.abh-disc-fb-notes p{float:none!important;word-spacing:normal!important;letter-spacing:normal!important}.abh-disc-shop{color:#2A4657!important;font-size:.8rem;font-weight:700;text-decoration:underline!important;text-underline-offset:2px;background:none!important;padding:0!important}.abh-disc-shop:hover,.abh-disc-shop:focus{color:#D48B1F!important}.abh-disc-ebay-note{margin:8px 0 0;color:#919191;font-size:.72rem;line-height:1.3}.abh-disc-own-form{margin:0;display:inline-flex}.abh-disc-own{display:inline-flex;align-items:center;gap:.25rem;padding:2px 0;border:0;background:none!important;color:#2A4657!important;font:inherit;font-size:.72rem;font-weight:700;cursor:pointer;text-decoration:underline;text-underline-offset:2px}.abh-disc-own:hover,.abh-disc-own:focus{color:#D48B1F!important}.abh-disc-own.is-owned{text-decoration:none;border:1px solid rgba(42,70,87,.24);border-radius:999px;padding:2px 8px;background:#eef2f4!important}.abh-disc-correct-box{position:relative;display:inline-flex;margin:0}.abh-disc-correct-box>summary{list-style:none;display:inline-flex;align-items:center;justify-content:center;width:24px;height:24px;border:1px solid rgba(42,70,87,.18);border-radius:999px;color:#5c6f7c;cursor:pointer}.abh-disc-correct-box>summary::-webkit-details-marker{display:none}.abh-disc-correct-box>summary:hover,.abh-disc-correct-box>summary:focus{color:#D48B1F;border-color:#D48B1F;outline:none}.abh-disc-correct-form{position:absolute;right:0;top:calc(100% + 6px);z-index:50;width:min(320px,80vw);padding:12px;background:#fff;border:1px solid rgba(0,0,0,.12);border-radius:12px;box-shadow:0 12px 28px rgba(0,0,0,.18)}.abh-disc-correct-form .abh-disc-field{margin:0 0 .65rem}.abh-disc-correct-form label{display:block;font-size:.76rem;font-weight:700;color:#2A4657}.abh-disc-correct-form textarea,.abh-disc-correct-form input[type=url]{width:100%;box-sizing:border-box;margin-top:.25rem;padding:.45rem .55rem;border:1px solid #c5d0d6;border-radius:8px;font:inherit;font-size:.82rem;color:#304657;background:#fff}.abh-disc-correct-form textarea:focus,.abh-disc-correct-form input[type=url]:focus{outline:2px solid #2a4657;outline-offset:1px;border-color:#2a4657}html[data-abh-theme=dark] .abh-disc-correct-form{background:#142b38;border-color:rgba(238,244,248,.2)}html[data-abh-theme=dark] .abh-disc-correct-form label{color:#eef4f8}html[data-abh-theme=dark] .abh-disc-correct-form textarea,html[data-abh-theme=dark] .abh-disc-correct-form input[type=url]{background:#0b1c26;border-color:rgba(238,244,248,.24);color:#eef4f8}@media (max-width:600px){.abh-disc-correct-box{position:static;display:flex;flex-direction:column;flex:1 1 100%;}.abh-disc-correct-form{position:static;width:100%;margin-top:6px;box-shadow:none;}.abh-disc-correct-form .abh-disc-submit{display:block;margin:0;}}.abh-disc-toolbar{display:flex;align-items:flex-start;flex-wrap:wrap;gap:.35rem 1.35rem;margin:8px 0 0}.abh-disc-toolbar .abh-disc-add{margin:0;flex:1 1 auto;min-width:0}.abh-disc-toolbar .abh-discs-login{margin:0;flex:0 1 auto}.abh-disc-correct{flex:0 0 auto;font-size:.88rem;font-weight:600;color:#D48B1F;text-decoration:underline;text-underline-offset:3px;white-space:nowrap}.abh-disc-correct:hover,.abh-disc-correct:focus{color:#2A4657}.abh-disc-label-field{overflow:visible;position:relative;z-index:5}.abh-disc-label-combo{position:relative;display:block}.abh-disc-label-suggest{position:fixed;z-index:100000;margin:0;padding:6px 0;list-style:none;background:#fff;border:1px solid rgba(0,0,0,.12);border-radius:12px;box-shadow:0 12px 28px rgba(0,0,0,.18);max-height:340px;overflow:auto}.abh-disc-label-suggest:not([hidden]){display:block!important}.abh-disc-label-suggest li{display:flex;align-items:center;margin:0;padding:0}.abh-disc-label-suggest .abh-disc-label-pick{flex:1 1 auto;display:block;width:100%;padding:8px 12px;border:0;background:transparent;text-align:left;cursor:pointer;color:#2A4657;font:inherit;font-size:13px;font-weight:700;line-height:1.25}.abh-disc-label-suggest li.is-active .abh-disc-label-pick,.abh-disc-label-suggest .abh-disc-label-pick:hover{background:#f6f1e6}.abh-disc-label-suggest .abh-disc-label-empty{padding:10px 12px;font-size:13px;color:#6b7c86}.abh-disc-label-suggest .abh-disc-label-remove{flex:0 0 auto;margin:0 6px 0 0;padding:4px 8px;border:0;background:transparent;color:#6b7c86;font-size:1rem;line-height:1;cursor:pointer}.abh-disc-label-suggest .abh-disc-label-remove:hover{color:#8a3b2b}.abh-disc-set{margin:4px 0 0;color:#2A4657;font-size:.78rem;font-weight:600}</style>';
 	$html  .= '<style>.abh-disc-catalog{font-weight:600}.abh-disc-release{margin:4px 0 0!important;color:#2A4657!important;font-size:.82rem!important;font-weight:600!important;line-height:1.35}.abh-disc-transfer{margin:3px 0 0!important;color:#6b7c86!important;font-size:.76rem!important;line-height:1.4}.abh-disc-transfer span{font-weight:700;color:#2A4657}.abh-disc-trust{display:flex;flex-wrap:wrap;align-items:baseline;gap:3px 6px;margin:5px 0 0!important;font-size:.72rem!important;line-height:1.35;color:#6b7c86!important}.abh-disc-status{display:inline-block;padding:1px 6px;border-radius:999px;font-weight:700;letter-spacing:.02em;text-transform:uppercase;font-size:.62rem}.abh-disc-status--unverified{background:#f0f0f1;color:#50575e}.abh-disc-status--verified{background:#edfaef;color:#1e6b34}.abh-disc-status--disputed{background:#fcf0f1;color:#b32d2e}.abh-disc-trust-source{color:#2A4657!important;text-decoration:underline!important;text-underline-offset:2px}.abh-disc-trust-source--none{color:#8c8f94!important;text-decoration:none!important}.abh-disc-trust-note{color:#50575e!important}html[data-abh-theme="dark"] .abh-disc-release,html[data-abh-theme="dark"] .abh-disc-transfer span{color:var(--abh-text)!important}html[data-abh-theme="dark"] .abh-disc-transfer,html[data-abh-theme="dark"] .abh-disc-trust,html[data-abh-theme="dark"] .abh-disc-trust-note{color:var(--abh-muted)!important}html[data-abh-theme="dark"] .abh-disc-trust-source{color:var(--abh-gold)!important}html[data-abh-theme="dark"] .abh-disc-status--unverified{background:rgba(255,255,255,.1);color:var(--abh-muted)}html[data-abh-theme="dark"] .abh-disc-status--verified{background:rgba(46,160,67,.2);color:#9be3a9}html[data-abh-theme="dark"] .abh-disc-status--disputed{background:rgba(214,54,56,.2);color:#ffb3b5}</style>';
 	$html  .= '<p class="abh-discs-title">Physical media</p>';
 	$html  .= abh_disc_notice_html();
@@ -3693,15 +3703,16 @@ function abh_disc_markup( $movie_id = 0 ) {
 		}
 		$html .= "</div>";
 	}
-	$contact = home_url( "/contact/" );
-	$html   .= '<div class="abh-disc-toolbar">';
+	$html .= '<div class="abh-disc-toolbar">';
 	if ( is_user_logged_in() ) {
 		$html .= '<details class="abh-disc-add"' . $open . ">";
 		$html .= "<summary>Add an edition</summary>";
 		$html .= abh_disc_form_html( $movie_id );
 		$html .= "</details>";
+	} else {
+		$login = wp_login_url( get_permalink( $movie_id ) . '#abh-discs' );
+		$html .= '<a class="abh-disc-correct abh-discs-login" href="' . esc_url( $login ) . '">Sign in to add or correct an edition</a>';
 	}
-	$html .= '<a class="abh-disc-correct" href="' . esc_url( $contact ) . '">Submit a correction</a>';
 	$html .= "</div>";
 	if ( $ebay_vintage || $ebay_earlier ) {
 		if ( function_exists( "abh_ebay_disclosure_html" ) ) {

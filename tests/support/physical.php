@@ -112,6 +112,204 @@ function abh_test_physical_delete_play_discs() {
 	}
 }
 
+function abh_test_collection_user() {
+	$login = 'abhplaycollection';
+	$user  = get_user_by( 'login', $login );
+	if ( $user ) {
+		return (int) $user->ID;
+	}
+	$id = wp_insert_user(
+		array(
+			'user_login'   => $login,
+			'user_email'   => $login . '@example.com',
+			'user_pass'    => 'Local-playwright-1',
+			'display_name' => 'Play Collector',
+			'role'         => 'subscriber',
+		)
+	);
+	if ( is_wp_error( $id ) ) {
+		return 0;
+	}
+	update_user_meta( (int) $id, 'abh_email_verified', '1' );
+	return (int) $id;
+}
+
+function abh_test_collection_cleanup( $user_id ) {
+	global $wpdb;
+	$user_id = (int) $user_id;
+	if ( $user_id < 1 ) {
+		return;
+	}
+	$discs = get_posts(
+		array(
+			'post_type'      => 'abh_disc',
+			'post_status'    => 'any',
+			'author'         => $user_id,
+			'posts_per_page' => -1,
+			'fields'         => 'ids',
+			'no_found_rows'  => true,
+		)
+	);
+	foreach ( $discs as $id ) {
+		wp_delete_post( (int) $id, true );
+	}
+	$corrections = get_posts(
+		array(
+			'post_type'      => 'abh_correction',
+			'post_status'    => 'any',
+			'author'         => $user_id,
+			'posts_per_page' => -1,
+			'fields'         => 'ids',
+			'no_found_rows'  => true,
+		)
+	);
+	foreach ( $corrections as $id ) {
+		wp_delete_post( (int) $id, true );
+	}
+	if ( abh_collection_table_ready() ) {
+		$wpdb->delete( abh_collection_table(), array( 'user_id' => $user_id ), array( '%d' ) );
+	}
+}
+
+function abh_test_collection_fixture() {
+	$user_id = abh_test_collection_user();
+	if ( $user_id < 1 ) {
+		return array( 'error' => 'Could not create the collector.' );
+	}
+	abh_test_collection_cleanup( $user_id );
+	$picked = abh_test_physical_pick_movies();
+	$movie  = (int) $picked['with'];
+	if ( $movie < 1 ) {
+		$movie = (int) $picked['without'];
+	}
+	if ( $movie < 1 ) {
+		return array( 'error' => 'No published movie.' );
+	}
+	$token = (string) time();
+	$fields = array(
+		'format'         => 'blu-ray',
+		'country'        => 'US',
+		'region'         => 'A',
+		'label'          => 'ABH Playwright Collection',
+		'year'           => '2024',
+		'upc'            => '',
+		'catalog_number' => 'ABHCOL' . $token,
+		'discs'          => '1',
+	);
+	$disc = (int) abh_add_edition(
+		$movie,
+		$fields,
+		array(
+			'source' => 'member',
+			'author' => $user_id,
+		)
+	);
+	if ( $disc < 1 ) {
+		return array( 'error' => 'Could not add the collection edition.' );
+	}
+	return array(
+		'movie'   => $movie,
+		'disc'    => $disc,
+		'user'    => $user_id,
+		'title'   => get_the_title( $movie ),
+		'path'    => (string) wp_parse_url( get_permalink( $movie ), PHP_URL_PATH ),
+		'profile' => function_exists( 'abh_profile_url' ) ? abh_profile_url( $user_id ) : '',
+		'token'   => $token,
+	);
+}
+
+
+if ( $action === 'collection' ) {
+	$fixture = abh_test_collection_fixture();
+	if ( isset( $fixture['error'] ) ) {
+		abh_test_physical_json( $fixture );
+		return;
+	}
+	$user_id = (int) $fixture['user'];
+	$movie   = (int) $fixture['movie'];
+	$disc    = (int) $fixture['disc'];
+	$out     = array(
+		'movie'       => $movie,
+		'disc'        => $disc,
+		'user'        => $user_id,
+		'added'       => $disc > 0,
+		'table_ready' => abh_collection_table_ready(),
+		'correction_cpt' => post_type_exists( 'abh_correction' ),
+	);
+	try {
+		wp_set_current_user( $user_id );
+		$out['owns_after_add']   = abh_collection_set( $user_id, $disc, true );
+		$out['owns_now']         = abh_collection_user_owns( $disc, $user_id );
+		$out['collection_count'] = abh_collection_count( $user_id );
+		$items                   = abh_collection_items( $user_id );
+		$out['collection_items'] = count( $items );
+		$out['collection_disc']  = $items && isset( $items[0]['disc_id'] ) ? (int) $items[0]['disc_id'] : 0;
+		$out['contribution']     = abh_member_contribution_counts( $user_id );
+		$out['contribution_text'] = abh_member_contribution_label( $out['contribution'] );
+
+		$correction = abh_correction_submit(
+			$movie,
+			$disc,
+			'The catalog number on this pressing is wrong.',
+			'https://example.com/abh-collection-source',
+			$user_id
+		);
+		$out['correction_pending'] = $correction > 0 && get_post_status( $correction ) === 'pending';
+		$out['pending_not_counted'] = abh_member_contribution_counts( $user_id );
+		if ( $correction ) {
+			wp_update_post(
+				array(
+					'ID'          => $correction,
+					'post_status' => 'publish',
+				)
+			);
+		}
+		$out['accepted']            = $correction > 0 && get_post_status( $correction ) === 'publish';
+		$out['accepted_contribution'] = abh_member_contribution_counts( $user_id );
+
+		$out['guest_own_refused'] = ! abh_collection_set( 0, $disc, true );
+		$signed_in                = get_current_user_id();
+		wp_set_current_user( 0 );
+		$out['guest_correction_refused'] = 0 === abh_correction_submit( $movie, $disc, 'A guest note.' );
+		wp_set_current_user( $signed_in );
+		$gaps                             = abh_missing_edition_gaps( 20 );
+		$out['gap_total']                 = (int) $gaps['total'];
+		$out['gap_rows']                  = count( $gaps['gaps'] );
+		$out['gap_has_no_edition_bucket'] = $gaps['no_edition'] + $gaps['thin'] === $gaps['total'];
+		$collection_markup                = abh_collection_markup( $user_id );
+		$out['collection_heading']        = false !== strpos( $collection_markup, 'My collection' );
+		$out['collection_has_film']       = false !== strpos( $collection_markup, get_the_title( $movie ) );
+		$missing_markup                   = abh_missing_editions_markup();
+		$out['missing_heading']           = false !== strpos( $missing_markup, 'Missing editions' );
+		$out['missing_has_group']         = false !== strpos( $missing_markup, 'abh-missing-group' );
+
+		$out['removed']          = abh_collection_set( $user_id, $disc, false );
+		$out['owns_after_remove'] = abh_collection_user_owns( $disc, $user_id );
+		$out['collection_after']  = abh_collection_count( $user_id );
+
+		$profile_markup = function_exists( 'abh_profile_head_markup' ) ? abh_profile_head_markup( get_user_by( 'id', $user_id ) ) : '';
+		$out['profile_has_contribution'] = false !== strpos( $profile_markup, 'contributed to the catalog' );
+		$out['card_has_own']             = false !== strpos( abh_disc_card_html( get_post( $disc ), $movie ), 'abh-disc-own' );
+	} finally {
+		abh_test_collection_cleanup( $user_id );
+	}
+	abh_test_physical_json( $out );
+	return;
+}
+
+if ( $action === 'collection-fixture' ) {
+	abh_test_physical_json( abh_test_collection_fixture() );
+	return;
+}
+
+if ( $action === 'collection-cleanup' ) {
+	$user = get_user_by( 'login', 'abhplaycollection' );
+	abh_test_collection_cleanup( $user ? (int) $user->ID : 0 );
+	abh_test_physical_json( array( 'ok' => true ) );
+	return;
+}
+
+
 if ( $action === 'snapshot' ) {
 	update_option( 'abh_playwright_physical_queue', abh_physical_empty_queue_get(), false );
 	// The thin-catalog notice borrows a published film, so a stale entry from an

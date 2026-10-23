@@ -1509,3 +1509,111 @@ test.describe('physical media refresh', () => {
     expect(check.films_were_empty).toBe(true);
   });
 });
+
+test.describe('member collection and catalog credit', () => {
+  test.describe.configure({ mode: 'serial' });
+  test.setTimeout(90_000);
+
+  let fixture;
+  let logic;
+
+  test.beforeAll(() => {
+    wp('collection-cleanup');
+    logic = wp('collection');
+    if (logic.error) {
+      throw new Error(logic.error);
+    }
+    fixture = wp('collection-fixture');
+    if (fixture.error) {
+      throw new Error(fixture.error);
+    }
+  });
+
+  test.afterAll(() => {
+    wp('collection-cleanup');
+  });
+
+  test('the collection store credits only accepted contributions', () => {
+    expect(logic.table_ready).toBe(true);
+    expect(logic.correction_cpt).toBe(true);
+    expect(logic.owns_after_add).toBe(true);
+    expect(logic.owns_now).toBe(true);
+    expect(logic.collection_count).toBe(1);
+    expect(logic.collection_disc).toBe(logic.disc);
+    expect(logic.contribution.editions).toBe(1);
+    expect(logic.contribution.corrections).toBe(0);
+    expect(logic.contribution_text).toBe('1 edition');
+    // A pending correction is a queue item, not credit.
+    expect(logic.correction_pending).toBe(true);
+    expect(logic.pending_not_counted.corrections).toBe(0);
+    expect(logic.accepted).toBe(true);
+    expect(logic.accepted_contribution.corrections).toBe(1);
+    expect(logic.accepted_contribution.total).toBe(2);
+    // A guest can neither claim a disc nor file a correction.
+    expect(logic.guest_own_refused).toBe(true);
+    expect(logic.guest_correction_refused).toBe(true);
+    expect(logic.gap_total).toBeGreaterThan(0);
+    expect(logic.gap_has_no_edition_bucket).toBe(true);
+    expect(logic.collection_heading).toBe(true);
+    expect(logic.collection_has_film).toBe(true);
+    expect(logic.missing_heading).toBe(true);
+    expect(logic.missing_has_group).toBe(true);
+    expect(logic.profile_has_contribution).toBe(true);
+    expect(logic.card_has_own).toBe(true);
+    expect(logic.removed).toBe(true);
+    expect(logic.owns_after_remove).toBe(false);
+    expect(logic.collection_after).toBe(0);
+  });
+
+  test('a member can own a pressing, see it in the collection, and remove it', async ({ page }) => {
+    await signInAs(page, 'abhplaycollection', PASSWORD, { clearCookies: true });
+    await page.goto(fixture.path);
+
+    const card = page.locator(`[data-disc-id="${fixture.disc}"]`);
+    await expect(card).toBeVisible();
+    const own = card.getByRole('button', { name: 'I own this', exact: true });
+    await expect(own).toBeVisible();
+    await own.click();
+    await expect(page).toHaveURL(/abh_disc=owned/);
+    const owned = page.locator(`[data-disc-id="${fixture.disc}"]`);
+    await expect(owned.getByRole('button', { name: 'In your collection', exact: true })).toHaveAttribute('aria-pressed', 'true');
+
+    await page.goto('/library/?view=collection');
+    await expect(page.getByRole('heading', { name: 'My collection', exact: true })).toBeVisible();
+    await expect(page.getByText(fixture.title, { exact: false }).first()).toBeVisible();
+    await expect(page.getByText('ABH Playwright Collection', { exact: false }).first()).toBeVisible();
+    await page.getByRole('button', { name: 'Remove this edition from your collection', exact: true }).click();
+    await expect(page).toHaveURL(/view=collection/);
+    await expect(page.getByText('Removed from your collection.', { exact: true })).toBeVisible();
+    await expect(page.getByText('Nothing on your shelf yet.', { exact: false })).toBeVisible();
+  });
+
+  test('a member can file a correction against one row', async ({ page }) => {
+    await signInAs(page, 'abhplaycollection', PASSWORD, { clearCookies: true });
+    await page.goto(fixture.path);
+    const card = page.locator(`[data-disc-id="${fixture.disc}"]`);
+    await card.locator('.abh-disc-correct-box > summary').click();
+    await card.locator('textarea[name="abh_correction_message"]').fill('The catalog number on this pressing is wrong.');
+    await card.locator('input[name="abh_correction_source"]').fill('https://example.com/abh-collection-source');
+    await card.getByRole('button', { name: 'Send correction', exact: true }).click();
+    await expect(page).toHaveURL(/abh_disc=corrected/);
+    await expect(page.getByText('Correction sent for review.', { exact: false })).toBeVisible();
+  });
+
+  test('the missing-editions worklist links to real catalog gaps', async ({ page }) => {
+    await signInAs(page, 'abhplaycollection', PASSWORD, { clearCookies: true });
+    await page.goto('/library/?view=missing');
+    await expect(page.getByRole('heading', { name: 'Missing editions', exact: true })).toBeVisible();
+    await expect(page.locator('.abh-missing-item').first()).toBeVisible();
+    await expect(page.locator('.abh-missing-add').first()).toHaveAttribute('href', /#abh-discs$/);
+  });
+
+  test('a signed-out visitor is invited to sign in rather than contributing', async ({ page }) => {
+    await page.context().clearCookies();
+    await page.goto(fixture.path);
+    await expect(page.getByRole('link', { name: 'Sign in to add or correct an edition', exact: true })).toBeVisible();
+    await expect(page.locator('.abh-disc-own')).toHaveCount(0);
+    await expect(page.locator('.abh-disc-correct-box')).toHaveCount(0);
+    await expect(page.getByRole('link', { name: 'Submit a correction', exact: true })).toHaveCount(0);
+  });
+});
