@@ -1514,6 +1514,30 @@ body.admin-bar .saved-movie-poster {
   font-weight: 600;
 }
 
+/* The row is the link, as a source row is: the page's ink at rest, gold and
+   underlined on hover or focus. The barcode is part of the same link rather
+   than a second one inside it. */
+.single .site-content .entry-content .abh-disc-card .abh-disc-main .abh-disc-link,
+.page .site-content .entry-content .abh-disc-card .abh-disc-main .abh-disc-link {
+  display: block;
+  color: #2A4657;
+  text-decoration: none;
+}
+
+.single .site-content .entry-content .abh-disc-card .abh-disc-main .abh-disc-link span:not(.abh-disc-sep),
+.page .site-content .entry-content .abh-disc-card .abh-disc-main .abh-disc-link span:not(.abh-disc-sep) {
+  color: inherit;
+}
+
+.single .site-content .entry-content .abh-disc-card .abh-disc-main .abh-disc-link:hover,
+.single .site-content .entry-content .abh-disc-card .abh-disc-main .abh-disc-link:focus,
+.page .site-content .entry-content .abh-disc-card .abh-disc-main .abh-disc-link:hover,
+.page .site-content .entry-content .abh-disc-card .abh-disc-main .abh-disc-link:focus {
+  color: #A5874C;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
 .single .site-content .entry-content .abh-disc-card .abh-disc-format,
 .page .site-content .entry-content .abh-disc-card .abh-disc-format {
   margin: 0;

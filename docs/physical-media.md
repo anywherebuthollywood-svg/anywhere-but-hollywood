@@ -235,11 +235,14 @@ adds zeros, so two different products never meet, and an EAN-8 keeps a space of 
 
 ## 3. The per-film catalog, made worth looking at
 
-Today the section is a list of grey text lines (`<p class="abh-disc-main">`), ordered by
-edition year, newest first (`abh_disc_query()`). A year cannot separate two presses of the
-same film, and a source that dates nothing would leave a whole list undecided, so two things
-settle it. First, a row with no year is still a row with a *format*, and a format has an
-earliest year it could exist at all: `abh_disc_format_shelf_year()` files the row there —
+Today the section is a list of lines (`<p class="abh-disc-main">`), ordered by
+edition year, newest first (`abh_disc_query()`). Each line is one link to a Google search: the
+barcode alone when the row has one, otherwise every term printed on the row followed by the film's
+title and release year, so an edition with no code still has the words that can find it. A year
+cannot separate two presses of the same film, and a source that dates nothing would leave a whole
+list undecided, so two things settle it. First, a row with no year is still a row with a
+*format*, and a format has an earliest year it could exist at all:
+`abh_disc_format_shelf_year()` files the row there —
 4K 2016, Blu-ray 2006, DVD 1997, and the three tape-and-disc formats that shared a shelf
 nudged to VHS 1980, Betamax 1979, LaserDisc 1978, none of them earlier than
 `abh_edition_format_year_floor()` says they could be. So an undated Blu-ray reads above a

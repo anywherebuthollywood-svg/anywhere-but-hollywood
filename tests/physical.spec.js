@@ -1342,6 +1342,30 @@ test.describe('physical media refresh', () => {
     expect(check.sample[0]).not.toMatch(/^0:/);
   });
 
+  test('each physical media row is a Google search link', () => {
+    const check = wp('row-links');
+    if (check.error) {
+      throw new Error(check.error);
+    }
+    // A row with a barcode searches the code alone: the line's other words
+    // could only narrow what the code already names.
+    expect(check.with.linked).toBe(true);
+    expect(check.with.query).toBe('760137275985');
+    expect(check.with.text).toContain('UPC 760137275985');
+    expect(check.with.target).toBe(true);
+    // A row without one searches every word it prints, then the film and its
+    // year, so a bare format and country still has something to find it by.
+    expect(check.without.linked).toBe(true);
+    expect(check.without.query).toBe(
+      'DVD 2 discs Euro Video United States Region free 2015 ABH Playwright Row Links 1985'
+    );
+    expect(check.without_query_is_row_terms).toBe(true);
+    // One link covers the line; the barcode is not a second link inside it.
+    expect(check.both_rows_linked).toBe(true);
+    expect(check.one_link_per_row).toBe(true);
+    expect(check.cleaned).toBe(true);
+  });
+
   test('a box set is one edition on every film the box holds', () => {
     const check = wp('set');
     if (check.error) {

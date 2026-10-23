@@ -140,6 +140,61 @@ function abh_disc_raw_field( $src, $key ) {
 }
 
 /**
+ * Google search for one physical-media row.
+ *
+ * A barcode names a single pressing, so a row that has one searches for the
+ * number by itself. A row without one searches for every term it prints,
+ * followed by the film and its year: "DVD · Germany" is too generic to find
+ * one edition on its own, and the barcode is what the row would have used
+ * instead.
+ *
+ * @param int    $movie_id
+ * @param array  $terms Terms as they appear on the row, in order.
+ * @param string $upc
+ * @return string
+ */
+function abh_disc_google_search_url( $movie_id, $terms, $upc = "" ) {
+	$upc = preg_replace( "/[^0-9]/", "", (string) $upc );
+	if ( $upc !== "" ) {
+		$query = $upc;
+	} else {
+		$parts = array();
+		foreach ( (array) $terms as $term ) {
+			$term = trim( preg_replace( "/\s+/", " ", wp_strip_all_tags( (string) $term ) ) );
+			if ( $term !== "" && ! in_array( $term, $parts, true ) ) {
+				$parts[] = $term;
+			}
+		}
+		$title = trim( (string) get_post_meta( (int) $movie_id, "cf_movie_name", true ) );
+		if ( $title === "" ) {
+			$title = trim( (string) get_the_title( (int) $movie_id ) );
+		}
+		$title = trim( preg_replace( "/\s+/", " ", wp_strip_all_tags( $title ) ) );
+		if ( $title !== "" ) {
+			$parts[] = $title;
+		}
+		$year = trim( (string) get_post_meta( (int) $movie_id, "cf_release_year", true ) );
+		if ( $year === "" ) {
+			$released = trim( (string) get_post_meta( (int) $movie_id, "cf_release_date", true ) );
+			if ( preg_match( "/^(\d{4})/", $released, $match ) ) {
+				$year = $match[1];
+			}
+		}
+		if ( ! preg_match( "/^\d{4}$/", $year ) ) {
+			$year = "";
+		}
+		if ( $year !== "" ) {
+			$parts[] = $year;
+		}
+		$query = trim( preg_replace( "/\s+/", " ", implode( " ", $parts ) ) );
+	}
+	if ( $query === "" ) {
+		return "";
+	}
+	return "https://www.google.com/search?q=" . rawurlencode( $query );
+}
+
+/**
  * The name of the box set a pressing ships in, if it ships in one.
  *
  * One edition is one row per film, so a fifteen-film box is fifteen rows that
@@ -2643,29 +2698,39 @@ function abh_disc_card_html( $disc, $movie_id ) {
 	}
 
 	$bits = array();
-	$bits[] = '<span class="abh-disc-format">' . esc_html( $format !== "" ? $format : "Disc" ) . "</span>";
+	$terms = array();
+	$format_text = $format !== "" ? $format : "Disc";
+	$bits[] = '<span class="abh-disc-format">' . esc_html( $format_text ) . "</span>";
+	$terms[] = $format_text;
 	if ( $discs !== "" ) {
 		$bits[] = '<span class="abh-disc-discs">' . esc_html( $discs ) . "</span>";
+		$terms[] = $discs;
 	}
 	if ( $label !== "" ) {
 		$bits[] = '<span class="abh-disc-label">' . esc_html( $label ) . "</span>";
+		$terms[] = $label;
 	}
 	if ( $country !== "" ) {
 		$bits[] = '<span class="abh-disc-country">' . esc_html( $country ) . "</span>";
+		$terms[] = $country;
 	}
 	if ( $region !== "" ) {
 		$bits[] = '<span class="abh-disc-region">Region ' . esc_html( $region ) . "</span>";
+		$terms[] = "Region " . $region;
 	}
 	if ( $year !== "" ) {
 		$bits[] = '<span class="abh-disc-year">' . esc_html( $year ) . "</span>";
+		$terms[] = $year;
 	}
 	if ( $upc !== "" ) {
-		$upc_q = preg_replace( "/[^0-9]/", "", $upc );
-		if ( $upc_q !== "" ) {
-			$bits[] = '<span class="abh-disc-upc"><a href="' . esc_url( "https://www.google.com/search?q=" . rawurlencode( $upc_q ) ) . '" target="_blank" rel="noopener noreferrer" title="Search this UPC on Google">UPC ' . esc_html( $upc ) . "</a></span>";
-		} else {
-			$bits[] = '<span class="abh-disc-upc">UPC ' . esc_html( $upc ) . "</span>";
-		}
+		$bits[] = '<span class="abh-disc-upc">UPC ' . esc_html( $upc ) . "</span>";
+		$terms[] = "UPC " . $upc;
+	}
+
+	$line = implode( '<span class="abh-disc-sep" aria-hidden="true">·</span>', $bits );
+	$url  = abh_disc_google_search_url( $movie_id, $terms, $upc );
+	if ( $url !== "" ) {
+		$line = '<a class="abh-disc-link" href="' . esc_url( $url ) . '" target="_blank" rel="noopener noreferrer" title="Search this edition on Google">' . $line . "</a>";
 	}
 
 	$can_manage = abh_disc_can_manage( $disc );
@@ -2674,7 +2739,7 @@ function abh_disc_card_html( $disc, $movie_id ) {
 	$card_class = "abh-disc-card" . ( $can_manage ? " abh-disc-card--manage" : "" );
 
 	$html  = '<div class="' . esc_attr( $card_class ) . '">';
-	$html .= '<p class="abh-disc-main">' . implode( '<span class="abh-disc-sep" aria-hidden="true">·</span>', $bits ) . "</p>";
+	$html .= '<p class="abh-disc-main">' . $line . "</p>";
 	if ( $set !== "" ) {
 		// Why a Blu-ray of a 1962 film carries a fifteen-film box's barcode and
 		// disc count: it is not this film's pressing but its share of a set.
@@ -3048,7 +3113,7 @@ function abh_disc_markup( $movie_id = 0 ) {
 	$code   = ! empty( $_GET["abh_disc"] ) ? sanitize_key( wp_unslash( $_GET["abh_disc"] ) ) : "";
 	$open   = ( ( $code === "error" && abh_disc_request_id() < 1 ) || $code === "label_hidden" ) ? " open" : "";
 	$html   = '<section class="abh-discs" id="abh-discs" aria-label="Physical media">';
-	$html  .= '<style>.abh-disc-fb-notes,.abh-disc-fb-notes p{float:none!important;word-spacing:normal!important;letter-spacing:normal!important}.abh-disc-shop{color:#2A4657!important;font-size:.8rem;font-weight:700;text-decoration:underline!important;text-underline-offset:2px;background:none!important;padding:0!important}.abh-disc-shop:hover,.abh-disc-shop:focus{color:#D48B1F!important}.abh-disc-upc a{color:#2A4657!important;font-weight:600;text-decoration:underline!important;text-underline-offset:2px;background:none!important;padding:0!important}.abh-disc-upc a:hover,.abh-disc-upc a:focus{color:#D48B1F!important}.abh-disc-ebay-note{margin:8px 0 0;color:#919191;font-size:.72rem;line-height:1.3}.abh-disc-toolbar{display:flex;align-items:flex-start;flex-wrap:wrap;gap:.35rem 1.35rem;margin:8px 0 0}.abh-disc-toolbar .abh-disc-add{margin:0;flex:1 1 auto;min-width:0}.abh-disc-toolbar .abh-discs-login{margin:0;flex:0 1 auto}.abh-disc-correct{flex:0 0 auto;font-size:.88rem;font-weight:600;color:#D48B1F;text-decoration:underline;text-underline-offset:3px;white-space:nowrap}.abh-disc-correct:hover,.abh-disc-correct:focus{color:#2A4657}.abh-disc-label-field{overflow:visible;position:relative;z-index:5}.abh-disc-label-combo{position:relative;display:block}.abh-disc-label-suggest{position:fixed;z-index:100000;margin:0;padding:6px 0;list-style:none;background:#fff;border:1px solid rgba(0,0,0,.12);border-radius:12px;box-shadow:0 12px 28px rgba(0,0,0,.18);max-height:340px;overflow:auto}.abh-disc-label-suggest:not([hidden]){display:block!important}.abh-disc-label-suggest li{display:flex;align-items:center;margin:0;padding:0}.abh-disc-label-suggest .abh-disc-label-pick{flex:1 1 auto;display:block;width:100%;padding:8px 12px;border:0;background:transparent;text-align:left;cursor:pointer;color:#2A4657;font:inherit;font-size:13px;font-weight:700;line-height:1.25}.abh-disc-label-suggest li.is-active .abh-disc-label-pick,.abh-disc-label-suggest .abh-disc-label-pick:hover{background:#f6f1e6}.abh-disc-label-suggest .abh-disc-label-empty{padding:10px 12px;font-size:13px;color:#6b7c86}.abh-disc-label-suggest .abh-disc-label-remove{flex:0 0 auto;margin:0 6px 0 0;padding:4px 8px;border:0;background:transparent;color:#6b7c86;font-size:1rem;line-height:1;cursor:pointer}.abh-disc-label-suggest .abh-disc-label-remove:hover{color:#8a3b2b}.abh-disc-set{margin:4px 0 0;color:#2A4657;font-size:.78rem;font-weight:600}</style>';
+	$html  .= '<style>.abh-disc-fb-notes,.abh-disc-fb-notes p{float:none!important;word-spacing:normal!important;letter-spacing:normal!important}.abh-disc-shop{color:#2A4657!important;font-size:.8rem;font-weight:700;text-decoration:underline!important;text-underline-offset:2px;background:none!important;padding:0!important}.abh-disc-shop:hover,.abh-disc-shop:focus{color:#D48B1F!important}.abh-disc-ebay-note{margin:8px 0 0;color:#919191;font-size:.72rem;line-height:1.3}.abh-disc-toolbar{display:flex;align-items:flex-start;flex-wrap:wrap;gap:.35rem 1.35rem;margin:8px 0 0}.abh-disc-toolbar .abh-disc-add{margin:0;flex:1 1 auto;min-width:0}.abh-disc-toolbar .abh-discs-login{margin:0;flex:0 1 auto}.abh-disc-correct{flex:0 0 auto;font-size:.88rem;font-weight:600;color:#D48B1F;text-decoration:underline;text-underline-offset:3px;white-space:nowrap}.abh-disc-correct:hover,.abh-disc-correct:focus{color:#2A4657}.abh-disc-label-field{overflow:visible;position:relative;z-index:5}.abh-disc-label-combo{position:relative;display:block}.abh-disc-label-suggest{position:fixed;z-index:100000;margin:0;padding:6px 0;list-style:none;background:#fff;border:1px solid rgba(0,0,0,.12);border-radius:12px;box-shadow:0 12px 28px rgba(0,0,0,.18);max-height:340px;overflow:auto}.abh-disc-label-suggest:not([hidden]){display:block!important}.abh-disc-label-suggest li{display:flex;align-items:center;margin:0;padding:0}.abh-disc-label-suggest .abh-disc-label-pick{flex:1 1 auto;display:block;width:100%;padding:8px 12px;border:0;background:transparent;text-align:left;cursor:pointer;color:#2A4657;font:inherit;font-size:13px;font-weight:700;line-height:1.25}.abh-disc-label-suggest li.is-active .abh-disc-label-pick,.abh-disc-label-suggest .abh-disc-label-pick:hover{background:#f6f1e6}.abh-disc-label-suggest .abh-disc-label-empty{padding:10px 12px;font-size:13px;color:#6b7c86}.abh-disc-label-suggest .abh-disc-label-remove{flex:0 0 auto;margin:0 6px 0 0;padding:4px 8px;border:0;background:transparent;color:#6b7c86;font-size:1rem;line-height:1;cursor:pointer}.abh-disc-label-suggest .abh-disc-label-remove:hover{color:#8a3b2b}.abh-disc-set{margin:4px 0 0;color:#2A4657;font-size:.78rem;font-weight:600}</style>';
 	$html  .= '<p class="abh-discs-title">Physical media</p>';
 	$html  .= abh_disc_notice_html();
 	$rows = function_exists( "abh_edition_rows_for_movie" ) ? abh_edition_rows_for_movie( $movie_id ) : array();
