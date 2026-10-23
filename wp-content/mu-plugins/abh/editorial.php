@@ -584,7 +584,7 @@ add_action(
 					echo '<div class="abh-claude-brief">';
 					echo '<div><p><label for="abh_claude_angle"><strong>Angle for Claude</strong> <span style="font-weight:400;color:#646970">(optional)</span></label></p>';
 					echo '<textarea name="abh_claude_angle" id="abh_claude_angle" rows="1" placeholder="' . esc_attr( 'Example: "Requiem" is alternate take on "Emily Rose" story' ) . '">' . esc_textarea( $saved_angle ) . '</textarea>';
-					echo '<p class="description">Sent with Draft with Claude. It shapes the piece. Update the movie to keep it with the draft.</p></div>';
+					echo '<p class="description">Sent with Draft with Claude. It guides the piece. Update the movie to keep it with the draft.</p></div>';
 					echo '<div><p><label for="abh_claude_related_query"><strong>Related posts on the site</strong> <span style="font-weight:400;color:#646970">(optional)</span></label></p>';
 					echo '<input type="search" id="abh_claude_related_query" placeholder="Search writeups…" />';
 					echo '<ul id="abh_claude_related_results" hidden style="list-style:none;margin:.5rem 0 0;padding:0;border:1px solid #dcdcde;border-radius:6px;max-height:16rem;overflow:auto"></ul>';

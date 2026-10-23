@@ -245,9 +245,10 @@ through, so an edit by any door — Compose, the movie editor, Facebook sync —
 takes the record out of date without a flag anyone has to remember to clear. The
 line itself is admin-only on purpose: a report lists the claims that were wrong
 or that the search could not confirm, so the sources in it stand behind claims
-that were taken *out* of the writeup. The pages themselves are published instead,
-collapsed under the writeup and headed "Sources for this writeup", with the count,
-the date and the provider left to the panel — see `docs/writeup-sources.md`.
+that were taken *out* of the writeup. The pages that carried at least one claim
+are published instead, collapsed under the writeup and headed "Sources for this
+writeup", with the count, the date and the provider left to the panel — see
+`docs/writeup-sources.md`.
 
 Both panels also carry a `Re-draft From Findings` button, the one control in
 either of them that rewrites the writeup. It appears only when a report has a

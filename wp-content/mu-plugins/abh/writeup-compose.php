@@ -2108,7 +2108,7 @@ function abh_compose_writeup_page() {
 				<div class="abh-field">
 					<label for="abh_claude_angle">Angle for Claude <span style="font-weight:400;color:#646970">(optional)</span></label>
 					<textarea name="abh_claude_angle" id="abh_claude_angle" rows="1" placeholder="<?php echo esc_attr( 'Example: "Requiem" is alternate take on "Emily Rose" story' ); ?>"><?php echo esc_textarea( $sticky_angle ); ?></textarea>
-					<p class="description">Sent with Draft with Claude. It shapes the piece and does not publish it.</p>
+					<p class="description">Sent with Draft with Claude. It guides the piece and does not publish it.</p>
 				</div>
 				<div class="abh-field">
 					<label for="abh_claude_related_query">Related posts on the site <span style="font-weight:400;color:#646970">(optional)</span></label>
