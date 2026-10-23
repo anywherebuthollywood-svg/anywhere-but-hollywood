@@ -332,6 +332,29 @@ html[data-abh-theme="dark"] .page .site-content .entry-content .abh-disc-card .a
   color: var(--abh-text) !important;
 }
 
+/* Every term in a row follows the row's one link, so hover and focus turn
+   the whole line gold. A separator stays the quieter grey it is at rest. */
+html[data-abh-theme="dark"] .single .site-content .entry-content .abh-disc-card .abh-disc-main .abh-disc-link,
+html[data-abh-theme="dark"] .page .site-content .entry-content .abh-disc-card .abh-disc-main .abh-disc-link {
+  display: block;
+  color: var(--abh-text) !important;
+  text-decoration: none;
+}
+
+html[data-abh-theme="dark"] .single .site-content .entry-content .abh-disc-card .abh-disc-main .abh-disc-link span:not(.abh-disc-sep),
+html[data-abh-theme="dark"] .page .site-content .entry-content .abh-disc-card .abh-disc-main .abh-disc-link span:not(.abh-disc-sep) {
+  color: inherit !important;
+}
+
+html[data-abh-theme="dark"] .single .site-content .entry-content .abh-disc-card .abh-disc-main .abh-disc-link:hover,
+html[data-abh-theme="dark"] .single .site-content .entry-content .abh-disc-card .abh-disc-main .abh-disc-link:focus,
+html[data-abh-theme="dark"] .page .site-content .entry-content .abh-disc-card .abh-disc-main .abh-disc-link:hover,
+html[data-abh-theme="dark"] .page .site-content .entry-content .abh-disc-card .abh-disc-main .abh-disc-link:focus {
+  color: var(--abh-gold) !important;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
 html[data-abh-theme="dark"] .abh-disc-sep,
 html[data-abh-theme="dark"] .single .site-content .entry-content .abh-disc-card .abh-disc-notes,
 html[data-abh-theme="dark"] .single .site-content .entry-content .abh-disc-card .abh-disc-by,

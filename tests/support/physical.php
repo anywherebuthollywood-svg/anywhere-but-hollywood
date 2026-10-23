@@ -3512,6 +3512,103 @@ if ( $action === 'set' ) {
 }
 
 /**
+ * The link on each physical-media row: the barcode alone when the row has one,
+ * and the row's visible terms plus the film and year when it does not.
+ */
+if ( $action === 'row-links' ) {
+	$movie = (int) wp_insert_post(
+		array(
+			'post_type'   => 'movie',
+			'post_status' => 'draft',
+			'post_title'  => 'ABH Playwright Row Links',
+		)
+	);
+	if ( $movie < 1 ) {
+		abh_test_physical_json( array( 'error' => 'Could not create the film.' ) );
+		return;
+	}
+	update_post_meta( $movie, 'cf_movie_name', 'ABH Playwright Row Links' );
+	update_post_meta( $movie, 'cf_release_year', '1985' );
+
+	$read_row = function ( $html ) {
+		$row = array(
+			'linked' => false,
+			'href'   => '',
+			'query'  => '',
+			'text'   => '',
+			'target' => false,
+		);
+		if ( preg_match( '/<p class="abh-disc-main"><a class="abh-disc-link" href="([^"]+)" target="_blank" rel="noopener noreferrer" title="Search this edition on Google">(.*?)<\/a><\/p>/s', $html, $match ) ) {
+			$row['linked'] = true;
+			$row['href']   = html_entity_decode( $match[1], ENT_QUOTES, 'UTF-8' );
+			$row['text']   = trim( wp_strip_all_tags( $match[2] ) );
+			$row['target'] = false !== strpos( $html, 'target="_blank" rel="noopener noreferrer"' );
+			$query         = wp_parse_url( $row['href'], PHP_URL_QUERY );
+			parse_str( (string) $query, $args );
+			$row['query'] = isset( $args['q'] ) ? (string) $args['q'] : '';
+		}
+		return $row;
+	};
+
+	$cleanup = array();
+	$out     = array(
+		'movie' => $movie,
+		'title' => 'ABH Playwright Row Links',
+		'year'  => '1985',
+	);
+	try {
+		$with_code = (int) abh_add_edition(
+			$movie,
+			array(
+				'format'  => 'uhd',
+				'country' => 'US',
+				'region'  => 'bd-a',
+				'label'   => 'Arrow Video',
+				'year'    => '2020',
+				'upc'     => '760137275985',
+			),
+			array( 'source' => 'staff' )
+		);
+		$cleanup[] = $with_code;
+
+		$without_code = (int) abh_add_edition(
+			$movie,
+			array(
+				'format'  => 'dvd',
+				'country' => 'US',
+				'region'  => 'free',
+				'label'   => 'Euro Video',
+				'year'    => '2015',
+				'discs'   => '2 discs',
+			),
+			array( 'source' => 'staff' )
+		);
+		$cleanup[] = $without_code;
+
+		$with_html    = $with_code ? abh_disc_card_html( get_post( $with_code ), $movie ) : '';
+		$without_html = $without_code ? abh_disc_card_html( get_post( $without_code ), $movie ) : '';
+
+		$out['with']    = $read_row( $with_html );
+		$out['without'] = $read_row( $without_html );
+
+		$out['with_query_is_code'] = '760137275985' === $out['with']['query'];
+		$out['with_text_has_upc']  = false !== strpos( $out['with']['text'], 'UPC 760137275985' );
+		$out['without_query']      = $out['without']['query'];
+		$out['without_query_is_row_terms'] = 'DVD 2 discs Euro Video United States Region free 2015 ABH Playwright Row Links 1985' === $out['without']['query'];
+		$out['one_link_per_row']   = 1 === substr_count( $with_html, '<a ' ) && 1 === substr_count( $without_html, '<a ' );
+		$out['both_rows_linked']   = $out['with']['linked'] && $out['without']['linked'];
+	} finally {
+		foreach ( array_filter( $cleanup ) as $disc_id ) {
+			wp_delete_post( (int) $disc_id, true );
+		}
+		wp_delete_post( $movie, true );
+		$out['cleaned'] = ! get_post( $movie );
+	}
+	abh_test_physical_json( $out );
+	return;
+}
+
+/**
  * Provenance on an edition: which catalog answered, the page it read, and how
  * all three keys survive the ways a row is written.
  *
