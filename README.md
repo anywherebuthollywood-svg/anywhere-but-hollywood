@@ -44,8 +44,9 @@ the check.
 Live is not a copy of this repo, so deploy the file you changed rather than the
 folder it lives in. The visitor half of the sources work -- `claude-draft.php`,
 `dark-mode.css` and `movie-page.php` -- is committed and merged into `main`. The
-latest deploy -- watch providers and disc editions as plain rows, with the
-manager's pencil and cross restored -- is tagged `live-2026-10-22`; the 19 October
+latest deploy -- the source list showing only the pages that carried a claim,
+with the draft prompt retuned -- is tagged `live-2026-10-22-sources`; the watch
+providers and disc editions deploy remains `live-2026-10-22`, the 19 October
 sources deploy remains `live-2026-10-19`, and `bin/check-live-drift.sh` reports
 no drift. Deploying the folder is still unsafe: it can overwrite files
 this branch does not carry. Pushing the database is worse: it would replace
