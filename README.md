@@ -55,6 +55,15 @@ it can overwrite files this branch does not carry. Pushing the database is worse
 it would replace Live's posts and users with the local site's, test fixtures
 included.
 
+The edition-identity commit `97f146c9` and the member-collection commit
+`095e1fe8` are on `physical-media-improvements-2026-10-23`. Both are local only:
+nothing has been pushed, tagged, or deployed. `095e1fe8` adds
+`wp-content/mu-plugins/abh/collection.php` (the `wp_abh_collection` table,
+`abh_correction` queue, ownership, contribution counts, and the collection and
+missing-editions views) and wires it into `abh-site.php`, `discs.php`,
+`library.php`, and `profile.php`. Deploying it means those five files, not the
+folder.
+
 Check for drift before deploying. It is cheap and it moves:
 
 ```sh
