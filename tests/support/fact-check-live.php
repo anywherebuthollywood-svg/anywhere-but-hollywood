@@ -529,7 +529,7 @@ fc_yes(
 $published = abh_writeup_sources_published_html( $movie );
 fc_yes(
 	'and the film page carries the same pages, closed, under the sources heading',
-	0 === strpos( $published, '<details class="movie-writeup-sources"><summary>Sources for this writeup</summary><ul><li>' )
+	0 === strpos( $published, '<details class="movie-writeup-sources"><summary>Sources</summary><ul><li>' )
 		&& false !== strpos( $published, 'https://en.wikipedia.org/wiki/Gymkata' )
 		&& false === strpos( $published, 'with DeepSeek' )
 		&& false === strpos( $published, 'pages the check on' )

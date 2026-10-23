@@ -13,7 +13,7 @@ writeup, kept on the film, shown to staff as a receipt and published under the
 writeup as a collapsed list for anyone who wants them.
 
 **The repo and Live now carry both halves.** The deployed site publishes the
-same list to visitors, as a collapsed "Sources for this writeup" under the prose,
+same list to visitors, as a collapsed "Sources" under the prose,
 and asks the check to rank each page first-hand or second-hand by how many of the
 draft's claims it carries. That work lives in three files — `claude-draft.php`,
 `dark-mode.css` and `movie-page.php` — and in five commits that are merged into
@@ -101,7 +101,7 @@ it is still the heading and the rows.
 ## What a visitor sees
 
 The film page prints the same claim-bearing rows again, under the writeup, headed
-**Sources for this writeup**. The block is a `<details>` with no `open` attribute
+**Sources**. The block is a `<details>` with no `open` attribute
 and is drawn like "More credits": closed by default, the same gold summary and
 chevron, so a film page keeps its shape when a check read twenty pages.
 

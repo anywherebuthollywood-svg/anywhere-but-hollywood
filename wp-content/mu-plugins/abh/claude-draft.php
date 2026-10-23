@@ -4400,7 +4400,7 @@ function abh_writeup_sources_html( $movie_id ) {
  * search result the check found nothing on is not published as a source. A
  * report still names what was wrong or could not be confirmed, so a carried
  * claim may be one that came out of the writeup; the heading the site chose —
- * "Sources for this writeup" — is the whole of the block's claim, and the rows
+ * "Sources" — is the whole of the block's claim, and the rows
  * follow it directly: how many pages a check read and when is the receipt's
  * line, shown to the editor, not the page.
  *
@@ -4419,7 +4419,7 @@ function abh_writeup_sources_published_html( $movie_id ) {
 		return '';
 	}
 	$html  = '<details class="movie-writeup-sources">';
-	$html .= '<summary>Sources for this writeup</summary>';
+	$html .= '<summary>Sources</summary>';
 	return $html . $list . '</details>';
 }
 

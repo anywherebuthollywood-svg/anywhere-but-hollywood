@@ -1963,7 +1963,7 @@ $GLOBALS['meta'][15063]['abh_writeup_sources'] = array(
 $GLOBALS['meta'][15063]['abh_writeup_sources_at']       = strtotime( '2026-10-17 09:20:00' );
 $GLOBALS['meta'][15063]['abh_writeup_sources_provider'] = 'deepseek';
 $under = abh_writeup_sources_published_html( 15063 );
-$head  = '<details class="movie-writeup-sources"><summary>Sources for this writeup</summary><ul>';
+$head  = '<details class="movie-writeup-sources"><summary>Sources</summary><ul>';
 is_same(
 	'closed details, headed the way the site asked, the rows straight after',
 	$head,
@@ -2050,7 +2050,7 @@ is_same( 'the record still knows how many pages the check read', 3, $ranked_reco
 is_true( 'the panel says which order it is', false !== strpos( abh_writeup_sources_markup( $ranked_record ), 'First-hand pages come first' ) );
 is_true( 'and says what the list is', false !== strpos( abh_writeup_sources_markup( $ranked_record ), 'pages that carried the draft' ) );
 is_true( 'and how many it read behind the list', false !== strpos( abh_writeup_sources_markup( $ranked_record ), 'The 2 pages the check on 17 Oct 2026, 09:20 found claims on, out of the 3 it read with DeepSeek.' ) );
-is_true( 'and the page leads with the one that carried the most', 0 === strpos( abh_writeup_sources_published_html( 15063 ), '<details class="movie-writeup-sources"><summary>Sources for this writeup</summary><ul><li><a href="https://www.imdb.com/title/tt0000001/"' ) );
+is_true( 'and the page leads with the one that carried the most', 0 === strpos( abh_writeup_sources_published_html( 15063 ), '<details class="movie-writeup-sources"><summary>Sources</summary><ul><li><a href="https://www.imdb.com/title/tt0000001/"' ) );
 is_same( 'the no-claim page stays off the page', false, strpos( abh_writeup_sources_published_html( 15063 ), 'example.test/the-example' ) );
 is_same( 'while the counts stay off the page', false, strpos( abh_writeup_sources_published_html( 15063 ), '5 claims' ) );
 
