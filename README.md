@@ -44,9 +44,10 @@ the check.
 Live is not a copy of this repo, so deploy the file you changed rather than the
 folder it lives in. The visitor half of the sources work -- `claude-draft.php`,
 `dark-mode.css` and `movie-page.php` -- is committed and merged into `main`. The
-latest deploy -- each physical-media row is one Google search link, by barcode
-or by its printed terms plus the film's title and year -- is tagged
-`live-2026-10-22-row-links`; the sources deploy remains
+latest deploy -- the source block under a writeup is headed "Sources" rather
+than "Sources for this writeup" -- is tagged
+`live-2026-10-22-sources-heading`; the physical-media row-links deploy remains
+`live-2026-10-22-row-links`, the sources deploy remains
 `live-2026-10-22-sources`, the watch providers and disc editions deploy remains
 `live-2026-10-22`, the 19 October sources deploy remains `live-2026-10-19`, and
 `bin/check-live-drift.sh` reports no drift. Deploying the folder is still unsafe:
