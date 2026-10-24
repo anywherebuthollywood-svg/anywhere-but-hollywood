@@ -5164,11 +5164,16 @@ body.abh-profile .content-area {
 
   .library-view-toggle {
     flex: 1 1 auto;
+    min-width: 0;
   }
 
   .library-view-opt {
     flex: 1 1 0;
     justify-content: center;
+    /* With collections on there are four icons. Let them share the strip
+       instead of keeping a 45px minimum and painting over the All filter. */
+    min-width: 0;
+    padding: 0 5px;
   }
 
   .controls-bar-viewings {
@@ -5282,6 +5287,19 @@ body.abh-profile .content-area {
   .comments-area ol.children {
     margin-left: 8px !important;
     padding-left: 8px !important;
+  }
+}
+
+/* Very narrow phones cannot fit four view icons and the watch filter on one
+   line, so drop the filter below the icons instead of letting them collide. */
+@media (max-width: 340px) {
+  .library-toolbar-modes {
+    flex-wrap: wrap;
+    row-gap: 8px;
+  }
+
+  .library-view-toggle {
+    flex: 0 1 auto;
   }
 }
 

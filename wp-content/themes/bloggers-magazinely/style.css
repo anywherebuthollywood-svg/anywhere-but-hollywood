@@ -2938,6 +2938,14 @@ a.abh-header-shots:focus,
 	position: relative;
 	z-index: 6;
 }
+/* The compact search sheet is position:fixed with z-index:100000, but this
+   wrapper already owns z-index:6, so the sheet's z-index only competes inside
+   that stacking context. The account menu beside it (z-index:7) would then
+   paint over the open sheet and swallow clicks on the Search button, so lift
+   the wrapper for as long as the sheet is open. */
+.header-library-invite-search:has(.abh-movie-search.is-sheet-open) {
+	z-index: 100001;
+}
 .header-library-invite-copy:hover,
 .header-library-invite-copy:focus {
 	color: inherit;
