@@ -2834,10 +2834,6 @@ a.abh-header-shots:focus,
 	color: inherit;
 	text-decoration: none;
 }
-/* The word that names the watchlist sits beside the menu row, but it is not one
-   more category in that menu, so a rule divides the two — the same 1px bar the
-   search bar draws after "Catalog" (see .abh-search-mode::after). The box's own
-   flex gap spaces it on either side, so it stays centred on every layout. */
 .header-library-invite-sep {
 	flex: 0 0 1px;
 	width: 1px;
@@ -2846,24 +2842,95 @@ a.abh-header-shots:focus,
 	background: #3d5563;
 	border-radius: 1px;
 }
-/* A member's watchlist link is the word itself, riding with the menu row, so it
-   follows the box convention: white at rest, gold on hover, and gold once you are
-   actually on that shelf (is-current) — no more inverse gold-at-rest /
-   white-on-hover. */
-.header-library-invite.is-logged-in .header-library-invite-copy {
-	display: inline-flex;
+.header-account-menu {
+	display: flex;
 	align-items: center;
 	flex: 0 0 auto;
 	align-self: center;
-	padding: 4px 2px;
+	position: relative;
+	z-index: 7;
+}
+.header-account-menu summary {
+	list-style: none;
+	cursor: pointer;
+	display: inline-flex;
+	align-items: center;
+	gap: 8px;
+	max-width: 9.5rem;
+	padding: 4px 20px 4px 4px;
+	border: 0;
+	background: transparent;
+	border-radius: 999px;
+	position: relative;
 	color: #fff;
 	font-weight: 700;
+	font-size: 13px;
+	letter-spacing: .06em;
+	line-height: 1;
+	text-transform: uppercase;
+}
+.header-account-menu summary::-webkit-details-marker {
+	display: none;
+}
+.header-account-menu summary::after {
+	content: "";
+	position: absolute;
+	right: 4px;
+	top: 50%;
+	width: 0;
+	height: 0;
+	border-left: 4px solid transparent;
+	border-right: 4px solid transparent;
+	border-top: 5px solid currentColor;
+	transform: translateY(-40%);
+}
+.header-account-menu summary:hover,
+.header-account-menu summary:focus {
+	color: #F4C15A;
+	outline: none;
+}
+.header-account-avatar {
+	display: block;
+	width: 28px;
+	height: 28px;
+	border-radius: 50%;
+	object-fit: cover;
+	flex: 0 0 28px;
+	background: #162129;
+}
+.header-account-name {
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
 	white-space: nowrap;
 }
-.header-library-invite.is-logged-in .header-library-invite-copy:hover,
-.header-library-invite.is-logged-in .header-library-invite-copy:focus,
-.header-library-invite.is-logged-in .header-library-invite-copy.is-current {
+.header-account-menu ul {
+	right: 0;
+	left: auto;
+	min-width: 196px;
+}
+.header-library-invite .header-library-menu a {
+	display: block;
+	padding: 8px 14px;
+	color: #fff;
+	font-weight: 700;
+	font-size: 0.9rem;
+	text-decoration: none;
+	white-space: nowrap;
+	text-transform: none;
+	letter-spacing: 0;
+}
+.header-library-invite .header-library-menu li.is-current a,
+.header-library-invite .header-library-menu a:hover,
+.header-library-invite .header-library-menu a:focus {
 	color: #F4C15A;
+	background: #2A4657;
+}
+.header-library-invite .header-library-menu li.header-account-admin-first,
+.header-library-invite .header-library-menu li.header-account-signout {
+	margin-top: 4px;
+	padding-top: 4px;
+	border-top: 1px solid rgba(238,244,248,.16);
 }
 .header-library-invite-search {
 	flex: 1 1 280px;
@@ -3022,14 +3089,20 @@ a.abh-header-shots:focus,
 	.header-library-invite .header-library-invite-copy {
 		display: none;
 	}
-	/* On a phone the member's watchlist link rides right after the hamburger — its
-	   order 0 beats the search's 1 — mirroring the desktop row, where it sits
-	   right of the category menu. */
-	.header-library-invite.is-logged-in .header-library-invite-copy {
-		display: inline-flex;
-		order: 0;
+	.header-library-invite-sep-account,
+	.header-account-menu {
+		order: 2;
 		flex: 0 0 auto;
-		padding: 0 2px;
+	}
+	.header-account-menu summary {
+		max-width: 6.5rem;
+		padding: 2px 18px 2px 2px;
+		font-size: 11px;
+	}
+	.header-account-avatar {
+		width: 24px;
+		height: 24px;
+		flex-basis: 24px;
 	}
 	.header-library-invite .header-library-invite-copy span {
 		display: none;
@@ -3222,7 +3295,9 @@ a.abh-header-shots:focus,
    `.abh-browse-menu a` (0,1,1) gold on its own, so the `.header-library-invite`
    prefix keeps these rules in charge of the row colour instead of letting every
    row go gold at once. */
-.header-library-invite .abh-browse-menu a {
+.header-library-invite .abh-browse-menu a,
+html[data-abh-theme="dark"] .header-library-invite .abh-browse-menu a,
+html[data-abh-theme="dark"] .header-library-invite .abh-browse-menu a:visited {
 	display: block;
 	padding: 8px 14px;
 	color: #fff;
@@ -3235,7 +3310,10 @@ a.abh-header-shots:focus,
 }
 .header-library-invite .abh-browse-menu li.is-current a,
 .header-library-invite .abh-browse-menu a:hover,
-.header-library-invite .abh-browse-menu a:focus {
+.header-library-invite .abh-browse-menu a:focus,
+html[data-abh-theme="dark"] .header-library-invite .abh-browse-menu li.is-current a,
+html[data-abh-theme="dark"] .header-library-invite .abh-browse-menu a:hover,
+html[data-abh-theme="dark"] .header-library-invite .abh-browse-menu a:focus {
 	color: #F4C15A;
 	background: #2A4657;
 }
@@ -3276,7 +3354,8 @@ a.abh-header-shots:focus,
 	.nav-bar-inner #site-navigation {
 		display: none;
 	}
-	.nav-bar-inner .abh-browse-nav {
+	.nav-bar-inner .abh-browse-nav,
+	.header-library-invite-sep-browse {
 		display: none;
 	}
 	.nav-bar-inner .header-library-invite-dock,

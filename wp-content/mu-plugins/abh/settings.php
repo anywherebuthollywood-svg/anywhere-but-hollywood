@@ -25,10 +25,15 @@ function abh_settings_tabs() {
 			"legacy"   => "abh-analytics",
 			"callback" => "abh_analytics_settings_page",
 		),
-		"social"    => array(
+		"social"     => array(
 			"label"    => "Social",
 			"legacy"   => "abh-social",
 			"callback" => "abh_social_settings_page",
+		),
+		"collection" => array(
+			"label"    => "Collection",
+			"legacy"   => "abh-collection",
+			"callback" => "abh_collection_settings_page",
 		),
 	);
 }

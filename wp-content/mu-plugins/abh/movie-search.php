@@ -21,9 +21,6 @@ function abh_header_combo_search_markup() {
 		array(
 			'id'          => 'abh-header-search',
 			'combo'       => $logged,
-			// Catalog is the default on every page, the library included, so the
-			// box always opens the same way. A member who wants their own rows
-			// taps Watchlist first.
 			'mode'        => 'catalog',
 			'library_url' => $library,
 		)
@@ -34,28 +31,51 @@ function abh_movie_search_markup( $args = array() ) {
 	$placeholder = isset( $args['placeholder'] ) ? (string) $args['placeholder'] : 'Search (almost) any movie...';
 	$id          = isset( $args['id'] ) ? (string) $args['id'] : 'abh-movie-search';
 	$combo       = ! empty( $args['combo'] );
-	$mode        = isset( $args['mode'] ) && in_array( $args['mode'], array( 'catalog', 'library', 'featured' ), true ) ? (string) $args['mode'] : 'catalog';
+	$mode        = isset( $args['mode'] ) && in_array( $args['mode'], array( 'catalog', 'library', 'featured', 'collection' ), true ) ? (string) $args['mode'] : 'catalog';
 	if ( ! $combo ) {
 		$mode = 'catalog';
 	}
 	$library_url = isset( $args['library_url'] ) ? (string) $args['library_url'] : ( function_exists( 'abh_nav_library_url' ) ? abh_nav_library_url() : home_url( '/library/' ) );
 	$lib_ph      = isset( $args['library_placeholder'] ) ? (string) $args['library_placeholder'] : 'Search personal watchlist…';
 	$feat_ph     = isset( $args['featured_placeholder'] ) ? (string) $args['featured_placeholder'] : 'Search featured films…';
+	$coll_ph     = isset( $args['collection_placeholder'] ) ? (string) $args['collection_placeholder'] : 'Search your collection…';
 	$value       = isset( $args['value'] ) ? (string) $args['value'] : '';
-	$shown_ph    = ( $mode === 'library' ) ? $lib_ph : ( ( $mode === 'featured' ) ? $feat_ph : $placeholder );
+	$shown_ph    = $placeholder;
+	if ( $mode === 'library' ) {
+		$shown_ph = $lib_ph;
+	} elseif ( $mode === 'featured' ) {
+		$shown_ph = $feat_ph;
+	} elseif ( $mode === 'collection' ) {
+		$shown_ph = $coll_ph;
+	}
 	// The compact "Search..." copy suits the member combo box, whose Catalog /
 	// Watchlist / Featured toggle already names what is being searched. A
 	// signed-out box has no toggle, so on mobile it keeps the full catalog
 	// placeholder instead.
 	$mobile_ph   = $combo ? 'Search...' : $placeholder;
-	$input_label = ( $mode === 'library' ) ? 'Search Watchlist' : ( ( $mode === 'featured' ) ? 'Search featured films' : 'Search movies' );
-	$mode_label  = ( $mode === 'library' ) ? 'Watchlist' : ( ( $mode === 'featured' ) ? 'Featured' : 'Catalog' );
+	$input_label = 'Search movies';
+	if ( $mode === 'library' ) {
+		$input_label = 'Search Watchlist';
+	} elseif ( $mode === 'featured' ) {
+		$input_label = 'Search featured films';
+	} elseif ( $mode === 'collection' ) {
+		$input_label = 'Search collection';
+	}
+	$mode_label = 'Catalog';
+	if ( $mode === 'library' ) {
+		$mode_label = 'Watchlist';
+	} elseif ( $mode === 'featured' ) {
+		$mode_label = 'Featured';
+	} elseif ( $mode === 'collection' ) {
+		$mode_label = 'Collection';
+	}
 
 	$ajax        = admin_url( 'admin-ajax.php' );
 	$nonce       = wp_create_nonce( 'abh_ensure_movie' );
 	$rest        = rest_url( 'abh/v1/search' );
 	$lib_rest    = rest_url( 'abh/v1/library' );
 	$feat_rest   = rest_url( 'abh/v1/featured' );
+	$coll_rest   = rest_url( 'abh/v1/collection' );
 	// Cookie-auth REST requests are treated as signed out without this nonce,
 	// and the library list is member-only.
 	$rest_nonce  = wp_create_nonce( 'wp_rest' );
@@ -72,7 +92,7 @@ function abh_movie_search_markup( $args = array() ) {
 	}
 	ob_start();
 	?>
-<form class="<?php echo esc_attr( $form_class ); ?>" id="<?php echo esc_attr( $id ); ?>" role="search" data-ajax="<?php echo esc_url( $ajax ); ?>" data-nonce="<?php echo esc_attr( $nonce ); ?>" data-rest="<?php echo esc_url( $rest ); ?>" data-mode="<?php echo esc_attr( $mode ); ?>" data-library-url="<?php echo esc_url( $library_url ); ?>" data-library-rest="<?php echo esc_url( $lib_rest ); ?>" data-featured-rest="<?php echo esc_url( $feat_rest ); ?>" data-rest-nonce="<?php echo esc_attr( $rest_nonce ); ?>" data-catalog-placeholder="<?php echo esc_attr( $placeholder ); ?>" data-library-placeholder="<?php echo esc_attr( $lib_ph ); ?>" data-featured-placeholder="<?php echo esc_attr( $feat_ph ); ?>" data-catalog-placeholder-mobile="<?php echo esc_attr( $mobile_ph ); ?>" data-library-placeholder-mobile="Search..." data-featured-placeholder-mobile="Search...">
+<form class="<?php echo esc_attr( $form_class ); ?>" id="<?php echo esc_attr( $id ); ?>" role="search" data-ajax="<?php echo esc_url( $ajax ); ?>" data-nonce="<?php echo esc_attr( $nonce ); ?>" data-rest="<?php echo esc_url( $rest ); ?>" data-mode="<?php echo esc_attr( $mode ); ?>" data-library-url="<?php echo esc_url( $library_url ); ?>" data-library-rest="<?php echo esc_url( $lib_rest ); ?>" data-featured-rest="<?php echo esc_url( $feat_rest ); ?>" data-collection-rest="<?php echo esc_url( $coll_rest ); ?>" data-rest-nonce="<?php echo esc_attr( $rest_nonce ); ?>" data-catalog-placeholder="<?php echo esc_attr( $placeholder ); ?>" data-library-placeholder="<?php echo esc_attr( $lib_ph ); ?>" data-featured-placeholder="<?php echo esc_attr( $feat_ph ); ?>" data-collection-placeholder="<?php echo esc_attr( $coll_ph ); ?>" data-catalog-placeholder-mobile="<?php echo esc_attr( $mobile_ph ); ?>" data-library-placeholder-mobile="Search..." data-featured-placeholder-mobile="Search..." data-collection-placeholder-mobile="Search...">
 	<div class="abh-movie-search-sheet">
 		<div class="abh-movie-search-sheet-head">
 			<button type="button" class="abh-movie-search-close">Cancel</button>
@@ -82,7 +102,7 @@ function abh_movie_search_markup( $args = array() ) {
 			<?php if ( $combo ) : ?>
 			<div class="abh-search-mode">
 				<details class="abh-search-mode-menu" name="abh-header-menus">
-					<summary class="<?php echo $mode === 'library' ? 'is-library' : ( $mode === 'featured' ? 'is-featured' : 'is-catalog' ); ?>" aria-label="Search in <?php echo esc_attr( $mode_label ); ?>">
+					<summary class="<?php echo $mode === 'catalog' ? 'is-catalog' : 'is-' . esc_attr( $mode ); ?>" aria-label="Search in <?php echo esc_attr( $mode_label ); ?>">
 						<span class="abh-search-mode-label"><?php echo esc_html( $mode_label ); ?></span>
 					</summary>
 					<ul>
@@ -162,7 +182,7 @@ add_action(
 .abh-search-mode-menu summary::-webkit-details-marker{display:none;}
 .abh-search-mode-menu summary::after{content:"";position:absolute;right:8px;top:50%;width:0;height:0;border-left:4px solid transparent;border-right:4px solid transparent;border-top:5px solid currentColor;transform:translateY(-40%);}
 .abh-search-mode-menu summary:hover,.abh-search-mode-menu summary:focus{color:#F4C15A;outline:none;}
-.abh-search-mode-menu summary.is-library,.abh-search-mode-menu summary.is-featured{color:#F4C15A;}
+.abh-search-mode-menu summary.is-library,.abh-search-mode-menu summary.is-featured,.abh-search-mode-menu summary.is-collection{color:#F4C15A;}
 .abh-search-mode-label{white-space:nowrap;}
 .abh-search-mode-menu ul{position:absolute;z-index:20;left:0;top:calc(100% + 8px);min-width:168px;margin:0;padding:6px 0;list-style:none;background:#1f3442;border:1px solid #C98C28;border-radius:12px;box-shadow:0 12px 28px rgba(0,0,0,.35);}
 .abh-search-mode-opt{-webkit-appearance:none!important;appearance:none!important;display:flex!important;align-items:center;gap:8px;width:100%;box-sizing:border-box;margin:0!important;border:0!important;border-radius:0!important;background:transparent!important;padding:8px 14px!important;font-size:14px!important;font-weight:700!important;letter-spacing:.02em;line-height:1.2!important;color:#fff!important;cursor:pointer;font-family:inherit;box-shadow:none!important;outline:none;text-align:left;white-space:nowrap;}
@@ -253,6 +273,7 @@ add_action(
     var rest = form.getAttribute("data-rest") || "";
     var libRest = form.getAttribute("data-library-rest") || "";
     var featuredRest = form.getAttribute("data-featured-rest") || "";
+    var collectionRest = form.getAttribute("data-collection-rest") || "";
     var restNonce = form.getAttribute("data-rest-nonce") || "";
     var modeMenu = form.querySelector(".abh-search-mode-menu");
     var usesSheet = form.classList.contains("is-header");
@@ -280,6 +301,7 @@ add_action(
     function modeLabel(mode) {
       if (mode === "library") return "Watchlist";
       if (mode === "featured") return "Featured";
+      if (mode === "collection") return "Collection";
       return "Catalog";
     }
 
@@ -290,6 +312,9 @@ add_action(
       }
       if (mode === "featured") {
         return (compact && form.getAttribute("data-featured-placeholder-mobile")) || form.getAttribute("data-featured-placeholder") || "";
+      }
+      if (mode === "collection") {
+        return (compact && form.getAttribute("data-collection-placeholder-mobile")) || form.getAttribute("data-collection-placeholder") || "";
       }
       return (compact && form.getAttribute("data-catalog-placeholder-mobile")) || form.getAttribute("data-catalog-placeholder") || "";
     }
@@ -322,7 +347,7 @@ add_action(
     }
 
     function setMode(mode) {
-      if (mode !== "library" && mode !== "featured") mode = "catalog";
+      if (mode !== "library" && mode !== "featured" && mode !== "collection") mode = "catalog";
       form.setAttribute("data-mode", mode);
       form.querySelectorAll(".abh-search-mode-opt").forEach(function (btn) {
         btn.setAttribute("aria-pressed", btn.getAttribute("data-mode") === mode ? "true" : "false");
@@ -333,6 +358,7 @@ add_action(
       if (summary) {
         summary.classList.toggle("is-library", mode === "library");
         summary.classList.toggle("is-featured", mode === "featured");
+        summary.classList.toggle("is-collection", mode === "collection");
         summary.classList.toggle("is-catalog", mode === "catalog");
         summary.setAttribute("aria-label", "Search in " + modeLabel(mode));
       }
@@ -374,12 +400,13 @@ add_action(
     function render(rows, mode) {
       var library = mode === "library";
       var featured = mode === "featured";
+      var collection = mode === "collection";
       items = rows || [];
       active = -1;
       if (!list) return;
       if (!items.length) {
-        var empty = library ? "No library entries found." : (featured ? "No featured films found." : "No movies found.");
-        list.innerHTML = '<li class="abh-movie-search-empty">' + empty + "</li>" + (library || featured ? "" : creditHtml());
+        var empty = library ? "No library entries found." : (featured ? "No featured films found." : (collection ? "No collection matches." : "No movies found."));
+        list.innerHTML = '<li class="abh-movie-search-empty">' + empty + "</li>" + (library || featured || collection ? "" : creditHtml());
         list.hidden = false;
         return;
       }
@@ -389,7 +416,7 @@ add_action(
         var posterUrl = row.poster_url || row.poster || "";
         var poster = posterUrl ? '<img src="' + String(posterUrl).replace(/"/g, "&quot;") + '" alt="">' : "";
         return '<li data-index="' + i + '"><button type="button">' + poster + '<span class="abh-movie-search-meta"><span class="abh-movie-search-title">' + title + '</span><span class="abh-movie-search-year">' + year + "</span></span></button></li>";
-      }).join("") + (library || featured ? "" : creditHtml());
+      }).join("") + (library || featured || collection ? "" : creditHtml());
       list.hidden = false;
     }
 
@@ -461,6 +488,24 @@ add_action(
       });
     }
 
+    function searchCollection(query) {
+      query = (query || "").trim();
+      if (!collectionRest || query.length < 2) {
+        hideList();
+        return;
+      }
+      showStatus("Searching…");
+      fetch(collectionRest + (collectionRest.indexOf("?") === -1 ? "?" : "&") + "query=" + encodeURIComponent(query) + "&per_page=8", {
+        credentials: "same-origin",
+        headers: { "X-WP-Nonce": restNonce }
+      }).then(function (res) { return res.json(); }).then(function (data) {
+        if (currentMode() !== "collection" || (input.value || "").trim() !== query) return;
+        render(Array.isArray(data) ? data : [], "collection");
+      }).catch(function () {
+        showStatus("Could not search your collection.");
+      });
+    }
+
     // Featured mode searches the published film writeups that make up the
     // front-page feed. Those rows already have a permalink; nothing is resolved.
     function searchFeatured(query) {
@@ -495,11 +540,10 @@ add_action(
         if (dest) window.location.href = dest;
         return;
       }
-      if (currentMode() === "featured") {
-        // Featured rows are the site's own writeups, so the permalink is final.
-        var featuredDest = row.permalink || row.url || "";
+      if (currentMode() === "featured" || currentMode() === "collection") {
+        var dest = row.permalink || row.url || "";
         hideList();
-        if (featuredDest) window.location.href = featuredDest;
+        if (dest) window.location.href = dest;
         return;
       }
       if (hidden) hidden.value = row.id;
@@ -524,6 +568,10 @@ add_action(
           }
           if (currentMode() === "featured") {
             searchFeatured(input.value);
+            return;
+          }
+          if (currentMode() === "collection") {
+            searchCollection(input.value);
             return;
           }
           search(input.value);
@@ -580,6 +628,16 @@ add_action(
           return;
         }
         searchFeatured(featuredQuery);
+        return;
+      }
+      if (currentMode() === "collection") {
+        var collectionQuery = ((input && input.value) || "").trim();
+        if (!collectionQuery) return;
+        if (items.length) {
+          choose(active >= 0 ? active : 0);
+          return;
+        }
+        searchCollection(collectionQuery);
         return;
       }
       var tmdbId = hidden && hidden.value;

@@ -185,6 +185,10 @@ if ( is_wp_error( $row ) ) {
 	return;
 }
 
+if ( function_exists( 'abh_collection_set' ) ) {
+	abh_collection_set( (int) $user->ID, (int) $vhs, true );
+}
+
 abh_test_search_json(
 	array(
 		'member'   => $login,

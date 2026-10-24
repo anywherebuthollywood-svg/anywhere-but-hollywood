@@ -33,12 +33,18 @@ function abh_library_is_viewings_view() {
 
 if ( ! function_exists( 'abh_library_is_collection_view' ) ) {
 function abh_library_is_collection_view() {
+	if ( function_exists( 'abh_collection_enabled' ) && ! abh_collection_enabled() ) {
+		return false;
+	}
 	return isset( $_GET['view'] ) && sanitize_title( wp_unslash( $_GET['view'] ) ) === 'collection';
 }
 }
 
 if ( ! function_exists( 'abh_library_is_missing_view' ) ) {
 function abh_library_is_missing_view() {
+	if ( function_exists( 'abh_collection_enabled' ) && ! abh_collection_enabled() ) {
+		return false;
+	}
 	return isset( $_GET['view'] ) && sanitize_title( wp_unslash( $_GET['view'] ) ) === 'missing';
 }
 }
@@ -123,16 +129,35 @@ function abh_library_back_url() {
 }
 }
 
+if ( ! function_exists( 'abh_library_page_url' ) ) {
+function abh_library_page_url() {
+	if ( function_exists( 'abh_library_pages' ) && is_page( abh_library_pages() ) ) {
+		$here = get_permalink();
+		if ( $here ) {
+			return $here;
+		}
+	}
+	if ( function_exists( 'abh_nav_library_url' ) ) {
+		return abh_nav_library_url();
+	}
+	$link = get_permalink( 7311 );
+	return $link ? $link : home_url( '/library/' );
+}
+}
+
 if ( ! function_exists( 'abh_library_listing_url' ) ) {
 function abh_library_listing_url( $view = null ) {
-	$args = array();
-	foreach ( array( 'sort', 'watched', 'unwatched' ) as $key ) {
-		if ( isset( $_GET[ $key ] ) && $_GET[ $key ] !== '' ) {
-			$args[ $key ] = sanitize_text_field( wp_unslash( $_GET[ $key ] ) );
+	$on_library = function_exists( 'abh_library_pages' ) && is_page( abh_library_pages() );
+	$args       = array();
+	if ( $on_library ) {
+		foreach ( array( 'sort', 'watched', 'unwatched' ) as $key ) {
+			if ( isset( $_GET[ $key ] ) && $_GET[ $key ] !== '' ) {
+				$args[ $key ] = sanitize_text_field( wp_unslash( $_GET[ $key ] ) );
+			}
 		}
 	}
 	if ( $view === null ) {
-		$view = abh_library_is_viewings_view() ? 'viewings' : '';
+		$view = $on_library && abh_library_is_viewings_view() ? 'viewings' : '';
 	}
 	if ( $view === 'viewings' ) {
 		$args['view'] = 'viewings';
@@ -140,7 +165,7 @@ function abh_library_listing_url( $view = null ) {
 		if ( empty( $args['sort'] ) || ! in_array( $args['sort'], array( 'date-down', 'date-up', 'added-down', 'added-up', 'alpha-a-z', 'alpha-z-a', 'note-a-z', 'note-z-a' ), true ) ) {
 			$args['sort'] = 'date-down';
 		}
-		if ( isset( $_GET['month'] ) && $_GET['month'] !== '' ) {
+		if ( $on_library && isset( $_GET['month'] ) && $_GET['month'] !== '' ) {
 			$month = function_exists( 'abh_library_normalize_calendar_month' ) ? abh_library_normalize_calendar_month( wp_unslash( $_GET['month'] ) ) : '';
 			if ( $month !== '' ) {
 				$args['month'] = $month;
@@ -149,13 +174,13 @@ function abh_library_listing_url( $view = null ) {
 	} else {
 		unset( $args['view'], $args['month'] );
 		if ( empty( $args['sort'] ) || in_array( $args['sort'], array( 'date-down', 'date-up', 'added-down', 'added-up', 'note-a-z', 'note-z-a' ), true ) ) {
-			$args['sort'] = abh_library_is_watched_filter() ? 'watched-down' : 'recent';
+			$args['sort'] = ( $on_library && abh_library_is_watched_filter() ) ? 'watched-down' : 'recent';
 		}
 	}
 	if ( empty( $args['sort'] ) ) {
 		$args['sort'] = 'recent';
 	}
-	$url = remove_query_arg( array( 'view', 'pg', 'q', 'entry', 'watched', 'unwatched', 'sort', 'month', 'calyear' ), get_permalink() );
+	$url = remove_query_arg( array( 'view', 'pg', 'q', 'entry', 'watched', 'unwatched', 'sort', 'month', 'calyear' ), abh_library_page_url() );
 	return add_query_arg( $args, $url );
 }
 }
@@ -303,6 +328,38 @@ function abh_library_view_icon( $kind ) {
 	// calendar, so it keeps that icon's 18px box. (The header used to size this
 	// same glyph at 26; it now spells the shelf out as the word "Watchlist".)
 	return '<svg class="library-view-icon" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false"><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" d="M6 3h12a1 1 0 0 1 1 1v17l-7-4l-7 4V4a1 1 0 0 1 1-1z"/></svg>';
+}
+}
+
+if ( ! function_exists( 'abh_library_view_toggle_html' ) ) {
+/**
+ * Icon strip that switches Watchlist, Watchlog, collection, and missing editions.
+ *
+ * @param string $current One of watchlist, viewings, collection, missing.
+ * @return string
+ */
+function abh_library_view_toggle_html( $current = 'watchlist' ) {
+	$current   = (string) $current;
+	$shelf_url = function_exists( 'abh_library_listing_url' ) ? abh_library_listing_url( 'shelf' ) : home_url( '/library/' );
+	$view_url  = function_exists( 'abh_library_listing_url' ) ? abh_library_listing_url( 'viewings' ) : add_query_arg( 'view', 'viewings', $shelf_url );
+	$html      = '<div class="library-view-toggle" role="navigation" aria-label="Library view">';
+	$opts      = array(
+		'watchlist' => array( $shelf_url, 'Watchlist', 'library' ),
+		'viewings'  => array( $view_url, 'Watchlog', 'calendar' ),
+	);
+	if ( function_exists( 'abh_collection_enabled' ) && abh_collection_enabled() ) {
+		if ( function_exists( 'abh_collection_url' ) ) {
+			$opts['collection'] = array( abh_collection_url(), 'My collection', 'collection' );
+		}
+		if ( function_exists( 'abh_missing_editions_url' ) ) {
+			$opts['missing'] = array( abh_missing_editions_url(), 'Missing editions', 'missing' );
+		}
+	}
+	foreach ( $opts as $key => $opt ) {
+		$active = $key === $current;
+		$html  .= '<a class="library-view-opt' . ( $active ? ' is-active' : '' ) . '" href="' . esc_url( $opt[0] ) . '" aria-label="' . esc_attr( $opt[1] ) . '" data-tooltip="' . esc_attr( $opt[1] ) . '"' . ( $active ? ' aria-current="page"' : '' ) . '>' . abh_library_view_icon( $opt[2] ) . '</a>';
+	}
+	return $html . '</div>';
 }
 }
 
@@ -1742,33 +1799,25 @@ add_filter( "the_content", function ( $content ) {
 		// longer repeats it as an in-page back link.
 		return $content;
 	}
-	if ( abh_library_is_catalog_view() ) {
-		// The collection and missing-edition views carry their own heading and
-		// section navigation; the watchlist toolbar would be a second, wrong
-		// set of controls.
-		return $content;
-	}
 	$q         = abh_library_search_query();
 	$viewings  = abh_library_is_viewings_view();
-	$shelf_url = abh_library_listing_url( 'shelf' );
-	$view_url  = abh_library_listing_url( 'viewings' );
-	$back      = "";
-	if ( $q !== "" ) {
+	$catalog   = abh_library_is_catalog_view();
+	$current   = 'watchlist';
+	if ( $viewings ) {
+		$current = 'viewings';
+	} elseif ( function_exists( 'abh_library_is_collection_view' ) && abh_library_is_collection_view() ) {
+		$current = 'collection';
+	} elseif ( function_exists( 'abh_library_is_missing_view' ) && abh_library_is_missing_view() ) {
+		$current = 'missing';
+	}
+	$back = "";
+	if ( $q !== "" && ! $catalog ) {
 		$back = '<a class="library-back" href="' . esc_url( abh_library_listing_url() ) . '">Watchlist</a>';
 	}
-	$toolbar  = '<div class="controls-bar' . ( $viewings ? ' controls-bar-viewings' : '' ) . '">';
+	$toolbar  = '<div class="controls-bar' . ( $viewings || $catalog ? ' controls-bar-viewings' : '' ) . '">';
 	$toolbar .= '<div class="library-toolbar-modes">';
-	$toolbar .= '<div class="library-view-toggle" role="navigation" aria-label="Library view">';
-	$toolbar .= '<a class="library-view-opt' . ( $viewings ? '' : ' is-active' ) . '" href="' . esc_url( $shelf_url ) . '" aria-label="Watchlist" data-tooltip="Watchlist"' . ( $viewings ? '' : ' aria-current="page"' ) . '>' . abh_library_view_icon( 'library' ) . '</a>';
-	$toolbar .= '<a class="library-view-opt' . ( $viewings ? ' is-active' : '' ) . '" href="' . esc_url( $view_url ) . '" aria-label="Watchlog" data-tooltip="Watchlog"' . ( $viewings ? ' aria-current="page"' : '' ) . '>' . abh_library_view_icon( 'calendar' ) . '</a>';
-	if ( function_exists( 'abh_collection_url' ) ) {
-		$toolbar .= '<a class="library-view-opt" href="' . esc_url( abh_collection_url() ) . '" aria-label="My collection" data-tooltip="My collection">' . abh_library_view_icon( 'collection' ) . '</a>';
-	}
-	if ( function_exists( 'abh_missing_editions_url' ) ) {
-		$toolbar .= '<a class="library-view-opt" href="' . esc_url( abh_missing_editions_url() ) . '" aria-label="Missing editions" data-tooltip="Missing editions">' . abh_library_view_icon( 'missing' ) . '</a>';
-	}
-	$toolbar .= '</div>';
-	if ( ! $viewings ) {
+	$toolbar .= function_exists( 'abh_library_view_toggle_html' ) ? abh_library_view_toggle_html( $current ) : '';
+	if ( ! $viewings && ! $catalog ) {
 		$counts = function_exists( 'abh_library_watch_filter_counts' ) ? abh_library_watch_filter_counts() : array();
 		$all_n  = isset( $counts['all'] ) ? (int) $counts['all'] : 0;
 		$w_n    = isset( $counts['watched'] ) ? (int) $counts['watched'] : 0;
@@ -1789,7 +1838,7 @@ add_filter( "the_content", function ( $content ) {
 		}
 		$toolbar .= abh_library_log_cal_nav_markup( $cal_month );
 	}
-	if ( ! $viewings ) {
+	if ( ! $viewings && ! $catalog ) {
 		// "My rating" and "Recently watched" only say something about rows that
 		// have been watched, so the shelf keeps both pairs under the Watched
 		// filter and leaves them off the All view, which asks the neutral sorts
@@ -1836,7 +1885,7 @@ add_filter( "the_content", function ( $content ) {
 	}
 	$toolbar .= '</div>';
 	$empty = "";
-	if ( $q !== "" && abh_library_entry_count() === 0 ) {
+	if ( $q !== "" && ! $catalog && abh_library_entry_count() === 0 ) {
 		$empty  = '<p class="library-search-empty">Nothing in your watchlist matches that search. ';
 		$empty .= '<button type="button" class="abh-search-try-catalog" data-q="' . esc_attr( $q ) . '">Search the Catalog?</button> ';
 		$empty .= '<a href="' . esc_url( abh_library_listing_url() ) . '">Return to Watchlist</a></p>';

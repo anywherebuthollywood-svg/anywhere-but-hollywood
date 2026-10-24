@@ -36,7 +36,7 @@ async function signIn(page) {
     await expect(page.locator('#iot-menu-left a[data-abh-admin="1"]')).toBeVisible();
     return;
   }
-  await expect(page.getByRole('button', { name: 'Admin' })).toBeVisible();
+  await expect(page.locator('.header-account-menu summary')).toBeVisible();
 }
 
 // The list table draws its bulk actions twice, once above the list and once

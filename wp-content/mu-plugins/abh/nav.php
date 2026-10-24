@@ -19,15 +19,100 @@ function abh_header_shows_library_invite() {
 	return ! is_admin();
 }
 
+/**
+ * Which library section the header menu should name, if any.
+ *
+ * @return string watchlist, watchlog, collection, missing, or empty.
+ */
+function abh_header_library_section() {
+	if ( ! function_exists( 'abh_library_pages' ) || ! is_page( abh_library_pages() ) ) {
+		return '';
+	}
+	if ( function_exists( 'abh_library_is_collection_view' ) && abh_library_is_collection_view() ) {
+		return 'collection';
+	}
+	if ( function_exists( 'abh_library_is_missing_view' ) && abh_library_is_missing_view() ) {
+		return 'missing';
+	}
+	if ( function_exists( 'abh_library_is_viewings_view' ) && abh_library_is_viewings_view() ) {
+		return 'watchlog';
+	}
+	return 'watchlist';
+}
+
+function abh_render_header_account_menu() {
+	$user = wp_get_current_user();
+	if ( ! ( $user instanceof WP_User ) || $user->ID < 1 ) {
+		return;
+	}
+	$name = trim( (string) $user->display_name );
+	if ( $name === '' || ( function_exists( 'abh_profile_nicename_looks_like_email' ) && abh_profile_nicename_looks_like_email( $name ) ) ) {
+		$name = trim( (string) $user->user_nicename );
+	}
+	if ( $name === '' ) {
+		$name = (string) $user->user_login;
+	}
+	$short = $name;
+	if ( preg_match( '/^(\S+)/u', $name, $m ) ) {
+		$short = $m[1];
+	}
+	if ( function_exists( 'mb_strlen' ) && mb_strlen( $short ) > 12 ) {
+		$short = mb_substr( $short, 0, 10 );
+	} elseif ( strlen( $short ) > 12 ) {
+		$short = substr( $short, 0, 10 );
+	}
+	$section = abh_header_library_section();
+	$items   = array(
+		'watchlist' => array( function_exists( 'abh_library_listing_url' ) ? abh_library_listing_url( 'shelf' ) : abh_nav_library_url(), 'Watchlist' ),
+		'watchlog'  => array( function_exists( 'abh_library_listing_url' ) ? abh_library_listing_url( 'viewings' ) : add_query_arg( 'view', 'viewings', abh_nav_library_url() ), 'Watchlog' ),
+	);
+	if ( function_exists( 'abh_collection_enabled' ) && abh_collection_enabled() ) {
+		if ( function_exists( 'abh_collection_url' ) ) {
+			$items['collection'] = array( abh_collection_url(), 'Collection' );
+		}
+		if ( function_exists( 'abh_missing_editions_url' ) ) {
+			$items['missing'] = array( abh_missing_editions_url(), 'Missing editions' );
+		}
+	}
+	if ( function_exists( 'abh_social_enabled' ) && abh_social_enabled() && function_exists( 'abh_profile_url' ) ) {
+		$items['profile'] = array( abh_profile_url( $user ), 'Profile' );
+	}
+	$admin = array();
+	if ( function_exists( 'abh_user_can_use_wp_admin' ) && abh_user_can_use_wp_admin() && function_exists( 'abh_nav_admin_links' ) ) {
+		$admin = abh_nav_admin_links();
+	}
+	echo '<div class="header-account-menu">';
+	echo '<details class="abh-browse-menu header-library-menu" name="abh-header-menus">';
+	echo '<summary aria-label="Account menu for ' . esc_attr( $name ) . '">';
+	echo get_avatar( $user->ID, 32, '', $name, array( 'class' => 'header-account-avatar' ) );
+	echo '<span class="header-account-name" title="' . esc_attr( $name ) . '">' . esc_html( $short ) . '</span>';
+	echo '</summary><ul>';
+	foreach ( $items as $key => $item ) {
+		$is_current = $key === $section;
+		echo '<li' . ( $is_current ? ' class="is-current"' : '' ) . '><a href="' . esc_url( $item[0] ) . '"' . ( $is_current ? ' aria-current="page"' : '' ) . '>' . esc_html( $item[1] ) . '</a></li>';
+	}
+	$admin_first = true;
+	foreach ( $admin as $link ) {
+		$class = 'header-account-admin';
+		if ( $admin_first ) {
+			$class .= ' header-account-admin-first';
+			$admin_first = false;
+		}
+		if ( strpos( (string) $link['key'], 'edit-' ) === 0 ) {
+			$class .= ' header-account-admin-edit';
+		}
+		echo '<li class="' . esc_attr( $class ) . '"><a href="' . esc_url( $link['url'] ) . '">' . esc_html( $link['label'] ) . '</a></li>';
+	}
+	echo '<li class="header-account-signout"><a href="' . esc_url( wp_logout_url( home_url( '/' ) ) ) . '">Sign out</a></li>';
+	echo '</ul></details></div>';
+}
+
 function abh_render_header_library_invite() {
 	if ( ! abh_header_shows_library_invite() ) {
 		return;
 	}
 	$abh_library = function_exists( 'abh_nav_library_url' ) ? abh_nav_library_url() : home_url( '/library/' );
-	$on_library  = function_exists( 'abh_library_pages' ) && is_page( abh_library_pages() );
-	// A member's watchlist link rides with the menu row as a hop to the watchlist,
-	// and stands in the bar on the watchlist itself too — same as on every other
-	// page, only inked gold there, the "you are here" the current shelf gets.
+	// A member's account menu sits to the right of search inside the gold box.
 	if ( is_user_logged_in() ) {
 		$abh_invite_url   = $abh_library;
 		$abh_invite_title = 'Watchlist';
@@ -47,15 +132,16 @@ function abh_render_header_library_invite() {
 			<button type="button" class="iot-menu-left-open" aria-label="Open menu"><span class="dashicons dashicons-menu"></span></button>
 			<?php if ( function_exists( 'abh_render_browse_nav' ) ) : ?>
 				<?php abh_render_browse_nav(); ?>
-			<?php endif; ?>
-			<?php if ( is_user_logged_in() ) : ?>
-			<span class="header-library-invite-sep" aria-hidden="true"></span>
-			<a class="header-library-invite-copy<?php echo $on_library ? ' is-current' : ''; ?>" href="<?php echo esc_url( $abh_invite_url ); ?>" aria-label="<?php echo esc_attr( $abh_invite_title ); ?>"<?php echo $on_library ? ' aria-current="page"' : ''; ?>><?php echo esc_html( $abh_invite_title ); ?></a>
+			<span class="header-library-invite-sep header-library-invite-sep-browse" aria-hidden="true"></span>
 			<?php endif; ?>
 			<?php if ( function_exists( 'abh_header_combo_search_markup' ) ) : ?>
 			<div class="header-library-invite-search">
 				<?php echo abh_header_combo_search_markup(); ?>
 			</div>
+			<?php endif; ?>
+			<?php if ( is_user_logged_in() ) : ?>
+			<span class="header-library-invite-sep header-library-invite-sep-account" aria-hidden="true"></span>
+			<?php abh_render_header_account_menu(); ?>
 			<?php endif; ?>
 			<?php if ( ! is_user_logged_in() ) : ?>
 			<a class="header-library-invite-copy" href="<?php echo esc_url( $abh_invite_url ); ?>">
@@ -348,13 +434,17 @@ add_filter(
 				$about_ids[ (int) $item->ID ] = true;
 			}
 		}
+		$collection_off = function_exists( 'abh_collection_enabled' ) && ! abh_collection_enabled();
 		foreach ( $items as $item ) {
 			if ( abh_nav_is_library_item( $item ) || abh_nav_is_auth_item( $item ) ) {
 				continue;
 			}
+			$title = abh_nav_item_title( $item );
+			if ( $collection_off && in_array( strtolower( $title ), array( 'collection', 'my collection', 'missing editions' ), true ) ) {
+				continue;
+			}
 			$id     = (int) $item->ID;
 			$parent = (int) $item->menu_item_parent;
-			$title  = abh_nav_item_title( $item );
 			if ( isset( $about_ids[ $id ] ) || isset( $about_ids[ $parent ] ) ) {
 				continue;
 			}
@@ -441,27 +531,12 @@ function abh_render_header_account( $login_redirect = "" ) {
 	if ( is_page( "register" ) || is_page( 2112 ) ) {
 		return;
 	}
+	if ( is_user_logged_in() ) {
+		return;
+	}
 	$login = $login_redirect !== "" ? wp_login_url( $login_redirect ) : wp_login_url();
 	echo '<div class="abh-header-account">';
-	if ( function_exists( "abh_user_can_use_wp_admin" ) && abh_user_can_use_wp_admin() ) {
-		echo '<div class="abh-header-admin">';
-		echo '<button type="button" class="abh-header-admin-toggle" aria-expanded="false" aria-haspopup="true">Admin</button>';
-		echo '<ul class="abh-header-admin-menu">';
-		foreach ( abh_nav_admin_menu_items() as $link ) {
-			$class = "";
-			if ( $link["key"] === "signout" ) {
-				$class = ' class="abh-header-admin-signout"';
-			} elseif ( strpos( $link["key"], "edit-" ) === 0 ) {
-				$class = ' class="abh-header-admin-edit"';
-			}
-			echo '<li' . $class . '><a href="' . esc_url( $link["url"] ) . '">' . esc_html( $link["label"] ) . '</a></li>';
-		}
-		echo '</ul></div>';
-	} elseif ( is_user_logged_in() ) {
-		echo '<a class="abh-header-signin" href="' . esc_url( wp_logout_url( home_url( "/" ) ) ) . '">Sign out</a>';
-	} else {
-		echo '<a class="abh-header-signin" href="' . esc_url( $login ) . '">Sign in</a>';
-	}
+	echo '<a class="abh-header-signin" href="' . esc_url( $login ) . '">Sign in</a>';
 	echo "</div>";
 }
 

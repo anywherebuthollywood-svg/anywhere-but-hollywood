@@ -160,12 +160,11 @@ test.describe('header chrome as a member', { tag: '@local' }, () => {
     await expect(invite.locator('.header-library-invite-copy')).toBeVisible();
     await expect(invite.locator('.header-library-invite-copy')).toHaveText('Watchlist');
     await expect(invite.locator('strong')).toHaveCount(0);
-    // A rule divides the word from the menu row it rides beside, so the watchlist
-    // does not read as one more category in that menu — the same bar the search
-    // bar draws after "Catalog". It sits between the two on every layout: the
-    // dropdown on a desktop, the hamburger on a phone.
+    // A rule divides the library menu from the category row it rides beside, so
+    // it does not read as one more category in that menu — the same bar the
+    // search bar draws after "Catalog".
     await expect(invite.locator('.abh-browse-nav + .header-library-invite-sep')).toHaveCount(1);
-    await expect(invite.locator('.header-library-invite-sep + .header-library-invite-copy')).toHaveCount(1);
+    await expect(invite.locator('.header-library-invite-sep + .header-library-nav')).toHaveCount(1);
     await expect(page.locator('.header-library-invite-action')).toHaveCount(0);
     await expect(invite.getByText('Open', { exact: true })).toHaveCount(0);
     await expect(page.locator('.abh-movie-search input[type="search"]')).toBeVisible();
@@ -185,6 +184,7 @@ test.describe('header chrome as a member', { tag: '@local' }, () => {
     await expect(catalog).toBeVisible();
     await expect(featured).toBeVisible();
     await expect(library).toBeVisible();
+    await expect(invite.getByRole('button', { name: 'Collection' })).toHaveCount(0);
     // Catalog is the default mode on every page, the homepage included.
     await expect(catalog).toHaveAttribute('aria-pressed', 'true');
     await expect(featured).toHaveAttribute('aria-pressed', 'false');
@@ -291,7 +291,7 @@ test.describe('header chrome as a member', { tag: '@local' }, () => {
     await expect(invite).toHaveClass(/is-logged-in/);
     // Standing on the shelf the link points at, it stays in the bar the way it
     // does everywhere else, only inked gold as the page you are on.
-    const copy = invite.locator('.header-library-invite-copy');
+    const copy = invite.locator('.header-library-menu summary.header-library-invite-copy');
     await expect(copy).toBeVisible();
     await expect(copy).toHaveText('Watchlist');
     await expect(copy).toHaveClass(/is-current/);

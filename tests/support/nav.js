@@ -141,13 +141,11 @@ async function expectLibraryNav(page, href = 'library') {
     );
     return;
   }
-  // A member taps the watchlist link. It stands in the bar on the library page
-  // itself as well — inked current there rather than dropped — so it is always
-  // there to assert.
-  await expect(page.locator('.header-library-invite-copy')).toHaveAttribute(
-    'href',
-    /\/library\/?(\?|$)/
-  );
+  // A member opens the library menu in the header bar. Watchlist is the first
+  // hop; Collection and the rest live in the same list.
+  await expect(
+    page.locator('.header-library-menu a').filter({ hasText: /^Watchlist$/ })
+  ).toHaveAttribute('href', /\/library\/?(\?|$)/);
 }
 
 async function openDrawer(page) {
@@ -190,9 +188,10 @@ async function openMyLibrary(page) {
   const invite = page.locator('.header-library-invite');
   if (await invite.count()) {
     if (await invite.evaluate((el) => el.classList.contains('is-logged-in'))) {
-      // The invite copy is the watchlist link on a member, and the only way in
-      // now that the drawer no longer carries a watchlist row — on every layout.
-      await invite.locator('.header-library-invite-copy').click();
+      // The invite copy opens the library menu; Watchlist is the first row.
+      const menu = invite.locator('.header-library-menu');
+      await menu.locator('summary').click();
+      await menu.getByRole('link', { name: 'Watchlist', exact: true }).click();
       return;
     }
     const mobileAction = invite.locator('.header-library-invite-action-mobile');
@@ -221,9 +220,10 @@ async function openAdminMenu(page) {
     await expect(menu.getByRole('link', { name: 'ABH Movies', exact: true })).toBeVisible();
     return menu;
   }
-  await page.getByRole('button', { name: 'Admin' }).click();
-  const menu = page.locator('.abh-header-admin-menu');
-  await expect(menu).toBeVisible();
+  const wrap = page.locator('.header-account-menu');
+  await wrap.locator('summary').click();
+  const menu = wrap.locator('ul');
+  await expect(menu.getByRole('link', { name: 'ABH Movies', exact: true })).toBeVisible();
   return menu;
 }
 
@@ -237,7 +237,9 @@ async function signOut(page) {
     await page.locator('#iot-menu-left a[data-abh-signout="1"]').click();
     return;
   }
-  await page.locator('.abh-header-account a', { hasText: 'Sign out' }).click();
+  const wrap = page.locator('.header-account-menu');
+  await wrap.locator('summary').click();
+  await wrap.getByRole('link', { name: 'Sign out', exact: true }).click();
 }
 
 async function expectSignedIn(page) {
@@ -247,7 +249,7 @@ async function expectSignedIn(page) {
     await closeDrawer(page);
     return;
   }
-  await expect(page.locator('.abh-header-account')).toContainText('Sign out');
+  await expect(page.locator('.header-account-menu summary')).toBeVisible();
 }
 
 async function expectSignedOut(page) {

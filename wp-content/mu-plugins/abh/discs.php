@@ -3222,7 +3222,9 @@ function abh_disc_card_html( $disc, $movie_id ) {
 	}
 
 	$can_manage = abh_disc_can_manage( $disc );
-	$own        = function_exists( "abh_collection_own_form_html" ) ? abh_collection_own_form_html( $disc, $movie_id ) : "";
+	$own        = ( function_exists( "abh_collection_enabled" ) && abh_collection_enabled() && function_exists( "abh_collection_own_form_html" ) )
+		? abh_collection_own_form_html( $disc, $movie_id )
+		: "";
 	$correct    = function_exists( "abh_disc_correction_form_html" ) ? abh_disc_correction_form_html( $disc, $movie_id ) : "";
 	// A manager's row reserves room at its right edge for the pencil and the
 	// cross, which are drawn over the row rather than in a row beneath it.
@@ -3431,6 +3433,8 @@ function abh_disc_form_html( $movie_id, $disc = null ) {
 function abh_disc_label_script() {
 	return <<<'JS'
 (function () {
+  var correctGlobalsBound = false;
+
   function bindLabelCombo(form) {
     var input = form.querySelector('input[name="label"]');
     var combo = form.querySelector(".abh-disc-label-combo");
@@ -3595,8 +3599,122 @@ function abh_disc_label_script() {
       if (!list.hidden) placeList();
     }, true);
   }
+
+  function clearCorrectionPlacement(form) {
+    form.style.position = "";
+    form.style.left = "";
+    form.style.right = "";
+    form.style.top = "";
+    form.style.bottom = "";
+    form.style.maxHeight = "";
+    form.style.overflowY = "";
+  }
+
+  function correctionTopInset() {
+    var inset = 8;
+    var header = document.querySelector(".navigation-outer-wrapper");
+    if (!header) return inset;
+    var position = window.getComputedStyle(header).position;
+    if (position !== "sticky" && position !== "fixed") return inset;
+    var rect = header.getBoundingClientRect();
+    if (rect.height > 0 && rect.bottom > 0) {
+      inset = Math.max(inset, Math.ceil(rect.bottom) + 8);
+    }
+    return inset;
+  }
+
+  function placeCorrectionForm(box) {
+    var form = box && box.querySelector(".abh-disc-correct-form");
+    if (!form) return;
+    clearCorrectionPlacement(form);
+    if (!box.open || window.innerWidth <= 600) return;
+
+    var margin = 8;
+    var gap = 6;
+    var topInset = correctionTopInset();
+    var anchor = box.getBoundingClientRect();
+    var formWidth = form.offsetWidth;
+    var formHeight = form.offsetHeight;
+    var viewportWidth = window.innerWidth;
+    var viewportHeight = window.innerHeight;
+    var visibleHeight = Math.max(0, viewportHeight - topInset - margin);
+    var left = Math.max(margin, Math.min(anchor.right - formWidth, viewportWidth - margin - formWidth));
+    var below = anchor.bottom + gap;
+    var above = anchor.top - gap;
+    var spaceBelow = Math.min(visibleHeight, viewportHeight - margin - below);
+    var spaceAbove = Math.min(visibleHeight, above - topInset);
+    var openBelow = spaceBelow >= formHeight || spaceBelow >= spaceAbove;
+    var available = Math.max(0, openBelow ? spaceBelow : spaceAbove);
+    var height = Math.min(formHeight, available);
+    var top = openBelow ? below : above - height;
+
+    if (formHeight - available > 1) {
+      var formStyle = window.getComputedStyle(form);
+      var frameHeight = parseFloat(formStyle.paddingTop) + parseFloat(formStyle.paddingBottom)
+        + parseFloat(formStyle.borderTopWidth) + parseFloat(formStyle.borderBottomWidth);
+      form.style.maxHeight = Math.max(0, Math.floor(available - frameHeight)) + "px";
+      form.style.overflowY = "auto";
+    }
+    form.style.position = "fixed";
+    form.style.left = Math.round(left) + "px";
+    form.style.right = "auto";
+    form.style.top = Math.round(Math.max(topInset, Math.min(top, viewportHeight - margin - height))) + "px";
+    form.style.bottom = "auto";
+  }
+
+  function placeOpenCorrectionForm() {
+    var open = document.querySelector("details.abh-disc-correct-box[open]");
+    if (open) placeCorrectionForm(open);
+  }
+
+  function closeCorrectBox(box, focusSummary) {
+    if (!box || !box.open) return;
+    box.removeAttribute("open");
+    if (focusSummary) {
+      var summary = box.querySelector("summary");
+      if (summary) summary.focus();
+    }
+  }
+
+  function bindCorrectionBoxes() {
+    document.querySelectorAll("details.abh-disc-correct-box").forEach(function (box) {
+      if (box.getAttribute("data-abh-bound")) return;
+      box.setAttribute("data-abh-bound", "1");
+      box.addEventListener("click", function (e) {
+        if (e.target.closest(".abh-disc-correct-close")) {
+          e.preventDefault();
+          closeCorrectBox(box, true);
+        }
+      });
+      box.addEventListener("toggle", function () {
+        if (!box.open) return;
+        document.querySelectorAll("details.abh-disc-correct-box").forEach(function (other) {
+          if (other !== box && other.open) other.removeAttribute("open");
+        });
+        placeCorrectionForm(box);
+      });
+    });
+    if (correctGlobalsBound) return;
+    correctGlobalsBound = true;
+    document.addEventListener("keydown", function (e) {
+      if (e.key !== "Escape") return;
+      var open = document.querySelector("details.abh-disc-correct-box[open]");
+      if (!open) return;
+      e.preventDefault();
+      closeCorrectBox(open, true);
+    });
+    document.addEventListener("click", function (e) {
+      var open = document.querySelector("details.abh-disc-correct-box[open]");
+      if (!open || open.contains(e.target)) return;
+      closeCorrectBox(open, false);
+    });
+    window.addEventListener("resize", placeOpenCorrectionForm);
+    window.addEventListener("scroll", placeOpenCorrectionForm, { passive: true });
+  }
+
   function bindAll() {
     document.querySelectorAll(".abh-disc-form").forEach(bindLabelCombo);
+    bindCorrectionBoxes();
     document.querySelectorAll(".abh-disc-cancel").forEach(function (btn) {
       if (btn.getAttribute("data-abh-bound")) {
         return;
@@ -3666,10 +3784,20 @@ function abh_disc_markup( $movie_id = 0 ) {
 	$discs  = abh_disc_query( $movie_id );
 	$code   = ! empty( $_GET["abh_disc"] ) ? sanitize_key( wp_unslash( $_GET["abh_disc"] ) ) : "";
 	$open   = ( ( $code === "error" && abh_disc_request_id() < 1 ) || $code === "label_hidden" ) ? " open" : "";
+	$owns_movie = is_user_logged_in()
+		&& function_exists( "abh_collection_enabled" )
+		&& abh_collection_enabled()
+		&& function_exists( "abh_collection_user_owns_movie" )
+		&& function_exists( "abh_collection_url" )
+		&& abh_collection_user_owns_movie( $movie_id );
 	$html   = '<section class="abh-discs" id="abh-discs" aria-label="Physical media">';
-	$html  .= '<style>.abh-disc-fb-notes,.abh-disc-fb-notes p{float:none!important;word-spacing:normal!important;letter-spacing:normal!important}.abh-disc-shop{color:#2A4657!important;font-size:.8rem;font-weight:700;text-decoration:underline!important;text-underline-offset:2px;background:none!important;padding:0!important}.abh-disc-shop:hover,.abh-disc-shop:focus{color:#D48B1F!important}.abh-disc-ebay-note{margin:8px 0 0;color:#919191;font-size:.72rem;line-height:1.3}.abh-disc-own-form{margin:0;display:inline-flex}.abh-disc-own{display:inline-flex;align-items:center;gap:.25rem;padding:2px 0;border:0;background:none!important;color:#2A4657!important;font:inherit;font-size:.72rem;font-weight:700;cursor:pointer;text-decoration:underline;text-underline-offset:2px}.abh-disc-own:hover,.abh-disc-own:focus{color:#D48B1F!important}.abh-disc-own.is-owned{text-decoration:none;border:1px solid rgba(42,70,87,.24);border-radius:999px;padding:2px 8px;background:#eef2f4!important}.abh-disc-correct-box{position:relative;display:inline-flex;margin:0}.abh-disc-correct-box>summary{list-style:none;display:inline-flex;align-items:center;justify-content:center;gap:4px;width:auto;height:24px;padding:0 8px;border:1px solid rgba(42,70,87,.18);border-radius:999px;color:#5c6f7c;font:inherit;font-size:.72rem;font-weight:700;cursor:pointer}.abh-disc-correct-label{line-height:1}.abh-disc-correct-box>summary::-webkit-details-marker{display:none}.abh-disc-correct-box>summary:hover,.abh-disc-correct-box>summary:focus{color:#D48B1F;border-color:#D48B1F;outline:none}.abh-disc-correct-form{position:absolute;right:0;top:calc(100% + 6px);z-index:50;width:min(320px,80vw);padding:12px;background:#fff;border:1px solid rgba(0,0,0,.12);border-radius:12px;box-shadow:0 12px 28px rgba(0,0,0,.18)}.abh-disc-correct-form .abh-disc-field{margin:0 0 .65rem}.abh-disc-correct-form label{display:block;font-size:.76rem;font-weight:700;color:#2A4657}.abh-disc-correct-form textarea,.abh-disc-correct-form input[type=url]{width:100%;box-sizing:border-box;margin-top:.25rem;padding:.45rem .55rem;border:1px solid #c5d0d6;border-radius:8px;font:inherit;font-size:.82rem;color:#304657;background:#fff}.abh-disc-correct-form textarea:focus,.abh-disc-correct-form input[type=url]:focus{outline:2px solid #2a4657;outline-offset:1px;border-color:#2a4657}html[data-abh-theme=dark] .abh-disc-correct-form{background:#142b38;border-color:rgba(238,244,248,.2)}html[data-abh-theme=dark] .abh-disc-correct-form label{color:#eef4f8}html[data-abh-theme=dark] .abh-disc-correct-form textarea,html[data-abh-theme=dark] .abh-disc-correct-form input[type=url]{background:#0b1c26;border-color:rgba(238,244,248,.24);color:#eef4f8}@media (max-width:600px){.abh-disc-correct-box{position:static;display:flex;flex-direction:column;flex:1 1 100%;}.abh-disc-correct-form{position:static;width:100%;margin-top:6px;box-shadow:none;}.abh-disc-correct-form .abh-disc-submit{display:block;margin:0;}}.abh-disc-toolbar{display:flex;align-items:flex-start;flex-wrap:wrap;gap:.35rem 1.35rem;margin:8px 0 0}.abh-disc-toolbar .abh-disc-add{margin:0;flex:1 1 auto;min-width:0}.abh-disc-toolbar .abh-discs-login{margin:0;flex:0 1 auto}.abh-disc-correct{flex:0 0 auto;font-size:.88rem;font-weight:600;color:#D48B1F;text-decoration:underline;text-underline-offset:3px;white-space:nowrap}.abh-disc-correct:hover,.abh-disc-correct:focus{color:#2A4657}.abh-disc-label-field{overflow:visible;position:relative;z-index:5}.abh-disc-label-combo{position:relative;display:block}.abh-disc-label-suggest{position:fixed;z-index:100000;margin:0;padding:6px 0;list-style:none;background:#fff;border:1px solid rgba(0,0,0,.12);border-radius:12px;box-shadow:0 12px 28px rgba(0,0,0,.18);max-height:340px;overflow:auto}.abh-disc-label-suggest:not([hidden]){display:block!important}.abh-disc-label-suggest li{display:flex;align-items:center;margin:0;padding:0}.abh-disc-label-suggest .abh-disc-label-pick{flex:1 1 auto;display:block;width:100%;padding:8px 12px;border:0;background:transparent;text-align:left;cursor:pointer;color:#2A4657;font:inherit;font-size:13px;font-weight:700;line-height:1.25}.abh-disc-label-suggest li.is-active .abh-disc-label-pick,.abh-disc-label-suggest .abh-disc-label-pick:hover{background:#f6f1e6}.abh-disc-label-suggest .abh-disc-label-empty{padding:10px 12px;font-size:13px;color:#6b7c86}.abh-disc-label-suggest .abh-disc-label-remove{flex:0 0 auto;margin:0 6px 0 0;padding:4px 8px;border:0;background:transparent;color:#6b7c86;font-size:1rem;line-height:1;cursor:pointer}.abh-disc-label-suggest .abh-disc-label-remove:hover{color:#8a3b2b}.abh-disc-set{margin:4px 0 0;color:#2A4657;font-size:.78rem;font-weight:600}</style>';
+	$html  .= '<style>.abh-disc-fb-notes,.abh-disc-fb-notes p{float:none!important;word-spacing:normal!important;letter-spacing:normal!important}.abh-disc-shop{color:#2A4657!important;font-size:.8rem;font-weight:700;text-decoration:underline!important;text-underline-offset:2px;background:none!important;padding:0!important}.abh-disc-shop:hover,.abh-disc-shop:focus{color:#D48B1F!important}.abh-disc-ebay-note{margin:8px 0 0;color:#919191;font-size:.72rem;line-height:1.3}.abh-disc-own-form{margin:0;display:inline-flex}.abh-disc-own{display:inline-flex;align-items:center;gap:.25rem;padding:2px 0;border:0;background:none!important;color:#2A4657!important;font:inherit;font-size:.72rem;font-weight:700;cursor:pointer;text-decoration:underline;text-underline-offset:2px}button.abh-disc-own:hover,button.abh-disc-own:focus{color:#D48B1F!important}.abh-disc-own span{color:inherit!important;line-height:1}.abh-disc-own.is-owned{display:inline-flex;align-items:center;justify-content:center;gap:4px;height:24px;box-sizing:border-box;padding:0 8px;border:1px solid rgba(42,70,87,.18);border-radius:999px;background:#eef2f4!important;line-height:1;text-decoration:none;white-space:nowrap;cursor:default}.abh-disc-correct-box{position:relative;display:inline-flex;margin:0}.abh-disc-correct-box>summary{list-style:none;display:inline-flex;align-items:center;justify-content:center;gap:4px;width:auto;height:24px;padding:0 8px;border:1px solid rgba(42,70,87,.18);border-radius:999px;color:#5c6f7c;font:inherit;font-size:.72rem;font-weight:700;cursor:pointer}.abh-disc-correct-label{line-height:1}.abh-disc-correct-box>summary::-webkit-details-marker{display:none}.abh-disc-correct-box>summary:hover,.abh-disc-correct-box>summary:focus{color:#D48B1F;border-color:#D48B1F;outline:none}.abh-disc-correct-form{position:absolute;right:0;top:calc(100% + 6px);z-index:50;width:min(320px,80vw);padding:12px;background:#fff;border:1px solid rgba(0,0,0,.12);border-radius:12px;box-shadow:0 12px 28px rgba(0,0,0,.18)}.abh-disc-correct-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:0 0 .7rem;padding:0 0 .45rem;border-bottom:1px solid rgba(42,70,87,.12)}.abh-disc-correct-head span{font-size:.8rem;font-weight:800;color:#2A4657}.abh-disc-correct-close{display:inline-flex;align-items:center;justify-content:center;flex:0 0 auto;width:32px;height:32px;padding:0;border:0!important;border-radius:50%;background:transparent!important;box-shadow:none!important;color:#6b7c86!important;font-family:inherit;font-size:1.5rem;font-weight:400;line-height:1;cursor:pointer;appearance:none;-webkit-appearance:none;outline:none!important}.abh-disc-correct-close:hover,.abh-disc-correct-close:focus,.abh-disc-correct-close:focus-visible,.abh-disc-correct-close:active{background:transparent!important;box-shadow:none!important;color:#2A4657!important;outline:none!important}.abh-disc-correct-close:focus-visible{outline:2px solid #2A4657!important;outline-offset:2px}.abh-disc-correct-form .abh-disc-field{margin:0 0 .65rem}.abh-disc-correct-form label{display:block;font-size:.76rem;font-weight:700;color:#2A4657}.abh-disc-correct-form textarea,.abh-disc-correct-form input[type=url]{width:100%;box-sizing:border-box;margin-top:.25rem;padding:.45rem .55rem;border:1px solid #c5d0d6;border-radius:8px;font:inherit;font-size:.82rem;color:#304657;background:#fff}.abh-disc-correct-form textarea:focus,.abh-disc-correct-form input[type=url]:focus{outline:2px solid #2a4657;outline-offset:1px;border-color:#2a4657}html[data-abh-theme=dark] .abh-disc-correct-form{background:#142b38;border-color:rgba(238,244,248,.2)}html[data-abh-theme=dark] .abh-disc-correct-head{border-bottom-color:rgba(238,244,248,.16)}html[data-abh-theme=dark] .abh-disc-correct-head span{color:#eef4f8}html[data-abh-theme=dark] .abh-disc-correct-close{color:var(--abh-muted)!important}html[data-abh-theme=dark] .abh-disc-correct-close:hover,html[data-abh-theme=dark] .abh-disc-correct-close:focus,html[data-abh-theme=dark] .abh-disc-correct-close:focus-visible,html[data-abh-theme=dark] .abh-disc-correct-close:active{color:var(--abh-gold)!important}html[data-abh-theme=dark] .abh-disc-correct-close:focus-visible{outline-color:var(--abh-gold)!important}html[data-abh-theme=dark] .abh-disc-correct-form label{color:#eef4f8}html[data-abh-theme=dark] .abh-disc-correct-form textarea,html[data-abh-theme=dark] .abh-disc-correct-form input[type=url]{background:#0b1c26;border-color:rgba(238,244,248,.24);color:#eef4f8}@media (max-width:600px){.abh-disc-correct-box{position:static;display:flex;flex-direction:column;flex:1 1 100%;}.abh-disc-correct-form{position:static;width:100%;margin-top:6px;box-shadow:none;}.abh-disc-correct-form .abh-disc-submit{display:block;margin:0;}}.abh-disc-toolbar{display:flex;align-items:flex-start;flex-wrap:wrap;gap:.35rem 1.35rem;margin:8px 0 0}.abh-disc-toolbar .abh-disc-add{margin:0;flex:1 1 auto;min-width:0}.abh-disc-toolbar .abh-discs-login{margin:0;flex:0 1 auto}.abh-disc-correct{flex:0 0 auto;font-size:.88rem;font-weight:600;color:#D48B1F;text-decoration:underline;text-underline-offset:3px;white-space:nowrap}.abh-disc-correct:hover,.abh-disc-correct:focus{color:#2A4657}.abh-disc-label-field{overflow:visible;position:relative;z-index:5}.abh-disc-label-combo{position:relative;display:block}.abh-disc-label-suggest{position:fixed;z-index:100000;margin:0;padding:6px 0;list-style:none;background:#fff;border:1px solid rgba(0,0,0,.12);border-radius:12px;box-shadow:0 12px 28px rgba(0,0,0,.18);max-height:340px;overflow:auto}.abh-disc-label-suggest:not([hidden]){display:block!important}.abh-disc-label-suggest li{display:flex;align-items:center;margin:0;padding:0}.abh-disc-label-suggest .abh-disc-label-pick{flex:1 1 auto;display:block;width:100%;padding:8px 12px;border:0;background:transparent;text-align:left;cursor:pointer;color:#2A4657;font:inherit;font-size:13px;font-weight:700;line-height:1.25}.abh-disc-label-suggest li.is-active .abh-disc-label-pick,.abh-disc-label-suggest .abh-disc-label-pick:hover{background:#f6f1e6}.abh-disc-label-suggest .abh-disc-label-empty{padding:10px 12px;font-size:13px;color:#6b7c86}.abh-disc-label-suggest .abh-disc-label-remove{flex:0 0 auto;margin:0 6px 0 0;padding:4px 8px;border:0;background:transparent;color:#6b7c86;font-size:1rem;line-height:1;cursor:pointer}.abh-disc-label-suggest .abh-disc-label-remove:hover{color:#8a3b2b}.abh-disc-set{margin:4px 0 0;color:#2A4657;font-size:.78rem;font-weight:600}.abh-discs-head{display:flex;align-items:center;justify-content:space-between;gap:8px 14px;flex-wrap:wrap;margin:0 0 8px}.abh-discs-head .abh-discs-title{margin:0}.abh-discs-collection-link{flex:0 0 auto;margin:0;padding:0;border:0;background:none;color:#2A4657!important;font:inherit;font-size:.78rem;font-weight:700;letter-spacing:.02em;text-decoration:underline;text-underline-offset:3px}.abh-discs-collection-link:hover,.abh-discs-collection-link:focus{color:#D48B1F!important}html[data-abh-theme=dark] .abh-discs-collection-link{color:var(--abh-gold)!important}html[data-abh-theme=dark] .abh-disc-own{color:var(--abh-text)!important}html[data-abh-theme=dark] .abh-disc-own.is-owned{background:rgba(255,255,255,.08)!important;border-color:rgba(238,244,248,.22);color:var(--abh-muted)!important}@media (max-width:600px){.abh-discs-head{gap:6px 10px}}</style>';
 	$html  .= '<style>.abh-disc-catalog{font-weight:600}.abh-disc-release{margin:4px 0 0!important;color:#2A4657!important;font-size:.82rem!important;font-weight:600!important;line-height:1.35}.abh-disc-transfer{margin:3px 0 0!important;color:#6b7c86!important;font-size:.76rem!important;line-height:1.4}.abh-disc-transfer span{font-weight:700;color:#2A4657}.abh-disc-trust{display:flex;flex-wrap:wrap;align-items:baseline;gap:3px 6px;margin:5px 0 0!important;font-size:.72rem!important;line-height:1.35;color:#6b7c86!important}.abh-disc-status{display:inline-block;padding:1px 6px;border-radius:999px;font-weight:700;letter-spacing:.02em;text-transform:uppercase;font-size:.62rem}.abh-disc-status--unverified{background:#f0f0f1;color:#50575e}.abh-disc-status--verified{background:#edfaef;color:#1e6b34}.abh-disc-status--disputed{background:#fcf0f1;color:#b32d2e}.abh-disc-trust-source{color:#2A4657!important;text-decoration:underline!important;text-underline-offset:2px}.abh-disc-trust-source--none{color:#8c8f94!important;text-decoration:none!important}.abh-disc-trust-note{color:#50575e!important}html[data-abh-theme="dark"] .abh-disc-release,html[data-abh-theme="dark"] .abh-disc-transfer span{color:var(--abh-text)!important}html[data-abh-theme="dark"] .abh-disc-transfer,html[data-abh-theme="dark"] .abh-disc-trust,html[data-abh-theme="dark"] .abh-disc-trust-note{color:var(--abh-muted)!important}html[data-abh-theme="dark"] .abh-disc-trust-source{color:var(--abh-gold)!important}html[data-abh-theme="dark"] .abh-disc-status--unverified{background:rgba(255,255,255,.1);color:var(--abh-muted)}html[data-abh-theme="dark"] .abh-disc-status--verified{background:rgba(46,160,67,.2);color:#9be3a9}html[data-abh-theme="dark"] .abh-disc-status--disputed{background:rgba(214,54,56,.2);color:#ffb3b5}</style>';
-	$html  .= '<p class="abh-discs-title">Physical media</p>';
+	$html  .= '<div class="abh-discs-head"><p class="abh-discs-title">Physical media</p>';
+	if ( $owns_movie ) {
+		$html .= '<a class="abh-discs-collection-link" href="' . esc_url( abh_collection_url() ) . '">View Collection</a>';
+	}
+	$html .= "</div>";
 	$html  .= abh_disc_notice_html();
 	$rows = function_exists( "abh_edition_rows_for_movie" ) ? abh_edition_rows_for_movie( $movie_id ) : array();
 	$ebay_earlier = function_exists( "abh_disc_shop_links_enabled" ) && abh_disc_shop_links_enabled()

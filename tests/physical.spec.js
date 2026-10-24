@@ -1565,7 +1565,7 @@ test.describe('member collection and catalog credit', () => {
     expect(logic.collection_after).toBe(0);
   });
 
-  test('a member can own a pressing, see it in the collection, and remove it', async ({ page }) => {
+  test('a member can own a pressing, see it in the collection, and remove it after confirming', async ({ page }) => {
     await signInAs(page, 'abhplaycollection', PASSWORD, { clearCookies: true });
     await page.goto(fixture.path);
 
@@ -1575,14 +1575,45 @@ test.describe('member collection and catalog credit', () => {
     await expect(own).toBeVisible();
     await own.click();
     await expect(page).toHaveURL(/abh_disc=owned/);
-    const owned = page.locator(`[data-disc-id="${fixture.disc}"]`);
-    await expect(owned.getByRole('button', { name: 'In your collection', exact: true })).toHaveAttribute('aria-pressed', 'true');
+    const owned = page.locator(`[data-disc-id="${fixture.disc}"] .abh-disc-own.is-owned`);
+    await expect(owned).toHaveText('Owned');
 
-    await page.goto('/library/?view=collection');
+    // Ownership is a status now: the movie page no longer removes in place.
+    await expect(page.locator(`[data-disc-id="${fixture.disc}"] form.abh-disc-own-form`)).toHaveCount(0);
+
+    // The panel carries one link to the shelf; rows do not repeat it.
+    const viewCollection = page.getByRole('link', { name: 'View Collection', exact: true });
+    await expect(viewCollection).toHaveAttribute('href', /view=collection/);
+    await viewCollection.click();
+    await expect(page).toHaveURL(/view=collection/);
     await expect(page.getByRole('heading', { name: 'My collection', exact: true })).toBeVisible();
     await expect(page.getByText(fixture.title, { exact: false }).first()).toBeVisible();
     await expect(page.getByText('ABH Playwright Collection', { exact: false }).first()).toBeVisible();
-    await page.getByRole('button', { name: 'Remove this edition from your collection', exact: true }).click();
+
+    const messages = [];
+    let acceptRemoval = false;
+    page.on('dialog', (dialog) => {
+      messages.push(dialog.message());
+      if (acceptRemoval) {
+        dialog.accept();
+      } else {
+        dialog.dismiss();
+      }
+    });
+    const remove = page.getByRole('button', { name: 'Remove this edition from your collection', exact: true });
+
+    // Cancelling the confirmation leaves the edition on the shelf.
+    await remove.click();
+    expect(messages).toEqual(['Remove this edition from your collection?']);
+    await expect(page).toHaveURL(/view=collection/);
+    await expect(page.getByText(fixture.title, { exact: false }).first()).toBeVisible();
+
+    acceptRemoval = true;
+    await remove.click();
+    expect(messages).toEqual([
+      'Remove this edition from your collection?',
+      'Remove this edition from your collection?',
+    ]);
     await expect(page).toHaveURL(/view=collection/);
     await expect(page.getByText('Removed from your collection.', { exact: true })).toBeVisible();
     await expect(page.getByText('Nothing on your shelf yet.', { exact: false })).toBeVisible();
@@ -1598,6 +1629,70 @@ test.describe('member collection and catalog credit', () => {
     await card.getByRole('button', { name: 'Send correction', exact: true }).click();
     await expect(page).toHaveURL(/abh_disc=corrected/);
     await expect(page.getByText('Correction sent for review.', { exact: false })).toBeVisible();
+  });
+
+  test('a correction panel can be dismissed without sending', async ({ page }) => {
+    await signInAs(page, 'abhplaycollection', PASSWORD, { clearCookies: true });
+    await page.goto(fixture.path);
+
+    const card = page.locator(`[data-disc-id="${fixture.disc}"]`);
+    const box = card.locator('.abh-disc-correct-box');
+    const summary = box.locator('summary');
+
+    await summary.click();
+    await expect(box).toHaveJSProperty('open', true);
+    const close = card.getByRole('button', { name: 'Close correction form', exact: true });
+    await expect(close).toHaveText('×');
+    await close.click();
+    await expect(box).toHaveJSProperty('open', false);
+
+    await summary.click();
+    await page.keyboard.press('Escape');
+    await expect(box).toHaveJSProperty('open', false);
+
+    await summary.click();
+    await page.locator('.abh-discs-title').click();
+    await expect(box).toHaveJSProperty('open', false);
+  });
+
+  test('a correction panel stays inside a short viewport', async ({ page }) => {
+    if ((page.viewportSize()?.width ?? 1280) <= 600) {
+      test.skip(true, 'Phones keep the correction form in the page flow.');
+    }
+    await page.setViewportSize({ width: 1280, height: 500 });
+    await signInAs(page, 'abhplaycollection', PASSWORD, { clearCookies: true });
+    await page.goto(fixture.path);
+
+    const card = page.locator(`[data-disc-id="${fixture.disc}"]`);
+    const box = card.locator('.abh-disc-correct-box');
+    const summary = box.locator('summary');
+    // Put the control at the bottom edge, where the old absolute panel used to
+    // hang below the window.
+    await summary.evaluate((el) => el.scrollIntoView({ block: 'end' }));
+    await summary.click();
+    await expect(box).toHaveJSProperty('open', true);
+
+    const form = box.locator('.abh-disc-correct-form');
+    // The desktop panel is a fixed popover so the nearest edge decides whether
+    // it opens below or above the control. Waiting for the placement also lets
+    // the native <details> toggle task finish before measuring.
+    await expect(form).toHaveCSS('position', 'fixed');
+    const headerBottom = await page
+      .locator('.navigation-outer-wrapper')
+      .evaluate((el) => el.getBoundingClientRect().bottom);
+    const bounds = await form.boundingBox();
+    expect(bounds).not.toBeNull();
+    expect(bounds.y).toBeGreaterThanOrEqual(headerBottom);
+    expect(bounds.y + bounds.height).toBeLessThanOrEqual(500);
+
+    // If neither edge has room for the whole form, it stays on screen and
+    // scrolls internally instead of hanging past the bottom.
+    await page.setViewportSize({ width: 1280, height: 300 });
+    await expect(form).toHaveCSS('overflow-y', 'auto');
+    const tight = await form.boundingBox();
+    expect(tight).not.toBeNull();
+    expect(tight.y).toBeGreaterThanOrEqual(0);
+    expect(tight.y + tight.height).toBeLessThanOrEqual(300);
   });
 
   test('the missing-editions worklist links to real catalog gaps', async ({ page }) => {

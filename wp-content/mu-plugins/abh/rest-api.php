@@ -261,6 +261,60 @@ function abh_rest_featured_movies( $request ) {
 	return rest_ensure_response( $out );
 }
 
+/**
+ * Search the pressings a member has claimed, on the same fields Catalog,
+ * Watchlist and Featured read.
+ */
+function abh_rest_search_collection( $request ) {
+	if ( function_exists( 'abh_collection_enabled' ) && ! abh_collection_enabled() ) {
+		return new WP_Error( 'abh_unavailable', 'Collection is unavailable.', array( 'status' => 404 ) );
+	}
+	if ( ! function_exists( 'abh_collection_table_ready' ) || ! abh_collection_table_ready() ) {
+		return new WP_Error( 'abh_unavailable', 'Collection is unavailable.', array( 'status' => 503 ) );
+	}
+	$query = trim( (string) $request->get_param( 'query' ) );
+	if ( $query === '' ) {
+		$query = trim( (string) $request->get_param( 'q' ) );
+	}
+	if ( $query === '' ) {
+		return new WP_Error( 'abh_bad_request', 'Missing query.', array( 'status' => 400 ) );
+	}
+	$per_page = (int) $request->get_param( 'per_page' );
+	$per_page = $per_page > 0 ? min( 20, $per_page ) : 8;
+	global $wpdb;
+	$ids = $wpdb->get_col( abh_search_collection_movie_ids_sql( $query, get_current_user_id() ) );
+	$ids = array_values( array_filter( array_map( 'intval', (array) $ids ) ) );
+	if ( ! $ids ) {
+		return rest_ensure_response( array() );
+	}
+	$ids   = array_slice( $ids, 0, $per_page );
+	$posts = get_posts(
+		array(
+			'post_type'           => 'movie',
+			'post_status'         => 'publish',
+			'post__in'            => $ids,
+			'orderby'             => 'post__in',
+			'posts_per_page'      => $per_page,
+			'ignore_sticky_posts' => true,
+			'no_found_rows'       => true,
+		)
+	);
+	$out = array();
+	foreach ( $posts as $post ) {
+		$row = abh_rest_movie_payload( $post->ID );
+		if ( ! $row ) {
+			continue;
+		}
+		$link = isset( $row['permalink'] ) ? (string) $row['permalink'] : '';
+		if ( $link !== '' ) {
+			$row['permalink'] = $link . '#abh-discs';
+			$row['url']       = $row['permalink'];
+		}
+		$out[] = $row;
+	}
+	return rest_ensure_response( $out );
+}
+
 function abh_rest_get_movie( $request ) {
 	$tmdb   = function_exists( 'abh_normalize_tmdb_id' ) ? abh_normalize_tmdb_id( $request['tmdb'] ) : (string) (int) $request['tmdb'];
 	$ensure = rest_sanitize_boolean( $request->get_param( 'ensure' ) );
@@ -555,6 +609,33 @@ add_action(
 						'required'          => false,
 						'type'              => 'string',
 						'sanitize_callback' => 'sanitize_text_field',
+					),
+				),
+			)
+		);
+		register_rest_route(
+			$ns,
+			'/collection',
+			array(
+				'methods'             => WP_REST_Server::READABLE,
+				'callback'            => 'abh_rest_search_collection',
+				'permission_callback' => 'abh_rest_require_login',
+				'args'                => array(
+					'query'    => array(
+						'required'          => false,
+						'type'              => 'string',
+						'sanitize_callback' => 'sanitize_text_field',
+					),
+					'q'        => array(
+						'required'          => false,
+						'type'              => 'string',
+						'sanitize_callback' => 'sanitize_text_field',
+					),
+					'per_page' => array(
+						'required'          => false,
+						'type'              => 'integer',
+						'default'           => 8,
+						'sanitize_callback' => 'absint',
 					),
 				),
 			)

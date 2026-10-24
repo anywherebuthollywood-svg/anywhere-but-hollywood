@@ -6,13 +6,15 @@ if ( ! defined( 'ABSPATH' ) ) {
 /**
  * What a film search reads.
  *
- * The header box has three modes and they used to read different sets: the
+ * The header box has four modes and they used to read different sets: the
  * Catalog box asks TMDB for a title, the Watchlist asked the member's rows
  * across the name, the year and the six crew fields, and Featured asked the
  * title alone, so a director a visitor typed was found in one mode and not
- * in another. One list answers all three now. It carries the disc editions
- * filed under the film as well: a label, a UPC, or a catalog number are what a
- * collector types when the title is the one thing they already know.
+ * in another. One list answers Catalog, Watchlist and Featured now. Collection
+ * uses the same fields, but only on the pressings a member has claimed. It
+ * carries the disc editions filed under the film as well: a label, a UPC, or
+ * a catalog number are what a collector types when the title is the one thing
+ * they already know.
  *
  * A query is read word by word rather than as one phrase, so a format and a
  * country can be asked for together — see abh_search_movie_ids_sql().
@@ -175,6 +177,68 @@ function abh_search_movie_ids_sql( $q ) {
 	$hits = array();
 	foreach ( $terms as $i => $term ) {
 		$hits[] = abh_search_term_hits_sql( $term, $i );
+	}
+	return 'SELECT hit.movie_id AS ID FROM ( ' . implode( ' UNION ALL ', $hits ) . ' ) hit'
+		. ' GROUP BY hit.movie_id HAVING COUNT(DISTINCT hit.term_no) = ' . count( $terms );
+}
+
+/**
+ * One word's matches on a member's shelf.
+ *
+ * Film fields still count, but only for a movie the member owns. Disc fields
+ * count only on a pressing they have claimed, so a Criterion UPC on someone
+ * else's edition does not surface a film they hold on DVD.
+ *
+ * @param string $term
+ * @param int    $term_no
+ * @param int    $user_id
+ * @return string
+ */
+function abh_search_collection_term_hits_sql( $term, $term_no, $user_id ) {
+	global $wpdb;
+	$user_id     = (int) $user_id;
+	$table       = function_exists( 'abh_collection_table' ) ? abh_collection_table() : $wpdb->prefix . 'abh_collection';
+	$literal     = $wpdb->prepare( '%s', (string) $term );
+	$movie_keys  = abh_search_sql_list( abh_search_movie_meta_keys() );
+	$disc_keys   = abh_search_sql_list( abh_search_disc_meta_keys() );
+	$formats     = '';
+	$format_keys = abh_search_disc_format_keys( $term );
+	if ( $format_keys ) {
+		$formats = " OR ( dm.meta_key = 'abh_disc_format' AND dm.meta_value IN (" . abh_search_sql_list( $format_keys ) . ') )';
+	}
+	$term_no   = (int) $term_no;
+	$movie_sql = "SELECT DISTINCT p.ID AS movie_id, {$term_no} AS term_no FROM {$wpdb->posts} p
+		INNER JOIN {$table} c ON c.movie_id = p.ID AND c.user_id = {$user_id}
+		LEFT JOIN {$wpdb->postmeta} fm ON fm.post_id = p.ID AND fm.meta_key IN ({$movie_keys})
+		WHERE p.post_type = 'movie' AND p.post_status = 'publish'
+			AND ( LOCATE({$literal}, p.post_title) > 0 OR LOCATE({$literal}, fm.meta_value) > 0 )";
+	$disc_sql  = "SELECT DISTINCT d.post_parent AS movie_id, {$term_no} AS term_no FROM {$wpdb->posts} d
+		INNER JOIN {$table} c ON c.disc_id = d.ID AND c.user_id = {$user_id}
+		LEFT JOIN {$wpdb->postmeta} dm ON dm.post_id = d.ID AND dm.meta_key IN ({$disc_keys})
+		WHERE d.post_type = 'abh_disc' AND d.post_status = 'publish' AND d.post_parent > 0
+			AND ( LOCATE({$literal}, d.post_title) > 0 OR LOCATE({$literal}, dm.meta_value) > 0{$formats} )";
+	return "{$movie_sql} UNION ALL {$disc_sql}";
+}
+
+/**
+ * Movies on a member's shelf that match every word of the query.
+ *
+ * @param string $q
+ * @param int    $user_id
+ * @return string
+ */
+function abh_search_collection_movie_ids_sql( $q, $user_id ) {
+	$user_id = (int) $user_id;
+	if ( $user_id < 1 ) {
+		return 'SELECT 0 AS ID';
+	}
+	$terms = abh_search_terms( $q );
+	if ( ! $terms ) {
+		return 'SELECT 0 AS ID';
+	}
+	$hits = array();
+	foreach ( $terms as $i => $term ) {
+		$hits[] = abh_search_collection_term_hits_sql( $term, $i, $user_id );
 	}
 	return 'SELECT hit.movie_id AS ID FROM ( ' . implode( ' UNION ALL ', $hits ) . ' ) hit'
 		. ' GROUP BY hit.movie_id HAVING COUNT(DISTINCT hit.term_no) = ' . count( $terms );
