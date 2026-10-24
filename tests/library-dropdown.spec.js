@@ -1,5 +1,5 @@
 const { test, expect } = require('@playwright/test');
-const { signIn } = require('./support/nav');
+const { mobileNav, signIn } = require('./support/nav');
 const { execFileSync } = require('node:child_process');
 
 const MEMBER = 'abhplay1';
@@ -71,6 +71,37 @@ test.describe('header library search', () => {
 
   test.beforeEach(() => {
     wp('reset');
+  });
+
+  test('the search scope and library sort dropdowns close on an outside click', async ({ page }) => {
+    await signIn(page, MEMBER);
+    await page.goto('/library/');
+
+    const form = page.locator('.header-library-invite form.abh-movie-search');
+    const outside = form.locator('input[type="search"]');
+    if (mobileNav(page)) {
+      // The compact header keeps the scope menu inside the open search sheet.
+      await outside.click();
+    }
+    const mode = form.locator('.abh-search-mode-menu');
+    await mode.locator('summary').click();
+    await expect(mode).toHaveJSProperty('open', true);
+    if (mobileNav(page)) {
+      // The open sheet stacks the mode row over the field, so the sheet's
+      // close control is the clear outside click on this width.
+      await form.locator('.abh-movie-search-close').click();
+    } else {
+      await outside.click();
+    }
+    await expect(mode).toHaveJSProperty('open', false);
+
+    // Reload so the compact search sheet does not cover the library toolbar.
+    await page.goto('/library/');
+    const sort = page.locator('.library-sort-menu');
+    await sort.locator('summary').click();
+    await expect(sort).toHaveJSProperty('open', true);
+    await page.locator('.header-library-invite input[type="search"]').click();
+    await expect(sort).toHaveJSProperty('open', false);
   });
 
   test('Library mode suggests library entries and opens the entry', async ({ page }) => {

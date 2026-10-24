@@ -150,26 +150,69 @@ test.describe('header chrome as a member', { tag: '@local' }, () => {
     wp('reset');
   });
 
-  test('the invite carries the account menu, skips Open, and opens the library', async ({ page }) => {
+  test('the masthead carries the account menu and the invite carries Watchlist', async ({ page }) => {
     await signIn(page, MEMBER);
     await page.goto('/');
     const invite = page.locator('.header-library-invite');
     await expect(invite).toBeVisible();
     await expect(invite).toHaveClass(/is-logged-in/);
-    // A member's shelves live in the account menu to the right of search. The
-    // trigger names the signed-in member, and no <strong> rides alongside it.
-    const account = invite.locator('.header-account-menu');
-    await expect(account).toBeVisible();
+    // The member's account menu lives in the masthead row, at the edge the
+    // Admin / Sign out control used to occupy.
+    const account = page.locator('.header-account-area .header-account-menu');
     await expect(account.locator('summary')).toHaveAttribute('aria-label', 'Account menu for Play Member');
     await expect(account.locator('.header-account-name')).toHaveText('Play');
+    // The shelves stay out of the masthead menu now that the gold pill and the
+    // library's own view toggle carry them.
+    await expect(account.locator('a').filter({ hasText: /^(Watchlist|Watchlog)$/ })).toHaveCount(0);
+    await expect(invite.locator('.header-account-menu')).toHaveCount(0);
+    // The Watchlist link now holds the slot at the end of the gold pill.
+    const watchlist = invite.locator('.header-library-invite-watchlist');
+    await expect(watchlist).toBeVisible();
+    await expect(watchlist).toHaveText('Watchlist');
     await expect(invite.locator('strong')).toHaveCount(0);
     // A rule divides the browse menu from search, and another divides search
-    // from the account menu.
+    // from the Watchlist link.
     await expect(invite.locator('.abh-browse-nav + .header-library-invite-sep')).toHaveCount(1);
-    await expect(invite.locator('.header-library-invite-sep-account + .header-account-menu')).toHaveCount(1);
+    await expect(invite.locator('.header-library-invite-sep-account + .header-library-invite-watchlist')).toHaveCount(1);
     await expect(page.locator('.header-library-invite-action')).toHaveCount(0);
     await expect(invite.getByText('Open', { exact: true })).toHaveCount(0);
     await expect(page.locator('.abh-movie-search input[type="search"]')).toBeVisible();
+
+    const layout = await page.evaluate(() => {
+      const box = (selector) => {
+        const el = document.querySelector(selector);
+        const rect = el.getBoundingClientRect();
+        return { left: rect.left, right: rect.right, top: rect.top, bottom: rect.bottom };
+      };
+      return {
+        account: box('.header-account-area .header-account-menu'),
+        invite: box('.header-library-invite'),
+        search: box('.header-library-invite-search'),
+        watchlist: box('.header-library-invite-watchlist'),
+      };
+    });
+    expect(layout.watchlist.left).toBeGreaterThanOrEqual(layout.search.right - 1);
+    if (mobileNav(page)) {
+      // The masthead collapses to the logo row on phones; the drawer owns the
+      // member's admin and sign-out links there.
+      await expect(account).toBeHidden();
+    } else {
+      await expect(account).toBeVisible();
+      expect(layout.account.bottom).toBeLessThanOrEqual(layout.invite.top);
+      // The menu drops over the sticky nav bar, so it has to out-stack it for
+      // its rows to remain clickable.
+      await account.locator('summary').click();
+      const menu = account.locator('ul');
+      await expect(menu).toBeVisible();
+      const clickable = await menu.getByRole('link', { name: 'Sign out', exact: true }).evaluate((el) => {
+        const rect = el.getBoundingClientRect();
+        const hit = document.elementFromPoint(rect.left + rect.width / 2, rect.top + rect.height / 2);
+        return hit === el || el.contains(hit);
+      });
+      expect(clickable).toBe(true);
+      await account.locator('summary').click();
+    }
+
     const catalog = invite.getByRole('button', { name: 'Catalog' });
     const featured = invite.getByRole('button', { name: 'Featured' });
     const library = invite.getByRole('button', { name: 'Watchlist' });
@@ -202,6 +245,26 @@ test.describe('header chrome as a member', { tag: '@local' }, () => {
     // neither menu row carries a watchlist hop, so the helper picks it.
     await openMyLibrary(page);
     await expect(page).toHaveURL(/\/library\/?(?:\?|$)/);
+  });
+
+  test('an open header dropdown closes when the click lands outside it', async ({ page }) => {
+    test.skip(mobileNav(page), 'the browse and account menus are desktop-only; the drawer owns those links on phones');
+    await signIn(page, MEMBER);
+    await page.goto('/');
+    // The search field is outside every header dropdown but is a safe click:
+    // it only focuses the field, so the assertions below see the menus alone.
+    const outside = page.locator('.header-library-invite input[type="search"]');
+    const dropdowns = [
+      page.locator('.abh-browse-nav .abh-browse-menu'),
+      page.locator('.header-account-area .header-account-menu details.abh-browse-menu'),
+      page.locator('.header-library-invite .abh-search-mode-menu'),
+    ];
+    for (const dropdown of dropdowns) {
+      await dropdown.locator('summary').click();
+      await expect(dropdown).toHaveJSProperty('open', true);
+      await outside.click();
+      await expect(dropdown).toHaveJSProperty('open', false);
+    }
   });
 
   test('Featured scopes the header search to the front-page writeups', async ({ page }) => {
@@ -280,29 +343,39 @@ test.describe('header chrome as a member', { tag: '@local' }, () => {
     const invite = page.locator('.header-library-invite');
     await expect(invite).toBeVisible();
     await expect(invite).toHaveClass(/is-logged-in/);
-    await expect(invite.locator('.header-account-menu')).toBeVisible();
-    await expect(invite.locator('.header-account-menu summary')).toHaveAttribute('aria-label', 'Account menu for Play Member');
+    const account = page.locator('.header-account-area .header-account-menu');
+    await expect(account.locator('summary')).toHaveAttribute('aria-label', 'Account menu for Play Member');
+    if (mobileNav(page)) {
+      await expect(account).toBeHidden();
+    } else {
+      await expect(account).toBeVisible();
+    }
+    await expect(invite.locator('.header-account-menu')).toHaveCount(0);
+    await expect(invite.locator('.header-library-invite-watchlist')).toBeVisible();
     await expect(invite.locator('strong')).toHaveCount(0);
     await expectLibraryNav(page);
   });
 
-  test('the library page keeps the invite box and marks the watchlist current in the account menu', async ({ page }) => {
+  test('the library page keeps the invite box and marks the watchlist current in the gold pill', async ({ page }) => {
     await signIn(page, MEMBER);
     await page.goto('/library/');
     const invite = page.locator('.header-library-invite');
     await expect(invite).toBeVisible();
     await expect(invite).toHaveClass(/is-logged-in/);
-    // Standing on the watchlist, the account menu marks that shelf as the page
-    // you are on. The menu opens over the search row, so close it before the
-    // search controls below are exercised.
-    const account = invite.locator('.header-account-menu');
+    // The masthead menu no longer repeats the shelves; the gold pill is the
+    // current-page marker for the watchlist.
+    const account = page.locator('.header-account-area .header-account-menu');
     const summary = account.locator('summary');
-    await expect(summary).toBeVisible();
-    await summary.click();
-    const current = account.locator('li.is-current a');
-    await expect(current).toHaveText('Watchlist');
-    await expect(current).toHaveAttribute('aria-current', 'page');
-    await summary.click();
+    await expect(account.locator('a').filter({ hasText: /^(Watchlist|Watchlog)$/ })).toHaveCount(0);
+    if (mobileNav(page)) {
+      await expect(account).toBeHidden();
+    } else {
+      await expect(summary).toBeVisible();
+    }
+    // The gold pill's own Watchlist link is the current-page marker there.
+    const watchlist = invite.locator('.header-library-invite-watchlist');
+    await expect(watchlist).toBeVisible();
+    await expect(watchlist).toHaveAttribute('aria-current', 'page');
     // The watchlist left the browse menu entirely, so on the watchlist page the
     // trigger keeps the bare "All" instead of naming the shelf you are already on.
     const browse = page.locator('.abh-browse-nav .abh-browse-menu summary');

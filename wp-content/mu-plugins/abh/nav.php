@@ -61,11 +61,7 @@ function abh_render_header_account_menu() {
 	} elseif ( strlen( $short ) > 12 ) {
 		$short = substr( $short, 0, 10 );
 	}
-	$section = abh_header_library_section();
-	$items   = array(
-		'watchlist' => array( function_exists( 'abh_library_listing_url' ) ? abh_library_listing_url( 'shelf' ) : abh_nav_library_url(), 'Watchlist' ),
-		'watchlog'  => array( function_exists( 'abh_library_listing_url' ) ? abh_library_listing_url( 'viewings' ) : add_query_arg( 'view', 'viewings', abh_nav_library_url() ), 'Watchlog' ),
-	);
+	$items = array();
 	if ( function_exists( 'abh_collection_enabled' ) && abh_collection_enabled() ) {
 		if ( function_exists( 'abh_collection_url' ) ) {
 			$items['collection'] = array( abh_collection_url(), 'Collection' );
@@ -87,9 +83,8 @@ function abh_render_header_account_menu() {
 	echo get_avatar( $user->ID, 32, '', $name, array( 'class' => 'header-account-avatar' ) );
 	echo '<span class="header-account-name" title="' . esc_attr( $name ) . '">' . esc_html( $short ) . '</span>';
 	echo '</summary><ul>';
-	foreach ( $items as $key => $item ) {
-		$is_current = $key === $section;
-		echo '<li' . ( $is_current ? ' class="is-current"' : '' ) . '><a href="' . esc_url( $item[0] ) . '"' . ( $is_current ? ' aria-current="page"' : '' ) . '>' . esc_html( $item[1] ) . '</a></li>';
+	foreach ( $items as $item ) {
+		echo '<li><a href="' . esc_url( $item[0] ) . '">' . esc_html( $item[1] ) . '</a></li>';
 	}
 	$admin_first = true;
 	foreach ( $admin as $link ) {
@@ -111,8 +106,9 @@ function abh_render_header_library_invite() {
 	if ( ! abh_header_shows_library_invite() ) {
 		return;
 	}
-	$abh_library = function_exists( 'abh_nav_library_url' ) ? abh_nav_library_url() : home_url( '/library/' );
-	// A member's account menu sits to the right of search inside the gold box.
+	$abh_library       = function_exists( 'abh_nav_library_url' ) ? abh_nav_library_url() : home_url( '/library/' );
+	$abh_on_watchlist  = function_exists( 'abh_header_library_section' ) && abh_header_library_section() === 'watchlist';
+	// A member's Watchlist link sits to the right of search inside the gold box.
 	if ( is_user_logged_in() ) {
 		$abh_invite_url   = $abh_library;
 		$abh_invite_title = 'Watchlist';
@@ -141,7 +137,7 @@ function abh_render_header_library_invite() {
 			<?php endif; ?>
 			<?php if ( is_user_logged_in() ) : ?>
 			<span class="header-library-invite-sep header-library-invite-sep-account" aria-hidden="true"></span>
-			<?php abh_render_header_account_menu(); ?>
+			<a class="header-library-invite-copy header-library-invite-watchlist<?php echo $abh_on_watchlist ? ' is-current' : ''; ?>" href="<?php echo esc_url( $abh_invite_url ); ?>"<?php echo $abh_on_watchlist ? ' aria-current="page"' : ''; ?>><?php echo esc_html( $abh_invite_title ); ?></a>
 			<?php endif; ?>
 			<?php if ( ! is_user_logged_in() ) : ?>
 			<a class="header-library-invite-copy" href="<?php echo esc_url( $abh_invite_url ); ?>">
@@ -525,13 +521,14 @@ add_filter(
 );
 
 /**
- * Sign In / Sign Out for the top promo bar, not the category menu.
+ * Sign In for the top promo bar, or the member's account menu once signed in.
  */
 function abh_render_header_account( $login_redirect = "" ) {
 	if ( is_page( "register" ) || is_page( 2112 ) ) {
 		return;
 	}
 	if ( is_user_logged_in() ) {
+		abh_render_header_account_menu();
 		return;
 	}
 	$login = $login_redirect !== "" ? wp_login_url( $login_redirect ) : wp_login_url();
@@ -945,6 +942,15 @@ jQuery(function ($) {
     abhEnsureMobileSignOut();
     abhMobileSubmenus();
   }
+
+  // The header menus and the library's sort control are all <details>
+  // dropdowns. A click anywhere outside an open one folds it away; clicks on
+  // its own trigger or rows are left to the browser and their own handlers.
+  var abhDropdownSelector = "details.abh-browse-menu, details.abh-search-mode-menu, details.library-sort-menu";
+  $(document).on("click", function (e) {
+    if ($(e.target).closest(abhDropdownSelector).length) return;
+    $(abhDropdownSelector).filter("[open]").prop("open", false);
+  });
 
   $(document).on("click", ".abh-header-admin-toggle", function (e) {
     e.preventDefault();

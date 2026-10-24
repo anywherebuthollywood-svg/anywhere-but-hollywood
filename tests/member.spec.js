@@ -174,13 +174,15 @@ test.describe('member', () => {
     await expect(page.locator('#primary')).toContainText(title);
     await expect(page.locator('.saved-movie-kicker')).toHaveText('Private Watchlist entry');
     await expect(page.getByRole('link', { name: 'View public page', exact: true })).toBeVisible();
-    // The header's account menu owns that trip now, so the entry no longer
-    // repeats it as an in-page back link.
-    const account = page.locator('.header-library-invite .header-account-menu');
+    // The masthead menu leaves the shelves to the gold pill, which is the quick
+    // trip back to the library.
+    const account = page.locator('.header-account-area .header-account-menu');
     await expect(account.locator('summary')).toHaveAttribute('aria-label', 'Account menu for Play Member');
-    await expect(
-      account.locator('a').filter({ hasText: /^Watchlist$/ })
-    ).toHaveAttribute('href', /\/library\/?(\?|$)/);
+    await expect(account.locator('a').filter({ hasText: /^(Watchlist|Watchlog)$/ })).toHaveCount(0);
+    await expect(page.locator('.header-library-invite-watchlist')).toHaveAttribute(
+      'href',
+      /\/library\/?(\?|$)/
+    );
     await expect(page.locator('.header-library-invite strong')).toHaveCount(0);
     await expect(page.locator('.library-back')).toHaveCount(0);
     await expect(page.locator('.movie-rating [role="img"]')).toHaveAttribute('aria-label', 'Not rated');
