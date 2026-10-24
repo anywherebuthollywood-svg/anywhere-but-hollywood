@@ -297,6 +297,17 @@ if ( $action === 'collection' ) {
 	return;
 }
 
+if ( $action === 'collection-setup' ) {
+	// The admin switch is a saved option, so a run that follows someone turning
+	// collections off would otherwise fail on state no test in this suite set.
+	if ( function_exists( 'abh_collection_set_enabled' ) ) {
+		abh_collection_set_enabled( true );
+	}
+	$enabled = function_exists( 'abh_collection_enabled' ) && abh_collection_enabled();
+	abh_test_physical_json( array( 'enabled' => $enabled ) );
+	return;
+}
+
 if ( $action === 'collection-fixture' ) {
 	abh_test_physical_json( abh_test_collection_fixture() );
 	return;

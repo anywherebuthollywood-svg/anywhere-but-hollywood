@@ -65,9 +65,10 @@ test.describe('header chrome as a guest', { tag: '@anonymous' }, () => {
     await expect(invite).toBeVisible();
     await expect(invite.locator('strong')).toHaveText('Add to personal Watchlist');
     await expect(invite).not.toHaveClass(/is-logged-in/);
-    // No watchlist word rides beside the menu for a guest, so no rule divides that
-    // row either.
-    await expect(invite.locator('.header-library-invite-sep')).toHaveCount(0);
+    // The browse menu keeps its rule before the search field; a guest has no
+    // account menu, so no second rule follows the search box.
+    await expect(invite.locator('.header-library-invite-sep-browse')).toHaveCount(1);
+    await expect(invite.locator('.header-library-invite-sep-account')).toHaveCount(0);
     await expect(page.locator('.abh-movie-search input[type="search"]')).toBeVisible();
     await expect(page.getByRole('button', { name: 'Search', exact: true }).first()).toBeVisible();
 
@@ -149,22 +150,23 @@ test.describe('header chrome as a member', { tag: '@local' }, () => {
     wp('reset');
   });
 
-  test('the invite wears the watchlist word, skips Open, and opens the library', async ({ page }) => {
+  test('the invite carries the account menu, skips Open, and opens the library', async ({ page }) => {
     await signIn(page, MEMBER);
     await page.goto('/');
     const invite = page.locator('.header-library-invite');
     await expect(invite).toBeVisible();
     await expect(invite).toHaveClass(/is-logged-in/);
-    // A member's copy spells the shelf out as a word; the aria-label carries the
-    // same name, and no <strong> rides alongside it.
-    await expect(invite.locator('.header-library-invite-copy')).toBeVisible();
-    await expect(invite.locator('.header-library-invite-copy')).toHaveText('Watchlist');
+    // A member's shelves live in the account menu to the right of search. The
+    // trigger names the signed-in member, and no <strong> rides alongside it.
+    const account = invite.locator('.header-account-menu');
+    await expect(account).toBeVisible();
+    await expect(account.locator('summary')).toHaveAttribute('aria-label', 'Account menu for Play Member');
+    await expect(account.locator('.header-account-name')).toHaveText('Play');
     await expect(invite.locator('strong')).toHaveCount(0);
-    // A rule divides the library menu from the category row it rides beside, so
-    // it does not read as one more category in that menu — the same bar the
-    // search bar draws after "Catalog".
+    // A rule divides the browse menu from search, and another divides search
+    // from the account menu.
     await expect(invite.locator('.abh-browse-nav + .header-library-invite-sep')).toHaveCount(1);
-    await expect(invite.locator('.header-library-invite-sep + .header-library-nav')).toHaveCount(1);
+    await expect(invite.locator('.header-library-invite-sep-account + .header-account-menu')).toHaveCount(1);
     await expect(page.locator('.header-library-invite-action')).toHaveCount(0);
     await expect(invite.getByText('Open', { exact: true })).toHaveCount(0);
     await expect(page.locator('.abh-movie-search input[type="search"]')).toBeVisible();
@@ -199,7 +201,7 @@ test.describe('header chrome as a member', { tag: '@local' }, () => {
     // The invite copy is the affordance for this tap on every layout now that
     // neither menu row carries a watchlist hop, so the helper picks it.
     await openMyLibrary(page);
-    await expect(page).toHaveURL(/\/library\/?$/);
+    await expect(page).toHaveURL(/\/library\/?(?:\?|$)/);
   });
 
   test('Featured scopes the header search to the front-page writeups', async ({ page }) => {
@@ -278,27 +280,32 @@ test.describe('header chrome as a member', { tag: '@local' }, () => {
     const invite = page.locator('.header-library-invite');
     await expect(invite).toBeVisible();
     await expect(invite).toHaveClass(/is-logged-in/);
-    await expect(invite.locator('.header-library-invite-copy')).toBeVisible();
+    await expect(invite.locator('.header-account-menu')).toBeVisible();
+    await expect(invite.locator('.header-account-menu summary')).toHaveAttribute('aria-label', 'Account menu for Play Member');
     await expect(invite.locator('strong')).toHaveCount(0);
     await expectLibraryNav(page);
   });
 
-  test('the library page keeps the invite box, with the watchlist link inked current', async ({ page }) => {
+  test('the library page keeps the invite box and marks the watchlist current in the account menu', async ({ page }) => {
     await signIn(page, MEMBER);
     await page.goto('/library/');
     const invite = page.locator('.header-library-invite');
     await expect(invite).toBeVisible();
     await expect(invite).toHaveClass(/is-logged-in/);
-    // Standing on the shelf the link points at, it stays in the bar the way it
-    // does everywhere else, only inked gold as the page you are on.
-    const copy = invite.locator('.header-library-menu summary.header-library-invite-copy');
-    await expect(copy).toBeVisible();
-    await expect(copy).toHaveText('Watchlist');
-    await expect(copy).toHaveClass(/is-current/);
-    await expect(copy).toHaveAttribute('aria-current', 'page');
+    // Standing on the watchlist, the account menu marks that shelf as the page
+    // you are on. The menu opens over the search row, so close it before the
+    // search controls below are exercised.
+    const account = invite.locator('.header-account-menu');
+    const summary = account.locator('summary');
+    await expect(summary).toBeVisible();
+    await summary.click();
+    const current = account.locator('li.is-current a');
+    await expect(current).toHaveText('Watchlist');
+    await expect(current).toHaveAttribute('aria-current', 'page');
+    await summary.click();
     // The watchlist left the browse menu entirely, so on the watchlist page the
     // trigger keeps the bare "All" instead of naming the shelf you are already on.
-    const browse = page.locator('.abh-browse-menu summary');
+    const browse = page.locator('.abh-browse-nav .abh-browse-menu summary');
     await expect(browse).toHaveText('All');
     await expect(browse).not.toHaveClass(/is-current/);
     await expect(page.locator('.abh-movie-search input[type="search"]')).toBeVisible();

@@ -155,7 +155,7 @@ test.describe('member', () => {
     await signIn(page, MEMBER);
     await page.goto('/wp-admin/');
     await expect(page).toHaveURL(/\/library\/?$/);
-    await expect(page.getByRole('navigation', { name: 'Watchlist view' })).toBeVisible();
+    await expect(page.getByRole('navigation', { name: 'Library view' })).toBeVisible();
   });
 
   test('a member can add, open, and remove a library entry', async ({ page }) => {
@@ -174,9 +174,13 @@ test.describe('member', () => {
     await expect(page.locator('#primary')).toContainText(title);
     await expect(page.locator('.saved-movie-kicker')).toHaveText('Private Watchlist entry');
     await expect(page.getByRole('link', { name: 'View public page', exact: true })).toBeVisible();
-    // The header's watchlist link (an aria-labelled one) owns that trip now, so
-    // the entry no longer repeats it as an in-page back link.
-    await expect(page.locator('.header-library-invite .header-library-menu summary')).toHaveText('Watchlist');
+    // The header's account menu owns that trip now, so the entry no longer
+    // repeats it as an in-page back link.
+    const account = page.locator('.header-library-invite .header-account-menu');
+    await expect(account.locator('summary')).toHaveAttribute('aria-label', 'Account menu for Play Member');
+    await expect(
+      account.locator('a').filter({ hasText: /^Watchlist$/ })
+    ).toHaveAttribute('href', /\/library\/?(\?|$)/);
     await expect(page.locator('.header-library-invite strong')).toHaveCount(0);
     await expect(page.locator('.library-back')).toHaveCount(0);
     await expect(page.locator('.movie-rating [role="img"]')).toHaveAttribute('aria-label', 'Not rated');

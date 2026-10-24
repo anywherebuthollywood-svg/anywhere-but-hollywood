@@ -1519,6 +1519,10 @@ test.describe('member collection and catalog credit', () => {
 
   test.beforeAll(() => {
     wp('collection-cleanup');
+    const setup = wp('collection-setup');
+    if (!setup.enabled) {
+      throw new Error('Could not enable member collections for the suite.');
+    }
     logic = wp('collection');
     if (logic.error) {
       throw new Error(logic.error);
