@@ -44,9 +44,9 @@ the check.
 Live is not a copy of this repo, so deploy the file you changed rather than the
 folder it lives in. The visitor half of the sources work -- `claude-draft.php`,
 `dark-mode.css` and `movie-page.php` -- is committed and merged into `main`. The
-latest deploy -- each physical-media row is a source link with Correct on the
-same line, and the public Unverified badge is off until the states are ready --
-is tagged `live-2026-10-24-disc-rows`; the header-menu deploy remains
+latest deploy -- members who cannot edit an edition get a pencil-and-check
+instead of the Correct text -- is tagged `live-2026-10-25-correct-icon`; the
+row-source deploy remains `live-2026-10-24-disc-rows`; the header-menu deploy remains
 `live-2026-10-24-header-menus`; the Sources heading deploy remains
 `live-2026-10-22-sources-heading`, the physical-media row-links deploy remains
 `live-2026-10-22-row-links`, the sources deploy remains
