@@ -3747,7 +3747,7 @@ if ( $action === 'row-links' ) {
 			'text'   => '',
 			'target' => false,
 		);
-		if ( preg_match( '/<p class="abh-disc-main"><a class="abh-disc-link" href="([^"]+)" target="_blank" rel="noopener noreferrer" title="Search this edition on Google">(.*?)<\/a><\/p>/s', $html, $match ) ) {
+		if ( preg_match( '/<p class="abh-disc-main"><a class="abh-disc-link" href="([^"]+)" target="_blank" rel="noopener noreferrer" title="[^"]+">(.*?)<\/a><\/p>/s', $html, $match ) ) {
 			$row['linked'] = true;
 			$row['href']   = html_entity_decode( $match[1], ENT_QUOTES, 'UTF-8' );
 			$row['text']   = trim( wp_strip_all_tags( $match[2] ) );

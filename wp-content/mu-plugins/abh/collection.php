@@ -915,11 +915,7 @@ function abh_collection_markup( $user_id = 0 ) {
 		$html .= '</div><div class="abh-collection-rows">';
 		foreach ( $group['rows'] as $disc_id ) {
 			$html .= '<div class="abh-collection-row">';
-			$html .= '<div class="abh-collection-row-main"><p class="abh-collection-meta">' . abh_collection_disc_bits( $disc_id ) . '</p>';
-			if ( function_exists( 'abh_disc_trust_html' ) ) {
-				$html .= abh_disc_trust_html( $disc_id );
-			}
-			$html .= '</div>';
+			$html .= '<div class="abh-collection-row-main"><p class="abh-collection-meta">' . abh_collection_disc_bits( $disc_id ) . '</p></div>';
 			$html .= '<form class="abh-collection-remove" method="post" action="' . esc_url( $href ) . '#abh-discs" onsubmit="return window.confirm(\'Remove this edition from your collection?\');">';
 			$html .= '<input type="hidden" name="abh_disc_action" value="unown" />';
 			$html .= '<input type="hidden" name="abh_disc_movie" value="' . (int) $movie_id . '" />';

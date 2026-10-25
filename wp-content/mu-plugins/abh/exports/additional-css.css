@@ -1473,11 +1473,12 @@ body.admin-bar .saved-movie-poster {
 
 .abh-disc-card {
   display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 2px 8px;
+  flex-direction: column;
+  flex-wrap: nowrap;
+  align-items: stretch;
+  gap: 2px;
   margin: 0 !important;
-  padding: 7px 0 !important;
+  padding: 6px 0 !important;
   background: transparent;
   border-radius: 0;
   box-shadow: none !important;
@@ -1487,9 +1488,17 @@ body.admin-bar .saved-movie-poster {
 }
 
 .abh-disc-card + .abh-disc-card {
-  margin-top: 6px !important;
+  margin-top: 2px !important;
   padding-top: 6px !important;
   border-top: 1px solid rgba(42, 70, 87, 0.1);
+}
+
+.abh-disc-row {
+  display: flex;
+  align-items: baseline;
+  gap: 8px 12px;
+  width: 100%;
+  min-width: 0;
 }
 
 .abh-disc-card:has(.abh-disc-edit[open]) {
@@ -1512,6 +1521,12 @@ body.admin-bar .saved-movie-poster {
   color: #2A4657;
   font-size: 0.86rem;
   font-weight: 600;
+}
+
+.abh-disc-row .abh-disc-trust {
+  flex: 0 1 auto;
+  margin: 0 !important;
+  white-space: nowrap;
 }
 
 /* The row is the link, as a source row is: the page's ink at rest, gold and
@@ -1629,7 +1644,7 @@ body.admin-bar .saved-movie-poster {
 .abh-disc-actions {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px 12px;
+  gap: 4px 10px;
   align-items: baseline;
   margin: 0;
   flex: 1 1 100%;
