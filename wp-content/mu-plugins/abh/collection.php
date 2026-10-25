@@ -709,7 +709,8 @@ function abh_disc_correction_form_html( $disc, $movie_id ) {
 	$movie_id = (int) $movie_id;
 	$disc_id  = (int) $disc->ID;
 	$html     = '<details class="abh-disc-correct-box">';
-	$html    .= '<summary aria-label="Suggest a correction" data-tooltip="Suggest a correction">' . abh_collection_correction_icon() . '<span class="abh-disc-correct-label">Correct</span></summary>';
+	$icon     = function_exists( 'abh_disc_correct_icon' ) ? abh_disc_correct_icon() : abh_collection_correction_icon();
+	$html    .= '<summary aria-label="Suggest a correction" data-tooltip="Suggest a correction">' . $icon . '</summary>';
 	$html    .= '<form class="abh-disc-correct-form" method="post" action="' . esc_url( get_permalink( $movie_id ) ) . '#abh-discs">';
 	$html    .= '<div class="abh-disc-correct-head"><span>Correct this edition</span><button type="button" class="abh-disc-correct-close" aria-label="Close correction form">&times;</button></div>';
 	$html    .= '<input type="hidden" name="abh_disc_action" value="correct" />';
