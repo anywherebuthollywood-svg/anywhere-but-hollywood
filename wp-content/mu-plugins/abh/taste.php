@@ -434,6 +434,10 @@ function abh_taste_signature( $rows, $comments ) {
  * nothing. The pool is the whole catalog rather than the newest few hundred
  * "More Like This" samples, since taste has no single source film to start from.
  *
+ * What a recommendation promises is the page, not the prose: the url is the bare
+ * permalink and the payload's writeup flag is false when the writeup is a draft
+ * or held, so a film whose writeup waits is recommended as its catalog version.
+ *
  * @param array $films post id => facts, the member's own library.
  * @return int[]
  */

@@ -108,7 +108,7 @@ test.describe('taste', () => {
     await context.close();
   });
 
-  test('a catalog film with no writeup can be recommended, and a writeup wins a tie', async ({ page }) => {
+  test('a film without a writeup can be recommended, a writeup wins a tie, and a draft stays shut', async ({ page }) => {
     // Created here rather than in beforeAll so the earlier assertions run
     // against the member's real history, without fixture films in the pool.
     const fixture = wp('fixtures');
@@ -119,21 +119,40 @@ test.describe('taste', () => {
     expect(probe.catalog).toBeTruthy();
     const catalog = probe.catalog;
 
-    // The neighbour has no writeup at all, and the ranking still reaches it.
+    // The neighbour has no writeup at all, and the ranking still reaches it —
+    // inside the twelve tiles the member actually sees.
     expect(catalog.catalog_writeup).toBe(false);
     expect(catalog.catalog_rank).toBeGreaterThanOrEqual(0);
-    expect(catalog.catalog_rank).toBeLessThan(12);
+    expect(catalog.catalog_in_row).toBe(true);
 
     // Its page opens like any other film page — the promise the pool keeps.
     const response = await page.goto(catalog.catalog_url);
     expect(response.status()).toBe(200);
     await expect(page.locator('h1.entry-title')).toContainText(catalog.catalog_title);
 
-    // Two films with identical fingerprints, one carrying a writeup: the
-    // writeup comes first instead of the tie being settled by id.
+    // Two films with identical fingerprints, one carrying a writeup: the scores
+    // are the same and the writeup comes first instead of the tie going to id.
     expect(catalog.written_writeup).toBe(true);
     expect(catalog.bare_writeup).toBe(false);
+    expect(catalog.written_score).toBe(catalog.bare_score);
+    expect(catalog.written_rank).toBeGreaterThanOrEqual(0);
     expect(catalog.tie).toBe('written');
+
+    // A film whose writeup is still a draft is recommended by its catalog page,
+    // not by prose: the payload says there is no writeup to read, the link is
+    // the bare permalink, and the draft text reaches neither the payload nor
+    // the page a visitor lands on.
+    expect(catalog.draft_writeup).toBe(false);
+    expect(catalog.draft_rank).toBeGreaterThanOrEqual(0);
+    expect(catalog.draft_in_row).toBe(true);
+    expect(catalog.draft_leak).toBe(false);
+    expect(catalog.draft_url).not.toContain('abh_preview');
+
+    const draftResponse = await page.goto(catalog.draft_url);
+    expect(draftResponse.status()).toBe(200);
+    await expect(page.locator('h1.entry-title')).toContainText(catalog.draft_title);
+    // The catalog version, not the writeup: the draft text is not on the page.
+    expect(await page.content()).not.toContain(fixture.draft_token);
   });
 
   test('the REST route answers the owner and refuses everyone else', async ({ page }) => {

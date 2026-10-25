@@ -125,9 +125,10 @@ function abh_taste_test_label( $id ) {
  * without a writeup lands in the row depends on the member's neighbours that
  * day. So the fixture gives one film a genre pair nothing else in the catalog
  * carries — which makes it the closest neighbour by construction — and no
- * writeup at all.
+ * writeup at all. A film may also be given a writeup that is still a draft, to
+ * prove the row links its catalog page rather than the unpublished prose.
  */
-function abh_taste_test_film( $slug, $title, $genres, $director, $year, $poster, $writeup ) {
+function abh_taste_test_film( $slug, $title, $genres, $director, $year, $poster, $writeup, $draft = false ) {
 	$id = wp_insert_post(
 		array(
 			'post_type'    => 'movie',
@@ -148,6 +149,9 @@ function abh_taste_test_film( $slug, $title, $genres, $director, $year, $poster,
 	update_post_meta( $id, 'cf_poster_path', $poster );
 	if ( $writeup !== '' ) {
 		update_post_meta( $id, 'abh_editorial', $writeup );
+	}
+	if ( $draft ) {
+		update_post_meta( $id, 'abh_writeup_draft', '1' );
 	}
 	return (int) $id;
 }
@@ -357,20 +361,23 @@ if ( $action === 'fixtures' ) {
 		$poster = '/taste-probe.jpg';
 	}
 
-	// One genre pair, carried by four films: a source to rate, a catalog
-	// neighbour that must be recommended without a writeup, and two more with
+	// One genre pair, carried by five films: a source to rate, a catalog
+	// neighbour that must be recommended without a writeup, two more with
 	// identical fingerprints — one with a writeup, one without — so the
-	// tie-break is observable.
-	$genres  = 'Taste Probe Alpha, Taste Probe Beta';
-	$source  = abh_taste_test_film( '9900001', 'Taste Probe Source', $genres, 'Probe Ensemble', 1955, $poster, '' );
+	// tie-break is observable, and one whose writeup is a draft, so the row
+	// recommends the page without ever holding out the unpublished prose.
+	$genres = 'Taste Probe Alpha, Taste Probe Beta';
+	$token  = 'abhdraftprobe' . substr( md5( (string) $user->ID . microtime() ), 0, 6 );
+	$source = abh_taste_test_film( '9900001', 'Taste Probe Source', $genres, 'Probe Ensemble', 1955, $poster, '' );
 	$catalog = abh_taste_test_film( '9900002', 'Taste Probe Catalog Neighbour', $genres, 'Probe Ensemble', 1956, $poster, '' );
 	$written = abh_taste_test_film( '9900003', 'Taste Probe Tie Written', $genres, 'Probe Twin', 1970, $poster, 'A writeup written for the taste fixture, and long enough to count as one.' );
 	$bare    = abh_taste_test_film( '9900004', 'Taste Probe Tie Bare', $genres, 'Probe Twin', 1970, $poster, '' );
-	if ( ! $source || ! $catalog || ! $written || ! $bare ) {
+	$draft   = abh_taste_test_film( '9900005', 'Taste Probe Draft Hidden', $genres, 'Probe Ensemble', 1958, $poster, $token . ' is still a draft, and no visitor should read it.', true );
+	if ( ! $source || ! $catalog || ! $written || ! $bare || ! $draft ) {
 		echo "\nABH_JSON:" . wp_json_encode( array( 'error' => 'Could not create the catalog fixture films.' ) ) . "\n";
 		return;
 	}
-	update_option( 'abh_taste_test_fixture', array( $source, $catalog, $written, $bare ), false );
+	update_option( 'abh_taste_test_fixture', array( $source, $catalog, $written, $bare, $draft ), false );
 
 	$saved = abh_library_save(
 		$user->ID,
@@ -399,8 +406,13 @@ if ( $action === 'fixtures' ) {
 			'catalog'       => (int) $catalog,
 			'written'       => (int) $written,
 			'bare'          => (int) $bare,
+			'draft'         => (int) $draft,
 			'catalog_title' => 'Taste Probe Catalog Neighbour',
 			'catalog_url'   => (string) get_permalink( $catalog ),
+			'draft_title'   => 'Taste Probe Draft Hidden',
+			'draft_url'     => (string) get_permalink( $draft ),
+			// Planted in the draft writeup: no page a visitor can reach may show it.
+			'draft_token'   => $token,
 		)
 	) . "\n";
 	return;
@@ -431,35 +443,62 @@ if ( $action === 'probe' ) {
 	}
 	$encoded = wp_json_encode( $data );
 
-	// The catalog case, when the fixture films exist: a wider list so position is
-	// observable, and the tie pair's order.
+	// The catalog case, when the fixture films exist: a deep list so position is
+	// observable, the row the member actually sees, the tie pair's order, and
+	// whether a draft writeup stays shut.
 	$catalog = null;
 	$fixture = abh_taste_test_fixture_ids();
-	if ( count( $fixture ) === 4 ) {
-		list( $source_id, $neighbour_id, $written_id, $bare_id ) = $fixture;
-		$wide  = abh_taste_recommend( $user->ID, 60, true );
-		$by_id = array();
-		$order = array();
-		foreach ( $wide['items'] as $index => $item ) {
+	if ( count( $fixture ) === 5 ) {
+		list( $source_id, $neighbour_id, $written_id, $bare_id, $draft_id ) = $fixture;
+		// The endpoint clamps to 24, which is right for a row and too short to
+		// see a tie at rank 25, so read the ranker directly for the order and
+		// keep the endpoint's answer for what is in the row.
+		$deep   = abh_taste_rank( $profile, 120 );
+		$by_id  = array();
+		$order  = array();
+		$scores = array();
+		foreach ( $deep as $index => $item ) {
 			$by_id[ (int) $item['id'] ] = $item;
 			$order[ (int) $item['id'] ] = (int) $index;
+			$scores[ (int) $item['id'] ] = (float) $item['score'];
+		}
+		$in_row = array();
+		foreach ( $data['items'] as $item ) {
+			$in_row[ (int) $item['id'] ] = true;
 		}
 		$tie = 'missing';
 		if ( isset( $order[ $written_id ], $order[ $bare_id ] ) ) {
 			$tie = $order[ $written_id ] < $order[ $bare_id ] ? 'written' : 'bare';
 		}
+		$draft_text  = trim( (string) get_post_meta( $draft_id, 'abh_editorial', true ) );
+		$draft_parts = explode( ' ', $draft_text );
+		$draft_token = (string) $draft_parts[0];
 		$catalog = array(
 			'catalog_id'      => $neighbour_id,
 			'catalog_rank'    => isset( $order[ $neighbour_id ] ) ? $order[ $neighbour_id ] : -1,
+			'catalog_in_row'  => isset( $in_row[ $neighbour_id ] ),
 			'catalog_writeup' => isset( $by_id[ $neighbour_id ] ) ? (bool) $by_id[ $neighbour_id ]['writeup'] : null,
 			'catalog_url'     => (string) get_permalink( $neighbour_id ),
 			'catalog_title'   => (string) get_the_title( $neighbour_id ),
 			'written_rank'    => isset( $order[ $written_id ] ) ? $order[ $written_id ] : -1,
 			'bare_rank'       => isset( $order[ $bare_id ] ) ? $order[ $bare_id ] : -1,
+			'written_score'   => isset( $scores[ $written_id ] ) ? $scores[ $written_id ] : null,
+			'bare_score'      => isset( $scores[ $bare_id ] ) ? $scores[ $bare_id ] : null,
 			'written_writeup' => isset( $by_id[ $written_id ] ) ? (bool) $by_id[ $written_id ]['writeup'] : null,
 			'bare_writeup'    => isset( $by_id[ $bare_id ] ) ? (bool) $by_id[ $bare_id ]['writeup'] : null,
 			'tie'             => $tie,
-			'wide_count'      => count( $wide['items'] ),
+			'deep_count'      => count( $deep ),
+			// A draft is recommended as the film page, never as the prose: the
+			// payload says "no writeup", the url is the bare permalink, and the
+			// draft text is nowhere in what the owner is served.
+			'draft_id'        => $draft_id,
+			'draft_rank'      => isset( $order[ $draft_id ] ) ? $order[ $draft_id ] : -1,
+			'draft_in_row'    => isset( $in_row[ $draft_id ] ),
+			'draft_writeup'   => isset( $by_id[ $draft_id ] ) ? (bool) $by_id[ $draft_id ]['writeup'] : null,
+			'draft_url'       => isset( $by_id[ $draft_id ] ) ? (string) $by_id[ $draft_id ]['url'] : '',
+			'draft_title'     => (string) get_the_title( $draft_id ),
+			'draft_token'     => $draft_token,
+			'draft_leak'      => $draft_token !== '' && strpos( $encoded . "\n" . wp_json_encode( $deep ), $draft_token ) !== false,
 		);
 	}
 

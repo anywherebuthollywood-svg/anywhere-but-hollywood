@@ -64,7 +64,9 @@ It is not allowed to do anything else. Concretely:
 
 - `abh_taste_item_payload()` is a field whitelist: id, title, year, tmdb, url,
   poster, writeup, score, reason, reasons. Notes are not in it, and a new signal
-  cannot join the payload by accident.
+  cannot join the payload by accident. `writeup` means "a reader can open one
+  today" — it is `false` for a film whose writeup is a draft or held, so a
+  catalog film is never advertised as something to read.
 - The cache stores that payload and nothing else.
 - `abh_taste_recommend()` refuses any user id but the current one, so the REST
   route has no user parameter to point somewhere else, and the row renders
@@ -86,7 +88,10 @@ must appear nowhere in the page HTML or the REST body.
    gate left is that the page has a *face*: a poster the card can show, or a
    writeup to read. A film whose writeup is still a draft or held for a date is in
    the pool too, because the film page is public either way and only the writeup
-   is waiting.
+   is waiting — and what is recommended is the page, never the prose: the url is
+   the bare permalink and `writeup` is `false`, so nothing in the row points at
+   a writeup a reader cannot open. Draft prose reaches a browser only under
+   `?abh_preview=1`, and only for someone who can compose (`abh_movie_previewing()`).
 3. **The score.** Each candidate is scored against each seed with the existing
    fingerprint score, multiplied by the seed's weight. Candidates with nothing in
    common with any seed are dropped before scoring, which keeps the idf pass off
@@ -156,11 +161,12 @@ adds a watchlist row, rates one film one star, comments on the first film, and
 picks the film the ranking ought to reach — a neighbour sharing at least two
 genres with the seeds.
 
-The last test then seeds four films of its own, because the catalog case cannot
+The last test then seeds five films of its own, because the catalog case cannot
 be proved from the site's films: whether a film without a writeup lands in the
-row depends on the member's neighbours that day. One of the four is rated; one
-is its closest neighbour with no `abh_editorial` at all; the other two are twins
-with identical fingerprints, one with a writeup and one without. The films are
+row depends on the member's neighbours that day. One of the five is rated; one
+is its closest neighbour with no `abh_editorial` at all; two are twins with
+identical fingerprints, one with a writeup and one without; and the fifth carries
+a writeup flagged `abh_writeup_draft` with a planted token in it. The films are
 deleted with the member.
 
 The spec asserts five things: the expected neighbour is in the row and nothing
@@ -168,7 +174,9 @@ from the library is; the owner sees the row while a visitor to the same profile
 does not; the planted token appears nowhere in the page or the payload; a film
 with no writeup is recommended and its page opens; and the REST route answers
 the nonce-authenticated owner while refusing an anonymous caller. Two films with
-the same score settle on the writeup rather than on the post id.
+the same score settle on the writeup rather than on the post id. The draft film
+is recommended by its bare permalink with `writeup: false`, and its page opens
+on the catalog version with the draft token nowhere in the markup.
 
 ```
 npx playwright test tests/taste.spec.js --project=chromium
