@@ -44,9 +44,9 @@ the check.
 Live is not a copy of this repo, so deploy the file you changed rather than the
 folder it lives in. The visitor half of the sources work -- `claude-draft.php`,
 `dark-mode.css` and `movie-page.php` -- is committed and merged into `main`. The
-latest deploy -- the member's account menu sits in the masthead above the sticky
-nav, the Watchlist link holds the end of the gold pill, and an open header or
-library dropdown closes on an outside click -- is tagged
+latest deploy -- each physical-media row is a source link with Correct on the
+same line, and the public Unverified badge is off until the states are ready --
+is tagged `live-2026-10-24-disc-rows`; the header-menu deploy remains
 `live-2026-10-24-header-menus`; the Sources heading deploy remains
 `live-2026-10-22-sources-heading`, the physical-media row-links deploy remains
 `live-2026-10-22-row-links`, the sources deploy remains
@@ -58,13 +58,8 @@ it would replace Live's posts and users with the local site's, test fixtures
 included.
 
 The edition-identity commit `97f146c9` and the member-collection commit
-`095e1fe8` are on `physical-media-improvements-2026-10-23`. Both are local only:
-nothing has been pushed, tagged, or deployed. `095e1fe8` adds
-`wp-content/mu-plugins/abh/collection.php` (the `wp_abh_collection` table,
-`abh_correction` queue, ownership, contribution counts, and the collection and
-missing-editions views) and wires it into `abh-site.php`, `discs.php`,
-`library.php`, and `profile.php`. Deploying it means those five files, not the
-folder.
+`095e1fe8` are on `main`. Collection can be switched off in Settings → ABH
+without taking the catalog or per-row Correct with it.
 
 Check for drift before deploying. It is cheap and it moves:
 
