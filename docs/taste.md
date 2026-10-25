@@ -24,7 +24,7 @@ films they did not, and show what comes top with the reason attached.
 | Ratings, watch state, viewings, notes | `abh_library`, `abh_library_viewings` (library-store.php) |
 | Public comments on films | `wp_comments`, plus the site's own approval and sorting layers |
 | Film fingerprint and similarity score | `abh_movie_related_fingerprint()`, `abh_movie_related_df()`, `abh_movie_related_fingerprint_score()` (fb-visit.php) |
-| The pool's readiness gate | `abh_movie_has_writeup()`, `abh_writeup_is_draft()`, `abh_writeup_is_held()` (editorial.php) |
+| The catalog / writeup distinction | `abh_movie_is_catalog()`, `abh_movie_has_writeup()`, `abh_writeup_is_draft()`, `abh_writeup_is_held()` (editorial.php) |
 | Ranker, payload, row, route | `taste.php` |
 
 ## The signals
@@ -63,8 +63,8 @@ meant to be read by anyone else. It is allowed to do two things:
 It is not allowed to do anything else. Concretely:
 
 - `abh_taste_item_payload()` is a field whitelist: id, title, year, tmdb, url,
-  poster, score, reason, reasons. Notes are not in it, and a new signal cannot
-  join the payload by accident.
+  poster, writeup, score, reason, reasons. Notes are not in it, and a new signal
+  cannot join the payload by accident.
 - The cache stores that payload and nothing else.
 - `abh_taste_recommend()` refuses any user id but the current one, so the REST
   route has no user parameter to point somewhere else, and the row renders
@@ -80,10 +80,13 @@ must appear nowhere in the page HTML or the REST body.
 
 1. **Seeds.** The member's six strongest positive films. Dislikes are kept
    separately and are never seeds.
-2. **The pool.** Every published film carrying a readable writeup — not draft,
-   not held — minus everything already in the member's library. The gate is the
-   same one "More Like This" uses: a recommendation is a promise that the page is
-   worth opening.
+2. **The pool.** Every published film not already in the member's library — with
+   or without a writeup. A catalog film has a page (the disc shelf, the search
+   entry, the film behind a library row), so it is a page worth opening; the only
+   gate left is that the page has a *face*: a poster the card can show, or a
+   writeup to read. A film whose writeup is still a draft or held for a date is in
+   the pool too, because the film page is public either way and only the writeup
+   is waiting.
 3. **The score.** Each candidate is scored against each seed with the existing
    fingerprint score, multiplied by the seed's weight. Candidates with nothing in
    common with any seed are dropped before scoring, which keeps the idf pass off
@@ -96,6 +99,14 @@ must appear nowhere in the page HTML or the REST body.
 6. **The reason.** The seed that contributed most, named with the fact that
    earned it ("Because you rated The Cremator (1969) 5 stars"), plus one theme
    line ("Drama is a genre you return to").
+
+A writeup earns a film nothing in the score. It settles a dead heat: two films
+with the same fingerprint and the same seed weight put the one with a writeup to
+read first. Of the 473 films in the catalog, 249 carry a writeup a reader can
+open today, 74 have one still in the draft pile or held for a date, and 150 have
+none at all — and the row mixes all three, which is the point. A member who rates
+a disc-only film 5 stars should see its neighbours, not only its
+better-documented ones.
 
 The result is cached in a transient keyed by member and validated against a hash
 of every row, comment and note the ranking read. A rating saved a second ago
@@ -130,9 +141,9 @@ privacy-preserving list into a leak.
 - **No TMDB calls.** Everything comes from meta already stored on the film.
 - **No learning from clicks.** Opening a recommendation does not feed back into
   the ranking yet; that needs a decision about retention first.
-- **No site-wide pool cache.** The pool is fingerprinted per cold read. At 473
-  films that is ~70ms; a shared cache keyed by the pool's own signature is the
-  obvious next step if the catalog grows an order of magnitude.
+- **No site-wide pool cache.** The pool is fingerprinted per cold read. With 470
+  candidates that is ~110ms; a shared cache keyed by the pool's own signature is
+  the obvious next step if the catalog grows an order of magnitude.
 - **No tuning UI.** The weights are constants in code, on purpose: a knob nobody
   has calibrated is worse than a weight someone can read and change in review.
 
@@ -145,11 +156,19 @@ adds a watchlist row, rates one film one star, comments on the first film, and
 picks the film the ranking ought to reach — a neighbour sharing at least two
 genres with the seeds.
 
-The spec asserts four things: the expected neighbour is in the row and nothing
+The last test then seeds four films of its own, because the catalog case cannot
+be proved from the site's films: whether a film without a writeup lands in the
+row depends on the member's neighbours that day. One of the four is rated; one
+is its closest neighbour with no `abh_editorial` at all; the other two are twins
+with identical fingerprints, one with a writeup and one without. The films are
+deleted with the member.
+
+The spec asserts five things: the expected neighbour is in the row and nothing
 from the library is; the owner sees the row while a visitor to the same profile
-does not; the planted token appears nowhere in the page or the payload; and the
-REST route answers the nonce-authenticated owner while refusing an anonymous
-caller.
+does not; the planted token appears nowhere in the page or the payload; a film
+with no writeup is recommended and its page opens; and the REST route answers
+the nonce-authenticated owner while refusing an anonymous caller. Two films with
+the same score settle on the writeup rather than on the post id.
 
 ```
 npx playwright test tests/taste.spec.js --project=chromium

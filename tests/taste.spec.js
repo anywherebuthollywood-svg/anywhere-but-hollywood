@@ -108,6 +108,34 @@ test.describe('taste', () => {
     await context.close();
   });
 
+  test('a catalog film with no writeup can be recommended, and a writeup wins a tie', async ({ page }) => {
+    // Created here rather than in beforeAll so the earlier assertions run
+    // against the member's real history, without fixture films in the pool.
+    const fixture = wp('fixtures');
+    expect(fixture.error).toBeUndefined();
+
+    const probe = wp('probe');
+    expect(probe.error).toBeUndefined();
+    expect(probe.catalog).toBeTruthy();
+    const catalog = probe.catalog;
+
+    // The neighbour has no writeup at all, and the ranking still reaches it.
+    expect(catalog.catalog_writeup).toBe(false);
+    expect(catalog.catalog_rank).toBeGreaterThanOrEqual(0);
+    expect(catalog.catalog_rank).toBeLessThan(12);
+
+    // Its page opens like any other film page — the promise the pool keeps.
+    const response = await page.goto(catalog.catalog_url);
+    expect(response.status()).toBe(200);
+    await expect(page.locator('h1.entry-title')).toContainText(catalog.catalog_title);
+
+    // Two films with identical fingerprints, one carrying a writeup: the
+    // writeup comes first instead of the tie being settled by id.
+    expect(catalog.written_writeup).toBe(true);
+    expect(catalog.bare_writeup).toBe(false);
+    expect(catalog.tie).toBe('written');
+  });
+
   test('the REST route answers the owner and refuses everyone else', async ({ page }) => {
     const anonymous = await page.request.get('/wp-json/abh/v1/taste');
     expect(anonymous.status()).toBe(401);

@@ -15,6 +15,10 @@ if ( ! defined( 'ABSPATH' ) ) {
  * page row agree about what counts as similar — a shared director, a shared
  * country, a shared collection, a genre that is rare in the catalog.
  *
+ * The pool is the catalog, not the shelf of written-up films: a published film
+ * page is worth opening whether or not an editor has written it up yet, so a
+ * disc-only film can be recommended (see abh_taste_candidates()).
+ *
  * The private note is deliberately the quiet signal. It can add weight to the
  * film it is attached to, and a genre or country the member names in writing
  * can be raised a little, but no note text, excerpt, word or length ever leaves
@@ -24,7 +28,12 @@ if ( ! defined( 'ABSPATH' ) ) {
  */
 
 define( 'ABH_TASTE_CACHE_TTL', 12 * HOUR_IN_SECONDS );
-define( 'ABH_TASTE_MAX_POOL', 600 );
+// Bumped whenever the payload gains or loses a field, so a row cached before the
+// change is never served in the old shape.
+define( 'ABH_TASTE_CACHE_VERSION', 2 );
+// The pool is the whole catalog, so this ceiling is a guard against a runaway
+// query rather than a sampling strategy: it truncates nothing at 473 films.
+define( 'ABH_TASTE_MAX_POOL', 1200 );
 define( 'ABH_TASTE_MAX_SEEDS', 6 );
 define( 'ABH_TASTE_MAX_AVOID', 3 );
 define( 'ABH_TASTE_MAX_TOPIC_FILMS', 40 );
@@ -411,14 +420,19 @@ function abh_taste_signature( $rows, $comments ) {
 }
 
 /**
- * Films that could be recommended: published, carrying a writeup, and ready to
- * be read.
+ * Films that could be recommended: the catalog, not only the films that already
+ * carry a writeup.
  *
- * The gate is the one "More Like This" already uses — a published writeup that
- * is neither draft nor held — because a recommendation is a promise that the
- * page is worth opening. The pool is the whole catalog rather than the newest
- * few hundred the related row samples, since taste has no single source film to
- * start from.
+ * A published movie post is a page — the disc shelf, the search entry, the film
+ * a member opens from a row — and it stays readable while its writeup is still a
+ * draft or held for a date. editorial.php already has a word for that state,
+ * abh_movie_is_catalog(), so a film without a writeup is a recommendation the
+ * same way it is a search result: the page exists and opens.
+ *
+ * The one gate left is that the page has a face: a poster the card can show, or
+ * a writeup to read. A stub with neither is a card with no picture opening onto
+ * nothing. The pool is the whole catalog rather than the newest few hundred
+ * "More Like This" samples, since taste has no single source film to start from.
  *
  * @param array $films post id => facts, the member's own library.
  * @return int[]
@@ -437,13 +451,6 @@ function abh_taste_candidates( $films ) {
 			'orderby'                => 'date',
 			'order'                  => 'DESC',
 			'post__not_in'           => $exclude,
-			'meta_query'             => array(
-				array(
-					'key'     => 'abh_editorial',
-					'value'   => '',
-					'compare' => '!=',
-				),
-			),
 		)
 	);
 	$skip = array_fill_keys( $exclude, true );
@@ -457,18 +464,59 @@ function abh_taste_candidates( $films ) {
 	if ( ! $ids ) {
 		return array();
 	}
-	update_meta_cache( 'post', $ids );
+	// The meta below is read film by film; prime it, and the post rows the
+	// writeup test reads, in two queries rather than two per film.
+	_prime_post_caches( $ids, false, true );
 	$candidates = array();
 	foreach ( $ids as $id ) {
-		if ( function_exists( 'abh_writeup_is_draft' ) && abh_writeup_is_draft( $id ) ) {
-			continue;
-		}
-		if ( function_exists( 'abh_writeup_is_held' ) && abh_writeup_is_held( $id ) ) {
+		if ( ! abh_taste_page_has_face( $id ) ) {
 			continue;
 		}
 		$candidates[] = $id;
 	}
 	return $candidates;
+}
+
+/**
+ * Is there something to see when the card is clicked?
+ *
+ * A poster, or a writeup to read. The poster is read from the same meta
+ * abh_taste_item_payload() resolves, so the gate and the tile agree about
+ * whether a film has a picture.
+ */
+function abh_taste_page_has_face( $id ) {
+	$id = (int) $id;
+	if ( abh_taste_has_writeup( $id ) ) {
+		return true;
+	}
+	if ( trim( (string) get_post_meta( $id, 'cf_poster_path', true ) ) !== '' ) {
+		return true;
+	}
+	return trim( (string) get_post_meta( $id, 'cf_poster_url', true ) ) !== '';
+}
+
+/**
+ * Does this film carry a writeup a reader can open right now?
+ *
+ * No longer the pool's gate — a catalog film is a fine recommendation — but it
+ * splits a tie in the ranking, and it is what tells the app whether it is
+ * linking to a writeup or to a film page.
+ */
+function abh_taste_has_writeup( $id ) {
+	$id = (int) $id;
+	if ( get_post_status( $id ) !== 'publish' ) {
+		return false;
+	}
+	if ( ! function_exists( 'abh_movie_has_writeup' ) || ! abh_movie_has_writeup( $id ) ) {
+		return false;
+	}
+	if ( function_exists( 'abh_writeup_is_draft' ) && abh_writeup_is_draft( $id ) ) {
+		return false;
+	}
+	if ( function_exists( 'abh_writeup_is_held' ) && abh_writeup_is_held( $id ) ) {
+		return false;
+	}
+	return true;
 }
 
 /**
@@ -501,6 +549,9 @@ function abh_taste_reason_for( $facts, $title ) {
  * strongest dislikes, so one bad night cannot outvote six good ones — and a
  * disliked director pushes his other films down rather than merely failing to
  * push anything up.
+ *
+ * The pool includes films with no writeup (see abh_taste_candidates()); when two
+ * films score exactly the same the one with a writeup to read comes first.
  *
  * @return array ranked items, already in the payload shape.
  */
@@ -599,10 +650,11 @@ function abh_taste_rank( $profile, $limit ) {
 			continue;
 		}
 		$scored[] = array(
-			'id'    => (int) $id,
-			'score' => $score,
-			'seed'  => $best_seed,
-			'topic' => $topic,
+			'id'      => (int) $id,
+			'score'   => $score,
+			'seed'    => $best_seed,
+			'topic'   => $topic,
+			'writeup' => abh_taste_has_writeup( $id ),
 		);
 	}
 
@@ -610,6 +662,12 @@ function abh_taste_rank( $profile, $limit ) {
 		$scored,
 		function ( $a, $b ) {
 			if ( abs( $a['score'] - $b['score'] ) < 0.0001 ) {
+				// A dead heat goes to the film with a writeup to read, so the
+				// catalog-only films join the row on their own merit rather than
+				// displacing the films a member can actually read about.
+				if ( $a['writeup'] !== $b['writeup'] ) {
+					return $b['writeup'] <=> $a['writeup'];
+				}
 				return $b['id'] <=> $a['id'];
 			}
 			return $b['score'] <=> $a['score'];
@@ -662,7 +720,9 @@ function abh_taste_rank( $profile, $limit ) {
  *
  * A whitelist, deliberately: notes are not in it, and no future signal joins
  * the payload by accident. The REST route and the markup read this and nothing
- * else.
+ * else. Everything here is a public fact about the film: its title, year, TMDB
+ * id, URL, poster, whether its page carries a writeup, and the reason it was
+ * picked.
  */
 function abh_taste_item_payload( $id, $score, $reasons ) {
 	$id = (int) $id;
@@ -685,6 +745,9 @@ function abh_taste_item_payload( $id, $score, $reasons ) {
 		'tmdb'    => (string) get_post_field( 'post_name', $id ),
 		'url'     => (string) get_permalink( $id ),
 		'poster'  => $poster,
+		// Whether the page opens onto a writeup or onto the shelf. A public
+		// fact about the film, so the app can label the link honestly.
+		'writeup' => abh_taste_has_writeup( $id ),
 		'score'   => (int) round( (float) $score ),
 		'reason'  => $reasons ? (string) $reasons[0] : '',
 		'reasons' => $reasons,
@@ -720,7 +783,7 @@ function abh_taste_recommend( $user_id, $limit = ABH_TASTE_LIMIT_DEFAULT, $fresh
 	}
 
 	$profile = abh_taste_profile( $user_id );
-	$key     = 'abh_taste_u' . $user_id;
+	$key     = abh_taste_cache_key( $user_id );
 	$cached           = get_transient( $key );
 	if ( ! $fresh && is_array( $cached ) && isset( $cached['sig'], $cached['items'] ) && $cached['sig'] === $profile['signature'] ) {
 		return array(
@@ -754,13 +817,21 @@ function abh_taste_recommend( $user_id, $limit = ABH_TASTE_LIMIT_DEFAULT, $fresh
 }
 
 /**
+ * The transient name for a member's row. The version is in the name so a change
+ * to the payload shape expires every old entry at once.
+ */
+function abh_taste_cache_key( $user_id ) {
+	return 'abh_taste_u' . ABH_TASTE_CACHE_VERSION . '_' . (int) $user_id;
+}
+
+/**
  * Drop the cached row. Nothing has to call this — the signature check already
  * catches every change — but a test or a debug page may want a clean read.
  */
 function abh_taste_forget( $user_id = 0 ) {
 	$user_id = (int) $user_id ? (int) $user_id : get_current_user_id();
 	if ( $user_id > 0 ) {
-		delete_transient( 'abh_taste_u' . $user_id );
+		delete_transient( abh_taste_cache_key( $user_id ) );
 	}
 }
 

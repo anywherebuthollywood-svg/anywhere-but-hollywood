@@ -66,7 +66,8 @@ function abh_taste_test_reset( $user_id ) {
 
 /**
  * The pool the ranking can draw from, in catalog order, films with a readable
- * writeup and at least one genre.
+ * writeup and at least one genre. Seeds stay on writeup films so the harness is
+ * independent of the ranking's own pool rule.
  */
 function abh_taste_test_pool() {
 	$ids = get_posts(
@@ -117,6 +118,53 @@ function abh_taste_test_label( $id ) {
 	return $label['year'] !== '' ? $title . ' (' . $label['year'] . ')' : $title;
 }
 
+/**
+ * A film built for one assertion, then deleted.
+ *
+ * The catalog case cannot be proved from the site's own films: whether a film
+ * without a writeup lands in the row depends on the member's neighbours that
+ * day. So the fixture gives one film a genre pair nothing else in the catalog
+ * carries — which makes it the closest neighbour by construction — and no
+ * writeup at all.
+ */
+function abh_taste_test_film( $slug, $title, $genres, $director, $year, $poster, $writeup ) {
+	$id = wp_insert_post(
+		array(
+			'post_type'    => 'movie',
+			'post_status'  => 'publish',
+			'post_title'   => $title,
+			'post_name'    => $slug,
+			'post_content' => '',
+		),
+		true
+	);
+	if ( is_wp_error( $id ) || ! $id ) {
+		return 0;
+	}
+	update_post_meta( $id, 'cf_movie_name', $title );
+	update_post_meta( $id, 'cf_release_year', (string) $year );
+	update_post_meta( $id, 'cf_genres', $genres );
+	update_post_meta( $id, 'cf_director', $director );
+	update_post_meta( $id, 'cf_poster_path', $poster );
+	if ( $writeup !== '' ) {
+		update_post_meta( $id, 'abh_editorial', $writeup );
+	}
+	return (int) $id;
+}
+
+function abh_taste_test_delete_fixtures() {
+	foreach ( (array) get_option( 'abh_taste_test_fixture', array() ) as $id ) {
+		if ( get_post( (int) $id ) ) {
+			wp_delete_post( (int) $id, true );
+		}
+	}
+	delete_option( 'abh_taste_test_fixture' );
+}
+
+function abh_taste_test_fixture_ids() {
+	return array_map( 'intval', (array) get_option( 'abh_taste_test_fixture', array() ) );
+}
+
 if ( $action === 'seed' ) {
 	$user = abh_taste_test_user( $login, $pass );
 	if ( ! $user ) {
@@ -124,6 +172,8 @@ if ( $action === 'seed' ) {
 		return;
 	}
 	abh_taste_test_reset( $user->ID );
+	// A previous run that died mid-test may have left its fixture films behind.
+	abh_taste_test_delete_fixtures();
 	update_user_meta( $user->ID, 'abh_profile_public', '1' );
 
 	$pool = abh_taste_test_pool();
@@ -292,6 +342,70 @@ if ( $action === 'seed' ) {
 }
 
 
+if ( $action === 'fixtures' ) {
+	$user = get_user_by( 'login', $login );
+	if ( ! $user ) {
+		echo "\nABH_JSON:" . wp_json_encode( array( 'error' => 'Seed the taste member first.' ) ) . "\n";
+		return;
+	}
+	abh_taste_test_delete_fixtures();
+
+	// A real poster from the catalog, so the fixture tiles look like the rest.
+	$pool   = abh_taste_test_pool();
+	$poster = $pool ? trim( (string) get_post_meta( $pool[0], 'cf_poster_path', true ) ) : '';
+	if ( $poster === '' ) {
+		$poster = '/taste-probe.jpg';
+	}
+
+	// One genre pair, carried by four films: a source to rate, a catalog
+	// neighbour that must be recommended without a writeup, and two more with
+	// identical fingerprints — one with a writeup, one without — so the
+	// tie-break is observable.
+	$genres  = 'Taste Probe Alpha, Taste Probe Beta';
+	$source  = abh_taste_test_film( '9900001', 'Taste Probe Source', $genres, 'Probe Ensemble', 1955, $poster, '' );
+	$catalog = abh_taste_test_film( '9900002', 'Taste Probe Catalog Neighbour', $genres, 'Probe Ensemble', 1956, $poster, '' );
+	$written = abh_taste_test_film( '9900003', 'Taste Probe Tie Written', $genres, 'Probe Twin', 1970, $poster, 'A writeup written for the taste fixture, and long enough to count as one.' );
+	$bare    = abh_taste_test_film( '9900004', 'Taste Probe Tie Bare', $genres, 'Probe Twin', 1970, $poster, '' );
+	if ( ! $source || ! $catalog || ! $written || ! $bare ) {
+		echo "\nABH_JSON:" . wp_json_encode( array( 'error' => 'Could not create the catalog fixture films.' ) ) . "\n";
+		return;
+	}
+	update_option( 'abh_taste_test_fixture', array( $source, $catalog, $written, $bare ), false );
+
+	$saved = abh_library_save(
+		$user->ID,
+		array(
+			'tmdb_id'       => '9900001',
+			'movie_post_id' => (int) $source,
+			'rating'        => 5,
+			'watched'       => 1,
+			'viewings'      => array(
+				array(
+					'watched_at' => gmdate( 'Y-m-d' ),
+					'format'     => 'Blu-Ray',
+				),
+			),
+		)
+	);
+	if ( is_wp_error( $saved ) ) {
+		echo "\nABH_JSON:" . wp_json_encode( array( 'error' => $saved->get_error_message() ) ) . "\n";
+		return;
+	}
+
+	echo "\nABH_JSON:" . wp_json_encode(
+		array(
+			'ok'            => true,
+			'source'        => (int) $source,
+			'catalog'       => (int) $catalog,
+			'written'       => (int) $written,
+			'bare'          => (int) $bare,
+			'catalog_title' => 'Taste Probe Catalog Neighbour',
+			'catalog_url'   => (string) get_permalink( $catalog ),
+		)
+	) . "\n";
+	return;
+}
+
 if ( $action === 'probe' ) {
 	$user = get_user_by( 'login', $login );
 	if ( ! $user ) {
@@ -317,6 +431,38 @@ if ( $action === 'probe' ) {
 	}
 	$encoded = wp_json_encode( $data );
 
+	// The catalog case, when the fixture films exist: a wider list so position is
+	// observable, and the tie pair's order.
+	$catalog = null;
+	$fixture = abh_taste_test_fixture_ids();
+	if ( count( $fixture ) === 4 ) {
+		list( $source_id, $neighbour_id, $written_id, $bare_id ) = $fixture;
+		$wide  = abh_taste_recommend( $user->ID, 60, true );
+		$by_id = array();
+		$order = array();
+		foreach ( $wide['items'] as $index => $item ) {
+			$by_id[ (int) $item['id'] ] = $item;
+			$order[ (int) $item['id'] ] = (int) $index;
+		}
+		$tie = 'missing';
+		if ( isset( $order[ $written_id ], $order[ $bare_id ] ) ) {
+			$tie = $order[ $written_id ] < $order[ $bare_id ] ? 'written' : 'bare';
+		}
+		$catalog = array(
+			'catalog_id'      => $neighbour_id,
+			'catalog_rank'    => isset( $order[ $neighbour_id ] ) ? $order[ $neighbour_id ] : -1,
+			'catalog_writeup' => isset( $by_id[ $neighbour_id ] ) ? (bool) $by_id[ $neighbour_id ]['writeup'] : null,
+			'catalog_url'     => (string) get_permalink( $neighbour_id ),
+			'catalog_title'   => (string) get_the_title( $neighbour_id ),
+			'written_rank'    => isset( $order[ $written_id ] ) ? $order[ $written_id ] : -1,
+			'bare_rank'       => isset( $order[ $bare_id ] ) ? $order[ $bare_id ] : -1,
+			'written_writeup' => isset( $by_id[ $written_id ] ) ? (bool) $by_id[ $written_id ]['writeup'] : null,
+			'bare_writeup'    => isset( $by_id[ $bare_id ] ) ? (bool) $by_id[ $bare_id ]['writeup'] : null,
+			'tie'             => $tie,
+			'wide_count'      => count( $wide['items'] ),
+		);
+	}
+
 	echo "\nABH_JSON:" . wp_json_encode(
 		array(
 			'ok'            => true,
@@ -330,6 +476,7 @@ if ( $action === 'probe' ) {
 			'library_ids'   => array_map( 'intval', array_keys( $profile['films'] ) ),
 			// A different user id must never rank, even while this one is signed in.
 			'foreign_basis' => (string) abh_taste_recommend( 999999, 12 )['basis'],
+			'catalog'       => $catalog,
 		)
 	) . "\n";
 	return;
@@ -337,6 +484,7 @@ if ( $action === 'probe' ) {
 
 if ( $action === 'cleanup' ) {
 	require_once ABSPATH . 'wp-admin/includes/user.php';
+	abh_taste_test_delete_fixtures();
 	$user = get_user_by( 'login', $login );
 	if ( $user ) {
 		abh_taste_test_reset( $user->ID );
