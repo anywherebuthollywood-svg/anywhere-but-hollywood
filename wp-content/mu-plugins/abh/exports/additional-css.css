@@ -1641,6 +1641,53 @@ body.admin-bar .saved-movie-poster {
   padding-right: 60px !important;
 }
 
+.abh-disc-card--correct {
+  position: relative;
+  padding-right: 40px !important;
+}
+
+.abh-disc-correct-box {
+  position: absolute;
+  top: 5px;
+  right: 4px;
+  z-index: 4;
+  margin: 0;
+}
+
+.abh-disc-correct-box > summary {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: #D48B1F;
+  line-height: 1;
+  cursor: pointer;
+  list-style: none;
+}
+
+.abh-disc-correct-box > summary::-webkit-details-marker {
+  display: none;
+}
+
+.abh-disc-correct-box > summary svg {
+  display: block;
+  width: 22px;
+  height: 22px;
+}
+
+.abh-disc-correct-box > summary:hover,
+.abh-disc-correct-box > summary:focus-visible,
+.abh-disc-correct-box[open] > summary {
+  background: rgba(212, 139, 31, 0.14);
+  color: #D48B1F;
+}
+
 .abh-disc-actions {
   display: flex;
   flex-wrap: wrap;
@@ -1732,6 +1779,7 @@ body.admin-bar .saved-movie-poster {
 
 /* The words the controls used to show, now on hover and keyboard focus. */
 .abh-disc-edit > summary::after,
+.abh-disc-correct-box > summary::after,
 .abh-disc-remove button::after {
   content: attr(data-tooltip);
   position: absolute;
@@ -1754,6 +1802,8 @@ body.admin-bar .saved-movie-poster {
 
 .abh-disc-edit > summary:hover::after,
 .abh-disc-edit > summary:focus-visible::after,
+.abh-disc-correct-box > summary:hover::after,
+.abh-disc-correct-box > summary:focus-visible::after,
 .abh-disc-remove button:hover::after,
 .abh-disc-remove button:focus-visible::after {
   opacity: 1;
