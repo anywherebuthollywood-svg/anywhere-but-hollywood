@@ -1,0 +1,908 @@
+<?php
+if ( ! defined( 'ABSPATH' ) ) {
+	exit;
+}
+
+/**
+ * Taste — what a member's own history says they will like next.
+ *
+ * The ranking is built only from what the member did on this site, strongest
+ * signal first: a star rating, a viewing logged for a film, a film added to the
+ * watchlist, a public comment on the film, and a private note kept against it.
+ *
+ * Relatedness between two films is not computed here. It is the fingerprint
+ * score "More Like This" already uses (fb-visit.php), so a taste row and a film
+ * page row agree about what counts as similar — a shared director, a shared
+ * country, a shared collection, a genre that is rare in the catalog.
+ *
+ * The private note is deliberately the quiet signal. It can add weight to the
+ * film it is attached to, and a genre or country the member names in writing
+ * can be raised a little, but no note text, excerpt, word or length ever leaves
+ * this file: abh_taste_item_payload() is a field whitelist, the cache stores
+ * that payload and nothing else, and both the REST route and the markup refuse
+ * to answer for anyone but the member asking.
+ */
+
+define( 'ABH_TASTE_CACHE_TTL', 12 * HOUR_IN_SECONDS );
+define( 'ABH_TASTE_MAX_POOL', 600 );
+define( 'ABH_TASTE_MAX_SEEDS', 6 );
+define( 'ABH_TASTE_MAX_AVOID', 3 );
+define( 'ABH_TASTE_MAX_TOPIC_FILMS', 40 );
+define( 'ABH_TASTE_LIMIT_DEFAULT', 12 );
+
+/**
+ * The weights, in one place, so the knobs are readable rather than buried.
+ *
+ * A rating is the only explicit statement of taste, so it is the only signal
+ * that can be negative. Everything else is behaviour: a watchlist row is a
+ * stated intention and is worth more than an unwatched film someone logged,
+ * which may just be unfinished business. A note and a comment both say "this
+ * film mattered to me", so they add to a positive weight and never turn one
+ * negative — writing about a film you hated does not make you like it.
+ */
+function abh_taste_weights() {
+	return array(
+		'rating'      => array( 1 => -0.90, 2 => -0.55, 3 => 0.35, 4 => 1.00, 5 => 1.50 ),
+		'watchlist'   => 0.50,
+		'watched'     => 0.30,
+		'comment'     => 0.25,
+		'comment_max' => 0.50,
+		'rewatch'     => 0.12,
+		'rewatch_max' => 0.36,
+		'note'        => 0.60,
+		'note_bytes'  => 400,
+		'topic'       => 0.60,
+		'topic_max'   => 4.0,
+		'text_weight' => 1.50,
+		'dislike'     => 0.55,
+	);
+}
+
+/**
+ * The member's own rows, including the private notes. Only abh_taste_profile()
+ * and the topic reader touch the notes column; nothing downstream sees a row.
+ */
+function abh_taste_library_rows( $user_id ) {
+	global $wpdb;
+	$user_id = (int) $user_id;
+	if ( $user_id < 1 || ! function_exists( 'abh_library_table_ready' ) || ! abh_library_table_ready() ) {
+		return array();
+	}
+	$table = abh_library_table();
+	$rows  = $wpdb->get_results(
+		$wpdb->prepare(
+			"SELECT id, tmdb_id, movie_post_id, rating, notes, watched FROM {$table} WHERE user_id = %d",
+			$user_id
+		),
+		ARRAY_A
+	);
+	return is_array( $rows ) ? $rows : array();
+}
+
+/**
+ * Viewings per library row, so a film seen three times outweighs one seen once.
+ *
+ * @return array library row id => number of viewings.
+ */
+function abh_taste_viewing_counts( $rows ) {
+	global $wpdb;
+	$ids = array();
+	foreach ( (array) $rows as $row ) {
+		$ids[] = (int) $row['id'];
+	}
+	$ids = array_values( array_filter( $ids ) );
+	if ( ! $ids || ! function_exists( 'abh_library_viewings_table_ready' ) || ! abh_library_viewings_table_ready() ) {
+		return array();
+	}
+	$table  = abh_library_viewings_table();
+	$in     = implode( ',', array_map( 'intval', $ids ) );
+	$found  = $wpdb->get_results( "SELECT library_id, COUNT(*) AS n FROM {$table} WHERE library_id IN ({$in}) GROUP BY library_id", ARRAY_A );
+	$counts = array();
+	foreach ( (array) $found as $row ) {
+		$counts[ (int) $row['library_id'] ] = (int) $row['n'];
+	}
+	return $counts;
+}
+
+/**
+ * The member's approved public comments on published films.
+ *
+ * Read for two things: how many comments a film drew from this member (a
+ * signal), and the prose itself, which only ever feeds the topic vocabulary —
+ * a comment naming "giallo" or "Japan" is the member telling us what they
+ * notice. The comment text is public already; the note text below is not.
+ */
+function abh_taste_comment_rows( $user_id ) {
+	global $wpdb;
+	$user_id = (int) $user_id;
+	if ( $user_id < 1 ) {
+		return array();
+	}
+	$rows = $wpdb->get_results(
+		$wpdb->prepare(
+			"SELECT c.comment_post_ID AS post_id, c.comment_content AS content
+			FROM {$wpdb->comments} c
+			INNER JOIN {$wpdb->posts} p ON p.ID = c.comment_post_ID
+			WHERE c.user_id = %d AND c.comment_approved = '1'
+				AND p.post_type = 'movie' AND p.post_status = 'publish'",
+			$user_id
+		),
+		ARRAY_A
+	);
+	return is_array( $rows ) ? $rows : array();
+}
+
+/**
+ * Lowercase, strip punctuation, collapse whitespace — the form both the written
+ * text and the catalog's own terms are compared in.
+ */
+function abh_taste_squash( $value ) {
+	$value = strtolower( wp_strip_all_tags( (string) $value ) );
+	$value = preg_replace( '/[^a-z0-9]+/', ' ', $value );
+	return trim( preg_replace( '/\s+/', ' ', (string) $value ) );
+}
+
+/**
+ * Does this text name this term, as whole words?
+ *
+ * Whole words, so "noir" does not fire on "noirish" by accident and "war" does
+ * not fire on "award". Multi-word terms ("science fiction", "hong kong") are
+ * squashed the same way and matched as a run of words.
+ */
+function abh_taste_text_mentions( $squashed_text, $term ) {
+	$term = abh_taste_squash( $term );
+	if ( $term === '' || $squashed_text === '' ) {
+		return false;
+	}
+	return strpos( ' ' . $squashed_text . ' ', ' ' . $term . ' ' ) !== false;
+}
+
+/**
+ * Genre and country affinity, from the films the member liked and from the
+ * words they wrote about them.
+ *
+ * The vocabulary is the catalog's own: the genres and countries on the films
+ * this member rated or watched. A note that says "a rainy Sunday giallo" only
+ * contributes if "giallo" is a term some film they liked already carries — so
+ * this reads their writing without inventing a dictionary of taste, and a word
+ * the catalog has never heard of is ignored rather than misread.
+ *
+ * @param array $positives post id => positive weight, strongest first.
+ * @param array $texts     squashed prose from positive films (notes and comments).
+ * @return array "genre:horror" / "country:jp" => strength.
+ */
+function abh_taste_topics( $positives, $texts ) {
+	$weights = abh_taste_weights();
+	$topics  = array();
+	$vocab   = array();
+	$films   = array_slice( array_keys( (array) $positives ), 0, ABH_TASTE_MAX_TOPIC_FILMS );
+
+	foreach ( $films as $post_id ) {
+		$post_id = (int) $post_id;
+		$weight  = (float) $positives[ $post_id ];
+		$fp      = function_exists( 'abh_movie_related_fingerprint' ) ? abh_movie_related_fingerprint( $post_id ) : array();
+
+		foreach ( array_keys( abh_movie_related_fp_set( $fp, 'genres' ) ) as $genre ) {
+			$term = abh_taste_squash( $genre );
+			if ( $term === '' ) {
+				continue;
+			}
+			$key            = 'genre:' . $term;
+			$topics[ $key ] = isset( $topics[ $key ] ) ? $topics[ $key ] + $weight : $weight;
+			$vocab[ $term ] = $key;
+		}
+
+		$names = array_filter( array_map( 'trim', preg_split( '/\s*,\s*/', (string) get_post_meta( $post_id, 'cf_production_countries', true ) ) ) );
+		if ( $names ) {
+			foreach ( $names as $name ) {
+				$code           = function_exists( 'abh_disc_match_country' ) ? (string) abh_disc_match_country( $name ) : '';
+				$key            = 'country:' . ( $code !== '' ? strtolower( $code ) : abh_taste_squash( $name ) );
+				$topics[ $key ] = isset( $topics[ $key ] ) ? $topics[ $key ] + $weight : $weight;
+				$term           = abh_taste_squash( $name );
+				if ( $term !== '' ) {
+					$vocab[ $term ] = $key;
+				}
+			}
+		} else {
+			// Origin-only films carry a country code and no readable name; the
+			// code still ranks, it just has nothing a sentence can name.
+			foreach ( array_keys( abh_movie_related_fp_set( $fp, 'countries' ) ) as $code ) {
+				$key            = 'country:' . strtolower( $code );
+				$topics[ $key ] = isset( $topics[ $key ] ) ? $topics[ $key ] + $weight : $weight;
+			}
+		}
+	}
+
+	// A term the member names in their own writing is worth more than a term
+	// they merely happened to watch: writing is the one place taste is stated
+	// in words rather than clicks.
+	foreach ( (array) $texts as $squashed ) {
+		foreach ( $vocab as $term => $key ) {
+			if ( ! abh_taste_text_mentions( $squashed, $term ) ) {
+				continue;
+			}
+			$topics[ $key ] = ( isset( $topics[ $key ] ) ? $topics[ $key ] : 0 ) + (float) $weights['text_weight'];
+		}
+	}
+
+	arsort( $topics );
+	return $topics;
+}
+
+/**
+ * Everything the ranking needs, in one pass over the member's own history.
+ *
+ * Internal only. The returned films carry note *lengths* (never text) so the
+ * weight calculation can be read back, and that array must not be handed to a
+ * client: abh_taste_recommend() is the boundary, and it returns payloads built
+ * by abh_taste_item_payload().
+ *
+ * @return array films, positives, negatives, topics, counts, signature.
+ */
+function abh_taste_profile( $user_id ) {
+	$user_id  = (int) $user_id;
+	$weights  = abh_taste_weights();
+	$rows     = abh_taste_library_rows( $user_id );
+	$comments = abh_taste_comment_rows( $user_id );
+	$viewings = abh_taste_viewing_counts( $rows );
+
+	$films          = array();
+	$comment_counts = array();
+	$comment_text   = array();
+	$note_text      = array();
+
+	foreach ( $comments as $comment ) {
+		$post_id = (int) $comment['post_id'];
+		if ( $post_id < 1 ) {
+			continue;
+		}
+		$comment_counts[ $post_id ] = isset( $comment_counts[ $post_id ] ) ? $comment_counts[ $post_id ] + 1 : 1;
+		$text                       = abh_taste_squash( $comment['content'] );
+		if ( $text !== '' ) {
+			$comment_text[ $post_id ][] = $text;
+		}
+	}
+
+	foreach ( $rows as $row ) {
+		$post_id = (int) $row['movie_post_id'];
+		if ( $post_id < 1 && function_exists( 'abh_library_resolve_movie_post_id' ) ) {
+			$post_id = (int) abh_library_resolve_movie_post_id( $row['tmdb_id'] );
+		}
+		if ( $post_id < 1 ) {
+			continue;
+		}
+		$rating = (int) $row['rating'];
+		if ( $rating >= 1 && $rating <= 5 ) {
+			$weight = (float) $weights['rating'][ $rating ];
+			$source = 'rating';
+		} elseif ( ! empty( $row['watched'] ) ) {
+			$weight = (float) $weights['watched'];
+			$source = 'watched';
+		} else {
+			$weight = (float) $weights['watchlist'];
+			$source = 'watchlist';
+		}
+		$seen     = isset( $viewings[ (int) $row['id'] ] ) ? (int) $viewings[ (int) $row['id'] ] : 0;
+		$notes    = trim( (string) $row['notes'] );
+		$note_len = $notes === '' ? 0 : strlen( $notes );
+		$said     = isset( $comment_counts[ $post_id ] ) ? (int) $comment_counts[ $post_id ] : 0;
+
+		if ( $note_len > 0 ) {
+			$squashed = abh_taste_squash( $notes );
+			if ( $squashed !== '' ) {
+				$note_text[ $post_id ][] = $squashed;
+			}
+		}
+
+		if ( $weight > 0 ) {
+			if ( $seen > 1 ) {
+				$weight += min( (float) $weights['rewatch_max'], (float) $weights['rewatch'] * ( $seen - 1 ) );
+			}
+			if ( $said > 0 ) {
+				$weight += min( (float) $weights['comment_max'], (float) $weights['comment'] * $said );
+			}
+			if ( $note_len > 0 ) {
+				// The note is read for its weight only. Its words are read
+				// separately, for topics, with the other prose below.
+				$weight += min( (float) $weights['note'], $note_len / (float) $weights['note_bytes'] );
+			}
+		}
+
+		if ( isset( $films[ $post_id ] ) ) {
+			if ( $weight > $films[ $post_id ]['weight'] ) {
+				$films[ $post_id ]['weight'] = round( $weight, 3 );
+				$films[ $post_id ]['rating'] = $rating;
+				$films[ $post_id ]['source'] = $source;
+			}
+			continue;
+		}
+		$films[ $post_id ] = array(
+			'weight'   => round( $weight, 3 ),
+			'rating'   => $rating,
+			'source'   => $source,
+			'watched'  => ! empty( $row['watched'] ),
+			'comments' => $said,
+			'notes'    => $note_len,
+		);
+	}
+
+	$positives = array();
+	$negatives = array();
+	$counts    = array( 'ratings' => 0, 'watchlist' => 0, 'watched' => 0, 'comments' => 0, 'notes' => 0 );
+	foreach ( $films as $post_id => $facts ) {
+		if ( $facts['rating'] >= 1 && $facts['rating'] <= 5 ) {
+			$counts['ratings']++;
+		}
+		if ( $facts['watched'] ) {
+			$counts['watched']++;
+		} else {
+			$counts['watchlist']++;
+		}
+		if ( $facts['comments'] > 0 ) {
+			$counts['comments']++;
+		}
+		if ( $facts['notes'] > 0 ) {
+			$counts['notes']++;
+		}
+		if ( $facts['weight'] > 0 ) {
+			$positives[ $post_id ] = (float) $facts['weight'];
+		} elseif ( $facts['weight'] < 0 ) {
+			$negatives[ $post_id ] = abs( (float) $facts['weight'] );
+		}
+	}
+	arsort( $positives );
+	arsort( $negatives );
+
+	if ( $films ) {
+		// One meta query for every film about to be fingerprinted, rather than
+		// one per film per signal.
+		update_meta_cache( 'post', array_keys( $films ) );
+	}
+
+	// Prose only counts for films the member liked. A note saying "I hated
+	// every minute" is attached to a low weight and cannot raise a genre.
+	$texts = array();
+	foreach ( array_keys( $positives ) as $post_id ) {
+		if ( ! empty( $note_text[ $post_id ] ) ) {
+			$texts = array_merge( $texts, $note_text[ $post_id ] );
+		}
+		if ( ! empty( $comment_text[ $post_id ] ) ) {
+			$texts = array_merge( $texts, $comment_text[ $post_id ] );
+		}
+	}
+
+	return array(
+		'films'     => $films,
+		'positives' => $positives,
+		'negatives' => $negatives,
+		'topics'    => $positives ? abh_taste_topics( $positives, $texts ) : array(),
+		'counts'    => $counts,
+		'signature' => abh_taste_signature( $rows, $comments ),
+	);
+}
+
+/**
+ * A hash of everything the ranking reads. The cached row is reused only while
+ * this matches, so a rating saved a second ago is never behind a stale list —
+ * no save hook has to remember to clear anything.
+ */
+function abh_taste_signature( $rows, $comments ) {
+	$parts = array();
+	foreach ( (array) $rows as $row ) {
+		$parts[] = implode(
+			':',
+			array(
+				(int) $row['id'],
+				(string) $row['tmdb_id'],
+				(int) $row['movie_post_id'],
+				(int) $row['rating'],
+				(int) $row['watched'],
+				md5( (string) $row['notes'] ),
+			)
+		);
+	}
+	sort( $parts );
+	$commented = array();
+	foreach ( (array) $comments as $comment ) {
+		$commented[] = (int) $comment['post_id'] . ':' . md5( (string) $comment['content'] );
+	}
+	sort( $commented );
+	return md5( implode( '|', $parts ) . '#' . implode( '|', $commented ) );
+}
+
+/**
+ * Films that could be recommended: published, carrying a writeup, and ready to
+ * be read.
+ *
+ * The gate is the one "More Like This" already uses — a published writeup that
+ * is neither draft nor held — because a recommendation is a promise that the
+ * page is worth opening. The pool is the whole catalog rather than the newest
+ * few hundred the related row samples, since taste has no single source film to
+ * start from.
+ *
+ * @param array $films post id => facts, the member's own library.
+ * @return int[]
+ */
+function abh_taste_candidates( $films ) {
+	$exclude = array_map( 'intval', array_keys( (array) $films ) );
+	$query   = new WP_Query(
+		array(
+			'post_type'              => 'movie',
+			'post_status'            => 'publish',
+			'posts_per_page'         => ABH_TASTE_MAX_POOL,
+			'fields'                 => 'ids',
+			'no_found_rows'          => true,
+			'ignore_sticky_posts'    => true,
+			'update_post_term_cache' => false,
+			'orderby'                => 'date',
+			'order'                  => 'DESC',
+			'post__not_in'           => $exclude,
+			'meta_query'             => array(
+				array(
+					'key'     => 'abh_editorial',
+					'value'   => '',
+					'compare' => '!=',
+				),
+			),
+		)
+	);
+	$skip = array_fill_keys( $exclude, true );
+	$ids  = array();
+	foreach ( $query->posts as $id ) {
+		$id = (int) $id;
+		if ( $id > 0 && ! isset( $skip[ $id ] ) ) {
+			$ids[] = $id;
+		}
+	}
+	if ( ! $ids ) {
+		return array();
+	}
+	update_meta_cache( 'post', $ids );
+	$candidates = array();
+	foreach ( $ids as $id ) {
+		if ( function_exists( 'abh_writeup_is_draft' ) && abh_writeup_is_draft( $id ) ) {
+			continue;
+		}
+		if ( function_exists( 'abh_writeup_is_held' ) && abh_writeup_is_held( $id ) ) {
+			continue;
+		}
+		$candidates[] = $id;
+	}
+	return $candidates;
+}
+
+/**
+ * Why this film is here. Only facts the member already knows about themselves:
+ * a rating they gave, a viewing they logged, a watchlist row they added. The
+ * private note never becomes a sentence — at most it moves a genre up, and the
+ * genre is named, not the note.
+ */
+function abh_taste_reason_for( $facts, $title ) {
+	$title = trim( (string) $title );
+	if ( $title === '' ) {
+		$title = 'that film';
+	}
+	$rating = isset( $facts['rating'] ) ? (int) $facts['rating'] : 0;
+	if ( $rating >= 1 && $rating <= 5 ) {
+		return sprintf( 'Because you rated %s %d %s', $title, $rating, 1 === $rating ? 'star' : 'stars' );
+	}
+	if ( ! empty( $facts['watched'] ) ) {
+		return sprintf( 'Because you watched %s', $title );
+	}
+	return sprintf( 'Because %s is on your watchlist', $title );
+}
+
+/**
+ * Rank the pool against the member's strongest films.
+ *
+ * Each candidate is scored against the seeds with the same fingerprint score a
+ * film page uses, weighted by how strongly the member liked each seed. Films
+ * they rated one or two stars are scored the same way and subtracted — the three
+ * strongest dislikes, so one bad night cannot outvote six good ones — and a
+ * disliked director pushes his other films down rather than merely failing to
+ * push anything up.
+ *
+ * @return array ranked items, already in the payload shape.
+ */
+function abh_taste_rank( $profile, $limit ) {
+	$limit = max( 1, (int) $limit );
+	if ( empty( $profile['positives'] ) ) {
+		return array();
+	}
+	$weights    = abh_taste_weights();
+	$seeds      = array_slice( $profile['positives'], 0, ABH_TASTE_MAX_SEEDS, true );
+	$candidates = abh_taste_candidates( $profile['films'] );
+	if ( ! $candidates ) {
+		return array();
+	}
+
+	$fingerprints = array();
+	foreach ( $candidates as $id ) {
+		$fingerprints[ $id ] = abh_movie_related_fingerprint( $id );
+	}
+	$df     = abh_movie_related_df( $fingerprints );
+	$corpus = count( $fingerprints );
+
+	$seed_fp = array();
+	$union   = array( 'genres' => array(), 'people' => array(), 'countries' => array(), 'collection' => array() );
+	foreach ( array_keys( $seeds ) as $seed_id ) {
+		$seed_fp[ (int) $seed_id ] = abh_movie_related_fingerprint( (int) $seed_id );
+		foreach ( array_keys( $union ) as $kind ) {
+			$union[ $kind ] += abh_movie_related_fp_set( $seed_fp[ (int) $seed_id ], $kind );
+		}
+	}
+	$avoid = array();
+	foreach ( array_keys( array_slice( $profile['negatives'], 0, ABH_TASTE_MAX_AVOID, true ) ) as $neg_id ) {
+		$avoid[ (int) $neg_id ] = abh_movie_related_fingerprint( (int) $neg_id );
+	}
+
+	$scored = array();
+	foreach ( $fingerprints as $id => $fp ) {
+		// A film with nothing in common with any seed is not a recommendation,
+		// whatever the statistics say; skipping it here keeps the idf pass off
+		// the whole catalog.
+		$linked = false;
+		foreach ( array_keys( $union ) as $kind ) {
+			if ( $union[ $kind ] && abh_movie_related_set_count( $union[ $kind ], abh_movie_related_fp_set( $fp, $kind ) ) > 0 ) {
+				$linked = true;
+				break;
+			}
+		}
+		if ( ! $linked ) {
+			continue;
+		}
+
+		$score     = 0.0;
+		$best      = 0.0;
+		$best_seed = 0;
+		foreach ( $seed_fp as $seed_id => $seed_print ) {
+			$value = abh_movie_related_fingerprint_score( $seed_print, $fp, $df, $corpus );
+			if ( $value < 1 ) {
+				continue;
+			}
+			$contribution = $value * (float) $seeds[ $seed_id ];
+			$score       += $contribution;
+			if ( $contribution > $best ) {
+				$best      = $contribution;
+				$best_seed = (int) $seed_id;
+			}
+		}
+		foreach ( $avoid as $neg_id => $neg ) {
+			$value = abh_movie_related_fingerprint_score( $neg, $fp, $df, $corpus );
+			if ( $value >= 1 ) {
+				$score -= $value * (float) $profile['negatives'][ $neg_id ] * (float) $weights['dislike'];
+			}
+		}
+
+		$bonus = 0.0;
+		$topic = '';
+		$sets  = array(
+			'genre'   => abh_movie_related_fp_set( $fp, 'genres' ),
+			'country' => abh_movie_related_fp_set( $fp, 'countries' ),
+		);
+		foreach ( $sets as $kind => $terms ) {
+			foreach ( array_keys( $terms ) as $term ) {
+				$key = $kind . ':' . abh_taste_squash( $term );
+				if ( ! isset( $profile['topics'][ $key ] ) ) {
+					continue;
+				}
+				$strength = min( (float) $weights['topic_max'], (float) $profile['topics'][ $key ] );
+				$bonus   += $strength * (float) $weights['topic'];
+				if ( $kind === 'genre' && $topic === '' ) {
+					$topic = (string) $term;
+				}
+			}
+		}
+		$score += $bonus;
+
+		if ( $score < 1 || $best_seed < 1 ) {
+			continue;
+		}
+		$scored[] = array(
+			'id'    => (int) $id,
+			'score' => $score,
+			'seed'  => $best_seed,
+			'topic' => $topic,
+		);
+	}
+
+	usort(
+		$scored,
+		function ( $a, $b ) {
+			if ( abs( $a['score'] - $b['score'] ) < 0.0001 ) {
+				return $b['id'] <=> $a['id'];
+			}
+			return $b['score'] <=> $a['score'];
+		}
+	);
+	$scored = array_slice( $scored, 0, $limit );
+	if ( ! $scored ) {
+		return array();
+	}
+
+	// One query primes the post rows the payload reads.
+	get_posts(
+		array(
+			'post_type'     => 'movie',
+			'post_status'   => 'publish',
+			'post__in'      => wp_list_pluck( $scored, 'id' ),
+			'numberposts'   => count( $scored ),
+			'orderby'       => 'post__in',
+			'no_found_rows' => true,
+		)
+	);
+
+	$items = array();
+	foreach ( $scored as $row ) {
+		$label = function_exists( 'abh_claude_movie_label_parts' )
+			? abh_claude_movie_label_parts( $row['seed'] )
+			: array( 'title' => get_the_title( $row['seed'] ), 'year' => '' );
+		$title = trim( (string) $label['title'] );
+		if ( $title === '' ) {
+			$title = get_the_title( $row['seed'] );
+		}
+		if ( (string) $label['year'] !== '' ) {
+			$title .= ' (' . $label['year'] . ')';
+		}
+		$reasons = array( abh_taste_reason_for( $profile['films'][ $row['seed'] ], $title ) );
+		if ( $row['topic'] !== '' ) {
+			$reasons[] = sprintf( '%s is a genre you return to', ucwords( $row['topic'] ) );
+		}
+		$item = abh_taste_item_payload( $row['id'], $row['score'], $reasons );
+		if ( $item ) {
+			$items[] = $item;
+		}
+	}
+	return $items;
+}
+
+
+/**
+ * The one shape a recommendation leaves this file in.
+ *
+ * A whitelist, deliberately: notes are not in it, and no future signal joins
+ * the payload by accident. The REST route and the markup read this and nothing
+ * else.
+ */
+function abh_taste_item_payload( $id, $score, $reasons ) {
+	$id = (int) $id;
+	if ( $id < 1 ) {
+		return array();
+	}
+	$label = function_exists( 'abh_claude_movie_label_parts' )
+		? abh_claude_movie_label_parts( $id )
+		: array( 'title' => get_the_title( $id ), 'year' => '' );
+	$title = trim( (string) $label['title'] );
+	if ( $title === '' ) {
+		$title = get_the_title( $id );
+	}
+	$poster  = function_exists( 'abh_movie_poster_source_url' ) ? (string) abh_movie_poster_source_url( $id ) : (string) get_post_meta( $id, 'cf_poster_url', true );
+	$reasons = array_values( array_filter( array_map( 'strval', (array) $reasons ) ) );
+	return array(
+		'id'      => $id,
+		'title'   => $title,
+		'year'    => (string) $label['year'],
+		'tmdb'    => (string) get_post_field( 'post_name', $id ),
+		'url'     => (string) get_permalink( $id ),
+		'poster'  => $poster,
+		'score'   => (int) round( (float) $score ),
+		'reason'  => $reasons ? (string) $reasons[0] : '',
+		'reasons' => $reasons,
+	);
+}
+
+/**
+ * The member's recommendations, cached against their own signature.
+ *
+ * The owner gate lives here rather than in the callers. Taste is derived from
+ * private notes, so no code path may ask for anyone else's list: a signed-out
+ * visitor and a signed-in member asking about a neighbour both get the empty
+ * answer, and the REST route has no user parameter to try.
+ *
+ * The cache is keyed by the member and validated by abh_taste_signature(), so
+ * a rating saved a second ago is never behind a stale list and no save hook has
+ * to remember to clear it.
+ */
+function abh_taste_recommend( $user_id, $limit = ABH_TASTE_LIMIT_DEFAULT, $fresh = false ) {
+	$user_id = (int) $user_id;
+	$limit   = max( 1, min( 24, (int) $limit ) );
+	$blank   = array(
+		'items'   => array(),
+		'signals' => array( 'ratings' => 0, 'watchlist' => 0, 'watched' => 0, 'comments' => 0, 'notes' => 0 ),
+		'basis'   => 'none',
+		'cached'  => false,
+	);
+	if ( $user_id < 1 || ! is_user_logged_in() || get_current_user_id() !== $user_id ) {
+		return $blank;
+	}
+	if ( ! function_exists( 'abh_movie_related_fingerprint_score' ) ) {
+		return $blank;
+	}
+
+	$profile = abh_taste_profile( $user_id );
+	$key     = 'abh_taste_u' . $user_id;
+	$cached           = get_transient( $key );
+	if ( ! $fresh && is_array( $cached ) && isset( $cached['sig'], $cached['items'] ) && $cached['sig'] === $profile['signature'] ) {
+		return array(
+			'items'   => array_slice( (array) $cached['items'], 0, $limit ),
+			'signals' => $profile['counts'],
+			'basis'   => isset( $cached['basis'] ) ? (string) $cached['basis'] : 'none',
+			'cached'  => true,
+		);
+	}
+
+	// Cache the full row; a caller asking for six gets the first six of it.
+	$items = abh_taste_rank( $profile, 24 );
+	$basis = $items ? 'taste' : 'none';
+	if ( $items ) {
+		set_transient(
+			$key,
+			array(
+				'sig'   => $profile['signature'],
+				'items' => $items,
+				'basis' => $basis,
+			),
+			ABH_TASTE_CACHE_TTL
+		);
+	}
+	return array(
+		'items'   => array_slice( $items, 0, $limit ),
+		'signals' => $profile['counts'],
+		'basis'   => $basis,
+		'cached'  => false,
+	);
+}
+
+/**
+ * Drop the cached row. Nothing has to call this — the signature check already
+ * catches every change — but a test or a debug page may want a clean read.
+ */
+function abh_taste_forget( $user_id = 0 ) {
+	$user_id = (int) $user_id ? (int) $user_id : get_current_user_id();
+	if ( $user_id > 0 ) {
+		delete_transient( 'abh_taste_u' . $user_id );
+	}
+}
+
+/**
+ * The small amount of CSS this row needs, printed once and only when the row
+ * itself renders. The tiles reuse the theme's movie-tile and poster-link; the
+ * caption and its reason line are the only new pieces.
+ */
+function abh_taste_style() {
+	static $printed = false;
+	if ( $printed ) {
+		return '';
+	}
+	$printed = true;
+	$css     = '.abh-taste{margin:2rem 0 0;}';
+	$css    .= '.abh-taste-title{font-size:1.4rem;margin:0 0 .35rem;}';
+	$css    .= '.abh-taste-lede{margin:0 0 1rem;max-width:60ch;font-size:.95rem;line-height:1.5;color:#5c6f7c;}';
+	$css    .= '.abh-taste-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:16px;width:100%;}';
+	$css    .= '.abh-taste-tile{display:flex;flex-direction:column;min-width:0;}';
+	$css    .= '.abh-taste-meta{margin-top:8px;}';
+	$css    .= '.abh-taste-name{display:block;font-size:.9rem;font-weight:600;line-height:1.3;color:#2A4657;text-decoration:none;overflow-wrap:anywhere;}';
+	$css    .= '.abh-taste-name:hover,.abh-taste-name:focus{color:#D48B1F;}';
+	$css    .= '.abh-taste-reason{margin:.35rem 0 0;font-size:.82rem;line-height:1.35;color:#5c6f7c;}';
+	$css    .= 'html[data-abh-theme="dark"] .abh-taste-name{color:var(--abh-text,#eef4f8);}';
+	$css    .= 'html[data-abh-theme="dark"] .abh-taste-lede,html[data-abh-theme="dark"] .abh-taste-reason{color:var(--abh-muted,#9fb2bd);}';
+	return '<style id="abh-taste-css">' . $css . '</style>';
+}
+
+/**
+ * The profile's "Picked for you" row.
+ *
+ * Owner-only twice over: the page passes the profile's user id, and
+ * abh_taste_recommend() refuses anyone but the current user, so a profile page
+ * viewed by someone else renders nothing. The lede says out loud what the row
+ * is built from, because a recommendation that cannot explain itself is a
+ * mystery — and it says what is *not* in it, since the notes shape the order
+ * without ever appearing in it.
+ *
+ * The row carries data-rest-nonce because a cookie-authenticated REST call has
+ * to send the wp_rest nonce; without it WordPress sees an anonymous request and
+ * the route answers 401 even for the signed-in owner.
+ */
+function abh_taste_markup( $user_id = 0, $limit = ABH_TASTE_LIMIT_DEFAULT ) {
+	$user_id = (int) $user_id ? (int) $user_id : get_current_user_id();
+	if ( $user_id < 1 || get_current_user_id() !== $user_id ) {
+		return '';
+	}
+	$data = abh_taste_recommend( $user_id, $limit );
+	if ( empty( $data['items'] ) ) {
+		return '';
+	}
+
+	$films = (int) $data['signals']['ratings'] + (int) $data['signals']['watched'] + (int) $data['signals']['watchlist'];
+	$lede  = $films > 0
+		? 'Built from the ' . $films . ' films in your library — what you rated, what you watched, what you added. Your notes shape this list; they are never quoted here.'
+		: 'Built from what you have written about these films. Your notes shape this list; they are never quoted here.';
+
+	$html  = '<section class="abh-taste" aria-label="Picked for you" data-rest-nonce="' . esc_attr( wp_create_nonce( 'wp_rest' ) ) . '">';
+	$html .= '<h2 class="abh-taste-title">Picked for you</h2>';
+	$html .= '<p class="abh-taste-lede">' . esc_html( $lede ) . '</p>';
+	$html .= '<div class="movie-grid abh-taste-grid">';
+	foreach ( $data['items'] as $item ) {
+		$label = $item['title'];
+		if ( $item['year'] !== '' ) {
+			$label .= ' (' . $item['year'] . ')';
+		}
+		$html .= '<div class="movie-tile abh-taste-tile">';
+		$html .= '<a class="poster-link" href="' . esc_url( $item['url'] ) . '">';
+		if ( $item['poster'] !== '' ) {
+			$html .= '<img src="' . esc_url( $item['poster'] ) . '" alt="' . esc_attr( $label ) . '" loading="lazy" />';
+		}
+		$html .= '</a>';
+		$html .= '<div class="abh-taste-meta">';
+		$html .= '<a class="abh-taste-name" href="' . esc_url( $item['url'] ) . '">' . esc_html( $label ) . '</a>';
+		$html .= '<p class="abh-taste-reason">' . esc_html( $item['reason'] ) . '</p>';
+		$html .= '</div></div>';
+	}
+	$html .= '</div></section>';
+	return abh_taste_style() . $html;
+}
+
+/**
+ * GET /wp-json/abh/v1/taste — the same row, for the app.
+ *
+ * Login-gated and owner-only: the callback never reads a user parameter, so
+ * there is nothing to point at someone else. signals are counts, not content.
+ */
+function abh_taste_rest_read( $request ) {
+	$user_id = get_current_user_id();
+	$limit   = (int) $request->get_param( 'limit' );
+	$data    = abh_taste_recommend(
+		$user_id,
+		$limit > 0 ? $limit : ABH_TASTE_LIMIT_DEFAULT,
+		(bool) $request->get_param( 'fresh' )
+	);
+	return rest_ensure_response(
+		array(
+			'user_id' => (int) $user_id,
+			'basis'   => $data['basis'],
+			'cached'  => (bool) $data['cached'],
+			'signals' => array_map( 'intval', $data['signals'] ),
+			'items'   => $data['items'],
+		)
+	);
+}
+
+add_action(
+	'rest_api_init',
+	function () {
+		if ( ! function_exists( 'abh_rest_namespace' ) ) {
+			return;
+		}
+		register_rest_route(
+			abh_rest_namespace(),
+			'/taste',
+			array(
+				'methods'             => WP_REST_Server::READABLE,
+				'callback'            => 'abh_taste_rest_read',
+				'permission_callback' => 'abh_rest_require_login',
+				'args'                => array(
+					'limit' => array(
+						'required'          => false,
+						'type'              => 'integer',
+						'default'           => ABH_TASTE_LIMIT_DEFAULT,
+						'sanitize_callback' => 'absint',
+					),
+					'fresh' => array(
+						'required' => false,
+						'type'     => 'boolean',
+						'default'  => false,
+					),
+				),
+			)
+		);
+	}
+);
+
+add_shortcode(
+	'abh_taste',
+	function ( $atts ) {
+		$atts = shortcode_atts( array( 'limit' => ABH_TASTE_LIMIT_DEFAULT ), $atts, 'abh_taste' );
+		return abh_taste_markup( get_current_user_id(), (int) $atts['limit'] );
+	}
+);
+
