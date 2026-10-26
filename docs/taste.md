@@ -64,7 +64,9 @@ It is not allowed to do anything else. Concretely:
 
 - `abh_taste_item_payload()` is a field whitelist: id, title, year, tmdb, url,
   poster, writeup, score, reason, reasons. Notes are not in it, and a new signal
-  cannot join the payload by accident. `writeup` means "a reader can open one
+  cannot join the payload by accident. `tmdb` is the film's TMDB id
+  (`cf_tmdb_id`, or the numeric post slug when that is how the film was stored),
+  never an arbitrary slug. `writeup` means "a reader can open one
   today" — it is `false` for a film whose writeup is a draft or held, so a
   catalog film is never advertised as something to read.
 - The cache stores that payload and nothing else.
@@ -114,8 +116,14 @@ a disc-only film 5 stars should see its neighbours, not only its
 better-documented ones.
 
 The result is cached in a transient keyed by member and validated against a hash
-of every row, comment and note the ranking read. A rating saved a second ago
-invalidates the row without any save hook having to remember to do it.
+of every library row, its viewing count, every comment, and a stamp of the
+published catalog (film count and latest `post_modified_gmt`). A rating, a
+second viewing, or a newly published film invalidates the row without any save
+hook having to remember to do it. A change that touches only post meta, such as
+a writeup leaving draft, waits for the twelve-hour transient.
+
+The profile lede counts library films once. A film that is both rated and watched
+is one film, not two.
 
 ## Surfaces
 

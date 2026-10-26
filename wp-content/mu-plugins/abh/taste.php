@@ -30,7 +30,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 define( 'ABH_TASTE_CACHE_TTL', 12 * HOUR_IN_SECONDS );
 // Bumped whenever the payload gains or loses a field, so a row cached before the
 // change is never served in the old shape.
-define( 'ABH_TASTE_CACHE_VERSION', 2 );
+define( 'ABH_TASTE_CACHE_VERSION', 3 );
 // The pool is the whole catalog, so this ceiling is a guard against a runaway
 // query rather than a sampling strategy: it truncates nothing at 473 films.
 define( 'ABH_TASTE_MAX_POOL', 1200 );
@@ -337,7 +337,7 @@ function abh_taste_profile( $user_id ) {
 
 	$positives = array();
 	$negatives = array();
-	$counts    = array( 'ratings' => 0, 'watchlist' => 0, 'watched' => 0, 'comments' => 0, 'notes' => 0 );
+	$counts    = array( 'films' => count( $films ), 'ratings' => 0, 'watchlist' => 0, 'watched' => 0, 'comments' => 0, 'notes' => 0 );
 	foreach ( $films as $post_id => $facts ) {
 		if ( $facts['rating'] >= 1 && $facts['rating'] <= 5 ) {
 			$counts['ratings']++;
@@ -386,26 +386,30 @@ function abh_taste_profile( $user_id ) {
 		'negatives' => $negatives,
 		'topics'    => $positives ? abh_taste_topics( $positives, $texts ) : array(),
 		'counts'    => $counts,
-		'signature' => abh_taste_signature( $rows, $comments ),
+		'signature' => abh_taste_signature( $rows, $comments, $viewings ),
 	);
 }
 
 /**
  * A hash of everything the ranking reads. The cached row is reused only while
- * this matches, so a rating saved a second ago is never behind a stale list —
- * no save hook has to remember to clear anything.
+ * this matches, so a rating, a rewatch, or a newly published film is never
+ * behind a stale list — no save hook has to remember to clear anything.
+ *
+ * @param array $viewings library row id => number of logged viewings.
  */
-function abh_taste_signature( $rows, $comments ) {
+function abh_taste_signature( $rows, $comments, $viewings = array() ) {
 	$parts = array();
 	foreach ( (array) $rows as $row ) {
+		$row_id  = (int) $row['id'];
 		$parts[] = implode(
 			':',
 			array(
-				(int) $row['id'],
+				$row_id,
 				(string) $row['tmdb_id'],
 				(int) $row['movie_post_id'],
 				(int) $row['rating'],
 				(int) $row['watched'],
+				isset( $viewings[ $row_id ] ) ? (int) $viewings[ $row_id ] : 0,
 				md5( (string) $row['notes'] ),
 			)
 		);
@@ -416,7 +420,22 @@ function abh_taste_signature( $rows, $comments ) {
 		$commented[] = (int) $comment['post_id'] . ':' . md5( (string) $comment['content'] );
 	}
 	sort( $commented );
-	return md5( implode( '|', $parts ) . '#' . implode( '|', $commented ) );
+	return md5( implode( '|', $parts ) . '#' . implode( '|', $commented ) . '#' . abh_taste_catalog_stamp() );
+}
+
+/**
+ * Published-catalog stamp. A new film, or an edit that touches the post row,
+ * changes it, so the cached recommendations pick the film up on the next read.
+ */
+function abh_taste_catalog_stamp() {
+	global $wpdb;
+	$row = $wpdb->get_row(
+		"SELECT COUNT(*) AS n, MAX(post_modified_gmt) AS modified FROM {$wpdb->posts} WHERE post_type = 'movie' AND post_status = 'publish'",
+		ARRAY_A
+	);
+	$n        = is_array( $row ) ? (int) $row['n'] : 0;
+	$modified = is_array( $row ) && isset( $row['modified'] ) ? (string) $row['modified'] : '';
+	return $n . '@' . $modified;
 }
 
 /**
@@ -742,11 +761,16 @@ function abh_taste_item_payload( $id, $score, $reasons ) {
 	}
 	$poster  = function_exists( 'abh_movie_poster_source_url' ) ? (string) abh_movie_poster_source_url( $id ) : (string) get_post_meta( $id, 'cf_poster_url', true );
 	$reasons = array_values( array_filter( array_map( 'strval', (array) $reasons ) ) );
+	$tmdb    = function_exists( 'abh_normalize_tmdb_id' ) ? abh_normalize_tmdb_id( get_post_meta( $id, 'cf_tmdb_id', true ) ) : '';
+	if ( $tmdb === '' ) {
+		$slug = (string) get_post_field( 'post_name', $id );
+		$tmdb = preg_match( '/^[0-9]+$/', $slug ) ? $slug : '';
+	}
 	return array(
 		'id'      => $id,
 		'title'   => $title,
 		'year'    => (string) $label['year'],
-		'tmdb'    => (string) get_post_field( 'post_name', $id ),
+		'tmdb'    => $tmdb,
 		'url'     => (string) get_permalink( $id ),
 		'poster'  => $poster,
 		// Whether the page opens onto a writeup or onto the shelf. A public
@@ -775,7 +799,7 @@ function abh_taste_recommend( $user_id, $limit = ABH_TASTE_LIMIT_DEFAULT, $fresh
 	$limit   = max( 1, min( 24, (int) $limit ) );
 	$blank   = array(
 		'items'   => array(),
-		'signals' => array( 'ratings' => 0, 'watchlist' => 0, 'watched' => 0, 'comments' => 0, 'notes' => 0 ),
+		'signals' => array( 'films' => 0, 'ratings' => 0, 'watchlist' => 0, 'watched' => 0, 'comments' => 0, 'notes' => 0 ),
 		'basis'   => 'none',
 		'cached'  => false,
 	);
@@ -888,7 +912,7 @@ function abh_taste_markup( $user_id = 0, $limit = ABH_TASTE_LIMIT_DEFAULT ) {
 		return '';
 	}
 
-	$films = (int) $data['signals']['ratings'] + (int) $data['signals']['watched'] + (int) $data['signals']['watchlist'];
+	$films = isset( $data['signals']['films'] ) ? (int) $data['signals']['films'] : 0;
 	$lede  = $films > 0
 		? 'Built from the ' . $films . ' films in your library — what you rated, what you watched, what you added. Your notes shape this list; they are never quoted here.'
 		: 'Built from what you have written about these films. Your notes shape this list; they are never quoted here.';
