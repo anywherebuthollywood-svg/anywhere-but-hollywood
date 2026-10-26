@@ -209,28 +209,83 @@ function abh_movie_related_set_weight( $left, $right, $base, $kind, $df, $corpus
 }
 
 /**
- * Score one candidate fingerprint against the source.
+ * How much the weak axes are worth across a release-year gap.
+ *
+ * A shared genre is a real signal between two films of the same decade and
+ * close to noise between a 1966 film and a 1992 one, so genres, countries,
+ * studios and cast are damped by the distance. The strong axes are not damped:
+ * Bergman is Bergman in 1966 and in 1982, and a franchise is a franchise.
+ * Unknown years sit at 0.75 — neither endorsed nor punished.
+ */
+function abh_movie_related_era_factor( $source_year, $other_year ) {
+	$source_year = (int) $source_year;
+	$other_year  = (int) $other_year;
+	if ( $source_year < 1900 || $other_year < 1900 ) {
+		return 0.75;
+	}
+	return max( 0.4, 1.0 - ( 0.02 * abs( $source_year - $other_year ) ) );
+}
+
+/**
+ * Release-year distance, for ordering candidates that score the same.
+ *
+ * Not a post date: the newest writeup is not a better recommendation than an
+ * older one, and using the date here is what put a film published this morning
+ * in a 1966 film's row.
+ */
+function abh_movie_related_year_gap( $source_year, $other_year ) {
+	$source_year = (int) $source_year;
+	$other_year  = (int) $other_year;
+	if ( $source_year < 1900 || $other_year < 1900 ) {
+		return 1000;
+	}
+	return abs( $source_year - $other_year );
+}
+
+/**
+ * Weighted affinity of one candidate against the source, before the gate.
+ *
+ * 'match' is the "this is a relationship" gate the row has always used: a
+ * shared collection, one shared person in any credit, or two of genres +
+ * countries. 'shared' counts every term in common, whatever the gate says, and
+ * is what lets the row fall back on neighbours of the source instead of on the
+ * newest films in the catalog.
  *
  * $df and $corpus are the corpus statistics from abh_movie_related_df(). When
  * they are absent the original flat weights are used, so callers that only have
  * two fingerprints still get a sane ordering.
+ *
+ * @return array{match: bool, score: float, shared: int, gap: int}
  */
-function abh_movie_related_fingerprint_score( $source, $other, $df = array(), $corpus = 0 ) {
-	$genres     = abh_movie_related_set_count( abh_movie_related_fp_set( $source, 'genres' ), abh_movie_related_fp_set( $other, 'genres' ) );
-	$directors  = abh_movie_related_set_count( abh_movie_related_fp_set( $source, 'directors' ), abh_movie_related_fp_set( $other, 'directors' ) );
-	$people     = abh_movie_related_set_count( abh_movie_related_fp_set( $source, 'people' ), abh_movie_related_fp_set( $other, 'people' ) );
-	$studios    = abh_movie_related_set_count( abh_movie_related_fp_set( $source, 'studios' ), abh_movie_related_fp_set( $other, 'studios' ) );
-	$collection = abh_movie_related_set_count( abh_movie_related_fp_set( $source, 'collection' ), abh_movie_related_fp_set( $other, 'collection' ) );
+function abh_movie_related_affinity( $source, $other, $df = array(), $corpus = 0 ) {
+	$source_genres    = abh_movie_related_fp_set( $source, 'genres' );
+	$other_genres     = abh_movie_related_fp_set( $other, 'genres' );
+	$source_studios   = abh_movie_related_fp_set( $source, 'studios' );
+	$other_studios    = abh_movie_related_fp_set( $other, 'studios' );
 	$source_countries = abh_movie_related_country_match_set( abh_movie_related_fp_set( $source, 'countries' ) );
 	$other_countries  = abh_movie_related_fp_set( $other, 'countries' );
+	$genres           = abh_movie_related_set_count( $source_genres, $other_genres );
+	$directors        = abh_movie_related_set_count( abh_movie_related_fp_set( $source, 'directors' ), abh_movie_related_fp_set( $other, 'directors' ) );
+	$people           = abh_movie_related_set_count( abh_movie_related_fp_set( $source, 'people' ), abh_movie_related_fp_set( $other, 'people' ) );
+	$studios          = abh_movie_related_set_count( $source_studios, $other_studios );
+	$collection       = abh_movie_related_set_count( abh_movie_related_fp_set( $source, 'collection' ), abh_movie_related_fp_set( $other, 'collection' ) );
 	$countries        = $source_countries ? abh_movie_related_set_count( $source_countries, $other_countries ) : 0;
-	if ( $collection < 1 && $people < 1 && ( $genres + $countries ) < 2 ) {
-		return 0;
-	}
-	$source_year = (int) $source['year'];
-	$other_year  = (int) $other['year'];
-	$same_decade = $source_year >= 1900 && $other_year >= 1900 && (int) floor( $source_year / 10 ) === (int) floor( $other_year / 10 );
+	$source_year      = (int) ( isset( $source['year'] ) ? $source['year'] : 0 );
+	$other_year       = (int) ( isset( $other['year'] ) ? $other['year'] : 0 );
+	$same_decade      = $source_year >= 1900 && $other_year >= 1900 && (int) floor( $source_year / 10 ) === (int) floor( $other_year / 10 );
 
+	$match = ( $collection > 0 || $people > 0 || ( $genres + $countries ) >= 2 );
+	$out   = array(
+		'match'  => $match,
+		'score'  => 0.0,
+		'shared' => $collection + $people + $genres + $countries + $studios,
+		'gap'    => abh_movie_related_year_gap( $source_year, $other_year ),
+	);
+
+	// The score is computed whether or not the gate is passed. A pair that
+	// fails the gate is still a neighbour, and the row needs to know which
+	// neighbour is the closest one; abh_movie_related_fingerprint_score() is
+	// where the gate turns that distance into a zero.
 	if ( ! $df || $corpus < 2 ) {
 		$score  = $collection ? 16 : 0;
 		$score += 10 * $directors;
@@ -238,38 +293,119 @@ function abh_movie_related_fingerprint_score( $source, $other, $df = array(), $c
 		$score += 3 * $genres;
 		$score += 4 * $countries;
 		$score += 2 * $studios;
-		return $score + ( $same_decade ? 1 : 0 );
+		$out['score'] = (float) ( $score + ( $same_decade ? 1 : 0 ) );
+		return $out;
 	}
+
+	$era   = abh_movie_related_era_factor( $source_year, $other_year );
+	$weak  = abh_movie_related_set_weight( $source_genres, $other_genres, 4, 'genres', $df, $corpus );
+	$weak += abh_movie_related_set_weight( $source_countries, $other_countries, 5, 'countries', $df, $corpus );
+	$weak += abh_movie_related_set_weight( $source_studios, $other_studios, 3, 'studios', $df, $corpus );
+	$weak += abh_movie_related_set_weight( abh_movie_related_fp_set( $source, 'cast' ), abh_movie_related_fp_set( $other, 'cast' ), 5, 'cast', $df, $corpus, 0.14 );
 
 	$score  = $collection ? 24.0 : 0.0;
 	$score += abh_movie_related_set_weight( abh_movie_related_fp_set( $source, 'directors' ), abh_movie_related_fp_set( $other, 'directors' ), 14, 'directors', $df, $corpus );
 	$score += abh_movie_related_set_weight( abh_movie_related_fp_set( $source, 'writers' ), abh_movie_related_fp_set( $other, 'writers' ), 8, 'writers', $df, $corpus );
 	$score += abh_movie_related_set_weight( abh_movie_related_fp_set( $source, 'cinematography' ), abh_movie_related_fp_set( $other, 'cinematography' ), 5, 'cinematography', $df, $corpus );
 	$score += abh_movie_related_set_weight( abh_movie_related_fp_set( $source, 'music' ), abh_movie_related_fp_set( $other, 'music' ), 5, 'music', $df, $corpus );
-	$score += abh_movie_related_set_weight( abh_movie_related_fp_set( $source, 'cast' ), abh_movie_related_fp_set( $other, 'cast' ), 5, 'cast', $df, $corpus, 0.14 );
-	$score += abh_movie_related_set_weight( $source_countries, $other_countries, 5, 'countries', $df, $corpus );
-	$score += abh_movie_related_set_weight( abh_movie_related_fp_set( $source, 'genres' ), abh_movie_related_fp_set( $other, 'genres' ), 4, 'genres', $df, $corpus );
-	$score += abh_movie_related_set_weight( abh_movie_related_fp_set( $source, 'studios' ), abh_movie_related_fp_set( $other, 'studios' ), 3, 'studios', $df, $corpus );
-	return $score + ( $same_decade ? 1.0 : 0.0 );
+	$score += $weak * $era;
+	$score += $same_decade ? 1.0 : 0.0;
+
+	$out['score'] = (float) $score;
+	return $out;
 }
 
-function abh_movie_related_tmdb_ids( $movie_id, $seen, $need ) {
-	$need = (int) $need;
-	if ( $need < 1 ) {
-		return array();
+/**
+ * Score one candidate fingerprint against the source.
+ *
+ * Returns 0 when the pair is not a relationship at all. The row uses
+ * abh_movie_related_affinity() when it wants the ungated distance instead.
+ */
+function abh_movie_related_fingerprint_score( $source, $other, $df = array(), $corpus = 0 ) {
+	$affinity = abh_movie_related_affinity( $source, $other, $df, $corpus );
+	return $affinity['match'] ? $affinity['score'] : 0;
+}
+
+/**
+ * Rank candidate fingerprints against the source.
+ *
+ * 'related' is the row proper: the gate is passed and the score clears the
+ * floor of 1, exactly the films the row has always been allowed to show.
+ * 'near' is the neighbourhood the row falls back on when there are fewer
+ * matches than slots — films that share at least one axis but not enough to be
+ * called related. Every candidate in either list has something in common with
+ * the source, which is the point: the old fallback asked the database for the
+ * newest writeups instead and answered with films that shared nothing but
+ * their publication date.
+ *
+ * Nothing here looks at a post date. Ties go to the closer year, then to the
+ * lower id, so the row is stable from one page load to the next and a film
+ * published this morning cannot win a slot over a better neighbour.
+ *
+ * @param array $source       Source fingerprint.
+ * @param array $fingerprints id => fingerprint.
+ * @return array{related: int[], near: int[]}
+ */
+function abh_movie_related_rank_fingerprints( $source, $fingerprints ) {
+	$df     = abh_movie_related_df( $fingerprints );
+	$corpus = count( $fingerprints );
+	$rows   = array(
+		'related' => array(),
+		'near'    => array(),
+	);
+	foreach ( $fingerprints as $id => $other ) {
+		$affinity = abh_movie_related_affinity( $source, $other, $df, $corpus );
+		if ( $affinity['shared'] < 1 ) {
+			continue;
+		}
+		$related = $affinity['match'] && $affinity['score'] >= 1;
+		$rows[ $related ? 'related' : 'near' ][] = array(
+			'id'    => (int) $id,
+			'score' => (float) $affinity['score'],
+			'gap'   => (int) $affinity['gap'],
+		);
 	}
-	$source = abh_movie_related_fingerprint( $movie_id );
+	$order = function ( $a, $b ) {
+		if ( abs( $a['score'] - $b['score'] ) > 0.0001 ) {
+			return $b['score'] <=> $a['score'];
+		}
+		if ( $a['gap'] !== $b['gap'] ) {
+			return $a['gap'] <=> $b['gap'];
+		}
+		return $a['id'] <=> $b['id'];
+	};
+	usort( $rows['related'], $order );
+	usort( $rows['near'], $order );
+	return array(
+		'related' => array_map( 'intval', wp_list_pluck( $rows['related'], 'id' ) ),
+		'near'    => array_map( 'intval', wp_list_pluck( $rows['near'], 'id' ) ),
+	);
+}
+
+/**
+ * Rank the catalog against one film.
+ *
+ * One query and one fingerprint pass, whatever the caller needs: the row walks
+ * the result instead of asking for a count, so a short 'related' list is not a
+ * reason to go back to the database for unrelated films.
+ *
+ * @return array{related: int[], near: int[]}
+ */
+function abh_movie_related_rank( $movie_id, $seen ) {
+	$empty  = array(
+		'related' => array(),
+		'near'    => array(),
+	);
+	$source = abh_movie_related_fingerprint( (int) $movie_id );
 	if ( ! $source['genres'] && ! $source['people'] && ! $source['collection'] ) {
-		return array();
+		return $empty;
 	}
 	$q = new WP_Query(
 		array(
 			'post_type'              => 'movie',
 			'post_status'            => 'publish',
-			'posts_per_page'         => 400,
+			'posts_per_page'         => -1,
 			'post__not_in'           => array_map( 'intval', array_keys( $seen ) ),
-			'orderby'                => 'date',
-			'order'                  => 'DESC',
 			'fields'                 => 'ids',
 			'no_found_rows'          => true,
 			'ignore_sticky_posts'    => true,
@@ -292,7 +428,7 @@ function abh_movie_related_tmdb_ids( $movie_id, $seen, $need ) {
 		$candidates[] = $id;
 	}
 	if ( ! $candidates ) {
-		return array();
+		return $empty;
 	}
 
 	// One bulk meta prime, then one fingerprint per film that is reused for the
@@ -304,31 +440,22 @@ function abh_movie_related_tmdb_ids( $movie_id, $seen, $need ) {
 	foreach ( $candidates as $id ) {
 		$fingerprints[ $id ] = abh_movie_related_fingerprint( $id );
 	}
-	$df     = abh_movie_related_df( $fingerprints );
-	$corpus = count( $fingerprints );
+	return abh_movie_related_rank_fingerprints( $source, $fingerprints );
+}
 
-	$scored = array();
-	foreach ( $candidates as $id ) {
-		$score = abh_movie_related_fingerprint_score( $source, $fingerprints[ $id ], $df, $corpus );
-		if ( $score < 1 ) {
-			continue;
-		}
-		$scored[] = array(
-			'id'    => $id,
-			'score' => $score,
-			'date'  => (string) get_post_field( 'post_date', $id ),
-		);
+/**
+ * The related row's ids, best first.
+ *
+ * Kept for callers that only want the row proper; the fallback tier lives in
+ * abh_movie_related_rank().
+ */
+function abh_movie_related_tmdb_ids( $movie_id, $seen, $need ) {
+	$need = (int) $need;
+	if ( $need < 1 ) {
+		return array();
 	}
-	usort(
-		$scored,
-		function ( $a, $b ) {
-			if ( $a['score'] !== $b['score'] ) {
-				return $b['score'] <=> $a['score'];
-			}
-			return strcmp( $b['date'], $a['date'] );
-		}
-	);
-	return array_slice( wp_list_pluck( $scored, 'id' ), 0, $need );
+	$rank = abh_movie_related_rank( $movie_id, $seen );
+	return array_slice( $rank['related'], 0, $need );
 }
 
 function abh_movie_related_ids( $movie_id, $limit = 6 ) {
@@ -357,46 +484,21 @@ function abh_movie_related_ids( $movie_id, $limit = 6 ) {
 	}
 
 	if ( count( $ids ) < $limit ) {
-		// $push, not the scorer, is what enforces on-site, so the ranked list has
-		// to be walked until enough on-site films fill the row. Slicing to exactly
-		// the remaining need let an off-site high scorer burn a slot: the row then
-		// fell through to the recency fallback while a ranked on-site film sat one
-		// place below the cut. Over-fetch instead — every candidate is already
-		// fingerprinted and scored, so the extra ids cost an array copy, not a query.
-		$want = max( ( $limit - count( $ids ) ) * 4, 24 );
-		foreach ( abh_movie_related_tmdb_ids( $movie_id, $seen, $want ) as $id ) {
-			$push( $id );
-		}
-	}
-
-	if ( count( $ids ) < $limit ) {
-		$q = new WP_Query(
-			array(
-				'post_type'              => 'movie',
-				'post_status'            => 'publish',
-				'posts_per_page'         => 24,
-				'post__not_in'           => array_keys( $seen ),
-				'orderby'                => 'date',
-				'order'                  => 'DESC',
-				'no_found_rows'          => true,
-				'ignore_sticky_posts'    => true,
-				'update_post_term_cache' => false,
-				'meta_query'             => array(
-					array(
-						'key'     => 'abh_editorial',
-						'value'   => '',
-						'compare' => '!=',
-					),
-				),
-			)
-		);
-		foreach ( $q->posts as $post ) {
-			$push( $post->ID );
-			if ( count( $ids ) >= $limit ) {
-				break;
+		// $push, not the ranker, is what enforces on-site, so the whole list is
+		// walked: an off-site high scorer must not burn a slot. 'related' is the
+		// row proper; 'near' fills what is left from films that still share an
+		// axis with this one. There is deliberately no third tier — an honest
+		// short row beats a full row of the newest writeups, which is what used
+		// to put a film posted this morning beside a 1966 one.
+		$rank = abh_movie_related_rank( $movie_id, $seen );
+		foreach ( array( 'related', 'near' ) as $tier ) {
+			foreach ( $rank[ $tier ] as $id ) {
+				$push( $id );
+				if ( count( $ids ) >= $limit ) {
+					break 2;
+				}
 			}
 		}
-		wp_reset_postdata();
 	}
 
 	return $ids;
