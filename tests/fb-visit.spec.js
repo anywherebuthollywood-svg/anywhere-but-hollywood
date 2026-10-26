@@ -36,6 +36,29 @@ function relatedTmdbCheck() {
   return JSON.parse(line.slice('ABH_JSON:'.length));
 }
 
+function relatedProbe(action) {
+  const output = execFileSync(
+    'docker',
+    [
+      'exec',
+      '-e',
+      `ABH_TEST_ACTION=${action}`,
+      'devkinsta_fpm',
+      'wp',
+      '--allow-root',
+      '--path=/www/kinsta/public/anywherebuthollywood',
+      'eval-file',
+      '/www/kinsta/public/anywherebuthollywood/tests/support/related.php',
+    ],
+    { encoding: 'utf8' }
+  );
+  const line = output.split('\n').find((row) => row.startsWith('ABH_JSON:'));
+  if (!line) {
+    throw new Error(output);
+  }
+  return JSON.parse(line.slice('ABH_JSON:'.length));
+}
+
 test.describe('facebook visit landing', () => {
   test('a guest rating stays on reload', { tag: '@anonymous' }, async ({ page }) => {
     await openFirstWriteup(page);
@@ -86,6 +109,35 @@ test.describe('facebook visit landing', () => {
   test('more like this ranks shared TMDB directors ahead of recency', { tag: '@local' }, () => {
     const check = relatedTmdbCheck();
     expect(check.ok, `${check.source || ''} / ${check.peer || ''} (${check.director || check.reason || ''})`).toBe(true);
+  });
+
+  // The row used to top itself up from a `post_date DESC` query when the scored
+  // list came up short, which is how a film posted that morning appeared under a
+  // 1966 film it shared nothing with. These two checks pin the replacement: the
+  // row is drawn from films that share an axis with the page it sits on, and a
+  // short row stays short rather than reaching for whatever was published last.
+  test('more like this never falls back on films that share nothing', { tag: '@local' }, () => {
+    const check = relatedProbe('probe');
+    const out = check.synthetic;
+
+    expect(check.error).toBeUndefined();
+    expect(out.stranger_in_row, `row: ${out.related.join(' | ')} / ${out.near.join(' | ')}`).toBe(false);
+    expect(out.stranger_score).toBe(0);
+    expect(out.neighbour_first, `row: ${out.related.join(' | ')}`).toBe(true);
+    // A shared country and genre count for less across half a century than
+    // across two years, which is what keeps a row in its own era.
+    expect(out.same_era_score).toBeGreaterThan(out.later_era_score);
+  });
+
+  test('more like this keeps every catalog card a neighbour of its film', { tag: '@local' }, () => {
+    const check = relatedProbe('catalog');
+
+    expect(check.error).toBeUndefined();
+    expect(check.checked).toBeGreaterThan(0);
+    expect(check.violations, JSON.stringify(check.violations)).toEqual([]);
+    for (const row of check.rows) {
+      expect(row.count, `${row.title} row: ${row.cards.join(' | ')}`).toBeGreaterThan(0);
+    }
   });
 
   test('more like this opens another writeup', { tag: '@anonymous' }, async ({ page }) => {

@@ -503,9 +503,10 @@ to deflate — the studio axis turns out to be unusually informative, and IDF le
 **146 of the 212 films have no strong match in the catalog at all**, so their six slots are
 necessarily genre and era neighbours. That is the corpus, not the scorer.
 
-Cost is unchanged: one bulk `update_meta_cache()` primes the candidates, each fingerprint is
-built once and reused for both the statistics and the scoring, and `abh_movie_related_ids()`
-still runs in about 17 ms.
+Cost is unchanged in shape: one bulk `update_meta_cache()` primes the candidates, each fingerprint is
+built once and reused for both the statistics and the scoring, and `abh_movie_related_ids()` still
+runs in about 20 ms — 24 ms warm against the 320-film local corpus, ~14 ms per row across all 328
+published films on live.
 
 #### The on-site filter was running after the cut
 
@@ -525,8 +526,55 @@ actually wasted the slot, *A Dark Song (2016)*, is off-site by one country and t
 The fix over-fetches the ranked list (`remaining × 4`, floor 24) and lets `$push` — which already
 enforces on-site, dedupe and the cap — decide when to stop. Every candidate is fingerprinted and
 scored regardless, so the extra ids are an array copy, not a query. *The Company of Wolves* now
-ends on *The Lair of the White Worm (1988)* instead of *BlackBerry*. The recency fallback still
-exists for films with fewer than six on-site matches; it just fires far less often.
+ends on *The Lair of the White Worm (1988)* instead of *BlackBerry*.
+
+#### The recency fallback was the bug
+
+Fixing the slot accounting left the fallback itself in place, and the fallback was doing more damage
+than the off-site ids were. `abh_movie_related_ids()` ended with a second query — `post_date DESC`,
+the newest films in the catalog — for whatever the scorer did not fill. *Persona* (1966) is the case
+that named it: the scorer returns four films and stops, and the fallback answered with *Basket Case*,
+*Meatballs 4: To the Rescue*, *Kung Fu Hustle* and *Roadgames* — four of nine slots, none of which
+shares a single axis with a 1966 Swedish drama. *Persona* and *Meatballs 4* score exactly **0**
+against each other. The pair was never a match; it was the calendar.
+
+The fallback is deleted, not tuned. Nothing in the ranking path reads `post_date` now, and the row is
+built from two tiers:
+
+- **related** — passes the gate (a shared collection, a shared person, or genres + countries ≥ 2) and
+  scores at least 1.
+- **near** — shares at least one axis but fails the gate.
+
+`abh_movie_related_ids()` walks `related`, then `near`, and `$push` decides the rest (on-site, dedupe,
+cap). A row that cannot be filled from those two tiers stays short: an honest gap beats a film the
+page has nothing to do with. Curated ids still come first, untouched.
+
+Both tiers are ordered by the same affinity score, so a neighbour's position is decided by how much
+it shares rather than by when the writeup was published. The score is now computed for gated and
+ungated pairs alike; `abh_movie_related_fingerprint_score()` is still the place where a failed gate
+becomes zero, which keeps the taste row's `>= 1` filter meaning what it says.
+
+**Item 5 lands with it.** Weak axes — genres, countries, studios, cast — are damped by the year gap,
+`max(0.4, 1 − 0.02 × years)`, so a shared country and genre across half a century is worth 40% of the
+same pair two years apart. Strong axes (collection, director, writer, cinematographer, composer) are
+left undamped: a shared director across forty years is still a shared director. Where the old code
+broke the remaining ties on post date, it now breaks them on release-year distance and then on id,
+which is stable across requests.
+
+On live, *Persona* reads *The Unbearable Lightness of Being*, *Force Majeure*, *Border*, *Häxan*,
+*Daisies*, *Marketa Lazarová*, *Children of the Damned*, *The Umbrellas of Cherbourg*, *Three in the
+Attic*. Five of the nine are 1964–1968 and a sixth is *Häxan*; *Meatballs 4* is gone. *My Life as a
+Dog*, ranked second, is correctly absent — it is off-site. *Meatballs 4* itself keeps one gated
+neighbour (*Meatballs III: Summer Job*) and fills the rest from 1990s films that share an axis, which
+is what a weak film in a small corpus is supposed to look like.
+
+The short-row rule never fires on the current corpus: all 328 published films fill nine slots from the
+two tiers, so what changed here is not a shorter row but a swapped one — four calendar picks replaced
+by neighbours. The rule is what keeps that true as the catalog grows, and it is what the tests pin.
+Two checks in `tests/fb-visit.spec.js` drive `tests/support/related.php`: a synthetic corpus where the
+stranger is also the newest post must not appear in the row, and a sample of real rows where every card
+must be curated, `related`, or `near`. Across 11 sampled rows (99 cards) 22 come from the near tier and
+none from anywhere else, so the second tier carries real weight rather than sitting unused.
 
 #### What the scorer still cannot see
 
@@ -538,17 +586,22 @@ exists for films with fewer than six on-site matches; it just fires far less oft
 
 Both are Cannon Group British horror-fantasy from the early 80s, which is exactly the axis a
 collector groups by — but *Ninja III* shares nothing else with *The Company of Wolves*, and one
-shared boutique studio (`idf 0.67`) is worth about two shared common genres. This is item 5 again:
-the scorer is a term-vector match with no vocabulary for tone or subgenre, so a Cannon ninja film
-and a Cannon Angela Carter adaptation sit the same distance from the source. Studios are left alone
-here because item 4 found the boutique studio axis unusually informative; the honest fix is the
-era/tone axis, not a smaller studio weight.
+shared boutique studio (`idf 0.67`) is worth about two shared common genres. The scorer is a
+term-vector match with no vocabulary for tone or subgenre, so a Cannon ninja film and a Cannon
+Angela Carter adaptation sit the same distance from the source. Studios are left alone here because
+item 4 found the boutique studio axis unusually informative; the honest fix is the tone axis, not a
+smaller studio weight. Era distance no longer contributes to that gap — both films are 1984–85 — but
+it does not close it either.
 
 ### Still open
 
-Item 5 (**era distance**) and item 6 (**personalisation**) are untouched. The second scoring
-pass is also why the score became a float — the old integer ties were exactly what let post date
-decide the running order.
+Item 6 (**personalisation**) is untouched, and item 5 is only half shipped: the *distance* between
+two years is now priced, but the scorer still has no vocabulary for tone, so two films from the same
+year and the same three genres remain interchangeable however different they feel.
+
+Floats are what let this work at all — the old integer ties were exactly what left post date deciding
+the running order, and dropping post date without a replacement tie-break would have made the order
+unstable between two requests instead. Release-year distance is that replacement.
 
 For the physical feed specifically the fingerprint wants a **seventh axis: the label.**
 `abh_edition_label_brand()` and `abh_edition_label_kind()` already parse a label into brand and
