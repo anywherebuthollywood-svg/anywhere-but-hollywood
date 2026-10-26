@@ -44,8 +44,9 @@ the check.
 Live is not a copy of this repo, so deploy the file you changed rather than the
 folder it lives in. The visitor half of the sources work -- `claude-draft.php`,
 `dark-mode.css` and `movie-page.php` -- is committed and merged into `main`. The
-latest deploy -- the gold-bar account control is a person icon and chevron --
-is tagged `live-2026-10-26-account-icon`; the gold-bar deploy remains
+latest deploy -- a film's row is filled from its neighbours instead of from the
+newest posts -- is tagged `live-2026-10-26-related-row`; the account-icon deploy
+remains `live-2026-10-26-account-icon`; the gold-bar deploy remains
 `live-2026-10-26-gold-bar`; the correction-icon deploy
 remains `live-2026-10-25-correct-icon`, the row-source deploy remains
 `live-2026-10-24-disc-rows`, the header-menu deploy remains
