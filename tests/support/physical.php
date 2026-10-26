@@ -137,6 +137,11 @@ function abh_test_collection_user() {
 function abh_test_collection_cleanup( $user_id ) {
 	global $wpdb;
 	$user_id = (int) $user_id;
+	$extra   = (int) get_option( 'abh_playwright_collection_correction_disc', 0 );
+	if ( $extra > 0 ) {
+		wp_delete_post( $extra, true );
+		delete_option( 'abh_playwright_collection_correction_disc' );
+	}
 	if ( $user_id < 1 ) {
 		return;
 	}
@@ -207,14 +212,34 @@ function abh_test_collection_fixture() {
 	if ( $disc < 1 ) {
 		return array( 'error' => 'Could not add the collection edition.' );
 	}
+
+	// A second row with no member author. It is the row a member can correct:
+	// their own edition carries edit and remove controls instead.
+	$correction_fields                   = $fields;
+	$correction_fields['label']          = 'ABH Playwright Catalog';
+	$correction_fields['catalog_number'] = 'ABHCOLSTAFF' . $token;
+	$correction_disc                     = (int) abh_add_edition(
+		$movie,
+		$correction_fields,
+		array(
+			'source' => 'catalog',
+			'author' => 0,
+		)
+	);
+	if ( $correction_disc < 1 ) {
+		return array( 'error' => 'Could not add the correction edition.' );
+	}
+	update_option( 'abh_playwright_collection_correction_disc', $correction_disc, false );
+
 	return array(
-		'movie'   => $movie,
-		'disc'    => $disc,
-		'user'    => $user_id,
-		'title'   => get_the_title( $movie ),
-		'path'    => (string) wp_parse_url( get_permalink( $movie ), PHP_URL_PATH ),
-		'profile' => function_exists( 'abh_profile_url' ) ? abh_profile_url( $user_id ) : '',
-		'token'   => $token,
+		'movie'           => $movie,
+		'disc'            => $disc,
+		'correction_disc' => $correction_disc,
+		'user'            => $user_id,
+		'title'           => get_the_title( $movie ),
+		'path'            => (string) wp_parse_url( get_permalink( $movie ), PHP_URL_PATH ),
+		'profile'         => function_exists( 'abh_profile_url' ) ? abh_profile_url( $user_id ) : '',
+		'token'           => $token,
 	);
 }
 
@@ -4164,6 +4189,8 @@ if ( $action === 'schema' ) {
 		abh_disc_update( $movie, $id, $verified );
 		$out['verified_state'] = abh_disc_verification_from_post( $id );
 		$verified_card = abh_disc_card_html( get_post( $id ), $movie );
+		// The state and its trail are kept on the row, but the public card no
+		// longer prints either one while the trust line is held back.
 		$out['verified_card'] = strpos( $verified_card, 'Verified' ) !== false && strpos( $verified_card, 'blu-ray.com' ) !== false;
 
 		// A search-shaped update has no verification keys. It must not turn the

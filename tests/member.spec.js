@@ -280,7 +280,7 @@ test.describe('member', () => {
     await expect(page.locator('.library-sort-menu a[data-sort="watched-down"]')).toHaveCount(0);
     await expect(page.locator('.library-sort-menu a[data-sort="rating-down"]')).toHaveCount(0);
 
-    await page.getByRole('link', { name: 'Watchlog', exact: true }).click();
+    await page.getByRole('link', { name: 'Log', exact: true }).click();
     await expect(page).toHaveURL(/view=viewings/);
     await expect(page.locator('.abh-log-calendar')).toContainText(watched);
     await expect(page.locator('.abh-log-cal-item', { hasText: watched })).toHaveCount(1);
@@ -457,7 +457,7 @@ test.describe('member', () => {
 
     await page.goto('/library/');
     await expect(page.locator('.abh-library-grid img')).toHaveCount(1);
-    await page.getByRole('link', { name: 'Watchlog', exact: true }).click();
+    await page.getByRole('link', { name: 'Log', exact: true }).click();
     const log = page.locator('.abh-log-calendar');
     // The calendar shows one film per day and hides the rest behind More…, so
     // the first viewing (Streaming) is in the cell and the second (DVD) is in

@@ -135,7 +135,7 @@ async function expectLibraryNav(page, href = 'library') {
   if (href === 'login') {
     // A guest's way in is the invite's compact sign-in control, which carries
     // the library as redirect_to.
-    await expect(page.locator('.header-library-invite-action-mobile')).toHaveAttribute(
+    await expect(page.locator('.header-library-invite-signin')).toHaveAttribute(
       'href',
       /\/login\/?(\?|$)/
     );

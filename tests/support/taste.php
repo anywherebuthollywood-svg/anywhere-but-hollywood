@@ -170,6 +170,18 @@ function abh_taste_test_fixture_ids() {
 }
 
 if ( $action === 'seed' ) {
+	// The profile row only exists on a public member page, and the profile
+	// rewrite is registered only while social profiles are on. Keep the value
+	// the site had so cleanup can put it back.
+	$social = (string) get_option( 'abh_social_enabled', '0' );
+	if ( false === get_option( 'abh_taste_test_social', false ) ) {
+		update_option( 'abh_taste_test_social', $social, true );
+	}
+	update_option( 'abh_social_enabled', '1', true );
+	if ( function_exists( 'abh_profile_register_rewrites' ) ) {
+		abh_profile_register_rewrites();
+	}
+
 	$user = abh_taste_test_user( $login, $pass );
 	if ( ! $user ) {
 		echo "\nABH_JSON:" . wp_json_encode( array( 'error' => 'Could not create the taste member.' ) ) . "\n";
@@ -529,6 +541,14 @@ if ( $action === 'cleanup' ) {
 		abh_taste_test_reset( $user->ID );
 		delete_user_meta( $user->ID, 'abh_taste_test_token' );
 		wp_delete_user( $user->ID );
+	}
+	$social = get_option( 'abh_taste_test_social', null );
+	if ( $social !== null ) {
+		update_option( 'abh_social_enabled', (string) $social, true );
+		delete_option( 'abh_taste_test_social' );
+		if ( function_exists( 'abh_profile_register_rewrites' ) ) {
+			abh_profile_register_rewrites();
+		}
 	}
 	echo "\nABH_JSON:" . wp_json_encode( array( 'ok' => true ) ) . "\n";
 	return;

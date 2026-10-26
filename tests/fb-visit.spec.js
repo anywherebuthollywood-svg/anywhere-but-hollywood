@@ -49,7 +49,10 @@ test.describe('facebook visit landing', () => {
     await expect(page.locator('.abh-guest-keep')).toContainText('Saved on this device');
 
     const stored = await guestLibrary(page);
-    expect(stored[tmdb]).toEqual({ watched: true, rating: 4 });
+    expect(stored[tmdb]).toMatchObject({ watched: true, rating: 4 });
+    // The guest progress strip needs the poster to keep its first slot filled
+    // across a reload, so the stored row carries it alongside the rating.
+    expect(stored[tmdb].poster).toMatch(/^https:\/\/image\.tmdb\.org\//);
 
     await page.reload();
     await expect(page.getByRole('button', { name: 'I Watched This' })).toHaveAttribute('aria-pressed', 'true');

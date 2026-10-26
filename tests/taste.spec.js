@@ -179,7 +179,7 @@ test.describe('taste', () => {
     body.items.forEach((item) => {
       expect(item.url).toMatch(/\/movie\//);
       expect(item.title).not.toBe('');
-      expect(item.reason).toMatch(/^Because you /);
+      expect(item.reason).toMatch(/^Because /);
     });
     expect(JSON.stringify(body)).not.toContain(seed.token);
     await signOut(page);

@@ -110,19 +110,22 @@ test.describe('physical media refresh', () => {
     // the key when there is one.
     expect(schema.catalog_set_key).toBe('cat:BOX001');
     expect(schema.upc_set_key).toMatch(/^upc:/);
-    // Every unsourced row is visibly unverified, not silently trusted.
+    // Every unsourced row is stored as unverified, not silently trusted. The
+    // public row keeps that state behind the scenes for now, but it no longer
+    // prints an Unverified badge or "No source recorded" line.
     expect(schema.added).toBe(true);
     expect(schema.default_state.state).toBe('unverified');
     expect(schema.card_catalog).toBe(true);
     expect(schema.card_role).toBe(true);
     expect(schema.card_limited).toBe(true);
-    expect(schema.card_unverified).toBe(true);
-    expect(schema.card_no_source).toBe(true);
+    expect(schema.card_unverified).toBe(false);
+    expect(schema.card_no_source).toBe(false);
     // A human verification carries a source trail and is not erased by the next
     // catalog-shaped update.
     expect(schema.verified_state.state).toBe('verified');
     expect(schema.verified_state.url).toContain('blu-ray.com');
-    expect(schema.verified_card).toBe(true);
+    // The public card does not print the state or its trail for now.
+    expect(schema.verified_card).toBe(false);
     expect(schema.preserved_state.state).toBe('verified');
     expect(schema.preserved_state.url).toContain('blu-ray.com');
     expect(schema.annotated_saved_state).toBe('verified');
@@ -1626,7 +1629,7 @@ test.describe('member collection and catalog credit', () => {
   test('a member can file a correction against one row', async ({ page }) => {
     await signInAs(page, 'abhplaycollection', PASSWORD, { clearCookies: true });
     await page.goto(fixture.path);
-    const card = page.locator(`[data-disc-id="${fixture.disc}"]`);
+    const card = page.locator(`[data-disc-id="${fixture.correction_disc}"]`);
     await card.locator('.abh-disc-correct-box > summary').click();
     await card.locator('textarea[name="abh_correction_message"]').fill('The catalog number on this pressing is wrong.');
     await card.locator('input[name="abh_correction_source"]').fill('https://example.com/abh-collection-source');
@@ -1639,7 +1642,7 @@ test.describe('member collection and catalog credit', () => {
     await signInAs(page, 'abhplaycollection', PASSWORD, { clearCookies: true });
     await page.goto(fixture.path);
 
-    const card = page.locator(`[data-disc-id="${fixture.disc}"]`);
+    const card = page.locator(`[data-disc-id="${fixture.correction_disc}"]`);
     const box = card.locator('.abh-disc-correct-box');
     const summary = box.locator('summary');
 
@@ -1667,7 +1670,7 @@ test.describe('member collection and catalog credit', () => {
     await signInAs(page, 'abhplaycollection', PASSWORD, { clearCookies: true });
     await page.goto(fixture.path);
 
-    const card = page.locator(`[data-disc-id="${fixture.disc}"]`);
+    const card = page.locator(`[data-disc-id="${fixture.correction_disc}"]`);
     const box = card.locator('.abh-disc-correct-box');
     const summary = box.locator('summary');
     // Put the control at the bottom edge, where the old absolute panel used to
