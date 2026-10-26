@@ -237,6 +237,7 @@ function abh_library_actions_markup() {
 	$entry_url  = function_exists( 'abh_nav_library_url' ) ? abh_nav_library_url() : home_url( '/library/' );
 	$tmdb       = function_exists( 'abh_movie_tmdb_id' ) ? abh_movie_tmdb_id() : '';
 	$in_library = false;
+	$row        = null;
 	if ( $tmdb !== '' && function_exists( 'abh_library_get_by_tmdb' ) ) {
 		$row = abh_library_get_by_tmdb( get_current_user_id(), $tmdb );
 		if ( $row && ! empty( $row['id'] ) ) {
@@ -251,7 +252,25 @@ function abh_library_actions_markup() {
 	$visit  = '<a class="abh-submit button abh-visit-library abh-gold-hover" href="' . esc_url( $entry_url ) . '">View Watchlist entry</a>';
 	$add_h  = $in_library ? ' hidden' : '';
 	$rem_h  = $in_library ? '' : ' hidden';
-	return '<div class="abh-library-actions is-ready"><span class="abh-library-add-wrap"' . $add_h . '>' . $add . '</span><span class="abh-library-remove-wrap"' . $rem_h . '>' . $button . $visit . "</span></div>";
+	$rating   = ( $row && ! empty( $row['rating'] ) ) ? (int) $row['rating'] : 0;
+	$watched  = $row && ! empty( $row['watched'] );
+	$notes    = $row ? (string) $row['notes'] : '';
+	$viewings = ( $row && ! empty( $row['viewings'] ) && is_array( $row['viewings'] ) ) ? $row['viewings'] : array();
+	$entry_id = ( $row && ! empty( $row['id'] ) ) ? (int) $row['id'] : 0;
+	$star_svg = function_exists( 'abh_star_svg' ) ? abh_star_svg() : '';
+	$stars    = '<div class="abh-guest-stars abh-member-stars" role="radiogroup" aria-label="Rate this movie"';
+	$stars   .= ' data-entry-id="' . esc_attr( (string) $entry_id ) . '"';
+	$stars   .= ' data-tmdb="' . esc_attr( $tmdb ) . '"';
+	$stars   .= ' data-watched="' . ( $watched ? '1' : '0' ) . '"';
+	$stars   .= ' data-notes="' . esc_attr( $notes ) . '"';
+	$stars   .= ' data-viewings="' . esc_attr( wp_json_encode( $viewings ) ) . '">';
+	for ( $i = 1; $i <= 5; $i++ ) {
+		$label = $i === 1 ? '1 star' : $i . ' stars';
+		$on    = $rating >= $i ? ' is-on' : '';
+		$stars .= '<button type="button" class="abh-guest-star' . $on . '" data-rating="' . $i . '" role="radio" aria-checked="' . ( $rating === $i ? 'true' : 'false' ) . '" aria-label="' . esc_attr( $label ) . '">' . $star_svg . '</button>';
+	}
+	$stars .= '</div>';
+	return '<div class="abh-library-actions is-ready">' . $stars . '<span class="abh-library-add-wrap"' . $add_h . '>' . $add . '</span><span class="abh-library-remove-wrap"' . $rem_h . '>' . $button . $visit . "</span></div>";
 }
 }
 
@@ -2014,6 +2033,73 @@ document.addEventListener("DOMContentLoaded", function () {
       openJournal("edit", { entry_id: parseInt(entryId, 10) || 0 });
     });
   });
+
+  var memberStars = document.querySelector(".abh-member-stars");
+  if (memberStars) {
+    function paintMemberStars(rating) {
+      memberStars.querySelectorAll(".abh-guest-star").forEach(function (btn) {
+        var n = parseInt(btn.getAttribute("data-rating"), 10);
+        btn.classList.toggle("is-on", n <= rating);
+        btn.setAttribute("aria-checked", n === rating ? "true" : "false");
+      });
+    }
+    memberStars.addEventListener("click", function (e) {
+      var star = e.target.closest(".abh-guest-star");
+      if (!star || memberStars.getAttribute("data-saving") === "1") return;
+      var current = 0;
+      memberStars.querySelectorAll(".abh-guest-star").forEach(function (btn) {
+        if (btn.getAttribute("aria-checked") === "true") current = parseInt(btn.getAttribute("data-rating"), 10) || 0;
+      });
+      var next = parseInt(star.getAttribute("data-rating"), 10) || 0;
+      if (next === current) next = 0;
+      var watched = memberStars.getAttribute("data-watched") === "1" || next > 0;
+      var viewings = [];
+      try { viewings = JSON.parse(memberStars.getAttribute("data-viewings") || "[]"); } catch (err) { viewings = []; }
+      if (!Array.isArray(viewings)) viewings = [];
+      if (watched && !viewings.length) {
+        var today = new Date();
+        var month = String(today.getMonth() + 1).padStart(2, "0");
+        var day = String(today.getDate()).padStart(2, "0");
+        viewings = [{ watched_at: today.getFullYear() + "-" + month + "-" + day, format: "" }];
+      }
+      paintMemberStars(next);
+      memberStars.setAttribute("data-saving", "1");
+      var body = new URLSearchParams();
+      body.set("action", "abh_save_library");
+      body.set("nonce", nonce);
+      body.set("path", window.location.pathname);
+      var tmdb = memberStars.getAttribute("data-tmdb") || pageTmdb || "";
+      if (tmdb) body.set("tmdb_id", tmdb);
+      var entryId = memberStars.getAttribute("data-entry-id") || "";
+      if (entryId && entryId !== "0") body.set("entry_id", entryId);
+      if (watched) body.set("watched", "1");
+      body.set("notes", memberStars.getAttribute("data-notes") || "");
+      body.set("rating", next ? String(next) : "");
+      body.set("viewings", JSON.stringify(watched ? viewings : []));
+      fetch(ajax, {
+        method: "POST",
+        credentials: "same-origin",
+        headers: { "Content-Type": "application/x-www-form-urlencoded; charset=UTF-8" },
+        body: body.toString()
+      }).then(function (res) { return res.json(); }).then(function (data) {
+        memberStars.removeAttribute("data-saving");
+        var item = data && data.success && data.data ? data.data.item : null;
+        if (!item) {
+          paintMemberStars(current);
+          return;
+        }
+        if (item.entry_id) memberStars.setAttribute("data-entry-id", String(item.entry_id));
+        memberStars.setAttribute("data-watched", item.watched ? "1" : "0");
+        if (typeof item.notes === "string") memberStars.setAttribute("data-notes", item.notes);
+        if (Array.isArray(item.viewings)) memberStars.setAttribute("data-viewings", JSON.stringify(item.viewings));
+        paintMemberStars(parseInt(item.rating, 10) || 0);
+        setLibraryState(true, item.entry_url || "");
+      }).catch(function () {
+        memberStars.removeAttribute("data-saving");
+        paintMemberStars(current);
+      });
+    });
+  }
 
   if (document.body.classList.contains("single-movie")) {
     var body = new URLSearchParams();

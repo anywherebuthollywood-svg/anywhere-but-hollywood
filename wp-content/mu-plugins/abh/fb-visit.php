@@ -521,6 +521,7 @@ add_action(
 		}
 		$user_id = get_current_user_id();
 		$n       = 0;
+		$failed  = 0;
 		foreach ( array_slice( $items, 0, 20 ) as $item ) {
 			if ( ! is_array( $item ) ) {
 				continue;
@@ -544,11 +545,13 @@ add_action(
 					'viewings' => $watched ? array( array( 'watched_at' => wp_date( 'Y-m-d' ), 'format' => '' ) ) : array(),
 				)
 			);
-			if ( ! is_wp_error( $row ) ) {
-				$n++;
+			if ( is_wp_error( $row ) ) {
+				$failed++;
+				continue;
 			}
+			$n++;
 		}
-		wp_send_json_success( array( 'imported' => $n ) );
+		wp_send_json_success( array( 'imported' => $n, 'failed' => $failed ) );
 	}
 );
 
@@ -728,8 +731,11 @@ document.addEventListener("DOMContentLoaded", function () {
       headers: { "Content-Type": "application/x-www-form-urlencoded; charset=UTF-8" },
       body: body.toString()
     }).then(function (res) { return res.json(); }).then(function (payload) {
+      if (!payload || !payload.success || !payload.data) return;
+      var failed = parseInt(payload.data.failed, 10) || 0;
+      if (failed) return;
       try { localStorage.removeItem(KEY); } catch (err) {}
-      var imported = payload && payload.success && payload.data ? parseInt(payload.data.imported, 10) : 0;
+      var imported = parseInt(payload.data.imported, 10) || 0;
       if (imported > 0 && !sessionStorage.getItem("abh_guest_imported")) {
         sessionStorage.setItem("abh_guest_imported", "1");
         window.location.reload();
