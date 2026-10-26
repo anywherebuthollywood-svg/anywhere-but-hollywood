@@ -40,6 +40,10 @@ function abh_header_library_section() {
 	return 'watchlist';
 }
 
+function abh_header_account_icon() {
+	return '<svg viewBox="0 0 20 20" width="20" height="20" aria-hidden="true" focusable="false"><circle cx="10" cy="10" r="8.15" fill="none" stroke="currentColor" stroke-width="1.7"/><circle cx="10" cy="7.5" r="2.45" fill="none" stroke="currentColor" stroke-width="1.7"/><path fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" d="M5.15 15.15c1.15-2.15 2.7-3.15 4.85-3.15s3.7 1 4.85 3.15"/></svg>';
+}
+
 function abh_render_header_account_menu() {
 	$user = wp_get_current_user();
 	if ( ! ( $user instanceof WP_User ) || $user->ID < 1 ) {
@@ -80,9 +84,10 @@ function abh_render_header_account_menu() {
 	echo '<div class="header-account-menu">';
 	echo '<details class="abh-browse-menu header-library-menu" name="abh-header-menus">';
 	echo '<summary aria-label="Account menu for ' . esc_attr( $name ) . '">';
-	echo get_avatar( $user->ID, 32, '', $name, array( 'class' => 'header-account-avatar' ) );
+	echo '<span class="header-account-trigger" aria-hidden="true">' . abh_header_account_icon() . '</span>';
 	echo '<span class="header-account-name" title="' . esc_attr( $name ) . '">' . esc_html( $short ) . '</span>';
 	echo '</summary><ul>';
+	echo '<li class="header-account-who"><span>' . get_avatar( $user->ID, 32, '', $name, array( 'class' => 'header-account-avatar' ) ) . '<span class="header-account-who-name">' . esc_html( $name ) . '</span></span></li>';
 	foreach ( $items as $item ) {
 		echo '<li><a href="' . esc_url( $item[0] ) . '">' . esc_html( $item[1] ) . '</a></li>';
 	}

@@ -2957,10 +2957,10 @@ html[data-abh-theme="dark"] .header-account-menu .header-library-menu a:focus {
 	color: #F4C15A;
 	text-decoration: none;
 }
-/* The account trigger follows My Shelf. The name stays in the open menu so the
-   masthead row above the bar is free for an announcement. */
+/* Person icon plus a chevron, so the control reads as Account rather than a
+   rating star or a mystery avatar. The name stays in the open menu. */
 .header-library-invite .header-account-menu {
-	margin-left: 2px;
+	margin-left: 4px;
 	align-self: center;
 	height: 28px;
 }
@@ -2972,17 +2972,58 @@ html[data-abh-theme="dark"] .header-account-menu .header-library-menu a:focus {
 	max-width: none;
 	gap: 0;
 	margin: 0;
-	padding: 0;
+	padding: 0 12px 0 2px;
+	color: #fff;
 }
-.header-library-invite .header-account-avatar {
+.header-library-invite .header-account-trigger {
+	display: flex;
+	align-items: center;
+	justify-content: center;
 	width: 22px;
 	height: 22px;
-	flex-basis: 22px;
-	margin-top: 2px;
+	color: inherit;
 }
-.header-library-invite .header-account-name,
-.header-library-invite .header-account-menu summary::after {
+.header-library-invite .header-account-trigger svg {
+	display: block;
+	width: 20px;
+	height: 20px;
+}
+.header-library-invite .header-account-name {
 	display: none;
+}
+.header-library-invite .header-account-menu summary::after {
+	display: block;
+	right: 0;
+	border-top-color: currentColor;
+}
+.header-library-invite .header-account-who {
+	padding: 8px 14px 10px;
+	border-bottom: 1px solid rgba(238,244,248,.16);
+	pointer-events: none;
+}
+.header-library-invite .header-account-who > span {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	min-width: 0;
+	color: #fff;
+	font-weight: 700;
+	font-size: 0.9rem;
+	text-transform: none;
+	letter-spacing: 0;
+}
+.header-library-invite .header-account-who .header-account-avatar {
+	width: 28px;
+	height: 28px;
+	flex: 0 0 28px;
+	margin: 0;
+	border-radius: 50%;
+}
+.header-library-invite .header-account-who-name {
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
 }
 .header-library-invite-search {
 	flex: 1 1 280px;
