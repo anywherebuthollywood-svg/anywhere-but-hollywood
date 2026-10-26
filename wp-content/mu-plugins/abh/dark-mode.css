@@ -1442,6 +1442,13 @@ html[data-abh-theme="dark"] .entry-content a {
   color: var(--abh-gold) !important;
 }
 
+html[data-abh-theme="dark"] .entry-content a.abh-submit.button,
+html[data-abh-theme="dark"] .entry-content a.abh-submit.button:hover,
+html[data-abh-theme="dark"] .entry-content a.abh-submit.button:focus,
+html[data-abh-theme="dark"] .entry-content a.abh-submit.button:visited {
+  color: #2A4657 !important;
+}
+
 html[data-abh-theme="dark"] .abh-google-login,
 html[data-abh-theme="dark"] .abh-google-login:hover,
 html[data-abh-theme="dark"] .abh-google-login:focus,

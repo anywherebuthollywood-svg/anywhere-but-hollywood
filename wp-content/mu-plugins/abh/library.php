@@ -832,9 +832,23 @@ function abh_library_entry_url( $id ) {
 }
 
 if ( ! function_exists( 'abh_library_grid_markup' ) ) {
+function abh_library_empty_markup() {
+	if ( function_exists( 'abh_library_search_query' ) && abh_library_search_query() !== '' ) {
+		return '';
+	}
+	if ( function_exists( 'abh_library_is_watched_filter' ) && abh_library_is_watched_filter() ) {
+		return '<p class="library-search-empty library-empty-guide">No watched films yet. Open a film and tap “I watched this.”</p>';
+	}
+	if ( function_exists( 'abh_library_is_unwatched_filter' ) && abh_library_is_unwatched_filter() ) {
+		return '<p class="library-search-empty library-empty-guide">Nothing saved to watch later. Rate a film or tap “I watched this” and it will show up here.</p>';
+	}
+	$browse = home_url( '/' );
+	return '<p class="library-search-empty library-empty-guide">Your Watchlist is empty. <a href="' . esc_url( $browse ) . '">Find a film</a>, then tap “I watched this” or give it a rating. It stays on this list.</p>';
+}
+
 function abh_library_grid_markup( $items ) {
 	if ( ! $items ) {
-		return '';
+		return abh_library_empty_markup();
 	}
 	$html = '<div class="abh-library-grid movie-grid">';
 	foreach ( $items as $row ) {
@@ -1479,6 +1493,9 @@ add_action(
 		// flow on one line; the phone breakpoint trims the date to its
 		// compact form. Muted so the gold title stays the loud part.
 		$css .= '.abh-library-tile-meta.has-watched .abh-library-tile-title{display:inline;}';
+		$css .= '.library-empty-guide{margin:28px auto;max-width:36rem;text-align:center;font-size:1.05rem;line-height:1.45;font-weight:500;}';
+		$css .= 'html[data-abh-theme="dark"] .library-empty-guide{color:var(--abh-text);}';
+		$css .= 'html[data-abh-theme="dark"] .library-empty-guide a{color:var(--abh-gold);}';
 		$css .= '.abh-library-tile-watched{font-size:.8rem;font-weight:500;color:#5c6f7c;line-height:1.3;overflow-wrap:anywhere;}';
 		$css .= 'html[data-abh-theme="dark"] .abh-library-tile-watched{color:var(--abh-muted);}';
 		$css .= '.abh-watched-compact{display:none;}';

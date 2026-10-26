@@ -103,9 +103,13 @@ test.describe('account', () => {
     await page.locator('#abh-user-pass').fill(PASSWORD);
     await page.locator('#abh-user-pass2').fill(PASSWORD);
     await page.getByRole('button', { name: 'Create account' }).click();
-    await expect(page).not.toHaveURL(/\/register\/?/);
-    await expect(page.getByRole('link', { name: 'View Watchlist entry' })).toBeVisible({ timeout: 20_000 });
+    await expect(page).toHaveURL(/\/register\/?/);
+    await expect(page.locator('.abh-register')).toContainText("You're in");
+    await expect(page.locator('.abh-register')).toContainText('confirmation link');
+    await expect(page.getByRole('link', { name: 'Open your Watchlist' })).toBeVisible();
     await expectSignedIn(page);
+    await page.getByRole('link', { name: 'Back to the film' }).click();
+    await expect(page.getByRole('link', { name: 'View Watchlist entry' })).toBeVisible({ timeout: 20_000 });
     await expect(page.getByRole('button', { name: 'I Watched This' })).toHaveCount(0);
 
     // Signup hands the confirmation mail to the MTA inside the request, so assert

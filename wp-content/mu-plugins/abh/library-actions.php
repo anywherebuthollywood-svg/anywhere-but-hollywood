@@ -1776,6 +1776,21 @@ document.addEventListener("DOMContentLoaded", function () {
     syncWatchedFields(form);
   }
 
+  function syncMemberStars(item) {
+    var stars = document.querySelector(".abh-member-stars");
+    if (!stars || !item) return;
+    if (item.entry_id) stars.setAttribute("data-entry-id", String(item.entry_id));
+    stars.setAttribute("data-watched", item.watched ? "1" : "0");
+    if (typeof item.notes === "string") stars.setAttribute("data-notes", item.notes);
+    if (Array.isArray(item.viewings)) stars.setAttribute("data-viewings", JSON.stringify(item.viewings));
+    var rating = parseInt(item.rating, 10) || 0;
+    stars.querySelectorAll(".abh-guest-star").forEach(function (btn) {
+      var n = parseInt(btn.getAttribute("data-rating"), 10);
+      btn.classList.toggle("is-on", n <= rating);
+      btn.setAttribute("aria-checked", n === rating ? "true" : "false");
+    });
+  }
+
   function openJournal(context, item) {
     fillJournal(item || null, context || "add");
     if (!journalModal) return;
@@ -1987,6 +2002,7 @@ document.addEventListener("DOMContentLoaded", function () {
           }
           var item = saved.item ? saved.item : null;
           setLibraryState(true, item && item.entry_url ? item.entry_url : "");
+          syncMemberStars(item);
           if (comments.length) return;
           closeJournal();
           focusVisitLibrary();
@@ -2036,67 +2052,22 @@ document.addEventListener("DOMContentLoaded", function () {
 
   var memberStars = document.querySelector(".abh-member-stars");
   if (memberStars) {
-    function paintMemberStars(rating) {
-      memberStars.querySelectorAll(".abh-guest-star").forEach(function (btn) {
-        var n = parseInt(btn.getAttribute("data-rating"), 10);
-        btn.classList.toggle("is-on", n <= rating);
-        btn.setAttribute("aria-checked", n === rating ? "true" : "false");
-      });
-    }
     memberStars.addEventListener("click", function (e) {
       var star = e.target.closest(".abh-guest-star");
-      if (!star || memberStars.getAttribute("data-saving") === "1") return;
-      var current = 0;
-      memberStars.querySelectorAll(".abh-guest-star").forEach(function (btn) {
-        if (btn.getAttribute("aria-checked") === "true") current = parseInt(btn.getAttribute("data-rating"), 10) || 0;
-      });
+      if (!star) return;
+      e.preventDefault();
       var next = parseInt(star.getAttribute("data-rating"), 10) || 0;
-      if (next === current) next = 0;
-      var watched = memberStars.getAttribute("data-watched") === "1" || next > 0;
       var viewings = [];
       try { viewings = JSON.parse(memberStars.getAttribute("data-viewings") || "[]"); } catch (err) { viewings = []; }
       if (!Array.isArray(viewings)) viewings = [];
-      if (watched && !viewings.length) {
-        var today = new Date();
-        var month = String(today.getMonth() + 1).padStart(2, "0");
-        var day = String(today.getDate()).padStart(2, "0");
-        viewings = [{ watched_at: today.getFullYear() + "-" + month + "-" + day, format: "" }];
-      }
-      paintMemberStars(next);
-      memberStars.setAttribute("data-saving", "1");
-      var body = new URLSearchParams();
-      body.set("action", "abh_save_library");
-      body.set("nonce", nonce);
-      body.set("path", window.location.pathname);
-      var tmdb = memberStars.getAttribute("data-tmdb") || pageTmdb || "";
-      if (tmdb) body.set("tmdb_id", tmdb);
       var entryId = memberStars.getAttribute("data-entry-id") || "";
-      if (entryId && entryId !== "0") body.set("entry_id", entryId);
-      if (watched) body.set("watched", "1");
-      body.set("notes", memberStars.getAttribute("data-notes") || "");
-      body.set("rating", next ? String(next) : "");
-      body.set("viewings", JSON.stringify(watched ? viewings : []));
-      fetch(ajax, {
-        method: "POST",
-        credentials: "same-origin",
-        headers: { "Content-Type": "application/x-www-form-urlencoded; charset=UTF-8" },
-        body: body.toString()
-      }).then(function (res) { return res.json(); }).then(function (data) {
-        memberStars.removeAttribute("data-saving");
-        var item = data && data.success && data.data ? data.data.item : null;
-        if (!item) {
-          paintMemberStars(current);
-          return;
-        }
-        if (item.entry_id) memberStars.setAttribute("data-entry-id", String(item.entry_id));
-        memberStars.setAttribute("data-watched", item.watched ? "1" : "0");
-        if (typeof item.notes === "string") memberStars.setAttribute("data-notes", item.notes);
-        if (Array.isArray(item.viewings)) memberStars.setAttribute("data-viewings", JSON.stringify(item.viewings));
-        paintMemberStars(parseInt(item.rating, 10) || 0);
-        setLibraryState(true, item.entry_url || "");
-      }).catch(function () {
-        memberStars.removeAttribute("data-saving");
-        paintMemberStars(current);
+      openJournal(entryId && entryId !== "0" ? "edit" : "add", {
+        entry_id: parseInt(entryId, 10) || 0,
+        tmdb: memberStars.getAttribute("data-tmdb") || pageTmdb || "",
+        watched: true,
+        rating: next,
+        notes: memberStars.getAttribute("data-notes") || "",
+        viewings: viewings
       });
     });
   }

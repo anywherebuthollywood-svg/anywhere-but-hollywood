@@ -776,12 +776,14 @@ add_action(
 		if ( is_admin() ) {
 			return;
 		}
-		$ajax  = admin_url( 'admin-ajax.php' );
-		$nonce = is_user_logged_in() ? wp_create_nonce( 'abh_library' ) : '';
+		$ajax   = admin_url( 'admin-ajax.php' );
+		$nonce  = is_user_logged_in() ? wp_create_nonce( 'abh_library' ) : '';
+		$reload = ( is_user_logged_in() && isset( $_GET['abh_joined'] ) ) ? '0' : '1';
 		?>
 <script>
 document.addEventListener("DOMContentLoaded", function () {
   var KEY = "abh_guest_library";
+  var RELOAD = <?php echo wp_json_encode( $reload ); ?>;
   function loadGuest() {
     try {
       var raw = localStorage.getItem(KEY);
@@ -923,7 +925,7 @@ document.addEventListener("DOMContentLoaded", function () {
       var imported = parseInt(payload.data.imported, 10) || 0;
       if (imported > 0 && !sessionStorage.getItem("abh_guest_imported")) {
         sessionStorage.setItem("abh_guest_imported", "1");
-        window.location.reload();
+        if (RELOAD === "1") window.location.reload();
       }
     }).catch(function () {});
   })();
