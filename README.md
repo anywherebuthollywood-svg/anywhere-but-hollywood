@@ -44,15 +44,17 @@ the check.
 Live is not a copy of this repo, so deploy the file you changed rather than the
 folder it lives in. The visitor half of the sources work -- `claude-draft.php`,
 `dark-mode.css` and `movie-page.php` -- is committed and merged into `main`. The
-latest deploy -- members who cannot edit an edition get a pencil-and-check
-instead of the Correct text -- is tagged `live-2026-10-25-correct-icon`; the
-row-source deploy remains `live-2026-10-24-disc-rows`; the header-menu deploy remains
+latest deploy -- account actions moved onto the gold search bar and the shelf
+restyled -- is tagged `live-2026-10-26-gold-bar`; the correction-icon deploy
+remains `live-2026-10-25-correct-icon`, the row-source deploy remains
+`live-2026-10-24-disc-rows`, the header-menu deploy remains
 `live-2026-10-24-header-menus`; the Sources heading deploy remains
 `live-2026-10-22-sources-heading`, the physical-media row-links deploy remains
 `live-2026-10-22-row-links`, the sources deploy remains
 `live-2026-10-22-sources`, the watch providers and disc editions deploy remains
-`live-2026-10-22`, the 19 October sources deploy remains `live-2026-10-19`, and
-`bin/check-live-drift.sh` reports no drift. Deploying the folder is still unsafe:
+`live-2026-10-22`, and the 19 October sources deploy remains `live-2026-10-19`.
+Run `bin/check-live-drift.sh` before each deploy: it is the gate, not a promise
+that every local change is already on Live. Deploying the folder is still unsafe:
 it can overwrite files this branch does not carry. Pushing the database is worse:
 it would replace Live's posts and users with the local site's, test fixtures
 included.
@@ -110,15 +112,17 @@ the endpoint the go-live code already relies on works without `kinsta-mu-plugins
 
 ```sh
 curl -H 'Host: anywherebuthollywood.com' http://127.0.0.1/kinsta-clear-cache-all
+curl -H 'Host: anywherebuthollywood.com' http://127.0.0.1/kinsta-clear-cache-cdn
 ```
 
-Give it a few seconds. A read taken immediately after the purge can still be a
-`HIT` on the old bytes; `x-kinsta-cache: MISS` on the next one means it took.
-Kinsta also bypasses the cache for URLs carrying a query string, so `?nc=1` shows
-the origin's current answer while a purge is pending. There are two layers, not
-one: Kinsta's page cache and Kinsta CDN on Cloudflare (`ki-cf-cache-status`, with
-HTML at `s-maxage=86400`). One purge clears both, but the edge can serve the old
-copy for up to a minute afterwards, so re-read before re-deploying. The cache is
+Run both: the first clears the page cache, and the second is what moves the edge
+off its old HTML. Give it a few seconds. A read taken immediately after the purge
+can still be a `HIT` on the old bytes; `x-kinsta-cache: MISS` on the next one
+means it took. Kinsta also bypasses the cache for URLs carrying a query string, so
+`?nc=1` shows the origin's current answer while a purge is pending. There are two
+layers, not one: Kinsta's page cache and Kinsta CDN on Cloudflare
+(`ki-cf-cache-status`, with HTML at `s-maxage=86400`). The edge can serve the old
+copy until the CDN purge lands, so re-read before re-deploying. The cache is
 keyed by scheme as well as host, so an `http://` copy can outlive the purge and
 make a working redirect look broken -- test the scheme on a URL with a query
 string before believing it. Then check what a crawler gets -- it takes a host and
