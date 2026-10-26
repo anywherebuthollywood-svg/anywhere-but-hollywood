@@ -176,7 +176,7 @@ test.describe('member', () => {
     await expect(page.getByRole('link', { name: 'View public page', exact: true })).toBeVisible();
     // The masthead menu leaves the shelves to the gold pill, which is the quick
     // trip back to the library.
-    const account = page.locator('.header-account-area .header-account-menu');
+    const account = page.locator('.header-library-invite .header-account-menu');
     await expect(account.locator('summary')).toHaveAttribute('aria-label', 'Account menu for Play Member');
     await expect(account.locator('a').filter({ hasText: /^(Watchlist|Watchlog)$/ })).toHaveCount(0);
     await expect(page.locator('.header-library-invite-watchlist')).toHaveAttribute(

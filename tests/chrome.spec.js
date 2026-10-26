@@ -63,25 +63,17 @@ test.describe('header chrome as a guest', { tag: '@anonymous' }, () => {
     await page.goto('/');
     const invite = page.locator('.header-library-invite');
     await expect(invite).toBeVisible();
-    await expect(invite.locator('strong')).toHaveText('Add to personal Watchlist');
+    await expect(invite.locator('.header-library-invite-signin')).toHaveText('Sign in');
+    await expect(invite.locator('.header-library-invite-action')).toHaveText('Join free');
     await expect(invite).not.toHaveClass(/is-logged-in/);
-    // The browse menu keeps its rule before the search field; a guest has no
-    // account menu, so no second rule follows the search box.
-    await expect(invite.locator('.header-library-invite-sep-browse')).toHaveCount(1);
-    await expect(invite.locator('.header-library-invite-sep-account')).toHaveCount(0);
+    await expect(invite.locator('.abh-browse-nav')).toHaveCount(0);
+    await expect(page.locator('.header-account-area .abh-header-signin')).toHaveCount(0);
     await expect(page.locator('.abh-movie-search input[type="search"]')).toBeVisible();
     await expect(page.getByRole('button', { name: 'Search', exact: true }).first()).toBeVisible();
 
     if (mobileNav(page)) {
-      await expect(page.locator('.header-library-invite-action-mobile')).toBeVisible();
-      await expect(page.locator('.header-library-invite-action-mobile')).toHaveText('Sign in');
-      await expect(page.locator('.header-library-invite-action-desktop')).toBeHidden();
       const dockMin = await page.locator('.header-library-invite-dock').evaluate((el) => getComputedStyle(el).minHeight);
       expect(parseFloat(dockMin)).toBe(0);
-    } else {
-      await expect(page.locator('.header-library-invite-action-desktop')).toBeVisible();
-      await expect(page.locator('.header-library-invite-action-desktop')).toHaveText('Join free');
-      await expect(page.locator('.header-library-invite-action-mobile')).toBeHidden();
     }
 
     await expectLibraryNav(page, 'login');
@@ -106,7 +98,8 @@ test.describe('header chrome as a guest', { tag: '@anonymous' }, () => {
     await page.goto('/about/');
     const invite = page.locator('.header-library-invite');
     await expect(invite).toBeVisible();
-    await expect(invite.locator('strong')).toHaveText('Add to personal Watchlist');
+    await expect(invite.locator('.header-library-invite-signin')).toHaveText('Sign in');
+    await expect(invite.locator('.header-library-invite-action')).toHaveText('Join free');
     await expect(invite).not.toHaveClass(/is-logged-in/);
     await expectLibraryNav(page, 'login');
   });
@@ -115,7 +108,8 @@ test.describe('header chrome as a guest', { tag: '@anonymous' }, () => {
     await openFirstWriteup(page);
     const invite = page.locator('.header-library-invite');
     await expect(invite).toBeVisible();
-    await expect(invite.locator('strong')).toHaveText('Add to personal Watchlist');
+    await expect(invite.locator('.header-library-invite-signin')).toHaveText('Sign in');
+    await expect(invite.locator('.header-library-invite-action')).toHaveText('Join free');
     await expectLibraryNav(page, 'login');
 
     await expect(page.getByRole('button', { name: 'Save with notes' })).toBeVisible();
@@ -158,21 +152,17 @@ test.describe('header chrome as a member', { tag: '@local' }, () => {
     await expect(invite).toHaveClass(/is-logged-in/);
     // The member's account menu lives in the masthead row, at the edge the
     // Admin / Sign out control used to occupy.
-    const account = page.locator('.header-account-area .header-account-menu');
+    const account = page.locator('.header-library-invite .header-account-menu');
     await expect(account.locator('summary')).toHaveAttribute('aria-label', 'Account menu for Play Member');
-    await expect(account.locator('.header-account-name')).toHaveText('Play');
+    await expect(account.locator('.header-account-name')).toBeHidden();
     // The shelves stay out of the masthead menu now that the gold pill and the
     // library's own view toggle carry them.
     await expect(account.locator('a').filter({ hasText: /^(Watchlist|Watchlog)$/ })).toHaveCount(0);
-    await expect(invite.locator('.header-account-menu')).toHaveCount(0);
-    // The Watchlist link now holds the slot at the end of the gold pill.
     const watchlist = invite.locator('.header-library-invite-watchlist');
     await expect(watchlist).toBeVisible();
-    await expect(watchlist).toHaveText('Watchlist');
+    await expect(watchlist).toHaveText('My Shelf');
     await expect(invite.locator('strong')).toHaveCount(0);
-    // A rule divides the browse menu from search, and another divides search
-    // from the Watchlist link.
-    await expect(invite.locator('.abh-browse-nav + .header-library-invite-sep')).toHaveCount(1);
+    await expect(invite.locator('.abh-browse-nav')).toHaveCount(0);
     await expect(invite.locator('.header-library-invite-sep-account + .header-library-invite-watchlist')).toHaveCount(1);
     await expect(page.locator('.header-library-invite-action')).toHaveCount(0);
     await expect(invite.getByText('Open', { exact: true })).toHaveCount(0);
@@ -185,7 +175,7 @@ test.describe('header chrome as a member', { tag: '@local' }, () => {
         return { left: rect.left, right: rect.right, top: rect.top, bottom: rect.bottom };
       };
       return {
-        account: box('.header-account-area .header-account-menu'),
+        account: box('.header-library-invite .header-account-menu'),
         invite: box('.header-library-invite'),
         search: box('.header-library-invite-search'),
         watchlist: box('.header-library-invite-watchlist'),
@@ -198,7 +188,7 @@ test.describe('header chrome as a member', { tag: '@local' }, () => {
       await expect(account).toBeHidden();
     } else {
       await expect(account).toBeVisible();
-      expect(layout.account.bottom).toBeLessThanOrEqual(layout.invite.top);
+      expect(layout.account.left).toBeGreaterThanOrEqual(layout.watchlist.right - 1);
       // The menu drops over the sticky nav bar, so it has to out-stack it for
       // its rows to remain clickable.
       await account.locator('summary').click();
@@ -215,7 +205,7 @@ test.describe('header chrome as a member', { tag: '@local' }, () => {
 
     const catalog = invite.getByRole('button', { name: 'Catalog' });
     const featured = invite.getByRole('button', { name: 'Featured' });
-    const library = invite.getByRole('button', { name: 'Watchlist' });
+    const library = invite.getByRole('button', { name: 'My Shelf' });
     if (mobileNav(page)) {
       await expect(catalog).toBeHidden();
       await expect(featured).toBeHidden();
@@ -255,8 +245,7 @@ test.describe('header chrome as a member', { tag: '@local' }, () => {
     // it only focuses the field, so the assertions below see the menus alone.
     const outside = page.locator('.header-library-invite input[type="search"]');
     const dropdowns = [
-      page.locator('.abh-browse-nav .abh-browse-menu'),
-      page.locator('.header-account-area .header-account-menu details.abh-browse-menu'),
+      page.locator('.header-library-invite .header-account-menu details.abh-browse-menu'),
       page.locator('.header-library-invite .abh-search-mode-menu'),
     ];
     for (const dropdown of dropdowns) {
@@ -343,14 +332,13 @@ test.describe('header chrome as a member', { tag: '@local' }, () => {
     const invite = page.locator('.header-library-invite');
     await expect(invite).toBeVisible();
     await expect(invite).toHaveClass(/is-logged-in/);
-    const account = page.locator('.header-account-area .header-account-menu');
+    const account = page.locator('.header-library-invite .header-account-menu');
     await expect(account.locator('summary')).toHaveAttribute('aria-label', 'Account menu for Play Member');
     if (mobileNav(page)) {
       await expect(account).toBeHidden();
     } else {
       await expect(account).toBeVisible();
     }
-    await expect(invite.locator('.header-account-menu')).toHaveCount(0);
     await expect(invite.locator('.header-library-invite-watchlist')).toBeVisible();
     await expect(invite.locator('strong')).toHaveCount(0);
     await expectLibraryNav(page);
@@ -364,7 +352,7 @@ test.describe('header chrome as a member', { tag: '@local' }, () => {
     await expect(invite).toHaveClass(/is-logged-in/);
     // The masthead menu no longer repeats the shelves; the gold pill is the
     // current-page marker for the watchlist.
-    const account = page.locator('.header-account-area .header-account-menu');
+    const account = page.locator('.header-library-invite .header-account-menu');
     const summary = account.locator('summary');
     await expect(account.locator('a').filter({ hasText: /^(Watchlist|Watchlog)$/ })).toHaveCount(0);
     if (mobileNav(page)) {
@@ -376,13 +364,9 @@ test.describe('header chrome as a member', { tag: '@local' }, () => {
     const watchlist = invite.locator('.header-library-invite-watchlist');
     await expect(watchlist).toBeVisible();
     await expect(watchlist).toHaveAttribute('aria-current', 'page');
-    // The watchlist left the browse menu entirely, so on the watchlist page the
-    // trigger keeps the bare "All" instead of naming the shelf you are already on.
-    const browse = page.locator('.abh-browse-nav .abh-browse-menu summary');
-    await expect(browse).toHaveText('All');
-    await expect(browse).not.toHaveClass(/is-current/);
+    await expect(page.locator('.abh-browse-nav')).toHaveCount(0);
     await expect(page.locator('.abh-movie-search input[type="search"]')).toBeVisible();
-    const library = invite.getByRole('button', { name: 'Watchlist' });
+    const library = invite.getByRole('button', { name: 'My Shelf' });
     // On a phone the scope menu is hidden until the compact search sheet opens,
     // and the sheet is what holds the Catalog / Watchlist / Featured toggle.
     if (mobileNav(page)) {

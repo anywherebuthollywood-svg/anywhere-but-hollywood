@@ -2904,9 +2904,9 @@ a.abh-header-shots:focus,
 	text-overflow: ellipsis;
 	white-space: nowrap;
 }
-.header-account-menu ul {
-	right: 0;
+.header-library-invite .header-account-menu .abh-browse-menu ul {
 	left: auto;
+	right: 0;
 	min-width: 196px;
 }
 .header-account-menu .header-library-menu a,
@@ -2957,6 +2957,33 @@ html[data-abh-theme="dark"] .header-account-menu .header-library-menu a:focus {
 	color: #F4C15A;
 	text-decoration: none;
 }
+/* The account trigger follows My Shelf. The name stays in the open menu so the
+   masthead row above the bar is free for an announcement. */
+.header-library-invite .header-account-menu {
+	margin-left: 2px;
+	align-self: center;
+	height: 28px;
+}
+.header-library-invite .header-account-menu > .abh-browse-menu,
+.header-library-invite .header-account-menu summary {
+	display: flex;
+	align-items: center;
+	height: 28px;
+	max-width: none;
+	gap: 0;
+	margin: 0;
+	padding: 0;
+}
+.header-library-invite .header-account-avatar {
+	width: 22px;
+	height: 22px;
+	flex-basis: 22px;
+	margin-top: 2px;
+}
+.header-library-invite .header-account-name,
+.header-library-invite .header-account-menu summary::after {
+	display: none;
+}
 .header-library-invite-search {
 	flex: 1 1 280px;
 	min-width: 0;
@@ -2975,8 +3002,19 @@ html[data-abh-theme="dark"] .header-account-menu .header-library-menu a:focus {
 	color: inherit;
 	text-decoration: none;
 }
-.header-library-invite:not(.is-logged-in) {
-	min-height: 72px;
+.header-library-invite-signin,
+.header-library-invite-signin:visited {
+	flex: 0 0 auto;
+	align-self: center;
+	color: #fff;
+	font-weight: 700;
+	text-decoration: none;
+	white-space: nowrap;
+}
+.header-library-invite-signin:hover,
+.header-library-invite-signin:focus {
+	color: #F4C15A;
+	text-decoration: none;
 }
 .header-library-invite strong {
 	display: block;
@@ -3041,9 +3079,6 @@ html[data-abh-theme="dark"] .header-account-menu .header-library-menu a:focus {
 .header-library-invite .header-library-invite-action:active {
 	transform: translateY(0);
 	box-shadow: none;
-}
-.header-library-invite .header-library-invite-action-mobile {
-	display: none;
 }
 .header-promo-area > .abh-header-account .abh-header-signin,
 .header-promo-area > .abh-header-account .abh-header-signin:visited,
@@ -3124,9 +3159,13 @@ html[data-abh-theme="dark"] .header-account-menu .header-library-menu a:focus {
 		display: none;
 	}
 	.header-library-invite-sep-account,
-	.header-library-invite.is-logged-in .header-library-invite-watchlist {
+	.header-library-invite.is-logged-in .header-library-invite-watchlist,
+	.header-library-invite .header-account-menu {
 		order: 2;
 		flex: 0 0 auto;
+	}
+	.header-library-invite .header-account-menu {
+		display: none;
 	}
 	.header-library-invite.is-logged-in .header-library-invite-watchlist {
 		padding: 0 2px;
@@ -3134,12 +3173,6 @@ html[data-abh-theme="dark"] .header-account-menu .header-library-menu a:focus {
 	}
 	.header-library-invite .header-library-invite-copy span {
 		display: none;
-	}
-	.header-library-invite .header-library-invite-action-desktop {
-		display: none;
-	}
-	.header-library-invite .header-library-invite-action-mobile {
-		display: inline-block;
 	}
 	.header-library-invite .abh-movie-search-box {
 		height: 40px;

@@ -310,7 +310,9 @@ function abh_library_entry_count() {
 if ( ! function_exists( 'abh_library_view_icon' ) ) {
 function abh_library_view_icon( $kind ) {
 	if ( $kind === 'calendar' ) {
-		return '<svg class="library-view-icon" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false"><rect x="3" y="5" width="18" height="16" rx="2" fill="none" stroke="currentColor" stroke-width="1.8"/><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" d="M8 3v4M16 3v4M3 10h18"/><circle cx="8" cy="14" r="1.1" fill="currentColor"/><circle cx="12" cy="14" r="1.1" fill="currentColor"/><circle cx="16" cy="14" r="1.1" fill="currentColor"/><circle cx="8" cy="17.5" r="1.1" fill="currentColor"/><circle cx="12" cy="17.5" r="1.1" fill="currentColor"/></svg>';
+		// A filled page with two binding rings and one marked day, tipped like the
+		// shelf volumes so the pair reads as the same set.
+		return '<svg class="library-view-icon" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false"><g transform="rotate(-6 12 13)" fill="currentColor"><rect x="7" y="2.6" width="2" height="4.4" rx="1"/><rect x="15" y="2.6" width="2" height="4.4" rx="1"/><path fill-rule="evenodd" d="M5 7.2h14a2 2 0 0 1 2 2v9.2a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V9.2a2 2 0 0 1 2-2zm1.2 2.6h11.6v1.7H6.2zm.6 4.2h2.3v2.3H6.8zm4 0h2.3v2.3h-2.3zm4.1 0h2.3v2.3h-2.3z"/></g></svg>';
 	}
 	if ( $kind === 'collection' ) {
 		return '<svg class="library-view-icon" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="8.2" fill="none" stroke="currentColor" stroke-width="1.8"/><circle cx="12" cy="12" r="2.2" fill="none" stroke="currentColor" stroke-width="1.8"/><path fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" d="M12 3.8v2M12 18.2v2M3.8 12h2M18.2 12h2"/></svg>';
@@ -318,16 +320,10 @@ function abh_library_view_icon( $kind ) {
 	if ( $kind === 'missing' ) {
 		return '<svg class="library-view-icon" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false"><circle cx="10.5" cy="10.5" r="6.5" fill="none" stroke="currentColor" stroke-width="1.8"/><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" d="m15.5 15.5 4 4M10.5 7.8v5.4M7.8 10.5h5.4"/></svg>';
 	}
-	// Everything else names the member's watchlist itself, in the library
-	// view-toggle. A bookmark is the glyph for that: the universal "save"
-	// ribbon, drawn as an outline in currentColor on the 24-unit grid, so it
-	// reads as a peer of the hand-drawn calendar beside it rather than a
-	// bespoke flourish. It replaces a clapperboard, which replaced a closed
-	// clapper, a popcorn tub before it, and before that a cinema ticket whose
-	// perforation read as a road's centre line. The ribbon spans 3..21 like the
-	// calendar, so it keeps that icon's 18px box. (The header used to size this
-	// same glyph at 26; it now spells the shelf out as the word "Watchlist".)
-	return '<svg class="library-view-icon" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false"><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" d="M6 3h12a1 1 0 0 1 1 1v17l-7-4l-7 4V4a1 1 0 0 1 1-1z"/></svg>';
+	// The member's shelf, drawn as the same three leaning volumes used on a film
+	// page: two shorter ones flanking a taller one, in currentColor so it sits
+	// with the calendar beside it.
+	return '<svg class="library-view-icon" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false"><g fill="currentColor"><rect x="2.2" y="8" width="4.4" height="12" rx="1.3" transform="rotate(-12 4.4 14)"/><rect x="9.8" y="3.2" width="4.4" height="16.6" rx="1.3"/><rect x="16.6" y="9.2" width="4.4" height="10.6" rx="1.3" transform="rotate(10 18.8 14.5)"/></g></svg>';
 }
 }
 
@@ -344,15 +340,12 @@ function abh_library_view_toggle_html( $current = 'watchlist' ) {
 	$view_url  = function_exists( 'abh_library_listing_url' ) ? abh_library_listing_url( 'viewings' ) : add_query_arg( 'view', 'viewings', $shelf_url );
 	$html      = '<div class="library-view-toggle" role="navigation" aria-label="Library view">';
 	$opts      = array(
-		'watchlist' => array( $shelf_url, 'Watchlist', 'library' ),
-		'viewings'  => array( $view_url, 'Watchlog', 'calendar' ),
+		'watchlist' => array( $shelf_url, 'Shelf', 'library' ),
+		'viewings'  => array( $view_url, 'Log', 'calendar' ),
 	);
 	if ( function_exists( 'abh_collection_enabled' ) && abh_collection_enabled() ) {
 		if ( function_exists( 'abh_collection_url' ) ) {
-			$opts['collection'] = array( abh_collection_url(), 'My collection', 'collection' );
-		}
-		if ( function_exists( 'abh_missing_editions_url' ) ) {
-			$opts['missing'] = array( abh_missing_editions_url(), 'Missing editions', 'missing' );
+			$opts['collection'] = array( abh_collection_url(), 'Collection', 'collection' );
 		}
 	}
 	foreach ( $opts as $key => $opt ) {

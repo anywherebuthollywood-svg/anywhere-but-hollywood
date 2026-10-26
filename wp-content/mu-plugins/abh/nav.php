@@ -111,25 +111,17 @@ function abh_render_header_library_invite() {
 	// A member's Watchlist link sits to the right of search inside the gold box.
 	if ( is_user_logged_in() ) {
 		$abh_invite_url   = $abh_library;
-		$abh_invite_title = 'Watchlist';
+		$abh_invite_title = 'My Shelf';
 		$abh_invite_copy  = '';
 	} else {
-		$abh_register      = get_permalink( 2112 );
-		$abh_invite_url    = $abh_register ? add_query_arg( 'redirect_to', rawurlencode( $abh_library ), $abh_register ) : wp_registration_url();
-		$abh_invite_title  = 'Add to personal Watchlist';
-		$abh_invite_copy   = 'With notes, ratings, and viewing dates';
-		$abh_invite_action = 'Join free';
-		$abh_mobile_url    = wp_login_url( $abh_library );
-		$abh_mobile_action = 'Sign in';
+		$abh_register     = get_permalink( 2112 );
+		$abh_invite_url   = $abh_register ? add_query_arg( 'redirect_to', rawurlencode( $abh_library ), $abh_register ) : wp_registration_url();
+		$abh_signin_url   = wp_login_url( $abh_library );
 	}
 	?>
 	<div class="header-library-invite-dock">
 		<div class="header-library-invite<?php echo is_user_logged_in() ? ' is-logged-in' : ''; ?>">
 			<button type="button" class="iot-menu-left-open" aria-label="Open menu"><span class="dashicons dashicons-menu"></span></button>
-			<?php if ( function_exists( 'abh_render_browse_nav' ) ) : ?>
-				<?php abh_render_browse_nav(); ?>
-			<span class="header-library-invite-sep header-library-invite-sep-browse" aria-hidden="true"></span>
-			<?php endif; ?>
 			<?php if ( function_exists( 'abh_header_combo_search_markup' ) ) : ?>
 			<div class="header-library-invite-search">
 				<?php echo abh_header_combo_search_markup(); ?>
@@ -138,21 +130,14 @@ function abh_render_header_library_invite() {
 			<?php if ( is_user_logged_in() ) : ?>
 			<span class="header-library-invite-sep header-library-invite-sep-account" aria-hidden="true"></span>
 			<a class="header-library-invite-copy header-library-invite-watchlist<?php echo $abh_on_watchlist ? ' is-current' : ''; ?>" href="<?php echo esc_url( $abh_invite_url ); ?>"<?php echo $abh_on_watchlist ? ' aria-current="page"' : ''; ?>><?php echo esc_html( $abh_invite_title ); ?></a>
+			<span class="header-library-invite-sep header-library-invite-sep-account" aria-hidden="true"></span>
+			<?php abh_render_header_account_menu(); ?>
 			<?php endif; ?>
 			<?php if ( ! is_user_logged_in() ) : ?>
-			<a class="header-library-invite-copy" href="<?php echo esc_url( $abh_invite_url ); ?>">
-				<strong><?php echo esc_html( $abh_invite_title ); ?></strong>
-				<?php if ( $abh_invite_copy !== '' ) : ?>
-				<span><?php echo esc_html( $abh_invite_copy ); ?></span>
-				<?php endif; ?>
-			</a>
+			<span class="header-library-invite-sep" aria-hidden="true"></span>
+			<a class="header-library-invite-signin" href="<?php echo esc_url( $abh_signin_url ); ?>">Sign in</a>
+			<a class="header-library-invite-action" href="<?php echo esc_url( $abh_invite_url ); ?>">Join free</a>
 			<?php endif; ?>
-			<span class="header-library-invite-actions">
-				<?php if ( ! is_user_logged_in() ) : ?>
-				<a class="header-library-invite-action header-library-invite-action-desktop" href="<?php echo esc_url( $abh_invite_url ); ?>"><?php echo esc_html( $abh_invite_action ); ?></a>
-				<a class="header-library-invite-action header-library-invite-action-mobile" href="<?php echo esc_url( $abh_mobile_url ); ?>"><?php echo esc_html( $abh_mobile_action ); ?></a>
-				<?php endif; ?>
-			</span>
 		</div>
 	</div>
 	<?php
@@ -527,14 +512,7 @@ function abh_render_header_account( $login_redirect = "" ) {
 	if ( is_page( "register" ) || is_page( 2112 ) ) {
 		return;
 	}
-	if ( is_user_logged_in() ) {
-		abh_render_header_account_menu();
-		return;
-	}
-	$login = $login_redirect !== "" ? wp_login_url( $login_redirect ) : wp_login_url();
-	echo '<div class="abh-header-account">';
-	echo '<a class="abh-header-signin" href="' . esc_url( $login ) . '">Sign in</a>';
-	echo "</div>";
+	// Signed-in and signed-out account actions both live on the gold search bar.
 }
 
 /**

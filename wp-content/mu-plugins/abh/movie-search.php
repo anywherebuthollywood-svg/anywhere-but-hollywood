@@ -36,7 +36,7 @@ function abh_movie_search_markup( $args = array() ) {
 		$mode = 'catalog';
 	}
 	$library_url = isset( $args['library_url'] ) ? (string) $args['library_url'] : ( function_exists( 'abh_nav_library_url' ) ? abh_nav_library_url() : home_url( '/library/' ) );
-	$lib_ph      = isset( $args['library_placeholder'] ) ? (string) $args['library_placeholder'] : 'Search personal watchlist…';
+	$lib_ph      = isset( $args['library_placeholder'] ) ? (string) $args['library_placeholder'] : 'Search My Shelf...';
 	$feat_ph     = isset( $args['featured_placeholder'] ) ? (string) $args['featured_placeholder'] : 'Search featured films…';
 	$coll_ph     = isset( $args['collection_placeholder'] ) ? (string) $args['collection_placeholder'] : 'Search your collection…';
 	$value       = isset( $args['value'] ) ? (string) $args['value'] : '';
@@ -55,7 +55,7 @@ function abh_movie_search_markup( $args = array() ) {
 	$mobile_ph   = $combo ? 'Search...' : $placeholder;
 	$input_label = 'Search movies';
 	if ( $mode === 'library' ) {
-		$input_label = 'Search Watchlist';
+		$input_label = 'Search My Shelf';
 	} elseif ( $mode === 'featured' ) {
 		$input_label = 'Search featured films';
 	} elseif ( $mode === 'collection' ) {
@@ -63,7 +63,7 @@ function abh_movie_search_markup( $args = array() ) {
 	}
 	$mode_label = 'Catalog';
 	if ( $mode === 'library' ) {
-		$mode_label = 'Watchlist';
+		$mode_label = 'My Shelf';
 	} elseif ( $mode === 'featured' ) {
 		$mode_label = 'Featured';
 	} elseif ( $mode === 'collection' ) {
@@ -110,10 +110,10 @@ function abh_movie_search_markup( $args = array() ) {
 							<button type="button" class="abh-search-mode-opt" data-mode="catalog" aria-pressed="<?php echo $mode === 'catalog' ? 'true' : 'false'; ?>">Catalog</button>
 						</li>
 						<li>
-							<button type="button" class="abh-search-mode-opt" data-mode="library" aria-pressed="<?php echo $mode === 'library' ? 'true' : 'false'; ?>">Watchlist</button>
+							<button type="button" class="abh-search-mode-opt" data-mode="featured" aria-pressed="<?php echo $mode === 'featured' ? 'true' : 'false'; ?>">Featured</button>
 						</li>
 						<li>
-							<button type="button" class="abh-search-mode-opt" data-mode="featured" aria-pressed="<?php echo $mode === 'featured' ? 'true' : 'false'; ?>">Featured</button>
+							<button type="button" class="abh-search-mode-opt" data-mode="library" aria-pressed="<?php echo $mode === 'library' ? 'true' : 'false'; ?>">My Shelf</button>
 						</li>
 					</ul>
 				</details>
@@ -299,7 +299,7 @@ add_action(
     }
 
     function modeLabel(mode) {
-      if (mode === "library") return "Watchlist";
+      if (mode === "library") return "My Shelf";
       if (mode === "featured") return "Featured";
       if (mode === "collection") return "Collection";
       return "Catalog";

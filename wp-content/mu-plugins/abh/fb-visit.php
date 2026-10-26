@@ -37,7 +37,14 @@ function abh_guest_log_markup() {
 	$html .= '</div>';
 	$html .= '<button type="button" class="abh-library-login abh-login-gate abh-library-notes-link" data-login-title="Save with notes" data-login-copy="Create a free account to keep ratings, notes, and viewing dates.">Save with notes</button>';
 	$html .= '<p class="abh-guest-keep" hidden>Saved on this device. <button type="button" class="abh-guest-keep-link abh-login-gate" data-login-title="Keep your log" data-login-copy="Create a free account so this rating stays with you.">Create a free account</button> to keep it.</p>';
-	$html .= '<p class="abh-guest-progress">Rate 3 films and your recommendations are ready.</p>';
+	$html .= '<div class="abh-guest-progress" aria-live="polite">';
+	$html .= '<div class="abh-guest-meter">';
+	for ( $i = 0; $i < 3; $i++ ) {
+		$html .= '<span class="abh-guest-slot" aria-hidden="true"></span>';
+	}
+	$html .= '</div>';
+	$html .= '<p class="abh-guest-meter-copy">Rate 3 films and your recommendations are ready.</p>';
+	$html .= '</div>';
 	$html .= '</div>';
 	return $html;
 }
@@ -326,7 +333,7 @@ function abh_movie_related_tmdb_ids( $movie_id, $seen, $need ) {
 
 function abh_movie_related_ids( $movie_id, $limit = 6 ) {
 	$movie_id = (int) $movie_id;
-	$limit    = max( 1, min( 8, (int) $limit ) );
+	$limit    = max( 1, min( 9, (int) $limit ) );
 	$ids      = array();
 	$seen     = array( $movie_id => true );
 
@@ -400,14 +407,17 @@ function abh_movie_more_like_this_markup( $movie_id = 0 ) {
 	if ( $movie_id < 1 ) {
 		return '';
 	}
-	$ids = abh_movie_related_ids( $movie_id, 6 );
+	$want = is_user_logged_in() ? 6 : 9;
+	$ids  = abh_movie_related_ids( $movie_id, $want );
 	if ( ! $ids ) {
 		return '';
 	}
-	$html  = '<section class="abh-more-like" aria-label="More like this">';
-	$html .= '<h2 class="abh-more-like-title">More like this</h2>';
-	$html .= '<ul class="abh-more-like-list">';
-	foreach ( $ids as $id ) {
+	$open   = array_slice( $ids, 0, 6 );
+	$locked = is_user_logged_in() ? array() : array_slice( $ids, 6, 3 );
+	$html   = '<section class="abh-more-like" aria-label="More like this">';
+	$html  .= '<h2 class="abh-more-like-title">More like this</h2>';
+	$html  .= '<ul class="abh-more-like-list">';
+	foreach ( $open as $id ) {
 		$label  = function_exists( 'abh_claude_movie_label_parts' ) ? abh_claude_movie_label_parts( $id ) : array( 'title' => get_the_title( $id ), 'year' => '' );
 		$title  = $label['title'] !== '' ? $label['title'] : get_the_title( $id );
 		$year   = $label['year'];
@@ -428,8 +438,23 @@ function abh_movie_more_like_this_markup( $movie_id = 0 ) {
 		$html .= '</a></li>';
 	}
 	$html .= '</ul>';
-	if ( ! is_user_logged_in() ) {
-		$html .= '<p class="abh-more-like-account">These share the film\'s fingerprint. <button type="button" class="abh-guest-keep-link abh-login-gate" data-login-title="Films picked for you" data-login-copy="Create a free account and the same scoring uses the films you rate.">Create an account</button> and the same scoring uses your ratings.</p>';
+	if ( $locked ) {
+		$html .= '<div class="abh-more-like-locked">';
+		$html .= '<p class="abh-more-like-locked-label">Films scored for your taste</p>';
+		$html .= '<button type="button" class="abh-more-like-lock abh-login-gate" data-login-title="Films picked for you" data-login-copy="Create a free account and the same scoring uses the films you rate.">';
+		foreach ( $locked as $id ) {
+			$poster = function_exists( 'abh_movie_catalog_poster_url' ) ? abh_movie_catalog_poster_url( $id ) : '';
+			if ( $poster === '' && function_exists( 'abh_movie_poster_source_url' ) ) {
+				$poster = abh_movie_poster_source_url( $id );
+			}
+			$html .= '<span class="abh-more-like-frost">';
+			if ( is_string( $poster ) && $poster !== '' ) {
+				$html .= '<img src="' . esc_url( $poster ) . '" alt="" width="80" height="120" loading="lazy" />';
+			}
+			$html .= '</span>';
+		}
+		$html .= '<span class="abh-more-like-lock-icon" aria-hidden="true"></span>';
+		$html .= '</button></div>';
 	}
 	$html .= '</section>';
 	return $html;
@@ -588,21 +613,41 @@ add_action(
 		$css .= '.abh-guest-star.is-on{color:#d4a017}';
 		$css .= '.abh-library-notes-link,body.single-movie .abh-library-actions button.abh-library-login.abh-library-notes-link,body.single-movie .abh-library-actions button.abh-library-login.abh-library-notes-link:hover,body.single-movie .abh-library-actions button.abh-library-login.abh-library-notes-link:focus{appearance:none;margin:0;padding:0;border:0;background:none!important;box-shadow:none!important;color:#5c6f7c;font:inherit;font-size:.92rem;font-weight:700;text-decoration:underline;text-underline-offset:3px;cursor:pointer;transform:none}';
 		$css .= 'body.single-movie .abh-library-actions button.abh-library-login.abh-library-notes-link:hover,body.single-movie .abh-library-actions button.abh-library-login.abh-library-notes-link:focus{color:#a5874c}';
-		$css .= '.abh-guest-keep,.abh-guest-progress{width:100%;margin:0;color:#5c6f7c;font-size:.88rem}';
+		$css .= '.abh-guest-keep{width:100%;margin:0;color:#5c6f7c;font-size:.88rem}';
 		$css .= '.abh-guest-keep[hidden]{display:none!important}';
 		$css .= '.abh-guest-keep-link{appearance:none;margin:0;padding:0;border:0;background:none;color:#a5874c;font:inherit;font-weight:700;text-decoration:underline;text-underline-offset:2px;cursor:pointer}';
+		$css .= '.abh-guest-progress{width:100%;margin:.35rem 0 0}';
+		$css .= '.abh-guest-meter{display:flex;gap:8px}';
+		$css .= '.abh-guest-slot{width:42px;height:62px;border-radius:6px;border:1px solid rgba(212,160,23,.55);background:linear-gradient(115deg,#163040 28%,#2c5166 48%,#163040 68%);background-size:220% 100%;animation:abh-slot-shimmer 2.6s linear infinite;display:flex;align-items:center;justify-content:center;overflow:hidden;color:#F4C15A;font-weight:800;font-size:.78rem}';
+		$css .= '.abh-guest-slot.is-filled{animation:none;background:#142833;box-shadow:inset 0 0 0 1px rgba(244,193,90,.45)}';
+		$css .= '.abh-guest-slot img{width:100%;height:100%;object-fit:cover;display:block}';
+		$css .= '@keyframes abh-slot-shimmer{to{background-position:-220% 0}}';
+		$css .= '.abh-guest-meter-copy{margin:.45rem 0 0;color:#9fb2bd;font-size:.86rem}';
+		$css .= '.abh-guest-teaser{display:inline-flex;align-items:center;gap:16px;max-width:100%;padding:12px 14px;border:1px solid rgba(244,193,90,.4);border-radius:16px;background:linear-gradient(180deg,#1a3342 0%,#122733 100%);box-sizing:border-box}';
+		$css .= '.abh-guest-teaser-posters{display:flex;flex:0 0 auto;padding-left:6px}';
+		$css .= '.abh-guest-teaser-posters img,.abh-guest-teaser-frame{width:46px;height:68px;object-fit:cover;border-radius:5px;filter:blur(1.4px);box-shadow:0 6px 14px rgba(0,0,0,.35);border:1px solid rgba(244,193,90,.7);margin-left:-14px;background:#1c3340}';
+		$css .= '.abh-guest-teaser-posters img:first-child,.abh-guest-teaser-frame:first-child{margin-left:0}';
+		$css .= '.abh-guest-teaser-copy{margin:0;color:#eef4f8;font-size:.95rem;font-weight:700;line-height:1.3}';
+		$css .= 'button.abh-submit.abh-guest-unlock{display:inline-flex!important;align-items:center;justify-content:center;align-self:center;flex:0 0 auto;margin:0!important;padding:9px 18px!important;line-height:1!important;text-transform:none;letter-spacing:0;box-shadow:none}';
+		$css .= '.abh-more-like-locked{margin:.9rem 0 0}';
+		$css .= '.abh-more-like-locked-label{margin:0 0 .5rem;color:#9fb2bd;font-size:.82rem;font-weight:700;letter-spacing:.04em;text-transform:uppercase}';
+		$css .= '.abh-more-like-lock{position:relative;display:flex;gap:10px;margin:0;padding:0;border:0;background:transparent;cursor:pointer}';
+		$css .= '.abh-more-like-frost{position:relative;width:78px;aspect-ratio:2/3;border-radius:8px;overflow:hidden;background:#1c3340}';
+		$css .= '.abh-more-like-frost img{width:100%;height:100%;object-fit:cover;filter:blur(5px);transform:scale(1.12)}';
+		$css .= '.abh-more-like-frost:after{content:"";position:absolute;inset:0;background:rgba(12,28,38,.45);border:1px solid rgba(244,193,90,.45);border-radius:8px}';
+		$css .= '.abh-more-like-lock-icon{position:absolute;left:50%;top:50%;width:28px;height:34px;margin:-17px 0 0 -14px;border:2px solid #F4C15A;border-radius:6px;box-shadow:0 0 0 6px rgba(20,40,51,.35)}';
+		$css .= '.abh-more-like-lock-icon:before{content:"";position:absolute;left:5px;top:-12px;width:14px;height:12px;border:2px solid #F4C15A;border-bottom:0;border-radius:10px 10px 0 0}';
 		$css .= '.abh-more-like{margin:1.75rem 0 0;padding-top:1.25rem;border-top:1px solid #e2e8ec}';
 		$css .= '.abh-more-like-title{margin:0 0 .85rem;font-size:1.15rem}';
 		$css .= '.abh-more-like-list{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(118px,1fr));gap:12px}';
 		$css .= '.abh-more-like-card a{display:flex;flex-direction:column;gap:.4rem;color:inherit;text-decoration:none}';
 		$css .= '.abh-more-like-card img,.abh-more-like-placeholder{width:100%;aspect-ratio:2/3;object-fit:cover;border-radius:8px;background:#d7e0e6}';
 		$css .= '.abh-more-like-name{font-size:.82rem;line-height:1.25;font-weight:600;color:#2A4657}';
-		$css .= '.abh-more-like-account{margin:.9rem 0 0;color:#5c6f7c;font-size:.88rem;line-height:1.45}';
 		$css .= '.abh-comment-verify{max-width:26rem;margin:0 0 1rem;padding:.85rem .95rem;border:1px solid #d5dee3;border-radius:10px;background:#f7f9fa}';
 		$css .= '.abh-comment-verify-copy{margin:0 0 .7rem;color:#304657;font-weight:600;font-size:.95rem}';
 		$css .= '.abh-comment-verify-form{margin:0}';
 		$css .= 'body.abh-is-fbia .abh-google-login,body.abh-is-fbia .abh-login-social,body.abh-is-fbia .abh-comment-login-social,body.abh-is-fbia .abh-login-divider{display:none!important}';
-		wp_register_style( 'abh-fb-visit', false, array(), '1.8' );
+		wp_register_style( 'abh-fb-visit', false, array(), '2.2' );
 		wp_enqueue_style( 'abh-fb-visit' );
 		wp_add_inline_style( 'abh-fb-visit', $css );
 	}
@@ -657,26 +702,64 @@ document.addEventListener("DOMContentLoaded", function () {
     var keep = box.querySelector(".abh-guest-keep");
     var progress = box.querySelector(".abh-guest-progress");
     var GOAL = 3;
-    function guestCount() {
+    function guestFilms() {
       var all = loadGuest();
-      var n = 0;
-      Object.keys(all).forEach(function (id) {
+      return Object.keys(all).filter(function (id) {
         var item = all[id];
-        if (item && (item.watched || (item.rating | 0) >= 1)) n++;
-      });
-      return n;
+        return item && (item.watched || (item.rating | 0) >= 1);
+      }).map(function (id) { return all[id]; });
+    }
+    function pagePoster() {
+      var hero = document.querySelector(".poster-hero img:not(.poster-hero-blur)");
+      return hero ? (hero.getAttribute("src") || "") : "";
     }
     function paintProgress() {
       if (!progress) return;
-      var n = guestCount();
-      var left = GOAL - n;
-      if (left <= 0) {
-        progress.innerHTML = '<button type="button" class="abh-guest-keep-link abh-login-gate" data-login-title="Your recommendations" data-login-copy="Create a free account to see recommendations based on the films you rated.">Create an account</button> to see your personal recommendations.';
+      var films = guestFilms();
+      var n = films.length;
+      if (n >= GOAL) {
+        var thumbs = "";
+        document.querySelectorAll(".abh-more-like-list img").forEach(function (img, i) {
+          if (i < 3 && img.getAttribute("src")) thumbs += '<img src="' + img.getAttribute("src").replace(/"/g, "") + '" alt="" />';
+        });
+        if (!thumbs) {
+          films.slice(0, 3).forEach(function (item) {
+            if (item.poster) thumbs += '<img src="' + String(item.poster).replace(/"/g, "") + '" alt="" />';
+          });
+        }
+        if (!thumbs) thumbs = '<span class="abh-guest-teaser-frame"></span><span class="abh-guest-teaser-frame"></span><span class="abh-guest-teaser-frame"></span>';
+        progress.innerHTML = '<div class="abh-guest-teaser"><div class="abh-guest-teaser-posters">' + thumbs + '</div><p class="abh-guest-teaser-copy">3 films picked for your taste</p><button type="button" class="abh-submit button abh-gold-hover abh-guest-unlock abh-login-gate" data-login-title="Your recommendations" data-login-copy="Create a free account to see recommendations based on the films you rated.">Unlock</button></div>';
         return;
       }
+      var meter = progress.querySelector(".abh-guest-meter");
+      var copy = progress.querySelector(".abh-guest-meter-copy");
+      if (!meter || !copy) {
+        progress.innerHTML = '<div class="abh-guest-meter"><span class="abh-guest-slot"></span><span class="abh-guest-slot"></span><span class="abh-guest-slot"></span></div><p class="abh-guest-meter-copy"></p>';
+        meter = progress.querySelector(".abh-guest-meter");
+        copy = progress.querySelector(".abh-guest-meter-copy");
+      }
+      var slots = meter.querySelectorAll(".abh-guest-slot");
+      for (var i = 0; i < slots.length; i++) {
+        var film = films[i];
+        slots[i].classList.toggle("is-filled", !!film);
+        slots[i].textContent = "";
+        if (!film) continue;
+        if (film.poster) {
+          var pic = document.createElement("img");
+          pic.src = film.poster;
+          pic.alt = "";
+          slots[i].appendChild(pic);
+        } else if ((film.rating | 0) >= 1) {
+          slots[i].textContent = String(film.rating | 0);
+        } else {
+          slots[i].textContent = "✓";
+        }
+      }
+      var left = GOAL - n;
       var noun = left === 1 ? "film" : "films";
       var more = n > 0 ? " more" : "";
-      progress.textContent = "Rate " + left + more + " " + noun + " and your recommendations are ready.";
+      copy.textContent = "Rate " + left + more + " " + noun + " and your recommendations are ready.";
+      progress.setAttribute("aria-label", n + " of " + GOAL + " films logged");
     }
     function paint() {
       if (watchedBtn) watchedBtn.setAttribute("aria-pressed", row.watched ? "true" : "false");
@@ -691,7 +774,7 @@ document.addEventListener("DOMContentLoaded", function () {
     function persist() {
       if (!tmdb) return;
       var all = loadGuest();
-      if (row.watched || row.rating) all[tmdb] = { watched: !!row.watched, rating: row.rating || 0 };
+      if (row.watched || row.rating) all[tmdb] = { watched: !!row.watched, rating: row.rating || 0, poster: pagePoster() };
       else delete all[tmdb];
       saveGuest(all);
       paint();

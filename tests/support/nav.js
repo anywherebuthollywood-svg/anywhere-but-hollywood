@@ -192,13 +192,7 @@ async function openMyLibrary(page) {
       await invite.locator('.header-library-invite-watchlist').click();
       return;
     }
-    const mobileAction = invite.locator('.header-library-invite-action-mobile');
-    if (await mobileAction.isVisible()) {
-      await mobileAction.click();
-      return;
-    }
-    // The sign-in control rides in the masthead now, above the search bar.
-    await page.locator('.header-account-area .abh-header-signin').click();
+    await invite.locator('.header-library-invite-signin').click();
     return;
   }
   await page.goto('/library/');
@@ -218,7 +212,7 @@ async function openAdminMenu(page) {
     await expect(menu.getByRole('link', { name: 'ABH Movies', exact: true })).toBeVisible();
     return menu;
   }
-  const wrap = page.locator('.header-account-area .header-account-menu');
+  const wrap = page.locator('.header-library-invite .header-account-menu');
   await wrap.locator('summary').click();
   const menu = wrap.locator('ul');
   await expect(menu.getByRole('link', { name: 'ABH Movies', exact: true })).toBeVisible();
@@ -235,7 +229,7 @@ async function signOut(page) {
     await page.locator('#iot-menu-left a[data-abh-signout="1"]').click();
     return;
   }
-  const wrap = page.locator('.header-account-area .header-account-menu');
+  const wrap = page.locator('.header-library-invite .header-account-menu');
   await wrap.locator('summary').click();
   await wrap.getByRole('link', { name: 'Sign out', exact: true }).click();
 }
@@ -259,7 +253,7 @@ async function expectSignedOut(page) {
     await closeDrawer(page);
     return;
   }
-  await expect(page.locator('.abh-header-account')).toContainText('Sign in');
+  await expect(page.locator('.header-library-invite-signin')).toBeVisible();
 }
 
 async function expectNoStaffEditLinks(scope) {
