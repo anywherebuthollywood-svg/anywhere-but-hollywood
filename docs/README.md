@@ -54,6 +54,13 @@ about a film.
   the merged tree is byte-identical with `bin/check-live-drift.sh`, then tag the
   commit that matches the deploy. Also the three things it deliberately does not
   do, including making Live the trunk.
+- **[taste.md](taste.md)** — what a member's own history says they will like
+  next: the weights behind a rating, a watchlist row, a logged viewing, a public
+  comment and a private note; the privacy rule that lets a note move the order
+  without ever being quoted; why the ranker is the "More Like This" fingerprint
+  score applied to a member rather than a new model; and the four things the
+  Playwright spec proves, including that a planted note token appears nowhere in
+  the page or the REST payload.
 
 ## Status
 

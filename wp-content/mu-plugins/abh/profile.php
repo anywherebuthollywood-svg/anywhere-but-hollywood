@@ -607,6 +607,11 @@ function abh_profile_render() {
 	}
 	$html .= abh_profile_head_markup( $user );
 	$html .= abh_profile_movies_markup( $user );
+	if ( abh_profile_is_owner( $user ) && function_exists( "abh_taste_markup" ) ) {
+		// Owner only: the row is derived from private notes, so it is not part of
+		// what a visitor to this profile sees. abh_taste_markup() checks again.
+		$html .= abh_taste_markup( $user->ID );
+	}
 	if ( abh_profile_is_owner( $user ) ) {
 		$html .= abh_profile_settings_markup( false );
 	}

@@ -37,6 +37,7 @@ function abh_guest_log_markup() {
 	$html .= '</div>';
 	$html .= '<button type="button" class="abh-library-login abh-login-gate abh-library-notes-link" data-login-title="Save with notes" data-login-copy="Create a free account to keep ratings, notes, and viewing dates.">Save with notes</button>';
 	$html .= '<p class="abh-guest-keep" hidden>Saved on this device. <button type="button" class="abh-guest-keep-link abh-login-gate" data-login-title="Keep your log" data-login-copy="Create a free account so this rating stays with you.">Create a free account</button> to keep it.</p>';
+	$html .= '<p class="abh-guest-progress">Rate 3 films and your recommendations are ready.</p>';
 	$html .= '</div>';
 	return $html;
 }
@@ -426,7 +427,11 @@ function abh_movie_more_like_this_markup( $movie_id = 0 ) {
 		$html .= '<span class="abh-more-like-name">' . esc_html( $caption ) . '</span>';
 		$html .= '</a></li>';
 	}
-	$html .= '</ul></section>';
+	$html .= '</ul>';
+	if ( ! is_user_logged_in() ) {
+		$html .= '<p class="abh-more-like-account">These share the film\'s fingerprint. <button type="button" class="abh-guest-keep-link abh-login-gate" data-login-title="Films picked for you" data-login-copy="Create a free account and the same scoring uses the films you rate.">Create an account</button> and the same scoring uses your ratings.</p>';
+	}
+	$html .= '</section>';
 	return $html;
 }
 
@@ -516,6 +521,7 @@ add_action(
 		}
 		$user_id = get_current_user_id();
 		$n       = 0;
+		$failed  = 0;
 		foreach ( array_slice( $items, 0, 20 ) as $item ) {
 			if ( ! is_array( $item ) ) {
 				continue;
@@ -539,11 +545,13 @@ add_action(
 					'viewings' => $watched ? array( array( 'watched_at' => wp_date( 'Y-m-d' ), 'format' => '' ) ) : array(),
 				)
 			);
-			if ( ! is_wp_error( $row ) ) {
-				$n++;
+			if ( is_wp_error( $row ) ) {
+				$failed++;
+				continue;
 			}
+			$n++;
 		}
-		wp_send_json_success( array( 'imported' => $n ) );
+		wp_send_json_success( array( 'imported' => $n, 'failed' => $failed ) );
 	}
 );
 
@@ -580,7 +588,7 @@ add_action(
 		$css .= '.abh-guest-star.is-on{color:#d4a017}';
 		$css .= '.abh-library-notes-link,body.single-movie .abh-library-actions button.abh-library-login.abh-library-notes-link,body.single-movie .abh-library-actions button.abh-library-login.abh-library-notes-link:hover,body.single-movie .abh-library-actions button.abh-library-login.abh-library-notes-link:focus{appearance:none;margin:0;padding:0;border:0;background:none!important;box-shadow:none!important;color:#5c6f7c;font:inherit;font-size:.92rem;font-weight:700;text-decoration:underline;text-underline-offset:3px;cursor:pointer;transform:none}';
 		$css .= 'body.single-movie .abh-library-actions button.abh-library-login.abh-library-notes-link:hover,body.single-movie .abh-library-actions button.abh-library-login.abh-library-notes-link:focus{color:#a5874c}';
-		$css .= '.abh-guest-keep{width:100%;margin:0;color:#5c6f7c;font-size:.88rem}';
+		$css .= '.abh-guest-keep,.abh-guest-progress{width:100%;margin:0;color:#5c6f7c;font-size:.88rem}';
 		$css .= '.abh-guest-keep[hidden]{display:none!important}';
 		$css .= '.abh-guest-keep-link{appearance:none;margin:0;padding:0;border:0;background:none;color:#a5874c;font:inherit;font-weight:700;text-decoration:underline;text-underline-offset:2px;cursor:pointer}';
 		$css .= '.abh-more-like{margin:1.75rem 0 0;padding-top:1.25rem;border-top:1px solid #e2e8ec}';
@@ -589,11 +597,12 @@ add_action(
 		$css .= '.abh-more-like-card a{display:flex;flex-direction:column;gap:.4rem;color:inherit;text-decoration:none}';
 		$css .= '.abh-more-like-card img,.abh-more-like-placeholder{width:100%;aspect-ratio:2/3;object-fit:cover;border-radius:8px;background:#d7e0e6}';
 		$css .= '.abh-more-like-name{font-size:.82rem;line-height:1.25;font-weight:600;color:#2A4657}';
+		$css .= '.abh-more-like-account{margin:.9rem 0 0;color:#5c6f7c;font-size:.88rem;line-height:1.45}';
 		$css .= '.abh-comment-verify{max-width:26rem;margin:0 0 1rem;padding:.85rem .95rem;border:1px solid #d5dee3;border-radius:10px;background:#f7f9fa}';
 		$css .= '.abh-comment-verify-copy{margin:0 0 .7rem;color:#304657;font-weight:600;font-size:.95rem}';
 		$css .= '.abh-comment-verify-form{margin:0}';
 		$css .= 'body.abh-is-fbia .abh-google-login,body.abh-is-fbia .abh-login-social,body.abh-is-fbia .abh-comment-login-social,body.abh-is-fbia .abh-login-divider{display:none!important}';
-		wp_register_style( 'abh-fb-visit', false, array(), '1.6' );
+		wp_register_style( 'abh-fb-visit', false, array(), '1.8' );
 		wp_enqueue_style( 'abh-fb-visit' );
 		wp_add_inline_style( 'abh-fb-visit', $css );
 	}
@@ -646,6 +655,29 @@ document.addEventListener("DOMContentLoaded", function () {
     var row = tmdb && data[tmdb] ? data[tmdb] : { watched: false, rating: 0 };
     var watchedBtn = box.querySelector(".abh-guest-watched");
     var keep = box.querySelector(".abh-guest-keep");
+    var progress = box.querySelector(".abh-guest-progress");
+    var GOAL = 3;
+    function guestCount() {
+      var all = loadGuest();
+      var n = 0;
+      Object.keys(all).forEach(function (id) {
+        var item = all[id];
+        if (item && (item.watched || (item.rating | 0) >= 1)) n++;
+      });
+      return n;
+    }
+    function paintProgress() {
+      if (!progress) return;
+      var n = guestCount();
+      var left = GOAL - n;
+      if (left <= 0) {
+        progress.innerHTML = '<button type="button" class="abh-guest-keep-link abh-login-gate" data-login-title="Your recommendations" data-login-copy="Create a free account to see recommendations based on the films you rated.">Create an account</button> to see your personal recommendations.';
+        return;
+      }
+      var noun = left === 1 ? "film" : "films";
+      var more = n > 0 ? " more" : "";
+      progress.textContent = "Rate " + left + more + " " + noun + " and your recommendations are ready.";
+    }
     function paint() {
       if (watchedBtn) watchedBtn.setAttribute("aria-pressed", row.watched ? "true" : "false");
       box.querySelectorAll(".abh-guest-star").forEach(function (btn) {
@@ -654,6 +686,7 @@ document.addEventListener("DOMContentLoaded", function () {
         btn.setAttribute("aria-checked", n === (row.rating || 0) ? "true" : "false");
       });
       if (keep) keep.hidden = !(row.watched || row.rating);
+      paintProgress();
     }
     function persist() {
       if (!tmdb) return;
@@ -698,8 +731,11 @@ document.addEventListener("DOMContentLoaded", function () {
       headers: { "Content-Type": "application/x-www-form-urlencoded; charset=UTF-8" },
       body: body.toString()
     }).then(function (res) { return res.json(); }).then(function (payload) {
+      if (!payload || !payload.success || !payload.data) return;
+      var failed = parseInt(payload.data.failed, 10) || 0;
+      if (failed) return;
       try { localStorage.removeItem(KEY); } catch (err) {}
-      var imported = payload && payload.success && payload.data ? parseInt(payload.data.imported, 10) : 0;
+      var imported = parseInt(payload.data.imported, 10) || 0;
       if (imported > 0 && !sessionStorage.getItem("abh_guest_imported")) {
         sessionStorage.setItem("abh_guest_imported", "1");
         window.location.reload();
