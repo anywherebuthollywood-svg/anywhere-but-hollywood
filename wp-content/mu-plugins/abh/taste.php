@@ -8,14 +8,14 @@ if ( ! defined( 'ABSPATH' ) ) {
  *
  * The ranking is built only from what the member did on this site, strongest
  * signal first: a star rating, a viewing logged for a film, a film added to the
- * watchlist, a public comment on the film, and a private note kept against it.
+ * library, a public comment on the film, and a private note kept against it.
  *
  * Relatedness between two films is not computed here. It is the fingerprint
  * score "More Like This" already uses (fb-visit.php), so a taste row and a film
  * page row agree about what counts as similar — a shared director, a shared
  * country, a shared collection, a genre that is rare in the catalog.
  *
- * The pool is the catalog, not the shelf of written-up films: a published film
+ * The pool is the catalog, not the list of written-up films: a published film
  * page is worth opening whether or not an editor has written it up yet, so a
  * disc-only film can be recommended (see abh_taste_candidates()).
  *
@@ -43,7 +43,7 @@ define( 'ABH_TASTE_LIMIT_DEFAULT', 12 );
  * The weights, in one place, so the knobs are readable rather than buried.
  *
  * A rating is the only explicit statement of taste, so it is the only signal
- * that can be negative. Everything else is behaviour: a watchlist row is a
+ * that can be negative. Everything else is behaviour: a saved film is a
  * stated intention and is worth more than an unwatched film someone logged,
  * which may just be unfinished business. A note and a comment both say "this
  * film mattered to me", so they add to a positive weight and never turn one
@@ -442,7 +442,7 @@ function abh_taste_catalog_stamp() {
  * Films that could be recommended: the catalog, not only the films that already
  * carry a writeup.
  *
- * A published movie post is a page — the disc shelf, the search entry, the film
+ * A published movie post is a page — the pressings, the search entry, the film
  * a member opens from a row — and it stays readable while its writeup is still a
  * draft or held for a date. editorial.php already has a word for that state,
  * abh_movie_is_catalog(), so a film without a writeup is a recommendation the
@@ -544,7 +544,7 @@ function abh_taste_has_writeup( $id ) {
 
 /**
  * Why this film is here. Only facts the member already knows about themselves:
- * a rating they gave, a viewing they logged, a watchlist row they added. The
+ * a rating they gave, a viewing they logged, a library entry they added. The
  * private note never becomes a sentence — at most it moves a genre up, and the
  * genre is named, not the note.
  */
@@ -773,7 +773,7 @@ function abh_taste_item_payload( $id, $score, $reasons ) {
 		'tmdb'    => $tmdb,
 		'url'     => (string) get_permalink( $id ),
 		'poster'  => $poster,
-		// Whether the page opens onto a writeup or onto the shelf. A public
+		// Whether the page opens onto a writeup or onto the pressings. A public
 		// fact about the film, so the app can label the link honestly.
 		'writeup' => abh_taste_has_writeup( $id ),
 		'score'   => (int) round( (float) $score ),

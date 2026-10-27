@@ -334,11 +334,11 @@ function abh_render_browse_nav() {
 	$browse  = array();
 	$label   = 'All';
 	$home    = home_url( '/' );
-	// The watchlist is not a shelf in this menu any more: the header invite box's
-	// bookmark (a member) or sign-in action (a guest) is the single way to it, so
-	// the watchlist page leaves the trigger on the bare "All" that any
-	// non-category page (About, a journal entry, …) produces instead of naming a
-	// shelf the menu no longer lists.
+	// The Library is not a menu row any more: the header invite box's bookmark
+	// (a member) or sign-in action (a guest) is the single way to it, so the
+	// library page leaves the trigger on the bare "All" that any non-category
+	// page (About, a journal entry, …) produces instead of naming a category
+	// the menu no longer lists.
 	foreach ( $items as $item ) {
 		$id     = (int) $item->ID;
 		$parent = (int) $item->menu_item_parent;
@@ -365,9 +365,9 @@ function abh_render_browse_nav() {
 	}
 	echo '<div class="abh-browse-nav">';
 	echo '<details class="abh-browse-menu" name="abh-header-menus">';
-	// The trigger names the shelf you are on. A selected category carries that
-	// gold; only the bare "All" home label stays white, because All is the
-	// unfiltered listing rather than a chosen shelf.
+	// The trigger names the category you are on. A selected category carries
+	// that gold; only the bare "All" home label stays white, because All is the
+	// unfiltered listing rather than a chosen category.
 	$current_shelf = ( $label !== 'All' );
 	echo '<summary' . ( $current_shelf ? ' class="is-current"' : '' ) . '>' . esc_html( $label ) . '</summary>';
 	echo '<ul>';
@@ -378,8 +378,8 @@ function abh_render_browse_nav() {
 		$cur = ( $label !== 'All' && strcasecmp( abh_nav_item_title( $item ), $label ) === 0 );
 		echo '<li' . ( $cur ? ' class="is-current"' : '' ) . '><a href="' . esc_url( $item->url ) . '">' . esc_html( abh_nav_item_title( $item ) ) . '</a></li>';
 	}
-	// No watchlist row: the header invite box's bookmark (a member) or sign-in
-	// action (a guest) is the single way to that shelf.
+	// No Library row: the header invite box's bookmark (a member) or sign-in
+	// action (a guest) is the single way there.
 	echo '</ul></details>';
 	echo '</div>';
 }
@@ -522,8 +522,8 @@ function abh_render_header_account( $login_redirect = "" ) {
 
 /**
  * Magazinely's mobile drawer clones #primary-menu and strips id/class from
- * every li/a. Tag the watchlist row / parent items with data attributes that
- * survive the clone, pin the watchlist row to the top, and accordion nested
+ * every li/a. Tag the Library row / parent items with data attributes that
+ * survive the clone, pin the Library row to the top, and accordion nested
  * menus.
  */
 add_filter(
@@ -579,7 +579,7 @@ add_action(
 
 /**
  * Magazinely pins #iot-menu-left at top:0. With the WP admin bar the first
- * drawer item (the watchlist row) sits underneath it and looks "missing".
+ * drawer item (the Library row) sits underneath it and looks "missing".
  */
 add_action(
 	"wp_enqueue_scripts",
@@ -691,7 +691,7 @@ add_action(
 			array(
 				"url"   => is_user_logged_in() ? $library : wp_login_url( $library ),
 				"label" => "Library",
-				// The header invite box owns the trip to the watchlist now, so the
+				// The header invite box owns the trip to the library now, so the
 				// off-canvas drawer's cloned row is stripped rather than pinned.
 				"hide"  => true,
 			)

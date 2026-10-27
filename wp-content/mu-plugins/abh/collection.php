@@ -7,7 +7,7 @@ if ( ! defined( 'ABSPATH' ) ) {
  * Members' physical-media collection and the catalog contributions that earn
  * them credit.
  *
- * The collection is a table rather than user meta because a shelf is queried
+ * The collection is a table rather than user meta because ownership is queried
  * by disc and by film, and a row must survive a disc being edited. A correction
  * is a pending post until an editor accepts it, so a note in the queue is not
  * counted as a contribution before someone has read it.
@@ -675,8 +675,8 @@ function abh_collection_own_form_html( $disc, $movie_id ) {
 	$movie_id = (int) $movie_id;
 	$disc_id  = (int) $disc->ID;
 	$owns     = abh_collection_user_owns( $disc_id );
-	// Ownership is a status on the card, not a control: a member manages the
-	// shelf from the collection page, where Remove asks for confirmation.
+	// Ownership is a status on the card, not a control: a member removes an
+	// edition from the collection page, where Remove asks for confirmation.
 	if ( $owns ) {
 		return '<span class="abh-disc-own is-owned" title="In your collection">'
 			. abh_collection_check_icon()

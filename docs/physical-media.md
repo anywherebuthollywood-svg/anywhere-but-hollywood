@@ -183,7 +183,7 @@ id and the date added. The movie row renders **I own this** for a signed-in memb
 into **In your collection** once claimed; the same toggle appears in the collection view. The
 collection view lives under the existing gated `/library/` app at
 `?view=collection`, grouped by film and ordered newest first. It is a live join against the
-film and disc posts, so an edited edition is never shown from a stale shelf copy.
+film and disc posts, so an edited edition is never shown from a stale copy.
 
 `?view=missing` is the contribution worklist. It reads published films with fewer than two
 published editions, splits them into **No edition yet** and **Only one edition**, and links
@@ -328,7 +328,7 @@ cannot separate two presses of the same film, and a source that dates nothing wo
 list undecided, so two things settle it. First, a row with no year is still a row with a
 *format*, and a format has an earliest year it could exist at all:
 `abh_disc_format_shelf_year()` files the row there —
-4K 2016, Blu-ray 2006, DVD 1997, and the three tape-and-disc formats that shared a shelf
+4K 2016, Blu-ray 2006, DVD 1997, and the three tape-and-disc formats that shared a floor
 nudged to VHS 1980, Betamax 1979, LaserDisc 1978, none of them earlier than
 `abh_edition_format_year_floor()` says they could be. So an undated Blu-ray reads above a
 1997 LaserDisc and an undated 4K above a 1998 tape, because neither could be that old; a
@@ -342,7 +342,7 @@ row breaking what is left of a tie. That is a real ordering, but a year still ca
 **Art-led rows.** Cover art on the left at a fixed aspect, the facts on the right: edition
 name, format chip, label, country and region, street date, and a **status chip**. Where there
 is no art, a format-tinted placeholder rather than a grey box, so a page of uncatalogued
-editions still reads as a shelf.
+editions still reads as a collection.
 
 **Order by the clock, not the year.** Coming soon by street date, then in print, then going out
 of print (the urgent one), then gone. Obsolete formats — already flagged by
@@ -616,7 +616,7 @@ by. Two films from the VS Archive line are related in a way no genre overlap exp
 - **Cover art is unresolved, deliberately.** TMDB posters are not disc covers. Orbit's snapshot
   *chooses not to store images*, on the grounds that the image is the shop's listing rather than
   a fact about the disc (`orbit.php`). Storing a hotlinked image URL contradicts that reasoning;
-  storing no image costs the shelf its shelf-ness. Open decision, below.
+  storing no image leaves the edition list bare. Open decision, below.
 - **Blu-ray.com: link only.** Above.
 
 ## 7. What to build, in order

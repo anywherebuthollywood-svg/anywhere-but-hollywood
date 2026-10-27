@@ -38,7 +38,7 @@ Weights live in `abh_taste_weights()` so they are read in one place.
 | Rating 3 | +0.35 | Mixed; it should steer, not lead. |
 | Rating 2 | −0.55 | Disliked. Counted as a *negative* seed. |
 | Rating 1 | −0.90 | A film to push its neighbours away from. |
-| Watchlist row, unrated | +0.50 | A stated intention — the strongest behavioural signal. |
+| Saved film, unrated | +0.50 | A stated intention — the strongest behavioural signal. |
 | Logged, unrated | +0.30 | Watched, but never said what they thought. |
 | Each viewing beyond the first | +0.12, cap +0.36 | A rewatch is a return visit. |
 | Each public comment on the film | +0.25, cap +0.50 | Engagement in public. |
@@ -85,7 +85,7 @@ must appear nowhere in the page HTML or the REST body.
 1. **Seeds.** The member's six strongest positive films. Dislikes are kept
    separately and are never seeds.
 2. **The pool.** Every published film not already in the member's library — with
-   or without a writeup. A catalog film has a page (the disc shelf, the search
+   or without a writeup. A catalog film has a page (the pressings, the search
    entry, the film behind a library row), so it is a page worth opening; the only
    gate left is that the page has a *face*: a poster the card can show, or a
    writeup to read. A film whose writeup is still a draft or held for a date is in
@@ -165,7 +165,7 @@ privacy-preserving list into a leak.
 `tests/taste.spec.js` drives `tests/support/taste.php`, which builds the fixture
 out of the catalog rather than from fixed ids: it rates three films of one busy
 genre (5/5/4), logs a viewing on each, writes the note with a token inside it,
-adds a watchlist row, rates one film one star, comments on the first film, and
+adds a saved film, rates one film one star, comments on the first film, and
 picks the film the ranking ought to reach — a neighbour sharing at least two
 genres with the seeds.
 

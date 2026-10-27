@@ -187,9 +187,9 @@ function abh_rest_search( $request ) {
  * The set matches home-loop.php: published movies with a non-empty
  * abh_editorial, minus drafts and writeups still held for a future go-live.
  *
- * The query reads the same fields the Watchlist reads (see search-fields.php)
+ * The query reads the same fields the Library reads (see search-fields.php)
  * rather than the post title alone: a film named after neither its director
- * nor its release year was unfindable here while the Watchlist found it, and
+ * nor its release year was unfindable here while the Library found it, and
  * the disc editions filed under a film were not searched anywhere.
  */
 function abh_rest_featured_movies( $request ) {
@@ -240,7 +240,7 @@ function abh_rest_featured_movies( $request ) {
 			),
 		),
 	);
-	// WP_Query's own `s` only looks at the post row. The fields a Watchlist
+	// WP_Query's own `s` only looks at the post row. The fields a Library
 	// search reads live in postmeta and under the film's disc editions, so the
 	// matching ids arrive as one subquery. The filter is added for this query
 	// alone and removed straight after it: it would otherwise reach every other
@@ -263,7 +263,7 @@ function abh_rest_featured_movies( $request ) {
 
 /**
  * Search the pressings a member has claimed, on the same fields Catalog,
- * Watchlist and Featured read.
+ * Library and Featured read.
  */
 function abh_rest_search_collection( $request ) {
 	if ( function_exists( 'abh_collection_enabled' ) && ! abh_collection_enabled() ) {

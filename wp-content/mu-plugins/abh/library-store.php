@@ -4,7 +4,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 }
 
 /**
- * Personal library store. The watchlist, journal entries and viewings live in
+ * Personal library store. Saved films, journal entries and viewings live in
  * the abh_library tables created here and versioned by ABH_LIBRARY_DB_VERSION.
  */
 define( 'ABH_LIBRARY_DB_VERSION', 6 );

@@ -7,7 +7,7 @@ const SUPPORT = '/www/kinsta/public/anywherebuthollywood/tests/support/taste.php
 
 // The seeder builds the member's history out of the catalog itself: three
 // films of one busy genre rated 5/5/4, a viewing on each, a private note on the
-// first, a watchlist row and one one-star film. It also picks the film the
+// first, a saved film and one one-star film. It also picks the film the
 // ranking ought to reach — a neighbour sharing at least two genres with the
 // seeds — so the assertions are about behaviour, not about a fixed id that a
 // later unpublish would break.

@@ -1,6 +1,6 @@
 /**
  * Child override of Magazinely custom.js.
- * Keeps the watchlist row in the off-canvas clone (parent strips classes and our
+ * Keeps the Library row in the off-canvas clone (parent strips classes and our
  * prior inject could remove-without-replace).
  */
 ( function( $ ) {
@@ -31,7 +31,7 @@
         this.removeAttribute("class");
     });
 
-    // Pin the watchlist row to the top of the drawer immediately after clone.
+    // Pin the Library row to the top of the drawer immediately after clone.
     (function pinLibrary() {
         var $drawer = $("#iot-menu-left > ul.iot-menu-left-ul");
         if (!$drawer.length) return;

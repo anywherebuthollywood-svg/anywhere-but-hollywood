@@ -119,7 +119,7 @@ async function closeDrawer(page) {
 
 /**
  * The off-canvas drawer (a #primary-menu clone) and the desktop primary menu
- * both drop the watchlist row. The header invite box is the single affordance
+ * both drop the Library row. The header invite box is the single affordance
  * on every layout: its Library link for a member, its sign-in action for a
  * guest.
  *

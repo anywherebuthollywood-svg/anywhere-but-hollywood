@@ -311,7 +311,7 @@ if ( ! function_exists( 'abh_library_view_icon' ) ) {
 function abh_library_view_icon( $kind ) {
 	if ( $kind === 'calendar' ) {
 		// A filled page with two binding rings and one marked day, tipped like the
-		// shelf volumes so the pair reads as the same set.
+		// leaning volumes so the pair reads as the same set.
 		return '<svg class="library-view-icon" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false"><g transform="rotate(-6 12 13)" fill="currentColor"><rect x="7" y="2.6" width="2" height="4.4" rx="1"/><rect x="15" y="2.6" width="2" height="4.4" rx="1"/><path fill-rule="evenodd" d="M5 7.2h14a2 2 0 0 1 2 2v9.2a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V9.2a2 2 0 0 1 2-2zm1.2 2.6h11.6v1.7H6.2zm.6 4.2h2.3v2.3H6.8zm4 0h2.3v2.3h-2.3zm4.1 0h2.3v2.3h-2.3z"/></g></svg>';
 	}
 	if ( $kind === 'collection' ) {
@@ -320,7 +320,7 @@ function abh_library_view_icon( $kind ) {
 	if ( $kind === 'missing' ) {
 		return '<svg class="library-view-icon" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false"><circle cx="10.5" cy="10.5" r="6.5" fill="none" stroke="currentColor" stroke-width="1.8"/><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" d="m15.5 15.5 4 4M10.5 7.8v5.4M7.8 10.5h5.4"/></svg>';
 	}
-	// The member's shelf, drawn as the same three leaning volumes used on a film
+	// The member's library, drawn as the same three leaning volumes used on a film
 	// page: two shorter ones flanking a taller one, in currentColor so it sits
 	// with the calendar beside it.
 	return '<svg class="library-view-icon" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false"><g fill="currentColor"><rect x="2.2" y="8" width="4.4" height="12" rx="1.3" transform="rotate(-12 4.4 14)"/><rect x="9.8" y="3.2" width="4.4" height="16.6" rx="1.3"/><rect x="16.6" y="9.2" width="4.4" height="10.6" rx="1.3" transform="rotate(10 18.8 14.5)"/></g></svg>';
@@ -1553,7 +1553,7 @@ add_action(
 		// The theme's Additional CSS still stamps text-transform:uppercase onto
 		// .library-view-opt, and a pseudo-element inherits that, which would shout
 		// the label; the bubble pins its own casing so it matches the header's
-		// Watchlist tooltip.
+		// Library link.
 		$css .= '.library-view-opt::after{content:attr(data-tooltip);position:absolute;top:calc(100% + 9px);left:50%;transform:translate(-50%,-4px);padding:.3rem .58rem;border-radius:6px;background:var(--abh-card-2,#22333e);border:1px solid rgba(244,193,90,.35);color:var(--abh-text,#eef4f8);font-size:.68rem;font-weight:700;letter-spacing:.04em;text-transform:none;line-height:1.2;white-space:nowrap;box-shadow:0 8px 20px rgba(0,0,0,.5);opacity:0;visibility:hidden;pointer-events:none;transition:opacity .14s ease,transform .14s ease;z-index:60;}';
 		$css .= '.library-view-opt::before{content:"";position:absolute;top:calc(100% + 4px);left:50%;width:9px;height:9px;transform:translate(-50%,-4px) rotate(45deg);background:var(--abh-card-2,#22333e);border-left:1px solid rgba(244,193,90,.35);border-top:1px solid rgba(244,193,90,.35);opacity:0;visibility:hidden;pointer-events:none;transition:opacity .14s ease,transform .14s ease;z-index:59;}';
 		$css .= '.library-view-opt:hover::after,.library-view-opt:focus-visible::after{opacity:1;visibility:visible;transform:translate(-50%,0);}';
@@ -1805,7 +1805,7 @@ add_filter( "the_content", function ( $content ) {
 		return $content;
 	}
 	if ( abh_library_is_entry() ) {
-		// The header already offers watchlist navigation, so the entry no
+		// The header already offers library navigation, so the entry no
 		// longer repeats it as an in-page back link.
 		return $content;
 	}
@@ -1850,7 +1850,7 @@ add_filter( "the_content", function ( $content ) {
 	}
 	if ( ! $viewings && ! $catalog ) {
 		// "My rating" and "Recently watched" only say something about rows that
-		// have been watched, so the shelf keeps both pairs under the Watched
+		// have been watched, so the library keeps both pairs under the Watched
 		// filter and leaves them off the All view, which asks the neutral sorts
 		// alone. The counts guard the pairs, too: a view with nothing to show
 		// gets no option for it.

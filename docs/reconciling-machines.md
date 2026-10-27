@@ -130,7 +130,7 @@ order is not a decision about what ships. Decide each branch before it lands:
 |---|---|---|
 | `public-writeup-sources` | publishes the pages a fact check read, under the writeup | ship: the server already runs it |
 | `comment-children-right-edge` | keeps a reply's right edge on the comments column's right edge | ship |
-| `share-row-gap` | stands the share icons clear of the watchlist button on a phone | ship |
+| `share-row-gap` | stands the share icons clear of the library button on a phone | ship |
 | `watch-provider-pills` | sets the watch providers as pills, named in full | not shipping |
 | `disc-pills` | wears the watch-provider pill on every disc edition | not shipping |
 | `disc-pill-icons` | moves the edition controls inside the pill, as a pencil and a cross | not shipping |

@@ -6,7 +6,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 /**
  * Header search is a custom form (abh-movie-search). New movie pages are
  * created/found by TMDB id via abh_ensure_movie_page_from_tmdb(). Guests may
- * create the CPT (author 4); adding to the watchlist still requires login.
+ * create the CPT (author 4); adding to the library still requires login.
  */
 
 function abh_movie_id_if_exists( $tmdb_id ) {

@@ -6,7 +6,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 /**
  * Header / page movie search. Thin UI for three scopes: TMDB catalog search
  * (which creates or finds the movie CPT via abh_ensure_movie_page_from_tmdb()),
- * the member's watchlist, and the published film writeups on the front feed.
+ * the member's library, and the published film writeups on the front feed.
  */
 function abh_header_combo_search_markup() {
 	$logged     = is_user_logged_in();
@@ -14,7 +14,7 @@ function abh_header_combo_search_markup() {
 	$home       = function_exists( 'abh_nav_library_url' ) ? abh_nav_library_url() : home_url( '/library/' );
 	$library    = $home;
 	if ( $on_library && function_exists( 'abh_library_listing_url' ) ) {
-		// Library search always targets the shelf, never the calendar.
+		// Library search always targets the listing, never the calendar.
 		$library = abh_library_listing_url( '' );
 	}
 	return abh_movie_search_markup(

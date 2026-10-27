@@ -232,7 +232,7 @@ test.describe('header chrome as a member', { tag: '@local' }, () => {
     await expectLibraryNav(page);
 
     // The invite copy is the affordance for this tap on every layout now that
-    // neither menu row carries a watchlist hop, so the helper picks it.
+    // neither menu row carries a library hop, so the helper picks it.
     await openMyLibrary(page);
     await expect(page).toHaveURL(/\/library\/?(?:\?|$)/);
   });
@@ -344,7 +344,7 @@ test.describe('header chrome as a member', { tag: '@local' }, () => {
     await expectLibraryNav(page);
   });
 
-  test('the library page keeps the invite box and marks the watchlist current in the gold pill', async ({ page }) => {
+  test('the library page keeps the invite box and marks the library current in the gold pill', async ({ page }) => {
     await signIn(page, MEMBER);
     await page.goto('/library/');
     const invite = page.locator('.header-library-invite');

@@ -73,7 +73,7 @@ test.describe('search fields', () => {
     wp('cleanup', 'members.php', { ABH_SOCIAL_WAS: socialWas });
   });
 
-  test('featured searches the fields the watchlist reads, not just the title', async ({ request }) => {
+  test('featured searches the fields the library reads, not just the title', async ({ request }) => {
     // The director and the cast member are each a token found nowhere else, and
     // the film's title carries neither one.
     expect(await featuredIds(request, fixture.token)).toContain(fixture.movie);
@@ -119,7 +119,7 @@ test.describe('search fields', () => {
     expect(await featuredIds(request, `zzzz${Date.now()}`)).toEqual([]);
   });
 
-  test('the watchlist dropdown finds an entry by its disc edition', async ({ page }) => {
+  test('the library dropdown finds an entry by its disc edition', async ({ page }) => {
     await signIn(page, MEMBER);
     await page.goto('/library/');
 
