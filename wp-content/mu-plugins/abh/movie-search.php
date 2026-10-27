@@ -36,7 +36,7 @@ function abh_movie_search_markup( $args = array() ) {
 		$mode = 'catalog';
 	}
 	$library_url = isset( $args['library_url'] ) ? (string) $args['library_url'] : ( function_exists( 'abh_nav_library_url' ) ? abh_nav_library_url() : home_url( '/library/' ) );
-	$lib_ph      = isset( $args['library_placeholder'] ) ? (string) $args['library_placeholder'] : 'Search My Shelf...';
+	$lib_ph      = isset( $args['library_placeholder'] ) ? (string) $args['library_placeholder'] : 'Search your library…';
 	$feat_ph     = isset( $args['featured_placeholder'] ) ? (string) $args['featured_placeholder'] : 'Search featured films…';
 	$coll_ph     = isset( $args['collection_placeholder'] ) ? (string) $args['collection_placeholder'] : 'Search your collection…';
 	$value       = isset( $args['value'] ) ? (string) $args['value'] : '';
@@ -49,13 +49,13 @@ function abh_movie_search_markup( $args = array() ) {
 		$shown_ph = $coll_ph;
 	}
 	// The compact "Search..." copy suits the member combo box, whose Catalog /
-	// Watchlist / Featured toggle already names what is being searched. A
+	// Library / Featured toggle already names what is being searched. A
 	// signed-out box has no toggle, so on mobile it keeps the full catalog
 	// placeholder instead.
 	$mobile_ph   = $combo ? 'Search...' : $placeholder;
 	$input_label = 'Search movies';
 	if ( $mode === 'library' ) {
-		$input_label = 'Search My Shelf';
+		$input_label = 'Search your library';
 	} elseif ( $mode === 'featured' ) {
 		$input_label = 'Search featured films';
 	} elseif ( $mode === 'collection' ) {
@@ -63,7 +63,7 @@ function abh_movie_search_markup( $args = array() ) {
 	}
 	$mode_label = 'Catalog';
 	if ( $mode === 'library' ) {
-		$mode_label = 'My Shelf';
+		$mode_label = 'Library';
 	} elseif ( $mode === 'featured' ) {
 		$mode_label = 'Featured';
 	} elseif ( $mode === 'collection' ) {
@@ -113,7 +113,7 @@ function abh_movie_search_markup( $args = array() ) {
 							<button type="button" class="abh-search-mode-opt" data-mode="featured" aria-pressed="<?php echo $mode === 'featured' ? 'true' : 'false'; ?>">Featured</button>
 						</li>
 						<li>
-							<button type="button" class="abh-search-mode-opt" data-mode="library" aria-pressed="<?php echo $mode === 'library' ? 'true' : 'false'; ?>">My Shelf</button>
+							<button type="button" class="abh-search-mode-opt" data-mode="library" aria-pressed="<?php echo $mode === 'library' ? 'true' : 'false'; ?>">Library</button>
 						</li>
 					</ul>
 				</details>
@@ -299,7 +299,7 @@ add_action(
     }
 
     function modeLabel(mode) {
-      if (mode === "library") return "My Shelf";
+      if (mode === "library") return "Library";
       if (mode === "featured") return "Featured";
       if (mode === "collection") return "Collection";
       return "Catalog";
@@ -484,7 +484,7 @@ add_action(
         if (currentMode() !== "library" || (input.value || "").trim() !== query) return;
         render(Array.isArray(data) ? data : [], "library");
       }).catch(function () {
-        showStatus("Could not search your watchlist.");
+        showStatus("Could not search your library.");
       });
     }
 

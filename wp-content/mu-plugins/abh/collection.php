@@ -792,14 +792,14 @@ function abh_collection_styles() {
 
 function abh_library_subnav_html( $current ) {
 	$items = array(
-		'watchlist' => array( abh_collection_base_url(), 'Watchlist' ),
+		'watchlist' => array( abh_collection_base_url(), 'Library' ),
 		'watchlog'  => array( add_query_arg( 'view', 'viewings', abh_collection_base_url() ), 'Watchlog' ),
 	);
 	if ( abh_collection_enabled() ) {
 		$items['collection'] = array( abh_collection_url(), 'My collection' );
 		$items['missing']    = array( abh_missing_editions_url(), 'Missing editions' );
 	}
-	$html = '<nav class="abh-library-subnav" aria-label="Library sections">';
+	$html = '<nav class="abh-library-subnav" aria-label="Collection sections">';
 	foreach ( $items as $key => $item ) {
 		$is_current = $key === $current;
 		$html      .= '<a href="' . esc_url( $item[0] ) . '"' . ( $is_current ? ' class="is-current" aria-current="page"' : '' ) . '>' . esc_html( $item[1] ) . '</a>';
@@ -895,8 +895,8 @@ function abh_collection_markup( $user_id = 0 ) {
 	);
 	$html .= '<p>' . esc_html( $disc_label . ' across ' . $film_label . '.' ) . '</p></header>';
 	if ( ! $items ) {
-		$html .= '<div class="abh-collection-empty"><p>Nothing on your shelf yet. On any film page, choose <strong>I own this</strong> beside the pressing you have.</p>';
-		$html .= '<p><a href="' . esc_url( abh_collection_base_url() ) . '">Back to Watchlist</a> · <a href="' . esc_url( abh_missing_editions_url() ) . '">Help fill missing editions</a></p></div>';
+		$html .= '<div class="abh-collection-empty"><p>Nothing in your collection yet. On any film page, choose <strong>I own this</strong> beside the pressing you have.</p>';
+		$html .= '<p><a href="' . esc_url( abh_collection_base_url() ) . '">Back to Library</a> · <a href="' . esc_url( abh_missing_editions_url() ) . '">Help fill missing editions</a></p></div>';
 		return $html . '</section>';
 	}
 	$html .= '<div class="abh-collection-shelf">';
@@ -1189,7 +1189,7 @@ function abh_collection_settings_page() {
 	echo '<table class="form-table" role="presentation"><tr>';
 	echo '<th scope="row">Physical collection</th><td>';
 	echo '<label for="abh_collection_enabled"><input type="checkbox" id="abh_collection_enabled" name="abh_collection_enabled" value="1"' . checked( $on, true, false ) . ' /> Enable member collections</label>';
-	echo '<p class="description">When off, Collection and Missing editions leave the account menu and library strip, I own this is hidden on film pages, collection URLs send members to the Watchlist, and the collection search API is closed. Existing ownership rows are kept.</p>';
+	echo '<p class="description">When off, Collection and Missing editions leave the account menu and library strip, I own this is hidden on film pages, collection URLs send members to the Library, and the collection search API is closed. Existing ownership rows are kept.</p>';
 	echo '</td></tr></table>';
 	submit_button( 'Save changes', 'primary', 'submit' );
 	echo '</form></div>';

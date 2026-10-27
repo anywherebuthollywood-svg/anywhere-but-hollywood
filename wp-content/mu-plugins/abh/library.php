@@ -340,7 +340,7 @@ function abh_library_view_toggle_html( $current = 'watchlist' ) {
 	$view_url  = function_exists( 'abh_library_listing_url' ) ? abh_library_listing_url( 'viewings' ) : add_query_arg( 'view', 'viewings', $shelf_url );
 	$html      = '<div class="library-view-toggle" role="navigation" aria-label="Library view">';
 	$opts      = array(
-		'watchlist' => array( $shelf_url, 'Shelf', 'library' ),
+		'watchlist' => array( $shelf_url, 'Library', 'library' ),
 		'viewings'  => array( $view_url, 'Log', 'calendar' ),
 	);
 	if ( function_exists( 'abh_collection_enabled' ) && abh_collection_enabled() ) {
@@ -843,7 +843,7 @@ function abh_library_empty_markup() {
 		return '<p class="library-search-empty library-empty-guide">Nothing saved to watch later. Rate a film or tap “I watched this” and it will show up here.</p>';
 	}
 	$browse = home_url( '/' );
-	return '<p class="library-search-empty library-empty-guide">Your Watchlist is empty. <a href="' . esc_url( $browse ) . '">Find a film</a>, then tap “I watched this” or give it a rating. It stays on this list.</p>';
+	return '<p class="library-search-empty library-empty-guide">Nothing in your library yet. <a href="' . esc_url( $browse ) . '">Find a film</a>, then tap “I watched this” or give it a rating. It stays on this list.</p>';
 }
 
 function abh_library_grid_markup( $items ) {
@@ -1346,7 +1346,7 @@ function abh_library_entry_markup( $row ) {
 		$html .= '</a>';
 	}
 	$html .= '</div><div class="saved-movie-details">';
-	$html .= '<p class="saved-movie-kicker">Private Watchlist entry</p>';
+	$html .= '<p class="saved-movie-kicker">Private</p>';
 	$html .= '<p class="movie-title">';
 	if ( $movie !== '' ) {
 		$html .= '<a href="' . esc_url( $movie ) . '">' . esc_html( $title );
@@ -1402,7 +1402,7 @@ function abh_library_entry_markup( $row ) {
 if ( ! function_exists( 'abh_library_shortcode' ) ) {
 function abh_library_shortcode() {
 	if ( ! is_user_logged_in() ) {
-		return '<p class="library-search-empty">Sign in to see your movie watchlist.</p>';
+		return '<p class="library-search-empty">Sign in to see your library.</p>';
 	}
 	if ( abh_library_is_collection_view() ) {
 		return function_exists( 'abh_collection_markup' ) ? abh_collection_markup() : '';
@@ -1420,7 +1420,7 @@ function abh_library_shortcode() {
 		}
 		$row = abh_library_enrich( abh_library_get( (int) $entry_id, get_current_user_id() ) );
 		if ( ! $row ) {
-			return '<p class="library-search-empty">That journal entry was not found. <a href="' . esc_url( abh_library_listing_url() ) . '">Return to Watchlist</a></p>';
+			return '<p class="library-search-empty">That journal entry was not found. <a href="' . esc_url( abh_library_listing_url() ) . '">Return to Library</a></p>';
 		}
 		return abh_library_entry_markup( $row );
 	}
@@ -1458,7 +1458,7 @@ function abh_library_shortcode() {
 			)
 		);
 		if ( $links ) {
-			$html .= '<nav class="abh-library-pages" aria-label="Watchlist pages">' . $links . '</nav>';
+			$html .= '<nav class="abh-library-pages" aria-label="Library pages">' . $links . '</nav>';
 		}
 	}
 	$html .= '</div>';
@@ -1822,7 +1822,7 @@ add_filter( "the_content", function ( $content ) {
 	}
 	$back = "";
 	if ( $q !== "" && ! $catalog ) {
-		$back = '<a class="library-back" href="' . esc_url( abh_library_listing_url() ) . '">Watchlist</a>';
+		$back = '<a class="library-back" href="' . esc_url( abh_library_listing_url() ) . '">Library</a>';
 	}
 	$toolbar  = '<div class="controls-bar' . ( $viewings || $catalog ? ' controls-bar-viewings' : '' ) . '">';
 	$toolbar .= '<div class="library-toolbar-modes">';
@@ -1896,9 +1896,9 @@ add_filter( "the_content", function ( $content ) {
 	$toolbar .= '</div>';
 	$empty = "";
 	if ( $q !== "" && ! $catalog && abh_library_entry_count() === 0 ) {
-		$empty  = '<p class="library-search-empty">Nothing in your watchlist matches that search. ';
+		$empty  = '<p class="library-search-empty">Nothing in your library matches that search. ';
 		$empty .= '<button type="button" class="abh-search-try-catalog" data-q="' . esc_attr( $q ) . '">Search the Catalog?</button> ';
-		$empty .= '<a href="' . esc_url( abh_library_listing_url() ) . '">Return to Watchlist</a></p>';
+		$empty .= '<a href="' . esc_url( abh_library_listing_url() ) . '">Return to Library</a></p>';
 	}
 	return $back . abh_library_count_markup() . $toolbar . $empty . $content;
 }, 12 );

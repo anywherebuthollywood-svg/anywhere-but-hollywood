@@ -1623,7 +1623,7 @@ test.describe('member collection and catalog credit', () => {
     ]);
     await expect(page).toHaveURL(/view=collection/);
     await expect(page.getByText('Removed from your collection.', { exact: true })).toBeVisible();
-    await expect(page.getByText('Nothing on your shelf yet.', { exact: false })).toBeVisible();
+    await expect(page.getByText('Nothing in your collection yet.', { exact: false })).toBeVisible();
   });
 
   test('a member can file a correction against one row', async ({ page }) => {

@@ -41,13 +41,13 @@ async function openWriteup(page, index = 0) {
 }
 
 async function addWatched(page) {
-  await page.getByRole('button', { name: 'Add to Watchlist' }).click();
+  await page.getByRole('button', { name: 'Save to library' }).click();
   const modal = page.locator('#abh-library-journal-modal');
   await expect(modal).toBeVisible();
   await modal.locator('label.abh-library-watched').click();
   await modal.getByRole('button', { name: 'Today' }).click();
   await modal.locator('button[type="submit"]').click();
-  await expect(page.getByRole('link', { name: 'View Watchlist entry' })).toBeVisible({ timeout: 15_000 });
+  await expect(page.getByRole('link', { name: 'View Entry' })).toBeVisible({ timeout: 15_000 });
 }
 
 async function postComment(page, text) {
@@ -144,7 +144,7 @@ test.describe('header chrome as a member', { tag: '@local' }, () => {
     wp('reset');
   });
 
-  test('the masthead carries the account menu and the invite carries Watchlist', async ({ page }) => {
+  test('the masthead carries the account menu and the invite carries Library', async ({ page }) => {
     await signIn(page, MEMBER);
     await page.goto('/');
     const invite = page.locator('.header-library-invite');
@@ -157,10 +157,10 @@ test.describe('header chrome as a member', { tag: '@local' }, () => {
     await expect(account.locator('.header-account-name')).toBeHidden();
     // The shelves stay out of the masthead menu now that the gold pill and the
     // library's own view toggle carry them.
-    await expect(account.locator('a').filter({ hasText: /^(Watchlist|Watchlog)$/ })).toHaveCount(0);
+    await expect(account.locator('a').filter({ hasText: /^(Library|Watchlog)$/ })).toHaveCount(0);
     const watchlist = invite.locator('.header-library-invite-watchlist');
     await expect(watchlist).toBeVisible();
-    await expect(watchlist).toHaveText('My Shelf');
+    await expect(watchlist).toHaveText('Library');
     await expect(invite.locator('strong')).toHaveCount(0);
     await expect(invite.locator('.abh-browse-nav')).toHaveCount(0);
     await expect(invite.locator('.header-library-invite-sep-account + .header-library-invite-watchlist')).toHaveCount(1);
@@ -205,7 +205,7 @@ test.describe('header chrome as a member', { tag: '@local' }, () => {
 
     const catalog = invite.getByRole('button', { name: 'Catalog' });
     const featured = invite.getByRole('button', { name: 'Featured' });
-    const library = invite.getByRole('button', { name: 'My Shelf' });
+    const library = invite.getByRole('button', { name: 'Library' });
     if (mobileNav(page)) {
       await expect(catalog).toBeHidden();
       await expect(featured).toBeHidden();
@@ -351,24 +351,24 @@ test.describe('header chrome as a member', { tag: '@local' }, () => {
     await expect(invite).toBeVisible();
     await expect(invite).toHaveClass(/is-logged-in/);
     // The masthead menu no longer repeats the shelves; the gold pill is the
-    // current-page marker for the watchlist.
+    // current-page marker for the library.
     const account = page.locator('.header-library-invite .header-account-menu');
     const summary = account.locator('summary');
-    await expect(account.locator('a').filter({ hasText: /^(Watchlist|Watchlog)$/ })).toHaveCount(0);
+    await expect(account.locator('a').filter({ hasText: /^(Library|Watchlog)$/ })).toHaveCount(0);
     if (mobileNav(page)) {
       await expect(account).toBeHidden();
     } else {
       await expect(summary).toBeVisible();
     }
-    // The gold pill's own Watchlist link is the current-page marker there.
+    // The gold pill's own Library link is the current-page marker there.
     const watchlist = invite.locator('.header-library-invite-watchlist');
     await expect(watchlist).toBeVisible();
     await expect(watchlist).toHaveAttribute('aria-current', 'page');
     await expect(page.locator('.abh-browse-nav')).toHaveCount(0);
     await expect(page.locator('.abh-movie-search input[type="search"]')).toBeVisible();
-    const library = invite.getByRole('button', { name: 'My Shelf' });
+    const library = invite.getByRole('button', { name: 'Library' });
     // On a phone the scope menu is hidden until the compact search sheet opens,
-    // and the sheet is what holds the Catalog / Watchlist / Featured toggle.
+    // and the sheet is what holds the Catalog / Library / Featured toggle.
     if (mobileNav(page)) {
       await invite.locator('input[type="search"]').click();
       await expect(invite.locator('.abh-movie-search-sheet')).toBeVisible();
@@ -399,7 +399,7 @@ test.describe('header chrome as a member', { tag: '@local' }, () => {
     await signIn(page, MEMBER);
     await openWriteup(page, 0);
     await addWatched(page);
-    await page.getByRole('link', { name: 'View Watchlist entry' }).click();
+    await page.getByRole('link', { name: 'View Entry' }).click();
     const date = page.locator('a.journal-viewing-date');
     const href = await date.getAttribute('href');
     expect(href).toMatch(/view=viewings/);
@@ -437,7 +437,7 @@ test.describe('header chrome as a member', { tag: '@local' }, () => {
     // The compact outline the narrow-screen rules give the secondary actions used
     // to outrank every .abh-gold-hover rule, so a stuck :hover (touch devices)
     // flattened the CTA into dark text on nothing.
-    const visit = page.getByRole('link', { name: 'View Watchlist entry' });
+    const visit = page.getByRole('link', { name: 'View Entry' });
     await expect(visit).toHaveCSS('background-image', /linear-gradient/);
 
     await visit.hover();

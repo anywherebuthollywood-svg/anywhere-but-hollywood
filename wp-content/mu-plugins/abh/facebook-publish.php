@@ -366,9 +366,9 @@ function abh_fb_movie_has_trailer( $movie_id ) {
 function abh_fb_watch_offer_line( $movie_id = 0 ) {
 	$movie_id = (int) $movie_id;
 	if ( $movie_id > 0 && abh_fb_movie_has_trailer( $movie_id ) ) {
-		return 'Trailer, viewing options, and personal watchlist';
+		return 'Trailer, viewing options, and personal library';
 	}
-	return 'Viewing options and personal watchlist';
+	return 'Viewing options and personal library';
 }
 
 /**

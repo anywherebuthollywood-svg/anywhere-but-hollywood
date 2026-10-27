@@ -288,12 +288,12 @@ add_shortcode(
 			} else {
 				echo '<p class="abh-login-copy">Open the confirmation link we emailed you to join the discussion.</p>';
 			}
-			echo '<p class="abh-login-copy">Ratings and films you marked as watched are on your Watchlist.</p>';
+			echo '<p class="abh-login-copy">Ratings and films you marked as watched are in your Library.</p>';
 			echo '<p class="abh-register-submit">';
 			if ( $back ) {
 				echo '<a class="abh-submit button" href="' . esc_url( $next ) . '">Back to the film</a> ';
 			}
-			echo '<a class="abh-submit button" href="' . esc_url( $library ) . '">Open your Watchlist</a>';
+			echo '<a class="abh-submit button" href="' . esc_url( $library ) . '">Open your Library</a>';
 			echo '</p>';
 			echo '</div>';
 			return ob_get_clean();
@@ -317,7 +317,7 @@ add_shortcode(
 		echo '<div class="abh-register">';
 		if ( $status === 'sent' || $status === 'resent' ) {
 			echo '<p class="abh-login-title">Check your email</p>';
-			echo '<p class="abh-login-copy">Confirm the address so you can join the discussion. That also opts you in to mail from this site — Watchlist notices, comment replies, and any lists you join later.</p>';
+			echo '<p class="abh-login-copy">Confirm the address so you can join the discussion. That also opts you in to mail from this site — Library notices, comment replies, and any lists you join later.</p>';
 			if ( $status === 'resent' ) {
 				echo '<p class="abh-login-copy">If that address has an unconfirmed account, we sent a new link.</p>';
 			}
@@ -335,7 +335,7 @@ add_shortcode(
 			return ob_get_clean();
 		}
 		echo '<p class="abh-login-title">Join free</p>';
-		echo '<p class="abh-login-copy">Create a personal Watchlist with notes, ratings, and viewing dates. We’ll email a confirmation link so you can join the discussion.</p>';
+		echo '<p class="abh-login-copy">Build your personal library with notes, ratings, and viewing dates. We’ll email a confirmation link so you can join the discussion.</p>';
 		if ( $google !== '' ) {
 			echo '<div class="abh-login-social">' . $google . '</div>';
 			echo '<p class="abh-login-divider">or</p>';

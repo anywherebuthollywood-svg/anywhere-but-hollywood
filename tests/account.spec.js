@@ -64,7 +64,7 @@ test.describe('account', () => {
     await expect(page.locator('.abh-comment-verify')).toContainText('Confirm your email to join the discussion');
     await expect(page.locator('#comment')).toHaveCount(0);
     await expect(page.getByRole('button', { name: 'I Watched This' })).toHaveCount(0);
-    await expect(page.getByRole('button', { name: 'Add to Watchlist' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Save to library' })).toBeVisible();
     await signOut(page);
   });
 
@@ -76,8 +76,8 @@ test.describe('account', () => {
     await expect(page.locator('.abh-guest-keep')).toBeVisible();
 
     await signIn(page, VERIFIED, PASSWORD, { redirectTo: movieUrl });
-    await expect(page.getByRole('link', { name: 'View Watchlist entry' })).toBeVisible({ timeout: 20_000 });
-    await page.getByRole('link', { name: 'View Watchlist entry' }).click();
+    await expect(page.getByRole('link', { name: 'View Entry' })).toBeVisible({ timeout: 20_000 });
+    await page.getByRole('link', { name: 'View Entry' }).click();
     await expect(page.locator('.movie-rating [role="img"]')).toHaveAttribute('aria-label', /Rated 4\.0 out of 5/);
     await signOut(page);
   });
@@ -106,10 +106,10 @@ test.describe('account', () => {
     await expect(page).toHaveURL(/\/register\/?/);
     await expect(page.locator('.abh-register')).toContainText("You're in");
     await expect(page.locator('.abh-register')).toContainText('confirmation link');
-    await expect(page.getByRole('link', { name: 'Open your Watchlist' })).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Open your Library' })).toBeVisible();
     await expectSignedIn(page);
     await page.getByRole('link', { name: 'Back to the film' }).click();
-    await expect(page.getByRole('link', { name: 'View Watchlist entry' })).toBeVisible({ timeout: 20_000 });
+    await expect(page.getByRole('link', { name: 'View Entry' })).toBeVisible({ timeout: 20_000 });
     await expect(page.getByRole('button', { name: 'I Watched This' })).toHaveCount(0);
 
     // Signup hands the confirmation mail to the MTA inside the request, so assert

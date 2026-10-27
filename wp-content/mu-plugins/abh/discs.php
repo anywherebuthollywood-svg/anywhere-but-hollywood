@@ -3860,8 +3860,8 @@ function abh_disc_markup( $movie_id = 0 ) {
 	if ( ! is_user_logged_in() && $discs ) {
 		$html .= '<div class="abh-disc-shelf">';
 		$html .= '<span class="abh-disc-spines" aria-hidden="true"><span></span><span></span><span></span></span>';
-		$html .= '<span class="abh-disc-shelf-copy"><strong>Start your shelf</strong><span>Add the editions you own.</span></span>';
-		$html .= '<button type="button" class="abh-submit button abh-gold-hover abh-guest-unlock abh-login-gate" data-login-title="Your shelf" data-login-copy="Create a free account and add the editions you own to your shelf.">Create an account</button>';
+		$html .= '<span class="abh-disc-shelf-copy"><strong>Start your collection</strong><span>Add the editions you own.</span></span>';
+		$html .= '<button type="button" class="abh-submit button abh-gold-hover abh-guest-unlock abh-login-gate" data-login-title="Your collection" data-login-copy="Create a free account and add the editions you own to your collection.">Create an account</button>';
 		$html .= '</div>';
 	}
 	$html .= '<div class="abh-disc-toolbar">';

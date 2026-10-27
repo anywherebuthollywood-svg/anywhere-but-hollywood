@@ -113,10 +113,10 @@ function abh_render_header_library_invite() {
 	}
 	$abh_library       = function_exists( 'abh_nav_library_url' ) ? abh_nav_library_url() : home_url( '/library/' );
 	$abh_on_watchlist  = function_exists( 'abh_header_library_section' ) && abh_header_library_section() === 'watchlist';
-	// A member's Watchlist link sits to the right of search inside the gold box.
+	// A member's Library link sits to the right of search inside the gold box.
 	if ( is_user_logged_in() ) {
 		$abh_invite_url   = $abh_library;
-		$abh_invite_title = 'My Shelf';
+		$abh_invite_title = 'Library';
 		$abh_invite_copy  = '';
 	} else {
 		$abh_register     = get_permalink( 2112 );
@@ -446,7 +446,7 @@ add_filter(
 			$on_lib     = function_exists( "abh_library_pages" ) && is_page( abh_library_pages() );
 			$lib_top    = abh_nav_make_item(
 				$lib_top_id,
-				"Watchlist",
+				"Library",
 				is_user_logged_in() ? $library : wp_login_url( $library ),
 				0,
 				array( "menu-item", "menu-item-type-custom", "menu-item-object-custom", "menu-item-abh-library-top" )
@@ -572,7 +572,7 @@ add_action(
 		}
 		$library = abh_nav_library_url();
 		$url     = is_user_logged_in() ? $library : wp_login_url( $library );
-		echo '<template id="abh-mobile-library-item"><li class="abh-mobile-library"><a href="' . esc_url( $url ) . '" data-abh-library="1">Watchlist</a></li></template>';
+		echo '<template id="abh-mobile-library-item"><li class="abh-mobile-library"><a href="' . esc_url( $url ) . '" data-abh-library="1">Library</a></li></template>';
 	},
 	5
 );
@@ -690,7 +690,7 @@ add_action(
 		$config  = wp_json_encode(
 			array(
 				"url"   => is_user_logged_in() ? $library : wp_login_url( $library ),
-				"label" => "Watchlist",
+				"label" => "Library",
 				// The header invite box owns the trip to the watchlist now, so the
 				// off-canvas drawer's cloned row is stripped rather than pinned.
 				"hide"  => true,
@@ -743,7 +743,7 @@ jQuery(function ($) {
       var a = li.querySelector(":scope > a");
       if (!a) return;
       var isLib = a.getAttribute("data-abh-library") === "1" ||
-        (a.textContent || "").replace(/\s+/g, " ").trim() === "Watchlist";
+        (a.textContent || "").replace(/\s+/g, " ").trim() === "Library";
       if (isLib) found.push(li);
     });
     if (window.abhLibraryNav && window.abhLibraryNav.hide) {
@@ -754,7 +754,7 @@ jQuery(function ($) {
     }
 
     var href = (window.abhLibraryNav && window.abhLibraryNav.url) || "";
-    var label = (window.abhLibraryNav && window.abhLibraryNav.label) || "Watchlist";
+    var label = (window.abhLibraryNav && window.abhLibraryNav.label) || "Library";
     if (!href) {
       var src = document.querySelector("#primary-menu a[data-abh-library='1']");
       if (src) {

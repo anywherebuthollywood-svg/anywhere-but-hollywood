@@ -632,7 +632,7 @@ function abh_library_replace_viewings( $library_id, $viewings ) {
 	global $wpdb;
 	$library_id = (int) $library_id;
 	if ( $library_id < 1 ) {
-		return new WP_Error( 'abh_bad_request', 'Missing watchlist entry.' );
+		return new WP_Error( 'abh_bad_request', 'Missing library entry.' );
 	}
 	if ( ! abh_library_viewings_table_ready() && ! abh_library_install_viewings_table() ) {
 		return new WP_Error( 'abh_library_viewings', 'Viewings table is unavailable.' );
@@ -834,7 +834,7 @@ function abh_library_resolve_movie_post_id( $tmdb_id ) {
 function abh_library_save( $user_id, $data ) {
 	global $wpdb;
 	if ( ! abh_library_table_ready() && ! abh_library_install_table() ) {
-		return new WP_Error( 'abh_library_table', 'Watchlist table is unavailable.' );
+		return new WP_Error( 'abh_library_table', 'Library table is unavailable.' );
 	}
 	$user_id = (int) $user_id;
 	$tmdb_id = function_exists( 'abh_normalize_tmdb_id' ) ? abh_normalize_tmdb_id( isset( $data['tmdb_id'] ) ? $data['tmdb_id'] : '' ) : preg_replace( '/[^0-9]/', '', (string) ( isset( $data['tmdb_id'] ) ? $data['tmdb_id'] : '' ) );
@@ -948,7 +948,7 @@ function abh_library_save( $user_id, $data ) {
 			if ( $again ) {
 				return $again;
 			}
-			return new WP_Error( 'abh_create_failed', $wpdb->last_error ? $wpdb->last_error : 'Could not add to watchlist.' );
+			return new WP_Error( 'abh_create_failed', $wpdb->last_error ? $wpdb->last_error : 'Could not add to library.' );
 		}
 		$id = (int) $wpdb->insert_id;
 	}
@@ -1496,7 +1496,7 @@ add_filter(
 				$out['abh_confirmed'] = 'Confirmed';
 			}
 			if ( $key === 'abh_comments' || ( $key === 'posts' && ! isset( $columns['abh_comments'] ) ) ) {
-				$out['abh_library']       = 'Watchlist';
+				$out['abh_library']       = 'Library';
 				$out['abh_pages_created'] = 'Pages Created';
 			}
 		}
@@ -1505,7 +1505,7 @@ add_filter(
 			$out['abh_confirmed'] = 'Confirmed';
 		}
 		if ( ! isset( $out['abh_library'] ) ) {
-			$out['abh_library']       = 'Watchlist';
+			$out['abh_library']       = 'Library';
 			$out['abh_pages_created'] = 'Pages Created';
 		}
 		return $out;
@@ -1642,12 +1642,12 @@ function abh_render_user_library_stats( $user ) {
 		$joined = mysql2date( 'M j, Y', (string) $user->user_registered );
 	}
 	$confirmed = function_exists( 'abh_user_email_is_verified' ) && abh_user_email_is_verified( $user );
-	echo '<h2>Watchlist Usage</h2>';
+	echo '<h2>Library Usage</h2>';
 	echo '<table class="form-table" role="presentation"><tbody>';
 	echo '<tr><th>Date Joined</th><td>' . ( $joined !== '' ? esc_html( $joined ) : '—' ) . '</td></tr>';
 	echo '<tr><th>Confirmed Email</th><td>' . ( $confirmed ? 'Yes' : 'No' );
 	echo '<p class="description">Yes if they clicked the signup email, signed in with Google, or were already an account before confirmation. No if the confirmation email is still outstanding.</p></td></tr>';
-	echo '<tr><th>Movies in Watchlist</th><td>' . esc_html( (string) $lib_n ) . '</td></tr>';
+	echo '<tr><th>Movies in Library</th><td>' . esc_html( (string) $lib_n ) . '</td></tr>';
 	echo '<tr><th>Movie Pages Created From Search</th><td>';
 	if ( $page_n > 0 ) {
 		echo '<a href="' . esc_url( abh_user_created_pages_url( $user_id ) ) . '">' . esc_html( (string) $page_n ) . '</a>';

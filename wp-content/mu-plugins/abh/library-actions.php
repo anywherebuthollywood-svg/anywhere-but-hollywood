@@ -247,9 +247,9 @@ function abh_library_actions_markup() {
 			}
 		}
 	}
-	$add    = '<button type="button" class="abh-submit button abh-library-add abh-gold-hover">Add to Watchlist</button>';
-	$button = '<button type="button" class="abh-submit button abh-remove-library">Remove from Watchlist</button>';
-	$visit  = '<a class="abh-submit button abh-visit-library abh-gold-hover" href="' . esc_url( $entry_url ) . '">View Watchlist entry</a>';
+	$add    = '<button type="button" class="abh-submit button abh-library-add abh-gold-hover">Save to library</button>';
+	$button = '<button type="button" class="abh-submit button abh-remove-library">Remove from library</button>';
+	$visit  = '<a class="abh-submit button abh-visit-library abh-gold-hover" href="' . esc_url( $entry_url ) . '">View Entry</a>';
 	$add_h  = $in_library ? ' hidden' : '';
 	$rem_h  = $in_library ? '' : ' hidden';
 	$rating   = ( $row && ! empty( $row['rating'] ) ) ? (int) $row['rating'] : 0;
@@ -704,7 +704,7 @@ body.single-movie .abh-library-actions button.abh-submit.button{
   filter:none!important;
 }
 /* The transparent outline above is for the secondary controls. The gold CTA
-   (Add to Watchlist / View Watchlist Entry) keeps its own treatment: the rule
+   (Save to library / View Entry) keeps its own treatment: the rule
    above ties with, then beats on source order, every .abh-gold-hover rule at
    this width, so a stuck :hover (touch devices) stripped the gradient and
    left dark text on nothing. */
@@ -882,16 +882,16 @@ body.single-movie .movie-page-columns,body.single-movie .movie-page-columns--fb-
 </style>
 <div id="abh-remove-confirm" class="abh-confirm" hidden>
   <div class="abh-confirm-card" role="dialog" aria-modal="true" aria-labelledby="abh-remove-title">
-    <h2 id="abh-remove-title">Remove from Watchlist?</h2>
+    <h2 id="abh-remove-title">Remove from library?</h2>
     <p>This permanently deletes your notes, rating, and watched status for this movie. You can add it again later, but that journal will start empty.</p>
     <div class="abh-confirm-actions">
       <button type="button" class="abh-submit button abh-confirm-cancel">Cancel</button>
-      <button type="button" class="abh-confirm-ok">Remove Watchlist entry</button>
+      <button type="button" class="abh-confirm-ok">Remove entry</button>
     </div>
   </div>
 </div>
 <div id="abh-library-journal-modal" class="abh-confirm abh-journal-modal" hidden>
-  <div class="abh-confirm-card abh-journal-card" role="dialog" aria-modal="true" aria-label="Watchlist journal">
+  <div class="abh-confirm-card abh-journal-card" role="dialog" aria-modal="true" aria-label="Library journal">
     <button type="button" class="abh-confirm-close" aria-label="Close">&times;</button>
     <?php echo abh_library_journal_form_markup( null, 'add' ); ?>
   </div>
@@ -2204,12 +2204,12 @@ add_action( "wp_footer", function () {
 	$register = get_permalink( 2112 );
 	$register = $register ? add_query_arg( "redirect_to", rawurlencode( $here ), $register ) : add_query_arg( "redirect_to", rawurlencode( $here ), wp_registration_url() );
 	$google = function_exists( "abh_google_button" ) ? abh_google_button( $here ) : "";
-	$title    = "Add to your watchlist";
-	$copy     = "Create a personal watchlist with notes, ratings, and viewing dates.";
+	$title    = "Save to your library";
+	$copy     = "Build your personal library with notes, ratings, and viewing dates.";
 	if ( is_singular( "movie" ) && function_exists( "abh_movie_cf" ) ) {
 		$name = abh_movie_cf( "movie_name" );
 		if ( $name !== "" ) {
-			$copy = sprintf( "Save %s to your watchlist with notes, ratings, and viewing dates.", $name );
+			$copy = sprintf( "Save %s to your library with notes, ratings, and viewing dates.", $name );
 		}
 	}
 	?>

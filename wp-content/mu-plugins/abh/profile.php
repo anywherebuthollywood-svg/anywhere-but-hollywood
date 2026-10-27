@@ -464,7 +464,7 @@ function abh_profile_movies_markup( $user ) {
 	$html  = '<section class="abh-profile-movies" aria-label="Movies">';
 	$html .= "<h2>Movies</h2>";
 	if ( ! $data["items"] ) {
-		$html .= '<p class="abh-profile-empty">No movies in this watchlist yet.</p></section>';
+		$html .= '<p class="abh-profile-empty">No movies in this library yet.</p></section>';
 		return $html;
 	}
 	$html .= '<div class="movie-grid abh-profile-grid">';

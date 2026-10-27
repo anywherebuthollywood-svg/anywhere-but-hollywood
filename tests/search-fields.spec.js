@@ -40,7 +40,7 @@ async function featuredIds(request, query) {
 
 /**
  * The header box has three modes and they used to read different fields: the
- * Watchlist read the film's name, year and crew, Featured read the title
+ * Library read the film's name, year and crew, Featured read the title
  * alone, and no mode read the disc editions filed under a film. One fixture
  * film carries a token in its director, in its cast, and on its disc, and none
  * of those tokens is in its title, so each assertion names one field set.

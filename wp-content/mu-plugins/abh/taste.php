@@ -560,7 +560,7 @@ function abh_taste_reason_for( $facts, $title ) {
 	if ( ! empty( $facts['watched'] ) ) {
 		return sprintf( 'Because you watched %s', $title );
 	}
-	return sprintf( 'Because %s is on your watchlist', $title );
+	return sprintf( 'Because %s is in your library', $title );
 }
 
 /**
