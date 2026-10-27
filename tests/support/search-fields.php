@@ -4,7 +4,7 @@
  *
  * One published film carries a writeup (so Featured will list it), a director
  * whose name is a token found nowhere else, and one disc edition with its own
- * label, box set and UPC. The member's watchlist row points at the same film,
+ * label, box set and UPC. The member's library row points at the same film,
  * so a search that only read the title finds it and nothing else here does.
  *
  * Invoke with `wp eval-file` inside the DevKinsta PHP container.

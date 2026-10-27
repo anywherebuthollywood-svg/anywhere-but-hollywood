@@ -7,10 +7,10 @@ if ( ! defined( 'ABSPATH' ) ) {
  * What a film search reads.
  *
  * The header box has four modes and they used to read different sets: the
- * Catalog box asks TMDB for a title, the Watchlist asked the member's rows
+ * Catalog box asks TMDB for a title, the Library asked the member's rows
  * across the name, the year and the six crew fields, and Featured asked the
  * title alone, so a director a visitor typed was found in one mode and not
- * in another. One list answers Catalog, Watchlist and Featured now. Collection
+ * in another. One list answers Catalog, Library and Featured now. Collection
  * uses the same fields, but only on the pressings a member has claimed. It
  * carries the disc editions filed under the film as well: a label, a UPC, or
  * a catalog number are what a collector types when the title is the one thing
@@ -94,7 +94,7 @@ function abh_search_sql_list( $values ) {
  * @return string[]
  */
 function abh_search_terms( $q ) {
-	// "%" and "_" are the two LIKE wildcards: the watchlist drops both before
+	// "%" and "_" are the two LIKE wildcards: the library drops both before
 	// building its own LIKE, and dropping them here keeps the three modes
 	// asking the same question. Neither character appears in a title, a label
 	// or a barcode, so nothing searchable is lost.
@@ -118,7 +118,7 @@ function abh_search_terms( $q ) {
 /**
  * One word's matches, as rows of (movie_id, term_no).
  *
- * LOCATE() rather than LIKE keeps every % out of this SQL. The watchlist and
+ * LOCATE() rather than LIKE keeps every % out of this SQL. The library and
  * the featured endpoint splice it into queries that are then handed to
  * wpdb::prepare(), and a '%star%' pattern would make prepare() read the first
  * letter of the term as a placeholder. Both wildcards are therefore dropped
@@ -183,7 +183,7 @@ function abh_search_movie_ids_sql( $q ) {
 }
 
 /**
- * One word's matches on a member's shelf.
+ * One word's matches in a member's library.
  *
  * Film fields still count, but only for a movie the member owns. Disc fields
  * count only on a pressing they have claimed, so a Criterion UPC on someone
@@ -221,7 +221,7 @@ function abh_search_collection_term_hits_sql( $term, $term_no, $user_id ) {
 }
 
 /**
- * Movies on a member's shelf that match every word of the query.
+ * Movies in a member's library that match every word of the query.
  *
  * @param string $q
  * @param int    $user_id

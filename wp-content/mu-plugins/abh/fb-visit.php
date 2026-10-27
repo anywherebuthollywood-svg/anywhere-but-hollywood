@@ -36,7 +36,11 @@ function abh_guest_log_markup() {
 	}
 	$html .= '</div>';
 	$html .= '<button type="button" class="abh-library-login abh-login-gate abh-library-notes-link" data-login-title="Save with notes" data-login-copy="Create a free account to keep ratings, notes, and viewing dates.">Save with notes</button>';
-	$html .= '<p class="abh-guest-keep" hidden>Saved on this device. <button type="button" class="abh-guest-keep-link abh-login-gate" data-login-title="Keep your log" data-login-copy="Create a free account so this rating stays with you.">Create a free account</button> to keep it.</p>';
+	$html .= '<p class="abh-guest-keep" hidden>';
+	$html .= '<span class="abh-guest-keep-copy">Saved on this device. <button type="button" class="abh-guest-keep-link abh-login-gate" data-login-title="Keep your log" data-login-copy="Create a free account so this rating stays with you.">Create a free account</button> to keep it.</span>';
+	$html .= '<span class="abh-guest-keep-other">Your picks are saved on this device.</span>';
+	$html .= '<button type="button" class="abh-guest-clear" hidden>Remove picks</button>';
+	$html .= '</p>';
 	$html .= '<div class="abh-guest-progress" aria-live="polite">';
 	$html .= '<div class="abh-guest-meter">';
 	for ( $i = 0; $i < 3; $i++ ) {
@@ -716,8 +720,10 @@ add_action(
 		$css .= '.abh-library-notes-link,body.single-movie .abh-library-actions button.abh-library-login.abh-library-notes-link,body.single-movie .abh-library-actions button.abh-library-login.abh-library-notes-link:hover,body.single-movie .abh-library-actions button.abh-library-login.abh-library-notes-link:focus{appearance:none;margin:0;padding:0;border:0;background:none!important;box-shadow:none!important;color:#5c6f7c;font:inherit;font-size:.92rem;font-weight:700;text-decoration:underline;text-underline-offset:3px;cursor:pointer;transform:none}';
 		$css .= 'body.single-movie .abh-library-actions button.abh-library-login.abh-library-notes-link:hover,body.single-movie .abh-library-actions button.abh-library-login.abh-library-notes-link:focus{color:#a5874c}';
 		$css .= '.abh-guest-keep{width:100%;margin:0;color:#5c6f7c;font-size:.88rem}';
-		$css .= '.abh-guest-keep[hidden]{display:none!important}';
+		$css .= '.abh-guest-keep[hidden],.abh-guest-keep-copy[hidden],.abh-guest-keep-other[hidden],.abh-guest-clear[hidden]{display:none!important}';
 		$css .= '.abh-guest-keep-link{appearance:none;margin:0;padding:0;border:0;background:none;color:#a5874c;font:inherit;font-weight:700;text-decoration:underline;text-underline-offset:2px;cursor:pointer}';
+		$css .= '.abh-guest-clear{appearance:none;margin:0 0 0 .6rem;padding:0;border:0;background:none;color:#5c6f7c;font:inherit;font-weight:700;text-decoration:underline;text-underline-offset:2px;cursor:pointer}';
+		$css .= '.abh-guest-clear:hover,.abh-guest-clear:focus{color:#a5874c}';
 		$css .= '.abh-guest-progress{width:100%;margin:.35rem 0 0}';
 		$css .= '.abh-guest-meter{display:flex;gap:8px}';
 		$css .= '.abh-guest-slot{width:42px;height:62px;border-radius:6px;border:1px solid rgba(212,160,23,.55);background:linear-gradient(115deg,#163040 28%,#2c5166 48%,#163040 68%);background-size:220% 100%;animation:abh-slot-shimmer 2.6s linear infinite;display:flex;align-items:center;justify-content:center;overflow:hidden;color:#F4C15A;font-weight:800;font-size:.78rem}';
@@ -776,12 +782,14 @@ add_action(
 		if ( is_admin() ) {
 			return;
 		}
-		$ajax  = admin_url( 'admin-ajax.php' );
-		$nonce = is_user_logged_in() ? wp_create_nonce( 'abh_library' ) : '';
+		$ajax   = admin_url( 'admin-ajax.php' );
+		$nonce  = is_user_logged_in() ? wp_create_nonce( 'abh_library' ) : '';
+		$reload = ( is_user_logged_in() && isset( $_GET['abh_joined'] ) ) ? '0' : '1';
 		?>
 <script>
 document.addEventListener("DOMContentLoaded", function () {
   var KEY = "abh_guest_library";
+  var RELOAD = <?php echo wp_json_encode( $reload ); ?>;
   function loadGuest() {
     try {
       var raw = localStorage.getItem(KEY);
@@ -802,6 +810,9 @@ document.addEventListener("DOMContentLoaded", function () {
     var row = tmdb && data[tmdb] ? data[tmdb] : { watched: false, rating: 0 };
     var watchedBtn = box.querySelector(".abh-guest-watched");
     var keep = box.querySelector(".abh-guest-keep");
+    var keepCopy = box.querySelector(".abh-guest-keep-copy");
+    var keepOther = box.querySelector(".abh-guest-keep-other");
+    var clearBtn = box.querySelector(".abh-guest-clear");
     var progress = box.querySelector(".abh-guest-progress");
     var GOAL = 3;
     function guestFilms() {
@@ -870,7 +881,14 @@ document.addEventListener("DOMContentLoaded", function () {
         btn.classList.toggle("is-on", n <= (row.rating || 0));
         btn.setAttribute("aria-checked", n === (row.rating || 0) ? "true" : "false");
       });
-      if (keep) keep.hidden = !(row.watched || row.rating);
+      var saved = !!(row.watched || row.rating);
+      var hasPicks = guestFilms().length > 0;
+      // The remove control rides with the device note, so the note stays up
+      // whenever the device holds a pick, even on a film not rated yet.
+      if (keep) keep.hidden = !hasPicks;
+      if (keepCopy) keepCopy.hidden = !saved;
+      if (keepOther) keepOther.hidden = saved;
+      if (clearBtn) clearBtn.hidden = !hasPicks;
       paintProgress();
     }
     function persist() {
@@ -889,6 +907,15 @@ document.addEventListener("DOMContentLoaded", function () {
       });
     }
     box.addEventListener("click", function (e) {
+      var clear = e.target.closest(".abh-guest-clear");
+      if (clear) {
+        if (!window.confirm("Remove the picks saved on this device? Ratings saved here will be cleared.")) return;
+        saveGuest({});
+        row.watched = false;
+        row.rating = 0;
+        paint();
+        return;
+      }
       var star = e.target.closest(".abh-guest-star");
       if (!star) return;
       var next = parseInt(star.getAttribute("data-rating"), 10) || 0;
@@ -923,7 +950,7 @@ document.addEventListener("DOMContentLoaded", function () {
       var imported = parseInt(payload.data.imported, 10) || 0;
       if (imported > 0 && !sessionStorage.getItem("abh_guest_imported")) {
         sessionStorage.setItem("abh_guest_imported", "1");
-        window.location.reload();
+        if (RELOAD === "1") window.location.reload();
       }
     }).catch(function () {});
   })();

@@ -17,7 +17,7 @@ test.describe('movie search', { tag: '@anonymous' }, () => {
     await page.goto('/');
     const input = headerSearch(page).locator('input[type="search"]');
     await expect(input).toBeVisible();
-    // Signed out there is no Catalog / Watchlist / Featured toggle, so the field
+    // Signed out there is no Catalog / Library / Featured toggle, so the field
     // names what it searches on both the compact and the desktop layout.
     await expect(input).toHaveAttribute('placeholder', 'Search (almost) any movie...');
     await expect(headerSearch(page).locator('.abh-search-mode')).toHaveCount(0);

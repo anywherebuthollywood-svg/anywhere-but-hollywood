@@ -247,9 +247,9 @@ function abh_library_actions_markup() {
 			}
 		}
 	}
-	$add    = '<button type="button" class="abh-submit button abh-library-add abh-gold-hover">Add to Watchlist</button>';
-	$button = '<button type="button" class="abh-submit button abh-remove-library">Remove from Watchlist</button>';
-	$visit  = '<a class="abh-submit button abh-visit-library abh-gold-hover" href="' . esc_url( $entry_url ) . '">View Watchlist entry</a>';
+	$add    = '<button type="button" class="abh-submit button abh-library-add abh-gold-hover">Save to library</button>';
+	$button = '<button type="button" class="abh-submit button abh-remove-library">Remove from library</button>';
+	$visit  = '<a class="abh-submit button abh-visit-library abh-gold-hover" href="' . esc_url( $entry_url ) . '">View Entry</a>';
 	$add_h  = $in_library ? ' hidden' : '';
 	$rem_h  = $in_library ? '' : ' hidden';
 	$rating   = ( $row && ! empty( $row['rating'] ) ) ? (int) $row['rating'] : 0;
@@ -669,6 +669,17 @@ add_action(
   transform:none!important;
   box-shadow:none!important;
 }
+/* The theme foundation.css hangs a 1rem bottom margin under .button, and in a
+   flex row that margin is real space: each pill box ran 16px taller than the pill
+   itself, so align-items:center lifted the buttons 8px above the centre of the
+   star row and left 16px of dead space below them, which is why stars and
+   buttons never shared a centreline. The row spaces itself with its own gap, so
+   its buttons carry no vertical margin of their own. */
+body.single-movie .abh-library-actions a.abh-submit.button,
+body.single-movie .abh-library-actions button.abh-submit.button{
+  margin-top:0!important;
+  margin-bottom:0!important;
+}
 @media (max-width:63.9375em){
 .movie-actions{display:grid;grid-template-columns:1fr;gap:8px;margin-top:10px;padding-top:10px;}
 .movie-actions .abh-submit.button,
@@ -704,7 +715,7 @@ body.single-movie .abh-library-actions button.abh-submit.button{
   filter:none!important;
 }
 /* The transparent outline above is for the secondary controls. The gold CTA
-   (Add to Watchlist / View Watchlist Entry) keeps its own treatment: the rule
+   (Save to library / View Entry) keeps its own treatment: the rule
    above ties with, then beats on source order, every .abh-gold-hover rule at
    this width, so a stuck :hover (touch devices) stripped the gradient and
    left dark text on nothing. */
@@ -882,16 +893,16 @@ body.single-movie .movie-page-columns,body.single-movie .movie-page-columns--fb-
 </style>
 <div id="abh-remove-confirm" class="abh-confirm" hidden>
   <div class="abh-confirm-card" role="dialog" aria-modal="true" aria-labelledby="abh-remove-title">
-    <h2 id="abh-remove-title">Remove from Watchlist?</h2>
+    <h2 id="abh-remove-title">Remove from library?</h2>
     <p>This permanently deletes your notes, rating, and watched status for this movie. You can add it again later, but that journal will start empty.</p>
     <div class="abh-confirm-actions">
       <button type="button" class="abh-submit button abh-confirm-cancel">Cancel</button>
-      <button type="button" class="abh-confirm-ok">Remove Watchlist entry</button>
+      <button type="button" class="abh-confirm-ok">Remove entry</button>
     </div>
   </div>
 </div>
 <div id="abh-library-journal-modal" class="abh-confirm abh-journal-modal" hidden>
-  <div class="abh-confirm-card abh-journal-card" role="dialog" aria-modal="true" aria-label="Watchlist journal">
+  <div class="abh-confirm-card abh-journal-card" role="dialog" aria-modal="true" aria-label="Library journal">
     <button type="button" class="abh-confirm-close" aria-label="Close">&times;</button>
     <?php echo abh_library_journal_form_markup( null, 'add' ); ?>
   </div>
@@ -1776,6 +1787,33 @@ document.addEventListener("DOMContentLoaded", function () {
     syncWatchedFields(form);
   }
 
+  // The stars in the actions box are the page's own copy of the saved rating,
+  // so the editor reads its opening value back out of them rather than trusting
+  // the star that opened it: a member who taps a star to get at their notes
+  // means to keep the rating they already gave.
+  function memberStarsRating() {
+    var stars = document.querySelector(".abh-member-stars");
+    if (!stars) return 0;
+    var on = stars.querySelector('.abh-guest-star[aria-checked="true"]');
+    var n = on ? parseInt(on.getAttribute("data-rating"), 10) || 0 : 0;
+    return n >= 1 && n <= 5 ? n : 0;
+  }
+
+  function syncMemberStars(item) {
+    var stars = document.querySelector(".abh-member-stars");
+    if (!stars || !item) return;
+    if (item.entry_id) stars.setAttribute("data-entry-id", String(item.entry_id));
+    stars.setAttribute("data-watched", item.watched ? "1" : "0");
+    if (typeof item.notes === "string") stars.setAttribute("data-notes", item.notes);
+    if (Array.isArray(item.viewings)) stars.setAttribute("data-viewings", JSON.stringify(item.viewings));
+    var rating = parseInt(item.rating, 10) || 0;
+    stars.querySelectorAll(".abh-guest-star").forEach(function (btn) {
+      var n = parseInt(btn.getAttribute("data-rating"), 10);
+      btn.classList.toggle("is-on", n <= rating);
+      btn.setAttribute("aria-checked", n === rating ? "true" : "false");
+    });
+  }
+
   function openJournal(context, item) {
     fillJournal(item || null, context || "add");
     if (!journalModal) return;
@@ -1987,6 +2025,7 @@ document.addEventListener("DOMContentLoaded", function () {
           }
           var item = saved.item ? saved.item : null;
           setLibraryState(true, item && item.entry_url ? item.entry_url : "");
+          syncMemberStars(item);
           if (comments.length) return;
           closeJournal();
           focusVisitLibrary();
@@ -2036,67 +2075,25 @@ document.addEventListener("DOMContentLoaded", function () {
 
   var memberStars = document.querySelector(".abh-member-stars");
   if (memberStars) {
-    function paintMemberStars(rating) {
-      memberStars.querySelectorAll(".abh-guest-star").forEach(function (btn) {
-        var n = parseInt(btn.getAttribute("data-rating"), 10);
-        btn.classList.toggle("is-on", n <= rating);
-        btn.setAttribute("aria-checked", n === rating ? "true" : "false");
-      });
-    }
     memberStars.addEventListener("click", function (e) {
       var star = e.target.closest(".abh-guest-star");
-      if (!star || memberStars.getAttribute("data-saving") === "1") return;
-      var current = 0;
-      memberStars.querySelectorAll(".abh-guest-star").forEach(function (btn) {
-        if (btn.getAttribute("aria-checked") === "true") current = parseInt(btn.getAttribute("data-rating"), 10) || 0;
-      });
+      if (!star) return;
+      e.preventDefault();
       var next = parseInt(star.getAttribute("data-rating"), 10) || 0;
-      if (next === current) next = 0;
-      var watched = memberStars.getAttribute("data-watched") === "1" || next > 0;
       var viewings = [];
       try { viewings = JSON.parse(memberStars.getAttribute("data-viewings") || "[]"); } catch (err) { viewings = []; }
       if (!Array.isArray(viewings)) viewings = [];
-      if (watched && !viewings.length) {
-        var today = new Date();
-        var month = String(today.getMonth() + 1).padStart(2, "0");
-        var day = String(today.getDate()).padStart(2, "0");
-        viewings = [{ watched_at: today.getFullYear() + "-" + month + "-" + day, format: "" }];
-      }
-      paintMemberStars(next);
-      memberStars.setAttribute("data-saving", "1");
-      var body = new URLSearchParams();
-      body.set("action", "abh_save_library");
-      body.set("nonce", nonce);
-      body.set("path", window.location.pathname);
-      var tmdb = memberStars.getAttribute("data-tmdb") || pageTmdb || "";
-      if (tmdb) body.set("tmdb_id", tmdb);
       var entryId = memberStars.getAttribute("data-entry-id") || "";
-      if (entryId && entryId !== "0") body.set("entry_id", entryId);
-      if (watched) body.set("watched", "1");
-      body.set("notes", memberStars.getAttribute("data-notes") || "");
-      body.set("rating", next ? String(next) : "");
-      body.set("viewings", JSON.stringify(watched ? viewings : []));
-      fetch(ajax, {
-        method: "POST",
-        credentials: "same-origin",
-        headers: { "Content-Type": "application/x-www-form-urlencoded; charset=UTF-8" },
-        body: body.toString()
-      }).then(function (res) { return res.json(); }).then(function (data) {
-        memberStars.removeAttribute("data-saving");
-        var item = data && data.success && data.data ? data.data.item : null;
-        if (!item) {
-          paintMemberStars(current);
-          return;
-        }
-        if (item.entry_id) memberStars.setAttribute("data-entry-id", String(item.entry_id));
-        memberStars.setAttribute("data-watched", item.watched ? "1" : "0");
-        if (typeof item.notes === "string") memberStars.setAttribute("data-notes", item.notes);
-        if (Array.isArray(item.viewings)) memberStars.setAttribute("data-viewings", JSON.stringify(item.viewings));
-        paintMemberStars(parseInt(item.rating, 10) || 0);
-        setLibraryState(true, item.entry_url || "");
-      }).catch(function () {
-        memberStars.removeAttribute("data-saving");
-        paintMemberStars(current);
+      var saved = memberStarsRating();
+      openJournal(entryId && entryId !== "0" ? "edit" : "add", {
+        entry_id: parseInt(entryId, 10) || 0,
+        tmdb: memberStars.getAttribute("data-tmdb") || pageTmdb || "",
+        watched: true,
+        // A saved rating wins over the tap; only a film with no rating yet takes
+        // the star the member picked to open the editor with.
+        rating: saved || next,
+        notes: memberStars.getAttribute("data-notes") || "",
+        viewings: viewings
       });
     });
   }
@@ -2233,12 +2230,12 @@ add_action( "wp_footer", function () {
 	$register = get_permalink( 2112 );
 	$register = $register ? add_query_arg( "redirect_to", rawurlencode( $here ), $register ) : add_query_arg( "redirect_to", rawurlencode( $here ), wp_registration_url() );
 	$google = function_exists( "abh_google_button" ) ? abh_google_button( $here ) : "";
-	$title    = "Add to your watchlist";
-	$copy     = "Create a personal watchlist with notes, ratings, and viewing dates.";
+	$title    = "Save to your library";
+	$copy     = "Build your personal library with notes, ratings, and viewing dates.";
 	if ( is_singular( "movie" ) && function_exists( "abh_movie_cf" ) ) {
 		$name = abh_movie_cf( "movie_name" );
 		if ( $name !== "" ) {
-			$copy = sprintf( "Save %s to your watchlist with notes, ratings, and viewing dates.", $name );
+			$copy = sprintf( "Save %s to your library with notes, ratings, and viewing dates.", $name );
 		}
 	}
 	?>

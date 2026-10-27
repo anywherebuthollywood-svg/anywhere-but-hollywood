@@ -45,8 +45,8 @@ test.describe('facebook traffic copy', () => {
       throw new Error(check.error);
     }
     const offer = check.has_trailer
-      ? 'Trailer, viewing options, and personal watchlist'
-      : 'Viewing options and personal watchlist';
+      ? 'Trailer, viewing options, and personal library'
+      : 'Viewing options and personal library';
     expect(check.heading).toBe(`${offer} for ${check.label}:`);
     expect(check.first).toBe(`${check.heading}\n\n${check.click}`);
     expect(check.click).toContain('https://anywherebuthollywood.com/');
@@ -73,8 +73,8 @@ test.describe('facebook traffic copy', () => {
     }
     expect(check.empty.has_discs).toBe(false);
     const emptyOffer = check.empty.has_trailer
-      ? 'Trailer, viewing options, and personal watchlist'
-      : 'Viewing options and personal watchlist';
+      ? 'Trailer, viewing options, and personal library'
+      : 'Viewing options and personal library';
     expect(check.empty.heading).toBe(`${emptyOffer} for ${check.empty.label}:`);
     expect(check.empty.first).toBe(`${check.empty.heading}\n\n${check.empty.click}`);
     expect(check.empty.click).toContain('utm_content=first_comment');

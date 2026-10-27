@@ -4,7 +4,7 @@
  * Invoked with `wp eval-file` inside the DevKinsta PHP container.
  *
  * The suite needs a member with a real history — ratings, a viewing, a
- * watchlist row, a public comment and a private note that must never surface —
+ * saved film, a public comment and a private note that must never surface —
  * and it needs the pool to contain a film the ranking should reach. Both are
  * built here from the catalog itself rather than from fixed ids, so the test
  * does not break when a film is unpublished.
@@ -296,7 +296,7 @@ if ( $action === 'seed' ) {
 		$saved[] = (int) $post_id;
 	}
 
-	// One watchlist row: intent rather than memory.
+	// One saved film: intent rather than memory.
 	foreach ( $groups[ $hub ] as $id ) {
 		if ( in_array( $id, $saved, true ) ) {
 			continue;

@@ -1149,6 +1149,10 @@ button.abh-submit.button:disabled {
   width: 100%;
 }
 
+.abh-register-submit .abh-submit.button + .abh-submit.button {
+  margin-top: 10px;
+}
+
 .abh-register-errors {
   list-style: none;
   margin: 0 0 16px;

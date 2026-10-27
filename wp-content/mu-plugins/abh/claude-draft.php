@@ -1526,7 +1526,7 @@ function abh_claude_format_facts( $facts ) {
 		'producers'      => 'Produced by',
 		'cinematography' => 'Cinematography',
 		'music'          => 'Music',
-		'collection'     => 'Collection',
+		'collection'     => 'Belongs to',
 		'runtime'        => 'Runtime (Minutes)',
 		'certification'  => 'Certification',
 		'release_date'   => 'Release Date',

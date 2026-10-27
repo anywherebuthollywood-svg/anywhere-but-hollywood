@@ -311,7 +311,7 @@ if ( ! function_exists( 'abh_library_view_icon' ) ) {
 function abh_library_view_icon( $kind ) {
 	if ( $kind === 'calendar' ) {
 		// A filled page with two binding rings and one marked day, tipped like the
-		// shelf volumes so the pair reads as the same set.
+		// leaning volumes so the pair reads as the same set.
 		return '<svg class="library-view-icon" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false"><g transform="rotate(-6 12 13)" fill="currentColor"><rect x="7" y="2.6" width="2" height="4.4" rx="1"/><rect x="15" y="2.6" width="2" height="4.4" rx="1"/><path fill-rule="evenodd" d="M5 7.2h14a2 2 0 0 1 2 2v9.2a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V9.2a2 2 0 0 1 2-2zm1.2 2.6h11.6v1.7H6.2zm.6 4.2h2.3v2.3H6.8zm4 0h2.3v2.3h-2.3zm4.1 0h2.3v2.3h-2.3z"/></g></svg>';
 	}
 	if ( $kind === 'collection' ) {
@@ -320,7 +320,7 @@ function abh_library_view_icon( $kind ) {
 	if ( $kind === 'missing' ) {
 		return '<svg class="library-view-icon" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false"><circle cx="10.5" cy="10.5" r="6.5" fill="none" stroke="currentColor" stroke-width="1.8"/><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" d="m15.5 15.5 4 4M10.5 7.8v5.4M7.8 10.5h5.4"/></svg>';
 	}
-	// The member's shelf, drawn as the same three leaning volumes used on a film
+	// The member's library, drawn as the same three leaning volumes used on a film
 	// page: two shorter ones flanking a taller one, in currentColor so it sits
 	// with the calendar beside it.
 	return '<svg class="library-view-icon" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false"><g fill="currentColor"><rect x="2.2" y="8" width="4.4" height="12" rx="1.3" transform="rotate(-12 4.4 14)"/><rect x="9.8" y="3.2" width="4.4" height="16.6" rx="1.3"/><rect x="16.6" y="9.2" width="4.4" height="10.6" rx="1.3" transform="rotate(10 18.8 14.5)"/></g></svg>';
@@ -329,7 +329,7 @@ function abh_library_view_icon( $kind ) {
 
 if ( ! function_exists( 'abh_library_view_toggle_html' ) ) {
 /**
- * Icon strip that switches Watchlist, Watchlog, collection, and missing editions.
+ * Icon strip that switches Library, Log, and Collection.
  *
  * @param string $current One of watchlist, viewings, collection, missing.
  * @return string
@@ -340,7 +340,7 @@ function abh_library_view_toggle_html( $current = 'watchlist' ) {
 	$view_url  = function_exists( 'abh_library_listing_url' ) ? abh_library_listing_url( 'viewings' ) : add_query_arg( 'view', 'viewings', $shelf_url );
 	$html      = '<div class="library-view-toggle" role="navigation" aria-label="Library view">';
 	$opts      = array(
-		'watchlist' => array( $shelf_url, 'Shelf', 'library' ),
+		'watchlist' => array( $shelf_url, 'Library', 'library' ),
 		'viewings'  => array( $view_url, 'Log', 'calendar' ),
 	);
 	if ( function_exists( 'abh_collection_enabled' ) && abh_collection_enabled() ) {
@@ -727,7 +727,7 @@ function abh_library_viewings_markup( $viewings ) {
 	if ( ! is_array( $viewings ) || ! $viewings ) {
 		return '';
 	}
-	$html = '<div class="journal-viewings"><strong>Watchlog</strong><ul class="journal-viewings-list">';
+	$html = '<div class="journal-viewings"><strong>Log</strong><ul class="journal-viewings-list">';
 	foreach ( $viewings as $viewing ) {
 		$date   = function_exists( 'abh_library_format_watched_at' ) ? abh_library_format_watched_at( isset( $viewing['watched_at'] ) ? $viewing['watched_at'] : '' ) : '';
 		$format = isset( $viewing['format'] ) ? trim( (string) $viewing['format'] ) : '';
@@ -832,9 +832,23 @@ function abh_library_entry_url( $id ) {
 }
 
 if ( ! function_exists( 'abh_library_grid_markup' ) ) {
+function abh_library_empty_markup() {
+	if ( function_exists( 'abh_library_search_query' ) && abh_library_search_query() !== '' ) {
+		return '';
+	}
+	if ( function_exists( 'abh_library_is_watched_filter' ) && abh_library_is_watched_filter() ) {
+		return '<p class="library-search-empty library-empty-guide">No watched films yet. Open a film and tap “I watched this.”</p>';
+	}
+	if ( function_exists( 'abh_library_is_unwatched_filter' ) && abh_library_is_unwatched_filter() ) {
+		return '<p class="library-search-empty library-empty-guide">Nothing saved to watch later. Rate a film or tap “I watched this” and it will show up here.</p>';
+	}
+	$browse = home_url( '/' );
+	return '<p class="library-search-empty library-empty-guide">Nothing in your library yet. <a href="' . esc_url( $browse ) . '">Find a film</a>, then tap “I watched this” or give it a rating. It stays on this list.</p>';
+}
+
 function abh_library_grid_markup( $items ) {
 	if ( ! $items ) {
-		return '';
+		return abh_library_empty_markup();
 	}
 	$html = '<div class="abh-library-grid movie-grid">';
 	foreach ( $items as $row ) {
@@ -1332,7 +1346,7 @@ function abh_library_entry_markup( $row ) {
 		$html .= '</a>';
 	}
 	$html .= '</div><div class="saved-movie-details">';
-	$html .= '<p class="saved-movie-kicker">Private Watchlist entry</p>';
+	$html .= '<p class="saved-movie-kicker">Private</p>';
 	$html .= '<p class="movie-title">';
 	if ( $movie !== '' ) {
 		$html .= '<a href="' . esc_url( $movie ) . '">' . esc_html( $title );
@@ -1388,7 +1402,7 @@ function abh_library_entry_markup( $row ) {
 if ( ! function_exists( 'abh_library_shortcode' ) ) {
 function abh_library_shortcode() {
 	if ( ! is_user_logged_in() ) {
-		return '<p class="library-search-empty">Sign in to see your movie watchlist.</p>';
+		return '<p class="library-search-empty">Sign in to see your library.</p>';
 	}
 	if ( abh_library_is_collection_view() ) {
 		return function_exists( 'abh_collection_markup' ) ? abh_collection_markup() : '';
@@ -1406,7 +1420,7 @@ function abh_library_shortcode() {
 		}
 		$row = abh_library_enrich( abh_library_get( (int) $entry_id, get_current_user_id() ) );
 		if ( ! $row ) {
-			return '<p class="library-search-empty">That journal entry was not found. <a href="' . esc_url( abh_library_listing_url() ) . '">Return to Watchlist</a></p>';
+			return '<p class="library-search-empty">That journal entry was not found. <a href="' . esc_url( abh_library_listing_url() ) . '">Return to Library</a></p>';
 		}
 		return abh_library_entry_markup( $row );
 	}
@@ -1444,7 +1458,7 @@ function abh_library_shortcode() {
 			)
 		);
 		if ( $links ) {
-			$html .= '<nav class="abh-library-pages" aria-label="Watchlist pages">' . $links . '</nav>';
+			$html .= '<nav class="abh-library-pages" aria-label="Library pages">' . $links . '</nav>';
 		}
 	}
 	$html .= '</div>';
@@ -1479,6 +1493,9 @@ add_action(
 		// flow on one line; the phone breakpoint trims the date to its
 		// compact form. Muted so the gold title stays the loud part.
 		$css .= '.abh-library-tile-meta.has-watched .abh-library-tile-title{display:inline;}';
+		$css .= '.library-empty-guide{margin:28px auto;max-width:36rem;text-align:center;font-size:1.05rem;line-height:1.45;font-weight:500;}';
+		$css .= 'html[data-abh-theme="dark"] .library-empty-guide{color:var(--abh-text);}';
+		$css .= 'html[data-abh-theme="dark"] .library-empty-guide a{color:var(--abh-gold);}';
 		$css .= '.abh-library-tile-watched{font-size:.8rem;font-weight:500;color:#5c6f7c;line-height:1.3;overflow-wrap:anywhere;}';
 		$css .= 'html[data-abh-theme="dark"] .abh-library-tile-watched{color:var(--abh-muted);}';
 		$css .= '.abh-watched-compact{display:none;}';
@@ -1530,13 +1547,13 @@ add_action(
 		$css .= '.library-view-opt:hover,.library-view-opt:focus{color:#2a4657;text-decoration:none;}';
 		$css .= '.library-view-opt.is-active{background:transparent;color:#2a4657;border-bottom-color:#d48b1f;}';
 		$css .= '.library-view-opt.is-active:hover,.library-view-opt.is-active:focus{color:#2a4657;}';
-		// Hover/focus tooltips for the Watchlist and Watchlog view icons. The bubble
+		// Hover/focus tooltips for the Library and Log view icons. The bubble
 		// and its arrow sit below the icon and draw from the same theme tokens the
 		// rest of the dark UI uses so they read on the locked dark theme.
 		// The theme's Additional CSS still stamps text-transform:uppercase onto
 		// .library-view-opt, and a pseudo-element inherits that, which would shout
 		// the label; the bubble pins its own casing so it matches the header's
-		// Watchlist tooltip.
+		// Library link.
 		$css .= '.library-view-opt::after{content:attr(data-tooltip);position:absolute;top:calc(100% + 9px);left:50%;transform:translate(-50%,-4px);padding:.3rem .58rem;border-radius:6px;background:var(--abh-card-2,#22333e);border:1px solid rgba(244,193,90,.35);color:var(--abh-text,#eef4f8);font-size:.68rem;font-weight:700;letter-spacing:.04em;text-transform:none;line-height:1.2;white-space:nowrap;box-shadow:0 8px 20px rgba(0,0,0,.5);opacity:0;visibility:hidden;pointer-events:none;transition:opacity .14s ease,transform .14s ease;z-index:60;}';
 		$css .= '.library-view-opt::before{content:"";position:absolute;top:calc(100% + 4px);left:50%;width:9px;height:9px;transform:translate(-50%,-4px) rotate(45deg);background:var(--abh-card-2,#22333e);border-left:1px solid rgba(244,193,90,.35);border-top:1px solid rgba(244,193,90,.35);opacity:0;visibility:hidden;pointer-events:none;transition:opacity .14s ease,transform .14s ease;z-index:59;}';
 		$css .= '.library-view-opt:hover::after,.library-view-opt:focus-visible::after{opacity:1;visibility:visible;transform:translate(-50%,0);}';
@@ -1661,7 +1678,7 @@ add_action(
 		// that file loads after this inline block, so the viewings row has to
 		// out-specify it: the doubled class beats the theme's single .controls-bar
 		// on the same element and keeps the calendar in step with the
-		// Watchlist/Watchlog icons instead of dropping to its own line.
+		// Library/Log icons instead of dropping to its own line.
 		$css .= '.controls-bar.controls-bar-viewings{flex-direction:row;align-items:center;flex-wrap:nowrap;}';
 		$css .= '.controls-bar-viewings .library-toolbar-modes{width:auto;flex:0 0 auto;padding-right:8px;margin-right:0;border-right:1px solid #e2e8ec;}';
 		$css .= '.controls-bar-viewings .library-view-toggle{width:auto;flex:0 0 auto;}';
@@ -1788,7 +1805,7 @@ add_filter( "the_content", function ( $content ) {
 		return $content;
 	}
 	if ( abh_library_is_entry() ) {
-		// The header already offers watchlist navigation, so the entry no
+		// The header already offers library navigation, so the entry no
 		// longer repeats it as an in-page back link.
 		return $content;
 	}
@@ -1805,7 +1822,7 @@ add_filter( "the_content", function ( $content ) {
 	}
 	$back = "";
 	if ( $q !== "" && ! $catalog ) {
-		$back = '<a class="library-back" href="' . esc_url( abh_library_listing_url() ) . '">Watchlist</a>';
+		$back = '<a class="library-back" href="' . esc_url( abh_library_listing_url() ) . '">Library</a>';
 	}
 	$toolbar  = '<div class="controls-bar' . ( $viewings || $catalog ? ' controls-bar-viewings' : '' ) . '">';
 	$toolbar .= '<div class="library-toolbar-modes">';
@@ -1833,7 +1850,7 @@ add_filter( "the_content", function ( $content ) {
 	}
 	if ( ! $viewings && ! $catalog ) {
 		// "My rating" and "Recently watched" only say something about rows that
-		// have been watched, so the shelf keeps both pairs under the Watched
+		// have been watched, so the library keeps both pairs under the Watched
 		// filter and leaves them off the All view, which asks the neutral sorts
 		// alone. The counts guard the pairs, too: a view with nothing to show
 		// gets no option for it.
@@ -1879,9 +1896,9 @@ add_filter( "the_content", function ( $content ) {
 	$toolbar .= '</div>';
 	$empty = "";
 	if ( $q !== "" && ! $catalog && abh_library_entry_count() === 0 ) {
-		$empty  = '<p class="library-search-empty">Nothing in your watchlist matches that search. ';
+		$empty  = '<p class="library-search-empty">Nothing in your library matches that search. ';
 		$empty .= '<button type="button" class="abh-search-try-catalog" data-q="' . esc_attr( $q ) . '">Search the Catalog?</button> ';
-		$empty .= '<a href="' . esc_url( abh_library_listing_url() ) . '">Return to Watchlist</a></p>';
+		$empty .= '<a href="' . esc_url( abh_library_listing_url() ) . '">Return to Library</a></p>';
 	}
 	return $back . abh_library_count_markup() . $toolbar . $empty . $content;
 }, 12 );

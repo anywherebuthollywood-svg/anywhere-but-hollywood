@@ -113,10 +113,10 @@ function abh_render_header_library_invite() {
 	}
 	$abh_library       = function_exists( 'abh_nav_library_url' ) ? abh_nav_library_url() : home_url( '/library/' );
 	$abh_on_watchlist  = function_exists( 'abh_header_library_section' ) && abh_header_library_section() === 'watchlist';
-	// A member's Watchlist link sits to the right of search inside the gold box.
+	// A member's Library link sits to the right of search inside the gold box.
 	if ( is_user_logged_in() ) {
 		$abh_invite_url   = $abh_library;
-		$abh_invite_title = 'My Shelf';
+		$abh_invite_title = 'Library';
 		$abh_invite_copy  = '';
 	} else {
 		$abh_register     = get_permalink( 2112 );
@@ -334,11 +334,11 @@ function abh_render_browse_nav() {
 	$browse  = array();
 	$label   = 'All';
 	$home    = home_url( '/' );
-	// The watchlist is not a shelf in this menu any more: the header invite box's
-	// bookmark (a member) or sign-in action (a guest) is the single way to it, so
-	// the watchlist page leaves the trigger on the bare "All" that any
-	// non-category page (About, a journal entry, …) produces instead of naming a
-	// shelf the menu no longer lists.
+	// The Library is not a menu row any more: the header invite box's bookmark
+	// (a member) or sign-in action (a guest) is the single way to it, so the
+	// library page leaves the trigger on the bare "All" that any non-category
+	// page (About, a journal entry, …) produces instead of naming a category
+	// the menu no longer lists.
 	foreach ( $items as $item ) {
 		$id     = (int) $item->ID;
 		$parent = (int) $item->menu_item_parent;
@@ -365,9 +365,9 @@ function abh_render_browse_nav() {
 	}
 	echo '<div class="abh-browse-nav">';
 	echo '<details class="abh-browse-menu" name="abh-header-menus">';
-	// The trigger names the shelf you are on. A selected category carries that
-	// gold; only the bare "All" home label stays white, because All is the
-	// unfiltered listing rather than a chosen shelf.
+	// The trigger names the category you are on. A selected category carries
+	// that gold; only the bare "All" home label stays white, because All is the
+	// unfiltered listing rather than a chosen category.
 	$current_shelf = ( $label !== 'All' );
 	echo '<summary' . ( $current_shelf ? ' class="is-current"' : '' ) . '>' . esc_html( $label ) . '</summary>';
 	echo '<ul>';
@@ -378,8 +378,8 @@ function abh_render_browse_nav() {
 		$cur = ( $label !== 'All' && strcasecmp( abh_nav_item_title( $item ), $label ) === 0 );
 		echo '<li' . ( $cur ? ' class="is-current"' : '' ) . '><a href="' . esc_url( $item->url ) . '">' . esc_html( abh_nav_item_title( $item ) ) . '</a></li>';
 	}
-	// No watchlist row: the header invite box's bookmark (a member) or sign-in
-	// action (a guest) is the single way to that shelf.
+	// No Library row: the header invite box's bookmark (a member) or sign-in
+	// action (a guest) is the single way there.
 	echo '</ul></details>';
 	echo '</div>';
 }
@@ -446,7 +446,7 @@ add_filter(
 			$on_lib     = function_exists( "abh_library_pages" ) && is_page( abh_library_pages() );
 			$lib_top    = abh_nav_make_item(
 				$lib_top_id,
-				"Watchlist",
+				"Library",
 				is_user_logged_in() ? $library : wp_login_url( $library ),
 				0,
 				array( "menu-item", "menu-item-type-custom", "menu-item-object-custom", "menu-item-abh-library-top" )
@@ -522,8 +522,8 @@ function abh_render_header_account( $login_redirect = "" ) {
 
 /**
  * Magazinely's mobile drawer clones #primary-menu and strips id/class from
- * every li/a. Tag the watchlist row / parent items with data attributes that
- * survive the clone, pin the watchlist row to the top, and accordion nested
+ * every li/a. Tag the Library row / parent items with data attributes that
+ * survive the clone, pin the Library row to the top, and accordion nested
  * menus.
  */
 add_filter(
@@ -572,14 +572,14 @@ add_action(
 		}
 		$library = abh_nav_library_url();
 		$url     = is_user_logged_in() ? $library : wp_login_url( $library );
-		echo '<template id="abh-mobile-library-item"><li class="abh-mobile-library"><a href="' . esc_url( $url ) . '" data-abh-library="1">Watchlist</a></li></template>';
+		echo '<template id="abh-mobile-library-item"><li class="abh-mobile-library"><a href="' . esc_url( $url ) . '" data-abh-library="1">Library</a></li></template>';
 	},
 	5
 );
 
 /**
  * Magazinely pins #iot-menu-left at top:0. With the WP admin bar the first
- * drawer item (the watchlist row) sits underneath it and looks "missing".
+ * drawer item (the Library row) sits underneath it and looks "missing".
  */
 add_action(
 	"wp_enqueue_scripts",
@@ -690,8 +690,8 @@ add_action(
 		$config  = wp_json_encode(
 			array(
 				"url"   => is_user_logged_in() ? $library : wp_login_url( $library ),
-				"label" => "Watchlist",
-				// The header invite box owns the trip to the watchlist now, so the
+				"label" => "Library",
+				// The header invite box owns the trip to the library now, so the
 				// off-canvas drawer's cloned row is stripped rather than pinned.
 				"hide"  => true,
 			)
@@ -743,7 +743,7 @@ jQuery(function ($) {
       var a = li.querySelector(":scope > a");
       if (!a) return;
       var isLib = a.getAttribute("data-abh-library") === "1" ||
-        (a.textContent || "").replace(/\s+/g, " ").trim() === "Watchlist";
+        (a.textContent || "").replace(/\s+/g, " ").trim() === "Library";
       if (isLib) found.push(li);
     });
     if (window.abhLibraryNav && window.abhLibraryNav.hide) {
@@ -754,7 +754,7 @@ jQuery(function ($) {
     }
 
     var href = (window.abhLibraryNav && window.abhLibraryNav.url) || "";
-    var label = (window.abhLibraryNav && window.abhLibraryNav.label) || "Watchlist";
+    var label = (window.abhLibraryNav && window.abhLibraryNav.label) || "Library";
     if (!href) {
       var src = document.querySelector("#primary-menu a[data-abh-library='1']");
       if (src) {

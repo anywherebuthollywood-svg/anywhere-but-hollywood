@@ -74,7 +74,7 @@ function monthName(ym) {
 }
 
 async function openJournal(page) {
-  const add = page.getByRole('button', { name: 'Add to Watchlist' });
+  const add = page.getByRole('button', { name: 'Save to library' });
   if (await add.count()) {
     await add.click();
   } else {
@@ -194,7 +194,7 @@ test.describe('library calendar', { tag: '@local' }, () => {
     await checkWatched(modal);
     await tap(modal.locator('.abh-library-viewing').first().getByRole('button', { name: 'Today' }));
     await saveJournal(page, modal);
-    await expect(page.getByRole('link', { name: 'View Watchlist entry' })).toBeVisible();
+    await expect(page.getByRole('link', { name: 'View Entry' })).toBeVisible();
 
     const cal = await openCalendar(page);
     const today = await cal.getAttribute('data-today');
@@ -215,14 +215,14 @@ test.describe('library calendar', { tag: '@local' }, () => {
     await checkWatched(modal);
     await tap(modal.locator('.abh-library-viewing').first().getByRole('button', { name: 'Today' }));
     await saveJournal(page, modal);
-    await expect(page.getByRole('link', { name: 'View Watchlist entry' })).toBeVisible();
+    await expect(page.getByRole('link', { name: 'View Entry' })).toBeVisible();
 
     await openWriteup(page, 1);
     modal = await openJournal(page);
     await checkWatched(modal);
     await tap(modal.locator('.abh-library-viewing').first().getByRole('button', { name: 'Today' }));
     await saveJournal(page, modal);
-    await expect(page.getByRole('link', { name: 'View Watchlist entry' })).toBeVisible();
+    await expect(page.getByRole('link', { name: 'View Entry' })).toBeVisible();
 
     const cal = await openCalendar(page);
     const today = await cal.getAttribute('data-today');
@@ -293,7 +293,7 @@ test.describe('library calendar', { tag: '@local' }, () => {
     await undated.locator('.abh-library-viewing-format-input').selectOption('Streaming');
 
     await saveJournal(page, modal);
-    await expect(page.getByRole('link', { name: 'View Watchlist entry' })).toBeVisible();
+    await expect(page.getByRole('link', { name: 'View Entry' })).toBeVisible();
 
     const cal = await openCalendar(page);
     await expect(cal.locator('.abh-log-cal-bucket[data-kind="month"]')).toContainText('Sometime this month');
@@ -304,7 +304,7 @@ test.describe('library calendar', { tag: '@local' }, () => {
     await expect(cal.locator('.abh-log-cal-bucket[data-kind="undated"] .abh-log-cal-item')).toContainText(title);
   });
 
-  test('the journal drops its Date, Format, and Rating headers for one Watchlog', async ({ page }) => {
+  test('the journal drops its Date, Format, and Rating headers for one Log', async ({ page }) => {
     await signIn(page, MEMBER);
     await openWriteup(page, 0);
     const modal = await openJournal(page);

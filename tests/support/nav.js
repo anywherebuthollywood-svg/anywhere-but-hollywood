@@ -119,8 +119,8 @@ async function closeDrawer(page) {
 
 /**
  * The off-canvas drawer (a #primary-menu clone) and the desktop primary menu
- * both drop the watchlist row. The header invite box is the single affordance
- * on every layout: its Watchlist link for a member, its sign-in action for a
+ * both drop the Library row. The header invite box is the single affordance
+ * on every layout: its Library link for a member, its sign-in action for a
  * guest.
  *
  * @param {import('@playwright/test').Page} page
@@ -141,8 +141,8 @@ async function expectLibraryNav(page, href = 'library') {
     );
     return;
   }
-  // The member's Watchlist link sits at the end of the gold pill, where the
-  // account trigger used to be. It is the single shelf hop in the header.
+  // The member's Library link sits at the end of the gold pill, where the
+  // account trigger used to be. It is the single library hop in the header.
   await expect(
     page.locator('.header-library-invite-watchlist')
   ).toHaveAttribute('href', /\/library\/?(\?|$)/);
@@ -188,7 +188,7 @@ async function openMyLibrary(page) {
   const invite = page.locator('.header-library-invite');
   if (await invite.count()) {
     if (await invite.evaluate((el) => el.classList.contains('is-logged-in'))) {
-      // The member's Watchlist link holds the end of the gold pill.
+      // The member's Library link holds the end of the gold pill.
       await invite.locator('.header-library-invite-watchlist').click();
       return;
     }

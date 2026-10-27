@@ -106,6 +106,53 @@ test.describe('facebook visit landing', () => {
     await expect(prompt.getByRole('link', { name: 'Sign in with email' })).toBeVisible();
   });
 
+  test('a guest can remove the picks saved on this device', { tag: '@anonymous' }, async ({ page }) => {
+    await openFirstWriteup(page);
+    const tmdb = await page.locator('.abh-guest-log').getAttribute('data-tmdb');
+    await page.getByRole('radio', { name: '4 stars' }).click();
+    await expect(page.locator('.abh-guest-clear')).toBeVisible();
+    await expect(page.locator('.abh-guest-slot.is-filled')).toHaveCount(1);
+
+    // The control asks before it throws the device log away.
+    page.once('dialog', (dialog) => dialog.dismiss());
+    await page.getByRole('button', { name: 'Remove picks' }).click();
+    expect((await guestLibrary(page))[tmdb]).toMatchObject({ rating: 4 });
+
+    page.once('dialog', (dialog) => dialog.accept());
+    await page.getByRole('button', { name: 'Remove picks' }).click();
+
+    await expect(page.getByRole('radio', { name: '4 stars' })).toHaveAttribute('aria-checked', 'false');
+    await expect(page.getByRole('button', { name: 'I Watched This' })).toHaveAttribute('aria-pressed', 'false');
+    await expect(page.locator('.abh-guest-clear')).toBeHidden();
+    await expect(page.locator('.abh-guest-keep')).toBeHidden();
+    await expect(page.locator('.abh-guest-slot.is-filled')).toHaveCount(0);
+    await expect(page.locator('.abh-guest-meter-copy')).toHaveText('Rate 3 films and your recommendations are ready.');
+    expect(await guestLibrary(page)).toEqual({});
+
+    // Removed means removed: the picks do not come back on reload.
+    await page.reload();
+    await expect(page.getByRole('radio', { name: '4 stars' })).toHaveAttribute('aria-checked', 'false');
+    await expect(page.locator('.abh-guest-keep')).toBeHidden();
+  });
+
+  test('the remove control follows a guest to a film they have not rated', { tag: '@anonymous' }, async ({ page }) => {
+    await openFirstWriteup(page);
+    await page.getByRole('button', { name: 'I Watched This' }).click();
+
+    await page.goto('/');
+    await page.locator('#primary article.type-movie h2.entry-title').nth(1).click();
+    await expect(page).toHaveURL(/\/movie\/[^/]+\/?$/);
+    await page.waitForLoadState('domcontentloaded');
+
+    // This page has no rating of its own, so the note names the picks above it
+    // and still offers the way out of them.
+    await expect(page.locator('.abh-guest-keep')).toContainText('Your picks are saved on this device.');
+    page.once('dialog', (dialog) => dialog.accept());
+    await page.getByRole('button', { name: 'Remove picks' }).click();
+    await expect(page.locator('.abh-guest-keep')).toBeHidden();
+    expect(await guestLibrary(page)).toEqual({});
+  });
+
   test('more like this ranks shared TMDB directors ahead of recency', { tag: '@local' }, () => {
     const check = relatedTmdbCheck();
     expect(check.ok, `${check.source || ''} / ${check.peer || ''} (${check.director || check.reason || ''})`).toBe(true);

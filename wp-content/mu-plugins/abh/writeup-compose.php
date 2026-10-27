@@ -1292,7 +1292,7 @@ function abh_compose_film_fact_fields() {
 		'cf_producers'            => array( 'label' => 'Produced by', 'wide' => false, 'digits' => false ),
 		'cf_cinematography'       => array( 'label' => 'Cinematography', 'wide' => false, 'digits' => false ),
 		'cf_music'                => array( 'label' => 'Music', 'wide' => false, 'digits' => false ),
-		'cf_collection_name'      => array( 'label' => 'Collection', 'wide' => false, 'digits' => false ),
+		'cf_collection_name'      => array( 'label' => 'Belongs to', 'wide' => false, 'digits' => false ),
 		'cf_budget'               => array( 'label' => 'Budget', 'wide' => false, 'digits' => true ),
 		'cf_revenue'              => array( 'label' => 'Box Office', 'wide' => false, 'digits' => true ),
 	);

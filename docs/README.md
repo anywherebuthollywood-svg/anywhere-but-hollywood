@@ -55,7 +55,7 @@ about a film.
   commit that matches the deploy. Also the three things it deliberately does not
   do, including making Live the trunk.
 - **[taste.md](taste.md)** — what a member's own history says they will like
-  next: the weights behind a rating, a watchlist row, a logged viewing, a public
+  next: the weights behind a rating, a saved film, a logged viewing, a public
   comment and a private note; the privacy rule that lets a note move the order
   without ever being quoted; why the ranker is the "More Like This" fingerprint
   score applied to a member rather than a new model; and the four things the

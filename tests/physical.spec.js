@@ -1588,12 +1588,12 @@ test.describe('member collection and catalog credit', () => {
     // Ownership is a status now: the movie page no longer removes in place.
     await expect(page.locator(`[data-disc-id="${fixture.disc}"] form.abh-disc-own-form`)).toHaveCount(0);
 
-    // The panel carries one link to the shelf; rows do not repeat it.
+    // The panel carries one link to the collection; rows do not repeat it.
     const viewCollection = page.getByRole('link', { name: 'View Collection', exact: true });
     await expect(viewCollection).toHaveAttribute('href', /view=collection/);
     await viewCollection.click();
     await expect(page).toHaveURL(/view=collection/);
-    await expect(page.getByRole('heading', { name: 'My collection', exact: true })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Collection', exact: true })).toBeVisible();
     await expect(page.getByText(fixture.title, { exact: false }).first()).toBeVisible();
     await expect(page.getByText('ABH Playwright Collection', { exact: false }).first()).toBeVisible();
 
@@ -1609,7 +1609,7 @@ test.describe('member collection and catalog credit', () => {
     });
     const remove = page.getByRole('button', { name: 'Remove this edition from your collection', exact: true });
 
-    // Cancelling the confirmation leaves the edition on the shelf.
+    // Cancelling the confirmation leaves the edition in the collection.
     await remove.click();
     expect(messages).toEqual(['Remove this edition from your collection?']);
     await expect(page).toHaveURL(/view=collection/);
@@ -1623,7 +1623,7 @@ test.describe('member collection and catalog credit', () => {
     ]);
     await expect(page).toHaveURL(/view=collection/);
     await expect(page.getByText('Removed from your collection.', { exact: true })).toBeVisible();
-    await expect(page.getByText('Nothing on your shelf yet.', { exact: false })).toBeVisible();
+    await expect(page.getByText('Nothing in your collection yet.', { exact: false })).toBeVisible();
   });
 
   test('a member can file a correction against one row', async ({ page }) => {

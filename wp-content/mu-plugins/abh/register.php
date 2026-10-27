@@ -102,6 +102,35 @@ function abh_register_redirect() {
 	return abh_signup_landing_url();
 }
 
+function abh_register_page_url() {
+	$page = get_permalink( 2112 );
+	return $page ? $page : home_url( '/' );
+}
+
+add_filter(
+	'register_url',
+	function () {
+		$page = abh_register_page_url();
+		if ( ! empty( $_REQUEST['redirect_to'] ) ) {
+			$page = add_query_arg( 'redirect_to', wp_unslash( $_REQUEST['redirect_to'] ), $page );
+		}
+		return $page;
+	}
+);
+
+/**
+ * After a password signup, stay on the register page so the next step is visible.
+ * A movie page is often a cached logged-out copy, which looks like nothing happened.
+ */
+function abh_register_done_url() {
+	$args = array( 'abh_joined' => '1' );
+	$next = abh_register_redirect();
+	if ( $next !== '' && $next !== home_url( '/' ) ) {
+		$args['redirect_to'] = $next;
+	}
+	return add_query_arg( $args, abh_register_page_url() );
+}
+
 add_action(
 	'template_redirect',
 	function () {
@@ -222,15 +251,53 @@ add_action(
 		if ( $user ) {
 			do_action( 'wp_login', $user->user_login, $user );
 		}
-		wp_safe_redirect( $redirect );
+		wp_safe_redirect( abh_register_done_url() );
 		exit;
 	},
 	20
 );
 
+add_action(
+	'template_redirect',
+	function () {
+		if ( is_admin() || ! is_page( 2112 ) ) {
+			return;
+		}
+		if ( ! defined( 'DONOTCACHEPAGE' ) ) {
+			define( 'DONOTCACHEPAGE', true );
+		}
+		nocache_headers();
+	},
+	0
+);
+
 add_shortcode(
 	'abh_register',
 	function () {
+		if ( is_user_logged_in() && isset( $_GET['abh_joined'] ) ) {
+			$user     = wp_get_current_user();
+			$email    = ( $user && is_email( $user->user_email ) ) ? $user->user_email : '';
+			$next     = abh_register_redirect();
+			$library  = function_exists( 'abh_nav_library_url' ) ? abh_nav_library_url() : home_url( '/library/' );
+			$back     = ( $next !== '' && $next !== home_url( '/' ) );
+			ob_start();
+			echo '<div class="abh-register">';
+			echo '<p class="abh-login-title">You\'re in</p>';
+			if ( $email !== '' ) {
+				echo '<p class="abh-login-copy">We sent a confirmation link to ' . esc_html( $email ) . '. Open it to join the discussion.</p>';
+			} else {
+				echo '<p class="abh-login-copy">Open the confirmation link we emailed you to join the discussion.</p>';
+			}
+			echo '<p class="abh-login-copy">Ratings and films you marked as watched are in your Library.</p>';
+			echo '<p class="abh-register-submit">';
+			if ( $back ) {
+				echo '<a class="abh-submit button" href="' . esc_url( $next ) . '">Back to the film</a> ';
+			}
+			echo '<a class="abh-submit button" href="' . esc_url( $library ) . '">Open your Library</a>';
+			echo '</p>';
+			echo '</div>';
+			return ob_get_clean();
+		}
 		if ( is_user_logged_in() ) {
 			return '<p class="abh-register-note">You are already signed in. <a href="' . esc_url( abh_register_redirect() ) . '">Continue</a></p>';
 		}
@@ -250,7 +317,7 @@ add_shortcode(
 		echo '<div class="abh-register">';
 		if ( $status === 'sent' || $status === 'resent' ) {
 			echo '<p class="abh-login-title">Check your email</p>';
-			echo '<p class="abh-login-copy">Confirm the address so you can join the discussion. That also opts you in to mail from this site — Watchlist notices, comment replies, and any lists you join later.</p>';
+			echo '<p class="abh-login-copy">Confirm the address so you can join the discussion. That also opts you in to mail from this site — Library notices, comment replies, and any lists you join later.</p>';
 			if ( $status === 'resent' ) {
 				echo '<p class="abh-login-copy">If that address has an unconfirmed account, we sent a new link.</p>';
 			}
@@ -268,7 +335,7 @@ add_shortcode(
 			return ob_get_clean();
 		}
 		echo '<p class="abh-login-title">Join free</p>';
-		echo '<p class="abh-login-copy">Create a personal Watchlist with notes, ratings, and viewing dates. We’ll email a confirmation link so you can join the discussion.</p>';
+		echo '<p class="abh-login-copy">Build your personal library with notes, ratings, and viewing dates. We’ll email a confirmation link so you can join the discussion.</p>';
 		if ( $google !== '' ) {
 			echo '<div class="abh-login-social">' . $google . '</div>';
 			echo '<p class="abh-login-divider">or</p>';
@@ -291,6 +358,7 @@ add_shortcode(
 		echo '<input type="hidden" name="abh_register" value="1" />';
 		echo '<p class="abh-register-submit"><button type="submit" class="abh-submit button">Create account</button></p>';
 		echo '</form>';
+		echo '<script>(function(){var form=document.querySelector(".abh-register-form");if(!form)return;form.addEventListener("submit",function(e){var a=form.querySelector("#abh-user-pass");var b=form.querySelector("#abh-user-pass2");if(!a||!b||a.value===b.value)return;e.preventDefault();var list=form.parentNode.querySelector(".abh-register-errors");if(!list){list=document.createElement("ul");list.className="abh-register-errors";form.parentNode.insertBefore(list,form);}list.innerHTML="<li>Passwords do not match.</li>";list.scrollIntoView({block:"nearest"});});})();</script>';
 		echo '<p class="abh-login-links"><a href="' . esc_url( $signin ) . '">Already have an account? Sign in</a></p>';
 		echo '</div>';
 		return ob_get_clean();

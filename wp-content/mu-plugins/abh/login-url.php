@@ -86,6 +86,16 @@ add_action(
 add_action(
 	'wp_loaded',
 	function () {
+		$action = isset( $_REQUEST['action'] ) ? (string) wp_unslash( $_REQUEST['action'] ) : '';
+		if ( $action === 'register' && ( abh_request_is_pretty_login() || abh_request_is_wp_login_php() ) && function_exists( 'abh_register_page_url' ) ) {
+			$target = abh_register_page_url();
+			if ( ! empty( $_REQUEST['redirect_to'] ) ) {
+				$target = add_query_arg( 'redirect_to', wp_unslash( $_REQUEST['redirect_to'] ), $target );
+			}
+			wp_safe_redirect( $target, 302 );
+			exit;
+		}
+
 		if ( abh_request_is_pretty_login() ) {
 			require ABSPATH . 'wp-login.php';
 			exit;

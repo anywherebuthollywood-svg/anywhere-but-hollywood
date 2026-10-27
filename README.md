@@ -348,7 +348,7 @@ spends nothing.
 # answered from the queue — the barcode that is one product in either form, the
 # box set key one box keeps across every film that holds it, the prompt that
 # asks a search for the box as well as the film, the box a barcode database files under
-# the product's own name, and the shelf order a disc list reads in, against a stub
+# the product's own name, and the disc order a list reads in, against a stub
 # WordPress. 456 assertions, no site.
 docker run --rm -v "$PWD":/app php:7.4-cli php /app/tests/support/claude-meter.php
 

@@ -235,9 +235,9 @@ function abh_writeup_is_draft( $post_id ) {
 /**
  * Take a writeup off the schedule and put it back in the draft pile.
  *
- * The movie post stays published either way — its page is the disc shelf and the
- * search entry — so only the writeup goes back to draft. That is what the movie
- * editor's Writeup draft status does one film at a time.
+ * The movie post stays published either way — its page lists the pressings and
+ * the search entry — so only the writeup goes back to draft. That is what the
+ * movie editor's Writeup draft status does one film at a time.
  *
  * A scheduled film keeps the morning it was given, the way Quick Edit keeps it:
  * drafts are left out of the go-live queue, so the clock frees up for the films
@@ -3725,9 +3725,9 @@ add_filter(
 /**
  * Movies list: move writeups back to Draft without taking the pages down.
  *
- * A movie page is the disc shelf and the search entry, so the bulk action only
- * moves the writeup. It is the same move the Status column makes in Bulk edit
- * when Writeup draft is the choice — one click instead of two.
+ * A movie page lists the pressings and the search entry, so the bulk action
+ * only moves the writeup. It is the same move the Status column makes in Bulk
+ * edit when Writeup draft is the choice — one click instead of two.
  */
 add_filter(
 	'bulk_actions-edit-movie',

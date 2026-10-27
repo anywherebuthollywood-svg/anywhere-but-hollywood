@@ -12,6 +12,28 @@ function abh_analytics_id() {
 }
 
 /**
+ * The tag Site Kit prints, when it is connected and has one.
+ *
+ * Read only so the settings page can say what the field below would add: the
+ * tag this site runs is Site Kit's, not this one.
+ *
+ * @return string
+ */
+function abh_analytics_sitekit_tag_id() {
+	$settings = get_option( 'googlesitekit_analytics-4_settings' );
+	if ( ! is_array( $settings ) ) {
+		return '';
+	}
+	foreach ( array( 'googleTagID', 'measurementID' ) as $key ) {
+		$id = isset( $settings[ $key ] ) ? strtoupper( trim( (string) $settings[ $key ] ) ) : '';
+		if ( preg_match( '/^(G|GT|GTM)-[A-Z0-9]+$/', $id ) ) {
+			return $id;
+		}
+	}
+	return '';
+}
+
+/**
  * Staff with the dashboard. Library members still count as visitors.
  *
  * @return bool
@@ -23,6 +45,26 @@ function abh_analytics_is_staff() {
 	return is_user_logged_in() && current_user_can( 'manage_options' );
 }
 
+/**
+ * Whether this request is the public site, the only place the tag belongs.
+ *
+ * A local copy, a staging copy, and a clone whose database still carries the
+ * measurement ID are not that site. The host answers the question rather than
+ * the environment type, because a local wp-config usually leaves
+ * WP_ENVIRONMENT_TYPE unset and wp_get_environment_type() then reports
+ * "production" while home_url() still names the copy being served. The host
+ * rule is the one the whole site already uses, so this and the landing counter
+ * agree on what the public site is.
+ *
+ * @return bool
+ */
+function abh_analytics_is_live_site() {
+	if ( ! function_exists( 'abh_environment_name' ) ) {
+		return false;
+	}
+	return abh_environment_name() === 'live';
+}
+
 function abh_analytics_should_print() {
 	if ( is_admin() || is_customize_preview() ) {
 		return false;
@@ -30,8 +72,7 @@ function abh_analytics_should_print() {
 	if ( abh_analytics_id() === '' ) {
 		return false;
 	}
-	$host = (string) wp_parse_url( home_url( '/' ), PHP_URL_HOST );
-	if ( $host !== '' && preg_match( '/\.local$/', $host ) ) {
+	if ( ! abh_analytics_is_live_site() ) {
 		return false;
 	}
 	if ( abh_analytics_is_staff() ) {
@@ -42,9 +83,56 @@ function abh_analytics_should_print() {
 
 add_filter(
 	'googlesitekit_analytics_tracking_disabled',
-	function () {
-		return abh_analytics_is_staff();
+	function ( $disabled = false ) {
+		if ( ! abh_analytics_is_live_site() ) {
+			return true;
+		}
+		return (bool) $disabled || abh_analytics_is_staff();
 	}
+);
+
+/**
+ * Site Kit prints its own GA4 and Tag Manager tags, so the rule above has to
+ * reach it too: a tag on this site is a tag on every copy of it.
+ *
+ * Its last guard before printing is the environment type, and that says
+ * "production" on a local copy whose wp-config never set WP_ENVIRONMENT_TYPE.
+ * Handing it a list no environment can match stops the tag from being
+ * registered at all, so nothing is requested from googletagmanager.com here.
+ * On the public site the list is passed through untouched.
+ */
+add_filter(
+	'googlesitekit_allowed_tag_environment_types',
+	function ( $types ) {
+		if ( abh_analytics_is_live_site() ) {
+			return $types;
+		}
+		return array( '' );
+	}
+);
+
+/**
+ * Site Kit also hangs a dns-prefetch hint for googletagmanager.com in the head
+ * the moment it loads, whether or not its tags are allowed to run. A copy that
+ * is not the public site should point at Google nowhere at all, whatever the
+ * relation.
+ */
+add_filter(
+	'wp_resource_hints',
+	function ( $hints ) {
+		if ( abh_analytics_is_live_site() ) {
+			return $hints;
+		}
+		$kept = array();
+		foreach ( (array) $hints as $hint ) {
+			$url = is_array( $hint ) && isset( $hint['href'] ) ? (string) $hint['href'] : (string) $hint;
+			if ( strpos( $url, 'googletagmanager.com' ) === false && strpos( $url, 'google-analytics.com' ) === false ) {
+				$kept[] = $hint;
+			}
+		}
+		return $kept;
+	},
+	20
 );
 
 add_action(
@@ -142,7 +230,14 @@ function abh_analytics_settings_page() {
 	echo '<div class="wrap">';
 	echo '<h1>Analytics</h1>';
 	echo '<p>Create a GA4 property at <a href="https://analytics.google.com/" target="_blank" rel="noopener noreferrer">analytics.google.com</a>. Admin → Create property → Web stream for <code>https://anywherebuthollywood.com</code>. Paste the Measurement ID here.</p>';
-	echo '<p>The tag loads for visitors and signed-in members. It does not load in wp-admin, on <code>.local</code>, or while staff are signed in.</p>';
+	echo '<p>The tag loads for visitors and signed-in members. It does not load in wp-admin, while staff are signed in, or on any copy of the site that is not the public one: a local or staging install never reports a visit, so its page views stay out of the property.</p>';
+	$sitekit = abh_analytics_sitekit_tag_id();
+	if ( $sitekit !== '' ) {
+		echo '<p>Site Kit is connected and prints its own tag (<code>' . esc_html( $sitekit ) . '</code>) for visitors on the public site. Leave the field below empty while that is true: a second tag would count each visit twice.</p>';
+	}
+	if ( ! abh_analytics_is_live_site() ) {
+		echo '<div class="notice notice-info inline"><p>This is the <strong>' . esc_html( abh_environment_name() ) . '</strong> copy at <code>' . esc_html( abh_site_host() ) . '</code>, so the tag does not load here. The measurement ID below only takes effect when this database is served from <code>' . esc_html( abh_public_host() ) . '</code>.</p></div>';
+	}
 	echo '<form method="post">';
 	wp_nonce_field( 'abh_analytics_settings' );
 	echo '<table class="form-table"><tr><th scope="row"><label for="abh_ga_measurement_id">Measurement ID</label></th><td>';

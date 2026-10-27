@@ -386,7 +386,7 @@ is_true( 'the studios reach the prompt', false !== strpos( $credit, 'Studios: Ci
 is_true( 'and the producer', false !== strpos( $credit, 'Produced by: Georges Casati' ) );
 is_true( 'and the cinematographer', false !== strpos( $credit, 'Cinematography: Henri Decae' ) );
 is_true( 'and the composer', false !== strpos( $credit, 'Music: Francois de Roubaix' ) );
-is_true( 'and the collection', false !== strpos( $credit, 'Collection: Le Samourai Collection' ) );
+is_true( 'and the franchise it belongs to', false !== strpos( $credit, 'Belongs to: Le Samourai Collection' ) );
 is_true( 'and the origin', false !== strpos( $credit, 'Origin: France' ) );
 is_true( 'and the language', false !== strpos( $credit, 'Language: French' ) );
 is_true( 'and the theatrical date', false !== strpos( $credit, 'US Theatrical: 1967-10-25' ) );

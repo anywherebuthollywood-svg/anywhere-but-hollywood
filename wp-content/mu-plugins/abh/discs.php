@@ -518,8 +518,9 @@ function abh_disc_set_name( $value ) {
 /**
  * A title reduced to the words it is made of, so one title can be compared with
  * another: case, accents kept, punctuation gone. "King Kong vs. Godzilla" and
- * "King Kong Vs Godzilla" are the same film to anyone reading a shelf, and the
- * test for whether a product is named after the film has to say so too.
+ * "King Kong Vs Godzilla" are the same film to anyone reading the disc
+ * editions, and the test for whether a product is named after the film has to
+ * say so too.
  *
  * @param string $text
  * @return string
@@ -964,7 +965,7 @@ function abh_disc_canonical_label( $label ) {
 }
 
 /**
- * Where a format sits on the shelf: 4K UHD, Blu-ray, DVD, VHS, Betamax,
+ * The order formats are listed in: 4K UHD, Blu-ray, DVD, VHS, Betamax,
  * LaserDisc, then anything unrecognised. A year cannot separate two presses of
  * the same film, so this is what orders releases that share a year — and what
  * orders the whole list when no source dated anything.
@@ -980,9 +981,9 @@ function abh_disc_format_rank( $format ) {
 
 /**
  * The year a row with no year is filed at: the earliest year a pressing in that
- * format could be on a shelf, so a Blu-ray is never listed behind a 1997
+ * format could be released in, so a Blu-ray is never listed behind a 1997
  * LaserDisc and a DVD never behind a 1996 tape. The tape and disc formats
- * overlap, so the three that shared a shelf are nudged apart — VHS 1980,
+ * overlap, so the three that shared a floor are nudged apart — VHS 1980,
  * Betamax 1979, LaserDisc 1978 — which keeps the format order while leaving
  * every one of them later than the year it first existed
  * (abh_edition_format_year_floor()). A format nobody recognises is filed at 0,
@@ -3860,8 +3861,8 @@ function abh_disc_markup( $movie_id = 0 ) {
 	if ( ! is_user_logged_in() && $discs ) {
 		$html .= '<div class="abh-disc-shelf">';
 		$html .= '<span class="abh-disc-spines" aria-hidden="true"><span></span><span></span><span></span></span>';
-		$html .= '<span class="abh-disc-shelf-copy"><strong>Start your shelf</strong><span>Add the editions you own.</span></span>';
-		$html .= '<button type="button" class="abh-submit button abh-gold-hover abh-guest-unlock abh-login-gate" data-login-title="Your shelf" data-login-copy="Create a free account and add the editions you own to your shelf.">Create an account</button>';
+		$html .= '<span class="abh-disc-shelf-copy"><strong>Start your collection</strong><span>Add the editions you own.</span></span>';
+		$html .= '<button type="button" class="abh-submit button abh-gold-hover abh-guest-unlock abh-login-gate" data-login-title="Your collection" data-login-copy="Create a free account and add the editions you own to your collection.">Create an account</button>';
 		$html .= '</div>';
 	}
 	$html .= '<div class="abh-disc-toolbar">';

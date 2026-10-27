@@ -40,7 +40,7 @@ async function featuredIds(request, query) {
 
 /**
  * The header box has three modes and they used to read different fields: the
- * Watchlist read the film's name, year and crew, Featured read the title
+ * Library read the film's name, year and crew, Featured read the title
  * alone, and no mode read the disc editions filed under a film. One fixture
  * film carries a token in its director, in its cast, and on its disc, and none
  * of those tokens is in its title, so each assertion names one field set.
@@ -73,7 +73,7 @@ test.describe('search fields', () => {
     wp('cleanup', 'members.php', { ABH_SOCIAL_WAS: socialWas });
   });
 
-  test('featured searches the fields the watchlist reads, not just the title', async ({ request }) => {
+  test('featured searches the fields the library reads, not just the title', async ({ request }) => {
     // The director and the cast member are each a token found nowhere else, and
     // the film's title carries neither one.
     expect(await featuredIds(request, fixture.token)).toContain(fixture.movie);
@@ -119,7 +119,7 @@ test.describe('search fields', () => {
     expect(await featuredIds(request, `zzzz${Date.now()}`)).toEqual([]);
   });
 
-  test('the watchlist dropdown finds an entry by its disc edition', async ({ page }) => {
+  test('the library dropdown finds an entry by its disc edition', async ({ page }) => {
     await signIn(page, MEMBER);
     await page.goto('/library/');
 
