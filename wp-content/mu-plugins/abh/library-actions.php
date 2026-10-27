@@ -1776,6 +1776,18 @@ document.addEventListener("DOMContentLoaded", function () {
     syncWatchedFields(form);
   }
 
+  // The stars in the actions box are the page's own copy of the saved rating,
+  // so the editor reads its opening value back out of them rather than trusting
+  // the star that opened it: a member who taps a star to get at their notes
+  // means to keep the rating they already gave.
+  function memberStarsRating() {
+    var stars = document.querySelector(".abh-member-stars");
+    if (!stars) return 0;
+    var on = stars.querySelector('.abh-guest-star[aria-checked="true"]');
+    var n = on ? parseInt(on.getAttribute("data-rating"), 10) || 0 : 0;
+    return n >= 1 && n <= 5 ? n : 0;
+  }
+
   function syncMemberStars(item) {
     var stars = document.querySelector(".abh-member-stars");
     if (!stars || !item) return;
@@ -2061,11 +2073,14 @@ document.addEventListener("DOMContentLoaded", function () {
       try { viewings = JSON.parse(memberStars.getAttribute("data-viewings") || "[]"); } catch (err) { viewings = []; }
       if (!Array.isArray(viewings)) viewings = [];
       var entryId = memberStars.getAttribute("data-entry-id") || "";
+      var saved = memberStarsRating();
       openJournal(entryId && entryId !== "0" ? "edit" : "add", {
         entry_id: parseInt(entryId, 10) || 0,
         tmdb: memberStars.getAttribute("data-tmdb") || pageTmdb || "",
         watched: true,
-        rating: next,
+        // A saved rating wins over the tap; only a film with no rating yet takes
+        // the star the member picked to open the editor with.
+        rating: saved || next,
         notes: memberStars.getAttribute("data-notes") || "",
         viewings: viewings
       });

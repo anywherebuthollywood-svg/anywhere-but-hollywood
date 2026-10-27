@@ -476,6 +476,37 @@ test.describe('member', () => {
     await expect(log.locator('.abh-log-cal-rating [role="img"]').first()).toHaveAttribute('aria-label', /Rated 4\.0 out of 5/);
   });
 
+  test('the editor opens on the saved rating, not the star that opened it', async ({ page }) => {
+    await signIn(page, MEMBER);
+    await openWriteup(page, 0);
+    const stars = page.locator('.abh-member-stars .abh-guest-star');
+    const modal = page.locator('#abh-library-journal-modal');
+
+    // With no rating saved yet, the star the member tapped is the only rating
+    // on the page, so it seeds the editor.
+    await addToLibrary(page, { watched: true });
+    await expect(stars).toHaveCount(5);
+    await stars.nth(2).click();
+    await expect(modal).toBeVisible();
+    await expect(modal.getByRole('radio', { name: '3 stars' })).toHaveAttribute('aria-checked', 'true');
+    await modal.locator('button[type="submit"]').click();
+    await expect(modal).toBeHidden();
+    await expect(stars.nth(2)).toHaveAttribute('aria-checked', 'true');
+
+    // Now that the film has a rating, a tap on another star only opens the
+    // editor: the rating the member already gave is what the sheet starts from,
+    // so a tap meant to reach their notes cannot quietly rewrite it.
+    await tap(stars.first());
+    await expect(modal).toBeVisible();
+    await expect(modal.getByRole('radio', { name: '3 stars' })).toHaveAttribute('aria-checked', 'true');
+    await expect(modal.getByRole('radio', { name: '1 star' })).toHaveAttribute('aria-checked', 'false');
+    await modal.getByRole('button', { name: 'Close' }).click();
+    await expect(modal).toBeHidden();
+    // Closing without saving leaves the page stars on the saved rating too.
+    await expect(stars.first()).toHaveAttribute('aria-checked', 'false');
+    await expect(stars.nth(2)).toHaveAttribute('aria-checked', 'true');
+  });
+
   test('notes repeat, keep a live link, and name the video on Play', async ({ page }) => {
     const first = 'Watch https://youtu.be/dfeUzm6KF4g tonight.';
     const second = 'Read www.example.com afterwards.';
