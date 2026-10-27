@@ -157,7 +157,7 @@ test.describe('header chrome as a member', { tag: '@local' }, () => {
     await expect(account.locator('.header-account-name')).toBeHidden();
     // The shelves stay out of the masthead menu now that the gold pill and the
     // library's own view toggle carry them.
-    await expect(account.locator('a').filter({ hasText: /^(Library|Watchlog)$/ })).toHaveCount(0);
+    await expect(account.locator('a').filter({ hasText: /^(Library|Log)$/ })).toHaveCount(0);
     const watchlist = invite.locator('.header-library-invite-watchlist');
     await expect(watchlist).toBeVisible();
     await expect(watchlist).toHaveText('Library');
@@ -354,7 +354,7 @@ test.describe('header chrome as a member', { tag: '@local' }, () => {
     // current-page marker for the library.
     const account = page.locator('.header-library-invite .header-account-menu');
     const summary = account.locator('summary');
-    await expect(account.locator('a').filter({ hasText: /^(Library|Watchlog)$/ })).toHaveCount(0);
+    await expect(account.locator('a').filter({ hasText: /^(Library|Log)$/ })).toHaveCount(0);
     if (mobileNav(page)) {
       await expect(account).toBeHidden();
     } else {

@@ -178,7 +178,7 @@ test.describe('member', () => {
     // back to it.
     const account = page.locator('.header-library-invite .header-account-menu');
     await expect(account.locator('summary')).toHaveAttribute('aria-label', 'Account menu for Play Member');
-    await expect(account.locator('a').filter({ hasText: /^(Library|Watchlog)$/ })).toHaveCount(0);
+    await expect(account.locator('a').filter({ hasText: /^(Library|Log)$/ })).toHaveCount(0);
     await expect(page.locator('.header-library-invite-watchlist')).toHaveAttribute(
       'href',
       /\/library\/?(\?|$)/
@@ -291,7 +291,7 @@ test.describe('member', () => {
     await expect(page.locator('.abh-log-calendar')).toContainText(watched);
     await expect(page.locator('.abh-log-cal-item', { hasText: watched })).toHaveCount(1);
     // The log names itself through the header link on every width; the view
-    // toggle's "Watchlog" label and the calendar dates are the visible cues.
+    // toggle's "Log" label and the calendar dates are the visible cues.
     await expect(page.locator('.abh-library-mobile-title')).toHaveCount(0);
   });
 
@@ -399,8 +399,8 @@ test.describe('member', () => {
 
     await page.getByRole('link', { name: 'View Entry' }).click();
     await expect(page.locator('.movie-notes-text')).toHaveText(notes);
-    // The view page calls the section the Watchlog (the CSS uppercases it).
-    await expect(page.locator('.journal-viewings strong')).toHaveText('Watchlog');
+    // The view page calls the section the Log (the CSS uppercases it).
+    await expect(page.locator('.journal-viewings strong')).toHaveText('Log');
     await expect(page.locator('.movie-rating [role="img"]')).toHaveAttribute('aria-label', /Rated 4\.0 out of 5/);
     await expect(page.locator('.journal-viewing-meta')).toContainText('Streaming');
     await expect(page.locator('a.journal-viewing-date')).toHaveAttribute('href', /view=viewings.*month=/);

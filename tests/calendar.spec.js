@@ -304,7 +304,7 @@ test.describe('library calendar', { tag: '@local' }, () => {
     await expect(cal.locator('.abh-log-cal-bucket[data-kind="undated"] .abh-log-cal-item')).toContainText(title);
   });
 
-  test('the journal drops its Date, Format, and Rating headers for one Watchlog', async ({ page }) => {
+  test('the journal drops its Date, Format, and Rating headers for one Log', async ({ page }) => {
     await signIn(page, MEMBER);
     await openWriteup(page, 0);
     const modal = await openJournal(page);

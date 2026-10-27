@@ -790,24 +790,6 @@ function abh_collection_styles() {
 	return '<style id="abh-collection-css">' . $css . '</style>';
 }
 
-function abh_library_subnav_html( $current ) {
-	$items = array(
-		'watchlist' => array( abh_collection_base_url(), 'Library' ),
-		'watchlog'  => array( add_query_arg( 'view', 'viewings', abh_collection_base_url() ), 'Watchlog' ),
-	);
-	if ( abh_collection_enabled() ) {
-		$items['collection'] = array( abh_collection_url(), 'My collection' );
-		$items['missing']    = array( abh_missing_editions_url(), 'Missing editions' );
-	}
-	$html = '<nav class="abh-library-subnav" aria-label="Collection sections">';
-	foreach ( $items as $key => $item ) {
-		$is_current = $key === $current;
-		$html      .= '<a href="' . esc_url( $item[0] ) . '"' . ( $is_current ? ' class="is-current" aria-current="page"' : '' ) . '>' . esc_html( $item[1] ) . '</a>';
-	}
-	return $html . '</nav>';
-}
-
-
 function abh_collection_movie_parts( $movie_id ) {
 	$movie_id = (int) $movie_id;
 	$title    = '';
@@ -884,7 +866,7 @@ function abh_collection_markup( $user_id = 0 ) {
 	$html  = abh_collection_styles();
 	$html .= '<section class="abh-collection" aria-labelledby="abh-collection-title">';
 	$html .= function_exists( 'abh_disc_notice_html' ) ? abh_disc_notice_html() : '';
-	$html .= '<header class="abh-collection-head"><h1 id="abh-collection-title">My collection</h1>';
+	$html .= '<header class="abh-collection-head"><h1 id="abh-collection-title">Collection</h1>';
 	$disc_label = sprintf(
 		_n( '%s disc', '%s discs', count( $items ), 'abh' ),
 		number_format_i18n( count( $items ) )
@@ -1020,7 +1002,7 @@ function abh_missing_editions_markup() {
 	$html .= '<p>Films with no edition on file, or only one pressing. If you own a release we are missing, add it to the film page and it will credit you.</p></header>';
 	if ( empty( $data['gaps'] ) ) {
 		$html .= '<div class="abh-missing-empty"><p>Every published film has at least two editions on file.</p>';
-		$html .= '<p><a href="' . esc_url( abh_collection_url() ) . '">Back to my collection</a></p></div>';
+		$html .= '<p><a href="' . esc_url( abh_collection_url() ) . '">Back to Collection</a></p></div>';
 		return $html . '</section>';
 	}
 	$per   = abh_missing_editions_per_page();

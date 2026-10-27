@@ -329,7 +329,7 @@ function abh_library_view_icon( $kind ) {
 
 if ( ! function_exists( 'abh_library_view_toggle_html' ) ) {
 /**
- * Icon strip that switches Watchlist, Watchlog, collection, and missing editions.
+ * Icon strip that switches Library, Log, and Collection.
  *
  * @param string $current One of watchlist, viewings, collection, missing.
  * @return string
@@ -727,7 +727,7 @@ function abh_library_viewings_markup( $viewings ) {
 	if ( ! is_array( $viewings ) || ! $viewings ) {
 		return '';
 	}
-	$html = '<div class="journal-viewings"><strong>Watchlog</strong><ul class="journal-viewings-list">';
+	$html = '<div class="journal-viewings"><strong>Log</strong><ul class="journal-viewings-list">';
 	foreach ( $viewings as $viewing ) {
 		$date   = function_exists( 'abh_library_format_watched_at' ) ? abh_library_format_watched_at( isset( $viewing['watched_at'] ) ? $viewing['watched_at'] : '' ) : '';
 		$format = isset( $viewing['format'] ) ? trim( (string) $viewing['format'] ) : '';
@@ -1547,7 +1547,7 @@ add_action(
 		$css .= '.library-view-opt:hover,.library-view-opt:focus{color:#2a4657;text-decoration:none;}';
 		$css .= '.library-view-opt.is-active{background:transparent;color:#2a4657;border-bottom-color:#d48b1f;}';
 		$css .= '.library-view-opt.is-active:hover,.library-view-opt.is-active:focus{color:#2a4657;}';
-		// Hover/focus tooltips for the Watchlist and Watchlog view icons. The bubble
+		// Hover/focus tooltips for the Library and Log view icons. The bubble
 		// and its arrow sit below the icon and draw from the same theme tokens the
 		// rest of the dark UI uses so they read on the locked dark theme.
 		// The theme's Additional CSS still stamps text-transform:uppercase onto
@@ -1678,7 +1678,7 @@ add_action(
 		// that file loads after this inline block, so the viewings row has to
 		// out-specify it: the doubled class beats the theme's single .controls-bar
 		// on the same element and keeps the calendar in step with the
-		// Watchlist/Watchlog icons instead of dropping to its own line.
+		// Library/Log icons instead of dropping to its own line.
 		$css .= '.controls-bar.controls-bar-viewings{flex-direction:row;align-items:center;flex-wrap:nowrap;}';
 		$css .= '.controls-bar-viewings .library-toolbar-modes{width:auto;flex:0 0 auto;padding-right:8px;margin-right:0;border-right:1px solid #e2e8ec;}';
 		$css .= '.controls-bar-viewings .library-view-toggle{width:auto;flex:0 0 auto;}';

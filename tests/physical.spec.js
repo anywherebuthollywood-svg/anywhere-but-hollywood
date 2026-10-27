@@ -1593,7 +1593,7 @@ test.describe('member collection and catalog credit', () => {
     await expect(viewCollection).toHaveAttribute('href', /view=collection/);
     await viewCollection.click();
     await expect(page).toHaveURL(/view=collection/);
-    await expect(page.getByRole('heading', { name: 'My collection', exact: true })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Collection', exact: true })).toBeVisible();
     await expect(page.getByText(fixture.title, { exact: false }).first()).toBeVisible();
     await expect(page.getByText('ABH Playwright Collection', { exact: false }).first()).toBeVisible();
 

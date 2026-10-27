@@ -302,7 +302,7 @@ if ( $action === 'collection' ) {
 		$out['gap_rows']                  = count( $gaps['gaps'] );
 		$out['gap_has_no_edition_bucket'] = $gaps['no_edition'] + $gaps['thin'] === $gaps['total'];
 		$collection_markup                = abh_collection_markup( $user_id );
-		$out['collection_heading']        = false !== strpos( $collection_markup, 'My collection' );
+		$out['collection_heading']        = false !== strpos( $collection_markup, '>Collection</h1>' );
 		$out['collection_has_film']       = false !== strpos( $collection_markup, get_the_title( $movie ) );
 		$missing_markup                   = abh_missing_editions_markup();
 		$out['missing_heading']           = false !== strpos( $missing_markup, 'Missing editions' );
