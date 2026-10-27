@@ -669,6 +669,17 @@ add_action(
   transform:none!important;
   box-shadow:none!important;
 }
+/* The theme foundation.css hangs a 1rem bottom margin under .button, and in a
+   flex row that margin is real space: each pill box ran 16px taller than the pill
+   itself, so align-items:center lifted the buttons 8px above the centre of the
+   star row and left 16px of dead space below them, which is why stars and
+   buttons never shared a centreline. The row spaces itself with its own gap, so
+   its buttons carry no vertical margin of their own. */
+body.single-movie .abh-library-actions a.abh-submit.button,
+body.single-movie .abh-library-actions button.abh-submit.button{
+  margin-top:0!important;
+  margin-bottom:0!important;
+}
 @media (max-width:63.9375em){
 .movie-actions{display:grid;grid-template-columns:1fr;gap:8px;margin-top:10px;padding-top:10px;}
 .movie-actions .abh-submit.button,
