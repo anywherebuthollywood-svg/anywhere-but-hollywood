@@ -44,9 +44,11 @@ the check.
 Live is not a copy of this repo, so deploy the file you changed rather than the
 folder it lives in. The visitor half of the sources work -- `claude-draft.php`,
 `dark-mode.css` and `movie-page.php` -- is committed and merged into `main`. The
-latest deploy -- the catalog search shows a spinner and says what it is waiting
-for while the providers answer, both for the query and for the film page a
-picked title opens -- is tagged `live-2026-10-28-catalog-search`; the
+latest deploy -- the stars' Clear in a journal sheet's viewing row turns gold on
+hover like the date Clear beside it, which it never did because the sheet's id
+in its base rule beat its own bare-class hover -- is tagged
+`live-2026-10-28-clear-hover`; the catalog-search deploy remains
+`live-2026-10-28-catalog-search`; the
 float-and-average deploy remains `live-2026-10-28-float-and-average`; the
 comment-gate deploy remains
 `live-2026-10-28-comment-gate`; the library-naming deploy remains
