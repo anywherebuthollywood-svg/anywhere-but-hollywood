@@ -822,7 +822,7 @@ function abh_movie_page_body() {
 	$more .= abh_movie_credit_row( "Language", abh_movie_cf( "spoken_languages" ) );
 	$more .= abh_movie_credit_row( "Origin", abh_movie_cf( "origin_country" ) );
 	$more .= abh_movie_credit_row( "Studios", abh_movie_cf( "production_companies" ) );
-	$more .= abh_movie_credit_row( "Collection", abh_movie_cf( "collection_name" ) );
+	$more .= abh_movie_credit_row( "Belongs to", abh_movie_cf( "collection_name" ) );
 	$more .= abh_movie_credit_row( "Written by", abh_movie_cf( "writers" ) );
 	$more .= abh_movie_credit_row( "Produced by", abh_movie_cf( "producers" ) );
 	$more .= abh_movie_credit_row( "Cinematography", abh_movie_cf( "cinematography" ) );
