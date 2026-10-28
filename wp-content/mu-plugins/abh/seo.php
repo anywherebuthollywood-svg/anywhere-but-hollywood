@@ -265,6 +265,14 @@ function abh_seo_comment_changed( $post_id ) {
 		return;
 	}
 	abh_seo_assign_slug_if_indexable( $post_id );
+	// A writeup's page does not move when someone comments on it, but a catalog
+	// page's does -- robots, URL and sitemap -- and the cached HTML in front of
+	// it would go on saying noindex for a day. Only the gate case pays for the
+	// purge.
+	$catalog = ! function_exists( 'abh_movie_has_writeup' ) || ! abh_movie_has_writeup( $post_id );
+	if ( $catalog && function_exists( 'abh_schedule_listing_cache_purge' ) ) {
+		abh_schedule_listing_cache_purge( $post_id );
+	}
 }
 
 add_action(
