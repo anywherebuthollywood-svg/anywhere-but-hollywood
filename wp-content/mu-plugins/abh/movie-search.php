@@ -213,6 +213,10 @@ add_action(
 .abh-movie-search-results .abh-movie-search-title{font-weight:700;font-size:13px;line-height:1.25;color:#eef4f8;}
 .abh-movie-search-results .abh-movie-search-year{font-size:12px;color:#9aafbb;}
 .abh-movie-search-empty,.abh-movie-search-status{padding:10px 12px;font-size:13px;color:#9aafbb;}
+.abh-movie-search-status.is-busy{display:flex;align-items:center;gap:9px;color:#eef4f8;}
+.abh-movie-search-spin{flex:0 0 auto;width:13px;height:13px;box-sizing:border-box;border:2px solid rgba(244,193,90,.3);border-top-color:#F4C15A;border-radius:50%;animation:abh-movie-search-spin .8s linear infinite;}
+@keyframes abh-movie-search-spin{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion: reduce){.abh-movie-search-spin{animation:none;border-top-color:rgba(244,193,90,.3);border-left-color:#F4C15A;}}
 .abh-movie-search-results .abh-tmdb-credit{border-top:1px solid rgba(244,193,90,.28);padding-top:.5rem;}
 .abh-search-try-catalog{border:0;background:none;padding:0;color:#C98C28;font:inherit;font-weight:700;text-decoration:underline;cursor:pointer;}
 .abh-search-try-catalog:hover,.abh-search-try-catalog:focus{color:#a5874c;}
@@ -243,9 +247,12 @@ body.abh-search-sheet-open{overflow:hidden;}
 .abh-movie-search.is-header.is-sheet-open .abh-movie-search-results{position:static;flex:1 1 auto;max-height:none;margin:10px 0 0;padding:4px 0;border:0;border-radius:12px;background:transparent;box-shadow:none;}
 .abh-movie-search.is-header.is-sheet-open .abh-movie-search-results li button{padding:10px 8px;}
 .abh-movie-search.is-header.is-sheet-open .abh-movie-search-results img{width:40px;height:60px;flex-basis:40px;}
+.abh-movie-search.is-header.is-sheet-open .abh-movie-search-results:not([hidden]):has(.abh-movie-search-status.is-busy){display:flex;align-items:center;justify-content:center;}
+.abh-movie-search.is-header.is-sheet-open .abh-movie-search-status.is-busy{font-size:15px;}
+.abh-movie-search.is-header.is-sheet-open .abh-movie-search-spin{width:18px;height:18px;}
 }
 ';
-		wp_register_style( 'abh-movie-search', false, array(), '1.19' );
+		wp_register_style( 'abh-movie-search', false, array(), '1.20' );
 		wp_enqueue_style( 'abh-movie-search' );
 		wp_add_inline_style( 'abh-movie-search', $css );
 	}
@@ -381,15 +388,35 @@ add_action(
     }
 
     function hideList() {
-      if (list) list.hidden = true;
+      if (list) {
+        list.hidden = true;
+        list.removeAttribute("aria-busy");
+      }
       items = [];
       active = -1;
     }
 
-    function showStatus(text) {
+    // A status row is either an answer ("No movies found.") or work in
+    // progress. Only the second gets the spinner: a ring turning beside a
+    // finished sentence reads as a page that never settled.
+    function showStatus(text, busy) {
       if (!list) return;
-      list.innerHTML = '<li class="abh-movie-search-status">' + text + "</li>";
+      if (busy) list.setAttribute("aria-busy", "true");
+      else list.removeAttribute("aria-busy");
+      list.innerHTML = '<li class="abh-movie-search-status' + (busy ? " is-busy" : "") + '"' +
+        (busy ? ' role="status"' : "") + ">" +
+        (busy ? '<span class="abh-movie-search-spin" aria-hidden="true"></span>' : "") +
+        text + "</li>";
       list.hidden = false;
+    }
+
+    // The providers behind a search, and the details behind a picked film,
+    // can take a few seconds. Hold the row the results will land in, so the
+    // wait is visible and the dropdown does not blink out from under the tap.
+    function showBusy(text) {
+      items = [];
+      active = -1;
+      showStatus(text, true);
     }
 
     function creditHtml() {
@@ -404,6 +431,7 @@ add_action(
       items = rows || [];
       active = -1;
       if (!list) return;
+      list.removeAttribute("aria-busy");
       if (!items.length) {
         var empty = library ? "No library entries found." : (featured ? "No featured films found." : (collection ? "No collection matches." : "No movies found."));
         list.innerHTML = '<li class="abh-movie-search-empty">' + empty + "</li>" + (library || featured || collection ? "" : creditHtml());
@@ -425,6 +453,7 @@ add_action(
       if (!tmdbId || tmdbId === pending) return;
       pending = tmdbId;
       if (submit) submit.disabled = true;
+      showBusy("Loading film details…");
       var body = new URLSearchParams();
       body.set("action", "abh_ensure_movie");
       body.set("nonce", nonce);
@@ -456,7 +485,7 @@ add_action(
         hideList();
         return;
       }
-      showStatus("Searching…");
+      showBusy("Searching…");
       fetch(rest + (rest.indexOf("?") === -1 ? "?" : "&") + "query=" + encodeURIComponent(query), {
         credentials: "same-origin"
       }).then(function (res) { return res.json(); }).then(function (data) {
@@ -476,7 +505,7 @@ add_action(
         hideList();
         return;
       }
-      showStatus("Searching…");
+      showBusy("Searching…");
       fetch(libRest + (libRest.indexOf("?") === -1 ? "?" : "&") + "q=" + encodeURIComponent(query) + "&per_page=8", {
         credentials: "same-origin",
         headers: { "X-WP-Nonce": restNonce }
@@ -494,7 +523,7 @@ add_action(
         hideList();
         return;
       }
-      showStatus("Searching…");
+      showBusy("Searching…");
       fetch(collectionRest + (collectionRest.indexOf("?") === -1 ? "?" : "&") + "query=" + encodeURIComponent(query) + "&per_page=8", {
         credentials: "same-origin",
         headers: { "X-WP-Nonce": restNonce }
@@ -514,7 +543,7 @@ add_action(
         hideList();
         return;
       }
-      showStatus("Searching…");
+      showBusy("Searching…");
       fetch(featuredRest + (featuredRest.indexOf("?") === -1 ? "?" : "&") + "query=" + encodeURIComponent(query) + "&per_page=8", {
         credentials: "same-origin"
       }).then(function (res) { return res.json(); }).then(function (data) {

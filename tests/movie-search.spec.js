@@ -75,6 +75,69 @@ test.describe('movie search', { tag: '@anonymous' }, () => {
     await expect(form.locator('.abh-movie-search-results')).toBeHidden();
   });
 
+  test('the results row says it is working while the query is out', async ({ page }) => {
+    // A cold search waits on TMDB. Hold the answer so the row can be read in
+    // the state it is in for those seconds.
+    await page.route('**/wp-json/abh/v1/search*', async (route) => {
+      await new Promise((resolve) => setTimeout(resolve, 1200));
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify([{ id: 603, title: 'The Matrix', year: 1999, poster_url: '' }]),
+      });
+    });
+
+    await page.goto('/');
+    const form = headerSearch(page);
+    await typeQuery(form, 'matrix');
+
+    const busy = form.locator('.abh-movie-search-status.is-busy');
+    await expect(busy).toBeVisible();
+    await expect(busy).toHaveText('Searching…');
+    await expect(busy.locator('.abh-movie-search-spin')).toBeVisible();
+    // The dropdown is marked busy for assistive tech while it waits.
+    await expect(form.locator('.abh-movie-search-results')).toHaveAttribute('aria-busy', 'true');
+
+    // The spinner stands in the row the results land in, then gives way to it.
+    await expect(form.locator('.abh-movie-search-results li[data-index]').first()).toBeVisible();
+    await expect(form.locator('.abh-movie-search-status')).toHaveCount(0);
+    await expect(form.locator('.abh-movie-search-results')).not.toHaveAttribute('aria-busy', 'true');
+  });
+
+  test('picking a film holds a spinner until its page answers', async ({ page }) => {
+    await page.route('**/wp-admin/admin-ajax.php', async (route) => {
+      const body = route.request().postData() || '';
+      if (!body.includes('action=abh_ensure_movie')) {
+        await route.continue();
+        return;
+      }
+      // Creating the page reads the film's details from the providers, which
+      // is the wait this row exists for.
+      await new Promise((resolve) => setTimeout(resolve, 1200));
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({ success: true, data: { url: '/movie/603/' } }),
+      });
+    });
+
+    await page.goto('/');
+    const form = headerSearch(page);
+    await typeQuery(form, 'matrix');
+    const first = form.locator('.abh-movie-search-results li[data-index]').first();
+    await expect(first).toBeVisible({ timeout: 15000 });
+    await first.click();
+
+    const busy = form.locator('.abh-movie-search-status.is-busy');
+    await expect(busy).toBeVisible();
+    await expect(busy).toHaveText('Loading film details…');
+    await expect(busy.locator('.abh-movie-search-spin')).toBeVisible();
+    // The list of hits gives way to the wait rather than closing behind it.
+    await expect(form.locator('.abh-movie-search-results li[data-index]')).toHaveCount(0);
+
+    await expect(page).toHaveURL(/\/movie\/603\/?$/);
+  });
+
   test('a one character query keeps the result list closed', async ({ page }) => {
     await page.goto('/');
     const form = headerSearch(page);
@@ -134,5 +197,9 @@ test.describe('movie search', { tag: '@anonymous' }, () => {
     await first.click();
 
     await expect(form.locator('.abh-movie-search-status')).toHaveText('Could not load that movie.');
+    // A failed resolve stops the spinner instead of leaving it turning over a
+    // page that will never arrive.
+    await expect(form.locator('.abh-movie-search-spin')).toHaveCount(0);
+    await expect(form.locator('.abh-movie-search-status.is-busy')).toHaveCount(0);
   });
 });
