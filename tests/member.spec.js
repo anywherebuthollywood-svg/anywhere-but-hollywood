@@ -549,18 +549,15 @@ test.describe('member', () => {
     // because tapping one is the page's way into the journal's rating.
     await expect(page.locator('.abh-library-actions')).toBeVisible();
     await expect(page.getByRole('button', { name: 'Save to library' })).toBeVisible();
-    await expect(page.locator('.abh-rate-label')).toHaveCount(0);
+    // The row says what a star does before it is tapped, in words rather than a
+    // tooltip: the same "Rate this film" the guest row carries, so a bare row of
+    // empty stars cannot read as a second copy of the site average above it.
+    await expect(page.locator('.abh-rate-label')).toHaveText('Rate this film');
     const stars = page.locator('.abh-member-stars');
     await expect(stars).toBeVisible();
     await expect(stars.locator('.abh-guest-star')).toHaveCount(5);
     await expect(stars.locator('.abh-guest-star.is-on')).toHaveCount(0);
-    // The row says what a star does before it is tapped: it opens the journal,
-    // and nothing is rated until that sheet is saved.
-    await expect(stars).toHaveAttribute('data-tooltip', 'Save to rate');
-    await expect.poll(() => stars.evaluate((el) => getComputedStyle(el, '::after').content)).toBe('"Save to rate"');
-    await stars.hover();
-    await expect.poll(() => stars.evaluate((el) => getComputedStyle(el, '::after').visibility)).toBe('visible');
-    await expect.poll(() => stars.evaluate((el) => getComputedStyle(el, '::after').opacity)).toBe('1');
+    await expect(stars).not.toHaveAttribute('data-tooltip', /.*/);
 
     // The star the member taps is the rating the sheet opens with, and a tap
     // means they have watched the film.
@@ -574,9 +571,11 @@ test.describe('member', () => {
     await modal.locator('button[type="submit"]').click();
 
     // Saving that rating takes the stars away: the page has no unrated film
-    // left to offer them for.
+    // left to offer them for, and the label goes with them rather than sitting
+    // over a control that is no longer there.
     await expect(page.getByRole('link', { name: 'View Entry' })).toBeVisible({ timeout: 15_000 });
     await expect(page.locator('.abh-member-stars')).toHaveCount(0);
+    await expect(page.locator('.abh-rate-label')).toHaveCount(0);
     await page.getByRole('link', { name: 'View Entry' }).click();
     await expect(page.locator('.movie-rating [role="img"]')).toHaveAttribute('aria-label', /Rated 3\.0 out of 5/);
   });
@@ -600,9 +599,9 @@ test.describe('member', () => {
     const stars = page.locator('.abh-member-stars');
     await expect(stars).toBeVisible();
     await expect(stars.locator('.abh-guest-star.is-on')).toHaveCount(0);
-    // A saved journal that still has no rating keeps the tooltip too: the stars
+    // A saved journal that still has no rating keeps the label too: the stars
     // are still only a way in, not a rating already given.
-    await expect(stars).toHaveAttribute('data-tooltip', 'Save to rate');
+    await expect(page.locator('.abh-rate-label')).toHaveText('Rate this film');
     await tap(stars.getByRole('radio', { name: '4 stars', exact: true }));
     await expect(modal).toBeVisible();
     await expect(modal.getByRole('radio', { name: '4 stars', exact: true })).toHaveAttribute('aria-checked', 'true');
@@ -612,8 +611,10 @@ test.describe('member', () => {
 
     await modal.locator('button[type="submit"]').click();
     await expect(page.locator('.abh-member-stars')).toHaveCount(0);
+    await expect(page.locator('.abh-rate-label')).toHaveCount(0);
     await page.reload();
     await expect(page.locator('.abh-member-stars')).toHaveCount(0);
+    await expect(page.locator('.abh-rate-label')).toHaveCount(0);
   });
 
   test('notes repeat, keep a live link, and name the video on Play', async ({ page }) => {
@@ -999,16 +1000,26 @@ test.describe('member', () => {
       { login: OTHER, stars: 3, avg: '4.0', count: 2 },
       { login: THIRD, stars: 1, avg: '3.0', count: 3 },
     ];
+    let previous = null;
 
     for (const step of steps) {
       await signIn(page, step.login);
       await page.goto(movie.path);
       await expect(page.locator('h1.movie-page-title')).toContainText(movie.title);
+      if (previous) {
+        // A film that already has an average shows it above stars this member
+        // has not given yet, and the row under it names itself instead of
+        // reading as a second copy of the average.
+        await expectAverage(page, previous.avg, previous.count);
+        await expect(page.locator('.abh-member-stars')).toBeVisible();
+        await expect(page.locator('.abh-rate-label')).toHaveText('Rate this film');
+      }
       await rateMovie(page, step.stars);
       await page.reload();
       await expectAverage(page, step.avg, step.count);
       await signOut(page);
       await expectSignedOut(page);
+      previous = step;
     }
 
     const guestContext = await memberContext(browser, testInfo);
@@ -1016,6 +1027,9 @@ test.describe('member', () => {
     await guest.goto(movie.path);
     await expect(guest.locator('h1.movie-page-title')).toContainText(movie.title);
     await expectAverage(guest, '3.0', 3);
+    // The guest row keeps its own label under the average, so two rows of stars
+    // never read as one another.
+    await expect(guest.locator('.abh-rate-label')).toHaveText('Rate this film');
     await guestContext.close();
   });
 

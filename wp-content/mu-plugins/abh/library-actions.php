@@ -262,19 +262,24 @@ function abh_library_actions_markup() {
 	// tapping one opens the journal with that star, which is the only way to rate
 	// from the page. The row carries the entry id so a saved film opens its own
 	// journal, but none of the journal's contents -- those are fetched from the
-	// entry, never printed into a page anyone can read. The tooltip says what the
+	// entry, never printed into a page anyone can read. The label says what the
 	// tap really does: a star is not a rating until the sheet is saved.
 	$rating = ( $row && ! empty( $row['rating'] ) ) ? (int) $row['rating'] : 0;
 	$stars  = '';
 	$svg    = function_exists( 'abh_star_svg' ) ? abh_star_svg() : '';
 	if ( $rating < 1 && $svg !== '' ) {
-		$stars  = '<div class="abh-guest-stars abh-member-stars" role="radiogroup" aria-label="Rate this movie"';
-		$stars .= ' data-tooltip="Save to rate"';
+		// The row says what the stars are for out loud, the same "Rate this film"
+		// the guest row carries: a bare row of empty stars sat directly under the
+		// site average and read as a second copy of it.
+		$stars  = '<div class="abh-guest-rate abh-member-rate">';
+		$stars .= '<div class="abh-guest-stars abh-member-stars" role="radiogroup" aria-label="Rate this movie"';
 		$stars .= ' data-entry-id="' . esc_attr( (string) ( $row ? (int) $row['id'] : 0 ) ) . '">';
 		for ( $i = 1; $i <= 5; $i++ ) {
 			$label  = $i === 1 ? '1 star' : $i . ' stars';
 			$stars .= '<button type="button" class="abh-guest-star" data-rating="' . $i . '" role="radio" aria-checked="false" aria-label="' . esc_attr( $label ) . '">' . $svg . '</button>';
 		}
+		$stars .= '</div>';
+		$stars .= '<span class="abh-rate-label">Rate this film</span>';
 		$stars .= '</div>';
 	}
 	return '<div class="abh-library-actions is-ready">' . $stars . '<span class="abh-library-add-wrap"' . $add_h . '>' . $add . '</span><span class="abh-library-remove-wrap"' . $rem_h . '>' . $button . $visit . "</span></div>";
@@ -883,17 +888,10 @@ html[data-abh-theme="dark"] #abh-library-journal-modal .abh-library-journal > bu
    own casing (text-transform:none) the same way the note textarea does. */
 #abh-library-journal-modal .abh-library-note-hint{margin:2px 0 0;color:#b42318;font-size:.82rem;line-height:1.35;text-transform:none;}
 #abh-library-journal-modal .abh-library-note-row.is-invalid .abh-library-note-input{border-color:#d92d20 !important;box-shadow:0 0 0 1px rgba(217,45,32,.3);}
-/* A star is the way into the journal, not the rating itself, so the row carries
-   a tooltip that says so: "Save to rate". It is the same bubble the share
-   buttons in the header row draw (navy on the light theme, gold on the dark),
-   hung under the stars so it clears the poster and the title. The row is a flex
-   container, so the bubble is absolutely positioned -- that keeps it out of the
-   star layout -- and focus-within reveals it for a keyboard tab as hover does
-   for a pointer. */
-.abh-member-stars[data-tooltip]{position:relative}
-.abh-member-stars[data-tooltip]::after{content:attr(data-tooltip);position:absolute;top:calc(100% + 8px);left:50%;transform:translateX(-50%);padding:5px 9px;border-radius:6px;background:#2A4657;color:#fff;font-size:.75rem;font-weight:500;line-height:1.25;letter-spacing:0;text-transform:none;white-space:nowrap;pointer-events:none;box-shadow:0 4px 12px rgba(42,70,87,.22);opacity:0;visibility:hidden;transition:opacity .12s ease;z-index:60}
-.abh-member-stars[data-tooltip]:hover::after,.abh-member-stars[data-tooltip]:focus-within::after{opacity:1;visibility:visible}
-html[data-abh-theme="dark"] .abh-member-stars[data-tooltip]::after{background:#F4C15A;color:#1b2a33;box-shadow:0 4px 12px rgba(0,0,0,.35)}
+/* A star is the way into the journal, not the rating itself, so the row says so
+   in words: the same "Rate this film" the guest row carries, in the same
+   .abh-rate-label, instead of a tooltip that only appeared on a hover. A bare
+   row of empty stars sat under the site average and read as a copy of it. */
 @media (max-width:768px){
 body.single-movie .abh-library-actions{margin:0 0 8px!important;gap:8px;justify-content:flex-start}
 body.single-movie .abh-library-add-wrap,body.single-movie .abh-library-remove-wrap{width:100%;flex-direction:column;gap:8px}
@@ -907,11 +905,6 @@ body.single-movie .abh-justwatch-more{margin-top:6px}
 body.single-movie .abh-discs{margin-top:8px;padding-top:8px}
 body.single-movie .abh-discs-title{margin:0 0 6px}
 body.single-movie .movie-page-columns,body.single-movie .movie-page-columns--fb-only,body.single-movie .movie-page-columns--tmdb-only{gap:12px!important}
-/* A phone stacks the actions: the pill that saves the journal sits directly
-   under the stars, exactly where the bubble hangs on a wide screen. It moves to
-   the empty space beside the row instead of covering the button the tooltip is
-   asking the member to press. */
-.abh-member-stars[data-tooltip]::after{top:50%;left:calc(100% + 10px);transform:translateY(-50%)}
 }
 #abh-remove-confirm .abh-confirm-cancel{text-decoration:none!important;}
 #abh-remove-confirm .abh-confirm-cancel:hover,#abh-remove-confirm .abh-confirm-cancel:focus{text-decoration:none!important;}
@@ -2144,7 +2137,10 @@ document.addEventListener("DOMContentLoaded", function () {
     var stars = document.querySelector(".abh-member-stars");
     if (!stars || !item) return;
     if (item.rating) {
-      stars.remove();
+      // The label is part of the row, so the whole row goes: leaving "Rate this
+      // film" behind would offer a control that is no longer there.
+      var row = stars.closest(".abh-member-rate") || stars;
+      row.remove();
       return;
     }
     if (item.entry_id) stars.setAttribute("data-entry-id", String(item.entry_id));
