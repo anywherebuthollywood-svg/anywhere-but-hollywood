@@ -3,6 +3,17 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
+/**
+ * The measurement ID this site prints itself, if there is one.
+ *
+ * Empty on Live, and that is the decision, not an oversight: Site Kit is
+ * connected there and prints the tag (`abh_analytics_sitekit_tag_id()`), and a
+ * second tag on the same page would count every visit twice. The field exists
+ * for the day Site Kit is disconnected, or for a site that runs without it --
+ * fill it then, not alongside it. On Live the homepage's head carries Site
+ * Kit's tag and no other: that is what the empty option is worth checking
+ * against, not the field itself.
+ */
 function abh_analytics_id() {
 	$id = strtoupper( trim( (string) get_option( 'abh_ga_measurement_id', '' ) ) );
 	if ( preg_match( '/^(G|GTM)-[A-Z0-9]+$/', $id ) ) {
