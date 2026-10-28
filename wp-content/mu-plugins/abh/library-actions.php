@@ -188,6 +188,11 @@ function abh_library_viewing_row_markup( $index, $viewing = array(), $choices = 
 	$html     = '<div class="abh-library-viewing">';
 	$html    .= '<span class="abh-library-viewing-date-label">';
 	$html    .= '<button type="button" class="abh-library-viewing-today">Today</button>';
+	// Today fills the date in one tap, so it needs its mirror: a way back to a
+	// blank date without walking three selects by hand and without dropping the
+	// row (and its format) the way the row's X does. Like the rating's Clear it
+	// stays hidden until there is a date to clear.
+	$html    .= '<button type="button" class="abh-library-viewing-clear" aria-label="Clear date"' . ( $year === '' ? ' hidden' : '' ) . '>Clear</button>';
 	$html    .= '</span>';
 	$html    .= '<div class="abh-library-viewing-date-input" role="group" aria-label="Date">';
 	$html    .= '<select id="abh-viewing-year-' . $index . '" class="abh-library-viewing-year" name="viewings[' . $index . '][year]" aria-label="Year">';
@@ -824,8 +829,12 @@ html[data-abh-theme="dark"] #abh-library-journal-modal .abh-library-journal > bu
 .abh-library-viewings-list .abh-library-viewing:only-child .abh-library-viewing-remove{display:none;}
 .abh-library-viewing>*{float:none!important;clear:none!important;max-width:none!important;}
 .abh-library-viewing-date-label{grid-area:date-label;display:flex!important;align-items:center;justify-content:flex-start;gap:8px;position:relative;z-index:1;}
-.abh-library-viewing-today{margin:0;padding:6px 8px;min-height:38px;min-width:0;border:0;background:transparent;color:#2A4657;font-size:.68rem;font-weight:700;letter-spacing:.04em;text-transform:uppercase;line-height:1;cursor:pointer;position:relative;z-index:2;flex:0 0 auto;touch-action:manipulation;white-space:nowrap;}
-.abh-library-viewing-today:hover,.abh-library-viewing-today:focus,.abh-library-viewing-today:focus-visible{color:#B67818;outline:none;}
+.abh-library-viewing-today,.abh-library-viewing-clear{margin:0;padding:6px 8px;min-height:38px;min-width:0;border:0;background:transparent;color:#2A4657;font-size:.68rem;font-weight:700;letter-spacing:.04em;text-transform:uppercase;line-height:1;cursor:pointer;position:relative;z-index:2;flex:0 0 auto;touch-action:manipulation;white-space:nowrap;}
+.abh-library-viewing-today:hover,.abh-library-viewing-today:focus,.abh-library-viewing-today:focus-visible,.abh-library-viewing-clear:hover,.abh-library-viewing-clear:focus,.abh-library-viewing-clear:focus-visible{color:#B67818;outline:none;}
+/* Clear sits right after Today, so it keeps the label's own gap instead of
+   adding a second padding worth of space between the two. */
+.abh-library-viewing-clear{padding-left:0;}
+.abh-library-viewing-clear[hidden]{display:none!important;}
 .abh-library-viewing-date-label{width:auto!important;margin:0;padding:0;font-size:.68rem;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:#7a8b95;}
 .abh-library-viewing-date-input{grid-area:date-input;display:flex!important;gap:6px;align-items:stretch;min-width:0;}
 .abh-library-viewing-date-input select{flex:1 1 0;min-width:0;width:auto!important;min-height:38px;margin:0!important;padding:6px 8px;border:1px solid #d7e0e6;border-radius:8px;font-size:.82rem;font-weight:500;color:#2A4657;background:#fff;}
@@ -1059,6 +1068,7 @@ document.addEventListener("DOMContentLoaded", function () {
       ".abh-library-viewing-month",
       ".abh-library-viewing-day",
       ".abh-library-viewing-today",
+      ".abh-library-viewing-clear",
       "select[name*='[format]']",
       ".abh-library-viewing-remove",
       ".abh-library-viewing-add",
@@ -1284,6 +1294,10 @@ document.addEventListener("DOMContentLoaded", function () {
 
   function syncViewingDateControls(row) {
     if (!row) return;
+    // Clearing the date hides the Clear button, so it only ever offers work that
+    // is actually there to do -- the same rule the rating's Clear follows.
+    var clearBtn = row.querySelector(".abh-library-viewing-clear");
+    if (clearBtn) clearBtn.hidden = !composeWatchedAt(row);
     var yearEl = row.querySelector(".abh-library-viewing-year");
     var monthEl = row.querySelector(".abh-library-viewing-month");
     var dayEl = row.querySelector(".abh-library-viewing-day");
@@ -1860,6 +1874,26 @@ document.addEventListener("DOMContentLoaded", function () {
           e.preventDefault();
           var viewingRow = todayBtn.closest(".abh-library-viewing");
           setViewingDate(viewingRow, composeWatchedAt(viewingRow) === dateMax ? "" : dateMax);
+          syncAddViewingButton(journalForm);
+          return;
+        }
+        var clearDateBtn = e.target.closest(".abh-library-viewing-clear");
+        if (clearDateBtn) {
+          e.preventDefault();
+          var datedRow = clearDateBtn.closest(".abh-library-viewing");
+          var datedTodayBtn = datedRow ? datedRow.querySelector(".abh-library-viewing-today") : null;
+          // Only the date goes: the row, its format, and its note stay, which is
+          // what tells Clear apart from the row's X.
+          setViewingDate(datedRow, "");
+          // The button hides itself the moment the date is gone, so hand focus to
+          // the Today button beside it rather than let it fall back to the page.
+          if (datedTodayBtn) {
+            try {
+              datedTodayBtn.focus({ preventScroll: true, focusVisible: false });
+            } catch (err) {
+              datedTodayBtn.focus();
+            }
+          }
           syncAddViewingButton(journalForm);
           return;
         }

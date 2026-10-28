@@ -316,7 +316,10 @@ test.describe('library calendar', { tag: '@local' }, () => {
     // sat above them are gone.
     const row = modal.locator('.abh-library-viewing').first();
     await expect(row.locator('.abh-library-viewing-format-label')).toHaveCount(0);
-    await expect(row.locator('.abh-library-viewing-date-label')).toHaveText('Today');
+    // Today is the label's first word and its only visible one on a blank row:
+    // Clear joins it only once there is a date to drop.
+    await expect(row.locator('.abh-library-viewing-date-label')).toHaveText(/^Today/);
+    await expect(row.getByRole('button', { name: 'Clear date' })).toBeHidden();
     await expect(row.getByRole('group', { name: 'Date' })).toHaveCount(1);
     await expect(row.getByRole('combobox', { name: 'Format' })).toHaveCount(1);
 
@@ -342,6 +345,44 @@ test.describe('library calendar', { tag: '@local' }, () => {
     const field = await modal.locator('.abh-library-rating').boundingBox();
     const stars = await modal.locator('.abh-library-stars').boundingBox();
     expect(Math.abs(field.x + field.width / 2 - (stars.x + stars.width / 2))).toBeLessThan(8);
+  });
+
+  test('Clear blanks a watch date and leaves the rest of the row alone', async ({ page }) => {
+    await signIn(page, MEMBER);
+    const title = await openWriteup(page, 0);
+    const modal = await openJournal(page);
+    await checkWatched(modal);
+
+    const row = modal.locator('.abh-library-viewing').first();
+    const clear = row.getByRole('button', { name: 'Clear date' });
+    // A blank row has nothing to clear, so the button stays out of the way --
+    // the same rule the rating's Clear follows.
+    await expect(clear).toBeHidden();
+
+    await setViewingParts(row, { year: '1994', month: '07', day: '12', format: 'Videotape' });
+    await expect(clear).toBeVisible();
+    await tap(clear);
+
+    // The date fields fall back to their placeholders, and the two selects that
+    // hang off the year close again.
+    await expect(row.locator('.abh-library-viewing-year')).toHaveValue('');
+    await expect(row.locator('.abh-library-viewing-month')).toBeDisabled();
+    await expect(row.locator('.abh-library-viewing-day')).toBeDisabled();
+    await expect(clear).toBeHidden();
+    // Only the date went: the row survives, format and all, unlike the row's X.
+    await expect(row.locator('select.abh-library-viewing-format-input')).toHaveValue('Videotape');
+    // The button hides itself on click, so focus lands on its neighbour rather
+    // than falling back to the page behind the sheet.
+    await expect(row.getByRole('button', { name: 'Today' })).toBeFocused();
+
+    await saveJournal(page, modal);
+    await expect(page.getByRole('link', { name: 'View Entry' })).toBeVisible();
+
+    // And it stays cleared: the saved viewing reads as undated.
+    const cal = await openCalendar(page);
+    const undated = cal.locator('.abh-log-cal-bucket[data-kind="undated"]');
+    await expect(undated).toContainText('No watch date');
+    await expect(undated.locator('.abh-log-cal-item')).toContainText(title);
   });
 
   test('the year dropdown re-renders in place while the calendar script runs', async ({ page }) => {

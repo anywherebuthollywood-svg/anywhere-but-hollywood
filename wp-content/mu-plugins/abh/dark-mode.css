@@ -1396,7 +1396,8 @@ html[data-abh-theme="dark"] .abh-library-viewings-head {
   color: var(--abh-muted) !important;
 }
 
-html[data-abh-theme="dark"] .abh-library-viewing-today {
+html[data-abh-theme="dark"] .abh-library-viewing-today,
+html[data-abh-theme="dark"] .abh-library-viewing-clear {
   color: var(--abh-gold) !important;
 }
 
