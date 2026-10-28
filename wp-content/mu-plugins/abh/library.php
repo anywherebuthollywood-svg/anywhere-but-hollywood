@@ -1758,7 +1758,30 @@ add_action(
 		$css .= '.abh-note-embed-frame{position:absolute;inset:0;width:100%;height:100%;border:0;display:block;}';
 		$css .= '.abh-note-embed-close{align-self:flex-start;width:auto;height:auto;margin:0;padding:0;border:0;border-radius:0;background:transparent;color:#7a8b95;font:inherit;font-size:.82rem;font-weight:700;letter-spacing:.04em;text-transform:uppercase;cursor:pointer;appearance:none;-webkit-appearance:none;}';
 		$css .= '.abh-note-embed-close:hover,.abh-note-embed-close:focus{color:#a5874c;background:transparent;outline:none;}';
-		wp_register_style( 'abh-library', false, array(), '4.1' );
+		// A playing note can ride in a floating window of its own, the way a
+		// writeup's trailer does: the toggle sits in the player's top corner and
+		// carries its own name for screen readers, and the window keeps the
+		// notebook's column so it never hangs over the page's gutter.
+		$css .= '.abh-note-embed.is-loaded{position:relative;}';
+		$css .= '.abh-note-embed-toggle{position:absolute;right:8px;top:8px;z-index:3;display:inline-flex;align-items:center;justify-content:center;width:32px;height:32px;margin:0;padding:0;border:0;border-radius:999px;background:rgba(11,22,32,.82);color:#fff;cursor:pointer;appearance:none;-webkit-appearance:none;}';
+		$css .= '.abh-note-embed-toggle svg{display:block;width:19px;height:19px;}';
+		$css .= '.abh-note-embed-toggle:hover,.abh-note-embed-toggle:focus-visible{background:rgba(11,22,32,.95);}';
+		$css .= '.abh-note-embed-toggle:focus{outline:2px solid #F4C15A!important;outline-offset:2px;}';
+		$css .= '.abh-note-embed.is-floating{position:fixed!important;top:var(--abh-note-float-top,76px);left:var(--abh-note-float-left,16px);right:auto!important;bottom:auto;z-index:480;display:block;width:var(--abh-note-float-w,340px)!important;height:auto!important;max-width:none;margin:0!important;padding:0;overflow:hidden;background:#0b1620;border:1px solid rgba(244,193,90,.45);border-radius:12px;box-shadow:0 18px 44px rgba(0,0,0,.55);}';
+		$css .= '.abh-note-embed.is-floating .abh-note-embed-close{display:none;}';
+		$css .= '.abh-note-embed.is-floating .abh-note-embed-toggle{right:6px;top:6px;width:26px;height:26px;opacity:.88;}';
+		$css .= '.abh-note-embed.is-floating .abh-note-embed-toggle svg{width:16px;height:16px;}';
+		$css .= '.abh-note-embed.is-floating .abh-note-embed-toggle:hover,.abh-note-embed.is-floating .abh-note-embed-toggle:focus-visible{opacity:1;}';
+		// While the player is out of the flow its note row holds the height it
+		// had, so the notebook does not jump up under a reader and the window
+		// still knows which column to line up with. The label is drawn as
+		// generated content on the row itself, which keeps the row's only child
+		// the player and leaves the note card's own rules untouched. A note that
+		// carries words keeps them showing and only holds the empty space.
+		$css .= '.movie-notes-text p.is-float-slot{position:relative;box-sizing:border-box;}';
+		$css .= '.movie-notes-text p.is-float-slot::before{content:"";position:absolute;inset:0;display:flex;align-items:center;justify-content:center;box-sizing:border-box;padding:.5rem;border:1px dashed rgba(201,140,40,.45);border-radius:8px;color:inherit;font-size:.85rem;font-weight:600;line-height:1.4;text-align:center;opacity:.65;pointer-events:none;}';
+		$css .= '.movie-notes-text p.is-float-slot-bare::before{content:"Video playing in the floating window";}';
+		wp_register_style( 'abh-library', false, array(), '4.2' );
 		wp_enqueue_style( 'abh-library' );
 		wp_add_inline_style( 'abh-library', $css );
 	}
@@ -1773,19 +1796,141 @@ add_action(
 		?>
 <script id="abh-note-embeds">
 (function(){
+  // The player currently riding in the floating window, and a flag so a burst
+  // of scroll events measures the page once per frame.
+  var floating=null;
+  var queued=false;
+  // The toggle's two icons, drawn on the 24-unit grid the trailer toggle uses:
+  // a window in the corner of a screen for Float, an arrow back down into the
+  // page for Dock. The wording rides on the label.
+  var ICON_FLOAT='<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="3" y="4.5" width="18" height="15" rx="2.6" fill="none" stroke="currentColor" stroke-width="2"/><rect x="11.4" y="11.4" width="7.6" height="6" rx="1.3" fill="currentColor"/></svg>';
+  var ICON_DOCK='<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="3" y="4.5" width="18" height="15" rx="2.6" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 8v6.4m-3.2-3.2 3.2 3.2 3.2-3.2" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+  // Bottom edge of the search bar. Sticky, so while scrolling this is the bar's
+  // own height; at the top of the page it is the bar's home row.
+  function barBottom(){
+    var bar=document.querySelector('.navigation-outer-wrapper');
+    if(!bar){return 0;}
+    var rect=bar.getBoundingClientRect();
+    return rect.height>0?rect.bottom:0;
+  }
+  // Keep the window inside the column the notebook is set in, so it never hangs
+  // over the page's gutter: its right edge sits on the column's right edge on a
+  // desktop, and it spans the column on a phone. The top comes from the bar
+  // rect, which is the bar's own height once it is stuck to the top.
+  function place(){
+    if(!floating){return;}
+    var column=(floating.parentNode||floating).getBoundingClientRect();
+    var left=Math.round(column.left);
+    var right=Math.round(column.right);
+    var top=Math.round(barBottom()+10);
+    if(top<10){top=10;}
+    var width=window.innerWidth<=720
+      ? right-left
+      : Math.min(360,Math.round(window.innerWidth*0.4),right-left);
+    // Never taller than the room below the bar, so a short window still shows
+    // the whole frame.
+    var room=window.innerHeight-top-10;
+    if(room>0&&width*9/16>room){width=Math.round(room*16/9);}
+    if(width>right-left){width=right-left;}
+    if(width<200){width=Math.min(200,right-left);}
+    floating.style.setProperty('--abh-note-float-top',top+'px');
+    floating.style.setProperty('--abh-note-float-left',(right-width)+'px');
+    floating.style.setProperty('--abh-note-float-w',width+'px');
+  }
+  function follow(){
+    // An inline edit re-rendered the notebook, so the window's node is gone.
+    if(floating&&!document.contains(floating)){floating=null;}
+    if(queued||!floating){return;}
+    queued=true;
+    window.requestAnimationFrame(function(){queued=false;place();});
+  }
+  window.addEventListener('scroll',follow,{passive:true});
+  window.addEventListener('resize',follow);
+  // Hold the note row at the height it had while the player is out of the flow.
+  // The window measures that same row for its column. A row that is nothing but
+  // the player gets the dashed label; a row with words in it keeps them showing.
+  function rowIsBare(row,box){
+    for(var node=row.firstChild;node;node=node.nextSibling){
+      if(node===box){continue;}
+      if(node.nodeType===3&&node.textContent.trim()!==''){return false;}
+      if(node.nodeType===1){return false;}
+    }
+    return true;
+  }
+  function holdRow(box,held){
+    var row=box.parentNode;
+    if(!row||row.nodeType!==1){return;}
+    if(held>0){
+      row.classList.add('is-float-slot');
+      row.classList.toggle('is-float-slot-bare',rowIsBare(row,box));
+      row.style.height=held+'px';
+    }else{
+      row.classList.remove('is-float-slot');
+      row.classList.remove('is-float-slot-bare');
+      row.removeAttribute('style');
+    }
+  }
+  function paint(box,on){
+    var toggle=box.querySelector('.abh-note-embed-toggle');
+    if(!toggle){return;}
+    toggle.setAttribute('aria-pressed',on?'true':'false');
+    toggle.setAttribute('aria-label',on?'Dock video':'Float video');
+    toggle.innerHTML=on?ICON_DOCK:ICON_FLOAT;
+  }
+  function dock(box,restoreFocus){
+    if(!box||!box.classList.contains('is-floating')){return;}
+    box.classList.remove('is-floating');
+    holdRow(box,0);
+    if(floating===box){floating=null;}
+    paint(box,false);
+    if(restoreFocus!==false){
+      var toggle=box.querySelector('.abh-note-embed-toggle');
+      if(toggle){toggle.focus();}
+    }
+  }
+  function floatUp(box){
+    if(!box||floating===box){return;}
+    // Only one window at a time. The box keeps its own iframe, so the video
+    // plays on as it moves out of the notebook.
+    if(floating){dock(floating,false);}
+    // The row keeps the height it has right now -- Hide video and all -- so
+    // nothing shifts under a reader when the player leaves the flow.
+    holdRow(box,Math.round((box.parentNode||box).getBoundingClientRect().height));
+    box.classList.add('is-floating');
+    floating=box;
+    place();
+    paint(box,true);
+  }
   function collapseEmbed(box,restoreFocus){
     if(!box){return;}
+    // Dock first, so the note row gets its own height back before the stage goes.
+    dock(box,false);
     var stage=box.querySelector('.abh-note-embed-stage');
     if(stage&&stage.parentNode){stage.parentNode.removeChild(stage);}
     var close=box.querySelector('.abh-note-embed-close');
     if(close&&close.parentNode){close.parentNode.removeChild(close);}
+    var toggle=box.querySelector('.abh-note-embed-toggle');
+    if(toggle&&toggle.parentNode){toggle.parentNode.removeChild(toggle);}
     box.classList.remove('is-loaded');
     if(restoreFocus!==false){
       var play=box.querySelector('.abh-note-embed-play');
       if(play){play.focus();}
     }
   }
+  // Escape docks the window, the way a lightbox closes. The player swallows the
+  // key itself once the iframe has focus, so this only covers the page's own.
+  document.addEventListener('keydown',function(e){
+    if(e.key!=='Escape'||!floating){return;}
+    dock(floating);
+  });
   document.addEventListener('click',function(e){
+    var toggle=e.target.closest('.abh-note-embed-toggle');
+    if(toggle){
+      var note=toggle.closest('.abh-note-embed');
+      if(!note){return;}
+      if(note.classList.contains('is-floating')){dock(note);}else{floatUp(note);}
+      return;
+    }
     var close=e.target.closest('.abh-note-embed-close');
     if(close){collapseEmbed(close.closest('.abh-note-embed'));return;}
     var btn=e.target.closest('.abh-note-embed-play');
@@ -1814,9 +1959,18 @@ add_action(
     hide.setAttribute('aria-label','Hide video');
     hide.setAttribute('title','Hide video');
     hide.textContent='Hide video';
+    // The window toggle rides in the player's top corner, so a reader who
+    // scrolls away from the notebook keeps the video in view.
+    var floatBtn=document.createElement('button');
+    floatBtn.type='button';
+    floatBtn.className='abh-note-embed-toggle';
+    floatBtn.setAttribute('aria-pressed','false');
+    floatBtn.setAttribute('aria-label','Float video');
+    floatBtn.innerHTML=ICON_FLOAT;
     box.classList.add('is-loaded');
     box.appendChild(stage);
     box.appendChild(hide);
+    box.appendChild(floatBtn);
     hide.focus();
   });
 })();

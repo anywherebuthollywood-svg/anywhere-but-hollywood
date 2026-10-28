@@ -29,11 +29,14 @@ function abh_guest_log_markup() {
 	$star_svg = function_exists( 'abh_star_svg' ) ? abh_star_svg() : '';
 	$html     = '<div class="abh-guest-log" data-tmdb="' . esc_attr( $tmdb ) . '">';
 	$html    .= '<button type="button" class="abh-submit button abh-guest-watched abh-gold-hover" aria-pressed="false">I watched this</button>';
+	$html    .= '<div class="abh-guest-rate">';
 	$html    .= '<div class="abh-guest-stars" role="radiogroup" aria-label="Rate this movie">';
 	for ( $i = 1; $i <= 5; $i++ ) {
 		$label = $i === 1 ? '1 star' : $i . ' stars';
 		$html .= '<button type="button" class="abh-guest-star" data-rating="' . $i . '" role="radio" aria-checked="false" aria-label="' . esc_attr( $label ) . '">' . $star_svg . '</button>';
 	}
+	$html .= '</div>';
+	$html .= '<span class="abh-rate-label">Rate this film</span>';
 	$html .= '</div>';
 	$html .= '<button type="button" class="abh-library-login abh-login-gate abh-library-notes-link" data-login-title="Save with notes" data-login-copy="Create a free account to keep ratings, notes, and viewing dates.">Save with notes</button>';
 	$html .= '<p class="abh-guest-keep" hidden>';
@@ -713,6 +716,8 @@ add_action(
 		$css .= '}';
 		$css .= '.abh-guest-log{display:flex;flex-wrap:wrap;align-items:center;gap:.55rem .9rem;width:100%;margin:0}';
 		$css .= '.abh-guest-watched[aria-pressed="true"]{filter:none!important;box-shadow:inset 0 0 0 2px #2A4657!important}';
+		$css .= '.abh-guest-rate{display:inline-flex;align-items:center;flex-wrap:wrap;gap:6px 10px}';
+		$css .= '.abh-rate-label{font-size:.9rem;font-weight:700;color:#6b7c86;line-height:1.3;white-space:nowrap}';
 		$css .= '.abh-guest-stars{display:flex;gap:2px}';
 		$css .= '.abh-guest-star{appearance:none;margin:0;padding:2px;border:0;background:transparent;color:#c5ced4;cursor:pointer;width:32px;height:32px}';
 		$css .= '.abh-guest-star svg{width:26px;height:26px;display:block;fill:currentColor}';
@@ -881,6 +886,8 @@ document.addEventListener("DOMContentLoaded", function () {
         btn.classList.toggle("is-on", n <= (row.rating || 0));
         btn.setAttribute("aria-checked", n === (row.rating || 0) ? "true" : "false");
       });
+      var rateLabel = box.querySelector(".abh-rate-label");
+      if (rateLabel) rateLabel.textContent = row.rating ? "Your rating" : "Rate this film";
       var saved = !!(row.watched || row.rating);
       var hasPicks = guestFilms().length > 0;
       // The remove control rides with the device note, so the note stays up

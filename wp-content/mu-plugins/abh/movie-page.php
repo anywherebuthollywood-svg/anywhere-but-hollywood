@@ -137,13 +137,16 @@ function abh_avg_rating_markup( $tmdb = "" ) {
 	$count   = $stats["count"];
 	$pct     = max( 0, min( 100, ( $avg / 5 ) * 100 ) );
 	$stars   = str_repeat( abh_star_svg(), 5 );
+	// The stars on a public page are this site's own average of member ratings,
+	// not a critic score or a figure lifted from TMDB, so the label says whose
+	// number it is before it says what the number is.
 	$label   = sprintf(
-		_n( "%s average · %s rating", "%s average · %s ratings", $count ),
+		_n( "Site average %s · %s rating", "Site average %s · %s ratings", $count ),
 		number_format_i18n( $avg, 1 ),
 		number_format_i18n( $count )
 	);
 	$aria    = sprintf(
-		_n( "Average rating %s out of 5 from %s rating", "Average rating %s out of 5 from %s ratings", $count ),
+		_n( "Site average %s out of 5 from %s rating", "Site average %s out of 5 from %s ratings", $count ),
 		number_format_i18n( $avg, 1 ),
 		number_format_i18n( $count )
 	);
@@ -940,17 +943,22 @@ body.single-movie .poster-hero img.poster-hero-blur,.poster-hero img.poster-hero
 .poster-hero .movie-trailer-play:hover .movie-trailer-badge,.poster-hero .movie-trailer-play:focus-visible .movie-trailer-badge{background:rgba(11,22,32,.95)}
 .movie-trailer-icon{display:inline-block;width:0;height:0;border-style:solid;border-width:7px 0 7px 12px;border-color:transparent transparent transparent #fff}
 .poster-hero .movie-trailer-link{position:absolute;left:12px;bottom:12px;z-index:2;color:#fff}
-.poster-hero.is-playing{max-height:none!important;min-height:0;padding:0;background:#0b1620;display:flex;justify-content:center;align-items:center}
-.poster-hero.is-playing:not(.is-expanded){height:var(--abh-trailer-h)}
-.poster-hero.is-playing.is-expanded{max-height:none!important;aspect-ratio:16/9;height:auto;min-height:calc(var(--abh-trailer-h, 220px) + 72px)}
+.poster-hero.is-playing{max-height:none!important;min-height:0;padding:0;background:#0b1620;display:flex;justify-content:center;align-items:center;height:var(--abh-trailer-h,220px)}
 .poster-hero.is-playing img{display:none!important}
 .poster-hero.is-playing .movie-trailer-frame{position:relative;height:100%;width:auto;aspect-ratio:16/9;max-width:100%;border:0}
-.poster-hero.is-playing.is-expanded .movie-trailer-frame{position:absolute;inset:0;width:100%;height:100%}
+.poster-hero.is-playing.is-floating{position:fixed!important;top:var(--abh-float-top,76px);left:var(--abh-float-left,16px);right:auto!important;bottom:auto;width:var(--abh-float-w,340px)!important;height:auto!important;min-height:0!important;max-height:none!important;max-width:none!important;margin:0!important;padding:0!important;clear:none;box-sizing:border-box;overflow:hidden;aspect-ratio:16/9;border:1px solid rgba(244,193,90,.45);border-radius:12px;box-shadow:0 18px 44px rgba(0,0,0,.55);z-index:480}
+.poster-hero.is-playing.is-floating .movie-trailer-frame{position:absolute;inset:0;width:100%;height:100%;max-width:none;aspect-ratio:auto}
+.movie-trailer-slot{display:flex;align-items:center;justify-content:center;box-sizing:border-box;margin:0;padding:.5rem;border:1px dashed rgba(244,193,90,.35);border-radius:8px;background:rgba(11,22,32,.55);color:rgba(255,255,255,.6);font-size:.85rem;font-weight:600;text-align:center}
 .abh-writeup-preview{margin:0 0 1rem;padding:.65rem .85rem;background:#fcf9e8;border:1px solid #dba617;border-radius:4px;color:#2a4657}
-.movie-trailer-expand{position:absolute;right:10px;bottom:10px;z-index:3;margin:0;padding:.35rem .7rem;border:0;border-radius:999px;background:rgba(11,22,32,.82);color:#fff;font:inherit;font-size:.8rem;font-weight:700;cursor:pointer}
-.movie-trailer-expand:hover,.movie-trailer-expand:focus-visible{background:rgba(11,22,32,.95)}
+.movie-trailer-float{position:absolute;right:10px;top:10px;z-index:3;display:inline-flex;align-items:center;justify-content:center;width:32px;height:32px;margin:0;padding:0;border:0;border-radius:999px;background:rgba(11,22,32,.82);color:#fff;cursor:pointer}
+.movie-trailer-float svg{display:block;width:19px;height:19px}
+.movie-trailer-float:hover,.movie-trailer-float:focus-visible{background:rgba(11,22,32,.95)}
+.movie-trailer-float:focus{outline:2px solid #F4C15A!important;outline-offset:2px}
+.poster-hero.is-playing.is-floating .movie-trailer-float{right:6px;top:6px;width:26px;height:26px;opacity:.88}
+.poster-hero.is-playing.is-floating .movie-trailer-float svg{width:16px;height:16px}
+.poster-hero.is-playing.is-floating .movie-trailer-float:hover,.poster-hero.is-playing.is-floating .movie-trailer-float:focus-visible{opacity:1}
 ';
-		wp_register_style( 'abh-tmdb-credit', false, array(), '1.0' );
+		wp_register_style( 'abh-tmdb-credit', false, array(), '1.2' );
 		wp_enqueue_style( 'abh-tmdb-credit' );
 		wp_add_inline_style( 'abh-tmdb-credit', $css );
 	},
@@ -977,8 +985,98 @@ add_action(
 		?>
 <script id="abh-movie-trailer">
 (function(){
+	// The hero currently riding in the floating window, if any, and the empty
+	// slot it left in the page so the writeup does not jump up under a reader.
+	var floating=null;
+	var slot=null;
+	var queued=false;
+	// The toggle's two icons, drawn on the 24-unit grid the share buttons use: a
+	// window in the corner of a screen for Float, an arrow back down into the
+	// page for Dock. The wording rides on the label and the tip instead.
+	var ICON_FLOAT='<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="3" y="4.5" width="18" height="15" rx="2.6" fill="none" stroke="currentColor" stroke-width="2"/><rect x="11.4" y="11.4" width="7.6" height="6" rx="1.3" fill="currentColor"/></svg>';
+	var ICON_DOCK='<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="3" y="4.5" width="18" height="15" rx="2.6" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 8v6.4m-3.2-3.2 3.2 3.2 3.2-3.2" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+	// Bottom edge of the search bar. Sticky, so while scrolling this is the bar's
+	// own height; at the top of the page it is the bar's home row, which is where
+	// the window would sit if it were placed there in the flow.
+	function barBottom(){
+		var bar=document.querySelector('.navigation-outer-wrapper');
+		if(!bar){return 0;}
+		var rect=bar.getBoundingClientRect();
+		return rect.height>0?rect.bottom:0;
+	}
+	// Keep the window inside the column the writeup is set in, so it never
+	// hangs over the page's gutter: its right edge sits on the column's right
+	// edge on a desktop, and it spans the column on a phone. The top comes from
+	// the bar rect, which is the bar's own height while it is stuck to the top
+	// of the viewport and its home row at the top of the page.
+	function place(){
+		if(!floating){return;}
+		var column=(slot||floating.parentNode).getBoundingClientRect();
+		var left=Math.round(column.left);
+		var right=Math.round(column.right);
+		var top=Math.round(barBottom()+10);
+		if(top<10){top=10;}
+		var width=window.innerWidth<=720
+			? right-left
+			: Math.min(360,Math.round(window.innerWidth*0.4),right-left);
+		// Never taller than the room below the bar, so a short window still
+		// shows the whole frame.
+		var room=window.innerHeight-top-10;
+		if(room>0&&width*9/16>room){width=Math.round(room*16/9);}
+		if(width>right-left){width=right-left;}
+		if(width<200){width=Math.min(200,right-left);}
+		floating.style.setProperty('--abh-float-top',top+'px');
+		floating.style.setProperty('--abh-float-left',(right-width)+'px');
+		floating.style.setProperty('--abh-float-w',width+'px');
+	}
+	function follow(){
+		if(queued||!floating){return;}
+		queued=true;
+		window.requestAnimationFrame(function(){queued=false;place();});
+	}
+	window.addEventListener('scroll',follow,{passive:true});
+	window.addEventListener('resize',follow);
+	// Escape docks the window, the way a lightbox closes. The player swallows the
+	// key itself once the iframe has focus, so this only covers the page's own.
+	document.addEventListener('keydown',function(e){
+		if(e.key!=='Escape'||!floating){return;}
+		var toggle=floating.querySelector('.movie-trailer-float');
+		if(toggle){toggle.click();}
+	});
 	document.addEventListener('click',function(e){
-		var btn=e.target.closest('.movie-trailer-play');
+		var target=e.target;
+		if(!target||!target.closest){return;}
+		// Float / Dock: the window toggle, once the player is on the page.
+		var toggle=target.closest('.movie-trailer-float');
+		if(toggle){
+			e.preventDefault();
+			var hero=toggle.closest('.poster-hero');
+			if(!hero){return;}
+			var on=hero.classList.toggle('is-floating');
+			if(on){
+				// The hero is leaving the flow; hold its place open at the height
+				// it had, taken off the variable the hero was measured into.
+				var held=parseFloat(window.getComputedStyle(hero).getPropertyValue('--abh-trailer-h'));
+				if(!(held>0)){held=hero.offsetHeight;}
+				slot=document.createElement('div');
+				slot.className='movie-trailer-slot';
+				slot.setAttribute('aria-hidden','true');
+				slot.textContent='Trailer playing in the floating window';
+				if(held>0){slot.style.height=held+'px';}
+				hero.parentNode.insertBefore(slot,hero.nextSibling);
+				floating=hero;
+				place();
+			}else{
+				if(slot&&slot.parentNode){slot.parentNode.removeChild(slot);}
+				slot=null;
+				floating=null;
+			}
+			toggle.setAttribute('aria-pressed',on?'true':'false');
+			toggle.setAttribute('aria-label',on?'Dock trailer':'Float trailer');
+			toggle.innerHTML=on?ICON_DOCK:ICON_FLOAT;
+			return;
+		}
+		var btn=target.closest('.movie-trailer-play');
 		if(!btn){return;}
 		var wrap=btn.closest('.poster-hero[data-trailer]');
 		if(!wrap){return;}
@@ -992,24 +1090,16 @@ add_action(
 		frame.title='Trailer';
 		frame.setAttribute('allow','accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share');
 		frame.setAttribute('allowfullscreen','');
-		var expand=document.createElement('button');
-		expand.type='button';
-		expand.className='movie-trailer-expand';
-		expand.setAttribute('aria-expanded','false');
-		expand.setAttribute('aria-label','Expand trailer');
-		expand.textContent='Expand';
-		expand.addEventListener('click',function(ev){
-			ev.preventDefault();
-			ev.stopPropagation();
-			var open=wrap.classList.toggle('is-expanded');
-			expand.setAttribute('aria-expanded',open?'true':'false');
-			expand.setAttribute('aria-label',open?'Shrink trailer':'Expand trailer');
-			expand.textContent=open?'Shrink':'Expand';
-		});
+		var floatBtn=document.createElement('button');
+		floatBtn.type='button';
+		floatBtn.className='movie-trailer-float';
+		floatBtn.setAttribute('aria-pressed','false');
+		floatBtn.setAttribute('aria-label','Float trailer');
+		floatBtn.innerHTML=ICON_FLOAT;
 		wrap.classList.add('is-playing');
 		wrap.innerHTML='';
 		wrap.appendChild(frame);
-		wrap.appendChild(expand);
+		wrap.appendChild(floatBtn);
 	});
 })();
 </script>

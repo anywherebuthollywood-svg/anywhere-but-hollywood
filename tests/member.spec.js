@@ -86,10 +86,12 @@ async function rateMovie(page, stars) {
 }
 
 function averageCopy(avg, count) {
+  // The public stars are the site's own average of member ratings, and the
+  // label says so: a visitor should not read them as a critic or TMDB score.
   const word = count === 1 ? 'rating' : 'ratings';
   return {
-    label: `${avg} average · ${count} ${word}`,
-    aria: `Average rating ${avg} out of 5 from ${count} ${word}`,
+    label: `Site average ${avg} · ${count} ${word}`,
+    aria: `Site average ${avg} out of 5 from ${count} ${word}`,
   };
 }
 
@@ -114,6 +116,49 @@ function watchFilter(page, value) {
   // Labels read "All (n)", "Watched (n)", "Unwatched (n)", so a substring text
   // filter for "Watched" also matches "Unwatched". Key off the radio value.
   return page.locator(`label.watch-filter-opt:has(input[value="${value}"])`);
+}
+
+// Where a floating note player sits relative to the viewport, the search bar it
+// rides under, and the note row it lines up with: the rects the float test
+// reads after every scroll.
+async function noteWindowBox(page) {
+  return page.evaluate(() => {
+    const embed = document.querySelector('.movie-notes .abh-note-embed');
+    const bar = document.querySelector('.navigation-outer-wrapper');
+    const box = embed.getBoundingClientRect();
+    const column = embed.parentElement.getBoundingClientRect();
+    return {
+      top: Math.round(box.top),
+      left: Math.round(box.left),
+      right: Math.round(box.right),
+      bottom: Math.round(box.bottom),
+      width: Math.round(box.width),
+      height: Math.round(box.height),
+      barBottom: bar ? Math.round(bar.getBoundingClientRect().bottom) : 0,
+      column: {
+        left: Math.round(column.left),
+        right: Math.round(column.right),
+        width: Math.round(column.width),
+      },
+      scrollY: Math.round(window.scrollY),
+      viewport: { width: window.innerWidth, height: window.innerHeight },
+      // The layout viewport: a page wider than the screen (this one is, on a
+      // phone) makes innerWidth wider than the box the window is measured against.
+      layoutWidth: document.documentElement.clientWidth,
+    };
+  });
+}
+
+// The float update rides a scroll frame, so assertions wait for the window to
+// settle directly under the bar instead of racing the next animation frame.
+async function noteTuckedUnderBar(page) {
+  await expect
+    .poll(async () => {
+      const box = await noteWindowBox(page);
+      return Math.abs(box.top - (box.barBottom + 10));
+    })
+    .toBeLessThanOrEqual(1);
+  return noteWindowBox(page);
 }
 
 let socialWas = '0';
@@ -494,35 +539,81 @@ test.describe('member', () => {
     await expect(log.locator('.abh-log-cal-rating [role="img"]').first()).toHaveAttribute('aria-label', /Rated 4\.0 out of 5/);
   });
 
-  test('the editor opens on the saved rating, not the star that opened it', async ({ page }) => {
+  test('a writeup offers empty stars until the film has a rating', async ({ page }) => {
+    wp('reset');
     await signIn(page, MEMBER);
     await openWriteup(page, 0);
-    const stars = page.locator('.abh-member-stars .abh-guest-star');
+
+    // Rating belongs to the private journal, so a writeup never repeats the
+    // rating a member gave. An unrated film still carries the stars, all empty,
+    // because tapping one is the page's way into the journal's rating.
+    await expect(page.locator('.abh-library-actions')).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Save to library' })).toBeVisible();
+    await expect(page.locator('.abh-rate-label')).toHaveCount(0);
+    const stars = page.locator('.abh-member-stars');
+    await expect(stars).toBeVisible();
+    await expect(stars.locator('.abh-guest-star')).toHaveCount(5);
+    await expect(stars.locator('.abh-guest-star.is-on')).toHaveCount(0);
+    // The row says what a star does before it is tapped: it opens the journal,
+    // and nothing is rated until that sheet is saved.
+    await expect(stars).toHaveAttribute('data-tooltip', 'Save to rate');
+    await expect.poll(() => stars.evaluate((el) => getComputedStyle(el, '::after').content)).toBe('"Save to rate"');
+    await stars.hover();
+    await expect.poll(() => stars.evaluate((el) => getComputedStyle(el, '::after').visibility)).toBe('visible');
+    await expect.poll(() => stars.evaluate((el) => getComputedStyle(el, '::after').opacity)).toBe('1');
+
+    // The star the member taps is the rating the sheet opens with, and a tap
+    // means they have watched the film.
+    await tap(stars.getByRole('radio', { name: '3 stars', exact: true }));
     const modal = page.locator('#abh-library-journal-modal');
-
-    // With no rating saved yet, the star the member tapped is the only rating
-    // on the page, so it seeds the editor.
-    await addToLibrary(page, { watched: true });
-    await expect(stars).toHaveCount(5);
-    await stars.nth(2).click();
     await expect(modal).toBeVisible();
-    await expect(modal.getByRole('radio', { name: '3 stars' })).toHaveAttribute('aria-checked', 'true');
+    await expect(modal.getByRole('radio', { name: '3 stars', exact: true })).toHaveAttribute('aria-checked', 'true');
+    await expect(modal.locator('input[name="watched"][value="1"]')).toBeChecked();
+    await modal.locator('.abh-library-note-input').first().fill('Opening night at the Rio.');
+    await modal.getByRole('button', { name: 'Today' }).click();
     await modal.locator('button[type="submit"]').click();
-    await expect(modal).toBeHidden();
-    await expect(stars.nth(2)).toHaveAttribute('aria-checked', 'true');
 
-    // Now that the film has a rating, a tap on another star only opens the
-    // editor: the rating the member already gave is what the sheet starts from,
-    // so a tap meant to reach their notes cannot quietly rewrite it.
-    await tap(stars.first());
+    // Saving that rating takes the stars away: the page has no unrated film
+    // left to offer them for.
+    await expect(page.getByRole('link', { name: 'View Entry' })).toBeVisible({ timeout: 15_000 });
+    await expect(page.locator('.abh-member-stars')).toHaveCount(0);
+    await page.getByRole('link', { name: 'View Entry' }).click();
+    await expect(page.locator('.movie-rating [role="img"]')).toHaveAttribute('aria-label', /Rated 3\.0 out of 5/);
+  });
+
+  test('stars on a saved but unrated film reach that journal', async ({ page }) => {
+    wp('reset');
+    await signIn(page, MEMBER);
+    await openWriteup(page, 1);
+
+    // A member can log a viewing without rating it, and the writeup keeps
+    // offering the stars until they do.
+    await page.getByRole('button', { name: 'Save to library' }).click();
+    const modal = page.locator('#abh-library-journal-modal');
     await expect(modal).toBeVisible();
-    await expect(modal.getByRole('radio', { name: '3 stars' })).toHaveAttribute('aria-checked', 'true');
-    await expect(modal.getByRole('radio', { name: '1 star' })).toHaveAttribute('aria-checked', 'false');
-    await modal.getByRole('button', { name: 'Close' }).click();
-    await expect(modal).toBeHidden();
-    // Closing without saving leaves the page stars on the saved rating too.
-    await expect(stars.first()).toHaveAttribute('aria-checked', 'false');
-    await expect(stars.nth(2)).toHaveAttribute('aria-checked', 'true');
+    await modal.locator('label.abh-library-watched').click();
+    await modal.locator('.abh-library-note-input').first().fill('Logged without a rating.');
+    await modal.getByRole('button', { name: 'Today' }).click();
+    await modal.locator('button[type="submit"]').click();
+    await expect(page.getByRole('link', { name: 'View Entry' })).toBeVisible({ timeout: 15_000 });
+
+    const stars = page.locator('.abh-member-stars');
+    await expect(stars).toBeVisible();
+    await expect(stars.locator('.abh-guest-star.is-on')).toHaveCount(0);
+    // A saved journal that still has no rating keeps the tooltip too: the stars
+    // are still only a way in, not a rating already given.
+    await expect(stars).toHaveAttribute('data-tooltip', 'Save to rate');
+    await tap(stars.getByRole('radio', { name: '4 stars', exact: true }));
+    await expect(modal).toBeVisible();
+    await expect(modal.getByRole('radio', { name: '4 stars', exact: true })).toHaveAttribute('aria-checked', 'true');
+    // The saved note proves the sheet came from the entry, not from the page:
+    // the row names the entry, and the journal reads it from the server.
+    await expect(modal.locator('.abh-library-note-input').first()).toHaveValue('Logged without a rating.');
+
+    await modal.locator('button[type="submit"]').click();
+    await expect(page.locator('.abh-member-stars')).toHaveCount(0);
+    await page.reload();
+    await expect(page.locator('.abh-member-stars')).toHaveCount(0);
   });
 
   test('notes repeat, keep a live link, and name the video on Play', async ({ page }) => {
@@ -790,6 +881,112 @@ test.describe('member', () => {
     await expect(embeds.nth(1).locator('iframe.abh-note-embed-frame')).toHaveCount(1);
     await expect(embeds.first().locator('iframe.abh-note-embed-frame')).toHaveCount(0);
     await expect(embeds.first().locator('.abh-note-embed-play')).toBeVisible();
+
+    // A window that is already floating docks itself when the next video
+    // starts: one player at a time, in the bar and in the notebook alike.
+    await embeds.first().locator('.abh-note-embed-play').click();
+    await page.getByRole('button', { name: 'Float video' }).click();
+    await expect(embeds.first()).toHaveClass(/is-floating/);
+    await embeds.nth(1).locator('.abh-note-embed-play').click();
+    await expect(embeds.first()).not.toHaveClass(/is-floating/);
+    await expect(embeds.first().locator('iframe.abh-note-embed-frame')).toHaveCount(0);
+    await expect(embeds.nth(1).locator('.abh-note-embed-toggle')).toHaveCount(1);
+  });
+
+  test('a note video floats under the search bar and docks again', async ({ page }) => {
+    const watch = 'https://youtu.be/dfeUzm6KF4g';
+    await signIn(page, MEMBER);
+    await openWriteup(page, 0);
+
+    await page.getByRole('button', { name: 'Save to library' }).click();
+    const modal = page.locator('#abh-library-journal-modal');
+    await expect(modal).toBeVisible();
+    await modal.locator('.abh-library-note-row').first().locator('.abh-library-note-input').fill(watch);
+    await modal.locator('button[type="submit"]').click();
+    await expect(page.getByRole('link', { name: 'View Entry' })).toBeVisible({ timeout: 15_000 });
+    await page.getByRole('link', { name: 'View Entry' }).click();
+
+    const embed = page.locator('.movie-notes .abh-note-embed');
+    const row = page.locator('.movie-notes-text p').first();
+    await embed.locator('.abh-note-embed-play').click();
+    const frame = embed.locator('iframe.abh-note-embed-frame');
+    await expect(frame).toHaveCount(1);
+
+    // The playing video carries a window toggle of its own: an icon, with the
+    // wording kept for screen readers rather than painted on the player.
+    const float = page.getByRole('button', { name: 'Float video' });
+    await expect(float).toBeVisible();
+    await expect(float).toHaveText('');
+    await expect(float.locator('svg')).toBeVisible();
+    await expect(float).toHaveAttribute('aria-pressed', 'false');
+    await expect(embed).toHaveCSS('position', 'relative');
+
+    const inlineHeight = await row.evaluate((el) => Math.round(el.getBoundingClientRect().height));
+    await float.click();
+
+    const dock = page.getByRole('button', { name: 'Dock video' });
+    await expect(dock).toHaveAttribute('aria-pressed', 'true');
+    await expect(dock.locator('svg')).toBeVisible();
+    await expect(embed).toHaveClass(/is-floating/);
+    await expect(embed).toHaveCSS('position', 'fixed');
+    // The window carries the player's own iframe, so the video never restarts.
+    await expect(frame).toHaveCount(1);
+    // Hide video belongs to the note, not to the window now sitting over it.
+    await expect(embed.locator('.abh-note-embed-close')).toBeHidden();
+
+    // The note row keeps the player's place, at the height it held, under the
+    // dashed label that says where the video went.
+    await expect(row).toHaveClass(/is-float-slot-bare/);
+    expect(await row.evaluate((el) => Math.round(el.getBoundingClientRect().height))).toBe(inlineHeight);
+
+    // Parked directly under the bar, inside the column the notebook is set in:
+    // never over the page's gutter, whatever the screen width.
+    const parked = await noteTuckedUnderBar(page);
+    expect(parked.bottom).toBeLessThanOrEqual(parked.viewport.height);
+    expect(parked.left).toBeGreaterThanOrEqual(parked.column.left);
+    expect(parked.right).toBeLessThanOrEqual(parked.column.right);
+    if (parked.layoutWidth > 720) {
+      // A small window against the column's right edge, clear of the middle of
+      // the notebook.
+      expect(parked.width).toBeLessThan(parked.viewport.width / 2);
+      expect(parked.right).toBe(parked.column.right);
+    } else {
+      // A phone gets the column's own width, no more.
+      expect(parked.width).toBe(parked.column.width);
+    }
+
+    // Scrolling moves the window with the bar, not away with the notebook.
+    await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+    const scrolled = await noteTuckedUnderBar(page);
+    expect(scrolled.scrollY).toBeGreaterThan(0);
+    expect(scrolled.top).toBeLessThanOrEqual(parked.top);
+    expect(scrolled.bottom).toBeLessThanOrEqual(scrolled.viewport.height);
+
+    // Dock puts the player back in its own row, still playing.
+    await dock.click();
+    await expect(embed).not.toHaveClass(/is-floating/);
+    await expect(embed).toHaveCSS('position', 'relative');
+    await expect(row).not.toHaveClass(/is-float-slot/);
+    await expect(row).not.toHaveAttribute('style', /height/);
+    await expect(frame).toHaveCount(1);
+    await expect(page.getByRole('button', { name: 'Float video' })).toHaveAttribute(
+      'aria-pressed',
+      'false'
+    );
+
+    // Escape docks it too, the way a lightbox closes.
+    await page.getByRole('button', { name: 'Float video' }).click();
+    await expect(embed).toHaveClass(/is-floating/);
+    await page.keyboard.press('Escape');
+    await expect(embed).not.toHaveClass(/is-floating/);
+
+    // Hide video folds the player back to its button, and the row it held keeps
+    // its own height rather than the window's.
+    await embed.getByRole('button', { name: 'Hide video' }).click();
+    await expect(embed).not.toHaveClass(/is-loaded/);
+    await expect(page.getByRole('button', { name: 'Float video' })).toHaveCount(0);
+    await expect(embed.locator('.abh-note-embed-play')).toBeVisible();
+    await expect(row).not.toHaveClass(/is-float-slot/);
   });
 
   test('three members set the public average', async ({ page, browser }, testInfo) => {

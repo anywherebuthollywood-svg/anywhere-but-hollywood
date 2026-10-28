@@ -252,24 +252,26 @@ function abh_library_actions_markup() {
 	$visit  = '<a class="abh-submit button abh-visit-library abh-gold-hover" href="' . esc_url( $entry_url ) . '">View Entry</a>';
 	$add_h  = $in_library ? ' hidden' : '';
 	$rem_h  = $in_library ? '' : ' hidden';
-	$rating   = ( $row && ! empty( $row['rating'] ) ) ? (int) $row['rating'] : 0;
-	$watched  = $row && ! empty( $row['watched'] );
-	$notes    = $row ? (string) $row['notes'] : '';
-	$viewings = ( $row && ! empty( $row['viewings'] ) && is_array( $row['viewings'] ) ) ? $row['viewings'] : array();
-	$entry_id = ( $row && ! empty( $row['id'] ) ) ? (int) $row['id'] : 0;
-	$star_svg = function_exists( 'abh_star_svg' ) ? abh_star_svg() : '';
-	$stars    = '<div class="abh-guest-stars abh-member-stars" role="radiogroup" aria-label="Rate this movie"';
-	$stars   .= ' data-entry-id="' . esc_attr( (string) $entry_id ) . '"';
-	$stars   .= ' data-tmdb="' . esc_attr( $tmdb ) . '"';
-	$stars   .= ' data-watched="' . ( $watched ? '1' : '0' ) . '"';
-	$stars   .= ' data-notes="' . esc_attr( $notes ) . '"';
-	$stars   .= ' data-viewings="' . esc_attr( wp_json_encode( $viewings ) ) . '">';
-	for ( $i = 1; $i <= 5; $i++ ) {
-		$label = $i === 1 ? '1 star' : $i . ' stars';
-		$on    = $rating >= $i ? ' is-on' : '';
-		$stars .= '<button type="button" class="abh-guest-star' . $on . '" data-rating="' . $i . '" role="radio" aria-checked="' . ( $rating === $i ? 'true' : 'false' ) . '" aria-label="' . esc_attr( $label ) . '">' . $star_svg . '</button>';
+	// A rating lives in the private journal, so a writeup never shows the rating
+	// the member gave. An unrated film still offers the five stars, all empty:
+	// tapping one opens the journal with that star, which is the only way to rate
+	// from the page. The row carries the entry id so a saved film opens its own
+	// journal, but none of the journal's contents -- those are fetched from the
+	// entry, never printed into a page anyone can read. The tooltip says what the
+	// tap really does: a star is not a rating until the sheet is saved.
+	$rating = ( $row && ! empty( $row['rating'] ) ) ? (int) $row['rating'] : 0;
+	$stars  = '';
+	$svg    = function_exists( 'abh_star_svg' ) ? abh_star_svg() : '';
+	if ( $rating < 1 && $svg !== '' ) {
+		$stars  = '<div class="abh-guest-stars abh-member-stars" role="radiogroup" aria-label="Rate this movie"';
+		$stars .= ' data-tooltip="Save to rate"';
+		$stars .= ' data-entry-id="' . esc_attr( (string) ( $row ? (int) $row['id'] : 0 ) ) . '">';
+		for ( $i = 1; $i <= 5; $i++ ) {
+			$label  = $i === 1 ? '1 star' : $i . ' stars';
+			$stars .= '<button type="button" class="abh-guest-star" data-rating="' . $i . '" role="radio" aria-checked="false" aria-label="' . esc_attr( $label ) . '">' . $svg . '</button>';
+		}
+		$stars .= '</div>';
 	}
-	$stars .= '</div>';
 	return '<div class="abh-library-actions is-ready">' . $stars . '<span class="abh-library-add-wrap"' . $add_h . '>' . $add . '</span><span class="abh-library-remove-wrap"' . $rem_h . '>' . $button . $visit . "</span></div>";
 }
 }
@@ -670,11 +672,9 @@ add_action(
   box-shadow:none!important;
 }
 /* The theme foundation.css hangs a 1rem bottom margin under .button, and in a
-   flex row that margin is real space: each pill box ran 16px taller than the pill
-   itself, so align-items:center lifted the buttons 8px above the centre of the
-   star row and left 16px of dead space below them, which is why stars and
-   buttons never shared a centreline. The row spaces itself with its own gap, so
-   its buttons carry no vertical margin of their own. */
+   flex row that margin is real space: each pill box ran 16px taller than the
+   pill itself and left 16px of dead space below it. The row spaces itself with
+   its own gap, so its buttons carry no vertical margin of their own. */
 body.single-movie .abh-library-actions a.abh-submit.button,
 body.single-movie .abh-library-actions button.abh-submit.button{
   margin-top:0!important;
@@ -872,6 +872,17 @@ html[data-abh-theme="dark"] #abh-library-journal-modal .abh-library-journal > bu
    own casing (text-transform:none) the same way the note textarea does. */
 #abh-library-journal-modal .abh-library-note-hint{margin:2px 0 0;color:#b42318;font-size:.82rem;line-height:1.35;text-transform:none;}
 #abh-library-journal-modal .abh-library-note-row.is-invalid .abh-library-note-input{border-color:#d92d20 !important;box-shadow:0 0 0 1px rgba(217,45,32,.3);}
+/* A star is the way into the journal, not the rating itself, so the row carries
+   a tooltip that says so: "Save to rate". It is the same bubble the share
+   buttons in the header row draw (navy on the light theme, gold on the dark),
+   hung under the stars so it clears the poster and the title. The row is a flex
+   container, so the bubble is absolutely positioned -- that keeps it out of the
+   star layout -- and focus-within reveals it for a keyboard tab as hover does
+   for a pointer. */
+.abh-member-stars[data-tooltip]{position:relative}
+.abh-member-stars[data-tooltip]::after{content:attr(data-tooltip);position:absolute;top:calc(100% + 8px);left:50%;transform:translateX(-50%);padding:5px 9px;border-radius:6px;background:#2A4657;color:#fff;font-size:.75rem;font-weight:500;line-height:1.25;letter-spacing:0;text-transform:none;white-space:nowrap;pointer-events:none;box-shadow:0 4px 12px rgba(42,70,87,.22);opacity:0;visibility:hidden;transition:opacity .12s ease;z-index:60}
+.abh-member-stars[data-tooltip]:hover::after,.abh-member-stars[data-tooltip]:focus-within::after{opacity:1;visibility:visible}
+html[data-abh-theme="dark"] .abh-member-stars[data-tooltip]::after{background:#F4C15A;color:#1b2a33;box-shadow:0 4px 12px rgba(0,0,0,.35)}
 @media (max-width:768px){
 body.single-movie .abh-library-actions{margin:0 0 8px!important;gap:8px;justify-content:flex-start}
 body.single-movie .abh-library-add-wrap,body.single-movie .abh-library-remove-wrap{width:100%;flex-direction:column;gap:8px}
@@ -885,6 +896,11 @@ body.single-movie .abh-justwatch-more{margin-top:6px}
 body.single-movie .abh-discs{margin-top:8px;padding-top:8px}
 body.single-movie .abh-discs-title{margin:0 0 6px}
 body.single-movie .movie-page-columns,body.single-movie .movie-page-columns--fb-only,body.single-movie .movie-page-columns--tmdb-only{gap:12px!important}
+/* A phone stacks the actions: the pill that saves the journal sits directly
+   under the stars, exactly where the bubble hangs on a wide screen. It moves to
+   the empty space beside the row instead of covering the button the tooltip is
+   asking the member to press. */
+.abh-member-stars[data-tooltip]::after{top:50%;left:calc(100% + 10px);transform:translateY(-50%)}
 }
 #abh-remove-confirm .abh-confirm-cancel{text-decoration:none!important;}
 #abh-remove-confirm .abh-confirm-cancel:hover,#abh-remove-confirm .abh-confirm-cancel:focus{text-decoration:none!important;}
@@ -1787,33 +1803,6 @@ document.addEventListener("DOMContentLoaded", function () {
     syncWatchedFields(form);
   }
 
-  // The stars in the actions box are the page's own copy of the saved rating,
-  // so the editor reads its opening value back out of them rather than trusting
-  // the star that opened it: a member who taps a star to get at their notes
-  // means to keep the rating they already gave.
-  function memberStarsRating() {
-    var stars = document.querySelector(".abh-member-stars");
-    if (!stars) return 0;
-    var on = stars.querySelector('.abh-guest-star[aria-checked="true"]');
-    var n = on ? parseInt(on.getAttribute("data-rating"), 10) || 0 : 0;
-    return n >= 1 && n <= 5 ? n : 0;
-  }
-
-  function syncMemberStars(item) {
-    var stars = document.querySelector(".abh-member-stars");
-    if (!stars || !item) return;
-    if (item.entry_id) stars.setAttribute("data-entry-id", String(item.entry_id));
-    stars.setAttribute("data-watched", item.watched ? "1" : "0");
-    if (typeof item.notes === "string") stars.setAttribute("data-notes", item.notes);
-    if (Array.isArray(item.viewings)) stars.setAttribute("data-viewings", JSON.stringify(item.viewings));
-    var rating = parseInt(item.rating, 10) || 0;
-    stars.querySelectorAll(".abh-guest-star").forEach(function (btn) {
-      var n = parseInt(btn.getAttribute("data-rating"), 10);
-      btn.classList.toggle("is-on", n <= rating);
-      btn.setAttribute("aria-checked", n === rating ? "true" : "false");
-    });
-  }
-
   function openJournal(context, item) {
     fillJournal(item || null, context || "add");
     if (!journalModal) return;
@@ -2052,8 +2041,18 @@ document.addEventListener("DOMContentLoaded", function () {
       var editMatch = window.location.pathname.match(/\/entry\/(\d+)/);
       if (editMatch) entryId = editMatch[1];
     }
+    openEntryJournal(entryId, null);
+  });
+
+  // Opens the journal of a saved film from the entry itself, so notes, viewings
+  // and the watched status come from the server rather than from the page. seed
+  // is the star a member tapped on a film they have not rated yet: it only fills
+  // a rating the entry does not have, and a tap means they have watched it.
+  function openEntryJournal(entryId, seed) {
     if (!entryId) {
-      openJournal("edit", null);
+      // Nothing saved yet, so a star tap is a new journal for that film: the add
+      // sheet opens with the star it landed on.
+      openJournal(seed ? "add" : "edit", seed || null);
       return;
     }
     var body = new URLSearchParams();
@@ -2067,12 +2066,25 @@ document.addEventListener("DOMContentLoaded", function () {
       body: body.toString()
     }).then(function (res) { return res.json(); }).then(function (data) {
       var item = data && data.success && data.data ? data.data.item : null;
-      openJournal("edit", item || { entry_id: parseInt(entryId, 10) || 0 });
+      openJournal("edit", seededEntry(item || { entry_id: parseInt(entryId, 10) || 0 }, seed));
     }).catch(function () {
-      openJournal("edit", { entry_id: parseInt(entryId, 10) || 0 });
+      openJournal("edit", seededEntry({ entry_id: parseInt(entryId, 10) || 0 }, seed));
     });
-  });
+  }
 
+  function seededEntry(item, seed) {
+    if (!seed) return item;
+    // A tap only fills a rating the entry does not have, so a stray tap never
+    // overwrites one the member already saved.
+    if (seed.rating && !item.rating) item.rating = seed.rating;
+    if (seed.watched) item.watched = true;
+    return item;
+  }
+
+  // The writeup shows stars only while the film has no rating from this member.
+  // Tapping one opens the journal on that star; what the member already saved --
+  // notes, viewings, an existing entry -- reaches the sheet through the entry
+  // request, so the page itself carries none of it.
   var memberStars = document.querySelector(".abh-member-stars");
   if (memberStars) {
     memberStars.addEventListener("click", function (e) {
@@ -2080,22 +2092,26 @@ document.addEventListener("DOMContentLoaded", function () {
       if (!star) return;
       e.preventDefault();
       var next = parseInt(star.getAttribute("data-rating"), 10) || 0;
-      var viewings = [];
-      try { viewings = JSON.parse(memberStars.getAttribute("data-viewings") || "[]"); } catch (err) { viewings = []; }
-      if (!Array.isArray(viewings)) viewings = [];
+      if (!next) return;
       var entryId = memberStars.getAttribute("data-entry-id") || "";
-      var saved = memberStarsRating();
-      openJournal(entryId && entryId !== "0" ? "edit" : "add", {
-        entry_id: parseInt(entryId, 10) || 0,
-        tmdb: memberStars.getAttribute("data-tmdb") || pageTmdb || "",
-        watched: true,
-        // A saved rating wins over the tap; only a film with no rating yet takes
-        // the star the member picked to open the editor with.
-        rating: saved || next,
-        notes: memberStars.getAttribute("data-notes") || "",
-        viewings: viewings
-      });
+      // A tap means the member has watched the film, and the star they landed on
+      // is the rating the journal opens with.
+      openEntryJournal(entryId && entryId !== "0" ? entryId : "", { rating: next, watched: true });
     });
+  }
+
+  // A save either gives the film a rating -- and the page then has no unrated
+  // film left to offer stars for -- or leaves it unrated behind a saved journal,
+  // which the row must point at so the next tap opens that entry instead of a
+  // blank one.
+  function syncMemberStars(item) {
+    var stars = document.querySelector(".abh-member-stars");
+    if (!stars || !item) return;
+    if (item.rating) {
+      stars.remove();
+      return;
+    }
+    if (item.entry_id) stars.setAttribute("data-entry-id", String(item.entry_id));
   }
 
   if (document.body.classList.contains("single-movie")) {
