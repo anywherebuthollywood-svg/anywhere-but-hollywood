@@ -44,10 +44,13 @@ the check.
 Live is not a copy of this repo, so deploy the file you changed rather than the
 folder it lives in. The visitor half of the sources work -- `claude-draft.php`,
 `dark-mode.css` and `movie-page.php` -- is committed and merged into `main`. The
-latest deploy -- the stars' Clear in a journal sheet's viewing row turns gold on
-hover like the date Clear beside it, which it never did because the sheet's id
-in its base rule beat its own bare-class hover -- is tagged
-`live-2026-10-28-clear-hover`; the catalog-search deploy remains
+latest deploy -- a member's row of empty stars no longer sits bare under a site
+average on a rated film: it carries the guest row's own "Rate this film" label,
+so the second row of stars reads as the way in to rating rather than a second
+copy of the average -- is tagged `live-2026-10-28-member-stars`; the stars' Clear
+deploy remains `live-2026-10-28-clear-hover`, where the sheet's Clear turns gold
+on hover like the date Clear beside it, which it never did because the sheet's id
+in its base rule beat its own bare-class hover; the catalog-search deploy remains
 `live-2026-10-28-catalog-search`; the
 float-and-average deploy remains `live-2026-10-28-float-and-average`; the
 comment-gate deploy remains
