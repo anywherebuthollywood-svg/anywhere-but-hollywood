@@ -42,7 +42,40 @@ add_action(
 );
 
 /**
- * Published writeup Google should keep. Catalog pages and drafts stay out.
+ * A comment a reader left on the film page, once a moderator has approved it.
+ *
+ * A catalog page is TMDB's record poured into this site's template: the synopsis,
+ * the cast and the pressings are all already on the open web, and Google has
+ * them. A reader's own words are the first thing on the page that is ours, so
+ * an approved comment is what a catalog page has to earn before it is allowed
+ * in the index. Pending, spam and trashed comments are not public yet, and a
+ * pingback is another page talking rather than a reader.
+ *
+ * @param int $post_id Movie post ID.
+ * @return bool
+ */
+function abh_movie_has_public_comment( $post_id ) {
+	$post_id = (int) $post_id;
+	if ( $post_id < 1 ) {
+		return false;
+	}
+	$found = get_comments(
+		array(
+			'post_id'       => $post_id,
+			'status'        => 'approve',
+			'type'          => 'comment',
+			'number'        => 1,
+			'fields'        => 'ids',
+			'no_found_rows' => true,
+			'orderby'       => 'none',
+		)
+	);
+	return (bool) $found;
+}
+
+/**
+ * Published writeup Google should keep, and a catalog page a reader has
+ * commented on. Drafts, held writeups and untouched catalog pages stay out.
  *
  * @param int $post_id Movie post ID.
  * @return bool
@@ -53,11 +86,13 @@ function abh_movie_is_indexable( $post_id ) {
 	if ( ! $post || $post->post_type !== 'movie' || $post->post_status !== 'publish' ) {
 		return false;
 	}
-	if ( ! function_exists( 'abh_movie_has_writeup' ) || ! abh_movie_has_writeup( $post_id ) ) {
-		return false;
-	}
+	// The embargo wins over everything: a draft or a held writeup keeps its
+	// page quiet whether or not the film has been discussed.
 	if ( function_exists( 'abh_writeup_is_unpublished' ) && abh_writeup_is_unpublished( $post_id ) ) {
 		return false;
+	}
+	if ( ! function_exists( 'abh_movie_has_writeup' ) || ! abh_movie_has_writeup( $post_id ) ) {
+		return abh_movie_has_public_comment( $post_id );
 	}
 	return true;
 }
@@ -208,11 +243,63 @@ function abh_seo_assign_slug_if_indexable( $post_id ) {
 	if ( $post_id < 1 || get_post_type( $post_id ) !== 'movie' ) {
 		return;
 	}
-	if ( abh_movie_is_indexable( $post_id ) ) {
-		abh_movie_ensure_public_slug( $post_id );
-	}
+	// Not conditional any more. The slug is owed while the page is indexable
+	// and must go back when it stops being one -- the writeup back to draft,
+	// the last comment deleted -- or a noindex page keeps a pretty URL that
+	// competes with the numeric one for no reason.
+	abh_movie_ensure_public_slug( $post_id );
 	delete_transient( 'abh_seo_movie_links' );
 }
+
+/**
+ * Comments are half of the indexable rule, so a comment entering or leaving
+ * the public list has to move the page with it: the first approved comment
+ * gives a catalog page the public slug it never had, and the last one takes
+ * it back.
+ *
+ * @param int $post_id Movie post ID.
+ */
+function abh_seo_comment_changed( $post_id ) {
+	$post_id = (int) $post_id;
+	if ( $post_id < 1 ) {
+		return;
+	}
+	abh_seo_assign_slug_if_indexable( $post_id );
+}
+
+add_action(
+	'comment_post',
+	function ( $comment_id ) {
+		$comment = get_comment( (int) $comment_id );
+		if ( $comment instanceof WP_Comment ) {
+			abh_seo_comment_changed( (int) $comment->comment_post_ID );
+		}
+	}
+);
+
+add_action(
+	'transition_comment_status',
+	function ( $new_status, $old_status, $comment ) {
+		unset( $new_status, $old_status );
+		if ( $comment instanceof WP_Comment ) {
+			abh_seo_comment_changed( (int) $comment->comment_post_ID );
+		}
+	},
+	10,
+	3
+);
+
+add_action(
+	'deleted_comment',
+	function ( $comment_id, $comment = null ) {
+		unset( $comment_id );
+		if ( $comment instanceof WP_Comment ) {
+			abh_seo_comment_changed( (int) $comment->comment_post_ID );
+		}
+	},
+	10,
+	2
+);
 
 add_action(
 	'init',
@@ -830,44 +917,44 @@ add_filter(
 		if ( $post_type !== 'movie' ) {
 			return $args;
 		}
-		$args['meta_query'] = array(
-			'relation' => 'AND',
-			array(
-				'key'     => 'abh_editorial',
-				'value'   => '',
-				'compare' => '!=',
-			),
-			array(
-				'relation' => 'OR',
-				array(
-					'key'     => 'abh_writeup_draft',
-					'compare' => 'NOT EXISTS',
-				),
-				array(
-					'key'     => 'abh_writeup_draft',
-					'value'   => '1',
-					'compare' => '!=',
-				),
-			),
-			array(
-				'relation' => 'OR',
-				array(
-					'key'     => 'abh_writeup_hold_until',
-					'compare' => 'NOT EXISTS',
-				),
-				array(
-					'key'     => 'abh_writeup_hold_until',
-					'value'   => time(),
-					'compare' => '<=',
-					'type'    => 'NUMERIC',
-				),
-			),
-		);
+		$ids              = abh_seo_sitemap_movie_ids();
+		$args['post__in'] = $ids ? $ids : array( 0 );
+		unset( $args['meta_query'] );
 		return $args;
 	},
 	10,
 	2
 );
+
+/**
+ * The movie pages the sitemap advertises, in one query.
+ *
+ * This is `abh_movie_is_indexable()` in SQL: a published film with a writeup
+ * that is neither a draft nor held, or a catalog page a reader has commented
+ * on. Asking it post by post would be a handful of meta reads for every film
+ * on the site and the sitemap is asked for pages of them, so the rule is
+ * written once here instead. Anything that changes it owes this query a look.
+ *
+ * @return array<int,int>
+ */
+function abh_seo_sitemap_movie_ids() {
+	global $wpdb;
+	$ids = $wpdb->get_col(
+		$wpdb->prepare(
+			"SELECT DISTINCT p.ID FROM {$wpdb->posts} p
+			LEFT JOIN {$wpdb->postmeta} ed ON ed.post_id = p.ID AND ed.meta_key = 'abh_editorial' AND TRIM(ed.meta_value) <> ''
+			WHERE p.post_type = 'movie' AND p.post_status = 'publish'
+			AND NOT EXISTS ( SELECT 1 FROM {$wpdb->postmeta} d WHERE d.post_id = p.ID AND d.meta_key = 'abh_writeup_draft' AND d.meta_value = '1' )
+			AND NOT EXISTS ( SELECT 1 FROM {$wpdb->postmeta} h WHERE h.post_id = p.ID AND h.meta_key = 'abh_writeup_hold_until' AND CAST(h.meta_value AS SIGNED) > %d )
+			AND (
+				ed.post_id IS NOT NULL
+				OR EXISTS ( SELECT 1 FROM {$wpdb->comments} c WHERE c.comment_post_ID = p.ID AND c.comment_approved = '1' AND c.comment_type = 'comment' )
+			)",
+			time()
+		)
+	);
+	return array_map( 'intval', (array) $ids );
+}
 
 /**
  * Title => permalink for published writeups, longest title first.

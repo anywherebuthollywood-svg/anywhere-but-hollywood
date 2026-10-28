@@ -1,5 +1,52 @@
 const { test, expect } = require('@playwright/test');
+const { execFileSync } = require('node:child_process');
 const { openFirstWriteup } = require('./support/nav');
+
+/**
+ * Borrows a published catalog page through WP-CLI so the rule's two states --
+ * no comment, an approved comment -- can be reached on the same film.
+ */
+function wp(action) {
+  const output = execFileSync(
+    'docker',
+    [
+      'exec',
+      '-e',
+      `ABH_TEST_ACTION=${action}`,
+      'devkinsta_fpm',
+      'wp',
+      '--allow-root',
+      '--path=/www/kinsta/public/anywherebuthollywood',
+      'eval-file',
+      '/www/kinsta/public/anywherebuthollywood/tests/support/seo.php',
+    ],
+    { encoding: 'utf8' },
+  );
+  const line = output.split('\n').find((row) => row.startsWith('ABH_JSON:'));
+  if (!line) {
+    throw new Error(output);
+  }
+  return JSON.parse(line.slice('ABH_JSON:'.length));
+}
+
+const fixtureAvailable = (() => {
+  try {
+    execFileSync('docker', ['exec', 'devkinsta_fpm', 'wp', '--allow-root', '--version'], { stdio: 'ignore' });
+    return true;
+  } catch (error) {
+    return false;
+  }
+})();
+
+async function robotsOf(page) {
+  return (await page.locator('meta[name="robots"]').getAttribute('content')) || '';
+}
+
+async function canonicalPath(page) {
+  const href = await page.locator('link[rel="canonical"]').getAttribute('href');
+  return href ? new URL(href).pathname : '';
+}
+
 
 async function schemaOfType(page, type) {
   const blocks = await page.locator('script[type="application/ld+json"]').allTextContents();
@@ -190,5 +237,55 @@ test.describe('empty archives and utility pages', { tag: '@anonymous' }, () => {
     const xml = await (await request.get('/wp-sitemap.xml')).text();
     expect(xml).not.toContain('wp-sitemap-users');
     expect(xml).toContain('wp-sitemap-posts-movie-1.xml');
+  });
+});
+
+test.describe('a catalog page earns its place in the index', { tag: '@anonymous' }, () => {
+  test('a pending comment changes nothing; an approved one opens the page and the sitemap', async ({
+    page,
+    request,
+  }) => {
+    test.skip(!fixtureAvailable, 'Needs the DevKinsta docker CLI to borrow a catalog page.');
+
+    const borrowed = wp('comment');
+    test.skip(Boolean(borrowed.error), borrowed.error || '');
+
+    try {
+      expect(borrowed.indexable, 'a catalog page with no approved comment stays out').toBe(false);
+      expect(borrowed.slug, 'and it has no public slug to be found at').toBe('');
+
+      const before = await page.goto(borrowed.url);
+      expect(before.status()).toBe(200);
+      expect(await robotsOf(page)).toContain('noindex');
+      expect(await canonicalPath(page)).toBe(new URL(borrowed.url).pathname);
+
+      const beforeXml = await (await request.get('/wp-sitemap-posts-movie-1.xml')).text();
+      expect(beforeXml, 'the sitemap and the noindex have to agree').not.toContain(`/movie/${borrowed.id}/`);
+
+      const approved = wp('approve');
+      expect(approved.indexable, "a reader's approved comment is the page's own content").toBe(true);
+      expect(approved.slug).not.toBe('');
+      expect(approved.in_sitemap).toBe(true);
+
+      const after = await page.goto(borrowed.url);
+      expect(after.status()).toBe(200);
+      expect(new URL(page.url()).pathname, 'the film now answers at its own name').toBe(
+        `/movie/${approved.slug}/`,
+      );
+      expect(await robotsOf(page)).not.toContain('noindex');
+      expect(await canonicalPath(page)).toBe(`/movie/${approved.slug}/`);
+
+      const afterXml = await (await request.get('/wp-sitemap-posts-movie-1.xml')).text();
+      expect(afterXml).toContain(`/movie/${approved.slug}/`);
+    } finally {
+      const cleaned = wp('cleanup');
+      expect(cleaned.removed, 'the probe leaves the film as it found it').toBe(1);
+      expect(cleaned.indexable).toBe(false);
+      expect(cleaned.slug).toBe('');
+    }
+
+    const restored = await page.goto(borrowed.url);
+    expect(restored.status()).toBe(200);
+    expect(await robotsOf(page), 'and the page is quiet again').toContain('noindex');
   });
 });
