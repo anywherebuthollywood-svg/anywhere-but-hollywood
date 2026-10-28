@@ -44,9 +44,10 @@ the check.
 Live is not a copy of this repo, so deploy the file you changed rather than the
 folder it lives in. The visitor half of the sources work -- `claude-draft.php`,
 `dark-mode.css` and `movie-page.php` -- is committed and merged into `main`. The
-latest deploy -- a catalog page an approved comment has landed on may be
-indexed and gets a URL of its own, the library's views name themselves in the
-tab, and the franchise row says Belongs to as the admin field does -- is tagged
+latest deploy -- a playing trailer or note video floats in a window of its own,
+a writeup's stars open the journal rather than repeating a rating, the guest row
+says Rate this film, and the public stars say Site average -- is tagged
+`live-2026-10-28-float-and-average`; the comment-gate deploy remains
 `live-2026-10-28-comment-gate`; the library-naming deploy remains
 `live-2026-10-27-library-naming`; the related-row deploy remains
 `live-2026-10-26-related-row`; the account-icon deploy
