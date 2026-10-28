@@ -829,11 +829,13 @@ html[data-abh-theme="dark"] #abh-library-journal-modal .abh-library-journal > bu
 .abh-library-viewings-list .abh-library-viewing:only-child .abh-library-viewing-remove{display:none;}
 .abh-library-viewing>*{float:none!important;clear:none!important;max-width:none!important;}
 .abh-library-viewing-date-label{grid-area:date-label;display:flex!important;align-items:center;justify-content:flex-start;gap:8px;position:relative;z-index:1;}
-.abh-library-viewing-today,.abh-library-viewing-clear{margin:0;padding:6px 8px;min-height:38px;min-width:0;border:0;background:transparent;color:#2A4657;font-size:.68rem;font-weight:700;letter-spacing:.04em;text-transform:uppercase;line-height:1;cursor:pointer;position:relative;z-index:2;flex:0 0 auto;touch-action:manipulation;white-space:nowrap;}
-.abh-library-viewing-today:hover,.abh-library-viewing-today:focus,.abh-library-viewing-today:focus-visible,.abh-library-viewing-clear:hover,.abh-library-viewing-clear:focus,.abh-library-viewing-clear:focus-visible{color:#B67818;outline:none;}
-/* Clear sits right after Today, so it keeps the label's own gap instead of
-   adding a second padding worth of space between the two. */
-.abh-library-viewing-clear{padding-left:0;}
+.abh-library-viewing-today{margin:0;padding:6px 8px;min-height:38px;min-width:0;border:0;background:transparent;color:#2A4657;font-size:.68rem;font-weight:700;letter-spacing:.04em;text-transform:uppercase;line-height:1;cursor:pointer;position:relative;z-index:2;flex:0 0 auto;touch-action:manipulation;white-space:nowrap;}
+.abh-library-viewing-today:hover,.abh-library-viewing-today:focus,.abh-library-viewing-today:focus-visible{color:#B67818;outline:none;}
+/* Clear wears the rating's Clear clothes -- 12px, 600, muted, underlined -- so
+   the sheet has one Clear and not two. Its padding is only there to keep a
+   38px tap target beside Today, which a bare 12px line would not. */
+.abh-library-viewing-clear{margin:0;padding:13px 8px 13px 0;border:0;background:transparent;color:#6b7c86;font-size:12px;font-weight:600;line-height:1;letter-spacing:normal;text-transform:none;text-decoration:underline;text-underline-offset:2px;cursor:pointer;position:relative;z-index:2;flex:0 0 auto;touch-action:manipulation;white-space:nowrap;appearance:none;-webkit-appearance:none;box-shadow:none;}
+.abh-library-viewing-clear:hover,.abh-library-viewing-clear:focus,.abh-library-viewing-clear:focus-visible{color:#B67818;outline:none;}
 .abh-library-viewing-clear[hidden]{display:none!important;}
 .abh-library-viewing-date-label{width:auto!important;margin:0;padding:0;font-size:.68rem;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:#7a8b95;}
 .abh-library-viewing-date-input{grid-area:date-input;display:flex!important;gap:6px;align-items:stretch;min-width:0;}

@@ -1396,8 +1396,15 @@ html[data-abh-theme="dark"] .abh-library-viewings-head {
   color: var(--abh-muted) !important;
 }
 
-html[data-abh-theme="dark"] .abh-library-viewing-today,
-html[data-abh-theme="dark"] .abh-library-viewing-clear {
+html[data-abh-theme="dark"] .abh-library-viewing-today {
+  color: var(--abh-gold) !important;
+}
+
+/* The date Clear keeps the rating Clear's muted ink in dark mode too, which is
+   what "the same Clear" means here; only hover warms it. */
+html[data-abh-theme="dark"] .abh-library-viewing-clear:hover,
+html[data-abh-theme="dark"] .abh-library-viewing-clear:focus,
+html[data-abh-theme="dark"] .abh-library-viewing-clear:focus-visible {
   color: var(--abh-gold) !important;
 }
 
