@@ -1400,8 +1400,9 @@ html[data-abh-theme="dark"] .abh-library-viewing-today {
   color: var(--abh-gold) !important;
 }
 
-/* The date Clear keeps the rating Clear's muted ink in dark mode too, which is
-   what "the same Clear" means here; only hover warms it. */
+/* Both Clears warm to gold on hover and on keyboard focus. */
+html[data-abh-theme="dark"] .abh-library-rating-clear:hover,
+html[data-abh-theme="dark"] .abh-library-rating-clear:focus-visible,
 html[data-abh-theme="dark"] .abh-library-viewing-clear:hover,
 html[data-abh-theme="dark"] .abh-library-viewing-clear:focus,
 html[data-abh-theme="dark"] .abh-library-viewing-clear:focus-visible {

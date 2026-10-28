@@ -835,7 +835,7 @@ html[data-abh-theme="dark"] #abh-library-journal-modal .abh-library-journal > bu
    the sheet has one Clear and not two. Its padding is only there to keep a
    38px tap target beside Today, which a bare 12px line would not. */
 .abh-library-viewing-clear{margin:0;padding:13px 8px 13px 0;border:0;background:transparent;color:#6b7c86;font-size:12px;font-weight:600;line-height:1;letter-spacing:normal;text-transform:none;text-decoration:underline;text-underline-offset:2px;cursor:pointer;position:relative;z-index:2;flex:0 0 auto;touch-action:manipulation;white-space:nowrap;appearance:none;-webkit-appearance:none;box-shadow:none;}
-.abh-library-viewing-clear:hover,.abh-library-viewing-clear:focus,.abh-library-viewing-clear:focus-visible{color:#B67818;outline:none;}
+.abh-library-viewing-clear:hover,.abh-library-viewing-clear:focus,.abh-library-viewing-clear:focus-visible{color:#D48B1F;outline:none;}
 .abh-library-viewing-clear[hidden]{display:none!important;}
 .abh-library-viewing-date-label{width:auto!important;margin:0;padding:0;font-size:.68rem;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:#7a8b95;}
 .abh-library-viewing-date-input{grid-area:date-input;display:flex!important;gap:6px;align-items:stretch;min-width:0;}

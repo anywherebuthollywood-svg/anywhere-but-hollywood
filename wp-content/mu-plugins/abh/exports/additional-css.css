@@ -4094,9 +4094,13 @@ body.single-movie .abh-library-actions button.abh-remove-library:focus {
   text-underline-offset: 2px;
 }
 
+/* The sheet's base rule above carries the modal's id, so a bare class hover
+   loses to it and the gold never showed; the hover names the modal too. */
+#abh-library-journal-modal .abh-library-rating-clear:hover,
+#abh-library-journal-modal .abh-library-rating-clear:focus-visible,
 .abh-library-rating-clear:hover,
 .abh-library-rating-clear:focus-visible {
-  color: #2A4657;
+  color: #D48B1F;
   background: transparent !important;
 }
 
