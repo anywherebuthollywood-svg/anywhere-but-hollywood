@@ -537,35 +537,81 @@ test.describe('member', () => {
     await expect(log.locator('.abh-log-cal-rating [role="img"]').first()).toHaveAttribute('aria-label', /Rated 4\.0 out of 5/);
   });
 
-  test('the editor opens on the saved rating, not the star that opened it', async ({ page }) => {
+  test('a writeup offers empty stars until the film has a rating', async ({ page }) => {
+    wp('reset');
     await signIn(page, MEMBER);
     await openWriteup(page, 0);
-    const stars = page.locator('.abh-member-stars .abh-guest-star');
+
+    // Rating belongs to the private journal, so a writeup never repeats the
+    // rating a member gave. An unrated film still carries the stars, all empty,
+    // because tapping one is the page's way into the journal's rating.
+    await expect(page.locator('.abh-library-actions')).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Save to library' })).toBeVisible();
+    await expect(page.locator('.abh-rate-label')).toHaveCount(0);
+    const stars = page.locator('.abh-member-stars');
+    await expect(stars).toBeVisible();
+    await expect(stars.locator('.abh-guest-star')).toHaveCount(5);
+    await expect(stars.locator('.abh-guest-star.is-on')).toHaveCount(0);
+    // The row says what a star does before it is tapped: it opens the journal,
+    // and nothing is rated until that sheet is saved.
+    await expect(stars).toHaveAttribute('data-tooltip', 'Save to rate');
+    await expect.poll(() => stars.evaluate((el) => getComputedStyle(el, '::after').content)).toBe('"Save to rate"');
+    await stars.hover();
+    await expect.poll(() => stars.evaluate((el) => getComputedStyle(el, '::after').visibility)).toBe('visible');
+    await expect.poll(() => stars.evaluate((el) => getComputedStyle(el, '::after').opacity)).toBe('1');
+
+    // The star the member taps is the rating the sheet opens with, and a tap
+    // means they have watched the film.
+    await tap(stars.getByRole('radio', { name: '3 stars', exact: true }));
     const modal = page.locator('#abh-library-journal-modal');
-
-    // With no rating saved yet, the star the member tapped is the only rating
-    // on the page, so it seeds the editor.
-    await addToLibrary(page, { watched: true });
-    await expect(stars).toHaveCount(5);
-    await stars.nth(2).click();
     await expect(modal).toBeVisible();
-    await expect(modal.getByRole('radio', { name: '3 stars' })).toHaveAttribute('aria-checked', 'true');
+    await expect(modal.getByRole('radio', { name: '3 stars', exact: true })).toHaveAttribute('aria-checked', 'true');
+    await expect(modal.locator('input[name="watched"][value="1"]')).toBeChecked();
+    await modal.locator('.abh-library-note-input').first().fill('Opening night at the Rio.');
+    await modal.getByRole('button', { name: 'Today' }).click();
     await modal.locator('button[type="submit"]').click();
-    await expect(modal).toBeHidden();
-    await expect(stars.nth(2)).toHaveAttribute('aria-checked', 'true');
 
-    // Now that the film has a rating, a tap on another star only opens the
-    // editor: the rating the member already gave is what the sheet starts from,
-    // so a tap meant to reach their notes cannot quietly rewrite it.
-    await tap(stars.first());
+    // Saving that rating takes the stars away: the page has no unrated film
+    // left to offer them for.
+    await expect(page.getByRole('link', { name: 'View Entry' })).toBeVisible({ timeout: 15_000 });
+    await expect(page.locator('.abh-member-stars')).toHaveCount(0);
+    await page.getByRole('link', { name: 'View Entry' }).click();
+    await expect(page.locator('.movie-rating [role="img"]')).toHaveAttribute('aria-label', /Rated 3\.0 out of 5/);
+  });
+
+  test('stars on a saved but unrated film reach that journal', async ({ page }) => {
+    wp('reset');
+    await signIn(page, MEMBER);
+    await openWriteup(page, 1);
+
+    // A member can log a viewing without rating it, and the writeup keeps
+    // offering the stars until they do.
+    await page.getByRole('button', { name: 'Save to library' }).click();
+    const modal = page.locator('#abh-library-journal-modal');
     await expect(modal).toBeVisible();
-    await expect(modal.getByRole('radio', { name: '3 stars' })).toHaveAttribute('aria-checked', 'true');
-    await expect(modal.getByRole('radio', { name: '1 star' })).toHaveAttribute('aria-checked', 'false');
-    await modal.getByRole('button', { name: 'Close' }).click();
-    await expect(modal).toBeHidden();
-    // Closing without saving leaves the page stars on the saved rating too.
-    await expect(stars.first()).toHaveAttribute('aria-checked', 'false');
-    await expect(stars.nth(2)).toHaveAttribute('aria-checked', 'true');
+    await modal.locator('label.abh-library-watched').click();
+    await modal.locator('.abh-library-note-input').first().fill('Logged without a rating.');
+    await modal.getByRole('button', { name: 'Today' }).click();
+    await modal.locator('button[type="submit"]').click();
+    await expect(page.getByRole('link', { name: 'View Entry' })).toBeVisible({ timeout: 15_000 });
+
+    const stars = page.locator('.abh-member-stars');
+    await expect(stars).toBeVisible();
+    await expect(stars.locator('.abh-guest-star.is-on')).toHaveCount(0);
+    // A saved journal that still has no rating keeps the tooltip too: the stars
+    // are still only a way in, not a rating already given.
+    await expect(stars).toHaveAttribute('data-tooltip', 'Save to rate');
+    await tap(stars.getByRole('radio', { name: '4 stars', exact: true }));
+    await expect(modal).toBeVisible();
+    await expect(modal.getByRole('radio', { name: '4 stars', exact: true })).toHaveAttribute('aria-checked', 'true');
+    // The saved note proves the sheet came from the entry, not from the page:
+    // the row names the entry, and the journal reads it from the server.
+    await expect(modal.locator('.abh-library-note-input').first()).toHaveValue('Logged without a rating.');
+
+    await modal.locator('button[type="submit"]').click();
+    await expect(page.locator('.abh-member-stars')).toHaveCount(0);
+    await page.reload();
+    await expect(page.locator('.abh-member-stars')).toHaveCount(0);
   });
 
   test('notes repeat, keep a live link, and name the video on Play', async ({ page }) => {
