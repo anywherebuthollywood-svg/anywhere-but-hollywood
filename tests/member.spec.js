@@ -86,10 +86,12 @@ async function rateMovie(page, stars) {
 }
 
 function averageCopy(avg, count) {
+  // The public stars are the site's own average of member ratings, and the
+  // label says so: a visitor should not read them as a critic or TMDB score.
   const word = count === 1 ? 'rating' : 'ratings';
   return {
-    label: `${avg} average · ${count} ${word}`,
-    aria: `Average rating ${avg} out of 5 from ${count} ${word}`,
+    label: `Site average ${avg} · ${count} ${word}`,
+    aria: `Site average ${avg} out of 5 from ${count} ${word}`,
   };
 }
 

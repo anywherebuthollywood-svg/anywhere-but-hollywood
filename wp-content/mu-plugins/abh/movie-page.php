@@ -137,13 +137,16 @@ function abh_avg_rating_markup( $tmdb = "" ) {
 	$count   = $stats["count"];
 	$pct     = max( 0, min( 100, ( $avg / 5 ) * 100 ) );
 	$stars   = str_repeat( abh_star_svg(), 5 );
+	// The stars on a public page are this site's own average of member ratings,
+	// not a critic score or a figure lifted from TMDB, so the label says whose
+	// number it is before it says what the number is.
 	$label   = sprintf(
-		_n( "%s average · %s rating", "%s average · %s ratings", $count ),
+		_n( "Site average %s · %s rating", "Site average %s · %s ratings", $count ),
 		number_format_i18n( $avg, 1 ),
 		number_format_i18n( $count )
 	);
 	$aria    = sprintf(
-		_n( "Average rating %s out of 5 from %s rating", "Average rating %s out of 5 from %s ratings", $count ),
+		_n( "Site average %s out of 5 from %s rating", "Site average %s out of 5 from %s ratings", $count ),
 		number_format_i18n( $avg, 1 ),
 		number_format_i18n( $count )
 	);
