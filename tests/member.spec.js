@@ -158,6 +158,24 @@ test.describe('member', () => {
     await expect(page.getByRole('navigation', { name: 'Library view' })).toBeVisible();
   });
 
+  test('the library, the log and the collection each name themselves in the title', async ({ page }) => {
+    await signIn(page, MEMBER);
+
+    // One shortcode, three views: the tab, a bookmark and a shared link all
+    // used to say whichever page they were on, never which view.
+    await page.goto('/library/');
+    await expect(page).toHaveTitle(/^(My )?Library\b/);
+
+    await page.goto('/library/?view=viewings');
+    await expect(page).toHaveTitle(/^Log\b/);
+
+    await page.goto('/library/?view=collection');
+    await expect(page).toHaveTitle(/^Collection\b/);
+
+    await page.goto('/library/?view=missing');
+    await expect(page).toHaveTitle(/^Missing editions\b/);
+  });
+
   test('a member can add, open, and remove a library entry', async ({ page }) => {
     await signIn(page, MEMBER);
     const title = await openWriteup(page, 0);

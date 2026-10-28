@@ -55,6 +55,32 @@ function abh_library_is_catalog_view() {
 }
 }
 
+/**
+ * The shelf, the log and the collection share one shortcode across three
+ * pages, so the document title came from whichever page the reader opened
+ * rather than from the view in front of them: the collection tab said
+ * "Library", and a bookmark saved there came back as the shelf.
+ *
+ * The view names the page. A plain library URL keeps its own page title, and
+ * so does a single entry, which is a note rather than the shelf.
+ */
+add_filter(
+	'document_title_parts',
+	function ( $parts ) {
+		if ( ! is_page( abh_library_pages() ) || abh_library_is_entry() ) {
+			return $parts;
+		}
+		if ( abh_library_is_collection_view() ) {
+			$parts['title'] = 'Collection';
+		} elseif ( abh_library_is_missing_view() ) {
+			$parts['title'] = 'Missing editions';
+		} elseif ( abh_library_is_viewings_view() ) {
+			$parts['title'] = 'Log';
+		}
+		return $parts;
+	}
+);
+
 if ( ! function_exists( 'abh_library_login_url' ) ) {
 /**
  * Where a signed-out visitor is sent when they ask for the personal library.

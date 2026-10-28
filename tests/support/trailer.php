@@ -43,6 +43,11 @@ function abh_test_trailer_pick_movie() {
 	);
 	foreach ( $q->posts as $id ) {
 		$id = (int) $id;
+		// A writeup, not a catalog page a comment has opened: the trailer
+		// tests borrow a film page that has prose of its own.
+		if ( function_exists( 'abh_movie_has_writeup' ) && ! abh_movie_has_writeup( $id ) ) {
+			continue;
+		}
 		if ( function_exists( 'abh_movie_is_indexable' ) && ! abh_movie_is_indexable( $id ) ) {
 			continue;
 		}

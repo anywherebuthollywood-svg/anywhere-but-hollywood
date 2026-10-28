@@ -974,3 +974,31 @@ JS;
 	},
 	100
 );
+
+/**
+ * Retire the customizer's "My Collection" button.
+ *
+ * It pointed at /collection/?sort=recent, which the site no longer answers, and
+ * the mods belong to the theme this site left behind -- so it was a dead link
+ * waiting for the day that theme is previewed again. The library pill in the
+ * menu bar is the way in now. Cleared once under a guard option rather than on
+ * every request, because the mods are a database row, not a file.
+ */
+add_action(
+	'init',
+	function () {
+		if ( '1' === (string) get_option( 'abh_header_button_retired' ) ) {
+			return;
+		}
+		$mods = get_option( 'theme_mods_minimalist-blogger-x' );
+		if ( is_array( $mods ) ) {
+			foreach ( array( 'navigation_large_rightalignedbutton_text', 'navigation_large_rightalignedbutton_link', 'navigation_large_rightalignedbutton_link_targetblank' ) as $key ) {
+				unset( $mods[ $key ] );
+			}
+			update_option( 'theme_mods_minimalist-blogger-x', $mods );
+		}
+		update_option( 'abh_header_button_retired', '1', false );
+	},
+	30
+);
+

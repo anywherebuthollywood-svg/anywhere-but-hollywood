@@ -24,8 +24,10 @@ pages that no one needs in an index are indexable and listed in a sitemap.
 
 The sitemap and the `noindex` agree, and that is the part worth keeping. The
 movie sitemap is filtered by `wp_sitemaps_posts_query_args` in `seo.php` to
-posts with an editorial, no draft flag and no hold, so a published catalog page
-with no writeup never appears in it — `/movie/11986/` is `noindex, follow`
+posts with an editorial, no draft flag and no hold, plus — since 28 October — a
+catalog page an approved comment has landed on (see *A commented catalog page*
+below), so a published catalog page nobody has written up or talked about never
+appears in it — `/movie/11986/` is `noindex, follow`
 while `/movie/house-1977/` is listed and indexable. `www` redirects to the apex,
 `/index.php` redirects to `/`, a movie without its trailing slash redirects to
 the slashed URL, and `/home`, `/front`, `/about-us`, `/library-2`,
@@ -285,7 +287,57 @@ brand competes with three large entities on the word *anywhere*.
 7. Everything past that needs Google to have indexed something: which queries
    land, which writeups get impressions without clicks, and whether
    `/movie-index/` spends crawl budget on catalog pages that are noindex by
-   design.
+   design (the ones a reader has commented on are indexable now, so part of that
+   budget goes to pages with something of their own on them).
+
+## A commented catalog page
+
+A catalog page is TMDB's record poured into this site's template: the synopsis,
+the cast and the pressings are all on the open web already, which is why the
+whole catalog was kept out of the index. That is still the default, and it now
+has one exception — **a catalog page an approved comment has landed on is
+indexable**, because the comment is the first thing on it that is this site's
+own words. Commenting needs an account and comments are moderated, so the page
+is not being opened to drive-by spam: it earns the exception by carrying unique
+data.
+
+One fact decides all of it. `abh_movie_is_indexable()` in `seo.php` asks
+`abh_movie_has_public_comment()` when the film has no writeup. Pending, spam
+and trashed comments are not public and do not count; a pingback is somebody
+else's page talking; and a draft or held writeup keeps its page quiet whether or
+not the film has been discussed — the embargo comes first.
+
+- **Robots.** `max-image-preview:large, noindex, follow` until the comment is
+  approved, `max-image-preview:large` after.
+- **The sitemap.** `abh_seo_sitemap_movie_ids()` writes the same rule as one SQL
+  query, because asking it post by post would be several meta reads for every
+  film on the site. The movie sitemap lists the page from the moment the rule
+  does, and drops it when the last comment goes.
+- **The URL.** The first approved comment mints the public slug a catalog page
+  never had — `/movie/46175/` becomes `/movie/daughters-of-darkness-1971/` — and
+  the numeric URL 301s to it. Deleting the last comment gives the slug back and
+  the film answers at its numeric URL again. `comment_post`,
+  `transition_comment_status` and `deleted_comment` all call
+  `abh_seo_assign_slug_if_indexable()`, which now runs unconditionally instead
+  of only when the page is indexable, so a page that stops being indexable stops
+  wearing a pretty URL too.
+- **The canonical.** The page itself either way, so a crawler that found it
+  while it was quiet is told the same thing it will be told later.
+
+Walked on DevKinsta on 28 October 2026 on film 46175 (*Daughters of Darkness*:
+no writeup, no comments, comments open), starting with a comment held for
+moderation — `noindex, follow` and absent from `wp-sitemap-posts-movie-1.xml`.
+Approved: the slug above, the numeric URL 301 to it, no `noindex`, a
+self-canonical, and one more URL in the movie sitemap. Comment deleted: the
+numeric URL is 200 with `noindex, follow` again, the slug gone, the sitemap back
+where it started. `tests/seo.spec.js` walks those three states through
+`tests/support/seo.php`, which borrows a catalog page and puts it back exactly
+as it found it.
+
+What this does not do is decide that a film is worth indexing on one comment.
+That is the bet: one is enough. Pushing a commented page at other readers so
+they can join it — the next piece of this — is what would make a second comment
+likely rather than hoped for.
 
 ## How this was measured
 
