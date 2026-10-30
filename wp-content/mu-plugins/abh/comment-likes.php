@@ -42,6 +42,41 @@ add_action(
 );
 
 /**
+ * An account that goes takes its likes with it: a like row would keep a comment
+ * counting a reader who no longer exists, and nobody could ever unlike it.
+ */
+function abh_comment_likes_delete_for_user( $user_id ) {
+	global $wpdb;
+	$user_id = (int) $user_id;
+	if ( $user_id < 1 ) {
+		return 0;
+	}
+	return (int) $wpdb->delete( abh_comment_likes_table(), array( 'user_id' => $user_id ), array( '%d' ) );
+}
+
+add_action( 'deleted_user', 'abh_comment_likes_delete_for_user' );
+// Multisite reaches its own hook, and only some of its paths fire the other.
+add_action( 'wpmu_delete_user', 'abh_comment_likes_delete_for_user' );
+
+/**
+ * Sweeps likes left by accounts that no longer exist. Run it on demand:
+ *   wp eval 'echo abh_comment_likes_delete_orphan_rows();'
+ */
+function abh_comment_likes_delete_orphan_rows() {
+	global $wpdb;
+	$ids = $wpdb->get_col(
+		'SELECT c.id FROM ' . abh_comment_likes_table() . ' c
+		LEFT JOIN ' . $wpdb->users . ' u ON u.ID = c.user_id
+		WHERE c.user_id < 1 OR u.ID IS NULL'
+	);
+	$deleted = 0;
+	foreach ( (array) $ids as $id ) {
+		$deleted += (int) $wpdb->delete( abh_comment_likes_table(), array( 'id' => (int) $id ), array( '%d' ) );
+	}
+	return $deleted;
+}
+
+/**
  * @param int $comment_id Comment ID.
  * @return int
  */

@@ -1038,7 +1038,7 @@ test.describe('member', () => {
       throw new Error(rater.error);
     }
     // The throwaway account holds the film's only rating, so nothing but its
-    // deletion can move the average.
+    // deletion can move the average. It also left a like and a follow behind.
     expect(rater.stats.count).toBe(1);
     expect(rater.viewings).toBe(1);
 
@@ -1053,6 +1053,13 @@ test.describe('member', () => {
       expect(after.viewings_left).toBe(0);
       expect(after.stats.count).toBe(0);
       expect(after.meta.count).toBe(0);
+      // The other two tables holding a member by id go with the account, and
+      // the follower list cached for the member they followed is dropped.
+      expect(after.likes_before).toBeGreaterThan(0);
+      expect(after.likes_left).toBe(0);
+      expect(after.follows_before).toBe(1);
+      expect(after.follows_left).toBe(0);
+      expect(after.cache_busted).toBe(1);
 
       // The query string keeps any page cache from answering with the old HTML.
       await page.goto(`${rater.path}?after=delete`);
@@ -1072,8 +1079,10 @@ test.describe('member', () => {
     expect(made.stats.count).toBe(1);
 
     const swept = wp('sweep-orphans');
-    expect(swept.swept).toBeGreaterThanOrEqual(1);
+    expect(swept.swept).toBeGreaterThanOrEqual(3);
     expect(swept.rows_left).toBe(0);
+    expect(swept.likes_left).toBe(0);
+    expect(swept.follows_left).toBe(0);
     expect(swept.stats.count).toBe(0);
     expect(swept.meta.count).toBe(0);
   });

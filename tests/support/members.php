@@ -212,15 +212,42 @@ if ( $action === 'temp-rater' ) {
 		echo "\nABH_JSON:" . wp_json_encode( array( 'error' => $row->get_error_message() ) ) . "\n";
 		return;
 	}
+	// The same account also leaves a like and a follow behind, which are the
+	// other two tables that hold a member by id.
+	$comment_id = (int) $wpdb->get_var(
+		"SELECT c.comment_ID FROM {$wpdb->comments} c
+		INNER JOIN {$wpdb->posts} p ON p.ID = c.comment_post_ID
+		WHERE c.comment_approved = '1' AND p.post_type = 'movie'
+		ORDER BY c.comment_ID DESC LIMIT 1"
+	);
+	if ( $comment_id > 0 && function_exists( 'abh_comment_like_toggle' ) ) {
+		abh_comment_like_toggle( $comment_id, (int) $user_id );
+	}
+	$followed = get_user_by( 'login', 'abhplay2' );
+	if ( $followed ) {
+		$wpdb->insert(
+			abh_follows_table(),
+			array(
+				'follower_id' => (int) $user_id,
+				'followed_id' => (int) $followed->ID,
+				'created_at'  => current_time( 'mysql', true ),
+			)
+		);
+		if ( function_exists( 'abh_follow_bust' ) ) {
+			abh_follow_bust( (int) $followed->ID );
+		}
+	}
 	$path = wp_parse_url( (string) get_permalink( $post_id ), PHP_URL_PATH );
 	echo "\nABH_JSON:" . wp_json_encode(
 		array(
-			'user_id'  => (int) $user_id,
-			'tmdb_id'  => $tmdb,
-			'row_id'   => (int) $row['id'],
-			'path'     => is_string( $path ) ? $path : '',
-			'viewings' => count( abh_library_viewings_for_row( (int) $row['id'] ) ),
-			'stats'    => abh_library_avg_rating_query( $tmdb ),
+			'user_id'    => (int) $user_id,
+			'tmdb_id'    => $tmdb,
+			'row_id'     => (int) $row['id'],
+			'path'       => is_string( $path ) ? $path : '',
+			'viewings'   => count( abh_library_viewings_for_row( (int) $row['id'] ) ),
+			'stats'      => abh_library_avg_rating_query( $tmdb ),
+			'comment_id' => $comment_id,
+			'followed'   => $followed ? (int) $followed->ID : 0,
 		)
 	) . "\n";
 	return;
@@ -234,6 +261,11 @@ if ( $action === 'delete-temp-rater' ) {
 		'rows_left'       => 0,
 		'viewings_before' => 0,
 		'viewings_left'   => 0,
+		'likes_before'    => 0,
+		'likes_left'      => 0,
+		'follows_before'  => 0,
+		'follows_left'    => 0,
+		'cache_busted'    => 0,
 		'stats'           => array(
 			'avg'   => 0,
 			'count' => 0,
@@ -260,6 +292,23 @@ if ( $action === 'delete-temp-rater' ) {
 			$in                        = implode( ',', array_map( 'intval', (array) $ids ) );
 			$report['viewings_before'] = (int) $wpdb->get_var( "SELECT COUNT(*) FROM {$viewings_table} WHERE library_id IN ({$in})" );
 		}
+		$likes_table = abh_comment_likes_table();
+		$report['likes_before'] = (int) $wpdb->get_var(
+			$wpdb->prepare( "SELECT COUNT(*) FROM {$likes_table} WHERE user_id = %d", $user_id )
+		);
+		$follows_table = abh_follows_table();
+		$report['follows_before'] = (int) $wpdb->get_var(
+			$wpdb->prepare( "SELECT COUNT(*) FROM {$follows_table} WHERE follower_id = %d OR followed_id = %d", $user_id, $user_id )
+		);
+		// Prime the followed member's cached follower list, so the delete has a
+		// cache to bust: without it the profile keeps naming the account that is
+		// about to go.
+		$followed = (int) $wpdb->get_var(
+			$wpdb->prepare( "SELECT followed_id FROM {$follows_table} WHERE follower_id = %d LIMIT 1", $user_id )
+		);
+		if ( $followed ) {
+			abh_follow_ids( $followed, 'in' );
+		}
 		// No helper cleanup: the account goes exactly the way wp-admin deletes
 		// one, so anything still in the tables afterwards is the plugin's fault.
 		$report['deleted']    = wp_delete_user( $user_id ) ? 1 : 0;
@@ -273,6 +322,13 @@ if ( $action === 'delete-temp-rater' ) {
 			$in                      = implode( ',', array_map( 'intval', (array) $ids ) );
 			$report['viewings_left'] = (int) $wpdb->get_var( "SELECT COUNT(*) FROM {$viewings_table} WHERE library_id IN ({$in})" );
 		}
+		$report['likes_left']   = (int) $wpdb->get_var(
+			$wpdb->prepare( "SELECT COUNT(*) FROM {$likes_table} WHERE user_id = %d", $user_id )
+		);
+		$report['follows_left'] = (int) $wpdb->get_var(
+			$wpdb->prepare( "SELECT COUNT(*) FROM {$follows_table} WHERE follower_id = %d OR followed_id = %d", $user_id, $user_id )
+		);
+		$report['cache_busted'] = $followed && false === get_transient( abh_follow_cache_key( $followed, 'in' ) ) ? 1 : 0;
 		if ( $tmdb !== '' ) {
 			$report['tmdb_id'] = $tmdb;
 			$report['stats']   = abh_library_avg_rating_query( $tmdb );
@@ -319,6 +375,36 @@ if ( $action === 'orphan-rating' ) {
 	if ( function_exists( 'abh_refresh_movie_avg_rating' ) ) {
 		abh_refresh_movie_avg_rating( $tmdb );
 	}
+	// The other two tables that hold a member by id get the same ghost, so the
+	// sweep has one of each to find.
+	$likes_table = abh_comment_likes_table();
+	$comment_id  = (int) $wpdb->get_var(
+		"SELECT comment_ID FROM {$wpdb->comments} WHERE comment_approved = '1' ORDER BY comment_ID DESC LIMIT 1"
+	);
+	$wpdb->delete( $likes_table, array( 'user_id' => $orphan ), array( '%d' ) );
+	if ( $comment_id > 0 ) {
+		$wpdb->insert(
+			$likes_table,
+			array(
+				'comment_id' => $comment_id,
+				'user_id'    => $orphan,
+				'created_at' => current_time( 'mysql', true ),
+			)
+		);
+	}
+	$follows_table = abh_follows_table();
+	$wpdb->delete( $follows_table, array( 'follower_id' => $orphan ), array( '%d' ) );
+	$other = get_user_by( 'login', 'abhplay2' );
+	if ( $other ) {
+		$wpdb->insert(
+			$follows_table,
+			array(
+				'follower_id' => $orphan,
+				'followed_id' => (int) $other->ID,
+				'created_at'  => current_time( 'mysql', true ),
+			)
+		);
+	}
 	$path = wp_parse_url( (string) get_permalink( $post_id ), PHP_URL_PATH );
 	echo "\nABH_JSON:" . wp_json_encode(
 		array(
@@ -342,19 +428,31 @@ if ( $action === 'sweep-orphans' ) {
 		)
 	);
 	$swept  = abh_library_delete_orphan_rows();
+	$swept += abh_comment_likes_delete_orphan_rows();
+	$swept += abh_follows_delete_orphan_rows();
 	$report = array(
-		'swept'     => (int) $swept,
-		'rows_left' => (int) $wpdb->get_var(
+		'swept'        => (int) $swept,
+		'rows_left'    => (int) $wpdb->get_var(
 			$wpdb->prepare(
 				'SELECT COUNT(*) FROM ' . abh_library_table() . ' WHERE user_id = %d',
 				$orphan
 			)
 		),
-		'stats'     => array(
+		'likes_left'   => (int) $wpdb->get_var(
+			$wpdb->prepare( 'SELECT COUNT(*) FROM ' . abh_comment_likes_table() . ' WHERE user_id = %d', $orphan )
+		),
+		'follows_left' => (int) $wpdb->get_var(
+			$wpdb->prepare(
+				'SELECT COUNT(*) FROM ' . abh_follows_table() . ' WHERE follower_id = %d OR followed_id = %d',
+				$orphan,
+				$orphan
+			)
+		),
+		'stats'        => array(
 			'avg'   => 0,
 			'count' => 0,
 		),
-		'meta'      => null,
+		'meta'         => null,
 	);
 	if ( $tmdb !== '' ) {
 		$report['stats'] = abh_library_avg_rating_query( $tmdb );

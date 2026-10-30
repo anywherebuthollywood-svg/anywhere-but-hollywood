@@ -134,6 +134,66 @@ function abh_is_following( $follower_id, $followed_id ) {
 	return in_array( $followed_id, abh_follow_ids( $follower_id, "out" ), true );
 }
 
+/**
+ * Drops every follow row an account appears in, and clears the cached lists of
+ * the people it leaves behind.
+ *
+ * A follower row would keep a deleted member in someone's follower count, and
+ * the lists are cached per user for a day, so the other side of each row has to
+ * be busted or the page goes on naming a member who is gone.
+ */
+function abh_follows_delete_for_user( $user_id ) {
+	global $wpdb;
+	$user_id = (int) $user_id;
+	if ( $user_id < 1 ) {
+		return 0;
+	}
+	$table    = abh_follows_table();
+	$affected = $wpdb->get_col(
+		$wpdb->prepare(
+			"SELECT followed_id FROM {$table} WHERE follower_id = %d
+			UNION SELECT follower_id FROM {$table} WHERE followed_id = %d",
+			$user_id,
+			$user_id
+		)
+	);
+	$deleted  = (int) $wpdb->delete( $table, array( 'follower_id' => $user_id ), array( '%d' ) );
+	$deleted += (int) $wpdb->delete( $table, array( 'followed_id' => $user_id ), array( '%d' ) );
+	foreach ( (array) $affected as $other ) {
+		abh_follow_bust( (int) $other );
+	}
+	abh_follow_bust( $user_id );
+	return $deleted;
+}
+
+add_action( 'deleted_user', 'abh_follows_delete_for_user' );
+// Multisite reaches its own hook, and only some of its paths fire the other.
+add_action( 'wpmu_delete_user', 'abh_follows_delete_for_user' );
+
+/**
+ * Sweeps follow rows whose account no longer exists, both directions at once,
+ * and busts the lists of whoever is left. Run it on demand:
+ *   wp eval 'echo abh_follows_delete_orphan_rows();'
+ */
+function abh_follows_delete_orphan_rows() {
+	global $wpdb;
+	$table = abh_follows_table();
+	$rows  = $wpdb->get_results(
+		"SELECT f.id, f.follower_id, f.followed_id FROM {$table} f
+		LEFT JOIN {$wpdb->users} a ON a.ID = f.follower_id
+		LEFT JOIN {$wpdb->users} b ON b.ID = f.followed_id
+		WHERE f.follower_id < 1 OR f.followed_id < 1 OR a.ID IS NULL OR b.ID IS NULL",
+		ARRAY_A
+	);
+	$deleted = 0;
+	foreach ( (array) $rows as $row ) {
+		$deleted += (int) $wpdb->delete( $table, array( 'id' => (int) $row['id'] ), array( '%d' ) );
+		abh_follow_bust( (int) $row['follower_id'] );
+		abh_follow_bust( (int) $row['followed_id'] );
+	}
+	return $deleted;
+}
+
 function abh_profile_install_table() {
 	$installed = (int) get_option( "abh_follows_db_ver", 0 );
 	if ( $installed >= ABH_FOLLOWS_DB_VER ) {

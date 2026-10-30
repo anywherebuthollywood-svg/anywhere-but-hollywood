@@ -1032,22 +1032,11 @@ function abh_library_delete_for_user( $user_id ) {
 	return count( $rows );
 }
 
-add_action(
-	'deleted_user',
-	function ( $user_id ) {
-		abh_library_delete_for_user( $user_id );
-	}
-);
-
 // Multisite deletes accounts through its own hook, and only reaches
 // `deleted_user` on some paths. Running twice is harmless: the second pass
 // finds no rows.
-add_action(
-	'wpmu_delete_user',
-	function ( $user_id ) {
-		abh_library_delete_for_user( $user_id );
-	}
-);
+add_action( 'deleted_user', 'abh_library_delete_for_user' );
+add_action( 'wpmu_delete_user', 'abh_library_delete_for_user' );
 
 /**
  * Sweeps journal rows whose account no longer exists, recomputing their films.
