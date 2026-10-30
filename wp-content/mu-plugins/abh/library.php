@@ -862,13 +862,23 @@ function abh_library_empty_markup() {
 	if ( function_exists( 'abh_library_search_query' ) && abh_library_search_query() !== '' ) {
 		return '';
 	}
+	$member = is_user_logged_in();
 	if ( function_exists( 'abh_library_is_watched_filter' ) && abh_library_is_watched_filter() ) {
+		if ( $member ) {
+			return '<p class="library-search-empty library-empty-guide">No watched films yet. Open a film, save it to your library, and mark it watched in the journal.</p>';
+		}
 		return '<p class="library-search-empty library-empty-guide">No watched films yet. Open a film and tap “I watched this.”</p>';
 	}
 	if ( function_exists( 'abh_library_is_unwatched_filter' ) && abh_library_is_unwatched_filter() ) {
+		if ( $member ) {
+			return '<p class="library-search-empty library-empty-guide">Nothing saved to watch later. Save a film to your library without marking it watched.</p>';
+		}
 		return '<p class="library-search-empty library-empty-guide">Nothing saved to watch later. Rate a film or tap “I watched this” and it will show up here.</p>';
 	}
 	$browse = home_url( '/' );
+	if ( $member ) {
+		return '<p class="library-search-empty library-empty-guide">Nothing in your library yet. <a href="' . esc_url( $browse ) . '">Find a film</a>, then save it and mark it watched in the journal.</p>';
+	}
 	return '<p class="library-search-empty library-empty-guide">Nothing in your library yet. <a href="' . esc_url( $browse ) . '">Find a film</a>, then tap “I watched this” or give it a rating. It stays on this list.</p>';
 }
 
