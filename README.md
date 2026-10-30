@@ -44,11 +44,17 @@ the check.
 Live is not a copy of this repo, so deploy the file you changed rather than the
 folder it lives in. The visitor half of the sources work -- `claude-draft.php`,
 `dark-mode.css` and `movie-page.php` -- is committed and merged into `main`. The
-latest deploy -- a member's row of empty stars no longer sits bare under a site
-average on a rated film: it carries the guest row's own "Rate this film" label,
-so the second row of stars reads as the way in to rating rather than a second
-copy of the average -- is tagged `live-2026-10-28-member-stars`; the stars' Clear
-deploy remains `live-2026-10-28-clear-hover`, where the sheet's Clear turns gold
+latest deploy -- the site average no longer carries a tally of ratings that read
+as a crowd, and a signed-in member who rated the film reads their own score after
+it instead; the library's empty states speak to a signed-in member about the
+journal where a guest was told to tap "I watched this"; and the admin email
+confirm screen wears the login brand in both schemes, so the screen that follows
+an email change is not a bare WordPress page -- is tagged
+`live-2026-10-28-your-rating`; the member-star-label deploy remains
+`live-2026-10-28-member-stars`, where a member's row of empty stars carries the
+guest row's own "Rate this film" label rather than reading as a second copy of
+the average; the stars' Clear deploy remains `live-2026-10-28-clear-hover`, where
+the sheet's Clear turns gold
 on hover like the date Clear beside it, which it never did because the sheet's id
 in its base rule beat its own bare-class hover; the catalog-search deploy remains
 `live-2026-10-28-catalog-search`; the
