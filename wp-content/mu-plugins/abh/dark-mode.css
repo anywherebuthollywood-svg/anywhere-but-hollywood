@@ -727,6 +727,7 @@ html[data-abh-theme="dark"] body.login #login {
 html[data-abh-theme="dark"] body.login #loginform,
 html[data-abh-theme="dark"] body.login #registerform,
 html[data-abh-theme="dark"] body.login #lostpasswordform,
+html[data-abh-theme="dark"] body.login .admin-email-confirm-form,
 html[data-abh-theme="dark"] body.login #login .message,
 html[data-abh-theme="dark"] body.login #login #login_error,
 html[data-abh-theme="dark"] body.login #login .success {
@@ -738,8 +739,19 @@ html[data-abh-theme="dark"] body.login #login .success {
 html[data-abh-theme="dark"] body.login label,
 html[data-abh-theme="dark"] body.login .forgetmenot label,
 html[data-abh-theme="dark"] body.login .indicator-hint,
-html[data-abh-theme="dark"] body.login #reg_passmail {
+html[data-abh-theme="dark"] body.login #reg_passmail,
+html[data-abh-theme="dark"] body.login .admin-email__details,
+html[data-abh-theme="dark"] body.login .admin-email__details strong {
   color: var(--abh-muted) !important;
+}
+
+html[data-abh-theme="dark"] body.login .admin-email__heading {
+  color: var(--abh-text) !important;
+  border-bottom-color: var(--abh-border) !important;
+}
+
+html[data-abh-theme="dark"] body.login .admin-email-confirm-form a {
+  color: var(--abh-gold) !important;
 }
 
 html[data-abh-theme="dark"] body.login form .input,

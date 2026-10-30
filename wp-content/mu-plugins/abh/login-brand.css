@@ -73,7 +73,8 @@ body.login .abh-login-brand {
 
 body.login #loginform,
 body.login #registerform,
-body.login #lostpasswordform {
+body.login #lostpasswordform,
+body.login .admin-email-confirm-form {
 	background: rgba(247, 244, 239, 0.96);
 	border: 1px solid rgba(255, 255, 255, 0.18);
 	border-radius: 14px;
@@ -262,6 +263,65 @@ body.login #login form p.submit {
 	margin-bottom: 0;
 }
 
+body.login .admin-email__heading {
+	color: var(--abh-ink);
+	border-bottom-color: #dfe6ea;
+}
+
+body.login .admin-email__details,
+body.login .admin-email__details strong {
+	color: var(--abh-slate);
+}
+
+body.login .admin-email-confirm-form a {
+	color: var(--abh-gold);
+}
+
+body.login .admin-email-confirm-form a:hover,
+body.login .admin-email-confirm-form a:focus {
+	color: var(--abh-gold-line);
+}
+
+body.login .admin-email__actions-primary {
+	display: flex;
+	flex-direction: column;
+	gap: 0.65rem;
+}
+
+body.login .admin-email__actions .button,
+body.login .admin-email__actions .button-primary {
+	float: none;
+	margin: 0;
+	width: 100%;
+	text-align: center;
+	box-sizing: border-box;
+}
+
+body.login .admin-email__actions .button:not(.button-primary) {
+	background: transparent !important;
+	border: 2px solid var(--abh-slate) !important;
+	border-radius: 999px !important;
+	box-shadow: none !important;
+	color: var(--abh-slate) !important;
+	font-weight: 700 !important;
+	height: auto !important;
+	line-height: 1.4 !important;
+	padding: 0.35rem 1.15rem !important;
+	text-shadow: none !important;
+}
+
+body.login .admin-email__actions .button:not(.button-primary):hover,
+body.login .admin-email__actions .button:not(.button-primary):focus {
+	background: rgba(42, 70, 87, 0.08) !important;
+	border-color: var(--abh-gold-line) !important;
+	color: var(--abh-ink) !important;
+}
+
+body.login .admin-email__actions-secondary {
+	text-align: center;
+	padding-top: 1.5rem;
+}
+
 @media (max-width: 480px) {
 	body.login #login {
 		padding-top: 2rem;
@@ -270,7 +330,8 @@ body.login #login form p.submit {
 
 html[data-abh-theme="dark"] body.login #loginform,
 html[data-abh-theme="dark"] body.login #registerform,
-html[data-abh-theme="dark"] body.login #lostpasswordform {
+html[data-abh-theme="dark"] body.login #lostpasswordform,
+html[data-abh-theme="dark"] body.login .admin-email-confirm-form {
 	background: #1b2a34;
 	border-color: rgba(244, 193, 90, 0.18);
 	color: #eef4f8;
@@ -304,4 +365,35 @@ html[data-abh-theme="dark"] body.login #login .success {
 html[data-abh-theme="dark"] body.login .abh-login-or::before,
 html[data-abh-theme="dark"] body.login .abh-login-or::after {
 	background: rgba(244, 193, 90, 0.18);
+}
+
+html[data-abh-theme="dark"] body.login .admin-email__heading {
+	color: #eef4f8;
+	border-bottom-color: rgba(244, 193, 90, 0.18);
+}
+
+html[data-abh-theme="dark"] body.login .admin-email__details,
+html[data-abh-theme="dark"] body.login .admin-email__details strong {
+	color: #c3d2dc;
+}
+
+html[data-abh-theme="dark"] body.login .admin-email-confirm-form a {
+	color: #f4c15a;
+}
+
+html[data-abh-theme="dark"] body.login .admin-email-confirm-form a:hover,
+html[data-abh-theme="dark"] body.login .admin-email-confirm-form a:focus {
+	color: #ffd67a;
+}
+
+html[data-abh-theme="dark"] body.login .admin-email__actions .button:not(.button-primary) {
+	border-color: rgba(244, 193, 90, 0.45) !important;
+	color: #eef4f8 !important;
+}
+
+html[data-abh-theme="dark"] body.login .admin-email__actions .button:not(.button-primary):hover,
+html[data-abh-theme="dark"] body.login .admin-email__actions .button:not(.button-primary):focus {
+	background: rgba(244, 193, 90, 0.1) !important;
+	border-color: #f4c15a !important;
+	color: #eef4f8 !important;
 }
