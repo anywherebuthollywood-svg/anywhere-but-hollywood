@@ -2150,7 +2150,7 @@ function abh_compose_writeup_page() {
 						<input type="hidden" name="abh_title_mismatch_ok" id="abh_title_mismatch_ok" value="" />
 					<?php endif; ?>
 					<?php if ( $claude_ready ) : ?>
-						<p class="description abh-claude-for-tmdb" id="abh_claude_status">Uses the five Facebook writeups that drew the most link clicks — the site link rides in the first comment — then the most engagement. A comment counts more than a like. Under 200 words, in short paragraphs, with the title held until the second paragraph or later. It fills this box only. Edit before you publish.</p>
+						<p class="description abh-claude-for-tmdb" id="abh_claude_status">Uses the five Facebook writeups that brought the most hits to the site — the landings the site counts on the Facebook channel over the last 90 days — then the most engagement. Under 200 words, in short paragraphs, opening on a fact about the film rather than a summary of the plot, with the title held until the second paragraph or later. It fills this box only. Edit before you publish.</p>
 					<?php elseif ( $fact_check_ready ) : ?>
 						<p class="description abh-claude-for-tmdb" id="abh_claude_status">Add an <a href="<?php echo esc_url( $claude_settings ); ?>">Anthropic API Key</a> to draft the writeup. The Fact Check button works without it.</p>
 					<?php else : ?>

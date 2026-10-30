@@ -2125,6 +2125,45 @@ is_true( 'and no longer model the comparison they ban', false === strpos( $plain
 is_true( 'the example is matched by its structure', false !== strpos( $plain['system'], 'Match the structure of the example writeups' ) );
 is_true( 'and the angle centers the essay rather than shaping it', false !== strpos( $plain['system'], 'center the essay on it' ) );
 
+// The opener is what the voice settled into: two in five writeups on the site
+// open on an indefinite article and a line about the premise, some of the
+// examples sent with every draft are among them, and a rule about "an
+// intriguing hook" reads as permission to summarise the plot. These pin the
+// three moves that fixed it: the record's facts lead, the opener is named, and
+// nothing is invented to reach one.
+is_true(
+	'the draft is told to open on a fact about the film rather than a summary',
+	false !== strpos( $plain['system'], 'Open on a fact about the film rather than a summary of its story' )
+);
+is_true(
+	'and which facts count as one',
+	false !== strpos( $plain['system'], 'the real people and events it dramatizes' )
+);
+is_true(
+	'and that the plot is the hook only when the record has nothing else',
+	false !== strpos( $plain['system'], 'The plot facts are the hook only when the record carries nothing of that kind' )
+);
+is_true(
+	'and that a bare credit is not one',
+	false !== strpos( $plain['system'], 'A credit on its own is a label rather than a hook' )
+);
+is_true(
+	'with the opener it must not write named',
+	false !== strpos( $plain['system'], 'no "A widower takes the job", no "An inspector arrives"' )
+);
+is_true(
+	'and the examples that open on a fact pointed at',
+	false !== strpos( $plain['system'], 'that example is the one to follow' )
+);
+is_true(
+	'and invention kept out of the reach for a hook',
+	false !== strpos( $plain['system'], 'Do not invent a production detail to reach a hook' )
+);
+is_true(
+	'while the title and year stay out of the first paragraph',
+	false !== strpos( $plain['system'], 'Do not put the film\'s title or year in the first paragraph' )
+);
+
 $told = abh_claude_draft_messages( $facts, array(), '', array(), true, implode( "\n", $findings ) );
 is_same(
 	'findings with no draft to correct leave the ask where a first draft finds it',

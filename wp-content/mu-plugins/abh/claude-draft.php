@@ -1930,7 +1930,20 @@ function abh_claude_draft_messages( $facts, $examples, $angle, $related, $physic
 		. "- Each paragraph is 1 to 3 sentences.\n"
 		. "- Do not put the film's title or year in the first paragraph. Facebook shows that paragraph before See more, and the name should stay hidden until the reader opens the post. Place TITLE (YEAR) in the second paragraph or later.\n"
 		. "- Spell that title exactly as given in the film facts, once. Do not restart it, correct a spelling in the sentence, or write \"or rather\".\n"
+		// The hook rule is the one the voice settled into. Told to open on "a fact
+		// from the film facts", a draft reaches for the plot facts, because they
+		// are the only part of the message that tells a story, and a fact about
+		// the premise is a synopsis with a byline: two in five writeups on the
+		// site open on an indefinite article and exactly that, and some of the
+		// examples sent with every draft are among them, so the opener is read as
+		// structure and imitated as one. The record's own facts come first now,
+		// the opener is named, and the examples that open on a fact are the ones
+		// pointed at. The year stays out of the list on purpose: the title and
+		// year rule above keeps it in the second paragraph.
 		. "- Craft an intriguing hook in the first paragraph without naming the film. For the hook, use a fact from the film facts or the staff angle. Do not invent one, and do not open by pointing at another post.\n"
+		. "- Open on a fact about the film rather than a summary of its story. What the record says about the film itself comes first: the director, writers, cast, cinematographer, composer or studio and what they had done, the countries it was made in and the language it is in, its runtime and certification, or the real people and events it dramatizes. The plot facts are the hook only when the record carries nothing of that kind. A credit on its own is a label rather than a hook, so the line says what makes it worth reading.\n"
+		. "- Do not open with an indefinite article and a line about who the film follows, where it is set, or what happens in it: no \"A widower takes the job\", no \"An inspector arrives\". Some of the examples open that way, and it reads the same in every post. Open on the fact, and when an example opens on a fact about its own film rather than its story, that example is the one to follow.\n"
+		. "- Do not invent a production detail to reach a hook. A fact the film facts do not carry is not available to this draft, and one written in its place is a claim the fact check has to fail.\n"
 		. "- $banned Do not write that a film is built on a theme or feeling. State the theme and the feeling directly. The examples may use those words. You must not.\n"
 		. "- Do not use em dashes. Use periods or commas.\n"
 		. "- In the WRITEUP, use the film facts. If a detail is missing, leave it out. Do not invent plot points, cast, production history, quotes, awards, or box office.\n"

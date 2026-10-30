@@ -671,7 +671,7 @@ add_action(
 					$claude_keep = $claude_is_catalog
 						? 'Update the movie to save it as a draft. It stays off the site until you publish.'
 						: 'Update the movie to keep the draft.';
-					echo '<p class="description" id="abh_editorial_claude_status">Uses the five Facebook writeups that brought the most hits to the site — the landings the site counts on the Facebook channel over the last 90 days — then the most engagement. The angle and related posts go with that request. It fills the writeup only. ' . esc_html( $claude_keep ) . '</p>';
+					echo '<p class="description" id="abh_editorial_claude_status">Uses the five Facebook writeups that brought the most hits to the site — the landings the site counts on the Facebook channel over the last 90 days — then the most engagement. It opens on a fact about the film rather than a summary of the plot. The angle and related posts go with that request. It fills the writeup only. ' . esc_html( $claude_keep ) . '</p>';
 					if ( function_exists( 'abh_claude_render_style_examples' ) ) {
 						echo '<style>.abh-claude-samples{margin:.75rem 0 0;padding:.75rem 1rem;background:#f6f7f7;border:1px solid #dcdcde;border-radius:6px}.abh-claude-samples>summary{cursor:pointer;font-weight:600}.abh-claude-sample{margin:1rem 0 0;padding-top:1rem;border-top:1px solid #dcdcde}.abh-claude-sample:first-of-type{margin-top:.75rem}.abh-claude-sample-title{margin:0 0 .4rem;font-weight:600}.abh-claude-sample-hits{margin:0 0 .5rem;color:#646970;font-size:12px}.abh-claude-sample-text{line-height:1.5}</style>';
 						abh_claude_render_style_examples( $post->ID );
