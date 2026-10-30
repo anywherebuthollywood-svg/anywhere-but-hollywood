@@ -938,6 +938,12 @@ function abh_claude_settings_page() {
  * Dividing by viewers let a post seen by a few hundred people outrank one that
  * drew thousands of replies, so audience size is not the denominator.
  *
+ * The voice samples no longer lead on this figure: abh_claude_style_examples()
+ * ranks on the hits the site counted itself, because a lifetime click count
+ * freezes the list. It stays here as the second key there — a post that drew
+ * its readers before the landings counter existed still ranks on something —
+ * and as the order the pattern brief reads.
+ *
  * @param int $movie_id
  * @return int|null Null when the post has no clicks, reactions, comments, or shares.
  */
@@ -964,11 +970,76 @@ function abh_claude_engagement_score( $movie_id ) {
 }
 
 /**
- * Five published writeups with the highest Facebook engagement score, where a
- * link click — the site link in the Page's first comment — weighs the most.
+ * Hits the site counted for itself, per movie, on the Facebook channel.
+ *
+ * The post's job is to carry a reader to the movie page, so the figure that
+ * ranks the voice samples is the one the site wrote down when the page opened,
+ * not a number Facebook reported about the post. The beacon stores a landing
+ * against the movie and reads the outlet from the link's utm_source, which the
+ * publish path tags `facebook`; the first comment's link and the post's own
+ * both land on that channel.
+ *
+ * Facebook's `post_clicks` is deliberately not added in. It is a lifetime
+ * figure per post, so a post that collected its clicks years ago keeps them and
+ * no newer post can overtake it, and on this site it reads zero for posts the
+ * landings table shows hundreds of readers arriving from. Ranking on it is what
+ * pinned the same five samples to every request.
+ *
+ * One grouped read for the whole candidate list, on the same window the
+ * Landings column reads, so a sample and the column cannot disagree.
+ *
+ * @param int[] $movie_ids Movie post IDs.
+ * @param int   $days      Window length in days, ending today. 0 reads the
+ *                         landings window the rest of the site uses.
+ * @return array<int,int> movie_id => hits, absent when a movie has none.
+ */
+function abh_claude_style_landing_hits( $movie_ids, $days = 0 ) {
+	global $wpdb;
+	if ( ! function_exists( 'abh_landings_table' ) ) {
+		return array();
+	}
+	$ids = array();
+	foreach ( (array) $movie_ids as $id ) {
+		$id = (int) $id;
+		if ( $id > 0 ) {
+			$ids[ $id ] = $id;
+		}
+	}
+	if ( ! $ids ) {
+		return array();
+	}
+	$days = (int) $days;
+	if ( $days < 1 ) {
+		$days = defined( 'ABH_LANDINGS_WINDOW_DAYS' ) ? (int) ABH_LANDINGS_WINDOW_DAYS : 90;
+	}
+	$table = abh_landings_table();
+	$since = wp_date( 'Y-m-d', time() - ( ( $days - 1 ) * DAY_IN_SECONDS ) );
+	$in    = implode( ',', $ids );
+	$rows  = $wpdb->get_results(
+		$wpdb->prepare(
+			"SELECT movie_id, SUM(hits) AS hits FROM {$table} WHERE day >= %s AND channel = 'facebook' AND movie_id IN ({$in}) GROUP BY movie_id",
+			$since
+		)
+	);
+	$out = array();
+	foreach ( (array) $rows as $row ) {
+		$out[ (int) $row->movie_id ] = (int) $row->hits;
+	}
+	return $out;
+}
+
+/**
+ * Five published writeups, ranked by the hits to the site each one brought.
+ *
+ * The order is the landings the site counted on the Facebook channel, over the
+ * same window the Landings column reads. Engagement is the second key: a post
+ * whose readers arrived before the counter existed still has reactions,
+ * comments, and shares to rank on, and a tie needs a reason rather than
+ * whatever order the query returned. The id decides what is left of a tie, so
+ * the five sent with two drafts of the same film are the same five.
  *
  * @param int $exclude_id Movie to leave out (the one being drafted).
- * @return array[] Each item: id, title, year, score, text, notes.
+ * @return array[] Each item: id, title, year, score, hits, text, notes.
  */
 function abh_claude_style_examples( $exclude_id ) {
 	global $wpdb;
@@ -985,6 +1056,10 @@ function abh_claude_style_examples( $exclude_id ) {
 			$exclude_id
 		)
 	);
+
+	// Every candidate's hits in one read, before the loop: the ranking is what
+	// the site counted, and asking per movie would be a query a row.
+	$hits = abh_claude_style_landing_hits( $ids );
 
 	$ranked = array();
 	foreach ( (array) $ids as $id ) {
@@ -1019,17 +1094,23 @@ function abh_claude_style_examples( $exclude_id ) {
 			'title' => $title,
 			'year'  => (string) get_post_meta( $id, 'cf_release_year', true ),
 			'score' => $score,
+			'hits'  => isset( $hits[ $id ] ) ? (int) $hits[ $id ] : 0,
 			'text'  => $text,
 			'notes' => $notes,
 		);
 	}
+	// Hits, then engagement, then the id. Every row has a reason to sit where
+	// it does, and the same film drafted twice is sent the same five.
 	usort(
 		$ranked,
 		function ( $a, $b ) {
-			if ( $a['score'] === $b['score'] ) {
-				return 0;
+			if ( $a['hits'] !== $b['hits'] ) {
+				return ( $a['hits'] < $b['hits'] ) ? 1 : -1;
 			}
-			return ( $a['score'] < $b['score'] ) ? 1 : -1;
+			if ( $a['score'] !== $b['score'] ) {
+				return ( $a['score'] < $b['score'] ) ? 1 : -1;
+			}
+			return ( $a['id'] < $b['id'] ) ? 1 : -1;
 		}
 	);
 
@@ -1040,6 +1121,7 @@ function abh_claude_style_examples( $exclude_id ) {
 			'title' => isset( $row['title'] ) ? (string) $row['title'] : '',
 			'year'  => isset( $row['year'] ) ? (string) $row['year'] : '',
 			'score' => isset( $row['score'] ) ? (int) $row['score'] : 0,
+			'hits'  => isset( $row['hits'] ) ? (int) $row['hits'] : 0,
 			'text'  => $row['text'],
 			'notes' => isset( $row['notes'] ) ? $row['notes'] : '',
 		);
@@ -1074,7 +1156,7 @@ function abh_claude_render_style_examples( $exclude_id = 0 ) {
 		echo ': ' . esc_html( implode( ', ', $names ) );
 	}
 	echo '</summary>';
-	echo '<p class="description">These five published writeups, ranked by Facebook engagement, go with Draft with Claude. Link clicks count most — the site link rides in the Page’s first comment — then a comment as four reactions and a share as two. Related posts you attach are separate.</p>';
+	echo '<p class="description">These five published writeups, ranked by the hits each one brought to the site, go with Draft with Claude. The site counts its own landings on the Facebook channel over the last 90 days — the site link rides in the Page’s first comment — because the click count Facebook reports is a lifetime figure, and ranking on it kept the same five in this list. A post with no landings yet ranks on its reactions, comments, shares, and clicks. Related posts you attach are separate.</p>';
 	foreach ( $examples as $i => $row ) {
 		$label = trim( (string) $row['title'] );
 		if ( $row['year'] !== '' ) {
@@ -1091,6 +1173,11 @@ function abh_claude_render_style_examples( $exclude_id = 0 ) {
 			echo esc_html( $label );
 		}
 		echo '</p>';
+		if ( ! empty( $row['hits'] ) ) {
+			echo '<p class="abh-claude-sample-hits">' . esc_html( number_format_i18n( (int) $row['hits'] ) ) . ' hits to the site</p>';
+		} else {
+			echo '<p class="abh-claude-sample-hits">No landings yet, ranked on engagement</p>';
+		}
 		echo '<div class="abh-claude-sample-text">' . nl2br( esc_html( $row['text'] ) ) . '</div>';
 		echo '</div>';
 	}

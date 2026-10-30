@@ -714,6 +714,7 @@ add_action(
 .abh-compose-wrap .abh-claude-sample { margin: 1rem 0 0; padding-top: 1rem; border-top: 1px solid #dcdcde; }
 .abh-compose-wrap .abh-claude-sample:first-of-type { margin-top: .75rem; }
 .abh-compose-wrap .abh-claude-sample-title { margin: 0 0 .4rem; font-weight: 600; }
+.abh-compose-wrap .abh-claude-sample-hits { margin: 0 0 .5rem; color: #646970; font-size: 12px; }
 .abh-compose-wrap .abh-claude-sample-text { white-space: normal; line-height: 1.5; }
 .abh-compose-wrap .abh-plot-facts { margin: .75rem 0 0; padding: .75rem 1rem; background: #f6f7f7; border: 1px solid #dcdcde; border-radius: 6px; }
 .abh-compose-wrap .abh-plot-facts > summary { cursor: pointer; font-weight: 600; }
