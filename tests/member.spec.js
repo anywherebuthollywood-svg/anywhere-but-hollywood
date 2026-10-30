@@ -1029,6 +1029,55 @@ test.describe('member', () => {
     await guestContext.close();
   });
 
+  // WordPress deletes accounts without touching our tables, so the plugin's
+  // deleted_user hook owns the cleanup. A row left behind keeps counting toward
+  // a film's average while no page can ever say whose rating it was.
+  test('deleting a member takes their rating out of the film', async ({ page }) => {
+    const rater = wp('temp-rater');
+    if (rater.error) {
+      throw new Error(rater.error);
+    }
+    // The throwaway account holds the film's only rating, so nothing but its
+    // deletion can move the average.
+    expect(rater.stats.count).toBe(1);
+    expect(rater.viewings).toBe(1);
+
+    try {
+      await page.goto(rater.path);
+      await expectAverage(page, '5.0');
+
+      const after = wp('delete-temp-rater');
+      expect(after.deleted).toBe(1);
+      expect(after.viewings_before).toBe(1);
+      expect(after.rows_left).toBe(0);
+      expect(after.viewings_left).toBe(0);
+      expect(after.stats.count).toBe(0);
+      expect(after.meta.count).toBe(0);
+
+      // The query string keeps any page cache from answering with the old HTML.
+      await page.goto(`${rater.path}?after=delete`);
+      await expect(page.locator('.abh-avg-rating')).toHaveCount(0);
+    } finally {
+      wp('delete-temp-rater');
+    }
+  });
+
+  // Rows stranded before that hook existed (or by a straight database edit) are
+  // what the sweep is for; it has to drop them and rebuild the film's average.
+  test('the orphan sweep drops rows for accounts that are gone', async () => {
+    const made = wp('orphan-rating');
+    if (made.error) {
+      throw new Error(made.error);
+    }
+    expect(made.stats.count).toBe(1);
+
+    const swept = wp('sweep-orphans');
+    expect(swept.swept).toBeGreaterThanOrEqual(1);
+    expect(swept.rows_left).toBe(0);
+    expect(swept.stats.count).toBe(0);
+    expect(swept.meta.count).toBe(0);
+  });
+
   test('a member can reply to a comment', async ({ page }) => {
     const token = `playwright-thread-${Date.now()}`;
     const reply = `${token} reply`;

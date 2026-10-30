@@ -991,6 +991,90 @@ function abh_library_delete_for_tmdb( $user_id, $tmdb_id ) {
 	return 1;
 }
 
+/**
+ * Deletes every journal row a member owns, then recomputes the films they rated.
+ *
+ * A row that outlives its account is a ghost: it still counts toward the film's
+ * average, but no page can ever say whose rating it was, and it can never fill
+ * a "Your rating". WordPress removes accounts without touching our tables, so
+ * the `deleted_user` / `wpmu_delete_user` hooks below call this as one goes.
+ */
+function abh_library_delete_for_user( $user_id ) {
+	global $wpdb;
+	$user_id = (int) $user_id;
+	if ( $user_id < 1 || ! abh_library_table_ready() ) {
+		return 0;
+	}
+	$rows = $wpdb->get_results(
+		$wpdb->prepare(
+			'SELECT id, tmdb_id, rating FROM ' . abh_library_table() . ' WHERE user_id = %d',
+			$user_id
+		),
+		ARRAY_A
+	);
+	if ( ! $rows ) {
+		return 0;
+	}
+	$rated = array();
+	foreach ( (array) $rows as $row ) {
+		abh_library_delete_viewings_for_row( (int) $row['id'] );
+		$tmdb = isset( $row['tmdb_id'] ) ? (string) $row['tmdb_id'] : '';
+		if ( $tmdb !== '' && (int) $row['rating'] > 0 ) {
+			$rated[ $tmdb ] = true;
+		}
+	}
+	$wpdb->delete( abh_library_table(), array( 'user_id' => $user_id ), array( '%d' ) );
+	foreach ( array_keys( $rated ) as $tmdb ) {
+		if ( function_exists( 'abh_refresh_movie_avg_rating' ) ) {
+			abh_refresh_movie_avg_rating( $tmdb );
+		}
+	}
+	return count( $rows );
+}
+
+add_action(
+	'deleted_user',
+	function ( $user_id ) {
+		abh_library_delete_for_user( $user_id );
+	}
+);
+
+// Multisite deletes accounts through its own hook, and only reaches
+// `deleted_user` on some paths. Running twice is harmless: the second pass
+// finds no rows.
+add_action(
+	'wpmu_delete_user',
+	function ( $user_id ) {
+		abh_library_delete_for_user( $user_id );
+	}
+);
+
+/**
+ * Sweeps journal rows whose account no longer exists, recomputing their films.
+ *
+ * Accounts deleted before the hooks above existed, or removed straight from the
+ * database, leave rows behind. Run it on demand:
+ *   wp eval 'echo abh_library_delete_orphan_rows();'
+ */
+function abh_library_delete_orphan_rows() {
+	global $wpdb;
+	if ( ! abh_library_table_ready() ) {
+		return 0;
+	}
+	$ids = $wpdb->get_col(
+		'SELECT l.id FROM ' . abh_library_table() . ' l
+		LEFT JOIN ' . $wpdb->users . ' u ON u.ID = l.user_id
+		WHERE l.user_id < 1 OR u.ID IS NULL'
+	);
+	$deleted = 0;
+	foreach ( (array) $ids as $id ) {
+		if ( ! is_wp_error( abh_library_delete_row( (int) $id ) ) ) {
+			$deleted++;
+		}
+	}
+	return $deleted;
+}
+
 function abh_library_movie_display( $tmdb_id, $post_id = 0 ) {
 	$tmdb_id = function_exists( 'abh_normalize_tmdb_id' ) ? abh_normalize_tmdb_id( $tmdb_id ) : preg_replace( '/[^0-9]/', '', (string) $tmdb_id );
 	$post_id = (int) $post_id;
