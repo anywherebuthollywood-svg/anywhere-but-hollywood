@@ -134,22 +134,25 @@ function abh_avg_rating_markup( $tmdb = "" ) {
 		return "";
 	}
 	$avg     = $stats["avg"];
-	$count   = $stats["count"];
 	$pct     = max( 0, min( 100, ( $avg / 5 ) * 100 ) );
 	$stars   = str_repeat( abh_star_svg(), 5 );
+	$site    = number_format_i18n( $avg, 1 );
 	// The stars on a public page are this site's own average of member ratings,
 	// not a critic score or a figure lifted from TMDB, so the label says whose
-	// number it is before it says what the number is.
-	$label   = sprintf(
-		_n( "Site average %s · %s rating", "Site average %s · %s ratings", $count ),
-		number_format_i18n( $avg, 1 ),
-		number_format_i18n( $count )
-	);
-	$aria    = sprintf(
-		_n( "Site average %s out of 5 from %s rating", "Site average %s out of 5 from %s ratings", $count ),
-		number_format_i18n( $avg, 1 ),
-		number_format_i18n( $count )
-	);
+	// number it is. A signed-in member who rated the film also sees that score
+	// here; the count of ratings stays off the page.
+	$label   = sprintf( 'Site average %s', $site );
+	$aria    = sprintf( 'Site average %s out of 5', $site );
+	$mine    = 0;
+	if ( is_user_logged_in() && function_exists( 'abh_library_get_by_tmdb' ) ) {
+		$row  = abh_library_get_by_tmdb( get_current_user_id(), $tmdb !== '' ? $tmdb : abh_movie_tmdb_id() );
+		$mine = ( $row && ! empty( $row['rating'] ) ) ? (int) $row['rating'] : 0;
+	}
+	if ( $mine >= 1 ) {
+		$yours = number_format_i18n( $mine, 1 );
+		$label .= sprintf( ' · Your rating %s', $yours );
+		$aria  .= sprintf( '. Your rating %s out of 5', $yours );
+	}
 	$html  = '<div class="abh-avg-rating" role="img" aria-label="' . esc_attr( $aria ) . '">';
 	$html .= '<span class="abh-avg-stars"><span class="abh-avg-stars-empty">' . $stars . '</span>';
 	$html .= '<span class="abh-avg-stars-fill" style="width:' . esc_attr( $pct ) . '%">' . $stars . '</span></span>';

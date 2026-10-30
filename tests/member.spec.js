@@ -85,31 +85,26 @@ async function rateMovie(page, stars) {
   await expect(page.getByRole('link', { name: 'View Entry' })).toBeVisible({ timeout: 15_000 });
 }
 
-function averageCopy(avg, count) {
+function averageCopy(avg, yours = '') {
   // The public stars are the site's own average of member ratings, and the
   // label says so: a visitor should not read them as a critic or TMDB score.
-  const word = count === 1 ? 'rating' : 'ratings';
+  // A member who rated the film also sees their own score; the tally is gone.
+  const site = `Site average ${avg}`;
+  const mine = yours ? ` · Your rating ${yours}` : '';
   return {
-    label: `Site average ${avg} · ${count} ${word}`,
-    aria: `Site average ${avg} out of 5 from ${count} ${word}`,
+    label: site + mine,
+    aria: yours
+      ? `Site average ${avg} out of 5. Your rating ${yours} out of 5`
+      : `Site average ${avg} out of 5`,
   };
 }
 
-async function expectAverage(page, avg, count) {
-  const copy = averageCopy(avg, count);
+async function expectAverage(page, avg, yours = '') {
+  const copy = averageCopy(avg, yours);
   const block = page.locator('.abh-avg-rating');
   await expect(block).toHaveAttribute('aria-label', copy.aria);
   await expect(block.locator('.abh-avg-label')).toHaveText(copy.label);
   await expect(block.locator('.abh-avg-stars-fill')).toHaveAttribute('style', `width:${(Number(avg) / 5) * 100}%`);
-}
-
-async function ratingCount(page) {
-  const label = page.locator('.abh-avg-label');
-  if ((await label.count()) === 0) {
-    return 0;
-  }
-  const match = (await label.innerText()).match(/([\d,]+)\s+ratings?/);
-  return match ? Number(match[1].replace(/,/g, '')) : 0;
 }
 
 function watchFilter(page, value) {
@@ -441,7 +436,6 @@ test.describe('member', () => {
     const edited = 'Local journal note edited';
     await signIn(page, MEMBER);
     await openWriteup(page, 0);
-    const before = await ratingCount(page);
 
     await page.getByRole('button', { name: 'Save to library' }).click();
     const modal = page.locator('#abh-library-journal-modal');
@@ -458,7 +452,9 @@ test.describe('member', () => {
     await expect(page.getByRole('link', { name: 'View Entry' })).toBeVisible();
 
     await page.reload();
-    expect(await ratingCount(page)).toBe(before + 1);
+    const avgLabel = await page.locator('.abh-avg-label').innerText();
+    expect(avgLabel).toContain('Your rating 4.0');
+    expect(avgLabel).not.toMatch(/· \d[\d,]* ratings?/);
 
     await page.getByRole('link', { name: 'View Entry' }).click();
     await expect(page.locator('.movie-notes-text')).toHaveText(notes);
@@ -1010,13 +1006,13 @@ test.describe('member', () => {
         // A film that already has an average shows it above stars this member
         // has not given yet, and the row under it names itself instead of
         // reading as a second copy of the average.
-        await expectAverage(page, previous.avg, previous.count);
+        await expectAverage(page, previous.avg);
         await expect(page.locator('.abh-member-stars')).toBeVisible();
         await expect(page.locator('.abh-rate-label')).toHaveText('Rate this film');
       }
       await rateMovie(page, step.stars);
       await page.reload();
-      await expectAverage(page, step.avg, step.count);
+      await expectAverage(page, step.avg, `${step.stars}.0`);
       await signOut(page);
       await expectSignedOut(page);
       previous = step;
@@ -1026,7 +1022,7 @@ test.describe('member', () => {
     const guest = await guestContext.newPage();
     await guest.goto(movie.path);
     await expect(guest.locator('h1.movie-page-title')).toContainText(movie.title);
-    await expectAverage(guest, '3.0', 3);
+    await expectAverage(guest, '3.0');
     // The guest row keeps its own label under the average, so two rows of stars
     // never read as one another.
     await expect(guest.locator('.abh-rate-label')).toHaveText('Rate this film');
