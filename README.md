@@ -44,13 +44,16 @@ the check.
 Live is not a copy of this repo, so deploy the file you changed rather than the
 folder it lives in. The visitor half of the sources work -- `claude-draft.php`,
 `dark-mode.css` and `movie-page.php` -- is committed and merged into `main`. The
-latest deploy -- the site average no longer carries a tally of ratings that read
-as a crowd, and a signed-in member who rated the film reads their own score after
-it instead; the library's empty states speak to a signed-in member about the
-journal where a guest was told to tap "I watched this"; and the admin email
-confirm screen wears the login brand in both schemes, so the screen that follows
-an email change is not a bare WordPress page -- is tagged
-`live-2026-10-28-your-rating`; the member-star-label deploy remains
+latest deploy -- deleting a member now takes their journal with them, so no film
+keeps counting a rating no page can ever attribute -- is tagged
+`live-2026-10-30-user-delete`; the your-rating deploy remains
+`live-2026-10-28-your-rating`, where the site average no longer carries a tally
+of ratings that read as a crowd and a signed-in member who rated the film reads
+their own score after it instead, the library's empty states speak to a
+signed-in member about the journal where a guest was told to tap "I watched
+this", and the admin email confirm screen wears the login brand in both schemes,
+so the screen that follows an email change is not a bare WordPress page; the
+member-star-label deploy remains
 `live-2026-10-28-member-stars`, where a member's row of empty stars carries the
 guest row's own "Rate this film" label rather than reading as a second copy of
 the average; the stars' Clear deploy remains `live-2026-10-28-clear-hover`, where
@@ -81,6 +84,18 @@ included.
 The edition-identity commit `97f146c9` and the member-collection commit
 `095e1fe8` are on `main`. Collection can be switched off in Settings → ABH
 without taking the catalog or per-row Correct with it.
+
+Deleting a member now takes their journal with them. WordPress removes the
+account without touching our tables, so the `deleted_user` and `wpmu_delete_user`
+hooks drop that member's entry rows and viewings and recompute the average of
+every film they rated: a film cannot go on counting a score no page can
+attribute, and an empty "Your rating" cannot outlive the person who gave it.
+Rows stranded before that hook existed -- or by an account removed straight from
+the database -- are swept on demand, which prints how many it deleted:
+
+```sh
+wp eval 'echo abh_library_delete_orphan_rows();'
+```
 
 Check for drift before deploying. It is cheap and it moves:
 
