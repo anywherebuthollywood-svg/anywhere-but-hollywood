@@ -44,8 +44,9 @@ the check.
 Live is not a copy of this repo, so deploy the file you changed rather than the
 folder it lives in. The visitor half of the sources work -- `claude-draft.php`,
 `dark-mode.css` and `movie-page.php` -- is committed and merged into `main`. The
-latest deploy -- deleting a member now takes their journal with them, so no film
-keeps counting a rating no page can ever attribute -- is tagged
+latest deploy -- deleting a member now takes their journal, likes and follows
+with them, so no film keeps counting a rating no page can ever attribute -- is
+tagged
 `live-2026-10-30-user-delete`; the your-rating deploy remains
 `live-2026-10-28-your-rating`, where the site average no longer carries a tally
 of ratings that read as a crowd and a signed-in member who rated the film reads
@@ -85,16 +86,19 @@ The edition-identity commit `97f146c9` and the member-collection commit
 `095e1fe8` are on `main`. Collection can be switched off in Settings → ABH
 without taking the catalog or per-row Correct with it.
 
-Deleting a member now takes their journal with them. WordPress removes the
+Deleting a member now takes their trail with them. WordPress removes the
 account without touching our tables, so the `deleted_user` and `wpmu_delete_user`
-hooks drop that member's entry rows and viewings and recompute the average of
-every film they rated: a film cannot go on counting a score no page can
-attribute, and an empty "Your rating" cannot outlive the person who gave it.
-Rows stranded before that hook existed -- or by an account removed straight from
-the database -- are swept on demand, which prints how many it deleted:
+hooks drop that member's journal rows and viewings, their comment likes, and
+their follows in both directions (clearing the cached follower lists of the
+members they left behind), and recompute the average of every film they rated: a
+film cannot go on counting a score no page can attribute, a comment cannot keep
+a like from a reader who no longer exists, and an empty "Your rating" cannot
+outlive the person who gave it. Rows stranded before those hooks existed -- or by
+an account removed straight from the database -- are swept on demand, which
+prints how many it deleted:
 
 ```sh
-wp eval 'echo abh_library_delete_orphan_rows();'
+wp eval 'foreach ( array( "abh_library_delete_orphan_rows", "abh_comment_likes_delete_orphan_rows", "abh_follows_delete_orphan_rows" ) as $sweep ) { echo $sweep . ": " . $sweep() . PHP_EOL; }'
 ```
 
 Check for drift before deploying. It is cheap and it moves:
