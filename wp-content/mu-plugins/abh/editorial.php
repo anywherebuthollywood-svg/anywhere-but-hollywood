@@ -672,6 +672,51 @@ add_action(
 						? 'Update the movie to save it as a draft. It stays off the site until you publish.'
 						: 'Update the movie to keep the draft.';
 					echo '<p class="description" id="abh_editorial_claude_status">Uses the five Facebook writeups that brought the most hits to the site — the landings the site counts on the Facebook channel over the last 90 days — then the most engagement. It opens on a fact about the film rather than a summary of the plot. The angle and related posts go with that request. It fills the writeup only. ' . esc_html( $claude_keep ) . '</p>';
+					// What the draft is told to open on, on the screen the draft is
+					// asked for. Read from the film and not from the network: a
+					// screen must not wait on an article, so the read happens when a
+					// draft runs or when staff press the button in Compose.
+					$notes      = trim( (string) get_post_meta( $post->ID, 'cf_production_notes', true ) );
+					$notes_from = function_exists( 'abh_production_notes_source' ) ? abh_production_notes_source( $post->ID ) : '';
+					$notes_hook = function_exists( 'abh_production_notes_hook' ) ? abh_production_notes_hook( $post->ID ) : '';
+					$notes_edit = add_query_arg(
+						array(
+							'post_type' => 'movie',
+							'page'      => 'abh-compose-writeup',
+							'movie'     => (int) $post->ID,
+						),
+						admin_url( 'edit.php' )
+					);
+					echo '<style>.abh-claude-notes{margin:.75rem 0 0;padding:.75rem 1rem;background:#f6f7f7;border:1px solid #dcdcde;border-radius:6px}.abh-claude-notes>summary{cursor:pointer;font-weight:600}.abh-claude-notes-text{margin:.75rem 0 .4rem;max-width:60em;line-height:1.5}.abh-claude-notes p{margin:.4rem 0}</style>';
+					echo '<details class="abh-claude-notes">';
+					echo '<summary>What this draft opens on</summary>';
+					echo '<p class="description">The draft is told to open on what the filmmakers did to get the film made, before it opens on the plot.</p>';
+					if ( $notes !== '' ) {
+						echo '<p class="abh-claude-notes-text">' . esc_html( $notes ) . '</p>';
+						if ( $notes_from !== '' ) {
+							echo '<p class="description">Read from <a href="' . esc_url( $notes_from ) . '" target="_blank" rel="noopener noreferrer">the film\'s encyclopedia article</a>.</p>';
+						}
+						echo '<p><button type="button" class="button" id="abh_editorial_hook" data-hook="' . esc_attr( $notes_hook ) . '" title="Put the first of these facts in the Angle box">Use This Hook</button> <span class="description">Puts the first fact in the Angle box, and the draft follows the angle.</span></p>';
+					} else {
+						echo '<p class="description">This film carries none yet, so the draft opens on the record. The first draft reads them from the film\'s article where there is one.</p>';
+					}
+					echo '<p class="description"><a href="' . esc_url( $notes_edit ) . '">' . ( $notes !== '' ? 'Edit the facts in Compose' : 'Read or add them in Compose' ) . '</a>.</p>';
+					echo '</details>';
+					echo '<script>
+(function () {
+  var btn = document.getElementById("abh_editorial_hook");
+  var angle = document.getElementById("abh_claude_angle");
+  if (!btn || !angle) return;
+  btn.addEventListener("click", function () {
+    var hook = String(btn.getAttribute("data-hook") || "").trim();
+    if (!hook) return;
+    var line = "Open on this fact: " + hook;
+    if (angle.value.trim() !== "" && angle.value.trim() !== line && !window.confirm("Replace the angle with this fact?")) return;
+    angle.value = line;
+    angle.focus();
+  });
+})();
+</script>';
 					if ( function_exists( 'abh_claude_render_style_examples' ) ) {
 						echo '<style>.abh-claude-samples{margin:.75rem 0 0;padding:.75rem 1rem;background:#f6f7f7;border:1px solid #dcdcde;border-radius:6px}.abh-claude-samples>summary{cursor:pointer;font-weight:600}.abh-claude-sample{margin:1rem 0 0;padding-top:1rem;border-top:1px solid #dcdcde}.abh-claude-sample:first-of-type{margin-top:.75rem}.abh-claude-sample-title{margin:0 0 .4rem;font-weight:600}.abh-claude-sample-hits{margin:0 0 .5rem;color:#646970;font-size:12px}.abh-claude-sample-text{line-height:1.5}</style>';
 						abh_claude_render_style_examples( $post->ID );

@@ -48,6 +48,7 @@ require_once __DIR__ . "/abh/movie-ensure.php";
 require_once __DIR__ . "/abh/editorial.php";
 require_once __DIR__ . "/abh/seo.php";
 require_once __DIR__ . "/abh/cache-purge.php";
+require_once __DIR__ . "/abh/production-notes.php";
 require_once __DIR__ . "/abh/claude-draft.php";
 require_once __DIR__ . "/abh/writeup-compose.php";
 require_once __DIR__ . "/abh/facebook-sync.php";

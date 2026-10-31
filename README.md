@@ -39,6 +39,18 @@ before every run against the local site and copies when it has to, so a run
 cannot pass on code the site is not serving. `ABH_SKIP_DEVKINSTA_SYNC=1` skips
 the check.
 
+The suite answers every provider call in the browser, so it needs no real key.
+Drafting on the local site does: pressing **Draft One** or **Draft 7 Writeups** on
+Compose sends a request, and the provider's answer is what the panel shows — a
+placeholder in **Settings → ABH** answers `invalid x-api-key`, and a workspace id
+that does not belong to the key answers 400, because the draft request carries
+`anthropic-workspace-id` whenever one is set. The live fixtures move those slots
+and put them back: each snapshots only on its first `ensure`, so a run that dies
+halfway cannot record its own placeholder as the site's key, and each prints
+`stale_key` when the slot it was about to open already held that placeholder —
+the fingerprint of an earlier run that never reached its cleanup, and the cue to
+put the site's real key back.
+
 ## Deploying to Kinsta
 
 Live is not a copy of this repo, so deploy the file you changed rather than the
@@ -271,7 +283,7 @@ is pinned by
 two PHP harnesses, neither of which calls the provider:
 
 ```bash
-# Offline: the handler against a stub WordPress. 478 assertions, no site.
+# Offline: the handler against a stub WordPress. 558 assertions, no site.
 docker run --rm -v "$PWD":/app php:7.4-cli php /app/tests/support/fact-check.php
 
 # Live: the real site's options, AJAX door and meter, and the films the check
@@ -340,6 +352,58 @@ back empty is not sent to the check, and a report with no finding in it ends the
 round with the draft in the box, because a re-draft with nothing to correct is a
 second roll at a first draft — and a failure names the step that failed and which
 draft the box is holding when it stops rather than the step that came after it.
+
+### Production facts
+
+A draft is written from the record, and the record's only story-shaped field was
+the plot beats, so a draft told to open on a fact opened on the premise. The field
+that fixes that is `cf_production_notes`: what the filmmakers did to get the film
+made, read once from the film's own encyclopedia article, kept on the film,
+labelled `Production facts` above `Plot facts` in the drafting prompt, and the
+first thing the hook rule points at. Compose carries the box the draft reads and a
+**Read production notes** button to ask again; **Use This Hook** puts the first
+fact in the Angle box on Compose and on the movie editor, because the angle is the
+one part of a request that is staff words rather than record fields. The read runs
+once and is stamped on the film either way, so a film whose article is thin costs
+one lookup rather than one per draft; a film that answered with nothing is asked
+again after thirty days, a read never overwrites what it found with nothing, and a
+box whose field an editor corrected is locked, so the automatic read leaves it
+alone until someone presses the button. IMDb trivia — where the desk used to find
+this by hand — cannot be automated, and `docs/writeup-sources.md` records what was
+probed and why the article is the source.
+
+A section about discs is not production material, so home media, DVD, Blu-ray, VHS,
+LaserDisc and box-set material is dropped wherever it sits — under its own heading
+or as a sentence inside a wanted one — and the cap is measured after the drop. A
+film whose article carries only release dates therefore reads as having no
+production facts rather than handing the draft a DVD date to open on, and the hook
+button is disabled instead of offering one. The opener is checked after the draft
+arrives as well as asked for in the prompt: a first sentence that opens on an
+indefinite article and a person — "A man who directed horror films", "A man eats a
+turkey" — is the same house shape whether the person came from the credits or from
+the plot, and it is asked again once on the retry the banned words already use
+rather than a second call of its own.
+
+```bash
+# Offline: the section walk, the cap, the IMDb id, the hook line, the read-once
+# cache, the locked box and the AJAX door, against canned article text — no site,
+# and nothing asked of Wikipedia or Wikidata. Pins the prompt wiring and both
+# screens by string too. 123 assertions.
+docker run --rm -v "$PWD":/app php:7.4-cli php /app/tests/support/production-notes.php
+
+# Live: the film the two panels are driven on — a draft with an IMDb id, no notes
+# and no writeup — made and taken away again, with the drafting slot opened by a
+# shape-valid local-only string so the Angle box is on the page. Prints ABH_JSON:
+# for tests/production-notes.spec.js.
+docker exec -e ABH_TEST_ACTION=ensure \
+  -w /www/kinsta/public/anywherebuthollywood devkinsta_fpm \
+  wp --allow-root eval-file /www/kinsta/public/anywherebuthollywood/tests/support/production-notes-live.php
+```
+
+The spec answers the read in the browser, so it never reaches Wikipedia. It checks
+that the box fills, that the source line appears with the article it came from,
+that Use This Hook is disabled until there is a fact, and that the line it writes
+asks before it replaces an angle already in the box.
 
 ### The disc search's AI leg
 

@@ -202,9 +202,21 @@ function fc_movie_holding_writeup() {
 
 $action = getenv( 'ABH_TEST_ACTION' ) ? (string) getenv( 'ABH_TEST_ACTION' ) : 'check';
 
+// A key that is already this fixture's own placeholder is the fingerprint of a
+// run that never reached its cleanup: the slot no longer holds the site's own
+// key, so there is nothing real to snapshot and the run should say so.
+$fc_stale = (string) get_option( 'abh_anthropic_api_key', '' ) === fc_redraft_key()
+	|| (string) get_option( 'abh_deepseek_api_key', '' ) === fc_test_key();
+
 if ( 'ensure' === $action || 'cleanup' === $action ) {
 	if ( 'ensure' === $action ) {
-		update_option( fc_snapshot_option(), fc_snapshot( fc_option_names() ), false );
+		// Snapshot only what was there before the first `ensure`. A run that
+		// is interrupted leaves the snapshot behind, and a second `ensure` that
+		// snapshotted again would record this run's placeholder as the site's
+		// own key and put it back for good when the cleanup finally ran.
+		if ( ! is_array( get_option( fc_snapshot_option(), null ) ) ) {
+			update_option( fc_snapshot_option(), fc_snapshot( fc_option_names() ), false );
+		}
 		update_option( 'abh_claude_fact_check', '1', false );
 		update_option( 'abh_fact_check_provider', 'deepseek', false );
 		update_option( 'abh_deepseek_api_key', fc_test_key(), false );
@@ -226,6 +238,9 @@ if ( 'ensure' === $action || 'cleanup' === $action ) {
 			'ok'       => true,
 			'ready'    => abh_claude_fact_check_ready(),
 			'provider' => abh_claude_provider_label( abh_fact_check_provider() ),
+			// True when the site was already carrying this fixture's placeholder
+			// before the run, which is the fingerprint of a cleanup that never ran.
+			'stale_key' => $fc_stale,
 			'movie'    => fc_movie_json(),
 		)
 	);

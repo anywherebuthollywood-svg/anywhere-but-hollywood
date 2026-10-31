@@ -1270,6 +1270,12 @@ function abh_compose_film_fact_fields() {
 			'digits' => false,
 			'hint'   => 'What the draft may use for plot. Paste a synopsis and click Reduce to plot facts, or write the beats yourself. The box holds facts, never the synopsis it came from. A read-only copy of what the draft is told sits under the Draft box.',
 		),
+		'cf_production_notes'     => array(
+			'label'  => 'Production facts',
+			'wide'   => true,
+			'digits' => false,
+			'hint'   => 'What the filmmakers did to get it made: who was cast or replaced, where and how it was shot, what was cut or banned. Read from the film\'s own encyclopedia article, found by its IMDb id, when a draft runs, and the draft opens on one of these before it opens on the plot. Edit the box and the draft uses your words.',
+		),
 		'cf_trailer_url'          => array(
 			'label'  => 'Trailer URL',
 			'wide'   => true,
@@ -1311,7 +1317,7 @@ function abh_compose_posted_film_facts() {
 		$value = isset( $raw[ $key ] ) ? (string) $raw[ $key ] : '';
 		if ( ! empty( $field['digits'] ) ) {
 			$value = preg_replace( '/[^0-9]/', '', $value );
-		} elseif ( $key === 'cf_overview' || $key === 'cf_cast' || $key === 'cf_plot' ) {
+		} elseif ( $key === 'cf_overview' || $key === 'cf_cast' || $key === 'cf_plot' || $key === 'cf_production_notes' ) {
 			$value = sanitize_textarea_field( $value );
 		} else {
 			// cf_trailer_url lands here as well: esc_url_raw() would turn a bare
@@ -2392,8 +2398,8 @@ function abh_compose_writeup_page() {
 							?>
 							<div class="abh-field<?php echo $fact_wide ? ' abh-span' : ''; ?>">
 								<label for="<?php echo esc_attr( $fact_id ); ?>"><?php echo esc_html( $fact_field['label'] ); ?></label>
-								<?php if ( $fact_key === 'cf_overview' || $fact_key === 'cf_cast' || $fact_key === 'cf_plot' ) : ?>
-									<textarea name="abh_fact[<?php echo esc_attr( $fact_key ); ?>]" id="<?php echo esc_attr( $fact_id ); ?>"<?php echo $fact_key === 'cf_plot' ? ' data-saved="' . esc_attr( $fact_value ) . '"' : ''; ?> rows="<?php echo in_array( $fact_key, array( 'cf_overview', 'cf_plot' ), true ) ? '4' : '3'; ?>"><?php echo esc_textarea( $fact_value ); ?></textarea>
+								<?php if ( $fact_key === 'cf_overview' || $fact_key === 'cf_cast' || $fact_key === 'cf_plot' || $fact_key === 'cf_production_notes' ) : ?>
+									<textarea name="abh_fact[<?php echo esc_attr( $fact_key ); ?>]" id="<?php echo esc_attr( $fact_id ); ?>"<?php echo $fact_key === 'cf_plot' ? ' data-saved="' . esc_attr( $fact_value ) . '"' : ''; ?> rows="<?php echo in_array( $fact_key, array( 'cf_overview', 'cf_plot', 'cf_production_notes' ), true ) ? '4' : '3'; ?>"><?php echo esc_textarea( $fact_value ); ?></textarea>
 								<?php else : ?>
 									<input type="text" name="abh_fact[<?php echo esc_attr( $fact_key ); ?>]" id="<?php echo esc_attr( $fact_id ); ?>" value="<?php echo esc_attr( $fact_value ); ?>" />
 								<?php endif; ?>
@@ -2406,6 +2412,23 @@ function abh_compose_writeup_page() {
 										<button type="button" class="button" id="abh_plot_reduce"<?php disabled( ! $plot_ready ); ?>>Reduce to plot facts</button>
 										<span class="description" id="abh_plot_status"></span>
 									</p>
+								<?php endif; ?>
+								<?php if ( $fact_key === 'cf_production_notes' ) : ?>
+									<?php
+									// The read runs by itself the first time a draft is
+									// asked for, so this is the way to ask again: a film
+									// whose article was thin, a source that was down, or
+									// an IMDb id corrected after the first read. It writes
+									// this box, which is what the draft is told.
+									$notes_source = function_exists( 'abh_production_notes_source' ) ? abh_production_notes_source( $sticky_movie ) : '';
+									$notes_hook   = function_exists( 'abh_production_notes_hook' ) ? abh_production_notes_hook( $sticky_movie ) : '';
+									?>
+									<p>
+										<button type="button" class="button" id="abh_notes_read">Read production notes</button>
+										<button type="button" class="button" id="abh_notes_hook" data-hook="<?php echo esc_attr( $notes_hook ); ?>"<?php disabled( '' === $notes_hook ); ?> title="Put the first of these facts in the Angle box">Use This Hook</button>
+										<span class="description" id="abh_notes_status"></span>
+									</p>
+									<p class="description" id="abh_notes_source"<?php echo '' === $notes_source ? ' hidden' : ''; ?>>Read from <a href="<?php echo esc_url( $notes_source ); ?>" target="_blank" rel="noopener noreferrer">the film's encyclopedia article</a>.</p>
 								<?php endif; ?>
 							</div>
 						<?php endforeach; ?>
@@ -2466,6 +2489,74 @@ function abh_compose_writeup_page() {
 								say("That did not work.");
 							});
 					});
+				})();
+				</script>
+				<script>
+				(function () {
+					var btn = document.getElementById("abh_notes_read");
+					var box = document.getElementById("abh_fact_cf_production_notes");
+					if (!btn || !box) return;
+					var status = document.getElementById("abh_notes_status");
+					var sourceLine = document.getElementById("abh_notes_source");
+					var hookBtn = document.getElementById("abh_notes_hook");
+					var angleBox = document.getElementById("abh_claude_angle");
+					var nonce = <?php echo wp_json_encode( $claude_nonce ); ?>;
+					var movieId = <?php echo (int) $sticky_movie; ?>;
+					function say(text) {
+						if (status) status.textContent = text ? " " + text : "";
+					}
+					// The line under the box is a receipt for where the text came
+					// from. The server writes it with the notes, so the page is
+					// only catching up with what the film already holds.
+					function showSource(url) {
+						if (!sourceLine || !url) return;
+						var link = sourceLine.querySelector("a");
+						if (link) link.href = url;
+						sourceLine.hidden = false;
+					}
+					btn.addEventListener("click", function () {
+						btn.disabled = true;
+						say("Reading the film's article…");
+						var fd = new FormData();
+						fd.append("action", "abh_production_notes_read");
+						fd.append("nonce", nonce);
+						fd.append("movie_id", movieId);
+						fetch(ajaxurl, { method: "POST", credentials: "same-origin", body: fd })
+							.then(function (res) { return res.json(); })
+							.then(function (json) {
+								var data = json && json.data ? json.data : {};
+								if (!json || !json.success) {
+									say(data.message || "That did not work.");
+									return;
+								}
+								// A read that found nothing leaves what is in the
+								// box alone, so only a real answer replaces it.
+								if (data.notes) box.value = data.notes;
+								showSource(data.source);
+								if (hookBtn) {
+									hookBtn.setAttribute("data-hook", data.hook || "");
+									hookBtn.disabled = !data.hook;
+								}
+								say(data.message);
+							})
+							.catch(function () { say("That did not work."); })
+							.then(function () { btn.disabled = false; });
+					});
+					// The Angle box is the one part of the request that is staff
+					// words, so that is where a chosen hook goes. The line comes
+					// from the film rather than from this box, so an unsaved edit
+					// here cannot put a fact in the angle that no page carries.
+					if (hookBtn) {
+						hookBtn.addEventListener("click", function () {
+							var hook = String(hookBtn.getAttribute("data-hook") || "").trim();
+							if (!hook || !angleBox) return;
+							var line = "Open on this fact: " + hook;
+							if (angleBox.value.trim() !== "" && angleBox.value.trim() !== line && !window.confirm("Replace the angle with this fact?")) return;
+							angleBox.value = line;
+							angleBox.focus();
+							say("The fact is in the Angle box. The draft is told to follow it.");
+						});
+					}
 				})();
 				</script>
 				<?php endif; ?>

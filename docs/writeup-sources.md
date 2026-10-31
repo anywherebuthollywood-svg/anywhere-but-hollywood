@@ -21,7 +21,7 @@ draft's claims it carries. That work lives in three files — `claude-draft.php`
 and the old `live-snapshot-2026-10-18` rescue branch has been retired.
 `reconciling-machines.md` records the procedure.
 
-## The check is the only surface that reads the web
+## The check is the only surface that searches
 
 A draft does not search. `abh_claude_message()` is called with hosted search for
 two surfaces only, the disc-edition search and the fact check; a writeup draft is
@@ -30,6 +30,13 @@ Facebook writeups. There are no receipts to keep from it, and asking the draft t
 cite would mean either giving it a search (a cost and voice decision nobody has
 made) or asking it to name pages from memory, which is exactly the failure the
 disc rows are verified against.
+
+One thing on the drafting side does read the web, and it is a lookup rather than a
+search: the film's own encyclopedia article, read once and kept on the film as
+`cf_production_notes`. It reaches the draft as a record field like every other
+fact, so the draft still writes from the record and still cannot cite, and the
+check is shown the same field, so a claim drawn from it is held to the pages the
+check reads. See *Production facts* below.
 
 So a writeup's source record is the fact check's receipt: the pages the hosted
 search returned while it read the draft.
@@ -69,6 +76,88 @@ alone when a check reads none: a receipt that says which check read it (the date
 is the check's own) stays honest under a newer check, and an empty list is not a
 record. A check with no film to hang one on — a title typed by hand in Compose —
 keeps nothing.
+
+## Production facts
+
+The drafting prompt has no web access, so everything it draws on is the record,
+and the record's only story-shaped field was the plot beats. A draft told to open
+on a fact opened on the premise, which is why drafts opened on "A man who…" rather
+than on anything that happened behind the camera. The fix is a field that carries
+what the filmmakers did to get the film made, kept on the film and put above the
+plot beats in the prompt.
+
+Why the film's encyclopedia article rather than the IMDb trivia the desk used to
+read by hand: IMDb answers this machine's requests for trivia with an empty 202,
+no licensed trivia API exists anywhere (OMDb has none, the IMDb datasets are
+non-commercial and carry none, and TMDB, where the record comes from, has no
+trivia endpoint), and scraping it would breach the terms this site's source
+register already refuses. Wikipedia is reachable through a documented API under a
+licence that lets the facts be reused. Facts, not sentences: the draft rewrites
+what it is told, and the check holds the rewrite to the page.
+
+Telling the draft where to look was not enough on its own. A film whose article
+has no production section leaves the credits as the only facts there are, and a
+draft given those filled the hook with "A man who directed…" as readily as it had
+filled it with the premise. So the shape is checked in code as well as asked for in
+the prompt: a draft whose first sentence opens on an indefinite article and a
+person (`abh_claude_writeup_bad_opener()`) is asked again once, with the reason,
+on the same retry the banned words already use. Blood Freak is the case — one run
+opened "A man eats a turkey", which is the premise, and the next "A man who
+directed horror films also plays the on-screen narrator", which is a credit, and
+both are the same house shape.
+
+The API terms ask for two things this module owes it. The first is an identifying
+user agent, which is `abh_production_notes_user_agent()`: a product name, a URL and
+an address, the shape Wikimedia's policy asks for, and the difference between a
+JSON answer and the error page a generic agent gets. The second is the link back
+to the page a fact came from, which the Compose box carries under the field and
+the Editorial panel carries above it. What is kept is facts; the article's prose
+is CC BY-SA and no sentence of it is reused, because the draft writes its own
+words from the field.
+
+The article is found by id, not by title — `cf_imdb_id` → Wikidata `P345` → the
+item's enwiki sitelink — so two documented lookups find the one article and a film
+with a common title cannot resolve to a different film's page. The read takes the
+Production, Development, Writing, Casting, Filming, Shooting, Music, Soundtrack
+and Release sections at any depth, drops the headings and the citation markers,
+joins what is left into one paragraph, and cuts it at a sentence inside a
+1,200-character allowance.
+
+"At any depth" is read as a stack rather than a line at a time: a heading opens
+what sits under it until a heading at its own depth or shallower closes it, so
+`=== Filming ===` inside `== Production ==` is production material and a wanted
+section that keeps all of its prose in subsections is not read as empty. Blood
+Freak is the case that found this — its Release section holds nothing but
+`=== Home media ===`, and a line-at-a-time read gave a draft no facts at all.
+
+Disc material is left out however it is filed: the Home media, DVD, Blu-ray, VHS
+and Physical media headings, and any sentence carrying a disc, box set or home
+edition, under whatever heading it appears. A writeup is told never to mention
+physical media, disc labels or editions, so a disc date is not a fact a draft can
+open on. Blood Freak holds three DVD dates and nothing about the production, and
+the honest answer for it is an empty box: the panel says the article has nothing
+about the production yet, and the fact is one staff write by hand.
+
+Four keys, one question:
+
+- `cf_production_notes` — the facts, and the box staff edit in Compose. It is
+  the one field on the record that can open a draft on the making of the film.
+- `cf_production_notes_source` — the article they were read from.
+- `cf_production_notes_at` — when the read ran, stamped before the network calls
+  so a source that is slow or down is not waited on again by the next draft.
+- `cf_production_notes_imdb` — the id the read answered for, so a corrected IMDb
+  id counts as a new question rather than being answered from the wrong article.
+
+A film that answered is never asked again by itself, because an article's
+production section does not move. A film that answered with nothing is asked again
+after thirty days, in case its article grew one. A read never overwrites what it
+found with nothing, so a sentence an editor wrote by hand survives a source that
+has gone thin or gone away. A box an editor corrected by hand is locked by the
+Compose save, and the read honours the lock: a locked box is theirs until someone
+presses the button. Staff can ask again from Compose (**Read production notes**),
+and **Use This Hook** puts the first fact in the Angle box on either screen,
+because the angle is the one part of a request that is staff words rather than
+record fields.
 
 ## The order they are shown in
 

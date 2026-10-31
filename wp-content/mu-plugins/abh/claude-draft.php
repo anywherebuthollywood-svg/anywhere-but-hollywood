@@ -1283,6 +1283,13 @@ function abh_claude_collect_facts( $input ) {
 	if ( $mode !== 'manual' && $movie_id > 0 ) {
 		$post = get_post( $movie_id );
 		if ( $post && $post->post_type === 'movie' ) {
+			// Read before the facts are, because the production notes are one of
+			// them. This is the only place the read is asked for by the drafting
+			// path, and it answers from the record every time after the first,
+			// so a draft that runs while the source is down still drafts.
+			if ( function_exists( 'abh_production_notes' ) ) {
+				abh_production_notes( $movie_id );
+			}
 			$facts = abh_claude_facts_from_movie( $movie_id );
 		}
 	}
@@ -1350,6 +1357,11 @@ function abh_claude_facts_from_movie( $movie_id ) {
 		'cf_revenue'              => get_post_meta( $movie_id, 'cf_revenue', true ),
 		'cf_overview'             => get_post_meta( $movie_id, 'cf_overview', true ),
 		'cf_plot'                 => get_post_meta( $movie_id, 'cf_plot', true ),
+		// What the filmmakers did to get it made, read from the film's own
+		// article by abh_production_notes() and editable in Compose. The one
+		// field the record holds that can open a draft on a fact about the
+		// making of the film rather than on its story.
+		'cf_production_notes'     => get_post_meta( $movie_id, 'cf_production_notes', true ),
 		'cf_imdb_id'              => get_post_meta( $movie_id, 'cf_imdb_id', true ),
 	);
 	$title = get_the_title( $movie_id );
@@ -1397,6 +1409,7 @@ function abh_claude_facts_from_meta( $meta, $fallback_title ) {
 		'budget'           => $pick( 'cf_budget' ),
 		'revenue'          => $pick( 'cf_revenue' ),
 		'plot'             => $pick( 'cf_plot' ),
+		'notes'            => $pick( 'cf_production_notes' ),
 		'imdb'             => function_exists( 'abh_upcmdb_imdb_id' ) ? abh_upcmdb_imdb_id( $pick( 'cf_imdb_id' ) ) : $pick( 'cf_imdb_id' ),
 	);
 }
@@ -1620,6 +1633,11 @@ function abh_claude_format_facts( $facts ) {
 		'theatrical'     => 'US Theatrical',
 		'digital'        => 'US Digital',
 		'physical'       => 'US Disc',
+		// Above the plot beats on purpose: the draft is told to open on this
+		// before it opens on the story, and a rule can only point at a field
+		// the prompt carries. See the hook rules in abh_claude_draft_messages()
+		// and abh_production_notes() for where the text comes from.
+		'notes'          => 'Production facts',
 		'plot'           => 'Plot facts',
 	);
 	return abh_claude_format_labelled_facts( $facts, $labels );
@@ -1940,9 +1958,19 @@ function abh_claude_draft_messages( $facts, $examples, $angle, $related, $physic
 		// the opener is named, and the examples that open on a fact are the ones
 		// pointed at. The year stays out of the list on purpose: the title and
 		// year rule above keeps it in the second paragraph.
+		//
+		// Naming the field was not enough on its own: the record's credits say
+		// who worked on a film, not what making it cost them, so the hook had
+		// nothing behind it but the plot. Production facts are read from the
+		// film's own article for that reason (see abh_production_notes()), and
+		// the rule below points at them before the one that lists credits.
+		// "Do not copy their wording" is not politeness: the field is read from
+		// a licensed article and rewritten by the draft, which is what makes the
+		// facts usable here at all.
 		. "- Craft an intriguing hook in the first paragraph without naming the film. For the hook, use a fact from the film facts or the staff angle. Do not invent one, and do not open by pointing at another post.\n"
+		. "- The Production facts are what the filmmakers did to get the film made: who was cast, replaced or refused, what the shoot cost them, where and how it was filmed, what was cut, banned or lost. When the record carries them, one of those is the hook, and the first paragraph opens on it rather than on the story. Write the fact in your own words rather than the box's, and do not add a production detail the box does not carry.\n"
 		. "- Open on a fact about the film rather than a summary of its story. What the record says about the film itself comes first: the director, writers, cast, cinematographer, composer or studio and what they had done, the countries it was made in and the language it is in, its runtime and certification, or the real people and events it dramatizes. The plot facts are the hook only when the record carries nothing of that kind. A credit on its own is a label rather than a hook, so the line says what makes it worth reading.\n"
-		. "- Do not open with an indefinite article and a line about who the film follows, where it is set, or what happens in it: no \"A widower takes the job\", no \"An inspector arrives\". Some of the examples open that way, and it reads the same in every post. Open on the fact, and when an example opens on a fact about its own film rather than its story, that example is the one to follow.\n"
+		. "- Do not open with an indefinite article and a line about who the film follows, where it is set, or what happens in it: no \"A widower takes the job\", no \"An inspector arrives\". The same goes for a credit, which is where this shape goes when the story is not the hook: no \"A man who directed\", no \"A young filmmaker who\". Some of the examples open that way, and it reads the same in every post. Open on the fact, and when an example opens on a fact about its own film rather than its story, that example is the one to follow.\n"
 		. "- Do not invent a production detail to reach a hook. A fact the film facts do not carry is not available to this draft, and one written in its place is a claim the fact check has to fail.\n"
 		. "- $banned Do not write that a film is built on a theme or feeling. State the theme and the feeling directly. The examples may use those words. You must not.\n"
 		. "- Do not use em dashes. Use periods or commas.\n"
@@ -2092,10 +2120,21 @@ function abh_claude_request_draft( $facts, $examples, $angle = '', $related = ar
 	if ( $parsed['writeup'] === '' ) {
 		return new WP_Error( 'abh_claude_empty', 'Claude returned an empty draft. Try again.' );
 	}
+	// Two house habits are caught and asked again once: the banned words, and the
+	// shape every drafted opener used to take. Both are cheap to check and one
+	// retry is what the record already pays for, so the ask carries whichever
+	// fired rather than stacking a call per problem.
+	$asks = array();
 	if ( abh_claude_writeup_has_banned_words( $parsed['writeup'] ) ) {
+		$asks[] = 'Remove every use of quiet, quietly, built, builds, curdle, curdles, curdled, curdling, shapes, shaped, shaping, reshape, reshapes, reshaped, and reshaping. Remove the phrases something like and something closer to. Do not write that a film is built on a theme or feeling. State the theme and the feeling directly.';
+	}
+	if ( abh_claude_writeup_bad_opener( $parsed['writeup'] ) ) {
+		$asks[] = 'Do not begin the first sentence with an indefinite article and a person: no "A man who", no "A woman who", no "A director who", no "A young filmmaker who". Open on the fact itself, in the words it is held to, and name the person, the film or the work in that sentence if the fact needs a name.';
+	}
+	if ( $asks ) {
 		$retry = abh_claude_message(
 			$messages['system'],
-			$messages['user'] . "\n\nRewrite that draft. Remove every use of quiet, quietly, built, builds, curdle, curdles, curdled, curdling, shapes, shaped, shaping, reshape, reshapes, reshaped, and reshaping. Remove the phrases something like and something closer to. Do not write that a film is built on a theme or feeling. State the theme and the feeling directly.",
+			$messages['user'] . "\n\nRewrite that draft. " . implode( ' ', $asks ),
 			$tokens,
 			false,
 			'',
@@ -3056,6 +3095,70 @@ function abh_claude_edition_media_years( $editions, $facts ) {
  */
 function abh_claude_writeup_has_banned_words( $text ) {
 	return (bool) preg_match( '/\b(?:quiet|quietly|built|builds|curdle|curdles|curdled|curdling|shapes|shaped|shaping|reshape|reshapes|reshaped|reshaping)\b|\bsomething\s+(?:like|closer\s+to)\b/i', (string) $text );
+}
+
+/**
+ * The people whose introduction opens the site's house paragraph, lower case.
+ *
+ * A draft that opens on one of these is opening on a person rather than on the
+ * fact, whether the person is the plot's lead ("A man eats a turkey") or the
+ * film's director ("A man who directed horror films also plays the narrator").
+ * The list is words for people, not a rule about grammar, because the two shapes
+ * that fill this slot are a story and a credit and there is nothing else to tell
+ * them apart by at the top of a sentence. Filterable so it can be tuned without
+ * editing this.
+ *
+ * @return string[]
+ */
+function abh_claude_writeup_opener_people() {
+	$people = (array) apply_filters(
+		'abh_claude_writeup_opener_people',
+		array( 'man', 'woman', 'boy', 'girl', 'teen', 'teenager', 'child', 'kid', 'family', 'couple', 'stranger', 'widower', 'widow', 'orphan', 'inspector', 'detective', 'officer', 'soldier', 'veteran', 'biker', 'driver', 'priest', 'nun', 'teacher', 'nurse', 'farmer', 'thief', 'killer', 'hitman', 'scientist', 'doctor', 'lawyer', 'cop', 'mother', 'father', 'son', 'daughter', 'brother', 'sister', 'husband', 'wife', 'filmmaker', 'director', 'screenwriter', 'writer', 'actor', 'actress', 'stuntman', 'composer', 'producer', 'critic', 'professor', 'student', 'worker', 'janitor', 'immigrant', 'refugee' )
+	);
+	$clean = array();
+	foreach ( $people as $person ) {
+		$person = strtolower( trim( (string) $person ) );
+		if ( $person !== '' ) {
+			$clean[] = $person;
+		}
+	}
+	return $clean;
+}
+
+/**
+ * Whether a draft opens on the site's house shape rather than on a fact.
+ *
+ * Every post that opened "A man who…" opened that way whether the man was the
+ * plot's lead or the film's director, so telling the prompt not to summarise the
+ * story left the shape sitting there for credits to fill. Blood Freak is the case
+ * that found this: its article has no production facts, the facts that were left
+ * were the director and the cast, and the draft opened "A man eats a turkey" one
+ * run and "A man who directed horror films also plays the on-screen narrator" the
+ * next. The check that only looked for "who" passed the first of those, so what is
+ * caught is the article and the person, whatever the person then does.
+ *
+ * Only the first sentence is read, because it is the only one the site asks to be
+ * a hook, and a person named in a later sentence is ordinary prose.
+ *
+ * @param string $text A draft.
+ * @return bool
+ */
+function abh_claude_writeup_bad_opener( $text ) {
+	$text = trim( (string) preg_replace( '/\s+/u', ' ', (string) $text ) );
+	if ( $text === '' ) {
+		return false;
+	}
+	$first = trim( (string) preg_split( '/(?<=[.!?])\s+/u', $text, 2 )[0] );
+	$names = array();
+	foreach ( abh_claude_writeup_opener_people() as $person ) {
+		$names[] = preg_quote( $person, '/' );
+	}
+	if ( ! $names ) {
+		return false;
+	}
+	// Up to three words between the article and the person, so "A young filmmaker"
+	// and "A stunt performer from Ohio" are caught with "A man".
+	return (bool) preg_match( '/^an?\s+(?:\S+\s+){0,3}(?:' . implode( '|', $names ) . ')\b/i', $first );
 }
 
 /**

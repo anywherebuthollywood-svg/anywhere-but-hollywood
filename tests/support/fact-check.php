@@ -2238,6 +2238,21 @@ is_same( 'the strip turns a shape into the plain verb', 'The film forms the stor
 is_same( 'and leaves the noun in a title alone', 'The Shape of Water.', abh_claude_strip_banned_words( 'The Shape of Water.' ) );
 is_same( 'and a vague comparison loses its vague half', 'A tone like fear.', abh_claude_strip_banned_words( 'A tone something like fear.' ) );
 is_same( 'and a closer comparison loses its vague half', 'A tone closer to fear.', abh_claude_strip_banned_words( 'A tone something closer to fear.' ) );
+
+// The house opener. Blood Freak is the case: no production facts in its article,
+// credits left as the only fact, and the draft opened "A man who directed horror
+// films also plays the on-screen narrator". The shape is what is caught, not what
+// follows it, because the same shape arrives from the plot and from the credits.
+is_true( 'a draft that opens on a man who does something is caught', abh_claude_writeup_bad_opener( 'A man who directed horror films also plays the narrator. BLOOD FREAK (1972) is next.' ) );
+is_true( 'and so is one that opens on an indefinite article and a credit', abh_claude_writeup_bad_opener( 'A young filmmaker who shot the film in Miami also stars.' ) );
+is_true( 'and a woman who', abh_claude_writeup_bad_opener( 'A woman who cleans houses finds a tape in the wall.' ) );
+is_true( 'and an', abh_claude_writeup_bad_opener( 'An inspector who visits the town never leaves.' ) );
+is_true( 'and a premise with no relative pronoun is the same shape', abh_claude_writeup_bad_opener( 'A man eats a turkey as part of a secret experiment and turns into a giant turkey monster.' ) );
+is_true( 'and a person qualifying a fact is still opened on', abh_claude_writeup_bad_opener( 'A screenwriter recovering from the ordeal of his last film locked himself in a hotel room.' ) );
+is_true( 'while a fact about the film passes', ! abh_claude_writeup_bad_opener( 'A 320-ton steamship was hauled over a hill in the Peruvian jungle.' ) );
+is_true( 'and a named person passes', ! abh_claude_writeup_bad_opener( 'Brad Grinter appears throughout his own film to narrate it.' ) );
+is_true( 'and a person encountered later in the draft is ordinary prose', ! abh_claude_writeup_bad_opener( 'The screenplay came out of two weeks in a hotel room. A man who had just finished After Hours wrote it.' ) );
+is_true( 'and an empty draft has no opener to fault', ! abh_claude_writeup_bad_opener( '' ) );
 is_same( 'and leaves a literal curdle alone', 'The milk curdled overnight.', abh_claude_strip_banned_words( 'The milk curdled overnight.' ) );
 
 // The door reads the findings and the draft they were raised against off the
