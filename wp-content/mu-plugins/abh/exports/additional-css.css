@@ -1408,6 +1408,42 @@ body.admin-bar .saved-movie-poster {
   object-fit: cover;
 }
 
+.abh-watch-intl {
+  margin: 12px 0 0;
+}
+
+.abh-watch-intl-label {
+  display: block;
+  margin: 0 0 6px;
+  font-size: 0.85rem;
+  font-weight: 700;
+  color: #2A4657;
+}
+
+.abh-watch-country-select {
+  display: block;
+  width: 100%;
+  max-width: 16rem;
+  margin: 0 0 8px;
+  padding: 6px 8px;
+  border: 1px solid #d5dde2;
+  border-radius: 6px;
+  background: #fff;
+  color: #2A4657;
+  font-size: 0.9rem;
+}
+
+.abh-watch-country-name {
+  margin: 8px 0 4px;
+  color: #6b7c86;
+  font-size: 0.8rem;
+  font-weight: 700;
+}
+
+.abh-watch-country + .abh-watch-country {
+  margin-top: 10px;
+}
+
 .abh-justwatch-empty {
   margin: 0 0 8px;
   color: #6b7c86;

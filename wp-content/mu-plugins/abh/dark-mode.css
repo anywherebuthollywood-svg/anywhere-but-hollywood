@@ -821,6 +821,7 @@ html[data-abh-theme="dark"] .movie-page-columns .abh-discs {
 
 html[data-abh-theme="dark"] .abh-justwatch-title,
 html[data-abh-theme="dark"] .abh-justwatch h2,
+html[data-abh-theme="dark"] .abh-watch-intl-label,
 html[data-abh-theme="dark"] .abh-watch-provider,
 html[data-abh-theme="dark"] .abh-watch-providers a,
 html[data-abh-theme="dark"] .abh-justwatch-more a {
@@ -828,8 +829,15 @@ html[data-abh-theme="dark"] .abh-justwatch-more a {
 }
 
 html[data-abh-theme="dark"] .abh-watch-label,
-html[data-abh-theme="dark"] .abh-watch-group h3 {
+html[data-abh-theme="dark"] .abh-watch-group h3,
+html[data-abh-theme="dark"] .abh-watch-country-name {
   color: var(--abh-muted) !important;
+}
+
+html[data-abh-theme="dark"] .abh-watch-country-select {
+  background: var(--abh-card) !important;
+  border-color: var(--abh-border) !important;
+  color: var(--abh-text) !important;
 }
 
 html[data-abh-theme="dark"] .abh-watch-providers img {

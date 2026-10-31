@@ -296,6 +296,14 @@ test.describe('administrator', { tag: '@local' }, () => {
     }
   });
 
+  test('Offers is an admin Movies screen that credits JustWatch via TMDB', async ({ page }) => {
+    await signIn(page);
+    await page.goto('/wp-admin/edit.php?post_type=movie&page=abh-offers');
+    await expect(page.getByRole('heading', { name: 'Offers', level: 1 })).toBeVisible();
+    await expect(page.getByLabel('TMDB id')).toBeVisible();
+    await expect(page.getByText(/Credit JustWatch by linking the TMDB watch URL/)).toBeVisible();
+  });
+
   test('settings tabs open their own forms', async ({ page }) => {
     await signIn(page);
     await page.goto('/wp-admin/options-general.php?page=abh-claude');
