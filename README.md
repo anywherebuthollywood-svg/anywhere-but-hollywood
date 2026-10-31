@@ -56,10 +56,14 @@ put the site's real key back.
 Live is not a copy of this repo, so deploy the file you changed rather than the
 folder it lives in. The visitor half of the sources work -- `claude-draft.php`,
 `dark-mode.css` and `movie-page.php` -- is committed and merged into `main`. The
-latest deploy -- deleting a member now takes their journal, likes and follows
-with them, so no film keeps counting a rating no page can ever attribute -- is
-tagged
-`live-2026-10-30-user-delete`; the your-rating deploy remains
+latest deploy -- a draft is told to open on what the filmmakers did to get the
+film made, read from the film's own article and kept on the film, with the disc
+dates that were standing in for it dropped and an opener that still begins on
+"A man" or "An" asked again -- is tagged `live-2026-10-30-production-facts`, and
+it carries the new file `abh/production-notes.php`; the user-delete deploy
+remains `live-2026-10-30-user-delete`, where deleting a member takes their
+journal, likes and follows with them, so no film keeps counting a rating no page
+can ever attribute; the your-rating deploy remains
 `live-2026-10-28-your-rating`, where the site average no longer carries a tally
 of ratings that read as a crowd and a signed-in member who rated the film reads
 their own score after it instead, the library's empty states speak to a
@@ -383,6 +387,15 @@ indefinite article and a person — "A man who directed horror films", "A man ea
 turkey" — is the same house shape whether the person came from the credits or from
 the plot, and it is asked again once on the retry the banned words already use
 rather than a second call of its own.
+
+`abh-site.php` requires `abh/production-notes.php`, so an environment that has
+never carried the module has to receive it before the loader: a require that
+lands ahead of its file is a fatal on every page, and the deploy script's own
+safety runs the other way, since it reads the target's hashes before it writes
+anything and stops on a list it cannot hash. Live took the module in an rsync of
+its own, checked by `md5sum` and `php -l`, and the four changed files followed
+through the script, which backed them up under
+`anywherebuthollywood-holdback/live-prepush-20261030-234450`.
 
 ```bash
 # Offline: the section walk, the cap, the IMDb id, the hook line, the read-once
