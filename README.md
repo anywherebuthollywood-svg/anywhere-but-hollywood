@@ -56,11 +56,17 @@ put the site's real key back.
 Live is not a copy of this repo, so deploy the file you changed rather than the
 folder it lives in. The visitor half of the sources work -- `claude-draft.php`,
 `dark-mode.css` and `movie-page.php` -- is committed and merged into `main`. The
-latest deploy -- a draft is told to open on what the filmmakers did to get the
-film made, read from the film's own article and kept on the film, with the disc
-dates that were standing in for it dropped and an opener that still begins on
-"A man" or "An" asked again -- is tagged `live-2026-10-30-production-facts`, and
-it carries the new file `abh/production-notes.php`; the user-delete deploy
+latest deploy -- each film's TMDB watch providers are stored per country, the
+watch block shows the visitor's own country first and a dropdown lists every
+other territory rather than capping them, and the same rows answer
+`/wp-json/abh/v1/movies/{tmdb}/offers?country=` for the Apple TV app -- is
+tagged `live-2026-10-31-intl-watch`, and it carries the new files
+`abh/offers.php` and `abh/offers-admin.php`; the production-facts deploy remains
+`live-2026-10-30-production-facts`, where a draft is told to open on what the
+filmmakers did to get the film made, read from the film's own article and kept
+on the film, with the disc dates that were standing in for it dropped and an
+opener that still begins on "A man" or "An" asked again, and it carries the new
+file `abh/production-notes.php`; the user-delete deploy
 remains `live-2026-10-30-user-delete`, where deleting a member takes their
 journal, likes and follows with them, so no film keeps counting a rating no page
 can ever attribute; the your-rating deploy remains
@@ -97,6 +103,16 @@ that every local change is already on Live. Deploying the folder is still unsafe
 it can overwrite files this branch does not carry. Pushing the database is worse:
 it would replace Live's posts and users with the local site's, test fixtures
 included.
+
+The offers module needs no SQL step. `abh/offers.php` creates its table on the
+first request after the deploy, because `abh_offers_db_version` is not set yet,
+and `abh_offers_cron` then fills 40 films a day while `abh_tmdb_refresh_movie`
+refreshes a film's rows whenever its TMDB data is refreshed -- so a film's
+countries appear as that film is touched, not all at once. A film page that reads
+"No streaming options" for a country it should have is usually a film whose rows
+have not been fetched yet, not a deploy fault: ask
+`/wp-json/abh/v1/movies/{tmdb}/offers?country=` for the same film and the call
+fetches what is missing.
 
 The edition-identity commit `97f146c9` and the member-collection commit
 `095e1fe8` are on `main`. Collection can be switched off in Settings → ABH
