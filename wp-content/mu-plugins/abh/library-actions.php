@@ -902,6 +902,11 @@ body.single-movie .abh-watch-group+.abh-watch-group{margin-top:4px}
 body.single-movie .abh-watch-label,body.single-movie .abh-watch-group h3{margin-top:4px}
 body.single-movie .abh-watch-providers{gap:4px 6px}
 body.single-movie .abh-justwatch-more{margin-top:6px}
+body.single-movie .abh-watch-intl{margin-top:8px}
+body.single-movie .abh-watch-intl-label{margin:0 0 4px;font-size:.85rem;font-weight:700}
+body.single-movie .abh-watch-country-select{max-width:14rem;margin:0 0 6px;padding:4px 6px;font-size:.85rem}
+body.single-movie .abh-watch-country-name{margin:6px 0 2px;font-size:.75rem;font-weight:700;color:#6b7c86}
+body.single-movie .abh-watch-country+.abh-watch-country{margin-top:6px}
 body.single-movie .abh-discs{margin-top:8px;padding-top:8px}
 body.single-movie .abh-discs-title{margin:0 0 6px}
 body.single-movie .movie-page-columns,body.single-movie .movie-page-columns--fb-only,body.single-movie .movie-page-columns--tmdb-only{gap:12px!important}

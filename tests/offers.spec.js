@@ -1,0 +1,92 @@
+const { test, expect } = require('@playwright/test');
+const { execFileSync } = require('node:child_process');
+
+const SUPPORT = '/www/kinsta/public/anywherebuthollywood/tests/support/offers.php';
+
+function wp(action) {
+  const output = execFileSync(
+    'docker',
+    [
+      'exec',
+      '-e',
+      `ABH_TEST_ACTION=${action}`,
+      'devkinsta_fpm',
+      'wp',
+      '--allow-root',
+      '--path=/www/kinsta/public/anywherebuthollywood',
+      'eval-file',
+      SUPPORT,
+    ],
+    { encoding: 'utf8' }
+  );
+  const line = output.split('\n').find((row) => row.startsWith('ABH_JSON:'));
+  if (!line) {
+    throw new Error(output);
+  }
+  return JSON.parse(line.slice('ABH_JSON:'.length));
+}
+
+test.describe('offers', () => {
+  test.describe.configure({ mode: 'serial' });
+
+  test.afterAll(() => {
+    wp('cleanup');
+  });
+
+  test('spells out ISO country codes', () => {
+    const names = wp('country_names');
+    expect(names.HN).toBe('Honduras');
+    expect(names.GB).toBe('United Kingdom');
+    expect(names.US).toBe('United States');
+    expect(names.KR).toBe('South Korea');
+  });
+
+  test('groups the visitor home country first and only lists countries with offers', () => {
+    const seed = wp('seed');
+    expect(seed.error).toBeUndefined();
+    expect(seed.upserted).toBe(4);
+    expect(seed.attribution).toBe('JustWatch');
+    expect(seed.home_country).toBe('US');
+    expect(seed.domestic_us).toBe('US');
+    expect(seed.domestic_keys).toEqual(['flatrate', 'ads']);
+    expect(seed.intl_first).toBe('GB');
+    expect(seed.intl_codes).toEqual(['GB', 'FR']);
+    expect(seed.intl_codes).not.toContain('IT');
+    expect(seed.intl_codes).not.toContain('US');
+  });
+
+  test('movie-page markup lists international countries and links TMDB not justwatch.com', () => {
+    const html = wp('markup');
+    expect(html.error).toBeUndefined();
+    expect(html.has_us).toBe(true);
+    expect(html.has_intl).toBe(true);
+    expect(html.has_select).toBe(true);
+    expect(html.has_note).toBe(false);
+    expect(html.has_home_us).toBe(true);
+    expect(html.has_fr).toBe(true);
+    expect(html.has_gb).toBe(true);
+    expect(html.has_italy).toBe(false);
+    expect(html.tmdb_link).toBe(true);
+    expect(html.justwatch).toBe(true);
+    expect(html.jw_dot_com).toBe(false);
+  });
+
+  test('defaults the movie page to the visitor home country', () => {
+    const seed = wp('seed_fr');
+    expect(seed.home_country).toBe('FR');
+    expect(seed.home_code).toBe('FR');
+    expect(seed.intl_codes).toEqual(['GB', 'US']);
+    expect(seed.intl_codes).not.toContain('FR');
+    expect(seed.has_canal).toBe(true);
+    expect(seed.has_france).toBe(true);
+    expect(seed.tmdb_fr).toBe(true);
+    expect(seed.empty_us).toBe(false);
+  });
+
+  test('marks a provider gone when the next snapshot drops it', () => {
+    wp('seed');
+    const dropped = wp('drop_tubi');
+    expect(dropped.domestic_names).toEqual(['Netflix']);
+    expect(dropped.domestic_names).not.toContain('Tubi TV');
+  });
+});

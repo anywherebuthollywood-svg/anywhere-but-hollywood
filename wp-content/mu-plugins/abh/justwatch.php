@@ -8,6 +8,100 @@ function abh_tmdb_api_key() {
 	return is_string( $key ) ? trim( $key ) : "";
 }
 
+/**
+ * One TMDB watch/providers call lists every country. Cache the raw map so
+ * the site's US block and the offers table share a single request.
+ *
+ * @return array|false Country code => TMDB row, or false when the request fails.
+ */
+function abh_tmdb_watch_providers_body( $tmdb ) {
+	$tmdb = preg_match( "/^[0-9]+$/", (string) $tmdb ) ? (string) $tmdb : "";
+	if ( $tmdb === "" || abh_tmdb_api_key() === "" ) {
+		return false;
+	}
+	$cache_key = "abh_tmdb_watch_body_{$tmdb}";
+	$cached    = get_transient( $cache_key );
+	if ( is_array( $cached ) ) {
+		return $cached;
+	}
+	$url = add_query_arg(
+		array( "api_key" => abh_tmdb_api_key() ),
+		"https://api.themoviedb.org/3/movie/{$tmdb}/watch/providers"
+	);
+	$res = wp_remote_get(
+		$url,
+		array(
+			"timeout" => 8,
+			"headers" => array( "Accept" => "application/json" ),
+		)
+	);
+	if ( is_wp_error( $res ) || (int) wp_remote_retrieve_response_code( $res ) !== 200 ) {
+		return false;
+	}
+	$body    = json_decode( wp_remote_retrieve_body( $res ), true );
+	$results = ( isset( $body["results"] ) && is_array( $body["results"] ) ) ? $body["results"] : array();
+	set_transient( $cache_key, $results, 12 * HOUR_IN_SECONDS );
+	return $results;
+}
+
+function abh_tmdb_watch_offer_labels() {
+	return array(
+		"flatrate" => "Stream",
+		"free"     => "Free",
+		"ads"      => "With Ads",
+		"rent"     => "Rent",
+		"buy"      => "Buy",
+	);
+}
+
+function abh_tmdb_watch_providers_format_country( $results, $country ) {
+	$country = strtoupper( preg_replace( "/[^A-Za-z]/", "", (string) $country ) );
+	$out     = array(
+		"link"    => "",
+		"groups"  => array(),
+		"country" => $country,
+	);
+	if ( strlen( $country ) !== 2 || ! is_array( $results ) ) {
+		return $out;
+	}
+	$row = ( isset( $results[ $country ] ) && is_array( $results[ $country ] ) ) ? $results[ $country ] : array();
+	$out["link"] = isset( $row["link"] ) ? esc_url_raw( $row["link"] ) : "";
+	foreach ( abh_tmdb_watch_offer_labels() as $key => $label ) {
+		if ( empty( $row[ $key ] ) || ! is_array( $row[ $key ] ) ) {
+			continue;
+		}
+		$providers = array();
+		foreach ( $row[ $key ] as $item ) {
+			$name = isset( $item["provider_name"] ) ? sanitize_text_field( $item["provider_name"] ) : "";
+			if ( $name === "" ) {
+				continue;
+			}
+			$logo = isset( $item["logo_path"] ) ? ltrim( (string) $item["logo_path"], "/" ) : "";
+			$providers[] = array(
+				// The id is what survives a rename: "Plex" and "Plex
+				// Channel", or "Amazon Prime Video" and its with-Ads
+				// twin, are separate ids behind one short name, so
+				// anything diffing availability keys on this and not
+				// on the label.
+				"id"   => isset( $item["provider_id"] ) ? (int) $item["provider_id"] : 0,
+				"name" => $name,
+				"logo" => $logo !== "" ? "https://image.tmdb.org/t/p/w92/" . $logo : "",
+			);
+		}
+		if ( $providers ) {
+			$out["groups"][] = array(
+				// The raw TMDB key, so callers can tell a subscription
+				// offer from a rental: the label alone flattens
+				// "flatrate" and "ads" into two words that read the same.
+				"key"       => $key,
+				"label"     => $label,
+				"providers" => $providers,
+			);
+		}
+	}
+	return $out;
+}
+
 function abh_tmdb_watch_providers( $tmdb, $country = "US" ) {
 	$tmdb    = preg_match( "/^[0-9]+$/", (string) $tmdb ) ? (string) $tmdb : "";
 	$country = strtoupper( preg_replace( "/[^A-Za-z]/", "", $country ) );
@@ -19,67 +113,8 @@ function abh_tmdb_watch_providers( $tmdb, $country = "US" ) {
 	if ( is_array( $cached ) ) {
 		return $cached;
 	}
-	$url  = add_query_arg(
-		array( "api_key" => abh_tmdb_api_key() ),
-		"https://api.themoviedb.org/3/movie/{$tmdb}/watch/providers"
-	);
-	$res  = wp_remote_get(
-		$url,
-		array(
-			"timeout" => 8,
-			"headers" => array( "Accept" => "application/json" ),
-		)
-	);
-	$out  = array(
-		"link"     => "",
-		"groups"   => array(),
-		"country"  => $country,
-	);
-	if ( ! is_wp_error( $res ) && (int) wp_remote_retrieve_response_code( $res ) === 200 ) {
-		$body = json_decode( wp_remote_retrieve_body( $res ), true );
-		$row  = ( isset( $body["results"][ $country ] ) && is_array( $body["results"][ $country ] ) ) ? $body["results"][ $country ] : array();
-		$out["link"] = isset( $row["link"] ) ? esc_url_raw( $row["link"] ) : "";
-		$labels      = array(
-			"flatrate" => "Stream",
-			"free"     => "Free",
-			"ads"      => "With Ads",
-			"rent"     => "Rent",
-			"buy"      => "Buy",
-		);
-		foreach ( $labels as $key => $label ) {
-			if ( empty( $row[ $key ] ) || ! is_array( $row[ $key ] ) ) {
-				continue;
-			}
-			$providers = array();
-			foreach ( $row[ $key ] as $item ) {
-				$name = isset( $item["provider_name"] ) ? sanitize_text_field( $item["provider_name"] ) : "";
-				if ( $name === "" ) {
-					continue;
-				}
-				$logo = isset( $item["logo_path"] ) ? ltrim( (string) $item["logo_path"], "/" ) : "";
-				$providers[] = array(
-					// The id is what survives a rename: "Plex" and "Plex
-					// Channel", or "Amazon Prime Video" and its with-Ads
-					// twin, are separate ids behind one short name, so
-					// anything diffing availability keys on this and not
-					// on the label.
-					"id"   => isset( $item["provider_id"] ) ? (int) $item["provider_id"] : 0,
-					"name" => $name,
-					"logo" => $logo !== "" ? "https://image.tmdb.org/t/p/w92/" . $logo : "",
-				);
-			}
-			if ( $providers ) {
-				$out["groups"][] = array(
-					// The raw TMDB key, so callers can tell a subscription
-					// offer from a rental: the label alone flattens
-					// "flatrate" and "ads" into two words that read the same.
-					"key"       => $key,
-					"label"     => $label,
-					"providers" => $providers,
-				);
-			}
-		}
-	}
+	$body = abh_tmdb_watch_providers_body( $tmdb );
+	$out  = abh_tmdb_watch_providers_format_country( is_array( $body ) ? $body : array(), $country );
 	set_transient( $cache_key, $out, 12 * HOUR_IN_SECONDS );
 	return $out;
 }
@@ -112,36 +147,165 @@ function abh_justwatch_search_url( $title, $year = "" ) {
 	return "https://www.justwatch.com/us/search?q=" . rawurlencode( $query );
 }
 
+function abh_justwatch_render_groups( $groups, $link ) {
+	$html = "";
+	foreach ( (array) $groups as $group ) {
+		if ( empty( $group["providers"] ) || ! is_array( $group["providers"] ) ) {
+			continue;
+		}
+		$label = isset( $group["label"] ) ? (string) $group["label"] : "";
+		$html .= '<div class="abh-watch-group">';
+		$html .= '<p class="abh-watch-label">' . esc_html( $label ) . "</p>";
+		$html .= '<div class="abh-watch-providers">';
+		foreach ( $group["providers"] as $provider ) {
+			$full  = isset( $provider["name"] ) ? (string) $provider["name"] : "";
+			$short = isset( $provider["short"] ) && $provider["short"] !== ""
+				? (string) $provider["short"]
+				: abh_watch_provider_short_name( $full );
+			$logo  = isset( $provider["logo"] ) ? (string) $provider["logo"] : "";
+			$html .= '<a class="abh-watch-provider" href="' . esc_url( $link ) . '" target="_blank" rel="noopener noreferrer" title="' . esc_attr( $full ) . '">';
+			if ( $logo !== "" ) {
+				$html .= '<img src="' . esc_url( $logo ) . '" alt="" width="36" height="36" loading="lazy" />';
+			}
+			$html .= '<span>' . esc_html( $short ) . "</span>";
+			$html .= "</a>";
+		}
+		$html .= "</div></div>";
+	}
+	return $html;
+}
+
+function abh_justwatch_render_country( $block, $show_name = true ) {
+	if ( ! is_array( $block ) || empty( $block["groups"] ) ) {
+		return "";
+	}
+	$link = isset( $block["link"] ) ? (string) $block["link"] : "";
+	$code = isset( $block["country"] ) ? (string) $block["country"] : "";
+	$name = isset( $block["name"] ) ? (string) $block["name"] : $code;
+	$html = '<div class="abh-watch-country" data-country="' . esc_attr( $code ) . '">';
+	if ( $show_name ) {
+		$html .= '<p class="abh-watch-country-name">' . esc_html( $name ) . "</p>";
+	}
+	$html .= abh_justwatch_render_groups( $block["groups"], $link );
+	$html .= "</div>";
+	return $html;
+}
+
 function abh_justwatch_markup( $tmdb, $title = "", $year = "" ) {
 	$tmdb = preg_match( "/^[0-9]+$/", (string) $tmdb ) ? (string) $tmdb : "";
 	if ( $tmdb === "" ) {
 		return "";
 	}
-	$data = abh_tmdb_watch_providers( $tmdb, "US" );
-	$link = ( ! empty( $data["link"] ) && is_string( $data["link"] ) ) ? $data["link"] : abh_justwatch_search_url( $title, $year );
-	$html = '<section class="abh-justwatch" aria-label="Streaming options">';
-	$html .= '<p class="abh-justwatch-title">Where to watch</p>';
-	if ( empty( $data["groups"] ) ) {
-		$html .= '<p class="abh-justwatch-empty">No US streaming, rental, or purchase options listed right now.</p>';
-	} else {
-		foreach ( $data["groups"] as $group ) {
-			$html .= '<div class="abh-watch-group">';
-			$html .= '<p class="abh-watch-label">' . esc_html( $group["label"] ) . "</p>";
-			$html .= '<div class="abh-watch-providers">';
-			foreach ( $group["providers"] as $provider ) {
-				$full  = $provider["name"];
-				$short = abh_watch_provider_short_name( $full );
-				$html .= '<a class="abh-watch-provider" href="' . esc_url( $link ) . '" target="_blank" rel="noopener noreferrer" title="' . esc_attr( $full ) . '">';
-				if ( $provider["logo"] !== "" ) {
-					$html .= '<img src="' . esc_url( $provider["logo"] ) . '" alt="" width="36" height="36" loading="lazy" />';
-				}
-				$html .= '<span>' . esc_html( $short ) . "</span>";
-				$html .= "</a>";
-			}
-			$html .= "</div></div>";
+	$payload = null;
+	if ( function_exists( "abh_offers_payload" ) && function_exists( "abh_offers_table_ready" ) && abh_offers_table_ready() ) {
+		$got = abh_offers_payload( $tmdb, true );
+		if ( ! is_wp_error( $got ) && is_array( $got ) ) {
+			$payload = $got;
 		}
 	}
-	$html .= '<p class="abh-justwatch-more">Source: <a href="' . esc_url( $link ) . '" target="_blank" rel="noopener noreferrer">JustWatch</a></p>';
+	$home_code = ( $payload && ! empty( $payload["country"] ) )
+		? (string) $payload["country"]
+		: ( function_exists( "abh_visitor_country" ) ? abh_visitor_country() : "US" );
+	$home     = ( $payload && ! empty( $payload["home"] ) )
+		? $payload["home"]
+		: ( ( $payload && ! empty( $payload["domestic"] ) ) ? $payload["domestic"] : null );
+	$intl     = array();
+	if ( $payload && ! empty( $payload["international"] ) && is_array( $payload["international"] ) ) {
+		foreach ( $payload["international"] as $block ) {
+			if ( ! is_array( $block ) || empty( $block["groups"] ) ) {
+				continue;
+			}
+			$code = isset( $block["country"] ) ? (string) $block["country"] : "";
+			if ( $code === $home_code ) {
+				continue;
+			}
+			$intl[] = $block;
+		}
+	}
+	$home_link = "";
+	$groups    = array();
+	$home_name = function_exists( "abh_offers_country_name" )
+		? abh_offers_country_name( $home_code )
+		: $home_code;
+	if ( $home ) {
+		$home_link = isset( $home["link"] ) ? (string) $home["link"] : "";
+		$groups    = isset( $home["groups"] ) ? $home["groups"] : array();
+		if ( ! empty( $home["name"] ) ) {
+			$home_name = (string) $home["name"];
+		}
+	} else {
+		$data      = abh_tmdb_watch_providers( $tmdb, $home_code );
+		$home_link = ( ! empty( $data["link"] ) && is_string( $data["link"] ) ) ? $data["link"] : "";
+		$groups    = isset( $data["groups"] ) ? $data["groups"] : array();
+	}
+	if ( $home_link === "" ) {
+		$home_link = ( $payload && ! empty( $payload["attribution_url"] ) )
+			? (string) $payload["attribution_url"]
+			: abh_justwatch_search_url( $title, $year );
+	}
+	$html = '<section class="abh-justwatch" aria-label="Streaming options">';
+	$html .= '<p class="abh-justwatch-title">Where to watch</p>';
+	$html .= '<p class="abh-watch-country-name">' . esc_html( $home_name ) . "</p>";
+	if ( ! $groups ) {
+		$html .= '<p class="abh-justwatch-empty">No streaming, rental, or purchase options listed in ' . esc_html( $home_name ) . " right now.</p>";
+	} else {
+		$html .= abh_justwatch_render_groups( $groups, $home_link );
+	}
+	if ( $intl ) {
+		$label     = $groups ? "Also available internationally" : "Available internationally";
+		$preselect = $groups ? "" : (string) $intl[0]["country"];
+		$select_id = "abh-watch-country-" . $tmdb;
+		$html     .= '<div class="abh-watch-intl">';
+		$html     .= '<label class="abh-watch-intl-label" for="' . esc_attr( $select_id ) . '">' . esc_html( $label ) . "</label>";
+		$html     .= '<select class="abh-watch-country-select" id="' . esc_attr( $select_id ) . '">';
+		$html     .= '<option value="">' . esc_html( "Choose a country" ) . "</option>";
+		foreach ( $intl as $block ) {
+			$code     = isset( $block["country"] ) ? (string) $block["country"] : "";
+			$name     = isset( $block["name"] ) ? (string) $block["name"] : $code;
+			$selected = ( $code !== "" && $code === $preselect ) ? " selected" : "";
+			$html    .= '<option value="' . esc_attr( $code ) . '"' . $selected . ">" . esc_html( $name ) . "</option>";
+		}
+		$html .= "</select>";
+		foreach ( $intl as $block ) {
+			$html .= abh_justwatch_render_country( $block, false );
+		}
+		$html .= "</div>";
+		$GLOBALS["abh_justwatch_intl_js"] = true;
+	}
+	$html .= '<p class="abh-justwatch-more">Source: <a href="' . esc_url( $home_link ) . '" target="_blank" rel="noopener noreferrer">JustWatch</a></p>';
 	$html .= "</section>";
 	return $html;
 }
+
+add_action(
+	"wp_footer",
+	static function () {
+		if ( empty( $GLOBALS["abh_justwatch_intl_js"] ) ) {
+			return;
+		}
+		?>
+<script>
+(function () {
+	function bind(root) {
+		var sel = root.querySelector(".abh-watch-country-select");
+		if (!sel) {
+			return;
+		}
+		var panels = root.querySelectorAll(".abh-watch-country");
+		function show() {
+			var value = sel.value;
+			Array.prototype.forEach.call(panels, function (panel) {
+				panel.hidden = !value || panel.getAttribute("data-country") !== value;
+			});
+		}
+		root.classList.add("is-ready");
+		sel.addEventListener("change", show);
+		show();
+	}
+	Array.prototype.forEach.call(document.querySelectorAll(".abh-watch-intl"), bind);
+})();
+</script>
+		<?php
+	},
+	30
+);

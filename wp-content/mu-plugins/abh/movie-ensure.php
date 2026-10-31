@@ -1977,7 +1977,11 @@ function abh_tmdb_refresh_movie( $post_id ) {
 	if ( $tmdb < 1 ) {
 		return new WP_Error( 'abh_tmdb_id', 'This movie has no TMDB id.' );
 	}
-	return abh_apply_tmdb_to_movie_post( $post_id, (string) $tmdb, false );
+	$applied = abh_apply_tmdb_to_movie_post( $post_id, (string) $tmdb, false );
+	if ( ! is_wp_error( $applied ) && function_exists( 'abh_offers_refresh' ) ) {
+		abh_offers_refresh( (string) $tmdb );
+	}
+	return $applied;
 }
 
 function abh_tmdb_refresh_batch( $limit = 20 ) {
