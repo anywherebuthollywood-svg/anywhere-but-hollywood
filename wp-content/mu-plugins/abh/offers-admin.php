@@ -107,6 +107,7 @@ function abh_offers_admin_render_payload( $payload, $rest, $refreshed ) {
 	}
 	abh_offers_admin_render_country( 'Home (' . $home_name . ')', $home );
 	$intl = isset( $payload['international'] ) && is_array( $payload['international'] ) ? $payload['international'] : array();
+	abh_offers_admin_beyond( $payload );
 	echo '<h2>Other countries with listings</h2>';
 	if ( ! $intl ) {
 		echo '<p>No other countries have stored offers for this title.</p>';
@@ -135,6 +136,97 @@ function abh_offers_admin_render_country( $heading, $block ) {
 			$names[] = isset( $p['short'] ) ? $p['short'] : ( isset( $p['name'] ) ? $p['name'] : '' );
 		}
 		echo '<tr><td>' . esc_html( $label ) . '</td><td>' . esc_html( implode( ' · ', array_filter( $names ) ) ) . '</td></tr>';
+	}
+	echo '</tbody></table>';
+}
+
+function abh_offers_admin_beyond( $payload ) {
+	$tmdb   = isset( $payload['tmdb'] ) ? (int) $payload['tmdb'] : 0;
+	$beyond = isset( $payload['beyond'] ) && is_array( $payload['beyond'] ) ? $payload['beyond'] : array();
+	echo '<h2>Beyond JustWatch</h2>';
+	echo '<p class="description">Separate from TMDB. A refresh of watch/providers will not change these rows. Add a listing when you know a title is on a catalog JustWatch skips.</p>';
+	if ( ! function_exists( 'abh_beyond_providers' ) ) {
+		return;
+	}
+	abh_offers_admin_beyond_health();
+	if ( $tmdb < 1 ) {
+		return;
+	}
+	if ( isset( $_POST['abh_beyond_add'] ) ) {
+		check_admin_referer( 'abh_beyond_add' );
+		$slug    = isset( $_POST['beyond_slug'] ) ? sanitize_key( wp_unslash( $_POST['beyond_slug'] ) ) : '';
+		$country = isset( $_POST['beyond_country'] ) ? sanitize_text_field( wp_unslash( $_POST['beyond_country'] ) ) : '';
+		$title   = isset( $_POST['beyond_title'] ) ? sanitize_text_field( wp_unslash( $_POST['beyond_title'] ) ) : '';
+		$year    = isset( $_POST['beyond_year'] ) ? sanitize_text_field( wp_unslash( $_POST['beyond_year'] ) ) : '';
+		$ok      = function_exists( 'abh_beyond_upsert' ) && abh_beyond_upsert( (string) $tmdb, $country, $slug, '', '', $title, $year );
+		echo $ok
+			? '<div class="notice notice-success inline"><p>Saved a Beyond JustWatch listing.</p></div>'
+			: '<div class="notice notice-error inline"><p>Could not save that listing.</p></div>';
+		if ( $ok && function_exists( 'abh_beyond_for_payload' ) ) {
+			$beyond = abh_beyond_for_payload( (string) $tmdb, isset( $payload['country'] ) ? $payload['country'] : '' );
+		}
+	}
+	$home = ! empty( $beyond['home'] ) ? $beyond['home'] : null;
+	$intl = ! empty( $beyond['international'] ) && is_array( $beyond['international'] ) ? $beyond['international'] : array();
+	if ( $home ) {
+		abh_offers_admin_render_country( 'Beyond · home', $home );
+	}
+	foreach ( $intl as $block ) {
+		$name = isset( $block['name'] ) ? $block['name'] : '';
+		abh_offers_admin_render_country( 'Beyond · ' . $name, $block );
+	}
+	echo '<form method="post">';
+	wp_nonce_field( 'abh_beyond_add' );
+	echo '<input type="hidden" name="tmdb" value="' . esc_attr( (string) $tmdb ) . '" />';
+	echo '<p><label>Service <select name="beyond_slug">';
+	foreach ( abh_beyond_providers() as $slug => $row ) {
+		echo '<option value="' . esc_attr( $slug ) . '">' . esc_html( $row['name'] ) . '</option>';
+	}
+	echo '</select></label> ';
+	echo '<label>Country <input name="beyond_country" type="text" size="3" maxlength="2" value="US" /></label> ';
+	echo '<label>Title <input name="beyond_title" type="text" class="regular-text" /></label> ';
+	echo '<label>Year <input name="beyond_year" type="text" size="5" /></label> ';
+	submit_button( 'Add Beyond listing', 'secondary', 'abh_beyond_add', false );
+	echo '</p></form>';
+}
+
+function abh_offers_admin_beyond_health() {
+	if ( ! function_exists( 'abh_beyond_providers' ) || ! function_exists( 'abh_beyond_health' ) ) {
+		return;
+	}
+	if ( isset( $_POST['abh_beyond_recheck'] ) ) {
+		check_admin_referer( 'abh_beyond_recheck' );
+		if ( function_exists( 'abh_beyond_check_all' ) ) {
+			abh_beyond_check_all();
+			echo '<div class="notice notice-success inline"><p>Re-checked every service link.</p></div>';
+		}
+	}
+	$health = abh_beyond_health();
+	$when   = (int) get_option( 'abh_beyond_health_time', 0 );
+	echo '<h3>Service link health</h3>';
+	echo '<p class="description">A down service is hidden from the recommendation rail until it recovers. Unchecked services are shown. ';
+	echo $when > 0
+		? 'Last checked ' . esc_html( human_time_diff( $when, time() ) ) . ' ago.'
+		: 'Not checked yet.';
+	echo '</p>';
+	echo '<form method="post" style="margin:0 0 10px">';
+	wp_nonce_field( 'abh_beyond_recheck' );
+	submit_button( 'Re-check links now', 'secondary', 'abh_beyond_recheck', false );
+	echo '</form>';
+	echo '<table class="widefat striped" style="max-width:40rem"><thead><tr><th>Service</th><th>Status</th><th>HTTP</th></tr></thead><tbody>';
+	foreach ( abh_beyond_providers() as $slug => $row ) {
+		$state = isset( $health[ $slug ] ) ? $health[ $slug ] : null;
+		if ( ! $state ) {
+			$label = '— not checked';
+			$code  = '';
+		} elseif ( ! empty( $state['ok'] ) ) {
+			$label = '<span style="color:#00732e">● reachable</span>';
+			$code  = (string) ( isset( $state['code'] ) ? $state['code'] : '' );
+		} else {
+			$label = '<span style="color:#b32d2e">● down (hidden)</span>';
+			$code  = (string) ( isset( $state['code'] ) ? ( $state['code'] ? $state['code'] : 'no response' ) : '' );
+		}
+		echo '<tr><td>' . esc_html( $row['name'] ) . '</td><td>' . wp_kses_post( $label ) . '</td><td>' . esc_html( $code ) . '</td></tr>';
 	}
 	echo '</tbody></table>';
 }

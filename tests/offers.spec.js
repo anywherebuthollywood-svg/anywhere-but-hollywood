@@ -112,6 +112,30 @@ test.describe('offers', () => {
     expect(seed.empty_us).toBe(false);
   });
 
+  test('keeps Beyond JustWatch listings out of the TMDB groups', () => {
+    const beyond = wp('beyond_seed');
+    expect(beyond.error).toBeUndefined();
+    expect(beyond.attribution).toBe('JustWatch');
+    expect(beyond.intl_codes).toEqual(['GB', 'FR']);
+    expect(beyond.beyond_intl).toEqual(['ZA']);
+    expect(beyond.has_beyond).toBe(true);
+    expect(beyond.has_showmax).toBe(true);
+    expect(beyond.has_blurb).toBe(true);
+    expect(beyond.jw_dot_com).toBe(false);
+    expect(beyond.showmax_mixed).toBe(false);
+    expect(beyond.has_beyond).toBe(true);
+    expect(Array.isArray(beyond.more_like)).toBe(true);
+  });
+
+  test('Beyond JustWatch recommends similar films with service links', () => {
+    const miss = wp('beyond_miss');
+    expect(miss.error).toBeUndefined();
+    expect(miss.has_beyond).toBe(true);
+    expect(miss.more_like_is_array).toBe(true);
+    expect(miss.more_like_bare).toBe(false);
+    expect(miss.offers_have_urls).toBe(true);
+  });
+
   test('marks a provider gone when the next snapshot drops it', () => {
     wp('seed');
     const dropped = wp('drop_tubi');

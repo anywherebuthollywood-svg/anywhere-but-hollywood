@@ -237,9 +237,10 @@ function abh_offers_rows( $tmdb ) {
 		$wpdb->prepare(
 			'SELECT country, offer_type, provider_id, provider_name, logo_path, justwatch_link, gone
 			FROM ' . abh_offers_table() . '
-			WHERE tmdb_id = %s AND gone = 0
+			WHERE tmdb_id = %s AND gone = 0 AND source = %s
 			ORDER BY country ASC, offer_type ASC, provider_name ASC',
-			$tmdb
+			$tmdb,
+			'tmdb'
 		),
 		ARRAY_A
 	);
@@ -383,6 +384,9 @@ function abh_offers_payload( $tmdb, $refresh_if_stale = true, $home = '' ) {
 		'home'            => $home_block,
 		'domestic'        => $home_block,
 		'international'   => $intl,
+		'beyond'          => function_exists( 'abh_beyond_for_payload' )
+			? abh_beyond_for_payload( $tmdb, $home )
+			: array(),
 	);
 }
 

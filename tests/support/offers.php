@@ -350,8 +350,92 @@ if ( $action === 'page_cleanup' ) {
 	return;
 }
 
+if ( $action === 'beyond_seed' ) {
+	if ( ! function_exists( 'abh_beyond_upsert' ) || ! function_exists( 'abh_offers_apply_tmdb_body' ) ) {
+		abh_offers_test_emit( array( 'error' => 'beyond.php is not loaded' ) );
+		return;
+	}
+	if ( ! abh_offers_table_ready() ) {
+		abh_offers_install_table();
+	}
+	if ( function_exists( 'abh_beyond_install_table' ) && ! abh_beyond_table_ready() ) {
+		abh_beyond_install_table();
+	}
+	abh_offers_test_wipe( $tmdb );
+	if ( function_exists( 'abh_beyond_wipe' ) ) {
+		abh_beyond_wipe( $tmdb );
+	}
+	abh_offers_apply_tmdb_body( $tmdb, abh_offers_test_body() );
+	abh_beyond_upsert( $tmdb, 'ZA', 'showmax', 'flatrate', '', 'Oldboy', '2003' );
+	$payload = abh_offers_payload( $tmdb, false );
+	$html    = function_exists( 'abh_justwatch_markup' ) ? abh_justwatch_markup( $tmdb, 'Oldboy', '2003' ) : '';
+	$beyond  = isset( $payload['beyond'] ) ? $payload['beyond'] : array();
+	abh_offers_test_emit(
+		array(
+			'attribution'   => $payload['attribution'],
+			'intl_codes'    => wp_list_pluck( $payload['international'], 'country' ),
+			'beyond_home'   => ! empty( $beyond['home'] ) ? $beyond['home']['country'] : '',
+			'beyond_intl'   => isset( $beyond['international'] ) ? wp_list_pluck( $beyond['international'], 'country' ) : array(),
+			'has_beyond'    => strpos( $html, 'Beyond JustWatch' ) !== false,
+			'has_showmax'   => strpos( $html, 'Showmax' ) !== false,
+			'has_blurb'     => strpos( $html, 'does not cover' ) !== false,
+			'jw_dot_com'    => strpos( $html, 'justwatch.com' ) !== false,
+			'showmax_mixed' => $payload['home'] && strpos( wp_json_encode( $payload['home'] ), 'Showmax' ) !== false,
+			'more_like'     => isset( $beyond['more_like'] ) ? $beyond['more_like'] : null,
+			'has_mlt'       => strpos( $html, 'abh-beyond-mlt' ) !== false,
+		)
+	);
+	return;
+}
+
+if ( $action === 'beyond_miss' ) {
+	if ( ! function_exists( 'abh_beyond_for_payload' ) || ! function_exists( 'abh_offers_apply_tmdb_body' ) ) {
+		abh_offers_test_emit( array( 'error' => 'beyond.php is not loaded' ) );
+		return;
+	}
+	if ( ! abh_offers_table_ready() ) {
+		abh_offers_install_table();
+	}
+	if ( function_exists( 'abh_beyond_install_table' ) && ! abh_beyond_table_ready() ) {
+		abh_beyond_install_table();
+	}
+	abh_offers_test_wipe( $tmdb );
+	if ( function_exists( 'abh_beyond_wipe' ) ) {
+		abh_beyond_wipe( $tmdb );
+	}
+	abh_offers_apply_tmdb_body( $tmdb, abh_offers_test_body() );
+	$payload = abh_offers_payload( $tmdb, false );
+	$html    = function_exists( 'abh_justwatch_markup' ) ? abh_justwatch_markup( $tmdb, 'Oldboy', '2003' ) : '';
+	$beyond  = isset( $payload['beyond'] ) ? $payload['beyond'] : array();
+	$mlt     = isset( $beyond['more_like'] ) && is_array( $beyond['more_like'] ) ? $beyond['more_like'] : array();
+	$bare    = false;
+	$has_url = true;
+	foreach ( $mlt as $card ) {
+		if ( empty( $card['services'] ) ) {
+			$bare = true;
+		}
+		foreach ( (array) ( isset( $card['offers'] ) ? $card['offers'] : array() ) as $offer ) {
+			if ( empty( $offer['url'] ) ) {
+				$has_url = false;
+			}
+		}
+	}
+	abh_offers_test_emit(
+		array(
+			'more_like_is_array' => isset( $beyond['more_like'] ) && is_array( $beyond['more_like'] ),
+			'more_like_bare'     => $bare,
+			'offers_have_urls'   => $has_url,
+			'has_beyond'         => strpos( $html, 'Beyond JustWatch' ) !== false,
+		)
+	);
+	return;
+}
+
 if ( $action === 'cleanup' ) {
 	abh_offers_test_wipe( $tmdb );
+	if ( function_exists( 'abh_beyond_wipe' ) ) {
+		abh_beyond_wipe( $tmdb );
+	}
 	abh_offers_test_emit( array( 'ok' => true ) );
 	return;
 }

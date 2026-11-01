@@ -824,8 +824,50 @@ html[data-abh-theme="dark"] .abh-justwatch h2,
 html[data-abh-theme="dark"] .abh-watch-intl-label,
 html[data-abh-theme="dark"] .abh-watch-provider,
 html[data-abh-theme="dark"] .abh-watch-providers a,
-html[data-abh-theme="dark"] .abh-justwatch-more a {
+html[data-abh-theme="dark"] .abh-justwatch-more a,
+html[data-abh-theme="dark"] .abh-beyond-title {
   color: var(--abh-text) !important;
+}
+
+html[data-abh-theme="dark"] .abh-beyond {
+  border-top-color: var(--abh-border) !important;
+}
+
+html[data-abh-theme="dark"] .abh-beyond-blurb,
+html[data-abh-theme="dark"] .abh-beyond-mlt-copy {
+  color: var(--abh-muted) !important;
+}
+
+html[data-abh-theme="dark"] .abh-beyond-mlt-label,
+html[data-abh-theme="dark"] .abh-beyond-mlt-name {
+  color: var(--abh-text) !important;
+}
+
+html[data-abh-theme="dark"] .abh-beyond-mlt-this {
+  color: var(--abh-gold) !important;
+}
+
+html[data-abh-theme="dark"] .abh-beyond-mlt-options {
+  background: var(--abh-card) !important;
+  border-color: var(--abh-gold) !important;
+}
+
+html[data-abh-theme="dark"] .abh-beyond-mlt-options a {
+  color: var(--abh-text) !important;
+}
+
+html[data-abh-theme="dark"] .abh-beyond-mlt-options a:hover,
+html[data-abh-theme="dark"] .abh-beyond-mlt-options a:focus {
+  color: var(--abh-gold) !important;
+  background: #2A4657 !important;
+}
+
+html[data-abh-theme="dark"] .abh-beyond-mlt-services {
+  color: var(--abh-gold) !important;
+}
+
+html[data-abh-theme="dark"] .abh-beyond-mlt-placeholder {
+  background: #1c3340 !important;
 }
 
 html[data-abh-theme="dark"] .abh-watch-label,

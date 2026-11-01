@@ -1281,7 +1281,7 @@ body.admin-bar .saved-movie-poster {
   background: #fff;
   border-radius: 20px;
   border: 1px solid rgba(0, 0, 0, 0.08);
-  overflow: hidden;
+  overflow: visible;
 }
 
 .movie-page-tmdb .abh-justwatch {
@@ -1565,6 +1565,152 @@ body.admin-bar .saved-movie-poster {
 .abh-justwatch-more a:focus {
   color: #D48B1F;
   text-decoration: underline;
+}
+
+.abh-beyond {
+  margin: 14px 0 0;
+  padding: 12px 0 0;
+  border-top: 1px solid rgba(0, 0, 0, 0.08);
+}
+
+.abh-beyond-title {
+  margin: 0 0 4px;
+  font-size: 0.85rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: none;
+  color: #2A4657;
+}
+
+.abh-beyond-blurb {
+  margin: 0 0 8px;
+  color: #6b7c86;
+  font-size: 0.85rem;
+  line-height: 1.4;
+}
+
+.abh-beyond-mlt {
+  margin: 8px 0 0;
+}
+
+.abh-beyond-mlt-label {
+  margin: 0 0 4px;
+  font-size: 0.8rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: #2A4657;
+}
+
+.abh-beyond-mlt-copy {
+  margin: 0 0 8px;
+  color: #6b7c86;
+  font-size: 0.85rem;
+  line-height: 1.4;
+}
+
+.abh-beyond-mlt-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(92px, 1fr));
+  gap: 10px;
+}
+
+.abh-beyond-mlt-card .abh-beyond-mlt-link,
+.abh-beyond-mlt-card > span {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  color: inherit;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.abh-beyond-mlt-menu {
+  position: relative;
+  display: block;
+}
+
+.abh-beyond-mlt-menu summary {
+  list-style: none;
+}
+
+.abh-beyond-mlt-menu summary::-webkit-details-marker {
+  display: none;
+}
+
+/* The options open in the flow beneath the poster; the card clips nothing now. */
+.abh-beyond-mlt-options {
+  list-style: none;
+  margin: 6px 0 0;
+  padding: 6px 0;
+  background: #1f3442;
+  border: 1px solid #C98C28;
+  border-radius: 12px;
+  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.35);
+}
+
+.abh-beyond-mlt-options li {
+  display: block;
+}
+
+.abh-beyond-mlt-options a {
+  display: block;
+  padding: 8px 14px;
+  color: #fff;
+  font-size: 0.82rem;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.abh-beyond-mlt-options a:hover,
+.abh-beyond-mlt-options a:focus {
+  color: #F4C15A;
+  background: #2A4657;
+  outline: none;
+}
+
+/* A small caret so the multi-service card reads as openable, not a dead link. */
+.abh-beyond-mlt-menu summary .abh-beyond-mlt-services::after {
+  content: " \25BE";
+  color: #C98C28;
+}
+
+.abh-beyond-mlt-card img,
+.abh-beyond-mlt-placeholder {
+  width: 100%;
+  aspect-ratio: 2 / 3;
+  object-fit: cover;
+  border-radius: 8px;
+  background: #d7e0e6;
+}
+
+.abh-beyond-mlt-card.is-current img,
+.abh-beyond-mlt-card.is-current .abh-beyond-mlt-placeholder {
+  box-shadow: 0 0 0 2px #C98C28;
+}
+
+.abh-beyond-mlt-this {
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: #C98C28;
+}
+
+.abh-beyond-mlt-name {
+  font-size: 0.78rem;
+  line-height: 1.25;
+  font-weight: 600;
+  color: #2A4657;
+}
+
+.abh-beyond-mlt-services {
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: #C98C28;
 }
 
 .abh-discs {
