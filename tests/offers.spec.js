@@ -243,6 +243,29 @@ test.describe('offers', () => {
     expect(capped.blocked_count).toBe(3);
   });
 
+  test('releases the widen lock so the next retry can pull the page after it', () => {
+    // Live symptom: three cards, one widening page left, and every after-paint
+    // retry blocked by the lock the first widen left behind. The second page
+    // must be reachable in the same visit.
+    const twice = wp('beyond_widen_twice');
+    expect(twice.error).toBeUndefined();
+    expect(twice.added_first).toBe(1);
+    expect(twice.added_second).toBe(1);
+    expect(twice.pool_size).toBe(5);
+    expect(twice.pool_depth).toBe(3);
+    expect(twice.lock_held).toBe(false);
+    expect(twice.blocked_count).toBe(4);
+  });
+
+  test('keeps the reserve pages when the pool is rebuilt', () => {
+    // A rebuild only re-ranks page one; the pages a widen appended have to
+    // survive it, or a rail that needed page three drops back to three cards.
+    const kept = wp('beyond_rebuild_keeps_reserve');
+    expect(kept.error).toBeUndefined();
+    expect(kept.ids).toEqual([900673, 900674, 900677, 900678]);
+    expect(kept.titles).toEqual(['Known One', 'Known Two', 'Known Four', 'Known Five']);
+  });
+
   test('leads with discovery titles instead of filling the rail from the catalog', () => {
     // Four slots, and the pool ranks two catalog films above two films the site
     // has no page for. Catalog films already hold provider snapshots, so they

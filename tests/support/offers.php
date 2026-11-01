@@ -766,6 +766,60 @@ if ( $action === 'beyond_widen_at_cap' ) {
 	return;
 }
 
+if ( $action === 'beyond_widen_twice' ) {
+	// A widen must not hold its lock once the page is in: the after-paint
+	// retries that follow a still-short rail have to reach the next page. Live
+	// left the lock set for five minutes, so every retry walked the same short
+	// pool and the rail stayed at three.
+	if ( ! function_exists( 'abh_beyond_widen' ) ) {
+		abh_offers_test_emit( array( 'error' => 'beyond.php is not loaded' ) );
+		return;
+	}
+	$cands = array(
+		abh_offers_test_blocked_candidate( '900673', 'Known One', true ),
+		abh_offers_test_blocked_candidate( '900674', 'Known Two', true ),
+		abh_offers_test_blocked_candidate( '900675', 'Known Three', true ),
+	);
+	set_transient( abh_beyond_candidate_cache_key( $tmdb ), $cands, HOUR_IN_SECONDS );
+	set_transient( abh_beyond_pool_depth_key( $tmdb ), 1, HOUR_IN_SECONDS );
+	delete_transient( 'abh_beyond_widen_' . $tmdb );
+	$first  = abh_beyond_widen( $tmdb, array( abh_offers_test_blocked_candidate( '900677', 'Known Four', true ) ) );
+	$second = abh_beyond_widen( $tmdb, array( abh_offers_test_blocked_candidate( '900678', 'Known Five', true ) ) );
+	$out    = abh_offers_test_beyond_report( $tmdb );
+	$out['added_first']  = $first;
+	$out['added_second'] = $second;
+	$out['lock_held']    = get_transient( 'abh_beyond_widen_' . $tmdb ) !== false;
+	abh_offers_test_emit( $out );
+	return;
+}
+
+if ( $action === 'beyond_rebuild_keeps_reserve' ) {
+	// A rebuild re-ranks page one and knows nothing about the pages a widen
+	// appended. Dropping them is how a four-card rail fell back to three at the
+	// next cron pass, so the reserve is carried behind the fresh ranking.
+	if ( ! function_exists( 'abh_beyond_keep_reserve' ) ) {
+		abh_offers_test_emit( array( 'error' => 'beyond.php is not loaded' ) );
+		return;
+	}
+	$ranked = array(
+		array( 'id' => 900673, 'title' => 'Known One' ),
+		array( 'id' => 900674, 'title' => 'Known Two' ),
+	);
+	$reserve = array(
+		array( 'id' => 900674, 'title' => 'Known Two' ),
+		array( 'id' => 900677, 'title' => 'Known Four' ),
+		array( 'id' => 900678, 'title' => 'Known Five' ),
+	);
+	$merged = abh_beyond_keep_reserve( $ranked, $reserve );
+	abh_offers_test_emit(
+		array(
+			'ids'    => array_map( static function ( $row ) { return (int) $row['id']; }, $merged ),
+			'titles' => array_map( static function ( $row ) { return $row['title']; }, $merged ),
+		)
+	);
+	return;
+}
+
 if ( $action === 'beyond_catalog_bias' ) {
 	// The live symptom this fixes: the pool leads with films the site already
 	// covers, and the discovery titles behind them had never been looked up. A

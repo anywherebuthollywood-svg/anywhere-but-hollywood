@@ -364,7 +364,24 @@ function abh_beyond_widen( $tmdb, $rows = null ) {
 	}
 	set_transient( $lock, 1, 5 * MINUTE_IN_SECONDS );
 
+	// The lock covers the fetch, not the rest of the visit. Holding it after the
+	// page was appended is how live kept a rail at three: the after-paint
+	// request widens, the pool still falls short, and the retries that follow
+	// find the lock still set -- so they walk the same short pool and give up
+	// before reaching the page that holds the fourth film.
 	$rows = is_array( $rows ) ? $rows : abh_beyond_tmdb_similar_rows( $tmdb, $depth + 1 );
+
+	// Another request may have widened this pool while this one was fetching.
+	// Merge onto the copy as it stands now, and let whoever moved the depth
+	// first win: writing our stale copy back would drop their reserve page.
+	$now = get_transient( $cache_key );
+	if ( is_array( $now ) && $now ) {
+		if ( abh_beyond_pool_depth( $tmdb ) > $depth ) {
+			delete_transient( $lock );
+			return 0;
+		}
+		$pool = $now;
+	}
 	$have = array();
 	foreach ( $pool as $row ) {
 		$id = isset( $row['id'] ) ? (int) $row['id'] : 0;
@@ -389,7 +406,40 @@ function abh_beyond_widen( $tmdb, $rows = null ) {
 	}
 	set_transient( $cache_key, $pool, ABH_BEYOND_CAND_TTL );
 	set_transient( abh_beyond_pool_depth_key( $tmdb ), $depth + 1, ABH_BEYOND_CAND_TTL );
+	delete_transient( $lock );
 	return $added;
+}
+
+/**
+ * Keep the reserve pages a widen appended when the pool is rebuilt.
+ *
+ * A build only ranks TMDB page one, so a rebuild silently drops pages two and
+ * three -- and a film whose fourth card lives there fell back to three cards at
+ * the next cron pass until another visitor widened it again. Reserve rows keep
+ * their order and their place behind the freshly ranked names.
+ *
+ * @param array[] $items    The freshly built pool, page one.
+ * @param array[] $reserve  The pool as it stood before the rebuild.
+ * @return array[]
+ */
+function abh_beyond_keep_reserve( $items, $reserve ) {
+	$items = (array) $items;
+	$have  = array();
+	foreach ( $items as $row ) {
+		$id = isset( $row['id'] ) ? (int) $row['id'] : 0;
+		if ( $id > 0 ) {
+			$have[ $id ] = true;
+		}
+	}
+	foreach ( (array) $reserve as $row ) {
+		$id = isset( $row['id'] ) ? (int) $row['id'] : 0;
+		if ( $id < 1 || isset( $have[ $id ] ) ) {
+			continue;
+		}
+		$items[]     = $row;
+		$have[ $id ] = true;
+	}
+	return $items;
 }
 
 /**
@@ -410,6 +460,15 @@ function abh_beyond_tmdb_candidates( $tmdb, $force = false ) {
 		if ( is_array( $cached ) && $cached ) {
 			return $cached;
 		}
+	}
+	// A forced rebuild re-ranks page one only, and the reserve pages a widen
+	// appended are not in it. Read them before the rebuild overwrites the pool.
+	$prev_depth = 1;
+	$prev_pool  = array();
+	if ( $force ) {
+		$prev_depth = abh_beyond_pool_depth( $tmdb );
+		$prev       = get_transient( $cache_key );
+		$prev_pool  = is_array( $prev ) ? $prev : array();
 	}
 
 	$source_post = function_exists( 'abh_movie_id_if_exists' ) ? (int) abh_movie_id_if_exists( $tmdb ) : 0;
@@ -508,9 +567,21 @@ function abh_beyond_tmdb_candidates( $tmdb, $force = false ) {
 		$have[ $id ] = true;
 	}
 	if ( $items ) {
+		// Nothing to carry if the old pool is gone, whatever the depth marker
+		// says: the depth has to follow the rows it describes.
+		$keep = $prev_depth > 1 && $prev_pool ? true : false;
+		if ( $keep ) {
+			$items = abh_beyond_keep_reserve( $items, $prev_pool );
+		}
 		set_transient( $cache_key, $items, ABH_BEYOND_CAND_TTL );
 		// A fresh build is page one only; deeper pages come from abh_beyond_widen().
-		set_transient( abh_beyond_pool_depth_key( $tmdb ), 1, ABH_BEYOND_CAND_TTL );
+		// A rebuild keeps the depth it already reached, so the reserve pages above
+		// are not fetched a second time on the next widen.
+		set_transient(
+			abh_beyond_pool_depth_key( $tmdb ),
+			$keep ? min( $prev_depth, ABH_BEYOND_POOL_PAGES_MAX ) : 1,
+			ABH_BEYOND_CAND_TTL
+		);
 	}
 	return $items;
 }
