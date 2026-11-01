@@ -331,8 +331,9 @@ function abh_offers_payload( $tmdb, $refresh_if_stale = true, $home = '' ) {
 	if ( $tmdb === '' ) {
 		return new WP_Error( 'abh_bad_request', 'Missing tmdb.', array( 'status' => 400 ) );
 	}
+	$refreshed = null;
 	if ( $refresh_if_stale && abh_offers_is_stale( $tmdb ) ) {
-		abh_offers_refresh( $tmdb );
+		$refreshed = abh_offers_refresh( $tmdb );
 	}
 	$home = abh_offers_normalize_country( $home );
 	if ( $home === '' ) {
@@ -368,11 +369,17 @@ function abh_offers_payload( $tmdb, $refresh_if_stale = true, $home = '' ) {
 			}
 		}
 	}
+	// "complete" says whether this answer covers every country we track: either
+	// the snapshot was fetched just now, or the stored rows are still fresh.
+	// A fetch that failed leaves rows missing, so an empty answer only means
+	// "listed nowhere" when this is true; otherwise we simply did not look.
+	$complete = $refreshed === true || ! abh_offers_is_stale( $tmdb );
 	return array(
 		'tmdb'            => (int) $tmdb,
 		'country'         => $home,
 		'attribution'     => 'JustWatch',
 		'attribution_url' => $link,
+		'complete'        => $complete,
 		'home'            => $home_block,
 		'domestic'        => $home_block,
 		'international'   => $intl,

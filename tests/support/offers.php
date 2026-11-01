@@ -173,6 +173,37 @@ if ( $action === 'seed_fr' ) {
 	return;
 }
 
+if ( $action === 'gone_all' ) {
+	// A film whose every listing was dropped: the rows exist but are flagged
+	// gone, so the stored snapshot is fresh and complete while nothing shows.
+	// The page should then say "not in any country", not "not in the US".
+	if ( ! function_exists( 'abh_offers_apply_tmdb_body' ) ) {
+		abh_offers_test_emit( array( 'error' => 'offers.php is not loaded' ) );
+		return;
+	}
+	if ( ! abh_offers_table_ready() ) {
+		abh_offers_install_table();
+	}
+	abh_offers_test_wipe( $tmdb );
+	abh_offers_apply_tmdb_body( $tmdb, abh_offers_test_body() );
+	abh_offers_apply_tmdb_body( $tmdb, array() );
+	$payload = abh_offers_payload( $tmdb, false );
+	$html    = function_exists( 'abh_justwatch_markup' ) ? abh_justwatch_markup( $tmdb, 'Oldboy', '2003' ) : '';
+	abh_offers_test_emit(
+		array(
+			'complete'       => ! empty( $payload['complete'] ),
+			'home'           => $payload['home'] ? $payload['home']['country'] : '',
+			'intl_codes'     => wp_list_pluck( $payload['international'], 'country' ),
+			'anywhere_text'  => strpos( $html, 'in any country right now' ) !== false,
+			'anywhere_class' => strpos( $html, 'abh-justwatch-empty--anywhere' ) !== false,
+			'has_country'    => strpos( $html, 'abh-watch-country-name' ) !== false,
+			'has_select'     => strpos( $html, 'abh-watch-country-select' ) !== false,
+			'justwatch'      => strpos( $html, 'JustWatch' ) !== false,
+		)
+	);
+	return;
+}
+
 if ( $action === 'country_names' ) {
 	if ( ! function_exists( 'abh_offers_country_name' ) ) {
 		abh_offers_test_emit( array( 'error' => 'offers.php is not loaded' ) );

@@ -243,13 +243,20 @@ function abh_justwatch_markup( $tmdb, $title = "", $year = "" ) {
 			? (string) $payload["attribution_url"]
 			: abh_justwatch_search_url( $title, $year );
 	}
-	$html = '<section class="abh-justwatch" aria-label="Streaming options">';
-	$html .= '<p class="abh-justwatch-title">Where to watch</p>';
-	$html .= '<p class="abh-watch-country-name">' . esc_html( $home_name ) . "</p>";
-	if ( ! $groups ) {
-		$html .= '<p class="abh-justwatch-empty">No streaming, rental, or purchase options listed in ' . esc_html( $home_name ) . " right now.</p>";
+	$nowhere = ! $groups && ! $intl && ( $payload && ! empty( $payload["complete"] ) );
+	$html    = '<section class="abh-justwatch" aria-label="Streaming options">';
+	$html   .= '<p class="abh-justwatch-title">Where to watch</p>';
+	if ( $nowhere ) {
+		// Listed nowhere at all, so name no country: "not in the United States"
+		// would read as though the rest of the world had not been checked.
+		$html .= '<p class="abh-justwatch-empty abh-justwatch-empty--anywhere">No streaming, rental, or purchase options listed in any country right now.</p>';
 	} else {
-		$html .= abh_justwatch_render_groups( $groups, $home_link );
+		$html .= '<p class="abh-watch-country-name">' . esc_html( $home_name ) . "</p>";
+		if ( ! $groups ) {
+			$html .= '<p class="abh-justwatch-empty">No streaming, rental, or purchase options listed in ' . esc_html( $home_name ) . " right now.</p>";
+		} else {
+			$html .= abh_justwatch_render_groups( $groups, $home_link );
+		}
 	}
 	if ( $intl ) {
 		$label     = $groups ? "Also available internationally" : "Available internationally";

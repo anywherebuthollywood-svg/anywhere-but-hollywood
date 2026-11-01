@@ -71,6 +71,19 @@ test.describe('offers', () => {
     expect(html.jw_dot_com).toBe(false);
   });
 
+  test('says a film is listed nowhere at all, not merely nowhere at home', () => {
+    const nowhere = wp('gone_all');
+    expect(nowhere.error).toBeUndefined();
+    expect(nowhere.complete).toBe(true);
+    expect(nowhere.home).toBe('');
+    expect(nowhere.intl_codes).toEqual([]);
+    expect(nowhere.anywhere_text).toBe(true);
+    expect(nowhere.anywhere_class).toBe(true);
+    expect(nowhere.has_country).toBe(false);
+    expect(nowhere.has_select).toBe(false);
+    expect(nowhere.justwatch).toBe(true);
+  });
+
   test('defaults the movie page to the visitor home country', () => {
     const seed = wp('seed_fr');
     expect(seed.home_country).toBe('FR');

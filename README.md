@@ -56,12 +56,19 @@ put the site's real key back.
 Live is not a copy of this repo, so deploy the file you changed rather than the
 folder it lives in. The visitor half of the sources work -- `claude-draft.php`,
 `dark-mode.css` and `movie-page.php` -- is committed and merged into `main`. The
-latest deploy -- each film's TMDB watch providers are stored per country, the
-watch block shows the visitor's own country first and a dropdown lists every
-other territory rather than capping them, and the same rows answer
-`/wp-json/abh/v1/movies/{tmdb}/offers?country=` for the Apple TV app -- is
-tagged `live-2026-10-31-intl-watch`, and it carries the new files
-`abh/offers.php` and `abh/offers-admin.php`; the production-facts deploy remains
+latest deploy -- a film with nothing listed anywhere now says so: the offers
+payload carries `complete`, true only when the stored snapshot was fetched just
+now or is still fresh, so an empty answer can mean "nowhere" without a failed
+TMDB refresh claiming it, and the film page drops the country line and reads
+"No streaming, rental, or purchase options listed in any country right now" --
+is tagged `live-2026-10-31-nothing-anywhere`; the international watch-providers
+deploy remains `live-2026-10-31-intl-watch`, where each film's TMDB watch
+providers are stored per country, the watch block shows the visitor's own
+country first and a dropdown lists every other territory rather than capping
+them, and the same rows answer
+`/wp-json/abh/v1/movies/{tmdb}/offers?country=` for the Apple TV app, and it
+carries the new files `abh/offers.php` and `abh/offers-admin.php`; the
+production-facts deploy remains
 `live-2026-10-30-production-facts`, where a draft is told to open on what the
 filmmakers did to get the film made, read from the film's own article and kept
 on the film, with the disc dates that were standing in for it dropped and an
@@ -112,7 +119,11 @@ countries appear as that film is touched, not all at once. A film page that read
 "No streaming options" for a country it should have is usually a film whose rows
 have not been fetched yet, not a deploy fault: ask
 `/wp-json/abh/v1/movies/{tmdb}/offers?country=` for the same film and the call
-fetches what is missing.
+fetches what is missing. A page that says "No streaming, rental, or purchase
+options listed in any country right now" has been checked everywhere: the
+payload's `complete` is false whenever that refresh did not happen, and the block
+then keeps the visitor's own country in the sentence rather than claiming more
+than it knows.
 
 The edition-identity commit `97f146c9` and the member-collection commit
 `095e1fe8` are on `main`. Collection can be switched off in Settings → ABH
