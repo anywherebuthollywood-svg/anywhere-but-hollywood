@@ -888,37 +888,29 @@ function abh_movie_page_body() {
 		$fb .= '<div class="movie-overview"><p>' . esc_html( $over ) . "</p></div>";
 	}
 
-	// Availability sits above the writeup: Where to watch on the left, the
-	// four-film geo-blocked rail on the right, physical media stacked under
-	// that rail.
-	if ( $watch !== "" || $beyond !== "" || $discs !== "" ) {
-		$html .= '<div class="movie-page-avail">';
-		if ( $watch !== "" ) {
-			$html .= '<div class="movie-page-watch">' . $watch . "</div>";
-		}
-		if ( $beyond !== "" || $discs !== "" ) {
-			$html .= '<div class="movie-page-avail-side">';
-			$html .= $beyond;
-			$html .= $discs;
-			$html .= "</div>";
-		}
-		$html .= "</div>";
+	// One two-column band so the writeup can rise into the space under Where
+	// to watch instead of waiting for the taller right column (geo-blocked
+	// rail + discs) to finish. Left: watch, then the essay. Right: the rail,
+	// physical media, then About the film.
+	$left = "";
+	if ( $watch !== "" ) {
+		$left .= '<div class="movie-page-watch">' . $watch . "</div>";
 	}
+	$left .= $fb;
+	$right = $beyond . $discs . $about;
 
-	$has_left  = ( $fb !== "" );
-	$has_right = ( $about !== "" );
-	if ( $has_left && $has_right ) {
+	if ( $left !== "" && $right !== "" ) {
 		$html .= '<div class="movie-page-columns">';
-		$html .= '<div class="movie-page-fb">' . $fb . "</div>";
-		$html .= '<div class="movie-page-tmdb">' . $about . "</div>";
+		$html .= '<div class="movie-page-fb">' . $left . "</div>";
+		$html .= '<div class="movie-page-tmdb">' . $right . "</div>";
 		$html .= "</div>";
-	} elseif ( $has_left ) {
+	} elseif ( $left !== "" ) {
 		$html .= '<div class="movie-page-columns movie-page-columns--fb-only">';
-		$html .= '<div class="movie-page-fb">' . $fb . "</div>";
+		$html .= '<div class="movie-page-fb">' . $left . "</div>";
 		$html .= "</div>";
-	} elseif ( $has_right ) {
+	} elseif ( $right !== "" ) {
 		$html .= '<div class="movie-page-columns movie-page-columns--tmdb-only">';
-		$html .= '<div class="movie-page-tmdb">' . $about . "</div>";
+		$html .= '<div class="movie-page-tmdb">' . $right . "</div>";
 		$html .= "</div>";
 	}
 

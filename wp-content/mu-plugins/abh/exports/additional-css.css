@@ -2625,37 +2625,12 @@ body.single-movie .content-area {
   width: 100%;
 }
 
-.movie-page-avail {
-  display: grid !important;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  gap: 24px 32px;
-  align-items: start;
-  width: 100%;
-  margin: 0 0 1.5rem;
-  float: none !important;
-}
-
-.movie-page-avail:not(:has(.movie-page-avail-side)),
-.movie-page-avail:not(:has(.movie-page-watch)) {
-  grid-template-columns: 1fr !important;
-}
-
-.movie-page-avail-side {
-  display: flex;
-  flex-direction: column;
-  gap: 24px;
-  min-width: 0;
-}
-
-.movie-page-avail .movie-page-watch {
+.movie-page-fb .movie-page-watch,
+.movie-page-fb .abh-justwatch {
   margin: 0;
 }
 
-.movie-page-avail .abh-justwatch {
-  margin: 0;
-}
-
-.movie-page-avail-side .abh-beyond {
+.movie-page-tmdb .abh-beyond {
   margin: 0;
   padding: 22px 24px 18px;
   background: #fff;
@@ -2663,11 +2638,11 @@ body.single-movie .content-area {
   border: 1px solid rgba(0, 0, 0, 0.08);
 }
 
-.movie-page-avail-side .abh-beyond-mlt-list {
+.movie-page-tmdb .abh-beyond-mlt-list {
   grid-template-columns: repeat(4, minmax(0, 1fr));
 }
 
-.movie-page-avail .abh-discs {
+.movie-page-tmdb .abh-discs {
   margin: 0;
   padding: 22px 24px 18px;
   background: #fff;
@@ -2676,7 +2651,7 @@ body.single-movie .content-area {
   overflow: visible;
 }
 
-.movie-page-avail .abh-disc-list {
+.movie-page-tmdb .abh-disc-list {
   grid-template-columns: 1fr;
 }
 
@@ -2708,12 +2683,12 @@ body.single-movie .content-area {
   float: none !important;
   width: auto !important;
   max-width: 100%;
-  display: block !important;
-  overflow: hidden;
+  display: flex !important;
+  flex-direction: column;
+  gap: 24px;
+  overflow: visible;
 }
 
-/* The watch card (and its geo-blocked rail) lives in the left column on both
-   catalog and writeup pages. Do not let the column's overflow clip it. */
 .movie-page-fb .movie-page-watch,
 .movie-page-fb .abh-justwatch {
   overflow: visible;
