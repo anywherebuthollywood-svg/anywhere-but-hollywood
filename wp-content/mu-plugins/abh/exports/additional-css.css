@@ -2683,10 +2683,50 @@ body.single-movie .content-area {
   min-width: 0;
 }
 
-.movie-page-watch {
+.movie-page-watch,
+.movie-page-avail {
   grid-area: watch;
   margin: 0;
   min-width: 0;
+}
+
+.movie-page-avail {
+  padding: 22px 24px 18px;
+  background: #fff;
+  border-radius: 20px;
+  border: 1px solid rgba(0, 0, 0, 0.08);
+  overflow: visible;
+}
+
+.movie-page-avail > .abh-justwatch-title {
+  margin: 0 0 12px;
+}
+
+.movie-page-avail .abh-justwatch {
+  margin: 0;
+  padding: 0;
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+}
+
+.movie-page-avail-stream .abh-justwatch-title,
+.movie-page-avail .abh-discs-title {
+  margin: 0 0 8px;
+  font-size: 0.92rem;
+  font-weight: 700;
+  color: #6b7c86;
+}
+
+.movie-page-avail .abh-discs {
+  grid-area: auto;
+  margin: 16px 0 0;
+  padding: 16px 0 0;
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  border-top: 1px solid rgba(0, 0, 0, 0.08);
+  overflow: visible;
 }
 
 .movie-page-columns .abh-beyond {
@@ -2704,7 +2744,43 @@ body.single-movie .content-area {
   max-width: min(100%, calc(var(--abh-wtd-n, 4) * 7.25rem));
 }
 
-.movie-page-columns .abh-discs {
+.movie-page-columns .abh-more-like {
+  grid-area: featured;
+  margin: 0;
+  padding: 22px 24px 18px;
+  background: #fff;
+  border-radius: 20px;
+  border: 1px solid rgba(0, 0, 0, 0.08);
+  border-top: 1px solid rgba(0, 0, 0, 0.08);
+  min-width: 0;
+}
+
+.movie-page-columns .abh-more-like-list {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.movie-page-columns .abh-more-like-list .abh-more-like-card:nth-child(n + 5),
+.movie-page-columns .abh-more-like-locked {
+  display: none;
+}
+
+.movie-page-stills {
+  grid-area: stills;
+  margin: 0;
+  width: 100%;
+  min-width: 0;
+}
+
+.movie-page-stills .movie-editorial-images {
+  margin: 0;
+  aspect-ratio: 1 / 1;
+  grid-template-columns: 1fr 1fr;
+  grid-template-rows: 1fr 1fr;
+}
+
+.movie-page-columns > .movie-page-side > .abh-discs,
+.movie-page-columns > .movie-page-main > .abh-discs {
   grid-area: discs;
   margin: 0;
   padding: 22px 24px 18px;
@@ -5753,11 +5829,12 @@ body.abh-profile .content-area {
   .movie-page-columns--tmdb-only {
     grid-template-columns: 1fr;
     grid-template-areas:
-      "watch"
-      "discs"
-      "writeup"
       "about"
-      "beyond";
+      "writeup"
+      "stills"
+      "watch"
+      "beyond"
+      "featured";
     gap: 12px;
     max-width: none;
   }

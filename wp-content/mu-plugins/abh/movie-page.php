@@ -17,7 +17,7 @@ function abh_movie_tmdb_id() {
 	}
 	// Writeups keep a public slug in meta and may not have a numeric post_name.
 	// Catalog pages usually do. cf_tmdb_id is the shared source of truth so
-	// Where to watch and "What they don't want you to see" resolve the same
+	// Where to watch and "Movies they don't want you to see" resolve the same
 	// film on both page types.
 	if ( function_exists( 'abh_tmdb_id_from_movie' ) ) {
 		$tmdb = (int) abh_tmdb_id_from_movie( $id );
@@ -823,8 +823,8 @@ function abh_movie_page_body() {
 		$theatrical = $tts ? date_i18n( "F j, Y", $tts ) : $theatrical;
 	}
 	$cast_names = abh_movie_cast_names( abh_movie_cf( "cast" ) );
-	$cast_head  = array_slice( $cast_names, 0, 5 );
-	$cast_rest  = array_slice( $cast_names, 5 );
+	$cast_head  = $has_editorial ? array_slice( $cast_names, 0, 5 ) : $cast_names;
+	$cast_rest  = $has_editorial ? array_slice( $cast_names, 5 ) : array();
 
 	$primary  = "";
 	$primary .= abh_movie_credit_row( "Directed by", abh_movie_cf( "director" ) );
@@ -860,42 +860,54 @@ function abh_movie_page_body() {
 	}
 
 	if ( $primary !== "" || $more !== "" ) {
-		if ( $primary !== "" ) {
-			$about .= '<dl class="movie-page-credits">' . $primary . "</dl>";
-		}
-		if ( $more !== "" ) {
-			$about .= '<details class="movie-credits-more"><summary>More credits</summary>';
-			$about .= '<dl class="movie-page-credits movie-page-credits--more">' . $more . "</dl></details>";
+		if ( $has_editorial ) {
+			if ( $primary !== "" ) {
+				$about .= '<dl class="movie-page-credits">' . $primary . "</dl>";
+			}
+			if ( $more !== "" ) {
+				$about .= '<details class="movie-credits-more"><summary>More credits</summary>';
+				$about .= '<dl class="movie-page-credits movie-page-credits--more">' . $more . "</dl></details>";
+			}
+		} else {
+			$about .= '<dl class="movie-page-credits">' . $primary . $more . "</dl>";
 		}
 	}
-	$tmdb_credit = function_exists( 'abh_tmdb_attribution_markup' ) ? abh_tmdb_attribution_markup( 'block' ) : '';
-	$credited    = false;
 	if ( $about !== "" ) {
-		$about    = '<h2 class="movie-page-about">About the film</h2>' . $about . $tmdb_credit;
-		$credited = $tmdb_credit !== '';
+		$about = '<h2 class="movie-page-about">About the film</h2>' . $about;
 	}
 
 	$tmdb_id = abh_movie_tmdb_id();
-	$watch   = function_exists( "abh_justwatch_markup" ) ? abh_justwatch_markup( $tmdb_id, $title, $year, false ) : "";
+	$watch   = function_exists( "abh_justwatch_markup" ) ? abh_justwatch_markup( $tmdb_id, $title, $year, false, "Streaming" ) : "";
 	$discs   = function_exists( "abh_disc_markup" ) ? abh_disc_markup( get_the_ID() ) : "";
 	$beyond  = "";
 	if ( $tmdb_id !== "" && function_exists( "abh_beyond_for_payload" ) && function_exists( "abh_beyond_markup" ) ) {
 		$beyond = abh_beyond_markup( abh_beyond_for_payload( $tmdb_id ) );
 	}
 
-	// Left: watch, discs, then the writeup so it sits beside About/stills.
-	// Catalogue overview stays in About, so a catalog page has no empty essay column.
+	// Left: about, writeup, stills in a square. Right: where to see, rail, Featured movies.
 	$left = "";
-	if ( $watch !== "" ) {
-		$left .= '<div class="movie-page-watch">' . $watch . "</div>";
+	if ( $about !== "" ) {
+		$left .= '<div class="movie-page-tmdb">' . $about . "</div>";
 	}
-	$left .= $discs;
 	if ( $fb !== "" ) {
 		$left .= '<div class="movie-page-fb">' . $fb . "</div>";
 	}
-	$right_inner = $beyond;
-	if ( $about !== "" || $fb_images !== "" ) {
-		$right_inner .= '<div class="movie-page-tmdb">' . $about . $fb_images . "</div>";
+	if ( $fb_images !== "" ) {
+		$left .= '<div class="movie-page-stills">' . $fb_images . "</div>";
+	}
+	$right_inner = "";
+	if ( $watch !== "" || $discs !== "" ) {
+		$right_inner .= '<section class="movie-page-avail" aria-label="Where to see">';
+		$right_inner .= '<p class="abh-justwatch-title">Where to see</p>';
+		if ( $watch !== "" ) {
+			$right_inner .= '<div class="movie-page-avail-stream">' . $watch . "</div>";
+		}
+		$right_inner .= $discs;
+		$right_inner .= "</section>";
+	}
+	$right_inner .= $beyond;
+	if ( function_exists( "abh_movie_more_like_this_markup" ) ) {
+		$right_inner .= abh_movie_more_like_this_markup( (int) get_the_ID() );
 	}
 	if ( $left !== "" || $right_inner !== "" ) {
 		$html .= '<div class="movie-page-columns">';
@@ -906,14 +918,6 @@ function abh_movie_page_body() {
 			$html .= '<div class="movie-page-side">' . $right_inner . "</div>";
 		}
 		$html .= "</div>";
-	}
-
-	if ( ! $credited && $tmdb_credit !== '' ) {
-		$html .= $tmdb_credit;
-	}
-
-	if ( function_exists( "abh_movie_more_like_this_markup" ) ) {
-		$html .= abh_movie_more_like_this_markup( (int) get_the_ID() );
 	}
 
 	$html .= "</div>";
@@ -992,7 +996,7 @@ body.single-movie .poster-hero img.poster-hero-blur,.poster-hero img.poster-hero
 add_action(
 	'wp_footer',
 	function () {
-		if ( is_admin() || is_singular( 'movie' ) || ! function_exists( 'abh_tmdb_attribution_markup' ) ) {
+		if ( is_admin() || ! function_exists( 'abh_tmdb_attribution_markup' ) ) {
 			return;
 		}
 		echo '<div class="abh-tmdb-footer">' . abh_tmdb_attribution_markup( 'block' ) . '</div>';

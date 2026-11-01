@@ -4,7 +4,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 }
 
 /**
- * "What they don't want you to see" -- a "more like this" rail of films that
+ * "Movies they don't want you to see" -- a "more like this" rail of films that
  * stream somewhere in the world but are blocked in the visitor's own country.
  *
  * This stands entirely on the data we already own and trust: TMDB
@@ -778,7 +778,7 @@ function abh_beyond_markup( $beyond ) {
 		}
 	}
 	$html .= '>';
-	$html .= '<p class="abh-justwatch-title">What they don&#8217;t want you to see</p>';
+	$html .= '<p class="abh-justwatch-title">Movies they don&#8217;t want you to see</p>';
 	$html .= '<p class="abh-justwatch-empty">Related movies only streaming in other territories</p>';
 	if ( $cards ) {
 		$html .= abh_beyond_blocked_markup( $cards );

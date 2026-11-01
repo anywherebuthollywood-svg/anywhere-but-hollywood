@@ -191,7 +191,7 @@ function abh_justwatch_render_country( $block, $show_name = true ) {
 	return $html;
 }
 
-function abh_justwatch_markup( $tmdb, $title = "", $year = "", $with_beyond = true ) {
+function abh_justwatch_markup( $tmdb, $title = "", $year = "", $with_beyond = true, $heading = "Where to see" ) {
 	$tmdb = preg_match( "/^[0-9]+$/", (string) $tmdb ) ? (string) $tmdb : "";
 	if ( $tmdb === "" ) {
 		return "";
@@ -244,8 +244,9 @@ function abh_justwatch_markup( $tmdb, $title = "", $year = "", $with_beyond = tr
 			: abh_justwatch_search_url( $title, $year );
 	}
 	$nowhere = ! $groups && ! $intl && ( $payload && ! empty( $payload["complete"] ) );
-	$html    = '<section class="abh-justwatch" aria-label="Streaming options">';
-	$html   .= '<p class="abh-justwatch-title">Where to watch</p>';
+	$heading = is_string( $heading ) && $heading !== "" ? $heading : "Where to see";
+	$html    = '<section class="abh-justwatch" aria-label="' . esc_attr( $heading ) . '">';
+	$html   .= '<p class="abh-justwatch-title">' . esc_html( $heading ) . "</p>";
 	if ( $nowhere ) {
 		// Listed nowhere at all, so name no country: "not in the United States"
 		// would read as though the rest of the world had not been checked.

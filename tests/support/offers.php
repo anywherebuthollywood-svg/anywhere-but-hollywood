@@ -351,7 +351,7 @@ if ( $action === 'page_cleanup' ) {
 }
 
 // A film blocked at home: it streams abroad (FR, GB) and has no US listing
-// of any kind, so "What they don't want you to see" should lead with it.
+// of any kind, so "Movies they don't want you to see" should lead with it.
 function abh_offers_test_blocked_body() {
 	return array(
 		'FR' => array(
@@ -415,9 +415,9 @@ if ( $action === 'beyond_seed' ) {
 			'has_current'       => $current !== null,
 			'current_countries' => $current ? $current['country_names'] : array(),
 			'home_streaming'    => $payload['home'] && ! empty( $payload['home']['groups'] ),
-			'has_wtd'           => strpos( $html, 'What they' ) !== false,
+			'has_wtd'           => strpos( $html, 'Movies they' ) !== false,
 			'has_wtd_sub'       => strpos( $html, 'Related movies only streaming in other territories' ) !== false,
-			'wtd_title_class'   => (bool) preg_match( '/abh-beyond[\s\S]*abh-justwatch-title[\s\S]*What they/', $html ),
+			'wtd_title_class'   => (bool) preg_match( '/abh-beyond[\s\S]*abh-justwatch-title[\s\S]*Movies they/', $html ),
 			'wtd_empty_class'   => (bool) preg_match( '/abh-beyond[\s\S]*abh-justwatch-empty[\s\S]*Related movies only streaming/', $html ),
 			'has_france'        => strpos( $html, 'France' ) !== false,
 			'has_this_film'     => strpos( $html, 'This film' ) !== false,
@@ -458,7 +458,7 @@ if ( $action === 'beyond_miss' ) {
 		array(
 			'blocked_is_array' => is_array( $blocked ),
 			'has_current'      => $has_cur,
-			'has_wtd'          => strpos( $html, 'What they' ) !== false,
+			'has_wtd'          => strpos( $html, 'Movies they' ) !== false,
 		)
 	);
 	return;
@@ -501,7 +501,7 @@ if ( $action === 'beyond_rent_home' ) {
 		array(
 			'blocked_is_array' => is_array( $blocked ),
 			'has_current'      => $has_cur,
-			'has_wtd'          => strpos( $html, 'What they' ) !== false,
+			'has_wtd'          => strpos( $html, 'Movies they' ) !== false,
 		)
 	);
 	return;

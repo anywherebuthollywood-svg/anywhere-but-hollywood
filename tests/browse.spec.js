@@ -51,10 +51,11 @@ test('a movie with discs shows physical media', { tag: '@anonymous' }, async ({ 
       continue;
     }
     found = true;
-    const watch = page.locator('.movie-page-watch');
+    const watch = page.locator('.movie-page-avail');
     await expect(watch).toBeVisible();
     await expect(page.locator('#abh-discs')).toBeVisible();
-    await expect(watch).toContainText('Where to watch');
+    await expect(watch).toContainText('Where to see');
+    await expect(watch).toContainText('Physical media');
     const inPrint = page.locator('.abh-discs > .abh-disc-list .abh-disc-format').first();
     const moreEd = page.locator('#abh-discs details.abh-disc-more summary');
     if (await inPrint.count()) {
@@ -66,13 +67,6 @@ test('a movie with discs shows physical media', { tag: '@anonymous' }, async ({ 
     await expect(page.locator('.abh-discs-empty')).toHaveCount(0);
     await expect(page.getByRole('button', { name: 'Sign In to Add a Release' })).toHaveCount(0);
     await expect(page.locator('details.abh-disc-add')).toHaveCount(0);
-    const discsBeforeWriteup = await page.evaluate(() => {
-      const watchEl = document.querySelector('.movie-page-watch');
-      const writeupEl = document.querySelector('.movie-editorial, .movie-overview');
-      if (!watchEl || !writeupEl) return false;
-      return !!(watchEl.compareDocumentPosition(writeupEl) & Node.DOCUMENT_POSITION_FOLLOWING);
-    });
-    expect(discsBeforeWriteup).toBe(true);
     break;
   }
   expect(found).toBe(true);

@@ -558,8 +558,8 @@ function abh_movie_more_like_this_markup( $movie_id = 0 ) {
 	}
 	$open   = array_slice( $ids, 0, 6 );
 	$locked = is_user_logged_in() ? array() : array_slice( $ids, 6, 3 );
-	$html   = '<section class="abh-more-like" aria-label="Featured">';
-	$html  .= '<h2 class="abh-more-like-title">Featured</h2>';
+	$html   = '<section class="abh-more-like" aria-label="Featured movies">';
+	$html  .= '<h2 class="abh-more-like-title">Featured movies</h2>';
 	$html  .= '<ul class="abh-more-like-list">';
 	foreach ( $open as $id ) {
 		$label  = function_exists( 'abh_claude_movie_label_parts' ) ? abh_claude_movie_label_parts( $id ) : array( 'title' => get_the_title( $id ), 'year' => '' );
@@ -734,8 +734,8 @@ add_action(
 		$css .= '.abh-fbia-banner p{margin:0 0 .45rem}';
 		$css .= '.abh-fbia-banner-actions{display:flex;flex-wrap:wrap;gap:.5rem}';
 		$css .= '.abh-fbia-banner button,.abh-fbia-banner a{appearance:none;margin:0;padding:.35rem .7rem;border:1px solid #e8c27a;border-radius:999px;background:transparent;color:#e8c27a;font:inherit;font-weight:700;text-decoration:none;cursor:pointer}';
-		$css .= '.movie-page-watch{display:block;margin:0;width:100%;align-items:start}';
-		$css .= '.movie-page-avail .abh-discs,.movie-page-watch .abh-discs,.movie-page-columns .abh-discs{margin:0;padding:22px 24px 18px;background:#fff;border-radius:20px;border:1px solid rgba(0,0,0,.08);overflow:visible}';
+		$css .= '.movie-page-watch,.movie-page-avail{display:block;margin:0;width:100%;align-items:start}';
+		$css .= '.movie-page-watch .abh-discs,.movie-page-columns>.movie-page-side>.abh-discs,.movie-page-columns>.movie-page-main>.abh-discs{margin:0;padding:22px 24px 18px;background:#fff;border-radius:20px;border:1px solid rgba(0,0,0,.08);overflow:visible}';
 		$css .= '.movie-page-tmdb .abh-disc-list,.movie-page-columns .abh-disc-list,.movie-page-avail .abh-disc-list{grid-template-columns:1fr}';
 		$css .= '.movie-page-avail .abh-justwatch,.movie-page-columns .abh-justwatch{margin:0}';
 		$css .= 'body.single-movie .movie-page-layout .abh-library-actions{justify-content:flex-start!important;text-align:left!important;margin:2px 0 12px}';
@@ -743,7 +743,7 @@ add_action(
 		$css .= 'body.single-movie .movie-page-layout .movie-page-heading .abh-movie-share .abh-movie-share-list{justify-content:flex-end}';
 		$css .= '@media (max-width:768px){';
 		$css .= '.movie-page-avail{grid-template-columns:1fr;gap:16px}';
-		$css .= '.movie-page-avail .abh-discs,.movie-page-watch .abh-discs,.movie-page-columns .abh-discs{margin:0}';
+		$css .= '.movie-page-watch .abh-discs,.movie-page-columns>.movie-page-side>.abh-discs{margin:0}';
 		$css .= 'body.single-movie .movie-page-layout .movie-page-heading{flex-direction:column;align-items:stretch;justify-content:flex-start;gap:10px}';
 		$css .= 'body.single-movie .movie-page-layout .movie-page-heading .movie-page-title{flex:none;width:100%}';
 		$css .= 'body.single-movie .movie-page-layout .movie-page-heading .abh-movie-share{width:100%;text-align:left;margin:0 0 .5rem}';
@@ -785,10 +785,10 @@ add_action(
 		$css .= '.abh-more-like-frost:after{content:"";position:absolute;inset:0;background:rgba(12,28,38,.45);border:1px solid rgba(244,193,90,.45);border-radius:8px}';
 		$css .= '.abh-more-like-lock-icon{position:absolute;left:50%;top:50%;width:28px;height:34px;margin:-17px 0 0 -14px;border:2px solid #F4C15A;border-radius:6px;box-shadow:0 0 0 6px rgba(20,40,51,.35)}';
 		$css .= '.abh-more-like-lock-icon:before{content:"";position:absolute;left:5px;top:-12px;width:14px;height:12px;border:2px solid #F4C15A;border-bottom:0;border-radius:10px 10px 0 0}';
-		$css .= '.abh-more-like{margin:1.25rem 0 0;padding-top:.9rem;border-top:1px solid #e2e8ec}';
+		$css .= '.abh-more-like{margin:0;padding-top:0;border-top:0}';
 		$css .= '.abh-more-like-title{margin:0 0 .55rem;font-size:.92rem;font-weight:700;letter-spacing:0;text-transform:none;color:#6b7c86}';
-		$css .= '.abh-more-like-list{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(88px,1fr));gap:10px}';
-		$css .= '@media (max-width:768px){.abh-more-like-list{grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}.abh-more-like-list .abh-more-like-card:nth-child(n+5),.abh-more-like-locked{display:none}}';
+		$css .= '.abh-more-like-list{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}';
+		$css .= '.abh-more-like-list .abh-more-like-card:nth-child(n+5),.abh-more-like-locked{display:none}';
 		$css .= '.abh-more-like-card a{display:flex;flex-direction:column;gap:.4rem;color:inherit;text-decoration:none}';
 		$css .= '.abh-more-like-card img,.abh-more-like-placeholder{width:100%;aspect-ratio:2/3;object-fit:cover;border-radius:8px;background:#d7e0e6}';
 		$css .= '.abh-more-like-name{font-size:.75rem;line-height:1.25;font-weight:600;color:#6b7c86}';

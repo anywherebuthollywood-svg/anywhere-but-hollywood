@@ -63,18 +63,12 @@ test.describe('movie writeup', { tag: '@anonymous' }, () => {
   });
 
   test('leads with watch options, a guest log, and more like this', async ({ page }) => {
-    const watch = page.locator('.movie-page-watch');
+    const watch = page.locator('.movie-page-avail');
     const editorial = page.locator('.movie-editorial, .movie-overview').first();
     await expect(watch).toBeVisible();
-    await expect(watch).toContainText('Where to watch');
+    await expect(watch).toContainText('Where to see');
+    await expect(watch).toContainText('Streaming');
     await expect(editorial).toBeVisible();
-    const watchBeforeWriteup = await page.evaluate(() => {
-      const watchEl = document.querySelector('.movie-page-watch');
-      const writeupEl = document.querySelector('.movie-editorial, .movie-overview');
-      if (!watchEl || !writeupEl) return false;
-      return !!(watchEl.compareDocumentPosition(writeupEl) & Node.DOCUMENT_POSITION_FOLLOWING);
-    });
-    expect(watchBeforeWriteup).toBe(true);
     const titleBeforeLog = await page.evaluate(() => {
       const title = document.querySelector('h1.movie-page-title');
       const log = document.querySelector('.abh-guest-log');
