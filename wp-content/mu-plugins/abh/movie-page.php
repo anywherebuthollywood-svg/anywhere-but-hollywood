@@ -888,13 +888,17 @@ function abh_movie_page_body() {
 		$fb .= '<div class="movie-overview"><p>' . esc_html( $over ) . "</p></div>";
 	}
 
-	// Availability sits above the writeup: watch and discs are how to get the
-	// film, not part of the essay. The geo-blocked rail belongs with the other
-	// discovery row at the bottom, not stuffed into the watch card.
-	if ( $watch !== "" || $discs !== "" ) {
+	// Availability sits above the writeup: Where to watch beside the geo-blocked
+	// rail, physical media spanning underneath in two columns.
+	if ( $watch !== "" || $beyond !== "" || $discs !== "" ) {
 		$html .= '<div class="movie-page-avail">';
-		if ( $watch !== "" ) {
-			$html .= '<div class="movie-page-watch">' . $watch . "</div>";
+		if ( $watch !== "" || $beyond !== "" ) {
+			$html .= '<div class="movie-page-avail-top">';
+			if ( $watch !== "" ) {
+				$html .= '<div class="movie-page-watch">' . $watch . "</div>";
+			}
+			$html .= $beyond;
+			$html .= "</div>";
 		}
 		$html .= $discs;
 		$html .= "</div>";
@@ -920,8 +924,6 @@ function abh_movie_page_body() {
 	if ( ! $credited && $tmdb_credit !== '' ) {
 		$html .= $tmdb_credit;
 	}
-
-	$html .= $beyond;
 
 	if ( function_exists( "abh_movie_more_like_this_markup" ) ) {
 		$html .= abh_movie_more_like_this_markup( (int) get_the_ID() );

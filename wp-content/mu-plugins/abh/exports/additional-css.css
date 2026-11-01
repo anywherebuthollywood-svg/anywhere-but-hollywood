@@ -2626,17 +2626,24 @@ body.single-movie .content-area {
 }
 
 .movie-page-avail {
-  display: grid !important;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  gap: 24px 32px;
-  align-items: start;
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
   width: 100%;
   margin: 0 0 1.5rem;
   float: none !important;
 }
 
-.movie-page-avail:not(:has(.abh-discs)),
-.movie-page-avail:not(:has(.movie-page-watch)) {
+.movie-page-avail-top {
+  display: grid !important;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 24px 32px;
+  align-items: start;
+  width: 100%;
+}
+
+.movie-page-avail-top:not(:has(.abh-beyond)),
+.movie-page-avail-top:not(:has(.movie-page-watch)) {
   grid-template-columns: 1fr !important;
 }
 
@@ -2648,6 +2655,14 @@ body.single-movie .content-area {
   margin: 0;
 }
 
+.movie-page-avail-top .abh-beyond {
+  margin: 0;
+  padding: 22px 24px 18px;
+  background: #fff;
+  border-radius: 20px;
+  border: 1px solid rgba(0, 0, 0, 0.08);
+}
+
 .movie-page-avail .abh-discs {
   margin: 0;
   padding: 22px 24px 18px;
@@ -2655,6 +2670,10 @@ body.single-movie .content-area {
   border-radius: 20px;
   border: 1px solid rgba(0, 0, 0, 0.08);
   overflow: visible;
+}
+
+.movie-page-avail .abh-disc-list {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
 }
 
 .movie-page-columns {
@@ -5669,7 +5688,8 @@ body.abh-profile .content-area {
     font-size: 0.68rem;
   }
 
-  .movie-page-avail,
+  .movie-page-avail-top,
+  .movie-page-avail .abh-disc-list,
   .movie-page-columns,
   .movie-page-columns--fb-only,
   .movie-page-columns--tmdb-only {
