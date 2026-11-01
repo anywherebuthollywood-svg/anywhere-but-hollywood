@@ -231,6 +231,10 @@ function abh_test_collection_fixture() {
 	}
 	update_option( 'abh_playwright_collection_correction_disc', $correction_disc, false );
 
+	$empty_movie = ! empty( $picked['without'] ) && abh_physical_movie_listing_empty( (int) $picked['without'] )
+		? (int) $picked['without']
+		: 0;
+
 	return array(
 		'movie'           => $movie,
 		'disc'            => $disc,
@@ -240,6 +244,13 @@ function abh_test_collection_fixture() {
 		'path'            => (string) wp_parse_url( get_permalink( $movie ), PHP_URL_PATH ),
 		'profile'         => function_exists( 'abh_profile_url' ) ? abh_profile_url( $user_id ) : '',
 		'token'           => $token,
+		// A published film with no edition at all. The card it renders has no
+		// More editions fold, which is what the guest test reads. Re-checked
+		// here because an earlier spec can add an edition to the picked film.
+		'empty_movie'     => $empty_movie,
+		'empty_path'      => $empty_movie
+			? (string) wp_parse_url( get_permalink( $empty_movie ), PHP_URL_PATH )
+			: '',
 	);
 }
 

@@ -1713,9 +1713,30 @@ test.describe('member collection and catalog credit', () => {
   test('a signed-out visitor is invited to sign in rather than contributing', async ({ page }) => {
     await page.context().clearCookies();
     await page.goto(fixture.path);
-    await expect(page.getByRole('link', { name: 'Sign in to add or correct an edition', exact: true })).toBeVisible();
+    const invite = page.getByRole('link', { name: 'Sign in to add or correct an edition', exact: true });
+    // A film with editions keeps adding and correcting under More editions, so
+    // the invitation travels with the fold instead of sitting above it.
+    const more = page.locator('#abh-discs details.abh-disc-more');
+    await expect(more).toHaveCount(1);
+    await expect(more).not.toHaveAttribute('open', '');
+    await expect(invite).toBeHidden();
+    await more.locator('> summary').click();
+    await expect(invite).toBeVisible();
     await expect(page.locator('.abh-disc-own')).toHaveCount(0);
     await expect(page.locator('.abh-disc-correct-box')).toHaveCount(0);
     await expect(page.getByRole('link', { name: 'Submit a correction', exact: true })).toHaveCount(0);
+  });
+
+  test('a film with nothing listed keeps the invitation out of the fold', async ({ page }) => {
+    test.skip(!fixture.empty_path, 'No published film without editions.');
+    await page.context().clearCookies();
+    await page.goto(fixture.empty_path);
+    await expect(page.locator('#abh-discs .abh-discs-empty')).toBeVisible();
+    // No editions means no More editions to hide behind: the toolbar is the
+    // whole card, so the guest is asked to sign in without opening anything.
+    await expect(page.locator('#abh-discs details.abh-disc-more')).toHaveCount(0);
+    await expect(
+      page.getByRole('link', { name: 'Sign in to add or correct an edition', exact: true })
+    ).toBeVisible();
   });
 });

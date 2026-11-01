@@ -952,8 +952,8 @@ html[data-abh-theme="dark"] .movie-credits-more summary:hover,
 html[data-abh-theme="dark"] .movie-credits-more summary:focus,
 html[data-abh-theme="dark"] .movie-writeup-sources summary:hover,
 html[data-abh-theme="dark"] .movie-writeup-sources summary:focus,
-html[data-abh-theme="dark"] .abh-disc-more summary:hover,
-html[data-abh-theme="dark"] .abh-disc-more summary:focus {
+html[data-abh-theme="dark"] .abh-disc-more > summary:hover,
+html[data-abh-theme="dark"] .abh-disc-more > summary:focus {
   color: var(--abh-gold) !important;
 }
 

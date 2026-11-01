@@ -3915,22 +3915,29 @@ function abh_disc_markup( $movie_id = 0 ) {
 		$toolbar .= '<a class="abh-disc-correct abh-discs-login" href="' . esc_url( $login ) . '">Sign in to add or correct an edition</a>';
 	}
 	$toolbar .= "</div>";
+	// Adding and correcting travel with the older pressings, so they live under
+	// More editions whenever the film has an edition to group them with. A film
+	// with nothing listed has no fold to fall behind: the toolbar is the card,
+	// and the guest's invitation or the member's Add an edition form is what a
+	// visitor came for, so it shows without opening anything.
+	$has_editions = $discs || $ebay_earlier;
+	$more_open    = $open !== "" ? " open" : "";
+	if ( $has_editions ) {
+		$html .= '<details class="abh-disc-more"' . $more_open . ">";
+		$html .= "<summary>More editions</summary>";
+	}
 	if ( $older || $ebay_earlier ) {
-		$more_open = $open !== "" ? " open" : "";
-		$html     .= '<details class="abh-disc-more"' . $more_open . ">";
-		$html     .= "<summary>More editions</summary>";
-		$html     .= '<div class="abh-disc-list">';
+		$html .= '<div class="abh-disc-list">';
 		$append_cards( $older );
 		if ( $ebay_earlier ) {
 			$html .= abh_ebay_earlier_link_html( $movie_id );
 		}
 		$html .= "</div>";
+	}
+	$html .= $toolbar;
+	if ( $has_editions ) {
 		$html .= "</details>";
 	}
-	// The toolbar sits outside More editions: a closed details would hide the
-	// guest's "Sign in to add or correct an edition" and the member's Add an
-	// edition form, which are the reasons the card is actionable at all.
-	$html .= $toolbar;
 	if ( ! is_user_logged_in() && $discs ) {
 		$html .= '<div class="abh-disc-shelf">';
 		$html .= '<span class="abh-disc-spines" aria-hidden="true"><span></span><span></span><span></span></span>';

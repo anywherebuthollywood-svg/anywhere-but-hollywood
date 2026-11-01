@@ -2197,7 +2197,7 @@ body.admin-bar .saved-movie-poster {
   display: inline-flex;
   align-items: center;
   gap: 0.4em;
-  font-size: 0.88rem;
+  font-size: 0.8rem;
   font-weight: 600;
   color: #D48B1F;
   list-style: none;
@@ -3594,7 +3594,7 @@ p.form-submit {
 
 .movie-credits-more summary,
 .movie-writeup-sources summary,
-.abh-disc-more summary {
+.abh-disc-more > summary {
   cursor: pointer;
   display: inline-flex;
   align-items: center;
@@ -3610,13 +3610,13 @@ p.form-submit {
 
 .movie-credits-more summary::-webkit-details-marker,
 .movie-writeup-sources summary::-webkit-details-marker,
-.abh-disc-more summary::-webkit-details-marker {
+.abh-disc-more > summary::-webkit-details-marker {
   display: none;
 }
 
 .movie-credits-more summary::after,
 .movie-writeup-sources summary::after,
-.abh-disc-more summary::after {
+.abh-disc-more > summary::after {
   content: "";
   width: 0.4em;
   height: 0.4em;
@@ -3628,7 +3628,7 @@ p.form-submit {
 
 .movie-credits-more[open] summary::after,
 .movie-writeup-sources[open] summary::after,
-.abh-disc-more[open] summary::after {
+.abh-disc-more[open] > summary::after {
   transform: rotate(225deg) translateY(-0.05em);
 }
 
@@ -3636,8 +3636,8 @@ p.form-submit {
 .movie-credits-more summary:focus,
 .movie-writeup-sources summary:hover,
 .movie-writeup-sources summary:focus,
-.abh-disc-more summary:hover,
-.abh-disc-more summary:focus {
+.abh-disc-more > summary:hover,
+.abh-disc-more > summary:focus {
   color: #2A4657;
 }
 
