@@ -120,7 +120,9 @@ test.describe('offers', () => {
     expect(beyond.beyond_intl).toEqual(['ZA']);
     expect(beyond.has_beyond).toBe(true);
     expect(beyond.has_showmax).toBe(true);
-    expect(beyond.has_blurb).toBe(true);
+    // The old "catalogs JustWatch does not cover" disclaimer was removed; the
+    // rail now stands on its own heading, so that copy must stay gone.
+    expect(beyond.has_blurb).toBe(false);
     expect(beyond.jw_dot_com).toBe(false);
     expect(beyond.showmax_mixed).toBe(false);
     expect(beyond.has_beyond).toBe(true);

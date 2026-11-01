@@ -367,6 +367,11 @@ if ( $action === 'beyond_seed' ) {
 	}
 	abh_offers_apply_tmdb_body( $tmdb, abh_offers_test_body() );
 	abh_beyond_upsert( $tmdb, 'ZA', 'showmax', 'flatrate', '', 'Oldboy', '2003' );
+	// Link health is probed from the live network and is exercised by its own
+	// tests; clear it here so a sandbox that cannot reach showmax.com does not
+	// hide a listing this test deliberately seeded.
+	delete_option( 'abh_beyond_health' );
+	delete_option( 'abh_beyond_health_time' );
 	$payload = abh_offers_payload( $tmdb, false );
 	$html    = function_exists( 'abh_justwatch_markup' ) ? abh_justwatch_markup( $tmdb, 'Oldboy', '2003' ) : '';
 	$beyond  = isset( $payload['beyond'] ) ? $payload['beyond'] : array();
@@ -404,6 +409,8 @@ if ( $action === 'beyond_miss' ) {
 		abh_beyond_wipe( $tmdb );
 	}
 	abh_offers_apply_tmdb_body( $tmdb, abh_offers_test_body() );
+	delete_option( 'abh_beyond_health' );
+	delete_option( 'abh_beyond_health_time' );
 	$payload = abh_offers_payload( $tmdb, false );
 	$html    = function_exists( 'abh_justwatch_markup' ) ? abh_justwatch_markup( $tmdb, 'Oldboy', '2003' ) : '';
 	$beyond  = isset( $payload['beyond'] ) ? $payload['beyond'] : array();

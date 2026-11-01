@@ -11,7 +11,7 @@ if ( ! defined( 'ABSPATH' ) ) {
  * them gone or mix them into the home/international JW blocks.
  */
 define( 'ABH_BEYOND_DB_VERSION', 1 );
-define( 'ABH_BEYOND_SEED_VERSION', 2 );
+define( 'ABH_BEYOND_SEED_VERSION', 3 );
 
 function abh_beyond_table() {
 	global $wpdb;
@@ -59,9 +59,11 @@ add_action(
 			abh_beyond_install_table();
 		}
 		if ( (int) get_option( 'abh_beyond_seed_version', 0 ) < ABH_BEYOND_SEED_VERSION ) {
+			abh_beyond_prune_unknown_providers();
 			abh_beyond_apply_seed();
 			delete_option( 'abh_beyond_infer_done' );
 			delete_option( 'abh_beyond_infer_offset' );
+			abh_beyond_flush_more_like_cache();
 			update_option( 'abh_beyond_seed_version', ABH_BEYOND_SEED_VERSION, true );
 		}
 		abh_beyond_infer_catalog_step( 40 );
@@ -218,13 +220,6 @@ function abh_beyond_providers() {
 			'type'    => 'ads',
 			'search'  => 'https://www.darkmattertv.com/',
 			'why'     => 'US genre FAST',
-		),
-		'topic'            => array(
-			'name'    => 'Topic',
-			'regions' => array( 'US' ),
-			'type'    => 'flatrate',
-			'search'  => 'https://www.topic.com/search?q={query}',
-			'why'     => 'US indie docs',
 		),
 	);
 }
@@ -695,8 +690,8 @@ function abh_beyond_infer_slugs_from_meta( $lang, $genre_ids, $year ) {
 	if ( $lang === 'pt' ) {
 		$out['clarovideo'] = 'BR';
 	}
-	if ( $has( 99 ) ) { // Documentary.
-		$out['topic'] = 'US';
+	if ( $has( 99 ) ) { // Documentary: FilmRise carries a large AVOD doc catalog.
+		$out['filmrise'] = 'US';
 	}
 	if ( $has( 27 ) ) { // Horror.
 		$out['darkmatter'] = 'US';
@@ -858,10 +853,12 @@ function abh_beyond_more_like( $tmdb, $limit = 8 ) {
 	$movie_id = function_exists( 'abh_movie_id_if_exists' ) ? (int) abh_movie_id_if_exists( $tmdb ) : 0;
 
 	// The current film leads when it is on an obscure service: either a stored
-	// Beyond row, or an inference from its own metadata.
+	// Beyond row, or an inference from its own metadata. This holds whether or
+	// not the film has an ABH writeup -- a seeded listing must still surface, so
+	// the no-post path builds the lead card straight from TMDB metadata.
+	$hits = abh_beyond_hit_services();
+	$mine = ( ! empty( $hits[ $tmdb ] ) ) ? $hits[ $tmdb ] : array();
 	if ( $movie_id > 0 ) {
-		$hits = abh_beyond_hit_services();
-		$mine = ( ! empty( $hits[ $tmdb ] ) ) ? $hits[ $tmdb ] : array();
 		$pairs = abh_beyond_infer_pairs( $movie_id );
 		if ( $pairs ) {
 			$title = get_the_title( $movie_id );
@@ -874,6 +871,15 @@ function abh_beyond_more_like( $tmdb, $limit = 8 ) {
 		}
 		if ( $mine ) {
 			$here = abh_beyond_similar_card( $movie_id, $mine );
+			if ( $here && ! empty( $here['services'] ) ) {
+				$here['current'] = true;
+				$out[]           = $here;
+			}
+		}
+	} elseif ( $mine && function_exists( 'abh_tmdb_movie_payload' ) ) {
+		$cand = abh_tmdb_movie_payload( (int) $tmdb );
+		if ( is_array( $cand ) ) {
+			$here = abh_beyond_tmdb_card( $cand, abh_beyond_filter_offers( $mine ) );
 			if ( $here && ! empty( $here['services'] ) ) {
 				$here['current'] = true;
 				$out[]           = $here;
@@ -949,7 +955,6 @@ function abh_beyond_seed_rows() {
 		}
 	};
 	$add( 'filmrise', 'US', array( 457, 1538, 1537, 10331, 16280, 16281, 3082, 961, 901, 10350, 28622, 16306, 1398, 185, 146, 490, 798, 346, 11878, 429, 311, 78, 62, 679, 680, 769, 240, 238, 389, 510, 11216, 637, 843, 25547, 25538, 129, 12477, 372058, 496243, 980, 43148 ) );
-	$add( 'topic', 'US', array( 159777, 332201, 334533, 368620, 490003, 149, 14281, 265177 ) );
 	$add( 'darkmatter', 'US', array( 19204, 15365, 10331, 16280, 28622, 457 ) );
 	$add( 'bet-plus', 'US', array( 925, 19255, 10331, 14281 ) );
 	$add( 'showmax', 'ZA', array( 13920, 17654, 14537, 9033, 58441, 43148, 15765 ) );
@@ -1002,7 +1007,7 @@ function abh_beyond_infer_pairs( $movie_id ) {
 		$pairs['clarovideo'] = $has( array( 'MX', 'BR', 'AR', 'CL', 'CO', 'PE' ) );
 	}
 	if ( strpos( $genres, 'documentary' ) !== false ) {
-		$pairs['topic'] = 'US';
+		$pairs['filmrise'] = 'US';
 	}
 	if ( strpos( $genres, 'horror' ) !== false ) {
 		$pairs['darkmatter'] = 'US';
@@ -1060,6 +1065,26 @@ function abh_beyond_infer_catalog_step( $limit = 40 ) {
 	}
 	update_option( 'abh_beyond_infer_offset', $offset + count( $query->posts ), true );
 	return count( $query->posts );
+}
+
+/**
+ * Drop stored listings for any provider that is no longer in the curated
+ * service list. Services get retired (a streamer shuts down, or a domain
+ * stops being a streamer) and their rows must not linger: without this, a
+ * seeded or inferred row for a dead service keeps rendering a link that goes
+ * nowhere useful.
+ */
+function abh_beyond_prune_unknown_providers() {
+	global $wpdb;
+	$table = abh_beyond_table();
+	$known = array_keys( abh_beyond_providers() );
+	if ( ! $known ) {
+		return 0;
+	}
+	$place = implode( ', ', array_fill( 0, count( $known ), '%s' ) );
+	// phpcs:ignore WordPress.DB.PreparedSQL -- placeholders built above.
+	$sql = $wpdb->prepare( "DELETE FROM {$table} WHERE provider_slug NOT IN ( {$place} )", $known );
+	return (int) $wpdb->query( $sql );
 }
 
 function abh_beyond_apply_seed( $only_tmdb = '' ) {
