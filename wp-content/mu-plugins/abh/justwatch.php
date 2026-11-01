@@ -261,18 +261,31 @@ function abh_justwatch_markup( $tmdb, $title = "", $year = "" ) {
 	if ( $intl ) {
 		$label     = $groups ? "Also available internationally" : "Available internationally";
 		$preselect = $groups ? "" : (string) $intl[0]["country"];
-		$select_id = "abh-watch-country-" . $tmdb;
-		$html     .= '<div class="abh-watch-intl">';
-		$html     .= '<label class="abh-watch-intl-label" for="' . esc_attr( $select_id ) . '">' . esc_html( $label ) . "</label>";
-		$html     .= '<select class="abh-watch-country-select" id="' . esc_attr( $select_id ) . '">';
-		$html     .= '<option value="">' . esc_html( "Choose a country" ) . "</option>";
+		$menu_id   = "abh-watch-country-" . $tmdb;
+		$label_id  = $menu_id . "-label";
+		$chosen    = "";
 		foreach ( $intl as $block ) {
-			$code     = isset( $block["country"] ) ? (string) $block["country"] : "";
-			$name     = isset( $block["name"] ) ? (string) $block["name"] : $code;
-			$selected = ( $code !== "" && $code === $preselect ) ? " selected" : "";
-			$html    .= '<option value="' . esc_attr( $code ) . '"' . $selected . ">" . esc_html( $name ) . "</option>";
+			if ( $preselect !== "" && isset( $block["country"] ) && (string) $block["country"] === $preselect ) {
+				$chosen = isset( $block["name"] ) ? (string) $block["name"] : $preselect;
+			}
 		}
-		$html .= "</select>";
+		$html .= '<div class="abh-watch-intl">';
+		$html .= '<p class="abh-watch-intl-label" id="' . esc_attr( $label_id ) . '">' . esc_html( $label ) . "</p>";
+		// A <details> list, not a <select>: the OS paints a native option row, so
+		// no stylesheet can turn one gold on hover. Every other dropdown here is
+		// a <details> whose rows go gold on hover or focus, and this one now
+		// matches them. It sits in the flow rather than absolutely positioned
+		// because the watch card clips (overflow: hidden).
+		$html .= '<details class="abh-watch-country-menu" id="' . esc_attr( $menu_id ) . '"' . ( $preselect !== "" ? ' data-country="' . esc_attr( $preselect ) . '"' : "" ) . ">";
+		$html .= '<summary aria-labelledby="' . esc_attr( $label_id ) . '">' . esc_html( $chosen !== "" ? $chosen : "Choose a country" ) . "</summary>";
+		$html .= '<ul class="abh-watch-country-options">';
+		foreach ( $intl as $block ) {
+			$code    = isset( $block["country"] ) ? (string) $block["country"] : "";
+			$name    = isset( $block["name"] ) ? (string) $block["name"] : $code;
+			$current = ( $code !== "" && $code === $preselect ) ? " is-current" : "";
+			$html   .= '<li class="abh-watch-country-option' . $current . '"><button type="button" class="abh-watch-country-choice" data-country="' . esc_attr( $code ) . '">' . esc_html( $name ) . "</button></li>";
+		}
+		$html .= "</ul></details>";
 		foreach ( $intl as $block ) {
 			$html .= abh_justwatch_render_country( $block, false );
 		}
@@ -294,20 +307,46 @@ add_action(
 <script>
 (function () {
 	function bind(root) {
-		var sel = root.querySelector(".abh-watch-country-select");
-		if (!sel) {
+		var menu = root.querySelector(".abh-watch-country-menu");
+		if (!menu) {
 			return;
 		}
+		// A film with nothing in the visitor's country lands here with a country
+		// already picked (data-country), so the menu opens naming that country
+		// rather than sending the reader back to a placeholder.
+		var summary = menu.querySelector("summary");
+		var placeholder = summary.textContent;
+		var choices = menu.querySelectorAll(".abh-watch-country-choice");
 		var panels = root.querySelectorAll(".abh-watch-country");
-		function show() {
-			var value = sel.value;
+		function show(value, label) {
+			menu.setAttribute("data-country", value);
 			Array.prototype.forEach.call(panels, function (panel) {
 				panel.hidden = !value || panel.getAttribute("data-country") !== value;
 			});
+			Array.prototype.forEach.call(choices, function (choice) {
+				var on = !!value && choice.getAttribute("data-country") === value;
+				choice.parentNode.classList.toggle("is-current", on);
+				if (on) {
+					choice.setAttribute("aria-current", "true");
+				} else {
+					choice.removeAttribute("aria-current");
+				}
+			});
+			summary.textContent = label || placeholder;
 		}
 		root.classList.add("is-ready");
-		sel.addEventListener("change", show);
-		show();
+		Array.prototype.forEach.call(choices, function (choice) {
+			choice.addEventListener("click", function () {
+				show(choice.getAttribute("data-country"), choice.textContent);
+				menu.open = false;
+				// The row that was clicked folds away with the menu, so hand focus
+				// back to the trigger instead of dropping it on the document.
+				summary.focus();
+			});
+		});
+		var chosen = menu.getAttribute("data-country") || "";
+		var current = chosen ? menu.querySelector('.abh-watch-country-choice[data-country="' + chosen + '"]') : null;
+		show(chosen, current ? current.textContent : "");
 	}
 	Array.prototype.forEach.call(document.querySelectorAll(".abh-watch-intl"), bind);
 })();

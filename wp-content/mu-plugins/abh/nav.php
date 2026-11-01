@@ -926,10 +926,11 @@ jQuery(function ($) {
     abhMobileSubmenus();
   }
 
-  // The header menus and the library's sort control are all <details>
-  // dropdowns. A click anywhere outside an open one folds it away; clicks on
-  // its own trigger or rows are left to the browser and their own handlers.
-  var abhDropdownSelector = "details.abh-browse-menu, details.abh-search-mode-menu, details.library-sort-menu";
+  // The header menus, the library's sort control and the watch card's country
+  // list are all <details> dropdowns. A click anywhere outside an open one folds
+  // it away; clicks on its own trigger or rows are left to the browser and their
+  // own handlers.
+  var abhDropdownSelector = "details.abh-browse-menu, details.abh-search-mode-menu, details.library-sort-menu, details.abh-watch-country-menu";
   $(document).on("click", function (e) {
     if ($(e.target).closest(abhDropdownSelector).length) return;
     $(abhDropdownSelector).filter("[open]").prop("open", false);

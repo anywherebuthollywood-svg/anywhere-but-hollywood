@@ -834,10 +834,26 @@ html[data-abh-theme="dark"] .abh-watch-country-name {
   color: var(--abh-muted) !important;
 }
 
-html[data-abh-theme="dark"] .abh-watch-country-select {
+/* The country trigger follows the other dark menus: the card's own colour at
+   rest, gold while hovered, focused, or open. The list is the same navy panel
+   with the gold border the header and library dropdowns use. */
+html[data-abh-theme="dark"] .abh-watch-country-menu summary {
   background: var(--abh-card) !important;
   border-color: var(--abh-border) !important;
   color: var(--abh-text) !important;
+}
+
+html[data-abh-theme="dark"] .abh-watch-country-menu summary:hover,
+html[data-abh-theme="dark"] .abh-watch-country-menu summary:focus,
+html[data-abh-theme="dark"] .abh-watch-country-menu[open] summary {
+  color: var(--abh-gold) !important;
+}
+
+html[data-abh-theme="dark"] .abh-watch-country-option.is-current .abh-watch-country-choice,
+html[data-abh-theme="dark"] .abh-watch-country-choice:hover,
+html[data-abh-theme="dark"] .abh-watch-country-choice:focus {
+  color: var(--abh-gold) !important;
+  background: #2A4657 !important;
 }
 
 html[data-abh-theme="dark"] .abh-watch-providers img {

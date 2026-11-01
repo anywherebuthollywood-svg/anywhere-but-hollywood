@@ -60,7 +60,10 @@ test.describe('offers', () => {
     expect(html.error).toBeUndefined();
     expect(html.has_us).toBe(true);
     expect(html.has_intl).toBe(true);
-    expect(html.has_select).toBe(true);
+    expect(html.has_menu).toBe(true);
+    expect(html.choice_count).toBe(2);
+    expect(html.menu_summary).toBe('Choose a country');
+    expect(html.current_choice).toBe('');
     expect(html.has_note).toBe(false);
     expect(html.has_home_us).toBe(true);
     expect(html.has_fr).toBe(true);
@@ -69,6 +72,19 @@ test.describe('offers', () => {
     expect(html.tmdb_link).toBe(true);
     expect(html.justwatch).toBe(true);
     expect(html.jw_dot_com).toBe(false);
+  });
+
+  test('opens the country menu on a country when the home country has nothing', () => {
+    const empty = wp('markup_home_empty');
+    expect(empty.error).toBeUndefined();
+    expect(empty.home).toBe('');
+    expect(empty.intl_codes.length).toBe(2);
+    expect(empty.intl_codes).toContain('FR');
+    expect(empty.intl_codes).toContain('GB');
+    expect(empty.menu_label).toBe('Available internationally');
+    expect(empty.menu_summary).toBe(empty.first_intl_name);
+    expect(empty.current_choice).toBe(empty.intl_codes[0]);
+    expect(empty.has_placeholder).toBe(false);
   });
 
   test('says a film is listed nowhere at all, not merely nowhere at home', () => {
@@ -80,7 +96,7 @@ test.describe('offers', () => {
     expect(nowhere.anywhere_text).toBe(true);
     expect(nowhere.anywhere_class).toBe(true);
     expect(nowhere.has_country).toBe(false);
-    expect(nowhere.has_select).toBe(false);
+    expect(nowhere.has_menu).toBe(false);
     expect(nowhere.justwatch).toBe(true);
   });
 

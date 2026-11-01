@@ -26,6 +26,14 @@ function abh_offers_test_wipe( $tmdb ) {
 	$wpdb->delete( abh_offers_table(), array( 'tmdb_id' => $tmdb ), array( '%s' ) );
 }
 
+function abh_offers_test_menu_summary( $html ) {
+	return preg_match( '/<summary[^>]*>([^<]*)<\/summary>/', $html, $m ) ? $m[1] : '';
+}
+
+function abh_offers_test_current_choice( $html ) {
+	return preg_match( '/class="abh-watch-country-option is-current"><button[^>]*data-country="([A-Z]{2})"/', $html, $m ) ? $m[1] : '';
+}
+
 function abh_offers_test_body() {
 	return array(
 		'US' => array(
@@ -125,17 +133,62 @@ if ( $action === 'markup' ) {
 	$html = abh_justwatch_markup( $tmdb, 'Oldboy', '2003' );
 	abh_offers_test_emit(
 		array(
-			'has_us'       => strpos( $html, 'Tubi' ) !== false || strpos( $html, 'Netflix' ) !== false,
-			'has_home_us'  => strpos( $html, 'United States' ) !== false,
-			'has_intl'     => strpos( $html, 'Also available internationally' ) !== false,
-			'has_select'   => strpos( $html, 'abh-watch-country-select' ) !== false,
-			'has_note'     => strpos( $html, 'not a streaming app' ) !== false,
-			'has_fr'       => strpos( $html, 'France' ) !== false,
-			'has_gb'       => strpos( $html, 'United Kingdom' ) !== false,
-			'has_italy'    => strpos( $html, 'Italy' ) !== false,
-			'tmdb_link'    => strpos( $html, 'themoviedb.org/movie/670/watch?locale=US' ) !== false,
-			'justwatch'    => strpos( $html, 'JustWatch' ) !== false,
-			'jw_dot_com'   => strpos( $html, 'justwatch.com' ) !== false,
+			'has_us'         => strpos( $html, 'Tubi' ) !== false || strpos( $html, 'Netflix' ) !== false,
+			'has_home_us'    => strpos( $html, 'United States' ) !== false,
+			'has_intl'       => strpos( $html, 'Also available internationally' ) !== false,
+			'has_menu'       => strpos( $html, 'abh-watch-country-menu' ) !== false,
+			'choice_count'   => substr_count( $html, 'class="abh-watch-country-choice"' ),
+			'menu_summary'   => abh_offers_test_menu_summary( $html ),
+			'current_choice' => abh_offers_test_current_choice( $html ),
+			'has_note'       => strpos( $html, 'not a streaming app' ) !== false,
+			'has_fr'         => strpos( $html, 'France' ) !== false,
+			'has_gb'         => strpos( $html, 'United Kingdom' ) !== false,
+			'has_italy'      => strpos( $html, 'Italy' ) !== false,
+			'tmdb_link'      => strpos( $html, 'themoviedb.org/movie/670/watch?locale=US' ) !== false,
+			'justwatch'      => strpos( $html, 'JustWatch' ) !== false,
+			'jw_dot_com'     => strpos( $html, 'justwatch.com' ) !== false,
+		)
+	);
+	return;
+}
+
+if ( $action === 'markup_html' ) {
+	// The rendered section itself, for the browser spec that checks the country
+	// rows turn gold on hover against the site's real stylesheets.
+	if ( ! function_exists( 'abh_justwatch_markup' ) || ! function_exists( 'abh_offers_apply_tmdb_body' ) ) {
+		abh_offers_test_emit( array( 'error' => 'justwatch markup missing' ) );
+		return;
+	}
+	abh_offers_test_wipe( $tmdb );
+	abh_offers_apply_tmdb_body( $tmdb, abh_offers_test_body() );
+	abh_offers_test_emit( array( 'html' => abh_justwatch_markup( $tmdb, 'Oldboy', '2003' ) ) );
+	return;
+}
+
+if ( $action === 'markup_home_empty' ) {
+	// The visitor's own country has nothing, so the menu opens already naming a
+	// country rather than a placeholder: the summary carries that country's name
+	// and its row is the current one.
+	if ( ! function_exists( 'abh_justwatch_markup' ) || ! function_exists( 'abh_offers_apply_tmdb_body' ) ) {
+		abh_offers_test_emit( array( 'error' => 'justwatch markup missing' ) );
+		return;
+	}
+	$body = abh_offers_test_body();
+	unset( $body['US'] );
+	abh_offers_test_wipe( $tmdb );
+	abh_offers_apply_tmdb_body( $tmdb, $body );
+	$payload = abh_offers_payload( $tmdb, false );
+	$html    = abh_justwatch_markup( $tmdb, 'Oldboy', '2003' );
+	$first   = isset( $payload['international'][0]['country'] ) ? (string) $payload['international'][0]['country'] : '';
+	abh_offers_test_emit(
+		array(
+			'home'            => $payload['home'] ? $payload['home']['country'] : '',
+			'intl_codes'      => wp_list_pluck( $payload['international'], 'country' ),
+			'first_intl_name' => $first !== '' ? abh_offers_country_name( $first ) : '',
+			'menu_label'      => preg_match( '/<p class="abh-watch-intl-label"[^>]*>([^<]*)</', $html, $m ) ? $m[1] : '',
+			'menu_summary'    => abh_offers_test_menu_summary( $html ),
+			'current_choice'  => abh_offers_test_current_choice( $html ),
+			'has_placeholder' => strpos( $html, 'Choose a country' ) !== false,
 		)
 	);
 	return;
@@ -197,7 +250,7 @@ if ( $action === 'gone_all' ) {
 			'anywhere_text'  => strpos( $html, 'in any country right now' ) !== false,
 			'anywhere_class' => strpos( $html, 'abh-justwatch-empty--anywhere' ) !== false,
 			'has_country'    => strpos( $html, 'abh-watch-country-name' ) !== false,
-			'has_select'     => strpos( $html, 'abh-watch-country-select' ) !== false,
+			'has_menu'       => strpos( $html, 'abh-watch-country-menu' ) !== false,
 			'justwatch'      => strpos( $html, 'JustWatch' ) !== false,
 		)
 	);
@@ -217,6 +270,83 @@ if ( $action === 'country_names' ) {
 			'KR' => abh_offers_country_name( 'KR' ),
 		)
 	);
+	return;
+}
+
+if ( $action === 'page_fixture' ) {
+	// A real movie page for the browser spec: a post whose slug is the fixture
+	// TMDB id, with offers everywhere but the visitor's home country, so the menu
+	// renders already naming a country.
+	if ( ! function_exists( 'abh_offers_apply_tmdb_body' ) || ! function_exists( 'abh_justwatch_markup' ) ) {
+		abh_offers_test_emit( array( 'error' => 'offers.php is not loaded' ) );
+		return;
+	}
+	if ( ! abh_offers_table_ready() ) {
+		abh_offers_install_table();
+	}
+	$found   = get_posts(
+		array(
+			'post_type'   => 'movie',
+			'post_status' => 'any',
+			'name'        => $tmdb,
+			'numberposts' => 1,
+			'fields'      => 'ids',
+		)
+	);
+	$post_id = $found ? (int) $found[0] : 0;
+	if ( $post_id < 1 ) {
+		$created = wp_insert_post(
+			array(
+				'post_type'   => 'movie',
+				'post_status' => 'publish',
+				'post_title'  => 'Playwright Watch Country',
+				'post_name'   => $tmdb,
+			),
+			true
+		);
+		if ( is_wp_error( $created ) ) {
+			abh_offers_test_emit( array( 'error' => $created->get_error_message() ) );
+			return;
+		}
+		$post_id = (int) $created;
+		// Only a post this helper made is one it may delete again.
+		update_post_meta( $post_id, 'abh_offers_test_fixture', '1' );
+	}
+	update_post_meta( $post_id, 'cf_tmdb_id', $tmdb );
+	$body = abh_offers_test_body();
+	unset( $body['US'] );
+	abh_offers_test_wipe( $tmdb );
+	abh_offers_apply_tmdb_body( $tmdb, $body );
+	$payload = abh_offers_payload( $tmdb, false );
+	abh_offers_test_emit(
+		array(
+			'id'        => $post_id,
+			'url'       => get_permalink( $post_id ),
+			'home'      => $payload['home'] ? $payload['home']['country'] : '',
+			'codes'     => wp_list_pluck( $payload['international'], 'country' ),
+			'names'     => wp_list_pluck( $payload['international'], 'name' ),
+		)
+	);
+	return;
+}
+
+if ( $action === 'page_cleanup' ) {
+	$found = get_posts(
+		array(
+			'post_type'   => 'movie',
+			'post_status' => 'any',
+			'name'        => $tmdb,
+			'numberposts' => 1,
+			'fields'      => 'ids',
+			'meta_key'    => 'abh_offers_test_fixture',
+			'meta_value'  => '1',
+		)
+	);
+	foreach ( $found as $id ) {
+		wp_delete_post( (int) $id, true );
+	}
+	abh_offers_test_wipe( $tmdb );
+	abh_offers_test_emit( array( 'ok' => true, 'deleted' => count( $found ) ) );
 	return;
 }
 
