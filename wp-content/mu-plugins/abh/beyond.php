@@ -11,7 +11,7 @@ if ( ! defined( 'ABSPATH' ) ) {
  * them gone or mix them into the home/international JW blocks.
  */
 define( 'ABH_BEYOND_DB_VERSION', 1 );
-define( 'ABH_BEYOND_SEED_VERSION', 3 );
+define( 'ABH_BEYOND_SEED_VERSION', 5 );
 
 function abh_beyond_table() {
 	global $wpdb;
@@ -172,13 +172,6 @@ function abh_beyond_providers() {
 			'search'  => 'https://nebula.tv/search?q={query}',
 			'why'     => 'Creator SVOD',
 		),
-		'filmrise'         => array(
-			'name'    => 'FilmRise',
-			'regions' => array( 'US', 'CA', 'GB' ),
-			'type'    => 'ads',
-			'search'  => 'https://filmrise.com/?s={query}',
-			'why'     => 'FAST / AVOD indie',
-		),
 		'samsung-tv-plus'  => array(
 			'name'    => 'Samsung TV Plus',
 			'regions' => array( 'US', 'GB', 'DE' ),
@@ -213,13 +206,6 @@ function abh_beyond_providers() {
 			'type'    => 'flatrate',
 			'search'  => 'https://www.hallmarkmoviesnow.com/search?q={query}',
 			'why'     => 'US cable-app catalog',
-		),
-		'darkmatter'       => array(
-			'name'    => 'Darkmatter TV',
-			'regions' => array( 'US' ),
-			'type'    => 'ads',
-			'search'  => 'https://www.darkmattertv.com/',
-			'why'     => 'US genre FAST',
 		),
 	);
 }
@@ -690,15 +676,11 @@ function abh_beyond_infer_slugs_from_meta( $lang, $genre_ids, $year ) {
 	if ( $lang === 'pt' ) {
 		$out['clarovideo'] = 'BR';
 	}
-	if ( $has( 99 ) ) { // Documentary: FilmRise carries a large AVOD doc catalog.
-		$out['filmrise'] = 'US';
-	}
-	if ( $has( 27 ) ) { // Horror.
-		$out['darkmatter'] = 'US';
-	}
-	if ( (int) $year > 0 && (int) $year <= 1979 ) {
-		$out['filmrise'] = 'US';
-	}
+	// No genre/year guesses: routing a title to a US FAST/distributor service by
+	// genre or age fabricates availability we cannot stand behind (the film is
+	// often not actually there, and when it is, it is on a JustWatch-tracked app
+	// like Tubi). Only language/region signals, which carry real weight, stay.
+	unset( $has, $genres );
 	return $out;
 }
 
@@ -954,8 +936,6 @@ function abh_beyond_seed_rows() {
 			);
 		}
 	};
-	$add( 'filmrise', 'US', array( 457, 1538, 1537, 10331, 16280, 16281, 3082, 961, 901, 10350, 28622, 16306, 1398, 185, 146, 490, 798, 346, 11878, 429, 311, 78, 62, 679, 680, 769, 240, 238, 389, 510, 11216, 637, 843, 25547, 25538, 129, 12477, 372058, 496243, 980, 43148 ) );
-	$add( 'darkmatter', 'US', array( 19204, 15365, 10331, 16280, 28622, 457 ) );
 	$add( 'bet-plus', 'US', array( 925, 19255, 10331, 14281 ) );
 	$add( 'showmax', 'ZA', array( 13920, 17654, 14537, 9033, 58441, 43148, 15765 ) );
 	$add( 'youku', 'CN', array( 157827, 44664, 504001, 843, 25547, 25538, 28 ) );
@@ -1006,15 +986,10 @@ function abh_beyond_infer_pairs( $movie_id ) {
 	if ( $has( array( 'MX', 'AR', 'CL', 'CO', 'PE', 'BR' ) ) ) {
 		$pairs['clarovideo'] = $has( array( 'MX', 'BR', 'AR', 'CL', 'CO', 'PE' ) );
 	}
-	if ( strpos( $genres, 'documentary' ) !== false ) {
-		$pairs['filmrise'] = 'US';
-	}
-	if ( strpos( $genres, 'horror' ) !== false ) {
-		$pairs['darkmatter'] = 'US';
-	}
-	if ( ( $year > 0 && $year <= 1979 ) || $has( array( 'CZ', 'SK', 'PL', 'HU', 'RO', 'YU', 'SU', 'DD' ) ) ) {
-		$pairs['filmrise'] = 'US';
-	}
+	// Genre/age no longer route to a US FAST/distributor service: those were
+	// guesses that put films on catalogs they are not really on. Country of
+	// origin is the only signal kept here.
+	unset( $genres, $year );
 	return $pairs;
 }
 
