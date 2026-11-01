@@ -788,6 +788,7 @@ add_action(
 		$css .= '.abh-more-like{margin:1.25rem 0 0;padding-top:.9rem;border-top:1px solid #e2e8ec}';
 		$css .= '.abh-more-like-title{margin:0 0 .55rem;font-size:.92rem;font-weight:700;letter-spacing:0;text-transform:none;color:#6b7c86}';
 		$css .= '.abh-more-like-list{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(88px,1fr));gap:10px}';
+		$css .= '@media (max-width:768px){.abh-more-like-list{grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}.abh-more-like-list .abh-more-like-card:nth-child(n+5),.abh-more-like-locked{display:none}}';
 		$css .= '.abh-more-like-card a{display:flex;flex-direction:column;gap:.4rem;color:inherit;text-decoration:none}';
 		$css .= '.abh-more-like-card img,.abh-more-like-placeholder{width:100%;aspect-ratio:2/3;object-fit:cover;border-radius:8px;background:#d7e0e6}';
 		$css .= '.abh-more-like-name{font-size:.75rem;line-height:1.25;font-weight:600;color:#6b7c86}';

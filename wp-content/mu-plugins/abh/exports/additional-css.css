@@ -5754,10 +5754,10 @@ body.abh-profile .content-area {
     grid-template-columns: 1fr;
     grid-template-areas:
       "watch"
-      "beyond"
       "discs"
       "writeup"
-      "about";
+      "about"
+      "beyond";
     gap: 12px;
     max-width: none;
   }
@@ -5765,6 +5765,16 @@ body.abh-profile .content-area {
   .movie-page-main,
   .movie-page-side {
     display: contents;
+  }
+
+  .abh-more-like-list {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 8px;
+  }
+
+  .abh-more-like-list .abh-more-like-card:nth-child(n + 5),
+  .abh-more-like-locked {
+    display: none;
   }
 
   .abh-profile-head {
