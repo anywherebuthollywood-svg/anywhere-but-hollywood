@@ -15,9 +15,13 @@ if ( ! defined( 'ABSPATH' ) ) {
  * still a way to watch a film, so that title is not being kept from anyone.
  */
 
-define( 'ABH_BEYOND_CACHE_VERSION', 9 );
+define( 'ABH_BEYOND_CACHE_VERSION', 10 );
 define( 'ABH_BEYOND_CAND_TTL', 14 * DAY_IN_SECONDS );
 define( 'ABH_BEYOND_WTD_TTL', 2 * DAY_IN_SECONDS );
+// A rail that has not reached its limit is still being assembled, so hold it
+// only briefly and let the next look extend it. Two days is for a full rail:
+// caching three cards for two days is how live lost its fourth slot.
+define( 'ABH_BEYOND_SHORT_TTL', 10 * MINUTE_IN_SECONDS );
 
 /** Offer types that count as "streaming" (as opposed to rent/buy). */
 function abh_beyond_stream_types() {
@@ -78,6 +82,56 @@ function abh_beyond_listed_at_home( $tmdb, $home ) {
  */
 function abh_beyond_fetch_attempted( $tmdb ) {
 	return get_transient( 'abh_tmdb_watch_body_' . (string) $tmdb ) !== false;
+}
+
+/**
+ * Whether there is anything on record to judge a film by: a fetch inside the
+ * body transient's 12-hour window, or offers rows from an earlier fetch.
+ *
+ * The rows outlive the transient, so gating on the transient alone made films
+ * we do hold data for drop out of the rail every 12 hours -- on live that is
+ * how a four-card rail settled at three while six candidates still qualified.
+ * The transient still answers "would a fetch hit the network"; this answers
+ * "can we say whether this film is kept from the visitor".
+ */
+function abh_beyond_has_snapshot( $tmdb ) {
+	if ( abh_beyond_fetch_attempted( $tmdb ) ) {
+		return true;
+	}
+	if ( ! function_exists( 'abh_offers_rows' ) ) {
+		return false;
+	}
+	foreach ( abh_offers_rows( (string) $tmdb ) as $row ) {
+		if ( empty( $row['gone'] ) ) {
+			return true;
+		}
+	}
+	return false;
+}
+
+/**
+ * Whether a short rail can still grow. True while the pool holds a name we
+ * have never looked up, because that is work an after-paint request can
+ * actually do. Stale-but-known candidates do not count -- their rows are
+ * already on the rail's ledger and the offers cron refreshes them -- so a
+ * rail does not re-ask on every view for two days.
+ */
+function abh_beyond_has_more( $tmdb ) {
+	$tmdb = preg_match( '/^[0-9]+$/', (string) $tmdb ) ? (string) $tmdb : '';
+	if ( $tmdb === '' ) {
+		return false;
+	}
+	$cands = get_transient( abh_beyond_candidate_cache_key( $tmdb ) );
+	if ( ! is_array( $cands ) ) {
+		return true; // No list yet: the after-paint request is what builds it.
+	}
+	foreach ( $cands as $cand ) {
+		$id = isset( $cand['id'] ) ? (int) $cand['id'] : 0;
+		if ( $id > 0 && ! abh_beyond_has_snapshot( $id ) ) {
+			return true;
+		}
+	}
+	return false;
 }
 
 /** Well-known markets lead the country list; the rest fall in alphabetically. */
@@ -363,7 +417,8 @@ function abh_beyond_kick( $tmdb, $ids = array() ) {
 	if ( ! wp_next_scheduled( 'abh_beyond_prefetch', array( $ids, $tmdb ) ) ) {
 		wp_schedule_single_event( time() + 1, 'abh_beyond_prefetch', array( $ids, $tmdb ) );
 	}
-	if ( function_exists( 'spawn_cron' ) ) {
+	// A page view can wake cron now; a CLI run has no view to hurry for.
+	if ( function_exists( 'spawn_cron' ) && php_sapi_name() !== 'cli' ) {
 		spawn_cron( time() );
 	}
 }
@@ -407,7 +462,7 @@ function abh_beyond_blocked_like( $tmdb, $home, $limit = 4 ) {
 			continue;
 		}
 		$seen[ $id ] = true;
-		if ( ! abh_beyond_fetch_attempted( $id ) ) {
+		if ( ! abh_beyond_has_snapshot( $id ) ) {
 			$prefetch[] = $id;
 			continue;
 		}
@@ -425,13 +480,14 @@ function abh_beyond_blocked_like( $tmdb, $home, $limit = 4 ) {
 	}
 
 	if ( $prefetch ) {
-		if ( $out ) {
-			set_transient( $cache_key, $out, 10 * MINUTE_IN_SECONDS );
-		}
+		// Part of the pool has never been pulled, so this list is provisional:
+		// hold it briefly and let the background pass widen it.
+		abh_beyond_store_rail( $tmdb, $home, $limit, $out );
+		abh_beyond_kick( $tmdb, $prefetch );
 		return $out;
 	}
 
-	set_transient( $cache_key, $out, ABH_BEYOND_WTD_TTL );
+	abh_beyond_store_rail( $tmdb, $home, $limit, $out );
 	return $out;
 }
 
@@ -520,7 +576,10 @@ function abh_beyond_markup( $beyond ) {
 	$html  = '<div class="abh-beyond"';
 	if ( $tmdb !== '' ) {
 		$html .= ' data-tmdb="' . esc_attr( $tmdb ) . '" data-ajax="' . esc_url( admin_url( 'admin-ajax.php' ) ) . '" data-nonce="' . esc_attr( wp_create_nonce( 'abh_beyond_rail' ) ) . '"';
-		if ( ! $cards ) {
+		// A rail short of four asks for the rest after paint; an empty rail and a
+		// three-card rail need the same follow-up. Once the pool is exhausted
+		// there is nothing left to ask for, so the request is not repeated.
+		if ( count( $cards ) < 4 && abh_beyond_has_more( $tmdb ) ) {
 			$html .= ' data-pending="1"';
 		}
 	}
@@ -613,13 +672,13 @@ function abh_beyond_cards_from_candidates( $tmdb, $cands, $home, $limit, $refres
 		if ( abh_beyond_is_featured( $id ) ) {
 			continue;
 		}
-		if ( ! abh_beyond_fetch_attempted( $id ) ) {
+		if ( ! abh_beyond_has_snapshot( $id ) ) {
 			if ( $look >= $refresh || ! function_exists( 'abh_offers_refresh' ) ) {
 				continue;
 			}
 			abh_offers_refresh( (string) $id );
 			$look++;
-			if ( ! abh_beyond_fetch_attempted( $id ) ) {
+			if ( ! abh_beyond_has_snapshot( $id ) ) {
 				continue;
 			}
 		}
@@ -639,7 +698,13 @@ function abh_beyond_cards_from_candidates( $tmdb, $cands, $home, $limit, $refres
 }
 
 function abh_beyond_store_rail( $tmdb, $home, $limit, $cards ) {
-	set_transient( abh_beyond_wtd_key( $home, $limit, $tmdb ), $cards, $cards ? ABH_BEYOND_WTD_TTL : 30 * MINUTE_IN_SECONDS );
+	$cards = (array) $cards;
+	$full  = count( $cards ) >= max( 1, (int) $limit );
+	set_transient(
+		abh_beyond_wtd_key( $home, $limit, $tmdb ),
+		$cards,
+		$full ? ABH_BEYOND_WTD_TTL : ABH_BEYOND_SHORT_TTL
+	);
 }
 
 function abh_beyond_rescore( $tmdb, $homes = array(), $limit = 4 ) {
@@ -662,7 +727,7 @@ function abh_beyond_rescore( $tmdb, $homes = array(), $limit = 4 ) {
 	}
 }
 
-function abh_beyond_populate( $tmdb, $home = '', $limit = 4, $force = false ) {
+function abh_beyond_populate( $tmdb, $home = '', $limit = 4, $force = false, $refresh = 40 ) {
 	$tmdb  = preg_match( '/^[0-9]+$/', (string) $tmdb ) ? (string) $tmdb : '';
 	$limit = max( 1, min( 12, (int) $limit ) );
 	if ( $tmdb === '' ) {
@@ -671,7 +736,7 @@ function abh_beyond_populate( $tmdb, $home = '', $limit = 4, $force = false ) {
 	$home = $home !== '' ? $home : ( function_exists( 'abh_visitor_country' ) ? abh_visitor_country() : 'US' );
 	$home = function_exists( 'abh_offers_normalize_country' ) ? abh_offers_normalize_country( $home ) : strtoupper( (string) $home );
 	$cands = abh_beyond_tmdb_candidates( $tmdb, $force );
-	$out   = abh_beyond_cards_from_candidates( $tmdb, $cands, $home, $limit, 40 );
+	$out   = abh_beyond_cards_from_candidates( $tmdb, $cands, $home, $limit, $refresh );
 	abh_beyond_forget( $tmdb );
 	if ( $cands ) {
 		set_transient( abh_beyond_candidate_cache_key( $tmdb ), $cands, ABH_BEYOND_CAND_TTL );
@@ -687,7 +752,9 @@ function abh_ajax_beyond_rail() {
 		wp_send_json_error( array( 'message' => 'Missing film.' ), 400 );
 	}
 	$home = function_exists( 'abh_visitor_country' ) ? abh_visitor_country() : 'US';
-	$html = abh_beyond_blocked_markup( abh_beyond_populate( $tmdb, $home, 4 ) );
+	// Twelve fresh lookups per request keeps the after-paint call quick; a rail
+	// still short afterwards asks again on the next view.
+	$html = abh_beyond_blocked_markup( abh_beyond_populate( $tmdb, $home, 4, false, 12 ) );
 	wp_send_json_success( array( 'html' => $html ) );
 }
 
@@ -831,7 +898,14 @@ function abh_beyond_ensure_script() {
         var wait = box.querySelector(".abh-beyond-wait");
         if (wait) wait.remove();
         if (data && data.success && data.data && data.data.html) {
-          box.insertAdjacentHTML("beforeend", data.data.html);
+          // A rail that rendered short is topped up here, so replace the list
+          // it already has instead of stacking a second one under it.
+          var have = box.querySelector(".abh-beyond-mlt");
+          if (have) {
+            have.outerHTML = data.data.html;
+          } else {
+            box.insertAdjacentHTML("beforeend", data.data.html);
+          }
         }
       }).catch(function () {
         box.removeAttribute("aria-busy");

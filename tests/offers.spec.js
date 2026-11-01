@@ -147,6 +147,55 @@ test.describe('offers', () => {
     expect(miss.has_wtd).toBe(true);
   });
 
+  test('keeps a film on the rail after its 12-hour snapshot ages out', () => {
+    // The watch/providers body transient lasts 12 hours; the offers rows it
+    // wrote do not. Gating on the transient alone dropped films we still hold
+    // data for, which is how live fell to three cards where six qualified.
+    const rows = wp('beyond_rows_only');
+    expect(rows.error).toBeUndefined();
+    expect(rows.fetch_attempted).toBe(false);
+    expect(rows.has_snapshot).toBe(true);
+    expect(rows.blocked_count).toBe(1);
+    expect(rows.titles).toEqual(['Rows Outlive The Cache']);
+    // Nothing left to look up, so no after-paint request.
+    expect(rows.has_more).toBe(false);
+    expect(rows.pending).toBe(false);
+  });
+
+  test('asks for the rest when the rail is short and a name is still unlooked up', () => {
+    const short = wp('beyond_short_pending');
+    expect(short.error).toBeUndefined();
+    expect(short.blocked_count).toBe(3);
+    expect(short.titles).toEqual(['Known One', 'Known Two', 'Known Three']);
+    expect(short.has_more).toBe(true);
+    expect(short.pending).toBe(true);
+    expect(short.has_ajax).toBe(true);
+    // Short rails are held for minutes, not days, so the next view can extend.
+    expect(short.rail_ttl).toBeGreaterThan(0);
+    expect(short.rail_ttl).toBeLessThanOrEqual(11 * 60);
+  });
+
+  test('stops asking and caches for two days once the rail is full', () => {
+    const full = wp('beyond_full_no_pending');
+    expect(full.error).toBeUndefined();
+    expect(full.blocked_count).toBe(4);
+    expect(full.titles.length).toBe(4);
+    expect(full.has_more).toBe(false);
+    expect(full.pending).toBe(false);
+    expect(full.rail_cached).toBe(4);
+    expect(full.rail_ttl).toBeGreaterThan(24 * 60 * 60);
+  });
+
+  test('leaves a short rail alone when the pool is exhausted', () => {
+    const one = wp('beyond_pool_exhausted');
+    expect(one.error).toBeUndefined();
+    expect(one.blocked_count).toBe(1);
+    expect(one.has_more).toBe(false);
+    expect(one.pending).toBe(false);
+    expect(one.rail_ttl).toBeGreaterThan(0);
+    expect(one.rail_ttl).toBeLessThanOrEqual(11 * 60);
+  });
+
   test('marks a provider gone when the next snapshot drops it', () => {
     wp('seed');
     const dropped = wp('drop_tubi');

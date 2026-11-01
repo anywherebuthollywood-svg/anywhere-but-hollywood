@@ -507,12 +507,141 @@ if ( $action === 'beyond_rent_home' ) {
 	return;
 }
 
+/**
+ * One blocked-in-US candidate for the rail: it streams in FR and GB and has no
+ * listing of any kind at home. $fetched says whether the 12-hour body transient
+ * is still there, i.e. whether a watch/providers fetch ran recently.
+ */
+function abh_offers_test_blocked_candidate( $id, $title, $fetched = true ) {
+	$id = (string) $id;
+	if ( ! abh_offers_table_ready() ) {
+		abh_offers_install_table();
+	}
+	abh_offers_test_wipe( $id );
+	abh_offers_apply_tmdb_body( $id, abh_offers_test_blocked_body() );
+	if ( $fetched ) {
+		set_transient( 'abh_tmdb_watch_body_' . $id, array( 'id' => (int) $id ), HOUR_IN_SECONDS );
+	} else {
+		delete_transient( 'abh_tmdb_watch_body_' . $id );
+	}
+	return array(
+		'id'           => (int) $id,
+		'title'        => $title,
+		'release_date' => '2018-03-01',
+		'poster_path'  => '/ban.jpg',
+	);
+}
+
+/** Render the rail for a film with the given candidate list and report on it. */
+function abh_offers_test_beyond( $tmdb, $candidates ) {
+	set_transient( abh_beyond_candidate_cache_key( $tmdb ), $candidates, HOUR_IN_SECONDS );
+	abh_beyond_forget( $tmdb );
+	$beyond = abh_beyond_for_payload( $tmdb, 'US' );
+	$html   = abh_beyond_markup( $beyond );
+	$titles = array();
+	foreach ( (array) $beyond['blocked'] as $card ) {
+		$titles[] = $card['title'];
+	}
+	$key      = abh_beyond_wtd_key( 'US', 4, $tmdb );
+	$timeout  = (int) get_option( '_transient_timeout_' . $key );
+	$rail_now = get_transient( $key );
+	// Read the opening tag only: the inline script mentions data-pending too.
+	$open = array();
+	preg_match( '/<div class="abh-beyond"[^>]*>/', $html, $open );
+	return array(
+		'blocked_count' => count( (array) $beyond['blocked'] ),
+		'titles'        => $titles,
+		'pending'       => isset( $open[0] ) && strpos( $open[0], 'data-pending' ) !== false,
+		'has_ajax'      => isset( $open[0] ) && strpos( $open[0], 'data-ajax=' ) !== false,
+		'rail_cached'   => is_array( $rail_now ) ? count( $rail_now ) : -1,
+		'rail_ttl'      => $timeout > 0 ? $timeout - time() : -1,
+		'has_more'      => abh_beyond_has_more( $tmdb ),
+	);
+}
+
+if ( $action === 'beyond_rows_only' ) {
+	// The body transient expires after 12 hours; the offers rows it wrote do
+	// not. A film we can still judge must stay on the rail instead of dropping
+	// out -- that is what left live showing three cards where six qualified.
+	if ( ! function_exists( 'abh_beyond_for_payload' ) ) {
+		abh_offers_test_emit( array( 'error' => 'beyond.php is not loaded' ) );
+		return;
+	}
+	$cand = abh_offers_test_blocked_candidate( '900672', 'Rows Outlive The Cache', false );
+	$out  = abh_offers_test_beyond( $tmdb, array( $cand ) );
+	$out['fetch_attempted'] = abh_beyond_fetch_attempted( '900672' );
+	$out['has_snapshot']    = abh_beyond_has_snapshot( '900672' );
+	abh_offers_test_emit( $out );
+	return;
+}
+
+if ( $action === 'beyond_short_pending' ) {
+	// Three known cards and one name never looked up: the rail is short, and
+	// there is still work an after-paint request can do, so it must ask.
+	if ( ! function_exists( 'abh_beyond_for_payload' ) ) {
+		abh_offers_test_emit( array( 'error' => 'beyond.php is not loaded' ) );
+		return;
+	}
+	abh_offers_test_wipe( '900676' );
+	delete_transient( 'abh_tmdb_watch_body_900676' );
+	$cands = array(
+		abh_offers_test_blocked_candidate( '900673', 'Known One', true ),
+		abh_offers_test_blocked_candidate( '900674', 'Known Two', true ),
+		abh_offers_test_blocked_candidate( '900675', 'Known Three', true ),
+		array(
+			'id'           => 900676,
+			'title'        => 'Someone We Never Looked Up',
+			'release_date' => '2019-01-01',
+			'poster_path'  => '/unknown.jpg',
+		),
+	);
+	abh_offers_test_emit( abh_offers_test_beyond( $tmdb, $cands ) );
+	return;
+}
+
+if ( $action === 'beyond_full_no_pending' ) {
+	// Four cards is the whole rail: nothing left to ask for, so no after-paint
+	// request and the long cache the rail is meant to have.
+	if ( ! function_exists( 'abh_beyond_for_payload' ) ) {
+		abh_offers_test_emit( array( 'error' => 'beyond.php is not loaded' ) );
+		return;
+	}
+	$cands = array(
+		abh_offers_test_blocked_candidate( '900673', 'Known One', true ),
+		abh_offers_test_blocked_candidate( '900674', 'Known Two', true ),
+		abh_offers_test_blocked_candidate( '900675', 'Known Three', true ),
+		abh_offers_test_blocked_candidate( '900677', 'Known Four', true ),
+	);
+	abh_offers_test_emit( abh_offers_test_beyond( $tmdb, $cands ) );
+	return;
+}
+
+if ( $action === 'beyond_pool_exhausted' ) {
+	// One qualifying film and nothing else left to look up: the rail stays at
+	// one card, does not ask again on every view, and is not frozen for two days.
+	if ( ! function_exists( 'abh_beyond_for_payload' ) ) {
+		abh_offers_test_emit( array( 'error' => 'beyond.php is not loaded' ) );
+		return;
+	}
+	$cands = array( abh_offers_test_blocked_candidate( '900673', 'Known One', true ) );
+	abh_offers_test_emit( abh_offers_test_beyond( $tmdb, $cands ) );
+	return;
+}
+
 if ( $action === 'cleanup' ) {
 	abh_offers_test_wipe( $tmdb );
 	abh_offers_test_wipe( '900671' );
+	foreach ( array( '900672', '900673', '900674', '900675', '900676', '900677' ) as $fixture ) {
+		abh_offers_test_wipe( $fixture );
+		delete_transient( 'abh_tmdb_watch_body_' . $fixture );
+	}
 	if ( function_exists( 'abh_beyond_forget' ) ) {
 		abh_beyond_forget( $tmdb );
 	}
+	if ( function_exists( 'wp_unschedule_hook' ) ) {
+		wp_unschedule_hook( 'abh_beyond_prefetch' );
+	}
+	delete_transient( 'abh_beyond_kick_' . $tmdb );
 	abh_offers_test_emit( array( 'ok' => true ) );
 	return;
 }
