@@ -350,16 +350,10 @@ if ( $action === 'page_cleanup' ) {
 	return;
 }
 
-// A film blocked at home: it streams abroad (FR, GB) but only rents at home
-// (US), so "What they don't want you to see" should lead with this very film.
+// A film blocked at home: it streams abroad (FR, GB) and has no US listing
+// of any kind, so "What they don't want you to see" should lead with it.
 function abh_offers_test_blocked_body() {
 	return array(
-		'US' => array(
-			'link' => 'https://www.themoviedb.org/movie/900670/watch?locale=US',
-			'rent' => array(
-				array( 'provider_id' => 2, 'provider_name' => 'Apple TV', 'logo_path' => '/apple.png' ),
-			),
-		),
 		'FR' => array(
 			'link'     => 'https://www.themoviedb.org/movie/900670/watch?locale=FR',
 			'flatrate' => array(
@@ -437,6 +431,49 @@ if ( $action === 'beyond_miss' ) {
 
 	$payload = abh_offers_payload( $tmdb, false, 'US' );
 	$html    = function_exists( 'abh_justwatch_markup' ) ? abh_justwatch_markup( $tmdb, 'The Forbidden Reel', '2019' ) : '';
+	$beyond  = isset( $payload['beyond'] ) ? $payload['beyond'] : array();
+	$blocked = isset( $beyond['blocked'] ) && is_array( $beyond['blocked'] ) ? $beyond['blocked'] : array();
+	$has_cur = false;
+	foreach ( $blocked as $card ) {
+		if ( ! empty( $card['current'] ) ) {
+			$has_cur = true;
+		}
+	}
+	abh_offers_test_emit(
+		array(
+			'blocked_is_array' => is_array( $blocked ),
+			'has_current'      => $has_cur,
+			'has_wtd'          => strpos( $html, 'What they' ) !== false,
+		)
+	);
+	return;
+}
+
+if ( $action === 'beyond_rent_home' ) {
+	if ( ! function_exists( 'abh_beyond_for_payload' ) || ! function_exists( 'abh_offers_apply_tmdb_body' ) ) {
+		abh_offers_test_emit( array( 'error' => 'beyond.php is not loaded' ) );
+		return;
+	}
+	if ( ! abh_offers_table_ready() ) {
+		abh_offers_install_table();
+	}
+	abh_offers_test_wipe( $tmdb );
+	// Rent/buy at home is still a way to watch it (Nine Days on Apple TV), so
+	// streaming abroad must not put this film on the rail.
+	$body = abh_offers_test_blocked_body();
+	$body['US'] = array(
+		'link' => 'https://www.themoviedb.org/movie/900670/watch?locale=US',
+		'rent' => array(
+			array( 'provider_id' => 2, 'provider_name' => 'Apple TV', 'logo_path' => '/apple.png' ),
+		),
+	);
+	abh_offers_apply_tmdb_body( $tmdb, $body );
+	set_transient( 'abh_tmdb_payload_' . $tmdb, array( 'id' => (int) $tmdb, 'title' => 'Nine Days', 'release_date' => '2021-07-30', 'poster_path' => '/nine.jpg' ), HOUR_IN_SECONDS );
+	set_transient( 'abh_beyond_cand_' . $tmdb, array(), HOUR_IN_SECONDS );
+	abh_beyond_forget( $tmdb );
+
+	$payload = abh_offers_payload( $tmdb, false, 'US' );
+	$html    = function_exists( 'abh_justwatch_markup' ) ? abh_justwatch_markup( $tmdb, 'Nine Days', '2021' ) : '';
 	$beyond  = isset( $payload['beyond'] ) ? $payload['beyond'] : array();
 	$blocked = isset( $beyond['blocked'] ) && is_array( $beyond['blocked'] ) ? $beyond['blocked'] : array();
 	$has_cur = false;

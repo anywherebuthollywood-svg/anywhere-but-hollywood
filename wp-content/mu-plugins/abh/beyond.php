@@ -10,13 +10,12 @@ if ( ! defined( 'ABSPATH' ) ) {
  * This stands entirely on the data we already own and trust: TMDB
  * watch/providers (JustWatch), stored per country in wp_abh_offers. There is
  * no inference, no scraping, no obscure-service guessing. A film qualifies only
- * when the stored data shows a streaming offer (flatrate/free/ads) in at least
- * one country that is NOT the visitor's home country, and none at home. So
- * every card is a real, verifiable listing -- just one the reader cannot reach
- * from where they are.
+ * when the stored data shows a streaming offer (flatrate/free/ads) abroad, and
+ * no listing of any kind at home -- stream, rent, or buy. Apple TV rental is
+ * still a way to watch a film, so that title is not being kept from anyone.
  */
 
-define( 'ABH_BEYOND_CACHE_VERSION', 1 );
+define( 'ABH_BEYOND_CACHE_VERSION', 2 );
 
 /** Offer types that count as "streaming" (as opposed to rent/buy). */
 function abh_beyond_stream_types() {
@@ -46,6 +45,23 @@ function abh_beyond_stream_countries( $tmdb ) {
 }
 
 /**
+ * Any listing at home -- stream, ads, rent, or buy -- means the film is not
+ * being kept from the visitor. Nine Days on Apple TV rental is still a way
+ * to watch it.
+ */
+function abh_beyond_listed_at_home( $tmdb, $home ) {
+	if ( $home === '' || ! function_exists( 'abh_offers_rows' ) ) {
+		return false;
+	}
+	foreach ( abh_offers_rows( (string) $tmdb ) as $row ) {
+		if ( strtoupper( (string) $row['country'] ) === $home ) {
+			return true;
+		}
+	}
+	return false;
+}
+
+/**
  * Whether we have ever pulled watch/providers for this film. The body transient
  * is set whenever a fetch runs (even when the film streams nowhere), so it, not
  * the row count, is what tells us a fetch would hit the network.
@@ -70,8 +86,8 @@ function abh_beyond_order_countries( $codes ) {
 }
 
 /**
- * Build a card when a film streams abroad but not at home. Returns null when it
- * does not qualify (streams at home, or streams nowhere we can see).
+ * Build a card when a film streams abroad and has no listing at home. Returns
+ * null when it is watchable at home (including rent/buy) or streams nowhere.
  *
  * @return array|null
  */
@@ -85,8 +101,8 @@ function abh_beyond_card( $id, $title, $year, $poster_path, $home, $current ) {
 	if ( ! $countries ) {
 		return null;
 	}
-	if ( in_array( $home, $countries, true ) ) {
-		return null; // Streamable at home -- not kept from them.
+	if ( abh_beyond_listed_at_home( $id, $home ) ) {
+		return null; // Watchable at home (stream, rent, or buy) -- not kept from them.
 	}
 	$abroad = abh_beyond_order_countries( array_diff( $countries, array( $home ) ) );
 	if ( ! $abroad ) {

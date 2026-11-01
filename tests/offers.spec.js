@@ -117,8 +117,8 @@ test.describe('offers', () => {
     expect(beyond.error).toBeUndefined();
     expect(beyond.attribution).toBe('JustWatch');
     expect(beyond.beyond_home).toBe('US');
-    // The current film streams in FR and GB but only rents in the US, so it
-    // qualifies and leads the rail as "This film".
+    // The current film streams in FR and GB and has no US listing of any
+    // kind, so it qualifies and leads the rail as "This film".
     expect(beyond.has_current).toBe(true);
     expect(beyond.blocked_count).toBeGreaterThan(0);
     expect(beyond.current_countries).toEqual(expect.arrayContaining(['France', 'United Kingdom']));
@@ -128,6 +128,13 @@ test.describe('offers', () => {
     expect(beyond.has_mlt).toBe(true);
     // Cards point at our own page or TMDB, never a JustWatch search.
     expect(beyond.jw_dot_com_cards).toBe(false);
+  });
+
+  test('does not treat Apple TV rental at home as being kept from you', () => {
+    const rent = wp('beyond_rent_home');
+    expect(rent.error).toBeUndefined();
+    expect(rent.has_current).toBe(false);
+    expect(rent.has_wtd).toBe(false);
   });
 
   test('shows nothing when the film streams at home', () => {
