@@ -15,7 +15,7 @@ if ( ! defined( 'ABSPATH' ) ) {
  * still a way to watch a film, so that title is not being kept from anyone.
  */
 
-define( 'ABH_BEYOND_CACHE_VERSION', 2 );
+define( 'ABH_BEYOND_CACHE_VERSION', 3 );
 
 /** Offer types that count as "streaming" (as opposed to rent/buy). */
 function abh_beyond_stream_types() {
@@ -249,9 +249,16 @@ function abh_beyond_blocked_like( $tmdb, $home, $limit = 12 ) {
 
 	if ( $prefetch ) {
 		$prefetch = array_slice( array_values( array_unique( $prefetch ) ), 0, 40 );
-		if ( ! wp_next_scheduled( 'abh_beyond_prefetch', array( $prefetch ) ) ) {
-			wp_schedule_single_event( time() + 30, 'abh_beyond_prefetch', array( $prefetch ) );
+		if ( ! wp_next_scheduled( 'abh_beyond_prefetch', array( $prefetch, $tmdb ) ) ) {
+			wp_schedule_single_event( time() + 30, 'abh_beyond_prefetch', array( $prefetch, $tmdb ) );
 		}
+		// Incomplete: more candidates still need a providers fetch. Do not pin
+		// an empty (or short) rail for 12 hours -- that is why Suburbia showed
+		// nothing after the first render used up its fetch budget.
+		if ( $out ) {
+			set_transient( $cache_key, $out, 10 * MINUTE_IN_SECONDS );
+		}
+		return $out;
 	}
 
 	set_transient( $cache_key, $out, 12 * HOUR_IN_SECONDS );
@@ -260,7 +267,7 @@ function abh_beyond_blocked_like( $tmdb, $home, $limit = 12 ) {
 
 add_action(
 	'abh_beyond_prefetch',
-	static function ( $ids ) {
+	static function ( $ids, $source = '' ) {
 		if ( ! function_exists( 'abh_offers_refresh' ) ) {
 			return;
 		}
@@ -269,7 +276,12 @@ add_action(
 				abh_offers_refresh( (string) $id );
 			}
 		}
-	}
+		if ( $source !== '' && function_exists( 'abh_beyond_forget' ) ) {
+			abh_beyond_forget( $source );
+		}
+	},
+	10,
+	2
 );
 
 /** Drop the cached rails for a film (every home country). Used by tests and refreshes. */
