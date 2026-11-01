@@ -191,7 +191,7 @@ function abh_justwatch_render_country( $block, $show_name = true ) {
 	return $html;
 }
 
-function abh_justwatch_markup( $tmdb, $title = "", $year = "" ) {
+function abh_justwatch_markup( $tmdb, $title = "", $year = "", $with_beyond = true ) {
 	$tmdb = preg_match( "/^[0-9]+$/", (string) $tmdb ) ? (string) $tmdb : "";
 	if ( $tmdb === "" ) {
 		return "";
@@ -293,7 +293,7 @@ function abh_justwatch_markup( $tmdb, $title = "", $year = "" ) {
 		$GLOBALS["abh_justwatch_intl_js"] = true;
 	}
 	$html .= '<p class="abh-justwatch-more">Source: <a href="' . esc_url( $home_link ) . '" target="_blank" rel="noopener noreferrer">JustWatch</a></p>';
-	if ( $payload && function_exists( 'abh_beyond_markup' ) ) {
+	if ( $with_beyond && $payload && function_exists( 'abh_beyond_markup' ) ) {
 		$html .= abh_beyond_markup( isset( $payload['beyond'] ) ? $payload['beyond'] : array() );
 	}
 	$html .= "</section>";

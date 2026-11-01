@@ -876,23 +876,36 @@ function abh_movie_page_body() {
 		$credited = $tmdb_credit !== '';
 	}
 
-	$watch = function_exists( "abh_justwatch_markup" ) ? abh_justwatch_markup( abh_movie_tmdb_id(), $title, $year ) : "";
-	$discs = function_exists( "abh_disc_markup" ) ? abh_disc_markup( get_the_ID() ) : "";
+	$tmdb_id = abh_movie_tmdb_id();
+	$watch   = function_exists( "abh_justwatch_markup" ) ? abh_justwatch_markup( $tmdb_id, $title, $year, false ) : "";
+	$discs   = function_exists( "abh_disc_markup" ) ? abh_disc_markup( get_the_ID() ) : "";
+	$beyond  = "";
+	if ( $tmdb_id !== "" && function_exists( "abh_beyond_for_payload" ) && function_exists( "abh_beyond_markup" ) ) {
+		$beyond = abh_beyond_markup( abh_beyond_for_payload( $tmdb_id ) );
+	}
 
 	if ( ! $has_editorial && $over !== "" ) {
 		$fb .= '<div class="movie-overview"><p>' . esc_html( $over ) . "</p></div>";
 	}
-	if ( $watch !== "" ) {
-		$fb = '<div class="movie-page-watch">' . $watch . "</div>" . $fb;
+
+	// Availability sits above the writeup: watch and discs are how to get the
+	// film, not part of the essay. The geo-blocked rail belongs with the other
+	// discovery row at the bottom, not stuffed into the watch card.
+	if ( $watch !== "" || $discs !== "" ) {
+		$html .= '<div class="movie-page-avail">';
+		if ( $watch !== "" ) {
+			$html .= '<div class="movie-page-watch">' . $watch . "</div>";
+		}
+		$html .= $discs;
+		$html .= "</div>";
 	}
-	$tmdb = $discs . $about;
 
 	$has_left  = ( $fb !== "" );
-	$has_right = ( $tmdb !== "" );
+	$has_right = ( $about !== "" );
 	if ( $has_left && $has_right ) {
 		$html .= '<div class="movie-page-columns">';
 		$html .= '<div class="movie-page-fb">' . $fb . "</div>";
-		$html .= '<div class="movie-page-tmdb">' . $tmdb . "</div>";
+		$html .= '<div class="movie-page-tmdb">' . $about . "</div>";
 		$html .= "</div>";
 	} elseif ( $has_left ) {
 		$html .= '<div class="movie-page-columns movie-page-columns--fb-only">';
@@ -900,13 +913,15 @@ function abh_movie_page_body() {
 		$html .= "</div>";
 	} elseif ( $has_right ) {
 		$html .= '<div class="movie-page-columns movie-page-columns--tmdb-only">';
-		$html .= '<div class="movie-page-tmdb">' . $tmdb . "</div>";
+		$html .= '<div class="movie-page-tmdb">' . $about . "</div>";
 		$html .= "</div>";
 	}
 
 	if ( ! $credited && $tmdb_credit !== '' ) {
 		$html .= $tmdb_credit;
 	}
+
+	$html .= $beyond;
 
 	if ( function_exists( "abh_movie_more_like_this_markup" ) ) {
 		$html .= abh_movie_more_like_this_markup( (int) get_the_ID() );
