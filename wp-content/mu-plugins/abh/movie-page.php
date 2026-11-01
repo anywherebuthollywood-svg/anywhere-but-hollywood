@@ -888,16 +888,15 @@ function abh_movie_page_body() {
 		$fb .= '<div class="movie-overview"><p>' . esc_html( $over ) . "</p></div>";
 	}
 
-	// One two-column band so the writeup can rise into the space under Where
-	// to watch instead of waiting for the taller right column (geo-blocked
-	// rail + discs) to finish. Left: watch, then the essay. Right: the rail,
-	// physical media, then About the film.
+	// One two-column band so the writeup can rise into leftover space. Left:
+	// Where to watch, physical media, then the essay. Right: the geo-blocked
+	// rail, then About the film.
 	$left = "";
 	if ( $watch !== "" ) {
 		$left .= '<div class="movie-page-watch">' . $watch . "</div>";
 	}
-	$left .= $fb;
-	$right = $beyond . $discs . $about;
+	$left .= $discs . $fb;
+	$right = $beyond . $about;
 
 	if ( $left !== "" && $right !== "" ) {
 		$html .= '<div class="movie-page-columns">';

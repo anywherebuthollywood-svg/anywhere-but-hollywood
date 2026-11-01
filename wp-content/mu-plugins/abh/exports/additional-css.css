@@ -2642,6 +2642,7 @@ body.single-movie .content-area {
   grid-template-columns: repeat(4, minmax(0, 1fr));
 }
 
+.movie-page-fb .abh-discs,
 .movie-page-tmdb .abh-discs {
   margin: 0;
   padding: 22px 24px 18px;
@@ -2651,6 +2652,7 @@ body.single-movie .content-area {
   overflow: visible;
 }
 
+.movie-page-fb .abh-disc-list,
 .movie-page-tmdb .abh-disc-list {
   grid-template-columns: 1fr;
 }
