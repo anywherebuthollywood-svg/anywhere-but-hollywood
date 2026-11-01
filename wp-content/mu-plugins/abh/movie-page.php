@@ -888,19 +888,20 @@ function abh_movie_page_body() {
 		$fb .= '<div class="movie-overview"><p>' . esc_html( $over ) . "</p></div>";
 	}
 
-	// Availability sits above the writeup: Where to watch beside the geo-blocked
-	// rail, physical media spanning underneath in two columns.
+	// Availability sits above the writeup: Where to watch on the left, the
+	// four-film geo-blocked rail on the right, physical media stacked under
+	// that rail.
 	if ( $watch !== "" || $beyond !== "" || $discs !== "" ) {
 		$html .= '<div class="movie-page-avail">';
-		if ( $watch !== "" || $beyond !== "" ) {
-			$html .= '<div class="movie-page-avail-top">';
-			if ( $watch !== "" ) {
-				$html .= '<div class="movie-page-watch">' . $watch . "</div>";
-			}
+		if ( $watch !== "" ) {
+			$html .= '<div class="movie-page-watch">' . $watch . "</div>";
+		}
+		if ( $beyond !== "" || $discs !== "" ) {
+			$html .= '<div class="movie-page-avail-side">';
 			$html .= $beyond;
+			$html .= $discs;
 			$html .= "</div>";
 		}
-		$html .= $discs;
 		$html .= "</div>";
 	}
 

@@ -816,7 +816,7 @@ html[data-abh-theme="dark"] .abh-justwatch,
 html[data-abh-theme="dark"] .movie-page-watch .abh-discs,
 html[data-abh-theme="dark"] .movie-page-columns .abh-discs,
 html[data-abh-theme="dark"] .movie-page-avail .abh-discs,
-html[data-abh-theme="dark"] .movie-page-avail-top .abh-beyond {
+html[data-abh-theme="dark"] .movie-page-avail-side .abh-beyond {
   background: var(--abh-card) !important;
   border-color: var(--abh-border) !important;
 }

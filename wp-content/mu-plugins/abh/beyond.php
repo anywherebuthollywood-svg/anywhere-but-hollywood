@@ -180,13 +180,14 @@ function abh_beyond_tmdb_candidates( $tmdb ) {
  *
  * @return array[]
  */
-function abh_beyond_blocked_like( $tmdb, $home, $limit = 12 ) {
-	$tmdb = preg_match( '/^[0-9]+$/', (string) $tmdb ) ? (string) $tmdb : '';
-	$home = function_exists( 'abh_offers_normalize_country' ) ? abh_offers_normalize_country( $home ) : strtoupper( (string) $home );
+function abh_beyond_blocked_like( $tmdb, $home, $limit = 4 ) {
+	$tmdb  = preg_match( '/^[0-9]+$/', (string) $tmdb ) ? (string) $tmdb : '';
+	$home  = function_exists( 'abh_offers_normalize_country' ) ? abh_offers_normalize_country( $home ) : strtoupper( (string) $home );
+	$limit = max( 1, min( 12, (int) $limit ) );
 	if ( $tmdb === '' || $home === '' ) {
 		return array();
 	}
-	$cache_key = 'abh_wtd_v' . ABH_BEYOND_CACHE_VERSION . '_' . $home . '_' . $tmdb;
+	$cache_key = 'abh_wtd_v' . ABH_BEYOND_CACHE_VERSION . '_' . $home . '_' . $limit . '_' . $tmdb;
 	$cached    = get_transient( $cache_key );
 	if ( is_array( $cached ) ) {
 		return $cached;
@@ -311,7 +312,7 @@ function abh_beyond_for_payload( $tmdb, $home = '' ) {
 	return array(
 		'home'      => $home,
 		'home_name' => function_exists( 'abh_offers_country_name' ) ? abh_offers_country_name( $home ) : $home,
-		'blocked'   => $tmdb !== '' ? abh_beyond_blocked_like( $tmdb, $home ) : array(),
+		'blocked'   => $tmdb !== '' ? abh_beyond_blocked_like( $tmdb, $home, 4 ) : array(),
 	);
 }
 
@@ -321,6 +322,10 @@ function abh_beyond_for_payload( $tmdb, $home = '' ) {
  */
 function abh_beyond_markup( $beyond ) {
 	if ( ! is_array( $beyond ) || empty( $beyond['blocked'] ) || ! is_array( $beyond['blocked'] ) ) {
+		return '';
+	}
+	$beyond['blocked'] = array_slice( $beyond['blocked'], 0, 4 );
+	if ( ! $beyond['blocked'] ) {
 		return '';
 	}
 	$html  = '<div class="abh-beyond">';

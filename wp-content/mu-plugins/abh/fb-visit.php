@@ -701,14 +701,13 @@ add_action(
 		$css .= '.abh-fbia-banner button,.abh-fbia-banner a{appearance:none;margin:0;padding:.35rem .7rem;border:1px solid #e8c27a;border-radius:999px;background:transparent;color:#e8c27a;font:inherit;font-weight:700;text-decoration:none;cursor:pointer}';
 		$css .= '.movie-page-watch{display:block;margin:0;width:100%;align-items:start}';
 		$css .= '.movie-page-avail .abh-discs,.movie-page-watch .abh-discs,.movie-page-columns .abh-discs{margin:0;padding:22px 24px 18px;background:#fff;border-radius:20px;border:1px solid rgba(0,0,0,.08);overflow:visible}';
-		$css .= '.movie-page-tmdb .abh-disc-list,.movie-page-columns .abh-disc-list{grid-template-columns:1fr}';
-		$css .= '.movie-page-avail .abh-disc-list{grid-template-columns:repeat(2,minmax(0,1fr))}';
+		$css .= '.movie-page-tmdb .abh-disc-list,.movie-page-columns .abh-disc-list,.movie-page-avail .abh-disc-list{grid-template-columns:1fr}';
 		$css .= '.movie-page-avail .abh-justwatch,.movie-page-columns .abh-justwatch{margin:0}';
 		$css .= 'body.single-movie .movie-page-layout .abh-library-actions{justify-content:flex-start!important;text-align:left!important;margin:2px 0 12px}';
 		$css .= 'body.single-movie .movie-page-layout .movie-page-heading .abh-movie-share{text-align:right}';
 		$css .= 'body.single-movie .movie-page-layout .movie-page-heading .abh-movie-share .abh-movie-share-list{justify-content:flex-end}';
 		$css .= '@media (max-width:768px){';
-		$css .= '.movie-page-avail-top,.movie-page-avail .abh-disc-list{grid-template-columns:1fr;gap:16px}';
+		$css .= '.movie-page-avail{grid-template-columns:1fr;gap:16px}';
 		$css .= '.movie-page-avail .abh-discs,.movie-page-watch .abh-discs,.movie-page-columns .abh-discs{margin:0}';
 		$css .= 'body.single-movie .movie-page-layout .movie-page-heading{flex-direction:column;align-items:stretch;justify-content:flex-start;gap:10px}';
 		$css .= 'body.single-movie .movie-page-layout .movie-page-heading .movie-page-title{flex:none;width:100%}';
