@@ -15,13 +15,19 @@ if ( ! defined( 'ABSPATH' ) ) {
  * still a way to watch a film, so that title is not being kept from anyone.
  */
 
-define( 'ABH_BEYOND_CACHE_VERSION', 10 );
+define( 'ABH_BEYOND_CACHE_VERSION', 11 );
 define( 'ABH_BEYOND_CAND_TTL', 14 * DAY_IN_SECONDS );
 define( 'ABH_BEYOND_WTD_TTL', 2 * DAY_IN_SECONDS );
 // A rail that has not reached its limit is still being assembled, so hold it
 // only briefly and let the next look extend it. Two days is for a full rail:
 // caching three cards for two days is how live lost its fourth slot.
 define( 'ABH_BEYOND_SHORT_TTL', 10 * MINUTE_IN_SECONDS );
+// Similar/recommended titles come one TMDB page at a time. Page one is ranked
+// by the on-site scorer and is usually the whole pool; when nearly all of those
+// neighbours stream at home the rail stops at three, so the next page is pulled
+// as an unranked reserve. Three pages is the ceiling -- past it a rail is short
+// because the film has no geo-blocked neighbours, not because we stopped early.
+define( 'ABH_BEYOND_POOL_PAGES_MAX', 3 );
 
 /** Offer types that count as "streaming" (as opposed to rent/buy). */
 function abh_beyond_stream_types() {
@@ -131,7 +137,10 @@ function abh_beyond_has_more( $tmdb ) {
 			return true;
 		}
 	}
-	return false;
+	// Nothing unknown left in this pool, but TMDB has deeper pages we have never
+	// asked for. A three-card rail is worth one more page: that is where the
+	// fourth film for a documentary whose neighbours all stream at home lives.
+	return abh_beyond_pool_depth( $tmdb ) < ABH_BEYOND_POOL_PAGES_MAX;
 }
 
 /** Well-known markets lead the country list; the rest fall in alphabetically. */
@@ -215,6 +224,23 @@ function abh_beyond_candidate_cache_key( $tmdb ) {
 	return 'abh_beyond_cand_v8_' . (string) $tmdb;
 }
 
+/** How many TMDB pages of similar/recommended films the pool has been built from. */
+function abh_beyond_pool_depth_key( $tmdb ) {
+	return 'abh_beyond_cand_depth_v1_' . (string) $tmdb;
+}
+
+/**
+ * Depth of the candidate pool. Page one is the default: a film whose pool was
+ * built before widening existed, or whose depth marker expired, reads as one
+ * page -- which is exactly what the next widen step should extend.
+ *
+ * @return int
+ */
+function abh_beyond_pool_depth( $tmdb ) {
+	$depth = (int) get_transient( abh_beyond_pool_depth_key( $tmdb ) );
+	return $depth > 0 ? $depth : 1;
+}
+
 function abh_beyond_row_from_movie( $movie_id, $tmdb ) {
 	$year = (string) get_post_meta( $movie_id, 'cf_release_year', true );
 	return array(
@@ -250,15 +276,19 @@ function abh_beyond_fingerprint_from_tmdb( $tmdb ) {
 	return $fp;
 }
 
-function abh_beyond_tmdb_similar_rows( $tmdb ) {
+function abh_beyond_tmdb_similar_rows( $tmdb, $page = 1 ) {
 	$tmdb = preg_match( '/^[0-9]+$/', (string) $tmdb ) ? (string) $tmdb : '';
+	$page = max( 1, (int) $page );
 	$out  = array();
 	if ( $tmdb === '' || ! function_exists( 'abh_tmdb_api_key' ) || abh_tmdb_api_key() === '' ) {
 		return $out;
 	}
 	foreach ( array( 'recommendations', 'similar' ) as $path ) {
 		$url = add_query_arg(
-			array( 'api_key' => abh_tmdb_api_key() ),
+			array(
+				'api_key' => abh_tmdb_api_key(),
+				'page'    => $page,
+			),
 			"https://api.themoviedb.org/3/movie/{$tmdb}/{$path}"
 		);
 		$res = wp_remote_get( $url, array( 'timeout' => 8, 'headers' => array( 'Accept' => 'application/json' ) ) );
@@ -276,6 +306,68 @@ function abh_beyond_tmdb_similar_rows( $tmdb ) {
 		}
 	}
 	return $out;
+}
+
+/**
+ * Append the next page of TMDB similar/recommended films to the pool.
+ *
+ * Page one is scored against the film and is often the entire pool: for a
+ * documentary whose neighbours nearly all stream at home, only three of them
+ * qualify and the rail stops at three cards. Deeper pages are appended in
+ * TMDB's own order as a reserve -- no fingerprints, no per-film detail calls,
+ * two list calls per page -- so the rail has more titles to qualify instead of
+ * settling for a short row. Bounded by ABH_BEYOND_POOL_PAGES_MAX and locked per
+ * film so two visitors cannot pull the same page at once.
+ *
+ * @param array|null $rows Pre-fetched TMDB rows, for tests; null fetches.
+ * @return int Rows added to the pool.
+ */
+function abh_beyond_widen( $tmdb, $rows = null ) {
+	$tmdb = preg_match( '/^[0-9]+$/', (string) $tmdb ) ? (string) $tmdb : '';
+	if ( $tmdb === '' ) {
+		return 0;
+	}
+	$depth = abh_beyond_pool_depth( $tmdb );
+	if ( $depth >= ABH_BEYOND_POOL_PAGES_MAX ) {
+		return 0;
+	}
+	$cache_key = abh_beyond_candidate_cache_key( $tmdb );
+	$pool      = get_transient( $cache_key );
+	if ( ! is_array( $pool ) ) {
+		return 0; // Nothing to widen yet: the first build has not run.
+	}
+	$lock = 'abh_beyond_widen_' . $tmdb;
+	if ( get_transient( $lock ) ) {
+		return 0;
+	}
+	set_transient( $lock, 1, 5 * MINUTE_IN_SECONDS );
+
+	$rows = is_array( $rows ) ? $rows : abh_beyond_tmdb_similar_rows( $tmdb, $depth + 1 );
+	$have = array();
+	foreach ( $pool as $row ) {
+		$id = isset( $row['id'] ) ? (int) $row['id'] : 0;
+		if ( $id > 0 ) {
+			$have[ $id ] = true;
+		}
+	}
+	$added = 0;
+	foreach ( $rows as $row ) {
+		$id = isset( $row['id'] ) ? (int) $row['id'] : 0;
+		if ( $id < 1 || isset( $have[ $id ] ) ) {
+			continue;
+		}
+		$pool[]      = array(
+			'id'           => $id,
+			'title'        => isset( $row['title'] ) ? (string) $row['title'] : '',
+			'release_date' => isset( $row['release_date'] ) ? (string) $row['release_date'] : '',
+			'poster_path'  => isset( $row['poster_path'] ) ? (string) $row['poster_path'] : '',
+		);
+		$have[ $id ] = true;
+		$added++;
+	}
+	set_transient( $cache_key, $pool, ABH_BEYOND_CAND_TTL );
+	set_transient( abh_beyond_pool_depth_key( $tmdb ), $depth + 1, ABH_BEYOND_CAND_TTL );
+	return $added;
 }
 
 /**
@@ -395,6 +487,8 @@ function abh_beyond_tmdb_candidates( $tmdb, $force = false ) {
 	}
 	if ( $items ) {
 		set_transient( $cache_key, $items, ABH_BEYOND_CAND_TTL );
+		// A fresh build is page one only; deeper pages come from abh_beyond_widen().
+		set_transient( abh_beyond_pool_depth_key( $tmdb ), 1, ABH_BEYOND_CAND_TTL );
 	}
 	return $items;
 }
@@ -737,6 +831,16 @@ function abh_beyond_populate( $tmdb, $home = '', $limit = 4, $force = false, $re
 	$home = function_exists( 'abh_offers_normalize_country' ) ? abh_offers_normalize_country( $home ) : strtoupper( (string) $home );
 	$cands = abh_beyond_tmdb_candidates( $tmdb, $force );
 	$out   = abh_beyond_cards_from_candidates( $tmdb, $cands, $home, $limit, $refresh );
+	// A pool that ran dry without filling the rail is the one case worth another
+	// TMDB page: append it as a reserve and walk the wider pool with the rest of
+	// the lookup budget, so a three-card rail can still reach four on this pass.
+	if ( count( $out ) < $limit && abh_beyond_widen( $tmdb ) > 0 ) {
+		$wider = get_transient( abh_beyond_candidate_cache_key( $tmdb ) );
+		if ( is_array( $wider ) && $wider ) {
+			$cands = $wider;
+			$out   = abh_beyond_cards_from_candidates( $tmdb, $cands, $home, $limit, max( 4, (int) ( $refresh / 2 ) ) );
+		}
+	}
 	abh_beyond_forget( $tmdb );
 	if ( $cands ) {
 		set_transient( abh_beyond_candidate_cache_key( $tmdb ), $cands, ABH_BEYOND_CAND_TTL );
@@ -752,10 +856,18 @@ function abh_ajax_beyond_rail() {
 		wp_send_json_error( array( 'message' => 'Missing film.' ), 400 );
 	}
 	$home = function_exists( 'abh_visitor_country' ) ? abh_visitor_country() : 'US';
-	// Twelve fresh lookups per request keeps the after-paint call quick; a rail
-	// still short afterwards asks again on the next view.
-	$html = abh_beyond_blocked_markup( abh_beyond_populate( $tmdb, $home, 4, false, 12 ) );
-	wp_send_json_success( array( 'html' => $html ) );
+	// Twelve fresh lookups per request keeps the after-paint call quick, plus one
+	// extra TMDB page when that pool runs dry; a rail still short afterwards asks
+	// again on the next view.
+	$cards = abh_beyond_populate( $tmdb, $home, 4, false, 12 );
+	wp_send_json_success(
+		array(
+			'html' => abh_beyond_blocked_markup( $cards ),
+			// Tells the script a deeper page or an unlooked-up name is left, so
+			// it asks once or twice more instead of settling for three cards.
+			'more' => count( (array) $cards ) < 4 && abh_beyond_has_more( $tmdb ),
+		)
+	);
 }
 
 add_action( 'wp_ajax_abh_beyond_rail', 'abh_ajax_beyond_rail' );
@@ -883,36 +995,50 @@ function abh_beyond_ensure_script() {
     var nonce = box.getAttribute("data-nonce");
     if (tmdb && ajax && nonce) {
       box.setAttribute("aria-busy", "true");
-      var body = new URLSearchParams();
-      body.set("action", "abh_beyond_rail");
-      body.set("nonce", nonce);
-      body.set("tmdb", tmdb);
-      fetch(ajax, {
-        method: "POST",
-        credentials: "same-origin",
-        headers: { "Content-Type": "application/x-www-form-urlencoded; charset=UTF-8" },
-        body: body.toString()
-      }).then(function (res) { return res.json(); }).then(function (data) {
-        box.removeAttribute("aria-busy");
-        box.removeAttribute("data-pending");
-        var wait = box.querySelector(".abh-beyond-wait");
-        if (wait) wait.remove();
-        if (data && data.success && data.data && data.data.html) {
-          // A rail that rendered short is topped up here, so replace the list
-          // it already has instead of stacking a second one under it.
-          var have = box.querySelector(".abh-beyond-mlt");
-          if (have) {
-            have.outerHTML = data.data.html;
-          } else {
-            box.insertAdjacentHTML("beforeend", data.data.html);
+      var tries = 0;
+      var ask = function () {
+        tries++;
+        var body = new URLSearchParams();
+        body.set("action", "abh_beyond_rail");
+        body.set("nonce", nonce);
+        body.set("tmdb", tmdb);
+        fetch(ajax, {
+          method: "POST",
+          credentials: "same-origin",
+          headers: { "Content-Type": "application/x-www-form-urlencoded; charset=UTF-8" },
+          body: body.toString()
+        }).then(function (res) { return res.json(); }).then(function (data) {
+          box.removeAttribute("aria-busy");
+          var wait = box.querySelector(".abh-beyond-wait");
+          if (wait) wait.remove();
+          var pack = data && data.success && data.data ? data.data : null;
+          if (pack && pack.html) {
+            // A rail that rendered short is topped up here, so replace the list
+            // it already has instead of stacking a second one under it.
+            var have = box.querySelector(".abh-beyond-mlt");
+            if (have) {
+              have.outerHTML = pack.html;
+            } else {
+              box.insertAdjacentHTML("beforeend", pack.html);
+            }
           }
-        }
-      }).catch(function () {
-        box.removeAttribute("aria-busy");
-        box.removeAttribute("data-pending");
-        var wait = box.querySelector(".abh-beyond-wait");
-        if (wait) wait.remove();
-      });
+          // The pool ran dry short of four but TMDB has another page: ask again
+          // rather than leave the row at three. Capped so a film with no
+          // geo-blocked neighbours cannot keep the request going.
+          var cards = box.querySelectorAll(".abh-beyond-mlt-card").length;
+          if (pack && pack.more && cards < 4 && tries < 3) {
+            setTimeout(ask, 2500);
+            return;
+          }
+          box.removeAttribute("data-pending");
+        }).catch(function () {
+          box.removeAttribute("aria-busy");
+          box.removeAttribute("data-pending");
+          var wait = box.querySelector(".abh-beyond-wait");
+          if (wait) wait.remove();
+        });
+      };
+      ask();
     }
   }
   document.addEventListener("click", function (e) {

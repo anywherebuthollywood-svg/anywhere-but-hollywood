@@ -532,9 +532,8 @@ function abh_offers_test_blocked_candidate( $id, $title, $fetched = true ) {
 	);
 }
 
-/** Render the rail for a film with the given candidate list and report on it. */
-function abh_offers_test_beyond( $tmdb, $candidates ) {
-	set_transient( abh_beyond_candidate_cache_key( $tmdb ), $candidates, HOUR_IN_SECONDS );
+/** Render the rail for the pool as it currently stands and report on it. */
+function abh_offers_test_beyond_report( $tmdb ) {
 	abh_beyond_forget( $tmdb );
 	$beyond = abh_beyond_for_payload( $tmdb, 'US' );
 	$html   = abh_beyond_markup( $beyond );
@@ -545,6 +544,7 @@ function abh_offers_test_beyond( $tmdb, $candidates ) {
 	$key      = abh_beyond_wtd_key( 'US', 4, $tmdb );
 	$timeout  = (int) get_option( '_transient_timeout_' . $key );
 	$rail_now = get_transient( $key );
+	$pool     = get_transient( abh_beyond_candidate_cache_key( $tmdb ) );
 	// Read the opening tag only: the inline script mentions data-pending too.
 	$open = array();
 	preg_match( '/<div class="abh-beyond"[^>]*>/', $html, $open );
@@ -556,7 +556,21 @@ function abh_offers_test_beyond( $tmdb, $candidates ) {
 		'rail_cached'   => is_array( $rail_now ) ? count( $rail_now ) : -1,
 		'rail_ttl'      => $timeout > 0 ? $timeout - time() : -1,
 		'has_more'      => abh_beyond_has_more( $tmdb ),
+		'pool_size'     => is_array( $pool ) ? count( $pool ) : -1,
+		'pool_depth'    => abh_beyond_pool_depth( $tmdb ),
 	);
+}
+
+/**
+ * Seed the candidate pool (and how many TMDB pages it was built from), then
+ * report on the rail. Depth defaults to the ceiling so a fixture that means
+ * "nothing else to ask for" is not silently widened.
+ */
+function abh_offers_test_beyond( $tmdb, $candidates, $depth = ABH_BEYOND_POOL_PAGES_MAX ) {
+	set_transient( abh_beyond_candidate_cache_key( $tmdb ), $candidates, HOUR_IN_SECONDS );
+	set_transient( abh_beyond_pool_depth_key( $tmdb ), (int) $depth, HOUR_IN_SECONDS );
+	delete_transient( 'abh_beyond_widen_' . $tmdb );
+	return abh_offers_test_beyond_report( $tmdb );
 }
 
 if ( $action === 'beyond_rows_only' ) {
@@ -628,6 +642,84 @@ if ( $action === 'beyond_pool_exhausted' ) {
 	return;
 }
 
+if ( $action === 'beyond_depth_room_asks' ) {
+	// Three cards, nothing left to look up, but the pool was only built from
+	// TMDB page one: a deeper page may still hold a fourth film, so ask.
+	if ( ! function_exists( 'abh_beyond_for_payload' ) ) {
+		abh_offers_test_emit( array( 'error' => 'beyond.php is not loaded' ) );
+		return;
+	}
+	$cands = array(
+		abh_offers_test_blocked_candidate( '900673', 'Known One', true ),
+		abh_offers_test_blocked_candidate( '900674', 'Known Two', true ),
+		abh_offers_test_blocked_candidate( '900675', 'Known Three', true ),
+	);
+	abh_offers_test_emit( abh_offers_test_beyond( $tmdb, $cands, 2 ) );
+	return;
+}
+
+if ( $action === 'beyond_depth_cap' ) {
+	// Same three cards with the pool as deep as TMDB goes: the film has no more
+	// geo-blocked neighbours, so the rail stops asking and stays short-cached.
+	if ( ! function_exists( 'abh_beyond_for_payload' ) ) {
+		abh_offers_test_emit( array( 'error' => 'beyond.php is not loaded' ) );
+		return;
+	}
+	$cands = array(
+		abh_offers_test_blocked_candidate( '900673', 'Known One', true ),
+		abh_offers_test_blocked_candidate( '900674', 'Known Two', true ),
+		abh_offers_test_blocked_candidate( '900675', 'Known Three', true ),
+	);
+	abh_offers_test_emit( abh_offers_test_beyond( $tmdb, $cands, ABH_BEYOND_POOL_PAGES_MAX ) );
+	return;
+}
+
+if ( $action === 'beyond_widen_fills' ) {
+	// The fourth film lives on the next TMDB page: widening appends it, the rail
+	// fills to four, stops asking, and is cached for two days.
+	if ( ! function_exists( 'abh_beyond_widen' ) ) {
+		abh_offers_test_emit( array( 'error' => 'beyond.php is not loaded' ) );
+		return;
+	}
+	$cands = array(
+		abh_offers_test_blocked_candidate( '900673', 'Known One', true ),
+		abh_offers_test_blocked_candidate( '900674', 'Known Two', true ),
+		abh_offers_test_blocked_candidate( '900675', 'Known Three', true ),
+	);
+	set_transient( abh_beyond_candidate_cache_key( $tmdb ), $cands, HOUR_IN_SECONDS );
+	set_transient( abh_beyond_pool_depth_key( $tmdb ), 1, HOUR_IN_SECONDS );
+	delete_transient( 'abh_beyond_widen_' . $tmdb );
+	$fourth = abh_offers_test_blocked_candidate( '900677', 'Known Four', true );
+	$added  = abh_beyond_widen( $tmdb, array( $fourth ) );
+	$out    = abh_offers_test_beyond_report( $tmdb );
+	$out['added'] = $added;
+	abh_offers_test_emit( $out );
+	return;
+}
+
+if ( $action === 'beyond_widen_at_cap' ) {
+	// Past the page ceiling there is nothing left to pull, and the pool must not
+	// grow just because a short rail asked again.
+	if ( ! function_exists( 'abh_beyond_widen' ) ) {
+		abh_offers_test_emit( array( 'error' => 'beyond.php is not loaded' ) );
+		return;
+	}
+	$cands = array(
+		abh_offers_test_blocked_candidate( '900673', 'Known One', true ),
+		abh_offers_test_blocked_candidate( '900674', 'Known Two', true ),
+		abh_offers_test_blocked_candidate( '900675', 'Known Three', true ),
+	);
+	set_transient( abh_beyond_candidate_cache_key( $tmdb ), $cands, HOUR_IN_SECONDS );
+	set_transient( abh_beyond_pool_depth_key( $tmdb ), ABH_BEYOND_POOL_PAGES_MAX, HOUR_IN_SECONDS );
+	delete_transient( 'abh_beyond_widen_' . $tmdb );
+	$fourth = abh_offers_test_blocked_candidate( '900677', 'Known Four', true );
+	$added  = abh_beyond_widen( $tmdb, array( $fourth ) );
+	$out    = abh_offers_test_beyond_report( $tmdb );
+	$out['added'] = $added;
+	abh_offers_test_emit( $out );
+	return;
+}
+
 if ( $action === 'cleanup' ) {
 	abh_offers_test_wipe( $tmdb );
 	abh_offers_test_wipe( '900671' );
@@ -642,6 +734,11 @@ if ( $action === 'cleanup' ) {
 		wp_unschedule_hook( 'abh_beyond_prefetch' );
 	}
 	delete_transient( 'abh_beyond_kick_' . $tmdb );
+	if ( function_exists( 'abh_beyond_pool_depth_key' ) ) {
+		delete_transient( abh_beyond_candidate_cache_key( $tmdb ) );
+		delete_transient( abh_beyond_pool_depth_key( $tmdb ) );
+	}
+	delete_transient( 'abh_beyond_widen_' . $tmdb );
 	abh_offers_test_emit( array( 'ok' => true ) );
 	return;
 }

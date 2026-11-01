@@ -196,6 +196,53 @@ test.describe('offers', () => {
     expect(one.rail_ttl).toBeLessThanOrEqual(11 * 60);
   });
 
+  test('asks for another TMDB page when the pool only holds page one', () => {
+    // Three qualifying films, every one of them already looked up, and the pool
+    // stops at TMDB page one: a deeper page can still hold the fourth film.
+    const deeper = wp('beyond_depth_room_asks');
+    expect(deeper.error).toBeUndefined();
+    expect(deeper.blocked_count).toBe(3);
+    expect(deeper.pool_depth).toBe(2);
+    expect(deeper.has_more).toBe(true);
+    expect(deeper.pending).toBe(true);
+    expect(deeper.has_ajax).toBe(true);
+  });
+
+  test('stops asking once the pool is as deep as TMDB goes', () => {
+    const capped = wp('beyond_depth_cap');
+    expect(capped.error).toBeUndefined();
+    expect(capped.blocked_count).toBe(3);
+    expect(capped.pool_depth).toBe(3);
+    expect(capped.has_more).toBe(false);
+    expect(capped.pending).toBe(false);
+    expect(capped.rail_ttl).toBeLessThanOrEqual(11 * 60);
+  });
+
+  test('fills the fourth card from the next TMDB page', () => {
+    // The live symptom: three cards on a film whose page-one neighbours nearly
+    // all stream at home. The reserve page carries the fourth.
+    const filled = wp('beyond_widen_fills');
+    expect(filled.error).toBeUndefined();
+    expect(filled.added).toBe(1);
+    expect(filled.pool_size).toBe(4);
+    expect(filled.pool_depth).toBe(2);
+    expect(filled.blocked_count).toBe(4);
+    expect(filled.titles).toEqual(['Known One', 'Known Two', 'Known Three', 'Known Four']);
+    // A full rail never asks, even though a deeper page still exists.
+    expect(filled.pending).toBe(false);
+    expect(filled.rail_cached).toBe(4);
+    expect(filled.rail_ttl).toBeGreaterThan(24 * 60 * 60);
+  });
+
+  test('does not widen past the page ceiling', () => {
+    const capped = wp('beyond_widen_at_cap');
+    expect(capped.error).toBeUndefined();
+    expect(capped.added).toBe(0);
+    expect(capped.pool_size).toBe(3);
+    expect(capped.pool_depth).toBe(3);
+    expect(capped.blocked_count).toBe(3);
+  });
+
   test('marks a provider gone when the next snapshot drops it', () => {
     wp('seed');
     const dropped = wp('drop_tubi');
