@@ -56,13 +56,28 @@ put the site's real key back.
 Live is not a copy of this repo, so deploy the file you changed rather than the
 folder it lives in. The visitor half of the sources work -- `claude-draft.php`,
 `dark-mode.css` and `movie-page.php` -- is committed and merged into `main`. The
-latest deploy -- a film with nothing listed anywhere now says so: the offers
-payload carries `complete`, true only when the stored snapshot was fetched just
-now or is still fresh, so an empty answer can mean "nowhere" without a failed
-TMDB refresh claiming it, and the film page drops the country line and reads
-"No streaming, rental, or purchase options listed in any country right now" --
-is tagged `live-2026-10-31-nothing-anywhere`; the international watch-providers
-deploy remains `live-2026-10-31-intl-watch`, where each film's TMDB watch
+latest deploy -- What they don't want you to see fills its four cards from the
+catalog and TMDB's similar and recommended titles with the related/near scorer
+the rest of the site uses, rather than leading with the film you are already on,
+opens a card that has no page yet through the same ensure-movie call the header
+search makes, and writes its heading and territory line into the first HTML with
+a loading bar the after-paint request fills; adding an edition moved under More
+editions, which a film with nothing listed does not get at all, so the guest's
+invitation stays in the open there; under 768px the column order ends the page on
+the rail and Featured keeps four posters across; and the same deploy brought the
+watch card's own country menu and the adult-title exclusion behind the rail's
+candidates, which `main` had carried past the last deploy along with
+`offers.php`, `offers-admin.php`, `justwatch.php`, `library-actions.php` and
+`nav.php`, so `bin/check-live-drift.sh` printed `ok no drift` after it -- is
+tagged `live-2026-11-01-featured-rail`, and it carries the new file
+`abh/beyond.php`, which the loader now requires; the nothing-anywhere deploy
+remains `live-2026-10-31-nothing-anywhere`, where a film with nothing listed
+anywhere now says so: the offers payload carries `complete`, true only when the
+stored snapshot was fetched just now or is still fresh, so an empty answer can
+mean "nowhere" without a failed TMDB refresh claiming it, and the film page drops
+the country line and reads "No streaming, rental, or purchase options listed in
+any country right now"; the international watch-providers deploy remains
+`live-2026-10-31-intl-watch`, where each film's TMDB watch
 providers are stored per country, the watch block shows the visitor's own
 country first and a dropdown lists every other territory rather than capping
 them, and the same rows answer
