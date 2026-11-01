@@ -112,30 +112,32 @@ test.describe('offers', () => {
     expect(seed.empty_us).toBe(false);
   });
 
-  test('keeps Beyond JustWatch listings out of the TMDB groups', () => {
+  test('leads "What they don\'t want you to see" with a film blocked at home', () => {
     const beyond = wp('beyond_seed');
     expect(beyond.error).toBeUndefined();
     expect(beyond.attribution).toBe('JustWatch');
-    expect(beyond.intl_codes).toEqual(['GB', 'FR']);
-    expect(beyond.beyond_intl).toEqual(['ZA']);
-    expect(beyond.has_beyond).toBe(true);
-    expect(beyond.has_showmax).toBe(true);
-    // The old "catalogs JustWatch does not cover" disclaimer was removed; the
-    // rail now stands on its own heading, so that copy must stay gone.
-    expect(beyond.has_blurb).toBe(false);
-    expect(beyond.jw_dot_com).toBe(false);
-    expect(beyond.showmax_mixed).toBe(false);
-    expect(beyond.has_beyond).toBe(true);
-    expect(Array.isArray(beyond.more_like)).toBe(true);
+    expect(beyond.beyond_home).toBe('US');
+    // The current film streams in FR and GB but only rents in the US, so it
+    // qualifies and leads the rail as "This film".
+    expect(beyond.has_current).toBe(true);
+    expect(beyond.blocked_count).toBeGreaterThan(0);
+    expect(beyond.current_countries).toEqual(expect.arrayContaining(['France', 'United Kingdom']));
+    expect(beyond.has_wtd).toBe(true);
+    expect(beyond.has_france).toBe(true);
+    expect(beyond.has_this_film).toBe(true);
+    expect(beyond.has_mlt).toBe(true);
+    // Cards point at our own page or TMDB, never a JustWatch search.
+    expect(beyond.jw_dot_com_cards).toBe(false);
   });
 
-  test('Beyond JustWatch recommends similar films with service links', () => {
+  test('shows nothing when the film streams at home', () => {
     const miss = wp('beyond_miss');
     expect(miss.error).toBeUndefined();
-    expect(miss.has_beyond).toBe(true);
-    expect(miss.more_like_is_array).toBe(true);
-    expect(miss.more_like_bare).toBe(false);
-    expect(miss.offers_have_urls).toBe(true);
+    expect(miss.blocked_is_array).toBe(true);
+    // Streamable at home (US Netflix) -> not kept from anyone, no lead card,
+    // and with no qualifying films the rail does not render at all.
+    expect(miss.has_current).toBe(false);
+    expect(miss.has_wtd).toBe(false);
   });
 
   test('marks a provider gone when the next snapshot drops it', () => {

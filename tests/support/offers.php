@@ -350,44 +350,71 @@ if ( $action === 'page_cleanup' ) {
 	return;
 }
 
+// A film blocked at home: it streams abroad (FR, GB) but only rents at home
+// (US), so "What they don't want you to see" should lead with this very film.
+function abh_offers_test_blocked_body() {
+	return array(
+		'US' => array(
+			'link' => 'https://www.themoviedb.org/movie/900670/watch?locale=US',
+			'rent' => array(
+				array( 'provider_id' => 2, 'provider_name' => 'Apple TV', 'logo_path' => '/apple.png' ),
+			),
+		),
+		'FR' => array(
+			'link'     => 'https://www.themoviedb.org/movie/900670/watch?locale=FR',
+			'flatrate' => array(
+				array( 'provider_id' => 381, 'provider_name' => 'Canal+', 'logo_path' => '/canal.png' ),
+			),
+		),
+		'GB' => array(
+			'link'     => 'https://www.themoviedb.org/movie/900670/watch?locale=GB',
+			'flatrate' => array(
+				array( 'provider_id' => 337, 'provider_name' => 'Disney Plus', 'logo_path' => '/disney.png' ),
+			),
+		),
+	);
+}
+
 if ( $action === 'beyond_seed' ) {
-	if ( ! function_exists( 'abh_beyond_upsert' ) || ! function_exists( 'abh_offers_apply_tmdb_body' ) ) {
+	if ( ! function_exists( 'abh_beyond_for_payload' ) || ! function_exists( 'abh_offers_apply_tmdb_body' ) ) {
 		abh_offers_test_emit( array( 'error' => 'beyond.php is not loaded' ) );
 		return;
 	}
 	if ( ! abh_offers_table_ready() ) {
 		abh_offers_install_table();
 	}
-	if ( function_exists( 'abh_beyond_install_table' ) && ! abh_beyond_table_ready() ) {
-		abh_beyond_install_table();
-	}
 	abh_offers_test_wipe( $tmdb );
-	if ( function_exists( 'abh_beyond_wipe' ) ) {
-		abh_beyond_wipe( $tmdb );
-	}
-	abh_offers_apply_tmdb_body( $tmdb, abh_offers_test_body() );
-	abh_beyond_upsert( $tmdb, 'ZA', 'showmax', 'flatrate', '', 'Oldboy', '2003' );
-	// Link health is probed from the live network and is exercised by its own
-	// tests; clear it here so a sandbox that cannot reach showmax.com does not
-	// hide a listing this test deliberately seeded.
-	delete_option( 'abh_beyond_health' );
-	delete_option( 'abh_beyond_health_time' );
-	$payload = abh_offers_payload( $tmdb, false );
-	$html    = function_exists( 'abh_justwatch_markup' ) ? abh_justwatch_markup( $tmdb, 'Oldboy', '2003' ) : '';
+	abh_offers_apply_tmdb_body( $tmdb, abh_offers_test_blocked_body() );
+	// Stand in for the live /movie payload so the current-film card builds
+	// without a network call, pin an empty similar-films pool so the rail is
+	// deterministic (only the current film), and drop any cached rail.
+	set_transient( 'abh_tmdb_payload_' . $tmdb, array( 'id' => (int) $tmdb, 'title' => 'The Forbidden Reel', 'release_date' => '2019-06-01', 'poster_path' => '/forbidden.jpg' ), HOUR_IN_SECONDS );
+	set_transient( 'abh_beyond_cand_' . $tmdb, array(), HOUR_IN_SECONDS );
+	abh_beyond_forget( $tmdb );
+
+	$payload = abh_offers_payload( $tmdb, false, 'US' );
+	$html    = function_exists( 'abh_justwatch_markup' ) ? abh_justwatch_markup( $tmdb, 'The Forbidden Reel', '2019' ) : '';
 	$beyond  = isset( $payload['beyond'] ) ? $payload['beyond'] : array();
+	$blocked = isset( $beyond['blocked'] ) && is_array( $beyond['blocked'] ) ? $beyond['blocked'] : array();
+	$current = null;
+	foreach ( $blocked as $card ) {
+		if ( ! empty( $card['current'] ) ) {
+			$current = $card;
+		}
+	}
 	abh_offers_test_emit(
 		array(
-			'attribution'   => $payload['attribution'],
-			'intl_codes'    => wp_list_pluck( $payload['international'], 'country' ),
-			'beyond_home'   => ! empty( $beyond['home'] ) ? $beyond['home']['country'] : '',
-			'beyond_intl'   => isset( $beyond['international'] ) ? wp_list_pluck( $beyond['international'], 'country' ) : array(),
-			'has_beyond'    => strpos( $html, 'Beyond JustWatch' ) !== false,
-			'has_showmax'   => strpos( $html, 'Showmax' ) !== false,
-			'has_blurb'     => strpos( $html, 'does not cover' ) !== false,
-			'jw_dot_com'    => strpos( $html, 'justwatch.com' ) !== false,
-			'showmax_mixed' => $payload['home'] && strpos( wp_json_encode( $payload['home'] ), 'Showmax' ) !== false,
-			'more_like'     => isset( $beyond['more_like'] ) ? $beyond['more_like'] : null,
-			'has_mlt'       => strpos( $html, 'abh-beyond-mlt' ) !== false,
+			'attribution'       => $payload['attribution'],
+			'beyond_home'       => isset( $beyond['home'] ) ? $beyond['home'] : '',
+			'blocked_count'     => count( $blocked ),
+			'has_current'       => $current !== null,
+			'current_countries' => $current ? $current['country_names'] : array(),
+			'home_streaming'    => $payload['home'] && ! empty( $payload['home']['groups'] ),
+			'has_wtd'           => strpos( $html, 'What they' ) !== false,
+			'has_france'        => strpos( $html, 'France' ) !== false,
+			'has_this_film'     => strpos( $html, 'This film' ) !== false,
+			'has_mlt'           => strpos( $html, 'abh-beyond-mlt' ) !== false,
+			'jw_dot_com_cards'  => (bool) preg_match( '/abh-beyond-mlt-link[^>]*justwatch\.com/', $html ),
 		)
 	);
 	return;
@@ -401,38 +428,28 @@ if ( $action === 'beyond_miss' ) {
 	if ( ! abh_offers_table_ready() ) {
 		abh_offers_install_table();
 	}
-	if ( function_exists( 'abh_beyond_install_table' ) && ! abh_beyond_table_ready() ) {
-		abh_beyond_install_table();
-	}
 	abh_offers_test_wipe( $tmdb );
-	if ( function_exists( 'abh_beyond_wipe' ) ) {
-		abh_beyond_wipe( $tmdb );
-	}
+	// This film streams at home (US has Netflix), so it is not kept from anyone.
 	abh_offers_apply_tmdb_body( $tmdb, abh_offers_test_body() );
-	delete_option( 'abh_beyond_health' );
-	delete_option( 'abh_beyond_health_time' );
-	$payload = abh_offers_payload( $tmdb, false );
-	$html    = function_exists( 'abh_justwatch_markup' ) ? abh_justwatch_markup( $tmdb, 'Oldboy', '2003' ) : '';
+	set_transient( 'abh_tmdb_payload_' . $tmdb, array( 'id' => (int) $tmdb, 'title' => 'The Forbidden Reel', 'release_date' => '2019-06-01', 'poster_path' => '/forbidden.jpg' ), HOUR_IN_SECONDS );
+	set_transient( 'abh_beyond_cand_' . $tmdb, array(), HOUR_IN_SECONDS );
+	abh_beyond_forget( $tmdb );
+
+	$payload = abh_offers_payload( $tmdb, false, 'US' );
+	$html    = function_exists( 'abh_justwatch_markup' ) ? abh_justwatch_markup( $tmdb, 'The Forbidden Reel', '2019' ) : '';
 	$beyond  = isset( $payload['beyond'] ) ? $payload['beyond'] : array();
-	$mlt     = isset( $beyond['more_like'] ) && is_array( $beyond['more_like'] ) ? $beyond['more_like'] : array();
-	$bare    = false;
-	$has_url = true;
-	foreach ( $mlt as $card ) {
-		if ( empty( $card['services'] ) ) {
-			$bare = true;
-		}
-		foreach ( (array) ( isset( $card['offers'] ) ? $card['offers'] : array() ) as $offer ) {
-			if ( empty( $offer['url'] ) ) {
-				$has_url = false;
-			}
+	$blocked = isset( $beyond['blocked'] ) && is_array( $beyond['blocked'] ) ? $beyond['blocked'] : array();
+	$has_cur = false;
+	foreach ( $blocked as $card ) {
+		if ( ! empty( $card['current'] ) ) {
+			$has_cur = true;
 		}
 	}
 	abh_offers_test_emit(
 		array(
-			'more_like_is_array' => isset( $beyond['more_like'] ) && is_array( $beyond['more_like'] ),
-			'more_like_bare'     => $bare,
-			'offers_have_urls'   => $has_url,
-			'has_beyond'         => strpos( $html, 'Beyond JustWatch' ) !== false,
+			'blocked_is_array' => is_array( $blocked ),
+			'has_current'      => $has_cur,
+			'has_wtd'          => strpos( $html, 'What they' ) !== false,
 		)
 	);
 	return;
@@ -440,8 +457,8 @@ if ( $action === 'beyond_miss' ) {
 
 if ( $action === 'cleanup' ) {
 	abh_offers_test_wipe( $tmdb );
-	if ( function_exists( 'abh_beyond_wipe' ) ) {
-		abh_beyond_wipe( $tmdb );
+	if ( function_exists( 'abh_beyond_forget' ) ) {
+		abh_beyond_forget( $tmdb );
 	}
 	abh_offers_test_emit( array( 'ok' => true ) );
 	return;
