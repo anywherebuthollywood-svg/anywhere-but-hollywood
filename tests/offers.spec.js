@@ -243,6 +243,38 @@ test.describe('offers', () => {
     expect(capped.blocked_count).toBe(3);
   });
 
+  test('leads with discovery titles instead of filling the rail from the catalog', () => {
+    // Four slots, and the pool ranks two catalog films above two films the site
+    // has no page for. Catalog films already hold provider snapshots, so they
+    // used to win on readiness alone and the rail read as a catalog sampler.
+    // The discovery pair leads now, whatever order the pool arrived in.
+    const bias = wp('beyond_catalog_bias');
+    expect(bias.error).toBeUndefined();
+    expect(bias.blocked_count).toBe(4);
+    expect(bias.titles).toEqual(['Discovery One', 'Discovery Two', 'Catalog One', 'Catalog Two']);
+    expect(bias.pending).toBe(false);
+    expect(bias.rail_cached).toBe(4);
+  });
+
+  test('lets a catalog film take a slot discovery did not fill', () => {
+    // One discovery title and one catalog title: the catalog film is still on
+    // the rail. Only the geo gate decides who fills the empty slots.
+    const backfill = wp('beyond_catalog_backfill');
+    expect(backfill.error).toBeUndefined();
+    expect(backfill.titles).toEqual(['Discovery One', 'Catalog One']);
+  });
+
+  test('splits the pool discovery-first, keeping rank order inside each half', () => {
+    // The unlooked-up name lands in the discovery half, ahead of the catalog
+    // film, so the refresh budget reaches it before any catalog title.
+    const split = wp('beyond_split_order');
+    expect(split.error).toBeUndefined();
+    expect(split.catalog_flag).toBe(true);
+    expect(split.discovery_flag).toBe(false);
+    expect(split.off).toEqual([900686, 900683]);
+    expect(split.on).toEqual([900681]);
+  });
+
   test('marks a provider gone when the next snapshot drops it', () => {
     wp('seed');
     const dropped = wp('drop_tubi');

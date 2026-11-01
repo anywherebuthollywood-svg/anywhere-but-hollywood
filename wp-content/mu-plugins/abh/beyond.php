@@ -15,7 +15,7 @@ if ( ! defined( 'ABSPATH' ) ) {
  * still a way to watch a film, so that title is not being kept from anyone.
  */
 
-define( 'ABH_BEYOND_CACHE_VERSION', 11 );
+define( 'ABH_BEYOND_CACHE_VERSION', 12 );
 define( 'ABH_BEYOND_CAND_TTL', 14 * DAY_IN_SECONDS );
 define( 'ABH_BEYOND_WTD_TTL', 2 * DAY_IN_SECONDS );
 // A rail that has not reached its limit is still being assembled, so hold it
@@ -62,11 +62,33 @@ function abh_beyond_stream_countries( $tmdb ) {
  * to watch it.
  */
 function abh_beyond_is_featured( $tmdb ) {
-	$movie_id = function_exists( 'abh_movie_id_if_exists' ) ? (int) abh_movie_id_if_exists( (string) $tmdb ) : 0;
+	$movie_id = abh_beyond_movie_id( $tmdb );
 	if ( $movie_id < 1 ) {
 		return false;
 	}
 	return function_exists( 'abh_movie_has_writeup' ) && abh_movie_has_writeup( $movie_id );
+}
+
+/**
+ * The site's own movie post for a TMDB id, or 0. Memoised: a rail walk asks
+ * this once per candidate, and the pool split asks it twice (featured, then
+ * catalog), which would otherwise double the lookups on every cold render.
+ */
+function abh_beyond_movie_id( $tmdb ) {
+	$tmdb = preg_match( '/^[0-9]+$/', (string) $tmdb ) ? (string) $tmdb : '';
+	if ( $tmdb === '' ) {
+		return 0;
+	}
+	static $memo = array();
+	if ( ! isset( $memo[ $tmdb ] ) ) {
+		$memo[ $tmdb ] = function_exists( 'abh_movie_id_if_exists' ) ? (int) abh_movie_id_if_exists( $tmdb ) : 0;
+	}
+	return $memo[ $tmdb ];
+}
+
+/** True when the site already has a movie page for this TMDB id. */
+function abh_beyond_is_catalog_title( $tmdb ) {
+	return abh_beyond_movie_id( $tmdb ) > 0;
 }
 
 function abh_beyond_listed_at_home( $tmdb, $home ) {
@@ -546,30 +568,37 @@ function abh_beyond_blocked_like( $tmdb, $home, $limit = 4 ) {
 	$out      = array();
 	$seen     = array( (int) $tmdb => true );
 	$prefetch = array();
+	// Discovery titles first. Catalog films already have provider snapshots, so
+	// a mixed walk hands the four slots to them whenever the similar titles
+	// have not been looked up yet -- which is why the rail read as a catalog
+	// sampler. Catalog films now only take slots the discovery pool leaves.
+	$pools    = abh_beyond_split_candidates( $cands );
 
-	foreach ( $cands as $cand ) {
-		if ( count( $out ) >= $limit ) {
-			break;
-		}
-		$id = isset( $cand['id'] ) ? (int) $cand['id'] : 0;
-		if ( $id < 1 || isset( $seen[ $id ] ) ) {
-			continue;
-		}
-		$seen[ $id ] = true;
-		if ( ! abh_beyond_has_snapshot( $id ) ) {
-			$prefetch[] = $id;
-			continue;
-		}
-		$card = abh_beyond_card(
-			$id,
-			isset( $cand['title'] ) && $cand['title'] !== '' ? $cand['title'] : ( isset( $cand['name'] ) ? $cand['name'] : '' ),
-			isset( $cand['release_date'] ) ? substr( (string) $cand['release_date'], 0, 4 ) : '',
-			isset( $cand['poster_path'] ) ? $cand['poster_path'] : '',
-			$home,
-			false
-		);
-		if ( $card ) {
-			$out[] = $card;
+	foreach ( array( $pools['off'], $pools['on'] ) as $pool ) {
+		foreach ( $pool as $cand ) {
+			if ( count( $out ) >= $limit ) {
+				break 2;
+			}
+			$id = isset( $cand['id'] ) ? (int) $cand['id'] : 0;
+			if ( $id < 1 || isset( $seen[ $id ] ) ) {
+				continue;
+			}
+			$seen[ $id ] = true;
+			if ( ! abh_beyond_has_snapshot( $id ) ) {
+				$prefetch[] = $id;
+				continue;
+			}
+			$card = abh_beyond_card(
+				$id,
+				isset( $cand['title'] ) && $cand['title'] !== '' ? $cand['title'] : ( isset( $cand['name'] ) ? $cand['name'] : '' ),
+				isset( $cand['release_date'] ) ? substr( (string) $cand['release_date'], 0, 4 ) : '',
+				isset( $cand['poster_path'] ) ? $cand['poster_path'] : '',
+				$home,
+				false
+			);
+			if ( $card ) {
+				$out[] = $card;
+			}
 		}
 	}
 
@@ -741,6 +770,38 @@ function abh_beyond_blocked_markup( $cards ) {
 }
 
 /**
+ * Split a ranked pool into the titles that have no movie page yet (discovery)
+ * and the ones that already do (catalog). Order inside each half is the rank
+ * order it came in with.
+ *
+ * The split exists because the two halves are not equally ready to judge:
+ * catalog films already hold provider snapshots, so a walk over the mixed pool
+ * answered with catalog cast -- four solid cards that were all films the site
+ * already covers. Discovery titles without a snapshot were skipped instead of
+ * fetched, because the pool order put catalog films ahead of them and the four
+ * slots filled first. Walking discovery first spends the fetch budget where a
+ * new film can actually be found.
+ *
+ * @return array{off:array[],on:array[]} off = no movie page, on = catalog.
+ */
+function abh_beyond_split_candidates( $cands ) {
+	$off = array();
+	$on  = array();
+	foreach ( (array) $cands as $cand ) {
+		$id = isset( $cand['id'] ) ? (int) $cand['id'] : 0;
+		if ( $id < 1 || abh_beyond_is_featured( $id ) ) {
+			continue;
+		}
+		if ( abh_beyond_is_catalog_title( $id ) ) {
+			$on[] = $cand;
+		} else {
+			$off[] = $cand;
+		}
+	}
+	return array( 'off' => $off, 'on' => $on );
+}
+
+/**
  * Fetch similar titles and their providers now. Used by the after-paint
  * request so the first HTML of a new catalogue page stays cheap.
  *
@@ -754,38 +815,41 @@ function abh_beyond_cards_from_candidates( $tmdb, $cands, $home, $limit, $refres
 	$seen    = array( (int) $tmdb => true );
 	$out     = array();
 	$look    = 0;
-	foreach ( (array) $cands as $cand ) {
-		if ( count( $out ) >= $limit ) {
-			break;
-		}
-		$id = isset( $cand['id'] ) ? (int) $cand['id'] : 0;
-		if ( $id < 1 || isset( $seen[ $id ] ) ) {
-			continue;
-		}
-		$seen[ $id ] = true;
-		if ( abh_beyond_is_featured( $id ) ) {
-			continue;
-		}
-		if ( ! abh_beyond_has_snapshot( $id ) ) {
-			if ( $look >= $refresh || ! function_exists( 'abh_offers_refresh' ) ) {
+	// Discovery first, catalog as backfill: the whole refresh budget goes to
+	// titles that have no movie page yet, and a catalog film only takes a slot
+	// the discovery pool leaves empty.
+	$pools   = abh_beyond_split_candidates( $cands );
+	foreach ( array( $pools['off'], $pools['on'] ) as $pool ) {
+		foreach ( $pool as $cand ) {
+			if ( count( $out ) >= $limit ) {
+				break 2;
+			}
+			$id = isset( $cand['id'] ) ? (int) $cand['id'] : 0;
+			if ( $id < 1 || isset( $seen[ $id ] ) ) {
 				continue;
 			}
-			abh_offers_refresh( (string) $id );
-			$look++;
+			$seen[ $id ] = true;
 			if ( ! abh_beyond_has_snapshot( $id ) ) {
-				continue;
+				if ( $look >= $refresh || ! function_exists( 'abh_offers_refresh' ) ) {
+					continue;
+				}
+				abh_offers_refresh( (string) $id );
+				$look++;
+				if ( ! abh_beyond_has_snapshot( $id ) ) {
+					continue;
+				}
 			}
-		}
-		$card = abh_beyond_card(
-			$id,
-			isset( $cand['title'] ) && $cand['title'] !== '' ? $cand['title'] : ( isset( $cand['name'] ) ? $cand['name'] : '' ),
-			isset( $cand['release_date'] ) ? substr( (string) $cand['release_date'], 0, 4 ) : '',
-			isset( $cand['poster_path'] ) ? $cand['poster_path'] : '',
-			$home,
-			false
-		);
-		if ( $card ) {
-			$out[] = $card;
+			$card = abh_beyond_card(
+				$id,
+				isset( $cand['title'] ) && $cand['title'] !== '' ? $cand['title'] : ( isset( $cand['name'] ) ? $cand['name'] : '' ),
+				isset( $cand['release_date'] ) ? substr( (string) $cand['release_date'], 0, 4 ) : '',
+				isset( $cand['poster_path'] ) ? $cand['poster_path'] : '',
+				$home,
+				false
+			);
+			if ( $card ) {
+				$out[] = $card;
+			}
 		}
 	}
 	return $out;

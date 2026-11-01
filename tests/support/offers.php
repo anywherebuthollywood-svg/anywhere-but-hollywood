@@ -532,6 +532,52 @@ function abh_offers_test_blocked_candidate( $id, $title, $fetched = true ) {
 	);
 }
 
+/** Remove a fixture movie page and forget its cached TMDB -> post lookup. */
+function abh_offers_test_drop_movie( $tmdb ) {
+	$tmdb = (string) $tmdb;
+	$found = get_posts(
+		array(
+			'post_type'   => 'movie',
+			'post_status' => 'any',
+			'name'        => $tmdb,
+			'numberposts' => 5,
+			'fields'      => 'ids',
+		)
+	);
+	foreach ( (array) $found as $post_id ) {
+		// Only a post this helper made is one it may delete again.
+		if ( (string) get_post_meta( (int) $post_id, 'abh_offers_test_fixture', true ) === '1' ) {
+			wp_delete_post( (int) $post_id, true );
+		}
+	}
+	wp_cache_delete( 'abh_movie_id_' . $tmdb, 'abh' );
+}
+
+/**
+ * A published movie page for a fixture TMDB id, so the rail reads that film as
+ * a catalog title. No writeup on it: a catalog title is not a featured one.
+ */
+function abh_offers_test_catalog_movie( $tmdb, $title ) {
+	$tmdb = (string) $tmdb;
+	abh_offers_test_drop_movie( $tmdb );
+	$post_id = wp_insert_post(
+		array(
+			'post_type'   => 'movie',
+			'post_status' => 'publish',
+			'post_title'  => $title,
+			'post_name'   => $tmdb,
+		),
+		true
+	);
+	if ( is_wp_error( $post_id ) ) {
+		return 0;
+	}
+	update_post_meta( (int) $post_id, 'abh_offers_test_fixture', '1' );
+	update_post_meta( (int) $post_id, 'cf_tmdb_id', $tmdb );
+	wp_cache_delete( 'abh_movie_id_' . $tmdb, 'abh' );
+	return (int) $post_id;
+}
+
 /** Render the rail for the pool as it currently stands and report on it. */
 function abh_offers_test_beyond_report( $tmdb ) {
 	abh_beyond_forget( $tmdb );
@@ -720,12 +766,96 @@ if ( $action === 'beyond_widen_at_cap' ) {
 	return;
 }
 
+if ( $action === 'beyond_catalog_bias' ) {
+	// The live symptom this fixes: the pool leads with films the site already
+	// covers, and the discovery titles behind them had never been looked up. A
+	// mixed walk filled all four slots with catalog cast and no new film ever
+	// surfaced. Discovery titles now take the slots first, whatever the rank
+	// order of the pool put in front of them.
+	if ( ! function_exists( 'abh_beyond_split_candidates' ) ) {
+		abh_offers_test_emit( array( 'error' => 'beyond.php is not loaded' ) );
+		return;
+	}
+	abh_offers_test_catalog_movie( '900681', 'Catalog One' );
+	abh_offers_test_catalog_movie( '900682', 'Catalog Two' );
+	$cands = array(
+		abh_offers_test_blocked_candidate( '900681', 'Catalog One', true ),
+		abh_offers_test_blocked_candidate( '900682', 'Catalog Two', true ),
+		abh_offers_test_blocked_candidate( '900683', 'Discovery One', true ),
+		abh_offers_test_blocked_candidate( '900684', 'Discovery Two', true ),
+	);
+	abh_offers_test_emit( abh_offers_test_beyond( $tmdb, $cands ) );
+	return;
+}
+
+if ( $action === 'beyond_catalog_backfill' ) {
+	// Discovery titles do not always reach four. A catalog film then takes the
+	// slot the discovery pool leaves: the geo gate, not the split, decides.
+	if ( ! function_exists( 'abh_beyond_split_candidates' ) ) {
+		abh_offers_test_emit( array( 'error' => 'beyond.php is not loaded' ) );
+		return;
+	}
+	abh_offers_test_catalog_movie( '900681', 'Catalog One' );
+	$cands = array(
+		abh_offers_test_blocked_candidate( '900681', 'Catalog One', true ),
+		abh_offers_test_blocked_candidate( '900683', 'Discovery One', true ),
+	);
+	abh_offers_test_emit( abh_offers_test_beyond( $tmdb, $cands ) );
+	return;
+}
+
+if ( $action === 'beyond_split_order' ) {
+	// The split itself: discovery titles first, catalog behind them, rank order
+	// kept inside each half. The unlooked-up name is in the discovery half, so
+	// the refresh budget reaches it before any catalog film is considered.
+	if ( ! function_exists( 'abh_beyond_split_candidates' ) ) {
+		abh_offers_test_emit( array( 'error' => 'beyond.php is not loaded' ) );
+		return;
+	}
+	abh_offers_test_catalog_movie( '900681', 'Catalog One' );
+	abh_offers_test_wipe( '900686' );
+	delete_transient( 'abh_tmdb_watch_body_900686' );
+	$cands = array(
+		abh_offers_test_blocked_candidate( '900681', 'Catalog One', true ),
+		array(
+			'id'           => 900686,
+			'title'        => 'Never Looked Up',
+			'release_date' => '2019-01-01',
+			'poster_path'  => '/unknown.jpg',
+		),
+		abh_offers_test_blocked_candidate( '900683', 'Discovery One', true ),
+	);
+	$pools = abh_beyond_split_candidates( $cands );
+	$ids   = static function ( $pool ) {
+		return array_map(
+			static function ( $cand ) {
+				return (int) $cand['id'];
+			},
+			$pool
+		);
+	};
+	abh_offers_test_emit(
+		array(
+			'off'            => $ids( $pools['off'] ),
+			'on'             => $ids( $pools['on'] ),
+			'catalog_flag'   => abh_beyond_is_catalog_title( '900681' ),
+			'discovery_flag' => abh_beyond_is_catalog_title( '900683' ),
+		)
+	);
+	return;
+}
+
 if ( $action === 'cleanup' ) {
 	abh_offers_test_wipe( $tmdb );
 	abh_offers_test_wipe( '900671' );
-	foreach ( array( '900672', '900673', '900674', '900675', '900676', '900677' ) as $fixture ) {
+	foreach ( array( '900672', '900673', '900674', '900675', '900676', '900677', '900681', '900682', '900683', '900684', '900686' ) as $fixture ) {
 		abh_offers_test_wipe( $fixture );
 		delete_transient( 'abh_tmdb_watch_body_' . $fixture );
+	}
+	// The catalog fixtures are movie pages; leaving them behind would make the
+	// next run read those TMDB ids as catalog titles.
+	foreach ( array( '900681', '900682' ) as $fixture ) {
+		abh_offers_test_drop_movie( $fixture );
 	}
 	if ( function_exists( 'abh_beyond_forget' ) ) {
 		abh_beyond_forget( $tmdb );
