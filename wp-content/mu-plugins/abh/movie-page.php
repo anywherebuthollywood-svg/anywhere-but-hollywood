@@ -802,13 +802,12 @@ function abh_movie_page_body() {
 			$fb .= abh_writeup_sources_published_html( (int) get_the_ID() );
 		}
 	}
-	if ( $fb_images !== "" ) {
-		$fb .= $fb_images;
-	}
-
 	$about = "";
 	if ( $tagline !== "" ) {
 		$about .= '<p class="movie-page-tagline">' . esc_html( $tagline ) . "</p>";
+	}
+	if ( ! $has_editorial && $over !== "" ) {
+		$about .= '<div class="movie-overview"><p>' . esc_html( $over ) . "</p></div>";
 	}
 
 	$released = abh_movie_cf( "release_date" );
@@ -884,32 +883,28 @@ function abh_movie_page_body() {
 		$beyond = abh_beyond_markup( abh_beyond_for_payload( $tmdb_id ) );
 	}
 
-	if ( ! $has_editorial && $over !== "" ) {
-		$fb .= '<div class="movie-overview"><p>' . esc_html( $over ) . "</p></div>";
-	}
-
-	// One two-column band so the writeup can rise into leftover space. Left:
-	// Where to watch, physical media, then the essay. Right: the geo-blocked
-	// rail, then About the film.
+	// Left: watch, discs, then the writeup so it sits beside About/stills.
+	// Catalogue overview stays in About, so a catalog page has no empty essay column.
 	$left = "";
 	if ( $watch !== "" ) {
 		$left .= '<div class="movie-page-watch">' . $watch . "</div>";
 	}
-	$left .= $discs . $fb;
-	$right = $beyond . $about;
-
-	if ( $left !== "" && $right !== "" ) {
+	$left .= $discs;
+	if ( $fb !== "" ) {
+		$left .= '<div class="movie-page-fb">' . $fb . "</div>";
+	}
+	$right_inner = $beyond;
+	if ( $about !== "" || $fb_images !== "" ) {
+		$right_inner .= '<div class="movie-page-tmdb">' . $about . $fb_images . "</div>";
+	}
+	if ( $left !== "" || $right_inner !== "" ) {
 		$html .= '<div class="movie-page-columns">';
-		$html .= '<div class="movie-page-fb">' . $left . "</div>";
-		$html .= '<div class="movie-page-tmdb">' . $right . "</div>";
-		$html .= "</div>";
-	} elseif ( $left !== "" ) {
-		$html .= '<div class="movie-page-columns movie-page-columns--fb-only">';
-		$html .= '<div class="movie-page-fb">' . $left . "</div>";
-		$html .= "</div>";
-	} elseif ( $right !== "" ) {
-		$html .= '<div class="movie-page-columns movie-page-columns--tmdb-only">';
-		$html .= '<div class="movie-page-tmdb">' . $right . "</div>";
+		if ( $left !== "" ) {
+			$html .= '<div class="movie-page-main">' . $left . "</div>";
+		}
+		if ( $right_inner !== "" ) {
+			$html .= '<div class="movie-page-side">' . $right_inner . "</div>";
+		}
 		$html .= "</div>";
 	}
 

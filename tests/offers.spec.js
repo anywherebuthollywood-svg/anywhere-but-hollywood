@@ -112,42 +112,39 @@ test.describe('offers', () => {
     expect(seed.empty_us).toBe(false);
   });
 
-  test('leads "What they don\'t want you to see" with a film blocked at home', () => {
+  test('shows similar geo-blocked films, not the film already on the page', () => {
     const beyond = wp('beyond_seed');
     expect(beyond.error).toBeUndefined();
     expect(beyond.attribution).toBe('JustWatch');
     expect(beyond.beyond_home).toBe('US');
-    // The current film streams in FR and GB and has no US listing of any
-    // kind, so it qualifies and leads the rail as "This film".
-    expect(beyond.has_current).toBe(true);
+    expect(beyond.has_current).toBe(false);
+    expect(beyond.has_this_film).toBe(false);
     expect(beyond.blocked_count).toBeGreaterThan(0);
-    expect(beyond.current_countries).toEqual(expect.arrayContaining(['France', 'United Kingdom']));
     expect(beyond.has_wtd).toBe(true);
     expect(beyond.has_wtd_sub).toBe(true);
     expect(beyond.wtd_title_class).toBe(true);
     expect(beyond.wtd_empty_class).toBe(true);
     expect(beyond.has_france).toBe(true);
-    expect(beyond.has_this_film).toBe(true);
     expect(beyond.has_mlt).toBe(true);
-    // Cards point at our own page or TMDB, never a JustWatch search.
     expect(beyond.jw_dot_com_cards).toBe(false);
+    expect(beyond.tmdb_dot_org_cards).toBe(false);
   });
 
   test('does not treat Apple TV rental at home as being kept from you', () => {
     const rent = wp('beyond_rent_home');
     expect(rent.error).toBeUndefined();
     expect(rent.has_current).toBe(false);
-    expect(rent.has_wtd).toBe(false);
+    expect(rent.has_wtd).toBe(true);
   });
 
-  test('shows nothing when the film streams at home', () => {
+  test('keeps the rail when the film streams at home', () => {
     const miss = wp('beyond_miss');
     expect(miss.error).toBeUndefined();
     expect(miss.blocked_is_array).toBe(true);
-    // Streamable at home (US Netflix) -> not kept from anyone, no lead card,
-    // and with no qualifying films the rail does not render at all.
+    // Streamable at home (US Netflix) -> not kept from anyone, no lead card.
+    // The heading still renders so a new catalogue page keeps the column.
     expect(miss.has_current).toBe(false);
-    expect(miss.has_wtd).toBe(false);
+    expect(miss.has_wtd).toBe(true);
   });
 
   test('marks a provider gone when the next snapshot drops it', () => {

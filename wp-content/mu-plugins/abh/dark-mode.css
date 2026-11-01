@@ -815,8 +815,7 @@ html[data-abh-theme="dark"] body.single-movie .comments-area .comments-title {
 html[data-abh-theme="dark"] .abh-justwatch,
 html[data-abh-theme="dark"] .movie-page-watch .abh-discs,
 html[data-abh-theme="dark"] .movie-page-columns .abh-discs,
-html[data-abh-theme="dark"] .movie-page-fb .abh-discs,
-html[data-abh-theme="dark"] .movie-page-tmdb .abh-beyond {
+html[data-abh-theme="dark"] .movie-page-columns .abh-beyond {
   background: var(--abh-card) !important;
   border-color: var(--abh-border) !important;
 }
@@ -836,8 +835,17 @@ html[data-abh-theme="dark"] .abh-beyond {
 }
 
 html[data-abh-theme="dark"] .abh-beyond-blurb,
-html[data-abh-theme="dark"] .abh-beyond-mlt-copy {
+html[data-abh-theme="dark"] .abh-beyond-mlt-copy,
+html[data-abh-theme="dark"] .abh-beyond-wait-copy {
   color: var(--abh-muted) !important;
+}
+
+html[data-abh-theme="dark"] .abh-beyond-bar {
+  background: rgba(244, 193, 90, 0.18);
+}
+
+html[data-abh-theme="dark"] .abh-beyond-bar span {
+  background: var(--abh-gold);
 }
 
 html[data-abh-theme="dark"] .abh-beyond-mlt-label,
@@ -943,7 +951,9 @@ html[data-abh-theme="dark"] .movie-writeup-sources .abh-writeup-sources-host {
 html[data-abh-theme="dark"] .movie-credits-more summary:hover,
 html[data-abh-theme="dark"] .movie-credits-more summary:focus,
 html[data-abh-theme="dark"] .movie-writeup-sources summary:hover,
-html[data-abh-theme="dark"] .movie-writeup-sources summary:focus {
+html[data-abh-theme="dark"] .movie-writeup-sources summary:focus,
+html[data-abh-theme="dark"] .abh-disc-more summary:hover,
+html[data-abh-theme="dark"] .abh-disc-more summary:focus {
   color: var(--abh-gold) !important;
 }
 

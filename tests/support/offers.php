@@ -377,13 +377,24 @@ if ( $action === 'beyond_seed' ) {
 	if ( ! abh_offers_table_ready() ) {
 		abh_offers_install_table();
 	}
+	$similar = '900671';
 	abh_offers_test_wipe( $tmdb );
+	abh_offers_test_wipe( $similar );
 	abh_offers_apply_tmdb_body( $tmdb, abh_offers_test_blocked_body() );
-	// Stand in for the live /movie payload so the current-film card builds
-	// without a network call, pin an empty similar-films pool so the rail is
-	// deterministic (only the current film), and drop any cached rail.
-	set_transient( 'abh_tmdb_payload_' . $tmdb, array( 'id' => (int) $tmdb, 'title' => 'The Forbidden Reel', 'release_date' => '2019-06-01', 'poster_path' => '/forbidden.jpg' ), HOUR_IN_SECONDS );
-	set_transient( 'abh_beyond_cand_' . $tmdb, array(), HOUR_IN_SECONDS );
+	abh_offers_apply_tmdb_body( $similar, abh_offers_test_blocked_body() );
+	set_transient( 'abh_tmdb_watch_body_' . $similar, array( 'id' => (int) $similar ), HOUR_IN_SECONDS );
+	set_transient(
+		abh_beyond_candidate_cache_key( $tmdb ),
+		array(
+			array(
+				'id'            => (int) $similar,
+				'title'         => 'A Neighbouring Ban',
+				'release_date'  => '2018-03-01',
+				'poster_path'   => '/ban.jpg',
+			),
+		),
+		HOUR_IN_SECONDS
+	);
 	abh_beyond_forget( $tmdb );
 
 	$payload = abh_offers_payload( $tmdb, false, 'US' );
@@ -405,13 +416,14 @@ if ( $action === 'beyond_seed' ) {
 			'current_countries' => $current ? $current['country_names'] : array(),
 			'home_streaming'    => $payload['home'] && ! empty( $payload['home']['groups'] ),
 			'has_wtd'           => strpos( $html, 'What they' ) !== false,
-			'has_wtd_sub'       => strpos( $html, 'Similar movies only streaming in other territories' ) !== false,
+			'has_wtd_sub'       => strpos( $html, 'Related movies only streaming in other territories' ) !== false,
 			'wtd_title_class'   => (bool) preg_match( '/abh-beyond[\s\S]*abh-justwatch-title[\s\S]*What they/', $html ),
-			'wtd_empty_class'   => (bool) preg_match( '/abh-beyond[\s\S]*abh-justwatch-empty[\s\S]*Similar movies only streaming/', $html ),
+			'wtd_empty_class'   => (bool) preg_match( '/abh-beyond[\s\S]*abh-justwatch-empty[\s\S]*Related movies only streaming/', $html ),
 			'has_france'        => strpos( $html, 'France' ) !== false,
 			'has_this_film'     => strpos( $html, 'This film' ) !== false,
 			'has_mlt'           => strpos( $html, 'abh-beyond-mlt' ) !== false,
 			'jw_dot_com_cards'  => (bool) preg_match( '/abh-beyond-mlt-link[^>]*justwatch\.com/', $html ),
+			'tmdb_dot_org_cards' => (bool) preg_match( '/abh-beyond-mlt-link[^>]*themoviedb\.org/', $html ),
 		)
 	);
 	return;
@@ -429,7 +441,7 @@ if ( $action === 'beyond_miss' ) {
 	// This film streams at home (US has Netflix), so it is not kept from anyone.
 	abh_offers_apply_tmdb_body( $tmdb, abh_offers_test_body() );
 	set_transient( 'abh_tmdb_payload_' . $tmdb, array( 'id' => (int) $tmdb, 'title' => 'The Forbidden Reel', 'release_date' => '2019-06-01', 'poster_path' => '/forbidden.jpg' ), HOUR_IN_SECONDS );
-	set_transient( 'abh_beyond_cand_' . $tmdb, array(), HOUR_IN_SECONDS );
+	set_transient( abh_beyond_candidate_cache_key( $tmdb ), array(), HOUR_IN_SECONDS );
 	abh_beyond_forget( $tmdb );
 
 	$payload = abh_offers_payload( $tmdb, false, 'US' );
@@ -472,7 +484,7 @@ if ( $action === 'beyond_rent_home' ) {
 	);
 	abh_offers_apply_tmdb_body( $tmdb, $body );
 	set_transient( 'abh_tmdb_payload_' . $tmdb, array( 'id' => (int) $tmdb, 'title' => 'Nine Days', 'release_date' => '2021-07-30', 'poster_path' => '/nine.jpg' ), HOUR_IN_SECONDS );
-	set_transient( 'abh_beyond_cand_' . $tmdb, array(), HOUR_IN_SECONDS );
+	set_transient( abh_beyond_candidate_cache_key( $tmdb ), array(), HOUR_IN_SECONDS );
 	abh_beyond_forget( $tmdb );
 
 	$payload = abh_offers_payload( $tmdb, false, 'US' );
@@ -497,6 +509,7 @@ if ( $action === 'beyond_rent_home' ) {
 
 if ( $action === 'cleanup' ) {
 	abh_offers_test_wipe( $tmdb );
+	abh_offers_test_wipe( '900671' );
 	if ( function_exists( 'abh_beyond_forget' ) ) {
 		abh_beyond_forget( $tmdb );
 	}

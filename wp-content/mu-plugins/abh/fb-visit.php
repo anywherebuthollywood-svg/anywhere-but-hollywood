@@ -81,13 +81,9 @@ function abh_movie_related_name_set( $raw, $from_cast = false, $limit = 0 ) {
 	return $set;
 }
 
-function abh_movie_related_country_set( $movie_id ) {
-	$raw = trim( (string) get_post_meta( $movie_id, 'cf_production_countries', true ) );
-	if ( $raw === '' ) {
-		$raw = trim( (string) get_post_meta( $movie_id, 'cf_origin_country', true ) );
-	}
+function abh_movie_related_country_set_from_raw( $raw ) {
 	$set = array();
-	foreach ( preg_split( '/\s*,\s*/', $raw ) as $part ) {
+	foreach ( preg_split( '/\s*,\s*/', (string) $raw ) as $part ) {
 		$part = trim( (string) $part );
 		if ( $part === '' ) {
 			continue;
@@ -101,6 +97,14 @@ function abh_movie_related_country_set( $movie_id ) {
 	return $set;
 }
 
+function abh_movie_related_country_set( $movie_id ) {
+	$raw = trim( (string) get_post_meta( $movie_id, 'cf_production_countries', true ) );
+	if ( $raw === '' ) {
+		$raw = trim( (string) get_post_meta( $movie_id, 'cf_origin_country', true ) );
+	}
+	return abh_movie_related_country_set_from_raw( $raw );
+}
+
 function abh_movie_related_country_match_set( $codes ) {
 	if ( ! $codes ) {
 		return array();
@@ -110,33 +114,63 @@ function abh_movie_related_country_match_set( $codes ) {
 	return $match;
 }
 
-function abh_movie_related_fingerprint( $movie_id ) {
-	$movie_id  = (int) $movie_id;
-	$directors = abh_movie_related_name_set( (string) get_post_meta( $movie_id, 'cf_director', true ) );
-	$writers   = abh_movie_related_name_set( (string) get_post_meta( $movie_id, 'cf_writers', true ) );
-	$camera    = abh_movie_related_name_set( (string) get_post_meta( $movie_id, 'cf_cinematography', true ) );
-	$music     = abh_movie_related_name_set( (string) get_post_meta( $movie_id, 'cf_music', true ) );
-	$cast      = abh_movie_related_name_set( (string) get_post_meta( $movie_id, 'cf_cast', true ), true, 6 );
+function abh_movie_related_fingerprint_from_fields( $fields ) {
+	$fields    = is_array( $fields ) ? $fields : array();
+	$get       = static function ( $key ) use ( $fields ) {
+		return isset( $fields[ $key ] ) ? (string) $fields[ $key ] : '';
+	};
+	$directors = abh_movie_related_name_set( $get( 'cf_director' ) );
+	$writers   = abh_movie_related_name_set( $get( 'cf_writers' ) );
+	$camera    = abh_movie_related_name_set( $get( 'cf_cinematography' ) );
+	$music     = abh_movie_related_name_set( $get( 'cf_music' ) );
+	$cast      = abh_movie_related_name_set( $get( 'cf_cast' ), true, 6 );
 	$collection = array();
-	$coll_id    = preg_replace( '/\D/', '', (string) get_post_meta( $movie_id, 'cf_collection_id', true ) );
+	$coll_id    = preg_replace( '/\D/', '', $get( 'cf_collection_id' ) );
 	if ( $coll_id !== '' ) {
 		$collection[ 'id:' . $coll_id ] = true;
 	} else {
-		$collection = abh_movie_related_name_set( (string) get_post_meta( $movie_id, 'cf_collection_name', true ) );
+		$collection = abh_movie_related_name_set( $get( 'cf_collection_name' ) );
+	}
+	$countries = $get( 'cf_production_countries' );
+	if ( $countries === '' ) {
+		$countries = $get( 'cf_origin_country' );
 	}
 	return array(
-		'genres'         => abh_movie_related_name_set( (string) get_post_meta( $movie_id, 'cf_genres', true ) ),
+		'genres'         => abh_movie_related_name_set( $get( 'cf_genres' ) ),
 		'directors'      => $directors,
 		'writers'        => $writers,
 		'cinematography' => $camera,
 		'music'          => $music,
 		'cast'           => $cast,
 		'people'         => $directors + $writers + $camera + $music + $cast,
-		'studios'        => abh_movie_related_name_set( (string) get_post_meta( $movie_id, 'cf_production_companies', true ) ),
+		'studios'        => abh_movie_related_name_set( $get( 'cf_production_companies' ) ),
 		'collection'     => $collection,
-		'countries'      => abh_movie_related_country_set( $movie_id ),
-		'year'           => (int) get_post_meta( $movie_id, 'cf_release_year', true ),
+		'countries'      => abh_movie_related_country_set_from_raw( $countries ),
+		'year'           => (int) $get( 'cf_release_year' ),
 	);
+}
+
+function abh_movie_related_fingerprint( $movie_id ) {
+	$movie_id = (int) $movie_id;
+	$keys     = array(
+		'cf_director',
+		'cf_writers',
+		'cf_cinematography',
+		'cf_music',
+		'cf_cast',
+		'cf_collection_id',
+		'cf_collection_name',
+		'cf_genres',
+		'cf_production_companies',
+		'cf_production_countries',
+		'cf_origin_country',
+		'cf_release_year',
+	);
+	$fields = array();
+	foreach ( $keys as $key ) {
+		$fields[ $key ] = (string) get_post_meta( $movie_id, $key, true );
+	}
+	return abh_movie_related_fingerprint_from_fields( $fields );
 }
 
 function abh_movie_related_set_count( $left, $right ) {
@@ -398,7 +432,7 @@ function abh_movie_related_rank_fingerprints( $source, $fingerprints ) {
  *
  * @return array{related: int[], near: int[]}
  */
-function abh_movie_related_rank( $movie_id, $seen ) {
+function abh_movie_related_rank( $movie_id, $seen, $pool = 'writeups' ) {
 	$empty  = array(
 		'related' => array(),
 		'near'    => array(),
@@ -407,25 +441,26 @@ function abh_movie_related_rank( $movie_id, $seen ) {
 	if ( ! $source['genres'] && ! $source['people'] && ! $source['collection'] ) {
 		return $empty;
 	}
-	$q = new WP_Query(
-		array(
-			'post_type'              => 'movie',
-			'post_status'            => 'publish',
-			'posts_per_page'         => -1,
-			'post__not_in'           => array_map( 'intval', array_keys( $seen ) ),
-			'fields'                 => 'ids',
-			'no_found_rows'          => true,
-			'ignore_sticky_posts'    => true,
-			'update_post_term_cache' => false,
-			'meta_query'             => array(
-				array(
-					'key'     => 'abh_editorial',
-					'value'   => '',
-					'compare' => '!=',
-				),
-			),
-		)
+	$query = array(
+		'post_type'              => 'movie',
+		'post_status'            => 'publish',
+		'posts_per_page'         => -1,
+		'post__not_in'           => array_map( 'intval', array_keys( $seen ) ),
+		'fields'                 => 'ids',
+		'no_found_rows'          => true,
+		'ignore_sticky_posts'    => true,
+		'update_post_term_cache' => false,
 	);
+	if ( $pool !== 'catalog' ) {
+		$query['meta_query'] = array(
+			array(
+				'key'     => 'abh_editorial',
+				'value'   => '',
+				'compare' => '!=',
+			),
+		);
+	}
+	$q = new WP_Query( $query );
 	$candidates = array();
 	foreach ( $q->posts as $id ) {
 		$id = (int) $id;
@@ -467,7 +502,7 @@ function abh_movie_related_tmdb_ids( $movie_id, $seen, $need ) {
 
 function abh_movie_related_ids( $movie_id, $limit = 6 ) {
 	$movie_id = (int) $movie_id;
-	$limit    = max( 1, min( 9, (int) $limit ) );
+	$limit    = max( 1, min( 48, (int) $limit ) );
 	$ids      = array();
 	$seen     = array( $movie_id => true );
 
@@ -523,8 +558,8 @@ function abh_movie_more_like_this_markup( $movie_id = 0 ) {
 	}
 	$open   = array_slice( $ids, 0, 6 );
 	$locked = is_user_logged_in() ? array() : array_slice( $ids, 6, 3 );
-	$html   = '<section class="abh-more-like" aria-label="More like this">';
-	$html  .= '<h2 class="abh-more-like-title">More like this</h2>';
+	$html   = '<section class="abh-more-like" aria-label="Featured">';
+	$html  .= '<h2 class="abh-more-like-title">Featured</h2>';
 	$html  .= '<ul class="abh-more-like-list">';
 	foreach ( $open as $id ) {
 		$label  = function_exists( 'abh_claude_movie_label_parts' ) ? abh_claude_movie_label_parts( $id ) : array( 'title' => get_the_title( $id ), 'year' => '' );
@@ -750,12 +785,12 @@ add_action(
 		$css .= '.abh-more-like-frost:after{content:"";position:absolute;inset:0;background:rgba(12,28,38,.45);border:1px solid rgba(244,193,90,.45);border-radius:8px}';
 		$css .= '.abh-more-like-lock-icon{position:absolute;left:50%;top:50%;width:28px;height:34px;margin:-17px 0 0 -14px;border:2px solid #F4C15A;border-radius:6px;box-shadow:0 0 0 6px rgba(20,40,51,.35)}';
 		$css .= '.abh-more-like-lock-icon:before{content:"";position:absolute;left:5px;top:-12px;width:14px;height:12px;border:2px solid #F4C15A;border-bottom:0;border-radius:10px 10px 0 0}';
-		$css .= '.abh-more-like{margin:1.75rem 0 0;padding-top:1.25rem;border-top:1px solid #e2e8ec}';
-		$css .= '.abh-more-like-title{margin:0 0 .85rem;font-size:1.15rem}';
-		$css .= '.abh-more-like-list{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(118px,1fr));gap:12px}';
+		$css .= '.abh-more-like{margin:1.25rem 0 0;padding-top:.9rem;border-top:1px solid #e2e8ec}';
+		$css .= '.abh-more-like-title{margin:0 0 .55rem;font-size:.92rem;font-weight:700;letter-spacing:0;text-transform:none;color:#6b7c86}';
+		$css .= '.abh-more-like-list{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(88px,1fr));gap:10px}';
 		$css .= '.abh-more-like-card a{display:flex;flex-direction:column;gap:.4rem;color:inherit;text-decoration:none}';
 		$css .= '.abh-more-like-card img,.abh-more-like-placeholder{width:100%;aspect-ratio:2/3;object-fit:cover;border-radius:8px;background:#d7e0e6}';
-		$css .= '.abh-more-like-name{font-size:.82rem;line-height:1.25;font-weight:600;color:#2A4657}';
+		$css .= '.abh-more-like-name{font-size:.75rem;line-height:1.25;font-weight:600;color:#6b7c86}';
 		$css .= '.abh-comment-verify{max-width:26rem;margin:0 0 1rem;padding:.85rem .95rem;border:1px solid #d5dee3;border-radius:10px;background:#f7f9fa}';
 		$css .= '.abh-comment-verify-copy{margin:0 0 .7rem;color:#304657;font-weight:600;font-size:.95rem}';
 		$css .= '.abh-comment-verify-form{margin:0}';

@@ -55,7 +55,14 @@ test('a movie with discs shows physical media', { tag: '@anonymous' }, async ({ 
     await expect(watch).toBeVisible();
     await expect(page.locator('#abh-discs')).toBeVisible();
     await expect(watch).toContainText('Where to watch');
-    await expect(page.locator('.abh-disc-list .abh-disc-format').first()).toBeVisible();
+    const inPrint = page.locator('.abh-discs > .abh-disc-list .abh-disc-format').first();
+    const moreEd = page.locator('#abh-discs details.abh-disc-more summary');
+    if (await inPrint.count()) {
+      await expect(inPrint).toBeVisible();
+    } else {
+      await expect(moreEd).toBeVisible();
+      await expect(moreEd).toHaveText('More editions');
+    }
     await expect(page.locator('.abh-discs-empty')).toHaveCount(0);
     await expect(page.getByRole('button', { name: 'Sign In to Add a Release' })).toHaveCount(0);
     await expect(page.locator('details.abh-disc-add')).toHaveCount(0);

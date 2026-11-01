@@ -15,7 +15,9 @@ if ( ! defined( 'ABSPATH' ) ) {
  * still a way to watch a film, so that title is not being kept from anyone.
  */
 
-define( 'ABH_BEYOND_CACHE_VERSION', 3 );
+define( 'ABH_BEYOND_CACHE_VERSION', 9 );
+define( 'ABH_BEYOND_CAND_TTL', 14 * DAY_IN_SECONDS );
+define( 'ABH_BEYOND_WTD_TTL', 2 * DAY_IN_SECONDS );
 
 /** Offer types that count as "streaming" (as opposed to rent/buy). */
 function abh_beyond_stream_types() {
@@ -49,6 +51,14 @@ function abh_beyond_stream_countries( $tmdb ) {
  * being kept from the visitor. Nine Days on Apple TV rental is still a way
  * to watch it.
  */
+function abh_beyond_is_featured( $tmdb ) {
+	$movie_id = function_exists( 'abh_movie_id_if_exists' ) ? (int) abh_movie_id_if_exists( (string) $tmdb ) : 0;
+	if ( $movie_id < 1 ) {
+		return false;
+	}
+	return function_exists( 'abh_movie_has_writeup' ) && abh_movie_has_writeup( $movie_id );
+}
+
 function abh_beyond_listed_at_home( $tmdb, $home ) {
 	if ( $home === '' || ! function_exists( 'abh_offers_rows' ) ) {
 		return false;
@@ -85,6 +95,14 @@ function abh_beyond_order_countries( $codes ) {
 	return array_merge( $lead, $rest );
 }
 
+function abh_beyond_cron_homes() {
+	return array( 'US', 'GB', 'FR', 'DE', 'JP', 'KR', 'CA', 'AU', 'IT', 'ES', 'BR', 'MX', 'IN' );
+}
+
+function abh_beyond_wtd_key( $home, $limit, $tmdb ) {
+	return 'abh_wtd_v' . ABH_BEYOND_CACHE_VERSION . '_' . $home . '_' . (int) $limit . '_' . $tmdb;
+}
+
 /**
  * Build a card when a film streams abroad and has no listing at home. Returns
  * null when it is watchable at home (including rent/buy) or streams nowhere.
@@ -95,6 +113,9 @@ function abh_beyond_card( $id, $title, $year, $poster_path, $home, $current ) {
 	$id    = (int) $id;
 	$title = trim( (string) $title );
 	if ( $id < 1 || $title === '' ) {
+		return null;
+	}
+	if ( abh_beyond_is_featured( $id ) ) {
 		return null;
 	}
 	$countries = abh_beyond_stream_countries( $id );
@@ -116,13 +137,14 @@ function abh_beyond_card( $id, $title, $year, $poster_path, $home, $current ) {
 	$poster      = ( $poster_path !== '' && function_exists( 'abh_tmdb_image_url' ) )
 		? abh_tmdb_image_url( $poster_path, 'w500' )
 		: '';
-	$movie_id = function_exists( 'abh_movie_id_if_exists' ) ? (int) abh_movie_id_if_exists( (string) $id ) : 0;
+	$movie_id  = function_exists( 'abh_movie_id_if_exists' ) ? (int) abh_movie_id_if_exists( (string) $id ) : 0;
+	$permalink = $movie_id > 0 ? (string) get_permalink( $movie_id ) : '';
 	return array(
 		'tmdb'          => $id,
 		'title'         => $title,
 		'year'          => (string) $year,
 		'poster'        => $poster,
-		'permalink'     => $movie_id > 0 ? (string) get_permalink( $movie_id ) : '',
+		'permalink'     => $permalink,
 		'countries'     => $abroad,
 		'country_names' => $names,
 		'current'       => (bool) $current,
@@ -135,18 +157,51 @@ function abh_beyond_card( $id, $title, $year, $poster_path, $home, $current ) {
  *
  * @return array[] Raw TMDB rows.
  */
-function abh_beyond_tmdb_candidates( $tmdb ) {
+function abh_beyond_candidate_cache_key( $tmdb ) {
+	return 'abh_beyond_cand_v8_' . (string) $tmdb;
+}
+
+function abh_beyond_row_from_movie( $movie_id, $tmdb ) {
+	$year = (string) get_post_meta( $movie_id, 'cf_release_year', true );
+	return array(
+		'id'           => (int) $tmdb,
+		'title'        => wp_strip_all_tags( html_entity_decode( get_the_title( $movie_id ), ENT_QUOTES, 'UTF-8' ) ),
+		'release_date' => $year !== '' ? $year . '-01-01' : '',
+		'poster_path'  => (string) get_post_meta( $movie_id, 'cf_poster_path', true ),
+	);
+}
+
+/**
+ * Fingerprint a film that is not on the site yet, from its TMDB payload, so
+ * the related/near scorer can rank discovery titles the same way as catalog.
+ *
+ * @return array|null
+ */
+function abh_beyond_fingerprint_from_tmdb( $tmdb ) {
 	$tmdb = preg_match( '/^[0-9]+$/', (string) $tmdb ) ? (string) $tmdb : '';
-	if ( $tmdb === '' || ! function_exists( 'abh_tmdb_api_key' ) || abh_tmdb_api_key() === '' ) {
-		return array();
+	if ( $tmdb === '' || ! function_exists( 'abh_tmdb_movie_payload' ) || ! function_exists( 'abh_movie_related_fingerprint_from_fields' ) ) {
+		return null;
 	}
-	$cache_key = 'abh_beyond_cand_' . $tmdb;
+	$cache_key = 'abh_beyond_fp_' . $tmdb;
 	$cached    = get_transient( $cache_key );
 	if ( is_array( $cached ) ) {
 		return $cached;
 	}
-	$items = array();
-	$seen  = array();
+	$details = abh_tmdb_movie_payload( $tmdb );
+	if ( ! is_array( $details ) || ! function_exists( 'abh_movie_meta_from_tmdb' ) ) {
+		return null;
+	}
+	$fp = abh_movie_related_fingerprint_from_fields( abh_movie_meta_from_tmdb( $details ) );
+	set_transient( $cache_key, $fp, 12 * HOUR_IN_SECONDS );
+	return $fp;
+}
+
+function abh_beyond_tmdb_similar_rows( $tmdb ) {
+	$tmdb = preg_match( '/^[0-9]+$/', (string) $tmdb ) ? (string) $tmdb : '';
+	$out  = array();
+	if ( $tmdb === '' || ! function_exists( 'abh_tmdb_api_key' ) || abh_tmdb_api_key() === '' ) {
+		return $out;
+	}
 	foreach ( array( 'recommendations', 'similar' ) as $path ) {
 		$url = add_query_arg(
 			array( 'api_key' => abh_tmdb_api_key() ),
@@ -160,23 +215,164 @@ function abh_beyond_tmdb_candidates( $tmdb ) {
 		$results = ( isset( $body['results'] ) && is_array( $body['results'] ) ) ? $body['results'] : array();
 		foreach ( $results as $row ) {
 			$id = isset( $row['id'] ) ? (int) $row['id'] : 0;
-			if ( $id < 1 || isset( $seen[ $id ] ) || ! empty( $row['adult'] ) ) {
+			if ( $id < 1 || isset( $out[ $id ] ) || ! empty( $row['adult'] ) ) {
 				continue;
 			}
-			$seen[ $id ] = true;
-			$items[]     = $row;
+			$out[ $id ] = $row;
 		}
 	}
-	set_transient( $cache_key, $items, 12 * HOUR_IN_SECONDS );
+	return $out;
+}
+
+/**
+ * Rank the catalog plus TMDB similar/recommended films with the on-site
+ * related/near formula. Similar is only the discovery pool; the scorer decides
+ * who actually belongs next to this film.
+ *
+ * @return array[] TMDB-shaped rows.
+ */
+function abh_beyond_tmdb_candidates( $tmdb, $force = false ) {
+	$tmdb = preg_match( '/^[0-9]+$/', (string) $tmdb ) ? (string) $tmdb : '';
+	if ( $tmdb === '' || ! function_exists( 'abh_movie_related_rank_fingerprints' ) ) {
+		return array();
+	}
+	$cache_key = abh_beyond_candidate_cache_key( $tmdb );
+	if ( ! $force ) {
+		$cached = get_transient( $cache_key );
+		if ( is_array( $cached ) && $cached ) {
+			return $cached;
+		}
+	}
+
+	$source_post = function_exists( 'abh_movie_id_if_exists' ) ? (int) abh_movie_id_if_exists( $tmdb ) : 0;
+	$source      = $source_post > 0 && function_exists( 'abh_movie_related_fingerprint' )
+		? abh_movie_related_fingerprint( $source_post )
+		: abh_beyond_fingerprint_from_tmdb( $tmdb );
+	if ( ! is_array( $source ) || ( empty( $source['genres'] ) && empty( $source['people'] ) && empty( $source['collection'] ) ) ) {
+		return array();
+	}
+
+	$fingerprints = array();
+	$rows         = array();
+	$on_site      = array();
+	$q            = new WP_Query(
+		array(
+			'post_type'              => 'movie',
+			'post_status'            => 'publish',
+			'posts_per_page'         => -1,
+			'fields'                 => 'ids',
+			'no_found_rows'          => true,
+			'ignore_sticky_posts'    => true,
+			'update_post_term_cache' => false,
+		)
+	);
+	if ( $q->posts ) {
+		update_meta_cache( 'post', $q->posts );
+	}
+	foreach ( $q->posts as $id ) {
+		$id = (int) $id;
+		if ( $id < 1 || $id === $source_post || ! function_exists( 'abh_tmdb_id_from_movie' ) ) {
+			continue;
+		}
+		$tid = (int) abh_tmdb_id_from_movie( $id );
+		if ( $tid < 1 || (string) $tid === $tmdb || isset( $fingerprints[ $tid ] ) ) {
+			continue;
+		}
+		$fingerprints[ $tid ] = abh_movie_related_fingerprint( $id );
+		if ( function_exists( 'abh_movie_has_writeup' ) && abh_movie_has_writeup( $id ) ) {
+			continue;
+		}
+		$rows[ $tid ]    = abh_beyond_row_from_movie( $id, $tid );
+		$on_site[ $tid ] = true;
+	}
+
+	$similar = abh_beyond_tmdb_similar_rows( $tmdb );
+	foreach ( $similar as $id => $row ) {
+		if ( isset( $fingerprints[ $id ] ) ) {
+			continue;
+		}
+		$fp = abh_beyond_fingerprint_from_tmdb( $id );
+		if ( ! is_array( $fp ) ) {
+			continue;
+		}
+		$fingerprints[ $id ] = $fp;
+		$rows[ $id ]         = array(
+			'id'           => (int) $id,
+			'title'        => isset( $row['title'] ) ? (string) $row['title'] : '',
+			'release_date' => isset( $row['release_date'] ) ? (string) $row['release_date'] : '',
+			'poster_path'  => isset( $row['poster_path'] ) ? (string) $row['poster_path'] : '',
+		);
+	}
+
+	$rank = abh_movie_related_rank_fingerprints( $source, $fingerprints );
+	$off  = array();
+	$on   = array();
+	foreach ( array( 'related', 'near' ) as $tier ) {
+		foreach ( $rank[ $tier ] as $tid ) {
+			if ( ! isset( $rows[ $tid ] ) ) {
+				continue;
+			}
+			if ( isset( $on_site[ $tid ] ) ) {
+				$on[] = $rows[ $tid ];
+			} else {
+				$off[] = $rows[ $tid ];
+			}
+		}
+	}
+	// Discovery first, then the whole catalog neighbourhood so the rail can
+	// always fill four geo-blocked slots. Similar titles that failed the gate
+	// still sit at the end as a last resort.
+	$items = array_merge( $off, $on );
+	$have  = array();
+	foreach ( $items as $row ) {
+		$have[ (int) $row['id'] ] = true;
+	}
+	foreach ( $similar as $id => $row ) {
+		if ( isset( $have[ $id ] ) ) {
+			continue;
+		}
+		$items[]        = array(
+			'id'           => (int) $id,
+			'title'        => isset( $row['title'] ) ? (string) $row['title'] : '',
+			'release_date' => isset( $row['release_date'] ) ? (string) $row['release_date'] : '',
+			'poster_path'  => isset( $row['poster_path'] ) ? (string) $row['poster_path'] : '',
+		);
+		$have[ $id ] = true;
+	}
+	if ( $items ) {
+		set_transient( $cache_key, $items, ABH_BEYOND_CAND_TTL );
+	}
 	return $items;
 }
 
 /**
- * The rail: the current film first when it is itself blocked at home, then
- * similar films that are. A small fetch budget keeps the first render cheap --
- * films we have never pulled providers for beyond the budget are queued for a
- * background refresh so later renders see them. The whole list is cached per
- * home country.
+ * Queue TMDB similar/providers work off the page request so opening a new
+ * catalogue film is not waiting on a pile of watch/provider calls.
+ */
+function abh_beyond_kick( $tmdb, $ids = array() ) {
+	$tmdb = preg_match( '/^[0-9]+$/', (string) $tmdb ) ? (string) $tmdb : '';
+	if ( $tmdb === '' ) {
+		return;
+	}
+	$lock = 'abh_beyond_kick_' . $tmdb;
+	if ( get_transient( $lock ) ) {
+		return;
+	}
+	set_transient( $lock, 1, 2 * MINUTE_IN_SECONDS );
+	$ids = array_values( array_unique( array_filter( array_map( 'intval', (array) $ids ) ) ) );
+	if ( ! wp_next_scheduled( 'abh_beyond_prefetch', array( $ids, $tmdb ) ) ) {
+		wp_schedule_single_event( time() + 1, 'abh_beyond_prefetch', array( $ids, $tmdb ) );
+	}
+	if ( function_exists( 'spawn_cron' ) ) {
+		spawn_cron( time() );
+	}
+}
+
+/**
+ * The rail: similar films that stream abroad and have no listing at home.
+ * The film you are already on is omitted -- JustWatch already covers it.
+ * Never fetches TMDB on the page request: missing similar lists and missing
+ * provider snapshots are filled by abh_beyond_kick() in the background.
  *
  * @return array[]
  */
@@ -187,37 +383,22 @@ function abh_beyond_blocked_like( $tmdb, $home, $limit = 4 ) {
 	if ( $tmdb === '' || $home === '' ) {
 		return array();
 	}
-	$cache_key = 'abh_wtd_v' . ABH_BEYOND_CACHE_VERSION . '_' . $home . '_' . $limit . '_' . $tmdb;
+	$cache_key = abh_beyond_wtd_key( $home, $limit, $tmdb );
 	$cached    = get_transient( $cache_key );
 	if ( is_array( $cached ) ) {
 		return $cached;
 	}
 
-	$out      = array();
-	$seen     = array( (int) $tmdb => true );
-	$budget   = 8;
-	$prefetch = array();
-
-	// The current film leads when it is blocked at home. Its providers were
-	// already refreshed by the offers payload, so no fetch is needed here.
-	if ( function_exists( 'abh_tmdb_movie_payload' ) ) {
-		$self = abh_tmdb_movie_payload( (int) $tmdb );
-		if ( is_array( $self ) && empty( $self['adult'] ) ) {
-			$card = abh_beyond_card(
-				$tmdb,
-				isset( $self['title'] ) ? $self['title'] : ( isset( $self['name'] ) ? $self['name'] : '' ),
-				isset( $self['release_date'] ) ? substr( (string) $self['release_date'], 0, 4 ) : '',
-				isset( $self['poster_path'] ) ? $self['poster_path'] : '',
-				$home,
-				true
-			);
-			if ( $card ) {
-				$out[] = $card;
-			}
-		}
+	$cands = get_transient( abh_beyond_candidate_cache_key( $tmdb ) );
+	if ( ! is_array( $cands ) ) {
+		return array();
 	}
 
-	foreach ( abh_beyond_tmdb_candidates( $tmdb ) as $cand ) {
+	$out      = array();
+	$seen     = array( (int) $tmdb => true );
+	$prefetch = array();
+
+	foreach ( $cands as $cand ) {
 		if ( count( $out ) >= $limit ) {
 			break;
 		}
@@ -227,13 +408,8 @@ function abh_beyond_blocked_like( $tmdb, $home, $limit = 4 ) {
 		}
 		$seen[ $id ] = true;
 		if ( ! abh_beyond_fetch_attempted( $id ) ) {
-			if ( $budget > 0 && function_exists( 'abh_offers_refresh' ) ) {
-				abh_offers_refresh( (string) $id );
-				$budget--;
-			} else {
-				$prefetch[] = $id; // Seen later, once the background job catches up.
-				continue;
-			}
+			$prefetch[] = $id;
+			continue;
 		}
 		$card = abh_beyond_card(
 			$id,
@@ -249,36 +425,44 @@ function abh_beyond_blocked_like( $tmdb, $home, $limit = 4 ) {
 	}
 
 	if ( $prefetch ) {
-		$prefetch = array_slice( array_values( array_unique( $prefetch ) ), 0, 40 );
-		if ( ! wp_next_scheduled( 'abh_beyond_prefetch', array( $prefetch, $tmdb ) ) ) {
-			wp_schedule_single_event( time() + 30, 'abh_beyond_prefetch', array( $prefetch, $tmdb ) );
-		}
-		// Incomplete: more candidates still need a providers fetch. Do not pin
-		// an empty (or short) rail for 12 hours -- that is why Suburbia showed
-		// nothing after the first render used up its fetch budget.
 		if ( $out ) {
 			set_transient( $cache_key, $out, 10 * MINUTE_IN_SECONDS );
 		}
 		return $out;
 	}
 
-	set_transient( $cache_key, $out, 12 * HOUR_IN_SECONDS );
+	set_transient( $cache_key, $out, ABH_BEYOND_WTD_TTL );
 	return $out;
 }
 
 add_action(
 	'abh_beyond_prefetch',
 	static function ( $ids, $source = '' ) {
-		if ( ! function_exists( 'abh_offers_refresh' ) ) {
-			return;
+		$source = preg_match( '/^[0-9]+$/', (string) $source ) ? (string) $source : '';
+		if ( $source !== '' ) {
+			abh_beyond_tmdb_candidates( $source );
+			if ( ! $ids ) {
+				$ids = array();
+				foreach ( abh_beyond_tmdb_candidates( $source ) as $row ) {
+					$id = isset( $row['id'] ) ? (int) $row['id'] : 0;
+					if ( $id > 0 && ! abh_beyond_fetch_attempted( $id ) ) {
+						$ids[] = $id;
+					}
+				}
+			}
 		}
-		foreach ( (array) $ids as $id ) {
-			if ( preg_match( '/^[0-9]+$/', (string) $id ) ) {
-				abh_offers_refresh( (string) $id );
+		if ( function_exists( 'abh_offers_refresh' ) ) {
+			foreach ( array_slice( array_values( array_unique( array_map( 'intval', (array) $ids ) ) ), 0, 12 ) as $id ) {
+				if ( $id > 0 ) {
+					abh_offers_refresh( (string) $id );
+				}
 			}
 		}
 		if ( $source !== '' && function_exists( 'abh_beyond_forget' ) ) {
 			abh_beyond_forget( $source );
+		}
+		if ( $source !== '' ) {
+			delete_transient( 'abh_beyond_kick_' . $source );
 		}
 	},
 	10,
@@ -292,9 +476,13 @@ function abh_beyond_forget( $tmdb ) {
 	if ( $tmdb === '' ) {
 		return;
 	}
-	$like = $wpdb->esc_like( '_transient_abh_wtd_v' . ABH_BEYOND_CACHE_VERSION . '_' ) . '%' . $wpdb->esc_like( '_' . $tmdb );
-	$wpdb->query( $wpdb->prepare( "DELETE FROM {$wpdb->options} WHERE option_name LIKE %s", $like ) );
-	$wpdb->query( $wpdb->prepare( "DELETE FROM {$wpdb->options} WHERE option_name LIKE %s", '_transient_timeout' . substr( $like, 10 ) ) );
+	$like  = $wpdb->esc_like( '_transient_abh_wtd_v' . ABH_BEYOND_CACHE_VERSION . '_' ) . '%' . $wpdb->esc_like( '_' . $tmdb );
+	$names = $wpdb->get_col( $wpdb->prepare( "SELECT option_name FROM {$wpdb->options} WHERE option_name LIKE %s", $like ) );
+	foreach ( (array) $names as $name ) {
+		if ( strpos( (string) $name, '_transient_' ) === 0 ) {
+			delete_transient( substr( (string) $name, 11 ) );
+		}
+	}
 }
 
 /**
@@ -310,6 +498,7 @@ function abh_beyond_for_payload( $tmdb, $home = '' ) {
 		$home = abh_visitor_country();
 	}
 	return array(
+		'tmdb'      => $tmdb,
 		'home'      => $home,
 		'home_name' => function_exists( 'abh_offers_country_name' ) ? abh_offers_country_name( $home ) : $home,
 		'blocked'   => $tmdb !== '' ? abh_beyond_blocked_like( $tmdb, $home, 4 ) : array(),
@@ -317,21 +506,36 @@ function abh_beyond_for_payload( $tmdb, $home = '' ) {
 }
 
 /**
- * Site markup: the heading plus the rail. Rendered under the JustWatch card by
- * abh_justwatch_markup(). Nothing shows when no film qualifies.
+ * Site markup: the heading plus the rail. Always rendered on a film page so
+ * new catalogue titles keep the column even before similar films qualify.
  */
 function abh_beyond_markup( $beyond ) {
-	if ( ! is_array( $beyond ) || empty( $beyond['blocked'] ) || ! is_array( $beyond['blocked'] ) ) {
+	if ( ! is_array( $beyond ) ) {
 		return '';
 	}
-	$beyond['blocked'] = array_slice( $beyond['blocked'], 0, 4 );
-	if ( ! $beyond['blocked'] ) {
-		return '';
+	$cards = ( isset( $beyond['blocked'] ) && is_array( $beyond['blocked'] ) )
+		? array_slice( $beyond['blocked'], 0, 4 )
+		: array();
+	$tmdb  = isset( $beyond['tmdb'] ) ? preg_replace( '/[^0-9]/', '', (string) $beyond['tmdb'] ) : '';
+	$html  = '<div class="abh-beyond"';
+	if ( $tmdb !== '' ) {
+		$html .= ' data-tmdb="' . esc_attr( $tmdb ) . '" data-ajax="' . esc_url( admin_url( 'admin-ajax.php' ) ) . '" data-nonce="' . esc_attr( wp_create_nonce( 'abh_beyond_rail' ) ) . '"';
+		if ( ! $cards ) {
+			$html .= ' data-pending="1"';
+		}
 	}
-	$html  = '<div class="abh-beyond">';
+	$html .= '>';
 	$html .= '<p class="abh-justwatch-title">What they don&#8217;t want you to see</p>';
-	$html .= '<p class="abh-justwatch-empty">Similar movies only streaming in other territories</p>';
-	$html .= abh_beyond_blocked_markup( $beyond['blocked'] );
+	$html .= '<p class="abh-justwatch-empty">Related movies only streaming in other territories</p>';
+	if ( $cards ) {
+		$html .= abh_beyond_blocked_markup( $cards );
+	} elseif ( $tmdb !== '' ) {
+		$html .= '<div class="abh-beyond-wait" role="status">';
+		$html .= '<div class="abh-beyond-bar" aria-hidden="true"><span></span></div>';
+		$html .= '<p class="abh-beyond-wait-copy">Looking for matches&hellip;</p>';
+		$html .= '</div>';
+	}
+	$html .= abh_beyond_ensure_script();
 	$html .= '</div>';
 	return $html;
 }
@@ -343,7 +547,8 @@ function abh_beyond_blocked_markup( $cards ) {
 	if ( ! $cards ) {
 		return '';
 	}
-	$html = '<div class="abh-beyond-mlt"><ul class="abh-beyond-mlt-list">';
+	$n    = count( $cards );
+	$html = '<div class="abh-beyond-mlt"><ul class="abh-beyond-mlt-list" style="--abh-wtd-n:' . (int) $n . '">';
 	foreach ( $cards as $card ) {
 		$title   = isset( $card['title'] ) ? (string) $card['title'] : '';
 		$year    = isset( $card['year'] ) ? (string) $card['year'] : '';
@@ -354,9 +559,9 @@ function abh_beyond_blocked_markup( $cards ) {
 		$shown   = array_slice( $names, 0, 4 );
 		$more    = count( $names ) - count( $shown );
 		$where   = implode( ' · ', $shown ) . ( $more > 0 ? ' +' . $more . ' more' : '' );
-		$link    = ! empty( $card['permalink'] )
-			? (string) $card['permalink']
-			: 'https://www.themoviedb.org/movie/' . (int) $card['tmdb'];
+		$tmdb    = (int) $card['tmdb'];
+		$link    = ! empty( $card['permalink'] ) ? (string) $card['permalink'] : '#abh-beyond';
+		$ensure  = empty( $card['permalink'] ) && $tmdb > 0;
 
 		$inner = '';
 		if ( $poster !== '' ) {
@@ -371,10 +576,301 @@ function abh_beyond_blocked_markup( $cards ) {
 		$inner .= '<span class="abh-beyond-mlt-services">' . esc_html( 'Streaming in ' . $where ) . '</span>';
 
 		$html .= '<li class="abh-beyond-mlt-card' . ( $current ? ' is-current' : '' ) . '">';
-		$target = ! empty( $card['permalink'] ) ? '' : ' target="_blank" rel="noopener noreferrer"';
-		$html  .= '<a class="abh-beyond-mlt-link" href="' . esc_url( $link ) . '"' . $target . '>' . $inner . '</a>';
-		$html  .= '</li>';
+		$html .= '<a class="abh-beyond-mlt-link" href="' . esc_url( $link ) . '"';
+		if ( $ensure ) {
+			$html .= ' data-ensure-tmdb="' . esc_attr( (string) $tmdb ) . '"';
+		}
+		$html .= '>' . $inner . '</a>';
+		$html .= '</li>';
 	}
 	$html .= '</ul></div>';
 	return $html;
+}
+
+/**
+ * Fetch similar titles and their providers now. Used by the after-paint
+ * request so the first HTML of a new catalogue page stays cheap.
+ *
+ * @return array[]
+ */
+function abh_beyond_cards_from_candidates( $tmdb, $cands, $home, $limit, $refresh = 0 ) {
+	$tmdb    = preg_match( '/^[0-9]+$/', (string) $tmdb ) ? (string) $tmdb : '';
+	$home    = function_exists( 'abh_offers_normalize_country' ) ? abh_offers_normalize_country( $home ) : strtoupper( (string) $home );
+	$limit   = max( 1, min( 12, (int) $limit ) );
+	$refresh = max( 0, (int) $refresh );
+	$seen    = array( (int) $tmdb => true );
+	$out     = array();
+	$look    = 0;
+	foreach ( (array) $cands as $cand ) {
+		if ( count( $out ) >= $limit ) {
+			break;
+		}
+		$id = isset( $cand['id'] ) ? (int) $cand['id'] : 0;
+		if ( $id < 1 || isset( $seen[ $id ] ) ) {
+			continue;
+		}
+		$seen[ $id ] = true;
+		if ( abh_beyond_is_featured( $id ) ) {
+			continue;
+		}
+		if ( ! abh_beyond_fetch_attempted( $id ) ) {
+			if ( $look >= $refresh || ! function_exists( 'abh_offers_refresh' ) ) {
+				continue;
+			}
+			abh_offers_refresh( (string) $id );
+			$look++;
+			if ( ! abh_beyond_fetch_attempted( $id ) ) {
+				continue;
+			}
+		}
+		$card = abh_beyond_card(
+			$id,
+			isset( $cand['title'] ) && $cand['title'] !== '' ? $cand['title'] : ( isset( $cand['name'] ) ? $cand['name'] : '' ),
+			isset( $cand['release_date'] ) ? substr( (string) $cand['release_date'], 0, 4 ) : '',
+			isset( $cand['poster_path'] ) ? $cand['poster_path'] : '',
+			$home,
+			false
+		);
+		if ( $card ) {
+			$out[] = $card;
+		}
+	}
+	return $out;
+}
+
+function abh_beyond_store_rail( $tmdb, $home, $limit, $cards ) {
+	set_transient( abh_beyond_wtd_key( $home, $limit, $tmdb ), $cards, $cards ? ABH_BEYOND_WTD_TTL : 30 * MINUTE_IN_SECONDS );
+}
+
+function abh_beyond_rescore( $tmdb, $homes = array(), $limit = 4 ) {
+	$tmdb  = preg_match( '/^[0-9]+$/', (string) $tmdb ) ? (string) $tmdb : '';
+	$limit = max( 1, min( 12, (int) $limit ) );
+	if ( $tmdb === '' ) {
+		return;
+	}
+	$cands = get_transient( abh_beyond_candidate_cache_key( $tmdb ) );
+	if ( ! is_array( $cands ) || ! $cands ) {
+		return;
+	}
+	$homes = $homes ? $homes : abh_beyond_cron_homes();
+	foreach ( $homes as $home ) {
+		$home = function_exists( 'abh_offers_normalize_country' ) ? abh_offers_normalize_country( $home ) : strtoupper( (string) $home );
+		if ( $home === '' ) {
+			continue;
+		}
+		abh_beyond_store_rail( $tmdb, $home, $limit, abh_beyond_cards_from_candidates( $tmdb, $cands, $home, $limit, 0 ) );
+	}
+}
+
+function abh_beyond_populate( $tmdb, $home = '', $limit = 4, $force = false ) {
+	$tmdb  = preg_match( '/^[0-9]+$/', (string) $tmdb ) ? (string) $tmdb : '';
+	$limit = max( 1, min( 12, (int) $limit ) );
+	if ( $tmdb === '' ) {
+		return array();
+	}
+	$home = $home !== '' ? $home : ( function_exists( 'abh_visitor_country' ) ? abh_visitor_country() : 'US' );
+	$home = function_exists( 'abh_offers_normalize_country' ) ? abh_offers_normalize_country( $home ) : strtoupper( (string) $home );
+	$cands = abh_beyond_tmdb_candidates( $tmdb, $force );
+	$out   = abh_beyond_cards_from_candidates( $tmdb, $cands, $home, $limit, 40 );
+	abh_beyond_forget( $tmdb );
+	if ( $cands ) {
+		set_transient( abh_beyond_candidate_cache_key( $tmdb ), $cands, ABH_BEYOND_CAND_TTL );
+	}
+	abh_beyond_store_rail( $tmdb, $home, $limit, $out );
+	return $out;
+}
+
+function abh_ajax_beyond_rail() {
+	check_ajax_referer( 'abh_beyond_rail', 'nonce' );
+	$tmdb = isset( $_POST['tmdb'] ) ? preg_replace( '/[^0-9]/', '', (string) wp_unslash( $_POST['tmdb'] ) ) : '';
+	if ( $tmdb === '' ) {
+		wp_send_json_error( array( 'message' => 'Missing film.' ), 400 );
+	}
+	$home = function_exists( 'abh_visitor_country' ) ? abh_visitor_country() : 'US';
+	$html = abh_beyond_blocked_markup( abh_beyond_populate( $tmdb, $home, 4 ) );
+	wp_send_json_success( array( 'html' => $html ) );
+}
+
+add_action( 'wp_ajax_abh_beyond_rail', 'abh_ajax_beyond_rail' );
+add_action( 'wp_ajax_nopriv_abh_beyond_rail', 'abh_ajax_beyond_rail' );
+
+function abh_beyond_movies_after( $after_id, $limit ) {
+	global $wpdb;
+	$after_id = (int) $after_id;
+	$limit    = max( 1, min( 80, (int) $limit ) );
+	$ids      = $wpdb->get_col(
+		$wpdb->prepare(
+			"SELECT ID FROM {$wpdb->posts} WHERE post_type = 'movie' AND post_status = 'publish' AND ID > %d ORDER BY ID ASC LIMIT %d",
+			$after_id,
+			$limit * 3
+		)
+	);
+	$out = array();
+	foreach ( (array) $ids as $post_id ) {
+		$post_id = (int) $post_id;
+		$tmdb    = function_exists( 'abh_tmdb_id_from_movie' ) ? (string) abh_tmdb_id_from_movie( $post_id ) : '';
+		if ( $tmdb === '' ) {
+			continue;
+		}
+		$out[] = array(
+			'post_id' => $post_id,
+			'tmdb'    => $tmdb,
+		);
+		if ( count( $out ) >= $limit ) {
+			break;
+		}
+	}
+	return $out;
+}
+
+function abh_beyond_discover_due( $limit = 40 ) {
+	$limit = max( 1, min( 80, (int) $limit ) );
+	$after = (int) get_option( 'abh_beyond_discover_after', 0 );
+	$batch = abh_beyond_movies_after( $after, $limit );
+	if ( count( $batch ) < $limit ) {
+		$have = array();
+		foreach ( $batch as $row ) {
+			$have[ (int) $row['post_id'] ] = true;
+		}
+		foreach ( abh_beyond_movies_after( 0, $limit ) as $row ) {
+			if ( isset( $have[ (int) $row['post_id'] ] ) ) {
+				continue;
+			}
+			$batch[] = $row;
+			if ( count( $batch ) >= $limit ) {
+				break;
+			}
+		}
+	}
+	if ( ! $batch ) {
+		return array();
+	}
+	$last = $batch[ count( $batch ) - 1 ];
+	update_option( 'abh_beyond_discover_after', (int) $last['post_id'], false );
+	return $batch;
+}
+
+function abh_beyond_rescore_cron() {
+	$query = new WP_Query(
+		array(
+			'post_type'              => 'movie',
+			'post_status'            => 'publish',
+			'posts_per_page'         => -1,
+			'fields'                 => 'ids',
+			'no_found_rows'          => true,
+			'update_post_meta_cache' => false,
+			'update_post_term_cache' => false,
+			'ignore_sticky_posts'    => true,
+		)
+	);
+	foreach ( $query->posts as $post_id ) {
+		$tmdb = function_exists( 'abh_tmdb_id_from_movie' ) ? (string) abh_tmdb_id_from_movie( $post_id ) : '';
+		if ( $tmdb !== '' ) {
+			abh_beyond_rescore( $tmdb );
+		}
+	}
+}
+
+function abh_beyond_discover_cron() {
+	if ( ! function_exists( 'abh_tmdb_api_key' ) || abh_tmdb_api_key() === '' ) {
+		return;
+	}
+	foreach ( abh_beyond_discover_due( 40 ) as $row ) {
+		abh_beyond_populate( $row['tmdb'], 'US', 4, true );
+		abh_beyond_rescore( $row['tmdb'] );
+	}
+}
+
+add_action( 'abh_beyond_rescore_cron', 'abh_beyond_rescore_cron' );
+add_action( 'abh_beyond_discover_cron', 'abh_beyond_discover_cron' );
+
+add_action(
+	'init',
+	static function () {
+		if ( ! wp_next_scheduled( 'abh_beyond_rescore_cron' ) ) {
+			wp_schedule_event( time() + HOUR_IN_SECONDS, 'daily', 'abh_beyond_rescore_cron' );
+		}
+		if ( function_exists( 'abh_tmdb_api_key' ) && abh_tmdb_api_key() !== '' ) {
+			if ( ! wp_next_scheduled( 'abh_beyond_discover_cron' ) ) {
+				wp_schedule_event( time() + 4 * HOUR_IN_SECONDS, 'daily', 'abh_beyond_discover_cron' );
+			}
+		} else {
+			wp_clear_scheduled_hook( 'abh_beyond_discover_cron' );
+		}
+	}
+);
+
+function abh_beyond_ensure_script() {
+	static $done = false;
+	if ( $done ) {
+		return '';
+	}
+	$done = true;
+	return <<<'JS'
+<script>
+(function () {
+  var box = document.querySelector(".abh-beyond[data-pending]");
+  if (box) {
+    var tmdb = String(box.getAttribute("data-tmdb") || "").replace(/\D/g, "");
+    var ajax = box.getAttribute("data-ajax");
+    var nonce = box.getAttribute("data-nonce");
+    if (tmdb && ajax && nonce) {
+      box.setAttribute("aria-busy", "true");
+      var body = new URLSearchParams();
+      body.set("action", "abh_beyond_rail");
+      body.set("nonce", nonce);
+      body.set("tmdb", tmdb);
+      fetch(ajax, {
+        method: "POST",
+        credentials: "same-origin",
+        headers: { "Content-Type": "application/x-www-form-urlencoded; charset=UTF-8" },
+        body: body.toString()
+      }).then(function (res) { return res.json(); }).then(function (data) {
+        box.removeAttribute("aria-busy");
+        box.removeAttribute("data-pending");
+        var wait = box.querySelector(".abh-beyond-wait");
+        if (wait) wait.remove();
+        if (data && data.success && data.data && data.data.html) {
+          box.insertAdjacentHTML("beforeend", data.data.html);
+        }
+      }).catch(function () {
+        box.removeAttribute("aria-busy");
+        box.removeAttribute("data-pending");
+        var wait = box.querySelector(".abh-beyond-wait");
+        if (wait) wait.remove();
+      });
+    }
+  }
+  document.addEventListener("click", function (e) {
+    var a = e.target.closest("a.abh-beyond-mlt-link[data-ensure-tmdb]");
+    if (!a) return;
+    var tmdb = String(a.getAttribute("data-ensure-tmdb") || "").replace(/\D/g, "");
+    var form = document.querySelector(".abh-movie-search");
+    var ajax = form && form.getAttribute("data-ajax");
+    var nonce = form && form.getAttribute("data-nonce");
+    if (!tmdb || !ajax || !nonce) return;
+    e.preventDefault();
+    if (a.getAttribute("aria-busy")) return;
+    a.setAttribute("aria-busy", "true");
+    var body = new URLSearchParams();
+    body.set("action", "abh_ensure_movie");
+    body.set("nonce", nonce);
+    body.set("tmdb_id", tmdb);
+    body.set("source", "search");
+    fetch(ajax, {
+      method: "POST",
+      credentials: "same-origin",
+      headers: { "Content-Type": "application/x-www-form-urlencoded; charset=UTF-8" },
+      body: body.toString()
+    }).then(function (res) { return res.json(); }).then(function (data) {
+      if (data && data.success && data.data && data.data.url) {
+        window.location.href = data.data.url;
+        return;
+      }
+      a.removeAttribute("aria-busy");
+    }).catch(function () { a.removeAttribute("aria-busy"); });
+  });
+})();
+</script>
+JS;
 }

@@ -1595,6 +1595,42 @@ body.admin-bar .saved-movie-poster {
   line-height: 1.4;
 }
 
+.abh-beyond-wait {
+  margin: 12px 0 2px;
+}
+
+.abh-beyond-bar {
+  height: 4px;
+  border-radius: 999px;
+  overflow: hidden;
+  background: rgba(212, 139, 31, 0.18);
+}
+
+.abh-beyond-bar span {
+  display: block;
+  width: 38%;
+  height: 100%;
+  border-radius: inherit;
+  background: #d48b1f;
+  animation: abh-beyond-slide 1.15s ease-in-out infinite;
+}
+
+@keyframes abh-beyond-slide {
+  0% {
+    transform: translateX(-130%);
+  }
+  100% {
+    transform: translateX(280%);
+  }
+}
+
+.abh-beyond-wait-copy {
+  margin: 8px 0 0;
+  font-size: 0.82rem;
+  line-height: 1.35;
+  color: #6b7c86;
+}
+
 .abh-beyond-mlt {
   margin: 8px 0 0;
 }
@@ -2625,38 +2661,6 @@ body.single-movie .content-area {
   width: 100%;
 }
 
-.movie-page-fb .movie-page-watch,
-.movie-page-fb .abh-justwatch {
-  margin: 0;
-}
-
-.movie-page-tmdb .abh-beyond {
-  margin: 0;
-  padding: 22px 24px 18px;
-  background: #fff;
-  border-radius: 20px;
-  border: 1px solid rgba(0, 0, 0, 0.08);
-}
-
-.movie-page-tmdb .abh-beyond-mlt-list {
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-}
-
-.movie-page-fb .abh-discs,
-.movie-page-tmdb .abh-discs {
-  margin: 0;
-  padding: 22px 24px 18px;
-  background: #fff;
-  border-radius: 20px;
-  border: 1px solid rgba(0, 0, 0, 0.08);
-  overflow: visible;
-}
-
-.movie-page-fb .abh-disc-list,
-.movie-page-tmdb .abh-disc-list {
-  grid-template-columns: 1fr;
-}
-
 .movie-page-columns {
   display: grid !important;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
@@ -2666,9 +2670,76 @@ body.single-movie .content-area {
   float: none !important;
 }
 
+.movie-page-columns:not(:has(> .movie-page-side)),
+.movie-page-columns:not(:has(> .movie-page-main)) {
+  grid-template-columns: 1fr;
+}
+
+.movie-page-main,
+.movie-page-side {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  min-width: 0;
+}
+
+.movie-page-watch {
+  grid-area: watch;
+  margin: 0;
+  min-width: 0;
+}
+
+.movie-page-columns .abh-beyond {
+  grid-area: beyond;
+  margin: 0;
+  padding: 22px 24px 18px;
+  background: #fff;
+  border-radius: 20px;
+  border: 1px solid rgba(0, 0, 0, 0.08);
+  min-width: 0;
+}
+
+.movie-page-columns .abh-beyond .abh-beyond-mlt-list {
+  grid-template-columns: repeat(var(--abh-wtd-n, 4), minmax(0, 1fr));
+  max-width: min(100%, calc(var(--abh-wtd-n, 4) * 7.25rem));
+}
+
+.movie-page-columns .abh-discs {
+  grid-area: discs;
+  margin: 0;
+  padding: 22px 24px 18px;
+  background: #fff;
+  border-radius: 20px;
+  border: 1px solid rgba(0, 0, 0, 0.08);
+  overflow: visible;
+  min-width: 0;
+}
+
+.movie-page-columns .abh-discs .abh-disc-list {
+  grid-template-columns: 1fr;
+}
+
+.movie-page-fb {
+  grid-area: writeup;
+  min-width: 0;
+  margin: 0;
+}
+
+.movie-page-fb--full {
+  margin: 24px 0 0;
+  max-width: none;
+}
+
+.movie-page-tmdb {
+  grid-area: about;
+  min-width: 0;
+  margin: 0;
+}
+
 .movie-page-columns--fb-only,
 .movie-page-columns--tmdb-only {
   grid-template-columns: 1fr !important;
+  grid-template-areas: none;
   max-width: none;
 }
 
@@ -2685,20 +2756,7 @@ body.single-movie .content-area {
   float: none !important;
   width: auto !important;
   max-width: 100%;
-  display: flex !important;
-  flex-direction: column;
-  gap: 24px;
-  overflow: visible;
-}
-
-.movie-page-fb .movie-page-watch,
-.movie-page-fb .abh-justwatch {
-  overflow: visible;
-}
-
-/* Allow open edition forms to spill; keep closed layout clipped. */
-.movie-page-fb:has(details[open]),
-.movie-page-tmdb:has(details[open]) {
+  display: block !important;
   overflow: visible;
 }
 
@@ -3332,6 +3390,12 @@ p.form-submit {
   margin: 4px 0 0;
 }
 
+.movie-page-tmdb .movie-editorial-images {
+  margin: 18px 0 0;
+  aspect-ratio: 1 / 1;
+  grid-template-rows: 1fr 1fr;
+}
+
 .movie-page-fb .movie-editorial,
 .single-movie .movie-page-fb .movie-editorial {
   margin-bottom: 16px;
@@ -3505,6 +3569,14 @@ p.form-submit {
   margin: 14px 0 0;
 }
 
+.abh-disc-more {
+  margin: 10px 0 0;
+}
+
+.abh-disc-more .abh-disc-list {
+  margin-top: 8px;
+}
+
 .movie-writeup-sources {
   container-type: inline-size;
 }
@@ -3521,7 +3593,8 @@ p.form-submit {
 }
 
 .movie-credits-more summary,
-.movie-writeup-sources summary {
+.movie-writeup-sources summary,
+.abh-disc-more summary {
   cursor: pointer;
   display: inline-flex;
   align-items: center;
@@ -3536,12 +3609,14 @@ p.form-submit {
 }
 
 .movie-credits-more summary::-webkit-details-marker,
-.movie-writeup-sources summary::-webkit-details-marker {
+.movie-writeup-sources summary::-webkit-details-marker,
+.abh-disc-more summary::-webkit-details-marker {
   display: none;
 }
 
 .movie-credits-more summary::after,
-.movie-writeup-sources summary::after {
+.movie-writeup-sources summary::after,
+.abh-disc-more summary::after {
   content: "";
   width: 0.4em;
   height: 0.4em;
@@ -3552,14 +3627,17 @@ p.form-submit {
 }
 
 .movie-credits-more[open] summary::after,
-.movie-writeup-sources[open] summary::after {
+.movie-writeup-sources[open] summary::after,
+.abh-disc-more[open] summary::after {
   transform: rotate(225deg) translateY(-0.05em);
 }
 
 .movie-credits-more summary:hover,
 .movie-credits-more summary:focus,
 .movie-writeup-sources summary:hover,
-.movie-writeup-sources summary:focus {
+.movie-writeup-sources summary:focus,
+.abh-disc-more summary:hover,
+.abh-disc-more summary:focus {
   color: #2A4657;
 }
 
@@ -5674,8 +5752,19 @@ body.abh-profile .content-area {
   .movie-page-columns--fb-only,
   .movie-page-columns--tmdb-only {
     grid-template-columns: 1fr;
+    grid-template-areas:
+      "watch"
+      "beyond"
+      "discs"
+      "writeup"
+      "about";
     gap: 12px;
     max-width: none;
+  }
+
+  .movie-page-main,
+  .movie-page-side {
+    display: contents;
   }
 
   .abh-profile-head {
