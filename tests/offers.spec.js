@@ -123,6 +123,9 @@ test.describe('offers', () => {
     expect(beyond.blocked_count).toBeGreaterThan(0);
     expect(beyond.current_countries).toEqual(expect.arrayContaining(['France', 'United Kingdom']));
     expect(beyond.has_wtd).toBe(true);
+    expect(beyond.has_wtd_sub).toBe(true);
+    expect(beyond.wtd_title_class).toBe(true);
+    expect(beyond.wtd_empty_class).toBe(true);
     expect(beyond.has_france).toBe(true);
     expect(beyond.has_this_film).toBe(true);
     expect(beyond.has_mlt).toBe(true);

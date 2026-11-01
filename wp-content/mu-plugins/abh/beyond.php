@@ -312,7 +312,8 @@ function abh_beyond_markup( $beyond ) {
 		return '';
 	}
 	$html  = '<div class="abh-beyond">';
-	$html .= '<p class="abh-beyond-title">What they don&#8217;t want you to see</p>';
+	$html .= '<p class="abh-justwatch-title">What they don&#8217;t want you to see</p>';
+	$html .= '<p class="abh-justwatch-empty">Similar movies only streaming in other territories</p>';
 	$html .= abh_beyond_blocked_markup( $beyond['blocked'] );
 	$html .= '</div>';
 	return $html;
