@@ -2651,6 +2651,13 @@ body.single-movie .content-area {
   overflow: hidden;
 }
 
+/* The watch card (and its geo-blocked rail) lives in the left column on both
+   catalog and writeup pages. Do not let the column's overflow clip it. */
+.movie-page-fb .movie-page-watch,
+.movie-page-fb .abh-justwatch {
+  overflow: visible;
+}
+
 /* Allow open edition forms to spill; keep closed layout clipped. */
 .movie-page-fb:has(details[open]),
 .movie-page-tmdb:has(details[open]) {

@@ -5,11 +5,28 @@ if ( ! defined( 'ABSPATH' ) ) {
 
 if ( ! function_exists( 'abh_movie_tmdb_id' ) ) {
 function abh_movie_tmdb_id() {
-	if ( ! is_singular( "movie" ) ) {
-		return "";
+	$id = 0;
+	if ( is_singular( 'movie' ) ) {
+		$id = (int) get_queried_object_id();
 	}
-	$tmdb = get_post_field( "post_name", get_queried_object_id() );
-	return preg_match( "/^[0-9]+$/", $tmdb ) ? $tmdb : "";
+	if ( $id < 1 ) {
+		$id = (int) get_the_ID();
+	}
+	if ( $id < 1 ) {
+		return '';
+	}
+	// Writeups keep a public slug in meta and may not have a numeric post_name.
+	// Catalog pages usually do. cf_tmdb_id is the shared source of truth so
+	// Where to watch and "What they don't want you to see" resolve the same
+	// film on both page types.
+	if ( function_exists( 'abh_tmdb_id_from_movie' ) ) {
+		$tmdb = (int) abh_tmdb_id_from_movie( $id );
+		if ( $tmdb > 0 ) {
+			return (string) $tmdb;
+		}
+	}
+	$slug = (string) get_post_field( 'post_name', $id );
+	return preg_match( '/^[0-9]+$/', $slug ) ? $slug : '';
 }
 }
 
