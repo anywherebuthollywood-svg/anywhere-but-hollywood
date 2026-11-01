@@ -83,9 +83,12 @@ test.describe('watch country menu', () => {
     await expect(summary).toBeFocused();
 
     // The open menu folds away on an outside click, like the header menus.
+    // Scoped to the watch card's own title: the geo-blocked rail is rendered
+    // inside this section and borrows the same title class, so a bare click is
+    // two elements.
     await summary.click();
     await expect(menu).toHaveJSProperty('open', true);
-    await page.locator('.abh-justwatch-title').click();
+    await page.locator('.abh-justwatch > .abh-justwatch-title').click();
     await expect(menu).toHaveJSProperty('open', false);
   });
 

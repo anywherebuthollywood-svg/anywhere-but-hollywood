@@ -455,6 +455,14 @@ if ( $action === 'probe' ) {
 	}
 	$encoded = wp_json_encode( $data );
 
+	// The endpoint clamps to 24, which is right for a row and too short to see a
+	// tie at rank 25, so read the ranker directly for the order and keep the
+	// endpoint's answer for what is in the row. It is also what says whether the
+	// ranking reaches a neighbour at all: the row is twelve tiles and its edge
+	// collects ties as the catalog grows, so being in the row is a display
+	// decision where being reached is not.
+	$deep = abh_taste_rank( $profile, 120 );
+
 	// The catalog case, when the fixture films exist: a deep list so position is
 	// observable, the row the member actually sees, the tie pair's order, and
 	// whether a draft writeup stays shut.
@@ -462,10 +470,6 @@ if ( $action === 'probe' ) {
 	$fixture = abh_taste_test_fixture_ids();
 	if ( count( $fixture ) === 5 ) {
 		list( $source_id, $neighbour_id, $written_id, $bare_id, $draft_id ) = $fixture;
-		// The endpoint clamps to 24, which is right for a row and too short to
-		// see a tie at rank 25, so read the ranker directly for the order and
-		// keep the endpoint's answer for what is in the row.
-		$deep   = abh_taste_rank( $profile, 120 );
 		$by_id  = array();
 		$order  = array();
 		$scores = array();
@@ -519,6 +523,9 @@ if ( $action === 'probe' ) {
 			'ok'            => true,
 			'items'         => $items,
 			'count'         => count( $items ),
+			// The ranker's own answer, so a neighbour that lost a tie at the
+			// row's edge still shows up as reached.
+			'deep_ids'      => array_map( 'intval', wp_list_pluck( $deep, 'id' ) ),
 			'signals'       => array_map( 'intval', $data['signals'] ),
 			'basis'         => (string) $data['basis'],
 			'ms'            => $elapsed,

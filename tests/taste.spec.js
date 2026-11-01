@@ -59,13 +59,17 @@ test.describe('taste', () => {
     expect(probe.count).toBe(12);
     expect(probe.leak).toBe(false);
 
-    // A film with four genres in common with the seeds must be in the row, and
-    // nothing the member already owns or rated may be.
+    // A film with four genres in common with the seeds must be reached by the
+    // ranker, and nothing the member already owns or rated may be in the row.
+    // The row is twelve tiles; a neighbour that ties at its edge is still
+    // reached, so the neighbour is looked for in a deeper cut of the same
+    // ranking rather than at rank twelve.
     expect(seed.expected_shared_genres).toBeGreaterThanOrEqual(2);
+    expect(probe.deep_ids).toContain(seed.expected_id);
     const ids = probe.items.map((item) => item.id);
-    expect(ids).toContain(seed.expected_id);
     probe.library_ids.forEach((id) => {
       expect(ids).not.toContain(id);
+      expect(probe.deep_ids).not.toContain(id);
     });
 
     expect(probe.items[0].reason).toMatch(/^Because you (rated|watched)/);

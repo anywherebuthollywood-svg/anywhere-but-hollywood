@@ -27,6 +27,11 @@ function abh_test_trailer_json( $payload ) {
 /**
  * First published movie that renders a two-column page (indexable writeup).
  *
+ * The pool is films that already carry prose, not simply the newest films:
+ * catalogue pages are made in bulk (search, the geo-blocked rail, the
+ * discovery cron), so the newest eighty posts are catalog and would push
+ * every writeup past the limit.
+ *
  * @return int
  */
 function abh_test_trailer_pick_movie() {
@@ -39,6 +44,13 @@ function abh_test_trailer_pick_movie() {
 			'no_found_rows'          => true,
 			'ignore_sticky_posts'    => true,
 			'update_post_term_cache' => false,
+			'meta_query'             => array(
+				array(
+					'key'     => 'abh_editorial',
+					'value'   => '',
+					'compare' => '!=',
+				),
+			),
 		)
 	);
 	foreach ( $q->posts as $id ) {
