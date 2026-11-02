@@ -3889,9 +3889,19 @@ function abh_disc_markup( $movie_id = 0 ) {
 			}
 		}
 	};
-	if ( ! $in_print && $older ) {
-		$in_print = $older;
-		$older    = array();
+	// Two editions sit above the fold, not one: a film that exists on both a
+	// DVD and a Blu-ray should say so before the reader opens anything, and it
+	// is the second card that tells them which of the two to look for. The
+	// bench fills in-print first, so capping it never buries a disc you could
+	// still buy behind one you could only find used.
+	$shown  = array();
+	$folded = array();
+	foreach ( array_merge( $in_print, $older ) as $disc ) {
+		if ( count( $shown ) < 2 ) {
+			$shown[] = $disc;
+		} else {
+			$folded[] = $disc;
+		}
 	}
 	if ( ! $discs && ! $ebay_earlier ) {
 		$empty = 'No DVD, Blu-ray, or other disc editions listed yet.';
@@ -3899,9 +3909,9 @@ function abh_disc_markup( $movie_id = 0 ) {
 			$empty .= ' Add one if you own it.';
 		}
 		$html .= '<p class="abh-discs-empty">' . esc_html( $empty ) . '</p>';
-	} elseif ( $in_print ) {
+	} elseif ( $shown ) {
 		$html .= '<div class="abh-disc-list">';
-		$append_cards( $in_print );
+		$append_cards( $shown );
 		$html .= "</div>";
 	}
 	$toolbar  = '<div class="abh-disc-toolbar">';
@@ -3915,20 +3925,21 @@ function abh_disc_markup( $movie_id = 0 ) {
 		$toolbar .= '<a class="abh-disc-correct abh-discs-login" href="' . esc_url( $login ) . '">Sign in to add or correct an edition</a>';
 	}
 	$toolbar .= "</div>";
-	// Adding and correcting travel with the older pressings, so they live under
-	// More editions whenever the film has an edition to group them with. A film
-	// with nothing listed has no fold to fall behind: the toolbar is the card,
-	// and the guest's invitation or the member's Add an edition form is what a
-	// visitor came for, so it shows without opening anything.
+	// Adding and correcting travel with everything past the first two editions,
+	// so they live under More editions whenever the film has an edition to
+	// group them with. A film with nothing listed has no fold to fall behind:
+	// the toolbar is the card, and the guest's invitation or the member's Add
+	// an edition form is what a visitor came for, so it shows without opening
+	// anything.
 	$has_editions = $discs || $ebay_earlier;
 	$more_open    = $open !== "" ? " open" : "";
 	if ( $has_editions ) {
 		$html .= '<details class="abh-disc-more"' . $more_open . ">";
 		$html .= "<summary>More editions</summary>";
 	}
-	if ( $older || $ebay_earlier ) {
+	if ( $folded || $ebay_earlier ) {
 		$html .= '<div class="abh-disc-list">';
-		$append_cards( $older );
+		$append_cards( $folded );
 		if ( $ebay_earlier ) {
 			$html .= abh_ebay_earlier_link_html( $movie_id );
 		}
