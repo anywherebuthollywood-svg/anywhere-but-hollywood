@@ -253,8 +253,8 @@ function abh_library_actions_markup() {
 		}
 	}
 	$add    = '<button type="button" class="abh-submit button abh-library-add abh-gold-hover">Save to library</button>';
-	$button = '<button type="button" class="abh-submit button abh-remove-library">Remove from library</button>';
-	$visit  = '<a class="abh-submit button abh-visit-library abh-gold-hover" href="' . esc_url( $entry_url ) . '">View Entry</a>';
+	$button = '<button type="button" class="abh-remove-library abh-library-remove-link">Remove</button>';
+	$visit  = '<a class="abh-submit button abh-visit-library abh-gold-hover" href="' . esc_url( $entry_url ) . '">View entry</a>';
 	$add_h  = $in_library ? ' hidden' : '';
 	$rem_h  = $in_library ? '' : ' hidden';
 	// A rating lives in the private journal, so a writeup never shows the rating
@@ -282,7 +282,7 @@ function abh_library_actions_markup() {
 		$stars .= '<span class="abh-rate-label">Rate this film</span>';
 		$stars .= '</div>';
 	}
-	return '<div class="abh-library-actions is-ready">' . $stars . '<span class="abh-library-add-wrap"' . $add_h . '>' . $add . '</span><span class="abh-library-remove-wrap"' . $rem_h . '>' . $button . $visit . "</span></div>";
+	return '<div class="abh-library-actions is-ready">' . $stars . '<span class="abh-library-add-wrap"' . $add_h . '>' . $add . '</span><span class="abh-library-remove-wrap"' . $rem_h . '>' . $visit . $button . "</span></div>";
 }
 }
 
@@ -691,8 +691,7 @@ body.single-movie .abh-library-actions button.abh-submit.button{
   margin-bottom:0!important;
 }
 @media (max-width:63.9375em){
-.movie-actions{display:grid;grid-template-columns:1fr;gap:8px;margin-top:10px;padding-top:10px;}
-.movie-actions .abh-submit.button,
+.movie-actions{display:flex;flex-wrap:wrap;align-items:center;gap:10px 12px;margin-top:10px;padding-top:10px;}
 body.single-movie .abh-library-actions a.abh-submit.button,
 body.single-movie .abh-library-actions button.abh-submit.button{
   display:flex!important;
@@ -713,16 +712,9 @@ body.single-movie .abh-library-actions button.abh-submit.button{
   filter:none!important;
   text-decoration:none!important;
 }
-.movie-actions .abh-submit.button:hover,
-.movie-actions .abh-submit.button:focus,
-.movie-actions .abh-gold-hover:hover,
-.movie-actions .abh-gold-hover:focus{
-  background:transparent!important;
-  border-color:#C98C28!important;
-  color:#2A4657!important;
-  box-shadow:none!important;
-  transform:none!important;
-  filter:none!important;
+.movie-actions .abh-submit.button.abh-gold-hover,
+.movie-actions .abh-gold-hover{
+  width:auto;
 }
 /* The transparent outline above is for the secondary controls. The gold CTA
    (Save to library / View Entry) keeps its own treatment: the rule
@@ -895,6 +887,7 @@ html[data-abh-theme="dark"] #abh-library-journal-modal .abh-library-journal > bu
 @media (max-width:768px){
 body.single-movie .abh-library-actions{margin:0 0 8px!important;gap:8px;justify-content:flex-start}
 body.single-movie .abh-library-add-wrap,body.single-movie .abh-library-remove-wrap{width:100%;flex-direction:column;gap:8px}
+.movie-page-hero .abh-library-add-wrap,.movie-page-hero .abh-library-remove-wrap{width:auto;flex-direction:row;align-items:center;gap:12px}
 body.single-movie .abh-library-actions a.abh-submit.button,body.single-movie .abh-library-actions button.abh-submit.button{margin:0!important}
 body.single-movie .abh-justwatch{margin:8px 0 0!important;padding:10px 12px 8px!important}
 body.single-movie .movie-page-tmdb .abh-justwatch{margin:8px 0 0!important;padding:8px 0 0!important}

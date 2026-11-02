@@ -223,7 +223,9 @@ test.describe('member', () => {
     await expect(page.getByRole('button', { name: 'Save to library' })).toBeVisible();
     await expect(page.locator('details.abh-disc-add summary')).toHaveText('Add an edition');
     await addToLibrary(page);
-    await expect(page.locator('.abh-remove-library')).toHaveText('Remove from library');
+    // The secondary control is a quiet link now, not a second button, so it
+    // reads "Remove" beside the gold "View entry".
+    await expect(page.locator('.abh-remove-library')).toHaveText('Remove');
     await page.getByRole('link', { name: 'View Entry' }).click();
     await expect(page).toHaveURL(/\/library\/entry\/\d+\/?$/);
     // The entry page binds its Remove entry dialog on DOMContentLoaded, so wait for
@@ -246,7 +248,10 @@ test.describe('member', () => {
     await expect(page.locator('.movie-rating [role="img"]')).toHaveAttribute('aria-label', 'Not rated');
     await expect(page.locator('.movie-rating .abh-avg-stars-empty svg')).toHaveCount(5);
 
-    await page.getByRole('button', { name: 'Remove entry' }).click();
+    // The entry page's own control is the quiet "Remove" link too; it opens the
+    // dialog whose confirm button still says "Remove entry".
+    await expect(page.locator('.abh-remove-library')).toHaveText('Remove');
+    await page.locator('.abh-remove-library').click();
     await expect(page.locator('#abh-remove-title')).toHaveText('Remove from library?');
     await page.locator('#abh-remove-confirm .abh-confirm-ok').click();
     await expect(page).toHaveURL(/\/library\/?(\?|$)/);

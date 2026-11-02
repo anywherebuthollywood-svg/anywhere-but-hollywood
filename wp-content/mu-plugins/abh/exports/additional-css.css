@@ -55,6 +55,204 @@ body.admin-bar header#masthead {
 /* ============================================================
    POSTER HERO
 ============================================================ */
+.movie-page-hero {
+  display: grid;
+  grid-template-columns: 210px minmax(0, 1fr);
+  align-items: stretch;
+  max-width: 1080px;
+  margin: 0 auto 24px;
+  width: 100%;
+  overflow: hidden;
+  border-radius: 12px;
+  background: #0b1620;
+  float: none !important;
+}
+
+.movie-page-hero .poster-hero {
+  position: relative;
+  width: 100% !important;
+  min-width: 0;
+  min-height: 0 !important;
+  max-height: none !important;
+  aspect-ratio: 2 / 3;
+  margin: 0;
+  padding: 0;
+  background: #0b1620;
+  border-radius: 0;
+}
+
+.movie-page-hero .poster-hero img.poster-hero-blur {
+  display: none !important;
+}
+
+.movie-page-hero .poster-hero img:not(.poster-hero-blur),
+body.single-movie .movie-page-hero .poster-hero img:not(.poster-hero-blur) {
+  position: absolute;
+  inset: 0;
+  width: 100% !important;
+  height: 100% !important;
+  max-height: none !important;
+  max-width: none !important;
+  object-fit: cover !important;
+  box-shadow: none;
+  border-radius: 0;
+}
+
+.movie-page-hero-bar {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-start;
+  gap: 14px;
+  min-width: 0;
+  padding: 22px 28px 22px 24px;
+  background: #162129;
+}
+
+.movie-page-hero-identity {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.movie-page-hero-toolbar {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+}
+
+.movie-page-hero-tools {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 12px;
+  width: 100%;
+}
+
+.movie-page-hero .movie-page-heading {
+  margin: 0;
+}
+
+.movie-page-hero .movie-page-title {
+  font-size: clamp(1.45rem, 2.4vw, 2.05rem);
+  line-height: 1.15;
+}
+
+.movie-page-hero .movie-year {
+  white-space: nowrap;
+  font-size: 0.72em;
+  font-weight: 500;
+  color: #b7c6d0;
+}
+
+.movie-page-hero .movie-page-tagline {
+  margin: 0;
+  max-width: 40rem;
+  color: #c3d2dc;
+  font-style: italic;
+  font-size: 1.02rem;
+  line-height: 1.4;
+}
+
+.movie-page-hero .movie-page-title {
+  color: #eef4f8;
+}
+
+.movie-page-hero .abh-avg-rating,
+.movie-page-hero .abh-library-actions {
+  margin: 0;
+  width: auto;
+}
+
+body.single-movie .movie-page-hero .abh-library-actions {
+  width: auto;
+  margin: 0;
+  justify-content: flex-start;
+  align-items: center;
+  gap: 8px 14px;
+}
+
+.movie-page-hero .abh-library-add-wrap,
+.movie-page-hero .abh-library-remove-wrap {
+  width: auto;
+  flex-direction: row;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 12px;
+}
+
+.movie-page-hero button.abh-remove-library,
+.movie-page-hero .abh-library-remove-link {
+  appearance: none !important;
+  display: inline-flex !important;
+  align-items: center;
+  width: auto !important;
+  min-height: 40px !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  background: none !important;
+  box-shadow: none !important;
+  transform: none !important;
+  filter: none !important;
+  color: #8aa0ae !important;
+  font: inherit !important;
+  font-size: .88rem !important;
+  font-weight: 600 !important;
+  line-height: 1 !important;
+  text-decoration: underline !important;
+  text-underline-offset: 3px !important;
+  cursor: pointer;
+}
+
+.movie-page-hero button.abh-remove-library:hover,
+.movie-page-hero button.abh-remove-library:focus,
+.movie-page-hero .abh-library-remove-link:hover,
+.movie-page-hero .abh-library-remove-link:focus {
+  background: none !important;
+  border: 0 !important;
+  box-shadow: none !important;
+  transform: none !important;
+  color: #e8c27a !important;
+}
+
+.movie-page-hero .movie-page-hero-meta {
+  margin: 0;
+  max-width: 42rem;
+  color: #8aa0ae;
+  font-size: .88rem;
+  line-height: 1.4;
+}
+
+.movie-page-hero .abh-movie-share {
+  margin: 0;
+  text-align: left;
+}
+
+.movie-page-hero .abh-movie-share-list {
+  justify-content: flex-start;
+}
+
+.movie-page-hero .abh-rate-label,
+.movie-page-hero .abh-avg-rating {
+  color: #c3d2dc;
+}
+
+.movie-page-hero:has(.poster-hero.is-playing:not(.is-floating)) {
+  grid-template-columns: 1fr;
+}
+
+.movie-page-hero:has(.poster-hero.is-playing:not(.is-floating)) .movie-page-hero-bar {
+  display: none;
+}
+
+.movie-page-hero .poster-hero.is-playing:not(.is-floating) {
+  width: 100%;
+  max-width: none;
+  padding: 0;
+}
+
 .poster-hero {
   position: relative;
   isolation: isolate;
@@ -224,9 +422,17 @@ body.single-movie .post-thumbnail {
 
 /* ============================================================
    MENU-BAR MOVIE SEARCH
-   Header widget shows Movie Details (form 6). Compact version
-   sits in Magazinely's black menu bar.
+   Header widget shows Movie Details (form 6). The compact version
+   rides in the gold invite ring, and the band that used to paint
+   Magazinely's black menu bar behind it stays unpainted now that
+   the nav lives inside the ring: the ring sits on the page's own
+   background, with the strip either side of the search pill left
+   transparent instead of black.
 ============================================================ */
+.navigation-outer-wrapper {
+  background: transparent !important;
+  box-shadow: none !important;
+}
 .header-right-widget-area.nav-movie-search,
 .nav-movie-search {
   width: 380px;
@@ -894,13 +1100,13 @@ button.abh-submit.button:active {
 body.single-movie .abh-library-actions {
   display: flex;
   flex-wrap: wrap;
-  justify-content: center;
+  justify-content: flex-start;
   align-items: center;
   gap: 10px;
   float: none !important;
   width: 100%;
-  margin: 0 0 14px;
-  text-align: center;
+  margin: 0;
+  text-align: left;
 }
 
 body.single-movie .abh-library-add-wrap,
@@ -3892,25 +4098,46 @@ body.single-movie .movie-writeup-sources li a:focus {
   color: #D48B1F;
 }
 
-/* Secondary action: outline (pairs with gold primary abh-submit.button). */
-.movie-actions button.abh-submit.button.abh-remove-library,
-body.single-movie .abh-library-actions button.abh-remove-library {
-  background: #fff !important;
-  color: #2A4657 !important;
-  border: 1px solid rgba(42, 70, 87, 0.28) !important;
-  box-shadow: none !important;
-  transform: none !important;
+.movie-actions .abh-submit.button {
+  margin: 0 !important;
+  display: inline-flex !important;
+  align-items: center;
+  line-height: 1 !important;
 }
 
-.movie-actions button.abh-submit.button.abh-remove-library:hover,
-.movie-actions button.abh-submit.button.abh-remove-library:focus,
-body.single-movie .abh-library-actions button.abh-remove-library:hover,
-body.single-movie .abh-library-actions button.abh-remove-library:focus {
-  border-color: #C98C28 !important;
-  color: #2A4657 !important;
-  background: #fff !important;
-  transform: none !important;
+.movie-actions .abh-library-remove-link,
+.movie-actions button.abh-remove-library {
+  appearance: none !important;
+  display: inline-flex !important;
+  align-items: center;
+  width: auto !important;
+  min-height: 0 !important;
+  margin: 0 !important;
+  padding: 12px 0 !important;
+  border: 2px solid transparent !important;
+  border-radius: 0 !important;
+  background: none !important;
   box-shadow: none !important;
+  transform: none !important;
+  color: #8aa0ae !important;
+  font: inherit !important;
+  font-size: 16px !important;
+  font-weight: 600 !important;
+  line-height: 1 !important;
+  text-decoration: underline !important;
+  text-underline-offset: 3px !important;
+  cursor: pointer;
+}
+
+.movie-actions .abh-library-remove-link:hover,
+.movie-actions .abh-library-remove-link:focus,
+.movie-actions button.abh-remove-library:hover,
+.movie-actions button.abh-remove-library:focus {
+  background: none !important;
+  border: 0 !important;
+  box-shadow: none !important;
+  transform: none !important;
+  color: #e8c27a !important;
 }
 
 .library-remove-link {
@@ -5821,6 +6048,24 @@ body.abh-profile .content-area {
     flex: 0 0 auto;
     padding: 0 7px;
     font-size: 0.68rem;
+  }
+
+  .movie-page-hero {
+    grid-template-columns: 1fr;
+  }
+
+  .movie-page-hero .poster-hero {
+    width: 100% !important;
+    justify-content: center;
+    padding: 0;
+  }
+
+  .movie-page-hero .poster-hero {
+    min-height: 320px;
+  }
+
+  .movie-page-hero-bar {
+    padding: 16px 18px 18px;
   }
 
   .movie-page-avail,

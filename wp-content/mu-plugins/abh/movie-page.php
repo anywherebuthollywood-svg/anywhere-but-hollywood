@@ -760,33 +760,67 @@ function abh_tmdb_attribution_markup( $variant = 'block' ) {
 }
 }
 
+if ( ! function_exists( 'abh_movie_page_chrome' ) ) {
+function abh_movie_page_chrome() {
+	$title = abh_movie_cf( "movie_name" );
+	$year  = abh_movie_cf( "release_year" );
+	$html  = '<div class="movie-page-hero-identity">';
+	if ( $title !== "" ) {
+		$html .= '<div class="movie-page-heading">';
+		$html .= '<h1 class="movie-page-title">' . esc_html( $title );
+		if ( $year !== "" ) {
+			// Brackets the way the share text, the library cards and the old
+			// heading all print the year, so the title reads the same wherever
+			// it is picked up.
+			$html .= ' <span class="movie-year">(' . esc_html( $year ) . ")</span>";
+		}
+		$html .= "</h1></div>";
+	}
+	$tagline = abh_movie_cf( "tagline" );
+	if ( $tagline !== "" ) {
+		$html .= '<p class="movie-page-tagline">' . esc_html( $tagline ) . "</p>";
+	}
+	$html .= "</div>";
+	$meta     = array();
+	$director = abh_movie_cf( "director" );
+	if ( $director !== "" ) {
+		$meta[] = $director;
+	}
+	$runtime = abh_movie_cf( "runtime" );
+	if ( $runtime !== "" && $runtime !== "0" ) {
+		$meta[] = $runtime . " min";
+	}
+	$genres = abh_movie_cf( "genres" );
+	if ( $genres !== "" ) {
+		$meta[] = $genres;
+	}
+	if ( $meta ) {
+		$html .= '<p class="movie-page-hero-meta">' . esc_html( implode( " · ", $meta ) ) . "</p>";
+	}
+	$html  .= '<div class="movie-page-hero-toolbar">';
+	$tools  = abh_avg_rating_markup();
+	$tools .= function_exists( "abh_library_actions_markup" ) ? abh_library_actions_markup() : "";
+	if ( $tools !== "" ) {
+		$html .= '<div class="movie-page-hero-tools">' . $tools . "</div>";
+	}
+	if ( function_exists( 'abh_movie_share_markup' ) ) {
+		$html .= abh_movie_share_markup( (int) get_the_ID() );
+	}
+	$html .= "</div>";
+	return $html;
+}
+}
+
 if ( ! function_exists( 'abh_movie_page_body' ) ) {
 function abh_movie_page_body() {
 	$title   = abh_movie_cf( "movie_name" );
 	$year    = abh_movie_cf( "release_year" );
-	$tagline = abh_movie_cf( "tagline" );
 	$over    = abh_movie_cf( "overview" );
 	$runtime = abh_movie_cf( "runtime" );
 	$html    = '<div class="movie-page-layout">';
 	if ( function_exists( "abh_movie_previewing" ) && abh_movie_previewing() ) {
 		$html .= '<p class="abh-writeup-preview">Preview of the saved writeup. Visitors still see the catalog page.</p>';
 	}
-	if ( $title !== "" ) {
-		$html .= '<div class="movie-page-heading">';
-		$html .= '<h1 class="movie-page-title">' . esc_html( $title );
-		if ( $year !== "" ) {
-			$html .= ' <span class="movie-year">(' . esc_html( $year ) . ")</span>";
-		}
-		$html .= "</h1>";
-		if ( function_exists( 'abh_movie_share_markup' ) ) {
-			$html .= abh_movie_share_markup( (int) get_the_ID() );
-		}
-		$html .= '</div>';
-	} elseif ( function_exists( 'abh_movie_share_markup' ) ) {
-		$html .= abh_movie_share_markup( (int) get_the_ID() );
-	}
-	$html .= abh_avg_rating_markup();
-	$html .= function_exists( "abh_library_actions_markup" ) ? abh_library_actions_markup() : "";
 
 	$editorial     = function_exists( "abh_movie_editorial_html" ) ? abh_movie_editorial_html() : "";
 	$fb_images     = function_exists( "abh_movie_fb_images_html" ) ? abh_movie_fb_images_html( 0, 4 ) : "";
@@ -803,9 +837,6 @@ function abh_movie_page_body() {
 		}
 	}
 	$about = "";
-	if ( $tagline !== "" ) {
-		$about .= '<p class="movie-page-tagline">' . esc_html( $tagline ) . "</p>";
-	}
 	if ( ! $has_editorial && $over !== "" ) {
 		$about .= '<div class="movie-overview"><p>' . esc_html( $over ) . "</p></div>";
 	}
@@ -827,10 +858,6 @@ function abh_movie_page_body() {
 	$cast_rest  = $has_editorial ? array_slice( $cast_names, 5 ) : array();
 
 	$primary  = "";
-	$primary .= abh_movie_credit_row( "Directed by", abh_movie_cf( "director" ) );
-	if ( $runtime !== "" && $runtime !== "0" ) {
-		$primary .= abh_movie_credit_row( "Runtime", $runtime . " minutes" );
-	}
 	$primary .= abh_movie_credit_row( "Released", $released );
 	if ( $theatrical !== "" ) {
 		$primary .= abh_movie_credit_row( "US theatrical", $theatrical );
@@ -840,8 +867,10 @@ function abh_movie_page_body() {
 	$primary .= abh_movie_credit_row( "Starring", implode( ", ", $cast_head ) );
 
 	$more  = "";
-	$more .= abh_movie_credit_row( "Genres", abh_movie_cf( "genres" ) );
-	$more .= abh_movie_credit_row( "Language", abh_movie_cf( "spoken_languages" ) );
+	$language = abh_movie_cf( "spoken_languages" );
+	if ( $language !== "" && strcasecmp( $language, "No Language" ) !== 0 ) {
+		$more .= abh_movie_credit_row( "Language", $language );
+	}
 	$more .= abh_movie_credit_row( "Origin", abh_movie_cf( "origin_country" ) );
 	$more .= abh_movie_credit_row( "Studios", abh_movie_cf( "production_companies" ) );
 	$more .= abh_movie_credit_row( "Belongs to", abh_movie_cf( "collection_name" ) );
@@ -937,14 +966,17 @@ add_filter( "the_content", function ( $content ) {
 		}
 	}
 	if ( $poster !== "" && preg_match( '#<div class="poster-hero"[\s\S]*?</div>#', $content ) ) {
-		$content = preg_replace( '#<div class="poster-hero"[\s\S]*?</div>#', $poster, $content, 1 );
-	} elseif ( $poster !== "" && strpos( $content, "poster-hero" ) === false ) {
-		$content = $poster . '<div class="movie-form-spacer"></div>' . $content;
+		$content = preg_replace( '#<div class="poster-hero"[\s\S]*?</div>#', '', $content, 1 );
+	}
+	$chrome = function_exists( 'abh_movie_page_chrome' ) ? abh_movie_page_chrome() : '';
+	$hero   = '';
+	if ( $poster !== '' || $chrome !== '' ) {
+		$hero = '<div class="movie-page-hero">' . $poster . '<div class="movie-page-hero-bar">' . $chrome . '</div></div>';
 	}
 	if ( strpos( $content, "movie-page-layout" ) !== false ) {
-		return $content;
+		return $hero . $content;
 	}
-	return $poster . '<div class="movie-form-spacer"></div>' . abh_movie_page_body();
+	return $hero . abh_movie_page_body();
 }, 18 );
 
 add_action(
@@ -966,6 +998,11 @@ add_action(
 .movie-page-tmdb .abh-tmdb-credit,.movie-page-fb .abh-tmdb-credit{margin-top:1.1rem;}
 body.single-movie .poster-hero::before,.poster-hero::before{display:none!important}
 body.single-movie .poster-hero img.poster-hero-blur,.poster-hero img.poster-hero-blur{position:absolute!important;inset:0;z-index:0!important;width:100%!important;height:100%!important;max-width:none!important;max-height:none!important;object-fit:cover!important;transform:scale(1.2);filter:blur(28px) brightness(0.55);pointer-events:none;box-shadow:none!important;cursor:default}
+.movie-page-hero{display:grid!important;grid-template-columns:210px minmax(0,1fr);align-items:stretch;overflow:hidden;border-radius:12px}
+.movie-page-hero .poster-hero{position:relative;width:100%!important;min-height:0!important;max-height:none!important;aspect-ratio:2/3;padding:0;margin:0;background:#0b1620}
+.movie-page-hero .poster-hero img.poster-hero-blur{display:none!important}
+.movie-page-hero .poster-hero img:not(.poster-hero-blur){position:absolute;inset:0;width:100%!important;height:100%!important;max-height:none!important;max-width:none!important;object-fit:cover!important}
+@media (max-width:768px){.movie-page-hero{grid-template-columns:1fr}.movie-page-hero .poster-hero{min-height:320px!important}.movie-page-hero .poster-hero img:not(.poster-hero-blur){object-fit:cover!important}}
 .poster-hero .movie-trailer-play{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);z-index:2;margin:0;padding:0;border:0;background:transparent;cursor:pointer}
 .poster-hero .movie-trailer-badge{display:inline-flex;align-items:center;gap:.5rem;padding:.55rem 1rem;background:rgba(11,22,32,.82);color:#fff;font-weight:700;font-size:.95rem;border-radius:999px;box-shadow:0 2px 12px rgba(0,0,0,.35)}
 .poster-hero .movie-trailer-play:hover .movie-trailer-badge,.poster-hero .movie-trailer-play:focus-visible .movie-trailer-badge{background:rgba(11,22,32,.95)}
@@ -1039,7 +1076,13 @@ add_action(
 	// of the viewport and its home row at the top of the page.
 	function place(){
 		if(!floating){return;}
-		var column=(slot||floating.parentNode).getBoundingClientRect();
+		// The hero's parent is the column: the hero sits in the first cell of
+		// the poster grid now, so the slot holding its place is only as wide
+		// as that cell. Measure the parent, and fall back to the slot when the
+		// parent has no width of its own.
+		var holder=floating.parentNode||slot;
+		var column=holder.getBoundingClientRect();
+		if(!column.width&&slot){column=slot.getBoundingClientRect();}
 		var left=Math.round(column.left);
 		var right=Math.round(column.right);
 		var top=Math.round(barBottom()+10);

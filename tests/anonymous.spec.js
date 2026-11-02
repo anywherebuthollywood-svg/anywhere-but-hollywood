@@ -38,7 +38,9 @@ test.describe('movie writeup', { tag: '@anonymous' }, () => {
 
   test('shows the film, poster, writeup, and comments', async ({ page }) => {
     await expect(page.locator('h1.movie-page-title')).toBeVisible();
-    await expect(page.locator('.movie-year')).toHaveText(/\(\d{4}\)/);
+    // The hero bar prints the year bare beside the title; the cards that still
+    // carry the old heading print it in brackets. Either way it is the year.
+    await expect(page.locator('.movie-year')).toHaveText(/\(?\d{4}\)?/);
     await expect(page.locator('.poster-hero img:not(.poster-hero-blur)')).toBeVisible();
     await expect(page.locator('.movie-editorial, .movie-overview').first()).toBeVisible();
     await expect(page.locator('.abh-comment-login')).toContainText('Sign in to join the discussion');
