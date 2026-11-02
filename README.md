@@ -76,7 +76,11 @@ anywhere now says so: the offers payload carries `complete`, true only when the
 stored snapshot was fetched just now or is still fresh, so an empty answer can
 mean "nowhere" without a failed TMDB refresh claiming it, and the film page drops
 the country line and reads "No subscription, rental, or purchase options listed in
-any country right now"; the international watch-providers deploy remains
+any country right now" -- that sentence said "streaming" until
+`live-2026-11-02-subscription-copy`, which also changed the country version of
+it, on the grounds that the watch block already heads its subscription rows
+"Stream" and the sentence covers renting and buying too; the international
+watch-providers deploy remains
 `live-2026-10-31-intl-watch`, where each film's TMDB watch
 providers are stored per country, the watch block shows the visitor's own
 country first and a dropdown lists every other territory rather than capping
