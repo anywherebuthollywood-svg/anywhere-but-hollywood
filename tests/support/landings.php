@@ -156,7 +156,10 @@ function abh_test_landings_seed() {
 	$first  = $films[0];
 	$second = $films[1];
 	$today  = abh_landing_day();
-	$before = wp_date( 'Y-m-d', time() - DAY_IN_SECONDS );
+	// The day before, by the calendar: taking 24 hours off the clock lands on
+	// the same date across a daylight-saving change, which merges the second
+	// day into the first and makes the counts below wrong once a year.
+	$before = ( new DateTimeImmutable( $today, new DateTimeZone( 'UTC' ) ) )->modify( '-1 day' )->format( 'Y-m-d' );
 	$people = array(
 		'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',
 		'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb',

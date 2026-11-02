@@ -1429,7 +1429,7 @@ function abh_library_entry_markup( $row ) {
 	}
 	$html .= '<div class="movie-actions">';
 	$html .= '<button type="button" class="abh-submit button abh-library-edit abh-gold-hover" data-entry-id="' . (int) $row['id'] . '">Edit entry</button> ';
-	$html .= '<button type="button" class="abh-submit button abh-remove-library" data-entry-id="' . (int) $row['id'] . '">Remove entry</button>';
+	$html .= '<button type="button" class="abh-remove-library abh-library-remove-link" data-entry-id="' . (int) $row['id'] . '">Remove</button>';
 	$html .= '</div></div></div>';
 	return $html;
 }
@@ -1572,9 +1572,10 @@ add_action(
 		$css .= '.movie-actions button.abh-submit.button.abh-library-edit:hover{background:linear-gradient(180deg,#FFD67A 0%,#E1A33B 100%)!important;border-color:#C98C28!important;color:#2A4657!important;transform:translateY(-2px)!important;box-shadow:0 4px 10px rgba(0,0,0,.15)!important;}';
 		$css .= '.movie-actions button.abh-submit.button.abh-library-edit:focus,.movie-actions button.abh-submit.button.abh-library-edit:focus-visible{outline:none!important;}';
 		$css .= '.movie-actions button.abh-submit.button.abh-library-edit:focus:not(:hover){background:linear-gradient(180deg,#F4C15A 0%,#D48B1F 100%)!important;border-color:#B67818!important;transform:none!important;box-shadow:none!important;}';
-		$css .= '.movie-actions button.abh-submit.button.abh-remove-library{background:#fff!important;color:#2A4657!important;border:1px solid rgba(42,70,87,.28)!important;box-shadow:none!important;transform:none!important;}';
-		$css .= '.movie-actions button.abh-submit.button.abh-remove-library:hover,.movie-actions button.abh-submit.button.abh-remove-library:focus{border-color:#C98C28!important;color:#2A4657!important;background:#fff!important;box-shadow:none!important;transform:none!important;}';
-		$css .= '@media (max-width:63.9375em){.movie-actions{display:grid;grid-template-columns:1fr;gap:8px;margin-top:10px;padding-top:10px;}.movie-actions .abh-submit.button{display:flex!important;align-items:center;justify-content:center;width:100%;margin:0!important;box-sizing:border-box;padding:8px 10px!important;font-size:12px!important;line-height:1.2!important;min-height:0!important;background:transparent!important;color:#2A4657!important;border:1px solid rgba(42,70,87,.28)!important;box-shadow:none!important;transform:none!important;filter:none!important;text-decoration:none!important;}.movie-actions .abh-submit.button:hover,.movie-actions .abh-submit.button:focus,.movie-actions .abh-gold-hover:hover,.movie-actions .abh-gold-hover:focus{background:transparent!important;border-color:#C98C28!important;color:#2A4657!important;box-shadow:none!important;transform:none!important;filter:none!important;}}';
+		$css .= '.movie-actions .abh-submit.button{margin:0!important;display:inline-flex!important;align-items:center;line-height:1!important;}';
+		$css .= '.movie-actions .abh-library-remove-link,.movie-actions button.abh-remove-library{appearance:none!important;display:inline-flex!important;align-items:center;width:auto!important;min-height:0!important;margin:0!important;padding:12px 0!important;border:2px solid transparent!important;border-radius:0!important;background:none!important;box-shadow:none!important;transform:none!important;color:#8aa0ae!important;font:inherit!important;font-size:16px!important;font-weight:600!important;line-height:1!important;text-decoration:underline!important;text-underline-offset:3px!important;cursor:pointer;}';
+		$css .= '.movie-actions .abh-library-remove-link:hover,.movie-actions button.abh-remove-library:hover,.movie-actions .abh-library-remove-link:focus,.movie-actions button.abh-remove-library:focus{background:none!important;border:0!important;color:#e8c27a!important;box-shadow:none!important;transform:none!important;}';
+		$css .= '@media (max-width:63.9375em){.movie-actions{display:flex;flex-wrap:wrap;align-items:center;gap:10px 12px;margin-top:10px;padding-top:10px;}.movie-actions .abh-submit.button.abh-gold-hover{width:auto;}}';
 		$css .= '.library-toolbar-modes{display:inline-flex;align-items:center;gap:14px;flex:0 0 auto;padding-right:12px;margin-right:2px;border-right:1px solid #e2e8ec;}';
 		$css .= '.controls-bar-viewings{align-items:center;flex-wrap:wrap;}';
 		$css .= '.library-view-toggle{display:inline-flex;align-items:stretch;gap:0;border:0;border-radius:0;overflow:visible;background:transparent;flex:0 0 auto;height:40px;box-shadow:inset 0 -2px 0 #e7eef2;}';
