@@ -123,7 +123,9 @@ remains `live-2026-10-25-correct-icon`, the row-source deploy remains
 
 The film page opens on a poster-and-writing hero, and the header band that used to
 paint the menu bar is left unpainted round the gold invite ring: that deploy is
-`live-2026-11-02-hero-and-unpainted-band`. Both stylesheets are requested with a
+`live-2026-11-02-hero-and-unpainted-band`, and the save button's move from the
+right of the stars to directly beneath them is `live-2026-11-02-save-under-stars`.
+Both stylesheets are requested with a
 `?ver=` taken from the file's own mtime, so a deploy gives them new URLs and the
 old bytes stay at the edge under the old ones — but the HTML has to be purged for
 anything to ask for the new URL, which is why `additional-css.css` needs the same
