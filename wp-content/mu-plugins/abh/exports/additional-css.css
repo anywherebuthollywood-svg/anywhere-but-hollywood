@@ -164,12 +164,15 @@ body.single-movie .movie-page-hero .poster-hero img:not(.poster-hero-blur) {
   width: auto;
 }
 
+/* Stacked, not side by side: a member meets the stars they can tap, then the
+   button that saves them, both down the hero's left edge. */
 body.single-movie .movie-page-hero .abh-library-actions {
   width: auto;
   margin: 0;
+  flex-direction: column;
   justify-content: flex-start;
-  align-items: center;
-  gap: 8px 14px;
+  align-items: flex-start;
+  gap: 12px;
 }
 
 .movie-page-hero .abh-library-add-wrap,
