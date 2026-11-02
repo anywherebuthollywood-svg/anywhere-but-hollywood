@@ -75,7 +75,7 @@ remains `live-2026-10-31-nothing-anywhere`, where a film with nothing listed
 anywhere now says so: the offers payload carries `complete`, true only when the
 stored snapshot was fetched just now or is still fresh, so an empty answer can
 mean "nowhere" without a failed TMDB refresh claiming it, and the film page drops
-the country line and reads "No streaming, rental, or purchase options listed in
+the country line and reads "No subscription, rental, or purchase options listed in
 any country right now"; the international watch-providers deploy remains
 `live-2026-10-31-intl-watch`, where each film's TMDB watch
 providers are stored per country, the watch block shows the visitor's own

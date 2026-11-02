@@ -250,11 +250,11 @@ function abh_justwatch_markup( $tmdb, $title = "", $year = "", $with_beyond = tr
 	if ( $nowhere ) {
 		// Listed nowhere at all, so name no country: "not in the United States"
 		// would read as though the rest of the world had not been checked.
-		$html .= '<p class="abh-justwatch-empty abh-justwatch-empty--anywhere">No streaming, rental, or purchase options listed in any country right now.</p>';
+		$html .= '<p class="abh-justwatch-empty abh-justwatch-empty--anywhere">No subscription, rental, or purchase options listed in any country right now.</p>';
 	} else {
 		$html .= '<p class="abh-watch-country-name">' . esc_html( $home_name ) . "</p>";
 		if ( ! $groups ) {
-			$html .= '<p class="abh-justwatch-empty">No streaming, rental, or purchase options listed in ' . esc_html( $home_name ) . " right now.</p>";
+			$html .= '<p class="abh-justwatch-empty">No subscription, rental, or purchase options listed in ' . esc_html( $home_name ) . " right now.</p>";
 		} else {
 			$html .= abh_justwatch_render_groups( $groups, $home_link );
 		}
