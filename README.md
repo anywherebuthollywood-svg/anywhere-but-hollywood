@@ -120,6 +120,16 @@ remains `live-2026-10-25-correct-icon`, the row-source deploy remains
 `live-2026-10-22-row-links`, the sources deploy remains
 `live-2026-10-22-sources`, the watch providers and disc editions deploy remains
 `live-2026-10-22`, and the 19 October sources deploy remains `live-2026-10-19`.
+
+The film page opens on a poster-and-writing hero, and the header band that used to
+paint the menu bar is left unpainted round the gold invite ring: that deploy is
+`live-2026-11-02-hero-and-unpainted-band`. Both stylesheets are requested with a
+`?ver=` taken from the file's own mtime, so a deploy gives them new URLs and the
+old bytes stay at the edge under the old ones — but the HTML has to be purged for
+anything to ask for the new URL, which is why `additional-css.css` needs the same
+purge as the pages, and why a copy taken right after the purge can still be the
+old stylesheet for a moment.
+
 Run `bin/check-live-drift.sh` before each deploy: it is the gate, not a promise
 that every local change is already on Live. Deploying the folder is still unsafe:
 it can overwrite files this branch does not carry. Pushing the database is worse:
