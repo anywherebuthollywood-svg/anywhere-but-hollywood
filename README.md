@@ -79,7 +79,10 @@ the country line and reads "No subscription, rental, or purchase options listed 
 any country right now" -- that sentence said "streaming" until
 `live-2026-11-02-subscription-copy`, which also changed the country version of
 it, on the grounds that the watch block already heads its subscription rows
-"Stream" and the sentence covers renting and buying too; the international
+"Stream" and the sentence covers renting and buying too; the physical-media
+block on the film page lists its first two editions in the open, in-print
+ones first, and keeps the third onward behind More editions as of
+`live-2026-11-02-two-editions`, which used to show one; the international
 watch-providers deploy remains
 `live-2026-10-31-intl-watch`, where each film's TMDB watch
 providers are stored per country, the watch block shows the visitor's own
