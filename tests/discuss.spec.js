@@ -41,6 +41,13 @@ test('the front page opens with a We have to talk rail', { tag: '@anonymous' }, 
   // The heading trails off, because the rail is an invitation rather than a
   // finished thought -- the wrapper's “ is decoration, the ellipsis is copy.
   await expect(rail.locator('.abh-recent-discuss-title')).toHaveText('We have to talk…');
+  // The mark wears the heading's colour in both themes -- white on the dark
+  // panel, the heading's slate on the cream one -- rather than the panel's gold.
+  const mark = await rail.locator('.abh-recent-discuss-title').evaluate((h) => ({
+    mark: getComputedStyle(h, ':before').color,
+    text: getComputedStyle(h).color,
+  }));
+  expect(mark.mark).toBe(mark.text);
 
   const cards = rail.locator('.abh-recent-discuss-card');
   expect(await cards.count()).toBeGreaterThan(6);
