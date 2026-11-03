@@ -68,15 +68,38 @@ test('the front page opens with a We have to talk rail', { tag: '@anonymous' }, 
     expect(articlePaths, `${path} is on the feed already`).not.toContain(path);
   }
 
-  const catalogFirst = wpEval(
+  // The rail is a blend: catalog threads carry it and writeups sit in the gaps,
+  // because a page nobody has written about only earns a second comment if the
+  // first one is put in front of someone. Read it with nothing excluded, so the
+  // shape is visible even on a day the homepage's own posters would fill it.
+  const mix = wpEval(
     '$items=abh_recent_discussed_items(18,array()); $out=array(); foreach($items as $item){ $id=(int)$item["post_id"]; $out[]=array("path"=>wp_parse_url(get_permalink($id),PHP_URL_PATH),"catalog"=>function_exists("abh_movie_is_catalog")&&abh_movie_is_catalog($id)); } echo "\\nABH_JSON:" . wp_json_encode($out) . "\\n";'
   );
-  const firstCatalog = catalogFirst.findIndex((row) => !row.catalog);
-  const lastCatalog = catalogFirst.reduce((acc, row, i) => (row.catalog ? i : acc), -1);
-  if (lastCatalog >= 0 && firstCatalog >= 0) {
-    expect(lastCatalog).toBeLessThan(firstCatalog);
+  const catalogCards = mix.filter((row) => row.catalog).length;
+  const writeupCards = mix.length - catalogCards;
+  if (catalogCards > 0) {
+    // A catalog thread opens the rail; that card is the reason it exists.
+    expect(mix[0].catalog).toBe(true);
   }
-  for (const row of catalogFirst) {
+  if (catalogCards >= 3 && writeupCards >= 3) {
+    // Writeups are mixed through the strip rather than parked behind the whole
+    // catalog run, so a visitor scrolling the rail meets both kinds of thread.
+    const firstWriteup = mix.findIndex((row) => !row.catalog);
+    const lastCatalog = mix.reduce((acc, row, i) => (row.catalog ? i : acc), -1);
+    expect(firstWriteup).toBeLessThan(lastCatalog);
+  }
+  // Two writeups may sit together; three means the catalog pool was spent by
+  // the time that run started, since every earlier gap still had one to take.
+  for (let i = 2; i < mix.length; i += 1) {
+    if (mix[i].catalog || mix[i - 1].catalog || mix[i - 2].catalog) {
+      continue;
+    }
+    const takenByNow = mix.slice(0, i - 2).filter((row) => row.catalog).length;
+    expect(takenByNow, `writeups ran three deep at ${i - 2} with catalog threads left`).toBe(
+      catalogCards
+    );
+  }
+  for (const row of mix) {
     if (row.catalog) {
       expect(railPaths).toContain(row.path);
     }

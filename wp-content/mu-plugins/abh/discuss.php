@@ -5,6 +5,11 @@ if ( ! defined( 'ABSPATH' ) ) {
 
 define( 'ABH_DISCUSS_CACHE_KEY', 'abh_recent_discuss_v5' );
 define( 'ABH_DISCUSS_CACHE_TTL', 10 * MINUTE_IN_SECONDS );
+// The rail exists to get a second comment onto a page nobody has written about,
+// so catalog threads carry it: two cards, then one writeup card. Writeups are
+// the film pages whose conversation is already running (mostly Facebook at this
+// point), and they stay in the strip so the rail is never a row of empty rooms.
+define( 'ABH_DISCUSS_CATALOG_PER_WRITEUP', 2 );
 
 /**
  * Approved comments on a movie, using the same count the film page shows
@@ -125,9 +130,11 @@ function abh_discuss_exclude_ids( $exclude ) {
 }
 
 /**
- * Catalog threads first (newest comment, even a single one), then writeups
- * whose latest comment is newest. Volume does not rank a card. $exclude keeps
- * the homepage loop and "Movies we wrote about" from repeating here.
+ * The rail's cards: catalog threads carry it and writeup threads sit in the
+ * gaps, each pool newest comment first. Volume does not rank a card -- a single
+ * comment from an hour ago outranks a hundred-comment thread from last week.
+ * $exclude keeps the homepage loop and "Movies we wrote about" from repeating
+ * here.
  *
  * @param int   $limit   Cards.
  * @param mixed $exclude Post ID or list of IDs.
@@ -140,16 +147,20 @@ function abh_recent_discussed_items( $limit = 6, $exclude = 0 ) {
 	if ( ! is_array( $cached ) || ! isset( $cached['catalog'], $cached['active'] ) ) {
 		$cached = abh_discuss_rebuild_pools();
 	}
-	$out  = array();
-	$seen = $skip;
+	// Both pools are resolved before the mix is walked, so a film unpublished
+	// or a comment trashed since the pools were cached cannot leave a hole in
+	// the pattern -- the next card in that pool simply moves up.
+	$pools = array(
+		'catalog' => array(),
+		'active'  => array(),
+	);
+	$seen  = $skip;
 	foreach ( array( 'catalog', 'active' ) as $pool ) {
 		foreach ( (array) $cached[ $pool ] as $item ) {
 			$id = isset( $item['post_id'] ) ? (int) $item['post_id'] : 0;
 			if ( $id < 1 || isset( $seen[ $id ] ) ) {
 				continue;
 			}
-			// A film unpublished since the pools were cached must not hold a card
-			// until the transient expires.
 			$post = get_post( $id );
 			if ( ! $post || 'publish' !== $post->post_status ) {
 				continue;
@@ -161,16 +172,45 @@ function abh_recent_discussed_items( $limit = 6, $exclude = 0 ) {
 			if ( ! $comment || ! abh_discuss_comment_is_usable( $comment ) ) {
 				continue;
 			}
-			$seen[ $id ] = true;
-			$out[]       = array(
+			$seen[ $id ]      = true;
+			$pools[ $pool ][] = array(
 				'post_id' => $id,
 				'comment' => $comment,
 				'count'   => isset( $item['count'] ) ? (int) $item['count'] : abh_discuss_comment_count( $id ),
 			);
-			if ( count( $out ) >= $limit ) {
-				return $out;
-			}
 		}
+	}
+	return abh_discuss_blend( $pools, $limit );
+}
+
+/**
+ * Walk a catalog-heavy pattern over the two pools: two catalog cards, then one
+ * writeup card, until the rail is full. A dry pool hands its slot to the other
+ * rather than leaving the strip short, so a day when no catalog film has been
+ * commented on still fills the rail from the writeups.
+ *
+ * @param array{catalog:array,active:array} $pools Resolved cards, newest first.
+ * @param int                               $limit Cards wanted.
+ * @return array
+ */
+function abh_discuss_blend( $pools, $limit ) {
+	$limit  = (int) $limit;
+	$out    = array();
+	$cursor = array(
+		'catalog' => 0,
+		'active'  => 0,
+	);
+	for ( $slot = 0; count( $out ) < $limit; $slot++ ) {
+		// The pattern is catalog, catalog, writeup; $slot 2 is the writeup one.
+		$want = ( 0 === ( $slot + 1 ) % ( ABH_DISCUSS_CATALOG_PER_WRITEUP + 1 ) ) ? 'active' : 'catalog';
+		if ( ! isset( $pools[ $want ][ $cursor[ $want ] ] ) ) {
+			$want = 'catalog' === $want ? 'active' : 'catalog';
+		}
+		if ( ! isset( $pools[ $want ][ $cursor[ $want ] ] ) ) {
+			break;
+		}
+		$out[] = $pools[ $want ][ $cursor[ $want ] ];
+		$cursor[ $want ]++;
 	}
 	return $out;
 }

@@ -59,8 +59,11 @@ folder it lives in. The visitor half of the sources work -- `claude-draft.php`,
 latest deploy -- a film's thread now reaches the front door: a rail headed "We
 have to talk…" (the ellipsis is the heading's own copy, the wrapper's quote mark
 is decoration) of the newest usable comment on catalog films and on writeups with
-an active thread, a Discussion panel and a "What should people know?" composer
-prompt where a published catalog film has no writeup yet, a count on every
+an active thread, mixed two catalog cards to every writeup card so a page nobody
+has written about is put in front of someone who might comment while the film
+pages that already carry a mostly Facebook-fed conversation keep filling the
+strip, a Discussion panel and a "What should people know?" composer prompt where
+a published catalog film has no writeup yet, a count on every
 poster in "Movies we wrote about" and in the beyond cards, the watch panel
 headed "How to see <film> (year)" rather than "Where to see", a share row that
 shrinks its circles to stay on one line under 768px, an emoji inside a quote
