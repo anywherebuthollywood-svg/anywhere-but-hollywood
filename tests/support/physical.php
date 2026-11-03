@@ -3854,6 +3854,121 @@ if ( $action === 'row-links' ) {
 }
 
 /**
+ * The film page's More editions fold, and when it should not be there at all.
+ *
+ * The fold earns its place by hiding a third edition (or the link to earlier
+ * ones). With one or two editions there is nothing behind it, so the toolbar
+ * stands in the open: a guest reads "Sign in to add or correct an edition"
+ * without opening anything, and a member sees Add an edition as the summary of
+ * its own disclosure rather than a second one wrapped round it.
+ *
+ * The rows are modern formats only, so no obsolete VHS row drags the eBay
+ * earlier-editions link in and gives the fold something to hide before the
+ * third edition arrives.
+ */
+if ( $action === 'fold' ) {
+	$movie = (int) wp_insert_post(
+		array(
+			'post_type'   => 'movie',
+			'post_status' => 'draft',
+			'post_title'  => 'ABH Playwright Fold',
+		)
+	);
+	if ( $movie < 1 ) {
+		abh_test_physical_json( array( 'error' => 'Could not create the film.' ) );
+		return;
+	}
+	update_post_meta( $movie, 'cf_movie_name', 'ABH Playwright Fold' );
+	update_post_meta( $movie, 'cf_release_year', '1994' );
+
+	$read = static function () use ( $movie ) {
+		$html = abh_disc_markup( $movie );
+		// The manage class rides along on a card for a signed-in editor, so the
+		// needle stops before the closing quote.
+		$card = '<div class="abh-disc-card';
+		$cut  = strpos( $html, '<details class="abh-disc-more"' );
+		$open = false === $cut ? $html : substr( $html, 0, $cut );
+		$rest = false === $cut ? '' : substr( $html, $cut );
+		return array(
+			'fold'     => false !== $cut,
+			'shown'    => substr_count( $open, $card ),
+			'folded'   => substr_count( $rest, $card ),
+			'login'    => false !== strpos( $html, '>Sign in to add or correct an edition</a>' ),
+			'add_link' => false !== strpos( $html, '<summary>Add an edition</summary>' ),
+			'empty'    => false !== strpos( $html, 'abh-discs-empty' ),
+		);
+	};
+
+	$cleanup = array();
+	$out     = array( 'movie' => $movie );
+	$was     = get_current_user_id();
+	$token   = (string) time();
+	$admins  = get_users(
+		array(
+			'role'   => 'administrator',
+			'number' => 1,
+			'fields' => 'ID',
+		)
+	);
+	$staff   = $admins ? (int) $admins[0] : 0;
+	try {
+		wp_set_current_user( 0 );
+		$out['none'] = $read();
+
+		// No barcodes: the catalog number carries the identity, so a run can
+		// never collide with a real product's row and still cleans up after
+		// itself if it dies mid-way.
+		$rows = array(
+			array(
+				'format'         => 'blu-ray',
+				'country'        => 'GB',
+				'region'         => 'b',
+				'label'          => 'Second Sight',
+				'year'           => '2021',
+				'catalog_number' => 'ABHFOLD1' . $token,
+			),
+			array(
+				'format'         => 'dvd',
+				'country'        => 'US',
+				'region'         => '1',
+				'label'          => 'Kino Lorber',
+				'year'           => '2016',
+				'catalog_number' => 'ABHFOLD2' . $token,
+			),
+			array(
+				'format'         => 'dvd',
+				'country'        => 'DE',
+				'region'         => '2',
+				'label'          => 'Camera Obscura',
+				'year'           => '2008',
+				'catalog_number' => 'ABHFOLD3' . $token,
+			),
+		);
+		$steps = array( 'one', 'two', 'three' );
+		foreach ( $rows as $index => $row ) {
+			$cleanup[]               = (int) abh_add_edition( $movie, $row, array( 'source' => 'staff' ) );
+			$out[ $steps[ $index ] ] = $read();
+			// The editor's view at the same two editions, before the third
+			// arrives and the fold is legitimately there.
+			if ( 1 === $index && $staff ) {
+				wp_set_current_user( $staff );
+				$out['two_member'] = $read();
+				wp_set_current_user( 0 );
+			}
+		}
+	} finally {
+		wp_set_current_user( $was );
+		foreach ( array_filter( $cleanup ) as $disc_id ) {
+			wp_delete_post( (int) $disc_id, true );
+		}
+		wp_delete_post( $movie, true );
+		$out['cleaned'] = ! get_post( $movie );
+	}
+	abh_test_physical_json( $out );
+	return;
+}
+
+/**
  * Provenance on an edition: which catalog answered, the page it read, and how
  * all three keys survive the ways a row is written.
  *
