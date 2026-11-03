@@ -65,7 +65,7 @@ headed "How to see <film> (year)" rather than "Where to see", a share row that
 shrinks its circles to stay on one line under 768px, an emoji inside a quote
 kept at the line's font size instead of being caught by the card's poster rule,
 and the rail's cards narrowed to 104px under 480px so a phone shows three of
-them at once instead of two
+them at once instead of two, as of `live-2026-11-03-rail-phone`
 -- is tagged `live-2026-11-03-discuss-rail`, and it carries the new file
 `abh/discuss.php`, which the loader now requires; the featured-rail deploy
 remains `live-2026-11-01-featured-rail`, where What they don't want you to see
