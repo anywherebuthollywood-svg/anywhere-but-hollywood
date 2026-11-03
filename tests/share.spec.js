@@ -36,6 +36,31 @@ test.describe('movie share buttons', { tag: '@anonymous' }, () => {
     await expect(share.locator('.abh-movie-share-copy')).toHaveAttribute('data-abh-copy', permalink);
   });
 
+  // Seven 42px buttons plus their gaps outgrow a phone, so the row shrinks its
+  // buttons instead of wrapping the last one onto a second line.
+  test('the share row stays on one line on a phone', async ({ page }) => {
+    await openFirstWriteup(page);
+    const list = page.locator('.abh-movie-share-list');
+    await expect(list).toBeVisible();
+
+    for (const width of [430, 409, 390, 360]) {
+      await page.setViewportSize({ width, height: 800 });
+      const row = await list.evaluate((ul) => {
+        const items = Array.from(ul.querySelectorAll('li')).filter((li) => li.getBoundingClientRect().width > 0);
+        return {
+          count: items.length,
+          rows: new Set(items.map((li) => Math.round(li.getBoundingClientRect().top))).size,
+          widths: items.map((li) => Math.round(li.getBoundingClientRect().width)),
+        };
+      });
+      expect(row.count, `${width}px hides the buttons`).toBeGreaterThan(4);
+      expect(row.rows, `${width}px wraps the share row`).toBe(1);
+      for (const buttonWidth of row.widths) {
+        expect(buttonWidth, `${width}px squashes a button`).toBeGreaterThanOrEqual(30);
+      }
+    }
+  });
+
   test('the copy button reports the link and fills the clipboard', async ({ browser }, testInfo) => {
     const context = await newAbhContext(browser, testInfo);
     await context.grantPermissions(['clipboard-read', 'clipboard-write']);
