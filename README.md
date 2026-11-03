@@ -71,7 +71,11 @@ kept at the line's font size instead of being caught by the card's poster rule,
 and the rail's cards narrowed to 104px under 480px so a phone shows three of
 them at once instead of two, as of `live-2026-11-03-rail-phone`
 -- is tagged `live-2026-11-03-discuss-rail`, and it carries the new file
-`abh/discuss.php`, which the loader now requires; the featured-rail deploy
+`abh/discuss.php`, which the loader now requires. Since that deploy `main` has
+added a "Directed by" row at the top of a film's About credits: the hero prints
+the director's name with no label on it, and the credits named every other hand
+on the film -- writer, producer, cinematographer, composer -- while the one the
+film is usually known by went unnamed. The featured-rail deploy
 remains `live-2026-11-01-featured-rail`, where What they don't want you to see
 fills its four cards from the catalog and TMDB's similar and recommended titles
 with the related/near scorer

@@ -54,6 +54,15 @@ test.describe('movie writeup', { tag: '@anonymous' }, () => {
     await expect(details.locator('.movie-page-credits--more')).toBeVisible();
   });
 
+  test('names the director in the credits', async ({ page }) => {
+    // The hero line prints the director's name with no label on it, so the
+    // credits are the only place a reader is told what the name is. Every other
+    // hand on the film is labelled there, and this one was not.
+    const primary = page.locator('.movie-page-credits').first();
+    await expect(primary.locator('dt').first()).toHaveText('Directed by');
+    await expect(primary.locator('dd').first()).not.toBeEmpty();
+  });
+
   test('save with notes asks a logged-out visitor to sign in', async ({ page }) => {
     await expect(page.getByRole('button', { name: 'Save to library' })).toHaveCount(0);
     await page.getByRole('button', { name: 'Save with notes' }).click();

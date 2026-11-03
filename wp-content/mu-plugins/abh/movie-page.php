@@ -858,6 +858,13 @@ function abh_movie_page_body() {
 	$cast_rest  = $has_editorial ? array_slice( $cast_names, 5 ) : array();
 
 	$primary  = "";
+	// The hero prints the director's name bare ("François Ozon · 102 min ·
+	// Crime"), which says who but never what: a reader who does not already
+	// know the name has to infer it from its place in the line. The credits are
+	// where the label belongs, and they carried every other hand -- writer,
+	// producer, cinematographer, composer -- while the one credit the film is
+	// usually known by went unlabelled.
+	$primary .= abh_movie_credit_row( "Directed by", abh_movie_cf( "director" ) );
 	$primary .= abh_movie_credit_row( "Released", $released );
 	if ( $theatrical !== "" ) {
 		$primary .= abh_movie_credit_row( "US theatrical", $theatrical );
