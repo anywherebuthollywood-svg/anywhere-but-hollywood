@@ -234,6 +234,44 @@ test('an emoji in a quote stays the size of the text', { tag: '@anonymous' }, as
   expect(poster).toBeGreaterThan(emoji.font * 4);
 });
 
+test('a phone shows three cards of the rail at once', { tag: '@anonymous' }, async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/');
+  const list = page.locator('main .abh-recent-discuss .abh-recent-discuss-list');
+  await expect(list.locator('.abh-recent-discuss-card').first()).toBeVisible();
+
+  // Two 148px posters filled the screen sideways, so the rail read as the feed
+  // itself instead of a nudge toward the threads; the strip tightens until
+  // three cards sit in view and the swipe is obvious.
+  const fit = await list.evaluate((el) => {
+    const card = el.querySelector('.abh-recent-discuss-card');
+    const poster = card.querySelector('img');
+    const cardBox = card.getBoundingClientRect();
+    const posterBox = poster.getBoundingClientRect();
+    const gap = parseFloat(getComputedStyle(el).columnGap) || 0;
+    return {
+      cardWidth: cardBox.width,
+      perView: (el.clientWidth + gap) / (cardBox.width + gap),
+      posterRatio: posterBox.height / posterBox.width,
+      overflow: el.scrollWidth - el.clientWidth,
+    };
+  });
+  expect(fit.cardWidth).toBeLessThanOrEqual(112);
+  expect(fit.perView).toBeGreaterThanOrEqual(2.9);
+  // A narrow card keeps the poster's 2:3 shape, and the strip still slides.
+  expect(Math.abs(fit.posterRatio - 1.5)).toBeLessThan(0.05);
+  expect(fit.overflow).toBeGreaterThan(0);
+
+  // The arrows follow the shorter poster instead of floating down into the quote.
+  const arrows = await page.evaluate(() => {
+    const rail = document.querySelector('main .abh-recent-discuss');
+    const poster = rail.querySelector('.abh-recent-discuss-card img').getBoundingClientRect();
+    const next = rail.querySelector('.abh-recent-discuss-next').getBoundingClientRect();
+    return Math.round(next.top + next.height / 2 - (poster.top + poster.height / 2));
+  });
+  expect(Math.abs(arrows)).toBeLessThanOrEqual(8);
+});
+
 test('every film counts exactly the comments its thread shows', { tag: '@local' }, () => {
   const mismatches = wpEval(
     '$bad=array(); $q=new WP_Query(array("post_type"=>"movie","post_status"=>"publish","posts_per_page"=>-1,"fields"=>"ids","no_found_rows"=>true)); foreach($q->posts as $id){ $label=(int)get_comments_number($id); $visible=get_comments(array("post_id"=>$id,"status"=>"approve","type"=>"comment","number"=>0)); $shown=count((array)apply_filters("comments_array",$visible,$id)); if($label!==$shown){ $bad[]=array("id"=>(int)$id,"title"=>get_the_title($id),"label"=>$label,"shown"=>$shown); } } echo "\\nABH_JSON:" . wp_json_encode($bad) . "\\n";'

@@ -489,7 +489,25 @@ add_action(
 		$css .= 'html[data-abh-theme="dark"] .abh-recent-discuss-quote{background:rgba(238,244,248,.07)}';
 		$css .= 'html[data-abh-theme="dark"] .home main .abh-recent-discuss{background:#14222b;border-color:rgba(244,193,90,.32)}';
 		$css .= 'html[data-abh-theme="dark"] .movie-page-side .abh-recent-discuss{background:#14222b;border-color:rgba(244,193,90,.32)}';
-		wp_register_style( 'abh-discuss', false, array(), '1.4' );
+		// A phone fits barely two 148px cards, so the posters fill the screen and
+		// the rail reads as the feed rather than a prompt. Below 480px the card
+		// drops to 104px -- three in view on a 390px screen -- and the quote
+		// shortens to two lines to keep the strip a strip.
+		$css .= '@media (max-width:480px){';
+		$css .= '.home main .abh-recent-discuss,.movie-page-side .abh-recent-discuss{padding:13px 14px 10px;border-radius:16px}';
+		$css .= '.abh-recent-discuss-title{font-size:1rem!important;margin:0 0 .5rem!important}';
+		$css .= '.abh-recent-discuss-list{gap:8px;padding-bottom:8px!important}';
+		$css .= '.abh-recent-discuss-card{flex:0 0 104px!important;width:104px!important;max-width:104px!important;min-width:104px!important}';
+		$css .= '.movie-page-side .abh-recent-discuss-card{flex:0 0 104px!important;width:104px!important;max-width:104px!important;min-width:104px!important}';
+		$css .= '.abh-recent-discuss-card > a > img,.abh-recent-discuss-placeholder{border-radius:7px}';
+		$css .= '.abh-recent-discuss-name{font-size:.74rem}';
+		$css .= '.abh-recent-discuss-quote{font-size:.68rem;line-height:1.3;padding:.3rem .4rem;border-radius:8px 8px 8px 3px;min-height:calc(2 * 1.3em + .6rem)}';
+		$css .= '.abh-recent-discuss-quote-text{-webkit-line-clamp:2}';
+		$css .= '.abh-recent-discuss-meta{font-size:.64rem}';
+		// 104px card, 2:3 poster: centre the 30px arrow on its 156px height.
+		$css .= '.abh-recent-discuss-prev,.abh-recent-discuss-next,.movie-page-side .abh-recent-discuss-prev,.movie-page-side .abh-recent-discuss-next{top:63px;width:30px;height:30px}';
+		$css .= '}';
+		wp_register_style( 'abh-discuss', false, array(), '1.5' );
 		wp_enqueue_style( 'abh-discuss' );
 		wp_add_inline_style( 'abh-discuss', $css );
 		$js = <<<'JS'
