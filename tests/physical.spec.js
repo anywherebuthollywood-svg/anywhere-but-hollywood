@@ -1744,8 +1744,9 @@ test.describe('member collection and catalog credit', () => {
     await page.context().clearCookies();
     await page.goto(fixture.path);
     const invite = page.getByRole('link', { name: 'Sign in to add or correct an edition', exact: true });
-    // A film with editions keeps adding and correcting under More editions, so
-    // the invitation travels with the fold instead of sitting above it.
+    // A film with three or more editions keeps adding and correcting under More
+    // editions, so the invitation travels with the fold instead of sitting
+    // above it.
     const more = page.locator('#abh-discs details.abh-disc-more');
     await expect(more).toHaveCount(1);
     await expect(more).not.toHaveAttribute('open', '');
