@@ -3925,19 +3925,19 @@ function abh_disc_markup( $movie_id = 0 ) {
 		$toolbar .= '<a class="abh-disc-correct abh-discs-login" href="' . esc_url( $login ) . '">Sign in to add or correct an edition</a>';
 	}
 	$toolbar .= "</div>";
-	// Adding and correcting travel with everything past the first two editions,
-	// so they live under More editions whenever the film has an edition to
-	// group them with. A film with nothing listed has no fold to fall behind:
-	// the toolbar is the card, and the guest's invitation or the member's Add
-	// an edition form is what a visitor came for, so it shows without opening
-	// anything.
-	$has_editions = $discs || $ebay_earlier;
-	$more_open    = $open !== "" ? " open" : "";
-	if ( $has_editions ) {
+	// The fold only exists when it hides something: a third edition, or the
+	// link to earlier ones. Adding and correcting travel with everything past
+	// the first two editions, so they go under More editions when there is
+	// anything there to group them with -- but a film with one or two editions
+	// has nothing to hide, and More editions would be a summary over an empty
+	// shelf with the guest's invitation or the member's Add an edition form
+	// waiting behind it. Then the toolbar stands in the open, as it does on a
+	// film with nothing listed at all.
+	$has_fold  = $folded || $ebay_earlier;
+	$more_open = $open !== "" ? " open" : "";
+	if ( $has_fold ) {
 		$html .= '<details class="abh-disc-more"' . $more_open . ">";
 		$html .= "<summary>More editions</summary>";
-	}
-	if ( $folded || $ebay_earlier ) {
 		$html .= '<div class="abh-disc-list">';
 		$append_cards( $folded );
 		if ( $ebay_earlier ) {
@@ -3946,7 +3946,7 @@ function abh_disc_markup( $movie_id = 0 ) {
 		$html .= "</div>";
 	}
 	$html .= $toolbar;
-	if ( $has_editions ) {
+	if ( $has_fold ) {
 		$html .= "</details>";
 	}
 	if ( ! is_user_logged_in() && $discs ) {

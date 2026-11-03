@@ -1455,6 +1455,36 @@ test.describe('physical media refresh', () => {
     expect(check.cleaned).toBe(true);
   });
 
+  test('the More editions fold waits for a third edition', () => {
+    const check = wp('fold');
+    if (check.error) {
+      throw new Error(check.error);
+    }
+    // Nothing listed: no fold, and the guest is asked to add one in the open.
+    expect(check.none).toEqual({ fold: false, shown: 0, folded: 0, login: true, add_link: false, empty: true });
+    // One edition and two: still nothing to hide, so the invitation to sign in
+    // is a line on the page rather than a summary over an empty shelf.
+    for (const step of ['one', 'two']) {
+      expect(check[step].fold).toBe(false);
+      expect(check[step].login).toBe(true);
+      expect(check[step].empty).toBe(false);
+      expect(check[step].folded).toBe(0);
+    }
+    expect(check.one.shown).toBe(1);
+    expect(check.two.shown).toBe(2);
+    // The editor at those same two editions gets Add an edition in the open
+    // too: one disclosure, its own, not a second one wrapped round it.
+    expect(check.two_member.fold).toBe(false);
+    expect(check.two_member.shown).toBe(2);
+    expect(check.two_member.add_link).toBe(true);
+    expect(check.two_member.login).toBe(false);
+    // The third edition is what the fold is for: two in the open, it behind.
+    expect(check.three.fold).toBe(true);
+    expect(check.three.shown).toBe(2);
+    expect(check.three.folded).toBe(1);
+    expect(check.cleaned).toBe(true);
+  });
+
   test('a box set is one edition on every film the box holds', () => {
     const check = wp('set');
     if (check.error) {
