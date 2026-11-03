@@ -1,0 +1,215 @@
+const { test, expect } = require('@playwright/test');
+const { execFileSync } = require('node:child_process');
+const { openFirstWriteup } = require('./support/nav');
+
+// The rail lives in the same request as the page it decorates, so its pools come
+// from a transient; anything asserted here is what a visitor sees on a warm site.
+function wpEval(code) {
+  const output = execFileSync(
+    'docker',
+    [
+      'exec',
+      'devkinsta_fpm',
+      'wp',
+      '--allow-root',
+      '--path=/www/kinsta/public/anywherebuthollywood',
+      'eval',
+      code,
+    ],
+    { encoding: 'utf8' }
+  );
+  const line = output.split('\n').find((row) => row.startsWith('ABH_JSON:'));
+  if (!line) {
+    throw new Error(output);
+  }
+  return JSON.parse(line.slice('ABH_JSON:'.length));
+}
+
+function pathname(href) {
+  return new URL(href, 'https://anywherebuthollywood.local').pathname;
+}
+
+async function pathsIn(scope) {
+  return scope.evaluateAll((links) => links.map((link) => new URL(link.href).pathname));
+}
+
+test('the front page opens with a We have to talk rail', { tag: '@anonymous' }, async ({ page }) => {
+  await page.goto('/');
+  const rail = page.locator('main .abh-recent-discuss');
+  await expect(rail).toBeVisible();
+  await expect(rail.getByRole('heading', { name: 'We have to talk' })).toBeVisible();
+
+  const cards = rail.locator('.abh-recent-discuss-card');
+  expect(await cards.count()).toBeGreaterThan(6);
+  const railPaths = await pathsIn(cards.locator('a'));
+  expect(railPaths.length).toBeGreaterThan(6);
+  await expect(cards.locator('a').first()).toHaveAttribute('href', /#comments$/);
+
+  // The rail is a prompt for threads this feed is not already showing.
+  const articlePaths = await page
+    .locator('#primary article.type-movie')
+    .evaluateAll((articles) =>
+      articles
+        .map((article) => article.querySelector('h2.entry-title a, .entry-title a, a'))
+        .filter(Boolean)
+        .map((link) => new URL(link.href).pathname)
+    );
+  for (const path of railPaths) {
+    expect(articlePaths, `${path} is on the feed already`).not.toContain(path);
+  }
+
+  const catalogFirst = wpEval(
+    '$items=abh_recent_discussed_items(18,array()); $out=array(); foreach($items as $item){ $id=(int)$item["post_id"]; $out[]=array("path"=>wp_parse_url(get_permalink($id),PHP_URL_PATH),"catalog"=>function_exists("abh_movie_is_catalog")&&abh_movie_is_catalog($id)); } echo "\\nABH_JSON:" . wp_json_encode($out) . "\\n";'
+  );
+  const firstCatalog = catalogFirst.findIndex((row) => !row.catalog);
+  const lastCatalog = catalogFirst.reduce((acc, row, i) => (row.catalog ? i : acc), -1);
+  if (lastCatalog >= 0 && firstCatalog >= 0) {
+    expect(lastCatalog).toBeLessThan(firstCatalog);
+  }
+  for (const row of catalogFirst) {
+    if (row.catalog) {
+      expect(railPaths).toContain(row.path);
+    }
+  }
+});
+
+test('page two of the feed does not repeat the rail', { tag: '@anonymous' }, async ({ page }) => {
+  await page.goto('/page/2/');
+  await expect(page.locator('#primary article.type-movie').first()).toBeVisible();
+  await expect(page.locator('.abh-recent-discuss')).toHaveCount(0);
+});
+
+test('a film page keeps its rail in the side column', { tag: '@anonymous' }, async ({ page }) => {
+  await openFirstWriteup(page);
+  const filmPath = pathname(page.url());
+  const rail = page.locator('.movie-page-side .abh-recent-discuss');
+  await expect(rail).toBeVisible();
+  await expect(rail.getByRole('heading', { name: 'We have to talk' })).toBeVisible();
+
+  const cards = rail.locator('.abh-recent-discuss-card');
+  expect(await cards.count()).toBeGreaterThan(4);
+  await expect(cards.first()).toBeVisible();
+
+  const railPaths = await pathsIn(cards.locator('a'));
+  expect(railPaths).not.toContain(filmPath);
+  // Featured movies sits directly above the rail; the same poster twice reads
+  // as a bug, so the two lists never overlap.
+  const featuredPaths = await pathsIn(page.locator('.abh-more-like-card a'));
+  for (const path of railPaths) {
+    expect(featuredPaths, `${path} is featured already`).not.toContain(path);
+  }
+
+  // The side column spaces its panels with one gap; a margin on the rail would
+  // read as a hole above it, so the gap above the rail matches the gap above
+  // the panel stacked over it.
+  const gaps = await page.evaluate(() => {
+    const rail = document.querySelector('.movie-page-side .abh-recent-discuss');
+    const above = rail.previousElementSibling;
+    const beforeAbove = above && above.previousElementSibling;
+    return {
+      railMarginTop: getComputedStyle(rail).marginTop,
+      aboveRail: Math.round(rail.getBoundingClientRect().top - above.getBoundingClientRect().bottom),
+      abovePanel: beforeAbove ? Math.round(above.getBoundingClientRect().top - beforeAbove.getBoundingClientRect().bottom) : null,
+    };
+  });
+  expect(gaps.railMarginTop).toBe('0px');
+  if (gaps.abovePanel !== null) {
+    expect(gaps.aboveRail).toBe(gaps.abovePanel);
+  }
+});
+
+test('a catalog film with no thread invites the first comment', { tag: '@local' }, async ({ page }) => {
+  const pick = wpEval(
+    '$q=new WP_Query(array("post_type"=>"movie","post_status"=>"publish","posts_per_page"=>80,"fields"=>"ids","orderby"=>"rand","no_found_rows"=>true)); $out=array(); foreach($q->posts as $id){ if(!function_exists("abh_movie_is_catalog") || !abh_movie_is_catalog($id)) continue; if(count(get_comments(array("post_id"=>$id,"status"=>"approve","number"=>0)))>0) continue; $url=get_permalink($id); $title=get_the_title($id); $wpq=new WP_Query(array("p"=>$id,"post_type"=>"movie","post_status"=>"publish")); $GLOBALS["wp_query"]=$wpq; $wpq->is_single=true; $GLOBALS["post"]=$wpq->posts[0]; setup_postdata($GLOBALS["post"]); $admins=get_users(array("role"=>"administrator","number"=>1,"fields"=>"ID")); wp_set_current_user($admins?(int)$admins[0]:0); ob_start(); comment_form(); $form=ob_get_clean(); preg_match("/id=\\"comment\\"[^>]*placeholder=\\"([^\\"]*)\\"/",$form,$m); $out=array("url"=>$url,"title"=>$title,"placeholder"=>isset($m[1])?$m[1]:""); break; } echo "\\nABH_JSON:" . wp_json_encode($out) . "\\n";'
+  );
+  test.skip(!pick.url, 'no published catalog film without a thread');
+  await page.goto(pick.url);
+  await expect(page.locator('.abh-catalog-discuss-title')).toHaveText('Discussion');
+  await expect(page.locator('.abh-catalog-discuss-copy')).toContainText('No writeup yet');
+  await expect(page.locator('#comments .comment-body')).toHaveCount(0);
+  // A guest gets the sign-in prompt instead of the box, so the composer prompt
+  // is read off the member form the site would render for this film.
+  await expect(page.locator('.abh-comment-login-copy')).toHaveText('Sign in to join the discussion.');
+  expect(pick.placeholder).toBe('What should people know?');
+});
+
+test('discussion badges spell out the thread length', { tag: '@anonymous' }, async ({ page }) => {
+  await openFirstWriteup(page);
+  const badges = page.locator('.abh-more-like .abh-discuss-count');
+  const total = await badges.count();
+  test.skip(total < 1, 'no threaded neighbour on this film');
+  const labels = page.locator('.abh-more-like .abh-discuss-count-label');
+  await expect(labels).toHaveCount(total);
+  for (let i = 0; i < total; i += 1) {
+    const n = (await badges.nth(i).innerText()).trim();
+    expect(n).toMatch(/^\d+$/);
+    expect(Number(n)).toBeGreaterThan(0);
+    // The pip itself is decoration; the spoken count rides in the link name.
+    await expect(labels.nth(i)).toHaveText(n === '1' ? '1 comment' : `${n} comments`);
+    await expect(labels.nth(i)).toHaveCSS('position', 'absolute');
+  }
+});
+
+test('the rail arrows walk the strip and step aside when it fits', { tag: '@anonymous' }, async ({ page }) => {
+  await page.goto('/');
+  const rail = page.locator('main .abh-recent-discuss');
+  const list = rail.locator('.abh-recent-discuss-list');
+  const prev = rail.locator('.abh-recent-discuss-prev');
+  const next = rail.locator('.abh-recent-discuss-next');
+
+  // A strip wider than the column grows both arrows, and it opens left-aligned.
+  await expect(next).toBeVisible();
+  await expect(prev).toBeDisabled();
+  expect(await list.evaluate((el) => el.scrollLeft)).toBe(0);
+
+  await next.click();
+  await expect.poll(() => list.evaluate((el) => el.scrollLeft)).toBeGreaterThan(0);
+  await expect(prev).toBeEnabled();
+
+  // Squeezing the cards leaves nothing to scroll; the arrows have to step aside
+  // rather than hover over a strip that already fits.
+  await page.addStyleTag({
+    content:
+      '.abh-recent-discuss-list{gap:0!important}' +
+      '.abh-recent-discuss-card{flex:0 0 10px!important;width:10px!important;min-width:10px!important;max-width:10px!important}',
+  });
+  await page.evaluate(() => window.dispatchEvent(new Event('resize')));
+  // The squeeze has to actually remove the overflow, or "hidden" would prove
+  // nothing about a strip that still scrolls.
+  expect(await list.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(8);
+  await expect(next).toBeHidden();
+  await expect(prev).toBeHidden();
+});
+
+test('every card in the rail lines up its quote and count', { tag: '@anonymous' }, async ({ page }) => {
+  await page.goto('/');
+  const cards = page.locator('main .abh-recent-discuss .abh-recent-discuss-card');
+  await expect(cards.first()).toBeVisible();
+
+  const oneRow = async (selector) =>
+    cards.locator(selector).evaluateAll((els) => [...new Set(els.map((el) => Math.round(el.getBoundingClientRect().top)))]);
+  // Titles clamp to two lines and quotes to three, so every bubble starts on the
+  // same line and every count sits on the same baseline instead of stair-stepping.
+  expect(await oneRow('.abh-recent-discuss-quote')).toHaveLength(1);
+  expect(await oneRow('.abh-recent-discuss-meta')).toHaveLength(1);
+
+  // A quote clamped on the padded bubble lets the next line leak through the
+  // bottom padding as a sliced half-line, so the clamp rides on an inner span.
+  const bleed = await page.evaluate(() => {
+    const bubble = document.querySelector('main .abh-recent-discuss .abh-recent-discuss-quote');
+    const text = bubble.querySelector('.abh-recent-discuss-quote-text');
+    const padding = parseFloat(getComputedStyle(bubble).paddingBottom);
+    return Math.round(text.getBoundingClientRect().bottom - (bubble.getBoundingClientRect().bottom - padding));
+  });
+  expect(bleed).toBeLessThanOrEqual(0);
+});
+
+test('every film counts exactly the comments its thread shows', { tag: '@local' }, () => {
+  const mismatches = wpEval(
+    '$bad=array(); $q=new WP_Query(array("post_type"=>"movie","post_status"=>"publish","posts_per_page"=>-1,"fields"=>"ids","no_found_rows"=>true)); foreach($q->posts as $id){ $label=(int)get_comments_number($id); $visible=get_comments(array("post_id"=>$id,"status"=>"approve","type"=>"comment","number"=>0)); $shown=count((array)apply_filters("comments_array",$visible,$id)); if($label!==$shown){ $bad[]=array("id"=>(int)$id,"title"=>get_the_title($id),"label"=>$label,"shown"=>$shown); } } echo "\\nABH_JSON:" . wp_json_encode($bad) . "\\n";'
+  );
+  // A film holding a page-first meta for a comment that no longer exists reports
+  // one comment fewer than its thread, which is how a 41-comment film loses its
+  // badge and drops out of the rail.
+  expect(mismatches).toEqual([]);
+});

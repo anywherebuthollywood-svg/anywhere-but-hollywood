@@ -948,6 +948,7 @@ function abh_fb_graph_comment_is_page_first( $fb_comment, $movie_id = 0 ) {
 }
 
 function abh_fb_wp_comment_is_page_first( $comment, $movie_id = 0 ) {
+	static $stored_by_movie = array();
 	$comment = get_comment( $comment );
 	if ( ! $comment || is_wp_error( $comment ) ) {
 		return false;
@@ -957,17 +958,15 @@ function abh_fb_wp_comment_is_page_first( $comment, $movie_id = 0 ) {
 	}
 	$movie_id = $movie_id > 0 ? (int) $movie_id : (int) $comment->comment_post_ID;
 	$fb_cid   = (string) get_comment_meta( (int) $comment->comment_ID, 'abh_fb_comment_id', true );
-	if ( $fb_cid !== '' && $movie_id > 0 ) {
-		$stored = (string) get_post_meta( $movie_id, 'abh_fb_physical_comment_id', true );
-		if ( $stored !== '' && $stored === $fb_cid ) {
+	if ( $movie_id > 0 && $fb_cid !== '' ) {
+		if ( ! isset( $stored_by_movie[ $movie_id ] ) ) {
+			$stored_by_movie[ $movie_id ] = (string) get_post_meta( $movie_id, 'abh_fb_physical_comment_id', true );
+		}
+		if ( $stored_by_movie[ $movie_id ] !== '' && $stored_by_movie[ $movie_id ] === $fb_cid ) {
 			return true;
 		}
 	}
-	if ( function_exists( 'abh_fb_comment_matches_first_comment' ) ) {
-		if ( abh_fb_comment_matches_first_comment( $comment->comment_content, $movie_id ) ) {
-			return true;
-		}
-	} elseif ( abh_fb_comment_is_page_first_text( $comment->comment_content ) ) {
+	if ( function_exists( 'abh_fb_comment_is_page_first_text' ) && abh_fb_comment_is_page_first_text( $comment->comment_content ) ) {
 		return true;
 	}
 	$staff_id = abh_fb_staff_user_id();
@@ -975,6 +974,9 @@ function abh_fb_wp_comment_is_page_first( $comment, $movie_id = 0 ) {
 		|| strcasecmp( (string) $comment->comment_author, 'Anywhere But Hollywood' ) === 0;
 	if ( ! $is_staff ) {
 		return false;
+	}
+	if ( function_exists( 'abh_fb_comment_matches_first_comment' ) && abh_fb_comment_matches_first_comment( $comment->comment_content, $movie_id ) ) {
+		return true;
 	}
 	if ( abh_fb_comment_is_disc_notes( $comment->comment_content, $movie_id ) ) {
 		return true;
@@ -1006,6 +1008,119 @@ function abh_fb_remove_page_first_comment( $comment_id ) {
 		);
 	}
 	return (bool) wp_delete_comment( $comment_id, true );
+}
+
+/**
+ * get_comments_number() takes one comment off every film that stores an
+ * abh_fb_physical_comment_id, so that meta has to disappear with the comment it
+ * points at; otherwise the film reports one comment fewer than its thread.
+ *
+ * @param int $comment_id Comment being deleted.
+ * @return void
+ */
+function abh_fb_forget_page_first_meta( $comment_id ) {
+	$comment = get_comment( $comment_id );
+	if ( ! $comment || is_wp_error( $comment ) ) {
+		return;
+	}
+	$movie_id = (int) $comment->comment_post_ID;
+	$stored   = $movie_id > 0 ? (string) get_post_meta( $movie_id, 'abh_fb_physical_comment_id', true ) : '';
+	if ( $stored === '' ) {
+		return;
+	}
+	$fb_cid = (string) get_comment_meta( (int) $comment->comment_ID, 'abh_fb_comment_id', true );
+	if ( $fb_cid !== '' && $fb_cid === $stored ) {
+		delete_post_meta( $movie_id, 'abh_fb_physical_comment_id' );
+	}
+}
+
+add_action( 'delete_comment', 'abh_fb_forget_page_first_meta' );
+
+/**
+ * Whether the page's own first comment is still in the thread. The stored
+ * Facebook ID is the reliable match; a page-authored top-level comment covers
+ * comments synced before that ID was kept.
+ *
+ * @param int $movie_id Movie ID.
+ * @return bool
+ */
+function abh_fb_page_first_still_present( $movie_id ) {
+	$movie_id = (int) $movie_id;
+	if ( $movie_id < 1 ) {
+		return false;
+	}
+	$stored = (string) get_post_meta( $movie_id, 'abh_fb_physical_comment_id', true );
+	if ( $stored !== '' ) {
+		$by_id = get_comments(
+			array(
+				'post_id'    => $movie_id,
+				'status'     => 'any',
+				'type'       => 'comment',
+				'number'     => 1,
+				'fields'     => 'ids',
+				'meta_key'   => 'abh_fb_comment_id',
+				'meta_value' => $stored,
+			)
+		);
+		if ( $by_id ) {
+			return true;
+		}
+	}
+	$staff_id = abh_fb_staff_user_id();
+	if ( $staff_id > 0 ) {
+		$own = get_comments(
+			array(
+				'post_id' => $movie_id,
+				'status'  => 'approve',
+				'type'    => 'comment',
+				'parent'  => 0,
+				'number'  => 1,
+				'fields'  => 'ids',
+				'user_id' => $staff_id,
+			)
+		);
+		if ( $own ) {
+			return true;
+		}
+	}
+	// WP_Comment_Query has no author-name filter (author__in is user IDs), so the
+	// page's masked-name comments need a direct lookup.
+	global $wpdb;
+	$by_name = (int) $wpdb->get_var(
+		$wpdb->prepare(
+			"SELECT comment_ID FROM {$wpdb->comments} WHERE comment_post_ID = %d AND comment_parent = 0 AND comment_approved = '1' AND comment_author = %s LIMIT 1",
+			$movie_id,
+			'Anywhere But Hollywood'
+		)
+	);
+	return $by_name > 0;
+}
+
+/**
+ * Sweeps films still pointing at a page-first comment that is gone (deleted
+ * before the delete hook existed), so their counts read true again.
+ *
+ * @param int $limit Films to check.
+ * @return int Metas removed.
+ */
+function abh_fb_prune_page_first_meta( $limit = 200 ) {
+	global $wpdb;
+	$ids = $wpdb->get_col(
+		$wpdb->prepare(
+			"SELECT post_id FROM {$wpdb->postmeta} WHERE meta_key = 'abh_fb_physical_comment_id' AND meta_value <> '' LIMIT %d",
+			max( 1, (int) $limit )
+		)
+	);
+	$gone = 0;
+	foreach ( $ids as $post_id ) {
+		$post_id = (int) $post_id;
+		if ( $post_id < 1 || abh_fb_page_first_still_present( $post_id ) ) {
+			continue;
+		}
+		delete_post_meta( $post_id, 'abh_fb_physical_comment_id' );
+		$gone++;
+	}
+	return $gone;
 }
 
 function abh_fb_comment_dates( $created_time ) {
@@ -1340,19 +1455,9 @@ add_filter(
 		if ( ! $post || $post->post_type !== 'movie' ) {
 			return $count;
 		}
-		$comments = get_comments(
-			array(
-				'post_id' => (int) $post_id,
-				'status'  => 'approve',
-				'type'    => 'comment',
-				'number'  => 0,
-			)
-		);
-		$n = 0;
-		foreach ( $comments as $comment ) {
-			if ( ! abh_fb_wp_comment_is_page_first( $comment, (int) $post_id ) ) {
-				$n++;
-			}
+		$n = (int) $post->comment_count;
+		if ( (string) get_post_meta( (int) $post_id, 'abh_fb_physical_comment_id', true ) !== '' ) {
+			$n = max( 0, $n - 1 );
 		}
 		return $n;
 	},
@@ -1647,6 +1752,7 @@ add_action(
 	'abh_fb_comments_cron',
 	function () {
 		abh_fb_sync_existing_movie_comments();
+		abh_fb_prune_page_first_meta();
 	}
 );
 

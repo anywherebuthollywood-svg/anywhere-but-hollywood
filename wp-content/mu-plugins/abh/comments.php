@@ -46,7 +46,10 @@ add_filter(
 			$defaults['comment_notes_after']  = '';
 			$defaults['class_form']           = trim( ( $defaults['class_form'] ?? 'comment-form' ) . ' abh-comment-form' );
 			$defaults['class_container']      = trim( ( $defaults['class_container'] ?? 'comment-respond' ) . ' abh-comment-respond' );
-			$defaults['comment_field']        = '<p class="comment-form-comment"><label class="abh-visually-hidden" for="comment">Comment</label><textarea id="comment" name="comment" cols="45" rows="3" maxlength="65525" required placeholder="What did you think?"></textarea></p>';
+			$prompt = ( function_exists( 'abh_movie_is_catalog' ) && abh_movie_is_catalog( get_the_ID() ) && ! get_comments_number() )
+				? 'What should people know?'
+				: 'What did you think?';
+			$defaults['comment_field']        = '<p class="comment-form-comment"><label class="abh-visually-hidden" for="comment">Comment</label><textarea id="comment" name="comment" cols="45" rows="3" maxlength="65525" required placeholder="' . esc_attr( $prompt ) . '"></textarea></p>';
 			if ( is_user_logged_in() ) {
 				$user = wp_get_current_user();
 				$defaults['logged_in_as'] = '<p class="logged-in-as abh-composer-who">'
@@ -737,6 +740,17 @@ function abh_mention_notify_users( $comment_id, $approved = 1 ) {
 }
 
 add_action( 'comment_post', 'abh_mention_notify_users', 20, 2 );
+
+add_filter(
+	'pre_option_page_comments',
+	function ( $pre ) {
+		$uri = isset( $_SERVER['REQUEST_URI'] ) ? (string) $_SERVER['REQUEST_URI'] : '';
+		if ( $uri !== '' && strpos( $uri, '/movie/' ) !== false ) {
+			return '1';
+		}
+		return $pre;
+	}
+);
 
 add_filter(
 	'comments_template',

@@ -14,8 +14,12 @@ if ( post_password_required() ) {
 
 <div id="comments" class="comments-area">
 
+	<?php
+	$abh_catalog = function_exists( 'abh_movie_is_catalog' ) && abh_movie_is_catalog( get_the_ID() );
+	?>
+
 	<?php if ( have_comments() ) : ?>
-		<h2 class="comments-title"><?php esc_html_e( 'Comments', 'magazinely' ); ?></h2>
+		<h2 class="comments-title"><?php echo $abh_catalog ? esc_html__( 'Discussion', 'abh' ) : esc_html__( 'Comments', 'magazinely' ); ?></h2>
 
 		<div class="abh-comment-tools">
 		<div class="abh-comment-jump-anchor">
@@ -28,7 +32,13 @@ if ( post_password_required() ) {
 						<?php else : ?>
 							<span class="abh-comment-jump-icon" aria-hidden="true">+</span>
 						<?php endif; ?>
-						<span class="abh-comment-jump-text"><?php echo is_user_logged_in() ? 'Add to the conversation…' : 'Sign in to add to the conversation…'; ?></span>
+						<span class="abh-comment-jump-text"><?php
+						if ( $abh_catalog ) {
+							echo is_user_logged_in() ? 'Join the thread…' : 'Sign in to join the thread…';
+						} else {
+							echo is_user_logged_in() ? 'Add to the conversation…' : 'Sign in to add to the conversation…';
+						}
+						?></span>
 					</a>
 				<?php endif; ?>
 				</div>
@@ -57,6 +67,11 @@ if ( post_password_required() ) {
 			<p class="no-comments"><?php esc_html_e( 'Comments are closed.', 'magazinely' ); ?></p>
 		<?php endif; ?>
 
+	<?php elseif ( $abh_catalog && comments_open() ) : ?>
+		<div class="abh-catalog-discuss">
+			<h2 class="abh-catalog-discuss-title">Discussion</h2>
+			<p class="abh-catalog-discuss-copy">No writeup yet — what should people know?</p>
+		</div>
 	<?php endif; ?>
 
 	<div class="abh-comment-composer-row">

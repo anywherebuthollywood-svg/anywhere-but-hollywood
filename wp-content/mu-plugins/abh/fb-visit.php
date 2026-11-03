@@ -503,6 +503,11 @@ function abh_movie_related_tmdb_ids( $movie_id, $seen, $need ) {
 function abh_movie_related_ids( $movie_id, $limit = 6 ) {
 	$movie_id = (int) $movie_id;
 	$limit    = max( 1, min( 48, (int) $limit ) );
+	$cache_key = 'abh_related_ids_v1_' . $movie_id . '_' . $limit;
+	$cached    = get_transient( $cache_key );
+	if ( is_array( $cached ) ) {
+		return array_values( array_map( 'intval', $cached ) );
+	}
 	$ids      = array();
 	$seen     = array( $movie_id => true );
 
@@ -543,6 +548,7 @@ function abh_movie_related_ids( $movie_id, $limit = 6 ) {
 		}
 	}
 
+	set_transient( $cache_key, $ids, 12 * HOUR_IN_SECONDS );
 	return $ids;
 }
 
@@ -558,8 +564,8 @@ function abh_movie_more_like_this_markup( $movie_id = 0 ) {
 	}
 	$open   = array_slice( $ids, 0, 6 );
 	$locked = is_user_logged_in() ? array() : array_slice( $ids, 6, 3 );
-	$html   = '<section class="abh-more-like" aria-label="Featured movies">';
-	$html  .= '<h2 class="abh-more-like-title">Featured movies</h2>';
+	$html   = '<section class="abh-more-like" aria-label="Movies we wrote about">';
+	$html  .= '<h2 class="abh-more-like-title">Movies we wrote about</h2>';
 	$html  .= '<ul class="abh-more-like-list">';
 	foreach ( $open as $id ) {
 		$label  = function_exists( 'abh_claude_movie_label_parts' ) ? abh_claude_movie_label_parts( $id ) : array( 'title' => get_the_title( $id ), 'year' => '' );
@@ -577,6 +583,9 @@ function abh_movie_more_like_this_markup( $movie_id = 0 ) {
 			$html .= '<img src="' . esc_url( $poster ) . '" alt="" width="160" height="240" loading="lazy" />';
 		} else {
 			$html .= '<span class="abh-more-like-placeholder" aria-hidden="true"></span>';
+		}
+		if ( function_exists( 'abh_discuss_count_badge' ) ) {
+			$html .= abh_discuss_count_badge( $id );
 		}
 		$html .= '<span class="abh-more-like-name">' . esc_html( $caption ) . '</span>';
 		$html .= '</a></li>';
@@ -735,7 +744,7 @@ add_action(
 		$css .= '.abh-fbia-banner-actions{display:flex;flex-wrap:wrap;gap:.5rem}';
 		$css .= '.abh-fbia-banner button,.abh-fbia-banner a{appearance:none;margin:0;padding:.35rem .7rem;border:1px solid #e8c27a;border-radius:999px;background:transparent;color:#e8c27a;font:inherit;font-weight:700;text-decoration:none;cursor:pointer}';
 		$css .= '.movie-page-watch,.movie-page-avail{display:block;margin:0;width:100%;align-items:start}';
-		$css .= '.movie-page-watch .abh-discs,.movie-page-columns>.movie-page-side>.abh-discs,.movie-page-columns>.movie-page-main>.abh-discs{margin:0;padding:22px 24px 18px;background:#fff;border-radius:20px;border:1px solid rgba(0,0,0,.08);overflow:visible}';
+		$css .= '.movie-page-watch .abh-discs,.movie-page-columns>.movie-page-side>.abh-discs,.movie-page-columns>.movie-page-main>.abh-discs{margin:0;padding:22px 24px 18px;background:#f6f1e6;border-radius:20px;border:1px solid rgba(165,135,76,.38);overflow:visible}';
 		$css .= '.movie-page-tmdb .abh-disc-list,.movie-page-columns .abh-disc-list,.movie-page-avail .abh-disc-list{grid-template-columns:1fr}';
 		$css .= '.movie-page-avail .abh-justwatch,.movie-page-columns .abh-justwatch{margin:0}';
 		$css .= 'body.single-movie .movie-page-hero .abh-library-actions,body.single-movie .movie-page-layout .abh-library-actions{justify-content:flex-start!important;text-align:left!important;margin:0}';

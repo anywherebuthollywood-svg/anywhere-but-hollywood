@@ -60,6 +60,7 @@ require_once __DIR__ . "/abh/facebook-publish.php";
 require_once __DIR__ . "/abh/facebook-insights.php";
 require_once __DIR__ . "/abh/landings.php";
 require_once __DIR__ . "/abh/comments.php";
+require_once __DIR__ . "/abh/discuss.php";
 require_once __DIR__ . "/abh/fb-visit.php";
 require_once __DIR__ . "/abh/comment-likes.php";
 require_once __DIR__ . "/abh/comment-manage.php";

@@ -66,6 +66,17 @@ add_action(
 	}
 );
 
+add_action(
+	'loop_start',
+	function ( $query ) {
+		if ( ! abh_is_front_movies_query( $query ) ) {
+			return;
+		}
+		echo '<h2 class="abh-home-wrote-title">Movies we wrote about</h2>';
+	},
+	6
+);
+
 /**
  * Regular post archives (category, tag, date, author, search, posts page):
  * 6 per page. Movie front and movie-category archives keep the Reading
@@ -368,6 +379,8 @@ body.blog:not(.home) main article{
 .home #secondary{display:none}
 .home #page.thumbnail-below:not(:has(#primary)){display:none}
 .home main{display:flex;flex-wrap:wrap;justify-content:flex-start;column-gap:2%}
+.home main .abh-home-wrote-title{flex:0 0 100%!important;width:100%!important;max-width:100%!important;float:none!important;clear:both;margin:0 0 .65rem!important;padding:0;font-size:.92rem!important;font-weight:700;line-height:1.3;color:#6b7c86}
+html[data-abh-theme="dark"] .home main .abh-home-wrote-title{color:#9aafbc}
 .home main article{flex:0 0 calc((100% - 4%) / 3);max-width:calc((100% - 4%) / 3)}
 .home main .navigation.pagination{width:100%;flex:0 0 100%;max-width:100%}
 @media screen and (max-width:900px){.home main article{flex:0 0 calc((100% - 2%) / 2);max-width:calc((100% - 2%) / 2)}}

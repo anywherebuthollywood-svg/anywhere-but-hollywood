@@ -198,7 +198,10 @@ function abh_justwatch_markup( $tmdb, $title = "", $year = "", $with_beyond = tr
 	}
 	$payload = null;
 	if ( function_exists( "abh_offers_payload" ) && function_exists( "abh_offers_table_ready" ) && abh_offers_table_ready() ) {
-		$got = abh_offers_payload( $tmdb, true );
+		$got = abh_offers_payload( $tmdb, false );
+		if ( function_exists( 'abh_offers_is_stale' ) && abh_offers_is_stale( $tmdb ) && ! wp_next_scheduled( 'abh_offers_refresh_one', array( $tmdb ) ) ) {
+			wp_schedule_single_event( time(), 'abh_offers_refresh_one', array( $tmdb ) );
+		}
 		if ( ! is_wp_error( $got ) && is_array( $got ) ) {
 			$payload = $got;
 		}

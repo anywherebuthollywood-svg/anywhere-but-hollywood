@@ -2901,9 +2901,9 @@ body.single-movie .content-area {
 
 .movie-page-avail {
   padding: 22px 24px 18px;
-  background: #fff;
+  background: #f6f1e6;
   border-radius: 20px;
-  border: 1px solid rgba(0, 0, 0, 0.08);
+  border: 1px solid rgba(165, 135, 76, 0.38);
   overflow: visible;
 }
 
@@ -2942,9 +2942,9 @@ body.single-movie .content-area {
   grid-area: beyond;
   margin: 0;
   padding: 22px 24px 18px;
-  background: #fff;
+  background: #f6f1e6;
   border-radius: 20px;
-  border: 1px solid rgba(0, 0, 0, 0.08);
+  border: 1px solid rgba(165, 135, 76, 0.38);
   min-width: 0;
 }
 
@@ -2953,14 +2953,17 @@ body.single-movie .content-area {
   max-width: min(100%, calc(var(--abh-wtd-n, 4) * 7.25rem));
 }
 
+.movie-page-columns .abh-recent-discuss {
+  grid-area: discuss;
+}
+
 .movie-page-columns .abh-more-like {
   grid-area: featured;
   margin: 0;
   padding: 22px 24px 18px;
-  background: #fff;
+  background: #f6f1e6;
   border-radius: 20px;
-  border: 1px solid rgba(0, 0, 0, 0.08);
-  border-top: 1px solid rgba(0, 0, 0, 0.08);
+  border: 1px solid rgba(165, 135, 76, 0.38);
   min-width: 0;
 }
 
@@ -2993,9 +2996,9 @@ body.single-movie .content-area {
   grid-area: discs;
   margin: 0;
   padding: 22px 24px 18px;
-  background: #fff;
+  background: #f6f1e6;
   border-radius: 20px;
-  border: 1px solid rgba(0, 0, 0, 0.08);
+  border: 1px solid rgba(165, 135, 76, 0.38);
   overflow: visible;
   min-width: 0;
 }
@@ -6082,7 +6085,8 @@ body.abh-profile .content-area {
       "stills"
       "watch"
       "beyond"
-      "featured";
+      "featured"
+      "discuss";
     gap: 12px;
     max-width: none;
   }

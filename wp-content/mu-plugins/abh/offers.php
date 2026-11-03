@@ -473,6 +473,12 @@ function abh_offers_cron() {
 }
 
 add_action( 'abh_offers_cron', 'abh_offers_cron' );
+add_action(
+	'abh_offers_refresh_one',
+	function ( $tmdb ) {
+		abh_offers_refresh( (string) $tmdb );
+	}
+);
 
 add_action(
 	'init',

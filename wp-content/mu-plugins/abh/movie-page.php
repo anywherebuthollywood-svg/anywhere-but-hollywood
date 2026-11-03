@@ -945,6 +945,15 @@ function abh_movie_page_body() {
 	if ( function_exists( "abh_movie_more_like_this_markup" ) ) {
 		$right_inner .= abh_movie_more_like_this_markup( (int) get_the_ID() );
 	}
+	if ( function_exists( "abh_recent_discussed_markup" ) ) {
+		// The rail sits under Featured movies: skip this film and the posters
+		// already shown in that grid instead of repeating them.
+		$rail_skip = array( (int) get_the_ID() );
+		if ( function_exists( "abh_movie_related_ids" ) ) {
+			$rail_skip = array_merge( $rail_skip, (array) abh_movie_related_ids( (int) get_the_ID(), is_user_logged_in() ? 6 : 9 ) );
+		}
+		$right_inner .= abh_recent_discussed_markup( 12, $rail_skip );
+	}
 	if ( $left !== "" || $right_inner !== "" ) {
 		$html .= '<div class="movie-page-columns">';
 		if ( $left !== "" ) {

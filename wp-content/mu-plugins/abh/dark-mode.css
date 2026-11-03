@@ -841,9 +841,10 @@ html[data-abh-theme="dark"] .movie-page-avail,
 html[data-abh-theme="dark"] .movie-page-watch .abh-discs,
 html[data-abh-theme="dark"] .movie-page-columns > .movie-page-side > .abh-discs,
 html[data-abh-theme="dark"] .movie-page-columns .abh-beyond,
-html[data-abh-theme="dark"] .movie-page-columns .abh-more-like {
-  background: var(--abh-card) !important;
-  border-color: var(--abh-border) !important;
+html[data-abh-theme="dark"] .movie-page-columns .abh-more-like,
+html[data-abh-theme="dark"] .movie-page-columns .abh-recent-discuss {
+  background: #14222b !important;
+  border-color: rgba(244, 193, 90, 0.32) !important;
 }
 
 html[data-abh-theme="dark"] .movie-page-avail .abh-justwatch,

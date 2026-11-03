@@ -604,10 +604,6 @@ function abh_beyond_kick( $tmdb, $ids = array() ) {
 	if ( ! wp_next_scheduled( 'abh_beyond_prefetch', array( $ids, $tmdb ) ) ) {
 		wp_schedule_single_event( time() + 1, 'abh_beyond_prefetch', array( $ids, $tmdb ) );
 	}
-	// A page view can wake cron now; a CLI run has no view to hurry for.
-	if ( function_exists( 'spawn_cron' ) && php_sapi_name() !== 'cli' ) {
-		spawn_cron( time() );
-	}
 }
 
 /**
@@ -824,6 +820,12 @@ function abh_beyond_blocked_markup( $cards ) {
 		}
 		if ( $current ) {
 			$inner .= '<span class="abh-beyond-mlt-this">This film</span>';
+		}
+		if ( ! empty( $card['permalink'] ) && function_exists( 'abh_discuss_count_badge' ) ) {
+			$movie_id = function_exists( 'abh_movie_id_if_exists' ) ? (int) abh_movie_id_if_exists( $tmdb ) : 0;
+			if ( $movie_id > 0 ) {
+				$inner .= abh_discuss_count_badge( $movie_id );
+			}
 		}
 		$inner .= '<span class="abh-beyond-mlt-name">' . esc_html( $caption ) . '</span>';
 		$inner .= '<span class="abh-beyond-mlt-services">' . esc_html( 'Streaming in ' . $where ) . '</span>';
