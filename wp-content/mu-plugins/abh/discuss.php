@@ -294,7 +294,7 @@ function abh_recent_discussed_markup( $limit = 6, $exclude = 0 ) {
 		return '';
 	}
 	$html  = '<section class="abh-recent-discuss">';
-	$html .= '<h2 class="abh-recent-discuss-title">We have to talk</h2>';
+	$html .= '<h2 class="abh-recent-discuss-title">We have to talk…</h2>';
 	$html .= '<div class="abh-recent-discuss-track">';
 	$html .= '<button type="button" class="abh-recent-discuss-prev" aria-label="Previous films">';
 	$html .= '<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false"><path d="M15.2 4.8 8 12l7.2 7.2" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>';

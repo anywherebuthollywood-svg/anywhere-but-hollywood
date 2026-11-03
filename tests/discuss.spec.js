@@ -38,6 +38,9 @@ test('the front page opens with a We have to talk rail', { tag: '@anonymous' }, 
   const rail = page.locator('main .abh-recent-discuss');
   await expect(rail).toBeVisible();
   await expect(rail.getByRole('heading', { name: 'We have to talk' })).toBeVisible();
+  // The heading trails off, because the rail is an invitation rather than a
+  // finished thought -- the wrapper's “ is decoration, the ellipsis is copy.
+  await expect(rail.locator('.abh-recent-discuss-title')).toHaveText('We have to talk…');
 
   const cards = rail.locator('.abh-recent-discuss-card');
   expect(await cards.count()).toBeGreaterThan(6);

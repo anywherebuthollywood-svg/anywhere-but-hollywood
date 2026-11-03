@@ -57,7 +57,8 @@ Live is not a copy of this repo, so deploy the file you changed rather than the
 folder it lives in. The visitor half of the sources work -- `claude-draft.php`,
 `dark-mode.css` and `movie-page.php` -- is committed and merged into `main`. The
 latest deploy -- a film's thread now reaches the front door: a rail headed "We
-have to talk" of the newest usable comment on catalog films and on writeups with
+have to talk…" (the ellipsis is the heading's own copy, the wrapper's quote mark
+is decoration) of the newest usable comment on catalog films and on writeups with
 an active thread, a Discussion panel and a "What should people know?" composer
 prompt where a published catalog film has no writeup yet, a count on every
 poster in "Movies we wrote about" and in the beyond cards, the watch panel
