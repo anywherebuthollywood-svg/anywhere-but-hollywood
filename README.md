@@ -56,8 +56,19 @@ put the site's real key back.
 Live is not a copy of this repo, so deploy the file you changed rather than the
 folder it lives in. The visitor half of the sources work -- `claude-draft.php`,
 `dark-mode.css` and `movie-page.php` -- is committed and merged into `main`. The
-latest deploy -- What they don't want you to see fills its four cards from the
-catalog and TMDB's similar and recommended titles with the related/near scorer
+latest deploy -- a film's thread now reaches the front door: a rail headed "We
+have to talk" of the newest usable comment on catalog films and on writeups with
+an active thread, a Discussion panel and a "What should people know?" composer
+prompt where a published catalog film has no writeup yet, a count on every
+poster in "Movies we wrote about" and in the beyond cards, the watch panel
+headed "How to see <film> (year)" rather than "Where to see", a share row that
+shrinks its circles to stay on one line under 768px, and an emoji inside a quote
+kept at the line's font size instead of being caught by the card's poster rule
+-- is tagged `live-2026-11-03-discuss-rail`, and it carries the new file
+`abh/discuss.php`, which the loader now requires; the featured-rail deploy
+remains `live-2026-11-01-featured-rail`, where What they don't want you to see
+fills its four cards from the catalog and TMDB's similar and recommended titles
+with the related/near scorer
 the rest of the site uses, rather than leading with the film you are already on,
 opens a card that has no page yet through the same ensure-movie call the header
 search makes, and writes its heading and territory line into the first HTML with
