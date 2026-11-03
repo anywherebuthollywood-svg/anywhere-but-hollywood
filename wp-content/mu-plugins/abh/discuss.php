@@ -466,7 +466,12 @@ add_action(
 		$css .= '.abh-recent-discuss-list:focus{outline:2px solid #a5874c;outline-offset:4px}';
 		$css .= '.abh-recent-discuss-card{display:flex!important;flex:0 0 148px!important;width:148px!important;max-width:148px!important;margin:0!important;padding:0!important;min-width:148px!important;scroll-snap-align:start}';
 		$css .= '.abh-recent-discuss-card a{display:flex!important;flex:1 1 auto;flex-direction:column;gap:.35rem;color:inherit;text-decoration:none;position:relative}';
-		$css .= '.abh-recent-discuss-card img,.abh-recent-discuss-placeholder{display:block!important;float:none!important;width:100%!important;max-width:100%!important;height:auto!important;aspect-ratio:2/3;object-fit:cover;border-radius:8px;background:#d7e0e6}';
+		$css .= '.abh-recent-discuss-card > a > img,.abh-recent-discuss-placeholder{display:block!important;float:none!important;width:100%!important;max-width:100%!important;height:auto!important;aspect-ratio:2/3;object-fit:cover;border-radius:8px;background:#d7e0e6}';
+		// WordPress's emoji script swaps a character in the quote for an img.emoji
+		// after the page loads, and the poster rule above caught it: a comment
+		// ending on 🥹 printed a face the size of the poster above it. An emoji is
+		// text, so it takes the line's font size and sits on the baseline.
+		$css .= '.abh-recent-discuss-card img.emoji,.abh-recent-discuss-card .abh-recent-discuss-quote img,.abh-recent-discuss-card .abh-recent-discuss-name img{display:inline!important;float:none!important;width:1em!important;height:1em!important;max-width:none!important;aspect-ratio:auto!important;object-fit:fill;border-radius:0;background:none;box-shadow:none;vertical-align:-.12em;margin:0 .04em}';
 		$css .= '.abh-recent-discuss-name,.abh-recent-discuss-quote,.abh-recent-discuss-meta{display:block!important;float:none!important;position:static!important;width:auto!important}';
 		$css .= '.abh-recent-discuss-name{font-size:.8rem;font-weight:700;line-height:1.25;color:#2A4657;display:-webkit-box!important;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;min-height:calc(2 * 1.25em)}';
 		$css .= '.abh-recent-discuss-quote{font-size:.78rem;line-height:1.35;color:#5c6f7c;font-style:italic;display:block!important;overflow:hidden;padding:.4rem .5rem;background:rgba(42,70,87,.07);border-radius:10px 10px 10px 3px;min-height:calc(3 * 1.35em + .8rem)}';

@@ -204,6 +204,36 @@ test('every card in the rail lines up its quote and count', { tag: '@anonymous' 
   expect(bleed).toBeLessThanOrEqual(0);
 });
 
+test('an emoji in a quote stays the size of the text', { tag: '@anonymous' }, async ({ page }) => {
+  await page.goto('/');
+  const quote = page.locator('main .abh-recent-discuss .abh-recent-discuss-quote-text').first();
+  await expect(quote).toBeVisible();
+
+  // WordPress's emoji script swaps a character in the quote for img.emoji once
+  // the page is running, and the card's poster rule (width:100%) sized that
+  // image like a poster -- a quote ending on an emoji printed a face the size of
+  // the film's poster above it. The image is built here rather than hoped for in
+  // the fixture, so the check does not depend on which comments exist.
+  const emoji = await quote.evaluate((el) => {
+    const img = document.createElement('img');
+    img.className = 'emoji';
+    img.alt = '';
+    img.src = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
+    el.appendChild(img);
+    const rect = img.getBoundingClientRect();
+    return { width: rect.width, height: rect.height, font: parseFloat(getComputedStyle(el).fontSize) };
+  });
+  expect(emoji.width).toBeLessThanOrEqual(emoji.font * 1.4);
+  expect(emoji.height).toBeLessThanOrEqual(emoji.font * 1.4);
+
+  // The poster above the quote keeps its own size.
+  const poster = await page
+    .locator('main .abh-recent-discuss .abh-recent-discuss-card img')
+    .first()
+    .evaluate((img) => img.getBoundingClientRect().width);
+  expect(poster).toBeGreaterThan(emoji.font * 4);
+});
+
 test('every film counts exactly the comments its thread shows', { tag: '@local' }, () => {
   const mismatches = wpEval(
     '$bad=array(); $q=new WP_Query(array("post_type"=>"movie","post_status"=>"publish","posts_per_page"=>-1,"fields"=>"ids","no_found_rows"=>true)); foreach($q->posts as $id){ $label=(int)get_comments_number($id); $visible=get_comments(array("post_id"=>$id,"status"=>"approve","type"=>"comment","number"=>0)); $shown=count((array)apply_filters("comments_array",$visible,$id)); if($label!==$shown){ $bad[]=array("id"=>(int)$id,"title"=>get_the_title($id),"label"=>$label,"shown"=>$shown); } } echo "\\nABH_JSON:" . wp_json_encode($bad) . "\\n";'
