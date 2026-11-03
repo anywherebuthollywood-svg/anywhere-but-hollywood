@@ -82,7 +82,10 @@ it, on the grounds that the watch block already heads its subscription rows
 "Stream" and the sentence covers renting and buying too; the physical-media
 block on the film page lists its first two editions in the open, in-print
 ones first, and keeps the third onward behind More editions as of
-`live-2026-11-02-two-editions`, which used to show one; the international
+`live-2026-11-02-two-editions`, which used to show one; that fold is only
+there when a third edition or the eBay earlier-editions link is behind it, so
+one or two editions stand with the toolbar in the open as of
+`live-2026-11-02-fold-when-earned`; the international
 watch-providers deploy remains
 `live-2026-10-31-intl-watch`, where each film's TMDB watch
 providers are stored per country, the watch block shows the visitor's own
