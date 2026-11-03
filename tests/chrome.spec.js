@@ -113,7 +113,7 @@ test.describe('header chrome as a guest', { tag: '@anonymous' }, () => {
     await expectLibraryNav(page, 'login');
 
     await expect(page.getByRole('button', { name: 'Save with notes' })).toBeVisible();
-    await expect(page.locator('.movie-page-avail')).toContainText('Where to see');
+    await expect(page.locator('.movie-page-avail > .abh-justwatch-title')).toContainText('How to see');
 
     const jump = page.locator('.abh-comment-jump-wrap');
     if (await jump.count()) {

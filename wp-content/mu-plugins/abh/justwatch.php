@@ -191,7 +191,7 @@ function abh_justwatch_render_country( $block, $show_name = true ) {
 	return $html;
 }
 
-function abh_justwatch_markup( $tmdb, $title = "", $year = "", $with_beyond = true, $heading = "Where to see" ) {
+function abh_justwatch_markup( $tmdb, $title = "", $year = "", $with_beyond = true, $heading = "" ) {
 	$tmdb = preg_match( "/^[0-9]+$/", (string) $tmdb ) ? (string) $tmdb : "";
 	if ( $tmdb === "" ) {
 		return "";
@@ -244,7 +244,15 @@ function abh_justwatch_markup( $tmdb, $title = "", $year = "", $with_beyond = tr
 			: abh_justwatch_search_url( $title, $year );
 	}
 	$nowhere = ! $groups && ! $intl && ( $payload && ! empty( $payload["complete"] ) );
-	$heading = is_string( $heading ) && $heading !== "" ? $heading : "Where to see";
+	if ( ! is_string( $heading ) || trim( $heading ) === "" ) {
+		// Falls back to naming the film the same way the movie page's h1 does.
+		$heading = "How to see";
+		$heading_title = trim( (string) $title );
+		if ( $heading_title !== "" ) {
+			$heading_year = trim( (string) $year );
+			$heading     .= " " . $heading_title . ( $heading_year !== "" ? " (" . $heading_year . ")" : "" );
+		}
+	}
 	$html    = '<section class="abh-justwatch" aria-label="' . esc_attr( $heading ) . '">';
 	$html   .= '<p class="abh-justwatch-title">' . esc_html( $heading ) . "</p>";
 	if ( $nowhere ) {

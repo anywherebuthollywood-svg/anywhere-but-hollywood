@@ -926,8 +926,15 @@ function abh_movie_page_body() {
 	}
 	$right_inner = "";
 	if ( $watch !== "" || $discs !== "" ) {
-		$right_inner .= '<section class="movie-page-avail" aria-label="Where to see">';
-		$right_inner .= '<p class="abh-justwatch-title">Where to see</p>';
+		// "How to see Title (year)": the panel names the film it belongs to, and
+		// brackets the year the way the h1, the share text and the library
+		// cards print it.
+		$avail_heading = "How to see";
+		if ( $title !== "" ) {
+			$avail_heading .= " " . $title . ( $year !== "" ? " (" . $year . ")" : "" );
+		}
+		$right_inner .= '<section class="movie-page-avail" aria-label="' . esc_attr( $avail_heading ) . '">';
+		$right_inner .= '<p class="abh-justwatch-title">' . esc_html( $avail_heading ) . "</p>";
 		if ( $watch !== "" ) {
 			$right_inner .= '<div class="movie-page-avail-stream">' . $watch . "</div>";
 		}

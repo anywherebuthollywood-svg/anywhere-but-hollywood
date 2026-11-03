@@ -68,7 +68,8 @@ test.describe('movie writeup', { tag: '@anonymous' }, () => {
     const watch = page.locator('.movie-page-avail');
     const editorial = page.locator('.movie-editorial, .movie-overview').first();
     await expect(watch).toBeVisible();
-    await expect(watch).toContainText('Where to see');
+    const film = (await page.locator('h1.movie-page-title').innerText()).replace(/\s+/g, ' ').trim();
+    await expect(page.locator('.movie-page-avail > .abh-justwatch-title')).toHaveText(`How to see ${film}`);
     await expect(watch).toContainText('Streaming');
     await expect(editorial).toBeVisible();
     const titleBeforeLog = await page.evaluate(() => {
