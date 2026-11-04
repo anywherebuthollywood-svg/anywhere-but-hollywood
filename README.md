@@ -75,7 +75,12 @@ them at once instead of two, as of `live-2026-11-03-rail-phone`
 added a "Directed by" row at the top of a film's About credits: the hero prints
 the director's name with no label on it, and the credits named every other hand
 on the film -- writer, producer, cinematographer, composer -- while the one the
-film is usually known by went unnamed. The featured-rail deploy
+film is usually known by went unnamed, then cut the front page's rail from
+eighteen cards to twelve -- a prompt toward a thread rather than a second feed,
+and the same dozen the film page's side rail already holds -- and put the thread
+length on each writeup's own card in the feed, beside the date ("12 comments"),
+so a film with forty answers does not read as an unanswered one while the rail
+under it advertises a catalog page with one. The featured-rail deploy
 remains `live-2026-11-01-featured-rail`, where What they don't want you to see
 fills its four cards from the catalog and TMDB's similar and recommended titles
 with the related/near scorer

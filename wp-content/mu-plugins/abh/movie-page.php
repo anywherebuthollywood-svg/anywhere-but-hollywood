@@ -959,7 +959,7 @@ function abh_movie_page_body() {
 		if ( function_exists( "abh_movie_related_ids" ) ) {
 			$rail_skip = array_merge( $rail_skip, (array) abh_movie_related_ids( (int) get_the_ID(), is_user_logged_in() ? 6 : 9 ) );
 		}
-		$right_inner .= abh_recent_discussed_markup( 12, $rail_skip );
+		$right_inner .= abh_recent_discussed_markup( defined( 'ABH_DISCUSS_RAIL_CARDS' ) ? (int) ABH_DISCUSS_RAIL_CARDS : 12, $rail_skip );
 	}
 	if ( $left !== "" || $right_inner !== "" ) {
 		$html .= '<div class="movie-page-columns">';

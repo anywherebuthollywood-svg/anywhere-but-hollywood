@@ -10,6 +10,10 @@ define( 'ABH_DISCUSS_CACHE_TTL', 10 * MINUTE_IN_SECONDS );
 // the film pages whose conversation is already running (mostly Facebook at this
 // point), and they stay in the strip so the rail is never a row of empty rooms.
 define( 'ABH_DISCUSS_CATALOG_PER_WRITEUP', 2 );
+// The strip is a nudge toward a thread, not the feed itself. Twelve cards fill
+// the home rail and the film page's side rail with the same dozen, so the two
+// read as one strip wherever a reader meets it.
+define( 'ABH_DISCUSS_RAIL_CARDS', 12 );
 
 /**
  * Approved comments on a movie, using the same count the film page shows
@@ -27,15 +31,31 @@ function abh_discuss_comment_count( $post_id ) {
 }
 
 /**
+ * "1 comment" / "N comments", or '' for a film nobody has answered yet. The
+ * rail's meta line, the poster badges and the feed's own cards all spell the
+ * count this way, so one thread is never described two ways on one page.
+ *
+ * @param int $n Comment count.
+ * @return string
+ */
+function abh_discuss_count_label( $n ) {
+	$n = (int) $n;
+	if ( $n < 1 ) {
+		return '';
+	}
+	return 1 === $n ? '1 comment' : $n . ' comments';
+}
+
+/**
  * @param int $post_id Movie ID.
  * @return string
  */
 function abh_discuss_count_badge( $post_id ) {
-	$n = abh_discuss_comment_count( $post_id );
-	if ( $n < 1 ) {
+	$n     = abh_discuss_comment_count( $post_id );
+	$label = abh_discuss_count_label( $n );
+	if ( $label === '' ) {
 		return '';
 	}
-	$label = 1 === $n ? '1 comment' : $n . ' comments';
 	// The badge is a bare number sitting inside a poster link, so screen readers
 	// drop it; the spoken count rides along in the link name instead.
 	return '<span class="abh-discuss-count" aria-hidden="true">' . esc_html( (string) $n ) . '</span>'
@@ -352,8 +372,7 @@ function abh_recent_discussed_markup( $limit = 6, $exclude = 0 ) {
 			$poster = abh_movie_poster_source_url( $post_id );
 		}
 		$excerpt = wp_trim_words( wp_strip_all_tags( (string) $comment->comment_content ), 16, '…' );
-		$count   = (int) $item['count'];
-		$meta    = $count === 1 ? '1 comment' : $count . ' comments';
+		$meta    = abh_discuss_count_label( (int) $item['count'] );
 		$html   .= '<li class="abh-recent-discuss-card">';
 		$html   .= '<a href="' . esc_url( get_permalink( $post_id ) ) . '#comments">';
 		if ( is_string( $poster ) && $poster !== '' ) {
@@ -363,7 +382,9 @@ function abh_recent_discussed_markup( $limit = 6, $exclude = 0 ) {
 		}
 		$html .= '<span class="abh-recent-discuss-name">' . esc_html( $caption ) . '</span>';
 		$html .= '<span class="abh-recent-discuss-quote"><span class="abh-recent-discuss-quote-text">' . esc_html( $excerpt ) . '</span></span>';
-		$html .= '<span class="abh-recent-discuss-meta">' . esc_html( $meta ) . '</span>';
+		if ( $meta !== '' ) {
+			$html .= '<span class="abh-recent-discuss-meta">' . esc_html( $meta ) . '</span>';
+		}
 		$html .= '</a></li>';
 	}
 	$html .= '</ul>';
@@ -391,7 +412,9 @@ add_action(
 		foreach ( (array) $query->posts as $post ) {
 			$exclude[] = $post instanceof WP_Post ? (int) $post->ID : (int) $post;
 		}
-		echo abh_recent_discussed_markup( 18, $exclude ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
+		// Twelve cards: the rail is a prompt, and a visitor who wants more scrolls
+		// the feed under it rather than a strip that never ends.
+		echo abh_recent_discussed_markup( ABH_DISCUSS_RAIL_CARDS, $exclude ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
 	},
 	5
 );

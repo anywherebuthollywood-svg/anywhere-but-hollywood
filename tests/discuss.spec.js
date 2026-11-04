@@ -51,6 +51,9 @@ test('the front page opens with a We have to talk rail', { tag: '@anonymous' }, 
 
   const cards = rail.locator('.abh-recent-discuss-card');
   expect(await cards.count()).toBeGreaterThan(6);
+  // Twelve cards: the rail is a prompt toward a thread, not a second feed, and
+  // the film page's side rail holds the same dozen.
+  expect(await cards.count()).toBeLessThanOrEqual(12);
   const railPaths = await pathsIn(cards.locator('a'));
   expect(railPaths.length).toBeGreaterThan(6);
   await expect(cards.locator('a').first()).toHaveAttribute('href', /#comments$/);
@@ -106,6 +109,44 @@ test('the front page opens with a We have to talk rail', { tag: '@anonymous' }, 
   }
 });
 
+test('a writeup card on the feed says how long its thread is', { tag: '@anonymous' }, async ({ page }) => {
+  await page.goto('/');
+  const cards = page.locator('#primary article.type-movie');
+  await expect(cards.first()).toBeVisible();
+
+  const advertised = await cards.evaluateAll((articles) =>
+    articles.map((article) => {
+      const link = article.querySelector('h2.entry-title a, .entry-title a, a');
+      const count = article.querySelector('.entry-meta .abh-entry-comments');
+      return {
+        id: article.id.replace('post-', ''),
+        path: link ? new URL(link.href).pathname : '',
+        label: count ? count.textContent.trim() : '',
+      };
+    })
+  );
+
+  // The date line carries the thread length, because these writeups are where
+  // the conversation already happens: a 40-comment film should not read like an
+  // unanswered one while the rail under it advertises 1-comment catalog pages.
+  // The card's own post id is the lookup, so the test never guesses a URL.
+  const truth = wpEval(
+    '$ids=' +
+      JSON.stringify(advertised.map((row) => row.id)) +
+      '; $out=array(); foreach($ids as $id){ $out[(string)(int)$id]=(int)get_comments_number((int)$id); } echo "\\nABH_JSON:" . wp_json_encode($out) . "\\n";'
+  );
+  test.skip(!advertised.some((row) => truth[row.id] > 0), 'no threaded writeup on page one');
+
+  for (const row of advertised) {
+    const n = truth[row.id];
+    expect(n, `${row.path} (${row.id}) did not resolve to a film`).toBeGreaterThan(-1);
+    // A film nobody has answered carries no line at all, rather than "0 comments".
+    expect(row.label, `${row.path} reads "${row.label}"`).toBe(
+      n < 1 ? '' : n === 1 ? '1 comment' : `${n} comments`
+    );
+  }
+});
+
 test('page two of the feed does not repeat the rail', { tag: '@anonymous' }, async ({ page }) => {
   await page.goto('/page/2/');
   await expect(page.locator('#primary article.type-movie').first()).toBeVisible();
@@ -121,6 +162,7 @@ test('a film page keeps its rail in the side column', { tag: '@anonymous' }, asy
 
   const cards = rail.locator('.abh-recent-discuss-card');
   expect(await cards.count()).toBeGreaterThan(4);
+  expect(await cards.count()).toBeLessThanOrEqual(12);
   await expect(cards.first()).toBeVisible();
 
   const railPaths = await pathsIn(cards.locator('a'));

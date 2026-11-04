@@ -253,7 +253,15 @@ add_filter(
 			return $excerpt;
 		}
 		$html  = '<h2 class="entry-title">' . esc_html( $title ) . '</h2>';
-		$html .= '<div class="entry-meta">' . esc_html( get_the_date( 'F j, Y' ) ) . '</div>';
+		$html .= '<div class="entry-meta">' . esc_html( get_the_date( 'F j, Y' ) );
+		// A writeup's card says how long its thread is, the way the rail and the
+		// poster badges already do: the conversation is the reason to open one.
+		$count = function_exists( 'abh_discuss_comment_count' ) ? abh_discuss_comment_count( get_the_ID() ) : (int) get_comments_number();
+		$label = function_exists( 'abh_discuss_count_label' ) ? abh_discuss_count_label( $count ) : '';
+		if ( $label !== '' ) {
+			$html .= ' · <span class="abh-entry-comments">' . esc_html( $label ) . '</span>';
+		}
+		$html .= '</div>';
 		return $html . $excerpt;
 	},
 	14

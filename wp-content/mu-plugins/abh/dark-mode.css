@@ -222,6 +222,13 @@ html[data-abh-theme="dark"] .entry-meta a {
   color: var(--abh-muted) !important;
 }
 
+/* The thread length on a feed card sits inside .entry-meta, whose gold is set on
+   every child by the exported CSS; in the dark theme it takes the date's muted
+   tone instead of a light-theme brown on near-black. */
+html[data-abh-theme="dark"] .entry-meta .abh-entry-comments {
+  color: var(--abh-muted) !important;
+}
+
 html[data-abh-theme="dark"] .navigation.pagination,
 html[data-abh-theme="dark"] .nav-links {
   color: var(--abh-navy);
