@@ -3,7 +3,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-define( 'ABH_DISCUSS_CACHE_KEY', 'abh_recent_discuss_v5' );
+define( 'ABH_DISCUSS_CACHE_KEY', 'abh_recent_discuss_v6' );
 define( 'ABH_DISCUSS_CACHE_TTL', 10 * MINUTE_IN_SECONDS );
 // The rail exists to get a second comment onto a page nobody has written about,
 // so catalog threads carry it: two cards, then one writeup card. Writeups are
@@ -14,6 +14,14 @@ define( 'ABH_DISCUSS_CATALOG_PER_WRITEUP', 2 );
 // the home rail and the film page's side rail with the same dozen, so the two
 // read as one strip wherever a reader meets it.
 define( 'ABH_DISCUSS_RAIL_CARDS', 12 );
+// The pool has to outrun the strip. The front page spends its own fifteen films
+// in the feed under the rail, so a pool that stops at the newest four hundred
+// comments can hand the rail nine cards and make a dozen impossible; the walk
+// pages further down the same newest-comment-first ordering until the pool is
+// this deep, and no further.
+define( 'ABH_DISCUSS_POOL_FILMS', 24 );
+define( 'ABH_DISCUSS_COMMENT_PAGE', 400 );
+define( 'ABH_DISCUSS_COMMENT_PAGES', 6 );
 
 /**
  * Approved comments on a movie, using the same count the film page shows
@@ -284,44 +292,60 @@ function abh_discuss_catalog_pool() {
 /**
  * Writeups ordered by newest usable comment, not by lifetime volume.
  *
+ * Paged rather than capped at one page of the comment walk: the front page has
+ * already spent fifteen threaded films in the feed below the rail, and the
+ * newest four hundred comments can sit on thirteen of those, which would leave
+ * the strip three cards short of its dozen. Extra pages only reach further down
+ * the same ordering, so newest still leads.
+ *
  * @param int[] $skip Post IDs already taken (catalog pool).
  * @return array<int,array{post_id:int,comment:int,count:int}>
  */
 function abh_discuss_recent_writeup_pool( $skip = array() ) {
-	$seen     = array_fill_keys( array_map( 'intval', (array) $skip ), true );
-	$comments = get_comments(
-		array(
-			'status'    => 'approve',
-			'type'      => 'comment',
-			'post_type' => 'movie',
-			'number'    => 400,
-			'orderby'   => 'comment_date_gmt',
-			'order'     => 'DESC',
-		)
-	);
+	$seen  = array_fill_keys( array_map( 'intval', (array) $skip ), true );
 	$items = array();
-	foreach ( $comments as $comment ) {
-		if ( ! abh_discuss_comment_is_usable( $comment ) ) {
-			continue;
-		}
-		$post_id = (int) $comment->comment_post_ID;
-		if ( $post_id < 1 || isset( $seen[ $post_id ] ) ) {
-			continue;
-		}
-		$post = get_post( $post_id );
-		if ( ! $post || $post->post_type !== 'movie' || $post->post_status !== 'publish' ) {
-			continue;
-		}
-		if ( ! function_exists( 'abh_movie_has_writeup' ) || ! abh_movie_has_writeup( $post_id ) ) {
-			continue;
-		}
-		$seen[ $post_id ] = true;
-		$items[]          = array(
-			'post_id' => $post_id,
-			'comment' => (int) $comment->comment_ID,
-			'count'   => abh_discuss_comment_count( $post_id ),
+	for ( $page = 0; $page < ABH_DISCUSS_COMMENT_PAGES; $page++ ) {
+		$comments = get_comments(
+			array(
+				'status'    => 'approve',
+				'type'      => 'comment',
+				'post_type' => 'movie',
+				'number'    => ABH_DISCUSS_COMMENT_PAGE,
+				'offset'    => $page * ABH_DISCUSS_COMMENT_PAGE,
+				'orderby'   => 'comment_date_gmt',
+				'order'     => 'DESC',
+			)
 		);
-		if ( count( $items ) >= 24 ) {
+		if ( ! $comments ) {
+			break;
+		}
+		foreach ( $comments as $comment ) {
+			if ( ! abh_discuss_comment_is_usable( $comment ) ) {
+				continue;
+			}
+			$post_id = (int) $comment->comment_post_ID;
+			if ( $post_id < 1 || isset( $seen[ $post_id ] ) ) {
+				continue;
+			}
+			$post = get_post( $post_id );
+			if ( ! $post || $post->post_type !== 'movie' || $post->post_status !== 'publish' ) {
+				continue;
+			}
+			if ( ! function_exists( 'abh_movie_has_writeup' ) || ! abh_movie_has_writeup( $post_id ) ) {
+				continue;
+			}
+			$seen[ $post_id ] = true;
+			$items[]          = array(
+				'post_id' => $post_id,
+				'comment' => (int) $comment->comment_ID,
+				'count'   => abh_discuss_comment_count( $post_id ),
+			);
+			if ( count( $items ) >= ABH_DISCUSS_POOL_FILMS ) {
+				break 2;
+			}
+		}
+		if ( count( $comments ) < ABH_DISCUSS_COMMENT_PAGE ) {
+			// The walk ran out of comments before the pool ran deep.
 			break;
 		}
 	}

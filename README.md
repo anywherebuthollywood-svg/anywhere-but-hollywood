@@ -80,7 +80,11 @@ eighteen cards to twelve -- a prompt toward a thread rather than a second feed,
 and the same dozen the film page's side rail already holds -- and put the thread
 length on each writeup's own card in the feed, beside the date ("12 comments"),
 so a film with forty answers does not read as an unanswered one while the rail
-under it advertises a catalog page with one. The featured-rail deploy
+under it advertises a catalog page with one. The dozen only means something if
+the strip reaches it, and it did not: the rail skips the films this feed already
+shows, thirteen of the newest four hundred comments sat on those fifteen films,
+and the strip came out nine cards long, so the walk now pages past that window
+until it has twenty-four threads to draw on. The featured-rail deploy
 remains `live-2026-11-01-featured-rail`, where What they don't want you to see
 fills its four cards from the catalog and TMDB's similar and recommended titles
 with the related/near scorer

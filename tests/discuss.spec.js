@@ -50,12 +50,13 @@ test('the front page opens with a We have to talk rail', { tag: '@anonymous' }, 
   expect(mark.mark).toBe(mark.text);
 
   const cards = rail.locator('.abh-recent-discuss-card');
-  expect(await cards.count()).toBeGreaterThan(6);
   // Twelve cards: the rail is a prompt toward a thread, not a second feed, and
-  // the film page's side rail holds the same dozen.
-  expect(await cards.count()).toBeLessThanOrEqual(12);
+  // the film page's side rail holds the same dozen. The count is exact, not a
+  // ceiling -- the rail's pool walks past the newest page of comments so that
+  // the fifteen films this feed already shows cannot leave the strip short.
+  expect(await cards.count()).toBe(12);
   const railPaths = await pathsIn(cards.locator('a'));
-  expect(railPaths.length).toBeGreaterThan(6);
+  expect(railPaths.length).toBe(12);
   await expect(cards.locator('a').first()).toHaveAttribute('href', /#comments$/);
 
   // The rail is a prompt for threads this feed is not already showing.
