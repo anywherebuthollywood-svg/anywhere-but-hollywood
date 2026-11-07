@@ -229,6 +229,40 @@ html[data-abh-theme="dark"] .entry-meta .abh-entry-comments {
   color: var(--abh-muted) !important;
 }
 
+/* Long-form copy carries a light-theme navy pinned with !important by the
+   exported CSS (body.single-post inside .site-content, plus the .page variant),
+   so article text read at 1.5:1 on the dark card -- subheads at 1.48:1 and the
+   byline at 2.8:1. These selectors hold one class more than those rules, rather
+   than the same count left to load order, so the reading colour lands without
+   touching the exported light-theme block. */
+html[data-abh-theme="dark"] body.single-post .site-content .entry-content,
+html[data-abh-theme="dark"] body.single-post .site-content .entry-content p,
+html[data-abh-theme="dark"] body.single-post .site-content .entry-content li,
+html[data-abh-theme="dark"] body.single-post .site-content .entry-content div,
+html[data-abh-theme="dark"] body.single-post .site-content .entry-content cite,
+html[data-abh-theme="dark"] body.page .site-content .entry-content,
+html[data-abh-theme="dark"] body.page .site-content .entry-content p,
+html[data-abh-theme="dark"] body.page .site-content .entry-content li,
+html[data-abh-theme="dark"] body.page .site-content .entry-content div,
+html[data-abh-theme="dark"] body.page .site-content .entry-content cite {
+  color: var(--abh-muted) !important;
+}
+
+html[data-abh-theme="dark"] body.single-post .entry-content h2,
+html[data-abh-theme="dark"] body.single-post .entry-content h3,
+html[data-abh-theme="dark"] body.single-post .entry-content h4,
+html[data-abh-theme="dark"] body.single-post .entry-content h5,
+html[data-abh-theme="dark"] body.single-post .entry-content h6 {
+  color: var(--abh-text) !important;
+}
+
+html[data-abh-theme="dark"] body.single-post .entry-meta,
+html[data-abh-theme="dark"] body.single-post .entry-meta *,
+html[data-abh-theme="dark"] body.single-post .entry-meta a,
+html[data-abh-theme="dark"] body.single-post .entry-footer {
+  color: var(--abh-muted) !important;
+}
+
 html[data-abh-theme="dark"] .navigation.pagination,
 html[data-abh-theme="dark"] .nav-links {
   color: var(--abh-navy);
@@ -539,19 +573,54 @@ html[data-abh-theme="dark"] .abh-profile-settings {
   color: var(--abh-text) !important;
 }
 
+html[data-abh-theme="dark"] .abh-profile-hero.has-board .abh-profile-avatar img {
+  border-color: var(--abh-card) !important;
+}
+
 html[data-abh-theme="dark"] .abh-profile-name,
 html[data-abh-theme="dark"] .abh-profile-bio,
 html[data-abh-theme="dark"] .abh-profile-hint,
 html[data-abh-theme="dark"] .abh-profile-url,
 html[data-abh-theme="dark"] .abh-profile-follows,
 html[data-abh-theme="dark"] .abh-profile-movies h2,
+html[data-abh-theme="dark"] .abh-profile-shelf h2,
+html[data-abh-theme="dark"] .abh-profile-shelf-title,
+html[data-abh-theme="dark"] .abh-profile-preview-note,
+html[data-abh-theme="dark"] .abh-profile-shelf-lead,
 html[data-abh-theme="dark"] .abh-profile-settings h2 {
   color: var(--abh-text) !important;
 }
 
 html[data-abh-theme="dark"] .abh-profile-bio-label,
-html[data-abh-theme="dark"] .abh-profile-public-label {
+html[data-abh-theme="dark"] .abh-profile-public-label,
+html[data-abh-theme="dark"] .abh-profile-library-bit,
+html[data-abh-theme="dark"] .abh-profile-library-bit label,
+html[data-abh-theme="dark"] .abh-profile-checks label {
   color: var(--abh-text) !important;
+}
+
+html[data-abh-theme="dark"] .abh-profile-library-bit .abh-profile-view-link {
+  color: var(--abh-gold) !important;
+}
+
+html[data-abh-theme="dark"] .abh-profile-edit-link,
+html[data-abh-theme="dark"] .abh-profile-collage-random,
+html[data-abh-theme="dark"] .abh-profile-collage-clear,
+html[data-abh-theme="dark"] .abh-profile-collage-undo {
+  background: none !important;
+  border: 0 !important;
+  color: #9aa8b3 !important;
+}
+
+html[data-abh-theme="dark"] .abh-profile-edit-link:hover,
+html[data-abh-theme="dark"] .abh-profile-edit-link:focus,
+html[data-abh-theme="dark"] .abh-profile-collage-random:hover,
+html[data-abh-theme="dark"] .abh-profile-collage-random:focus,
+html[data-abh-theme="dark"] .abh-profile-collage-clear:hover,
+html[data-abh-theme="dark"] .abh-profile-collage-clear:focus,
+html[data-abh-theme="dark"] .abh-profile-collage-undo:hover,
+html[data-abh-theme="dark"] .abh-profile-collage-undo:focus {
+  color: var(--abh-gold) !important;
 }
 
 /* The library tile title is always a link, and dark mode already paints
@@ -580,6 +649,21 @@ html[data-abh-theme="dark"] .abh-profile-settings textarea {
   border-color: var(--abh-border) !important;
 }
 
+html[data-abh-theme="dark"] .abh-profile-collage {
+  background: rgba(15, 23, 30, 0.55);
+  border-color: rgba(201, 140, 40, 0.4);
+}
+
+html[data-abh-theme="dark"] .abh-profile-collage-hint,
+html[data-abh-theme="dark"] .abh-profile-collage-picker-lead {
+  color: var(--abh-muted);
+}
+
+html[data-abh-theme="dark"] .abh-profile-collage-picker {
+  background: var(--abh-card-2);
+  border-color: var(--abh-gold);
+}
+
 html[data-abh-theme="dark"] .abh-header-admin-menu a {
   color: var(--abh-text) !important;
 }
@@ -606,6 +690,23 @@ html[data-abh-theme="dark"] .abh-library table {
 html[data-abh-theme="dark"] table th,
 html[data-abh-theme="dark"] table td {
   border-color: var(--abh-border);
+}
+
+/* Foundation paints tbody #fefefe and stripes it #f1f1f1, and the movie index
+   never overrides either, so its rows sat as white cells holding pale text on a
+   dark card -- 1.02:1, effectively blank -- under a white header bar whose gold
+   column links read at 1.6:1. Letting the card show through fixes both; kept to
+   this table so the library's own row colours and stripes are untouched. */
+html[data-abh-theme="dark"] .abh-movie-index-table thead,
+html[data-abh-theme="dark"] .abh-movie-index-table thead tr,
+html[data-abh-theme="dark"] .abh-movie-index-table tbody,
+html[data-abh-theme="dark"] .abh-movie-index-table tbody tr,
+html[data-abh-theme="dark"] .abh-movie-index-table tbody tr:nth-child(even) {
+  background: transparent;
+}
+
+html[data-abh-theme="dark"] .abh-movie-index-table th {
+  color: var(--abh-text);
 }
 
 html[data-abh-theme="dark"] .abh-log-cal-heading,
@@ -817,6 +918,20 @@ html[data-abh-theme="dark"] .abh-register-form input[type="password"] {
   background: var(--abh-bg-2) !important;
   color: var(--abh-text) !important;
   border-color: var(--abh-border) !important;
+}
+
+/* The error list keeps the pale #fdecea box from the base styles while the
+   blanket `li` rule above repaints every item with --abh-text, which left the
+   messages white on near-white: invisible until the text was selected. Give the
+   notice the same dark treatment as .abh-contact-error. */
+html[data-abh-theme="dark"] .abh-register-errors {
+  background: #3a2222 !important;
+  border: 1px solid #7a4040 !important;
+  color: var(--abh-text) !important;
+}
+
+html[data-abh-theme="dark"] .abh-register-errors li {
+  color: var(--abh-text) !important;
 }
 
 html[data-abh-theme="dark"] .comment-author,

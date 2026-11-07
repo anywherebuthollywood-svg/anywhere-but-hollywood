@@ -678,7 +678,10 @@ function abh_movie_poster_hero_markup( $url = '' ) {
 	if ( $play !== '' ) {
 		$attr = ' data-trailer="' . esc_attr( abh_movie_cf( 'trailer_key' ) ) . '"';
 	}
-	return '<div class="poster-hero"' . $attr . '><img class="poster-hero-blur" src="' . $src . '" alt="" aria-hidden="true" decoding="async" /><img src="' . $src . '" alt="' . esc_attr( $alt ) . '"' . $wh . ' fetchpriority="high" decoding="async" />' . $play . '</div>';
+	$pin = function_exists( 'abh_profile_collage_movie_pin_button' )
+		? abh_profile_collage_movie_pin_button( $url, 'poster', function_exists( 'abh_movie_tmdb_id' ) ? abh_movie_tmdb_id() : '' )
+		: '';
+	return '<div class="poster-hero"' . $attr . '><img class="poster-hero-blur" src="' . $src . '" alt="" aria-hidden="true" decoding="async" /><img src="' . $src . '" alt="' . esc_attr( $alt ) . '"' . $wh . ' fetchpriority="high" decoding="async" />' . $play . $pin . '</div>';
 }
 }
 

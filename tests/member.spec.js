@@ -195,7 +195,7 @@ test.describe('member', () => {
     await signIn(page, MEMBER);
     await page.goto('/wp-admin/');
     await expect(page).toHaveURL(/\/library\/?$/);
-    await expect(page.getByRole('navigation', { name: 'Library view' })).toBeVisible();
+    await expect(page.getByRole('navigation', { name: 'My Stuff view' })).toBeVisible();
   });
 
   test('the library, the log and the collection each name themselves in the title', async ({ page }) => {
@@ -204,7 +204,7 @@ test.describe('member', () => {
     // One shortcode, three views: the tab, a bookmark and a shared link all
     // used to say whichever page they were on, never which view.
     await page.goto('/library/');
-    await expect(page).toHaveTitle(/^(My )?Library\b/);
+    await expect(page).toHaveTitle(/^My Stuff\b/);
 
     await page.goto('/library/?view=viewings');
     await expect(page).toHaveTitle(/^Log\b/);
@@ -238,7 +238,7 @@ test.describe('member', () => {
     // back to it.
     const account = page.locator('.header-library-invite .header-account-menu');
     await expect(account.locator('summary')).toHaveAttribute('aria-label', 'Account menu for Play Member');
-    await expect(account.locator('a').filter({ hasText: /^(Library|Log)$/ })).toHaveCount(0);
+    await expect(account.locator('a').filter({ hasText: /^(Library|My Stuff|Log)$/ })).toHaveCount(0);
     await expect(page.locator('.header-library-invite-watchlist')).toHaveAttribute(
       'href',
       /\/library\/?(\?|$)/
@@ -287,12 +287,10 @@ test.describe('member', () => {
     // Every tile pairs the cropped poster with a title/year caption beneath it.
     await expect(page.locator('.abh-library-grid .abh-library-tile-title')).toHaveCount(1);
     await expect(page.locator('.abh-library-grid .abh-library-tile-title')).toContainText(unwatched);
-    // One word for the destination everywhere: the toggle's tooltip and the way
-    // back out of a search both say Library.
     const libraryOpt = page.locator('.library-view-toggle .library-view-opt[aria-current="page"]');
-    await expect(libraryOpt).toHaveAttribute('aria-label', 'Library');
-    await expect(libraryOpt).toHaveAttribute('data-tooltip', 'Library');
-    await expect(page.locator('.library-back')).toHaveText('Library');
+    await expect(libraryOpt).toHaveAttribute('aria-label', 'My Stuff');
+    await expect(libraryOpt).toHaveAttribute('data-tooltip', 'My Stuff');
+    await expect(page.locator('.library-back')).toHaveText('My Stuff');
     // The tile is a compact poster crop. Phones crop the 2:3 portrait to a short
     // landscape band (matching the home movie cards); wider viewports keep the
     // portrait 2:3 crop. Either way the caption sits beneath the poster.
@@ -311,12 +309,9 @@ test.describe('member', () => {
     }
 
     await page.goto('/library/');
-    // The header's "Library" link turns gold on this page, so the page does not
-    // repeat the name as a heading above the toolbar, and the log does not
-    // either: there is no heading on any view or width to find.
     await expect(page.locator('.abh-library-mobile-title')).toHaveCount(0);
-    // "Recently watched" and "My rating" only describe rows that have been
-    // watched, so the All view drops both pairs and keeps the neutral sorts.
+    await page.getByRole('link', { name: 'Saved', exact: true }).click();
+    await expect(page).toHaveURL(/list=saved/);
     await expect(page.locator('.library-sort-menu a[data-sort="watched-down"]')).toHaveCount(0);
     await expect(page.locator('.library-sort-menu a[data-sort="rating-down"]')).toHaveCount(0);
     await expect(page.locator('.library-sort-menu a[data-sort="recent"]')).toHaveCount(1);
@@ -358,45 +353,155 @@ test.describe('member', () => {
     await expect(page.locator('.abh-library-mobile-title')).toHaveCount(0);
   });
 
-  test('a public profile shows the library, and a private one stays hidden', async ({ browser }, testInfo) => {
+  test('a public profile always resolves, and blocks can be hidden', async ({ browser }, testInfo) => {
     const ownerContext = await memberContext(browser, testInfo);
     const otherContext = await memberContext(browser, testInfo);
     const owner = await ownerContext.newPage();
     const other = await otherContext.newPage();
 
     await signIn(owner, MEMBER);
-    const title = await openWriteup(owner, 0);
+    await openWriteup(owner, 0);
     await addToLibrary(owner);
+    await tap(owner.locator('.poster-hero .abh-collage-pin'));
+    await expect(owner.locator('.poster-hero .abh-collage-pin')).toHaveClass(/is-pinned/, { timeout: 15000 });
+
+    const first = await owner.goto('/members/abhplay1/');
+    expect(first.status()).toBe(200);
+    await expect(owner.locator('h1.abh-profile-name')).toHaveText('Play Member');
+    await expect(owner.locator('.abh-profile-settings')).toHaveCount(0);
+    await expect(owner.locator('.abh-profile-shelf')).toHaveCount(0);
+    await expect(owner.getByRole('link', { name: 'Edit pinboard' })).toBeVisible();
+
+    await owner.goto('/library/?tab=pinboard');
+    await expect(owner.getByRole('link', { name: 'Edit', exact: true })).toBeVisible();
+    await expect(owner.getByRole('button', { name: 'Profile' })).toHaveCount(0);
+    await expect(owner.locator('.abh-profile-shelf')).toHaveCount(0);
+    await owner.goto('/library/?tab=pinboard&edit=1');
+    await expect(owner.getByRole('button', { name: 'Profile' })).toBeVisible();
+    await expect(owner.locator('input[name="abh_show_pinboard"]')).toBeVisible();
+    await expect(owner.locator('input[name="abh_show_activity"]')).toHaveCount(0);
+    await expect(owner.locator('input[name="abh_show_bio"]')).toHaveCount(0);
+    await expect(owner.locator('textarea[name="abh_profile_bio"]')).toHaveCount(0);
+    await tap(owner.getByRole('button', { name: 'Save' }));
+    await expect(owner.getByRole('link', { name: 'Edit', exact: true })).toBeVisible();
+    await expect(owner).not.toHaveURL(/edit=1/);
+    await expect(owner.locator('.abh-profile-shelf')).toHaveCount(0);
 
     await owner.goto('/members/abhplay1/');
-    await expect(owner.locator('.abh-profile-banner')).toContainText('This profile is private');
-    await tap(owner.locator('label.abh-profile-public-label'));
-    await owner.locator('textarea[name="abh_profile_bio"]').fill('Local member bio');
-    await tap(owner.getByRole('button', { name: 'Save Profile' }));
-    await expect(owner.locator('.abh-profile-saved')).toHaveText('Saved.');
-    await expect(owner.locator('.abh-profile-bio')).toHaveText('Local member bio');
-    await expect(owner.locator('.abh-profile-tile-title')).toContainText(title);
+    await expect(owner.locator('.abh-profile-shelf')).toHaveCount(0);
 
     await signIn(other, OTHER);
-    await other.goto('/members/abhplay1/');
+    const visit = await other.goto('/members/abhplay1/');
+    expect(visit.status()).toBe(200);
     await expect(other.locator('h1.abh-profile-name')).toHaveText('Play Member');
-    await expect(other.locator('.abh-profile-bio')).toHaveText('Local member bio');
-    await expect(other.locator('.abh-profile-tile-title')).toContainText(title);
     await tap(other.getByRole('button', { name: 'Follow' }));
     await expect(other.getByRole('button', { name: 'Following' })).toBeVisible();
     await tap(other.getByRole('button', { name: 'Following' }));
     await expect(other.getByRole('button', { name: 'Follow' })).toBeVisible();
 
-    await owner.goto('/members/abhplay1/');
-    await tap(owner.locator('label.abh-profile-public-label'));
-    await tap(owner.getByRole('button', { name: 'Save Profile' }));
-    await expect(owner.locator('.abh-profile-banner')).toContainText('This profile is private');
+    await owner.goto('/library/?tab=pinboard&edit=1');
+    await owner.locator('input[name="abh_show_pinboard"]').uncheck();
+    await tap(owner.getByRole('button', { name: 'Save' }));
 
-    const hidden = await other.goto('/members/abhplay1/');
-    expect(hidden.status()).toBe(404);
+    const stillThere = await other.goto('/members/abhplay1/');
+    expect(stillThere.status()).toBe(200);
+    await expect(other.locator('h1.abh-profile-name')).toHaveText('Play Member');
+    await expect(other.locator('.abh-profile-collage')).toHaveCount(0);
 
     await ownerContext.close();
     await otherContext.close();
+  });
+
+  test('the owner can pin a library poster and a visitor sees a static collage', async ({ browser }, testInfo) => {
+    const ownerContext = await memberContext(browser, testInfo);
+    const otherContext = await memberContext(browser, testInfo);
+    const owner = await ownerContext.newPage();
+    const other = await otherContext.newPage();
+
+    await signIn(owner, MEMBER);
+    await openWriteup(owner, 0);
+    await addToLibrary(owner);
+    await tap(owner.locator('.poster-hero .abh-collage-pin'));
+    await expect(owner.locator('.poster-hero .abh-collage-pin')).toHaveClass(/is-pinned/, { timeout: 15000 });
+    await owner.goto('/library/?tab=pinboard&edit=1');
+    await expect(owner.getByRole('button', { name: 'Pin a poster' })).toHaveCount(0);
+
+    const shelfItem = owner.locator('.abh-profile-shelf-item').first();
+    await expect(shelfItem).toBeVisible({ timeout: 15000 });
+    await expect(owner.locator('.abh-profile-pin')).toHaveCount(0);
+    const itemBox = await shelfItem.boundingBox();
+    const boardBox = await owner.locator('.abh-profile-collage').boundingBox();
+    expect(itemBox).toBeTruthy();
+    expect(boardBox).toBeTruthy();
+    await owner.mouse.move(itemBox.x + itemBox.width / 2, itemBox.y + itemBox.height / 2);
+    await owner.mouse.down();
+    await owner.mouse.move(boardBox.x + boardBox.width / 2, boardBox.y + boardBox.height / 2, { steps: 8 });
+    await owner.mouse.up();
+    const pin = owner.locator('.abh-profile-pin').first();
+    await expect(pin).toBeVisible({ timeout: 15000 });
+    const before = Number(await pin.getAttribute('data-x'));
+    const box = await pin.boundingBox();
+    expect(box).toBeTruthy();
+    await owner.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+    await owner.mouse.down();
+    await owner.mouse.move(box.x + box.width / 2 + 120, box.y + box.height / 2 + 40, { steps: 8 });
+    await owner.mouse.up();
+    await expect.poll(async () => Number(await pin.getAttribute('data-x'))).toBeGreaterThan(before);
+    await tap(owner.getByRole('button', { name: 'Save' }));
+    await expect(owner.getByRole('link', { name: 'Edit', exact: true })).toBeVisible();
+    await expect(owner).not.toHaveURL(/edit=1/);
+    const saved = Number(await owner.locator('.abh-profile-pin').first().getAttribute('data-x'));
+    expect(saved).toBeGreaterThan(before);
+
+    await signIn(other, OTHER);
+    await other.goto('/members/abhplay1/');
+    await expect(other.locator('.abh-profile-pin')).toHaveCount(1);
+    await expect(other.getByRole('button', { name: 'Pin a poster' })).toHaveCount(0);
+    await expect(other.locator('.abh-profile-pin-resize')).toHaveCount(0);
+    await expect(other.locator('.abh-profile-pin-unpin')).toHaveCount(0);
+
+    await ownerContext.close();
+    await otherContext.close();
+  });
+
+  test('a writeup pin adds the poster to the profile collage', async ({ page }) => {
+    await signIn(page, MEMBER);
+    await openWriteup(page, 0);
+    const pin = page.locator('.poster-hero .abh-collage-pin');
+    await expect(pin).toBeHidden();
+    await addToLibrary(page);
+    await expect(pin).toBeVisible();
+    await pin.click();
+    await expect(pin).toHaveClass(/is-pinned/, { timeout: 15000 });
+    await pin.click();
+    await expect(pin).not.toHaveClass(/is-pinned/, { timeout: 15000 });
+    await pin.click();
+    await expect(pin).toHaveClass(/is-pinned/, { timeout: 15000 });
+    const still = page.locator('.movie-editorial-pinwrap .abh-collage-pin').first();
+    if (await still.count()) {
+      await still.click();
+      await expect(still).toHaveClass(/is-pinned/, { timeout: 15000 });
+    }
+    await page.goto('/library/?tab=pinboard&edit=1');
+    await expect(page.locator('.abh-profile-shelf-item').first()).toBeVisible();
+    await expect(page.locator('.abh-profile-pin')).toHaveCount(0);
+    await page.goto('/members/abhplay1/');
+    await expect(page.locator('.abh-profile-shelf')).toHaveCount(0);
+  });
+
+  test('a library shelf pin adds the poster to the profile pins', async ({ page }) => {
+    await signIn(page, MEMBER);
+    await openWriteup(page, 0);
+    await addToLibrary(page);
+    await page.goto('/library/');
+    const pin = page.locator('.abh-mystuff-scroller .abh-collage-pin').first();
+    await expect(pin).toBeVisible();
+    await pin.click();
+    await expect(pin).toHaveClass(/is-pinned/, { timeout: 15000 });
+    await page.goto('/library/?tab=pinboard&edit=1');
+    await expect(page.locator('.abh-profile-shelf-item').first()).toBeVisible();
+    await page.goto('/members/abhplay1/');
+    await expect(page.locator('.abh-profile-shelf')).toHaveCount(0);
   });
 
   test('a member can post, edit, and delete a comment, and another member can like it', async ({ browser }, testInfo) => {
@@ -427,6 +532,14 @@ test.describe('member', () => {
     const otherComment = other.locator('.comment', { hasText: edited });
     await otherComment.getByRole('button', { name: 'Like' }).click();
     await expect(otherComment.getByRole('button', { name: 'Unlike' })).toBeVisible();
+
+    const writeupUrl = owner.url();
+    await owner.goto('/members/abhplay1/');
+    await expect(owner.locator('.abh-profile-activity-item').first()).toContainText('Commented on');
+    await expect(owner.locator('.abh-profile-activity-item').first()).toContainText(edited);
+    const author = other.locator('.comment', { hasText: edited }).locator('.comment-author a').first();
+    await expect(author).toHaveAttribute('href', /\/members\/abhplay1\/?/);
+    await owner.goto(writeupUrl);
 
     owner.once('dialog', (dialog) => dialog.accept());
     await owner.locator('.comment', { hasText: edited }).getByRole('button', { name: 'Delete' }).click();
@@ -526,7 +639,7 @@ test.describe('member', () => {
     await expect(viewings.filter({ hasText: 'DVD' })).toHaveCount(1);
 
     await page.goto('/library/');
-    await expect(page.locator('.abh-library-grid img')).toHaveCount(1);
+    await expect(page.locator('.abh-mystuff-scroller img')).toHaveCount(1);
     await page.getByRole('link', { name: 'Log', exact: true }).click();
     const log = page.locator('.abh-log-calendar');
     // The calendar shows one film per day and hides the rest behind More…, so

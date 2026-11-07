@@ -969,6 +969,9 @@ document.addEventListener("DOMContentLoaded", function () {
     if (removeWrap) removeWrap.hidden = !inLibrary;
     if (visit && entryUrl) visit.setAttribute("href", entryUrl);
     if (box) box.classList.add("is-ready");
+    Array.prototype.forEach.call(document.querySelectorAll(".abh-collage-pin"), function (pin) {
+      pin.hidden = !inLibrary;
+    });
   }
 
   function focusQuiet(el) {

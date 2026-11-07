@@ -5,7 +5,7 @@ if ( ! defined( "ABSPATH" ) ) {
 
 get_header();
 ?>
-	<div id="primary" class="content-area large-8 medium-8 small-12 cell">
+	<div id="primary" class="content-area small-12 cell">
 		<main id="main" class="site-main">
 			<article class="page type-page abh-profile-article">
 				<div class="entry-content">

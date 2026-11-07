@@ -58,7 +58,11 @@ function abh_test_cleanup_member( $user_id ) {
 		abh_follow_bust( $user_id );
 	}
 	delete_user_meta( $user_id, 'abh_profile_public' );
+	delete_user_meta( $user_id, 'abh_show_pinboard' );
+	delete_user_meta( $user_id, 'abh_show_activity' );
+	delete_user_meta( $user_id, 'abh_show_bio' );
 	delete_user_meta( $user_id, 'abh_profile_bio' );
+	delete_user_meta( $user_id, 'abh_profile_collage' );
 }
 
 if ( $action === 'cleanup' ) {

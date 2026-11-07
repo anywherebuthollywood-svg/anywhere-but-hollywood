@@ -3206,7 +3206,7 @@ html[data-abh-theme="dark"] .header-account-menu .header-library-menu a:focus {
 		flex: 0 0 auto;
 	}
 	.header-library-invite .header-account-menu {
-		display: none;
+		display: flex;
 	}
 	.header-library-invite.is-logged-in .header-library-invite-watchlist {
 		padding: 0 2px;

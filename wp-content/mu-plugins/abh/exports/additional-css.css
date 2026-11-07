@@ -5545,10 +5545,15 @@ body.abh-profile #primary ~ #secondary {
   display: none !important;
 }
 
+body.abh-profile #content.grid-x {
+  display: block;
+}
+
 body.abh-profile #primary,
 body.abh-profile #primary.large-8,
 body.abh-profile #primary.medium-8,
 body.abh-profile #primary.content-area,
+body.abh-profile #primary.small-12,
 body.abh-profile .content-area {
   width: 100% !important;
   max-width: 100% !important;
@@ -5558,7 +5563,12 @@ body.abh-profile .content-area {
 }
 
 .abh-profile-wrap {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  width: 100%;
   max-width: 1080px;
+  min-width: 0;
   margin: 0 auto 32px;
 }
 
@@ -5697,18 +5707,28 @@ body.abh-profile .content-area {
 }
 
 .abh-profile-settings {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
   margin: 28px 0 0;
   padding: 16px;
   border: 1px solid rgba(0, 0, 0, 0.08);
   border-radius: 12px;
   background: #fff;
+  box-sizing: border-box;
 }
 
 .abh-profile-form {
   display: flex;
   flex-direction: column;
-  align-items: flex-start;
+  align-items: stretch;
   gap: 12px;
+  width: 100%;
+  max-width: 36rem;
+  min-width: 0;
 }
 
 .abh-profile-public-label,

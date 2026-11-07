@@ -19,7 +19,19 @@ function abh_follows_table() {
 }
 
 function abh_profile_is_public( $user_id ) {
-	return (string) get_user_meta( (int) $user_id, "abh_profile_public", true ) === "1";
+	return abh_profile_can_view( get_userdata( (int) $user_id ) );
+}
+
+function abh_profile_show_block( $user_id, $block ) {
+	$block = sanitize_key( (string) $block );
+	if ( ! in_array( $block, array( "pinboard", "activity", "bio" ), true ) ) {
+		return false;
+	}
+	$raw = get_user_meta( (int) $user_id, "abh_show_" . $block, true );
+	if ( $raw === "" || $raw === false ) {
+		return true;
+	}
+	return (string) $raw === "1";
 }
 
 function abh_profile_bio( $user_id ) {
@@ -78,17 +90,8 @@ function abh_profile_nicename_looks_like_email( $nicename ) {
 }
 
 function abh_profile_can_view( $user, $viewer_id = 0 ) {
-	if ( ! ( $user instanceof WP_User ) || ! $user->exists() ) {
-		return false;
-	}
-	if ( abh_profile_is_public( $user->ID ) ) {
-		return true;
-	}
-	$viewer_id = (int) $viewer_id;
-	if ( ! $viewer_id ) {
-		$viewer_id = get_current_user_id();
-	}
-	return $viewer_id && (int) $user->ID === $viewer_id;
+	unset( $viewer_id );
+	return $user instanceof WP_User && $user->exists();
 }
 
 function abh_profile_is_owner( $user ) {
@@ -288,9 +291,6 @@ add_action(
 			return;
 		}
 		status_header( 200 );
-		if ( ! abh_profile_is_public( $user->ID ) ) {
-			nocache_headers();
-		}
 	},
 	0
 );
@@ -319,9 +319,6 @@ add_filter(
 		$classes[] = "abh-profile";
 		if ( abh_profile_is_owner( $user ) ) {
 			$classes[] = "abh-profile-owner";
-			if ( ! abh_profile_is_public( $user->ID ) ) {
-				$classes[] = "abh-profile-preview";
-			}
 		}
 		return $classes;
 	}
@@ -330,18 +327,124 @@ add_filter(
 add_action(
 	"wp_enqueue_scripts",
 	function () {
-		if ( ! abh_profile_is_request() || is_404() ) {
+		$library_desk = is_user_logged_in()
+			&& function_exists( "abh_library_pages" )
+			&& is_page( abh_library_pages() )
+			&& ! ( function_exists( "abh_library_is_entry" ) && abh_library_is_entry() );
+		if ( ( ! abh_profile_is_request() || is_404() ) && ! $library_desk ) {
 			return;
 		}
 		$css  = "body.abh-profile #secondary,body.abh-profile aside.widget-area{display:none!important}";
-		$css .= "body.abh-profile #primary,body.abh-profile #primary.large-8,body.abh-profile #primary.medium-8,body.abh-profile #primary.content-area{width:100%!important;max-width:100%!important;flex:0 0 100%!important;flex-basis:100%!important;float:none!important}";
+		$css .= "body.abh-profile #content.grid-x{display:block}";
+		$css .= "body.abh-profile #primary,body.abh-profile #primary.large-8,body.abh-profile #primary.medium-8,body.abh-profile #primary.content-area,body.abh-profile #primary.small-12{width:100%!important;max-width:100%!important;flex:0 0 100%!important;flex-basis:100%!important;float:none!important}";
+		$css .= ".abh-profile-wrap{display:flex;flex-direction:column;align-items:stretch;width:100%;min-width:0}";
+		$css .= ".abh-profile-head,.abh-profile-collage-wrap,.abh-profile-movies,.abh-profile-shelf,.abh-profile-activity,.abh-taste,.abh-profile-settings{width:100%;max-width:100%;min-width:0;flex:0 0 auto}";
 		$css .= ".abh-profile-movies .movie-grid,.abh-profile-grid{display:grid!important;grid-template-columns:repeat(auto-fill,minmax(160px,1fr))!important;gap:22px;width:100%!important;max-width:100%!important;float:none!important;clear:both}";
 		$css .= ".abh-profile-movies .movie-tile,.abh-profile-tile{float:none!important;width:auto!important;max-width:none!important}";
-		$css .= ".abh-profile-form{align-items:stretch;max-width:36rem}";
-		$css .= ".abh-profile-bio-label,.abh-profile-settings textarea{display:block;width:100%!important;max-width:100%;box-sizing:border-box}";
+		$css .= ".abh-library-pins{display:flex;flex-direction:column;align-items:stretch;width:100%;max-width:100%;min-width:0}";
+		$css .= ".abh-pinboard-toolbar{display:flex;flex-wrap:wrap;align-items:center;gap:.45rem .55rem;margin:0 0 .85rem}";
+		$css .= ".abh-library-pins.is-editing .abh-profile-collage-wrap{margin:.35rem auto 1rem}";
+		$css .= ".abh-library-pins.is-page .abh-profile-collage{border-style:solid;box-shadow:0 14px 42px rgba(0,0,0,.28)}";
+		$css .= ".abh-library-pins.is-page .abh-profile-collage-wrap{margin:0 auto}";
+		$css .= ".abh-profile-shelf{margin:0 0 .85rem;display:block;width:100%;max-width:100%;min-width:0}";
+		$css .= ".abh-profile-shelf h2.abh-profile-shelf-head{display:flex!important;flex-direction:row;flex-wrap:wrap;align-items:center;gap:.5rem .75rem;width:100%!important;max-width:100%;margin:0 0 8px;float:none!important;font-size:1.05rem}";
+		$css .= ".abh-profile-shelf-lead{display:inline;margin:0;font-size:.85rem;font-weight:500;color:#5c6f7c;line-height:1.3}";
+		$css .= ".abh-profile-shelf-head .abh-profile-shelf-add-selected{margin-left:auto}";
+		$css .= "#abh-collage-notice{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:100010;max-width:min(28rem,92vw);margin:0;padding:.7rem 1rem;border-radius:10px;background:#162129;color:#fff;font:600 .9rem/1.35 inherit;box-shadow:0 8px 24px rgba(0,0,0,.35)}";
+		$css .= "#abh-collage-notice a{color:#F4C15A;text-decoration:underline;text-underline-offset:2px}";
+		$css .= "#abh-collage-notice[hidden]{display:none!important}";
+		$css .= ".abh-profile-shelf-list{display:flex!important;flex-direction:row!important;flex-wrap:nowrap!important;align-items:flex-start;gap:14px;overflow-x:auto;overflow-y:hidden;padding:0 0 10px;width:100%;-webkit-overflow-scrolling:touch;scroll-snap-type:x proximity;overscroll-behavior-x:contain}";
+		$css .= ".abh-profile-shelf-item{position:relative;display:flex;flex-direction:column;flex:0 0 112px!important;width:112px!important;min-width:112px!important;max-width:112px!important;float:none!important;margin:0!important;scroll-snap-align:start}";
+		$css .= ".abh-profile-shelf-item.is-owner{cursor:grab;touch-action:none;user-select:none}";
+		$css .= ".abh-profile-shelf-face{cursor:zoom-in}";
+		$css .= ".abh-profile-shelf-face,.abh-profile-shelf-face img{display:block;width:100%;aspect-ratio:2/3;object-fit:cover;border-radius:8px;background:#162129}";
+		$css .= ".abh-profile-shelf-item.is-still .abh-profile-shelf-face,.abh-profile-shelf-item.is-still .abh-profile-shelf-face img{aspect-ratio:16/9}";
+		$css .= ".abh-profile-shelf-title{display:-webkit-box;margin-top:6px;font-size:.78rem;font-weight:600;line-height:1.25;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}";
+		$css .= ".abh-profile-shelf-add-selected{appearance:none;-webkit-appearance:none;margin:0;padding:.3rem .8rem;border:1px solid #C98C28;border-radius:999px;background:#2A4657;color:#fff;font:inherit;font-size:.8rem;font-weight:700;cursor:pointer}";
+		$css .= ".abh-profile-shelf-add-selected:hover,.abh-profile-shelf-add-selected:focus{background:#1f3442;color:#F4C15A;outline:none}";
+		$css .= ".abh-profile-shelf-add-selected[hidden]{display:none!important}";
+		$css .= ".abh-profile-shelf-unpin,.abh-profile-shelf-pick{position:absolute;top:6px;margin:0;padding:0;border:0;border-radius:4px;background:#162129;color:#fff;font:inherit;font-size:.65rem;font-weight:700;cursor:pointer}";
+		$css .= ".abh-profile-shelf-pick{left:6px;width:18px;height:18px;border-radius:4px;border:2px solid #F4C15A;background:transparent}";
+		$css .= ".abh-profile-shelf-item.is-selected .abh-profile-shelf-pick{background:#F4C15A}";
+		$css .= ".abh-profile-shelf-item.is-selected .abh-profile-shelf-face{outline:2px solid #F4C15A;outline-offset:2px}";
+		$css .= ".abh-profile-shelf-unpin{display:inline-flex;align-items:center;justify-content:center;right:6px;width:18px;height:18px;padding:0;line-height:1;font-size:.85rem}";
+		$css .= ".abh-profile-shelf-item.is-dragging{opacity:.45}";
+		$css .= ".abh-profile-settings{display:flex;flex-direction:column;align-items:stretch;box-sizing:border-box}";
+		$css .= ".abh-profile-form{display:flex;flex-direction:column;align-items:stretch;width:100%;max-width:36rem;min-width:0}";
+		$css .= ".abh-profile-bio-label,.abh-profile-settings textarea,.abh-profile-library-bit textarea,.abh-profile-hint,.abh-profile-url{display:block;width:100%!important;max-width:100%;box-sizing:border-box}";
 		$css .= ".abh-profile-settings textarea{min-height:6.5rem}";
-		$css .= ".abh-profile-url code{display:inline-block;padding:.15rem .45rem;border-radius:4px;word-break:break-all}";
-		wp_register_style( "abh-profile", false, array(), "1.2" );
+		$css .= ".abh-profile-url,.abh-profile-url code{overflow-wrap:anywhere;word-break:break-word}";
+		$css .= ".abh-profile-url code{display:inline-block;padding:.15rem .45rem;border-radius:4px}";
+		$css .= ".abh-profile-collage-wrap{display:flex;flex-direction:column;align-items:stretch;margin:0;width:100%;max-width:100%;min-width:0}";
+		$css .= ".abh-profile-collage-actions{display:flex;flex-wrap:wrap;align-items:center;gap:.5rem .7rem;margin:0 0 .65rem}";
+		$css .= ".abh-profile-collage-random,.abh-profile-collage-clear{appearance:none;-webkit-appearance:none;margin:0;padding:0;border:0;border-radius:0;background:none;color:#8aa0ae;font:inherit;font-size:.85rem;font-weight:600;line-height:1.2;text-decoration:underline;text-underline-offset:3px;cursor:pointer;box-shadow:none}";
+		$css .= ".abh-profile-collage-random:hover,.abh-profile-collage-clear:hover,.abh-profile-collage-random:focus,.abh-profile-collage-clear:focus{background:none;color:#D48B1F;outline:none}";
+		$css .= ".abh-profile-collage-random:disabled,.abh-profile-collage-clear:disabled{opacity:.5;cursor:wait}";
+		$css .= ".abh-profile-collage-undo{appearance:none;-webkit-appearance:none;display:inline-flex;align-items:center;justify-content:center;margin:0 .15rem 0 0;padding:0;width:28px;height:28px;border:0;border-radius:0;background:none;color:#8aa0ae;cursor:pointer}";
+		$css .= ".abh-profile-collage-undo svg{display:block;width:18px;height:18px}";
+		$css .= ".abh-profile-collage-undo:hover,.abh-profile-collage-undo:focus{color:#D48B1F;outline:none}";
+		$css .= ".abh-profile-collage-undo[hidden]{display:none!important}";
+		$css .= ".abh-profile-collage-bar{display:flex!important;flex-direction:row;flex-wrap:wrap;align-items:center;gap:.6rem 1rem;margin:0 0 .75rem;width:100%;min-width:0}";
+		$css .= ".abh-profile-preview-tools{display:flex;flex-wrap:wrap;align-items:center;gap:.55rem 1rem;margin:0 0 1.1rem}";
+		$css .= ".abh-profile-preview-btn{appearance:none;-webkit-appearance:none;margin:0;padding:.4rem .85rem;border:1px solid #C98C28;border-radius:999px;background:#2A4657;color:#fff;font:inherit;font-size:.85rem;font-weight:700;cursor:pointer}";
+		$css .= ".abh-profile-preview-btn:hover,.abh-profile-preview-btn:focus{background:#1f3442;outline:none}";
+		$css .= ".abh-profile-preview-note{font-size:.85rem;color:#5c6f7c}";
+		$css .= "body.abh-profile-as-visitor .abh-profile-banner,body.abh-profile-as-visitor .abh-profile-collage-bar,body.abh-profile-as-visitor .abh-profile-collage-picker,body.abh-profile-as-visitor .abh-profile-shelf-lead,body.abh-profile-as-visitor .abh-profile-shelf-unpin,body.abh-profile-as-visitor .abh-profile-shelf-add,body.abh-profile-as-visitor .abh-profile-pin-tools,body.abh-profile-as-visitor .abh-profile-pin-resize,body.abh-profile-as-visitor .abh-taste,body.abh-profile-as-visitor .abh-profile-settings{display:none!important}";
+		$css .= "body.abh-profile-as-visitor .abh-profile-preview-note{display:none}";
+		$css .= "body.abh-profile-as-visitor .abh-profile-shelf-item.is-owner{cursor:default}";
+		$css .= "body.abh-profile-as-visitor .abh-profile-shelf:has(.abh-profile-empty:not([hidden])){display:none}";
+		$css .= "body.abh-profile-as-visitor .abh-profile-collage-wrap:not(:has(.abh-profile-pin)){display:none}";
+		$css .= ".abh-profile-collage-pin-btn,.abh-profile-collage-picker-close{appearance:none;-webkit-appearance:none;margin:0;padding:.4rem .85rem;border:1px solid #C98C28;border-radius:999px;background:#2A4657;color:#fff;font:inherit;font-size:.85rem;font-weight:700;cursor:pointer}";
+		$css .= ".abh-profile-collage-pin-btn:hover,.abh-profile-collage-picker-close:hover{background:#1f3442}";
+		$css .= ".abh-profile-collage-hint{flex:1 1 16rem;min-width:12rem;max-width:none;font-size:.85rem;color:#5c6f7c;line-height:1.4;writing-mode:horizontal-tb;white-space:normal}";
+		$css .= ".abh-profile-collage-picker{margin:0 0 .85rem;padding:12px;border:1px solid rgba(201,140,40,.45);border-radius:12px;background:rgba(22,33,41,.06)}";
+		$css .= ".abh-profile-collage-picker-lead{margin:0 0 8px;font-size:.9rem}";
+		$css .= ".abh-profile-collage-picker-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:10px;margin:0 0 10px}";
+		$css .= ".abh-profile-collage-choice{display:flex;flex-direction:column;gap:6px;margin:0;padding:0;border:0;background:none;cursor:pointer;text-align:left;color:inherit;font:inherit}";
+		$css .= ".abh-profile-collage-choice img{width:100%;aspect-ratio:2/3;object-fit:cover;border-radius:6px;background:#162129}";
+		$css .= ".abh-profile-collage-choice span{font-size:.78rem;font-weight:600;line-height:1.25}";
+		$css .= ".abh-profile-collage{position:relative;width:100%;max-width:min(100%,42rem);aspect-ratio:8.5/11;height:auto;min-height:0;margin-inline:auto;box-sizing:border-box;border:1px dashed rgba(201,140,40,.4);border-radius:16px;background:rgba(22,33,41,.12);overflow:hidden}";
+		$css .= ".abh-profile-collage:not(.is-editing){border-style:solid;border-color:rgba(201,140,40,.22)}";
+		$css .= ".abh-profile-frame{position:absolute;left:0;right:0;z-index:500;box-sizing:border-box;border:2px solid #F4C15A;border-radius:4px;box-shadow:0 0 0 9999px rgba(11,22,32,.28);pointer-events:none}";
+		$css .= ".abh-profile-frame-drag{appearance:none;-webkit-appearance:none;position:absolute;left:8px;top:8px;margin:0;padding:.25rem .7rem;border:0;border-radius:6px;background:#F4C15A;color:#162129;font:inherit;font-size:.7rem;font-weight:800;letter-spacing:.02em;cursor:grab;pointer-events:auto;touch-action:none}";
+		$css .= ".abh-profile-collage:not(.is-editing) .abh-profile-frame{display:none}";
+		$css .= ".abh-profile-pin{position:absolute;aspect-ratio:2/3;touch-action:none;user-select:none}";
+		$css .= ".abh-profile-pin.is-still{aspect-ratio:16/9}";
+		$css .= ".abh-profile-pin-face,.abh-profile-pin-face img{display:block;width:100%;height:100%;object-fit:cover;border-radius:4px;box-shadow:0 8px 22px rgba(0,0,0,.28);color:inherit;text-decoration:none}";
+		$css .= ".abh-profile-collage.is-editing .abh-profile-pin{cursor:grab}";
+		$css .= ".abh-profile-collage.is-editing .abh-profile-pin-face{pointer-events:none}";
+		$css .= ".abh-profile-actions{display:flex;flex-wrap:wrap;align-items:center;gap:.6rem 1rem;margin:.55rem 0 0}";
+		$css .= ".abh-profile-edit-link{display:inline;margin:0;padding:0;border:0;background:none;color:#5c6f7c;text-decoration:underline;text-underline-offset:2px;font-weight:600;font-size:.85rem}";
+		$css .= ".abh-profile-edit-link:hover,.abh-profile-edit-link:focus{background:none;color:#C98C28}";
+		$css .= ".abh-profile-hero.has-board{position:relative;width:100%;margin:0 0 1.75rem;overflow:visible}";
+		$css .= ".abh-profile-hero.has-board .abh-profile-collage-wrap{position:relative;z-index:1;width:100%;max-width:none;margin:0;aspect-ratio:1640/624;border-radius:16px;overflow:hidden;background:#162129}";
+		$css .= ".abh-profile-hero.has-board .abh-profile-collage{position:absolute;left:0;top:0;width:100%;max-width:none;height:auto;aspect-ratio:8.5/11;border:0;border-radius:0;background:transparent;overflow:visible;transform:translateY(calc(var(--abh-frame-y, 0) * -1%))}";
+		$css .= ".abh-profile-hero.has-board .abh-profile-head{position:relative;z-index:2;margin:1rem 0 0;padding:0;align-items:flex-start;background:none}";
+		$css .= ".abh-profile-hero.has-board .abh-profile-avatar img{width:96px;height:96px;border:0;box-shadow:none}";
+		$css .= ".abh-profile-hero.has-board .abh-profile-pin-face{box-shadow:none}";
+		$css .= "@media (max-width:640px){.abh-profile-hero.has-board .abh-profile-avatar img{width:72px;height:72px}}";
+		$css .= ".abh-profile-activity{margin:0 0 1.75rem}";
+		$css .= ".abh-profile-activity h2{margin:0 0 8px;font-size:1.2rem}";
+		$css .= ".abh-profile-activity-list{list-style:none;margin:0;padding:0}";
+		$css .= ".abh-profile-activity-item{margin:0;padding:.7rem 0;border-bottom:1px solid #e7eef2;line-height:1.4}";
+		$css .= ".abh-profile-activity-date{display:block;font-size:.75rem;color:#5c6f7c;margin:0 0 .2rem}";
+		$css .= ".abh-profile-activity-item a{color:#2A4657;font-weight:600;text-decoration:none}";
+		$css .= ".abh-profile-activity-item a:hover,.abh-profile-activity-item a:focus{color:#d48b1f}";
+		$css .= ".abh-profile-activity-excerpt{color:#5c6f7c;font-weight:400}";
+		$css .= ".abh-profile-checks{display:flex;flex-direction:column;gap:.4rem;margin:0 0 .85rem}";
+		$css .= ".abh-profile-checks label{display:flex;align-items:center;gap:.45em;margin:0;font-size:.95rem}";
+		$css .= ".abh-profile-library-bit .abh-profile-checks label{font-weight:600;color:#eef4f8}";
+		$css .= ".abh-profile-library-bit .abh-profile-view-link{color:#F4C15A}";
+		$css .= ".abh-profile-library-bit .abh-profile-view-link:hover,.abh-profile-library-bit .abh-profile-view-link:focus{color:#FFD67A}";
+		$css .= ".abh-profile-collage-chrome{position:absolute;inset:0;z-index:100000;overflow:hidden;pointer-events:none}";
+		$css .= ".abh-profile-collage:not(.is-editing) .abh-profile-collage-chrome{display:none}";
+		$css .= ".abh-profile-pin-resize{display:none;position:absolute;right:-5px;bottom:-5px;z-index:3;width:16px;height:16px;padding:0;border:2px solid #fff;border-radius:3px;background:#C98C28;cursor:nwse-resize;pointer-events:auto}";
+		$css .= ".abh-profile-pin-resize.is-open{display:block}";
+		$css .= ".abh-profile-pin-tools{display:none;position:absolute;left:4px;top:4px;z-index:3;gap:3px;flex-wrap:nowrap;padding:3px;border-radius:8px;background:rgba(11,22,32,.9);box-shadow:0 6px 16px rgba(0,0,0,.4);pointer-events:auto}";
+		$css .= ".abh-profile-pin-tools.is-open{display:flex}";
+		$css .= ".abh-profile-pin-tools button{appearance:none;-webkit-appearance:none;display:inline-flex;align-items:center;justify-content:center;margin:0;width:26px;height:26px;padding:0;border:0;border-radius:5px;background:#162129;color:#fff;font:inherit;font-size:.85rem;font-weight:700;line-height:1;cursor:pointer}";
+		$css .= ".abh-profile-pin-tools svg{display:block;width:14px;height:14px}";
+		wp_register_style( "abh-profile", false, array(), "4.7" );
 		wp_enqueue_style( "abh-profile" );
 		wp_add_inline_style( "abh-profile", $css );
 	},
@@ -373,9 +476,6 @@ add_action(
 		if ( ! $user ) {
 			return;
 		}
-		if ( ! abh_profile_is_public( $user->ID ) ) {
-			echo '<meta name="robots" content="noindex,nofollow" />' . "\n";
-		}
 		echo '<link rel="canonical" href="' . esc_url( abh_profile_url( $user ) ) . '" />' . "\n";
 	},
 	4
@@ -403,18 +503,26 @@ function abh_profile_handle_save() {
 	if ( ! isset( $_POST["abh_profile_nonce"] ) || ! wp_verify_nonce( wp_unslash( $_POST["abh_profile_nonce"] ), "abh_profile_save" ) ) {
 		return;
 	}
-	$uid = get_current_user_id();
-	if ( ! empty( $_POST["abh_profile_public"] ) ) {
-		update_user_meta( $uid, "abh_profile_public", "1" );
-	} else {
-		update_user_meta( $uid, "abh_profile_public", "0" );
+	$uid    = get_current_user_id();
+	$blocks = array( "pinboard", "activity", "bio" );
+	if ( isset( $_POST["abh_profile_blocks"] ) ) {
+		$asked  = array_map( "sanitize_key", explode( ",", (string) wp_unslash( $_POST["abh_profile_blocks"] ) ) );
+		$blocks = array_values( array_intersect( $blocks, $asked ) );
+	}
+	foreach ( $blocks as $block ) {
+		$on = ! empty( $_POST[ "abh_show_" . $block ] ) ? "1" : "0";
+		update_user_meta( $uid, "abh_show_" . $block, $on );
 	}
 	if ( isset( $_POST["abh_profile_bio"] ) ) {
 		update_user_meta( $uid, "abh_profile_bio", abh_profile_sanitize_bio( wp_unslash( $_POST["abh_profile_bio"] ) ) );
 	}
-	$redirect = wp_get_referer();
-	if ( ! $redirect ) {
-		$redirect = abh_profile_url( wp_get_current_user() );
+	if ( $blocks === array( "pinboard" ) && function_exists( "abh_library_pinboard_url" ) ) {
+		$redirect = abh_library_pinboard_url();
+	} else {
+		$redirect = wp_get_referer();
+		if ( ! $redirect ) {
+			$redirect = function_exists( "abh_library_listing_url" ) ? abh_library_listing_url() : abh_profile_url( wp_get_current_user() );
+		}
 	}
 	$redirect = add_query_arg( "profile_saved", "1", $redirect );
 	wp_safe_redirect( $redirect );
@@ -442,16 +550,48 @@ function abh_profile_tmdb_from_row( $row ) {
 }
 
 function abh_profile_movie_link( $tmdb ) {
+	$tmdb = preg_replace( "/[^0-9]/", "", (string) $tmdb );
 	if ( $tmdb === "" ) {
 		return "";
 	}
+	$ids = array();
 	if ( function_exists( "abh_movie_post_id_from_tmdb" ) ) {
-		$post_id = (int) abh_movie_post_id_from_tmdb( $tmdb );
-		if ( $post_id > 0 ) {
-			$link = get_permalink( $post_id );
-			if ( is_string( $link ) && $link !== "" ) {
-				return $link;
-			}
+		$id = (int) abh_movie_post_id_from_tmdb( $tmdb );
+		if ( $id > 0 ) {
+			$ids[] = $id;
+		}
+	}
+	global $wpdb;
+	$meta_id = (int) $wpdb->get_var(
+		$wpdb->prepare(
+			"SELECT pm.post_id FROM {$wpdb->postmeta} pm
+			INNER JOIN {$wpdb->posts} p ON p.ID = pm.post_id
+			WHERE pm.meta_key = 'cf_tmdb_id' AND pm.meta_value = %s
+			AND p.post_type = 'movie' AND p.post_status = 'publish'
+			LIMIT 1",
+			$tmdb
+		)
+	);
+	if ( $meta_id > 0 ) {
+		$ids[] = $meta_id;
+	}
+	$ids     = array_values( array_unique( array_filter( array_map( "intval", $ids ) ) ) );
+	$writeup = 0;
+	$any     = 0;
+	foreach ( $ids as $id ) {
+		if ( ! $any ) {
+			$any = $id;
+		}
+		if ( function_exists( "abh_movie_has_writeup" ) && abh_movie_has_writeup( $id ) ) {
+			$writeup = $id;
+			break;
+		}
+	}
+	$pick = $writeup ? $writeup : $any;
+	if ( $pick ) {
+		$link = get_permalink( $pick );
+		if ( is_string( $link ) && $link !== "" ) {
+			return $link;
 		}
 	}
 	return home_url( user_trailingslashit( "movie/" . $tmdb ) );
@@ -583,12 +723,11 @@ function abh_profile_settings_markup( $compact = false ) {
 	if ( ! abh_social_enabled() || ! is_user_logged_in() ) {
 		return "";
 	}
-	$me      = wp_get_current_user();
-	$public  = abh_profile_is_public( $me->ID );
-	$bio     = abh_profile_bio( $me->ID );
-	$warn    = abh_profile_nicename_looks_like_email( $me->user_nicename );
-	$saved   = isset( $_GET["profile_saved"] );
-	$html    = $compact ? '<div class="abh-profile-library-bit">' : '<section class="abh-profile-settings" id="abh-profile-settings">';
+	$me    = wp_get_current_user();
+	$bio   = abh_profile_bio( $me->ID );
+	$warn  = abh_profile_nicename_looks_like_email( $me->user_nicename );
+	$saved = isset( $_GET["profile_saved"] );
+	$html  = $compact ? '<div class="abh-profile-library-bit">' : '<section class="abh-profile-settings" id="abh-profile-settings">';
 	if ( ! $compact ) {
 		$html .= "<h2>Profile Settings</h2>";
 	}
@@ -597,28 +736,32 @@ function abh_profile_settings_markup( $compact = false ) {
 	}
 	$html .= '<form method="post" class="abh-profile-form">';
 	$html .= '<input type="hidden" name="abh_profile_save" value="1" />';
+	$html .= '<input type="hidden" name="abh_profile_blocks" value="' . ( $compact ? "pinboard" : "pinboard,activity,bio" ) . '" />';
 	$html .= wp_nonce_field( "abh_profile_save", "abh_profile_nonce", true, false );
-	$html .= '<label class="abh-profile-public-label"><input type="checkbox" name="abh_profile_public" value="1"' . checked( $public, true, false ) . " /> Make my profile public</label>";
-	if ( $compact ) {
-		$html .= '<a class="abh-profile-view-link" href="' . esc_url( abh_profile_url( $me ) ) . '">View Profile</a>';
-		$html .= '<button type="submit" class="abh-profile-save">Save</button>';
-	} else {
-		$html .= '<p class="abh-profile-hint">Profiles are private until you opt in. Others will 404 if this is off.</p>';
+	$html .= '<div class="abh-profile-checks">';
+	$html .= '<label><input type="checkbox" name="abh_show_pinboard" value="1"' . checked( abh_profile_show_block( $me->ID, "pinboard" ), true, false ) . " /> " . ( $compact ? "Show on profile" : "Show pinboard on my public profile" ) . "</label>";
+	if ( ! $compact ) {
+		$html .= '<label><input type="checkbox" name="abh_show_activity" value="1"' . checked( abh_profile_show_block( $me->ID, "activity" ), true, false ) . " /> Show activity on my public profile</label>";
+		$html .= '<label><input type="checkbox" name="abh_show_bio" value="1"' . checked( abh_profile_show_block( $me->ID, "bio" ), true, false ) . " /> Show bio on my public profile</label>";
+	}
+	$html .= "</div>";
+	if ( ! $compact ) {
 		if ( $warn ) {
 			$html .= '<p class="abh-profile-warn">Your profile URL looks like an email address. Facebook login sometimes does that. Consider asking an admin to set a public username before you publish.</p>';
 		}
 		$html .= '<p class="abh-profile-url">Public URL: <code>' . esc_html( abh_profile_url( $me ) ) . "</code></p>";
 		$html .= '<label class="abh-profile-bio-label">Short bio <span>(300 characters)</span>';
 		$html .= '<textarea name="abh_profile_bio" maxlength="' . (int) ABH_PROFILE_BIO_MAX . '" rows="4">' . esc_textarea( $bio ) . "</textarea></label>";
-		$html .= '<button type="submit" class="abh-profile-save">Save Profile</button>';
 	}
+	$html .= '<a class="abh-profile-view-link" href="' . esc_url( abh_profile_url( $me ) ) . '">' . ( $compact ? 'Preview' : 'View Profile' ) . '</a>';
+	$html .= '<button type="submit" class="abh-profile-save">Save</button>';
 	$html .= "</form>";
 	$html .= $compact ? "</div>" : "</section>";
 	return $html;
 }
 
 function abh_profile_follow_button( $user ) {
-	if ( ! abh_social_enabled() || ! is_user_logged_in() || abh_profile_is_owner( $user ) || ! abh_profile_is_public( $user->ID ) ) {
+	if ( ! abh_social_enabled() || ! is_user_logged_in() || abh_profile_is_owner( $user ) ) {
 		return "";
 	}
 	$on    = abh_is_following( get_current_user_id(), $user->ID );
@@ -632,27 +775,121 @@ function abh_profile_follow_button( $user ) {
 }
 
 function abh_profile_head_markup( $user ) {
-	$following = count( abh_follow_ids( $user->ID, "out" ) );
-	$followers = count( abh_follow_ids( $user->ID, "in" ) );
-	$name      = $user->display_name !== "" ? $user->display_name : $user->user_nicename;
-	$bio       = abh_profile_bio( $user->ID );
-	$html      = '<header class="abh-profile-head">';
-	$html     .= '<div class="abh-profile-avatar">' . get_avatar( $user->ID, 128, "", $name ) . "</div>";
-	$html     .= '<div class="abh-profile-identity">';
-	$html     .= '<h1 class="abh-profile-name">' . esc_html( $name ) . "</h1>";
-	if ( $bio !== "" ) {
+	$name = $user->display_name !== "" ? $user->display_name : $user->user_nicename;
+	$bio  = abh_profile_bio( $user->ID );
+	$html = '<header class="abh-profile-head">';
+	$html .= '<div class="abh-profile-avatar">' . get_avatar( $user->ID, 128, "", $name ) . "</div>";
+	$html .= '<div class="abh-profile-identity">';
+	$html .= '<h1 class="abh-profile-name">' . esc_html( $name ) . "</h1>";
+	if ( $bio !== "" && abh_profile_show_block( $user->ID, "bio" ) ) {
 		$html .= '<div class="abh-profile-bio">' . nl2br( esc_html( $bio ) ) . "</div>";
 	}
-	$html .= '<p class="abh-profile-follows">' . esc_html( (string) $following ) . " following / " . esc_html( (string) $followers ) . " followers</p>";
-	if ( function_exists( 'abh_member_contribution_counts' ) ) {
-		$contributions = abh_member_contribution_counts( $user->ID );
-		$contribution_label = function_exists( 'abh_member_contribution_label' ) ? abh_member_contribution_label( $contributions ) : '';
-		if ( $contribution_label !== '' ) {
-			$html .= '<p class="abh-profile-follows abh-profile-contributions">' . esc_html( $contribution_label ) . " contributed to the catalog</p>";
+	$actions = abh_profile_follow_button( $user );
+	if ( abh_profile_is_owner( $user ) && function_exists( "abh_library_listing_url" ) ) {
+		$edit_href = function_exists( "abh_library_pinboard_edit_url" )
+			? abh_library_pinboard_edit_url()
+			: ( function_exists( "abh_library_pinboard_url" ) ? abh_library_pinboard_url() : abh_library_listing_url() );
+		$actions  .= '<a class="abh-profile-edit-link" href="' . esc_url( $edit_href ) . '">Edit pinboard</a>';
+	}
+	$html .= '<div class="abh-profile-actions">' . $actions . "</div>";
+	$html .= "</div></header>";
+	return $html;
+}
+
+function abh_profile_activity_items( $user_id, $limit = 30 ) {
+	$user_id = (int) $user_id;
+	$limit   = max( 1, (int) $limit );
+	$items   = array();
+	$comments = get_comments(
+		array(
+			"user_id"  => $user_id,
+			"status"   => "approve",
+			"type"     => "comment",
+			"post_type"=> "movie",
+			"number"   => $limit,
+			"orderby"  => "comment_date_gmt",
+			"order"    => "DESC",
+		)
+	);
+	foreach ( (array) $comments as $comment ) {
+		$items[] = array(
+			"ts"      => strtotime( $comment->comment_date_gmt . " GMT" ),
+			"kind"    => "comment",
+			"comment" => $comment,
+		);
+	}
+	if ( function_exists( "abh_comment_likes_table" ) ) {
+		global $wpdb;
+		$table = abh_comment_likes_table();
+		$rows  = $wpdb->get_results(
+			$wpdb->prepare(
+				"SELECT l.comment_id, l.created_at FROM {$table} l
+				INNER JOIN {$wpdb->comments} c ON c.comment_ID = l.comment_id AND c.comment_approved = '1'
+				INNER JOIN {$wpdb->posts} p ON p.ID = c.comment_post_ID AND p.post_type = 'movie' AND p.post_status = 'publish'
+				WHERE l.user_id = %d
+				ORDER BY l.created_at DESC
+				LIMIT %d",
+				$user_id,
+				$limit
+			)
+		);
+		foreach ( (array) $rows as $row ) {
+			$comment = get_comment( (int) $row->comment_id );
+			if ( ! $comment ) {
+				continue;
+			}
+			$items[] = array(
+				"ts"      => strtotime( $row->created_at . " GMT" ),
+				"kind"    => "like",
+				"comment" => $comment,
+				"date"    => $row->created_at,
+			);
 		}
 	}
-	$html .= '<div class="abh-profile-actions">' . abh_profile_follow_button( $user ) . "</div>";
-	$html .= "</div></header>";
+	usort(
+		$items,
+		function ( $a, $b ) {
+			return (int) $b["ts"] - (int) $a["ts"];
+		}
+	);
+	return array_slice( $items, 0, $limit );
+}
+
+function abh_profile_activity_markup( $user ) {
+	if ( ! ( $user instanceof WP_User ) || ! abh_profile_show_block( $user->ID, "activity" ) ) {
+		return "";
+	}
+	$items = abh_profile_activity_items( $user->ID );
+	if ( ! $items ) {
+		return "";
+	}
+	$html = '<section class="abh-profile-activity" aria-label="Activity">';
+	$html .= "<h2>Activity</h2>";
+	$html .= '<ul class="abh-profile-activity-list">';
+	foreach ( $items as $item ) {
+		$comment = $item["comment"];
+		$title   = get_the_title( (int) $comment->comment_post_ID );
+		$href    = get_comment_link( $comment );
+		$raw     = ! empty( $item["date"] ) ? $item["date"] : $comment->comment_date;
+		$date    = mysql2date( "M j, Y", $raw );
+		if ( $item["kind"] === "like" ) {
+			$label = "Liked a comment on " . $title;
+			$html .= '<li class="abh-profile-activity-item">';
+			$html .= '<time class="abh-profile-activity-date" datetime="' . esc_attr( mysql2date( "c", $raw ) ) . '">' . esc_html( $date ) . "</time>";
+			$html .= '<a href="' . esc_url( $href ) . '">' . esc_html( $label ) . "</a>";
+			$html .= "</li>";
+			continue;
+		}
+		$excerpt = wp_trim_words( wp_strip_all_tags( $comment->comment_content ), 22 );
+		$html .= '<li class="abh-profile-activity-item">';
+		$html .= '<time class="abh-profile-activity-date" datetime="' . esc_attr( mysql2date( "c", $comment->comment_date ) ) . '">' . esc_html( $date ) . "</time>";
+		$html .= '<a href="' . esc_url( $href ) . '">' . esc_html( "Commented on " . $title ) . "</a>";
+		if ( $excerpt !== "" ) {
+			$html .= ' <span class="abh-profile-activity-excerpt">' . esc_html( $excerpt ) . "</span>";
+		}
+		$html .= "</li>";
+	}
+	$html .= "</ul></section>";
 	return $html;
 }
 
@@ -662,39 +899,22 @@ function abh_profile_render() {
 		return "";
 	}
 	$html = '<div class="abh-profile-wrap" data-ajax="' . esc_url( admin_url( "admin-ajax.php" ) ) . '">';
-	if ( abh_profile_is_owner( $user ) && ! abh_profile_is_public( $user->ID ) ) {
-		$html .= '<p class="abh-profile-banner">This profile is private. Only you can see this preview. Turn it on below to publish.</p>';
+	$board = "";
+	if ( abh_profile_show_block( $user->ID, "pinboard" ) && function_exists( "abh_profile_collage_markup" ) ) {
+		$board = abh_profile_collage_markup( $user, false );
 	}
-	$html .= abh_profile_head_markup( $user );
-	$html .= abh_profile_movies_markup( $user );
-	if ( abh_profile_is_owner( $user ) && function_exists( "abh_taste_markup" ) ) {
-		// Owner only: the row is derived from private notes, so it is not part of
-		// what a visitor to this profile sees. abh_taste_markup() checks again.
-		$html .= abh_taste_markup( $user->ID );
+	if ( $board !== "" ) {
+		$html .= '<div class="abh-profile-hero has-board">';
+		$html .= $board;
+		$html .= abh_profile_head_markup( $user );
+		$html .= "</div>";
+	} else {
+		$html .= abh_profile_head_markup( $user );
 	}
-	if ( abh_profile_is_owner( $user ) ) {
-		$html .= abh_profile_settings_markup( false );
-	}
+	$html .= abh_profile_activity_markup( $user );
 	$html .= "</div>";
 	return $html;
 }
-
-add_filter(
-	"the_content",
-	function ( $content ) {
-		if ( ! is_user_logged_in() || ! function_exists( "abh_library_pages" ) || ! is_page( abh_library_pages() ) || ! in_the_loop() || ! is_main_query() ) {
-			return $content;
-		}
-		if ( function_exists( "abh_library_is_entry" ) && abh_library_is_entry() ) {
-			return $content;
-		}
-		if ( function_exists( "abh_library_is_catalog_view" ) && abh_library_is_catalog_view() ) {
-			return $content;
-		}
-		return abh_profile_settings_markup( true ) . $content;
-	},
-	11
-);
 
 function abh_profile_follow_error( $message, $status = 400 ) {
 	wp_send_json_error( array( "message" => $message ), $status );
@@ -737,9 +957,6 @@ function abh_profile_follow_request() {
 				"follower_count"  => count( abh_follow_ids( $target, "in" ) ),
 			)
 		);
-	}
-	if ( ! abh_profile_is_public( $target ) ) {
-		abh_profile_follow_error( "That profile is not public.", 403 );
 	}
 	if ( abh_is_following( $follower, $target ) ) {
 		wp_send_json_success(
@@ -811,6 +1028,16 @@ document.addEventListener("DOMContentLoaded", function () {
   var wrap = document.querySelector(".abh-profile-wrap");
   var ajax = wrap ? wrap.getAttribute("data-ajax") : "";
   if (!ajax) return;
+  var previewBtn = document.querySelector(".abh-profile-preview-btn");
+  if (previewBtn) {
+    previewBtn.addEventListener("click", function () {
+      var on = document.body.classList.toggle("abh-profile-as-visitor");
+      previewBtn.setAttribute("aria-pressed", on ? "true" : "false");
+      previewBtn.textContent = on ? "Exit preview" : "Preview";
+      var board = document.querySelector(".abh-profile-collage");
+      if (board) board.classList.toggle("is-editing", !on);
+    });
+  }
   document.addEventListener("click", function (e) {
     var btn = e.target.closest(".abh-follow-btn");
     if (!btn) return;

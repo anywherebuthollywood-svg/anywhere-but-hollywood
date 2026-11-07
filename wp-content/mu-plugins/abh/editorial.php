@@ -426,7 +426,11 @@ function abh_movie_fb_images_html( $post_id = 0, $max_visible = 0 ) {
 		if ( $max_visible > 0 && $visible > $max_visible ) {
 			$extra = ' hidden';
 		}
-		$items[] = '<a class="movie-editorial-thumb" href="' . esc_url( $full ) . '" data-full="' . esc_url( $full ) . '"' . ( $alt !== '' ? ' aria-label="' . esc_attr( $alt ) . '"' : '' ) . $extra . '>' . $thumb . '</a>';
+		$thumb_html = '<a class="movie-editorial-thumb" href="' . esc_url( $full ) . '" data-full="' . esc_url( $full ) . '"' . ( $alt !== '' ? ' aria-label="' . esc_attr( $alt ) . '"' : '' ) . $extra . '>' . $thumb . '</a>';
+		$pin        = function_exists( 'abh_profile_collage_movie_pin_button' )
+			? abh_profile_collage_movie_pin_button( $full, 'still', function_exists( 'abh_movie_tmdb_id' ) ? abh_movie_tmdb_id() : '' )
+			: '';
+		$items[]    = $pin !== '' ? '<span class="movie-editorial-pinwrap"' . $extra . '>' . $thumb_html . $pin . '</span>' : $thumb_html;
 	}
 	if ( ! $items ) {
 		return '';
