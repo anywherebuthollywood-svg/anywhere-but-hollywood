@@ -275,11 +275,11 @@ add_shortcode(
 	'abh_register',
 	function () {
 		if ( is_user_logged_in() && isset( $_GET['abh_joined'] ) ) {
-			$user     = wp_get_current_user();
-			$email    = ( $user && is_email( $user->user_email ) ) ? $user->user_email : '';
-			$next     = abh_register_redirect();
-			$library  = function_exists( 'abh_nav_library_url' ) ? abh_nav_library_url() : home_url( '/library/' );
-			$back     = ( $next !== '' && $next !== home_url( '/' ) );
+			$user  = wp_get_current_user();
+			$email = ( $user && is_email( $user->user_email ) ) ? $user->user_email : '';
+			$next  = abh_register_redirect();
+			$home  = home_url( '/' );
+			$back  = ( $next !== '' && $next !== $home );
 			ob_start();
 			echo '<div class="abh-register">';
 			echo '<p class="abh-login-title">You\'re in</p>';
@@ -288,13 +288,20 @@ add_shortcode(
 			} else {
 				echo '<p class="abh-login-copy">Open the confirmation link we emailed you to join the discussion.</p>';
 			}
-			echo '<p class="abh-login-copy">Ratings and films you marked as watched are in your Library.</p>';
-			echo '<p class="abh-register-submit">';
-			if ( $back ) {
-				echo '<a class="abh-submit button" href="' . esc_url( $next ) . '">Back to the film</a> ';
+			$ask = function_exists( 'abh_signup_onboarding_markup' ) ? abh_signup_onboarding_markup() : '';
+			if ( $ask !== '' ) {
+				echo '<p class="abh-login-copy">Look up a film for this question and it lands in your Library.</p>';
+				echo $ask;
+			} else {
+				echo '<p class="abh-login-copy">Look up a film, save it, and your Library starts filling in.</p>';
+				echo '<p class="abh-register-submit">';
+				if ( $back ) {
+					echo '<a class="abh-submit button" href="' . esc_url( $next ) . '">Back to the film</a>';
+				} else {
+					echo '<a class="abh-submit button" href="' . esc_url( $home ) . '">Find a film</a>';
+				}
+				echo '</p>';
 			}
-			echo '<a class="abh-submit button" href="' . esc_url( $library ) . '">Open your Library</a>';
-			echo '</p>';
 			echo '</div>';
 			return ob_get_clean();
 		}

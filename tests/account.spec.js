@@ -30,6 +30,33 @@ function wp(action, env = {}) {
   return JSON.parse(line.slice('ABH_JSON:'.length));
 }
 
+// WCAG contrast ratio between the first register error's text and the first opaque
+// background behind it, so a notice that renders white-on-white fails the suite.
+async function errorContrast(page) {
+  return page.locator('.abh-register-errors li').first().evaluate((item) => {
+    const channels = (value) => (String(value).match(/[\d.]+/g) || []).map(Number);
+    const luminance = (rgb) => {
+      const linear = rgb.slice(0, 3).map((channel) => {
+        const value = channel / 255;
+        return value <= 0.03928 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
+      });
+      return 0.2126 * linear[0] + 0.7152 * linear[1] + 0.0722 * linear[2];
+    };
+    let node = item;
+    let backdrop = null;
+    while (node && !backdrop) {
+      const color = channels(getComputedStyle(node).backgroundColor);
+      if (color.length >= 3 && (color.length < 4 || color[3] === 1)) {
+        backdrop = color;
+      }
+      node = node.parentElement;
+    }
+    const text = luminance(channels(getComputedStyle(item).color));
+    const box = luminance(backdrop || [255, 255, 255]);
+    return (Math.max(text, box) + 0.05) / (Math.min(text, box) + 0.05);
+  });
+}
+
 test.describe('account', () => {
   test.describe.configure({ mode: 'serial' });
   test.setTimeout(60_000);
@@ -64,7 +91,7 @@ test.describe('account', () => {
     await expect(page.locator('.abh-comment-verify')).toContainText('Confirm your email to join the discussion');
     await expect(page.locator('#comment')).toHaveCount(0);
     await expect(page.getByRole('button', { name: 'I Watched This' })).toHaveCount(0);
-    await expect(page.getByRole('button', { name: 'Save to library' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Add to Next Up', exact: true })).toBeVisible();
     await signOut(page);
   });
 
@@ -76,9 +103,8 @@ test.describe('account', () => {
     await expect(page.locator('.abh-guest-keep')).toBeVisible();
 
     await signIn(page, VERIFIED, PASSWORD, { redirectTo: movieUrl });
-    await expect(page.getByRole('link', { name: 'View Entry' })).toBeVisible({ timeout: 20_000 });
-    await page.getByRole('link', { name: 'View Entry' }).click();
-    await expect(page.locator('.movie-rating [role="img"]')).toHaveAttribute('aria-label', /Rated 4\.0 out of 5/);
+    await expect(page.locator('.movie-page-hero-journal')).toBeVisible({ timeout: 20_000 });
+    await expect(page.locator('.movie-page-hero-journal-stars [role="img"]')).toHaveAttribute('aria-label', /Rated 4\.0 out of 5/);
     await signOut(page);
   });
 
@@ -99,6 +125,9 @@ test.describe('account', () => {
     await page.locator('#abh-user-pass2').fill('Different-1');
     await page.getByRole('button', { name: 'Create account' }).click();
     await expect(page.locator('.abh-register-errors')).toContainText('Passwords do not match.');
+    // An error nobody can read is worse than no error: the dark theme paints every
+    // `li` with its light body colour, so assert the notice reads against its own box.
+    expect(await errorContrast(page)).toBeGreaterThan(4.5);
 
     await page.locator('#abh-user-pass').fill(PASSWORD);
     await page.locator('#abh-user-pass2').fill(PASSWORD);
@@ -106,11 +135,14 @@ test.describe('account', () => {
     await expect(page).toHaveURL(/\/register\/?/);
     await expect(page.locator('.abh-register')).toContainText("You're in");
     await expect(page.locator('.abh-register')).toContainText('confirmation link');
-    await expect(page.getByRole('link', { name: 'Open your Library' })).toBeVisible();
+    await expect(page.locator('.abh-signup-prompts')).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Find a film' })).toHaveCount(0);
+    await expect(page.getByRole('link', { name: 'Back to the film' })).toHaveCount(0);
     await expectSignedIn(page);
-    await page.getByRole('link', { name: 'Back to the film' }).click();
-    await expect(page.getByRole('link', { name: 'View Entry' })).toBeVisible({ timeout: 20_000 });
-    await expect(page.getByRole('button', { name: 'I Watched This' })).toHaveCount(0);
+    await page.getByRole('button', { name: 'Skip' }).click();
+    await page.getByRole('button', { name: 'Skip' }).click();
+    await page.getByRole('button', { name: 'Skip' }).click();
+    await expect(page).toHaveURL(/\/library\/?/);
 
     // Signup hands the confirmation mail to the MTA inside the request, so assert
     // the plugin's own record of a successful wp_mail() rather than polling the
@@ -131,6 +163,57 @@ test.describe('account', () => {
     }
     await expect(page.locator('#comment')).toBeVisible();
     await expect(page.locator('.abh-comment-verify')).toHaveCount(0);
+  });
+
+  test('registration from the homepage asks a first-run question', async ({ page }) => {
+    wp('forget-register');
+    await page.context().clearCookies();
+    await page.goto('/register/');
+    await expect(page.locator('.abh-register .abh-login-title')).toHaveText('Join free');
+    await page.locator('#abh-user-login').fill(REGISTER);
+    await page.locator('#abh-user-email').fill(`${REGISTER}@example.com`);
+    await page.locator('#abh-user-pass').fill(PASSWORD);
+    await page.locator('#abh-user-pass2').fill(PASSWORD);
+    await page.getByRole('button', { name: 'Create account' }).click();
+    await expect(page).toHaveURL(/\/register\/?/);
+    await expect(page.locator('.abh-register')).toContainText("You're in");
+    await expect(page.locator('.abh-signup-prompts')).toBeVisible();
+    await expect(page.locator('.abh-signup-step')).toContainText('Question 1 of 3');
+    await expect(page.locator('.abh-first-run-prompt')).toHaveCount(1);
+    await expect(page.getByRole('button', { name: 'Skip' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Another question' })).toBeVisible();
+    const question = page.locator('.abh-first-run-q');
+    const first = (await question.textContent()) || '';
+    await page.getByRole('button', { name: 'Another question' }).click();
+    await expect(question).not.toHaveText(first);
+    await page.getByRole('button', { name: 'Skip' }).click();
+    await expect(page.locator('.abh-signup-step')).toContainText('Question 2 of 3');
+    await page.getByRole('button', { name: 'Skip' }).click();
+    await expect(page.locator('.abh-signup-step')).toContainText('Question 3 of 3');
+    await page.getByRole('button', { name: 'Skip' }).click();
+    await expect(page).toHaveURL(/\/library\/?/);
+    await expect(page.locator('.abh-mystuff-ask')).toHaveCount(0);
+    await expect(page.locator('.abh-library-prompt--ongoing')).toHaveCount(0);
+    await expectSignedIn(page);
+    await signOut(page);
+  });
+
+  test('an empty library does not repeat the signup questions', async ({ page }) => {
+    wp('clear-library', { ABH_TEST_LOGIN: VERIFIED });
+    await signIn(page, VERIFIED, PASSWORD);
+    await page.goto('/library/');
+    await expect(page.locator('.abh-mystuff-ask')).toHaveCount(0);
+    await expect(page.locator('.abh-first-run-prompt')).toHaveCount(0);
+    await expect(page.locator('.abh-library-prompt--ongoing')).toHaveCount(0);
+    await signOut(page);
+  });
+
+  test('an empty calendar does not show first-run prompts', async ({ page }) => {
+    wp('clear-library', { ABH_TEST_LOGIN: VERIFIED });
+    await signIn(page, VERIFIED, PASSWORD);
+    await page.goto('/library/?view=viewings');
+    await expect(page.locator('.abh-first-run-prompt')).toHaveCount(0);
+    await signOut(page);
   });
 
   test('signing in from login lands on the homepage', async ({ page }) => {

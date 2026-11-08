@@ -17,7 +17,9 @@ if ( ! defined( 'ABSPATH' ) ) {
  *
  * The pool is the catalog, not the list of written-up films: a published film
  * page is worth opening whether or not an editor has written it up yet, so a
- * disc-only film can be recommended (see abh_taste_candidates()).
+ * disc-only film can be recommended (see abh_taste_candidates()). Mainstream
+ * Hollywood studio pictures are kept out: a pick has to be International,
+ * Independent, or Cult (see abh_taste_fits_site()).
  *
  * The private note is deliberately the quiet signal. It can add weight to the
  * film it is attached to, and a genre or country the member names in writing
@@ -30,7 +32,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 define( 'ABH_TASTE_CACHE_TTL', 12 * HOUR_IN_SECONDS );
 // Bumped whenever the payload gains or loses a field, so a row cached before the
 // change is never served in the old shape.
-define( 'ABH_TASTE_CACHE_VERSION', 3 );
+define( 'ABH_TASTE_CACHE_VERSION', 6 );
 // The pool is the whole catalog, so this ceiling is a guard against a runaway
 // query rather than a sampling strategy: it truncates nothing at 473 films.
 define( 'ABH_TASTE_MAX_POOL', 1200 );
@@ -386,8 +388,96 @@ function abh_taste_profile( $user_id ) {
 		'negatives' => $negatives,
 		'topics'    => $positives ? abh_taste_topics( $positives, $texts ) : array(),
 		'counts'    => $counts,
-		'signature' => abh_taste_signature( $rows, $comments, $viewings ),
+		'signature' => md5( abh_taste_signature( $rows, $comments, $viewings ) . '#h' . implode( ',', abh_taste_hidden_ids( $user_id ) ) ),
 	);
+}
+
+define( 'ABH_TASTE_HIDDEN_META', 'abh_taste_hidden' );
+define( 'ABH_TASTE_HIDDEN_CAP', 200 );
+
+function abh_taste_hidden_ids( $user_id ) {
+	$user_id = (int) $user_id;
+	if ( $user_id < 1 ) {
+		return array();
+	}
+	$raw = get_user_meta( $user_id, ABH_TASTE_HIDDEN_META, true );
+	if ( ! is_array( $raw ) ) {
+		return array();
+	}
+	$ids = array();
+	foreach ( $raw as $id ) {
+		$id = (int) $id;
+		if ( $id > 0 ) {
+			$ids[ $id ] = $id;
+		}
+	}
+	return array_values( $ids );
+}
+
+function abh_taste_library_owned( $user_id ) {
+	$posts = array();
+	$tmdbs = array();
+	foreach ( abh_taste_library_rows( $user_id ) as $row ) {
+		$post = isset( $row['movie_post_id'] ) ? (int) $row['movie_post_id'] : 0;
+		$tmdb = isset( $row['tmdb_id'] ) ? (string) $row['tmdb_id'] : '';
+		if ( function_exists( 'abh_normalize_tmdb_id' ) ) {
+			$tmdb = abh_normalize_tmdb_id( $tmdb );
+		} else {
+			$tmdb = preg_replace( '/[^0-9]/', '', $tmdb );
+		}
+		if ( $post < 1 && $tmdb !== '' && function_exists( 'abh_library_resolve_movie_post_id' ) ) {
+			$post = (int) abh_library_resolve_movie_post_id( $tmdb );
+		}
+		if ( $post > 0 ) {
+			$posts[ $post ] = $post;
+		}
+		if ( $tmdb !== '' ) {
+			$tmdbs[ $tmdb ] = $tmdb;
+		}
+	}
+	return array(
+		'posts' => $posts,
+		'tmdbs' => $tmdbs,
+	);
+}
+
+function abh_taste_item_is_owned( $item, $owned ) {
+	$id = is_array( $item ) && isset( $item['id'] ) ? (int) $item['id'] : (int) $item;
+	if ( $id > 0 && isset( $owned['posts'][ $id ] ) ) {
+		return true;
+	}
+	$tmdb = '';
+	if ( is_array( $item ) && isset( $item['tmdb'] ) ) {
+		$tmdb = (string) $item['tmdb'];
+	} elseif ( $id > 0 ) {
+		$tmdb = (string) get_post_field( 'post_name', $id );
+		$meta = (string) get_post_meta( $id, 'cf_tmdb_id', true );
+		if ( function_exists( 'abh_normalize_tmdb_id' ) ) {
+			$meta = abh_normalize_tmdb_id( $meta );
+			$tmdb = abh_normalize_tmdb_id( $tmdb );
+		}
+		if ( $meta !== '' ) {
+			$tmdb = $meta;
+		}
+	}
+	return $tmdb !== '' && isset( $owned['tmdbs'][ $tmdb ] );
+}
+
+function abh_taste_hide( $user_id, $movie_id ) {
+	$user_id  = (int) $user_id;
+	$movie_id = (int) $movie_id;
+	if ( $user_id < 1 || $movie_id < 1 ) {
+		return array();
+	}
+	$ids   = abh_taste_hidden_ids( $user_id );
+	$ids[] = $movie_id;
+	$ids   = array_values( array_unique( array_filter( array_map( 'intval', $ids ) ) ) );
+	if ( count( $ids ) > ABH_TASTE_HIDDEN_CAP ) {
+		$ids = array_slice( $ids, -1 * ABH_TASTE_HIDDEN_CAP );
+	}
+	update_user_meta( $user_id, ABH_TASTE_HIDDEN_META, $ids );
+	abh_taste_forget( $user_id );
+	return $ids;
 }
 
 /**
@@ -460,8 +550,91 @@ function abh_taste_catalog_stamp() {
  * @param array $films post id => facts, the member's own library.
  * @return int[]
  */
+/**
+ * Whether this film belongs in Picked for you: International, Independent, or Cult.
+ *
+ * Hollywood studio productions stay out even when a Cult checkbox or a UK
+ * co-production would otherwise let them in. Staff categories still win for
+ * everything else. If none are set, country, language, studio, and genre are
+ * read from the film page so a catalog title without a checkbox can qualify.
+ */
+function abh_taste_has_major_studio( $id ) {
+	$id = (int) $id;
+	if ( $id < 1 || ! function_exists( 'abh_tmdb_company_is_major' ) ) {
+		return false;
+	}
+	$studios = (string) get_post_meta( $id, 'cf_production_companies', true );
+	foreach ( preg_split( '/\s*,\s*/', $studios ) as $name ) {
+		$name = trim( (string) $name );
+		if ( $name !== '' && abh_tmdb_company_is_major( $name ) ) {
+			return true;
+		}
+	}
+	return false;
+}
+
+function abh_taste_is_hollywood_studio( $id ) {
+	$id = (int) $id;
+	if ( $id < 1 || ! abh_taste_has_major_studio( $id ) ) {
+		return false;
+	}
+	$lang = strtolower( trim( (string) get_post_meta( $id, 'cf_original_language', true ) ) );
+	if ( $lang !== '' && $lang !== 'en' ) {
+		return false;
+	}
+	return true;
+}
+
+function abh_taste_fits_site( $id ) {
+	$id = (int) $id;
+	if ( $id < 1 ) {
+		return false;
+	}
+	if ( abh_taste_is_hollywood_studio( $id ) ) {
+		return false;
+	}
+	if ( function_exists( 'abh_movie_core_category_slugs_for' ) && abh_movie_core_category_slugs_for( $id ) ) {
+		return true;
+	}
+	$countries = function_exists( 'abh_movie_related_country_set' ) ? abh_movie_related_country_set( $id ) : array();
+	$foreign   = function_exists( 'abh_movie_related_country_match_set' ) ? abh_movie_related_country_match_set( $countries ) : array();
+	if ( $foreign ) {
+		return true;
+	}
+	$lang = strtolower( trim( (string) get_post_meta( $id, 'cf_original_language', true ) ) );
+	if ( $lang !== '' && $lang !== 'en' ) {
+		return true;
+	}
+	$studios = (string) get_post_meta( $id, 'cf_production_companies', true );
+	$has_co  = false;
+	foreach ( preg_split( '/\s*,\s*/', $studios ) as $name ) {
+		if ( trim( (string) $name ) !== '' ) {
+			$has_co = true;
+			break;
+		}
+	}
+	if ( $has_co && ! abh_taste_has_major_studio( $id ) ) {
+		return true;
+	}
+	$blob = strtolower(
+		(string) get_post_meta( $id, 'cf_genres', true ) . ' ' . (string) get_post_meta( $id, 'cf_keywords', true )
+	);
+	foreach ( array( 'cult', 'exploitation', 'grindhouse', 'giallo', 'midnight movie', 'b movie', 'b-movie' ) as $needle ) {
+		if ( strpos( $blob, $needle ) !== false ) {
+			return true;
+		}
+	}
+	return false;
+}
+
 function abh_taste_candidates( $films ) {
-	$exclude = array_map( 'intval', array_keys( (array) $films ) );
+	$user_id = get_current_user_id();
+	$owned   = abh_taste_library_owned( $user_id );
+	$exclude = array_values( array_unique( array_merge(
+		array_map( 'intval', array_keys( (array) $films ) ),
+		array_map( 'intval', $owned['posts'] ),
+		abh_taste_hidden_ids( $user_id )
+	) ) );
 	$query   = new WP_Query(
 		array(
 			'post_type'              => 'movie',
@@ -470,7 +643,7 @@ function abh_taste_candidates( $films ) {
 			'fields'                 => 'ids',
 			'no_found_rows'          => true,
 			'ignore_sticky_posts'    => true,
-			'update_post_term_cache' => false,
+			'update_post_term_cache' => true,
 			'orderby'                => 'date',
 			'order'                  => 'DESC',
 			'post__not_in'           => $exclude,
@@ -492,7 +665,10 @@ function abh_taste_candidates( $films ) {
 	_prime_post_caches( $ids, false, true );
 	$candidates = array();
 	foreach ( $ids as $id ) {
-		if ( ! abh_taste_page_has_face( $id ) ) {
+		if ( ! abh_taste_page_has_face( $id ) || ! abh_taste_fits_site( $id ) ) {
+			continue;
+		}
+		if ( abh_taste_item_is_owned( $id, $owned ) ) {
 			continue;
 		}
 		$candidates[] = $id;
@@ -823,7 +999,14 @@ function abh_taste_recommend( $user_id, $limit = ABH_TASTE_LIMIT_DEFAULT, $fresh
 	}
 
 	// Cache the full row; a caller asking for six gets the first six of it.
-	$items = abh_taste_rank( $profile, 24 );
+	$owned = abh_taste_library_owned( $user_id );
+	$items = array();
+	foreach ( abh_taste_rank( $profile, 24 ) as $item ) {
+		if ( abh_taste_item_is_owned( $item, $owned ) ) {
+			continue;
+		}
+		$items[] = $item;
+	}
 	$basis = $items ? 'taste' : 'none';
 	if ( $items ) {
 		set_transient(
@@ -878,11 +1061,22 @@ function abh_taste_style() {
 	$css    .= '.abh-taste-title{font-size:1.4rem;margin:0 0 .35rem;}';
 	$css    .= '.abh-taste-lede{margin:0 0 1rem;max-width:60ch;font-size:.95rem;line-height:1.5;color:#5c6f7c;}';
 	$css    .= '.abh-taste-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:16px;width:100%;}';
-	$css    .= '.abh-taste-tile{display:flex;flex-direction:column;min-width:0;}';
+	$css    .= '.abh-taste-tile{position:relative;display:flex;flex-direction:column;min-width:0;}';
+	$css    .= '.abh-taste-tile .poster-link{position:relative;display:block;}';
+	$css    .= '.abh-taste-hide{appearance:none;-webkit-appearance:none;position:absolute;top:6px;right:6px;z-index:2;display:flex;align-items:center;justify-content:center;width:22px;height:22px;margin:0;padding:0;border:0;border-radius:999px;background:rgba(16,24,31,.72);color:#eef4f8;font:inherit;font-size:1.05rem;line-height:1;cursor:pointer;}';
+	$css    .= '.abh-taste-hide:hover,.abh-taste-hide:focus{background:#162129;color:#F4C15A;outline:none;}';
+	$css    .= '.abh-taste-hide:disabled{opacity:.55;cursor:wait;}';
 	$css    .= '.abh-taste-meta{margin-top:8px;}';
 	$css    .= '.abh-taste-name{display:block;font-size:.9rem;font-weight:600;line-height:1.3;color:#2A4657;text-decoration:none;overflow-wrap:anywhere;}';
 	$css    .= '.abh-taste-name:hover,.abh-taste-name:focus{color:#D48B1F;}';
 	$css    .= '.abh-taste-reason{margin:.35rem 0 0;font-size:.82rem;line-height:1.35;color:#5c6f7c;}';
+	$css    .= '.abh-taste-actions{display:flex;flex-direction:column;align-items:flex-start;gap:.45rem;margin-top:.55rem;}';
+	$css    .= '.abh-taste-save,.abh-taste-someday{appearance:none;-webkit-appearance:none;display:inline;margin:0;padding:.1rem 0;border:0;background:none;color:#8aa0ae;font:inherit;font-size:.78rem;font-weight:600;line-height:1.35;text-align:left;text-decoration:underline;text-underline-offset:2px;cursor:pointer;}';
+	$css    .= '.abh-taste-save:hover,.abh-taste-save:focus,.abh-taste-someday:hover,.abh-taste-someday:focus{color:#C98C28;outline:none;}';
+	$css    .= '.abh-taste-save:disabled,.abh-taste-someday:disabled{opacity:.6;cursor:wait;}';
+	$css    .= '.abh-taste-meta .abh-mystuff-mark-watch{display:inline;margin:0;padding:.1rem 0;line-height:1.35;}';
+	$css    .= 'html[data-abh-theme="dark"] .abh-taste-save,html[data-abh-theme="dark"] .abh-taste-someday{color:#9aa8b3;}';
+	$css    .= 'html[data-abh-theme="dark"] .abh-taste-save:hover,html[data-abh-theme="dark"] .abh-taste-save:focus,html[data-abh-theme="dark"] .abh-taste-someday:hover,html[data-abh-theme="dark"] .abh-taste-someday:focus{color:var(--abh-gold,#C98C28);}';
 	$css    .= 'html[data-abh-theme="dark"] .abh-taste-name{color:var(--abh-text,#eef4f8);}';
 	$css    .= 'html[data-abh-theme="dark"] .abh-taste-lede,html[data-abh-theme="dark"] .abh-taste-reason{color:var(--abh-muted,#9fb2bd);}';
 	return '<style id="abh-taste-css">' . $css . '</style>';
@@ -922,24 +1116,93 @@ function abh_taste_markup( $user_id = 0, $limit = ABH_TASTE_LIMIT_DEFAULT ) {
 	$html .= '<p class="abh-taste-lede">' . esc_html( $lede ) . '</p>';
 	$html .= '<div class="movie-grid abh-taste-grid">';
 	foreach ( $data['items'] as $item ) {
-		$label = $item['title'];
-		if ( $item['year'] !== '' ) {
-			$label .= ' (' . $item['year'] . ')';
-		}
-		$html .= '<div class="movie-tile abh-taste-tile">';
-		$html .= '<a class="poster-link" href="' . esc_url( $item['url'] ) . '">';
-		if ( $item['poster'] !== '' ) {
-			$html .= '<img src="' . esc_url( $item['poster'] ) . '" alt="' . esc_attr( $label ) . '" loading="lazy" />';
-		}
-		$html .= '</a>';
-		$html .= '<div class="abh-taste-meta">';
-		$html .= '<a class="abh-taste-name" href="' . esc_url( $item['url'] ) . '">' . esc_html( $label ) . '</a>';
-		$html .= '<p class="abh-taste-reason">' . esc_html( $item['reason'] ) . '</p>';
-		$html .= '</div></div>';
+		$html .= abh_taste_tile_markup( $item, $user_id );
 	}
 	$html .= '</div></section>';
 	return abh_taste_style() . $html;
 }
+
+function abh_taste_tile_markup( $item, $user_id ) {
+	if ( ! is_array( $item ) || empty( $item['id'] ) ) {
+		return '';
+	}
+	$label = isset( $item['title'] ) ? (string) $item['title'] : 'Movie';
+	if ( ! empty( $item['year'] ) ) {
+		$label .= ' (' . $item['year'] . ')';
+	}
+	$url    = isset( $item['url'] ) ? (string) $item['url'] : '';
+	$poster = isset( $item['poster'] ) ? (string) $item['poster'] : '';
+	$html   = '<div class="movie-tile abh-taste-tile" data-movie-id="' . esc_attr( (string) (int) $item['id'] ) . '">';
+	$html  .= '<a class="poster-link" href="' . esc_url( $url ) . '">';
+	if ( $poster !== '' ) {
+		$html .= '<img src="' . esc_url( $poster ) . '" alt="' . esc_attr( $label ) . '" loading="lazy" />';
+	}
+	$html .= '</a>';
+	$html .= '<button type="button" class="abh-taste-hide" aria-label="Remove from picks" title="Remove from picks">&times;</button>';
+	$html .= '<div class="abh-taste-meta">';
+	$html .= '<a class="abh-taste-name" href="' . esc_url( $url ) . '">' . esc_html( $label ) . '</a>';
+	if ( ! empty( $item['reason'] ) ) {
+		$html .= '<p class="abh-taste-reason">' . esc_html( $item['reason'] ) . '</p>';
+	}
+	$tmdb = isset( $item['tmdb'] ) ? (string) $item['tmdb'] : '';
+	if ( $tmdb !== '' ) {
+		$html .= '<span class="abh-taste-actions">';
+		$html .= '<button type="button" class="abh-taste-save" data-tmdb="' . esc_attr( $tmdb ) . '">Add to Next Up</button>';
+		$html .= '<button type="button" class="abh-taste-someday" data-tmdb="' . esc_attr( $tmdb ) . '">Add to Someday</button>';
+		$html .= '<button type="button" class="abh-mystuff-mark-watch" data-entry-id="0" data-tmdb="' . esc_attr( $tmdb ) . '" data-watched="1">Mark watched</button>';
+		$html .= '</span>';
+	}
+	$html .= '</div></div>';
+	return $html;
+}
+
+add_action(
+	'wp_ajax_abh_taste_hide',
+	function () {
+		check_ajax_referer( 'abh_library', 'nonce' );
+		if ( ! is_user_logged_in() ) {
+			wp_send_json_error( array( 'message' => 'Please sign in.' ), 401 );
+		}
+		$user_id  = get_current_user_id();
+		$movie_id = isset( $_POST['movie_id'] ) ? absint( $_POST['movie_id'] ) : 0;
+		if ( $movie_id < 1 ) {
+			wp_send_json_error( array( 'message' => 'Missing film.' ), 400 );
+		}
+		abh_taste_hide( $user_id, $movie_id );
+		$keep = array();
+		if ( isset( $_POST['keep'] ) ) {
+			$raw = wp_unslash( $_POST['keep'] );
+			if ( is_string( $raw ) ) {
+				$try = json_decode( $raw, true );
+				$raw = is_array( $try ) ? $try : explode( ',', $raw );
+			}
+			foreach ( (array) $raw as $id ) {
+				$id = (int) $id;
+				if ( $id > 0 && $id !== $movie_id ) {
+					$keep[ $id ] = $id;
+				}
+			}
+		}
+		$limit = isset( $_POST['limit'] ) ? max( 1, min( 12, absint( $_POST['limit'] ) ) ) : 6;
+		$data  = abh_taste_recommend( $user_id, 24, true );
+		$next  = '';
+		foreach ( (array) $data['items'] as $item ) {
+			$id = isset( $item['id'] ) ? (int) $item['id'] : 0;
+			if ( $id < 1 || isset( $keep[ $id ] ) ) {
+				continue;
+			}
+			$next = abh_taste_tile_markup( $item, $user_id );
+			break;
+		}
+		wp_send_json_success(
+			array(
+				'html' => $next,
+				'kept' => count( $keep ) + ( $next !== '' ? 1 : 0 ),
+				'want' => $limit,
+			)
+		);
+	}
+);
 
 /**
  * GET /wp-json/abh/v1/taste — the same row, for the app.

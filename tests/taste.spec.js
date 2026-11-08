@@ -58,6 +58,7 @@ test.describe('taste', () => {
     expect(probe.basis).toBe('taste');
     expect(probe.count).toBe(12);
     expect(probe.leak).toBe(false);
+    expect(probe.off_site).toEqual([]);
 
     // A film with four genres in common with the seeds must be reached by the
     // ranker, and nothing the member already owns or rated may be in the row.
@@ -84,15 +85,20 @@ test.describe('taste', () => {
     expect(probe.ms).toBeLessThan(5000);
   });
 
-  test('the owner sees the row on their profile and no note text anywhere in the page', async ({ page }) => {
+  test('the owner sees the row on their library and no note text anywhere in the page', async ({ page }) => {
     await signIn(page, LOGIN, PASSWORD);
     await expectSignedIn(page);
-    await page.goto(seed.profile);
+    await page.goto('/library/');
 
     const row = page.locator('.abh-taste');
     await expect(row).toBeVisible();
     await expect(row.locator('.abh-taste-title')).toHaveText('Picked for you');
-    await expect(row.locator('.abh-taste-tile')).toHaveCount(12);
+    await expect(row.locator('.abh-taste-tile')).toHaveCount(6);
+    await expect(row.getByRole('button', { name: 'Add to Next Up' }).first()).toBeVisible();
+    await expect(row.getByRole('button', { name: 'Add to Someday' }).first()).toBeVisible();
+    await expect(row.getByRole('button', { name: 'Mark watched' }).first()).toBeVisible();
+    await expect(row.getByRole('button', { name: 'Mark unwatched' })).toHaveCount(0);
+    await expect(row.getByRole('button', { name: 'Remove from picks' }).first()).toBeVisible();
     await expect(row.locator('.abh-taste-reason').first()).toContainText('Because you');
     // The row says out loud what it is made of, and that notes are not quoted.
     await expect(row.locator('.abh-taste-lede')).toContainText('never quoted');
@@ -164,7 +170,7 @@ test.describe('taste', () => {
     expect(anonymous.status()).toBe(401);
 
     await signIn(page, LOGIN, PASSWORD);
-    await page.goto(seed.profile);
+    await page.goto('/library/');
 
     // Cookie auth on REST needs the wp_rest nonce; the row publishes it for the
     // owner's own page, which is the same contract a JS client uses.

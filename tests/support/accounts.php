@@ -17,6 +17,8 @@ function abh_test_account_cleanup_library( $user_id ) {
 	if ( $user_id < 1 || ! function_exists( 'abh_library_table' ) || ! function_exists( 'abh_library_delete_row' ) ) {
 		return;
 	}
+	delete_user_meta( $user_id, 'abh_library_prompt_done' );
+	delete_user_meta( $user_id, 'abh_library_prompt_current' );
 	$ids = $wpdb->get_col(
 		$wpdb->prepare(
 			'SELECT id FROM ' . abh_library_table() . ' WHERE user_id = %d',

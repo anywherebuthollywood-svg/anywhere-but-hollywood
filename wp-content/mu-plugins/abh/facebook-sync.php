@@ -1162,6 +1162,18 @@ function abh_fb_staff_user_id() {
 	return 0;
 }
 
+/**
+ * Stored author id for a Facebook commenter whose identity could not be read.
+ *
+ * The value is an opaque `fb` + eight hex characters -- comments.php turns it
+ * into the ABHguest name readers see (ABHguest001, ABHguest002, ...) and seeds
+ * the generated avatar from the same id, so the id itself stays stable in the
+ * table even as the roster around it grows.
+ *
+ * @param string $fb_comment_id Facebook comment id.
+ * @param string $from_id       Facebook user id, when the graph returned one.
+ * @return string
+ */
 function abh_fb_anonymous_author_name( $fb_comment_id, $from_id = '' ) {
 	$seed = $from_id !== '' ? ( 'u:' . $from_id ) : ( 'c:' . $fb_comment_id );
 	$seed = preg_replace( '/[^0-9a-zA-Z:_]/', '', (string) $seed );

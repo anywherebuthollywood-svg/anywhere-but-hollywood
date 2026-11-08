@@ -41,14 +41,13 @@ async function openWriteup(page, index = 0) {
 }
 
 async function addWatched(page) {
-  await page.getByRole('button', { name: 'Save to library' }).click();
-  await expect(page.getByRole('link', { name: 'View Entry' })).toBeVisible({ timeout: 15_000 });
+  await page.getByRole('button', { name: 'Add to Next Up', exact: true }).click();
+  await expect(page).toHaveURL(/\/library\/?(\?|$)/, { timeout: 15_000 });
   await page.getByRole('radio', { name: '1 star', exact: true }).click();
   const modal = page.locator('#abh-library-journal-modal');
   await expect(modal).toBeVisible();
   await modal.getByRole('button', { name: 'Today' }).click();
   await modal.locator('button[type="submit"]').click();
-  await expect(page.getByRole('link', { name: 'View Entry' })).toBeVisible({ timeout: 15_000 });
 }
 
 async function postComment(page, text) {
@@ -400,7 +399,7 @@ test.describe('header chrome as a member', { tag: '@local' }, () => {
     await signIn(page, MEMBER);
     await openWriteup(page, 0);
     await addWatched(page);
-    await page.getByRole('link', { name: 'View Entry' }).click();
+    await page.locator('.abh-mystuff-row').filter({ hasText: 'Watched' }).locator('.abh-library-tile-title').first().click();
     const date = page.locator('a.journal-viewing-date');
     const href = await date.getAttribute('href');
     expect(href).toMatch(/view=viewings/);
@@ -417,10 +416,11 @@ test.describe('header chrome as a member', { tag: '@local' }, () => {
     await signIn(page, MEMBER);
     await openWriteup(page, 0);
     await addWatched(page);
-    await page.goto('/library/');
+    await page.goto('/library/?watched=1');
     const filter = page.locator('.watch-filter');
     await expect(filter).toBeVisible();
-    await expect(page.getByRole('radiogroup', { name: 'Watch status' })).toContainText(/Unwatched \(\d+\)/);
+    await expect(page.getByRole('radiogroup', { name: 'Watch status' })).not.toContainText(/Next up/);
+    await expect(page.getByRole('radiogroup', { name: 'Watch status' })).toContainText(/Someday \(\d+\)/);
     await expect(page.locator('.library-count')).toHaveCount(0);
     const wrap = await filter.evaluate((el) => getComputedStyle(el).flexWrap);
     expect(wrap).toBe('nowrap');
@@ -438,12 +438,12 @@ test.describe('header chrome as a member', { tag: '@local' }, () => {
     // The compact outline the narrow-screen rules give the secondary actions used
     // to outrank every .abh-gold-hover rule, so a stuck :hover (touch devices)
     // flattened the CTA into dark text on nothing.
-    const visit = page.getByRole('link', { name: 'View Entry' });
-    await expect(visit).toHaveCSS('background-image', /linear-gradient/);
+    const add = page.getByRole('button', { name: 'Add to Next Up', exact: true });
+    await expect(add).toHaveCSS('background-image', /linear-gradient/);
 
-    await visit.hover();
-    await expect(visit).toHaveCSS('background-image', /linear-gradient/);
-    await expect.poll(() => visit.evaluate((el) => getComputedStyle(el).transform)).toBe('matrix(1, 0, 0, 1, 0, -2)');
+    await add.hover();
+    await expect(add).toHaveCSS('background-image', /linear-gradient/);
+    await expect.poll(() => add.evaluate((el) => getComputedStyle(el).transform)).toBe('matrix(1, 0, 0, 1, 0, -2)');
 
     // The secondary Remove button keeps its own text colour either way.
     const remove = page.locator('.abh-remove-library');

@@ -47,9 +47,11 @@ async function openWriteup(page, index = 0) {
 }
 
 async function addToLibrary(page, options = {}) {
-  await page.getByRole('button', { name: 'Save to library' }).click();
-  await expect(page.getByRole('link', { name: 'View Entry' })).toBeVisible({ timeout: 15_000 });
+  await page.getByRole('button', { name: 'Add to Next Up', exact: true }).click();
+  await expect(page).toHaveURL(/\/library\/?(\?|$)/, { timeout: 15_000 });
   if (!options.watched && !options.rating) return;
+  await page.locator('.abh-library-tile-title').first().click();
+  await expect(page).toHaveURL(/\/library\/entry\//);
   const label = options.rating === 1 ? '1 star' : `${options.rating || 1} stars`;
   await page.getByRole('radio', { name: label, exact: true }).click();
   const modal = page.locator('#abh-library-journal-modal');
@@ -59,7 +61,6 @@ async function addToLibrary(page, options = {}) {
   }
   await modal.locator('button[type="submit"]').click();
   await page.waitForLoadState('networkidle', { timeout: 15_000 }).catch(() => {});
-  await expect(page.getByRole('link', { name: 'View Entry' })).toBeVisible({ timeout: 15_000 });
 }
 
 async function postComment(page, text) {
@@ -72,26 +73,36 @@ async function postComment(page, text) {
 
 async function rateMovie(page, stars) {
   const label = stars === 1 ? '1 star' : `${stars} stars`;
+  const inline = page.locator('.movie-page-hero-journal');
+  if (await inline.count()) {
+    await inline.locator('.movie-page-hero-journal-edit').click();
+    await inline.locator('label.abh-library-watched').click();
+    await inline.getByRole('radio', { name: label, exact: true }).click();
+    await inline.locator('button[type="submit"]').click();
+    await page.waitForLoadState('networkidle', { timeout: 15_000 }).catch(() => {});
+    await expect(page.locator('.abh-remove-library')).toBeVisible({ timeout: 15_000 });
+    return;
+  }
   await page.getByRole('radio', { name: label, exact: true }).click();
   const modal = page.locator('#abh-library-journal-modal');
   await expect(modal).toBeVisible();
   await modal.locator('button[type="submit"]').click();
   await page.waitForLoadState('networkidle', { timeout: 15_000 }).catch(() => {});
-  await expect(page.getByRole('link', { name: 'View Entry' })).toBeVisible({ timeout: 15_000 });
+  await expect(page.locator('.abh-remove-library')).toBeVisible({ timeout: 15_000 });
 }
 
-function averageCopy(avg, yours = '') {
-  // The public stars are the site's own average of member ratings, and the
-  // label says so: a visitor should not read them as a critic or TMDB score.
-  // A member who rated the film also sees their own score; the tally is gone.
+function averageCopy(avg) {
   const site = `Site average ${avg}`;
-  const mine = yours ? ` · Your rating ${yours}` : '';
   return {
-    label: site + mine,
-    aria: yours
-      ? `Site average ${avg} out of 5. Your rating ${yours} out of 5`
-      : `Site average ${avg} out of 5`,
+    label: site,
+    aria: `Site average ${avg} out of 5`,
   };
+}
+
+async function openLibraryEntry(page) {
+  const id = await page.locator('.abh-remove-library').first().getAttribute('data-entry-id');
+  expect(id).toBeTruthy();
+  await page.goto(`/library/entry/${id}/`);
 }
 
 async function expectAverage(page, avg, yours = '') {
@@ -103,8 +114,8 @@ async function expectAverage(page, avg, yours = '') {
 }
 
 function watchFilter(page, value) {
-  // Labels read "All (n)", "Watched (n)", "Unwatched (n)", so a substring text
-  // filter for "Watched" also matches "Unwatched". Key off the radio value.
+  // Labels read "Watched (n)" and "Someday (n)", so a substring text
+  // filter for "Watched" also matches other labels. Key off the radio value.
   return page.locator(`label.watch-filter-opt:has(input[value="${value}"])`);
 }
 
@@ -190,7 +201,9 @@ test.describe('member', () => {
     await signIn(page, MEMBER);
     await page.goto('/wp-admin/');
     await expect(page).toHaveURL(/\/library\/?$/);
-    await expect(page.getByRole('navigation', { name: 'My Stuff view' })).toBeVisible();
+    await expect(page.getByRole('navigation', { name: 'My Stuff' })).toBeVisible();
+    await expect(page.getByRole('link', { name: 'My Pinboard' })).toBeVisible();
+    await expect(page.getByRole('link', { name: 'My Calendar' })).toBeVisible();
   });
 
   test('the library, the log and the collection each name themselves in the title', async ({ page }) => {
@@ -202,7 +215,7 @@ test.describe('member', () => {
     await expect(page).toHaveTitle(/^My Stuff\b/);
 
     await page.goto('/library/?view=viewings');
-    await expect(page).toHaveTitle(/^Log\b/);
+    await expect(page).toHaveTitle(/^My Calendar\b/);
 
     await page.goto('/library/?view=collection');
     await expect(page).toHaveTitle(/^Collection\b/);
@@ -214,14 +227,10 @@ test.describe('member', () => {
   test('a member can add, open, and remove a library entry', async ({ page }) => {
     await signIn(page, MEMBER);
     const title = await openWriteup(page, 0);
-    await expect(page.getByRole('button', { name: 'I Watched This' })).toHaveCount(0);
-    await expect(page.getByRole('button', { name: 'Save to library' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Add to Next Up', exact: true })).toBeVisible();
     await expect(page.locator('details.abh-disc-add summary')).toHaveText('Add an edition');
     await addToLibrary(page);
-    // The secondary control is a quiet link now, not a second button, so it
-    // reads "Remove" beside the gold "View entry".
-    await expect(page.locator('.abh-remove-library')).toHaveText('Remove');
-    await page.getByRole('link', { name: 'View Entry' }).click();
+    await page.locator('.abh-library-tile-title', { hasText: title }).click();
     await expect(page).toHaveURL(/\/library\/entry\/\d+\/?$/);
     // The entry page binds its Remove entry dialog on DOMContentLoaded, so wait for
     // the document to finish parsing before clicking a page control.
@@ -305,8 +314,16 @@ test.describe('member', () => {
 
     await page.goto('/library/');
     await expect(page.locator('.abh-library-mobile-title')).toHaveCount(0);
-    await page.getByRole('link', { name: /^Saved/ }).click();
-    await expect(page).toHaveURL(/list=saved/);
+    await expect(page.locator('.abh-mystuff-row').filter({ hasText: 'Next up' }).locator('.abh-mystuff-row-title a')).toHaveCount(0);
+    await page.getByRole('link', { name: /^Watched/ }).click();
+    await expect(page).toHaveURL(/watched=1/);
+    await expect(watchFilter(page, 'all')).toHaveCount(0);
+    await expect(page.locator('.library-sort-menu a[data-sort="recent"]')).toHaveCount(1);
+    await expect(page.locator('.library-sort-menu a[data-sort="alpha-a-z"]')).toHaveCount(1);
+
+    await watchFilter(page, 'unwatched').click();
+    await expect(page).toHaveURL(/unwatched=1/);
+    await expect.poll(async () => page.locator('.abh-library-grid img').evaluateAll((imgs) => imgs.map((img) => img.alt))).toEqual([expect.stringContaining(unwatched)]);
     await expect(page.locator('.library-sort-menu a[data-sort="watched-down"]')).toHaveCount(0);
     await expect(page.locator('.library-sort-menu a[data-sort="rating-down"]')).toHaveCount(0);
     await expect(page.locator('.library-sort-menu a[data-sort="recent"]')).toHaveCount(1);
@@ -314,12 +331,6 @@ test.describe('member', () => {
     await page.locator('.library-sort-menu summary').click();
     await page.locator('.library-sort-menu a[data-sort="alpha-a-z"]').click();
     await expect(page).toHaveURL(/sort=alpha-a-z/);
-
-    await watchFilter(page, 'unwatched').click();
-    await expect(page).toHaveURL(/unwatched=1/);
-    await expect.poll(async () => page.locator('.abh-library-grid img').evaluateAll((imgs) => imgs.map((img) => img.alt))).toEqual([expect.stringContaining(unwatched)]);
-    await expect(page.locator('.library-sort-menu a[data-sort="watched-down"]')).toHaveCount(0);
-    await expect(page.locator('.library-sort-menu a[data-sort="rating-down"]')).toHaveCount(0);
 
     await watchFilter(page, 'watched').click();
     await expect(page).toHaveURL(/watched=1/);
@@ -332,9 +343,9 @@ test.describe('member', () => {
     await expect(page.locator('.library-sort-menu a[data-sort="rating-down"]')).toHaveCount(1);
     await expect(page.locator('.library-sort-menu a[data-sort="rating-up"]')).toHaveCount(1);
 
-    await watchFilter(page, 'all').click();
+    await watchFilter(page, 'unwatched').click();
     // Leaving the Watched filter drops the watch/rating order rather than
-    // stranding a sort the All view no longer offers.
+    // stranding a sort Someday no longer offers.
     await expect(page).toHaveURL(/sort=recent/);
     await expect(page.locator('.library-sort-menu a[data-sort="watched-down"]')).toHaveCount(0);
     await expect(page.locator('.library-sort-menu a[data-sort="rating-down"]')).toHaveCount(0);
@@ -357,6 +368,7 @@ test.describe('member', () => {
     await signIn(owner, MEMBER);
     await openWriteup(owner, 0);
     await addToLibrary(owner);
+    await openWriteup(owner, 0);
     await tap(owner.locator('.poster-hero .abh-collage-pin'));
     await expect(owner.locator('.poster-hero .abh-collage-pin')).toHaveClass(/is-pinned/, { timeout: 15000 });
 
@@ -416,6 +428,7 @@ test.describe('member', () => {
     await signIn(owner, MEMBER);
     await openWriteup(owner, 0);
     await addToLibrary(owner);
+    await openWriteup(owner, 0);
     await tap(owner.locator('.poster-hero .abh-collage-pin'));
     await expect(owner.locator('.poster-hero .abh-collage-pin')).toHaveClass(/is-pinned/, { timeout: 15000 });
     await owner.goto('/library/?tab=pinboard&edit=1');
@@ -435,10 +448,9 @@ test.describe('member', () => {
     const pin = owner.locator('.abh-profile-pin').first();
     await expect(pin).toBeVisible({ timeout: 15000 });
     const before = Number(await pin.getAttribute('data-x'));
-    // The board is an 8.5/11 page: 869px tall at its 672px max width, so a pin
-    // in its lower half sits below a 720px viewport. Mouse events are viewport
-    // coordinates, so a drag from an off-screen pin lands on <html>, never on
-    // the board, and the pin does not move. Scroll it into view first.
+    // A tall pinboard can put a pin below a 720px viewport. Mouse events are
+    // viewport coordinates, so a drag from an off-screen pin lands on <html>.
+    // Scroll it into view first.
     await pin.scrollIntoViewIfNeeded();
     const box = await pin.boundingBox();
     expect(box).toBeTruthy();
@@ -470,6 +482,7 @@ test.describe('member', () => {
     const pin = page.locator('.poster-hero .abh-collage-pin');
     await expect(pin).toBeHidden();
     await addToLibrary(page);
+    await openWriteup(page, 0);
     await expect(pin).toBeVisible();
     await pin.click();
     await expect(pin).toHaveClass(/is-pinned/, { timeout: 15000 });
@@ -489,19 +502,88 @@ test.describe('member', () => {
     await expect(page.locator('.abh-profile-shelf')).toHaveCount(0);
   });
 
-  test('a library shelf pin adds the poster to the profile pins', async ({ page }) => {
+  test('My Stuff can mark a saved film watched without opening the entry', async ({ page }) => {
     await signIn(page, MEMBER);
-    await openWriteup(page, 0);
+    const title = await openWriteup(page, 0);
     await addToLibrary(page);
     await page.goto('/library/');
-    const pin = page.locator('.abh-mystuff-preview .abh-collage-pin').first();
-    await expect(pin).toBeVisible();
-    await pin.click();
-    await expect(pin).toHaveClass(/is-pinned/, { timeout: 15000 });
-    await page.goto('/library/?tab=pinboard&edit=1');
-    await expect(page.locator('.abh-profile-shelf-item').first()).toBeVisible();
-    await page.goto('/members/abhplay1/');
-    await expect(page.locator('.abh-profile-shelf')).toHaveCount(0);
+    await expect(page.locator('.abh-mystuff-preview .abh-collage-pin')).toHaveCount(0);
+    const saved = page.locator('.abh-mystuff-row').filter({ hasText: 'Next up' });
+    const unwatched = page.locator('.abh-mystuff-row').filter({ hasText: 'Someday' });
+    const watched = page.locator('.abh-mystuff-row').filter({ hasText: 'Watched' });
+    const tile = saved.locator('.movie-tile').filter({ hasText: title });
+    await expect(tile).toBeVisible();
+    await expect(tile.getByRole('button', { name: 'Mark watched', exact: true })).toBeVisible();
+    await expect(tile.getByRole('button', { name: 'Move to Someday', exact: true })).toBeVisible();
+    await expect(tile.getByRole('button', { name: 'Mark unwatched', exact: true })).toHaveCount(0);
+    await expect(unwatched.locator('.movie-tile').filter({ hasText: title })).toHaveCount(0);
+    await expect(watched.locator('.movie-tile').filter({ hasText: title })).toHaveCount(0);
+    await tile.getByRole('button', { name: 'Mark watched', exact: true }).click();
+    const watchedTile = watched.locator('.movie-tile').filter({ hasText: title });
+    await expect(watchedTile).toBeVisible({ timeout: 15000 });
+    await expect(watched.locator('.movie-tile').first()).toContainText(title);
+    await expect(watchedTile.getByRole('button', { name: 'Mark unwatched', exact: true })).toBeVisible();
+    await expect(watchedTile.getByRole('button', { name: 'Mark watched', exact: true })).toHaveCount(0);
+    await expect(watchedTile.getByRole('button', { name: 'Add to Next Up', exact: true })).toHaveCount(0);
+    await expect(saved.locator('.movie-tile').filter({ hasText: title })).toBeVisible();
+    await expect(saved.locator('.movie-tile').filter({ hasText: title }).getByRole('button', { name: 'Move to Someday', exact: true })).toHaveCount(0);
+    await expect(watchedTile.locator('button.abh-mystuff-rate')).toBeVisible();
+    await expect(watchedTile.locator('button.abh-mystuff-rate [role="img"]')).toHaveAttribute('aria-label', /Not rated|Rated /);
+    await watchedTile.locator('button.abh-mystuff-rate').click();
+    const journal = page.locator('#abh-library-journal-modal');
+    await expect(journal).toBeVisible();
+    await journal.getByRole('button', { name: 'Close' }).click();
+    await expect(journal).toBeHidden();
+    await expect(unwatched.locator('.movie-tile').filter({ hasText: title })).toHaveCount(0);
+    await watchedTile.getByRole('button', { name: 'Mark unwatched', exact: true }).click();
+    await expect(watched.locator('.movie-tile').filter({ hasText: title })).toHaveCount(0, { timeout: 15000 });
+    await expect(unwatched.locator('.movie-tile').filter({ hasText: title })).toHaveCount(0);
+    await expect(saved.locator('.movie-tile').filter({ hasText: title })).toBeVisible();
+    await saved.locator('.movie-tile').filter({ hasText: title }).getByRole('button', { name: 'Remove from Next up' }).click();
+    await expect(saved.locator('.movie-tile').filter({ hasText: title })).toHaveCount(0, { timeout: 15000 });
+    const unwatchedTile = unwatched.locator('.movie-tile').filter({ hasText: title });
+    await expect(unwatchedTile).toBeVisible();
+    await expect(unwatchedTile.getByRole('button', { name: 'Mark watched', exact: true })).toBeVisible();
+    await expect(unwatchedTile.getByRole('button', { name: 'Add to Next Up', exact: true })).toBeVisible();
+    await expect(unwatchedTile.getByRole('button', { name: 'Mark unwatched', exact: true })).toHaveCount(0);
+    await expect(unwatchedTile.locator('button.abh-mystuff-rate [role="img"]')).toHaveAttribute('aria-label', 'Not rated');
+  });
+
+  test('a watched film can join Next up without leaving Watched', async ({ page }) => {
+    await signIn(page, MEMBER);
+    const title = await openWriteup(page, 0);
+    await addToLibrary(page);
+    await page.goto('/library/');
+    const saved = page.locator('.abh-mystuff-row').filter({ hasText: 'Next up' });
+    const watched = page.locator('.abh-mystuff-row').filter({ hasText: 'Watched' });
+    const tile = saved.locator('.movie-tile').filter({ hasText: title });
+    await tile.getByRole('button', { name: 'Mark watched', exact: true }).click();
+    await expect(watched.locator('.movie-tile').filter({ hasText: title })).toBeVisible({ timeout: 15000 });
+    await saved.locator('.movie-tile').filter({ hasText: title }).getByRole('button', { name: 'Remove from Next up' }).click();
+    await expect(saved.locator('.movie-tile').filter({ hasText: title })).toHaveCount(0, { timeout: 15000 });
+    const watchedTile = watched.locator('.movie-tile').filter({ hasText: title });
+    await expect(watchedTile).toBeVisible();
+    await watchedTile.getByRole('button', { name: 'Add to Next Up', exact: true }).click();
+    await expect(saved.locator('.movie-tile').filter({ hasText: title })).toBeVisible({ timeout: 15000 });
+    await expect(watched.locator('.movie-tile').filter({ hasText: title })).toBeVisible();
+  });
+
+  test('My Stuff shows a scrollable log calendar with a full calendar link', async ({ page }) => {
+    await signIn(page, MEMBER);
+    await page.goto('/library/');
+    const row = page.locator('.abh-mystuff-cal');
+    await expect(row).toBeVisible();
+    await expect(row.getByRole('link', { name: 'Full calendar' })).toHaveAttribute('href', /view=viewings/);
+    await expect(row.locator('.abh-mystuff-cal-scroll')).toBeVisible();
+    await expect(row.locator('.abh-mystuff-cal-day')).toHaveCount(42);
+    await expect(row.locator('.abh-mystuff-cal-day.is-today')).toHaveCount(1);
+    const more = row.locator('.abh-mystuff-cal-day.is-today button.abh-mystuff-cal-more');
+    if (await more.count()) {
+      await more.click();
+      const pop = page.locator('#abh-log-cal-pop');
+      await expect(pop).toHaveClass(/is-open/);
+      await expect(pop.locator('.abh-log-cal-item').first()).toBeVisible();
+    }
   });
 
   test('a member can post, edit, and delete a comment, and another member can like it', async ({ browser }, testInfo) => {
@@ -555,8 +637,8 @@ test.describe('member', () => {
     await signIn(page, MEMBER);
     await openWriteup(page, 0);
 
-    await page.getByRole('button', { name: 'Save to library' }).click();
-    await expect(page.getByRole('link', { name: 'View Entry' })).toBeVisible({ timeout: 15_000 });
+    await page.getByRole('button', { name: 'Add to Next Up', exact: true }).click();
+    await expect(page).toHaveURL(/\/library\/?(\?|$)/, { timeout: 15_000 });
     await page.getByRole('radio', { name: '4 stars', exact: true }).click();
     const modal = page.locator('#abh-library-journal-modal');
     await expect(modal).toBeVisible();
@@ -567,14 +649,15 @@ test.describe('member', () => {
     await format.selectOption('Streaming');
     await modal.locator('.abh-library-note-input').first().fill(notes);
     await modal.locator('button[type="submit"]').click();
-    await expect(page.getByRole('link', { name: 'View Entry' })).toBeVisible();
+    await expect(page.locator('.abh-remove-library')).toBeVisible();
 
     await page.reload();
     const avgLabel = await page.locator('.abh-avg-label').innerText();
-    expect(avgLabel).toContain('Your rating 4.0');
+    expect(avgLabel).toContain('Site average');
+    expect(avgLabel).not.toContain('Your rating');
     expect(avgLabel).not.toMatch(/· \d[\d,]* ratings?/);
 
-    await page.getByRole('link', { name: 'View Entry' }).click();
+    await openLibraryEntry(page);
     await expect(page.locator('.movie-notes-text')).toHaveText(notes);
     // The view page calls the section the Log (the CSS uppercases it).
     await expect(page.locator('.journal-viewings strong')).toHaveText('Log');
@@ -642,13 +725,13 @@ test.describe('member', () => {
     await expect(page.locator('.abh-mystuff-preview img')).toHaveCount(1);
     await page.getByRole('link', { name: 'Log', exact: true }).click();
     const log = page.locator('.abh-log-calendar');
-    // The calendar shows one film per day and hides the rest behind More…, so
-    // the first viewing (Streaming) is in the cell and the second (DVD) is in
-    // the popup that opener reveals.
+    // The calendar shows one film per day and hides the rest behind +N.
+    // The popup lists every viewing from that day.
     await expect(log.locator('.abh-log-cal-format', { hasText: 'Streaming' })).toHaveCount(1);
     await log.locator('.abh-log-cal-day.is-today button.abh-log-cal-more').click();
     const pop = page.locator('#abh-log-cal-pop');
     await expect(pop).toHaveClass(/is-open/);
+    await expect(pop.locator('.abh-log-cal-format', { hasText: 'Streaming' })).toHaveCount(1);
     await expect(pop.locator('.abh-log-cal-format', { hasText: 'DVD' })).toHaveCount(1);
     await expect(log.locator('.abh-log-cal-rating [role="img"]').first()).toHaveAttribute('aria-label', /Rated 4\.0 out of 5/);
   });
@@ -658,39 +741,26 @@ test.describe('member', () => {
     await signIn(page, MEMBER);
     await openWriteup(page, 0);
 
-    // Rating belongs to the private journal, so a writeup never repeats the
-    // rating a member gave. An unrated film still carries the stars, all empty,
-    // because tapping one is the page's way into the journal's rating.
     await expect(page.locator('.abh-library-actions')).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Save to library' })).toBeVisible();
-    // The row says what a star does before it is tapped, in words rather than a
-    // tooltip: the same "Rate this film" the guest row carries, so a bare row of
-    // empty stars cannot read as a second copy of the site average above it.
-    await expect(page.locator('.abh-rate-label')).toHaveText('Rate this film');
-    const stars = page.locator('.abh-member-stars');
-    await expect(stars).toBeVisible();
-    await expect(stars.locator('.abh-guest-star')).toHaveCount(5);
-    await expect(stars.locator('.abh-guest-star.is-on')).toHaveCount(0);
-    await expect(stars).not.toHaveAttribute('data-tooltip', /.*/);
-
-    // The star the member taps is the rating the sheet opens with, and a tap
-    // means they have watched the film.
+    await expect(page.getByRole('button', { name: 'Add to Next Up', exact: true })).toBeVisible();
+    const journal = page.locator('.movie-page-hero-journal');
+    await expect(journal).toBeVisible();
+    await expect(journal).toContainText('Your journal');
+    await expect(journal.locator('.movie-page-hero-journal-view')).toBeVisible();
+    await journal.locator('.movie-page-hero-journal-edit').click();
+    await journal.locator('label.abh-library-watched').click();
+    const stars = journal.locator('.abh-library-stars');
+    await expect(stars.getByRole('radio', { name: '3 stars', exact: true })).toHaveAttribute('aria-checked', 'false');
     await tap(stars.getByRole('radio', { name: '3 stars', exact: true }));
-    const modal = page.locator('#abh-library-journal-modal');
-    await expect(modal).toBeVisible();
-    await expect(modal.getByRole('radio', { name: '3 stars', exact: true })).toHaveAttribute('aria-checked', 'true');
-    await expect(modal.locator('input[name="watched"][value="1"]')).toBeChecked();
-    await modal.locator('.abh-library-note-input').first().fill('Opening night at the Rio.');
-    await modal.getByRole('button', { name: 'Today' }).click();
-    await modal.locator('button[type="submit"]').click();
+    await expect(stars.getByRole('radio', { name: '3 stars', exact: true })).toHaveAttribute('aria-checked', 'true');
+    await expect(journal.locator('input[name="watched"][value="1"]')).toBeChecked();
+    await journal.locator('.abh-library-note-input').first().fill('Opening night at the Rio.');
+    await journal.getByRole('button', { name: 'Today' }).click();
+    await journal.locator('button[type="submit"]').click();
 
-    // Saving that rating takes the stars away: the page has no unrated film
-    // left to offer them for, and the label goes with them rather than sitting
-    // over a control that is no longer there.
-    await expect(page.getByRole('link', { name: 'View Entry' })).toBeVisible({ timeout: 15_000 });
+    await expect(page.locator('.abh-remove-library')).toBeVisible({ timeout: 15_000 });
     await expect(page.locator('.abh-member-stars')).toHaveCount(0);
-    await expect(page.locator('.abh-rate-label')).toHaveCount(0);
-    await page.getByRole('link', { name: 'View Entry' }).click();
+    await openLibraryEntry(page);
     await expect(page.locator('.movie-rating [role="img"]')).toHaveAttribute('aria-label', /Rated 3\.0 out of 5/);
   });
 
@@ -701,10 +771,10 @@ test.describe('member', () => {
 
     // A member can log a viewing without rating it, and the writeup keeps
     // offering the stars until they do.
-    await page.getByRole('button', { name: 'Save to library' }).click();
-    await expect(page.getByRole('link', { name: 'View Entry' })).toBeVisible({ timeout: 15_000 });
+    await page.getByRole('button', { name: 'Add to Next Up', exact: true }).click();
+    await expect(page).toHaveURL(/\/library\/?(\?|$)/, { timeout: 15_000 });
     const writeupUrl = page.url();
-    await page.getByRole('link', { name: 'View Entry' }).click();
+    await openLibraryEntry(page);
     await page.getByRole('button', { name: 'Edit entry' }).click();
     const modal = page.locator('#abh-library-journal-modal');
     await expect(modal).toBeVisible();
@@ -714,25 +784,16 @@ test.describe('member', () => {
     await modal.locator('button[type="submit"]').click();
     await page.goto(writeupUrl);
 
-    const stars = page.locator('.abh-member-stars');
-    await expect(stars).toBeVisible();
-    await expect(stars.locator('.abh-guest-star.is-on')).toHaveCount(0);
-    // A saved journal that still has no rating keeps the label too: the stars
-    // are still only a way in, not a rating already given.
-    await expect(page.locator('.abh-rate-label')).toHaveText('Rate this film');
-    await tap(stars.getByRole('radio', { name: '4 stars', exact: true }));
-    await expect(modal).toBeVisible();
-    await expect(modal.getByRole('radio', { name: '4 stars', exact: true })).toHaveAttribute('aria-checked', 'true');
-    // The saved note proves the sheet came from the entry, not from the page:
-    // the row names the entry, and the journal reads it from the server.
-    await expect(modal.locator('.abh-library-note-input').first()).toHaveValue('Logged without a rating.');
-
-    await modal.locator('button[type="submit"]').click();
-    await expect(page.locator('.abh-member-stars')).toHaveCount(0);
-    await expect(page.locator('.abh-rate-label')).toHaveCount(0);
+    const journal = page.locator('.movie-page-hero-journal');
+    await expect(journal.locator('.movie-page-hero-journal-view')).toContainText('Logged without a rating.');
+    await journal.locator('.movie-page-hero-journal-edit').click();
+    await expect(journal.locator('.abh-library-note-input').first()).toHaveValue('Logged without a rating.');
+    await tap(journal.getByRole('radio', { name: '4 stars', exact: true }));
+    await expect(journal.getByRole('radio', { name: '4 stars', exact: true })).toHaveAttribute('aria-checked', 'true');
+    await journal.locator('button[type="submit"]').click();
+    await expect(page.locator('.abh-remove-library')).toBeVisible({ timeout: 15_000 });
     await page.reload();
-    await expect(page.locator('.abh-member-stars')).toHaveCount(0);
-    await expect(page.locator('.abh-rate-label')).toHaveCount(0);
+    await expect(page.locator('.movie-page-hero-journal').getByRole('radio', { name: '4 stars', exact: true })).toHaveAttribute('aria-checked', 'true');
   });
 
   test('notes repeat, keep a live link, and name the video on Play', async ({ page }) => {
@@ -741,8 +802,8 @@ test.describe('member', () => {
     await signIn(page, MEMBER);
     await openWriteup(page, 0);
 
-    await page.getByRole('button', { name: 'Save to library' }).click();
-    await expect(page.getByRole('link', { name: 'View Entry' })).toBeVisible({ timeout: 15_000 });
+    await page.getByRole('button', { name: 'Add to Next Up', exact: true }).click();
+    await expect(page).toHaveURL(/\/library\/?(\?|$)/, { timeout: 15_000 });
     await page.getByRole('radio', { name: '1 star', exact: true }).click();
     const modal = page.locator('#abh-library-journal-modal');
     await expect(modal).toBeVisible();
@@ -854,9 +915,9 @@ test.describe('member', () => {
     await expect(rows.nth(1).locator('.abh-library-note-input')).toHaveValue(second);
 
     await modal.locator('button[type="submit"]').click();
-    await expect(page.getByRole('link', { name: 'View Entry' })).toBeVisible({ timeout: 15_000 });
+    await expect(page.locator('.abh-remove-library')).toBeVisible({ timeout: 15_000 });
 
-    await page.getByRole('link', { name: 'View Entry' }).click();
+    await openLibraryEntry(page);
     const notes = page.locator('.movie-notes-text');
     // One row per paragraph, not the old lead + pull-quote pairing.
     await expect(notes.locator('p')).toHaveCount(2);
@@ -907,8 +968,8 @@ test.describe('member', () => {
     await signIn(page, MEMBER);
     await openWriteup(page, 0);
 
-    await page.getByRole('button', { name: 'Save to library' }).click();
-    await expect(page.getByRole('link', { name: 'View Entry' })).toBeVisible({ timeout: 15_000 });
+    await page.getByRole('button', { name: 'Add to Next Up', exact: true }).click();
+    await expect(page).toHaveURL(/\/library\/?(\?|$)/, { timeout: 15_000 });
     await page.getByRole('radio', { name: '1 star', exact: true }).click();
     const modal = page.locator('#abh-library-journal-modal');
     await expect(modal).toBeVisible();
@@ -983,8 +1044,8 @@ test.describe('member', () => {
     await signIn(page, MEMBER);
     await openWriteup(page, 0);
 
-    await page.getByRole('button', { name: 'Save to library' }).click();
-    await expect(page.getByRole('link', { name: 'View Entry' })).toBeVisible({ timeout: 15_000 });
+    await page.getByRole('button', { name: 'Add to Next Up', exact: true }).click();
+    await expect(page).toHaveURL(/\/library\/?(\?|$)/, { timeout: 15_000 });
     await page.getByRole('radio', { name: '1 star', exact: true }).click();
     const modal = page.locator('#abh-library-journal-modal');
     await expect(modal).toBeVisible();
@@ -993,9 +1054,9 @@ test.describe('member', () => {
     await modal.getByRole('button', { name: 'Add note' }).click();
     await rows.nth(1).locator('.abh-library-note-input').fill(`Second ${watch}`);
     await modal.locator('button[type="submit"]').click();
-    await expect(page.getByRole('link', { name: 'View Entry' })).toBeVisible({ timeout: 15_000 });
+    await expect(page.locator('.abh-remove-library')).toBeVisible({ timeout: 15_000 });
 
-    await page.getByRole('link', { name: 'View Entry' }).click();
+    await openLibraryEntry(page);
     const embeds = page.locator('.movie-notes .abh-note-embed');
     await expect(embeds).toHaveCount(2);
 
@@ -1023,15 +1084,15 @@ test.describe('member', () => {
     await signIn(page, MEMBER);
     await openWriteup(page, 0);
 
-    await page.getByRole('button', { name: 'Save to library' }).click();
-    await expect(page.getByRole('link', { name: 'View Entry' })).toBeVisible({ timeout: 15_000 });
+    await page.getByRole('button', { name: 'Add to Next Up', exact: true }).click();
+    await expect(page).toHaveURL(/\/library\/?(\?|$)/, { timeout: 15_000 });
     await page.getByRole('radio', { name: '1 star', exact: true }).click();
     const modal = page.locator('#abh-library-journal-modal');
     await expect(modal).toBeVisible();
     await modal.locator('.abh-library-note-row').first().locator('.abh-library-note-input').fill(watch);
     await modal.locator('button[type="submit"]').click();
-    await expect(page.getByRole('link', { name: 'View Entry' })).toBeVisible({ timeout: 15_000 });
-    await page.getByRole('link', { name: 'View Entry' }).click();
+    await expect(page.locator('.abh-remove-library')).toBeVisible({ timeout: 15_000 });
+    await openLibraryEntry(page);
 
     const embed = page.locator('.movie-notes .abh-note-embed');
     const row = page.locator('.movie-notes-text p').first();
@@ -1137,8 +1198,7 @@ test.describe('member', () => {
         // has not given yet, and the row under it names itself instead of
         // reading as a second copy of the average.
         await expectAverage(page, previous.avg);
-        await expect(page.locator('.abh-member-stars')).toBeVisible();
-        await expect(page.locator('.abh-rate-label')).toHaveText('Rate this film');
+        await expect(page.locator('.movie-page-hero-journal')).toBeVisible();
       }
       await rateMovie(page, step.stars);
       await page.reload();

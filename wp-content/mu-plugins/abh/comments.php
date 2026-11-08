@@ -3,6 +3,15 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
+// Placeholder commenters wear a roster name (ABHguest001, ABHguest002, ...) and
+// the roster is one entry per placeholder identity -- thousands of them on a
+// site that has been syncing Facebook for years -- so it is cached whole and
+// rebuilt only when the comment table changes.
+define( 'ABH_FB_GUEST_CACHE_KEY', 'abh_fb_guest_names_v1' );
+// A backstop for writes that skip the comment hooks, such as a direct import.
+define( 'ABH_FB_GUEST_CACHE_TTL', 12 * HOUR_IN_SECONDS );
+define( 'ABH_FB_GUEST_PREFIX', 'ABHguest' );
+
 /**
  * Guests must register/sign in to comment. Website/URL field is unused.
  */
@@ -122,12 +131,17 @@ function abh_comment_is_facebook( $comment ) {
 }
 
 /**
- * Hex suffix from a Facebook placeholder name, or ''.
+ * Hex suffix from a raw Facebook placeholder author name, or ''.
+ *
+ * An unresolved Facebook commenter is stored as `fb` plus eight hex characters;
+ * the older `fbuser<hex>` and `Facebook user <hex>` spellings are still in the
+ * table. The hex is the identity -- the avatar palette, the commenter's place in
+ * the guest roster -- while ABHguest names are what readers see.
  *
  * @param string $author
  * @return string
  */
-function abh_fb_placeholder_author_id( $author ) {
+function abh_fb_placeholder_hex( $author ) {
 	$author = trim( (string) $author );
 	if ( preg_match( '/^fbuser([a-f0-9]{8})$/i', $author, $m ) ) {
 		return strtolower( $m[1] );
@@ -139,6 +153,137 @@ function abh_fb_placeholder_author_id( $author ) {
 		return strtolower( $m[1] );
 	}
 	return '';
+}
+
+/**
+ * Roster position carried by an ABHguest name, or 0.
+ *
+ * @param string $author
+ * @return int
+ */
+function abh_fb_guest_position( $author ) {
+	if ( preg_match( '/^' . preg_quote( ABH_FB_GUEST_PREFIX, '/' ) . '0*([0-9]+)$/i', trim( (string) $author ), $m ) ) {
+		return (int) $m[1];
+	}
+	return 0;
+}
+
+/**
+ * Placeholder identity => roster position, oldest identity first.
+ *
+ * Positions follow the order each identity's first comment arrived, so the
+ * roster only ever grows: a new commenter joins at the end and no guest already
+ * named is renumbered. Trashed comments keep their place, because deleting one
+ * would otherwise shift every later name by one.
+ *
+ * @param bool $reset Drop the cache and rebuild, for a comment write.
+ * @return array<string,int>
+ */
+function abh_fb_guest_roster( $reset = false ) {
+	static $roster = null;
+	if ( $reset ) {
+		$roster = null;
+		delete_transient( ABH_FB_GUEST_CACHE_KEY );
+	}
+	if ( is_array( $roster ) ) {
+		return $roster;
+	}
+	$cached = get_transient( ABH_FB_GUEST_CACHE_KEY );
+	if ( is_array( $cached ) ) {
+		$roster = $cached;
+		return $roster;
+	}
+	global $wpdb;
+	$roster = array();
+	$rows   = $wpdb->get_results(
+		"SELECT comment_author, MIN(comment_ID) AS first_comment
+		FROM {$wpdb->comments}
+		WHERE comment_author LIKE 'fb%' OR comment_author LIKE 'Facebook user%'
+		GROUP BY comment_author
+		ORDER BY first_comment ASC",
+		ARRAY_A
+	);
+	foreach ( (array) $rows as $row ) {
+		$hex = abh_fb_placeholder_hex( (string) $row['comment_author'] );
+		if ( $hex === '' || isset( $roster[ $hex ] ) ) {
+			continue;
+		}
+		$roster[ $hex ] = count( $roster ) + 1;
+	}
+	set_transient( ABH_FB_GUEST_CACHE_KEY, $roster, ABH_FB_GUEST_CACHE_TTL );
+	return $roster;
+}
+
+/**
+ * Drop the roster after a comment is written, so the next reader meets a
+ * numbered guest rather than a nameless one.
+ *
+ * @return void
+ */
+function abh_fb_guest_roster_flush() {
+	abh_fb_guest_roster( true );
+}
+add_action( 'wp_insert_comment', 'abh_fb_guest_roster_flush' );
+add_action( 'edit_comment', 'abh_fb_guest_roster_flush' );
+add_action( 'deleted_comment', 'abh_fb_guest_roster_flush' );
+
+/**
+ * Name a placeholder identity wears on the site: ABHguest001, ABHguest002, ...
+ *
+ * @param string $hex Placeholder identity.
+ * @return string
+ */
+function abh_fb_guest_name( $hex ) {
+	$hex    = strtolower( trim( (string) $hex ) );
+	$roster = abh_fb_guest_roster();
+	if ( $hex === '' || ! isset( $roster[ $hex ] ) ) {
+		return ABH_FB_GUEST_PREFIX;
+	}
+	return ABH_FB_GUEST_PREFIX . sprintf( '%03d', (int) $roster[ $hex ] );
+}
+
+/**
+ * Placeholder identity from a comment author string, or ''.
+ *
+ * Reads both the stored id (`fb` + hex) and the ABHguest name the site shows, so
+ * a comment keeps its place in the roster whichever spelling it is read from.
+ *
+ * @param string $author
+ * @return string
+ */
+function abh_fb_placeholder_author_id( $author ) {
+	$hex = abh_fb_placeholder_hex( $author );
+	if ( $hex !== '' ) {
+		return $hex;
+	}
+	$position = abh_fb_guest_position( $author );
+	if ( $position < 1 ) {
+		return '';
+	}
+	return abh_fb_guest_hex_at( $position );
+}
+
+/**
+ * Placeholder identity holding a roster position, or ''.
+ *
+ * PHP turns an all-digit array key into an int, and 151 of the identities in the
+ * live table are all digits, so this lookup casts the key rather than asking
+ * is_string() for it. Without the cast those guests resolve to '' and lose their
+ * avatar seed and their Facebook link even though their name still renders.
+ *
+ * @param int $position Roster position.
+ * @return string
+ */
+function abh_fb_guest_hex_at( $position ) {
+	static $by_position = null;
+	if ( $by_position === null ) {
+		$by_position = array();
+		foreach ( abh_fb_guest_roster() as $hex => $slot ) {
+			$by_position[ (int) $slot ] = (string) $hex;
+		}
+	}
+	$position = (int) $position;
+	return isset( $by_position[ $position ] ) ? $by_position[ $position ] : '';
 }
 
 function abh_comment_avatar_seed( $comment ) {
@@ -434,14 +579,35 @@ add_filter(
 add_filter(
 	'get_comment_author',
 	function ( $author, $comment_id ) {
-		$hex = abh_fb_placeholder_author_id( (string) $author );
+		$hex = abh_fb_placeholder_hex( (string) $author );
 		if ( $hex === '' ) {
 			return $author;
 		}
-		return 'fb' . $hex;
+		return abh_fb_guest_name( $hex );
 	},
 	10,
 	2
+);
+
+add_filter(
+	'get_comment_author_url',
+	function ( $url, $comment_id, $comment ) {
+		if ( ! function_exists( 'abh_social_enabled' ) || ! abh_social_enabled() || ! function_exists( 'abh_profile_url' ) ) {
+			return $url;
+		}
+		$comment = $comment instanceof WP_Comment ? $comment : get_comment( $comment_id );
+		if ( ! $comment || (int) $comment->user_id < 1 ) {
+			return $url;
+		}
+		$user = get_userdata( (int) $comment->user_id );
+		if ( ! $user ) {
+			return $url;
+		}
+		$profile = abh_profile_url( $user );
+		return $profile !== '' ? $profile : $url;
+	},
+	10,
+	3
 );
 
 add_filter(
@@ -470,7 +636,9 @@ add_filter(
 		}
 		$hex = abh_fb_placeholder_author_id( (string) $author );
 		if ( $hex !== '' ) {
-			$label = '<span class="abh-fb-author">fb<span class="abh-fb-author-id">' . esc_html( $hex ) . '</span></span>';
+			// The whole ABHguest name is the label now; it is short and readable
+			// enough to carry the link on its own.
+			$label = '<span class="abh-fb-author">' . esc_html( abh_fb_guest_name( $hex ) ) . '</span>';
 			$url   = function_exists( 'abh_fb_comment_permalink' ) ? abh_fb_comment_permalink( $comment ) : '';
 			if ( $url === '' ) {
 				return $label;
@@ -726,7 +894,10 @@ function abh_mention_notify_users( $comment_id, $approved = 1 ) {
 		}
 		$seen[ $user->ID ] = true;
 
-		$who = $comment->comment_author !== '' ? $comment->comment_author : __( 'Someone', 'abh' );
+		$who = trim( (string) get_comment_author( $comment ) );
+		if ( $who === '' ) {
+			$who = __( 'Someone', 'abh' );
+		}
 		$subject = sprintf( '[%s] %s mentioned you', wp_specialchars_decode( get_bloginfo( 'name' ), ENT_QUOTES ), $who );
 		$body    = sprintf(
 			"%s mentioned you on %s:\n\n%s\n\n%s\n",
@@ -790,6 +961,7 @@ add_action(
 		$css .= '.abh-back-top:focus-visible{outline:2px solid #a5874c;outline-offset:2px}';
 		$css .= 'body.single-movie #respond,body.single-movie #comments,body.single-movie #masthead{scroll-margin-top:88px}';
 		$css .= 'body.single-movie #comments #respond.comment-respond{margin:12px 0 0!important;padding:12px 14px 12px!important;border:1px solid #d5dee3;border-radius:16px;background:#f7f9fa;box-shadow:0 4px 14px rgba(42,70,87,.06);box-sizing:border-box}';
+		$css .= 'html[data-abh-theme="dark"] body.single-movie #comments #respond.comment-respond,html[data-abh-theme="dark"] body.single-movie #comments #respond{background:#1b2a34!important;border-color:rgba(244,193,90,.16)!important;box-shadow:none!important}';
 		$css .= 'body.single-movie #comments #respond .comment-reply-title{float:none!important;display:none!important;width:auto!important;margin:0 0 10px!important;padding:0!important;border:0!important;font-size:.9rem!important;font-weight:600;line-height:1.3;color:#2A4657}';
 		$css .= 'body.single-movie #comments #respond .comment-reply-title:has(#cancel-comment-reply-link:not([style*="display:none"])){display:flex!important;align-items:center;justify-content:space-between;gap:8px}';
 		$css .= 'body.single-movie #comments #respond .comment-reply-title small,body.single-movie #comments #respond #cancel-comment-reply-link{float:none!important;margin:0;font-size:.8rem;font-weight:600;color:#a5874c!important;text-decoration:none}';
@@ -807,8 +979,10 @@ add_action(
 		$css .= 'body.single-movie #comments #respond input[type="submit"]{appearance:none;-webkit-appearance:none;display:inline-block;margin:0;padding:8px 18px!important;border:1px solid #b67818!important;border-radius:999px!important;background:linear-gradient(180deg,#F4C15A 0%,#D48B1F 100%)!important;color:#2A4657!important;font-size:.9rem!important;font-weight:700;line-height:1.2;cursor:pointer;box-shadow:0 1px 3px rgba(0,0,0,.25);transform:none;transition:background .25s ease,border-color .25s ease,box-shadow .25s ease,transform .25s ease}';
 		$css .= 'body.single-movie #comments #respond input[type="submit"]:hover,body.single-movie #comments #respond input[type="submit"]:focus{border-color:#C98C28!important;background:linear-gradient(180deg,#FFD67A 0%,#E1A33B 100%)!important;transform:translateY(-2px);box-shadow:0 4px 10px rgba(0,0,0,.15)}';
 		$css .= 'body.single-movie #comments #respond input[type="submit"]:active{transform:translateY(0);box-shadow:none}';
-		$css .= 'body.single-movie #comments #respond:has(.abh-comment-login){padding:14px!important}';
-		$css .= 'body.single-movie #comments #respond .abh-comment-login{max-width:none;margin:0;padding:0;border:0;background:transparent;border-radius:0}';
+		$css .= 'body.single-movie #comments #respond:has(.abh-comment-login),body.single-movie #comments #respond:has(.abh-comment-verify){padding:14px!important}';
+		$css .= 'body.single-movie #comments #respond .abh-comment-login,body.single-movie #comments #respond .abh-comment-verify{max-width:none;margin:0;padding:0;border:0;background:transparent!important;border-radius:0}';
+		$css .= 'body.single-movie #comments #respond .abh-comment-verify-copy{margin:0 0 .7rem;color:#2A4657;font-weight:600;font-size:.95rem}';
+		$css .= 'html[data-abh-theme="dark"] body.single-movie #comments #respond .abh-comment-verify,html[data-abh-theme="dark"] body.single-movie #comments #respond .abh-comment-verify-copy,html[data-abh-theme="dark"] body.single-movie #comments #respond .abh-comment-verify p,html[data-abh-theme="dark"] body.single-movie #comments #respond .logged-in-as{background:transparent!important;color:#eef4f8!important}';
 		$css .= '@media (max-width:40em){';
 		$css .= '.abh-comment-jump-box{padding:4px 10px 4px 8px}';
 		$css .= '.abh-comment-jump-text{overflow:hidden;text-overflow:ellipsis}';
@@ -821,7 +995,7 @@ add_action(
 		$css .= 'body.single-movie .comment-list .comment-metadata,body.single-movie .comments-area .comment-metadata{display:block!important;margin:.15rem 0 0!important}';
 		$css .= 'body.single-movie .comment-list .comment-metadata time,body.single-movie .comments-area .comment-metadata time{font-size:.72rem!important}';
 		$css .= '}';
-		wp_register_style( 'abh-comment-jump', false, array(), '2.0' );
+		wp_register_style( 'abh-comment-jump', false, array(), '2.2' );
 		wp_enqueue_style( 'abh-comment-jump' );
 		wp_add_inline_style( 'abh-comment-jump', $css );
 

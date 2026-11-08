@@ -806,8 +806,10 @@ add_action(
 		$css .= '.abh-comment-verify{max-width:26rem;margin:0 0 1rem;padding:.85rem .95rem;border:1px solid #d5dee3;border-radius:10px;background:#f7f9fa}';
 		$css .= '.abh-comment-verify-copy{margin:0 0 .7rem;color:#304657;font-weight:600;font-size:.95rem}';
 		$css .= '.abh-comment-verify-form{margin:0}';
+		$css .= 'html[data-abh-theme="dark"] .abh-comment-verify{background:transparent!important;border-color:transparent!important}';
+		$css .= 'html[data-abh-theme="dark"] .abh-comment-verify-copy,html[data-abh-theme="dark"] body.single-movie #comments #respond .abh-comment-verify-copy,html[data-abh-theme="dark"] body.single-movie .site-content .entry-content .abh-comment-verify-copy{color:#eef4f8!important}';
 		$css .= 'body.abh-is-fbia .abh-google-login,body.abh-is-fbia .abh-login-social,body.abh-is-fbia .abh-comment-login-social,body.abh-is-fbia .abh-login-divider{display:none!important}';
-		wp_register_style( 'abh-fb-visit', false, array(), '2.2' );
+		wp_register_style( 'abh-fb-visit', false, array(), '2.4' );
 		wp_enqueue_style( 'abh-fb-visit' );
 		wp_add_inline_style( 'abh-fb-visit', $css );
 	}

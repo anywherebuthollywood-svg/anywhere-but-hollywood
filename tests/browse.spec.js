@@ -71,3 +71,68 @@ test('a movie with discs shows physical media', { tag: '@anonymous' }, async ({ 
   }
   expect(found).toBe(true);
 });
+
+// WCAG contrast ratio between a block of copy and the first opaque background
+// behind it, so light-theme navy on a dark card fails the suite the way it
+// fails a reader.
+async function copyContrast(locator) {
+  return locator.evaluate((cell) => {
+    const element = cell.matches('a, button') ? cell : cell.querySelector('a, button') || cell;
+    const channels = (value) => (String(value).match(/[\d.]+/g) || []).map(Number);
+    const luminance = (rgb) => {
+      const linear = rgb.slice(0, 3).map((channel) => {
+        const value = channel / 255;
+        return value <= 0.03928 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
+      });
+      return 0.2126 * linear[0] + 0.7152 * linear[1] + 0.0722 * linear[2];
+    };
+    let node = element;
+    let backdrop = null;
+    while (node && !backdrop) {
+      const color = channels(getComputedStyle(node).backgroundColor);
+      if (color.length >= 3 && (color.length < 4 || color[3] === 1)) {
+        backdrop = color;
+      }
+      node = node.parentElement;
+    }
+    const text = luminance(channels(getComputedStyle(element).color));
+    const box = luminance(backdrop || [255, 255, 255]);
+    return (Math.max(text, box) + 0.05) / (Math.min(text, box) + 0.05);
+  });
+}
+
+// The exported customizer CSS pins long-form copy to a light-theme navy with
+// !important, which read at 1.5:1 on the dark card, and Foundation paints table
+// bodies white, which left every movie index row blank on it. The dark theme
+// has to out-specify those rules to undo them, so both are guarded here.
+test('long-form copy stays readable on the dark theme', { tag: '@anonymous' }, async ({ page }) => {
+  await page.goto('/about/');
+  const about = page.locator('.entry-content p').first();
+  await expect(about).toBeVisible();
+  expect(await copyContrast(about)).toBeGreaterThanOrEqual(4.5);
+
+  await page.goto('/blog/');
+  const firstPost = page.locator('.abh-blog-card a[href]').first();
+  test.skip((await firstPost.count()) === 0, 'the blog page lists no posts');
+  await firstPost.click();
+  await expect(page.locator('body')).toHaveClass(/single-post/);
+  const entry = page.locator('.entry-content p').first();
+  await expect(entry).toBeVisible();
+  expect(await copyContrast(entry)).toBeGreaterThanOrEqual(4.5);
+});
+
+test('every movie index row reads as text', { tag: '@anonymous' }, async ({ page }) => {
+  await page.goto('/movie-index/');
+  const firstRow = page.locator('.abh-movie-index-table tbody tr').first();
+  const samples = [
+    page.locator('.abh-movie-index-table thead th').first(),
+    page.locator('.abh-movie-index-table thead th a').first(),
+    firstRow.locator('.abh-movie-index-title a'),
+    firstRow.locator('td').nth(2),
+  ];
+  for (const sample of samples) {
+    await expect(sample).toBeVisible();
+    expect(await copyContrast(sample)).toBeGreaterThanOrEqual(4.5);
+  }
+});
+

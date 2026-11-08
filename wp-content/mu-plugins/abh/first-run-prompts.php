@@ -1,0 +1,426 @@
+<?php
+if ( ! defined( 'ABSPATH' ) ) {
+	exit;
+}
+
+define( 'ABH_FIRST_RUN_PROMPT_SLOTS', 10 );
+define( 'ABH_FIRST_RUN_PROMPT_PICK', 3 );
+
+function abh_first_run_prompt_defaults() {
+	return array(
+		'What\'s your favorite film featuring a forgotten 80s heartthrob?',
+		'What\'s your favorite movie featuring an amorphous blob?',
+		'What\'s the best film with a talking animal that isn\'t a cartoon?',
+		'Name a movie you\'d watch solely because of its title.',
+		'What\'s your favorite film that takes place almost entirely at night?',
+		'What\'s a great movie about a heist that goes sideways?',
+		'What\'s your favorite film featuring a sentient computer, robot, or machine?',
+		'Name a movie you\'d recommend to someone who claims they "don\'t like old movies."',
+		'What\'s your favorite film with a killer soundtrack and almost no plot?',
+		'What\'s a movie where the setting is the main character?',
+	);
+}
+
+function abh_first_run_prompt_pool() {
+	$stored = get_option( 'abh_first_run_prompts', null );
+	$out    = array();
+	$i      = 0;
+	if ( is_array( $stored ) ) {
+		foreach ( $stored as $row ) {
+			if ( $i >= ABH_FIRST_RUN_PROMPT_SLOTS ) {
+				break;
+			}
+			$text = trim( wp_strip_all_tags( (string) $row ) );
+			if ( $text !== '' ) {
+				$out[] = $text;
+			}
+			$i++;
+		}
+	}
+	if ( $out ) {
+		return $out;
+	}
+	return abh_first_run_prompt_defaults();
+}
+
+function abh_first_run_prompt_pick( $count = ABH_FIRST_RUN_PROMPT_PICK ) {
+	$pool = abh_first_run_prompt_pool();
+	if ( ! $pool ) {
+		return array();
+	}
+	$count = min( (int) $count, count( $pool ) );
+	if ( $count < 1 ) {
+		return array();
+	}
+	$keys = array_keys( $pool );
+	shuffle( $keys );
+	$keys = array_slice( $keys, 0, $count );
+	$out  = array();
+	foreach ( $keys as $key ) {
+		$out[] = $pool[ $key ];
+	}
+	return $out;
+}
+
+function abh_first_run_settings_page() {
+	if ( ! current_user_can( 'manage_options' ) ) {
+		return;
+	}
+	if ( isset( $_POST['abh_first_run_save'] ) && check_admin_referer( 'abh_first_run_settings' ) ) {
+		$raw  = isset( $_POST['abh_first_run_prompts'] ) ? wp_unslash( $_POST['abh_first_run_prompts'] ) : array();
+		$save = array();
+		if ( is_array( $raw ) ) {
+			foreach ( $raw as $row ) {
+				if ( count( $save ) >= ABH_FIRST_RUN_PROMPT_SLOTS ) {
+					break;
+				}
+				$save[] = sanitize_text_field( (string) $row );
+			}
+		}
+		while ( count( $save ) < ABH_FIRST_RUN_PROMPT_SLOTS ) {
+			$save[] = '';
+		}
+		update_option( 'abh_first_run_prompts', $save, false );
+		echo '<div class="updated"><p>Saved.</p></div>';
+	}
+	$stored = get_option( 'abh_first_run_prompts', null );
+	$values = array();
+	for ( $i = 0; $i < ABH_FIRST_RUN_PROMPT_SLOTS; $i++ ) {
+		if ( is_array( $stored ) && isset( $stored[ $i ] ) ) {
+			$values[] = (string) $stored[ $i ];
+		} else {
+			$defaults = abh_first_run_prompt_defaults();
+			$values[] = isset( $defaults[ $i ] ) ? $defaults[ $i ] : '';
+		}
+	}
+	$action = function_exists( 'abh_settings_url' ) ? abh_settings_url( 'first-run' ) : admin_url( 'options-general.php?page=abh' );
+	echo '<div class="wrap">';
+	echo '<h1>First run</h1>';
+	echo '<p>After signup, a new member is asked three of these at random, one at a time. A title they pick is searched on TMDB and saved to their library. They can skip a question or swap it for another. Blank rows are skipped.</p>';
+	echo '<form method="post" action="' . esc_url( $action ) . '">';
+	wp_nonce_field( 'abh_first_run_settings' );
+	echo '<table class="form-table" role="presentation">';
+	for ( $i = 0; $i < ABH_FIRST_RUN_PROMPT_SLOTS; $i++ ) {
+		$n     = $i + 1;
+		$label = 'Prompt ' . $n;
+		echo '<tr><th scope="row"><label for="abh_first_run_prompt_' . $n . '">' . esc_html( $label ) . '</label></th><td>';
+		echo '<input id="abh_first_run_prompt_' . $n . '" name="abh_first_run_prompts[]" type="text" class="large-text" maxlength="200" value="' . esc_attr( $values[ $i ] ) . '" />';
+		echo '</td></tr>';
+	}
+	echo '</table>';
+	echo '<p><button type="submit" class="button button-primary" name="abh_first_run_save" value="1">Save</button></p>';
+	echo '</form></div>';
+}
+
+function abh_library_prompt_hash( $text ) {
+	return substr( sha1( (string) $text ), 0, 12 );
+}
+
+function abh_library_prompt_done_list( $user_id = 0 ) {
+	$user_id = $user_id ? (int) $user_id : get_current_user_id();
+	if ( $user_id < 1 ) {
+		return array();
+	}
+	$done = get_user_meta( $user_id, 'abh_library_prompt_done', true );
+	return is_array( $done ) ? array_values( array_filter( array_map( 'strval', $done ) ) ) : array();
+}
+
+function abh_library_prompt_mark_done( $hash, $user_id = 0 ) {
+	$user_id = $user_id ? (int) $user_id : get_current_user_id();
+	$hash    = sanitize_key( (string) $hash );
+	if ( $user_id < 1 || $hash === '' ) {
+		return;
+	}
+	$done = abh_library_prompt_done_list( $user_id );
+	if ( ! in_array( $hash, $done, true ) ) {
+		$done[] = $hash;
+		update_user_meta( $user_id, 'abh_library_prompt_done', $done );
+	}
+	$current = (string) get_user_meta( $user_id, 'abh_library_prompt_current', true );
+	if ( $current === $hash ) {
+		delete_user_meta( $user_id, 'abh_library_prompt_current' );
+	}
+}
+
+function abh_library_ongoing_question( $user_id = 0 ) {
+	$user_id = $user_id ? (int) $user_id : get_current_user_id();
+	if ( $user_id < 1 ) {
+		return '';
+	}
+	$pool = abh_first_run_prompt_pool();
+	if ( ! $pool ) {
+		return '';
+	}
+	$by_hash = array();
+	foreach ( $pool as $question ) {
+		$by_hash[ abh_library_prompt_hash( $question ) ] = $question;
+	}
+	$done      = abh_library_prompt_done_list( $user_id );
+	$available = array();
+	foreach ( $by_hash as $hash => $question ) {
+		if ( ! in_array( $hash, $done, true ) ) {
+			$available[ $hash ] = $question;
+		}
+	}
+	if ( ! $available ) {
+		delete_user_meta( $user_id, 'abh_library_prompt_done' );
+		$available = $by_hash;
+	}
+	$current = (string) get_user_meta( $user_id, 'abh_library_prompt_current', true );
+	if ( $current !== '' && isset( $available[ $current ] ) ) {
+		return $available[ $current ];
+	}
+	$keys = array_keys( $available );
+	$pick = $keys[ array_rand( $keys ) ];
+	update_user_meta( $user_id, 'abh_library_prompt_current', $pick );
+	return $available[ $pick ];
+}
+
+function abh_library_prompt_card_markup( $question, $args = array() ) {
+	$question = trim( (string) $question );
+	if ( $question === '' ) {
+		return '';
+	}
+	$id     = isset( $args['id'] ) ? (string) $args['id'] : 'abh-library-prompt-search';
+	$search = function_exists( 'abh_movie_search_markup' )
+		? abh_movie_search_markup(
+			array(
+				'id'           => $id,
+				'placeholder'  => 'Type a title…',
+				'combo'        => false,
+				'mode'         => 'catalog',
+				'save_library' => true,
+			)
+		)
+		: '';
+	$html  = '<li class="abh-first-run-prompt">';
+	$html .= '<p class="abh-first-run-q">' . esc_html( $question ) . '</p>';
+	if ( $search !== '' ) {
+		$html .= '<div class="abh-first-run-search">' . $search . '</div>';
+	}
+	$html .= '<p class="abh-first-run-saved" hidden></p>';
+	$html .= '</li>';
+	return $html;
+}
+
+function abh_signup_onboarding_markup() {
+	$pool = abh_first_run_prompt_pool();
+	if ( ! $pool ) {
+		return '';
+	}
+	$items = array();
+	foreach ( $pool as $question ) {
+		$items[] = array(
+			'q' => $question,
+			'h' => abh_library_prompt_hash( $question ),
+		);
+	}
+	$first = $items[ array_rand( $items ) ];
+	$max   = min( (int) ABH_FIRST_RUN_PROMPT_PICK, count( $items ) );
+	$lib   = function_exists( 'abh_nav_library_url' ) ? abh_nav_library_url() : home_url( '/library/' );
+	$html  = '<div class="abh-signup-prompts" data-abh-signup="1" data-next="' . esc_url( $lib ) . '" data-max="' . esc_attr( (string) $max ) . '" data-step="1" data-hash="' . esc_attr( $first['h'] ) . '">';
+	$html .= '<script type="application/json" class="abh-signup-pool">' . wp_json_encode( $items, JSON_HEX_TAG | JSON_HEX_AMP | JSON_UNESCAPED_UNICODE ) . '</script>';
+	$html .= '<p class="abh-signup-step">Question 1 of ' . (int) $max . '</p>';
+	$html .= '<ol class="abh-first-run-prompts">';
+	$html .= abh_library_prompt_card_markup( $first['q'], array( 'id' => 'abh-signup-prompt-search' ) );
+	$html .= '</ol>';
+	$html .= '<p class="abh-first-run-actions">';
+	$html .= '<button type="button" class="abh-library-prompt-skip">Skip</button>';
+	if ( count( $items ) > 1 ) {
+		$html .= '<button type="button" class="abh-library-prompt-swap">Another question</button>';
+	}
+	$html .= '</p>';
+	$html .= '</div>';
+	return $html;
+}
+
+function abh_library_ongoing_prompt_markup() {
+	if ( ! is_user_logged_in() ) {
+		return '';
+	}
+	if ( function_exists( 'abh_library_is_entry' ) && abh_library_is_entry() ) {
+		return '';
+	}
+	if ( function_exists( 'abh_library_saved_title_count' ) && abh_library_saved_title_count() < 1 ) {
+		return '';
+	}
+	$question = abh_library_ongoing_question();
+	if ( $question === '' ) {
+		return '';
+	}
+	$hash = abh_library_prompt_hash( $question );
+	$html = '<div class="abh-library-prompt abh-library-prompt--ongoing" data-abh-first-run="1" data-abh-prompt="ongoing" data-prompt-hash="' . esc_attr( $hash ) . '" data-prompt-nonce="' . esc_attr( wp_create_nonce( 'abh_library_prompt' ) ) . '">';
+	$html .= '<ol class="abh-first-run-prompts">';
+	$html .= abh_library_prompt_card_markup( $question, array( 'id' => 'abh-library-prompt-search' ) );
+	$html .= '</ol>';
+	$html .= '<p class="abh-library-prompt-actions"><button type="button" class="abh-library-prompt-skip">Skip</button></p>';
+	$html .= '</div>';
+	return $html;
+}
+
+function abh_first_run_prompts_markup() {
+	$prompts = abh_first_run_prompt_pick();
+	if ( ! $prompts ) {
+		return '';
+	}
+	$html  = '<div class="abh-library-first-run library-empty-guide" data-abh-first-run="1">';
+	$html .= '<p class="abh-library-first-run-lead">Answer a few odd questions. Each title you pick is saved to your library.</p>';
+	$html .= '<ol class="abh-first-run-prompts">';
+	foreach ( $prompts as $i => $question ) {
+		$html .= abh_library_prompt_card_markup(
+			$question,
+			array( 'id' => 'abh-first-run-search-' . ( $i + 1 ) )
+		);
+	}
+	$html .= '</ol>';
+	$html .= '<p class="abh-library-first-run-browse"><a href="' . esc_url( home_url( '/' ) ) . '">Or browse what\'s on now</a></p>';
+	$html .= '</div>';
+	return $html;
+}
+
+add_action(
+	'wp_footer',
+	function () {
+		if ( is_admin() || ! is_user_logged_in() ) {
+			return;
+		}
+		?>
+<script>
+(function () {
+  var root = document.querySelector("[data-abh-signup]");
+  if (!root) return;
+  var poolEl = root.querySelector(".abh-signup-pool");
+  var pool = [];
+  try {
+    pool = poolEl ? JSON.parse(poolEl.textContent || "[]") : [];
+  } catch (err) {
+    pool = [];
+  }
+  if (!pool.length) return;
+  var max = parseInt(root.getAttribute("data-max") || "3", 10) || 3;
+  var step = parseInt(root.getAttribute("data-step") || "1", 10) || 1;
+  var used = {};
+  var nextUrl = root.getAttribute("data-next") || "/library/";
+  var qEl = root.querySelector(".abh-first-run-q");
+  var stepEl = root.querySelector(".abh-signup-step");
+  var form = root.querySelector("form.abh-movie-search");
+  var saved = root.querySelector(".abh-first-run-saved");
+  var skip = root.querySelector(".abh-library-prompt-skip");
+  var swap = root.querySelector(".abh-library-prompt-swap");
+
+  function currentHash() {
+    return root.getAttribute("data-hash") || "";
+  }
+
+  function itemByHash(hash) {
+    var i;
+    for (i = 0; i < pool.length; i++) {
+      if (pool[i].h === hash) return pool[i];
+    }
+    return pool[0];
+  }
+
+  function unusedItems(except) {
+    var out = [];
+    var i;
+    for (i = 0; i < pool.length; i++) {
+      if (used[pool[i].h]) continue;
+      if (except && pool[i].h === except) continue;
+      out.push(pool[i]);
+    }
+    return out;
+  }
+
+  function pickItem(except) {
+    var choices = unusedItems(except);
+    if (!choices.length) {
+      choices = pool.filter(function (row) { return row.h !== except; });
+    }
+    if (!choices.length) return itemByHash(except);
+    return choices[Math.floor(Math.random() * choices.length)];
+  }
+
+  function resetSearch() {
+    if (!form) return;
+    var input = form.querySelector('input[type="search"]');
+    var submit = form.querySelector(".abh-movie-search-submit");
+    var tmdb = form.querySelector('input[name="tmdb_id"]');
+    var list = form.querySelector(".abh-movie-search-results");
+    if (input) {
+      input.value = "";
+      input.removeAttribute("readonly");
+      input.disabled = false;
+    }
+    if (tmdb) tmdb.value = "";
+    if (submit) submit.disabled = false;
+    if (list) {
+      list.hidden = true;
+      list.innerHTML = "";
+    }
+    if (saved) {
+      saved.hidden = true;
+      saved.textContent = "";
+    }
+    var card = root.querySelector(".abh-first-run-prompt");
+    if (card) card.classList.remove("is-saved");
+  }
+
+  function showItem(item, nextStep) {
+    step = nextStep;
+    root.setAttribute("data-step", String(step));
+    root.setAttribute("data-hash", item.h);
+    if (qEl) qEl.textContent = item.q;
+    if (stepEl) stepEl.textContent = "Question " + step + " of " + max;
+    resetSearch();
+    if (swap) swap.hidden = unusedItems(item.h).length < 1 && pool.length < 2;
+  }
+
+  function finishOrNext() {
+    used[currentHash()] = true;
+    if (step >= max) {
+      window.location.href = nextUrl;
+      return;
+    }
+    showItem(pickItem(currentHash()), step + 1);
+  }
+
+  root.addEventListener("abh-library-pick", function (e) {
+    var card = root.querySelector(".abh-first-run-prompt");
+    if (card) card.classList.add("is-saved");
+    if (saved) {
+      saved.hidden = false;
+      saved.textContent = "Saved to your library.";
+    }
+    window.setTimeout(finishOrNext, 450);
+  });
+
+  if (skip) {
+    skip.addEventListener("click", function () {
+      finishOrNext();
+    });
+  }
+  if (swap) {
+    swap.addEventListener("click", function () {
+      var next = pickItem(currentHash());
+      if (!next || next.h === currentHash()) return;
+      showItem(next, step);
+    });
+  }
+})();
+</script>
+		<?php
+	},
+	90
+);
+
+add_action(
+	'wp_ajax_abh_library_prompt_done',
+	function () {
+		check_ajax_referer( 'abh_library_prompt', 'nonce' );
+		if ( ! is_user_logged_in() ) {
+			wp_send_json_error( array( 'message' => 'Please sign in.' ), 401 );
+		}
+		abh_library_prompt_mark_done( isset( $_POST['hash'] ) ? wp_unslash( $_POST['hash'] ) : '' );
+		wp_send_json_success();
+	}
+);

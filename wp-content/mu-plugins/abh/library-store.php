@@ -7,7 +7,8 @@ if ( ! defined( 'ABSPATH' ) ) {
  * Personal library store. Saved films, journal entries and viewings live in
  * the abh_library tables created here and versioned by ABH_LIBRARY_DB_VERSION.
  */
-define( 'ABH_LIBRARY_DB_VERSION', 6 );
+define( 'ABH_LIBRARY_DB_VERSION', 9 );
+define( 'ABH_LIBRARY_QUEUE_LIMIT', 6 );
 
 function abh_library_table() {
 	global $wpdb;
@@ -53,7 +54,9 @@ function abh_library_install_table() {
 		movie_post_id bigint(20) unsigned DEFAULT NULL,
 		rating tinyint(3) unsigned DEFAULT NULL,
 		notes text,
-		watched tinyint(1) NOT NULL DEFAULT 0,
+		watched tinyint(1) DEFAULT NULL,
+		queued tinyint(1) NOT NULL DEFAULT 0,
+		queue_pos int NOT NULL DEFAULT 0,
 		watched_at varchar(10) DEFAULT NULL,
 		formats longtext,
 		created_at datetime NOT NULL,
@@ -67,6 +70,9 @@ function abh_library_install_table() {
 	dbDelta( $sql );
 	abh_library_ensure_watched_at_column();
 	abh_library_ensure_partial_watched_at();
+	abh_library_ensure_nullable_watched();
+	abh_library_ensure_queued_column();
+	abh_library_ensure_queue_pos_column();
 	abh_library_install_viewings_table();
 	abh_library_migrate_legacy_viewings();
 	abh_library_fold_viewing_notes_into_journal();
@@ -273,6 +279,182 @@ function abh_library_ensure_partial_watched_at() {
 		}
 		$wpdb->query( "ALTER TABLE {$table} MODIFY watched_at varchar(10) DEFAULT NULL" );
 	}
+}
+
+function abh_library_ensure_nullable_watched() {
+	global $wpdb;
+	if ( ! abh_library_table_ready() ) {
+		return;
+	}
+	$table = abh_library_table();
+	$col   = $wpdb->get_row( $wpdb->prepare( "SHOW COLUMNS FROM {$table} LIKE %s", 'watched' ), ARRAY_A );
+	if ( ! $col ) {
+		return;
+	}
+	$null = isset( $col['Null'] ) ? strtoupper( (string) $col['Null'] ) : '';
+	if ( $null === 'YES' ) {
+		return;
+	}
+	$wpdb->query( "ALTER TABLE {$table} MODIFY watched tinyint(1) DEFAULT NULL" );
+}
+
+function abh_library_ensure_queued_column() {
+	global $wpdb;
+	if ( ! abh_library_table_ready() ) {
+		return;
+	}
+	$table   = abh_library_table();
+	$columns = $wpdb->get_col( "DESCRIBE {$table}", 0 );
+	if ( ! is_array( $columns ) || ! in_array( 'queued', $columns, true ) ) {
+		$wpdb->query( "ALTER TABLE {$table} ADD COLUMN queued tinyint(1) NOT NULL DEFAULT 0 AFTER watched" );
+	}
+	$wpdb->query( "UPDATE {$table} SET queued = 1 WHERE watched IS NULL AND queued = 0" );
+}
+
+function abh_library_ensure_queue_pos_column() {
+	global $wpdb;
+	if ( ! abh_library_table_ready() ) {
+		return;
+	}
+	$table   = abh_library_table();
+	$columns = $wpdb->get_col( "DESCRIBE {$table}", 0 );
+	if ( ! is_array( $columns ) || ! in_array( 'queue_pos', $columns, true ) ) {
+		$wpdb->query( "ALTER TABLE {$table} ADD COLUMN queue_pos int NOT NULL DEFAULT 0 AFTER queued" );
+	}
+}
+
+function abh_library_queue_count( $user_id ) {
+	$user_id = (int) $user_id;
+	if ( $user_id < 1 || ! function_exists( 'abh_library_query' ) ) {
+		return 0;
+	}
+	$data = abh_library_query(
+		array(
+			'user_id'    => $user_id,
+			'watched'    => 'saved',
+			'count_only' => true,
+			'page'       => 1,
+			'per_page'   => 1,
+		)
+	);
+	return isset( $data['total'] ) ? (int) $data['total'] : 0;
+}
+
+function abh_library_queue_items( $user_id, $limit = 0 ) {
+	$user_id = (int) $user_id;
+	$limit   = $limit > 0 ? $limit : ( defined( 'ABH_LIBRARY_QUEUE_LIMIT' ) ? ABH_LIBRARY_QUEUE_LIMIT : 6 );
+	if ( $user_id < 1 || ! function_exists( 'abh_library_query' ) ) {
+		return array();
+	}
+	$data  = abh_library_query(
+		array(
+			'user_id'  => $user_id,
+			'watched'  => 'saved',
+			'sort'     => 'queue',
+			'page'     => 1,
+			'per_page' => $limit,
+		)
+	);
+	$out = array();
+	foreach ( isset( $data['items'] ) ? (array) $data['items'] : array() as $row ) {
+		$title = isset( $row['title'] ) ? (string) $row['title'] : 'Movie';
+		$year  = isset( $row['year'] ) ? (string) $row['year'] : '';
+		$out[] = array(
+			'id'     => (int) $row['id'],
+			'title'  => $title,
+			'year'   => $year,
+			'poster' => isset( $row['poster'] ) ? (string) $row['poster'] : '',
+			'label'  => $year !== '' ? $title . ' (' . $year . ')' : $title,
+		);
+	}
+	return $out;
+}
+
+function abh_library_queue_front_pos( $user_id ) {
+	global $wpdb;
+	$user_id = (int) $user_id;
+	if ( $user_id < 1 || ! abh_library_table_ready() ) {
+		return 0;
+	}
+	$min = $wpdb->get_var(
+		$wpdb->prepare(
+			'SELECT MIN(queue_pos) FROM ' . abh_library_table() . ' WHERE user_id = %d AND queued = 1',
+			$user_id
+		)
+	);
+	if ( $min === null ) {
+		return 0;
+	}
+	return (int) $min - 1;
+}
+
+function abh_library_reorder_queue( $user_id, $ids ) {
+	global $wpdb;
+	$user_id = (int) $user_id;
+	if ( $user_id < 1 || ! abh_library_table_ready() ) {
+		return new WP_Error( 'abh_bad_request', 'Missing user.' );
+	}
+	$pos  = 0;
+	$seen = array();
+	foreach ( (array) $ids as $id ) {
+		$id  = (int) $id;
+		$row = $id ? abh_library_get( $id, $user_id ) : null;
+		if ( ! $row || ! abh_library_row_queued( $row ) ) {
+			continue;
+		}
+		$wpdb->update(
+			abh_library_table(),
+			array( 'queue_pos' => $pos ),
+			array(
+				'id'      => $id,
+				'user_id' => $user_id,
+			),
+			array( '%d' ),
+			array( '%d', '%d' )
+		);
+		$seen[ $id ] = true;
+		$pos++;
+	}
+	$rest_sql = 'SELECT id FROM ' . abh_library_table() . ' WHERE user_id = %d AND queued = 1';
+	$rest_ids = $seen
+		? $wpdb->get_col( $wpdb->prepare( $rest_sql . ' AND id NOT IN (' . implode( ',', array_map( 'intval', array_keys( $seen ) ) ) . ') ORDER BY queue_pos ASC, created_at DESC, id DESC', $user_id ) )
+		: $wpdb->get_col( $wpdb->prepare( $rest_sql . ' ORDER BY queue_pos ASC, created_at DESC, id DESC', $user_id ) );
+	foreach ( (array) $rest_ids as $id ) {
+		$id = (int) $id;
+		if ( $id < 1 ) {
+			continue;
+		}
+		$wpdb->update(
+			abh_library_table(),
+			array( 'queue_pos' => $pos ),
+			array(
+				'id'      => $id,
+				'user_id' => $user_id,
+			),
+			array( '%d' ),
+			array( '%d', '%d' )
+		);
+		$pos++;
+	}
+	return $pos;
+}
+
+function abh_library_row_queued( $row ) {
+	return is_array( $row ) && ! empty( $row['queued'] );
+}
+
+function abh_library_row_watched( $row ) {
+	if ( ! is_array( $row ) || ! array_key_exists( 'watched', $row ) || $row['watched'] === null || $row['watched'] === '' ) {
+		return null;
+	}
+	return ( (int) $row['watched'] === 1 ) ? 1 : 0;
+}
+
+function abh_library_parse_watched( $value ) {
+	if ( $value === null || $value === '' || $value === 'unset' ) {
+		return null;
+	}
+	return abh_library_is_watched_value( $value ) ? 1 : 0;
 }
 
 function abh_library_watched_at_max_year() {
@@ -722,7 +904,7 @@ function abh_library_decode_row( $row ) {
 	$row['movie_post_id'] = ! empty( $row['movie_post_id'] ) ? (int) $row['movie_post_id'] : 0;
 	$row['rating']   = abh_library_sanitize_rating( isset( $row['rating'] ) ? $row['rating'] : null );
 	$row['notes']    = isset( $row['notes'] ) ? (string) $row['notes'] : '';
-	$row['watched']  = ! empty( $row['watched'] ) ? 1 : 0;
+	$row['watched']  = abh_library_row_watched( $row );
 	$row['viewings'] = abh_library_viewings_for_row( $row['id'] );
 	if ( ! $row['viewings'] ) {
 		// Legacy fallback before migration finishes.
@@ -848,8 +1030,21 @@ function abh_library_save( $user_id, $data ) {
 		$post_id = abh_library_resolve_movie_post_id( $tmdb_id );
 	}
 	$watched = array_key_exists( 'watched', $data )
-		? ( abh_library_is_watched_value( $data['watched'] ) ? 1 : 0 )
-		: ( $existing ? (int) $existing['watched'] : 0 );
+		? abh_library_parse_watched( $data['watched'] )
+		: ( $existing ? abh_library_row_watched( $existing ) : null );
+	$queued = array_key_exists( 'queued', $data )
+		? ( ! empty( $data['queued'] ) ? 1 : 0 )
+		: ( $existing ? ( abh_library_row_queued( $existing ) ? 1 : 0 ) : ( $watched === null ? 1 : 0 ) );
+	$was_queued = $existing && function_exists( 'abh_library_row_queued' ) && abh_library_row_queued( $existing );
+	if ( array_key_exists( 'queue_pos', $data ) ) {
+		$queue_pos = (int) $data['queue_pos'];
+	} elseif ( $queued && $was_queued && isset( $existing['queue_pos'] ) ) {
+		$queue_pos = (int) $existing['queue_pos'];
+	} elseif ( $queued ) {
+		$queue_pos = abh_library_queue_front_pos( $user_id );
+	} else {
+		$queue_pos = $existing && isset( $existing['queue_pos'] ) ? (int) $existing['queue_pos'] : 0;
+	}
 
 	$viewings = null;
 	if ( array_key_exists( 'viewings', $data ) ) {
@@ -912,13 +1107,19 @@ function abh_library_save( $user_id, $data ) {
 		}
 	}
 
+	$rating = array_key_exists( 'rating', $data ) ? abh_library_sanitize_rating( $data['rating'] ) : ( $existing ? $existing['rating'] : null );
+	if ( $watched === 0 ) {
+		$rating = null;
+	}
 	$row = array(
 		'user_id'        => $user_id,
 		'tmdb_id'        => $tmdb_id,
 		'movie_post_id'  => $post_id ? $post_id : null,
-		'rating'         => array_key_exists( 'rating', $data ) ? abh_library_sanitize_rating( $data['rating'] ) : ( $existing ? $existing['rating'] : null ),
+		'rating'         => $rating,
 		'notes'          => array_key_exists( 'notes', $data ) ? abh_library_sanitize_notes( $data['notes'] ) : ( $existing ? $existing['notes'] : '' ),
 		'watched'        => $watched,
+		'queued'         => $queued,
+		'queue_pos'      => $queue_pos,
 		'watched_at'     => $watched_at,
 		'formats'        => $formats_json,
 		'updated_at'     => $now,
@@ -980,6 +1181,42 @@ function abh_library_delete_row( $id, $user_id = 0 ) {
 		abh_refresh_movie_avg_rating( $row['tmdb_id'] );
 	}
 	return $row;
+}
+
+function abh_library_unqueue( $id, $user_id = 0 ) {
+	$row = abh_library_get( $id, $user_id );
+	if ( ! $row ) {
+		return new WP_Error( 'abh_not_found', 'Not found.' );
+	}
+	$watched = abh_library_row_watched( $row );
+	if ( $watched === null ) {
+		return abh_library_delete_row( (int) $row['id'], $user_id );
+	}
+	return abh_library_save(
+		(int) $row['user_id'],
+		array(
+			'tmdb_id' => $row['tmdb_id'],
+			'queued'  => 0,
+		)
+	);
+}
+
+function abh_library_leave_someday( $id, $user_id = 0 ) {
+	$row = abh_library_get( $id, $user_id );
+	if ( ! $row ) {
+		return new WP_Error( 'abh_not_found', 'Not found.' );
+	}
+	if ( abh_library_row_queued( $row ) ) {
+		return abh_library_save(
+			(int) $row['user_id'],
+			array(
+				'tmdb_id' => $row['tmdb_id'],
+				'watched' => null,
+				'queued'  => 1,
+			)
+		);
+	}
+	return abh_library_delete_row( (int) $row['id'], $user_id );
 }
 
 function abh_library_delete_for_tmdb( $user_id, $tmdb_id ) {
@@ -1141,7 +1378,8 @@ function abh_library_item_payload( $row ) {
 		'entry_url'  => function_exists( 'abh_library_entry_url' ) ? abh_library_entry_url( $row['id'] ) : '',
 		'rating'     => $row['rating'],
 		'notes'      => function_exists( 'abh_unwrap_notes' ) ? abh_unwrap_notes( $row['notes'] ) : $row['notes'],
-		'watched'    => ! empty( $row['watched'] ),
+		'watched'    => abh_library_row_watched( $row ) === 1,
+		'queued'     => function_exists( 'abh_library_row_queued' ) ? abh_library_row_queued( $row ) : ! empty( $row['queued'] ),
 		'watched_at' => ! empty( $row['watched_at'] ) ? (string) $row['watched_at'] : '',
 		'viewings'   => isset( $row['viewings'] ) && is_array( $row['viewings'] ) ? array_values( $row['viewings'] ) : array(),
 		'formats'    => $row['formats'],
@@ -1192,7 +1430,9 @@ function abh_library_query( $args = array() ) {
 	if ( $args['watched'] === '1' ) {
 		$where[] = 'l.watched = 1';
 	} elseif ( $args['watched'] === 'unwatched' || $args['watched'] === '0' ) {
-		$where[] = 'l.watched = 0';
+		$where[] = 'l.watched = 0 AND l.queued = 0';
+	} elseif ( $args['watched'] === 'saved' ) {
+		$where[] = 'l.queued = 1';
 	}
 	$sort = $args['sort'];
 	if ( $sort === 'rating-down' || $sort === 'rating-up' ) {
@@ -1237,6 +1477,10 @@ function abh_library_query( $args = array() ) {
 			: 'l.rating DESC, l.created_at DESC';
 	} elseif ( $sort === 'random' ) {
 		$order = 'RAND()';
+	} elseif ( $sort === 'updated' ) {
+		$order = 'l.updated_at DESC, l.id DESC';
+	} elseif ( $sort === 'queue' ) {
+		$order = 'l.queue_pos ASC, l.created_at DESC, l.id DESC';
 	}
 	$offset = ( $args['page'] - 1 ) * $args['per_page'];
 	$ids    = $wpdb->get_col(

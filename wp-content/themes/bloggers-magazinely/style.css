@@ -2765,9 +2765,9 @@ a.abh-header-shots:focus,
 .header-promo-sample {
 	display: block;
 	max-width: 100%;
-	width: auto;
-	height: auto;
-	max-height: 90px;
+	width: 728px;
+	height: 90px;
+	object-fit: contain;
 }
 .header-library-invite {
 	display: flex;

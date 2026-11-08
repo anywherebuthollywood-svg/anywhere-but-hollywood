@@ -158,18 +158,8 @@ function abh_avg_rating_markup( $tmdb = "" ) {
 	// not a critic score or a figure lifted from TMDB, so the label says whose
 	// number it is. A signed-in member who rated the film also sees that score
 	// here; the count of ratings stays off the page.
-	$label   = sprintf( 'Site average %s', $site );
-	$aria    = sprintf( 'Site average %s out of 5', $site );
-	$mine    = 0;
-	if ( is_user_logged_in() && function_exists( 'abh_library_get_by_tmdb' ) ) {
-		$row  = abh_library_get_by_tmdb( get_current_user_id(), $tmdb !== '' ? $tmdb : abh_movie_tmdb_id() );
-		$mine = ( $row && ! empty( $row['rating'] ) ) ? (int) $row['rating'] : 0;
-	}
-	if ( $mine >= 1 ) {
-		$yours = number_format_i18n( $mine, 1 );
-		$label .= sprintf( ' · Your rating %s', $yours );
-		$aria  .= sprintf( '. Your rating %s out of 5', $yours );
-	}
+	$label = sprintf( 'Site average %s', $site );
+	$aria  = sprintf( 'Site average %s out of 5', $site );
 	$html  = '<div class="abh-avg-rating" role="img" aria-label="' . esc_attr( $aria ) . '">';
 	$html .= '<span class="abh-avg-stars"><span class="abh-avg-stars-empty">' . $stars . '</span>';
 	$html .= '<span class="abh-avg-stars-fill" style="width:' . esc_attr( $pct ) . '%">' . $stars . '</span></span>';
@@ -800,16 +790,81 @@ function abh_movie_page_chrome() {
 	if ( $meta ) {
 		$html .= '<p class="movie-page-hero-meta">' . esc_html( implode( " · ", $meta ) ) . "</p>";
 	}
-	$html  .= '<div class="movie-page-hero-toolbar">';
-	$tools  = abh_avg_rating_markup();
-	$tools .= function_exists( "abh_library_actions_markup" ) ? abh_library_actions_markup() : "";
-	if ( $tools !== "" ) {
-		$html .= '<div class="movie-page-hero-tools">' . $tools . "</div>";
+	$avg = abh_avg_rating_markup();
+	if ( $avg !== '' ) {
+		$html .= '<div class="movie-page-hero-toolbar"><div class="movie-page-hero-tools">' . $avg . '</div></div>';
 	}
 	if ( function_exists( 'abh_movie_share_markup' ) ) {
 		$html .= abh_movie_share_markup( (int) get_the_ID() );
 	}
-	$html .= "</div>";
+	return $html;
+}
+}
+
+if ( ! function_exists( 'abh_movie_page_hero_actions' ) ) {
+function abh_movie_page_hero_actions() {
+	$actions = function_exists( 'abh_library_actions_markup' ) ? abh_library_actions_markup() : '';
+	if ( $actions === '' ) {
+		return '';
+	}
+	return '<div class="movie-page-hero-actions">' . $actions . '</div>';
+}
+}
+
+if ( ! function_exists( 'abh_movie_page_journal_view_markup' ) ) {
+function abh_movie_page_journal_view_markup( $row ) {
+	$html  = '<div class="movie-page-hero-journal-view">';
+	if ( ! $row ) {
+		$html .= '<p class="movie-page-hero-journal-empty">Nothing saved yet.</p>';
+		$html .= '</div>';
+		return $html;
+	}
+	$watched = function_exists( 'abh_library_row_watched' ) ? abh_library_row_watched( $row ) : ( ! empty( $row['watched'] ) ? 1 : 0 );
+	$html   .= '<p class="movie-page-hero-journal-status">' . ( $watched === 1 ? 'Watched' : ( $watched === 0 ? 'Unwatched' : 'Saved' ) ) . '</p>';
+	$rating  = isset( $row['rating'] ) ? (float) $row['rating'] : 0;
+	if ( function_exists( 'abh_profile_stars_markup' ) ) {
+		$html .= '<div class="movie-page-hero-journal-stars">' . abh_profile_stars_markup( $rating, true ) . '</div>';
+	}
+	$viewings = function_exists( 'abh_library_viewings_markup' ) ? abh_library_viewings_markup( isset( $row['viewings'] ) ? $row['viewings'] : array() ) : '';
+	if ( $viewings !== '' ) {
+		$html .= $viewings;
+	}
+	$notes = function_exists( 'abh_format_notes_html' ) ? abh_format_notes_html( isset( $row['notes'] ) ? $row['notes'] : '' ) : '';
+	if ( $notes !== '' ) {
+		$html .= '<div class="movie-notes"><div class="movie-notes-text">' . $notes . '</div></div>';
+	}
+	$html .= '</div>';
+	return $html;
+}
+}
+
+if ( ! function_exists( 'abh_movie_page_journal_markup' ) ) {
+function abh_movie_page_journal_markup() {
+	if ( ! is_user_logged_in() || ! function_exists( 'abh_library_journal_form_markup' ) ) {
+		return '';
+	}
+	$tmdb = function_exists( 'abh_movie_tmdb_id' ) ? abh_movie_tmdb_id() : '';
+	$row  = ( $tmdb !== '' && function_exists( 'abh_library_get_by_tmdb' ) )
+		? abh_library_get_by_tmdb( get_current_user_id(), $tmdb )
+		: null;
+	if ( $row && function_exists( 'abh_library_enrich' ) ) {
+		$row = abh_library_enrich( $row );
+	}
+	$edit = $row ? 'Edit' : 'Add';
+	$html  = '<aside class="movie-page-hero-journal" aria-label="Your private journal">';
+	$html .= '<div class="movie-page-hero-journal-head">';
+	$html .= '<div>';
+	$html .= '<h2 class="movie-page-hero-journal-title">Your journal</h2>';
+	$html .= '<p class="movie-page-hero-journal-lede">Private — only you can see this.</p>';
+	$html .= '</div>';
+	$html .= '<button type="button" class="movie-page-hero-journal-edit">' . esc_html( $edit ) . '</button>';
+	$html .= '<button type="button" class="movie-page-hero-journal-cancel" hidden>Cancel</button>';
+	$html .= '</div>';
+	$html .= abh_movie_page_journal_view_markup( $row );
+	$html .= '<div class="movie-page-hero-journal-editor" hidden>';
+	$html .= abh_library_journal_form_markup( $row, $row ? 'edit' : 'add' );
+	$html .= '</div>';
+	$html .= '</aside>';
 	return $html;
 }
 }
@@ -994,10 +1049,18 @@ add_filter( "the_content", function ( $content ) {
 	if ( $poster !== "" && preg_match( '#<div class="poster-hero"[\s\S]*?</div>#', $content ) ) {
 		$content = preg_replace( '#<div class="poster-hero"[\s\S]*?</div>#', '', $content, 1 );
 	}
-	$chrome = function_exists( 'abh_movie_page_chrome' ) ? abh_movie_page_chrome() : '';
-	$hero   = '';
-	if ( $poster !== '' || $chrome !== '' ) {
-		$hero = '<div class="movie-page-hero">' . $poster . '<div class="movie-page-hero-bar">' . $chrome . '</div></div>';
+	$chrome  = function_exists( 'abh_movie_page_chrome' ) ? abh_movie_page_chrome() : '';
+	$journal = function_exists( 'abh_movie_page_journal_markup' ) ? abh_movie_page_journal_markup() : '';
+	$actions = function_exists( 'abh_movie_page_hero_actions' ) ? abh_movie_page_hero_actions() : '';
+	$aside   = $journal . $actions;
+	$hero    = '';
+	if ( $poster !== '' || $chrome !== '' || $aside !== '' ) {
+		$class = 'movie-page-hero' . ( $aside !== '' ? ' has-aside' : '' ) . ( $journal !== '' ? ' has-journal' : '' );
+		$hero  = '<div class="' . esc_attr( $class ) . '">' . $poster . '<div class="movie-page-hero-bar">' . $chrome . '</div>';
+		if ( $aside !== '' ) {
+			$hero .= '<div class="movie-page-hero-aside">' . $aside . '</div>';
+		}
+		$hero .= '</div>';
 	}
 	if ( strpos( $content, "movie-page-layout" ) !== false ) {
 		return $hero . $content;
@@ -1025,10 +1088,36 @@ add_action(
 body.single-movie .poster-hero::before,.poster-hero::before{display:none!important}
 body.single-movie .poster-hero img.poster-hero-blur,.poster-hero img.poster-hero-blur{position:absolute!important;inset:0;z-index:0!important;width:100%!important;height:100%!important;max-width:none!important;max-height:none!important;object-fit:cover!important;transform:scale(1.2);filter:blur(28px) brightness(0.55);pointer-events:none;box-shadow:none!important;cursor:default}
 .movie-page-hero{display:grid!important;grid-template-columns:210px minmax(0,1fr);align-items:stretch;overflow:hidden;border-radius:12px}
-.movie-page-hero .poster-hero{position:relative;width:100%!important;min-height:0!important;max-height:none!important;aspect-ratio:2/3;padding:0;margin:0;background:#0b1620}
+.movie-page-hero.has-aside,.movie-page-hero.has-journal{grid-template-columns:210px minmax(0,1fr) minmax(250px,320px)}
+.movie-page-hero-aside{display:flex;flex-direction:column;min-width:0;min-height:0;background:#1b2a34;border-left:1px solid rgba(201,140,40,.28);color:#eef4f8}
+.movie-page-hero-journal{display:flex;flex-direction:column;min-width:0;min-height:0;padding:12px 14px 8px;background:transparent;border:0;color:#eef4f8;flex:1 1 auto}
+.movie-page-hero-actions{display:flex;flex-direction:column;align-items:flex-start;gap:10px;margin-top:auto;padding:8px 14px 14px}
+.movie-page-hero-journal-head{display:flex;align-items:flex-start;justify-content:space-between;gap:8px;margin:0 0 10px}
+.movie-page-hero-journal-title{margin:0 0 2px;font-size:.82rem;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:#F4C15A}
+.movie-page-hero-journal-lede{margin:0;font-size:.75rem;line-height:1.3;color:#9aa8b3}
+.movie-page-hero-journal-edit,.movie-page-hero-journal-cancel{appearance:none;-webkit-appearance:none;flex:0 0 auto;margin:0;padding:4px 0;border:0;background:none;color:#F4C15A;font:inherit;font-size:.78rem;font-weight:700;cursor:pointer;text-decoration:underline;text-underline-offset:2px}
+.movie-page-hero-journal-edit:hover,.movie-page-hero-journal-cancel:hover{color:#fff}
+.movie-page-hero-journal-empty,.movie-page-hero-journal-status{margin:0 0 8px;font-size:.88rem;font-weight:600}
+.movie-page-hero-journal-stars{margin:0 0 8px}
+.movie-page-hero-journal .journal-viewings{margin:0 0 8px;font-size:.8rem}
+.movie-page-hero-journal .journal-viewings-list{margin:4px 0 0;padding:0;list-style:none}
+.movie-page-hero-journal .movie-notes-text{gap:6px}
+.movie-page-hero-journal .movie-notes-text p{padding:.55rem .7rem;font-size:.82rem;background:rgba(15,23,30,.55);border-color:rgba(201,140,40,.28);color:#eef4f8}
+.movie-page-hero-journal.is-editing .movie-page-hero-journal-view{display:none}
+.movie-page-hero-journal-editor[hidden]{display:none!important}
+.movie-page-hero-journal .abh-library-journal{display:flex;flex-direction:column;flex:1 1 auto;min-height:0;gap:8px}
+.movie-page-hero-journal .abh-library-journal-scroll{flex:1 1 auto;min-height:0;overflow:auto;display:flex;flex-direction:column;gap:8px;padding-right:2px}
+.movie-page-hero-journal .abh-library-watch-toggle{display:flex;gap:6px;margin:0}
+.movie-page-hero-journal .abh-library-watch-opt{position:relative;flex:1;text-align:center;padding:6px 8px;border:1px solid rgba(201,140,40,.35);border-radius:8px;font-size:.78rem;font-weight:700;cursor:pointer;color:#eef4f8}
+.movie-page-hero-journal .abh-library-watch-opt:has(input:checked){background:rgba(201,140,40,.22);border-color:#C98C28;color:#F4C15A}
+.movie-page-hero-journal .abh-library-watch-opt input{position:absolute;opacity:0;pointer-events:none}
+.movie-page-hero-journal .abh-library-journal > button[type="submit"]{flex:0 0 auto;width:100%;margin:0;padding:10px 16px!important;border-radius:999px!important}
+.movie-page-hero-journal .abh-journal-notice,.movie-page-hero-journal .abh-journal-error{font-size:.8rem;line-height:1.3;text-transform:none}
+@media (max-width:1100px){.movie-page-hero.has-aside,.movie-page-hero.has-journal{grid-template-columns:210px minmax(0,1fr)}.movie-page-hero-aside{grid-column:1/-1;border-left:0;border-top:1px solid rgba(201,140,40,.28)}.movie-page-hero-journal{max-height:min(52vh,420px)}}
+.movie-page-hero .poster-hero{position:relative;align-self:start;width:210px!important;max-width:210px;min-height:0!important;height:auto!important;max-height:none!important;aspect-ratio:2/3!important;padding:0;margin:0;background:#0b1620}
 .movie-page-hero .poster-hero img.poster-hero-blur{display:none!important}
 .movie-page-hero .poster-hero img:not(.poster-hero-blur){position:absolute;inset:0;width:100%!important;height:100%!important;max-height:none!important;max-width:none!important;object-fit:cover!important}
-@media (max-width:768px){.movie-page-hero{grid-template-columns:1fr}.movie-page-hero .poster-hero{min-height:320px!important}.movie-page-hero .poster-hero img:not(.poster-hero-blur){object-fit:cover!important}}
+@media (max-width:768px){.movie-page-hero{grid-template-columns:1fr}.movie-page-hero .poster-hero{width:100%!important;max-width:none;min-height:0!important}.movie-page-hero .poster-hero img:not(.poster-hero-blur){object-fit:cover!important}}
 .poster-hero .movie-trailer-play{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);z-index:2;margin:0;padding:0;border:0;background:transparent;cursor:pointer}
 .poster-hero .movie-trailer-badge{display:inline-flex;align-items:center;gap:.5rem;padding:.55rem 1rem;background:rgba(11,22,32,.82);color:#fff;font-weight:700;font-size:.95rem;border-radius:999px;box-shadow:0 2px 12px rgba(0,0,0,.35)}
 .poster-hero .movie-trailer-play:hover .movie-trailer-badge,.poster-hero .movie-trailer-play:focus-visible .movie-trailer-badge{background:rgba(11,22,32,.95)}

@@ -101,6 +101,16 @@ function abh_profile_is_owner( $user ) {
 	return $user instanceof WP_User && get_current_user_id() && (int) $user->ID === get_current_user_id();
 }
 
+function abh_profile_is_unsaved_preview( $user = null ) {
+	if ( ! isset( $_GET["abh_preview"] ) || (string) wp_unslash( $_GET["abh_preview"] ) !== "1" ) {
+		return false;
+	}
+	if ( $user === null ) {
+		$user = abh_profile_queried_user();
+	}
+	return abh_profile_is_owner( $user );
+}
+
 function abh_follow_cache_key( $user_id, $which ) {
 	return "abh_follows_" . $which . "_" . (int) $user_id;
 }
@@ -327,6 +337,9 @@ add_filter(
 		if ( abh_profile_is_owner( $user ) ) {
 			$classes[] = "abh-profile-owner";
 		}
+		if ( abh_profile_is_unsaved_preview( $user ) ) {
+			$classes[] = "abh-profile-unsaved-preview";
+		}
 		return $classes;
 	}
 );
@@ -351,8 +364,8 @@ add_action(
 		$css .= ".abh-library-pins{display:flex;flex-direction:column;align-items:stretch;width:100%;max-width:100%;min-width:0}";
 		$css .= ".abh-pinboard-toolbar{display:flex;flex-wrap:wrap;align-items:center;gap:.45rem .55rem;margin:0 0 .85rem}";
 		$css .= ".abh-library-pins.is-editing .abh-profile-collage-wrap{margin:.35rem auto 1rem}";
-		$css .= ".abh-library-pins.is-page .abh-profile-collage{border-style:solid;box-shadow:0 14px 42px rgba(0,0,0,.28)}";
-		$css .= ".abh-library-pins.is-page .abh-profile-collage-wrap{margin:0 auto}";
+		$css .= ".abh-library-pins.is-page .abh-profile-collage-wrap{position:relative;width:100%;max-width:min(100%,42rem);aspect-ratio:100/var(--abh-view-h,var(--abh-board-h,38.049));margin:0 auto;border:1px solid rgba(201,140,40,.22);border-radius:16px;overflow:hidden;background:rgba(22,33,41,.12);box-shadow:0 14px 42px rgba(0,0,0,.28)}";
+		$css .= ".abh-library-pins.is-page .abh-profile-collage{position:absolute;left:0;top:0;width:100%;max-width:none;aspect-ratio:100/var(--abh-board-h,38.049);border:0;border-radius:0;background:transparent;box-shadow:none;overflow:visible}";
 		$css .= ".abh-profile-shelf{margin:0 0 .85rem;display:block;width:100%;max-width:100%;min-width:0}";
 		$css .= ".abh-profile-shelf h2.abh-profile-shelf-head{display:flex!important;flex-direction:row;flex-wrap:wrap;align-items:center;gap:.5rem .75rem;width:100%!important;max-width:100%;margin:0 0 8px;float:none!important;font-size:1.05rem}";
 		$css .= ".abh-profile-shelf-lead{display:inline;margin:0;font-size:.85rem;font-weight:500;color:#5c6f7c;line-height:1.3}";
@@ -398,6 +411,18 @@ add_action(
 		$css .= ".abh-profile-preview-btn{appearance:none;-webkit-appearance:none;margin:0;padding:.4rem .85rem;border:1px solid #C98C28;border-radius:999px;background:#2A4657;color:#fff;font:inherit;font-size:.85rem;font-weight:700;cursor:pointer}";
 		$css .= ".abh-profile-preview-btn:hover,.abh-profile-preview-btn:focus{background:#1f3442;outline:none}";
 		$css .= ".abh-profile-preview-note{font-size:.85rem;color:#5c6f7c}";
+		$css .= ".abh-profile-unsaved-banner{position:relative;z-index:3;display:flex;flex-wrap:wrap;align-items:center;gap:.55rem .75rem;margin:0 0 1rem;padding:.7rem .95rem;border:1px solid #C98C28;border-radius:10px;background:#F4C15A;color:#162129!important;font-size:.9rem;line-height:1.4}";
+		$css .= ".abh-profile-unsaved-banner,.abh-profile-unsaved-banner span,.abh-profile-unsaved-banner strong{color:#162129!important}";
+		$css .= ".abh-profile-unsaved-banner strong{font-weight:800;letter-spacing:.02em;text-transform:uppercase}";
+		$css .= ".abh-profile-unsaved-copy{flex:1 1 12rem}";
+		$css .= ".abh-profile-unsaved-actions{display:flex;flex-wrap:nowrap;align-items:center;gap:.4rem;margin-left:auto}";
+		$css .= ".abh-profile-unsaved-save,.abh-profile-unsaved-return{appearance:none;-webkit-appearance:none;display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box;min-width:5.5rem;min-height:2.15rem;margin:0;padding:.35rem .95rem;border-radius:999px;font:inherit;font-size:.82rem;font-weight:800;line-height:1;cursor:pointer;text-decoration:none!important}";
+		$css .= ".abh-profile-unsaved-save{border:1px solid #162129;background:#162129;color:#F4C15A!important}";
+		$css .= ".abh-profile-unsaved-save:hover,.abh-profile-unsaved-save:focus{background:#0b161f;color:#F4C15A!important;outline:none}";
+		$css .= ".abh-profile-unsaved-save:disabled{opacity:.6;cursor:wait}";
+		$css .= ".abh-profile-unsaved-return,.abh-profile-unsaved-return:visited{border:1px solid #162129;background:#F4C15A;color:#162129!important}";
+		$css .= ".abh-profile-unsaved-return:hover,.abh-profile-unsaved-return:focus{background:#162129;color:#F4C15A!important;outline:none}";
+		$css .= "body.abh-profile-unsaved-preview .abh-profile-edit-link{display:none}";
 		$css .= "body.abh-profile-as-visitor .abh-profile-banner,body.abh-profile-as-visitor .abh-profile-collage-bar,body.abh-profile-as-visitor .abh-profile-collage-picker,body.abh-profile-as-visitor .abh-profile-shelf-lead,body.abh-profile-as-visitor .abh-profile-shelf-unpin,body.abh-profile-as-visitor .abh-profile-shelf-add,body.abh-profile-as-visitor .abh-profile-pin-tools,body.abh-profile-as-visitor .abh-profile-pin-resize,body.abh-profile-as-visitor .abh-taste,body.abh-profile-as-visitor .abh-profile-settings{display:none!important}";
 		$css .= "body.abh-profile-as-visitor .abh-profile-preview-note{display:none}";
 		$css .= "body.abh-profile-as-visitor .abh-profile-shelf-item.is-owner{cursor:default}";
@@ -412,11 +437,12 @@ add_action(
 		$css .= ".abh-profile-collage-choice{display:flex;flex-direction:column;gap:6px;margin:0;padding:0;border:0;background:none;cursor:pointer;text-align:left;color:inherit;font:inherit}";
 		$css .= ".abh-profile-collage-choice img{width:100%;aspect-ratio:2/3;object-fit:cover;border-radius:6px;background:#162129}";
 		$css .= ".abh-profile-collage-choice span{font-size:.78rem;font-weight:600;line-height:1.25}";
-		$css .= ".abh-profile-collage{position:relative;width:100%;max-width:min(100%,42rem);aspect-ratio:8.5/11;height:auto;min-height:0;margin-inline:auto;box-sizing:border-box;border:1px dashed rgba(201,140,40,.4);border-radius:16px;background:rgba(22,33,41,.12);overflow:hidden}";
+		$css .= ".abh-profile-collage{position:relative;width:100%;max-width:min(100%,42rem);aspect-ratio:100/var(--abh-board-h,38.049);height:auto;min-height:0;margin-inline:auto;box-sizing:border-box;border:1px dashed rgba(201,140,40,.4);border-radius:16px;background:rgba(22,33,41,.12);overflow:hidden}";
 		$css .= ".abh-profile-collage:not(.is-editing){border-style:solid;border-color:rgba(201,140,40,.22)}";
 		$css .= ".abh-profile-frame{position:absolute;left:0;right:0;z-index:500;box-sizing:border-box;border:2px solid #F4C15A;border-radius:4px;box-shadow:0 0 0 9999px rgba(11,22,32,.28);pointer-events:none}";
 		$css .= ".abh-profile-frame-drag{appearance:none;-webkit-appearance:none;position:absolute;left:8px;top:8px;margin:0;padding:.25rem .7rem;border:0;border-radius:6px;background:#F4C15A;color:#162129;font:inherit;font-size:.7rem;font-weight:800;letter-spacing:.02em;cursor:grab;pointer-events:auto;touch-action:none}";
-		$css .= ".abh-profile-collage:not(.is-editing) .abh-profile-frame{display:none}";
+		$css .= ".abh-profile-board-resize{appearance:none;-webkit-appearance:none;position:absolute;right:0;bottom:0;z-index:100001;width:22px;height:22px;margin:0;padding:0;border:0;border-radius:4px 0 12px 0;background:linear-gradient(135deg,transparent 0 46%,#F4C15A 46% 54%,transparent 54% 62%,#F4C15A 62% 70%,transparent 70%);cursor:nwse-resize;pointer-events:auto;touch-action:none}";
+		$css .= ".abh-profile-collage:not(.is-editing) .abh-profile-frame,.abh-profile-collage:not(.is-editing) .abh-profile-board-resize{display:none}";
 		$css .= ".abh-profile-pin{position:absolute;aspect-ratio:2/3;touch-action:none;user-select:none}";
 		$css .= ".abh-profile-pin.is-still{aspect-ratio:16/9}";
 		$css .= ".abh-profile-pin-face,.abh-profile-pin-face img{display:block;width:100%;height:100%;object-fit:cover;border-radius:4px;box-shadow:0 8px 22px rgba(0,0,0,.28);color:inherit;text-decoration:none}";
@@ -426,8 +452,8 @@ add_action(
 		$css .= ".abh-profile-edit-link{display:inline;margin:0;padding:0;border:0;background:none;color:#5c6f7c;text-decoration:underline;text-underline-offset:2px;font-weight:600;font-size:.85rem}";
 		$css .= ".abh-profile-edit-link:hover,.abh-profile-edit-link:focus{background:none;color:#C98C28}";
 		$css .= ".abh-profile-hero.has-board{position:relative;width:100%;margin:0 0 1.75rem;overflow:visible}";
-		$css .= ".abh-profile-hero.has-board .abh-profile-collage-wrap{position:relative;z-index:1;width:100%;max-width:none;margin:0;aspect-ratio:1640/624;border-radius:16px;overflow:hidden;background:#162129}";
-		$css .= ".abh-profile-hero.has-board .abh-profile-collage{position:absolute;left:0;top:0;width:100%;max-width:none;height:auto;aspect-ratio:8.5/11;border:0;border-radius:0;background:transparent;overflow:visible;transform:translateY(calc(var(--abh-frame-y, 0) * -1%))}";
+		$css .= ".abh-profile-hero.has-board .abh-profile-collage-wrap{position:relative;z-index:1;width:100%;max-width:none;margin:0;aspect-ratio:100/var(--abh-view-h,38.049);max-height:none;border-radius:16px;overflow:hidden;background:#162129}";
+		$css .= ".abh-profile-hero.has-board .abh-profile-collage{position:absolute;left:0;top:0;width:100%;max-width:none;height:auto;aspect-ratio:100/var(--abh-board-h,38.049);border:0;border-radius:0;background:transparent;overflow:visible;transform:translateY(calc(var(--abh-frame-y, 0) * -1%))}";
 		$css .= ".abh-profile-hero.has-board .abh-profile-head{position:relative;z-index:2;margin:1rem 0 0;padding:0;align-items:flex-start;background:none}";
 		$css .= ".abh-profile-hero.has-board .abh-profile-avatar img{width:96px;height:96px;border:0;box-shadow:none}";
 		$css .= ".abh-profile-hero.has-board .abh-profile-pin-face{box-shadow:none}";
@@ -462,7 +488,7 @@ add_action(
 		$css .= ".abh-profile-pin-tools.is-open{display:flex}";
 		$css .= ".abh-profile-pin-tools button{appearance:none;-webkit-appearance:none;display:inline-flex;align-items:center;justify-content:center;margin:0;width:26px;height:26px;padding:0;border:0;border-radius:5px;background:#162129;color:#fff;font:inherit;font-size:.85rem;font-weight:700;line-height:1;cursor:pointer}";
 		$css .= ".abh-profile-pin-tools svg{display:block;width:14px;height:14px}";
-		wp_register_style( "abh-profile", false, array(), "4.9" );
+		wp_register_style( "abh-profile", false, array(), "5.6" );
 		wp_enqueue_style( "abh-profile" );
 		wp_add_inline_style( "abh-profile", $css );
 	},
@@ -495,6 +521,9 @@ add_action(
 			return;
 		}
 		echo '<link rel="canonical" href="' . esc_url( abh_profile_url( $user ) ) . '" />' . "\n";
+		if ( abh_profile_is_unsaved_preview( $user ) ) {
+			echo '<meta name="robots" content="noindex,nofollow" />' . "\n";
+		}
 	},
 	4
 );
@@ -771,7 +800,11 @@ function abh_profile_settings_markup( $compact = false ) {
 		$html .= '<label class="abh-profile-bio-label">Short bio <span>(300 characters)</span>';
 		$html .= '<textarea name="abh_profile_bio" maxlength="' . (int) ABH_PROFILE_BIO_MAX . '" rows="4">' . esc_textarea( $bio ) . "</textarea></label>";
 	}
-	$html .= '<a class="abh-profile-view-link" href="' . esc_url( abh_profile_url( $me ) ) . '">' . ( $compact ? 'Preview' : 'View Profile' ) . '</a>';
+	$view_url = abh_profile_url( $me );
+	if ( $compact ) {
+		$view_url = add_query_arg( "abh_preview", "1", $view_url );
+	}
+	$html .= '<a class="abh-profile-view-link" href="' . esc_url( $view_url ) . '">' . ( $compact ? "Profile Preview" : "View Profile" ) . "</a>";
 	$html .= '<button type="submit" class="abh-profile-save">Save</button>';
 	$html .= "</form>";
 	$html .= $compact ? "</div>" : "</section>";
@@ -1004,7 +1037,18 @@ function abh_profile_render() {
 	if ( ! $user ) {
 		return "";
 	}
-	$html = '<div class="abh-profile-wrap" data-ajax="' . esc_url( admin_url( "admin-ajax.php" ) ) . '">';
+	$html = '<div class="abh-profile-wrap" data-ajax="' . esc_url( admin_url( "admin-ajax.php" ) ) . '" data-user="' . (int) $user->ID . '">';
+	if ( abh_profile_is_unsaved_preview( $user ) ) {
+		$back = function_exists( "abh_library_pinboard_edit_url" ) ? abh_library_pinboard_edit_url() : "";
+		$html .= '<div class="abh-profile-unsaved-banner" role="status" data-nonce="' . esc_attr( wp_create_nonce( "abh_profile_collage" ) ) . '">';
+		$html .= '<span class="abh-profile-unsaved-copy"><strong>Profile Preview</strong> — This is not saved. Visitors still see your last saved profile.</span>';
+		$html .= '<span class="abh-profile-unsaved-actions">';
+		$html .= '<button type="button" class="abh-profile-unsaved-save">Save</button>';
+		if ( $back ) {
+			$html .= '<a class="abh-profile-unsaved-return" href="' . esc_url( $back ) . '">Return</a>';
+		}
+		$html .= "</span></div>";
+	}
 	$board = "";
 	if ( abh_profile_show_block( $user->ID, "pinboard" ) && function_exists( "abh_profile_collage_markup" ) ) {
 		$board = abh_profile_collage_markup( $user, false );
@@ -1142,6 +1186,89 @@ document.addEventListener("DOMContentLoaded", function () {
   var wrap = document.querySelector(".abh-profile-wrap");
   var ajax = wrap ? wrap.getAttribute("data-ajax") : "";
   if (!ajax) return;
+  if (document.body.classList.contains("abh-profile-unsaved-preview")) {
+    try {
+      var draft = JSON.parse(sessionStorage.getItem("abh_collage_preview") || "null");
+      var uid = parseInt(wrap.getAttribute("data-user") || "0", 10) || 0;
+      if (draft && (!draft.uid || draft.uid === uid)) {
+        var collageWrap = wrap.querySelector(".abh-profile-collage-wrap");
+        var collage = collageWrap && collageWrap.querySelector(".abh-profile-collage");
+        var boardH = parseFloat(draft.board_h) || 38.049;
+        var frameY = parseFloat(draft.frame_y) || 0;
+        var coverH = 624 / 1640 * 100;
+        if (collageWrap) {
+          collageWrap.style.setProperty("--abh-board-h", String(boardH));
+          collageWrap.style.setProperty("--abh-frame-y", String(frameY));
+          collageWrap.style.setProperty("--abh-view-h", String(Math.min(coverH, boardH)));
+        }
+        if (collage) {
+          Array.prototype.forEach.call(collage.querySelectorAll(".abh-profile-pin"), function (pin) {
+            pin.parentNode.removeChild(pin);
+          });
+          (draft.pins || []).forEach(function (pin) {
+            if (!pin || !pin.placed) return;
+            var el = document.createElement("div");
+            var kind = pin.kind === "still" ? "still" : "poster";
+            el.className = "abh-profile-pin" + (kind === "still" ? " is-still" : "");
+            el.style.left = (pin.x || 0) + "%";
+            el.style.top = (pin.y || 0) + "%";
+            el.style.width = (pin.w || 14) + "%";
+            el.style.zIndex = String(pin.z || 1);
+            var src = pin.poster || pin.src || "";
+            var img = document.createElement("img");
+            img.src = src;
+            img.alt = pin.title || "";
+            img.draggable = false;
+            var face;
+            if (pin.url) {
+              face = document.createElement("a");
+              face.href = pin.url;
+            } else {
+              face = document.createElement("div");
+            }
+            face.className = "abh-profile-pin-face";
+            face.appendChild(img);
+            el.appendChild(face);
+            collage.appendChild(el);
+          });
+        }
+      }
+    } catch (err) {}
+    var saveBtn = wrap.querySelector(".abh-profile-unsaved-save");
+    if (saveBtn) {
+      saveBtn.addEventListener("click", function () {
+        var raw;
+        try { raw = JSON.parse(sessionStorage.getItem("abh_collage_preview") || "null"); } catch (err) { raw = null; }
+        if (!raw) return;
+        var banner = wrap.querySelector(".abh-profile-unsaved-banner");
+        saveBtn.disabled = true;
+        var body = new URLSearchParams();
+        body.set("action", "abh_profile_collage_save");
+        body.set("nonce", (banner && banner.getAttribute("data-nonce")) || "");
+        body.set("pins", JSON.stringify(raw.pins || []));
+        body.set("frame_y", String(raw.frame_y || 0));
+        body.set("board_h", String(raw.board_h || ""));
+        fetch(ajax, {
+          method: "POST",
+          credentials: "same-origin",
+          headers: { "Content-Type": "application/x-www-form-urlencoded; charset=UTF-8" },
+          body: body.toString()
+        }).then(function (res) { return res.json(); }).then(function (data) {
+          if (!data || !data.success) {
+            saveBtn.disabled = false;
+            return;
+          }
+          try { sessionStorage.removeItem("abh_collage_preview"); } catch (err) {}
+          var live = window.location.href.replace(/([?&])abh_preview=1(&|$)/, function (_, pre, end) {
+            return end === "&" ? pre : "";
+          });
+          window.location.href = live.replace(/[?&]$/, "");
+        }).catch(function () {
+          saveBtn.disabled = false;
+        });
+      });
+    }
+  }
   var previewBtn = document.querySelector(".abh-profile-preview-btn");
   if (previewBtn) {
     previewBtn.addEventListener("click", function () {

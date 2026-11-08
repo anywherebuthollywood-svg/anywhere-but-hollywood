@@ -226,6 +226,104 @@ test('discussion badges spell out the thread length', { tag: '@anonymous' }, asy
   }
 });
 
+test('anonymous Facebook guests wear their ABHguest roster name', { tag: '@anonymous' }, async ({ page }) => {
+  // A commenter whose Facebook identity never came back from the graph is stored
+  // with a random-looking id, and the site used to print it as a name. Guests are
+  // on the roster instead: each identity is numbered in the order it first
+  // commented, so the reader meets ABHguest2363 and that guest keeps the name
+  // wherever the comment turns up. This thread renders whole -- four comments and
+  // a short page -- so its names can be compared with the roster one for one.
+  const pick = wpEval(`
+    global $wpdb;
+    $rows  = $wpdb->get_results( "SELECT comment_author a, MIN(comment_ID) f FROM {$wpdb->comments} GROUP BY comment_author ORDER BY f ASC" );
+    $names = array();
+    $n     = 0;
+    foreach ( $rows as $r ) {
+      if ( ! preg_match( '/^(?:fb|fbuser|Facebook user )([a-f0-9]{8})$/i', (string) $r->a, $m ) ) {
+        continue;
+      }
+      $n++;
+      $names[ strtolower( $m[1] ) ] = sprintf( 'ABHguest%03d', $n );
+    }
+    $cands = $wpdb->get_results( "SELECT comment_post_ID p, COUNT(*) n FROM {$wpdb->comments} WHERE comment_approved=1 GROUP BY comment_post_ID HAVING n BETWEEN 4 AND 20 ORDER BY n ASC LIMIT 200" );
+    $out   = array();
+    foreach ( $cands as $c ) {
+      $p = (int) $c->p;
+      if ( 'movie' !== get_post_type( $p ) || 'publish' !== get_post_status( $p ) ) {
+        continue;
+      }
+      $want = array();
+      foreach ( get_comments( array( 'post_id' => $p, 'status' => 'approve', 'order' => 'ASC', 'number' => 0 ) ) as $cm ) {
+        if ( ! preg_match( '/^(?:fb|fbuser|Facebook user )([a-f0-9]{8})$/i', (string) $cm->comment_author, $m ) ) {
+          continue;
+        }
+        $want[] = $names[ strtolower( $m[1] ) ];
+      }
+      if ( count( $want ) < 4 ) {
+        continue;
+      }
+      $out = array( 'path' => wp_parse_url( get_permalink( $p ), PHP_URL_PATH ), 'names' => $want );
+      break;
+    }
+    echo PHP_EOL . 'ABH_JSON:' . wp_json_encode( $out ) . PHP_EOL;
+  `);
+  test.skip(!pick.path, 'no short thread with four placeholder guests');
+
+  await page.goto(`${pick.path}#comments`);
+  const shown = (await page.locator('#comments .abh-fb-author').allInnerTexts()).map((name) => name.trim());
+  expect(shown.length).toBe(pick.names.length);
+  expect([...shown].sort()).toEqual([...pick.names].sort());
+  for (const name of shown) {
+    expect(name).toMatch(/^ABHguest\d{3,}$/);
+  }
+  // The stored id is an identity, not a name: it should never reach the page.
+  expect(shown.join(' ')).not.toMatch(/fb[0-9a-f]{8}/);
+});
+
+test('one roster identity wears one name, and the name resolves back', { tag: '@anonymous' }, async () => {
+  // A name is only consistent if it resolves to the identity that authored the
+  // comment: the avatar seed and the Facebook link are read back through the name
+  // the page shows. All-digit hexes used to fail that trip -- PHP turns them into
+  // int keys, and the reverse lookup asked is_string() for them -- so those guests
+  // rendered a correct name with the wrong avatar and no link. The whole roster is
+  // checked here rather than one thread, because the population is the fixture.
+  const audit = wpEval(`
+    $roster = abh_fb_guest_roster();
+    $fail   = array();
+    $digit  = 0;
+    $seen   = array();
+    foreach ( $roster as $hex => $position ) {
+      $hex = (string) $hex;
+      if ( ctype_digit( $hex ) ) {
+        $digit++;
+      }
+      $label = abh_fb_guest_name( $hex );
+      if ( isset( $seen[ $label ] ) && $seen[ $label ] !== $hex ) {
+        $fail[] = 'two identities share the name ' . $label;
+      }
+      $seen[ $label ] = $hex;
+      if ( (string) abh_fb_placeholder_author_id( $label ) !== $hex ) {
+        $fail[] = 'name ' . $label . ' does not return identity ' . $hex;
+      }
+      if ( (string) abh_fb_placeholder_author_id( 'fb' . $hex ) !== $hex ) {
+        $fail[] = 'stored id fb' . $hex . ' does not resolve';
+      }
+    }
+    echo PHP_EOL . 'ABH_JSON:' . wp_json_encode( array(
+      'roster'   => count( $roster ),
+      'digit'    => $digit,
+      'failures' => count( $fail ),
+      'first'    => array_slice( $fail, 0, 5 ),
+    ) ) . PHP_EOL;
+  `);
+  expect(audit.roster).toBeGreaterThan(0);
+  // The all-digit identities are exactly what the int-key trap swallowed; if the
+  // fixture ever stops containing one, this guard has gone quiet.
+  expect(audit.digit).toBeGreaterThan(0);
+  expect(audit.first).toEqual([]);
+  expect(audit.failures).toBe(0);
+});
+
 test('the rail arrows walk the strip and step aside when it fits', { tag: '@anonymous' }, async ({ page }) => {
   await page.goto('/');
   const rail = page.locator('main .abh-recent-discuss');

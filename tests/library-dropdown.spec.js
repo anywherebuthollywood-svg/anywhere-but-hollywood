@@ -41,8 +41,8 @@ async function openWriteup(page, index = 0) {
 }
 
 async function addToLibrary(page) {
-  await page.getByRole('button', { name: 'Save to library' }).click();
-  await expect(page.getByRole('link', { name: 'View Entry' })).toBeVisible({ timeout: 15_000 });
+  await page.getByRole('button', { name: 'Add to Next Up', exact: true }).click();
+  await expect(page).toHaveURL(/\/library\/?(\?|$)/, { timeout: 15_000 });
 }
 
 // The header box is one control with two datasets: Catalog suggests TMDB results,

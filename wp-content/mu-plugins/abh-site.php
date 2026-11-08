@@ -25,6 +25,7 @@ require_once __DIR__ . "/abh/search-fields.php";
 require_once __DIR__ . "/abh/movie-index.php";
 require_once __DIR__ . "/abh/library-store.php";
 require_once __DIR__ . "/abh/library.php";
+require_once __DIR__ . "/abh/first-run-prompts.php";
 require_once __DIR__ . "/abh/library-actions.php";
 require_once __DIR__ . "/abh/taste.php";
 require_once __DIR__ . "/abh/nav.php";

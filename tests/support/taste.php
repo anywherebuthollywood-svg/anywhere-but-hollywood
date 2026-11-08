@@ -62,6 +62,7 @@ function abh_taste_test_reset( $user_id ) {
 	if ( function_exists( 'abh_taste_forget' ) ) {
 		abh_taste_forget( $user_id );
 	}
+	delete_user_meta( $user_id, 'abh_taste_hidden' );
 }
 
 /**
@@ -147,6 +148,9 @@ function abh_taste_test_film( $slug, $title, $genres, $director, $year, $poster,
 	update_post_meta( $id, 'cf_genres', $genres );
 	update_post_meta( $id, 'cf_director', $director );
 	update_post_meta( $id, 'cf_poster_path', $poster );
+	update_post_meta( $id, 'cf_origin_country', 'JP' );
+	update_post_meta( $id, 'cf_production_countries', 'Japan' );
+	update_post_meta( $id, 'cf_production_companies', 'Art Theatre Guild' );
 	if ( $writeup !== '' ) {
 		update_post_meta( $id, 'abh_editorial', $writeup );
 	}
@@ -233,6 +237,9 @@ if ( $action === 'seed' ) {
 		$best    = 0;
 		foreach ( $pool as $id ) {
 			if ( in_array( $id, $trio, true ) ) {
+				continue;
+			}
+			if ( function_exists( 'abh_taste_fits_site' ) && ! abh_taste_fits_site( $id ) ) {
 				continue;
 			}
 			$hits = 0;
@@ -532,6 +539,14 @@ if ( $action === 'probe' ) {
 			'leak'          => $token !== '' && strpos( $encoded, $token ) !== false,
 			'topics'        => array_slice( array_keys( $profile['topics'] ), 0, 8 ),
 			'library_ids'   => array_map( 'intval', array_keys( $profile['films'] ) ),
+			'off_site'      => array_values(
+				array_filter(
+					array_map( 'intval', wp_list_pluck( $items, 'id' ) ),
+					static function ( $id ) {
+						return function_exists( 'abh_taste_fits_site' ) && ! abh_taste_fits_site( $id );
+					}
+				)
+			),
 			// A different user id must never rank, even while this one is signed in.
 			'foreign_basis' => (string) abh_taste_recommend( 999999, 12 )['basis'],
 			'catalog'       => $catalog,

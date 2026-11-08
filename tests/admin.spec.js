@@ -321,12 +321,13 @@ test.describe('administrator', { tag: '@local' }, () => {
       // live on the unmerged `weekly-digest-email` branch. Add the row back
       // with that branch rather than asserting a tab the plugin never draws.
       ['Social', 'social', 'Enable public profiles and follow'],
+      ['First run', 'first-run', 'Prompt 1', true],
     ];
-    for (const [name, tab, field] of tabs) {
+    for (const [name, tab, field, exact] of tabs) {
       await page.locator('.abh-settings-tabs').getByRole('link', { name, exact: true }).click();
       await expect(page).toHaveURL(new RegExp(`tab=${tab}`));
       await expect(page.locator('.nav-tab-active')).toHaveText(name);
-      await expect(page.getByLabel(field)).toBeVisible();
+      await expect(page.getByLabel(field, exact ? { exact: true } : {})).toBeVisible();
     }
   });
 

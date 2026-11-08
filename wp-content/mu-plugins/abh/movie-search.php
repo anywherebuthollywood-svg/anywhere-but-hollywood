@@ -90,9 +90,11 @@ function abh_movie_search_markup( $args = array() ) {
 	if ( $header ) {
 		$form_class .= ' is-header';
 	}
+	$save_library  = ! empty( $args['save_library'] ) && is_user_logged_in();
+	$library_nonce = $save_library ? wp_create_nonce( 'abh_library' ) : '';
 	ob_start();
 	?>
-<form class="<?php echo esc_attr( $form_class ); ?>" id="<?php echo esc_attr( $id ); ?>" role="search" data-ajax="<?php echo esc_url( $ajax ); ?>" data-nonce="<?php echo esc_attr( $nonce ); ?>" data-rest="<?php echo esc_url( $rest ); ?>" data-mode="<?php echo esc_attr( $mode ); ?>" data-library-url="<?php echo esc_url( $library_url ); ?>" data-library-rest="<?php echo esc_url( $lib_rest ); ?>" data-featured-rest="<?php echo esc_url( $feat_rest ); ?>" data-collection-rest="<?php echo esc_url( $coll_rest ); ?>" data-rest-nonce="<?php echo esc_attr( $rest_nonce ); ?>" data-catalog-placeholder="<?php echo esc_attr( $placeholder ); ?>" data-library-placeholder="<?php echo esc_attr( $lib_ph ); ?>" data-featured-placeholder="<?php echo esc_attr( $feat_ph ); ?>" data-collection-placeholder="<?php echo esc_attr( $coll_ph ); ?>" data-catalog-placeholder-mobile="<?php echo esc_attr( $mobile_ph ); ?>" data-library-placeholder-mobile="Search..." data-featured-placeholder-mobile="Search..." data-collection-placeholder-mobile="Search...">
+<form class="<?php echo esc_attr( $form_class ); ?>" id="<?php echo esc_attr( $id ); ?>" role="search" data-ajax="<?php echo esc_url( $ajax ); ?>" data-nonce="<?php echo esc_attr( $nonce ); ?>" data-rest="<?php echo esc_url( $rest ); ?>" data-mode="<?php echo esc_attr( $mode ); ?>" data-library-url="<?php echo esc_url( $library_url ); ?>" data-library-rest="<?php echo esc_url( $lib_rest ); ?>" data-featured-rest="<?php echo esc_url( $feat_rest ); ?>" data-collection-rest="<?php echo esc_url( $coll_rest ); ?>" data-rest-nonce="<?php echo esc_attr( $rest_nonce ); ?>" data-catalog-placeholder="<?php echo esc_attr( $placeholder ); ?>" data-library-placeholder="<?php echo esc_attr( $lib_ph ); ?>" data-featured-placeholder="<?php echo esc_attr( $feat_ph ); ?>" data-collection-placeholder="<?php echo esc_attr( $coll_ph ); ?>" data-catalog-placeholder-mobile="<?php echo esc_attr( $mobile_ph ); ?>" data-library-placeholder-mobile="Search..." data-featured-placeholder-mobile="Search..." data-collection-placeholder-mobile="Search..."<?php echo $save_library ? ' data-save-library="1" data-library-nonce="' . esc_attr( $library_nonce ) . '"' : ''; ?>>
 	<div class="abh-movie-search-sheet">
 		<div class="abh-movie-search-sheet-head">
 			<button type="button" class="abh-movie-search-close">Cancel</button>
@@ -479,6 +481,56 @@ add_action(
       });
     }
 
+    function ensureAndSave(tmdbId, title) {
+      tmdbId = String(tmdbId || "").replace(/\D/g, "");
+      var libNonce = form.getAttribute("data-library-nonce") || "";
+      if (!tmdbId || tmdbId === pending || !libNonce) return;
+      pending = tmdbId;
+      if (submit) submit.disabled = true;
+      showBusy("Saving to your library…");
+      var ensureBody = new URLSearchParams();
+      ensureBody.set("action", "abh_ensure_movie");
+      ensureBody.set("nonce", nonce);
+      ensureBody.set("tmdb_id", tmdbId);
+      ensureBody.set("source", "search");
+      fetch(ajax, {
+        method: "POST",
+        credentials: "same-origin",
+        headers: { "Content-Type": "application/x-www-form-urlencoded; charset=UTF-8" },
+        body: ensureBody.toString()
+      }).then(function (res) { return res.json(); }).then(function (data) {
+        if (!data || !data.success) {
+          throw new Error("ensure");
+        }
+        var saveBody = new URLSearchParams();
+        saveBody.set("action", "abh_save_library");
+        saveBody.set("nonce", libNonce);
+        saveBody.set("tmdb_id", tmdbId);
+        return fetch(ajax, {
+          method: "POST",
+          credentials: "same-origin",
+          headers: { "Content-Type": "application/x-www-form-urlencoded; charset=UTF-8" },
+          body: saveBody.toString()
+        });
+      }).then(function (res) { return res.json(); }).then(function (data) {
+        if (data && data.success) {
+          pending = "";
+          if (submit) submit.disabled = false;
+          hideList();
+          form.dispatchEvent(new CustomEvent("abh-library-pick", {
+            bubbles: true,
+            detail: { tmdbId: tmdbId, title: title || "" }
+          }));
+          return;
+        }
+        throw new Error("save");
+      }).catch(function () {
+        pending = "";
+        if (submit) submit.disabled = false;
+        showStatus("Could not save that movie.");
+      });
+    }
+
     function search(query) {
       query = (query || "").trim();
       if (query.length < 2) {
@@ -578,6 +630,11 @@ add_action(
       if (hidden) hidden.value = row.id;
       if (input) input.value = row.title + (row.year ? " (" + row.year + ")" : "");
       hideList();
+      var label = row.title + (row.year ? " (" + row.year + ")" : "");
+      if (form.getAttribute("data-save-library") === "1") {
+        ensureAndSave(row.id, label);
+        return;
+      }
       ensureAndGo(row.id);
     }
 

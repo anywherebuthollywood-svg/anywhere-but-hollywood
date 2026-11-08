@@ -226,10 +226,17 @@ function abh_tmdb_company_is_major( $name ) {
 		'united artists',
 		'tristar pictures',
 		'tri-star pictures',
+		'orion pictures',
+		'orion',
+		'polygram',
+		'touchstone pictures',
+		'hollywood pictures',
+		'dreamworks pictures',
+		'dreamworks skg',
 	);
 	foreach ( $needles as $needle ) {
-		if ( $needle === 'mgm' ) {
-			if ( preg_match( '/\bmgm\b/', $name ) ) {
+		if ( $needle === 'mgm' || $needle === 'orion' ) {
+			if ( preg_match( '/\b' . preg_quote( $needle, '/' ) . '\b/', $name ) ) {
 				return true;
 			}
 			continue;

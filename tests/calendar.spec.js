@@ -74,10 +74,10 @@ function monthName(ym) {
 }
 
 async function openJournal(page) {
-  const add = page.getByRole('button', { name: 'Save to library' });
+  const add = page.getByRole('button', { name: 'Add to Next Up', exact: true });
   if (await add.isVisible()) {
     await add.click();
-    await expect(page.getByRole('link', { name: 'View Entry' })).toBeVisible({ timeout: 15_000 });
+    await expect(page).toHaveURL(/\/library\/?(\?|$)/, { timeout: 15_000 });
     await page.getByRole('radio', { name: '1 star', exact: true }).click();
   } else if (await page.getByRole('button', { name: 'Edit entry' }).isVisible()) {
     await page.getByRole('button', { name: 'Edit entry' }).click();
@@ -198,19 +198,19 @@ test.describe('library calendar', { tag: '@local' }, () => {
     await checkWatched(modal);
     await tap(modal.locator('.abh-library-viewing').first().getByRole('button', { name: 'Today' }));
     await saveJournal(page, modal);
-    await expect(page.getByRole('link', { name: 'View Entry' })).toBeVisible();
+    await expect(page.locator('#abh-library-journal-modal')).toBeHidden();
 
     const cal = await openCalendar(page);
     const today = await cal.getAttribute('data-today');
     const cell = cal.locator(`.abh-log-cal-day[data-date="${today}"]`);
     await expect(cell).toHaveClass(/is-filled/);
     await expect(cell.locator('.abh-log-cal-item')).toContainText(title);
-    await cell.locator('.abh-log-cal-item').click();
+    await cell.locator('.abh-log-cal-item .abh-log-cal-name').click();
     await expect(page).toHaveURL(/\/library\/entry\/\d+\/?$/);
     await expect(page.locator('#primary')).toContainText(title);
   });
 
-  test('a busy day shows its first film and hides the rest behind More…', async ({ page }) => {
+  test('a busy day shows its first film and hides the rest behind +N', async ({ page }) => {
     await signIn(page, MEMBER);
     // Two different films on one day, so the cell has to hide one behind the
     // opener and the popup has to list the one it hid, not the one on screen.
@@ -219,14 +219,14 @@ test.describe('library calendar', { tag: '@local' }, () => {
     await checkWatched(modal);
     await tap(modal.locator('.abh-library-viewing').first().getByRole('button', { name: 'Today' }));
     await saveJournal(page, modal);
-    await expect(page.getByRole('link', { name: 'View Entry' })).toBeVisible();
+    await expect(page.locator('#abh-library-journal-modal')).toBeHidden();
 
     await openWriteup(page, 1);
     modal = await openJournal(page);
     await checkWatched(modal);
     await tap(modal.locator('.abh-library-viewing').first().getByRole('button', { name: 'Today' }));
     await saveJournal(page, modal);
-    await expect(page.getByRole('link', { name: 'View Entry' })).toBeVisible();
+    await expect(page.locator('#abh-library-journal-modal')).toBeHidden();
 
     const cal = await openCalendar(page);
     const today = await cal.getAttribute('data-today');
@@ -240,7 +240,7 @@ test.describe('library calendar', { tag: '@local' }, () => {
     const opener = cell.locator('button.abh-log-cal-more');
     await expect(opener).toHaveAttribute('aria-haspopup', 'dialog');
     await expect(opener).toHaveAttribute('aria-expanded', 'false');
-    await expect(opener).toHaveText(/More/);
+    await expect(opener).toHaveText('+1');
     await expect(opener).toHaveAttribute('aria-label', /^Show 1 more film watched on /);
 
     const pop = page.locator('#abh-log-cal-pop');
@@ -250,12 +250,14 @@ test.describe('library calendar', { tag: '@local' }, () => {
     await expect(opener).toHaveAttribute('aria-expanded', 'true');
     await expect(pop).toBeVisible();
 
-    // The popup lists what the cell hid, not the film already on screen.
-    const hidden = pop.locator('.abh-log-cal-item');
-    await expect(hidden).toHaveCount(1);
+    // The popup lists every film from that day, including the one in the cell.
+    const popItems = pop.locator('.abh-log-cal-item');
+    await expect(popItems).toHaveCount(2);
     const shownTitle = (await shown.locator('.abh-log-cal-title').innerText()).trim();
-    const hiddenTitle = (await hidden.locator('.abh-log-cal-title').innerText()).trim();
-    expect(hiddenTitle).not.toBe(shownTitle);
+    const popTitles = (await popItems.locator('.abh-log-cal-title').allInnerTexts()).map((t) => t.trim());
+    expect(popTitles).toContain(shownTitle);
+    const otherTitle = popTitles.find((t) => t !== shownTitle);
+    expect(otherTitle).toBeTruthy();
 
     // Escape dismisses it, and the same opener brings it back.
     await page.keyboard.press('Escape');
@@ -264,14 +266,12 @@ test.describe('library calendar', { tag: '@local' }, () => {
     await opener.click();
     await expect(pop).toBeVisible();
 
-    // Every link still opens a journal entry: the hidden film's and the one
-    // the cell showed.
-    await hidden.click();
+    await popItems.filter({ hasText: otherTitle }).locator('.abh-log-cal-name').click();
     await expect(page).toHaveURL(/\/library\/entry\/\d+\/?$/);
-    await expect(page.locator('#primary')).toContainText(hiddenTitle);
+    await expect(page.locator('#primary')).toContainText(otherTitle);
 
     await openCalendar(page);
-    await cell.locator('.abh-log-cal-item').click();
+    await cell.locator('.abh-log-cal-item .abh-log-cal-name').click();
     await expect(page).toHaveURL(/\/library\/entry\/\d+\/?$/);
     await expect(page.locator('#primary')).toContainText(shownTitle);
   });
@@ -297,7 +297,7 @@ test.describe('library calendar', { tag: '@local' }, () => {
     await undated.locator('.abh-library-viewing-format-input').selectOption('Streaming');
 
     await saveJournal(page, modal);
-    await expect(page.getByRole('link', { name: 'View Entry' })).toBeVisible();
+    await expect(page.locator('#abh-library-journal-modal')).toBeHidden();
 
     const cal = await openCalendar(page);
     await expect(cal.locator('.abh-log-cal-bucket[data-kind="month"]')).toContainText('Sometime this month');
@@ -380,7 +380,7 @@ test.describe('library calendar', { tag: '@local' }, () => {
     await expect(row.getByRole('button', { name: 'Today' })).toBeFocused();
 
     await saveJournal(page, modal);
-    await expect(page.getByRole('link', { name: 'View Entry' })).toBeVisible();
+    await expect(page.locator('#abh-library-journal-modal')).toBeHidden();
 
     // And it stays cleared: the saved viewing reads as undated.
     const cal = await openCalendar(page);
