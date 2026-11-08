@@ -480,6 +480,7 @@ function abh_profile_collage_resolve( $user_id, $pins ) {
 	foreach ( $pins as $pin ) {
 		$src   = isset( $pin['src'] ) ? abh_profile_collage_src_ok( $pin['src'] ) : '';
 		$title = 'Movie';
+		$label = '';
 		$url   = '';
 		if ( ! empty( $pin['tmdb_id'] ) ) {
 			$row = function_exists( 'abh_library_get_by_tmdb' ) ? abh_library_get_by_tmdb( $user_id, $pin['tmdb_id'] ) : null;
@@ -493,6 +494,10 @@ function abh_profile_collage_resolve( $user_id, $pins ) {
 				if ( $title !== '' && $year !== '' ) {
 					$title = $title . ' (' . $year . ')';
 				}
+				// What the pin is, named the way the rest of the site names it.
+				// Left empty when the movie behind the pin cannot be found, so a
+				// "Movie" placeholder never ends up in a tooltip.
+				$label = $title;
 			}
 			if ( function_exists( 'abh_profile_movie_link' ) ) {
 				$url = abh_profile_movie_link( $pin['tmdb_id'] );
@@ -503,6 +508,7 @@ function abh_profile_collage_resolve( $user_id, $pins ) {
 		}
 		$pin['poster'] = $src;
 		$pin['title']  = $title;
+		$pin['label']  = $label;
 		$pin['url']    = $url;
 		$pin['placed'] = ! empty( $pin['placed'] ) ? 1 : 0;
 		$out[]         = $pin;
@@ -559,7 +565,7 @@ function abh_profile_collage_shelf_item_html( $pin, $owner ) {
 	$html  = '<div class="' . esc_attr( $class ) . '" data-pin-id="' . esc_attr( $pin['id'] ) . '" data-tmdb="' . esc_attr( $pin['tmdb_id'] ) . '" data-src="' . esc_attr( $pin['src'] ) . '" data-kind="' . esc_attr( $kind ) . '">';
 	$img   = '<img src="' . esc_url( $pin['poster'] ) . '" alt="' . esc_attr( $pin['title'] ) . '" draggable="false" />';
 	if ( $owner ) {
-		$html .= '<div class="abh-profile-shelf-face">' . $img . '</div>';
+		$html .= '<div class="abh-profile-shelf-face" title="Drag onto the pinboard">' . $img . '</div>';
 		$html .= '<button type="button" class="abh-profile-shelf-pick" aria-pressed="false" aria-label="Select"></button>';
 		$html .= '<button type="button" class="abh-profile-shelf-unpin" aria-label="Unpin" title="Unpin">&times;</button>';
 	} elseif ( ! empty( $pin['url'] ) ) {
@@ -578,7 +584,11 @@ function abh_profile_collage_pin_html( $pin, $owner ) {
 	$style  = 'left:' . esc_attr( (string) $pin['x'] ) . '%;top:' . esc_attr( (string) $pin['y'] ) . '%;width:' . esc_attr( (string) $pin['w'] ) . '%;z-index:' . (int) $pin['z'] . ';';
 	$class  = 'abh-profile-pin' . ( $kind === 'still' ? ' is-still' : '' );
 	$html   = '<div class="' . esc_attr( $class ) . '" data-pin-id="' . esc_attr( $pin['id'] ) . '" data-tmdb="' . esc_attr( $pin['tmdb_id'] ) . '" data-src="' . esc_attr( $src ) . '" data-kind="' . esc_attr( $kind ) . '" data-x="' . esc_attr( (string) $pin['x'] ) . '" data-y="' . esc_attr( (string) $pin['y'] ) . '" data-w="' . esc_attr( (string) $pin['w'] ) . '" data-z="' . (int) $pin['z'] . '" style="' . $style . '">';
-	$img = '<img src="' . esc_url( $pin['poster'] ) . '" alt="' . esc_attr( $pin['title'] ) . '" draggable="false" />';
+	// A tooltip names the movie, but only where the board cannot be dragged: in
+	// the editor a title bubble chases the cursor and fights the drag it is
+	// meant to be helping with.
+	$tip = ( ! $owner && ! empty( $pin['label'] ) ) ? ' title="' . esc_attr( (string) $pin['label'] ) . '"' : '';
+	$img = '<img src="' . esc_url( $pin['poster'] ) . '" alt="' . esc_attr( $pin['title'] ) . '"' . $tip . ' draggable="false" />';
 	if ( ! empty( $pin['url'] ) ) {
 		$html .= '<a class="abh-profile-pin-face" href="' . esc_url( $pin['url'] ) . '">' . $img . '</a>';
 	} else {

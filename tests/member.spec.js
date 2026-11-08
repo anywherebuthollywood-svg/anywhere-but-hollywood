@@ -48,17 +48,14 @@ async function openWriteup(page, index = 0) {
 
 async function addToLibrary(page, options = {}) {
   await page.getByRole('button', { name: 'Save to library' }).click();
+  await expect(page.getByRole('link', { name: 'View Entry' })).toBeVisible({ timeout: 15_000 });
+  if (!options.watched && !options.rating) return;
+  const label = options.rating === 1 ? '1 star' : `${options.rating || 1} stars`;
+  await page.getByRole('radio', { name: label, exact: true }).click();
   const modal = page.locator('#abh-library-journal-modal');
   await expect(modal).toBeVisible();
   if (options.watched) {
-    await modal.locator('label.abh-library-watched').click();
     await modal.getByRole('button', { name: 'Today' }).click();
-  }
-  // A rating is a second, optional part of the same sheet: it makes the member
-  // "have ratings", which is what puts the rating sorts in the Watched view.
-  if (options.rating) {
-    const label = options.rating === 1 ? '1 star' : `${options.rating} stars`;
-    await modal.getByRole('radio', { name: label, exact: true }).click();
   }
   await modal.locator('button[type="submit"]').click();
   await page.waitForLoadState('networkidle', { timeout: 15_000 }).catch(() => {});
@@ -74,12 +71,10 @@ async function postComment(page, text) {
 }
 
 async function rateMovie(page, stars) {
-  await page.getByRole('button', { name: 'Save to library' }).click();
+  const label = stars === 1 ? '1 star' : `${stars} stars`;
+  await page.getByRole('radio', { name: label, exact: true }).click();
   const modal = page.locator('#abh-library-journal-modal');
   await expect(modal).toBeVisible();
-  await modal.locator('label.abh-library-watched').click();
-  const label = stars === 1 ? '1 star' : `${stars} stars`;
-  await modal.getByRole('radio', { name: label, exact: true }).click();
   await modal.locator('button[type="submit"]').click();
   await page.waitForLoadState('networkidle', { timeout: 15_000 }).catch(() => {});
   await expect(page.getByRole('link', { name: 'View Entry' })).toBeVisible({ timeout: 15_000 });
@@ -310,7 +305,7 @@ test.describe('member', () => {
 
     await page.goto('/library/');
     await expect(page.locator('.abh-library-mobile-title')).toHaveCount(0);
-    await page.getByRole('link', { name: 'Saved', exact: true }).click();
+    await page.getByRole('link', { name: /^Saved/ }).click();
     await expect(page).toHaveURL(/list=saved/);
     await expect(page.locator('.library-sort-menu a[data-sort="watched-down"]')).toHaveCount(0);
     await expect(page.locator('.library-sort-menu a[data-sort="rating-down"]')).toHaveCount(0);
@@ -440,6 +435,11 @@ test.describe('member', () => {
     const pin = owner.locator('.abh-profile-pin').first();
     await expect(pin).toBeVisible({ timeout: 15000 });
     const before = Number(await pin.getAttribute('data-x'));
+    // The board is an 8.5/11 page: 869px tall at its 672px max width, so a pin
+    // in its lower half sits below a 720px viewport. Mouse events are viewport
+    // coordinates, so a drag from an off-screen pin lands on <html>, never on
+    // the board, and the pin does not move. Scroll it into view first.
+    await pin.scrollIntoViewIfNeeded();
     const box = await pin.boundingBox();
     expect(box).toBeTruthy();
     await owner.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
@@ -494,7 +494,7 @@ test.describe('member', () => {
     await openWriteup(page, 0);
     await addToLibrary(page);
     await page.goto('/library/');
-    const pin = page.locator('.abh-mystuff-scroller .abh-collage-pin').first();
+    const pin = page.locator('.abh-mystuff-preview .abh-collage-pin').first();
     await expect(pin).toBeVisible();
     await pin.click();
     await expect(pin).toHaveClass(/is-pinned/, { timeout: 15000 });
@@ -556,15 +556,15 @@ test.describe('member', () => {
     await openWriteup(page, 0);
 
     await page.getByRole('button', { name: 'Save to library' }).click();
+    await expect(page.getByRole('link', { name: 'View Entry' })).toBeVisible({ timeout: 15_000 });
+    await page.getByRole('radio', { name: '4 stars', exact: true }).click();
     const modal = page.locator('#abh-library-journal-modal');
     await expect(modal).toBeVisible();
-    await modal.locator('label.abh-library-watched').click();
     await modal.locator('.abh-library-viewing').first().getByRole('button', { name: 'Today' }).click();
     const format = modal.locator('.abh-library-viewing').first().locator('select.abh-library-viewing-format-input');
     await expect(format.locator('option[value="LaserDisc"]')).toHaveCount(1);
     await expect(format.locator('option[value="Videotape"]')).toHaveCount(1);
     await format.selectOption('Streaming');
-    await modal.getByRole('radio', { name: '4 stars' }).click();
     await modal.locator('.abh-library-note-input').first().fill(notes);
     await modal.locator('button[type="submit"]').click();
     await expect(page.getByRole('link', { name: 'View Entry' })).toBeVisible();
@@ -639,7 +639,7 @@ test.describe('member', () => {
     await expect(viewings.filter({ hasText: 'DVD' })).toHaveCount(1);
 
     await page.goto('/library/');
-    await expect(page.locator('.abh-mystuff-scroller img')).toHaveCount(1);
+    await expect(page.locator('.abh-mystuff-preview img')).toHaveCount(1);
     await page.getByRole('link', { name: 'Log', exact: true }).click();
     const log = page.locator('.abh-log-calendar');
     // The calendar shows one film per day and hides the rest behind More…, so
@@ -702,13 +702,17 @@ test.describe('member', () => {
     // A member can log a viewing without rating it, and the writeup keeps
     // offering the stars until they do.
     await page.getByRole('button', { name: 'Save to library' }).click();
+    await expect(page.getByRole('link', { name: 'View Entry' })).toBeVisible({ timeout: 15_000 });
+    const writeupUrl = page.url();
+    await page.getByRole('link', { name: 'View Entry' }).click();
+    await page.getByRole('button', { name: 'Edit entry' }).click();
     const modal = page.locator('#abh-library-journal-modal');
     await expect(modal).toBeVisible();
     await modal.locator('label.abh-library-watched').click();
     await modal.locator('.abh-library-note-input').first().fill('Logged without a rating.');
     await modal.getByRole('button', { name: 'Today' }).click();
     await modal.locator('button[type="submit"]').click();
-    await expect(page.getByRole('link', { name: 'View Entry' })).toBeVisible({ timeout: 15_000 });
+    await page.goto(writeupUrl);
 
     const stars = page.locator('.abh-member-stars');
     await expect(stars).toBeVisible();
@@ -738,6 +742,8 @@ test.describe('member', () => {
     await openWriteup(page, 0);
 
     await page.getByRole('button', { name: 'Save to library' }).click();
+    await expect(page.getByRole('link', { name: 'View Entry' })).toBeVisible({ timeout: 15_000 });
+    await page.getByRole('radio', { name: '1 star', exact: true }).click();
     const modal = page.locator('#abh-library-journal-modal');
     await expect(modal).toBeVisible();
 
@@ -902,6 +908,8 @@ test.describe('member', () => {
     await openWriteup(page, 0);
 
     await page.getByRole('button', { name: 'Save to library' }).click();
+    await expect(page.getByRole('link', { name: 'View Entry' })).toBeVisible({ timeout: 15_000 });
+    await page.getByRole('radio', { name: '1 star', exact: true }).click();
     const modal = page.locator('#abh-library-journal-modal');
     await expect(modal).toBeVisible();
 
@@ -976,6 +984,8 @@ test.describe('member', () => {
     await openWriteup(page, 0);
 
     await page.getByRole('button', { name: 'Save to library' }).click();
+    await expect(page.getByRole('link', { name: 'View Entry' })).toBeVisible({ timeout: 15_000 });
+    await page.getByRole('radio', { name: '1 star', exact: true }).click();
     const modal = page.locator('#abh-library-journal-modal');
     await expect(modal).toBeVisible();
     const rows = modal.locator('.abh-library-note-row');
@@ -1014,6 +1024,8 @@ test.describe('member', () => {
     await openWriteup(page, 0);
 
     await page.getByRole('button', { name: 'Save to library' }).click();
+    await expect(page.getByRole('link', { name: 'View Entry' })).toBeVisible({ timeout: 15_000 });
+    await page.getByRole('radio', { name: '1 star', exact: true }).click();
     const modal = page.locator('#abh-library-journal-modal');
     await expect(modal).toBeVisible();
     await modal.locator('.abh-library-note-row').first().locator('.abh-library-note-input').fill(watch);

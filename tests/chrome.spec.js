@@ -42,9 +42,10 @@ async function openWriteup(page, index = 0) {
 
 async function addWatched(page) {
   await page.getByRole('button', { name: 'Save to library' }).click();
+  await expect(page.getByRole('link', { name: 'View Entry' })).toBeVisible({ timeout: 15_000 });
+  await page.getByRole('radio', { name: '1 star', exact: true }).click();
   const modal = page.locator('#abh-library-journal-modal');
   await expect(modal).toBeVisible();
-  await modal.locator('label.abh-library-watched').click();
   await modal.getByRole('button', { name: 'Today' }).click();
   await modal.locator('button[type="submit"]').click();
   await expect(page.getByRole('link', { name: 'View Entry' })).toBeVisible({ timeout: 15_000 });

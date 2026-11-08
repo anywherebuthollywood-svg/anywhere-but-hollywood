@@ -1082,15 +1082,32 @@ function abh_library_grid_markup( $items ) {
 	return $html;
 }
 
-function abh_library_scroller_row_markup( $title, $href, $items ) {
+function abh_library_scroller_row_markup( $title, $href, $items, $total = null ) {
+	$count = $total !== null ? (int) $total : count( (array) $items );
 	$html  = '<section class="abh-mystuff-row">';
-	$html .= '<h2 class="abh-mystuff-row-title"><a href="' . esc_url( $href ) . '">' . esc_html( $title ) . '</a></h2>';
+	$html .= '<h2 class="abh-mystuff-row-title"><a href="' . esc_url( $href ) . '">';
+	$html .= esc_html( $title );
+	$html .= ' <span class="abh-mystuff-row-count">' . esc_html( number_format_i18n( $count ) ) . '</span>';
+	$html .= ' <span class="abh-mystuff-row-more" aria-hidden="true">›</span>';
+	$html .= '</a></h2>';
 	if ( ! $items ) {
 		$html .= '<p class="abh-mystuff-row-empty">Nothing here yet.</p>';
 	} else {
-		$html .= '<div class="abh-mystuff-scroller">';
-		foreach ( $items as $row ) {
+		$shown = array_values( (array) $items );
+		$rest  = 0;
+		if ( $count > 6 ) {
+			$shown = array_slice( $shown, 0, 5 );
+			$rest  = $count - 5;
+		}
+		$html .= '<div class="abh-mystuff-preview">';
+		foreach ( $shown as $row ) {
 			$html .= abh_library_tile_markup( $row );
+		}
+		if ( $rest > 0 ) {
+			$label = '+' . number_format_i18n( $rest );
+			$html .= '<a class="abh-mystuff-preview-more" href="' . esc_url( $href ) . '" aria-label="' . esc_attr( $label . ' more in ' . $title ) . '">';
+			$html .= '<span class="abh-mystuff-preview-more-face">' . esc_html( $label ) . '</span>';
+			$html .= '</a>';
 		}
 		$html .= '</div>';
 	}
@@ -1104,7 +1121,7 @@ function abh_library_movies_desk_markup() {
 		'user_id'  => $user_id,
 		'q'        => '',
 		'page'     => 1,
-		'per_page' => 30,
+		'per_page' => 6,
 	);
 	$saved = function_exists( 'abh_library_query' )
 		? abh_library_query( array_merge( $base, array( 'watched' => '', 'sort' => 'recent' ) ) )
@@ -1116,9 +1133,9 @@ function abh_library_movies_desk_markup() {
 		? abh_library_query( array_merge( $base, array( 'watched' => '0', 'sort' => 'recent' ) ) )
 		: array( 'items' => array() );
 	$html  = '<div class="abh-library-wrap abh-mystuff-desk">';
-	$html .= abh_library_scroller_row_markup( 'Saved', abh_library_full_list_url( 'saved' ), isset( $saved['items'] ) ? $saved['items'] : array() );
-	$html .= abh_library_scroller_row_markup( 'Watched', abh_library_full_list_url( 'watched' ), isset( $watched['items'] ) ? $watched['items'] : array() );
-	$html .= abh_library_scroller_row_markup( 'Unwatched', abh_library_full_list_url( 'unwatched' ), isset( $unwatched['items'] ) ? $unwatched['items'] : array() );
+	$html .= abh_library_scroller_row_markup( 'Saved', abh_library_full_list_url( 'saved' ), isset( $saved['items'] ) ? $saved['items'] : array(), isset( $saved['total'] ) ? $saved['total'] : null );
+	$html .= abh_library_scroller_row_markup( 'Watched', abh_library_full_list_url( 'watched' ), isset( $watched['items'] ) ? $watched['items'] : array(), isset( $watched['total'] ) ? $watched['total'] : null );
+	$html .= abh_library_scroller_row_markup( 'Unwatched', abh_library_full_list_url( 'unwatched' ), isset( $unwatched['items'] ) ? $unwatched['items'] : array(), isset( $unwatched['total'] ) ? $unwatched['total'] : null );
 	if ( function_exists( 'abh_taste_markup' ) ) {
 		$taste = abh_taste_markup( $user_id, 6 );
 		if ( $taste !== '' ) {
@@ -1753,15 +1770,26 @@ add_action(
 		$css .= '.abh-mystuff-desk,.abh-mystuff-row,.abh-mystuff-ask,.abh-mystuff-picked{display:block;width:100%;max-width:100%;float:none;clear:both;min-width:0;}';
 		$css .= '.abh-mystuff-row{margin:0 0 1.4rem;}';
 		$css .= '.abh-mystuff-row-title{margin:0 0 10px;font-size:1.2rem;font-weight:700;}';
-		$css .= '.abh-mystuff-row-title a{color:#2A4657;text-decoration:none;}';
+		$css .= '.abh-mystuff-row-title a{display:inline-flex;align-items:baseline;gap:.35em;color:#2A4657;text-decoration:none;}';
 		$css .= '.abh-mystuff-row-title a:hover,.abh-mystuff-row-title a:focus{color:#d48b1f;}';
+		$css .= '.abh-mystuff-row-count{font-size:.78em;font-weight:600;color:#5c6f7c;}';
+		$css .= '.abh-mystuff-row-more{font-size:.95em;font-weight:500;line-height:1;color:#8aa0ae;}';
+		$css .= '.abh-mystuff-row-title a:hover .abh-mystuff-row-count,.abh-mystuff-row-title a:focus .abh-mystuff-row-count,.abh-mystuff-row-title a:hover .abh-mystuff-row-more,.abh-mystuff-row-title a:focus .abh-mystuff-row-more{color:#d48b1f;}';
 		$css .= '.abh-mystuff-row-empty{margin:0;color:#5c6f7c;font-size:.95rem;}';
-		$css .= '.abh-mystuff-scroller{display:flex!important;flex-direction:row!important;flex-wrap:nowrap!important;align-items:flex-start;gap:14px;overflow-x:auto;overflow-y:hidden;padding:0 0 10px;-webkit-overflow-scrolling:touch;width:100%;}';
-		$css .= '.abh-mystuff-scroller .movie-tile{display:flex!important;flex-direction:column;flex:0 0 140px!important;width:140px!important;min-width:140px!important;max-width:140px!important;float:none!important;margin:0!important;}';
-		$css .= '.abh-mystuff-scroller .movie-tile .poster-link,.abh-mystuff-scroller .movie-tile>a{width:100%!important;aspect-ratio:2/3;height:auto!important;}';
-		$css .= '.abh-mystuff-scroller .abh-library-tile-meta{margin-top:6px;}';
-		$css .= '.abh-mystuff-scroller .abh-library-tile-title{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;font-size:.8rem;}';
-		$css .= '.abh-mystuff-scroller .abh-library-tile-watched{display:none;}';
+		$css .= '.abh-mystuff-preview{display:grid!important;grid-template-columns:repeat(6,minmax(0,1fr))!important;gap:14px;width:100%;float:none;}';
+		$css .= '@media (max-width:900px){.abh-mystuff-preview{grid-template-columns:repeat(3,minmax(0,1fr))!important;}}';
+		$css .= '@media (max-width:520px){.abh-mystuff-preview{grid-template-columns:repeat(2,minmax(0,1fr))!important;}}';
+		$css .= '.abh-mystuff-preview .movie-tile{display:flex!important;flex-direction:column;width:auto!important;max-width:none!important;float:none!important;margin:0!important;}';
+		$css .= '.abh-mystuff-preview .movie-tile .poster-link,.abh-mystuff-preview .movie-tile>a{width:100%!important;aspect-ratio:2/3;height:auto!important;}';
+		$css .= '.abh-mystuff-preview .abh-library-tile-meta{margin-top:6px;}';
+		$css .= '.abh-mystuff-preview .abh-library-tile-title{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;font-size:.8rem;}';
+		$css .= '.abh-mystuff-preview .abh-library-tile-watched{display:none;}';
+		$css .= '.abh-mystuff-preview-more{display:flex;flex-direction:column;min-width:0;color:#2A4657;text-decoration:none;}';
+		$css .= '.abh-mystuff-preview-more-face{display:flex;align-items:center;justify-content:center;width:100%;aspect-ratio:2/3;border-radius:8px;background:#eef2f4;border:1px solid #d7e0e6;font-size:1.35rem;font-weight:800;letter-spacing:.02em;color:#2A4657;}';
+		$css .= '.abh-mystuff-preview-more:hover .abh-mystuff-preview-more-face,.abh-mystuff-preview-more:focus .abh-mystuff-preview-more-face{border-color:#C98C28;color:#C98C28;}';
+		$css .= 'html[data-abh-theme="dark"] .abh-mystuff-preview-more{color:var(--abh-text,#eef4f8);}';
+		$css .= 'html[data-abh-theme="dark"] .abh-mystuff-preview-more-face{background:var(--abh-card,#1b2a34);border-color:rgba(201,140,40,.35);color:var(--abh-gold,#C98C28);}';
+		$css .= 'html[data-abh-theme="dark"] .abh-mystuff-preview-more:hover .abh-mystuff-preview-more-face,html[data-abh-theme="dark"] .abh-mystuff-preview-more:focus .abh-mystuff-preview-more-face{border-color:#F4C15A;color:#F4C15A;}';
 		$css .= '.abh-mystuff-picked .abh-taste{margin:0;width:100%;}';
 		$css .= '.abh-mystuff-picked .abh-taste-lede{display:none;}';
 		$css .= '.abh-mystuff-picked .abh-taste-grid{display:grid!important;grid-template-columns:repeat(6,minmax(0,1fr))!important;gap:14px;width:100%;float:none;}';
@@ -1773,7 +1801,8 @@ add_action(
 		$css .= '.abh-mystuff-ask .abh-first-run-q{writing-mode:horizontal-tb;white-space:normal;overflow-wrap:anywhere;margin:0 0 10px;font-size:1.02rem;line-height:1.4;}';
 		$css .= '.abh-mystuff-ask .abh-first-run-search,.abh-mystuff-ask .abh-movie-search{width:100%;max-width:36rem;display:block;}';
 		$css .= 'html[data-abh-theme="dark"] .abh-mystuff-row-title,html[data-abh-theme="dark"] .abh-mystuff-row-title a{color:var(--abh-gold,#C98C28);}';
-		$css .= 'html[data-abh-theme="dark"] .abh-mystuff-row-title a:hover,html[data-abh-theme="dark"] .abh-mystuff-row-title a:focus{color:#F4C15A;}';
+		$css .= 'html[data-abh-theme="dark"] .abh-mystuff-row-title a .abh-mystuff-row-count,html[data-abh-theme="dark"] .abh-mystuff-row-title a .abh-mystuff-row-more{color:#9aa8b3;}';
+		$css .= 'html[data-abh-theme="dark"] .abh-mystuff-row-title a:hover,html[data-abh-theme="dark"] .abh-mystuff-row-title a:focus,html[data-abh-theme="dark"] .abh-mystuff-row-title a:hover .abh-mystuff-row-count,html[data-abh-theme="dark"] .abh-mystuff-row-title a:focus .abh-mystuff-row-count,html[data-abh-theme="dark"] .abh-mystuff-row-title a:hover .abh-mystuff-row-more,html[data-abh-theme="dark"] .abh-mystuff-row-title a:focus .abh-mystuff-row-more{color:#F4C15A;}';
 		$css .= 'html[data-abh-theme="dark"] .abh-mystuff-tabs{box-shadow:inset 0 -2px 0 rgba(244,193,90,.18);}';
 		$css .= 'html[data-abh-theme="dark"] .abh-mystuff-tabs .abh-mystuff-tab{color:var(--abh-text,#eef4f8)!important;background:transparent;}';
 		$css .= 'html[data-abh-theme="dark"] .abh-mystuff-tabs .abh-mystuff-tab:hover,html[data-abh-theme="dark"] .abh-mystuff-tabs .abh-mystuff-tab:focus,html[data-abh-theme="dark"] .abh-mystuff-tabs .abh-mystuff-tab.is-current,html[data-abh-theme="dark"] .abh-mystuff-tabs .abh-mystuff-tab.is-current:hover,html[data-abh-theme="dark"] .abh-mystuff-tabs .abh-mystuff-tab.is-current:focus{color:var(--abh-gold,#C98C28)!important;background:transparent;}';
@@ -2072,7 +2101,7 @@ add_action(
 		$css .= '.movie-notes-text p.is-float-slot{position:relative;box-sizing:border-box;}';
 		$css .= '.movie-notes-text p.is-float-slot::before{content:"";position:absolute;inset:0;display:flex;align-items:center;justify-content:center;box-sizing:border-box;padding:.5rem;border:1px dashed rgba(201,140,40,.45);border-radius:8px;color:inherit;font-size:.85rem;font-weight:600;line-height:1.4;text-align:center;opacity:.65;pointer-events:none;}';
 		$css .= '.movie-notes-text p.is-float-slot-bare::before{content:"Video playing in the floating window";}';
-		wp_register_style( 'abh-library', false, array(), '4.2' );
+		wp_register_style( 'abh-library', false, array(), '4.5' );
 		wp_enqueue_style( 'abh-library' );
 		wp_add_inline_style( 'abh-library', $css );
 	}

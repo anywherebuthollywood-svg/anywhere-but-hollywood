@@ -75,10 +75,14 @@ function monthName(ym) {
 
 async function openJournal(page) {
   const add = page.getByRole('button', { name: 'Save to library' });
-  if (await add.count()) {
+  if (await add.isVisible()) {
     await add.click();
-  } else {
+    await expect(page.getByRole('link', { name: 'View Entry' })).toBeVisible({ timeout: 15_000 });
+    await page.getByRole('radio', { name: '1 star', exact: true }).click();
+  } else if (await page.getByRole('button', { name: 'Edit entry' }).isVisible()) {
     await page.getByRole('button', { name: 'Edit entry' }).click();
+  } else {
+    await page.getByRole('radio', { name: '1 star', exact: true }).click();
   }
   const modal = page.locator('#abh-library-journal-modal');
   await expect(modal).toBeVisible();

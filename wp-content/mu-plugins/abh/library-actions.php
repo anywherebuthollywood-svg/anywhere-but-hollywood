@@ -2063,7 +2063,28 @@ document.addEventListener("DOMContentLoaded", function () {
     var addBtn = e.target.closest(".abh-library-add");
     if (addBtn) {
       e.preventDefault();
-      openJournal("add", null);
+      if (addBtn.disabled) return;
+      addBtn.disabled = true;
+      var body = new URLSearchParams();
+      body.set("action", "abh_save_library");
+      body.set("nonce", nonce);
+      body.set("path", window.location.pathname);
+      if (pageTmdb) body.set("tmdb_id", pageTmdb);
+      fetch(ajax, {
+        method: "POST",
+        credentials: "same-origin",
+        headers: { "Content-Type": "application/x-www-form-urlencoded; charset=UTF-8" },
+        body: body.toString()
+      }).then(function (res) { return res.json(); }).then(function (data) {
+        addBtn.disabled = false;
+        if (!data || !data.success) return;
+        var item = data.data && data.data.item ? data.data.item : null;
+        setLibraryState(true, item && item.entry_url ? item.entry_url : "");
+        syncMemberStars(item);
+        focusVisitLibrary();
+      }).catch(function () {
+        addBtn.disabled = false;
+      });
       return;
     }
     var editBtn = e.target.closest(".abh-library-edit");

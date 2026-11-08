@@ -42,10 +42,6 @@ async function openWriteup(page, index = 0) {
 
 async function addToLibrary(page) {
   await page.getByRole('button', { name: 'Save to library' }).click();
-  const modal = page.locator('#abh-library-journal-modal');
-  await expect(modal).toBeVisible();
-  await modal.locator('button[type="submit"]').click();
-  await page.waitForLoadState('networkidle', { timeout: 15_000 }).catch(() => {});
   await expect(page.getByRole('link', { name: 'View Entry' })).toBeVisible({ timeout: 15_000 });
 }
 

@@ -5,6 +5,9 @@ if ( ! defined( "ABSPATH" ) ) {
 
 define( "ABH_FOLLOWS_CAP", 200 );
 define( "ABH_PROFILE_MOVIES_PER_PAGE", 24 );
+// The Activity feed is paged rather than poured onto one screen: this many
+// comments and likes per page, then the pager.
+define( "ABH_PROFILE_ACTIVITY_PER_PAGE", 20 );
 define( "ABH_PROFILE_BIO_MAX", 300 );
 define( "ABH_PROFILE_REWRITE_VER", 1 );
 define( "ABH_FOLLOWS_DB_VER", 1 );
@@ -242,6 +245,10 @@ add_filter(
 	"query_vars",
 	function ( $vars ) {
 		$vars[] = "abh_member";
+		// The Activity column's pager. Registered rather than only read from
+		// $_GET: a public query var is what stops redirect_canonical() from
+		// treating /members/slug/?apage=2 as a stray argument to strip.
+		$vars[] = "apage";
 		return $vars;
 	}
 );
@@ -356,6 +363,8 @@ add_action(
 		$css .= ".abh-profile-shelf-list{display:flex!important;flex-direction:row!important;flex-wrap:nowrap!important;align-items:flex-start;gap:14px;overflow-x:auto;overflow-y:hidden;padding:0 0 10px;width:100%;-webkit-overflow-scrolling:touch;scroll-snap-type:x proximity;overscroll-behavior-x:contain}";
 		$css .= ".abh-profile-shelf-item{position:relative;display:flex;flex-direction:column;flex:0 0 112px!important;width:112px!important;min-width:112px!important;max-width:112px!important;float:none!important;margin:0!important;scroll-snap-align:start}";
 		$css .= ".abh-profile-shelf-item.is-owner{cursor:grab;touch-action:none;user-select:none}";
+		$css .= ".abh-profile-shelf-item.is-owner .abh-profile-shelf-face{cursor:grab}";
+		$css .= ".abh-profile-shelf-item.is-dragging,.abh-profile-shelf-item.is-dragging .abh-profile-shelf-face{cursor:grabbing}";
 		$css .= ".abh-profile-shelf-face{cursor:zoom-in}";
 		$css .= ".abh-profile-shelf-face,.abh-profile-shelf-face img{display:block;width:100%;aspect-ratio:2/3;object-fit:cover;border-radius:8px;background:#162129}";
 		$css .= ".abh-profile-shelf-item.is-still .abh-profile-shelf-face,.abh-profile-shelf-item.is-still .abh-profile-shelf-face img{aspect-ratio:16/9}";
@@ -431,6 +440,15 @@ add_action(
 		$css .= ".abh-profile-activity-item a{color:#2A4657;font-weight:600;text-decoration:none}";
 		$css .= ".abh-profile-activity-item a:hover,.abh-profile-activity-item a:focus{color:#d48b1f}";
 		$css .= ".abh-profile-activity-excerpt{color:#5c6f7c;font-weight:400}";
+		$css .= ".abh-profile-columns{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:1.75rem;align-items:start;width:100%;max-width:100%;min-width:0}";
+		$css .= ".abh-profile-col{min-width:0}";
+		$css .= "@media (max-width:640px){.abh-profile-columns{grid-template-columns:minmax(0,1fr);gap:0}}";
+		$css .= ".abh-profile-activity-pages{margin:1rem 0 0}";
+		$css .= ".abh-profile-activity-pages .page-numbers{display:flex;flex-wrap:wrap;gap:.4rem;align-items:center;list-style:none;margin:0;padding:0}";
+		$css .= ".abh-profile-activity-pages .page-numbers li{margin:0;padding:0;list-style:none}";
+		$css .= ".abh-profile-activity-pages a.page-numbers,.abh-profile-activity-pages span.page-numbers{display:inline-block;padding:.35rem .7rem;border:1px solid rgba(201,140,40,.45);border-radius:8px;text-decoration:none;line-height:1.2}";
+		$css .= ".abh-profile-activity-pages a.page-numbers:hover,.abh-profile-activity-pages a.page-numbers:focus{border-color:#C98C28;background:rgba(201,140,40,.14)}";
+		$css .= ".abh-profile-activity-pages span.page-numbers.current{border-color:#C98C28;background:#C98C28;color:#162129;font-weight:700}";
 		$css .= ".abh-profile-checks{display:flex;flex-direction:column;gap:.4rem;margin:0 0 .85rem}";
 		$css .= ".abh-profile-checks label{display:flex;align-items:center;gap:.45em;margin:0;font-size:.95rem}";
 		$css .= ".abh-profile-library-bit .abh-profile-checks label{font-weight:600;color:#eef4f8}";
@@ -444,7 +462,7 @@ add_action(
 		$css .= ".abh-profile-pin-tools.is-open{display:flex}";
 		$css .= ".abh-profile-pin-tools button{appearance:none;-webkit-appearance:none;display:inline-flex;align-items:center;justify-content:center;margin:0;width:26px;height:26px;padding:0;border:0;border-radius:5px;background:#162129;color:#fff;font:inherit;font-size:.85rem;font-weight:700;line-height:1;cursor:pointer}";
 		$css .= ".abh-profile-pin-tools svg{display:block;width:14px;height:14px}";
-		wp_register_style( "abh-profile", false, array(), "4.7" );
+		wp_register_style( "abh-profile", false, array(), "4.9" );
 		wp_enqueue_style( "abh-profile" );
 		wp_add_inline_style( "abh-profile", $css );
 	},
@@ -855,18 +873,87 @@ function abh_profile_activity_items( $user_id, $limit = 30 ) {
 	return array_slice( $items, 0, $limit );
 }
 
+/**
+ * How many acts the member's public feed holds: approved comments on published
+ * movie writeups, plus their likes on those same comments.
+ *
+ * The feed is paged, and a page cannot be sliced without a total, so the count
+ * is its own query. Likes are counted with the same joins the feed uses, so a
+ * like on a comment that was later unapproved or trashed does not inflate the
+ * page count past the rows the feed will actually show.
+ */
+function abh_profile_activity_total( $user_id ) {
+	$user_id = (int) $user_id;
+	if ( ! $user_id ) {
+		return 0;
+	}
+	$total = (int) get_comments(
+		array(
+			"user_id"   => $user_id,
+			"status"    => "approve",
+			"type"      => "comment",
+			"post_type" => "movie",
+			"count"     => true,
+		)
+	);
+	if ( ! function_exists( "abh_comment_likes_table" ) ) {
+		return $total;
+	}
+	global $wpdb;
+	$table = abh_comment_likes_table();
+	return $total + (int) $wpdb->get_var(
+		$wpdb->prepare(
+			"SELECT COUNT(*) FROM {$table} l
+			INNER JOIN {$wpdb->comments} c ON c.comment_ID = l.comment_id AND c.comment_approved = '1'
+			INNER JOIN {$wpdb->posts} p ON p.ID = c.comment_post_ID AND p.post_type = 'movie' AND p.post_status = 'publish'
+			WHERE l.user_id = %d",
+			$user_id
+		)
+	);
+}
+
+/**
+ * One page of the feed, shaped like abh_profile_movies() so both lists answer
+ * the pager the same way.
+ *
+ * The feed merges two streams that are ordered separately, but the newest
+ * $window acts of the merge can only come from the newest $window comments and
+ * the newest $window likes. So the window is what gets fetched, and the page is
+ * cut from that -- the whole history never has to be read to show page 50.
+ */
+function abh_profile_activity( $user_id, $paged = 1 ) {
+	$per   = max( 1, (int) ABH_PROFILE_ACTIVITY_PER_PAGE );
+	$paged = max( 1, (int) $paged );
+	$total = abh_profile_activity_total( $user_id );
+	$pages = $total > 0 ? (int) ceil( $total / $per ) : 0;
+	if ( $pages > 0 && $paged > $pages ) {
+		$paged = $pages;
+	}
+	$items = abh_profile_activity_items( $user_id, $paged * $per );
+	return array(
+		"items" => array_slice( $items, ( $paged - 1 ) * $per, $per ),
+		"total" => $total,
+		"pages" => $pages,
+		"paged" => $paged,
+	);
+}
+
 function abh_profile_activity_markup( $user ) {
 	if ( ! ( $user instanceof WP_User ) || ! abh_profile_show_block( $user->ID, "activity" ) ) {
 		return "";
 	}
-	$items = abh_profile_activity_items( $user->ID );
-	if ( ! $items ) {
+	$paged = (int) get_query_var( "apage" );
+	if ( $paged < 1 && isset( $_GET["apage"] ) ) {
+		$paged = (int) $_GET["apage"];
+	}
+	$data = abh_profile_activity( $user->ID, $paged );
+	if ( ! $data["items"] ) {
 		return "";
 	}
 	$html = '<section class="abh-profile-activity" aria-label="Activity">';
 	$html .= "<h2>Activity</h2>";
 	$html .= '<ul class="abh-profile-activity-list">';
-	foreach ( $items as $item ) {
+	foreach ( $data["items"] as $item ) {
 		$comment = $item["comment"];
 		$title   = get_the_title( (int) $comment->comment_post_ID );
 		$href    = get_comment_link( $comment );
@@ -889,7 +976,26 @@ function abh_profile_activity_markup( $user ) {
 		}
 		$html .= "</li>";
 	}
-	$html .= "</ul></section>";
+	$html .= "</ul>";
+	if ( $data["pages"] > 1 ) {
+		$links = paginate_links(
+			array(
+				// ?apage= rather than /page/: the /page/ rewrite feeds the
+				// movies list, and two lists on one screen must not share a page.
+				"base"      => esc_url_raw( add_query_arg( array( "apage" => "%#%" ), abh_profile_url( $user ) ) ),
+				"format"    => "",
+				"current"   => max( 1, $data["paged"] ),
+				"total"     => $data["pages"],
+				"type"      => "list",
+				"prev_text" => "Previous",
+				"next_text" => "Next",
+			)
+		);
+		if ( $links ) {
+			$html .= '<nav class="abh-profile-pages abh-profile-activity-pages" aria-label="Activity pages">' . $links . "</nav>";
+		}
+	}
+	$html .= "</section>";
 	return $html;
 }
 
@@ -911,7 +1017,15 @@ function abh_profile_render() {
 	} else {
 		$html .= abh_profile_head_markup( $user );
 	}
+	// Everything under the banner sits in two columns. The feed takes the left
+	// one; the right is held open for what belongs beside it and stays empty
+	// until there is something to put there.
+	$html .= '<div class="abh-profile-columns">';
+	$html .= '<div class="abh-profile-col abh-profile-col-main">';
 	$html .= abh_profile_activity_markup( $user );
+	$html .= "</div>";
+	$html .= '<div class="abh-profile-col abh-profile-col-side"></div>';
+	$html .= "</div>";
 	$html .= "</div>";
 	return $html;
 }
