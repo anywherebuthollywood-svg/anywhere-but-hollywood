@@ -4,10 +4,12 @@ Measured on 8 November 2026 against the local copy at `93641438`, PHP 7.4
 (DevKinsta), with a temporary `shutdown` probe, `curl` against the FPM
 container, and `wp eval`. Code citations were re-checked on 9 November 2026
 against `f7da0ca0`, which split the library into Next Up, Someday, Watched and
-Favorites and moved `abh_library_query()` into `library-store.php`. The numbers
-themselves are still the 8 November measurements; they were not re-run. This is
-a record of what was measured, not a proposal. Every number below was read from
-the database or the running site; the ones that were not are listed at the end.
+Favorites and moved `abh_library_query()` into `library-store.php`. That pass
+also caught the member-list sort this note had attributed to `profile.php`,
+which has never held it. The numbers themselves are still the 8 November
+measurements; they were not re-run. This is a record of what was measured, not
+a proposal. Every number below was read from the database or the running site;
+the ones that were not are listed at the end.
 
 The question it answers: does this site have real walls at 1k, 10k and 100k
 users, and what does the "256 MB" figure in that discussion actually refer to.
@@ -126,8 +128,8 @@ accounts, 626 published films, 327 writeups.
 | Users | What actually gives | Why |
 |---|---|---|
 | **1,000** | Nothing. | `wp_usermeta` is 783 rows / 0.2 MB for 42 accounts; 1k accounts is ~18k rows. The taste cache is 17.2 KB per member, so ~17 MB of transients. Every wall is still the film side's. |
-| **10,000** | The `wp_options` table, then the remaining user lookups. | 10k active members' taste caches are ~172 MB of `wp_options` on top of the 111 MB it already holds, with no object cache to move them out. `get_users()` on `abh_google_sub` is still a `wp_usermeta` scan with no `(meta_key, meta_value)` index. The mention box tries indexed `user_nicename` / `user_login` first and only then a `display_name` search. |
-| **100,000** | Those remaining scans, then the login path itself. | A Google login still scans ~1.9M `wp_usermeta` rows to find one `abh_google_sub`. A mention that misses slug and login still falls through to an unindexed `display_name` search. Nothing here is fatal — it is latency that arrives as a plateau, not an error. |
+| **10,000** | The `wp_options` table, then the three user lookups. | 10k active members' taste caches are ~172 MB of `wp_options` on top of the 111 MB it already holds, with no object cache to move them out. `get_users()` on `abh_google_sub` is still a `wp_usermeta` scan with no `(meta_key, meta_value)` index, and the admin Users list still sorts by `user_registered`, which has none either. The mention box tries indexed `user_nicename` / `user_login` first and only then a `display_name` search. |
+| **100,000** | Those three scans, then the login path itself. | A Google login still scans ~1.9M `wp_usermeta` rows to find one `abh_google_sub`, and the Users list sorts 100k rows on every page load. A mention that misses slug and login still falls through to an unindexed `display_name` search. Nothing here is fatal — it is latency that arrives as a plateau, not an error. |
 
 The film axis is the one that errors, and it errors earlier:
 
@@ -195,16 +197,17 @@ counts were not re-measured on that shape. They are not memory problems; they
 are the N+1 that makes a large library feel slow, and they multiply by
 concurrency in exactly the way memory does.
 
-### 5. Lookups with no index underneath them
+### 5. Three lookups with no index underneath them
 
 `SHOW INDEX` on the user tables, verbatim:
 
 - `wp_usermeta`: `PRIMARY (umeta_id)`, `user_id`, `meta_key`
 - `wp_users`: `PRIMARY (ID)`, `user_login_key`, `user_nicename`, `user_email`
 
-So there is no index for `user_registered` and none for `display_name`. What
-the first draft of this note called three lookups is now two, and one of those
-two is a fallback rather than the first hop:
+So there is no index for `user_registered` and none for `display_name`. The
+three lookups that depend on them are still three, though two have changed
+shape since the first draft: one is a fallback rather than the first hop, and
+one was never in the file this note first named.
 
 - `get_users()` filtered by `abh_google_sub` — `google-login.php:284`. Still
   an unindexed `wp_usermeta` scan on `(meta_key, meta_value)`.
@@ -214,13 +217,20 @@ two is a fallback rather than the first hop:
   hit `user_nicename` and `user_login`. Only if those miss does it call
   `get_users()` with `search_columns => display_name` (`:767`), which is still
   an unindexed `display_name LIKE`.
-- the admin member list's `ORDER BY user_registered` — **gone**. Nothing in
-  `mu-plugins/` queries that column. The remaining `user_registered` uses are
-  property reads on an already-loaded `WP_User` in `library-store.php:1971`
-  and `:2091`.
+- the admin Users list's `ORDER BY user_registered` — in `library-store.php`,
+  where the `users_list_table_query_args` filter sets `orderby => registered`
+  at `:2033` for a table that would otherwise sort by name; `WP_User_Query`
+  turns that into `ORDER BY user_registered`. The default is set even earlier,
+  in the `load-users.php` handler at `:2019`. The first draft of this note put
+  this at `profile.php:1948`, which was simply the wrong file — `profile.php`
+  is 1,376 lines and holds no such query, and the sort has sat in
+  `library-store.php` since before the split (at `:1909` on the `93641438`
+  base). The other `user_registered` reads really are properties on an
+  already-loaded `WP_User`, at `:1971` and `:2091`.
 
-At 42 accounts this is free. Google login is still the only lookup here that
-gets monotonically slower with every signup and costs one line to fix.
+At 42 accounts this is free. All three get monotonically slower with every
+signup, and all three are fixed by two indexes on `wp_users` and one prefix
+index on `wp_usermeta`.
 
 ### 6. The offers table never deletes
 
@@ -245,12 +255,11 @@ Ranked by how much ceiling each buys per hour of work.
    cost, the 66 ms, the 22 queries, the 12-hour expiry cliff and the writeup
    ceiling in one move — and it is the same change the beyond cron needs, so
    do it once and use it in both places.
-3. **Index the remaining user lookups.** A `(meta_key, meta_value)` prefix
-   index on `wp_usermeta` for `abh_google_sub` is the one that still fires on
-   every Google login. `display_name` on `wp_users` would only help the
-   mention fallback. `user_registered` no longer has a query behind it.
-   Cheap, and Google login is the item here that gets worse every day
-   regardless of traffic.
+3. **Index the three user lookups.** A `(meta_key, meta_value)` prefix index on
+   `wp_usermeta` for `abh_google_sub`, which fires on every Google login; plus
+   `display_name` and `user_registered` on `wp_users`, for the mention fallback
+   and the admin Users list's sort. Cheap, and Google login is the item here
+   that gets worse every day regardless of traffic.
 4. **Make the crons cover the catalogue they claim to.** Drive the due list
    from `last_seen` and run as many bounded batches as fit, rather than a
    fixed 40, and record a date that can be alerted on when it goes stale.
