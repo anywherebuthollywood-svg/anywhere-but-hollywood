@@ -2,9 +2,12 @@
 
 Measured on 8 November 2026 against the local copy at `93641438`, PHP 7.4
 (DevKinsta), with a temporary `shutdown` probe, `curl` against the FPM
-container, and `wp eval`. This is a record of what was measured, not a
-proposal. Every number below was read from the database or the running site;
-the ones that were not are listed at the end.
+container, and `wp eval`. Code citations were re-checked on 9 November 2026
+against `f7da0ca0`, which split the library into Next Up, Someday, Watched and
+Favorites and moved `abh_library_query()` into `library-store.php`. The numbers
+themselves are still the 8 November measurements; they were not re-run. This is
+a record of what was measured, not a proposal. Every number below was read from
+the database or the running site; the ones that were not are listed at the end.
 
 The question it answers: does this site have real walls at 1k, 10k and 100k
 users, and what does the "256 MB" figure in that discussion actually refer to.
@@ -98,9 +101,10 @@ and **+50.6 MB**; the underlying fact behind that number is that
 `update_meta_cache()` over every published film costs **+49.9 MB at 626 films,
 81.6 KB per film**. Both are real. Neither is on a page view: the only code
 that primes the whole catalogue is `abh_beyond_tmdb_candidates()`
-(`beyond.php:452`), reached from the `abh_beyond_prefetch` action (`:689`) and
-`abh_beyond_populate()` (`:969`) — the prefetch and discover crons. On current
-data it returns nothing, which is why nobody has ever seen it.
+(`beyond.php:483`), reached from the `abh_beyond_prefetch` action (`:885`,
+calls at `:889` / `:892`) and `abh_beyond_populate()` (`:1154`) — the prefetch
+and discover crons. On current data it returns nothing, which is why nobody
+has ever seen it.
 
 So there are two ceilings, and they are driven by different things:
 
@@ -122,8 +126,8 @@ accounts, 626 published films, 327 writeups.
 | Users | What actually gives | Why |
 |---|---|---|
 | **1,000** | Nothing. | `wp_usermeta` is 783 rows / 0.2 MB for 42 accounts; 1k accounts is ~18k rows. The taste cache is 17.2 KB per member, so ~17 MB of transients. Every wall is still the film side's. |
-| **10,000** | The `wp_options` table, then the two user lookups. | 10k active members' taste caches are ~172 MB of `wp_options` on top of the 111 MB it already holds, with no object cache to move them out. `get_users()` on `abh_google_sub`, `display_name LIKE '%…%'` and `ORDER BY user_registered` each become a full scan of a table with no index for any of them. |
-| **100,000** | Those three scans, then the login path itself. | A `display_name LIKE` over 100k rows is a table scan per keystroke of the mention box; a Google login scans ~1.9M `wp_usermeta` rows to find one `abh_google_sub`. Nothing here is fatal — it is latency that arrives as a plateau, not an error. |
+| **10,000** | The `wp_options` table, then the remaining user lookups. | 10k active members' taste caches are ~172 MB of `wp_options` on top of the 111 MB it already holds, with no object cache to move them out. `get_users()` on `abh_google_sub` is still a `wp_usermeta` scan with no `(meta_key, meta_value)` index. The mention box tries indexed `user_nicename` / `user_login` first and only then a `display_name` search. |
+| **100,000** | Those remaining scans, then the login path itself. | A Google login still scans ~1.9M `wp_usermeta` rows to find one `abh_google_sub`. A mention that misses slug and login still falls through to an unindexed `display_name` search. Nothing here is fatal — it is latency that arrives as a plateau, not an error. |
 
 The film axis is the one that errors, and it errors earlier:
 
@@ -167,7 +171,7 @@ Two refreshes each do 40 films a day:
 
 - offers — `abh_offers_refresh_due_ids( 40 )`, `offers.php:432` and the loop
   at `:470`
-- TMDB payloads — `abh_tmdb_refresh_batch( 40 )`, `movie-ensure.php:2024`
+- TMDB payloads — `abh_tmdb_refresh_batch( 40 )`, `movie-ensure.php:2023`
 
 At 626 films that is a 16-day cycle, which is fine. At 10,000 films it is 250
 days, so a film's offers are annually fresh. Nothing errors. The only signal
@@ -175,7 +179,8 @@ is `abh_tmdb_refresh_last` getting older.
 
 ### 4. Query counts per click
 
-Measured on the library and pinboard paths:
+Measured on the library and pinboard paths, against the single-shelf library
+that existed at `93641438`:
 
 | Interaction | Queries |
 |---|---|
@@ -184,24 +189,37 @@ Measured on the library and pinboard paths:
 | `abh_library_query` at 200 films | 1,405 |
 | `library_images( 4_200 )`, one click | 1,203 |
 
-These are not memory problems; they are the N+1 that makes a large library
-feel slow, and they multiply by concurrency in exactly the way memory does.
+`abh_library_query()` now lives in `library-store.php:1442`, and the listing
+is four shelves (Next Up, Someday, Watched, Favorites) rather than one. These
+counts were not re-measured on that shape. They are not memory problems; they
+are the N+1 that makes a large library feel slow, and they multiply by
+concurrency in exactly the way memory does.
 
-### 5. Three lookups with no index underneath them
+### 5. Lookups with no index underneath them
 
 `SHOW INDEX` on the user tables, verbatim:
 
 - `wp_usermeta`: `PRIMARY (umeta_id)`, `user_id`, `meta_key`
 - `wp_users`: `PRIMARY (ID)`, `user_login_key`, `user_nicename`, `user_email`
 
-So there is no index for `user_registered` and none for `display_name`. The
-three lookups that depend on them are:
+So there is no index for `user_registered` and none for `display_name`. What
+the first draft of this note called three lookups is now two, and one of those
+two is a fallback rather than the first hop:
 
-- `get_users()` filtered by `abh_google_sub` — `google-login.php:282`
-- `display_name LIKE` for the `@mention` box — `comments.php:767`
-- the admin member list's `ORDER BY user_registered` — `profile.php:1948`
+- `get_users()` filtered by `abh_google_sub` — `google-login.php:284`. Still
+  an unindexed `wp_usermeta` scan on `(meta_key, meta_value)`.
+- the `@mention` resolver — `abh_mention_find_user()` at `comments.php:719`.
+  Staff is resolved by comparing aliases on one already-loaded user. Everyone
+  else is `get_user_by( 'slug', … )` then `get_user_by( 'login', … )`, which
+  hit `user_nicename` and `user_login`. Only if those miss does it call
+  `get_users()` with `search_columns => display_name` (`:767`), which is still
+  an unindexed `display_name LIKE`.
+- the admin member list's `ORDER BY user_registered` — **gone**. Nothing in
+  `mu-plugins/` queries that column. The remaining `user_registered` uses are
+  property reads on an already-loaded `WP_User` in `library-store.php:1971`
+  and `:2091`.
 
-At 42 accounts this is free. It is also the only thing in this document that
+At 42 accounts this is free. Google login is still the only lookup here that
 gets monotonically slower with every signup and costs one line to fix.
 
 ### 6. The offers table never deletes
@@ -227,10 +245,12 @@ Ranked by how much ceiling each buys per hour of work.
    cost, the 66 ms, the 22 queries, the 12-hour expiry cliff and the writeup
    ceiling in one move — and it is the same change the beyond cron needs, so
    do it once and use it in both places.
-3. **Index the three user lookups.** `user_registered` and `display_name` on
-   `wp_users`, and a `(meta_key, meta_value)` prefix index on `wp_usermeta`
-   for `abh_google_sub`. Cheap, and the only item here that gets worse every
-   day regardless of traffic.
+3. **Index the remaining user lookups.** A `(meta_key, meta_value)` prefix
+   index on `wp_usermeta` for `abh_google_sub` is the one that still fires on
+   every Google login. `display_name` on `wp_users` would only help the
+   mention fallback. `user_registered` no longer has a query behind it.
+   Cheap, and Google login is the item here that gets worse every day
+   regardless of traffic.
 4. **Make the crons cover the catalogue they claim to.** Drive the due list
    from `last_seen` and run as many bounded batches as fit, rather than a
    fixed 40, and record a date that can be alerted on when it goes stale.

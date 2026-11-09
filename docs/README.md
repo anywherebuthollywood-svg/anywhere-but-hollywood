@@ -68,8 +68,9 @@ about a film.
   correction that the "More Like This" ranker reads the 327 writeups and not the
   catalogue, the two ceilings the code does have and what drives each, two
   refresh crons that need 250 days for a cycle at ten thousand films, a 462 MB
-  offers table that has never deleted a row, and the three user lookups with no
-  index underneath them.
+  offers table that has never deleted a row, and the user lookups that still
+  have no index underneath them (Google login on `abh_google_sub`, and a
+  `display_name` fallback in the mention resolver).
 
 ## Status
 
