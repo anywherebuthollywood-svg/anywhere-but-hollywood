@@ -2109,6 +2109,8 @@ add_action(
 		$css .= '.abh-mystuff-preview.is-sortable .movie-tile{cursor:grab;}';
 		$css .= '.abh-mystuff-preview.is-sortable .movie-tile.is-dragging{opacity:.55;cursor:grabbing;z-index:3;}';
 		$css .= '.abh-mystuff-preview.is-sortable .movie-tile .poster-link,.abh-mystuff-preview.is-sortable .movie-tile img{-webkit-user-drag:none;user-select:none;}';
+		$css .= '.abh-mystuff-drag-ghost{position:fixed;z-index:100040;margin:0;padding:0;border:0;border-radius:4px;overflow:hidden;pointer-events:none;box-shadow:0 14px 32px rgba(0,0,0,.45);opacity:.94;}';
+		$css .= '.abh-mystuff-drag-ghost img{display:block;width:100%;height:100%;object-fit:cover;}';
 		$css .= '@media (max-width:900px){.abh-mystuff-preview:not(.is-scroll){grid-template-columns:repeat(3,minmax(0,1fr))!important;}.abh-mystuff-preview.is-scroll .movie-tile{flex-basis:calc((100% - 28px) / 3);}}';
 		$css .= '@media (max-width:520px){.abh-mystuff-preview:not(.is-scroll){grid-template-columns:repeat(2,minmax(0,1fr))!important;}.abh-mystuff-preview.is-scroll .movie-tile{flex-basis:calc((100% - 14px) / 2);}}';
 		$css .= '.abh-mystuff-preview .movie-tile{position:relative;display:flex!important;flex-direction:column;width:auto!important;max-width:none!important;float:none!important;margin:0!important;}';
@@ -2936,10 +2938,46 @@ add_action(
         body: body.toString()
       });
     }
+    function posterRect(tile) {
+      var img = tile.querySelector("img");
+      return (img || tile).getBoundingClientRect();
+    }
+    function clearGhost() {
+      var ghost = document.querySelector(".abh-mystuff-drag-ghost");
+      if (ghost) ghost.remove();
+      if (drag) drag.ghost = null;
+    }
+    function moveGhost(x, y) {
+      if (!drag || !drag.ghost) return;
+      var box = posterRect(drag.tile);
+      drag.ghost.style.width = box.width + "px";
+      drag.ghost.style.height = box.height + "px";
+      drag.ghost.style.left = (x - drag.grabX) + "px";
+      drag.ghost.style.top = (y - drag.grabY) + "px";
+    }
+    function startGhost(tile, x, y) {
+      clearGhost();
+      var img = tile.querySelector("img");
+      var box = posterRect(tile);
+      var ghost = document.createElement("div");
+      ghost.className = "abh-mystuff-drag-ghost";
+      if (img) {
+        var copy = document.createElement("img");
+        copy.src = img.currentSrc || img.src || "";
+        copy.alt = "";
+        ghost.appendChild(copy);
+      }
+      document.body.appendChild(ghost);
+      drag.ghost = ghost;
+      drag.grabX = x - box.left;
+      drag.grabY = y - box.top;
+      moveGhost(x, y);
+    }
     function startDrag(tile, pointerId, x, y, before) {
       drag = { tile: tile, id: pointerId, x: x, y: y, before: before };
       tile.classList.add("is-dragging");
       list.classList.add("is-sorting");
+      startGhost(tile, x, y);
       try { tile.setPointerCapture(pointerId); } catch (err) {}
     }
     function clearHold() {
@@ -2984,12 +3022,14 @@ add_action(
       }
       e.preventDefault();
       autoScroll(e.clientX);
+      moveGhost(e.clientX, e.clientY);
       place(drag.tile, e.clientX, e.clientY);
     }, { passive: false });
     function finish(e) {
       if (hold && (!e || e.pointerId === hold.id)) clearHold();
       if (!drag || (e && e.pointerId !== undefined && e.pointerId !== drag.id)) return;
       var d = drag;
+      clearGhost();
       drag = null;
       d.tile.classList.remove("is-dragging");
       list.classList.remove("is-sorting");

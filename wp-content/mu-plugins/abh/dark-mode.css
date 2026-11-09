@@ -131,7 +131,7 @@ html[data-abh-theme="dark"] .widget {
 }
 
 html[data-abh-theme="dark"] .movie-page-hero {
-  background: #0b1620;
+  background: var(--abh-card);
   border: 1px solid var(--abh-border);
 }
 

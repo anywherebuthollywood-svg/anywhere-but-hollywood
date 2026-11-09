@@ -818,9 +818,6 @@ function abh_beyond_blocked_markup( $cards ) {
 		} else {
 			$inner .= '<span class="abh-beyond-mlt-placeholder" aria-hidden="true"></span>';
 		}
-		if ( ! $current && function_exists( 'abh_tmdb_overview_preview_html' ) ) {
-			$inner .= abh_tmdb_overview_preview_html( 0, (string) $tmdb );
-		}
 		if ( $current ) {
 			$inner .= '<span class="abh-beyond-mlt-this">This film</span>';
 		}

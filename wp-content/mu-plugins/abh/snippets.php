@@ -163,8 +163,8 @@ add_action(
 		$css .= '.abh-syn-preview-copy{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:5;margin:0;padding:0;max-height:7em;font-size:.88rem!important;font-weight:500;line-height:1.4em!important;overflow:hidden;text-overflow:ellipsis;word-break:normal;overflow-wrap:break-word;hyphens:none;}';
 		$css .= '.poster-link:has(.abh-syn-preview),.abh-beyond-mlt-link:has(.abh-syn-preview),.abh-collection-poster:has(.abh-syn-preview){position:relative;overflow:hidden;}';
 		$css .= '.movie-tile:hover .abh-syn-preview,.movie-tile:focus-within .abh-syn-preview,.abh-beyond-mlt-card:hover .abh-syn-preview,.abh-beyond-mlt-card:focus-within .abh-syn-preview,.abh-collection-poster:hover .abh-syn-preview,.abh-collection-poster:focus-within .abh-syn-preview{opacity:1;visibility:visible;}';
-		$css .= '.home .abh-syn-preview,.abh-more-like .abh-syn-preview,.abh-recent-discuss .abh-syn-preview{display:none!important;}';
-		wp_register_style( 'abh-syn-preview', false, array(), '1' );
+		$css .= '.home .abh-syn-preview,.abh-more-like .abh-syn-preview,.abh-recent-discuss .abh-syn-preview,.abh-beyond .abh-syn-preview,.abh-beyond-mlt .abh-syn-preview{display:none!important;}';
+		wp_register_style( 'abh-syn-preview', false, array(), '2' );
 		wp_enqueue_style( 'abh-syn-preview' );
 		wp_add_inline_style( 'abh-syn-preview', $css );
 	},

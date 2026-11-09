@@ -64,7 +64,7 @@ body.admin-bar header#masthead {
   width: 100%;
   overflow: hidden;
   border-radius: 12px;
-  background: #0b1620;
+  background: #1b2a34;
   float: none !important;
 }
 
@@ -122,7 +122,7 @@ body.single-movie .movie-page-hero .poster-hero img:not(.poster-hero-blur) {
 
 .movie-page-hero.has-aside,
 .movie-page-hero.has-journal {
-  grid-template-columns: 210px minmax(0, 1fr) minmax(250px, 320px);
+  grid-template-columns: 210px minmax(0, 1fr) minmax(340px, 480px);
 }
 
 .movie-page-hero-aside {

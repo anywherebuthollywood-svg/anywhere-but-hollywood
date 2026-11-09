@@ -1087,8 +1087,8 @@ add_action(
 .movie-page-tmdb .abh-tmdb-credit,.movie-page-fb .abh-tmdb-credit{margin-top:1.1rem;}
 body.single-movie .poster-hero::before,.poster-hero::before{display:none!important}
 body.single-movie .poster-hero img.poster-hero-blur,.poster-hero img.poster-hero-blur{position:absolute!important;inset:0;z-index:0!important;width:100%!important;height:100%!important;max-width:none!important;max-height:none!important;object-fit:cover!important;transform:scale(1.2);filter:blur(28px) brightness(0.55);pointer-events:none;box-shadow:none!important;cursor:default}
-.movie-page-hero{display:grid!important;grid-template-columns:210px minmax(0,1fr);align-items:stretch;overflow:hidden;border-radius:12px}
-.movie-page-hero.has-aside,.movie-page-hero.has-journal{grid-template-columns:210px minmax(0,1fr) minmax(250px,320px)}
+.movie-page-hero{display:grid!important;grid-template-columns:210px minmax(0,1fr);align-items:stretch;overflow:hidden;border-radius:12px;background:#1b2a34}
+.movie-page-hero.has-aside,.movie-page-hero.has-journal{grid-template-columns:210px minmax(0,1fr) minmax(340px,480px)!important}
 .movie-page-hero-aside{display:flex;flex-direction:column;min-width:0;min-height:0;background:#1b2a34;border-left:1px solid rgba(201,140,40,.28);color:#eef4f8}
 .movie-page-hero-journal{display:flex;flex-direction:column;min-width:0;min-height:0;padding:12px 14px 8px;background:transparent;border:0;color:#eef4f8;flex:1 1 auto}
 .movie-page-hero-actions{display:flex;flex-direction:column;align-items:flex-start;gap:10px;margin-top:auto;padding:8px 14px 14px}
@@ -1097,12 +1097,13 @@ body.single-movie .poster-hero img.poster-hero-blur,.poster-hero img.poster-hero
 .movie-page-hero-journal-lede{margin:0;font-size:.75rem;line-height:1.3;color:#9aa8b3}
 .movie-page-hero-journal-edit,.movie-page-hero-journal-cancel{appearance:none;-webkit-appearance:none;flex:0 0 auto;margin:0;padding:4px 0;border:0;background:none;color:#F4C15A;font:inherit;font-size:.78rem;font-weight:700;cursor:pointer;text-decoration:underline;text-underline-offset:2px}
 .movie-page-hero-journal-edit:hover,.movie-page-hero-journal-cancel:hover{color:#fff}
-.movie-page-hero-journal-empty,.movie-page-hero-journal-status{margin:0 0 8px;font-size:.88rem;font-weight:600}
+.movie-page-hero-journal-empty,.movie-page-hero-journal-status{margin:0 0 8px;font-size:.95rem;font-weight:600}
 .movie-page-hero-journal-stars{margin:0 0 8px}
-.movie-page-hero-journal .journal-viewings{margin:0 0 8px;font-size:.8rem}
+.movie-page-hero-journal .journal-viewings{margin:0 0 8px;font-size:.88rem}
 .movie-page-hero-journal .journal-viewings-list{margin:4px 0 0;padding:0;list-style:none}
 .movie-page-hero-journal .movie-notes-text{gap:6px}
-.movie-page-hero-journal .movie-notes-text p{padding:.55rem .7rem;font-size:.82rem;background:rgba(15,23,30,.55);border-color:rgba(201,140,40,.28);color:#eef4f8}
+.movie-page-hero-journal .movie-notes-text p{padding:.65rem .85rem;font-size:.95rem;line-height:1.5;background:rgba(15,23,30,.55);border-color:rgba(201,140,40,.28);color:#eef4f8}
+.movie-page-hero-journal textarea,.movie-page-hero-journal .abh-library-note-input{font-size:.95rem;line-height:1.5}
 .movie-page-hero-journal.is-editing .movie-page-hero-journal-view{display:none}
 .movie-page-hero-journal-editor[hidden]{display:none!important}
 .movie-page-hero-journal .abh-library-journal{display:flex;flex-direction:column;flex:1 1 auto;min-height:0;gap:8px}
@@ -1113,7 +1114,7 @@ body.single-movie .poster-hero img.poster-hero-blur,.poster-hero img.poster-hero
 .movie-page-hero-journal .abh-library-watch-opt input{position:absolute;opacity:0;pointer-events:none}
 .movie-page-hero-journal .abh-library-journal > button[type="submit"]{flex:0 0 auto;width:100%;margin:0;padding:10px 16px!important;border-radius:999px!important}
 .movie-page-hero-journal .abh-journal-notice,.movie-page-hero-journal .abh-journal-error{font-size:.8rem;line-height:1.3;text-transform:none}
-@media (max-width:1100px){.movie-page-hero.has-aside,.movie-page-hero.has-journal{grid-template-columns:210px minmax(0,1fr)}.movie-page-hero-aside{grid-column:1/-1;border-left:0;border-top:1px solid rgba(201,140,40,.28)}.movie-page-hero-journal{max-height:min(52vh,420px)}}
+@media (max-width:1280px){.movie-page-hero.has-aside,.movie-page-hero.has-journal{grid-template-columns:210px minmax(0,1fr)!important}.movie-page-hero-aside{grid-column:1/-1;border-left:0;border-top:1px solid rgba(201,140,40,.28)}.movie-page-hero-journal{max-height:min(52vh,420px)}}
 body.single-movie .movie-page-hero .poster-hero,.movie-page-hero .poster-hero{position:relative;display:block!important;align-self:start!important;justify-self:start;width:210px!important;max-width:210px!important;min-width:210px;min-height:0!important;height:315px!important;max-height:315px!important;aspect-ratio:2/3!important;padding:0!important;margin:0;overflow:hidden;background:#0b1620}
 body.single-movie .movie-page-hero .poster-hero img.poster-hero-blur,.movie-page-hero .poster-hero img.poster-hero-blur{display:none!important}
 body.single-movie .movie-page-hero .poster-hero img:not(.poster-hero-blur),.movie-page-hero .poster-hero img:not(.poster-hero-blur){position:absolute!important;inset:0;z-index:1;width:100%!important;height:100%!important;max-height:none!important;max-width:none!important;object-fit:cover!important;box-shadow:none!important}
