@@ -123,3 +123,50 @@ window.addEventListener("load", applyDominantColors);
 	},
 	50
 );
+
+/**
+ * TMDB overview only — never the editorial writeup. Used as a hover preview
+ * on catalog-style movie tiles. Featured writeup listings (front page, more
+ * like this) do not call this.
+ */
+function abh_tmdb_overview_preview_text( $post_id ) {
+	$post_id = (int) $post_id;
+	if ( $post_id < 1 ) {
+		return '';
+	}
+	$text = trim( wp_strip_all_tags( (string) get_post_meta( $post_id, 'cf_overview', true ) ) );
+	if ( $text === '' ) {
+		return '';
+	}
+	return wp_trim_words( $text, 40, '...' );
+}
+
+function abh_tmdb_overview_preview_html( $post_id = 0, $tmdb = '' ) {
+	$post_id = (int) $post_id;
+	if ( $post_id < 1 && $tmdb !== '' && function_exists( 'abh_movie_id_if_exists' ) ) {
+		$post_id = (int) abh_movie_id_if_exists( $tmdb );
+	}
+	if ( $post_id < 1 && $tmdb !== '' && function_exists( 'abh_movie_post_id_from_tmdb' ) ) {
+		$post_id = (int) abh_movie_post_id_from_tmdb( $tmdb );
+	}
+	$text = abh_tmdb_overview_preview_text( $post_id );
+	if ( $text === '' ) {
+		return '';
+	}
+	return '<span class="abh-syn-preview"><span class="abh-syn-preview-copy">' . esc_html( $text ) . '</span></span>';
+}
+
+add_action(
+	'wp_enqueue_scripts',
+	function () {
+		$css  = '.abh-syn-preview{position:absolute;inset:0;z-index:2;box-sizing:border-box;display:flex;align-items:center;justify-content:center;margin:0;padding:2.4rem .7rem 2.1rem;width:100%;overflow:hidden;background:linear-gradient(180deg,rgba(11,22,32,0) 0%,rgba(11,22,32,.55) 18%,rgba(11,22,32,.9) 38%,rgba(11,22,32,.9) 62%,rgba(11,22,32,.55) 82%,rgba(11,22,32,0) 100%);color:#eef4f8;opacity:0;visibility:hidden;pointer-events:none;transition:opacity .16s ease,visibility .16s ease;}';
+		$css .= '.abh-syn-preview-copy{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:5;margin:0;padding:0;max-height:7em;font-size:.88rem!important;font-weight:500;line-height:1.4em!important;overflow:hidden;text-overflow:ellipsis;word-break:normal;overflow-wrap:break-word;hyphens:none;}';
+		$css .= '.poster-link:has(.abh-syn-preview),.abh-beyond-mlt-link:has(.abh-syn-preview),.abh-collection-poster:has(.abh-syn-preview){position:relative;overflow:hidden;}';
+		$css .= '.movie-tile:hover .abh-syn-preview,.movie-tile:focus-within .abh-syn-preview,.abh-beyond-mlt-card:hover .abh-syn-preview,.abh-beyond-mlt-card:focus-within .abh-syn-preview,.abh-collection-poster:hover .abh-syn-preview,.abh-collection-poster:focus-within .abh-syn-preview{opacity:1;visibility:visible;}';
+		$css .= '.home .abh-syn-preview,.abh-more-like .abh-syn-preview,.abh-recent-discuss .abh-syn-preview{display:none!important;}';
+		wp_register_style( 'abh-syn-preview', false, array(), '1' );
+		wp_enqueue_style( 'abh-syn-preview' );
+		wp_add_inline_style( 'abh-syn-preview', $css );
+	},
+	30
+);

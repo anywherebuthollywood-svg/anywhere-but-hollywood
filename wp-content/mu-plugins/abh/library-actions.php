@@ -248,7 +248,12 @@ function abh_library_actions_markup() {
 		$row = abh_library_get_by_tmdb( get_current_user_id(), $tmdb );
 		if ( $row && ! empty( $row['id'] ) ) {
 			$in_library = true;
-			if ( function_exists( 'abh_library_entry_url' ) ) {
+			if ( function_exists( 'abh_library_movie_url' ) ) {
+				$movie_url = abh_library_movie_url( $row );
+				if ( $movie_url !== '' ) {
+					$entry_url = $movie_url;
+				}
+			} elseif ( function_exists( 'abh_library_entry_url' ) ) {
 				$entry_url = abh_library_entry_url( $row['id'] );
 			}
 		}
@@ -621,6 +626,11 @@ add_action(
 			$save['viewings'] = $viewings;
 		} else {
 			$save['queued'] = 1;
+		}
+		if ( array_key_exists( 'queued', $_POST ) ) {
+			$save['queued'] = ! empty( $_POST['queued'] ) ? 1 : 0;
+		} elseif ( $has_watched && $watched ) {
+			$save['queued'] = 0;
 		}
 		if ( ! empty( $save['queued'] ) ) {
 			$user_id        = get_current_user_id();

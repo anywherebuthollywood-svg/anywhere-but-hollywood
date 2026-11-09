@@ -70,16 +70,18 @@ body.admin-bar header#masthead {
 
 .movie-page-hero .poster-hero {
   position: relative;
-  align-self: start;
+  display: block !important;
+  align-self: start !important;
   width: 210px !important;
-  max-width: 210px;
-  min-width: 0;
+  max-width: 210px !important;
+  min-width: 210px;
   min-height: 0 !important;
-  height: auto !important;
-  max-height: none !important;
+  height: 315px !important;
+  max-height: 315px !important;
   aspect-ratio: 2 / 3 !important;
   margin: 0;
-  padding: 0;
+  padding: 0 !important;
+  overflow: hidden;
   background: #0b1620;
   border-radius: 0;
 }
@@ -90,14 +92,15 @@ body.admin-bar header#masthead {
 
 .movie-page-hero .poster-hero img:not(.poster-hero-blur),
 body.single-movie .movie-page-hero .poster-hero img:not(.poster-hero-blur) {
-  position: absolute;
+  position: absolute !important;
   inset: 0;
+  z-index: 1;
   width: 100% !important;
   height: 100% !important;
   max-height: none !important;
   max-width: none !important;
   object-fit: cover !important;
-  box-shadow: none;
+  box-shadow: none !important;
   border-radius: 0;
 }
 
@@ -6241,9 +6244,12 @@ body.abh-profile .content-area {
 
   .movie-page-hero .poster-hero {
     width: 100% !important;
-    max-width: none;
+    max-width: none !important;
+    min-width: 0;
+    height: auto !important;
+    max-height: none !important;
     justify-content: center;
-    padding: 0;
+    padding: 0 !important;
     min-height: 0;
     aspect-ratio: 2 / 3 !important;
   }

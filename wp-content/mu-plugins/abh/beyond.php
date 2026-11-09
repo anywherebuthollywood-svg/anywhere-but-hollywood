@@ -774,7 +774,7 @@ function abh_beyond_markup( $beyond ) {
 		}
 	}
 	$html .= '>';
-	$html .= '<p class="abh-justwatch-title">Movies they don&#8217;t want you to see</p>';
+	$html .= '<p class="abh-justwatch-title">What they don&#8217;t want you to see</p>';
 	$html .= '<p class="abh-justwatch-empty">Related movies only streaming in other territories</p>';
 	if ( $cards ) {
 		$html .= abh_beyond_blocked_markup( $cards );
@@ -817,6 +817,9 @@ function abh_beyond_blocked_markup( $cards ) {
 			$inner .= '<img src="' . esc_url( $poster ) . '" alt="" width="120" height="180" loading="lazy" />';
 		} else {
 			$inner .= '<span class="abh-beyond-mlt-placeholder" aria-hidden="true"></span>';
+		}
+		if ( ! $current && function_exists( 'abh_tmdb_overview_preview_html' ) ) {
+			$inner .= abh_tmdb_overview_preview_html( 0, (string) $tmdb );
 		}
 		if ( $current ) {
 			$inner .= '<span class="abh-beyond-mlt-this">This film</span>';

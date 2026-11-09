@@ -161,7 +161,7 @@ function abh_discuss_exclude_ids( $exclude ) {
  * The rail's cards: catalog threads carry it and writeup threads sit in the
  * gaps, each pool newest comment first. Volume does not rank a card -- a single
  * comment from an hour ago outranks a hundred-comment thread from last week.
- * $exclude keeps the homepage loop and "Movies we wrote about" from repeating
+ * $exclude keeps the homepage loop and "Related movies we've featured" from repeating
  * here.
  *
  * @param int   $limit   Cards.
@@ -534,8 +534,7 @@ add_action(
 		$css .= '.abh-recent-discuss,.abh-recent-discuss *{float:none!important;clear:none}';
 		$css .= '.abh-recent-discuss{display:block!important;width:100%!important;max-width:100%!important;min-width:0!important;margin:0 0 1.5rem;padding:0;box-sizing:border-box}';
 		$css .= '.home main .abh-recent-discuss{flex:0 0 100%!important;max-width:100%!important;width:100%!important;min-width:0!important;margin:0 0 .9rem;padding:16px 18px 12px;background:#f6f1e6;border:1px solid rgba(165,135,76,.38);border-radius:20px}';
-		$css .= '.abh-recent-discuss-title{display:block!important;float:none!important;width:auto!important;margin:0 0 .75rem!important;font-size:1.18rem!important;font-weight:600;font-style:italic;line-height:1.25;letter-spacing:0;color:#2A4657}';
-		$css .= '.abh-recent-discuss-title:before{content:"“";font-style:normal;font-weight:700;color:#2A4657;margin-right:.28rem}';
+		$css .= '.abh-recent-discuss-title{display:block!important;float:none!important;width:auto!important;margin:0 0 .55rem!important;font-size:.92rem!important;font-weight:700;font-style:normal;line-height:1.3;letter-spacing:0;text-transform:none;color:#6b7c86}';
 		$css .= '.abh-recent-discuss-track{position:relative;min-width:0}';
 		$css .= '.abh-recent-discuss-prev,.abh-recent-discuss-next{position:absolute;top:96px;z-index:4;display:inline-flex;align-items:center;justify-content:center;width:36px;height:36px;margin:0;padding:0;border:0;border-radius:50%;background:rgba(11,22,32,.86);color:#F4C15A;box-shadow:0 4px 14px rgba(0,0,0,.28);cursor:pointer}';
 		$css .= '.abh-recent-discuss-prev{left:4px}';
@@ -570,11 +569,7 @@ add_action(
 		$css .= '.movie-page-side .abh-recent-discuss-list{gap:8px}';
 		$css .= '.movie-page-side .abh-recent-discuss-card{flex-basis:120px!important;width:120px!important;max-width:120px!important;min-width:120px!important}';
 		$css .= 'html[data-abh-theme="dark"] .abh-recent-discuss-name{color:#eef4f8}';
-		$css .= 'html[data-abh-theme="dark"] .abh-recent-discuss-title{color:#eef4f8}';
-		// The panel's gold stays on its border and the arrows; the quote mark is
-		// part of the sentence, so it wears the heading's colour instead of
-		// reading as an ornament laid on top of it.
-		$css .= 'html[data-abh-theme="dark"] .abh-recent-discuss-title:before{color:#eef4f8}';
+		$css .= 'html[data-abh-theme="dark"] .abh-recent-discuss-title{color:var(--abh-text,#eef4f8)}';
 		$css .= 'html[data-abh-theme="dark"] .abh-recent-discuss-quote,html[data-abh-theme="dark"] .abh-catalog-discuss-copy{color:#9aafbc}';
 		$css .= 'html[data-abh-theme="dark"] .abh-recent-discuss-quote{background:rgba(238,244,248,.07)}';
 		$css .= 'html[data-abh-theme="dark"] .home main .abh-recent-discuss{background:#14222b;border-color:rgba(244,193,90,.32)}';
@@ -585,7 +580,7 @@ add_action(
 		// shortens to two lines to keep the strip a strip.
 		$css .= '@media (max-width:480px){';
 		$css .= '.home main .abh-recent-discuss,.movie-page-side .abh-recent-discuss{padding:13px 14px 10px;border-radius:16px}';
-		$css .= '.abh-recent-discuss-title{font-size:1rem!important;margin:0 0 .5rem!important}';
+		$css .= '.abh-recent-discuss-title{font-size:.92rem!important;margin:0 0 .5rem!important}';
 		$css .= '.abh-recent-discuss-list{gap:8px;padding-bottom:8px!important}';
 		$css .= '.abh-recent-discuss-card{flex:0 0 104px!important;width:104px!important;max-width:104px!important;min-width:104px!important}';
 		$css .= '.movie-page-side .abh-recent-discuss-card{flex:0 0 104px!important;width:104px!important;max-width:104px!important;min-width:104px!important}';

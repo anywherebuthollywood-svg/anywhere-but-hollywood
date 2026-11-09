@@ -1375,7 +1375,9 @@ function abh_library_item_payload( $row ) {
 		'year'       => isset( $row['year'] ) ? (string) $row['year'] : '',
 		'poster'     => isset( $row['poster'] ) ? (string) $row['poster'] : '',
 		'permalink'  => isset( $row['permalink'] ) ? (string) $row['permalink'] : '',
-		'entry_url'  => function_exists( 'abh_library_entry_url' ) ? abh_library_entry_url( $row['id'] ) : '',
+		'entry_url'  => ! empty( $row['permalink'] )
+			? (string) $row['permalink']
+			: ( function_exists( 'abh_library_entry_url' ) ? abh_library_entry_url( $row['id'] ) : '' ),
 		'rating'     => $row['rating'],
 		'notes'      => function_exists( 'abh_unwrap_notes' ) ? abh_unwrap_notes( $row['notes'] ) : $row['notes'],
 		'watched'    => abh_library_row_watched( $row ) === 1,
@@ -1395,7 +1397,8 @@ function abh_library_query_args( $args = array() ) {
 		'sort'      => 'recent',
 		'page'      => 1,
 		'per_page'  => 48,
-		'count_only'=> false,
+		'count_only' => false,
+		'has_journal'=> false,
 	);
 	$args = array_merge( $defaults, is_array( $args ) ? $args : array() );
 	$args['user_id']  = (int) $args['user_id'];
@@ -1434,8 +1437,12 @@ function abh_library_query( $args = array() ) {
 	} elseif ( $args['watched'] === 'saved' ) {
 		$where[] = 'l.queued = 1';
 	}
+	if ( ! empty( $args['has_journal'] ) ) {
+		$where[] = 'l.watched = 1';
+		$where[] = '(l.notes IS NOT NULL AND TRIM(l.notes) <> \'\')';
+	}
 	$sort = $args['sort'];
-	if ( $sort === 'rating-down' || $sort === 'rating-up' ) {
+	if ( empty( $args['has_journal'] ) && ( $sort === 'rating-down' || $sort === 'rating-up' ) ) {
 		$where[] = 'l.rating BETWEEN 1 AND 5';
 	}
 	$q = trim( (string) $args['q'] );
@@ -1475,10 +1482,12 @@ function abh_library_query( $args = array() ) {
 		$order = $sort === 'rating-up'
 			? 'l.rating ASC, l.created_at DESC'
 			: 'l.rating DESC, l.created_at DESC';
+	} elseif ( $sort === 'updated-down' || $sort === 'updated-up' || $sort === 'updated' ) {
+		$order = ( $sort === 'updated-up' )
+			? 'l.updated_at ASC, l.id ASC'
+			: 'l.updated_at DESC, l.id DESC';
 	} elseif ( $sort === 'random' ) {
 		$order = 'RAND()';
-	} elseif ( $sort === 'updated' ) {
-		$order = 'l.updated_at DESC, l.id DESC';
 	} elseif ( $sort === 'queue' ) {
 		$order = 'l.queue_pos ASC, l.created_at DESC, l.id DESC';
 	}

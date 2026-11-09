@@ -91,10 +91,11 @@ function abh_movie_search_markup( $args = array() ) {
 		$form_class .= ' is-header';
 	}
 	$save_library  = ! empty( $args['save_library'] ) && is_user_logged_in();
+	$save_watched  = $save_library && ! empty( $args['save_watched'] );
 	$library_nonce = $save_library ? wp_create_nonce( 'abh_library' ) : '';
 	ob_start();
 	?>
-<form class="<?php echo esc_attr( $form_class ); ?>" id="<?php echo esc_attr( $id ); ?>" role="search" data-ajax="<?php echo esc_url( $ajax ); ?>" data-nonce="<?php echo esc_attr( $nonce ); ?>" data-rest="<?php echo esc_url( $rest ); ?>" data-mode="<?php echo esc_attr( $mode ); ?>" data-library-url="<?php echo esc_url( $library_url ); ?>" data-library-rest="<?php echo esc_url( $lib_rest ); ?>" data-featured-rest="<?php echo esc_url( $feat_rest ); ?>" data-collection-rest="<?php echo esc_url( $coll_rest ); ?>" data-rest-nonce="<?php echo esc_attr( $rest_nonce ); ?>" data-catalog-placeholder="<?php echo esc_attr( $placeholder ); ?>" data-library-placeholder="<?php echo esc_attr( $lib_ph ); ?>" data-featured-placeholder="<?php echo esc_attr( $feat_ph ); ?>" data-collection-placeholder="<?php echo esc_attr( $coll_ph ); ?>" data-catalog-placeholder-mobile="<?php echo esc_attr( $mobile_ph ); ?>" data-library-placeholder-mobile="Search..." data-featured-placeholder-mobile="Search..." data-collection-placeholder-mobile="Search..."<?php echo $save_library ? ' data-save-library="1" data-library-nonce="' . esc_attr( $library_nonce ) . '"' : ''; ?>>
+<form class="<?php echo esc_attr( $form_class ); ?>" id="<?php echo esc_attr( $id ); ?>" role="search" data-ajax="<?php echo esc_url( $ajax ); ?>" data-nonce="<?php echo esc_attr( $nonce ); ?>" data-rest="<?php echo esc_url( $rest ); ?>" data-mode="<?php echo esc_attr( $mode ); ?>" data-library-url="<?php echo esc_url( $library_url ); ?>" data-library-rest="<?php echo esc_url( $lib_rest ); ?>" data-featured-rest="<?php echo esc_url( $feat_rest ); ?>" data-collection-rest="<?php echo esc_url( $coll_rest ); ?>" data-rest-nonce="<?php echo esc_attr( $rest_nonce ); ?>" data-catalog-placeholder="<?php echo esc_attr( $placeholder ); ?>" data-library-placeholder="<?php echo esc_attr( $lib_ph ); ?>" data-featured-placeholder="<?php echo esc_attr( $feat_ph ); ?>" data-collection-placeholder="<?php echo esc_attr( $coll_ph ); ?>" data-catalog-placeholder-mobile="<?php echo esc_attr( $mobile_ph ); ?>" data-library-placeholder-mobile="Search..." data-featured-placeholder-mobile="Search..." data-collection-placeholder-mobile="Search..."<?php echo $save_library ? ' data-save-library="1" data-library-nonce="' . esc_attr( $library_nonce ) . '"' : ''; ?><?php echo $save_watched ? ' data-save-watched="1"' : ''; ?>>
 	<div class="abh-movie-search-sheet">
 		<div class="abh-movie-search-sheet-head">
 			<button type="button" class="abh-movie-search-close">Cancel</button>
@@ -506,6 +507,10 @@ add_action(
         saveBody.set("action", "abh_save_library");
         saveBody.set("nonce", libNonce);
         saveBody.set("tmdb_id", tmdbId);
+        if (form.getAttribute("data-save-watched") === "1") {
+          saveBody.set("watched", "1");
+          saveBody.set("queued", "0");
+        }
         return fetch(ajax, {
           method: "POST",
           credentials: "same-origin",
@@ -610,9 +615,7 @@ add_action(
       var row = items[index];
       if (!row) return;
       if (currentMode() === "library") {
-        // Library rows are entries, not catalog hits: there is nothing to
-        // resolve, and the payload already carries the entry URL.
-        var dest = row.entry_url || "";
+        var dest = row.permalink || row.entry_url || "";
         if (!dest && row.entry_id) {
           var base = form.getAttribute("data-library-url") || "/library/";
           dest = base.replace(/\/?$/, "/") + "entry/" + row.entry_id + "/";

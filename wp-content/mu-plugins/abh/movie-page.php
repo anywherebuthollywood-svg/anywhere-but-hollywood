@@ -851,11 +851,11 @@ function abh_movie_page_journal_markup() {
 		$row = abh_library_enrich( $row );
 	}
 	$edit = $row ? 'Edit' : 'Add';
-	$html  = '<aside class="movie-page-hero-journal" aria-label="Your private journal">';
+	$html  = '<aside class="movie-page-hero-journal" aria-label="Journal">';
 	$html .= '<div class="movie-page-hero-journal-head">';
 	$html .= '<div>';
-	$html .= '<h2 class="movie-page-hero-journal-title">Your journal</h2>';
-	$html .= '<p class="movie-page-hero-journal-lede">Private — only you can see this.</p>';
+	$html .= '<h2 class="movie-page-hero-journal-title">Journal</h2>';
+	$html .= '<p class="movie-page-hero-journal-lede">Private - only you can see this.</p>';
 	$html .= '</div>';
 	$html .= '<button type="button" class="movie-page-hero-journal-edit">' . esc_html( $edit ) . '</button>';
 	$html .= '<button type="button" class="movie-page-hero-journal-cancel" hidden>Cancel</button>';
@@ -1114,10 +1114,10 @@ body.single-movie .poster-hero img.poster-hero-blur,.poster-hero img.poster-hero
 .movie-page-hero-journal .abh-library-journal > button[type="submit"]{flex:0 0 auto;width:100%;margin:0;padding:10px 16px!important;border-radius:999px!important}
 .movie-page-hero-journal .abh-journal-notice,.movie-page-hero-journal .abh-journal-error{font-size:.8rem;line-height:1.3;text-transform:none}
 @media (max-width:1100px){.movie-page-hero.has-aside,.movie-page-hero.has-journal{grid-template-columns:210px minmax(0,1fr)}.movie-page-hero-aside{grid-column:1/-1;border-left:0;border-top:1px solid rgba(201,140,40,.28)}.movie-page-hero-journal{max-height:min(52vh,420px)}}
-.movie-page-hero .poster-hero{position:relative;align-self:start;width:210px!important;max-width:210px;min-height:0!important;height:auto!important;max-height:none!important;aspect-ratio:2/3!important;padding:0;margin:0;background:#0b1620}
-.movie-page-hero .poster-hero img.poster-hero-blur{display:none!important}
-.movie-page-hero .poster-hero img:not(.poster-hero-blur){position:absolute;inset:0;width:100%!important;height:100%!important;max-height:none!important;max-width:none!important;object-fit:cover!important}
-@media (max-width:768px){.movie-page-hero{grid-template-columns:1fr}.movie-page-hero .poster-hero{width:100%!important;max-width:none;min-height:0!important}.movie-page-hero .poster-hero img:not(.poster-hero-blur){object-fit:cover!important}}
+body.single-movie .movie-page-hero .poster-hero,.movie-page-hero .poster-hero{position:relative;display:block!important;align-self:start!important;justify-self:start;width:210px!important;max-width:210px!important;min-width:210px;min-height:0!important;height:315px!important;max-height:315px!important;aspect-ratio:2/3!important;padding:0!important;margin:0;overflow:hidden;background:#0b1620}
+body.single-movie .movie-page-hero .poster-hero img.poster-hero-blur,.movie-page-hero .poster-hero img.poster-hero-blur{display:none!important}
+body.single-movie .movie-page-hero .poster-hero img:not(.poster-hero-blur),.movie-page-hero .poster-hero img:not(.poster-hero-blur){position:absolute!important;inset:0;z-index:1;width:100%!important;height:100%!important;max-height:none!important;max-width:none!important;object-fit:cover!important;box-shadow:none!important}
+@media (max-width:768px){.movie-page-hero{grid-template-columns:1fr}body.single-movie .movie-page-hero .poster-hero,.movie-page-hero .poster-hero{width:100%!important;max-width:none!important;min-width:0;height:auto!important;max-height:none!important}body.single-movie .movie-page-hero .poster-hero img:not(.poster-hero-blur),.movie-page-hero .poster-hero img:not(.poster-hero-blur){object-fit:cover!important}}
 .poster-hero .movie-trailer-play{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);z-index:2;margin:0;padding:0;border:0;background:transparent;cursor:pointer}
 .poster-hero .movie-trailer-badge{display:inline-flex;align-items:center;gap:.5rem;padding:.55rem 1rem;background:rgba(11,22,32,.82);color:#fff;font-weight:700;font-size:.95rem;border-radius:999px;box-shadow:0 2px 12px rgba(0,0,0,.35)}
 .poster-hero .movie-trailer-play:hover .movie-trailer-badge,.poster-hero .movie-trailer-play:focus-visible .movie-trailer-badge{background:rgba(11,22,32,.95)}

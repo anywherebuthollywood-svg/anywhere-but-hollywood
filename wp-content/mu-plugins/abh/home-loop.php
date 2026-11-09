@@ -72,7 +72,7 @@ add_action(
 		if ( ! abh_is_front_movies_query( $query ) ) {
 			return;
 		}
-		echo '<h2 class="abh-home-wrote-title">Movies we wrote about</h2>';
+		echo '<h2 class="abh-home-wrote-title">Movies we\'ve featured</h2>';
 	},
 	6
 );

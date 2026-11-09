@@ -890,6 +890,9 @@ function abh_collection_markup( $user_id = 0 ) {
 		if ( $poster !== '' ) {
 			$html .= '<img src="' . esc_url( $poster ) . '" alt="" loading="lazy" />';
 		}
+		if ( function_exists( 'abh_tmdb_overview_preview_html' ) ) {
+			$html .= abh_tmdb_overview_preview_html( (int) $movie_id );
+		}
 		$html .= '</a><div class="abh-collection-body">';
 		$html .= '<div class="abh-collection-group-head"><h2><a href="' . esc_url( $href ) . '">' . esc_html( $group['title'] ) . '</a></h2>';
 		if ( $group['year'] !== '' ) {

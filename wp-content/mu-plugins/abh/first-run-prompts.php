@@ -3,7 +3,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-define( 'ABH_FIRST_RUN_PROMPT_SLOTS', 10 );
+define( 'ABH_FIRST_RUN_PROMPT_SLOTS', 30 );
 define( 'ABH_FIRST_RUN_PROMPT_PICK', 3 );
 
 function abh_first_run_prompt_defaults() {
@@ -18,13 +18,34 @@ function abh_first_run_prompt_defaults() {
 		'Name a movie you\'d recommend to someone who claims they "don\'t like old movies."',
 		'What\'s your favorite film with a killer soundtrack and almost no plot?',
 		'What\'s a movie where the setting is the main character?',
+		'What\'s your favorite film that never leaves one building?',
+		'Name a movie with a practical creature you still believe in.',
+		'What\'s the best film about a doomed road trip?',
+		'What\'s your favorite movie set in a diner, motel, or rest stop?',
+		'Name a film you\'d watch for one single scene.',
+		'What\'s your favorite movie that was a flop on release?',
+		'What\'s a great film about people stuck together who shouldn\'t be?',
+		'Name a movie with a title sequence you still think about.',
+		'What\'s your favorite film shot in a city that isn\'t New York or L.A.?',
+		'What\'s a movie where the villain is clearly having more fun?',
+		'Name a film you\'d defend to anyone.',
+		'What\'s your favorite movie about a job nobody wants?',
+		'What\'s a great film that feels like a fever dream?',
+		'Name a movie you first saw on late-night TV or a worn-out tape.',
+		'What\'s your favorite film with a fake documentary frame?',
+		'What\'s a movie that taught you a place you\'d never been?',
+		'Name a film where the weather is a character.',
+		'What\'s your favorite movie about a small-town secret?',
+		'What\'s a great film with almost no dialogue?',
+		'Name a movie you\'d put on for someone who only watches superhero films.',
 	);
 }
 
 function abh_first_run_prompt_pool() {
-	$stored = get_option( 'abh_first_run_prompts', null );
-	$out    = array();
-	$i      = 0;
+	$defaults = abh_first_run_prompt_defaults();
+	$stored   = get_option( 'abh_first_run_prompts', null );
+	$out      = array();
+	$i        = 0;
 	if ( is_array( $stored ) ) {
 		foreach ( $stored as $row ) {
 			if ( $i >= ABH_FIRST_RUN_PROMPT_SLOTS ) {
@@ -37,10 +58,20 @@ function abh_first_run_prompt_pool() {
 			$i++;
 		}
 	}
+	if ( count( $out ) < ABH_FIRST_RUN_PROMPT_SLOTS ) {
+		foreach ( $defaults as $question ) {
+			if ( count( $out ) >= ABH_FIRST_RUN_PROMPT_SLOTS ) {
+				break;
+			}
+			if ( ! in_array( $question, $out, true ) ) {
+				$out[] = $question;
+			}
+		}
+	}
 	if ( $out ) {
 		return $out;
 	}
-	return abh_first_run_prompt_defaults();
+	return $defaults;
 }
 
 function abh_first_run_prompt_pick( $count = ABH_FIRST_RUN_PROMPT_PICK ) {
@@ -190,6 +221,7 @@ function abh_library_prompt_card_markup( $question, $args = array() ) {
 				'combo'        => false,
 				'mode'         => 'catalog',
 				'save_library' => true,
+				'save_watched' => true,
 			)
 		)
 		: '';
@@ -264,7 +296,7 @@ function abh_first_run_prompts_markup() {
 		return '';
 	}
 	$html  = '<div class="abh-library-first-run library-empty-guide" data-abh-first-run="1">';
-	$html .= '<p class="abh-library-first-run-lead">Answer a few odd questions. Each title you pick is saved to your library.</p>';
+	$html .= '<p class="abh-library-first-run-lead">Answer a few odd questions. Each title you pick is saved as watched.</p>';
 	$html .= '<ol class="abh-first-run-prompts">';
 	foreach ( $prompts as $i => $question ) {
 		$html .= abh_library_prompt_card_markup(
@@ -389,7 +421,7 @@ add_action(
     if (card) card.classList.add("is-saved");
     if (saved) {
       saved.hidden = false;
-      saved.textContent = "Saved to your library.";
+      saved.textContent = "Saved as watched.";
     }
     window.setTimeout(finishOrNext, 450);
   });

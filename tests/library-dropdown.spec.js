@@ -130,7 +130,7 @@ test.describe('header library search', () => {
     await expect(box.locator('.abh-movie-search-credit-tpl')).toHaveCount(0);
 
     await rows.first().click();
-    await expect(page).toHaveURL(/\/library\/entry\/\d+\/?$/);
+    await expect(page).toHaveURL(/\/movie\//);
     await expect(page.locator('#primary')).toContainText(seeded);
   });
 });

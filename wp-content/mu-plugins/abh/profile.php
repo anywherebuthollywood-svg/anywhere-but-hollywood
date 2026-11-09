@@ -363,8 +363,9 @@ add_action(
 		$css .= ".abh-profile-movies .movie-tile,.abh-profile-tile{float:none!important;width:auto!important;max-width:none!important}";
 		$css .= ".abh-library-pins{display:flex;flex-direction:column;align-items:stretch;width:100%;max-width:100%;min-width:0}";
 		$css .= ".abh-pinboard-toolbar{display:flex;flex-wrap:wrap;align-items:center;gap:.45rem .55rem;margin:0 0 .85rem}";
-		$css .= ".abh-library-pins.is-editing .abh-profile-collage-wrap{margin:.35rem auto 1rem}";
-		$css .= ".abh-library-pins.is-page .abh-profile-collage-wrap{position:relative;width:100%;max-width:min(100%,42rem);aspect-ratio:100/var(--abh-view-h,var(--abh-board-h,38.049));margin:0 auto;border:1px solid rgba(201,140,40,.22);border-radius:16px;overflow:hidden;background:rgba(22,33,41,.12);box-shadow:0 14px 42px rgba(0,0,0,.28)}";
+		$css .= ".abh-library-pins.is-editing .abh-profile-collage-wrap{margin:.35rem auto 1rem;width:100%;max-width:none;overflow:hidden;border-radius:16px}";
+		$css .= ".abh-library-pins.is-editing .abh-profile-collage{width:100%;max-width:none;margin-inline:0}";
+		$css .= ".abh-library-pins.is-page .abh-profile-collage-wrap{position:relative;width:100%;max-width:none;aspect-ratio:100/var(--abh-view-h,var(--abh-board-h,38.049));margin:0 auto;border:1px solid rgba(201,140,40,.22);border-radius:16px;overflow:hidden;background:rgba(22,33,41,.12);box-shadow:0 14px 42px rgba(0,0,0,.28)}";
 		$css .= ".abh-library-pins.is-page .abh-profile-collage{position:absolute;left:0;top:0;width:100%;max-width:none;aspect-ratio:100/var(--abh-board-h,38.049);border:0;border-radius:0;background:transparent;box-shadow:none;overflow:visible}";
 		$css .= ".abh-profile-shelf{margin:0 0 .85rem;display:block;width:100%;max-width:100%;min-width:0}";
 		$css .= ".abh-profile-shelf h2.abh-profile-shelf-head{display:flex!important;flex-direction:row;flex-wrap:wrap;align-items:center;gap:.5rem .75rem;width:100%!important;max-width:100%;margin:0 0 8px;float:none!important;font-size:1.05rem}";
@@ -378,6 +379,8 @@ add_action(
 		$css .= ".abh-profile-shelf-item.is-owner{cursor:grab;touch-action:none;user-select:none}";
 		$css .= ".abh-profile-shelf-item.is-owner .abh-profile-shelf-face{cursor:grab}";
 		$css .= ".abh-profile-shelf-item.is-dragging,.abh-profile-shelf-item.is-dragging .abh-profile-shelf-face{cursor:grabbing}";
+		$css .= ".abh-profile-drag-ghost{position:fixed;z-index:100040;margin:0;padding:0;border:0;border-radius:4px;overflow:hidden;pointer-events:none;box-shadow:0 14px 32px rgba(0,0,0,.45);opacity:.94}";
+		$css .= ".abh-profile-drag-ghost img{display:block;width:100%;height:100%;object-fit:cover}";
 		$css .= ".abh-profile-shelf-face{cursor:zoom-in}";
 		$css .= ".abh-profile-shelf-face,.abh-profile-shelf-face img{display:block;width:100%;aspect-ratio:2/3;object-fit:cover;border-radius:8px;background:#162129}";
 		$css .= ".abh-profile-shelf-item.is-still .abh-profile-shelf-face,.abh-profile-shelf-item.is-still .abh-profile-shelf-face img{aspect-ratio:16/9}";
@@ -448,16 +451,23 @@ add_action(
 		$css .= ".abh-profile-pin-face,.abh-profile-pin-face img{display:block;width:100%;height:100%;object-fit:cover;border-radius:4px;box-shadow:0 8px 22px rgba(0,0,0,.28);color:inherit;text-decoration:none}";
 		$css .= ".abh-profile-collage.is-editing .abh-profile-pin{cursor:grab}";
 		$css .= ".abh-profile-collage.is-editing .abh-profile-pin-face{pointer-events:none}";
+		$css .= "body.abh-profile h1,body.abh-profile h2,body.abh-profile h3,body.abh-profile h4{float:none!important;display:block!important;width:auto!important;max-width:100%;clear:none}";
 		$css .= ".abh-profile-actions{display:flex;flex-wrap:wrap;align-items:center;gap:.6rem 1rem;margin:.55rem 0 0}";
-		$css .= ".abh-profile-edit-link{display:inline;margin:0;padding:0;border:0;background:none;color:#5c6f7c;text-decoration:underline;text-underline-offset:2px;font-weight:600;font-size:.85rem}";
+		$css .= ".abh-profile-edit-link{display:inline-block;margin:0;padding:0;border:0;background:none;color:#5c6f7c;text-decoration:underline;text-underline-offset:2px;font-weight:600;font-size:.85rem;white-space:nowrap;writing-mode:horizontal-tb}";
 		$css .= ".abh-profile-edit-link:hover,.abh-profile-edit-link:focus{background:none;color:#C98C28}";
-		$css .= ".abh-profile-hero.has-board{position:relative;width:100%;margin:0 0 1.75rem;overflow:visible}";
-		$css .= ".abh-profile-hero.has-board .abh-profile-collage-wrap{position:relative;z-index:1;width:100%;max-width:none;margin:0;aspect-ratio:100/var(--abh-view-h,38.049);max-height:none;border-radius:16px;overflow:hidden;background:#162129}";
+		$css .= ".abh-profile-hero.has-board{display:flex;flex-direction:column;align-items:stretch;position:relative;width:100%;margin:0 0 1.75rem;overflow:hidden;border-radius:16px;background:#162129}";
+		$css .= ".abh-profile-hero.has-board .abh-profile-collage-wrap{position:relative;z-index:1;width:100%;max-width:none;margin:0;aspect-ratio:100/var(--abh-view-h,38.049);max-height:none;border-radius:0;overflow:hidden;background:#162129}";
 		$css .= ".abh-profile-hero.has-board .abh-profile-collage{position:absolute;left:0;top:0;width:100%;max-width:none;height:auto;aspect-ratio:100/var(--abh-board-h,38.049);border:0;border-radius:0;background:transparent;overflow:visible;transform:translateY(calc(var(--abh-frame-y, 0) * -1%))}";
-		$css .= ".abh-profile-hero.has-board .abh-profile-head{position:relative;z-index:2;margin:1rem 0 0;padding:0;align-items:flex-start;background:none}";
-		$css .= ".abh-profile-hero.has-board .abh-profile-avatar img{width:96px;height:96px;border:0;box-shadow:none}";
+		$css .= ".abh-profile-hero.has-board .abh-profile-head{display:flex!important;flex-direction:row;flex-wrap:nowrap;align-items:center;gap:16px;position:relative;z-index:2;width:100%;max-width:100%;margin:0;padding:14px 18px 16px;float:none!important;background:transparent}";
+		$css .= ".abh-profile-hero.has-board .abh-profile-avatar{flex:0 0 auto;float:none!important}";
+		$css .= ".abh-profile-hero.has-board .abh-profile-avatar img{width:72px;height:72px;border:0;box-shadow:none}";
+		$css .= ".abh-profile-hero.has-board .abh-profile-identity{display:flex;flex:1 1 auto;flex-direction:row;flex-wrap:wrap;align-items:center;gap:.35rem 1rem;min-width:0;float:none!important}";
+		$css .= ".abh-profile-hero.has-board .abh-profile-name{margin:0;float:none!important;width:auto!important}";
+		$css .= ".abh-profile-hero.has-board .abh-profile-actions{margin:0 0 0 auto;float:none!important;flex:0 0 auto}";
 		$css .= ".abh-profile-hero.has-board .abh-profile-pin-face{box-shadow:none}";
-		$css .= "@media (max-width:640px){.abh-profile-hero.has-board .abh-profile-avatar img{width:72px;height:72px}}";
+		$css .= "@media (max-width:640px){.abh-profile-hero.has-board .abh-profile-avatar img{width:56px;height:56px}.abh-profile-hero.has-board .abh-profile-head{flex-wrap:wrap}}";
+		$css .= ".abh-profile-col-side:empty{display:none}";
+		$css .= ".abh-profile-columns:has(.abh-profile-col-side:empty){grid-template-columns:minmax(0,1fr)}";
 		$css .= ".abh-profile-activity{margin:0 0 1.75rem}";
 		$css .= ".abh-profile-activity h2{margin:0 0 8px;font-size:1.2rem}";
 		$css .= ".abh-profile-activity-list{list-style:none;margin:0;padding:0}";
@@ -488,7 +498,7 @@ add_action(
 		$css .= ".abh-profile-pin-tools.is-open{display:flex}";
 		$css .= ".abh-profile-pin-tools button{appearance:none;-webkit-appearance:none;display:inline-flex;align-items:center;justify-content:center;margin:0;width:26px;height:26px;padding:0;border:0;border-radius:5px;background:#162129;color:#fff;font:inherit;font-size:.85rem;font-weight:700;line-height:1;cursor:pointer}";
 		$css .= ".abh-profile-pin-tools svg{display:block;width:14px;height:14px}";
-		wp_register_style( "abh-profile", false, array(), "5.6" );
+		wp_register_style( "abh-profile", false, array(), "5.9" );
 		wp_enqueue_style( "abh-profile" );
 		wp_add_inline_style( "abh-profile", $css );
 	},
@@ -734,6 +744,9 @@ function abh_profile_movies_markup( $user ) {
 		}
 		if ( $poster !== "" ) {
 			$html .= '<img src="' . $poster . '" alt="' . esc_attr( $label ) . '" loading="lazy" />';
+		}
+		if ( function_exists( "abh_tmdb_overview_preview_html" ) ) {
+			$html .= abh_tmdb_overview_preview_html( 0, isset( $row["tmdb"] ) ? (string) $row["tmdb"] : "" );
 		}
 		$html .= $href !== "" ? "</a>" : "</span>";
 		$html .= '<div class="abh-profile-tile-meta">';

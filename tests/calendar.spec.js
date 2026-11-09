@@ -206,7 +206,7 @@ test.describe('library calendar', { tag: '@local' }, () => {
     await expect(cell).toHaveClass(/is-filled/);
     await expect(cell.locator('.abh-log-cal-item')).toContainText(title);
     await cell.locator('.abh-log-cal-item .abh-log-cal-name').click();
-    await expect(page).toHaveURL(/\/library\/entry\/\d+\/?$/);
+    await expect(page).toHaveURL(/\/movie\//);
     await expect(page.locator('#primary')).toContainText(title);
   });
 
@@ -267,12 +267,12 @@ test.describe('library calendar', { tag: '@local' }, () => {
     await expect(pop).toBeVisible();
 
     await popItems.filter({ hasText: otherTitle }).locator('.abh-log-cal-name').click();
-    await expect(page).toHaveURL(/\/library\/entry\/\d+\/?$/);
+    await expect(page).toHaveURL(/\/movie\//);
     await expect(page.locator('#primary')).toContainText(otherTitle);
 
     await openCalendar(page);
     await cell.locator('.abh-log-cal-item .abh-log-cal-name').click();
-    await expect(page).toHaveURL(/\/library\/entry\/\d+\/?$/);
+    await expect(page).toHaveURL(/\/movie\//);
     await expect(page.locator('#primary')).toContainText(shownTitle);
   });
 

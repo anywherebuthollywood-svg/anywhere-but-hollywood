@@ -564,8 +564,8 @@ function abh_movie_more_like_this_markup( $movie_id = 0 ) {
 	}
 	$open   = array_slice( $ids, 0, 6 );
 	$locked = is_user_logged_in() ? array() : array_slice( $ids, 6, 3 );
-	$html   = '<section class="abh-more-like" aria-label="Movies we wrote about">';
-	$html  .= '<h2 class="abh-more-like-title">Movies we wrote about</h2>';
+	$html   = '<section class="abh-more-like" aria-label="Related movies we\'ve featured">';
+	$html  .= '<h2 class="abh-more-like-title">Related movies we\'ve featured</h2>';
 	$html  .= '<ul class="abh-more-like-list">';
 	foreach ( $open as $id ) {
 		$label  = function_exists( 'abh_claude_movie_label_parts' ) ? abh_claude_movie_label_parts( $id ) : array( 'title' => get_the_title( $id ), 'year' => '' );
