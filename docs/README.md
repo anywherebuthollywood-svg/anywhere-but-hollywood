@@ -62,6 +62,14 @@ about a film.
   score applied to a member rather than a new model; and the four things the
   Playwright spec proves, including that a planted note token appears nowhere in
   the page or the REST payload.
+- **[memory-and-scaling.md](memory-and-scaling.md)** — what a request actually
+  costs, and where the site breaks as it grows: what "256 MB" really is (a
+  per-process ceiling, of which the coldest ordinary page uses 34 MB), the
+  correction that the "More Like This" ranker reads the 327 writeups and not the
+  catalogue, the two ceilings the code does have and what drives each, two
+  refresh crons that need 250 days for a cycle at ten thousand films, a 462 MB
+  offers table that has never deleted a row, and the three user lookups with no
+  index underneath them.
 
 ## Status
 
@@ -83,6 +91,12 @@ The two TMDB records travel with the writeup work they came out of, which is on
 and the borrowing check both live.
 `tmdb-prose-audit.md` is the exception: a record of what was measured, not a
 proposal.
+
+`memory-and-scaling.md` is the same kind of record, and it is written down
+rather than remembered because the first version of it was wrong: it charged
+the film page for a whole-catalogue scan that the page never runs. The numbers
+it carries now are read from the database and the running site, which is what
+makes them worth re-reading before the next estimate.
 
 ## Why these live here
 

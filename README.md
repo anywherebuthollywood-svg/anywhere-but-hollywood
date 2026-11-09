@@ -7,7 +7,7 @@ Tracked paths:
 - `wp-content/mu-plugins/abh-site.php`
 - `wp-content/mu-plugins/abh/` (library, movie pages, JustWatch/TMDB providers, update guards)
 - `wp-content/mu-plugins/abh/exports/` (Additional CSS, Formidable view 7325, WPCode dumps)
-- `docs/` (ingestion and editorial architecture decision records — no code)
+- `docs/` (ingestion, editorial and scaling decision records — no code)
 - `tests/` + `playwright.config.js` (Playwright end-to-end suite; `package.json` pins `@playwright/test`)
 
 Do not commit `wp-config.php`, Kinsta mu-plugins, uploads, or third-party plugins/themes.
