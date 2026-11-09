@@ -90,6 +90,194 @@ if ( $action === 'reset' ) {
 	return;
 }
 
+function abh_test_env_int( $name, $fallback ) {
+	$raw = getenv( $name );
+	if ( $raw === false || trim( (string) $raw ) === '' ) {
+		return (int) $fallback;
+	}
+	return (int) $raw;
+}
+
+function abh_test_env_text( $name, $fallback = '' ) {
+	$raw = getenv( $name );
+	return ( $raw === false || trim( (string) $raw ) === '' ) ? $fallback : (string) $raw;
+}
+
+/**
+ * Published films whose slug is a TMDB id: the writeups that the library rows
+ * and the pinboard pins are both built from.
+ */
+function abh_test_movie_rows( $limit ) {
+	global $wpdb;
+	$rows = $wpdb->get_results(
+		$wpdb->prepare(
+			"SELECT ID, post_name FROM {$wpdb->posts}
+			WHERE post_type = 'movie' AND post_status = 'publish' AND post_name REGEXP '^[0-9]+$'
+			ORDER BY ID DESC LIMIT %d",
+			max( 1, (int) $limit )
+		)
+	);
+	return is_array( $rows ) ? $rows : array();
+}
+
+function abh_test_member_by_login( $login ) {
+	$user = get_user_by( 'login', $login );
+	return $user ? (int) $user->ID : 0;
+}
+
+// Seeds library rows so the journal index, Next up and the pinboard have
+// something real to draw. Notes are the flag the journal index filters on.
+if ( $action === 'library-seed' ) {
+	if ( ! function_exists( 'abh_library_save' ) ) {
+		echo "\nABH_JSON:" . wp_json_encode( array( 'error' => 'Library store is unavailable.' ) ) . "\n";
+		return;
+	}
+	$login   = abh_test_env_text( 'ABH_TEST_LOGIN', 'abhplay1' );
+	$user_id = abh_test_member_by_login( $login );
+	if ( $user_id < 1 ) {
+		echo "\nABH_JSON:" . wp_json_encode( array( 'error' => 'No member ' . $login ) ) . "\n";
+		return;
+	}
+	$want    = abh_test_env_int( 'ABH_ROWS', 2 );
+	$watched = abh_test_env_int( 'ABH_WATCHED', 0 );
+	$rating  = abh_test_env_int( 'ABH_RATING', 0 );
+	$notes   = abh_test_env_text( 'ABH_NOTES' );
+	$dates   = array( '2024-05-04', '2023-11-18', '2022-07-09', '2021-03-27' );
+	$made    = array();
+	foreach ( abh_test_movie_rows( max( 4, $want * 3 ) ) as $row ) {
+		if ( count( $made ) >= $want ) {
+			break;
+		}
+		$data = array(
+			'tmdb_id' => (string) $row->post_name,
+			'watched' => $watched ? 1 : 0,
+			'rating'  => $rating,
+		);
+		if ( $notes !== '' ) {
+			$data['notes'] = $notes . ' ' . ( count( $made ) + 1 );
+		}
+		if ( $watched ) {
+			$data['watched_at'] = $dates[ count( $made ) % count( $dates ) ];
+		}
+		$saved = abh_library_save( $user_id, $data );
+		if ( is_wp_error( $saved ) ) {
+			echo "\nABH_JSON:" . wp_json_encode( array( 'error' => $saved->get_error_message() ) ) . "\n";
+			return;
+		}
+		$saved  = function_exists( 'abh_library_enrich' ) ? abh_library_enrich( $saved ) : $saved;
+		$made[] = array(
+			'id'         => (int) $saved['id'],
+			'tmdb_id'    => (string) $row->post_name,
+			'title'      => isset( $saved['title'] ) ? (string) $saved['title'] : '',
+			'year'       => isset( $saved['year'] ) ? (string) $saved['year'] : '',
+			'notes'      => isset( $saved['notes'] ) ? (string) $saved['notes'] : '',
+			'watched_at' => isset( $saved['watched_at'] ) ? (string) $saved['watched_at'] : '',
+		);
+	}
+	echo "\nABH_JSON:" . wp_json_encode( array( 'user_id' => $user_id, 'rows' => $made ) ) . "\n";
+	return;
+}
+
+// Pins films onto the member's board. ABH_PLACED of them land on the board and
+// the rest wait on the shelf, which is the state the editor's tools act on.
+if ( $action === 'collage-seed' ) {
+	if ( ! function_exists( 'abh_profile_collage_add' ) || ! function_exists( 'abh_profile_collage_set_placed' ) ) {
+		echo "\nABH_JSON:" . wp_json_encode( array( 'error' => 'The pinboard is unavailable.' ) ) . "\n";
+		return;
+	}
+	$login   = abh_test_env_text( 'ABH_TEST_LOGIN', 'abhplay1' );
+	$user_id = abh_test_member_by_login( $login );
+	if ( $user_id < 1 ) {
+		echo "\nABH_JSON:" . wp_json_encode( array( 'error' => 'No member ' . $login ) ) . "\n";
+		return;
+	}
+	$want     = abh_test_env_int( 'ABH_PINS', 3 );
+	$place    = abh_test_env_int( 'ABH_PLACED', 0 );
+	$rows     = abh_test_env_int( 'ABH_LIBRARY', 0 );
+	$width    = abh_test_env_int( 'ABH_PIN_W', 18 );
+	$tmdb_ids = array();
+	$library  = array();
+	// ABH_PINS=0 asks for a board the member has saved with nothing on it. A
+	// member who has never saved a board is shown one built from their library,
+	// so "no pins" has to be written down rather than left unsaid.
+	if ( $want < 1 ) {
+		abh_profile_collage_write( $user_id, array() );
+	}
+	foreach ( abh_test_movie_rows( max( 6, $want * 3 ) ) as $row ) {
+		if ( count( $tmdb_ids ) >= $want ) {
+			break;
+		}
+		$tmdb = (string) $row->post_name;
+		// A library row first: it is what names the pin for a visitor's tooltip
+		// and what "Pull Library Images" reads.
+		if ( count( $library ) < $rows && function_exists( 'abh_library_save' ) ) {
+			// A row may already be there from library-seed: reuse it rather than
+			// letting the unique key answer with a database error.
+			$saved = function_exists( 'abh_library_get_by_tmdb' ) ? abh_library_get_by_tmdb( $user_id, $tmdb ) : null;
+			if ( ! $saved ) {
+				$saved = abh_library_save( $user_id, array( 'tmdb_id' => $tmdb, 'watched' => 1, 'watched_at' => '2024-05-04' ) );
+			}
+			if ( $saved && ! is_wp_error( $saved ) ) {
+				$library[] = $tmdb;
+			}
+		}
+		$added = abh_profile_collage_add( $user_id, $tmdb );
+		if ( is_wp_error( $added ) || ! empty( $added['already'] ) ) {
+			continue;
+		}
+		$tmdb_ids[] = $tmdb;
+	}
+	$pins = abh_profile_collage_read( $user_id );
+	foreach ( $pins as $i => $pin ) {
+		if ( $i >= $place ) {
+			break;
+		}
+		abh_profile_collage_set_placed( $user_id, $pin['id'], true, 4 + $i * ( $width + 2 ), 6 + $i * 4, $width );
+	}
+	$frame = getenv( 'ABH_FRAME_Y' );
+	$board = getenv( 'ABH_BOARD_H' );
+	if ( ( $frame !== false && $frame !== '' ) || ( $board !== false && $board !== '' ) ) {
+		abh_profile_collage_write(
+			$user_id,
+			abh_profile_collage_read( $user_id ),
+			$frame === false || $frame === '' ? null : (float) $frame,
+			$board === false || $board === '' ? null : (float) $board
+		);
+	}
+	$show = abh_profile_collage_resolve( $user_id, abh_profile_collage_read( $user_id ) );
+	$out  = array(
+		'user_id'  => $user_id,
+		'total'    => count( $show ),
+		'placed'   => 0,
+		'shelf'    => 0,
+		'tmdb_ids' => $tmdb_ids,
+		'library'  => $library,
+		'titles'   => array(),
+	);
+	foreach ( $show as $pin ) {
+		$out[ empty( $pin['placed'] ) ? 'shelf' : 'placed' ]++;
+		$out['titles'][] = $pin['title'];
+	}
+	echo "\nABH_JSON:" . wp_json_encode( $out ) . "\n";
+	return;
+}
+
+// One admin-written prompt, stored the way the settings screen stores it, so a
+// spec can read the signup rotation for it. No ABH_PROMPT puts the defaults
+// back.
+if ( $action === 'prompts-set' ) {
+	$text = abh_test_env_text( 'ABH_PROMPT' );
+	if ( $text === '' ) {
+		delete_option( 'abh_first_run_prompts' );
+		echo "\nABH_JSON:" . wp_json_encode( array( 'cleared' => true ) ) . "\n";
+		return;
+	}
+	update_option( 'abh_first_run_prompts', array( sanitize_text_field( $text ) ), false );
+	$pool = function_exists( 'abh_first_run_prompt_pool' ) ? abh_first_run_prompt_pool() : array();
+	echo "\nABH_JSON:" . wp_json_encode( array( 'prompt' => $text, 'pool' => count( $pool ), 'first' => $pool ? $pool[0] : '' ) ) . "\n";
+	return;
+}
+
 if ( $action === 'release' ) {
 	global $wpdb;
 	$when     = gmdate( 'Y-m-d H:i:s', time() - 120 );

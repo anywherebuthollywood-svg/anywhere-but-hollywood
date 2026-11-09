@@ -789,7 +789,7 @@ function abh_profile_collage_shelf_markup( $user ) {
 		$html .= '<button type="button" class="abh-profile-shelf-add-selected" hidden>Add selected</button>';
 	}
 	$html .= '</h2>';
-	$html .= '<p class="abh-profile-empty"' . ( $shelf ? ' hidden' : '' ) . '>Nothing pinned yet.</p>';
+	$html .= '<p class="abh-profile-empty"' . ( $shelf ? ' hidden' : '' ) . '>Nothing on the shelf yet.</p>';
 	$html .= '<div class="abh-profile-shelf-list">';
 	foreach ( $shelf as $pin ) {
 		$html .= abh_profile_collage_shelf_item_html( $pin, $owner );

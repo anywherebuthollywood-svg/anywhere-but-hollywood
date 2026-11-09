@@ -1,0 +1,376 @@
+const { test, expect } = require('@playwright/test');
+const { newAbhContext, signIn, tap } = require('./support/nav');
+const { execFileSync } = require('node:child_process');
+
+const MEMBER = 'abhplay1';
+const OTHER = 'abhplay2';
+let socialWas = '0';
+
+function wp(action, env = {}) {
+  const output = execFileSync(
+    'docker',
+    [
+      'exec',
+      '-e',
+      `ABH_TEST_ACTION=${action}`,
+      ...Object.entries(env).flatMap(([key, value]) => ['-e', `${key}=${value}`]),
+      'devkinsta_fpm',
+      'wp',
+      '--allow-root',
+      '--path=/www/kinsta/public/anywherebuthollywood',
+      'eval-file',
+      '/www/kinsta/public/anywherebuthollywood/tests/support/members.php',
+    ],
+    { encoding: 'utf8' }
+  );
+  const line = output.split('\n').find((row) => row.startsWith('ABH_JSON:'));
+  if (!line) {
+    throw new Error(output);
+  }
+  return JSON.parse(line.slice('ABH_JSON:'.length));
+}
+
+function seed(env) {
+  const result = wp('collage-seed', env);
+  if (result.error) {
+    throw new Error(result.error);
+  }
+  return result;
+}
+
+test.describe('pinboard', () => {
+  test.describe.configure({ mode: 'serial' });
+  test.setTimeout(60_000);
+
+  test.beforeAll(() => {
+    const result = wp('ensure');
+    if (result.error) {
+      throw new Error(result.error);
+    }
+    socialWas = result.social || '0';
+  });
+
+  test.afterAll(() => {
+    wp('cleanup', { ABH_SOCIAL_WAS: socialWas });
+  });
+
+  test.beforeEach(() => {
+    wp('reset');
+  });
+
+  test('a shelf poster opens a lightbox that walks the shelf and closes on Escape', async ({ page }) => {
+    const seeded = seed({ ABH_PINS: 2, ABH_PLACED: 0, ABH_LIBRARY: 2 });
+    expect(seeded.shelf).toBe(2);
+
+    await signIn(page, MEMBER);
+    await page.goto('/library/?tab=pinboard&edit=1');
+
+    const items = page.locator('.abh-profile-shelf-item');
+    await expect(items).toHaveCount(2);
+    await expect(page.locator('.abh-profile-shelf-count')).toHaveText('2 of 100');
+
+    const light = page.locator('#abh-shelf-lightbox');
+    await expect(light).toBeHidden();
+
+    await tap(items.first().locator('.abh-profile-shelf-face'));
+    await expect(light).toBeVisible();
+
+    // The lightbox swaps the grid size segment for the original: a thumbnail's
+    // crop is not the picture the reader asked to see.
+    const image = light.locator('.abh-lightbox-img');
+    await expect(image).toHaveAttribute('src', /\/original\//);
+    const first = await image.getAttribute('src');
+    await expect(image).toHaveAttribute('alt', seeded.titles[0]);
+
+    // Two posters on the shelf means both arrows are live.
+    const prev = light.getByRole('button', { name: 'Previous' });
+    const next = light.getByRole('button', { name: 'Next' });
+    await expect(prev).toBeVisible();
+    await expect(next).toBeVisible();
+
+    await tap(next);
+    await expect.poll(async () => image.getAttribute('src')).not.toBe(first);
+    await expect(image).toHaveAttribute('alt', seeded.titles[1]);
+
+    // The shelf is a ring: stepping past the last poster comes back to the first.
+    await tap(next);
+    await expect(image).toHaveAttribute('src', first);
+    await tap(prev);
+    await expect(image).toHaveAttribute('alt', seeded.titles[1]);
+
+    await page.keyboard.press('Escape');
+    await expect(light).toBeHidden();
+    await expect(page.locator('body')).not.toHaveCSS('overflow', 'hidden');
+  });
+
+  test('a poster dropped on the board lands where the pointer let go and stays there', async ({ page }) => {
+    seed({ ABH_PINS: 1, ABH_PLACED: 0, ABH_LIBRARY: 1 });
+
+    await signIn(page, MEMBER);
+    await page.goto('/library/?tab=pinboard&edit=1');
+
+    const shelfItem = page.locator('.abh-profile-shelf-item').first();
+    await expect(shelfItem).toBeVisible();
+    const board = page.locator('.abh-profile-collage');
+    await board.scrollIntoViewIfNeeded();
+
+    const itemBox = await shelfItem.boundingBox();
+    const boardBox = await board.boundingBox();
+    expect(itemBox).toBeTruthy();
+    expect(boardBox).toBeTruthy();
+
+    // The first move is straight down: the shelf reads a sideways drag as a
+    // scroll of its own strip, so a diagonal drag can be taken for one.
+    const dropX = boardBox.x + boardBox.width * 0.4;
+    const dropY = boardBox.y + boardBox.height * 0.35;
+    const wantedX = ((dropX - boardBox.x) / boardBox.width) * 100;
+    const wantedY = ((dropY - boardBox.y) / boardBox.height) * 100;
+    await page.mouse.move(itemBox.x + itemBox.width / 2, itemBox.y + itemBox.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(itemBox.x + itemBox.width / 2, itemBox.y + itemBox.height / 2 + 40, { steps: 4 });
+    await page.mouse.move(dropX, dropY, { steps: 8 });
+    await page.mouse.up();
+
+    const pin = page.locator('.abh-profile-pin').first();
+    await expect(pin).toBeVisible({ timeout: 15_000 });
+    await expect(page.locator('.abh-profile-shelf-item')).toHaveCount(0);
+    await expect(page.locator('.abh-profile-shelf-count')).toHaveText('1 of 100');
+
+    // The poster is centred on the point the pointer let go. Read the pin and
+    // the board in one pass: dropping a poster out of the shelf shortens the
+    // page, so a box measured before the drop is a box measured on another
+    // scroll position.
+    const placed = await page.evaluate(() => {
+      const boardEl = document.querySelector('.abh-profile-collage');
+      const pinEl = document.querySelector('.abh-profile-pin');
+      const boardRect = boardEl.getBoundingClientRect();
+      const pinRect = pinEl.getBoundingClientRect();
+      return {
+        x: ((pinRect.left + pinRect.width / 2 - boardRect.left) / boardRect.width) * 100,
+        y: ((pinRect.top + pinRect.height / 2 - boardRect.top) / boardRect.height) * 100,
+      };
+    });
+    expect(Math.abs(placed.x - wantedX)).toBeLessThan(2);
+    expect(Math.abs(placed.y - wantedY)).toBeLessThan(4);
+
+    const x = Number(await pin.getAttribute('data-x'));
+    const y = Number(await pin.getAttribute('data-y'));
+    await tap(page.getByRole('button', { name: 'Save' }));
+    await expect(page.getByRole('link', { name: 'Edit', exact: true })).toBeVisible();
+
+    // Save is what makes the drop a fact: a fresh page reads it back.
+    await page.goto('/members/abhplay1/');
+    const saved = page.locator('.abh-profile-pin');
+    await expect(saved).toHaveCount(1);
+    expect(Math.abs(Number(await saved.getAttribute('data-x')) - x)).toBeLessThan(0.5);
+    expect(Math.abs(Number(await saved.getAttribute('data-y')) - y)).toBeLessThan(0.5);
+  });
+
+  test('the board holds its place when the shelf empties and fills', async ({ page }) => {
+    seed({ ABH_PINS: 1, ABH_PLACED: 0, ABH_LIBRARY: 1 });
+
+    await signIn(page, MEMBER);
+    await page.goto('/library/?tab=pinboard&edit=1');
+
+    const board = page.locator('.abh-profile-collage');
+    await board.scrollIntoViewIfNeeded();
+    const shelfItem = page.locator('.abh-profile-shelf-item').first();
+    await expect(shelfItem).toBeVisible();
+
+    // The board and the shelf strip are measured in the document's own
+    // coordinates: emptying the shelf changes the page's height, so a viewport
+    // box read before the change is a box read at another scroll offset.
+    const measure = () =>
+      page.evaluate(() => {
+        const boardEl = document.querySelector('.abh-profile-collage');
+        const listEl = document.querySelector('.abh-profile-shelf-list');
+        return {
+          boardDocTop: Math.round(boardEl.getBoundingClientRect().top + window.scrollY),
+          stripH: Math.round(listEl.getBoundingClientRect().height),
+        };
+      });
+
+    const before = await measure();
+
+    const itemBox = await shelfItem.boundingBox();
+    const boardBox = await board.boundingBox();
+    await page.mouse.move(itemBox.x + itemBox.width / 2, itemBox.y + itemBox.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(itemBox.x + itemBox.width / 2, itemBox.y + itemBox.height / 2 + 40, { steps: 4 });
+    await page.mouse.move(boardBox.x + boardBox.width * 0.4, boardBox.y + boardBox.height * 0.4, { steps: 8 });
+    await page.mouse.up();
+    await expect(page.locator('.abh-profile-pin')).toHaveCount(1);
+    await expect(page.locator('.abh-profile-shelf-item')).toHaveCount(0);
+
+    // The shelf is empty now. The board sits under it, so a strip that collapses
+    // to nothing would drag the board — and the poster just dropped on it — out
+    // from under the pointer that let go.
+    const emptied = await measure();
+    expect(Math.abs(emptied.boardDocTop - before.boardDocTop)).toBeLessThan(2);
+    expect(Math.abs(emptied.stripH - before.stripH)).toBeLessThan(2);
+
+    // Shelving the pin again fills the strip, and the board still must not move.
+    await tap(page.locator('.abh-profile-pin').first());
+    await tap(page.locator('.abh-profile-pin-tools').getByRole('button', { name: 'Put back on shelf' }));
+    await expect(page.locator('.abh-profile-shelf-item')).toHaveCount(1);
+
+    const refilled = await measure();
+    expect(Math.abs(refilled.boardDocTop - before.boardDocTop)).toBeLessThan(2);
+    expect(Math.abs(refilled.stripH - before.stripH)).toBeLessThan(2);
+  });
+
+  test('an empty shelf says the shelf is empty, not the board', async ({ page }) => {
+    seed({ ABH_PINS: 2, ABH_PLACED: 2, ABH_LIBRARY: 2 });
+
+    await signIn(page, MEMBER);
+    await page.goto('/library/?tab=pinboard&edit=1');
+
+    await expect(page.locator('.abh-profile-pin')).toHaveCount(2);
+    await expect(page.locator('.abh-profile-shelf-item')).toHaveCount(0);
+
+    // The message belongs to the shelf and shares the strip's row, so it must
+    // not read as a claim about the board above it, which the reader can see is
+    // holding two pins.
+    const empty = page.locator('.abh-profile-shelf .abh-profile-empty');
+    await expect(empty).toBeVisible();
+    await expect(empty).toHaveText('Nothing on the shelf yet.');
+    await expect(empty).not.toContainText(/nothing pinned/i);
+    // ...and it takes no room of its own: the strip below it is not pushed down.
+    const rows = await page.evaluate(() => {
+      const shelf = document.querySelector('.abh-profile-shelf');
+      const list = document.querySelector('.abh-profile-shelf-list');
+      const note = document.querySelector('.abh-profile-shelf .abh-profile-empty');
+      return {
+        shelfH: Math.round(shelf.getBoundingClientRect().height),
+        listH: Math.round(list.getBoundingClientRect().height),
+        noteH: Math.round(note.getBoundingClientRect().height),
+      };
+    });
+    // Heading, then one poster's worth of strip: the note overlays that strip.
+    expect(rows.shelfH - rows.listH).toBeLessThan(40);
+    expect(rows.noteH).toBeLessThan(rows.listH);
+  });
+
+  test('the pin tools raise, zoom and shelve a pin', async ({ page }) => {
+    seed({ ABH_PINS: 1, ABH_PLACED: 1, ABH_LIBRARY: 1 });
+
+    await signIn(page, MEMBER);
+    await page.goto('/library/?tab=pinboard&edit=1');
+
+    const pin = page.locator('.abh-profile-pin').first();
+    await expect(pin).toBeVisible();
+    const tools = page.locator('.abh-profile-pin-tools');
+    await expect(tools).toBeHidden();
+
+    await tap(pin);
+    await expect(tools).toBeVisible();
+
+    const z = Number(await pin.getAttribute('data-z'));
+    await tap(tools.getByRole('button', { name: 'Bring forward' }));
+    await expect.poll(async () => Number(await pin.getAttribute('data-z'))).toBeGreaterThan(z);
+
+    const w = Number(await pin.getAttribute('data-w'));
+    await tap(tools.getByRole('button', { name: 'Zoom in' }));
+    await expect.poll(async () => Number(await pin.getAttribute('data-w'))).toBeGreaterThan(w);
+    await tap(tools.getByRole('button', { name: 'Zoom out' }));
+    await expect.poll(async () => Number(await pin.getAttribute('data-w'))).toBeLessThan(w + 1);
+
+    // Putting a pin back on the shelf takes it off the board without losing it.
+    await tap(tools.getByRole('button', { name: 'Put back on shelf' }));
+    await expect(page.locator('.abh-profile-pin')).toHaveCount(0);
+    await expect(page.locator('.abh-profile-shelf-item')).toHaveCount(1);
+    await expect(page.locator('.abh-profile-shelf-count')).toHaveText('1 of 100');
+
+    await tap(page.getByRole('button', { name: 'Save' }));
+    await expect(page.getByRole('link', { name: 'Edit', exact: true })).toBeVisible();
+    await page.goto('/members/abhplay1/');
+    await expect(page.locator('.abh-profile-pin')).toHaveCount(0);
+  });
+
+  test('Clear sweeps the board onto the shelf and Undo puts it back', async ({ page }) => {
+    seed({ ABH_PINS: 2, ABH_PLACED: 1, ABH_LIBRARY: 0 });
+
+    await signIn(page, MEMBER);
+    await page.goto('/library/?tab=pinboard&edit=1');
+
+    await expect(page.locator('.abh-profile-pin')).toHaveCount(1);
+    await expect(page.locator('.abh-profile-shelf-item')).toHaveCount(1);
+    const undo = page.getByRole('button', { name: 'Undo' });
+    await expect(undo).toBeHidden();
+
+    await tap(page.getByRole('button', { name: 'Clear' }));
+    await expect(page.locator('.abh-profile-pin')).toHaveCount(0);
+    await expect(page.locator('.abh-profile-shelf-item')).toHaveCount(2);
+    // A cleared pin is not an unpinned one: the board empties, the pins stay.
+    await expect(page.locator('.abh-profile-shelf-count')).toHaveText('2 of 100');
+    await expect(undo).toBeVisible();
+
+    await tap(undo);
+    await expect(page.locator('.abh-profile-pin')).toHaveCount(1);
+    await expect(page.locator('.abh-profile-shelf-item')).toHaveCount(1);
+    await expect(undo).toBeHidden();
+  });
+
+  test('Pull Library Images stocks the shelf from the member library', async ({ page }) => {
+    const library = wp('library-seed', { ABH_ROWS: 2, ABH_WATCHED: 1 });
+    expect(library.rows).toHaveLength(2);
+    // A member with no saved board is shown one built from their library, so the
+    // empty starting point is saved rather than implied.
+    seed({ ABH_PINS: 0 });
+
+    await signIn(page, MEMBER);
+    await page.goto('/library/?tab=pinboard&edit=1');
+
+    const items = page.locator('.abh-profile-shelf-item');
+    await expect(items).toHaveCount(0);
+    await expect(page.locator('.abh-profile-empty')).toBeVisible();
+    await expect(page.locator('.abh-profile-shelf-count')).toHaveText('0 of 100');
+
+    await tap(page.getByRole('button', { name: 'Pull Library Images' }));
+    await expect(items.first()).toBeVisible({ timeout: 15_000 });
+    const pulled = await items.count();
+    expect(pulled).toBeGreaterThan(0);
+    await expect(page.locator('.abh-profile-shelf-count')).toHaveText(`${pulled} of 100`);
+    await expect(page.locator('.abh-profile-empty')).toBeHidden();
+    // Nothing is placed by the pull: it stocks the shelf for the member to place.
+    await expect(page.locator('.abh-profile-pin')).toHaveCount(0);
+
+    // Pulling again does not stock the same picture twice.
+    await tap(page.getByRole('button', { name: 'Pull Library Images' }));
+    await expect
+      .poll(async () => {
+        const srcs = await items.evaluateAll((els) => els.map((el) => el.getAttribute('data-src')));
+        return new Set(srcs).size === srcs.length;
+      })
+      .toBe(true);
+  });
+
+  test('a visitor is told the film behind each pin', async ({ browser }, testInfo) => {
+    const seeded = seed({ ABH_PINS: 1, ABH_PLACED: 1, ABH_LIBRARY: 1 });
+    expect(seeded.placed).toBe(1);
+
+    const ownerContext = await newAbhContext(browser, testInfo);
+    const otherContext = await newAbhContext(browser, testInfo);
+    const owner = await ownerContext.newPage();
+    const other = await otherContext.newPage();
+
+    try {
+      await signIn(owner, MEMBER);
+      await signIn(other, OTHER);
+
+      await other.goto('/members/abhplay1/');
+      const pin = other.locator('.abh-profile-pin img');
+      await expect(pin).toHaveCount(1);
+      // The tooltip and the alt text both come from the library row the pin was
+      // taken from, so a reader gets the film's name rather than a placeholder.
+      await expect(pin).toHaveAttribute('title', seeded.titles[0]);
+      await expect(pin).toHaveAttribute('alt', seeded.titles[0]);
+      // Nothing on a visitor's copy of the board can be moved.
+      await expect(other.locator('.abh-profile-pin-tools')).toHaveCount(0);
+      await expect(other.locator('.abh-profile-pin-resize')).toHaveCount(0);
+    } finally {
+      await ownerContext.close();
+      await otherContext.close();
+    }
+  });
+});
