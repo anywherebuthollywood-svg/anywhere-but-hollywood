@@ -175,6 +175,8 @@ $row = abh_library_save(
 		'tmdb_id'       => $tmdb,
 		'movie_post_id' => $movie,
 		'notes'         => 'Fixture watchlist row',
+		'watched'       => 0,
+		'queued'        => 0,
 	)
 );
 if ( is_wp_error( $row ) ) {

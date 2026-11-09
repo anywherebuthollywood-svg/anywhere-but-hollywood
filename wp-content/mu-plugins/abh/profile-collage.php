@@ -73,7 +73,7 @@ function abh_profile_collage_meta_decode( $raw ) {
 }
 
 function abh_profile_collage_enabled() {
-	return function_exists( 'abh_social_enabled' ) && abh_social_enabled();
+	return true;
 }
 
 function abh_profile_collage_read( $user_id ) {
@@ -749,7 +749,7 @@ function abh_library_pins_markup() {
 	if ( $edit ) {
 		$html .= '<div class="abh-pinboard-toolbar">';
 		$html .= '<button type="button" class="abh-profile-collage-undo" hidden aria-label="Undo" title="Undo">';
-		$html .= '<svg viewBox="0 0 20 20" aria-hidden="true" focusable="false"><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" d="M7.2 4.4A6 6 0 1 1 3.6 9.2M7.2 4.4 4.6 2.2M7.2 4.4 4.4 7"/></svg>';
+		$html .= '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><polyline fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" points="1 4 1 10 7 10"/><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"/></svg>';
 		$html .= '</button>';
 		$html .= '<button type="button" class="abh-profile-collage-random">Pull Library Images</button>';
 		$html .= '<button type="button" class="abh-profile-collage-clear">Clear</button>';

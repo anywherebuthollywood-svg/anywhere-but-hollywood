@@ -390,6 +390,10 @@ function abh_rest_list_library( $request ) {
 	$page = max( 1, (int) $request->get_param( 'page' ) );
 	$per  = (int) $request->get_param( 'per_page' );
 	$per  = $per > 0 ? min( 100, $per ) : 50;
+	$watched = (string) $request->get_param( 'watched' );
+	if ( $watched !== '1' && $watched !== '0' ) {
+		$watched = '';
+	}
 	$data = abh_library_query(
 		array(
 			'user_id'  => get_current_user_id(),
@@ -397,6 +401,7 @@ function abh_rest_list_library( $request ) {
 			'page'     => $page,
 			'per_page' => $per,
 			'q'        => (string) $request->get_param( 'q' ),
+			'watched'  => $watched,
 		)
 	);
 	$items = array();
@@ -721,6 +726,11 @@ add_action(
 							'sanitize_callback' => 'absint',
 						),
 						'q'        => array(
+							'required'          => false,
+							'type'              => 'string',
+							'sanitize_callback' => 'sanitize_text_field',
+						),
+						'watched'  => array(
 							'required'          => false,
 							'type'              => 'string',
 							'sanitize_callback' => 'sanitize_text_field',

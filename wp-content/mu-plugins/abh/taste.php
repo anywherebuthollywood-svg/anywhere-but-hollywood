@@ -32,7 +32,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 define( 'ABH_TASTE_CACHE_TTL', 12 * HOUR_IN_SECONDS );
 // Bumped whenever the payload gains or loses a field, so a row cached before the
 // change is never served in the old shape.
-define( 'ABH_TASTE_CACHE_VERSION', 10 );
+define( 'ABH_TASTE_CACHE_VERSION', 13 );
 // The pool is the whole catalog, so this ceiling is a guard against a runaway
 // query rather than a sampling strategy: it truncates nothing at 473 films.
 define( 'ABH_TASTE_MAX_POOL', 1200 );
@@ -62,10 +62,13 @@ function abh_taste_weights() {
 		'rewatch_max' => 0.36,
 		'note'        => 0.60,
 		'note_bytes'  => 400,
-		'topic'       => 0.60,
-		'topic_max'   => 4.0,
-		'text_weight' => 1.50,
-		'dislike'     => 0.55,
+		'topic'         => 0.60,
+		'genre_topic'   => 1.20,
+		'genre_overlap' => 4.0,
+		'genre_miss'    => 0.50,
+		'topic_max'     => 4.0,
+		'text_weight'   => 1.50,
+		'dislike'       => 0.55,
 	);
 }
 
@@ -730,6 +733,9 @@ function abh_taste_reason_for( $facts, $title ) {
 		$title = 'that film';
 	}
 	$rating = isset( $facts['rating'] ) ? (int) $facts['rating'] : 0;
+	if ( $rating >= 3 && $rating <= 5 ) {
+		return sprintf( 'Because you liked %s', $title );
+	}
 	if ( $rating >= 1 && $rating <= 5 ) {
 		return sprintf( 'Because you rated %s %d %s', $title, $rating, 1 === $rating ? 'star' : 'stars' );
 	}
@@ -810,6 +816,14 @@ function abh_taste_rank( $profile, $limit ) {
 			if ( $value < 1 ) {
 				continue;
 			}
+			$seed_genres = abh_movie_related_fp_set( $seed_print, 'genres' );
+			$cand_genres = abh_movie_related_fp_set( $fp, 'genres' );
+			$shared_g    = abh_movie_related_set_count( $seed_genres, $cand_genres );
+			if ( $shared_g > 0 ) {
+				$value += $shared_g * (float) $weights['genre_overlap'];
+			} elseif ( $seed_genres && $cand_genres ) {
+				$value *= (float) $weights['genre_miss'];
+			}
 			$contribution = $value * (float) $seeds[ $seed_id ];
 			$score       += $contribution;
 			if ( $contribution > $best ) {
@@ -837,7 +851,8 @@ function abh_taste_rank( $profile, $limit ) {
 					continue;
 				}
 				$strength = min( (float) $weights['topic_max'], (float) $profile['topics'][ $key ] );
-				$bonus   += $strength * (float) $weights['topic'];
+				$scale    = $kind === 'genre' ? (float) $weights['genre_topic'] : (float) $weights['topic'];
+				$bonus   += $strength * $scale;
 				if ( $kind === 'genre' && $topic === '' ) {
 					$topic = (string) $term;
 				}
@@ -902,10 +917,7 @@ function abh_taste_rank( $profile, $limit ) {
 			$title .= ' (' . $label['year'] . ')';
 		}
 		$reasons = array( abh_taste_reason_for( $profile['films'][ $row['seed'] ], $title ) );
-		if ( $row['topic'] !== '' ) {
-			$reasons[] = sprintf( '%s is a genre you return to', ucwords( $row['topic'] ) );
-		}
-		$item = abh_taste_item_payload( $row['id'], $row['score'], $reasons );
+		$item    = abh_taste_item_payload( $row['id'], $row['score'], $reasons );
 		if ( $item ) {
 			$items[] = $item;
 		}
@@ -1117,8 +1129,8 @@ function abh_taste_markup( $user_id = 0, $limit = ABH_TASTE_LIMIT_DEFAULT ) {
 		? 'Built from the ' . $films . ' films in your library — what you rated, what you watched, what you added. Your notes shape this list; they are never quoted here.'
 		: 'Built from what you have written about these films. Your notes shape this list; they are never quoted here.';
 
-	$html  = '<section class="abh-taste" aria-label="Picked for you" data-rest-nonce="' . esc_attr( wp_create_nonce( 'wp_rest' ) ) . '">';
-	$html .= '<h2 class="abh-taste-title">Picked for you</h2>';
+	$html  = '<section class="abh-taste" aria-label="Picks for me" data-rest-nonce="' . esc_attr( wp_create_nonce( 'wp_rest' ) ) . '">';
+	$html .= '<h2 class="abh-taste-title">Picks for me</h2>';
 	$html .= '<p class="abh-taste-lede">' . esc_html( $lede ) . '</p>';
 	$html .= '<div class="movie-grid abh-taste-grid">';
 	foreach ( $data['items'] as $item ) {
@@ -1167,7 +1179,7 @@ function abh_taste_tile_markup( $item, $user_id ) {
 	if ( $tmdb !== '' ) {
 		$html .= '<span class="abh-taste-actions">';
 		$html .= '<button type="button" class="abh-taste-save" data-tmdb="' . esc_attr( $tmdb ) . '">Add to Next Up</button>';
-		$html .= '<button type="button" class="abh-taste-someday" data-tmdb="' . esc_attr( $tmdb ) . '">Add to Someday</button>';
+		$html .= '<button type="button" class="abh-taste-someday" data-tmdb="' . esc_attr( $tmdb ) . '">Add to Someday Stack</button>';
 		$html .= '<button type="button" class="abh-mystuff-mark-watch" data-entry-id="0" data-tmdb="' . esc_attr( $tmdb ) . '" data-watched="1">Mark watched</button>';
 		$html .= '</span>';
 	}

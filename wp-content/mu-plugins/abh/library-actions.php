@@ -96,7 +96,9 @@ function abh_library_note_rows_from_text( $notes ) {
 
 if ( ! function_exists( 'abh_library_journal_form_markup' ) ) {
 function abh_library_journal_form_markup( $row = null, $context = 'add' ) {
-	$watched  = $row && ! empty( $row['watched'] );
+	$watched  = $row && function_exists( 'abh_library_row_watched' )
+		? abh_library_row_watched( $row ) === 1
+		: ( $row && ! empty( $row['watched'] ) );
 	$rating   = $row && $row['rating'] ? (int) $row['rating'] : 0;
 	$notes    = $row ? (string) $row['notes'] : '';
 	$viewings = $row && ! empty( $row['viewings'] ) && is_array( $row['viewings'] ) ? $row['viewings'] : array();
@@ -160,6 +162,7 @@ function abh_library_journal_form_markup( $row = null, $context = 'add' ) {
 	// published as a comment is on screen the moment the journal is saved.
 	$html .= '<p class="abh-journal-notice" hidden role="status"></p>';
 	$html .= '<button type="submit" class="abh-submit button abh-gold-hover">Save</button>';
+	$html .= '<button type="button" class="abh-remove-library abh-library-remove-link abh-library-journal-clear" data-entry-id="' . esc_attr( (string) $id ) . '"' . ( $id ? '' : ' hidden' ) . '>Clear</button>';
 	$html .= '</form>';
 	return $html;
 }
@@ -259,11 +262,13 @@ function abh_library_actions_markup() {
 		}
 	}
 	$queued = $row && function_exists( 'abh_library_row_queued' ) && abh_library_row_queued( $row );
-	$add    = '<button type="button" class="abh-submit button abh-library-add abh-gold-hover">Add to Next Up</button>';
-	$button = '<button type="button" class="abh-remove-library abh-library-remove-link">Remove</button>';
+	$add    = is_singular( 'movie' )
+		? ''
+		: '<button type="button" class="abh-submit button abh-library-add abh-gold-hover">Add to Next Up</button>';
+	$button = is_singular( 'movie' ) ? '' : '<button type="button" class="abh-remove-library abh-library-remove-link">Clear</button>';
 	$visit  = is_singular( 'movie' ) ? '' : '<a class="abh-submit button abh-visit-library abh-gold-hover" href="' . esc_url( $entry_url ) . '">View entry</a>';
 	$add_h  = $queued ? ' hidden' : '';
-	$rem_h  = $in_library ? '' : ' hidden';
+	$rem_h  = ( $in_library && $button !== '' ) ? '' : ' hidden';
 	// A rating lives in the private journal, so a writeup never shows the rating
 	// the member gave. An unrated film still offers the five stars, all empty:
 	// tapping one opens the journal with that star, which is the only way to rate
@@ -289,7 +294,15 @@ function abh_library_actions_markup() {
 		$stars .= '<span class="abh-rate-label">Rate this film</span>';
 		$stars .= '</div>';
 	}
-	return '<div class="abh-library-actions is-ready">' . $stars . '<span class="abh-library-add-wrap"' . $add_h . '>' . $add . '</span><span class="abh-library-remove-wrap"' . $rem_h . '>' . $visit . $button . "</span></div>";
+	$html = '<div class="abh-library-actions is-ready">' . $stars;
+	if ( $add !== '' ) {
+		$html .= '<span class="abh-library-add-wrap"' . $add_h . '>' . $add . '</span>';
+	}
+	if ( $visit !== '' || $button !== '' ) {
+		$html .= '<span class="abh-library-remove-wrap"' . $rem_h . '>' . $visit . $button . '</span>';
+	}
+	$html .= '</div>';
+	return $html;
 }
 }
 
@@ -336,11 +349,14 @@ add_action( "wp_ajax_abh_remove_from_library", function () {
 	}
 	$unqueue = isset( $_POST['unqueue'] ) && (string) wp_unslash( $_POST['unqueue'] ) === '1';
 	$someday = isset( $_POST['someday'] ) && (string) wp_unslash( $_POST['someday'] ) === '1';
+	$unwatch = isset( $_POST['unwatch'] ) && (string) wp_unslash( $_POST['unwatch'] ) === '1';
 	foreach ( $ids as $id ) {
 		if ( $unqueue && function_exists( 'abh_library_unqueue' ) ) {
 			abh_library_unqueue( $id, get_current_user_id() );
 		} elseif ( $someday && function_exists( 'abh_library_leave_someday' ) ) {
 			abh_library_leave_someday( $id, get_current_user_id() );
+		} elseif ( $unwatch && function_exists( 'abh_library_leave_watched' ) ) {
+			abh_library_leave_watched( $id, get_current_user_id() );
 		} else {
 			abh_library_delete_row( $id, get_current_user_id() );
 		}
@@ -629,8 +645,6 @@ add_action(
 		}
 		if ( array_key_exists( 'queued', $_POST ) ) {
 			$save['queued'] = ! empty( $_POST['queued'] ) ? 1 : 0;
-		} elseif ( $has_watched && $watched ) {
-			$save['queued'] = 0;
 		}
 		if ( ! empty( $save['queued'] ) ) {
 			$user_id        = get_current_user_id();
@@ -645,7 +659,6 @@ add_action(
 						$user_id,
 						array(
 							'tmdb_id' => $old['tmdb_id'],
-							'watched' => 0,
 							'queued'  => 0,
 						)
 					);
@@ -964,7 +977,9 @@ html[data-abh-theme="dark"] #abh-library-journal-modal .abh-library-journal > bu
    38px tap target beside Today, which a bare 12px line would not. */
 .abh-library-viewing-clear{margin:0;padding:13px 8px 13px 0;border:0;background:transparent;color:#6b7c86;font-size:12px;font-weight:600;line-height:1;letter-spacing:normal;text-transform:none;text-decoration:underline;text-underline-offset:2px;cursor:pointer;position:relative;z-index:2;flex:0 0 auto;touch-action:manipulation;white-space:nowrap;appearance:none;-webkit-appearance:none;box-shadow:none;}
 .abh-library-viewing-clear:hover,.abh-library-viewing-clear:focus,.abh-library-viewing-clear:focus-visible{color:#D48B1F;outline:none;}
-.abh-library-viewing-clear[hidden]{display:none!important;}
+.abh-library-viewing-clear[hidden],.abh-library-journal-clear[hidden]{display:none!important;}
+.abh-library-journal-clear{appearance:none;-webkit-appearance:none;align-self:center;margin:0;padding:4px 0;border:0;background:transparent;color:#6b7c86;font-size:12px;font-weight:600;line-height:1;text-decoration:underline;text-underline-offset:2px;cursor:pointer;}
+.abh-library-journal-clear:hover,.abh-library-journal-clear:focus{color:#D48B1F;outline:none;}
 .abh-library-viewing-date-label{width:auto!important;margin:0;padding:0;font-size:.68rem;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:#7a8b95;}
 .abh-library-viewing-date-input{grid-area:date-input;display:flex!important;gap:6px;align-items:stretch;min-width:0;}
 .abh-library-viewing-date-input select{flex:1 1 0;min-width:0;width:auto!important;min-height:38px;margin:0!important;padding:6px 8px;border:1px solid #d7e0e6;border-radius:8px;font-size:.82rem;font-weight:500;color:#2A4657;background:#fff;}
@@ -1054,11 +1069,11 @@ html[data-abh-theme="dark"] #abh-queue-full .abh-queue-full-pick{background:#1b2
 </style>
 <div id="abh-remove-confirm" class="abh-confirm" hidden>
   <div class="abh-confirm-card" role="dialog" aria-modal="true" aria-labelledby="abh-remove-title">
-    <h2 id="abh-remove-title">Remove from library?</h2>
-    <p>This permanently deletes your notes, rating, and watched status for this movie. You can add it again later, but that journal will start empty.</p>
+    <h2 id="abh-remove-title">Clear this journal?</h2>
+    <p>This resets your notes, rating, Next up, and watched status for this movie back to Unwatched with empty stars.</p>
     <div class="abh-confirm-actions">
       <button type="button" class="abh-submit button abh-confirm-cancel">Cancel</button>
-      <button type="button" class="abh-confirm-ok">Remove entry</button>
+      <button type="button" class="abh-confirm-ok">Clear</button>
     </div>
   </div>
 </div>
@@ -1066,10 +1081,10 @@ html[data-abh-theme="dark"] #abh-queue-full .abh-queue-full-pick{background:#1b2
   <div class="abh-confirm-card" role="dialog" aria-modal="true" aria-labelledby="abh-queue-full-title">
     <button type="button" class="abh-confirm-close" aria-label="Close">&times;</button>
     <h2 id="abh-queue-full-title">Next up is full</h2>
-    <p>You already have six films in Next up. Move one to Someday to make room, or add this film to Someday.</p>
+    <p>You already have six films in Next up. Move one to the Someday Stack to make room, or add this film there.</p>
     <ul class="abh-queue-full-list"></ul>
     <div class="abh-confirm-actions">
-      <button type="button" class="abh-submit button abh-queue-full-someday">Add to Someday</button>
+      <button type="button" class="abh-submit button abh-queue-full-someday">Add to Someday Stack</button>
       <button type="button" class="abh-confirm-cancel">Cancel</button>
     </div>
   </div>
@@ -1168,7 +1183,7 @@ document.addEventListener("DOMContentLoaded", function () {
         var cap = document.createElement("span");
         cap.appendChild(document.createTextNode(item && item.label ? item.label : "Movie"));
         var hint = document.createElement("em");
-        hint.textContent = "Add to Someday";
+        hint.textContent = "Add to Someday Stack";
         cap.appendChild(hint);
         btn.appendChild(cap);
         li.appendChild(btn);
@@ -1189,7 +1204,7 @@ document.addEventListener("DOMContentLoaded", function () {
       var someday = e.target.closest(".abh-queue-full-someday");
       if (someday) {
         e.preventDefault();
-        queueSave({ watched: "0" });
+        queueSave({ watched: "0", queued: "0" });
         return;
       }
       var pick = e.target.closest(".abh-queue-full-pick");
@@ -2036,7 +2051,13 @@ document.addEventListener("DOMContentLoaded", function () {
     if (!form) return;
     form.setAttribute("data-context", context || "add");
     form.setAttribute("data-entry-id", item && item.entry_id ? String(item.entry_id) : "");
-    form.setAttribute("data-tmdb-id", item && item.tmdb ? String(item.tmdb) : "");
+    form.setAttribute("data-tmdb-id", item && item.tmdb ? String(item.tmdb) : (form.getAttribute("data-tmdb-id") || ""));
+    var wipe = form.querySelector(".abh-library-journal-clear");
+    if (wipe) {
+      var wipeId = item && item.entry_id ? String(item.entry_id) : "";
+      wipe.setAttribute("data-entry-id", wipeId);
+      wipe.hidden = wipeId === "" || wipeId === "0";
+    }
     var err = form.querySelector(".abh-journal-error");
     if (err) {
       err.hidden = true;
@@ -2336,16 +2357,100 @@ document.addEventListener("DOMContentLoaded", function () {
   }
 
   document.addEventListener("click", function (e) {
-    var movieEdit = e.target.closest(".movie-page-hero-journal-edit");
+    var movieEdit = e.target.closest(".movie-page-hero-journal-edit, .movie-page-hero-journal-open");
     if (movieEdit) {
       e.preventDefault();
+      var form = journalSheetForm();
+      var entryId = form ? parseInt(form.getAttribute("data-entry-id"), 10) || 0 : 0;
+      var status = (movieEdit.getAttribute("data-status") || "").toLowerCase();
+      var tapped = 0;
+      if (movieEdit.classList.contains("movie-page-hero-journal-stars")) {
+        tapped = ratingFromStarClick(movieEdit, e);
+      }
       setMovieJournalEditing(true);
+      if (form && entryId < 1 && movieEdit.classList.contains("movie-page-hero-journal-edit")) {
+        fillJournal(null, "add");
+        return;
+      }
+      if (form && movieEdit.classList.contains("movie-page-hero-journal-stars")) {
+        setJournalWatched(form, true);
+        syncWatchedFields(form);
+        if (tapped) setJournalRating(form, tapped);
+      } else if (form && (status === "unwatched" || status === "watched")) {
+        setJournalWatched(form, status === "watched");
+        syncWatchedFields(form);
+      }
       return;
     }
     var movieCancel = e.target.closest(".movie-page-hero-journal-cancel");
     if (movieCancel) {
       e.preventDefault();
       setMovieJournalEditing(false);
+      return;
+    }
+    var movieUnqueue = e.target.closest(".movie-page-hero-journal-queue[data-entry-id]");
+    if (movieUnqueue) {
+      e.preventDefault();
+      if (movieUnqueue.disabled) return;
+      movieUnqueue.disabled = true;
+      var drop = new URLSearchParams();
+      drop.set("nonce", nonce);
+      drop.set("action", "abh_remove_from_library");
+      drop.set("entry_id", movieUnqueue.getAttribute("data-entry-id") || "");
+      drop.set("unqueue", "1");
+      fetch(ajax, {
+        method: "POST",
+        credentials: "same-origin",
+        headers: { "Content-Type": "application/x-www-form-urlencoded; charset=UTF-8" },
+        body: drop.toString()
+      }).then(function (res) { return res.json(); }).then(function (data) {
+        if (!data || !data.success) {
+          movieUnqueue.disabled = false;
+          return;
+        }
+        window.location.reload();
+      }).catch(function () {
+        movieUnqueue.disabled = false;
+      });
+      return;
+    }
+    var movieQuick = e.target.closest(".movie-page-hero-quick .abh-mystuff-queue, .movie-page-hero-quick .abh-taste-someday, .movie-page-hero-journal-place .abh-mystuff-queue");
+    if (movieQuick) {
+      e.preventDefault();
+      if (movieQuick.disabled) return;
+      movieQuick.disabled = true;
+      var body = new URLSearchParams();
+      body.set("nonce", nonce);
+      body.set("tmdb_id", movieQuick.getAttribute("data-tmdb") || pageTmdb || "");
+      body.set("path", window.location.pathname);
+      body.set("action", "abh_save_library");
+      if (movieQuick.classList.contains("abh-taste-someday")) {
+        body.set("watched", "0");
+        body.set("queued", "0");
+      }
+      fetch(ajax, {
+        method: "POST",
+        credentials: "same-origin",
+        headers: { "Content-Type": "application/x-www-form-urlencoded; charset=UTF-8" },
+        body: body.toString()
+      }).then(function (res) { return res.json(); }).then(function (data) {
+        if (!data || !data.success) {
+          movieQuick.disabled = false;
+          return;
+        }
+        if (data.data && data.data.queue_full) {
+          movieQuick.disabled = false;
+          if (window.abhOpenQueueFull) {
+            window.abhOpenQueueFull(data.data.items || [], movieQuick.getAttribute("data-tmdb") || pageTmdb || "", function () {
+              window.location.reload();
+            });
+          }
+          return;
+        }
+        window.location.reload();
+      }).catch(function () {
+        movieQuick.disabled = false;
+      });
       return;
     }
     var addBtn = e.target.closest(".abh-library-add");
@@ -2551,6 +2656,10 @@ document.addEventListener("DOMContentLoaded", function () {
         window.location.href = back.toString();
         return;
       }
+      if (document.body.classList.contains("single-movie")) {
+        window.location.reload();
+        return;
+      }
       closeConfirm();
       setLibraryState(false);
       btn.disabled = false;
@@ -2591,7 +2700,7 @@ document.addEventListener("DOMContentLoaded", function () {
       dialog.hidden = false;
       var cancel = dialog.querySelector(".abh-confirm-cancel");
       if (cancel) cancel.focus();
-    } else if (window.confirm("This permanently deletes your notes, rating, and watched status for this movie. Remove it anyway?")) {
+    } else if (window.confirm("Clear this journal? Notes, rating, Next up, and watched status go back to Unwatched with empty stars.")) {
       runRemove(btn);
     }
   });

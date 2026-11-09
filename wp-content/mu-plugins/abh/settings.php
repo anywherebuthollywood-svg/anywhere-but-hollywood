@@ -40,6 +40,11 @@ function abh_settings_tabs() {
 			"legacy"   => "abh-first-run",
 			"callback" => "abh_first_run_settings_page",
 		),
+		"providers"  => array(
+			"label"    => "Streaming services",
+			"legacy"   => "abh-providers",
+			"callback" => "abh_providers_admin_page",
+		),
 	);
 }
 

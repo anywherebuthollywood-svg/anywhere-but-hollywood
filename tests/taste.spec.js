@@ -92,10 +92,10 @@ test.describe('taste', () => {
 
     const row = page.locator('.abh-taste');
     await expect(row).toBeVisible();
-    await expect(row.locator('.abh-taste-title')).toHaveText('Picked for you');
+    await expect(row.locator('.abh-taste-title')).toHaveText('Picks for me');
     await expect(row.locator('.abh-taste-tile')).toHaveCount(6);
     await expect(row.getByRole('button', { name: 'Add to Next Up' }).first()).toBeVisible();
-    await expect(row.getByRole('button', { name: 'Add to Someday' }).first()).toBeVisible();
+    await expect(row.getByRole('button', { name: 'Add to Someday Stack' }).first()).toBeVisible();
     await expect(row.getByRole('button', { name: 'Mark watched' }).first()).toBeVisible();
     await expect(row.getByRole('button', { name: 'Mark unwatched' })).toHaveCount(0);
     await expect(row.getByRole('button', { name: 'Remove from picks' }).first()).toBeVisible();
