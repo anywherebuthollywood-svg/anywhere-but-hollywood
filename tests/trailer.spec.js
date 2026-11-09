@@ -140,50 +140,6 @@ test.describe('trailer embed on the writeup page', () => {
     }
   });
 
-  // Where the player sits relative to the viewport, the search bar it rides
-  // under, and the column the writeup is set in -- the rects the float test
-  // reads after every scroll.
-  async function playerBox(page) {
-    return page.evaluate(() => {
-      const hero = document.querySelector('.poster-hero[data-trailer]');
-      const bar = document.querySelector('.navigation-outer-wrapper');
-      const box = hero.getBoundingClientRect();
-      const column = hero.parentElement.getBoundingClientRect();
-      return {
-        top: Math.round(box.top),
-        left: Math.round(box.left),
-        right: Math.round(box.right),
-        bottom: Math.round(box.bottom),
-        width: Math.round(box.width),
-        height: Math.round(box.height),
-        barBottom: bar ? Math.round(bar.getBoundingClientRect().bottom) : 0,
-        column: {
-          left: Math.round(column.left),
-          right: Math.round(column.right),
-          width: Math.round(column.width),
-        },
-        scrollY: Math.round(window.scrollY),
-        viewport: { width: window.innerWidth, height: window.innerHeight },
-        // The layout viewport: a page wider than the screen (this one is, on a
-        // phone) makes innerWidth wider than the box the window is measured
-        // against.
-        layoutWidth: document.documentElement.clientWidth,
-      };
-    });
-  }
-
-  // The float update rides a scroll frame, so assertions wait for the window to
-  // settle directly under the bar instead of racing the next animation frame.
-  async function tuckedUnderBar(page) {
-    await expect
-      .poll(async () => {
-        const box = await playerBox(page);
-        return Math.abs(box.top - (box.barBottom + 10));
-      })
-      .toBeLessThanOrEqual(1);
-    return playerBox(page);
-  }
-
   test('renders a play button on the poster hero', { tag: '@anonymous' }, async ({ page }) => {
     test.skip(!fixtureAvailable, FIXTURE_SKIP);
     // Never let the embed actually reach YouTube; we only assert the src.
@@ -201,7 +157,7 @@ test.describe('trailer embed on the writeup page', () => {
     await expect(hero.getByRole('button', { name: /play trailer/i })).toBeVisible();
   });
 
-  test('loads the youtube-nocookie iframe on click', { tag: '@anonymous' }, async ({ page }) => {
+  test('opens the trailer in a lightbox on click', { tag: '@anonymous' }, async ({ page }) => {
     test.skip(!fixtureAvailable, FIXTURE_SKIP);
     await page.route(/youtube(-nocookie)?\.com/, (route) => route.abort());
     await page.goto(movie.path);
@@ -210,94 +166,24 @@ test.describe('trailer embed on the writeup page', () => {
     const before = await hero.evaluate((el) => el.getBoundingClientRect().height);
     await page.locator('.movie-trailer-play').click();
 
-    const frame = page.locator('.movie-trailer-frame');
+    const lightbox = page.locator('#abh-trailer-lightbox');
+    await expect(lightbox).toBeVisible();
+    const frame = lightbox.locator('.movie-trailer-frame');
     await expect(frame).toHaveCount(1);
-    const src = await frame.getAttribute('src');
-    expect(src).toBe(
+    expect(await frame.getAttribute('src')).toBe(
       `https://www.youtube-nocookie.com/embed/${movie.key}?autoplay=1&rel=0`
     );
-    const playing = await hero.evaluate((el) => el.getBoundingClientRect().height);
-    expect(Math.abs(playing - before)).toBeLessThan(6);
+    const after = await hero.evaluate((el) => el.getBoundingClientRect().height);
+    expect(Math.abs(after - before)).toBeLessThan(6);
+    await expect(hero).not.toHaveClass(/is-playing/);
 
-    // The player starts in the hero, with the window toggle at hand.
-    await expect(hero).toHaveCSS('position', 'relative');
-    const toggle = page.getByRole('button', { name: 'Float trailer' });
-    await expect(toggle).toHaveAttribute('aria-pressed', 'false');
-    // An icon, not a word: the wording lives on the label for screen readers.
-    await expect(toggle).toHaveText('');
-    await expect(toggle.locator('svg')).toBeVisible();
-  });
+    await page.getByRole('button', { name: 'Close trailer' }).click();
+    await expect(lightbox).toBeHidden();
+    await expect(lightbox.locator('.movie-trailer-frame')).toHaveCount(0);
 
-  test('floats the player under the search bar as the page scrolls', { tag: '@anonymous' }, async ({ page }) => {
-    test.skip(!fixtureAvailable, FIXTURE_SKIP);
-    await page.route(/youtube(-nocookie)?\.com/, (route) => route.abort());
-    await page.goto(movie.path);
     await page.locator('.movie-trailer-play').click();
-
-    const hero = page.locator('.poster-hero[data-trailer]');
-    const inlineHeight = await hero.evaluate((el) => Math.round(el.getBoundingClientRect().height));
-    await page.getByRole('button', { name: 'Float trailer' }).click();
-
-    await expect(hero).toHaveClass(/is-floating/);
-    await expect(hero).toHaveCSS('position', 'fixed');
-    const dock = page.getByRole('button', { name: 'Dock trailer' });
-    await expect(dock).toHaveAttribute('aria-pressed', 'true');
-    await expect(dock.locator('svg')).toBeVisible();
-
-    // The hero's place stays open in the page, at the height it held inline, so
-    // the writeup does not jump up under a reader who presses Float.
-    const slot = page.locator('.movie-trailer-slot');
-    await expect(slot).toHaveCount(1);
-    expect(await slot.evaluate((el) => Math.round(el.getBoundingClientRect().height))).toBe(
-      inlineHeight
-    );
-
-    // Parked directly under the bar, inside the column the writeup is set in:
-    // never over the page's gutter, whatever the screen width.
-    const parked = await tuckedUnderBar(page);
-    expect(parked.bottom).toBeLessThanOrEqual(parked.viewport.height);
-    expect(parked.left).toBeGreaterThanOrEqual(parked.column.left);
-    expect(parked.right).toBeLessThanOrEqual(parked.column.right);
-    if (parked.layoutWidth > 720) {
-      // A small window against the column's right edge, clear of the middle of
-      // the writing.
-      expect(parked.width).toBeLessThan(parked.viewport.width / 2);
-      expect(parked.right).toBe(parked.column.right);
-    } else {
-      // A phone gets the column's own width, no more.
-      expect(parked.width).toBe(parked.column.width);
-    }
-
-    // Scroll down: the bar sticks to the top and the window follows it, still
-    // under the bar rather than sliding away with the poster.
-    await page.evaluate(() => window.scrollTo(0, 900));
-    const scrolled = await tuckedUnderBar(page);
-    expect(scrolled.scrollY).toBeGreaterThan(800);
-    expect(scrolled.barBottom).toBeLessThan(120);
-    expect(scrolled.top).toBeLessThan(parked.top);
-
-    // Further down the writeup it stays exactly where it was put.
-    await page.evaluate(() => window.scrollTo(0, 1700));
-    const later = await tuckedUnderBar(page);
-    expect(later.scrollY).toBeGreaterThan(1600);
-    expect(later.top).toBe(scrolled.top);
-
-    // Dock puts the player back in the page, in its own slot near the top.
-    await dock.click();
-    await expect(hero).not.toHaveClass(/is-floating/);
-    await expect(hero).toHaveCSS('position', 'relative');
-    await expect(slot).toHaveCount(0);
-    await expect(page.getByRole('button', { name: 'Float trailer' })).toHaveAttribute(
-      'aria-pressed',
-      'false'
-    );
-    expect((await playerBox(page)).top).toBeLessThan(0);
-
-    // Escape docks it too, the way a lightbox closes.
-    await page.getByRole('button', { name: 'Float trailer' }).click();
-    await expect(hero).toHaveClass(/is-floating/);
+    await expect(lightbox).toBeVisible();
     await page.keyboard.press('Escape');
-    await expect(hero).not.toHaveClass(/is-floating/);
-    await expect(slot).toHaveCount(0);
+    await expect(lightbox).toBeHidden();
   });
 });

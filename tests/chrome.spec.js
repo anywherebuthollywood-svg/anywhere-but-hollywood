@@ -205,11 +205,13 @@ test.describe('header chrome as a member', { tag: '@local' }, () => {
 
     const catalog = invite.getByRole('button', { name: 'Catalog' });
     const featured = invite.getByRole('button', { name: 'Featured' });
-    const library = invite.getByRole('button', { name: 'Library' });
+    const watched = invite.getByRole('button', { name: 'Watched', exact: true });
+    const someday = invite.getByRole('button', { name: 'Someday Stack' });
     if (mobileNav(page)) {
       await expect(catalog).toBeHidden();
       await expect(featured).toBeHidden();
-      await expect(library).toBeHidden();
+      await expect(watched).toBeHidden();
+      await expect(someday).toBeHidden();
       // The compact layout moves the mode row into the open search sheet.
       await invite.locator('input[type="search"]').click();
       await invite.locator('.abh-search-mode-menu summary').click();
@@ -218,12 +220,15 @@ test.describe('header chrome as a member', { tag: '@local' }, () => {
     }
     await expect(catalog).toBeVisible();
     await expect(featured).toBeVisible();
-    await expect(library).toBeVisible();
+    await expect(watched).toBeVisible();
+    await expect(someday).toBeVisible();
+    await expect(invite.getByRole('button', { name: 'Library', exact: true })).toHaveCount(0);
     await expect(invite.getByRole('button', { name: 'Collection' })).toHaveCount(0);
     // Catalog is the default mode on every page, the homepage included.
     await expect(catalog).toHaveAttribute('aria-pressed', 'true');
     await expect(featured).toHaveAttribute('aria-pressed', 'false');
-    await expect(library).toHaveAttribute('aria-pressed', 'false');
+    await expect(watched).toHaveAttribute('aria-pressed', 'false');
+    await expect(someday).toHaveAttribute('aria-pressed', 'false');
     if (mobileNav(page)) {
       await invite.locator('.abh-movie-search-close').click();
     } else {
@@ -366,19 +371,21 @@ test.describe('header chrome as a member', { tag: '@local' }, () => {
     await expect(watchlist).toHaveAttribute('aria-current', 'page');
     await expect(page.locator('.abh-browse-nav')).toHaveCount(0);
     await expect(page.locator('.abh-movie-search input[type="search"]')).toBeVisible();
-    const library = invite.getByRole('button', { name: 'Library' });
+    const someday = invite.getByRole('button', { name: 'Someday Stack' });
     // On a phone the scope menu is hidden until the compact search sheet opens,
-    // and the sheet is what holds the Catalog / Library / Featured toggle.
+    // and the sheet is what holds the Catalog / Featured / Watched / Someday Stack toggle.
     if (mobileNav(page)) {
       await invite.locator('input[type="search"]').click();
       await expect(invite.locator('.abh-movie-search-sheet')).toBeVisible();
     }
     // The scope options live inside the details menu, so open it first.
     await invite.locator('.abh-search-mode-menu summary').click();
-    await expect(library).toBeVisible();
+    await expect(someday).toBeVisible();
+    await expect(invite.getByRole('button', { name: 'Watched', exact: true })).toBeVisible();
+    await expect(invite.getByRole('button', { name: 'Library', exact: true })).toHaveCount(0);
     // The box still opens on Catalog here rather than the member's own rows.
     await expect(invite.getByRole('button', { name: 'Catalog' })).toHaveAttribute('aria-pressed', 'true');
-    await expect(library).toHaveAttribute('aria-pressed', 'false');
+    await expect(someday).toHaveAttribute('aria-pressed', 'false');
     await expectLibraryNav(page);
   });
 
@@ -399,7 +406,7 @@ test.describe('header chrome as a member', { tag: '@local' }, () => {
     await signIn(page, MEMBER);
     await openWriteup(page, 0);
     await addWatched(page);
-    await page.locator('.abh-mystuff-row').filter({ hasText: 'Watched' }).locator('.abh-library-tile-title').first().click();
+    await page.locator('.abh-mystuff-row').filter({ has: page.locator('.abh-mystuff-row-title', { hasText: 'Watched' }) }).locator('.abh-library-tile-title').first().click();
     const date = page.locator('a.journal-viewing-date');
     const href = await date.getAttribute('href');
     expect(href).toMatch(/view=viewings/);
@@ -419,8 +426,12 @@ test.describe('header chrome as a member', { tag: '@local' }, () => {
     await page.goto('/library/?watched=1');
     const filter = page.locator('.watch-filter');
     await expect(filter).toBeVisible();
-    await expect(page.getByRole('radiogroup', { name: 'Watch status' })).not.toContainText(/Next up/);
-    await expect(page.getByRole('radiogroup', { name: 'Watch status' })).toContainText(/Someday \(\d+\)/);
+    await expect(page.getByRole('radiogroup', { name: 'Watch status' })).toContainText(/Summary/);
+    await expect(page.getByRole('radiogroup', { name: 'Watch status' })).toContainText(/Next Up \(\d+\)/);
+    await expect(page.getByRole('radiogroup', { name: 'Watch status' })).toContainText(/Someday Stack \(\d+\)/);
+    await expect(page.getByRole('radiogroup', { name: 'Watch status' })).toContainText(/Watched \(\d+\)/);
+    await expect(page.getByRole('radiogroup', { name: 'Watch status' })).toContainText(/Favorites \(\d+\)/);
+    await expect(page.getByRole('radiogroup', { name: 'Watch status' })).toContainText(/Watch Log/);
     await expect(page.locator('.library-count')).toHaveCount(0);
     const wrap = await filter.evaluate((el) => getComputedStyle(el).flexWrap);
     expect(wrap).toBe('nowrap');

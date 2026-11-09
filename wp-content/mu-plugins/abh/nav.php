@@ -74,7 +74,7 @@ function abh_render_header_account_menu() {
 			$items['missing'] = array( abh_missing_editions_url(), 'Missing editions' );
 		}
 	}
-	if ( function_exists( 'abh_social_enabled' ) && abh_social_enabled() && function_exists( 'abh_profile_url' ) ) {
+	if ( function_exists( 'abh_profile_url' ) ) {
 		$items['profile'] = array( abh_profile_url( $user ), 'Profile' );
 	}
 	$admin = array();
@@ -727,7 +727,7 @@ add_action(
 			)
 			: "null";
 		$account_nav = array();
-		if ( is_user_logged_in() && function_exists( "abh_social_enabled" ) && abh_social_enabled() && function_exists( "abh_profile_url" ) ) {
+		if ( is_user_logged_in() && function_exists( "abh_profile_url" ) ) {
 			$account_nav[] = array(
 				"key"   => "profile",
 				"url"   => abh_nav_script_url( abh_profile_url( wp_get_current_user() ) ),

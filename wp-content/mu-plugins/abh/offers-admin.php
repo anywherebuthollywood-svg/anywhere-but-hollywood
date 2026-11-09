@@ -144,7 +144,7 @@ function abh_offers_admin_beyond( $payload ) {
 	$beyond = isset( $payload['beyond'] ) && is_array( $payload['beyond'] ) ? $payload['beyond'] : array();
 	$cards  = isset( $beyond['blocked'] ) && is_array( $beyond['blocked'] ) ? $beyond['blocked'] : array();
 	$home   = isset( $beyond['home_name'] ) ? (string) $beyond['home_name'] : ( isset( $beyond['home'] ) ? (string) $beyond['home'] : '' );
-	echo '<h2>What they don&#8217;t want you to see</h2>';
+	echo '<h2>Movies they don&#8217;t want you to see</h2>';
 	echo '<p class="description">Computed, not curated: similar films that stream somewhere but are blocked in the visitor&#8217;s home country' . ( $home !== '' ? ' (' . esc_html( $home ) . ' here)' : '' ) . '. Drawn entirely from stored TMDB watch/providers, so a watch/providers refresh keeps it honest.</p>';
 	if ( ! $cards ) {
 		echo '<p>No qualifying films right now — either nothing similar is blocked here, or their providers have not been fetched yet.</p>';

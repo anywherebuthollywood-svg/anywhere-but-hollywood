@@ -269,8 +269,14 @@ add_filter(
 		if ( ! $query instanceof WP_Query || ! $query->is_main_query() ) {
 			return $handled;
 		}
-		if ( ! abh_social_enabled() || abh_profile_request_slug() === "" ) {
+		if ( abh_profile_request_slug() === "" ) {
 			return $handled;
+		}
+		if ( ! abh_social_enabled() ) {
+			$user = abh_profile_queried_user();
+			if ( ! abh_profile_is_owner( $user ) ) {
+				return $handled;
+			}
 		}
 		$query->is_404      = false;
 		$query->is_home     = false;
@@ -299,8 +305,9 @@ add_action(
 		if ( ! abh_profile_is_request() ) {
 			return;
 		}
-		$user = abh_profile_queried_user();
-		if ( ! abh_social_enabled() || ! abh_profile_can_view( $user ) ) {
+		$user  = abh_profile_queried_user();
+		$owner = abh_profile_is_owner( $user );
+		if ( ( ! abh_social_enabled() && ! $owner ) || ! abh_profile_can_view( $user ) ) {
 			global $wp_query;
 			$wp_query->set_404();
 			status_header( 404 );
@@ -409,8 +416,8 @@ add_action(
 		$css .= ".abh-profile-collage-random,.abh-profile-collage-clear{appearance:none;-webkit-appearance:none;margin:0;padding:0;border:0;border-radius:0;background:none;color:#8aa0ae;font:inherit;font-size:.85rem;font-weight:600;line-height:1.2;text-decoration:underline;text-underline-offset:3px;cursor:pointer;box-shadow:none}";
 		$css .= ".abh-profile-collage-random:hover,.abh-profile-collage-clear:hover,.abh-profile-collage-random:focus,.abh-profile-collage-clear:focus{background:none;color:#D48B1F;outline:none}";
 		$css .= ".abh-profile-collage-random:disabled,.abh-profile-collage-clear:disabled{opacity:.5;cursor:wait}";
-		$css .= ".abh-profile-collage-undo{appearance:none;-webkit-appearance:none;display:inline-flex;align-items:center;justify-content:center;margin:0 .15rem 0 0;padding:0;width:var(--abh-pinboard-control,28px);height:var(--abh-pinboard-control,28px);border:0;border-radius:0;background:none;color:#8aa0ae;cursor:pointer}";
-		$css .= ".abh-profile-collage-undo svg{display:block;width:18px;height:18px}";
+		$css .= ".abh-profile-collage-undo{appearance:none;-webkit-appearance:none;display:inline-flex;align-items:center;justify-content:center;flex:0 0 auto;margin:0 .1rem 0 0;padding:0;width:1.15em;height:1.15em;border:0;border-radius:0;background:none;color:#8aa0ae;font-size:.85rem;cursor:pointer;vertical-align:middle}";
+		$css .= ".abh-profile-collage-undo svg{display:block;width:100%;height:100%;overflow:visible}";
 		$css .= ".abh-profile-collage-undo:hover,.abh-profile-collage-undo:focus{color:#D48B1F;outline:none}";
 		$css .= ".abh-profile-collage-undo[hidden]{display:none!important}";
 		$css .= ".abh-profile-collage-bar{display:flex!important;flex-direction:row;flex-wrap:wrap;align-items:center;gap:.6rem 1rem;margin:0 0 .75rem;width:100%;min-width:0}";

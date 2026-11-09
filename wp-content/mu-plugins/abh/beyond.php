@@ -4,8 +4,8 @@ if ( ! defined( 'ABSPATH' ) ) {
 }
 
 /**
- * "Movies they don't want you to see" -- a "more like this" rail of films that
- * stream somewhere in the world but are blocked in the visitor's own country.
+ * "Movies they don't want you to see" -- related films that stream somewhere
+ * in the world but are blocked in the visitor's own country, ranked by TMDB score.
  *
  * This stands entirely on the data we already own and trust: TMDB
  * watch/providers (JustWatch), stored per country in wp_abh_offers. There is
@@ -15,7 +15,10 @@ if ( ! defined( 'ABSPATH' ) ) {
  * still a way to watch a film, so that title is not being kept from anyone.
  */
 
-define( 'ABH_BEYOND_CACHE_VERSION', 12 );
+define( 'ABH_BEYOND_CACHE_VERSION', 14 );
+define( 'ABH_BEYOND_RAIL_LIMIT', 10 );
+define( 'ABH_BEYOND_PAGE_LIMIT', 4 );
+define( 'ABH_BEYOND_LIBRARY_LIMIT', 6 );
 define( 'ABH_BEYOND_CAND_TTL', 14 * DAY_IN_SECONDS );
 define( 'ABH_BEYOND_WTD_TTL', 2 * DAY_IN_SECONDS );
 // A rail that has not reached its limit is still being assembled, so hold it
@@ -265,12 +268,39 @@ function abh_beyond_pool_depth( $tmdb ) {
 
 function abh_beyond_row_from_movie( $movie_id, $tmdb ) {
 	$year = (string) get_post_meta( $movie_id, 'cf_release_year', true );
+	$vote = (float) get_post_meta( $movie_id, 'cf_vote_average', true );
 	return array(
-		'id'           => (int) $tmdb,
-		'title'        => wp_strip_all_tags( html_entity_decode( get_the_title( $movie_id ), ENT_QUOTES, 'UTF-8' ) ),
-		'release_date' => $year !== '' ? $year . '-01-01' : '',
-		'poster_path'  => (string) get_post_meta( $movie_id, 'cf_poster_path', true ),
+		'id'            => (int) $tmdb,
+		'title'         => wp_strip_all_tags( html_entity_decode( get_the_title( $movie_id ), ENT_QUOTES, 'UTF-8' ) ),
+		'release_date'  => $year !== '' ? $year . '-01-01' : '',
+		'poster_path'   => (string) get_post_meta( $movie_id, 'cf_poster_path', true ),
+		'vote_average'  => $vote,
 	);
+}
+
+function abh_beyond_cand_score( $cand ) {
+	if ( isset( $cand['vote_average'] ) ) {
+		return (float) $cand['vote_average'];
+	}
+	if ( isset( $cand['score'] ) ) {
+		return (float) $cand['score'];
+	}
+	return 0.0;
+}
+
+function abh_beyond_sort_best( $cards ) {
+	usort(
+		$cards,
+		static function ( $a, $b ) {
+			$sa = abh_beyond_cand_score( $a );
+			$sb = abh_beyond_cand_score( $b );
+			if ( $sb === $sa ) {
+				return 0;
+			}
+			return $sb > $sa ? 1 : -1;
+		}
+	);
+	return $cards;
 }
 
 /**
@@ -400,6 +430,7 @@ function abh_beyond_widen( $tmdb, $rows = null ) {
 			'title'        => isset( $row['title'] ) ? (string) $row['title'] : '',
 			'release_date' => isset( $row['release_date'] ) ? (string) $row['release_date'] : '',
 			'poster_path'  => isset( $row['poster_path'] ) ? (string) $row['poster_path'] : '',
+			'vote_average' => isset( $row['vote_average'] ) ? (float) $row['vote_average'] : 0.0,
 		);
 		$have[ $id ] = true;
 		$added++;
@@ -528,6 +559,7 @@ function abh_beyond_tmdb_candidates( $tmdb, $force = false ) {
 			'title'        => isset( $row['title'] ) ? (string) $row['title'] : '',
 			'release_date' => isset( $row['release_date'] ) ? (string) $row['release_date'] : '',
 			'poster_path'  => isset( $row['poster_path'] ) ? (string) $row['poster_path'] : '',
+			'vote_average' => isset( $row['vote_average'] ) ? (float) $row['vote_average'] : 0.0,
 		);
 	}
 
@@ -563,6 +595,7 @@ function abh_beyond_tmdb_candidates( $tmdb, $force = false ) {
 			'title'        => isset( $row['title'] ) ? (string) $row['title'] : '',
 			'release_date' => isset( $row['release_date'] ) ? (string) $row['release_date'] : '',
 			'poster_path'  => isset( $row['poster_path'] ) ? (string) $row['poster_path'] : '',
+			'vote_average' => isset( $row['vote_average'] ) ? (float) $row['vote_average'] : 0.0,
 		);
 		$have[ $id ] = true;
 	}
@@ -614,10 +647,185 @@ function abh_beyond_kick( $tmdb, $ids = array() ) {
  *
  * @return array[]
  */
-function abh_beyond_blocked_like( $tmdb, $home, $limit = 4 ) {
+function abh_beyond_card_from_cand( $cand, $home ) {
+	$id   = isset( $cand['id'] ) ? (int) $cand['id'] : 0;
+	$card = abh_beyond_card(
+		$id,
+		isset( $cand['title'] ) && $cand['title'] !== '' ? $cand['title'] : ( isset( $cand['name'] ) ? $cand['name'] : '' ),
+		isset( $cand['release_date'] ) ? substr( (string) $cand['release_date'], 0, 4 ) : '',
+		isset( $cand['poster_path'] ) ? $cand['poster_path'] : '',
+		$home,
+		false
+	);
+	if ( $card ) {
+		$card['score'] = abh_beyond_cand_score( $cand );
+	}
+	return $card;
+}
+
+function abh_beyond_take_best( $cards, $limit ) {
+	$cards = abh_beyond_sort_best( (array) $cards );
+	$cards = array_slice( $cards, 0, max( 1, (int) $limit ) );
+	foreach ( $cards as &$card ) {
+		unset( $card['score'] );
+	}
+	unset( $card );
+	return array_values( $cards );
+}
+
+function abh_beyond_take_random( $cards, $limit ) {
+	$cards = array_values( (array) $cards );
+	foreach ( $cards as &$card ) {
+		unset( $card['score'] );
+	}
+	unset( $card );
+	shuffle( $cards );
+	return array_slice( $cards, 0, max( 1, (int) $limit ) );
+}
+
+function abh_beyond_take_random_from_top( $cards, $limit, $pool = 30 ) {
+	$limit = max( 1, (int) $limit );
+	$pool  = max( $limit, (int) $pool );
+	$top   = array_slice( abh_beyond_sort_best( (array) $cards ), 0, $pool );
+	return abh_beyond_take_random( $top, $limit );
+}
+
+function abh_beyond_card_with_score( $card ) {
+	if ( ! is_array( $card ) || empty( $card['tmdb'] ) ) {
+		return null;
+	}
+	if ( ! isset( $card['score'] ) ) {
+		$movie_id      = abh_beyond_movie_id( $card['tmdb'] );
+		$card['score'] = $movie_id > 0 ? (float) get_post_meta( $movie_id, 'cf_vote_average', true ) : 0.0;
+	}
+	return $card;
+}
+
+/**
+ * Geo-blocked films for the library desk: neighbours of the visitor's
+ * own titles first, then the catalogue. Titles already in the library are
+ * skipped. The shown ten are a shuffle of the thirty highest-scoring titles.
+ *
+ * @return array[]
+ */
+function abh_beyond_library_best( $user_id = 0, $limit = ABH_BEYOND_LIBRARY_LIMIT ) {
+	$user_id = (int) $user_id ? (int) $user_id : get_current_user_id();
+	$home    = function_exists( 'abh_visitor_country' ) ? abh_visitor_country() : 'US';
+	$home    = function_exists( 'abh_offers_normalize_country' ) ? abh_offers_normalize_country( $home ) : strtoupper( (string) $home );
+	$limit   = max( 1, min( ABH_BEYOND_LIBRARY_LIMIT, (int) $limit ) );
+	if ( $user_id < 1 || $home === '' ) {
+		return array();
+	}
+	$cache_key = 'abh_wtd_lib_pool_v' . ABH_BEYOND_CACHE_VERSION . '_' . $home . '_' . $user_id;
+	$cached    = get_transient( $cache_key );
+	if ( is_array( $cached ) && $cached ) {
+		return abh_beyond_take_random_from_top( $cached, $limit, 30 );
+	}
+
+	$owned = array();
+	if ( function_exists( 'abh_library_table' ) ) {
+		global $wpdb;
+		$table = abh_library_table();
+		$ids   = $wpdb->get_col(
+			$wpdb->prepare(
+				"SELECT tmdb_id FROM {$table} WHERE user_id = %d AND tmdb_id <> '' ORDER BY updated_at DESC LIMIT 40",
+				$user_id
+			)
+		);
+		foreach ( (array) $ids as $id ) {
+			$id = (int) $id;
+			if ( $id > 0 ) {
+				$owned[ $id ] = true;
+			}
+		}
+	}
+
+	$out  = array();
+	$seen = $owned;
+	foreach ( array_slice( array_keys( $owned ), 0, 16 ) as $tmdb ) {
+		$rail = get_transient( abh_beyond_wtd_key( $home, ABH_BEYOND_RAIL_LIMIT, (string) $tmdb ) );
+		if ( ! is_array( $rail ) ) {
+			continue;
+		}
+		foreach ( $rail as $card ) {
+			$id = isset( $card['tmdb'] ) ? (int) $card['tmdb'] : 0;
+			if ( $id < 1 || isset( $seen[ $id ] ) ) {
+				continue;
+			}
+			$card = abh_beyond_card_with_score( $card );
+			if ( ! $card ) {
+				continue;
+			}
+			$seen[ $id ] = true;
+			$out[]       = $card;
+		}
+	}
+
+	if ( count( $out ) < 50 ) {
+		foreach ( abh_beyond_catalog_blocked_ids( $home, 80 ) as $tmdb ) {
+			if ( isset( $seen[ $tmdb ] ) ) {
+				continue;
+			}
+			$movie_id = abh_beyond_movie_id( $tmdb );
+			if ( $movie_id < 1 ) {
+				continue;
+			}
+			$card = abh_beyond_card_from_cand( abh_beyond_row_from_movie( $movie_id, $tmdb ), $home );
+			if ( ! $card ) {
+				continue;
+			}
+			$seen[ $tmdb ] = true;
+			$out[]         = $card;
+			if ( count( $out ) >= 50 ) {
+				break;
+			}
+		}
+	}
+
+	set_transient( $cache_key, $out, 2 * HOUR_IN_SECONDS );
+	return abh_beyond_take_random_from_top( $out, $limit, 30 );
+}
+
+function abh_beyond_catalog_blocked_ids( $home, $cap = 80 ) {
+	global $wpdb;
+	if ( ! function_exists( 'abh_offers_table_ready' ) || ! abh_offers_table_ready() ) {
+		return array();
+	}
+	$offers = abh_offers_table();
+	$home   = strtoupper( (string) $home );
+	$cap    = max( 10, min( 120, (int) $cap ) );
+	$ids    = $wpdb->get_col(
+		$wpdb->prepare(
+			"SELECT o.tmdb_id
+			FROM {$offers} o
+			WHERE o.gone = 0
+			AND o.offer_type IN ('flatrate','free','ads')
+			AND o.country <> %s
+			AND NOT EXISTS (
+				SELECT 1 FROM {$offers} h
+				WHERE h.tmdb_id = o.tmdb_id AND h.country = %s AND h.gone = 0
+			)
+			GROUP BY o.tmdb_id
+			LIMIT %d",
+			$home,
+			$home,
+			$cap
+		)
+	);
+	$out = array();
+	foreach ( (array) $ids as $id ) {
+		$id = (int) $id;
+		if ( $id > 0 ) {
+			$out[] = $id;
+		}
+	}
+	return $out;
+}
+
+function abh_beyond_blocked_like( $tmdb, $home, $limit = ABH_BEYOND_RAIL_LIMIT ) {
 	$tmdb  = preg_match( '/^[0-9]+$/', (string) $tmdb ) ? (string) $tmdb : '';
 	$home  = function_exists( 'abh_offers_normalize_country' ) ? abh_offers_normalize_country( $home ) : strtoupper( (string) $home );
-	$limit = max( 1, min( 12, (int) $limit ) );
+	$limit = max( 1, min( ABH_BEYOND_RAIL_LIMIT, (int) $limit ) );
 	if ( $tmdb === '' || $home === '' ) {
 		return array();
 	}
@@ -643,9 +851,6 @@ function abh_beyond_blocked_like( $tmdb, $home, $limit = 4 ) {
 
 	foreach ( array( $pools['off'], $pools['on'] ) as $pool ) {
 		foreach ( $pool as $cand ) {
-			if ( count( $out ) >= $limit ) {
-				break 2;
-			}
 			$id = isset( $cand['id'] ) ? (int) $cand['id'] : 0;
 			if ( $id < 1 || isset( $seen[ $id ] ) ) {
 				continue;
@@ -655,20 +860,15 @@ function abh_beyond_blocked_like( $tmdb, $home, $limit = 4 ) {
 				$prefetch[] = $id;
 				continue;
 			}
-			$card = abh_beyond_card(
-				$id,
-				isset( $cand['title'] ) && $cand['title'] !== '' ? $cand['title'] : ( isset( $cand['name'] ) ? $cand['name'] : '' ),
-				isset( $cand['release_date'] ) ? substr( (string) $cand['release_date'], 0, 4 ) : '',
-				isset( $cand['poster_path'] ) ? $cand['poster_path'] : '',
-				$home,
-				false
-			);
+			$card = abh_beyond_card_from_cand( $cand, $home );
 			if ( $card ) {
 				$out[] = $card;
+				if ( count( $out ) >= $limit ) {
+					break 2;
+				}
 			}
 		}
 	}
-
 	if ( $prefetch ) {
 		// Part of the pool has never been pulled, so this list is provisional:
 		// hold it briefly and let the background pass widen it.
@@ -698,7 +898,7 @@ add_action(
 			}
 		}
 		if ( function_exists( 'abh_offers_refresh' ) ) {
-			foreach ( array_slice( array_values( array_unique( array_map( 'intval', (array) $ids ) ) ), 0, 12 ) as $id ) {
+			foreach ( array_slice( array_values( array_unique( array_map( 'intval', (array) $ids ) ) ), 0, 20 ) as $id ) {
 				if ( $id > 0 ) {
 					abh_offers_refresh( (string) $id );
 				}
@@ -747,7 +947,7 @@ function abh_beyond_for_payload( $tmdb, $home = '' ) {
 		'tmdb'      => $tmdb,
 		'home'      => $home,
 		'home_name' => function_exists( 'abh_offers_country_name' ) ? abh_offers_country_name( $home ) : $home,
-		'blocked'   => $tmdb !== '' ? abh_beyond_blocked_like( $tmdb, $home, 4 ) : array(),
+		'blocked'   => $tmdb !== '' ? abh_beyond_blocked_like( $tmdb, $home, ABH_BEYOND_PAGE_LIMIT ) : array(),
 	);
 }
 
@@ -760,7 +960,7 @@ function abh_beyond_markup( $beyond ) {
 		return '';
 	}
 	$cards = ( isset( $beyond['blocked'] ) && is_array( $beyond['blocked'] ) )
-		? array_slice( $beyond['blocked'], 0, 4 )
+		? array_slice( $beyond['blocked'], 0, ABH_BEYOND_PAGE_LIMIT )
 		: array();
 	$tmdb  = isset( $beyond['tmdb'] ) ? preg_replace( '/[^0-9]/', '', (string) $beyond['tmdb'] ) : '';
 	$html  = '<div class="abh-beyond"';
@@ -769,12 +969,12 @@ function abh_beyond_markup( $beyond ) {
 		// A rail short of four asks for the rest after paint; an empty rail and a
 		// three-card rail need the same follow-up. Once the pool is exhausted
 		// there is nothing left to ask for, so the request is not repeated.
-		if ( count( $cards ) < 4 && abh_beyond_has_more( $tmdb ) ) {
+		if ( count( $cards ) < ABH_BEYOND_PAGE_LIMIT && abh_beyond_has_more( $tmdb ) ) {
 			$html .= ' data-pending="1"';
 		}
 	}
 	$html .= '>';
-	$html .= '<p class="abh-justwatch-title">What they don&#8217;t want you to see</p>';
+	$html .= '<p class="abh-justwatch-title">Movies they don&#8217;t want you to see</p>';
 	$html .= '<p class="abh-justwatch-empty">Related movies only streaming in other territories</p>';
 	if ( $cards ) {
 		$html .= abh_beyond_blocked_markup( $cards );
@@ -883,7 +1083,7 @@ function abh_beyond_split_candidates( $cands ) {
 function abh_beyond_cards_from_candidates( $tmdb, $cands, $home, $limit, $refresh = 0 ) {
 	$tmdb    = preg_match( '/^[0-9]+$/', (string) $tmdb ) ? (string) $tmdb : '';
 	$home    = function_exists( 'abh_offers_normalize_country' ) ? abh_offers_normalize_country( $home ) : strtoupper( (string) $home );
-	$limit   = max( 1, min( 12, (int) $limit ) );
+	$limit   = max( 1, min( ABH_BEYOND_RAIL_LIMIT, (int) $limit ) );
 	$refresh = max( 0, (int) $refresh );
 	$seen    = array( (int) $tmdb => true );
 	$out     = array();
@@ -894,9 +1094,6 @@ function abh_beyond_cards_from_candidates( $tmdb, $cands, $home, $limit, $refres
 	$pools   = abh_beyond_split_candidates( $cands );
 	foreach ( array( $pools['off'], $pools['on'] ) as $pool ) {
 		foreach ( $pool as $cand ) {
-			if ( count( $out ) >= $limit ) {
-				break 2;
-			}
 			$id = isset( $cand['id'] ) ? (int) $cand['id'] : 0;
 			if ( $id < 1 || isset( $seen[ $id ] ) ) {
 				continue;
@@ -912,16 +1109,12 @@ function abh_beyond_cards_from_candidates( $tmdb, $cands, $home, $limit, $refres
 					continue;
 				}
 			}
-			$card = abh_beyond_card(
-				$id,
-				isset( $cand['title'] ) && $cand['title'] !== '' ? $cand['title'] : ( isset( $cand['name'] ) ? $cand['name'] : '' ),
-				isset( $cand['release_date'] ) ? substr( (string) $cand['release_date'], 0, 4 ) : '',
-				isset( $cand['poster_path'] ) ? $cand['poster_path'] : '',
-				$home,
-				false
-			);
+			$card = abh_beyond_card_from_cand( $cand, $home );
 			if ( $card ) {
 				$out[] = $card;
+				if ( count( $out ) >= $limit ) {
+					break 2;
+				}
 			}
 		}
 	}
@@ -938,9 +1131,9 @@ function abh_beyond_store_rail( $tmdb, $home, $limit, $cards ) {
 	);
 }
 
-function abh_beyond_rescore( $tmdb, $homes = array(), $limit = 4 ) {
+function abh_beyond_rescore( $tmdb, $homes = array(), $limit = ABH_BEYOND_RAIL_LIMIT ) {
 	$tmdb  = preg_match( '/^[0-9]+$/', (string) $tmdb ) ? (string) $tmdb : '';
-	$limit = max( 1, min( 12, (int) $limit ) );
+	$limit = max( 1, min( ABH_BEYOND_RAIL_LIMIT, (int) $limit ) );
 	if ( $tmdb === '' ) {
 		return;
 	}
@@ -958,9 +1151,9 @@ function abh_beyond_rescore( $tmdb, $homes = array(), $limit = 4 ) {
 	}
 }
 
-function abh_beyond_populate( $tmdb, $home = '', $limit = 4, $force = false, $refresh = 40 ) {
+function abh_beyond_populate( $tmdb, $home = '', $limit = ABH_BEYOND_RAIL_LIMIT, $force = false, $refresh = 40 ) {
 	$tmdb  = preg_match( '/^[0-9]+$/', (string) $tmdb ) ? (string) $tmdb : '';
-	$limit = max( 1, min( 12, (int) $limit ) );
+	$limit = max( 1, min( ABH_BEYOND_RAIL_LIMIT, (int) $limit ) );
 	if ( $tmdb === '' ) {
 		return array();
 	}
@@ -996,13 +1189,13 @@ function abh_ajax_beyond_rail() {
 	// Twelve fresh lookups per request keeps the after-paint call quick, plus one
 	// extra TMDB page when that pool runs dry; a rail still short afterwards asks
 	// again on the next view.
-	$cards = abh_beyond_populate( $tmdb, $home, 4, false, 12 );
+	$cards = abh_beyond_populate( $tmdb, $home, ABH_BEYOND_PAGE_LIMIT, false, 20 );
 	wp_send_json_success(
 		array(
 			'html' => abh_beyond_blocked_markup( $cards ),
 			// Tells the script a deeper page or an unlooked-up name is left, so
-			// it asks once or twice more instead of settling for three cards.
-			'more' => count( (array) $cards ) < 4 && abh_beyond_has_more( $tmdb ),
+			// it asks once or twice more instead of settling for a short rail.
+			'more' => count( (array) $cards ) < ABH_BEYOND_PAGE_LIMIT && abh_beyond_has_more( $tmdb ),
 		)
 	);
 }

@@ -40,15 +40,15 @@ async function openWriteup(page, index = 0) {
   return name;
 }
 
-async function addToLibrary(page) {
-  await page.getByRole('button', { name: 'Add to Next Up', exact: true }).click();
-  await expect(page).toHaveURL(/\/library\/?(\?|$)/, { timeout: 15_000 });
+async function addToSomeday(page) {
+  await page.getByRole('button', { name: 'Add to Someday Stack', exact: true }).click();
+  await expect(page.getByRole('link', { name: 'Added to Someday Stack' })).toBeVisible({ timeout: 15_000 });
 }
 
 // The header box is one control with two datasets: Catalog suggests TMDB results,
-// Library suggests the member's own rows. Library mode used to hide the list and
-// hand the query straight to the page, so typing showed nothing and the only way
-// to reach an entry was to submit and re-scan the grid.
+// Someday Stack suggests the member's unwatched rows. That mode used to hide the
+// list and hand the query straight to the page, so typing showed nothing and the
+// only way to reach an entry was to submit and re-scan the grid.
 test.describe('header library search', () => {
   test.setTimeout(90_000);
   let socialWas = '0';
@@ -100,10 +100,10 @@ test.describe('header library search', () => {
     await expect(sort).toHaveJSProperty('open', false);
   });
 
-  test('Library mode suggests library entries and opens the entry', async ({ page }) => {
+  test('Someday Stack mode suggests unwatched entries and opens the film', async ({ page }) => {
     await signIn(page, MEMBER);
     const seeded = await openWriteup(page, 0);
-    await addToLibrary(page);
+    await addToSomeday(page);
 
     const prefix = seeded.slice(0, 5);
 
@@ -111,9 +111,9 @@ test.describe('header library search', () => {
     const box = page.locator('.header-library-invite form.abh-movie-search');
     await box.locator('input[type="search"]').click();
     await box.locator('.abh-search-mode-menu summary').click();
-    const watchlistOpt = box.locator('.abh-search-mode-opt[data-mode="library"]');
-    await watchlistOpt.click();
-    await expect(watchlistOpt).toHaveAttribute('aria-pressed', 'true');
+    const somedayOpt = box.locator('.abh-search-mode-opt[data-mode="someday"]');
+    await somedayOpt.click();
+    await expect(somedayOpt).toHaveAttribute('aria-pressed', 'true');
 
     const field = box.locator('input[type="search"]');
     const rows = page.locator('.abh-movie-search-results li[data-index]');

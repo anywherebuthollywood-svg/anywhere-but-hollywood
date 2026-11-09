@@ -39,8 +39,8 @@ async function featuredIds(request, query) {
 }
 
 /**
- * The header box has three modes and they used to read different fields: the
- * Library read the film's name, year and crew, Featured read the title
+ * The header box has four modes and they used to read different fields: the
+ * Someday Stack read the film's name, year and crew, Featured read the title
  * alone, and no mode read the disc editions filed under a film. One fixture
  * film carries a token in its director, in its cast, and on its disc, and none
  * of those tokens is in its title, so each assertion names one field set.
@@ -126,9 +126,9 @@ test.describe('search fields', () => {
     const box = page.locator('.header-library-invite form.abh-movie-search');
     await box.locator('input[type="search"]').click();
     await box.locator('.abh-search-mode-menu summary').click();
-    const watchlist = box.locator('.abh-search-mode-opt[data-mode="library"]');
-    await watchlist.click();
-    await expect(watchlist).toHaveAttribute('aria-pressed', 'true');
+    const someday = box.locator('.abh-search-mode-opt[data-mode="someday"]');
+    await someday.click();
+    await expect(someday).toHaveAttribute('aria-pressed', 'true');
 
     const field = box.locator('input[type="search"]');
     const rows = page.locator('.abh-movie-search-results li[data-index]');
@@ -140,7 +140,7 @@ test.describe('search fields', () => {
     // the second query.
     await field.fill(`zzzz${Date.now()}`);
     await expect(page.locator('.abh-movie-search-results .abh-movie-search-empty')).toContainText(
-      'No library entries found.',
+      'Nothing in the Someday Stack matches.',
       { timeout: 15_000 }
     );
 
@@ -152,7 +152,7 @@ test.describe('search fields', () => {
     // is the combination's doing and not the query before it.
     await field.fill(`zzzz${Date.now()}`);
     await expect(page.locator('.abh-movie-search-results .abh-movie-search-empty')).toContainText(
-      'No library entries found.',
+      'Nothing in the Someday Stack matches.',
       { timeout: 15_000 }
     );
 

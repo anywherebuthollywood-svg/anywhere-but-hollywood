@@ -46,7 +46,7 @@ function abh_tmdb_watch_providers_body( $tmdb ) {
 
 function abh_tmdb_watch_offer_labels() {
 	return array(
-		"flatrate" => "Stream",
+		"flatrate" => "Subscription",
 		"free"     => "Free",
 		"ads"      => "With Ads",
 		"rent"     => "Rent",
@@ -147,6 +147,26 @@ function abh_justwatch_search_url( $title, $year = "" ) {
 	return "https://www.justwatch.com/us/search?q=" . rawurlencode( $query );
 }
 
+function abh_watch_groups_for_offer( $groups, $offer ) {
+	$want = is_array( $offer ) ? $offer : array( $offer );
+	$want = array_values( array_filter( array_map( "sanitize_key", $want ) ) );
+	if ( ! $want ) {
+		return is_array( $groups ) ? $groups : array();
+	}
+	$by_label = array_flip( abh_tmdb_watch_offer_labels() );
+	$out      = array();
+	foreach ( (array) $groups as $group ) {
+		$key = isset( $group["key"] ) ? sanitize_key( (string) $group["key"] ) : "";
+		if ( $key === "" && isset( $group["label"] ) && isset( $by_label[ (string) $group["label"] ] ) ) {
+			$key = (string) $by_label[ (string) $group["label"] ];
+		}
+		if ( in_array( $key, $want, true ) ) {
+			$out[] = $group;
+		}
+	}
+	return $out;
+}
+
 function abh_justwatch_render_groups( $groups, $link ) {
 	$html = "";
 	foreach ( (array) $groups as $group ) {
@@ -191,7 +211,7 @@ function abh_justwatch_render_country( $block, $show_name = true ) {
 	return $html;
 }
 
-function abh_justwatch_markup( $tmdb, $title = "", $year = "", $with_beyond = true, $heading = "" ) {
+function abh_justwatch_markup( $tmdb, $title = "", $year = "", $with_beyond = true, $heading = "", $offer = "" ) {
 	$tmdb = preg_match( "/^[0-9]+$/", (string) $tmdb ) ? (string) $tmdb : "";
 	if ( $tmdb === "" ) {
 		return "";
@@ -246,8 +266,56 @@ function abh_justwatch_markup( $tmdb, $title = "", $year = "", $with_beyond = tr
 			? (string) $payload["attribution_url"]
 			: abh_justwatch_search_url( $title, $year );
 	}
-	$nowhere = ! $groups && ! $intl && ( $payload && ! empty( $payload["complete"] ) );
-	if ( ! is_string( $heading ) || trim( $heading ) === "" ) {
+	$offer_keys = array();
+	if ( is_array( $offer ) ) {
+		$offer_keys = $offer;
+	} elseif ( is_string( $offer ) && $offer !== "" && $offer !== "disc" ) {
+		$offer_keys = array( $offer );
+	}
+	$offer_keys = array_values( array_intersect( array_map( "sanitize_key", $offer_keys ), array_keys( abh_tmdb_watch_offer_labels() ) ) );
+	if ( $offer_keys ) {
+		$groups = abh_watch_groups_for_offer( $groups, $offer_keys );
+		$kept   = array();
+		foreach ( $intl as $block ) {
+			if ( ! is_array( $block ) ) {
+				continue;
+			}
+			$block["groups"] = abh_watch_groups_for_offer( isset( $block["groups"] ) ? $block["groups"] : array(), $offer_keys );
+			if ( ! empty( $block["groups"] ) ) {
+				$kept[] = $block;
+			}
+		}
+		$intl = $kept;
+		if ( ! $groups && ! $intl ) {
+			return "";
+		}
+	}
+	$nowhere = ! $groups && ! $intl;
+	if ( $nowhere && ! $payload ) {
+		$body = function_exists( "abh_tmdb_watch_providers_body" ) ? abh_tmdb_watch_providers_body( $tmdb ) : false;
+		if ( ! is_array( $body ) ) {
+			$nowhere = false;
+		} else {
+			$anywhere = false;
+			foreach ( $body as $row ) {
+				if ( ! is_array( $row ) ) {
+					continue;
+				}
+				foreach ( array_keys( abh_tmdb_watch_offer_labels() ) as $key ) {
+					if ( ! empty( $row[ $key ] ) && is_array( $row[ $key ] ) ) {
+						$anywhere = true;
+						break 2;
+					}
+				}
+			}
+			$nowhere = ! $anywhere;
+		}
+	}
+	$show_heading = true;
+	if ( $heading === false ) {
+		$show_heading = false;
+		$heading      = "Streaming";
+	} elseif ( ! is_string( $heading ) || trim( $heading ) === "" ) {
 		// Falls back to naming the film the same way the movie page's h1 does.
 		$heading = "How to see";
 		$heading_title = trim( (string) $title );
@@ -257,7 +325,9 @@ function abh_justwatch_markup( $tmdb, $title = "", $year = "", $with_beyond = tr
 		}
 	}
 	$html    = '<section class="abh-justwatch" aria-label="' . esc_attr( $heading ) . '">';
-	$html   .= '<p class="abh-justwatch-title">' . esc_html( $heading ) . "</p>";
+	if ( $show_heading ) {
+		$html .= '<p class="abh-justwatch-title">' . esc_html( $heading ) . "</p>";
+	}
 	if ( $nowhere ) {
 		// Listed nowhere at all, so name no country: "not in the United States"
 		// would read as though the rest of the world had not been checked.
