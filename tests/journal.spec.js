@@ -67,7 +67,7 @@ test.describe('journal', () => {
     await signIn(page, MEMBER);
     await page.goto('/library/?tab=journal');
 
-    await expect(page.locator('.abh-mystuff-tab.is-current')).toHaveText('My Journal');
+    await expect(page.locator('.abh-mystuff-tab.is-current')).toHaveText('Journal');
     await expect(page.locator('.library-sort summary')).toHaveText('Last watched ↓');
 
     const rows = page.locator('.abh-journal-index-row');
@@ -123,13 +123,12 @@ test.describe('journal', () => {
     await signIn(page, MEMBER);
     await page.goto('/library/');
 
-    await expect(page.locator('.abh-mystuff-tab.is-current')).toHaveText('My Movies');
+    await expect(page.locator('.abh-mystuff-tab.is-current')).toHaveText('Movies');
     const watched = deskSection(page, 'Watched');
     await expect(watched.locator('.movie-tile')).toHaveCount(2);
     await expect(watched.locator('.abh-mystuff-row-count')).toHaveText('2');
-    await expect(deskSection(page, 'Next up').locator('.abh-mystuff-row-empty')).toHaveText(
-      'Nothing here yet.'
-    );
+    await expect(page.locator('.abh-header-nextup-slot')).toHaveCount(6);
+    await expect(page.locator('.abh-header-nextup-slot.is-filled')).toHaveCount(0);
 
     // The row's count is its own archive link; the film tiles stay on the desk.
     await watched.locator('.abh-mystuff-row-count').click();
@@ -137,7 +136,7 @@ test.describe('journal', () => {
     await expect(page.locator('.movie-tile')).toHaveCount(2);
 
     await page.goto('/library/');
-    await page.locator('.abh-mystuff-tab', { hasText: 'My Journal' }).click();
+    await page.locator('.abh-mystuff-tab', { hasText: 'Journal' }).click();
     await expect(page).toHaveURL(/tab=journal/);
     await expect(page.locator('.abh-journal-index-row')).toHaveCount(2);
   });

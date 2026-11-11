@@ -262,11 +262,18 @@ function abh_library_actions_markup() {
 		}
 	}
 	$queued = $row && function_exists( 'abh_library_row_queued' ) && abh_library_row_queued( $row );
+	$icon_fn = function_exists( 'abh_library_action_icon' ) ? 'abh_library_action_icon' : null;
 	$add    = is_singular( 'movie' )
 		? ''
-		: '<button type="button" class="abh-submit button abh-library-add abh-gold-hover">Add to Next Up</button>';
-	$button = is_singular( 'movie' ) ? '' : '<button type="button" class="abh-remove-library abh-library-remove-link">Clear</button>';
-	$visit  = is_singular( 'movie' ) ? '' : '<a class="abh-submit button abh-visit-library abh-gold-hover" href="' . esc_url( $entry_url ) . '">View entry</a>';
+		: '<button type="button" class="abh-icon-btn abh-library-add" aria-label="Next Up">'
+			. ( $icon_fn ? $icon_fn( 'queue' ) : '' )
+			. '<span class="abh-icon-tip">Next Up</span></button>';
+	$button = is_singular( 'movie' ) ? '' : '<button type="button" class="abh-icon-btn abh-icon-btn-danger abh-remove-library abh-library-remove-link" aria-label="Clear">'
+		. ( $icon_fn ? $icon_fn( 'clear' ) : '' )
+		. '<span class="abh-icon-tip">Clear</span></button>';
+	$visit  = is_singular( 'movie' ) ? '' : '<a class="abh-icon-btn abh-icon-btn-active abh-visit-library" href="' . esc_url( $entry_url ) . '" aria-label="View entry">'
+		. ( $icon_fn ? $icon_fn( 'pencil' ) : '' )
+		. '<span class="abh-icon-tip">View entry</span></a>';
 	$add_h  = $queued ? ' hidden' : '';
 	$rem_h  = ( $in_library && $button !== '' ) ? '' : ' hidden';
 	// A rating lives in the private journal, so a writeup never shows the rating
@@ -655,13 +662,18 @@ add_action(
 				$replace = isset( $_POST['replace_id'] ) ? absint( $_POST['replace_id'] ) : 0;
 				$old     = $replace ? abh_library_get( $replace, $user_id ) : null;
 				if ( $old ) {
-					abh_library_save(
-						$user_id,
-						array(
-							'tmdb_id' => $old['tmdb_id'],
-							'queued'  => 0,
-						)
+					$displaced = array(
+						'tmdb_id' => $old['tmdb_id'],
+						'queued'  => 0,
 					);
+					// Someday Stack is "unwatched and not queued", and the watched
+					// column treats NULL as never marked. A film that has only ever
+					// been queued therefore has to leave the queue as unwatched, or
+					// the picker would drop it somewhere no list can see it.
+					if ( function_exists( 'abh_library_row_watched' ) && abh_library_row_watched( $old ) !== 1 ) {
+						$displaced['watched'] = 0;
+					}
+					abh_library_save( $user_id, $displaced );
 				} else {
 					wp_send_json_success(
 						array(
@@ -755,6 +767,54 @@ add_action(
 );
 
 add_action(
+	'wp_ajax_abh_library_toggle_love',
+	function () {
+		check_ajax_referer( 'abh_library', 'nonce' );
+		if ( ! is_user_logged_in() ) {
+			wp_send_json_error( array( 'message' => 'Please sign in.' ), 401 );
+		}
+		$user_id  = get_current_user_id();
+		$entry_id = isset( $_POST['entry_id'] ) ? absint( $_POST['entry_id'] ) : 0;
+		$row      = $entry_id ? abh_library_get( $entry_id, $user_id ) : null;
+		$tmdb     = isset( $_POST['tmdb_id'] ) ? sanitize_text_field( wp_unslash( $_POST['tmdb_id'] ) ) : '';
+		$tmdb     = function_exists( 'abh_normalize_tmdb_id' ) ? abh_normalize_tmdb_id( $tmdb ) : preg_replace( '/[^0-9]/', '', $tmdb );
+		if ( ! $row && $tmdb !== '' ) {
+			$row = abh_library_get_by_tmdb( $user_id, $tmdb );
+		}
+		if ( ! $row && $tmdb === '' ) {
+			wp_send_json_error( array( 'message' => 'Journal entry not found.' ), 404 );
+		}
+		$loved = $row && function_exists( 'abh_library_row_loved' ) ? ! abh_library_row_loved( $row ) : true;
+		$save  = array(
+			'tmdb_id' => $row ? $row['tmdb_id'] : $tmdb,
+			'loved'   => $loved ? 1 : 0,
+		);
+		if ( $loved ) {
+			$viewings = array();
+			if ( $row && function_exists( 'abh_library_viewings_for_row' ) ) {
+				$viewings = abh_library_viewings_for_row( (int) $row['id'] );
+			}
+			$save['watched']  = 1;
+			$save['viewings'] = $viewings ? $viewings : array();
+		} elseif ( ! $row ) {
+			$save['watched'] = 0;
+			$save['queued']  = 0;
+		}
+		$saved = abh_library_save( $user_id, $save );
+		if ( is_wp_error( $saved ) ) {
+			wp_send_json_error( array( 'message' => $saved->get_error_message() ), 500 );
+		}
+		$enriched = function_exists( 'abh_library_enrich' ) ? abh_library_enrich( $saved ) : $saved;
+		wp_send_json_success(
+			array(
+				'loved' => $loved,
+				'item'  => function_exists( 'abh_library_item_payload' ) ? abh_library_item_payload( $enriched ) : $enriched,
+			)
+		);
+	}
+);
+
+add_action(
 	'wp_ajax_abh_library_entry',
 	function () {
 		check_ajax_referer( 'abh_library', 'nonce' );
@@ -767,6 +827,1165 @@ add_action(
 			wp_send_json_error( array( 'message' => 'Not found.' ), 404 );
 		}
 		wp_send_json_success( array( 'item' => abh_library_item_payload( $row ) ) );
+	}
+);
+
+/* ── Someday Stack Conjure ── */
+if ( ! function_exists( 'abh_conjure_from_catalog' ) ) {
+/** EXPERIMENT: true = vibe pills + conjure use the whole movie catalog. Revert to false. */
+function abh_conjure_from_catalog() {
+	return false;
+}
+}
+
+if ( ! function_exists( 'abh_conjure_catalog_post_ids' ) ) {
+function abh_conjure_catalog_post_ids() {
+	$cached = get_transient( 'abh_conjure_catalog_ids' );
+	if ( is_array( $cached ) ) {
+		return $cached;
+	}
+	$ids = get_posts(
+		array(
+			'post_type'      => 'movie',
+			'post_status'    => 'publish',
+			'posts_per_page' => -1,
+			'fields'         => 'ids',
+			'no_found_rows'  => true,
+			'orderby'        => 'ID',
+			'order'          => 'DESC',
+		)
+	);
+	$ids = array_values( array_filter( array_map( 'intval', (array) $ids ) ) );
+	set_transient( 'abh_conjure_catalog_ids', $ids, 30 * MINUTE_IN_SECONDS );
+	return $ids;
+}
+}
+
+if ( ! function_exists( 'abh_conjure_catalog_item' ) ) {
+function abh_conjure_catalog_item( $post_id ) {
+	$post_id = (int) $post_id;
+	if ( $post_id < 1 ) {
+		return null;
+	}
+	$tmdb   = function_exists( 'abh_normalize_tmdb_id' )
+		? abh_normalize_tmdb_id( get_post_meta( $post_id, 'cf_tmdb_id', true ) )
+		: preg_replace( '/[^0-9]/', '', (string) get_post_meta( $post_id, 'cf_tmdb_id', true ) );
+	$poster = function_exists( 'abh_movie_poster_source_url' )
+		? (string) abh_movie_poster_source_url( $post_id )
+		: (string) get_post_meta( $post_id, 'cf_poster_url', true );
+	$link   = get_permalink( $post_id );
+	return array(
+		'entry_id'   => 0,
+		'tmdb'       => $tmdb !== '' ? (int) $tmdb : 0,
+		'title'      => get_the_title( $post_id ),
+		'year'       => (string) get_post_meta( $post_id, 'cf_release_year', true ),
+		'poster'     => $poster,
+		'permalink'  => $link ? (string) $link : '',
+		'entry_url'  => $link ? (string) $link : '',
+	);
+}
+}
+
+if ( ! function_exists( 'abh_conjure_skip_terms' ) ) {
+function abh_conjure_skip_terms() {
+	return array(
+		'action', 'adventure', 'animation', 'comedy', 'crime', 'documentary', 'drama',
+		'family', 'fantasy', 'history', 'horror', 'music', 'mystery', 'romance',
+		'science fiction', 'sci-fi', 'thriller', 'tv movie', 'war', 'western',
+		'woman director', 'aftercreditsstinger', 'duringcreditsstinger',
+		'based on novel', 'based on novel or book', 'based on true story',
+		'based on a true story', 'independent film', 'indie film',
+		'murder', 'love', 'death', 'friendship', 'family', 'violence', 'blood',
+		'police', 'investigation', 'secret', 'flashback', 'suicide', 'betrayal',
+		'parent child relationship', 'husband wife relationship', 'sibling relationship',
+		'father son relationship', 'mother daughter relationship',
+		'loss of loved one', 'sequel', 'prequel', 'remake', '3d',
+	);
+}
+}
+
+if ( ! function_exists( 'abh_conjure_vibe_needles' ) ) {
+function abh_conjure_vibe_needles() {
+	return array(
+		'found footage', 'giallo', 'neo-noir', 'film noir', 'cyberpunk',
+		'folk horror', 'coming of age', 'road movie', 'martial arts',
+		'kung fu', 'wuxia', 'samurai', 'vampire', 'heist', 'cannibal',
+		'silent film', 'black comedy', 'dark comedy', 'possession', 'exorcism',
+		'spaghetti western', 'kaiju', 'grindhouse', 'slow cinema', 'mockumentary',
+		'anime', 'sword and sandal', 'peplum', 'single location',
+		'occult', 'witchcraft', 'werewolf', 'zombie', 'surreal', 'surrealism',
+		'body horror', 'cosmic horror', 'psychological horror', 'slasher',
+		'ghost', 'haunted house', 'time travel', 'dystopia', 'post-apocalyptic',
+		'space opera', 'mecha', 'android', 'clone', 'parallel universe',
+		'dream', 'amnesia', 'unreliable narrator', 'identity',
+		'prison', 'escape', 'submarine', 'desert', 'island', 'jungle',
+		'snow', 'blizzard', 'cabin', 'circus', 'carnival', 'cabaret',
+		'convent', 'nuns', 'boarding school', 'orphanage', 'asylum',
+		'jazz', 'rock and roll', 'opera', 'ballet', 'puppet',
+		'train', 'railway', 'road trip', 'motorcycle',
+		'boxing', 'bullfighting', 'chess',
+		'journalist', 'photographer', 'painter', 'writer', 'poet',
+		'detective', 'private eye', 'spy', 'assassin', 'hitman',
+		'revolution', 'dictatorship', 'protest', 'war correspondent',
+		'wedding', 'funeral', 'christmas', 'new year', 'halloween', 'easter',
+		'vacation', 'resort', 'hotel', 'motel',
+		'lesbian', 'gay', 'queer',
+		'anthology', 'experimental film', 'avant-garde',
+		'black and white', 'stop motion', 'claymation',
+		'fairy tale', 'mythology', 'folklore',
+		'cooking', 'restaurant', 'food',
+		'religion', 'cult', 'sect',
+		'alien', 'ufo', 'monster', 'giant monster',
+		'witch', 'devil', 'satan', 'hell',
+		'revenge', 'vigilante',
+		'small town', 'rural', 'farm',
+		'city symphony', 'tokyo', 'paris', 'rome', 'berlin', 'hong kong',
+		'rain', 'neon', 'nightclub', 'disco',
+		'childhood', 'teenage', 'old age',
+		'memory', 'nostalgia', 'homecoming',
+		'boat', 'ship', 'ocean', 'lighthouse',
+		'forest', 'woods', 'mountain',
+		'apartment', 'elevator', 'bunker',
+		'tape', 'vhs', 'radio', 'television',
+		'documentary style', 'cinema verite',
+		'melodrama', 'screwball', 'farce',
+		'mumblecore', 'kitchen sink', 'social realism',
+		'robot', 'cyborg', 'doll', 'mannequin', 'ventriloquist', 'dummy',
+		'twins', 'doppelganger', 'lookalike', 'imposter',
+		'cat', 'dog', 'horse', 'crow', 'raven', 'owl', 'snake', 'rat', 'insect',
+		'diner', 'laundromat', 'arcade', 'bowling', 'mall', 'video store',
+		'library', 'museum', 'gallery', 'aquarium', 'zoo', 'planetarium',
+		'attic', 'basement', 'sewer', 'crypt', 'catacombs', 'graveyard', 'cemetery',
+		'morgue', 'hospital', 'dentist', 'pharmacy', 'ambulance',
+		'courtroom', 'jury', 'lawyer', 'prisoner',
+		'rooftop', 'stairwell', 'parking garage', 'highway', 'rest stop',
+		'hitchhike', 'hitchhiking', 'bus', 'airport', 'layover',
+		'karaoke', 'talent show', 'pageant', 'prom', 'reunion',
+		'office', 'fluorescent', 'fax', 'typewriter', 'telegram',
+		'ouija', 'seance', 'séance', 'sleepover', 'summer camp', 'ski lodge', 'spa',
+		'wax museum', 'hall of mirrors', 'funhouse', 'drive-in',
+		'projection booth', 'darkroom', 'photo booth',
+		'pawn shop', 'thrift', 'flea market', 'garage sale',
+		'record store', 'comic book', 'zine', 'pirate radio', 'public access',
+		'infomercial', 'game show', 'talk show', 'telethon', 'sitcom', 'telenovela',
+		'bollywood', 'nollywood', 'j-horror', 'k-horror',
+		'wrestling', 'soccer', 'football', 'baseball', 'olympics',
+		'yacht', 'helicopter', 'hot air balloon', 'blimp',
+		'clown', 'mime', 'magician', 'fortune teller', 'psychic',
+		'taxidermy', 'taxidermist', 'embalmer',
+		'librarian', 'night watchman', 'janitor', 'concierge', 'bellhop',
+		'elevator operator', 'projectionist', 'usher',
+		'subway', 'tram', 'cable car', 'ferry', 'gondola',
+		'volcano', 'earthquake', 'tsunami', 'hurricane', 'eclipse',
+		'comet', 'meteor', 'black hole', 'time machine',
+		'clone', 'twins', 'amnesia',
+		'letter', 'diary', 'cassette', 'answering machine', 'beeper', 'pager',
+		'payphone', 'phone booth', 'wrong number',
+		'christmas party', 'office party', 'bachelor party',
+		'divorce', 'alimony', 'inheritance', 'will',
+		'lottery', 'casino', 'poker', 'slot machine',
+		'cooking contest', 'bake-off', 'food fight',
+		'beauty parlor', 'barbershop', 'tattoo',
+		'sauna', 'onsen', 'bathhouse', 'public pool', 'waterpark',
+		'ice rink', 'roller rink', 'skateboard',
+		'mini golf', 'go-kart', 'bumper car',
+		'world\'s fair', 'expo', 'world cup',
+		'embassy', 'border', 'customs', 'passport', 'visa',
+		'interpreter', 'subtitle', 'dubbing',
+		'radio host', 'dj', 'late night',
+		'weather', 'weatherman', 'forecast',
+		'local news', 'anchor', 'green screen',
+		'studio audience', 'laugh track',
+		'kindergarten', 'recess', 'substitute teacher', 'detention',
+		'spelling bee', 'science fair', 'debate',
+		'church basement', 'bingo', 'potluck',
+		'masonic', 'secret society', 'initiation',
+		'fraternity', 'sorority', 'dorm',
+		'roommate', 'sublet', 'couch',
+		'do not disturb', 'minibar', 'room service',
+		'fire escape', 'water tower', 'billboard',
+		'waffle', 'drive-thru', 'ice cream truck', 'night market',
+		'butcher', 'bakery', 'coffee',
+		'internet cafe', 'lan party', 'bulletin board',
+		'pirate', 'smuggler', 'bootleg',
+		'voodoo', 'hoodoo', 'exorcist',
+		'mermaid', 'selkie', 'yeti', 'sasquatch', 'bigfoot', 'chupacabra',
+		'mummy', 'golem', 'djinn', 'genie',
+		'fairy', 'goblin', 'troll', 'elf',
+		'knight', 'plague', 'inquisition', 'heretic',
+		'gladiator', 'colosseum', 'pyramid',
+		'spaceship', 'space station', 'moon', 'mars',
+		'time loop', 'groundhog',
+		'memory loss', 'witness protection',
+		'wrong man', 'mistaken identity',
+		'locked room', 'escape room',
+		'house sitter', 'babysitter', 'nanny',
+		'au pair', 'governess',
+		'widower', 'widow', 'orphan',
+		'inheritance', 'long lost',
+		'pen pal', 'chain letter',
+		'cursed', 'hex', 'jinx',
+		'lottery ticket', 'last cigarette',
+		'last train', 'last bus', 'last call',
+		'midnight mass', 'confession booth',
+		'sacristy', 'bell tower', 'organ loft',
+		'choir', 'gospel', 'hymn',
+		'accordion', 'theremin', 'bagpipe',
+		'kazoo', 'vuvuzela',
+		'fog', 'mist', 'smog',
+		'power outage', 'blackout',
+		'strike', 'picket', 'union',
+		'factory', 'assembly line', 'sweatshop',
+		'coal mine', 'oil rig', 'lumber mill',
+		'lighthouse keeper', 'ferryman',
+		'grave digger', 'undertaker',
+		'florist', 'beekeeper', 'shepherd',
+		'fisherman', 'whaler',
+		'astronaut', 'cosmonaut',
+		'deep sea', 'scuba', 'pearl diver',
+		'cave', 'cavern', 'stalactite',
+		'quicksand', 'swamp', 'bog', 'moor',
+		'heath', 'tundra', 'glacier',
+		'oasis', 'sandstorm',
+		'monsoon', 'typhoon',
+		'cherry blossom', 'autumn leaves',
+		'snow globe', 'music box', 'orrey',
+		'carousel', 'ferris wheel', 'tilt-a-whirl',
+		'dunk tank', 'cotton candy', 'funnel cake',
+		'fortune cookie', 'slot',
+		'pinball', 'pac-man', 'space invaders',
+		'laser tag', 'paintball',
+		'escape hatch', 'trapdoor', 'secret passage',
+		'two-way mirror', 'one-way glass',
+		'intercom', 'walkie-talkie', 'cb radio',
+		'shortwave', 'ham radio', 'numbers station',
+		'weather balloon', 'crop circle',
+		'suburban', 'cul-de-sac', 'lawn',
+		'pool at night', 'diving board',
+		'hot tub', 'jacuzzi',
+		'christmas lights', 'nativity', 'elf on a shelf',
+		'santa', 'krampus', 'nutcracker',
+		'easter bunny', 'halloween costume',
+		'new year\'s eve', 'countdown',
+		'valentine', 'heart-shaped',
+		'april fool',
+		'leap year', 'friday the 13th',
+		'full moon', 'blood moon', 'harvest moon',
+		'solstice', 'equinox',
+		'idés of march',
+		'year 2000', 'y2k', 'millennium',
+		'world war', 'cold war', 'berlin wall',
+		'iron curtain', 'red scare',
+		'disco', 'new wave', 'punk', 'goth', 'grunge', 'shoegaze',
+		'yacht rock', 'elevator music', 'muzak',
+		'hold music', 'on hold',
+		'fax machine', 'dot matrix', 'floppy disk',
+		'cd-rom', 'laserdisc', 'betamax', '8-track',
+		'super 8', '16mm', '70mm', 'imax',
+		'3d glasses', 'smell-o-vision', 'william castle',
+		'gimmick', 'emergo', 'percepto',
+		'midnight movie', 'cult classic',
+		'matinee', 'double feature',
+		'intermission', 'newsreel',
+		'cartoon before the feature',
+	);
+}
+}
+
+if ( ! function_exists( 'abh_conjure_flavor_label' ) ) {
+function abh_conjure_flavor_label( $term ) {
+	$term = strtolower( trim( (string) $term ) );
+	$map  = array(
+		'found footage'       => 'Found-footage fever',
+		'mockumentary'        => 'Mockumentary smirk',
+		'giallo'              => 'Giallo gloves',
+		'neo-noir'            => 'Rain-soaked neon',
+		'film noir'           => 'Venetian-blind noir',
+		'cyberpunk'           => 'Chrome-and-rain future',
+		'folk horror'         => 'Folk-horror woods',
+		'coming of age'       => 'Summer that never ends',
+		'road movie'          => 'Endless highway',
+		'road trip'           => 'Endless highway',
+		'martial arts'        => 'Courtyard kung fu',
+		'kung fu'             => 'Courtyard kung fu',
+		'wuxia'               => 'Flying-sword wuxia',
+		'samurai'             => 'Ronin weather',
+		'vampire'             => 'Vampire nightclub',
+		'heist'               => 'Heist gone sideways',
+		'cannibal'            => 'Cannibal carnival',
+		'silent film'         => 'Silent-era ghosts',
+		'black comedy'        => 'Black-comedy bruise',
+		'dark comedy'         => 'Black-comedy bruise',
+		'possession'          => 'Occult paperwork',
+		'exorcism'            => 'Occult paperwork',
+		'occult'              => 'Occult paperwork',
+		'spaghetti western'   => 'Spaghetti western',
+		'kaiju'               => 'City-stomping kaiju',
+		'grindhouse'          => 'Grindhouse residue',
+		'slow cinema'         => 'Slow as a glacier',
+		'anime'               => 'Anime after midnight',
+		'sword and sandal'    => 'Sword and sandal',
+		'peplum'              => 'Sword and sandal',
+		'single location'     => 'One-room pressure cooker',
+		'body horror'         => 'Body-horror itch',
+		'cosmic horror'       => 'Cosmic unease',
+		'slasher'             => 'Slasher night',
+		'haunted house'       => 'Haunted house keys',
+		'time travel'         => 'Time-loop hangover',
+		'dystopia'            => 'Dystopia fluorescent',
+		'post-apocalyptic'    => 'After the end',
+		'werewolf'            => 'Werewolf weekend',
+		'zombie'              => 'Dead that walk',
+		'surreal'             => 'Dream-logic surreal',
+		'surrealism'          => 'Dream-logic surreal',
+		'prison'              => 'Prison-break sweat',
+		'submarine'           => 'Tin-can submarine',
+		'desert'              => 'Desert mirage',
+		'island'              => 'Island with no ferry',
+		'jungle'              => 'Green hell',
+		'circus'              => 'Circus after hours',
+		'carnival'            => 'Carnival lights',
+		'convent'             => 'Convent intrigue',
+		'nuns'                => 'Convent intrigue',
+		'boarding school'     => 'Boarding-school frost',
+		'asylum'              => 'Asylum corridors',
+		'train'               => 'Trains at midnight',
+		'railway'             => 'Trains at midnight',
+		'boxing'              => 'Boxing after dark',
+		'spy'                 => 'Spy-coat weather',
+		'assassin'            => 'Quiet assassin',
+		'hitman'              => 'Quiet assassin',
+		'vacation'            => 'Holiday gone sour',
+		'resort'              => 'Holiday gone sour',
+		'anthology'           => 'Portmanteau night',
+		'black and white'     => 'Silver-halide leftover',
+		'stop motion'         => 'Stop-motion dust',
+		'witchcraft'          => 'Witching hour',
+		'witch'               => 'Witching hour',
+		'cult'                => 'Village cult',
+		'alien'               => 'Something not from here',
+		'small town'          => 'Small-town static',
+		'neon'                => 'Rain-soaked neon',
+		'nightclub'           => 'Nightclub after last call',
+		'lighthouse'          => 'Lighthouse isolation',
+		'woods'               => 'Folk-horror woods',
+		'forest'              => 'Folk-horror woods',
+		'apartment'           => 'One-room pressure cooker',
+		'bunker'              => 'One-room pressure cooker',
+		'melodrama'           => 'Operatic melodrama',
+		'screwball'           => 'Screwball velocity',
+		'mumblecore'          => 'Mumblecore hangover',
+		'kitchen sink'        => 'Kitchen-sink hangover',
+		'robot'               => 'Robot with feelings',
+		'cyborg'              => 'Mostly metal, some regret',
+		'doll'                => 'Doll\'s eyes',
+		'mannequin'           => 'Mannequin uprising',
+		'ventriloquist'       => 'Dummy that talks back',
+		'dummy'               => 'Dummy that talks back',
+		'twins'               => 'Twins you shouldn\'t trust',
+		'doppelganger'        => 'Someone wearing your face',
+		'cat'                 => 'Cat that knows too much',
+		'dog'                 => 'Dog with a job',
+		'crow'                => 'Unkindness of crows',
+		'diner'               => 'All-night diner',
+		'laundromat'          => 'Laundromat 3 a.m.',
+		'arcade'              => 'Arcade after closing',
+		'bowling'             => 'Bowling-alley mysticism',
+		'mall'                => 'Mall that shouldn\'t exist',
+		'video store'         => 'Video-store oracle',
+		'library'             => 'Library after closing',
+		'museum'              => 'Museum after hours',
+		'attic'               => 'Attic that remembers',
+		'basement'            => 'Basement stairs',
+		'sewer'               => 'Something in the sewers',
+		'crypt'               => 'Crypt tourism',
+		'catacombs'           => 'Catacombs with a gift shop',
+		'graveyard'           => 'Graveyard shift',
+		'cemetery'            => 'Graveyard shift',
+		'morgue'              => 'Morgue small talk',
+		'dentist'             => 'Dentist-chair dread',
+		'hospital'            => 'Hospital night shift',
+		'courtroom'           => 'Courtroom opera',
+		'rooftop'             => 'Rooftop argument',
+		'parking garage'      => 'Parking-garage dread',
+		'hitchhike'           => 'Hitchhiker with a secret',
+		'hitchhiking'         => 'Hitchhiker with a secret',
+		'airport'             => 'Layover limbo',
+		'layover'             => 'Layover limbo',
+		'karaoke'             => 'Karaoke duel',
+		'prom'                => 'Prom that goes sideways',
+		'reunion'             => 'Reunion nobody wanted',
+		'office'              => 'Office fluorescent',
+		'typewriter'          => 'Typewriter nights',
+		'ouija'               => 'Ouija in the rec room',
+		'seance'              => 'Sleepover séance',
+		'séance'              => 'Sleepover séance',
+		'summer camp'         => 'Summer-camp curse',
+		'ski lodge'           => 'Ski-lodge isolation',
+		'spa'                 => 'Spa weekend gone wrong',
+		'wax museum'          => 'Wax-museum stare',
+		'hall of mirrors'     => 'Hall of mirrors',
+		'funhouse'            => 'Funhouse that isn\'t',
+		'drive-in'            => 'Drive-in at the end of the world',
+		'clown'               => 'Clown you did not hire',
+		'mime'                => 'Mime in peril',
+		'magician'            => 'Magician\'s last trick',
+		'taxidermy'           => 'Taxidermy parlor',
+		'taxidermist'         => 'Taxidermy parlor',
+		'librarian'           => 'Librarian with a past',
+		'janitor'             => 'Janitor who saw it',
+		'subway'              => 'Last subway',
+		'ferry'               => 'Ferry that shouldn\'t run',
+		'volcano'             => 'Volcano as metaphor and also lava',
+		'eclipse'             => 'Eclipse people',
+		'payphone'            => 'Payphone confession',
+		'phone booth'         => 'Phone-booth thriller',
+		'christmas'           => 'Christmas, but make it weird',
+		'halloween'           => 'Halloween leftover',
+		'santa'               => 'Santa has clocked out',
+		'krampus'             => 'Krampus energy',
+		'disco'               => 'Disco that will not die',
+		'punk'                => 'Punk as weather',
+		'punk rock'           => 'Punk as weather',
+		'goth'                => 'Goth lunch period',
+		'betamax'             => 'Betamax curse',
+		'vhs'                 => 'VHS tracking error',
+		'super 8'             => 'Super 8 ghosts',
+		'midnight movie'      => 'Midnight movie covenant',
+		'bollywood'           => 'Bollywood detour',
+		'j-horror'            => 'Wet-hair J-horror',
+		'k-horror'            => 'Apartment K-horror',
+		'wrestling'           => 'Wrestling as religion',
+		'yacht'               => 'Yacht that is a trap',
+		'hot air balloon'     => 'Hot-air-balloon regret',
+		'mermaid'             => 'Mermaid labor dispute',
+		'yeti'                => 'Yeti sighting, unofficial',
+		'bigfoot'             => 'Bigfoot adjacent',
+		'mummy'               => 'Mummy with errands',
+		'golem'               => 'Golem HR issue',
+		'astronaut'           => 'Astronaut of feelings',
+		'swamp'               => 'Swamp logic',
+		'quicksand'           => 'Quicksand, still',
+		'carousel'            => 'Carousel that won\'t stop',
+		'ferris wheel'        => 'Ferris wheel at 1 a.m.',
+		'pinball'             => 'Pinball theology',
+		'numbers station'     => 'Numbers-station lullaby',
+		'crop circle'         => 'Crop-circle tourism',
+		'cul-de-sac'          => 'Cul-de-sac omen',
+		'diving board'        => 'Pool at night',
+		'pool at night'       => 'Pool at night',
+		'bingo'               => 'Church-basement bingo',
+		'potluck'             => 'Potluck of the damned',
+		'laugh track'         => 'Laugh track from nowhere',
+		'infomercial'         => 'Infomercial afterlife',
+		'telethon'            => 'Telethon that never ends',
+		'fax'                 => 'Fax-machine thriller',
+		'floppy disk'         => 'Floppy-disk MacGuffin',
+		'y2k'                 => 'Y2K hangover',
+		'millennium'          => 'Millennium hangover',
+		'cold war'            => 'Cold-war fluorescent',
+		'berlin wall'         => 'Wrong side of the wall',
+		'plague'              => 'Plague-year manners',
+		'inquisition'         => 'Inquisition paperwork',
+		'gladiator'           => 'Sand and sandals, extra sand',
+		'moon'                => 'The Moon is involved',
+		'mars'                => 'Mars, unfortunately',
+		'time loop'           => 'Time-loop hangover',
+		'babysitter'          => 'Babysitter theorem',
+		'nanny'               => 'Nanny theorem',
+		'widow'               => 'Widow\'s black comedy',
+		'widower'             => 'Widower\'s black comedy',
+		'orphan'              => 'Orphan with a scheme',
+		'cursed'              => 'Cursed on purpose',
+		'last call'           => 'Last call forever',
+		'last train'          => 'Last train out',
+		'confession booth'    => 'Confession-booth leak',
+		'bell tower'          => 'Bell-tower thoughts',
+		'accordion'           => 'Accordion score',
+		'theremin'            => 'Theremin weather',
+		'fog'                 => 'Fog-machine budget',
+		'blackout'            => 'Citywide blackout',
+		'factory'             => 'Factory hymn',
+		'coal mine'           => 'Mine-shaft metaphysics',
+		'oil rig'             => 'Oil-rig cabin fever',
+		'beekeeper'           => 'Beekeeper noir',
+		'fisherman'           => 'Fisherman\'s omen',
+		'deep sea'            => 'Something under the boat',
+		'cave'                => 'Cave that answers back',
+		'lighthouse keeper'   => 'Lighthouse keeper\'s log',
+		'undertaker'          => 'Undertaker small talk',
+		'christmas party'     => 'Office Christmas omen',
+		'bachelor party'      => 'Bachelor-party archaeology',
+		'casino'              => 'Casino lighting as villain',
+		'poker'               => 'Poker-face disaster',
+		'barbershop'          => 'Barbershop conspiracy',
+		'onsen'               => 'Onsen etiquette crisis',
+		'bathhouse'           => 'Bathhouse plot',
+		'ice rink'            => 'Ice-rink loneliness',
+		'skateboard'          => 'Skateboard as destiny',
+		'border'              => 'Border-town static',
+		'passport'            => 'Passport in the wrong name',
+		'dubbing'             => 'Dubbing as a plot',
+		'late night'          => 'Late-night bandwidth',
+		'weather'             => 'The weather is a character',
+		'green screen'        => 'Green-screen afterlife',
+		'detention'           => 'Detention metaphysics',
+		'science fair'        => 'Science-fair incident',
+		'secret society'      => 'Secret society mixer',
+		'dorm'                => 'Dorm-room cosmogony',
+		'room service'        => 'Room service at 4 a.m.',
+		'fire escape'         => 'Fire-escape cigarette',
+		'ice cream truck'     => 'Ice-cream-truck liturgy',
+		'night market'        => 'Night-market hunger',
+		'bootleg'             => 'Bootleg tape of the century',
+		'voodoo'              => 'Voodoo adjacent',
+		'spaceship'           => 'Spaceship with bad plumbing',
+		'locked room'         => 'Locked-room nonsense',
+		'mistaken identity'   => 'Wrong-man weather',
+		'wrong man'           => 'Wrong-man weather',
+		'tight little picture' => 'Tight little picture',
+		'an epic sit'         => 'An epic sit',
+		'nobody speaks english' => 'Nobody speaks English',
+		'after last call'       => 'After last call',
+		'calendar mischief'     => 'Calendar mischief',
+		'analog curse'          => 'Analog curse',
+		'sacred and profane'    => 'Sacred and profane',
+		'vehicles of doom'      => 'Vehicles of doom',
+		'rooms that remember'   => 'Rooms that remember',
+		'creatures after midnight' => 'Creatures after midnight',
+		'party that goes wrong' => 'Party that goes wrong',
+		'weather as a character'=> 'Weather as a character',
+		'small-town static'     => 'Small-town static',
+		'christmas party'       => 'Office Christmas omen',
+		'full moon'             => 'Full-moon business',
+		'last call'             => 'Last call forever',
+		'camcorder'             => 'Camcorder fever',
+		'lake'                  => 'Something in the lake',
+		'isolation'             => 'Nobody else for miles',
+		'claustrophobia'        => 'Not enough air',
+		'neighbor'              => 'The neighbor knows',
+		'wet hair'              => 'Wet-hair J-horror',
+		'dance'                 => 'Dance floor as plot',
+		'underdog'              => 'Underdog weather',
+		'mask'                  => 'Mask that stays on',
+		'expedition'            => 'Expedition gone damp',
+		'mirage'                => 'Desert mirage',
+		'countdown'             => 'Countdown mischief',
+		'costume'               => 'Costume that won\'t come off',
+		'government'            => 'Men in beige',
+		'lonely'                => 'Robot with feelings',
+		'quiet'                 => 'Library after closing',
+		'after hours'           => 'Museum after hours',
+		'uncanny'               => 'Clown you did not hire',
+		'diy'                   => 'Punk as weather',
+		'noir'                  => 'Venetian-blind noir',
+		'future'                => 'Chrome-and-rain future',
+		'disaster'              => 'Party that goes wrong',
+		'storm'                 => 'Weather as a character',
+		'church'                => 'Sacred and profane',
+		'religion'              => 'Wrestling as religion',
+		'house'                 => 'Rooms that remember',
+		'sun'                   => 'Desert mirage',
+		'carnival lights'       => 'Carnival lights',
+		'night'                 => 'After last call',
+		'black gloves'          => 'Giallo gloves',
+	);
+	if ( isset( $map[ $term ] ) ) {
+		return $map[ $term ];
+	}
+	return ucwords( str_replace( array( '-', '_' ), ' ', $term ) );
+}
+}
+
+if ( ! function_exists( 'abh_conjure_keyword_list' ) ) {
+function abh_conjure_parse_keyword_csv( $raw ) {
+	$out = array();
+	foreach ( preg_split( '/\s*,\s*/', (string) $raw ) as $kw ) {
+		$kw = strtolower( trim( $kw ) );
+		if ( $kw !== '' ) {
+			$out[] = $kw;
+		}
+	}
+	return array_values( array_unique( $out ) );
+}
+
+function abh_conjure_persist_keywords( $post_id, $names ) {
+	$post_id = (int) $post_id;
+	$names   = array_values( array_unique( array_filter( array_map( 'strtolower', (array) $names ) ) ) );
+	update_post_meta( $post_id, 'cf_keywords', implode( ', ', array_map( 'ucwords', $names ) ) );
+	return $names;
+}
+
+function abh_conjure_keyword_list( $post_id ) {
+	$post_id = (int) $post_id;
+	if ( $post_id < 1 ) {
+		return array();
+	}
+	if ( metadata_exists( 'post', $post_id, 'cf_keywords' ) ) {
+		return abh_conjure_parse_keyword_csv( get_post_meta( $post_id, 'cf_keywords', true ) );
+	}
+	$tmdb = '';
+	if ( function_exists( 'abh_tmdb_id_from_movie' ) ) {
+		$tmdb = (string) (int) abh_tmdb_id_from_movie( $post_id );
+		if ( $tmdb === '0' ) {
+			$tmdb = '';
+		}
+	}
+	if ( $tmdb === '' ) {
+		$tmdb = function_exists( 'abh_normalize_tmdb_id' )
+			? abh_normalize_tmdb_id( get_post_meta( $post_id, 'cf_tmdb_id', true ) )
+			: preg_replace( '/[^0-9]/', '', (string) get_post_meta( $post_id, 'cf_tmdb_id', true ) );
+	}
+	if ( $tmdb === '' ) {
+		$slug = (string) get_post_field( 'post_name', $post_id );
+		if ( preg_match( '/^[0-9]+$/', $slug ) ) {
+			$tmdb = $slug;
+		}
+	}
+	if ( $tmdb === '' ) {
+		return array();
+	}
+	$names    = array();
+	$resolved = false;
+	$cached   = get_transient( 'abh_tmdb_payload_' . (int) $tmdb );
+	if ( is_array( $cached ) && isset( $cached['keywords'] ) && function_exists( 'abh_tmdb_keyword_names' ) ) {
+		$names    = abh_tmdb_keyword_names( $cached );
+		$resolved = true;
+	}
+	static $tmdb_keyword_fetches = 0;
+	if ( ! $resolved && $tmdb_keyword_fetches < 25 && function_exists( 'abh_tmdb_get_json' ) ) {
+		$tmdb_keyword_fetches++;
+		$data = abh_tmdb_get_json( 'movie/' . (int) $tmdb . '/keywords' );
+		if ( is_array( $data ) && function_exists( 'abh_tmdb_keyword_names' ) ) {
+			$names    = abh_tmdb_keyword_names( array( 'keywords' => $data ) );
+			$resolved = true;
+		}
+	}
+	if ( $resolved ) {
+		return abh_conjure_persist_keywords( $post_id, $names );
+	}
+	return array();
+}
+}
+
+if ( ! function_exists( 'abh_conjure_overlap_neighbors' ) ) {
+/**
+ * Related vibes so a film can wear several pills at once.
+ *
+ * @return array<string,string[]>
+ */
+function abh_conjure_overlap_neighbors() {
+	return array(
+		'disco'           => array( 'nightclub', 'neon', 'christmas', 'last call', 'karaoke' ),
+		'christmas'       => array( 'disco', 'snow', 'hotel', 'new year', 'christmas party' ),
+		'halloween'       => array( 'costume', 'nightclub', 'horror', 'full moon' ),
+		'nightclub'       => array( 'disco', 'neon', 'last call', 'karaoke' ),
+		'karaoke'         => array( 'disco', 'nightclub', 'talent show' ),
+		'vampire'         => array( 'nightclub', 'occult', 'full moon', 'goth' ),
+		'werewolf'        => array( 'full moon', 'woods', 'folk horror' ),
+		'ghost'           => array( 'haunted house', 'hotel', 'attic' ),
+		'occult'          => array( 'witchcraft', 'seance', 'convent' ),
+		'nuns'            => array( 'convent', 'occult', 'christmas' ),
+		'convent'         => array( 'nuns', 'bell tower', 'occult' ),
+		'giallo'          => array( 'slasher', 'black gloves', 'nightclub' ),
+		'found footage'   => array( 'vhs', 'camcorder', 'mockumentary' ),
+		'vhs'             => array( 'found footage', 'analog curse', 'tape' ),
+		'train'           => array( 'last train', 'snow', 'spy' ),
+		'hotel'           => array( 'motel', 'christmas', 'elevator', 'room service' ),
+		'motel'           => array( 'hotel', 'highway', 'neon' ),
+		'snow'            => array( 'christmas', 'cabin', 'ski lodge' ),
+		'cabin'           => array( 'woods', 'snow', 'folk horror' ),
+		'woods'           => array( 'folk horror', 'cabin', 'summer camp' ),
+		'folk horror'     => array( 'woods', 'cult', 'small town' ),
+		'small town'      => array( 'diner', 'folk horror', 'christmas' ),
+		'diner'           => array( 'neon', 'highway', 'last call' ),
+		'heist'           => array( 'casino', 'museum', 'nightclub' ),
+		'casino'          => array( 'heist', 'neon', 'nightclub' ),
+		'submarine'       => array( 'ocean', 'bunker', 'claustrophobia' ),
+		'lighthouse'      => array( 'ocean', 'isolation', 'fog' ),
+		'office'          => array( 'christmas party', 'fluorescent', 'fax' ),
+		'christmas party' => array( 'christmas', 'office', 'disco' ),
+		'wedding'         => array( 'hotel', 'disaster', 'dance' ),
+		'funeral'         => array( 'rain', 'inheritance', 'small town' ),
+		'robot'           => array( 'android', 'future', 'lonely' ),
+		'alien'           => array( 'ufo', 'small town', 'government' ),
+		'prison'          => array( 'escape', 'courtroom' ),
+		'elevator'        => array( 'apartment', 'hotel', 'locked room' ),
+		'apartment'       => array( 'elevator', 'neighbor', 'k-horror' ),
+		'j-horror'        => array( 'wet hair', 'vhs', 'ghost' ),
+		'punk'            => array( 'nightclub', 'goth', 'diy' ),
+		'goth'            => array( 'vampire', 'nightclub', 'punk' ),
+		'summer camp'     => array( 'woods', 'slasher', 'lake' ),
+		'ski lodge'       => array( 'snow', 'hotel', 'isolation' ),
+		'spy'             => array( 'train', 'hotel', 'cold war' ),
+		'cold war'        => array( 'spy', 'berlin', 'fluorescent' ),
+		'circus'          => array( 'clown', 'carnival', 'carnival lights' ),
+		'carnival'        => array( 'circus', 'funhouse', 'night' ),
+		'clown'           => array( 'circus', 'carnival', 'uncanny' ),
+		'library'         => array( 'librarian', 'occult', 'quiet' ),
+		'museum'          => array( 'heist', 'wax museum', 'after hours' ),
+		'boat'            => array( 'ocean', 'fog', 'last call' ),
+		'ocean'           => array( 'boat', 'lighthouse', 'submarine' ),
+		'rain'            => array( 'neon', 'noir', 'funeral' ),
+		'neon'            => array( 'disco', 'rain', 'nightclub' ),
+		'last call'       => array( 'disco', 'diner', 'nightclub' ),
+		'full moon'       => array( 'werewolf', 'vampire', 'halloween' ),
+		'slashers'        => array( 'summer camp', 'babysitter', 'halloween' ),
+		'slasher'         => array( 'summer camp', 'babysitter', 'halloween' ),
+		'babysitter'      => array( 'slasher', 'halloween', 'house' ),
+		'time travel'     => array( 'time loop', 'memory', 'amnesia' ),
+		'amnesia'         => array( 'identity', 'wrong man', 'detective' ),
+		'detective'       => array( 'noir', 'rain', 'amnesia' ),
+		'boxing'          => array( 'rain', 'neon', 'underdog' ),
+		'wrestling'       => array( 'carnival', 'religion', 'mask' ),
+		'food'            => array( 'restaurant', 'cooking', 'cannibal' ),
+		'cannibal'        => array( 'jungle', 'food', 'folk horror' ),
+		'jungle'          => array( 'cannibal', 'expedition', 'green hell' ),
+		'desert'          => array( 'road movie', 'sun', 'mirage' ),
+		'road movie'      => array( 'highway', 'motel', 'desert' ),
+		'highway'         => array( 'motel', 'diner', 'hitchhike' ),
+		'karaoke'         => array( 'disco', 'nightclub' ),
+		'new year'        => array( 'christmas', 'countdown', 'hotel' ),
+		'snow'            => array( 'christmas', 'train', 'cabin' ),
+	);
+}
+}
+
+if ( ! function_exists( 'abh_conjure_overlap_clusters' ) ) {
+function abh_conjure_overlap_clusters() {
+	return array(
+		'after last call'       => array( 'disco', 'nightclub', 'neon', 'last call', 'karaoke', 'diner' ),
+		'calendar mischief'     => array( 'christmas', 'halloween', 'new year', 'easter', 'santa', 'krampus', 'christmas party' ),
+		'analog curse'          => array( 'vhs', 'betamax', 'super 8', 'tape', 'found footage', 'camcorder' ),
+		'sacred and profane'    => array( 'nuns', 'convent', 'occult', 'confession booth', 'bingo', 'midnight mass', 'church' ),
+		'vehicles of doom'      => array( 'train', 'subway', 'ferry', 'hitchhike', 'last train', 'bus', 'airport' ),
+		'rooms that remember'   => array( 'hotel', 'motel', 'apartment', 'elevator', 'attic', 'basement', 'cabin' ),
+		'creatures after midnight' => array( 'vampire', 'werewolf', 'zombie', 'ghost', 'alien', 'mummy' ),
+		'party that goes wrong' => array( 'disco', 'christmas', 'wedding', 'karaoke', 'office party', 'christmas party', 'bachelor party', 'prom' ),
+		'weather as a character'=> array( 'rain', 'fog', 'snow', 'blizzard', 'storm', 'eclipse' ),
+		'small-town static'     => array( 'small town', 'diner', 'folk horror', 'library', 'church' ),
+	);
+}
+}
+
+if ( ! function_exists( 'abh_conjure_phrase_in_blob' ) ) {
+function abh_conjure_phrase_in_blob( $blob, $phrase ) {
+	$phrase = strtolower( trim( (string) $phrase ) );
+	if ( $phrase === '' ) {
+		return false;
+	}
+	$blob = (string) $blob;
+	$blocked = array(
+		'circus' => array( 'media circus', 'political circus' ),
+		'mall'   => array( 'small' ),
+	);
+	if ( isset( $blocked[ $phrase ] ) ) {
+		foreach ( $blocked[ $phrase ] as $nope ) {
+			if ( $nope !== $phrase && strpos( $blob, $nope ) !== false ) {
+				$blob = str_replace( $nope, ' ', $blob );
+			}
+		}
+	}
+	$pattern = '/(?<![a-z0-9])' . str_replace( '\\ ', '[\\s-]+', preg_quote( $phrase, '/' ) ) . '(?![a-z0-9])/i';
+	return (bool) preg_match( $pattern, $blob );
+}
+}
+
+if ( ! function_exists( 'abh_conjure_terms_for_post' ) ) {
+function abh_conjure_terms_for_post( $post_id ) {
+	$post_id = (int) $post_id;
+	if ( $post_id < 1 ) {
+		return array();
+	}
+	static $term_cache = array();
+	if ( isset( $term_cache[ $post_id ] ) ) {
+		return $term_cache[ $post_id ];
+	}
+	$skip = array_fill_keys( abh_conjure_skip_terms(), true );
+	$terms = array();
+	foreach ( abh_conjure_keyword_list( $post_id ) as $kw ) {
+		if ( isset( $skip[ $kw ] ) || strlen( $kw ) < 4 ) {
+			continue;
+		}
+		$slug = sanitize_title( $kw );
+		if ( $slug !== '' ) {
+			$terms[ $slug ] = $kw;
+		}
+	}
+	$blob = strtolower(
+		(string) get_post_meta( $post_id, 'cf_overview', true ) . ' ' .
+		(string) get_post_meta( $post_id, 'cf_tagline', true ) . ' ' .
+		(string) get_post_meta( $post_id, 'cf_genres', true ) . ' ' .
+		(string) get_post_meta( $post_id, 'cf_keywords', true )
+	);
+	foreach ( abh_conjure_vibe_needles() as $needle ) {
+		if ( $needle === '' || isset( $skip[ $needle ] ) ) {
+			continue;
+		}
+		if ( abh_conjure_phrase_in_blob( $blob, $needle ) ) {
+			$slug = sanitize_title( $needle );
+			if ( $slug !== '' && ! isset( $terms[ $slug ] ) ) {
+				$terms[ $slug ] = $needle;
+			}
+		}
+	}
+	$neighbors = abh_conjure_overlap_neighbors();
+	$extra     = array();
+	foreach ( $terms as $term ) {
+		$key = strtolower( (string) $term );
+		if ( empty( $neighbors[ $key ] ) ) {
+			continue;
+		}
+		foreach ( $neighbors[ $key ] as $near ) {
+			$near = strtolower( (string) $near );
+			if ( $near === '' || isset( $skip[ $near ] ) ) {
+				continue;
+			}
+			if ( ! abh_conjure_phrase_in_blob( $blob, $near ) ) {
+				continue;
+			}
+			$slug = sanitize_title( $near );
+			if ( $slug !== '' ) {
+				$extra[ $slug ] = $near;
+			}
+		}
+	}
+	$have = array_map( 'strtolower', array_values( $terms ) );
+	foreach ( abh_conjure_overlap_clusters() as $cluster => $members ) {
+		foreach ( $members as $member ) {
+			if ( in_array( strtolower( (string) $member ), $have, true ) ) {
+				$slug = sanitize_title( $cluster );
+				$extra[ $slug ] = $cluster;
+				break;
+			}
+		}
+	}
+	foreach ( $extra as $slug => $term ) {
+		if ( ! isset( $terms[ $slug ] ) ) {
+			$terms[ $slug ] = $term;
+		}
+	}
+	$runtime = (int) get_post_meta( $post_id, 'cf_runtime', true );
+	$lang    = strtolower( trim( (string) get_post_meta( $post_id, 'cf_original_language', true ) ) );
+	if ( $runtime > 0 && $runtime <= 85 ) {
+		$terms['tight-little-picture'] = 'tight little picture';
+	}
+	if ( $runtime >= 160 ) {
+		$terms['an-epic-sit'] = 'an epic sit';
+	}
+	if ( $lang !== '' && $lang !== 'en' ) {
+		$terms['nobody-speaks-english'] = 'nobody speaks english';
+	}
+	$term_cache[ $post_id ] = $terms;
+	return $terms;
+}
+}
+
+if ( ! function_exists( 'abh_conjure_moods_for_post' ) ) {
+function abh_conjure_moods_for_post( $post_id ) {
+	return array_keys( abh_conjure_terms_for_post( $post_id ) );
+}
+}
+
+if ( ! function_exists( 'abh_conjure_stack_moods' ) ) {
+function abh_conjure_stack_moods( $post_ids ) {
+	$post_ids = array_values( array_filter( array_map( 'intval', (array) $post_ids ) ) );
+	$by_label = array();
+	foreach ( $post_ids as $pid ) {
+		foreach ( abh_conjure_terms_for_post( $pid ) as $slug => $term ) {
+			$label = abh_conjure_flavor_label( $term );
+			if ( ! isset( $by_label[ $label ] ) ) {
+				$by_label[ $label ] = array(
+					'slug'  => $slug,
+					'films' => array(),
+				);
+			}
+			$by_label[ $label ]['films'][ $pid ] = true;
+		}
+	}
+	$shared = array();
+	$unique = array();
+	foreach ( $by_label as $label => $row ) {
+		$n = count( $row['films'] );
+		$pill = array(
+			'id'    => $row['slug'],
+			'label' => $label,
+			'n'     => $n,
+		);
+		if ( $n >= 2 ) {
+			$shared[] = $pill;
+		} elseif ( $n === 1 ) {
+			$unique[] = $pill;
+		}
+	}
+	shuffle( $shared );
+	shuffle( $unique );
+	$take_unique = count( $shared );
+	if ( $take_unique > count( $unique ) ) {
+		$take_unique = count( $unique );
+	}
+	$unique = array_slice( $unique, 0, $take_unique );
+	$moods  = array();
+	foreach ( array_merge( $shared, $unique ) as $pill ) {
+		$moods[] = array(
+			'id'    => $pill['id'],
+			'label' => $pill['label'],
+		);
+	}
+	shuffle( $moods );
+	return $moods;
+}
+}
+
+if ( ! function_exists( 'abh_conjure_film_relevance' ) ) {
+function abh_conjure_film_relevance( $post_id, $want_labels, $genre_list = array(), $decade = '', $origin = '' ) {
+	$post_id     = (int) $post_id;
+	$matched     = array();
+	$film_labels = array();
+	foreach ( abh_conjure_terms_for_post( $post_id ) as $term ) {
+		$film_labels[ abh_conjure_flavor_label( $term ) ] = true;
+	}
+	foreach ( (array) $want_labels as $label => $_slug ) {
+		if ( $label !== '' && ! empty( $film_labels[ $label ] ) ) {
+			$matched[] = $label;
+		}
+	}
+	$genre_list = array_values( array_filter( (array) $genre_list ) );
+	if ( $genre_list ) {
+		$gblob = strtolower( (string) get_post_meta( $post_id, 'cf_genres', true ) );
+		foreach ( $genre_list as $g ) {
+			if ( $g !== '' && strpos( $gblob, strtolower( (string) $g ) ) !== false ) {
+				$matched[] = $g;
+			}
+		}
+	}
+	if ( preg_match( '/^(\d{4})$/', (string) $decade, $dm ) ) {
+		$year  = (int) substr( (string) get_post_meta( $post_id, 'cf_release_date', true ), 0, 4 );
+		$start = (int) $dm[1];
+		if ( $year >= $start && $year <= $start + 9 ) {
+			$matched[] = $dm[1] . 's';
+		}
+	}
+	if ( $origin !== '' ) {
+		$oblob = strtoupper( (string) get_post_meta( $post_id, 'cf_origin_country', true ) );
+		if ( strpos( $oblob, strtoupper( (string) $origin ) ) !== false ) {
+			$matched[] = $origin;
+		}
+	}
+	$matched = array_values( array_unique( $matched ) );
+	$n       = count( $matched );
+	$parts   = array();
+	if ( $n > 0 ) {
+		$base = (int) floor( 100 / $n );
+		$rem  = 100 - ( $base * $n );
+		foreach ( $matched as $i => $label ) {
+			$parts[] = array(
+				'label' => $label,
+				'pct'   => $base + ( $i < $rem ? 1 : 0 ),
+			);
+		}
+	}
+	$checks = count( (array) $want_labels ) + count( $genre_list ) + ( $decade !== '' ? 1 : 0 ) + ( $origin !== '' ? 1 : 0 );
+	return array(
+		'pct'    => $n > 0 && $checks > 0 ? (int) round( 100 * $n / $checks ) : ( $n > 0 ? 100 : 0 ),
+		'hits'   => $n,
+		'checks' => $checks,
+		'parts'  => $parts,
+	);
+}
+}
+
+add_action(
+	'wp_ajax_abh_library_conjure',
+	function () {
+		check_ajax_referer( 'abh_library', 'nonce' );
+		if ( ! is_user_logged_in() ) {
+			wp_send_json_error( array( 'message' => 'Please sign in.' ), 401 );
+		}
+		global $wpdb;
+		$user_id = get_current_user_id();
+		$table   = function_exists( 'abh_library_table' ) ? abh_library_table() : $wpdb->prefix . 'abh_library';
+		$limit   = isset( $_POST['limit'] ) ? max( 1, min( 20, absint( $_POST['limit'] ) ) ) : 4;
+
+		/* Someday Stack plus Watched (skip Next Up). */
+		$where = array( 'l.user_id = %d', '( l.watched = 1 OR ( l.watched = 0 AND l.queued = 0 ) )' );
+		$vals  = array( $user_id );
+		$join  = " FROM {$table} l";
+		$need_post_join = false;
+
+		/* Genre filter: comma-separated genre names */
+		$genres_raw = isset( $_POST['genres'] ) ? sanitize_text_field( wp_unslash( $_POST['genres'] ) ) : '';
+		$genre_list = $genres_raw !== '' ? array_values( array_filter( array_map( 'trim', explode( ',', $genres_raw ) ) ) ) : array();
+		if ( $genres_raw !== '' ) {
+			if ( ! empty( $genre_list ) ) {
+				$need_post_join = true;
+				$genre_clauses = array();
+				foreach ( $genre_list as $g ) {
+					$genre_clauses[] = 'gm.meta_value LIKE %s';
+					$vals[] = '%' . $wpdb->esc_like( $g ) . '%';
+				}
+				$where[] = '(' . implode( ' OR ', $genre_clauses ) . ')';
+			}
+		}
+
+		/* Decade filter: e.g. "1980" means 1980–1989 */
+		$decade = isset( $_POST['decade'] ) ? sanitize_text_field( wp_unslash( $_POST['decade'] ) ) : '';
+		if ( preg_match( '/^(\d{4})$/', $decade, $dm ) ) {
+			$need_post_join = true;
+			$dec_start = $dm[1];
+			$dec_end   = (string) ( (int) $dm[1] + 9 );
+			$where[] = 'dm.meta_value BETWEEN %s AND %s';
+			$vals[] = $dec_start . '-01-01';
+			$vals[] = $dec_end . '-12-31';
+		}
+
+		/* Origin filter: country code like "JP", "KR", "FR" */
+		$origin = isset( $_POST['origin'] ) ? sanitize_text_field( wp_unslash( $_POST['origin'] ) ) : '';
+		if ( $origin !== '' ) {
+			$need_post_join = true;
+			$where[] = 'om.meta_value LIKE %s';
+			$vals[] = '%' . $wpdb->esc_like( $origin ) . '%';
+		}
+
+		$moods_raw = isset( $_POST['moods'] ) ? sanitize_text_field( wp_unslash( $_POST['moods'] ) ) : '';
+		$moods     = array();
+		foreach ( explode( ',', $moods_raw ) as $m ) {
+			$slug = sanitize_title( $m );
+			if ( $slug !== '' ) {
+				$moods[] = $slug;
+			}
+		}
+
+		/* Build joins for post meta */
+		if ( $need_post_join ) {
+			$join .= " LEFT JOIN {$wpdb->postmeta} gm ON gm.post_id = l.movie_post_id AND gm.meta_key = 'cf_genres'";
+			if ( $decade !== '' ) {
+				$join .= " LEFT JOIN {$wpdb->postmeta} dm ON dm.post_id = l.movie_post_id AND dm.meta_key = 'cf_release_date'";
+			}
+			if ( $origin !== '' ) {
+				$join .= " LEFT JOIN {$wpdb->postmeta} om ON om.post_id = l.movie_post_id AND om.meta_key = 'cf_origin_country'";
+			}
+		}
+
+		$sql_where = ' WHERE ' . implode( ' AND ', $where );
+
+		if ( function_exists( 'abh_conjure_from_catalog' ) && abh_conjure_from_catalog() ) {
+			if ( function_exists( 'set_time_limit' ) ) {
+				set_time_limit( 120 );
+			}
+			$rows = array();
+			foreach ( abh_conjure_catalog_post_ids() as $pid ) {
+				$row                = new stdClass();
+				$row->id            = (int) $pid;
+				$row->movie_post_id = (int) $pid;
+				$rows[]             = $row;
+			}
+		} else {
+			$rows = $wpdb->get_results( $wpdb->prepare(
+				'SELECT DISTINCT l.id, l.movie_post_id' . $join . $sql_where, $vals
+			) );
+		}
+		$want_labels = array();
+		foreach ( $moods as $slug ) {
+			$want_labels[ abh_conjure_flavor_label( str_replace( '-', ' ', $slug ) ) ] = $slug;
+		}
+
+		$scored = array();
+		foreach ( (array) $rows as $row ) {
+			$rel = abh_conjure_film_relevance( (int) $row->movie_post_id, $want_labels, $genre_list, $decade, $origin );
+			if ( $rel['checks'] > 0 && $rel['hits'] < 1 ) {
+				continue;
+			}
+			$row->relevance = $rel;
+			$scored[]       = $row;
+		}
+		usort(
+			$scored,
+			function ( $a, $b ) {
+				$pa = isset( $a->relevance['pct'] ) ? (int) $a->relevance['pct'] : 0;
+				$pb = isset( $b->relevance['pct'] ) ? (int) $b->relevance['pct'] : 0;
+				if ( $pa !== $pb ) {
+					return $pb <=> $pa;
+				}
+				return ( (int) $a->id ) <=> ( (int) $b->id );
+			}
+		);
+		$total = count( $scored );
+		$scored = array_slice( $scored, 0, $limit );
+
+		$items = array();
+		$from_catalog = function_exists( 'abh_conjure_from_catalog' ) && abh_conjure_from_catalog();
+		foreach ( $scored as $srow ) {
+			if ( $from_catalog ) {
+				$item = abh_conjure_catalog_item( (int) $srow->movie_post_id );
+			} else {
+				$row  = function_exists( 'abh_library_enrich' ) ? abh_library_enrich( abh_library_get( (int) $srow->id, $user_id ) ) : null;
+				$item = $row ? abh_library_item_payload( $row ) : null;
+			}
+			if ( $item ) {
+				$rel = isset( $srow->relevance ) ? $srow->relevance : array( 'pct' => 0, 'hits' => 0, 'checks' => 0, 'parts' => array() );
+				$item['relevance']        = (int) $rel['pct'];
+				$item['relevance_hits']   = (int) $rel['hits'];
+				$item['relevance_checks'] = (int) $rel['checks'];
+				$item['relevance_parts']  = isset( $rel['parts'] ) ? $rel['parts'] : array();
+				$items[] = $item;
+			}
+		}
+
+		wp_send_json_success( array( 'items' => $items, 'total' => $total ) );
+	}
+);
+
+/* ── Someday Stack filter options (genres, decades, origins in user's stack) ── */
+add_action(
+	'wp_ajax_abh_library_conjure_filters',
+	function () {
+		check_ajax_referer( 'abh_library', 'nonce' );
+		if ( ! is_user_logged_in() ) {
+			wp_send_json_error( array( 'message' => 'Please sign in.' ), 401 );
+		}
+		global $wpdb;
+		$user_id = get_current_user_id();
+		$table   = function_exists( 'abh_library_table' ) ? abh_library_table() : $wpdb->prefix . 'abh_library';
+
+		$post_ids = array();
+		if ( function_exists( 'abh_conjure_from_catalog' ) && abh_conjure_from_catalog() ) {
+			if ( function_exists( 'set_time_limit' ) ) {
+				set_time_limit( 120 );
+			}
+			$cached_moods = get_transient( 'abh_conjure_catalog_moods' );
+			if ( is_array( $cached_moods ) ) {
+				wp_send_json_success(
+					array(
+						'genres'  => array(),
+						'decades' => array(),
+						'origins' => array(),
+						'moods'   => $cached_moods,
+					)
+				);
+			}
+			$post_ids = abh_conjure_catalog_post_ids();
+		} else {
+			$post_ids = $wpdb->get_col( $wpdb->prepare(
+				"SELECT DISTINCT l.movie_post_id FROM {$table} l WHERE l.user_id = %d AND ( l.watched = 1 OR ( l.watched = 0 AND l.queued = 0 ) ) AND l.movie_post_id > 0",
+				$user_id
+			) );
+		}
+
+		$moods = array();
+		if ( ! empty( $post_ids ) ) {
+			$moods = abh_conjure_stack_moods( $post_ids );
+			if ( function_exists( 'abh_conjure_from_catalog' ) && abh_conjure_from_catalog() ) {
+				set_transient( 'abh_conjure_catalog_moods', $moods, 30 * MINUTE_IN_SECONDS );
+			}
+		}
+
+		wp_send_json_success( array(
+			'genres'  => array(),
+			'decades' => array(),
+			'origins' => array(),
+			'moods'   => $moods,
+		) );
 	}
 );
 
@@ -918,6 +2137,31 @@ add_action( "wp_footer", function () {
 .abh-gold-hover:hover{background:linear-gradient(180deg,#FFE08A 0%,#F0B24A 100%)!important;border-color:#C98C28!important;color:#2A4657!important;filter:brightness(1.08)!important;transform:translateY(-2px)!important;box-shadow:0 4px 10px rgba(0,0,0,.18)!important}
 .abh-gold-hover:focus,.abh-gold-hover:focus-visible{outline:none!important;outline-offset:0}
 .abh-gold-hover:focus:not(:hover),.abh-gold-hover:focus-visible:not(:hover){background:linear-gradient(180deg,#F4C15A 0%,#D48B1F 100%)!important;border-color:#B67818!important;color:#2A4657!important;filter:none!important;transform:none!important;box-shadow:none!important}
+/* ── Icon buttons (circular, on writeup cards) ── */
+.abh-icon-btn{appearance:none;-webkit-appearance:none;display:inline-flex;align-items:center;justify-content:center;width:34px;height:34px;margin:0;padding:0;border:0;border-radius:50%;background:rgba(30,48,60,.75);color:#e8eff4;cursor:pointer;position:relative;overflow:visible!important;transition:background .2s,color .2s,transform .15s}
+.abh-icon-btn .abh-library-action-svg{width:16px;height:16px;display:block;overflow:visible}
+.abh-icon-btn:hover{background:#F4C15A;color:#1a2a35;transform:scale(1.08)}
+.abh-icon-btn:focus-visible{outline:2px solid #F4C15A;outline-offset:2px}
+.abh-icon-btn.abh-icon-btn-active{background:#F4C15A;color:#1a2a35}
+.abh-icon-btn.abh-icon-btn-active:hover{background:#FFE08A}
+.abh-icon-btn:disabled{opacity:1;cursor:default;pointer-events:none}
+.abh-icon-btn.abh-heart-watched:hover{background:#e05555;color:#fff}
+.abh-icon-btn.abh-icon-btn-danger:hover{background:#e05555;color:#fff}
+/* Tooltip sits over the icon so a tile's overflow cannot swallow it. */
+.abh-icon-tip{position:absolute;left:50%;top:calc(100% + 9px);bottom:auto;transform:translate(-50%,-4px);padding:.3rem .58rem;border-radius:6px;background:var(--abh-card-2,#22333e);border:1px solid rgba(244,193,90,.35);color:var(--abh-text,#eef4f8);font-family:inherit;font-size:.68rem;font-weight:700;letter-spacing:.04em;text-transform:none;line-height:1.2;white-space:nowrap;box-shadow:0 8px 20px rgba(0,0,0,.5);pointer-events:none;opacity:0;visibility:hidden;transition:opacity .14s ease,transform .14s ease;z-index:60}
+.abh-icon-tip::before{content:"";position:absolute;left:50%;bottom:100%;width:9px;height:9px;margin-bottom:-5px;transform:translateX(-50%) rotate(45deg);background:var(--abh-card-2,#22333e);border-left:1px solid rgba(244,193,90,.35);border-top:1px solid rgba(244,193,90,.35)}
+.abh-icon-btn:hover .abh-icon-tip,.abh-icon-btn:focus-visible .abh-icon-tip{opacity:1;visibility:visible;transform:translate(-50%,0)}
+/* ── Pill buttons (icon + label, on movie-page hero) ── */
+.abh-pill-btn{appearance:none;-webkit-appearance:none;display:inline-flex;align-items:center;gap:5px;margin:0;padding:5px 12px 5px 8px;border:1px solid rgba(255,255,255,.12);border-radius:20px;background:transparent;color:#9aa8b3;font:inherit;font-size:.78rem;font-weight:600;line-height:1.2;cursor:pointer;text-decoration:none;transition:border-color .2s,color .2s,background .2s}
+.abh-pill-btn .abh-library-action-svg{width:16px;height:16px;flex-shrink:0}
+.abh-pill-btn:hover,.abh-pill-btn:focus{border-color:#F4C15A;color:#F4C15A;outline:none}
+.abh-pill-btn:disabled{opacity:.6;cursor:wait}
+.abh-pill-btn.abh-pill-btn-active{background:rgba(244,193,90,.12);border-color:#F4C15A;color:#F4C15A}
+.abh-pill-btn.abh-pill-btn-muted{color:#6b7c86;border-color:rgba(255,255,255,.06)}
+.abh-pill-btn.abh-pill-btn-muted:hover{border-color:#e05555;color:#e05555}
+/* Quick-save and journal-place wrappers use pill layout */
+.movie-page-hero-quick{display:flex;flex-wrap:wrap;align-items:center;gap:.5rem}
+.movie-page-hero-journal-place{display:flex;flex-wrap:wrap;align-items:center;gap:.5rem}
 .logged-in .abh-library-actions:not(.is-ready) .abh-library-add-wrap,
 .logged-in .abh-library-actions:not(.is-ready) .abh-library-remove-wrap { visibility: hidden; }
 .abh-library-watched-fields[hidden]{display:none!important;}
@@ -1023,8 +2267,11 @@ html[data-abh-theme="dark"] #abh-library-journal-modal .abh-library-journal > bu
 /* The theme paints every paragraph inside .abh-confirm-card, so the hint needs
    the modal id (plus the shared error red) to win that fight. It also inherits
    the uppercase the theme stamps on .abh-library-notes, so the hint resets its
-   own casing (text-transform:none) the same way the note textarea does. */
-#abh-library-journal-modal .abh-library-note-hint{margin:2px 0 0;color:#b42318;font-size:.82rem;line-height:1.35;text-transform:none;}
+   own casing (text-transform:none) the same way the note textarea does. The
+   writeup hosts the same form under .movie-page-hero-journal, where the hero's
+   own uppercase headings would shout the hint, so both hosts carry the reset. */
+#abh-library-journal-modal .abh-library-note-hint,
+.movie-page-hero-journal .abh-library-note-hint{margin:2px 0 0;color:#b42318;font-size:.82rem;line-height:1.35;text-transform:none;}
 #abh-library-journal-modal .abh-library-note-row.is-invalid .abh-library-note-input{border-color:#d92d20 !important;box-shadow:0 0 0 1px rgba(217,45,32,.3);}
 /* A star is the way into the journal, not the rating itself, so the row says so
    in words: the same "Rate this film" the guest row carries, in the same
@@ -1057,7 +2304,12 @@ body.single-movie .movie-page-columns,body.single-movie .movie-page-columns--fb-
 #abh-remove-confirm .abh-confirm-cancel:hover,#abh-remove-confirm .abh-confirm-cancel:focus{text-decoration:none!important;}
 #abh-remove-confirm .abh-confirm-ok{background:none;border:none;padding:0;color:#6b7c86;font-size:.95rem;font-weight:600;cursor:pointer;}
 #abh-remove-confirm .abh-confirm-ok:hover,#abh-remove-confirm .abh-confirm-ok:focus{color:#2A4657;text-decoration:underline;}
-#abh-queue-full .abh-confirm-card{max-width:34rem;}
+/* Six picks and their posters make a card taller than a laptop viewport, and the
+   overlay is fixed with the page behind it frozen. Scroll the overlay from the
+   top -- the auto margins still centre the card when it does fit -- so Cancel
+   and Add to Someday Stack stay reachable on any screen. */
+#abh-queue-full.abh-confirm{overflow-y:auto;align-items:flex-start;padding:12px 12px max(12px,env(safe-area-inset-bottom,0px));}
+#abh-queue-full .abh-confirm-card{max-width:34rem;margin:auto 0;}
 #abh-queue-full .abh-queue-full-list{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;list-style:none;margin:12px 0 0;padding:0;}
 #abh-queue-full .abh-queue-full-pick{display:flex;flex-direction:column;align-items:stretch;margin:0;padding:0;border:1px solid #d7e0e6;border-radius:10px;background:#fff;cursor:pointer;text-align:left;overflow:hidden;font:inherit;color:#2A4657;}
 #abh-queue-full .abh-queue-full-pick:hover,#abh-queue-full .abh-queue-full-pick:focus{border-color:#C98C28;outline:none;}
@@ -1077,6 +2329,18 @@ html[data-abh-theme="dark"] #abh-queue-full .abh-queue-full-pick{background:#1b2
     </div>
   </div>
 </div>
+<div id="abh-leave-queue" class="abh-confirm" hidden>
+  <div class="abh-confirm-card" role="dialog" aria-modal="true" aria-labelledby="abh-leave-queue-title">
+    <button type="button" class="abh-confirm-close" aria-label="Close">&times;</button>
+    <h2 id="abh-leave-queue-title">Leave Next Up?</h2>
+    <p>Move this film to the Someday Stack, or mark it watched.</p>
+    <div class="abh-confirm-actions">
+      <button type="button" class="abh-pill-btn abh-leave-queue-someday"><?php echo abh_library_action_icon( 'bookmark' ); ?><span>Someday Stack</span></button>
+      <button type="button" class="abh-pill-btn abh-leave-queue-watched"><?php echo abh_library_action_icon( 'eye' ); ?><span>Watched</span></button>
+      <button type="button" class="abh-confirm-cancel">Cancel</button>
+    </div>
+  </div>
+</div>
 <div id="abh-queue-full" class="abh-confirm" hidden>
   <div class="abh-confirm-card" role="dialog" aria-modal="true" aria-labelledby="abh-queue-full-title">
     <button type="button" class="abh-confirm-close" aria-label="Close">&times;</button>
@@ -1084,7 +2348,7 @@ html[data-abh-theme="dark"] #abh-queue-full .abh-queue-full-pick{background:#1b2
     <p>You already have six films in Next up. Move one to the Someday Stack to make room, or add this film there.</p>
     <ul class="abh-queue-full-list"></ul>
     <div class="abh-confirm-actions">
-      <button type="button" class="abh-submit button abh-queue-full-someday">Add to Someday Stack</button>
+      <button type="button" class="abh-pill-btn abh-queue-full-someday"><?php echo abh_library_action_icon('bookmark'); ?><span>Someday Stack</span></button>
       <button type="button" class="abh-confirm-cancel">Cancel</button>
     </div>
   </div>
@@ -1122,6 +2386,28 @@ document.addEventListener("DOMContentLoaded", function () {
   }
   var ajax = <?php echo wp_json_encode( $ajax ); ?>;
   var nonce = <?php echo wp_json_encode( $nonce ); ?>;
+  window.abhReadTileState = function (el) {
+    var tile = el && el.closest ? el.closest(".movie-tile, .abh-taste-tile") : null;
+    var inLibrary = !!(tile && (tile.hasAttribute("data-watched") || tile.hasAttribute("data-queued")));
+    return {
+      inLibrary: inLibrary,
+      queued: !!(tile && tile.getAttribute("data-queued") === "1"),
+      watched: !!(tile && tile.getAttribute("data-watched") === "1"),
+      loved: !!(tile && tile.getAttribute("data-loved") === "1")
+    };
+  };
+  window.abhConfirmShelfMove = function (from, to) {
+    if (!from || !from.inLibrary) return true;
+    function label(state) {
+      if (state.queued) return "Next Up";
+      if (state.watched) return "Watched";
+      return "Someday Stack";
+    }
+    var a = label(from);
+    var b = label(to);
+    if (a === b) return true;
+    return window.confirm("Move this film from " + a + " to " + b + "?");
+  };
   var pageTmdb = <?php echo wp_json_encode( $tmdb ); ?>;
   var libraryUrl = <?php echo wp_json_encode( $library_url ); ?>;
   var dialog = document.getElementById("abh-remove-confirm");
@@ -1162,6 +2448,70 @@ document.addEventListener("DOMContentLoaded", function () {
     });
   }
 
+  var leaveQueue = document.getElementById("abh-leave-queue");
+  var leavePending = null;
+
+  function closeLeaveQueue() {
+    if (!leaveQueue) return;
+    leaveQueue.hidden = true;
+    document.body.style.overflow = "";
+    leavePending = null;
+  }
+
+  function leaveQueueSave(extra) {
+    if (!leavePending) return;
+    var body = new URLSearchParams();
+    body.set("action", "abh_library_mark_watch");
+    body.set("nonce", nonce);
+    body.set("tmdb_id", leavePending.tmdb || "");
+    body.set("entry_id", leavePending.entryId || "");
+    Object.keys(extra || {}).forEach(function (key) {
+      body.set(key, String(extra[key]));
+    });
+    fetch(ajax, {
+      method: "POST",
+      credentials: "same-origin",
+      headers: { "Content-Type": "application/x-www-form-urlencoded; charset=UTF-8" },
+      body: body.toString()
+    }).then(function (res) { return res.json(); }).then(function (data) {
+      if (!data || !data.success) {
+        closeLeaveQueue();
+        return;
+      }
+      closeLeaveQueue();
+      window.location.reload();
+    }).catch(function () {
+      closeLeaveQueue();
+    });
+  }
+
+  window.abhConfirmLeaveQueue = function (tmdb, entryId) {
+    if (!leaveQueue) return false;
+    leavePending = { tmdb: tmdb || "", entryId: entryId || "" };
+    leaveQueue.hidden = false;
+    document.body.style.overflow = "hidden";
+    return true;
+  };
+
+  if (leaveQueue) {
+    leaveQueue.addEventListener("click", function (e) {
+      if (e.target === leaveQueue || e.target.closest("#abh-leave-queue .abh-confirm-close") || e.target.closest("#abh-leave-queue .abh-confirm-cancel")) {
+        e.preventDefault();
+        closeLeaveQueue();
+        return;
+      }
+      if (e.target.closest(".abh-leave-queue-someday")) {
+        e.preventDefault();
+        leaveQueueSave({ watched: "0", queued: "0" });
+        return;
+      }
+      if (e.target.closest(".abh-leave-queue-watched")) {
+        e.preventDefault();
+        leaveQueueSave({ watched: "1", queued: "0" });
+      }
+    });
+  }
+
   window.abhOpenQueueFull = function (items, tmdb, onSaved) {
     if (!queueFull) return;
     queuePending = { tmdb: tmdb || "", onSaved: onSaved };
@@ -1183,7 +2533,7 @@ document.addEventListener("DOMContentLoaded", function () {
         var cap = document.createElement("span");
         cap.appendChild(document.createTextNode(item && item.label ? item.label : "Movie"));
         var hint = document.createElement("em");
-        hint.textContent = "Add to Someday Stack";
+        hint.textContent = "Move to Someday Stack";
         cap.appendChild(hint);
         btn.appendChild(cap);
         li.appendChild(btn);
@@ -2414,7 +3764,7 @@ document.addEventListener("DOMContentLoaded", function () {
       });
       return;
     }
-    var movieQuick = e.target.closest(".movie-page-hero-quick .abh-mystuff-queue, .movie-page-hero-quick .abh-taste-someday, .movie-page-hero-journal-place .abh-mystuff-queue");
+    var movieQuick = e.target.closest(".movie-page-hero-quick .abh-mystuff-queue, .movie-page-hero-quick .abh-taste-someday, .movie-page-hero-journal-place .abh-mystuff-queue, .movie-page-hero-journal-place .abh-taste-someday");
     if (movieQuick) {
       e.preventDefault();
       if (movieQuick.disabled) return;
@@ -2494,6 +3844,46 @@ document.addEventListener("DOMContentLoaded", function () {
       });
       return;
     }
+    var heartBtn = e.target.closest(".abh-heart-watched");
+    if (heartBtn) {
+      e.preventDefault();
+      if (heartBtn.disabled) return;
+      if (window.abhConfirmShelfMove) {
+        var fromH = window.abhReadTileState(heartBtn);
+        var turningOn = !heartBtn.classList.contains("abh-icon-btn-active");
+        if (turningOn) {
+          var toH = { inLibrary: true, queued: fromH.queued, watched: true, loved: true };
+          if (!window.abhConfirmShelfMove(fromH, toH)) return;
+        }
+      }
+      heartBtn.disabled = true;
+      var heartBody = new URLSearchParams();
+      heartBody.set("action", "abh_library_toggle_love");
+      heartBody.set("nonce", nonce);
+      heartBody.set("entry_id", heartBtn.getAttribute("data-entry-id") || "");
+      heartBody.set("tmdb_id", heartBtn.getAttribute("data-tmdb") || "");
+      fetch(ajax, {
+        method: "POST",
+        credentials: "same-origin",
+        headers: { "Content-Type": "application/x-www-form-urlencoded; charset=UTF-8" },
+        body: heartBody.toString()
+      }).then(function (res) { return res.json(); }).then(function (data) {
+        heartBtn.disabled = false;
+        if (!data || !data.success) return;
+        var loved = !!(data.data && data.data.loved);
+        var item = data.data && data.data.item ? data.data.item : null;
+        var id = item && (item.entry_id || item.id) ? String(item.entry_id || item.id) : "";
+        if (id) heartBtn.setAttribute("data-entry-id", id);
+        heartBtn.classList.toggle("abh-icon-btn-active", loved);
+        heartBtn.setAttribute("aria-label", loved ? "Loved" : "Love");
+        var tip = heartBtn.querySelector(".abh-icon-tip");
+        if (tip) tip.textContent = loved ? "Loved" : "Love";
+        window.location.reload();
+      }).catch(function () {
+        heartBtn.disabled = false;
+      });
+      return;
+    }
     var editBtn = e.target.closest(".abh-library-edit");
     if (!editBtn) return;
     e.preventDefault();
@@ -2529,6 +3919,10 @@ document.addEventListener("DOMContentLoaded", function () {
   // and the watched status come from the server rather than from the page. seed
   // is the star a member tapped on a film they have not rated yet: it only fills
   // a rating the entry does not have, and a tap means they have watched it.
+  window.abhOpenLibraryJournal = function (entryId, seed) {
+    openEntryJournal(entryId, seed);
+  };
+
   function openEntryJournal(entryId, seed) {
     if (!entryId) {
       // Nothing saved yet, so a star tap is a new journal for that film: the add
@@ -2807,3 +4201,291 @@ document.addEventListener("DOMContentLoaded", function () {
 </script>
 	<?php
 }, 99 );
+
+
+/* ── Someday Stack Conjure JS ── */
+add_action( "wp_footer", function () {
+	if ( ! is_user_logged_in() || ! is_page( abh_library_pages() ) ) {
+		return;
+	}
+	if ( ! function_exists( 'abh_library_is_unwatched_filter' ) || ! abh_library_is_unwatched_filter() ) {
+		return;
+	}
+	?>
+<script>
+document.addEventListener("DOMContentLoaded", function () {
+  var wrap = document.querySelector(".abh-conjure");
+  if (!wrap) return;
+
+  var ajax   = wrap.dataset.ajax;
+  var nonce  = wrap.dataset.nonce;
+  var btn    = wrap.querySelector(".abh-conjure-btn");
+  var clearBtn = wrap.querySelector(".abh-conjure-clear");
+  var results = wrap.querySelector(".abh-conjure-results");
+  var selected = { moods: [] };
+
+  /* Load filter options */
+  fetch(ajax, {
+    method: "POST",
+    headers: {"Content-Type":"application/x-www-form-urlencoded"},
+    body: "action=abh_library_conjure_filters&nonce=" + encodeURIComponent(nonce)
+  })
+  .then(function (r) { return r.json(); })
+  .then(function (resp) {
+    if (!resp.success) return;
+    renderPills("moods", (resp.data && resp.data.moods) || [], function (v) { return (v && v.label) ? v.label : v; });
+    btn.disabled = false;
+    layoutOrbit();
+  });
+
+  function layoutOrbit() {
+    var pillsBox = wrap.querySelector(".abh-conjure-pills");
+    var hub = wrap.querySelector(".abh-conjure-hub");
+    var orbit = wrap.querySelector(".abh-conjure-orbit");
+    if (!pillsBox) return;
+    var pills = Array.prototype.slice.call(pillsBox.querySelectorAll(".abh-conjure-pill"));
+    if (!pills.length) return;
+    if (window.matchMedia && window.matchMedia("(max-width:720px)").matches) {
+      pillsBox.style.width = "";
+      pillsBox.style.height = "";
+      if (orbit) orbit.style.height = "";
+      pills.forEach(function (pill) {
+        pill.style.transform = "";
+        pill.style.visibility = "";
+        pill.style.pointerEvents = "";
+      });
+      return;
+    }
+    var avail = wrap.clientWidth || 640;
+    var hubW = hub ? hub.offsetWidth : 120;
+    var hubH = hub ? hub.offsetHeight : 72;
+    var pillH = pills[0].offsetHeight || 24;
+    var innerR = Math.max(hubW, hubH) / 2 + 28;
+    var gap = 10;
+    var ringStep = pillH + 10;
+    var maxR = Math.max(innerR + ringStep, avail / 2 - 8);
+    var i = 0;
+    var ring = 0;
+    var usedR = innerR;
+    var rings = [];
+    while (i < pills.length) {
+      var r = innerR + ring * ringStep;
+      if (r + pillH / 2 > maxR && ring > 0) break;
+      var circ = 2 * Math.PI * r;
+      var batch = [];
+      var used = 0;
+      while (i < pills.length) {
+        var need = pills[i].offsetWidth + gap;
+        if (batch.length && used + need > circ) break;
+        batch.push(pills[i]);
+        used += need;
+        i++;
+        if (batch.length === 1 && need > circ) break;
+      }
+      rings.push({ r: r, batch: batch, used: used, circ: circ });
+      usedR = r;
+      ring++;
+    }
+    pills.forEach(function (pill, idx) {
+      if (idx >= i) {
+        pill.style.visibility = "hidden";
+        pill.style.pointerEvents = "none";
+        pill.style.transform = "translate(-50%,-50%)";
+      } else {
+        pill.style.visibility = "";
+        pill.style.pointerEvents = "";
+      }
+    });
+    var size = Math.ceil(usedR * 2 + pillH + 16);
+    pillsBox.style.width = size + "px";
+    pillsBox.style.height = size + "px";
+    if (orbit) orbit.style.height = size + "px";
+    rings.forEach(function (info, ri) {
+      var extra = Math.max(0, info.circ - info.used);
+      var spread = info.batch.length ? extra / info.batch.length : 0;
+      var angle = -Math.PI / 2 + (ri % 2 ? 0.15 : 0);
+      info.batch.forEach(function (pill) {
+        var w = pill.offsetWidth;
+        var step = (w + gap + spread) / info.r;
+        var mid = angle + step / 2;
+        var x = info.r * Math.cos(mid);
+        var y = info.r * Math.sin(mid);
+        var deg = (mid * 180) / Math.PI + 90;
+        if (deg > 90 && deg < 270) deg += 180;
+        pill.style.transform = "translate(-50%,-50%) translate(" + Math.round(x) + "px," + Math.round(y) + "px) rotate(" + deg.toFixed(2) + "deg)";
+        angle += step;
+      });
+    });
+  }
+
+  var orbitTimer = 0;
+  window.addEventListener("resize", function () {
+    clearTimeout(orbitTimer);
+    orbitTimer = setTimeout(layoutOrbit, 80);
+  });
+
+  function renderPills(group, items, labelFn) {
+    var row = wrap.querySelector('[data-group="' + group + '"]');
+    if (!row) return;
+    var container = row.querySelector(".abh-conjure-pills");
+    if (!container) return;
+    if (items.length === 0) {
+      row.style.display = "none";
+      return;
+    }
+    items.forEach(function (val) {
+      var id = (val && val.id) ? val.id : val;
+      var pill = document.createElement("button");
+      pill.type = "button";
+      pill.className = "abh-conjure-pill";
+      pill.textContent = labelFn(val);
+      pill.dataset.value = id;
+      pill.addEventListener("click", function () {
+        pill.classList.toggle("is-active");
+        var arr = selected[group];
+        var idx = arr.indexOf(id);
+        if (idx > -1) arr.splice(idx, 1); else arr.push(id);
+      });
+      container.appendChild(pill);
+    });
+  }
+
+  var wandHtml = '<svg class="abh-conjure-wand" width="18" height="18" viewBox="0 0 24 24" fill="none"><path d="M9.5 2l1.2 3.6L14.3 6.8l-3.6 1.2L9.5 11.6 8.3 8 4.7 6.8 8.3 5.6z" fill="currentColor"/><path d="M16 11l.8 2.4 2.4.8-2.4.8-.8 2.4-.8-2.4L13.2 14l2.4-.8z" fill="currentColor"/></svg> Conjure';
+  var sparkleLayer = wrap.querySelector(".abh-conjure-sparkles");
+  var pendingResp = null;
+  var sparkleDone = false;
+  var reduceMotion = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+  function restoreWand() {
+    btn.disabled = false;
+    btn.innerHTML = wandHtml;
+  }
+
+  function burstSparkles() {
+    sparkleDone = reduceMotion;
+    wrap.classList.remove("is-revealed");
+    wrap.classList.add("is-casting");
+    if (!sparkleLayer) {
+      sparkleDone = true;
+      return;
+    }
+    sparkleLayer.innerHTML = "";
+    if (reduceMotion) return;
+    var n = 32;
+    for (var s = 0; s < n; s++) {
+      var el = document.createElement("span");
+      el.className = "abh-conjure-spark" + (s % 3 === 0 ? " is-star" : "");
+      var ang = (s / n) * Math.PI * 2 + Math.random() * 0.5;
+      var dist = 70 + Math.random() * 160;
+      el.style.setProperty("--dx", Math.round(Math.cos(ang) * dist) + "px");
+      el.style.setProperty("--dy", Math.round(Math.sin(ang) * dist) + "px");
+      el.style.animationDelay = Math.round(Math.random() * 140) + "ms";
+      sparkleLayer.appendChild(el);
+    }
+    setTimeout(function () {
+      sparkleDone = true;
+      if (sparkleLayer) sparkleLayer.innerHTML = "";
+      maybeReveal();
+    }, 780);
+  }
+
+  function renderResults(resp) {
+    results.innerHTML = "";
+    if (resp && resp.error) {
+      results.innerHTML = '<p class="abh-conjure-empty">Something went wrong. Try again.</p>';
+      return;
+    }
+    if (!resp || !resp.success || !resp.data || !resp.data.items || !resp.data.items.length) {
+      results.innerHTML = '<p class="abh-conjure-empty">No matches—try loosening the filters.</p>';
+      return;
+    }
+    resp.data.items.forEach(function (item, i) {
+      var card = document.createElement("div");
+      card.className = "movie-tile";
+      card.style.animationDelay = (i * 80) + "ms";
+      card.dataset.entryId = item.entry_id;
+      card.dataset.tmdb = item.tmdb;
+      var poster = item.poster
+        ? '<img src="' + item.poster + '" alt="' + escHtml(item.title) + '" loading="lazy">'
+        : '<span class="abh-library-tile-poster-empty">' + escHtml(item.title.charAt(0)) + '</span>';
+      card.innerHTML =
+        '<div class="abh-library-tile-poster">' +
+        '<a class="poster-link" href="' + escAttr(item.entry_url || item.permalink || '#') + '">' +
+        poster +
+        '</a></div>' +
+        '<div class="abh-library-tile-meta">' +
+        '<a class="abh-library-tile-title" href="' + escAttr(item.entry_url || item.permalink || '#') + '">' + escHtml(item.title) + '</a>' +
+        (item.year ? '<span class="abh-library-tile-year">' + escHtml(item.year) + '</span>' : '') +
+        (item.relevance_parts && item.relevance_parts.length
+          ? '<ul class="abh-conjure-breakdown">' + item.relevance_parts.map(function (p) {
+              return '<li><span class="abh-conjure-breakdown-pct">' + escHtml(String(p.pct)) + '%</span> ' + escHtml(p.label) + '</li>';
+            }).join("") + '</ul>'
+          : '') +
+        '</div>';
+      results.appendChild(card);
+    });
+  }
+
+  function maybeReveal() {
+    if (!sparkleDone || pendingResp === null) return;
+    wrap.classList.remove("is-casting");
+    wrap.classList.add("is-revealed");
+    restoreWand();
+    renderResults(pendingResp);
+    pendingResp = null;
+  }
+
+  btn.addEventListener("click", function () {
+    if (btn.disabled) return;
+    btn.disabled = true;
+    btn.textContent = "Conjuring…";
+    results.innerHTML = "";
+    pendingResp = null;
+    burstSparkles();
+
+    var body = "action=abh_library_conjure&nonce=" + encodeURIComponent(nonce);
+    if (selected.moods.length) body += "&moods=" + encodeURIComponent(selected.moods.join(","));
+
+    fetch(ajax, {
+      method: "POST",
+      headers: {"Content-Type":"application/x-www-form-urlencoded"},
+      body: body
+    })
+    .then(function (r) { return r.json(); })
+    .then(function (resp) {
+      pendingResp = resp;
+      maybeReveal();
+    })
+    .catch(function () {
+      pendingResp = { error: true };
+      maybeReveal();
+    });
+  });
+
+  if (clearBtn) {
+    clearBtn.addEventListener("click", function () {
+      selected.moods = [];
+      wrap.classList.remove("is-casting", "is-revealed");
+      wrap.querySelectorAll(".abh-conjure-pill.is-active").forEach(function (pill) {
+        pill.classList.remove("is-active");
+      });
+      if (sparkleLayer) sparkleLayer.innerHTML = "";
+      results.innerHTML = "";
+      pendingResp = null;
+      restoreWand();
+      layoutOrbit();
+    });
+  }
+
+  function escHtml(s) {
+    var d = document.createElement("div");
+    d.textContent = s;
+    return d.innerHTML;
+  }
+  function escAttr(s) {
+    return s.replace(/&/g,"&amp;").replace(/"/g,"&quot;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
+  }
+});
+</script>
+	<?php
+}, 100 );

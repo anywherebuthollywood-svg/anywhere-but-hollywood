@@ -32,7 +32,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 define( 'ABH_TASTE_CACHE_TTL', 12 * HOUR_IN_SECONDS );
 // Bumped whenever the payload gains or loses a field, so a row cached before the
 // change is never served in the old shape.
-define( 'ABH_TASTE_CACHE_VERSION', 13 );
+define( 'ABH_TASTE_CACHE_VERSION', 14 );
 // The pool is the whole catalog, so this ceiling is a guard against a runaway
 // query rather than a sampling strategy: it truncates nothing at 473 films.
 define( 'ABH_TASTE_MAX_POOL', 1200 );
@@ -1078,23 +1078,23 @@ function abh_taste_style() {
 	$css    .= '.abh-taste-title{font-size:1.4rem;margin:0 0 .35rem;}';
 	$css    .= '.abh-taste-lede{margin:0 0 1rem;max-width:60ch;font-size:.95rem;line-height:1.5;color:#5c6f7c;}';
 	$css    .= '.abh-taste-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:16px;width:100%;}';
-	$css    .= '.abh-taste-tile{position:relative;display:flex;flex-direction:column;min-width:0;}';
+	$css    .= '.abh-taste-tile{position:relative;display:flex;flex-direction:column;min-width:0;overflow:visible!important;}';
 	$css    .= '.abh-taste-tile .poster-link{position:relative;display:block;overflow:hidden!important;border-radius:8px;}';
 	$css    .= '.abh-taste-hide{appearance:none;-webkit-appearance:none;position:absolute;top:6px;right:6px;z-index:4;display:flex;align-items:center;justify-content:center;width:22px;height:22px;margin:0;padding:0;border:0;border-radius:999px;background:rgba(16,24,31,.72);color:#eef4f8;font:inherit;font-size:1.05rem;line-height:1;cursor:pointer;}';
 	$css    .= '.abh-taste-hide:hover,.abh-taste-hide:focus{background:#162129;color:#F4C15A;outline:none;}';
 	$css    .= '.abh-taste-hide:disabled{opacity:.55;cursor:wait;}';
-	$css    .= '.abh-taste-meta{margin-top:8px;}';
+	$css    .= '.abh-taste-meta{margin-top:8px;overflow:visible;}';
 	$css    .= '.abh-taste-name{display:block;font-size:.9rem;font-weight:600;line-height:1.3;color:#2A4657;text-decoration:none;overflow-wrap:anywhere;}';
 	$css    .= '.abh-taste-name:hover,.abh-taste-name:focus{color:#D48B1F;}';
 	$css    .= '.abh-taste-reason{margin:.35rem 0 0;font-size:.82rem;line-height:1.35;color:#5c6f7c;}';
 	$css    .= '.abh-taste-reason+.abh-taste-reason{margin-top:.15rem;}';
-	$css    .= '.abh-taste-actions{display:flex;flex-direction:column;align-items:flex-start;gap:.45rem;margin-top:.55rem;}';
-	$css    .= '.abh-taste-save,.abh-taste-someday{appearance:none;-webkit-appearance:none;display:inline;margin:0;padding:.1rem 0;border:0;background:none;color:#8aa0ae;font:inherit;font-size:.78rem;font-weight:600;line-height:1.35;text-align:left;text-decoration:underline;text-underline-offset:2px;cursor:pointer;}';
-	$css    .= '.abh-taste-save:hover,.abh-taste-save:focus,.abh-taste-someday:hover,.abh-taste-someday:focus{color:#C98C28;outline:none;}';
+	$css    .= '.abh-taste-actions{display:flex;flex-direction:row;align-items:center;gap:.45rem;margin-top:.55rem;padding-top:2px;overflow:visible;}';
+	$css    .= '.abh-taste-save:not(.abh-icon-btn),.abh-taste-someday:not(.abh-icon-btn){appearance:none;-webkit-appearance:none;display:inline;margin:0;padding:.1rem 0;border:0;background:none;color:#8aa0ae;font:inherit;font-size:.78rem;font-weight:600;line-height:1.35;text-align:left;text-decoration:underline;text-underline-offset:2px;cursor:pointer;}';
+	$css    .= '.abh-taste-save:not(.abh-icon-btn):hover,.abh-taste-save:not(.abh-icon-btn):focus,.abh-taste-someday:not(.abh-icon-btn):hover,.abh-taste-someday:not(.abh-icon-btn):focus{color:#C98C28;outline:none;}';
 	$css    .= '.abh-taste-save:disabled,.abh-taste-someday:disabled{opacity:.6;cursor:wait;}';
-	$css    .= '.abh-taste-meta .abh-mystuff-mark-watch{display:inline;margin:0;padding:.1rem 0;line-height:1.35;}';
-	$css    .= 'html[data-abh-theme="dark"] .abh-taste-save,html[data-abh-theme="dark"] .abh-taste-someday{color:#9aa8b3;}';
-	$css    .= 'html[data-abh-theme="dark"] .abh-taste-save:hover,html[data-abh-theme="dark"] .abh-taste-save:focus,html[data-abh-theme="dark"] .abh-taste-someday:hover,html[data-abh-theme="dark"] .abh-taste-someday:focus{color:var(--abh-gold,#C98C28);}';
+	$css    .= '.abh-taste-meta .abh-mystuff-mark-watch:not(.abh-icon-btn){display:inline;margin:0;padding:.1rem 0;line-height:1.35;}';
+	$css    .= 'html[data-abh-theme="dark"] .abh-taste-save:not(.abh-icon-btn),html[data-abh-theme="dark"] .abh-taste-someday:not(.abh-icon-btn){color:#9aa8b3;}';
+	$css    .= 'html[data-abh-theme="dark"] .abh-taste-save:not(.abh-icon-btn):hover,html[data-abh-theme="dark"] .abh-taste-save:not(.abh-icon-btn):focus,html[data-abh-theme="dark"] .abh-taste-someday:not(.abh-icon-btn):hover,html[data-abh-theme="dark"] .abh-taste-someday:not(.abh-icon-btn):focus{color:var(--abh-gold,#C98C28);}';
 	$css    .= 'html[data-abh-theme="dark"] .abh-taste-name{color:var(--abh-text,#eef4f8);}';
 	$css    .= 'html[data-abh-theme="dark"] .abh-taste-lede,html[data-abh-theme="dark"] .abh-taste-reason{color:var(--abh-muted,#9fb2bd);}';
 	return '<style id="abh-taste-css">' . $css . '</style>';
@@ -1178,9 +1178,9 @@ function abh_taste_tile_markup( $item, $user_id ) {
 	$tmdb = isset( $item['tmdb'] ) ? (string) $item['tmdb'] : '';
 	if ( $tmdb !== '' ) {
 		$html .= '<span class="abh-taste-actions">';
-		$html .= '<button type="button" class="abh-taste-save" data-tmdb="' . esc_attr( $tmdb ) . '">Add to Next Up</button>';
-		$html .= '<button type="button" class="abh-taste-someday" data-tmdb="' . esc_attr( $tmdb ) . '">Add to Someday Stack</button>';
-		$html .= '<button type="button" class="abh-mystuff-mark-watch" data-entry-id="0" data-tmdb="' . esc_attr( $tmdb ) . '" data-watched="1">Mark watched</button>';
+		$html .= '<button type="button" class="abh-icon-btn abh-taste-save" data-tmdb="' . esc_attr( $tmdb ) . '" aria-label="Next Up">' . abh_library_action_icon( 'queue' ) . '<span class="abh-icon-tip">Next Up</span></button>';
+		$html .= '<button type="button" class="abh-icon-btn abh-taste-someday" data-tmdb="' . esc_attr( $tmdb ) . '" aria-label="Someday">' . abh_library_action_icon( 'bookmark' ) . '<span class="abh-icon-tip">Someday</span></button>';
+		$html .= '<button type="button" class="abh-icon-btn abh-mystuff-mark-watch" data-entry-id="0" data-tmdb="' . esc_attr( $tmdb ) . '" data-watched="1" aria-label="Mark watched">' . abh_library_action_icon( 'eye' ) . '<span class="abh-icon-tip">Mark watched</span></button>';
 		$html .= '</span>';
 	}
 	$html .= '</div></div>';

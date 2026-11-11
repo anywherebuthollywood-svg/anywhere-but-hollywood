@@ -7,7 +7,7 @@ if ( ! defined( 'ABSPATH' ) ) {
  * Personal library store. Saved films, journal entries and viewings live in
  * the abh_library tables created here and versioned by ABH_LIBRARY_DB_VERSION.
  */
-define( 'ABH_LIBRARY_DB_VERSION', 9 );
+define( 'ABH_LIBRARY_DB_VERSION', 10 );
 define( 'ABH_LIBRARY_QUEUE_LIMIT', 6 );
 
 function abh_library_table() {
@@ -56,6 +56,7 @@ function abh_library_install_table() {
 		notes text,
 		watched tinyint(1) DEFAULT NULL,
 		queued tinyint(1) NOT NULL DEFAULT 0,
+		loved tinyint(1) NOT NULL DEFAULT 0,
 		queue_pos int NOT NULL DEFAULT 0,
 		watched_at varchar(10) DEFAULT NULL,
 		formats longtext,
@@ -72,6 +73,7 @@ function abh_library_install_table() {
 	abh_library_ensure_partial_watched_at();
 	abh_library_ensure_nullable_watched();
 	abh_library_ensure_queued_column();
+	abh_library_ensure_loved_column();
 	abh_library_ensure_queue_pos_column();
 	abh_library_install_viewings_table();
 	abh_library_migrate_legacy_viewings();
@@ -311,6 +313,19 @@ function abh_library_ensure_queued_column() {
 	$wpdb->query( "UPDATE {$table} SET queued = 1 WHERE watched IS NULL AND queued = 0" );
 }
 
+function abh_library_ensure_loved_column() {
+	global $wpdb;
+	if ( ! abh_library_table_ready() ) {
+		return;
+	}
+	$table   = abh_library_table();
+	$columns = $wpdb->get_col( "DESCRIBE {$table}", 0 );
+	if ( ! is_array( $columns ) || in_array( 'loved', $columns, true ) ) {
+		return;
+	}
+	$wpdb->query( "ALTER TABLE {$table} ADD COLUMN loved tinyint(1) NOT NULL DEFAULT 0 AFTER queued" );
+}
+
 function abh_library_ensure_queue_pos_column() {
 	global $wpdb;
 	if ( ! abh_library_table_ready() ) {
@@ -441,6 +456,41 @@ function abh_library_reorder_queue( $user_id, $ids ) {
 
 function abh_library_row_queued( $row ) {
 	return is_array( $row ) && ! empty( $row['queued'] );
+}
+
+function abh_library_row_loved( $row ) {
+	return is_array( $row ) && ! empty( $row['loved'] );
+}
+
+function abh_library_row_has_journal( $row ) {
+	if ( ! is_array( $row ) ) {
+		return false;
+	}
+	if ( abh_library_row_watched( $row ) === 1 ) {
+		return true;
+	}
+	if ( isset( $row['rating'] ) && (float) $row['rating'] >= 1 ) {
+		return true;
+	}
+	$notes = isset( $row['notes'] ) ? trim( (string) $row['notes'] ) : '';
+	if ( $notes !== '' ) {
+		return true;
+	}
+	$at = isset( $row['watched_at'] ) ? trim( (string) $row['watched_at'] ) : '';
+	if ( $at !== '' && $at !== '0000-00-00' && $at !== '0000-00-00 00:00:00' ) {
+		return true;
+	}
+	if ( ! empty( $row['viewings'] ) && is_array( $row['viewings'] ) ) {
+		foreach ( $row['viewings'] as $viewing ) {
+			$date   = isset( $viewing['watched_at'] ) ? trim( (string) $viewing['watched_at'] ) : '';
+			$format = isset( $viewing['format'] ) ? trim( (string) $viewing['format'] ) : '';
+			$note   = isset( $viewing['note'] ) ? trim( (string) $viewing['note'] ) : '';
+			if ( $date !== '' || $format !== '' || $note !== '' ) {
+				return true;
+			}
+		}
+	}
+	return false;
 }
 
 function abh_library_row_watched( $row ) {
@@ -1038,6 +1088,9 @@ function abh_library_save( $user_id, $data ) {
 	$queued = array_key_exists( 'queued', $data )
 		? ( ! empty( $data['queued'] ) ? 1 : 0 )
 		: ( $existing ? ( abh_library_row_queued( $existing ) ? 1 : 0 ) : ( $watched === null ? 1 : 0 ) );
+	$loved = array_key_exists( 'loved', $data )
+		? ( ! empty( $data['loved'] ) ? 1 : 0 )
+		: ( $existing && function_exists( 'abh_library_row_loved' ) && abh_library_row_loved( $existing ) ? 1 : 0 );
 	$was_queued = $existing && function_exists( 'abh_library_row_queued' ) && abh_library_row_queued( $existing );
 	if ( array_key_exists( 'queue_pos', $data ) ) {
 		$queue_pos = (int) $data['queue_pos'];
@@ -1122,6 +1175,7 @@ function abh_library_save( $user_id, $data ) {
 		'notes'          => array_key_exists( 'notes', $data ) ? abh_library_sanitize_notes( $data['notes'] ) : ( $existing ? $existing['notes'] : '' ),
 		'watched'        => $watched,
 		'queued'         => $queued,
+		'loved'          => $loved,
 		'queue_pos'      => $queue_pos,
 		'watched_at'     => $watched_at,
 		'formats'        => $formats_json,
@@ -1410,6 +1464,7 @@ function abh_library_item_payload( $row ) {
 		'notes'      => function_exists( 'abh_unwrap_notes' ) ? abh_unwrap_notes( $row['notes'] ) : $row['notes'],
 		'watched'    => abh_library_row_watched( $row ) === 1,
 		'queued'     => function_exists( 'abh_library_row_queued' ) ? abh_library_row_queued( $row ) : ! empty( $row['queued'] ),
+		'loved'      => function_exists( 'abh_library_row_loved' ) ? abh_library_row_loved( $row ) : ! empty( $row['loved'] ),
 		'watched_at' => ! empty( $row['watched_at'] ) ? (string) $row['watched_at'] : '',
 		'viewings'   => isset( $row['viewings'] ) && is_array( $row['viewings'] ) ? array_values( $row['viewings'] ) : array(),
 		'formats'    => $row['formats'],
@@ -1424,14 +1479,21 @@ function abh_library_query_args( $args = array() ) {
 		'watched'   => '',
 		'sort'      => 'recent',
 		'page'      => 1,
-		'per_page'  => 48,
+		'per_page'  => 36,
+		'offset'     => null,
 		'count_only' => false,
 		'has_journal'=> false,
+		'dated'      => '',
 	);
 	$args = array_merge( $defaults, is_array( $args ) ? $args : array() );
 	$args['user_id']  = (int) $args['user_id'];
 	$args['page']     = max( 1, (int) $args['page'] );
 	$args['per_page'] = max( 1, min( 200, (int) $args['per_page'] ) );
+	if ( $args['offset'] !== null && $args['offset'] !== '' ) {
+		$args['offset'] = max( 0, (int) $args['offset'] );
+	} else {
+		$args['offset'] = null;
+	}
 	$args['sort']     = sanitize_title( (string) $args['sort'] );
 	if ( $args['sort'] === '' ) {
 		$args['sort'] = 'recent';
@@ -1465,11 +1527,17 @@ function abh_library_query( $args = array() ) {
 	} elseif ( $args['watched'] === 'saved' ) {
 		$where[] = 'l.queued = 1';
 	} elseif ( $args['watched'] === 'favorites' ) {
-		$where[] = 'l.rating >= 4 AND l.rating <= 5';
+		$where[] = 'l.loved = 1';
 	}
 	if ( ! empty( $args['has_journal'] ) ) {
 		$where[] = 'l.watched = 1';
 		$where[] = '(l.notes IS NOT NULL AND TRIM(l.notes) <> \'\')';
+	}
+	$dated = isset( $args['dated'] ) ? (string) $args['dated'] : '';
+	if ( $dated === '1' ) {
+		$where[] = "(l.watched_at IS NOT NULL AND l.watched_at <> '' AND l.watched_at <> '0000-00-00')";
+	} elseif ( $dated === '0' ) {
+		$where[] = "(l.watched_at IS NULL OR l.watched_at = '' OR l.watched_at = '0000-00-00')";
 	}
 	$sort = $args['sort'];
 	if ( empty( $args['has_journal'] ) && ( $sort === 'rating-down' || $sort === 'rating-up' ) ) {
@@ -1521,7 +1589,7 @@ function abh_library_query( $args = array() ) {
 	} elseif ( $sort === 'queue' ) {
 		$order = 'l.queue_pos ASC, l.created_at DESC, l.id DESC';
 	}
-	$offset = ( $args['page'] - 1 ) * $args['per_page'];
+	$offset = $args['offset'] !== null ? (int) $args['offset'] : ( $args['page'] - 1 ) * $args['per_page'];
 	$ids    = $wpdb->get_col(
 		$wpdb->prepare(
 			'SELECT DISTINCT l.id' . $join . $sql_where . ' ORDER BY ' . $order . ' LIMIT %d OFFSET %d',

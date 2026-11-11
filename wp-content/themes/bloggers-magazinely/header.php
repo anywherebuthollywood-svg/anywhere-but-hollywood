@@ -45,19 +45,23 @@
 								<?php endif; ?>
 							</div>
 						</div>
-						<?php if ( is_active_sidebar( 'header-promo' ) ) : ?>
 						<div class="header-promo-area">
-							<?php dynamic_sidebar( 'header-promo' ); ?>
-						</div>
-						<?php else : ?>
-						<div class="header-promo-area">
+							<?php
+							if ( function_exists( 'abh_render_header_next_up' ) ) {
+								abh_render_header_next_up();
+							} elseif ( is_active_sidebar( 'header-promo' ) ) {
+								dynamic_sidebar( 'header-promo' );
+							} else {
+								?>
 							<svg class="header-promo-sample" width="728" height="90" viewBox="0 0 728 90" role="img" aria-label="Unusual Movies and Where to Find Them" xmlns="http://www.w3.org/2000/svg">
 								<rect width="728" height="90" fill="#182533"/>
 								<rect x="1.5" y="1.5" width="725" height="87" fill="none" stroke="#F4C15A" stroke-width="2"/>
 								<text x="364" y="52" text-anchor="middle" fill="#F4EFE2" font-family="Georgia, 'Times New Roman', serif" font-size="26">Unusual Movies and Where to Find Them</text>
 							</svg>
+								<?php
+							}
+							?>
 						</div>
-						<?php endif; ?>
 						<?php if ( function_exists( 'abh_render_header_account' ) ) : ?>
 						<div class="header-account-area">
 							<?php abh_render_header_account( function_exists( 'abh_nav_library_url' ) ? abh_nav_library_url() : '' ); ?>

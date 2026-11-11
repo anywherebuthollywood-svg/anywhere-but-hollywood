@@ -470,6 +470,7 @@ function abh_movie_meta_from_tmdb( $details ) {
 		'cf_backdrop_path'            => isset( $details['backdrop_path'] ) ? $details['backdrop_path'] : '',
 		'cf_backdrop_url'             => $back,
 		'cf_genres'                   => implode( ', ', wp_list_pluck( isset( $details['genres'] ) ? $details['genres'] : array(), 'name' ) ),
+		'cf_keywords'                 => implode( ', ', function_exists( 'abh_tmdb_keyword_names' ) ? array_map( 'ucwords', abh_tmdb_keyword_names( $details ) ) : array() ),
 		'cf_production_companies'     => implode( ', ', wp_list_pluck( isset( $details['production_companies'] ) ? $details['production_companies'] : array(), 'name' ) ),
 		'cf_production_countries'     => implode( ', ', wp_list_pluck( isset( $details['production_countries'] ) ? $details['production_countries'] : array(), 'name' ) ),
 		'cf_spoken_languages'         => implode( ', ', wp_list_pluck( isset( $details['spoken_languages'] ) ? $details['spoken_languages'] : array(), 'english_name' ) ),

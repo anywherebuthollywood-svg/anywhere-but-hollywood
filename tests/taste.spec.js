@@ -97,6 +97,7 @@ test.describe('taste', () => {
     await expect(row.getByRole('button', { name: 'Add to Next Up' }).first()).toBeVisible();
     await expect(row.getByRole('button', { name: 'Add to Someday Stack' }).first()).toBeVisible();
     await expect(row.getByRole('button', { name: 'Mark watched' }).first()).toBeVisible();
+    await expect(row.getByRole('button', { name: 'Love' })).toHaveCount(0);
     await expect(row.getByRole('button', { name: 'Mark unwatched' })).toHaveCount(0);
     await expect(row.getByRole('button', { name: 'Remove from picks' }).first()).toBeVisible();
     await expect(row.locator('.abh-taste-reason').first()).toContainText('Because you');
