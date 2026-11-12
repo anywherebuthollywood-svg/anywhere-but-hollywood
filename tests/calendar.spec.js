@@ -74,24 +74,29 @@ function monthName(ym) {
 }
 
 async function openJournal(page) {
+  // The writeup answers in place: "Add to Next Up" saves the film without
+  // leaving the page, and the journal folds out of the hero sheet behind it, so
+  // no trip to the shelf is needed to write the entry.
   const add = page.getByRole('button', { name: 'Add to Next Up', exact: true });
+  const sheet = page.locator('.movie-page-hero-journal');
   if (await add.isVisible()) {
     await add.click();
-    await expect(page).toHaveURL(/\/library\/?(\?|$)/, { timeout: 15_000 });
-    await page.getByRole('radio', { name: '1 star', exact: true }).click();
-  } else if (await page.getByRole('button', { name: 'Edit entry' }).isVisible()) {
-    await page.getByRole('button', { name: 'Edit entry' }).click();
-  } else {
-    await page.getByRole('radio', { name: '1 star', exact: true }).click();
+    await expect(page.getByRole('link', { name: 'In Next Up' })).toBeVisible({ timeout: 15_000 });
   }
-  const modal = page.locator('#abh-library-journal-modal');
-  await expect(modal).toBeVisible();
-  return modal;
+  await sheet.locator('.movie-page-hero-journal-edit').click();
+  // The sheet folds open with the watch status first: the date, rating and note
+  // rows only appear once the film is marked watched, so Save is the signal that
+  // the editor is up.
+  await expect(sheet.locator('button[type="submit"]')).toBeVisible();
+  return sheet;
 }
 
-async function saveJournal(page, modal) {
-  await modal.locator('button[type="submit"]').click();
-  await expect(modal).toBeHidden({ timeout: 15_000 });
+async function saveJournal(page, sheet) {
+  await sheet.locator('button[type="submit"]').click();
+  // The save closes the editor and returns the sheet to its read view, which is
+  // what says the write landed: the Clear button inside the editor stays in the
+  // document, hidden, once the editor folds.
+  await expect(sheet.locator('.movie-page-hero-journal-view')).toBeVisible({ timeout: 15_000 });
 }
 
 async function checkWatched(modal) {
@@ -135,6 +140,15 @@ function calNav(page) {
   return page.locator('.controls-bar-viewings .abh-log-cal-nav');
 }
 
+// The month controls are <a href> links that the calendar script upgrades into
+// in-place month swaps through one delegated handler on document, and that
+// handler is the code under test. A real click now reaches them on a phone too:
+// the viewings toolbar lets the pill strip scroll its own overflow instead of
+// squeezing the nav to zero width, so the arrows keep a tappable centre.
+async function activate(locator) {
+  await locator.click();
+}
+
 test.describe('library calendar', { tag: '@local' }, () => {
   let socialWas = '0';
 
@@ -176,9 +190,9 @@ test.describe('library calendar', { tag: '@local' }, () => {
     const nav = calNav(page);
     const nowMonth = await cal.getAttribute('data-now');
     const prev = nav.locator('.abh-log-cal-prev');
-    await prev.click();
-    await prev.click();
-    await prev.click();
+    await activate(prev);
+    await activate(prev);
+    await activate(prev);
     const landed = shiftMonth(nowMonth, -3);
     await expect(cal).toHaveAttribute('data-month', landed);
     await expect(nav.locator('.abh-log-cal-month-full')).toHaveText(monthName(landed));
@@ -186,7 +200,7 @@ test.describe('library calendar', { tag: '@local' }, () => {
     await expect(nav.locator('.abh-log-cal-next')).not.toHaveClass(/is-disabled/);
     await expect(nav.locator('.abh-log-cal-today')).not.toHaveClass(/is-current/);
 
-    await nav.locator('.abh-log-cal-today').click();
+    await activate(nav.locator('.abh-log-cal-today'));
     await expect(cal).toHaveAttribute('data-month', nowMonth);
     await expect(nav.locator('.abh-log-cal-next')).toHaveClass(/is-disabled/);
   });
@@ -198,7 +212,6 @@ test.describe('library calendar', { tag: '@local' }, () => {
     await checkWatched(modal);
     await tap(modal.locator('.abh-library-viewing').first().getByRole('button', { name: 'Today' }));
     await saveJournal(page, modal);
-    await expect(page.locator('#abh-library-journal-modal')).toBeHidden();
 
     const cal = await openCalendar(page);
     const today = await cal.getAttribute('data-today');
@@ -219,14 +232,12 @@ test.describe('library calendar', { tag: '@local' }, () => {
     await checkWatched(modal);
     await tap(modal.locator('.abh-library-viewing').first().getByRole('button', { name: 'Today' }));
     await saveJournal(page, modal);
-    await expect(page.locator('#abh-library-journal-modal')).toBeHidden();
 
     await openWriteup(page, 1);
     modal = await openJournal(page);
     await checkWatched(modal);
     await tap(modal.locator('.abh-library-viewing').first().getByRole('button', { name: 'Today' }));
     await saveJournal(page, modal);
-    await expect(page.locator('#abh-library-journal-modal')).toBeHidden();
 
     const cal = await openCalendar(page);
     const today = await cal.getAttribute('data-today');
@@ -297,7 +308,6 @@ test.describe('library calendar', { tag: '@local' }, () => {
     await undated.locator('.abh-library-viewing-format-input').selectOption('Streaming');
 
     await saveJournal(page, modal);
-    await expect(page.locator('#abh-library-journal-modal')).toBeHidden();
 
     const cal = await openCalendar(page);
     await expect(cal.locator('.abh-log-cal-bucket[data-kind="month"]')).toContainText('Sometime this month');
@@ -345,10 +355,14 @@ test.describe('library calendar', { tag: '@local' }, () => {
     const rating = modal.getByRole('radiogroup', { name: 'Rating' });
     await expect(rating).toBeVisible();
 
-    // A blank rating centres on the card rather than hugging the left edge.
+    // The narrow sheet keeps the blank rating at the card's left edge, in line
+    // with the fields above it, and lets it fill the card; the popup centred its
+    // stars because a wide card left them looking adrift.
+    const card = await modal.boundingBox();
     const field = await modal.locator('.abh-library-rating').boundingBox();
     const stars = await modal.locator('.abh-library-stars').boundingBox();
-    expect(Math.abs(field.x + field.width / 2 - (stars.x + stars.width / 2))).toBeLessThan(8);
+    expect(Math.abs(field.x - stars.x)).toBeLessThan(2);
+    expect(field.width).toBeGreaterThan(card.width * 0.8);
   });
 
   test('Clear blanks a watch date and leaves the rest of the row alone', async ({ page }) => {
@@ -380,7 +394,6 @@ test.describe('library calendar', { tag: '@local' }, () => {
     await expect(row.getByRole('button', { name: 'Today' })).toBeFocused();
 
     await saveJournal(page, modal);
-    await expect(page.locator('#abh-library-journal-modal')).toBeHidden();
 
     // And it stays cleared: the saved viewing reads as undated.
     const cal = await openCalendar(page);

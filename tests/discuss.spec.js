@@ -201,12 +201,12 @@ test('a catalog film with no thread invites the first comment', { tag: '@local' 
   test.skip(!pick.url, 'no published catalog film without a thread');
   await page.goto(pick.url);
   await expect(page.locator('.abh-catalog-discuss-title')).toHaveText('Discussion');
-  await expect(page.locator('.abh-catalog-discuss-copy')).toContainText('No writeup yet');
+  await expect(page.locator('.abh-catalog-discuss-copy')).toHaveCount(0);
   await expect(page.locator('#comments .comment-body')).toHaveCount(0);
   // A guest gets the sign-in prompt instead of the box, so the composer prompt
   // is read off the member form the site would render for this film.
   await expect(page.locator('.abh-comment-login-copy')).toHaveText('Sign in to join the discussion.');
-  expect(pick.placeholder).toBe('What should people know?');
+  expect(pick.placeholder).toBe('What should people know about this movie?');
 });
 
 test('discussion badges spell out the thread length', { tag: '@anonymous' }, async ({ page }) => {

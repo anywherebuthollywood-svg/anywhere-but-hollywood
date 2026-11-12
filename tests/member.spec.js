@@ -370,6 +370,7 @@ test.describe('member', () => {
     await expect(watchFilter(page, 'summary').locator('input')).toBeChecked();
     await expect(watchFilter(page, 'saved')).toBeVisible();
     await expect(watchFilter(page, 'unwatched')).toBeVisible();
+    await expect(watchFilter(page, 'conjure')).toBeVisible();
     await expect(watchFilter(page, 'watched')).toBeVisible();
     await expect(watchFilter(page, 'log')).toBeVisible();
     await expect(watchFilter(page, 'favorites')).toBeVisible();
@@ -388,9 +389,15 @@ test.describe('member', () => {
 
     await watchFilter(page, 'unwatched').click();
     await expect(page).toHaveURL(/unwatched=1/);
+    await expect(page.locator('.abh-library-grid')).toBeVisible();
+    await expect(page.locator('.abh-conjure')).toHaveCount(0);
+
+    await watchFilter(page, 'conjure').click();
+    await expect(page).toHaveURL(/view=conjure/);
     await expect(page.locator('.abh-conjure')).toBeVisible();
     await expect(page.locator('.abh-library-grid')).toHaveCount(0);
     await expect(page.locator('.library-sort-menu')).toHaveCount(0);
+    await expect(watchFilter(page, 'conjure').locator('input')).toBeChecked();
 
     await watchFilter(page, 'watched').click();
     await expect(page).toHaveURL(/watched=1/);

@@ -3904,7 +3904,7 @@ function abh_disc_markup( $movie_id = 0, $compact = false ) {
 	$shown  = array();
 	$folded = array();
 	foreach ( array_merge( $in_print, $older ) as $disc ) {
-		if ( $compact || count( $shown ) < 2 ) {
+		if ( count( $shown ) < 2 ) {
 			$shown[] = $disc;
 		} else {
 			$folded[] = $disc;
@@ -3955,21 +3955,25 @@ function abh_disc_markup( $movie_id = 0, $compact = false ) {
 	// shelf with the guest's invitation or the member's Add an edition form
 	// waiting behind it. Then the toolbar stands in the open, as it does on a
 	// film with nothing listed at all.
-	$has_fold  = ! $compact && ( $folded || $ebay_earlier );
-	$more_open = $open !== "" ? " open" : "";
+	$has_fold     = (bool) $folded || ( ! $compact && $ebay_earlier );
+	$fold_toolbar = $has_fold && ! $compact;
+	$more_open    = $open !== "" ? " open" : "";
 	if ( $has_fold ) {
 		$html .= '<details class="abh-disc-more"' . $more_open . ">";
 		$html .= "<summary>More editions</summary>";
 		$html .= '<div class="abh-disc-list">';
 		$append_cards( $folded );
-		if ( $ebay_earlier ) {
+		if ( ! $compact && $ebay_earlier ) {
 			$html .= abh_ebay_earlier_link_html( $movie_id );
 		}
 		$html .= "</div>";
-	}
-	$html .= $toolbar;
-	if ( $has_fold ) {
+		if ( $fold_toolbar ) {
+			$html .= $toolbar;
+		}
 		$html .= "</details>";
+	}
+	if ( ! $fold_toolbar ) {
+		$html .= $toolbar;
 	}
 	if ( ! $compact && ! is_user_logged_in() && $discs ) {
 		$html .= '<div class="abh-disc-shelf">';

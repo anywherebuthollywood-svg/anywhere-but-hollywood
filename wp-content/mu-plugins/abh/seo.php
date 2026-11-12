@@ -450,6 +450,9 @@ add_action(
 		if ( is_admin() ) {
 			return;
 		}
+		if ( function_exists( 'abh_taste_is_page' ) && abh_taste_is_page() ) {
+			return;
+		}
 		$request = isset( $_SERVER['REQUEST_URI'] ) ? wp_unslash( $_SERVER['REQUEST_URI'] ) : '';
 		$path    = trim( (string) wp_parse_url( $request, PHP_URL_PATH ), '/' );
 		$legacy  = abh_seo_legacy_paths();

@@ -2769,9 +2769,13 @@ a.abh-header-shots:focus,
 	height: 90px;
 	object-fit: contain;
 }
-.header-promo-area .abh-header-nextup {
+.header-promo-area .abh-header-banner {
 	width: 100%;
 	max-width: 728px;
+}
+.header-promo-area .abh-header-nextup {
+	width: auto;
+	max-width: none;
 }
 .header-promo-area .abh-header-nextup img {
 	width: 100%;

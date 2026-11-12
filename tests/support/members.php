@@ -140,6 +140,7 @@ if ( $action === 'library-seed' ) {
 	}
 	$want    = abh_test_env_int( 'ABH_ROWS', 2 );
 	$watched = abh_test_env_int( 'ABH_WATCHED', 0 );
+	$queued  = abh_test_env_int( 'ABH_QUEUED', 0 );
 	$rating  = abh_test_env_int( 'ABH_RATING', 0 );
 	$notes   = abh_test_env_text( 'ABH_NOTES' );
 	$dates   = array( '2024-05-04', '2023-11-18', '2022-07-09', '2021-03-27' );
@@ -153,6 +154,12 @@ if ( $action === 'library-seed' ) {
 			'watched' => $watched ? 1 : 0,
 			'rating'  => $rating,
 		);
+		if ( $queued && ! $watched ) {
+			// Next up is a queued, unwatched row, which is the only state the
+			// six-film cap counts. A plain save lands on Someday Stack instead.
+			$data['watched'] = null;
+			$data['queued']  = 1;
+		}
 		if ( $notes !== '' ) {
 			$data['notes'] = $notes . ' ' . ( count( $made ) + 1 );
 		}
@@ -209,7 +216,7 @@ if ( $action === 'collage-seed' ) {
 		}
 		$tmdb = (string) $row->post_name;
 		// A library row first: it is what names the pin for a visitor's tooltip
-		// and what "Pull Library Images" reads.
+		// and what "Pull images from saved movies" reads.
 		if ( count( $library ) < $rows && function_exists( 'abh_library_save' ) ) {
 			// A row may already be there from library-seed: reuse it rather than
 			// letting the unique key answer with a database error.
@@ -747,6 +754,13 @@ function abh_test_ensure_member( $login, $pass ) {
 
 $social = (string) get_option( 'abh_social_enabled', '0' );
 update_option( 'abh_social_enabled', '1', true );
+// The suite reads the Collection and Missing editions view titles, and both
+// views disappear when the admin switch is off. That switch is a saved option,
+// so a run that follows someone turning collections off would otherwise fail on
+// state no test in this suite set.
+if ( function_exists( 'abh_collection_set_enabled' ) ) {
+	abh_collection_set_enabled( true );
+}
 if ( function_exists( 'abh_profile_register_rewrites' ) ) {
 	abh_profile_register_rewrites();
 }

@@ -605,6 +605,8 @@ html[data-abh-theme="dark"] .abh-profile-library-bit .abh-profile-view-link {
 
 html[data-abh-theme="dark"] .abh-profile-edit-link,
 html[data-abh-theme="dark"] .abh-profile-collage-random,
+html[data-abh-theme="dark"] .abh-profile-collage-add-all,
+html[data-abh-theme="dark"] .abh-profile-collage-shuffle,
 html[data-abh-theme="dark"] .abh-profile-collage-clear,
 html[data-abh-theme="dark"] .abh-profile-collage-undo {
   background: none !important;
@@ -616,6 +618,10 @@ html[data-abh-theme="dark"] .abh-profile-edit-link:hover,
 html[data-abh-theme="dark"] .abh-profile-edit-link:focus,
 html[data-abh-theme="dark"] .abh-profile-collage-random:hover,
 html[data-abh-theme="dark"] .abh-profile-collage-random:focus,
+html[data-abh-theme="dark"] .abh-profile-collage-add-all:hover,
+html[data-abh-theme="dark"] .abh-profile-collage-add-all:focus,
+html[data-abh-theme="dark"] .abh-profile-collage-shuffle:hover,
+html[data-abh-theme="dark"] .abh-profile-collage-shuffle:focus,
 html[data-abh-theme="dark"] .abh-profile-collage-clear:hover,
 html[data-abh-theme="dark"] .abh-profile-collage-clear:focus,
 html[data-abh-theme="dark"] .abh-profile-collage-undo:hover,

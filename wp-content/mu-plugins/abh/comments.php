@@ -56,7 +56,7 @@ add_filter(
 			$defaults['class_form']           = trim( ( $defaults['class_form'] ?? 'comment-form' ) . ' abh-comment-form' );
 			$defaults['class_container']      = trim( ( $defaults['class_container'] ?? 'comment-respond' ) . ' abh-comment-respond' );
 			$prompt = ( function_exists( 'abh_movie_is_catalog' ) && abh_movie_is_catalog( get_the_ID() ) && ! get_comments_number() )
-				? 'What should people know?'
+				? 'What should people know about this movie?'
 				: 'What did you think?';
 			$defaults['comment_field']        = '<p class="comment-form-comment"><label class="abh-visually-hidden" for="comment">Comment</label><textarea id="comment" name="comment" cols="45" rows="3" maxlength="65525" required placeholder="' . esc_attr( $prompt ) . '"></textarea></p>';
 			if ( is_user_logged_in() ) {

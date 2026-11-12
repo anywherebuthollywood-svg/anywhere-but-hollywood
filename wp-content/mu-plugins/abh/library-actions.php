@@ -99,7 +99,6 @@ function abh_library_journal_form_markup( $row = null, $context = 'add' ) {
 	$watched  = $row && function_exists( 'abh_library_row_watched' )
 		? abh_library_row_watched( $row ) === 1
 		: ( $row && ! empty( $row['watched'] ) );
-	$rating   = $row && $row['rating'] ? (int) $row['rating'] : 0;
 	$notes    = $row ? (string) $row['notes'] : '';
 	$viewings = $row && ! empty( $row['viewings'] ) && is_array( $row['viewings'] ) ? $row['viewings'] : array();
 	$choices  = function_exists( 'abh_library_format_choices' ) ? abh_library_format_choices() : array();
@@ -129,19 +128,11 @@ function abh_library_journal_form_markup( $row = null, $context = 'add' ) {
 	$html .= '</div>';
 	$html .= '<button type="button" class="abh-library-viewing-add">Add watch</button>';
 	$html .= '</div>';
-	$star_svg = function_exists( 'abh_star_svg' ) ? abh_star_svg() : '<svg viewBox="0 0 20 20" aria-hidden="true" focusable="false"><path d="m10 .5 2.64 6.36 6.87.55-5.23 4.48 1.6 6.7L10 15l-5.88 3.59 1.6-6.7L.49 7.41l6.86-.55L10 .5Z"/></svg>';
-	$html    .= '<fieldset class="abh-library-rating">';
-	$html    .= '<div class="abh-library-stars" role="radiogroup" aria-label="Rating">';
-	$html    .= '<input type="hidden" name="rating" value="' . ( $rating >= 1 ? esc_attr( (string) $rating ) : '' ) . '" />';
-	for ( $i = 1; $i <= 5; $i++ ) {
-		$on      = $rating >= $i ? ' is-on' : '';
-		$checked = $rating === $i ? 'true' : 'false';
-		$label   = $i === 1 ? '1 star' : $i . ' stars';
-		$html   .= '<button type="button" class="abh-library-star' . $on . '" role="radio" data-rating="' . $i . '" aria-label="' . esc_attr( $label ) . '" aria-checked="' . $checked . '">' . $star_svg . '</button>';
-	}
-	$html .= '</div>';
-	$html .= '<button type="button" class="abh-library-rating-clear"' . ( $rating < 1 ? ' hidden' : '' ) . '>Clear</button>';
-	$html .= '</fieldset>';
+	$loved = function_exists( 'abh_library_row_loved' ) && abh_library_row_loved( $row );
+	$html .= '<label class="abh-library-loved">';
+	$html .= '<input type="checkbox" name="loved" value="1"' . ( $loved ? ' checked' : '' ) . ' /> ';
+	$html .= 'Saw it, loved it!';
+	$html .= '</label>';
 	$html .= '</div>';
 	// The placeholder names the field, so a "Notes, Links, or Videos" heading above it only repeats it.
 	$html .= '<div class="abh-library-notes">';
@@ -267,7 +258,7 @@ function abh_library_actions_markup() {
 		? ''
 		: '<button type="button" class="abh-icon-btn abh-library-add" aria-label="Next Up">'
 			. ( $icon_fn ? $icon_fn( 'queue' ) : '' )
-			. '<span class="abh-icon-tip">Next Up</span></button>';
+			. '<span class="abh-icon-tip">Move to Next Up</span></button>';
 	$button = is_singular( 'movie' ) ? '' : '<button type="button" class="abh-icon-btn abh-icon-btn-danger abh-remove-library abh-library-remove-link" aria-label="Clear">'
 		. ( $icon_fn ? $icon_fn( 'clear' ) : '' )
 		. '<span class="abh-icon-tip">Clear</span></button>';
@@ -276,32 +267,7 @@ function abh_library_actions_markup() {
 		. '<span class="abh-icon-tip">View entry</span></a>';
 	$add_h  = $queued ? ' hidden' : '';
 	$rem_h  = ( $in_library && $button !== '' ) ? '' : ' hidden';
-	// A rating lives in the private journal, so a writeup never shows the rating
-	// the member gave. An unrated film still offers the five stars, all empty:
-	// tapping one opens the journal with that star, which is the only way to rate
-	// from the page. The row carries the entry id so a saved film opens its own
-	// journal, but none of the journal's contents -- those are fetched from the
-	// entry, never printed into a page anyone can read. The label says what the
-	// tap really does: a star is not a rating until the sheet is saved.
-	$rating = ( $row && ! empty( $row['rating'] ) ) ? (int) $row['rating'] : 0;
-	$stars  = '';
-	$svg    = function_exists( 'abh_star_svg' ) ? abh_star_svg() : '';
-	if ( $rating < 1 && $svg !== '' && ! is_singular( 'movie' ) ) {
-		// The row says what the stars are for out loud, the same "Rate this film"
-		// the guest row carries: a bare row of empty stars sat directly under the
-		// site average and read as a second copy of it.
-		$stars  = '<div class="abh-guest-rate abh-member-rate">';
-		$stars .= '<div class="abh-guest-stars abh-member-stars" role="radiogroup" aria-label="Rate this movie"';
-		$stars .= ' data-entry-id="' . esc_attr( (string) ( $row ? (int) $row['id'] : 0 ) ) . '">';
-		for ( $i = 1; $i <= 5; $i++ ) {
-			$label  = $i === 1 ? '1 star' : $i . ' stars';
-			$stars .= '<button type="button" class="abh-guest-star" data-rating="' . $i . '" role="radio" aria-checked="false" aria-label="' . esc_attr( $label ) . '">' . $svg . '</button>';
-		}
-		$stars .= '</div>';
-		$stars .= '<span class="abh-rate-label">Rate this film</span>';
-		$stars .= '</div>';
-	}
-	$html = '<div class="abh-library-actions is-ready">' . $stars;
+	$html = '<div class="abh-library-actions is-ready">';
 	if ( $add !== '' ) {
 		$html .= '<span class="abh-library-add-wrap"' . $add_h . '>' . $add . '</span>';
 	}
@@ -641,9 +607,11 @@ add_action(
 		}
 		$save = array(
 			'tmdb_id' => $tmdb,
-			'rating'  => $watched && isset( $_POST['rating'] ) ? wp_unslash( $_POST['rating'] ) : '',
 			'notes'   => isset( $_POST['notes'] ) ? wp_unslash( $_POST['notes'] ) : '',
 		);
+		if ( array_key_exists( 'loved', $_POST ) ) {
+			$save['loved'] = ! empty( $_POST['loved'] ) ? 1 : 0;
+		}
 		if ( $has_watched ) {
 			$save['watched']  = $watched ? 1 : 0;
 			$save['viewings'] = $viewings;
@@ -834,7 +802,7 @@ add_action(
 if ( ! function_exists( 'abh_conjure_from_catalog' ) ) {
 /** EXPERIMENT: true = vibe pills + conjure use the whole movie catalog. Revert to false. */
 function abh_conjure_from_catalog() {
-	return false;
+	return true;
 }
 }
 
@@ -873,11 +841,17 @@ function abh_conjure_catalog_item( $post_id ) {
 	$poster = function_exists( 'abh_movie_poster_source_url' )
 		? (string) abh_movie_poster_source_url( $post_id )
 		: (string) get_post_meta( $post_id, 'cf_poster_url', true );
-	$link   = get_permalink( $post_id );
+	$link  = get_permalink( $post_id );
+	$title = trim( (string) get_post_meta( $post_id, 'cf_movie_name', true ) );
+	if ( $title === '' ) {
+		$title = trim( wp_strip_all_tags( get_the_title( $post_id ) ) );
+	}
+	$title = html_entity_decode( $title, ENT_QUOTES | ENT_HTML5, 'UTF-8' );
 	return array(
-		'entry_id'   => 0,
-		'tmdb'       => $tmdb !== '' ? (int) $tmdb : 0,
-		'title'      => get_the_title( $post_id ),
+		'entry_id'       => 0,
+		'movie_post_id'  => $post_id,
+		'tmdb'           => $tmdb !== '' ? (int) $tmdb : 0,
+		'title'          => $title,
 		'year'       => (string) get_post_meta( $post_id, 'cf_release_year', true ),
 		'poster'     => $poster,
 		'permalink'  => $link ? (string) $link : '',
@@ -1397,6 +1371,64 @@ function abh_conjure_flavor_label( $term ) {
 }
 }
 
+if ( ! function_exists( 'abh_conjure_runtime_minutes' ) ) {
+function abh_conjure_runtime_minutes( $post_id ) {
+	$raw = trim( (string) get_post_meta( (int) $post_id, 'cf_runtime', true ) );
+	if ( $raw === '' ) {
+		return 0;
+	}
+	if ( preg_match( '/^(\d+)$/', $raw, $m ) ) {
+		return (int) $m[1];
+	}
+	$hours = 0;
+	$mins  = 0;
+	if ( preg_match( '/(\d+)\s*h/i', $raw, $m ) ) {
+		$hours = (int) $m[1];
+	}
+	if ( preg_match( '/(\d+)\s*m/i', $raw, $m ) ) {
+		$mins = (int) $m[1];
+	}
+	if ( $hours || $mins ) {
+		return $hours * 60 + $mins;
+	}
+	return (int) $raw;
+}
+}
+
+if ( ! function_exists( 'abh_conjure_pill_id' ) ) {
+function abh_conjure_pill_id( $term_or_label ) {
+	$raw = trim( (string) $term_or_label );
+	if ( $raw === '' ) {
+		return '';
+	}
+	$label = abh_conjure_flavor_label( $raw );
+	return sanitize_title( $label !== '' ? $label : $raw );
+}
+}
+
+if ( ! function_exists( 'abh_conjure_mood_match_ids' ) ) {
+function abh_conjure_mood_match_ids( $tokens ) {
+	$ids = array();
+	foreach ( (array) $tokens as $token ) {
+		$token = trim( (string) $token );
+		if ( $token === '' ) {
+			continue;
+		}
+		foreach ( array( $token, str_replace( '-', ' ', $token ) ) as $form ) {
+			$id = sanitize_title( $form );
+			if ( $id !== '' ) {
+				$ids[ $id ] = true;
+			}
+			$via = abh_conjure_pill_id( $form );
+			if ( $via !== '' ) {
+				$ids[ $via ] = true;
+			}
+		}
+	}
+	return array_keys( $ids );
+}
+}
+
 if ( ! function_exists( 'abh_conjure_keyword_list' ) ) {
 function abh_conjure_parse_keyword_csv( $raw ) {
 	$out = array();
@@ -1665,12 +1697,12 @@ function abh_conjure_terms_for_post( $post_id ) {
 			$terms[ $slug ] = $term;
 		}
 	}
-	$runtime = (int) get_post_meta( $post_id, 'cf_runtime', true );
+	$runtime = function_exists( 'abh_conjure_runtime_minutes' ) ? abh_conjure_runtime_minutes( $post_id ) : (int) get_post_meta( $post_id, 'cf_runtime', true );
 	$lang    = strtolower( trim( (string) get_post_meta( $post_id, 'cf_original_language', true ) ) );
 	if ( $runtime > 0 && $runtime <= 85 ) {
 		$terms['tight-little-picture'] = 'tight little picture';
 	}
-	if ( $runtime >= 160 ) {
+	if ( $runtime >= 140 ) {
 		$terms['an-epic-sit'] = 'an epic sit';
 	}
 	if ( $lang !== '' && $lang !== 'en' ) {
@@ -1687,6 +1719,68 @@ function abh_conjure_moods_for_post( $post_id ) {
 }
 }
 
+if ( ! function_exists( 'abh_conjure_pills_for_post' ) ) {
+function abh_conjure_pills_for_post( $post_id ) {
+	$post_id = (int) $post_id;
+	if ( $post_id < 1 || ! function_exists( 'abh_conjure_terms_for_post' ) ) {
+		return array();
+	}
+	$map = array();
+	foreach ( abh_conjure_terms_for_post( $post_id ) as $term ) {
+		$label = function_exists( 'abh_conjure_flavor_label' ) ? abh_conjure_flavor_label( $term ) : (string) $term;
+		$id    = function_exists( 'abh_conjure_pill_id' ) ? abh_conjure_pill_id( $label ) : sanitize_title( $label );
+		if ( $label === '' || $id === '' ) {
+			continue;
+		}
+		$map[ $id ] = $label;
+	}
+	$runtime = function_exists( 'abh_conjure_runtime_minutes' ) ? abh_conjure_runtime_minutes( $post_id ) : 0;
+	if ( $runtime >= 140 ) {
+		$map['an-epic-sit'] = 'An epic sit';
+	}
+	if ( $runtime > 0 && $runtime <= 85 ) {
+		$map['tight-little-picture'] = 'Tight little picture';
+	}
+	natcasesort( $map );
+	$pills = array();
+	foreach ( $map as $id => $label ) {
+		$pills[] = array(
+			'id'    => (string) $id,
+			'label' => $label,
+		);
+	}
+	return $pills;
+}
+}
+
+if ( ! function_exists( 'abh_conjure_movie_pills_markup' ) ) {
+function abh_conjure_movie_pills_markup( $post_id = 0 ) {
+	$post_id = (int) $post_id;
+	$list    = function_exists( 'abh_conjure_pills_for_post' ) ? abh_conjure_pills_for_post( $post_id ) : array();
+	if ( ! $list ) {
+		return '';
+	}
+	$pills = array();
+	foreach ( $list as $row ) {
+		$pills[ $row['id'] ] = $row['label'];
+	}
+	$base = function_exists( 'abh_library_conjure_url' ) ? abh_library_conjure_url() : home_url( '/library/?view=conjure' );
+	$html = '<div class="abh-movie-vibes" aria-label="Vibe pills">';
+	foreach ( $pills as $id => $label ) {
+		$href = add_query_arg(
+			array(
+				'mood'  => $id,
+				'label' => $label,
+			),
+			$base
+		);
+		$html .= '<a class="abh-conjure-pill is-active" data-value="' . esc_attr( $id ) . '" href="' . esc_url( $href ) . '">' . esc_html( $label ) . '</a>';
+	}
+	$html .= '</div>';
+	return $html;
+}
+}
+
 if ( ! function_exists( 'abh_conjure_stack_moods' ) ) {
 function abh_conjure_stack_moods( $post_ids ) {
 	$post_ids = array_values( array_filter( array_map( 'intval', (array) $post_ids ) ) );
@@ -1696,7 +1790,7 @@ function abh_conjure_stack_moods( $post_ids ) {
 			$label = abh_conjure_flavor_label( $term );
 			if ( ! isset( $by_label[ $label ] ) ) {
 				$by_label[ $label ] = array(
-					'slug'  => $slug,
+					'id'    => abh_conjure_pill_id( $label ),
 					'films' => array(),
 				);
 			}
@@ -1708,7 +1802,7 @@ function abh_conjure_stack_moods( $post_ids ) {
 	foreach ( $by_label as $label => $row ) {
 		$n = count( $row['films'] );
 		$pill = array(
-			'id'    => $row['slug'],
+			'id'    => $row['id'] !== '' ? $row['id'] : sanitize_title( $label ),
 			'label' => $label,
 			'n'     => $n,
 		);
@@ -1733,29 +1827,48 @@ function abh_conjure_stack_moods( $post_ids ) {
 		);
 	}
 	shuffle( $moods );
+	$keep = (int) ceil( count( $moods ) / 2 );
+	if ( $keep < count( $moods ) ) {
+		$moods = array_slice( $moods, 0, max( 1, $keep ) );
+	}
 	return $moods;
 }
 }
 
 if ( ! function_exists( 'abh_conjure_film_relevance' ) ) {
-function abh_conjure_film_relevance( $post_id, $want_labels, $genre_list = array(), $decade = '', $origin = '' ) {
-	$post_id     = (int) $post_id;
-	$matched     = array();
-	$film_labels = array();
-	foreach ( abh_conjure_terms_for_post( $post_id ) as $term ) {
-		$film_labels[ abh_conjure_flavor_label( $term ) ] = true;
+function abh_conjure_film_relevance( $post_id, $want_ids, $genre_list = array(), $decade = '', $origin = '' ) {
+	$post_id  = (int) $post_id;
+	$matched  = array();
+	$want_set = array();
+	if ( $want_ids && array_values( (array) $want_ids ) !== (array) $want_ids ) {
+		$want_ids = abh_conjure_mood_match_ids( array_merge( array_keys( (array) $want_ids ), array_values( (array) $want_ids ) ) );
+	} else {
+		$want_ids = abh_conjure_mood_match_ids( $want_ids );
 	}
-	foreach ( (array) $want_labels as $label => $_slug ) {
-		if ( $label !== '' && ! empty( $film_labels[ $label ] ) ) {
-			$matched[] = $label;
+	foreach ( $want_ids as $wid ) {
+		$want_set[ $wid ] = true;
+	}
+	foreach ( abh_conjure_terms_for_post( $post_id ) as $slug => $term ) {
+		$fl = abh_conjure_flavor_label( $term );
+		$cid = abh_conjure_pill_id( $fl !== '' ? $fl : (string) $term );
+		if ( $cid !== '' && ( isset( $want_set[ $cid ] ) || isset( $want_set[ (string) $slug ] ) || isset( $want_set[ sanitize_title( (string) $term ) ] ) ) ) {
+			$matched[ $cid ] = $fl !== '' ? $fl : (string) $term;
 		}
+	}
+	$runtime = function_exists( 'abh_conjure_runtime_minutes' ) ? abh_conjure_runtime_minutes( $post_id ) : 0;
+	if ( $runtime >= 140 && isset( $want_set['an-epic-sit'] ) ) {
+		$matched['an-epic-sit'] = 'An epic sit';
+	}
+	if ( $runtime > 0 && $runtime <= 85 && isset( $want_set['tight-little-picture'] ) ) {
+		$matched['tight-little-picture'] = 'Tight little picture';
 	}
 	$genre_list = array_values( array_filter( (array) $genre_list ) );
 	if ( $genre_list ) {
 		$gblob = strtolower( (string) get_post_meta( $post_id, 'cf_genres', true ) );
 		foreach ( $genre_list as $g ) {
 			if ( $g !== '' && strpos( $gblob, strtolower( (string) $g ) ) !== false ) {
-				$matched[] = $g;
+				$gid = abh_conjure_pill_id( $g );
+				$matched[ $gid !== '' ? $gid : sanitize_title( $g ) ] = $g;
 			}
 		}
 	}
@@ -1763,29 +1876,32 @@ function abh_conjure_film_relevance( $post_id, $want_labels, $genre_list = array
 		$year  = (int) substr( (string) get_post_meta( $post_id, 'cf_release_date', true ), 0, 4 );
 		$start = (int) $dm[1];
 		if ( $year >= $start && $year <= $start + 9 ) {
-			$matched[] = $dm[1] . 's';
+			$lab = $dm[1] . 's';
+			$matched[ sanitize_title( $lab ) ] = $lab;
 		}
 	}
 	if ( $origin !== '' ) {
 		$oblob = strtoupper( (string) get_post_meta( $post_id, 'cf_origin_country', true ) );
 		if ( strpos( $oblob, strtoupper( (string) $origin ) ) !== false ) {
-			$matched[] = $origin;
+			$matched[ sanitize_title( $origin ) ] = $origin;
 		}
 	}
-	$matched = array_values( array_unique( $matched ) );
-	$n       = count( $matched );
-	$parts   = array();
+	$n     = count( $matched );
+	$parts = array();
 	if ( $n > 0 ) {
 		$base = (int) floor( 100 / $n );
 		$rem  = 100 - ( $base * $n );
-		foreach ( $matched as $i => $label ) {
+		$i    = 0;
+		foreach ( $matched as $cid => $label ) {
 			$parts[] = array(
 				'label' => $label,
+				'id'    => (string) $cid,
 				'pct'   => $base + ( $i < $rem ? 1 : 0 ),
 			);
+			$i++;
 		}
 	}
-	$checks = count( (array) $want_labels ) + count( $genre_list ) + ( $decade !== '' ? 1 : 0 ) + ( $origin !== '' ? 1 : 0 );
+	$checks = count( $want_set ) + count( $genre_list ) + ( $decade !== '' ? 1 : 0 ) + ( $origin !== '' ? 1 : 0 );
 	return array(
 		'pct'    => $n > 0 && $checks > 0 ? (int) round( 100 * $n / $checks ) : ( $n > 0 ? 100 : 0 ),
 		'hits'   => $n,
@@ -1807,8 +1923,8 @@ add_action(
 		$table   = function_exists( 'abh_library_table' ) ? abh_library_table() : $wpdb->prefix . 'abh_library';
 		$limit   = isset( $_POST['limit'] ) ? max( 1, min( 20, absint( $_POST['limit'] ) ) ) : 4;
 
-		/* Someday Stack plus Watched (skip Next Up). */
-		$where = array( 'l.user_id = %d', '( l.watched = 1 OR ( l.watched = 0 AND l.queued = 0 ) )' );
+		/* Base: Someday Stack = unwatched + not queued */
+		$where = array( 'l.user_id = %d', 'l.watched = 0', 'l.queued = 0' );
 		$vals  = array( $user_id );
 		$join  = " FROM {$table} l";
 		$need_post_join = false;
@@ -1849,10 +1965,30 @@ add_action(
 
 		$moods_raw = isset( $_POST['moods'] ) ? sanitize_text_field( wp_unslash( $_POST['moods'] ) ) : '';
 		$moods     = array();
+		$picked_ids = array();
 		foreach ( explode( ',', $moods_raw ) as $m ) {
-			$slug = sanitize_title( $m );
-			if ( $slug !== '' ) {
-				$moods[] = $slug;
+			$m = trim( $m );
+			if ( $m === '' ) {
+				continue;
+			}
+			$moods[] = $m;
+			$pid     = function_exists( 'abh_conjure_pill_id' ) ? abh_conjure_pill_id( $m ) : sanitize_title( $m );
+			if ( $pid !== '' ) {
+				$picked_ids[ $pid ] = true;
+			}
+			$plain = sanitize_title( $m );
+			if ( $plain !== '' ) {
+				$picked_ids[ $plain ] = true;
+			}
+		}
+		$moods = abh_conjure_mood_match_ids( $moods );
+		$exclude = array();
+		if ( isset( $_POST['exclude'] ) ) {
+			foreach ( explode( ',', sanitize_text_field( wp_unslash( $_POST['exclude'] ) ) ) as $ex ) {
+				$ex = absint( $ex );
+				if ( $ex ) {
+					$exclude[ $ex ] = true;
+				}
 			}
 		}
 
@@ -1885,27 +2021,71 @@ add_action(
 				'SELECT DISTINCT l.id, l.movie_post_id' . $join . $sql_where, $vals
 			) );
 		}
-		$want_labels = array();
-		foreach ( $moods as $slug ) {
-			$want_labels[ abh_conjure_flavor_label( str_replace( '-', ' ', $slug ) ) ] = $slug;
-		}
-
 		$scored = array();
 		foreach ( (array) $rows as $row ) {
-			$rel = abh_conjure_film_relevance( (int) $row->movie_post_id, $want_labels, $genre_list, $decade, $origin );
+			$eid = (int) $row->id;
+			$pid = (int) $row->movie_post_id;
+			if ( isset( $exclude[ $eid ] ) || isset( $exclude[ $pid ] ) ) {
+				continue;
+			}
+			$rel = abh_conjure_film_relevance( $pid, $moods, $genre_list, $decade, $origin );
 			if ( $rel['checks'] > 0 && $rel['hits'] < 1 ) {
 				continue;
 			}
 			$row->relevance = $rel;
+			$row->taste     = 0.0;
 			$scored[]       = $row;
 		}
+		if ( count( $scored ) > $limit && function_exists( 'abh_taste_profile' ) && function_exists( 'abh_taste_score_ids' ) ) {
+			$profile = abh_taste_profile( $user_id );
+			$liked   = array();
+			foreach ( isset( $profile['films'] ) ? $profile['films'] : array() as $pid => $facts ) {
+				$rating = isset( $facts['rating'] ) ? (int) $facts['rating'] : 0;
+				if ( ! empty( $facts['loved'] ) || $rating >= 4 ) {
+					$liked[ (int) $pid ] = isset( $profile['positives'][ (int) $pid ] )
+						? (float) $profile['positives'][ (int) $pid ]
+						: (float) $facts['weight'];
+				}
+			}
+			if ( $liked ) {
+				arsort( $liked );
+				$profile['positives'] = $liked;
+			}
+			$cids         = array();
+			foreach ( $scored as $row ) {
+				$cids[] = (int) $row->movie_post_id;
+			}
+			$taste_scores = abh_taste_score_ids( $profile, $cids );
+			foreach ( $scored as $row ) {
+				$pid        = (int) $row->movie_post_id;
+				$row->taste = isset( $taste_scores[ $pid ] ) ? (float) $taste_scores[ $pid ] : 0.0;
+			}
+		}
+		$uniq_scored = array();
+		$seen_pid    = array();
+		foreach ( $scored as $row ) {
+			$pid = (int) $row->movie_post_id;
+			if ( $pid > 0 && isset( $seen_pid[ $pid ] ) ) {
+				continue;
+			}
+			if ( $pid > 0 ) {
+				$seen_pid[ $pid ] = true;
+			}
+			$uniq_scored[] = $row;
+		}
+		$scored = $uniq_scored;
 		usort(
 			$scored,
 			function ( $a, $b ) {
-				$pa = isset( $a->relevance['pct'] ) ? (int) $a->relevance['pct'] : 0;
-				$pb = isset( $b->relevance['pct'] ) ? (int) $b->relevance['pct'] : 0;
-				if ( $pa !== $pb ) {
-					return $pb <=> $pa;
+				$ha = isset( $a->relevance['hits'] ) ? (int) $a->relevance['hits'] : 0;
+				$hb = isset( $b->relevance['hits'] ) ? (int) $b->relevance['hits'] : 0;
+				if ( $ha !== $hb ) {
+					return $hb <=> $ha;
+				}
+				$ta = isset( $a->taste ) ? (float) $a->taste : 0.0;
+				$tb = isset( $b->taste ) ? (float) $b->taste : 0.0;
+				if ( abs( $ta - $tb ) > 0.0001 ) {
+					return $tb <=> $ta;
 				}
 				return ( (int) $a->id ) <=> ( (int) $b->id );
 			}
@@ -1913,14 +2093,50 @@ add_action(
 		$total = count( $scored );
 		$scored = array_slice( $scored, 0, $limit );
 
+		$from_pid = isset( $_POST['from'] ) ? absint( $_POST['from'] ) : 0;
+		if ( $from_pid > 0 ) {
+			$pinned = false;
+			foreach ( $scored as $i => $row ) {
+				if ( (int) $row->movie_post_id === $from_pid ) {
+					$pinned = $row;
+					if ( $i > 0 ) {
+						array_splice( $scored, $i, 1 );
+						array_unshift( $scored, $pinned );
+					}
+					break;
+				}
+			}
+			if ( ! $pinned ) {
+				$pin                = new stdClass();
+				$lib_id             = $wpdb->get_var( $wpdb->prepare(
+					"SELECT id FROM {$table} WHERE user_id = %d AND movie_post_id = %d LIMIT 1",
+					$user_id,
+					$from_pid
+				) );
+				$pin->id            = $lib_id ? (int) $lib_id : $from_pid;
+				$pin->movie_post_id = $from_pid;
+				$pin->relevance     = abh_conjure_film_relevance( $from_pid, $moods, $genre_list, $decade, $origin );
+				$pin->taste         = 0.0;
+				array_unshift( $scored, $pin );
+				if ( count( $scored ) > $limit ) {
+					array_pop( $scored );
+				}
+			}
+		}
+
 		$items = array();
 		$from_catalog = function_exists( 'abh_conjure_from_catalog' ) && abh_conjure_from_catalog();
 		foreach ( $scored as $srow ) {
+			$pid = (int) $srow->movie_post_id;
 			if ( $from_catalog ) {
-				$item = abh_conjure_catalog_item( (int) $srow->movie_post_id );
+				$item = abh_conjure_catalog_item( $pid );
 			} else {
-				$row  = function_exists( 'abh_library_enrich' ) ? abh_library_enrich( abh_library_get( (int) $srow->id, $user_id ) ) : null;
-				$item = $row ? abh_library_item_payload( $row ) : null;
+				$row = function_exists( 'abh_library_enrich' ) ? abh_library_enrich( abh_library_get( (int) $srow->id, $user_id ) ) : null;
+				if ( ! $row && $from_pid > 0 && $pid === $from_pid ) {
+					$item = abh_conjure_catalog_item( $pid );
+				} else {
+					$item = $row ? abh_library_item_payload( $row ) : null;
+				}
 			}
 			if ( $item ) {
 				$rel = isset( $srow->relevance ) ? $srow->relevance : array( 'pct' => 0, 'hits' => 0, 'checks' => 0, 'parts' => array() );
@@ -1967,7 +2183,7 @@ add_action(
 			$post_ids = abh_conjure_catalog_post_ids();
 		} else {
 			$post_ids = $wpdb->get_col( $wpdb->prepare(
-				"SELECT DISTINCT l.movie_post_id FROM {$table} l WHERE l.user_id = %d AND ( l.watched = 1 OR ( l.watched = 0 AND l.queued = 0 ) ) AND l.movie_post_id > 0",
+				"SELECT DISTINCT l.movie_post_id FROM {$table} l WHERE l.user_id = %d AND l.watched = 0 AND l.queued = 0 AND l.movie_post_id > 0",
 				$user_id
 			) );
 		}
@@ -2010,7 +2226,8 @@ add_action(
 	'wp_head',
 	function () {
 		$on_library = function_exists( 'abh_library_pages' ) && is_page( abh_library_pages() );
-		if ( ! is_singular( 'movie' ) && ! $on_library ) {
+		$on_front   = function_exists( 'abh_is_front_movies_listing' ) && abh_is_front_movies_listing();
+		if ( ! is_singular( 'movie' ) && ! $on_library && ! $on_front ) {
 			return;
 		}
 		echo '<style id="abh-library-add-focus">
@@ -2124,7 +2341,8 @@ add_action( "wp_footer", function () {
 	if ( ! is_user_logged_in() ) {
 		return;
 	}
-	if ( ! is_singular( "movie" ) && ! is_page( abh_library_pages() ) ) {
+	$on_front = function_exists( 'abh_is_front_movies_listing' ) && abh_is_front_movies_listing();
+	if ( ! is_singular( "movie" ) && ! is_page( abh_library_pages() ) && ! $on_front ) {
 		return;
 	}
 	$ajax  = admin_url( "admin-ajax.php" );
@@ -2138,7 +2356,7 @@ add_action( "wp_footer", function () {
 .abh-gold-hover:focus,.abh-gold-hover:focus-visible{outline:none!important;outline-offset:0}
 .abh-gold-hover:focus:not(:hover),.abh-gold-hover:focus-visible:not(:hover){background:linear-gradient(180deg,#F4C15A 0%,#D48B1F 100%)!important;border-color:#B67818!important;color:#2A4657!important;filter:none!important;transform:none!important;box-shadow:none!important}
 /* ── Icon buttons (circular, on writeup cards) ── */
-.abh-icon-btn{appearance:none;-webkit-appearance:none;display:inline-flex;align-items:center;justify-content:center;width:34px;height:34px;margin:0;padding:0;border:0;border-radius:50%;background:rgba(30,48,60,.75);color:#e8eff4;cursor:pointer;position:relative;overflow:visible!important;transition:background .2s,color .2s,transform .15s}
+.abh-icon-btn{appearance:none;-webkit-appearance:none;display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box;width:34px;height:34px;margin:0;padding:0;border:0;border-radius:50%;background:rgba(30,48,60,.75);color:#e8eff4;cursor:pointer;position:relative;overflow:visible!important;transition:background .2s,color .2s,transform .15s}
 .abh-icon-btn .abh-library-action-svg{width:16px;height:16px;display:block;overflow:visible}
 .abh-icon-btn:hover{background:#F4C15A;color:#1a2a35;transform:scale(1.08)}
 .abh-icon-btn:focus-visible{outline:2px solid #F4C15A;outline-offset:2px}
@@ -2233,6 +2451,9 @@ html[data-abh-theme="dark"] #abh-library-journal-modal .abh-library-journal > bu
 .abh-library-viewing-remove{grid-area:remove;align-self:center;justify-self:end;width:28px;height:28px;margin:0;padding:0;border:0;border-radius:999px;background:transparent;color:#8a9aa4;font-size:1.35rem;line-height:1;cursor:pointer;text-decoration:none;}
 #abh-library-journal-modal .abh-library-rating{position:relative;justify-content:center;margin:2px 0;}
 #abh-library-journal-modal .abh-library-rating-clear{position:absolute;right:0;top:50%;transform:translateY(-50%);}
+.abh-library-loved{display:flex;align-items:center;gap:8px;margin:10px 0 4px;color:#2A4657;font-size:.92rem;font-weight:700;cursor:pointer;}
+.abh-library-loved input{-webkit-appearance:checkbox;appearance:auto;width:16px!important;height:16px!important;margin:0;accent-color:#B67818;}
+.abh-loved-mark{display:inline-block;margin:0;color:#B67818;font-size:.78rem;font-weight:800;letter-spacing:.04em;text-transform:uppercase;}
 .abh-library-viewing-add{align-self:flex-start;margin:0;padding:4px 0;border:0;background:transparent;color:#2A4657;font-size:.88rem;font-weight:700;cursor:pointer;}
 .abh-library-viewing-add:disabled,.abh-library-viewing-add[aria-disabled="true"]{opacity:.6;cursor:not-allowed;}
 .abh-library-viewing-add::before{content:"+";margin-right:6px;}
@@ -2409,6 +2630,11 @@ document.addEventListener("DOMContentLoaded", function () {
     return window.confirm("Move this film from " + a + " to " + b + "?");
   };
   var pageTmdb = <?php echo wp_json_encode( $tmdb ); ?>;
+  function dropFromPicks(tmdb) {
+    if (typeof window.abhPicksForgetMovie === "function") {
+      window.abhPicksForgetMovie(0, tmdb || pageTmdb || "");
+    }
+  }
   var libraryUrl = <?php echo wp_json_encode( $library_url ); ?>;
   var dialog = document.getElementById("abh-remove-confirm");
   var journalModal = document.getElementById("abh-library-journal-modal");
@@ -2441,6 +2667,7 @@ document.addEventListener("DOMContentLoaded", function () {
       body: body.toString()
     }).then(function (res) { return res.json(); }).then(function (data) {
       if (!data || !data.success || (data.data && data.data.queue_full)) return;
+      dropFromPicks(queuePending && queuePending.tmdb);
       var done = queuePending && queuePending.onSaved;
       closeQueueFull();
       if (typeof done === "function") done(data);
@@ -2479,6 +2706,7 @@ document.addEventListener("DOMContentLoaded", function () {
         return;
       }
       closeLeaveQueue();
+      dropFromPicks(leavePending && leavePending.tmdb);
       window.location.reload();
     }).catch(function () {
       closeLeaveQueue();
@@ -3419,7 +3647,8 @@ document.addEventListener("DOMContentLoaded", function () {
       notice.textContent = "";
     }
     setJournalWatched(form, !!(item && item.watched));
-    setJournalRating(form, item && item.rating ? item.rating : 0);
+    var lovedBox = form.querySelector('input[name="loved"]');
+    if (lovedBox) lovedBox.checked = !!(item && item.loved);
     setNotes(form, item && item.notes ? item.notes : "");
     var viewings = item && item.viewings ? item.viewings : [];
     if ((!viewings || !viewings.length) && item && item.watched) {
@@ -3610,14 +3839,13 @@ document.addEventListener("DOMContentLoaded", function () {
         if (tmdb) body.set("tmdb_id", tmdb);
         var isWatched = journalIsWatched(journalForm);
         body.set("watched", isWatched ? "1" : "0");
-        var rating = journalForm.querySelector('input[name="rating"]');
         body.set("notes", collectNotes(journalForm));
         body.set("note_comment", collectNoteComments(journalForm));
+        var loved = journalForm.querySelector('input[name="loved"]');
+        body.set("loved", loved && loved.checked ? "1" : "0");
         if (isWatched) {
-          body.set("rating", rating ? rating.value : "");
           body.set("viewings", JSON.stringify(collectViewings(journalForm)));
         } else {
-          body.set("rating", "");
           body.set("viewings", "[]");
         }
         var submit = journalForm.querySelector("button[type=submit]");
@@ -3642,6 +3870,7 @@ document.addEventListener("DOMContentLoaded", function () {
             return;
           }
           var saved = data.data || {};
+          dropFromPicks(journalForm.getAttribute("data-tmdb-id") || pageTmdb);
           var comments = saved.comments ? saved.comments : [];
           // A note that just went out as a comment needs one more beat on screen
           // than a plain save: the notice is the only place the "view comment"
@@ -3674,6 +3903,7 @@ document.addEventListener("DOMContentLoaded", function () {
           syncMemberStars(item);
           if (comments.length) return;
           if (inlineJournal && journalForm === inlineJournal) {
+            dropFromPicks(pageTmdb);
             window.location.reload();
             return;
           }
@@ -3797,6 +4027,7 @@ document.addEventListener("DOMContentLoaded", function () {
           }
           return;
         }
+        dropFromPicks(movieQuick.getAttribute("data-tmdb") || pageTmdb);
         window.location.reload();
       }).catch(function () {
         movieQuick.disabled = false;
@@ -3821,6 +4052,7 @@ document.addEventListener("DOMContentLoaded", function () {
       }).then(function (res) { return res.json(); }).then(function (data) {
         addBtn.disabled = false;
         if (!data || !data.success) return;
+        dropFromPicks(pageTmdb);
         if (data.data && data.data.queue_full) {
           if (window.abhOpenQueueFull) {
             window.abhOpenQueueFull(data.data.items || [], pageTmdb, function () {
@@ -3875,9 +4107,11 @@ document.addEventListener("DOMContentLoaded", function () {
         var id = item && (item.entry_id || item.id) ? String(item.entry_id || item.id) : "";
         if (id) heartBtn.setAttribute("data-entry-id", id);
         heartBtn.classList.toggle("abh-icon-btn-active", loved);
-        heartBtn.setAttribute("aria-label", loved ? "Loved" : "Love");
+        heartBtn.setAttribute("aria-label", "Saw it, loved it!");
         var tip = heartBtn.querySelector(".abh-icon-tip");
-        if (tip) tip.textContent = loved ? "Loved" : "Love";
+        if (tip) tip.textContent = "Saw it, loved it!";
+        if (loved) dropFromPicks(heartBtn.getAttribute("data-tmdb") || pageTmdb);
+        if (heartBtn.closest(".abh-taste-tile")) return;
         window.location.reload();
       }).catch(function () {
         heartBtn.disabled = false;
@@ -4208,7 +4442,7 @@ add_action( "wp_footer", function () {
 	if ( ! is_user_logged_in() || ! is_page( abh_library_pages() ) ) {
 		return;
 	}
-	if ( ! function_exists( 'abh_library_is_unwatched_filter' ) || ! abh_library_is_unwatched_filter() ) {
+	if ( ! function_exists( 'abh_library_is_conjure' ) || ! abh_library_is_conjure() ) {
 		return;
 	}
 	?>
@@ -4221,8 +4455,22 @@ document.addEventListener("DOMContentLoaded", function () {
   var nonce  = wrap.dataset.nonce;
   var btn    = wrap.querySelector(".abh-conjure-btn");
   var clearBtn = wrap.querySelector(".abh-conjure-clear");
+  var randomBtn = wrap.querySelector(".abh-conjure-random");
   var results = wrap.querySelector(".abh-conjure-results");
   var selected = { moods: [] };
+  var pinFrom = (new URLSearchParams(window.location.search).get("from") || "").replace(/\D/g, "");
+
+  function dropArrivalParams() {
+    try {
+      var u = new URL(window.location.href);
+      if (!u.searchParams.has("from") && !u.searchParams.has("mood")) return;
+      u.searchParams.delete("from");
+      u.searchParams.delete("mood");
+      u.searchParams.delete("label");
+      if (!u.searchParams.get("view")) u.searchParams.set("view", "conjure");
+      history.replaceState({}, "", u.pathname + u.search);
+    } catch (err) {}
+  }
 
   /* Load filter options */
   fetch(ajax, {
@@ -4234,7 +4482,8 @@ document.addEventListener("DOMContentLoaded", function () {
   .then(function (resp) {
     if (!resp.success) return;
     renderPills("moods", (resp.data && resp.data.moods) || [], function (v) { return (v && v.label) ? v.label : v; });
-    btn.disabled = false;
+    applyUrlMood();
+    syncConjureBtn();
     layoutOrbit();
   });
 
@@ -4248,7 +4497,10 @@ document.addEventListener("DOMContentLoaded", function () {
     if (window.matchMedia && window.matchMedia("(max-width:720px)").matches) {
       pillsBox.style.width = "";
       pillsBox.style.height = "";
-      if (orbit) orbit.style.height = "";
+      if (orbit) {
+        orbit.style.height = "";
+        orbit.style.width = "";
+      }
       pills.forEach(function (pill) {
         pill.style.transform = "";
         pill.style.visibility = "";
@@ -4263,7 +4515,7 @@ document.addEventListener("DOMContentLoaded", function () {
     var innerR = Math.max(hubW, hubH) / 2 + 28;
     var gap = 10;
     var ringStep = pillH + 10;
-    var maxR = Math.max(innerR + ringStep, avail / 2 - 8);
+    var maxR = Math.max(innerR + ringStep, avail / 3 - 8);
     var i = 0;
     var ring = 0;
     var usedR = innerR;
@@ -4299,7 +4551,11 @@ document.addEventListener("DOMContentLoaded", function () {
     var size = Math.ceil(usedR * 2 + pillH + 16);
     pillsBox.style.width = size + "px";
     pillsBox.style.height = size + "px";
-    if (orbit) orbit.style.height = size + "px";
+    wrap.style.setProperty("--abh-orbit-size", size + "px");
+    if (orbit) {
+      orbit.style.height = size + "px";
+      orbit.style.width = size + "px";
+    }
     rings.forEach(function (info, ri) {
       var extra = Math.max(0, info.circ - info.used);
       var spread = info.batch.length ? extra / info.batch.length : 0;
@@ -4334,7 +4590,7 @@ document.addEventListener("DOMContentLoaded", function () {
       return;
     }
     items.forEach(function (val) {
-      var id = (val && val.id) ? val.id : val;
+      var id = String( (val && val.id) ? val.id : val ).trim();
       var pill = document.createElement("button");
       pill.type = "button";
       pill.className = "abh-conjure-pill";
@@ -4345,20 +4601,92 @@ document.addEventListener("DOMContentLoaded", function () {
         var arr = selected[group];
         var idx = arr.indexOf(id);
         if (idx > -1) arr.splice(idx, 1); else arr.push(id);
+        syncConjureBtn();
       });
       container.appendChild(pill);
     });
   }
 
-  var wandHtml = '<svg class="abh-conjure-wand" width="18" height="18" viewBox="0 0 24 24" fill="none"><path d="M9.5 2l1.2 3.6L14.3 6.8l-3.6 1.2L9.5 11.6 8.3 8 4.7 6.8 8.3 5.6z" fill="currentColor"/><path d="M16 11l.8 2.4 2.4.8-2.4.8-.8 2.4-.8-2.4L13.2 14l2.4-.8z" fill="currentColor"/></svg> Conjure';
+  function applyUrlMood() {
+    var params = new URLSearchParams(window.location.search);
+    var mood = (params.get("mood") || "").trim();
+    if (!mood) return false;
+    var container = wrap.querySelector(".abh-conjure-pills");
+    if (!container) return false;
+    var pill = container.querySelector('.abh-conjure-pill[data-value="' + mood + '"]');
+    if (!pill) {
+      var label = (params.get("label") || "").trim() || mood.replace(/-/g, " ");
+      pill = document.createElement("button");
+      pill.type = "button";
+      pill.className = "abh-conjure-pill";
+      pill.textContent = label;
+      pill.dataset.value = mood;
+      pill.addEventListener("click", function () {
+        pill.classList.toggle("is-active");
+        var arr = selected.moods;
+        var idx = arr.indexOf(mood);
+        if (idx > -1) arr.splice(idx, 1); else arr.push(mood);
+        syncConjureBtn();
+      });
+      container.appendChild(pill);
+    }
+    if (pill.parentNode) {
+      pill.parentNode.insertBefore(pill, pill.parentNode.firstChild);
+    }
+    if (selected.moods.indexOf(mood) === -1) selected.moods.push(mood);
+    pill.classList.add("is-active");
+    return true;
+  }
+
+  var wandHtml = '<svg class="abh-conjure-wand" width="22" height="22" viewBox="0 0 24 24" fill="none"><path d="M9.5 2l1.2 3.6L14.3 6.8l-3.6 1.2L9.5 11.6 8.3 8 4.7 6.8 8.3 5.6z" fill="currentColor"/><path d="M16 11l.8 2.4 2.4.8-2.4.8-.8 2.4-.8-2.4L13.2 14l2.4-.8z" fill="currentColor"/></svg><span>Conjure</span>';
   var sparkleLayer = wrap.querySelector(".abh-conjure-sparkles");
   var pendingResp = null;
   var sparkleDone = false;
   var reduceMotion = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
+  function syncConjureBtn() {
+    var has = selected.moods.length > 0;
+    if (btn) btn.disabled = !has;
+    if (clearBtn) clearBtn.hidden = !has;
+  }
+
   function restoreWand() {
-    btn.disabled = false;
     btn.innerHTML = wandHtml;
+    syncConjureBtn();
+  }
+
+  var hubFlightTimer = 0;
+  function clearHubFlight() {
+    if (hubFlightTimer) {
+      clearTimeout(hubFlightTimer);
+      hubFlightTimer = 0;
+    }
+    if (!btn) return;
+    btn.style.transition = "";
+    btn.style.transform = "";
+  }
+
+  function flyHubIntoPlace(first) {
+    if (reduceMotion || !btn || !first) return;
+    var last = btn.getBoundingClientRect();
+    var dx = Math.round(first.left - last.left);
+    var dy = Math.round(first.top - last.top);
+    if (!dx && !dy) return;
+    btn.style.transition = "none";
+    btn.style.transform = "translate(" + dx + "px," + dy + "px)";
+    hubFlightTimer = setTimeout(function () {
+      hubFlightTimer = 0;
+      requestAnimationFrame(function () {
+        btn.style.transition = "transform 1.05s cubic-bezier(.22,1,.36,1)";
+        btn.style.transform = "";
+      });
+    }, 320);
+    function onEnd(e) {
+      if (e.propertyName && e.propertyName !== "transform") return;
+      btn.removeEventListener("transitionend", onEnd);
+      clearHubFlight();
+    }
+    btn.addEventListener("transitionend", onEnd);
   }
 
   function burstSparkles() {
@@ -4389,8 +4717,155 @@ document.addEventListener("DOMContentLoaded", function () {
     }, 780);
   }
 
+  var resultItems = [];
+  var sessionItems = [];
+  var refillBusy = false;
+  var wantedMoods = [];
+
+  function setWantedMoods(ids) {
+    wantedMoods = [];
+    (ids || []).forEach(function (id) {
+      id = String(id || "").trim().toLowerCase();
+      if (id && wantedMoods.indexOf(id) === -1) wantedMoods.push(id);
+    });
+  }
+
+  function cardTagIds(card) {
+    return Array.prototype.map.call(card.querySelectorAll(".abh-conjure-tile-pills .abh-conjure-pill"), function (pill) {
+      return pill.getAttribute("data-value") || "";
+    }).filter(Boolean);
+  }
+
+  function filmIds(item, card) {
+    var tmdb = "";
+    var pid = "";
+    var title = "";
+    var year = "";
+    if (item) {
+      tmdb = String(item.tmdb || "").replace(/\D/g, "");
+      pid = String(item.movie_post_id || "");
+      title = String(item.title || "").trim().toLowerCase();
+      year = String(item.year || "").trim();
+    }
+    if (card) {
+      if (!tmdb) tmdb = String(card.dataset.tmdb || "").replace(/\D/g, "");
+      if (!pid || pid === "0") pid = String(card.dataset.movieId || "");
+      if (!title) {
+        var t = card.querySelector(".abh-library-tile-title");
+        title = t ? (t.textContent || "").trim().toLowerCase() : "";
+      }
+      if (!year) {
+        var y = card.querySelector(".abh-library-tile-year");
+        year = y ? (y.textContent || "").trim() : "";
+      }
+    }
+    var ids = [];
+    if (tmdb) ids.push("t:" + tmdb);
+    if (pid && pid !== "0") ids.push("p:" + pid);
+    if (title) ids.push("n:" + title + ":" + year);
+    return ids;
+  }
+
+  function filmKey(item, card) {
+    var ids = filmIds(item, card);
+    return ids.length ? ids[0] : "";
+  }
+
+  function takeFilm(item, card, seen) {
+    var ids = filmIds(item, card);
+    if (!ids.length) return true;
+    var i;
+    for (i = 0; i < ids.length; i++) {
+      if (seen[ids[i]]) return false;
+    }
+    for (i = 0; i < ids.length; i++) seen[ids[i]] = true;
+    return true;
+  }
+
+  function buildResultCard(item, i) {
+    var card = document.createElement("div");
+    card.className = "movie-tile";
+    card.style.animationDelay = (i * 80) + "ms";
+    card.dataset.entryId = item.entry_id || "";
+    card.dataset.movieId = item.movie_post_id || "";
+    card.dataset.tmdb = item.tmdb || "";
+    var poster = item.poster
+      ? '<img src="' + item.poster + '" alt="' + escHtml(item.title) + '" loading="lazy">'
+      : '<span class="abh-library-tile-poster-empty">' + escHtml((item.title || "?").charAt(0)) + '</span>';
+    card.innerHTML =
+      '<div class="abh-library-tile-poster">' +
+      '<a class="poster-link" href="' + escAttr(item.entry_url || item.permalink || '#') + '">' +
+      poster +
+      '</a></div>' +
+      '<div class="abh-library-tile-meta">' +
+      '<a class="abh-library-tile-title" href="' + escAttr(item.entry_url || item.permalink || '#') + '">' + escHtml(item.title) + '</a>' +
+      (item.year ? '<span class="abh-library-tile-year">' + escHtml(item.year) + '</span>' : '') +
+      tilePillsHtml(item) +
+      '</div>';
+    return card;
+  }
+
+  function tilePillsHtml(item) {
+    var pills = (item && item.relevance_parts) || [];
+    if (!pills.length) return "";
+    return '<div class="abh-conjure-tile-pills">' + pills.map(function (p) {
+      var id = String( p.id || p.label || "" ).trim();
+      return '<button type="button" class="abh-conjure-pill is-active" data-value="' + escAttr(id) + '">' + escHtml(p.label) + '</button>';
+    }).join("") + '</div>';
+  }
+
+  function itemHasTag(item, tagId, tagLabel) {
+    var parts = (item && item.relevance_parts) || [];
+    tagId = String(tagId || "").trim().toLowerCase();
+    tagLabel = String(tagLabel || "").trim().toLowerCase();
+    return parts.some(function (p) {
+      var id = String(p.id || "").trim().toLowerCase();
+      var lab = String(p.label || "").trim().toLowerCase();
+      return (tagId && (id === tagId || lab === tagId)) || (tagLabel && (id === tagLabel || lab === tagLabel));
+    });
+  }
+
+  function rememberItems(items) {
+    items.forEach(function (item) {
+      var seen = {};
+      filmIds(item).forEach(function (id) { seen[id] = true; });
+      if (!Object.keys(seen).length) return;
+      var i;
+      for (i = 0; i < sessionItems.length; i++) {
+        var ids = filmIds(sessionItems[i]);
+        var hit = ids.some(function (id) { return seen[id]; });
+        if (hit) {
+          sessionItems[i] = item;
+          return;
+        }
+      }
+      sessionItems.push(item);
+    });
+  }
+
+  function uniqueFilms(items) {
+    var seen = {};
+    var out = [];
+    (items || []).forEach(function (item) {
+      if (!takeFilm(item, null, seen)) return;
+      out.push(item);
+    });
+    return out;
+  }
+
+  function paintResults(items) {
+    items = uniqueFilms(items);
+    resultItems = items.slice();
+    rememberItems(items);
+    results.innerHTML = "";
+    items.forEach(function (item, i) {
+      results.appendChild(buildResultCard(item, i));
+    });
+  }
+
   function renderResults(resp) {
     results.innerHTML = "";
+    resultItems = [];
     if (resp && resp.error) {
       results.innerHTML = '<p class="abh-conjure-empty">Something went wrong. Try again.</p>';
       return;
@@ -4399,52 +4874,113 @@ document.addEventListener("DOMContentLoaded", function () {
       results.innerHTML = '<p class="abh-conjure-empty">No matches—try loosening the filters.</p>';
       return;
     }
-    resp.data.items.forEach(function (item, i) {
-      var card = document.createElement("div");
-      card.className = "movie-tile";
-      card.style.animationDelay = (i * 80) + "ms";
-      card.dataset.entryId = item.entry_id;
-      card.dataset.tmdb = item.tmdb;
-      var poster = item.poster
-        ? '<img src="' + item.poster + '" alt="' + escHtml(item.title) + '" loading="lazy">'
-        : '<span class="abh-library-tile-poster-empty">' + escHtml(item.title.charAt(0)) + '</span>';
-      card.innerHTML =
-        '<div class="abh-library-tile-poster">' +
-        '<a class="poster-link" href="' + escAttr(item.entry_url || item.permalink || '#') + '">' +
-        poster +
-        '</a></div>' +
-        '<div class="abh-library-tile-meta">' +
-        '<a class="abh-library-tile-title" href="' + escAttr(item.entry_url || item.permalink || '#') + '">' + escHtml(item.title) + '</a>' +
-        (item.year ? '<span class="abh-library-tile-year">' + escHtml(item.year) + '</span>' : '') +
-        (item.relevance_parts && item.relevance_parts.length
-          ? '<ul class="abh-conjure-breakdown">' + item.relevance_parts.map(function (p) {
-              return '<li><span class="abh-conjure-breakdown-pct">' + escHtml(String(p.pct)) + '%</span> ' + escHtml(p.label) + '</li>';
-            }).join("") + '</ul>'
-          : '') +
-        '</div>';
-      results.appendChild(card);
+    paintResults(resp.data.items);
+  }
+
+  function refillFromTag(tagId, tagLabel) {
+    if (refillBusy || !tagId) return;
+    tagId = String(tagId).trim();
+    if (!tagId) return;
+    tagLabel = (tagLabel || "").trim();
+    selected.moods = [tagId];
+    setWantedMoods([tagId]);
+    var cards = Array.prototype.slice.call(results.querySelectorAll(".movie-tile"));
+    if (!cards.length) return;
+    var slotCount = Math.max(4, cards.length);
+    var keptIds = {};
+    var next = [];
+    cards.forEach(function (card, i) {
+      var ids = cardTagIds(card);
+      var has = ids.indexOf(tagId) > -1 || (tagLabel && ids.indexOf(tagLabel) > -1);
+      if (has && resultItems[i]) {
+        if (!takeFilm(resultItems[i], card, keptIds)) return;
+        next.push(resultItems[i]);
+      }
+    });
+    sessionItems.forEach(function (item) {
+      if (next.length >= slotCount) return;
+      if (!itemHasTag(item, tagId, tagLabel)) return;
+      if (!takeFilm(item, null, keptIds)) return;
+      next.push(item);
+    });
+    var holes = slotCount - next.length;
+    if (!holes) {
+      paintResults(next);
+      return;
+    }
+    var exclude = [];
+    next.forEach(function (item) {
+      var pid = parseInt(item.movie_post_id || "0", 10);
+      var eid = parseInt(item.entry_id || "0", 10);
+      if (pid) exclude.push(String(pid));
+      if (eid) exclude.push(String(eid));
+    });
+    refillBusy = true;
+    var body = "action=abh_library_conjure&nonce=" + encodeURIComponent(nonce);
+    body += "&moods=" + encodeURIComponent(tagId);
+    body += "&limit=" + encodeURIComponent(String(Math.min(20, holes + 4)));
+    if (exclude.length) body += "&exclude=" + encodeURIComponent(exclude.join(","));
+    fetch(ajax, {
+      method: "POST",
+      credentials: "same-origin",
+      headers: {"Content-Type":"application/x-www-form-urlencoded"},
+      body: body
+    })
+    .then(function (r) { return r.json(); })
+    .then(function (resp) {
+      refillBusy = false;
+      var incoming = (resp && resp.success && resp.data && resp.data.items) ? resp.data.items : [];
+      incoming.forEach(function (item) {
+        if (next.length >= slotCount) return;
+        if (!takeFilm(item, null, keptIds)) return;
+        next.push(item);
+      });
+      if (next.length) paintResults(next);
+      else results.innerHTML = "";
+    })
+    .catch(function () {
+      refillBusy = false;
     });
   }
 
   function maybeReveal() {
     if (!sparkleDone || pendingResp === null) return;
+    var first = btn ? btn.getBoundingClientRect() : null;
     wrap.classList.remove("is-casting");
     wrap.classList.add("is-revealed");
     restoreWand();
     renderResults(pendingResp);
     pendingResp = null;
+    flyHubIntoPlace(first);
   }
 
-  btn.addEventListener("click", function () {
-    if (btn.disabled) return;
+  results.addEventListener("click", function (e) {
+    if (!wrap.classList.contains("is-revealed")) return;
+    var pill = e.target.closest(".abh-conjure-tile-pills .abh-conjure-pill");
+    if (!pill) return;
+    e.preventDefault();
+    var card = pill.closest(".movie-tile");
+    if (!card) return;
+    var tagId = pill.getAttribute("data-value") || "";
+    var tagLabel = (pill.textContent || "").trim();
+    refillFromTag(tagId || tagLabel, tagLabel);
+  });
+
+  function runConjure() {
+    if (!btn) return;
     btn.disabled = true;
     btn.textContent = "Conjuring…";
     results.innerHTML = "";
     pendingResp = null;
     burstSparkles();
 
+    setWantedMoods(selected.moods);
     var body = "action=abh_library_conjure&nonce=" + encodeURIComponent(nonce);
     if (selected.moods.length) body += "&moods=" + encodeURIComponent(selected.moods.join(","));
+    if (pinFrom) {
+      body += "&from=" + encodeURIComponent(pinFrom);
+      pinFrom = "";
+    }
 
     fetch(ajax, {
       method: "POST",
@@ -4460,26 +4996,84 @@ document.addEventListener("DOMContentLoaded", function () {
       pendingResp = { error: true };
       maybeReveal();
     });
-  });
+  }
 
-  if (clearBtn) {
-    clearBtn.addEventListener("click", function () {
+  btn.addEventListener("click", function () {
+    if (wrap.classList.contains("is-revealed")) {
       selected.moods = [];
-      wrap.classList.remove("is-casting", "is-revealed");
       wrap.querySelectorAll(".abh-conjure-pill.is-active").forEach(function (pill) {
         pill.classList.remove("is-active");
       });
-      if (sparkleLayer) sparkleLayer.innerHTML = "";
-      results.innerHTML = "";
-      pendingResp = null;
-      restoreWand();
-      layoutOrbit();
+      resetWheel();
+      return;
+    }
+    if (btn.disabled) return;
+    runConjure();
+  });
+
+  function resetWheel() {
+    pinFrom = "";
+    dropArrivalParams();
+    wrap.classList.remove("is-casting", "is-revealed");
+    if (sparkleLayer) sparkleLayer.innerHTML = "";
+    results.innerHTML = "";
+    resultItems = [];
+    sessionItems = [];
+    pendingResp = null;
+    clearHubFlight();
+    restoreWand();
+    layoutOrbit();
+  }
+
+  function visiblePills() {
+    return Array.prototype.slice.call(wrap.querySelectorAll(".abh-conjure-pill")).filter(function (pill) {
+      return pill.style.visibility !== "hidden";
+    });
+  }
+
+  if (randomBtn) {
+    randomBtn.addEventListener("click", function () {
+      resetWheel();
+      var pool = visiblePills();
+      var n = Math.min(15, pool.length);
+      for (var i = pool.length - 1; i > 0; i--) {
+        var j = Math.floor(Math.random() * (i + 1));
+        var t = pool[i];
+        pool[i] = pool[j];
+        pool[j] = t;
+      }
+      selected.moods = [];
+      wrap.querySelectorAll(".abh-conjure-pill.is-active").forEach(function (pill) {
+        pill.classList.remove("is-active");
+      });
+      pool.slice(0, n).forEach(function (pill) {
+        pill.classList.add("is-active");
+        var id = pill.dataset.value;
+        if (id && selected.moods.indexOf(id) === -1) selected.moods.push(id);
+      });
+      syncConjureBtn();
+    });
+  }
+
+  if (clearBtn) {
+    clearBtn.addEventListener("click", function () {
+      if (wrap.classList.contains("is-revealed")) {
+        results.innerHTML = "";
+        return;
+      }
+      selected.moods = [];
+      wrap.querySelectorAll(".abh-conjure-pill.is-active").forEach(function (pill) {
+        pill.classList.remove("is-active");
+      });
+      resetWheel();
     });
   }
 
   function escHtml(s) {
+    var box = document.createElement("textarea");
+    box.innerHTML = String(s == null ? "" : s);
     var d = document.createElement("div");
-    d.textContent = s;
+    d.textContent = box.value;
     return d.innerHTML;
   }
   function escAttr(s) {

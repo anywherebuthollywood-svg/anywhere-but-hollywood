@@ -174,7 +174,8 @@ function abh_justwatch_render_groups( $groups, $link ) {
 			continue;
 		}
 		$label = isset( $group["label"] ) ? (string) $group["label"] : "";
-		$html .= '<div class="abh-watch-group">';
+		$key   = isset( $group["key"] ) ? sanitize_key( (string) $group["key"] ) : "";
+		$html .= '<div class="abh-watch-group"' . ( $key !== "" ? ' data-offer="' . esc_attr( $key ) . '"' : "" ) . ">";
 		$html .= '<p class="abh-watch-label">' . esc_html( $label ) . "</p>";
 		$html .= '<div class="abh-watch-providers">';
 		foreach ( $group["providers"] as $provider ) {
@@ -293,9 +294,7 @@ function abh_justwatch_markup( $tmdb, $title = "", $year = "", $with_beyond = tr
 	$nowhere = ! $groups && ! $intl;
 	if ( $nowhere && ! $payload ) {
 		$body = function_exists( "abh_tmdb_watch_providers_body" ) ? abh_tmdb_watch_providers_body( $tmdb ) : false;
-		if ( ! is_array( $body ) ) {
-			$nowhere = false;
-		} else {
+		if ( is_array( $body ) ) {
 			$anywhere = false;
 			foreach ( $body as $row ) {
 				if ( ! is_array( $row ) ) {

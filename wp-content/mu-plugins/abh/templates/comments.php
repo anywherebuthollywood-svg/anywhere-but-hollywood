@@ -70,7 +70,6 @@ if ( post_password_required() ) {
 	<?php elseif ( $abh_catalog && comments_open() ) : ?>
 		<div class="abh-catalog-discuss">
 			<h2 class="abh-catalog-discuss-title">Discussion</h2>
-			<p class="abh-catalog-discuss-copy">No writeup yet — what should people know?</p>
 		</div>
 	<?php endif; ?>
 

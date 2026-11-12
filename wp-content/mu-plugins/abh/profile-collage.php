@@ -3,7 +3,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-define( 'ABH_PROFILE_COLLAGE_CAP', 100 );
+define( 'ABH_PROFILE_COLLAGE_CAP', 99 );
 define( 'ABH_PROFILE_COLLAGE_META', 'abh_profile_collage' );
 define( 'ABH_PROFILE_COLLAGE_PAGE_W', 8.5 );
 define( 'ABH_PROFILE_COLLAGE_PAGE_H', 11 );
@@ -224,35 +224,59 @@ function abh_profile_collage_library_images( $user_id, $still_limit = 6, $movie_
 	if ( $user_id < 1 || ! function_exists( 'abh_library_query' ) ) {
 		return array();
 	}
-	$data = abh_library_query(
+	$queries = array(
 		array(
 			'user_id'  => $user_id,
+			'watched'  => '0',
 			'sort'     => 'recent',
 			'page'     => 1,
 			'per_page' => $movie_limit,
-		)
+		),
+		array(
+			'user_id'  => $user_id,
+			'watched'  => 'saved',
+			'sort'     => 'recent',
+			'page'     => 1,
+			'per_page' => $movie_limit,
+		),
+		array(
+			'user_id'  => $user_id,
+			'watched'  => '1',
+			'sort'     => 'recent',
+			'page'     => 1,
+			'per_page' => $movie_limit,
+		),
 	);
-	$out = array();
-	foreach ( isset( $data['items'] ) ? $data['items'] : array() as $row ) {
-		$tmdb   = isset( $row['tmdb_id'] ) ? (string) $row['tmdb_id'] : '';
-		$poster = isset( $row['poster'] ) ? abh_profile_collage_src_ok( $row['poster'] ) : '';
-		if ( $poster !== '' ) {
-			$out[] = array(
-				'tmdb_id' => $tmdb,
-				'src'     => $poster,
-				'kind'    => 'poster',
-			);
-		}
-		$post_id = isset( $row['movie_post_id'] ) ? (int) $row['movie_post_id'] : 0;
-		if ( $post_id < 1 && isset( $row['post_id'] ) ) {
-			$post_id = (int) $row['post_id'];
-		}
-		foreach ( abh_profile_collage_movie_stills( $post_id, $still_limit ) as $still ) {
-			$out[] = array(
-				'tmdb_id' => $tmdb,
-				'src'     => $still,
-				'kind'    => 'still',
-			);
+	$out  = array();
+	$seen = array();
+	foreach ( $queries as $query ) {
+		$data = abh_library_query( $query );
+		foreach ( isset( $data['items'] ) ? $data['items'] : array() as $row ) {
+			$tmdb   = isset( $row['tmdb_id'] ) ? (string) $row['tmdb_id'] : '';
+			$poster = isset( $row['poster'] ) ? abh_profile_collage_src_ok( $row['poster'] ) : '';
+			if ( $poster !== '' && empty( $seen[ $poster ] ) ) {
+				$seen[ $poster ] = true;
+				$out[]           = array(
+					'tmdb_id' => $tmdb,
+					'src'     => $poster,
+					'kind'    => 'poster',
+				);
+			}
+			$post_id = isset( $row['movie_post_id'] ) ? (int) $row['movie_post_id'] : 0;
+			if ( $post_id < 1 && isset( $row['post_id'] ) ) {
+				$post_id = (int) $row['post_id'];
+			}
+			foreach ( abh_profile_collage_movie_stills( $post_id, $still_limit ) as $still ) {
+				if ( ! empty( $seen[ $still ] ) ) {
+					continue;
+				}
+				$seen[ $still ] = true;
+				$out[]          = array(
+					'tmdb_id' => $tmdb,
+					'src'     => $still,
+					'kind'    => 'still',
+				);
+			}
 		}
 	}
 	return $out;
@@ -441,7 +465,7 @@ function abh_profile_collage_random_board( $user_id, $pins = null ) {
 	}
 	$pool = abh_profile_collage_library_images( $user_id, 4, 200 );
 	shuffle( $pool );
-	$take  = min( 10, $room );
+	$take  = min( 12, $room );
 	$added = array();
 	foreach ( $pool as $item ) {
 		if ( count( $added ) >= $take ) {
@@ -751,7 +775,9 @@ function abh_library_pins_markup() {
 		$html .= '<button type="button" class="abh-profile-collage-undo" hidden aria-label="Undo" title="Undo">';
 		$html .= '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><polyline fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" points="1 4 1 10 7 10"/><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"/></svg>';
 		$html .= '</button>';
-		$html .= '<button type="button" class="abh-profile-collage-random">Pull Library Images</button>';
+		$html .= '<button type="button" class="abh-profile-collage-random">Pull images from saved movies</button>';
+		$html .= '<button type="button" class="abh-profile-collage-add-all" hidden>Add all</button>';
+		$html .= '<button type="button" class="abh-profile-collage-shuffle" hidden>Shuffle</button>';
 		$html .= '<button type="button" class="abh-profile-collage-clear">Clear</button>';
 		$html .= '</div>';
 	}
@@ -1297,6 +1323,15 @@ add_action(
   function syncShelfEmpty() {
     if (!shelfEmpty || !shelfList) return;
     shelfEmpty.hidden = !!shelfList.querySelector(".abh-profile-shelf-item");
+    syncAddAll();
+  }
+
+  function syncAddAll() {
+    var btn = pinsRoot.querySelector(".abh-profile-collage-add-all");
+    if (!btn) return;
+    var n = shelfList ? shelfList.querySelectorAll(".abh-profile-shelf-item").length : 0;
+    btn.hidden = n < 1;
+    btn.textContent = n > 1 ? "Add all (" + n + ")" : "Add all";
   }
 
   function post(action, extra) {
@@ -1477,7 +1512,7 @@ add_action(
   function pinCap() {
     var el = document.querySelector(".abh-profile-shelf-count");
     var m = el && (el.textContent || "").match(/of\s+(\d+)/);
-    return m ? parseInt(m[1], 10) : 100;
+    return m ? parseInt(m[1], 10) : 99;
   }
 
   function liveTotal() {
@@ -1577,6 +1612,18 @@ add_action(
       pullLibraryImages(randomBtn);
     });
   }
+  var addAllBtn = pinsRoot.querySelector(".abh-profile-collage-add-all");
+  if (addAllBtn) {
+    addAllBtn.addEventListener("click", function () {
+      addAllShelf();
+    });
+  }
+  var shuffleBtn = pinsRoot.querySelector(".abh-profile-collage-shuffle");
+  if (shuffleBtn) {
+    shuffleBtn.addEventListener("click", function () {
+      shuffleBoardPins();
+    });
+  }
   var clearBtn = pinsRoot.querySelector(".abh-profile-collage-clear");
   if (clearBtn) {
     clearBtn.addEventListener("click", function () {
@@ -1634,6 +1681,12 @@ add_action(
     keepPinsInView();
     adoptAllChrome();
     placeAllChrome();
+    syncShuffle();
+  }
+
+  function syncShuffle() {
+    if (!shuffleBtn) return;
+    shuffleBtn.hidden = board.querySelectorAll(".abh-profile-pin").length < 2;
   }
 
   function applyPin(pin, x, y, w, z) {
@@ -1890,21 +1943,18 @@ add_action(
     fitBoard();
   }
 
-  var wheelUndo = false;
   board.addEventListener("wheel", function (e) {
-    var pin = e.target.closest(".abh-profile-pin");
-    if (!pin || !board.classList.contains("is-editing")) return;
-    e.preventDefault();
-    if (!wheelUndo) {
-      markUndo();
-      wheelUndo = true;
-      setTimeout(function () { wheelUndo = false; }, 500);
-    }
-    var rect = board.getBoundingClientRect();
-    var fx = ((e.clientX - rect.left) / rect.width) * 100;
-    var fy = ((e.clientY - rect.top) / rect.height) * 100;
-    zoomPin(pin, e.deltaY < 0 ? 1.08 : 1 / 1.08, fx, fy);
+    if (!board.classList.contains("is-editing")) return;
+    if (!e.target.closest(".abh-profile-pin")) return;
+    // Two-finger scroll and trackpad pinch both arrive as wheel events here.
+    // Zoom stays on the pin's +/− buttons; pinch must not zoom the page.
+    if (e.ctrlKey) e.preventDefault();
   }, { passive: false });
+  ["gesturestart", "gesturechange", "gestureend"].forEach(function (type) {
+    board.addEventListener(type, function (e) {
+      if (board.classList.contains("is-editing")) e.preventDefault();
+    });
+  });
 
   board.addEventListener("pointerdown", function (e) {
     if (document.body.classList.contains("abh-profile-as-visitor")) return;
@@ -2245,8 +2295,8 @@ add_action(
     return slot;
   }
 
-  function scanPinSlots(kind, others, outsideOnly, preferX, preferY) {
-    var w = kind === "still" ? 18 : 14;
+  function scanPinSlots(kind, others, outsideOnly, preferX, preferY, w) {
+    w = w || (kind === "still" ? 18 : 14);
     var probe = pinBoxForKind(kind, 0, 0, w);
     var stepX = 3;
     var stepY = 3;
@@ -2280,16 +2330,16 @@ add_action(
     return best;
   }
 
-  function findOpenPinSlot(kind, others, preferX, preferY) {
+  function findOpenPinSlot(kind, others, preferX, preferY, w) {
     var near = preferX != null;
-    var w = kind === "still" ? 18 : 14;
+    w = w || (kind === "still" ? 18 : 14);
     var tries = 0;
     while (tries < 16) {
       var slot = near
-        ? (scanPinSlots(kind, others, false, preferX, preferY) || scanPinSlots(kind, others, true, preferX, preferY))
+        ? (scanPinSlots(kind, others, false, preferX, preferY, w) || scanPinSlots(kind, others, true, preferX, preferY, w))
         : (tries === 0
-          ? (scanPinSlots(kind, others, true) || scanPinSlots(kind, others, false))
-          : scanPinSlots(kind, others, false));
+          ? (scanPinSlots(kind, others, true, null, null, w) || scanPinSlots(kind, others, false, null, null, w))
+          : scanPinSlots(kind, others, false, null, null, w));
       if (slot) return slot;
       var probe = pinBoxForKind(kind, 0, 0, w);
       var oldH = boardH;
@@ -2307,10 +2357,34 @@ add_action(
     return null;
   }
 
-  function addSelectedShelf() {
-    if (!shelfList) return;
-    var items = shelfList.querySelectorAll(".abh-profile-shelf-item.is-selected");
-    if (!items.length) return;
+  function shuffleBoardPins() {
+    var pins = Array.prototype.slice.call(board.querySelectorAll(".abh-profile-pin"));
+    if (pins.length < 2) return;
+    markUndo();
+    var i;
+    for (i = pins.length - 1; i > 0; i--) {
+      var j = Math.floor(Math.random() * (i + 1));
+      var swap = pins[i];
+      pins[i] = pins[j];
+      pins[j] = swap;
+    }
+    var occupied = [];
+    var z = 1;
+    for (i = 0; i < pins.length; i++) {
+      var pin = pins[i];
+      var kind = pin.getAttribute("data-kind") || "poster";
+      var w = parseFloat(pin.getAttribute("data-w") || (kind === "still" ? "18" : "14"));
+      var slot = findOpenPinSlot(kind, occupied, null, null, w);
+      if (!slot) continue;
+      applyPin(pin, slot.x, slot.y, w, z);
+      occupied.push(pinBoxForKind(kind, slot.x, slot.y, w));
+      z += 1;
+    }
+    fitBoard();
+  }
+
+  function addShelfItems(items) {
+    if (!items || !items.length) return;
     var added = 0;
     markUndo();
     Array.prototype.forEach.call(items, function (item) {
@@ -2332,6 +2406,16 @@ add_action(
     syncShelfEmpty();
     syncShelfSelect();
     fitBoard();
+  }
+
+  function addSelectedShelf() {
+    if (!shelfList) return;
+    addShelfItems(shelfList.querySelectorAll(".abh-profile-shelf-item.is-selected"));
+  }
+
+  function addAllShelf() {
+    if (!shelfList) return;
+    addShelfItems(shelfList.querySelectorAll(".abh-profile-shelf-item"));
   }
 
   if (shelf) {
@@ -2512,10 +2596,7 @@ function abh_profile_collage_can_pin_movie( $movie_id = 0 ) {
 		return false;
 	}
 	$movie_id = $movie_id ? (int) $movie_id : (int) get_the_ID();
-	if ( $movie_id < 1 ) {
-		return false;
-	}
-	return function_exists( 'abh_movie_has_writeup' ) && abh_movie_has_writeup( $movie_id );
+	return $movie_id > 0;
 }
 
 function abh_profile_collage_on_library_shelf() {

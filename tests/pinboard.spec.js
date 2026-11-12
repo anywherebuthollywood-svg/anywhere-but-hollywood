@@ -67,7 +67,7 @@ test.describe('pinboard', () => {
 
     const items = page.locator('.abh-profile-shelf-item');
     await expect(items).toHaveCount(2);
-    await expect(page.locator('.abh-profile-shelf-count')).toHaveText('2 of 100');
+    await expect(page.locator('.abh-profile-shelf-count')).toHaveText('2 of 99');
 
     const light = page.locator('#abh-shelf-lightbox');
     await expect(light).toBeHidden();
@@ -134,7 +134,7 @@ test.describe('pinboard', () => {
     const pin = page.locator('.abh-profile-pin').first();
     await expect(pin).toBeVisible({ timeout: 15_000 });
     await expect(page.locator('.abh-profile-shelf-item')).toHaveCount(0);
-    await expect(page.locator('.abh-profile-shelf-count')).toHaveText('1 of 100');
+    await expect(page.locator('.abh-profile-shelf-count')).toHaveText('1 of 99');
 
     // The poster is centred on the point the pointer let go. Read the pin and
     // the board in one pass: dropping a poster out of the shelf shortens the
@@ -155,7 +155,7 @@ test.describe('pinboard', () => {
 
     const x = Number(await pin.getAttribute('data-x'));
     const y = Number(await pin.getAttribute('data-y'));
-    await tap(page.getByRole('button', { name: 'Save' }));
+    await tap(page.getByRole('button', { name: 'Save', exact: true }));
     await expect(page.getByRole('link', { name: 'Edit', exact: true })).toBeVisible();
 
     // Save is what makes the drop a fact: a fresh page reads it back.
@@ -279,9 +279,9 @@ test.describe('pinboard', () => {
     await tap(tools.getByRole('button', { name: 'Put back on shelf' }));
     await expect(page.locator('.abh-profile-pin')).toHaveCount(0);
     await expect(page.locator('.abh-profile-shelf-item')).toHaveCount(1);
-    await expect(page.locator('.abh-profile-shelf-count')).toHaveText('1 of 100');
+    await expect(page.locator('.abh-profile-shelf-count')).toHaveText('1 of 99');
 
-    await tap(page.getByRole('button', { name: 'Save' }));
+    await tap(page.getByRole('button', { name: 'Save', exact: true }));
     await expect(page.getByRole('link', { name: 'Edit', exact: true })).toBeVisible();
     await page.goto('/members/abhplay1/');
     await expect(page.locator('.abh-profile-pin')).toHaveCount(0);
@@ -302,7 +302,7 @@ test.describe('pinboard', () => {
     await expect(page.locator('.abh-profile-pin')).toHaveCount(0);
     await expect(page.locator('.abh-profile-shelf-item')).toHaveCount(2);
     // A cleared pin is not an unpinned one: the board empties, the pins stay.
-    await expect(page.locator('.abh-profile-shelf-count')).toHaveText('2 of 100');
+    await expect(page.locator('.abh-profile-shelf-count')).toHaveText('2 of 99');
     await expect(undo).toBeVisible();
 
     await tap(undo);
@@ -311,7 +311,36 @@ test.describe('pinboard', () => {
     await expect(undo).toBeHidden();
   });
 
-  test('Pull Library Images stocks the shelf from the member library', async ({ page }) => {
+  test('Shuffle rearranges pictures already on the pinboard', async ({ page }) => {
+    seed({ ABH_PINS: 3, ABH_PLACED: 3, ABH_LIBRARY: 0 });
+
+    await signIn(page, MEMBER);
+    await page.goto('/library/?tab=pinboard&edit=1');
+
+    const pins = page.locator('.abh-profile-pin');
+    await expect(pins).toHaveCount(3);
+    const shuffle = page.getByRole('button', { name: 'Shuffle', exact: true });
+    await expect(shuffle).toBeVisible();
+    const before = await pins.evaluateAll((els) =>
+      els.map((el) => [el.getAttribute('data-pin-id'), el.getAttribute('data-x'), el.getAttribute('data-y')].join(':')).join('|')
+    );
+
+    await tap(shuffle);
+    await expect.poll(async () =>
+      pins.evaluateAll((els) =>
+        els.map((el) => [el.getAttribute('data-pin-id'), el.getAttribute('data-x'), el.getAttribute('data-y')].join(':')).join('|')
+      )
+    ).not.toBe(before);
+
+    await tap(page.getByRole('button', { name: 'Undo' }));
+    await expect.poll(async () =>
+      pins.evaluateAll((els) =>
+        els.map((el) => [el.getAttribute('data-pin-id'), el.getAttribute('data-x'), el.getAttribute('data-y')].join(':')).join('|')
+      )
+    ).toBe(before);
+  });
+
+  test('Pull images from saved movies stocks the shelf from the member library', async ({ page }) => {
     const library = wp('library-seed', { ABH_ROWS: 2, ABH_WATCHED: 1 });
     expect(library.rows).toHaveLength(2);
     // A member with no saved board is shown one built from their library, so the
@@ -324,19 +353,19 @@ test.describe('pinboard', () => {
     const items = page.locator('.abh-profile-shelf-item');
     await expect(items).toHaveCount(0);
     await expect(page.locator('.abh-profile-empty')).toBeVisible();
-    await expect(page.locator('.abh-profile-shelf-count')).toHaveText('0 of 100');
+    await expect(page.locator('.abh-profile-shelf-count')).toHaveText('0 of 99');
 
-    await tap(page.getByRole('button', { name: 'Pull Library Images' }));
+    await tap(page.getByRole('button', { name: 'Pull images from saved movies' }));
     await expect(items.first()).toBeVisible({ timeout: 15_000 });
     const pulled = await items.count();
     expect(pulled).toBeGreaterThan(0);
-    await expect(page.locator('.abh-profile-shelf-count')).toHaveText(`${pulled} of 100`);
+    await expect(page.locator('.abh-profile-shelf-count')).toHaveText(`${pulled} of 99`);
     await expect(page.locator('.abh-profile-empty')).toBeHidden();
     // Nothing is placed by the pull: it stocks the shelf for the member to place.
     await expect(page.locator('.abh-profile-pin')).toHaveCount(0);
 
     // Pulling again does not stock the same picture twice.
-    await tap(page.getByRole('button', { name: 'Pull Library Images' }));
+    await tap(page.getByRole('button', { name: 'Pull images from saved movies' }));
     await expect
       .poll(async () => {
         const srcs = await items.evaluateAll((els) => els.map((el) => el.getAttribute('data-src')));

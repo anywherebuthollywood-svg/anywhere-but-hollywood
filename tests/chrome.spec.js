@@ -41,13 +41,21 @@ async function openWriteup(page, index = 0) {
 }
 
 async function addWatched(page) {
+  // The writeup answers in place — the quick add files the film and reloads the
+  // page with the journal sheet already saying "In Next Up" — so the rating is
+  // taken in the hero rather than in a popup on the shelf.
   await page.getByRole('button', { name: 'Add to Next Up', exact: true }).click();
-  await expect(page).toHaveURL(/\/library\/?(\?|$)/, { timeout: 15_000 });
-  await page.getByRole('radio', { name: '1 star', exact: true }).click();
-  const modal = page.locator('#abh-library-journal-modal');
-  await expect(modal).toBeVisible();
-  await modal.getByRole('button', { name: 'Today' }).click();
-  await modal.locator('button[type="submit"]').click();
+  await expect(page.getByRole('link', { name: 'In Next Up' })).toBeVisible({ timeout: 15_000 });
+  const sheet = page.locator('.movie-page-hero-journal');
+  await sheet.locator('.movie-page-hero-journal-edit').click();
+  await sheet.locator('label.abh-library-watched').click();
+  await tap(sheet.getByRole('radio', { name: '1 star', exact: true }));
+  await sheet.getByRole('button', { name: 'Today' }).click();
+  await sheet.locator('button[type="submit"]').click();
+  await page.waitForLoadState('networkidle', { timeout: 15_000 }).catch(() => {});
+  await expect(sheet.locator('.movie-page-hero-journal-view')).toBeVisible({ timeout: 15_000 });
+  // Every caller here wants the shelf next.
+  await page.goto('/library/');
 }
 
 async function postComment(page, text) {
@@ -144,7 +152,7 @@ test.describe('header chrome as a member', { tag: '@local' }, () => {
     wp('reset');
   });
 
-  test('the masthead carries the account menu and the invite carries Library', async ({ page }) => {
+  test('the masthead carries the account menu and the invite carries My Movies', async ({ page }) => {
     await signIn(page, MEMBER);
     await page.goto('/');
     const invite = page.locator('.header-library-invite');
@@ -160,7 +168,7 @@ test.describe('header chrome as a member', { tag: '@local' }, () => {
     await expect(account.locator('a').filter({ hasText: /^(Library|Log)$/ })).toHaveCount(0);
     const watchlist = invite.locator('.header-library-invite-watchlist');
     await expect(watchlist).toBeVisible();
-    await expect(watchlist).toHaveText('Library');
+    await expect(watchlist).toHaveText('My Movies');
     await expect(invite.locator('strong')).toHaveCount(0);
     await expect(invite.locator('.abh-browse-nav')).toHaveCount(0);
     await expect(invite.locator('.header-library-invite-sep-account + .header-library-invite-watchlist')).toHaveCount(1);
@@ -182,12 +190,11 @@ test.describe('header chrome as a member', { tag: '@local' }, () => {
       };
     });
     expect(layout.watchlist.left).toBeGreaterThanOrEqual(layout.search.right - 1);
-    if (mobileNav(page)) {
-      // The masthead collapses to the logo row on phones; the drawer owns the
-      // member's admin and sign-out links there.
-      await expect(account).toBeHidden();
-    } else {
-      await expect(account).toBeVisible();
+    // The avatar stays in the masthead on phones too, so the account menu is
+    // reachable without opening the drawer; the drawer keeps the member's admin
+    // and sign-out rows either way.
+    await expect(account).toBeVisible();
+    if (!mobileNav(page)) {
       expect(layout.account.left).toBeGreaterThanOrEqual(layout.watchlist.right - 1);
       // The menu drops over the sticky nav bar, so it has to out-stack it for
       // its rows to remain clickable.
@@ -339,11 +346,10 @@ test.describe('header chrome as a member', { tag: '@local' }, () => {
     await expect(invite).toHaveClass(/is-logged-in/);
     const account = page.locator('.header-library-invite .header-account-menu');
     await expect(account.locator('summary')).toHaveAttribute('aria-label', 'Account menu for Play Member');
-    if (mobileNav(page)) {
-      await expect(account).toBeHidden();
-    } else {
-      await expect(account).toBeVisible();
-    }
+    // The avatar menu stays in the masthead on a phone as well; the drawer is
+    // what carries My Library there.
+    await expect(account).toBeVisible();
+    await expect(account.locator('summary')).toBeVisible();
     await expect(invite.locator('.header-library-invite-watchlist')).toBeVisible();
     await expect(invite.locator('strong')).toHaveCount(0);
     await expectLibraryNav(page);
@@ -360,11 +366,7 @@ test.describe('header chrome as a member', { tag: '@local' }, () => {
     const account = page.locator('.header-library-invite .header-account-menu');
     const summary = account.locator('summary');
     await expect(account.locator('a').filter({ hasText: /^(Library|Log)$/ })).toHaveCount(0);
-    if (mobileNav(page)) {
-      await expect(account).toBeHidden();
-    } else {
-      await expect(summary).toBeVisible();
-    }
+    await expect(summary).toBeVisible();
     // The gold pill's own Library link is the current-page marker there.
     const watchlist = invite.locator('.header-library-invite-watchlist');
     await expect(watchlist).toBeVisible();
@@ -441,26 +443,34 @@ test.describe('header chrome as a member', { tag: '@local' }, () => {
     }
   });
 
-  test('the gold library button stays gold through hover on a narrow screen', async ({ page }) => {
+  test('the writeup save link keeps its own colour through hover on a narrow screen', async ({ page }) => {
     await signIn(page, MEMBER);
     await openWriteup(page, 0);
-    await addWatched(page);
 
-    // The compact outline the narrow-screen rules give the secondary actions used
-    // to outrank every .abh-gold-hover rule, so a stuck :hover (touch devices)
-    // flattened the CTA into dark text on nothing.
+    // The writeup's save action is the quiet link in the hero, and the compact
+    // rules the narrow-screen layout gives the secondary actions used to outrank
+    // it: a stuck :hover (touch devices) flattened the CTA into dark text on
+    // nothing. It idles grey and answers in the site gold on hover.
     const add = page.getByRole('button', { name: 'Add to Next Up', exact: true });
-    await expect(add).toHaveCSS('background-image', /linear-gradient/);
+    await expect(add).toHaveCSS('color', 'rgb(154, 168, 179)');
+    await expect(add).toHaveCSS('background-image', 'none');
 
     await add.hover();
-    await expect(add).toHaveCSS('background-image', /linear-gradient/);
-    await expect.poll(() => add.evaluate((el) => getComputedStyle(el).transform)).toBe('matrix(1, 0, 0, 1, 0, -2)');
+    await expect(add).toHaveCSS('color', 'rgb(244, 193, 90)');
+    await expect(add).toHaveCSS('background-image', 'none');
 
-    // The secondary Remove button keeps its own text colour either way.
-    const remove = page.locator('.abh-remove-library');
-    const idle = await remove.evaluate((el) => getComputedStyle(el).color);
+    // The quick add answers in place, so the writeup swaps its save link for the
+    // journal sheet's own Clear action rather than sending the member to the
+    // shelf. That secondary action keeps its own colours through hover too.
+    await add.click();
+    await expect(page.getByRole('link', { name: 'In Next Up' })).toBeVisible({ timeout: 15_000 });
+    const sheet = page.locator('.movie-page-hero-journal');
+    await sheet.locator('.movie-page-hero-journal-edit').click();
+    const remove = sheet.locator('.abh-remove-library').first();
+    await expect(remove).toBeVisible();
+    await expect(remove).toHaveCSS('color', 'rgb(195, 210, 220)');
     await remove.hover();
-    await expect.poll(() => remove.evaluate((el) => getComputedStyle(el).color)).toBe(idle);
+    await expect(remove).toHaveCSS('color', 'rgb(232, 194, 122)');
   });
 
 

@@ -7,7 +7,7 @@ if ( ! defined( 'ABSPATH' ) ) {
  * Personal library store. Saved films, journal entries and viewings live in
  * the abh_library tables created here and versioned by ABH_LIBRARY_DB_VERSION.
  */
-define( 'ABH_LIBRARY_DB_VERSION', 10 );
+define( 'ABH_LIBRARY_DB_VERSION', 11 );
 define( 'ABH_LIBRARY_QUEUE_LIMIT', 6 );
 
 function abh_library_table() {
@@ -74,6 +74,7 @@ function abh_library_install_table() {
 	abh_library_ensure_nullable_watched();
 	abh_library_ensure_queued_column();
 	abh_library_ensure_loved_column();
+	abh_library_migrate_stars_to_loved();
 	abh_library_ensure_queue_pos_column();
 	abh_library_install_viewings_table();
 	abh_library_migrate_legacy_viewings();
@@ -326,6 +327,19 @@ function abh_library_ensure_loved_column() {
 	$wpdb->query( "ALTER TABLE {$table} ADD COLUMN loved tinyint(1) NOT NULL DEFAULT 0 AFTER queued" );
 }
 
+function abh_library_migrate_stars_to_loved() {
+	global $wpdb;
+	if ( ! abh_library_table_ready() ) {
+		return;
+	}
+	if ( get_option( 'abh_loved_from_stars', '' ) === '1' ) {
+		return;
+	}
+	$table = abh_library_table();
+	$wpdb->query( "UPDATE {$table} SET loved = 1 WHERE rating >= 4 AND loved = 0" );
+	update_option( 'abh_loved_from_stars', '1', true );
+}
+
 function abh_library_ensure_queue_pos_column() {
 	global $wpdb;
 	if ( ! abh_library_table_ready() ) {
@@ -459,7 +473,13 @@ function abh_library_row_queued( $row ) {
 }
 
 function abh_library_row_loved( $row ) {
-	return is_array( $row ) && ! empty( $row['loved'] );
+	if ( ! is_array( $row ) ) {
+		return false;
+	}
+	if ( ! empty( $row['loved'] ) ) {
+		return true;
+	}
+	return isset( $row['rating'] ) && (float) $row['rating'] >= 4;
 }
 
 function abh_library_row_has_journal( $row ) {
@@ -1164,9 +1184,6 @@ function abh_library_save( $user_id, $data ) {
 	}
 
 	$rating = array_key_exists( 'rating', $data ) ? abh_library_sanitize_rating( $data['rating'] ) : ( $existing ? $existing['rating'] : null );
-	if ( $watched === 0 ) {
-		$rating = null;
-	}
 	$row = array(
 		'user_id'        => $user_id,
 		'tmdb_id'        => $tmdb_id,
@@ -1399,6 +1416,7 @@ function abh_library_movie_display( $tmdb_id, $post_id = 0 ) {
 		if ( $title === '' ) {
 			$title = trim( wp_strip_all_tags( get_the_title( $post_id ) ) );
 		}
+		$title = html_entity_decode( $title, ENT_QUOTES | ENT_HTML5, 'UTF-8' );
 		$year = trim( (string) get_post_meta( $post_id, 'cf_release_year', true ) );
 		$date = trim( (string) get_post_meta( $post_id, 'cf_release_date', true ) );
 		if ( $year === '' && $date !== '' ) {
@@ -1451,8 +1469,9 @@ function abh_library_item_payload( $row ) {
 		return null;
 	}
 	return array(
-		'entry_id'   => (int) $row['id'],
-		'tmdb'       => $row['tmdb_id'] !== '' ? (int) $row['tmdb_id'] : 0,
+		'entry_id'       => (int) $row['id'],
+		'movie_post_id'  => isset( $row['movie_post_id'] ) ? (int) $row['movie_post_id'] : 0,
+		'tmdb'           => $row['tmdb_id'] !== '' ? (int) $row['tmdb_id'] : 0,
 		'title'      => isset( $row['title'] ) ? (string) $row['title'] : '',
 		'year'       => isset( $row['year'] ) ? (string) $row['year'] : '',
 		'poster'     => isset( $row['poster'] ) ? (string) $row['poster'] : '',

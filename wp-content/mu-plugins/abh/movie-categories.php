@@ -203,44 +203,75 @@ function abh_tmdb_origin_codes( $details ) {
  *
  * @param string $name Company name.
  */
-function abh_tmdb_company_is_major( $name ) {
-	$name = strtolower( trim( (string) $name ) );
+function abh_tmdb_company_norm( $name ) {
+	$name = strtolower( html_entity_decode( trim( (string) $name ), ENT_QUOTES, 'UTF-8' ) );
 	if ( $name === '' ) {
+		return '';
+	}
+	$name = str_replace( array( '&', '+' ), ' and ', $name );
+	$name = str_replace(
+		array( 'twentieth', 'twenty-first', 'twenty first', 'warner brothers', 'bros.' ),
+		array( '20th', '21st', '21st', 'warner bros', 'bros' ),
+		$name
+	);
+	$name = preg_replace( '/[^a-z0-9]+/', ' ', $name );
+	return trim( preg_replace( '/\s+/', ' ', (string) $name ) );
+}
+
+function abh_tmdb_company_is_major( $name ) {
+	$name = abh_tmdb_company_norm( $name );
+	if ( $name === '' ) {
+		return false;
+	}
+	// Searchlight stays out: prestige Fox, not the studio tentpole list.
+	if ( strpos( $name, 'searchlight' ) !== false ) {
 		return false;
 	}
 	$needles = array(
 		'warner bros',
 		'universal pictures',
+		'universal studios',
 		'paramount pictures',
-		'walt disney pictures',
-		'walt disney productions',
+		'paramount studios',
+		'walt disney',
+		'disney pictures',
+		'disney productions',
 		'columbia pictures',
-		'20th century fox',
-		'20th century studios',
-		'metro-goldwyn-mayer',
-		'mgm',
+		'20th century',
+		'fox 2000',
+		'metro goldwyn mayer',
 		'sony pictures',
 		'marvel studios',
+		'marvel entertainment',
 		'lucasfilm',
-		'new line cinema',
+		'new line',
 		'united artists',
 		'tristar pictures',
-		'tri-star pictures',
+		'tri star pictures',
 		'orion pictures',
-		'orion',
 		'polygram',
-		'touchstone pictures',
+		'touchstone',
 		'hollywood pictures',
-		'dreamworks pictures',
-		'dreamworks skg',
+		'dreamworks',
+		'pixar',
+		'dc studios',
+		'dc films',
+		'dc entertainment',
+		'legendary pictures',
+		'legendary entertainment',
+		'amblin',
+		'skydance',
+		'screen gems',
+		'lionsgate',
+		'summit entertainment',
 	);
-	foreach ( $needles as $needle ) {
-		if ( $needle === 'mgm' || $needle === 'orion' ) {
-			if ( preg_match( '/\b' . preg_quote( $needle, '/' ) . '\b/', $name ) ) {
-				return true;
-			}
-			continue;
+	$words = array( 'mgm', 'orion', 'disney' );
+	foreach ( $words as $word ) {
+		if ( preg_match( '/\b' . preg_quote( $word, '/' ) . '\b/', $name ) ) {
+			return true;
 		}
+	}
+	foreach ( $needles as $needle ) {
 		if ( strpos( $name, $needle ) !== false ) {
 			return true;
 		}
@@ -298,7 +329,10 @@ function abh_tmdb_guess_category_slugs( $details ) {
 				break;
 			}
 		}
-		if ( $has_co && ! $has_major ) {
+		$lang   = isset( $details['original_language'] ) ? strtolower( (string) $details['original_language'] ) : '';
+		$us_en  = ( $codes && ! array_diff( $codes, array( 'US' ) ) )
+			|| ( ! $codes && ( $lang === '' || $lang === 'en' ) );
+		if ( $has_co && ! $has_major && ! $us_en ) {
 			$is_indie = true;
 		}
 	}

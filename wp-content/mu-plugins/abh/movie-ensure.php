@@ -924,8 +924,11 @@ function abh_tmdb_id_from_movie( $movie_id ) {
 	if ( (int) $id > 0 ) {
 		return (int) $id;
 	}
-	$slug = get_post_field( 'post_name', $movie_id );
-	$id   = function_exists( 'abh_normalize_tmdb_id' ) ? abh_normalize_tmdb_id( $slug ) : preg_replace( '/[^0-9]/', '', (string) $slug );
+	$slug = (string) get_post_field( 'post_name', $movie_id );
+	if ( preg_match( '/^([0-9]+)(?:-[0-9]+)?$/', $slug, $m ) ) {
+		return (int) $m[1];
+	}
+	$id = function_exists( 'abh_normalize_tmdb_id' ) ? abh_normalize_tmdb_id( $slug ) : preg_replace( '/[^0-9]/', '', $slug );
 	return (int) $id;
 }
 
