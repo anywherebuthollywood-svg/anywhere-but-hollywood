@@ -7,8 +7,14 @@ if ( ! defined( 'ABSPATH' ) ) {
  * Taste — what a member's own history says they will like next.
  *
  * The ranking is built only from what the member did on this site, strongest
- * signal first: a film they loved, a viewing logged for a film, a film added to the
+ * signal first: a film they loved, a film they saw, a film added to the
  * library, a public comment on the film, and a private note kept against it.
+ *
+ * Seeing a film is a statement of taste even when it was not enjoyed. Someone
+ * who sits through a film nobody has voted on is telling the row where to look,
+ * and they are telling it louder than someone who sat through a famous one, so
+ * the weight of a viewing rises with the obscurity of the film — see
+ * abh_taste_obscurity() and abh_taste_watched_weight().
  *
  * Relatedness between two films is not computed here. It is the fingerprint
  * score "More Like This" already uses (fb-visit.php), so a taste row and a film
@@ -30,45 +36,135 @@ if ( ! defined( 'ABSPATH' ) ) {
  */
 
 define( 'ABH_TASTE_CACHE_TTL', 12 * HOUR_IN_SECONDS );
-// Bumped whenever the payload gains or loses a field, so a row cached before the
-// change is never served in the old shape.
-define( 'ABH_TASTE_CACHE_VERSION', 22 );
+// Bumped whenever the payload gains or loses a field, or the ranking changes
+// what it would send, so a row cached before the change is never served in the
+// old shape. 26: a backfilled find now has to clear the catalog's relation gate,
+// and ties in the seed order are broken by id instead of by the sort's whim.
+define( 'ABH_TASTE_CACHE_VERSION', 26 );
 // The pool is the whole catalog, so this ceiling is a guard against a runaway
 // query rather than a sampling strategy: it truncates nothing at 473 films.
 define( 'ABH_TASTE_MAX_POOL', 1200 );
 define( 'ABH_TASTE_MAX_SEEDS', 6 );
-define( 'ABH_TASTE_MAX_AVOID', 3 );
+// Two of those six seats are kept for films seen but never hearted — see
+// abh_taste_seed_ids() for why weight alone is not enough.
+define( 'ABH_TASTE_SEEN_SEEDS', 2 );
+// A US picture keeps the benefit of a foreign co-producer only while it is
+// still a discovery: 0.5 on the obscurity scale is a hundred votes.
+define( 'ABH_TASTE_COPRO_OBSCURITY', 0.5 );
 define( 'ABH_TASTE_MAX_TOPIC_FILMS', 40 );
 define( 'ABH_TASTE_LIMIT_DEFAULT', 12 );
 
 /**
  * The weights, in one place, so the knobs are readable rather than buried.
  *
- * Loving a film is the only explicit statement of taste. Everything else is behaviour: a saved film is a
- * stated intention and is worth more than an unwatched film someone logged,
- * which may just be unfinished business. A note and a comment both say "this
- * film mattered to me", so they add to a positive weight and never turn one
- * negative — writing about a film you hated does not make you like it.
+ * Loving a film is the only explicit statement of taste. Everything else is
+ * behaviour, and the loudest of those is a viewing: a member who sat through a
+ * film has shown which shelf they reach for, and they have shown it whether or
+ * not they enjoyed the film — where a saved film is only an intention, and an
+ * intention is the cheapest thing a shelf can hold. So "saw it" outweighs
+ * "saved it", and it is worth more the more obscure the film is (see
+ * abh_taste_watched_weight()), because the obscure end of the catalog is where
+ * taste has to be looked for. A note and a comment both say "this film mattered
+ * to me", so they add to a positive weight and never turn one negative — writing
+ * about a film you hated does not make you like it.
+ *
+ * Nothing here can produce a negative weight. The site dropped star scores, so
+ * a member has no way to say they disliked a film beyond hiding it, and a
+ * hidden film is excluded rather than scored down.
  */
 function abh_taste_weights() {
 	return array(
-		'loved'       => 1.50,
-		'watchlist'   => 0.50,
-		'watched'     => 0.30,
-		'comment'     => 0.25,
-		'comment_max' => 0.50,
-		'rewatch'     => 0.12,
-		'rewatch_max' => 0.36,
-		'note'        => 0.60,
-		'note_bytes'  => 400,
-		'topic'         => 0.60,
-		'genre_topic'   => 1.20,
-		'genre_overlap' => 4.0,
-		'genre_miss'    => 0.50,
-		'topic_max'     => 4.0,
-		'text_weight'   => 1.50,
-		'dislike'       => 0.55,
+		'loved'           => 1.50,
+		'watchlist'       => 0.50,
+		'watched'         => 0.80,
+		'watched_obscure' => 0.45,
+		'comment'         => 0.25,
+		'comment_max'     => 0.50,
+		'rewatch'         => 0.12,
+		'rewatch_max'     => 0.36,
+		'note'            => 0.60,
+		'note_bytes'      => 400,
+		'topic'           => 0.60,
+		'genre_topic'     => 1.20,
+		'genre_overlap'   => 4.0,
+		'genre_miss'      => 0.50,
+		'topic_max'       => 4.0,
+		'text_weight'     => 1.50,
 	);
+}
+
+/**
+ * What "saw it" is worth for a film of this obscurity, before any note, comment
+ * or rewatch is added.
+ *
+ * Two knobs, one line: the weight a viewing carries whatever the film, and the
+ * extra it carries for a film at the far end of the obscurity scale. The top of
+ * the range is deliberately below abh_taste_weights()['loved']: seeking out an
+ * obscure film is strong evidence, but loving one is the member saying so.
+ *
+ * @param float $obscurity 0 for a film everyone has heard of, 1 for one nobody has.
+ */
+function abh_taste_watched_weight( $obscurity ) {
+	$weights   = abh_taste_weights();
+	$obscurity = max( 0.0, min( 1.0, (float) $obscurity ) );
+	return (float) $weights['watched'] + ( (float) $weights['watched_obscure'] * $obscurity );
+}
+
+/**
+ * The films the ranking is built from: six seats, two of them kept for films
+ * the member saw but never hearted.
+ *
+ * Weight alone would not carry "saw it" far enough. A member with six hearts on
+ * their shelf fills all six seats with loved films, so the films they sat
+ * through without loving them — the ones that say where they go looking — would
+ * never seed anything, and the obscurity weight would be spent on nobody. So
+ * the strongest films in the seen-not-loved tier take two seats whatever the
+ * hearts weigh, and the rest of the shelf — a love first, a film only saved
+ * after that — fills the other four. A member with no hearts at all fills every
+ * seat from the same tier; a member with nothing seen and unloved loses nothing.
+ *
+ * The order within each tier is the profile's own (weight, strongest first), so
+ * the two seats go to the most obscure of the films that were only seen.
+ *
+ * @param array $profile As built by abh_taste_profile().
+ * @return int[] Post ids, strongest first.
+ */
+function abh_taste_seed_ids( $profile ) {
+	$ordered = array_keys( (array) $profile['positives'] );
+	$films   = isset( $profile['films'] ) ? (array) $profile['films'] : array();
+	$rest    = array();
+	$seen    = array();
+	foreach ( $ordered as $id ) {
+		$facts = isset( $films[ $id ] ) ? (array) $films[ $id ] : array();
+		if ( empty( $facts['loved'] ) && ! empty( $facts['watched'] ) ) {
+			$seen[] = (int) $id;
+		} else {
+			// A love, or a film only saved: the shelf's stated wishes.
+			$rest[] = (int) $id;
+		}
+	}
+
+	$seats = (int) ABH_TASTE_MAX_SEEDS;
+	$picks = array_slice( $seen, 0, min( (int) ABH_TASTE_SEEN_SEEDS, count( $seen ), $seats ) );
+	foreach ( $rest as $id ) {
+		if ( count( $picks ) >= $seats ) {
+			break;
+		}
+		$picks[] = $id;
+	}
+	// Seats still empty mean the shelf had fewer loves than seats: the films
+	// behind the reserved two are the next best thing the member has.
+	if ( count( $picks ) < $seats ) {
+		foreach ( $seen as $id ) {
+			if ( count( $picks ) >= $seats ) {
+				break;
+			}
+			if ( ! in_array( $id, $picks, true ) ) {
+				$picks[] = $id;
+			}
+		}
+	}
+	return $picks;
 }
 
 /**
@@ -84,7 +180,10 @@ function abh_taste_library_rows( $user_id ) {
 	$table = abh_library_table();
 	$rows  = $wpdb->get_results(
 		$wpdb->prepare(
-			"SELECT id, tmdb_id, movie_post_id, rating, loved, notes, watched FROM {$table} WHERE user_id = %d",
+			// The rating column is still in the table and still holds what
+			// members scored before the site dropped stars; the ranking no
+			// longer reads it. Loving a film is a flag now.
+			"SELECT id, tmdb_id, movie_post_id, loved, notes, watched FROM {$table} WHERE user_id = %d",
 			$user_id
 		),
 		ARRAY_A
@@ -175,10 +274,10 @@ function abh_taste_text_mentions( $squashed_text, $term ) {
  * words they wrote about them.
  *
  * The vocabulary is the catalog's own: the genres and countries on the films
- * this member rated or watched. A note that says "a rainy Sunday giallo" only
- * contributes if "giallo" is a term some film they liked already carries — so
- * this reads their writing without inventing a dictionary of taste, and a word
- * the catalog has never heard of is ignored rather than misread.
+ * this member loved, saw, or saved. A note that says "a rainy Sunday giallo"
+ * only contributes if "giallo" is a term some film they liked already carries —
+ * so this reads their writing without inventing a dictionary of taste, and a
+ * word the catalog has never heard of is ignored rather than misread.
  *
  * @param array $positives post id => positive weight, strongest first.
  * @param array $texts     squashed prose from positive films (notes and comments).
@@ -250,7 +349,7 @@ function abh_taste_topics( $positives, $texts ) {
  * client: abh_taste_recommend() is the boundary, and it returns payloads built
  * by abh_taste_item_payload().
  *
- * @return array films, positives, negatives, topics, counts, signature.
+ * @return array films, positives, topics, counts, signature.
  */
 function abh_taste_profile( $user_id ) {
 	$user_id  = (int) $user_id;
@@ -276,6 +375,19 @@ function abh_taste_profile( $user_id ) {
 		}
 	}
 
+	// One meta query for the whole shelf. The weight of a viewing is read off
+	// the film's own vote count (see abh_taste_obscurity()), which is post meta,
+	// so without this the loop below would run a query per film.
+	$shelf_ids = array();
+	foreach ( $rows as $row ) {
+		if ( (int) $row['movie_post_id'] > 0 ) {
+			$shelf_ids[] = (int) $row['movie_post_id'];
+		}
+	}
+	if ( $shelf_ids ) {
+		update_meta_cache( 'post', $shelf_ids );
+	}
+
 	foreach ( $rows as $row ) {
 		$post_id = (int) $row['movie_post_id'];
 		if ( $post_id < 1 && function_exists( 'abh_library_resolve_movie_post_id' ) ) {
@@ -284,13 +396,15 @@ function abh_taste_profile( $user_id ) {
 		if ( $post_id < 1 ) {
 			continue;
 		}
-		$rating = (int) $row['rating'];
-		$loved  = ! empty( $row['loved'] ) || $rating >= 4;
+		$loved = ! empty( $row['loved'] );
 		if ( $loved ) {
 			$weight = (float) $weights['loved'];
 			$source = 'loved';
 		} elseif ( ! empty( $row['watched'] ) ) {
-			$weight = (float) $weights['watched'];
+			// Seen and not loved still says which shelf this member reaches
+			// for, and it says it loudest for the films almost nobody has
+			// voted on. The obscurity is read once per film per request.
+			$weight = abh_taste_watched_weight( abh_taste_obscurity( $post_id ) );
 			$source = 'watched';
 		} else {
 			$weight = (float) $weights['watchlist'];
@@ -325,7 +439,6 @@ function abh_taste_profile( $user_id ) {
 		if ( isset( $films[ $post_id ] ) ) {
 			if ( $weight > $films[ $post_id ]['weight'] ) {
 				$films[ $post_id ]['weight'] = round( $weight, 3 );
-				$films[ $post_id ]['rating'] = $rating;
 				$films[ $post_id ]['loved']  = $loved;
 				$films[ $post_id ]['source'] = $source;
 			}
@@ -333,7 +446,6 @@ function abh_taste_profile( $user_id ) {
 		}
 		$films[ $post_id ] = array(
 			'weight'   => round( $weight, 3 ),
-			'rating'   => $rating,
 			'loved'    => $loved,
 			'source'   => $source,
 			'watched'  => ! empty( $row['watched'] ),
@@ -342,12 +454,13 @@ function abh_taste_profile( $user_id ) {
 		);
 	}
 
+	// Everything a member can do here is a positive: the site has no star score
+	// and no dislike, so a shelf can only say "this one" more or less strongly.
 	$positives = array();
-	$negatives = array();
-	$counts    = array( 'films' => count( $films ), 'ratings' => 0, 'watchlist' => 0, 'watched' => 0, 'comments' => 0, 'notes' => 0 );
+	$counts    = array( 'films' => count( $films ), 'loved' => 0, 'watchlist' => 0, 'watched' => 0, 'comments' => 0, 'notes' => 0 );
 	foreach ( $films as $post_id => $facts ) {
 		if ( ! empty( $facts['loved'] ) ) {
-			$counts['ratings']++;
+			$counts['loved']++;
 		}
 		if ( $facts['watched'] ) {
 			$counts['watched']++;
@@ -362,12 +475,22 @@ function abh_taste_profile( $user_id ) {
 		}
 		if ( $facts['weight'] > 0 ) {
 			$positives[ $post_id ] = (float) $facts['weight'];
-		} elseif ( $facts['weight'] < 0 ) {
-			$negatives[ $post_id ] = abs( (float) $facts['weight'] );
 		}
 	}
-	arsort( $positives );
-	arsort( $negatives );
+	// Strongest first, and ties by the lower id — the tie-break the row itself
+	// already uses. arsort() would leave the order among equals to the sort,
+	// and PHP 7 does not sort stably: a shelf with sixty films at one weight
+	// put four arbitrary ones in the seed seats, so a save that had nothing to
+	// do with them reshuffled the seeds, every reason sentence, and the row.
+	uksort(
+		$positives,
+		static function ( $left, $right ) use ( $positives ) {
+			if ( abs( $positives[ $left ] - $positives[ $right ] ) > 0.0001 ) {
+				return $positives[ $left ] > $positives[ $right ] ? -1 : 1;
+			}
+			return (int) $left <=> (int) $right;
+		}
+	);
 
 	if ( $films ) {
 		// One meta query for every film about to be fingerprinted, rather than
@@ -375,8 +498,8 @@ function abh_taste_profile( $user_id ) {
 		update_meta_cache( 'post', array_keys( $films ) );
 	}
 
-	// Prose only counts for films the member liked. A note saying "I hated
-	// every minute" is attached to a low weight and cannot raise a genre.
+	// Prose only counts for films the member gave weight to: a note on a film
+	// they merely saved is not evidence of anything but curiosity.
 	$texts = array();
 	foreach ( array_keys( $positives ) as $post_id ) {
 		if ( ! empty( $note_text[ $post_id ] ) ) {
@@ -390,7 +513,6 @@ function abh_taste_profile( $user_id ) {
 	return array(
 		'films'     => $films,
 		'positives' => $positives,
-		'negatives' => $negatives,
 		'topics'    => $positives ? abh_taste_topics( $positives, $texts ) : array(),
 		'counts'    => $counts,
 		'signature' => md5( abh_taste_signature( $rows, $comments, $viewings ) ),
@@ -520,6 +642,51 @@ function abh_taste_item_is_owned( $item, $owned ) {
 	return $tmdb !== '' && isset( $owned['tmdbs'][ $tmdb ] );
 }
 
+/**
+ * Which of the films a row is holding are no longer picks?
+ *
+ * A snapshot is markup, not a query: it says what the row was when the tab last
+ * saw it, and nothing tells a tab what the journal learned since. A film saved
+ * to the Someday Stack from a phone, or from the second tab a member left open
+ * on their desktop, leaves its tile standing — and the modal replays that
+ * snapshot on the way back in, so a film already on a shelf came back as a
+ * recommendation. The row sends the films it is showing, and the server names
+ * the ones it would not send now, so the tab can let them go.
+ *
+ * A film whose page is gone is not answered here: that tile is minted on the
+ * way through instead, which is the one case where the row keeps a film the
+ * catalog no longer holds a page for.
+ *
+ * @param int   $user_id Member asking.
+ * @param int[] $ids     Movie post ids the row is showing.
+ * @return int[] The ids the row would not carry now.
+ */
+function abh_taste_stale_ids( $user_id, $ids ) {
+	$user_id = (int) $user_id;
+	if ( $user_id < 1 ) {
+		return array();
+	}
+	$owned  = abh_taste_library_owned( $user_id );
+	$hidden = array_fill_keys( abh_taste_hidden_ids( $user_id ), true );
+	$stale  = array();
+	foreach ( (array) $ids as $id ) {
+		$id = (int) $id;
+		if ( $id < 1 || isset( $stale[ $id ] ) ) {
+			continue;
+		}
+		if ( isset( $hidden[ $id ] ) || abh_taste_item_is_owned( $id, $owned ) ) {
+			$stale[ $id ] = $id;
+			continue;
+		}
+		// The site's rules are read for a page that still exists. A film whose
+		// page is gone keeps its tile, which is minted on the way through.
+		if ( 'publish' === (string) get_post_status( $id ) && ! abh_taste_fits_site( $id ) ) {
+			$stale[ $id ] = $id;
+		}
+	}
+	return array_values( $stale );
+}
+
 function abh_taste_hide( $user_id, $movie_id ) {
 	$user_id  = (int) $user_id;
 	$movie_id = (int) $movie_id;
@@ -538,8 +705,8 @@ function abh_taste_hide( $user_id, $movie_id ) {
 
 /**
  * A hash of everything the ranking reads. The cached row is reused only while
- * this matches, so a rating, a rewatch, or a newly published film is never
- * behind a stale list — no save hook has to remember to clear anything.
+ * this matches, so a love, a rewatch, a new note, or a newly published film is
+ * never behind a stale list — no save hook has to remember to clear anything.
  *
  * @param array $viewings library row id => number of logged viewings.
  */
@@ -585,34 +752,8 @@ function abh_taste_catalog_stamp() {
 }
 
 /**
- * Films that could be recommended: the catalog, not only the films that already
- * carry a writeup.
- *
- * A published movie post is a page — the pressings, the search entry, the film
- * a member opens from a row — and it stays readable while its writeup is still a
- * draft or held for a date. editorial.php already has a word for that state,
- * abh_movie_is_catalog(), so a film without a writeup is a recommendation the
- * same way it is a search result: the page exists and opens.
- *
- * The one gate left is that the page has a face: a poster the card can show, or
- * a writeup to read. A stub with neither is a card with no picture opening onto
- * nothing. The pool is the whole catalog rather than the newest few hundred
- * "More Like This" samples, since taste has no single source film to start from.
- *
- * What a recommendation promises is the page, not the prose: the url is the bare
- * permalink and the payload's writeup flag is false when the writeup is a draft
- * or held, so a film whose writeup waits is recommended as its catalog version.
- *
- * @param array $films post id => facts, the member's own library.
- * @return int[]
- */
-/**
- * Whether this film belongs in Picked for you: International, Independent, or Cult.
- *
- * Hollywood studio productions stay out even when a Cult checkbox or a UK
- * co-production would otherwise let them in. Staff categories still win for
- * everything else. If none are set, country, language, studio, and genre are
- * read from the film page so a catalog title without a checkbox can qualify.
+ * Whether the film was made by a Hollywood studio: a major production company,
+ * in English or with no language recorded.
  */
 function abh_taste_has_major_studio( $id ) {
 	$id = (int) $id;
@@ -641,6 +782,20 @@ function abh_taste_is_hollywood_studio( $id ) {
 	return true;
 }
 
+/**
+ * Whether this film belongs in Picked for you: International, Independent, or Cult.
+ *
+ * Hollywood studio productions stay out even when a Cult checkbox or a UK
+ * co-production would otherwise let them in. Staff categories still win for
+ * everything else. If none are set, country, language, studio, and genre are
+ * read from the film page so a catalog title without a checkbox can qualify.
+ *
+ * A foreign co-producer is not a passport on its own: a film whose origin
+ * country is the United States and nothing else is an American picture, and the
+ * partner countries around it are financing. Such a film qualifies the way any
+ * other US picture does — on a category an editor set or on its keywords —
+ * unless it is obscure enough that nobody has called it mainstream yet.
+ */
 function abh_taste_fits_site( $id ) {
 	$id = (int) $id;
 	if ( $id < 1 ) {
@@ -655,18 +810,65 @@ function abh_taste_fits_site( $id ) {
 	}
 	$countries = function_exists( 'abh_movie_related_country_set' ) ? abh_movie_related_country_set( $id ) : array();
 	$foreign   = function_exists( 'abh_movie_related_country_match_set' ) ? abh_movie_related_country_match_set( $countries ) : array();
+	$lang      = strtolower( trim( (string) get_post_meta( $id, 'cf_original_language', true ) ) );
+	// A US picture with a British co-producer is not world cinema. Majestic
+	// Films put a little money into Dances With Wolves, the country list came
+	// back GB and US, and the film walked in as British: the test below only
+	// asks what is left once the US is taken out, so a partner in London or
+	// Toronto passes for a passport. With the US among the countries, nobody
+	// but the Anglophone co-producers beside it, and an English (or unrecorded)
+	// language, the film has to earn its place on its keywords like a US one.
+	if ( $foreign && ( $lang === '' || $lang === 'en' ) ) {
+		$us = isset( $countries['US'] ) || isset( $countries['us'] )
+			|| isset( $countries['united states'] ) || isset( $countries['united states of america'] );
+		$rest = array_map( 'strtolower', array_map( 'strval', array_keys( $foreign ) ) );
+		$anglophone = array(
+			'gb', 'uk', 'ca', 'au', 'ie', 'nz',
+			'united kingdom', 'great britain', 'england', 'scotland', 'wales',
+			'canada', 'australia', 'ireland', 'new zealand',
+		);
+		if ( $us && ! array_diff( $rest, $anglophone ) ) {
+			$foreign = array();
+		}
+	}
+	// A US picture is a US picture, whatever money came with it. Dentsu and Big
+	// Talk stand beside the US in Scott Pilgrim's country list, so the film
+	// walked in as world cinema on a co-financing credit — and a studio picture
+	// is the one thing a pick cannot be. The difference between a partner and a
+	// passport is the origin country: when the US is the whole of it, the other
+	// countries are financing rather than authorship, and the film is judged on
+	// its keywords like any other American picture. The exception is a film
+	// nobody has had the chance to call mainstream yet: under
+	// ABH_TASTE_COPRO_OBSCURITY the credit still stands, because a discovery is
+	// a discovery whatever paid for it.
+	if ( $foreign && ( $lang === '' || $lang === 'en' ) ) {
+		$origin = array_values(
+			array_filter(
+				array_map(
+					'trim',
+					preg_split( '/\s*,\s*/', strtolower( trim( (string) get_post_meta( $id, 'cf_origin_country', true ) ) ) )
+				)
+			)
+		);
+		$us_alone = 1 === count( $origin )
+			&& in_array( $origin[0], array( 'us', 'united states', 'united states of america' ), true );
+		if ( $us_alone && abh_taste_obscurity( $id ) < ABH_TASTE_COPRO_OBSCURITY ) {
+			$foreign = array();
+		}
+	}
 	if ( $foreign ) {
 		return true;
 	}
-	$lang = strtolower( trim( (string) get_post_meta( $id, 'cf_original_language', true ) ) );
 	if ( $lang !== '' && $lang !== 'en' ) {
 		return true;
 	}
 	$blob = strtolower(
 		(string) get_post_meta( $id, 'cf_genres', true ) . ' ' . (string) get_post_meta( $id, 'cf_keywords', true )
 	);
+	// Whole words: "Culture Clash" is a keyword on Dances With Wolves, and
+	// "cult" sitting inside it was enough to pass a studio Western off as cult.
 	foreach ( array( 'cult', 'exploitation', 'grindhouse', 'giallo', 'midnight movie', 'b movie', 'b-movie' ) as $needle ) {
-		if ( strpos( $blob, $needle ) !== false ) {
+		if ( preg_match( '/\b' . preg_quote( $needle, '/' ) . '\b/', $blob ) ) {
 			return true;
 		}
 	}
@@ -681,6 +883,169 @@ function abh_taste_fits_site( $id ) {
 	return false;
 }
 
+/**
+ * Does the catalog file this film under Cult?
+ *
+ * The one lean signal worth trusting. A keyword is a guess — the same word that
+ * let a studio Western in as cult — while a category is a judgement an editor
+ * made and can be argued with. A film pulled in from TMDB has no terms yet,
+ * which is why the backfill falls back to the lean of the seed that surfaced it.
+ */
+function abh_taste_is_cult( $id ) {
+	$id = (int) $id;
+	if ( $id < 1 || ! function_exists( 'abh_movie_core_category_slugs_for' ) ) {
+		return false;
+	}
+	return in_array( 'cult', (array) abh_movie_core_category_slugs_for( $id ), true );
+}
+
+/**
+ * How obscure a film is, from its TMDB vote count: 0 for a film everybody has
+ * heard of, 1 for a film nobody has voted on at all.
+ *
+ * Votes are the only popularity reading the catalog keeps (cf_vote_count, saved
+ * on every film fetched from TMDB — 1032 of the 1034 published films carry
+ * one), and they are not linear: the gap between 3 votes and 30 is a bigger
+ * change in obscurity than the gap between 3,000 and 30,000. So the reading is
+ * logarithmic, and calibrated on this catalog: a quarter of the films sit under
+ * 33 votes, the median is 144, and the top tenth is above 1,900. Ten thousand
+ * votes is the top of the scale, where a film reads as mainstream rather than
+ * obscure, which is also where a Hollywood picture would sit if it ever got
+ * past abh_taste_fits_site().
+ *
+ * @param int $votes TMDB vote count.
+ * @return float Between 0 and 1.
+ */
+function abh_taste_obscurity_for_votes( $votes ) {
+	$votes = (int) $votes;
+	if ( $votes < 1 ) {
+		// No votes at all is as obscure as the scale goes: 10^0 is 1 vote, and
+		// a film under that is a film with nothing recorded.
+		return 1.0;
+	}
+	return max( 0.0, min( 1.0, 1.0 - ( log10( (float) $votes ) / 4.0 ) ) );
+}
+
+/**
+ * The obscurity of a film in this catalog, cached for the request.
+ *
+ * A film with no vote count has no answer — it was never fetched from TMDB —
+ * and the two candidate defaults are not equal: an editor filing a film under
+ * Cult is evidence of obscurity by itself, while anything else is scored down
+ * the middle rather than assumed famous.
+ */
+function abh_taste_obscurity( $id ) {
+	static $known = array();
+	$id = (int) $id;
+	if ( $id < 1 ) {
+		return 0.5;
+	}
+	if ( isset( $known[ $id ] ) ) {
+		return $known[ $id ];
+	}
+	$votes = trim( (string) get_post_meta( $id, 'cf_vote_count', true ) );
+	if ( $votes === '' || ! is_numeric( $votes ) ) {
+		$known[ $id ] = abh_taste_is_cult( $id ) ? 0.7 : 0.5;
+		return $known[ $id ];
+	}
+	$known[ $id ] = abh_taste_obscurity_for_votes( (int) $votes );
+	return $known[ $id ];
+}
+
+/**
+ * How much of the catalog is cult.
+ *
+ * The baseline a member's own share is read against: about one film in six. A
+ * member whose shelf looks like the catalog is not leaning anywhere, so their
+ * row should not swing on the difference. Held for the cache window because it
+ * only moves when an editor files something, and the reading wants to be steady
+ * between two rows built an hour apart.
+ */
+function abh_taste_catalog_cult_share() {
+	$share = get_transient( 'abh_taste_cult_share' );
+	if ( is_numeric( $share ) ) {
+		return (float) $share;
+	}
+	$share = 0.5;
+	$total = (int) wp_count_posts( 'movie' )->publish;
+	$tax   = function_exists( 'abh_movie_category_taxonomy' ) ? abh_movie_category_taxonomy() : 'movie_category';
+	$term  = $tax ? get_term_by( 'slug', 'cult', $tax ) : false;
+	if ( $total > 0 && $term instanceof WP_Term ) {
+		$share = max( 0.0, min( 1.0, (int) $term->count / $total ) );
+	}
+	set_transient( 'abh_taste_cult_share', $share, ABH_TASTE_CACHE_TTL );
+	return (float) $share;
+}
+
+/**
+ * The share of this member's row that should lean cult.
+ *
+ * Read off the films they gave most weight to — the top forty, the same slice
+ * the topics are read from — and smoothed toward the catalog's own share with
+ * four films of ballast, so a member with seven films on their shelf is not
+ * filed as a cult obsessive on the strength of one midnight movie.
+ *
+ * Clamped to a quarter at each end. Someone who has never marked a cult film
+ * still gets one in four, and someone who lives in them still gets three in
+ * four, because a row that only agrees with a member has stopped showing them
+ * anything. That clamp is the variety rule that replaces a hard half-and-half:
+ * the mix follows the shelf, inside limits the site still recognises.
+ *
+ * @return float Between 0.25 and 0.75.
+ */
+function abh_taste_cult_ratio( $profile ) {
+	$films = array();
+	if ( isset( $profile['positives'] ) && is_array( $profile['positives'] ) ) {
+		$films = array_slice( array_keys( $profile['positives'] ), 0, ABH_TASTE_MAX_TOPIC_FILMS );
+	}
+	$cult = 0;
+	foreach ( $films as $id ) {
+		if ( abh_taste_is_cult( (int) $id ) ) {
+			$cult++;
+		}
+	}
+	$ballast = 4;
+	$ratio   = ( $cult + $ballast * abh_taste_catalog_cult_share() ) / ( count( $films ) + $ballast );
+	return max( 0.25, min( 0.75, $ratio ) );
+}
+
+/**
+ * How many cult films are on this row already.
+ *
+ * @param array $items Payload items, as built by abh_taste_rank().
+ */
+function abh_taste_cult_in( $items ) {
+	$cult = 0;
+	foreach ( (array) $items as $item ) {
+		if ( isset( $item['id'] ) && abh_taste_is_cult( (int) $item['id'] ) ) {
+			$cult++;
+		}
+	}
+	return $cult;
+}
+
+/**
+ * Films that could be recommended: the catalog, not only the films that already
+ * carry a writeup.
+ *
+ * A published movie post is a page — the pressings, the search entry, the film
+ * a member opens from a row — and it stays readable while its writeup is still a
+ * draft or held for a date. editorial.php already has a word for that state,
+ * abh_movie_is_catalog(), so a film without a writeup is a recommendation the
+ * same way it is a search result: the page exists and opens.
+ *
+ * The one gate left is that the page has a face: a poster the card can show, or
+ * a writeup to read. A stub with neither is a card with no picture opening onto
+ * nothing. The pool is the whole catalog rather than the newest few hundred
+ * "More Like This" samples, since taste has no single source film to start from.
+ *
+ * What a recommendation promises is the page, not the prose: the url is the bare
+ * permalink and the payload's writeup flag is false when the writeup is a draft
+ * or held, so a film whose writeup waits is recommended as its catalog version.
+ *
+ * @param array $films post id => facts, the member's own library.
+ * @return int[]
+ */
 function abh_taste_candidates( $films ) {
 	$user_id = get_current_user_id();
 	$owned   = abh_taste_library_owned( $user_id );
@@ -782,9 +1147,9 @@ function abh_taste_has_writeup( $id ) {
 
 /**
  * Why this film is here. Only facts the member already knows about themselves:
- * a rating they gave, a viewing they logged, a library entry they added. The
- * private note never becomes a sentence — at most it moves a genre up, and the
- * genre is named, not the note.
+ * a film they loved, a film they saw, a film they saved. The private note never
+ * becomes a sentence — at most it moves a genre up, and the genre is named, not
+ * the note.
  */
 function abh_taste_reason_for( $facts, $title ) {
 	$title = trim( (string) $title );
@@ -801,34 +1166,55 @@ function abh_taste_reason_for( $facts, $title ) {
 }
 
 /**
- * Rank the pool against the member's strongest films.
+ * Score films against the member's seeds.
  *
- * Each candidate is scored against the seeds with the same fingerprint score a
- * film page uses, weighted by how strongly the member liked each seed. Films
- * they rated one or two stars are scored the same way and subtracted — the three
- * strongest dislikes, so one bad night cannot outvote six good ones — and a
- * disliked director pushes his other films down rather than merely failing to
- * push anything up.
+ * The one scorer both surfaces read: abh_taste_rank() builds the Picks row
+ * from it, and Conjure asks it to break a tie between the films its mood
+ * filters count as equally relevant. Each film is read as a fingerprint and
+ * compared with the six seeds abh_taste_seed_ids() chose — the fingerprint
+ * score, a nudge for a shared genre and a miss penalty when two films have
+ * genres but none in common, all weighted by how strongly the member
+ * committed to each seed — plus the topics they wrote about in a note or a
+ * comment. Nothing is subtracted: the site has no star score and no dislike.
  *
- * The pool includes films with no writeup (see abh_taste_candidates()); when two
- * films score exactly the same the one with a writeup to read comes first.
+ * A film that shares nothing with any seed, or scores below one, is left out
+ * rather than ranked last, so a caller can read the answer as the films this
+ * member's taste actually reaches.
  *
- * @return array ranked items, already in the payload shape.
+ * @param array $profile    As built by abh_taste_profile().
+ * @param int[] $candidates Post ids to score.
+ * @return array post id => array( 'id', 'score', 'seed', 'topic', 'writeup' )
  */
-function abh_taste_rank( $profile, $limit ) {
-	$limit = max( 1, (int) $limit );
-	if ( empty( $profile['positives'] ) ) {
+function abh_taste_score_ids( $profile, $candidates ) {
+	$ids = array();
+	foreach ( (array) $candidates as $candidate_id ) {
+		$candidate_id = (int) $candidate_id;
+		if ( $candidate_id > 0 ) {
+			$ids[ $candidate_id ] = $candidate_id;
+		}
+	}
+	if ( ! $ids || empty( $profile['positives'] ) ) {
 		return array();
 	}
+	// The fingerprint reads twelve meta keys per film, so they are primed
+	// together rather than one query at a time.
+	_prime_post_caches( array_values( $ids ), true, false );
+
 	$weights    = abh_taste_weights();
-	$seeds      = array_slice( $profile['positives'], 0, ABH_TASTE_MAX_SEEDS, true );
-	$candidates = abh_taste_candidates( $profile['films'] );
-	if ( ! $candidates ) {
+	// Six films carry the ranking, two of them seen and never hearted, so the
+	// seats are filled by abh_taste_seed_ids() rather than by weight alone.
+	$seeds      = array();
+	foreach ( abh_taste_seed_ids( $profile ) as $seed_id ) {
+		if ( isset( $profile['positives'][ $seed_id ] ) ) {
+			$seeds[ (int) $seed_id ] = (float) $profile['positives'][ $seed_id ];
+		}
+	}
+	if ( ! $seeds ) {
 		return array();
 	}
 
 	$fingerprints = array();
-	foreach ( $candidates as $id ) {
+	foreach ( $ids as $id ) {
 		$fingerprints[ $id ] = abh_movie_related_fingerprint( $id );
 	}
 	$df     = abh_movie_related_df( $fingerprints );
@@ -841,10 +1227,6 @@ function abh_taste_rank( $profile, $limit ) {
 		foreach ( array_keys( $union ) as $kind ) {
 			$union[ $kind ] += abh_movie_related_fp_set( $seed_fp[ (int) $seed_id ], $kind );
 		}
-	}
-	$avoid = array();
-	foreach ( array_keys( array_slice( $profile['negatives'], 0, ABH_TASTE_MAX_AVOID, true ) ) as $neg_id ) {
-		$avoid[ (int) $neg_id ] = abh_movie_related_fingerprint( (int) $neg_id );
 	}
 
 	$scored = array();
@@ -886,12 +1268,6 @@ function abh_taste_rank( $profile, $limit ) {
 				$best_seed = (int) $seed_id;
 			}
 		}
-		foreach ( $avoid as $neg_id => $neg ) {
-			$value = abh_movie_related_fingerprint_score( $neg, $fp, $df, $corpus );
-			if ( $value >= 1 ) {
-				$score -= $value * (float) $profile['negatives'][ $neg_id ] * (float) $weights['dislike'];
-			}
-		}
 
 		$bonus = 0.0;
 		$topic = '';
@@ -918,7 +1294,7 @@ function abh_taste_rank( $profile, $limit ) {
 		if ( $score < 1 || $best_seed < 1 ) {
 			continue;
 		}
-		$scored[] = array(
+		$scored[ (int) $id ] = array(
 			'id'      => (int) $id,
 			'score'   => $score,
 			'seed'    => $best_seed,
@@ -926,6 +1302,41 @@ function abh_taste_rank( $profile, $limit ) {
 			'writeup' => abh_taste_has_writeup( $id ),
 		);
 	}
+	return $scored;
+}
+
+/**
+ * Rank the pool against the member's strongest films.
+ *
+ * Each candidate is scored against the seeds with the same fingerprint score a
+ * film page uses, weighted by how strongly the member committed to each seed:
+ * loved first, then seen, then only saved (see abh_taste_weights()). A seed
+ * that was merely seen still pulls, and one seen in the obscure end of the
+ * catalog pulls hardest of all. The seeds are chosen by abh_taste_seed_ids(),
+ * which keeps two of its six seats for films seen and never hearted.
+ *
+ * Nothing is subtracted. The site has no star score and no dislike, so a shelf
+ * is a list of films a member chose, and the only way to say "not this one" is
+ * to take the film off the shelf — which keeps it out of the pool rather than
+ * pushing its neighbours down.
+ *
+ * The pool includes films with no writeup (see abh_taste_candidates()); when two
+ * films score exactly the same the one with a writeup to read comes first. The
+ * scoring itself is abh_taste_score_ids(), which Conjure reads as well, so both
+ * surfaces agree about what this member likes.
+ *
+ * @return array ranked items, already in the payload shape.
+ */
+function abh_taste_rank( $profile, $limit ) {
+	$limit = max( 1, (int) $limit );
+	if ( empty( $profile['positives'] ) ) {
+		return array();
+	}
+	$candidates = abh_taste_candidates( $profile['films'] );
+	if ( ! $candidates ) {
+		return array();
+	}
+	$scored = array_values( abh_taste_score_ids( $profile, $candidates ) );
 
 	usort(
 		$scored,
@@ -1064,7 +1475,7 @@ function abh_taste_item_payload( $id, $score, $reasons ) {
  * answer, and the REST route has no user parameter to try.
  *
  * The cache is keyed by the member and validated by abh_taste_signature(), so
- * a rating saved a second ago is never behind a stale list and no save hook has
+ * a love saved a second ago is never behind a stale list and no save hook has
  * to remember to clear it.
  */
 function abh_taste_recommend( $user_id, $limit = ABH_TASTE_LIMIT_DEFAULT, $fresh = false, $allow_tmdb = false ) {
@@ -1072,7 +1483,7 @@ function abh_taste_recommend( $user_id, $limit = ABH_TASTE_LIMIT_DEFAULT, $fresh
 	$limit   = max( 1, min( 48, (int) $limit ) );
 	$blank   = array(
 		'items'   => array(),
-		'signals' => array( 'films' => 0, 'ratings' => 0, 'watchlist' => 0, 'watched' => 0, 'comments' => 0, 'notes' => 0 ),
+		'signals' => array( 'films' => 0, 'loved' => 0, 'watchlist' => 0, 'watched' => 0, 'comments' => 0, 'notes' => 0 ),
 		'basis'   => 'none',
 		'cached'  => false,
 	);
@@ -1124,27 +1535,57 @@ function abh_taste_recommend( $user_id, $limit = ABH_TASTE_LIMIT_DEFAULT, $fresh
 		}
 	}
 
+	// How much of the row should lean cult, read off the member's own shelf.
+	$ratio  = ( $allow_tmdb || count( $items ) < $limit ) ? abh_taste_cult_ratio( $profile ) : 0.5;
+	$ranked = array();
 	if ( count( $items ) < $limit ) {
-		$ranked = array();
-		foreach ( abh_taste_rank( $profile, 48 ) as $item ) {
+		// Three times the row, so the mix can reach past a run of one flavour:
+		// the films a shelf is short of are usually there, just below the cut,
+		// and a row of thirty-six is no reason to look at only thirty-six films.
+		// Three because the clamp asks for three quarters of a row of cult for a
+		// member whose catalog is mostly prestige, and a minority flavour needs
+		// the depth to be found.
+		foreach ( abh_taste_rank( $profile, $limit * 3 ) as $item ) {
 			if ( $keep( $item ) ) {
 				$ranked[] = $item;
 			}
 		}
-		$items = $ranked;
+		$items = abh_taste_mix( $ranked, $limit, $ratio );
 	}
-	if ( $allow_tmdb && count( $items ) < $limit ) {
+	// A row can be full and still be short of a flavour. The seats the mix could
+	// not fill from the catalog are filled from TMDB, and the row makes room for
+	// them out of the flavour it has too much of — the mix is what the member's
+	// own shelf asked for, not a garnish on the end of a row that ignored it.
+	$short_cult = $allow_tmdb ? (int) round( $ratio * $limit ) - abh_taste_cult_in( $items ) : 0;
+	if ( $allow_tmdb && ( count( $items ) < $limit || $short_cult > 0 ) ) {
 		$have = array();
 		foreach ( $items as $item ) {
 			if ( ! empty( $item['id'] ) ) {
 				$have[ (int) $item['id'] ] = true;
 			}
 		}
-		foreach ( abh_taste_tmdb_backfill( $profile, $user_id, $have, $limit - count( $items ) ) as $item ) {
+		// Empty seats first: they cost the row nothing. Only a row that is
+		// already full trades a film it has for one in the right flavour.
+		$want  = count( $items ) < $limit ? $limit - count( $items ) : $short_cult;
+		$found = array();
+		foreach ( abh_taste_tmdb_backfill( $profile, $user_id, $have, $want, min( $short_cult, $want ) ) as $item ) {
 			if ( $keep( $item ) ) {
-				$items[] = $item;
+				$found[] = $item;
 			}
 		}
+		if ( $found ) {
+			$over = count( $items ) + count( $found ) - $limit;
+			if ( $over > 0 ) {
+				$items = abh_taste_make_room( $items, $over, $short_cult > 0 );
+			}
+			$items = array_merge( $items, $found );
+		}
+	}
+	// The ranked films the mix trimmed ride behind the row: they are what the
+	// cache hands out when a member asks for more, and a film left out of the
+	// mix is not the same as a film rejected.
+	if ( $ranked ) {
+		$items = array_merge( $items, $ranked );
 	}
 	$items = abh_taste_unique_items( $items );
 	$basis = $items ? 'taste' : 'none';
@@ -1208,11 +1649,267 @@ function abh_taste_tmdb_row_fits( $row ) {
 	return $lang !== 'en';
 }
 
-function abh_taste_tmdb_backfill( $profile, $user_id, $have_ids, $need ) {
-	$need = max( 0, (int) $need );
-	$out  = array();
-	if ( $need < 1 || ! function_exists( 'abh_beyond_tmdb_similar_rows' ) || ! function_exists( 'abh_ensure_movie_page_from_tmdb' ) ) {
-		return $out;
+/**
+ * Cult or prestige, for mixing what TMDB sends in.
+ *
+ * Compose offers the same two words as a lean on the suggestion list, and
+ * abh_claude_suggestion_rank() reads prestige as "no cult marker", so the two
+ * agree: cult is a marker, prestige is its absence.
+ *
+ * The film's own marker is read off the TMDB payload, with the vocabulary the
+ * catalog already uses to decide the Cult category
+ * (abh_tmdb_guess_category_slugs()) rather than off terms, because a film
+ * pulled in by a pick has no writeup and so no categories yet. That test alone
+ * is thin: TMDB keywords name a midnight movie about as often as they name its
+ * lead actor, so a payload with no marker falls back to the lean of the seed
+ * that surfaced it — the film the member loved, which the catalog has already
+ * judged. A prestige seed with a cult-keyword find still counts as cult: the
+ * film's own marker wins over where it was found.
+ *
+ * @param array  $details   TMDB movie payload, with `keywords` appended.
+ * @param string $seed_lean 'cult' or 'prestige', the seed's verdict.
+ * @return string 'cult' or 'prestige'.
+ */
+function abh_taste_tmdb_lean( $details, $seed_lean = '' ) {
+	$fallback = $seed_lean === 'cult' ? 'cult' : 'prestige';
+	if ( ! is_array( $details ) || ! function_exists( 'abh_tmdb_keyword_names' ) ) {
+		return $fallback;
+	}
+	$words = abh_tmdb_keyword_names( $details );
+	if ( ! $words ) {
+		return $fallback;
+	}
+	foreach ( array( 'cult film', 'cult classic', 'midnight movie', 'exploitation', 'grindhouse', 'giallo', 'camp', 'b movie', 'b-movie' ) as $needle ) {
+		if ( in_array( $needle, $words, true ) ) {
+			return 'cult';
+		}
+	}
+	return $fallback;
+}
+
+/**
+ * Which flavour the batch is owed next.
+ *
+ * Each side is measured against the places it should have taken by now, and the
+ * one further behind goes next: an even split gives strict alternation, and a
+ * quarter of cult gives one cult film to every three prestige ones, wherever in
+ * the row they fall. A dead heat goes to cult at an even split and to prestige
+ * below it, so an even batch still opens on cult the way it always has while a
+ * lopsided one does not round itself up.
+ *
+ * @param int   $cult       Cult films placed so far.
+ * @param int   $prestige   Prestige films placed so far.
+ * @param float $cult_ratio Share of the batch that should lean cult.
+ * @return string 'cult' or 'prestige'.
+ */
+function abh_taste_lean_behind( $cult, $prestige, $cult_ratio ) {
+	$places        = $cult + $prestige + 1;
+	$cult_owed     = $cult_ratio * $places - $cult;
+	$prestige_owed = ( 1 - $cult_ratio ) * $places - $prestige;
+	if ( abs( $cult_owed - $prestige_owed ) < 0.0001 ) {
+		return $cult_ratio >= 0.5 ? 'cult' : 'prestige';
+	}
+	return $cult_owed > $prestige_owed ? 'cult' : 'prestige';
+}
+
+/**
+ * Cult, prestige, cult, prestige … so a batch reads as a mix rather than one
+ * run of each flavour.
+ *
+ * The order follows the share asked for rather than an even split: a row being
+ * topped up for a member whose shelf is mostly prestige should not open on the
+ * one midnight movie found for it and then run the rest in a block. Whichever
+ * side runs out, the other fills what is left.
+ *
+ * @param array $found      lean => items, in discovery order.
+ * @param int   $need       How many to return.
+ * @param float $cult_ratio Share of the batch that should lean cult.
+ * @return array
+ */
+function abh_taste_interleave( $found, $need, $cult_ratio = 0.5 ) {
+	$need       = max( 0, (int) $need );
+	$cult_ratio = max( 0.0, min( 1.0, (float) $cult_ratio ) );
+	$out        = array();
+	$cult       = 0;
+	while ( count( $out ) < $need ) {
+		$have_cult     = ! empty( $found['cult'] );
+		$have_prestige = ! empty( $found['prestige'] );
+		if ( ! $have_cult && ! $have_prestige ) {
+			break;
+		}
+		$lean = 'prestige';
+		if ( $have_cult && ( ! $have_prestige || 'cult' === abh_taste_lean_behind( $cult, count( $out ) - $cult, $cult_ratio ) ) ) {
+			$lean = 'cult';
+		}
+		$out[] = array_shift( $found[ $lean ] );
+		if ( 'cult' === $lean ) {
+			$cult++;
+		}
+	}
+	return $out;
+}
+
+/**
+ * Take a row's worth of ranked films, held to the member's mix.
+ *
+ * The ranking answers "more like the films they love" and knows nothing about
+ * flavour, which is why a member's row comes back nearly all cult or nearly all
+ * prestige for no better reason than how the fingerprints fell. So the seats are
+ * counted as the row is built: a share reserved for cult, the rest for prestige,
+ * score order inside each. Whichever side runs out of films first, the other
+ * takes the empty seats — the mix trims the row's flavour, never its length.
+ *
+ * @param array $items      Ranked items, best first.
+ * @param int   $limit      Row length.
+ * @param float $cult_ratio Share of the row that should lean cult.
+ * @return array
+ */
+function abh_taste_mix( $items, $limit, $cult_ratio ) {
+	$items = is_array( $items ) ? array_values( $items ) : array();
+	$limit = max( 0, (int) $limit );
+	if ( $limit < 1 || ! $items ) {
+		return array();
+	}
+	$cult_ratio = max( 0.0, min( 1.0, (float) $cult_ratio ) );
+	$cult_seats = (int) round( $cult_ratio * $limit );
+	$seats      = array( 'cult' => $cult_seats, 'prestige' => $limit - $cult_seats );
+	$taken      = array( 'cult' => 0, 'prestige' => 0 );
+	$keep       = array();
+	$spare      = array();
+	foreach ( $items as $at => $item ) {
+		$id   = isset( $item['id'] ) ? (int) $item['id'] : 0;
+		$lean = abh_taste_is_cult( $id ) ? 'cult' : 'prestige';
+		if ( $taken[ $lean ] < $seats[ $lean ] ) {
+			$keep[ $at ] = $item;
+			$taken[ $lean ]++;
+		} else {
+			$spare[ $at ] = $item;
+		}
+	}
+	foreach ( $spare as $at => $item ) {
+		if ( count( $keep ) >= $limit ) {
+			break;
+		}
+		$keep[ $at ] = $item;
+	}
+	ksort( $keep );
+	return array_slice( array_values( $keep ), 0, $limit );
+}
+
+/**
+ * Drop films from the end of a row, from the flavour the row has too much of.
+ *
+ * The weakest titles give way, but only the ones on the wrong side of the mix:
+ * a row being topped up with cult films should lose prestige for them rather
+ * than lose cult films it already had. If the row is somehow all one flavour and
+ * that flavour is the short one, the tail goes anyway — a shorter row is worse
+ * than an imperfect mix, and the caller only asks for this to make room.
+ *
+ * @param array $items      Row items, best first.
+ * @param int   $over       How many to drop.
+ * @param bool  $short_cult Whether the row is short of cult.
+ * @return array
+ */
+function abh_taste_make_room( $items, $over, $short_cult ) {
+	$items = array_values( (array) $items );
+	$over  = max( 0, (int) $over );
+	if ( $over < 1 || ! $items ) {
+		return $items;
+	}
+	$drop = array();
+	$last = count( $items ) - 1;
+	for ( $at = $last; $at >= 0 && count( $drop ) < $over; $at-- ) {
+		$id = isset( $items[ $at ]['id'] ) ? (int) $items[ $at ]['id'] : 0;
+		if ( abh_taste_is_cult( $id ) === (bool) $short_cult ) {
+			continue;
+		}
+		$drop[ $at ] = true;
+	}
+	for ( $at = $last; $at >= 0 && count( $drop ) < $over; $at-- ) {
+		$drop[ $at ] = true;
+	}
+	$out = array();
+	foreach ( $items as $at => $item ) {
+		if ( ! isset( $drop[ $at ] ) ) {
+			$out[] = $item;
+		}
+	}
+	return $out;
+}
+
+/**
+ * Is this TMDB find a neighbour of the seed that surfaced it?
+ *
+ * The backfill asks TMDB what is similar to a seed, and TMDB's answer is a
+ * guess: its `recommendations` list for a 2007 American comedy will happily
+ * offer a 1991 Yugoslav one, and `similar` is looser still. The find is then
+ * minted, given a tile and dressed in the seed's own sentence — "Because you
+ * loved Waitress (2007)" — which is a claim about the member's taste, so it has
+ * to be true. It is held to the test the catalog row already uses: a shared
+ * collection, one shared person in any credit, or two shared terms across
+ * genres and countries. One shared genre is not a relationship; that is what
+ * made a Yugoslav comedy a neighbour of a Southern diner.
+ *
+ * The gate is read, not the score: the caller has no corpus for idf here, and
+ * how close a neighbour is only decides its place in a row this batch does not
+ * set.
+ *
+ * @param int   $seed_id  The member's film the batch was drawn from.
+ * @param int   $movie_id The minted catalog page for the find.
+ * @param array $seed_fp  The seed's fingerprint, when the caller already has it.
+ */
+function abh_taste_backfill_relates( $seed_id, $movie_id, $seed_fp = array() ) {
+	$seed_id  = (int) $seed_id;
+	$movie_id = (int) $movie_id;
+	if ( $seed_id < 1 || $movie_id < 1 ) {
+		return false;
+	}
+	if ( ! function_exists( 'abh_movie_related_affinity' ) || ! function_exists( 'abh_movie_related_fingerprint' ) ) {
+		// Nothing to test with: taking the find is the old behaviour, and a
+		// missing helper is not a reason to empty the row.
+		return true;
+	}
+	$seed = is_array( $seed_fp ) && $seed_fp ? $seed_fp : abh_movie_related_fingerprint( $seed_id );
+	$affinity = abh_movie_related_affinity( $seed, abh_movie_related_fingerprint( $movie_id ) );
+	return ! empty( $affinity['match'] );
+}
+
+/**
+ * Films from TMDB, to top a row up when the catalog cannot fill it.
+ *
+ * Two things keep the batch from reading as one long film. A seed may only
+ * supply so many before the next one gets its turn — the catalog's own row is
+ * mixed the same way, because the failure that looks like "no variety" is a row
+ * filled from two of a member's favourites. And the lean is interleaved, so cult
+ * and prestige are mixed down the row rather than arriving in blocks.
+ *
+ * The caller also says which flavour the row is short of, and that moves two
+ * things: the queue opens on the seeds of that flavour, since the lists are read
+ * in order and the payload budget runs out from the bottom, and those seeds are
+ * allowed more films each, so a row short of cult is not filled evenly by the
+ * seeds the catalog already called prestige. It is a pull, not a promise — a
+ * similar list is whatever TMDB has, and a film's flavour is not known until its
+ * payload is read. A batch that cannot find the flavour comes back mixed as it
+ * is rather than short, and the row's length is never traded for its mix.
+ *
+ * @param array      $profile   Member's taste profile.
+ * @param int        $user_id   Member.
+ * @param array      $have_ids  Films already on the row, to keep off it.
+ * @param int        $need      How many films are missing.
+ * @param int|null   $want_cult How many of them should lean cult, if they can;
+ *                              null for no preference.
+ * @return array Items, cult and prestige mixed.
+ */
+function abh_taste_tmdb_backfill( $profile, $user_id, $have_ids, $need, $want_cult = null ) {
+	$need      = max( 0, (int) $need );
+	$want_cult = null === $want_cult ? null : max( 0, min( $need, (int) $want_cult ) );
+	if (
+		$need < 1
+		|| ! function_exists( 'abh_beyond_tmdb_similar_rows' )
+		|| ! function_exists( 'abh_ensure_movie_page_from_tmdb' )
+		|| ! function_exists( 'abh_tmdb_movie_payload' )
+	) {
+		return array();
 	}
 	$owned = abh_taste_library_owned( $user_id );
 	$skip  = array();
@@ -1225,7 +1922,17 @@ function abh_taste_tmdb_backfill( $profile, $user_id, $have_ids, $need ) {
 	foreach ( abh_taste_hidden_ids( $user_id ) as $id ) {
 		$skip[ (int) $id ] = true;
 	}
+	// Skipping a hidden film by its TMDB id, before any payload is fetched,
+	// keeps the search allowance for films that could actually be taken: a
+	// member who has dismissed a couple of hundred picks would otherwise walk
+	// their own hidden list on every refill and come back with nothing new.
 	$skip_tmdb = isset( $owned['tmdbs'] ) ? $owned['tmdbs'] : array();
+	foreach ( array_keys( $skip ) as $skip_id ) {
+		$skip_tmdb_id = abh_taste_movie_tmdb( (int) $skip_id );
+		if ( $skip_tmdb_id !== '' ) {
+			$skip_tmdb[ $skip_tmdb_id ] = $skip_tmdb_id;
+		}
+	}
 	$seeds     = array();
 	foreach ( array( 'positives', 'films' ) as $bucket ) {
 		if ( empty( $profile[ $bucket ] ) || ! is_array( $profile[ $bucket ] ) ) {
@@ -1236,14 +1943,82 @@ function abh_taste_tmdb_backfill( $profile, $user_id, $have_ids, $need ) {
 		}
 	}
 	$seeds = array_slice( array_values( $seeds ), 0, 16 );
-	$seen  = array();
-	$later = array();
-	$take  = static function ( $row ) use ( &$out, &$skip, &$skip_tmdb, $need, $owned ) {
-		if ( count( $out ) >= $need ) {
-			return;
+	// The relation gate below reads twelve meta keys of the seed and of every
+	// film TMDB offers. Priming the seeds costs one query for the batch; the
+	// fingerprints themselves are held in $seed_fp, one per seed, so a batch of
+	// forty finds does not read its seeds forty times.
+	if ( $seeds ) {
+		update_meta_cache( 'post', $seeds );
+	}
+	$seed_fp = array();
+
+	// Each seed is already judged by the catalog, so its Cult category is the
+	// one lean signal that is reliable this far upstream. A seed with no
+	// categories yet counts as prestige until an editor marks it.
+	$seed_leans = array( 'cult' => array(), 'prestige' => array() );
+	foreach ( $seeds as $seed_id ) {
+		$lean = abh_taste_is_cult( (int) $seed_id ) ? 'cult' : 'prestige';
+		$seed_leans[ $lean ][] = array( (int) $seed_id, $lean );
+	}
+	$lean_counts = array( 'cult' => count( $seed_leans['cult'] ), 'prestige' => count( $seed_leans['prestige'] ) );
+	// Alternate the seeds, so the batch opens on both flavours instead of
+	// running through one member's cult favourites and then their prestige
+	// ones — and open on the flavour the row is short of, because the lists are
+	// read in this order and the payload budget runs out from the bottom.
+	$order = null === $want_cult || $want_cult * 2 >= $need
+		? array( 'cult', 'prestige' )
+		: array( 'prestige', 'cult' );
+	$queue = array();
+	while ( $seed_leans['cult'] || $seed_leans['prestige'] ) {
+		foreach ( $order as $lean ) {
+			if ( $seed_leans[ $lean ] ) {
+				$queue[] = array_shift( $seed_leans[ $lean ] );
+			}
 		}
+	}
+
+	// How many films one seed may supply before the next gets its go. The
+	// catalog's own row is mixed the same way, a film from each seed in turn.
+	// The seeds of the flavour the row is short of get a larger allowance: the
+	// target is split among the seeds that can actually meet it, where an even
+	// share would spend the batch on seeds whose films are the wrong flavour.
+	$share   = max( 2, (int) ceil( $need / max( 1, count( $queue ) ) ) );
+	$cap_for = static function ( $lean ) use ( $share, $need, $want_cult, $lean_counts ) {
+		if ( null === $want_cult || empty( $lean_counts[ $lean ] ) ) {
+			return $share;
+		}
+		$want = 'cult' === $lean ? $want_cult : $need - $want_cult;
+		if ( $want < 1 ) {
+			return $share;
+		}
+		return max( $share, (int) ceil( $want / $lean_counts[ $lean ] ) );
+	};
+	$given = array();
+	$later = array();
+	// One payload per candidate is one TMDB read, and each is cached for twelve
+	// hours, so a refill costs mostly cache hits once a film has been looked at.
+	// The allowance reaches deeper than the row is short because a find that
+	// fails the relation gate is paid for and returns nothing: TMDB's lists are
+	// guesses, and a batch that lands one in three still has to fill the row.
+	$budget = ( $need + 12 ) * 2;
+	$picked = array( 'cult' => array(), 'prestige' => array() );
+	$total  = static function () use ( &$picked ) {
+		return count( $picked['cult'] ) + count( $picked['prestige'] );
+	};
+	$take   = static function ( $row, $seed_id, $seed_lean ) use ( &$picked, &$given, &$skip, &$skip_tmdb, &$budget, &$seed_fp, $profile, $owned, $need, $total ) {
 		$tid = isset( $row['id'] ) ? (string) (int) $row['id'] : '';
 		if ( $tid === '' || isset( $skip_tmdb[ $tid ] ) ) {
+			return;
+		}
+		// Marked before anything is spent on it, so a candidate that fails here
+		// is not walked again by the second pass.
+		$skip_tmdb[ $tid ] = $tid;
+		if ( $budget < 1 || $total() >= $need ) {
+			return;
+		}
+		$budget--;
+		$details = abh_tmdb_movie_payload( $tid );
+		if ( ! is_array( $details ) ) {
 			return;
 		}
 		$post_id = abh_ensure_movie_page_from_tmdb( $tid );
@@ -1256,43 +2031,85 @@ function abh_taste_tmdb_backfill( $profile, $user_id, $have_ids, $need ) {
 		if ( abh_taste_item_is_owned( $post_id, $owned ) ) {
 			return;
 		}
-		$item = abh_taste_item_payload( $post_id, 1, array( 'Because it is like films you already like' ) );
+		// TMDB says the film is similar; the catalog's own test says whether it
+		// is a neighbour. Without this a tile can carry a favourite's name over
+		// a film that shares nothing with it but a genre, which is the one thing
+		// a recommendation may not do.
+		if ( ! isset( $seed_fp[ $seed_id ] ) ) {
+			$seed_fp[ $seed_id ] = abh_movie_related_fingerprint( (int) $seed_id );
+		}
+		if ( ! abh_taste_backfill_relates( $seed_id, $post_id, $seed_fp[ $seed_id ] ) ) {
+			return;
+		}
+		// Said the way a catalog pick says it: the same helper, the same wording.
+		// A backfilled film should not stand out as the vague one, and naming the
+		// seed is also what makes a row leaning on one favourite visible.
+		$facts = isset( $profile['films'][ $seed_id ] ) ? (array) $profile['films'][ $seed_id ] : array( 'loved' => 1 );
+		$label = function_exists( 'abh_claude_movie_label_parts' )
+			? abh_claude_movie_label_parts( (int) $seed_id )
+			: array( 'title' => get_the_title( (int) $seed_id ), 'year' => '' );
+		$name  = trim( (string) $label['title'] );
+		if ( $name === '' ) {
+			$name = get_the_title( (int) $seed_id );
+		}
+		if ( (string) $label['year'] !== '' ) {
+			$name .= ' (' . $label['year'] . ')';
+		}
+		$item = abh_taste_item_payload( $post_id, 1, array( abh_taste_reason_for( $facts, $name ) ) );
 		if ( ! $item ) {
 			return;
 		}
-		$out[]             = $item;
-		$skip[ $post_id ]  = true;
-		$skip_tmdb[ $tid ] = $tid;
+		$picked[ abh_taste_tmdb_lean( $details, $seed_lean ) ][] = $item;
+		$given[ (int) $seed_id ] = ( isset( $given[ (int) $seed_id ] ) ? $given[ (int) $seed_id ] : 0 ) + 1;
+		$skip[ $post_id ]        = true;
 	};
-	foreach ( $seeds as $seed_id ) {
-		if ( count( $out ) >= $need ) {
-			break;
-		}
-		$tmdb = abh_taste_movie_tmdb( (int) $seed_id );
-		if ( $tmdb === '' || isset( $seen[ $tmdb ] ) ) {
-			continue;
-		}
-		$seen[ $tmdb ] = true;
-		foreach ( array( 1, 2 ) as $page ) {
-			if ( count( $out ) >= $need ) {
+	// Variety first, a full row second: the first pass holds every seed to its
+	// share, and a second pass lifts the share for whatever is still missing.
+	for ( $pass = 0; $pass < 2 && $total() < $need && $budget > 0; $pass++ ) {
+		foreach ( $queue as $queued ) {
+			list( $seed_id, $seed_lean ) = $queued;
+			$allowance = 0 === $pass ? $cap_for( $seed_lean ) : $need;
+			if ( $total() >= $need || $budget < 1 ) {
 				break;
 			}
-			foreach ( abh_beyond_tmdb_similar_rows( $tmdb, $page ) as $row ) {
-				if ( abh_taste_tmdb_row_fits( $row ) ) {
-					$take( $row );
-				} else {
-					$later[] = $row;
+			if ( isset( $given[ $seed_id ] ) && $given[ $seed_id ] >= $allowance ) {
+				continue;
+			}
+			$tmdb = abh_taste_movie_tmdb( (int) $seed_id );
+			if ( $tmdb === '' ) {
+				continue;
+			}
+			foreach ( array( 1, 2 ) as $page ) {
+				foreach ( abh_beyond_tmdb_similar_rows( $tmdb, $page ) as $row ) {
+					if ( $total() >= $need || $budget < 1 ) {
+						break 2;
+					}
+					if ( isset( $given[ $seed_id ] ) && $given[ $seed_id ] >= $allowance ) {
+						break 2;
+					}
+					if ( abh_taste_tmdb_row_fits( $row ) ) {
+						$take( $row, $seed_id, $seed_lean );
+					} else {
+						// An English-language film from America is the last thing
+						// taken, and not held to a seed's share: the row is
+						// already short by the time this list is reached.
+						$later[] = array( $row, $seed_id, $seed_lean );
+					}
 				}
 			}
 		}
 	}
-	foreach ( $later as $row ) {
-		if ( count( $out ) >= $need ) {
+	foreach ( $later as $pending ) {
+		if ( $total() >= $need || $budget < 1 ) {
 			break;
 		}
-		$take( $row );
+		$take( $pending[0], $pending[1], $pending[2] );
 	}
-	return $out;
+	// Mixed in the proportions that were actually found: a batch that came back
+	// three cult to five prestige should read that way down the row, rather than
+	// opening on a block of one flavour it could not sustain.
+	$found = $total();
+	return abh_taste_interleave( $picked, $need, $found > 0 ? count( $picked['cult'] ) / $found : 0.5 );
 }
 
 /**
@@ -1366,9 +2183,15 @@ function abh_taste_cached_replacements( $user_id, $keep, $need ) {
 }
 
 /**
- * The small amount of CSS this row needs, printed once and only when the row
- * itself renders. The tiles reuse the theme's movie-tile and poster-link; the
- * caption and its reason line are the only new pieces.
+ * The small amount of CSS this row needs, printed once per page.
+ *
+ * The tiles reuse the theme's movie-tile and poster-link; the caption and its
+ * reason line are the only new pieces. It is printed where the row renders —
+ * a profile or the picks page — and again by the picks modal's footer block,
+ * which covers every other page the modal can open from: the row arrives there
+ * as a snapshot of what the tab last saw, and a snapshot is markup only, so a
+ * film page that never drew the row would otherwise have nothing to lay it out
+ * with and the tiles would paint as a blank card.
  */
 function abh_taste_style() {
 	static $printed = false;
@@ -1380,6 +2203,7 @@ function abh_taste_style() {
 	$css    .= '.abh-taste{margin:2rem 0 0;}';
 	$css    .= '.abh-taste-title{font-size:1.4rem;margin:0 0 .35rem;}';
 	$css    .= '.abh-taste-lede{margin:0 0 1rem;max-width:60ch;font-size:.95rem;line-height:1.5;color:#5c6f7c;}';
+	$css    .= '.abh-taste-empty{margin:0 0 .75rem;font-size:.95rem;line-height:1.5;color:#5c6f7c;}';
 	$css    .= '.abh-taste-reserve{display:none!important;}';
 	$css    .= '.abh-taste-grid{display:grid!important;grid-template-columns:repeat(6,minmax(0,1fr));align-items:stretch;gap:16px;width:100%;}';
 	$css    .= '.abh-taste-grid .abh-taste-tile,.abh-taste-grid .abh-taste-skel{min-width:0;width:auto;max-width:none;margin:0;}';
@@ -1391,9 +2215,15 @@ function abh_taste_style() {
 	$css    .= '.abh-taste-tile .poster-link{position:relative;display:block;overflow:hidden!important;border-radius:8px;}';
 	$css    .= '.abh-taste-tile .poster-link .abh-syn-preview,#abh-picks-modal .abh-taste-tile .abh-syn-preview{display:flex!important;}';
 	$css    .= '.abh-taste-tile .poster-link:hover .abh-syn-preview,.abh-taste-tile .poster-link:focus-within .abh-syn-preview,.abh-taste-tile.is-picks-current .abh-syn-preview{opacity:1;visibility:visible;}';
-	$css    .= '.abh-taste-hide{appearance:none;-webkit-appearance:none;position:absolute;top:6px;right:6px;z-index:4;display:flex!important;align-items:center;justify-content:center;box-sizing:border-box;width:22px;height:22px;margin:0;padding:0!important;border:0!important;border-radius:999px;background:rgba(16,24,31,.72)!important;color:#eef4f8!important;font:inherit;font-size:1.05rem;line-height:1;cursor:pointer;}';
-	$css    .= '.abh-taste-hide:hover,.abh-taste-hide:focus{background:#162129;color:#F4C15A;outline:none;}';
-	$css    .= '.abh-taste-hide:disabled{opacity:.55;cursor:wait;}';
+	// A pick whose film lost its page is being minted on the way through: hold
+	// the tile still and dim it, so a second click cannot start a second mint.
+	$css    .= '.abh-taste-tile.is-minting{opacity:.55;pointer-events:none;}';
+	$css    .= '.abh-taste-tile.is-minting .poster-link{cursor:progress;}';
+	// The ✕ wears the row's button now instead of a badge over the poster: it is
+	// the leftmost slot, so it stands where the thumb already is and answers the
+	// keyboard the same way the stacks beside it do.
+	$css    .= '.abh-taste-actions .abh-taste-hide:hover,.abh-taste-actions .abh-taste-hide:focus{background:#162129!important;color:#F4C15A!important;outline:none;}';
+	$css    .= '.abh-taste-actions .abh-taste-hide:disabled{opacity:.55!important;cursor:wait;}';
 	$css    .= '.abh-taste-meta{display:flex;flex-direction:column;flex:1 1 auto;margin-top:8px;overflow:visible;}';
 	$css    .= '.abh-taste-name{display:block;font-size:.9rem;font-weight:600;line-height:1.3;color:#2A4657;text-decoration:none;overflow-wrap:break-word;}';
 	$css    .= '.abh-taste-name:hover,.abh-taste-name:focus{color:#D48B1F;}';
@@ -1402,14 +2232,22 @@ function abh_taste_style() {
 	$css    .= '.abh-taste-actions{display:grid!important;grid-template-columns:repeat(4,minmax(0,1fr));align-items:center;justify-items:center;width:100%;margin-top:auto;padding-top:.7rem;overflow:visible;}';
 	$css    .= '#abh-picks-modal .abh-taste-actions .abh-icon-btn,.abh-taste-actions .abh-icon-btn{display:inline-flex!important;align-items:center;justify-content:center;float:none!important;visibility:visible!important;opacity:1!important;box-sizing:border-box;width:28px!important;height:28px!important;min-width:28px!important;margin:0!important;padding:0!important;border:0!important;border-radius:50%!important;background:rgba(30,48,60,.88)!important;color:#e8eff4!important;font-size:0!important;line-height:0!important;}';
 	$css    .= '.abh-taste-actions .abh-icon-btn .abh-library-action-svg{display:block;width:14px;height:14px;flex:0 0 14px;}';
-	$css    .= '.abh-taste-save:not(.abh-icon-btn),.abh-taste-someday:not(.abh-icon-btn){appearance:none;-webkit-appearance:none;display:inline;margin:0;padding:.1rem 0;border:0;background:none;color:#8aa0ae;font:inherit;font-size:.78rem;font-weight:600;line-height:1.35;text-align:left;text-decoration:underline;text-underline-offset:2px;cursor:pointer;}';
-	$css    .= '.abh-taste-save:not(.abh-icon-btn):hover,.abh-taste-save:not(.abh-icon-btn):focus,.abh-taste-someday:not(.abh-icon-btn):hover,.abh-taste-someday:not(.abh-icon-btn):focus{color:#C98C28;outline:none;}';
-	$css    .= '.abh-taste-save:disabled,.abh-taste-someday:disabled{opacity:.6;cursor:wait;}';
+	// The save is one button now, so it needs nothing of its own: the row's slot
+	// styling above gives it the same circle as the ✕ and the marks beside it.
 	$css    .= '.abh-taste-meta .abh-mystuff-mark-watch:not(.abh-icon-btn){display:inline;margin:0;padding:.1rem 0;line-height:1.35;}';
-	$css    .= 'html[data-abh-theme="dark"] .abh-taste-save:not(.abh-icon-btn),html[data-abh-theme="dark"] .abh-taste-someday:not(.abh-icon-btn){color:#9aa8b3;}';
-	$css    .= 'html[data-abh-theme="dark"] .abh-taste-save:not(.abh-icon-btn):hover,html[data-abh-theme="dark"] .abh-taste-save:not(.abh-icon-btn):focus,html[data-abh-theme="dark"] .abh-taste-someday:not(.abh-icon-btn):hover,html[data-abh-theme="dark"] .abh-taste-someday:not(.abh-icon-btn):focus{color:var(--abh-gold,#C98C28);}';
 	$css    .= 'html[data-abh-theme="dark"] .abh-taste-name{color:var(--abh-text,#eef4f8);}';
-	$css    .= 'html[data-abh-theme="dark"] .abh-taste-lede,html[data-abh-theme="dark"] .abh-taste-reason{color:var(--abh-muted,#9fb2bd);}';
+	$css    .= 'html[data-abh-theme="dark"] .abh-taste-lede,html[data-abh-theme="dark"] .abh-taste-empty,html[data-abh-theme="dark"] .abh-taste-reason{color:var(--abh-muted,#9fb2bd);}';
+	$css    .= '#abh-picks-modal .abh-taste-empty{color:#c9d6df;}';
+	// The circles and their tooltips are defined once, in library-actions.php,
+	// but that file's footer block only prints on pages that draw a writeup or
+	// library card. The row reaches the picks modal, and the modal opens from
+	// the header on every page, so the row carries the icon CSS with it: an
+	// icon still draws without it (the slot rules above pin its size and
+	// colour) but the tip would stay at the button's font-size:0 and never
+	// appear on hover.
+	if ( function_exists( 'abh_library_icon_css' ) ) {
+		$css .= abh_library_icon_css();
+	}
 	return '<style id="abh-taste-css">' . $css . '</style>';
 }
 
@@ -1429,10 +2267,11 @@ function abh_taste_style() {
  */
 function abh_taste_desk_html( $user_id = 0 ) {
 	$user_id = (int) $user_id ? (int) $user_id : get_current_user_id();
-	$taste   = abh_taste_markup( $user_id, 6 );
-	$html    = '<div class="abh-library-wrap abh-mystuff-desk" data-ajax="' . esc_url( admin_url( 'admin-ajax.php' ) ) . '" data-nonce="' . esc_attr( wp_create_nonce( 'abh_library' ) ) . '">';
+	$html    = '<div class="abh-library-wrap abh-mystuff-desk" data-ajax="' . esc_url( admin_url( 'admin-ajax.php' ) ) . '" data-nonce="' . esc_attr( wp_create_nonce( 'abh_library' ) ) . '" data-empty-note="' . esc_attr__( 'No more picks just now. Watch or rate something and this row fills again.', 'abh' ) . '">';
 	$html   .= '<section class="abh-mystuff-row abh-mystuff-picked">';
-	$html   .= $taste !== '' ? $taste : abh_taste_markup( $user_id, 6 );
+	// An empty row only happens for a viewer who is not the owner, and the same
+	// arguments would come back empty again, so there is nothing to retry.
+	$html   .= abh_taste_markup( $user_id, 6 );
 	$html   .= '</section></div>';
 	return $html;
 }
@@ -1449,10 +2288,10 @@ function abh_taste_markup( $user_id = 0, $limit = ABH_TASTE_LIMIT_DEFAULT ) {
 	$show  = array_slice( $items, 0, $want );
 	$rest  = array_slice( $items, $want );
 
-	$html  = '<section class="abh-taste" aria-label="Picks for me" data-limit="' . esc_attr( (string) $want ) . '" data-rest-nonce="' . esc_attr( wp_create_nonce( 'wp_rest' ) ) . '">';
-	$html .= '<h2 class="abh-taste-title">Picks for me</h2>';
+	$html  = '<section class="abh-taste" aria-label="' . esc_attr__( 'Picks for me', 'abh' ) . '" data-limit="' . esc_attr( (string) $want ) . '" data-rest-nonce="' . esc_attr( wp_create_nonce( 'wp_rest' ) ) . '">';
+	$html .= '<h2 class="abh-taste-title">' . esc_html__( 'Picks for me', 'abh' ) . '</h2>';
 	if ( empty( $show ) ) {
-		$html .= '<p class="abh-taste-empty">Finding more picks…</p>';
+		$html .= '<p class="abh-taste-empty">' . esc_html__( 'Finding more picks…', 'abh' ) . '</p>';
 	}
 	$html .= '<div class="movie-grid abh-taste-grid">';
 	foreach ( $show as $item ) {
@@ -1482,8 +2321,17 @@ function abh_taste_tile_markup( $item, $user_id ) {
 	$poster = isset( $item['poster'] ) ? (string) $item['poster'] : '';
 	$tmdb_attr = isset( $item['tmdb'] ) ? (string) $item['tmdb'] : '';
 	$film_key  = abh_taste_film_key( $item );
-	$html      = '<div class="movie-tile abh-taste-tile" data-movie-id="' . esc_attr( (string) (int) $item['id'] ) . '" data-tmdb="' . esc_attr( $tmdb_attr ) . '" data-film-key="' . esc_attr( $film_key ) . '">';
-	$html  .= '<a class="poster-link" href="' . esc_url( $url ) . '">';
+	// A pick can outlive the page it points at: the row is cached for twelve
+	// hours, and a film trashed in the meantime leaves a tile leading to a 404.
+	// Read the post now rather than trusting the payload — the cache holds what
+	// the film was, not what it is. A film whose page is gone is minted on the
+	// way through instead, the same door the header search uses, so the click
+	// creates the catalog entry and lands on it. The tile says which it is in
+	// its own class too, so a stylesheet or a test can tell them apart.
+	$live    = 'publish' === (string) get_post_status( (int) $item['id'] );
+	$mint    = ( ! $live && $tmdb_attr !== '' ) ? ' data-abh-mint="' . esc_attr( $tmdb_attr ) . '"' : '';
+	$html      = '<div class="movie-tile abh-taste-tile' . ( $mint !== '' ? ' is-picks-gone' : '' ) . '" data-movie-id="' . esc_attr( (string) (int) $item['id'] ) . '" data-tmdb="' . esc_attr( $tmdb_attr ) . '" data-film-key="' . esc_attr( $film_key ) . '">';
+	$html  .= '<a class="poster-link" href="' . esc_url( $url ) . '"' . $mint . '>';
 	if ( $poster !== '' ) {
 		$html .= '<img src="' . esc_url( $poster ) . '" alt="' . esc_attr( $label ) . '" loading="lazy" />';
 	}
@@ -1496,9 +2344,8 @@ function abh_taste_tile_markup( $item, $user_id ) {
 	}
 	$html .= $preview;
 	$html .= '</a>';
-	$html .= '<button type="button" class="abh-taste-hide" aria-label="Remove from picks" title="Remove from picks">&times;</button>';
 	$html .= '<div class="abh-taste-meta">';
-	$html .= '<a class="abh-taste-name" href="' . esc_url( $url ) . '">' . esc_html( $label ) . '</a>';
+	$html .= '<a class="abh-taste-name" href="' . esc_url( $url ) . '"' . $mint . '>' . esc_html( $label ) . '</a>';
 	$reasons = array();
 	if ( ! empty( $item['reasons'] ) && is_array( $item['reasons'] ) ) {
 		$reasons = $item['reasons'];
@@ -1514,14 +2361,24 @@ function abh_taste_tile_markup( $item, $user_id ) {
 	}
 	$html .= '</div>';
 	$tmdb = isset( $item['tmdb'] ) ? (string) $item['tmdb'] : '';
+	$html .= '<div class="abh-taste-actions">';
+	// The ✕ takes the leftmost slot: clearing a pick is a promise about the
+	// film, not about the stack it went to, so it sits first and it sits on the
+	// row instead of floating over the poster where a thumb reaching for the
+	// row could not find it. It is the one control every tile can offer, so it
+	// is drawn outside the tmdb gate the save and the marks sit behind.
+	$html .= '<button type="button" class="abh-icon-btn abh-taste-hide" aria-label="Remove from picks">' . abh_library_action_icon( 'clear' ) . '<span class="abh-icon-tip">Remove from picks</span></button>';
 	if ( $tmdb !== '' ) {
-		$html .= '<div class="abh-taste-actions">';
-		$html .= '<button type="button" class="abh-icon-btn abh-taste-save" data-tmdb="' . esc_attr( $tmdb ) . '" aria-label="Next Up">' . abh_library_action_icon( 'queue' ) . '<span class="abh-icon-tip">Move to Next Up</span></button>';
-		$html .= '<button type="button" class="abh-icon-btn abh-taste-someday" data-tmdb="' . esc_attr( $tmdb ) . '" aria-label="Someday">' . abh_library_action_icon( 'bookmark' ) . '<span class="abh-icon-tip">Save to Someday Stack</span></button>';
+		// One save, one stack. A pick goes to the Someday Stack because Next Up
+		// is the short queue a member builds by hand for the next evening, and a
+		// recommendation has no business taking one of those few seats — a shelf
+		// that quietly queued films would be deciding the order of someone's
+		// evening. So the bookmark is the whole control, with no menu behind it.
+		$html .= '<button type="button" class="abh-icon-btn abh-taste-someday" data-tmdb="' . esc_attr( $tmdb ) . '" aria-label="Save to Someday Stack">' . abh_library_action_icon( 'bookmark' ) . '<span class="abh-icon-tip">Save to Someday Stack</span></button>';
 		$html .= '<button type="button" class="abh-icon-btn abh-mystuff-mark-watch" data-entry-id="0" data-tmdb="' . esc_attr( $tmdb ) . '" data-watched="1" aria-label="Mark watched">' . abh_library_action_icon( 'eye' ) . '<span class="abh-icon-tip">Saw it</span></button>';
 		$html .= '<button type="button" class="abh-icon-btn abh-heart-watched" data-entry-id="0" data-tmdb="' . esc_attr( $tmdb ) . '" aria-label="Saw it, loved it!">' . abh_library_action_icon( 'heart' ) . '<span class="abh-icon-tip">Saw it, loved it!</span></button>';
-		$html .= '</div>';
 	}
+	$html .= '</div>';
 	$html .= '</div>';
 	return $html;
 }
@@ -1696,10 +2553,13 @@ add_filter(
 	'pre_handle_404',
 	function ( $handled, $query ) {
 		if ( $query instanceof WP_Query && $query->is_main_query() && abh_taste_is_page() ) {
-			$query->is_404      = false;
-			$query->is_home     = false;
-			$query->is_page     = true;
-			$query->is_singular = true;
+			// The picks page is its own template, not a post: the query must not
+			// claim to be singular. Doing so left `$query->post` pointing at the
+			// newest film in the catalog, so `is_singular( 'movie' )` answered
+			// yes and the page borrowed that film's title, share card, canonical
+			// and trailer assets.
+			$query->is_404  = false;
+			$query->is_home = false;
 			return true;
 		}
 		return $handled;
@@ -1757,7 +2617,7 @@ add_filter(
 	'document_title_parts',
 	function ( $parts ) {
 		if ( abh_taste_is_page() ) {
-			$parts['title'] = 'Picks for me';
+			$parts['title'] = __( 'Picks for me', 'abh' );
 		}
 		return $parts;
 	}
@@ -1817,7 +2677,18 @@ add_action(
 				}
 			}
 		}
-		wp_send_json_success( array( 'html' => implode( '', $parts ) ) );
+		// The row a tab is holding is markup, and markup does not know what the
+		// journal learned since it was written: a film saved to the Someday
+		// Stack on a phone, or hidden from another tab, is still a tile there.
+		// The client sends the films it is showing, so the answer can name the
+		// ones the row would not carry now and the tab can let them go.
+		$drop = abh_taste_stale_ids( $user_id, array_values( $keep ) );
+		wp_send_json_success(
+			array(
+				'html' => implode( '', $parts ),
+				'drop' => $drop,
+			)
+		);
 	}
 );
 
@@ -1829,12 +2700,19 @@ add_action(
 		}
 		$ajax  = admin_url( 'admin-ajax.php' );
 		$nonce = wp_create_nonce( 'abh_library' );
+		// The row's CSS travels with the row, and on a page that never draws the
+		// row it has to come from here: the modal opens on every page, and what
+		// it opens onto is either a fetch (which used to carry the CSS inside the
+		// markup) or the tab's own snapshot, which is markup only. Empty when the
+		// page already printed it, so a profile or the picks page keeps one copy.
+		$row_css = abh_taste_style();
 		$here = is_singular( 'movie' ) ? (int) get_the_ID() : 0;
 		$tmdb = '';
 		if ( $here > 0 && function_exists( 'abh_tmdb_id_from_movie' ) ) {
 			$tid = (int) abh_tmdb_id_from_movie( $here );
 			$tmdb = $tid > 0 ? (string) $tid : '';
 		}
+		echo $row_css; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
 		?>
 <style id="abh-picks-modal-css">
 #abh-picks-modal{position:fixed;inset:0;z-index:100090;display:flex;align-items:flex-start;justify-content:center;padding:24px 16px;background:rgba(6,12,16,.84);overflow:auto;}
@@ -1855,8 +2733,8 @@ body.abh-picks-modal-open{overflow:hidden;}
 #abh-picks-modal .abh-taste-actions{display:grid!important;grid-template-columns:repeat(4,minmax(0,1fr));justify-items:center;margin-top:auto;width:100%;}
 </style>
 <div id="abh-picks-modal" hidden>
-  <div class="abh-picks-modal-card" role="dialog" aria-modal="true" aria-label="Picks for me">
-    <button type="button" class="abh-picks-modal-close" aria-label="Close">&times;</button>
+  <div class="abh-picks-modal-card" role="dialog" aria-modal="true" aria-label="<?php echo esc_attr__( 'Picks for me', 'abh' ); ?>">
+    <button type="button" class="abh-picks-modal-close" aria-label="<?php echo esc_attr__( 'Close', 'abh' ); ?>">&times;</button>
     <div class="abh-picks-modal-stage"></div>
   </div>
 </div>
@@ -1867,9 +2745,14 @@ body.abh-picks-modal-open{overflow:hidden;}
   var stage = modal.querySelector(".abh-picks-modal-stage");
   var ajax = <?php echo wp_json_encode( $ajax ); ?>;
   var nonce = <?php echo wp_json_encode( $nonce ); ?>;
+  var mintNonce = <?php echo wp_json_encode( wp_create_nonce( 'abh_ensure_movie' ) ); ?>;
   var currentId = <?php echo (int) $here; ?>;
   var currentTmdb = <?php echo wp_json_encode( $tmdb ); ?>;
-  var snapKey = "abh_picks_snap_v4";
+  // The version is in the key so a change to what the server would send leaves
+  // yesterday's markup behind instead of replaying it: v6 is the row that holds
+  // a backfilled find to the catalog's relation gate, and the seed order that no
+  // longer moves between reads.
+  var snapKey = "abh_picks_snap_v6";
   var loaded = false;
   function close() {
     modal.hidden = true;
@@ -1943,6 +2826,20 @@ body.abh-picks-modal-open{overflow:hidden;}
     Array.prototype.forEach.call(grid.querySelectorAll(".abh-taste-skel"), function (el) {
       if (el.parentNode) el.parentNode.removeChild(el);
     });
+    // A shimmering rectangle is a promise that a tile is on its way. With
+    // nothing on the row and nothing in flight the promise is never kept, and a
+    // member who has picked the catalog clean is left staring at six grey
+    // rectangles that never fill. Say the honest thing instead.
+    if (real < 1 && desk._dry) {
+      var taste = desk.querySelector(".abh-taste") || desk;
+      if (!taste.querySelector(".abh-taste-empty") && grid.parentNode) {
+        var note = document.createElement("p");
+        note.className = "abh-taste-empty";
+        note.textContent = desk.getAttribute("data-empty-note") || "No more picks just now.";
+        grid.parentNode.insertBefore(note, grid);
+      }
+      return;
+    }
     for (var i = real; i < 6; i++) {
       var skel = document.createElement("div");
       skel.className = "abh-taste-skel";
@@ -1955,12 +2852,13 @@ body.abh-picks-modal-open{overflow:hidden;}
     return box ? box.querySelectorAll(".abh-taste-tile").length : 0;
   }
   function absorbHtml(desk, html, fillGrid) {
-    if (!html) return;
+    if (!html) return 0;
     var wrap = document.createElement("div");
     wrap.innerHTML = html;
     var grid = desk.querySelector(".abh-taste-grid");
     var box = ensureReserve(desk);
     var seen = {};
+    var added = 0;
     Array.prototype.forEach.call(desk.querySelectorAll(".abh-taste-tile"), function (el) {
       var key = tileKey(el);
       if (key) seen[key] = true;
@@ -1974,9 +2872,12 @@ body.abh-picks-modal-open{overflow:hidden;}
       } else {
         box.appendChild(tile);
       }
+      desk._dry = false;
+      added += 1;
     });
     pruneDesk(desk);
     saveSnap(desk);
+    return added;
   }
   function takeReserve(desk, grid) {
     var box = desk.querySelector(".abh-taste-reserve");
@@ -2024,9 +2925,38 @@ body.abh-picks-modal-open{overflow:hidden;}
     requestTopup(desk, keepIds(desk, null), false).then(function (data) {
       desk._topup = false;
       var html = data && data.success && data.data ? data.data.html : "";
-      absorbHtml(desk, html || "", true);
-      if (html && reserveCount(desk) < 12) topup(desk);
-    }).catch(function () { desk._topup = false; });
+      var added = absorbHtml(desk, html || "", true);
+      // Ask again only while the answers bring something new: a pool that can
+      // only repeat what the row already holds would be asked for ever.
+      if (added > 0 && reserveCount(desk) < 12) {
+        topup(desk);
+        return;
+      }
+      // Nothing came back and nothing is on the row: the pool is dry for this
+      // member, not still loading.
+      if (added < 1 && !desk.querySelector(".abh-taste-grid .abh-taste-tile")) {
+        desk._dry = true;
+        paintSkeletons(desk);
+      }
+    }).catch(function () {
+      desk._topup = false;
+      paintSkeletons(desk);
+    });
+  }
+  function stripStyles(html) {
+    return String(html || "").replace(/<style[\s\S]*?<\/style>/gi, "");
+  }
+  function snapHtml(root) {
+    // A snapshot is replayed exactly as it was saved, and the desk it is taken
+    // from carries the row's own <style> alongside its tiles. Saving that would
+    // let a tab paint the row with whatever the markup looked like the day it
+    // was saved, so only the tiles are kept: the CSS comes from the page, or
+    // from the fetch that follows a dropped snapshot.
+    var clone = root.cloneNode(true);
+    Array.prototype.forEach.call(clone.querySelectorAll("style"), function (el) {
+      if (el.parentNode) el.parentNode.removeChild(el);
+    });
+    return clone.outerHTML;
   }
   function saveSnap(desk) {
     if (!desk || !window.sessionStorage) return;
@@ -2035,7 +2965,7 @@ body.abh-picks-modal-open{overflow:hidden;}
         el.classList.remove("is-picks-current");
       });
       desk.removeAttribute("data-picks-bound");
-      sessionStorage.setItem(snapKey, desk.outerHTML);
+      sessionStorage.setItem(snapKey, snapHtml(desk));
     } catch (err) {}
   }
   function readSnap() {
@@ -2077,6 +3007,50 @@ body.abh-picks-modal-open{overflow:hidden;}
       grid.appendChild(next);
     }
   }
+  function dropTilesById(root, ids) {
+    var drop = {};
+    var n = 0;
+    (ids || []).forEach(function (id) {
+      id = parseInt(id, 10);
+      if (id) {
+        drop[id] = true;
+        n += 1;
+      }
+    });
+    if (!n) return 0;
+    var gone = 0;
+    Array.prototype.forEach.call(root.querySelectorAll(".abh-taste-tile"), function (el) {
+      if (drop[tileId(el)] && el.parentNode) {
+        el.parentNode.removeChild(el);
+        gone += 1;
+      }
+    });
+    return gone;
+  }
+  function reconcile(desk) {
+    // A desk is markup, and markup does not know what the journal learned since
+    // it was written: the film saved to the Someday Stack on a phone, or hidden
+    // from another tab, is still a tile here, and opening the modal put it back
+    // in front of the member as a recommendation. This holds for the snapshot a
+    // tab replays and for the desk it is still holding in memory, so both go
+    // past the server: the tiles on show are named, and the ones it would not
+    // send now are let go. A saved pick coming back on reopen is the row
+    // disagreeing with the journal.
+    if (!desk || desk._reconciling) return;
+    desk._reconciling = true;
+    requestTopup(desk, keepIds(desk, null), true).then(function (data) {
+      desk._reconciling = false;
+      if (!data || !data.success || !data.data) return;
+      var gone = dropTilesById(desk, data.data.drop);
+      if (gone < 1) return;
+      absorbHtml(desk, data.data.html || "", true);
+      pruneDesk(desk);
+      saveSnap(desk);
+      topup(desk);
+    }).catch(function () {
+      desk._reconciling = false;
+    });
+  }
   window.abhPicksForgetMovie = function (movieId, tmdb) {
     var desk = stage.querySelector(".abh-mystuff-desk");
     if (desk) {
@@ -2093,7 +3067,7 @@ body.abh-picks-modal-open{overflow:hidden;}
     if (!snapDesk) return;
     dropMovieFromRoot(snapDesk, movieId, tmdb);
     try {
-      sessionStorage.setItem(snapKey, snapDesk.outerHTML);
+      sessionStorage.setItem(snapKey, snapHtml(snapDesk));
     } catch (err) {}
   };
   function bindDesk(desk) {
@@ -2178,7 +3152,7 @@ body.abh-picks-modal-open{overflow:hidden;}
         close();
         return;
       }
-      var savePick = e.target.closest(".abh-taste-save, .abh-taste-someday, .abh-mystuff-mark-watch");
+      var savePick = e.target.closest(".abh-taste-someday, .abh-mystuff-mark-watch");
       if (!savePick) return;
       e.preventDefault();
       e.stopPropagation();
@@ -2194,31 +3168,25 @@ body.abh-picks-modal-open{overflow:hidden;}
       body.set("entry_id", savePick.getAttribute("data-entry-id") || "");
       if (isWatch) {
         body.set("watched", savePick.getAttribute("data-watched") === "0" ? "0" : "1");
-      } else if (savePick.classList.contains("abh-taste-someday")) {
+      } else {
+        // The row's one save is Someday Stack: saved, unwatched, unqueued.
         body.set("watched", "0");
         body.set("queued", "0");
-      } else {
-        body.set("queued", "1");
       }
       if (tile && tile.parentNode) tile.parentNode.removeChild(tile);
       takeReserve(desk, grid);
       pruneDesk(desk);
+      // The row this tab is holding is now short a tile, and the snapshot has
+      // to say so: a saved pick that came back on reopen would be the row
+      // disagreeing with the journal.
+      saveSnap(desk);
       fetch(deskAjax, {
         method: "POST",
         credentials: "same-origin",
         headers: { "Content-Type": "application/x-www-form-urlencoded; charset=UTF-8" },
         body: body.toString()
       }).then(function (res) { return res.json(); }).then(function (data) {
-        if (!data || !data.success) {
-          savePick.disabled = false;
-          return;
-        }
-        if (data.data && data.data.queue_full) {
-          savePick.disabled = false;
-          if (window.abhOpenQueueFull) {
-            window.abhOpenQueueFull(data.data.items || [], savePick.getAttribute("data-tmdb") || "", function () {});
-          }
-        }
+        if (!data || !data.success) savePick.disabled = false;
       }).catch(function () { savePick.disabled = false; });
     });
   }
@@ -2228,16 +3196,41 @@ body.abh-picks-modal-open{overflow:hidden;}
     if (loaded && !force) {
       var desk = stage.querySelector(".abh-mystuff-desk");
       markCurrent(desk);
+      // The desk in memory is the row this tab last saw, and the member may have
+      // saved a film to a shelf from somewhere else since. Reopening it is the
+      // moment the row is read again, so it is the moment it agrees with the
+      // journal again.
+      reconcile(desk);
       return;
     }
     var snap = readSnap();
     if (snap && !force) {
       stage.innerHTML = snap;
-      loaded = true;
-      var desk = stage.querySelector(".abh-mystuff-desk");
-      bindDesk(desk);
-      markCurrent(desk);
-      return;
+      var snapDesk = stage.querySelector(".abh-mystuff-desk");
+      // A snapshot outlives the markup that wrote it, and this one is a whole
+      // desk, so a tab that saved the row before the save control changed
+      // replays buttons this script has no handler for: the row looks alive,
+      // nothing is wired, and no click ever reaches the server. A snapshot
+      // still carrying the retired Next Up button or its menu is dropped.
+      var retired = snapDesk && snapDesk.querySelector(".abh-taste-save, .abh-taste-toggle, .abh-taste-savecombo, .abh-taste-save-menu");
+      // The snapshot is whatever this tab last saw, and that includes a row the
+      // member had already picked clean: an emptied desk is saved as an emptied
+      // desk. It is not what the server would send now, so a snapshot with no
+      // tiles is dropped instead of bound — binding it restored six skeletons
+      // that nothing ever filled, which is what "not refilling" looked like.
+      if (snapDesk && !retired && snapDesk.querySelector(".abh-taste-tile")) {
+        loaded = true;
+        bindDesk(snapDesk);
+        markCurrent(snapDesk);
+        // The tiles are the row this tab last saw, not the row the journal
+        // would send now, so they are checked before the member reads them.
+        reconcile(snapDesk);
+        topup(snapDesk);
+        return;
+      }
+      try {
+        sessionStorage.removeItem(snapKey);
+      } catch (err) {}
     }
     stage.innerHTML = "<p>Loading picks…</p>";
     var body = new URLSearchParams();
@@ -2253,7 +3246,10 @@ body.abh-picks-modal-open{overflow:hidden;}
         stage.innerHTML = "<p>Could not load picks.</p>";
         return;
       }
-      stage.innerHTML = data.data.html;
+      // The page carries the row's CSS now (the modal's footer prints it), so
+      // the row is inserted as markup alone: the copy it travels with would be
+      // a second stylesheet for the same rules.
+      stage.innerHTML = stripStyles(data.data.html);
       loaded = true;
       var desk = stage.querySelector(".abh-mystuff-desk");
       bindDesk(desk);
@@ -2264,6 +3260,49 @@ body.abh-picks-modal-open{overflow:hidden;}
       stage.innerHTML = "<p>Could not load picks.</p>";
     });
   }
+  // A pick can outlive its film: the row is cached for twelve hours, so a page
+  // trashed after it was built leaves a tile pointing at a 404. Such a tile
+  // arrives with data-abh-mint, and the click mints the entry through the same
+  // door the header search uses before it navigates. The href stays as it was,
+  // so a reader without this script still asks the server for the film.
+  var minting = "";
+  function mintAndGo(link) {
+    var tmdb = (link.getAttribute("data-abh-mint") || "").replace(/\D/g, "");
+    if (!tmdb || minting) return false;
+    minting = tmdb;
+    var tile = link.closest(".abh-taste-tile");
+    if (tile) tile.classList.add("is-minting");
+    var body = new URLSearchParams();
+    body.set("action", "abh_ensure_movie");
+    body.set("nonce", mintNonce);
+    body.set("tmdb_id", tmdb);
+    body.set("source", "picks");
+    var release = function () {
+      minting = "";
+      if (tile) tile.classList.remove("is-minting");
+    };
+    fetch(ajax, {
+      method: "POST",
+      credentials: "same-origin",
+      headers: { "Content-Type": "application/x-www-form-urlencoded; charset=UTF-8" },
+      body: body.toString()
+    }).then(function (res) { return res.json(); }).then(function (data) {
+      if (data && data.success && data.data && data.data.url) {
+        window.location.href = data.data.url;
+        return;
+      }
+      // Left where they are rather than sent to the dead permalink: the tile
+      // comes back and the click can be tried again.
+      release();
+    }).catch(release);
+    return true;
+  }
+  document.addEventListener("click", function (e) {
+    if (e.button || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+    var mintLink = e.target && e.target.closest ? e.target.closest("[data-abh-mint]") : null;
+    if (!mintLink) return;
+    if (mintAndGo(mintLink)) e.preventDefault();
+  }, true);
   window.abhOpenPicksModal = function () { open(false); };
   document.addEventListener("click", function (e) {
     var openBtn = e.target.closest("[data-abh-open-picks]");

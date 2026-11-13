@@ -681,6 +681,31 @@ function abh_ensure_movie_page_from_tmdb( $tmdb_id, $author = 4 ) {
 	}
 	$existing = function_exists( 'abh_movie_post_id_from_tmdb' ) ? abh_movie_post_id_from_tmdb( $tmdb_id ) : 0;
 	if ( $existing ) {
+		// A trashed film has no page, only a permalink that answers 404. Asking
+		// for it by TMDB id is how a member asks for it back — a pick that
+		// arrived before the trash, a search for a title we once had — so the
+		// trashed one is untrashed rather than handed back dead. Every other
+		// status is an editorial state in progress (a film being composed) and
+		// is left alone.
+		if ( 'trash' === (string) get_post_status( $existing ) ) {
+			// Only core functions here: this is reached from the front end, from
+			// REST and from the admin, and wp_untrash_post() lives in an admin
+			// include that is not loaded on all three.
+			$revived = wp_update_post(
+				array(
+					'ID'          => (int) $existing,
+					'post_status' => 'publish',
+				),
+				true
+			);
+			if ( is_wp_error( $revived ) || ! $revived ) {
+				return 0;
+			}
+			delete_post_meta( (int) $existing, '_wp_trash_meta_status' );
+			delete_post_meta( (int) $existing, '_wp_trash_meta_time' );
+			clean_post_cache( (int) $existing );
+			wp_cache_delete( 'abh_movie_id_' . $tmdb_id, 'abh' );
+		}
 		// Categories are recorded only when a writeup is published/scheduled, not on search/ensure.
 		return $existing;
 	}

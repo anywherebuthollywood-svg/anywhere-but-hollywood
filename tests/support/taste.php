@@ -3,7 +3,7 @@
  * Local-only helpers for the taste Playwright suite.
  * Invoked with `wp eval-file` inside the DevKinsta PHP container.
  *
- * The suite needs a member with a real history — ratings, a viewing, a
+ * The suite needs a member with a real history — loves, a viewing, a
  * saved film, a public comment and a private note that must never surface —
  * and it needs the pool to contain a film the ranking should reach. Both are
  * built here from the catalog itself rather than from fixed ids, so the test
@@ -18,6 +18,9 @@ $action = getenv( 'ABH_TEST_ACTION' ) ? getenv( 'ABH_TEST_ACTION' ) : 'seed';
 $login  = getenv( 'ABH_TEST_LOGIN' ) ? getenv( 'ABH_TEST_LOGIN' ) : 'abhtaste';
 $pass   = getenv( 'ABH_TEST_PASSWORD' ) ? getenv( 'ABH_TEST_PASSWORD' ) : 'Local-playwright-1';
 $token  = 'abhtastenote';
+// A second member, whose shelf of twenty films loved equally would otherwise
+// land on the taste the rest of the suite drives.
+$ties_login = 'abhtasteties';
 
 function abh_taste_test_user( $login, $pass ) {
 	$user = get_user_by( 'login', $login );
@@ -167,6 +170,40 @@ function abh_taste_test_delete_fixtures() {
 		}
 	}
 	delete_option( 'abh_taste_test_fixture' );
+	// TMDB payloads planted for the fixtures, so a mint is answered from the
+	// object cache rather than the network. Left behind they would answer for a
+	// TMDB id the catalog does not have.
+	foreach ( (array) get_option( 'abh_taste_test_transient', array() ) as $key ) {
+		delete_transient( (string) $key );
+	}
+	delete_option( 'abh_taste_test_transient' );
+	delete_option( 'abh_taste_test_doomed' );
+}
+
+/**
+ * A TMDB payload for an id this suite invented.
+ *
+ * The mint a gone pick goes through asks TMDB what the film is so it can guess
+ * categories. Planting the payload as the transient that call would have filled
+ * keeps the assertion about the page coming back, not about the network.
+ */
+function abh_taste_test_tmdb_payload( $tmdb, $title ) {
+	$key = 'abh_tmdb_payload_' . (int) $tmdb;
+	set_transient(
+		$key,
+		array(
+			'id'           => (int) $tmdb,
+			'title'        => (string) $title,
+			'release_date' => '1969-06-01',
+			'overview'     => 'A fixture film for the picks suite.',
+			'genres'       => array(),
+			'keywords'     => array( 'keywords' => array() ),
+		),
+		HOUR_IN_SECONDS
+	);
+	$keys   = (array) get_option( 'abh_taste_test_transient', array() );
+	$keys[] = $key;
+	update_option( 'abh_taste_test_transient', array_values( array_unique( $keys ) ), false );
 }
 
 function abh_taste_test_fixture_ids() {
@@ -273,16 +310,17 @@ if ( $action === 'seed' ) {
 		}
 	}
 
-	$token   = $token . substr( md5( (string) $user->ID . microtime() ), 0, 6 );
-	$ratings = array( 5, 5, 4 );
-	$saved   = array();
+	$token = $token . substr( md5( (string) $user->ID . microtime() ), 0, 6 );
+	$saved = array();
 	foreach ( $seeds as $index => $post_id ) {
 		$result = abh_library_save(
 			$user->ID,
 			array(
 				'tmdb_id'       => (string) get_post_field( 'post_name', $post_id ),
 				'movie_post_id' => (int) $post_id,
-				'rating'        => $ratings[ $index ],
+				// Loved, not scored: the site dropped star ratings, so the
+				// strongest thing a shelf can say is the heart.
+				'loved'         => 1,
 				// The private note: read by the ranking, never to be printed.
 				'notes'         => 0 === $index
 					? $token . ' — a ' . $hub . ' night. The print was rough, the room was cold, and it was still the best two hours of the month.'
@@ -319,17 +357,22 @@ if ( $action === 'seed' ) {
 		break;
 	}
 
-	// One one-star film, so the ranking has something to push down.
+	// One film seen and not loved: no heart, but a viewing all the same. Seeing
+	// a film is a statement of its own — it says which shelf this member
+	// reaches for, and the ranker has to weigh it as one.
+	$seen_only = 0;
 	if ( $avoid ) {
-		abh_library_save(
+		$seen = abh_library_save(
 			$user->ID,
 			array(
 				'tmdb_id'       => (string) get_post_field( 'post_name', $avoid ),
 				'movie_post_id' => (int) $avoid,
-				'rating'        => 1,
 				'watched'       => 1,
 			)
 		);
+		if ( ! is_wp_error( $seen ) ) {
+			$seen_only = (int) $avoid;
+		}
 	}
 
 	$comment_id = wp_insert_comment(
@@ -358,6 +401,9 @@ if ( $action === 'seed' ) {
 			'expected'               => abh_taste_test_label( $expected ),
 			'expected_shared_genres' => (int) $shared,
 			'comment'                => (int) $comment_id,
+			// A film on the shelf that was seen and not loved: the probe
+			// checks its weight is a positive one, scaled by obscurity.
+			'seen_only'              => (int) $seen_only,
 			'token'                  => $token,
 		)
 	) . "\n";
@@ -403,7 +449,9 @@ if ( $action === 'fixtures' ) {
 		array(
 			'tmdb_id'       => '9900001',
 			'movie_post_id' => (int) $source,
-			'rating'        => 5,
+			// Loved, not scored: the fixture film is the member's taste
+			// source, and loving a film is how the site records that now.
+			'loved'         => 1,
 			'watched'       => 1,
 			'viewings'      => array(
 				array(
@@ -432,6 +480,78 @@ if ( $action === 'fixtures' ) {
 			'draft_url'     => (string) get_permalink( $draft ),
 			// Planted in the draft writeup: no page a visitor can reach may show it.
 			'draft_token'   => $token,
+		)
+	) . "\n";
+	return;
+}
+
+if ( $action === 'gone' ) {
+	// A pick whose film has no page any more. The row is cached for twelve
+	// hours, so a film trashed after the row was built leaves a tile pointing at
+	// a 404 — which is what a member clicking it used to get. The tile now mints
+	// the entry on the way through, the way the header search does, and this
+	// action hands the suite both halves of the markup: the tile while the film
+	// is still published, and the tile once it is not.
+	$user = get_user_by( 'login', $login );
+	if ( ! $user ) {
+		echo "\nABH_JSON:" . wp_json_encode( array( 'error' => 'Seed the taste member first.' ) ) . "\n";
+		return;
+	}
+	$tmdb = '9900006';
+	$pool = abh_taste_test_pool();
+	$poster = $pool ? trim( (string) get_post_meta( $pool[0], 'cf_poster_path', true ) ) : '';
+	if ( $poster === '' ) {
+		$poster = '/taste-probe.jpg';
+	}
+	$doomed = abh_taste_test_film(
+		$tmdb,
+		'Taste Probe Doomed Pick',
+		'Taste Probe Alpha, Taste Probe Beta',
+		'Probe Ensemble',
+		1969,
+		$poster,
+		''
+	);
+	if ( ! $doomed ) {
+		echo "\nABH_JSON:" . wp_json_encode( array( 'error' => 'Could not create the doomed pick fixture.' ) ) . "\n";
+		return;
+	}
+	update_post_meta( $doomed, 'cf_tmdb_id', $tmdb );
+	update_option( 'abh_taste_test_fixture', array_merge( abh_taste_test_fixture_ids(), array( (int) $doomed ) ), false );
+	update_option( 'abh_taste_test_doomed', (int) $doomed, false );
+	abh_taste_test_tmdb_payload( $tmdb, 'Taste Probe Doomed Pick' );
+
+	$item = abh_taste_item_payload( (int) $doomed, 90, array( 'Because you loved a probe film' ) );
+	if ( ! $item || empty( $item['url'] ) ) {
+		echo "\nABH_JSON:" . wp_json_encode( array( 'error' => 'The doomed pick has no payload.' ) ) . "\n";
+		return;
+	}
+	$live_html = abh_taste_tile_markup( $item, $user->ID );
+	wp_trash_post( (int) $doomed );
+	$dead_html = abh_taste_tile_markup( $item, $user->ID );
+
+	echo "\nABH_JSON:" . wp_json_encode(
+		array(
+			'ok'        => true,
+			'post_id'   => (int) $doomed,
+			'tmdb'      => $tmdb,
+			'url'       => (string) $item['url'],
+			'status'    => (string) get_post_status( (int) $doomed ),
+			'live_html' => $live_html,
+			'dead_html' => $dead_html,
+		)
+	) . "\n";
+	return;
+}
+
+if ( $action === 'minted' ) {
+	$id = (int) get_option( 'abh_taste_test_doomed', 0 );
+	echo "\nABH_JSON:" . wp_json_encode(
+		array(
+			'ok'     => $id > 0,
+			'id'     => $id,
+			'status' => $id > 0 ? (string) get_post_status( $id ) : '',
+			'url'    => $id > 0 ? (string) get_permalink( $id ) : '',
 		)
 	) . "\n";
 	return;
@@ -534,11 +654,85 @@ if ( $action === 'probe' ) {
 			// row's edge still shows up as reached.
 			'deep_ids'      => array_map( 'intval', wp_list_pluck( $deep, 'id' ) ),
 			'signals'       => array_map( 'intval', $data['signals'] ),
+			// The knob under "Saw it", read as a ladder rather than one sample:
+			// what a viewing is worth at seven points on the vote scale, from a
+			// film nobody has voted on to one the whole world has. The test
+			// asserts the shape — obscurity falls as votes rise, and the weight
+			// never reaches a love — rather than the numbers, so retuning the
+			// knob does not break it.
+			'weights'       => ( function () {
+				$ladder = array();
+				foreach ( array( 0, 3, 33, 144, 591, 1929, 40000 ) as $votes ) {
+					$obscurity = abh_taste_obscurity_for_votes( $votes );
+					$ladder[]  = array(
+						'votes'     => (int) $votes,
+						'obscurity' => round( (float) $obscurity, 3 ),
+						'weight'    => round( abh_taste_watched_weight( $obscurity ), 3 ),
+					);
+				}
+				$knobs = abh_taste_weights();
+				return array(
+					'loved'        => (float) $knobs['loved'],
+					'watchlist'    => (float) $knobs['watchlist'],
+					'watched_base' => round( abh_taste_watched_weight( 0.0 ), 3 ),
+					'watched_top'  => round( abh_taste_watched_weight( 1.0 ), 3 ),
+					'ladder'       => $ladder,
+				);
+			} )(),
+			// The seats the real ranker is drawing this member's row from: six
+			// films, two of them seen and never hearted.
+			'seeds'         => array_map( 'intval', abh_taste_seed_ids( $profile ) ),
+			// The same rule read on a shelf with plenty of hearts: twelve
+			// films, eight loved and four only seen. The two reserved seats
+			// must go to the strongest of the unloved films and the loves take
+			// the rest, or a member with six hearts would never have their
+			// seeking reflected in the row however the weights are tuned.
+			'seats'         => ( function () {
+				$positives = array();
+				$films     = array();
+				for ( $i = 1; $i <= 8; $i++ ) {
+					$id               = 100 + $i;
+					$positives[ $id ] = 1.5;
+					$films[ $id ]     = array( 'loved' => true, 'watched' => true );
+				}
+				$weights = array( 1.2, 1.1, 1.0, 0.9 );
+				foreach ( $weights as $index => $weight ) {
+					$id               = 201 + $index;
+					$positives[ $id ] = $weight;
+					$films[ $id ]     = array( 'loved' => false, 'watched' => true );
+				}
+				return array(
+					'ids'   => array_map(
+						'intval',
+						abh_taste_seed_ids( array( 'positives' => $positives, 'films' => $films ) )
+					),
+					'seats' => (int) ABH_TASTE_MAX_SEEDS,
+					'for'   => (int) ABH_TASTE_SEEN_SEEDS,
+				);
+			} )(),
 			'basis'         => (string) $data['basis'],
 			'ms'            => $elapsed,
 			'leak'          => $token !== '' && strpos( $encoded, $token ) !== false,
 			'topics'        => array_slice( array_keys( $profile['topics'] ), 0, 8 ),
 			'library_ids'   => array_map( 'intval', array_keys( $profile['films'] ) ),
+			// The shelf itself, weight by weight, so a test can see what a film
+			// seen and not loved is worth and that the ordering holds.
+			'shelf'         => array_values(
+				array_map(
+					static function ( $id, $facts ) {
+						return array(
+							'id'        => (int) $id,
+							'weight'    => round( (float) $facts['weight'], 3 ),
+							'loved'     => ! empty( $facts['loved'] ),
+							'watched'   => ! empty( $facts['watched'] ),
+							'notes'     => (int) $facts['notes'],
+							'obscurity' => round( abh_taste_obscurity( (int) $id ), 3 ),
+						);
+					},
+					array_keys( $profile['films'] ),
+					array_values( $profile['films'] )
+				)
+			),
 			'off_site'      => array_values(
 				array_filter(
 					array_map( 'intval', wp_list_pluck( $items, 'id' ) ),
@@ -555,6 +749,179 @@ if ( $action === 'probe' ) {
 	return;
 }
 
+if ( $action === 'shelf' ) {
+	// The member's own journal rows, straight from the store, so a test can see
+	// that a pick click wrote a row and that taking the click back removed it
+	// without trusting the row on the page to describe itself.
+	$user = get_user_by( 'login', $login );
+	if ( ! $user ) {
+		echo "\nABH_JSON:" . wp_json_encode( array( 'error' => 'Seed the taste member first.' ) ) . "\n";
+		return;
+	}
+	global $wpdb;
+	$found = $wpdb->get_results(
+		$wpdb->prepare( 'SELECT * FROM ' . abh_library_table() . ' WHERE user_id = %d ORDER BY id ASC', (int) $user->ID ),
+		ARRAY_A
+	);
+	$rows = array();
+	foreach ( (array) $found as $row ) {
+		$rows[] = array(
+			'entry_id' => (int) $row['id'],
+			'tmdb'     => (string) $row['tmdb_id'],
+			'watched'  => function_exists( 'abh_library_row_watched' ) ? abh_library_row_watched( $row ) : null,
+			'queued'   => function_exists( 'abh_library_row_queued' ) ? (bool) abh_library_row_queued( $row ) : (bool) $row['queued'],
+			'loved'    => function_exists( 'abh_library_row_loved' ) ? (bool) abh_library_row_loved( $row ) : (bool) $row['loved'],
+		);
+	}
+	echo "\nABH_JSON:" . wp_json_encode( array( 'ok' => true, 'rows' => $rows ) ) . "\n";
+	return;
+}
+
+if ( $action === 'hidden' ) {
+	// The ✕ hides a film from the row for good, and the meta is the only place
+	// that decision lives: a test reads it there rather than trusting the row on
+	// the page to say what the row will be built from next time.
+	$user = get_user_by( 'login', $login );
+	if ( ! $user ) {
+		echo "\nABH_JSON:" . wp_json_encode( array( 'error' => 'Seed the taste member first.' ) ) . "\n";
+		return;
+	}
+	$ids   = function_exists( 'abh_taste_hidden_ids' ) ? abh_taste_hidden_ids( $user->ID ) : array();
+	$items = array();
+	foreach ( (array) $ids as $id ) {
+		$items[] = array(
+			'movie_id' => (int) $id,
+			'tmdb'     => (string) get_post_meta( (int) $id, 'cf_tmdb_id', true ),
+		);
+	}
+	echo "\nABH_JSON:" . wp_json_encode( array( 'ok' => true, 'items' => $items ) ) . "\n";
+	return;
+}
+
+if ( $action === 'backfill' ) {
+	// Two promises the row makes that the catalog cannot prove on its own.
+	//
+	// The first is the sentence. A film TMDB offers as "similar" to a seed is
+	// minted, given a tile and dressed in that seed's own words — "Because you
+	// loved Waitress (2007)" — so the catalog's test of whether two films are
+	// neighbours has to agree before the tile is allowed. The films below are
+	// built to share one genre with a seed (refused: one genre is not a
+	// relationship, and that is the shape of a 1991 Yugoslav comedy arriving
+	// under a 2007 American one) and one genre plus a country (accepted).
+	//
+	// The second is the seed order. A real shelf holds sixty films at exactly
+	// one weight, and PHP 7 does not sort stably: arsort() handed the four love
+	// seats to an arbitrary four of them, so a save that had nothing to do with
+	// them reshuffled the seeds, every reason sentence and the row. Twenty films
+	// loved equally are saved highest id first, so the order the profile hands
+	// back can only be right if ties are broken by id.
+	$user = get_user_by( 'login', $login );
+	if ( ! $user ) {
+		echo "\nABH_JSON:" . wp_json_encode( array( 'error' => 'Seed the taste member first.' ) ) . "\n";
+		return;
+	}
+
+	$pool   = abh_taste_test_pool();
+	$poster = $pool ? trim( (string) get_post_meta( $pool[0], 'cf_poster_path', true ) ) : '';
+	if ( $poster === '' ) {
+		$poster = '/taste-probe.jpg';
+	}
+	$seed_film = abh_taste_test_film( '9900101', 'Backfill Probe Seed', 'Backfill Probe Alpha, Backfill Probe Beta', 'Backfill Probe Seed Hand', 1971, $poster, '' );
+	$near_film = abh_taste_test_film( '9900102', 'Backfill Probe Neighbour', 'Backfill Probe Alpha', 'Backfill Probe Near Hand', 1972, $poster, '' );
+	$far_film  = abh_taste_test_film( '9900103', 'Backfill Probe Stranger', 'Backfill Probe Alpha, Backfill Probe Gamma', 'Backfill Probe Other Hand', 1991, $poster, '' );
+	if ( ! $seed_film || ! $near_film || ! $far_film ) {
+		echo "\nABH_JSON:" . wp_json_encode( array( 'error' => 'Could not create the backfill fixture films.' ) ) . "\n";
+		return;
+	}
+	// Registered with the suite's other fixtures, so a run that dies halfway is
+	// swept by cleanup rather than left in the catalog.
+	update_option(
+		'abh_taste_test_fixture',
+		array_merge( abh_taste_test_fixture_ids(), array( $seed_film, $near_film, $far_film ) ),
+		false
+	);
+	// The stranger is from somewhere else: one shared genre and no shared
+	// country is the pairing the gate exists to refuse.
+	update_post_meta( $far_film, 'cf_origin_country', 'FR' );
+	update_post_meta( $far_film, 'cf_production_countries', 'France' );
+
+	$measured = static function ( $seed_id, $other_id ) {
+		$seed  = abh_movie_related_fingerprint( (int) $seed_id );
+		$other = abh_movie_related_fingerprint( (int) $other_id );
+		$out   = array( 'genres' => 0, 'countries' => 0, 'people' => 0 );
+		foreach ( array_keys( $out ) as $kind ) {
+			$out[ $kind ] = abh_movie_related_set_count(
+				abh_movie_related_fp_set( $seed, $kind ),
+				abh_movie_related_fp_set( $other, $kind )
+			);
+		}
+		return $out;
+	};
+
+	// A second member, so twenty loves at one weight never touch the row the
+	// rest of the suite drives.
+	$ties = abh_taste_test_user( $ties_login, $pass );
+	if ( ! $ties ) {
+		echo "\nABH_JSON:" . wp_json_encode( array( 'error' => 'Could not create the tie member.' ) ) . "\n";
+		return;
+	}
+	abh_taste_test_reset( $ties->ID );
+	$loves = array_slice( array_map( 'intval', $pool ), 0, 20 );
+	rsort( $loves );
+	foreach ( $loves as $loved_id ) {
+		abh_library_save(
+			$ties->ID,
+			array(
+				'tmdb_id'       => (string) get_post_field( 'post_name', $loved_id ),
+				'movie_post_id' => (int) $loved_id,
+				'loved'         => 1,
+			)
+		);
+	}
+	$profile = abh_taste_profile( $ties->ID );
+	$again   = abh_taste_profile( $ties->ID );
+	$weights = array();
+	foreach ( $profile['positives'] as $weight ) {
+		$weights[] = round( (float) $weight, 3 );
+	}
+
+	$facts = array(
+		'ok'          => true,
+		'relates'     => array(
+			'near'      => abh_taste_backfill_relates( $seed_film, $near_film ),
+			// The alias for the reported shape, so the spec reads as the bug.
+			'one_genre' => abh_taste_backfill_relates( $seed_film, $far_film ),
+		),
+		'shared'      => array(
+			'near'     => $measured( $seed_film, $near_film ),
+			'stranger' => $measured( $seed_film, $far_film ),
+		),
+		'tied_ids'    => array_map( 'intval', array_keys( $profile['positives'] ) ),
+		'tied_weights' => $weights,
+		'loves'       => $loves,
+		'seeds'       => array_map( 'intval', abh_taste_seed_ids( $profile ) ),
+		'seeds_again' => array_map( 'intval', abh_taste_seed_ids( $again ) ),
+	);
+
+	// Leave nothing behind: the three probe films and the tie member's shelf.
+	foreach ( array( $seed_film, $near_film, $far_film ) as $fixture_id ) {
+		if ( get_post( (int) $fixture_id ) ) {
+			wp_delete_post( (int) $fixture_id, true );
+		}
+	}
+	update_option(
+		'abh_taste_test_fixture',
+		array_values(
+			array_diff( abh_taste_test_fixture_ids(), array( $seed_film, $near_film, $far_film ) )
+		),
+		false
+	);
+	abh_taste_test_reset( $ties->ID );
+
+	echo "\nABH_JSON:" . wp_json_encode( $facts ) . "\n";
+	return;
+}
+
 if ( $action === 'cleanup' ) {
 	require_once ABSPATH . 'wp-admin/includes/user.php';
 	abh_taste_test_delete_fixtures();
@@ -563,6 +930,11 @@ if ( $action === 'cleanup' ) {
 		abh_taste_test_reset( $user->ID );
 		delete_user_meta( $user->ID, 'abh_taste_test_token' );
 		wp_delete_user( $user->ID );
+	}
+	$ties = get_user_by( 'login', $ties_login );
+	if ( $ties ) {
+		abh_taste_test_reset( $ties->ID );
+		wp_delete_user( $ties->ID );
 	}
 	$social = get_option( 'abh_taste_test_social', null );
 	if ( $social !== null ) {

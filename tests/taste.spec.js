@@ -6,11 +6,11 @@ const LOGIN = 'abhtaste';
 const SUPPORT = '/www/kinsta/public/anywherebuthollywood/tests/support/taste.php';
 
 // The seeder builds the member's history out of the catalog itself: three
-// films of one busy genre rated 5/5/4, a viewing on each, a private note on the
-// first, a saved film and one one-star film. It also picks the film the
-// ranking ought to reach — a neighbour sharing at least two genres with the
-// seeds — so the assertions are about behaviour, not about a fixed id that a
-// later unpublish would break.
+// films of one busy genre loved and watched (one viewing each, a private note
+// on the first), a saved film, and one film seen without a heart. It also picks
+// the film the ranking ought to reach — a neighbour sharing at least two genres
+// with the seeds — so the assertions are about behaviour, not about a fixed id
+// that a later unpublish would break.
 function wp(action) {
   const output = execFileSync(
     'docker',
@@ -51,7 +51,7 @@ test.describe('taste', () => {
     wp('cleanup');
   });
 
-  test('the ranking reaches a neighbour of the rated films and never carries the note', () => {
+  test('the ranking reaches a neighbour of the loved films and never carries the note', () => {
     const probe = wp('probe');
 
     expect(probe.error).toBeUndefined();
@@ -61,7 +61,7 @@ test.describe('taste', () => {
     expect(probe.off_site).toEqual([]);
 
     // A film with four genres in common with the seeds must be reached by the
-    // ranker, and nothing the member already owns or rated may be in the row.
+    // ranker, and nothing the member already owns or loved may be in the row.
     // The row is twelve tiles; a neighbour that ties at its edge is still
     // reached, so the neighbour is looked for in a deeper cut of the same
     // ranking rather than at rank twelve.
@@ -73,16 +73,96 @@ test.describe('taste', () => {
       expect(probe.deep_ids).not.toContain(id);
     });
 
-    expect(probe.items[0].reason).toMatch(/^Because you (rated|watched)/);
+    // The first reason names one of the member's own interactions. A film they
+    // loved is the strongest thing a shelf can say, so "loved" is the phrase the
+    // top seed earns — "rated" is not in the vocabulary at all now that the site
+    // has dropped star scores. Which seed lands first is the ranking's business,
+    // not the test's.
+    expect(probe.items[0].reason).toMatch(/^Because you (loved|watched)/);
     expect(probe.items[0].reasons.length).toBeGreaterThanOrEqual(1);
     expect(probe.items[0].reasons.join(' ')).not.toContain(seed.token);
-    expect(probe.signals.ratings).toBeGreaterThanOrEqual(3);
+    expect(probe.signals.loved).toBeGreaterThanOrEqual(3);
     expect(probe.signals.comments).toBeGreaterThanOrEqual(1);
     expect(probe.signals.notes).toBeGreaterThanOrEqual(1);
 
     // Signing in as this member does not make anyone else's list readable.
     expect(probe.foreign_basis).toBe('none');
     expect(probe.ms).toBeLessThan(5000);
+  });
+
+  test('saw it counts on its own, and counts more for an obscure film', () => {
+    const probe = wp('probe');
+
+    expect(probe.error).toBeUndefined();
+    // Star scores are gone: the count that used to be "ratings" is the number
+    // of films on the shelf with a heart, and there is no other score to read.
+    expect(probe.signals.ratings).toBeUndefined();
+    expect(probe.signals.loved).toBeGreaterThanOrEqual(3);
+
+    const weights = probe.weights;
+
+    // A viewing beats a wish. A film on the shelf that was seen and never
+    // hearted still outweighs a film only saved for later, because sitting
+    // through a film says which shelf this member reaches for, while saving one
+    // only says which shelf they mean to reach for.
+    expect(weights.watched_base).toBeGreaterThan(weights.watchlist);
+    // And it stays below a film they said they loved: seeking out a film is
+    // strong evidence, but loving one is the member saying so outright.
+    expect(weights.watched_top).toBeLessThan(weights.loved);
+
+    // The obscurity reading, walked up the vote scale: the fewer votes a film
+    // carries, the more obscure it reads and the more a viewing of it is worth.
+    const ladder = weights.ladder;
+    expect(ladder.length).toBeGreaterThanOrEqual(6);
+    expect(ladder[0].obscurity).toBe(1);
+    expect(ladder[ladder.length - 1].obscurity).toBe(0);
+    for (let i = 1; i < ladder.length; i += 1) {
+      expect(ladder[i].votes).toBeGreaterThan(ladder[i - 1].votes);
+      expect(ladder[i].obscurity).toBeLessThan(ladder[i - 1].obscurity);
+      expect(ladder[i].weight).toBeLessThan(ladder[i - 1].weight);
+    }
+    // The obscure end is worth meaningfully more than the mainstream end — a
+    // quarter again as much, not a rounding tweak.
+    expect(ladder[0].weight).toBeGreaterThanOrEqual(weights.watched_base * 1.25);
+
+    // The shelf itself: the film this member saw and did not love carries a
+    // positive weight of its own, between a saved film and a loved one.
+    const seen = probe.shelf.find((row) => row.id === seed.seen_only);
+    expect(seen).toBeTruthy();
+    expect(seen.watched).toBe(true);
+    expect(seen.loved).toBe(false);
+    expect(seen.weight).toBeGreaterThan(weights.watchlist);
+    expect(seen.weight).toBeLessThan(weights.loved);
+    // That weight is the knob at work: the base a viewing carries plus the
+    // film's own share of the obscurity bonus.
+    expect(seen.weight).toBeCloseTo(
+      weights.watched_base + (weights.watched_top - weights.watched_base) * seen.obscurity,
+      2
+    );
+
+    // Nothing outranks a love, whatever else the ranking does.
+    const loved = probe.shelf.filter((row) => row.loved);
+    expect(loved.length).toBeGreaterThanOrEqual(3);
+    loved.forEach((row) => expect(row.weight).toBeGreaterThanOrEqual(weights.loved));
+    // Every loved film here was also seen, and one film was seen with no heart
+    // at all, so the shelf reports more viewings than loves.
+    expect(probe.signals.watched).toBeGreaterThanOrEqual(probe.signals.loved);
+    expect(probe.signals.watched).toBeGreaterThanOrEqual(4);
+
+    // Six seats carry the row, two of them kept for films seen and never
+    // hearted. On a shelf with more hearts than seats the unloved films still
+    // get in — otherwise the obscurity weight would be spent only on members
+    // who have few hearts, and never on the films that say where they look.
+    const seats = probe.seats;
+    expect(seats.ids).toHaveLength(seats.seats);
+    expect(seats.ids.slice(0, seats.for).sort()).toEqual([201, 202]);
+    expect(seats.ids.slice(seats.for).sort()).toEqual([101, 102, 103, 104]);
+    expect(new Set(seats.ids).size).toBe(seats.ids.length);
+
+    // On this member's own shelf, the film seen without a heart is one of the
+    // seeds the row is actually built from.
+    expect(probe.seeds).toContain(seed.seen_only);
+    expect(probe.seeds.length).toBeLessThanOrEqual(seats.seats);
   });
 
   test('the owner sees the row on their library and no note text anywhere in the page', async ({ page }) => {
@@ -93,16 +173,35 @@ test.describe('taste', () => {
     const row = page.locator('.abh-taste');
     await expect(row).toBeVisible();
     await expect(row.locator('.abh-taste-title')).toHaveText('Picks for me');
-    await expect(row.locator('.abh-taste-tile')).toHaveCount(6);
-    await expect(row.getByRole('button', { name: 'Add to Next Up' }).first()).toBeVisible();
-    await expect(row.getByRole('button', { name: 'Add to Someday Stack' }).first()).toBeVisible();
-    await expect(row.getByRole('button', { name: 'Mark watched' }).first()).toBeVisible();
-    await expect(row.getByRole('button', { name: 'Love' })).toHaveCount(0);
-    await expect(row.getByRole('button', { name: 'Mark unwatched' })).toHaveCount(0);
+    // Six tiles in the grid, with the rest of the row held in the reserve the
+    // modal refills from — the reserve is part of the row's markup but is not
+    // part of what the page shows.
+    await expect(row.locator('.abh-taste-grid .abh-taste-tile')).toHaveCount(6);
+    await expect(row.locator('.abh-taste-reserve')).toBeHidden();
+    // Saving is one control with one stack behind it: the bookmark puts the
+    // pick in the Someday Stack. The ✕ that clears a pick sits first in the
+    // row, so the four slots read clear, save, saw it, loved it.
+    const controls = row.locator('.abh-taste-tile').first().locator('.abh-taste-actions .abh-icon-btn');
+    await expect(controls).toHaveCount(4);
+    await expect(controls.nth(0)).toHaveAttribute('aria-label', 'Remove from picks');
+    await expect(controls.nth(1)).toHaveAttribute('aria-label', 'Save to Someday Stack');
+    // Next Up is a queue the member orders by hand, so a pick never claims a
+    // seat in it: the row offers no such control and no menu to open.
+    await expect(row.getByRole('button', { name: 'Next Up', exact: true })).toHaveCount(0);
+    await expect(row.locator('.abh-taste-save-menu, .abh-taste-savecombo')).toHaveCount(0);
+    await expect(row.getByRole('button', { name: 'Mark watched', exact: true }).first()).toBeVisible();
+    await expect(row.getByRole('button', { name: 'Saw it, loved it!', exact: true }).first()).toBeVisible();
+    // A pick is not in the library yet, so there is nothing to un-watch or
+    // un-love: those actions belong to the shelves, not to the row.
+    await expect(row.getByRole('button', { name: 'Mark unwatched', exact: true })).toHaveCount(0);
+    await expect(row.getByRole('button', { name: 'Stop loving it', exact: true })).toHaveCount(0);
     await expect(row.getByRole('button', { name: 'Remove from picks' }).first()).toBeVisible();
     await expect(row.locator('.abh-taste-reason').first()).toContainText('Because you');
-    // The row says out loud what it is made of, and that notes are not quoted.
-    await expect(row.locator('.abh-taste-lede')).toContainText('never quoted');
+    // Every tile is a way into the catalog, and the row is built from the
+    // member's own history without ever quoting a note: the lede that used to
+    // say so is gone from the markup, so the token check below carries the
+    // promise on its own.
+    await expect(row.locator('.abh-taste-grid .abh-taste-name[href*="/movie/"]')).toHaveCount(6);
 
     expect(await page.content()).not.toContain(seed.token);
     await signOut(page);
@@ -194,5 +293,440 @@ test.describe('taste', () => {
     });
     expect(JSON.stringify(body)).not.toContain(seed.token);
     await signOut(page);
+  });
+
+  test('the picks modal asks the server again instead of replaying an emptied snapshot', async ({ page }) => {
+    await signIn(page, LOGIN, PASSWORD);
+    await page.goto('/library/');
+
+    // The modal can be opened from the header on a desktop and from the menu on
+    // a phone, so the opener is taken wherever it is actually visible.
+    const openPicker = page.locator('[data-abh-open-picks]:visible').first();
+    const open = async () => {
+      if (await openPicker.count()) {
+        await openPicker.click();
+      } else {
+        await page.evaluate(() => window.abhOpenPicksModal());
+      }
+      await expect(page.locator('#abh-picks-modal')).toBeVisible();
+    };
+
+    // A clean session makes the first open ask the server rather than replay
+    // whatever this tab last had.
+    await page.evaluate(() => window.sessionStorage.removeItem('abh_picks_snap_v6'));
+    await open();
+
+    const grid = page.locator('#abh-picks-modal .abh-taste-grid');
+    await expect(grid.locator('.abh-taste-tile').first()).toBeVisible();
+    expect(await grid.locator('.abh-taste-tile').count()).toBe(6);
+
+    // A row the member has picked clean is saved back to the tab's snapshot as
+    // an emptied desk. Restoring that snapshot used to bind a desk with no
+    // tiles, paint six placeholders and return without asking for anything, so
+    // a reload left the row shimmering forever. The empty snapshot is now
+    // dropped and the row comes back from the server.
+    await page.locator('#abh-picks-modal .abh-picks-modal-close').click();
+    await expect(page.locator('#abh-picks-modal')).toBeHidden();
+    await page.evaluate(() => {
+      const html = window.sessionStorage.getItem('abh_picks_snap_v6') || '';
+      const wrap = document.createElement('div');
+      wrap.innerHTML = html;
+      wrap.querySelectorAll('.abh-taste-tile, .abh-taste-skel').forEach((el) => el.remove());
+      window.sessionStorage.setItem('abh_picks_snap_v6', wrap.innerHTML);
+    });
+    await page.reload();
+
+    await open();
+    const reopened = page.locator('#abh-picks-modal .abh-taste-grid');
+    await expect(reopened.locator('.abh-taste-tile').first()).toBeVisible();
+    expect(await reopened.locator('.abh-taste-tile').count()).toBe(6);
+    expect(await reopened.locator('.abh-taste-skel').count()).toBe(0);
+    await page.locator('#abh-picks-modal .abh-picks-modal-close').click();
+    await expect(page.locator('#abh-picks-modal')).toBeHidden();
+    await signOut(page);
+  });
+
+  test('a snapshot written by the retired save button is dropped instead of replayed', async ({ page }) => {
+    await signIn(page, LOGIN, PASSWORD);
+    await page.goto('/library/');
+
+    // A clean session makes the first open ask the server, which is also what
+    // writes the snapshot this test then doctors.
+    await page.evaluate(() => window.sessionStorage.removeItem('abh_picks_snap_v6'));
+    await page.evaluate(() => window.abhOpenPicksModal());
+    const grid = page.locator('#abh-picks-modal .abh-taste-grid');
+    await expect(grid.locator('.abh-taste-tile').first()).toBeVisible();
+    await page.locator('#abh-picks-modal .abh-picks-modal-close').click();
+    await expect(page.locator('#abh-picks-modal')).toBeHidden();
+
+    // The bookmark used to open a Next Up / Someday menu, and a tab that saved
+    // the row back then hands that markup over as the snapshot. It carries no
+    // control this script binds, so replaying it left a row that looked alive
+    // and answered nothing. The save button is turned back into the retired
+    // toggle here, which is the tell the restore path looks for.
+    await page.evaluate(() => {
+      const html = window.sessionStorage.getItem('abh_picks_snap_v6') || '';
+      const wrap = document.createElement('div');
+      wrap.innerHTML = html;
+      wrap.querySelectorAll('.abh-taste-actions .abh-taste-someday').forEach((el) => {
+        el.className = 'abh-icon-btn abh-taste-toggle';
+      });
+      window.sessionStorage.setItem('abh_picks_snap_v6', wrap.innerHTML);
+    });
+    await page.reload();
+
+    await page.evaluate(() => window.abhOpenPicksModal());
+    await expect(page.locator('#abh-picks-modal')).toBeVisible();
+    // The doctored snapshot is thrown away, and the row arrives from the server
+    // with the control the script knows how to wire.
+    await expect(page.locator('#abh-picks-modal .abh-taste-toggle')).toHaveCount(0);
+    await expect(page.locator('#abh-picks-modal .abh-taste-tile .abh-taste-someday').first()).toBeVisible();
+    expect(await page.locator('#abh-picks-modal .abh-taste-grid .abh-taste-tile').count()).toBe(6);
+    await page.locator('#abh-picks-modal .abh-picks-modal-close').click();
+    await expect(page.locator('#abh-picks-modal')).toBeHidden();
+    await signOut(page);
+  });
+
+  test('the row a snapshot brings to a film page is still laid out', async ({ page }) => {
+    // The row reaches the modal as markup and nothing else: the fetch no longer
+    // carries a stylesheet inside its HTML, and the snapshot never had one. On a
+    // page that draws no row of its own — a film page — the CSS has to come from
+    // the page, or the tiles collapse to nothing and the card sits blank under
+    // its title, which reads as a row that never loaded.
+    await signIn(page, LOGIN, PASSWORD);
+    await page.goto(seed.profile);
+    await page.evaluate(() => window.abhOpenPicksModal());
+
+    const modal = page.locator('#abh-picks-modal');
+    const firstTile = modal.locator('.abh-taste-grid .abh-taste-tile').first();
+    await expect(firstTile).toBeVisible();
+    const film = await firstTile.locator('a.poster-link').first().getAttribute('href');
+    expect(film).toBeTruthy();
+    await modal.locator('.abh-picks-modal-close').click();
+    await expect(modal).toBeHidden();
+
+    // A film page draws no picks row of its own, so there is nothing on it to
+    // inherit the row's CSS from.
+    await page.goto(film);
+    await expect(page.locator('.abh-taste-grid')).toHaveCount(0);
+
+    // Opened here, the row is the snapshot this tab saved on the profile.
+    await page.evaluate(() => window.abhOpenPicksModal());
+    await expect(modal).toBeVisible();
+    await expect(firstTile).toBeVisible();
+    let tileBox = await firstTile.boundingBox();
+    expect(Math.round(tileBox.width)).toBeGreaterThan(100);
+    const poster = modal.locator('.abh-taste-grid .abh-taste-tile .poster-link').first();
+    await expect(poster).toBeVisible();
+    expect(Math.round((await poster.boundingBox()).height)).toBeGreaterThan(80);
+    await modal.locator('.abh-picks-modal-close').click();
+    await expect(modal).toBeHidden();
+
+    // And once more after a reload, where the snapshot is all that survives.
+    await page.reload();
+    await page.evaluate(() => window.abhOpenPicksModal());
+    await expect(firstTile).toBeVisible();
+    tileBox = await firstTile.boundingBox();
+    expect(Math.round(tileBox.width)).toBeGreaterThan(100);
+    // The tooltip rides the same stylesheet, and it is the piece that has no
+    // fallback at all: unpositioned and at font-size:0 it never appears.
+    await expect(modal.locator('.abh-taste-tile .abh-taste-someday .abh-icon-tip').first()).toHaveCSS(
+      'position',
+      'absolute'
+    );
+
+    await modal.locator('.abh-picks-modal-close').click();
+    await expect(modal).toBeHidden();
+    await signOut(page);
+  });
+
+  test('the picks modal still names its buttons away from the library', async ({ page }) => {
+    // The circles and their tooltips are defined once, in library-actions.php,
+    // but that file's footer block only prints where a writeup or library card
+    // is drawn. The modal opens from the header on every page, so the row
+    // carries the icon CSS with it: without it the icon still draws (the row
+    // pins its own size and colour) and the tip is an unpositioned span at the
+    // button's font-size:0 — no tooltip at all.
+    await signIn(page, LOGIN, PASSWORD);
+    await page.goto(seed.profile);
+    await page.evaluate(() => window.abhOpenPicksModal());
+
+    const modal = page.locator('#abh-picks-modal');
+    await expect(modal).toBeVisible();
+    const save = modal.locator('.abh-taste-tile .abh-taste-someday').first();
+    await expect(save).toBeVisible();
+
+    await save.hover();
+    const tip = save.locator('.abh-icon-tip');
+    await expect(tip).toHaveText('Save to Someday Stack');
+    await expect(tip).toBeVisible();
+    // Placed and painted by the row's own CSS, not merely present in the DOM:
+    // without it the tip is a static span at the button's font-size:0, which is
+    // not a tooltip and never appears, whatever the row looks like.
+    await expect(tip).toHaveCSS('position', 'absolute');
+    await expect(tip).toHaveCSS('visibility', 'visible');
+    await expect(tip).toHaveCSS('opacity', '1');
+    expect(parseFloat(await tip.evaluate((el) => getComputedStyle(el).fontSize))).toBeGreaterThan(0);
+
+    await modal.locator('.abh-picks-modal-close').click();
+    await expect(modal).toBeHidden();
+    await signOut(page);
+  });
+
+  test('a pick whose film lost its page mints the entry on the way through', async ({ page }) => {
+    // The row is cached for twelve hours, so a film trashed after it was built
+    // leaves a tile pointing at a 404. Clicking that tile used to be the end of
+    // the road; it now creates the catalog entry the way the header search does
+    // before it navigates. The fixture hands back both halves of the markup —
+    // the tile while the film is published, and the tile once it is not — so
+    // the difference being asserted is the renderer's, not the harness's.
+    const gone = wp('gone');
+    expect(gone.error).toBeUndefined();
+    expect(gone.status).toBe('trash');
+    expect(gone.url).toMatch(/\/movie\//);
+
+    // A film with a page is an ordinary link into the catalog.
+    expect(gone.live_html).toContain(`href="${gone.url}"`);
+    expect(gone.live_html).not.toContain('data-abh-mint');
+
+    // A film without one asks to be minted, naming the TMDB id the search door
+    // takes. The href stays put so a reader without the script still asks the
+    // server for the film.
+    expect(gone.dead_html).toContain(`data-abh-mint="${gone.tmdb}"`);
+    expect(gone.dead_html).toContain('is-picks-gone');
+    expect(gone.dead_html).toContain(`href="${gone.url}"`);
+
+    await signIn(page, LOGIN, PASSWORD);
+    await page.goto('/library/');
+    await expect(page.locator('.abh-taste')).toBeVisible();
+
+    // The dead tile is put back beside the row: the row itself has been rebuilt
+    // since the trash, so this is the tile the cache handed out before it. It
+    // goes next to the grid rather than in it because the row's own pruning
+    // moves a seventh tile into the hidden reserve, where it cannot be clicked.
+    await page.evaluate((html) => {
+      const row = document.querySelector('.abh-taste');
+      const wrap = document.createElement('div');
+      wrap.innerHTML = html;
+      const tile = wrap.firstElementChild;
+      if (row && tile) row.appendChild(tile);
+    }, gone.dead_html);
+
+    const tile = page.locator(`.abh-taste-tile.is-picks-gone:has(.poster-link[data-abh-mint="${gone.tmdb}"])`).first();
+    await expect(tile).toBeVisible();
+    await Promise.all([page.waitForURL(gone.url), tile.locator('.poster-link').click()]);
+
+    // The click created the entry instead of landing on a 404: the film answers
+    // at the address the tile carried, and it is published again.
+    const response = await page.request.get(gone.url);
+    expect(response.status()).toBe(200);
+    const minted = wp('minted');
+    expect(minted.status).toBe('publish');
+    expect(minted.url).toBe(gone.url);
+    await signOut(page);
+  });
+
+  test('the bookmark saves a pick to the Someday Stack', async ({ page }) => {
+    // The row spends one slot on saving, and that save has one destination: the
+    // click is the whole gesture, and the journal row it creates says Someday.
+    const before = wp('shelf');
+    expect(before.ok).toBe(true);
+
+    await signIn(page, LOGIN, PASSWORD);
+    await expectSignedIn(page);
+    await page.goto('/library/');
+
+    const row = page.locator('.abh-taste');
+    await expect(row.locator('.abh-taste-grid .abh-taste-tile').first()).toBeVisible();
+    const tile = row.locator('.abh-taste-grid .abh-taste-tile').first();
+    const tmdb = await tile.getAttribute('data-tmdb');
+    expect(tmdb).toBeTruthy();
+    // A pick is not in the journal yet, or it would not be a pick.
+    expect(before.rows.filter((entry) => entry.tmdb === tmdb)).toHaveLength(0);
+
+    // The row is put in the middle of the screen first, so the sticky header
+    // has nothing to cover while the bookmark is reached for.
+    await row.evaluate((el) => el.scrollIntoView({ block: 'center' }));
+    const save = tile.locator('.abh-taste-actions .abh-taste-someday');
+    await expect(save).toHaveAttribute('aria-label', 'Save to Someday Stack');
+    // The library page answers a save by rendering itself again, so the click is
+    // followed by the reload rather than by a look at the row: the assertions
+    // below are about the page the server sends back.
+    await Promise.all([page.waitForEvent('load', { timeout: 60_000 }), save.click()]);
+
+    // The store is what is asserted here rather than the tile leaving the row:
+    // the tile does leave it, which the ✕ test below reads without a reload in
+    // the way, but the promise this test is about is what the click wrote.
+    await expect
+      .poll(() => wp('shelf').rows.filter((entry) => entry.tmdb === tmdb).length, { timeout: 30_000, intervals: [1_000] })
+      .toBe(1);
+    const rowSaved = wp('shelf').rows.find((entry) => entry.tmdb === tmdb);
+    expect(rowSaved.queued).toBe(false);
+    expect(rowSaved.watched).toBe(0);
+
+    // And the row is honest on the way back in: a film the journal holds is no
+    // longer a pick.
+    await expect(row.locator('.abh-taste-grid .abh-taste-tile').first()).toBeVisible();
+    await expect(row.locator(`.abh-taste-grid .abh-taste-tile[data-tmdb="${tmdb}"]`)).toHaveCount(0);
+    await signOut(page);
+  });
+
+  test('the ✕ in the leftmost slot clears a pick for good', async ({ page }) => {
+    // Hiding is not a save and it is not undoable: it keeps the film out of the
+    // row from then on. The button sits in the row's first slot now, where the
+    // thumb already is, instead of floating over the poster.
+    const before = wp('shelf');
+    expect(before.ok).toBe(true);
+    expect(wp('hidden').items).toHaveLength(0);
+
+    await signIn(page, LOGIN, PASSWORD);
+    await expectSignedIn(page);
+    await page.goto('/library/');
+
+    const row = page.locator('.abh-taste');
+    const grid = row.locator('.abh-taste-grid');
+    await expect(grid.locator('.abh-taste-tile').first()).toBeVisible();
+    const tile = grid.locator('.abh-taste-tile').first();
+    const tmdb = await tile.getAttribute('data-tmdb');
+    const movieId = Number(await tile.getAttribute('data-movie-id'));
+    expect(tmdb).toBeTruthy();
+    expect(movieId).toBeGreaterThan(0);
+
+    await row.evaluate((el) => el.scrollIntoView({ block: 'center' }));
+    await tile.getByRole('button', { name: 'Remove from picks', exact: true }).click();
+
+    // The tile is gone and the row is still six: the reserve fills the seat it
+    // gave up.
+    await expect(grid.locator(`.abh-taste-tile[data-tmdb="${tmdb}"]`)).toHaveCount(0);
+    await expect(grid.locator('.abh-taste-tile')).toHaveCount(6);
+
+    // The ✕ writes no journal row — the film was never saved — and hides the
+    // film instead.
+    expect(wp('shelf').rows.filter((entry) => entry.tmdb === tmdb)).toHaveLength(0);
+    await expect
+      .poll(() => wp('hidden').items.filter((item) => item.movie_id === movieId).length, { timeout: 30_000, intervals: [1_000] })
+      .toBe(1);
+
+    // The row does not offer it again on the way back in: hiding outlives the
+    // page, which is why it is the one pick action with no way back.
+    await page.goto('/library/');
+    await expect(grid.locator('.abh-taste-tile').first()).toBeVisible();
+    await expect(grid.locator(`.abh-taste-tile[data-tmdb="${tmdb}"]`)).toHaveCount(0);
+    await signOut(page);
+  });
+
+  test('a pick saved to the Someday Stack in another tab is dropped when the row comes back', async ({
+    page,
+    context,
+  }) => {
+    // The modal replays the row this tab last saw, and that markup cannot know
+    // what the journal learned since it was written: a film saved to the
+    // Someday Stack from a phone, or from the second tab a member left open on
+    // their desktop, is still a tile here. Replaying it used to put a film
+    // already on a shelf back in front of them as a recommendation. The row now
+    // names its tiles to the server before it binds them, and lets go of the
+    // ones the journal holds.
+    await signIn(page, LOGIN, PASSWORD);
+    await expectSignedIn(page);
+    await page.goto('/library/');
+
+    // A clean session makes the first open ask the server, which is also what
+    // writes the snapshot this test then leaves behind.
+    await page.evaluate(() => window.sessionStorage.removeItem('abh_picks_snap_v6'));
+    await page.evaluate(() => window.abhOpenPicksModal());
+    const modal = page.locator('#abh-picks-modal');
+    const grid = modal.locator('.abh-taste-grid');
+    await expect(grid.locator('.abh-taste-tile').first()).toBeVisible();
+    expect(await grid.locator('.abh-taste-tile').count()).toBe(6);
+
+    const tile = grid.locator('.abh-taste-tile').first();
+    const tmdb = await tile.getAttribute('data-tmdb');
+    const movieId = Number(await tile.getAttribute('data-movie-id'));
+    expect(tmdb).toBeTruthy();
+    expect(movieId).toBeGreaterThan(0);
+    await modal.locator('.abh-picks-modal-close').click();
+    await expect(modal).toBeHidden();
+
+    // A second tab saves that film to the Someday Stack. It saves it the way the
+    // row's bookmark does, straight at the endpoint, so nothing in this tab is
+    // told about the move and its snapshot stays exactly as it was written.
+    const second = await context.newPage();
+    await second.goto('/library/');
+    const saved = await second.evaluate(async (tmdbId) => {
+      const desk = document.querySelector('.abh-mystuff-desk[data-nonce]');
+      const body = new URLSearchParams();
+      body.set('action', 'abh_save_library');
+      body.set('nonce', desk ? desk.getAttribute('data-nonce') : '');
+      body.set('tmdb_id', tmdbId);
+      body.set('watched', '0');
+      body.set('queued', '0');
+      const response = await fetch('/wp-admin/admin-ajax.php', {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8' },
+        body: body.toString(),
+      });
+      return response.json();
+    }, tmdb);
+    await second.close();
+    expect(saved && saved.success).toBe(true);
+    await expect
+      .poll(() => wp('shelf').rows.filter((entry) => entry.tmdb === tmdb).length, { timeout: 30_000, intervals: [1_000] })
+      .toBe(1);
+
+    // The tab opens the row again on the snapshot it was holding, and the film
+    // the journal now holds is not on it. The seat it gave up is filled, so the
+    // row is still six.
+    await page.evaluate(() => window.abhOpenPicksModal());
+    await expect(modal).toBeVisible();
+    await expect
+      .poll(async () => grid.locator(`.abh-taste-tile[data-movie-id="${movieId}"]`).count(), { timeout: 30_000 })
+      .toBe(0);
+    await expect.poll(async () => grid.locator('.abh-taste-tile').count(), { timeout: 30_000 }).toBe(6);
+
+    // And it stays gone: the snapshot written back from the checked row no
+    // longer carries it either.
+    await modal.locator('.abh-picks-modal-close').click();
+    await expect(modal).toBeHidden();
+    await page.reload();
+    await page.evaluate(() => window.abhOpenPicksModal());
+    await expect(modal).toBeVisible();
+    await expect(modal.locator(`.abh-taste-tile[data-movie-id="${movieId}"]`)).toHaveCount(0);
+    await modal.locator('.abh-picks-modal-close').click();
+    await expect(modal).toBeHidden();
+    await signOut(page);
+  });
+
+  test('a film TMDB calls similar has to be a neighbour, and equally loved films seed in id order', () => {
+    // The row is filled from the catalog first and topped up from TMDB after.
+    // TMDB's "similar" is a guess, and the tile it mints wears the seed's own
+    // sentence, so the find is now held to the test the catalog row uses. And a
+    // shelf holds dozens of films at exactly one weight, which arsort() ordered
+    // by the sort's whim on PHP 7 — a save that had nothing to do with them
+    // reshuffled the six seeds, and with them every reason in the row.
+    const facts = wp('backfill');
+
+    expect(facts.error).toBeUndefined();
+    expect(facts.ok).toBe(true);
+
+    // One genre and a country in common: the catalog calls that a neighbour.
+    expect(facts.shared.near.genres).toBe(1);
+    expect(facts.shared.near.countries).toBe(1);
+    expect(facts.relates.near).toBe(true);
+
+    // One genre and nothing else: this is a 1991 Yugoslav comedy offered to
+    // somebody who loved Waitress (2007), and no tile may claim otherwise.
+    expect(facts.shared.stranger.genres).toBe(1);
+    expect(facts.shared.stranger.countries).toBe(0);
+    expect(facts.relates.one_genre).toBe(false);
+
+    // Twenty loves at one weight, saved highest id first, so the order the
+    // profile returns them in is the tie-break and not the save order.
+    expect(facts.tied_ids).toHaveLength(20);
+    expect(new Set(facts.tied_weights)).toEqual(new Set([1.5]));
+    expect(facts.tied_ids).toEqual([...facts.tied_ids].sort((a, b) => a - b));
+    // The lowest ids took the seats, and the same six twice.
+    expect(facts.seeds).toEqual(facts.loves.slice().sort((a, b) => a - b).slice(0, 6));
+    expect(facts.seeds_again).toEqual(facts.seeds);
   });
 });
