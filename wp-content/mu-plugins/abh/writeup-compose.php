@@ -1291,6 +1291,12 @@ function abh_compose_film_fact_fields() {
 		'cf_director'             => array( 'label' => 'Directed by', 'wide' => false, 'digits' => false ),
 		'cf_writers'              => array( 'label' => 'Written by', 'wide' => false, 'digits' => false ),
 		'cf_cast'                 => array( 'label' => 'Cast', 'wide' => true, 'digits' => false ),
+		'cf_match_tags'           => array(
+			'label'  => 'Match tags',
+			'wide'   => true,
+			'digits' => false,
+			'hint'   => 'Comma-separated. Used by Picks and Conjure to tie films together. Use an existing vibe (New life somewhere else, giallo) or a private label both films share. TMDB will not overwrite this.',
+		),
 		'cf_genres'               => array( 'label' => 'Genres', 'wide' => false, 'digits' => false ),
 		'cf_production_countries' => array( 'label' => 'Country', 'wide' => false, 'digits' => false ),
 		'cf_origin_country'       => array( 'label' => 'Origin', 'wide' => false, 'digits' => false ),
@@ -1317,7 +1323,7 @@ function abh_compose_posted_film_facts() {
 		$value = isset( $raw[ $key ] ) ? (string) $raw[ $key ] : '';
 		if ( ! empty( $field['digits'] ) ) {
 			$value = preg_replace( '/[^0-9]/', '', $value );
-		} elseif ( $key === 'cf_overview' || $key === 'cf_cast' || $key === 'cf_plot' || $key === 'cf_production_notes' ) {
+		} elseif ( $key === 'cf_overview' || $key === 'cf_cast' || $key === 'cf_plot' || $key === 'cf_production_notes' || $key === 'cf_match_tags' ) {
 			$value = sanitize_textarea_field( $value );
 		} else {
 			// cf_trailer_url lands here as well: esc_url_raw() would turn a bare
@@ -1718,6 +1724,10 @@ function abh_compose_writeup_page() {
 	$fact_check_ready    = function_exists( 'abh_claude_fact_check_ready' ) && abh_claude_fact_check_ready();
 	$fact_check_provider = $fact_check_ready && function_exists( 'abh_claude_provider_label' ) ? abh_claude_provider_label( abh_fact_check_provider() ) : '';
 	$plot_ready   = function_exists( 'abh_claude_plot_ready' ) && abh_claude_plot_ready();
+	$match_tag_ready = function_exists( 'abh_taste_match_tag_ready' ) && abh_taste_match_tag_ready();
+	$match_tag_provider = $match_tag_ready && function_exists( 'abh_claude_provider_label' ) && function_exists( 'abh_taste_match_tag_provider' )
+		? abh_claude_provider_label( abh_taste_match_tag_provider() )
+		: '';
 	$claude_physical = function_exists( 'abh_claude_physical_ready' ) && abh_claude_physical_ready();
 	// The disc search runs on its own provider, so the prompt box is named for
 	// whoever is set to answer it rather than for Claude.
@@ -2398,13 +2408,28 @@ function abh_compose_writeup_page() {
 							?>
 							<div class="abh-field<?php echo $fact_wide ? ' abh-span' : ''; ?>">
 								<label for="<?php echo esc_attr( $fact_id ); ?>"><?php echo esc_html( $fact_field['label'] ); ?></label>
-								<?php if ( $fact_key === 'cf_overview' || $fact_key === 'cf_cast' || $fact_key === 'cf_plot' || $fact_key === 'cf_production_notes' ) : ?>
+								<?php if ( $fact_key === 'cf_overview' || $fact_key === 'cf_cast' || $fact_key === 'cf_plot' || $fact_key === 'cf_production_notes' || $fact_key === 'cf_match_tags' ) : ?>
 									<textarea name="abh_fact[<?php echo esc_attr( $fact_key ); ?>]" id="<?php echo esc_attr( $fact_id ); ?>"<?php echo $fact_key === 'cf_plot' ? ' data-saved="' . esc_attr( $fact_value ) . '"' : ''; ?> rows="<?php echo in_array( $fact_key, array( 'cf_overview', 'cf_plot', 'cf_production_notes' ), true ) ? '4' : '3'; ?>"><?php echo esc_textarea( $fact_value ); ?></textarea>
 								<?php else : ?>
 									<input type="text" name="abh_fact[<?php echo esc_attr( $fact_key ); ?>]" id="<?php echo esc_attr( $fact_id ); ?>" value="<?php echo esc_attr( $fact_value ); ?>" />
 								<?php endif; ?>
 								<?php if ( ! empty( $fact_field['hint'] ) ) : ?>
 									<p class="description"><?php echo esc_html( $fact_field['hint'] ); ?></p>
+								<?php endif; ?>
+								<?php if ( $fact_key === 'cf_match_tags' ) : ?>
+									<?php if ( $match_tag_ready ) : ?>
+										<p>
+											<button type="button" class="button" id="abh_match_suggest">Suggest with <?php echo esc_html( $match_tag_provider ); ?></button>
+											<button type="button" class="button" id="abh_match_tie">Tie to another film…</button>
+											<span class="description" id="abh_match_status"></span>
+										</p>
+										<div id="abh_match_tie_wrap" hidden>
+											<input type="search" class="regular-text" id="abh_match_tie_query" placeholder="Search the catalog…" autocomplete="off" />
+											<ul class="abh-tmdb-results" id="abh_match_tie_results" hidden></ul>
+										</div>
+									<?php else : ?>
+										<p class="description">Add a DeepSeek key under Settings → Writeup drafts to suggest tags.</p>
+									<?php endif; ?>
 								<?php endif; ?>
 								<?php if ( $fact_key === 'cf_plot' ) : ?>
 									<p>
@@ -2489,6 +2514,152 @@ function abh_compose_writeup_page() {
 								say("That did not work.");
 							});
 					});
+				})();
+				</script>
+				<script>
+				(function () {
+					var box = document.getElementById("abh_fact_cf_match_tags");
+					var suggest = document.getElementById("abh_match_suggest");
+					if (!box || !suggest) return;
+					var tie = document.getElementById("abh_match_tie");
+					var wrap = document.getElementById("abh_match_tie_wrap");
+					var query = document.getElementById("abh_match_tie_query");
+					var results = document.getElementById("abh_match_tie_results");
+					var status = document.getElementById("abh_match_status");
+					var nonce = <?php echo wp_json_encode( $claude_nonce ); ?>;
+					var movieId = <?php echo (int) $sticky_movie; ?>;
+					var ajaxUrl = <?php echo wp_json_encode( $ajax_url ); ?>;
+					var otherId = 0;
+					var otherTitle = "";
+					var timer = null;
+					function say(text) {
+						if (status) status.textContent = text || "";
+					}
+					function mergeTags(incoming) {
+						var have = {};
+						var out = [];
+						function add(tag) {
+							tag = String(tag || "").trim();
+							if (!tag) return;
+							var key = tag.toLowerCase();
+							if (have[key]) return;
+							have[key] = true;
+							out.push(tag);
+						}
+						String(box.value || "").split(/[\n,;]+/).forEach(add);
+						(incoming || []).forEach(add);
+						return out.join(", ");
+					}
+					function suggestTags(other) {
+						if (!movieId) {
+							say("Open a movie first.");
+							return;
+						}
+						suggest.disabled = true;
+						if (tie) tie.disabled = true;
+						say(other ? "Asking about both films…" : "Asking for tags…");
+						var fd = new FormData();
+						fd.append("action", "abh_taste_suggest_tags");
+						fd.append("nonce", nonce);
+						fd.append("movie_id", String(movieId));
+						if (other) fd.append("other_id", String(other));
+						fetch(ajaxUrl, { method: "POST", body: fd, credentials: "same-origin" })
+							.then(function (r) { return r.json(); })
+							.then(function (json) {
+								suggest.disabled = false;
+								if (tie) tie.disabled = false;
+								if (!json || !json.success || !json.data) {
+									say(json && json.data && json.data.message ? json.data.message : "That did not work.");
+									return;
+								}
+								var tags = Array.isArray(json.data.tags) ? json.data.tags : [];
+								if (!tags.length) {
+									say(json.data.why || "No neighbour tag. Leave the box as it is.");
+									return;
+								}
+								box.value = mergeTags(tags);
+								var note = json.data.why ? json.data.why : "Tags added to the box. Save Film Facts to keep them.";
+								if (other) {
+									var apply = new FormData();
+									apply.append("action", "abh_taste_apply_other_tags");
+									apply.append("nonce", nonce);
+									apply.append("other_id", String(other));
+									apply.append("tags", tags.join(", "));
+									fetch(ajaxUrl, { method: "POST", body: apply, credentials: "same-origin" })
+										.then(function (r) { return r.json(); })
+										.then(function (saved) {
+											say(note + (saved && saved.success && otherTitle ? " Also saved on " + otherTitle + "." : " Save this film to keep them here."));
+										})
+										.catch(function () {
+											say(note + " Save this film. Add the same tags on the other film if they did not save.");
+										});
+									return;
+								}
+								say(note + " Save Film Facts to keep them.");
+							})
+							.catch(function () {
+								suggest.disabled = false;
+								if (tie) tie.disabled = false;
+								say("That did not work.");
+							});
+					}
+					suggest.addEventListener("click", function () {
+						otherId = 0;
+						otherTitle = "";
+						suggestTags(0);
+					});
+					if (tie && wrap) {
+						tie.addEventListener("click", function () {
+							wrap.hidden = !wrap.hidden;
+							if (!wrap.hidden && query) query.focus();
+						});
+					}
+					if (query && results) {
+						query.addEventListener("input", function () {
+							clearTimeout(timer);
+							var q = query.value.trim();
+							if (q.length < 2) {
+								results.hidden = true;
+								results.innerHTML = "";
+								return;
+							}
+							timer = setTimeout(function () {
+								var fd = new FormData();
+								fd.append("action", "abh_taste_match_search");
+								fd.append("nonce", nonce);
+								fd.append("query", q);
+								fd.append("movie_id", String(movieId));
+								fetch(ajaxUrl, { method: "POST", body: fd, credentials: "same-origin" })
+									.then(function (r) { return r.json(); })
+									.then(function (json) {
+										var movies = json && json.success && json.data && json.data.movies ? json.data.movies : [];
+										results.innerHTML = "";
+										if (!movies.length) {
+											results.hidden = true;
+											return;
+										}
+										movies.forEach(function (row) {
+											var li = document.createElement("li");
+											var btn = document.createElement("button");
+											btn.type = "button";
+											btn.textContent = (row.title || "") + (row.year ? " (" + row.year + ")" : "");
+											btn.addEventListener("click", function () {
+												otherId = row.id;
+												otherTitle = btn.textContent;
+												results.hidden = true;
+												results.innerHTML = "";
+												query.value = "";
+												if (wrap) wrap.hidden = true;
+												suggestTags(row.id);
+											});
+											li.appendChild(btn);
+											results.appendChild(li);
+										});
+										results.hidden = false;
+									});
+							}, 220);
+						});
+					}
 				})();
 				</script>
 				<script>

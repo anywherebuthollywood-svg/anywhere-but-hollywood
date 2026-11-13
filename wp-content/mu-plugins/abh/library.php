@@ -430,7 +430,10 @@ function abh_header_next_up_markup() {
 	if ( ! is_user_logged_in() ) {
 		$conjure_url = wp_login_url( $conjure_url );
 	}
-	$html .= '<a class="abh-header-someday-cta" href="' . esc_url( $conjure_url ) . '"><svg class="abh-someday-wand" width="12" height="12" viewBox="0 0 24 24" fill="none"><path d="M9.5 2l1.2 3.6L14.3 6.8l-3.6 1.2L9.5 11.6 8.3 8 4.7 6.8 8.3 5.6z" fill="currentColor"/><path d="M16 11l.8 2.4 2.4.8-2.4.8-.8 2.4-.8-2.4L13.2 14l2.4-.8z" fill="currentColor"/></svg> Conjure a pick</a>';
+	// The href stays the Conjure page: a reader without the script, or one who
+	// is signed out and owes a login first, still lands where the link says.
+	// Signed-in members get the same tool in a modal instead of a page change.
+	$html .= '<a class="abh-header-someday-cta" href="' . esc_url( $conjure_url ) . '" data-abh-open-conjure="1"><svg class="abh-someday-wand" width="12" height="12" viewBox="0 0 24 24" fill="none"><path d="M9.5 2l1.2 3.6L14.3 6.8l-3.6 1.2L9.5 11.6 8.3 8 4.7 6.8 8.3 5.6z" fill="currentColor"/><path d="M16 11l.8 2.4 2.4.8-2.4.8-.8 2.4-.8-2.4L13.2 14l2.4-.8z" fill="currentColor"/></svg> Conjure a pick</a>';
 	$html .= '</span></div></div>';
 	return $html;
 }
@@ -1360,9 +1363,8 @@ function abh_library_conjure_markup( $stack_count = 0 ) {
 	$html .= '</div>';
 	$html .= '<div class="abh-conjure-orbit">';
 	$html .= '<div class="abh-conjure-hub">';
-	$html .= '<button type="button" class="abh-conjure-btn" disabled>';
-	$html .= '<svg class="abh-conjure-wand" width="22" height="22" viewBox="0 0 24 24" fill="none"><path d="M9.5 2l1.2 3.6L14.3 6.8l-3.6 1.2L9.5 11.6 8.3 8 4.7 6.8 8.3 5.6z" fill="currentColor"/><path d="M16 11l.8 2.4 2.4.8-2.4.8-.8 2.4-.8-2.4L13.2 14l2.4-.8z" fill="currentColor"/></svg>';
-	$html .= '<span>Conjure</span></button>';
+	$html .= '<button type="button" class="abh-conjure-btn" aria-label="Random">';
+	$html .= '<svg class="abh-conjure-face" width="32" height="32" viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="3.5" width="10" height="10" rx="2" fill="none" stroke="currentColor" stroke-width="1.8"/><rect x="10.5" y="10.5" width="10" height="10" rx="2" fill="none" stroke="currentColor" stroke-width="1.8"/><circle cx="6.6" cy="6.6" r="1.1" fill="currentColor"/><circle cx="10.4" cy="10.4" r="1.1" fill="currentColor"/><circle cx="6.6" cy="10.4" r="1.1" fill="currentColor"/><circle cx="14.2" cy="14.2" r="1.1" fill="currentColor"/><circle cx="17.8" cy="17.8" r="1.1" fill="currentColor"/></svg></button>';
 	$html .= '</div>';
 	$html .= '<div class="abh-conjure-sparkles" aria-hidden="true"></div>';
 	$html .= '<div class="abh-conjure-filters" aria-label="Vibe pills">';
@@ -1372,6 +1374,27 @@ function abh_library_conjure_markup( $stack_count = 0 ) {
 	$html .= '<div class="abh-conjure-results"></div>';
 	$html .= '</section>';
 	return $html;
+}
+}
+
+/**
+ * How many films the member is holding unwatched. The page prints it as
+ * `data-stack` and the modal's panel arrives with the same number, because it
+ * is the same section of markup either way.
+ */
+if ( ! function_exists( 'abh_library_conjure_stack_count' ) ) {
+function abh_library_conjure_stack_count() {
+	if ( ! is_user_logged_in() || ! function_exists( 'abh_library_query' ) ) {
+		return 0;
+	}
+	$count = abh_library_query(
+		array(
+			'user_id'    => get_current_user_id(),
+			'watched'    => 'unwatched',
+			'count_only' => true,
+		)
+	);
+	return isset( $count['total'] ) ? (int) $count['total'] : 0;
 }
 }
 
@@ -2456,17 +2479,7 @@ function abh_library_shortcode() {
 		return abh_library_movies_desk_markup();
 	}
 	if ( function_exists( 'abh_library_is_conjure' ) && abh_library_is_conjure() ) {
-		$stack = 0;
-		if ( function_exists( 'abh_library_query' ) ) {
-			$count = abh_library_query(
-				array(
-					'user_id'    => get_current_user_id(),
-					'watched'    => 'unwatched',
-					'count_only' => true,
-				)
-			);
-			$stack = isset( $count['total'] ) ? (int) $count['total'] : 0;
-		}
+		$stack = function_exists( 'abh_library_conjure_stack_count' ) ? abh_library_conjure_stack_count() : 0;
 		$html  = '<div class="abh-library-wrap" data-ajax="' . esc_url( admin_url( 'admin-ajax.php' ) ) . '" data-nonce="' . esc_attr( wp_create_nonce( 'abh_library' ) ) . '">';
 		$html .= abh_library_conjure_markup( $stack );
 		$html .= '</div>';
@@ -2660,11 +2673,12 @@ add_action(
 		$css .= '.abh-conjure-tile-pills .abh-conjure-pill{position:static;left:auto;top:auto;transform:none!important;float:none!important;cursor:pointer;padding:4px 9px;font-size:.62rem;pointer-events:auto;visibility:visible!important;background:transparent;color:#8aa0ae;border-color:#2d4452;}';
 		$css .= '.abh-conjure-tile-pills .abh-conjure-pill.is-active{border-color:#F4C15A;background:rgba(244,193,90,.12);color:#F4C15A;}';
 		$css .= '.abh-conjure-tile-pills .abh-conjure-pill:hover{border-color:#F4C15A;color:#F4C15A;}';
-		$css .= '.abh-conjure-btn{appearance:none;border:0;background:#F4C15A;color:#0f1a22;font-family:inherit;font-size:.72rem;font-weight:700;width:92px;height:92px;padding:8px;border-radius:50%;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;line-height:1.1;text-align:center;transition:opacity .15s,transform .15s;box-shadow:0 6px 18px rgba(0,0,0,.28);}';
+		$css .= '.abh-conjure-btn{appearance:none;border:0!important;background:#F4C15A!important;color:#141c22!important;font-family:inherit;font-size:.95rem!important;font-weight:800!important;letter-spacing:.02em;width:92px;height:92px;padding:8px;border-radius:50%;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;line-height:1.15;text-align:center;transition:opacity .15s,transform .15s;box-shadow:0 6px 18px rgba(0,0,0,.28);}';
 		$css .= '.abh-conjure-btn:disabled{opacity:.4;cursor:default;}';
 		$css .= '.abh-conjure-btn:not(:disabled):hover{opacity:.92;transform:scale(1.04);}';
-		$css .= '.abh-conjure-wand{flex:0 0 22px;}';
-		$css .= '.abh-conjure-random,.abh-conjure-clear{appearance:none;float:none!important;pointer-events:auto;flex:0 0 auto;border:0;background:transparent;color:#8aa0ae;font-family:inherit;font-size:.82rem;font-weight:600;padding:8px 4px;cursor:pointer;transition:color .15s;}';
+		$css .= '.abh-conjure-btn .abh-conjure-face,.abh-conjure-btn .abh-conjure-wand{display:block;width:32px;height:32px;flex:0 0 32px;color:#141c22;}';
+		$css .= '.abh-conjure-random{display:none!important;}';
+		$css .= '.abh-conjure-clear{appearance:none;float:none!important;pointer-events:auto;flex:0 0 auto;border:0;background:transparent;color:#8aa0ae;font-family:inherit;font-size:.82rem;font-weight:600;padding:8px 4px;cursor:pointer;transition:color .15s;}';
 		$css .= '.abh-conjure-random:hover,.abh-conjure-clear:hover{color:#F4C15A;}';
 		$css .= '.abh-conjure-sparkles{position:absolute;inset:0;pointer-events:none;z-index:4;overflow:visible;}';
 		$css .= '.abh-conjure-spark{position:absolute;left:50%;top:50%;width:5px;height:5px;margin:-2px 0 0 -2px;border-radius:50%;background:#F4C15A;box-shadow:0 0 8px 2px rgba(244,193,90,.85);opacity:0;animation:abh-spark .75s ease-out forwards;}';
@@ -3909,7 +3923,7 @@ add_action(
       topupTaste();
       return;
     }
-    var savePick = e.target.closest(".abh-taste-save, .abh-taste-someday, .abh-mystuff-queue");
+    var savePick = e.target.closest(".abh-taste-someday, .abh-mystuff-queue");
     if (savePick) {
       e.preventDefault();
       e.stopPropagation();

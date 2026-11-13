@@ -182,6 +182,53 @@ function abh_tmdb_pick_trailer( $details ) {
 }
 
 /**
+ * YouTube id for a movie page, filling it from TMDB when the post was minted
+ * without videos (a cache hit from before trailers were appended, or an
+ * existing stub that skipped a full meta write).
+ *
+ * @param int $post_id Movie post ID.
+ * @return string YouTube video id, or '' when none.
+ */
+function abh_movie_ensure_trailer_key( $post_id ) {
+	$post_id = (int) $post_id;
+	if ( $post_id < 1 ) {
+		return '';
+	}
+	$key = preg_replace( '/[^A-Za-z0-9_-]/', '', (string) get_post_meta( $post_id, 'cf_trailer_key', true ) );
+	if ( $key !== '' ) {
+		return $key;
+	}
+	$locks = get_post_meta( $post_id, 'abh_film_fact_locks', true );
+	if ( is_array( $locks ) && ( in_array( 'cf_trailer_key', $locks, true ) || in_array( 'cf_trailer_url', $locks, true ) ) ) {
+		return '';
+	}
+	$tmdb = function_exists( 'abh_normalize_tmdb_id' )
+		? abh_normalize_tmdb_id( get_post_meta( $post_id, 'cf_tmdb_id', true ) )
+		: preg_replace( '/[^0-9]/', '', (string) get_post_meta( $post_id, 'cf_tmdb_id', true ) );
+	if ( $tmdb === '' ) {
+		$slug = (string) get_post_field( 'post_name', $post_id );
+		$tmdb = preg_match( '/^[0-9]+$/', $slug ) ? $slug : '';
+	}
+	if ( $tmdb === '' || ! function_exists( 'abh_tmdb_movie_payload' ) ) {
+		return '';
+	}
+	$details = abh_tmdb_movie_payload( $tmdb );
+	if ( ! is_array( $details ) || ! isset( $details['videos'] ) ) {
+		delete_transient( 'abh_tmdb_payload_' . (int) $tmdb );
+		$details = abh_tmdb_movie_payload( $tmdb );
+	}
+	$trailer = abh_tmdb_pick_trailer( is_array( $details ) ? $details : array() );
+	if ( $trailer['key'] === '' ) {
+		return '';
+	}
+	update_post_meta( $post_id, 'cf_trailer_key', $trailer['key'] );
+	update_post_meta( $post_id, 'cf_trailer_url', $trailer['url'] );
+	update_post_meta( $post_id, 'cf_trailer_site', $trailer['site'] );
+	update_post_meta( $post_id, 'cf_trailer_name', $trailer['name'] );
+	return $trailer['key'];
+}
+
+/**
  * YouTube video id from a trailer link a person pasted, or '' when it is not YouTube.
  *
  * Inverse of the URL built above. Accepts the shapes staff actually paste:
@@ -707,10 +754,16 @@ function abh_ensure_movie_page_from_tmdb( $tmdb_id, $author = 4 ) {
 			wp_cache_delete( 'abh_movie_id_' . $tmdb_id, 'abh' );
 		}
 		// Categories are recorded only when a writeup is published/scheduled, not on search/ensure.
+		if ( function_exists( 'abh_movie_ensure_trailer_key' ) ) {
+			abh_movie_ensure_trailer_key( (int) $existing );
+		}
 		return $existing;
 	}
 	$by_path = get_page_by_path( $tmdb_id, OBJECT, 'movie' );
 	if ( $by_path ) {
+		if ( function_exists( 'abh_movie_ensure_trailer_key' ) ) {
+			abh_movie_ensure_trailer_key( (int) $by_path->ID );
+		}
 		return (int) $by_path->ID;
 	}
 	$details = abh_tmdb_movie_payload( $tmdb_id );
@@ -737,6 +790,9 @@ function abh_ensure_movie_page_from_tmdb( $tmdb_id, $author = 4 ) {
 	}
 	foreach ( $meta as $key => $value ) {
 		update_post_meta( $post_id, $key, $value );
+	}
+	if ( function_exists( 'abh_movie_ensure_trailer_key' ) ) {
+		abh_movie_ensure_trailer_key( (int) $post_id );
 	}
 	abh_tmdb_mark_fetched( (int) $post_id );
 	if ( function_exists( 'abh_physical_seed_new_movie' ) ) {

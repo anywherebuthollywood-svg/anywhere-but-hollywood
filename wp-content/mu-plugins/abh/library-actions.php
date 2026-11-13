@@ -799,33 +799,28 @@ add_action(
 );
 
 /* ── Someday Stack Conjure ── */
-if ( ! function_exists( 'abh_conjure_from_catalog' ) ) {
-/** EXPERIMENT: true = vibe pills + conjure use the whole movie catalog. Revert to false. */
-function abh_conjure_from_catalog() {
-	return true;
-}
-}
-
-if ( ! function_exists( 'abh_conjure_catalog_post_ids' ) ) {
-function abh_conjure_catalog_post_ids() {
-	$cached = get_transient( 'abh_conjure_catalog_ids' );
-	if ( is_array( $cached ) ) {
-		return $cached;
-	}
-	$ids = get_posts(
-		array(
-			'post_type'      => 'movie',
-			'post_status'    => 'publish',
-			'posts_per_page' => -1,
-			'fields'         => 'ids',
-			'no_found_rows'  => true,
-			'orderby'        => 'ID',
-			'order'          => 'DESC',
-		)
-	);
-	$ids = array_values( array_filter( array_map( 'intval', (array) $ids ) ) );
-	set_transient( 'abh_conjure_catalog_ids', $ids, 30 * MINUTE_IN_SECONDS );
-	return $ids;
+if ( ! function_exists( 'abh_conjure_shelf_sql' ) ) {
+/**
+ * Which of a member's rows Conjure may draw from.
+ *
+ * The two shelves a pick can come from are Watched and Someday. Next Up is out:
+ * a queued film is already the answer to "what next", so handing it back would
+ * be the tool repeating the member instead of casting for them.
+ *
+ * The pool is the member's own shelf, never the catalog. A conjure is a pick
+ * from the films someone meant to see — and the catalog is full of pages a disc
+ * scan minted (Meet Joe Black, The Green Mile) that exist because a barcode was
+ * read, not because the site means them. Drawing from the shelf means those can
+ * only turn up when the member put them there.
+ *
+ * A film pinned with `from` is not this rule's business: that is the member's
+ * ask, and the handler lets it in even when it sits on Next Up.
+ *
+ * One definition, read by both queries that need it — the picker (`$wpdb`
+ * `FROM {library} l`) and the vibe pills the tab offers.
+ */
+function abh_conjure_shelf_sql() {
+	return '( l.watched = 1 OR l.queued = 0 )';
 }
 }
 
@@ -908,6 +903,8 @@ function abh_conjure_vibe_needles() {
 		'black and white', 'stop motion', 'claymation',
 		'fairy tale', 'mythology', 'folklore',
 		'cooking', 'restaurant', 'food',
+		'fish out of water', 'culture shock', 'expatriate', 'american abroad',
+		'gaijin', 'self-discovery',
 		'religion', 'cult', 'sect',
 		'alien', 'ufo', 'monster', 'giant monster',
 		'witch', 'devil', 'satan', 'hell',
@@ -1150,6 +1147,12 @@ function abh_conjure_flavor_label( $term ) {
 		'screwball'           => 'Screwball velocity',
 		'mumblecore'          => 'Mumblecore hangover',
 		'kitchen sink'        => 'Kitchen-sink hangover',
+		'fish out of water'   => 'New life somewhere else',
+		'culture shock'       => 'New life somewhere else',
+		'expatriate'          => 'New life somewhere else',
+		'american abroad'     => 'New life somewhere else',
+		'gaijin'              => 'New life somewhere else',
+		'self-discovery'      => 'New life somewhere else',
 		'robot'               => 'Robot with feelings',
 		'cyborg'              => 'Mostly metal, some regret',
 		'doll'                => 'Doll\'s eyes',
@@ -1623,6 +1626,28 @@ function abh_conjure_phrase_in_blob( $blob, $phrase ) {
 }
 }
 
+if ( ! function_exists( 'abh_conjure_editorial_terms' ) ) {
+function abh_conjure_editorial_terms( $post_id ) {
+	$post_id = (int) $post_id;
+	if ( $post_id < 1 ) {
+		return array();
+	}
+	$raw   = (string) get_post_meta( $post_id, 'cf_match_tags', true );
+	$terms = array();
+	foreach ( preg_split( '/[\n,;]+/', $raw ) as $part ) {
+		$part = trim( wp_strip_all_tags( (string) $part ) );
+		if ( $part === '' || strlen( $part ) < 2 ) {
+			continue;
+		}
+		$slug = sanitize_title( $part );
+		if ( $slug !== '' ) {
+			$terms[ $slug ] = $part;
+		}
+	}
+	return $terms;
+}
+}
+
 if ( ! function_exists( 'abh_conjure_terms_for_post' ) ) {
 function abh_conjure_terms_for_post( $post_id ) {
 	$post_id = (int) $post_id;
@@ -1635,6 +1660,9 @@ function abh_conjure_terms_for_post( $post_id ) {
 	}
 	$skip = array_fill_keys( abh_conjure_skip_terms(), true );
 	$terms = array();
+	foreach ( abh_conjure_editorial_terms( $post_id ) as $slug => $term ) {
+		$terms[ $slug ] = $term;
+	}
 	foreach ( abh_conjure_keyword_list( $post_id ) as $kw ) {
 		if ( isset( $skip[ $kw ] ) || strlen( $kw ) < 4 ) {
 			continue;
@@ -1774,7 +1802,7 @@ function abh_conjure_movie_pills_markup( $post_id = 0 ) {
 			),
 			$base
 		);
-		$html .= '<a class="abh-conjure-pill is-active" data-value="' . esc_attr( $id ) . '" href="' . esc_url( $href ) . '">' . esc_html( $label ) . '</a>';
+		$html .= '<a class="abh-conjure-pill is-active" data-value="' . esc_attr( $id ) . '" data-abh-open-conjure="1" href="' . esc_url( $href ) . '">' . esc_html( $label ) . '</a>';
 	}
 	$html .= '</div>';
 	return $html;
@@ -1923,8 +1951,8 @@ add_action(
 		$table   = function_exists( 'abh_library_table' ) ? abh_library_table() : $wpdb->prefix . 'abh_library';
 		$limit   = isset( $_POST['limit'] ) ? max( 1, min( 20, absint( $_POST['limit'] ) ) ) : 4;
 
-		/* Base: Someday Stack = unwatched + not queued */
-		$where = array( 'l.user_id = %d', 'l.watched = 0', 'l.queued = 0' );
+		/* Base: the member's own shelf, as abh_conjure_shelf_sql() defines it. */
+		$where = array( 'l.user_id = %d', 'l.movie_post_id > 0', abh_conjure_shelf_sql() );
 		$vals  = array( $user_id );
 		$join  = " FROM {$table} l";
 		$need_post_join = false;
@@ -2005,21 +2033,14 @@ add_action(
 
 		$sql_where = ' WHERE ' . implode( ' AND ', $where );
 
-		if ( function_exists( 'abh_conjure_from_catalog' ) && abh_conjure_from_catalog() ) {
-			if ( function_exists( 'set_time_limit' ) ) {
-				set_time_limit( 120 );
-			}
-			$rows = array();
-			foreach ( abh_conjure_catalog_post_ids() as $pid ) {
-				$row                = new stdClass();
-				$row->id            = (int) $pid;
-				$row->movie_post_id = (int) $pid;
-				$rows[]             = $row;
-			}
-		} else {
-			$rows = $wpdb->get_results( $wpdb->prepare(
-				'SELECT DISTINCT l.id, l.movie_post_id' . $join . $sql_where, $vals
-			) );
+		$rows = $wpdb->get_results( $wpdb->prepare(
+			'SELECT DISTINCT l.id, l.movie_post_id' . $join . $sql_where, $vals
+		) );
+		if ( $rows ) {
+			// Every candidate is read for meta and terms below, so prime both
+			// in two queries rather than two per film. The shelf can be a whole
+			// journal — watched films are in the pool too.
+			_prime_post_caches( array_map( 'intval', wp_list_pluck( $rows, 'movie_post_id' ) ), true, true );
 		}
 		$scored = array();
 		foreach ( (array) $rows as $row ) {
@@ -2037,20 +2058,11 @@ add_action(
 			$scored[]       = $row;
 		}
 		if ( count( $scored ) > $limit && function_exists( 'abh_taste_profile' ) && function_exists( 'abh_taste_score_ids' ) ) {
-			$profile = abh_taste_profile( $user_id );
-			$liked   = array();
-			foreach ( isset( $profile['films'] ) ? $profile['films'] : array() as $pid => $facts ) {
-				$rating = isset( $facts['rating'] ) ? (int) $facts['rating'] : 0;
-				if ( ! empty( $facts['loved'] ) || $rating >= 4 ) {
-					$liked[ (int) $pid ] = isset( $profile['positives'][ (int) $pid ] )
-						? (float) $profile['positives'][ (int) $pid ]
-						: (float) $facts['weight'];
-				}
-			}
-			if ( $liked ) {
-				arsort( $liked );
-				$profile['positives'] = $liked;
-			}
+			// Relevance decides the row; when two films are equally relevant the
+			// member's taste breaks the tie, read by the same scorer the Picks
+			// row is built from. A film the taste cannot reach keeps 0 and
+			// sorts last.
+			$profile      = abh_taste_profile( $user_id );
 			$cids         = array();
 			foreach ( $scored as $row ) {
 				$cids[] = (int) $row->movie_post_id;
@@ -2058,7 +2070,7 @@ add_action(
 			$taste_scores = abh_taste_score_ids( $profile, $cids );
 			foreach ( $scored as $row ) {
 				$pid        = (int) $row->movie_post_id;
-				$row->taste = isset( $taste_scores[ $pid ] ) ? (float) $taste_scores[ $pid ] : 0.0;
+				$row->taste = isset( $taste_scores[ $pid ]['score'] ) ? (float) $taste_scores[ $pid ]['score'] : 0.0;
 			}
 		}
 		$uniq_scored = array();
@@ -2113,7 +2125,10 @@ add_action(
 					$user_id,
 					$from_pid
 				) );
-				$pin->id            = $lib_id ? (int) $lib_id : $from_pid;
+				// No journal row means no entry id: 0 keeps the item builder from
+				// reading whatever row happens to wear this film's post id, and
+				// sends it to the catalog instead.
+				$pin->id            = $lib_id ? (int) $lib_id : 0;
 				$pin->movie_post_id = $from_pid;
 				$pin->relevance     = abh_conjure_film_relevance( $from_pid, $moods, $genre_list, $decade, $origin );
 				$pin->taste         = 0.0;
@@ -2125,18 +2140,16 @@ add_action(
 		}
 
 		$items = array();
-		$from_catalog = function_exists( 'abh_conjure_from_catalog' ) && abh_conjure_from_catalog();
 		foreach ( $scored as $srow ) {
 			$pid = (int) $srow->movie_post_id;
-			if ( $from_catalog ) {
+			$row = function_exists( 'abh_library_enrich' ) ? abh_library_enrich( abh_library_get( (int) $srow->id, $user_id ) ) : null;
+			if ( ! $row && $from_pid > 0 && $pid === $from_pid ) {
+				// Pinned from a film page and not on the shelf: the member asked
+				// for this film, so it answers from the catalog rather than
+				// disappearing for want of a journal row.
 				$item = abh_conjure_catalog_item( $pid );
 			} else {
-				$row = function_exists( 'abh_library_enrich' ) ? abh_library_enrich( abh_library_get( (int) $srow->id, $user_id ) ) : null;
-				if ( ! $row && $from_pid > 0 && $pid === $from_pid ) {
-					$item = abh_conjure_catalog_item( $pid );
-				} else {
-					$item = $row ? abh_library_item_payload( $row ) : null;
-				}
+				$item = $row ? abh_library_item_payload( $row ) : null;
 			}
 			if ( $item ) {
 				$rel = isset( $srow->relevance ) ? $srow->relevance : array( 'pct' => 0, 'hits' => 0, 'checks' => 0, 'parts' => array() );
@@ -2164,36 +2177,17 @@ add_action(
 		$user_id = get_current_user_id();
 		$table   = function_exists( 'abh_library_table' ) ? abh_library_table() : $wpdb->prefix . 'abh_library';
 
-		$post_ids = array();
-		if ( function_exists( 'abh_conjure_from_catalog' ) && abh_conjure_from_catalog() ) {
-			if ( function_exists( 'set_time_limit' ) ) {
-				set_time_limit( 120 );
-			}
-			$cached_moods = get_transient( 'abh_conjure_catalog_moods' );
-			if ( is_array( $cached_moods ) ) {
-				wp_send_json_success(
-					array(
-						'genres'  => array(),
-						'decades' => array(),
-						'origins' => array(),
-						'moods'   => $cached_moods,
-					)
-				);
-			}
-			$post_ids = abh_conjure_catalog_post_ids();
-		} else {
-			$post_ids = $wpdb->get_col( $wpdb->prepare(
-				"SELECT DISTINCT l.movie_post_id FROM {$table} l WHERE l.user_id = %d AND l.watched = 0 AND l.queued = 0 AND l.movie_post_id > 0",
-				$user_id
-			) );
-		}
+		// The pills have to describe the same shelf the picker draws from, or a
+		// pill can be offered that nothing on it can answer.
+		$post_ids = $wpdb->get_col( $wpdb->prepare(
+			"SELECT DISTINCT l.movie_post_id FROM {$table} l WHERE l.user_id = %d AND l.movie_post_id > 0 AND " . abh_conjure_shelf_sql(),
+			$user_id
+		) );
 
 		$moods = array();
 		if ( ! empty( $post_ids ) ) {
+			_prime_post_caches( array_map( 'intval', (array) $post_ids ), true, true );
 			$moods = abh_conjure_stack_moods( $post_ids );
-			if ( function_exists( 'abh_conjure_from_catalog' ) && abh_conjure_from_catalog() ) {
-				set_transient( 'abh_conjure_catalog_moods', $moods, 30 * MINUTE_IN_SECONDS );
-			}
 		}
 
 		wp_send_json_success( array(
@@ -2202,6 +2196,24 @@ add_action(
 			'origins' => array(),
 			'moods'   => $moods,
 		) );
+	}
+);
+
+/* ── The Conjure tool, for the modal the header link opens ── */
+add_action(
+	'wp_ajax_abh_library_conjure_panel',
+	function () {
+		check_ajax_referer( 'abh_library', 'nonce' );
+		if ( ! is_user_logged_in() ) {
+			wp_send_json_error( array( 'message' => 'Please sign in.' ), 401 );
+		}
+		if ( ! function_exists( 'abh_library_conjure_markup' ) ) {
+			wp_send_json_error( array( 'message' => 'The Conjure tool is unavailable.' ), 500 );
+		}
+		// The same markup the Conjure page prints, pills and all. The modal is a
+		// second door onto one tool, so there is nothing here the page lacks.
+		$stack = function_exists( 'abh_library_conjure_stack_count' ) ? abh_library_conjure_stack_count() : 0;
+		wp_send_json_success( array( 'html' => abh_library_conjure_markup( $stack ) ) );
 	}
 );
 
@@ -2337,6 +2349,39 @@ body.single-movie .abh-library-actions .abh-submit.button:not(.abh-gold-hover):f
 	120
 );
 
+/**
+ * The circular icon buttons and the tooltips that hang under them.
+ *
+ * The footer block below prints this on the pages that draw writeup and
+ * library cards, and abh_taste_style() prints it again for the picks row: the
+ * row travels into the picks modal, which opens from the header on every page,
+ * so a page that draws no card at all still has to be able to show the row's
+ * circles and name them. An icon without this CSS still draws (the row pins
+ * its own size and colour) but its tip stays at the button's font-size:0 and
+ * never appears on hover.
+ *
+ * @return string
+ */
+function abh_library_icon_css() {
+	return <<<'CSS'
+/* ── Icon buttons (circular, on writeup cards) ── */
+.abh-icon-btn{appearance:none;-webkit-appearance:none;display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box;width:34px;height:34px;margin:0;padding:0;border:0;border-radius:50%;background:rgba(30,48,60,.75);color:#e8eff4;cursor:pointer;position:relative;overflow:visible!important;transition:background .2s,color .2s,transform .15s}
+.abh-icon-btn .abh-library-action-svg{width:16px;height:16px;display:block;overflow:visible}
+.abh-icon-btn:hover{background:#F4C15A;color:#1a2a35;transform:scale(1.08)}
+.abh-icon-btn:focus-visible{outline:2px solid #F4C15A;outline-offset:2px}
+.abh-icon-btn.abh-icon-btn-active{background:#F4C15A;color:#1a2a35}
+.abh-icon-btn.abh-icon-btn-active:hover{background:#FFE08A}
+.abh-icon-btn:disabled{opacity:1;cursor:default;pointer-events:none}
+.abh-icon-btn.abh-heart-watched:hover{background:#e05555;color:#fff}
+.abh-icon-btn.abh-icon-btn-danger:hover{background:#e05555;color:#fff}
+/* The tip hangs below the icon, free of the button's circle, so a tile's own
+   overflow cannot swallow it. */
+.abh-icon-tip{position:absolute;left:50%;top:calc(100% + 9px);bottom:auto;transform:translate(-50%,-4px);padding:.3rem .58rem;border-radius:6px;background:var(--abh-card-2,#22333e);border:1px solid rgba(244,193,90,.35);color:var(--abh-text,#eef4f8);font-family:inherit;font-size:.68rem;font-weight:700;letter-spacing:.04em;text-transform:none;line-height:1.2;white-space:nowrap;box-shadow:0 8px 20px rgba(0,0,0,.5);pointer-events:none;opacity:0;visibility:hidden;transition:opacity .14s ease,transform .14s ease;z-index:60}
+.abh-icon-tip::before{content:"";position:absolute;left:50%;bottom:100%;width:9px;height:9px;margin-bottom:-5px;transform:translateX(-50%) rotate(45deg);background:var(--abh-card-2,#22333e);border-left:1px solid rgba(244,193,90,.35);border-top:1px solid rgba(244,193,90,.35)}
+.abh-icon-btn:hover .abh-icon-tip,.abh-icon-btn:focus-visible .abh-icon-tip{opacity:1;visibility:visible;transform:translate(-50%,0)}
+CSS;
+}
+
 add_action( "wp_footer", function () {
 	if ( ! is_user_logged_in() ) {
 		return;
@@ -2355,20 +2400,7 @@ add_action( "wp_footer", function () {
 .abh-gold-hover:hover{background:linear-gradient(180deg,#FFE08A 0%,#F0B24A 100%)!important;border-color:#C98C28!important;color:#2A4657!important;filter:brightness(1.08)!important;transform:translateY(-2px)!important;box-shadow:0 4px 10px rgba(0,0,0,.18)!important}
 .abh-gold-hover:focus,.abh-gold-hover:focus-visible{outline:none!important;outline-offset:0}
 .abh-gold-hover:focus:not(:hover),.abh-gold-hover:focus-visible:not(:hover){background:linear-gradient(180deg,#F4C15A 0%,#D48B1F 100%)!important;border-color:#B67818!important;color:#2A4657!important;filter:none!important;transform:none!important;box-shadow:none!important}
-/* ── Icon buttons (circular, on writeup cards) ── */
-.abh-icon-btn{appearance:none;-webkit-appearance:none;display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box;width:34px;height:34px;margin:0;padding:0;border:0;border-radius:50%;background:rgba(30,48,60,.75);color:#e8eff4;cursor:pointer;position:relative;overflow:visible!important;transition:background .2s,color .2s,transform .15s}
-.abh-icon-btn .abh-library-action-svg{width:16px;height:16px;display:block;overflow:visible}
-.abh-icon-btn:hover{background:#F4C15A;color:#1a2a35;transform:scale(1.08)}
-.abh-icon-btn:focus-visible{outline:2px solid #F4C15A;outline-offset:2px}
-.abh-icon-btn.abh-icon-btn-active{background:#F4C15A;color:#1a2a35}
-.abh-icon-btn.abh-icon-btn-active:hover{background:#FFE08A}
-.abh-icon-btn:disabled{opacity:1;cursor:default;pointer-events:none}
-.abh-icon-btn.abh-heart-watched:hover{background:#e05555;color:#fff}
-.abh-icon-btn.abh-icon-btn-danger:hover{background:#e05555;color:#fff}
-/* Tooltip sits over the icon so a tile's overflow cannot swallow it. */
-.abh-icon-tip{position:absolute;left:50%;top:calc(100% + 9px);bottom:auto;transform:translate(-50%,-4px);padding:.3rem .58rem;border-radius:6px;background:var(--abh-card-2,#22333e);border:1px solid rgba(244,193,90,.35);color:var(--abh-text,#eef4f8);font-family:inherit;font-size:.68rem;font-weight:700;letter-spacing:.04em;text-transform:none;line-height:1.2;white-space:nowrap;box-shadow:0 8px 20px rgba(0,0,0,.5);pointer-events:none;opacity:0;visibility:hidden;transition:opacity .14s ease,transform .14s ease;z-index:60}
-.abh-icon-tip::before{content:"";position:absolute;left:50%;bottom:100%;width:9px;height:9px;margin-bottom:-5px;transform:translateX(-50%) rotate(45deg);background:var(--abh-card-2,#22333e);border-left:1px solid rgba(244,193,90,.35);border-top:1px solid rgba(244,193,90,.35)}
-.abh-icon-btn:hover .abh-icon-tip,.abh-icon-btn:focus-visible .abh-icon-tip{opacity:1;visibility:visible;transform:translate(-50%,0)}
+<?php echo abh_library_icon_css(); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?>
 /* ── Pill buttons (icon + label, on movie-page hero) ── */
 .abh-pill-btn{appearance:none;-webkit-appearance:none;display:inline-flex;align-items:center;gap:5px;margin:0;padding:5px 12px 5px 8px;border:1px solid rgba(255,255,255,.12);border-radius:20px;background:transparent;color:#9aa8b3;font:inherit;font-size:.78rem;font-weight:600;line-height:1.2;cursor:pointer;text-decoration:none;transition:border-color .2s,color .2s,background .2s}
 .abh-pill-btn .abh-library-action-svg{width:16px;height:16px;flex-shrink:0}
@@ -4439,17 +4471,43 @@ document.addEventListener("DOMContentLoaded", function () {
 
 /* ── Someday Stack Conjure JS ── */
 add_action( "wp_footer", function () {
-	if ( ! is_user_logged_in() || ! is_page( abh_library_pages() ) ) {
-		return;
-	}
-	if ( ! function_exists( 'abh_library_is_conjure' ) || ! abh_library_is_conjure() ) {
+	if ( ! is_user_logged_in() || is_admin() ) {
 		return;
 	}
 	?>
+<style id="abh-conjure-modal-css">
+#abh-conjure-modal{position:fixed;inset:0;z-index:100091;display:flex;align-items:flex-start;justify-content:center;padding:24px 16px;background:rgba(6,12,16,.84);overflow:auto;}
+#abh-conjure-modal[hidden]{display:none!important;}
+#abh-conjure-modal .abh-conjure-modal-card{position:relative;width:min(1120px,100%);margin:24px auto;padding:22px 22px 18px;border:1px solid rgba(201,140,40,.5);border-radius:16px;background:#13202a;box-shadow:0 24px 64px rgba(0,0,0,.55);}
+#abh-conjure-modal .abh-conjure-modal-card:focus{outline:none;}
+#abh-conjure-modal .abh-conjure-modal-close{position:absolute;top:10px;right:10px;z-index:2;width:36px;height:36px;margin:0;padding:0;border:0;border-radius:999px;background:rgba(11,22,32,.88);color:#eef4f8;font-size:1.4rem;line-height:1;cursor:pointer;}
+#abh-conjure-modal .abh-conjure-modal-close:hover,#abh-conjure-modal .abh-conjure-modal-close:focus{background:#162129;color:#F4C15A;outline:none;}
+#abh-conjure-modal .abh-conjure-modal-stage{min-height:220px;padding:44px 0 0;}
+#abh-conjure-modal .abh-conjure{margin:0;}
+body.abh-conjure-modal-open{overflow:hidden;}
+</style>
+<div id="abh-conjure-modal" hidden data-ajax="<?php echo esc_url( admin_url( 'admin-ajax.php' ) ); ?>" data-nonce="<?php echo esc_attr( wp_create_nonce( 'abh_library' ) ); ?>">
+  <div class="abh-conjure-modal-card" role="dialog" aria-modal="true" tabindex="-1" aria-label="<?php echo esc_attr__( 'Conjure a pick', 'abh' ); ?>">
+    <button type="button" class="abh-conjure-modal-close" aria-label="<?php echo esc_attr__( 'Close', 'abh' ); ?>">&times;</button>
+    <div class="abh-conjure-modal-stage"></div>
+  </div>
+</div>
 <script>
-document.addEventListener("DOMContentLoaded", function () {
-  var wrap = document.querySelector(".abh-conjure");
-  if (!wrap) return;
+// One tool behind two doors. The Conjure page prints the section and this binds
+// it in place; the header link, and a film page's vibe pills, open the same
+// markup in the modal below. Both doors go through abhConjureBind, so the pool
+// rule, the pills and the casting behave the same either way.
+function abhConjureBind(wrap, opts) {
+  if (!wrap || wrap.getAttribute("data-abh-bound") === "1") return null;
+  wrap.setAttribute("data-abh-bound", "1");
+  opts = opts || {};
+
+  var inModal = !!(wrap.closest && wrap.closest("#abh-conjure-modal"));
+  // Arrival parameters belong to an address, and the modal usually does not
+  // have one of its own: what the member clicked hands its mood over instead.
+  var params = inModal ? new URLSearchParams("") : new URLSearchParams(window.location.search);
+  var arrivalMood  = inModal ? (opts.mood || "") : (params.get("mood") || "");
+  var arrivalLabel = inModal ? (opts.label || "") : (params.get("label") || "");
 
   var ajax   = wrap.dataset.ajax;
   var nonce  = wrap.dataset.nonce;
@@ -4458,9 +4516,10 @@ document.addEventListener("DOMContentLoaded", function () {
   var randomBtn = wrap.querySelector(".abh-conjure-random");
   var results = wrap.querySelector(".abh-conjure-results");
   var selected = { moods: [] };
-  var pinFrom = (new URLSearchParams(window.location.search).get("from") || "").replace(/\D/g, "");
+  var pinFrom = ((inModal ? opts.from : params.get("from")) || "").replace(/\D/g, "");
 
   function dropArrivalParams() {
+    if (inModal) return;
     try {
       var u = new URL(window.location.href);
       if (!u.searchParams.has("from") && !u.searchParams.has("mood")) return;
@@ -4482,7 +4541,7 @@ document.addEventListener("DOMContentLoaded", function () {
   .then(function (resp) {
     if (!resp.success) return;
     renderPills("moods", (resp.data && resp.data.moods) || [], function (v) { return (v && v.label) ? v.label : v; });
-    applyUrlMood();
+    applyMood(arrivalMood, arrivalLabel);
     syncConjureBtn();
     layoutOrbit();
   });
@@ -4576,6 +4635,10 @@ document.addEventListener("DOMContentLoaded", function () {
 
   var orbitTimer = 0;
   window.addEventListener("resize", function () {
+    // A wrap that has left the document owes nothing to a resize; the modal
+    // replaces its stage only when a bind failed, and this keeps a stale one
+    // from measuring itself into a ghost.
+    if (!wrap.isConnected) return;
     clearTimeout(orbitTimer);
     orbitTimer = setTimeout(layoutOrbit, 80);
   });
@@ -4607,19 +4670,20 @@ document.addEventListener("DOMContentLoaded", function () {
     });
   }
 
-  function applyUrlMood() {
-    var params = new URLSearchParams(window.location.search);
-    var mood = (params.get("mood") || "").trim();
+  // A mood can arrive from an address (the page) or from the link that opened
+  // the modal (a film page's pill). Either way it lands as one more active pill,
+  // added once even if the same mood is asked for twice.
+  function applyMood(mood, label) {
+    mood = String(mood || "").trim();
     if (!mood) return false;
     var container = wrap.querySelector(".abh-conjure-pills");
     if (!container) return false;
     var pill = container.querySelector('.abh-conjure-pill[data-value="' + mood + '"]');
     if (!pill) {
-      var label = (params.get("label") || "").trim() || mood.replace(/-/g, " ");
       pill = document.createElement("button");
       pill.type = "button";
       pill.className = "abh-conjure-pill";
-      pill.textContent = label;
+      pill.textContent = String(label || "").trim() || mood.replace(/-/g, " ");
       pill.dataset.value = mood;
       pill.addEventListener("click", function () {
         pill.classList.toggle("is-active");
@@ -4638,20 +4702,57 @@ document.addEventListener("DOMContentLoaded", function () {
     return true;
   }
 
-  var wandHtml = '<svg class="abh-conjure-wand" width="22" height="22" viewBox="0 0 24 24" fill="none"><path d="M9.5 2l1.2 3.6L14.3 6.8l-3.6 1.2L9.5 11.6 8.3 8 4.7 6.8 8.3 5.6z" fill="currentColor"/><path d="M16 11l.8 2.4 2.4.8-2.4.8-.8 2.4-.8-2.4L13.2 14l2.4-.8z" fill="currentColor"/></svg><span>Conjure</span>';
+  var randomHtml = '<svg class="abh-conjure-face" width="32" height="32" viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="3.5" width="10" height="10" rx="2" fill="none" stroke="currentColor" stroke-width="1.8"/><rect x="10.5" y="10.5" width="10" height="10" rx="2" fill="none" stroke="currentColor" stroke-width="1.8"/><circle cx="6.6" cy="6.6" r="1.1" fill="currentColor"/><circle cx="10.4" cy="10.4" r="1.1" fill="currentColor"/><circle cx="6.6" cy="10.4" r="1.1" fill="currentColor"/><circle cx="14.2" cy="14.2" r="1.1" fill="currentColor"/><circle cx="17.8" cy="17.8" r="1.1" fill="currentColor"/></svg>';
+  var wandHtml = '<svg class="abh-conjure-wand" width="32" height="32" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4.2 20.2 14.8 9.6" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/><path d="M16.2 3.4l.9 2.6 2.6.9-2.6.9-.9 2.6-.9-2.6-2.6-.9 2.6-.9z" fill="currentColor"/><path d="M20.2 11.2l.55 1.55 1.55.55-1.55.55-.55 1.55-.55-1.55-1.55-.55 1.55-.55z" fill="currentColor"/></svg>';
+  var clearHtml = '<svg class="abh-conjure-face" width="32" height="32" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.2" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M9 9l6 6M15 9l-6 6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>';
   var sparkleLayer = wrap.querySelector(".abh-conjure-sparkles");
   var pendingResp = null;
   var sparkleDone = false;
   var reduceMotion = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
+  function pickRandomPills() {
+    var pool = visiblePills();
+    var n = Math.min(15, pool.length);
+    var i;
+    for (i = pool.length - 1; i > 0; i--) {
+      var j = Math.floor(Math.random() * (i + 1));
+      var t = pool[i];
+      pool[i] = pool[j];
+      pool[j] = t;
+    }
+    selected.moods = [];
+    wrap.querySelectorAll(".abh-conjure-pill.is-active").forEach(function (pill) {
+      pill.classList.remove("is-active");
+    });
+    pool.slice(0, n).forEach(function (pill) {
+      pill.classList.add("is-active");
+      var id = pill.dataset.value;
+      if (id && selected.moods.indexOf(id) === -1) selected.moods.push(id);
+    });
+  }
+
+  function setHubClear() {
+    if (!btn) return;
+    btn.innerHTML = clearHtml;
+    btn.setAttribute("aria-label", "Clear");
+    btn.disabled = false;
+  }
+
   function syncConjureBtn() {
     var has = selected.moods.length > 0;
-    if (btn) btn.disabled = !has;
     if (clearBtn) clearBtn.hidden = !has;
+    if (!btn || wrap.classList.contains("is-revealed")) return;
+    btn.disabled = false;
+    if (has) {
+      btn.innerHTML = wandHtml;
+      btn.setAttribute("aria-label", "Conjure");
+    } else {
+      btn.innerHTML = randomHtml;
+      btn.setAttribute("aria-label", "Random");
+    }
   }
 
   function restoreWand() {
-    btn.innerHTML = wandHtml;
     syncConjureBtn();
   }
 
@@ -4667,7 +4768,10 @@ document.addEventListener("DOMContentLoaded", function () {
   }
 
   function flyHubIntoPlace(first) {
-    if (reduceMotion || !btn || !first) return;
+    if (reduceMotion || !btn || !first) {
+      setHubClear();
+      return;
+    }
     var last = btn.getBoundingClientRect();
     var dx = Math.round(first.left - last.left);
     var dy = Math.round(first.top - last.top);
@@ -4685,6 +4789,7 @@ document.addEventListener("DOMContentLoaded", function () {
       if (e.propertyName && e.propertyName !== "transform") return;
       btn.removeEventListener("transitionend", onEnd);
       clearHubFlight();
+      setHubClear();
     }
     btn.addEventListener("transitionend", onEnd);
   }
@@ -4952,6 +5057,7 @@ document.addEventListener("DOMContentLoaded", function () {
     renderResults(pendingResp);
     pendingResp = null;
     flyHubIntoPlace(first);
+    setTimeout(setHubClear, 1400);
   }
 
   results.addEventListener("click", function (e) {
@@ -4969,7 +5075,6 @@ document.addEventListener("DOMContentLoaded", function () {
   function runConjure() {
     if (!btn) return;
     btn.disabled = true;
-    btn.textContent = "Conjuring…";
     results.innerHTML = "";
     pendingResp = null;
     burstSparkles();
@@ -5008,6 +5113,11 @@ document.addEventListener("DOMContentLoaded", function () {
       return;
     }
     if (btn.disabled) return;
+    if (!selected.moods.length) {
+      pickRandomPills();
+      syncConjureBtn();
+      return;
+    }
     runConjure();
   });
 
@@ -5034,23 +5144,7 @@ document.addEventListener("DOMContentLoaded", function () {
   if (randomBtn) {
     randomBtn.addEventListener("click", function () {
       resetWheel();
-      var pool = visiblePills();
-      var n = Math.min(15, pool.length);
-      for (var i = pool.length - 1; i > 0; i--) {
-        var j = Math.floor(Math.random() * (i + 1));
-        var t = pool[i];
-        pool[i] = pool[j];
-        pool[j] = t;
-      }
-      selected.moods = [];
-      wrap.querySelectorAll(".abh-conjure-pill.is-active").forEach(function (pill) {
-        pill.classList.remove("is-active");
-      });
-      pool.slice(0, n).forEach(function (pill) {
-        pill.classList.add("is-active");
-        var id = pill.dataset.value;
-        if (id && selected.moods.indexOf(id) === -1) selected.moods.push(id);
-      });
+      pickRandomPills();
       syncConjureBtn();
     });
   }
@@ -5079,7 +5173,112 @@ document.addEventListener("DOMContentLoaded", function () {
   function escAttr(s) {
     return s.replace(/&/g,"&amp;").replace(/"/g,"&quot;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
   }
+
+  // The modal keeps its tool bound between opens, so it needs a way to hand a
+  // later mood a pill without reprinting the whole tool.
+  return {
+    addMood: function (mood, label) {
+      if (!applyMood(mood, label)) return;
+      syncConjureBtn();
+      layoutOrbit();
+    }
+  };
+}
+window.abhConjureBind = abhConjureBind;
+
+document.addEventListener("DOMContentLoaded", function () {
+  // The Conjure page still draws the tool in place. On every other page the
+  // modal is the only door, and it stays empty until a link is clicked.
+  var inPlace = document.querySelector(".abh-conjure");
+  if (inPlace) abhConjureBind(inPlace);
 });
+
+(function () {
+  var modal = document.getElementById("abh-conjure-modal");
+  if (!modal) return;
+  var stage = modal.querySelector(".abh-conjure-modal-stage");
+  var ajax  = modal.getAttribute("data-ajax");
+  var nonce = modal.getAttribute("data-nonce");
+  var tool = null;
+  var loading = false;
+  var opener = null;
+
+  function close() {
+    if (modal.hidden) return;
+    modal.hidden = true;
+    document.body.classList.remove("abh-conjure-modal-open");
+    if (opener && typeof opener.focus === "function") opener.focus();
+    opener = null;
+  }
+
+  function open(opts) {
+    opts = opts || {};
+    opener = document.activeElement;
+    modal.hidden = false;
+    document.body.classList.add("abh-conjure-modal-open");
+    // Focus lands on the dialog itself, so the keyboard is inside it without a
+    // ring landing on the close button the pointer never reached.
+    var card = modal.querySelector(".abh-conjure-modal-card");
+    if (card) card.focus();
+    // A second open lands on the tool already in the modal. Only the mood that
+    // came with the click is new, and the tool takes it as one more pill.
+    if (tool) {
+      if (opts.mood) tool.addMood(opts.mood, opts.label);
+      return;
+    }
+    if (loading) return;
+    loading = true;
+    fetch(ajax, {
+      method: "POST",
+      credentials: "same-origin",
+      headers: {"Content-Type":"application/x-www-form-urlencoded"},
+      body: "action=abh_library_conjure_panel&nonce=" + encodeURIComponent(nonce)
+    })
+    .then(function (res) { return res.json(); })
+    .then(function (resp) {
+      loading = false;
+      if (!resp || !resp.success || !resp.data || !resp.data.html) {
+        stage.innerHTML = '<p class="abh-conjure-empty">Could not open the Conjure tool. Try again.</p>';
+        return;
+      }
+      stage.innerHTML = resp.data.html;
+      tool = abhConjureBind(stage.querySelector(".abh-conjure"), opts);
+    })
+    .catch(function () {
+      loading = false;
+      stage.innerHTML = '<p class="abh-conjure-empty">Could not open the Conjure tool. Try again.</p>';
+    });
+  }
+
+  // The link knows what it was asking for - a film page's pill carries a mood
+  // and its label - so the modal reads the request off the anchor it came from.
+  function triggerOpts(trigger) {
+    var opts = {};
+    var href = trigger.getAttribute("href") || "";
+    if (!href) return opts;
+    try {
+      var url = new URL(href, window.location.origin);
+      opts.mood  = url.searchParams.get("mood") || "";
+      opts.label = url.searchParams.get("label") || "";
+      opts.from  = url.searchParams.get("from") || "";
+    } catch (err) {}
+    return opts;
+  }
+
+  document.addEventListener("click", function (e) {
+    var trigger = e.target && e.target.closest ? e.target.closest("[data-abh-open-conjure]") : null;
+    if (trigger) {
+      e.preventDefault();
+      open(triggerOpts(trigger));
+      return;
+    }
+    if (e.target === modal || (e.target.closest && e.target.closest(".abh-conjure-modal-close"))) close();
+  });
+
+  document.addEventListener("keydown", function (e) {
+    if (e.key === "Escape" && !modal.hidden) close();
+  });
+})();
 </script>
 	<?php
 }, 100 );

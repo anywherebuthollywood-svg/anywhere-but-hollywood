@@ -264,6 +264,9 @@ function abh_tmdb_company_is_major( $name ) {
 		'screen gems',
 		'lionsgate',
 		'summit entertainment',
+		'dimension films',
+		'the weinstein company',
+		'weinstein company',
 	);
 	$words = array( 'mgm', 'orion', 'disney' );
 	foreach ( $words as $word ) {
