@@ -138,6 +138,63 @@ which is why the whole path is opt-in rather than default-on, why the backfill i
 capped per run (`--limit`, 40 by default), and why `--dry-run` exists: price it
 before it is spent. Once a film is seeded, drafting it again costs nothing.
 
+## Wired 2026-11-12 — one pass that keeps stored facts inside the ceiling
+
+§1.C caps *caching* TMDB information at six months, and this site stores a row of
+`cf_*` fields per film. A field written once when the film was created and never
+touched again is exactly the shape the clause is aimed at, and it also goes
+stale on its own terms: TMDB gains a trailer, a backdrop, a certification, a
+digital date, and the film on our page does not move. `abh_movie_meta_from_tmdb()`
+was already the single mapping and `abh_apply_tmdb_to_movie_post()` already the
+single writer, but the only door to them was `wp abh refresh-tmdb`, which has no
+stills step and no ceiling of its own.
+
+`wp abh backfill-catalog` (`movie-ensure.php`) is that pass, and it reuses those
+two functions rather than adding a second mapping:
+
+- **`--dry-run`** prices a run without writing. **`--limit=<n>`** caps it.
+  **`--movie=<id>`** does one film. **`--sleep=<s>`** paces the requests.
+- **Facts.** Each film is refreshed through `abh_apply_tmdb_to_movie_post()`, so
+  `abh_film_fact_locks` still wins, manual movies (a slug that carries no TMDB
+  id) are skipped before any request, and every field in the mapping —
+  trailer key/url/site/name, backdrop path/url, certification, theatrical,
+  digital and physical dates, keywords, collection — lands or updates together.
+- **The slug is only rewritten when it disagrees.** `abh_apply_tmdb_to_movie_post()`
+  used to send `post_name` on every refresh, which handed the value to
+  `wp_unique_post_slug()`: where anything else held the plain id the film
+  silently became `11922-2`, moving its URL and — because the check read a suffix
+  as "not a TMDB id" — dropping it out of refresh, staleness and this pass. It
+  now leaves a slug that already resolves to the id alone, and
+  `abh_tmdb_is_manual_movie()` reads `11922-2` the way
+  `abh_tmdb_id_from_movie()` does.
+- **The two stills.** `abh_movie_ensure_catalog_stills()` is what the movie page
+  calls on first view (`$is_catalog ? 2 : 4`), and it stays on TMDB's CDN. Its
+  memo, `abh_catalog_stills_checked`, is written *before* the request so a page
+  view can never ask twice — which also means a failed or empty pull is
+  remembered forever. The backfill clears that memo for films it pulls, so a
+  library loaded before the stills existed fills in; `--retry-checked` is the
+  deliberate version for films already marked.
+- **Beats are out of scope, by the filter that exists for it.** A synopsis
+  landing normally seeds `cf_plot` through `abh_claude_seed_plot_facts()`, which
+  on a library of this size is one Haiku call per film that has none. The
+  command closes `abh_claude_plot_seed_on_refresh` and leaves it closed:
+  `wp abh seed-plot-facts` is that spend's own door, capped and dry-runnable.
+  Maintenance still runs — a refresh calls `abh_claude_ensure_plot_facts()`, so
+  films that already have beats stay level with their synopsis, which is the
+  §1.C obligation and costs nothing on a film already at its source.
+
+```
+wp abh backfill-catalog --dry-run          # price the whole pass, write nothing
+wp abh backfill-catalog --limit=50         # a batch, spaced with --sleep=0.05
+wp abh backfill-catalog --skip-tmdb        # stills only, no facts requests
+wp abh backfill-catalog --retry-checked    # re-ask the ones marked empty
+```
+
+What it deliberately does not touch: writeup galleries (those four stills are
+staff-chosen, and a film with a writeup is not catalog), featured images (posters
+are CDN paths served from `cf_poster_path`, not attachments), `cf_match_tags`
+(editorial, written by a person on a pair), and `cf_production_notes` (not TMDB).
+
 ## Outstanding — for the letter, not for code
 
 **Commercial use.** The register already notes the revenue surfaces (eBay

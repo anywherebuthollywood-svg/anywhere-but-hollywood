@@ -754,16 +754,10 @@ function abh_ensure_movie_page_from_tmdb( $tmdb_id, $author = 4 ) {
 			wp_cache_delete( 'abh_movie_id_' . $tmdb_id, 'abh' );
 		}
 		// Categories are recorded only when a writeup is published/scheduled, not on search/ensure.
-		if ( function_exists( 'abh_movie_ensure_trailer_key' ) ) {
-			abh_movie_ensure_trailer_key( (int) $existing );
-		}
 		return $existing;
 	}
 	$by_path = get_page_by_path( $tmdb_id, OBJECT, 'movie' );
 	if ( $by_path ) {
-		if ( function_exists( 'abh_movie_ensure_trailer_key' ) ) {
-			abh_movie_ensure_trailer_key( (int) $by_path->ID );
-		}
 		return (int) $by_path->ID;
 	}
 	$details = abh_tmdb_movie_payload( $tmdb_id );
@@ -855,10 +849,16 @@ function abh_apply_tmdb_to_movie_post( $post_id, $tmdb_id, $replace_poster = fal
 			$name = $kept;
 		}
 	}
-	$update = array(
-		'ID'        => $post_id,
-		'post_name' => $tmdb_id,
-	);
+	// The slug is the TMDB id, so a film is only renamed when its slug does not
+	// already say this id. Re-sending post_name on every refresh hands the value
+	// to wp_unique_post_slug(), which appends -2 whenever anything else (a draft,
+	// a second post for the same film) holds the plain id: the film's URL moves
+	// for no reason, and a slug of the form 11922-2 stops looking like a TMDB id
+	// to abh_tmdb_is_manual_movie(). A suffixed slug is left as it is.
+	$update = array( 'ID' => $post_id );
+	if ( ! preg_match( '/^' . preg_quote( $tmdb_id, '/' ) . '(?:-[0-9]+)?$/', (string) $post->post_name ) ) {
+		$update['post_name'] = $tmdb_id;
+	}
 	if ( ! in_array( 'cf_movie_name', $locks, true ) ) {
 		$update['post_title'] = $name;
 	}
@@ -1690,6 +1690,49 @@ function abh_movie_ensure_tmdb_writeup_photos( $movie_id, $limit = 0 ) {
 	return $items;
 }
 
+/**
+ * Two TMDB stills on a catalog page (search / Picks mint). Stays on the CDN.
+ * Writeups keep their own four-still pull. Empty TMDB results are remembered
+ * so a catalog page does not ask again on every view.
+ *
+ * @param int $movie_id
+ * @return array[]
+ */
+function abh_movie_ensure_catalog_stills( $movie_id ) {
+	$movie_id = (int) $movie_id;
+	if ( $movie_id < 1 ) {
+		return array();
+	}
+	if ( function_exists( 'abh_movie_is_catalog' ) ) {
+		if ( ! abh_movie_is_catalog( $movie_id ) ) {
+			return function_exists( 'abh_writeup_gallery_items' ) ? abh_writeup_gallery_items( $movie_id ) : array();
+		}
+	} else {
+		if ( function_exists( 'abh_writeup_is_draft' ) && abh_writeup_is_draft( $movie_id ) ) {
+			return array();
+		}
+		if ( function_exists( 'abh_movie_has_writeup' ) && abh_movie_has_writeup( $movie_id ) ) {
+			return array();
+		}
+	}
+	$have = function_exists( 'abh_writeup_gallery_items' ) ? abh_writeup_gallery_items( $movie_id ) : array();
+	if ( $have ) {
+		return $have;
+	}
+	if ( (string) get_post_meta( $movie_id, 'abh_catalog_stills_checked', true ) === '1' ) {
+		return array();
+	}
+	update_post_meta( $movie_id, 'abh_catalog_stills_checked', '1' );
+	if ( ! function_exists( 'abh_movie_pull_tmdb_writeup_photos' ) ) {
+		return array();
+	}
+	$items = abh_movie_pull_tmdb_writeup_photos( $movie_id, 2 );
+	if ( is_wp_error( $items ) || ! is_array( $items ) ) {
+		return array();
+	}
+	return $items;
+}
+
 function abh_tmdb_draft_stills_ttl() {
 	return (int) apply_filters( 'abh_tmdb_draft_stills_ttl', 14 * DAY_IN_SECONDS );
 }
@@ -1715,6 +1758,9 @@ function abh_movie_draft_stills_are_stale( $movie_id ) {
 	$is_draft = function_exists( 'abh_writeup_is_draft' ) && abh_writeup_is_draft( $movie_id );
 	$is_live  = function_exists( 'abh_movie_has_writeup' ) && abh_movie_has_writeup( $movie_id ) && ! $is_draft;
 	if ( $is_live ) {
+		return false;
+	}
+	if ( function_exists( 'abh_movie_is_catalog' ) && abh_movie_is_catalog( $movie_id ) ) {
 		return false;
 	}
 	if ( function_exists( 'abh_writeup_pending_ts' ) && abh_writeup_pending_ts( $movie_id ) > 0 ) {
@@ -2007,7 +2053,11 @@ function abh_tmdb_is_manual_movie( $post_id ) {
 		return true;
 	}
 	$slug = (string) get_post_field( 'post_name', $post_id );
-	return ! preg_match( '/^[0-9]+$/', $slug );
+	// A suffixed slug (11922-2) is still a TMDB id: WordPress appended the number
+	// when a duplicate held the plain slug, and abh_tmdb_id_from_movie() reads it
+	// back the same way. Treating it as hand-added would quietly drop the film out
+	// of refresh, staleness and the catalog stills pass.
+	return ! preg_match( '/^[0-9]+(?:-[0-9]+)?$/', $slug );
 }
 
 function abh_tmdb_mark_fetched( $post_id ) {
@@ -2259,6 +2309,134 @@ if ( defined( 'WP_CLI' ) && WP_CLI ) {
 				WP_CLI::log( 'refreshed ' . $id . ' ' . get_the_title( $id ) . ' cert=' . get_post_meta( $id, 'cf_certification', true ) );
 			}
 			WP_CLI::success( 'Refreshed ' . $ok . ', failed ' . $fail . '.' );
+		}
+	);
+	// A film stays in the catalog for years while TMDB keeps adding to it — a
+	// trailer, a backdrop, a certification, release dates — and this site keeps
+	// widening the row of facts it stores. This is the one pass that brings an
+	// existing library level again: the refresh above, plus the two catalog
+	// stills the movie page shows, which no refresh route fills because the page
+	// pulls them on first view and remembers an empty answer forever.
+	//
+	// Manual movies (a slug that carries no TMDB id) are skipped, and so are
+	// the plot beats: a synopsis landing normally seeds them through
+	// abh_claude_seed_plot_facts(), which on a library this size is one model
+	// call per film that has none. `wp abh seed-plot-facts` is that spend's own
+	// door, so the filter is closed here and left closed.
+	WP_CLI::add_command(
+		'abh backfill-catalog',
+		function ( $args, $assoc ) {
+			$dry     = ! empty( $assoc['dry-run'] );
+			$limit   = isset( $assoc['limit'] ) ? max( 1, (int) $assoc['limit'] ) : 0;
+			$movie   = isset( $assoc['movie'] ) ? (int) $assoc['movie'] : 0;
+			$sleep   = isset( $assoc['sleep'] ) ? max( 0, (float) $assoc['sleep'] ) : 0;
+			$refresh = empty( $assoc['skip-tmdb'] );
+			$stills  = empty( $assoc['skip-stills'] );
+			$retry   = ! empty( $assoc['retry-checked'] );
+			add_filter( 'abh_claude_plot_seed_on_refresh', '__return_false' );
+			$ids = $movie > 0
+				? array( $movie )
+				: get_posts(
+					array(
+						'post_type'      => 'movie',
+						'post_status'    => 'publish',
+						'posts_per_page' => -1,
+						'fields'         => 'ids',
+						'no_found_rows'  => true,
+						'orderby'        => 'ID',
+						'order'          => 'ASC',
+					)
+				);
+			$done       = 0;
+			$ok         = 0;
+			$fail       = 0;
+			$skipped    = 0;
+			$trailer    = 0;
+			$pulled     = 0;
+			$would_pull = 0;
+			$empty      = 0;
+			foreach ( $ids as $id ) {
+				if ( $limit > 0 && $done >= $limit ) {
+					break;
+				}
+				$id   = (int) $id;
+				$name = get_the_title( $id );
+				if ( abh_tmdb_is_manual_movie( $id ) ) {
+					$skipped++;
+					WP_CLI::log( 'skip (manual): ' . $id . ' ' . $name );
+					continue;
+				}
+				$done++;
+				$note = array();
+				if ( $refresh ) {
+					$tmdb = abh_tmdb_id_from_movie( $id );
+					if ( $tmdb < 1 ) {
+						$fail++;
+						WP_CLI::warning( $id . ' ' . $name . ': no TMDB id' );
+						continue;
+					}
+					if ( $dry ) {
+						$note[] = 'would refresh tmdb ' . $tmdb;
+					} else {
+						$result = abh_apply_tmdb_to_movie_post( $id, $tmdb, false );
+						if ( is_wp_error( $result ) ) {
+							$fail++;
+							WP_CLI::warning( $id . ' ' . $name . ': ' . $result->get_error_message() );
+							continue;
+						}
+						$ok++;
+						$note[] = 'refreshed tmdb ' . $tmdb;
+					}
+				}
+				$key = (string) get_post_meta( $id, 'cf_trailer_key', true );
+				if ( $key !== '' ) {
+					$trailer++;
+					$note[] = 'trailer ' . $key;
+				} else {
+					$note[] = 'no trailer';
+				}
+				$note[] = 'backdrop ' . ( (string) get_post_meta( $id, 'cf_backdrop_path', true ) !== '' ? 'yes' : 'no' );
+				if ( $stills && abh_movie_is_catalog( $id ) ) {
+					$have = abh_writeup_gallery_items( $id );
+					if ( $have ) {
+						$note[] = 'stills ' . count( $have );
+					} elseif ( ! $retry && (string) get_post_meta( $id, 'abh_catalog_stills_checked', true ) === '1' ) {
+						// Already asked, and TMDB had nothing. Only --retry-checked
+						// spends another request on it.
+						$empty++;
+						$note[] = 'stills none (checked)';
+					} elseif ( $dry ) {
+						$would_pull++;
+						$note[] = 'would pull 2 stills';
+					} else {
+						delete_post_meta( $id, 'abh_catalog_stills_checked' );
+						$items = abh_movie_ensure_catalog_stills( $id );
+						$count = is_array( $items ) ? count( $items ) : 0;
+						if ( $count > 0 ) {
+							$pulled++;
+						} else {
+							$empty++;
+						}
+						$note[] = 'stills ' . $count;
+					}
+				}
+				WP_CLI::log( $id . ' ' . $name . ' — ' . implode( ', ', $note ) );
+				// A pass over the whole library holds every post, term, and meta
+				// row it touches, so drop the cache now and then rather than
+				// running the CLI process out of memory three thousand films in.
+				if ( 0 === $done % 200 ) {
+					wp_cache_flush();
+				}
+				if ( $sleep > 0 ) {
+					usleep( (int) round( $sleep * 1000000 ) );
+				}
+			}
+			WP_CLI::success(
+				( $dry ? 'Would backfill ' : 'Backfilled ' ) . $done . ' films: '
+				. $ok . ' refreshed, ' . $trailer . ' with a trailer, '
+				. $pulled . ' given stills, ' . ( $would_pull > 0 ? $would_pull . ' would pull stills, ' : '' )
+				. $empty . ' with no stills on TMDB, ' . $skipped . ' skipped, ' . $fail . ' failed.'
+			);
 		}
 	);
 	WP_CLI::add_command(

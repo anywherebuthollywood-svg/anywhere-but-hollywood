@@ -376,6 +376,9 @@ function abh_movie_fb_images_html( $post_id = 0, $max_visible = 0 ) {
 	if ( abh_writeup_is_unpublished( $post_id ) && ! abh_movie_previewing( $post_id ) ) {
 		return '';
 	}
+	if ( function_exists( 'abh_movie_ensure_catalog_stills' ) && function_exists( 'abh_movie_is_catalog' ) && abh_movie_is_catalog( $post_id ) ) {
+		abh_movie_ensure_catalog_stills( $post_id );
+	}
 	$gallery = function_exists( 'abh_writeup_gallery_items' ) ? abh_writeup_gallery_items( $post_id ) : array();
 	if ( ! $gallery ) {
 		$ids = get_post_meta( $post_id, 'abh_fb_image_ids', true );

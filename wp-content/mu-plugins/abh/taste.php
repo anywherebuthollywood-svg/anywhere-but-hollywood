@@ -1215,6 +1215,11 @@ function abh_taste_cult_ratio( $profile ) {
 	if ( isset( $profile['positives'] ) && is_array( $profile['positives'] ) ) {
 		$films = array_slice( array_keys( $profile['positives'] ), 0, ABH_TASTE_MAX_TOPIC_FILMS );
 	}
+	// abh_taste_is_cult() reads the category terms of each of the forty films,
+	// so they are primed together rather than one query apiece.
+	if ( $films ) {
+		_prime_post_caches( array_map( 'intval', $films ), true, false );
+	}
 	$cult = 0;
 	foreach ( $films as $id ) {
 		if ( abh_taste_is_cult( (int) $id ) ) {
@@ -1296,9 +1301,12 @@ function abh_taste_candidates( $films ) {
 	if ( ! $ids ) {
 		return array();
 	}
-	// The meta below is read film by film; prime it, and the post rows the
-	// writeup test reads, in two queries rather than two per film.
-	_prime_post_caches( $ids, false, true );
+	// The gates below read film by film: abh_taste_fits_site() wants the
+	// category terms of every candidate, and the writeup test wants the post
+	// row. Both caches are primed together, in two queries rather than two per
+	// film. The order is core's, and it is not the one the first line of this
+	// comment suggests: _prime_post_caches( $ids, $terms, $meta ).
+	_prime_post_caches( $ids, true, true );
 	$candidates = array();
 	$tmdb_seen  = array();
 	foreach ( $ids as $id ) {
@@ -1400,9 +1408,14 @@ function abh_taste_reason_for( $facts, $title ) {
  *
  * @param array $profile    As built by abh_taste_profile().
  * @param int[] $candidates Post ids to score.
+ * @param int   $slot       Rotation slot, which chooses the seeds.
+ * @param int[] $seed_ids   Seeds to score against instead of the slot's own.
+ * @param array $pool       Fingerprints and document frequencies for the pool,
+ *                          from abh_taste_pool_fingerprints(); rebuilt here
+ *                          when it is not passed.
  * @return array post id => array( 'id', 'score', 'seed', 'topic', 'writeup' )
  */
-function abh_taste_score_ids( $profile, $candidates, $slot = 0, $seed_ids = null ) {
+function abh_taste_score_ids( $profile, $candidates, $slot = 0, $seed_ids = null, $pool = null ) {
 	$ids = array();
 	foreach ( (array) $candidates as $candidate_id ) {
 		$candidate_id = (int) $candidate_id;
@@ -1414,8 +1427,10 @@ function abh_taste_score_ids( $profile, $candidates, $slot = 0, $seed_ids = null
 		return array();
 	}
 	// The fingerprint reads twelve meta keys per film, so they are primed
-	// together rather than one query at a time.
-	_prime_post_caches( array_values( $ids ), true, false );
+	// together rather than one query at a time — and the terms with them, in
+	// core's order: _prime_post_caches( $ids, $terms, $meta ). The caller has
+	// usually primed both already, and a primed id costs a cache read.
+	_prime_post_caches( array_values( $ids ), true, true );
 
 	$weights = abh_taste_weights();
 	// Six films carry the ranking, two of them seen and never hearted, so the
@@ -1432,13 +1447,22 @@ function abh_taste_score_ids( $profile, $candidates, $slot = 0, $seed_ids = null
 		return array();
 	}
 
-	$fingerprints = array();
-	foreach ( $ids as $id ) {
-		$fingerprints[ $id ] = abh_movie_related_fingerprint( $id );
+	// Every seed window reads the same pool, and the row walks up to six of
+	// them; rebuilding each candidate's fingerprint and the document-frequency
+	// table per window was most of the row's CPU. abh_taste_rank() builds the
+	// pair once and hands it in.
+	if ( is_array( $pool ) && isset( $pool['fingerprints'], $pool['df'], $pool['corpus'] ) ) {
+		$fingerprints = $pool['fingerprints'];
+		$df           = $pool['df'];
+		$corpus       = $pool['corpus'];
+	} else {
+		$fingerprints = array();
+		foreach ( $ids as $id ) {
+			$fingerprints[ $id ] = abh_movie_related_fingerprint( $id );
+		}
+		$df     = abh_movie_related_df( $fingerprints );
+		$corpus = count( $fingerprints );
 	}
-	$df     = abh_movie_related_df( $fingerprints );
-	$corpus = count( $fingerprints );
-
 	$seed_fp   = array();
 	$seed_tags = array();
 	$union     = array( 'genres' => array(), 'people' => array(), 'countries' => array(), 'collection' => array() );
@@ -1538,6 +1562,32 @@ function abh_taste_score_ids( $profile, $candidates, $slot = 0, $seed_ids = null
 }
 
 /**
+ * Fingerprints and document frequencies for a whole candidate pool.
+ *
+ * Both are read by abh_taste_score_ids(), which the row calls once per seed
+ * window, and both depend on the pool and nothing else. Building them once and
+ * passing them back is what keeps a thin shelf from reading twelve meta keys per
+ * film six times over.
+ *
+ * @param int[] $ids Candidate ids.
+ * @return array{fingerprints: array, df: array, corpus: int}
+ */
+function abh_taste_pool_fingerprints( $ids ) {
+	$fingerprints = array();
+	foreach ( (array) $ids as $id ) {
+		$id = (int) $id;
+		if ( $id > 0 ) {
+			$fingerprints[ $id ] = abh_movie_related_fingerprint( $id );
+		}
+	}
+	return array(
+		'fingerprints' => $fingerprints,
+		'df'           => abh_movie_related_df( $fingerprints ),
+		'corpus'       => count( $fingerprints ),
+	);
+}
+
+/**
  * Rank the pool against the member's strongest films.
  *
  * Each candidate is scored against the seeds with the same fingerprint score a
@@ -1568,7 +1618,9 @@ function abh_taste_rank( $profile, $limit, $slot = 0 ) {
 	if ( ! $candidates ) {
 		return array();
 	}
-	$scored = abh_taste_score_ids( $profile, $candidates, $slot );
+	// One read of the pool, shared by every seed window below.
+	$pool   = abh_taste_pool_fingerprints( $candidates );
+	$scored = abh_taste_score_ids( $profile, $candidates, $slot, null, $pool );
 	$used   = array();
 	foreach ( abh_taste_seed_ids( $profile, $slot ) as $seed_id ) {
 		$used[ (int) $seed_id ] = true;
@@ -1598,7 +1650,7 @@ function abh_taste_rank( $profile, $limit, $slot = 0 ) {
 		if ( ! $batch ) {
 			continue;
 		}
-		foreach ( abh_taste_score_ids( $profile, $candidates, $slot, $batch ) as $id => $row ) {
+		foreach ( abh_taste_score_ids( $profile, $candidates, $slot, $batch, $pool ) as $id => $row ) {
 			if ( ! isset( $scored[ $id ] ) || (float) $row['score'] > (float) $scored[ $id ]['score'] ) {
 				$scored[ $id ] = $row;
 			}
@@ -1780,6 +1832,12 @@ function abh_taste_recommend( $user_id, $limit = ABH_TASTE_LIMIT_DEFAULT, $fresh
 	$key     = abh_taste_cache_key( $user_id, $slot );
 	$owned   = abh_taste_library_owned( $user_id );
 	$hidden  = array_fill_keys( abh_taste_hidden_ids( $user_id ), true );
+	if ( $hidden ) {
+		// The hidden list is turned into TMDB ids below, one film at a time, and
+		// a member who has dismissed a few hundred picks has a few hundred
+		// films here: the rows and their meta are primed in one go.
+		_prime_post_caches( array_map( 'intval', array_keys( $hidden ) ), false, true );
+	}
 	$hidden_tmdb = array();
 	foreach ( array_keys( $hidden ) as $hid ) {
 		$tmdb = abh_taste_movie_tmdb( (int) $hid );
@@ -1800,6 +1858,10 @@ function abh_taste_recommend( $user_id, $limit = ABH_TASTE_LIMIT_DEFAULT, $fresh
 	};
 
 	$cached = get_transient( $key );
+	if ( is_array( $cached ) && ! empty( $cached['items'] ) ) {
+		// The filter below tests the pool film by film; prime it once.
+		abh_taste_prime_pool( $cached['items'] );
+	}
 	$items  = array();
 	if ( ! $fresh && is_array( $cached ) && isset( $cached['sig'], $cached['items'] ) && $cached['sig'] === $profile['signature'] ) {
 		foreach ( (array) $cached['items'] as $item ) {
@@ -1808,6 +1870,9 @@ function abh_taste_recommend( $user_id, $limit = ABH_TASTE_LIMIT_DEFAULT, $fresh
 			}
 		}
 		if ( count( $items ) >= $limit || ( ! $allow_tmdb && count( $items ) >= 6 ) ) {
+			// The row the tab now holds is this slot's, and the refill that
+			// follows reads its spill.
+			abh_taste_hold_slot( $user_id, $slot );
 			abh_taste_advance_slot( $user_id, $profile );
 			return array(
 				'items'   => array_slice( $items, 0, $limit ),
@@ -1883,6 +1948,9 @@ function abh_taste_recommend( $user_id, $limit = ABH_TASTE_LIMIT_DEFAULT, $fresh
 			ABH_TASTE_CACHE_TTL
 		);
 	}
+	// The row the tab now holds is this slot's, and the refill that follows
+	// reads the films below its visible tiles out of this transient.
+	abh_taste_hold_slot( $user_id, $slot );
 	abh_taste_advance_slot( $user_id, $profile );
 	return array(
 		'items'   => array_slice( $items, 0, $limit ),
@@ -1893,9 +1961,13 @@ function abh_taste_recommend( $user_id, $limit = ABH_TASTE_LIMIT_DEFAULT, $fresh
 }
 
 function abh_taste_movie_tmdb( $id ) {
+	static $known = array();
 	$id = (int) $id;
 	if ( $id < 1 ) {
 		return '';
+	}
+	if ( isset( $known[ $id ] ) ) {
+		return $known[ $id ];
 	}
 	$tmdb = (string) get_post_meta( $id, 'cf_tmdb_id', true );
 	if ( function_exists( 'abh_normalize_tmdb_id' ) ) {
@@ -1904,13 +1976,12 @@ function abh_taste_movie_tmdb( $id ) {
 		$tmdb = preg_replace( '/[^0-9]/', '', $tmdb );
 	}
 	if ( $tmdb !== '' ) {
-		return $tmdb;
+		$known[ $id ] = $tmdb;
+		return $known[ $id ];
 	}
 	$slug = (string) get_post_field( 'post_name', $id );
-	if ( preg_match( '/^([0-9]+)(?:-[0-9]+)?$/', $slug, $m ) ) {
-		return $m[1];
-	}
-	return '';
+	$known[ $id ] = preg_match( '/^([0-9]+)(?:-[0-9]+)?$/', $slug, $m ) ? $m[1] : '';
+	return $known[ $id ];
 }
 
 function abh_taste_tmdb_row_fits( $row ) {
@@ -2979,7 +3050,7 @@ function abh_taste_tmdb_backfill( $profile, $user_id, $have_ids, $need, $want_cu
 	}
 	$seeds = array();
 	$seen  = array();
-	$waves = $need > 2 ? 4 : 1;
+	$waves = $need > 2 ? 2 : 1;
 	for ( $w = 0; $w < $waves; $w++ ) {
 		foreach ( abh_taste_seed_ids( $profile, $slot + $w ) as $seed_id ) {
 			$seed_id = (int) $seed_id;
@@ -3047,7 +3118,7 @@ function abh_taste_tmdb_backfill( $profile, $user_id, $have_ids, $need, $want_cu
 	// The allowance reaches deeper than the row is short because a find that
 	// fails the relation gate is paid for and returns nothing: TMDB's lists are
 	// guesses, and a batch that lands one in three still has to fill the row.
-	$budget = ( $need + 12 ) * 2;
+	$budget = ( $need + 6 ) * 2;
 	$picked = array( 'cult' => array(), 'prestige' => array() );
 	$total  = static function () use ( &$picked ) {
 		return count( $picked['cult'] ) + count( $picked['prestige'] );
@@ -3067,11 +3138,15 @@ function abh_taste_tmdb_backfill( $profile, $user_id, $have_ids, $need, $want_cu
 			return;
 		}
 		$budget--;
-		$details = abh_tmdb_movie_payload( $tid );
-		if ( ! is_array( $details ) ) {
-			return;
+		$post_id = function_exists( 'abh_movie_id_if_exists' ) ? (int) abh_movie_id_if_exists( $tid ) : 0;
+		$details = null;
+		if ( $post_id < 1 ) {
+			$details = abh_tmdb_movie_payload( $tid );
+			if ( ! is_array( $details ) ) {
+				return;
+			}
+			$post_id = abh_ensure_movie_page_from_tmdb( $tid );
 		}
-		$post_id = abh_ensure_movie_page_from_tmdb( $tid );
 		if ( $post_id < 1 || isset( $skip[ $post_id ] ) ) {
 			return;
 		}
@@ -3109,7 +3184,10 @@ function abh_taste_tmdb_backfill( $profile, $user_id, $have_ids, $need, $want_cu
 		if ( ! $item ) {
 			return;
 		}
-		$picked[ abh_taste_tmdb_lean( $details, $seed_lean ) ][] = $item;
+		$lean = is_array( $details )
+			? abh_taste_tmdb_lean( $details, $seed_lean )
+			: ( abh_taste_is_cult( $post_id ) ? 'cult' : ( $seed_lean ? $seed_lean : 'prestige' ) );
+		$picked[ $lean ][] = $item;
 		$given[ (int) $seed_id ] = ( isset( $given[ (int) $seed_id ] ) ? $given[ (int) $seed_id ] : 0 ) + 1;
 		$skip[ $post_id ]        = true;
 	};
@@ -3129,22 +3207,20 @@ function abh_taste_tmdb_backfill( $profile, $user_id, $have_ids, $need, $want_cu
 			if ( $tmdb === '' ) {
 				continue;
 			}
-			foreach ( array( 1, 2 ) as $page ) {
-				foreach ( abh_beyond_tmdb_similar_rows( $tmdb, $page ) as $row ) {
-					if ( $total() >= $need || $budget < 1 ) {
-						break 2;
-					}
-					if ( isset( $given[ $seed_id ] ) && $given[ $seed_id ] >= $allowance ) {
-						break 2;
-					}
-					if ( abh_taste_tmdb_row_fits( $row ) ) {
-						$take( $row, $seed_id, $seed_lean );
-					} else {
-						// An English-language film from America is the last thing
-						// taken, and not held to a seed's share: the row is
-						// already short by the time this list is reached.
-						$later[] = array( $row, $seed_id, $seed_lean );
-					}
+			foreach ( abh_beyond_tmdb_similar_rows( $tmdb, 1 ) as $row ) {
+				if ( $total() >= $need || $budget < 1 ) {
+					break;
+				}
+				if ( isset( $given[ $seed_id ] ) && $given[ $seed_id ] >= $allowance ) {
+					break;
+				}
+				if ( abh_taste_tmdb_row_fits( $row ) ) {
+					$take( $row, $seed_id, $seed_lean );
+				} else {
+					// An English-language film from America is the last thing
+					// taken, and not held to a seed's share: the row is
+					// already short by the time this list is reached.
+					$later[] = array( $row, $seed_id, $seed_lean );
 				}
 			}
 		}
@@ -3177,7 +3253,52 @@ function abh_taste_cache_key( $user_id, $slot = 0 ) {
 function abh_taste_forget( $user_id = 0 ) {
 	$user_id = (int) $user_id ? (int) $user_id : get_current_user_id();
 	if ( $user_id > 0 ) {
+		// Both keys: the slot this request would build, and the slot the row a
+		// tab is holding was built for.
 		delete_transient( abh_taste_cache_key( $user_id, abh_taste_request_slot( $user_id ) ) );
+		delete_transient( abh_taste_cache_key( $user_id, (int) get_user_meta( $user_id, 'abh_taste_row_slot', true ) ) );
+	}
+}
+
+/**
+ * Remember which slot the row a tab is holding was built for.
+ *
+ * The slot steps once per request, so the refill that follows a row asks under
+ * a key that has never been written: the row on screen is the previous slot's,
+ * and the twelve films below its visible tiles are the cheapest answer a
+ * refill can have. Recording the slot is what lets abh_taste_cached_replacements()
+ * find them. Written only when it has moved, so a cached row costs no query.
+ */
+function abh_taste_hold_slot( $user_id, $slot ) {
+	$user_id = (int) $user_id;
+	$slot    = (int) $slot;
+	if ( $user_id < 1 ) {
+		return;
+	}
+	if ( (int) get_user_meta( $user_id, 'abh_taste_row_slot', true ) === $slot ) {
+		return;
+	}
+	update_user_meta( $user_id, 'abh_taste_row_slot', $slot );
+}
+
+/**
+ * Prime the post rows and meta of a pool of payload items.
+ *
+ * A refill filters two hundred films by id: abh_taste_item_is_owned() reads the
+ * slug and abh_taste_movie_tmdb() the TMDB meta of every one of them. Primed
+ * together that is two queries instead of two per film. Terms are not read off
+ * a payload, so only the meta cache is asked for — core's order is
+ * _prime_post_caches( $ids, $terms, $meta ).
+ */
+function abh_taste_prime_pool( $items ) {
+	$ids = array();
+	foreach ( (array) $items as $item ) {
+		if ( is_array( $item ) && ! empty( $item['id'] ) ) {
+			$ids[ (int) $item['id'] ] = (int) $item['id'];
+		}
+	}
+	if ( $ids ) {
+		_prime_post_caches( array_values( $ids ), false, true );
 	}
 }
 
@@ -3187,8 +3308,18 @@ function abh_taste_cached_replacements( $user_id, $keep, $need ) {
 	if ( $user_id < 1 || $need < 1 ) {
 		return array();
 	}
-	$cached = get_transient( abh_taste_cache_key( $user_id, abh_taste_request_slot( $user_id ) ) );
+	// The row the tab is holding first — that is the one with films the member
+	// has not been shown yet — and the slot this request would build second,
+	// which may still be warm from an hour ago.
+	$held   = (int) get_user_meta( $user_id, 'abh_taste_row_slot', true );
+	$cached = get_transient( abh_taste_cache_key( $user_id, $held ) );
+	if ( ! is_array( $cached ) ) {
+		$cached = get_transient( abh_taste_cache_key( $user_id, abh_taste_request_slot( $user_id ) ) );
+	}
 	$pool   = is_array( $cached ) && isset( $cached['items'] ) ? (array) $cached['items'] : array();
+	// The skip lists and the filter below all read films by id; one priming
+	// call covers the keep list, the hidden list and the pool.
+	abh_taste_prime_pool( $pool );
 	$skip   = array();
 	foreach ( (array) $keep as $id ) {
 		$id = (int) $id;
@@ -3376,8 +3507,8 @@ function abh_taste_tile_markup( $item, $user_id ) {
 	$poster = isset( $item['poster'] ) ? (string) $item['poster'] : '';
 	$tmdb_attr = isset( $item['tmdb'] ) ? (string) $item['tmdb'] : '';
 	$trailer_key = isset( $item['trailer'] ) ? preg_replace( '/[^A-Za-z0-9_-]/', '', (string) $item['trailer'] ) : '';
-	if ( $trailer_key === '' && function_exists( 'abh_movie_ensure_trailer_key' ) ) {
-		$trailer_key = abh_movie_ensure_trailer_key( (int) $item['id'] );
+	if ( $trailer_key === '' ) {
+		$trailer_key = preg_replace( '/[^A-Za-z0-9_-]/', '', (string) get_post_meta( (int) $item['id'], 'cf_trailer_key', true ) );
 		$item['trailer'] = $trailer_key;
 	}
 	$film_key  = abh_taste_film_key( $item );
@@ -3409,8 +3540,8 @@ function abh_taste_tile_markup( $item, $user_id ) {
 	if ( $trailer === '' ) {
 		$trailer = preg_replace( '/[^A-Za-z0-9_-]/', '', (string) get_post_meta( (int) $item['id'], 'cf_trailer_key', true ) );
 	}
-	if ( $trailer === '' && ! empty( $item['id'] ) && function_exists( 'abh_movie_ensure_trailer_key' ) ) {
-		$trailer = abh_movie_ensure_trailer_key( (int) $item['id'] );
+	if ( $trailer === '' ) {
+		$trailer = preg_replace( '/[^A-Za-z0-9_-]/', '', (string) get_post_meta( (int) $item['id'], 'cf_trailer_key', true ) );
 	}
 	if ( $trailer !== '' ) {
 		$html .= '<button type="button" class="abh-taste-trailer" data-trailer="' . esc_attr( $trailer ) . '" aria-label="' . esc_attr( sprintf( 'Play trailer: %s', $label ) ) . '">';
@@ -4116,19 +4247,28 @@ body.abh-picks-modal-open{overflow:hidden;}
       body: body.toString()
     }).then(function (res) { return res.json(); });
   }
-  function topup(desk) {
+  function topup(desk, deep) {
     if (!desk || desk._topup) return;
     if (reserveCount(desk) >= 12) return;
     desk._topup = true;
     paintSkeletons(desk);
-    requestTopup(desk, keepIds(desk, null), false).then(function (data) {
+    // The cheapest answer first. A cached refill is a read of the films the row
+    // already carries below its visible tiles; the full one walks TMDB and
+    // mints a page for whatever it finds, which is seconds of work. Only a
+    // pool that has run dry pays for that walk.
+    requestTopup(desk, keepIds(desk, null), !deep).then(function (data) {
       desk._topup = false;
       var html = data && data.success && data.data ? data.data.html : "";
       var added = absorbHtml(desk, html || "", true);
+      if (added < 1 && !deep) {
+        topup(desk, true);
+        return;
+      }
       // Ask again only while the answers bring something new: a pool that can
       // only repeat what the row already holds would be asked for ever.
-      if (added > 0 && reserveCount(desk) < 12) {
-        topup(desk);
+      var gridN = desk.querySelectorAll(".abh-taste-grid .abh-taste-tile").length;
+      if (added > 0 && gridN < 6) {
+        topup(desk, deep);
         return;
       }
       if (added < 1 && !desk.querySelector(".abh-taste-grid .abh-taste-tile")) {

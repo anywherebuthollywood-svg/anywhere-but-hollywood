@@ -1468,13 +1468,20 @@ function abh_library_item_payload( $row ) {
 	if ( ! $row ) {
 		return null;
 	}
+	$post_id = isset( $row['movie_post_id'] ) ? (int) $row['movie_post_id'] : 0;
+	$trailer = $post_id > 0 ? preg_replace( '/[^A-Za-z0-9_-]/', '', (string) get_post_meta( $post_id, 'cf_trailer_key', true ) ) : '';
+	$synopsis = ( $post_id > 0 && function_exists( 'abh_tmdb_overview_preview_text' ) )
+		? abh_tmdb_overview_preview_text( $post_id )
+		: '';
 	return array(
 		'entry_id'       => (int) $row['id'],
-		'movie_post_id'  => isset( $row['movie_post_id'] ) ? (int) $row['movie_post_id'] : 0,
+		'movie_post_id'  => $post_id,
 		'tmdb'           => $row['tmdb_id'] !== '' ? (int) $row['tmdb_id'] : 0,
 		'title'      => isset( $row['title'] ) ? (string) $row['title'] : '',
 		'year'       => isset( $row['year'] ) ? (string) $row['year'] : '',
 		'poster'     => isset( $row['poster'] ) ? (string) $row['poster'] : '',
+		'trailer'    => $trailer,
+		'synopsis'   => $synopsis,
 		'permalink'  => isset( $row['permalink'] ) ? (string) $row['permalink'] : '',
 		'entry_url'  => ! empty( $row['permalink'] )
 			? (string) $row['permalink']

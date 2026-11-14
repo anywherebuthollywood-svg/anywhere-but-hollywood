@@ -335,6 +335,11 @@ function abh_beyond_tmdb_similar_rows( $tmdb, $page = 1 ) {
 	if ( $tmdb === '' || ! function_exists( 'abh_tmdb_api_key' ) || abh_tmdb_api_key() === '' ) {
 		return $out;
 	}
+	$cache_key = 'abh_tmdb_sim_' . $tmdb . '_p' . $page;
+	$cached    = get_transient( $cache_key );
+	if ( is_array( $cached ) ) {
+		return $cached;
+	}
 	foreach ( array( 'recommendations', 'similar' ) as $path ) {
 		$url = add_query_arg(
 			array(
@@ -357,6 +362,7 @@ function abh_beyond_tmdb_similar_rows( $tmdb, $page = 1 ) {
 			$out[ $id ] = $row;
 		}
 	}
+	set_transient( $cache_key, $out, $out ? 12 * HOUR_IN_SECONDS : HOUR_IN_SECONDS );
 	return $out;
 }
 

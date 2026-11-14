@@ -1357,14 +1357,27 @@ if ( ! function_exists( 'abh_library_conjure_markup' ) ) {
 function abh_library_conjure_markup( $stack_count = 0 ) {
 	$stack_count = (int) $stack_count;
 	$html  = '<section class="abh-conjure" data-ajax="' . esc_url( admin_url( 'admin-ajax.php' ) ) . '" data-nonce="' . esc_attr( wp_create_nonce( 'abh_library' ) ) . '" data-stack="' . esc_attr( (string) $stack_count ) . '">';
+	// The two small actions ride the orbit's shoulders as circles of their own:
+	// dice says roll the hand for me, the X says forget it. Both keep a spoken
+	// name and a tooltip, because a glyph on its own names nothing.
 	$html .= '<div class="abh-conjure-tools">';
-	$html .= '<button type="button" class="abh-conjure-random">Random</button>';
-	$html .= '<button type="button" class="abh-conjure-clear" hidden>Clear</button>';
+	$html .= '<button type="button" class="abh-conjure-random" aria-label="Random" title="Random">';
+	$html .= '<svg class="abh-conjure-dice" width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="3.5" width="10" height="10" rx="2" fill="none" stroke="currentColor" stroke-width="1.8"/><rect x="10.5" y="10.5" width="10" height="10" rx="2" fill="none" stroke="currentColor" stroke-width="1.8"/><circle cx="6.6" cy="6.6" r="1.1" fill="currentColor"/><circle cx="10.4" cy="10.4" r="1.1" fill="currentColor"/><circle cx="6.6" cy="10.4" r="1.1" fill="currentColor"/><circle cx="14.2" cy="14.2" r="1.1" fill="currentColor"/><circle cx="17.8" cy="17.8" r="1.1" fill="currentColor"/></svg>';
+	$html .= '</button>';
+	$html .= '<button type="button" class="abh-conjure-clear" aria-label="Clear" title="Clear" hidden>';
+	$html .= '<svg class="abh-conjure-undo" width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4 9h11a5 5 0 0 1 0 10H9" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M7 5L4 9l3 4" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" fill="none"/></svg>';
+	$html .= '</button>';
 	$html .= '</div>';
 	$html .= '<div class="abh-conjure-orbit">';
 	$html .= '<div class="abh-conjure-hub">';
-	$html .= '<button type="button" class="abh-conjure-btn" aria-label="Random">';
-	$html .= '<svg class="abh-conjure-face" width="32" height="32" viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="3.5" width="10" height="10" rx="2" fill="none" stroke="currentColor" stroke-width="1.8"/><rect x="10.5" y="10.5" width="10" height="10" rx="2" fill="none" stroke="currentColor" stroke-width="1.8"/><circle cx="6.6" cy="6.6" r="1.1" fill="currentColor"/><circle cx="10.4" cy="10.4" r="1.1" fill="currentColor"/><circle cx="6.6" cy="10.4" r="1.1" fill="currentColor"/><circle cx="14.2" cy="14.2" r="1.1" fill="currentColor"/><circle cx="17.8" cy="17.8" r="1.1" fill="currentColor"/></svg></button>';
+	// The hub is the old sparkle wand and nothing else: no word, no morphing
+	// face. The two sparks are lifted 2.6 units so the pair sits optically
+	// centred in the circle instead of hugging the top. It sleeps until a pill
+	// is picked, because a cast with no mood is just a random roll, and the
+	// dice above already says that.
+	$html .= '<button type="button" class="abh-conjure-btn" aria-label="Conjure" title="Conjure" disabled>';
+	$html .= '<svg class="abh-conjure-wand" width="40" height="40" viewBox="0 0 24 24" fill="none" aria-hidden="true"><g transform="translate(0 2.6)"><path d="M9.5 2l1.2 3.6L14.3 6.8l-3.6 1.2L9.5 11.6 8.3 8 4.7 6.8 8.3 5.6z" fill="currentColor"/><path d="M16 11l.8 2.4 2.4.8-2.4.8-.8 2.4-.8-2.4L13.2 14l2.4-.8z" fill="currentColor"/></g></svg>';
+	$html .= '</button>';
 	$html .= '</div>';
 	$html .= '<div class="abh-conjure-sparkles" aria-hidden="true"></div>';
 	$html .= '<div class="abh-conjure-filters" aria-label="Vibe pills">';
@@ -2662,7 +2675,7 @@ add_action(
 		$css .= '.abh-conjure-orbit{position:relative;margin:0 auto 16px;min-height:140px;width:100%;max-width:100%;overflow:hidden;}';
 		$css .= '.abh-conjure-hub{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);z-index:3;display:flex;align-items:center;justify-content:center;pointer-events:none;}';
 		$css .= '.abh-conjure-hub .abh-conjure-btn{pointer-events:auto;}';
-		$css .= '.abh-conjure-tools{position:absolute;top:0;left:50%;width:var(--abh-orbit-size,66%);transform:translateX(-50%);box-sizing:border-box;padding:0;z-index:8;display:flex;align-items:center;justify-content:space-between;margin:0;pointer-events:none;}';
+		$css .= '.abh-conjure-tools{position:absolute;top:0;left:50%;width:var(--abh-orbit-size,66%);transform:translateX(-50%);box-sizing:border-box;padding:0 10%;z-index:8;display:flex;align-items:center;justify-content:space-between;margin:0;pointer-events:none;}';
 		$css .= '.abh-conjure-filters{margin:0;}';
 		$css .= '.abh-conjure-row{display:block;}';
 		$css .= '.abh-conjure-pills{position:relative;margin:0 auto;}';
@@ -2673,13 +2686,16 @@ add_action(
 		$css .= '.abh-conjure-tile-pills .abh-conjure-pill{position:static;left:auto;top:auto;transform:none!important;float:none!important;cursor:pointer;padding:4px 9px;font-size:.62rem;pointer-events:auto;visibility:visible!important;background:transparent;color:#8aa0ae;border-color:#2d4452;}';
 		$css .= '.abh-conjure-tile-pills .abh-conjure-pill.is-active{border-color:#F4C15A;background:rgba(244,193,90,.12);color:#F4C15A;}';
 		$css .= '.abh-conjure-tile-pills .abh-conjure-pill:hover{border-color:#F4C15A;color:#F4C15A;}';
-		$css .= '.abh-conjure-btn{appearance:none;border:0!important;background:#F4C15A!important;color:#141c22!important;font-family:inherit;font-size:.95rem!important;font-weight:800!important;letter-spacing:.02em;width:92px;height:92px;padding:8px;border-radius:50%;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;line-height:1.15;text-align:center;transition:opacity .15s,transform .15s;box-shadow:0 6px 18px rgba(0,0,0,.28);}';
+		$css .= '.abh-conjure-btn{appearance:none;border:0!important;background:#F4C15A!important;color:#141c22!important;font-family:inherit;font-size:.72rem!important;font-weight:700!important;letter-spacing:.02em;width:92px;height:92px;padding:8px;border-radius:50%;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;line-height:1.1;text-align:center;transition:opacity .15s,transform .15s;box-shadow:0 6px 18px rgba(0,0,0,.28);}';
 		$css .= '.abh-conjure-btn:disabled{opacity:.4;cursor:default;}';
 		$css .= '.abh-conjure-btn:not(:disabled):hover{opacity:.92;transform:scale(1.04);}';
-		$css .= '.abh-conjure-btn .abh-conjure-face,.abh-conjure-btn .abh-conjure-wand{display:block;width:32px;height:32px;flex:0 0 32px;color:#141c22;}';
-		$css .= '.abh-conjure-random{display:none!important;}';
-		$css .= '.abh-conjure-clear{appearance:none;float:none!important;pointer-events:auto;flex:0 0 auto;border:0;background:transparent;color:#8aa0ae;font-family:inherit;font-size:.82rem;font-weight:600;padding:8px 4px;cursor:pointer;transition:color .15s;}';
-		$css .= '.abh-conjure-random:hover,.abh-conjure-clear:hover{color:#F4C15A;}';
+		$css .= '.abh-conjure-btn .abh-conjure-wand{display:block;width:40px;height:40px;flex:0 0 40px;color:#141c22;}';
+		$css .= '.abh-conjure-random,.abh-conjure-clear{appearance:none;float:none!important;pointer-events:auto;flex:0 0 auto;display:inline-flex;align-items:center;justify-content:center;width:48px;height:48px;margin:0;padding:0;border:1.5px solid #2d4452;border-radius:50%;background:transparent;color:#8aa0ae;font-family:inherit;cursor:pointer;transition:border-color .15s,color .15s,transform .15s;}';
+		$css .= '.abh-conjure-random svg,.abh-conjure-clear svg{display:block;width:24px;height:24px;}';
+		$css .= '.abh-conjure-random:hover,.abh-conjure-clear:hover{border-color:#F4C15A;color:#F4C15A;transform:scale(1.06);}';
+		// The circles set display:inline-flex, which would otherwise out-shout the
+		// browser's [hidden]{display:none}: Clear would never leave the orbit.
+		$css .= '.abh-conjure-clear[hidden]{display:none;}';
 		$css .= '.abh-conjure-sparkles{position:absolute;inset:0;pointer-events:none;z-index:4;overflow:visible;}';
 		$css .= '.abh-conjure-spark{position:absolute;left:50%;top:50%;width:5px;height:5px;margin:-2px 0 0 -2px;border-radius:50%;background:#F4C15A;box-shadow:0 0 8px 2px rgba(244,193,90,.85);opacity:0;animation:abh-spark .75s ease-out forwards;}';
 		$css .= '.abh-conjure-spark.is-star{width:9px;height:9px;margin:-4px 0 0 -4px;border-radius:0;background:transparent;box-shadow:none;clip-path:polygon(50% 0,62% 38%,100% 50%,62% 62%,50% 100%,38% 62%,0 50%,38% 38%);background:#F4EFE2;}';
@@ -2699,8 +2715,14 @@ add_action(
 		$css .= '.abh-conjure-results .movie-tile{opacity:0;animation:abh-conjure-in .35s ease forwards;}';
 		$css .= '.abh-conjure-results{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px;}';
 		$css .= '.abh-conjure-results .movie-tile{overflow:visible!important;position:relative;display:flex!important;flex-direction:column;}';
-		$css .= '.abh-conjure-results .poster-link{display:block;width:100%;aspect-ratio:2/3;border-radius:4px;overflow:hidden;}';
+		$css .= '.abh-conjure-results .abh-library-tile-poster{position:relative;}';
+		$css .= '.abh-conjure-results .poster-link{display:block;width:100%;aspect-ratio:2/3;border-radius:4px;overflow:hidden;position:relative;}';
 		$css .= '.abh-conjure-results .poster-link img{display:block;width:100%;height:100%;object-fit:cover;}';
+		$css .= '.abh-conjure-results .abh-taste-trailer{appearance:none;position:absolute;left:50%;top:50%;z-index:5;display:flex;align-items:center;justify-content:center;width:48px;height:48px;margin:0;padding:0;border:0;border-radius:50%;background:rgba(244,193,90,.94);color:#141c22;transform:translate(-50%,-50%) scale(.92);opacity:0;visibility:hidden;cursor:pointer;box-shadow:0 6px 18px rgba(0,0,0,.4);transition:opacity .14s,transform .14s,visibility .14s;}';
+		$css .= '.abh-conjure-results .abh-taste-trailer svg{display:block;width:22px;height:22px;margin-left:2px;}';
+		$css .= '.abh-conjure-results .movie-tile:hover .abh-taste-trailer,.abh-conjure-results .movie-tile:focus-within .abh-taste-trailer{opacity:1;visibility:visible;transform:translate(-50%,-50%) scale(1);}';
+		$css .= '.abh-conjure-results .abh-taste-trailer:hover,.abh-conjure-results .abh-taste-trailer:focus{background:#ffe08a;outline:none;}';
+		$css .= '.abh-conjure-results .movie-tile:has(.abh-taste-trailer) .abh-syn-preview{display:none!important;}';
 		$css .= '.abh-conjure-results .abh-library-tile-meta{margin-top:6px;}';
 		$css .= '.abh-conjure-results .abh-library-tile-title{font-size:.78rem;font-weight:600;color:#e8eff4;text-decoration:none;display:block;line-height:1.3;}';
 		$css .= '.abh-conjure-results .abh-library-tile-title:hover{color:#F4C15A;}';
@@ -3870,15 +3892,20 @@ add_action(
     });
     pruneTaste();
   }
-  function topupTaste() {
+  function topupTaste(deep) {
     if (desk.getAttribute("data-topup") === "1") return;
     var box = tasteReserve();
     if (!box || box.querySelectorAll(".abh-taste-tile").length >= 8) return;
     desk.setAttribute("data-topup", "1");
+    var before = desk.querySelectorAll(".abh-taste-tile").length;
     var body = new URLSearchParams();
     body.set("action", "abh_taste_topup");
     body.set("nonce", nonce);
     body.set("keep", JSON.stringify(tasteKeep(null)));
+    // The films the row already carries below its visible tiles come back in a
+    // transient read; the full refill walks TMDB and mints a page per find, so
+    // it is asked for only once the cheap answer is empty.
+    if (!deep) body.set("fast", "1");
     fetch(ajax, {
       method: "POST",
       credentials: "same-origin",
@@ -3888,6 +3915,7 @@ add_action(
       desk.removeAttribute("data-topup");
       if (!data || !data.success) return;
       absorbTaste(data.data && data.data.html ? data.data.html : "", true);
+      if (!deep && desk.querySelectorAll(".abh-taste-tile").length <= before) topupTaste(true);
     }).catch(function () { desk.removeAttribute("data-topup"); });
   }
   pruneTaste();

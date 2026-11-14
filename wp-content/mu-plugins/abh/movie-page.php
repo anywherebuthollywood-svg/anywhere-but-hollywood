@@ -962,7 +962,8 @@ function abh_movie_page_body() {
 	}
 
 	$editorial     = function_exists( "abh_movie_editorial_html" ) ? abh_movie_editorial_html() : "";
-	$fb_images     = function_exists( "abh_movie_fb_images_html" ) ? abh_movie_fb_images_html( 0, 4 ) : "";
+	$is_catalog    = function_exists( "abh_movie_is_catalog" ) && abh_movie_is_catalog( (int) get_the_ID() );
+	$fb_images     = function_exists( "abh_movie_fb_images_html" ) ? abh_movie_fb_images_html( 0, $is_catalog ? 2 : 4 ) : "";
 	$has_editorial = ( $editorial !== "" );
 
 	$fb = "";
@@ -1071,7 +1072,8 @@ function abh_movie_page_body() {
 		$left .= '<div class="movie-page-fb">' . $fb . "</div>";
 	}
 	if ( $fb_images !== "" ) {
-		$left .= '<div class="movie-page-stills">' . $fb_images . "</div>";
+		$stills_class = 'movie-page-stills' . ( $is_catalog ? ' movie-page-stills--catalog' : '' );
+		$left .= '<div class="' . esc_attr( $stills_class ) . '">' . $fb_images . "</div>";
 	}
 	if ( function_exists( 'abh_conjure_movie_pills_markup' ) ) {
 		$vibes = abh_conjure_movie_pills_markup( (int) get_the_ID() );
@@ -1268,6 +1270,11 @@ body.single-movie .movie-page-hero .poster-hero.is-playing img,body.single-movie
 .movie-page-hero > .movie-trailer-slot{width:210px;max-width:210px;min-width:210px;height:315px;align-self:start;justify-self:start}
 .movie-trailer-slot{display:flex;align-items:center;justify-content:center;box-sizing:border-box;margin:0;padding:.5rem;border:1px dashed rgba(244,193,90,.35);border-radius:8px;background:rgba(11,22,32,.55);color:rgba(255,255,255,.6);font-size:.85rem;font-weight:600;text-align:center}
 .abh-writeup-preview{margin:0 0 1rem;padding:.65rem .85rem;background:#fcf9e8;border:1px solid #dba617;border-radius:4px;color:#2a4657}
+.movie-page-stills--catalog{width:100%;max-width:100%;min-width:0}
+.movie-page-stills--catalog .movie-editorial-images{aspect-ratio:auto!important;width:100%;max-width:100%;min-width:0;grid-template-columns:minmax(0,1fr)!important;grid-template-rows:none!important;gap:10px}
+.movie-page-stills--catalog .movie-editorial-pinwrap,.movie-page-stills--catalog .movie-editorial-thumb{display:block;width:100%;max-width:100%;min-width:0;aspect-ratio:16/9;overflow:hidden}
+.movie-page-stills--catalog .movie-editorial-pinwrap .movie-editorial-thumb{height:100%}
+.movie-page-stills--catalog img{width:100%;height:100%;object-fit:cover}
 .abh-movie-vibes{display:flex;flex-wrap:wrap;gap:6px;margin:12px 0 0;padding:0}
 .abh-movie-vibes .abh-conjure-pill{position:static;left:auto;top:auto;transform:none;display:inline-flex;align-items:center;border:1.5px solid rgba(244,193,90,.45);background:transparent;color:#F4C15A;font-size:.72rem;font-weight:600;padding:5px 12px;border-radius:18px;line-height:1;white-space:nowrap;text-decoration:none;cursor:pointer}
 .abh-movie-vibes .abh-conjure-pill:hover{border-color:#F4C15A;background:rgba(244,193,90,.12);color:#F4C15A}
@@ -1279,7 +1286,7 @@ body.single-movie .movie-page-hero .poster-hero.is-playing img,body.single-movie
 .poster-hero.is-playing.is-floating .movie-trailer-float svg{width:16px;height:16px}
 .poster-hero.is-playing.is-floating .movie-trailer-float:hover,.poster-hero.is-playing.is-floating .movie-trailer-float:focus-visible{opacity:1}
 ';
-		wp_register_style( 'abh-tmdb-credit', false, array(), '1.2' );
+		wp_register_style( 'abh-tmdb-credit', false, array(), '1.4' );
 		wp_enqueue_style( 'abh-tmdb-credit' );
 		wp_add_inline_style( 'abh-tmdb-credit', $css );
 	},
