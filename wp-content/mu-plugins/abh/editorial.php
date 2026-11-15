@@ -450,12 +450,29 @@ add_action(
 		?>
 <style>
 body.single-movie .poster-hero img:not(.poster-hero-blur){cursor:zoom-in}
+#abh-image-lightbox .abh-lightbox-close,
+#abh-image-lightbox .abh-lightbox-prev,
+#abh-image-lightbox .abh-lightbox-next{appearance:none;-webkit-appearance:none;position:absolute;display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box;margin:0;padding:0;border:0;border-radius:50%;background:rgba(30,48,60,.88)!important;color:#e8eff4!important;font-size:0;line-height:0;overflow:hidden;box-shadow:none;cursor:pointer;}
+#abh-image-lightbox .abh-lightbox-close svg,
+#abh-image-lightbox .abh-lightbox-prev svg,
+#abh-image-lightbox .abh-lightbox-next svg{display:block;width:18px;height:18px;}
+#abh-image-lightbox .abh-lightbox-close{top:12px;right:16px;width:44px;height:44px;}
+#abh-image-lightbox .abh-lightbox-prev,
+#abh-image-lightbox .abh-lightbox-next{top:50%;width:44px;height:44px;transform:translateY(-50%);}
+#abh-image-lightbox .abh-lightbox-prev{left:8px;}
+#abh-image-lightbox .abh-lightbox-next{right:8px;}
+#abh-image-lightbox .abh-lightbox-close:hover,
+#abh-image-lightbox .abh-lightbox-close:focus-visible{background:#F4C15A!important;color:#1a2a35!important;outline:none;}
+#abh-image-lightbox .abh-lightbox-prev:hover,
+#abh-image-lightbox .abh-lightbox-next:hover,
+#abh-image-lightbox .abh-lightbox-prev:focus-visible,
+#abh-image-lightbox .abh-lightbox-next:focus-visible{background:#F4C15A!important;color:#1a2a35!important;transform:translateY(-50%);outline:none;}
 </style>
 <div id="abh-image-lightbox" class="abh-lightbox" hidden>
-  <button type="button" class="abh-lightbox-close" aria-label="Close">&times;</button>
-  <button type="button" class="abh-lightbox-prev" aria-label="Previous">&#8249;</button>
+  <button type="button" class="abh-lightbox-close" aria-label="Close"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><line x1="18" y1="6" x2="6" y2="18" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><line x1="6" y1="6" x2="18" y2="18" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
+  <button type="button" class="abh-lightbox-prev" aria-label="Previous"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><polyline points="15 6 9 12 15 18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
   <img class="abh-lightbox-img" alt="" />
-  <button type="button" class="abh-lightbox-next" aria-label="Next">&#8250;</button>
+  <button type="button" class="abh-lightbox-next" aria-label="Next"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><polyline points="9 6 15 12 9 18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
 </div>
 <script>
 document.addEventListener("DOMContentLoaded", function () {

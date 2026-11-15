@@ -258,7 +258,7 @@ function abh_library_actions_markup() {
 		? ''
 		: '<button type="button" class="abh-icon-btn abh-library-add" aria-label="Next Up">'
 			. ( $icon_fn ? $icon_fn( 'queue' ) : '' )
-			. '<span class="abh-icon-tip">Move to Next Up</span></button>';
+			. '<span class="abh-icon-tip">Next Up</span></button>';
 	$button = is_singular( 'movie' ) ? '' : '<button type="button" class="abh-icon-btn abh-icon-btn-danger abh-remove-library abh-library-remove-link" aria-label="Clear">'
 		. ( $icon_fn ? $icon_fn( 'clear' ) : '' )
 		. '<span class="abh-icon-tip">Clear</span></button>';
@@ -670,9 +670,14 @@ add_action(
 				isset( $_POST['note_comment'] ) ? wp_unslash( $_POST['note_comment'] ) : array()
 			)
 			: array( 'rows' => array(), 'notice' => '', 'anchor' => '' );
+		$shelf_html = '';
+		if ( ! empty( $save['queued'] ) && function_exists( 'abh_shelf_collect_items' ) && function_exists( 'abh_shelf_boxes_html' ) ) {
+			$shelf_html = abh_shelf_boxes_html( abh_shelf_collect_items() );
+		}
 		wp_send_json_success(
 			array(
 				'item' => function_exists( 'abh_library_item_payload' ) ? abh_library_item_payload( $row ) : $row,
+				'shelf_html' => $shelf_html,
 				// The entry page swaps in this re-rendered card after a save so a
 				// note video already playing keeps running. Notes are linkified and
 				// video URLs become embeds server-side, so the client cannot rebuild it.
@@ -1983,7 +1988,7 @@ function abh_conjure_movie_pills_markup( $post_id = 0 ) {
 	foreach ( $list as $row ) {
 		$pills[ $row['id'] ] = $row['label'];
 	}
-	$base = function_exists( 'abh_library_conjure_url' ) ? abh_library_conjure_url() : home_url( '/library/?view=conjure' );
+	$base = function_exists( 'abh_library_conjure_url' ) ? abh_library_conjure_url() : home_url( '/library/?unwatched=1#abh-conjure' );
 	$html = '<div class="abh-movie-vibes" aria-label="Vibe pills">';
 	foreach ( $pills as $id => $label ) {
 		// `from` is the film the pill was read off. A mood alone says what the
@@ -2000,7 +2005,7 @@ function abh_conjure_movie_pills_markup( $post_id = 0 ) {
 			),
 			$base
 		);
-		$html .= '<a class="abh-conjure-pill is-active" data-value="' . esc_attr( $id ) . '" data-abh-open-conjure="1" href="' . esc_url( $href ) . '">' . esc_html( $label ) . '</a>';
+		$html .= '<a class="abh-conjure-pill is-active" data-value="' . esc_attr( $id ) . '" data-abh-open-conjure="1" data-mood="' . esc_attr( $id ) . '" data-label="' . esc_attr( $label ) . '" data-from="' . esc_attr( (string) $post_id ) . '" href="' . esc_url( $href ) . '">' . esc_html( $label ) . '</a>';
 	}
 	$html .= '</div>';
 	return $html;
@@ -2414,24 +2419,6 @@ add_action(
 	}
 );
 
-/* ── The Conjure tool, for the modal the header link opens ── */
-add_action(
-	'wp_ajax_abh_library_conjure_panel',
-	function () {
-		check_ajax_referer( 'abh_library', 'nonce' );
-		if ( ! is_user_logged_in() ) {
-			wp_send_json_error( array( 'message' => 'Please sign in.' ), 401 );
-		}
-		if ( ! function_exists( 'abh_library_conjure_markup' ) ) {
-			wp_send_json_error( array( 'message' => 'The Conjure tool is unavailable.' ), 500 );
-		}
-		// The same markup the Conjure page prints, pills and all. The modal is a
-		// second door onto one tool, so there is nothing here the page lacks.
-		$stack = function_exists( 'abh_library_conjure_stack_count' ) ? abh_library_conjure_stack_count() : 0;
-		wp_send_json_success( array( 'html' => abh_library_conjure_markup( $stack ) ) );
-	}
-);
-
 add_filter( "the_content", function ( $content ) {
 	if ( ! is_singular( "movie" ) ) {
 		return $content;
@@ -2622,8 +2609,8 @@ html[data-abh-theme="dark"] #abh-queue-full .abh-queue-full-pick{background:#1b2
 <div id="abh-queue-full" class="abh-confirm" hidden>
   <div class="abh-confirm-card" role="dialog" aria-modal="true" aria-labelledby="abh-queue-full-title">
     <button type="button" class="abh-confirm-close" aria-label="Close">&times;</button>
-    <h2 id="abh-queue-full-title">Next up is full</h2>
-    <p>You already have six films in Next up. Move one to the Someday Stack to make room, or add this film there.</p>
+    <h2 id="abh-queue-full-title">Next Up is full</h2>
+    <p>You already have six films in Next Up. Move one to the Someday Stack to make room, or add this film there.</p>
     <ul class="abh-queue-full-list"></ul>
     <div class="abh-confirm-actions">
       <button type="button" class="abh-pill-btn abh-queue-full-someday"><?php echo abh_library_action_icon( 'bookmark' ); ?><span>Someday Stack</span></button>
@@ -2694,7 +2681,7 @@ document.addEventListener("DOMContentLoaded", function () {
         var cap = document.createElement("span");
         cap.appendChild(document.createTextNode(item && item.label ? item.label : "Movie"));
         var hint = document.createElement("em");
-        hint.textContent = "Move to Someday Stack";
+        hint.textContent = "Someday Stack";
         cap.appendChild(hint);
         btn.appendChild(cap);
         li.appendChild(btn);
@@ -2911,7 +2898,7 @@ body.single-movie .movie-page-columns,body.single-movie .movie-page-columns--fb-
 <div id="abh-remove-confirm" class="abh-confirm" hidden>
   <div class="abh-confirm-card" role="dialog" aria-modal="true" aria-labelledby="abh-remove-title">
     <h2 id="abh-remove-title">Clear this journal?</h2>
-    <p>This resets your notes, rating, Next up, and watched status for this movie back to Unwatched with empty stars.</p>
+    <p>This resets your notes, rating, Next Up, and watched status for this movie back to Unwatched with empty stars.</p>
     <div class="abh-confirm-actions">
       <button type="button" class="abh-submit button abh-confirm-cancel">Cancel</button>
       <button type="button" class="abh-confirm-ok">Clear</button>
@@ -2922,10 +2909,10 @@ body.single-movie .movie-page-columns,body.single-movie .movie-page-columns--fb-
   <div class="abh-confirm-card" role="dialog" aria-modal="true" aria-labelledby="abh-leave-queue-title">
     <button type="button" class="abh-confirm-close" aria-label="Close">&times;</button>
     <h2 id="abh-leave-queue-title">Leave Next Up?</h2>
-    <p>Move this film to the Someday Stack, or mark it watched.</p>
+    <p>Move this film to the Someday Stack, or tap Saw it.</p>
     <div class="abh-confirm-actions">
       <button type="button" class="abh-pill-btn abh-leave-queue-someday"><?php echo abh_library_action_icon( 'bookmark' ); ?><span>Someday Stack</span></button>
-      <button type="button" class="abh-pill-btn abh-leave-queue-watched"><?php echo abh_library_action_icon( 'eye' ); ?><span>Watched</span></button>
+      <button type="button" class="abh-pill-btn abh-leave-queue-watched"><?php echo abh_library_action_icon( 'eye' ); ?><span>Saw it</span></button>
       <button type="button" class="abh-confirm-cancel">Cancel</button>
     </div>
   </div>
@@ -4263,7 +4250,7 @@ document.addEventListener("DOMContentLoaded", function () {
       });
       return;
     }
-    var movieQuick = e.target.closest(".movie-page-hero-quick .abh-mystuff-queue, .movie-page-hero-quick .abh-taste-someday, .movie-page-hero-journal-place .abh-mystuff-queue, .movie-page-hero-journal-place .abh-taste-someday");
+    var movieQuick = e.target.closest(".movie-page-hero-quick .abh-mystuff-queue, .movie-page-hero-quick .abh-taste-someday, .movie-page-hero-journal-place .abh-mystuff-queue, .movie-page-hero-journal-place .abh-taste-someday, .movie-page-hero-journal-place .abh-mystuff-mark-watch");
     if (movieQuick) {
       e.preventDefault();
       if (movieQuick.disabled) return;
@@ -4272,10 +4259,16 @@ document.addEventListener("DOMContentLoaded", function () {
       body.set("nonce", nonce);
       body.set("tmdb_id", movieQuick.getAttribute("data-tmdb") || pageTmdb || "");
       body.set("path", window.location.pathname);
-      body.set("action", "abh_save_library");
-      if (movieQuick.classList.contains("abh-taste-someday")) {
-        body.set("watched", "0");
-        body.set("queued", "0");
+      body.set("entry_id", movieQuick.getAttribute("data-entry-id") || "");
+      if (movieQuick.classList.contains("abh-mystuff-mark-watch")) {
+        body.set("action", "abh_library_mark_watch");
+        body.set("watched", movieQuick.getAttribute("data-watched") === "0" ? "0" : "1");
+      } else {
+        body.set("action", "abh_save_library");
+        if (movieQuick.classList.contains("abh-taste-someday")) {
+          body.set("watched", "0");
+          body.set("queued", "0");
+        }
       }
       fetch(ajax, {
         method: "POST",
@@ -4597,7 +4590,7 @@ document.addEventListener("DOMContentLoaded", function () {
       dialog.hidden = false;
       var cancel = dialog.querySelector(".abh-confirm-cancel");
       if (cancel) cancel.focus();
-    } else if (window.confirm("Clear this journal? Notes, rating, Next up, and watched status go back to Unwatched with empty stars.")) {
+    } else if (window.confirm("Clear this journal? Notes, rating, Next Up, and watched status go back to Unwatched with empty stars.")) {
       runRemove(btn);
     }
   });
@@ -4712,57 +4705,22 @@ add_action( "wp_footer", function () {
 		return;
 	}
 	?>
-<style id="abh-conjure-modal-css">
-#abh-conjure-modal{position:fixed;inset:0;z-index:100091;display:flex;align-items:flex-start;justify-content:center;padding:24px 16px;background:rgba(6,12,16,.84);overflow:auto;}
-#abh-conjure-modal[hidden]{display:none!important;}
-#abh-conjure-modal .abh-conjure-modal-card{position:relative;width:min(1120px,100%);margin:24px auto;padding:22px 22px 18px;border:1px solid rgba(201,140,40,.5);border-radius:16px;background:#13202a;box-shadow:0 24px 64px rgba(0,0,0,.55);}
-#abh-conjure-modal .abh-conjure-modal-card:focus{outline:none;}
-#abh-conjure-modal .abh-conjure-modal-close{position:absolute;top:10px;right:10px;z-index:2;width:36px;height:36px;margin:0;padding:0;border:0;border-radius:999px;background:rgba(30,48,60,.88);color:#e8eff4;font-size:1.4rem;line-height:1;cursor:pointer;transition:background .2s,color .2s,transform .15s;}
-#abh-conjure-modal .abh-conjure-modal-close:hover,#abh-conjure-modal .abh-conjure-modal-close:focus-visible{background:#F4C15A;color:#1a2a35;transform:scale(1.08);outline:none;}
-#abh-conjure-modal .abh-conjure-modal-close:focus-visible{outline:2px solid #F4C15A;outline-offset:2px;}
-#abh-conjure-modal .abh-conjure-modal-stage{min-height:220px;padding:44px 0 0;}
-#abh-conjure-modal .abh-conjure{margin:0;}
-#abh-conjure-modal .abh-conjure-trailer{display:none;position:absolute;inset:0;z-index:6;margin:0;background:#000;border-radius:16px;overflow:hidden;}
-#abh-conjure-modal .abh-conjure-trailer-stage{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;container-type:size;}
-#abh-conjure-modal .abh-conjure-trailer iframe{position:relative;width:min(100cqw,calc(100cqh * 16 / 9));height:min(100cqh,calc(100cqw * 9 / 16));border:0;display:block;}
-#abh-conjure-modal .abh-conjure-trailer-close{position:absolute;top:8px;right:8px;z-index:2;width:36px;height:36px;margin:0;padding:0;border:0;border-radius:999px;background:rgba(30,48,60,.88);color:#e8eff4;font-size:1.4rem;line-height:1;cursor:pointer;transition:background .2s,color .2s,transform .15s;}
-#abh-conjure-modal .abh-conjure-trailer-close:hover,#abh-conjure-modal .abh-conjure-trailer-close:focus-visible{background:#F4C15A;color:#1a2a35;transform:scale(1.08);outline:none;}
-#abh-conjure-modal .abh-conjure-trailer-close:focus-visible{outline:2px solid #F4C15A;outline-offset:2px;}
-#abh-conjure-modal .abh-conjure-modal-card.is-playing-trailer .abh-conjure-modal-stage{opacity:0;pointer-events:none;}
-#abh-conjure-modal .abh-conjure-modal-card.is-playing-trailer .abh-taste-trailer{opacity:0!important;visibility:hidden!important;}
-.abh-conjure-nextup{appearance:none;position:absolute;top:6px;right:6px;z-index:5;display:flex;align-items:center;justify-content:center;width:30px;height:30px;margin:0;padding:0;border:1.5px solid rgba(244,193,90,.5);border-radius:6px;background:rgba(15,26,34,.82);color:#e8eff4;cursor:pointer;transition:background .14s,border-color .14s,opacity .14s;backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);}
-.abh-conjure-nextup:hover,.abh-conjure-nextup:focus{background:rgba(244,193,90,.18);border-color:#F4C15A;color:#F4C15A;outline:none;}
-.abh-conjure-nextup:disabled{cursor:default;}
-.abh-conjure-nextup svg{display:block;}
-#abh-conjure-modal .abh-conjure-modal-card.is-playing-trailer .abh-conjure-trailer{display:block;}
-body.abh-conjure-modal-open{overflow:hidden;}
+<style id="abh-conjure-nextup-css">
+.abh-conjure-nextup{appearance:none;position:absolute;top:8px;right:8px;z-index:8;display:flex;align-items:center;justify-content:center;width:34px;height:34px;margin:0;padding:0;border:1.5px solid rgba(244,193,90,.65);border-radius:50%;background:rgba(15,26,34,.9);color:#F4C15A;cursor:pointer;transition:background .14s,border-color .14s,opacity .14s,color .14s,transform .14s;backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);box-shadow:0 4px 12px rgba(0,0,0,.35);}
+.abh-conjure-nextup:hover,.abh-conjure-nextup:focus{background:#F4C15A;border-color:#F4C15A;color:#1a2a35;outline:none;transform:scale(1.06);}
+.abh-conjure-nextup:disabled{cursor:default;transform:none;}
+.abh-conjure-nextup svg{display:block;margin-left:2px;}
 </style>
-<div id="abh-conjure-modal" hidden data-ajax="<?php echo esc_url( admin_url( 'admin-ajax.php' ) ); ?>" data-nonce="<?php echo esc_attr( wp_create_nonce( 'abh_library' ) ); ?>">
-  <div class="abh-conjure-modal-card" role="dialog" aria-modal="true" tabindex="-1" aria-label="<?php echo esc_attr__( 'Conjure a pick', 'abh' ); ?>">
-    <button type="button" class="abh-conjure-modal-close" aria-label="<?php echo esc_attr__( 'Close', 'abh' ); ?>">&times;</button>
-    <div class="abh-conjure-modal-stage"></div>
-    <div class="abh-conjure-trailer" hidden>
-      <div class="abh-conjure-trailer-stage"></div>
-      <button type="button" class="abh-conjure-trailer-close" aria-label="<?php echo esc_attr__( 'Close trailer', 'abh' ); ?>">&times;</button>
-    </div>
-  </div>
-</div>
 <script>
-// One tool behind two doors. The Conjure page prints the section and this binds
-// it in place; the header link, and a film page's vibe pills, open the same
-// markup in the modal below. Both doors go through abhConjureBind, so the pool
-// rule, the pills and the casting behave the same either way.
 function abhConjureBind(wrap, opts) {
-  if (!wrap || wrap.getAttribute("data-abh-bound") === "1") return null;
+  if (!wrap) return null;
+  if (wrap._abhConjure) return wrap._abhConjure;
   wrap.setAttribute("data-abh-bound", "1");
   opts = opts || {};
-
   var inModal = !!(wrap.closest && wrap.closest("#abh-conjure-modal"));
-  // Arrival parameters belong to an address, and the modal usually does not
-  // have one of its own: what the member clicked hands its mood over instead.
   var params = inModal ? new URLSearchParams("") : new URLSearchParams(window.location.search);
-  var arrivalMood  = inModal ? (opts.mood || "") : (params.get("mood") || "");
-  var arrivalLabel = inModal ? (opts.label || "") : (params.get("label") || "");
+  var arrivalMood  = inModal ? (opts.mood || wrap.getAttribute("data-mood") || "") : (params.get("mood") || "");
+  var arrivalLabel = inModal ? (opts.label || wrap.getAttribute("data-label") || "") : (params.get("label") || "");
 
   var ajax   = wrap.dataset.ajax;
   var nonce  = wrap.dataset.nonce;
@@ -4771,7 +4729,7 @@ function abhConjureBind(wrap, opts) {
   var randomBtn = wrap.querySelector(".abh-conjure-random");
   var results = wrap.querySelector(".abh-conjure-results");
   var selected = { moods: [] };
-  var pinFrom = ((inModal ? opts.from : params.get("from")) || "").replace(/\D/g, "");
+  var pinFrom = ((inModal ? (opts.from || wrap.getAttribute("data-from")) : params.get("from")) || "").replace(/\D/g, "");
 
   function dropArrivalParams() {
     if (inModal) return;
@@ -4781,8 +4739,7 @@ function abhConjureBind(wrap, opts) {
       u.searchParams.delete("from");
       u.searchParams.delete("mood");
       u.searchParams.delete("label");
-      if (!u.searchParams.get("view")) u.searchParams.set("view", "conjure");
-      history.replaceState({}, "", u.pathname + u.search);
+      history.replaceState({}, "", u.pathname + u.search + u.hash);
     } catch (err) {}
   }
 
@@ -4822,14 +4779,15 @@ function abhConjureBind(wrap, opts) {
       });
       return;
     }
-    var avail = wrap.clientWidth || 640;
+    var frame = wrap.closest(".abh-conjure-modal-card") || wrap;
+    var avail = Math.max(wrap.clientWidth || 0, frame.clientWidth || 0, 640);
     var hubW = hub ? hub.offsetWidth : 120;
     var hubH = hub ? hub.offsetHeight : 72;
     var pillH = pills[0].offsetHeight || 24;
     var innerR = Math.max(hubW, hubH) / 2 + 28;
     var gap = 10;
-    var ringStep = pillH + 10;
-    var maxR = Math.max(innerR + ringStep, avail / 3 - 8);
+    var ringStep = pillH + 8;
+    var maxR = Math.max(innerR + 4 * ringStep, avail / 2 - 88);
     var i = 0;
     var ring = 0;
     var usedR = innerR;
@@ -4886,6 +4844,33 @@ function abhConjureBind(wrap, opts) {
         angle += step;
       });
     });
+    var tools = wrap.querySelector(".abh-conjure-tools");
+    var cloud = wrap.querySelector(".abh-conjure-cloud");
+    if (tools && cloud) {
+      var cr = cloud.getBoundingClientRect();
+      var top = Infinity;
+      var left = Infinity;
+      var right = -Infinity;
+      var bottom = -Infinity;
+      pills.forEach(function (pill) {
+        if (pill.style.visibility === "hidden") return;
+        var p = pill.getBoundingClientRect();
+        if (!p.width || !p.height) return;
+        if (p.top < top) top = p.top;
+        if (p.left < left) left = p.left;
+        if (p.right > right) right = p.right;
+        if (p.bottom > bottom) bottom = p.bottom;
+      });
+      if (isFinite(top) && isFinite(left) && isFinite(right)) {
+        var pad = 16;
+        tools.style.top = Math.round(top - cr.top) + "px";
+        tools.style.left = Math.round(left - cr.left - pad) + "px";
+        tools.style.width = Math.round(right - left + pad * 2) + "px";
+        tools.style.height = Math.round(bottom - top) + "px";
+        tools.style.transform = "none";
+        tools.style.margin = "0";
+      }
+    }
   }
 
   var orbitTimer = 0;
@@ -5126,6 +5111,31 @@ function abhConjureBind(wrap, opts) {
     return true;
   }
 
+  function nextUpIcon() {
+    return '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><polygon points="8.4,6.4 17.6,12 8.4,17.6" fill="currentColor"/></svg>';
+  }
+  function nextUpDoneIcon() {
+    return '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" aria-hidden="true"><path d="M6 12l4 4 8-8" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+  }
+  function paintShelf(html) {
+    if (!html) return;
+    var rows = document.querySelectorAll(".abh-shelf-row");
+    if (!rows.length) return;
+    Array.prototype.forEach.call(rows, function (row) {
+      row.innerHTML = html;
+    });
+  }
+  function markQueued(btn) {
+    if (!btn) return;
+    btn.disabled = true;
+    btn.innerHTML = nextUpIcon();
+    btn.classList.add("is-queued");
+    btn.style.opacity = "1";
+    btn.style.borderColor = "#F4C15A";
+    btn.setAttribute("aria-label", "In Next Up");
+    btn.title = "In Next Up";
+  }
+
   function buildResultCard(item, i) {
     var card = document.createElement("div");
     card.className = "movie-tile";
@@ -5145,7 +5155,7 @@ function abhConjureBind(wrap, opts) {
     if (trailer) {
       play = '<button type="button" class="abh-taste-trailer" data-trailer="' + escAttr(trailer) + '" aria-label="' + escAttr("Play trailer: " + (item.title || "Trailer")) + '"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><polygon points="8.2,5.8 18.2,12 8.2,18.2" fill="currentColor"/></svg></button>';
     }
-    var nextup = '<button type="button" class="abh-conjure-nextup" data-tmdb="' + escAttr(String(item.tmdb || '')) + '" aria-label="Add to Next Up" title="Add to Next Up"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="3" stroke="currentColor" stroke-width="1.8" fill="none"/><path d="M12 8v8M8 12h8" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button>';
+    var nextup = '<button type="button" class="abh-conjure-nextup" data-tmdb="' + escAttr(String(item.tmdb || '')) + '" aria-label="Next Up" title="Next Up">' + nextUpIcon() + '</button>';
     card.innerHTML =
       '<div class="abh-library-tile-poster">' +
       '<a class="poster-link" href="' + escAttr(item.entry_url || item.permalink || '#') + '">' +
@@ -5318,17 +5328,25 @@ function abhConjureBind(wrap, opts) {
     var src = "https://www.youtube-nocookie.com/embed/" + encodeURIComponent(key) + "?rel=0&autoplay=1";
     var modalRoot = document.getElementById("abh-conjure-modal");
     var box = modalRoot ? modalRoot.querySelector(".abh-conjure-trailer") : null;
-    var stage = box ? box.querySelector(".abh-conjure-trailer-stage") : null;
+    var trailerStage = box ? box.querySelector(".abh-conjure-trailer-stage") : null;
     var cardEl = modalRoot ? modalRoot.querySelector(".abh-conjure-modal-card") : null;
-    if (inModal && box && stage && cardEl) {
+    if (inModal && box && cardEl) {
+      var host = trailerStage || box;
       var frame = document.createElement("iframe");
       frame.src = src;
       frame.title = title || "Trailer";
       frame.setAttribute("allow", "accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share");
       frame.setAttribute("allowfullscreen", "");
-      stage.innerHTML = "";
-      stage.appendChild(frame);
+      frame.style.cssText = "position:absolute;inset:0;width:100%;height:100%;border:0;display:block;";
+      host.innerHTML = "";
+      host.appendChild(frame);
+      if (trailerStage) {
+        trailerStage.style.cssText = "position:absolute;inset:0;width:100%;height:100%;";
+      }
       box.hidden = false;
+      box.style.cssText = "display:block;position:absolute;top:0;left:0;right:0;bottom:0;width:100%;height:100%;z-index:20;background:#000;overflow:hidden;border-radius:16px;";
+      cardEl.style.position = "relative";
+      cardEl.style.overflow = "hidden";
       cardEl.classList.add("is-playing-trailer");
       return;
     }
@@ -5363,23 +5381,16 @@ function abhConjureBind(wrap, opts) {
           nextupBtn.disabled = false;
           nextupBtn.style.opacity = "";
           if (window.abhOpenQueueFull) {
-            window.abhOpenQueueFull(data.data.items || [], nextupBtn.getAttribute("data-tmdb") || "", function () {
-              nextupBtn.disabled = true;
-              nextupBtn.innerHTML = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" aria-hidden="true"><path d="M6 12l4 4 8-8" stroke="#F4C15A" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
-              nextupBtn.style.opacity = "1";
-              nextupBtn.style.borderColor = "#F4C15A";
-              nextupBtn.setAttribute("aria-label", "Added to Next Up");
-              nextupBtn.title = "Added to Next Up";
+            window.abhOpenQueueFull(data.data.items || [], nextupBtn.getAttribute("data-tmdb") || "", function (saved) {
+              markQueued(nextupBtn);
+              paintShelf(saved && saved.data ? saved.data.shelf_html || "" : "");
             });
           }
           return;
         }
         if (data && data.success) {
-          nextupBtn.innerHTML = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" aria-hidden="true"><path d="M6 12l4 4 8-8" stroke="#F4C15A" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
-          nextupBtn.style.opacity = "1";
-          nextupBtn.style.borderColor = "#F4C15A";
-          nextupBtn.setAttribute("aria-label", "Added to Next Up");
-          nextupBtn.title = "Added to Next Up";
+          markQueued(nextupBtn);
+          paintShelf(data.data.shelf_html || "");
         } else { nextupBtn.disabled = false; nextupBtn.style.opacity = ""; }
       }).catch(function () { nextupBtn.disabled = false; nextupBtn.style.opacity = ""; });
       return;
@@ -5500,51 +5511,105 @@ function abhConjureBind(wrap, opts) {
     return s.replace(/&/g,"&amp;").replace(/"/g,"&quot;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
   }
 
-  // The modal keeps its tool bound between opens, so it needs a way to hand a
-  // later mood a pill without reprinting the whole tool.
-  return {
+  wrap._abhConjure = {
+    applyMood: applyMood,
+    layoutOrbit: layoutOrbit,
     addMood: function (mood, label) {
       if (!applyMood(mood, label)) return;
       syncConjureBtn();
       layoutOrbit();
+    },
+    setPin: function (id) {
+      pinFrom = String(id || "").replace(/\D/g, "");
     }
   };
+  return wrap._abhConjure;
 }
 window.abhConjureBind = abhConjureBind;
 
 document.addEventListener("DOMContentLoaded", function () {
-  // The Conjure page still draws the tool in place. On every other page the
-  // modal is the only door, and it stays empty until a link is clicked.
-  var inPlace = document.querySelector(".abh-conjure");
-  if (inPlace) abhConjureBind(inPlace);
+  Array.prototype.forEach.call(document.querySelectorAll(".abh-conjure"), function (el) {
+    if (el.closest("#abh-conjure-modal")) return;
+    abhConjureBind(el);
+  });
 });
+</script>
+	<?php
+}, 100 );
 
+add_action( "wp_footer", function () {
+	if ( ! is_user_logged_in() || is_admin() ) {
+		return;
+	}
+	if ( ! function_exists( 'abh_library_conjure_markup' ) ) {
+		return;
+	}
+	$stack = function_exists( 'abh_library_conjure_stack_count' ) ? abh_library_conjure_stack_count() : 0;
+	?>
+<style id="abh-conjure-modal-css" data-abh-conjure-skin="6">
+#abh-conjure-modal{position:fixed;inset:0;z-index:100091;display:flex;align-items:center;justify-content:center;padding:24px 16px;background:rgba(6,12,16,.84);overflow:auto;}
+#abh-conjure-modal[hidden]{display:none!important;}
+#abh-conjure-modal .abh-conjure-modal-card{position:relative;overflow:visible;display:flex;flex-direction:column;justify-content:center;width:min(1120px,100%);min-height:min(720px,calc(100vh - 48px));margin:0 auto;padding:22px 48px 18px;border:1px solid rgba(201,140,40,.5);border-radius:16px;background:#13202a;box-shadow:0 24px 64px rgba(0,0,0,.55);}
+#abh-conjure-modal .abh-conjure-modal-card:focus{outline:none;}
+#abh-conjure-modal .abh-conjure-modal-close{position:absolute;top:10px;right:10px;z-index:3;width:36px;height:36px;margin:0;padding:0;border:0;border-radius:999px;background:rgba(30,48,60,.88);color:#e8eff4;font-size:1.4rem;line-height:1;cursor:pointer;transition:background .2s,color .2s,transform .15s;}
+#abh-conjure-modal .abh-conjure-modal-close:hover,#abh-conjure-modal .abh-conjure-modal-close:focus-visible{background:#F4C15A;color:#1a2a35;transform:scale(1.08);outline:none;}
+#abh-conjure-modal .abh-conjure-modal-close:focus-visible{outline:2px solid #F4C15A;outline-offset:2px;}
+#abh-conjure-modal .abh-conjure-modal-stage{min-height:0;padding:36px 0 18px;display:flex;justify-content:center;align-items:center;}
+#abh-conjure-modal .abh-conjure{margin:0;width:100%;display:flex;flex-direction:column;align-items:center;}
+#abh-conjure-modal .abh-conjure-cloud,#abh-conjure-modal .abh-conjure-orbit{margin-left:auto;margin-right:auto;}
+#abh-conjure-modal .abh-conjure-trailer{display:none;position:absolute;inset:0;z-index:20;margin:0;background:#000;border-radius:16px;overflow:hidden;}
+#abh-conjure-modal .abh-conjure-trailer[hidden]{display:none!important;}
+#abh-conjure-modal .abh-conjure-trailer-stage{position:absolute;inset:0;}
+#abh-conjure-modal .abh-conjure-trailer iframe{position:absolute;inset:0;width:100%;height:100%;border:0;display:block;}
+#abh-conjure-modal .abh-conjure-trailer-close{position:absolute;top:8px;right:8px;z-index:5;width:36px;height:36px;margin:0;padding:0;border:0;border-radius:999px;background:rgba(30,48,60,.88);color:#e8eff4;font-size:1.4rem;line-height:1;cursor:pointer;transition:background .2s,color .2s,transform .15s;}
+#abh-conjure-modal .abh-conjure-trailer-close:hover,#abh-conjure-modal .abh-conjure-trailer-close:focus-visible{background:#F4C15A;color:#1a2a35;transform:scale(1.08);outline:none;}
+#abh-conjure-modal .abh-conjure-trailer-close:focus-visible{outline:2px solid #F4C15A;outline-offset:2px;}
+#abh-conjure-modal .abh-conjure-modal-card.is-playing-trailer .abh-conjure-modal-stage{visibility:hidden;pointer-events:none;}
+#abh-conjure-modal .abh-conjure-modal-card.is-playing-trailer .abh-conjure-modal-close{visibility:hidden;}
+#abh-conjure-modal .abh-conjure-modal-card.is-playing-trailer .abh-taste-trailer{opacity:0!important;visibility:hidden!important;}
+#abh-conjure-modal .abh-conjure-modal-card.is-playing-trailer .abh-conjure-trailer{display:block!important;}
+body.abh-conjure-modal-open{overflow:hidden;}
+</style>
+<div id="abh-conjure-modal" hidden data-abh-conjure-skin="6">
+  <div class="abh-conjure-modal-card" role="dialog" aria-modal="true" tabindex="-1" aria-label="<?php echo esc_attr__( 'Conjure a pick', 'abh' ); ?>">
+    <button type="button" class="abh-conjure-modal-close" aria-label="<?php echo esc_attr__( 'Close', 'abh' ); ?>">&times;</button>
+    <div class="abh-conjure-modal-stage">
+      <?php echo abh_library_conjure_markup( $stack, array( 'shelf' => false, 'anchor' => false ) ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?>
+    </div>
+    <div class="abh-conjure-trailer" hidden>
+      <div class="abh-conjure-trailer-stage"></div>
+      <button type="button" class="abh-conjure-trailer-close" aria-label="<?php echo esc_attr__( 'Close trailer', 'abh' ); ?>">&times;</button>
+    </div>
+  </div>
+</div>
+<script>
 (function () {
   var modal = document.getElementById("abh-conjure-modal");
   if (!modal) return;
-  var stage = modal.querySelector(".abh-conjure-modal-stage");
-  var ajax  = modal.getAttribute("data-ajax");
-  var nonce = modal.getAttribute("data-nonce");
   var tool = null;
-  var loading = false;
   var opener = null;
-
   function stopTrailer() {
     var box = modal.querySelector(".abh-conjure-trailer");
     var cardEl = modal.querySelector(".abh-conjure-modal-card");
     if (box) {
-      var stage = box.querySelector(".abh-conjure-trailer-stage");
-      if (stage) stage.innerHTML = "";
+      var trailerStage = box.querySelector(".abh-conjure-trailer-stage");
+      if (trailerStage) {
+        trailerStage.innerHTML = "";
+        trailerStage.removeAttribute("style");
+      }
       box.hidden = true;
+      box.removeAttribute("style");
     }
-    if (cardEl) cardEl.classList.remove("is-playing-trailer");
+    if (cardEl) {
+      cardEl.classList.remove("is-playing-trailer");
+      cardEl.style.removeProperty("position");
+      cardEl.style.removeProperty("overflow");
+    }
   }
-
   function isPlayingTrailer() {
     var cardEl = modal.querySelector(".abh-conjure-modal-card");
     return !!(cardEl && cardEl.classList.contains("is-playing-trailer"));
   }
-
   function close() {
     if (modal.hidden) return;
     stopTrailer();
@@ -5553,50 +5618,13 @@ document.addEventListener("DOMContentLoaded", function () {
     if (opener && typeof opener.focus === "function") opener.focus();
     opener = null;
   }
-
-  function open(opts) {
-    opts = opts || {};
-    opener = document.activeElement;
-    modal.hidden = false;
-    document.body.classList.add("abh-conjure-modal-open");
-    // Focus lands on the dialog itself, so the keyboard is inside it without a
-    // ring landing on the close button the pointer never reached.
-    var card = modal.querySelector(".abh-conjure-modal-card");
-    if (card) card.focus();
-    // A second open lands on the tool already in the modal. Only the mood that
-    // came with the click is new, and the tool takes it as one more pill.
-    if (tool) {
-      if (opts.mood) tool.addMood(opts.mood, opts.label);
-      return;
-    }
-    if (loading) return;
-    loading = true;
-    fetch(ajax, {
-      method: "POST",
-      credentials: "same-origin",
-      headers: {"Content-Type":"application/x-www-form-urlencoded"},
-      body: "action=abh_library_conjure_panel&nonce=" + encodeURIComponent(nonce)
-    })
-    .then(function (res) { return res.json(); })
-    .then(function (resp) {
-      loading = false;
-      if (!resp || !resp.success || !resp.data || !resp.data.html) {
-        stage.innerHTML = '<p class="abh-conjure-empty">Could not open the Conjure tool. Try again.</p>';
-        return;
-      }
-      stage.innerHTML = resp.data.html;
-      tool = abhConjureBind(stage.querySelector(".abh-conjure"), opts);
-    })
-    .catch(function () {
-      loading = false;
-      stage.innerHTML = '<p class="abh-conjure-empty">Could not open the Conjure tool. Try again.</p>';
-    });
-  }
-
-  // The link knows what it was asking for - a film page's pill carries a mood
-  // and its label - so the modal reads the request off the anchor it came from.
   function triggerOpts(trigger) {
-    var opts = {};
+    var opts = {
+      mood: trigger.getAttribute("data-mood") || "",
+      label: trigger.getAttribute("data-label") || "",
+      from: trigger.getAttribute("data-from") || ""
+    };
+    if (opts.mood || opts.from) return opts;
     var href = trigger.getAttribute("href") || "";
     if (!href) return opts;
     try {
@@ -5607,29 +5635,48 @@ document.addEventListener("DOMContentLoaded", function () {
     } catch (err) {}
     return opts;
   }
-
-  document.addEventListener("click", function (e) {
-    var trigger = e.target && e.target.closest ? e.target.closest("[data-abh-open-conjure]") : null;
-    if (trigger) {
-      e.preventDefault();
-      open(triggerOpts(trigger));
+  function open(opts) {
+    opts = opts || {};
+    opener = document.activeElement;
+    modal.hidden = false;
+    document.body.classList.add("abh-conjure-modal-open");
+    var card = modal.querySelector(".abh-conjure-modal-card");
+    if (card) card.focus();
+    var wrap = modal.querySelector(".abh-conjure");
+    if (tool) {
+      if (opts.from && tool.setPin) tool.setPin(opts.from);
+      if (opts.mood && tool.addMood) tool.addMood(opts.mood, opts.label);
       return;
     }
-    // The trailer's own X ends the video and nothing else: the cast row behind
-    // it is the answer the member just asked for, so it stays where it is.
-    var trailerClose = e.target && e.target.closest ? e.target.closest(".abh-conjure-trailer-close") : null;
+    tool = wrap && window.abhConjureBind ? window.abhConjureBind(wrap, opts) : null;
+    if (tool && tool.layoutOrbit) {
+      requestAnimationFrame(function () {
+        tool.layoutOrbit();
+        setTimeout(tool.layoutOrbit, 60);
+        setTimeout(tool.layoutOrbit, 220);
+      });
+    }
+  }
+  window.abhOpenConjureModal = open;
+  document.addEventListener("click", function (e) {
+    var openBtn = e.target.closest("[data-abh-open-conjure]");
+    if (openBtn) {
+      e.preventDefault();
+      open(triggerOpts(openBtn));
+      return;
+    }
+    var trailerClose = e.target.closest(".abh-conjure-trailer-close");
     if (trailerClose) {
       e.preventDefault();
       stopTrailer();
       return;
     }
-    if (e.target === modal || (e.target.closest && e.target.closest(".abh-conjure-modal-close"))) close();
+    if (e.target === modal || e.target.closest(".abh-conjure-modal-close")) {
+      close();
+    }
   });
-
   document.addEventListener("keydown", function (e) {
     if (e.key !== "Escape" || modal.hidden) return;
-    // Escape reads the same way as the overlay's X: the video is what closes
-    // first, and the modal on the press after it.
     if (isPlayingTrailer()) {
       stopTrailer();
       return;
@@ -5639,4 +5686,4 @@ document.addEventListener("DOMContentLoaded", function () {
 })();
 </script>
 	<?php
-}, 100 );
+}, 101 );

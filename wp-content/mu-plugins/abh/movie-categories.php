@@ -268,6 +268,7 @@ function abh_tmdb_company_is_major( $name ) {
 		'turner network',
 		'turner entertainment',
 		'orion pictures',
+		'lorimar',
 		'polygram',
 		'touchstone',
 		'hollywood pictures',

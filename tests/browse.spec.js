@@ -19,6 +19,8 @@ test('movie pages have share buttons', { tag: '@anonymous' }, async ({ page }) =
   await openFirstWriteup(page);
   const share = page.locator('.abh-movie-share');
   await expect(share).toBeVisible();
+  await expect(share.locator('.abh-movie-share-toggle')).toHaveText(/Share/);
+  await share.locator('.abh-movie-share-toggle').click();
   await expect(share.getByRole('link', { name: 'Facebook' })).toBeVisible();
   await expect(share.getByRole('button', { name: 'Instagram' })).toBeVisible();
   await expect(share.getByRole('link', { name: 'Threads' })).toBeVisible();

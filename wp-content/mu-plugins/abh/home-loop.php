@@ -454,13 +454,8 @@ body.blog:not(.home) main article{
 .abh-front-page.blog main.abh-front-main,
 .abh-front-page main.abh-front-main{display:block!important;width:100%!important;max-width:100%!important;float:none!important;clear:both;}
 .abh-front-page .abh-shelf.is-home,
-.abh-front-page .abh-front-picks,
 .abh-front-page .abh-front-writeups{display:block;width:100%!important;max-width:100%!important;flex:none!important;float:none!important;clear:both;}
 .abh-front-page main.abh-front-main{overflow:visible!important;}
-.abh-front-picks{position:relative;z-index:3;margin:0 0 1.25rem;padding-bottom:2.4rem;overflow:visible;}
-.abh-front-picks .abh-library-wrap,.abh-front-picks .abh-mystuff-desk,.abh-front-picks .abh-taste{width:100%;max-width:100%;float:none;overflow:visible;}
-.abh-front-picks .abh-taste{margin:0;}
-.abh-front-picks .abh-icon-tip{z-index:90;}
 .abh-front-writeups{position:relative;z-index:1;display:grid!important;grid-template-columns:repeat(4,minmax(0,1fr));gap:1.4rem 1.5%;margin:0 0 1.5rem;}
 .abh-front-page.blog main article.abh-front-writeup,
 .abh-front-writeup{display:flex!important;flex-direction:column;flex:none!important;min-width:0;margin:0!important;padding:0;float:none!important;width:auto!important;max-width:none!important;}

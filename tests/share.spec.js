@@ -5,11 +5,21 @@ function livePermalink(page) {
   return `https://anywherebuthollywood.com${new URL(page.url()).pathname}`;
 }
 
+async function openShareTargets(page) {
+  const share = page.locator('.abh-movie-share');
+  await expect(share).toBeVisible();
+  const list = share.locator('.abh-movie-share-list');
+  if (!(await list.isVisible())) {
+    await share.locator('.abh-movie-share-toggle').click();
+  }
+  await expect(list).toBeVisible();
+  return share;
+}
+
 test.describe('movie share buttons', { tag: '@anonymous' }, () => {
   test('share links carry the live permalink and the film title', async ({ page }) => {
     await openFirstWriteup(page);
-    const share = page.locator('.abh-movie-share');
-    await expect(share).toBeVisible();
+    const share = await openShareTargets(page);
 
     const permalink = livePermalink(page);
     const title = ((await page.locator('h1.movie-page-title').textContent()) || '').trim();
@@ -36,12 +46,13 @@ test.describe('movie share buttons', { tag: '@anonymous' }, () => {
     await expect(share.locator('.abh-movie-share-copy')).toHaveAttribute('data-abh-copy', permalink);
   });
 
-  // Seven 42px buttons plus their gaps outgrow a phone, so the row shrinks its
-  // buttons instead of wrapping the last one onto a second line.
+  // The Share control stays one pill until opened. Opened, the targets shrink
+  // instead of wrapping the last one onto a second line.
   test('the share row stays on one line on a phone', async ({ page }) => {
     await openFirstWriteup(page);
-    const list = page.locator('.abh-movie-share-list');
-    await expect(list).toBeVisible();
+    await expect(page.locator('.abh-movie-share-toggle')).toBeVisible();
+    const share = await openShareTargets(page);
+    const list = share.locator('.abh-movie-share-list');
 
     for (const width of [430, 409, 390, 360]) {
       await page.setViewportSize({ width, height: 800 });
@@ -68,8 +79,9 @@ test.describe('movie share buttons', { tag: '@anonymous' }, () => {
     try {
       await openFirstWriteup(page);
       const permalink = livePermalink(page);
+      const share = await openShareTargets(page);
 
-      const copy = page.locator('.abh-movie-share-copy');
+      const copy = share.locator('.abh-movie-share-copy');
       await expect(copy).toBeVisible();
       await tap(copy);
 
@@ -98,12 +110,10 @@ test.describe('movie share buttons', { tag: '@anonymous' }, () => {
     try {
       await openFirstWriteup(page);
       const permalink = livePermalink(page);
+      const share = page.locator('.abh-movie-share');
+      await expect(share).toHaveAttribute('data-abh-share-url', permalink);
 
-      const more = page.locator('.abh-movie-share-more');
-      await expect(more).toBeVisible();
-      await expect(more).toHaveAttribute('data-abh-share-url', permalink);
-
-      await tap(more);
+      await tap(share.locator('.abh-movie-share-toggle'));
       const calls = await page.evaluate(() => window.__abhShareCalls);
       expect(calls).toHaveLength(1);
       expect(calls[0].url).toBe(permalink);

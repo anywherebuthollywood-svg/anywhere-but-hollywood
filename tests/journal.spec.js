@@ -107,7 +107,7 @@ test.describe('journal', () => {
     ).toBeVisible();
 
     // The same film is still counted on the movies desk: no note, but watched.
-    await page.goto('/library/');
+    await page.goto('/library/?view=summary');
     await expect(deskSection(page, 'Watched').locator('.abh-mystuff-row-count')).toHaveText('1');
   });
 
@@ -121,21 +121,21 @@ test.describe('journal', () => {
     expect(seeded.rows).toHaveLength(2);
 
     await signIn(page, MEMBER);
-    await page.goto('/library/');
+    await page.goto('/library/?view=summary');
 
     await expect(page.locator('.abh-mystuff-tab.is-current')).toHaveText('Movies');
     const watched = deskSection(page, 'Watched');
     await expect(watched.locator('.movie-tile')).toHaveCount(2);
     await expect(watched.locator('.abh-mystuff-row-count')).toHaveText('2');
-    await expect(page.locator('.abh-header-nextup-slot')).toHaveCount(6);
-    await expect(page.locator('.abh-header-nextup-slot.is-filled')).toHaveCount(0);
+    await expect(page.locator('.abh-header-banner')).toHaveCount(0);
+    await expect(page.locator('.header-promo-area')).toBeVisible();
 
     // The row's count is its own archive link; the film tiles stay on the desk.
     await watched.locator('.abh-mystuff-row-count').click();
     await expect(page).toHaveURL(/watched=1/);
     await expect(page.locator('.movie-tile')).toHaveCount(2);
 
-    await page.goto('/library/');
+    await page.goto('/library/?view=summary');
     await page.locator('.abh-mystuff-tab', { hasText: 'Journal' }).click();
     await expect(page).toHaveURL(/tab=journal/);
     await expect(page.locator('.abh-journal-index-row')).toHaveCount(2);

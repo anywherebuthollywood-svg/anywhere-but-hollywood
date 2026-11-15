@@ -41,7 +41,7 @@ async function openWriteup(page, index = 0) {
 }
 
 async function addToSomeday(page) {
-  await page.getByRole('button', { name: 'Add to Someday Stack', exact: true }).click();
+  await page.getByRole('button', { name: 'Someday Stack', exact: true }).click();
   // The film page answers with where the film landed, not an acknowledgement:
   // one link per shelf, so the state is readable without leaving the writeup.
   await expect(page.getByRole('link', { name: 'In Someday Stack' })).toBeVisible({ timeout: 15_000 });
@@ -94,9 +94,8 @@ test.describe('header library search', () => {
     await expect(mode).toHaveJSProperty('open', false);
 
     // Reload so the compact search sheet does not cover the library toolbar.
-    // The desk's Summary view sorts nothing, so the sort menu only exists on a
-    // list: Next Up still has one after Someday Stack became Conjure-only.
-    await page.goto('/library/?list=saved');
+    // Someday Stack keeps a sort menu; the Next Up shelf does not.
+    await page.goto('/library/?unwatched=1');
     const sort = page.locator('.library-sort-menu');
     await sort.locator('summary').click();
     await expect(sort).toHaveJSProperty('open', true);

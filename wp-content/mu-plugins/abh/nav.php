@@ -111,7 +111,7 @@ function abh_render_header_library_invite() {
 	if ( ! abh_header_shows_library_invite() ) {
 		return;
 	}
-	$abh_library       = function_exists( 'abh_nav_library_url' ) ? abh_nav_library_url() : home_url( '/library/' );
+	$abh_library       = function_exists( 'abh_library_someday_url' ) ? abh_library_someday_url() : ( function_exists( 'abh_nav_library_url' ) ? abh_nav_library_url() : home_url( '/library/' ) );
 	$abh_on_watchlist  = function_exists( 'abh_header_library_section' ) && abh_header_library_section() === 'watchlist';
 	// A member's Library link sits to the right of search inside the gold box.
 	if ( is_user_logged_in() ) {
@@ -133,8 +133,6 @@ function abh_render_header_library_invite() {
 			</div>
 			<?php endif; ?>
 			<?php if ( is_user_logged_in() ) : ?>
-			<span class="header-library-invite-sep header-library-invite-sep-account" aria-hidden="true"></span>
-			<button type="button" class="header-library-invite-copy header-library-invite-picks" data-abh-open-picks="1"><?php echo esc_html__( 'Picks', 'abh' ); ?></button>
 			<span class="header-library-invite-sep header-library-invite-sep-account" aria-hidden="true"></span>
 			<a class="header-library-invite-copy header-library-invite-watchlist<?php echo $abh_on_watchlist ? ' is-current' : ''; ?>" href="<?php echo esc_url( $abh_invite_url ); ?>"<?php echo $abh_on_watchlist ? ' aria-current="page"' : ''; ?>><?php echo function_exists( 'abh_library_view_icon' ) ? abh_library_view_icon( 'library' ) : ''; ?><?php echo esc_html( $abh_invite_title ); ?></a>
 			<span class="header-library-invite-sep header-library-invite-sep-account" aria-hidden="true"></span>

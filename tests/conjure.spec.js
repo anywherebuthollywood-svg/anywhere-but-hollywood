@@ -56,8 +56,8 @@ test.describe('conjure', () => {
   async function openConjure(page) {
     await signIn(page, LOGIN, PASSWORD);
     await expectSignedIn(page);
-    await page.goto('/library/?view=conjure');
-    const conjure = page.locator('.abh-conjure');
+    await page.goto('/library/?unwatched=1');
+    const conjure = page.locator('#abh-conjure');
     await expect(conjure).toBeVisible();
     return {
       ajax: await conjure.getAttribute('data-ajax'),
@@ -141,41 +141,40 @@ test.describe('conjure', () => {
     await signOut(page);
   });
 
-  test('the header link opens the tool in a modal instead of the page', async ({ page }) => {
+  test('the Someday Stack list opens Conjure in place', async ({ page }) => {
     await signIn(page, LOGIN, PASSWORD);
     await expectSignedIn(page);
-    await page.goto('/library/');
+    await page.goto('/library/?unwatched=1');
 
-    // The link keeps its href for anyone without the script; for a signed-in
-    // member the click is a door, not a trip to another page.
-    const cta = page.locator('.abh-header-someday-cta');
-    await expect(cta).toBeVisible();
-    await cta.click();
-
-    const modal = page.locator('#abh-conjure-modal');
-    await expect(modal).toBeVisible();
-    await expect(modal.locator('.abh-conjure')).toBeVisible();
-    // The pair on the shelf share a vibe label, so there is a pill to find. A
-    // pill arriving inside the modal is the shelf arriving with it.
-    await expect(modal.locator('.abh-conjure-pill').first()).toBeVisible();
-    // Nothing navigated: the page underneath is where it was.
-    await expect(page).toHaveURL(/\/library\/?$/);
-
-    await page.keyboard.press('Escape');
-    await expect(modal).toBeHidden();
+    await expect(page.locator('.abh-header-someday-cta')).toHaveCount(0);
+    const conjure = page.locator('#abh-conjure');
+    await expect(conjure).toBeVisible();
+    // The pair on the shelf share a vibe label, so there is a pill to find.
+    await expect(conjure.locator('.abh-conjure-pill').first()).toBeVisible();
 
     await signOut(page);
   });
 
-  // A film page's vibe pill is the same link it always was: for a signed-in
-  // member the click is a door, and the mood rides on the anchor's own href
-  // rather than on an address the modal does not have.
-  test("a film page's vibe pill opens the modal with its mood already picked", async ({ page }) => {
+  test('the home Next Up Conjure link opens the modal', async ({ page }) => {
+    await signIn(page, LOGIN, PASSWORD);
+    await expectSignedIn(page);
+    await page.goto('/');
+    await page.locator('.abh-shelf-conjure-cta').click();
+    const modal = page.locator('#abh-conjure-modal');
+    await expect(modal).toBeVisible();
+    await expect(modal.locator('.abh-conjure')).toBeVisible();
+    await expect(modal.locator('.abh-conjure-trailer')).toBeHidden();
+    await modal.locator('.abh-conjure-modal-close').click();
+    await expect(modal).toBeHidden();
+    await signOut(page);
+  });
+
+  test("a film page's vibe pill opens Conjure with its mood already picked", async ({ page }) => {
     await signIn(page, LOGIN, PASSWORD);
     await expectSignedIn(page);
     await page.goto(seed.watched.url);
 
-    const pill = page.locator('.abh-movie-vibes [data-abh-open-conjure]').first();
+    const pill = page.locator('.abh-movie-vibes .abh-conjure-pill').first();
     await expect(pill).toBeVisible();
     const href = new URL(await pill.getAttribute('href'), 'https://example.test');
     const mood = href.searchParams.get('mood');
@@ -185,19 +184,16 @@ test.describe('conjure', () => {
     // answer with that film even when it is not on the member's shelf.
     expect(href.searchParams.get('from')).toBe(String(seed.watched.id));
 
-    const before = page.url();
     await pill.click();
 
     const modal = page.locator('#abh-conjure-modal');
     await expect(modal).toBeVisible();
-    // The pill the film named is the pill the tool holds, already pressed.
-    const picked = modal.locator(`.abh-conjure-pill[data-value="${mood}"]`);
+    await expect(page).not.toHaveURL(/unwatched=1/);
+    const conjure = modal.locator('.abh-conjure');
+    const picked = conjure.locator(`.abh-conjure-pill[data-value="${mood}"]`);
     await expect(picked).toHaveClass(/is-active/);
     expect((await picked.textContent()).trim()).toBe(label);
-    // The click cast a mood; it did not carry the member off the film's page.
-    await expect(page).toHaveURL(before);
-
-    await page.keyboard.press('Escape');
+    await modal.locator('.abh-conjure-modal-close').click();
     await expect(modal).toBeHidden();
 
     await signOut(page);

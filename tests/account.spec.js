@@ -91,7 +91,7 @@ test.describe('account', () => {
     await expect(page.locator('.abh-comment-verify')).toContainText('Confirm your email to join the discussion');
     await expect(page.locator('#comment')).toHaveCount(0);
     await expect(page.getByRole('button', { name: 'I Watched This' })).toHaveCount(0);
-    await expect(page.getByRole('button', { name: 'Add to Next Up', exact: true })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Next Up', exact: true })).toBeVisible();
     await signOut(page);
   });
 

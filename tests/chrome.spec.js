@@ -44,7 +44,7 @@ async function addWatched(page) {
   // The writeup answers in place — the quick add files the film and reloads the
   // page with the journal sheet already saying "In Next Up" — so the rating is
   // taken in the hero rather than in a popup on the shelf.
-  await page.getByRole('button', { name: 'Add to Next Up', exact: true }).click();
+  await page.getByRole('button', { name: 'Next Up', exact: true }).click();
   await expect(page.getByRole('link', { name: 'In Next Up' })).toBeVisible({ timeout: 15_000 });
   const sheet = page.locator('.movie-page-hero-journal');
   await sheet.locator('.movie-page-hero-journal-edit').click();
@@ -169,6 +169,13 @@ test.describe('header chrome as a member', { tag: '@local' }, () => {
     const watchlist = invite.locator('.header-library-invite-watchlist');
     await expect(watchlist).toBeVisible();
     await expect(watchlist).toHaveText('My Movies');
+    await expect(invite.getByRole('button', { name: 'Picks' })).toHaveCount(0);
+    await expect(page.locator('.abh-header-banner')).toHaveCount(0);
+    await expect(page.locator('.header-promo-area')).toBeVisible();
+    await expect(page.locator('.abh-shelf-picks-cta')).toHaveText('Picks for me');
+    await expect(page.locator('.abh-shelf-conjure-cta')).toHaveText('Conjure');
+    await expect(page.locator('.abh-shelf-conjure-cta')).toHaveAttribute('data-abh-open-conjure', '1');
+    await expect(page.locator('.abh-front-picks')).toHaveCount(0);
     await expect(invite.locator('strong')).toHaveCount(0);
     await expect(invite.locator('.abh-browse-nav')).toHaveCount(0);
     await expect(invite.locator('.header-library-invite-sep-account + .header-library-invite-watchlist')).toHaveCount(1);
@@ -408,7 +415,8 @@ test.describe('header chrome as a member', { tag: '@local' }, () => {
     await signIn(page, MEMBER);
     await openWriteup(page, 0);
     await addWatched(page);
-    await page.locator('.abh-mystuff-row').filter({ has: page.locator('.abh-mystuff-row-title', { hasText: 'Watched' }) }).locator('.abh-library-tile-title').first().click();
+    await page.goto('/library/?watched=1');
+    await page.locator('.abh-library-grid .abh-library-tile-title').first().click();
     const date = page.locator('a.journal-viewing-date');
     const href = await date.getAttribute('href');
     expect(href).toMatch(/view=viewings/);
@@ -428,12 +436,13 @@ test.describe('header chrome as a member', { tag: '@local' }, () => {
     await page.goto('/library/?watched=1');
     const filter = page.locator('.watch-filter');
     await expect(filter).toBeVisible();
-    await expect(page.getByRole('radiogroup', { name: 'Watch status' })).toContainText(/Summary/);
-    await expect(page.getByRole('radiogroup', { name: 'Watch status' })).toContainText(/Next Up \(\d+\)/);
     await expect(page.getByRole('radiogroup', { name: 'Watch status' })).toContainText(/Someday Stack \(\d+\)/);
+    await expect(page.getByRole('radiogroup', { name: 'Watch status' })).toContainText(/Next Up \(\d+\)/);
     await expect(page.getByRole('radiogroup', { name: 'Watch status' })).toContainText(/Watched \(\d+\)/);
-    await expect(page.getByRole('radiogroup', { name: 'Watch status' })).toContainText(/Favorites \(\d+\)/);
     await expect(page.getByRole('radiogroup', { name: 'Watch status' })).toContainText(/Watch Log/);
+    await expect(page.getByRole('radiogroup', { name: 'Watch status' })).not.toContainText(/Summary/);
+    await expect(page.getByRole('radiogroup', { name: 'Watch status' })).not.toContainText(/Favorites/);
+    await expect(page.locator('.watch-loved-chip')).toBeVisible();
     await expect(page.locator('.library-count')).toHaveCount(0);
     const wrap = await filter.evaluate((el) => getComputedStyle(el).flexWrap);
     expect(wrap).toBe('nowrap');
@@ -451,7 +460,7 @@ test.describe('header chrome as a member', { tag: '@local' }, () => {
     // rules the narrow-screen layout gives the secondary actions used to outrank
     // it: a stuck :hover (touch devices) flattened the CTA into dark text on
     // nothing. It idles grey and answers in the site gold on hover.
-    const add = page.getByRole('button', { name: 'Add to Next Up', exact: true });
+    const add = page.getByRole('button', { name: 'Next Up', exact: true });
     await expect(add).toHaveCSS('color', 'rgb(154, 168, 179)');
     await expect(add).toHaveCSS('background-image', 'none');
 

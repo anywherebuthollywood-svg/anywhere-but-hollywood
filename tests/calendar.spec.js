@@ -74,10 +74,10 @@ function monthName(ym) {
 }
 
 async function openJournal(page) {
-  // The writeup answers in place: "Add to Next Up" saves the film without
+  // The writeup answers in place: "Next Up" saves the film without
   // leaving the page, and the journal folds out of the hero sheet behind it, so
   // no trip to the shelf is needed to write the entry.
-  const add = page.getByRole('button', { name: 'Add to Next Up', exact: true });
+  const add = page.getByRole('button', { name: 'Next Up', exact: true });
   const sheet = page.locator('.movie-page-hero-journal');
   if (await add.isVisible()) {
     await add.click();

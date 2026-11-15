@@ -131,7 +131,7 @@ test.describe('first run', () => {
     await expect(page.locator('#abh-signup-prompt-search input[type="search"]')).toHaveValue('');
 
     // Saved as watched: the film is on the desk the question promised it to.
-    await page.goto('/library/');
+    await page.goto('/library/?view=summary');
     const watched = page.locator('section.abh-mystuff-row', {
       has: page.locator('.abh-mystuff-row-title', { hasText: 'Watched' }),
     });

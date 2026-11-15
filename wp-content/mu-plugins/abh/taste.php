@@ -43,7 +43,7 @@ define( 'ABH_TASTE_CACHE_TTL', 12 * HOUR_IN_SECONDS );
 // what it would send, so a row cached before the change is never served in the
 // old shape. 26: a backfilled find now has to clear the catalog's relation gate,
 // and ties in the seed order are broken by id instead of by the sort's whim.
-define( 'ABH_TASTE_CACHE_VERSION', 114 );
+define( 'ABH_TASTE_CACHE_VERSION', 119 );
 // The pool is the whole catalog, so this ceiling is a guard against a runaway
 // query rather than a sampling strategy: it truncates nothing at 473 films.
 define( 'ABH_TASTE_MAX_POOL', 1200 );
@@ -1467,10 +1467,11 @@ function abh_taste_is_american_indie( $id ) {
  * unless it is obscure enough that nobody has called it mainstream yet.
  */
 /**
- * Wrestling cards, concert tapes and other event recordings are not movies
+ * Wrestling cards, concert tapes, and music documentaries are not movies
  * the row should recommend. A narrative film about wrestling still qualifies;
  * "Pro Wrestling" as a keyword, or an overview that says it was a promoted
- * event, is the Marigold Golden Garden shape.
+ * event, is the Marigold Golden Garden shape. A Music+Documentary tag is a
+ * concert film or a band making-of, not a picture.
  *
  * @param int $id Movie post ID.
  */
@@ -1509,6 +1510,13 @@ function abh_taste_is_event_recording( $id ) {
 		if ( $needle !== '' && strpos( $blob, $needle ) !== false ) {
 			return true;
 		}
+	}
+	if ( preg_match( '/\bconcerts?\b/', $blob ) ) {
+		return true;
+	}
+	$genres = strtolower( (string) get_post_meta( $id, 'cf_genres', true ) );
+	if ( preg_match( '/\bmusic\b/', $genres ) && preg_match( '/\bdocumentary\b/', $genres ) ) {
+		return true;
 	}
 	return false;
 }
@@ -1785,7 +1793,15 @@ function abh_taste_fits_site( $id ) {
 		return false;
 	}
 	$slugs = function_exists( 'abh_movie_core_category_slugs_for' ) ? abh_movie_core_category_slugs_for( $id ) : array();
-	if ( array_intersect( $slugs, array( 'international', 'cult', 'independent' ) ) ) {
+	// A sequel does not inherit the original's Independent checkbox. Halloween
+	// is an independent picture; Halloween III is a De Laurentiis follow-up
+	// that TMDB would also file as indie because Compass is not on the line.
+	$followup = abh_taste_is_series_followup( $id );
+	$core     = array_intersect( (array) $slugs, array( 'international', 'cult', 'independent' ) );
+	if ( $followup ) {
+		$core = array_diff( $core, array( 'independent' ) );
+	}
+	if ( $core ) {
 		return true;
 	}
 	if ( (int) get_post_meta( $id, 'cf_vote_count', true ) >= ABH_TASTE_HOUSEHOLD_VOTES ) {
@@ -1853,25 +1869,29 @@ function abh_taste_fits_site( $id ) {
 	);
 	// Whole words: "Culture Clash" is a keyword on Dances With Wolves, and
 	// "cult" sitting inside it was enough to pass a studio Western off as cult.
-	foreach ( array( 'cult', 'exploitation', 'grindhouse', 'giallo', 'midnight movie', 'b movie', 'b-movie' ) as $needle ) {
-		if ( preg_match( '/\b' . preg_quote( $needle, '/' ) . '\b/', $blob ) ) {
+	// A sequel also cannot ride a "Cult" keyword the original earned: Halloween
+	// III is tagged Cult because it is Halloween, not because it is independent.
+	if ( ! $followup ) {
+		foreach ( array( 'cult', 'exploitation', 'grindhouse', 'giallo', 'midnight movie', 'b movie', 'b-movie' ) as $needle ) {
+			if ( preg_match( '/\b' . preg_quote( $needle, '/' ) . '\b/', $blob ) ) {
+				return true;
+			}
+		}
+		// An Independent checkbox is not enough for a US English film: auto-assign
+		// treats any non-major company as indie, which lets studio pictures like
+		// Dances With Wolves in on a production-company name that is not Disney.
+		foreach ( array( 'independent film', 'indie film', 'independent' ) as $needle ) {
+			if ( strpos( $blob, $needle ) !== false ) {
+				return true;
+			}
+		}
+		// A US picture with no major studio on it is an American independent, even
+		// when TMDB never wrote the word "independent" into the keywords. That is
+		// the gap that left the row almost entirely world cinema. After the early
+		// 2000s that rule lets in Focus-adjacent dramas (The Book of Henry).
+		if ( abh_taste_is_us_picture( $id ) && ! abh_taste_has_major_studio( $id ) && abh_taste_in_us_priority_era( $id ) ) {
 			return true;
 		}
-	}
-	// An Independent checkbox is not enough for a US English film: auto-assign
-	// treats any non-major company as indie, which lets studio pictures like
-	// Dances With Wolves in on a production-company name that is not Disney.
-	foreach ( array( 'independent film', 'indie film', 'independent' ) as $needle ) {
-		if ( strpos( $blob, $needle ) !== false ) {
-			return true;
-		}
-	}
-	// A US picture with no major studio on it is an American independent, even
-	// when TMDB never wrote the word "independent" into the keywords. That is
-	// the gap that left the row almost entirely world cinema. After the early
-	// 2000s that rule lets in Focus-adjacent dramas (The Book of Henry).
-	if ( abh_taste_is_us_picture( $id ) && ! abh_taste_has_major_studio( $id ) && abh_taste_in_us_priority_era( $id ) ) {
-		return true;
 	}
 	return false;
 }
@@ -2891,10 +2911,10 @@ function abh_taste_item_payload( $id, $score, $reasons, $seed = 0 ) {
 	}
 	$poster  = function_exists( 'abh_movie_poster_source_url' ) ? (string) abh_movie_poster_source_url( $id ) : (string) get_post_meta( $id, 'cf_poster_url', true );
 	$reasons = array_values( array_filter( array_map( 'strval', (array) $reasons ) ) );
-	$synopsis = trim( wp_strip_all_tags( (string) get_post_meta( $id, 'cf_overview', true ) ) );
-	if ( $synopsis !== '' ) {
-		$synopsis = wp_trim_words( $synopsis, 40, '...' );
+	if ( function_exists( 'abh_critical_consensus' ) ) {
+		abh_critical_consensus( $id );
 	}
+	$synopsis = function_exists( 'abh_tmdb_overview_preview_text' ) ? abh_tmdb_overview_preview_text( $id ) : '';
 	$tmdb    = function_exists( 'abh_normalize_tmdb_id' ) ? abh_normalize_tmdb_id( get_post_meta( $id, 'cf_tmdb_id', true ) ) : '';
 	if ( $tmdb === '' ) {
 		$slug = (string) get_post_field( 'post_name', $id );
@@ -5408,7 +5428,8 @@ function abh_taste_style() {
 	$css     = '.abh-picks-page #page,.abh-front-page #page{display:block!important;}';
 	$css    .= '.abh-taste{margin:2rem 0 0;}';
 	$css    .= '.abh-taste-head{position:relative;display:flex;align-items:center;gap:10px;margin:0 0 .35rem;padding-bottom:8px;}';
-	$css    .= '.abh-taste-head .abh-taste-title{margin:0;flex:1 1 auto;}';
+	$css    .= '.abh-taste-head-lead{display:flex;align-items:center;gap:8px;flex:0 1 auto;min-width:0;}';
+	$css    .= '.abh-taste-head .abh-taste-title{margin:0;flex:0 0 auto;width:auto;}';
 	$css    .= '.abh-taste-fill{display:none;position:absolute;left:0;right:0;bottom:0;height:3px;overflow:hidden;border-radius:2px;background:rgba(244,193,90,.2);}';
 	$css    .= '.abh-taste.is-filling .abh-taste-fill{display:block;}';
 	$css    .= '.abh-taste-fill i{display:block;height:100%;width:38%;border-radius:2px;background:#F4C15A;animation:abh-taste-fill 1.1s ease-in-out infinite;}';
@@ -5528,10 +5549,12 @@ function abh_taste_markup( $user_id = 0, $limit = ABH_TASTE_LIMIT_DEFAULT ) {
 
 	$html  = '<section class="abh-taste' . ( empty( $show ) ? ' is-filling' : '' ) . '" aria-label="' . esc_attr__( 'Picks for me', 'abh' ) . '" data-limit="' . esc_attr( (string) $want ) . '" data-rest-nonce="' . esc_attr( wp_create_nonce( 'wp_rest' ) ) . '"' . ( empty( $show ) ? ' aria-busy="true"' : '' ) . '>';
 	$html .= '<div class="abh-taste-head">';
+	$html .= '<div class="abh-taste-head-lead">';
 	$html .= '<h2 class="abh-taste-title">' . esc_html__( 'Picks for me', 'abh' ) . '</h2>';
 	$html .= '<button type="button" class="abh-icon-btn abh-taste-undo"' . ( abh_taste_undo_stack( $user_id ) ? '' : ' hidden' ) . ' aria-label="' . esc_attr__( 'Undo', 'abh' ) . '">';
 	$html .= '<svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path d="M4 9h11a5 5 0 0 1 0 10H9" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path d="M7 5L4 9l3 4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 	$html .= '<span class="abh-icon-tip">' . esc_html__( 'Undo', 'abh' ) . '</span></button>';
+	$html .= '</div>';
 	$html .= '<div class="abh-taste-fill" aria-hidden="true"><i></i></div>';
 	$html .= '</div>';
 	if ( empty( $show ) ) {
@@ -5685,14 +5708,17 @@ function abh_taste_tile_markup( $item, $user_id ) {
 	$html .= '<div class="abh-taste-actions">';
 	$html .= '<button type="button" class="abh-icon-btn abh-taste-hide" aria-label="Dismiss">' . abh_library_action_icon( 'clear' ) . '<span class="abh-icon-tip">Dismiss</span></button>';
 	if ( $tmdb !== '' ) {
-		$html .= '<button type="button" class="abh-icon-btn abh-taste-someday" data-tmdb="' . esc_attr( $tmdb ) . '" aria-label="Save to Someday Stack">' . abh_library_action_icon( 'bookmark' ) . '<span class="abh-icon-tip">Save to Someday Stack</span></button>';
-		$html .= '<button type="button" class="abh-icon-btn abh-mystuff-mark-watch" data-entry-id="0" data-tmdb="' . esc_attr( $tmdb ) . '" data-watched="1" aria-label="Mark watched">' . abh_library_action_icon( 'eye' ) . '<span class="abh-icon-tip">Saw it</span></button>';
+		$html .= '<button type="button" class="abh-icon-btn abh-taste-someday" data-tmdb="' . esc_attr( $tmdb ) . '" aria-label="Someday Stack">' . abh_library_action_icon( 'bookmark' ) . '<span class="abh-icon-tip">Someday Stack</span></button>';
+		$html .= '<button type="button" class="abh-icon-btn abh-mystuff-mark-watch" data-entry-id="0" data-tmdb="' . esc_attr( $tmdb ) . '" data-watched="1" aria-label="Saw it">' . abh_library_action_icon( 'eye' ) . '<span class="abh-icon-tip">Saw it</span></button>';
 		$html .= '<button type="button" class="abh-icon-btn abh-heart-watched" data-entry-id="0" data-tmdb="' . esc_attr( $tmdb ) . '" aria-label="Saw it, loved it!">' . abh_library_action_icon( 'heart' ) . '<span class="abh-icon-tip">Saw it, loved it!</span></button>';
 	}
 	$html .= '</div>';
 	$html .= '</div>';
 	$html .= '<div class="abh-taste-meta">';
 	$html .= '<a class="abh-taste-name" href="' . esc_url( $url ) . '"' . $mint . '>' . esc_html( $label ) . '</a>';
+	if ( function_exists( 'abh_avail_icons_markup' ) ) {
+		$html .= abh_avail_icons_markup( (int) $item['id'], $tmdb_attr );
+	}
 	$country = function_exists( 'abh_taste_country_line' ) ? abh_taste_country_line( (int) $item['id'] ) : '';
 	if ( $country !== '' ) {
 		$html .= '<p class="abh-taste-country">' . esc_html( $country ) . '</p>';
@@ -6231,11 +6257,38 @@ add_action(
 <style id="abh-picks-modal-css">
 #abh-picks-modal{position:fixed;inset:0;z-index:100090;display:flex;align-items:flex-start;justify-content:center;padding:24px 16px;background:rgba(6,12,16,.84);overflow:auto;}
 #abh-picks-modal[hidden]{display:none!important;}
-#abh-picks-modal .abh-picks-modal-card{position:relative;width:min(1120px,100%);margin:24px auto;padding:22px 22px 18px;border:1px solid rgba(201,140,40,.5);border-radius:16px;background:#13202a;box-shadow:0 24px 64px rgba(0,0,0,.55);}
-#abh-picks-modal .abh-picks-modal-close{position:absolute;top:10px;right:10px;z-index:7;width:36px;height:36px;margin:0;padding:0;border:0;border-radius:999px;background:rgba(11,22,32,.88);color:#eef4f8;font-size:1.4rem;line-height:1;cursor:pointer;}
-#abh-picks-modal .abh-picks-modal-close{background:rgba(30,48,60,.88);color:#e8eff4;transition:background .2s,color .2s,transform .15s;}
-#abh-picks-modal .abh-picks-modal-close:hover,#abh-picks-modal .abh-picks-modal-close:focus-visible{background:#F4C15A;color:#1a2a35;transform:scale(1.08);outline:none;}
+#abh-picks-modal .abh-picks-modal-card{position:relative;width:min(1120px,100%);margin:24px auto;padding:16px 52px 18px 22px;border:1px solid rgba(201,140,40,.5);border-radius:16px;background:#13202a;box-shadow:0 24px 64px rgba(0,0,0,.55);}
+#abh-picks-modal .abh-picks-modal-close{appearance:none;-webkit-appearance:none;position:absolute;top:12px;right:12px;z-index:30;display:inline-flex;align-items:center;justify-content:center;width:36px;height:36px;margin:0;padding:0;border:0;border-radius:999px;background:rgba(30,48,60,.88);color:#e8eff4;font-size:0;line-height:0;cursor:pointer;overflow:hidden;transition:background .2s,color .2s;}
+#abh-picks-modal .abh-picks-modal-close svg{display:block;width:16px;height:16px;}
+#abh-picks-modal .abh-picks-modal-close::before,#abh-picks-modal .abh-picks-modal-close::after{content:none!important;display:none!important;}
+#abh-picks-modal .abh-picks-modal-close:hover,#abh-picks-modal .abh-picks-modal-close:focus-visible{background:#F4C15A;color:#1a2a35;outline:none;}
 #abh-picks-modal .abh-picks-modal-close:focus-visible{outline:2px solid #F4C15A;outline-offset:2px;}
+#abh-picks-modal .abh-taste-head{min-height:36px;padding-right:0;justify-content:flex-start;}
+#abh-picks-modal .abh-taste-head-lead{flex:0 1 auto;}
+#abh-picks-modal .abh-taste-head .abh-taste-title,#abh-picks-modal h2.abh-taste-title{width:auto!important;max-width:none;flex:0 0 auto;margin:0;float:none;}
+#abh-picks-modal .abh-taste-undo{flex:0 0 auto;margin:0;width:auto;min-width:36px;height:36px;padding:0 10px 0 8px;gap:6px;z-index:20;font-size:.78rem;font-weight:700;line-height:1;}
+#abh-picks-modal .abh-taste-undo .abh-icon-tip{position:static;left:auto;top:auto;transform:none;padding:0;border:0;background:none;box-shadow:none;opacity:1;visibility:visible;color:inherit;font-size:inherit;font-weight:inherit;letter-spacing:0;text-transform:none;white-space:nowrap;}
+#abh-picks-modal .abh-taste-undo .abh-icon-tip::before{display:none;}
+#abh-picks-modal .abh-taste-listing-cue{z-index:6;}
+#abh-picks-photo-lightbox[hidden]{display:none!important;}
+#abh-picks-photo-lightbox{z-index:100130;}
+#abh-picks-photo-lightbox .abh-lightbox-close,
+#abh-picks-photo-lightbox .abh-lightbox-prev,
+#abh-picks-photo-lightbox .abh-lightbox-next{appearance:none;-webkit-appearance:none;position:absolute;display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box;margin:0;padding:0;border:0;border-radius:50%;background:rgba(30,48,60,.88)!important;color:#e8eff4!important;font-size:0;line-height:0;overflow:hidden;box-shadow:none;}
+#abh-picks-photo-lightbox .abh-lightbox-close svg,
+#abh-picks-photo-lightbox .abh-lightbox-prev svg,
+#abh-picks-photo-lightbox .abh-lightbox-next svg{display:block;width:18px;height:18px;}
+#abh-picks-photo-lightbox .abh-lightbox-close{top:12px;right:16px;width:44px;height:44px;}
+#abh-picks-photo-lightbox .abh-lightbox-prev,
+#abh-picks-photo-lightbox .abh-lightbox-next{top:50%;width:44px;height:44px;transform:translateY(-50%);}
+#abh-picks-photo-lightbox .abh-lightbox-prev{left:8px;}
+#abh-picks-photo-lightbox .abh-lightbox-next{right:8px;}
+#abh-picks-photo-lightbox .abh-lightbox-close:hover,
+#abh-picks-photo-lightbox .abh-lightbox-close:focus-visible{background:#F4C15A!important;color:#1a2a35!important;outline:none;}
+#abh-picks-photo-lightbox .abh-lightbox-prev:hover,
+#abh-picks-photo-lightbox .abh-lightbox-next:hover,
+#abh-picks-photo-lightbox .abh-lightbox-prev:focus-visible,
+#abh-picks-photo-lightbox .abh-lightbox-next:focus-visible{background:#F4C15A!important;color:#1a2a35!important;transform:translateY(-50%);outline:none;}
 #abh-picks-modal .abh-picks-modal-stage{min-height:220px;}
 #abh-picks-modal .abh-taste{margin:0;}
 body.abh-picks-modal-open{overflow:hidden;}
@@ -6264,20 +6317,19 @@ body.abh-picks-modal-open{overflow:hidden;}
 #abh-picks-modal .abh-picks-modal-card.is-playing-trailer .abh-taste-trailer{opacity:0!important;visibility:hidden!important;}
 #abh-picks-modal .abh-picks-modal-card.is-playing-trailer .abh-taste-photos,#abh-picks-modal .abh-picks-modal-card.is-playing-trailer .abh-taste-listing-cue{opacity:0!important;visibility:hidden!important;}
 #abh-picks-modal .abh-picks-modal-card.is-playing-trailer .abh-picks-trailer{display:flex;align-items:center;justify-content:center;}
-#abh-picks-photo-lightbox{z-index:100130;}
 </style>
 <div id="abh-picks-modal" hidden>
   <div class="abh-picks-modal-card" role="dialog" aria-modal="true" aria-label="<?php echo esc_attr__( 'Picks for me', 'abh' ); ?>">
-    <button type="button" class="abh-picks-modal-close" aria-label="<?php echo esc_attr__( 'Close', 'abh' ); ?>">&times;</button>
+    <button type="button" class="abh-picks-modal-close" aria-label="<?php echo esc_attr__( 'Close', 'abh' ); ?>"><?php echo function_exists( 'abh_library_action_icon' ) ? abh_library_action_icon( 'clear' ) : '&times;'; ?></button>
     <div class="abh-picks-modal-stage"></div>
     <div class="abh-picks-trailer" hidden></div>
   </div>
 </div>
 <div id="abh-picks-photo-lightbox" class="abh-lightbox" hidden>
-  <button type="button" class="abh-lightbox-close" aria-label="Close">&times;</button>
-  <button type="button" class="abh-lightbox-prev" aria-label="Previous">&#8249;</button>
+  <button type="button" class="abh-lightbox-close" aria-label="Close"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><line x1="18" y1="6" x2="6" y2="18" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><line x1="6" y1="6" x2="18" y2="18" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
+  <button type="button" class="abh-lightbox-prev" aria-label="Previous"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><polyline points="15 6 9 12 15 18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
   <img class="abh-lightbox-img" alt="" />
-  <button type="button" class="abh-lightbox-next" aria-label="Next">&#8250;</button>
+  <button type="button" class="abh-lightbox-next" aria-label="Next"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><polyline points="9 6 15 12 9 18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
 </div>
 <script>
 (function () {
@@ -6293,7 +6345,7 @@ body.abh-picks-modal-open{overflow:hidden;}
   // yesterday's markup behind instead of replaying it: v6 is the row that holds
   // a backfilled find to the catalog's relation gate, and the seed order that no
   // longer moves between reads.
-  var snapKey = "abh_picks_snap_v28";
+  var snapKey = "abh_picks_snap_v31";
   var loaded = false;
   var card = modal.querySelector(".abh-picks-modal-card");
   var trailerBox = modal.querySelector(".abh-picks-trailer");

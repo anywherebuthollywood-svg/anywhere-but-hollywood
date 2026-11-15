@@ -183,8 +183,13 @@ function abh_movie_share_markup( $movie_id = 0 ) {
 	if ( ! $buttons ) {
 		return '';
 	}
-	$html  = '<div class="abh-movie-share" data-abh-share>';
-	$html .= '<p class="abh-movie-share-label">Share</p>';
+	$url  = abh_movie_share_url( $movie_id );
+	$text = abh_movie_share_text( $movie_id );
+	$html  = '<details class="abh-movie-share" data-abh-share data-abh-share-url="' . esc_attr( $url ) . '" data-abh-share-text="' . esc_attr( $text ) . '">';
+	$html .= '<summary class="abh-movie-share-toggle">';
+	$html .= abh_movie_share_icon_more();
+	$html .= '<span>Share</span></summary>';
+	$html .= '<p class="abh-movie-share-label">Share this film</p>';
 	$html .= '<ul class="abh-movie-share-list">';
 	foreach ( $buttons as $btn ) {
 		$id       = (string) $btn['id'];
@@ -207,7 +212,7 @@ function abh_movie_share_markup( $movie_id = 0 ) {
 	}
 	$html .= '</ul>';
 	$html .= '<p class="abh-movie-share-note" hidden></p>';
-	$html .= '</div>';
+	$html .= '</details>';
 	return $html;
 }
 
@@ -260,16 +265,22 @@ add_action(
 .movie-page-heading{display:flex;align-items:center;justify-content:space-between;gap:16px 20px;flex-wrap:wrap;margin:0 0 .35rem;width:100%}
 .movie-page-heading .movie-page-title{flex:1 1 14rem;min-width:0;width:auto;margin:0}
 .movie-page-heading .abh-movie-share{flex:0 1 auto;margin:0;text-align:right}
-.abh-movie-share{margin:0 0 1.1rem;text-align:center}
+.abh-movie-share{margin:0 0 1.1rem;text-align:left;position:relative}
+.abh-movie-share-toggle{display:inline-flex;align-items:center;gap:8px;margin:0;padding:6px 14px 6px 10px;border:1px solid rgba(42,70,87,.38);border-radius:999px;background:#fff;color:#2A4657;font:inherit;font-size:.85rem;font-weight:700;line-height:1.2;cursor:pointer;list-style:none;box-shadow:0 2px 6px rgba(42,70,87,.12)}
+.abh-movie-share-toggle::-webkit-details-marker{display:none}
+.abh-movie-share-toggle::marker{content:"";display:none}
+.abh-movie-share-toggle svg{width:16px;height:16px;display:block;flex:0 0 auto}
+.abh-movie-share-toggle:hover,.abh-movie-share-toggle:focus-visible,.abh-movie-share[open] .abh-movie-share-toggle{background:linear-gradient(180deg,#F4C15A 0%,#D48B1F 100%);border-color:#B67818;color:#2A4657;outline:none}
 .abh-movie-share-label{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
-.abh-movie-share-list{display:flex;flex-wrap:wrap;justify-content:flex-end;align-items:center;gap:10px;margin:0;padding:0;list-style:none}
+.abh-movie-share-list{display:flex;flex-wrap:wrap;justify-content:flex-start;align-items:center;gap:10px;margin:.65rem 0 0;padding:0;list-style:none}
 .abh-movie-share-list li{margin:0;padding:0}
 .abh-movie-share-btn{position:relative;display:inline-flex;align-items:center;justify-content:center;width:42px;height:42px;padding:0;border:1px solid rgba(42,70,87,.38);border-radius:999px;background:#fff;color:#2A4657;text-decoration:none;cursor:pointer;box-shadow:0 2px 6px rgba(42,70,87,.12)}
 .abh-movie-share-btn svg{width:19px;height:19px;display:block}
 .abh-movie-share-btn:hover,.abh-movie-share-btn:focus-visible{background:linear-gradient(180deg,#F4C15A 0%,#D48B1F 100%);border-color:#B67818;color:#2A4657;outline:none}
 .abh-movie-share-note{margin:.45rem 0 0;color:#2A4657;font-size:.85rem}
 .abh-movie-share-note[hidden]{display:none!important}
-html[data-abh-theme="dark"] .abh-movie-share-btn{background:#243744;border-color:rgba(244,193,90,.45);color:#f4c15a;box-shadow:0 2px 8px rgba(0,0,0,.28)}
+html[data-abh-theme="dark"] .abh-movie-share-toggle,html[data-abh-theme="dark"] .abh-movie-share-btn{background:#243744;border-color:rgba(244,193,90,.45);color:#f4c15a;box-shadow:0 2px 8px rgba(0,0,0,.28)}
+html[data-abh-theme="dark"] .abh-movie-share-toggle:hover,html[data-abh-theme="dark"] .abh-movie-share-toggle:focus-visible,html[data-abh-theme="dark"] .abh-movie-share[open] .abh-movie-share-toggle{background:#F4C15A;border-color:#B67818;color:#1b2a33}
 .abh-movie-share-btn[data-tip]::after{content:attr(data-tip);position:absolute;top:calc(100% + 8px);left:50%;transform:translateX(-50%);padding:5px 9px;border-radius:6px;background:#2A4657;color:#fff;font-size:.75rem;font-weight:500;line-height:1.25;white-space:nowrap;pointer-events:none;box-shadow:0 4px 12px rgba(42,70,87,.22);opacity:0;visibility:hidden;transition:opacity .12s ease;z-index:6}
 .abh-movie-share-btn[data-tip]:hover::after,.abh-movie-share-btn[data-tip]:focus-visible::after{opacity:1;visibility:visible}
 html[data-abh-theme="dark"] .abh-movie-share-btn[data-tip]::after{background:#F4C15A;color:#1b2a33;box-shadow:0 4px 12px rgba(0,0,0,.35)}
@@ -291,7 +302,14 @@ add_action(
   if (!box) return;
   var note = box.querySelector(".abh-movie-share-note");
   var more = box.querySelector("[data-abh-native-share]");
+  var toggle = box.querySelector(".abh-movie-share-toggle");
   if (more && navigator.share) more.hidden = false;
+  function sharePayload(el) {
+    return {
+      title: (el && el.getAttribute("data-abh-share-text")) || box.getAttribute("data-abh-share-text") || document.title,
+      url: (el && el.getAttribute("data-abh-share-url")) || box.getAttribute("data-abh-share-url") || window.location.href
+    };
+  }
   function showNote(text) {
     if (!note) return;
     note.textContent = text;
@@ -311,6 +329,19 @@ add_action(
     document.body.removeChild(input);
     done();
   }
+  if (toggle && navigator.share) {
+    toggle.addEventListener("click", function (e) {
+      e.preventDefault();
+      box.open = false;
+      navigator.share(sharePayload()).catch(function () {});
+    });
+  }
+  document.addEventListener("click", function (e) {
+    if (box.open && !box.contains(e.target)) box.open = false;
+  });
+  document.addEventListener("keydown", function (e) {
+    if (e.key === "Escape" && box.open) box.open = false;
+  });
   box.addEventListener("click", function (e) {
     var copyBtn = e.target.closest("[data-abh-copy]");
     if (copyBtn) {
@@ -321,10 +352,7 @@ add_action(
     var shareBtn = e.target.closest("[data-abh-native-share]");
     if (shareBtn && navigator.share) {
       e.preventDefault();
-      navigator.share({
-        title: shareBtn.getAttribute("data-abh-share-text") || document.title,
-        url: shareBtn.getAttribute("data-abh-share-url") || window.location.href
-      }).catch(function () {});
+      navigator.share(sharePayload(shareBtn)).catch(function () {});
     }
   });
 })();

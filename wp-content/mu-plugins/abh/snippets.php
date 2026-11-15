@@ -125,14 +125,20 @@ window.addEventListener("load", applyDominantColors);
 );
 
 /**
- * TMDB overview only — never the editorial writeup. Used as a hover preview
- * on catalog-style movie tiles. Featured writeup listings (front page, more
- * like this) do not call this.
+ * Tile hover preview: stored critic quotes when the film has them, otherwise
+ * TMDB overview. Never the editorial writeup. Featured writeup listings (front
+ * page, more like this) do not call this.
  */
 function abh_tmdb_overview_preview_text( $post_id ) {
 	$post_id = (int) $post_id;
 	if ( $post_id < 1 ) {
 		return '';
+	}
+	if ( function_exists( 'abh_critical_consensus_preview_text' ) ) {
+		$quotes = abh_critical_consensus_preview_text( $post_id );
+		if ( $quotes !== '' ) {
+			return $quotes;
+		}
 	}
 	$text = trim( wp_strip_all_tags( (string) get_post_meta( $post_id, 'cf_overview', true ) ) );
 	if ( $text === '' ) {
@@ -166,7 +172,7 @@ add_action(
 		$css .= '.home .abh-syn-preview,.abh-more-like .abh-syn-preview,.abh-recent-discuss .abh-syn-preview,.abh-beyond .abh-syn-preview,.abh-beyond-mlt .abh-syn-preview{display:none!important;}';
 		$css .= '.home .abh-taste .abh-syn-preview,.home #abh-picks-modal .abh-syn-preview,.abh-taste .abh-syn-preview,#abh-picks-modal .abh-syn-preview,.abh-conjure .abh-syn-preview,#abh-conjure-modal .abh-syn-preview{display:flex!important;}';
 		$css .= '.abh-conjure-results .movie-tile:has(.abh-taste-trailer) .abh-syn-preview{display:none!important;}';
-		wp_register_style( 'abh-syn-preview', false, array(), '7' );
+		wp_register_style( 'abh-syn-preview', false, array(), '8' );
 		wp_enqueue_style( 'abh-syn-preview' );
 		wp_add_inline_style( 'abh-syn-preview', $css );
 	},

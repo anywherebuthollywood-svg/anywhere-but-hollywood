@@ -168,7 +168,7 @@ test.describe('taste', () => {
   test('the owner sees the row on their library and no note text anywhere in the page', async ({ page }) => {
     await signIn(page, LOGIN, PASSWORD);
     await expectSignedIn(page);
-    await page.goto('/library/');
+    await page.goto('/library/?view=summary');
 
     const row = page.locator('.abh-taste');
     await expect(row).toBeVisible();
@@ -188,12 +188,12 @@ test.describe('taste', () => {
     const controls = firstTile.locator('.abh-taste-actions .abh-icon-btn');
     await expect(controls).toHaveCount(4);
     await expect(controls.nth(0)).toHaveAttribute('aria-label', 'Dismiss');
-    await expect(controls.nth(1)).toHaveAttribute('aria-label', 'Save to Someday Stack');
+    await expect(controls.nth(1)).toHaveAttribute('aria-label', 'Someday Stack');
     // Next Up is a queue the member orders by hand, so a pick never claims a
     // seat in it: the row offers no such control and no menu to open.
     await expect(row.getByRole('button', { name: 'Next Up', exact: true })).toHaveCount(0);
     await expect(row.locator('.abh-taste-save-menu, .abh-taste-savecombo')).toHaveCount(0);
-    await expect(row.getByRole('button', { name: 'Mark watched', exact: true }).first()).toBeVisible();
+    await expect(row.getByRole('button', { name: 'Saw it', exact: true }).first()).toBeVisible();
     await expect(row.getByRole('button', { name: 'Saw it, loved it!', exact: true }).first()).toBeVisible();
     // A pick is not in the library yet, so there is nothing to un-watch or
     // un-love: those actions belong to the shelves, not to the row.
@@ -214,7 +214,7 @@ test.describe('taste', () => {
   test('a pick trailer plays in a modal', async ({ page }) => {
     await signIn(page, LOGIN, PASSWORD);
     await expectSignedIn(page);
-    await page.goto('/library/');
+    await page.goto('/library/?view=summary');
 
     const tile = page.locator('.abh-taste-grid .abh-taste-tile').filter({ has: page.locator('.abh-taste-trailer') }).first();
     await expect(tile).toHaveCount(1);
@@ -316,7 +316,7 @@ test.describe('taste', () => {
     expect(anonymous.status()).toBe(401);
 
     await signIn(page, LOGIN, PASSWORD);
-    await page.goto('/library/');
+    await page.goto('/library/?view=summary');
 
     // Cookie auth on REST needs the wp_rest nonce; the row publishes it for the
     // owner's own page, which is the same contract a JS client uses.
@@ -343,10 +343,9 @@ test.describe('taste', () => {
 
   test('the picks modal asks the server again instead of replaying an emptied snapshot', async ({ page }) => {
     await signIn(page, LOGIN, PASSWORD);
-    await page.goto('/library/');
+    await page.goto('/');
 
-    // The modal can be opened from the header on a desktop and from the menu on
-    // a phone, so the opener is taken wherever it is actually visible.
+    // The modal opens from Picks for me under the homepage Next Up shelf.
     const openPicker = page.locator('[data-abh-open-picks]:visible').first();
     const open = async () => {
       if (await openPicker.count()) {
@@ -355,6 +354,7 @@ test.describe('taste', () => {
         await page.evaluate(() => window.abhOpenPicksModal());
       }
       await expect(page.locator('#abh-picks-modal')).toBeVisible();
+      await expect(page.locator('#abh-picks-modal .abh-picks-modal-close')).toHaveCount(1);
     };
 
     // A clean session makes the first open ask the server rather than replay
@@ -394,7 +394,7 @@ test.describe('taste', () => {
 
   test('a snapshot written by the retired save button is dropped instead of replayed', async ({ page }) => {
     await signIn(page, LOGIN, PASSWORD);
-    await page.goto('/library/');
+    await page.goto('/library/?view=summary');
 
     // A clean session makes the first open ask the server, which is also what
     // writes the snapshot this test then doctors.
@@ -456,6 +456,7 @@ test.describe('taste', () => {
     // inherit the row's CSS from.
     await page.goto(film);
     await expect(page.locator('.abh-taste-grid')).toHaveCount(0);
+    await expect(page.locator('.movie-page-picks-cta')).toHaveText('Picks for me');
 
     // Opened here, the row is the snapshot this tab saved on the profile.
     await page.evaluate(() => window.abhOpenPicksModal());
@@ -506,7 +507,7 @@ test.describe('taste', () => {
 
     await save.hover();
     const tip = save.locator('.abh-icon-tip');
-    await expect(tip).toHaveText('Save to Someday Stack');
+    await expect(tip).toHaveText('Someday Stack');
     await expect(tip).toBeVisible();
     // Placed and painted by the row's own CSS, not merely present in the DOM:
     // without it the tip is a static span at the button's font-size:0, which is
@@ -545,7 +546,7 @@ test.describe('taste', () => {
     expect(gone.dead_html).toContain(`href="${gone.url}"`);
 
     await signIn(page, LOGIN, PASSWORD);
-    await page.goto('/library/');
+    await page.goto('/library/?view=summary');
     await expect(page.locator('.abh-taste')).toBeVisible();
 
     // The dead tile is put back beside the row: the row itself has been rebuilt
@@ -582,7 +583,7 @@ test.describe('taste', () => {
 
     await signIn(page, LOGIN, PASSWORD);
     await expectSignedIn(page);
-    await page.goto('/library/');
+    await page.goto('/library/?view=summary');
 
     const row = page.locator('.abh-taste');
     await expect(row.locator('.abh-taste-grid .abh-taste-tile').first()).toBeVisible();
@@ -597,7 +598,7 @@ test.describe('taste', () => {
     await row.evaluate((el) => el.scrollIntoView({ block: 'center' }));
     await tile.hover();
     const save = tile.locator('.abh-taste-actions .abh-taste-someday');
-    await expect(save).toHaveAttribute('aria-label', 'Save to Someday Stack');
+    await expect(save).toHaveAttribute('aria-label', 'Someday Stack');
     await expect(save).toBeVisible();
     // The library page answers a save by rendering itself again, so the click is
     // followed by the reload rather than by a look at the row: the assertions
@@ -631,7 +632,7 @@ test.describe('taste', () => {
 
     await signIn(page, LOGIN, PASSWORD);
     await expectSignedIn(page);
-    await page.goto('/library/');
+    await page.goto('/library/?view=summary');
 
     const row = page.locator('.abh-taste');
     const grid = row.locator('.abh-taste-grid');
@@ -661,7 +662,7 @@ test.describe('taste', () => {
     // The row does not offer it again on the way back in unless Undo puts it
     // back. Hiding outlives the page; Undo is the way back for the last eight
     // pick actions.
-    await page.goto('/library/');
+    await page.goto('/library/?view=summary');
     await expect(grid.locator('.abh-taste-tile').first()).toBeVisible();
     await expect(grid.locator(`.abh-taste-tile[data-tmdb="${tmdb}"]`)).toHaveCount(0);
     const undo = row.getByRole('button', { name: 'Undo', exact: true });
@@ -684,7 +685,7 @@ test.describe('taste', () => {
     // ones the journal holds.
     await signIn(page, LOGIN, PASSWORD);
     await expectSignedIn(page);
-    await page.goto('/library/');
+    await page.goto('/library/?view=summary');
 
     // A clean session makes the first open ask the server, which is also what
     // writes the snapshot this test then leaves behind.
@@ -707,7 +708,7 @@ test.describe('taste', () => {
     // row's bookmark does, straight at the endpoint, so nothing in this tab is
     // told about the move and its snapshot stays exactly as it was written.
     const second = await context.newPage();
-    await second.goto('/library/');
+    await second.goto('/library/?view=summary');
     const saved = await second.evaluate(async (tmdbId) => {
       const desk = document.querySelector('.abh-mystuff-desk[data-nonce]');
       const body = new URLSearchParams();
