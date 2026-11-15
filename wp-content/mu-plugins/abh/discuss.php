@@ -420,30 +420,6 @@ function abh_recent_discussed_markup( $limit = 6, $exclude = 0 ) {
 }
 
 add_action(
-	'loop_start',
-	function ( $query ) {
-		if ( ! $query instanceof WP_Query || ! $query->is_main_query() ) {
-			return;
-		}
-		if ( ! function_exists( 'abh_is_front_movies_listing' ) || ! abh_is_front_movies_listing() ) {
-			return;
-		}
-		// The rail is a front-door prompt; page 2 of the feed would only repeat it.
-		if ( is_paged() ) {
-			return;
-		}
-		$exclude = array();
-		foreach ( (array) $query->posts as $post ) {
-			$exclude[] = $post instanceof WP_Post ? (int) $post->ID : (int) $post;
-		}
-		// Twelve cards: the rail is a prompt, and a visitor who wants more scrolls
-		// the feed under it rather than a strip that never ends.
-		echo abh_recent_discussed_markup( ABH_DISCUSS_RAIL_CARDS, $exclude ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
-	},
-	5
-);
-
-add_action(
 	'admin_menu',
 	function () {
 		if ( ! post_type_exists( 'movie' ) ) {

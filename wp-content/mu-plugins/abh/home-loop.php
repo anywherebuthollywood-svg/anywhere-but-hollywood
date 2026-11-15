@@ -66,17 +66,6 @@ add_action(
 	}
 );
 
-add_action(
-	'loop_start',
-	function ( $query ) {
-		if ( ! abh_is_front_movies_query( $query ) ) {
-			return;
-		}
-		echo '<h2 class="abh-home-wrote-title">Movies we\'ve featured</h2>';
-	},
-	6
-);
-
 /**
  * Regular post archives (category, tag, date, author, search, posts page):
  * 6 per page. Movie front and movie-category archives keep the Reading
@@ -356,6 +345,82 @@ function abh_blog_index_shortcode( $atts ) {
 add_shortcode( 'abh_blog_index', 'abh_blog_index_shortcode' );
 
 /**
+ * One writeup card for the ABH front page (not Magazinely's excerpt template).
+ *
+ * @param WP_Post|null $post Movie post.
+ * @return string
+ */
+function abh_front_writeup_card( $post = null ) {
+	$post = get_post( $post );
+	if ( ! $post || $post->post_type !== 'movie' ) {
+		return '';
+	}
+	$id    = (int) $post->ID;
+	$title = get_the_title( $post );
+	if ( $title === '' ) {
+		$title = abh_movie_listing_title( $id );
+	}
+	$url = get_permalink( $post );
+	$img = get_the_post_thumbnail( $id, 'large', array( 'alt' => $title ) );
+	if ( $img === '' && function_exists( 'abh_movie_catalog_poster_url' ) ) {
+		$poster = (string) abh_movie_catalog_poster_url( $id );
+		if ( $poster !== '' ) {
+			$img = '<img src="' . esc_url( $poster ) . '" alt="' . esc_attr( $title ) . '" loading="lazy" />';
+		}
+	}
+	$date  = get_the_date( 'F j, Y', $post );
+	$count = function_exists( 'abh_discuss_comment_count' ) ? abh_discuss_comment_count( $id ) : (int) get_comments_number( $id );
+	$label = function_exists( 'abh_discuss_count_label' ) ? abh_discuss_count_label( $count ) : '';
+	$ex    = '';
+	if ( trim( (string) $post->post_excerpt ) !== '' ) {
+		$ex = wp_trim_words( wp_strip_all_tags( (string) $post->post_excerpt ), 28, '…' );
+	} elseif ( function_exists( 'abh_movie_editorial' ) ) {
+		$editorial = abh_movie_editorial( $id, true );
+		if ( $editorial !== '' ) {
+			$ex = wp_trim_words( wp_strip_all_tags( $editorial ), 25, '…' );
+		}
+	}
+	$classes = implode( ' ', get_post_class( 'abh-front-writeup', $id ) );
+	$html    = '<article id="post-' . esc_attr( (string) $id ) . '" class="' . esc_attr( $classes ) . '">';
+	$html .= '<a class="abh-front-writeup-media" href="' . esc_url( $url ) . '">';
+	$html .= $img !== '' ? $img : '<span class="abh-front-writeup-ph" aria-hidden="true"></span>';
+	$html .= '</a>';
+	$html .= '<h2 class="entry-title"><a href="' . esc_url( $url ) . '">' . esc_html( $title ) . '</a></h2>';
+	$html .= '<div class="entry-meta">' . esc_html( $date );
+	if ( $label !== '' ) {
+		$html .= ' · <span class="abh-entry-comments">' . esc_html( $label ) . '</span>';
+	}
+	$html .= '</div>';
+	if ( $ex !== '' ) {
+		$html .= '<p class="abh-front-writeup-excerpt">' . esc_html( $ex ) . '</p>';
+	}
+	$html .= '</article>';
+	return $html;
+}
+
+add_filter(
+	'template_include',
+	function ( $template ) {
+		if ( ! function_exists( 'abh_is_front_movies_listing' ) || ! abh_is_front_movies_listing() ) {
+			return $template;
+		}
+		$path = __DIR__ . '/templates/front.php';
+		return file_exists( $path ) ? $path : $template;
+	},
+	40
+);
+
+add_filter(
+	'body_class',
+	function ( $classes ) {
+		if ( function_exists( 'abh_is_front_movies_listing' ) && abh_is_front_movies_listing() ) {
+			$classes[] = 'abh-front-page';
+		}
+		return $classes;
+	}
+);
+
+/**
  * Blog/archive feed layout:
  * - Category/archives/search: one post preview per row in the 2/3 column
  *   (child theme defaults to a 2-column flex grid; no Customizer toggle).
@@ -383,16 +448,34 @@ body.blog:not(.home) main article{
 			return;
 		}
 		echo '<style id="abh-front-movie-grid">
-.home .fp-blog-grid{width:100%!important;max-width:100%!important}
-.home #secondary{display:none}
-.home #page.thumbnail-below:not(:has(#primary)){display:none}
-.home main{display:flex;flex-wrap:wrap;justify-content:flex-start;column-gap:2%}
-.home main .abh-home-wrote-title{flex:0 0 100%!important;width:100%!important;max-width:100%!important;float:none!important;clear:both;margin:0 0 .65rem!important;padding:0;font-size:.92rem!important;font-weight:700;line-height:1.3;color:#6b7c86}
-html[data-abh-theme="dark"] .home main .abh-home-wrote-title{color:#9aafbc}
-.home main article{flex:0 0 calc((100% - 4%) / 3);max-width:calc((100% - 4%) / 3)}
-.home main .navigation.pagination{width:100%;flex:0 0 100%;max-width:100%}
-@media screen and (max-width:900px){.home main article{flex:0 0 calc((100% - 2%) / 2);max-width:calc((100% - 2%) / 2)}}
-@media screen and (max-width:700px){.home main{column-gap:0}.home main article{flex:0 0 100%;max-width:100%;display:inline-block;float:left;width:100%}}
+.abh-front-page #page{display:block!important;}
+.abh-front-page #primary,.abh-front-page .abh-front{width:100%!important;max-width:100%!important;float:none!important;}
+.abh-front-page #secondary{display:none}
+.abh-front-page.blog main.abh-front-main,
+.abh-front-page main.abh-front-main{display:block!important;width:100%!important;max-width:100%!important;float:none!important;clear:both;}
+.abh-front-page .abh-shelf.is-home,
+.abh-front-page .abh-front-picks,
+.abh-front-page .abh-front-writeups{display:block;width:100%!important;max-width:100%!important;flex:none!important;float:none!important;clear:both;}
+.abh-front-page main.abh-front-main{overflow:visible!important;}
+.abh-front-picks{position:relative;z-index:3;margin:0 0 1.25rem;padding-bottom:2.4rem;overflow:visible;}
+.abh-front-picks .abh-library-wrap,.abh-front-picks .abh-mystuff-desk,.abh-front-picks .abh-taste{width:100%;max-width:100%;float:none;overflow:visible;}
+.abh-front-picks .abh-taste{margin:0;}
+.abh-front-picks .abh-icon-tip{z-index:90;}
+.abh-front-writeups{position:relative;z-index:1;display:grid!important;grid-template-columns:repeat(4,minmax(0,1fr));gap:1.4rem 1.5%;margin:0 0 1.5rem;}
+.abh-front-page.blog main article.abh-front-writeup,
+.abh-front-writeup{display:flex!important;flex-direction:column;flex:none!important;min-width:0;margin:0!important;padding:0;float:none!important;width:auto!important;max-width:none!important;}
+.abh-front-writeup-media{display:block;overflow:hidden;border-radius:8px;background:#14222b;}
+.abh-front-writeup-media img,.abh-front-writeup-ph{display:block;width:100%!important;max-width:100%!important;height:auto!important;aspect-ratio:2/3;object-fit:cover;}
+.abh-front-writeup-ph{min-height:8rem;background:#1a2a34;}
+.abh-front-writeup .entry-title{margin:.7rem 0 .25rem;font-size:1.05rem;font-weight:700;line-height:1.3;float:none!important;width:auto!important;}
+.abh-front-writeup .entry-title a{color:inherit;text-decoration:none;}
+.abh-front-writeup .entry-meta{margin:0 0 .4rem;color:#b99266;font-size:.82rem;font-weight:700;}
+.abh-front-writeup-excerpt{margin:0;font-size:.9rem;line-height:1.45;color:#304657;}
+html[data-abh-theme="dark"] .abh-front-writeup .entry-title a{color:var(--abh-text,#eef4f8);}
+html[data-abh-theme="dark"] .abh-front-writeup-excerpt{color:#9fb2bd;}
+.abh-front-page .navigation.pagination{width:100%;float:none;clear:both;margin:0 0 1.5rem;}
+@media screen and (max-width:900px){.abh-front-writeups{grid-template-columns:repeat(2,minmax(0,1fr));}}
+@media screen and (max-width:700px){.abh-front-writeups{grid-template-columns:1fr;}}
 </style>';
 	},
 	40

@@ -33,81 +33,12 @@ async function pathsIn(scope) {
   return scope.evaluateAll((links) => links.map((link) => new URL(link.href).pathname));
 }
 
-test('the front page opens with a We have to talk rail', { tag: '@anonymous' }, async ({ page }) => {
+test('the front page opens with the Next Up shelf', { tag: '@anonymous' }, async ({ page }) => {
   await page.goto('/');
-  const rail = page.locator('main .abh-recent-discuss');
-  await expect(rail).toBeVisible();
-  await expect(rail.getByRole('heading', { name: 'We have to talk' })).toBeVisible();
-  // The heading trails off, because the rail is an invitation rather than a
-  // finished thought -- the wrapper's “ is decoration, the ellipsis is copy.
-  await expect(rail.locator('.abh-recent-discuss-title')).toHaveText('We have to talk…');
-  // The mark wears the heading's colour in both themes -- white on the dark
-  // panel, the heading's slate on the cream one -- rather than the panel's gold.
-  const mark = await rail.locator('.abh-recent-discuss-title').evaluate((h) => ({
-    mark: getComputedStyle(h, ':before').color,
-    text: getComputedStyle(h).color,
-  }));
-  expect(mark.mark).toBe(mark.text);
-
-  const cards = rail.locator('.abh-recent-discuss-card');
-  // Twelve cards: the rail is a prompt toward a thread, not a second feed, and
-  // the film page's side rail holds the same dozen. The count is exact, not a
-  // ceiling -- the rail's pool walks past the newest page of comments so that
-  // the fifteen films this feed already shows cannot leave the strip short.
-  expect(await cards.count()).toBe(12);
-  const railPaths = await pathsIn(cards.locator('a'));
-  expect(railPaths.length).toBe(12);
-  await expect(cards.locator('a').first()).toHaveAttribute('href', /#comments$/);
-
-  // The rail is a prompt for threads this feed is not already showing.
-  const articlePaths = await page
-    .locator('#primary article.type-movie')
-    .evaluateAll((articles) =>
-      articles
-        .map((article) => article.querySelector('h2.entry-title a, .entry-title a, a'))
-        .filter(Boolean)
-        .map((link) => new URL(link.href).pathname)
-    );
-  for (const path of railPaths) {
-    expect(articlePaths, `${path} is on the feed already`).not.toContain(path);
-  }
-
-  // The rail is a blend: catalog threads carry it and writeups sit in the gaps,
-  // because a page nobody has written about only earns a second comment if the
-  // first one is put in front of someone. Read it with nothing excluded, so the
-  // shape is visible even on a day the homepage's own posters would fill it.
-  const mix = wpEval(
-    '$items=abh_recent_discussed_items(18,array()); $out=array(); foreach($items as $item){ $id=(int)$item["post_id"]; $out[]=array("path"=>wp_parse_url(get_permalink($id),PHP_URL_PATH),"catalog"=>function_exists("abh_movie_is_catalog")&&abh_movie_is_catalog($id)); } echo "\\nABH_JSON:" . wp_json_encode($out) . "\\n";'
-  );
-  const catalogCards = mix.filter((row) => row.catalog).length;
-  const writeupCards = mix.length - catalogCards;
-  if (catalogCards > 0) {
-    // A catalog thread opens the rail; that card is the reason it exists.
-    expect(mix[0].catalog).toBe(true);
-  }
-  if (catalogCards >= 3 && writeupCards >= 3) {
-    // Writeups are mixed through the strip rather than parked behind the whole
-    // catalog run, so a visitor scrolling the rail meets both kinds of thread.
-    const firstWriteup = mix.findIndex((row) => !row.catalog);
-    const lastCatalog = mix.reduce((acc, row, i) => (row.catalog ? i : acc), -1);
-    expect(firstWriteup).toBeLessThan(lastCatalog);
-  }
-  // Two writeups may sit together; three means the catalog pool was spent by
-  // the time that run started, since every earlier gap still had one to take.
-  for (let i = 2; i < mix.length; i += 1) {
-    if (mix[i].catalog || mix[i - 1].catalog || mix[i - 2].catalog) {
-      continue;
-    }
-    const takenByNow = mix.slice(0, i - 2).filter((row) => row.catalog).length;
-    expect(takenByNow, `writeups ran three deep at ${i - 2} with catalog threads left`).toBe(
-      catalogCards
-    );
-  }
-  for (const row of mix) {
-    if (row.catalog) {
-      expect(railPaths).toContain(row.path);
-    }
-  }
+  const shelf = page.locator('main .abh-shelf.is-home');
+  await expect(shelf).toBeVisible();
+  await expect(shelf.locator('.abh-shelf-surface')).toHaveCount(0);
+  await expect(page.locator('main .abh-recent-discuss')).toHaveCount(0);
 });
 
 test('a writeup card on the feed says how long its thread is', { tag: '@anonymous' }, async ({ page }) => {
@@ -152,6 +83,7 @@ test('page two of the feed does not repeat the rail', { tag: '@anonymous' }, asy
   await page.goto('/page/2/');
   await expect(page.locator('#primary article.type-movie').first()).toBeVisible();
   await expect(page.locator('.abh-recent-discuss')).toHaveCount(0);
+  await expect(page.locator('.abh-shelf.is-home')).toHaveCount(0);
 });
 
 test('a film page keeps its rail in the side column', { tag: '@anonymous' }, async ({ page }) => {
@@ -325,8 +257,8 @@ test('one roster identity wears one name, and the name resolves back', { tag: '@
 });
 
 test('the rail arrows walk the strip and step aside when it fits', { tag: '@anonymous' }, async ({ page }) => {
-  await page.goto('/');
-  const rail = page.locator('main .abh-recent-discuss');
+  await openFirstWriteup(page);
+  const rail = page.locator('.movie-page-side .abh-recent-discuss');
   const list = rail.locator('.abh-recent-discuss-list');
   const prev = rail.locator('.abh-recent-discuss-prev');
   const next = rail.locator('.abh-recent-discuss-next');
@@ -356,8 +288,8 @@ test('the rail arrows walk the strip and step aside when it fits', { tag: '@anon
 });
 
 test('every card in the rail lines up its quote and count', { tag: '@anonymous' }, async ({ page }) => {
-  await page.goto('/');
-  const cards = page.locator('main .abh-recent-discuss .abh-recent-discuss-card');
+  await openFirstWriteup(page);
+  const cards = page.locator('.movie-page-side .abh-recent-discuss .abh-recent-discuss-card');
   await expect(cards.first()).toBeVisible();
 
   const oneRow = async (selector) =>
@@ -370,7 +302,7 @@ test('every card in the rail lines up its quote and count', { tag: '@anonymous' 
   // A quote clamped on the padded bubble lets the next line leak through the
   // bottom padding as a sliced half-line, so the clamp rides on an inner span.
   const bleed = await page.evaluate(() => {
-    const bubble = document.querySelector('main .abh-recent-discuss .abh-recent-discuss-quote');
+    const bubble = document.querySelector('.movie-page-side .abh-recent-discuss .abh-recent-discuss-quote');
     const text = bubble.querySelector('.abh-recent-discuss-quote-text');
     const padding = parseFloat(getComputedStyle(bubble).paddingBottom);
     return Math.round(text.getBoundingClientRect().bottom - (bubble.getBoundingClientRect().bottom - padding));
@@ -379,8 +311,8 @@ test('every card in the rail lines up its quote and count', { tag: '@anonymous' 
 });
 
 test('an emoji in a quote stays the size of the text', { tag: '@anonymous' }, async ({ page }) => {
-  await page.goto('/');
-  const quote = page.locator('main .abh-recent-discuss .abh-recent-discuss-quote-text').first();
+  await openFirstWriteup(page);
+  const quote = page.locator('.movie-page-side .abh-recent-discuss .abh-recent-discuss-quote-text').first();
   await expect(quote).toBeVisible();
 
   // WordPress's emoji script swaps a character in the quote for img.emoji once
@@ -402,7 +334,7 @@ test('an emoji in a quote stays the size of the text', { tag: '@anonymous' }, as
 
   // The poster above the quote keeps its own size.
   const poster = await page
-    .locator('main .abh-recent-discuss .abh-recent-discuss-card img')
+    .locator('.movie-page-side .abh-recent-discuss .abh-recent-discuss-card img')
     .first()
     .evaluate((img) => img.getBoundingClientRect().width);
   expect(poster).toBeGreaterThan(emoji.font * 4);
@@ -410,8 +342,8 @@ test('an emoji in a quote stays the size of the text', { tag: '@anonymous' }, as
 
 test('a phone shows three cards of the rail at once', { tag: '@anonymous' }, async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto('/');
-  const list = page.locator('main .abh-recent-discuss .abh-recent-discuss-list');
+  await openFirstWriteup(page);
+  const list = page.locator('.movie-page-side .abh-recent-discuss .abh-recent-discuss-list');
   await expect(list.locator('.abh-recent-discuss-card').first()).toBeVisible();
 
   // Two 148px posters filled the screen sideways, so the rail read as the feed
@@ -438,7 +370,7 @@ test('a phone shows three cards of the rail at once', { tag: '@anonymous' }, asy
 
   // The arrows follow the shorter poster instead of floating down into the quote.
   const arrows = await page.evaluate(() => {
-    const rail = document.querySelector('main .abh-recent-discuss');
+    const rail = document.querySelector('.movie-page-side .abh-recent-discuss');
     const poster = rail.querySelector('.abh-recent-discuss-card img').getBoundingClientRect();
     const next = rail.querySelector('.abh-recent-discuss-next').getBoundingClientRect();
     return Math.round(next.top + next.height / 2 - (poster.top + poster.height / 2));

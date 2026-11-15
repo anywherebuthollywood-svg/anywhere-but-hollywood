@@ -81,7 +81,7 @@ function headerNextUp(page) {
 }
 
 function headerNextUpFilled(page) {
-  return page.locator('.abh-header-nextup-slot.is-filled');
+  return headerNextUp(page).locator('.abh-shelf-box');
 }
 
 // The front page lists the newest films, so a seeded library can own most of
@@ -374,7 +374,7 @@ test.describe('member', () => {
     await expect(watchFilter(page, 'watched')).toBeVisible();
     await expect(watchFilter(page, 'log')).toBeVisible();
     await expect(watchFilter(page, 'favorites')).toBeVisible();
-    await expect(headerNextUp(page).locator('.abh-header-nextup-slot')).toHaveCount(6);
+    await expect(headerNextUp(page)).toBeVisible();
     await watchFilter(page, 'saved').click();
     await expect(page).toHaveURL(/list=saved/);
     await expect(watchFilter(page, 'saved')).toBeVisible();
@@ -732,15 +732,20 @@ test.describe('member', () => {
   });
 
   test('a seventh Next up film asks which of the six to move to Someday Stack', async ({ page }) => {
-    wp('library-seed', { ABH_ROWS: 6, ABH_QUEUED: 1 });
+    const seeded = wp('library-seed', { ABH_ROWS: 6, ABH_QUEUED: 1 });
+    if (seeded.error) {
+      throw new Error(seeded.error);
+    }
+    expect(seeded.rows).toHaveLength(6);
+    if (!seeded.free || !seeded.free.url) {
+      throw new Error('Need a writeup that is not already in Next up.');
+    }
     await signIn(page, MEMBER);
-    await page.goto('/library/');
-    await expect(headerNextUp(page).locator('.abh-header-nextup-slot')).toHaveCount(6);
-    await expect(headerNextUpFilled(page)).toHaveCount(6);
 
-    await openQueueableWriteup(page);
+    await page.goto(seeded.free.url);
+    await page.waitForLoadState('domcontentloaded');
     const quick = page.locator('.movie-page-hero-quick');
-    const addToNextUp = quick.getByRole('button', { name: 'Add to Next Up', exact: true });
+    const addToNextUp = quick.getByRole('button', { name: 'Next Up', exact: true });
     await addToNextUp.click();
 
     // Six is the cap. The writeup cannot simply join, so the desk names the six
@@ -752,7 +757,7 @@ test.describe('member', () => {
     await expect(picks).toHaveCount(6);
     await expect(picks.first()).toContainText('Move to Someday Stack');
     // The film can skip the queue entirely instead of displacing anyone.
-    await expect(full.getByRole('button', { name: 'Add to Someday Stack', exact: true })).toBeVisible();
+    await expect(full.getByRole('button', { name: 'Someday Stack', exact: true })).toBeVisible();
 
     // Backing out changes nothing: no row loses its place and the film stays out.
     await full.getByRole('button', { name: 'Cancel' }).click();
@@ -768,9 +773,39 @@ test.describe('member', () => {
     await expect(page.getByRole('link', { name: 'In Next Up' })).toBeVisible({ timeout: 15_000 });
 
     await page.goto('/library/');
-    await expect(headerNextUp(page).locator('.abh-header-nextup-slot')).toHaveCount(6);
-    await expect(headerNextUpFilled(page)).toHaveCount(6);
     await expect(deskRow(page, /^Someday Stack/).locator('.abh-mystuff-row-count')).toHaveText('1');
+  });
+
+  test('Next Up tapes can be dragged into a new order', async ({ page }) => {
+    const seeded = wp('library-seed', { ABH_ROWS: 6, ABH_QUEUED: 1 });
+    if (seeded.error) {
+      throw new Error(seeded.error);
+    }
+    expect(seeded.rows.length).toBeGreaterThanOrEqual(2);
+    await signIn(page, MEMBER);
+    await page.goto('/');
+    const tapes = page.locator('.abh-shelf.is-home .abh-shelf-box');
+    await expect(tapes).toHaveCount(6);
+    const first = await tapes.nth(0).getAttribute('aria-label');
+    const second = await tapes.nth(1).getAttribute('aria-label');
+    expect(first).toBeTruthy();
+    expect(second).toBeTruthy();
+    expect(first).not.toBe(second);
+
+    const from = await tapes.nth(0).boundingBox();
+    const to = await tapes.nth(1).boundingBox();
+    await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(to.x + to.width / 2 + 8, to.y + to.height / 2, { steps: 12 });
+    await page.mouse.up();
+
+    await expect(tapes.nth(0)).toHaveAttribute('aria-label', second);
+    await expect(tapes.nth(1)).toHaveAttribute('aria-label', first);
+
+    await page.reload();
+    const again = page.locator('.abh-shelf.is-home .abh-shelf-box');
+    await expect(again.nth(0)).toHaveAttribute('aria-label', second);
+    await expect(again.nth(1)).toHaveAttribute('aria-label', first);
   });
 
   test('unwatching a Next up film leaves it in Next up', async ({ page }) => {

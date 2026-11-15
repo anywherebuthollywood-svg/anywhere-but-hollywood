@@ -141,6 +141,7 @@ if ( $action === 'library-seed' ) {
 	$want    = abh_test_env_int( 'ABH_ROWS', 2 );
 	$watched = abh_test_env_int( 'ABH_WATCHED', 0 );
 	$queued  = abh_test_env_int( 'ABH_QUEUED', 0 );
+	$someday = abh_test_env_int( 'ABH_SOMEDAY', 0 );
 	$rating  = abh_test_env_int( 'ABH_RATING', 0 );
 	$notes   = abh_test_env_text( 'ABH_NOTES' );
 	$dates   = array( '2024-05-04', '2023-11-18', '2022-07-09', '2021-03-27' );
@@ -181,7 +182,54 @@ if ( $action === 'library-seed' ) {
 			'watched_at' => isset( $saved['watched_at'] ) ? (string) $saved['watched_at'] : '',
 		);
 	}
-	echo "\nABH_JSON:" . wp_json_encode( array( 'user_id' => $user_id, 'rows' => $made ) ) . "\n";
+	$used = array();
+	foreach ( $made as $row ) {
+		$used[ (string) $row['tmdb_id'] ] = true;
+	}
+	if ( $someday > 0 ) {
+		$need = count( $made ) + $someday;
+		foreach ( abh_test_movie_rows( max( 40, $need * 3 ) ) as $row ) {
+			if ( $someday < 1 ) {
+				break;
+			}
+			$tmdb = (string) $row->post_name;
+			if ( isset( $used[ $tmdb ] ) ) {
+				continue;
+			}
+			$saved = abh_library_save(
+				$user_id,
+				array(
+					'tmdb_id' => $tmdb,
+					'watched' => 0,
+					'queued'  => 0,
+				)
+			);
+			if ( is_wp_error( $saved ) ) {
+				continue;
+			}
+			$used[ $tmdb ] = true;
+			$someday--;
+		}
+	}
+	$free = null;
+	foreach ( abh_test_movie_rows( 40 ) as $row ) {
+		$tmdb = (string) $row->post_name;
+		if ( isset( $used[ $tmdb ] ) ) {
+			continue;
+		}
+		$link = get_permalink( (int) $row->ID );
+		if ( ! is_string( $link ) || $link === '' ) {
+			continue;
+		}
+		$free = array(
+			'id'    => (int) $row->ID,
+			'tmdb'  => $tmdb,
+			'title' => get_the_title( (int) $row->ID ),
+			'url'   => $link,
+		);
+		break;
+	}
+	echo "\nABH_JSON:" . wp_json_encode( array( 'user_id' => $user_id, 'rows' => $made, 'free' => $free ) ) . "\n";
 	return;
 }
 

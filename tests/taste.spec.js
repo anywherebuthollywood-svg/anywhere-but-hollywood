@@ -181,9 +181,13 @@ test.describe('taste', () => {
     // Saving is one control with one stack behind it: the bookmark puts the
     // pick in the Someday Stack. The ✕ that clears a pick sits first in the
     // row, so the four slots read clear, save, saw it, loved it.
-    const controls = row.locator('.abh-taste-tile').first().locator('.abh-taste-actions .abh-icon-btn');
+    const firstTile = row.locator('.abh-taste-tile').first();
+    await firstTile.hover();
+    await expect(firstTile.locator('.abh-taste-listing-cue')).toBeVisible();
+    await expect(firstTile.locator('.abh-taste-photos')).toBeVisible();
+    const controls = firstTile.locator('.abh-taste-actions .abh-icon-btn');
     await expect(controls).toHaveCount(4);
-    await expect(controls.nth(0)).toHaveAttribute('aria-label', 'Remove from picks');
+    await expect(controls.nth(0)).toHaveAttribute('aria-label', 'Dismiss');
     await expect(controls.nth(1)).toHaveAttribute('aria-label', 'Save to Someday Stack');
     // Next Up is a queue the member orders by hand, so a pick never claims a
     // seat in it: the row offers no such control and no menu to open.
@@ -195,7 +199,7 @@ test.describe('taste', () => {
     // un-love: those actions belong to the shelves, not to the row.
     await expect(row.getByRole('button', { name: 'Mark unwatched', exact: true })).toHaveCount(0);
     await expect(row.getByRole('button', { name: 'Stop loving it', exact: true })).toHaveCount(0);
-    await expect(row.getByRole('button', { name: 'Remove from picks' }).first()).toBeVisible();
+    await expect(row.getByRole('button', { name: 'Dismiss' }).first()).toBeVisible();
     await expect(row.locator('.abh-taste-reason').first()).toContainText('Because you');
     // Every tile is a way into the catalog, and the row is built from the
     // member's own history without ever quoting a note: the lede that used to
@@ -205,6 +209,48 @@ test.describe('taste', () => {
 
     expect(await page.content()).not.toContain(seed.token);
     await signOut(page);
+  });
+
+  test('a pick trailer plays in a modal', async ({ page }) => {
+    await signIn(page, LOGIN, PASSWORD);
+    await expectSignedIn(page);
+    await page.goto('/library/');
+
+    const tile = page.locator('.abh-taste-grid .abh-taste-tile').filter({ has: page.locator('.abh-taste-trailer') }).first();
+    await expect(tile).toHaveCount(1);
+    await tile.hover();
+    const play = tile.locator('.abh-taste-trailer');
+    await expect(play).toBeVisible();
+    const key = await play.getAttribute('data-trailer');
+    expect(key).toBeTruthy();
+
+    await play.click({ force: true });
+    const lightbox = page.locator('#abh-trailer-lightbox');
+    await expect(lightbox).toBeVisible();
+    const frame = lightbox.locator('iframe.movie-trailer-frame');
+    await expect(frame).toHaveCount(1);
+    await expect(frame).toHaveAttribute('src', new RegExp(`youtube-nocookie\\.com/embed/${key}`));
+    await page.keyboard.press('Escape');
+    await expect(lightbox).toBeHidden();
+
+    await page.evaluate(() => window.abhOpenPicksModal());
+    const modal = page.locator('#abh-picks-modal');
+    await expect(modal).toBeVisible();
+    const modalTile = modal.locator('.abh-taste-grid .abh-taste-tile').filter({ has: page.locator('.abh-taste-trailer') }).first();
+    await modalTile.hover();
+    const modalPlay = modalTile.locator('.abh-taste-trailer');
+    await expect(modalPlay).toBeVisible();
+    const modalKey = await modalPlay.getAttribute('data-trailer');
+    await modalPlay.click({ force: true });
+    await expect(lightbox).toBeVisible();
+    await expect(lightbox.locator('iframe.movie-trailer-frame')).toHaveAttribute(
+      'src',
+      new RegExp(`youtube-nocookie\\.com/embed/${modalKey}`)
+    );
+    await expect(modal).toBeVisible();
+    await lightbox.locator('.abh-trailer-lightbox-close').click();
+    await expect(lightbox).toBeHidden();
+    await expect(modal).toBeVisible();
   });
 
   test('a visitor to the same profile sees the profile but not the row', async ({ browser }, testInfo) => {
@@ -380,6 +426,7 @@ test.describe('taste', () => {
     // The doctored snapshot is thrown away, and the row arrives from the server
     // with the control the script knows how to wire.
     await expect(page.locator('#abh-picks-modal .abh-taste-toggle')).toHaveCount(0);
+    await page.locator('#abh-picks-modal .abh-taste-tile').first().hover();
     await expect(page.locator('#abh-picks-modal .abh-taste-tile .abh-taste-someday').first()).toBeVisible();
     expect(await page.locator('#abh-picks-modal .abh-taste-grid .abh-taste-tile').count()).toBe(6);
     await page.locator('#abh-picks-modal .abh-picks-modal-close').click();
@@ -453,6 +500,7 @@ test.describe('taste', () => {
 
     const modal = page.locator('#abh-picks-modal');
     await expect(modal).toBeVisible();
+    await modal.locator('.abh-taste-tile').first().hover();
     const save = modal.locator('.abh-taste-tile .abh-taste-someday').first();
     await expect(save).toBeVisible();
 
@@ -547,8 +595,10 @@ test.describe('taste', () => {
     // The row is put in the middle of the screen first, so the sticky header
     // has nothing to cover while the bookmark is reached for.
     await row.evaluate((el) => el.scrollIntoView({ block: 'center' }));
+    await tile.hover();
     const save = tile.locator('.abh-taste-actions .abh-taste-someday');
     await expect(save).toHaveAttribute('aria-label', 'Save to Someday Stack');
+    await expect(save).toBeVisible();
     // The library page answers a save by rendering itself again, so the click is
     // followed by the reload rather than by a look at the row: the assertions
     // below are about the page the server sends back.
@@ -572,9 +622,9 @@ test.describe('taste', () => {
   });
 
   test('the ✕ in the leftmost slot clears a pick for good', async ({ page }) => {
-    // Hiding is not a save and it is not undoable: it keeps the film out of the
-    // row from then on. The button sits in the row's first slot now, where the
-    // thumb already is, instead of floating over the poster.
+    // Hiding is not a save: it keeps the film out of the row until Undo. The
+    // button sits in the row's first slot now, where the thumb already is,
+    // instead of floating over the poster.
     const before = wp('shelf');
     expect(before.ok).toBe(true);
     expect(wp('hidden').items).toHaveLength(0);
@@ -593,7 +643,8 @@ test.describe('taste', () => {
     expect(movieId).toBeGreaterThan(0);
 
     await row.evaluate((el) => el.scrollIntoView({ block: 'center' }));
-    await tile.getByRole('button', { name: 'Remove from picks', exact: true }).click();
+    await tile.hover();
+    await tile.getByRole('button', { name: 'Dismiss', exact: true }).click();
 
     // The tile is gone and the row is still six: the reserve fills the seat it
     // gave up.
@@ -607,11 +658,16 @@ test.describe('taste', () => {
       .poll(() => wp('hidden').items.filter((item) => item.movie_id === movieId).length, { timeout: 30_000, intervals: [1_000] })
       .toBe(1);
 
-    // The row does not offer it again on the way back in: hiding outlives the
-    // page, which is why it is the one pick action with no way back.
+    // The row does not offer it again on the way back in unless Undo puts it
+    // back. Hiding outlives the page; Undo is the way back for the last eight
+    // pick actions.
     await page.goto('/library/');
     await expect(grid.locator('.abh-taste-tile').first()).toBeVisible();
     await expect(grid.locator(`.abh-taste-tile[data-tmdb="${tmdb}"]`)).toHaveCount(0);
+    const undo = row.getByRole('button', { name: 'Undo', exact: true });
+    await expect(undo).toBeVisible();
+    await undo.click();
+    await expect(grid.locator(`.abh-taste-tile[data-tmdb="${tmdb}"]`)).toHaveCount(1);
     await signOut(page);
   });
 

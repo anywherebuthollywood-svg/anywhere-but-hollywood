@@ -454,6 +454,77 @@ function abh_tmdb_crew_names( $crew, $jobs ) {
 	return array_values( array_unique( $names ) );
 }
 
+/**
+ * TMDB ids in a collection, earliest theatrical release first.
+ *
+ * @param int $collection_id TMDB collection id.
+ * @return int[]
+ */
+function abh_tmdb_collection_part_ids( $collection_id ) {
+	$collection_id = (int) $collection_id;
+	if ( $collection_id < 1 ) {
+		return array();
+	}
+	$key  = 'abh_tmdb_coll_parts_' . $collection_id;
+	$have = get_transient( $key );
+	if ( is_array( $have ) ) {
+		return array_map( 'intval', $have );
+	}
+	$data = abh_tmdb_get_json(
+		'collection/' . $collection_id,
+		array( 'language' => 'en-US' )
+	);
+	$parts = array();
+	if ( is_array( $data ) && ! empty( $data['parts'] ) && is_array( $data['parts'] ) ) {
+		$rows = $data['parts'];
+		usort(
+			$rows,
+			static function ( $a, $b ) {
+				$da = isset( $a['release_date'] ) ? (string) $a['release_date'] : '';
+				$db = isset( $b['release_date'] ) ? (string) $b['release_date'] : '';
+				if ( $da === $db ) {
+					return (int) ( isset( $a['id'] ) ? $a['id'] : 0 ) - (int) ( isset( $b['id'] ) ? $b['id'] : 0 );
+				}
+				if ( $da === '' ) {
+					return 1;
+				}
+				if ( $db === '' ) {
+					return -1;
+				}
+				return strcmp( $da, $db );
+			}
+		);
+		foreach ( $rows as $row ) {
+			$id = isset( $row['id'] ) ? (int) $row['id'] : 0;
+			if ( $id > 0 ) {
+				$parts[] = $id;
+			}
+		}
+		$parts = array_values( array_unique( $parts ) );
+	}
+	set_transient( $key, $parts, 12 * HOUR_IN_SECONDS );
+	return $parts;
+}
+
+function abh_tmdb_fill_collection_parts_meta( $post_id ) {
+	$post_id = (int) $post_id;
+	if ( $post_id < 1 ) {
+		return;
+	}
+	if ( (int) get_post_meta( $post_id, 'cf_collection_part_index', true ) > 0 ) {
+		return;
+	}
+	$coll_id = (int) preg_replace( '/\D/', '', (string) get_post_meta( $post_id, 'cf_collection_id', true ) );
+	if ( $coll_id < 1 ) {
+		return;
+	}
+	$tmdb  = function_exists( 'abh_tmdb_id_from_movie' ) ? (int) abh_tmdb_id_from_movie( $post_id ) : 0;
+	$parts = abh_tmdb_collection_part_ids( $coll_id );
+	update_post_meta( $post_id, 'cf_collection_parts', implode( ',', $parts ) );
+	$at = ( $tmdb > 0 ) ? array_search( $tmdb, $parts, true ) : false;
+	update_post_meta( $post_id, 'cf_collection_part_index', false === $at ? '' : (string) ( (int) $at + 1 ) );
+}
+
 function abh_movie_meta_from_tmdb( $details ) {
 	$crew = isset( $details['credits']['crew'] ) ? $details['credits']['crew'] : array();
 	$cast = isset( $details['credits']['cast'] ) ? $details['credits']['cast'] : array();
@@ -489,6 +560,34 @@ function abh_movie_meta_from_tmdb( $details ) {
 	$origin      = isset( $details['origin_country'] ) && is_array( $details['origin_country'] )
 		? implode( ', ', $details['origin_country'] )
 		: '';
+	$tmdb_id = isset( $details['id'] ) ? (int) $details['id'] : 0;
+	$coll_parts = array();
+	$coll_at    = 0;
+	if ( ! empty( $coll['id'] ) && $tmdb_id > 0 ) {
+		$coll_parts = abh_tmdb_collection_part_ids( (int) $coll['id'] );
+		$found      = array_search( $tmdb_id, $coll_parts, true );
+		$coll_at    = false === $found ? 0 : (int) $found + 1;
+	}
+	$title_key = strtolower( trim( (string) ( isset( $details['title'] ) ? $details['title'] : '' ) ) );
+	// TMDB files Walkabout as US because the producers were American. It is
+	// a British-Australian picture, shot in the outback.
+	if ( $tmdb_id === 36040 || ( $title_key === 'walkabout' && $year === '1971' ) ) {
+		$origin = 'AU, GB';
+		$details['production_countries'] = array(
+			array( 'iso_3166_1' => 'AU', 'name' => 'Australia' ),
+			array( 'iso_3166_1' => 'GB', 'name' => 'United Kingdom' ),
+		);
+	}
+	// TMDB origin was Italy/France/UK. Production is France, Germany, Italy, US.
+	if ( $tmdb_id === 42216 || ( $title_key === 'who is killing the great chefs of europe?' && $year === '1978' ) ) {
+		$origin = 'FR, DE, IT, US';
+		$details['production_countries'] = array(
+			array( 'iso_3166_1' => 'FR', 'name' => 'France' ),
+			array( 'iso_3166_1' => 'DE', 'name' => 'Germany' ),
+			array( 'iso_3166_1' => 'IT', 'name' => 'Italy' ),
+			array( 'iso_3166_1' => 'US', 'name' => 'United States of America' ),
+		);
+	}
 	$theatrical  = abh_tmdb_theatrical_release( $details );
 	$digital     = abh_tmdb_digital_release( $details );
 	$physical    = abh_tmdb_physical_release( $details );
@@ -541,6 +640,8 @@ function abh_movie_meta_from_tmdb( $details ) {
 		'cf_collection_name'          => isset( $coll['name'] ) ? (string) $coll['name'] : '',
 		'cf_collection_poster_url'    => $coll_poster,
 		'cf_collection_backdrop_url'  => $coll_back,
+		'cf_collection_parts'         => implode( ',', $coll_parts ),
+		'cf_collection_part_index'    => $coll_at > 0 ? (string) $coll_at : '',
 		'cf_trailer_key'              => $trailer['key'],
 		'cf_trailer_url'              => $trailer['url'],
 		'cf_trailer_site'             => $trailer['site'],
@@ -754,10 +855,12 @@ function abh_ensure_movie_page_from_tmdb( $tmdb_id, $author = 4 ) {
 			wp_cache_delete( 'abh_movie_id_' . $tmdb_id, 'abh' );
 		}
 		// Categories are recorded only when a writeup is published/scheduled, not on search/ensure.
+		abh_tmdb_fill_collection_parts_meta( (int) $existing );
 		return $existing;
 	}
 	$by_path = get_page_by_path( $tmdb_id, OBJECT, 'movie' );
 	if ( $by_path ) {
+		abh_tmdb_fill_collection_parts_meta( (int) $by_path->ID );
 		return (int) $by_path->ID;
 	}
 	$details = abh_tmdb_movie_payload( $tmdb_id );

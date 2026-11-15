@@ -2587,7 +2587,6 @@ function abh_library_icon_css() {
 .abh-icon-btn.abh-icon-btn-active{background:#F4C15A;color:#1a2a35}
 .abh-icon-btn.abh-icon-btn-active:hover{background:#FFE08A}
 .abh-icon-btn:disabled{opacity:1;cursor:default;pointer-events:none}
-.abh-icon-btn.abh-heart-watched:hover{background:#e05555;color:#fff}
 .abh-icon-btn.abh-icon-btn-danger:hover{background:#e05555;color:#fff}
 /* The tip hangs below the icon, free of the button's circle, so a tile's own
    overflow cannot swallow it. */
@@ -2596,6 +2595,142 @@ function abh_library_icon_css() {
 .abh-icon-btn:hover .abh-icon-tip,.abh-icon-btn:focus-visible .abh-icon-tip{opacity:1;visibility:visible;transform:translate(-50%,0)}
 CSS;
 }
+
+add_action(
+	'wp_footer',
+	function () {
+		if ( ! is_user_logged_in() || is_admin() ) {
+			return;
+		}
+		$ajax  = admin_url( 'admin-ajax.php' );
+		$nonce = wp_create_nonce( 'abh_library' );
+		?>
+<style id="abh-queue-full-css">
+<?php echo abh_library_icon_css(); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?>
+#abh-queue-full.abh-confirm{z-index:100100;overflow-y:auto;align-items:flex-start;padding:12px 12px max(12px,env(safe-area-inset-bottom,0px));}
+#abh-queue-full .abh-pill-btn{appearance:none;-webkit-appearance:none;display:inline-flex;align-items:center;gap:5px;margin:0;padding:5px 12px 5px 8px;border:1px solid rgba(255,255,255,.12);border-radius:20px;background:transparent;color:#9aa8b3;font:inherit;font-size:.78rem;font-weight:600;line-height:1.2;cursor:pointer;}
+#abh-queue-full .abh-confirm-card{max-width:34rem;margin:auto 0;}
+#abh-queue-full .abh-queue-full-list{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;list-style:none;margin:12px 0 0;padding:0;}
+#abh-queue-full .abh-queue-full-pick{display:flex;flex-direction:column;align-items:stretch;margin:0;padding:0;border:1px solid #d7e0e6;border-radius:10px;background:#fff;cursor:pointer;text-align:left;overflow:hidden;font:inherit;color:#2A4657;}
+#abh-queue-full .abh-queue-full-pick:hover,#abh-queue-full .abh-queue-full-pick:focus{border-color:#C98C28;outline:none;}
+#abh-queue-full .abh-queue-full-pick img{display:block;width:100%;aspect-ratio:2/3;object-fit:cover;background:#e7eef2;}
+#abh-queue-full .abh-queue-full-pick span{display:block;padding:6px 8px 8px;font-size:.78rem;font-weight:600;line-height:1.3;}
+#abh-queue-full .abh-queue-full-pick em{display:block;font-style:normal;font-weight:600;color:#C98C28;font-size:.72rem;margin-top:2px;}
+#abh-queue-full .abh-confirm-actions{display:flex;flex-wrap:wrap;gap:10px;justify-content:flex-end;margin-top:14px;}
+html[data-abh-theme="dark"] #abh-queue-full .abh-queue-full-pick{background:#1b2a34;border-color:rgba(201,140,40,.35);color:#eef4f8;}
+</style>
+<div id="abh-queue-full" class="abh-confirm" hidden>
+  <div class="abh-confirm-card" role="dialog" aria-modal="true" aria-labelledby="abh-queue-full-title">
+    <button type="button" class="abh-confirm-close" aria-label="Close">&times;</button>
+    <h2 id="abh-queue-full-title">Next up is full</h2>
+    <p>You already have six films in Next up. Move one to the Someday Stack to make room, or add this film there.</p>
+    <ul class="abh-queue-full-list"></ul>
+    <div class="abh-confirm-actions">
+      <button type="button" class="abh-pill-btn abh-queue-full-someday"><?php echo abh_library_action_icon( 'bookmark' ); ?><span>Someday Stack</span></button>
+      <button type="button" class="abh-confirm-cancel">Cancel</button>
+    </div>
+  </div>
+</div>
+<script>
+document.addEventListener("DOMContentLoaded", function () {
+  if (window.__abhQueueFullBound) return;
+  window.__abhQueueFullBound = true;
+  var ajax = <?php echo wp_json_encode( $ajax ); ?>;
+  var nonce = <?php echo wp_json_encode( $nonce ); ?>;
+  var queueFull = document.getElementById("abh-queue-full");
+  var queuePending = null;
+
+  function closeQueueFull() {
+    if (!queueFull) return;
+    queueFull.hidden = true;
+    document.body.style.overflow = "";
+    queuePending = null;
+  }
+
+  function queueSave(extra) {
+    if (!queuePending || !queuePending.tmdb) return;
+    var body = new URLSearchParams();
+    body.set("action", "abh_save_library");
+    body.set("nonce", nonce);
+    body.set("tmdb_id", queuePending.tmdb);
+    Object.keys(extra || {}).forEach(function (key) {
+      if (extra[key] === null || extra[key] === false || extra[key] === "") return;
+      body.set(key, String(extra[key]));
+    });
+    fetch(ajax, {
+      method: "POST",
+      credentials: "same-origin",
+      headers: { "Content-Type": "application/x-www-form-urlencoded; charset=UTF-8" },
+      body: body.toString()
+    }).then(function (res) { return res.json(); }).then(function (data) {
+      if (!data || !data.success || (data.data && data.data.queue_full)) return;
+      if (typeof window.abhPicksForgetMovie === "function") {
+        window.abhPicksForgetMovie(0, queuePending.tmdb || "");
+      }
+      var done = queuePending && queuePending.onSaved;
+      closeQueueFull();
+      if (typeof done === "function") done(data);
+    });
+  }
+
+  window.abhOpenQueueFull = function (items, tmdb, onSaved) {
+    if (!queueFull) return;
+    queuePending = { tmdb: tmdb || "", onSaved: onSaved };
+    var list = queueFull.querySelector(".abh-queue-full-list");
+    if (list) {
+      list.innerHTML = "";
+      (items || []).forEach(function (item) {
+        var li = document.createElement("li");
+        var btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "abh-queue-full-pick";
+        btn.setAttribute("data-entry-id", item && item.id ? String(item.id) : "");
+        if (item && item.poster) {
+          var img = document.createElement("img");
+          img.src = item.poster;
+          img.alt = item.label || item.title || "";
+          btn.appendChild(img);
+        }
+        var cap = document.createElement("span");
+        cap.appendChild(document.createTextNode(item && item.label ? item.label : "Movie"));
+        var hint = document.createElement("em");
+        hint.textContent = "Move to Someday Stack";
+        cap.appendChild(hint);
+        btn.appendChild(cap);
+        li.appendChild(btn);
+        list.appendChild(li);
+      });
+    }
+    queueFull.hidden = false;
+    document.body.style.overflow = "hidden";
+  };
+
+  if (queueFull) {
+    queueFull.addEventListener("click", function (e) {
+      if (e.target === queueFull || e.target.closest("#abh-queue-full .abh-confirm-close") || e.target.closest("#abh-queue-full .abh-confirm-cancel")) {
+        e.preventDefault();
+        closeQueueFull();
+        return;
+      }
+      var someday = e.target.closest(".abh-queue-full-someday");
+      if (someday) {
+        e.preventDefault();
+        queueSave({ watched: "0", queued: "0" });
+        return;
+      }
+      var pick = e.target.closest(".abh-queue-full-pick");
+      if (pick) {
+        e.preventDefault();
+        queueSave({ replace_id: pick.getAttribute("data-entry-id") || "" });
+      }
+    });
+  }
+});
+</script>
+		<?php
+	},
+	20
+);
 
 add_action( "wp_footer", function () {
 	if ( ! is_user_logged_in() ) {
@@ -2772,20 +2907,6 @@ body.single-movie .movie-page-columns,body.single-movie .movie-page-columns--fb-
 #abh-remove-confirm .abh-confirm-cancel:hover,#abh-remove-confirm .abh-confirm-cancel:focus{text-decoration:none!important;}
 #abh-remove-confirm .abh-confirm-ok{background:none;border:none;padding:0;color:#6b7c86;font-size:.95rem;font-weight:600;cursor:pointer;}
 #abh-remove-confirm .abh-confirm-ok:hover,#abh-remove-confirm .abh-confirm-ok:focus{color:#2A4657;text-decoration:underline;}
-/* Six picks and their posters make a card taller than a laptop viewport, and the
-   overlay is fixed with the page behind it frozen. Scroll the overlay from the
-   top -- the auto margins still centre the card when it does fit -- so Cancel
-   and Add to Someday Stack stay reachable on any screen. */
-#abh-queue-full.abh-confirm{overflow-y:auto;align-items:flex-start;padding:12px 12px max(12px,env(safe-area-inset-bottom,0px));}
-#abh-queue-full .abh-confirm-card{max-width:34rem;margin:auto 0;}
-#abh-queue-full .abh-queue-full-list{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;list-style:none;margin:12px 0 0;padding:0;}
-#abh-queue-full .abh-queue-full-pick{display:flex;flex-direction:column;align-items:stretch;margin:0;padding:0;border:1px solid #d7e0e6;border-radius:10px;background:#fff;cursor:pointer;text-align:left;overflow:hidden;font:inherit;color:#2A4657;}
-#abh-queue-full .abh-queue-full-pick:hover,#abh-queue-full .abh-queue-full-pick:focus{border-color:#C98C28;outline:none;}
-#abh-queue-full .abh-queue-full-pick img{display:block;width:100%;aspect-ratio:2/3;object-fit:cover;background:#e7eef2;}
-#abh-queue-full .abh-queue-full-pick span{display:block;padding:6px 8px 8px;font-size:.78rem;font-weight:600;line-height:1.3;}
-#abh-queue-full .abh-queue-full-pick em{display:block;font-style:normal;font-weight:600;color:#C98C28;font-size:.72rem;margin-top:2px;}
-#abh-queue-full .abh-confirm-actions{display:flex;flex-wrap:wrap;gap:10px;justify-content:flex-end;margin-top:14px;}
-html[data-abh-theme="dark"] #abh-queue-full .abh-queue-full-pick{background:#1b2a34;border-color:rgba(201,140,40,.35);color:#eef4f8;}
 </style>
 <div id="abh-remove-confirm" class="abh-confirm" hidden>
   <div class="abh-confirm-card" role="dialog" aria-modal="true" aria-labelledby="abh-remove-title">
@@ -2805,18 +2926,6 @@ html[data-abh-theme="dark"] #abh-queue-full .abh-queue-full-pick{background:#1b2
     <div class="abh-confirm-actions">
       <button type="button" class="abh-pill-btn abh-leave-queue-someday"><?php echo abh_library_action_icon( 'bookmark' ); ?><span>Someday Stack</span></button>
       <button type="button" class="abh-pill-btn abh-leave-queue-watched"><?php echo abh_library_action_icon( 'eye' ); ?><span>Watched</span></button>
-      <button type="button" class="abh-confirm-cancel">Cancel</button>
-    </div>
-  </div>
-</div>
-<div id="abh-queue-full" class="abh-confirm" hidden>
-  <div class="abh-confirm-card" role="dialog" aria-modal="true" aria-labelledby="abh-queue-full-title">
-    <button type="button" class="abh-confirm-close" aria-label="Close">&times;</button>
-    <h2 id="abh-queue-full-title">Next up is full</h2>
-    <p>You already have six films in Next up. Move one to the Someday Stack to make room, or add this film there.</p>
-    <ul class="abh-queue-full-list"></ul>
-    <div class="abh-confirm-actions">
-      <button type="button" class="abh-pill-btn abh-queue-full-someday"><?php echo abh_library_action_icon('bookmark'); ?><span>Someday Stack</span></button>
       <button type="button" class="abh-confirm-cancel">Cancel</button>
     </div>
   </div>
@@ -2887,40 +2996,6 @@ document.addEventListener("DOMContentLoaded", function () {
   var journalModal = document.getElementById("abh-library-journal-modal");
   var inlineJournal = document.querySelector(".movie-page-hero-journal form.abh-library-journal");
   var pendingBtn = null;
-  var queueFull = document.getElementById("abh-queue-full");
-  var queuePending = null;
-
-  function closeQueueFull() {
-    if (!queueFull) return;
-    queueFull.hidden = true;
-    document.body.style.overflow = "";
-    queuePending = null;
-  }
-
-  function queueSave(extra, onDone) {
-    if (!queuePending || !queuePending.tmdb) return;
-    var body = new URLSearchParams();
-    body.set("action", "abh_save_library");
-    body.set("nonce", nonce);
-    body.set("tmdb_id", queuePending.tmdb);
-    Object.keys(extra || {}).forEach(function (key) {
-      if (extra[key] === null || extra[key] === false || extra[key] === "") return;
-      body.set(key, String(extra[key]));
-    });
-    fetch(ajax, {
-      method: "POST",
-      credentials: "same-origin",
-      headers: { "Content-Type": "application/x-www-form-urlencoded; charset=UTF-8" },
-      body: body.toString()
-    }).then(function (res) { return res.json(); }).then(function (data) {
-      if (!data || !data.success || (data.data && data.data.queue_full)) return;
-      dropFromPicks(queuePending && queuePending.tmdb);
-      var done = queuePending && queuePending.onSaved;
-      closeQueueFull();
-      if (typeof done === "function") done(data);
-      else if (typeof onDone === "function") onDone(data);
-    });
-  }
 
   var leaveQueue = document.getElementById("abh-leave-queue");
   var leavePending = null;
@@ -2983,59 +3058,6 @@ document.addEventListener("DOMContentLoaded", function () {
       if (e.target.closest(".abh-leave-queue-watched")) {
         e.preventDefault();
         leaveQueueSave({ watched: "1", queued: "0" });
-      }
-    });
-  }
-
-  window.abhOpenQueueFull = function (items, tmdb, onSaved) {
-    if (!queueFull) return;
-    queuePending = { tmdb: tmdb || "", onSaved: onSaved };
-    var list = queueFull.querySelector(".abh-queue-full-list");
-    if (list) {
-      list.innerHTML = "";
-      (items || []).forEach(function (item) {
-        var li = document.createElement("li");
-        var btn = document.createElement("button");
-        btn.type = "button";
-        btn.className = "abh-queue-full-pick";
-        btn.setAttribute("data-entry-id", item && item.id ? String(item.id) : "");
-        if (item && item.poster) {
-          var img = document.createElement("img");
-          img.src = item.poster;
-          img.alt = item.label || item.title || "";
-          btn.appendChild(img);
-        }
-        var cap = document.createElement("span");
-        cap.appendChild(document.createTextNode(item && item.label ? item.label : "Movie"));
-        var hint = document.createElement("em");
-        hint.textContent = "Move to Someday Stack";
-        cap.appendChild(hint);
-        btn.appendChild(cap);
-        li.appendChild(btn);
-        list.appendChild(li);
-      });
-    }
-    queueFull.hidden = false;
-    document.body.style.overflow = "hidden";
-  };
-
-  if (queueFull) {
-    queueFull.addEventListener("click", function (e) {
-      if (e.target === queueFull || e.target.closest("#abh-queue-full .abh-confirm-close") || e.target.closest("#abh-queue-full .abh-confirm-cancel")) {
-        e.preventDefault();
-        closeQueueFull();
-        return;
-      }
-      var someday = e.target.closest(".abh-queue-full-someday");
-      if (someday) {
-        e.preventDefault();
-        queueSave({ watched: "0", queued: "0" });
-        return;
-      }
-      var pick = e.target.closest(".abh-queue-full-pick");
-      if (pick) {
-        e.preventDefault();
-        queueSave({ replace_id: pick.getAttribute("data-entry-id") || "" });
       }
     });
   }
@@ -4695,15 +4717,17 @@ add_action( "wp_footer", function () {
 #abh-conjure-modal[hidden]{display:none!important;}
 #abh-conjure-modal .abh-conjure-modal-card{position:relative;width:min(1120px,100%);margin:24px auto;padding:22px 22px 18px;border:1px solid rgba(201,140,40,.5);border-radius:16px;background:#13202a;box-shadow:0 24px 64px rgba(0,0,0,.55);}
 #abh-conjure-modal .abh-conjure-modal-card:focus{outline:none;}
-#abh-conjure-modal .abh-conjure-modal-close{position:absolute;top:10px;right:10px;z-index:2;width:36px;height:36px;margin:0;padding:0;border:0;border-radius:999px;background:rgba(11,22,32,.88);color:#eef4f8;font-size:1.4rem;line-height:1;cursor:pointer;}
-#abh-conjure-modal .abh-conjure-modal-close:hover,#abh-conjure-modal .abh-conjure-modal-close:focus{background:#162129;color:#F4C15A;outline:none;}
+#abh-conjure-modal .abh-conjure-modal-close{position:absolute;top:10px;right:10px;z-index:2;width:36px;height:36px;margin:0;padding:0;border:0;border-radius:999px;background:rgba(30,48,60,.88);color:#e8eff4;font-size:1.4rem;line-height:1;cursor:pointer;transition:background .2s,color .2s,transform .15s;}
+#abh-conjure-modal .abh-conjure-modal-close:hover,#abh-conjure-modal .abh-conjure-modal-close:focus-visible{background:#F4C15A;color:#1a2a35;transform:scale(1.08);outline:none;}
+#abh-conjure-modal .abh-conjure-modal-close:focus-visible{outline:2px solid #F4C15A;outline-offset:2px;}
 #abh-conjure-modal .abh-conjure-modal-stage{min-height:220px;padding:44px 0 0;}
 #abh-conjure-modal .abh-conjure{margin:0;}
 #abh-conjure-modal .abh-conjure-trailer{display:none;position:absolute;inset:0;z-index:6;margin:0;background:#000;border-radius:16px;overflow:hidden;}
 #abh-conjure-modal .abh-conjure-trailer-stage{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;container-type:size;}
 #abh-conjure-modal .abh-conjure-trailer iframe{position:relative;width:min(100cqw,calc(100cqh * 16 / 9));height:min(100cqh,calc(100cqw * 9 / 16));border:0;display:block;}
-#abh-conjure-modal .abh-conjure-trailer-close{position:absolute;top:8px;right:8px;z-index:2;width:36px;height:36px;margin:0;padding:0;border:0;border-radius:999px;background:rgba(11,22,32,.88);color:#eef4f8;font-size:1.4rem;line-height:1;cursor:pointer;}
-#abh-conjure-modal .abh-conjure-trailer-close:hover,#abh-conjure-modal .abh-conjure-trailer-close:focus{background:#162129;color:#F4C15A;outline:none;}
+#abh-conjure-modal .abh-conjure-trailer-close{position:absolute;top:8px;right:8px;z-index:2;width:36px;height:36px;margin:0;padding:0;border:0;border-radius:999px;background:rgba(30,48,60,.88);color:#e8eff4;font-size:1.4rem;line-height:1;cursor:pointer;transition:background .2s,color .2s,transform .15s;}
+#abh-conjure-modal .abh-conjure-trailer-close:hover,#abh-conjure-modal .abh-conjure-trailer-close:focus-visible{background:#F4C15A;color:#1a2a35;transform:scale(1.08);outline:none;}
+#abh-conjure-modal .abh-conjure-trailer-close:focus-visible{outline:2px solid #F4C15A;outline-offset:2px;}
 #abh-conjure-modal .abh-conjure-modal-card.is-playing-trailer .abh-conjure-modal-stage{opacity:0;pointer-events:none;}
 #abh-conjure-modal .abh-conjure-modal-card.is-playing-trailer .abh-taste-trailer{opacity:0!important;visibility:hidden!important;}
 .abh-conjure-nextup{appearance:none;position:absolute;top:6px;right:6px;z-index:5;display:flex;align-items:center;justify-content:center;width:30px;height:30px;margin:0;padding:0;border:1.5px solid rgba(244,193,90,.5);border-radius:6px;background:rgba(15,26,34,.82);color:#e8eff4;cursor:pointer;transition:background .14s,border-color .14s,opacity .14s;backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);}
@@ -5335,6 +5359,21 @@ function abhConjureBind(wrap, opts) {
         headers: { "Content-Type": "application/x-www-form-urlencoded; charset=UTF-8" },
         body: body.toString()
       }).then(function (r) { return r.json(); }).then(function (data) {
+        if (data && data.success && data.data && data.data.queue_full) {
+          nextupBtn.disabled = false;
+          nextupBtn.style.opacity = "";
+          if (window.abhOpenQueueFull) {
+            window.abhOpenQueueFull(data.data.items || [], nextupBtn.getAttribute("data-tmdb") || "", function () {
+              nextupBtn.disabled = true;
+              nextupBtn.innerHTML = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" aria-hidden="true"><path d="M6 12l4 4 8-8" stroke="#F4C15A" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+              nextupBtn.style.opacity = "1";
+              nextupBtn.style.borderColor = "#F4C15A";
+              nextupBtn.setAttribute("aria-label", "Added to Next Up");
+              nextupBtn.title = "Added to Next Up";
+            });
+          }
+          return;
+        }
         if (data && data.success) {
           nextupBtn.innerHTML = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" aria-hidden="true"><path d="M6 12l4 4 8-8" stroke="#F4C15A" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
           nextupBtn.style.opacity = "1";

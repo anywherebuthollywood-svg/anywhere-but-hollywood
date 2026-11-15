@@ -3947,15 +3947,41 @@ p.form-submit {
 .abh-lightbox-prev,
 .abh-lightbox-next {
   position: absolute;
-  border: 0 !important;
-  background: transparent !important;
-  box-shadow: none !important;
-  color: #fff !important;
+  border: 0;
+  border-radius: 50%;
+  background: rgba(30, 48, 60, 0.88);
+  box-shadow: none;
+  color: #e8eff4;
   cursor: pointer;
   appearance: none;
   -webkit-appearance: none;
-  outline: none !important;
   line-height: 1;
+  transition: background 0.2s, color 0.2s, transform 0.15s;
+}
+
+.abh-lightbox-close:hover,
+.abh-lightbox-close:focus-visible {
+  background: #F4C15A;
+  color: #1a2a35;
+  transform: scale(1.08);
+  outline: none;
+}
+
+.abh-lightbox-prev:hover,
+.abh-lightbox-next:hover,
+.abh-lightbox-prev:focus-visible,
+.abh-lightbox-next:focus-visible {
+  background: #F4C15A;
+  color: #1a2a35;
+  transform: translateY(-50%) scale(1.08);
+  outline: none;
+}
+
+.abh-lightbox-close:focus-visible,
+.abh-lightbox-prev:focus-visible,
+.abh-lightbox-next:focus-visible {
+  outline: 2px solid #F4C15A;
+  outline-offset: 2px;
 }
 
 .abh-lightbox-close {

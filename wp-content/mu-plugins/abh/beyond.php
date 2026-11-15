@@ -15,7 +15,7 @@ if ( ! defined( 'ABSPATH' ) ) {
  * still a way to watch a film, so that title is not being kept from anyone.
  */
 
-define( 'ABH_BEYOND_CACHE_VERSION', 14 );
+define( 'ABH_BEYOND_CACHE_VERSION', 15 );
 define( 'ABH_BEYOND_RAIL_LIMIT', 10 );
 define( 'ABH_BEYOND_PAGE_LIMIT', 4 );
 define( 'ABH_BEYOND_LIBRARY_LIMIT', 6 );
@@ -828,6 +828,83 @@ function abh_beyond_catalog_blocked_ids( $home, $cap = 80 ) {
 	return $out;
 }
 
+/**
+ * Fill leftover rail slots from the catalogue of geo-blocked films.
+ * Related/near neighbours stay first; these are the loose matches so a
+ * page is not left with an empty panel when nothing nearby qualifies.
+ *
+ * @param array<int,true> $seen
+ * @return array[]
+ */
+function abh_beyond_loose_fill( $tmdb, $home, $cards, $limit, $seen ) {
+	$limit = max( 1, min( ABH_BEYOND_RAIL_LIMIT, (int) $limit ) );
+	$cards = array_values( (array) $cards );
+	$seen  = (array) $seen;
+	$seen[ (int) $tmdb ] = true;
+	if ( count( $cards ) >= $limit ) {
+		return $cards;
+	}
+	$source_post = abh_beyond_movie_id( $tmdb );
+	$genres      = array();
+	if ( $source_post > 0 && function_exists( 'abh_movie_related_fingerprint' ) ) {
+		$fp = abh_movie_related_fingerprint( $source_post );
+		foreach ( ( isset( $fp['genres'] ) ? (array) $fp['genres'] : array() ) as $g ) {
+			$g = (string) $g;
+			if ( $g !== '' ) {
+				$genres[ $g ] = true;
+			}
+		}
+	}
+	$close = array();
+	$rest  = array();
+	foreach ( abh_beyond_catalog_blocked_ids( $home, 80 ) as $id ) {
+		if ( isset( $seen[ $id ] ) ) {
+			continue;
+		}
+		$movie_id = abh_beyond_movie_id( $id );
+		if ( $movie_id < 1 ) {
+			continue;
+		}
+		$row = abh_beyond_row_from_movie( $movie_id, $id );
+		$hit = 0;
+		if ( $genres && function_exists( 'abh_movie_related_fingerprint' ) ) {
+			$other = abh_movie_related_fingerprint( $movie_id );
+			foreach ( ( isset( $other['genres'] ) ? (array) $other['genres'] : array() ) as $g ) {
+				if ( isset( $genres[ (string) $g ] ) ) {
+					$hit++;
+				}
+			}
+		}
+		if ( $hit > 0 ) {
+			$close[] = array( $hit, $row );
+		} else {
+			$rest[] = $row;
+		}
+	}
+	usort(
+		$close,
+		static function ( $a, $b ) {
+			return (int) $b[0] <=> (int) $a[0];
+		}
+	);
+	foreach ( array_merge( array_column( $close, 1 ), $rest ) as $cand ) {
+		$id = isset( $cand['id'] ) ? (int) $cand['id'] : 0;
+		if ( $id < 1 || isset( $seen[ $id ] ) ) {
+			continue;
+		}
+		$seen[ $id ] = true;
+		$card        = abh_beyond_card_from_cand( $cand, $home );
+		if ( ! $card ) {
+			continue;
+		}
+		$cards[] = $card;
+		if ( count( $cards ) >= $limit ) {
+			break;
+		}
+	}
+	return $cards;
+}
+
 function abh_beyond_blocked_like( $tmdb, $home, $limit = ABH_BEYOND_RAIL_LIMIT ) {
 	$tmdb  = preg_match( '/^[0-9]+$/', (string) $tmdb ) ? (string) $tmdb : '';
 	$home  = function_exists( 'abh_offers_normalize_country' ) ? abh_offers_normalize_country( $home ) : strtoupper( (string) $home );
@@ -837,43 +914,46 @@ function abh_beyond_blocked_like( $tmdb, $home, $limit = ABH_BEYOND_RAIL_LIMIT )
 	}
 	$cache_key = abh_beyond_wtd_key( $home, $limit, $tmdb );
 	$cached    = get_transient( $cache_key );
-	if ( is_array( $cached ) ) {
+	// An empty array is a real cache hit, so a first pass that found nothing
+	// used to freeze the rail blank until the short TTL expired -- even when
+	// the similar-title pool had not been built yet.
+	if ( is_array( $cached ) && ( $cached || ! abh_beyond_has_more( $tmdb ) ) ) {
 		return $cached;
-	}
-
-	$cands = get_transient( abh_beyond_candidate_cache_key( $tmdb ) );
-	if ( ! is_array( $cands ) ) {
-		return array();
 	}
 
 	$out      = array();
 	$seen     = array( (int) $tmdb => true );
 	$prefetch = array();
-	// Discovery titles first. Catalog films already have provider snapshots, so
-	// a mixed walk hands the four slots to them whenever the similar titles
-	// have not been looked up yet -- which is why the rail read as a catalog
-	// sampler. Catalog films now only take slots the discovery pool leaves.
-	$pools    = abh_beyond_split_candidates( $cands );
-
-	foreach ( array( $pools['off'], $pools['on'] ) as $pool ) {
-		foreach ( $pool as $cand ) {
-			$id = isset( $cand['id'] ) ? (int) $cand['id'] : 0;
-			if ( $id < 1 || isset( $seen[ $id ] ) ) {
-				continue;
-			}
-			$seen[ $id ] = true;
-			if ( ! abh_beyond_has_snapshot( $id ) ) {
-				$prefetch[] = $id;
-				continue;
-			}
-			$card = abh_beyond_card_from_cand( $cand, $home );
-			if ( $card ) {
-				$out[] = $card;
-				if ( count( $out ) >= $limit ) {
-					break 2;
+	$cands    = get_transient( abh_beyond_candidate_cache_key( $tmdb ) );
+	if ( is_array( $cands ) ) {
+		// Discovery titles first. Catalog films already have provider snapshots, so
+		// a mixed walk hands the four slots to them whenever the similar titles
+		// have not been looked up yet -- which is why the rail read as a catalog
+		// sampler. Catalog films now only take slots the discovery pool leaves.
+		$pools = abh_beyond_split_candidates( $cands );
+		foreach ( array( $pools['off'], $pools['on'] ) as $pool ) {
+			foreach ( $pool as $cand ) {
+				$id = isset( $cand['id'] ) ? (int) $cand['id'] : 0;
+				if ( $id < 1 || isset( $seen[ $id ] ) ) {
+					continue;
+				}
+				$seen[ $id ] = true;
+				if ( ! abh_beyond_has_snapshot( $id ) ) {
+					$prefetch[] = $id;
+					continue;
+				}
+				$card = abh_beyond_card_from_cand( $cand, $home );
+				if ( $card ) {
+					$out[] = $card;
+					if ( count( $out ) >= $limit ) {
+						break 2;
+					}
 				}
 			}
 		}
+	}
+	if ( count( $out ) < $limit ) {
+		$out = abh_beyond_loose_fill( $tmdb, $home, $out, $limit, $seen );
 	}
 	if ( $prefetch ) {
 		// Part of the pool has never been pulled, so this list is provisional:
@@ -881,6 +961,9 @@ function abh_beyond_blocked_like( $tmdb, $home, $limit = ABH_BEYOND_RAIL_LIMIT )
 		abh_beyond_store_rail( $tmdb, $home, $limit, $out );
 		abh_beyond_kick( $tmdb, $prefetch );
 		return $out;
+	}
+	if ( ! is_array( $cands ) ) {
+		abh_beyond_kick( $tmdb );
 	}
 
 	abh_beyond_store_rail( $tmdb, $home, $limit, $out );
@@ -968,14 +1051,17 @@ function abh_beyond_markup( $beyond ) {
 	$cards = ( isset( $beyond['blocked'] ) && is_array( $beyond['blocked'] ) )
 		? array_slice( $beyond['blocked'], 0, ABH_BEYOND_PAGE_LIMIT )
 		: array();
-	$tmdb  = isset( $beyond['tmdb'] ) ? preg_replace( '/[^0-9]/', '', (string) $beyond['tmdb'] ) : '';
-	$html  = '<div class="abh-beyond"';
+	$tmdb    = isset( $beyond['tmdb'] ) ? preg_replace( '/[^0-9]/', '', (string) $beyond['tmdb'] ) : '';
+	$pending = false;
+	$html    = '<div class="abh-beyond"';
 	if ( $tmdb !== '' ) {
 		$html .= ' data-tmdb="' . esc_attr( $tmdb ) . '" data-ajax="' . esc_url( admin_url( 'admin-ajax.php' ) ) . '" data-nonce="' . esc_attr( wp_create_nonce( 'abh_beyond_rail' ) ) . '"';
-		// A rail short of four asks for the rest after paint; an empty rail and a
-		// three-card rail need the same follow-up. Once the pool is exhausted
-		// there is nothing left to ask for, so the request is not repeated.
-		if ( count( $cards ) < ABH_BEYOND_PAGE_LIMIT && abh_beyond_has_more( $tmdb ) ) {
+		// A rail short of four asks for the rest after paint. Loose catalogue
+		// fills still ask once the similar-title pool has not been built, so a
+		// closer neighbour can replace them.
+		$pool_ready = is_array( get_transient( abh_beyond_candidate_cache_key( $tmdb ) ) );
+		$pending    = ( count( $cards ) < ABH_BEYOND_PAGE_LIMIT && abh_beyond_has_more( $tmdb ) ) || ! $pool_ready;
+		if ( $pending ) {
 			$html .= ' data-pending="1"';
 		}
 	}
@@ -984,7 +1070,7 @@ function abh_beyond_markup( $beyond ) {
 	$html .= '<p class="abh-justwatch-empty">Related movies only streaming in other territories</p>';
 	if ( $cards ) {
 		$html .= abh_beyond_blocked_markup( $cards );
-	} elseif ( $tmdb !== '' ) {
+	} elseif ( $pending ) {
 		$html .= '<div class="abh-beyond-wait" role="status">';
 		$html .= '<div class="abh-beyond-bar" aria-hidden="true"><span></span></div>';
 		$html .= '<p class="abh-beyond-wait-copy">Looking for matches&hellip;</p>';
@@ -1123,6 +1209,9 @@ function abh_beyond_cards_from_candidates( $tmdb, $cands, $home, $limit, $refres
 				}
 			}
 		}
+	}
+	if ( count( $out ) < $limit ) {
+		$out = abh_beyond_loose_fill( $tmdb, $home, $out, $limit, $seen );
 	}
 	return $out;
 }
@@ -1344,9 +1433,6 @@ function abh_beyond_ensure_script() {
           headers: { "Content-Type": "application/x-www-form-urlencoded; charset=UTF-8" },
           body: body.toString()
         }).then(function (res) { return res.json(); }).then(function (data) {
-          box.removeAttribute("aria-busy");
-          var wait = box.querySelector(".abh-beyond-wait");
-          if (wait) wait.remove();
           var pack = data && data.success && data.data ? data.data : null;
           if (pack && pack.html) {
             // A rail that rendered short is topped up here, so replace the list
@@ -1358,16 +1444,28 @@ function abh_beyond_ensure_script() {
               box.insertAdjacentHTML("beforeend", pack.html);
             }
           }
+          var cards = box.querySelectorAll(".abh-beyond-mlt-card").length;
+          if (cards) {
+            var wait = box.querySelector(".abh-beyond-wait");
+            if (wait) wait.remove();
+            box.removeAttribute("aria-busy");
+          }
           // The pool ran dry short of four but TMDB has another page: ask again
           // rather than leave the row at three. Capped so a film with no
           // geo-blocked neighbours cannot keep the request going.
-          var cards = box.querySelectorAll(".abh-beyond-mlt-card").length;
           if (pack && pack.more && cards < 4 && tries < 3) {
             setTimeout(ask, 2500);
             return;
           }
+          box.removeAttribute("aria-busy");
           box.removeAttribute("data-pending");
+          var wait = box.querySelector(".abh-beyond-wait");
+          if (wait) wait.remove();
         }).catch(function () {
+          if (tries < 3) {
+            setTimeout(ask, 2500);
+            return;
+          }
           box.removeAttribute("aria-busy");
           box.removeAttribute("data-pending");
           var wait = box.querySelector(".abh-beyond-wait");

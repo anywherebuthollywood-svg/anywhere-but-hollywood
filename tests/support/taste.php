@@ -66,6 +66,12 @@ function abh_taste_test_reset( $user_id ) {
 		abh_taste_forget( $user_id );
 	}
 	delete_user_meta( $user_id, 'abh_taste_hidden' );
+	delete_user_meta( $user_id, 'abh_taste_seen' );
+	delete_user_meta( $user_id, 'abh_taste_undo' );
+	delete_user_meta( $user_id, 'abh_taste_seed_slot' );
+	if ( function_exists( 'abh_taste_desk_meta_key' ) ) {
+		delete_user_meta( $user_id, abh_taste_desk_meta_key() );
+	}
 }
 
 /**

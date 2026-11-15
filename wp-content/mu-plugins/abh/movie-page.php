@@ -1278,10 +1278,10 @@ body.single-movie .movie-page-hero .poster-hero.is-playing img,body.single-movie
 .abh-movie-vibes{display:flex;flex-wrap:wrap;gap:6px;margin:12px 0 0;padding:0}
 .abh-movie-vibes .abh-conjure-pill{position:static;left:auto;top:auto;transform:none;display:inline-flex;align-items:center;border:1.5px solid rgba(244,193,90,.45);background:transparent;color:#F4C15A;font-size:.72rem;font-weight:600;padding:5px 12px;border-radius:18px;line-height:1;white-space:nowrap;text-decoration:none;cursor:pointer}
 .abh-movie-vibes .abh-conjure-pill:hover{border-color:#F4C15A;background:rgba(244,193,90,.12);color:#F4C15A}
-.movie-trailer-float{position:absolute;right:8px;top:8px;z-index:6;display:inline-flex;align-items:center;justify-content:center;width:34px;height:34px;margin:0;padding:0;border:1px solid rgba(244,193,90,.55);border-radius:999px;background:rgba(11,22,32,.92);color:#F4C15A;cursor:pointer;pointer-events:auto}
+.movie-trailer-float{position:absolute;right:8px;top:8px;z-index:6;display:inline-flex;align-items:center;justify-content:center;width:34px;height:34px;margin:0;padding:0;border:0;border-radius:999px;background:rgba(30,48,60,.88);color:#e8eff4;cursor:pointer;pointer-events:auto;transition:background .2s,color .2s,transform .15s}
 .movie-trailer-float svg{display:block;width:19px;height:19px}
-.movie-trailer-float:hover,.movie-trailer-float:focus-visible{background:rgba(11,22,32,.95)}
-.movie-trailer-float:focus{outline:2px solid #F4C15A!important;outline-offset:2px}
+.movie-trailer-float:hover,.movie-trailer-float:focus-visible{background:#F4C15A;color:#1a2a35;transform:scale(1.08)}
+.movie-trailer-float:focus-visible{outline:2px solid #F4C15A;outline-offset:2px}
 .poster-hero.is-playing.is-floating .movie-trailer-float{right:6px;top:6px;width:26px;height:26px;opacity:.88}
 .poster-hero.is-playing.is-floating .movie-trailer-float svg{width:16px;height:16px}
 .poster-hero.is-playing.is-floating .movie-trailer-float:hover,.poster-hero.is-playing.is-floating .movie-trailer-float:focus-visible{opacity:1}
@@ -1300,12 +1300,13 @@ add_action(
 			return;
 		}
 		echo '<style id="abh-trailer-playing">';
-		echo '.abh-trailer-lightbox{position:fixed;inset:0;z-index:100080;display:flex;align-items:center;justify-content:center;padding:24px;background:rgba(6,12,16,.84)}';
+		echo '.abh-trailer-lightbox{position:fixed;inset:0;z-index:100110;display:flex;align-items:center;justify-content:center;padding:24px;background:rgba(6,12,16,.84)}';
 		echo '.abh-trailer-lightbox[hidden]{display:none!important}';
 		echo '.abh-trailer-lightbox-card{position:relative;width:min(960px,92vw);aspect-ratio:16/9;background:#000;border-radius:12px;overflow:hidden;box-shadow:0 24px 64px rgba(0,0,0,.55)}';
 		echo '.abh-trailer-lightbox-stage,.abh-trailer-lightbox-card .movie-trailer-frame{position:absolute;inset:0;width:100%;height:100%;border:0;display:block}';
-		echo '.abh-trailer-lightbox-close{position:absolute;top:8px;right:8px;z-index:2;width:36px;height:36px;margin:0;padding:0;border:0;border-radius:999px;background:rgba(11,22,32,.88);color:#fff;font-size:1.4rem;line-height:1;cursor:pointer}';
-		echo '.abh-trailer-lightbox-close:hover,.abh-trailer-lightbox-close:focus{background:#162129;color:#F4C15A;outline:none}';
+		echo '.abh-trailer-lightbox-close{position:absolute;top:8px;right:8px;z-index:2;width:36px;height:36px;margin:0;padding:0;border:0;border-radius:999px;background:rgba(30,48,60,.88);color:#e8eff4;font-size:1.4rem;line-height:1;cursor:pointer;transition:background .2s,color .2s,transform .15s}';
+		echo '.abh-trailer-lightbox-close:hover,.abh-trailer-lightbox-close:focus-visible{background:#F4C15A;color:#1a2a35;transform:scale(1.08);outline:none}';
+		echo '.abh-trailer-lightbox-close:focus-visible{outline:2px solid #F4C15A;outline-offset:2px}';
 		echo '</style>';
 	},
 	200
