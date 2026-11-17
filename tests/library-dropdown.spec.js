@@ -41,10 +41,9 @@ async function openWriteup(page, index = 0) {
 }
 
 async function addToSomeday(page) {
-  await page.getByRole('button', { name: 'Someday Stack', exact: true }).click();
-  // The film page answers with where the film landed, not an acknowledgement:
-  // one link per shelf, so the state is readable without leaving the writeup.
-  await expect(page.getByRole('link', { name: 'In Someday Stack' })).toBeVisible({ timeout: 15_000 });
+  const btn = page.locator('.movie-page-hero-journal-place').getByRole('button', { name: 'Someday', exact: true });
+  await btn.click();
+  await expect(btn).toHaveClass(/abh-icon-btn-active/, { timeout: 15_000 });
 }
 
 // The header box is one control with two datasets: Catalog suggests TMDB results,
@@ -71,7 +70,7 @@ test.describe('header library search', () => {
     wp('reset');
   });
 
-  test('the search scope and library sort dropdowns close on an outside click', async ({ page }) => {
+  test('the search scope dropdown closes on an outside click', async ({ page }) => {
     await signIn(page, MEMBER);
     await page.goto('/library/');
 
@@ -92,15 +91,6 @@ test.describe('header library search', () => {
       await outside.click();
     }
     await expect(mode).toHaveJSProperty('open', false);
-
-    // Reload so the compact search sheet does not cover the library toolbar.
-    // Someday Stack keeps a sort menu; the Next Up shelf does not.
-    await page.goto('/library/?unwatched=1');
-    const sort = page.locator('.library-sort-menu');
-    await sort.locator('summary').click();
-    await expect(sort).toHaveJSProperty('open', true);
-    await page.locator('.header-library-invite input[type="search"]').click();
-    await expect(sort).toHaveJSProperty('open', false);
   });
 
   test('Someday Stack mode suggests unwatched entries and opens the film', async ({ page }) => {

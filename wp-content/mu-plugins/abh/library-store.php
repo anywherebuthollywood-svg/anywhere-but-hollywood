@@ -476,10 +476,12 @@ function abh_library_row_loved( $row ) {
 	if ( ! is_array( $row ) ) {
 		return false;
 	}
-	if ( ! empty( $row['loved'] ) ) {
-		return true;
+	// Love is a watched heart. Someday Stack is unwatched, so the two cannot
+	// light at once even if an older row still carries a rating or loved flag.
+	if ( abh_library_row_watched( $row ) !== 1 ) {
+		return false;
 	}
-	return isset( $row['rating'] ) && (float) $row['rating'] >= 4;
+	return ! empty( $row['loved'] );
 }
 
 function abh_library_row_has_journal( $row ) {
@@ -1111,6 +1113,9 @@ function abh_library_save( $user_id, $data ) {
 	$loved = array_key_exists( 'loved', $data )
 		? ( ! empty( $data['loved'] ) ? 1 : 0 )
 		: ( $existing && function_exists( 'abh_library_row_loved' ) && abh_library_row_loved( $existing ) ? 1 : 0 );
+	if ( $watched !== 1 ) {
+		$loved = 0;
+	}
 	$was_queued = $existing && function_exists( 'abh_library_row_queued' ) && abh_library_row_queued( $existing );
 	if ( array_key_exists( 'queue_pos', $data ) ) {
 		$queue_pos = (int) $data['queue_pos'];
@@ -1203,6 +1208,10 @@ function abh_library_save( $user_id, $data ) {
 		&& ( ! function_exists( 'abh_library_row_queued' ) || ! abh_library_row_queued( $existing ) );
 	$now_someday = ( $watched === 0 ) && ! $queued;
 	if ( $existing && $now_someday && ! $was_someday ) {
+		$row['created_at'] = $now;
+	}
+	$was_watched = $existing && (int) abh_library_row_watched( $existing ) === 1;
+	if ( $existing && $watched === 1 && ! $was_watched ) {
 		$row['created_at'] = $now;
 	}
 	if ( $picked_viewing_notes ) {
@@ -1549,7 +1558,14 @@ function abh_library_query( $args = array() ) {
 	if ( $args['watched'] === '1' ) {
 		$where[] = 'l.watched = 1';
 	} elseif ( $args['watched'] === 'unwatched' || $args['watched'] === '0' ) {
-		$where[] = 'l.watched = 0 AND l.queued = 0';
+		// Someday Stack is unwatched and unqueued. A search from that page
+		// also looks in Next Up: those films are still unwatched, they just
+		// already have a queue slot, and hiding them made the search look empty.
+		if ( trim( (string) $args['q'] ) !== '' ) {
+			$where[] = '(l.watched IS NULL OR l.watched = 0)';
+		} else {
+			$where[] = 'l.watched = 0 AND l.queued = 0';
+		}
 	} elseif ( $args['watched'] === 'saved' ) {
 		$where[] = 'l.queued = 1';
 	} elseif ( $args['watched'] === 'favorites' ) {
@@ -1580,7 +1596,11 @@ function abh_library_query( $args = array() ) {
 		$vals[]  = '%' . $wpdb->esc_like( $q ) . '%';
 	}
 	$sql_where = ' WHERE ' . implode( ' AND ', $where );
-	$total     = (int) $wpdb->get_var( $wpdb->prepare( 'SELECT COUNT(DISTINCT l.id)' . $join . $sql_where, $vals ) );
+	$skip_count = ( $sort === 'random' && empty( $args['count_only'] ) );
+	$total      = 0;
+	if ( ! $skip_count ) {
+		$total = (int) $wpdb->get_var( $wpdb->prepare( 'SELECT COUNT(DISTINCT l.id)' . $join . $sql_where, $vals ) );
+	}
 	if ( ! empty( $args['count_only'] ) ) {
 		return array(
 			'items' => array(),
@@ -1592,11 +1612,11 @@ function abh_library_query( $args = array() ) {
 	$order = 'l.created_at DESC';
 	$sort  = $args['sort'];
 	if ( $sort === 'alpha-a-z' || $sort === 'alpha-z-a' ) {
-		$join .= " LEFT JOIN {$wpdb->postmeta} st ON st.post_id = l.movie_post_id AND st.meta_key = 'cf_movie_name'";
-		$order = $sort === 'alpha-z-a' ? 'st.meta_value DESC' : 'st.meta_value ASC';
+		$dir   = $sort === 'alpha-z-a' ? 'DESC' : 'ASC';
+		$order = "(SELECT st.meta_value FROM {$wpdb->postmeta} st WHERE st.post_id = l.movie_post_id AND st.meta_key = 'cf_movie_name' LIMIT 1) {$dir}, l.id {$dir}";
 	} elseif ( $sort === 'release-date-down' || $sort === 'release-date-up' ) {
-		$join .= " LEFT JOIN {$wpdb->postmeta} sd ON sd.post_id = l.movie_post_id AND sd.meta_key = 'cf_release_date'";
-		$order = $sort === 'release-date-up' ? 'sd.meta_value ASC' : 'sd.meta_value DESC';
+		$dir   = $sort === 'release-date-up' ? 'ASC' : 'DESC';
+		$order = "COALESCE((SELECT sd.meta_value FROM {$wpdb->postmeta} sd WHERE sd.post_id = l.movie_post_id AND sd.meta_key = 'cf_release_date' LIMIT 1),(SELECT sy.meta_value FROM {$wpdb->postmeta} sy WHERE sy.post_id = l.movie_post_id AND sy.meta_key = 'cf_release_year' LIMIT 1)) {$dir}, l.id {$dir}";
 	} elseif ( $sort === 'watched-down' || $sort === 'watched-up' ) {
 		$undated = "CASE WHEN l.watched = 0 OR l.watched_at IS NULL OR l.watched_at = '' OR l.watched_at = '0000-00-00' THEN 1 ELSE 0 END ASC";
 		$order   = $sort === 'watched-up'
@@ -1610,23 +1630,53 @@ function abh_library_query( $args = array() ) {
 		$order = ( $sort === 'updated-up' )
 			? 'l.updated_at ASC, l.id ASC'
 			: 'l.updated_at DESC, l.id DESC';
-	} elseif ( $sort === 'random' ) {
-		$order = 'RAND()';
 	} elseif ( $sort === 'queue' ) {
 		$order = 'l.queue_pos ASC, l.created_at DESC, l.id DESC';
 	}
 	$offset = $args['offset'] !== null ? (int) $args['offset'] : ( $args['page'] - 1 ) * $args['per_page'];
-	$ids    = $wpdb->get_col(
-		$wpdb->prepare(
-			'SELECT DISTINCT l.id' . $join . $sql_where . ' ORDER BY ' . $order . ' LIMIT %d OFFSET %d',
-			array_merge( $vals, array( $args['per_page'], $offset ) )
-		)
-	);
+	if ( $sort === 'random' ) {
+		$pool = $wpdb->get_col( $wpdb->prepare( 'SELECT l.id' . $join . $sql_where, $vals ) );
+		$pool = array_map( 'intval', (array) $pool );
+		shuffle( $pool );
+		$total = count( $pool );
+		$ids   = array_slice( $pool, $offset, $args['per_page'] );
+	} else {
+		$ids = $wpdb->get_col(
+			$wpdb->prepare(
+				'SELECT l.id' . $join . $sql_where . ' ORDER BY ' . $order . ' LIMIT %d OFFSET %d',
+				array_merge( $vals, array( $args['per_page'], $offset ) )
+			)
+		);
+	}
+	$ids   = array_values( array_filter( array_map( 'intval', (array) $ids ) ) );
 	$items = array();
-	foreach ( (array) $ids as $id ) {
-		$item = abh_library_enrich( abh_library_get( (int) $id ) );
-		if ( $item ) {
-			$items[] = $item;
+	if ( $ids ) {
+		$raw = $wpdb->get_results(
+			'SELECT * FROM ' . abh_library_table() . ' WHERE id IN (' . implode( ',', $ids ) . ')',
+			ARRAY_A
+		);
+		$by = array();
+		foreach ( (array) $raw as $row ) {
+			$by[ (int) $row['id'] ] = $row;
+		}
+		$post_ids = array();
+		foreach ( $ids as $id ) {
+			if ( ! empty( $by[ $id ]['movie_post_id'] ) ) {
+				$post_ids[] = (int) $by[ $id ]['movie_post_id'];
+			}
+		}
+		$post_ids = array_values( array_unique( array_filter( $post_ids ) ) );
+		if ( $post_ids && function_exists( '_prime_post_caches' ) ) {
+			_prime_post_caches( $post_ids, false, true );
+		}
+		foreach ( $ids as $id ) {
+			if ( empty( $by[ $id ] ) ) {
+				continue;
+			}
+			$item = abh_library_enrich( $by[ $id ] );
+			if ( $item ) {
+				$items[] = $item;
+			}
 		}
 	}
 	return array(
@@ -1651,13 +1701,14 @@ function abh_library_entry_list_offset( $row, $list ) {
 	$id      = (int) $row['id'];
 	$created = isset( $row['created_at'] ) ? (string) $row['created_at'] : '';
 	$dated   = abh_library_watch_date_sql();
-	if ( $list === 'watched' ) {
+	if ( $list === 'watched' || $list === 'loved' ) {
+		$scope = $list === 'loved' ? 'watched = 1 AND loved = 1' : 'watched = 1';
 		$at = isset( $row['watched_at'] ) ? (string) $row['watched_at'] : '';
 		$has_date = $at !== '' && $at !== '0000-00-00' && $at !== '0000-00-00 00:00:00';
 		if ( $has_date ) {
 			return (int) $wpdb->get_var(
 				$wpdb->prepare(
-					"SELECT COUNT(*) FROM {$table} WHERE user_id = %d AND watched = 1 AND id != %d AND {$dated} AND (watched_at > %s OR (watched_at = %s AND created_at > %s) OR (watched_at = %s AND created_at = %s AND id > %d))",
+					"SELECT COUNT(*) FROM {$table} WHERE user_id = %d AND {$scope} AND id != %d AND {$dated} AND (watched_at > %s OR (watched_at = %s AND created_at > %s) OR (watched_at = %s AND created_at = %s AND id > %d))",
 					$user_id,
 					$id,
 					$at,
@@ -1671,17 +1722,18 @@ function abh_library_entry_list_offset( $row, $list ) {
 		}
 		$dated_n = (int) $wpdb->get_var(
 			$wpdb->prepare(
-				"SELECT COUNT(*) FROM {$table} WHERE user_id = %d AND watched = 1 AND {$dated}",
+				"SELECT COUNT(*) FROM {$table} WHERE user_id = %d AND {$scope} AND {$dated}",
 				$user_id
 			)
 		);
+		$updated = isset( $row['updated_at'] ) ? (string) $row['updated_at'] : $created;
 		$undated = (int) $wpdb->get_var(
 			$wpdb->prepare(
-				"SELECT COUNT(*) FROM {$table} WHERE user_id = %d AND watched = 1 AND id != %d AND NOT {$dated} AND (created_at > %s OR (created_at = %s AND id > %d))",
+				"SELECT COUNT(*) FROM {$table} WHERE user_id = %d AND {$scope} AND id != %d AND NOT {$dated} AND (updated_at > %s OR (updated_at = %s AND id > %d))",
 				$user_id,
 				$id,
-				$created,
-				$created,
+				$updated,
+				$updated,
 				$id
 			)
 		);

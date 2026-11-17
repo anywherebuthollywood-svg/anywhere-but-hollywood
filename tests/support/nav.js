@@ -141,11 +141,7 @@ async function expectLibraryNav(page, href = 'library') {
     );
     return;
   }
-  // The member's Library link sits at the end of the gold pill, where the
-  // account trigger used to be. It is the single library hop in the header.
-  await expect(
-    page.locator('.header-library-invite-watchlist')
-  ).toHaveAttribute('href', /\/library\/?(\?|$)/);
+  await expect(page.locator('.header-library-invite-watchlist')).toHaveCount(0);
 }
 
 async function openDrawer(page) {
@@ -188,8 +184,7 @@ async function openMyLibrary(page) {
   const invite = page.locator('.header-library-invite');
   if (await invite.count()) {
     if (await invite.evaluate((el) => el.classList.contains('is-logged-in'))) {
-      // The member's Library link holds the end of the gold pill.
-      await invite.locator('.header-library-invite-watchlist').click();
+      await page.goto('/library/');
       return;
     }
     await invite.locator('.header-library-invite-signin').click();

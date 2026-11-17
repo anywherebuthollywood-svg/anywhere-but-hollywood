@@ -41,19 +41,16 @@ async function openWriteup(page, index = 0) {
 }
 
 async function addWatched(page) {
-  // The writeup answers in place — the quick add files the film and reloads the
-  // page with the journal sheet already saying "In Next Up" — so the rating is
-  // taken in the hero rather than in a popup on the shelf.
-  await page.getByRole('button', { name: 'Next Up', exact: true }).click();
-  await expect(page.getByRole('link', { name: 'In Next Up' })).toBeVisible({ timeout: 15_000 });
+  const someday = page.locator('.movie-page-hero-journal-place').getByRole('button', { name: 'Someday', exact: true });
+  await someday.click();
+  await expect(someday).toHaveClass(/abh-icon-btn-active/, { timeout: 15_000 });
   const sheet = page.locator('.movie-page-hero-journal');
-  await sheet.locator('.movie-page-hero-journal-edit').click();
-  await sheet.locator('label.abh-library-watched').click();
+  await sheet.locator('.movie-page-hero-journal-open').click();
+  await expect(sheet.locator('.movie-page-hero-journal-editor')).toBeVisible();
   await tap(sheet.getByRole('radio', { name: '1 star', exact: true }));
   await sheet.getByRole('button', { name: 'Today' }).click();
   await sheet.locator('button[type="submit"]').click();
-  await page.waitForLoadState('networkidle', { timeout: 15_000 }).catch(() => {});
-  await expect(sheet.locator('.movie-page-hero-journal-view')).toBeVisible({ timeout: 15_000 });
+  await expect(sheet.locator('.movie-page-hero-journal-editor')).toBeHidden({ timeout: 15_000 });
   // Every caller here wants the shelf next.
   await page.goto('/library/');
 }
@@ -152,7 +149,7 @@ test.describe('header chrome as a member', { tag: '@local' }, () => {
     wp('reset');
   });
 
-  test('the masthead carries the account menu and the invite carries My Movies', async ({ page }) => {
+  test('the masthead carries the account menu beside search', async ({ page }) => {
     await signIn(page, MEMBER);
     await page.goto('/');
     const invite = page.locator('.header-library-invite');
@@ -163,25 +160,48 @@ test.describe('header chrome as a member', { tag: '@local' }, () => {
     const account = page.locator('.header-library-invite .header-account-menu');
     await expect(account.locator('summary')).toHaveAttribute('aria-label', 'Account menu for Play Member');
     await expect(account.locator('.header-account-name')).toBeHidden();
-    // The shelves stay out of the masthead menu now that the gold pill and the
-    // library's own view toggle carry them.
+    // The shelves stay out of the masthead menu; loop nav carries them.
     await expect(account.locator('a').filter({ hasText: /^(Library|Log)$/ })).toHaveCount(0);
-    const watchlist = invite.locator('.header-library-invite-watchlist');
-    await expect(watchlist).toBeVisible();
-    await expect(watchlist).toHaveText('My Movies');
+    await expect(invite.locator('.header-library-invite-watchlist')).toHaveCount(0);
     await expect(invite.getByRole('button', { name: 'Picks' })).toHaveCount(0);
     await expect(page.locator('.abh-header-banner')).toHaveCount(0);
     await expect(page.locator('.header-promo-area')).toBeVisible();
-    await expect(page.locator('.abh-shelf-picks-cta')).toHaveText('Picks for me');
-    await expect(page.locator('.abh-shelf-conjure-cta')).toHaveText('Conjure');
-    await expect(page.locator('.abh-shelf-conjure-cta')).toHaveAttribute('data-abh-open-conjure', '1');
+    const loopNav = page.locator('.abh-header-loop-nav');
+    await expect(loopNav.locator('.abh-header-picks-cta')).toHaveText('Picks for me');
+    await expect(loopNav.locator('.abh-header-picks-cta')).toHaveAttribute('data-abh-open-picks', '1');
+    await expect(loopNav.locator('.abh-loop-nav-someday')).toHaveText('Someday Stack');
+    await expect(loopNav.locator('.abh-header-conjure-cta')).toHaveText('Conjure');
+    await expect(loopNav.locator('.abh-header-conjure-cta')).toHaveAttribute('data-abh-open-conjure', '1');
+    await expect(loopNav.locator('.abh-loop-nav-nextup')).toHaveText('Next Up');
+    await expect(loopNav.locator('.abh-loop-nav-nextup')).toHaveAttribute('data-abh-open-nextup', '1');
+    await loopNav.locator('.abh-loop-nav-nextup').click();
+    await expect(page.locator('#abh-nextup-modal')).toBeVisible();
+    await expect(page.locator('#abh-nextup-modal .abh-shelf.is-modal')).toBeVisible();
+    await page.locator('#abh-nextup-modal .abh-nextup-modal-close').click();
+    await expect(page.locator('#abh-nextup-modal')).toBeHidden();
+    await expect(loopNav.locator('.abh-loop-nav-watched')).toHaveText('Saw it');
+    await expect(loopNav.locator('.abh-loop-nav-loved')).toHaveText('Loved it');
+    await expect(loopNav.locator('.abh-loop-nav-journal')).toHaveText('Journal');
+    await expect(loopNav.locator('.abh-loop-nav-pinboard')).toHaveText('Pinboard');
+    const rail = page.locator('.abh-shelf.is-home .abh-shelf-home-rail');
+    await expect(rail.locator('.abh-shelf-rail-watched')).toBeVisible();
+    await expect(rail.locator('.abh-shelf-rail-watched')).toHaveAttribute('href', /watched=1/);
+    await expect(rail.locator('.abh-shelf-rail-someday')).toBeVisible();
+    await expect(rail.locator('.abh-shelf-rail-someday')).toHaveAttribute('href', /unwatched=1/);
+    await expect(rail.locator('.abh-shelf-rail-count')).toHaveCount(2);
+    await expect(rail.locator('[data-abh-open-picks]')).toHaveCount(0);
+    await expect(page.locator('.abh-shelf.is-home')).toHaveClass(/is-picks/);
+    await loopNav.locator('.abh-header-picks-cta').click();
+    await expect(page.locator('#abh-picks-modal')).toBeVisible();
+    await page.locator('#abh-picks-modal .abh-picks-modal-close').click();
+    await expect(page.locator('#abh-picks-modal')).toBeHidden();
     await expect(page.locator('.abh-front-picks')).toHaveCount(0);
     await expect(invite.locator('strong')).toHaveCount(0);
     await expect(invite.locator('.abh-browse-nav')).toHaveCount(0);
-    await expect(invite.locator('.header-library-invite-sep-account + .header-library-invite-watchlist')).toHaveCount(1);
+    await expect(invite.locator('.header-library-invite-sep-account + .header-account-menu')).toHaveCount(1);
     await expect(page.locator('.header-library-invite-action')).toHaveCount(0);
     await expect(invite.getByText('Open', { exact: true })).toHaveCount(0);
-    await expect(page.locator('.abh-movie-search input[type="search"]')).toBeVisible();
+    await expect(invite.locator('.abh-movie-search input[type="search"]')).toBeVisible();
 
     const layout = await page.evaluate(() => {
       const box = (selector) => {
@@ -193,16 +213,14 @@ test.describe('header chrome as a member', { tag: '@local' }, () => {
         account: box('.header-library-invite .header-account-menu'),
         invite: box('.header-library-invite'),
         search: box('.header-library-invite-search'),
-        watchlist: box('.header-library-invite-watchlist'),
       };
     });
-    expect(layout.watchlist.left).toBeGreaterThanOrEqual(layout.search.right - 1);
+    expect(layout.account.left).toBeGreaterThanOrEqual(layout.search.right - 1);
     // The avatar stays in the masthead on phones too, so the account menu is
     // reachable without opening the drawer; the drawer keeps the member's admin
     // and sign-out rows either way.
     await expect(account).toBeVisible();
     if (!mobileNav(page)) {
-      expect(layout.account.left).toBeGreaterThanOrEqual(layout.watchlist.right - 1);
       // The menu drops over the sticky nav bar, so it has to out-stack it for
       // its rows to remain clickable.
       await account.locator('summary').click();
@@ -219,7 +237,7 @@ test.describe('header chrome as a member', { tag: '@local' }, () => {
 
     const catalog = invite.getByRole('button', { name: 'Catalog' });
     const featured = invite.getByRole('button', { name: 'Featured' });
-    const watched = invite.getByRole('button', { name: 'Watched', exact: true });
+    const watched = invite.getByRole('button', { name: 'Saw it', exact: true });
     const someday = invite.getByRole('button', { name: 'Someday Stack' });
     if (mobileNav(page)) {
       await expect(catalog).toBeHidden();
@@ -357,32 +375,28 @@ test.describe('header chrome as a member', { tag: '@local' }, () => {
     // what carries My Library there.
     await expect(account).toBeVisible();
     await expect(account.locator('summary')).toBeVisible();
-    await expect(invite.locator('.header-library-invite-watchlist')).toBeVisible();
+    await expect(invite.locator('.header-library-invite-watchlist')).toHaveCount(0);
     await expect(invite.locator('strong')).toHaveCount(0);
     await expectLibraryNav(page);
   });
 
-  test('the library page keeps the invite box and marks the library current in the gold pill', async ({ page }) => {
+  test('the library page keeps the invite box', async ({ page }) => {
     await signIn(page, MEMBER);
     await page.goto('/library/');
     const invite = page.locator('.header-library-invite');
     await expect(invite).toBeVisible();
     await expect(invite).toHaveClass(/is-logged-in/);
-    // The masthead menu no longer repeats the shelves; the gold pill is the
-    // current-page marker for the library.
+    // The masthead menu no longer repeats the shelves.
     const account = page.locator('.header-library-invite .header-account-menu');
     const summary = account.locator('summary');
     await expect(account.locator('a').filter({ hasText: /^(Library|Log)$/ })).toHaveCount(0);
     await expect(summary).toBeVisible();
-    // The gold pill's own Library link is the current-page marker there.
-    const watchlist = invite.locator('.header-library-invite-watchlist');
-    await expect(watchlist).toBeVisible();
-    await expect(watchlist).toHaveAttribute('aria-current', 'page');
+    await expect(invite.locator('.header-library-invite-watchlist')).toHaveCount(0);
     await expect(page.locator('.abh-browse-nav')).toHaveCount(0);
-    await expect(page.locator('.abh-movie-search input[type="search"]')).toBeVisible();
+    await expect(invite.locator('.abh-movie-search input[type="search"]')).toBeVisible();
     const someday = invite.getByRole('button', { name: 'Someday Stack' });
     // On a phone the scope menu is hidden until the compact search sheet opens,
-    // and the sheet is what holds the Catalog / Featured / Watched / Someday Stack toggle.
+    // and the sheet is what holds the Catalog / Someday Stack / Saw it / Featured toggle.
     if (mobileNav(page)) {
       await invite.locator('input[type="search"]').click();
       await expect(invite.locator('.abh-movie-search-sheet')).toBeVisible();
@@ -390,12 +404,41 @@ test.describe('header chrome as a member', { tag: '@local' }, () => {
     // The scope options live inside the details menu, so open it first.
     await invite.locator('.abh-search-mode-menu summary').click();
     await expect(someday).toBeVisible();
-    await expect(invite.getByRole('button', { name: 'Watched', exact: true })).toBeVisible();
+    await expect(invite.getByRole('button', { name: 'Saw it', exact: true })).toBeVisible();
     await expect(invite.getByRole('button', { name: 'Library', exact: true })).toHaveCount(0);
     // The box still opens on Catalog here rather than the member's own rows.
     await expect(invite.getByRole('button', { name: 'Catalog' })).toHaveAttribute('aria-pressed', 'true');
     await expect(someday).toHaveAttribute('aria-pressed', 'false');
     await expectLibraryNav(page);
+  });
+
+  test('Saw it and Someday Stack pages open search in that scope', async ({ page }) => {
+    await signIn(page, MEMBER);
+    const invite = page.locator('.header-library-invite form.abh-movie-search');
+    const openModes = async () => {
+      if (mobileNav(page)) {
+        await invite.locator('input[type="search"]').click();
+      }
+      await invite.locator('.abh-search-mode-menu summary').click();
+    };
+
+    await page.goto('/library/?unwatched=1');
+    await openModes();
+    await expect(invite.locator('.abh-search-mode-label')).toHaveText('Someday Stack');
+    await expect(invite.locator('.abh-search-mode-opt[data-mode="someday"]')).toHaveAttribute('aria-pressed', 'true');
+    await expect(invite.locator('.abh-search-mode-opt[data-mode="catalog"]')).toHaveAttribute('aria-pressed', 'false');
+
+    await page.goto('/library/?watched=1&sort=watched-down');
+    await openModes();
+    await expect(invite.locator('.abh-search-mode-label')).toHaveText('Saw it');
+    await expect(invite.locator('.abh-search-mode-opt[data-mode="watched"]')).toHaveAttribute('aria-pressed', 'true');
+    await expect(invite.locator('.abh-search-mode-opt[data-mode="catalog"]')).toHaveAttribute('aria-pressed', 'false');
+
+    await page.goto('/library/?watched=1&loved=1&sort=watched-down');
+    await openModes();
+    await expect(invite.locator('.abh-search-mode-label')).toHaveText('Saw it');
+    await expect(invite.locator('.abh-search-mode-opt[data-mode="watched"]')).toHaveAttribute('aria-pressed', 'true');
+    await expect(invite.locator('.abh-search-mode-opt[data-mode="catalog"]')).toHaveAttribute('aria-pressed', 'false');
   });
 
   test('the homepage invite docks on scroll', async ({ page }) => {
@@ -434,22 +477,10 @@ test.describe('header chrome as a member', { tag: '@local' }, () => {
     await openWriteup(page, 0);
     await addWatched(page);
     await page.goto('/library/?watched=1');
-    const filter = page.locator('.watch-filter');
-    await expect(filter).toBeVisible();
-    await expect(page.getByRole('radiogroup', { name: 'Watch status' })).toContainText(/Someday Stack \(\d+\)/);
-    await expect(page.getByRole('radiogroup', { name: 'Watch status' })).toContainText(/Next Up \(\d+\)/);
-    await expect(page.getByRole('radiogroup', { name: 'Watch status' })).toContainText(/Watched \(\d+\)/);
-    await expect(page.getByRole('radiogroup', { name: 'Watch status' })).toContainText(/Watch Log/);
-    await expect(page.getByRole('radiogroup', { name: 'Watch status' })).not.toContainText(/Summary/);
-    await expect(page.getByRole('radiogroup', { name: 'Watch status' })).not.toContainText(/Favorites/);
-    await expect(page.locator('.watch-loved-chip')).toBeVisible();
+    await expect(page.locator('.watch-filter')).toHaveCount(0);
+    await expect(page.getByRole('radiogroup', { name: 'Watch status' })).toHaveCount(0);
+    await expect(page.locator('.watch-loved-chip')).toHaveCount(0);
     await expect(page.locator('.library-count')).toHaveCount(0);
-    const wrap = await filter.evaluate((el) => getComputedStyle(el).flexWrap);
-    expect(wrap).toBe('nowrap');
-    if (mobileNav(page)) {
-      const height = await filter.evaluate((el) => el.getBoundingClientRect().height);
-      expect(height).toBeLessThanOrEqual(44);
-    }
   });
 
   test('the writeup save link keeps its own colour through hover on a narrow screen', async ({ page }) => {
@@ -460,19 +491,14 @@ test.describe('header chrome as a member', { tag: '@local' }, () => {
     // rules the narrow-screen layout gives the secondary actions used to outrank
     // it: a stuck :hover (touch devices) flattened the CTA into dark text on
     // nothing. It idles grey and answers in the site gold on hover.
-    const add = page.getByRole('button', { name: 'Next Up', exact: true });
-    await expect(add).toHaveCSS('color', 'rgb(154, 168, 179)');
-    await expect(add).toHaveCSS('background-image', 'none');
+    const add = page.locator('.movie-page-hero-journal-place').getByRole('button', { name: 'Someday', exact: true });
+    await expect(add).toHaveCSS('color', 'rgb(238, 244, 248)');
 
     await add.hover();
     await expect(add).toHaveCSS('color', 'rgb(244, 193, 90)');
-    await expect(add).toHaveCSS('background-image', 'none');
 
-    // The quick add answers in place, so the writeup swaps its save link for the
-    // journal sheet's own Clear action rather than sending the member to the
-    // shelf. That secondary action keeps its own colours through hover too.
     await add.click();
-    await expect(page.getByRole('link', { name: 'In Next Up' })).toBeVisible({ timeout: 15_000 });
+    await expect(add).toHaveClass(/abh-icon-btn-active/, { timeout: 15_000 });
     const sheet = page.locator('.movie-page-hero-journal');
     await sheet.locator('.movie-page-hero-journal-edit').click();
     const remove = sheet.locator('.abh-remove-library').first();

@@ -33,7 +33,7 @@ async function pathsIn(scope) {
   return scope.evaluateAll((links) => links.map((link) => new URL(link.href).pathname));
 }
 
-test('the front page opens with the Next Up shelf', { tag: '@anonymous' }, async ({ page }) => {
+test('the front page opens with the Picks shelf', { tag: '@anonymous' }, async ({ page }) => {
   await page.goto('/');
   const shelf = page.locator('main .abh-shelf.is-home');
   await expect(shelf).toBeVisible();

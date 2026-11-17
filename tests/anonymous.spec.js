@@ -64,7 +64,7 @@ test.describe('movie writeup', { tag: '@anonymous' }, () => {
   });
 
   test('save with notes asks a logged-out visitor to sign in', async ({ page }) => {
-    await expect(page.getByRole('button', { name: 'Next Up', exact: true })).toHaveCount(0);
+    await expect(page.locator('.movie-page-hero-journal-place').getByRole('button', { name: 'Someday', exact: true })).toHaveCount(0);
     await page.getByRole('button', { name: 'Save with notes' }).click();
     const prompt = page.locator('#abh-login-prompt');
     await expect(prompt).toBeVisible();

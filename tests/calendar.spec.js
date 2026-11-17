@@ -77,30 +77,25 @@ async function openJournal(page) {
   // The writeup answers in place: "Next Up" saves the film without
   // leaving the page, and the journal folds out of the hero sheet behind it, so
   // no trip to the shelf is needed to write the entry.
-  const add = page.getByRole('button', { name: 'Next Up', exact: true });
+  const add = page.locator('.movie-page-hero-journal-place').getByRole('button', { name: 'Someday', exact: true });
   const sheet = page.locator('.movie-page-hero-journal');
-  if (await add.isVisible()) {
+  if (await add.isVisible() && !(await add.evaluate((el) => el.classList.contains('abh-icon-btn-active')))) {
     await add.click();
-    await expect(page.getByRole('link', { name: 'In Next Up' })).toBeVisible({ timeout: 15_000 });
+    await expect(add).toHaveClass(/abh-icon-btn-active/, { timeout: 15_000 });
   }
-  await sheet.locator('.movie-page-hero-journal-edit').click();
-  // The sheet folds open with the watch status first: the date, rating and note
-  // rows only appear once the film is marked watched, so Save is the signal that
-  // the editor is up.
+  await sheet.locator('.movie-page-hero-journal-open').click();
+  await expect(sheet.locator('.movie-page-hero-journal-editor')).toBeVisible();
   await expect(sheet.locator('button[type="submit"]')).toBeVisible();
   return sheet;
 }
 
 async function saveJournal(page, sheet) {
   await sheet.locator('button[type="submit"]').click();
-  // The save closes the editor and returns the sheet to its read view, which is
-  // what says the write landed: the Clear button inside the editor stays in the
-  // document, hidden, once the editor folds.
-  await expect(sheet.locator('.movie-page-hero-journal-view')).toBeVisible({ timeout: 15_000 });
+  await expect(sheet.locator('.movie-page-hero-journal-editor')).toBeHidden({ timeout: 15_000 });
 }
 
 async function checkWatched(modal) {
-  await modal.locator('label.abh-library-watched').click();
+  await expect(modal.locator('.abh-library-watched-fields')).toBeVisible();
 }
 
 async function setViewingParts(row, { year = '', month = '', day = '', format = '' } = {}) {

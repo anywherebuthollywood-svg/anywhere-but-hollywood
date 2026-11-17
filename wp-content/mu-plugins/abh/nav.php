@@ -111,17 +111,11 @@ function abh_render_header_library_invite() {
 	if ( ! abh_header_shows_library_invite() ) {
 		return;
 	}
-	$abh_library       = function_exists( 'abh_library_someday_url' ) ? abh_library_someday_url() : ( function_exists( 'abh_nav_library_url' ) ? abh_nav_library_url() : home_url( '/library/' ) );
-	$abh_on_watchlist  = function_exists( 'abh_header_library_section' ) && abh_header_library_section() === 'watchlist';
-	// A member's Library link sits to the right of search inside the gold box.
-	if ( is_user_logged_in() ) {
-		$abh_invite_url   = $abh_library;
-		$abh_invite_title = 'My Movies';
-		$abh_invite_copy  = '';
-	} else {
-		$abh_register     = get_permalink( 2112 );
-		$abh_invite_url   = $abh_register ? add_query_arg( 'redirect_to', rawurlencode( $abh_library ), $abh_register ) : wp_registration_url();
-		$abh_signin_url   = wp_login_url( $abh_library );
+	$abh_library = function_exists( 'abh_library_someday_url' ) ? abh_library_someday_url() : ( function_exists( 'abh_nav_library_url' ) ? abh_nav_library_url() : home_url( '/library/' ) );
+	if ( ! is_user_logged_in() ) {
+		$abh_register   = get_permalink( 2112 );
+		$abh_invite_url = $abh_register ? add_query_arg( 'redirect_to', rawurlencode( $abh_library ), $abh_register ) : wp_registration_url();
+		$abh_signin_url = wp_login_url( $abh_library );
 	}
 	?>
 	<div class="header-library-invite-dock">
@@ -134,8 +128,6 @@ function abh_render_header_library_invite() {
 			<?php endif; ?>
 			<?php if ( is_user_logged_in() ) : ?>
 			<span class="header-library-invite-sep header-library-invite-sep-account" aria-hidden="true"></span>
-			<a class="header-library-invite-copy header-library-invite-watchlist<?php echo $abh_on_watchlist ? ' is-current' : ''; ?>" href="<?php echo esc_url( $abh_invite_url ); ?>"<?php echo $abh_on_watchlist ? ' aria-current="page"' : ''; ?>><?php echo function_exists( 'abh_library_view_icon' ) ? abh_library_view_icon( 'library' ) : ''; ?><?php echo esc_html( $abh_invite_title ); ?></a>
-			<span class="header-library-invite-sep header-library-invite-sep-account" aria-hidden="true"></span>
 			<?php abh_render_header_account_menu(); ?>
 			<?php endif; ?>
 			<?php if ( ! is_user_logged_in() ) : ?>
@@ -144,6 +136,17 @@ function abh_render_header_library_invite() {
 			<a class="header-library-invite-action" href="<?php echo esc_url( $abh_invite_url ); ?>">Join free</a>
 			<?php endif; ?>
 		</div>
+		<?php if ( is_user_logged_in() && function_exists( 'abh_loop_nav_markup' ) ) : ?>
+			<?php
+			echo abh_loop_nav_markup(
+				array(
+					'class'         => 'abh-header-loop-nav',
+					'picks_class'   => 'abh-header-picks-cta',
+					'conjure_class' => 'abh-header-conjure-cta',
+				)
+			);
+			?>
+		<?php endif; ?>
 	</div>
 	<?php
 }
@@ -672,6 +675,43 @@ body.admin-bar #iot-menu-left {
     padding-right: 12px;
   }
 }
+.header-library-invite-dock{
+  display:flex;
+  flex-direction:column;
+  align-items:stretch;
+  gap:8px;
+}
+.abh-header-loop-nav{
+  display:flex!important;
+  flex-wrap:wrap;
+  justify-content:center;
+  align-items:center;
+  gap:.4rem 1.1rem;
+  width:100%;
+  margin:0;
+  padding:2px 8px 10px;
+  list-style:none;
+  box-sizing:border-box;
+}
+.abh-header-loop-nav .abh-loop-nav-path,
+.abh-header-loop-nav .abh-loop-nav-notes{display:inline-flex;flex-wrap:wrap;align-items:center;}
+.abh-header-loop-nav .abh-loop-nav-path{gap:.32rem .38rem;}
+.abh-header-loop-nav .abh-loop-nav-notes{gap:.45rem 1.05rem;padding-left:1.05rem;border-left:1px solid rgba(238,244,248,.22);}
+.abh-header-loop-nav .abh-loop-nav-step{display:inline-flex;align-items:center;color:rgba(238,244,248,.34);font-size:1.05rem;font-weight:400;line-height:1;transform:translateY(-1px);pointer-events:none;user-select:none;}
+.abh-header-loop-nav a{display:inline-flex!important;align-items:center;gap:.42rem;font-size:.78rem;font-weight:600;color:#eef4f8;text-decoration:none;white-space:nowrap;}
+.abh-header-loop-nav a .abh-library-action-svg,
+.abh-header-loop-nav a .library-view-icon{width:20px;height:20px;flex:0 0 20px;color:#eef4f8;}
+.abh-header-loop-nav a .library-view-icon-mask{background:#eef4f8;-webkit-mask-repeat:no-repeat;mask-repeat:no-repeat;-webkit-mask-position:center;mask-position:center;-webkit-mask-size:contain;mask-size:contain;}
+.abh-header-loop-nav a:hover,
+.abh-header-loop-nav a:focus,
+.abh-header-loop-nav a.is-current{color:#eef4f8;outline:none;}
+.abh-header-loop-nav a:hover .abh-library-action-svg,
+.abh-header-loop-nav a:focus .abh-library-action-svg,
+.abh-header-loop-nav a.is-current .abh-library-action-svg{color:#F4C15A;}
+.abh-header-loop-nav a:hover .library-view-icon-mask,
+.abh-header-loop-nav a:focus .library-view-icon-mask,
+.abh-header-loop-nav a.is-current .library-view-icon-mask{background:#F4C15A;}
+.navigation-outer-wrapper .nav-bar-inner{align-items:stretch;}
 CSS;
 		$handle = "magazinely-style";
 		if ( ! wp_style_is( $handle, "enqueued" ) && ! wp_style_is( $handle, "registered" ) ) {
@@ -700,8 +740,8 @@ add_action(
 			array(
 				"url"   => is_user_logged_in() ? $library : wp_login_url( $library ),
 				"label" => "My Movies",
-				// The header invite box owns the trip to the library now, so the
-				// off-canvas drawer's cloned row is stripped rather than pinned.
+				// Loop nav is the trip to the library, so the off-canvas
+				// drawer's cloned row is stripped rather than pinned.
 				"hide"  => true,
 			)
 		);

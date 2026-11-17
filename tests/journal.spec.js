@@ -67,8 +67,8 @@ test.describe('journal', () => {
     await signIn(page, MEMBER);
     await page.goto('/library/?tab=journal');
 
-    await expect(page.locator('.abh-mystuff-tab.is-current')).toHaveText('Journal');
-    await expect(page.locator('.library-sort summary')).toHaveText('Last watched ↓');
+    await expect(page.locator('.abh-loop-nav-journal')).toHaveClass(/is-current/);
+    await expect(page.locator('.library-sort a.is-current')).toHaveText('Last watched ↓');
 
     const rows = page.locator('.abh-journal-index-row');
     await expect(rows).toHaveCount(2);
@@ -123,7 +123,7 @@ test.describe('journal', () => {
     await signIn(page, MEMBER);
     await page.goto('/library/?view=summary');
 
-    await expect(page.locator('.abh-mystuff-tab.is-current')).toHaveText('Movies');
+    await expect(page.locator('.abh-loop-nav-journal')).toBeVisible();
     const watched = deskSection(page, 'Watched');
     await expect(watched.locator('.movie-tile')).toHaveCount(2);
     await expect(watched.locator('.abh-mystuff-row-count')).toHaveText('2');
@@ -136,7 +136,7 @@ test.describe('journal', () => {
     await expect(page.locator('.movie-tile')).toHaveCount(2);
 
     await page.goto('/library/?view=summary');
-    await page.locator('.abh-mystuff-tab', { hasText: 'Journal' }).click();
+    await page.locator('.abh-loop-nav-journal').click();
     await expect(page).toHaveURL(/tab=journal/);
     await expect(page.locator('.abh-journal-index-row')).toHaveCount(2);
   });
