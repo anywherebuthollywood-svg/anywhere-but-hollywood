@@ -44,6 +44,14 @@ function abh_test_search_fixtures() {
 	return array_map( 'intval', (array) $query->posts );
 }
 
+if ( $action === 'ids' ) {
+	global $wpdb;
+	$q = (string) getenv( 'ABH_TEST_Q' );
+	$ids = array_map( 'intval', (array) $wpdb->get_col( abh_search_movie_ids_sql( $q ) ) );
+	abh_test_search_json( array( 'ids' => $ids ) );
+	return;
+}
+
 if ( $action === 'cleanup' ) {
 	global $wpdb;
 	$removed = array();
@@ -90,8 +98,13 @@ if ( ! $user ) {
 	return;
 }
 
-$token = strtolower( wp_generate_password( 10, false, false ) );
-$cast  = strtolower( wp_generate_password( 10, false, false ) );
+$token  = strtolower( wp_generate_password( 10, false, false ) );
+$cast   = strtolower( wp_generate_password( 10, false, false ) );
+$hidden = strtolower( wp_generate_password( 10, false, false ) );
+$place  = strtolower( wp_generate_password( 10, false, false ) );
+$tag   = strtolower( wp_generate_password( 10, false, false ) );
+$blurb = strtolower( wp_generate_password( 10, false, false ) );
+$tmdb_prose = strtolower( wp_generate_password( 10, false, false ) );
 $title = 'Playwright Search Fixture';
 $tmdb  = '99' . (string) wp_rand( 1000000000, 9999999999 );
 $upc   = '99' . (string) wp_rand( 1000000000, 9999999999 );
@@ -115,8 +128,12 @@ update_post_meta( $movie, 'cf_tmdb_id', $tmdb );
 update_post_meta( $movie, 'cf_movie_name', $title );
 update_post_meta( $movie, 'cf_release_year', '1974' );
 update_post_meta( $movie, 'cf_director', 'Quarry ' . $token );
-update_post_meta( $movie, 'cf_cast', 'Fixture Player (' . $cast . ')' );
-update_post_meta( $movie, 'abh_editorial', '<p>Fixture writeup for the search suite.</p>' );
+update_post_meta( $movie, 'cf_cast', 'Fixture Player ' . $cast . ' (' . $hidden . ')' );
+update_post_meta( $movie, 'cf_production_countries', 'Fixtureland ' . $place );
+update_post_meta( $movie, 'cf_keywords', 'fixturetag ' . $tag . ', Road Movie' );
+update_post_meta( $movie, 'cf_overview', 'Fixture synopsis mentions ' . $tmdb_prose . '.' );
+update_post_meta( $movie, 'cf_plot', 'Plot beats mention ' . $tmdb_prose . '.' );
+update_post_meta( $movie, 'abh_editorial', '<p>Fixture writeup for the search suite mentions ' . $blurb . '. A boyfriend appears once.</p>' );
 delete_post_meta( $movie, 'abh_writeup_draft' );
 delete_post_meta( $movie, 'abh_writeup_hold_until' );
 
@@ -200,6 +217,11 @@ abh_test_search_json(
 		'token'    => $token,
 		'director' => 'Quarry ' . $token,
 		'cast'     => $cast,
+		'hidden'   => $hidden,
+		'place'    => $place,
+		'tag'      => $tag,
+		'blurb'      => $blurb,
+		'tmdb_prose' => $tmdb_prose,
 		'upc'      => $upc,
 		'label'    => 'Fixture Label ' . $token,
 		'set'      => 'Fixture Box ' . $token,

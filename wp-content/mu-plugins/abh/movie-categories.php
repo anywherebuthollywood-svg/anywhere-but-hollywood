@@ -231,6 +231,10 @@ function abh_tmdb_company_is_major( $name ) {
 		'warner bros',
 		'universal pictures',
 		'universal studios',
+		// Universal-International (Magnificent Obsession, 1954, and the rest of
+		// the 1946–63 banner) is the studio, not an independent shingle.
+		'universal international',
+		'universal city',
 		'paramount pictures',
 		'paramount studios',
 		'walt disney',
@@ -322,7 +326,7 @@ function abh_tmdb_company_is_major( $name ) {
 		'cbs theatrical',
 		'cbs films',
 	);
-	$words = array( 'mgm', 'orion', 'disney', 'rko' );
+	$words = array( 'mgm', 'orion', 'disney', 'rko', 'universal' );
 	foreach ( $words as $word ) {
 		if ( preg_match( '/\b' . preg_quote( $word, '/' ) . '\b/', $name ) ) {
 			return true;

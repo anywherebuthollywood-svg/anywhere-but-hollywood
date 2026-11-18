@@ -78,7 +78,7 @@ test.describe('taste', () => {
     // top seed earns — "rated" is not in the vocabulary at all now that the site
     // has dropped star scores. Which seed lands first is the ranking's business,
     // not the test's.
-    expect(probe.items[0].reason).toMatch(/^Because you (loved|watched)/);
+    expect(probe.items[0].reason).toMatch(/^Because you (loved|watched|saved)|^Because .+ is in your library/);
     expect(probe.items[0].reasons.length).toBeGreaterThanOrEqual(1);
     expect(probe.items[0].reasons.join(' ')).not.toContain(seed.token);
     expect(probe.signals.loved).toBeGreaterThanOrEqual(3);
@@ -101,13 +101,17 @@ test.describe('taste', () => {
 
     const weights = probe.weights;
 
-    // A viewing beats a wish. A film on the shelf that was seen and never
-    // hearted still outweighs a film only saved for later, because sitting
-    // through a film says which shelf this member reaches for, while saving one
-    // only says which shelf they mean to reach for.
-    expect(weights.watched_base).toBeGreaterThan(weights.watchlist);
-    // And it stays below a film they said they loved: seeking out a film is
-    // strong evidence, but loving one is the member saying so outright.
+    // A wish beats a viewing. Saving a film for Someday is an active ask;
+    // sitting through one they did not love still counts, just more quietly,
+    // and even an obscure viewing stays below that wish.
+    expect(weights.watchlist).toBeGreaterThan(weights.watched_top);
+    expect(weights.watchlist).toBeLessThan(weights.loved);
+    // Playing a trailer is a stronger ask than a click through, and even a
+    // long watch stays quieter than putting the film on Someday.
+    expect(weights.trailer).toBeGreaterThan(weights.click);
+    expect(weights.trailer + weights.trailer_sec_cap).toBeLessThan(weights.watchlist);
+    // And a viewing stays below a film they said they loved: seeking out a
+    // film is evidence, but loving one is the member saying so outright.
     expect(weights.watched_top).toBeLessThan(weights.loved);
 
     // The obscurity reading, walked up the vote scale: the fewer votes a film
@@ -126,12 +130,14 @@ test.describe('taste', () => {
     expect(ladder[0].weight).toBeGreaterThanOrEqual(weights.watched_base * 1.25);
 
     // The shelf itself: the film this member saw and did not love carries a
-    // positive weight of its own, between a saved film and a loved one.
+    // positive weight of its own, quieter than a Someday wish and well below
+    // a love.
     const seen = probe.shelf.find((row) => row.id === seed.seen_only);
     expect(seen).toBeTruthy();
     expect(seen.watched).toBe(true);
     expect(seen.loved).toBe(false);
-    expect(seen.weight).toBeGreaterThan(weights.watchlist);
+    expect(seen.weight).toBeGreaterThan(0);
+    expect(seen.weight).toBeLessThan(weights.watchlist);
     expect(seen.weight).toBeLessThan(weights.loved);
     // That weight is the knob at work: the base a viewing carries plus the
     // film's own share of the obscurity bonus.
@@ -149,18 +155,17 @@ test.describe('taste', () => {
     expect(probe.signals.watched).toBeGreaterThanOrEqual(probe.signals.loved);
     expect(probe.signals.watched).toBeGreaterThanOrEqual(4);
 
-    // Six seats carry the row, two of them kept for films seen and never
-    // hearted. On a shelf with more hearts than seats the unloved films still
-    // get in — otherwise the obscurity weight would be spent only on members
-    // who have few hearts, and never on the films that say where they look.
+    // Six seats carry the row, two of them kept for Someday films. On a shelf
+    // with more hearts than seats the films they asked to keep still get in —
+    // otherwise a member with six loves would never seed from a wish.
     const seats = probe.seats;
     expect(seats.ids).toHaveLength(seats.seats);
     expect(seats.ids.slice(0, seats.for).sort()).toEqual([201, 202]);
     expect(seats.ids.slice(seats.for).sort()).toEqual([101, 102, 103, 104]);
     expect(new Set(seats.ids).size).toBe(seats.ids.length);
 
-    // On this member's own shelf, the film seen without a heart is one of the
-    // seeds the row is actually built from.
+    // On this member's own shelf there is still room after the reserved
+    // Someday seats, so a film seen without a heart can still seed the row.
     expect(probe.seeds).toContain(seed.seen_only);
     expect(probe.seeds.length).toBeLessThanOrEqual(seats.seats);
   });
@@ -511,15 +516,16 @@ test.describe('taste', () => {
     await page.goto(film);
     await expect(page.locator('.abh-taste-grid')).toHaveCount(0);
     const movieNav = page.locator('.abh-header-loop-nav');
-    await expect(movieNav.locator('.abh-header-picks-cta')).toHaveText('Picks for me');
-    await expect(movieNav.locator('.abh-header-picks-cta')).toHaveAttribute('data-abh-open-picks', '1');
+    await expect(movieNav.locator('.abh-header-picks-cta')).toHaveCount(0);
+    await expect(movieNav.locator('.abh-loop-nav-picks')).toHaveCount(0);
     await expect(movieNav.locator('.abh-loop-nav-someday')).toHaveText('Someday Stack');
-    await expect(movieNav.locator('.abh-header-conjure-cta')).toHaveText('Conjure');
-    await expect(movieNav.locator('.abh-header-conjure-cta')).toHaveAttribute('data-abh-open-conjure', '1');
-    await expect(movieNav.locator('.abh-loop-nav-nextup')).toHaveText('Next Up');
-    await expect(movieNav.locator('.abh-loop-nav-nextup')).toHaveAttribute('data-abh-open-nextup', '1');
+    await expect(movieNav.locator('.abh-header-conjure-cta')).toHaveCount(0);
+    await expect(movieNav.locator('.abh-loop-nav-conjure')).toHaveCount(0);
+    await expect(movieNav.locator('.abh-loop-nav-nextup')).toHaveCount(0);
     await expect(movieNav.locator('.abh-loop-nav-watched')).toHaveText('Saw it');
-    await expect(movieNav.locator('.abh-loop-nav-loved')).toHaveText('Loved it');
+    await expect(movieNav.locator('.abh-loop-nav-loved')).toHaveCount(0);
+    await expect(movieNav.locator('.abh-loop-nav-streaming')).toHaveText('Streaming');
+    await expect(movieNav.locator('.abh-loop-nav-treasure')).toHaveText('Buried treasure');
     await expect(movieNav.locator('.abh-loop-nav-journal')).toHaveText('Journal');
     await expect(movieNav.locator('.abh-loop-nav-pinboard')).toHaveText('Pinboard');
 

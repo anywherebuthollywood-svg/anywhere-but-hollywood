@@ -235,11 +235,12 @@ function abh_library_prompt_card_markup( $question, $args = array() ) {
 	return $html;
 }
 
-function abh_signup_onboarding_markup() {
+function abh_signup_onboarding_markup( $mode = 'signup' ) {
 	$pool = abh_first_run_prompt_pool();
 	if ( ! $pool ) {
 		return '';
 	}
+	$modal = ( $mode === 'modal' );
 	$items = array();
 	foreach ( $pool as $question ) {
 		$items[] = array(
@@ -248,13 +249,16 @@ function abh_signup_onboarding_markup() {
 		);
 	}
 	$first = $items[ array_rand( $items ) ];
-	$max   = min( (int) ABH_FIRST_RUN_PROMPT_PICK, count( $items ) );
+	$max   = $modal ? 0 : min( (int) ABH_FIRST_RUN_PROMPT_PICK, count( $items ) );
 	$lib   = function_exists( 'abh_nav_library_url' ) ? abh_nav_library_url() : home_url( '/library/' );
-	$html  = '<div class="abh-signup-prompts" data-abh-signup="1" data-next="' . esc_url( $lib ) . '" data-max="' . esc_attr( (string) $max ) . '" data-step="1" data-hash="' . esc_attr( $first['h'] ) . '">';
+	$attr  = $modal ? 'data-abh-onboard="1"' : 'data-abh-signup="1"';
+	$next  = $modal ? '' : $lib;
+	$sid   = $modal ? 'abh-onboard-prompt-search' : 'abh-signup-prompt-search';
+	$html  = '<div class="abh-signup-prompts' . ( $modal ? ' abh-onboard-prompts' : '' ) . '" ' . $attr . ' data-next="' . esc_url( $next ) . '" data-max="' . esc_attr( (string) $max ) . '" data-step="1" data-hash="' . esc_attr( $first['h'] ) . '">';
 	$html .= '<script type="application/json" class="abh-signup-pool">' . wp_json_encode( $items, JSON_HEX_TAG | JSON_HEX_AMP | JSON_UNESCAPED_UNICODE ) . '</script>';
-	$html .= '<p class="abh-signup-step">Question 1 of ' . (int) $max . '</p>';
+	$html .= '<p class="abh-signup-step">' . ( $modal ? 'Question 1' : ( 'Question 1 of ' . (int) $max ) ) . '</p>';
 	$html .= '<ol class="abh-first-run-prompts">';
-	$html .= abh_library_prompt_card_markup( $first['q'], array( 'id' => 'abh-signup-prompt-search' ) );
+	$html .= abh_library_prompt_card_markup( $first['q'], array( 'id' => $sid ) );
 	$html .= '</ol>';
 	$html .= '<p class="abh-first-run-actions">';
 	$html .= '<button type="button" class="abh-library-prompt-skip">Skip</button>';
@@ -443,6 +447,171 @@ add_action(
 		<?php
 	},
 	90
+);
+
+add_action(
+	'wp_footer',
+	function () {
+		if ( is_admin() || ! is_user_logged_in() ) {
+			return;
+		}
+		$inner = abh_signup_onboarding_markup( 'modal' );
+		if ( $inner === '' ) {
+			return;
+		}
+		$close = function_exists( 'abh_library_action_icon' ) ? abh_library_action_icon( 'clear' ) : '&times;';
+		echo '<style id="abh-onboard-modal-css">';
+		echo '#abh-onboard-modal{position:fixed;inset:0;z-index:100091;display:flex;align-items:center;justify-content:center;padding:24px 16px;background:rgba(6,12,16,.84);overflow:auto;}';
+		echo '#abh-onboard-modal[hidden]{display:none!important;}';
+		echo '#abh-onboard-modal .abh-onboard-modal-card{position:relative;box-sizing:border-box;width:min(560px,100%);margin:0 auto;padding:28px 28px 22px;border:1px solid rgba(201,140,40,.5);border-radius:16px;background:#13202a;box-shadow:0 24px 64px rgba(0,0,0,.55);}';
+		echo '#abh-onboard-modal .abh-onboard-modal-close{appearance:none;-webkit-appearance:none;position:absolute;top:12px;right:12px;z-index:30;display:inline-flex;align-items:center;justify-content:center;width:36px;height:36px;margin:0;padding:0;border:0;border-radius:999px;background:rgba(30,48,60,.88);color:#eef4f8;font-size:0;line-height:0;cursor:pointer;}';
+		echo '#abh-onboard-modal .abh-onboard-modal-close svg{display:block;width:16px;height:16px;}';
+		echo '#abh-onboard-modal .abh-onboard-modal-close:hover,#abh-onboard-modal .abh-onboard-modal-close:focus-visible{background:#F4C15A;color:#1a2a35;outline:none;}';
+		echo '#abh-onboard-modal .abh-onboard-title{margin:0 36px 8px 0;color:#eef4f8;font-size:1.15rem;font-weight:700;}';
+		echo '#abh-onboard-modal .abh-signup-step{margin:0 0 14px;color:#9fb2bd;font-size:.88rem;}';
+		echo '#abh-onboard-modal .abh-first-run-prompts{margin:0;padding:0;list-style:none;}';
+		echo '#abh-onboard-modal .abh-first-run-prompt{margin:0;padding:14px 16px 16px;border:1px solid rgba(201,140,40,.35);border-radius:14px;background:rgba(15,23,30,.55);}';
+		echo '#abh-onboard-modal .abh-first-run-q{margin:0 0 12px;color:#eef4f8;font-size:1.02rem;line-height:1.4;}';
+		echo '#abh-onboard-modal .abh-first-run-actions{display:flex;flex-wrap:wrap;gap:10px;margin:16px 0 0;}';
+		echo '#abh-onboard-modal .abh-library-prompt-skip,#abh-onboard-modal .abh-library-prompt-swap{appearance:none;background:none;border:0;padding:0;color:#C98C28;font:inherit;font-weight:700;cursor:pointer;}';
+		echo '#abh-onboard-modal .abh-library-prompt-skip:hover,#abh-onboard-modal .abh-library-prompt-swap:hover{color:#F4C15A;}';
+		echo 'body.abh-onboard-modal-open{overflow:hidden;}';
+		echo '</style>';
+		echo '<div id="abh-onboard-modal" hidden>';
+		echo '<div class="abh-onboard-modal-card" role="dialog" aria-modal="true" tabindex="-1" aria-labelledby="abh-onboard-title">';
+		echo '<button type="button" class="abh-onboard-modal-close" aria-label="' . esc_attr__( 'Close', 'abh' ) . '">' . $close . '</button>';
+		echo '<h2 id="abh-onboard-title" class="abh-onboard-title">' . esc_html__( 'Questions', 'abh' ) . '</h2>';
+		echo $inner;
+		echo '</div></div>';
+		?>
+<script>
+(function () {
+  var modal = document.getElementById("abh-onboard-modal");
+  if (!modal) return;
+  var root = modal.querySelector("[data-abh-onboard]");
+  function open() {
+    modal.hidden = false;
+    document.body.classList.add("abh-onboard-modal-open");
+    var card = modal.querySelector(".abh-onboard-modal-card");
+    if (card) card.focus();
+  }
+  function close() {
+    modal.hidden = true;
+    document.body.classList.remove("abh-onboard-modal-open");
+  }
+  document.addEventListener("click", function (e) {
+    var btn = e.target.closest("[data-abh-open-onboard]");
+    if (btn) {
+      e.preventDefault();
+      open();
+      return;
+    }
+    if (e.target === modal || e.target.closest(".abh-onboard-modal-close")) {
+      e.preventDefault();
+      close();
+    }
+  });
+  document.addEventListener("keydown", function (e) {
+    if (e.key === "Escape" && !modal.hidden) close();
+  });
+  if (!root) return;
+  var poolEl = root.querySelector(".abh-signup-pool");
+  var pool = [];
+  try {
+    pool = poolEl ? JSON.parse(poolEl.textContent || "[]") : [];
+  } catch (err) {
+    pool = [];
+  }
+  if (!pool.length) return;
+  var maxRaw = parseInt(root.getAttribute("data-max") || "0", 10);
+  var unlimited = !(maxRaw > 0);
+  var max = unlimited ? 0 : maxRaw;
+  var step = parseInt(root.getAttribute("data-step") || "1", 10) || 1;
+  var used = {};
+  var qEl = root.querySelector(".abh-first-run-q");
+  var stepEl = root.querySelector(".abh-signup-step");
+  var form = root.querySelector("form.abh-movie-search");
+  var saved = root.querySelector(".abh-first-run-saved");
+  var skip = root.querySelector(".abh-library-prompt-skip");
+  var swap = root.querySelector(".abh-library-prompt-swap");
+  function currentHash() { return root.getAttribute("data-hash") || ""; }
+  function itemByHash(hash) {
+    var i;
+    for (i = 0; i < pool.length; i++) {
+      if (pool[i].h === hash) return pool[i];
+    }
+    return pool[0];
+  }
+  function unusedItems(except) {
+    var out = [];
+    var i;
+    for (i = 0; i < pool.length; i++) {
+      if (used[pool[i].h]) continue;
+      if (except && pool[i].h === except) continue;
+      out.push(pool[i]);
+    }
+    return out;
+  }
+  function pickItem(except) {
+    var choices = unusedItems(except);
+    if (!choices.length) {
+      used = {};
+      if (except) used[except] = true;
+      choices = unusedItems(except);
+    }
+    if (!choices.length) return itemByHash(except);
+    return choices[Math.floor(Math.random() * choices.length)];
+  }
+  function resetSearch() {
+    if (!form) return;
+    var input = form.querySelector('input[type="search"]');
+    var submit = form.querySelector(".abh-movie-search-submit");
+    var tmdb = form.querySelector('input[name="tmdb_id"]');
+    var list = form.querySelector(".abh-movie-search-results");
+    if (input) { input.value = ""; input.removeAttribute("readonly"); input.disabled = false; }
+    if (tmdb) tmdb.value = "";
+    if (submit) submit.disabled = false;
+    if (list) { list.hidden = true; list.innerHTML = ""; }
+    if (saved) { saved.hidden = true; saved.textContent = ""; }
+    var card = root.querySelector(".abh-first-run-prompt");
+    if (card) card.classList.remove("is-saved");
+  }
+  function showItem(item, nextStep) {
+    step = nextStep;
+    root.setAttribute("data-step", String(step));
+    root.setAttribute("data-hash", item.h);
+    if (qEl) qEl.textContent = item.q;
+    if (stepEl) stepEl.textContent = unlimited ? ("Question " + step) : ("Question " + step + " of " + max);
+    resetSearch();
+    if (swap) swap.hidden = unusedItems(item.h).length < 1 && pool.length < 2;
+  }
+  function finishOrNext() {
+    used[currentHash()] = true;
+    if (!unlimited && step >= max) {
+      close();
+      return;
+    }
+    showItem(pickItem(currentHash()), step + 1);
+  }
+  root.addEventListener("abh-library-pick", function () {
+    var card = root.querySelector(".abh-first-run-prompt");
+    if (card) card.classList.add("is-saved");
+    if (saved) { saved.hidden = false; saved.textContent = "Saved as watched."; }
+    window.setTimeout(finishOrNext, 450);
+  });
+  if (skip) skip.addEventListener("click", finishOrNext);
+  if (swap) {
+    swap.addEventListener("click", function () {
+      var next = pickItem(currentHash());
+      if (!next || next.h === currentHash()) return;
+      showItem(next, step);
+    });
+  }
+})();
+</script>
+		<?php
+	},
+	91
 );
 
 add_action(

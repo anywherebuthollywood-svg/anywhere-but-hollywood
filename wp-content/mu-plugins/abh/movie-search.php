@@ -17,11 +17,26 @@ function abh_header_combo_search_markup() {
 		// Library search always targets the listing, never the calendar.
 		$library = abh_library_listing_url( '' );
 	}
+	$mode = 'catalog';
+	if ( $logged && $on_library ) {
+		$other_tab = ( function_exists( 'abh_library_is_journal_tab' ) && abh_library_is_journal_tab() )
+			|| ( function_exists( 'abh_library_is_pinboard_tab' ) && abh_library_is_pinboard_tab() )
+			|| ( function_exists( 'abh_library_is_shelf' ) && abh_library_is_shelf() )
+			|| ( function_exists( 'abh_library_is_viewings_view' ) && abh_library_is_viewings_view() );
+		if ( ! $other_tab && (
+			( function_exists( 'abh_library_is_watched_filter' ) && abh_library_is_watched_filter() )
+			|| ( function_exists( 'abh_library_is_loved_filter' ) && abh_library_is_loved_filter() )
+		) ) {
+			$mode = 'watched';
+		} elseif ( ! $other_tab && function_exists( 'abh_library_is_unwatched_filter' ) && abh_library_is_unwatched_filter() ) {
+			$mode = 'someday';
+		}
+	}
 	return abh_movie_search_markup(
 		array(
 			'id'          => 'abh-header-search',
 			'combo'       => $logged,
-			'mode'        => 'catalog',
+			'mode'        => $mode,
 			'library_url' => $library,
 		)
 	);
@@ -36,7 +51,7 @@ function abh_movie_search_markup( $args = array() ) {
 		$mode = 'catalog';
 	}
 	$library_url = isset( $args['library_url'] ) ? (string) $args['library_url'] : ( function_exists( 'abh_nav_library_url' ) ? abh_nav_library_url() : home_url( '/library/' ) );
-	$watched_ph  = isset( $args['watched_placeholder'] ) ? (string) $args['watched_placeholder'] : 'Search watched films…';
+	$watched_ph  = isset( $args['watched_placeholder'] ) ? (string) $args['watched_placeholder'] : 'Search Saw it…';
 	$someday_ph  = isset( $args['someday_placeholder'] ) ? (string) $args['someday_placeholder'] : 'Search Someday Stack…';
 	$feat_ph     = isset( $args['featured_placeholder'] ) ? (string) $args['featured_placeholder'] : 'Search featured films…';
 	$coll_ph     = isset( $args['collection_placeholder'] ) ? (string) $args['collection_placeholder'] : 'Search your collection…';
@@ -52,13 +67,13 @@ function abh_movie_search_markup( $args = array() ) {
 		$shown_ph = $coll_ph;
 	}
 	// The compact "Search..." copy suits the member combo box, whose Catalog /
-	// Watched / Someday Stack / Featured toggle already names what is being searched. A
+	// Saw it / Someday Stack / Featured toggle already names what is being searched. A
 	// signed-out box has no toggle, so on mobile it keeps the full catalog
 	// placeholder instead.
 	$mobile_ph   = $combo ? 'Search...' : $placeholder;
 	$input_label = 'Search movies';
 	if ( $mode === 'watched' ) {
-		$input_label = 'Search watched films';
+		$input_label = 'Search Saw it';
 	} elseif ( $mode === 'someday' ) {
 		$input_label = 'Search Someday Stack';
 	} elseif ( $mode === 'featured' ) {
@@ -68,7 +83,7 @@ function abh_movie_search_markup( $args = array() ) {
 	}
 	$mode_label = 'Catalog';
 	if ( $mode === 'watched' ) {
-		$mode_label = 'Watched';
+		$mode_label = 'Saw it';
 	} elseif ( $mode === 'someday' ) {
 		$mode_label = 'Someday Stack';
 	} elseif ( $mode === 'featured' ) {
@@ -120,13 +135,13 @@ function abh_movie_search_markup( $args = array() ) {
 							<button type="button" class="abh-search-mode-opt" data-mode="catalog" aria-pressed="<?php echo $mode === 'catalog' ? 'true' : 'false'; ?>">Catalog</button>
 						</li>
 						<li>
-							<button type="button" class="abh-search-mode-opt" data-mode="featured" aria-pressed="<?php echo $mode === 'featured' ? 'true' : 'false'; ?>">Featured</button>
-						</li>
-						<li>
-							<button type="button" class="abh-search-mode-opt" data-mode="watched" aria-pressed="<?php echo $mode === 'watched' ? 'true' : 'false'; ?>">Watched</button>
-						</li>
-						<li>
 							<button type="button" class="abh-search-mode-opt" data-mode="someday" aria-pressed="<?php echo $mode === 'someday' ? 'true' : 'false'; ?>">Someday Stack</button>
+						</li>
+						<li>
+							<button type="button" class="abh-search-mode-opt" data-mode="watched" aria-pressed="<?php echo $mode === 'watched' ? 'true' : 'false'; ?>">Saw it</button>
+						</li>
+						<li>
+							<button type="button" class="abh-search-mode-opt" data-mode="featured" aria-pressed="<?php echo $mode === 'featured' ? 'true' : 'false'; ?>">Featured</button>
 						</li>
 					</ul>
 				</details>
@@ -195,8 +210,15 @@ add_action(
 .abh-search-mode-menu summary::-webkit-details-marker{display:none;}
 .abh-search-mode-menu summary::after{content:"";position:absolute;right:8px;top:50%;width:0;height:0;border-left:4px solid transparent;border-right:4px solid transparent;border-top:5px solid currentColor;transform:translateY(-40%);}
 .abh-search-mode-menu summary:hover,.abh-search-mode-menu summary:focus{color:#F4C15A;outline:none;}
-.abh-search-mode-menu summary.is-watched,.abh-search-mode-menu summary.is-someday,.abh-search-mode-menu summary.is-featured,.abh-search-mode-menu summary.is-collection{color:#F4C15A;}
-.abh-search-mode-label{white-space:nowrap;}
+.abh-search-mode-label{white-space:nowrap;color:inherit;}
+.abh-movie-search:not([data-mode="catalog"]) .abh-search-mode-menu summary,
+.abh-movie-search:not([data-mode="catalog"]) .abh-search-mode-menu summary .abh-search-mode-label{color:#F4C15A!important;}
+.abh-movie-search[data-mode="catalog"] .abh-search-mode-menu summary,
+.abh-movie-search[data-mode="catalog"] .abh-search-mode-menu summary .abh-search-mode-label{color:#eef4f8;}
+.abh-movie-search[data-mode="catalog"] .abh-search-mode-menu summary:hover,
+.abh-movie-search[data-mode="catalog"] .abh-search-mode-menu summary:hover .abh-search-mode-label,
+.abh-movie-search[data-mode="catalog"] .abh-search-mode-menu summary:focus,
+.abh-movie-search[data-mode="catalog"] .abh-search-mode-menu summary:focus .abh-search-mode-label{color:#F4C15A;}
 .abh-search-mode-menu ul{position:absolute;z-index:20;left:0;top:calc(100% + 8px);min-width:188px;margin:0;padding:6px 0;list-style:none;background:#1f3442;border:1px solid #C98C28;border-radius:12px;box-shadow:0 12px 28px rgba(0,0,0,.35);}
 .abh-search-mode-opt{-webkit-appearance:none!important;appearance:none!important;display:flex!important;align-items:center;gap:8px;width:100%;box-sizing:border-box;margin:0!important;border:0!important;border-radius:0!important;background:transparent!important;padding:8px 14px!important;font-size:14px!important;font-weight:700!important;letter-spacing:.02em;line-height:1.2!important;color:#fff!important;cursor:pointer;font-family:inherit;box-shadow:none!important;outline:none;text-align:left;white-space:nowrap;}
 .abh-search-mode-opt:hover,.abh-search-mode-opt:focus{color:#F4C15A!important;background:transparent!important;}
@@ -265,7 +287,7 @@ body.abh-search-sheet-open{overflow:hidden;}
 .abh-movie-search.is-header.is-sheet-open .abh-movie-search-spin{width:18px;height:18px;}
 }
 ';
-		wp_register_style( 'abh-movie-search', false, array(), '1.20' );
+		wp_register_style( 'abh-movie-search', false, array(), '1.21' );
 		wp_enqueue_style( 'abh-movie-search' );
 		wp_add_inline_style( 'abh-movie-search', $css );
 	}
@@ -319,7 +341,7 @@ add_action(
     }
 
     function modeLabel(mode) {
-      if (mode === "watched") return "Watched";
+      if (mode === "watched") return "Saw it";
       if (mode === "someday") return "Someday Stack";
       if (mode === "featured") return "Featured";
       if (mode === "collection") return "Collection";
@@ -455,7 +477,7 @@ add_action(
       if (!list) return;
       list.removeAttribute("aria-busy");
       if (!items.length) {
-        var empty = mode === "watched" ? "No watched films found." : (mode === "someday" ? "Nothing in the Someday Stack matches." : (featured ? "No featured films found." : (collection ? "No collection matches." : "No movies found.")));
+        var empty = mode === "watched" ? "Nothing in Saw it matches." : (mode === "someday" ? "Nothing in the Someday Stack matches." : (featured ? "No featured films found." : (collection ? "No collection matches." : "No movies found.")));
         list.innerHTML = '<li class="abh-movie-search-empty">' + empty + "</li>" + (shelf || featured || collection ? "" : creditHtml());
         list.hidden = false;
         return;
@@ -590,7 +612,7 @@ add_action(
         if (currentMode() !== mode || (input.value || "").trim() !== query) return;
         render(Array.isArray(data) ? data : [], mode);
       }).catch(function () {
-        showStatus(mode === "watched" ? "Could not search watched films." : "Could not search Someday Stack.");
+        showStatus(mode === "watched" ? "Could not search Saw it." : "Could not search Someday Stack.");
       });
     }
 

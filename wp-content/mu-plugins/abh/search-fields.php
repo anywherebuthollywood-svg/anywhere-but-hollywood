@@ -7,17 +7,19 @@ if ( ! defined( 'ABSPATH' ) ) {
  * What a film search reads.
  *
  * The header box has four modes and they used to read different sets: the
- * Catalog box asks TMDB for a title, the Library asked the member's rows
- * across the name, the year and the six crew fields, and Featured asked the
- * title alone, so a director a visitor typed was found in one mode and not
- * in another. One list answers Catalog, Library and Featured now. Collection
+ * Catalog box asks TMDB for a title. Featured, Saw it, Someday Stack and
+ * Collection search the local film record: title, year, billed cast names and crew,
+ * production countries, keywords/tags, Conjure flavor labels on those tags,
+ * writeup (or TMDB synopsis when there is no writeup), and disc editions. Collection
  * uses the same fields, but only on the pressings a member has claimed. It
  * carries the disc editions filed under the film as well: a label, a UPC, or
  * a catalog number are what a collector types when the title is the one thing
  * they already know.
  *
  * A query is read word by word rather than as one phrase, so a format and a
- * country can be asked for together — see abh_search_movie_ids_sql().
+ * country can be asked for together — see abh_search_movie_ids_sql(). Each
+ * token is a whole word: "boy" does not reach "boyfriend". Double quotes
+ * keep words together: "endless highway" is one token, not two.
  */
 function abh_search_movie_meta_keys() {
 	return array(
@@ -29,6 +31,13 @@ function abh_search_movie_meta_keys() {
 		'cf_cinematography',
 		'cf_music',
 		'cf_cast',
+		'cf_production_countries',
+		'cf_origin_country',
+		'cf_keywords',
+		'cf_genres',
+		'cf_overview',
+		'cf_plot',
+		'abh_editorial',
 	);
 }
 
@@ -44,6 +53,32 @@ function abh_search_disc_meta_keys() {
 		'abh_disc_catalog_number',
 		'abh_disc_discs',
 	);
+}
+
+/**
+ * Keywords whose on-page Conjure pill uses this word.
+ *
+ * Pills rewrite "Road Movie" as "Endless highway". The stored CSV still has
+ * the TMDB term, so a search that only reads meta misses the label a member
+ * typed from the gold chip. Each word of a flavor label is treated as a
+ * pointer back to the source keyword.
+ *
+ * @return string[]
+ */
+function abh_search_vibe_keywords_for_term( $term ) {
+	$term = strtolower( trim( (string) $term ) );
+	if ( $term === '' || ! function_exists( 'abh_conjure_flavor_map' ) ) {
+		return array();
+	}
+	$out = array();
+	foreach ( abh_conjure_flavor_map() as $keyword => $label ) {
+		$label_l = strtolower( (string) $label );
+		$words   = preg_split( '/[\s\-\']+/', $label_l );
+		if ( $term === $label_l || $term === strtolower( (string) $keyword ) || in_array( $term, $words, true ) ) {
+			$out[] = (string) $keyword;
+		}
+	}
+	return array_values( array_unique( $out ) );
 }
 
 /**
@@ -83,6 +118,57 @@ function abh_search_sql_list( $values ) {
 }
 
 /**
+ * True when $expr holds $term as a whole word.
+ *
+ * REGEXP word edges ([[:<:]] / [[:>:]]) rather than LOCATE(), so "ex" does
+ * not hit Explode and "boy" does not hit boyfriend. The pattern is quoted
+ * with prepare() the same way the old needle was: no % reaches the library
+ * query that later runs through prepare().
+ *
+ * $expr is a trusted SQL identifier (p.post_title), never a query string.
+ */
+function abh_search_word_sql( $expr, $term ) {
+	global $wpdb;
+	$rx      = preg_quote( strtolower( (string) $term ), '/' );
+	$pattern = $wpdb->prepare( '%s', '[[:<:]]' . $rx . '[[:>:]]' );
+	return 'LOWER(' . $expr . ') REGEXP ' . $pattern;
+}
+
+/**
+ * The names the movie page prints from cf_cast.
+ *
+ * TMDB stores "Actor (Character (uncredited))". Starring strips the
+ * parentheses, so a search that still read the raw string would hit King Lear
+ * for "alien" while the page only showed Woody Allen.
+ *
+ * Two peels cover the nested "(role (note))" shape; leftover parens are empty.
+ */
+function abh_search_cast_plain_sql( $expr ) {
+	$peel = "REGEXP_REPLACE(%s, '\\\\([^()]*\\\\)', '')";
+	return 'TRIM(' . sprintf( $peel, sprintf( $peel, $expr ) ) . ')';
+}
+
+/**
+ * True when the film has a writeup, so TMDB overview/plot stay out of search.
+ */
+function abh_search_has_writeup_sql( $post_id_expr = 'p.ID' ) {
+	global $wpdb;
+	return "EXISTS (SELECT 1 FROM {$wpdb->postmeta} abh_ew WHERE abh_ew.post_id = {$post_id_expr} AND abh_ew.meta_key = 'abh_editorial' AND TRIM(abh_ew.meta_value) <> '')";
+}
+
+/**
+ * Film meta match for one search word: billed names for cf_cast, writeup instead
+ * of TMDB synopsis when both exist.
+ */
+function abh_search_film_meta_sql( $term ) {
+	$meta     = abh_search_word_sql( 'fm.meta_value', $term );
+	$cast     = abh_search_word_sql( abh_search_cast_plain_sql( 'fm.meta_value' ), $term );
+	$writeup  = abh_search_has_writeup_sql( 'p.ID' );
+	$tmdb_prose = "fm.meta_key IN ('cf_overview','cf_plot')";
+	return "( CASE WHEN {$tmdb_prose} AND {$writeup} THEN 0 WHEN fm.meta_key = 'cf_cast' THEN {$cast} ELSE {$meta} END )";
+}
+
+/**
  * The words a query asks with.
  *
  * "VHS Japan" is two questions, not one phrase: no edition is titled that way
@@ -91,20 +177,31 @@ function abh_search_sql_list( $values ) {
  * list. Splitting on whitespace lets each word stand on its own, so a format
  * and a country can be asked for together.
  *
+ * Double quotes pin words next to each other: `"Search Fixture"` is one
+ * token that has to appear in that order, while the same words without
+ * quotes still count separately.
+ *
  * @return string[]
  */
 function abh_search_terms( $q ) {
 	// "%" and "_" are the two LIKE wildcards: the library drops both before
 	// building its own LIKE, and dropping them here keeps the three modes
 	// asking the same question. Neither character appears in a title, a label
-	// or a barcode, so nothing searchable is lost.
-	$q     = str_replace( array( '%', '_' ), ' ', (string) $q );
-	$parts = preg_split( '/\s+/', trim( $q ) );
+	// or a barcode, so nothing searchable is lost. Curly quotes from a Mac
+	// keyboard are treated as the straight quotes that wrap a phrase.
+	$q = str_replace(
+		array( '%', '_', "\xE2\x80\x9C", "\xE2\x80\x9D" ),
+		array( ' ', ' ', '"', '"' ),
+		(string) $q
+	);
 	$terms = array();
-	foreach ( (array) $parts as $part ) {
-		$part = trim( $part );
-		if ( $part !== '' ) {
-			$terms[] = $part;
+	if ( preg_match_all( '/"([^"]*)(?:"|$)|(\S+)/u', $q, $matches, PREG_SET_ORDER ) ) {
+		foreach ( $matches as $row ) {
+			$part = isset( $row[1] ) && $row[1] !== '' ? $row[1] : ( isset( $row[2] ) ? $row[2] : '' );
+			$part = trim( (string) $part );
+			if ( $part !== '' ) {
+				$terms[] = $part;
+			}
 		}
 	}
 	// Past a handful of words it is no longer a search, and every extra word is
@@ -118,12 +215,12 @@ function abh_search_terms( $q ) {
 /**
  * One word's matches, as rows of (movie_id, term_no).
  *
- * LOCATE() rather than LIKE keeps every % out of this SQL. The library and
- * the featured endpoint splice it into queries that are then handed to
- * wpdb::prepare(), and a '%star%' pattern would make prepare() read the first
- * letter of the term as a placeholder. Both wildcards are therefore dropped
- * before the words are split (see abh_search_terms()) and every other
- * character is quoted by prepare().
+ * Whole-word REGEXP rather than LIKE keeps every % out of this SQL. The
+ * library and the featured endpoint splice it into queries that are then
+ * handed to wpdb::prepare(), and a '%star%' pattern would make prepare()
+ * read the first letter of the term as a placeholder. Both wildcards are
+ * therefore dropped before the words are split (see abh_search_terms())
+ * and every other character is quoted by prepare().
  *
  * The disc half matches the edition's own title too: it is written from the
  * format label, the label and the country, which is what a collector reads.
@@ -134,7 +231,12 @@ function abh_search_terms( $q ) {
  */
 function abh_search_term_hits_sql( $term, $term_no ) {
 	global $wpdb;
-	$literal     = $wpdb->prepare( '%s', (string) $term );
+	$title       = abh_search_word_sql( 'p.post_title', $term );
+	$content     = abh_search_word_sql( 'p.post_content', $term );
+	$meta        = abh_search_film_meta_sql( $term );
+	$tag_name    = abh_search_word_sql( 't.name', $term );
+	$disc_title  = abh_search_word_sql( 'd.post_title', $term );
+	$disc_meta   = abh_search_word_sql( 'dm.meta_value', $term );
 	$movie_keys  = abh_search_sql_list( abh_search_movie_meta_keys() );
 	$disc_keys   = abh_search_sql_list( abh_search_disc_meta_keys() );
 	$formats     = '';
@@ -142,16 +244,32 @@ function abh_search_term_hits_sql( $term, $term_no ) {
 	if ( $format_keys ) {
 		$formats = " OR ( dm.meta_key = 'abh_disc_format' AND dm.meta_value IN (" . abh_search_sql_list( $format_keys ) . ') )';
 	}
+	$vibe     = '';
+	$vibe_kw  = abh_search_vibe_keywords_for_term( $term );
+	if ( $vibe_kw ) {
+		$parts = array();
+		foreach ( $vibe_kw as $keyword ) {
+			$parts[] = abh_search_word_sql( 'fm.meta_value', $keyword );
+		}
+		$vibe = ' OR ( fm.meta_key = \'cf_keywords\' AND ( ' . implode( ' OR ', $parts ) . ' ) )';
+	}
 	$term_no   = (int) $term_no;
+	$has_writeup = abh_search_has_writeup_sql( 'p.ID' );
 	$movie_sql = "SELECT DISTINCT p.ID AS movie_id, {$term_no} AS term_no FROM {$wpdb->posts} p
 		LEFT JOIN {$wpdb->postmeta} fm ON fm.post_id = p.ID AND fm.meta_key IN ({$movie_keys})
 		WHERE p.post_type = 'movie' AND p.post_status = 'publish'
-			AND ( LOCATE({$literal}, p.post_title) > 0 OR LOCATE({$literal}, fm.meta_value) > 0 )";
+			AND ( {$title} OR ( NOT ( {$has_writeup} ) AND {$content} ) OR {$meta}{$vibe} )";
+	$tag_sql   = "SELECT DISTINCT p.ID AS movie_id, {$term_no} AS term_no FROM {$wpdb->posts} p
+		INNER JOIN {$wpdb->term_relationships} tr ON tr.object_id = p.ID
+		INNER JOIN {$wpdb->term_taxonomy} tt ON tt.term_taxonomy_id = tr.term_taxonomy_id AND tt.taxonomy IN ('movie_category','post_tag')
+		INNER JOIN {$wpdb->terms} t ON t.term_id = tt.term_id
+		WHERE p.post_type = 'movie' AND p.post_status = 'publish'
+			AND {$tag_name}";
 	$disc_sql  = "SELECT DISTINCT d.post_parent AS movie_id, {$term_no} AS term_no FROM {$wpdb->posts} d
 		LEFT JOIN {$wpdb->postmeta} dm ON dm.post_id = d.ID AND dm.meta_key IN ({$disc_keys})
 		WHERE d.post_type = 'abh_disc' AND d.post_status = 'publish' AND d.post_parent > 0
-			AND ( LOCATE({$literal}, d.post_title) > 0 OR LOCATE({$literal}, dm.meta_value) > 0{$formats} )";
-	return "{$movie_sql} UNION ALL {$disc_sql}";
+			AND ( {$disc_title} OR {$disc_meta}{$formats} )";
+	return "{$movie_sql} UNION ALL {$tag_sql} UNION ALL {$disc_sql}";
 }
 
 /**
@@ -198,7 +316,12 @@ function abh_search_collection_term_hits_sql( $term, $term_no, $user_id ) {
 	global $wpdb;
 	$user_id     = (int) $user_id;
 	$table       = function_exists( 'abh_collection_table' ) ? abh_collection_table() : $wpdb->prefix . 'abh_collection';
-	$literal     = $wpdb->prepare( '%s', (string) $term );
+	$title       = abh_search_word_sql( 'p.post_title', $term );
+	$content     = abh_search_word_sql( 'p.post_content', $term );
+	$meta        = abh_search_film_meta_sql( $term );
+	$tag_name    = abh_search_word_sql( 't.name', $term );
+	$disc_title  = abh_search_word_sql( 'd.post_title', $term );
+	$disc_meta   = abh_search_word_sql( 'dm.meta_value', $term );
 	$movie_keys  = abh_search_sql_list( abh_search_movie_meta_keys() );
 	$disc_keys   = abh_search_sql_list( abh_search_disc_meta_keys() );
 	$formats     = '';
@@ -206,18 +329,35 @@ function abh_search_collection_term_hits_sql( $term, $term_no, $user_id ) {
 	if ( $format_keys ) {
 		$formats = " OR ( dm.meta_key = 'abh_disc_format' AND dm.meta_value IN (" . abh_search_sql_list( $format_keys ) . ') )';
 	}
-	$term_no   = (int) $term_no;
-	$movie_sql = "SELECT DISTINCT p.ID AS movie_id, {$term_no} AS term_no FROM {$wpdb->posts} p
+	$vibe    = '';
+	$vibe_kw = abh_search_vibe_keywords_for_term( $term );
+	if ( $vibe_kw ) {
+		$parts = array();
+		foreach ( $vibe_kw as $keyword ) {
+			$parts[] = abh_search_word_sql( 'fm.meta_value', $keyword );
+		}
+		$vibe = ' OR ( fm.meta_key = \'cf_keywords\' AND ( ' . implode( ' OR ', $parts ) . ' ) )';
+	}
+	$term_no     = (int) $term_no;
+	$has_writeup = abh_search_has_writeup_sql( 'p.ID' );
+	$movie_sql   = "SELECT DISTINCT p.ID AS movie_id, {$term_no} AS term_no FROM {$wpdb->posts} p
 		INNER JOIN {$table} c ON c.movie_id = p.ID AND c.user_id = {$user_id}
 		LEFT JOIN {$wpdb->postmeta} fm ON fm.post_id = p.ID AND fm.meta_key IN ({$movie_keys})
 		WHERE p.post_type = 'movie' AND p.post_status = 'publish'
-			AND ( LOCATE({$literal}, p.post_title) > 0 OR LOCATE({$literal}, fm.meta_value) > 0 )";
+			AND ( {$title} OR ( NOT ( {$has_writeup} ) AND {$content} ) OR {$meta}{$vibe} )";
+	$tag_sql   = "SELECT DISTINCT p.ID AS movie_id, {$term_no} AS term_no FROM {$wpdb->posts} p
+		INNER JOIN {$table} c ON c.movie_id = p.ID AND c.user_id = {$user_id}
+		INNER JOIN {$wpdb->term_relationships} tr ON tr.object_id = p.ID
+		INNER JOIN {$wpdb->term_taxonomy} tt ON tt.term_taxonomy_id = tr.term_taxonomy_id AND tt.taxonomy IN ('movie_category','post_tag')
+		INNER JOIN {$wpdb->terms} t ON t.term_id = tt.term_id
+		WHERE p.post_type = 'movie' AND p.post_status = 'publish'
+			AND {$tag_name}";
 	$disc_sql  = "SELECT DISTINCT d.post_parent AS movie_id, {$term_no} AS term_no FROM {$wpdb->posts} d
 		INNER JOIN {$table} c ON c.disc_id = d.ID AND c.user_id = {$user_id}
 		LEFT JOIN {$wpdb->postmeta} dm ON dm.post_id = d.ID AND dm.meta_key IN ({$disc_keys})
 		WHERE d.post_type = 'abh_disc' AND d.post_status = 'publish' AND d.post_parent > 0
-			AND ( LOCATE({$literal}, d.post_title) > 0 OR LOCATE({$literal}, dm.meta_value) > 0{$formats} )";
-	return "{$movie_sql} UNION ALL {$disc_sql}";
+			AND ( {$disc_title} OR {$disc_meta}{$formats} )";
+	return "{$movie_sql} UNION ALL {$tag_sql} UNION ALL {$disc_sql}";
 }
 
 /**

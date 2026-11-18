@@ -44,7 +44,7 @@ test.describe('offers', () => {
   test('groups the visitor home country first and only lists countries with offers', () => {
     const seed = wp('seed');
     expect(seed.error).toBeUndefined();
-    expect(seed.upserted).toBe(4);
+    expect(seed.upserted).toBe(5);
     expect(seed.attribution).toBe('JustWatch');
     expect(seed.home_country).toBe('US');
     expect(seed.domestic_us).toBe('US');
@@ -62,8 +62,8 @@ test.describe('offers', () => {
     expect(html.has_intl).toBe(true);
     expect(html.has_menu).toBe(true);
     expect(html.choice_count).toBe(2);
-    expect(html.menu_summary).toBe('Choose a country');
-    expect(html.current_choice).toBe('');
+    expect(html.menu_summary).toBe('United Kingdom');
+    expect(html.current_choice).toBe('GB');
     expect(html.has_note).toBe(false);
     expect(html.has_home_us).toBe(true);
     expect(html.has_fr).toBe(true);

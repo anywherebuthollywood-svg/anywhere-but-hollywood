@@ -167,22 +167,26 @@ test.describe('header chrome as a member', { tag: '@local' }, () => {
     await expect(page.locator('.abh-header-banner')).toHaveCount(0);
     await expect(page.locator('.header-promo-area')).toBeVisible();
     const loopNav = page.locator('.abh-header-loop-nav');
-    await expect(loopNav.locator('.abh-header-picks-cta')).toHaveText('Picks for me');
-    await expect(loopNav.locator('.abh-header-picks-cta')).toHaveAttribute('data-abh-open-picks', '1');
+    await expect(loopNav.locator('.abh-header-picks-cta')).toHaveCount(0);
+    await expect(loopNav.locator('.abh-loop-nav-picks')).toHaveCount(0);
     await expect(loopNav.locator('.abh-loop-nav-someday')).toHaveText('Someday Stack');
-    await expect(loopNav.locator('.abh-header-conjure-cta')).toHaveText('Conjure');
-    await expect(loopNav.locator('.abh-header-conjure-cta')).toHaveAttribute('data-abh-open-conjure', '1');
-    await expect(loopNav.locator('.abh-loop-nav-nextup')).toHaveText('Next Up');
-    await expect(loopNav.locator('.abh-loop-nav-nextup')).toHaveAttribute('data-abh-open-nextup', '1');
-    await loopNav.locator('.abh-loop-nav-nextup').click();
-    await expect(page.locator('#abh-nextup-modal')).toBeVisible();
-    await expect(page.locator('#abh-nextup-modal .abh-shelf.is-modal')).toBeVisible();
-    await page.locator('#abh-nextup-modal .abh-nextup-modal-close').click();
-    await expect(page.locator('#abh-nextup-modal')).toBeHidden();
+    await expect(loopNav.locator('.abh-header-conjure-cta')).toHaveCount(0);
+    await expect(loopNav.locator('.abh-loop-nav-conjure')).toHaveCount(0);
+    await expect(loopNav.locator('.abh-loop-nav-nextup')).toHaveCount(0);
     await expect(loopNav.locator('.abh-loop-nav-watched')).toHaveText('Saw it');
-    await expect(loopNav.locator('.abh-loop-nav-loved')).toHaveText('Loved it');
+    await expect(loopNav.locator('.abh-loop-nav-loved')).toHaveCount(0);
+    await expect(loopNav.locator('.abh-loop-nav-streaming')).toHaveText('Streaming');
+    await expect(loopNav.locator('.abh-loop-nav-streaming')).toHaveAttribute('href', /streaming=1/);
+    await expect(loopNav.locator('.abh-loop-nav-treasure')).toHaveText('Buried treasure');
+    await expect(loopNav.locator('.abh-loop-nav-treasure')).toHaveAttribute('href', /treasure=1/);
+    await loopNav.locator('.abh-loop-nav-treasure').click();
+    await expect(page).toHaveURL(/treasure=1/);
+    await expect(page).not.toHaveURL(/unwatched=1/);
+    await expect(page.locator('.abh-loop-nav-treasure')).toHaveClass(/is-current/);
+    await expect(page.locator('.abh-library-wrap')).toBeVisible();
     await expect(loopNav.locator('.abh-loop-nav-journal')).toHaveText('Journal');
     await expect(loopNav.locator('.abh-loop-nav-pinboard')).toHaveText('Pinboard');
+    await page.goto('/');
     const rail = page.locator('.abh-shelf.is-home .abh-shelf-home-rail');
     await expect(rail.locator('.abh-shelf-rail-watched')).toBeVisible();
     await expect(rail.locator('.abh-shelf-rail-watched')).toHaveAttribute('href', /watched=1/);
@@ -191,10 +195,6 @@ test.describe('header chrome as a member', { tag: '@local' }, () => {
     await expect(rail.locator('.abh-shelf-rail-count')).toHaveCount(2);
     await expect(rail.locator('[data-abh-open-picks]')).toHaveCount(0);
     await expect(page.locator('.abh-shelf.is-home')).toHaveClass(/is-picks/);
-    await loopNav.locator('.abh-header-picks-cta').click();
-    await expect(page.locator('#abh-picks-modal')).toBeVisible();
-    await page.locator('#abh-picks-modal .abh-picks-modal-close').click();
-    await expect(page.locator('#abh-picks-modal')).toBeHidden();
     await expect(page.locator('.abh-front-picks')).toHaveCount(0);
     await expect(invite.locator('strong')).toHaveCount(0);
     await expect(invite.locator('.abh-browse-nav')).toHaveCount(0);
@@ -474,12 +474,11 @@ test.describe('header chrome as a member', { tag: '@local' }, () => {
 
   test('library watch filters stay on one compact row', async ({ page }) => {
     await signIn(page, MEMBER);
-    await openWriteup(page, 0);
-    await addWatched(page);
     await page.goto('/library/?watched=1');
     await expect(page.locator('.watch-filter')).toHaveCount(0);
     await expect(page.getByRole('radiogroup', { name: 'Watch status' })).toHaveCount(0);
     await expect(page.locator('.watch-loved-chip')).toHaveCount(0);
+    await expect(page.getByRole('group', { name: 'Saw it or Loved it' })).toBeVisible();
     await expect(page.locator('.library-count')).toHaveCount(0);
   });
 

@@ -2,8 +2,8 @@
 /**
  * Compact how-to-get-this marks: disc, streams here, streams abroad, or buried treasure.
  *
- * Built from editions already on the film and JustWatch rows already stored.
- * Does not refresh offers or search Wikipedia.
+ * Disc from editions on the film. TV/globe from the same How to see view
+ * the JustWatch panel renders, so the marks cannot drift from the listings.
  */
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
@@ -12,9 +12,10 @@ if ( ! defined( 'ABSPATH' ) ) {
 /**
  * @param int    $movie_id
  * @param string $tmdb
+ * @param bool   $remote Live TMDB lookup when the offers table is empty (movie page). Grids stay local.
  * @return array{disc:bool,local:bool,intl:bool,hunt:bool}
  */
-function abh_avail_state( $movie_id, $tmdb = '' ) {
+function abh_avail_state( $movie_id, $tmdb = '', $remote = true ) {
 	$state = array(
 		'disc'  => false,
 		'local' => false,
@@ -46,53 +47,12 @@ function abh_avail_state( $movie_id, $tmdb = '' ) {
 		}
 	}
 	$tmdb = preg_match( '/^[0-9]+$/', (string) $tmdb ) ? (string) $tmdb : '';
-	$home = function_exists( 'abh_visitor_country' ) ? abh_visitor_country() : 'US';
-	if ( $tmdb !== '' && function_exists( 'abh_offers_rows' ) && function_exists( 'abh_offers_table_ready' ) && abh_offers_table_ready() ) {
-		foreach ( (array) abh_offers_rows( $tmdb ) as $row ) {
-			$code = strtoupper( (string) ( isset( $row['country'] ) ? $row['country'] : '' ) );
-			if ( strlen( $code ) !== 2 ) {
-				continue;
-			}
-			if ( $code === $home ) {
-				$state['local'] = true;
-			} else {
-				$state['intl'] = true;
-			}
-		}
+	if ( $tmdb !== '' && function_exists( 'abh_justwatch_view' ) ) {
+		$view = abh_justwatch_view( $tmdb, '', '', '', $remote );
+		$state['local'] = ! empty( $view['groups'] );
+		$state['intl']  = ! empty( $view['intl'] );
 	}
-	// The movie page can still list providers from TMDB when the offers table
-	// has never been filled for this id. Read that same map so the icons agree.
-	$tmdb_known = false;
-	if ( $tmdb !== '' && function_exists( 'abh_tmdb_watch_providers' ) ) {
-		$home_data = abh_tmdb_watch_providers( $tmdb, $home );
-		if ( is_array( $home_data ) ) {
-			$tmdb_known = true;
-			if ( ! empty( $home_data['groups'] ) ) {
-				$state['local'] = true;
-			}
-		}
-	}
-	if ( $tmdb !== '' && ! $state['intl'] && function_exists( 'abh_tmdb_watch_providers_body' ) ) {
-		$body = abh_tmdb_watch_providers_body( $tmdb );
-		if ( is_array( $body ) ) {
-			$tmdb_known = true;
-			$keys       = function_exists( 'abh_tmdb_watch_offer_labels' ) ? array_keys( abh_tmdb_watch_offer_labels() ) : array( 'flatrate', 'free', 'ads', 'rent', 'buy' );
-			foreach ( $body as $code => $row ) {
-				$code = strtoupper( (string) $code );
-				if ( $code === $home || strlen( $code ) !== 2 || ! is_array( $row ) ) {
-					continue;
-				}
-				foreach ( $keys as $key ) {
-					if ( ! empty( $row[ $key ] ) && is_array( $row[ $key ] ) ) {
-						$state['intl'] = true;
-						break 2;
-					}
-				}
-			}
-		}
-	}
-	$complete = $tmdb_known || ( $tmdb !== '' && function_exists( 'abh_offers_is_stale' ) && ! abh_offers_is_stale( $tmdb ) );
-	if ( $complete && ! $state['disc'] && ! $state['local'] && ! $state['intl'] ) {
+	if ( ! $state['disc'] && ! $state['local'] && ! $state['intl'] ) {
 		$state['hunt'] = true;
 	}
 	return $state;
@@ -118,13 +78,14 @@ function abh_avail_icon_svg( $key ) {
 /**
  * @param int    $movie_id
  * @param string $tmdb
+ * @param bool   $remote
  * @return string
  */
-function abh_avail_icons_markup( $movie_id, $tmdb = '' ) {
-	$state = abh_avail_state( $movie_id, $tmdb );
+function abh_avail_icons_markup( $movie_id, $tmdb = '', $remote = true ) {
+	$state = abh_avail_state( $movie_id, $tmdb, $remote );
 	$bits  = array();
 	if ( $state['disc'] ) {
-		$bits[] = array( 'disc', 'On disc' );
+		$bits[] = array( 'disc', 'Physical media' );
 	}
 	if ( $state['local'] ) {
 		$bits[] = array( 'local', 'Streams here' );
@@ -140,7 +101,7 @@ function abh_avail_icons_markup( $movie_id, $tmdb = '' ) {
 	}
 	$html = '<span class="abh-avail-icons">';
 	foreach ( $bits as $bit ) {
-		$html .= '<span class="abh-avail-icon abh-avail-icon--' . esc_attr( $bit[0] ) . '" title="' . esc_attr( $bit[1] ) . '">';
+		$html .= '<span class="abh-avail-icon abh-avail-icon--' . esc_attr( $bit[0] ) . '" role="img" aria-label="' . esc_attr( $bit[1] ) . '">';
 		$html .= abh_avail_icon_svg( $bit[0] );
 		$html .= '<span class="abh-icon-tip">' . esc_html( $bit[1] ) . '</span>';
 		$html .= '</span>';
@@ -156,20 +117,20 @@ add_action(
 		$css    = '.abh-avail-icons{display:flex;flex-wrap:wrap;align-items:center;gap:.4rem;margin:.28rem 0 0;line-height:0;}';
 		$css   .= '.abh-avail-icon{position:relative;display:inline-flex;align-items:center;justify-content:center;width:16px;height:16px;color:#8aa0ae;}';
 		$css   .= '.abh-avail-icon svg{display:block;width:16px;height:16px;}';
-		$css   .= '.abh-avail-icon--hunt{color:#F4C15A;}';
+		$css   .= '.abh-avail-icon:hover,.abh-avail-icon:focus-visible{color:#F4C15A;}';
 		$css   .= '.abh-avail-icon--hunt::before{content:"";display:block;width:16px;height:16px;background-color:currentColor;-webkit-mask-image:url(' . esc_url( $shovel ) . ');mask-image:url(' . esc_url( $shovel ) . ');-webkit-mask-size:contain;mask-size:contain;-webkit-mask-repeat:no-repeat;mask-repeat:no-repeat;-webkit-mask-position:center;mask-position:center;}';
 		$css   .= '.movie-page-hero .abh-avail-icon--hunt::before{width:18px;height:18px;}';
-		$css .= '.abh-taste-meta .abh-avail-icons,.abh-library-tile-meta .abh-avail-icons{margin:.22rem 0 .05rem;}';
+		$css .= '.abh-taste-avail .abh-avail-icons,.abh-library-tile-meta .abh-avail-icons{margin:0;}';
 		$css .= '.movie-page-hero .abh-avail-icons{margin:.4rem 0 0;}';
-		$css .= '.movie-page-hero .abh-avail-icon{width:18px;height:18px;color:#9fb2bd;}';
+		$css .= '.movie-page-hero .abh-avail-icon{width:18px;height:18px;color:#e8eff4;}';
 		$css .= '.movie-page-hero .abh-avail-icon svg{width:18px;height:18px;}';
-		$css .= '.movie-page-hero .abh-avail-icon--hunt{color:#F4C15A;}';
+		$css .= '.movie-page-hero .abh-avail-icon:hover,.movie-page-hero .abh-avail-icon:focus-visible{color:#F4C15A;}';
 		$css .= '.abh-avail-icon .abh-icon-tip{position:absolute;left:50%;top:calc(100% + 8px);transform:translate(-50%,-4px);padding:.3rem .58rem;border-radius:6px;background:#22333e;border:1px solid rgba(244,193,90,.35);color:#eef4f8;font-size:.68rem;font-weight:700;line-height:1.2;white-space:nowrap;box-shadow:0 8px 20px rgba(0,0,0,.5);pointer-events:none;opacity:0;visibility:hidden;z-index:60;}';
 		$css .= '.abh-avail-icon:hover .abh-icon-tip,.abh-avail-icon:focus-visible .abh-icon-tip{opacity:1;visibility:visible;transform:translate(-50%,0);}';
 		$css .= '.abh-justwatch-title--treasure{display:flex;flex-direction:column;align-items:flex-start;gap:.45rem;margin:0 0 12px;}';
 		$css .= '.abh-justwatch-title--treasure .abh-avail-icon{flex:none;width:22px;height:22px;margin:0;color:#F4C15A;}';
 		$css .= '.abh-justwatch-title--treasure .abh-avail-icon::before{width:22px;height:22px;}';
-		wp_register_style( 'abh-avail-icons', false, array(), '2' );
+		wp_register_style( 'abh-avail-icons', false, array(), '4' );
 		wp_enqueue_style( 'abh-avail-icons' );
 		wp_add_inline_style( 'abh-avail-icons', $css );
 	},

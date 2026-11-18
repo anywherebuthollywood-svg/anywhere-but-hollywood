@@ -64,8 +64,15 @@ function abh_offers_test_body() {
 			),
 		),
 		'GB' => array(
-			'link' => 'https://www.themoviedb.org/movie/670/watch?locale=GB',
-			'rent' => array(
+			'link'     => 'https://www.themoviedb.org/movie/670/watch?locale=GB',
+			'flatrate' => array(
+				array(
+					'provider_id'   => 8,
+					'provider_name' => 'Netflix',
+					'logo_path'     => '/netflix.png',
+				),
+			),
+			'rent'     => array(
 				array(
 					'provider_id'   => 2,
 					'provider_name' => 'Apple TV',

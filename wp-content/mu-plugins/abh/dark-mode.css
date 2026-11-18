@@ -1238,14 +1238,16 @@ html[data-abh-theme="dark"] .abh-search-mode {
 html[data-abh-theme="dark"] .abh-movie-search-box.has-modes .abh-search-mode::after {
   background: #3d5563 !important;
 }
-html[data-abh-theme="dark"] .abh-search-mode-menu summary {
+html[data-abh-theme="dark"] .abh-movie-search[data-mode="catalog"] .abh-search-mode-menu summary,
+html[data-abh-theme="dark"] .abh-movie-search[data-mode="catalog"] .abh-search-mode-label {
   color: var(--abh-text) !important;
 }
 html[data-abh-theme="dark"] .abh-search-mode-menu summary:hover,
 html[data-abh-theme="dark"] .abh-search-mode-menu summary:focus,
-html[data-abh-theme="dark"] .abh-search-mode-menu summary.is-library,
-html[data-abh-theme="dark"] .abh-search-mode-menu summary.is-featured,
-html[data-abh-theme="dark"] .abh-search-mode-menu summary.is-collection {
+html[data-abh-theme="dark"] .abh-search-mode-menu summary:hover .abh-search-mode-label,
+html[data-abh-theme="dark"] .abh-search-mode-menu summary:focus .abh-search-mode-label,
+html[data-abh-theme="dark"] .abh-movie-search:not([data-mode="catalog"]) .abh-search-mode-menu summary,
+html[data-abh-theme="dark"] .abh-movie-search:not([data-mode="catalog"]) .abh-search-mode-label {
   color: var(--abh-gold) !important;
 }
 html[data-abh-theme="dark"] .abh-search-mode-menu ul {
@@ -1275,6 +1277,26 @@ html[data-abh-theme="dark"] .watch-filter {
   background: var(--abh-card) !important;
   border-color: var(--abh-border) !important;
   box-shadow: none !important;
+}
+
+html[data-abh-theme="dark"] .library-sort {
+  background: var(--abh-card) !important;
+  border-color: var(--abh-border) !important;
+}
+
+html[data-abh-theme="dark"] .library-sort .library-sort-opt {
+  color: var(--abh-muted) !important;
+}
+
+html[data-abh-theme="dark"] .library-sort .library-sort-opt:hover,
+html[data-abh-theme="dark"] .library-sort .library-sort-opt:focus {
+  color: var(--abh-gold) !important;
+}
+
+html[data-abh-theme="dark"] .library-sort .library-sort-opt.is-current,
+html[data-abh-theme="dark"] .library-sort .library-sort-opt[aria-current="true"] {
+  color: var(--abh-gold) !important;
+  background: var(--abh-card-2) !important;
 }
 
 html[data-abh-theme="dark"] .abh-movie-search-field {

@@ -147,6 +147,101 @@ function abh_justwatch_search_url( $title, $year = "" ) {
 	return "https://www.justwatch.com/us/search?q=" . rawurlencode( $query );
 }
 
+/**
+ * Offer types that count as streaming abroad for the globe and the How to see
+ * country picker. Rent/buy (and ads-only territories) are still listed at home;
+ * they are not "streams abroad".
+ *
+ * @return string[]
+ */
+function abh_justwatch_stream_abroad_kinds() {
+	return array( "flatrate", "free" );
+}
+
+function abh_justwatch_keep_stream_abroad( $blocks ) {
+	$kinds = abh_justwatch_stream_abroad_kinds();
+	$out   = array();
+	foreach ( (array) $blocks as $block ) {
+		if ( ! is_array( $block ) || empty( $block["groups"] ) ) {
+			continue;
+		}
+		$block["groups"] = abh_watch_groups_for_offer( $block["groups"], $kinds );
+		if ( ! empty( $block["groups"] ) ) {
+			$out[] = $block;
+		}
+	}
+	return $out;
+}
+
+function abh_tmdb_watch_body_get( $tmdb, $remote = true ) {
+	$tmdb = preg_match( "/^[0-9]+$/", (string) $tmdb ) ? (string) $tmdb : "";
+	if ( $tmdb === "" ) {
+		return false;
+	}
+	$cached = get_transient( "abh_tmdb_watch_body_{$tmdb}" );
+	if ( is_array( $cached ) ) {
+		return $cached;
+	}
+	if ( ! $remote || ! function_exists( "abh_tmdb_watch_providers_body" ) ) {
+		return false;
+	}
+	$body = abh_tmdb_watch_providers_body( $tmdb );
+	return is_array( $body ) ? $body : false;
+}
+
+function abh_justwatch_stream_abroad_from_tmdb( $tmdb, $home_code, $remote = true ) {
+	$tmdb = preg_match( "/^[0-9]+$/", (string) $tmdb ) ? (string) $tmdb : "";
+	$home_code = strtoupper( (string) $home_code );
+	if ( $tmdb === "" ) {
+		return array();
+	}
+	$body = abh_tmdb_watch_body_get( $tmdb, $remote );
+	if ( ! is_array( $body ) ) {
+		return array();
+	}
+	$kinds     = abh_justwatch_stream_abroad_kinds();
+	$preferred = array( "GB", "FR", "AU", "DE", "CA", "JP", "KR", "IT", "ES" );
+	$codes     = array();
+	foreach ( $preferred as $code ) {
+		if ( isset( $body[ $code ] ) ) {
+			$codes[] = $code;
+		}
+	}
+	foreach ( array_keys( $body ) as $code ) {
+		$code = strtoupper( (string) $code );
+		if ( strlen( $code ) === 2 && ! in_array( $code, $codes, true ) ) {
+			$codes[] = $code;
+		}
+	}
+	$blocks = array();
+	foreach ( $codes as $code ) {
+		if ( $code === $home_code ) {
+			continue;
+		}
+		$row = ( isset( $body[ $code ] ) && is_array( $body[ $code ] ) ) ? $body[ $code ] : array();
+		$has_stream = false;
+		foreach ( $kinds as $kind ) {
+			if ( ! empty( $row[ $kind ] ) && is_array( $row[ $kind ] ) ) {
+				$has_stream = true;
+				break;
+			}
+		}
+		if ( ! $has_stream ) {
+			continue;
+		}
+		$block = abh_tmdb_watch_providers_format_country( $body, $code );
+		$block["groups"] = abh_watch_groups_for_offer( isset( $block["groups"] ) ? $block["groups"] : array(), $kinds );
+		if ( empty( $block["groups"] ) ) {
+			continue;
+		}
+		$block["name"] = function_exists( "abh_offers_country_name" )
+			? abh_offers_country_name( $code )
+			: $code;
+		$blocks[] = $block;
+	}
+	return $blocks;
+}
+
 function abh_watch_groups_for_offer( $groups, $offer ) {
 	$want = is_array( $offer ) ? $offer : array( $offer );
 	$want = array_values( array_filter( array_map( "sanitize_key", $want ) ) );
@@ -212,16 +307,42 @@ function abh_justwatch_render_country( $block, $show_name = true ) {
 	return $html;
 }
 
-function abh_justwatch_markup( $tmdb, $title = "", $year = "", $with_beyond = true, $heading = "", $offer = "" ) {
+/**
+ * Same availability the How to see panel renders. Icons must call this rather
+ * than scanning offer rows on their own.
+ *
+ * @return array{tmdb:string,payload:?array,home_code:string,groups:array,intl:array,home_link:string,home_name:string,nowhere:bool}
+ */
+function abh_justwatch_view( $tmdb, $title = "", $year = "", $offer = "", $remote = true ) {
+	static $memo = array();
+	$empty = array(
+		"tmdb"      => "",
+		"payload"   => null,
+		"home_code" => "US",
+		"groups"    => array(),
+		"intl"      => array(),
+		"home_link" => "",
+		"home_name" => "US",
+		"nowhere"   => true,
+	);
 	$tmdb = preg_match( "/^[0-9]+$/", (string) $tmdb ) ? (string) $tmdb : "";
 	if ( $tmdb === "" ) {
-		return "";
+		return $empty;
+	}
+	if ( is_array( $offer ) ) {
+		$offer_memo = implode( ",", array_map( "sanitize_key", $offer ) );
+	} else {
+		$offer_memo = (string) $offer;
+	}
+	$memo_key = $tmdb . "|" . $offer_memo . "|" . ( $remote ? "1" : "0" );
+	if ( isset( $memo[ $memo_key ] ) ) {
+		return $memo[ $memo_key ];
 	}
 	$payload = null;
 	if ( function_exists( "abh_offers_payload" ) && function_exists( "abh_offers_table_ready" ) && abh_offers_table_ready() ) {
-		$got = abh_offers_payload( $tmdb, false );
-		if ( function_exists( 'abh_offers_is_stale' ) && abh_offers_is_stale( $tmdb ) && ! wp_next_scheduled( 'abh_offers_refresh_one', array( $tmdb ) ) ) {
-			wp_schedule_single_event( time(), 'abh_offers_refresh_one', array( $tmdb ) );
+		$got = abh_offers_payload( $tmdb, false, "", false );
+		if ( function_exists( "abh_offers_is_stale" ) && abh_offers_is_stale( $tmdb ) && ! wp_next_scheduled( "abh_offers_refresh_one", array( $tmdb ) ) ) {
+			wp_schedule_single_event( time(), "abh_offers_refresh_one", array( $tmdb ) );
 		}
 		if ( ! is_wp_error( $got ) && is_array( $got ) ) {
 			$payload = $got;
@@ -246,6 +367,10 @@ function abh_justwatch_markup( $tmdb, $title = "", $year = "", $with_beyond = tr
 			$intl[] = $block;
 		}
 	}
+	// A stored snapshot — even an empty or stale one — is enough to paint How
+	// to see. Live TMDB (and writing every country into the offers table) used
+	// to block buried-treasure pages for several seconds; cron refreshes that.
+	$use_stored = (bool) $home || (bool) $intl || ( $payload && ! empty( $payload["complete"] ) );
 	$home_link = "";
 	$groups    = array();
 	$home_name = function_exists( "abh_offers_country_name" )
@@ -257,8 +382,21 @@ function abh_justwatch_markup( $tmdb, $title = "", $year = "", $with_beyond = tr
 		if ( ! empty( $home["name"] ) ) {
 			$home_name = (string) $home["name"];
 		}
-	} else {
-		$data      = abh_tmdb_watch_providers( $tmdb, $home_code );
+	} elseif ( ! $use_stored ) {
+		$data = array();
+		if ( $remote && function_exists( "abh_tmdb_watch_providers" ) ) {
+			$data = abh_tmdb_watch_providers( $tmdb, $home_code );
+		} else {
+			$body = abh_tmdb_watch_body_get( $tmdb, false );
+			if ( is_array( $body ) ) {
+				$data = abh_tmdb_watch_providers_format_country( $body, $home_code );
+			} else {
+				$per = get_transient( "abh_tmdb_watch_{$tmdb}_{$home_code}" );
+				if ( is_array( $per ) ) {
+					$data = $per;
+				}
+			}
+		}
 		$home_link = ( ! empty( $data["link"] ) && is_string( $data["link"] ) ) ? $data["link"] : "";
 		$groups    = isset( $data["groups"] ) ? $data["groups"] : array();
 	}
@@ -287,13 +425,15 @@ function abh_justwatch_markup( $tmdb, $title = "", $year = "", $with_beyond = tr
 			}
 		}
 		$intl = $kept;
-		if ( ! $groups && ! $intl ) {
-			return "";
+	} else {
+		$intl = abh_justwatch_keep_stream_abroad( $intl );
+		if ( ! $intl && ! $use_stored ) {
+			$intl = abh_justwatch_stream_abroad_from_tmdb( $tmdb, $home_code, $remote );
 		}
 	}
 	$nowhere = ! $groups && ! $intl;
-	if ( $nowhere && ! $payload ) {
-		$body = function_exists( "abh_tmdb_watch_providers_body" ) ? abh_tmdb_watch_providers_body( $tmdb ) : false;
+	if ( $nowhere && ! $use_stored ) {
+		$body = abh_tmdb_watch_body_get( $tmdb, $remote );
 		if ( is_array( $body ) ) {
 			$anywhere = false;
 			foreach ( $body as $row ) {
@@ -309,6 +449,36 @@ function abh_justwatch_markup( $tmdb, $title = "", $year = "", $with_beyond = tr
 			}
 			$nowhere = ! $anywhere;
 		}
+	}
+	$out = array(
+		"tmdb"       => $tmdb,
+		"payload"    => $payload,
+		"home_code"  => $home_code,
+		"groups"     => is_array( $groups ) ? $groups : array(),
+		"intl"       => is_array( $intl ) ? $intl : array(),
+		"home_link"  => $home_link,
+		"home_name"  => $home_name,
+		"nowhere"    => $nowhere,
+		"offer_keys" => $offer_keys,
+	);
+	$memo[ $memo_key ] = $out;
+	return $out;
+}
+
+function abh_justwatch_markup( $tmdb, $title = "", $year = "", $with_beyond = true, $heading = "", $offer = "" ) {
+	$view = abh_justwatch_view( $tmdb, $title, $year, $offer, true );
+	$tmdb = $view["tmdb"];
+	if ( $tmdb === "" ) {
+		return "";
+	}
+	$payload   = $view["payload"];
+	$groups    = $view["groups"];
+	$intl      = $view["intl"];
+	$home_link = $view["home_link"];
+	$home_name = $view["home_name"];
+	$nowhere   = $view["nowhere"];
+	if ( ! empty( $view["offer_keys"] ) && ! $groups && ! $intl ) {
+		return "";
 	}
 	$show_heading = true;
 	if ( $heading === false ) {
@@ -341,7 +511,9 @@ function abh_justwatch_markup( $tmdb, $title = "", $year = "", $with_beyond = tr
 	}
 	if ( $intl ) {
 		$label     = $groups ? "Also available internationally" : "Available internationally";
-		$preselect = $groups ? "" : (string) $intl[0]["country"];
+		// Name a country up front so "Streams abroad" matches what the panel
+		// actually lists, instead of a closed picker under a US-only block.
+		$preselect = (string) $intl[0]["country"];
 		$menu_id   = "abh-watch-country-" . $tmdb;
 		$label_id  = $menu_id . "-label";
 		$chosen    = "";
@@ -374,8 +546,14 @@ function abh_justwatch_markup( $tmdb, $title = "", $year = "", $with_beyond = tr
 		$GLOBALS["abh_justwatch_intl_js"] = true;
 	}
 	$html .= '<p class="abh-justwatch-more">Source: <a href="' . esc_url( $home_link ) . '" target="_blank" rel="noopener noreferrer">JustWatch</a></p>';
-	if ( $with_beyond && $payload && function_exists( 'abh_beyond_markup' ) ) {
-		$html .= abh_beyond_markup( isset( $payload['beyond'] ) ? $payload['beyond'] : array() );
+	if ( $with_beyond && function_exists( 'abh_beyond_markup' ) ) {
+		$beyond = ( $payload && isset( $payload['beyond'] ) && is_array( $payload['beyond'] ) )
+			? $payload['beyond']
+			: array();
+		if ( ( ! $beyond || ! isset( $beyond['blocked'] ) ) && function_exists( 'abh_beyond_for_payload' ) ) {
+			$beyond = abh_beyond_for_payload( $tmdb, $view['home_code'] );
+		}
+		$html .= abh_beyond_markup( $beyond );
 	}
 	$html .= "</section>";
 	return $html;

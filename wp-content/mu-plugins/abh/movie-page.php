@@ -792,7 +792,8 @@ function abh_movie_page_chrome() {
 		$html .= '</div>';
 	}
 	if ( function_exists( 'abh_avail_icons_markup' ) ) {
-		$html .= abh_avail_icons_markup( (int) get_the_ID() );
+		$tmdb = function_exists( 'abh_movie_tmdb_id' ) ? abh_movie_tmdb_id() : '';
+		$html .= abh_avail_icons_markup( (int) get_the_ID(), $tmdb, true );
 	}
 	if ( function_exists( 'abh_critical_consensus_markup' ) ) {
 		$html .= abh_critical_consensus_markup( (int) get_the_ID() );
@@ -863,6 +864,9 @@ function abh_movie_page_journal_view_markup( $row ) {
 		. ( $icon_fn ? $icon_fn( 'heart' ) : '' )
 		. '<span class="abh-icon-tip">' . esc_html__( 'Saw it, loved it!', 'abh' ) . '</span></button>';
 	$html   .= '</div>';
+	if ( function_exists( 'abh_movie_page_journal_shelf_markup' ) ) {
+		$html .= abh_movie_page_journal_shelf_markup( $queued, $someday, $watched, $loved );
+	}
 	$viewings = function_exists( 'abh_library_viewings_markup' ) ? abh_library_viewings_markup( isset( $row['viewings'] ) ? $row['viewings'] : array(), '' ) : '';
 	if ( $viewings !== '' ) {
 		$html .= $viewings;
@@ -873,6 +877,44 @@ function abh_movie_page_journal_view_markup( $row ) {
 		$html .= '<div class="movie-notes"><div class="movie-notes-text">' . $notes . '</div></div>';
 	}
 	$html .= '</div>';
+	return $html;
+}
+}
+
+if ( ! function_exists( 'abh_movie_page_journal_shelf_markup' ) ) {
+/**
+ * One-line shelf status under the journal icons.
+ *
+ * Next Up and Someday both open the Someday Stack page, which is where the
+ * queue lives. Saw it and Saw it, loved it both open the Saw it page.
+ *
+ * @param bool $queued  In Next Up.
+ * @param bool $someday On the Someday Stack.
+ * @param int  $watched 1 when marked Saw it.
+ * @param bool $loved   Loved it.
+ * @return string
+ */
+function abh_movie_page_journal_shelf_markup( $queued, $someday, $watched, $loved ) {
+	$someday_url = function_exists( 'abh_library_someday_url' ) ? abh_library_someday_url() : home_url( '/library/?unwatched=1' );
+	$watched_url = function_exists( 'abh_library_full_list_url' ) ? abh_library_full_list_url( 'watched' ) : home_url( '/library/?watched=1' );
+	$label       = '';
+	$href        = '';
+	if ( $queued ) {
+		$label = __( 'In Next Up', 'abh' );
+		$href  = $someday_url;
+	} elseif ( $someday ) {
+		$label = __( 'In Someday Stack', 'abh' );
+		$href  = $someday_url;
+	} elseif ( $loved ) {
+		$label = __( 'Saw it, loved it', 'abh' );
+		$href  = $watched_url;
+	} elseif ( (int) $watched === 1 ) {
+		$label = __( 'Saw it', 'abh' );
+		$href  = $watched_url;
+	}
+	$html  = '<p class="movie-page-hero-journal-shelf"' . ( $label === '' ? ' hidden' : '' ) . '>';
+	$html .= '<a class="movie-page-hero-journal-shelf-link" href="' . esc_url( $href !== '' ? $href : '#' ) . '">' . esc_html( $label ) . '</a>';
+	$html .= '</p>';
 	return $html;
 }
 }
@@ -889,7 +931,9 @@ function abh_movie_page_journal_markup() {
 	if ( $row && function_exists( 'abh_library_enrich' ) ) {
 		$row = abh_library_enrich( $row );
 	}
-	$html  = '<aside class="movie-page-hero-journal" aria-label="My journal (private)">';
+	$someday_url = function_exists( 'abh_library_someday_url' ) ? abh_library_someday_url() : home_url( '/library/?unwatched=1' );
+	$watched_url = function_exists( 'abh_library_full_list_url' ) ? abh_library_full_list_url( 'watched' ) : home_url( '/library/?watched=1' );
+	$html  = '<aside class="movie-page-hero-journal" aria-label="My journal (private)" data-someday-url="' . esc_url( $someday_url ) . '" data-watched-url="' . esc_url( $watched_url ) . '">';
 	$html .= '<div class="movie-page-hero-journal-head">';
 	$html .= '<div>';
 	$html .= '<h2 class="movie-page-hero-journal-title">My journal (private)</h2>';
@@ -902,6 +946,43 @@ function abh_movie_page_journal_markup() {
 	$html .= abh_library_journal_form_markup( $row, $row ? 'edit' : 'add' );
 	$html .= '</div>';
 	$html .= '</aside>';
+	return $html;
+}
+}
+
+if ( ! function_exists( 'abh_movie_page_watch_markup' ) ) {
+function abh_movie_page_watch_markup() {
+	$title   = abh_movie_cf( 'movie_name' );
+	$year    = abh_movie_cf( 'release_year' );
+	$tmdb_id = function_exists( 'abh_movie_tmdb_id' ) ? abh_movie_tmdb_id() : '';
+	$watch   = function_exists( 'abh_justwatch_markup' ) ? abh_justwatch_markup( $tmdb_id, $title, $year, false, 'Streaming' ) : '';
+	if ( $watch === '' ) {
+		$watch = '<p class="abh-justwatch-empty abh-justwatch-empty--anywhere">No subscription, rental, or purchase options listed in any country right now.</p>';
+	}
+	$discs      = function_exists( 'abh_disc_markup' ) ? abh_disc_markup( get_the_ID() ) : '';
+	$film_label = $title !== '' ? ( $title . ( $year !== '' ? ' (' . $year . ')' : '' ) ) : '';
+	$treasure   = function_exists( 'abh_avail_state' ) && ! empty( abh_avail_state( (int) get_the_ID(), $tmdb_id, true )['hunt'] );
+	$html       = '<div class="movie-page-watch">';
+	if ( $treasure && $film_label !== '' ) {
+		$avail_heading = $film_label . ' is buried treasure';
+		$html         .= '<section class="movie-page-avail" aria-label="' . esc_attr( $avail_heading ) . '">';
+		$html         .= '<p class="abh-justwatch-title abh-justwatch-title--treasure">';
+		$html         .= '<span class="abh-avail-icon abh-avail-icon--hunt" aria-hidden="true"></span>';
+		$html         .= esc_html( $avail_heading );
+		$html         .= '</p>';
+	} else {
+		$avail_heading = 'How to see';
+		if ( $film_label !== '' ) {
+			$avail_heading .= ' ' . $film_label;
+		}
+		$html .= '<section class="movie-page-avail" aria-label="' . esc_attr( $avail_heading ) . '">';
+		$html .= '<p class="abh-justwatch-title">' . esc_html( $avail_heading ) . '</p>';
+	}
+	if ( $watch !== '' ) {
+		$html .= '<div class="movie-page-avail-stream">' . $watch . '</div>';
+	}
+	$html .= $discs;
+	$html .= '</section></div>';
 	return $html;
 }
 }
@@ -1009,17 +1090,13 @@ function abh_movie_page_body() {
 	}
 
 	$tmdb_id = abh_movie_tmdb_id();
-	$watch   = function_exists( "abh_justwatch_markup" ) ? abh_justwatch_markup( $tmdb_id, $title, $year, false, "Streaming" ) : "";
-	if ( $watch === "" ) {
-		$watch = '<p class="abh-justwatch-empty abh-justwatch-empty--anywhere">No subscription, rental, or purchase options listed in any country right now.</p>';
-	}
-	$discs   = function_exists( "abh_disc_markup" ) ? abh_disc_markup( get_the_ID() ) : "";
 	$beyond  = "";
 	if ( $tmdb_id !== "" && function_exists( "abh_beyond_for_payload" ) && function_exists( "abh_beyond_markup" ) ) {
 		$beyond = abh_beyond_markup( abh_beyond_for_payload( $tmdb_id ) );
 	}
 
-	// Left: about, writeup, stills in a square. Right: where to see, rail, Featured movies.
+	// Watch options sit in their own band under the hero. Left: about, writeup,
+	// stills. Right: related rails.
 	$left = "";
 	if ( $about !== "" ) {
 		$left .= '<div class="movie-page-tmdb">' . $about . "</div>";
@@ -1037,34 +1114,7 @@ function abh_movie_page_body() {
 			$left .= $vibes;
 		}
 	}
-	$right_inner = "";
-	if ( $watch !== "" || $discs !== "" ) {
-		// "How to see Title (year)" when it can be watched; buried treasure
-		// when it cannot, with the shovel the tiles already use.
-		$film_label = $title !== "" ? ( $title . ( $year !== "" ? " (" . $year . ")" : "" ) ) : "";
-		$treasure   = function_exists( 'abh_avail_state' ) && ! empty( abh_avail_state( (int) get_the_ID(), $tmdb_id )['hunt'] );
-		if ( $treasure && $film_label !== "" ) {
-			$avail_heading = $film_label . " is buried treasure";
-			$right_inner  .= '<section class="movie-page-avail" aria-label="' . esc_attr( $avail_heading ) . '">';
-			$right_inner  .= '<p class="abh-justwatch-title abh-justwatch-title--treasure">';
-			$right_inner  .= '<span class="abh-avail-icon abh-avail-icon--hunt" aria-hidden="true"></span>';
-			$right_inner  .= esc_html( $avail_heading );
-			$right_inner  .= "</p>";
-		} else {
-			$avail_heading = "How to see";
-			if ( $film_label !== "" ) {
-				$avail_heading .= " " . $film_label;
-			}
-			$right_inner .= '<section class="movie-page-avail" aria-label="' . esc_attr( $avail_heading ) . '">';
-			$right_inner .= '<p class="abh-justwatch-title">' . esc_html( $avail_heading ) . "</p>";
-		}
-		if ( $watch !== "" ) {
-			$right_inner .= '<div class="movie-page-avail-stream">' . $watch . "</div>";
-		}
-		$right_inner .= $discs;
-		$right_inner .= "</section>";
-	}
-	$right_inner .= $beyond;
+	$right_inner = $beyond;
 	if ( function_exists( "abh_movie_more_like_this_markup" ) ) {
 		$right_inner .= abh_movie_more_like_this_markup( (int) get_the_ID() );
 	}
@@ -1077,6 +1127,8 @@ function abh_movie_page_body() {
 		}
 		$right_inner .= abh_recent_discussed_markup( defined( 'ABH_DISCUSS_RAIL_CARDS' ) ? (int) ABH_DISCUSS_RAIL_CARDS : 12, $rail_skip );
 	}
+	$watch_band = function_exists( 'abh_movie_page_watch_markup' ) ? abh_movie_page_watch_markup() : '';
+	$html      .= $watch_band;
 	if ( $left !== "" || $right_inner !== "" ) {
 		$html .= '<div class="movie-page-columns">';
 		if ( $left !== "" ) {
@@ -1157,6 +1209,12 @@ body.single-movie .poster-hero img.poster-hero-blur,.poster-hero img.poster-hero
 .movie-page-picks a:hover .abh-library-action-svg,.movie-page-picks a:focus .abh-library-action-svg,.movie-page-picks a.is-current .abh-library-action-svg{color:#F4C15A}
 .movie-page-picks a:hover .library-view-icon-mask,.movie-page-picks a:focus .library-view-icon-mask,.movie-page-picks a.is-current .library-view-icon-mask{background:#F4C15A}
 .movie-page-hero{display:grid!important;grid-template-columns:210px minmax(0,1fr);align-items:stretch;overflow:hidden;border-radius:12px;background:#1b2a34}
+.movie-page-watch{margin:0 0 12px;width:100%}
+.movie-page-watch .movie-page-avail{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,.9fr);column-gap:28px;row-gap:8px;align-items:start}
+.movie-page-watch .movie-page-avail > .abh-justwatch-title{grid-column:1/-1}
+.movie-page-watch .movie-page-avail-stream{min-width:0}
+.movie-page-watch .movie-page-avail .abh-discs{margin:0!important;padding:0 0 0 24px!important;background:transparent!important;border:0!important;border-left:1px solid rgba(201,140,40,.22)!important;border-radius:0!important}
+@media (max-width:720px){.movie-page-watch .movie-page-avail{grid-template-columns:1fr}.movie-page-watch .movie-page-avail .abh-discs{padding:16px 0 0!important;border-left:0!important;border-top:1px solid rgba(201,140,40,.22)!important}}
 .movie-page-hero.has-aside,.movie-page-hero.has-journal{grid-template-columns:210px minmax(0,1fr) minmax(240px,1fr)!important}
 .movie-page-hero-aside{display:flex;flex-direction:column;min-width:0;min-height:0;background:#1b2a34;border-left:1px solid rgba(201,140,40,.28);color:#eef4f8}
 .movie-page-hero .movie-page-hero-meta{display:flex;flex-direction:column;align-items:flex-start;gap:.2rem;margin:0;max-width:none;color:#8aa0ae;font-size:.88rem;line-height:1.35}
@@ -1184,10 +1242,20 @@ body.single-movie .poster-hero img.poster-hero-blur,.poster-hero img.poster-hero
 .movie-page-hero-journal-edit:hover,.movie-page-hero-journal-cancel:hover{color:#fff}
 .movie-page-hero-journal-empty{margin:0 0 8px;font-size:.95rem;font-weight:600;color:#eef4f8}
 .movie-page-hero-journal-meta{display:flex;flex-direction:column;align-items:flex-start;gap:8px;margin:0 0 8px}
-.movie-page-hero-journal-place{display:flex;flex-wrap:nowrap;align-items:center;gap:8px;margin:0}
+.movie-page-hero-journal-place{display:flex;flex-wrap:nowrap;align-items:center;gap:8px;margin:0;position:relative;z-index:8;overflow:visible}
+.movie-page-hero-journal-shelf{margin:8px 0 0;font-size:.88rem;line-height:1.3}
+.movie-page-hero-journal-shelf[hidden]{display:none!important}
+.movie-page-hero-journal-shelf-link{color:#F4C15A;font-weight:700;text-decoration:none}
+.movie-page-hero-journal-shelf-link:hover,.movie-page-hero-journal-shelf-link:focus-visible{color:#fff;text-decoration:underline;text-underline-offset:2px;outline:none}
 .movie-page-hero-journal-place .abh-icon-btn{width:36px;height:36px;min-width:36px;flex:0 0 36px;padding:0;background:rgba(30,48,60,.92);color:#eef4f8;box-shadow:0 6px 14px rgba(0,0,0,.35)}
 .movie-page-hero-journal-place .abh-icon-btn .abh-library-action-svg{width:18px;height:18px;flex:0 0 18px}
-.movie-page-hero-journal-place .abh-icon-btn:hover,.movie-page-hero-journal-place .abh-icon-btn:focus-visible,.movie-page-hero-journal-place .abh-icon-btn-active{color:#F4C15A;outline:none}
+.movie-page-hero-journal-place .abh-icon-btn:hover,.movie-page-hero-journal-place .abh-icon-btn:focus-visible,.movie-page-hero-journal-place .abh-icon-btn-active{color:#1a2a35;outline:none}
+.movie-page-hero-journal.is-editing .abh-icon-tip{top:auto;bottom:calc(100% + 8px);transform:translate(-50%,4px)}
+.movie-page-hero-journal.is-editing .abh-icon-tip::before{bottom:auto;top:100%;margin-bottom:0;margin-top:-5px;border-left:0;border-top:0;border-right:1px solid rgba(244,193,90,.35);border-bottom:1px solid rgba(244,193,90,.35)}
+.movie-page-hero-journal.is-editing .abh-icon-btn:hover .abh-icon-tip,.movie-page-hero-journal.is-editing .abh-icon-btn:focus-visible .abh-icon-tip{transform:translate(-50%,0)}
+.movie-page-hero-journal.is-editing .movie-page-hero-journal-place .abh-icon-btn:last-child .abh-icon-tip{left:auto;right:0;transform:translate(0,4px)}
+.movie-page-hero-journal.is-editing .movie-page-hero-journal-place .abh-icon-btn:last-child .abh-icon-tip::before{left:auto;right:12px;transform:rotate(45deg)}
+.movie-page-hero-journal.is-editing .movie-page-hero-journal-place .abh-icon-btn:last-child:hover .abh-icon-tip,.movie-page-hero-journal.is-editing .movie-page-hero-journal-place .abh-icon-btn:last-child:focus-visible .abh-icon-tip{transform:translate(0,0)}
 .movie-page-hero .journal-status.movie-page-hero-journal-status{appearance:none!important;-webkit-appearance:none!important;display:inline-flex!important;align-items:center;width:auto!important;min-height:0!important;margin:0!important;padding:.4rem .9rem!important;border:1px solid rgba(238,244,248,.28)!important;border-radius:999px!important;background:rgba(238,244,248,.12)!important;box-shadow:none!important;transform:none!important;filter:none!important;color:#c3d2dc!important;font:inherit!important;font-size:.72rem!important;font-weight:700!important;letter-spacing:.06em!important;text-transform:uppercase!important;text-decoration:none!important;text-align:center!important;line-height:1.2!important;cursor:pointer;opacity:1!important}
 .movie-page-hero .journal-status.movie-page-hero-journal-status:hover,.movie-page-hero .journal-status.movie-page-hero-journal-status:focus{border-color:#C98C28!important;color:#F4C15A!important;outline:none}
 .movie-page-hero .journal-status-watched.movie-page-hero-journal-status{border-color:#2A4657!important;background:#2A4657!important;color:#fff!important}
@@ -1283,11 +1351,12 @@ add_action(
 			return;
 		}
 		echo '<style id="abh-trailer-playing">';
-		echo '.abh-trailer-lightbox{position:fixed;inset:0;z-index:100110;display:flex;align-items:center;justify-content:center;padding:24px;background:rgba(6,12,16,.84)}';
+		echo '.abh-trailer-lightbox{position:fixed;inset:0;z-index:100110;display:flex;align-items:center;justify-content:center;padding:56px 24px 24px;background:rgba(6,12,16,.84)}';
 		echo '.abh-trailer-lightbox[hidden]{display:none!important}';
-		echo '.abh-trailer-lightbox-card{position:relative;width:min(960px,92vw);aspect-ratio:16/9;background:#000;border-radius:12px;overflow:hidden;box-shadow:0 24px 64px rgba(0,0,0,.55)}';
-		echo '.abh-trailer-lightbox-stage,.abh-trailer-lightbox-card .movie-trailer-frame{position:absolute;inset:0;width:100%;height:100%;border:0;display:block}';
-		echo '.abh-trailer-lightbox-close{position:absolute;top:8px;right:8px;z-index:2;width:36px;height:36px;margin:0;padding:0;border:0;border-radius:999px;background:rgba(30,48,60,.88);color:#e8eff4;font-size:1.4rem;line-height:1;cursor:pointer;transition:background .2s,color .2s,transform .15s}';
+		echo '.abh-trailer-lightbox-card{position:relative;width:min(960px,92vw);aspect-ratio:16/9;background:#000;border-radius:12px;overflow:visible;box-shadow:0 24px 64px rgba(0,0,0,.55)}';
+		echo '.abh-trailer-lightbox-stage{position:absolute;inset:0;overflow:hidden;border-radius:12px}';
+		echo '.abh-trailer-lightbox-stage iframe,.abh-trailer-lightbox-card .movie-trailer-frame{position:absolute;inset:0;width:100%;height:100%;border:0;display:block}';
+		echo '.abh-trailer-lightbox-close{position:absolute;top:auto;right:0;bottom:calc(100% + 10px);z-index:2;width:36px;height:36px;margin:0;padding:0;border:0;border-radius:999px;background:rgba(30,48,60,.88);color:#e8eff4;font-size:1.4rem;line-height:1;cursor:pointer;transition:background .2s,color .2s,transform .15s}';
 		echo '.abh-trailer-lightbox-close:hover,.abh-trailer-lightbox-close:focus-visible{background:#F4C15A;color:#1a2a35;transform:scale(1.08);outline:none}';
 		echo '.abh-trailer-lightbox-close:focus-visible{outline:2px solid #F4C15A;outline-offset:2px}';
 		echo '</style>';

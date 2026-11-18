@@ -678,34 +678,38 @@ if ( $action === 'probe' ) {
 				}
 				$knobs = abh_taste_weights();
 				return array(
-					'loved'        => (float) $knobs['loved'],
-					'watchlist'    => (float) $knobs['watchlist'],
-					'watched_base' => round( abh_taste_watched_weight( 0.0 ), 3 ),
-					'watched_top'  => round( abh_taste_watched_weight( 1.0 ), 3 ),
-					'ladder'       => $ladder,
+					'loved'           => (float) $knobs['loved'],
+					'watchlist'       => (float) $knobs['watchlist'],
+					'watched_base'    => round( abh_taste_watched_weight( 0.0 ), 3 ),
+					'watched_top'     => round( abh_taste_watched_weight( 1.0 ), 3 ),
+					'click'           => (float) $knobs['click'],
+					'trailer'         => (float) $knobs['trailer'],
+					'trailer_sec'     => (float) $knobs['trailer_sec'],
+					'trailer_sec_cap' => (float) $knobs['trailer_sec_cap'],
+					'ladder'          => $ladder,
 				);
 			} )(),
 			// The seats the real ranker is drawing this member's row from: six
-			// films, two of them seen and never hearted.
+			// films, two of them Someday.
 			'seeds'         => array_map( 'intval', abh_taste_seed_ids( $profile ) ),
 			// The same rule read on a shelf with plenty of hearts: twelve
-			// films, eight loved and four only seen. The two reserved seats
-			// must go to the strongest of the unloved films and the loves take
-			// the rest, or a member with six hearts would never have their
-			// seeking reflected in the row however the weights are tuned.
+			// films, eight loved and four only saved. The two reserved seats
+			// must go to the strongest Someday films and the loves take the
+			// rest, or a member with six hearts would never have a wish seed
+			// the row however the weights are tuned.
 			'seats'         => ( function () {
 				$positives = array();
 				$films     = array();
 				for ( $i = 1; $i <= 8; $i++ ) {
 					$id               = 100 + $i;
 					$positives[ $id ] = 1.5;
-					$films[ $id ]     = array( 'loved' => true, 'watched' => true );
+					$films[ $id ]     = array( 'loved' => true, 'watched' => true, 'source' => 'loved' );
 				}
 				$weights = array( 1.2, 1.1, 1.0, 0.9 );
 				foreach ( $weights as $index => $weight ) {
 					$id               = 201 + $index;
 					$positives[ $id ] = $weight;
-					$films[ $id ]     = array( 'loved' => false, 'watched' => true );
+					$films[ $id ]     = array( 'loved' => false, 'watched' => false, 'source' => 'watchlist' );
 				}
 				return array(
 					'ids'   => array_map(
@@ -713,7 +717,7 @@ if ( $action === 'probe' ) {
 						abh_taste_seed_ids( array( 'positives' => $positives, 'films' => $films ) )
 					),
 					'seats' => (int) ABH_TASTE_MAX_SEEDS,
-					'for'   => (int) ABH_TASTE_SEEN_SEEDS,
+					'for'   => (int) ABH_TASTE_SOMEDAY_SEEDS,
 				);
 			} )(),
 			'basis'         => (string) $data['basis'],

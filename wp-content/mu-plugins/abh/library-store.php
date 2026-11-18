@@ -1237,11 +1237,17 @@ function abh_library_save( $user_id, $data ) {
 		if ( ! $ok ) {
 			$again = abh_library_get_by_tmdb( $user_id, $tmdb_id );
 			if ( $again ) {
+				if ( function_exists( 'abh_taste_leave_picks' ) ) {
+					abh_taste_leave_picks( $user_id, $post_id, $tmdb_id );
+				}
 				return $again;
 			}
 			return new WP_Error( 'abh_create_failed', $wpdb->last_error ? $wpdb->last_error : 'Could not add to library.' );
 		}
 		$id = (int) $wpdb->insert_id;
+	}
+	if ( function_exists( 'abh_taste_leave_picks' ) ) {
+		abh_taste_leave_picks( $user_id, $post_id, $tmdb_id );
 	}
 	if ( function_exists( 'abh_refresh_movie_avg_rating' ) ) {
 		abh_refresh_movie_avg_rating( $tmdb_id );
@@ -1523,7 +1529,7 @@ function abh_library_query_args( $args = array() ) {
 	$args = array_merge( $defaults, is_array( $args ) ? $args : array() );
 	$args['user_id']  = (int) $args['user_id'];
 	$args['page']     = max( 1, (int) $args['page'] );
-	$args['per_page'] = max( 1, min( 200, (int) $args['per_page'] ) );
+	$args['per_page'] = max( 1, min( 1000, (int) $args['per_page'] ) );
 	if ( $args['offset'] !== null && $args['offset'] !== '' ) {
 		$args['offset'] = max( 0, (int) $args['offset'] );
 	} else {
@@ -1570,6 +1576,96 @@ function abh_library_query( $args = array() ) {
 		$where[] = 'l.queued = 1';
 	} elseif ( $args['watched'] === 'favorites' ) {
 		$where[] = 'l.loved = 1';
+	} elseif ( $args['watched'] === 'streaming' ) {
+		$where[] = "l.tmdb_id <> ''";
+		if ( function_exists( 'abh_offers_table' ) && function_exists( 'abh_offers_table_ready' ) && abh_offers_table_ready() ) {
+			$offers = abh_offers_table();
+			$home   = function_exists( 'abh_visitor_country' ) ? abh_visitor_country() : 'US';
+			if ( strlen( (string) $home ) !== 2 ) {
+				$home = 'US';
+			}
+			$types = function_exists( 'abh_library_stack_stream_filter_types' )
+				? abh_library_stack_stream_filter_types()
+				: array( 'flatrate', 'free', 'ads', 'rent', 'buy' );
+			$types = array_values( array_filter( array_map( 'sanitize_key', (array) $types ) ) );
+			if ( ! $types ) {
+				$types = array( 'flatrate', 'free', 'ads', 'rent', 'buy' );
+			}
+			$in      = implode( ',', array_fill( 0, count( $types ), '%s' ) );
+			$svcs    = array();
+			if ( isset( $args['svc'] ) ) {
+				$raw = $args['svc'];
+				if ( ! is_array( $raw ) ) {
+					$raw = preg_split( '/[,\s]+/', (string) $raw );
+				}
+				foreach ( (array) $raw as $id ) {
+					$id = (int) $id;
+					if ( $id > 0 ) {
+						$svcs[ $id ] = $id;
+					}
+				}
+				$svcs = array_values( $svcs );
+			}
+			$excl = ! empty( $args['exclusive'] );
+			if ( $excl && $svcs ) {
+				$svc_in  = implode( ',', array_fill( 0, count( $svcs ), '%d' ) );
+				$where[] = "EXISTS (
+					SELECT 1 FROM {$offers} o
+					WHERE o.gone = 0 AND o.source = 'tmdb' AND o.country = %s
+						AND o.provider_id IN ({$svc_in}) AND o.offer_type IN ({$in}) AND o.tmdb_id = l.tmdb_id
+				) AND 1 = (
+					SELECT COUNT(DISTINCT o2.provider_id) FROM {$offers} o2
+					WHERE o2.gone = 0 AND o2.source = 'tmdb' AND o2.country = %s
+						AND o2.offer_type IN ({$in}) AND o2.tmdb_id = l.tmdb_id
+				)";
+				$vals[] = $home;
+				foreach ( $svcs as $id ) {
+					$vals[] = $id;
+				}
+				foreach ( $types as $type ) {
+					$vals[] = $type;
+				}
+				$vals[] = $home;
+				foreach ( $types as $type ) {
+					$vals[] = $type;
+				}
+			} elseif ( $excl ) {
+				$where[] = "1 = (
+					SELECT COUNT(DISTINCT o.provider_id) FROM {$offers} o
+					WHERE o.gone = 0 AND o.source = 'tmdb' AND o.country = %s
+						AND o.provider_id > 0 AND o.offer_type IN ({$in}) AND o.tmdb_id = l.tmdb_id
+				)";
+				$vals[] = $home;
+				foreach ( $types as $type ) {
+					$vals[] = $type;
+				}
+			} elseif ( $svcs ) {
+				$svc_in  = implode( ',', array_fill( 0, count( $svcs ), '%d' ) );
+				$where[] = "EXISTS (SELECT 1 FROM {$offers} o WHERE o.gone = 0 AND o.source = 'tmdb' AND o.country = %s AND o.provider_id IN ({$svc_in}) AND o.offer_type IN ({$in}) AND o.tmdb_id = l.tmdb_id)";
+				$vals[]  = $home;
+				foreach ( $svcs as $id ) {
+					$vals[] = $id;
+				}
+				foreach ( $types as $type ) {
+					$vals[] = $type;
+				}
+			} else {
+				$where[] = "EXISTS (SELECT 1 FROM {$offers} o WHERE o.gone = 0 AND o.source = 'tmdb' AND o.country = %s AND o.provider_id > 0 AND o.offer_type IN ({$in}) AND o.tmdb_id = l.tmdb_id)";
+				$vals[]  = $home;
+				foreach ( $types as $type ) {
+					$vals[] = $type;
+				}
+			}
+		}
+	} elseif ( $args['watched'] === 'treasure' ) {
+		// Buried treasure is nowhere to press play: no live TMDB watch offer
+		// in any country. Catalog discs stay on the tile, but a VHS row is
+		// not a reason to hide a film that still has no streaming, rental,
+		// or digital purchase.
+		if ( function_exists( 'abh_offers_table' ) && function_exists( 'abh_offers_table_ready' ) && abh_offers_table_ready() ) {
+			$offers = abh_offers_table();
+			$where[] = "NOT EXISTS (SELECT 1 FROM {$offers} o WHERE o.gone = 0 AND o.source = 'tmdb' AND CHAR_LENGTH(o.country) = 2 AND o.offer_type IN ('flatrate','free','ads','rent','buy') AND o.tmdb_id = l.tmdb_id)";
+		}
 	}
 	if ( ! empty( $args['has_journal'] ) ) {
 		$where[] = 'l.watched = 1';
@@ -1684,6 +1780,260 @@ function abh_library_query( $args = array() ) {
 		'total' => $total,
 		'pages' => $total ? (int) ceil( $total / $args['per_page'] ) : 0,
 		'page'  => $args['page'],
+	);
+}
+
+/**
+ * Streaming services that currently carry the member's Someday Stack or
+ * Next Up films, ranked by how many titles each one has at home.
+ *
+ * One film on the same service twice (ads and subscription) still counts once.
+ *
+ * @param int    $user_id
+ * @param string $country
+ * @param string[] $types Offer types: flatrate, free, ads, rent, buy.
+ * @return array<int, array{id:int,name:string,short:string,logo:string,count:int}>
+ */
+function abh_library_stack_stream_ranks( $user_id = 0, $country = '', $types = array() ) {
+	global $wpdb;
+	$user_id = (int) $user_id;
+	if ( $user_id < 1 || ! abh_library_table_ready() ) {
+		return array();
+	}
+	if ( ! function_exists( 'abh_offers_table' ) || ! function_exists( 'abh_offers_table_ready' ) || ! abh_offers_table_ready() ) {
+		return array();
+	}
+	$country = function_exists( 'abh_offers_normalize_country' ) ? abh_offers_normalize_country( $country ) : strtoupper( (string) $country );
+	if ( $country === '' && function_exists( 'abh_visitor_country' ) ) {
+		$country = abh_visitor_country();
+	}
+	if ( strlen( (string) $country ) !== 2 ) {
+		$country = 'US';
+	}
+	$allowed = array( 'flatrate', 'free', 'ads', 'rent', 'buy' );
+	$types   = array_values( array_intersect( $allowed, array_map( 'sanitize_key', (array) $types ) ) );
+	if ( ! $types ) {
+		$types = array( 'flatrate', 'free', 'ads', 'rent', 'buy' );
+	}
+	$in      = "'" . implode( "','", $types ) . "'";
+	$library = abh_library_table();
+	$offers  = abh_offers_table();
+	$rows    = $wpdb->get_results(
+		$wpdb->prepare(
+			"SELECT o.provider_id AS id, MAX(o.provider_name) AS name, MAX(o.logo_path) AS logo, COUNT(DISTINCT l.tmdb_id) AS n
+			FROM {$library} l
+			INNER JOIN {$offers} o ON o.tmdb_id = l.tmdb_id
+			WHERE l.user_id = %d
+				AND ( l.queued = 1 OR l.watched = 0 OR l.watched IS NULL )
+				AND o.gone = 0 AND o.source = 'tmdb' AND o.country = %s
+				AND o.offer_type IN ({$in})
+				AND o.provider_id > 0
+			GROUP BY o.provider_id
+			ORDER BY n DESC, name ASC
+			LIMIT 24",
+			$user_id,
+			$country
+		),
+		ARRAY_A
+	);
+	$out = array();
+	foreach ( (array) $rows as $row ) {
+		$id   = isset( $row['id'] ) ? (int) $row['id'] : 0;
+		$name = isset( $row['name'] ) ? trim( (string) $row['name'] ) : '';
+		$n    = isset( $row['n'] ) ? (int) $row['n'] : 0;
+		if ( $id < 1 || $name === '' || $n < 1 ) {
+			continue;
+		}
+		$short = function_exists( 'abh_watch_provider_short_name' ) ? abh_watch_provider_short_name( $name ) : $name;
+		$logo  = function_exists( 'abh_offers_logo_url' ) ? abh_offers_logo_url( isset( $row['logo'] ) ? $row['logo'] : '' ) : '';
+		$out[] = array(
+			'id'    => $id,
+			'name'  => $name,
+			'short' => $short !== '' ? $short : $name,
+			'logo'  => $logo,
+			'count' => $n,
+		);
+	}
+	usort(
+		$out,
+		static function ( $a, $b ) {
+			if ( $a['count'] !== $b['count'] ) {
+				return $b['count'] - $a['count'];
+			}
+			return strcasecmp( (string) $a['short'], (string) $b['short'] );
+		}
+	);
+	return $out;
+}
+
+function abh_library_stack_stream_ranks_by_filter( $user_id = 0, $country = '' ) {
+	global $wpdb;
+	$user_id = (int) $user_id;
+	$empty   = array(
+		'all'      => array(),
+		'flatrate' => array(),
+		'free'     => array(),
+		'ads'      => array(),
+		'rent'     => array(),
+		'buy'      => array(),
+	);
+	if ( $user_id < 1 || ! abh_library_table_ready() ) {
+		return $empty;
+	}
+	if ( ! function_exists( 'abh_offers_table' ) || ! function_exists( 'abh_offers_table_ready' ) || ! abh_offers_table_ready() ) {
+		return $empty;
+	}
+	$country = function_exists( 'abh_offers_normalize_country' ) ? abh_offers_normalize_country( $country ) : strtoupper( (string) $country );
+	if ( $country === '' && function_exists( 'abh_visitor_country' ) ) {
+		$country = abh_visitor_country();
+	}
+	if ( strlen( (string) $country ) !== 2 ) {
+		$country = 'US';
+	}
+	$library = abh_library_table();
+	$offers  = abh_offers_table();
+	$stack   = $wpdb->get_results(
+		$wpdb->prepare(
+			"SELECT l.id, l.tmdb_id, l.movie_post_id FROM {$library} l
+			WHERE l.user_id = %d AND l.tmdb_id <> ''",
+			$user_id
+		),
+		ARRAY_A
+	);
+	if ( ! $stack ) {
+		return $empty;
+	}
+	$films = array();
+	$ids   = array();
+	foreach ( $stack as $row ) {
+		$tmdb = preg_replace( '/[^0-9]/', '', (string) $row['tmdb_id'] );
+		if ( $tmdb === '' ) {
+			continue;
+		}
+		$ids[] = $tmdb;
+		$display = function_exists( 'abh_library_movie_display' )
+			? abh_library_movie_display( $tmdb, isset( $row['movie_post_id'] ) ? (int) $row['movie_post_id'] : 0 )
+			: array();
+		$title = isset( $display['title'] ) ? (string) $display['title'] : '';
+		$films[ $tmdb ] = array(
+			'tmdb'  => (int) $tmdb,
+			'title' => $title !== '' ? $title : 'Untitled',
+			'year'  => isset( $display['year'] ) ? (string) $display['year'] : '',
+			'poster'=> isset( $display['poster'] ) ? (string) $display['poster'] : '',
+			'href'  => isset( $display['permalink'] ) ? (string) $display['permalink'] : '',
+		);
+	}
+	$ids = array_values( array_unique( $ids ) );
+	if ( ! $ids ) {
+		return $empty;
+	}
+	$placeholders = implode( ',', array_fill( 0, count( $ids ), '%s' ) );
+	$sql          = "SELECT o.tmdb_id, o.provider_id, o.provider_name, o.logo_path, o.offer_type
+		FROM {$offers} o
+		WHERE o.gone = 0 AND o.source = 'tmdb' AND o.country = %s
+			AND o.offer_type IN ('flatrate','free','ads','rent','buy')
+			AND o.provider_id > 0
+			AND o.tmdb_id IN ({$placeholders})";
+	$args = array_merge( array( $country ), $ids );
+	$offer_rows = $wpdb->get_results( $wpdb->prepare( $sql, $args ), ARRAY_A );
+	$buckets    = array(
+		'flatrate' => array(),
+		'free'     => array(),
+		'ads'      => array(),
+		'rent'     => array(),
+		'buy'      => array(),
+	);
+	$hrefs = array();
+	foreach ( (array) $offer_rows as $row ) {
+		$type = isset( $row['offer_type'] ) ? sanitize_key( (string) $row['offer_type'] ) : '';
+		$tmdb = preg_replace( '/[^0-9]/', '', (string) $row['tmdb_id'] );
+		$pid  = isset( $row['provider_id'] ) ? (int) $row['provider_id'] : 0;
+		if ( $type === '' || $tmdb === '' || $pid < 1 || ! isset( $films[ $tmdb ] ) || ! isset( $buckets[ $type ] ) ) {
+			continue;
+		}
+		if ( ! isset( $buckets[ $type ][ $pid ] ) ) {
+			$name  = trim( (string) $row['provider_name'] );
+			$short = function_exists( 'abh_watch_provider_short_name' ) ? abh_watch_provider_short_name( $name ) : $name;
+			$logo  = function_exists( 'abh_offers_logo_url' ) ? abh_offers_logo_url( isset( $row['logo_path'] ) ? $row['logo_path'] : '' ) : '';
+			if ( ! isset( $hrefs[ $pid ] ) ) {
+				$hrefs[ $pid ] = function_exists( 'abh_provider_signup_url' ) ? abh_provider_signup_url( $pid, $country ) : '';
+			}
+			$href = $hrefs[ $pid ];
+			$buckets[ $type ][ $pid ] = array(
+				'id'    => $pid,
+				'name'  => $name,
+				'short' => $short !== '' ? $short : $name,
+				'logo'  => $logo,
+				'href'  => $href,
+				'films' => array(),
+			);
+		}
+		$buckets[ $type ][ $pid ]['films'][ $tmdb ] = $films[ $tmdb ];
+	}
+	$mark_exclusive = static function ( &$groups ) {
+		$n = array();
+		foreach ( $groups as $row ) {
+			foreach ( $row['films'] as $tmdb => $film ) {
+				$n[ $tmdb ] = isset( $n[ $tmdb ] ) ? $n[ $tmdb ] + 1 : 1;
+			}
+		}
+		foreach ( $groups as $pid => $row ) {
+			foreach ( $row['films'] as $tmdb => $film ) {
+				$groups[ $pid ]['films'][ $tmdb ]['exclusive'] = isset( $n[ $tmdb ] ) && (int) $n[ $tmdb ] === 1;
+			}
+		}
+	};
+	$finish = static function ( $groups ) {
+		$out = array();
+		foreach ( $groups as $row ) {
+			$movie_list = array_values( $row['films'] );
+			usort(
+				$movie_list,
+				static function ( $a, $b ) {
+					return strcasecmp( (string) $a['title'], (string) $b['title'] );
+				}
+			);
+			$row['films'] = $movie_list;
+			$row['count'] = count( $movie_list );
+			if ( $row['count'] < 1 ) {
+				continue;
+			}
+			$out[] = $row;
+		}
+		usort(
+			$out,
+			static function ( $a, $b ) {
+				if ( $a['count'] !== $b['count'] ) {
+					return $b['count'] - $a['count'];
+				}
+				return strcasecmp( (string) $a['short'], (string) $b['short'] );
+			}
+		);
+		return array_slice( $out, 0, 24 );
+	};
+	$all = array();
+	foreach ( array( 'flatrate', 'free', 'ads', 'rent', 'buy' ) as $type ) {
+		foreach ( $buckets[ $type ] as $pid => $row ) {
+			if ( ! isset( $all[ $pid ] ) ) {
+				$all[ $pid ]           = $row;
+				$all[ $pid ]['films']  = array();
+			}
+			foreach ( $row['films'] as $tmdb => $film ) {
+				$all[ $pid ]['films'][ $tmdb ] = $film;
+			}
+		}
+	}
+	foreach ( array( 'flatrate', 'free', 'ads', 'rent', 'buy' ) as $type ) {
+		$mark_exclusive( $buckets[ $type ] );
+	}
+	$mark_exclusive( $all );
+	return array(
+		'all'      => $finish( $all ),
+		'flatrate' => $finish( $buckets['flatrate'] ),
+		'free'     => $finish( $buckets['free'] ),
+		'ads'      => $finish( $buckets['ads'] ),
+		'rent'     => $finish( $buckets['rent'] ),
+		'buy'      => $finish( $buckets['buy'] ),
 	);
 }
 

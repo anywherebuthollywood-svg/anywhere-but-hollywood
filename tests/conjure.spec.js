@@ -142,6 +142,19 @@ test.describe('conjure', () => {
     await signOut(page);
   });
 
+  test('a film pinned from its own page does not answer once it is Watched', async ({ page }) => {
+    const endpoint = await openConjure(page);
+    const data = await conjure(page, endpoint, { limit: '4', from: String(seed.watched.id) });
+    const ids = data.items.map((item) => Number(item.movie_post_id));
+
+    // Saw it / Loved it is the journal. A vibe pill still sends `from`, but
+    // that pin cannot put a watched film in the row — Conjure is Someday.
+    expect(ids).not.toContain(seed.watched.id);
+    expect(ids.sort((a, b) => a - b)).toEqual(somedayIds());
+
+    await signOut(page);
+  });
+
   test('the Someday Stack list does not draw Conjure in the page', async ({ page }) => {
     await signIn(page, LOGIN, PASSWORD);
     await expectSignedIn(page);
@@ -158,11 +171,14 @@ test.describe('conjure', () => {
     await signOut(page);
   });
 
-  test('the home Next Up Conjure link opens the modal', async ({ page }) => {
+  test('the Someday Stack Conjure wand opens the modal', async ({ page }) => {
     await signIn(page, LOGIN, PASSWORD);
     await expectSignedIn(page);
     await page.goto('/');
-    await page.locator('.abh-header-conjure-cta').click();
+    await expect(page.locator('.abh-header-loop-nav .abh-header-conjure-cta')).toHaveCount(0);
+    await expect(page.locator('.abh-header-loop-nav .abh-loop-nav-nextup')).toHaveCount(0);
+    await page.goto('/library/?unwatched=1');
+    await page.locator('.abh-shelf.is-someday .abh-shelf-rail-conjure').click();
     const modal = page.locator('#abh-conjure-modal');
     await expect(modal).toBeVisible();
     await expect(modal.locator('.abh-conjure')).toBeVisible();
@@ -200,9 +216,38 @@ test.describe('conjure', () => {
     const picked = conjure.locator(`.abh-conjure-pill[data-value="${mood}"]`);
     await expect(picked).toHaveClass(/is-active/);
     expect((await picked.textContent()).trim()).toBe(label);
+
+    await modal.locator('.abh-conjure-btn').click();
+    await expect(conjure).toHaveClass(/is-revealed/, { timeout: 15_000 });
+    const titles = await modal.locator('.abh-conjure-results .abh-library-tile-title').allTextContents();
+    expect(titles.map((t) => t.trim())).not.toContain(seed.watched.title);
+
     await modal.locator('.abh-conjure-modal-close').click();
     await expect(modal).toBeHidden();
 
+    await signOut(page);
+  });
+
+  test('conjure result tiles put availability above the poster and Next Up below', async ({ page }) => {
+    await signIn(page, LOGIN, PASSWORD);
+    await expectSignedIn(page);
+    await page.goto('/library/?unwatched=1');
+    await page.locator('.abh-shelf.is-someday .abh-shelf-rail-conjure').click();
+    const modal = page.locator('#abh-conjure-modal');
+    await expect(modal).toBeVisible();
+    await modal.locator('.abh-conjure-filters .abh-conjure-pill').first().click();
+    await expect(modal.locator('.abh-conjure-btn')).not.toHaveClass(/is-dice/);
+    await expect(modal.locator('.abh-conjure-btn .abh-conjure-wand')).toBeVisible();
+    await modal.locator('.abh-conjure-btn').click();
+    const tile = modal.locator('.abh-conjure-results .movie-tile').first();
+    await expect(tile).toBeVisible({ timeout: 15_000 });
+    await expect(tile.locator('.abh-avail-icon').first()).toBeVisible();
+    const availBox = await tile.locator('.abh-taste-avail').boundingBox();
+    const posterBox = await tile.locator('.abh-library-tile-poster').boundingBox();
+    const nextBox = await tile.locator('.abh-conjure-nextup').boundingBox();
+    expect(availBox.y + availBox.height).toBeLessThanOrEqual(posterBox.y + 1);
+    expect(nextBox.y).toBeGreaterThan(posterBox.y + posterBox.height - 1);
+    await modal.locator('.abh-conjure-modal-close').click();
     await signOut(page);
   });
 

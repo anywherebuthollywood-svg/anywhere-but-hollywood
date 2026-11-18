@@ -33,7 +33,7 @@ function wp(action, env = {}) {
 function promptPool(page) {
   // The rotation is handed to the page as JSON, so the questions a member can
   // be asked are readable without waiting for the shuffle.
-  return page.locator('.abh-signup-pool').evaluate((el) => {
+  return page.locator('[data-abh-signup] .abh-signup-pool').evaluate((el) => {
     try {
       return JSON.parse(el.textContent || '[]');
     } catch (error) {
@@ -95,7 +95,7 @@ test.describe('first run', () => {
     const card = page.locator('.abh-signup-prompts[data-abh-signup]');
     await expect(card).toBeVisible();
     await expect(card).toHaveAttribute('data-max', '3');
-    await expect(page.locator('.abh-signup-step')).toHaveText('Question 1 of 3');
+    await expect(card.locator('.abh-signup-step')).toHaveText('Question 1 of 3');
 
     const pool = await promptPool(page);
     expect(pool).toHaveLength(30);
@@ -108,9 +108,9 @@ test.describe('first run', () => {
     });
 
     // The card shows one of them, not a question invented by the page.
-    const shown = (await page.locator('.abh-first-run-q').innerText()).trim();
+    const shown = (await card.locator('.abh-first-run-q').innerText()).trim();
     expect(pool.map((item) => item.q)).toContain(shown);
-    await expect(page.locator('.abh-first-run-prompt')).toHaveCount(1);
+    await expect(card.locator('.abh-first-run-prompt')).toHaveCount(1);
   });
 
   test('answering a question saves the film as watched and moves to the next', async ({
@@ -119,15 +119,16 @@ test.describe('first run', () => {
     await signIn(page, MEMBER);
     await page.goto('/register/?abh_joined=1');
 
-    const asked = (await page.locator('.abh-first-run-q').innerText()).trim();
+    const signup = page.locator('[data-abh-signup]');
+    const asked = (await signup.locator('.abh-first-run-q').innerText()).trim();
     const picked = await answer(page, 'matrix');
     expect(picked.length).toBeGreaterThan(0);
 
     // The card keeps the question it asked while the answer lands, then steps on
     // to an unused one with a clean search field.
-    await expect(page.locator('.abh-signup-step')).toHaveText('Question 2 of 3');
-    await expect(page.locator('.abh-first-run-q')).not.toHaveText(asked);
-    await expect(page.locator('.abh-first-run-saved')).toBeHidden();
+    await expect(signup.locator('.abh-signup-step')).toHaveText('Question 2 of 3');
+    await expect(signup.locator('.abh-first-run-q')).not.toHaveText(asked);
+    await expect(signup.locator('.abh-first-run-saved')).toBeHidden();
     await expect(page.locator('#abh-signup-prompt-search input[type="search"]')).toHaveValue('');
 
     // Saved as watched: the film is on the desk the question promised it to.

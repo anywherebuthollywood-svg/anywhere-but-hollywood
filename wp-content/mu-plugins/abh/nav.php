@@ -140,9 +140,7 @@ function abh_render_header_library_invite() {
 			<?php
 			echo abh_loop_nav_markup(
 				array(
-					'class'         => 'abh-header-loop-nav',
-					'picks_class'   => 'abh-header-picks-cta',
-					'conjure_class' => 'abh-header-conjure-cta',
+					'class' => 'abh-header-loop-nav',
 				)
 			);
 			?>

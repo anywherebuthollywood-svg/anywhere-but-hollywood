@@ -511,7 +511,7 @@ add_action(
 		$css .= '.abh-recent-discuss{display:block!important;width:100%!important;max-width:100%!important;min-width:0!important;margin:0 0 1.5rem;padding:0;box-sizing:border-box}';
 		$css .= '.home main .abh-recent-discuss{flex:0 0 100%!important;max-width:100%!important;width:100%!important;min-width:0!important;margin:0 0 .9rem;padding:16px 18px 12px;background:#f6f1e6;border:1px solid rgba(165,135,76,.38);border-radius:20px}';
 		$css .= '.abh-recent-discuss-title{display:block!important;float:none!important;width:auto!important;margin:0 0 .55rem!important;font-size:.92rem!important;font-weight:700;font-style:normal;line-height:1.3;letter-spacing:0;text-transform:none;color:#6b7c86}';
-		$css .= '.abh-recent-discuss-track{position:relative;min-width:0}';
+		$css .= '.abh-recent-discuss-track{position:relative;min-width:0;overflow:hidden}';
 		$css .= '.abh-recent-discuss-prev,.abh-recent-discuss-next{position:absolute;top:96px;z-index:4;display:inline-flex;align-items:center;justify-content:center;width:36px;height:36px;margin:0;padding:0;border:0;border-radius:50%;background:rgba(11,22,32,.86);color:#F4C15A;box-shadow:0 4px 14px rgba(0,0,0,.28);cursor:pointer}';
 		$css .= '.abh-recent-discuss-prev{left:4px}';
 		$css .= '.abh-recent-discuss-next{right:4px}';
@@ -526,9 +526,9 @@ add_action(
 		$css .= '.movie-page-side .abh-recent-discuss-prev,.movie-page-side .abh-recent-discuss-next{top:78px;width:32px;height:32px}';
 		$css .= '.abh-recent-discuss-list{list-style:none!important;margin:0!important;padding:0 0 10px!important;display:flex!important;flex-wrap:nowrap!important;gap:12px;width:100%;overflow-x:auto;overflow-y:hidden;scroll-snap-type:x proximity;-webkit-overflow-scrolling:touch;scrollbar-width:thin}';
 		$css .= '.abh-recent-discuss-list:focus{outline:2px solid #a5874c;outline-offset:4px}';
-		$css .= '.abh-recent-discuss-card{display:flex!important;flex:0 0 148px!important;width:148px!important;max-width:148px!important;margin:0!important;padding:0!important;min-width:148px!important;scroll-snap-align:start}';
-		$css .= '.abh-recent-discuss-card a{display:flex!important;flex:1 1 auto;flex-direction:column;gap:.35rem;color:inherit;text-decoration:none;position:relative}';
-		$css .= '.abh-recent-discuss-card > a > img,.abh-recent-discuss-placeholder{display:block!important;float:none!important;width:100%!important;max-width:100%!important;height:auto!important;aspect-ratio:2/3;object-fit:cover;border-radius:8px;background:#d7e0e6}';
+		$css .= '.abh-recent-discuss-card{display:flex!important;flex:0 0 148px!important;width:148px!important;max-width:148px!important;margin:0!important;padding:0!important;min-width:148px!important;scroll-snap-align:start;position:relative!important;overflow:hidden;z-index:0}';
+		$css .= '.abh-recent-discuss-card a{display:flex!important;flex:1 1 auto;flex-direction:column;gap:.35rem;color:inherit;text-decoration:none;position:relative!important;overflow:hidden}';
+		$css .= '.abh-recent-discuss-card > a > img,.abh-recent-discuss-placeholder{display:block!important;float:none!important;position:static!important;inset:auto!important;left:auto!important;top:auto!important;width:100%!important;max-width:100%!important;height:auto!important;aspect-ratio:2/3;object-fit:cover;border-radius:8px;background:#d7e0e6}';
 		// WordPress's emoji script swaps a character in the quote for an img.emoji
 		// after the page loads, and the poster rule above caught it: a comment
 		// ending on 🥹 printed a face the size of the poster above it. An emoji is
@@ -568,7 +568,7 @@ add_action(
 		// 104px card, 2:3 poster: centre the 30px arrow on its 156px height.
 		$css .= '.abh-recent-discuss-prev,.abh-recent-discuss-next,.movie-page-side .abh-recent-discuss-prev,.movie-page-side .abh-recent-discuss-next{top:63px;width:30px;height:30px}';
 		$css .= '}';
-		wp_register_style( 'abh-discuss', false, array(), '1.6' );
+		wp_register_style( 'abh-discuss', false, array(), '1.7' );
 		wp_enqueue_style( 'abh-discuss' );
 		wp_add_inline_style( 'abh-discuss', $css );
 		$js = <<<'JS'
