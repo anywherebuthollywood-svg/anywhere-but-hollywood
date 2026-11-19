@@ -96,6 +96,15 @@ html[data-abh-theme="dark"] body.blog #primary {
   box-sizing: border-box;
 }
 
+html[data-abh-theme="dark"] body.home.abh-front-page #page,
+html[data-abh-theme="dark"] body.home.abh-front-page #page.site {
+  margin-top: 0 !important;
+}
+html[data-abh-theme="dark"] body.home.abh-front-page #primary {
+  margin: 0;
+  padding: 14px 12px 0;
+}
+
 html[data-abh-theme="dark"] body.page-id-7311:not(.library-entry) #primary,
 html[data-abh-theme="dark"] body.page-id-9014:not(.library-entry) #primary,
 html[data-abh-theme="dark"] body.page-id-9240:not(.library-entry) #primary {

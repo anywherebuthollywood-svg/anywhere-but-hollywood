@@ -184,15 +184,13 @@ test.describe('header chrome as a member', { tag: '@local' }, () => {
     await expect(page).not.toHaveURL(/unwatched=1/);
     await expect(page.locator('.abh-loop-nav-treasure')).toHaveClass(/is-current/);
     await expect(page.locator('.abh-library-wrap')).toBeVisible();
-    await expect(loopNav.locator('.abh-loop-nav-journal')).toHaveText('Journal');
+    await expect(loopNav.locator('.abh-loop-nav-journal')).toHaveCount(0);
     await expect(loopNav.locator('.abh-loop-nav-pinboard')).toHaveText('Pinboard');
     await page.goto('/');
     const rail = page.locator('.abh-shelf.is-home .abh-shelf-home-rail');
-    await expect(rail.locator('.abh-shelf-rail-watched')).toBeVisible();
-    await expect(rail.locator('.abh-shelf-rail-watched')).toHaveAttribute('href', /watched=1/);
-    await expect(rail.locator('.abh-shelf-rail-someday')).toBeVisible();
-    await expect(rail.locator('.abh-shelf-rail-someday')).toHaveAttribute('href', /unwatched=1/);
-    await expect(rail.locator('.abh-shelf-rail-count')).toHaveCount(2);
+    await expect(rail.locator('.abh-shelf-rail-watched')).toHaveCount(0);
+    await expect(rail.locator('.abh-shelf-rail-someday')).toHaveCount(0);
+    await expect(rail.locator('.abh-shelf-rail-count')).toHaveCount(0);
     await expect(rail.locator('[data-abh-open-picks]')).toHaveCount(0);
     await expect(page.locator('.abh-shelf.is-home')).toHaveClass(/is-picks/);
     await expect(page.locator('.abh-front-picks')).toHaveCount(0);
@@ -478,7 +476,7 @@ test.describe('header chrome as a member', { tag: '@local' }, () => {
     await expect(page.locator('.watch-filter')).toHaveCount(0);
     await expect(page.getByRole('radiogroup', { name: 'Watch status' })).toHaveCount(0);
     await expect(page.locator('.watch-loved-chip')).toHaveCount(0);
-    await expect(page.getByRole('group', { name: 'Saw it or Loved it' })).toBeVisible();
+    await expect(page.getByRole('group', { name: 'Saw it, Loved it, or Journal' })).toBeVisible();
     await expect(page.locator('.library-count')).toHaveCount(0);
   });
 

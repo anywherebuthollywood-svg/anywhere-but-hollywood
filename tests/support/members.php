@@ -233,6 +233,80 @@ if ( $action === 'library-seed' ) {
 	return;
 }
 
+if ( $action === 'treasure-filter' ) {
+	$login   = abh_test_env_text( 'ABH_TEST_LOGIN', 'abhplay1' );
+	$user_id = abh_test_member_by_login( $login );
+	if ( $user_id < 1 || ! function_exists( 'abh_library_query' ) ) {
+		echo "\nABH_JSON:" . wp_json_encode( array( 'error' => 'Library is unavailable.' ) ) . "\n";
+		return;
+	}
+	$treasure = abh_library_query(
+		array(
+			'user_id'  => $user_id,
+			'watched'  => 'treasure',
+			'page'     => 1,
+			'per_page' => 200,
+		)
+	);
+	$ids  = array();
+	$bad  = array();
+	foreach ( isset( $treasure['items'] ) ? (array) $treasure['items'] : array() as $row ) {
+		$id = isset( $row['entry_id'] ) ? (int) $row['entry_id'] : 0;
+		if ( $id > 0 ) {
+			$ids[ $id ] = true;
+		}
+		$post  = isset( $row['movie_post_id'] ) ? (int) $row['movie_post_id'] : 0;
+		$tmdb  = isset( $row['tmdb'] ) ? (string) $row['tmdb'] : '';
+		$state = function_exists( 'abh_avail_state' ) ? abh_avail_state( $post, $tmdb, false ) : array();
+		if ( ! empty( $state['disc'] ) || ! empty( $state['local'] ) || ! empty( $state['intl'] ) ) {
+			$bad[] = isset( $row['title'] ) ? (string) $row['title'] : (string) $id;
+		}
+		if ( $post > 0 && function_exists( 'abh_movie_is_recent_theatrical' ) && abh_movie_is_recent_theatrical( $post ) ) {
+			$bad[] = isset( $row['title'] ) ? (string) $row['title'] : (string) $id;
+		}
+	}
+	$shelf = abh_library_query(
+		array(
+			'user_id'  => $user_id,
+			'page'     => 1,
+			'per_page' => 200,
+		)
+	);
+	$disc_on_shelf        = 0;
+	$disc_in_treasure     = 0;
+	$recent_on_shelf      = 0;
+	$recent_in_treasure   = 0;
+	foreach ( isset( $shelf['items'] ) ? (array) $shelf['items'] : array() as $row ) {
+		$post  = isset( $row['movie_post_id'] ) ? (int) $row['movie_post_id'] : 0;
+		$tmdb  = isset( $row['tmdb'] ) ? (string) $row['tmdb'] : '';
+		$state = function_exists( 'abh_avail_state' ) ? abh_avail_state( $post, $tmdb, false ) : array();
+		$id    = isset( $row['entry_id'] ) ? (int) $row['entry_id'] : 0;
+		if ( ! empty( $state['disc'] ) ) {
+			$disc_on_shelf++;
+			if ( $id > 0 && isset( $ids[ $id ] ) ) {
+				$disc_in_treasure++;
+			}
+		}
+		if ( $post > 0 && function_exists( 'abh_movie_is_recent_theatrical' ) && abh_movie_is_recent_theatrical( $post ) ) {
+			$recent_on_shelf++;
+			if ( $id > 0 && isset( $ids[ $id ] ) ) {
+				$recent_in_treasure++;
+			}
+		}
+	}
+	echo "\nABH_JSON:" . wp_json_encode(
+		array(
+			'total'               => isset( $treasure['total'] ) ? (int) $treasure['total'] : 0,
+			'bad'                 => $bad,
+			'disc_on_shelf'       => $disc_on_shelf,
+			'disc_in_treasure'    => $disc_in_treasure,
+			'recent_on_shelf'     => $recent_on_shelf,
+			'recent_in_treasure'  => $recent_in_treasure,
+		)
+	) . "\n";
+	return;
+}
+
 // Pins films onto the member's board. ABH_PLACED of them land on the board and
 // the rest wait on the shelf, which is the state the editor's tools act on.
 if ( $action === 'collage-seed' ) {

@@ -679,6 +679,9 @@ body.admin-bar #iot-menu-left {
   align-items:stretch;
   gap:8px;
 }
+.abh-front-page .header-library-invite-dock{
+  gap:4px;
+}
 .abh-header-loop-nav{
   display:flex!important;
   flex-wrap:wrap;
@@ -690,6 +693,9 @@ body.admin-bar #iot-menu-left {
   padding:2px 8px 10px;
   list-style:none;
   box-sizing:border-box;
+}
+.abh-front-page .abh-header-loop-nav{
+  padding:0 8px 8px;
 }
 .abh-header-loop-nav .abh-loop-nav-path,
 .abh-header-loop-nav .abh-loop-nav-notes{display:inline-flex;flex-wrap:wrap;align-items:center;}

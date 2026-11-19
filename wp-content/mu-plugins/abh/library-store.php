@@ -1658,14 +1658,23 @@ function abh_library_query( $args = array() ) {
 			}
 		}
 	} elseif ( $args['watched'] === 'treasure' ) {
-		// Buried treasure is nowhere to press play: no live TMDB watch offer
-		// in any country. Catalog discs stay on the tile, but a VHS row is
-		// not a reason to hide a film that still has no streaming, rental,
-		// or digital purchase.
+		// Buried treasure is a hunt: nothing streams, rents, or sells in any
+		// country, and the catalog has no disc. A VHS or Blu-ray is a way to
+		// watch, so it cannot sit on this list. A film still inside its
+		// theatrical window is not a hunt either: the empty listings mean it
+		// is in theaters, not that it has to be dug up.
 		if ( function_exists( 'abh_offers_table' ) && function_exists( 'abh_offers_table_ready' ) && abh_offers_table_ready() ) {
-			$offers = abh_offers_table();
+			$offers  = abh_offers_table();
 			$where[] = "NOT EXISTS (SELECT 1 FROM {$offers} o WHERE o.gone = 0 AND o.source = 'tmdb' AND CHAR_LENGTH(o.country) = 2 AND o.offer_type IN ('flatrate','free','ads','rent','buy') AND o.tmdb_id = l.tmdb_id)";
 		}
+		$where[] = "NOT EXISTS (SELECT 1 FROM {$wpdb->posts} d WHERE d.post_type = 'abh_disc' AND d.post_status = 'publish' AND d.post_parent > 0 AND d.post_parent = l.movie_post_id)";
+		$window  = function_exists( 'abh_avail_theatrical_window_days' ) ? abh_avail_theatrical_window_days() : 90;
+		$cutoff  = gmdate( 'Y-m-d', time() - ( $window * DAY_IN_SECONDS ) );
+		$year    = (int) gmdate( 'Y' );
+		$where[] = "NOT EXISTS (SELECT 1 FROM {$wpdb->postmeta} rd WHERE rd.post_id = l.movie_post_id AND rd.meta_key IN ('cf_release_date','cf_theatrical_release') AND rd.meta_value REGEXP '^[0-9]{4}-[0-9]{2}-[0-9]{2}' AND LEFT(rd.meta_value, 10) >= %s)";
+		$vals[]  = $cutoff;
+		$where[] = "NOT EXISTS (SELECT 1 FROM {$wpdb->postmeta} yr WHERE yr.post_id = l.movie_post_id AND yr.meta_key = 'cf_release_year' AND yr.meta_value REGEXP '^[0-9]{4}$' AND CAST(yr.meta_value AS UNSIGNED) >= %d AND NOT EXISTS (SELECT 1 FROM {$wpdb->postmeta} rd2 WHERE rd2.post_id = l.movie_post_id AND rd2.meta_key IN ('cf_release_date','cf_theatrical_release') AND rd2.meta_value REGEXP '^[0-9]{4}-[0-9]{2}-[0-9]{2}'))";
+		$vals[]  = $year;
 	}
 	if ( ! empty( $args['has_journal'] ) ) {
 		$where[] = 'l.watched = 1';
@@ -1705,9 +1714,11 @@ function abh_library_query( $args = array() ) {
 			'page'  => $args['page'],
 		);
 	}
-	$order = 'l.created_at DESC';
+	$order = 'l.created_at DESC, l.id DESC';
 	$sort  = $args['sort'];
-	if ( $sort === 'alpha-a-z' || $sort === 'alpha-z-a' ) {
+	if ( $sort === 'recent-up' ) {
+		$order = 'l.created_at ASC, l.id ASC';
+	} elseif ( $sort === 'alpha-a-z' || $sort === 'alpha-z-a' ) {
 		$dir   = $sort === 'alpha-z-a' ? 'DESC' : 'ASC';
 		$order = "(SELECT st.meta_value FROM {$wpdb->postmeta} st WHERE st.post_id = l.movie_post_id AND st.meta_key = 'cf_movie_name' LIMIT 1) {$dir}, l.id {$dir}";
 	} elseif ( $sort === 'release-date-down' || $sort === 'release-date-up' ) {

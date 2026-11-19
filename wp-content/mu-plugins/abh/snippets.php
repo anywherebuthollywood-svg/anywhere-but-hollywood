@@ -171,8 +171,9 @@ add_action(
 		$css .= '.poster-link:hover .abh-syn-preview,.poster-link:focus-within .abh-syn-preview,.abh-beyond-mlt-card:hover .abh-syn-preview,.abh-beyond-mlt-card:focus-within .abh-syn-preview,.abh-collection-poster:hover .abh-syn-preview,.abh-collection-poster:focus-within .abh-syn-preview{opacity:1;visibility:visible;}';
 		$css .= '.home .abh-syn-preview,.abh-more-like .abh-syn-preview,.abh-recent-discuss .abh-syn-preview,.abh-beyond .abh-syn-preview,.abh-beyond-mlt .abh-syn-preview{display:none!important;}';
 		$css .= '.home .abh-taste .abh-syn-preview,.home .abh-shelf.is-picks .abh-syn-preview,.home #abh-picks-modal .abh-syn-preview,.abh-taste .abh-syn-preview,#abh-picks-modal .abh-syn-preview,.abh-conjure .abh-syn-preview,#abh-conjure-modal .abh-syn-preview{display:flex!important;}';
-		$css .= '.abh-conjure-results .movie-tile:has(.abh-taste-trailer) .abh-syn-preview{display:none!important;}';
-		wp_register_style( 'abh-syn-preview', false, array(), '8' );
+		$css .= '.abh-conjure-results .movie-tile:has(.abh-taste-trailer) .abh-syn-preview{opacity:0!important;visibility:hidden!important;}';
+		$css .= '.abh-conjure-results .movie-tile:has(.abh-taste-trailer):has(.abh-taste-listing-cue:hover) .abh-syn-preview,.abh-conjure-results .movie-tile:has(.abh-taste-trailer):has(.abh-taste-listing-cue:focus-visible) .abh-syn-preview{opacity:1!important;visibility:visible!important;}';
+		wp_register_style( 'abh-syn-preview', false, array(), '9' );
 		wp_enqueue_style( 'abh-syn-preview' );
 		wp_add_inline_style( 'abh-syn-preview', $css );
 	},

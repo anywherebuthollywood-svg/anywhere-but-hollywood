@@ -677,9 +677,9 @@ add_action(
 			$tile_html = abh_library_tile_markup(
 				$enriched,
 				array(
-					'pin'     => false,
-					'remove'  => true,
-					'someday' => true,
+					'pin'          => false,
+					'hover_icons'  => true,
+					'someday'      => true,
 				)
 			);
 		}
@@ -2728,7 +2728,7 @@ function abh_library_icon_css() {
 	return <<<'CSS'
 /* ── Icon buttons (circular, on writeup cards) ── */
 .abh-icon-btn{appearance:none;-webkit-appearance:none;display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box;width:34px;height:34px;margin:0;padding:0;border:0;border-radius:50%;background:rgba(30,48,60,.75);color:#e8eff4;cursor:pointer;position:relative;overflow:visible!important;transition:background .2s,color .2s,transform .15s}
-.abh-icon-btn .abh-library-action-svg{width:16px;height:16px;display:block;overflow:visible}
+.abh-icon-btn .abh-library-action-svg{width:20px;height:20px;display:block;overflow:visible}
 .abh-icon-btn:hover{background:#F4C15A;color:#1a2a35;transform:scale(1.08)}
 .abh-icon-btn:focus-visible{outline:2px solid #F4C15A;outline-offset:2px}
 .abh-icon-btn.abh-icon-btn-active{background:#F4C15A;color:#1a2a35}
@@ -5016,16 +5016,39 @@ add_action( "wp_footer", function () {
 	}
 	?>
 <style id="abh-conjure-nextup-css">
-.abh-conjure-results .abh-taste-avail{display:flex;align-items:center;justify-content:center;min-height:18px;margin:0 0 8px;line-height:0;}
-.abh-conjure-results .abh-taste-avail .abh-avail-icons{margin:0;justify-content:center;}
-.abh-conjure-results .abh-taste-avail .abh-avail-icon .abh-icon-tip{top:auto;bottom:calc(100% + 8px);transform:translate(-50%,4px);}
-.abh-conjure-results .abh-taste-avail .abh-avail-icon .abh-icon-tip::before{bottom:auto;top:100%;margin-bottom:0;margin-top:-5px;border-left:0;border-top:0;border-right:1px solid rgba(244,193,90,.35);border-bottom:1px solid rgba(244,193,90,.35);}
-.abh-conjure-results .abh-taste-avail .abh-avail-icon:hover .abh-icon-tip,.abh-conjure-results .abh-taste-avail .abh-avail-icon:focus-visible .abh-icon-tip{transform:translate(-50%,0);}
-.abh-conjure-results .abh-taste-actions{position:static;z-index:6;display:flex;flex-direction:row;flex-wrap:nowrap;align-items:center;justify-content:center;gap:4px;width:100%;margin:8px 0 0;padding:0;background:none;}
-.abh-conjure-nextup{appearance:none;-webkit-appearance:none;position:relative;z-index:6;display:inline-flex;align-items:center;justify-content:center;width:34px;height:34px;margin:0;padding:0;border:0;border-radius:50%;background:rgba(30,48,60,.75);color:#e8eff4;cursor:pointer;overflow:visible;transition:background .2s,color .2s,transform .15s;}
+.abh-conjure-results .abh-library-tile-poster > a.abh-taste-avail{position:absolute;top:8px;left:8px;z-index:12;display:flex;align-items:center;justify-content:flex-start;width:auto;height:auto;margin:0;padding:4px 6px 4px 4px;border-radius:8px;background:rgba(16,26,32,.55);line-height:0;text-decoration:none;opacity:0;visibility:hidden;pointer-events:none;transition:opacity .18s ease,visibility .18s ease;}
+.abh-conjure-results .movie-tile:hover .abh-library-tile-poster > a.abh-taste-avail,
+.abh-conjure-results .movie-tile:focus-within .abh-library-tile-poster > a.abh-taste-avail,
+.abh-conjure-results .abh-library-tile-poster > a.abh-taste-avail:focus-within{opacity:1;visibility:visible;pointer-events:auto;}
+.abh-conjure-results .abh-library-tile-poster > a.abh-taste-avail .abh-avail-icons{margin:0;gap:.35rem;justify-content:flex-start;}
+.abh-conjure-results .abh-library-tile-poster > a.abh-taste-avail .abh-avail-icon{width:16px;height:16px;color:#e8eff4;filter:drop-shadow(0 1px 2px rgba(0,0,0,.8));}
+.abh-conjure-results .abh-library-tile-poster > a.abh-taste-avail .abh-avail-icon:hover,
+.abh-conjure-results .abh-library-tile-poster > a.abh-taste-avail .abh-avail-icon:focus-visible{color:#F4C15A;}
+.abh-conjure-results .abh-library-tile-poster > a.abh-taste-avail .abh-avail-icon svg{width:16px;height:16px;}
+.abh-conjure-results .abh-library-tile-poster > a.abh-taste-avail .abh-avail-icon .abh-icon-tip{top:50%;left:calc(100% + 10px);bottom:auto;transform:translate(4px,-50%);}
+.abh-conjure-results .abh-library-tile-poster > a.abh-taste-avail .abh-avail-icon .abh-icon-tip::before{top:50%;left:0;right:auto;bottom:auto;margin:0 0 0 -5px;transform:translateY(-50%) rotate(45deg);border-right:0;border-bottom:0;border-left:1px solid rgba(244,193,90,.35);border-top:1px solid rgba(244,193,90,.35);}
+.abh-conjure-results .abh-library-tile-poster > a.abh-taste-avail .abh-avail-icon:hover .abh-icon-tip,
+.abh-conjure-results .abh-library-tile-poster > a.abh-taste-avail .abh-avail-icon:focus-visible .abh-icon-tip{transform:translate(0,-50%);}
+.abh-conjure-results .abh-taste-listing-cue{appearance:none;-webkit-appearance:none;position:absolute;top:8px;right:8px;left:auto;z-index:12;display:none;margin:0;padding:0 4px;border:0;background:none;color:#e8eff4;font:inherit;font-size:1.35rem;font-weight:700;line-height:.7;letter-spacing:.08em;text-decoration:none;text-shadow:0 1px 4px rgba(0,0,0,.85);cursor:pointer;}
+.abh-conjure-results .movie-tile:hover .abh-taste-listing-cue,
+.abh-conjure-results .movie-tile:focus-within .abh-taste-listing-cue{display:block;}
+.abh-conjure-results .abh-taste-listing-cue:hover,
+.abh-conjure-results .abh-taste-listing-cue:focus-visible{color:#F4C15A;outline:none;}
+.abh-conjure-results .movie-tile:has(.abh-taste-trailer) .abh-syn-preview{opacity:0!important;visibility:hidden!important;}
+.abh-conjure-results .movie-tile:has(.abh-taste-trailer):has(.abh-taste-listing-cue:hover) .abh-syn-preview,
+.abh-conjure-results .movie-tile:has(.abh-taste-trailer):has(.abh-taste-listing-cue:focus-visible) .abh-syn-preview{opacity:1!important;visibility:visible!important;}
+.abh-conjure-results .movie-tile:has(.abh-taste-listing-cue:hover) .abh-taste-trailer,
+.abh-conjure-results .movie-tile:has(.abh-taste-listing-cue:focus-visible) .abh-taste-trailer{opacity:0;visibility:hidden;pointer-events:none;}
+@media (hover:none){.abh-conjure-results .abh-library-tile-poster > a.abh-taste-avail,.abh-conjure-results .abh-taste-listing-cue{opacity:1;visibility:visible;pointer-events:auto;}.abh-conjure-results .abh-taste-listing-cue{display:block;}}
+.abh-conjure-results .abh-library-tile-poster > .abh-taste-actions{position:absolute;left:8px;right:8px;bottom:10px;z-index:8;display:flex;flex-direction:row;flex-wrap:nowrap;align-items:center;justify-content:center;gap:4px;width:auto;margin:0;padding:0;background:none;opacity:0;visibility:hidden;pointer-events:none;transition:opacity .18s ease,visibility .18s ease;}
+.abh-conjure-results .movie-tile:hover .abh-library-tile-poster > .abh-taste-actions,
+.abh-conjure-results .movie-tile:focus-within .abh-library-tile-poster > .abh-taste-actions{opacity:1;visibility:visible;pointer-events:auto;}
+@media (hover:none){.abh-conjure-results .abh-library-tile-poster > .abh-taste-actions{opacity:1;visibility:visible;pointer-events:auto;}}
+.abh-conjure-results .abh-conjure-nextup.abh-icon-btn{appearance:none;-webkit-appearance:none;position:relative;z-index:6;display:inline-flex;align-items:center;justify-content:center;width:70px!important;height:70px!important;min-width:70px!important;margin:0;padding:0;border:0;border-radius:50%;background:rgba(30,48,60,.92);color:#e8eff4;cursor:pointer;overflow:visible;box-shadow:0 6px 14px rgba(0,0,0,.35);transition:background .2s,color .2s,transform .15s;}
 .abh-conjure-nextup:hover,.abh-conjure-nextup:focus-visible{background:#F4C15A;color:#1a2a35;outline:none;transform:scale(1.08);}
 .abh-conjure-nextup:disabled{cursor:default;transform:none;}
-.abh-conjure-nextup svg{display:block;width:18px;height:18px;margin-left:2px;}
+.abh-conjure-results .abh-conjure-nextup svg,
+.abh-conjure-results .abh-conjure-nextup .abh-library-action-svg{display:block;width:50px!important;height:50px!important;flex:0 0 50px!important;}
 .abh-conjure-nextup .abh-icon-tip{top:auto;bottom:calc(100% + 8px);transform:translate(-50%,4px);}
 .abh-conjure-nextup .abh-icon-tip::before{bottom:auto;top:100%;margin-bottom:0;margin-top:-5px;border-left:0;border-top:0;border-right:1px solid rgba(244,193,90,.35);border-bottom:1px solid rgba(244,193,90,.35);}
 .abh-conjure-nextup:hover .abh-icon-tip,.abh-conjure-nextup:focus-visible .abh-icon-tip{transform:translate(-50%,0);}
@@ -5469,7 +5492,7 @@ function abhConjureBind(wrap, opts) {
   }
 
   function nextUpIcon() {
-    return '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><polygon points="8.4,6.4 17.6,12 8.4,17.6" fill="currentColor"/></svg>';
+    return '<svg class="abh-library-action-svg abh-queue-svg" viewBox="0 0 24 24" width="42" height="42" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd" d="M7.2 4.4h9.6c.5 0 .9.4.9.9V20l-5.7-3.2L6.3 20V5.3c0-.5.4-.9.9-.9zM10.2 8.1v6.2l5.6-3.1z"/></svg>';
   }
   function paintShelf(html) {
     if (!html) return;
@@ -5545,23 +5568,29 @@ function abhConjureBind(wrap, opts) {
       ? '<img src="' + item.poster + '" alt="' + escHtml(item.title) + '" loading="lazy">'
       : '<span class="abh-library-tile-poster-empty">' + escHtml((item.title || "?").charAt(0)) + '</span>';
     var trailer = String(item.trailer || "").replace(/[^A-Za-z0-9_-]/g, "");
-    var preview = "";
-    if (!trailer && item.synopsis) {
-      preview = '<span class="abh-syn-preview"><span class="abh-syn-preview-copy">' + escHtml(item.synopsis) + '</span></span>';
-    }
+    var preview = item.synopsis
+      ? '<span class="abh-syn-preview"><span class="abh-syn-preview-copy">' + escHtml(item.synopsis) + '</span></span>'
+      : "";
     var play = "";
     if (trailer) {
       play = '<button type="button" class="abh-taste-trailer" data-trailer="' + escAttr(trailer) + '" aria-label="' + escAttr("Play trailer: " + (item.title || "Trailer")) + '"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><polygon points="8.2,5.8 18.2,12 8.2,18.2" fill="currentColor"/></svg></button>';
     }
     var href = escAttr(item.entry_url || item.permalink || '#');
+    var label = escAttr(item.title || "Movie");
+    var avail = item.avail_html
+      ? '<a class="abh-taste-avail" href="' + href + '" aria-label="' + label + '">' + item.avail_html + '</a>'
+      : "";
+    var cue = preview
+      ? '<a class="abh-taste-listing-cue" href="' + href + '" aria-label="' + label + '"><span aria-hidden="true">&hellip;</span></a>'
+      : "";
     var nextup = '<button type="button" class="abh-icon-btn abh-conjure-nextup" data-tmdb="' + escAttr(String(item.tmdb || '')) + '" aria-label="Next Up">' + nextUpIcon() + '<span class="abh-icon-tip">Next Up</span></button>';
     card.innerHTML =
-      '<div class="abh-taste-avail">' + (item.avail_html || '') + '</div>' +
       '<div class="abh-library-tile-poster">' +
       '<a class="poster-link" href="' + href + '">' +
       poster + preview +
-      '</a>' + play + '</div>' +
+      '</a>' + avail + cue + play +
       '<div class="abh-taste-actions">' + nextup + '</div>' +
+      '</div>' +
       '<div class="abh-library-tile-meta">' +
       '<a class="abh-library-tile-title" href="' + href + '">' + escHtml(item.title) + '</a>' +
       (item.year ? '<span class="abh-library-tile-year">' + escHtml(item.year) + '</span>' : '') +

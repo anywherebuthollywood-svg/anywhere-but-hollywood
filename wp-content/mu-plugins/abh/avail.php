@@ -10,6 +10,72 @@ if ( ! defined( 'ABSPATH' ) ) {
 }
 
 /**
+ * Days a film stays "still in theaters" for buried treasure. The same window
+ * physical search uses before an empty disc answer counts as a gap: until then,
+ * no streaming and no disc means the theatrical run, not a hunt.
+ *
+ * @return int
+ */
+function abh_avail_theatrical_window_days() {
+	$days = 90;
+	if ( function_exists( 'abh_physical_absence_window_days' ) ) {
+		$days = abh_physical_absence_window_days();
+	}
+	$days = (int) apply_filters( 'abh_avail_theatrical_window_days', $days );
+	return $days > 0 ? $days : 90;
+}
+
+/**
+ * Earliest Y-m-d on the film, from its release date or US theatrical date.
+ *
+ * @param int $movie_id
+ * @return string
+ */
+function abh_movie_earliest_release_date( $movie_id ) {
+	$movie_id = (int) $movie_id;
+	if ( $movie_id < 1 ) {
+		return '';
+	}
+	$dates = array();
+	foreach ( array( 'cf_release_date', 'cf_theatrical_release' ) as $key ) {
+		$raw = trim( (string) get_post_meta( $movie_id, $key, true ) );
+		if ( $raw === '' || ! preg_match( '/^\d{4}-\d{2}-\d{2}/', $raw ) ) {
+			continue;
+		}
+		$ts = strtotime( substr( $raw, 0, 10 ) . ' UTC' );
+		if ( $ts ) {
+			$dates[] = $ts;
+		}
+	}
+	if ( ! $dates ) {
+		return '';
+	}
+	return gmdate( 'Y-m-d', min( $dates ) );
+}
+
+/**
+ * True when the film is still inside (or ahead of) its theatrical window, so
+ * the absence of home viewing is not buried treasure.
+ *
+ * @param int $movie_id
+ * @return bool
+ */
+function abh_movie_is_recent_theatrical( $movie_id ) {
+	$movie_id = (int) $movie_id;
+	if ( $movie_id < 1 ) {
+		return false;
+	}
+	$window = abh_avail_theatrical_window_days();
+	$date   = abh_movie_earliest_release_date( $movie_id );
+	if ( $date !== '' ) {
+		$age = (int) floor( ( time() - strtotime( $date . ' UTC' ) ) / DAY_IN_SECONDS );
+		return $age < $window;
+	}
+	$year = (int) get_post_meta( $movie_id, 'cf_release_year', true );
+	return $year >= (int) gmdate( 'Y' );
+}
+
+/**
  * @param int    $movie_id
  * @param string $tmdb
  * @param bool   $remote Live TMDB lookup when the offers table is empty (movie page). Grids stay local.
@@ -52,7 +118,7 @@ function abh_avail_state( $movie_id, $tmdb = '', $remote = true ) {
 		$state['local'] = ! empty( $view['groups'] );
 		$state['intl']  = ! empty( $view['intl'] );
 	}
-	if ( ! $state['disc'] && ! $state['local'] && ! $state['intl'] ) {
+	if ( ! $state['disc'] && ! $state['local'] && ! $state['intl'] && ! abh_movie_is_recent_theatrical( $movie_id ) ) {
 		$state['hunt'] = true;
 	}
 	return $state;

@@ -526,7 +526,7 @@ test.describe('taste', () => {
     await expect(movieNav.locator('.abh-loop-nav-loved')).toHaveCount(0);
     await expect(movieNav.locator('.abh-loop-nav-streaming')).toHaveText('Streaming');
     await expect(movieNav.locator('.abh-loop-nav-treasure')).toHaveText('Buried treasure');
-    await expect(movieNav.locator('.abh-loop-nav-journal')).toHaveText('Journal');
+    await expect(movieNav.locator('.abh-loop-nav-journal')).toHaveCount(0);
     await expect(movieNav.locator('.abh-loop-nav-pinboard')).toHaveText('Pinboard');
 
     // Opened here, the row is the snapshot this tab saved on the profile.

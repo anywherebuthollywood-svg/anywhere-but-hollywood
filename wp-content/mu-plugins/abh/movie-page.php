@@ -1248,7 +1248,7 @@ body.single-movie .poster-hero img.poster-hero-blur,.poster-hero img.poster-hero
 .movie-page-hero-journal-shelf-link{color:#F4C15A;font-weight:700;text-decoration:none}
 .movie-page-hero-journal-shelf-link:hover,.movie-page-hero-journal-shelf-link:focus-visible{color:#fff;text-decoration:underline;text-underline-offset:2px;outline:none}
 .movie-page-hero-journal-place .abh-icon-btn{width:36px;height:36px;min-width:36px;flex:0 0 36px;padding:0;background:rgba(30,48,60,.92);color:#eef4f8;box-shadow:0 6px 14px rgba(0,0,0,.35)}
-.movie-page-hero-journal-place .abh-icon-btn .abh-library-action-svg{width:18px;height:18px;flex:0 0 18px}
+.movie-page-hero-journal-place .abh-icon-btn .abh-library-action-svg{width:26px;height:26px;flex:0 0 26px}
 .movie-page-hero-journal-place .abh-icon-btn:hover,.movie-page-hero-journal-place .abh-icon-btn:focus-visible,.movie-page-hero-journal-place .abh-icon-btn-active{color:#1a2a35;outline:none}
 .movie-page-hero-journal.is-editing .abh-icon-tip{top:auto;bottom:calc(100% + 8px);transform:translate(-50%,4px)}
 .movie-page-hero-journal.is-editing .abh-icon-tip::before{bottom:auto;top:100%;margin-bottom:0;margin-top:-5px;border-left:0;border-top:0;border-right:1px solid rgba(244,193,90,.35);border-bottom:1px solid rgba(244,193,90,.35)}

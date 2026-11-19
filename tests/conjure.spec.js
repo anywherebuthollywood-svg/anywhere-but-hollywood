@@ -228,7 +228,7 @@ test.describe('conjure', () => {
     await signOut(page);
   });
 
-  test('conjure result tiles put availability above the poster and Next Up below', async ({ page }) => {
+  test('conjure result tiles put availability, ellipsis, and Next Up on the poster', async ({ page }) => {
     await signIn(page, LOGIN, PASSWORD);
     await expectSignedIn(page);
     await page.goto('/library/?unwatched=1');
@@ -241,12 +241,22 @@ test.describe('conjure', () => {
     await modal.locator('.abh-conjure-btn').click();
     const tile = modal.locator('.abh-conjure-results .movie-tile').first();
     await expect(tile).toBeVisible({ timeout: 15_000 });
+    await expect(tile.locator('.abh-conjure-nextup')).toBeHidden();
+    await tile.hover();
     await expect(tile.locator('.abh-avail-icon').first()).toBeVisible();
-    const availBox = await tile.locator('.abh-taste-avail').boundingBox();
+    await expect(tile.locator('.abh-taste-listing-cue')).toBeVisible();
+    await expect(tile.locator('.abh-conjure-nextup')).toBeVisible();
     const posterBox = await tile.locator('.abh-library-tile-poster').boundingBox();
+    const availBox = await tile.locator('.abh-taste-avail').boundingBox();
+    const cueBox = await tile.locator('.abh-taste-listing-cue').boundingBox();
     const nextBox = await tile.locator('.abh-conjure-nextup').boundingBox();
-    expect(availBox.y + availBox.height).toBeLessThanOrEqual(posterBox.y + 1);
-    expect(nextBox.y).toBeGreaterThan(posterBox.y + posterBox.height - 1);
+    expect(availBox.y).toBeGreaterThan(posterBox.y - 1);
+    expect(availBox.y + availBox.height).toBeLessThan(posterBox.y + posterBox.height / 2);
+    expect(availBox.x).toBeLessThan(posterBox.x + posterBox.width / 2);
+    expect(cueBox.y).toBeGreaterThan(posterBox.y - 1);
+    expect(cueBox.x).toBeGreaterThan(posterBox.x + posterBox.width / 2);
+    expect(nextBox.y).toBeGreaterThan(posterBox.y);
+    expect(nextBox.y + nextBox.height).toBeLessThanOrEqual(posterBox.y + posterBox.height + 1);
     await modal.locator('.abh-conjure-modal-close').click();
     await signOut(page);
   });
@@ -264,6 +274,7 @@ test.describe('conjure', () => {
     await modal.locator('.abh-conjure-btn').click();
     const tiles = modal.locator('.abh-conjure-results .movie-tile');
     await expect(tiles.first()).toBeVisible({ timeout: 15_000 });
+    await tiles.first().hover();
     await expect(tiles.first().locator('.abh-avail-icon').first()).toBeVisible();
     const live = modal.locator('.abh-conjure-results .movie-tile:not(.is-leaving)');
     const queued = [];
@@ -273,6 +284,7 @@ test.describe('conjure', () => {
       expect(title).toBeTruthy();
       queued.push(title);
       const left = await live.count();
+      await tile.hover();
       await tile.locator('.abh-conjure-nextup').click();
       if (left > 1) {
         await expect(modal.locator('.abh-conjure-results .movie-tile').filter({ hasText: title })).toHaveCount(0, {
