@@ -169,11 +169,11 @@ test.describe('header chrome as a member', { tag: '@local' }, () => {
     const loopNav = page.locator('.abh-header-loop-nav');
     await expect(loopNav.locator('.abh-header-picks-cta')).toHaveCount(0);
     await expect(loopNav.locator('.abh-loop-nav-picks')).toHaveCount(0);
-    await expect(loopNav.locator('.abh-loop-nav-someday')).toHaveText('Someday Stack');
+    await expect(loopNav.locator('.abh-loop-nav-someday')).toHaveText(/Someday Stack \(\d[\d,]*\)/);
     await expect(loopNav.locator('.abh-header-conjure-cta')).toHaveCount(0);
     await expect(loopNav.locator('.abh-loop-nav-conjure')).toHaveCount(0);
     await expect(loopNav.locator('.abh-loop-nav-nextup')).toHaveCount(0);
-    await expect(loopNav.locator('.abh-loop-nav-watched')).toHaveText('Saw it');
+    await expect(loopNav.locator('.abh-loop-nav-watched')).toHaveText(/Saw it \(\d[\d,]*\)/);
     await expect(loopNav.locator('.abh-loop-nav-loved')).toHaveCount(0);
     await expect(loopNav.locator('.abh-loop-nav-streaming')).toHaveText('Streaming');
     await expect(loopNav.locator('.abh-loop-nav-streaming')).toHaveAttribute('href', /streaming=1/);

@@ -55,6 +55,7 @@ function abh_conjure_test_reset( $user_id ) {
 	if ( function_exists( 'abh_taste_forget' ) ) {
 		abh_taste_forget( $user_id );
 	}
+	delete_user_meta( $user_id, 'abh_stream_svcs' );
 }
 
 /**
@@ -198,6 +199,11 @@ function abh_conjure_test_films() {
 			'id'    => $dark_id,
 			'title' => (string) get_the_title( $dark_id ),
 			'url'   => (string) get_permalink( $dark_id ),
+			'hunt'  => function_exists( 'abh_conjure_avail_map' )
+				? ! empty( abh_conjure_avail_map( array( $dark_id ) )[ $dark_id ]['hunt'] )
+				: ( function_exists( 'abh_avail_state' )
+					? ! empty( abh_avail_state( $dark_id, (string) get_post_field( 'post_name', $dark_id ), false )['hunt'] )
+					: false ),
 		) : null,
 	);
 }
@@ -225,6 +231,111 @@ function abh_conjure_test_shelf( $user_id, $post_id, $state ) {
 		);
 	}
 	return abh_library_save( (int) $user_id, $data );
+}
+
+/**
+ * Home-country provider ids a film currently streams on.
+ *
+ * @param int $post_id
+ * @return int[]
+ */
+function abh_conjure_test_home_providers( $post_id ) {
+	global $wpdb;
+	$post_id = (int) $post_id;
+	$tmdb    = preg_replace( '/[^0-9]/', '', (string) get_post_field( 'post_name', $post_id ) );
+	if ( $tmdb === '' || ! function_exists( 'abh_offers_table' ) || ! function_exists( 'abh_offers_table_ready' ) || ! abh_offers_table_ready() ) {
+		return array();
+	}
+	$home = function_exists( 'abh_visitor_country' ) ? strtoupper( (string) abh_visitor_country() ) : 'US';
+	if ( strlen( $home ) !== 2 ) {
+		$home = 'US';
+	}
+	$table = abh_offers_table();
+	$ids   = $wpdb->get_col(
+		$wpdb->prepare(
+			"SELECT DISTINCT provider_id FROM {$table} WHERE gone = 0 AND tmdb_id = %s AND country = %s AND provider_id > 0",
+			$tmdb,
+			$home
+		)
+	);
+	return array_values( array_unique( array_filter( array_map( 'intval', (array) $ids ) ) ) );
+}
+
+/**
+ * A catalog provider the spec can save, plus which Someday films sit on it.
+ *
+ * Prefers a service only one of the pair streams on, so the toggle can prove
+ * it dropped the other. Falls back to a shared service, then to any catalog
+ * id neither film has (an empty mine pool).
+ *
+ * @param array<int,array{id:int}> $someday
+ * @return array{provider_id:int,on:int[],off:int[]}|null
+ */
+function abh_conjure_test_mine( $someday ) {
+	if ( count( $someday ) < 2 ) {
+		return null;
+	}
+	$a = (int) $someday[0]['id'];
+	$b = (int) $someday[1]['id'];
+	$pa = abh_conjure_test_home_providers( $a );
+	$pb = abh_conjure_test_home_providers( $b );
+	$known = function_exists( 'abh_providers_known_ids' ) ? abh_providers_known_ids() : array();
+	$pick  = static function ( $candidates ) use ( $known ) {
+		foreach ( (array) $candidates as $pid ) {
+			$pid = (int) $pid;
+			if ( $pid < 1 ) {
+				continue;
+			}
+			if ( $known && ! isset( $known[ $pid ] ) ) {
+				continue;
+			}
+			return $pid;
+		}
+		return 0;
+	};
+	$only_a = $pick( array_diff( $pa, $pb ) );
+	if ( $only_a > 0 ) {
+		return array(
+			'provider_id' => $only_a,
+			'on'          => array( $a ),
+			'off'         => array( $b ),
+		);
+	}
+	$only_b = $pick( array_diff( $pb, $pa ) );
+	if ( $only_b > 0 ) {
+		return array(
+			'provider_id' => $only_b,
+			'on'          => array( $b ),
+			'off'         => array( $a ),
+		);
+	}
+	$shared = $pick( array_intersect( $pa, $pb ) );
+	if ( $shared > 0 ) {
+		return array(
+			'provider_id' => $shared,
+			'on'          => array( $a, $b ),
+			'off'         => array(),
+		);
+	}
+	$absent = 0;
+	if ( function_exists( 'abh_providers_all' ) ) {
+		$have = array_fill_keys( array_merge( $pa, $pb ), true );
+		foreach ( abh_providers_all() as $row ) {
+			$pid = isset( $row['provider_id'] ) ? (int) $row['provider_id'] : 0;
+			if ( $pid > 0 && ! isset( $have[ $pid ] ) ) {
+				$absent = $pid;
+				break;
+			}
+		}
+	}
+	if ( $absent < 1 ) {
+		return null;
+	}
+	return array(
+		'provider_id' => $absent,
+		'on'          => array(),
+		'off'         => array( $a, $b ),
+	);
 }
 
 /**
@@ -290,6 +401,21 @@ if ( $action === 'seed' ) {
 		$seeded[ $state ] = abh_conjure_test_entry( $post_id );
 	}
 
+	$here   = array();
+	$abroad = array();
+	if ( function_exists( 'abh_conjure_avail_map' ) ) {
+		$map = abh_conjure_avail_map( wp_list_pluck( $someday, 'id' ) );
+		foreach ( $someday as $film ) {
+			$id = (int) $film['id'];
+			if ( ! empty( $map[ $id ]['local'] ) ) {
+				$here[] = $id;
+			}
+			if ( ! empty( $map[ $id ]['intl'] ) ) {
+				$abroad[] = $id;
+			}
+		}
+	}
+
 	echo "\nABH_JSON:" . wp_json_encode(
 		array(
 			'ok'       => true,
@@ -299,8 +425,279 @@ if ( $action === 'seed' ) {
 			'someday'  => $someday,
 			'nextup'   => $seeded['nextup'],
 			'dark'     => $dark,
+			'mine'     => abh_conjure_test_mine( $someday ),
+			'here'     => $here,
+			'abroad'   => $abroad,
 		)
 	) . "\n";
+	return;
+}
+
+if ( $action === 'stream-svcs' ) {
+	$user = get_user_by( 'login', $login );
+	if ( ! $user ) {
+		echo "\nABH_JSON:" . wp_json_encode( array( 'error' => 'No member ' . $login ) ) . "\n";
+		return;
+	}
+	$raw = (string) getenv( 'ABH_SVCS' );
+	if ( $raw === '' ) {
+		delete_user_meta( $user->ID, 'abh_stream_svcs' );
+		echo "\nABH_JSON:" . wp_json_encode( array( 'ok' => true, 'ids' => array() ) ) . "\n";
+		return;
+	}
+	$ids = array();
+	foreach ( explode( ',', $raw ) as $id ) {
+		$id = (int) $id;
+		if ( $id > 0 ) {
+			$ids[] = $id;
+		}
+	}
+	$saved = function_exists( 'abh_member_stream_svc_save' )
+		? abh_member_stream_svc_save( $user->ID, $ids )
+		: array();
+	echo "\nABH_JSON:" . wp_json_encode( array( 'ok' => true, 'ids' => $saved ) ) . "\n";
+	return;
+}
+
+if ( $action === 'mood-voice' ) {
+	$user = get_user_by( 'login', $login );
+	if ( ! $user ) {
+		echo "\nABH_JSON:" . wp_json_encode( array( 'error' => 'No member ' . $login ) ) . "\n";
+		return;
+	}
+	$ids = array();
+	foreach ( (array) getenv( 'ABH_POST_IDS' ) as $raw ) {
+		foreach ( explode( ',', (string) $raw ) as $id ) {
+			$id = (int) $id;
+			if ( $id > 0 ) {
+				$ids[] = $id;
+			}
+		}
+	}
+	$ids = array_values( array_unique( $ids ) );
+	if ( count( $ids ) < 2 ) {
+		echo "\nABH_JSON:" . wp_json_encode( array( 'error' => 'Need at least two films.' ) ) . "\n";
+		return;
+	}
+	_prime_post_caches( $ids, true, true );
+	$moods = function_exists( 'abh_conjure_stack_moods' ) ? abh_conjure_stack_moods( $ids ) : array();
+	$pool  = count( $ids );
+	$cap   = $pool <= 8 ? 2 : 1;
+	$labels_on = array();
+	foreach ( $ids as $pid ) {
+		$labels_on[ $pid ] = array();
+		foreach ( abh_conjure_terms_for_post( $pid ) as $term ) {
+			$label = abh_conjure_flavor_label( $term );
+			if ( $label !== '' ) {
+				$labels_on[ $pid ][ $label ] = true;
+			}
+		}
+	}
+	$unique_on = array_fill_keys( $ids, 0 );
+	foreach ( (array) $moods as $mood ) {
+		$label = isset( $mood['label'] ) ? (string) $mood['label'] : '';
+		if ( $label === '' ) {
+			continue;
+		}
+		$have = array();
+		foreach ( $ids as $pid ) {
+			if ( ! empty( $labels_on[ $pid ][ $label ] ) ) {
+				$have[] = $pid;
+			}
+		}
+		if ( count( $have ) === 1 ) {
+			$unique_on[ $have[0] ]++;
+		}
+	}
+	$max = 0;
+	foreach ( $unique_on as $n ) {
+		if ( (int) $n > $max ) {
+			$max = (int) $n;
+		}
+	}
+	echo "\nABH_JSON:" . wp_json_encode(
+		array(
+			'ok'      => true,
+			'pool'    => $pool,
+			'cap'     => $cap,
+			'max'     => $max,
+			'moods'   => count( $moods ),
+			'per_film' => $unique_on,
+		)
+	) . "\n";
+	return;
+}
+
+if ( $action === 'tone-score' ) {
+	if ( ! function_exists( 'abh_conjure_film_funny' ) ) {
+		echo "\nABH_JSON:" . wp_json_encode( array( 'error' => 'Tone scoring is unavailable.' ) ) . "\n";
+		return;
+	}
+	$ids = get_posts(
+		array(
+			'post_type'      => 'movie',
+			'post_status'    => 'publish',
+			'posts_per_page' => 400,
+			'fields'         => 'ids',
+			'no_found_rows'  => true,
+		)
+	);
+	$comedy = 0;
+	$grave  = 0;
+	foreach ( (array) $ids as $id ) {
+		$id = (int) $id;
+		$g  = strtolower( (string) get_post_meta( $id, 'cf_genres', true ) );
+		if ( ! $comedy && preg_match( '/\bcomedy\b/', $g ) && ! preg_match( '/\b(?:war|documentary)\b/', $g ) ) {
+			$comedy = $id;
+		}
+		if ( ! $grave && preg_match( '/\b(?:war|documentary)\b/', $g ) && strpos( $g, 'comedy' ) === false ) {
+			$grave = $id;
+		}
+		if ( $comedy && $grave ) {
+			break;
+		}
+	}
+	if ( $comedy < 1 || $grave < 1 ) {
+		echo "\nABH_JSON:" . wp_json_encode( array( 'error' => 'Need a comedy and a grave film in the catalog.' ) ) . "\n";
+		return;
+	}
+	$comedy_funny = abh_conjure_film_funny( $comedy );
+	$grave_funny  = abh_conjure_film_funny( $grave );
+	$pair         = array( $comedy, $grave );
+	echo "\nABH_JSON:" . wp_json_encode(
+		array(
+			'ok'                  => true,
+			'comedy'              => $comedy,
+			'grave'               => $grave,
+			'comedy_funny'        => $comedy_funny,
+			'grave_funny'         => $grave_funny,
+			'comedy_at_funny'     => abh_conjure_tone_keeps( 100, $comedy_funny ),
+			'comedy_at_serious'   => abh_conjure_tone_keeps( 0, $comedy_funny ),
+			'grave_at_funny'      => abh_conjure_tone_keeps( 100, $grave_funny ),
+			'grave_at_serious'    => abh_conjure_tone_keeps( 0, $grave_funny ),
+			'mid_lets_both'       => abh_conjure_tone_keeps( 50, $comedy_funny ) && abh_conjure_tone_keeps( 50, $grave_funny ),
+			'funny_pool'          => function_exists( 'abh_conjure_axis_keep_ids' ) ? abh_conjure_axis_keep_ids( $pair, 100, 50 ) : array(),
+			'serious_pool'        => function_exists( 'abh_conjure_axis_keep_ids' ) ? abh_conjure_axis_keep_ids( $pair, 0, 50 ) : array(),
+			'mid_pool'            => function_exists( 'abh_conjure_axis_keep_ids' ) ? abh_conjure_axis_keep_ids( $pair, 50, 50 ) : array(),
+		)
+	) . "\n";
+	return;
+}
+
+if ( $action === 'scare-score' ) {
+	if ( ! function_exists( 'abh_conjure_film_scary' ) ) {
+		echo "\nABH_JSON:" . wp_json_encode( array( 'error' => 'Scare scoring is unavailable.' ) ) . "\n";
+		return;
+	}
+	$ids = get_posts(
+		array(
+			'post_type'      => 'movie',
+			'post_status'    => 'publish',
+			'posts_per_page' => 400,
+			'fields'         => 'ids',
+			'no_found_rows'  => true,
+		)
+	);
+	$horror = 0;
+	$calm   = 0;
+	foreach ( (array) $ids as $id ) {
+		$id = (int) $id;
+		$g  = strtolower( (string) get_post_meta( $id, 'cf_genres', true ) );
+		if ( ! $horror && preg_match( '/\bhorror\b/', $g ) ) {
+			$horror = $id;
+		}
+		if ( ! $calm && preg_match( '/\bcomedy\b/', $g ) && ! preg_match( '/\b(?:horror|thriller)\b/', $g ) ) {
+			$calm = $id;
+		}
+		if ( $horror && $calm ) {
+			break;
+		}
+	}
+	if ( $horror < 1 || $calm < 1 ) {
+		echo "\nABH_JSON:" . wp_json_encode( array( 'error' => 'Need a horror film and a calm comedy in the catalog.' ) ) . "\n";
+		return;
+	}
+	$horror_scary = abh_conjure_film_scary( $horror );
+	$calm_scary   = abh_conjure_film_scary( $calm );
+	echo "\nABH_JSON:" . wp_json_encode(
+		array(
+			'ok'                 => true,
+			'horror'             => $horror,
+			'calm'               => $calm,
+			'horror_scary'       => $horror_scary,
+			'calm_scary'         => $calm_scary,
+			'horror_at_scary'    => abh_conjure_tone_keeps( 100, $horror_scary ),
+			'horror_at_calm'     => abh_conjure_tone_keeps( 0, $horror_scary ),
+			'calm_at_scary'      => abh_conjure_tone_keeps( 100, $calm_scary ),
+			'calm_at_calm'       => abh_conjure_tone_keeps( 0, $calm_scary ),
+			'mid_lets_both'      => abh_conjure_tone_keeps( 50, $horror_scary ) && abh_conjure_tone_keeps( 50, $calm_scary ),
+		)
+	) . "\n";
+	return;
+}
+
+if ( $action === 'year-range' ) {
+	if ( ! function_exists( 'abh_conjure_film_year' ) || ! function_exists( 'abh_conjure_year_keeps' ) ) {
+		echo "\nABH_JSON:" . wp_json_encode( array( 'error' => 'Year range is unavailable.' ) ) . "\n";
+		return;
+	}
+	$make = static function ( $slug, $title, $year ) {
+		$id = wp_insert_post(
+			array(
+				'post_type'   => 'movie',
+				'post_status' => 'publish',
+				'post_title'  => $title,
+				'post_name'   => $slug,
+			),
+			true
+		);
+		if ( is_wp_error( $id ) || ! $id ) {
+			return 0;
+		}
+		update_post_meta( $id, 'cf_origin_country', 'US' );
+		update_post_meta( $id, 'cf_production_countries', 'United States of America' );
+		update_post_meta( $id, 'cf_original_language', 'en' );
+		update_post_meta( $id, 'cf_genres', 'Drama' );
+		if ( $year > 0 ) {
+			update_post_meta( $id, 'cf_release_year', (string) $year );
+			update_post_meta( $id, 'cf_release_date', $year . '-06-01' );
+		}
+		return (int) $id;
+	};
+	$old   = $make( '9900411', 'Year Range Old Probe', 1954 );
+	$new   = $make( '9900412', 'Year Range New Probe', 2024 );
+	$blank = $make( '9900413', 'Year Range Blank Probe', 0 );
+	$span  = function_exists( 'abh_conjure_year_span' ) ? abh_conjure_year_span() : array( 1895, (int) gmdate( 'Y' ) );
+	$pair  = array( $old, $new );
+	$trio  = array( $old, $new, $blank );
+	$facts = array(
+		'ok'            => true,
+		'old'           => $old,
+		'new'           => $new,
+		'blank'         => $blank,
+		'span_min'      => (int) $span[0],
+		'span_max'      => (int) $span[1],
+		'old_year'      => abh_conjure_film_year( $old ),
+		'new_year'      => abh_conjure_film_year( $new ),
+		'blank_year'    => abh_conjure_film_year( $blank ),
+		'full_lets_old' => abh_conjure_year_keeps( $span[0], $span[1], abh_conjure_film_year( $old ) ),
+		'full_lets_new' => abh_conjure_year_keeps( $span[0], $span[1], abh_conjure_film_year( $new ) ),
+		'full_lets_blank' => abh_conjure_year_keeps( $span[0], $span[1], abh_conjure_film_year( $blank ) ),
+		'fifties_old'   => abh_conjure_year_keeps( 1950, 1959, abh_conjure_film_year( $old ) ),
+		'fifties_new'   => abh_conjure_year_keeps( 1950, 1959, abh_conjure_film_year( $new ) ),
+		'fifties_blank' => abh_conjure_year_keeps( 1950, 1959, abh_conjure_film_year( $blank ) ),
+		'twenties_old'  => abh_conjure_year_keeps( 2020, 2026, abh_conjure_film_year( $old ) ),
+		'twenties_new'  => abh_conjure_year_keeps( 2020, 2026, abh_conjure_film_year( $new ) ),
+		'full_pool'     => function_exists( 'abh_conjure_axis_keep_ids' ) ? abh_conjure_axis_keep_ids( $trio, 50, 50, $span[0], $span[1] ) : array(),
+		'fifties_pool'  => function_exists( 'abh_conjure_axis_keep_ids' ) ? abh_conjure_axis_keep_ids( $trio, 50, 50, 1950, 1959 ) : array(),
+		'twenties_pool' => function_exists( 'abh_conjure_axis_keep_ids' ) ? abh_conjure_axis_keep_ids( $pair, 50, 50, 2020, 2026 ) : array(),
+	);
+	foreach ( array( $old, $new, $blank ) as $fid ) {
+		if ( get_post( (int) $fid ) ) {
+			wp_delete_post( (int) $fid, true );
+		}
+	}
+	echo "\nABH_JSON:" . wp_json_encode( $facts ) . "\n";
 	return;
 }
 

@@ -41,9 +41,9 @@ if ( ! defined( 'ABSPATH' ) ) {
 define( 'ABH_TASTE_CACHE_TTL', 12 * HOUR_IN_SECONDS );
 // Bumped whenever the payload gains or loses a field, or the ranking changes
 // what it would send, so a row cached before the change is never served in the
-// old shape. 26: a backfilled find now has to clear the catalog's relation gate,
-// and ties in the seed order are broken by id instead of by the sort's whim.
-define( 'ABH_TASTE_CACHE_VERSION', 127 );
+// old shape. 142: Netflix ACE mill romances and 20th Television Animation
+// shorts are not Picks.
+define( 'ABH_TASTE_CACHE_VERSION', 142 );
 // The pool is the whole catalog, so this ceiling is a guard against a runaway
 // query rather than a sampling strategy: it truncates nothing at 473 films.
 define( 'ABH_TASTE_MAX_POOL', 1200 );
@@ -59,8 +59,16 @@ define( 'ABH_TASTE_COPRO_OBSCURITY', 0.5 );
 // needs an editor to file it under Cult, Independent, or International — a
 // French co-producer or a non-English original title is not enough.
 define( 'ABH_TASTE_HOUSEHOLD_VOTES', 12000 );
+// Worldwide box office at this scale is a hit, not a discovery. Dirty Dancing
+// is $6M to make and $214M taken: Vestron is not a major, so the company line
+// used to walk it into the American-indie seats. An editor can still file a
+// genuine independent that happened to explode (Blair Witch) under Cult.
+define( 'ABH_TASTE_HIT_REVENUE', 50000000 );
 define( 'ABH_TASTE_MAX_TOPIC_FILMS', 40 );
 define( 'ABH_TASTE_LIMIT_DEFAULT', 12 );
+// How many tapes sit in one glance on Picks: mix and US-indie seats are
+// counted per this window, not per the longer stored row.
+define( 'ABH_TASTE_VISIBLE_SEATS', 6 );
 // Visible seats that should be American independent even when the shelf is
 // mostly world cinema, so the row does not only echo what is already saved.
 define( 'ABH_TASTE_US_INDIE_SEATS', 2 );
@@ -117,6 +125,7 @@ function abh_taste_weights() {
 		'topic_max'       => 4.0,
 		'text_weight'     => 1.50,
 		'tag_overlap'     => 6.0,
+		'tag_overlap_cap' => 2,
 	);
 }
 
@@ -860,6 +869,37 @@ function abh_taste_seen_ids( $user_id ) {
 	return array_values( $ids );
 }
 
+/**
+ * Mark already-shown picks so a later fill cannot send them again.
+ *
+ * @param int               $user_id Member.
+ * @param array<int|string,true> $have Skip set, post ids and tmdb:{id} keys.
+ */
+function abh_taste_remember_seen_in( $user_id, array &$have ) {
+	$user_id = (int) $user_id;
+	if ( $user_id < 1 ) {
+		return;
+	}
+	$ids = abh_taste_seen_ids( $user_id );
+	if ( ! $ids ) {
+		return;
+	}
+	if ( function_exists( '_prime_post_caches' ) ) {
+		_prime_post_caches( array_map( 'intval', $ids ), false, true );
+	}
+	foreach ( $ids as $id ) {
+		$id = (int) $id;
+		if ( $id < 1 ) {
+			continue;
+		}
+		$have[ $id ] = true;
+		$tmdb        = abh_taste_movie_tmdb( $id );
+		if ( $tmdb !== '' ) {
+			$have[ 'tmdb:' . $tmdb ] = true;
+		}
+	}
+}
+
 function abh_taste_mark_seen( $user_id, $ids ) {
 	$user_id = (int) $user_id;
 	if ( $user_id < 1 ) {
@@ -1585,8 +1625,90 @@ function abh_taste_has_major_studio( $id ) {
 	if ( $english && $budget >= 15000000 ) {
 		return true;
 	}
+	// A studio homepage is the same claim at a lower budget: Focus Features
+	// putting The Book of Henry on its own domain is not an independent film
+	// just because Sidney Kimmel is the name on the company line. Wet Hot
+	// American Summer is also a Focus URL, at $5M, so the floor is $10M —
+	// studio-scale on a studio site, not every prestige pickup. Searchlight
+	// and Sony Classics stay out of the host list, the same carve-out as
+	// abh_tmdb_company_is_major().
+	if ( $english && $budget >= 10000000 && abh_taste_homepage_is_major_studio( $id ) ) {
+		return true;
+	}
 	if ( abh_taste_is_us_picture( $id ) ) {
 		if ( $year > 0 && $year <= 1966 && $budget >= 3000000 ) {
+			return true;
+		}
+	}
+	return false;
+}
+
+/**
+ * Whether the film already made real money: a hit, not a pick from the catalog
+ * tail. Budget is the studio-scale test; this is the other side of the ledger.
+ *
+ * @param int $id Movie post ID.
+ */
+function abh_taste_is_box_office_hit( $id ) {
+	$id = (int) $id;
+	if ( $id < 1 ) {
+		return false;
+	}
+	return (int) get_post_meta( $id, 'cf_revenue', true ) >= ABH_TASTE_HIT_REVENUE;
+}
+
+/**
+ * Whether the film's official site is a major studio's own property.
+ *
+ * Production companies often list only the shingle. The homepage still names
+ * the studio that released it. Specialty-label hosts (Searchlight, Sony
+ * Classics) are not majors here.
+ *
+ * @param int $id Movie post ID.
+ */
+function abh_taste_homepage_is_major_studio( $id ) {
+	$id = (int) $id;
+	if ( $id < 1 ) {
+		return false;
+	}
+	$home = trim( (string) get_post_meta( $id, 'cf_homepage', true ) );
+	if ( $home === '' ) {
+		return false;
+	}
+	$host = strtolower( (string) wp_parse_url( $home, PHP_URL_HOST ) );
+	if ( $host === '' ) {
+		return false;
+	}
+	$host = preg_replace( '/^www\./', '', $host );
+	if ( strpos( $host, 'searchlight' ) !== false || strpos( $host, 'sonyclassics' ) !== false ) {
+		return false;
+	}
+	foreach ( array(
+		'focusfeatures.com',
+		'universalpictures.com',
+		'universalstudios.com',
+		'warnerbros.com',
+		'warnerbros.co.uk',
+		'paramount.com',
+		'paramountpictures.com',
+		'paramountmovies.com',
+		'paramountplus.com',
+		'sonypictures.com',
+		'20thcenturystudios.com',
+		'foxmovies.com',
+		'disney.com',
+		'disneyplus.com',
+		'disney.go.com',
+		'mgm.com',
+		'lionsgate.com',
+		'dreamworks.com',
+		'dreamworksanimation.com',
+		'newline.com',
+		'newlinecinema.com',
+		'miramax.com',
+		'columbiapictures.com',
+	) as $needle ) {
+		if ( $host === $needle || substr( $host, -strlen( $needle ) - 1 ) === '.' . $needle ) {
 			return true;
 		}
 	}
@@ -1706,7 +1828,15 @@ function abh_taste_is_series_followup( $id ) {
 	$title = trim(
 		wp_strip_all_tags( html_entity_decode( get_the_title( $id ), ENT_QUOTES, 'UTF-8' ) )
 	);
-	return abh_taste_title_is_numbered_followup( $title, $base );
+	if ( abh_taste_title_is_numbered_followup( $title, $base ) ) {
+		return true;
+	}
+	// "Center Stage: Turn It Up" is still a sequel when the collection is
+	// "Center Stage Collection" and the title never carries a II / Part 2.
+	$title_w = abh_taste_title_norm_words( $title );
+	$base_w  = abh_taste_title_norm_words( $base );
+	$n       = count( $base_w );
+	return $n > 0 && count( $title_w ) > $n && array_slice( $title_w, 0, $n ) === $base_w;
 }
 
 function abh_taste_title_norm_words( $text ) {
@@ -1757,7 +1887,32 @@ function abh_taste_title_is_numbered_followup( $title, $base ) {
 }
 
 /**
+ * Post id on a taste or home-picks payload.
+ *
+ * Home tapes store `movie_post_id`; ranking items store `id`. Mixers have to
+ * read both or a persisted carousel of world cinema never counts as mixed.
+ *
+ * @param array $item Payload.
+ * @return int
+ */
+function abh_taste_payload_id( $item ) {
+	if ( ! is_array( $item ) ) {
+		return 0;
+	}
+	if ( ! empty( $item['id'] ) ) {
+		return (int) $item['id'];
+	}
+	if ( ! empty( $item['movie_post_id'] ) ) {
+		return (int) $item['movie_post_id'];
+	}
+	return 0;
+}
+
+/**
  * US-made, not a major studio — the independent American film the row is short of.
+ *
+ * Year is a ranking preference (`abh_taste_prefer_us_era_window`), not a gate:
+ * a 2011 Sundance title is still the American independent the mix is missing.
  *
  * @param int $id Movie post ID.
  */
@@ -1766,13 +1921,35 @@ function abh_taste_is_american_indie( $id ) {
 	if ( $id < 1 || ! abh_taste_is_us_picture( $id ) || abh_taste_is_hollywood_studio( $id ) ) {
 		return false;
 	}
-	if ( ! abh_taste_in_us_priority_era( $id ) ) {
+	if ( abh_taste_is_event_recording( $id ) || abh_taste_is_tv_centered( $id ) || abh_taste_is_series_followup( $id ) || abh_taste_is_major_franchise( $id ) || abh_taste_is_kids_franchise( $id ) ) {
 		return false;
 	}
-	if ( abh_taste_is_tv_centered( $id ) || abh_taste_is_series_followup( $id ) || abh_taste_is_major_franchise( $id ) || abh_taste_is_kids_franchise( $id ) ) {
+	if ( abh_taste_is_short( $id ) ) {
+		return false;
+	}
+	if ( abh_taste_is_box_office_hit( $id ) ) {
 		return false;
 	}
 	return ! abh_taste_has_major_studio( $id );
+}
+
+/**
+ * Tagged as anime (the keyword, or animation from manga). Original Japanese
+ * animation without a collection sequel still qualifies as world cinema.
+ *
+ * @param int $id Movie post ID.
+ */
+function abh_taste_is_anime_tagged( $id ) {
+	$id = (int) $id;
+	if ( $id < 1 ) {
+		return false;
+	}
+	$keywords = strtolower( (string) get_post_meta( $id, 'cf_keywords', true ) );
+	if ( preg_match( '/\banime\b/', $keywords ) ) {
+		return true;
+	}
+	$genres = strtolower( (string) get_post_meta( $id, 'cf_genres', true ) );
+	return (bool) ( preg_match( '/\banimation\b/', $genres ) && preg_match( '/\bbased on manga\b/', $keywords ) );
 }
 
 /**
@@ -1804,10 +1981,17 @@ function abh_taste_is_event_recording( $id ) {
 		return false;
 	}
 	$blob = strtolower(
-		get_the_title( $id ) . ' ' .
-		(string) get_post_meta( $id, 'cf_keywords', true ) . ' ' .
-		(string) get_post_meta( $id, 'cf_overview', true ) . ' ' .
-		(string) get_post_meta( $id, 'cf_genres', true )
+		wp_strip_all_tags(
+			html_entity_decode(
+				get_the_title( $id ) . ' ' .
+				(string) get_post_meta( $id, 'cf_collection_name', true ) . ' ' .
+				(string) get_post_meta( $id, 'cf_keywords', true ) . ' ' .
+				(string) get_post_meta( $id, 'cf_overview', true ) . ' ' .
+				(string) get_post_meta( $id, 'cf_genres', true ),
+				ENT_QUOTES,
+				'UTF-8'
+			)
+		)
 	);
 	foreach ( array(
 		'pro wrestling',
@@ -1825,10 +2009,21 @@ function abh_taste_is_event_recording( $id ) {
 		'stand up comedy',
 		'comedy special',
 		'recorded live performance',
+		'opera live performance',
+		'metropolitan opera',
+		'live from the met',
+		'royal opera house',
+		'live in hd',
 		'television special',
 		'tv special',
 		'nbc special',
 		'sketch comedy',
+		// A live Q&A tape (Sold Out: A Threevening with Kevin Smith) is Comedy
+		// + Documentary with no "concert" or "stand-up" in the overview.
+		'evening with',
+		'q&a',
+		'q & a',
+		'q and a',
 	) as $needle ) {
 		if ( $needle !== '' && strpos( $blob, $needle ) !== false ) {
 			return true;
@@ -1839,6 +2034,22 @@ function abh_taste_is_event_recording( $id ) {
 	}
 	$genres = strtolower( (string) get_post_meta( $id, 'cf_genres', true ) );
 	if ( preg_match( '/\bmusic\b/', $genres ) && preg_match( '/\bdocumentary\b/', $genres ) ) {
+		return true;
+	}
+	// Jackass / Nitro Circus: a stunt-show tape filed as Comedy+Documentary.
+	// "Stuntman" on a narrative film (The Fall, Night Moves) is not this.
+	$keywords = strtolower( (string) get_post_meta( $id, 'cf_keywords', true ) );
+	if ( preg_match( '/\bcomedy\b/', $genres ) && preg_match( '/\bdocumentary\b/', $genres ) && preg_match( '/\bstunt\b/', $keywords ) ) {
+		return true;
+	}
+	$companies = strtolower( (string) get_post_meta( $id, 'cf_production_companies', true ) );
+	if ( strpos( $companies, 'metropolitan opera' ) !== false || strpos( $companies, 'royal opera house' ) !== false ) {
+		return true;
+	}
+	$home = trim( (string) get_post_meta( $id, 'cf_homepage', true ) );
+	$host = strtolower( (string) wp_parse_url( $home, PHP_URL_HOST ) );
+	$host = preg_replace( '/^www\./', '', $host );
+	if ( $host === 'metopera.org' || substr( $host, -strlen( 'metopera.org' ) - 1 ) === '.metopera.org' ) {
 		return true;
 	}
 	return false;
@@ -1860,6 +2071,25 @@ function abh_taste_is_tv_centered( $id ) {
 	$keywords   = strtolower( (string) get_post_meta( $id, 'cf_keywords', true ) );
 	$overview   = strtolower( (string) get_post_meta( $id, 'cf_overview', true ) );
 	$companies  = strtolower( (string) get_post_meta( $id, 'cf_production_companies', true ) );
+	$collection = strtolower( (string) get_post_meta( $id, 'cf_collection_name', true ) );
+	// Recut TV: "Edited From Tv Series" used to wait for a US network or a
+	// TV Movie genre, so a Japanese compilation of season-one episodes
+	// (Demon Slayer Mt. Natagumo Arc) walked in as world cinema. Fire Walk
+	// With Me is "based on" a series and stays on the later path.
+	if ( preg_match( '/\bedited from tv series\b/', $keywords ) ) {
+		return true;
+	}
+	if ( strpos( $collection, 'compilation' ) !== false ) {
+		return true;
+	}
+	if ( preg_match( '/\bcompilation\b/', $keywords ) && preg_match( '/\b(?:animation|anime)\b/', $genres . ' ' . $keywords ) ) {
+		return true;
+	}
+	// "Naruto the Movie:" / "xxxHOLiC The Movie:" is the TV-anime naming
+	// for a side story, not Akira or Persepolis.
+	if ( preg_match( '/\bthe movie\b/', $title ) && ( preg_match( '/\banime\b/', $keywords ) || ( preg_match( '/\banimation\b/', $genres ) && preg_match( '/\bbased on manga\b/', $keywords ) ) ) ) {
+		return true;
+	}
 	if ( preg_match( '/\bbaywatch\b/', $title ) ) {
 		return true;
 	}
@@ -1890,6 +2120,16 @@ function abh_taste_is_tv_centered( $id ) {
 		if ( $plain && ! array_diff_key( $plain, $movie_of_the_week ) ) {
 			return true;
 		}
+		// Hallmark / Disney Channel family pictures (Snow Queen, 2002) add
+		// Fantasy or Adventure and slip the movie-of-the-week list, then walk
+		// into Picks as American independents because the company line is
+		// blank. A Soviet teleplay tagged Family is still world cinema.
+		if ( isset( $plain['family'] ) && abh_taste_is_us_picture( $id ) ) {
+			$lang = strtolower( trim( (string) get_post_meta( $id, 'cf_original_language', true ) ) );
+			if ( $lang === '' || $lang === 'en' ) {
+				return true;
+			}
+		}
 	}
 	if ( preg_match( '/\bspecial\b/', $title ) && ( $tv_movie || strpos( $genres, 'documentary' ) !== false ) ) {
 		return true;
@@ -1900,7 +2140,7 @@ function abh_taste_is_tv_centered( $id ) {
 	if ( $tv_movie && $from_show ) {
 		return true;
 	}
-	if ( preg_match( '/\b(?:universal|abc|nbc|cbs|fox|disney|warner bros\.?|paramount|sony|mgm|columbia)\s+television\b/', $companies ) ) {
+	if ( preg_match( '/\b(?:universal|abc|nbc|cbs|fox|disney|warner bros\.?|paramount|sony|mgm|columbia|20th)\s+television\b/', $companies ) ) {
 		return true;
 	}
 	// Streamer and TV houses, even when TMDB files the result as a movie:
@@ -1908,7 +2148,26 @@ function abh_taste_is_tv_centered( $id ) {
 	if ( preg_match( '/\b(?:fifth season|endeavor content)\b/', $companies ) ) {
 		return true;
 	}
-	if ( preg_match( '/\b(?:hbo max|hbo films|home box office|\bhbo\b|showtime networks)\b/', $companies ) ) {
+	if ( preg_match( '/\b(?:hbo max|hbo films|home box office|\bhbo\b|showtime networks|mtv films|mtv entertainment)\b/', $companies ) ) {
+		return true;
+	}
+	// Hallmark Channel / Movies & Mysteries. The Good Witch's Wonder has a
+	// blank company line and a Hallmark URL; Aurora Teagarden Mysteries adds
+	// Crime so it is not a movie-of-the-week; both walk in as American
+	// independents. A PBS telefilm does not live on a Hallmark host.
+	// Front Street is Hallmark's Vancouver mill (Surprised by Love adds Comedy
+	// and slips movie-of-the-week). MarVista is the Lifetime / ViX mill
+	// (¿Quieres ser mi hijo? is Comedy/Romance with no TV Movie genre at all).
+	// ACE Entertainment is the Netflix YA mill (Hello, Goodbye, and Everything
+	// in Between; The Kissing Booth) with no TV Movie genre and a netflix.com
+	// title URL TMDB copied as the homepage.
+	if ( preg_match( '/\b(?:hallmark|marvista|front street pictures|ace entertainment)\b/', $companies ) ) {
+		return true;
+	}
+	$home = trim( (string) get_post_meta( $id, 'cf_homepage', true ) );
+	$host = strtolower( (string) wp_parse_url( $home, PHP_URL_HOST ) );
+	$host = preg_replace( '/^www\./', '', $host );
+	if ( $host !== '' && strpos( $host, 'hallmark' ) !== false ) {
 		return true;
 	}
 	if ( ! $from_show && ! $tv_movie ) {
@@ -2001,6 +2260,14 @@ function abh_taste_is_kids_franchise( $id ) {
 			return true;
 		}
 	}
+	// Pokémon-shaped: a Family animation spun off a game, including Yo-kai Watch.
+	$genres = strtolower( (string) get_post_meta( $id, 'cf_genres', true ) );
+	if ( preg_match( '/\bfamily\b/', $genres ) && preg_match( '/\banimation\b/', $genres ) ) {
+		$kw = strtolower( (string) get_post_meta( $id, 'cf_keywords', true ) );
+		if ( strpos( $kw, 'based on video game' ) !== false || strpos( $blob, 'yo-kai' ) !== false || strpos( $blob, 'yokai' ) !== false || strpos( $blob, 'youkai' ) !== false ) {
+			return true;
+		}
+	}
 	return false;
 }
 
@@ -2044,6 +2311,9 @@ function abh_taste_is_major_franchise( $id ) {
 	foreach ( array(
 		'pokemon',
 		'pokémon',
+		'yo-kai watch',
+		'yokai watch',
+		'youkai watch',
 		'digimon',
 		'doraemon',
 		'yu-gi-oh',
@@ -2057,6 +2327,9 @@ function abh_taste_is_major_franchise( $id ) {
 		'my hero academia',
 		'dragon ball',
 		'one piece',
+		'naruto',
+		'demon slayer',
+		'kimetsu no yaiba',
 		'detective conan',
 		'case closed',
 		'paw patrol',
@@ -2070,6 +2343,9 @@ function abh_taste_is_major_franchise( $id ) {
 		'california christmas',
 		'school for good and evil',
 		'ella enchanted',
+		'jackass',
+		'nitro circus',
+		'gracie films',
 		'asterix',
 		'obelix',
 		'the pokemon company',
@@ -2106,6 +2382,9 @@ function abh_taste_fits_site( $id ) {
 	if ( $id < 1 ) {
 		return false;
 	}
+	if ( function_exists( 'abh_picks_is_rejected' ) && abh_picks_is_rejected( $id ) ) {
+		return false;
+	}
 	if ( abh_taste_is_event_recording( $id ) || abh_taste_is_tv_centered( $id ) || abh_taste_is_holiday_mill( $id ) || abh_taste_is_kids_franchise( $id ) || abh_taste_is_kids_book_picture( $id ) || abh_taste_is_major_franchise( $id ) ) {
 		return false;
 	}
@@ -2127,9 +2406,26 @@ function abh_taste_fits_site( $id ) {
 	if ( $core ) {
 		return true;
 	}
+	// A 27-minute Disney+ Simpsons special still has a watch path, so the
+	// short-without-a-listing gate above lets it through, then the US-indie
+	// path treats Gracie Films as independent. Unfiled American shorts are
+	// not the row; an editor can still file one Independent.
+	if ( abh_taste_is_short( $id ) && abh_taste_is_us_picture( $id ) ) {
+		return false;
+	}
 	if ( (int) get_post_meta( $id, 'cf_vote_count', true ) >= ABH_TASTE_HOUSEHOLD_VOTES ) {
 		return false;
 	}
+	// Same bar as household votes, other ledger. Infinity Castle took $793M
+	// and still walked in on Japanese. An editor can file a real discovery
+	// that exploded (Blair Witch, Parasite) under Cult or International.
+	if ( abh_taste_is_box_office_hit( $id ) ) {
+		return false;
+	}
+	// Language used to walk sequels in as world cinema: Appleseed Alpha is
+	// Stage 6 and Japanese; Bungo Stray Dogs: Dead Apple is a TV-anime
+	// collection subtitle. Godzilla sequels are neither anime nor a major.
+	$skip_world = $followup && ( abh_taste_is_anime_tagged( $id ) || abh_taste_has_major_studio( $id ) );
 	$countries = function_exists( 'abh_movie_related_country_set' ) ? abh_movie_related_country_set( $id ) : array();
 	$foreign   = function_exists( 'abh_movie_related_country_match_set' ) ? abh_movie_related_country_match_set( $countries ) : array();
 	$lang      = strtolower( trim( (string) get_post_meta( $id, 'cf_original_language', true ) ) );
@@ -2178,10 +2474,13 @@ function abh_taste_fits_site( $id ) {
 			$foreign = array();
 		}
 	}
+	if ( $skip_world ) {
+		$foreign = array();
+	}
 	if ( $foreign ) {
 		return true;
 	}
-	if ( $lang !== '' && $lang !== 'en' ) {
+	if ( ! $skip_world && $lang !== '' && $lang !== 'en' ) {
 		return true;
 	}
 	$blob = strtolower(
@@ -2207,10 +2506,11 @@ function abh_taste_fits_site( $id ) {
 		}
 		// A US picture with no major studio on it is an American independent, even
 		// when TMDB never wrote the word "independent" into the keywords. That is
-		// the gap that left the row almost entirely world cinema. After the early
-		// 2000s that rule lets in Focus-adjacent dramas (The Book of Henry).
-		if ( abh_taste_is_us_picture( $id ) && ! abh_taste_has_major_studio( $id ) && abh_taste_in_us_priority_era( $id ) ) {
-			return true;
+		// the gap that left the row almost entirely world cinema. A $50M+ hit is
+		// not that gap: Dirty Dancing is Vestron, not a major, and still a
+		// household picture an editor has to file.
+		if ( abh_taste_is_us_picture( $id ) && ! abh_taste_has_major_studio( $id ) ) {
+			return ! abh_taste_is_box_office_hit( $id );
 		}
 	}
 	return false;
@@ -2431,6 +2731,9 @@ function abh_taste_item_flavor( $id ) {
 		? (array) abh_movie_core_category_slugs_for( $id )
 		: array();
 	if ( in_array( 'independent', $slugs, true ) && ! ( function_exists( 'abh_taste_is_hollywood_studio' ) && abh_taste_is_hollywood_studio( $id ) ) ) {
+		return 'independent';
+	}
+	if ( function_exists( 'abh_taste_is_american_indie' ) && abh_taste_is_american_indie( $id ) ) {
 		return 'independent';
 	}
 	if ( in_array( 'international', $slugs, true ) ) {
@@ -2879,6 +3182,32 @@ function abh_taste_fill_missing_reasons( $items, $profile ) {
  *                          when it is not passed.
  * @return array post id => array( 'id', 'score', 'seed', 'topic', 'writeup' )
  */
+/**
+ * One strong neighbour beats a film that is a little like every seed.
+ *
+ * Extra seeds still count, at a quarter then a sixteenth, so a Palme d'Or
+ * hub like Amour cannot pile six modest matches into first place.
+ *
+ * @param float[] $parts Per-seed contributions, any order.
+ */
+function abh_taste_fold_contributions( $parts ) {
+	$parts = array_values( array_filter( array_map( 'floatval', (array) $parts ) ) );
+	if ( ! $parts ) {
+		return 0.0;
+	}
+	rsort( $parts, SORT_NUMERIC );
+	$score  = 0.0;
+	$weight = 1.0;
+	foreach ( $parts as $part ) {
+		if ( $part <= 0 ) {
+			continue;
+		}
+		$score += $part * $weight;
+		$weight *= 0.25;
+	}
+	return $score;
+}
+
 function abh_taste_score_ids( $profile, $candidates, $slot = 0, $seed_ids = null, $pool = null ) {
 	$ids = array();
 	foreach ( (array) $candidates as $candidate_id ) {
@@ -2990,7 +3319,7 @@ function abh_taste_score_ids( $profile, $candidates, $slot = 0, $seed_ids = null
 			continue;
 		}
 
-		$score     = 0.0;
+		$parts     = array();
 		$best      = 0.0;
 		$best_seed = 0;
 		foreach ( $seed_fp as $seed_id => $seed_print ) {
@@ -3004,7 +3333,8 @@ function abh_taste_score_ids( $profile, $candidates, $slot = 0, $seed_ids = null
 				$value = 1.0;
 			}
 			if ( $tags > 0 ) {
-				$value += $tags * (float) $weights['tag_overlap'];
+				$cap = isset( $weights['tag_overlap_cap'] ) ? max( 1, (int) $weights['tag_overlap_cap'] ) : 2;
+				$value += min( $cap, $tags ) * (float) $weights['tag_overlap'];
 			}
 			$seed_genres = abh_movie_related_fp_set( $seed_print, 'genres' );
 			$cand_genres = abh_movie_related_fp_set( $fp, 'genres' );
@@ -3024,13 +3354,13 @@ function abh_taste_score_ids( $profile, $candidates, $slot = 0, $seed_ids = null
 			} elseif ( $seed_genres && $cand_genres ) {
 				$value *= (float) $weights['genre_miss'];
 			}
-			$contribution = $value * (float) $seeds[ $seed_id ];
-			$score       += $contribution;
+			$parts[] = $value * (float) $seeds[ $seed_id ];
 			if ( $value > $best ) {
 				$best      = $value;
 				$best_seed = (int) $seed_id;
 			}
 		}
+		$score = abh_taste_fold_contributions( $parts );
 
 		$bonus = 0.0;
 		$topic = '';
@@ -3076,7 +3406,7 @@ function abh_taste_score_ids( $profile, $candidates, $slot = 0, $seed_ids = null
 		if ( isset( $scored[ (int) $id ] ) ) {
 			continue;
 		}
-		$score     = 0.0;
+		$parts     = array();
 		$best      = 0.0;
 		$best_seed = 0;
 		foreach ( $seed_fp as $seed_id => $seed_print ) {
@@ -3088,13 +3418,13 @@ function abh_taste_score_ids( $profile, $candidates, $slot = 0, $seed_ids = null
 			if ( $value < 1 ) {
 				$value = 1.0;
 			}
-			$contribution = $value * (float) $seeds[ $seed_id ];
-			$score       += $contribution;
+			$parts[] = $value * (float) $seeds[ $seed_id ];
 			if ( $value > $best ) {
 				$best      = $value;
 				$best_seed = (int) $seed_id;
 			}
 		}
+		$score  = abh_taste_fold_contributions( $parts );
 		$score += $hint_score( (int) $id, $fp );
 		if ( $score < 1 || $best_seed < 1 ) {
 			continue;
@@ -3114,7 +3444,7 @@ function abh_taste_score_ids( $profile, $candidates, $slot = 0, $seed_ids = null
 		if ( isset( $scored[ (int) $id ] ) ) {
 			continue;
 		}
-		$score     = 0.0;
+		$parts     = array();
 		$best      = 0.0;
 		$best_seed = 0;
 		$cand_g    = abh_movie_related_fp_set( $fp, 'genres' );
@@ -3134,13 +3464,13 @@ function abh_taste_score_ids( $profile, $candidates, $slot = 0, $seed_ids = null
 			if ( $value < 1 ) {
 				$value = 1.0;
 			}
-			$contribution = $value * (float) $seeds[ $seed_id ];
-			$score       += $contribution;
+			$parts[] = $value * (float) $seeds[ $seed_id ];
 			if ( $value > $best ) {
 				$best      = $value;
 				$best_seed = (int) $seed_id;
 			}
 		}
+		$score  = abh_taste_fold_contributions( $parts );
 		$score += $hint_score( (int) $id, $fp );
 		if ( $score < 1 || $best_seed < 1 ) {
 			continue;
@@ -3398,13 +3728,17 @@ function abh_taste_item_payload( $id, $score, $reasons, $seed = 0 ) {
 	if ( trim( (string) $title ) === '' || trim( (string) $poster ) === '' ) {
 		return array();
 	}
+	$url = (string) get_permalink( $id );
+	if ( $url === '' && $tmdb !== '' ) {
+		$url = home_url( '/movie/' . rawurlencode( $tmdb ) . '/' );
+	}
 	return array(
 		'id'      => $id,
 		'title'   => $title,
 		'year'    => (string) $label['year'],
 		'tmdb'    => $tmdb,
 		'trailer' => $trailer,
-		'url'     => (string) get_permalink( $id ),
+		'url'     => $url,
 		'poster'    => $poster,
 		'synopsis'  => $synopsis,
 		// Whether the page opens onto a writeup or onto the pressings. A public
@@ -3560,20 +3894,12 @@ function abh_taste_recommend( $user_id, $limit = ABH_TASTE_LIMIT_DEFAULT, $fresh
 	$held_desk = $items;
 	$ratio     = ( $allow_tmdb || count( $items ) < $limit ) ? abh_taste_cult_ratio( $profile ) : 0.5;
 	$ranked    = array();
-	$rank_catalog = static function () use ( $profile, $limit, $slot, $fresh_pick, $keep, &$ranked, $ratio ) {
+	$rank_catalog = static function () use ( $profile, $limit, $slot, $fresh_pick, &$ranked, $ratio ) {
 		$pool = abh_taste_rank( $profile, $limit * 3, $slot );
 		foreach ( $pool as $item ) {
 			if ( $fresh_pick( $item ) ) {
 				$ranked[] = $item;
 			}
-		}
-		if ( count( $ranked ) < 6 ) {
-			foreach ( $pool as $item ) {
-				if ( $keep( $item ) ) {
-					$ranked[] = $item;
-				}
-			}
-			$ranked = abh_taste_unique_items( $ranked );
 		}
 		$mixed = abh_taste_mix( $ranked, $limit, $ratio );
 		return abh_taste_flavor_mix( $mixed, $ranked, $limit, abh_taste_independent_ratio( $profile ) );
@@ -3618,7 +3944,7 @@ function abh_taste_recommend( $user_id, $limit = ABH_TASTE_LIMIT_DEFAULT, $fresh
 		$items = array_merge( $items, $held_desk );
 	}
 	$items = abh_taste_spread( abh_taste_unique_items( $items ), $limit, abh_taste_lane_caps( $profile, $limit ) );
-	$items = abh_taste_ensure_american_indie( $items, $limit, ABH_TASTE_US_INDIE_SEATS, $profile );
+	$items = abh_taste_ensure_american_indie( $items, ABH_TASTE_VISIBLE_SEATS, ABH_TASTE_US_INDIE_SEATS, $profile );
 	$basis = $items ? 'taste' : 'none';
 	if ( $items ) {
 		abh_taste_write_desk( $user_id, $items );
@@ -4084,17 +4410,48 @@ function abh_taste_us_indie_cron() {
 		return;
 	}
 	abh_taste_backfill_us_indie( 24, false );
+	abh_taste_american_indie_catalog_ids();
+}
+
+function abh_taste_american_indie_catalog_ids() {
+	$stamp  = function_exists( 'abh_taste_catalog_stamp' ) ? abh_taste_catalog_stamp() : '';
+	$key    = 'abh_taste_us_indie_ids_' . ABH_TASTE_CACHE_VERSION;
+	$cached = get_transient( $key );
+	if ( is_array( $cached ) && isset( $cached['stamp'], $cached['ids'] ) && (string) $cached['stamp'] === (string) $stamp ) {
+		return array_map( 'intval', (array) $cached['ids'] );
+	}
+	global $wpdb;
+	$raw = $wpdb->get_col(
+		"SELECT post_id FROM {$wpdb->postmeta} WHERE meta_key = 'cf_origin_country' AND (meta_value = 'US' OR meta_value LIKE 'US,%' OR meta_value LIKE '%,US' OR meta_value LIKE '%,US,%')"
+	);
+	$raw = array_values( array_unique( array_filter( array_map( 'intval', (array) $raw ) ) ) );
+	if ( $raw ) {
+		_prime_post_caches( $raw, false, true );
+	}
+	$ids = array();
+	foreach ( $raw as $id ) {
+		if ( $id < 1 || get_post_status( $id ) !== 'publish' || get_post_type( $id ) !== 'movie' ) {
+			continue;
+		}
+		if ( ! abh_taste_is_american_indie( $id ) || ! abh_taste_fits_site( $id ) || ! abh_taste_page_has_face( $id ) ) {
+			continue;
+		}
+		$ids[] = $id;
+	}
+	set_transient( $key, array( 'stamp' => $stamp, 'ids' => $ids ), ABH_TASTE_CACHE_TTL );
+	return $ids;
 }
 
 function abh_taste_catalog_american_indie_payloads( $exclude ) {
-	static $ids = null;
-	if ( null === $ids ) {
-		$user_id = get_current_user_id();
-		$owned   = abh_taste_library_owned( $user_id );
-		$hidden  = array_fill_keys( abh_taste_hidden_ids( $user_id ), true );
-		$keep    = static function ( $id ) use ( $hidden, $owned ) {
+	static $ids_by_user = array();
+	$user_id            = get_current_user_id();
+	if ( ! isset( $ids_by_user[ $user_id ] ) ) {
+		$owned  = abh_taste_library_owned( $user_id );
+		$hidden = array_fill_keys( abh_taste_hidden_ids( $user_id ), true );
+		$seen   = array_fill_keys( abh_taste_seen_ids( $user_id ), true );
+		$keep   = static function ( $id ) use ( $hidden, $owned, $seen ) {
 			$id = (int) $id;
-			if ( $id < 1 || isset( $hidden[ $id ] ) ) {
+			if ( $id < 1 || isset( $hidden[ $id ] ) || isset( $seen[ $id ] ) ) {
 				return false;
 			}
 			if ( get_post_status( $id ) !== 'publish' || get_post_type( $id ) !== 'movie' ) {
@@ -4105,37 +4462,34 @@ function abh_taste_catalog_american_indie_payloads( $exclude ) {
 			}
 			return abh_taste_page_has_face( $id ) && abh_taste_fits_site( $id );
 		};
-		$ids = array();
-		$seen = array();
+		$ids  = array();
+		$have = array();
 		foreach ( abh_taste_us_indie_shelf_ids() as $id ) {
 			$id = (int) $id;
-			if ( isset( $seen[ $id ] ) || ! $keep( $id ) ) {
+			if ( isset( $have[ $id ] ) || ! $keep( $id ) ) {
 				continue;
 			}
 			$ids[]       = $id;
-			$seen[ $id ] = true;
+			$have[ $id ] = true;
 		}
 		if ( count( $ids ) < 24 ) {
-			global $wpdb;
-			$raw = $wpdb->get_col(
-				"SELECT post_id FROM {$wpdb->postmeta} WHERE meta_key = 'cf_origin_country' AND (meta_value = 'US' OR meta_value LIKE 'US,%' OR meta_value LIKE '%,US' OR meta_value LIKE '%,US,%') LIMIT 400"
-			);
-			foreach ( (array) $raw as $id ) {
+			foreach ( abh_taste_american_indie_catalog_ids() as $id ) {
 				$id = (int) $id;
-				if ( isset( $seen[ $id ] ) || ! $keep( $id ) ) {
+				if ( isset( $have[ $id ] ) || ! $keep( $id ) ) {
 					continue;
 				}
 				$ids[]       = $id;
-				$seen[ $id ] = true;
+				$have[ $id ] = true;
 			}
 		}
+		$ids_by_user[ $user_id ] = $ids;
 	}
 	$skip = array();
 	foreach ( (array) $exclude as $id ) {
 		$skip[ (int) $id ] = true;
 	}
 	$out = array();
-	foreach ( $ids as $id ) {
+	foreach ( $ids_by_user[ $user_id ] as $id ) {
 		if ( isset( $skip[ $id ] ) ) {
 			continue;
 		}
@@ -4147,60 +4501,76 @@ function abh_taste_catalog_american_indie_payloads( $exclude ) {
 	return $out;
 }
 
-function abh_taste_ensure_american_indie( $items, $visible = 6, $want = 2, $profile = null ) {
+function abh_taste_ensure_american_indie( $items, $visible = 6, $want = 2, $profile = null, $pin_id = 0 ) {
 	$items   = array_values( (array) $items );
 	$visible = max( 1, (int) $visible );
 	$want    = max( 0, min( (int) $want, $visible ) );
 	$profile = is_array( $profile ) ? $profile : array();
-	if ( $want < 1 ) {
+	$pin_id  = (int) $pin_id;
+	if ( $want < 1 || ! $items ) {
 		return $items;
 	}
 	$have_ids = static function ( $rows ) {
 		$out = array();
 		foreach ( $rows as $item ) {
-			if ( ! empty( $item['id'] ) ) {
-				$out[] = (int) $item['id'];
+			$id = abh_taste_payload_id( $item );
+			if ( $id > 0 ) {
+				$out[] = $id;
 			}
 		}
 		return $out;
 	};
-	$used = array();
-	if ( ! $items ) {
-		return $items;
-	}
-	$have  = array_fill_keys( $have_ids( $items ), true );
-	$added = 0;
-	foreach ( abh_taste_catalog_american_indie_payloads( array_keys( $have ) ) as $extra ) {
-		$id = isset( $extra['id'] ) ? (int) $extra['id'] : 0;
-		if ( $id < 1 || isset( $have[ $id ] ) ) {
-			continue;
-		}
-		$items[]     = $extra;
-		$have[ $id ] = true;
-		$added++;
-		if ( $added >= 8 ) {
-			break;
-		}
-	}
-	for ( $start = 0; $start < count( $items ); $start += $visible ) {
-		$end  = min( $start + $visible, count( $items ) );
-		$have = 0;
-		for ( $i = $start; $i < $end; $i++ ) {
-			$id = isset( $items[ $i ]['id'] ) ? (int) $items[ $i ]['id'] : 0;
+	$us_count = static function ( $rows, $from, $to ) {
+		$n = 0;
+		for ( $i = $from; $i < $to; $i++ ) {
+			$id = abh_taste_payload_id( $rows[ $i ] );
 			if ( $id && abh_taste_is_american_indie( $id ) ) {
-				$have++;
+				$n++;
 			}
 		}
-		$need = $want - $have;
+		return $n;
+	};
+	$base         = count( $items );
+	$windows_need = 0;
+	for ( $start = 0; $start < $base; $start += $visible ) {
+		$end           = min( $start + $visible, $base );
+		$windows_need += max( 0, $want - $us_count( $items, $start, $end ) );
+	}
+	if ( $windows_need > 0 ) {
+		$have  = array_fill_keys( $have_ids( $items ), true );
+		$added = 0;
+		foreach ( abh_taste_catalog_american_indie_payloads( array_keys( $have ) ) as $extra ) {
+			$id = abh_taste_payload_id( $extra );
+			if ( $id < 1 || isset( $have[ $id ] ) ) {
+				continue;
+			}
+			$items[]     = $extra;
+			$have[ $id ] = true;
+			$added++;
+			if ( $added >= $windows_need ) {
+				break;
+			}
+		}
+	}
+	for ( $start = 0; $start < $base; $start += $visible ) {
+		$end  = min( $start + $visible, $base );
+		$need = $want - $us_count( $items, $start, $end );
 		if ( $need < 1 ) {
 			continue;
 		}
 		$era  = array();
 		$rest = array();
 		for ( $i = $end; $i < count( $items ); $i++ ) {
-			$id = isset( $items[ $i ]['id'] ) ? (int) $items[ $i ]['id'] : 0;
+			$id = abh_taste_payload_id( $items[ $i ] );
 			if ( ! $id || ! abh_taste_is_american_indie( $id ) ) {
 				continue;
+			}
+			if ( $i < $base ) {
+				$w0 = (int) ( floor( $i / $visible ) * $visible );
+				$w1 = min( $w0 + $visible, $base );
+				if ( $us_count( $items, $w0, $w1 ) <= $want ) {
+					continue;
+				}
 			}
 			if ( abh_taste_in_us_priority_era( $id ) ) {
 				$era[] = $i;
@@ -4210,7 +4580,7 @@ function abh_taste_ensure_american_indie( $items, $visible = 6, $want = 2, $prof
 		}
 		$used = array();
 		for ( $i = $start; $i < $end; $i++ ) {
-			$id = isset( $items[ $i ]['id'] ) ? (int) $items[ $i ]['id'] : 0;
+			$id = abh_taste_payload_id( $items[ $i ] );
 			if ( ! $id || ! abh_taste_is_american_indie( $id ) ) {
 				continue;
 			}
@@ -4236,8 +4606,8 @@ function abh_taste_ensure_american_indie( $items, $visible = 6, $want = 2, $prof
 		$slots = array();
 		$other = array();
 		for ( $i = $start; $i < $end; $i++ ) {
-			$id = isset( $items[ $i ]['id'] ) ? (int) $items[ $i ]['id'] : 0;
-			if ( ! $id || abh_taste_is_american_indie( $id ) ) {
+			$id = abh_taste_payload_id( $items[ $i ] );
+			if ( ! $id || ( $pin_id && $id === $pin_id ) || abh_taste_is_american_indie( $id ) ) {
 				continue;
 			}
 			if ( 'international' === abh_taste_item_flavor( $id ) ) {
@@ -4251,28 +4621,37 @@ function abh_taste_ensure_american_indie( $items, $visible = 6, $want = 2, $prof
 			if ( $need < 1 ) {
 				break;
 			}
-			if ( ! $from ) {
+			while ( $from ) {
+				$src = array_shift( $from );
+				if ( $src < $base ) {
+					$w0 = (int) ( floor( $src / $visible ) * $visible );
+					$w1 = min( $w0 + $visible, $base );
+					if ( $us_count( $items, $w0, $w1 ) <= $want ) {
+						continue;
+					}
+				}
+				$swap          = $items[ $at ];
+				$items[ $at ]  = $items[ $src ];
+				$items[ $src ] = $swap;
+				$sid           = abh_taste_item_seed( $items[ $at ] );
+				if ( $sid > 0 ) {
+					$used[ $sid ] = true;
+				}
+				$need--;
 				break;
 			}
-			$src           = array_shift( $from );
-			$swap          = $items[ $at ];
-			$items[ $at ]  = $items[ $src ];
-			$items[ $src ] = $swap;
-			$sid           = abh_taste_item_seed( $items[ $at ] );
-			if ( $sid > 0 ) {
-				$used[ $sid ] = true;
-			}
-			$need--;
 		}
 	}
-	$items = abh_taste_prefer_us_era_window( $items, $visible );
-	$items = abh_taste_diversify_seeds( $items, $visible, $profile );
+	$items = array_slice( array_values( $items ), 0, $base );
+	$items = abh_taste_prefer_us_era_window( $items, $visible, $pin_id );
+	$items = abh_taste_diversify_seeds( $items, $visible, $profile, $pin_id );
 	return abh_taste_fill_missing_reasons( $items, $profile );
 }
 
-function abh_taste_diversify_seeds( $items, $visible, $profile ) {
+function abh_taste_diversify_seeds( $items, $visible, $profile, $pin_id = 0 ) {
 	$items   = array_values( (array) $items );
 	$visible = max( 1, (int) $visible );
+	$pin_id  = (int) $pin_id;
 	if ( count( $items ) < 2 ) {
 		return $items;
 	}
@@ -4287,20 +4666,38 @@ function abh_taste_diversify_seeds( $items, $visible, $profile ) {
 				}
 				continue;
 			}
+			if ( $pin_id && abh_taste_payload_id( $items[ $i ] ) === $pin_id ) {
+				continue;
+			}
 			$swapped = false;
+			$keep    = defined( 'ABH_TASTE_US_INDIE_SEATS' ) ? (int) ABH_TASTE_US_INDIE_SEATS : 2;
 			for ( $j = $end; $j < count( $items ); $j++ ) {
 				$other = abh_taste_item_seed( $items[ $j ] );
 				if ( $other < 1 || isset( $used[ $other ] ) ) {
 					continue;
 				}
-				$here_us  = abh_taste_is_american_indie( isset( $items[ $i ]['id'] ) ? (int) $items[ $i ]['id'] : 0 );
-				$there_us = abh_taste_is_american_indie( isset( $items[ $j ]['id'] ) ? (int) $items[ $j ]['id'] : 0 );
+				$here_us  = abh_taste_is_american_indie( abh_taste_payload_id( $items[ $i ] ) );
+				$there_us = abh_taste_is_american_indie( abh_taste_payload_id( $items[ $j ] ) );
 				if ( $here_us && ! $there_us ) {
 					continue;
 				}
-				$swap          = $items[ $i ];
-				$items[ $i ]   = $items[ $j ];
-				$items[ $j ]   = $swap;
+				if ( $there_us ) {
+					$w0 = (int) ( floor( $j / $visible ) * $visible );
+					$w1 = min( $w0 + $visible, count( $items ) );
+					$have_us = 0;
+					for ( $k = $w0; $k < $w1; $k++ ) {
+						$kid = abh_taste_payload_id( $items[ $k ] );
+						if ( $kid && abh_taste_is_american_indie( $kid ) ) {
+							$have_us++;
+						}
+					}
+					if ( $have_us <= $keep ) {
+						continue;
+					}
+				}
+				$swap           = $items[ $i ];
+				$items[ $i ]    = $items[ $j ];
+				$items[ $j ]    = $swap;
 				$used[ $other ] = true;
 				$swapped        = true;
 				break;
@@ -4311,8 +4708,8 @@ function abh_taste_diversify_seeds( $items, $visible, $profile ) {
 			$fresh = abh_taste_with_seed_reason( $items[ $i ], $profile, array_keys( $used ) );
 			$nsid  = abh_taste_item_seed( $fresh );
 			if ( $nsid > 0 && ! isset( $used[ $nsid ] ) ) {
-				$items[ $i ]    = $fresh;
-				$used[ $nsid ]  = true;
+				$items[ $i ]   = $fresh;
+				$used[ $nsid ] = true;
 			}
 		}
 	}
@@ -4326,29 +4723,48 @@ function abh_taste_diversify_seeds( $items, $visible, $profile ) {
  *
  * @param array $items   Ranked payloads.
  * @param int   $visible Seats on screen.
+ * @param int   $pin_id  Film that must keep its seat.
  * @return array
  */
-function abh_taste_prefer_us_era_window( $items, $visible = 6 ) {
+function abh_taste_prefer_us_era_window( $items, $visible = 6, $pin_id = 0 ) {
 	$items   = array_values( (array) $items );
 	$visible = max( 1, (int) $visible );
+	$pin_id  = (int) $pin_id;
+	$keep    = defined( 'ABH_TASTE_US_INDIE_SEATS' ) ? (int) ABH_TASTE_US_INDIE_SEATS : 2;
 	if ( count( $items ) < 2 ) {
 		return $items;
 	}
+	$us_indie_in = static function ( $rows, $from, $to ) {
+		$n = 0;
+		for ( $i = $from; $i < $to; $i++ ) {
+			$id = abh_taste_payload_id( $rows[ $i ] );
+			if ( $id && abh_taste_is_american_indie( $id ) ) {
+				$n++;
+			}
+		}
+		return $n;
+	};
 	for ( $start = 0; $start < count( $items ); $start += $visible ) {
 		$end  = min( $start + $visible, count( $items ) );
 		$from = array();
 		for ( $i = $end; $i < count( $items ); $i++ ) {
-			$id = isset( $items[ $i ]['id'] ) ? (int) $items[ $i ]['id'] : 0;
-			if ( $id && abh_taste_is_us_picture( $id ) && abh_taste_in_us_priority_era( $id ) ) {
-				$from[] = $i;
+			$id = abh_taste_payload_id( $items[ $i ] );
+			if ( ! $id || ! abh_taste_is_us_picture( $id ) || ! abh_taste_in_us_priority_era( $id ) ) {
+				continue;
 			}
+			$w0 = (int) ( floor( $i / $visible ) * $visible );
+			$w1 = min( $w0 + $visible, count( $items ) );
+			if ( $us_indie_in( $items, $w0, $w1 ) <= $keep ) {
+				continue;
+			}
+			$from[] = $i;
 		}
 		if ( ! $from ) {
-			break;
+			continue;
 		}
 		for ( $i = $start; $i < $end && $from; $i++ ) {
-			$id = isset( $items[ $i ]['id'] ) ? (int) $items[ $i ]['id'] : 0;
-			if ( ! $id || ! abh_taste_is_us_picture( $id ) || abh_taste_in_us_priority_era( $id ) ) {
+			$id = abh_taste_payload_id( $items[ $i ] );
+			if ( ! $id || ( $pin_id && $id === $pin_id ) || ! abh_taste_is_us_picture( $id ) || abh_taste_in_us_priority_era( $id ) ) {
 				continue;
 			}
 			$src           = array_shift( $from );
@@ -5806,8 +6222,8 @@ function abh_taste_warm_slots( $user_id, $from_slot, $count = 2 ) {
 		}
 		$items = abh_taste_mix( $ranked, 36, $ratio );
 		$items = abh_taste_flavor_mix( $items, $ranked, 36, $indie );
-		$items = abh_taste_spread( abh_taste_unique_items( array_merge( $items, $ranked ) ), 6, abh_taste_lane_caps( $profile, 6 ) );
-		$items = abh_taste_ensure_american_indie( $items, 6, ABH_TASTE_US_INDIE_SEATS, $profile );
+		$items = abh_taste_spread( abh_taste_unique_items( array_merge( $items, $ranked ) ), ABH_TASTE_VISIBLE_SEATS, abh_taste_lane_caps( $profile, ABH_TASTE_VISIBLE_SEATS ) );
+		$items = abh_taste_ensure_american_indie( $items, ABH_TASTE_VISIBLE_SEATS, ABH_TASTE_US_INDIE_SEATS, $profile );
 		if ( $items ) {
 			$payload = array(
 				'sig'   => $profile['signature'],
@@ -5963,10 +6379,12 @@ function abh_taste_style() {
 	$css    .= '.abh-shelf.is-picks .abh-shelf-pick.abh-taste-tile{flex:0 0 var(--abh-vhs-w);width:var(--abh-vhs-w);height:auto!important;align-self:flex-start;overflow:visible!important;}';
 	$css    .= '.abh-shelf.is-picks .abh-shelf-pick > .abh-shelf-box{flex:none!important;width:var(--abh-vhs-w)!important;height:var(--abh-vhs-h)!important;}';
 	$css    .= '.abh-shelf.is-picks .abh-shelf-pick > .abh-shelf-box{z-index:1!important;}';
-	$css    .= '.abh-shelf.is-picks .abh-shelf-pick > .abh-taste-actions{position:absolute;left:8px;right:8px;top:calc(var(--abh-vhs-h) - 52px);bottom:auto;z-index:40;isolation:isolate;display:flex!important;flex-direction:row;align-items:center;justify-content:space-between;gap:8px;width:auto;max-width:none;margin:0;opacity:0;visibility:hidden;pointer-events:none;}';
+	$css    .= '.abh-shelf.is-picks .abh-shelf-pick > .abh-taste-actions{position:absolute;left:8px;right:8px;top:calc(var(--abh-vhs-h) - 52px);bottom:auto;z-index:40;isolation:isolate;display:flex!important;flex-direction:row;flex-wrap:nowrap;align-items:center;justify-content:center;gap:6px;width:auto;max-width:none;margin:0;box-sizing:border-box;opacity:0;visibility:hidden;pointer-events:none;}';
 	$css    .= '.abh-shelf.is-picks .abh-shelf-pick.is-picks-now:hover > .abh-taste-actions,.abh-shelf.is-picks .abh-shelf-pick.is-picks-now:focus-within > .abh-taste-actions{opacity:1!important;visibility:visible!important;pointer-events:auto!important;z-index:40;}';
 	$css    .= '@media (hover:none){.abh-shelf.is-picks .abh-shelf-pick.is-picks-now > .abh-taste-actions{opacity:1!important;visibility:visible!important;pointer-events:auto!important;z-index:40;}}';
-	$css    .= '.abh-shelf.is-picks .abh-shelf-pick > .abh-taste-actions .abh-icon-btn{width:42px!important;height:42px!important;min-width:42px!important;}';
+	$css    .= '.abh-shelf.is-picks .abh-shelf-pick > .abh-taste-actions .abh-icon-btn{width:42px!important;height:42px!important;min-width:0!important;flex:0 0 auto;}';
+	$css    .= '@media (max-width:900px){.abh-shelf.is-picks .abh-shelf-pick > .abh-taste-actions{left:6px;right:6px;top:calc(var(--abh-vhs-h) - 44px);gap:4px;}.abh-shelf.is-picks .abh-shelf-pick > .abh-taste-actions .abh-icon-btn{width:32px!important;height:32px!important;}.abh-shelf.is-picks .abh-shelf-pick > .abh-taste-actions .abh-icon-btn .abh-library-action-svg{width:20px;height:20px;flex-basis:20px;}}';
+	$css    .= '@media (max-width:640px){.abh-shelf.is-picks .abh-shelf-pick > .abh-taste-actions{left:4px;right:4px;top:calc(var(--abh-vhs-h) - 40px);gap:4px;}.abh-shelf.is-picks .abh-shelf-pick > .abh-taste-actions .abh-icon-btn{width:30px!important;height:30px!important;}.abh-shelf.is-picks .abh-shelf-pick > .abh-taste-actions .abh-icon-btn .abh-library-action-svg{width:18px;height:18px;flex-basis:18px;}}';
 	$css    .= '.abh-shelf.is-picks .abh-shelf-pick .abh-taste-name{color:#eef4f8;}';
 	$css    .= '.abh-shelf.is-picks .abh-shelf-pick .abh-taste-country{color:#9fb2bd;}';
 	$css    .= '.abh-shelf.is-picks .abh-shelf-pick > .abh-taste-because .abh-taste-reason{color:#c9d6df;}';
@@ -5991,6 +6409,7 @@ function abh_taste_style() {
 	$css    .= '.abh-taste-tile:has(.abh-taste-trailer) .abh-syn-preview{opacity:0;visibility:hidden;}';
 	$css    .= '.abh-taste-tile:has(.abh-taste-trailer):has(.abh-taste-listing-cue:hover) .abh-syn-preview,.abh-taste-tile:has(.abh-taste-trailer):has(.abh-taste-listing-cue:focus-visible) .abh-syn-preview,.abh-taste-tile.is-syn-open .abh-syn-preview{opacity:1!important;visibility:visible!important;}';
 	$css    .= '.abh-taste-tile:has(.abh-taste-trailer):has(.abh-taste-listing-cue:hover) .abh-taste-trailer,.abh-taste-tile.is-syn-open .abh-taste-trailer{opacity:0;visibility:hidden;pointer-events:none;}';
+	$css    .= '@media (hover:none){.abh-shelf.is-picks .abh-shelf-pick:not(.is-picks-now) .abh-syn-preview{opacity:0!important;visibility:hidden!important;}}';
 	// A pick whose film lost its page is being minted on the way through: hold
 	// the tile still and dim it, so a second click cannot start a second mint.
 	$css    .= '.abh-taste-tile.is-minting{opacity:.55;pointer-events:none;}';
@@ -6092,9 +6511,10 @@ function abh_taste_popular_items( $user_id, $limit = 6 ) {
 		_prime_post_caches( $pool, false, true );
 	}
 	shuffle( $pool );
-	$out = array();
+	$out  = array();
+	$seen = array_fill_keys( abh_taste_seen_ids( $user_id ), true );
 	foreach ( $pool as $id ) {
-		if ( isset( $owned_posts[ $id ] ) || isset( $hidden[ $id ] ) ) {
+		if ( isset( $owned_posts[ $id ] ) || isset( $hidden[ $id ] ) || isset( $seen[ $id ] ) ) {
 			continue;
 		}
 		if ( function_exists( 'abh_taste_fits_site' ) && ! abh_taste_fits_site( $id ) ) {
@@ -6292,6 +6712,7 @@ function abh_taste_tile_markup( $item, $user_id ) {
 	if ( $trailer !== '' ) {
 		$html .= '<button type="button" class="abh-taste-trailer" data-trailer="' . esc_attr( $trailer ) . '" aria-label="' . esc_attr( sprintf( 'Play trailer: %s', $label ) ) . '">';
 		$html .= '<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><polygon points="8.2,5.8 18.2,12 8.2,18.2" fill="currentColor"/></svg>';
+		$html .= '<span class="abh-icon-tip">' . esc_html__( 'Trailer', 'abh' ) . '</span>';
 		$html .= '</button>';
 	}
 	$html .= '</div>';
@@ -6842,7 +7263,7 @@ add_action(
 					$have[ (int) $item['id'] ] = true;
 				}
 			}
-			$ensured = abh_taste_ensure_american_indie( $pool, 6, ABH_TASTE_US_INDIE_SEATS, $profile );
+			$ensured = abh_taste_ensure_american_indie( $pool, ABH_TASTE_VISIBLE_SEATS, ABH_TASTE_US_INDIE_SEATS, $profile );
 			$parts   = array();
 			$added   = array();
 			foreach ( $ensured as $item ) {
@@ -7621,6 +8042,7 @@ body.abh-picks-modal-open{overflow:hidden;}
       body.set("entry_id", savePick.getAttribute("data-entry-id") || "");
       if (isWatch) {
         body.set("watched", savePick.getAttribute("data-watched") === "0" ? "0" : "1");
+        if (savePick.getAttribute("data-watched") !== "0") body.set("queued", "0");
       } else {
         // The row's one save is Someday Stack: saved, unwatched, unqueued.
         body.set("watched", "0");
@@ -7877,6 +8299,9 @@ body.abh-picks-modal-open{overflow:hidden;}
         return;
       }
       if (e.target.closest("a.abh-taste-name")) return;
+      if (tile.classList.contains("is-picks-prev") || tile.classList.contains("is-picks-next")) {
+        return;
+      }
       if (!tile.classList.contains("is-picks-peek")) {
         e.preventDefault();
         e.stopPropagation();
@@ -7886,6 +8311,10 @@ body.abh-picks-modal-open{overflow:hidden;}
       return;
     }
     if (box && !box.closest(".abh-shelf.is-header")) {
+      var pick = box.closest(".abh-shelf-pick");
+      if (pick && (pick.classList.contains("is-picks-prev") || pick.classList.contains("is-picks-next"))) {
+        return;
+      }
       if (!box.classList.contains("is-shelf-peek")) {
         e.preventDefault();
         e.stopPropagation();

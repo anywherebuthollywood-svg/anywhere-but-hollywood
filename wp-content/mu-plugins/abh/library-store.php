@@ -1104,12 +1104,22 @@ function abh_library_save( $user_id, $data ) {
 	$watched = array_key_exists( 'watched', $data )
 		? abh_library_parse_watched( $data['watched'] )
 		: ( $existing ? abh_library_row_watched( $existing ) : null );
-	// Next Up is queued (watched or unwatched). Someday Stack is unwatched and
-	// not queued. Watched without a queue slot is the Watched list. Those two
-	// lists never overlap: a watched row cannot sit on Someday Stack.
+	// Next Up is queued and unwatched. Someday Stack is unwatched and not
+	// queued. Saw it is watched, unqueued, and off the stack. Those three
+	// never overlap: marking Saw it leaves the queue, and filing Next Up
+	// leaves Saw it.
 	$queued = array_key_exists( 'queued', $data )
 		? ( ! empty( $data['queued'] ) ? 1 : 0 )
 		: ( $existing ? ( abh_library_row_queued( $existing ) ? 1 : 0 ) : ( $watched === null ? 1 : 0 ) );
+	$want_saw   = array_key_exists( 'watched', $data ) && $watched === 1;
+	$want_queue = array_key_exists( 'queued', $data ) && ! empty( $data['queued'] );
+	if ( $want_saw ) {
+		$queued = 0;
+	} elseif ( $want_queue ) {
+		$watched = 0;
+	} elseif ( $watched === 1 ) {
+		$queued = 0;
+	}
 	$loved = array_key_exists( 'loved', $data )
 		? ( ! empty( $data['loved'] ) ? 1 : 0 )
 		: ( $existing && function_exists( 'abh_library_row_loved' ) && abh_library_row_loved( $existing ) ? 1 : 0 );

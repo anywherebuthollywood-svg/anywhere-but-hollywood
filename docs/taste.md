@@ -128,9 +128,13 @@ must appear nowhere in the page HTML or the REST body.
    a writeup a reader cannot open. Draft prose reaches a browser only under
    `?abh_preview=1`, and only for someone who can compose (`abh_movie_previewing()`).
 3. **The score.** Each candidate is scored against each seed with the existing
-   fingerprint score, multiplied by the seed's weight. Candidates with nothing in
-   common with any seed are dropped before scoring, which keeps the idf pass off
-   the whole catalog.
+   fingerprint score, multiplied by the seed's weight. Extra seeds still count,
+   but only a quarter then a sixteenth of the best match, so a film that is a
+   little like every love — *Amour* (2012) is the shape — cannot pile six modest
+   scores into first place. Shared match-tags stop adding after two, so a densely
+   tagged page does not outweigh a neighbour with a shorter list. Candidates with
+   nothing in common with any seed are dropped before scoring, which keeps the
+   idf pass off the whole catalog. A pick already shown is not filled again.
 4. **The nudge.** A small bonus (0.60 per point, capped at 4) for genres and
    countries the member's history — and their writing — keeps returning to.
 5. **The reason.** The seed that contributed most, named with the fact that
@@ -175,7 +179,9 @@ from the film page, in this order:
 
 | Reading | What it settles |
 |---|---|
-| `abh_taste_has_major_studio()` | `cf_production_companies` naming a major studio, with an English or unrecorded language, is Hollywood, and Hollywood is not a pick. |
+| `abh_taste_has_major_studio()` | `cf_production_companies` naming a major studio, with an English or unrecorded language, is Hollywood, and Hollywood is not a pick. An English film whose official site is a major studio's own domain counts the same way once the budget reaches $10M — *The Book of Henry* is Sidney Kimmel on the company line and Focus Features on the URL. Searchlight and Sony Classics stay out of that host list. Wayfarer is on the studio list so a Disney+ original like *Clouds* cannot pose as an independent. Martin Bregman is the same for a Universal comedy like *Real Men* that TMDB files only under the producer shingle. |
+| `abh_taste_is_tv_centered()` | A Hallmark Channel or Hallmark Movies & Mysteries host, or Hallmark on the company line, is television — *The Good Witch's Wonder* has a blank company line and that URL. MarVista and Front Street Pictures are the same mill: *¿Quieres ser mi hijo?* is a ViX rom-com with no TV Movie genre, and *Surprised by Love* is a Hallmark telefilm that adds Comedy so it is not a movie-of-the-week. MTV Films / MTV Entertainment is the same house: *Jackass: The Lost Tapes* is leftover series footage with no Paramount on the company line. Hungarian MTV (Werckmeister Harmonies) is not. A PBS telefilm is not. |
+| `abh_taste_is_event_recording()` | Wrestling cards, concert tapes, stand-up specials, live Q&A recordings, and stunt-show tapes are not pictures. *Sold Out: A Threevening with Kevin Smith* is Comedy/Documentary with "Q&A" in the overview and "evening with" in the title. *Nitro Circus: The Movie* is Comedy/Documentary with a `Stunt` keyword; a comedy documentary that is not a live tape (*Call Me Lucky*) still qualifies. |
 | Staff categories | International, Independent or Cult on the film settles it either way, before any heuristic runs. |
 | Country | A non-US production country is world cinema's ordinary evidence. |
 | Language | Anything but English qualifies on its own. |
@@ -242,7 +248,9 @@ Watched and Someday — and never Next Up: a queued film is already the answer t
 of casting for them. `abh_conjure_shelf_sql()` is that rule stated once, read by
 both queries that need it: the picker, and the vibe pills the tab offers. Pills
 come from the pool for the same reason — a pill nothing on the shelf can answer
-is a dead end.
+is a dead end. Availability, already-seen, the Serious/Funny and scare sliders, and the year
+range all narrow that pool before the pills are built, so the orbit only
+speaks for films a cast could still hand back.
 
 Drawing from the shelf rather than from the catalog is also what keeps a conjure
 world cinema and cult. The catalog carries pages a disc scan minted — *Meet Joe
@@ -253,7 +261,15 @@ there.
 A mood pill decides the row: films are ordered by how many of the picked pills
 they hit. Where two films hit the same number, `abh_taste_score_ids()` — the same
 scorer the Picks row is built from — breaks the tie, so a conjure leans the way a
-recommendation does instead of falling back to the newest id. A film the member's
+recommendation does instead of falling back to the newest id. The modal also
+carries three sliders: Serious → Funny, Not scary at all → Very scary,
+and a year range. Reset returns those three to no lean and the full date span,
+without touching availability. The middle of each lean is no lean; the full date span (1895
+through this calendar year) is a no-op. The ends of the leans rank (and at the
+extremes drop) by how the film's genres and keywords read on that axis. A
+narrowed year range keeps only films whose release year sits inside it (an
+undated film drops once the thumbs move) — and they cut the pill pool first
+so a Funny lean does not still offer a pill only a grave film can answer. A film the member's
 taste cannot reach keeps a score of zero and sorts below one it can. A film pinned
 as the starting point (`from`) still comes back when it is off the shelf, or when
 it sits on Next Up: that is the member's ask, not the tool's suggestion, so it

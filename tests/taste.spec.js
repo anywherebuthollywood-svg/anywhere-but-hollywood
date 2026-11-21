@@ -518,11 +518,11 @@ test.describe('taste', () => {
     const movieNav = page.locator('.abh-header-loop-nav');
     await expect(movieNav.locator('.abh-header-picks-cta')).toHaveCount(0);
     await expect(movieNav.locator('.abh-loop-nav-picks')).toHaveCount(0);
-    await expect(movieNav.locator('.abh-loop-nav-someday')).toHaveText('Someday Stack');
+    await expect(movieNav.locator('.abh-loop-nav-someday')).toHaveText(/Someday Stack \(\d[\d,]*\)/);
     await expect(movieNav.locator('.abh-header-conjure-cta')).toHaveCount(0);
     await expect(movieNav.locator('.abh-loop-nav-conjure')).toHaveCount(0);
     await expect(movieNav.locator('.abh-loop-nav-nextup')).toHaveCount(0);
-    await expect(movieNav.locator('.abh-loop-nav-watched')).toHaveText('Saw it');
+    await expect(movieNav.locator('.abh-loop-nav-watched')).toHaveText(/Saw it \(\d[\d,]*\)/);
     await expect(movieNav.locator('.abh-loop-nav-loved')).toHaveCount(0);
     await expect(movieNav.locator('.abh-loop-nav-streaming')).toHaveText('Streaming');
     await expect(movieNav.locator('.abh-loop-nav-treasure')).toHaveText('Buried treasure');
@@ -856,5 +856,210 @@ test.describe('taste', () => {
     // The lowest ids took the seats, and the same six twice.
     expect(facts.seeds).toEqual(facts.loves.slice().sort((a, b) => a - b).slice(0, 6));
     expect(facts.seeds_again).toEqual(facts.seeds);
+  });
+});
+
+test.describe('taste hub score', () => {
+  test('six modest matches do not beat one strong neighbour', () => {
+    const facts = wp('hub-score');
+
+    expect(facts.error).toBeUndefined();
+    expect(facts.ok).toBe(true);
+    // Amour-shaped: a little like every seed used to sum to 60 and win.
+    expect(facts.hub).toBeCloseTo(13.33, 1);
+    expect(facts.spec).toBe(20);
+    expect(facts.spec).toBeGreaterThan(facts.hub);
+  });
+});
+
+test.describe('taste studio gate', () => {
+  test('a studio homepage at ten million is Hollywood, a Focus pickup at five is not', () => {
+    const facts = wp('studio-homepage');
+
+    expect(facts.error).toBeUndefined();
+    expect(facts.ok).toBe(true);
+    // The Book of Henry shape: no major on the company line, Focus Features
+    // on the URL, $10M. That is a studio picture, not an American independent.
+    expect(facts.studio_major).toBe(true);
+    expect(facts.studio_fits).toBe(false);
+    // Wet Hot American Summer is also a Focus Features URL, at $5M.
+    expect(facts.pickup_fits).toBe(true);
+    // Miller's Crossing money with no studio site is still independent.
+    expect(facts.indie_fits).toBe(true);
+    // Sofia Coppola money with Focus Features on the company line, not the
+    // URL, stays in: Focus is not itself a major.
+    expect(facts.label_major).toBe(false);
+    expect(facts.label_fits).toBe(true);
+    // Clouds: Disney+ YA, Wayfarer on the company line, no Disney, no budget.
+    expect(facts.clouds_major).toBe(true);
+    expect(facts.clouds_fits).toBe(false);
+    // Snow Queen: US family telefilm with a blank company line.
+    expect(facts.queen_tv).toBe(true);
+    expect(facts.queen_fits).toBe(false);
+    // Lathe of Heaven: a PBS telefilm is not a Hallmark family picture.
+    expect(facts.pbs_fits).toBe(true);
+    // The Good Witch's Wonder: Hallmark Movies & Mysteries URL, blank
+    // companies, Mystery/Crime so the family-telefilm rule is not the catch.
+    expect(facts.witch_tv).toBe(true);
+    expect(facts.witch_fits).toBe(false);
+    // Real Men: Universal comedy, Martin Bregman on the company line, no
+    // Universal, no budget, no homepage.
+    expect(facts.bregman_major).toBe(true);
+    expect(facts.bregman_fits).toBe(false);
+    // ¿Quieres ser mi hijo?: MarVista / ViX rom-com, Comedy/Romance, no
+    // TV Movie genre, so movie-of-the-week never sees it.
+    expect(facts.marvista_tv).toBe(true);
+    expect(facts.marvista_fits).toBe(false);
+    // Surprised by Love: Front Street Pictures, Hallmark mill, Comedy on a
+    // Romance telefilm so it is not a movie-of-the-week.
+    expect(facts.front_tv).toBe(true);
+    expect(facts.front_fits).toBe(false);
+    // Jackass: The Lost Tapes — MTV series leftovers, no Paramount on the line.
+    expect(facts.jackass_tv).toBe(true);
+    expect(facts.jackass_fr).toBe(true);
+    expect(facts.jackass_fits).toBe(false);
+    // Sold Out: a live Q&A tape, not a picture. Call Me Lucky is a comedy
+    // documentary that is not a live performance.
+    expect(facts.qanda_event).toBe(true);
+    expect(facts.qanda_fits).toBe(false);
+    expect(facts.luck_event).toBe(false);
+    expect(facts.luck_fits).toBe(true);
+    // Nitro Circus: The Movie — a stunt-show tape, Arc Entertainment, no MTV.
+    expect(facts.nitro_event).toBe(true);
+    expect(facts.nitro_fr).toBe(true);
+    expect(facts.nitro_fits).toBe(false);
+    // Dirty Dancing shape: Vestron, $6M budget, $214M taken. Not a major
+    // studio, still a hit, so it is not an American independent pick.
+    expect(facts.hit_box).toBe(true);
+    expect(facts.hit_indie).toBe(false);
+    expect(facts.hit_fits).toBe(false);
+    // Yo-kai Watch: Japanese Family animation from a video game. Language
+    // would otherwise walk it in as world cinema.
+    expect(facts.yokai_kids).toBe(true);
+    expect(facts.yokai_fr).toBe(true);
+    expect(facts.yokai_fits).toBe(false);
+    // Center Stage: Turn It Up — Sony Stage 6, no budget, "Center Stage
+    // Collection" with a subtitle instead of a II. Not an independent pick.
+    expect(facts.stage6_major).toBe(true);
+    expect(facts.stage6_follow).toBe(true);
+    expect(facts.stage6_indie).toBe(false);
+    expect(facts.stage6_fits).toBe(false);
+  });
+});
+
+test.describe('picks anime tv', () => {
+  test('shonen recuts, tentpoles, and The Movie side stories are not Picks', () => {
+    const facts = wp('picks-anime-tv');
+
+    expect(facts.error).toBeUndefined();
+    expect(facts.ok).toBe(true);
+    // Mt. Natagumo Arc: recut TV episodes, Compilation collection.
+    expect(facts.recut_tv).toBe(true);
+    expect(facts.recut_fr).toBe(true);
+    expect(facts.recut_fits).toBe(false);
+    // Infinity Castle: $793M, still Japanese, still a pick until the hit
+    // bar matches household votes.
+    expect(facts.tent_hit).toBe(true);
+    expect(facts.tent_fr).toBe(true);
+    expect(facts.tent_fits).toBe(false);
+    // Naruto the Movie: TV-anime naming plus the household franchise list.
+    expect(facts.side_tv).toBe(true);
+    expect(facts.side_fr).toBe(true);
+    expect(facts.side_fits).toBe(false);
+    // xxxHOLiC The Movie: no collection, still a series side story.
+    expect(facts.holic_tv).toBe(true);
+    expect(facts.holic_fits).toBe(false);
+    // An original Japanese animation with no franchise, recut, or hit still
+    // belongs: language is world cinema, not a shonen dump.
+    expect(facts.orig_tv).toBe(false);
+    expect(facts.orig_fr).toBe(false);
+    expect(facts.orig_fits).toBe(true);
+    // Appleseed Alpha: Stage 6 sequel, Japanese, still a pick on language.
+    expect(facts.seed_follow).toBe(true);
+    expect(facts.seed_studio).toBe(true);
+    expect(facts.seed_fits).toBe(false);
+    // Bungo Stray Dogs: Dead Apple — TV-anime collection subtitle, no
+    // "the Movie" in the title.
+    expect(facts.bungo_follow).toBe(true);
+    expect(facts.bungo_tv).toBe(false);
+    expect(facts.bungo_fits).toBe(false);
+  });
+});
+
+test.describe('picks opera', () => {
+  test('a Met Opera taping is not a Pick; a narrative opera film still is', () => {
+    const facts = wp('picks-opera');
+
+    expect(facts.error).toBeUndefined();
+    expect(facts.ok).toBe(true);
+    expect(facts.met_event).toBe(true);
+    expect(facts.met_indie).toBe(false);
+    expect(facts.met_fits).toBe(false);
+    expect(facts.film_event).toBe(false);
+    expect(facts.film_fits).toBe(true);
+  });
+});
+
+test.describe('picks streamer mill', () => {
+  test('Netflix ACE romances and 20th Television Animation shorts are not Picks', () => {
+    const facts = wp('picks-streamer');
+
+    expect(facts.error).toBeUndefined();
+    expect(facts.ok).toBe(true);
+    // Hello, Goodbye shape: ACE Entertainment, netflix.com/title, Romance/Drama.
+    expect(facts.ace_tv).toBe(true);
+    expect(facts.ace_indie).toBe(false);
+    expect(facts.ace_fits).toBe(false);
+    // Yellow Mirror shape: Gracie Films + 20th Television Animation, 27 min,
+    // Disney+ listing so the short-without-a-path gate is not the catch.
+    expect(facts.yellow_tv).toBe(true);
+    expect(facts.yellow_fr).toBe(true);
+    expect(facts.yellow_short).toBe(true);
+    expect(facts.yellow_watch).toBe(true);
+    expect(facts.yellow_indie).toBe(false);
+    expect(facts.yellow_fits).toBe(false);
+    // A US short with a disc and no TV mill on the company line is still
+    // not a Pick; a 95-minute Circle Films romance still is.
+    expect(facts.short_watch).toBe(true);
+    expect(facts.short_tv).toBe(false);
+    expect(facts.short_indie).toBe(false);
+    expect(facts.short_fits).toBe(false);
+    expect(facts.indie_tv).toBe(false);
+    expect(facts.indie_short).toBe(false);
+    expect(facts.indie_fits).toBe(true);
+  });
+});
+
+test.describe('picks reject', () => {
+  test('an admin yank keeps the film out until restore', () => {
+    const facts = wp('picks-reject');
+
+    expect(facts.error).toBeUndefined();
+    expect(facts.ok).toBe(true);
+    expect(facts.before_fits).toBe(true);
+    expect(facts.rejected).toBe(true);
+    expect(facts.after_fits).toBe(false);
+    expect(facts.line).toMatch(/tmdb=9900319/);
+    expect(facts.copy_has).toBe(true);
+    expect(facts.copy_after).toBe(false);
+    expect(facts.triaged_out).toBe(true);
+    expect(facts.restored_fits).toBe(true);
+    expect(facts.still_rejected).toBe(false);
+  });
+});
+
+test.describe('taste us indie mix', () => {
+  test('picks mix American independents into a row of world cinema', () => {
+    const facts = wp('us-indie-mix');
+
+    expect(facts.error).toBeUndefined();
+    expect(facts.ok).toBe(true);
+    expect(facts.intl).toBeGreaterThanOrEqual(6);
+    expect(facts.catalog_indie).toBeGreaterThanOrEqual(2);
+    expect(facts.first6).toBeGreaterThanOrEqual(2);
+    expect(facts.second6).toBeGreaterThanOrEqual(2);
+    expect(facts.pin_held).toBe(true);
+    expect(facts.later_indie).toBe(true);
+    expect(facts.later_year).toBeGreaterThanOrEqual(2006);
   });
 });

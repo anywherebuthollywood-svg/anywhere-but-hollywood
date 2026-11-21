@@ -52,6 +52,139 @@ function abh_home_picks_limit() {
 	return 24;
 }
 
+/**
+ * How many tapes the home carousel holds at once.
+ *
+ * Next used to append until eighty films sat in user meta, oldest first, so
+ * new ranked tapes were the ones that fell off. This is a rolling window:
+ * passed tapes drop from the front as fresh ones land, and a bloated row is
+ * cut back to the tapes around the cursor.
+ */
+function abh_home_picks_keep() {
+	return max( 24, abh_home_picks_limit() );
+}
+
+function abh_home_picks_item_id( $item ) {
+	if ( ! is_array( $item ) ) {
+		return 0;
+	}
+	$id = isset( $item['id'] ) ? (int) $item['id'] : 0;
+	if ( $id < 1 && isset( $item['movie_post_id'] ) ) {
+		$id = (int) $item['movie_post_id'];
+	}
+	return $id;
+}
+
+/**
+ * Cut a stored row down to the rolling window.
+ *
+ * Keeps the current tape, one behind it for Previous, and the films still
+ * ahead. Tapes the member has already passed are the ones that leave.
+ *
+ * @param array $items  Payload items.
+ * @param int   $cursor Index of the tape in view.
+ * @param int   $keep   Window size.
+ * @return array{items:array,cursor:int,dropped:array}
+ */
+function abh_home_picks_window( $items, $cursor, $keep = 0 ) {
+	$slots = array();
+	foreach ( array_values( (array) $items ) as $item ) {
+		if ( ! abh_home_picks_is_slot( $item ) ) {
+			$slots[] = $item;
+		}
+	}
+	$n      = count( $slots );
+	$cursor = (int) $cursor;
+	if ( $cursor < 0 ) {
+		$cursor = 0;
+	}
+	if ( $n && $cursor > $n - 1 ) {
+		$cursor = $n - 1;
+	} elseif ( ! $n ) {
+		$cursor = 0;
+	}
+	$keep     = max( 3, (int) ( $keep ? $keep : abh_home_picks_keep() ) );
+	$dropped  = array();
+	if ( $n > $keep ) {
+		$start = min( max( 0, $cursor - 1 ), $n - $keep );
+		if ( $start > 0 ) {
+			$dropped = array_slice( $slots, 0, $start );
+			$slots   = array_slice( $slots, $start );
+			$cursor -= $start;
+			$n       = count( $slots );
+		}
+		if ( $n > $keep ) {
+			$slots = array_slice( $slots, 0, $keep );
+			$n     = count( $slots );
+			if ( $cursor > $n - 1 ) {
+				$cursor = $n - 1;
+			}
+		}
+	}
+	return array(
+		'items'    => $slots,
+		'cursor'   => $cursor,
+		'dropped'  => $dropped,
+	);
+}
+
+function abh_home_picks_request_tmdb( $key = 'now_tmdb' ) {
+	$tmdb = isset( $_POST[ $key ] ) ? wp_unslash( $_POST[ $key ] ) : '';
+	$tmdb = is_string( $tmdb ) ? $tmdb : '';
+	if ( function_exists( 'abh_normalize_tmdb_id' ) ) {
+		return (string) abh_normalize_tmdb_id( $tmdb );
+	}
+	return (string) preg_replace( '/[^0-9]/', '', $tmdb );
+}
+
+/**
+ * Index of the tape the member was on, by id first so a trimmed row still
+ * opens on the same film.
+ *
+ * @param array  $items    Payload items.
+ * @param int    $cursor   Fallback index.
+ * @param int    $movie_id Current tape's post id.
+ * @param string $tmdb     Current tape's TMDB id.
+ * @return int
+ */
+function abh_home_picks_index( $items, $cursor, $movie_id = 0, $tmdb = '' ) {
+	$slots    = array_values( (array) $items );
+	$n        = count( $slots );
+	$cursor   = (int) $cursor;
+	$movie_id = (int) $movie_id;
+	if ( function_exists( 'abh_normalize_tmdb_id' ) ) {
+		$tmdb = (string) abh_normalize_tmdb_id( $tmdb );
+	} else {
+		$tmdb = (string) preg_replace( '/[^0-9]/', '', (string) $tmdb );
+	}
+	if ( $n < 1 ) {
+		return 0;
+	}
+	if ( $movie_id > 0 ) {
+		foreach ( $slots as $i => $item ) {
+			list( $post ) = abh_home_picks_ids( $item );
+			if ( $post === $movie_id ) {
+				return (int) $i;
+			}
+		}
+	}
+	if ( $tmdb !== '' ) {
+		foreach ( $slots as $i => $item ) {
+			list( , $item_tmdb ) = abh_home_picks_ids( $item );
+			if ( $item_tmdb !== '' && $item_tmdb === $tmdb ) {
+				return (int) $i;
+			}
+		}
+	}
+	if ( $cursor < 0 ) {
+		return 0;
+	}
+	if ( $cursor > $n - 1 ) {
+		return $n - 1;
+	}
+	return $cursor;
+}
+
 function abh_home_picks_meta_key() {
 	return 'abh_home_picks_row';
 }
@@ -88,12 +221,9 @@ function abh_home_picks_state( $user_id ) {
 	}
 	$n      = count( $items );
 	$cursor = isset( $raw['cursor'] ) ? (int) $raw['cursor'] : ( $n >= 3 ? 1 : 0 );
-	if ( $cursor < 0 ) {
-		$cursor = 0;
-	}
-	if ( $n && $cursor > $n - 1 ) {
-		$cursor = $n - 1;
-	}
+	$pin    = isset( $raw['movie_id'] ) ? (int) $raw['movie_id'] : 0;
+	$tmdb   = isset( $raw['tmdb'] ) ? (string) $raw['tmdb'] : '';
+	$cursor = abh_home_picks_index( $items, $cursor, $pin, $tmdb );
 	return array(
 		'items'  => $items,
 		'cursor' => $cursor,
@@ -110,34 +240,39 @@ function abh_home_picks_write( $user_id, $items, $cursor = null ) {
 	if ( $user_id < 1 ) {
 		return;
 	}
-	$slots = array();
-	foreach ( array_slice( array_values( (array) $items ), 0, 80 ) as $item ) {
-		if ( abh_home_picks_is_slot( $item ) ) {
-			continue;
-		}
-		$slots[] = $item;
-	}
-	$n = count( $slots );
 	if ( $cursor === null ) {
 		$prev   = abh_home_picks_state( $user_id );
 		$cursor = (int) $prev['cursor'];
 	}
-	$cursor = (int) $cursor;
-	if ( $cursor < 0 ) {
-		$cursor = 0;
+	$window = abh_home_picks_window( $items, $cursor );
+	$slots  = $window['items'];
+	$cursor = $window['cursor'];
+	if ( $window['dropped'] && function_exists( 'abh_taste_mark_seen' ) ) {
+		$seen = array();
+		foreach ( $window['dropped'] as $item ) {
+			$id = abh_home_picks_item_id( $item );
+			if ( $id > 0 ) {
+				$seen[] = $id;
+			}
+		}
+		if ( $seen ) {
+			abh_taste_mark_seen( $user_id, $seen );
+		}
 	}
-	if ( $n && $cursor > $n - 1 ) {
-		$cursor = $n - 1;
-	} elseif ( ! $n ) {
-		$cursor = 0;
+	$pin  = 0;
+	$tmdb = '';
+	if ( isset( $slots[ $cursor ] ) ) {
+		list( $pin, $tmdb ) = abh_home_picks_ids( $slots[ $cursor ] );
 	}
 	update_user_meta(
 		$user_id,
 		abh_home_picks_meta_key(),
 		array(
-			'items'  => $slots,
-			'cursor' => $cursor,
-			'saved'  => time(),
+			'items'    => $slots,
+			'cursor'   => $cursor,
+			'movie_id' => (int) $pin,
+			'tmdb'     => (string) $tmdb,
+			'saved'    => time(),
 		)
 	);
 }
@@ -149,7 +284,61 @@ function abh_home_picks_clear( $user_id ) {
 	}
 }
 
-function abh_home_picks_merge( $user_id, $items, $cursor = null ) {
+function abh_home_picks_mix_us( $items, $cursor = 0, $user_id = 0 ) {
+	$items = array_values( (array) $items );
+	if ( ! $items || ! function_exists( 'abh_taste_ensure_american_indie' ) ) {
+		return $items;
+	}
+	$cursor  = (int) $cursor;
+	$visible = defined( 'ABH_TASTE_VISIBLE_SEATS' ) ? (int) ABH_TASTE_VISIBLE_SEATS : 6;
+	$want    = defined( 'ABH_TASTE_US_INDIE_SEATS' ) ? (int) ABH_TASTE_US_INDIE_SEATS : 2;
+	$short   = false;
+	for ( $start = 0; $start < count( $items ); $start += $visible ) {
+		$end  = min( $start + $visible, count( $items ) );
+		$have = 0;
+		for ( $i = $start; $i < $end; $i++ ) {
+			$id = abh_home_picks_item_id( $items[ $i ] );
+			if ( $id && function_exists( 'abh_taste_is_american_indie' ) && abh_taste_is_american_indie( $id ) ) {
+				$have++;
+			}
+		}
+		if ( $have < $want ) {
+			$short = true;
+			break;
+		}
+	}
+	if ( ! $short ) {
+		return $items;
+	}
+	$pin = 0;
+	if ( isset( $items[ $cursor ] ) ) {
+		$pin = abh_home_picks_item_id( $items[ $cursor ] );
+	}
+	$profile = array();
+	if ( $user_id > 0 && function_exists( 'abh_taste_profile' ) ) {
+		$profile = abh_taste_profile( $user_id );
+	}
+	$mixed = abh_taste_ensure_american_indie( $items, $visible, $want, $profile, $pin );
+	$out     = array();
+	foreach ( (array) $mixed as $item ) {
+		if ( ! is_array( $item ) ) {
+			continue;
+		}
+		$id = function_exists( 'abh_taste_payload_id' ) ? abh_taste_payload_id( $item ) : 0;
+		if ( $id > 0 ) {
+			if ( empty( $item['id'] ) ) {
+				$item['id'] = $id;
+			}
+			if ( empty( $item['movie_post_id'] ) ) {
+				$item['movie_post_id'] = $id;
+			}
+		}
+		$out[] = $item;
+	}
+	return $out;
+}
+
+function abh_home_picks_merge( $user_id, $items, $cursor = null, $mix = false ) {
 	$user_id = (int) $user_id;
 	if ( $user_id < 1 ) {
 		return;
@@ -184,7 +373,11 @@ function abh_home_picks_merge( $user_id, $items, $cursor = null ) {
 			$have[ 'tmdb:' . $tmdb ] = true;
 		}
 	}
-	abh_home_picks_write( $user_id, $slots, $cursor === null ? $state['cursor'] : $cursor );
+	$cursor = $cursor === null ? $state['cursor'] : $cursor;
+	if ( $mix ) {
+		$slots = abh_home_picks_mix_us( $slots, $cursor, $user_id );
+	}
+	abh_home_picks_write( $user_id, $slots, $cursor );
 }
 
 function abh_home_picks_ids( $item ) {
@@ -233,6 +426,11 @@ function abh_home_picks_omit( $items, $cursor, $movie_id = 0, $tmdb = '', $owned
 			}
 		}
 		if ( ! $drop && is_array( $hidden ) && $post > 0 && isset( $hidden[ $post ] ) ) {
+			$drop = true;
+		}
+		if ( ! $drop && $post > 0 && function_exists( 'abh_picks_is_rejected' ) && abh_picks_is_rejected( $post ) ) {
+			$drop = true;
+		} elseif ( ! $drop && $item_tmdb !== '' && function_exists( 'abh_picks_is_rejected_tmdb' ) && abh_picks_is_rejected_tmdb( $item_tmdb ) ) {
 			$drop = true;
 		}
 		if ( $drop ) {
@@ -355,8 +553,9 @@ function abh_shelf_picks_items( $fresh = false, $want = 0 ) {
 			}
 			$out = abh_home_picks_omit( $restored, $state['cursor'], 0, '', $owned, $hidden );
 			if ( count( $out['items'] ) >= 2 ) {
-				abh_home_picks_write( $user_id, $out['items'], $out['cursor'] );
-				return $out['items'];
+				$mixed = abh_home_picks_mix_us( $out['items'], $out['cursor'], $user_id );
+				abh_home_picks_write( $user_id, $mixed, $out['cursor'] );
+				return abh_home_picks_read( $user_id );
 			}
 		}
 	}
@@ -415,14 +614,16 @@ function abh_shelf_picks_items( $fresh = false, $want = 0 ) {
 			$tail[] = $item;
 		}
 	}
-	$items = array_merge( $front, $tail );
+	$items  = array_merge( $front, $tail );
+	$cursor = count( $items ) >= 3 ? 1 : 0;
 	if ( $items ) {
-		abh_home_picks_write( $user_id, $items, count( $items ) >= 3 ? 1 : 0 );
+		$items = abh_home_picks_mix_us( $items, $cursor, $user_id );
+		abh_home_picks_write( $user_id, $items, $cursor );
 	}
 	return $items;
 }
 
-function abh_shelf_pick_try_payload( $item, &$have ) {
+function abh_shelf_pick_try_payload( $item, &$have, $with_reason = true ) {
 	if ( ! is_array( $item ) || abh_home_picks_is_slot( $item ) ) {
 		return null;
 	}
@@ -442,10 +643,24 @@ function abh_shelf_pick_try_payload( $item, &$have ) {
 	if ( $tmdb !== '' && isset( $have[ 'tmdb:' . $tmdb ] ) ) {
 		return null;
 	}
-	$link = isset( $item['url'] ) ? (string) $item['url'] : ( isset( $item['permalink'] ) ? (string) $item['permalink'] : '' );
+	if ( $post_id > 0 && function_exists( 'abh_picks_is_rejected' ) && abh_picks_is_rejected( $post_id ) ) {
+		return null;
+	}
+	if ( $tmdb !== '' && function_exists( 'abh_picks_is_rejected_tmdb' ) && abh_picks_is_rejected_tmdb( $tmdb ) ) {
+		return null;
+	}
+	$link = '';
+	if ( ! empty( $item['url'] ) ) {
+		$link = (string) $item['url'];
+	} elseif ( ! empty( $item['permalink'] ) ) {
+		$link = (string) $item['permalink'];
+	}
 	if ( $link === '' && $post_id > 0 ) {
 		$got  = get_permalink( $post_id );
 		$link = is_string( $got ) ? $got : '';
+	}
+	if ( $link === '' && $tmdb !== '' ) {
+		$link = home_url( '/movie/' . rawurlencode( $tmdb ) . '/' );
 	}
 	if ( $post_id > 0 ) {
 		$have[ $post_id ] = true;
@@ -453,9 +668,8 @@ function abh_shelf_pick_try_payload( $item, &$have ) {
 	if ( $tmdb !== '' ) {
 		$have[ 'tmdb:' . $tmdb ] = true;
 	}
-	return abh_shelf_attach_reason(
-		abh_shelf_pick_payload( $item, $post_id, $tmdb, $title, $poster, $link )
-	);
+	$payload = abh_shelf_pick_payload( $item, $post_id, $tmdb, $title, $poster, $link );
+	return $with_reason ? abh_shelf_attach_reason( $payload ) : $payload;
 }
 
 function abh_shelf_attach_reason( $payload, $user_id = 0 ) {
@@ -564,6 +778,11 @@ add_action(
 			}
 		}
 		$cursor = isset( $_POST['cursor'] ) ? absint( wp_unslash( $_POST['cursor'] ) ) : null;
+		$now_id = isset( $_POST['now_id'] ) ? absint( wp_unslash( $_POST['now_id'] ) ) : 0;
+		$now_tm = abh_home_picks_request_tmdb();
+		if ( $cursor !== null ) {
+			$cursor = abh_home_picks_index( abh_home_picks_read( $user_id ), $cursor, $now_id, $now_tm );
+		}
 		try {
 			if ( $append && ! empty( $_POST['tmdb'] ) ) {
 				$one   = abh_shelf_picks_tmdb_one( $user_id, $keep );
@@ -574,7 +793,7 @@ add_action(
 			} elseif ( $append ) {
 				$items = abh_shelf_picks_append_items( $user_id, $keep );
 				if ( $items ) {
-					abh_home_picks_merge( $user_id, $items, $cursor );
+					abh_home_picks_merge( $user_id, $items, $cursor, true );
 				} elseif ( $cursor !== null ) {
 					abh_home_picks_write( $user_id, abh_home_picks_read( $user_id ), $cursor );
 				}
@@ -600,12 +819,18 @@ add_action(
 			wp_send_json_error( array( 'message' => 'Please sign in.' ), 401 );
 		}
 		$user_id = get_current_user_id();
+		$items   = abh_home_picks_read( $user_id );
 		$cursor  = isset( $_POST['cursor'] ) ? absint( wp_unslash( $_POST['cursor'] ) ) : 0;
+		$now_id  = isset( $_POST['now_id'] ) ? absint( wp_unslash( $_POST['now_id'] ) ) : 0;
+		$now_tm  = abh_home_picks_request_tmdb();
 		$drop    = isset( $_POST['drop'] ) ? absint( wp_unslash( $_POST['drop'] ) ) : 0;
+		$cursor  = abh_home_picks_index( $items, $cursor, $now_id, $now_tm );
 		if ( $drop > 0 ) {
 			abh_home_picks_hole( $user_id, $drop, $cursor );
+			$items  = abh_home_picks_read( $user_id );
+			$cursor = abh_home_picks_index( $items, $cursor, $now_id, $now_tm );
 		}
-		abh_home_picks_write( $user_id, abh_home_picks_read( $user_id ), $cursor );
+		abh_home_picks_write( $user_id, $items, $cursor );
 		wp_send_json_success( array( 'cursor' => $cursor ) );
 	}
 );
@@ -660,6 +885,9 @@ function abh_shelf_picks_have( $skip_ids ) {
 function abh_shelf_picks_tmdb_one( $user_id, $skip_ids ) {
 	$user_id = (int) $user_id;
 	$have    = abh_shelf_picks_have( $skip_ids );
+	if ( function_exists( 'abh_taste_remember_seen_in' ) ) {
+		abh_taste_remember_seen_in( $user_id, $have );
+	}
 	$item = null;
 	if ( function_exists( 'abh_taste_tmdb_backfill' ) && function_exists( 'abh_taste_profile' ) ) {
 		$profile = abh_taste_profile( $user_id );
@@ -685,39 +913,79 @@ function abh_shelf_picks_tmdb_one( $user_id, $skip_ids ) {
 	return $item;
 }
 
+function abh_shelf_picks_taste_more( $user_id, array &$have, $need ) {
+	$need = (int) $need;
+	if ( $need < 1 || ! function_exists( 'abh_taste_profile' ) || ! function_exists( 'abh_taste_rank' ) ) {
+		return array();
+	}
+	if ( ! is_user_logged_in() || get_current_user_id() !== (int) $user_id ) {
+		return array();
+	}
+	$profile = abh_taste_profile( $user_id );
+	if ( empty( $profile['positives'] ) ) {
+		return array();
+	}
+	$slot = function_exists( 'abh_taste_request_slot' ) ? (int) abh_taste_request_slot( $user_id ) : 0;
+	$out  = array();
+	foreach ( (array) abh_taste_rank( $profile, 18, $slot + 1 ) as $item ) {
+		$payload = abh_shelf_pick_try_payload( $item, $have );
+		if ( ! $payload ) {
+			continue;
+		}
+		$out[] = $payload;
+		if ( count( $out ) >= $need ) {
+			break;
+		}
+	}
+	return $out;
+}
+
 function abh_shelf_picks_append_items( $user_id, $skip_ids, $wrap = false ) {
 	$user_id = (int) $user_id;
 	$need    = 12;
 	$have    = abh_shelf_picks_have( $skip_ids );
+	if ( function_exists( 'abh_taste_remember_seen_in' ) ) {
+		abh_taste_remember_seen_in( $user_id, $have );
+	}
 	$items = array();
-	$take  = static function ( $batch ) use ( &$items, &$have, $need ) {
+	$weak  = array();
+	$take  = static function ( $batch ) use ( &$items, &$weak, &$have, $need ) {
 		foreach ( (array) $batch as $item ) {
 			$payload = abh_shelf_pick_try_payload( $item, $have );
 			if ( ! $payload ) {
 				continue;
 			}
-			$items[] = $payload;
+			$has = ! empty( $payload['reasons'] ) && is_array( $payload['reasons'] ) && trim( (string) $payload['reasons'][0] ) !== '';
+			if ( $has ) {
+				$items[] = $payload;
+			} else {
+				$weak[] = $payload;
+			}
 			if ( count( $items ) >= $need ) {
 				return true;
 			}
 		}
 		return false;
 	};
+	$more_have = $have;
+	if ( $take( abh_shelf_picks_taste_more( $user_id, $more_have, $need ) ) ) {
+		return $items;
+	}
 	// catalog_fill claims ids on $have as it goes. Copy so try_payload below
 	// can still adopt those posters instead of treating them as already-seen.
 	$fill_have = $have;
-	$filled    = abh_shelf_picks_catalog_fill( $user_id, $fill_have, $need );
-	if ( $take( $filled ) ) {
-		return $items;
-	}
-	delete_transient( 'abh_shelf_picks_cursor_' . $user_id );
-	$fill_have = $have;
-	$filled    = abh_shelf_picks_catalog_fill( $user_id, $fill_have, $need );
+	$filled    = abh_shelf_picks_catalog_fill( $user_id, $fill_have, $need - count( $items ), microtime( true ) + 4 );
 	if ( $take( $filled ) ) {
 		return $items;
 	}
 	$take( abh_shelf_popular_taste_items( $user_id, 18 ) );
-	return $items;
+	foreach ( $weak as $payload ) {
+		$items[] = $payload;
+		if ( count( $items ) >= $need ) {
+			break;
+		}
+	}
+	return array_slice( $items, 0, $need );
 }
 
 function abh_shelf_picks_pool_ids() {
@@ -737,7 +1005,7 @@ function abh_shelf_picks_pool_ids() {
 	return $pool;
 }
 
-function abh_shelf_pick_from_post( $id, array &$have ) {
+function abh_shelf_pick_from_post( $id, array &$have, $with_reason = true ) {
 	$id = (int) $id;
 	if ( $id < 1 || isset( $have[ $id ] ) ) {
 		return null;
@@ -765,11 +1033,12 @@ function abh_shelf_pick_from_post( $id, array &$have ) {
 			'tmdb'          => $tmdb,
 			'permalink'     => (string) get_permalink( $id ),
 		),
-		$have
+		$have,
+		$with_reason
 	);
 }
 
-function abh_shelf_picks_catalog_fill( $user_id, array &$have, $need ) {
+function abh_shelf_picks_catalog_fill( $user_id, array &$have, $need, $deadline = 0.0 ) {
 	$need = (int) $need;
 	if ( $need < 1 ) {
 		return array();
@@ -782,6 +1051,9 @@ function abh_shelf_picks_catalog_fill( $user_id, array &$have, $need ) {
 	}
 	if ( function_exists( 'abh_taste_hidden_ids' ) ) {
 		$hidden = array_fill_keys( abh_taste_hidden_ids( $user_id ), true );
+	}
+	if ( function_exists( 'abh_taste_remember_seen_in' ) ) {
+		abh_taste_remember_seen_in( $user_id, $have );
 	}
 	$pool = abh_shelf_picks_pool_ids();
 	$n    = count( $pool );
@@ -797,6 +1069,8 @@ function abh_shelf_picks_catalog_fill( $user_id, array &$have, $need ) {
 	$batch     = array();
 	$inspected = 0;
 	$i         = $start;
+	$cap       = min( $n, 200 );
+	$deadline  = (float) $deadline;
 	$flush     = static function () use ( &$batch, &$out, &$have, $need ) {
 		if ( ! $batch ) {
 			return;
@@ -808,11 +1082,8 @@ function abh_shelf_picks_catalog_fill( $user_id, array &$have, $need ) {
 			if ( function_exists( 'abh_taste_fits_site' ) && ! abh_taste_fits_site( $id ) ) {
 				continue;
 			}
-			$payload = abh_shelf_pick_from_post( $id, $have );
+			$payload = abh_shelf_pick_from_post( $id, $have, false );
 			if ( ! $payload ) {
-				continue;
-			}
-			if ( empty( $payload['reasons'] ) || ! is_array( $payload['reasons'] ) || trim( (string) $payload['reasons'][0] ) === '' ) {
 				continue;
 			}
 			$out[] = $payload;
@@ -822,7 +1093,10 @@ function abh_shelf_picks_catalog_fill( $user_id, array &$have, $need ) {
 		}
 		$batch = array();
 	};
-	while ( $inspected < $n && count( $out ) < $need ) {
+	while ( $inspected < $cap && count( $out ) < $need ) {
+		if ( $deadline > 0 && microtime( true ) >= $deadline ) {
+			break;
+		}
 		$id = (int) $pool[ $i ];
 		$i  = ( $i + 1 ) % $n;
 		$inspected++;
@@ -1203,6 +1477,61 @@ body.abh-dropping-stack .library-search-empty{
 .abh-shelf-avail .abh-avail-icon svg{width:15px;height:15px;}
 .abh-shelf-avail .abh-avail-icon--hunt::before{width:15px;height:15px;}
 .abh-shelf.is-header .abh-shelf-avail{display:none;}
+.abh-shelf-mine{
+	position:absolute;
+	left:0;
+	right:0;
+	bottom:-30px;
+	z-index:3;
+	display:flex;
+	flex-wrap:wrap;
+	justify-content:center;
+	align-items:center;
+	gap:4px;
+	max-width:100%;
+	padding:0;
+	background:none;
+	box-shadow:none;
+	transform:rotateY(-28deg);
+	pointer-events:none;
+}
+.abh-shelf-box:hover .abh-shelf-mine,
+.abh-shelf-box:focus .abh-shelf-mine,
+.abh-shelf-box.is-shelf-peek .abh-shelf-mine{
+	transform:rotateY(-12deg) translateZ(24px);
+}
+.abh-shelf-mine-logo{
+	display:block;
+	width:22px!important;
+	height:22px!important;
+	max-width:22px!important;
+	max-height:22px!important;
+	border-radius:5px;
+	object-fit:cover;
+	background:#0c151c;
+	box-shadow:0 1px 3px rgba(0,0,0,.45);
+	pointer-events:auto;
+}
+.abh-shelf-mine-name{
+	display:inline-flex;
+	align-items:center;
+	height:22px;
+	padding:0 5px;
+	border-radius:5px;
+	background:rgba(16,26,32,.88);
+	color:#eef4f8;
+	font-size:9px;
+	font-weight:700;
+	letter-spacing:.02em;
+	line-height:1;
+	text-transform:uppercase;
+}
+.abh-shelf.is-header .abh-shelf-mine{display:none;}
+@media (max-width:640px){
+	.abh-shelf-mine{bottom:-26px;gap:3px;}
+	.abh-shelf-mine-logo{width:18px!important;height:18px!important;max-width:18px!important;max-height:18px!important;}
+	.abh-shelf-mine-name{height:18px;font-size:8px;}
+}
 .abh-shelf-noposter{
 	display:flex;
 	align-items:center;
@@ -1239,9 +1568,8 @@ body.abh-dropping-stack .library-search-empty{
 .abh-shelf-empty{margin:0;padding:28px 16px 8px;color:#6a8494;font-size:.9rem;text-align:center;}
 .abh-shelf-loop-nav{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:.4rem 1.15rem;margin:0 0 .55rem;padding:0;}
 .abh-shelf-loop-nav .abh-loop-nav-path,.abh-shelf-loop-nav .abh-loop-nav-notes{display:inline-flex;flex-wrap:wrap;align-items:center;}
-.abh-shelf-loop-nav .abh-loop-nav-path{gap:.32rem .38rem;}
+.abh-shelf-loop-nav .abh-loop-nav-path{gap:.45rem 1.05rem;}
 .abh-shelf-loop-nav .abh-loop-nav-notes{gap:.45rem 1.05rem;padding-left:1.05rem;border-left:1px solid rgba(238,244,248,.22);}
-.abh-shelf-loop-nav .abh-loop-nav-step{display:inline-flex;align-items:center;color:rgba(238,244,248,.34);font-size:1.05rem;font-weight:400;line-height:1;transform:translateY(-1px);pointer-events:none;user-select:none;}
 .abh-shelf-loop-nav a{display:inline-flex;align-items:center;gap:.42rem;font-size:.78rem;font-weight:600;color:#eef4f8;text-decoration:none;white-space:nowrap;}
 .abh-shelf-loop-nav a .abh-library-action-svg,.abh-shelf-loop-nav a .library-view-icon{width:22px;height:22px;flex:0 0 22px;color:#eef4f8;}
 .abh-shelf-loop-nav a .library-view-icon-mask{background:#eef4f8;-webkit-mask-repeat:no-repeat;mask-repeat:no-repeat;-webkit-mask-position:center;mask-position:center;-webkit-mask-size:contain;mask-size:contain;}
@@ -1323,6 +1651,7 @@ body.abh-dropping-stack .library-search-empty{
 .abh-shelf.is-picks .abh-shelf-pick .abh-shelf-cover-link,
 .abh-shelf.is-picks .abh-shelf-pick .abh-taste-trailer,
 .abh-shelf.is-picks .abh-shelf-pick .abh-taste-listing-cue,
+.abh-shelf.is-picks .abh-shelf-pick .abh-picks-reject,
 .abh-shelf.is-picks .abh-shelf-pick .abh-taste-actions,
 .abh-shelf.is-picks .abh-shelf-pick .abh-taste-avail,
 .abh-shelf.is-picks .abh-shelf-pick .abh-taste-because,
@@ -1367,9 +1696,11 @@ body.abh-dropping-stack .library-search-empty{
 .abh-shelf.is-picks.is-picks-hover-lock .abh-shelf-pick.is-picks-now:hover,
 .abh-shelf.is-picks.is-picks-hover-lock .abh-shelf-pick.is-picks-now:focus-within{transform:translate3d(0,0,0) scale(1);z-index:8;}
 }
-.abh-shelf.is-picks .abh-shelf-pick.is-picks-prev{transform:translate3d(calc(var(--abh-vhs-w) * -1.28),0,0) scale(.68);opacity:.55;pointer-events:auto;z-index:4;filter:saturate(.72) brightness(.92);}
-.abh-shelf.is-picks .abh-shelf-pick.is-picks-next{transform:translate3d(calc(var(--abh-vhs-w) * 1.28),0,0) scale(.68);opacity:.55;pointer-events:auto;z-index:4;filter:saturate(.72) brightness(.92);}
+.abh-shelf.is-picks .abh-shelf-pick.is-picks-prev{transform:translate3d(calc(var(--abh-vhs-w) * -1.28),0,0) scale(.68);opacity:.55;pointer-events:auto;z-index:4;filter:saturate(.72) brightness(.92);touch-action:manipulation;}
+.abh-shelf.is-picks .abh-shelf-pick.is-picks-next{transform:translate3d(calc(var(--abh-vhs-w) * 1.28),0,0) scale(.68);opacity:.55;pointer-events:auto;z-index:4;filter:saturate(.72) brightness(.92);touch-action:manipulation;}
+@media (hover:hover) and (pointer:fine){
 .abh-shelf.is-picks .abh-shelf-pick.is-picks-prev:hover,.abh-shelf.is-picks .abh-shelf-pick.is-picks-next:hover{opacity:.78;filter:saturate(.88) brightness(.98);}
+}
 .abh-shelf.is-picks .abh-shelf-picks-ghost{width:var(--abh-vhs-w);height:var(--abh-vhs-h)!important;min-height:var(--abh-vhs-h);border-radius:8px;box-shadow:0 18px 40px rgba(0,0,0,.25);pointer-events:none!important;background:linear-gradient(105deg,#1a2a34 0%,#243844 28%,rgba(244,193,90,.28) 50%,#243844 72%,#1a2a34 100%);background-size:220% 100%;animation:abh-shelf-skel 1.15s ease-in-out infinite;}
 .abh-shelf.is-picks .abh-shelf-picks-ghost.is-picks-away{display:none;}
 .abh-shelf.is-picks .abh-shelf-pick.is-picks-now:hover > .abh-shelf-box,
@@ -1382,10 +1713,23 @@ body.abh-dropping-stack .library-search-empty{
 .abh-shelf.is-picks .abh-shelf-cover .abh-syn-preview{z-index:5;pointer-events:none;}
 .abh-shelf.is-picks .abh-shelf-cover{overflow:hidden;}
 .abh-shelf.is-picks .abh-shelf-pick .abh-taste-listing-cue{top:8px;right:8px;left:auto;z-index:12;pointer-events:auto;text-decoration:none;}
+.abh-shelf.is-picks .abh-shelf-pick:has(.abh-picks-reject) .abh-taste-listing-cue{right:48px;}
+.abh-shelf.is-picks .abh-shelf-pick > .abh-picks-reject{position:absolute;top:8px;right:8px;z-index:16;display:none;align-items:center;justify-content:center;width:34px;height:34px;margin:0;padding:0;border:1px solid rgba(244,193,90,.55);border-radius:8px;background:rgba(16,26,32,.78);color:#F4C15A;cursor:pointer;pointer-events:auto;}
+.abh-shelf.is-picks .abh-shelf-pick.is-picks-now > .abh-picks-reject{display:inline-flex;}
+.abh-shelf.is-picks .abh-shelf-pick > .abh-picks-reject:hover,.abh-shelf.is-picks .abh-shelf-pick > .abh-picks-reject:focus-visible{background:#F4C15A;color:#141c22;outline:none;}
+.abh-shelf.is-picks .abh-shelf-pick > .abh-picks-reject .abh-library-action-svg{width:18px;height:18px;pointer-events:none;}
+.abh-shelf.is-picks .abh-shelf-pick > .abh-picks-reject .abh-icon-tip{top:auto;bottom:calc(100% + 8px);transform:translate(-50%,4px);}
+.abh-shelf.is-picks .abh-shelf-pick > .abh-picks-reject .abh-icon-tip::before{top:100%;bottom:auto;margin:-5px 0 0;border-left:0;border-top:0;border-right:1px solid rgba(244,193,90,.35);border-bottom:1px solid rgba(244,193,90,.35);}
+.abh-shelf.is-picks .abh-shelf-pick > .abh-picks-reject:hover .abh-icon-tip,.abh-shelf.is-picks .abh-shelf-pick > .abh-picks-reject:focus-visible .abh-icon-tip{transform:translate(-50%,0);}
 .abh-shelf.is-picks .abh-shelf-pick .abh-taste-listing-cue .abh-icon-tip{display:none;}
 .abh-shelf.is-picks .abh-shelf-pick .abh-taste-trailer{z-index:12;pointer-events:auto;}
-.abh-shelf.is-picks .abh-shelf-pick:not(:has(.abh-taste-trailer)):hover .abh-syn-preview,
-.abh-shelf.is-picks .abh-shelf-pick:not(:has(.abh-taste-trailer)):focus-within .abh-syn-preview{opacity:1;visibility:visible;}
+@media (hover:hover) and (pointer:fine){
+.abh-shelf.is-picks .abh-shelf-pick:not(:has(.abh-taste-trailer)):hover .abh-syn-preview{opacity:1;visibility:visible;}
+}
+.abh-shelf.is-picks .abh-shelf-pick.is-picks-now:not(:has(.abh-taste-trailer)):focus-within .abh-syn-preview{opacity:1;visibility:visible;}
+@media (hover:none){
+.abh-shelf.is-picks .abh-shelf-pick:not(.is-picks-now) .abh-syn-preview{opacity:0!important;visibility:hidden!important;}
+}
 .abh-shelf.is-picks .abh-shelf-pick:has(.abh-taste-trailer) .abh-syn-preview{opacity:0;visibility:hidden;}
 .abh-shelf.is-picks .abh-shelf-pick.is-syn-open .abh-syn-preview,
 .abh-shelf.is-picks .abh-shelf-pick:has(.abh-taste-listing-cue:hover) .abh-syn-preview,
@@ -1414,16 +1758,27 @@ body.abh-dropping-stack .library-search-empty{
 .abh-shelf.is-picks .abh-shelf-picks-prev:disabled,.abh-shelf.is-picks .abh-shelf-picks-clear:disabled{opacity:.35;cursor:default;background:rgba(16,26,32,.4);}
 .abh-shelf.is-picks .abh-shelf-picks-undo[hidden]{display:none!important;}
 .abh-shelf:not(.is-picks) .abh-shelf-picks-tools{display:none;}
-.abh-shelf.is-picks .abh-shelf-pick > .abh-taste-actions{position:absolute;left:8px;right:8px;top:calc(var(--abh-vhs-h) - 52px);bottom:auto;z-index:40;isolation:isolate;display:flex!important;flex-direction:row;flex-wrap:nowrap;align-items:center;justify-content:space-between;gap:8px;width:auto;max-width:none;margin:0;opacity:0;visibility:hidden;pointer-events:none;transition:opacity .18s ease;}
+.abh-shelf.is-picks .abh-shelf-pick > .abh-taste-actions{position:absolute;left:8px;right:8px;top:calc(var(--abh-vhs-h) - 52px);bottom:auto;z-index:40;isolation:isolate;display:flex!important;flex-direction:row;flex-wrap:nowrap;align-items:center;justify-content:center;gap:6px;width:auto;max-width:none;margin:0;box-sizing:border-box;opacity:0;visibility:hidden;pointer-events:none;transition:opacity .18s ease;}
 .abh-shelf.is-picks .abh-shelf-pick.is-picks-now:hover > .abh-taste-actions,
 .abh-shelf.is-picks .abh-shelf-pick.is-picks-now:focus-within > .abh-taste-actions{opacity:1!important;visibility:visible!important;pointer-events:auto!important;z-index:40;}
 @media (hover:none){.abh-shelf.is-picks .abh-shelf-pick.is-picks-now > .abh-taste-actions{opacity:1!important;visibility:visible!important;pointer-events:auto!important;z-index:40;}}
 .abh-shelf.is-picks .abh-shelf-pick:not(.is-picks-now) > .abh-taste-actions{opacity:0!important;visibility:hidden!important;pointer-events:none!important;}
-.abh-shelf.is-picks .abh-shelf-pick > .abh-taste-actions .abh-icon-btn{float:none;width:42px;height:42px;min-width:42px;padding:0;background:rgba(30,48,60,.92);color:#eef4f8;box-shadow:0 6px 14px rgba(0,0,0,.35);pointer-events:auto;}
+.abh-shelf.is-picks .abh-shelf-pick > .abh-taste-actions .abh-icon-btn{float:none;width:42px;height:42px;min-width:0;flex:0 0 auto;padding:0;background:rgba(30,48,60,.92);color:#eef4f8;box-shadow:0 6px 14px rgba(0,0,0,.35);pointer-events:auto;}
 .abh-shelf.is-picks .abh-shelf-pick > .abh-taste-actions .abh-icon-btn .abh-library-action-svg{width:26px;height:26px;flex:0 0 26px;pointer-events:none;}
+@media (max-width:900px){
+.abh-shelf.is-picks .abh-shelf-pick > .abh-taste-actions{left:6px;right:6px;top:calc(var(--abh-vhs-h) - 44px);gap:4px;}
+.abh-shelf.is-picks .abh-shelf-pick > .abh-taste-actions .abh-icon-btn{width:32px;height:32px;}
+.abh-shelf.is-picks .abh-shelf-pick > .abh-taste-actions .abh-icon-btn .abh-library-action-svg{width:20px;height:20px;flex-basis:20px;}
+}
+@media (max-width:640px){
+.abh-shelf.is-picks .abh-shelf-pick > .abh-taste-actions{left:4px;right:4px;top:calc(var(--abh-vhs-h) - 40px);gap:4px;}
+.abh-shelf.is-picks .abh-shelf-pick > .abh-taste-actions .abh-icon-btn{width:30px;height:30px;}
+.abh-shelf.is-picks .abh-shelf-pick > .abh-taste-actions .abh-icon-btn .abh-library-action-svg{width:18px;height:18px;flex-basis:18px;}
+}
 .abh-shelf.is-picks .abh-shelf-pick.is-picks-now .abh-taste-listing-cue{display:block;}
 .abh-shelf.is-picks .abh-shelf-pick:not(.is-picks-now) .abh-taste-trailer,
 .abh-shelf.is-picks .abh-shelf-pick:not(.is-picks-now) .abh-taste-listing-cue,
+.abh-shelf.is-picks .abh-shelf-pick:not(.is-picks-now) .abh-picks-reject,
 .abh-shelf.is-picks .abh-shelf-pick:not(.is-picks-now) > a.abh-taste-avail{display:none!important;}
 .abh-shelf.is-picks.is-filling{position:relative;}
 .abh-shelf.is-picks.is-filling .abh-shelf-row{position:relative;}
@@ -1900,15 +2255,76 @@ CSS;
     var at = parseInt(shelf.getAttribute("data-picks-at") || "0", 10);
     return isNaN(at) ? 0 : at;
   }
+  function picksNowRef(shelf) {
+    var picks = pickTiles(shelf);
+    var el = picks[picksSnapCursor(shelf)];
+    return {
+      id: el ? parseInt(el.getAttribute("data-movie-id") || "0", 10) || 0 : 0,
+      tmdb: el ? String(el.getAttribute("data-tmdb") || "").replace(/\D/g, "") : ""
+    };
+  }
+  function findPickIndex(shelf, id, tmdb) {
+    var picks = pickTiles(shelf);
+    var i;
+    id = parseInt(id, 10) || 0;
+    tmdb = String(tmdb || "").replace(/\D/g, "");
+    if (id) {
+      for (i = 0; i < picks.length; i++) {
+        if (parseInt(picks[i].getAttribute("data-movie-id") || "0", 10) === id) return i;
+      }
+    }
+    if (tmdb) {
+      for (i = 0; i < picks.length; i++) {
+        if (String(picks[i].getAttribute("data-tmdb") || "").replace(/\D/g, "") === tmdb) return i;
+      }
+    }
+    return -1;
+  }
+  function putPicksCursor(body, shelf) {
+    var ref = picksNowRef(shelf);
+    body.set("cursor", String(picksSnapCursor(shelf)));
+    if (ref.id) body.set("now_id", String(ref.id));
+    if (ref.tmdb) body.set("now_tmdb", ref.tmdb);
+  }
+  function picksKeepLimit(shelf) {
+    var n = parseInt(shelf.getAttribute("data-picks-keep") || "24", 10);
+    return isNaN(n) || n < 12 ? 24 : n;
+  }
+  function trimPicksWindow(shelf) {
+    if (!shelf) return false;
+    var keep = picksKeepLimit(shelf);
+    var picks = pickTiles(shelf);
+    var n = picks.length;
+    if (n <= keep) return false;
+    var at = picksSnapCursor(shelf);
+    if (at < 0) at = 0;
+    if (at > n - 1) at = n - 1;
+    var start = Math.min(Math.max(0, at - 1), n - keep);
+    if (start < 1) return false;
+    for (var i = 0; i < start; i++) {
+      if (picks[i] && picks[i].parentNode) picks[i].parentNode.removeChild(picks[i]);
+    }
+    at -= start;
+    if (at < 0) at = 0;
+    var left = pickTiles(shelf).length;
+    if (left && at > left - 1) at = left - 1;
+    shelf.setAttribute("data-picks-at", String(at));
+    shelf._picksSeen = null;
+    return true;
+  }
   function writePicksSnap(shelf, beacon, dropId) {
     if (!shelf || !shelf.classList.contains("is-picks")) return;
     var row = shelf.querySelector(".abh-shelf-row");
     if (!row) return;
     var at = picksSnapCursor(shelf);
-    var html = pickTiles(shelf).map(function (el) { return el.outerHTML; }).join("");
-    if (!html) return;
+    var ref = picksNowRef(shelf);
     try {
-      sessionStorage.setItem(picksSnapKey, JSON.stringify({ at: at, html: html, t: Date.now() }));
+      sessionStorage.setItem(picksSnapKey, JSON.stringify({
+        at: at,
+        movieId: ref.id,
+        tmdb: ref.tmdb,
+        t: Date.now()
+      }));
     } catch (err) {}
     if (!beacon) return;
     var ajax = shelf.getAttribute("data-ajax") || "";
@@ -1917,11 +2333,9 @@ CSS;
     var body = new URLSearchParams();
     body.set("action", "abh_shelf_picks_cursor");
     body.set("nonce", nonce);
-    body.set("cursor", String(at));
+    body.set("_ajax_nonce", nonce);
+    putPicksCursor(body, shelf);
     if (dropId) body.set("drop", String(dropId));
-    if (navigator.sendBeacon) {
-      try { if (navigator.sendBeacon(ajax, body)) return; } catch (err) {}
-    }
     fetch(ajax, {
       method: "POST",
       credentials: "same-origin",
@@ -1932,6 +2346,7 @@ CSS;
   }
   function savePicksSnap(shelf, now) {
     if (!shelf) return;
+    writePicksSnap(shelf, false);
     if (now) {
       if (picksSnapTimer) { clearTimeout(picksSnapTimer); picksSnapTimer = 0; }
       writePicksSnap(shelf, true);
@@ -1940,7 +2355,7 @@ CSS;
     if (picksSnapTimer) clearTimeout(picksSnapTimer);
     picksSnapTimer = setTimeout(function () {
       picksSnapTimer = 0;
-      writePicksSnap(shelf, false);
+      writePicksSnap(shelf, true);
     }, 250);
   }
   function clearPicksSnap() {
@@ -1949,22 +2364,29 @@ CSS;
   }
   function restorePicksSnap(shelf) {
     if (!shelf) return false;
-    var row = shelf.querySelector(".abh-shelf-row");
-    if (!row) return false;
     var snap;
     try {
       snap = JSON.parse(sessionStorage.getItem(picksSnapKey) || "");
     } catch (err) {
       return false;
     }
-    if (!snap || !snap.html || Date.now() - (snap.t || 0) > 7 * 24 * 60 * 60 * 1000) return false;
-    var ghost = row.querySelector(".abh-shelf-picks-ghost");
-    var ghostHtml = ghost ? ghost.outerHTML : '<div class="abh-shelf-pick abh-shelf-picks-ghost is-picks-away" aria-hidden="true"></div>';
-    row.innerHTML = snap.html + ghostHtml;
-    var at = parseInt(snap.at, 10);
-    if (isNaN(at) || at < 0) at = 0;
-    shelf.setAttribute("data-picks-at", String(at));
-    shelf._picksSeen = null;
+    if (!snap || Date.now() - (snap.t || 0) > 7 * 24 * 60 * 60 * 1000) return false;
+    var id = parseInt(snap.movieId || snap.movie_id || "0", 10) || 0;
+    var tmdb = String(snap.tmdb || "").replace(/\D/g, "");
+    if (!id && !tmdb && snap.html) {
+      var wrap = document.createElement("div");
+      wrap.innerHTML = snap.html;
+      var tiles = wrap.querySelectorAll(".abh-shelf-pick:not(.abh-shelf-picks-ghost)");
+      var fromAt = parseInt(snap.at, 10);
+      var el = (!isNaN(fromAt) && tiles[fromAt]) ? tiles[fromAt] : wrap.querySelector(".abh-shelf-pick.is-picks-now");
+      if (el) {
+        id = parseInt(el.getAttribute("data-movie-id") || "0", 10) || 0;
+        tmdb = String(el.getAttribute("data-tmdb") || "").replace(/\D/g, "");
+      }
+    }
+    var idx = findPickIndex(shelf, id, tmdb);
+    if (idx < 0) return false;
+    shelf.setAttribute("data-picks-at", String(idx));
     return true;
   }
   function picksSkipSet(shelf) {
@@ -2052,9 +2474,9 @@ CSS;
   function layoutPicks(shelf) {
     if (!shelf || !shelf.classList.contains("is-picks") || shelf._picksLaying) return;
     shelf._picksLaying = true;
-    var filled = false;
     try {
     bindPicksNav(shelf);
+    trimPicksWindow(shelf);
     var picks = pickTiles(shelf);
     var n = picks.length;
     var at = parseInt(shelf.getAttribute("data-picks-at") || "", 10);
@@ -2065,11 +2487,18 @@ CSS;
     var prevI = at > 0 ? at - 1 : (n > 2 ? n - 1 : -1);
     var nextI = at + 1 < n ? at + 1 : (wrapped && n > 2 ? 0 : -1);
     if (nextI === prevI) nextI = -1;
-    if (nextI < 0) filled = recyclePassedPick(shelf);
-    if (filled) {
-      picks = pickTiles(shelf);
-      n = picks.length;
-      nextI = at + 1 < n ? at + 1 : -1;
+    if (nextI < 0 && n > 1) {
+      if (recyclePassedPick(shelf)) {
+        shelf._picksLaying = false;
+        layoutPicks(shelf);
+        return;
+      }
+      if (!wrapped && n > 2) {
+        shelf._picksAtEndWrap = true;
+        shelf._picksLaying = false;
+        layoutPicks(shelf);
+        return;
+      }
     }
     picks.forEach(function (el, i) {
       var isNow = i === at;
@@ -2096,11 +2525,17 @@ CSS;
     preloadNearPicks(shelf);
     ensureNextGhost(shelf, nextI < 0);
     savePicksSnap(shelf);
-    if (n - at < 16 || nextI < 0) {
+    if ((n - at < 16 || nextI < 0) && !shelf._picksNoMore) {
       appendMorePicks(shelf, nextI < 0).then(function (ok) {
         if (ok) return;
-        if (nextI < 0 && (shelf._picksMisses || 0) < 6) {
+        if (nextI < 0 && (shelf._picksMisses || 0) < 2) {
           setTimeout(function () { appendMorePicks(shelf, true); }, 700);
+          return;
+        }
+        if (nextI < 0) {
+          shelf._picksNoMore = true;
+          shelf._picksAtEndWrap = true;
+          layoutPicks(shelf);
         }
       });
     }
@@ -2234,7 +2669,7 @@ CSS;
     more.set("_ajax_nonce", nonce);
     more.set("append", "1");
     more.set("keep", pickSkipIds(shelf).join(","));
-    more.set("cursor", String(picksSnapCursor(shelf)));
+    putPicksCursor(more, shelf);
     if (waiting()) shelf.classList.add("is-filling");
     var ctrl = typeof AbortController === "function" ? new AbortController() : null;
     var timer = null;
@@ -2278,6 +2713,7 @@ CSS;
         if (ghost) row.insertBefore(frag, ghost);
         else row.appendChild(frag);
         shelf._picksMisses = 0;
+        shelf._picksNoMore = false;
         layoutPicks(shelf);
         return true;
       }
@@ -2289,6 +2725,7 @@ CSS;
       if (shelf._picksCtrl === ctrl) shelf._picksCtrl = null;
       shelf._picksMore = null;
       shelf.classList.remove("is-filling");
+      shelf._picksMisses = (shelf._picksMisses || 0) + 1;
       return false;
     });
     return shelf._picksMore;
@@ -2307,7 +2744,7 @@ CSS;
     more.set("append", "1");
     more.set("tmdb", "1");
     more.set("keep", pickSkipIds(shelf).join(","));
-    more.set("cursor", String(picksSnapCursor(shelf)));
+    putPicksCursor(more, shelf);
     fetch(ajax, {
       method: "POST",
       credentials: "same-origin",
@@ -2385,12 +2822,15 @@ CSS;
     var nowId = picks[at] ? parseInt(picks[at].getAttribute("data-movie-id") || "0", 10) : 0;
     var lastId = shelf._picksReuseLast || 0;
     var pool = [];
+    var unpassed = [];
     picks.forEach(function (el) {
       if (pickIsReuse(el)) return;
       var id = parseInt(el.getAttribute("data-movie-id") || "0", 10);
       if (id < 1 || id === nowId) return;
       pool.push(el);
+      if (!(shelf._picksPassed && shelf._picksPassed[id])) unpassed.push(el);
     });
+    if (unpassed.length) pool = unpassed;
     if (!pool.length) return false;
     var prefer = pool.filter(function (el) {
       return parseInt(el.getAttribute("data-movie-id") || "0", 10) !== lastId;
@@ -2429,12 +2869,14 @@ CSS;
       if (!wrapping) logPickRevisit(shelf, picks[dest]);
       shelf.setAttribute("data-picks-at", String(dest));
       layoutPicks(shelf);
+      savePicksSnap(shelf, true);
       return Promise.resolve();
     }
     if (shelf._picksAtEndWrap && at === n - 1) {
       shelf._picksAtEndWrap = false;
       shelf.setAttribute("data-picks-at", "0");
       layoutPicks(shelf);
+      savePicksSnap(shelf, true);
       return Promise.resolve();
     }
     shelf._picksAtEndWrap = false;
@@ -2443,21 +2885,31 @@ CSS;
     if (at + 1 < n) {
       shelf.setAttribute("data-picks-at", String(at + 1));
       layoutPicks(shelf);
+      savePicksSnap(shelf, true);
       return Promise.resolve();
     }
     if (recyclePassedPick(shelf)) {
       shelf.setAttribute("data-picks-at", String(at + 1));
       layoutPicks(shelf);
+      savePicksSnap(shelf, true);
       appendMorePicks(shelf);
       return Promise.resolve();
     }
     shelf._picksMisses = 0;
     return appendMorePicks(shelf, true).then(function () {
       var n2 = pickTiles(shelf).length;
-      if (at + 1 >= n2) return false;
-      shelf.setAttribute("data-picks-at", String(at + 1));
-      layoutPicks(shelf);
-      return true;
+      if (at + 1 < n2) {
+        shelf.setAttribute("data-picks-at", String(at + 1));
+        layoutPicks(shelf);
+        savePicksSnap(shelf, true);
+        return true;
+      }
+      if (n > 1) {
+        shelf._picksAtEndWrap = true;
+        layoutPicks(shelf);
+        savePicksSnap(shelf, true);
+      }
+      return false;
     });
   }
   window.abhLayoutPicks = layoutPicks;
@@ -2567,6 +3019,59 @@ CSS;
     }
   }
   document.addEventListener("click", function (e) {
+    var yank = e.target.closest(".abh-shelf.is-picks .abh-picks-reject");
+    if (!yank) return;
+    e.preventDefault();
+    e.stopPropagation();
+    if (typeof e.stopImmediatePropagation === "function") e.stopImmediatePropagation();
+    if (yank.disabled) return;
+    var shelf = yank.closest(".abh-shelf");
+    var pick = yank.closest(".abh-shelf-pick");
+    if (!shelf || !pick) return;
+    var ajax = shelf.getAttribute("data-ajax") || "";
+    var nonce = shelf.getAttribute("data-nonce") || "";
+    var movieId = pick.getAttribute("data-movie-id") || "";
+    var tmdb = pick.getAttribute("data-tmdb") || yank.getAttribute("data-tmdb") || "";
+    if (!ajax || !nonce) return;
+    yank.disabled = true;
+    var body = new URLSearchParams();
+    body.set("action", "abh_picks_reject");
+    body.set("nonce", nonce);
+    body.set("movie_id", movieId);
+    body.set("tmdb", tmdb);
+    body.set("reason", yank.getAttribute("data-reason") || "");
+    fetch(ajax, {
+      method: "POST",
+      credentials: "same-origin",
+      keepalive: true,
+      headers: { "Content-Type": "application/x-www-form-urlencoded; charset=UTF-8" },
+      body: body.toString()
+    }).then(function (r) { return r.json(); }).then(function (data) {
+      if (!data || !data.success) {
+        yank.disabled = false;
+        return;
+      }
+      rememberPick(shelf, pick);
+      var hold = pick.parentNode;
+      if (pick.parentNode) pick.parentNode.removeChild(pick);
+      layoutPicks(shelf);
+      writePicksSnap(shelf, true, movieId);
+      if (hold && !hold.querySelector(".abh-shelf-pick:not(.abh-shelf-picks-ghost)")) {
+        fillPicks(shelf);
+      } else {
+        queueTmdbPick(shelf);
+      }
+    }).catch(function () { yank.disabled = false; });
+  }, true);
+  document.addEventListener("click", function (e) {
+    if (e.button || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+    var neighbor = e.target.closest(".abh-shelf.is-picks .abh-shelf-pick.is-picks-next, .abh-shelf.is-picks .abh-shelf-pick.is-picks-prev");
+    if (!neighbor || e.target.closest(".abh-taste-actions, .abh-taste-trailer, .abh-taste-listing-cue, .abh-picks-reject, .abh-taste-avail, .abh-mystuff-queue")) return;
+    e.preventDefault();
+    e.stopPropagation();
+    stepPicks(neighbor.closest(".abh-shelf"), neighbor.classList.contains("is-picks-next") ? 1 : -1);
+  }, true);
+  document.addEventListener("click", function (e) {
     var through = e.target.closest(".abh-shelf.is-picks .abh-shelf-pick.is-picks-now a.abh-shelf-cover-link, .abh-shelf.is-picks .abh-shelf-pick.is-picks-now a.abh-taste-name, .abh-shelf.is-picks .abh-shelf-pick.is-picks-now .abh-taste-listing-cue, .abh-shelf.is-picks .abh-shelf-pick.is-picks-now a.abh-taste-avail");
     if (through) {
       var shelf = through.closest(".abh-shelf");
@@ -2580,13 +3085,6 @@ CSS;
       e.stopPropagation();
       if (prev.disabled) return;
       stepPicks(prev.closest(".abh-shelf"), -1);
-      return;
-    }
-    var neighbor = e.target.closest(".abh-shelf.is-picks .abh-shelf-pick.is-picks-next, .abh-shelf.is-picks .abh-shelf-pick.is-picks-prev");
-    if (neighbor && !e.target.closest(".abh-taste-actions, .abh-taste-trailer, .abh-taste-listing-cue, .abh-taste-avail, .abh-mystuff-queue")) {
-      e.preventDefault();
-      e.stopPropagation();
-      stepPicks(neighbor.closest(".abh-shelf"), neighbor.classList.contains("is-picks-next") ? 1 : -1);
       return;
     }
     var clear = e.target.closest(".abh-shelf.is-picks .abh-shelf-picks-clear");
@@ -2741,10 +3239,14 @@ CSS;
       layoutPicks(shelf);
     });
   }
-  window.addEventListener("pagehide", function () {
+  function flushPicksSnaps() {
     document.querySelectorAll(".abh-shelf.is-picks").forEach(function (shelf) {
       writePicksSnap(shelf, true);
     });
+  }
+  window.addEventListener("pagehide", flushPicksSnaps);
+  document.addEventListener("visibilitychange", function () {
+    if (document.visibilityState === "hidden") flushPicksSnaps();
   });
   document.addEventListener("abh-shelf-rows-updated", boot);
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot);
@@ -2903,6 +3405,19 @@ function abh_shelf_boxes_html( $items, $mode = 'queue', $pick_at = null ) {
 	}
 	$pick_prev = $pick_at > 0 ? $pick_at - 1 : ( $pick_n > 2 ? $pick_n - 1 : -1 );
 	$pick_next = ( $pick_at + 1 < $pick_n ) ? $pick_at + 1 : -1;
+	$mine_map  = array();
+	if ( ! $picks && function_exists( 'abh_member_stream_offers_for_tmdbs' ) ) {
+		$mine_keys = array();
+		foreach ( $items as $row ) {
+			$key = isset( $row['tmdb'] ) ? preg_replace( '/[^0-9]/', '', (string) $row['tmdb'] ) : '';
+			if ( $key !== '' && $key !== '0' ) {
+				$mine_keys[] = $key;
+			}
+		}
+		if ( $mine_keys ) {
+			$mine_map = abh_member_stream_offers_for_tmdbs( $mine_keys );
+		}
+	}
 	foreach ( $items as $item ) {
 		if ( $picks && ! empty( $item['slot'] ) ) {
 			$html .= '<span class="abh-shelf-slot" aria-hidden="true"></span>';
@@ -2911,12 +3426,26 @@ function abh_shelf_boxes_html( $items, $mode = 'queue', $pick_at = null ) {
 		$title  = isset( $item['title'] ) ? (string) $item['title'] : '';
 		$year   = isset( $item['year'] ) ? (string) $item['year'] : '';
 		$poster = isset( $item['poster'] ) ? (string) $item['poster'] : '';
-		$link   = ! empty( $item['entry_url'] ) ? (string) $item['entry_url'] : ( isset( $item['permalink'] ) ? (string) $item['permalink'] : ( isset( $item['url'] ) ? (string) $item['url'] : '' ) );
 		$entry  = isset( $item['entry_id'] ) ? (int) $item['entry_id'] : 0;
 		$tmdb   = isset( $item['tmdb'] ) ? (string) $item['tmdb'] : '';
 		$post   = isset( $item['movie_post_id'] ) ? (int) $item['movie_post_id'] : 0;
 		if ( $tmdb === '' && $post > 0 && function_exists( 'abh_taste_movie_tmdb' ) ) {
 			$tmdb = (string) abh_taste_movie_tmdb( $post );
+		}
+		$link = '';
+		if ( ! empty( $item['entry_url'] ) ) {
+			$link = (string) $item['entry_url'];
+		} elseif ( ! empty( $item['permalink'] ) ) {
+			$link = (string) $item['permalink'];
+		} elseif ( ! empty( $item['url'] ) ) {
+			$link = (string) $item['url'];
+		}
+		if ( $link === '' && $post > 0 ) {
+			$got  = get_permalink( $post );
+			$link = is_string( $got ) ? $got : '';
+		}
+		if ( $link === '' && $tmdb !== '' ) {
+			$link = home_url( '/movie/' . rawurlencode( $tmdb ) . '/' );
 		}
 		if ( $picks ) {
 			if ( $picks_more ) {
@@ -2964,14 +3493,44 @@ function abh_shelf_boxes_html( $items, $mode = 'queue', $pick_at = null ) {
 			$html .= '<p class="abh-taste-kicker">' . esc_html__( 'Picks', 'abh' ) . '</p>';
 			$html .= $reason_html;
 			$html .= '</div>';
+			if ( function_exists( 'abh_picks_reject_can' ) && abh_picks_reject_can() ) {
+				$yank_reason = '';
+				if ( $reasons ) {
+					$yank_reason = trim( wp_strip_all_tags( (string) $reasons[0] ) );
+				}
+				$html .= '<button type="button" class="abh-icon-btn abh-picks-reject" data-tmdb="' . esc_attr( $tmdb ) . '" data-reason="' . esc_attr( $yank_reason ) . '" aria-label="' . esc_attr__( 'Not a Pick', 'abh' ) . '">';
+				$html .= $icon( 'clear' );
+				$html .= '<span class="abh-icon-tip">' . esc_html__( 'Not a Pick', 'abh' ) . '</span>';
+				$html .= '</button>';
+			}
 			$pick_i++;
 		}
 		$eager = ! $picks || ( isset( $pos ) && ( strpos( $pos, 'is-picks-now' ) !== false || strpos( $pos, 'is-picks-next' ) !== false || strpos( $pos, 'is-picks-prev' ) !== false ) );
 		$img   = $poster !== ''
 			? '<img src="' . esc_url( $poster ) . '" alt="" decoding="async" loading="' . ( $eager ? 'eager' : 'lazy' ) . '"' . ( $picks && isset( $pos ) && strpos( $pos, 'is-picks-now' ) !== false ? ' fetchpriority="high"' : '' ) . ' />'
 			: '';
-		$box_tag = $picks ? 'span' : 'a';
-		$html .= '<' . $box_tag . ( $picks ? '' : ' href="' . esc_url( $link ) . '"' ) . ' class="abh-shelf-box" aria-label="' . esc_attr( $title ) . '"' . ( $entry > 0 ? ' data-entry-id="' . esc_attr( (string) $entry ) . '"' : '' ) . ( $tmdb !== '' ? ' data-tmdb="' . esc_attr( $tmdb ) . '"' : '' ) . '>';
+		$box_tag    = $picks ? 'span' : 'a';
+		$tmdb_key   = preg_replace( '/[^0-9]/', '', (string) $tmdb );
+		$mine_row   = ( ! $picks && $tmdb_key !== '' && isset( $mine_map[ $tmdb_key ] ) ) ? $mine_map[ $tmdb_key ] : array();
+		$mine_html  = ( $mine_row && function_exists( 'abh_member_stream_logos_markup' ) ) ? abh_member_stream_logos_markup( $mine_row ) : '';
+		$aria       = $title;
+		if ( $mine_row && function_exists( 'abh_member_stream_list_phrase' ) ) {
+			$mine_names = array();
+			foreach ( $mine_row as $svc ) {
+				if ( ! empty( $svc['name'] ) ) {
+					$mine_names[] = (string) $svc['name'];
+				}
+			}
+			$mine_phrase = abh_member_stream_list_phrase( $mine_names );
+			if ( $mine_phrase !== '' ) {
+				$aria .= ' — ' . sprintf(
+					/* translators: %s: service names */
+					__( 'streaming on %s', 'abh' ),
+					$mine_phrase
+				);
+			}
+		}
+		$html .= '<' . $box_tag . ( $picks ? '' : ' href="' . esc_url( $link ) . '"' ) . ' class="abh-shelf-box" aria-label="' . esc_attr( $aria ) . '"' . ( $entry > 0 ? ' data-entry-id="' . esc_attr( (string) $entry ) . '"' : '' ) . ( $tmdb !== '' ? ' data-tmdb="' . esc_attr( $tmdb ) . '"' : '' ) . '>';
 		$html .= '<span class="abh-shelf-foot"></span>';
 		$html .= '<span class="abh-shelf-case">';
 		$html .= '<span class="abh-shelf-face abh-shelf-lid"></span>';
@@ -3015,12 +3574,16 @@ function abh_shelf_boxes_html( $items, $mode = 'queue', $pick_at = null ) {
 				}
 				$html .= '<button type="button" class="abh-taste-trailer" data-trailer="' . esc_attr( $trailer ) . '" aria-label="' . esc_attr( sprintf( 'Play trailer: %s', $play_label ) ) . '">';
 				$html .= '<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><polygon points="8.2,5.8 18.2,12 8.2,18.2" fill="currentColor"/></svg>';
+				$html .= '<span class="abh-icon-tip">' . esc_html__( 'Trailer', 'abh' ) . '</span>';
 				$html .= '</button>';
 			}
 		}
 		$html .= '</span>';
 		$html .= '</span>';
 		if ( ! $picks ) {
+			if ( $mine_html !== '' ) {
+				$html .= $mine_html;
+			}
 			$html .= '<span class="abh-shelf-caption"><span class="abh-shelf-name">' . esc_html( $title );
 			if ( $year !== '' ) {
 				$html .= '<span class="abh-shelf-year">' . esc_html( $year ) . '</span>';
@@ -3108,7 +3671,7 @@ function abh_shelf_markup( $context = 'page' ) {
 		}
 	}
 	if ( $show_picks ) {
-		$sort_attr .= ' data-picks-at="' . esc_attr( (string) $picks_at ) . '"';
+		$sort_attr .= ' data-picks-at="' . esc_attr( (string) $picks_at ) . '" data-picks-keep="' . esc_attr( (string) abh_home_picks_keep() ) . '"';
 		if ( is_user_logged_in() && function_exists( 'abh_taste_library_owned' ) ) {
 			$owned = abh_taste_library_owned( get_current_user_id() );
 			$posts = array();
@@ -3205,7 +3768,7 @@ add_action(
 		echo '#abh-nextup-modal .abh-nextup-modal-close:hover,#abh-nextup-modal .abh-nextup-modal-close:focus-visible{background:#F4C15A;color:#1a2a35;outline:none;}';
 		echo '#abh-nextup-modal .abh-nextup-modal-stage{flex:1 1 auto;min-height:0;display:flex;flex-direction:column;justify-content:center;}';
 		echo '#abh-nextup-modal .abh-shelf.is-modal{width:100%;max-width:100%;margin:0;padding:12px 8px 0;}';
-		echo '#abh-nextup-modal .abh-shelf.is-modal .abh-shelf-row{justify-content:center;padding:12px 24px 16px 40px;}';
+		echo '#abh-nextup-modal .abh-shelf.is-modal .abh-shelf-row{justify-content:center;padding:12px 24px 40px 40px;}';
 		echo '#abh-nextup-modal .abh-stack-streams{margin:.15rem 0 0;padding:.45rem .2rem 0;border:0;background:transparent;border-radius:0;}';
 		echo '#abh-nextup-modal .abh-stack-streams-list{display:flex;flex-wrap:wrap;gap:.4rem .5rem;justify-content:center;margin:0;padding:0;list-style:none;}';
 		echo '#abh-nextup-modal .abh-stack-streams-item{display:inline-flex;align-items:center;gap:.32rem;padding:.2rem .45rem .2rem .4rem;border-radius:999px;background:rgba(30,48,60,.88);border:1px solid rgba(238,244,248,.12);color:#eef4f8;font-size:.72rem;font-weight:600;}';

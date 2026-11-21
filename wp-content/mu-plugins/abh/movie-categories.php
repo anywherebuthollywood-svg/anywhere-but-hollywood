@@ -301,6 +301,9 @@ function abh_tmdb_company_is_major( $name ) {
 		'amblin',
 		'skydance',
 		'screen gems',
+		// Sony's DTV / low-budget theatrical label (Center Stage: Turn It Up).
+		// Screen Gems is already on the list; this is the other Sony genre arm.
+		'stage 6',
 		'lionsgate',
 		'summit entertainment',
 		'dimension films',
@@ -325,6 +328,12 @@ function abh_tmdb_company_is_major( $name ) {
 		'home box office',
 		'cbs theatrical',
 		'cbs films',
+		// Disney+ YA (Clouds) with no Disney on the company line: Justin
+		// Baldoni's shingle, not an independent film.
+		'wayfarer',
+		// Universal comedy (Real Men) with no Universal on the company line:
+		// Martin Bregman's shingle, not an independent film.
+		'martin bregman',
 	);
 	$words = array( 'mgm', 'orion', 'disney', 'rko', 'universal' );
 	foreach ( $words as $word ) {

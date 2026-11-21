@@ -932,6 +932,507 @@ if ( $action === 'backfill' ) {
 	return;
 }
 
+if ( $action === 'hub-score' ) {
+	if ( ! function_exists( 'abh_taste_fold_contributions' ) ) {
+		echo "\nABH_JSON:" . wp_json_encode( array( 'error' => 'Fold is unavailable.' ) ) . "\n";
+		return;
+	}
+	$hub  = abh_taste_fold_contributions( array( 10, 10, 10, 10, 10, 10 ) );
+	$spec = abh_taste_fold_contributions( array( 20 ) );
+	echo "\nABH_JSON:" . wp_json_encode(
+		array(
+			'ok'   => true,
+			'hub'  => $hub,
+			'spec' => $spec,
+		)
+	) . "\n";
+	return;
+}
+
+if ( $action === 'studio-homepage' ) {
+	// A US English film at $10M with no major on the company line used to
+	// walk into Picks as an American independent. The Book of Henry is that
+	// shape: Sidney Kimmel / Double Nickel, Focus Features on the homepage.
+	// Fixtures, not catalog ids, so the assertion is the gate and not a slug
+	// that a later unpublish would break.
+	$poster = '/taste-probe.jpg';
+	$studio = abh_taste_test_film( '9900301', 'Studio Homepage Probe', 'Drama, Thriller', 'Probe Director', 2017, $poster, '' );
+	$pickup = abh_taste_test_film( '9900302', 'Focus Pickup Probe', 'Comedy', 'Probe Director', 2001, $poster, '' );
+	$indie  = abh_taste_test_film( '9900303', 'Shingle Budget Probe', 'Crime, Drama', 'Probe Director', 1990, $poster, '' );
+	$label  = abh_taste_test_film( '9900304', 'Focus Company Probe', 'Drama', 'Probe Director', 2010, $poster, '' );
+	$clouds = abh_taste_test_film( '9900305', 'Wayfarer Streamer Probe', 'Music, Drama', 'Probe Director', 2020, $poster, '' );
+	$queen  = abh_taste_test_film( '9900306', 'Family Telefilm Probe', 'Adventure, Family, Fantasy, Science Fiction, TV Movie', 'Probe Director', 2002, $poster, '' );
+	$pbs    = abh_taste_test_film( '9900307', 'PBS Telefilm Probe', 'Science Fiction, Fantasy, Drama, Thriller, TV Movie', 'Probe Director', 1980, $poster, '' );
+	$witch  = abh_taste_test_film( '9900308', 'Hallmark Mystery Probe', 'TV Movie, Mystery, Crime, Drama', 'Probe Director', 2022, $poster, '' );
+	$bregman = abh_taste_test_film( '9900309', 'Bregman Shingle Probe', 'Comedy, Science Fiction, Action', 'Probe Director', 1987, $poster, '' );
+	$marvista = abh_taste_test_film( '9900310', 'MarVista Romcom Probe', 'Comedy, Romance', 'Probe Director', 2023, $poster, '' );
+	$front   = abh_taste_test_film( '9900311', 'Front Street Telefilm Probe', 'Romance, TV Movie, Comedy', 'Probe Director', 2015, $poster, '' );
+	$jackass = abh_taste_test_film( '9900312', 'Jackass Lost Tapes Probe', 'Comedy, Documentary', 'Probe Director', 2009, $poster, '' );
+	$qanda  = abh_taste_test_film( '9900313', 'Sold Out: A Threevening with Probe', 'Comedy, Documentary', 'Probe Director', 2008, $poster, '' );
+	$luck   = abh_taste_test_film( '9900314', 'Comedy Doc Probe', 'Comedy, Documentary', 'Probe Director', 2015, $poster, '' );
+	$nitro  = abh_taste_test_film( '9900315', 'Nitro Circus Movie Probe', 'Action, Comedy, Documentary', 'Probe Director', 2012, $poster, '' );
+	$hit    = abh_taste_test_film( '9900316', 'Vestron Hit Probe', 'Drama, Music, Romance', 'Probe Director', 1987, $poster, '' );
+	$yokai  = abh_taste_test_film( '9900317', 'Yo-kai Watch Probe Movie', 'Action, Animation, Adventure, Comedy, Family, Fantasy', 'Probe Director', 2014, $poster, '' );
+	$stage6 = abh_taste_test_film( '9900318', 'Center Stage: Turn It Up Probe', 'Drama, Music, Romance', 'Probe Director', 2008, $poster, '' );
+	if ( ! $studio || ! $pickup || ! $indie || ! $label || ! $clouds || ! $queen || ! $pbs || ! $witch || ! $bregman || ! $marvista || ! $front || ! $jackass || ! $qanda || ! $luck || ! $nitro || ! $hit || ! $yokai || ! $stage6 ) {
+		echo "\nABH_JSON:" . wp_json_encode( array( 'error' => 'Could not create the studio-homepage fixtures.' ) ) . "\n";
+		return;
+	}
+	update_option(
+		'abh_taste_test_fixture',
+		array_merge( abh_taste_test_fixture_ids(), array( $studio, $pickup, $indie, $label, $clouds, $queen, $pbs, $witch, $bregman, $marvista, $front, $jackass, $qanda, $luck, $nitro, $hit, $yokai, $stage6 ) ),
+		false
+	);
+	$dress = static function ( $id, $budget, $home, $companies, $genres = null, $keywords = null ) {
+		update_post_meta( $id, 'cf_origin_country', 'US' );
+		update_post_meta( $id, 'cf_production_countries', 'United States of America' );
+		update_post_meta( $id, 'cf_original_language', 'en' );
+		update_post_meta( $id, 'cf_budget', (string) $budget );
+		update_post_meta( $id, 'cf_homepage', $home );
+		update_post_meta( $id, 'cf_production_companies', $companies );
+		update_post_meta( $id, 'cf_vote_count', '1400' );
+		update_post_meta( $id, 'cf_keywords', $keywords !== null ? $keywords : 'Parent Child Relationship' );
+		if ( $genres !== null ) {
+			update_post_meta( $id, 'cf_genres', $genres );
+		}
+	};
+	$dress( $studio, 10000000, 'http://www.focusfeatures.com/thebookofhenry', 'Sidney Kimmel Entertainment, Double Nickel Entertainment' );
+	$dress( $pickup, 5000000, 'https://www.focusfeatures.com/wet-hot-american-summer', 'Eureka Pictures, North Coast Group' );
+	$dress( $indie, 14000000, '', 'Circle Films' );
+	$dress( $label, 8000000, 'http://www.scsomewhere.com/', 'Focus Features, American Zoetrope' );
+	$dress( $clouds, 0, '', 'Mad Chance, La Scala Films, Wayfarer Studios' );
+	$dress( $queen, 0, '', '', 'Adventure, Family, Fantasy, Science Fiction, TV Movie', 'Fairy Tale' );
+	$dress( $pbs, 0, '', 'THIRTEEN, Taurus Film, PBS', 'Science Fiction, Fantasy, Drama, Thriller, TV Movie', '' );
+	$dress( $witch, 0, 'https://www.hallmarkmoviesandmysteries.com/the-good-witchs-wonder', '', 'TV Movie, Mystery, Crime, Drama', '' );
+	$dress( $bregman, 0, '', 'Martin Bregman Productions', 'Comedy, Science Fiction, Action', '' );
+	$dress( $marvista, 0, 'https://vix.com/detail/video-4442371', 'MarVista Entertainment', 'Comedy, Romance', '' );
+	$dress( $front, 0, '', 'Front Street Pictures', 'Romance, TV Movie, Comedy', '' );
+	$dress( $jackass, 0, '', 'MTV Films', 'Comedy, Documentary', 'Stunt' );
+	$dress( $qanda, 0, '', 'View Askew Productions', 'Comedy, Documentary', '' );
+	update_post_meta( $qanda, 'cf_overview', 'Kevin Smith brings his famous and infamous Q&A back to his hometown.' );
+	update_post_meta( $qanda, 'cf_collection_name', 'An Evening with Kevin Smith Collection' );
+	$dress( $luck, 0, '', 'Type 55 Films', 'Comedy, Documentary', '' );
+	update_post_meta( $luck, 'cf_overview', 'A portrait of a comedian who became an activist.' );
+	$dress( $nitro, 0, 'http://nitrocircus.com/go/the-nitro-circus-3d-movie/', 'Arc Entertainment', 'Action, Comedy, Documentary', 'Stunt, Motocross, Mayhem' );
+	$dress( $hit, 6000000, '', 'Great American Films Limited Partnership, Vestron Pictures', 'Drama, Music, Romance', 'Hotel, Dancing, Coming Of Age' );
+	update_post_meta( $hit, 'cf_vote_count', '6771' );
+	update_post_meta( $hit, 'cf_revenue', '214577242' );
+	update_post_meta( $yokai, 'cf_origin_country', 'JP' );
+	update_post_meta( $yokai, 'cf_production_countries', 'Japan' );
+	update_post_meta( $yokai, 'cf_original_language', 'ja' );
+	update_post_meta( $yokai, 'cf_production_companies', 'OLM, LEVEL5' );
+	update_post_meta( $yokai, 'cf_genres', 'Action, Animation, Adventure, Comedy, Family, Fantasy' );
+	update_post_meta( $yokai, 'cf_keywords', 'Supernatural, Time Travel, Based On Video Game, Youkai, Anime' );
+	update_post_meta( $yokai, 'cf_vote_count', '75' );
+	update_post_meta( $yokai, 'cf_revenue', '99481307' );
+	$dress( $stage6, 0, '', 'Stage 6 Films, Laurence Mark Productions', 'Drama, Music, Romance', 'Ballet, Dancing' );
+	update_post_meta( $stage6, 'cf_collection_name', 'Center Stage Collection' );
+	update_post_meta( $stage6, 'cf_vote_count', '204' );
+	update_post_meta( $stage6, 'cf_revenue', '0' );
+
+	$facts = array(
+		'ok'            => true,
+		'studio_fits'   => function_exists( 'abh_taste_fits_site' ) && abh_taste_fits_site( $studio ),
+		'studio_major'  => function_exists( 'abh_taste_has_major_studio' ) && abh_taste_has_major_studio( $studio ),
+		'pickup_fits'   => function_exists( 'abh_taste_fits_site' ) && abh_taste_fits_site( $pickup ),
+		'indie_fits'    => function_exists( 'abh_taste_fits_site' ) && abh_taste_fits_site( $indie ),
+		'label_fits'    => function_exists( 'abh_taste_fits_site' ) && abh_taste_fits_site( $label ),
+		'label_major'   => function_exists( 'abh_taste_has_major_studio' ) && abh_taste_has_major_studio( $label ),
+		'clouds_fits'   => function_exists( 'abh_taste_fits_site' ) && abh_taste_fits_site( $clouds ),
+		'clouds_major'  => function_exists( 'abh_taste_has_major_studio' ) && abh_taste_has_major_studio( $clouds ),
+		'queen_fits'    => function_exists( 'abh_taste_fits_site' ) && abh_taste_fits_site( $queen ),
+		'queen_tv'      => function_exists( 'abh_taste_is_tv_centered' ) && abh_taste_is_tv_centered( $queen ),
+		'pbs_fits'      => function_exists( 'abh_taste_fits_site' ) && abh_taste_fits_site( $pbs ),
+		'witch_fits'    => function_exists( 'abh_taste_fits_site' ) && abh_taste_fits_site( $witch ),
+		'witch_tv'      => function_exists( 'abh_taste_is_tv_centered' ) && abh_taste_is_tv_centered( $witch ),
+		'bregman_fits'  => function_exists( 'abh_taste_fits_site' ) && abh_taste_fits_site( $bregman ),
+		'bregman_major' => function_exists( 'abh_taste_has_major_studio' ) && abh_taste_has_major_studio( $bregman ),
+		'marvista_fits' => function_exists( 'abh_taste_fits_site' ) && abh_taste_fits_site( $marvista ),
+		'marvista_tv'   => function_exists( 'abh_taste_is_tv_centered' ) && abh_taste_is_tv_centered( $marvista ),
+		'front_fits'    => function_exists( 'abh_taste_fits_site' ) && abh_taste_fits_site( $front ),
+		'front_tv'      => function_exists( 'abh_taste_is_tv_centered' ) && abh_taste_is_tv_centered( $front ),
+		'jackass_fits'  => function_exists( 'abh_taste_fits_site' ) && abh_taste_fits_site( $jackass ),
+		'jackass_tv'    => function_exists( 'abh_taste_is_tv_centered' ) && abh_taste_is_tv_centered( $jackass ),
+		'jackass_fr'    => function_exists( 'abh_taste_is_major_franchise' ) && abh_taste_is_major_franchise( $jackass ),
+		'qanda_fits'    => function_exists( 'abh_taste_fits_site' ) && abh_taste_fits_site( $qanda ),
+		'qanda_event'   => function_exists( 'abh_taste_is_event_recording' ) && abh_taste_is_event_recording( $qanda ),
+		'luck_fits'     => function_exists( 'abh_taste_fits_site' ) && abh_taste_fits_site( $luck ),
+		'luck_event'    => function_exists( 'abh_taste_is_event_recording' ) && abh_taste_is_event_recording( $luck ),
+		'nitro_fits'    => function_exists( 'abh_taste_fits_site' ) && abh_taste_fits_site( $nitro ),
+		'nitro_event'   => function_exists( 'abh_taste_is_event_recording' ) && abh_taste_is_event_recording( $nitro ),
+		'nitro_fr'      => function_exists( 'abh_taste_is_major_franchise' ) && abh_taste_is_major_franchise( $nitro ),
+		'hit_fits'      => function_exists( 'abh_taste_fits_site' ) && abh_taste_fits_site( $hit ),
+		'hit_indie'     => function_exists( 'abh_taste_is_american_indie' ) && abh_taste_is_american_indie( $hit ),
+		'hit_box'       => function_exists( 'abh_taste_is_box_office_hit' ) && abh_taste_is_box_office_hit( $hit ),
+		'yokai_fits'    => function_exists( 'abh_taste_fits_site' ) && abh_taste_fits_site( $yokai ),
+		'yokai_kids'    => function_exists( 'abh_taste_is_kids_franchise' ) && abh_taste_is_kids_franchise( $yokai ),
+		'yokai_fr'      => function_exists( 'abh_taste_is_major_franchise' ) && abh_taste_is_major_franchise( $yokai ),
+		'stage6_fits'   => function_exists( 'abh_taste_fits_site' ) && abh_taste_fits_site( $stage6 ),
+		'stage6_major'  => function_exists( 'abh_taste_has_major_studio' ) && abh_taste_has_major_studio( $stage6 ),
+		'stage6_indie'  => function_exists( 'abh_taste_is_american_indie' ) && abh_taste_is_american_indie( $stage6 ),
+		'stage6_follow' => function_exists( 'abh_taste_is_series_followup' ) && abh_taste_is_series_followup( $stage6 ),
+	);
+
+	foreach ( array( $studio, $pickup, $indie, $label, $clouds, $queen, $pbs, $witch, $bregman, $marvista, $front, $jackass, $qanda, $luck, $nitro, $hit, $yokai, $stage6 ) as $fixture_id ) {
+		if ( get_post( (int) $fixture_id ) ) {
+			wp_delete_post( (int) $fixture_id, true );
+		}
+	}
+	update_option(
+		'abh_taste_test_fixture',
+		array_values(
+			array_diff( abh_taste_test_fixture_ids(), array( $studio, $pickup, $indie, $label, $clouds, $queen, $pbs, $witch, $bregman, $marvista, $front, $jackass, $qanda, $luck, $nitro, $hit, $yokai, $stage6 ) )
+		),
+		false
+	);
+
+	echo "\nABH_JSON:" . wp_json_encode( $facts ) . "\n";
+	return;
+}
+
+if ( $action === 'picks-anime-tv' ) {
+	$poster = '/taste-probe.jpg';
+	$recut  = abh_taste_test_film( '9900320', 'Shonen Recut Arc Probe', 'Animation, Action, Fantasy', 'Probe Director', 2021, $poster, '' );
+	$tent   = abh_taste_test_film( '9900321', 'Shonen Tentpole Probe', 'Animation, Action, Fantasy', 'Probe Director', 2025, $poster, '' );
+	$side   = abh_taste_test_film( '9900322', 'Naruto the Movie: Crescent Probe', 'Adventure, Animation, Action', 'Probe Director', 2006, $poster, '' );
+	$holic  = abh_taste_test_film( '9900323', 'xxxHOLiC The Movie: Midsummer Probe', 'Animation, Comedy, Drama, Mystery, Fantasy', 'Probe Director', 2005, $poster, '' );
+	$orig   = abh_taste_test_film( '9900324', 'Original Anime Probe', 'Animation, Drama, Thriller', 'Probe Director', 1997, $poster, '' );
+	$seed   = abh_taste_test_film( '9900325', 'Appleseed Alpha Probe', 'Animation, Science Fiction, Action', 'Probe Director', 2014, $poster, '' );
+	$bungo  = abh_taste_test_film( '9900326', 'Bungo Stray Dogs: Dead Apple Probe', 'Animation, Action, Comedy, Mystery', 'Probe Director', 2018, $poster, '' );
+	if ( ! $recut || ! $tent || ! $side || ! $holic || ! $orig || ! $seed || ! $bungo ) {
+		echo "\nABH_JSON:" . wp_json_encode( array( 'error' => 'Could not create the picks-anime-tv fixtures.' ) ) . "\n";
+		return;
+	}
+	$japan = static function ( $id ) {
+		update_post_meta( $id, 'cf_origin_country', 'JP' );
+		update_post_meta( $id, 'cf_production_countries', 'Japan' );
+		update_post_meta( $id, 'cf_original_language', 'ja' );
+		update_post_meta( $id, 'cf_vote_count', '400' );
+		update_post_meta( $id, 'cf_budget', '0' );
+		update_post_meta( $id, 'cf_revenue', '0' );
+	};
+	foreach ( array( $recut, $tent, $side, $holic, $orig, $seed, $bungo ) as $fid ) {
+		$japan( $fid );
+	}
+	update_post_meta( $recut, 'cf_production_companies', 'ufotable' );
+	update_post_meta( $recut, 'cf_keywords', 'Compilation, Based On Manga, Edited From Tv Series, Shounen, Anime' );
+	update_post_meta( $recut, 'cf_collection_name', 'Demon Slayer: Kimetsu no Yaiba (Compilation) Collection' );
+	update_post_meta( $recut, 'cf_overview', 'The special consists of the 15-21 episodes of season one.' );
+	update_post_meta( $tent, 'cf_production_companies', 'ufotable, Aniplex, Shueisha' );
+	update_post_meta( $tent, 'cf_keywords', 'Sequel, Based On Manga, Shounen, Anime' );
+	update_post_meta( $tent, 'cf_collection_name', 'Demon Slayer: Kimetsu no Yaiba Collection' );
+	update_post_meta( $tent, 'cf_vote_count', '2385' );
+	update_post_meta( $tent, 'cf_budget', '20000000' );
+	update_post_meta( $tent, 'cf_revenue', '793594078' );
+	update_post_meta( $side, 'cf_production_companies', 'Pierrot, TV Tokyo, Shueisha, Aniplex' );
+	update_post_meta( $side, 'cf_keywords', 'Ninja, Shounen, Anime' );
+	update_post_meta( $side, 'cf_collection_name', 'Naruto Collection' );
+	update_post_meta( $holic, 'cf_production_companies', 'Production I.G, Kodansha' );
+	update_post_meta( $holic, 'cf_keywords', 'Supernatural, Based On Manga, Adult Animation, Anime' );
+	update_post_meta( $orig, 'cf_production_companies', 'Madhouse' );
+	update_post_meta( $orig, 'cf_keywords', 'Psychological, Anime' );
+	update_post_meta( $seed, 'cf_production_companies', 'Stage 6 Films, Sola Digital Arts' );
+	update_post_meta( $seed, 'cf_keywords', 'Cyberpunk, Adult Animation, Anime' );
+	update_post_meta( $seed, 'cf_collection_name', 'Appleseed Collection' );
+	update_post_meta( $bungo, 'cf_production_companies', 'BONES, KADOKAWA, WOWOW' );
+	update_post_meta( $bungo, 'cf_keywords', 'Based On Manga, Seinen, Anime' );
+	update_post_meta( $bungo, 'cf_collection_name', 'Bungo Stray Dogs Collection' );
+
+	$facts = array(
+		'ok'         => true,
+		'recut_tv'   => function_exists( 'abh_taste_is_tv_centered' ) && abh_taste_is_tv_centered( $recut ),
+		'recut_fr'   => function_exists( 'abh_taste_is_major_franchise' ) && abh_taste_is_major_franchise( $recut ),
+		'recut_fits' => function_exists( 'abh_taste_fits_site' ) && abh_taste_fits_site( $recut ),
+		'tent_hit'   => function_exists( 'abh_taste_is_box_office_hit' ) && abh_taste_is_box_office_hit( $tent ),
+		'tent_fr'    => function_exists( 'abh_taste_is_major_franchise' ) && abh_taste_is_major_franchise( $tent ),
+		'tent_fits'  => function_exists( 'abh_taste_fits_site' ) && abh_taste_fits_site( $tent ),
+		'side_tv'    => function_exists( 'abh_taste_is_tv_centered' ) && abh_taste_is_tv_centered( $side ),
+		'side_fr'    => function_exists( 'abh_taste_is_major_franchise' ) && abh_taste_is_major_franchise( $side ),
+		'side_fits'  => function_exists( 'abh_taste_fits_site' ) && abh_taste_fits_site( $side ),
+		'holic_tv'   => function_exists( 'abh_taste_is_tv_centered' ) && abh_taste_is_tv_centered( $holic ),
+		'holic_fits' => function_exists( 'abh_taste_fits_site' ) && abh_taste_fits_site( $holic ),
+		'orig_tv'    => function_exists( 'abh_taste_is_tv_centered' ) && abh_taste_is_tv_centered( $orig ),
+		'orig_fr'    => function_exists( 'abh_taste_is_major_franchise' ) && abh_taste_is_major_franchise( $orig ),
+		'orig_fits'    => function_exists( 'abh_taste_fits_site' ) && abh_taste_fits_site( $orig ),
+		'seed_follow'  => function_exists( 'abh_taste_is_series_followup' ) && abh_taste_is_series_followup( $seed ),
+		'seed_studio'  => function_exists( 'abh_taste_has_major_studio' ) && abh_taste_has_major_studio( $seed ),
+		'seed_fits'    => function_exists( 'abh_taste_fits_site' ) && abh_taste_fits_site( $seed ),
+		'bungo_follow' => function_exists( 'abh_taste_is_series_followup' ) && abh_taste_is_series_followup( $bungo ),
+		'bungo_tv'     => function_exists( 'abh_taste_is_tv_centered' ) && abh_taste_is_tv_centered( $bungo ),
+		'bungo_fits'   => function_exists( 'abh_taste_fits_site' ) && abh_taste_fits_site( $bungo ),
+	);
+
+	foreach ( array( $recut, $tent, $side, $holic, $orig, $seed, $bungo ) as $fid ) {
+		if ( get_post( (int) $fid ) ) {
+			wp_delete_post( (int) $fid, true );
+		}
+	}
+
+	echo "\nABH_JSON:" . wp_json_encode( $facts ) . "\n";
+	return;
+}
+
+if ( $action === 'picks-opera' ) {
+	$poster = '/taste-probe.jpg';
+	$met    = abh_taste_test_film( '9900327', 'Lucia Probe di Lammermoor', 'Drama, Music', 'Probe Director', 2009, $poster, '' );
+	$film   = abh_taste_test_film( '9900328', 'Magic Flute Narrative Probe', 'Drama, Music, Fantasy', 'Probe Director', 1975, $poster, '' );
+	if ( ! $met || ! $film ) {
+		echo "\nABH_JSON:" . wp_json_encode( array( 'error' => 'Could not create the picks-opera fixtures.' ) ) . "\n";
+		return;
+	}
+	update_post_meta( $met, 'cf_origin_country', 'US' );
+	update_post_meta( $met, 'cf_production_countries', 'United States of America' );
+	update_post_meta( $met, 'cf_original_language', 'it' );
+	update_post_meta( $met, 'cf_production_companies', 'The Metropolitan Opera' );
+	update_post_meta( $met, 'cf_homepage', 'https://www.metopera.org/season/on-demand/opera/?upc=811357012314' );
+	update_post_meta( $met, 'cf_keywords', 'Opera, Opera Live Performance, The Metropolitan Opera' );
+	update_post_meta( $met, 'cf_vote_count', '2' );
+	update_post_meta( $film, 'cf_origin_country', 'SE' );
+	update_post_meta( $film, 'cf_production_countries', 'Sweden' );
+	update_post_meta( $film, 'cf_original_language', 'sv' );
+	update_post_meta( $film, 'cf_production_companies', 'Svensk Filmindustri' );
+	update_post_meta( $film, 'cf_keywords', 'Opera, Fairy Tale' );
+	update_post_meta( $film, 'cf_vote_count', '400' );
+	$facts = array(
+		'ok'         => true,
+		'met_event'  => function_exists( 'abh_taste_is_event_recording' ) && abh_taste_is_event_recording( $met ),
+		'met_indie'  => function_exists( 'abh_taste_is_american_indie' ) && abh_taste_is_american_indie( $met ),
+		'met_fits'   => function_exists( 'abh_taste_fits_site' ) && abh_taste_fits_site( $met ),
+		'film_event' => function_exists( 'abh_taste_is_event_recording' ) && abh_taste_is_event_recording( $film ),
+		'film_fits'  => function_exists( 'abh_taste_fits_site' ) && abh_taste_fits_site( $film ),
+	);
+	foreach ( array( $met, $film ) as $fid ) {
+		if ( get_post( (int) $fid ) ) {
+			wp_delete_post( (int) $fid, true );
+		}
+	}
+	echo "\nABH_JSON:" . wp_json_encode( $facts ) . "\n";
+	return;
+}
+
+if ( $action === 'picks-streamer' ) {
+	$poster = '/taste-probe.jpg';
+	$ace    = abh_taste_test_film( '9900329', 'ACE Netflix Romance Probe', 'Romance, Drama', 'Probe Director', 2022, $poster, '' );
+	$yellow = abh_taste_test_film( '9900330', 'Yellow Mirror Probe', 'Animation, Comedy, Science Fiction', 'Probe Director', 2026, $poster, '' );
+	$short  = abh_taste_test_film( '9900331', 'US Short With Disc Probe', 'Drama', 'Probe Director', 2019, $poster, '' );
+	$indie  = abh_taste_test_film( '9900332', 'US Indie Romance Probe', 'Romance, Drama', 'Probe Director', 1994, $poster, '' );
+	if ( ! $ace || ! $yellow || ! $short || ! $indie ) {
+		echo "\nABH_JSON:" . wp_json_encode( array( 'error' => 'Could not create the picks-streamer fixtures.' ) ) . "\n";
+		return;
+	}
+	$us = static function ( $id, $companies, $home, $runtime, $votes ) {
+		update_post_meta( $id, 'cf_origin_country', 'US' );
+		update_post_meta( $id, 'cf_production_countries', 'United States of America' );
+		update_post_meta( $id, 'cf_original_language', 'en' );
+		update_post_meta( $id, 'cf_production_companies', $companies );
+		update_post_meta( $id, 'cf_homepage', $home );
+		update_post_meta( $id, 'cf_runtime', (string) $runtime );
+		update_post_meta( $id, 'cf_vote_count', (string) $votes );
+		update_post_meta( $id, 'cf_budget', '0' );
+		update_post_meta( $id, 'cf_revenue', '0' );
+	};
+	$us( $ace, 'ACE Entertainment', 'https://www.netflix.com/title/81504320', 83, 277 );
+	update_post_meta( $ace, 'cf_keywords', 'Based On Novel Or Book' );
+	$us( $yellow, 'Gracie Films, 20th Television Animation', 'https://www.disneyplus.com/browse/entity-b85428e1-f670-4270-96d3-4d0e186336e6', 27, 73 );
+	update_post_meta( $yellow, 'cf_overview', 'The Simpsons struggle to find the light in two dark tales.' );
+	$us( $short, 'Circle Films', '', 27, 40 );
+	$us( $indie, 'Circle Films', '', 95, 1400 );
+	update_post_meta( $indie, 'cf_keywords', 'Parent Child Relationship' );
+	$disc = wp_insert_post(
+		array(
+			'post_type'   => 'abh_disc',
+			'post_status' => 'publish',
+			'post_title'  => 'US Short Probe Disc',
+			'post_parent' => $short,
+		),
+		true
+	);
+	$disc_id = ( ! is_wp_error( $disc ) && $disc ) ? (int) $disc : 0;
+	$yellow_disc = wp_insert_post(
+		array(
+			'post_type'   => 'abh_disc',
+			'post_status' => 'publish',
+			'post_title'  => 'Yellow Mirror Probe Disc',
+			'post_parent' => $yellow,
+		),
+		true
+	);
+	$yellow_disc_id = ( ! is_wp_error( $yellow_disc ) && $yellow_disc ) ? (int) $yellow_disc : 0;
+
+	$facts = array(
+		'ok'           => true,
+		'ace_tv'       => function_exists( 'abh_taste_is_tv_centered' ) && abh_taste_is_tv_centered( $ace ),
+		'ace_indie'    => function_exists( 'abh_taste_is_american_indie' ) && abh_taste_is_american_indie( $ace ),
+		'ace_fits'     => function_exists( 'abh_taste_fits_site' ) && abh_taste_fits_site( $ace ),
+		'yellow_tv'    => function_exists( 'abh_taste_is_tv_centered' ) && abh_taste_is_tv_centered( $yellow ),
+		'yellow_fr'    => function_exists( 'abh_taste_is_major_franchise' ) && abh_taste_is_major_franchise( $yellow ),
+		'yellow_short' => function_exists( 'abh_taste_is_short' ) && abh_taste_is_short( $yellow ),
+		'yellow_watch' => function_exists( 'abh_taste_has_watch_path' ) && abh_taste_has_watch_path( $yellow ),
+		'yellow_indie' => function_exists( 'abh_taste_is_american_indie' ) && abh_taste_is_american_indie( $yellow ),
+		'yellow_fits'  => function_exists( 'abh_taste_fits_site' ) && abh_taste_fits_site( $yellow ),
+		'short_watch'  => function_exists( 'abh_taste_has_watch_path' ) && abh_taste_has_watch_path( $short ),
+		'short_tv'     => function_exists( 'abh_taste_is_tv_centered' ) && abh_taste_is_tv_centered( $short ),
+		'short_indie'  => function_exists( 'abh_taste_is_american_indie' ) && abh_taste_is_american_indie( $short ),
+		'short_fits'   => function_exists( 'abh_taste_fits_site' ) && abh_taste_fits_site( $short ),
+		'indie_tv'     => function_exists( 'abh_taste_is_tv_centered' ) && abh_taste_is_tv_centered( $indie ),
+		'indie_short'  => function_exists( 'abh_taste_is_short' ) && abh_taste_is_short( $indie ),
+		'indie_fits'   => function_exists( 'abh_taste_fits_site' ) && abh_taste_fits_site( $indie ),
+	);
+
+	foreach ( array( $disc_id, $yellow_disc_id, $ace, $yellow, $short, $indie ) as $fid ) {
+		if ( $fid > 0 && get_post( (int) $fid ) ) {
+			wp_delete_post( (int) $fid, true );
+		}
+	}
+
+	echo "\nABH_JSON:" . wp_json_encode( $facts ) . "\n";
+	return;
+}
+
+if ( $action === 'picks-reject' ) {
+	$poster = '/taste-probe.jpg';
+	$id     = abh_taste_test_film( '9900319', 'Picks Reject Probe', 'Drama', 'Probe Director', 1994, $poster, '' );
+	if ( ! $id ) {
+		echo "\nABH_JSON:" . wp_json_encode( array( 'error' => 'Could not create the picks-reject fixture.' ) ) . "\n";
+		return;
+	}
+	update_post_meta( $id, 'cf_tmdb_id', '9900319' );
+	update_post_meta( $id, 'cf_origin_country', 'US' );
+	update_post_meta( $id, 'cf_production_countries', 'United States of America' );
+	update_post_meta( $id, 'cf_original_language', 'en' );
+	update_post_meta( $id, 'cf_budget', '14000000' );
+	update_post_meta( $id, 'cf_homepage', '' );
+	update_post_meta( $id, 'cf_production_companies', 'Circle Films' );
+	update_post_meta( $id, 'cf_vote_count', '1400' );
+	update_post_meta( $id, 'cf_keywords', 'Parent Child Relationship' );
+
+	$forget = static function ( $movie_id, $tmdb ) {
+		if ( function_exists( 'abh_picks_restore_movie' ) ) {
+			abh_picks_restore_movie( $movie_id, $tmdb );
+		}
+		$log = array();
+		foreach ( (array) get_option( 'abh_picks_reject_log', array() ) as $row ) {
+			if ( ! is_array( $row ) ) {
+				continue;
+			}
+			$row_id   = isset( $row['movie_id'] ) ? (int) $row['movie_id'] : 0;
+			$row_tmdb = isset( $row['tmdb'] ) ? (string) $row['tmdb'] : '';
+			if ( $row_id === (int) $movie_id || $row_tmdb === (string) $tmdb ) {
+				continue;
+			}
+			$log[] = $row;
+		}
+		update_option( 'abh_picks_reject_log', $log, false );
+		if ( get_post( (int) $movie_id ) ) {
+			wp_delete_post( (int) $movie_id, true );
+		}
+	};
+
+	if ( ! function_exists( 'abh_picks_reject_movie' ) || ! function_exists( 'abh_picks_is_rejected' ) ) {
+		$forget( $id, '9900319' );
+		echo "\nABH_JSON:" . wp_json_encode( array( 'error' => 'Picks reject helpers are missing.' ) ) . "\n";
+		return;
+	}
+
+	$before = function_exists( 'abh_taste_fits_site' ) && abh_taste_fits_site( $id );
+	$row    = abh_picks_reject_movie( $id, '9900319', array( 'reason' => 'Because you loved a fixture.' ) );
+	$copy   = function_exists( 'abh_picks_reject_copy_text' ) ? abh_picks_reject_copy_text() : '';
+	abh_picks_triage_movie( $id, '9900319', true );
+	$facts  = array(
+		'ok'             => true,
+		'before_fits'    => $before,
+		'rejected'       => abh_picks_is_rejected( $id ),
+		'after_fits'     => function_exists( 'abh_taste_fits_site' ) && abh_taste_fits_site( $id ),
+		'line'           => is_array( $row ) && function_exists( 'abh_picks_reject_line' ) ? abh_picks_reject_line( $row ) : '',
+		'copy_has'       => strpos( $copy, 'tmdb=9900319' ) !== false,
+		'copy_after'     => strpos( (string) abh_picks_reject_copy_text(), 'tmdb=9900319' ) !== false,
+		'triaged_out'    => abh_picks_is_rejected( $id ),
+		'restored_fits'  => false,
+		'still_rejected' => true,
+	);
+	abh_picks_restore_movie( $id, '9900319' );
+	$facts['restored_fits']  = function_exists( 'abh_taste_fits_site' ) && abh_taste_fits_site( $id );
+	$facts['still_rejected'] = abh_picks_is_rejected( $id );
+	$forget( $id, '9900319' );
+
+	echo "\nABH_JSON:" . wp_json_encode( $facts ) . "\n";
+	return;
+}
+
+if ( $action === 'us-indie-mix' ) {
+	$pool = get_posts(
+		array(
+			'post_type'      => 'movie',
+			'post_status'    => 'publish',
+			'fields'         => 'ids',
+			'posts_per_page' => 800,
+			'no_found_rows'  => true,
+		)
+	);
+	$intl  = array();
+	$indie = function_exists( 'abh_taste_american_indie_catalog_ids' )
+		? array_map( 'intval', (array) abh_taste_american_indie_catalog_ids() )
+		: array();
+	$later = 0;
+	foreach ( $indie as $id ) {
+		$year = function_exists( 'abh_taste_release_year' ) ? abh_taste_release_year( $id ) : (int) get_post_meta( $id, 'cf_release_year', true );
+		if ( $year >= 2006 ) {
+			$later = $id;
+			break;
+		}
+	}
+	foreach ( (array) $pool as $id ) {
+		$id = (int) $id;
+		if ( $id < 1 || ! function_exists( 'abh_taste_fits_site' ) || ! abh_taste_fits_site( $id ) || ! abh_taste_page_has_face( $id ) ) {
+			continue;
+		}
+		if ( function_exists( 'abh_taste_is_american_indie' ) && abh_taste_is_american_indie( $id ) ) {
+			continue;
+		}
+		if ( count( $intl ) < 12 && function_exists( 'abh_taste_item_flavor' ) && 'international' === abh_taste_item_flavor( $id ) ) {
+			$intl[] = $id;
+		}
+		if ( count( $intl ) >= 12 ) {
+			break;
+		}
+	}
+	$row = array();
+	foreach ( $intl as $id ) {
+		$item = abh_taste_item_payload( $id, 0, array() );
+		if ( $item ) {
+			$row[] = $item;
+		}
+	}
+	$mixed = function_exists( 'abh_taste_ensure_american_indie' )
+		? abh_taste_ensure_american_indie( $row, 6, 2, array(), isset( $row[1]['id'] ) ? (int) $row[1]['id'] : 0 )
+		: $row;
+	$count_us = static function ( $items, $from, $to ) {
+		$n = 0;
+		for ( $i = $from; $i < $to && $i < count( $items ); $i++ ) {
+			$id = function_exists( 'abh_taste_payload_id' ) ? abh_taste_payload_id( $items[ $i ] ) : 0;
+			if ( $id && function_exists( 'abh_taste_is_american_indie' ) && abh_taste_is_american_indie( $id ) ) {
+				$n++;
+			}
+		}
+		return $n;
+	};
+	$pin = isset( $row[1]['id'] ) ? (int) $row[1]['id'] : 0;
+	$held = $pin && isset( $mixed[1] ) && (int) ( isset( $mixed[1]['id'] ) ? $mixed[1]['id'] : 0 ) === $pin;
+	echo "\nABH_JSON:" . wp_json_encode(
+		array(
+			'ok'            => true,
+			'intl'          => count( $row ),
+			'catalog_indie' => count( $indie ),
+			'first6'        => $count_us( $mixed, 0, 6 ),
+			'second6'       => $count_us( $mixed, 6, 12 ),
+			'later_indie'   => $later > 0,
+			'later_year'    => $later > 0 ? (int) get_post_meta( $later, 'cf_release_year', true ) : 0,
+			'pin_held'      => $held,
+		)
+	) . "\n";
+	return;
+}
+
 if ( $action === 'cleanup' ) {
 	require_once ABSPATH . 'wp-admin/includes/user.php';
 	abh_taste_test_delete_fixtures();

@@ -63,6 +63,7 @@ function abh_test_cleanup_member( $user_id ) {
 	delete_user_meta( $user_id, 'abh_show_bio' );
 	delete_user_meta( $user_id, 'abh_profile_bio' );
 	delete_user_meta( $user_id, 'abh_profile_collage' );
+	delete_user_meta( $user_id, 'abh_stream_svcs' );
 }
 
 if ( $action === 'cleanup' ) {
@@ -302,6 +303,141 @@ if ( $action === 'treasure-filter' ) {
 			'disc_in_treasure'    => $disc_in_treasure,
 			'recent_on_shelf'     => $recent_on_shelf,
 			'recent_in_treasure'  => $recent_in_treasure,
+		)
+	) . "\n";
+	return;
+}
+
+if ( $action === 'picks-seen-skip' ) {
+	$login   = abh_test_env_text( 'ABH_TEST_LOGIN', 'abhplay1' );
+	$user_id = abh_test_member_by_login( $login );
+	if ( $user_id < 1 || ! function_exists( 'abh_shelf_picks_catalog_fill' ) || ! function_exists( 'abh_taste_mark_seen' ) ) {
+		echo "\nABH_JSON:" . wp_json_encode( array( 'error' => 'Home picks are unavailable.' ) ) . "\n";
+		return;
+	}
+	wp_set_current_user( $user_id );
+	$prev_seen = abh_taste_seen_ids( $user_id );
+	$probe     = 0;
+	foreach ( abh_test_movie_rows( 40 ) as $row ) {
+		$id = isset( $row->ID ) ? (int) $row->ID : 0;
+		if ( $id > 0 && ( ! function_exists( 'abh_taste_fits_site' ) || abh_taste_fits_site( $id ) ) ) {
+			$probe = $id;
+			break;
+		}
+	}
+	if ( $probe < 1 ) {
+		echo "\nABH_JSON:" . wp_json_encode( array( 'error' => 'Could not find a catalog film to mark seen.' ) ) . "\n";
+		return;
+	}
+	abh_taste_mark_seen( $user_id, array( $probe ) );
+	$blocked = array();
+	if ( function_exists( 'abh_taste_remember_seen_in' ) ) {
+		abh_taste_remember_seen_in( $user_id, $blocked );
+	}
+	$again = abh_shelf_picks_catalog_fill( $user_id, $blocked, 12 );
+	$ids     = array();
+	foreach ( (array) $again as $item ) {
+		$id = function_exists( 'abh_home_picks_item_id' ) ? abh_home_picks_item_id( $item ) : 0;
+		if ( $id > 0 ) {
+			$ids[] = $id;
+		}
+	}
+	if ( $prev_seen ) {
+		update_user_meta( $user_id, ABH_TASTE_SEEN_META, $prev_seen );
+	} else {
+		delete_user_meta( $user_id, ABH_TASTE_SEEN_META );
+	}
+
+	echo "\nABH_JSON:" . wp_json_encode(
+		array(
+			'ok'      => true,
+			'probe'   => $probe,
+			'skipped' => ! in_array( $probe, $ids, true ),
+			'held'    => ! empty( $blocked[ $probe ] ),
+		)
+	) . "\n";
+	return;
+}
+
+if ( $action === 'picks-roll' ) {
+	$login   = abh_test_env_text( 'ABH_TEST_LOGIN', 'abhplay1' );
+	$user_id = abh_test_member_by_login( $login );
+	if ( $user_id < 1 || ! function_exists( 'abh_home_picks_write' ) || ! function_exists( 'abh_home_picks_keep' ) ) {
+		echo "\nABH_JSON:" . wp_json_encode( array( 'error' => 'Home picks are unavailable.' ) ) . "\n";
+		return;
+	}
+	$keep      = abh_home_picks_keep();
+	$meta_key  = abh_home_picks_meta_key();
+	$prev_row  = get_user_meta( $user_id, $meta_key, true );
+	$prev_seen = function_exists( 'abh_taste_seen_ids' ) ? abh_taste_seen_ids( $user_id ) : array();
+	$tape      = static function ( $n ) {
+		return array(
+			'id'            => 910000 + (int) $n,
+			'movie_post_id' => 910000 + (int) $n,
+			'title'         => 'Roll ' . (int) $n,
+			'poster'        => 'https://example.test/p.jpg',
+		);
+	};
+	$ids = static function ( $items ) {
+		$out = array();
+		foreach ( (array) $items as $item ) {
+			$out[] = isset( $item['id'] ) ? (int) $item['id'] : 0;
+		}
+		return $out;
+	};
+	$extra = 12;
+	$row   = array();
+	for ( $i = 1; $i <= $keep + $extra; $i++ ) {
+		$row[] = $tape( $i );
+	}
+	abh_home_picks_write( $user_id, $row, $keep + $extra - 1 );
+	$end     = abh_home_picks_state( $user_id );
+	$end_ids = $ids( $end['items'] );
+	$seen    = function_exists( 'abh_taste_seen_ids' ) ? abh_taste_seen_ids( $user_id ) : array();
+	$front   = array();
+	for ( $i = 1; $i <= $extra; $i++ ) {
+		$front[] = 910000 + $i;
+	}
+	$dropped_seen = count( array_intersect( $front, $seen ) ) === count( $front );
+
+	$held = array();
+	for ( $i = 1; $i <= $keep; $i++ ) {
+		$held[] = $tape( $i );
+	}
+	abh_home_picks_write( $user_id, $held, $keep - 1 );
+	$more = array();
+	for ( $i = $keep + 1; $i <= $keep + $extra; $i++ ) {
+		$more[] = $tape( $i );
+	}
+	abh_home_picks_merge( $user_id, $more, $keep - 1 );
+	$merged     = abh_home_picks_state( $user_id );
+	$merged_ids = $ids( $merged['items'] );
+
+	if ( $prev_row ) {
+		update_user_meta( $user_id, $meta_key, $prev_row );
+	} else {
+		delete_user_meta( $user_id, $meta_key );
+	}
+	if ( function_exists( 'abh_taste_seen_ids' ) ) {
+		if ( $prev_seen ) {
+			update_user_meta( $user_id, ABH_TASTE_SEEN_META, $prev_seen );
+		} else {
+			delete_user_meta( $user_id, ABH_TASTE_SEEN_META );
+		}
+	}
+
+	echo "\nABH_JSON:" . wp_json_encode(
+		array(
+			'keep'            => $keep,
+			'end_count'       => count( $end_ids ),
+			'end_first'       => $end_ids ? $end_ids[0] : 0,
+			'end_last'        => $end_ids ? $end_ids[ count( $end_ids ) - 1 ] : 0,
+			'end_cursor'      => (int) $end['cursor'],
+			'dropped_seen'    => $dropped_seen,
+			'merge_count'     => count( $merged_ids ),
+			'merge_first'     => $merged_ids ? $merged_ids[0] : 0,
+			'merge_last'      => $merged_ids ? $merged_ids[ count( $merged_ids ) - 1 ] : 0,
+			'merge_cursor'    => (int) $merged['cursor'],
 		)
 	) . "\n";
 	return;
@@ -798,6 +934,230 @@ if ( $action === 'unrated' ) {
 		array(
 			'path'  => is_string( $path ) ? $path : '',
 			'title' => is_string( $name ) && $name !== '' ? $name : get_the_title( $post_id ),
+		)
+	) . "\n";
+	return;
+}
+
+if ( $action === 'stream-svcs-clear' ) {
+	$login   = abh_test_env_text( 'ABH_TEST_LOGIN', 'abhplay1' );
+	$user_id = abh_test_member_by_login( $login );
+	if ( $user_id < 1 ) {
+		echo "\nABH_JSON:" . wp_json_encode( array( 'error' => 'No member ' . $login ) ) . "\n";
+		return;
+	}
+	delete_user_meta( $user_id, 'abh_stream_svcs' );
+	echo "\nABH_JSON:" . wp_json_encode( array( 'ok' => true, 'ids' => array() ) ) . "\n";
+	return;
+}
+
+if ( $action === 'stream-svcs-get' ) {
+	$login   = abh_test_env_text( 'ABH_TEST_LOGIN', 'abhplay1' );
+	$user_id = abh_test_member_by_login( $login );
+	$ids     = ( $user_id > 0 && function_exists( 'abh_member_stream_svc_ids' ) )
+		? abh_member_stream_svc_ids( $user_id )
+		: array();
+	echo "\nABH_JSON:" . wp_json_encode( array( 'ids' => $ids ) ) . "\n";
+	return;
+}
+
+if ( $action === 'stream-svcs-set' ) {
+	$login   = abh_test_env_text( 'ABH_TEST_LOGIN', 'abhplay1' );
+	$user_id = abh_test_member_by_login( $login );
+	if ( $user_id < 1 ) {
+		echo "\nABH_JSON:" . wp_json_encode( array( 'error' => 'No member ' . $login ) ) . "\n";
+		return;
+	}
+	$ids = array();
+	foreach ( explode( ',', (string) getenv( 'ABH_SVCS' ) ) as $id ) {
+		$id = (int) $id;
+		if ( $id > 0 ) {
+			$ids[] = $id;
+		}
+	}
+	$saved = function_exists( 'abh_member_stream_svc_save' )
+		? abh_member_stream_svc_save( $user_id, $ids )
+		: array();
+	echo "\nABH_JSON:" . wp_json_encode( array( 'ok' => true, 'ids' => $saved ) ) . "\n";
+	return;
+}
+
+if ( $action === 'shelf-mine-seed' ) {
+	global $wpdb;
+	$login   = abh_test_env_text( 'ABH_TEST_LOGIN', 'abhplay1' );
+	$user_id = abh_test_member_by_login( $login );
+	if ( $user_id < 1 ) {
+		echo "\nABH_JSON:" . wp_json_encode( array( 'error' => 'No member ' . $login ) ) . "\n";
+		return;
+	}
+	if ( ! function_exists( 'abh_library_save' ) || ! function_exists( 'abh_offers_table' ) || ! function_exists( 'abh_offers_table_ready' ) || ! abh_offers_table_ready() ) {
+		echo "\nABH_JSON:" . wp_json_encode( array( 'error' => 'Library or offers table is unavailable.' ) ) . "\n";
+		return;
+	}
+	$made = array();
+	foreach ( abh_test_movie_rows( 24 ) as $row ) {
+		if ( count( $made ) >= 3 ) {
+			break;
+		}
+		$saved = abh_library_save(
+			$user_id,
+			array(
+				'tmdb_id' => (string) $row->post_name,
+				'watched' => null,
+				'queued'  => 1,
+			)
+		);
+		if ( is_wp_error( $saved ) ) {
+			continue;
+		}
+		$saved  = function_exists( 'abh_library_enrich' ) ? abh_library_enrich( $saved ) : $saved;
+		$made[] = array(
+			'tmdb_id' => (string) $row->post_name,
+			'title'   => isset( $saved['title'] ) ? (string) $saved['title'] : '',
+		);
+	}
+	if ( count( $made ) < 2 ) {
+		echo "\nABH_JSON:" . wp_json_encode( array( 'error' => 'Need two Next Up films.' ) ) . "\n";
+		return;
+	}
+	$country = function_exists( 'abh_visitor_country' ) ? strtoupper( (string) abh_visitor_country() ) : 'US';
+	if ( strlen( $country ) !== 2 ) {
+		$country = 'US';
+	}
+	$svc      = 8;
+	$svc_name = 'Netflix';
+	$svc_logo = '/t2yhUYKgRraW1tyBRYHTT6nKSQ8.png';
+	$known    = function_exists( 'abh_providers_known_ids' ) ? abh_providers_known_ids() : array();
+	if ( $known && ! isset( $known[ $svc ] ) ) {
+		$ids = array_keys( $known );
+		$svc = isset( $ids[0] ) ? (int) $ids[0] : 0;
+	}
+	if ( $svc > 0 && function_exists( 'abh_providers_by_ids' ) ) {
+		$meta = abh_providers_by_ids( array( $svc ) );
+		if ( ! empty( $meta[ $svc ]['provider_name'] ) ) {
+			$svc_name = (string) $meta[ $svc ]['provider_name'];
+		}
+		if ( ! empty( $meta[ $svc ]['logo_path'] ) ) {
+			$svc_logo = (string) $meta[ $svc ]['logo_path'];
+		}
+	}
+	if ( $svc < 1 ) {
+		echo "\nABH_JSON:" . wp_json_encode( array( 'error' => 'No streaming provider ids.' ) ) . "\n";
+		return;
+	}
+	$saved_svcs = function_exists( 'abh_member_stream_svc_save' )
+		? abh_member_stream_svc_save( $user_id, array( $svc ) )
+		: array();
+	$tmdb_on = (string) $made[0]['tmdb_id'];
+	$now     = current_time( 'mysql' );
+	$table   = abh_offers_table();
+	$ok      = $wpdb->query(
+		$wpdb->prepare(
+			"INSERT INTO {$table} (tmdb_id, country, offer_type, provider_id, provider_name, logo_path, justwatch_link, source, first_seen, last_seen, gone)
+			VALUES (%s, %s, 'flatrate', %d, %s, %s, '', 'tmdb', %s, %s, 0)
+			ON DUPLICATE KEY UPDATE gone = 0, last_seen = VALUES(last_seen), provider_name = VALUES(provider_name), logo_path = VALUES(logo_path)",
+			$tmdb_on,
+			$country,
+			$svc,
+			$svc_name,
+			ltrim( $svc_logo, '/' ),
+			$now,
+			$now
+		)
+	);
+	if ( false === $ok ) {
+		echo "\nABH_JSON:" . wp_json_encode( array( 'error' => 'Could not write a test offer.' ) ) . "\n";
+		return;
+	}
+	wp_set_current_user( $user_id );
+	$items = function_exists( 'abh_shelf_collect_items' ) ? abh_shelf_collect_items() : array();
+	$tmdbs = array();
+	foreach ( $items as $item ) {
+		$key = isset( $item['tmdb'] ) ? preg_replace( '/[^0-9]/', '', (string) $item['tmdb'] ) : '';
+		if ( $key !== '' ) {
+			$tmdbs[] = $key;
+		}
+	}
+	$map = function_exists( 'abh_member_stream_offers_for_tmdbs' )
+		? abh_member_stream_offers_for_tmdbs( $tmdbs, $user_id )
+		: array();
+	$expect = array();
+	foreach ( $items as $item ) {
+		$key  = isset( $item['tmdb'] ) ? preg_replace( '/[^0-9]/', '', (string) $item['tmdb'] ) : '';
+		$ids  = array();
+		if ( $key !== '' && ! empty( $map[ $key ] ) ) {
+			foreach ( $map[ $key ] as $row ) {
+				$ids[] = (int) $row['id'];
+			}
+		}
+		$expect[] = array(
+			'tmdb'  => $key,
+			'title' => isset( $item['title'] ) ? (string) $item['title'] : '',
+			'ids'   => $ids,
+		);
+	}
+	echo "\nABH_JSON:" . wp_json_encode(
+		array(
+			'ok'         => true,
+			'svc'        => $svc,
+			'svc_name'   => $svc_name,
+			'tmdb_on'    => $tmdb_on,
+			'saved_svcs' => $saved_svcs,
+			'expect'     => $expect,
+		)
+	) . "\n";
+	return;
+}
+
+if ( $action === 'stream-svcs-catalog' ) {
+	$country = function_exists( 'abh_visitor_country' ) ? abh_visitor_country() : 'US';
+	$rows    = function_exists( 'abh_providers_all' ) ? abh_providers_all( $country ) : array();
+	$prefer  = array( 8 => true, 337 => true, 15 => true, 9 => true, 350 => true );
+	$by_id   = array();
+	$picks   = array();
+	foreach ( (array) $rows as $row ) {
+		$name = isset( $row['provider_name'] ) ? (string) $row['provider_name'] : '';
+		$id   = isset( $row['provider_id'] ) ? (int) $row['provider_id'] : 0;
+		if ( $id < 1 || $name === '' ) {
+			continue;
+		}
+		if ( function_exists( 'abh_providers_is_channel_addon' ) && abh_providers_is_channel_addon( $name ) ) {
+			continue;
+		}
+		$item = array(
+			'id'   => $id,
+			'name' => $name,
+		);
+		$by_id[ $id ] = $item;
+	}
+	foreach ( array_keys( $prefer ) as $id ) {
+		if ( isset( $by_id[ $id ] ) ) {
+			$picks[] = $by_id[ $id ];
+			unset( $by_id[ $id ] );
+		}
+		if ( count( $picks ) >= 2 ) {
+			break;
+		}
+	}
+	foreach ( $by_id as $item ) {
+		if ( count( $picks ) >= 2 ) {
+			break;
+		}
+		$picks[] = $item;
+	}
+	$addon = '';
+	foreach ( (array) $rows as $row ) {
+		$name = isset( $row['provider_name'] ) ? (string) $row['provider_name'] : '';
+		if ( $name !== '' && function_exists( 'abh_providers_is_channel_addon' ) && abh_providers_is_channel_addon( $name ) ) {
+			$addon = $name;
+			break;
+		}
+	}
+	echo "\nABH_JSON:" . wp_json_encode(
+		array(
+			'country' => $country,
+			'picks'   => $picks,
+			'addon'   => $addon,
 		)
 	) . "\n";
 	return;

@@ -132,6 +132,9 @@ function abh_avail_icon_svg( $key ) {
 	if ( 'disc' === $key ) {
 		return '<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><circle cx="12" cy="12" r="8.5" fill="none" stroke="currentColor" stroke-width="1.8"/><circle cx="12" cy="12" r="2.2" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M14.2 6.4a6.6 6.6 0 0 1 3.4 3.2" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>';
 	}
+	if ( 'mine' === $key ) {
+		return '<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><rect x="3.5" y="5.5" width="17" height="11.5" rx="1.8" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M8.2 11.2l2.4 2.4 5.2-4.6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/><path d="M8 19.5h8" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>';
+	}
 	if ( 'local' === $key ) {
 		return '<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><rect x="3.5" y="5.5" width="17" height="11.5" rx="1.8" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M10.2 8.8l5.2 3.1-5.2 3.1V8.8z" fill="currentColor"/><path d="M8 19.5h8" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>';
 	}

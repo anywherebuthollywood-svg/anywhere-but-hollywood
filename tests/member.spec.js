@@ -472,6 +472,7 @@ test.describe('member', () => {
     await expect(page.locator('.abh-loop-nav-streaming')).toHaveClass(/is-current/);
     const stackStreams = page.locator('.abh-stack-streams').first();
     await expect(stackStreams).toBeVisible();
+    await expect(stackStreams.locator('.abh-stack-streams-mine')).toHaveCount(0);
     await expect(stackStreams.locator('.abh-stack-streams-exclusive')).toHaveText(/^\s*Exclusives\s*$/);
     await expect(stackStreams.locator('.abh-stack-streams-top .abh-stack-streams-conjure')).toBeVisible();
     await expect(stackStreams.locator('.abh-stack-streams-conjure').first()).toHaveAttribute('data-from-streaming', '1');
@@ -785,6 +786,9 @@ test.describe('member', () => {
     const play = tile.locator('.abh-taste-trailer');
     if (await play.count()) {
       await expect(play).toBeVisible();
+      await play.hover();
+      await expect(play.locator('.abh-icon-tip')).toHaveText('Trailer');
+      await expect(play.locator('.abh-icon-tip')).toBeVisible();
       await expect(tile.locator('.abh-syn-preview')).toHaveCSS('visibility', 'hidden');
       await tile.locator('.abh-taste-listing-cue').hover();
       await expect(tile.locator('.abh-syn-preview')).toHaveCSS('visibility', 'visible');
@@ -1007,6 +1011,40 @@ test.describe('member', () => {
     await expect(journal.getByRole('button', { name: 'Saw it, loved it!', exact: true })).not.toHaveClass(/abh-icon-btn-active/);
   });
 
+  test('Saw it takes a film off Next Up and Someday', async ({ page }) => {
+    await signIn(page, MEMBER);
+    await openWriteup(page, 0);
+    const journal = page.locator('.movie-page-hero-journal');
+    await journal.getByRole('button', { name: 'Next Up', exact: true }).click();
+    await expect(journal.locator('.abh-mystuff-queue')).toHaveClass(/abh-icon-btn-active/, { timeout: 15_000 });
+    await expect(journal.getByRole('link', { name: 'In Next Up', exact: true })).toBeVisible();
+
+    await journal.getByRole('button', { name: 'Saw it', exact: true }).click();
+    await expect(journal.getByRole('button', { name: 'Saw it', exact: true })).toHaveClass(/abh-icon-btn-active/, { timeout: 15_000 });
+    await expect(journal.locator('.abh-mystuff-queue')).not.toHaveClass(/abh-icon-btn-active/);
+    await expect(journalSomeday(page)).not.toHaveClass(/abh-icon-btn-active/);
+    await expect(journal.getByRole('link', { name: 'Saw it', exact: true })).toHaveAttribute('href', /watched=1/);
+    await expect(journal.getByRole('link', { name: 'In Next Up' })).toHaveCount(0);
+    await expect(journal.getByRole('link', { name: 'In Someday Stack' })).toHaveCount(0);
+
+    await saveToSomeday(page);
+    await expect(journal.getByRole('link', { name: 'In Someday Stack', exact: true })).toBeVisible();
+    await expect(journal.getByRole('button', { name: 'Saw it', exact: true })).not.toHaveClass(/abh-icon-btn-active/);
+    await expect(journal.locator('.abh-mystuff-queue')).not.toHaveClass(/abh-icon-btn-active/);
+
+    await journal.getByRole('button', { name: 'Saw it', exact: true }).click();
+    await expect(journal.getByRole('button', { name: 'Saw it', exact: true })).toHaveClass(/abh-icon-btn-active/, { timeout: 15_000 });
+    await expect(journalSomeday(page)).not.toHaveClass(/abh-icon-btn-active/);
+    await expect(journal.getByRole('link', { name: 'Saw it', exact: true })).toHaveAttribute('href', /watched=1/);
+    await expect(journal.getByRole('link', { name: 'In Someday Stack' })).toHaveCount(0);
+
+    await journal.getByRole('button', { name: 'Next Up', exact: true }).click();
+    await expect(journal.locator('.abh-mystuff-queue')).toHaveClass(/abh-icon-btn-active/, { timeout: 15_000 });
+    await expect(journal.getByRole('button', { name: 'Saw it', exact: true })).not.toHaveClass(/abh-icon-btn-active/);
+    await expect(journalSomeday(page)).not.toHaveClass(/abh-icon-btn-active/);
+    await expect(journal.getByRole('link', { name: 'In Next Up', exact: true })).toBeVisible();
+  });
+
   test('the Someday bookmark asks before it drops the listing', async ({ page }) => {
     await signIn(page, MEMBER);
     await openWriteup(page, 0);
@@ -1081,6 +1119,18 @@ test.describe('member', () => {
     const picks = full.locator('.abh-queue-full-pick');
     await expect(picks).toHaveCount(6);
     await expect(picks.first()).toContainText('Someday Stack');
+    await expect(picks.locator('.abh-queue-full-stack-btn svg')).toHaveCount(6);
+    const posterBox = await picks.first().locator('.abh-queue-full-poster').boundingBox();
+    const markBox = await picks.first().locator('.abh-queue-full-stack-btn').boundingBox();
+    expect(markBox).toBeTruthy();
+    expect(markBox.width).toBeGreaterThanOrEqual(64);
+    expect(markBox.y).toBeGreaterThan(posterBox.y);
+    expect(markBox.y + markBox.height).toBeLessThanOrEqual(posterBox.y + posterBox.height + 1);
+    const tip = picks.first().locator('.abh-icon-tip');
+    await expect(tip).toHaveText('Move to Someday Stack');
+    await expect(tip).toBeHidden();
+    await picks.first().hover();
+    await expect(tip).toBeVisible();
     // The film can skip the queue entirely instead of displacing anyone.
     await expect(full.getByRole('button', { name: 'Someday Stack', exact: true })).toBeVisible();
 
@@ -1168,6 +1218,39 @@ test.describe('member', () => {
     await expect(page.locator('.abh-shelf.is-someday')).toHaveCount(0);
   });
 
+  test('Next Up tapes show which of your services are streaming them', async ({ page }) => {
+    const seeded = wp('shelf-mine-seed');
+    if (seeded.error) {
+      throw new Error(seeded.error);
+    }
+    expect(seeded.expect.length).toBeGreaterThan(0);
+    const onTape = seeded.expect.find((row) => String(row.tmdb) === String(seeded.tmdb_on));
+    expect(onTape).toBeTruthy();
+    expect(onTape.ids).toContain(seeded.svc);
+
+    await signIn(page, MEMBER);
+    await page.goto('/library/?unwatched=1&sort=recent');
+    const shelf = page.locator('.abh-shelf.is-someday');
+    await expect(shelf.locator('.abh-shelf-box')).toHaveCount(seeded.expect.length);
+
+    for (const row of seeded.expect) {
+      const tape = shelf.locator(`.abh-shelf-box[data-tmdb="${row.tmdb}"]`);
+      await expect(tape).toHaveCount(1);
+      await expect(tape.locator('.abh-shelf-mine [data-svc]')).toHaveCount(row.ids.length);
+      for (const id of row.ids) {
+        await expect(tape.locator(`.abh-shelf-mine [data-svc="${id}"]`)).toBeVisible();
+      }
+    }
+
+    const seededLogo = shelf.locator(
+      `.abh-shelf-box[data-tmdb="${seeded.tmdb_on}"] .abh-shelf-mine [data-svc="${seeded.svc}"]`
+    );
+    await expect(seededLogo).toBeVisible();
+    const box = await seededLogo.boundingBox();
+    expect(box).toBeTruthy();
+    expect(box.width).toBeGreaterThan(14);
+  });
+
   test('Next Up tapes can be dragged back onto Someday Stack', async ({ page }) => {
     const seeded = wp('library-seed', { ABH_ROWS: 2, ABH_QUEUED: 1, ABH_SOMEDAY: 2 });
     if (seeded.error) {
@@ -1237,6 +1320,52 @@ test.describe('member', () => {
     await expect(shelf.locator('.abh-shelf-add-nextup')).toHaveCount(0);
   });
 
+  test('a tap on a side Pick focuses it on a phone', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    wp('library-seed', { ABH_QUEUED: 1 });
+    await signIn(page, MEMBER);
+    await page.goto('/');
+    const shelf = homeShelf(page);
+    await expect(shelf).toHaveClass(/is-picks/);
+    const nowBox = shelf.locator('.abh-shelf-pick.is-picks-now .abh-shelf-box');
+    const startName = await nowBox.getAttribute('aria-label');
+    const next = shelf.locator('.abh-shelf-pick.is-picks-next:not(.abh-shelf-picks-ghost)').first();
+    await expect(next).toBeVisible();
+    const nextName = await next.locator('.abh-shelf-box').getAttribute('aria-label');
+    expect(nextName).toBeTruthy();
+    expect(nextName).not.toBe(startName);
+    await waitForPicksStep(shelf);
+    await next.locator('a.abh-shelf-cover-link').click();
+    await expect(nowBox).not.toHaveAttribute('aria-label', startName, { timeout: 15_000 });
+    await expect(shelf.locator('.abh-shelf-pick.is-picks-now .abh-shelf-box')).toHaveAttribute('aria-label', nextName);
+    await expect(shelf.locator('.abh-shelf-pick.is-picks-now')).not.toHaveClass(/is-picks-peek/);
+    await expect(page).not.toHaveURL(/\/movie\//);
+  });
+
+  test('home Picks action icons stay on the tape on a phone', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    wp('library-seed', { ABH_QUEUED: 1 });
+    await signIn(page, MEMBER);
+    await page.goto('/');
+    const shelf = homeShelf(page);
+    await expect(shelf).toHaveClass(/is-picks/);
+    const pick = shelf.locator('.abh-shelf-pick.is-picks-now');
+    const tapeBox = pick.locator('.abh-shelf-box');
+    await tapeBox.hover();
+    const tape = await tapeBox.boundingBox();
+    expect(tape).toBeTruthy();
+    const actions = pick.locator('.abh-taste-actions');
+    await expect(actions).toBeVisible();
+    const buttons = actions.locator('.abh-icon-btn');
+    await expect(buttons).toHaveCount(4);
+    for (let i = 0; i < 4; i += 1) {
+      const btn = await buttons.nth(i).boundingBox();
+      expect(btn.x).toBeGreaterThanOrEqual(tape.x - 1);
+      expect(btn.x + btn.width).toBeLessThanOrEqual(tape.x + tape.width + 1);
+      expect(btn.y + btn.height).toBeLessThanOrEqual(tape.y + tape.height + 2);
+    }
+  });
+
   test('the homepage shows Picks as 3D boxes', async ({ page }) => {
     test.setTimeout(90_000);
     wp('library-seed', { ABH_QUEUED: 1 });
@@ -1265,6 +1394,12 @@ test.describe('member', () => {
       const grown = await tapeBox.boundingBox();
       return grown ? grown.height : 0;
     }).toBeGreaterThan(tape.height * 1.06);
+    const play = pick.locator('.abh-taste-trailer');
+    if (await play.count()) {
+      await play.hover();
+      await expect(play.locator('.abh-icon-tip')).toHaveText('Trailer');
+      await expect(play.locator('.abh-icon-tip')).toBeVisible();
+    }
     await shelf.locator('.abh-shelf-picks-clear').hover();
     const because = pick.locator('.abh-taste-because');
     if (await because.count()) {
@@ -1286,6 +1421,7 @@ test.describe('member', () => {
     await expect(actions.locator('.abh-icon-btn')).toHaveCount(4);
     await expect(actions.getByRole('button', { name: 'Next Up', exact: true })).toBeVisible();
     await expect(pick.locator('.abh-taste-hide')).toHaveCount(0);
+    await expect(pick.locator('.abh-picks-reject')).toHaveCount(0);
     await expect(shelf.locator('.abh-shelf-picks-clear')).toHaveText('Next');
     await expect(shelf.locator('.abh-shelf-picks-prev')).toHaveText('Previous');
     await expect(shelf.locator('.abh-shelf-picks-prev')).toBeEnabled();
@@ -1367,9 +1503,57 @@ test.describe('member', () => {
     await page.goto('/library/');
     await page.goto('/');
     await expect(homeShelf(page)).toHaveClass(/is-picks/);
-    await expect(homePicks(homeShelf(page))).toHaveCount(startN);
+    await expect(homePicks(homeShelf(page)).first()).toBeVisible();
     await expect(homeShelf(page).locator('.abh-shelf-pick.is-picks-now .abh-shelf-box')).not.toHaveAttribute('aria-label', moved);
     expect(moved).toBeTruthy();
+  });
+
+  test('home picks return to the tape you left on', async ({ page }) => {
+    await signIn(page, MEMBER);
+    await page.goto('/');
+    const shelf = homeShelf(page);
+    await expect(homePicks(shelf).first()).toBeVisible();
+    await advanceHomePicks(shelf);
+    const saved = page.waitForResponse((res) => {
+      const data = res.request().postData() || '';
+      return res.request().method() === 'POST' && data.includes('abh_shelf_picks_cursor') && data.includes('now_id=');
+    }, { timeout: 8000 });
+    await advanceHomePicks(shelf);
+    await saved;
+    const name = await shelf.locator('.abh-shelf-pick.is-picks-now .abh-shelf-box').getAttribute('aria-label');
+    expect(name).toBeTruthy();
+    await waitForPicksStep(shelf);
+    await page.goto('/library/');
+    await expect(page).toHaveURL(/library/);
+    await page.evaluate(() => {
+      try { sessionStorage.removeItem('abh_home_picks_snap_v5'); } catch (err) {}
+    });
+    await page.goto('/');
+    await expect(homeShelf(page).locator('.abh-shelf-pick.is-picks-now .abh-shelf-box')).toHaveAttribute('aria-label', name);
+  });
+
+  test('a pick already shown is not filled again', () => {
+    const got = wp('picks-seen-skip');
+    expect(got.error).toBeUndefined();
+    expect(got.ok).toBe(true);
+    expect(got.probe).toBeGreaterThan(0);
+    expect(got.skipped).toBe(true);
+    expect(got.held).toBe(true);
+  });
+
+  test('home picks keep a rolling window as new tapes are added', () => {
+    const got = wp('picks-roll');
+    expect(got.error).toBeUndefined();
+    expect(got.keep).toBeGreaterThanOrEqual(24);
+    expect(got.end_count).toBe(got.keep);
+    expect(got.end_first).toBe(910000 + 12 + 1);
+    expect(got.end_last).toBe(910000 + got.keep + 12);
+    expect(got.end_cursor).toBe(got.keep - 1);
+    expect(got.dropped_seen).toBe(true);
+    expect(got.merge_count).toBe(got.keep);
+    expect(got.merge_first).toBe(910000 + 12 + 1);
+    expect(got.merge_last).toBe(910000 + got.keep + 12);
+    expect(got.merge_cursor).toBe(got.keep - 12 - 1);
   });
 
   test('Next on the home picks shelf advances, then loads more at the end', async ({ page }) => {

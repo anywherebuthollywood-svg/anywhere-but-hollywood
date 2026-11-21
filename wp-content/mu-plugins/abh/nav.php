@@ -74,6 +74,9 @@ function abh_render_header_account_menu() {
 			$items['missing'] = array( abh_missing_editions_url(), 'Missing editions' );
 		}
 	}
+	if ( function_exists( 'abh_library_services_url' ) ) {
+		$items['services'] = array( abh_library_services_url(), 'Your services' );
+	}
 	if ( function_exists( 'abh_profile_url' ) ) {
 		$items['profile'] = array( abh_profile_url( $user ), 'Profile' );
 	}
@@ -662,7 +665,9 @@ body.admin-bar #iot-menu-left {
   border-top: 0;
 }
 .iot-menu-left-ul a[data-abh-signout="1"],
-.iot-menu-left-ul a[data-abh-profile="1"] {
+.iot-menu-left-ul a[data-abh-profile="1"],
+.iot-menu-left-ul a[data-abh-services="1"],
+.iot-menu-left-ul a[data-abh-account="1"] {
   display: block !important;
 }
 @media screen and (max-width: 63.9375em) {
@@ -699,9 +704,8 @@ body.admin-bar #iot-menu-left {
 }
 .abh-header-loop-nav .abh-loop-nav-path,
 .abh-header-loop-nav .abh-loop-nav-notes{display:inline-flex;flex-wrap:wrap;align-items:center;}
-.abh-header-loop-nav .abh-loop-nav-path{gap:.32rem .38rem;}
+.abh-header-loop-nav .abh-loop-nav-path{gap:.45rem 1.05rem;}
 .abh-header-loop-nav .abh-loop-nav-notes{gap:.45rem 1.05rem;padding-left:1.05rem;border-left:1px solid rgba(238,244,248,.22);}
-.abh-header-loop-nav .abh-loop-nav-step{display:inline-flex;align-items:center;color:rgba(238,244,248,.34);font-size:1.05rem;font-weight:400;line-height:1;transform:translateY(-1px);pointer-events:none;user-select:none;}
 .abh-header-loop-nav a{display:inline-flex!important;align-items:center;gap:.42rem;font-size:.78rem;font-weight:600;color:#eef4f8;text-decoration:none;white-space:nowrap;}
 .abh-header-loop-nav a .abh-library-action-svg,
 .abh-header-loop-nav a .library-view-icon{width:20px;height:20px;flex:0 0 20px;color:#eef4f8;}
@@ -715,6 +719,7 @@ body.admin-bar #iot-menu-left {
 .abh-header-loop-nav a:hover .library-view-icon-mask,
 .abh-header-loop-nav a:focus .library-view-icon-mask,
 .abh-header-loop-nav a.is-current .library-view-icon-mask{background:#F4C15A;}
+.abh-header-loop-nav .abh-loop-nav-count{font-weight:600;opacity:.72;}
 .navigation-outer-wrapper .nav-bar-inner{align-items:stretch;}
 CSS;
 		$handle = "magazinely-style";
@@ -771,6 +776,13 @@ add_action(
 			)
 			: "null";
 		$account_nav = array();
+		if ( is_user_logged_in() && function_exists( "abh_library_services_url" ) ) {
+			$account_nav[] = array(
+				"key"   => "services",
+				"url"   => abh_nav_script_url( abh_library_services_url() ),
+				"label" => "Your services",
+			);
+		}
 		if ( is_user_logged_in() && function_exists( "abh_profile_url" ) ) {
 			$account_nav[] = array(
 				"key"   => "profile",
@@ -911,7 +923,7 @@ jQuery(function ($) {
     Array.prototype.forEach.call(Array.prototype.slice.call(drawer.children), function (li) {
       if (li.nodeType !== 1) return;
       var a = li.querySelector(":scope > a");
-      if (a && a.getAttribute("data-abh-profile") === "1") li.parentNode.removeChild(li);
+      if (a && (a.getAttribute("data-abh-profile") === "1" || a.getAttribute("data-abh-services") === "1" || a.getAttribute("data-abh-account") === "1")) li.parentNode.removeChild(li);
     });
     var signout = null;
     Array.prototype.forEach.call(drawer.children, function (li) {
@@ -923,7 +935,9 @@ jQuery(function ($) {
       var item = document.createElement("li");
       var a = document.createElement("a");
       a.href = row.url;
-      a.setAttribute("data-abh-profile", "1");
+      a.setAttribute("data-abh-account", "1");
+      if (row.key === "profile") a.setAttribute("data-abh-profile", "1");
+      if (row.key === "services") a.setAttribute("data-abh-services", "1");
       a.textContent = row.label || "Profile";
       item.appendChild(a);
       if (signout) drawer.insertBefore(item, signout);
