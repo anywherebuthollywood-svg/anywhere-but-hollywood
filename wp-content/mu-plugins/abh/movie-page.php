@@ -961,7 +961,10 @@ function abh_movie_page_watch_markup() {
 	}
 	$discs      = function_exists( 'abh_disc_markup' ) ? abh_disc_markup( get_the_ID() ) : '';
 	$film_label = $title !== '' ? ( $title . ( $year !== '' ? ' (' . $year . ')' : '' ) ) : '';
-	$treasure   = function_exists( 'abh_avail_state' ) && ! empty( abh_avail_state( (int) get_the_ID(), $tmdb_id, true )['hunt'] );
+	$view       = ( $tmdb_id !== '' && function_exists( 'abh_justwatch_view' ) )
+		? abh_justwatch_view( $tmdb_id, $title, $year, '', true )
+		: array();
+	$treasure   = ! empty( $view['nowhere'] ) && function_exists( 'abh_avail_state' ) && ! empty( abh_avail_state( (int) get_the_ID(), $tmdb_id, true )['hunt'] );
 	$html       = '<div class="movie-page-watch">';
 	if ( $treasure && $film_label !== '' ) {
 		$avail_heading = $film_label . ' is buried treasure';

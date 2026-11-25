@@ -1,6 +1,6 @@
 const { test, expect } = require('@playwright/test');
 const { execFileSync } = require('node:child_process');
-const { expectSignedIn, newAbhContext, signIn, signOut, PASSWORD } = require('./support/nav');
+const { expectHeaderShelfLinks, expectSignedIn, newAbhContext, signIn, signOut, PASSWORD } = require('./support/nav');
 
 const LOGIN = 'abhtaste';
 const SUPPORT = '/www/kinsta/public/anywherebuthollywood/tests/support/taste.php';
@@ -32,6 +32,30 @@ function wp(action) {
     throw new Error(output);
   }
   return JSON.parse(line.slice('ABH_JSON:'.length));
+}
+
+function modalShelf(page) {
+  return page.locator('#abh-picks-modal .abh-shelf.is-picks');
+}
+
+function modalNow(page) {
+  return modalShelf(page).locator('.abh-shelf-pick.is-picks-now:not(.abh-shelf-picks-ghost)');
+}
+
+async function expectModalCarousel(page) {
+  const shelf = modalShelf(page);
+  await expect(shelf).toBeVisible();
+  await expect(modalNow(page)).toBeVisible();
+  await expect(shelf.locator('.abh-shelf-pick.is-picks-prev:not(.abh-shelf-picks-ghost)')).toBeVisible();
+  await expect(shelf.locator('.abh-shelf-pick.is-picks-next:not(.abh-shelf-picks-ghost)')).toBeVisible();
+  await expect(modalNow(page).locator('.abh-taste-actions')).toBeVisible();
+  await expect(shelf.locator('.abh-shelf-pick.is-picks-prev:not(.abh-shelf-picks-ghost) > .abh-taste-actions')).toBeHidden();
+  await expect(shelf.locator('.abh-shelf-pick.is-picks-next:not(.abh-shelf-picks-ghost) > .abh-taste-actions')).toBeHidden();
+  const nextSyn = shelf.locator('.abh-shelf-pick.is-picks-next:not(.abh-shelf-picks-ghost) .abh-syn-preview');
+  if (await nextSyn.count()) {
+    await shelf.locator('.abh-shelf-pick.is-picks-next:not(.abh-shelf-picks-ghost) .abh-shelf-box').hover();
+    await expect(nextSyn).toHaveCSS('visibility', 'hidden');
+  }
 }
 
 test.describe('taste', () => {
@@ -246,20 +270,23 @@ test.describe('taste', () => {
     await page.evaluate(() => window.abhOpenPicksModal());
     const modal = page.locator('#abh-picks-modal');
     await expect(modal).toBeVisible();
-    const modalTile = modal.locator('.abh-taste-grid .abh-taste-tile').filter({ has: page.locator('.abh-taste-trailer') }).first();
-    await modalTile.hover();
-    const modalPlay = modalTile.locator('.abh-taste-trailer');
-    await expect(modalPlay).toBeVisible();
-    const modalKey = await modalPlay.getAttribute('data-trailer');
-    await modalPlay.click({ force: true });
-    await expect(lightbox).toBeVisible();
-    await expect(lightbox.locator('iframe.movie-trailer-frame')).toHaveAttribute(
-      'src',
-      new RegExp(`youtube-nocookie\\.com/embed/${modalKey}`)
-    );
-    await expect(modal).toBeVisible();
-    await lightbox.locator('.abh-trailer-lightbox-close').click();
-    await expect(lightbox).toBeHidden();
+    await expectModalCarousel(page);
+    const modalNowTape = modalNow(page);
+    await modalNowTape.locator('.abh-shelf-box').hover();
+    const modalPlay = modalNowTape.locator('.abh-taste-trailer');
+    if (await modalPlay.count()) {
+      await expect(modalPlay).toBeVisible();
+      const modalKey = await modalPlay.getAttribute('data-trailer');
+      await modalPlay.click({ force: true });
+      await expect(modal.locator('.abh-picks-trailer iframe')).toBeVisible();
+      await expect(modal.locator('.abh-picks-trailer iframe')).toHaveAttribute(
+        'src',
+        new RegExp(`youtube-nocookie\\.com/embed/${modalKey}`)
+      );
+      await expect(lightbox).toBeHidden();
+      await modal.locator('.abh-picks-trailer-close').click();
+      await expect(modal.locator('.abh-picks-trailer iframe')).toHaveCount(0);
+    }
     await expect(modal).toBeVisible();
   });
 
@@ -372,9 +399,7 @@ test.describe('taste', () => {
     await page.evaluate(() => window.sessionStorage.removeItem('abh_picks_snap_v6'));
     await open();
 
-    const grid = page.locator('#abh-picks-modal .abh-taste-grid');
-    await expect(grid.locator('.abh-taste-tile').first()).toBeVisible();
-    expect(await grid.locator('.abh-taste-tile').count()).toBe(6);
+    await expectModalCarousel(page);
 
     // A row the member has picked clean is saved back to the tab's snapshot as
     // an emptied desk. Restoring that snapshot used to bind a desk with no
@@ -393,10 +418,8 @@ test.describe('taste', () => {
     await page.reload();
 
     await open();
-    const reopened = page.locator('#abh-picks-modal .abh-taste-grid');
-    await expect(reopened.locator('.abh-taste-tile').first()).toBeVisible();
-    expect(await reopened.locator('.abh-taste-tile').count()).toBe(6);
-    expect(await reopened.locator('.abh-taste-skel').count()).toBe(0);
+    await expectModalCarousel(page);
+    await expect(page.locator('#abh-picks-modal .abh-taste-skel')).toHaveCount(0);
     await page.locator('#abh-picks-modal .abh-picks-modal-close').click();
     await expect(page.locator('#abh-picks-modal')).toBeHidden();
     await signOut(page);
@@ -410,8 +433,7 @@ test.describe('taste', () => {
     // writes the snapshot this test then doctors.
     await page.evaluate(() => window.sessionStorage.removeItem('abh_picks_snap_v6'));
     await page.evaluate(() => window.abhOpenPicksModal());
-    const grid = page.locator('#abh-picks-modal .abh-taste-grid');
-    await expect(grid.locator('.abh-taste-tile').first()).toBeVisible();
+    await expectModalCarousel(page);
     await page.locator('#abh-picks-modal .abh-picks-modal-close').click();
     await expect(page.locator('#abh-picks-modal')).toBeHidden();
 
@@ -436,8 +458,9 @@ test.describe('taste', () => {
     // The doctored snapshot is thrown away, and the row arrives from the server
     // with the control the script knows how to wire.
     await expect(page.locator('#abh-picks-modal .abh-taste-toggle')).toHaveCount(0);
-    await expect(page.locator('#abh-picks-modal .abh-taste-tile .abh-taste-someday').first()).toBeVisible();
-    expect(await page.locator('#abh-picks-modal .abh-taste-grid .abh-taste-tile').count()).toBe(6);
+    await expectModalCarousel(page);
+    await modalNow(page).locator('.abh-shelf-box').hover();
+    await expect(modalNow(page).locator('.abh-taste-someday')).toBeVisible();
     await page.locator('#abh-picks-modal .abh-picks-modal-close').click();
     await expect(page.locator('#abh-picks-modal')).toBeHidden();
     await signOut(page);
@@ -449,7 +472,7 @@ test.describe('taste', () => {
     await page.evaluate(() => window.abhOpenPicksModal());
     const picksCard = page.locator('#abh-picks-modal .abh-picks-modal-card');
     await expect(picksCard).toBeVisible();
-    await expect(page.locator('#abh-picks-modal .abh-taste-tile').first()).toBeVisible();
+    await expectModalCarousel(page);
     const sizes = await page.evaluate(() => {
       const picks = getComputedStyle(document.querySelector('#abh-picks-modal .abh-picks-modal-card'));
       const conjure = getComputedStyle(document.querySelector('#abh-conjure-modal .abh-conjure-modal-card'));
@@ -461,27 +484,10 @@ test.describe('taste', () => {
       };
     });
     expect(sizes.picksHeight).toBe(sizes.conjureHeight);
-    const layout = await page.evaluate(() => {
-      const tile = document.querySelector('#abh-picks-modal .abh-taste-tile');
-      const avail = tile && tile.querySelector('.abh-taste-avail');
-      const poster = tile && tile.querySelector('.abh-taste-poster');
-      const actions = tile && tile.querySelector('.abh-taste-actions');
-      if (!avail || !poster || !actions) return {};
-      const a = avail.getBoundingClientRect();
-      const p = poster.getBoundingClientRect();
-      const c = actions.getBoundingClientRect();
-      return {
-        iconsAbove: a.bottom <= p.top + 2,
-        actionsBelow: c.top >= p.bottom - 2,
-        actionsVisible: getComputedStyle(actions).display !== 'none',
-      };
-    });
-    expect(layout.iconsAbove).toBe(true);
-    expect(layout.actionsBelow).toBe(true);
-    expect(layout.actionsVisible).toBe(true);
+    await modalNow(page).locator('.abh-shelf-box').hover();
+    await expect(modalNow(page).locator('.abh-taste-actions')).toBeVisible();
 
-    const play = page.locator('#abh-picks-modal .abh-taste-trailer').first();
-    await page.locator('#abh-picks-modal .abh-taste-tile').first().hover();
+    const play = modalNow(page).locator('.abh-taste-trailer');
     if (await play.count()) {
       await play.click();
       await expect(page.locator('#abh-picks-modal .abh-picks-trailer iframe')).toBeVisible();
@@ -504,9 +510,9 @@ test.describe('taste', () => {
     await page.evaluate(() => window.abhOpenPicksModal());
 
     const modal = page.locator('#abh-picks-modal');
-    const firstTile = modal.locator('.abh-taste-grid .abh-taste-tile').first();
-    await expect(firstTile).toBeVisible();
-    const film = await firstTile.locator('a.poster-link').first().getAttribute('href');
+    await expectModalCarousel(page);
+    const firstTile = modalNow(page);
+    const film = await firstTile.locator('a.abh-shelf-cover-link, a.abh-taste-name').first().getAttribute('href');
     expect(film).toBeTruthy();
     await modal.locator('.abh-picks-modal-close').click();
     await expect(modal).toBeHidden();
@@ -515,27 +521,17 @@ test.describe('taste', () => {
     // inherit the row's CSS from.
     await page.goto(film);
     await expect(page.locator('.abh-taste-grid')).toHaveCount(0);
-    const movieNav = page.locator('.abh-header-loop-nav');
-    await expect(movieNav.locator('.abh-header-picks-cta')).toHaveCount(0);
-    await expect(movieNav.locator('.abh-loop-nav-picks')).toHaveCount(0);
-    await expect(movieNav.locator('.abh-loop-nav-someday')).toHaveText(/Someday Stack \(\d[\d,]*\)/);
-    await expect(movieNav.locator('.abh-header-conjure-cta')).toHaveCount(0);
-    await expect(movieNav.locator('.abh-loop-nav-conjure')).toHaveCount(0);
-    await expect(movieNav.locator('.abh-loop-nav-nextup')).toHaveCount(0);
-    await expect(movieNav.locator('.abh-loop-nav-watched')).toHaveText(/Saw it \(\d[\d,]*\)/);
-    await expect(movieNav.locator('.abh-loop-nav-loved')).toHaveCount(0);
-    await expect(movieNav.locator('.abh-loop-nav-streaming')).toHaveText('Streaming');
-    await expect(movieNav.locator('.abh-loop-nav-treasure')).toHaveText('Buried treasure');
-    await expect(movieNav.locator('.abh-loop-nav-journal')).toHaveCount(0);
-    await expect(movieNav.locator('.abh-loop-nav-pinboard')).toHaveText('Pinboard');
+    await expectHeaderShelfLinks(page);
+    await expect(page.locator('.abh-header-picks-cta')).toHaveCount(0);
+    await expect(page.locator('.abh-header-conjure-cta')).toHaveCount(0);
 
     // Opened here, the row is the snapshot this tab saved on the profile.
     await page.evaluate(() => window.abhOpenPicksModal());
     await expect(modal).toBeVisible();
-    await expect(firstTile).toBeVisible();
+    await expectModalCarousel(page);
     let tileBox = await firstTile.boundingBox();
     expect(Math.round(tileBox.width)).toBeGreaterThan(100);
-    const poster = modal.locator('.abh-taste-grid .abh-taste-tile .poster-link').first();
+    const poster = firstTile.locator('.abh-shelf-cover-link, .abh-shelf-box').first();
     await expect(poster).toBeVisible();
     expect(Math.round((await poster.boundingBox()).height)).toBeGreaterThan(80);
     await modal.locator('.abh-picks-modal-close').click();
@@ -544,12 +540,13 @@ test.describe('taste', () => {
     // And once more after a reload, where the snapshot is all that survives.
     await page.reload();
     await page.evaluate(() => window.abhOpenPicksModal());
-    await expect(firstTile).toBeVisible();
+    await expectModalCarousel(page);
     tileBox = await firstTile.boundingBox();
     expect(Math.round(tileBox.width)).toBeGreaterThan(100);
     // The tooltip rides the same stylesheet, and it is the piece that has no
     // fallback at all: unpositioned and at font-size:0 it never appears.
-    await expect(modal.locator('.abh-taste-tile .abh-taste-someday .abh-icon-tip').first()).toHaveCSS(
+    await firstTile.locator('.abh-shelf-box').hover();
+    await expect(firstTile.locator('.abh-taste-someday .abh-icon-tip').first()).toHaveCSS(
       'position',
       'absolute'
     );
@@ -572,13 +569,14 @@ test.describe('taste', () => {
 
     const modal = page.locator('#abh-picks-modal');
     await expect(modal).toBeVisible();
-    await modal.locator('.abh-taste-tile').first().hover();
-    const save = modal.locator('.abh-taste-tile .abh-taste-someday').first();
+    await expectModalCarousel(page);
+    await modalNow(page).locator('.abh-shelf-box').hover();
+    const save = modalNow(page).locator('.abh-taste-someday');
     await expect(save).toBeVisible();
 
     await save.hover();
     const tip = save.locator('.abh-icon-tip');
-    await expect(tip).toHaveText('Someday Stack');
+    await expect(tip).toHaveText(/Someday/);
     await expect(tip).toBeVisible();
     // Placed and painted by the row's own CSS, not merely present in the DOM:
     // without it the tip is a static span at the button's font-size:0, which is
@@ -763,11 +761,9 @@ test.describe('taste', () => {
     await page.evaluate(() => window.sessionStorage.removeItem('abh_picks_snap_v6'));
     await page.evaluate(() => window.abhOpenPicksModal());
     const modal = page.locator('#abh-picks-modal');
-    const grid = modal.locator('.abh-taste-grid');
-    await expect(grid.locator('.abh-taste-tile').first()).toBeVisible();
-    expect(await grid.locator('.abh-taste-tile').count()).toBe(6);
+    await expectModalCarousel(page);
 
-    const tile = grid.locator('.abh-taste-tile').first();
+    const tile = modalNow(page);
     const tmdb = await tile.getAttribute('data-tmdb');
     const movieId = Number(await tile.getAttribute('data-movie-id'));
     expect(tmdb).toBeTruthy();
@@ -808,9 +804,9 @@ test.describe('taste', () => {
     await page.evaluate(() => window.abhOpenPicksModal());
     await expect(modal).toBeVisible();
     await expect
-      .poll(async () => grid.locator(`.abh-taste-tile[data-movie-id="${movieId}"]`).count(), { timeout: 30_000 })
+      .poll(async () => modalShelf(page).locator(`.abh-shelf-pick[data-movie-id="${movieId}"]`).count(), { timeout: 30_000 })
       .toBe(0);
-    await expect.poll(async () => grid.locator('.abh-taste-tile').count(), { timeout: 30_000 }).toBe(6);
+    await expect(modalNow(page)).toBeVisible();
 
     // And it stays gone: the snapshot written back from the checked row no
     // longer carries it either.
@@ -819,7 +815,7 @@ test.describe('taste', () => {
     await page.reload();
     await page.evaluate(() => window.abhOpenPicksModal());
     await expect(modal).toBeVisible();
-    await expect(modal.locator(`.abh-taste-tile[data-movie-id="${movieId}"]`)).toHaveCount(0);
+    await expect(modal.locator(`.abh-shelf-pick[data-movie-id="${movieId}"]`)).toHaveCount(0);
     await modal.locator('.abh-picks-modal-close').click();
     await expect(modal).toBeHidden();
     await signOut(page);
@@ -847,6 +843,15 @@ test.describe('taste', () => {
     expect(facts.shared.stranger.genres).toBe(1);
     expect(facts.shared.stranger.countries).toBe(0);
     expect(facts.relates.one_genre).toBe(false);
+
+    // Two named genres without crew is not a neighbour across sixty years:
+    // Starfish (2019) must not dress Missile to the Moon (1958). A 2012
+    // neighbour of the same genres still fills a thin shelf.
+    expect(facts.era.old.gap).toBe(61);
+    expect(facts.era.old.strict).toBe(false);
+    expect(facts.era.old.loose).toBe(false);
+    expect(facts.era.kin.gap).toBe(7);
+    expect(facts.era.kin.loose).toBe(true);
 
     // Twenty loves at one weight, saved highest id first, so the order the
     // profile returns them in is the tie-break and not the save order.

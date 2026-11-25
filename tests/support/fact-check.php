@@ -2163,6 +2163,22 @@ is_true(
 	'while the title and year stay out of the first paragraph',
 	false !== strpos( $plain['system'], 'Do not put the film\'s title or year in the first paragraph' )
 );
+is_true(
+	'the draft is told not to write that a film follows a character',
+	false !== strpos( $plain['system'], 'Do not write that a film follows a character' )
+);
+is_true(
+	'and not to interrupt a sentence with played by',
+	false !== strpos( $plain['system'], 'Do not interrupt a sentence with "played by"' )
+);
+is_true(
+	'and not to stretch a sentence with a trailing and',
+	false !== strpos( $plain['system'], 'Do not keep a sentence going with ", and"' )
+);
+is_true(
+	'with the Burnt by the Sun split named',
+	false !== strpos( $plain['system'], 'It concerns Komdiv Kotov' )
+);
 
 $told = abh_claude_draft_messages( $facts, array(), '', array(), true, implode( "\n", $findings ) );
 is_same(

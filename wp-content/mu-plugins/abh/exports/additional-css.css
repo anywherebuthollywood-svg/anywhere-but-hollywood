@@ -43,7 +43,7 @@ header#masthead {
 }
 
 body.admin-bar header#masthead {
-  margin-top: -50px;
+  margin-top: 0;
 }
 
 .blog,
@@ -3265,9 +3265,9 @@ header#masthead .cell,
 .top-header-wrapper {
   display: flex !important;
   flex-direction: row !important;
-  flex-wrap: nowrap !important;
+  flex-wrap: wrap !important;
   align-items: center !important;
-  justify-content: space-between !important;
+  justify-content: flex-start !important;
   gap: 16px 24px !important;
 }
 
@@ -3287,22 +3287,83 @@ header#masthead .cell,
   display: none !important;
 }
 
-.header-promo-area {
-  flex: 1 1 auto !important;
-  min-width: 0 !important;
-  max-width: 728px !important;
+.header-account-area {
+  flex: 0 0 auto !important;
   display: flex !important;
   align-items: center !important;
-  justify-content: flex-end !important;
+  position: relative !important;
+  z-index: 620 !important;
+}
+
+.header-promo-area {
+  flex: 0 0 728px !important;
+  width: 728px !important;
+  min-width: 728px !important;
+  max-width: 728px !important;
+  margin-left: auto !important;
+  margin-right: auto !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
 }
 
 .header-promo-area img,
 .header-promo-sample {
   display: block !important;
   width: 728px !important;
-  max-width: 100% !important;
+  max-width: 728px !important;
   height: 90px !important;
-  flex: 0 1 auto;
+  flex: 0 0 728px;
+}
+
+@media screen and (max-width: 74em) {
+  .top-header-wrapper {
+    flex-wrap: wrap !important;
+  }
+  .header-promo-area {
+    order: 3 !important;
+    flex: 0 1 728px !important;
+    width: min(728px, 100%) !important;
+    min-width: 0 !important;
+    max-width: 100% !important;
+    margin: 0 auto !important;
+    justify-content: center !important;
+  }
+  .header-promo-area img,
+  .header-promo-sample {
+    width: 100% !important;
+    max-width: 728px !important;
+    flex: 0 1 auto;
+  }
+}
+
+@media screen and (max-width: 63.9375em) {
+  .top-header-wrapper {
+    flex-wrap: wrap !important;
+    align-items: center !important;
+    justify-content: space-between !important;
+  }
+  .wp-custom-logo .site-branding.header-left-logo,
+  .site-branding.header-left-logo,
+  .logo-container {
+    order: 1 !important;
+    margin: 0 auto !important;
+    text-align: center !important;
+    max-width: 100% !important;
+  }
+  a.custom-logo-link,
+  .custom-logo {
+    margin: 0 auto !important;
+    text-align: center !important;
+  }
+  .header-promo-area {
+    order: 3 !important;
+    flex: 1 1 100% !important;
+    width: 100% !important;
+    min-width: 0 !important;
+    max-width: 100% !important;
+    justify-content: center !important;
+  }
 }
 
 /* Native WordPress comments */
@@ -6108,7 +6169,7 @@ body.abh-profile .content-area {
   .header-wrapper,
   header#masthead .grid-padding-x {
     display: flex;
-    flex-wrap: wrap;
+    flex-wrap: wrap !important;
     align-items: center;
     justify-content: space-between;
     width: 100% !important;

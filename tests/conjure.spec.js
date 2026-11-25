@@ -3,7 +3,24 @@ const { execFileSync } = require('node:child_process');
 const { PASSWORD, expectSignedIn, signIn, signOut } = require('./support/nav');
 
 const LOGIN = 'abhconjure';
+const LOCK_LOGIN = 'abhconjurelock';
 const SUPPORT = '/www/kinsta/public/anywherebuthollywood/tests/support/conjure.php';
+
+async function openConjureFromHeader(page) {
+  await page.locator('#abh-conjure-dock .abh-conjure-dock-open').click();
+}
+
+async function expectStackHints(progress, { tier, tierKey, teaser }) {
+  await expect(progress).toHaveAttribute('aria-label', new RegExp(teaser, 'i'));
+  if (tierKey) {
+    await expect(progress).toHaveAttribute('data-tier', tierKey);
+  }
+  const info = progress.locator('.abh-stack-info');
+  if (await info.isVisible()) {
+    await expect(progress.locator('.abh-stack-tier')).toHaveText(tier);
+    await expect(progress).toContainText(teaser);
+  }
+}
 
 // The seeder files a pair of real catalog films on the Someday Stack — two that
 // share a vibe label, so the tab's pills have something to answer — one on
@@ -50,6 +67,7 @@ test.describe('conjure', () => {
 
   test.afterAll(() => {
     wp('cleanup');
+    wp('cleanup', { ABH_TEST_LOGIN: LOCK_LOGIN });
   });
 
   test.afterEach(() => {
@@ -77,6 +95,24 @@ test.describe('conjure', () => {
     return seed.someday.map((film) => film.id).sort((a, b) => a - b);
   }
 
+  async function openAdvanced(modal) {
+    const details = modal.locator('.abh-conjure-advanced');
+    await expect(details).toBeVisible();
+    if (!(await details.evaluate((el) => el.open))) {
+      await details.locator('summary').click();
+    }
+    await expect(modal.locator('.abh-conjure-scope')).toBeVisible();
+  }
+
+  async function visibleOrbitCount(modal) {
+    return modal.locator('.abh-conjure-filters .abh-conjure-pill').evaluateAll((els) =>
+      els.filter((el) => {
+        const style = window.getComputedStyle(el);
+        return style.visibility !== 'hidden' && style.display !== 'none' && el.getClientRects().length > 0;
+      }).length
+    );
+  }
+
   async function waitForPills(modal) {
     const pills = modal.locator('.abh-conjure-filters .abh-conjure-pill');
     try {
@@ -85,11 +121,19 @@ test.describe('conjure', () => {
     } catch (err) {
       // The fixture's Someday pair is watchable somewhere, but not always on
       // the opening availability (streams here, or the member's own services).
+      await openAdvanced(modal);
       const pressed = modal.locator('.abh-conjure-scope-btn[aria-pressed="true"]').first();
       await expect(pressed).toBeVisible();
       await pressed.click();
     }
     await expect(pills.first()).toBeVisible({ timeout: 15_000 });
+  }
+
+  async function pickAVibe(modal) {
+    const hub = modal.locator('.abh-conjure-btn');
+    if (await hub.isEnabled()) return;
+    await modal.locator('.abh-conjure-filters .abh-conjure-pill').first().click();
+    await expect(hub).toBeEnabled();
   }
 
   async function conjure(page, endpoint, fields) {
@@ -127,6 +171,19 @@ test.describe('conjure', () => {
     }
 
     await signOut(page);
+  });
+
+  test('a film shown three times is retired for months', () => {
+    const facts = wp('shown-retire', { ABH_POST_IDS: somedayIds().join(',') });
+
+    expect(facts.error).toBeUndefined();
+    expect(facts.ok).toBe(true);
+    expect(facts.limit).toBe(3);
+    expect(facts.ttl).toBeGreaterThanOrEqual(6 * 30 * 24 * 60 * 60);
+    expect(facts.after_two.map(Number)).not.toContain(facts.a);
+    expect(facts.after_three.map(Number)).toEqual([facts.a]);
+    expect(facts.dropped.map(Number)).toEqual([facts.b]);
+    expect(facts.after_rest.map(Number)).not.toContain(facts.a);
   });
 
   test('a comedy scores funnier than a war film, and the ends of the slider keep only their own', () => {
@@ -249,10 +306,12 @@ test.describe('conjure', () => {
 
     await expect(page.locator('#abh-conjure')).toHaveCount(0);
     await expect(page.locator('.abh-library-wrap > .abh-conjure')).toHaveCount(0);
-    await page.locator('.abh-shelf.is-someday .abh-shelf-rail-conjure').click();
+    await expect(page.locator('.abh-shelf-rail-conjure')).toHaveCount(0);
+    await openConjureFromHeader(page);
     const modal = page.locator('#abh-conjure-modal');
     await expect(modal).toBeVisible();
-    await expect(modal.locator('.abh-conjure-scope')).toBeVisible();
+    await expect(modal.locator('.abh-conjure-advanced')).toBeVisible();
+    await expect(modal.locator('.abh-conjure-scope')).toBeHidden();
     await expect(modal.locator('.abh-conjure-scope-btn[data-avail="local"]')).toHaveAttribute('aria-pressed', 'true');
     await modal.locator('.abh-conjure-modal-close').click();
 
@@ -265,18 +324,124 @@ test.describe('conjure', () => {
     await page.goto('/');
     await expect(page.locator('.abh-header-loop-nav .abh-header-conjure-cta')).toHaveCount(0);
     await expect(page.locator('.abh-header-loop-nav .abh-loop-nav-nextup')).toHaveCount(0);
+    const headerDock = page.locator('.header-library-invite #abh-conjure-dock');
+    await expect(headerDock).toBeVisible();
+    await headerDock.locator('.abh-conjure-dock-open').click();
+    const headerModal = page.locator('#abh-conjure-modal');
+    await expect(headerModal).toBeVisible();
+    await headerModal.locator('.abh-conjure-modal-close').click();
+    await expect(headerModal).toBeHidden();
+    await expect(headerDock).toBeVisible();
     await page.goto('/library/?unwatched=1');
-    await page.locator('.abh-shelf.is-someday .abh-shelf-rail-conjure').click();
+    await openConjureFromHeader(page);
     const modal = page.locator('#abh-conjure-modal');
     await expect(modal).toBeVisible();
     await expect(modal.locator('.abh-conjure')).toBeVisible();
-    await expect(modal.locator('.abh-conjure-scope')).toBeVisible();
+    await expect(modal.locator('.abh-conjure-lede')).toBeVisible();
+    await expect(modal.locator('.abh-conjure-lede')).toContainText(/Pulling from \d[\d,]* movies? you saved to your Someday Stack/);
+    await expect(modal.locator('.abh-conjure-lede-count')).toBeVisible();
+    await expect(modal.locator('.abh-conjure-lede a')).toHaveAttribute('href', /unwatched=1/);
+    await expect(modal.locator('.abh-conjure-advanced')).toBeVisible();
+    await expect(modal.locator('.abh-conjure-scope')).toBeHidden();
     await expect(modal.locator('.abh-conjure-scope-btn[data-avail="local"]')).toHaveAttribute('aria-pressed', 'true');
     await expect(modal.locator('.abh-conjure-trailer')).toBeHidden();
     const box = await modal.locator('.abh-conjure-modal-card').boundingBox();
     expect(box.height).toBeLessThanOrEqual(720);
     const orbit = await modal.locator('.abh-conjure-orbit').boundingBox();
     expect(orbit.height).toBeLessThanOrEqual(box.height);
+    await modal.locator('.abh-conjure-modal-close').click();
+    await expect(modal).toBeHidden();
+    await signOut(page);
+  });
+
+  test('opening Conjure right after a Someday add pre-selects some of that film\'s pills', async ({ page }) => {
+    await signIn(page, LOGIN, PASSWORD);
+    await expectSignedIn(page);
+    await page.goto('/');
+    await openConjureFromHeader(page);
+    const modal = page.locator('#abh-conjure-modal');
+    await expect(modal).toBeVisible();
+    await waitForPills(modal);
+    const pills = await modal.locator('.abh-conjure-filters .abh-conjure-pill').evaluateAll((els) =>
+      els.map((el) => ({ id: el.getAttribute('data-value') || '', label: (el.textContent || '').trim() })).filter((p) => p.id)
+    );
+    test.skip(pills.length < 2, 'need orbit pills to hint');
+    await modal.locator('.abh-conjure-modal-close').click();
+    await expect(modal).toBeHidden();
+    const hinted = pills.slice(0, Math.min(5, pills.length));
+    const pinFilm = seed.someday[0];
+    await page.evaluate(({ list, from }) => {
+      const n = parseInt(document.querySelector('#abh-conjure-dock').getAttribute('data-stack') || '0', 10) || 0;
+      window.abhNoteLibraryCounts(
+        { unwatched: n },
+        { on_someday: true, watched: false, queued: false, movie_post_id: from, conjure_pills: list }
+      );
+    }, { list: hinted, from: pinFilm.id });
+    await openConjureFromHeader(page);
+    await expect(modal).toBeVisible();
+    await waitForPills(modal);
+    const active = await modal.locator('.abh-conjure-filters .abh-conjure-pill.is-active').evaluateAll((els) =>
+      els.map((el) => el.getAttribute('data-value') || '')
+    );
+    const hintedIds = hinted.map((p) => p.id);
+    expect(active.length).toBeGreaterThan(0);
+    expect(active.length).toBeLessThanOrEqual(3);
+    expect(active.every((id) => hintedIds.includes(id))).toBe(true);
+    const hub = modal.locator('.abh-conjure-btn');
+    await expect(hub).toBeEnabled();
+    await hub.click();
+    await expect(modal.locator('.abh-conjure')).toHaveClass(/is-revealed/, { timeout: 15_000 });
+    await expect(modal.locator('.abh-conjure-results .abh-library-tile-title').first()).toHaveText(pinFilm.title);
+    await modal.locator('.abh-conjure-modal-close').click();
+    await expect(modal).toBeHidden();
+    await signOut(page);
+  });
+
+  test('Someday on a movie page pre-selects some of that film\'s Conjure pills', async ({ page }) => {
+    await signIn(page, LOGIN, PASSWORD);
+    await expectSignedIn(page);
+    let hinted = [];
+    let filmTitle = '';
+    let found = false;
+    await page.goto('/');
+    const n = await page.locator('#primary article.type-movie h2.entry-title').count();
+    for (let i = 0; i < Math.min(n, 8); i++) {
+      await page.goto('/');
+      await page.locator('#primary article.type-movie h2.entry-title').nth(i).click();
+      await expect(page).toHaveURL(/\/movie\/[^/]+\/?$/);
+      await page.waitForLoadState('domcontentloaded');
+      const vibes = page.locator('.abh-movie-vibes .abh-conjure-pill');
+      if ((await vibes.count()) < 1) continue;
+      const someday = page.locator('.movie-page-hero-journal-place').getByRole('button', { name: 'Someday', exact: true });
+      if (await someday.evaluate((el) => el.classList.contains('abh-icon-btn-active'))) continue;
+      filmTitle = (await page.locator('h1').first().innerText()).replace(/\s*\(\d{4}\)\s*$/, '').trim();
+      hinted = await vibes.evaluateAll((els) =>
+        els.map((el) => el.getAttribute('data-mood') || el.getAttribute('data-value') || '').filter(Boolean)
+      );
+      await someday.click();
+      await expect(page.locator('.movie-page-hero-journal-shelf')).toContainText(/Someday/i, { timeout: 15_000 });
+      found = true;
+      break;
+    }
+    test.skip(!found, 'no homepage writeup with vibe pills left off Someday');
+    await expect.poll(async () =>
+      page.evaluate(() => (window.abhPeekSomedayPills && window.abhPeekSomedayPills().length) || 0)
+    ).toBeGreaterThan(0);
+    await openConjureFromHeader(page);
+    const modal = page.locator('#abh-conjure-modal');
+    await expect(modal).toBeVisible();
+    await waitForPills(modal);
+    const active = await modal.locator('.abh-conjure-filters .abh-conjure-pill.is-active').evaluateAll((els) =>
+      els.map((el) => el.getAttribute('data-value') || '')
+    );
+    expect(active.length).toBeGreaterThan(0);
+    expect(active.length).toBeLessThanOrEqual(3);
+    expect(active.every((id) => hinted.includes(id))).toBe(true);
+    const hub = modal.locator('.abh-conjure-btn');
+    await expect(hub).toBeEnabled();
+    await hub.click();
+    await expect(modal.locator('.abh-conjure')).toHaveClass(/is-revealed/, { timeout: 15_000 });
+    await expect(modal.locator('.abh-conjure-results .abh-library-tile-title').first()).toHaveText(filmTitle);
     await modal.locator('.abh-conjure-modal-close').click();
     await expect(modal).toBeHidden();
     await signOut(page);
@@ -318,20 +483,207 @@ test.describe('conjure', () => {
     await signOut(page);
   });
 
+  test('a film-page vibe with nothing on Someday still finds catalog films', async ({ page }) => {
+    const probe = wp('catalog-vibe');
+    test.skip(!probe.ok, probe.reason || 'need two Fistfight catalog films');
+    await signIn(page, LOGIN, PASSWORD);
+    await expectSignedIn(page);
+    await page.goto(probe.url);
+
+    const pill = page.locator('.abh-movie-vibes .abh-conjure-pill').filter({ hasText: probe.label });
+    await expect(pill).toBeVisible();
+    await pill.click();
+
+    const modal = page.locator('#abh-conjure-modal');
+    await expect(modal).toBeVisible();
+    const conjure = modal.locator('.abh-conjure');
+    await expect(conjure.locator('.abh-conjure-pill').filter({ hasText: probe.label })).toHaveClass(/is-active/);
+    await modal.locator('.abh-conjure-btn').click();
+    await expect(conjure).toHaveClass(/is-revealed/, { timeout: 15_000 });
+    await expect(modal.locator('.abh-conjure-empty')).toHaveCount(0);
+    const titles = (await modal.locator('.abh-conjure-results .abh-library-tile-title').allTextContents()).map((t) =>
+      t.trim()
+    );
+    expect(titles.length).toBeGreaterThan(0);
+    expect(titles).not.toContain(probe.from_title);
+    const catalogTile = modal.locator('.abh-conjure-results .movie-tile').first();
+    await catalogTile.hover();
+    await expect(catalogTile.getByRole('button', { name: 'Someday', exact: true })).toBeVisible();
+    await expect(catalogTile.getByRole('button', { name: 'Next Up', exact: true })).toBeVisible();
+
+    await modal.locator('.abh-conjure-modal-close').click();
+    await signOut(page);
+  });
+
+  test('dice on the cloud rolls a hand and the hub waits for a pick', async ({ page }) => {
+    await signIn(page, LOGIN, PASSWORD);
+    await expectSignedIn(page);
+    await page.goto('/library/?unwatched=1');
+    await openConjureFromHeader(page);
+    const modal = page.locator('#abh-conjure-modal');
+    await expect(modal).toBeVisible();
+    await waitForPills(modal);
+    const hub = modal.locator('.abh-conjure-btn');
+    const dice = modal.locator('.abh-conjure-random');
+    await expect(hub).toBeDisabled();
+    await expect(hub.locator('.abh-conjure-wand')).toBeVisible();
+    await expect(dice).toBeVisible();
+    const diceBox = await dice.boundingBox();
+    const hubBox = await hub.boundingBox();
+    const pillsBox = await modal.locator('.abh-conjure-pills').boundingBox();
+    expect(diceBox).toBeTruthy();
+    expect(hubBox).toBeTruthy();
+    expect(pillsBox).toBeTruthy();
+    expect(diceBox.width).toBeLessThan(hubBox.width);
+    expect(diceBox.x).toBeLessThan(hubBox.x);
+    expect(diceBox.y).toBeLessThan(hubBox.y);
+    expect(diceBox.x).toBeGreaterThan(pillsBox.x - 40);
+    await dice.click();
+    await expect(hub).toBeEnabled();
+    expect(await modal.locator('.abh-conjure-filters .abh-conjure-pill.is-active').count()).toBeGreaterThan(0);
+    await modal.locator('.abh-conjure-modal-close').click();
+    await signOut(page);
+  });
+
+  test('Advanced opens when filters are not the defaults', async ({ page }) => {
+    await signIn(page, LOGIN, PASSWORD);
+    await expectSignedIn(page);
+    await page.goto('/library/?unwatched=1');
+    await openConjureFromHeader(page);
+    const modal = page.locator('#abh-conjure-modal');
+    await expect(modal).toBeVisible();
+    await waitForPills(modal);
+    await openAdvanced(modal);
+    await modal.locator('.abh-conjure-tone-range').evaluate((el) => {
+      el.value = '85';
+      el.dispatchEvent(new Event('input', { bubbles: true }));
+      el.dispatchEvent(new Event('change', { bubbles: true }));
+    });
+    await expect(modal.locator('.abh-conjure-sliders-reset')).toBeVisible();
+    await modal.locator('.abh-conjure-advanced-toggle').click();
+    await expect(modal.locator('.abh-conjure-advanced')).not.toHaveAttribute('open');
+    await pickAVibe(modal);
+    await modal.locator('.abh-conjure-btn').click();
+    await expect(modal.locator('.abh-conjure')).toHaveClass(/is-revealed/, { timeout: 15_000 });
+    await modal.locator('.abh-conjure-btn').click();
+    await expect(modal.locator('.abh-conjure')).not.toHaveClass(/is-revealed/);
+    await expect(modal.locator('.abh-conjure-advanced')).toHaveJSProperty('open', true);
+    await expect(modal.locator('.abh-conjure-tone')).toBeVisible();
+    await modal.locator('.abh-conjure-modal-close').click();
+    await page.goto('/');
+    await openConjureFromHeader(page);
+    await expect(modal).toBeVisible();
+    await expect(modal.locator('.abh-conjure-advanced')).toHaveJSProperty('open', false);
+    await expect(modal.locator('.abh-conjure-tone-range')).toHaveValue('50');
+    await modal.locator('.abh-conjure-modal-close').click();
+    await signOut(page);
+  });
+
+  test('Advanced settings survive visiting a result, not an explicit close', async ({ page }) => {
+    await signIn(page, LOGIN, PASSWORD);
+    await expectSignedIn(page);
+    await page.goto('/library/?unwatched=1');
+    await openConjureFromHeader(page);
+    const modal = page.locator('#abh-conjure-modal');
+    await expect(modal).toBeVisible();
+    await waitForPills(modal);
+    await pickAVibe(modal);
+    await modal.locator('.abh-conjure-btn').click();
+    const tile = modal.locator('.abh-conjure-results .movie-tile').first();
+    await expect(tile).toBeVisible({ timeout: 15_000 });
+    await expect(tile.locator('.abh-conjure-nextup')).toHaveCount(1);
+    await expect(tile.locator('.abh-conjure-someday')).toHaveCount(0);
+    await modal.locator('.abh-conjure-tone-range').evaluate((el) => {
+      el.value = '85';
+      el.dispatchEvent(new Event('input', { bubbles: true }));
+      el.dispatchEvent(new Event('change', { bubbles: true }));
+    });
+    await tile.locator('a.poster-link').click();
+    await expect(page).toHaveURL(/\/movie\//, { timeout: 15_000 });
+    await page.locator('#abh-conjure-dock .abh-conjure-dock-open').click();
+    await expect(modal).toBeVisible();
+    await expect(modal.locator('.abh-conjure')).toHaveClass(/is-revealed/);
+    await modal.locator('.abh-conjure-btn').click();
+    await expect(modal.locator('.abh-conjure')).not.toHaveClass(/is-revealed/);
+    await expect(modal.locator('.abh-conjure-advanced')).toHaveJSProperty('open', true);
+    await expect(modal.locator('.abh-conjure-tone-range')).toHaveValue('85');
+    await modal.locator('.abh-conjure-modal-close').click();
+    await signOut(page);
+  });
+
+  test('Advanced keeps the full orbit of pills', async ({ page }) => {
+    await signIn(page, LOGIN, PASSWORD);
+    await expectSignedIn(page);
+    await page.goto('/library/?unwatched=1');
+    await openConjureFromHeader(page);
+    const modal = page.locator('#abh-conjure-modal');
+    await expect(modal).toBeVisible();
+    await waitForPills(modal);
+    await modal.evaluate(() => {
+      const wrap = document.querySelector('#abh-conjure-modal .abh-conjure');
+      const container = wrap && wrap.querySelector('.abh-conjure-pills');
+      if (!wrap || !container) return;
+      const extras = [
+        'Ghost Story', 'Suburban', 'Explosion', 'Musical', 'Revenge Killing',
+        'Economic Miracle', 'Transformation', 'Hilarious', 'Indonesia', 'China',
+        '16th Century', 'Slasher Horror', 'Phone Call', 'Vegetarian',
+        'Boxing after dark', 'Financial Transactions', '17th Century', 'Sect',
+        'Single Mother', 'Norse Mythology', 'Anarchic Comedy', 'Wisconsin',
+        'California', 'Teen Movie', 'Grotesque', 'Taxi Driver', 'Buffalo',
+        'Nobody speaks English', 'Hispanoamerican', 'Mountain', 'Magic',
+        'Space Travel', 'Brother Sister', 'Extinction', 'Policeman'
+      ];
+      extras.forEach((label, i) => {
+        if (container.querySelector('[data-value="extra-' + i + '"]')) return;
+        const pill = document.createElement('button');
+        pill.type = 'button';
+        pill.className = 'abh-conjure-pill';
+        pill.dataset.value = 'extra-' + i;
+        pill.textContent = label;
+        container.appendChild(pill);
+      });
+      if (wrap._abhConjure && wrap._abhConjure.layoutOrbit) wrap._abhConjure.layoutOrbit();
+    });
+    const details = modal.locator('.abh-conjure-advanced');
+    if (await details.evaluate((el) => el.open)) {
+      await details.locator('summary').click();
+      await expect(details).toHaveJSProperty('open', false);
+    }
+    const total = await modal.locator('.abh-conjure-filters .abh-conjure-pill').count();
+    expect(total).toBeGreaterThan(20);
+    const closedVisible = await visibleOrbitCount(modal);
+    expect(closedVisible).toBeGreaterThan(8);
+    await openAdvanced(modal);
+    await expect.poll(async () => visibleOrbitCount(modal)).toBeGreaterThanOrEqual(
+      Math.floor(closedVisible * 0.85)
+    );
+    const rail = await modal.evaluate((root) => {
+      const advanced = root.querySelector('.abh-conjure-advanced');
+      const cloud = root.querySelector('.abh-conjure-cloud');
+      return {
+        advancedPos: advanced ? getComputedStyle(advanced).position : '',
+        cloudPad: cloud ? getComputedStyle(cloud).paddingLeft : '',
+      };
+    });
+    expect(rail.advancedPos).toBe('absolute');
+    expect(parseFloat(rail.cloudPad)).toBeGreaterThan(100);
+    await modal.locator('.abh-conjure-modal-close').click();
+    await signOut(page);
+  });
+
   test('conjure result tiles put availability, ellipsis, and Next Up on the poster', async ({ page }) => {
     await signIn(page, LOGIN, PASSWORD);
     await expectSignedIn(page);
     await page.goto('/library/?unwatched=1');
-    await page.locator('.abh-shelf.is-someday .abh-shelf-rail-conjure').click();
+    await openConjureFromHeader(page);
     const modal = page.locator('#abh-conjure-modal');
     await expect(modal).toBeVisible();
     await waitForPills(modal);
-    if (await modal.locator('.abh-conjure-btn').evaluate((el) => el.classList.contains('is-dice'))) {
-      await modal.locator('.abh-conjure-filters .abh-conjure-pill').first().click();
-    }
+    await pickAVibe(modal);
     await expect(modal.locator('.abh-conjure-btn')).not.toHaveClass(/is-dice/);
     await expect(modal.locator('.abh-conjure-btn .abh-conjure-wand')).toBeVisible();
     await modal.locator('.abh-conjure-btn').click();
+    await expect(modal.locator('.abh-hub-spark').first()).toBeVisible();
     const tile = modal.locator('.abh-conjure-results .movie-tile').first();
     await expect(tile).toBeVisible({ timeout: 15_000 });
     await expect(tile.locator('.abh-conjure-nextup')).toBeHidden();
@@ -375,13 +727,11 @@ test.describe('conjure', () => {
         }
       }
     });
-    await page.locator('.abh-shelf.is-someday .abh-shelf-rail-conjure').click();
+    await openConjureFromHeader(page);
     const modal = page.locator('#abh-conjure-modal');
     await expect(modal).toBeVisible();
     await waitForPills(modal);
-    if (await modal.locator('.abh-conjure-btn').evaluate((el) => el.classList.contains('is-dice'))) {
-      await modal.locator('.abh-conjure-filters .abh-conjure-pill').first().click();
-    }
+    await pickAVibe(modal);
     await expect(modal.locator('.abh-conjure-btn')).not.toHaveClass(/is-dice/);
     await modal.locator('.abh-conjure-btn').click();
     const tiles = modal.locator('.abh-conjure-results .movie-tile');
@@ -392,27 +742,38 @@ test.describe('conjure', () => {
     await expect(page).toHaveURL(/\/movie\//, { timeout: 15_000 });
     const dock = page.locator('#abh-conjure-dock');
     await expect(dock).toBeVisible();
+    await expect(page.locator('.header-library-invite #abh-conjure-dock')).toBeVisible();
     await expect(modal).toBeHidden();
     await expect(page.locator('body')).not.toHaveClass(/abh-conjure-modal-open/);
-    await expect(dock.locator('.abh-conjure-dock-posters img').first()).toBeVisible();
-    const dockBox = await dock.boundingBox();
-    const view = page.viewportSize();
-    expect(dockBox).toBeTruthy();
-    expect(view).toBeTruthy();
-    if (view.width <= 720) {
-      expect(dockBox.y).toBeGreaterThan(view.height / 2);
-    } else {
-      expect(dockBox.y).toBeLessThan(view.height / 2);
-    }
+    await expect(dock).toHaveClass(/is-held/);
+    await expect(dock.locator('.abh-conjure-dock-posters')).toHaveCount(0);
+    await expect(dock.locator('.abh-conjure-dock-mark')).toBeVisible();
+    const layout = await page.evaluate(() => {
+      const box = (selector) => {
+        const el = document.querySelector(selector);
+        const rect = el.getBoundingClientRect();
+        return { left: rect.left, right: rect.right, top: rect.top, bottom: rect.bottom };
+      };
+      return {
+        dock: box('#abh-conjure-dock'),
+        invite: box('.header-library-invite'),
+        search: box('.header-library-invite-search'),
+      };
+    });
+    expect(layout.dock.left).toBeGreaterThanOrEqual(layout.search.right - 8);
+    expect(layout.dock.right).toBeLessThanOrEqual(layout.invite.right + 8);
+    expect(layout.dock.top).toBeGreaterThanOrEqual(layout.invite.top - 8);
+    expect(layout.dock.bottom).toBeLessThanOrEqual(layout.invite.bottom + 8);
     await dock.locator('.abh-conjure-dock-open').click();
-    await expect(dock).toBeHidden();
+    await expect(dock).toBeVisible();
     await expect(modal).toBeVisible();
     await expect(page.locator('body')).toHaveClass(/abh-conjure-modal-open/);
     const back = (await modal.locator('.abh-conjure-results .abh-library-tile-title').allTextContents()).map((t) => t.trim());
     expect(back).toEqual(titles);
     await modal.locator('.abh-conjure-modal-close').click();
     await expect(modal).toBeHidden();
-    await expect(dock).toBeHidden();
+    await expect(dock).toBeVisible();
+    await expect(dock).not.toHaveClass(/is-held/);
     await signOut(page);
   });
 
@@ -420,13 +781,11 @@ test.describe('conjure', () => {
     await signIn(page, LOGIN, PASSWORD);
     await expectSignedIn(page);
     await page.goto('/library/?unwatched=1');
-    await page.locator('.abh-shelf.is-someday .abh-shelf-rail-conjure').click();
+    await openConjureFromHeader(page);
     const modal = page.locator('#abh-conjure-modal');
     await expect(modal).toBeVisible();
     await waitForPills(modal);
-    if (await modal.locator('.abh-conjure-btn').evaluate((el) => el.classList.contains('is-dice'))) {
-      await modal.locator('.abh-conjure-filters .abh-conjure-pill').first().click();
-    }
+    await pickAVibe(modal);
     await expect(modal.locator('.abh-conjure-btn')).not.toHaveClass(/is-dice/);
     await modal.locator('.abh-conjure-btn').click();
     const tiles = modal.locator('.abh-conjure-results .movie-tile');
@@ -446,7 +805,8 @@ test.describe('conjure', () => {
     }
     await expect(nextUp).toHaveClass(/abh-icon-btn-active/, { timeout: 15_000 });
     if (titles.length === 1) {
-      await expect(dock).toBeHidden();
+      await expect(dock).toBeVisible();
+      await expect(dock).not.toHaveClass(/is-held/);
       await signOut(page);
       return;
     }
@@ -466,9 +826,12 @@ test.describe('conjure', () => {
     await signIn(page, LOGIN, PASSWORD);
     await expectSignedIn(page);
     await page.goto('/library/?unwatched=1');
-    await page.locator('.abh-shelf.is-someday .abh-shelf-rail-conjure').click();
+    await openConjureFromHeader(page);
     const modal = page.locator('#abh-conjure-modal');
     await expect(modal).toBeVisible();
+    await expect(modal.locator('.abh-conjure-advanced')).toBeVisible();
+    await expect(modal.getByRole('group', { name: 'Viewing availability' })).toBeHidden();
+    await openAdvanced(modal);
     const scope = modal.locator('.abh-conjure-scope');
     await expect(scope.getByRole('button', { name: 'My streaming services' })).toBeVisible();
     await expect(scope.getByRole('button', { name: 'Streams here' })).toBeVisible();
@@ -511,14 +874,31 @@ test.describe('conjure', () => {
     const rail = years.locator('.abh-conjure-years-rail');
     const box = await rail.boundingBox();
     expect(box).toBeTruthy();
-    const minN = Number(yearMin);
-    const maxN = Number(yearMax);
-    const y = box.y + box.height / 2;
-    const xAt = (year) => box.x + ((year - minN) / (maxN - minN)) * box.width;
-    await page.mouse.move(xAt(minN) + 3, y);
-    await page.mouse.down();
-    await page.mouse.move(xAt(1975), y, { steps: 12 });
-    await page.mouse.up();
+    expect(box.width).toBeGreaterThan(80);
+    await rail.evaluate((el, targetYear) => {
+      const fromEl = el.querySelector('.abh-conjure-year-from');
+      const box = el.getBoundingClientRect();
+      const inset = 9;
+      const minN = Number(fromEl.min);
+      const maxN = Number(el.querySelector('.abh-conjure-year-to').max);
+      const usable = Math.max(1, box.width - inset * 2);
+      const xAt = (year) => box.left + inset + ((year - minN) / (maxN - minN)) * usable;
+      const y = box.top + box.height / 2;
+      const fire = (type, x, buttons) => {
+        el.dispatchEvent(new PointerEvent(type, {
+          bubbles: true,
+          cancelable: true,
+          clientX: x,
+          clientY: y,
+          pointerId: 1,
+          button: 0,
+          buttons: buttons
+        }));
+      };
+      fire('pointerdown', xAt(minN) + 3, 1);
+      fire('pointermove', xAt(targetYear), 1);
+      fire('pointerup', xAt(targetYear), 0);
+    }, 1975);
     const fromN = Number(await fromYear.inputValue());
     expect(fromN).toBeGreaterThanOrEqual(1970);
     expect(fromN).toBeLessThanOrEqual(1980);
@@ -546,7 +926,7 @@ test.describe('conjure', () => {
     await expect(here).toHaveAttribute('aria-pressed', 'false');
     await expect(scope.locator('.abh-conjure-seen')).toBeChecked();
     await modal.locator('.abh-conjure-modal-close').click();
-    await page.locator('.abh-shelf.is-someday .abh-shelf-rail-conjure').click();
+    await openConjureFromHeader(page);
     await expect(modal).toBeVisible();
     await expect(modal.locator('.abh-conjure-scope-btn[data-avail="local"]')).toHaveAttribute('aria-pressed', 'true');
     await expect(modal.locator('.abh-conjure-scope-btn[data-avail="mine"]')).toHaveAttribute('aria-pressed', 'false');
@@ -596,15 +976,39 @@ test.describe('conjure', () => {
     const none = await conjure(page, empty, { limit: '20', avail: 'mine' });
     expect(none.items).toEqual([]);
     expect(none.total).toBe(0);
+    expect(none.need_services).toBe(true);
+    expect(String(none.services_url || '')).toMatch(/[?&]services=1/);
+
+    await openConjureFromHeader(page);
+    const modal = page.locator('#abh-conjure-modal');
+    await expect(modal).toBeVisible();
+    await waitForPills(modal);
+    await pickAVibe(modal);
+    await openAdvanced(modal);
+    await expect(modal.locator('.abh-conjure-services-note')).toBeHidden();
+    await modal.locator('.abh-conjure-scope-btn[data-avail="mine"]').click();
+    const addSvcs = modal.locator('.abh-conjure-services-note a');
+    await expect(addSvcs).toBeVisible();
+    await expect(addSvcs).toHaveText('Add your streaming services');
+    await expect(addSvcs).toHaveAttribute('href', /[?&]services=1/);
+    await modal.locator('.abh-conjure-btn').click();
+    const emptyLink = modal.locator('.abh-conjure-empty a');
+    await expect(emptyLink).toHaveText('Add your streaming services', { timeout: 15_000 });
+    await expect(emptyLink).toHaveAttribute('href', /[?&]services=1/);
+    await modal.locator('.abh-conjure-modal-close').click();
 
     const saved = wp('stream-svcs', { ABH_SVCS: String(seed.mine.provider_id) });
     expect(saved.ids).toEqual([seed.mine.provider_id]);
     const on = await conjure(page, empty, { limit: '20', avail: 'mine' });
+    expect(on.need_services).toBeFalsy();
     const ids = on.items.map((item) => Number(item.movie_post_id)).sort((a, b) => a - b);
     expect(ids).toEqual([...seed.mine.on].sort((a, b) => a - b));
     expect(on.total).toBe(seed.mine.on.length);
     for (const id of seed.mine.off) {
       expect(ids).not.toContain(id);
+    }
+    for (const item of on.items) {
+      expect(String(item.mine_html || '')).toContain(`data-svc="${seed.mine.provider_id}"`);
     }
 
     const both = await conjure(page, empty, { limit: '20', avail: 'mine,local' });
@@ -612,6 +1016,42 @@ test.describe('conjure', () => {
     expect(both.items.map((item) => Number(item.movie_post_id)).sort((a, b) => a - b)).toEqual(
       local.items.map((item) => Number(item.movie_post_id)).sort((a, b) => a - b)
     );
+
+    wp('stream-svcs');
+    await signOut(page);
+  });
+
+  test('conjure results show chips for the member\'s streaming services', async ({ page }) => {
+    test.skip(!seed.mine || !(seed.mine.on || []).length, 'no film on a seeded service');
+
+    const saved = wp('stream-svcs', { ABH_SVCS: String(seed.mine.provider_id) });
+    expect(saved.ids).toEqual([seed.mine.provider_id]);
+
+    const endpoint = await openConjure(page);
+    const data = await conjure(page, endpoint, { limit: '20', avail: 'mine' });
+    expect(data.need_services).toBeFalsy();
+    expect(data.items.length).toBeGreaterThan(0);
+    for (const item of data.items) {
+      expect(String(item.mine_html || '')).toContain(`data-svc="${seed.mine.provider_id}"`);
+    }
+
+    await openConjureFromHeader(page);
+    const modal = page.locator('#abh-conjure-modal');
+    await waitForPills(modal);
+    await pickAVibe(modal);
+    await openAdvanced(modal);
+    const mineBtn = modal.locator('.abh-conjure-scope-btn[data-avail="mine"]');
+    if ((await mineBtn.getAttribute('aria-pressed')) !== 'true') {
+      await mineBtn.click();
+    }
+    await expect(mineBtn).toHaveAttribute('aria-pressed', 'true');
+    await modal.locator('.abh-conjure-btn').click();
+    await expect(modal.locator('.abh-conjure')).toHaveClass(/is-revealed/, { timeout: 15_000 });
+    await expect(
+      modal.locator(`.abh-conjure-results .abh-shelf-mine [data-svc="${seed.mine.provider_id}"]`).first()
+    ).toBeVisible();
+    await expect(modal.locator('.abh-conjure-results .abh-shelf-mine-name').first()).toBeVisible();
+    await modal.locator('.abh-conjure-modal-close').click();
 
     wp('stream-svcs');
     await signOut(page);
@@ -644,7 +1084,7 @@ test.describe('conjure', () => {
     await signIn(page, LOGIN, PASSWORD);
     await expectSignedIn(page);
     await page.goto('/library/?unwatched=1');
-    await page.locator('.abh-shelf.is-someday .abh-shelf-rail-conjure').click();
+    await openConjureFromHeader(page);
     const modal = page.locator('#abh-conjure-modal');
     await expect(modal).toBeVisible();
     await expect(modal.locator('.abh-conjure-scope-btn[data-avail="local"]')).toHaveAttribute('aria-pressed', 'true');
@@ -654,10 +1094,11 @@ test.describe('conjure', () => {
     const saved = wp('stream-svcs', { ABH_SVCS: String(seed.mine.provider_id) });
     expect(saved.ids).toEqual([seed.mine.provider_id]);
     await page.goto('/library/?unwatched=1');
-    await page.locator('.abh-shelf.is-someday .abh-shelf-rail-conjure').click();
+    await openConjureFromHeader(page);
     await expect(modal).toBeVisible();
     await expect(modal.locator('.abh-conjure-scope-btn[data-avail="mine"]')).toHaveAttribute('aria-pressed', 'true');
     await expect(modal.locator('.abh-conjure-scope-btn[data-avail="local"]')).toHaveAttribute('aria-pressed', 'false');
+    await openAdvanced(modal);
     await modal.locator('.abh-conjure-scope-btn[data-avail="local"]').click();
     await expect(modal.locator('.abh-conjure-scope-btn[data-avail="local"]')).toHaveAttribute('aria-pressed', 'true');
     await expect(modal.locator('.abh-conjure-scope-btn[data-avail="mine"]')).toHaveAttribute('aria-pressed', 'false');
@@ -665,7 +1106,7 @@ test.describe('conjure', () => {
     await expect(modal.locator('.abh-conjure-scope-btn[data-avail="mine"]')).toHaveAttribute('aria-pressed', 'true');
     await expect(modal.locator('.abh-conjure-scope-btn[data-avail="local"]')).toHaveAttribute('aria-pressed', 'false');
     await modal.locator('.abh-conjure-modal-close').click();
-    await page.locator('.abh-shelf.is-someday .abh-shelf-rail-conjure').click();
+    await openConjureFromHeader(page);
     await expect(modal).toBeVisible();
     await expect(modal.locator('.abh-conjure-scope-btn[data-avail="mine"]')).toHaveAttribute('aria-pressed', 'true');
     await expect(modal.locator('.abh-conjure-scope-btn[data-avail="local"]')).toHaveAttribute('aria-pressed', 'false');
@@ -673,7 +1114,7 @@ test.describe('conjure', () => {
 
     wp('stream-svcs');
     await page.goto('/library/?unwatched=1');
-    await page.locator('.abh-shelf.is-someday .abh-shelf-rail-conjure').click();
+    await openConjureFromHeader(page);
     await expect(modal).toBeVisible();
     await expect(modal.locator('.abh-conjure-scope-btn[data-avail="local"]')).toHaveAttribute('aria-pressed', 'true');
     await expect(modal.locator('.abh-conjure-scope-btn[data-avail="mine"]')).toHaveAttribute('aria-pressed', 'false');
@@ -697,17 +1138,15 @@ test.describe('conjure', () => {
     await signOut(page);
   });
 
-  test('picking conjure results files them on Next Up until the modal is closed', async ({ page }) => {
+  test('queueing a conjure result opens the Next Up modal', async ({ page }) => {
     await signIn(page, LOGIN, PASSWORD);
     await expectSignedIn(page);
     await page.goto('/library/?unwatched=1');
-    await page.locator('.abh-shelf.is-someday .abh-shelf-rail-conjure').click();
+    await openConjureFromHeader(page);
     const modal = page.locator('#abh-conjure-modal');
     await expect(modal).toBeVisible();
     await waitForPills(modal);
-    if (await modal.locator('.abh-conjure-btn').evaluate((el) => el.classList.contains('is-dice'))) {
-      await modal.locator('.abh-conjure-filters .abh-conjure-pill').first().click();
-    }
+    await pickAVibe(modal);
     await expect(modal.locator('.abh-conjure-btn')).not.toHaveClass(/is-dice/);
     await expect(modal.locator('.abh-conjure-btn .abh-conjure-wand')).toBeVisible();
     await modal.locator('.abh-conjure-btn').click();
@@ -715,45 +1154,136 @@ test.describe('conjure', () => {
     await expect(tiles.first()).toBeVisible({ timeout: 15_000 });
     await tiles.first().hover();
     await expect(tiles.first().locator('.abh-avail-icon').first()).toBeVisible();
-    const live = modal.locator('.abh-conjure-results .movie-tile:not(.is-leaving)');
-    const queued = [];
-    async function queueNext() {
-      const title = (await live.first().locator('.abh-library-tile-title').innerText()).trim();
-      expect(title).toBeTruthy();
-      queued.push(title);
-      const left = await live.count();
-      const tile = modal.locator('.abh-conjure-results .movie-tile').filter({ hasText: title }).first();
-      await tile.hover();
-      await tile.locator('.abh-conjure-nextup').click({ force: true });
-      await expect(modal.locator('.abh-conjure-results .movie-tile').filter({ hasText: title })).toHaveCount(0, {
-        timeout: 15_000,
-      });
-      if (left > 1) {
-        await expect(modal).toBeVisible();
-        await expect(modal.locator('.abh-conjure')).toHaveClass(/is-revealed/);
-      }
-      return title;
-    }
-    const firstTitle = await queueNext();
-    while ((await live.count()) > 0) {
-      await queueNext();
-    }
+    const title = (await tiles.first().locator('.abh-library-tile-title').innerText()).trim();
+    expect(title).toBeTruthy();
+    await tiles.first().locator('.abh-conjure-nextup').click({ force: true });
     await expect(modal).toBeHidden({ timeout: 15_000 });
-    await expect(page).toHaveURL(/unwatched=1/);
-    for (const title of queued) {
-      await expect(
-        page.locator('.abh-shelf.is-someday .abh-shelf-box').filter({ hasText: title })
-      ).toBeVisible();
-    }
-    await page.locator('.abh-shelf.is-someday .abh-shelf-rail-conjure').click();
+    const nextUp = page.locator('#abh-nextup-modal');
+    await expect(nextUp).toBeVisible();
+    await expect(nextUp.locator('.abh-shelf-box').filter({ hasText: title })).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(nextUp).toBeHidden();
+    await expect(page.locator('#abh-nextup-dock .abh-nextup-dock-posters img').first()).toBeVisible();
+    await openConjureFromHeader(page);
     await expect(modal).toBeVisible();
     await expect(modal.locator('.abh-conjure')).not.toHaveClass(/is-revealed/);
     await expect(modal.locator('.abh-conjure-results .movie-tile')).toHaveCount(0);
-    await expect(modal.locator('.abh-conjure-scope')).toBeVisible();
+    await expect(modal.locator('.abh-conjure-advanced')).toBeVisible();
+    await expect(modal.locator('.abh-conjure-scope')).toBeHidden();
     await expect(modal.locator('.abh-conjure-scope-btn[data-avail="local"]')).toHaveAttribute('aria-pressed', 'true');
-    await expect(modal.locator('.abh-conjure-btn')).toHaveClass(/is-dice/);
-    await expect(modal.locator('.abh-conjure-btn')).toBeEnabled();
-    await expect(modal.locator('.abh-conjure-btn .abh-conjure-dice')).toBeVisible();
+    await expect(modal.locator('.abh-conjure-btn')).not.toHaveClass(/is-dice/);
+    await expect(modal.locator('.abh-conjure-btn')).toBeDisabled();
+    await expect(modal.locator('.abh-conjure-btn .abh-conjure-wand')).toBeVisible();
+    await expect(modal.locator('.abh-conjure-random')).toBeVisible();
+    await modal.locator('.abh-conjure-modal-close').click();
+    await signOut(page);
+  });
+
+  test('Conjure stays locked until ten Someday films', async ({ page }) => {
+    const thin = wp('thin-seed', { ABH_TEST_LOGIN: LOCK_LOGIN, ABH_STACK: '3' });
+    if (thin.error) {
+      throw new Error(thin.error);
+    }
+    expect(thin.stack).toBe(3);
+    await signIn(page, LOCK_LOGIN, PASSWORD);
+    await expectSignedIn(page);
+    await page.goto('/');
+    const dock = page.locator('#abh-conjure-dock');
+    await expect(dock).toBeVisible();
+    await expect(dock).toHaveClass(/is-locked/);
+    const progress = page.locator('.header-library-invite a.abh-conjure-stack-progress');
+    await expect(progress).toBeVisible();
+    await expect(progress.locator('.abh-conjure-stack-progress-count')).toHaveText('3');
+    await expect(progress.locator('.abh-stack-ring')).toBeVisible();
+    await expectStackHints(progress, {
+      tier: 'Explorer',
+      tierKey: 'explorer',
+      teaser: '7 more to unlock Conjure',
+    });
+    await dock.locator('.abh-conjure-dock-open').click();
+    const modal = page.locator('#abh-conjure-modal');
+    await expect(modal).toBeVisible();
+    await expect(modal.locator('.abh-conjure')).toHaveClass(/is-locked/);
+    await expect(modal.locator('.abh-conjure-btn')).toBeDisabled();
+    await expect(modal.getByText('Add at least ten movies to your Someday Stack to unlock Conjure.')).toBeVisible();
+    await expect(modal.locator('.abh-conjure-lede')).toBeHidden();
+    await expect(modal.locator('.abh-conjure-advanced')).toBeHidden();
+    const homeLink = modal.getByRole('link', { name: 'Back to the homepage' });
+    await expect(homeLink).toBeVisible();
+    await homeLink.click();
+    await expect(modal).toBeHidden();
+    await expect(page).toHaveURL(/https?:\/\/[^/]+\/?$/);
+    await expect(progress).toBeVisible();
+    await page.evaluate(() => window.abhSyncConjureStack(10));
+    await expect(dock).not.toHaveClass(/is-locked/);
+    await expect(progress).toBeVisible();
+    await expect(progress).toHaveClass(/is-ready/);
+    await expect(progress.locator('.abh-conjure-stack-progress-count')).toHaveText('10');
+    await expectStackHints(progress, {
+      tier: 'Curious',
+      tierKey: 'curious',
+      teaser: 'more to random',
+    });
+    await expect(dock.locator('.abh-conjure-spark').first()).toBeVisible();
+    await dock.locator('.abh-conjure-dock-open').click();
+    await expect(modal).toBeVisible();
+    await expect(modal.locator('.abh-conjure')).not.toHaveClass(/is-locked/);
+    await expect(modal.locator('.abh-conjure-locked-note')).toBeHidden();
+    await expect(modal.locator('.abh-conjure-advanced')).toBeVisible();
+    await expect(modal.locator('.abh-conjure-sliders').first()).toBeHidden();
+    await openAdvanced(modal);
+    await expect(modal.locator('.abh-conjure-scope')).toBeVisible();
+    await expect(modal.locator('.abh-conjure-tone')).toBeVisible();
+    await expect(modal.locator('.abh-conjure-years')).toBeVisible();
+    await expect(modal.locator('.abh-conjure-control[data-feature="streaming"]')).toHaveClass(/locked-control/);
+    await expect(modal.locator('.abh-conjure-control[data-feature="mood"]')).toHaveClass(/locked-control/);
+    await expect(modal.locator('.abh-conjure-control[data-feature="years"]')).toHaveClass(/locked-control/);
+    for (const feature of ['streaming', 'mood', 'years']) {
+      const group = modal.locator(`.abh-conjure-control[data-feature="${feature}"]`);
+      const overlay = group.locator('.abh-lock-overlay');
+      const label = group.locator('.abh-lock-label');
+      await expect(overlay).toBeVisible();
+      await expect(overlay).toHaveCSS('opacity', '1');
+      await expect(label).toBeVisible();
+      await expect(label).toContainText('more films to unlock');
+    }
+    await expect(modal.locator('.abh-conjure-btn')).toBeDisabled();
+    await expect(modal.locator('.abh-conjure-btn')).not.toHaveClass(/is-dice/);
+    await expect(modal.locator('.abh-conjure-btn')).toHaveAttribute('aria-label', 'Conjure');
+    await expect(modal.locator('.abh-conjure-random')).toBeHidden();
+    await modal.locator('.abh-conjure-modal-close').click();
+    await page.evaluate(() => window.abhSyncConjureStack(50));
+    await expectStackHints(progress, {
+      tier: 'Cinephile',
+      tierKey: 'cinephile',
+      teaser: 'more to date range',
+    });
+    await dock.locator('.abh-conjure-dock-open').click();
+    await expect(modal).toBeVisible();
+    await openAdvanced(modal);
+    await expect(modal.locator('.abh-conjure-tone')).toBeVisible();
+    await expect(modal.locator('.abh-conjure-scare')).toBeVisible();
+    await expect(modal.locator('.abh-conjure-control[data-feature="streaming"]')).not.toHaveClass(/locked-control/);
+    await expect(modal.locator('.abh-conjure-control[data-feature="mood"]')).not.toHaveClass(/locked-control/);
+    await expect(modal.locator('.abh-conjure-control[data-feature="years"]')).toHaveClass(/locked-control/);
+    await expect(modal.locator('.abh-conjure-years')).toBeVisible();
+    await expect(modal.locator('.abh-conjure-control[data-feature="years"] .abh-lock-label')).toBeVisible();
+    await expect(modal.locator('.abh-conjure-control[data-feature="years"] .abh-lock-label')).toContainText('more films to unlock');
+    await expect(modal.locator('.abh-conjure-control[data-feature="streaming"] .abh-lock-overlay')).toBeHidden();
+    await expect(modal.locator('.abh-conjure-control[data-feature="mood"] .abh-lock-overlay')).toBeHidden();
+    await modal.locator('.abh-conjure-modal-close').click();
+    await page.evaluate(() => window.abhSyncConjureStack(100));
+    await expectStackHints(progress, {
+      tier: 'Connoisseur',
+      tierKey: 'connoisseur',
+      teaser: 'more to archivist mode',
+    });
+    await dock.locator('.abh-conjure-dock-open').click();
+    await expect(modal).toBeVisible();
+    await openAdvanced(modal);
+    await expect(modal.locator('.abh-conjure-tone')).toBeVisible();
+    await expect(modal.locator('.abh-conjure-years')).toBeVisible();
+    await expect(modal.locator('.abh-conjure-control[data-feature="years"]')).not.toHaveClass(/locked-control/);
     await modal.locator('.abh-conjure-modal-close').click();
     await signOut(page);
   });

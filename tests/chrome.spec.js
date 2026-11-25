@@ -1,6 +1,6 @@
 const { test, expect } = require('@playwright/test');
 const { execFileSync } = require('node:child_process');
-const { expectLibraryNav, mobileNav, openFirstWriteup, openMyLibrary, signIn, tap } = require('./support/nav');
+const { expectHeaderShelfLinks, expectLibraryNav, headerAccountMenu, mobileNav, openFirstWriteup, openMyLibrary, signIn, tap } = require('./support/nav');
 
 const MEMBER = 'abhplay1';
 
@@ -75,6 +75,8 @@ test.describe('header chrome as a guest', { tag: '@anonymous' }, () => {
     await expect(page.locator('.header-account-area .abh-header-signin')).toHaveCount(0);
     await expect(page.locator('.abh-movie-search input[type="search"]')).toBeVisible();
     await expect(page.getByRole('button', { name: 'Search', exact: true }).first()).toBeVisible();
+    await expect(page.locator('#abh-conjure-dock')).toHaveCount(0);
+    await expect(page.locator('#abh-nextup-dock')).toHaveCount(0);
 
     if (mobileNav(page)) {
       const dockMin = await page.locator('.header-library-invite-dock').evaluate((el) => getComputedStyle(el).minHeight);
@@ -149,15 +151,15 @@ test.describe('header chrome as a member', { tag: '@local' }, () => {
     wp('reset');
   });
 
-  test('the masthead carries the account menu beside search', async ({ page }) => {
+  test('the masthead carries Conjure in the search bar and the account menu on the shelf header', async ({ page }) => {
     await signIn(page, MEMBER);
     await page.goto('/');
     const invite = page.locator('.header-library-invite');
     await expect(invite).toBeVisible();
     await expect(invite).toHaveClass(/is-logged-in/);
-    // The member's account menu lives in the masthead row, at the edge the
-    // Admin / Sign out control used to occupy.
-    const account = page.locator('.header-library-invite .header-account-menu');
+    // Conjure sits on the right of the gold search pill; Saw it and the
+    // account menu sit on the slim shelf bar at the top of the page.
+    const account = headerAccountMenu(page);
     await expect(account.locator('summary')).toHaveAttribute('aria-label', 'Account menu for Play Member');
     await expect(account.locator('.header-account-name')).toBeHidden();
     // The shelves stay out of the masthead menu; loop nav carries them.
@@ -165,27 +167,25 @@ test.describe('header chrome as a member', { tag: '@local' }, () => {
     await expect(invite.locator('.header-library-invite-watchlist')).toHaveCount(0);
     await expect(invite.getByRole('button', { name: 'Picks' })).toHaveCount(0);
     await expect(page.locator('.abh-header-banner')).toHaveCount(0);
-    await expect(page.locator('.header-promo-area')).toBeVisible();
-    const loopNav = page.locator('.abh-header-loop-nav');
-    await expect(loopNav.locator('.abh-header-picks-cta')).toHaveCount(0);
-    await expect(loopNav.locator('.abh-loop-nav-picks')).toHaveCount(0);
-    await expect(loopNav.locator('.abh-loop-nav-someday')).toHaveText(/Someday Stack \(\d[\d,]*\)/);
-    await expect(loopNav.locator('.abh-header-conjure-cta')).toHaveCount(0);
-    await expect(loopNav.locator('.abh-loop-nav-conjure')).toHaveCount(0);
-    await expect(loopNav.locator('.abh-loop-nav-nextup')).toHaveCount(0);
-    await expect(loopNav.locator('.abh-loop-nav-watched')).toHaveText(/Saw it \(\d[\d,]*\)/);
-    await expect(loopNav.locator('.abh-loop-nav-loved')).toHaveCount(0);
-    await expect(loopNav.locator('.abh-loop-nav-streaming')).toHaveText('Streaming');
-    await expect(loopNav.locator('.abh-loop-nav-streaming')).toHaveAttribute('href', /streaming=1/);
-    await expect(loopNav.locator('.abh-loop-nav-treasure')).toHaveText('Buried treasure');
-    await expect(loopNav.locator('.abh-loop-nav-treasure')).toHaveAttribute('href', /treasure=1/);
-    await loopNav.locator('.abh-loop-nav-treasure').click();
+    await expect(page.locator('.abh-wordmark')).toHaveText('Anywhere But Hollywood');
+    await expect(page.locator('.abh-wordmark .abh-wordmark-mark')).toBeVisible();
+    await expect(page.locator('.header-promo-area')).toHaveCount(0);
+    await expectHeaderShelfLinks(page, { picks: false });
+    await expect(page.locator('.abh-header-picks-cta')).toHaveCount(0);
+    await expect(page.locator('.abh-header-conjure-cta')).toHaveCount(0);
+    await page.goto('/library/?treasure=1');
     await expect(page).toHaveURL(/treasure=1/);
     await expect(page).not.toHaveURL(/unwatched=1/);
-    await expect(page.locator('.abh-loop-nav-treasure')).toHaveClass(/is-current/);
+    await expect(page.locator('.library-shelf-switch .library-shelf-opt.is-current')).toHaveText('Buried treasure');
+    await expect(page.getByRole('group', { name: 'Library shelves' }).getByRole('link', { name: 'Streaming', exact: true })).toHaveCount(0);
+    await expect(page.getByRole('navigation', { name: 'Picks and shelves' }).getByRole('link', { name: 'Streaming', exact: true })).toHaveCount(0);
+    await expect(page.getByRole('navigation', { name: 'Picks and shelves' }).getByRole('link', { name: 'Pinboard', exact: true })).toBeVisible();
     await expect(page.locator('.abh-library-wrap')).toBeVisible();
-    await expect(loopNav.locator('.abh-loop-nav-journal')).toHaveCount(0);
-    await expect(loopNav.locator('.abh-loop-nav-pinboard')).toHaveText('Pinboard');
+    await expectHeaderShelfLinks(page);
+    await page.locator('.abh-header-loop-nav .abh-loop-nav-picks').click();
+    await expect(page.locator('#abh-picks-modal')).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(page.locator('#abh-picks-modal')).toBeHidden();
     await page.goto('/');
     const rail = page.locator('.abh-shelf.is-home .abh-shelf-home-rail');
     await expect(rail.locator('.abh-shelf-rail-watched')).toHaveCount(0);
@@ -196,7 +196,30 @@ test.describe('header chrome as a member', { tag: '@local' }, () => {
     await expect(page.locator('.abh-front-picks')).toHaveCount(0);
     await expect(invite.locator('strong')).toHaveCount(0);
     await expect(invite.locator('.abh-browse-nav')).toHaveCount(0);
-    await expect(invite.locator('.header-library-invite-sep-account + .header-account-menu')).toHaveCount(1);
+    await expect(invite.locator('.header-account-menu')).toHaveCount(0);
+    await expect(invite.locator('.header-library-invite-stack a.abh-conjure-stack-progress')).toBeVisible();
+    await expect(invite.locator('.header-library-invite-stack .abh-stack-ring')).toBeVisible();
+    await expect(invite.locator('.header-library-invite-stack .abh-stack-info')).toHaveCount(0);
+    await expect(invite.locator('.header-library-invite-nextup')).toHaveCount(0);
+    await expect(page.locator('.abh-top-bar-nextup #abh-nextup-dock')).toHaveCount(1);
+    await expect(invite.locator('.header-library-invite-conjure #abh-conjure-dock .abh-conjure-dock-mark')).toBeVisible();
+    await expect(invite.locator('#abh-conjure-dock .abh-conjure-dock-count')).toHaveCount(0);
+    await expect(invite.locator('#abh-conjure-dock .abh-conjure-dock-mark svg')).toBeVisible();
+    await expect(invite.locator('.header-library-invite-sawit')).toHaveCount(0);
+    await expect(page.locator('.abh-top-bar-sawit .header-library-invite-sawit')).toBeVisible();
+    await expect(page.locator('.abh-top-bar-sawit .header-library-invite-sawit')).toHaveAttribute('href', /watched=1/);
+    await expect(page.locator('.abh-top-bar-sawit .abh-saw-tv-icon')).toBeVisible();
+    await expect(page.locator('.abh-top-bar-sawit .header-library-invite-sawit-count')).toBeVisible();
+    const nextUpDock = page.locator('.abh-top-bar-nextup #abh-nextup-dock');
+    await expect(nextUpDock.locator('.abh-nextup-dock-posters > *')).toHaveCount(4);
+    await expect(nextUpDock.locator('.abh-dock-caption')).toHaveCount(0);
+    await expect(page.locator('#abh-conjure-dock .abh-dock-caption')).toHaveCount(0);
+    await expect(nextUpDock.locator('.abh-nextup-dock-open')).toHaveAttribute('aria-label', 'Next Up');
+    await expect(page.locator('#abh-conjure-dock .abh-conjure-dock-open')).toHaveAttribute('aria-label', /Conjure|Someday Stack/);
+    await expect(page.locator('.top-header-wrapper .header-account-menu')).toHaveCount(0);
+    await expect(page.locator('.abh-top-bar .header-account-menu')).toHaveCount(1);
+    await expect(page.locator('.header-library-invite-dock .abh-header-loop-row')).toHaveCount(0);
+    await expect(page.locator('.header-library-invite-dock > .header-account-area')).toHaveCount(0);
     await expect(page.locator('.header-library-invite-action')).toHaveCount(0);
     await expect(invite.getByText('Open', { exact: true })).toHaveCount(0);
     await expect(invite.locator('.abh-movie-search input[type="search"]')).toBeVisible();
@@ -208,15 +231,67 @@ test.describe('header chrome as a member', { tag: '@local' }, () => {
         return { left: rect.left, right: rect.right, top: rect.top, bottom: rect.bottom };
       };
       return {
-        account: box('.header-library-invite .header-account-menu'),
+        account: box('.abh-top-bar .header-account-area .header-account-menu'),
         invite: box('.header-library-invite'),
         search: box('.header-library-invite-search'),
+        stack: box('.header-library-invite-stack .abh-stack-ring'),
+        wordmark: box('.abh-wordmark'),
+        conjure: box('#abh-conjure-dock .abh-conjure-dock-mark'),
+        sawit: box('.header-library-invite-sawit'),
+        nextup: box('#abh-nextup-dock'),
+        dock: box('.header-library-invite-dock'),
+        loop: box('.abh-top-bar'),
+        loopInner: box('.abh-header-loop-row'),
+        shelves: box('.abh-header-loop-nav'),
+        shelf: box('.abh-shelf.is-home'),
+        firstLink: box('.abh-header-loop-nav a'),
+        lastLink: (() => {
+          const el = document.querySelector('.abh-header-loop-nav a:last-child');
+          const rect = el.getBoundingClientRect();
+          return { left: rect.left, right: rect.right, top: rect.top, bottom: rect.bottom };
+        })(),
       };
     });
-    expect(layout.account.left).toBeGreaterThanOrEqual(layout.search.right - 1);
-    // The avatar stays in the masthead on phones too, so the account menu is
-    // reachable without opening the drawer; the drawer keeps the member's admin
-    // and sign-out rows either way.
+    expect(layout.wordmark.left).toBeGreaterThanOrEqual(layout.loop.left - 4);
+    expect(layout.stack.left).toBeGreaterThanOrEqual(layout.invite.left - 4);
+    expect(layout.stack.right).toBeLessThanOrEqual(layout.search.left + 8);
+    expect(layout.conjure.left).toBeGreaterThanOrEqual(layout.search.right - 8);
+    expect(layout.conjure.right).toBeLessThanOrEqual(layout.invite.right + 8);
+    expect(Math.abs((layout.stack.right - layout.stack.left) - (layout.conjure.right - layout.conjure.left))).toBeLessThan(2);
+    expect(Math.abs((layout.stack.left - layout.invite.left) - (layout.invite.right - layout.conjure.right))).toBeLessThan(3);
+    expect(layout.conjure.top).toBeGreaterThanOrEqual(layout.invite.top - 8);
+    expect(layout.conjure.bottom).toBeLessThanOrEqual(layout.invite.bottom + 8);
+    expect(layout.sawit.top).toBeGreaterThanOrEqual(layout.loop.top - 8);
+    expect(layout.sawit.bottom).toBeLessThanOrEqual(layout.loop.bottom + 8);
+    expect(layout.sawit.left).toBeGreaterThanOrEqual(layout.nextup.right - 8);
+    expect(layout.sawit.right).toBeLessThanOrEqual(layout.account.left + 8);
+    expect(layout.nextup.top).toBeGreaterThanOrEqual(layout.loop.top - 8);
+    expect(layout.nextup.bottom).toBeLessThanOrEqual(layout.loop.bottom + 8);
+    if (mobileNav(page)) {
+      expect(layout.shelves.top).toBeGreaterThan(layout.wordmark.bottom - 2);
+      expect(layout.shelves.left).toBeLessThanOrEqual(layout.wordmark.left + 8);
+      expect(layout.firstLink.right - layout.firstLink.left).toBeGreaterThan(40);
+    } else {
+      expect(layout.shelves.left).toBeGreaterThanOrEqual(layout.wordmark.right - 8);
+      expect(layout.nextup.left).toBeGreaterThanOrEqual(layout.shelves.right - 8);
+      expect(layout.nextup.left).toBeGreaterThanOrEqual(layout.wordmark.right - 4);
+      const shelvesMid = (layout.shelves.left + layout.shelves.right) / 2;
+      const linksMid = (layout.firstLink.left + layout.lastLink.right) / 2;
+      expect(Math.abs(shelvesMid - linksMid)).toBeLessThan(16);
+    }
+    await expect(page.locator('.abh-top-bar-end > .abh-top-bar-divider')).toHaveCount(2);
+    expect(layout.loop.top).toBeLessThanOrEqual(4);
+    expect(layout.loop.left).toBeLessThanOrEqual(4);
+    expect(layout.loop.bottom).toBeLessThanOrEqual(layout.invite.top + 8);
+    expect(layout.invite.bottom).toBeLessThanOrEqual(layout.shelf.top + 8);
+    expect(layout.account.top).toBeGreaterThanOrEqual(layout.loop.top - 8);
+    expect(layout.account.bottom).toBeLessThanOrEqual(layout.loop.bottom + 8);
+    expect(layout.account.right).toBeGreaterThanOrEqual(layout.loopInner.right - 24);
+    expect(layout.invite.left).toBeLessThanOrEqual(layout.dock.left + 8);
+    expect(layout.invite.right).toBeGreaterThanOrEqual(layout.dock.right - 8);
+    // The avatar stays on the top shelf bar on phones too, so the account menu
+    // is reachable without opening the drawer; the drawer keeps the member's
+    // admin and sign-out rows either way.
     await expect(account).toBeVisible();
     if (!mobileNav(page)) {
       // The menu drops over the sticky nav bar, so it has to out-stack it for
@@ -224,6 +299,10 @@ test.describe('header chrome as a member', { tag: '@local' }, () => {
       await account.locator('summary').click();
       const menu = account.locator('ul');
       await expect(menu).toBeVisible();
+      await expect(menu.getByRole('link', { name: 'Streaming services', exact: true })).toBeVisible();
+      await expect(menu.getByRole('link', { name: 'Journal', exact: true })).toBeVisible();
+      const labels = await menu.locator('a').evaluateAll((els) => els.map((el) => (el.textContent || '').trim()));
+      expect(labels.indexOf('Streaming services')).toBeLessThan(labels.indexOf('Journal'));
       const clickable = await menu.getByRole('link', { name: 'Sign out', exact: true }).evaluate((el) => {
         const rect = el.getBoundingClientRect();
         const hit = document.elementFromPoint(rect.left + rect.width / 2, rect.top + rect.height / 2);
@@ -233,10 +312,18 @@ test.describe('header chrome as a member', { tag: '@local' }, () => {
       await account.locator('summary').click();
     }
 
+    await nextUpDock.locator('.abh-nextup-dock-open').click();
+    await expect(page.locator('#abh-nextup-modal')).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(page.locator('#abh-nextup-modal')).toBeHidden();
+
+    await expect(page.locator('.abh-header-loop-nav .abh-loop-nav-streaming')).toHaveCount(0);
+    await expect(page.locator('.abh-header-loop-nav .abh-loop-nav-picks')).toHaveCount(0);
+
     const catalog = invite.getByRole('button', { name: 'Catalog' });
     const featured = invite.getByRole('button', { name: 'Featured' });
     const watched = invite.getByRole('button', { name: 'Saw it', exact: true });
-    const someday = invite.getByRole('button', { name: 'Someday Stack' });
+    const someday = invite.getByRole('button', { name: 'Someday Stack', exact: true });
     if (mobileNav(page)) {
       await expect(catalog).toBeHidden();
       await expect(featured).toBeHidden();
@@ -272,6 +359,150 @@ test.describe('header chrome as a member', { tag: '@local' }, () => {
     await expect(page).toHaveURL(/\/library\/?(?:\?|$)/);
   });
 
+  test('the top bar shelf links stay tappable on a phone', async ({ page }) => {
+    if (!mobileNav(page)) {
+      await page.setViewportSize({ width: 390, height: 844 });
+    }
+    await signIn(page, MEMBER);
+    await page.goto('/library/?tab=pinboard');
+    const nav = page.locator('.abh-header-loop-nav');
+    const someday = nav.getByRole('link', { name: 'Someday Stack', exact: true });
+    const picks = nav.getByRole('link', { name: 'Picks', exact: true });
+    await expect(someday).toBeVisible();
+    await expect(nav.getByRole('link', { name: 'Saw it', exact: true })).toBeVisible();
+    const pinboard = nav.getByRole('link', { name: 'Pinboard', exact: true });
+    await expect(pinboard).toHaveClass(/is-current/);
+    await expect.poll(async () => pinboard.evaluate((el) => getComputedStyle(el).backgroundColor)).toBe('rgb(244, 193, 90)');
+    await expect.poll(async () => pinboard.evaluate((el) => getComputedStyle(el).color)).toBe('rgb(24, 37, 51)');
+    await expect(nav.locator('a').first()).toHaveClass(/abh-loop-nav-picks/);
+    await picks.scrollIntoViewIfNeeded();
+    await expect(picks).toBeVisible();
+    const somedayBox = await someday.boundingBox();
+    const wordmarkBox = await page.locator('.abh-wordmark').boundingBox();
+    expect(somedayBox).toBeTruthy();
+    expect(wordmarkBox).toBeTruthy();
+    expect(somedayBox.y).toBeGreaterThan(wordmarkBox.y + wordmarkBox.height - 4);
+    expect(somedayBox.width).toBeGreaterThan(40);
+    await someday.click();
+    await expect(page).toHaveURL(/unwatched=1/);
+  });
+
+  test('the wordmark letters and silhouette turn gold together on hover', async ({ page }) => {
+    await signIn(page, MEMBER);
+    await page.goto('/');
+    const wordmark = page.locator('.abh-wordmark');
+    const mark = wordmark.locator('.abh-wordmark-mark');
+    await expect(wordmark).toBeVisible();
+    await expect.poll(async () => wordmark.evaluate((el) => getComputedStyle(el).color)).toBe('rgb(238, 244, 248)');
+    await expect.poll(async () => mark.evaluate((el) => getComputedStyle(el).backgroundColor)).toBe('rgb(238, 244, 248)');
+    await wordmark.hover();
+    await expect.poll(async () => wordmark.evaluate((el) => getComputedStyle(el).color)).toBe('rgb(244, 193, 90)');
+    await expect.poll(async () => mark.evaluate((el) => getComputedStyle(el).backgroundColor)).toBe('rgb(244, 193, 90)');
+  });
+
+  test('the stack ring shrinks four and five digit counts to fit', async ({ page }) => {
+    await signIn(page, MEMBER);
+    await page.goto('/');
+    const stack = page.locator('.header-library-invite a.abh-conjure-stack-progress');
+    const ring = stack.locator('.abh-stack-ring');
+    const count = stack.locator('.abh-stack-ring-count');
+    await expect(stack).toBeVisible();
+    for (const n of [1234, 12345]) {
+      await page.evaluate((next) => window.abhSyncConjureStack(next), n);
+      await expect(count).toHaveText(String(n));
+      await expect(count).toHaveAttribute('data-digits', String(String(n).length));
+      const boxes = await Promise.all([ring.boundingBox(), count.boundingBox()]);
+      expect(boxes[0]).toBeTruthy();
+      expect(boxes[1]).toBeTruthy();
+      expect(boxes[1].width).toBeLessThan(boxes[0].width - 8);
+      expect(boxes[1].height).toBeLessThan(boxes[0].height - 8);
+    }
+  });
+
+  test('the stack ring count is gold on hover and on Someday Stack', async ({ page }) => {
+    await signIn(page, MEMBER);
+    await page.goto('/');
+    const stack = page.locator('.header-library-invite a.abh-conjure-stack-progress');
+    const count = stack.locator('.abh-stack-ring-count');
+    await expect(stack).toBeVisible();
+    await expect(stack).not.toHaveClass(/is-current/);
+    await expect.poll(async () => count.evaluate((el) => getComputedStyle(el).color)).toBe('rgb(226, 232, 240)');
+    await stack.hover();
+    await expect.poll(async () => count.evaluate((el) => getComputedStyle(el).color)).toBe('rgb(244, 193, 90)');
+    await page.goto('/library/?unwatched=1');
+    const onPage = page.locator('.header-library-invite a.abh-conjure-stack-progress');
+    await expect(onPage).toHaveClass(/is-current/);
+    await expect(onPage).toHaveAttribute('aria-current', 'page');
+    await expect.poll(async () =>
+      onPage.locator('.abh-stack-ring-count').evaluate((el) => getComputedStyle(el).color)
+    ).toBe('rgb(244, 193, 90)');
+  });
+
+  test('adding to the Someday Stack sparkles the Conjure mark', async ({ page }) => {
+    await signIn(page, MEMBER);
+    await page.goto('/');
+    const dock = page.locator('.header-library-invite #abh-conjure-dock');
+    await expect(dock).toBeVisible();
+    await expect(dock.locator('.abh-conjure-dock-mark svg')).toBeVisible();
+    const n = Number(await dock.getAttribute('data-stack')) || 0;
+    await page.evaluate((next) => window.abhSyncConjureStack(next), n + 1);
+    await expect(dock.locator('.abh-conjure-spark').first()).toBeVisible();
+  });
+
+  test('adding a watched film blinks the Saw it eye', async ({ page }) => {
+    await signIn(page, MEMBER);
+    await page.goto('/');
+    const saw = page.locator('.abh-top-bar-sawit .header-library-invite-sawit');
+    await expect(saw.locator('.abh-saw-tv-eye-open')).toBeVisible();
+    await expect(saw.locator('.abh-saw-tv-eye-shut')).toBeAttached();
+    const n = Number(await saw.getAttribute('data-count')) || 0;
+    await page.evaluate((next) => window.abhNoteLibraryCounts({ watched: next }), n + 1);
+    await expect(saw.locator('.abh-saw-tv-icon')).toHaveClass(/is-blink/);
+    await expect(saw.locator('.header-library-invite-sawit-count')).toHaveText(String(n + 1));
+  });
+
+  test('Someday on a movie page sparkles the Conjure mark', async ({ page }) => {
+    await signIn(page, MEMBER);
+    await openWriteup(page);
+    const dock = page.locator('.header-library-invite #abh-conjure-dock');
+    await expect(dock).toBeVisible();
+    const someday = page.locator('.movie-page-hero-journal-place').getByRole('button', { name: 'Someday', exact: true });
+    await someday.click();
+    await expect(dock.locator('.abh-conjure-spark').first()).toBeVisible();
+  });
+
+  test('Someday on a movie page pre-selects some of that film\'s Conjure pills', async ({ page }) => {
+    await signIn(page, MEMBER);
+    await openWriteup(page);
+    const progress = page.locator('.header-library-invite a.abh-conjure-stack-progress');
+    const lockHint = (await progress.getAttribute('aria-label')) || '';
+    test.skip(/unlock Conjure/i.test(lockHint), 'Conjure is still locked for this member');
+    const vibes = page.locator('.abh-movie-vibes .abh-conjure-pill');
+    test.skip((await vibes.count()) < 1, 'this writeup has no vibe pills');
+    const hinted = await vibes.evaluateAll((els) =>
+      els.map((el) => el.getAttribute('data-mood') || el.getAttribute('data-value') || '').filter(Boolean)
+    );
+    const someday = page.locator('.movie-page-hero-journal-place').getByRole('button', { name: 'Someday', exact: true });
+    test.skip(await someday.evaluate((el) => el.classList.contains('abh-icon-btn-active')), 'already on Someday');
+    await someday.click();
+    await expect(page.locator('.movie-page-hero-journal-shelf')).toContainText(/Someday/i, { timeout: 15_000 });
+    await expect.poll(async () =>
+      page.evaluate(() => (window.abhPeekSomedayPills && window.abhPeekSomedayPills().length) || 0)
+    ).toBeGreaterThan(0);
+    await page.locator('#abh-conjure-dock .abh-conjure-dock-open').click();
+    const modal = page.locator('#abh-conjure-modal');
+    await expect(modal).toBeVisible();
+    const activePills = modal.locator('.abh-conjure-filters .abh-conjure-pill.is-active');
+    await expect(activePills.first()).toBeVisible({ timeout: 15_000 });
+    const active = await activePills.evaluateAll((els) =>
+      els.map((el) => el.getAttribute('data-value') || '')
+    );
+    expect(active.length).toBeGreaterThan(0);
+    expect(active.length).toBeLessThanOrEqual(3);
+    expect(active.every((id) => hinted.includes(id))).toBe(true);
+    await modal.locator('.abh-conjure-modal-close').click();
+  });
+
   test('an open header dropdown closes when the click lands outside it', async ({ page }) => {
     test.skip(mobileNav(page), 'the browse and account menus are desktop-only; the drawer owns those links on phones');
     await signIn(page, MEMBER);
@@ -280,7 +511,7 @@ test.describe('header chrome as a member', { tag: '@local' }, () => {
     // it only focuses the field, so the assertions below see the menus alone.
     const outside = page.locator('.header-library-invite input[type="search"]');
     const dropdowns = [
-      page.locator('.header-library-invite .header-account-menu details.abh-browse-menu'),
+      page.locator('.header-account-area .header-account-menu details.abh-browse-menu'),
       page.locator('.header-library-invite .abh-search-mode-menu'),
     ];
     for (const dropdown of dropdowns) {
@@ -321,6 +552,26 @@ test.describe('header chrome as a member', { tag: '@local' }, () => {
       page.waitForURL(/\/movie\/[^/]+\/?$/),
       results.first().click(),
     ]);
+  });
+
+  test('Featured pages fill the four-column writeup grid', async ({ page }) => {
+    await page.goto('/');
+    await expect(page.locator('.abh-front-writeup')).toHaveCount(16);
+    await page.goto('/page/2/');
+    await expect(page.locator('.abh-front-writeup')).toHaveCount(16);
+    if (mobileNav(page)) {
+      return;
+    }
+    const lastRowFilled = await page.evaluate(() => {
+      const cards = [...document.querySelectorAll('.abh-front-writeup')];
+      if (cards.length < 4) {
+        return false;
+      }
+      const last = cards.slice(-4).map((card) => card.getBoundingClientRect());
+      const tops = last.map((box) => Math.round(box.top));
+      return tops.every((top) => Math.abs(top - tops[0]) <= 2);
+    });
+    expect(lastRowFilled).toBe(true);
   });
 
   test('the scope menu stacks above an open result list', async ({ page }) => {
@@ -367,10 +618,10 @@ test.describe('header chrome as a member', { tag: '@local' }, () => {
     const invite = page.locator('.header-library-invite');
     await expect(invite).toBeVisible();
     await expect(invite).toHaveClass(/is-logged-in/);
-    const account = page.locator('.header-library-invite .header-account-menu');
+    const account = headerAccountMenu(page);
     await expect(account.locator('summary')).toHaveAttribute('aria-label', 'Account menu for Play Member');
-    // The avatar menu stays in the masthead on a phone as well; the drawer is
-    // what carries My Library there.
+    // The avatar menu stays beside the search bar on a phone as well; the
+    // drawer is what carries My Library there.
     await expect(account).toBeVisible();
     await expect(account.locator('summary')).toBeVisible();
     await expect(invite.locator('.header-library-invite-watchlist')).toHaveCount(0);
@@ -385,14 +636,14 @@ test.describe('header chrome as a member', { tag: '@local' }, () => {
     await expect(invite).toBeVisible();
     await expect(invite).toHaveClass(/is-logged-in/);
     // The masthead menu no longer repeats the shelves.
-    const account = page.locator('.header-library-invite .header-account-menu');
+    const account = headerAccountMenu(page);
     const summary = account.locator('summary');
     await expect(account.locator('a').filter({ hasText: /^(Library|Log)$/ })).toHaveCount(0);
     await expect(summary).toBeVisible();
     await expect(invite.locator('.header-library-invite-watchlist')).toHaveCount(0);
     await expect(page.locator('.abh-browse-nav')).toHaveCount(0);
     await expect(invite.locator('.abh-movie-search input[type="search"]')).toBeVisible();
-    const someday = invite.getByRole('button', { name: 'Someday Stack' });
+    const someday = invite.getByRole('button', { name: 'Someday Stack', exact: true });
     // On a phone the scope menu is hidden until the compact search sheet opens,
     // and the sheet is what holds the Catalog / Someday Stack / Saw it / Featured toggle.
     if (mobileNav(page)) {
@@ -404,9 +655,10 @@ test.describe('header chrome as a member', { tag: '@local' }, () => {
     await expect(someday).toBeVisible();
     await expect(invite.getByRole('button', { name: 'Saw it', exact: true })).toBeVisible();
     await expect(invite.getByRole('button', { name: 'Library', exact: true })).toHaveCount(0);
-    // The box still opens on Catalog here rather than the member's own rows.
-    await expect(invite.getByRole('button', { name: 'Catalog' })).toHaveAttribute('aria-pressed', 'true');
-    await expect(someday).toHaveAttribute('aria-pressed', 'false');
+    // Bare /library/ sends members to the Someday Stack, so search follows that
+    // shelf rather than Catalog.
+    await expect(invite.getByRole('button', { name: 'Catalog' })).toHaveAttribute('aria-pressed', 'false');
+    await expect(someday).toHaveAttribute('aria-pressed', 'true');
     await expectLibraryNav(page);
   });
 
@@ -437,18 +689,30 @@ test.describe('header chrome as a member', { tag: '@local' }, () => {
     await expect(invite.locator('.abh-search-mode-label')).toHaveText('Saw it');
     await expect(invite.locator('.abh-search-mode-opt[data-mode="watched"]')).toHaveAttribute('aria-pressed', 'true');
     await expect(invite.locator('.abh-search-mode-opt[data-mode="catalog"]')).toHaveAttribute('aria-pressed', 'false');
+
+    await page.goto('/library/?tab=journal');
+    await openModes();
+    await expect(invite.locator('.abh-search-mode-label')).toHaveText('Saw it');
+    await expect(invite.locator('.abh-search-mode-opt[data-mode="watched"]')).toHaveAttribute('aria-pressed', 'true');
+    await expect(invite.locator('.abh-search-mode-opt[data-mode="catalog"]')).toHaveAttribute('aria-pressed', 'false');
   });
 
-  test('the homepage invite docks on scroll', async ({ page }) => {
+  test('the homepage search bar stays pinned', async ({ page }) => {
     await signIn(page, MEMBER);
     await page.goto('/');
     const bar = page.locator('.navigation-outer-wrapper');
     const box = page.locator('.header-library-invite');
+    const conjure = page.locator('#abh-conjure-dock');
+    const topBar = page.locator('.abh-top-bar');
     await expect(box).toBeVisible();
+    await expect(conjure).toBeVisible();
     await expect.poll(async () => bar.evaluate((el) => getComputedStyle(el).position)).toBe('sticky');
     await page.evaluate(() => window.scrollTo(0, 800));
-    await expect.poll(async () => box.evaluate((el) => el.getBoundingClientRect().top)).toBeLessThan(80);
+    await expect.poll(async () => topBar.evaluate((el) => el.getBoundingClientRect().bottom)).toBeLessThanOrEqual(0);
+    await expect.poll(async () => box.evaluate((el) => el.getBoundingClientRect().top)).toBeLessThan(8);
     await expect(box).toBeVisible();
+    await expect(conjure).toBeVisible();
+    await expect.poll(async () => conjure.evaluate((el) => el.getBoundingClientRect().top)).toBeLessThan(80);
     await page.evaluate(() => window.scrollTo(0, 0));
   });
 
@@ -475,8 +739,9 @@ test.describe('header chrome as a member', { tag: '@local' }, () => {
     await page.goto('/library/?watched=1');
     await expect(page.locator('.watch-filter')).toHaveCount(0);
     await expect(page.getByRole('radiogroup', { name: 'Watch status' })).toHaveCount(0);
-    await expect(page.locator('.watch-loved-chip')).toHaveCount(0);
-    await expect(page.getByRole('group', { name: 'Saw it, Loved it, or Journal' })).toBeVisible();
+    await expect(page.getByRole('group', { name: 'Library shelves' }).getByRole('checkbox', { name: 'Loved it', exact: true })).toBeVisible();
+    await expect(page.locator('.library-journal-chip')).toHaveCount(0);
+    await expect(page.getByRole('group', { name: 'Library shelves' })).toBeVisible();
     await expect(page.locator('.library-count')).toHaveCount(0);
   });
 

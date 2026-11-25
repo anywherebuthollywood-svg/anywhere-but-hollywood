@@ -144,6 +144,45 @@ async function expectLibraryNav(page, href = 'library') {
   await expect(page.locator('.header-library-invite-watchlist')).toHaveCount(0);
 }
 
+async function expectHeaderShelfLinks(page, { picks = true } = {}) {
+  const nav = page.getByRole('navigation', { name: 'Picks and shelves' });
+  await expect(nav).toBeVisible();
+  await expect(nav.getByRole('link', { name: 'Someday Stack', exact: true })).toBeVisible();
+  await expect(nav.getByRole('link', { name: 'Saw it', exact: true })).toBeVisible();
+  await expect(nav.getByRole('link', { name: 'Buried treasure', exact: true })).toHaveCount(0);
+  await expect(nav.getByRole('link', { name: 'Pinboard', exact: true })).toBeVisible();
+  await expect(nav.getByRole('link', { name: 'Journal', exact: true })).toHaveCount(0);
+  await expect(nav.getByRole('link', { name: 'Streaming', exact: true })).toHaveCount(0);
+  if (picks) {
+    await expect(nav.getByRole('link', { name: 'Picks', exact: true })).toBeVisible();
+    await expect(nav.locator('a').first()).toHaveClass(/abh-loop-nav-picks/);
+  } else {
+    await expect(nav.getByRole('link', { name: 'Picks', exact: true })).toHaveCount(0);
+  }
+  await expect(nav.locator('.abh-loop-nav-conjure, .abh-loop-nav-nextup, .abh-loop-nav-loved')).toHaveCount(0);
+  const colors = await page.locator('.abh-header-loop-nav a').evaluateAll((els) =>
+    els.map((el) => {
+      const color = getComputedStyle(el).color;
+      const current = el.classList.contains('is-current') || el.getAttribute('aria-current') === 'page';
+      return { color, current };
+    })
+  );
+  expect(colors.length).toBeGreaterThan(0);
+  for (const row of colors) {
+    if (row.current) {
+      expect(row.color).toBe('rgb(244, 193, 90)');
+    } else {
+      expect(row.color).toBe('rgb(255, 255, 255)');
+    }
+  }
+  const idle = page.locator('.abh-header-loop-nav a:not(.is-current):not([aria-current="page"])').first();
+  if (await idle.count()) {
+    await idle.hover();
+    await expect(idle).toHaveCSS('color', 'rgb(244, 193, 90)');
+    await page.locator('.abh-wordmark').hover();
+  }
+}
+
 async function openDrawer(page) {
   const drawer = page.locator('#iot-menu-left');
   const hamburger = page.locator('.iot-menu-left-open');
@@ -193,6 +232,10 @@ async function openMyLibrary(page) {
   await page.goto('/library/');
 }
 
+function headerAccountMenu(page) {
+  return page.locator('.header-account-area .header-account-menu');
+}
+
 async function openAdminMenu(page) {
   if (await mobileNav(page)) {
     await openDrawer(page);
@@ -207,7 +250,7 @@ async function openAdminMenu(page) {
     await expect(menu.getByRole('link', { name: 'ABH Movies', exact: true })).toBeVisible();
     return menu;
   }
-  const wrap = page.locator('.header-library-invite .header-account-menu');
+  const wrap = headerAccountMenu(page);
   await wrap.locator('summary').click();
   const menu = wrap.locator('ul');
   await expect(menu.getByRole('link', { name: 'ABH Movies', exact: true })).toBeVisible();
@@ -224,7 +267,7 @@ async function signOut(page) {
     await page.locator('#iot-menu-left a[data-abh-signout="1"]').click();
     return;
   }
-  const wrap = page.locator('.header-library-invite .header-account-menu');
+  const wrap = headerAccountMenu(page);
   await wrap.locator('summary').click();
   await wrap.getByRole('link', { name: 'Sign out', exact: true }).click();
 }
@@ -297,8 +340,10 @@ module.exports = {
   openDrawer,
   closeDrawer,
   expectLibraryNav,
+  expectHeaderShelfLinks,
   openFirstWriteup,
   openMyLibrary,
+  headerAccountMenu,
   openAdminMenu,
   signOut,
   expectSignedIn,

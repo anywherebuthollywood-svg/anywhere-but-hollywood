@@ -125,14 +125,46 @@ window.addEventListener("load", applyDominantColors);
 );
 
 /**
- * Tile hover preview: stored critic quotes when the film has them, otherwise
- * TMDB overview. Never the editorial writeup. Featured writeup listings (front
+ * Lead of the movie-page writeup, trimmed for a tile hover.
+ *
+ * Some catalog posts keep a TMDB overview from a different film than the
+ * writeup (same English title and year). The overlay is a synopsis, so the
+ * page copy wins when it is there. Featured writeup listings do not call this.
+ *
+ * @param int $post_id
+ * @return string
+ */
+function abh_movie_writeup_preview_text( $post_id ) {
+	$post = get_post( (int) $post_id );
+	if ( ! $post || $post->post_type !== 'movie' ) {
+		return '';
+	}
+	$text = trim( wp_strip_all_tags( (string) $post->post_content ) );
+	if ( $text === '' ) {
+		return '';
+	}
+	if ( preg_match( '/^.{0,80}\bSummary:\s+/su', $text ) ) {
+		$text = trim( (string) preg_replace( '/^.{0,80}\bSummary:\s+/su', '', $text, 1 ) );
+	}
+	if ( $text === '' ) {
+		return '';
+	}
+	return wp_trim_words( $text, 40, '...' );
+}
+
+/**
+ * Tile hover preview: writeup lead when the film has one, otherwise stored
+ * critic quotes, otherwise TMDB overview. Featured writeup listings (front
  * page, more like this) do not call this.
  */
 function abh_tmdb_overview_preview_text( $post_id ) {
 	$post_id = (int) $post_id;
 	if ( $post_id < 1 ) {
 		return '';
+	}
+	$writeup = abh_movie_writeup_preview_text( $post_id );
+	if ( $writeup !== '' ) {
+		return $writeup;
 	}
 	if ( function_exists( 'abh_critical_consensus_preview_text' ) ) {
 		$quotes = abh_critical_consensus_preview_text( $post_id );
@@ -173,7 +205,7 @@ add_action(
 		$css .= '.home .abh-taste .abh-syn-preview,.home .abh-shelf.is-picks .abh-syn-preview,.home #abh-picks-modal .abh-syn-preview,.abh-taste .abh-syn-preview,#abh-picks-modal .abh-syn-preview,.abh-conjure .abh-syn-preview,#abh-conjure-modal .abh-syn-preview{display:flex!important;}';
 		$css .= '.abh-conjure-results .movie-tile:has(.abh-taste-trailer) .abh-syn-preview{opacity:0!important;visibility:hidden!important;}';
 		$css .= '.abh-conjure-results .movie-tile:has(.abh-taste-trailer):has(.abh-taste-listing-cue:hover) .abh-syn-preview,.abh-conjure-results .movie-tile:has(.abh-taste-trailer):has(.abh-taste-listing-cue:focus-visible) .abh-syn-preview{opacity:1!important;visibility:visible!important;}';
-		wp_register_style( 'abh-syn-preview', false, array(), '9' );
+		wp_register_style( 'abh-syn-preview', false, array(), '10' );
 		wp_enqueue_style( 'abh-syn-preview' );
 		wp_add_inline_style( 'abh-syn-preview', $css );
 	},

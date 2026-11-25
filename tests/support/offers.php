@@ -159,6 +159,74 @@ if ( $action === 'markup' ) {
 	return;
 }
 
+if ( $action === 'markup_rent_abroad' ) {
+	if ( ! function_exists( 'abh_justwatch_markup' ) ) {
+		abh_offers_test_emit( array( 'error' => 'justwatch markup missing' ) );
+		return;
+	}
+	abh_offers_test_wipe( $tmdb );
+	abh_offers_apply_tmdb_body(
+		$tmdb,
+		array(
+			'US' => array(
+				'link' => 'https://www.themoviedb.org/movie/670/watch?locale=US',
+			),
+			'FR' => array(
+				'link' => 'https://www.themoviedb.org/movie/670/watch?locale=FR',
+				'rent' => array(
+					array(
+						'provider_id'   => 310,
+						'provider_name' => 'LaCinetek',
+						'logo_path'     => '/lacinetek.png',
+					),
+				),
+				'buy'  => array(
+					array(
+						'provider_id'   => 310,
+						'provider_name' => 'LaCinetek',
+						'logo_path'     => '/lacinetek.png',
+					),
+				),
+			),
+		)
+	);
+	$html = abh_justwatch_markup( $tmdb, 'Three Times', '2005' );
+	$view = abh_justwatch_view( $tmdb, 'Three Times', '2005', '', false );
+	$state = function_exists( 'abh_avail_state' ) ? abh_avail_state( 0, $tmdb, false ) : array();
+	global $wpdb;
+	$sql_abroad = 0;
+	if ( function_exists( 'abh_offers_table' ) && function_exists( 'abh_library_sql_watch_types' ) && function_exists( 'abh_offers_table_ready' ) && abh_offers_table_ready() ) {
+		$offers = abh_offers_table();
+		$types  = abh_library_sql_watch_types();
+		$in     = implode( ',', array_fill( 0, count( $types ), '%s' ) );
+		$vals   = $types;
+		$vals[] = (string) $tmdb;
+		$vals[] = 'US';
+		$sql_abroad = (int) $wpdb->get_var(
+			$wpdb->prepare(
+				"SELECT COUNT(*) FROM {$offers} o WHERE o.gone = 0 AND o.source = 'tmdb' AND CHAR_LENGTH(o.country) = 2 AND o.offer_type IN ({$in}) AND o.tmdb_id = %s AND o.country <> %s",
+				$vals
+			)
+		);
+	}
+	$out  = array(
+		'nowhere'        => ! empty( $view['nowhere'] ),
+		'hunt'           => ! empty( $state['hunt'] ),
+		'abroad'         => ! empty( $state['intl'] ),
+		'sql_abroad'     => $sql_abroad,
+		'intl_count'     => is_array( $view['intl'] ) ? count( $view['intl'] ) : 0,
+		'stream_count'   => is_array( $view['intl_stream'] ) ? count( $view['intl_stream'] ) : 0,
+		'has_france'     => strpos( $html, 'France' ) !== false,
+		'has_lacinetek'  => strpos( $html, 'LaCinetek' ) !== false,
+		'has_intl'       => strpos( $html, 'Available internationally' ) !== false,
+		'anywhere_empty' => strpos( $html, 'in any country right now' ) !== false,
+	);
+	abh_offers_test_wipe( $tmdb );
+	abh_offers_apply_tmdb_body( $tmdb, abh_offers_test_body() );
+	abh_offers_test_emit( $out );
+	return;
+}
+
 if ( $action === 'markup_html' ) {
 	// The rendered section itself, for the browser spec that checks the country
 	// rows turn gold on hover against the site's real stylesheets.

@@ -3459,6 +3459,9 @@ function abh_taste_score_ids( $profile, $candidates, $slot = 0, $seed_ids = null
 			if ( abh_movie_related_set_count( $seed_g, $cand_g ) < 2 ) {
 				continue;
 			}
+			if ( ! abh_taste_pair_era_allows( $seed_print, $fp, abh_taste_genre_era_years() ) ) {
+				continue;
+			}
 			$affinity = abh_movie_related_affinity( $seed_print, $fp, $df, $corpus );
 			$value    = (float) $affinity['score'];
 			if ( $value < 1 ) {
@@ -5427,8 +5430,53 @@ function abh_taste_is_parody( $id ) {
 }
 
 /**
- * Shared people, crew, a collection, or two genres — enough to fill a row
- * when the strict neighbour gate finds nothing for a thin shelf.
+ * Years two films may sit apart on genre overlap alone.
+ *
+ * Shared crew or a collection may still cross this. Horror + science fiction
+ * without that is not a neighbour across sixty years (Starfish next to
+ * Missile to the Moon).
+ */
+function abh_taste_genre_era_years() {
+	return 12;
+}
+
+/**
+ * Years a tag match without crew may sit apart.
+ */
+function abh_taste_tag_era_years() {
+	return 20;
+}
+
+function abh_taste_pair_year_gap( $seed_fp, $other_fp ) {
+	if ( ! function_exists( 'abh_movie_related_year_gap' ) ) {
+		return 1000;
+	}
+	return abh_movie_related_year_gap(
+		isset( $seed_fp['year'] ) ? (int) $seed_fp['year'] : 0,
+		isset( $other_fp['year'] ) ? (int) $other_fp['year'] : 0
+	);
+}
+
+function abh_taste_pair_crew_count( $seed_fp, $other_fp ) {
+	if ( ! function_exists( 'abh_movie_related_set_count' ) ) {
+		return 0;
+	}
+	return abh_movie_related_set_count( abh_movie_related_fp_set( $seed_fp, 'people' ), abh_movie_related_fp_set( $other_fp, 'people' ) )
+		+ abh_movie_related_set_count( abh_movie_related_fp_set( $seed_fp, 'directors' ), abh_movie_related_fp_set( $other_fp, 'directors' ) )
+		+ abh_movie_related_set_count( abh_movie_related_fp_set( $seed_fp, 'writers' ), abh_movie_related_fp_set( $other_fp, 'writers' ) )
+		+ abh_movie_related_set_count( abh_movie_related_fp_set( $seed_fp, 'collection' ), abh_movie_related_fp_set( $other_fp, 'collection' ) );
+}
+
+function abh_taste_pair_era_allows( $seed_fp, $other_fp, $max_gap ) {
+	if ( abh_taste_pair_crew_count( $seed_fp, $other_fp ) > 0 ) {
+		return true;
+	}
+	return abh_taste_pair_year_gap( $seed_fp, $other_fp ) <= (int) $max_gap;
+}
+
+/**
+ * Shared people, crew, a collection, or two genres in a close era — enough
+ * to fill a row when the strict neighbour gate finds nothing for a thin shelf.
  */
 function abh_taste_pair_loosely_relates( $seed_id, $other_id, $seed_fp, $other_fp ) {
 	$seed_id  = (int) $seed_id;
@@ -5444,11 +5492,7 @@ function abh_taste_pair_loosely_relates( $seed_id, $other_id, $seed_fp, $other_f
 	if ( abh_taste_is_parody( $seed_id ) !== abh_taste_is_parody( $other_id ) ) {
 		return false;
 	}
-	$crew = abh_movie_related_set_count( abh_movie_related_fp_set( $seed_fp, 'people' ), abh_movie_related_fp_set( $other_fp, 'people' ) )
-		+ abh_movie_related_set_count( abh_movie_related_fp_set( $seed_fp, 'directors' ), abh_movie_related_fp_set( $other_fp, 'directors' ) )
-		+ abh_movie_related_set_count( abh_movie_related_fp_set( $seed_fp, 'writers' ), abh_movie_related_fp_set( $other_fp, 'writers' ) )
-		+ abh_movie_related_set_count( abh_movie_related_fp_set( $seed_fp, 'collection' ), abh_movie_related_fp_set( $other_fp, 'collection' ) );
-	if ( $crew > 0 ) {
+	if ( abh_taste_pair_crew_count( $seed_fp, $other_fp ) > 0 ) {
 		return true;
 	}
 	$shared  = 0;
@@ -5464,7 +5508,10 @@ function abh_taste_pair_loosely_relates( $seed_id, $other_id, $seed_fp, $other_f
 			$named++;
 		}
 	}
-	return $shared >= 2 && $named >= 1;
+	if ( $shared < 2 || $named < 1 ) {
+		return false;
+	}
+	return abh_taste_pair_era_allows( $seed_fp, $other_fp, abh_taste_genre_era_years() );
 }
 
 function abh_taste_pair_relates( $seed_id, $other_id, $seed_fp, $other_fp ) {
@@ -5512,32 +5559,11 @@ function abh_taste_pair_relates( $seed_id, $other_id, $seed_fp, $other_fp ) {
 			return false;
 		}
 	}
-	$gap = function_exists( 'abh_movie_related_year_gap' )
-		? abh_movie_related_year_gap(
-			isset( $seed_fp['year'] ) ? (int) $seed_fp['year'] : 0,
-			isset( $other_fp['year'] ) ? (int) $other_fp['year'] : 0
-		)
-		: 0;
 	// A zombie pill is not a neighbour across seventy-five years: White Zombie
 	// (1932) next to Planet Terror (2007). Shared people or a collection can
 	// still cross that gap; a tag cannot.
-	if ( $gap > 30 ) {
-		$crew = abh_movie_related_set_count(
-			abh_movie_related_fp_set( $seed_fp, 'directors' ),
-			abh_movie_related_fp_set( $other_fp, 'directors' )
-		) + abh_movie_related_set_count(
-			abh_movie_related_fp_set( $seed_fp, 'writers' ),
-			abh_movie_related_fp_set( $other_fp, 'writers' )
-		) + abh_movie_related_set_count(
-			abh_movie_related_fp_set( $seed_fp, 'people' ),
-			abh_movie_related_fp_set( $other_fp, 'people' )
-		) + abh_movie_related_set_count(
-			abh_movie_related_fp_set( $seed_fp, 'collection' ),
-			abh_movie_related_fp_set( $other_fp, 'collection' )
-		);
-		if ( $crew < 1 ) {
-			return false;
-		}
+	if ( ! abh_taste_pair_era_allows( $seed_fp, $other_fp, abh_taste_tag_era_years() ) ) {
+		return false;
 	}
 	return true;
 }
@@ -5598,7 +5624,7 @@ function abh_taste_films_relate( $seed, $other ) {
 		)
 		: 1000;
 
-	if ( $leads > 0 && ( $genres > 0 || $gap <= 25 ) ) {
+	if ( $leads > 0 && ( $genres > 0 || $gap <= abh_taste_tag_era_years() ) ) {
 		return true;
 	}
 
@@ -5614,7 +5640,7 @@ function abh_taste_films_relate( $seed, $other ) {
 	// Morricone on two Italian dramas is how Stay as You Are filled a whole
 	// row. A composer or DP is a neighbour only with a distinctive genre,
 	// not Drama/Romance plus a famous name.
-	if ( ( $music > 0 || $camera > 0 ) && $distinct && $gap <= 20 ) {
+	if ( ( $music > 0 || $camera > 0 ) && $distinct && $gap <= 15 ) {
 		return true;
 	}
 	$source_countries = function_exists( 'abh_movie_related_country_match_set' )
@@ -5624,10 +5650,10 @@ function abh_taste_films_relate( $seed, $other ) {
 		? abh_movie_related_set_count( $source_countries, abh_movie_related_fp_set( $other, 'countries' ) )
 		: 0;
 
-	if ( $distinct && $gap <= 15 ) {
+	if ( $distinct && $gap <= abh_taste_genre_era_years() ) {
 		return true;
 	}
-	if ( $distinct && $countries > 0 && $gap <= 20 ) {
+	if ( $distinct && $countries > 0 && $gap <= 15 ) {
 		return true;
 	}
 
@@ -6379,12 +6405,13 @@ function abh_taste_style() {
 	$css    .= '.abh-shelf.is-picks .abh-shelf-pick.abh-taste-tile{flex:0 0 var(--abh-vhs-w);width:var(--abh-vhs-w);height:auto!important;align-self:flex-start;overflow:visible!important;}';
 	$css    .= '.abh-shelf.is-picks .abh-shelf-pick > .abh-shelf-box{flex:none!important;width:var(--abh-vhs-w)!important;height:var(--abh-vhs-h)!important;}';
 	$css    .= '.abh-shelf.is-picks .abh-shelf-pick > .abh-shelf-box{z-index:1!important;}';
-	$css    .= '.abh-shelf.is-picks .abh-shelf-pick > .abh-taste-actions{position:absolute;left:8px;right:8px;top:calc(var(--abh-vhs-h) - 52px);bottom:auto;z-index:40;isolation:isolate;display:flex!important;flex-direction:row;flex-wrap:nowrap;align-items:center;justify-content:center;gap:6px;width:auto;max-width:none;margin:0;box-sizing:border-box;opacity:0;visibility:hidden;pointer-events:none;}';
-	$css    .= '.abh-shelf.is-picks .abh-shelf-pick.is-picks-now:hover > .abh-taste-actions,.abh-shelf.is-picks .abh-shelf-pick.is-picks-now:focus-within > .abh-taste-actions{opacity:1!important;visibility:visible!important;pointer-events:auto!important;z-index:40;}';
-	$css    .= '@media (hover:none){.abh-shelf.is-picks .abh-shelf-pick.is-picks-now > .abh-taste-actions{opacity:1!important;visibility:visible!important;pointer-events:auto!important;z-index:40;}}';
-	$css    .= '.abh-shelf.is-picks .abh-shelf-pick > .abh-taste-actions .abh-icon-btn{width:42px!important;height:42px!important;min-width:0!important;flex:0 0 auto;}';
-	$css    .= '@media (max-width:900px){.abh-shelf.is-picks .abh-shelf-pick > .abh-taste-actions{left:6px;right:6px;top:calc(var(--abh-vhs-h) - 44px);gap:4px;}.abh-shelf.is-picks .abh-shelf-pick > .abh-taste-actions .abh-icon-btn{width:32px!important;height:32px!important;}.abh-shelf.is-picks .abh-shelf-pick > .abh-taste-actions .abh-icon-btn .abh-library-action-svg{width:20px;height:20px;flex-basis:20px;}}';
-	$css    .= '@media (max-width:640px){.abh-shelf.is-picks .abh-shelf-pick > .abh-taste-actions{left:4px;right:4px;top:calc(var(--abh-vhs-h) - 40px);gap:4px;}.abh-shelf.is-picks .abh-shelf-pick > .abh-taste-actions .abh-icon-btn{width:30px!important;height:30px!important;}.abh-shelf.is-picks .abh-shelf-pick > .abh-taste-actions .abh-icon-btn .abh-library-action-svg{width:18px;height:18px;flex-basis:18px;}}';
+	$css    .= '.abh-shelf.is-picks .abh-shelf-pick > .abh-taste-actions{position:relative;left:auto;right:auto;top:auto;bottom:auto;z-index:30;isolation:isolate;display:flex!important;flex-direction:row;flex-wrap:nowrap;align-items:center;justify-content:center;gap:6px;width:100%;max-width:none;margin:10px 0 0;box-sizing:border-box;opacity:0;visibility:hidden;pointer-events:none;}';
+	$css    .= '.abh-shelf.is-picks .abh-shelf-pick.is-picks-now > .abh-taste-actions{opacity:1!important;visibility:visible!important;pointer-events:auto!important;}';
+	$css    .= '.abh-shelf.is-picks .abh-shelf-pick:not(.is-picks-now) > .abh-taste-actions,.abh-shelf.is-picks .abh-shelf-pick:not(.is-picks-now) > .abh-taste-actions *{opacity:0!important;visibility:hidden!important;pointer-events:none!important;}';
+	$css    .= '.abh-shelf.is-picks .abh-shelf-pick > .abh-taste-actions .abh-icon-btn{width:42px!important;height:42px!important;min-width:0!important;flex:0 0 auto;pointer-events:none;}';
+	$css    .= '.abh-shelf.is-picks .abh-shelf-pick.is-picks-now > .abh-taste-actions .abh-icon-btn{pointer-events:auto;}';
+	$css    .= '@media (max-width:900px){.abh-shelf.is-picks .abh-shelf-pick > .abh-taste-actions{gap:4px;margin-top:8px;}.abh-shelf.is-picks .abh-shelf-pick > .abh-taste-actions .abh-icon-btn{width:32px!important;height:32px!important;}.abh-shelf.is-picks .abh-shelf-pick > .abh-taste-actions .abh-icon-btn .abh-library-action-svg{width:20px;height:20px;flex-basis:20px;}}';
+	$css    .= '@media (max-width:640px){.abh-shelf.is-picks .abh-shelf-pick > .abh-taste-actions{gap:4px;margin-top:8px;}.abh-shelf.is-picks .abh-shelf-pick > .abh-taste-actions .abh-icon-btn{width:30px!important;height:30px!important;}.abh-shelf.is-picks .abh-shelf-pick > .abh-taste-actions .abh-icon-btn .abh-library-action-svg{width:18px;height:18px;flex-basis:18px;}}';
 	$css    .= '.abh-shelf.is-picks .abh-shelf-pick .abh-taste-name{color:#eef4f8;}';
 	$css    .= '.abh-shelf.is-picks .abh-shelf-pick .abh-taste-country{color:#9fb2bd;}';
 	$css    .= '.abh-shelf.is-picks .abh-shelf-pick > .abh-taste-because .abh-taste-reason{color:#c9d6df;}';
@@ -6405,11 +6432,11 @@ function abh_taste_style() {
 	$css    .= '.abh-taste-listing-cue:hover,.abh-taste-listing-cue:focus,.abh-taste-listing-cue:focus-visible,.abh-taste-listing-cue:active,.abh-taste-tile.is-syn-open .abh-taste-listing-cue{color:#F4C15A;outline:none;}';
 	$css    .= '.abh-taste-photos svg{display:block;width:14px;height:14px;}';
 	$css    .= '.abh-taste-tile .poster-link .abh-syn-preview,#abh-picks-modal .abh-taste-tile .abh-syn-preview{display:flex!important;}';
-	$css    .= '.abh-taste-tile:not(:has(.abh-taste-trailer)) .poster-link:hover .abh-syn-preview,.abh-taste-tile:not(:has(.abh-taste-trailer)) .poster-link:focus-within .abh-syn-preview,.abh-taste-tile:not(:has(.abh-taste-trailer)).is-picks-current .abh-syn-preview,.abh-taste-tile:not(:has(.abh-taste-trailer)).is-picks-peek .abh-syn-preview{opacity:1;visibility:visible;}';
+	$css    .= '.abh-taste-tile:not(.abh-shelf-pick):not(:has(.abh-taste-trailer)) .poster-link:hover .abh-syn-preview,.abh-taste-tile:not(.abh-shelf-pick):not(:has(.abh-taste-trailer)) .poster-link:focus-within .abh-syn-preview,.abh-taste-tile:not(.abh-shelf-pick):not(:has(.abh-taste-trailer)).is-picks-current .abh-syn-preview,.abh-taste-tile:not(.abh-shelf-pick):not(:has(.abh-taste-trailer)).is-picks-peek .abh-syn-preview{opacity:1;visibility:visible;}';
 	$css    .= '.abh-taste-tile:has(.abh-taste-trailer) .abh-syn-preview{opacity:0;visibility:hidden;}';
-	$css    .= '.abh-taste-tile:has(.abh-taste-trailer):has(.abh-taste-listing-cue:hover) .abh-syn-preview,.abh-taste-tile:has(.abh-taste-trailer):has(.abh-taste-listing-cue:focus-visible) .abh-syn-preview,.abh-taste-tile.is-syn-open .abh-syn-preview{opacity:1!important;visibility:visible!important;}';
-	$css    .= '.abh-taste-tile:has(.abh-taste-trailer):has(.abh-taste-listing-cue:hover) .abh-taste-trailer,.abh-taste-tile.is-syn-open .abh-taste-trailer{opacity:0;visibility:hidden;pointer-events:none;}';
-	$css    .= '@media (hover:none){.abh-shelf.is-picks .abh-shelf-pick:not(.is-picks-now) .abh-syn-preview{opacity:0!important;visibility:hidden!important;}}';
+	$css    .= '.abh-taste-tile:not(.abh-shelf-pick):has(.abh-taste-trailer):has(.abh-taste-listing-cue:hover) .abh-syn-preview,.abh-taste-tile:not(.abh-shelf-pick):has(.abh-taste-trailer):has(.abh-taste-listing-cue:focus-visible) .abh-syn-preview,.abh-taste-tile:not(.abh-shelf-pick).is-syn-open .abh-syn-preview{opacity:1!important;visibility:visible!important;}';
+	$css    .= '.abh-taste-tile:not(.abh-shelf-pick):has(.abh-taste-trailer):has(.abh-taste-listing-cue:hover) .abh-taste-trailer,.abh-taste-tile:not(.abh-shelf-pick).is-syn-open .abh-taste-trailer{opacity:0;visibility:hidden;pointer-events:none;}';
+	$css    .= '.abh-shelf.is-picks .abh-shelf-pick:not(.is-picks-now) .abh-syn-preview,.abh-shelf.is-picks .abh-shelf-pick:not(.is-picks-now) .abh-syn-preview *{opacity:0!important;visibility:hidden!important;}';
 	// A pick whose film lost its page is being minted on the way through: hold
 	// the tile still and dim it, so a second click cannot start a second mint.
 	$css    .= '.abh-taste-tile.is-minting{opacity:.55;pointer-events:none;}';
@@ -6477,12 +6504,13 @@ function abh_taste_style() {
  */
 function abh_taste_desk_html( $user_id = 0 ) {
 	$user_id = (int) $user_id ? (int) $user_id : get_current_user_id();
-	$html    = '<div class="abh-library-wrap abh-mystuff-desk" data-ajax="' . esc_url( admin_url( 'admin-ajax.php' ) ) . '" data-nonce="' . esc_attr( wp_create_nonce( 'abh_library' ) ) . '" data-empty-note="' . esc_attr__( 'No more picks just now.', 'abh' ) . '">';
-	$html   .= '<section class="abh-mystuff-row abh-mystuff-picked">';
-	// An empty row only happens for a viewer who is not the owner, and the same
-	// arguments would come back empty again, so there is nothing to retry.
-	$html   .= abh_taste_markup( $user_id, 6 );
-	$html   .= '</section></div>';
+	if ( function_exists( 'abh_shelf_markup' ) ) {
+		return abh_shelf_markup( 'picks-modal' );
+	}
+	$html  = '<div class="abh-library-wrap abh-mystuff-desk" data-ajax="' . esc_url( admin_url( 'admin-ajax.php' ) ) . '" data-nonce="' . esc_attr( wp_create_nonce( 'abh_library' ) ) . '" data-empty-note="' . esc_attr__( 'No more picks just now.', 'abh' ) . '">';
+	$html .= '<section class="abh-mystuff-row abh-mystuff-picked">';
+	$html .= abh_taste_markup( $user_id, 6 );
+	$html .= '</section></div>';
 	return $html;
 }
 
@@ -6884,6 +6912,14 @@ add_action(
 		$out = abh_taste_undo_last( get_current_user_id() );
 		if ( empty( $out['html'] ) && empty( $out['can_undo'] ) ) {
 			wp_send_json_error( array( 'message' => 'Nothing to undo.' ), 400 );
+		}
+		if ( isset( $_POST['return_recent'] ) && (string) wp_unslash( $_POST['return_recent'] ) === '1' ) {
+			if ( function_exists( 'abh_home_recent_stack_cells_html' ) ) {
+				$out['recent_html'] = abh_home_recent_stack_cells_html();
+			}
+			if ( function_exists( 'abh_home_recent_saw_cells_html' ) ) {
+				$out['saw_html'] = abh_home_recent_saw_cells_html();
+			}
 		}
 		wp_send_json_success( $out );
 	}
@@ -7316,6 +7352,9 @@ add_action(
 		// markup) or the tab's own snapshot, which is markup only. Empty when the
 		// page already printed it, so a profile or the picks page keeps one copy.
 		$row_css = abh_taste_style();
+		if ( function_exists( 'abh_shelf_assets' ) ) {
+			echo abh_shelf_assets(); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
+		}
 		$here = is_singular( 'movie' ) ? (int) get_the_ID() : 0;
 		$tmdb = '';
 		if ( $here > 0 && function_exists( 'abh_tmdb_id_from_movie' ) ) {
@@ -7324,7 +7363,7 @@ add_action(
 		}
 		echo $row_css; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
 		?>
-<style id="abh-picks-modal-css" data-abh-picks-skin="2">
+<style id="abh-picks-modal-css" data-abh-picks-skin="3">
 #abh-picks-modal{position:fixed;inset:0;z-index:100090;display:flex;align-items:center;justify-content:center;padding:24px 16px;background:rgba(6,12,16,.84);overflow:auto;}
 #abh-picks-modal[hidden]{display:none!important;}
 #abh-picks-modal .abh-picks-modal-card{position:relative;overflow:visible;display:flex;flex-direction:column;justify-content:center;box-sizing:border-box;width:min(1120px,100%);height:min(720px,calc(100vh - 48px));max-height:min(720px,calc(100vh - 48px));min-height:min(720px,calc(100vh - 48px));margin:0 auto;padding:22px 48px 18px;border:1px solid rgba(201,140,40,.5);border-radius:16px;background:#13202a;box-shadow:0 24px 64px rgba(0,0,0,.55);}
@@ -7359,25 +7398,29 @@ add_action(
 #abh-picks-photo-lightbox .abh-lightbox-next:hover,
 #abh-picks-photo-lightbox .abh-lightbox-prev:focus-visible,
 #abh-picks-photo-lightbox .abh-lightbox-next:focus-visible{background:#F4C15A!important;color:#1a2a35!important;transform:translateY(-50%);outline:none;}
-#abh-picks-modal .abh-picks-modal-stage{flex:1 1 auto;min-height:0;display:flex;flex-direction:column;justify-content:center;}
+#abh-picks-modal .abh-picks-modal-stage{flex:1 1 auto;min-height:0;display:flex;flex-direction:column;justify-content:center;overflow:visible;}
 #abh-picks-modal .abh-taste{margin:0;width:100%;}
+#abh-picks-modal .abh-shelf.is-picks{--abh-picks-top:56px;width:100%;margin:0;}
+#abh-picks-modal .abh-shelf.is-picks > .abh-front-section-label{display:none;}
+#abh-picks-modal .abh-taste-head{display:none;}
 body.abh-picks-modal-open{overflow:hidden;}
 .header-library-invite-picks{appearance:none;-webkit-appearance:none;background:none;border:0;margin:0;padding:4px 2px;color:#fff;font:inherit;font-weight:700;line-height:1;cursor:pointer;white-space:nowrap;}
 .header-library-invite-picks:hover,.header-library-invite-picks:focus{color:#F4C15A;outline:none;}
 #abh-picks-modal .abh-taste-poster{box-shadow:0 0 0 0 transparent;transition:box-shadow .14s;}
 #abh-picks-modal .abh-taste-tile:hover .abh-taste-poster,#abh-picks-modal .abh-taste-tile:focus-within .abh-taste-poster,#abh-picks-modal .abh-taste-tile.is-picks-current .abh-taste-poster,#abh-picks-modal .abh-taste-tile.is-picks-peek .abh-taste-poster{box-shadow:0 0 0 3px #F4C15A;}
 #abh-picks-modal .abh-taste-tile:not(:has(.abh-taste-trailer)).is-picks-current .abh-syn-preview{opacity:0!important;visibility:hidden!important;}
-#abh-picks-modal .abh-taste-tile.is-picks-peek .abh-taste-trailer,#abh-picks-modal .abh-taste-tile:focus-within .abh-taste-trailer{display:flex!important;}
-@media (hover:hover) and (pointer:fine){#abh-picks-modal .abh-taste-tile:hover .abh-taste-trailer{display:flex!important;}}
-#abh-picks-modal .abh-taste-tile:not(:has(.abh-taste-trailer)):hover .poster-link .abh-syn-preview,#abh-picks-modal .abh-taste-tile:not(:has(.abh-taste-trailer)):focus-within .poster-link .abh-syn-preview,#abh-picks-modal .abh-taste-tile:not(:has(.abh-taste-trailer)).is-picks-peek .poster-link .abh-syn-preview{opacity:1!important;visibility:visible!important;}
+#abh-picks-modal .abh-shelf-pick.is-picks-now.is-picks-peek .abh-taste-trailer,#abh-picks-modal .abh-shelf-pick.is-picks-now:focus-within .abh-taste-trailer,#abh-picks-modal .abh-taste-tile.is-picks-now.is-picks-peek .abh-taste-trailer,#abh-picks-modal .abh-taste-tile.is-picks-now:focus-within .abh-taste-trailer{display:flex!important;}
+@media (hover:hover) and (pointer:fine){#abh-picks-modal .abh-shelf-pick.is-picks-now:hover .abh-taste-trailer,#abh-picks-modal .abh-taste-tile.is-picks-now:hover .abh-taste-trailer{display:flex!important;}}
+#abh-picks-modal .abh-shelf-pick.is-picks-now:not(:has(.abh-taste-trailer)):hover .abh-syn-preview,#abh-picks-modal .abh-shelf-pick.is-picks-now:not(:has(.abh-taste-trailer)):focus-within .abh-syn-preview,#abh-picks-modal .abh-taste-tile:not(.abh-shelf-pick):not(:has(.abh-taste-trailer)):hover .poster-link .abh-syn-preview,#abh-picks-modal .abh-taste-tile:not(.abh-shelf-pick):not(:has(.abh-taste-trailer)):focus-within .poster-link .abh-syn-preview,#abh-picks-modal .abh-taste-tile:not(.abh-shelf-pick):not(:has(.abh-taste-trailer)).is-picks-peek .poster-link .abh-syn-preview{opacity:1!important;visibility:visible!important;}
 #abh-picks-modal .abh-taste-tile:has(.abh-taste-trailer) .abh-syn-preview{display:flex!important;opacity:0;visibility:hidden;}
+#abh-picks-modal .abh-shelf-pick:not(.is-picks-now) .abh-syn-preview,#abh-picks-modal .abh-shelf-pick:not(.is-picks-now) .abh-syn-preview *{opacity:0!important;visibility:hidden!important;}
 #abh-picks-modal .abh-taste-listing-cue:hover,#abh-picks-modal .abh-taste-listing-cue:focus,#abh-picks-modal .abh-taste-listing-cue:focus-visible,#abh-picks-modal .abh-taste-listing-cue:active,#abh-picks-modal .abh-taste-tile.is-syn-open .abh-taste-listing-cue{color:#F4C15A;}
-#abh-picks-modal .abh-taste-tile:has(.abh-taste-trailer):has(.abh-taste-listing-cue:hover) .abh-syn-preview,#abh-picks-modal .abh-taste-tile.is-syn-open .abh-syn-preview{opacity:1!important;visibility:visible!important;}
+#abh-picks-modal .abh-shelf-pick.is-picks-now:has(.abh-taste-trailer):has(.abh-taste-listing-cue:hover) .abh-syn-preview,#abh-picks-modal .abh-shelf-pick.is-picks-now.is-syn-open .abh-syn-preview,#abh-picks-modal .abh-taste-tile:not(.abh-shelf-pick):has(.abh-taste-trailer):has(.abh-taste-listing-cue:hover) .abh-syn-preview,#abh-picks-modal .abh-taste-tile:not(.abh-shelf-pick).is-syn-open .abh-syn-preview{opacity:1!important;visibility:visible!important;}
 #abh-picks-modal .abh-taste-grid{display:grid!important;grid-template-columns:repeat(6,minmax(0,1fr));align-items:stretch;overflow:visible;}
 #abh-picks-modal .abh-taste-tile{height:100%;}
 #abh-picks-modal .abh-taste-meta{flex:1 1 auto;}
 #abh-picks-modal .abh-taste-tile{display:flex!important;flex-direction:column;height:100%!important;}
-#abh-picks-modal .abh-taste-actions{position:static;display:flex!important;margin:8px 0 0;padding:0;background:none;width:100%;}
+#abh-picks-modal .abh-shelf-pick.is-picks-now > .abh-taste-actions,#abh-picks-modal .abh-taste-tile.is-picks-now > .abh-taste-actions{position:static;display:flex!important;margin:8px 0 0;padding:0;background:none;width:100%;}
 #abh-picks-modal .abh-picks-trailer{display:none;position:absolute;inset:0;z-index:20;margin:0;background:#000;border-radius:16px;overflow:hidden;}
 #abh-picks-modal .abh-picks-trailer[hidden]{display:none!important;}
 #abh-picks-modal .abh-picks-trailer-stage{position:absolute;inset:0;}
@@ -7388,13 +7431,13 @@ body.abh-picks-modal-open{overflow:hidden;}
 #abh-picks-modal .abh-picks-modal-card.is-playing-trailer .abh-picks-modal-stage{visibility:hidden;pointer-events:none;}
 #abh-picks-modal .abh-picks-modal-card.is-playing-trailer .abh-picks-modal-close{visibility:hidden;}
 #abh-picks-modal .abh-taste-tile .abh-icon-btn.abh-taste-photos{display:none;}
-#abh-picks-modal .abh-taste-tile.is-picks-peek .abh-icon-btn.abh-taste-photos,#abh-picks-modal .abh-taste-tile:focus-within .abh-icon-btn.abh-taste-photos{display:inline-flex!important;}
-@media (hover:hover) and (pointer:fine){#abh-picks-modal .abh-taste-tile:hover .abh-icon-btn.abh-taste-photos{display:inline-flex!important;}}
+#abh-picks-modal .abh-shelf-pick.is-picks-now.is-picks-peek .abh-icon-btn.abh-taste-photos,#abh-picks-modal .abh-shelf-pick.is-picks-now:focus-within .abh-icon-btn.abh-taste-photos,#abh-picks-modal .abh-taste-tile.is-picks-now.is-picks-peek .abh-icon-btn.abh-taste-photos,#abh-picks-modal .abh-taste-tile.is-picks-now:focus-within .abh-icon-btn.abh-taste-photos{display:inline-flex!important;}
+@media (hover:hover) and (pointer:fine){#abh-picks-modal .abh-shelf-pick.is-picks-now:hover .abh-icon-btn.abh-taste-photos,#abh-picks-modal .abh-taste-tile.is-picks-now:hover .abh-icon-btn.abh-taste-photos{display:inline-flex!important;}}
 #abh-picks-modal .abh-picks-modal-card.is-playing-trailer .abh-taste-trailer{opacity:0!important;visibility:hidden!important;}
 #abh-picks-modal .abh-picks-modal-card.is-playing-trailer .abh-taste-photos,#abh-picks-modal .abh-picks-modal-card.is-playing-trailer .abh-taste-listing-cue{opacity:0!important;visibility:hidden!important;}
 #abh-picks-modal .abh-picks-modal-card.is-playing-trailer .abh-picks-trailer{display:block!important;}
 </style>
-<div id="abh-picks-modal" hidden data-abh-picks-skin="2">
+<div id="abh-picks-modal" hidden data-abh-picks-skin="3">
   <div class="abh-picks-modal-card" role="dialog" aria-modal="true" aria-label="<?php echo esc_attr__( 'Picks for me', 'abh' ); ?>">
     <button type="button" class="abh-picks-modal-close" aria-label="<?php echo esc_attr__( 'Close', 'abh' ); ?>"><?php echo function_exists( 'abh_library_action_icon' ) ? abh_library_action_icon( 'clear' ) : '&times;'; ?></button>
     <div class="abh-picks-modal-stage"></div>
@@ -7424,8 +7467,9 @@ body.abh-picks-modal-open{overflow:hidden;}
   // yesterday's markup behind instead of replaying it: v6 is the row that holds
   // a backfilled find to the catalog's relation gate, and the seed order that no
   // longer moves between reads.
-  var snapKey = "abh_picks_snap_v33";
+  var snapKey = "abh_picks_snap_v34";
   var loaded = false;
+  var homePark = null;
   var card = modal.querySelector(".abh-picks-modal-card");
   var trailerBox = modal.querySelector(".abh-picks-trailer");
   var trailerTile = null;
@@ -7575,9 +7619,53 @@ body.abh-picks-modal-open{overflow:hidden;}
     card.classList.add("is-playing-trailer");
     card.setAttribute("aria-label", title || "Trailer");
   }
+  function stealHomePicks() {
+    var home = document.querySelector("main .abh-shelf.is-home.is-picks");
+    if (!home || !home.parentNode) return false;
+    homePark = { parent: home.parentNode, next: home.nextSibling };
+    stage.innerHTML = "";
+    stage.appendChild(home);
+    loaded = true;
+    return true;
+  }
+  function restoreHomePicks() {
+    if (!homePark || !homePark.parent) {
+      homePark = null;
+      return;
+    }
+    var shelf = stage.querySelector(".abh-shelf.is-picks");
+    if (shelf) {
+      if (homePark.next && homePark.next.parentNode === homePark.parent) {
+        homePark.parent.insertBefore(shelf, homePark.next);
+      } else {
+        homePark.parent.appendChild(shelf);
+      }
+    }
+    homePark = null;
+  }
+  function mountFetchedPicks(html) {
+    stage.innerHTML = stripStyles(html);
+    loaded = true;
+    var shelf = stage.querySelector(".abh-shelf.is-picks");
+    if (shelf) {
+      document.dispatchEvent(new Event("abh-shelf-rows-updated"));
+      if (window.abhShelfPaint) window.abhShelfPaint();
+      return true;
+    }
+    var desk = stage.querySelector(".abh-mystuff-desk");
+    if (desk) {
+      bindDesk(desk);
+      markCurrent(desk);
+      saveSnap(desk);
+      topup(desk);
+      return true;
+    }
+    return false;
+  }
   function close() {
     if (typeof window.abhCloseVideoLightbox === "function") window.abhCloseVideoLightbox();
     stopTrailer();
+    restoreHomePicks();
     modal.hidden = true;
     document.body.classList.remove("abh-picks-modal-open");
   }
@@ -7973,6 +8061,8 @@ body.abh-picks-modal-open{overflow:hidden;}
       }
       var heartPick = e.target.closest(".abh-heart-watched");
       if (heartPick) {
+        var heartTile = heartPick.closest(".abh-taste-tile");
+        if (heartTile && heartTile.classList.contains("abh-shelf-pick") && !heartTile.classList.contains("is-picks-now")) return;
         e.preventDefault();
         e.stopPropagation();
         if (heartPick.disabled) return;
@@ -8013,9 +8103,10 @@ body.abh-picks-modal-open{overflow:hidden;}
       }
       var play = e.target.closest(".abh-taste-trailer");
       if (play) {
+        var tile = play.closest(".abh-taste-tile");
+        if (tile && tile.classList.contains("abh-shelf-pick") && !tile.classList.contains("is-picks-now")) return;
         e.preventDefault();
         e.stopPropagation();
-        var tile = play.closest(".abh-taste-tile");
         var name = tile ? (tile.querySelector(".abh-taste-name") || {}).textContent : "";
         playTrailer(play.getAttribute("data-trailer") || "", name || "Trailer", tile);
         return;
@@ -8028,6 +8119,8 @@ body.abh-picks-modal-open{overflow:hidden;}
       }
       var savePick = e.target.closest(".abh-taste-someday, .abh-mystuff-mark-watch");
       if (!savePick) return;
+      var saveTile = savePick.closest(".abh-taste-tile");
+      if (saveTile && saveTile.classList.contains("abh-shelf-pick") && !saveTile.classList.contains("is-picks-now")) return;
       e.preventDefault();
       e.stopPropagation();
       if (savePick.disabled) return;
@@ -8067,13 +8160,24 @@ body.abh-picks-modal-open{overflow:hidden;}
       });
       }).then(function (res) { return res.json(); }).then(function (data) {
         if (!data || !data.success) savePick.disabled = false;
+        else if (data.data && data.data.counts && typeof window.abhNoteLibraryCounts === "function") {
+          window.abhNoteLibraryCounts(data.data.counts, data.data.item);
+        }
       }).catch(function () { savePick.disabled = false; });
     });
   }
   function open(force) {
     modal.hidden = false;
     document.body.classList.add("abh-picks-modal-open");
-    if (loaded && !force) {
+    if (!force && stealHomePicks()) {
+      document.dispatchEvent(new Event("abh-shelf-rows-updated"));
+      return;
+    }
+    if (loaded && !force && stage.querySelector(".abh-shelf.is-picks") && homePark) {
+      document.dispatchEvent(new Event("abh-shelf-rows-updated"));
+      return;
+    }
+    if (loaded && !force && stage.querySelector(".abh-mystuff-desk")) {
       var desk = stage.querySelector(".abh-mystuff-desk");
       markCurrent(desk);
       // The desk in memory is the row this tab last saw, and the member may have
@@ -8086,31 +8190,37 @@ body.abh-picks-modal-open{overflow:hidden;}
     var snap = readSnap();
     if (snap && !force) {
       stage.innerHTML = snap;
-      var snapDesk = stage.querySelector(".abh-mystuff-desk");
-      // A snapshot outlives the markup that wrote it, and this one is a whole
-      // desk, so a tab that saved the row before the save control changed
-      // replays buttons this script has no handler for: the row looks alive,
-      // nothing is wired, and no click ever reaches the server. A snapshot
-      // still carrying the retired Next Up button or its menu is dropped.
-      var retired = snapDesk && snapDesk.querySelector(".abh-taste-save, .abh-taste-toggle, .abh-taste-savecombo, .abh-taste-save-menu");
-      // The snapshot is whatever this tab last saw, and that includes a row the
-      // member had already picked clean: an emptied desk is saved as an emptied
-      // desk. It is not what the server would send now, so a snapshot with no
-      // tiles is dropped instead of bound — binding it restored six skeletons
-      // that nothing ever filled, which is what "not refilling" looked like.
-      if (snapDesk && !retired && snapDesk.querySelector(".abh-taste-tile")) {
-        loaded = true;
-        bindDesk(snapDesk);
-        markCurrent(snapDesk);
-        // The tiles are the row this tab last saw, not the row the journal
-        // would send now, so they are checked before the member reads them.
-        reconcile(snapDesk);
-        topup(snapDesk);
-        return;
+      if (stage.querySelector(".abh-shelf.is-picks")) {
+        try {
+          sessionStorage.removeItem(snapKey);
+        } catch (err) {}
+      } else {
+        var snapDesk = stage.querySelector(".abh-mystuff-desk");
+        // A snapshot outlives the markup that wrote it, and this one is a whole
+        // desk, so a tab that saved the row before the save control changed
+        // replays buttons this script has no handler for: the row looks alive,
+        // nothing is wired, and no click ever reaches the server. A snapshot
+        // still carrying the retired Next Up button or its menu is dropped.
+        var retired = snapDesk && snapDesk.querySelector(".abh-taste-save, .abh-taste-toggle, .abh-taste-savecombo, .abh-taste-save-menu");
+        // The snapshot is whatever this tab last saw, and that includes a row the
+        // member had already picked clean: an emptied desk is saved as an emptied
+        // desk. It is not what the server would send now, so a snapshot with no
+        // tiles is dropped instead of bound — binding it restored six skeletons
+        // that nothing ever filled, which is what "not refilling" looked like.
+        if (snapDesk && !retired && snapDesk.querySelector(".abh-taste-tile")) {
+          loaded = true;
+          bindDesk(snapDesk);
+          markCurrent(snapDesk);
+          // The tiles are the row this tab last saw, not the row the journal
+          // would send now, so they are checked before the member reads them.
+          reconcile(snapDesk);
+          topup(snapDesk);
+          return;
+        }
+        try {
+          sessionStorage.removeItem(snapKey);
+        } catch (err) {}
       }
-      try {
-        sessionStorage.removeItem(snapKey);
-      } catch (err) {}
     }
     stage.innerHTML = "<p>Loading picks…</p>";
     var body = new URLSearchParams();
@@ -8129,13 +8239,9 @@ body.abh-picks-modal-open{overflow:hidden;}
       // The page carries the row's CSS now (the modal's footer prints it), so
       // the row is inserted as markup alone: the copy it travels with would be
       // a second stylesheet for the same rules.
-      stage.innerHTML = stripStyles(data.data.html);
-      loaded = true;
-      var desk = stage.querySelector(".abh-mystuff-desk");
-      bindDesk(desk);
-      markCurrent(desk);
-      saveSnap(desk);
-      topup(desk);
+      if (!mountFetchedPicks(data.data.html)) {
+        stage.innerHTML = "<p>Could not load picks.</p>";
+      }
     }).catch(function () {
       stage.innerHTML = "<p>Could not load picks.</p>";
     });
@@ -8223,6 +8329,17 @@ body.abh-picks-modal-open{overflow:hidden;}
   });
   window.abhOpenPicksModal = function () { open(false); };
   document.addEventListener("click", function (e) {
+    if (modal.hidden) return;
+    var play = e.target.closest("#abh-picks-modal .abh-taste-trailer");
+    if (!play) return;
+    var pick = play.closest(".abh-shelf-pick, .abh-taste-tile");
+    if (pick && pick.classList.contains("abh-shelf-pick") && !pick.classList.contains("is-picks-now")) return;
+    e.preventDefault();
+    e.stopPropagation();
+    var name = pick ? ((pick.querySelector(".abh-taste-name") || {}).textContent || "") : "";
+    playTrailer(play.getAttribute("data-trailer") || "", name || "Trailer", pick);
+  }, true);
+  document.addEventListener("click", function (e) {
     var openBtn = e.target.closest("[data-abh-open-picks]");
     if (openBtn) {
       e.preventDefault();
@@ -8299,7 +8416,7 @@ body.abh-picks-modal-open{overflow:hidden;}
         return;
       }
       if (e.target.closest("a.abh-taste-name")) return;
-      if (tile.classList.contains("is-picks-prev") || tile.classList.contains("is-picks-next")) {
+      if (tile.classList.contains("is-picks-prev") || tile.classList.contains("is-picks-next") || tile.classList.contains("is-picks-far-prev") || tile.classList.contains("is-picks-far-next")) {
         return;
       }
       if (!tile.classList.contains("is-picks-peek")) {
@@ -8312,7 +8429,7 @@ body.abh-picks-modal-open{overflow:hidden;}
     }
     if (box && !box.closest(".abh-shelf.is-header")) {
       var pick = box.closest(".abh-shelf-pick");
-      if (pick && (pick.classList.contains("is-picks-prev") || pick.classList.contains("is-picks-next"))) {
+      if (pick && (pick.classList.contains("is-picks-prev") || pick.classList.contains("is-picks-next") || pick.classList.contains("is-picks-far-prev") || pick.classList.contains("is-picks-far-next"))) {
         return;
       }
       if (!box.classList.contains("is-shelf-peek")) {

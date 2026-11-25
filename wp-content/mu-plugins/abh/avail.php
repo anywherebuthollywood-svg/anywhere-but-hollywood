@@ -1,9 +1,8 @@
 <?php
 /**
- * Compact how-to-get-this marks: disc, streams here, streams abroad, or buried treasure.
- *
- * Disc from editions on the film. TV/globe from the same How to see view
- * the JustWatch panel renders, so the marks cannot drift from the listings.
+ * Compact how-to-get-this marks. Disc, streams here, and streams abroad are
+ * independent, so a film can carry any combination of those three. Buried
+ * treasure is the leftover: nothing here, nothing abroad, no disc.
  */
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
@@ -76,6 +75,10 @@ function abh_movie_is_recent_theatrical( $movie_id ) {
 }
 
 /**
+ * Viewing flags for a film. local / intl / disc may all be true together.
+ * hunt is true only when all three are false (and the film is past its
+ * theatrical window).
+ *
  * @param int    $movie_id
  * @param string $tmdb
  * @param bool   $remote Live TMDB lookup when the offers table is empty (movie page). Grids stay local.
@@ -117,8 +120,11 @@ function abh_avail_state( $movie_id, $tmdb = '', $remote = true ) {
 		$view = abh_justwatch_view( $tmdb, '', '', '', $remote );
 		$state['local'] = ! empty( $view['groups'] );
 		$state['intl']  = ! empty( $view['intl'] );
+		$abroad         = $state['intl'];
+	} else {
+		$abroad = false;
 	}
-	if ( ! $state['disc'] && ! $state['local'] && ! $state['intl'] && ! abh_movie_is_recent_theatrical( $movie_id ) ) {
+	if ( ! $state['disc'] && ! $state['local'] && ! $abroad && ! abh_movie_is_recent_theatrical( $movie_id ) ) {
 		$state['hunt'] = true;
 	}
 	return $state;

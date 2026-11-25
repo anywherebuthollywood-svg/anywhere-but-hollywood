@@ -839,7 +839,11 @@ if ( $action === 'backfill' ) {
 	$seed_film = abh_taste_test_film( '9900101', 'Backfill Probe Seed', 'Backfill Probe Alpha, Backfill Probe Beta', 'Backfill Probe Seed Hand', 1971, $poster, '' );
 	$near_film = abh_taste_test_film( '9900102', 'Backfill Probe Neighbour', 'Backfill Probe Alpha', 'Backfill Probe Near Hand', 1972, $poster, '' );
 	$far_film  = abh_taste_test_film( '9900103', 'Backfill Probe Stranger', 'Backfill Probe Alpha, Backfill Probe Gamma', 'Backfill Probe Other Hand', 1991, $poster, '' );
-	if ( ! $seed_film || ! $near_film || ! $far_film ) {
+	$era_love  = abh_taste_test_film( '9900104', 'Era Probe Love', 'Horror, Science Fiction', 'Era Probe Love Hand', 2019, $poster, '' );
+	$era_old   = abh_taste_test_film( '9900105', 'Era Probe Relic', 'Horror, Science Fiction', 'Era Probe Relic Hand', 1958, $poster, '' );
+	$era_kin   = abh_taste_test_film( '9900106', 'Era Probe Kin', 'Horror, Science Fiction', 'Era Probe Kin Hand', 2012, $poster, '' );
+	$era_ids   = array( $era_love, $era_old, $era_kin );
+	if ( ! $seed_film || ! $near_film || ! $far_film || in_array( 0, $era_ids, true ) ) {
 		echo "\nABH_JSON:" . wp_json_encode( array( 'error' => 'Could not create the backfill fixture films.' ) ) . "\n";
 		return;
 	}
@@ -847,7 +851,7 @@ if ( $action === 'backfill' ) {
 	// swept by cleanup rather than left in the catalog.
 	update_option(
 		'abh_taste_test_fixture',
-		array_merge( abh_taste_test_fixture_ids(), array( $seed_film, $near_film, $far_film ) ),
+		array_merge( abh_taste_test_fixture_ids(), array( $seed_film, $near_film, $far_film ), $era_ids ),
 		false
 	);
 	// The stranger is from somewhere else: one shared genre and no shared
@@ -895,12 +899,26 @@ if ( $action === 'backfill' ) {
 		$weights[] = round( (float) $weight, 3 );
 	}
 
+	$era_gate = static function ( $seed_id, $other_id ) {
+		$seed  = abh_movie_related_fingerprint( (int) $seed_id );
+		$other = abh_movie_related_fingerprint( (int) $other_id );
+		return array(
+			'strict' => abh_taste_pair_relates( (int) $seed_id, (int) $other_id, $seed, $other ),
+			'loose'  => abh_taste_pair_loosely_relates( (int) $seed_id, (int) $other_id, $seed, $other ),
+			'gap'    => abh_taste_pair_year_gap( $seed, $other ),
+		);
+	};
+
 	$facts = array(
 		'ok'          => true,
 		'relates'     => array(
 			'near'      => abh_taste_backfill_relates( $seed_film, $near_film ),
 			// The alias for the reported shape, so the spec reads as the bug.
 			'one_genre' => abh_taste_backfill_relates( $seed_film, $far_film ),
+		),
+		'era'         => array(
+			'old' => $era_gate( $era_love, $era_old ),
+			'kin' => $era_gate( $era_love, $era_kin ),
 		),
 		'shared'      => array(
 			'near'     => $measured( $seed_film, $near_film ),
@@ -913,17 +931,16 @@ if ( $action === 'backfill' ) {
 		'seeds_again' => array_map( 'intval', abh_taste_seed_ids( $again ) ),
 	);
 
-	// Leave nothing behind: the three probe films and the tie member's shelf.
-	foreach ( array( $seed_film, $near_film, $far_film ) as $fixture_id ) {
+	// Leave nothing behind: the probe films and the tie member's shelf.
+	$probes = array( $seed_film, $near_film, $far_film, $era_love, $era_old, $era_kin );
+	foreach ( $probes as $fixture_id ) {
 		if ( get_post( (int) $fixture_id ) ) {
 			wp_delete_post( (int) $fixture_id, true );
 		}
 	}
 	update_option(
 		'abh_taste_test_fixture',
-		array_values(
-			array_diff( abh_taste_test_fixture_ids(), array( $seed_film, $near_film, $far_film ) )
-		),
+		array_values( array_diff( abh_taste_test_fixture_ids(), $probes ) ),
 		false
 	);
 	abh_taste_test_reset( $ties->ID );

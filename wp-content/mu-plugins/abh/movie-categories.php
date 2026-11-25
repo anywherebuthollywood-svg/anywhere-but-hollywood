@@ -164,6 +164,9 @@ function abh_tmdb_keyword_names( $details ) {
 	$names = array();
 	foreach ( $rows as $row ) {
 		$name = isset( $row['name'] ) ? strtolower( trim( (string) $row['name'] ) ) : '';
+		if ( $name === 'travestite' ) {
+			$name = 'transvestite';
+		}
 		if ( $name !== '' ) {
 			$names[] = $name;
 		}

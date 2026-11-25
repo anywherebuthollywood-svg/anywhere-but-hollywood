@@ -55,6 +55,11 @@ function abh_conjure_test_reset( $user_id ) {
 	if ( function_exists( 'abh_taste_forget' ) ) {
 		abh_taste_forget( $user_id );
 	}
+	if ( function_exists( 'abh_conjure_forget_shown' ) ) {
+		abh_conjure_forget_shown( $user_id );
+	} else {
+		delete_user_meta( $user_id, 'abh_conjure_shown' );
+	}
 	delete_user_meta( $user_id, 'abh_stream_svcs' );
 }
 
@@ -192,10 +197,12 @@ function abh_conjure_test_films() {
 		}
 	}
 	$dark_id = $looked ? $looked[0] : ( $unread ? $unread[0] : 0 );
+	$dark_ids = array_values( array_unique( array_merge( $looked, $unread ) ) );
 	return array(
-		'pair'  => $pair,
-		'spare' => $spare,
-		'dark'  => $dark_id > 0 ? array(
+		'pair'     => $pair,
+		'spare'    => $spare,
+		'dark_ids' => $dark_ids,
+		'dark'     => $dark_id > 0 ? array(
 			'id'    => $dark_id,
 			'title' => (string) get_the_title( $dark_id ),
 			'url'   => (string) get_permalink( $dark_id ),
@@ -206,6 +213,61 @@ function abh_conjure_test_films() {
 					: false ),
 		) : null,
 	);
+}
+
+/**
+ * Pad Someday until Conjure unlocks, using films the pool will not offer
+ * (nothing to watch) and dummy TMDB rows if the catalog runs out.
+ */
+function abh_conjure_test_pad_stack( $user_id, $have, $skip_ids = array(), $dark_ids = array(), $want = null ) {
+	$need = $want === null
+		? ( function_exists( 'abh_conjure_stack_need' ) ? abh_conjure_stack_need() : 10 )
+		: max( 0, (int) $want );
+	$have = (int) $have;
+	$user_id = (int) $user_id;
+	if ( $user_id < 1 || $have >= $need ) {
+		return $have;
+	}
+	$skip = array();
+	foreach ( (array) $skip_ids as $id ) {
+		$id = (int) $id;
+		if ( $id > 0 ) {
+			$skip[ $id ] = true;
+		}
+	}
+	foreach ( (array) $dark_ids as $id ) {
+		if ( $have >= $need ) {
+			break;
+		}
+		$id = (int) $id;
+		if ( $id < 1 || isset( $skip[ $id ] ) ) {
+			continue;
+		}
+		$result = abh_conjure_test_shelf( $user_id, $id, 'someday' );
+		if ( is_wp_error( $result ) ) {
+			continue;
+		}
+		$skip[ $id ] = true;
+		$have++;
+	}
+	$n = 0;
+	while ( $have < $need && $n < 250 ) {
+		$n++;
+		$tmdb = (string) ( 900000000 + $n );
+		$result = abh_library_save(
+			$user_id,
+			array(
+				'tmdb_id' => $tmdb,
+				'watched' => 0,
+				'queued'  => 0,
+			)
+		);
+		if ( is_wp_error( $result ) ) {
+			continue;
+		}
+		$have++;
+	}
+	return $have;
 }
 
 /**
@@ -401,6 +463,21 @@ if ( $action === 'seed' ) {
 		$seeded[ $state ] = abh_conjure_test_entry( $post_id );
 	}
 
+	$skip = array_merge( $films['pair'], $films['spare'] );
+	if ( $dark ) {
+		$skip[] = (int) $dark['id'];
+	}
+	$pad = 100;
+	if ( function_exists( 'abh_stack_progression_unlock_at' ) ) {
+		$pad = max(
+			abh_stack_progression_unlock_at( 'streaming' ),
+			abh_stack_progression_unlock_at( 'mood' ),
+			abh_stack_progression_unlock_at( 'years' ),
+			abh_stack_progression_unlock_at( 'random' )
+		);
+	}
+	abh_conjure_test_pad_stack( $user->ID, count( $someday ) + ( $dark ? 1 : 0 ), $skip, isset( $films['dark_ids'] ) ? $films['dark_ids'] : array(), $pad );
+
 	$here   = array();
 	$abroad = array();
 	if ( function_exists( 'abh_conjure_avail_map' ) ) {
@@ -442,6 +519,11 @@ if ( $action === 'stream-svcs' ) {
 	$raw = (string) getenv( 'ABH_SVCS' );
 	if ( $raw === '' ) {
 		delete_user_meta( $user->ID, 'abh_stream_svcs' );
+		if ( function_exists( 'abh_conjure_forget_shown' ) ) {
+			abh_conjure_forget_shown( $user->ID );
+		} else {
+			delete_user_meta( $user->ID, 'abh_conjure_shown' );
+		}
 		echo "\nABH_JSON:" . wp_json_encode( array( 'ok' => true, 'ids' => array() ) ) . "\n";
 		return;
 	}
@@ -698,6 +780,165 @@ if ( $action === 'year-range' ) {
 		}
 	}
 	echo "\nABH_JSON:" . wp_json_encode( $facts ) . "\n";
+	return;
+}
+
+if ( $action === 'thin-seed' ) {
+	$user = abh_conjure_test_user( $login, $pass );
+	if ( ! $user ) {
+		echo "\nABH_JSON:" . wp_json_encode( array( 'error' => 'Could not create the locked conjure member.' ) ) . "\n";
+		return;
+	}
+	abh_conjure_test_reset( $user->ID );
+	$want  = getenv( 'ABH_STACK' );
+	$want  = $want === false || $want === '' ? 3 : max( 0, (int) $want );
+	$films = abh_conjure_test_films();
+	$pool  = array_merge( (array) $films['pair'], (array) $films['spare'] );
+	$someday = array();
+	foreach ( $pool as $post_id ) {
+		if ( count( $someday ) >= $want ) {
+			break;
+		}
+		$result = abh_conjure_test_shelf( $user->ID, $post_id, 'someday' );
+		if ( is_wp_error( $result ) ) {
+			echo "\nABH_JSON:" . wp_json_encode( array( 'error' => $result->get_error_message() ) ) . "\n";
+			return;
+		}
+		$someday[] = abh_conjure_test_entry( $post_id );
+	}
+	echo "\nABH_JSON:" . wp_json_encode(
+		array(
+			'ok'      => true,
+			'login'   => $login,
+			'need'    => function_exists( 'abh_conjure_stack_need' ) ? abh_conjure_stack_need() : 10,
+			'stack'   => count( $someday ),
+			'someday' => $someday,
+		)
+	) . "\n";
+	return;
+}
+
+if ( $action === 'shown-retire' ) {
+	$user = get_user_by( 'login', $login );
+	if ( ! $user ) {
+		echo "\nABH_JSON:" . wp_json_encode( array( 'error' => 'No member ' . $login ) ) . "\n";
+		return;
+	}
+	if ( ! function_exists( 'abh_conjure_remember_shown' ) || ! function_exists( 'abh_conjure_retired_ids' ) ) {
+		echo "\nABH_JSON:" . wp_json_encode( array( 'error' => 'Shown log is unavailable.' ) ) . "\n";
+		return;
+	}
+	$ids = array();
+	foreach ( explode( ',', (string) getenv( 'ABH_POST_IDS' ) ) as $id ) {
+		$id = (int) $id;
+		if ( $id > 0 ) {
+			$ids[] = $id;
+		}
+	}
+	$ids = array_values( array_unique( $ids ) );
+	if ( count( $ids ) < 2 ) {
+		echo "\nABH_JSON:" . wp_json_encode( array( 'error' => 'Need two film ids.' ) ) . "\n";
+		return;
+	}
+	$a = $ids[0];
+	$b = $ids[1];
+	abh_conjure_forget_shown( $user->ID );
+	abh_conjure_remember_shown( $user->ID, array( $a ) );
+	abh_conjure_remember_shown( $user->ID, array( $a ) );
+	$after_two = abh_conjure_retired_ids( $user->ID );
+	abh_conjure_remember_shown( $user->ID, array( $a ) );
+	$after_three = abh_conjure_retired_ids( $user->ID );
+	$row_a       = (object) array( 'movie_post_id' => $a );
+	$row_b       = (object) array( 'movie_post_id' => $b );
+	$dropped     = function_exists( 'abh_conjure_drop_retired_rows' )
+		? abh_conjure_drop_retired_rows( array( $row_a, $row_b ), $user->ID )
+		: array();
+	$dropped_ids = array();
+	foreach ( $dropped as $row ) {
+		$dropped_ids[] = (int) $row->movie_post_id;
+	}
+	$log          = abh_conjure_shown_log( $user->ID );
+	$log[ $a ]['at'] = time() - ( (int) ABH_CONJURE_RETIRE_TTL + DAY_IN_SECONDS );
+	update_user_meta( $user->ID, ABH_CONJURE_SHOWN_META, $log );
+	$after_rest = abh_conjure_retired_ids( $user->ID );
+	abh_conjure_forget_shown( $user->ID );
+	echo "\nABH_JSON:" . wp_json_encode(
+		array(
+			'ok'          => true,
+			'limit'       => (int) ABH_CONJURE_SHOWN_LIMIT,
+			'ttl'         => (int) ABH_CONJURE_RETIRE_TTL,
+			'after_two'   => array_map( 'intval', $after_two ),
+			'after_three' => array_map( 'intval', $after_three ),
+			'dropped'     => $dropped_ids,
+			'after_rest'  => array_map( 'intval', $after_rest ),
+			'a'           => $a,
+			'b'           => $b,
+		)
+	) . "\n";
+	return;
+}
+
+if ( $action === 'catalog-vibe' ) {
+	$user = get_user_by( 'login', $login );
+	if ( ! $user ) {
+		echo "\nABH_JSON:" . wp_json_encode( array( 'ok' => false, 'reason' => 'No member ' . $login ) ) . "\n";
+		return;
+	}
+	global $wpdb;
+	$ids = $wpdb->get_col(
+		$wpdb->prepare(
+			"SELECT DISTINCT pm.post_id
+			FROM {$wpdb->postmeta} pm
+			INNER JOIN {$wpdb->posts} p ON p.ID = pm.post_id AND p.post_type = 'movie' AND p.post_status = 'publish'
+			WHERE pm.meta_key = 'cf_keywords' AND pm.meta_value LIKE %s
+			LIMIT 20",
+			'%Fistfight%'
+		)
+	);
+	$ids = array_values( array_unique( array_filter( array_map( 'intval', (array) $ids ) ) ) );
+	if ( count( $ids ) < 2 ) {
+		echo "\nABH_JSON:" . wp_json_encode( array( 'ok' => false, 'reason' => 'Need two Fistfight catalog films.' ) ) . "\n";
+		return;
+	}
+	$held = array();
+	if ( function_exists( 'abh_library_table' ) ) {
+		$held = $wpdb->get_col(
+			$wpdb->prepare(
+				'SELECT movie_post_id FROM ' . abh_library_table() . ' WHERE user_id = %d AND (queued = 1 OR watched != 1)',
+				$user->ID
+			)
+		);
+	}
+	$held = array_fill_keys( array_map( 'intval', (array) $held ), true );
+	$free = array();
+	foreach ( $ids as $id ) {
+		if ( ! isset( $held[ $id ] ) ) {
+			$free[] = $id;
+		}
+	}
+	if ( count( $free ) < 2 ) {
+		echo "\nABH_JSON:" . wp_json_encode( array( 'ok' => false, 'reason' => 'Fistfight films sit on Someday.' ) ) . "\n";
+		return;
+	}
+	$from  = $free[0];
+	$other = $free[1];
+	$result = abh_conjure_test_shelf( $user->ID, $from, 'watched' );
+	if ( is_wp_error( $result ) ) {
+		echo "\nABH_JSON:" . wp_json_encode( array( 'ok' => false, 'reason' => $result->get_error_message() ) ) . "\n";
+		return;
+	}
+	echo "\nABH_JSON:" . wp_json_encode(
+		array(
+			'ok'          => true,
+			'mood'        => 'fistfight',
+			'label'       => 'Fistfight',
+			'from'        => $from,
+			'from_title'  => (string) get_the_title( $from ),
+			'url'         => (string) get_permalink( $from ),
+			'other'       => $other,
+			'other_title' => (string) get_the_title( $other ),
+		)
+	) . "\n";
 	return;
 }
 

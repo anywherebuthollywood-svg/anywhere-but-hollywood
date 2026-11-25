@@ -1946,6 +1946,9 @@ function abh_claude_draft_messages( $facts, $examples, $angle, $related, $physic
 		. "- Keep the writeup under 200 words.\n"
 		. "- When you shorten the writeup, cut descriptive terms, adjectives, and poetic phrasing first. Keep names, dates, places, and events.\n"
 		. "- Each paragraph is 1 to 3 sentences.\n"
+		. "- Do not keep a sentence going with \", and\" to add another claim. End the first statement and start a new sentence. Wrong: \"BURNT BY THE SUN (1994) is set in 1936, during Stalin's Great Purge, and follows Colonel Kotov, a decorated hero of the revolution...\" Right: \"BURNT BY THE SUN (1994) is set in 1936, during Stalin's Great Purge. It concerns Komdiv Kotov, a decorated hero of the revolution...\"\n"
+		. "- Do not write that a film follows a character. That verb is overused. Say what the film is about, or who it concerns. Never \"the film follows\", \"it follows\", or \"follows X\".\n"
+		. "- Do not interrupt a sentence with \"played by\" unless the casting is the point of the paragraph: a real-life parent and child, a non-actor playing themselves, a famous person in a role the paragraph is about. Readers can open the film page for credits.\n"
 		. "- Do not put the film's title or year in the first paragraph. Facebook shows that paragraph before See more, and the name should stay hidden until the reader opens the post. Place TITLE (YEAR) in the second paragraph or later.\n"
 		. "- Spell that title exactly as given in the film facts, once. Do not restart it, correct a spelling in the sentence, or write \"or rather\".\n"
 		// The hook rule is the one the voice settled into. Told to open on "a fact
@@ -1970,7 +1973,7 @@ function abh_claude_draft_messages( $facts, $examples, $angle, $related, $physic
 		. "- Craft an intriguing hook in the first paragraph without naming the film. For the hook, use a fact from the film facts or the staff angle. Do not invent one, and do not open by pointing at another post.\n"
 		. "- The Production facts are what the filmmakers did to get the film made: who was cast, replaced or refused, what the shoot cost them, where and how it was filmed, what was cut, banned or lost. When the record carries them, one of those is the hook, and the first paragraph opens on it rather than on the story. Write the fact in your own words rather than the box's, and do not add a production detail the box does not carry.\n"
 		. "- Open on a fact about the film rather than a summary of its story. What the record says about the film itself comes first: the director, writers, cast, cinematographer, composer or studio and what they had done, the countries it was made in and the language it is in, its runtime and certification, or the real people and events it dramatizes. The plot facts are the hook only when the record carries nothing of that kind. A credit on its own is a label rather than a hook, so the line says what makes it worth reading.\n"
-		. "- Do not open with an indefinite article and a line about who the film follows, where it is set, or what happens in it: no \"A widower takes the job\", no \"An inspector arrives\". The same goes for a credit, which is where this shape goes when the story is not the hook: no \"A man who directed\", no \"A young filmmaker who\". Some of the examples open that way, and it reads the same in every post. Open on the fact, and when an example opens on a fact about its own film rather than its story, that example is the one to follow.\n"
+		. "- Do not open with an indefinite article and a line about who the film is about, where it is set, or what happens in it: no \"A widower takes the job\", no \"An inspector arrives\". The same goes for a credit, which is where this shape goes when the story is not the hook: no \"A man who directed\", no \"A young filmmaker who\". Some of the examples open that way, and it reads the same in every post. Open on the fact, and when an example opens on a fact about its own film rather than its story, that example is the one to follow.\n"
 		. "- Do not invent a production detail to reach a hook. A fact the film facts do not carry is not available to this draft, and one written in its place is a claim the fact check has to fail.\n"
 		. "- $banned Do not write that a film is built on a theme or feeling. State the theme and the feeling directly. The examples may use those words. You must not.\n"
 		. "- Do not use em dashes. Use periods or commas.\n"
@@ -2166,7 +2169,7 @@ function abh_claude_request_draft( $facts, $examples, $angle = '', $related = ar
 function abh_claude_plot_messages( $title, $year, $source ) {
 	$system = 'You turn a film synopsis into plain plot facts for a writeup editor. '
 		. 'Reply with the facts only: one paragraph of short clauses separated by semicolons, no heading, no list, no introduction. '
-		. 'Name who the film follows, where it is set, and what sets the story moving. '
+		. 'Name who the film concerns, where it is set, and what sets the story moving. Do not write that the film follows anyone. '
 		. 'Use your own plain words and never reuse a distinctive phrase from the synopsis. '
 		. 'Leave out marketing adjectives, taglines, review language, quotes, and the names of cast and crew. '
 		. 'Stop before the ending, the reveal, or any twist, because the writeup that uses these must not spoil the film. '

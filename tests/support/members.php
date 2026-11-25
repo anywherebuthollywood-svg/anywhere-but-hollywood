@@ -158,7 +158,7 @@ if ( $action === 'library-seed' ) {
 		);
 		if ( $queued && ! $watched ) {
 			// Next up is a queued, unwatched row, which is the only state the
-			// six-film cap counts. A plain save lands on Someday Stack instead.
+			// four-film cap counts. A plain save lands on Someday Stack instead.
 			$data['watched'] = null;
 			$data['queued']  = 1;
 		}
@@ -303,6 +303,72 @@ if ( $action === 'treasure-filter' ) {
 			'disc_in_treasure'    => $disc_in_treasure,
 			'recent_on_shelf'     => $recent_on_shelf,
 			'recent_in_treasure'  => $recent_in_treasure,
+		)
+	) . "\n";
+	return;
+}
+
+if ( $action === 'avail-only-filter' ) {
+	$login   = abh_test_env_text( 'ABH_TEST_LOGIN', 'abhplay1' );
+	$user_id = abh_test_member_by_login( $login );
+	if ( $user_id < 1 || ! function_exists( 'abh_library_query' ) ) {
+		echo "\nABH_JSON:" . wp_json_encode( array( 'error' => 'Library is unavailable.' ) ) . "\n";
+		return;
+	}
+	$probe = function ( $avail ) use ( $user_id ) {
+		$got = abh_library_query(
+			array(
+				'user_id'  => $user_id,
+				'watched'  => 'unwatched',
+				'avail'    => $avail,
+				'page'     => 1,
+				'per_page' => 200,
+			)
+		);
+		$disc  = 0;
+		$local = 0;
+		$intl  = 0;
+		$hunt  = 0;
+		foreach ( isset( $got['items'] ) ? (array) $got['items'] : array() as $row ) {
+			$post  = isset( $row['movie_post_id'] ) ? (int) $row['movie_post_id'] : 0;
+			$tmdb  = isset( $row['tmdb'] ) ? (string) $row['tmdb'] : '';
+			$state = function_exists( 'abh_avail_state' ) ? abh_avail_state( $post, $tmdb, false ) : array();
+			if ( ! empty( $state['disc'] ) ) {
+				$disc++;
+			}
+			if ( ! empty( $state['local'] ) ) {
+				$local++;
+			}
+			if ( ! empty( $state['intl'] ) ) {
+				$intl++;
+			}
+			if ( ! empty( $state['hunt'] ) ) {
+				$hunt++;
+			}
+		}
+		return array(
+			'total' => isset( $got['total'] ) ? (int) $got['total'] : 0,
+			'disc'  => $disc,
+			'local' => $local,
+			'intl'  => $intl,
+			'hunt'  => $hunt,
+		);
+	};
+	$local_only = $probe( 'local-only' );
+	$intl_only  = $probe( 'intl-only' );
+	$disc_only  = $probe( 'disc-only' );
+	$combo      = $probe( 'intl-only,disc-only' );
+	echo "\nABH_JSON:" . wp_json_encode(
+		array(
+			'local_only'     => $local_only,
+			'intl_only'      => $intl_only,
+			'disc_only'      => $disc_only,
+			'combo'          => $combo,
+			'local_has_intl' => $local_only['intl'],
+			'intl_has_local' => $intl_only['local'],
+			'intl_has_hunt'  => $intl_only['hunt'],
+			'combo_has_hunt' => $combo['hunt'],
+			'disc_has_stream'=> $disc_only['local'] + $disc_only['intl'],
 		)
 	) . "\n";
 	return;
@@ -1104,6 +1170,100 @@ if ( $action === 'shelf-mine-seed' ) {
 			'tmdb_on'    => $tmdb_on,
 			'saved_svcs' => $saved_svcs,
 			'expect'     => $expect,
+		)
+	) . "\n";
+	return;
+}
+
+if ( $action === 'mine-rent-chip' ) {
+	global $wpdb;
+	$login   = abh_test_env_text( 'ABH_TEST_LOGIN', 'abhplay1' );
+	$user_id = abh_test_member_by_login( $login );
+	if ( $user_id < 1 ) {
+		echo "\nABH_JSON:" . wp_json_encode( array( 'error' => 'No member ' . $login ) ) . "\n";
+		return;
+	}
+	$row = null;
+	foreach ( abh_test_movie_rows( 12 ) as $candidate ) {
+		$row = $candidate;
+		break;
+	}
+	if ( ! $row ) {
+		echo "\nABH_JSON:" . wp_json_encode( array( 'error' => 'No catalog film.' ) ) . "\n";
+		return;
+	}
+	$saved = abh_library_save(
+		$user_id,
+		array(
+			'tmdb_id' => (string) $row->post_name,
+			'watched' => 0,
+			'queued'  => 0,
+		)
+	);
+	if ( is_wp_error( $saved ) ) {
+		echo "\nABH_JSON:" . wp_json_encode( array( 'error' => $saved->get_error_message() ) ) . "\n";
+		return;
+	}
+	$country = function_exists( 'abh_visitor_country' ) ? strtoupper( (string) abh_visitor_country() ) : 'US';
+	if ( strlen( $country ) !== 2 ) {
+		$country = 'US';
+	}
+	$svc      = 10;
+	$svc_name = 'Amazon Video';
+	$svc_logo = '/jn6TLbtaTZntTRX9UYucHJvpQx1.png';
+	$known    = function_exists( 'abh_providers_known_ids' ) ? abh_providers_known_ids() : array();
+	if ( $known && ! isset( $known[ $svc ] ) ) {
+		echo "\nABH_JSON:" . wp_json_encode( array( 'error' => 'Amazon Video is not in the catalog.' ) ) . "\n";
+		return;
+	}
+	if ( function_exists( 'abh_providers_by_ids' ) ) {
+		$meta = abh_providers_by_ids( array( $svc ) );
+		if ( ! empty( $meta[ $svc ]['provider_name'] ) ) {
+			$svc_name = (string) $meta[ $svc ]['provider_name'];
+		}
+		if ( ! empty( $meta[ $svc ]['logo_path'] ) ) {
+			$svc_logo = (string) $meta[ $svc ]['logo_path'];
+		}
+	}
+	$saved_svcs = function_exists( 'abh_member_stream_svc_save' )
+		? abh_member_stream_svc_save( $user_id, array( $svc ) )
+		: array();
+	$tmdb = preg_replace( '/[^0-9]/', '', (string) $row->post_name );
+	$now  = current_time( 'mysql' );
+	$table = abh_offers_table();
+	$ok    = $wpdb->query(
+		$wpdb->prepare(
+			"INSERT INTO {$table} (tmdb_id, country, offer_type, provider_id, provider_name, logo_path, justwatch_link, source, first_seen, last_seen, gone)
+			VALUES (%s, %s, 'rent', %d, %s, %s, '', 'tmdb', %s, %s, 0)
+			ON DUPLICATE KEY UPDATE gone = 0, last_seen = VALUES(last_seen), provider_name = VALUES(provider_name), logo_path = VALUES(logo_path)",
+			$tmdb,
+			$country,
+			$svc,
+			$svc_name,
+			ltrim( $svc_logo, '/' ),
+			$now,
+			$now
+		)
+	);
+	if ( false === $ok ) {
+		echo "\nABH_JSON:" . wp_json_encode( array( 'error' => 'Could not write a rent offer.' ) ) . "\n";
+		return;
+	}
+	wp_set_current_user( $user_id );
+	$map  = function_exists( 'abh_member_stream_offers_for_tmdbs' )
+		? abh_member_stream_offers_for_tmdbs( array( $tmdb ), $user_id )
+		: array();
+	$html = ( ! empty( $map[ $tmdb ] ) && function_exists( 'abh_member_stream_logos_markup' ) )
+		? abh_member_stream_logos_markup( $map[ $tmdb ] )
+		: '';
+	echo "\nABH_JSON:" . wp_json_encode(
+		array(
+			'ok'         => true,
+			'svc'        => $svc,
+			'svc_name'   => $svc_name,
+			'tmdb'       => $tmdb,
+			'saved_svcs' => $saved_svcs,
+			'html'       => $html,
 		)
 	) . "\n";
 	return;

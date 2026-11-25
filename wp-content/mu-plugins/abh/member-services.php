@@ -72,13 +72,15 @@ function abh_member_services_logo_url( $path ) {
 }
 
 /**
- * Offer types that count as the service "showing" a film: you can start it
- * on a subscription, for free, or with ads. Rent and buy are stores.
+ * Offer types that count as a saved service showing a film.
+ *
+ * Subscription, free, and ads, plus rent/buy stores the member picked
+ * (Amazon Video, Apple TV, and the like).
  *
  * @return string[]
  */
 function abh_member_stream_watch_types() {
-	return array( 'flatrate', 'free', 'ads' );
+	return array( 'flatrate', 'free', 'ads', 'rent', 'buy' );
 }
 
 /**
@@ -91,8 +93,9 @@ function abh_member_stream_watch_types() {
  * @param int      $user_id
  * @return array<string, array<int, array{id:int,name:string,short:string,logo:string}>>
  */
-function abh_member_stream_offers_for_tmdbs( $tmdb_ids, $user_id = 0 ) {
+function abh_member_stream_offers_for_tmdbs( $tmdb_ids, $user_id = 0, $args = array() ) {
 	global $wpdb;
+	$args = is_array( $args ) ? $args : array();
 	$keys = array();
 	foreach ( (array) $tmdb_ids as $id ) {
 		$id = preg_replace( '/[^0-9]/', '', (string) $id );
@@ -127,25 +130,35 @@ function abh_member_stream_offers_for_tmdbs( $tmdb_ids, $user_id = 0 ) {
 	$table    = abh_offers_table();
 	$svc_in   = implode( ',', array_map( 'intval', $order ) );
 	$tmdb_in  = implode( ',', array_fill( 0, count( $keys ), '%s' ) );
-	$types    = abh_member_stream_watch_types();
-	$types_in = "'" . implode( "','", array_map( 'esc_sql', $types ) ) . "'";
+	$types    = array_key_exists( 'types', $args ) ? (array) $args['types'] : abh_member_stream_watch_types();
+	$types    = array_values( array_filter( array_map( 'sanitize_key', $types ) ) );
+	$types_sql = '';
+	if ( $types ) {
+		$types_sql = " AND o.offer_type IN ('" . implode( "','", array_map( 'esc_sql', $types ) ) . "')";
+	}
+	$source_sql = empty( $args['any_source'] ) ? " AND o.source = 'tmdb'" : '';
 	$sql      = "SELECT o.tmdb_id, o.provider_id, MAX(o.provider_name) AS name, MAX(o.logo_path) AS logo
 		FROM {$table} o
-		WHERE o.gone = 0 AND o.source = 'tmdb' AND o.country = %s
-			AND o.offer_type IN ({$types_in})
+		WHERE o.gone = 0 AND o.country = %s
+			{$source_sql}
+			{$types_sql}
 			AND o.provider_id IN ({$svc_in})
 			AND o.tmdb_id IN ({$tmdb_in})
 		GROUP BY o.tmdb_id, o.provider_id";
-	$args = array_merge( array( $country ), $keys );
-	$rows = $wpdb->get_results( $wpdb->prepare( $sql, $args ), ARRAY_A );
+	$query_args = array_merge( array( $country ), $keys );
+	$rows = $wpdb->get_results( $wpdb->prepare( $sql, $query_args ), ARRAY_A );
 	$by   = array();
 	$need = array();
+	$need_name = array();
 	foreach ( (array) $rows as $row ) {
 		$tmdb = preg_replace( '/[^0-9]/', '', (string) $row['tmdb_id'] );
 		$pid  = isset( $row['provider_id'] ) ? (int) $row['provider_id'] : 0;
 		$name = isset( $row['name'] ) ? trim( (string) $row['name'] ) : '';
-		if ( $tmdb === '' || $pid < 1 || $name === '' || ! isset( $mine[ $pid ] ) ) {
+		if ( $tmdb === '' || $pid < 1 || ! isset( $mine[ $pid ] ) ) {
 			continue;
+		}
+		if ( $name === '' ) {
+			$need_name[ $pid ] = $pid;
 		}
 		$logo = function_exists( 'abh_offers_logo_url' ) ? abh_offers_logo_url( isset( $row['logo'] ) ? $row['logo'] : '' ) : '';
 		if ( $logo === '' ) {
@@ -159,17 +172,32 @@ function abh_member_stream_offers_for_tmdbs( $tmdb_ids, $user_id = 0 ) {
 			'logo'  => $logo,
 		);
 	}
-	if ( $need && function_exists( 'abh_providers_by_ids' ) ) {
-		$extra = abh_providers_by_ids( array_values( $need ) );
+	$lookup = array_values( array_unique( array_merge( array_values( $need ), array_values( $need_name ) ) ) );
+	if ( $lookup && function_exists( 'abh_providers_by_ids' ) ) {
+		$extra = abh_providers_by_ids( $lookup );
 		foreach ( $by as $tmdb => $found ) {
 			foreach ( $found as $pid => $row ) {
-				if ( $row['logo'] !== '' || empty( $extra[ $pid ] ) ) {
+				$info = isset( $extra[ $pid ] ) ? $extra[ $pid ] : array();
+				if ( $row['name'] === '' && ! empty( $info['provider_name'] ) ) {
+					$name = trim( (string) $info['provider_name'] );
+					$short = function_exists( 'abh_watch_provider_short_name' ) ? abh_watch_provider_short_name( $name ) : $name;
+					$by[ $tmdb ][ $pid ]['name']  = $name;
+					$by[ $tmdb ][ $pid ]['short'] = $short !== '' ? $short : $name;
+				}
+				if ( $row['logo'] !== '' || empty( $info ) ) {
 					continue;
 				}
-				$logo = abh_member_services_logo_url( isset( $extra[ $pid ]['logo_path'] ) ? $extra[ $pid ]['logo_path'] : '' );
+				$logo = abh_member_services_logo_url( isset( $info['logo_path'] ) ? $info['logo_path'] : '' );
 				if ( $logo !== '' ) {
 					$by[ $tmdb ][ $pid ]['logo'] = $logo;
 				}
+			}
+		}
+	}
+	foreach ( $by as $tmdb => $found ) {
+		foreach ( $found as $pid => $row ) {
+			if ( $row['name'] === '' ) {
+				unset( $by[ $tmdb ][ $pid ] );
 			}
 		}
 	}
@@ -233,11 +261,13 @@ function abh_member_stream_logos_markup( $offers ) {
 		if ( $short === '' ) {
 			$short = function_exists( 'abh_watch_provider_short_name' ) ? abh_watch_provider_short_name( $name ) : $name;
 		}
+		$label = $short !== '' ? $short : $name;
+		$html .= '<span class="abh-shelf-mine-chip" title="' . esc_attr( $name ) . '" data-svc="' . esc_attr( (string) $id ) . '">';
 		if ( $logo !== '' ) {
-			$html .= '<img class="abh-shelf-mine-logo" src="' . esc_url( $logo ) . '" alt="" title="' . esc_attr( $name ) . '" width="22" height="22" loading="lazy" data-svc="' . esc_attr( (string) $id ) . '" />';
-		} else {
-			$html .= '<span class="abh-shelf-mine-name" title="' . esc_attr( $name ) . '" data-svc="' . esc_attr( (string) $id ) . '">' . esc_html( $short !== '' ? $short : $name ) . '</span>';
+			$html .= '<img class="abh-shelf-mine-logo" src="' . esc_url( $logo ) . '" alt="" width="12" height="12" loading="lazy" />';
 		}
+		$html .= '<span class="abh-shelf-mine-name">' . esc_html( $label ) . '</span>';
+		$html .= '</span>';
 	}
 	if ( $html === '' ) {
 		return '';
@@ -323,7 +353,7 @@ function abh_member_services_chip_html( $row, $hide_addon = false ) {
 	}
 	$on    = ! empty( $row['selected'] );
 	$addon = ! empty( $row['addon'] );
-	$hide  = $hide_addon && $addon && ! $on;
+	$hide  = $hide_addon && ( $on || $addon );
 	$html  = '<button type="button" class="abh-my-services-chip' . ( $on ? ' is-on' : '' ) . '" data-id="' . esc_attr( (string) $id ) . '" data-name="' . esc_attr( strtolower( $name ) ) . '" data-addon="' . ( $addon ? '1' : '0' ) . '" aria-pressed="' . ( $on ? 'true' : 'false' ) . '"' . ( $hide ? ' hidden' : '' ) . '>';
 	if ( ! empty( $row['logo'] ) ) {
 		$html .= '<img class="abh-my-services-logo" src="' . esc_url( $row['logo'] ) . '" alt="" width="28" height="28" loading="lazy" />';
@@ -424,8 +454,11 @@ add_action(
 		$css .= '.abh-my-services-lede{margin:0;font-size:.82rem;line-height:1.45;color:#9fb2bd;}';
 		$css .= '.abh-my-services-status{min-height:1.1em;margin:0 0 .55rem;font-size:.72rem;color:#F4C15A;}';
 		$css .= '.abh-my-services-search{display:block;margin:0 0 .9rem;}';
-		$css .= '.abh-my-services-q{width:100%;max-width:22rem;box-sizing:border-box;padding:.45rem .7rem;border:1px solid rgba(238,244,248,.16);border-radius:8px;background:#0c151c;color:#eef4f8;font:inherit;font-size:.85rem;}';
-		$css .= '.abh-my-services-q:focus{outline:none;border-color:#F4C15A;}';
+		$css .= '.abh-my-services input.abh-my-services-q{width:100%;max-width:100%;box-sizing:border-box;height:40px;margin:0;padding:0 1rem;border:1px solid #3d5563!important;border-radius:999px!important;background:#162129!important;color:#eef4f8!important;font:inherit;font-size:.85rem;font-weight:500;line-height:38px;box-shadow:none!important;appearance:none;-webkit-appearance:none;}';
+		$css .= '.abh-my-services input.abh-my-services-q::placeholder{color:#8aa0ac!important;opacity:1;}';
+		$css .= '.abh-my-services input.abh-my-services-q:hover,.abh-my-services input.abh-my-services-q:focus,.abh-my-services input.abh-my-services-q:focus-visible{outline:none!important;border-color:#F4C15A!important;background:#162129!important;color:#eef4f8!important;box-shadow:none!important;}';
+		$css .= '.abh-my-services input.abh-my-services-q::-webkit-search-decoration,.abh-my-services input.abh-my-services-q::-webkit-search-cancel-button{-webkit-appearance:none;}';
+		$css .= '.abh-my-services input.abh-my-services-q:-webkit-autofill,.abh-my-services input.abh-my-services-q:-webkit-autofill:hover,.abh-my-services input.abh-my-services-q:-webkit-autofill:focus{-webkit-text-fill-color:#eef4f8;caret-color:#eef4f8;box-shadow:0 0 0 1000px #162129 inset!important;-webkit-box-shadow:0 0 0 1000px #162129 inset!important;}';
 		$css .= '.abh-my-services-kicker{display:block!important;float:none!important;clear:none;width:auto!important;margin:0 0 .45rem;font-size:.72rem;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:#F4C15A;}';
 		$css .= '.abh-my-services-mine{margin:0 0 1rem;padding:0 0 .85rem;border-bottom:1px solid rgba(238,244,248,.1);}';
 		$css .= '.abh-my-services-mine-empty{margin:0;font-size:.8rem;color:#9fb2bd;}';
@@ -433,13 +466,14 @@ add_action(
 		$css .= '.abh-my-services-empty{margin:0;font-size:.82rem;color:#9fb2bd;}';
 		$css .= '.abh-my-services-chip{appearance:none;-webkit-appearance:none;float:none!important;display:inline-flex!important;flex:0 1 auto;align-items:center;gap:.38rem;margin:0;padding:.28rem .55rem .28rem .4rem;border-radius:999px!important;background:rgba(30,48,60,.88)!important;border:1px solid rgba(238,244,248,.12)!important;color:#eef4f8!important;font:inherit;font-size:.78rem;font-weight:600;line-height:1.2;letter-spacing:0;text-transform:none;white-space:nowrap;max-width:100%;box-sizing:border-box;cursor:pointer;}';
 		$css .= '.abh-my-services-chip:hover,.abh-my-services-chip:focus{border-color:rgba(244,193,90,.55)!important;outline:none;color:#eef4f8!important;}';
-		$css .= '.abh-my-services-chip[aria-pressed="true"],.abh-my-services-chip.is-on{border-color:#F4C15A!important;background:#2A4657!important;}';
+		$css .= '.abh-my-services-chip[aria-pressed="true"],.abh-my-services-chip.is-on{border-color:#F4C15A!important;background:#F4C15A!important;color:#182533!important;}';
+		$css .= '.abh-my-services-chip[aria-pressed="true"]:hover,.abh-my-services-chip.is-on:hover,.abh-my-services-chip[aria-pressed="true"]:focus,.abh-my-services-chip.is-on:focus{color:#182533!important;}';
 		$css .= '.abh-my-services-chip[hidden]{display:none!important;}';
 		$css .= '.abh-my-services .screen-reader-text{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);border:0;}';
 		$css .= '.abh-my-services-logo{display:block;width:22px;height:22px;flex:0 0 22px;border-radius:5px;object-fit:cover;background:#0c151c;}';
 		$css .= '.abh-stack-streams-lede a.abh-stack-streams-yours{color:#F4C15A;text-decoration:underline;text-underline-offset:2px;margin-left:.35rem;white-space:nowrap;}';
 		$css .= '.abh-stack-streams-lede a.abh-stack-streams-yours:hover,.abh-stack-streams-lede a.abh-stack-streams-yours:focus{color:#fff;}';
-		wp_register_style( 'abh-member-services', false, array(), '2' );
+		wp_register_style( 'abh-member-services', false, array(), '5' );
 		wp_enqueue_style( 'abh-member-services' );
 		wp_add_inline_style( 'abh-member-services', $css );
 
@@ -483,7 +517,7 @@ add_action(
         var id = btn.getAttribute("data-id") || "";
         var on = !!picked[id];
         var hit = !needle || name.indexOf(needle) !== -1;
-        var show = hit && (needle !== "" || !addon || on);
+        var show = !on && hit && (needle !== "" || !addon);
         btn.hidden = !show;
       });
     }
@@ -576,7 +610,7 @@ add_action(
   }
 })();
 JS;
-		wp_register_script( 'abh-member-services', false, array(), '2', true );
+		wp_register_script( 'abh-member-services', false, array(), '3', true );
 		wp_enqueue_script( 'abh-member-services' );
 		wp_add_inline_script( 'abh-member-services', $js );
 	},

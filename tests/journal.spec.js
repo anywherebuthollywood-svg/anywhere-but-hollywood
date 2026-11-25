@@ -67,9 +67,15 @@ test.describe('journal', () => {
     await signIn(page, MEMBER);
     await page.goto('/library/?tab=journal');
 
-    await expect(page.locator('.abh-loop-nav-watched')).toHaveClass(/is-current/);
-    await expect(page.getByRole('group', { name: 'Saw it, Loved it, or Journal' }).locator('.is-current')).toHaveText('Journal');
-    await expect(page.locator('.library-sort a.is-current')).toHaveText('Last watched ↓');
+    await expect(page).toHaveTitle(/^My Journal\b/);
+    await expect(page.locator('.library-journal-chip')).toHaveCount(0);
+    await expect(page.getByRole('group', { name: 'Library shelves' })).toBeVisible();
+    await expect(page.locator('.library-sort a.is-current')).toHaveText('Watched ↓');
+    await expect(page.locator('.header-library-invite form.abh-movie-search .abh-search-mode-label')).toHaveText('Saw it');
+    await expect(page.locator('.header-library-invite form.abh-movie-search')).toHaveAttribute('data-mode', 'watched');
+    await expect(page.locator('.library-sort a[data-sort="rating-down"]')).toHaveCount(0);
+    await expect(page.locator('.library-sort a[data-sort="rating-up"]')).toHaveCount(0);
+    await expect(page.getByRole('group', { name: 'Sort by' }).getByText('My rating')).toHaveCount(0);
 
     const rows = page.locator('.abh-journal-index-row');
     await expect(rows).toHaveCount(2);
@@ -124,12 +130,12 @@ test.describe('journal', () => {
     await signIn(page, MEMBER);
     await page.goto('/library/?view=summary');
 
-    await expect(page.locator('.abh-loop-nav-journal')).toHaveCount(0);
+    await expect(page.locator('.abh-header-loop-nav .abh-loop-nav-journal')).toHaveCount(0);
     const watched = deskSection(page, 'Watched');
     await expect(watched.locator('.movie-tile')).toHaveCount(2);
     await expect(watched.locator('.abh-mystuff-row-count')).toHaveText('2');
     await expect(page.locator('.abh-header-banner')).toHaveCount(0);
-    await expect(page.locator('.header-promo-area')).toBeVisible();
+    await expect(page.locator('.header-promo-area')).toHaveCount(0);
 
     // The row's count is its own archive link; the film tiles stay on the desk.
     await watched.locator('.abh-mystuff-row-count').click();
@@ -137,8 +143,8 @@ test.describe('journal', () => {
     await expect(page.locator('.movie-tile')).toHaveCount(2);
 
     await page.goto('/library/?view=summary');
-    await page.locator('.abh-loop-nav-watched').click();
-    await page.getByRole('group', { name: 'Saw it, Loved it, or Journal' }).getByRole('link', { name: 'Journal', exact: true }).click();
+    await page.goto('/library/?watched=1');
+    await page.goto('/library/?tab=journal');
     await expect(page).toHaveURL(/tab=journal/);
     await expect(page.locator('.abh-journal-index-row')).toHaveCount(2);
   });

@@ -331,6 +331,8 @@ is_same( 'the cap lands on a word', 'word', substr( $cut, -4 ) );
 echo "\n== plot facts: the prompt ==\n";
 $m = abh_claude_plot_messages( 'Le Samourai', '1967', 'A hitman lives alone.' );
 is_true( 'the system says what the job is', false !== stripos( $m['system'], 'plot facts' ) );
+is_true( 'the system names who the film concerns', false !== stripos( $m['system'], 'who the film concerns' ) );
+is_true( 'and does not tell the facts to follow a character', false === stripos( $m['system'], 'who the film follows' ) );
 is_true( 'the system forbids the ending', false !== stripos( $m['system'], 'ending' ) );
 is_true( 'the system forbids reused phrasing', false !== stripos( $m['system'], 'never reuse' ) );
 is_true( 'the user turn carries the title', false !== strpos( $m['user'], 'Le Samourai' ) );

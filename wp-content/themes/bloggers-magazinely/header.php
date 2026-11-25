@@ -18,58 +18,7 @@
 
 <body <?php body_class(); ?>>
 	<?php wp_body_open(); ?>
-	<div class="navigation-wrapper">
-
-		<div class="site grid-container">
-			<header id="masthead" class="site-header grid-x grid-padding-x">
-				<div class="large-12 medium-12 small-12 cell">
-					<div class="top-header-wrapper">
-						<div class="site-branding header-left-logo">
-							<?php
-							the_custom_logo();
-							if ( is_front_page() && is_home() ) :
-								?>
-							<div class="logo-container">
-								<h1 class="site-title"><a href="<?php echo esc_url( home_url( '/' ) ); ?>" rel="home"><?php bloginfo( 'name' ); ?></a></h1>
-								<?php
-								else :
-									?>
-								<div class="logo-container">
-									<h2 class="site-title"><a href="<?php echo esc_url( home_url( '/' ) ); ?>" rel="home"><?php bloginfo( 'name' ); ?></a></h2>
-									<?php
-									endif;
-									$sp_magazinely_description = get_bloginfo( 'description', 'display' );
-									if ( $sp_magazinely_description || is_customize_preview() ) :
-										?>
-									<p class="site-description"><?php echo $sp_magazinely_description; /* WPCS: xss ok. */ ?></p>
-								<?php endif; ?>
-							</div>
-						</div>
-						<div class="header-promo-area">
-							<?php
-							if ( is_active_sidebar( 'header-promo' ) ) {
-								dynamic_sidebar( 'header-promo' );
-							} else {
-								$promo = get_stylesheet_directory_uri() . '/images/header-promo-sample.svg';
-								?>
-							<img class="header-promo-sample" src="<?php echo esc_url( $promo ); ?>" alt="Sample announcement" width="728" height="90" />
-								<?php
-							}
-							?>
-						</div>
-						<?php if ( function_exists( 'abh_render_header_account' ) ) : ?>
-						<div class="header-account-area">
-							<?php abh_render_header_account( function_exists( 'abh_nav_library_url' ) ? abh_nav_library_url() : '' ); ?>
-						</div>
-						<?php endif; ?>
-					</div>
-				</div>
-
-
-		</header><!-- #masthead -->
-	</div>
-</div>
-
+	<?php if ( function_exists( 'abh_render_header_top_bar' ) ) { abh_render_header_top_bar(); } ?>
 <div class="navigation-outer-wrapper">
 	<div class="grid-container nav-bar-inner">
 		<nav id="site-navigation" class="main-navigation large-12 medium-12 small-12 cell">

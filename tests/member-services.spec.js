@@ -1,6 +1,6 @@
 const { test, expect } = require('@playwright/test');
 const { execFileSync } = require('node:child_process');
-const { mobileNav, openDrawer, signIn } = require('./support/nav');
+const { headerAccountMenu, mobileNav, openDrawer, signIn } = require('./support/nav');
 
 const MEMBER = 'abhplay1';
 
@@ -50,14 +50,14 @@ async function expectChipsInsideCard(page) {
 }
 
 async function openYourServices(page) {
-  const account = page.locator('.header-library-invite .header-account-menu');
+  const account = headerAccountMenu(page);
   if (mobileNav(page)) {
     await openDrawer(page);
     await page.locator('#iot-menu-left a[data-abh-services="1"]').click();
     return;
   }
   await account.locator('summary').click();
-  await account.getByRole('link', { name: 'Your services', exact: true }).click();
+  await account.getByRole('link', { name: 'Streaming services', exact: true }).click();
 }
 
 test.describe('member streaming services', () => {
@@ -93,42 +93,58 @@ test.describe('member streaming services', () => {
 
     const a = gridChip(page, first.id);
     const b = gridChip(page, second.id);
+    const mineA = page.locator(`.abh-my-services-mine-list .abh-my-services-chip[data-id="${first.id}"]`);
+    const mineB = page.locator(`.abh-my-services-mine-list .abh-my-services-chip[data-id="${second.id}"]`);
     await expect(a).toBeVisible();
     await expect(b).toBeVisible();
     await expect(a).toHaveAttribute('aria-pressed', 'false');
     await a.click();
-    await expect(a).toHaveAttribute('aria-pressed', 'true');
+    await expect(a).toBeHidden();
+    await expect(mineA).toBeVisible();
+    await expect(mineA).toHaveAttribute('aria-pressed', 'true');
     await expect(page.locator('.abh-my-services-status')).toHaveText('Saving…');
     await expect(page.locator('.abh-my-services-status')).toHaveText('Saved.');
     const search = page.locator('.abh-my-services-q');
     await search.fill(second.name);
     await expect(gridChip(page, first.id)).toBeHidden();
-    await expect(page.locator(`.abh-my-services-mine-list .abh-my-services-chip[data-id="${first.id}"]`)).toBeVisible();
+    await expect(mineA).toBeVisible();
     await b.click();
-    await expect(b).toHaveAttribute('aria-pressed', 'true');
+    await expect(b).toBeHidden();
+    await expect(mineB).toBeVisible();
+    await expect(mineB).toHaveAttribute('aria-pressed', 'true');
     await expect(page.locator('.abh-my-services-status')).toHaveText('Saving…');
     await expect(page.locator('.abh-my-services-status')).toHaveText('Saved.');
     await expect(page.locator('.abh-my-services-mine-list .abh-my-services-chip')).toHaveCount(2);
-    await expect(page.locator(`.abh-my-services-mine-list .abh-my-services-chip[data-id="${first.id}"]`)).toBeVisible();
+    await expect(mineA).toBeVisible();
     await search.fill('');
-    await expect(a).toHaveAttribute('aria-pressed', 'true');
-    await expect(b).toHaveAttribute('aria-pressed', 'true');
+    await expect(a).toBeHidden();
+    await expect(b).toBeHidden();
+    await expect(mineA).toHaveAttribute('aria-pressed', 'true');
+    await expect(mineB).toHaveAttribute('aria-pressed', 'true');
 
     await page.reload();
-    await expect(gridChip(page, first.id)).toHaveAttribute('aria-pressed', 'true');
-    await expect(gridChip(page, second.id)).toHaveAttribute('aria-pressed', 'true');
+    await expect(gridChip(page, first.id)).toBeHidden();
+    await expect(gridChip(page, second.id)).toBeHidden();
+    await expect(page.locator(`.abh-my-services-mine-list .abh-my-services-chip[data-id="${first.id}"]`)).toBeVisible();
+    await expect(page.locator(`.abh-my-services-mine-list .abh-my-services-chip[data-id="${second.id}"]`)).toBeVisible();
     const saved = wp('stream-svcs-get');
     expect(saved.ids).toEqual(expect.arrayContaining([first.id, second.id]));
+    await page.locator(`.abh-my-services-mine-list .abh-my-services-chip[data-id="${first.id}"]`).click();
+    await expect(gridChip(page, first.id)).toBeVisible();
+    await expect(page.locator(`.abh-my-services-mine-list .abh-my-services-chip[data-id="${first.id}"]`)).toHaveCount(0);
   });
 
   test('search filters the grid and add-on channels stay hidden until typed', async ({ page }) => {
     test.skip(!catalog.picks || catalog.picks.length < 2, 'provider catalog is empty');
+    wp('stream-svcs-clear');
     const first = catalog.picks[0];
     const second = catalog.picks[1];
     await signIn(page, MEMBER);
     await page.goto('/library/?services=1');
     await expect(page.locator('.abh-my-services')).toBeVisible();
     const search = page.locator('.abh-my-services-q');
+    await expect(search).toHaveCSS('background-color', 'rgb(22, 33, 41)');
+    await expect(search).toHaveCSS('color', 'rgb(238, 244, 248)');
     await search.fill(first.name);
     await expect(gridChip(page, first.id)).toBeVisible();
     await expect(gridChip(page, second.id)).toBeHidden();
@@ -181,8 +197,7 @@ test.describe('member streaming services', () => {
       await expect(chip).toHaveClass(/is-open/);
       await expect(chip).toHaveClass(/is-mine/);
     }
-    const conjure = stack.locator('.abh-stack-streams-conjure').first();
-    await expect(conjure).toHaveAttribute('data-svc', new RegExp(`(?:^|,)${id}(?:,|$)`));
+    await expect(stack.locator('.abh-stack-streams-conjure')).toHaveCount(0);
     await mine.click();
     await expect(page).toHaveURL(/mine=0/);
     await expect(page).not.toHaveURL(/svc=/);
@@ -190,7 +205,6 @@ test.describe('member streaming services', () => {
     if (await chip.count()) {
       await expect(chip).not.toHaveClass(/is-open/);
     }
-    await expect(stack.locator('.abh-stack-streams-conjure').first()).toHaveAttribute('data-svc', '');
     await stack.locator('.abh-stack-streams-mine').click();
     await expect(page).not.toHaveURL(/mine=0/);
     await expect(page).not.toHaveURL(/svc=/);

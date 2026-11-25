@@ -130,6 +130,9 @@ function abh_watch_provider_short_name( $name ) {
 		"Amazon Video"                    => "Amazon",
 		"Apple TV Store"                  => "Apple TV",
 		"Apple TV"                        => "Apple TV",
+		"Tubi TV"                         => "Tubi",
+		"HBO Max"                         => "Max",
+		"Max Amazon Channel"              => "Max",
 	);
 	return isset( $map[ $name ] ) ? $map[ $name ] : $name;
 }
@@ -148,9 +151,10 @@ function abh_justwatch_search_url( $title, $year = "" ) {
 }
 
 /**
- * Offer types that count as streaming abroad for the globe and the How to see
- * country picker. Rent/buy (and ads-only territories) are still listed at home;
- * they are not "streams abroad".
+ * Offer types that still count as a subscription/free stream abroad. How to
+ * see, the globe, and the Someday "Streams abroad" filter now list every
+ * foreign offer (rent and buy included); this subset is only for callers
+ * that still want subscription-only rows.
  *
  * @return string[]
  */
@@ -187,6 +191,46 @@ function abh_tmdb_watch_body_get( $tmdb, $remote = true ) {
 	}
 	$body = abh_tmdb_watch_providers_body( $tmdb );
 	return is_array( $body ) ? $body : false;
+}
+
+function abh_justwatch_intl_from_tmdb( $tmdb, $home_code, $remote = true ) {
+	$tmdb = preg_match( "/^[0-9]+$/", (string) $tmdb ) ? (string) $tmdb : "";
+	$home_code = strtoupper( (string) $home_code );
+	if ( $tmdb === "" ) {
+		return array();
+	}
+	$body = abh_tmdb_watch_body_get( $tmdb, $remote );
+	if ( ! is_array( $body ) ) {
+		return array();
+	}
+	$preferred = array( "GB", "FR", "AU", "DE", "CA", "JP", "KR", "IT", "ES" );
+	$codes     = array();
+	foreach ( $preferred as $code ) {
+		if ( isset( $body[ $code ] ) ) {
+			$codes[] = $code;
+		}
+	}
+	foreach ( array_keys( $body ) as $code ) {
+		$code = strtoupper( (string) $code );
+		if ( strlen( $code ) === 2 && ! in_array( $code, $codes, true ) ) {
+			$codes[] = $code;
+		}
+	}
+	$blocks = array();
+	foreach ( $codes as $code ) {
+		if ( $code === $home_code ) {
+			continue;
+		}
+		$block = abh_tmdb_watch_providers_format_country( $body, $code );
+		if ( empty( $block["groups"] ) ) {
+			continue;
+		}
+		$block["name"] = function_exists( "abh_offers_country_name" )
+			? abh_offers_country_name( $code )
+			: $code;
+		$blocks[] = $block;
+	}
+	return $blocks;
 }
 
 function abh_justwatch_stream_abroad_from_tmdb( $tmdb, $home_code, $remote = true ) {
@@ -425,13 +469,11 @@ function abh_justwatch_view( $tmdb, $title = "", $year = "", $offer = "", $remot
 			}
 		}
 		$intl = $kept;
-	} else {
-		$intl = abh_justwatch_keep_stream_abroad( $intl );
-		if ( ! $intl && ! $use_stored ) {
-			$intl = abh_justwatch_stream_abroad_from_tmdb( $tmdb, $home_code, $remote );
-		}
+	} elseif ( ! $intl && ! $use_stored ) {
+		$intl = abh_justwatch_intl_from_tmdb( $tmdb, $home_code, $remote );
 	}
-	$nowhere = ! $groups && ! $intl;
+	$intl_stream = abh_justwatch_keep_stream_abroad( $intl );
+	$nowhere     = ! $groups && ! $intl;
 	if ( $nowhere && ! $use_stored ) {
 		$body = abh_tmdb_watch_body_get( $tmdb, $remote );
 		if ( is_array( $body ) ) {
@@ -455,8 +497,9 @@ function abh_justwatch_view( $tmdb, $title = "", $year = "", $offer = "", $remot
 		"payload"    => $payload,
 		"home_code"  => $home_code,
 		"groups"     => is_array( $groups ) ? $groups : array(),
-		"intl"       => is_array( $intl ) ? $intl : array(),
-		"home_link"  => $home_link,
+		"intl"        => is_array( $intl ) ? $intl : array(),
+		"intl_stream" => is_array( $intl_stream ) ? $intl_stream : array(),
+		"home_link"   => $home_link,
 		"home_name"  => $home_name,
 		"nowhere"    => $nowhere,
 		"offer_keys" => $offer_keys,

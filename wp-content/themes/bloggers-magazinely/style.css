@@ -1797,7 +1797,7 @@ form.search-form {
 .comments-area .reply {
 	position: absolute;
 	right: 0;
-	top: 4px;
+	top: 8px;
 	font-size: 13px;
 }
 .comments-area ol.comment-list {
@@ -2643,9 +2643,11 @@ input.wpcf7-submit {
 .top-header-wrapper {
 	display: flex;
 	align-items: center;
-	justify-content: space-between;
+	justify-content: flex-start;
+	flex-wrap: wrap;
 	gap: 40px;
 	width: 100%;
+	overflow: visible;
 }
 .top-header-wrapper .site-branding.header-left-logo {
 	float: none;
@@ -2653,13 +2655,15 @@ input.wpcf7-submit {
 	padding-right: 8px;
 }
 .header-promo-area {
-	flex: 1 1 auto;
-	min-width: 0;
+	flex: 0 0 728px;
+	width: 728px;
+	min-width: 728px;
+	max-width: 728px;
 	display: flex;
 	align-items: center;
-	justify-content: flex-end;
+	justify-content: center;
 	gap: 14px;
-	margin: 0;
+	margin: 0 auto;
 	padding: 0;
 }
 .abh-header-account {
@@ -2764,7 +2768,7 @@ a.abh-header-shots:focus,
 .header-promo-area img,
 .header-promo-sample {
 	display: block;
-	max-width: 100%;
+	max-width: 728px;
 	width: 728px;
 	height: 90px;
 	object-fit: contain;
@@ -2790,9 +2794,9 @@ a.abh-header-shots:focus,
 	flex: 1 1 auto;
 	width: auto;
 	max-width: none;
-	min-height: 56px;
+	min-height: 72px;
 	margin-left: 0;
-	padding: 10px 16px 10px 22px;
+	padding: 8px 18px 12px 22px;
 	box-sizing: border-box;
 	overflow: visible;
 	background: #1f3442;
@@ -2811,7 +2815,7 @@ a.abh-header-shots:focus,
 	width: auto;
 	max-width: none;
 	min-width: 0;
-	min-height: 56px;
+	min-height: 72px;
 }
 .header-library-invite.is-docked {
 	position: fixed;
@@ -2917,7 +2921,7 @@ a.abh-header-shots:focus,
 	text-overflow: ellipsis;
 	white-space: nowrap;
 }
-.header-library-invite .header-account-menu .abh-browse-menu ul {
+.header-account-area .header-account-menu .abh-browse-menu ul {
 	left: auto;
 	right: 0;
 	min-width: 196px;
@@ -3002,49 +3006,49 @@ html[data-abh-theme="dark"] .header-account-menu .header-library-menu a:focus {
 }
 /* Person icon plus a chevron, so the control reads as Account rather than a
    rating star or a mystery avatar. The name stays in the open menu. */
-.header-library-invite .header-account-menu {
-	margin-left: 4px;
+.header-account-area .header-account-menu {
+	margin: 0;
 	align-self: center;
-	height: 28px;
+	height: 36px;
 }
-.header-library-invite .header-account-menu > .abh-browse-menu,
-.header-library-invite .header-account-menu summary {
+.header-account-area .header-account-menu > .abh-browse-menu,
+.header-account-area .header-account-menu summary {
 	display: flex;
 	align-items: center;
-	height: 28px;
+	height: 36px;
 	max-width: none;
 	gap: 0;
 	margin: 0;
-	padding: 0 12px 0 2px;
+	padding: 0 14px 0 2px;
 	color: #fff;
 }
-.header-library-invite .header-account-trigger {
+.header-account-area .header-account-trigger {
 	display: flex;
 	align-items: center;
 	justify-content: center;
-	width: 22px;
-	height: 22px;
+	width: 26px;
+	height: 26px;
 	color: inherit;
 }
-.header-library-invite .header-account-trigger svg {
+.header-account-area .header-account-trigger svg {
 	display: block;
-	width: 20px;
-	height: 20px;
+	width: 22px;
+	height: 22px;
 }
-.header-library-invite .header-account-name {
+.header-account-area .header-account-name {
 	display: none;
 }
-.header-library-invite .header-account-menu summary::after {
+.header-account-area .header-account-menu summary::after {
 	display: block;
 	right: 0;
 	border-top-color: currentColor;
 }
-.header-library-invite .header-account-who {
+.header-account-area .header-account-who {
 	padding: 8px 14px 10px;
 	border-bottom: 1px solid rgba(238,244,248,.16);
 	pointer-events: none;
 }
-.header-library-invite .header-account-who > span {
+.header-account-area .header-account-who > span {
 	display: flex;
 	align-items: center;
 	gap: 8px;
@@ -3055,14 +3059,14 @@ html[data-abh-theme="dark"] .header-account-menu .header-library-menu a:focus {
 	text-transform: none;
 	letter-spacing: 0;
 }
-.header-library-invite .header-account-who .header-account-avatar {
+.header-account-area .header-account-who .header-account-avatar {
 	width: 28px;
 	height: 28px;
 	flex: 0 0 28px;
 	margin: 0;
 	border-radius: 50%;
 }
-.header-library-invite .header-account-who-name {
+.header-account-area .header-account-who-name {
 	min-width: 0;
 	overflow: hidden;
 	text-overflow: ellipsis;
@@ -3073,6 +3077,29 @@ html[data-abh-theme="dark"] .header-account-menu .header-library-menu a:focus {
 	min-width: 0;
 	position: relative;
 	z-index: 6;
+	overflow: visible;
+}
+.header-library-invite-nextup,
+.header-library-invite-sawit-wrap,
+.abh-top-bar-sawit {
+	flex: 0 0 auto;
+	display: flex;
+	align-items: center;
+	align-self: center;
+	min-width: 0;
+	flex-shrink: 0;
+}
+.header-library-invite-conjure {
+	position: relative;
+	left: auto;
+	top: auto;
+	z-index: 8;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	transform: none;
+	pointer-events: auto;
+	flex: 0 0 auto;
 }
 /* The compact search sheet is position:fixed with z-index:100000, but this
    wrapper already owns z-index:6, so the sheet's z-index only competes inside
@@ -3179,9 +3206,8 @@ html[data-abh-theme="dark"] .header-account-menu .header-library-menu a:focus {
 .header-promo-area > .abh-header-account .abh-header-admin-toggle:focus {
 	color: #D48B1F;
 }
-/* The member's account trigger rides in the masthead row at the right edge of
-   the logo / promo strip. Raising this wrapper above the sticky nav
-   (.navigation-outer-wrapper, z-index 500) lets its menu open over that bar. */
+/* The member's account trigger sits on the right of the top shelf bar.
+   z-index keeps the open menu above the sticky nav's own stacking. */
 .header-account-area {
 	flex: 0 0 auto;
 	display: flex;
@@ -3189,15 +3215,38 @@ html[data-abh-theme="dark"] .header-account-menu .header-library-menu a:focus {
 	position: relative;
 	z-index: 620;
 }
+.header-account-area:not(:has(.header-account-menu)) {
+	display: none;
+}
 @media screen and (max-width: 63.9375em) {
 	.top-header-wrapper {
-		flex-direction: column;
+		display: flex;
+		flex-direction: row;
+		flex-wrap: wrap;
 		align-items: center;
-		gap: 12px;
+		justify-content: center;
+		gap: 8px 12px;
+	}
+	.top-header-wrapper .site-branding.header-left-logo {
+		order: 1;
+		flex: 0 1 auto;
+		width: auto;
+		max-width: 100%;
+		padding-right: 0;
+	}
+	.top-header-wrapper .logo-container,
+	.top-header-wrapper a.custom-logo-link {
+		width: auto;
+		max-width: 100%;
+		text-align: center;
+		float: none;
 	}
 	.header-promo-area {
+		order: 3;
+		flex: 1 1 100%;
 		justify-content: center;
 		width: 100%;
+		min-width: 0;
 		max-width: 100%;
 		padding: 0 10px 12px;
 		box-sizing: border-box;
@@ -3220,11 +3269,14 @@ html[data-abh-theme="dark"] .header-account-menu .header-library-menu a:focus {
 	}
 	.header-library-invite {
 		min-height: 0;
-		padding: 8px 10px 8px 8px;
+		padding: 8px 12px 10px 8px;
 		border-radius: 16px;
 		gap: 8px;
 		flex-wrap: nowrap;
 		align-items: center;
+	}
+	.header-library-invite.is-logged-in {
+		padding: 4px 6px;
 	}
 	.header-library-invite-search {
 		flex: 1 1 auto;
@@ -3243,13 +3295,36 @@ html[data-abh-theme="dark"] .header-account-menu .header-library-menu a:focus {
 		display: none;
 	}
 	.header-library-invite-sep-account,
-	.header-library-invite.is-logged-in .header-library-invite-watchlist,
-	.header-library-invite .header-account-menu {
+	.header-library-invite-sep-conjure,
+	.header-library-invite-nextup,
+	.header-library-invite-sawit-wrap,
+	.header-library-invite-conjure,
+	.header-library-invite.is-logged-in .header-library-invite-watchlist {
 		order: 2;
 		flex: 0 0 auto;
 	}
-	.header-library-invite .header-account-menu {
+	.header-library-invite-conjure {
+		top: auto;
+		bottom: auto;
+	}
+	.header-library-invite-signin,
+	.header-library-invite-signin:visited {
+		font-size: 0.82rem;
+	}
+	.header-library-invite .header-library-invite-action,
+	.header-library-invite .header-library-invite-action:visited {
+		padding: 6px 10px;
+		font-size: 0.78rem;
+	}
+	.header-account-area .header-account-menu {
 		display: flex;
+		height: 44px;
+	}
+	.header-account-area .header-account-menu > .abh-browse-menu,
+	.header-account-area .header-account-menu summary {
+		height: 44px;
+		min-height: 44px;
+		padding-right: 14px;
 	}
 	.header-library-invite.is-logged-in .header-library-invite-watchlist {
 		padding: 0 2px;
@@ -3293,9 +3368,6 @@ html[data-abh-theme="dark"] .header-account-menu .header-library-menu a:focus {
 		font-size: 0.88rem;
 	}
 	.header-promo-area > .abh-header-account {
-		display: none;
-	}
-	.header-account-area {
 		display: none;
 	}
 	.navigation-outer-wrapper {
@@ -3345,6 +3417,8 @@ html[data-abh-theme="dark"] .header-account-menu .header-library-menu a:focus {
 	align-items: center;
 	gap: 12px;
 	min-height: 52px;
+	padding-top: 4px;
+	padding-bottom: 2px;
 	overflow: visible;
 }
 .nav-bar-inner .header-library-invite-dock {
@@ -3358,8 +3432,8 @@ html[data-abh-theme="dark"] .header-account-menu .header-library-menu a:focus {
 	width: 100%;
 	max-width: none;
 	min-height: 0;
-	padding: 6px 10px 6px 16px;
-	gap: 10px;
+	padding: 8px 18px 12px 16px;
+	gap: 14px;
 }
 .nav-bar-inner .header-library-invite-copy span {
 	display: none;

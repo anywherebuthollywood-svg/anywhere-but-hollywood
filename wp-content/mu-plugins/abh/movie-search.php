@@ -19,14 +19,14 @@ function abh_header_combo_search_markup() {
 	}
 	$mode = 'catalog';
 	if ( $logged && $on_library ) {
-		$other_tab = ( function_exists( 'abh_library_is_journal_tab' ) && abh_library_is_journal_tab() )
-			|| ( function_exists( 'abh_library_is_pinboard_tab' ) && abh_library_is_pinboard_tab() )
+		$on_journal = function_exists( 'abh_library_is_journal_tab' ) && abh_library_is_journal_tab();
+		$other_tab  = ( function_exists( 'abh_library_is_pinboard_tab' ) && abh_library_is_pinboard_tab() )
 			|| ( function_exists( 'abh_library_is_shelf' ) && abh_library_is_shelf() )
 			|| ( function_exists( 'abh_library_is_viewings_view' ) && abh_library_is_viewings_view() );
-		if ( ! $other_tab && (
+		if ( $on_journal || ( ! $other_tab && (
 			( function_exists( 'abh_library_is_watched_filter' ) && abh_library_is_watched_filter() )
 			|| ( function_exists( 'abh_library_is_loved_filter' ) && abh_library_is_loved_filter() )
-		) ) {
+		) ) ) {
 			$mode = 'watched';
 		} elseif ( ! $other_tab && function_exists( 'abh_library_is_unwatched_filter' ) && abh_library_is_unwatched_filter() ) {
 			$mode = 'someday';
@@ -563,6 +563,7 @@ add_action(
           pending = "";
           if (submit) submit.disabled = false;
           hideList();
+          if (typeof window.abhApplyLibrarySave === "function") window.abhApplyLibrarySave(data.data);
           form.dispatchEvent(new CustomEvent("abh-library-pick", {
             bubbles: true,
             detail: { tmdbId: tmdbId, title: title || "" }

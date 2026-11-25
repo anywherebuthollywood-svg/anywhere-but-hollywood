@@ -74,6 +74,21 @@ test.describe('offers', () => {
     expect(html.jw_dot_com).toBe(false);
   });
 
+  test('lists foreign rent and buy when that is all a country has', () => {
+    const html = wp('markup_rent_abroad');
+    expect(html.error).toBeUndefined();
+    expect(html.nowhere).toBe(false);
+    expect(html.hunt).toBe(false);
+    expect(html.abroad).toBe(true);
+    expect(html.sql_abroad).toBeGreaterThan(0);
+    expect(html.intl_count).toBe(1);
+    expect(html.stream_count).toBe(0);
+    expect(html.has_france).toBe(true);
+    expect(html.has_lacinetek).toBe(true);
+    expect(html.has_intl).toBe(true);
+    expect(html.anywhere_empty).toBe(false);
+  });
+
   test('opens the country menu on a country when the home country has nothing', () => {
     const empty = wp('markup_home_empty');
     expect(empty.error).toBeUndefined();

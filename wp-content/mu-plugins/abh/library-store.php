@@ -8,7 +8,7 @@ if ( ! defined( 'ABSPATH' ) ) {
  * the abh_library tables created here and versioned by ABH_LIBRARY_DB_VERSION.
  */
 define( 'ABH_LIBRARY_DB_VERSION', 11 );
-define( 'ABH_LIBRARY_QUEUE_LIMIT', 6 );
+define( 'ABH_LIBRARY_QUEUE_LIMIT', 4 );
 
 function abh_library_table() {
 	global $wpdb;
@@ -371,7 +371,7 @@ function abh_library_queue_count( $user_id ) {
 
 function abh_library_queue_items( $user_id, $limit = 0 ) {
 	$user_id = (int) $user_id;
-	$limit   = $limit > 0 ? $limit : ( defined( 'ABH_LIBRARY_QUEUE_LIMIT' ) ? ABH_LIBRARY_QUEUE_LIMIT : 6 );
+	$limit   = $limit > 0 ? $limit : ( defined( 'ABH_LIBRARY_QUEUE_LIMIT' ) ? ABH_LIBRARY_QUEUE_LIMIT : 4 );
 	if ( $user_id < 1 || ! function_exists( 'abh_library_query' ) ) {
 		return array();
 	}
@@ -1272,6 +1272,9 @@ function abh_library_save( $user_id, $data ) {
 	if ( function_exists( 'abh_notes_warm_video_titles' ) ) {
 		abh_notes_warm_video_titles( isset( $row['notes'] ) ? $row['notes'] : '' );
 	}
+	if ( function_exists( 'abh_library_forget_stream_ranks' ) ) {
+		abh_library_forget_stream_ranks( $user_id );
+	}
 	return abh_library_get( $id );
 }
 
@@ -1285,6 +1288,9 @@ function abh_library_delete_row( $id, $user_id = 0 ) {
 	$wpdb->delete( abh_library_table(), array( 'id' => (int) $row['id'] ), array( '%d' ) );
 	if ( function_exists( 'abh_refresh_movie_avg_rating' ) && $row['tmdb_id'] !== '' ) {
 		abh_refresh_movie_avg_rating( $row['tmdb_id'] );
+	}
+	if ( function_exists( 'abh_library_forget_stream_ranks' ) ) {
+		abh_library_forget_stream_ranks( isset( $row['user_id'] ) ? (int) $row['user_id'] : $user_id );
 	}
 	return $row;
 }
@@ -1515,6 +1521,7 @@ function abh_library_item_payload( $row ) {
 		'notes'      => function_exists( 'abh_unwrap_notes' ) ? abh_unwrap_notes( $row['notes'] ) : $row['notes'],
 		'watched'    => abh_library_row_watched( $row ) === 1,
 		'queued'     => function_exists( 'abh_library_row_queued' ) ? abh_library_row_queued( $row ) : ! empty( $row['queued'] ),
+		'on_someday' => ( abh_library_row_watched( $row ) !== 1 ) && ! ( function_exists( 'abh_library_row_queued' ) ? abh_library_row_queued( $row ) : ! empty( $row['queued'] ) ),
 		'loved'      => function_exists( 'abh_library_row_loved' ) ? abh_library_row_loved( $row ) : ! empty( $row['loved'] ),
 		'watched_at' => ! empty( $row['watched_at'] ) ? (string) $row['watched_at'] : '',
 		'viewings'   => isset( $row['viewings'] ) && is_array( $row['viewings'] ) ? array_values( $row['viewings'] ) : array(),
@@ -1535,6 +1542,7 @@ function abh_library_query_args( $args = array() ) {
 		'count_only' => false,
 		'has_journal'=> false,
 		'dated'      => '',
+		'avail'      => array(),
 	);
 	$args = array_merge( $defaults, is_array( $args ) ? $args : array() );
 	$args['user_id']  = (int) $args['user_id'];
@@ -1549,7 +1557,233 @@ function abh_library_query_args( $args = array() ) {
 	if ( $args['sort'] === '' ) {
 		$args['sort'] = 'recent';
 	}
+	$raw = isset( $args['avail'] ) ? $args['avail'] : array();
+	if ( function_exists( 'abh_library_someday_avail_parse' ) ) {
+		$args['avail'] = abh_library_someday_avail_parse( $raw );
+	} else {
+		$allowed = array( 'local', 'intl', 'disc', 'hunt' );
+		$parts   = is_array( $raw ) ? $raw : explode( ',', (string) $raw );
+		$avail   = array();
+		foreach ( $parts as $bit ) {
+			$bit = sanitize_key( (string) $bit );
+			if ( in_array( $bit, $allowed, true ) && ! in_array( $bit, $avail, true ) ) {
+				$avail[] = $bit;
+			}
+		}
+		$args['avail'] = $avail;
+	}
 	return $args;
+}
+
+/**
+ * Offer types that count as a way to watch at home (Streams here).
+ *
+ * @return string[]
+ */
+function abh_library_sql_watch_types() {
+	if ( function_exists( 'abh_tmdb_watch_offer_labels' ) ) {
+		$types = array_keys( abh_tmdb_watch_offer_labels() );
+		if ( $types ) {
+			return array_values( array_map( 'sanitize_key', $types ) );
+		}
+	}
+	return array( 'flatrate', 'free', 'ads', 'rent', 'buy' );
+}
+
+/**
+ * Streams abroad matches any foreign listing (subscription, free, ads,
+ * rent, or buy). Hunt uses the same set so a film listed only for rent
+ * abroad is abroad, not buried treasure.
+ *
+ * @return string[]
+ */
+function abh_library_sql_stream_abroad_types() {
+	return abh_library_sql_watch_types();
+}
+
+/**
+ * EXISTS fragment against the offers table.
+ *
+ * @param string $mode  local|intl|away
+ * @param array  $vals
+ * @return string Empty when offers cannot be queried.
+ */
+function abh_library_sql_offers_exist( $mode, &$vals ) {
+	if ( ! function_exists( 'abh_offers_table' ) || ! function_exists( 'abh_offers_table_ready' ) || ! abh_offers_table_ready() ) {
+		return '';
+	}
+	$offers = abh_offers_table();
+	$home   = function_exists( 'abh_visitor_country' ) ? abh_visitor_country() : 'US';
+	if ( strlen( (string) $home ) !== 2 ) {
+		$home = 'US';
+	}
+	$types = abh_library_sql_watch_types();
+	$types = array_values( array_filter( $types ) );
+	if ( ! $types ) {
+		return '';
+	}
+	$in  = implode( ',', array_fill( 0, count( $types ), '%s' ) );
+	$sql = "EXISTS (SELECT 1 FROM {$offers} o WHERE o.gone = 0 AND o.source = 'tmdb' AND CHAR_LENGTH(o.country) = 2 AND o.offer_type IN ({$in}) AND o.tmdb_id = l.tmdb_id";
+	if ( $mode === 'local' ) {
+		$sql .= ' AND o.country = %s)';
+	} elseif ( $mode === 'intl' || $mode === 'away' ) {
+		$sql .= ' AND o.country <> %s)';
+	} else {
+		$sql .= ')';
+	}
+	foreach ( $types as $type ) {
+		$vals[] = $type;
+	}
+	if ( $mode === 'local' || $mode === 'intl' || $mode === 'away' ) {
+		$vals[] = $home;
+	}
+	return $sql;
+}
+
+/**
+ * Append a typed offers EXISTS (or its NOT) and the matching bind values.
+ *
+ * @param string   $mode  local|intl|away
+ * @param string[] $where
+ * @param array    $vals
+ * @param bool     $not
+ * @return bool True when a clause was added.
+ */
+function abh_library_sql_append_offers( $mode, &$where, &$vals, $not = false ) {
+	$piece = array();
+	$sql   = abh_library_sql_offers_exist( $mode, $piece );
+	if ( $sql === '' ) {
+		return false;
+	}
+	$where[] = ( $not ? 'NOT ' : '' ) . $sql;
+	foreach ( $piece as $item ) {
+		$vals[] = $item;
+	}
+	return true;
+}
+
+/**
+ * Buried treasure: no listing here, no listing abroad (stream, rent, or buy),
+ * no disc, past theatrical window.
+ *
+ * @param string[] $where
+ * @param array    $vals
+ */
+function abh_library_sql_hunt_clauses( &$where, &$vals ) {
+	global $wpdb;
+	abh_library_sql_append_offers( 'local', $where, $vals, true );
+	abh_library_sql_append_offers( 'away', $where, $vals, true );
+	$where[] = "NOT EXISTS (SELECT 1 FROM {$wpdb->posts} d WHERE d.post_type = 'abh_disc' AND d.post_status = 'publish' AND d.post_parent > 0 AND d.post_parent = l.movie_post_id)";
+	$window  = function_exists( 'abh_avail_theatrical_window_days' ) ? abh_avail_theatrical_window_days() : 90;
+	$cutoff  = gmdate( 'Y-m-d', time() - ( $window * DAY_IN_SECONDS ) );
+	$year    = (int) gmdate( 'Y' );
+	$where[] = "NOT EXISTS (SELECT 1 FROM {$wpdb->postmeta} rd WHERE rd.post_id = l.movie_post_id AND rd.meta_key IN ('cf_release_date','cf_theatrical_release') AND rd.meta_value REGEXP '^[0-9]{4}-[0-9]{2}-[0-9]{2}' AND LEFT(rd.meta_value, 10) >= %s)";
+	$vals[]  = $cutoff;
+	$where[] = "NOT EXISTS (SELECT 1 FROM {$wpdb->postmeta} yr WHERE yr.post_id = l.movie_post_id AND yr.meta_key = 'cf_release_year' AND yr.meta_value REGEXP '^[0-9]{4}$' AND CAST(yr.meta_value AS UNSIGNED) >= %d AND NOT EXISTS (SELECT 1 FROM {$wpdb->postmeta} rd2 WHERE rd2.post_id = l.movie_post_id AND rd2.meta_key IN ('cf_release_date','cf_theatrical_release') AND rd2.meta_value REGEXP '^[0-9]{4}-[0-9]{2}-[0-9]{2}'))";
+	$vals[]  = $year;
+}
+
+/**
+ * One viewing-option group: streams here / abroad / disc / hunt.
+ *
+ * @param string   $avail local|intl|disc|hunt
+ * @param string[] $where
+ * @param array    $vals
+ * @param bool     $only  Exclusive: here not abroad, abroad not here, or disc
+ *                        with no listing anywhere. Discs stay on stream pills.
+ */
+function abh_library_sql_avail_one( $avail, &$where, &$vals, $only = false ) {
+	global $wpdb;
+	if ( $avail === 'hunt' ) {
+		abh_library_sql_hunt_clauses( $where, $vals );
+		return;
+	}
+	$disc_sql = "EXISTS (SELECT 1 FROM {$wpdb->posts} d WHERE d.post_type = 'abh_disc' AND d.post_status = 'publish' AND d.post_parent > 0 AND d.post_parent = l.movie_post_id)";
+	if ( $avail === 'disc' ) {
+		$where[] = $disc_sql;
+		if ( $only ) {
+			abh_library_sql_append_offers( 'local', $where, $vals, true );
+			abh_library_sql_append_offers( 'intl', $where, $vals, true );
+		}
+		return;
+	}
+	if ( $avail === 'local' ) {
+		if ( ! abh_library_sql_append_offers( 'local', $where, $vals ) ) {
+			$where[] = '0 = 1';
+			return;
+		}
+		if ( $only ) {
+			abh_library_sql_append_offers( 'intl', $where, $vals, true );
+		}
+		return;
+	}
+	if ( $avail === 'intl' ) {
+		if ( ! abh_library_sql_append_offers( 'intl', $where, $vals ) ) {
+			$where[] = '0 = 1';
+			return;
+		}
+		if ( $only ) {
+			abh_library_sql_append_offers( 'local', $where, $vals, true );
+		}
+	}
+}
+
+/**
+ * Someday Stack viewing-option filters. Several keys match as OR.
+ *
+ * @param string|array $avail
+ * @param string[]     $where
+ * @param array        $vals
+ */
+function abh_library_sql_avail_clauses( $avail, &$where, &$vals ) {
+	$items = function_exists( 'abh_library_someday_avail_parse' )
+		? abh_library_someday_avail_parse( $avail )
+		: array();
+	if ( ! $items ) {
+		$keys = is_array( $avail ) ? $avail : explode( ',', (string) $avail );
+		foreach ( $keys as $bit ) {
+			$bit = sanitize_key( (string) $bit );
+			if ( in_array( $bit, array( 'local', 'intl', 'disc', 'hunt' ), true ) ) {
+				$items[] = array(
+					'key'  => $bit,
+					'only' => false,
+				);
+			}
+		}
+	}
+	if ( ! $items ) {
+		return;
+	}
+	if ( count( $items ) === 1 ) {
+		$one  = $items[0];
+		$key  = is_array( $one ) ? $one['key'] : $one;
+		$only = is_array( $one ) && ! empty( $one['only'] );
+		abh_library_sql_avail_one( $key, $where, $vals, $only );
+		return;
+	}
+	$groups = array();
+	$gvals  = array();
+	foreach ( $items as $one ) {
+		$key   = is_array( $one ) ? $one['key'] : $one;
+		$only  = is_array( $one ) && ! empty( $one['only'] );
+		$piece = array();
+		$pvals = array();
+		abh_library_sql_avail_one( $key, $piece, $pvals, $only );
+		if ( ! $piece ) {
+			continue;
+		}
+		$groups[] = '(' . implode( ' AND ', $piece ) . ')';
+		foreach ( $pvals as $item ) {
+			$gvals[] = $item;
+		}
+	}
+	if ( ! $groups ) {
+		return;
+	}
+	$where[] = '(' . implode( ' OR ', $groups ) . ')';
+	foreach ( $gvals as $item ) {
+		$vals[] = $item;
+	}
 }
 
 function abh_library_query( $args = array() ) {
@@ -1649,42 +1883,33 @@ function abh_library_query( $args = array() ) {
 				foreach ( $types as $type ) {
 					$vals[] = $type;
 				}
-			} elseif ( $svcs ) {
-				$svc_in  = implode( ',', array_fill( 0, count( $svcs ), '%d' ) );
-				$where[] = "EXISTS (SELECT 1 FROM {$offers} o WHERE o.gone = 0 AND o.source = 'tmdb' AND o.country = %s AND o.provider_id IN ({$svc_in}) AND o.offer_type IN ({$in}) AND o.tmdb_id = l.tmdb_id)";
-				$vals[]  = $home;
-				foreach ( $svcs as $id ) {
-					$vals[] = $id;
-				}
-				foreach ( $types as $type ) {
-					$vals[] = $type;
-				}
 			} else {
-				$where[] = "EXISTS (SELECT 1 FROM {$offers} o WHERE o.gone = 0 AND o.source = 'tmdb' AND o.country = %s AND o.provider_id > 0 AND o.offer_type IN ({$in}) AND o.tmdb_id = l.tmdb_id)";
-				$vals[]  = $home;
+				$svc_sql = 'o.provider_id > 0';
+				if ( $svcs ) {
+					$svc_in  = implode( ',', array_fill( 0, count( $svcs ), '%d' ) );
+					$svc_sql = "o.provider_id IN ({$svc_in})";
+				}
+				$where[] = "EXISTS (
+					SELECT 1 FROM {$offers} o
+					WHERE o.tmdb_id = l.tmdb_id AND o.gone = 0 AND o.source = 'tmdb'
+						AND o.country = %s AND {$svc_sql} AND o.offer_type IN ({$in})
+				)";
+				$vals[] = $home;
+				if ( $svcs ) {
+					foreach ( $svcs as $id ) {
+						$vals[] = $id;
+					}
+				}
 				foreach ( $types as $type ) {
 					$vals[] = $type;
 				}
 			}
 		}
 	} elseif ( $args['watched'] === 'treasure' ) {
-		// Buried treasure is a hunt: nothing streams, rents, or sells in any
-		// country, and the catalog has no disc. A VHS or Blu-ray is a way to
-		// watch, so it cannot sit on this list. A film still inside its
-		// theatrical window is not a hunt either: the empty listings mean it
-		// is in theaters, not that it has to be dug up.
-		if ( function_exists( 'abh_offers_table' ) && function_exists( 'abh_offers_table_ready' ) && abh_offers_table_ready() ) {
-			$offers  = abh_offers_table();
-			$where[] = "NOT EXISTS (SELECT 1 FROM {$offers} o WHERE o.gone = 0 AND o.source = 'tmdb' AND CHAR_LENGTH(o.country) = 2 AND o.offer_type IN ('flatrate','free','ads','rent','buy') AND o.tmdb_id = l.tmdb_id)";
-		}
-		$where[] = "NOT EXISTS (SELECT 1 FROM {$wpdb->posts} d WHERE d.post_type = 'abh_disc' AND d.post_status = 'publish' AND d.post_parent > 0 AND d.post_parent = l.movie_post_id)";
-		$window  = function_exists( 'abh_avail_theatrical_window_days' ) ? abh_avail_theatrical_window_days() : 90;
-		$cutoff  = gmdate( 'Y-m-d', time() - ( $window * DAY_IN_SECONDS ) );
-		$year    = (int) gmdate( 'Y' );
-		$where[] = "NOT EXISTS (SELECT 1 FROM {$wpdb->postmeta} rd WHERE rd.post_id = l.movie_post_id AND rd.meta_key IN ('cf_release_date','cf_theatrical_release') AND rd.meta_value REGEXP '^[0-9]{4}-[0-9]{2}-[0-9]{2}' AND LEFT(rd.meta_value, 10) >= %s)";
-		$vals[]  = $cutoff;
-		$where[] = "NOT EXISTS (SELECT 1 FROM {$wpdb->postmeta} yr WHERE yr.post_id = l.movie_post_id AND yr.meta_key = 'cf_release_year' AND yr.meta_value REGEXP '^[0-9]{4}$' AND CAST(yr.meta_value AS UNSIGNED) >= %d AND NOT EXISTS (SELECT 1 FROM {$wpdb->postmeta} rd2 WHERE rd2.post_id = l.movie_post_id AND rd2.meta_key IN ('cf_release_date','cf_theatrical_release') AND rd2.meta_value REGEXP '^[0-9]{4}-[0-9]{2}-[0-9]{2}'))";
-		$vals[]  = $year;
+		abh_library_sql_hunt_clauses( $where, $vals );
+	}
+	if ( ! empty( $args['avail'] ) && ( $args['watched'] === 'unwatched' || $args['watched'] === '0' ) ) {
+		abh_library_sql_avail_clauses( $args['avail'], $where, $vals );
 	}
 	if ( ! empty( $args['has_journal'] ) ) {
 		$where[] = 'l.watched = 1';
@@ -1751,16 +1976,17 @@ function abh_library_query( $args = array() ) {
 		$order = 'l.queue_pos ASC, l.created_at DESC, l.id DESC';
 	}
 	$offset = $args['offset'] !== null ? (int) $args['offset'] : ( $args['page'] - 1 ) * $args['per_page'];
+	$group  = ! empty( $args['_stream_join'] ) ? ' GROUP BY l.id' : '';
 	if ( $sort === 'random' ) {
-		$pool = $wpdb->get_col( $wpdb->prepare( 'SELECT l.id' . $join . $sql_where, $vals ) );
-		$pool = array_map( 'intval', (array) $pool );
+		$pool = $wpdb->get_col( $wpdb->prepare( 'SELECT l.id' . $join . $sql_where . $group, $vals ) );
+		$pool = array_values( array_unique( array_map( 'intval', (array) $pool ) ) );
 		shuffle( $pool );
 		$total = count( $pool );
 		$ids   = array_slice( $pool, $offset, $args['per_page'] );
 	} else {
 		$ids = $wpdb->get_col(
 			$wpdb->prepare(
-				'SELECT l.id' . $join . $sql_where . ' ORDER BY ' . $order . ' LIMIT %d OFFSET %d',
+				'SELECT l.id' . $join . $sql_where . $group . ' ORDER BY ' . $order . ' LIMIT %d OFFSET %d',
 				array_merge( $vals, array( $args['per_page'], $offset ) )
 			)
 		);
@@ -1813,9 +2039,10 @@ function abh_library_query( $args = array() ) {
  * @param int    $user_id
  * @param string $country
  * @param string[] $types Offer types: flatrate, free, ads, rent, buy.
+ * @param bool     $whole_library Count every library film with a TMDB id, not only Someday / Next Up.
  * @return array<int, array{id:int,name:string,short:string,logo:string,count:int}>
  */
-function abh_library_stack_stream_ranks( $user_id = 0, $country = '', $types = array() ) {
+function abh_library_stack_stream_ranks( $user_id = 0, $country = '', $types = array(), $whole_library = false ) {
 	global $wpdb;
 	$user_id = (int) $user_id;
 	if ( $user_id < 1 || ! abh_library_table_ready() ) {
@@ -1839,13 +2066,16 @@ function abh_library_stack_stream_ranks( $user_id = 0, $country = '', $types = a
 	$in      = "'" . implode( "','", $types ) . "'";
 	$library = abh_library_table();
 	$offers  = abh_offers_table();
+	$scope   = $whole_library
+		? "l.tmdb_id <> ''"
+		: '( l.queued = 1 OR l.watched = 0 OR l.watched IS NULL )';
 	$rows    = $wpdb->get_results(
 		$wpdb->prepare(
 			"SELECT o.provider_id AS id, MAX(o.provider_name) AS name, MAX(o.logo_path) AS logo, COUNT(DISTINCT l.tmdb_id) AS n
 			FROM {$library} l
 			INNER JOIN {$offers} o ON o.tmdb_id = l.tmdb_id
 			WHERE l.user_id = %d
-				AND ( l.queued = 1 OR l.watched = 0 OR l.watched IS NULL )
+				AND {$scope}
 				AND o.gone = 0 AND o.source = 'tmdb' AND o.country = %s
 				AND o.offer_type IN ({$in})
 				AND o.provider_id > 0
@@ -1887,6 +2117,153 @@ function abh_library_stack_stream_ranks( $user_id = 0, $country = '', $types = a
 	return $out;
 }
 
+/**
+ * Attach library films for a few providers without loading every offer row.
+ *
+ * @param array<int, array<string, mixed>> $rows
+ * @param int $user_id
+ * @param int[] $provider_ids
+ * @param string[] $types
+ * @param string $country
+ * @return array<int, array<string, mixed>>
+ */
+function abh_library_stack_stream_attach_provider_films( $rows, $user_id = 0, $provider_ids = array(), $types = array(), $country = '' ) {
+	global $wpdb;
+	$user_id = (int) $user_id;
+	$rows    = is_array( $rows ) ? $rows : array();
+	$want    = array();
+	foreach ( (array) $provider_ids as $id ) {
+		$id = (int) $id;
+		if ( $id > 0 ) {
+			$want[ $id ] = true;
+		}
+	}
+	if ( $user_id < 1 || ! $rows || ! $want || ! abh_library_table_ready() ) {
+		return $rows;
+	}
+	if ( ! function_exists( 'abh_offers_table' ) || ! function_exists( 'abh_offers_table_ready' ) || ! abh_offers_table_ready() ) {
+		return $rows;
+	}
+	$country = function_exists( 'abh_offers_normalize_country' ) ? abh_offers_normalize_country( $country ) : strtoupper( (string) $country );
+	if ( $country === '' && function_exists( 'abh_visitor_country' ) ) {
+		$country = abh_visitor_country();
+	}
+	if ( strlen( (string) $country ) !== 2 ) {
+		$country = 'US';
+	}
+	$allowed = array( 'flatrate', 'free', 'ads', 'rent', 'buy' );
+	$types   = array_values( array_intersect( $allowed, array_map( 'sanitize_key', (array) $types ) ) );
+	if ( ! $types ) {
+		$types = $allowed;
+	}
+	$in      = implode( ',', array_fill( 0, count( $types ), '%s' ) );
+	$svc_ids = array_keys( $want );
+	$svc_in  = implode( ',', array_fill( 0, count( $svc_ids ), '%d' ) );
+	$library = abh_library_table();
+	$offers  = abh_offers_table();
+	$vals    = array( $user_id, $country );
+	foreach ( $svc_ids as $id ) {
+		$vals[] = $id;
+	}
+	foreach ( $types as $type ) {
+		$vals[] = $type;
+	}
+	$offer_rows = $wpdb->get_results(
+		$wpdb->prepare(
+			"SELECT o.tmdb_id, o.provider_id, l.movie_post_id
+			FROM {$library} l
+			INNER JOIN {$offers} o ON o.tmdb_id = l.tmdb_id
+			WHERE l.user_id = %d AND l.tmdb_id <> ''
+				AND o.gone = 0 AND o.source = 'tmdb' AND o.country = %s
+				AND o.provider_id IN ({$svc_in}) AND o.offer_type IN ({$in})",
+			$vals
+		),
+		ARRAY_A
+	);
+	$by_pid = array();
+	foreach ( (array) $offer_rows as $row ) {
+		$pid  = isset( $row['provider_id'] ) ? (int) $row['provider_id'] : 0;
+		$tmdb = (int) preg_replace( '/[^0-9]/', '', (string) $row['tmdb_id'] );
+		if ( $pid < 1 || $tmdb < 1 ) {
+			continue;
+		}
+		if ( ! isset( $by_pid[ $pid ][ $tmdb ] ) ) {
+			$by_pid[ $pid ][ $tmdb ] = array(
+				'tmdb'    => $tmdb,
+				'post_id' => isset( $row['movie_post_id'] ) ? (int) $row['movie_post_id'] : 0,
+			);
+		}
+	}
+	foreach ( $rows as $i => $row ) {
+		$pid = isset( $row['id'] ) ? (int) $row['id'] : 0;
+		if ( $pid < 1 || ! isset( $by_pid[ $pid ] ) ) {
+			continue;
+		}
+		$rows[ $i ]['films'] = array_values( $by_pid[ $pid ] );
+	}
+	if ( function_exists( 'abh_library_stack_stream_hydrate_films' ) ) {
+		$rows = abh_library_stack_stream_hydrate_films( $rows );
+	}
+	return $rows;
+}
+
+function abh_library_forget_stream_ranks( $user_id = 0 ) {
+	$user_id = (int) $user_id;
+	if ( $user_id < 1 ) {
+		return;
+	}
+	$codes = array( 'US' );
+	if ( function_exists( 'abh_visitor_country' ) ) {
+		$home = (string) abh_visitor_country();
+		if ( $home !== '' ) {
+			$codes[] = $home;
+		}
+	}
+	foreach ( array_unique( $codes ) as $cc ) {
+		delete_transient( 'abh_stream_ranks_' . $user_id . '_' . strtoupper( $cc ) );
+	}
+}
+
+function abh_library_stack_stream_hydrate_films( $rows ) {
+	$rows = is_array( $rows ) ? $rows : array();
+	$need = array();
+	foreach ( $rows as $row ) {
+		foreach ( isset( $row['films'] ) ? (array) $row['films'] : array() as $film ) {
+			$tmdb = isset( $film['tmdb'] ) ? (int) $film['tmdb'] : 0;
+			if ( $tmdb < 1 || ( isset( $film['title'] ) && (string) $film['title'] !== '' ) ) {
+				continue;
+			}
+			$need[ $tmdb ] = isset( $film['post_id'] ) ? (int) $film['post_id'] : 0;
+		}
+	}
+	if ( ! $need || ! function_exists( 'abh_library_movie_display' ) ) {
+		return $rows;
+	}
+	$post_ids = array_values( array_unique( array_filter( array_values( $need ) ) ) );
+	if ( $post_ids && function_exists( '_prime_post_caches' ) ) {
+		_prime_post_caches( $post_ids, false, true );
+	}
+	$display = array();
+	foreach ( $need as $tmdb => $post_id ) {
+		$display[ $tmdb ] = abh_library_movie_display( (string) $tmdb, $post_id );
+	}
+	foreach ( $rows as $i => $row ) {
+		foreach ( isset( $row['films'] ) ? (array) $row['films'] : array() as $k => $film ) {
+			$tmdb = isset( $film['tmdb'] ) ? (int) $film['tmdb'] : 0;
+			if ( $tmdb < 1 || ! isset( $display[ $tmdb ] ) ) {
+				continue;
+			}
+			$got = $display[ $tmdb ];
+			$title = isset( $got['title'] ) ? (string) $got['title'] : '';
+			$rows[ $i ]['films'][ $k ]['title']  = $title !== '' ? $title : 'Untitled';
+			$rows[ $i ]['films'][ $k ]['year']   = isset( $got['year'] ) ? (string) $got['year'] : '';
+			$rows[ $i ]['films'][ $k ]['poster'] = isset( $got['poster'] ) ? (string) $got['poster'] : '';
+			$rows[ $i ]['films'][ $k ]['href']   = isset( $got['permalink'] ) ? (string) $got['permalink'] : '';
+		}
+	}
+	return $rows;
+}
+
 function abh_library_stack_stream_ranks_by_filter( $user_id = 0, $country = '' ) {
 	global $wpdb;
 	$user_id = (int) $user_id;
@@ -1911,11 +2288,16 @@ function abh_library_stack_stream_ranks_by_filter( $user_id = 0, $country = '' )
 	if ( strlen( (string) $country ) !== 2 ) {
 		$country = 'US';
 	}
+	$cache_key = 'abh_stream_ranks_' . $user_id . '_' . $country;
+	$cached    = get_transient( $cache_key );
+	if ( is_array( $cached ) && isset( $cached['all'] ) ) {
+		return $cached;
+	}
 	$library = abh_library_table();
 	$offers  = abh_offers_table();
 	$stack   = $wpdb->get_results(
 		$wpdb->prepare(
-			"SELECT l.id, l.tmdb_id, l.movie_post_id FROM {$library} l
+			"SELECT l.tmdb_id, l.movie_post_id FROM {$library} l
 			WHERE l.user_id = %d AND l.tmdb_id <> ''",
 			$user_id
 		),
@@ -1932,16 +2314,9 @@ function abh_library_stack_stream_ranks_by_filter( $user_id = 0, $country = '' )
 			continue;
 		}
 		$ids[] = $tmdb;
-		$display = function_exists( 'abh_library_movie_display' )
-			? abh_library_movie_display( $tmdb, isset( $row['movie_post_id'] ) ? (int) $row['movie_post_id'] : 0 )
-			: array();
-		$title = isset( $display['title'] ) ? (string) $display['title'] : '';
 		$films[ $tmdb ] = array(
-			'tmdb'  => (int) $tmdb,
-			'title' => $title !== '' ? $title : 'Untitled',
-			'year'  => isset( $display['year'] ) ? (string) $display['year'] : '',
-			'poster'=> isset( $display['poster'] ) ? (string) $display['poster'] : '',
-			'href'  => isset( $display['permalink'] ) ? (string) $display['permalink'] : '',
+			'tmdb'    => (int) $tmdb,
+			'post_id' => isset( $row['movie_post_id'] ) ? (int) $row['movie_post_id'] : 0,
 		);
 	}
 	$ids = array_values( array_unique( $ids ) );
@@ -1964,7 +2339,6 @@ function abh_library_stack_stream_ranks_by_filter( $user_id = 0, $country = '' )
 		'rent'     => array(),
 		'buy'      => array(),
 	);
-	$hrefs = array();
 	foreach ( (array) $offer_rows as $row ) {
 		$type = isset( $row['offer_type'] ) ? sanitize_key( (string) $row['offer_type'] ) : '';
 		$tmdb = preg_replace( '/[^0-9]/', '', (string) $row['tmdb_id'] );
@@ -1976,16 +2350,12 @@ function abh_library_stack_stream_ranks_by_filter( $user_id = 0, $country = '' )
 			$name  = trim( (string) $row['provider_name'] );
 			$short = function_exists( 'abh_watch_provider_short_name' ) ? abh_watch_provider_short_name( $name ) : $name;
 			$logo  = function_exists( 'abh_offers_logo_url' ) ? abh_offers_logo_url( isset( $row['logo_path'] ) ? $row['logo_path'] : '' ) : '';
-			if ( ! isset( $hrefs[ $pid ] ) ) {
-				$hrefs[ $pid ] = function_exists( 'abh_provider_signup_url' ) ? abh_provider_signup_url( $pid, $country ) : '';
-			}
-			$href = $hrefs[ $pid ];
 			$buckets[ $type ][ $pid ] = array(
 				'id'    => $pid,
 				'name'  => $name,
 				'short' => $short !== '' ? $short : $name,
 				'logo'  => $logo,
-				'href'  => $href,
+				'href'  => '',
 				'films' => array(),
 			);
 		}
@@ -2048,7 +2418,7 @@ function abh_library_stack_stream_ranks_by_filter( $user_id = 0, $country = '' )
 		$mark_exclusive( $buckets[ $type ] );
 	}
 	$mark_exclusive( $all );
-	return array(
+	$out = array(
 		'all'      => $finish( $all ),
 		'flatrate' => $finish( $buckets['flatrate'] ),
 		'free'     => $finish( $buckets['free'] ),
@@ -2056,6 +2426,8 @@ function abh_library_stack_stream_ranks_by_filter( $user_id = 0, $country = '' )
 		'rent'     => $finish( $buckets['rent'] ),
 		'buy'      => $finish( $buckets['buy'] ),
 	);
+	set_transient( $cache_key, $out, 5 * MINUTE_IN_SECONDS );
+	return $out;
 }
 
 function abh_library_watch_date_sql() {
