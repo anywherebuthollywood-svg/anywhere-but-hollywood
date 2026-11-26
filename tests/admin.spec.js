@@ -651,7 +651,7 @@ test.describe('administrator', { tag: '@local' }, () => {
     expect(setup.beforeDate).not.toBe(setup.today);
 
     try {
-      await page.goto('/');
+      await page.goto('/featured/');
       const card = page.locator('#primary article.type-movie').filter({ hasText: setup.title });
       await expect(card.locator('h2.entry-title')).toHaveText(setup.title);
       await expect(card.locator('.entry-meta')).toHaveText(setup.beforeDate);
@@ -662,7 +662,7 @@ test.describe('administrator', { tag: '@local' }, () => {
       }
       expect(live.afterDate).toBe(setup.today);
 
-      await page.goto('/');
+      await page.goto('/featured/');
       const updated = page.locator('#primary article.type-movie').filter({ hasText: setup.title });
       await expect(updated.locator('h2.entry-title')).toHaveText(setup.title);
       await expect(updated.locator('.entry-meta')).toHaveText(setup.today);

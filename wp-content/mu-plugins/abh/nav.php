@@ -536,11 +536,14 @@ function abh_render_header_top_bar() {
 	echo '<div class="abh-top-bar">';
 	echo '<div class="abh-top-bar-inner grid-container">';
 	echo '<div class="abh-header-loop-row">';
-	$mark = plugins_url( 'icons/abh-mark.png', __DIR__ . '/nav.php' );
-	echo '<a class="abh-wordmark" href="' . esc_url( home_url( '/' ) ) . '" aria-label="' . esc_attr( get_bloginfo( 'name' ) ) . '" style="--abh-wordmark-mark:url(\'' . esc_url( $mark ) . '\')">';
-	echo '<span class="abh-wordmark-mark" aria-hidden="true"></span>';
-	echo 'Anywhere But Hollywood</a>';
-	$loop = ( is_user_logged_in() && function_exists( 'abh_loop_nav_markup' ) )
+	$logo = plugins_url( 'icons/abh-logo.png', __DIR__ . '/nav.php' );
+	echo '<a class="abh-wordmark" href="' . esc_url( home_url( '/' ) ) . '" aria-label="' . esc_attr( get_bloginfo( 'name' ) ) . '" style="--abh-wordmark-logo:url(\'' . esc_url( $logo ) . '\')">';
+	echo '<span class="abh-wordmark-logo" aria-hidden="true"></span></a>';
+	$on_front      = ( function_exists( 'abh_is_front_movies_listing' ) && abh_is_front_movies_listing() ) || is_front_page();
+	$loop_in_title = ( function_exists( 'abh_library_shows_loop_title' ) && abh_library_shows_loop_title() )
+		|| ( function_exists( 'abh_movie_shows_loop_nav' ) && abh_movie_shows_loop_nav() )
+		|| ( function_exists( 'abh_is_featured_listing' ) && abh_is_featured_listing() );
+	$loop          = ( is_user_logged_in() && ! $on_front && ! $loop_in_title && function_exists( 'abh_loop_nav_markup' ) )
 		? abh_loop_nav_markup(
 			array(
 				'class' => 'abh-header-loop-nav',
@@ -985,28 +988,22 @@ html[data-abh-theme="dark"] .header-library-invite .abh-stack-next strong{color:
   flex:0 0 auto;
   display:inline-flex;
   align-items:center;
-  gap:6px;
   margin:0 4px 0 0;
-  padding:0;
+  padding:2px 0;
   color:#eef4f8;
-  font-family:"JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,monospace;
-  font-size:13px;
-  font-weight:600;
-  letter-spacing:.04em;
-  line-height:1;
+  line-height:0;
   text-decoration:none;
-  white-space:nowrap;
   transition:color .12s ease;
 }
-.abh-wordmark-mark{
+.abh-wordmark-logo{
   display:block;
-  width:30px;
-  height:31px;
+  width:99px;
+  height:59px;
   flex:0 0 auto;
   color:inherit;
   background-color:currentColor;
-  -webkit-mask:var(--abh-wordmark-mark) center / contain no-repeat;
-  mask:var(--abh-wordmark-mark) center / contain no-repeat;
+  -webkit-mask:var(--abh-wordmark-logo) center / contain no-repeat;
+  mask:var(--abh-wordmark-logo) center / contain no-repeat;
   transition:color .12s ease,background-color .12s ease;
 }
 .abh-top-bar a.abh-wordmark:hover,
@@ -1014,14 +1011,13 @@ html[data-abh-theme="dark"] .header-library-invite .abh-stack-next strong{color:
   color:#F4C15A;
   outline:none;
 }
-.abh-top-bar a.abh-wordmark:hover .abh-wordmark-mark,
-.abh-top-bar a.abh-wordmark:focus-visible .abh-wordmark-mark{
+.abh-top-bar a.abh-wordmark:hover .abh-wordmark-logo,
+.abh-top-bar a.abh-wordmark:focus-visible .abh-wordmark-logo{
   color:#F4C15A;
   background-color:#F4C15A;
 }
 @media screen and (max-width:720px){
-  .abh-top-bar a.abh-wordmark{font-size:12px;letter-spacing:.02em;}
-  .abh-wordmark-mark{width:25px;height:26px;}
+  .abh-wordmark-logo{width:79px;height:47px;}
 }
 .abh-top-bar-end{
   display:flex;
@@ -1074,7 +1070,7 @@ header#masthead,
   position:sticky!important;
   top:0!important;
   z-index:500;
-  background:var(--abh-bg,#0c161c)!important;
+  background:transparent!important;
 }
 body.admin-bar .navigation-outer-wrapper{
   top:32px!important;
@@ -1252,7 +1248,19 @@ body.admin-bar header#masthead{
 .abh-header-loop-nav .abh-loop-nav-count{font-weight:600;opacity:.72;}
 .navigation-outer-wrapper .nav-bar-inner{
   align-items:stretch;
+  padding-top:20px!important;
+  padding-bottom:20px!important;
+}
+.navigation-outer-wrapper.is-stuck{
+  background:transparent!important;
+}
+.navigation-outer-wrapper.is-stuck .nav-bar-inner{
+  padding-top:8px!important;
   padding-bottom:12px!important;
+}
+#page,
+#page.site{
+  margin-top:0!important;
 }
 @media screen and (max-width: 63.9375em) {
   .abh-header-loop-row {
@@ -1665,6 +1673,20 @@ jQuery(function ($) {
   });
   setTimeout(abhInitMobileNav, 50);
   setTimeout(abhInitMobileNav, 300);
+
+  function abhSyncSearchStuck() {
+    var nav = document.querySelector(".navigation-outer-wrapper");
+    if (!nav) {
+      return;
+    }
+    var admin = 0;
+    if (document.body.classList.contains("admin-bar")) {
+      admin = window.matchMedia("(max-width:782px)").matches ? 46 : 32;
+    }
+    nav.classList.toggle("is-stuck", Math.abs(nav.getBoundingClientRect().top - admin) < 2);
+  }
+  $(abhSyncSearchStuck);
+  $(window).on("scroll resize", abhSyncSearchStuck);
 });
 JS;
 		$handle = "magazinely-custom-js-jquery";

@@ -1656,6 +1656,36 @@ test.describe('member collection and catalog credit', () => {
     await expect(page.getByText('Nothing in your collection yet.', { exact: false })).toBeVisible();
   });
 
+  test('edition extras stay under More details, and only staff get a public note', async ({
+    page,
+  }) => {
+    await signIn(page);
+    await page.goto(fixture.path);
+    const card = page.locator(`[data-disc-id="${fixture.disc}"]`);
+    await card.locator('.abh-disc-edit > summary').click();
+    const form = card.locator('.abh-disc-form');
+    await expect(form.locator('select[name="format"]')).toBeVisible();
+    await expect(form.locator('input[name="transfer"]')).toBeHidden();
+    await expect(form.locator('textarea[name="public_note"]')).toBeHidden();
+    await form.locator('.abh-disc-form-more > summary').click();
+    await expect(form.locator('input[name="transfer"]')).toBeVisible();
+    await expect(form.locator('textarea[name="public_note"]')).toBeVisible();
+    await form.locator('textarea[name="public_note"]').fill('Slipcover is reversible.');
+    await form.getByRole('button', { name: 'Save changes', exact: true }).click();
+    await expect(page).toHaveURL(/abh_disc=updated/);
+    await expect(page.locator(`[data-disc-id="${fixture.disc}"] .abh-disc-public-note`)).toHaveText(
+      'Slipcover is reversible.'
+    );
+
+    await signInAs(page, 'abhplaycollection', PASSWORD, { clearCookies: true });
+    await page.goto(fixture.path);
+    await expect(page.locator(`[data-disc-id="${fixture.disc}"] .abh-disc-public-note`)).toHaveText(
+      'Slipcover is reversible.'
+    );
+    await page.locator(`[data-disc-id="${fixture.disc}"] .abh-disc-edit > summary`).click();
+    await expect(page.locator('textarea[name="public_note"]')).toHaveCount(0);
+  });
+
   test('a member can file a correction against one row', async ({ page }) => {
     await signInAs(page, 'abhplaycollection', PASSWORD, { clearCookies: true });
     await page.goto(fixture.path);

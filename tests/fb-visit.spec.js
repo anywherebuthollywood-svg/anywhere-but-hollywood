@@ -140,7 +140,7 @@ test.describe('facebook visit landing', () => {
     await page.getByRole('button', { name: 'I Watched This' }).click();
 
     await page.goto('/');
-    await page.locator('#primary article.type-movie h2.entry-title').nth(1).click();
+    await page.locator('.abh-front-featured .abh-home-recent-cell').nth(1).click();
     await expect(page).toHaveURL(/\/movie\/[^/]+\/?$/);
     await page.waitForLoadState('domcontentloaded');
 

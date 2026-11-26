@@ -133,19 +133,73 @@ function abh_rest_tmdb_poster_url( $path ) {
 	return esc_url_raw( 'https://image.tmdb.org/t/p/w500' . $path );
 }
 
-function abh_rest_search( $request ) {
-	$query = trim( (string) $request->get_param( 'query' ) );
-	if ( $query === '' ) {
-		return new WP_Error( 'abh_bad_request', 'Missing query.', array( 'status' => 400 ) );
+/**
+ * Pull a trailing release year off a typed catalog query.
+ *
+ * TMDB's search/movie treats the whole string as a title, so "Love Birds 1969"
+ * and "The Matrix 1999" miss films that "Love Birds" / year=1969 would hit.
+ * Years that are the title ("1984") are left alone.
+ *
+ * @return array{0:string,1:string} Title remainder and YYYY, or the original query and ''.
+ */
+function abh_rest_search_split_year( $query ) {
+	$query = trim( (string) $query );
+	if ( preg_match( '/^(.*?)[\s,]+[\(\[]?(18[8-9]\d|19\d\d|20\d\d)[\)\]]?\s*$/u', $query, $m ) ) {
+		$title = trim( $m[1], " \t\"'" );
+		if ( $title !== '' ) {
+			return array( $title, $m[2] );
+		}
 	}
-	if ( ! function_exists( 'abh_tmdb_api_key' ) || abh_tmdb_api_key() === '' ) {
-		return new WP_Error( 'abh_tmdb_unavailable', 'Movie search is unavailable.', array( 'status' => 503 ) );
+	return array( $query, '' );
+}
+
+function abh_rest_catalog_local_movies( $query, $limit = 8 ) {
+	$limit = max( 1, min( 20, (int) $limit ) );
+	if ( ! function_exists( 'abh_search_movie_ids_sql' ) ) {
+		return array();
 	}
-	if ( ! function_exists( 'abh_tmdb_get_json' ) ) {
-		return new WP_Error( 'abh_tmdb_unavailable', 'Movie search is unavailable.', array( 'status' => 503 ) );
+	global $wpdb;
+	$ids = array_values( array_filter( array_map( 'intval', (array) $wpdb->get_col( abh_search_movie_ids_sql( $query ) ) ) ) );
+	if ( ! $ids ) {
+		return array();
 	}
-	$year = preg_replace( '/[^0-9]/', '', (string) $request->get_param( 'year' ) );
-	$year = strlen( $year ) === 4 ? $year : '';
+	$ids   = array_slice( $ids, 0, $limit );
+	$posts = get_posts(
+		array(
+			'post_type'           => 'movie',
+			'post_status'         => 'publish',
+			'post__in'            => $ids,
+			'orderby'             => 'post__in',
+			'posts_per_page'      => $limit,
+			'ignore_sticky_posts' => true,
+			'no_found_rows'       => true,
+		)
+	);
+	$out = array();
+	foreach ( $posts as $post ) {
+		$payload = abh_rest_movie_payload( $post->ID );
+		if ( ! $payload ) {
+			continue;
+		}
+		$out[] = array(
+			'id'          => isset( $payload['tmdb'] ) ? (int) $payload['tmdb'] : 0,
+			'title'       => isset( $payload['title'] ) ? (string) $payload['title'] : '',
+			'year'        => isset( $payload['year'] ) ? (string) $payload['year'] : '',
+			'poster_path' => isset( $payload['poster_path'] ) ? (string) $payload['poster_path'] : '',
+			'poster_url'  => isset( $payload['poster'] ) ? (string) $payload['poster'] : '',
+			'permalink'   => isset( $payload['permalink'] ) ? (string) $payload['permalink'] : '',
+		);
+	}
+	return $out;
+}
+
+function abh_rest_tmdb_search_movies( $query, $year = '' ) {
+	$query = trim( (string) $query );
+	$year  = preg_replace( '/[^0-9]/', '', (string) $year );
+	$year  = strlen( $year ) === 4 ? $year : '';
+	if ( $query === '' || ! function_exists( 'abh_tmdb_get_json' ) ) {
+		return null;
+	}
 	$args = array(
 		'query'         => $query,
 		'include_adult' => 'false',
@@ -153,22 +207,17 @@ function abh_rest_search( $request ) {
 	if ( $year !== '' ) {
 		$args['year'] = $year;
 	}
-	$cache_key = 'abh_rest_search_' . md5( $query . '|' . $year );
-	$cached    = get_transient( $cache_key );
-	if ( is_array( $cached ) ) {
-		return rest_ensure_response( $cached );
-	}
 	$data = abh_tmdb_get_json( 'search/movie', $args );
 	if ( ! is_array( $data ) ) {
-		return new WP_Error( 'abh_tmdb_error', 'Could not search movies.', array( 'status' => 502 ) );
+		return null;
 	}
 	$out = array();
 	foreach ( array_slice( isset( $data['results'] ) && is_array( $data['results'] ) ? $data['results'] : array(), 0, 20 ) as $row ) {
 		if ( ! is_array( $row ) || empty( $row['id'] ) ) {
 			continue;
 		}
-		$path = isset( $row['poster_path'] ) ? (string) $row['poster_path'] : '';
-		$rd   = isset( $row['release_date'] ) ? (string) $row['release_date'] : '';
+		$path  = isset( $row['poster_path'] ) ? (string) $row['poster_path'] : '';
+		$rd    = isset( $row['release_date'] ) ? (string) $row['release_date'] : '';
 		$out[] = array(
 			'id'          => (int) $row['id'],
 			'title'       => isset( $row['title'] ) ? (string) $row['title'] : '',
@@ -176,6 +225,76 @@ function abh_rest_search( $request ) {
 			'poster_path' => $path,
 			'poster_url'  => abh_rest_tmdb_poster_url( $path ),
 		);
+	}
+	return $out;
+}
+
+function abh_rest_search( $request ) {
+	$query = trim( (string) $request->get_param( 'query' ) );
+	if ( $query === '' ) {
+		return new WP_Error( 'abh_bad_request', 'Missing query.', array( 'status' => 400 ) );
+	}
+	$year = preg_replace( '/[^0-9]/', '', (string) $request->get_param( 'year' ) );
+	$year = strlen( $year ) === 4 ? $year : '';
+	$cache_key = 'abh_rest_search_v3_' . md5( $query . '|' . $year );
+	$cached    = get_transient( $cache_key );
+	if ( is_array( $cached ) ) {
+		return rest_ensure_response( $cached );
+	}
+	$local   = abh_rest_catalog_local_movies( $query, 8 );
+	$tmdb_ok = function_exists( 'abh_tmdb_api_key' ) && abh_tmdb_api_key() !== '' && function_exists( 'abh_tmdb_get_json' );
+	$remote  = array();
+	if ( $tmdb_ok ) {
+		$remote = abh_rest_tmdb_search_movies( $query, $year );
+		if ( $remote === null ) {
+			if ( ! $local ) {
+				return new WP_Error( 'abh_tmdb_error', 'Could not search movies.', array( 'status' => 502 ) );
+			}
+			$remote = array();
+		}
+		if ( ! $remote && $year === '' ) {
+			list( $title, $split_year ) = abh_rest_search_split_year( $query );
+			if ( $split_year !== '' && strcasecmp( $title, $query ) !== 0 ) {
+				$remote = abh_rest_tmdb_search_movies( $title, $split_year );
+				if ( $remote === null ) {
+					$remote = array();
+				}
+				if ( ! $remote ) {
+					$remote = abh_rest_tmdb_search_movies( $title, '' );
+					if ( $remote === null ) {
+						$remote = array();
+					}
+				}
+			}
+		}
+	} elseif ( ! $local ) {
+		return new WP_Error( 'abh_tmdb_unavailable', 'Movie search is unavailable.', array( 'status' => 503 ) );
+	}
+	$seen = array();
+	$out  = array();
+	foreach ( $local as $row ) {
+		$tid = isset( $row['id'] ) ? (int) $row['id'] : 0;
+		if ( $tid > 0 ) {
+			$seen[ $tid ] = true;
+		}
+		$out[] = $row;
+	}
+	foreach ( $remote as $row ) {
+		$tid = isset( $row['id'] ) ? (int) $row['id'] : 0;
+		if ( $tid > 0 && isset( $seen[ $tid ] ) ) {
+			continue;
+		}
+		if ( $tid > 0 ) {
+			$seen[ $tid ] = true;
+			$post_id      = abh_rest_find_movie_id( (string) $tid );
+			if ( $post_id ) {
+				$row['permalink'] = get_permalink( $post_id );
+			}
+		}
+		$out[] = $row;
+		if ( count( $out ) >= 20 ) {
+			break;
+		}
 	}
 	set_transient( $cache_key, $out, 10 * MINUTE_IN_SECONDS );
 	return rest_ensure_response( $out );

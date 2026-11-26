@@ -154,6 +154,55 @@ function abh_disc_runtime_minutes( $value ) {
 	return ( $n >= 1 && $n <= 1500 ) ? (string) $n : "";
 }
 
+function abh_disc_staff_note_max() {
+	return 2000;
+}
+
+function abh_disc_staff_note( $value ) {
+	$text = sanitize_textarea_field( (string) $value );
+	$text = trim( preg_replace( "/\r\n|\r/", "\n", $text ) );
+	if ( $text === "" ) {
+		return "";
+	}
+	$max = abh_disc_staff_note_max();
+	if ( function_exists( "mb_strlen" ) && mb_strlen( $text ) > $max ) {
+		$text = trim( mb_substr( $text, 0, $max ) );
+	} elseif ( strlen( $text ) > $max ) {
+		$text = trim( substr( $text, 0, $max ) );
+	}
+	return $text;
+}
+
+function abh_disc_write_staff_note( $disc_id, $note ) {
+	$disc_id = (int) $disc_id;
+	if ( $disc_id < 1 ) {
+		return;
+	}
+	$note = abh_disc_staff_note( $note );
+	if ( $note === "" ) {
+		delete_post_meta( $disc_id, "abh_disc_staff_note" );
+		return;
+	}
+	update_post_meta( $disc_id, "abh_disc_staff_note", $note );
+}
+
+function abh_disc_public_note( $value ) {
+	return abh_disc_staff_note( $value );
+}
+
+function abh_disc_write_public_note( $disc_id, $note ) {
+	$disc_id = (int) $disc_id;
+	if ( $disc_id < 1 ) {
+		return;
+	}
+	$note = abh_disc_public_note( $note );
+	if ( $note === "" ) {
+		delete_post_meta( $disc_id, "abh_disc_public_note" );
+		return;
+	}
+	update_post_meta( $disc_id, "abh_disc_public_note", $note );
+}
+
 function abh_disc_short_text( $value, $max = 240 ) {
 	$text = sanitize_text_field( (string) $value );
 	$text = trim( preg_replace( "/\s+/", " ", $text ) );
@@ -3041,6 +3090,12 @@ add_action(
 			if ( ! $disc_id ) {
 				abh_disc_redirect( $movie_id, array( "abh_disc" => "merged" ) );
 			}
+			if ( abh_disc_is_staff() && array_key_exists( "staff_note", $_POST ) ) {
+				abh_disc_write_staff_note( $disc_id, wp_unslash( $_POST["staff_note"] ) );
+			}
+			if ( abh_disc_is_staff() && array_key_exists( "public_note", $_POST ) ) {
+				abh_disc_write_public_note( $disc_id, wp_unslash( $_POST["public_note"] ) );
+			}
 			abh_disc_redirect( $movie_id, array( "abh_disc" => "added" ) );
 		}
 
@@ -3072,6 +3127,12 @@ add_action(
 			}
 			if ( ! abh_disc_update( $movie_id, $disc_id, $fields ) ) {
 				abh_disc_redirect( $movie_id, array( "abh_disc" => "error", "abh_disc_msg" => "Could not save that edition.", "abh_disc_id" => $disc_id ) );
+			}
+			if ( abh_disc_is_staff() && array_key_exists( "staff_note", $_POST ) ) {
+				abh_disc_write_staff_note( $disc_id, wp_unslash( $_POST["staff_note"] ) );
+			}
+			if ( abh_disc_is_staff() && array_key_exists( "public_note", $_POST ) ) {
+				abh_disc_write_public_note( $disc_id, wp_unslash( $_POST["public_note"] ) );
 			}
 			abh_disc_redirect( $movie_id, array( "abh_disc" => "updated" ) );
 		}
@@ -3287,6 +3348,10 @@ function abh_disc_card_html( $disc, $movie_id ) {
 	if ( $mastering !== "" ) {
 		$html .= '<p class="abh-disc-transfer"><span>Master</span> ' . esc_html( $mastering ) . "</p>";
 	}
+	$public_note = abh_disc_public_note( abh_disc_meta( $disc->ID, "abh_disc_public_note" ) );
+	if ( $public_note !== "" ) {
+		$html .= '<p class="abh-disc-public-note">' . nl2br( esc_html( $public_note ) ) . "</p>";
+	}
 	$shop_fields = array(
 		"format" => abh_disc_meta( $disc->ID, "abh_disc_format" ),
 		"label"  => $label,
@@ -3344,6 +3409,8 @@ function abh_disc_form_values( $disc = null ) {
 		"cut"            => "",
 		"runtime"        => "",
 		"discs"          => "",
+		"staff_note"     => "",
+		"public_note"    => "",
 	);
 	if ( ! ( $disc instanceof WP_Post ) ) {
 		return $values;
@@ -3364,6 +3431,8 @@ function abh_disc_form_values( $disc = null ) {
 	$values["cut"]             = abh_disc_short_text( abh_disc_meta( $disc->ID, "abh_disc_cut" ), 120 );
 	$values["runtime"]         = abh_disc_runtime_minutes( abh_disc_meta( $disc->ID, "abh_disc_runtime" ) );
 	$values["discs"]           = abh_disc_normalize_discs( abh_disc_meta( $disc->ID, "abh_disc_discs" ) );
+	$values["staff_note"]      = abh_disc_staff_note( abh_disc_meta( $disc->ID, "abh_disc_staff_note" ) );
+	$values["public_note"]     = abh_disc_public_note( abh_disc_meta( $disc->ID, "abh_disc_public_note" ) );
 	return $values;
 }
 
@@ -3422,6 +3491,13 @@ function abh_disc_form_html( $movie_id, $disc = null ) {
 	$html .= '<p class="abh-disc-field"><label for="' . esc_attr( $uid ) . '-year">Release year <span>(optional)</span></label>';
 	$html .= '<input id="' . esc_attr( $uid ) . '-year" name="release_year" type="text" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" autocomplete="off" value="' . esc_attr( $values["year"] ) . '" /></p>';
 
+	$staff       = abh_disc_is_staff();
+	$staff_note  = $staff ? (string) $values["staff_note"] : "";
+	$public_note = $staff ? (string) $values["public_note"] : "";
+	$html       .= '<details class="abh-disc-form-more">';
+	$html       .= "<summary>More details</summary>";
+	$html       .= '<div class="abh-disc-form-more-fields">';
+
 	$html .= '<p class="abh-disc-field"><label for="' . esc_attr( $uid ) . '-edition-type">Edition type <span>(optional)</span></label>';
 	$html .= '<select id="' . esc_attr( $uid ) . '-edition-type" name="edition_type">';
 	$html .= '<option value="">Not recorded</option>';
@@ -3447,6 +3523,15 @@ function abh_disc_form_html( $movie_id, $disc = null ) {
 
 	$html .= '<p class="abh-disc-field abh-disc-discs-field"><label for="' . esc_attr( $uid ) . '-discs">Discs <span>(optional)</span></label>';
 	$html .= '<input id="' . esc_attr( $uid ) . '-discs" name="discs" type="text" maxlength="' . (int) ( function_exists( "abh_disc_discs_max" ) ? abh_disc_discs_max() : 200 ) . '" autocomplete="off" placeholder="Three-disc set (1 BD-100, 2 BD-50)" value="' . esc_attr( $values["discs"] ) . '" /></p>';
+
+	if ( $staff ) {
+		$html .= '<p class="abh-disc-field abh-disc-public-note-field"><label for="' . esc_attr( $uid ) . '-public-note">Public note <span>(admin only, shown on the page)</span></label>';
+		$html .= '<textarea id="' . esc_attr( $uid ) . '-public-note" name="public_note" rows="3" maxlength="' . (int) abh_disc_staff_note_max() . '" placeholder="A note every visitor can read, e.g. slipcover, booklet, or known issues.">' . esc_textarea( $public_note ) . "</textarea></p>";
+		$html .= '<p class="abh-disc-field abh-disc-staff-note-field"><label for="' . esc_attr( $uid ) . '-staff-note">Staff note <span>(admin only, private)</span></label>';
+		$html .= '<textarea id="' . esc_attr( $uid ) . '-staff-note" name="staff_note" rows="3" maxlength="' . (int) abh_disc_staff_note_max() . '" placeholder="Private notes about this pressing. Not shown on the public page.">' . esc_textarea( $staff_note ) . "</textarea></p>";
+	}
+
+	$html .= "</div></details>";
 
 	$html .= '<p class="abh-disc-submit"><button type="submit" class="abh-submit button">' . ( $is_edit ? "Save changes" : "Add edition" ) . "</button>";
 	if ( $is_edit ) {
@@ -4024,6 +4109,8 @@ add_action(
 					"cut"            => abh_disc_short_text( abh_disc_meta( $post->ID, "abh_disc_cut" ), 120 ),
 					"runtime"        => abh_disc_runtime_minutes( abh_disc_meta( $post->ID, "abh_disc_runtime" ) ),
 					"discs"          => abh_disc_normalize_discs( abh_disc_meta( $post->ID, "abh_disc_discs" ) ),
+					"staff_note"     => abh_disc_staff_note( abh_disc_meta( $post->ID, "abh_disc_staff_note" ) ),
+					"public_note"    => abh_disc_public_note( abh_disc_meta( $post->ID, "abh_disc_public_note" ) ),
 				);
 				$verification = abh_disc_verification_from_post( $post->ID );
 				$parent       = (int) $post->post_parent;
@@ -4067,6 +4154,8 @@ add_action(
 				echo '<p><label>Cut / runtime<br /><input type="text" name="abh_disc_cut" value="' . esc_attr( $fields["cut"] ) . '" class="widefat" maxlength="120" placeholder="Theatrical cut, director’s cut…" /> <input type="text" name="abh_disc_runtime" value="' . esc_attr( $fields["runtime"] ) . '" inputmode="numeric" maxlength="4" placeholder="Minutes" /></label></p>';
 				echo '<p><label>Transfer<br /><input type="text" name="abh_disc_transfer" value="' . esc_attr( $fields["transfer"] ) . '" class="widefat" maxlength="240" placeholder="New 4K restoration from the original camera negative" /></label></p>';
 				echo '<p><label>Master lineage<br /><input type="text" name="abh_disc_mastering" value="' . esc_attr( $fields["mastering"] ) . '" class="widefat" maxlength="240" placeholder="Scan, restoration, and mastering chain" /></label></p>';
+				echo '<p><label>Public note (shown on the movie page)<br /><textarea name="abh_disc_public_note" class="widefat" rows="3" maxlength="' . (int) abh_disc_staff_note_max() . '">' . esc_textarea( $fields["public_note"] ) . "</textarea></label></p>";
+				echo '<p><label>Staff note (admin only, not shown on the public page)<br /><textarea name="abh_disc_staff_note" class="widefat" rows="4" maxlength="' . (int) abh_disc_staff_note_max() . '">' . esc_textarea( $fields["staff_note"] ) . "</textarea></label></p>";
 				echo '<p><label>Verification<br /><select name="abh_disc_verification">';
 				foreach ( abh_disc_verification_states() as $key => $label ) {
 					echo '<option value="' . esc_attr( $key ) . '"' . selected( $verification["state"], $key, false ) . '>' . esc_html( $label ) . '</option>';
@@ -4166,6 +4255,12 @@ add_action(
 					)
 				)
 			);
+			if ( array_key_exists( "abh_disc_staff_note", $_POST ) ) {
+				abh_disc_write_staff_note( $post_id, wp_unslash( $_POST["abh_disc_staff_note"] ) );
+			}
+			if ( array_key_exists( "abh_disc_public_note", $_POST ) ) {
+				abh_disc_write_public_note( $post_id, wp_unslash( $_POST["abh_disc_public_note"] ) );
+			}
 		}
 		if ( $fields["label"] !== "" ) {
 			abh_disc_unhide_label( $fields["label"] );

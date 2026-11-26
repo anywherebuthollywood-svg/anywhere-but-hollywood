@@ -1,0 +1,19 @@
+<?php
+/**
+ * Featured writeup archive: four-across movie cards, paginated.
+ */
+if ( ! defined( 'ABSPATH' ) ) {
+	exit;
+}
+
+get_header();
+?>
+	<div id="primary" class="content-area small-12 cell abh-front abh-featured-primary">
+		<main id="main" class="site-main abh-front-main">
+			<?php
+			echo function_exists( 'abh_featured_index_markup' ) ? abh_featured_index_markup() : ''; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
+			?>
+		</main>
+	</div>
+<?php
+get_footer();

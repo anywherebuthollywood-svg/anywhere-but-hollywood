@@ -1175,10 +1175,11 @@ add_filter( "the_content", function ( $content ) {
 		}
 		$hero .= '</div>';
 	}
+	$loop = function_exists( 'abh_movie_loop_title_markup' ) ? abh_movie_loop_title_markup() : '';
 	if ( strpos( $content, "movie-page-layout" ) !== false ) {
-		return $hero . $content;
+		return $loop . $hero . $content;
 	}
-	return $hero . abh_movie_page_body();
+	return $loop . $hero . abh_movie_page_body();
 }, 18 );
 
 add_action(
@@ -1188,7 +1189,10 @@ add_action(
 		wp_dequeue_script( "table-sorter-metadata" );
 		wp_dequeue_script( "table-sorter-custom-js" );
 		wp_dequeue_style( "table-sorter-custom-css" );
-		$css = '
+		$css = ( is_singular( 'movie' ) && function_exists( 'abh_library_loop_head_css' ) )
+			? abh_library_loop_head_css()
+			: '';
+		$css .= '
 .abh-tmdb-credit{display:flex;align-items:flex-start;gap:.65rem;margin:1.25rem 0 0;padding:0;font-size:12px;line-height:1.45;color:#6b7c86;font-weight:400;}
 .abh-tmdb-credit-logo{flex:0 0 auto;display:block;line-height:0;opacity:.85;}
 .abh-tmdb-credit-logo img{display:block;width:72px;height:auto;}

@@ -59,6 +59,15 @@ test.describe('movie search', { tag: '@anonymous' }, () => {
     expect(String(match.poster_url)).toMatch(/^https:\/\//);
   });
 
+  test('a trailing year is sent as TMDB year, not as the title', async ({ request }) => {
+    const response = await request.get('/wp-json/abh/v1/search?query=love%20birds%201969');
+    expect(response.ok()).toBeTruthy();
+    const rows = await response.json();
+    expect(Array.isArray(rows)).toBeTruthy();
+    const hit = rows.find((row) => Number(row.id) === 282050 || (String(row.year) === '1969' && /love birds/i.test(String(row.title))));
+    expect(hit).toBeTruthy();
+  });
+
   test('typing a query lists results and Escape closes them', async ({ page }) => {
     await page.goto('/');
     const form = headerSearch(page);

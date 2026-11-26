@@ -23,12 +23,11 @@ test('homepage lists movie writeups', { tag: '@anonymous' }, async ({ page }) =>
   await page.goto('/');
   await expect(page).toHaveTitle(/Anywhere But Hollywood/);
 
-  const movies = page.locator('#primary article.type-movie');
+  const movies = page.locator('.abh-front-featured .abh-home-recent-cell');
   await expect(movies.first()).toBeVisible();
-  expect(await movies.count()).toBeGreaterThan(0);
+  expect(await movies.count()).toBe(6);
   await expect(page.locator('#primary article.type-post')).toHaveCount(0);
-  await expect(movies.first().locator('h2.entry-title')).toBeVisible();
-  expect(await movies.first().locator('a[href*="/movie/"]').count()).toBeGreaterThan(0);
+  expect(await movies.first().getAttribute('href')).toMatch(/\/movie\//);
 });
 
 test.describe('movie writeup', { tag: '@anonymous' }, () => {

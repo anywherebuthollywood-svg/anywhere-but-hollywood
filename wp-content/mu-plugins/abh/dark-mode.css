@@ -91,7 +91,7 @@ html[data-abh-theme="dark"] body.home #primary,
 html[data-abh-theme="dark"] body.blog #primary {
   background: var(--abh-card) !important;
   border-radius: 16px;
-  margin: -18px 0 0;
+  margin: 0;
   padding: 18px 15px 0;
   box-sizing: border-box;
 }
@@ -102,17 +102,26 @@ html[data-abh-theme="dark"] body.home.abh-front-page #page.site {
 }
 html[data-abh-theme="dark"] body.home.abh-front-page #primary {
   margin: 0;
-  padding: 4px 12px 0;
+  padding: 0 12px 0;
 }
 
+html[data-abh-theme="dark"] body.page-id-7311:not(.library-entry) #page,
+html[data-abh-theme="dark"] body.page-id-7311:not(.library-entry) #page.site,
+html[data-abh-theme="dark"] body.page-id-9014:not(.library-entry) #page,
+html[data-abh-theme="dark"] body.page-id-9014:not(.library-entry) #page.site,
+html[data-abh-theme="dark"] body.page-id-9240:not(.library-entry) #page,
+html[data-abh-theme="dark"] body.page-id-9240:not(.library-entry) #page.site {
+  margin-top: 0 !important;
+}
 html[data-abh-theme="dark"] body.page-id-7311:not(.library-entry) #primary,
 html[data-abh-theme="dark"] body.page-id-9014:not(.library-entry) #primary,
 html[data-abh-theme="dark"] body.page-id-9240:not(.library-entry) #primary {
-  padding-top: 8px;
+  margin: 0;
+  padding: 0 12px 0;
 }
 
 html[data-abh-theme="dark"] body.single-movie #primary {
-  padding-bottom: 24px;
+  padding: 0 12px 24px;
 }
 
 html[data-abh-theme="dark"] body.library-entry #primary {
@@ -478,6 +487,19 @@ html[data-abh-theme="dark"] .abh-disc-add summary {
 html[data-abh-theme="dark"] .abh-disc-add summary:hover,
 html[data-abh-theme="dark"] .abh-disc-add summary:focus {
   color: #ffd78a !important;
+}
+
+html[data-abh-theme="dark"] .abh-disc-form-more > summary {
+  color: var(--abh-gold) !important;
+}
+
+html[data-abh-theme="dark"] .abh-disc-form-more > summary:hover,
+html[data-abh-theme="dark"] .abh-disc-form-more > summary:focus {
+  color: #ffd78a !important;
+}
+
+html[data-abh-theme="dark"] .abh-disc-public-note {
+  color: var(--abh-text) !important;
 }
 
 /* Disc add/edit form field labels inherit the base #2A4657 navy, which is

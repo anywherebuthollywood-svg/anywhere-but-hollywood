@@ -73,6 +73,24 @@ test.describe('search fields', () => {
     wp('cleanup', 'members.php', { ABH_SOCIAL_WAS: socialWas });
   });
 
+  async function catalogTmdbIds(request, query) {
+    const response = await request.get(
+      `/wp-json/abh/v1/search?query=${encodeURIComponent(query)}`
+    );
+    expect(response.ok()).toBeTruthy();
+    const rows = await response.json();
+    expect(Array.isArray(rows)).toBeTruthy();
+    return rows.map((row) => Number(row.id));
+  }
+
+  test('catalog search includes films already on the site, not only TMDB titles', async ({
+    request,
+  }) => {
+    // The director token lives only on the local film record. TMDB has never
+    // heard of it, so a catalog that only asked TMDB would come back empty.
+    expect(await catalogTmdbIds(request, fixture.token)).toContain(Number(fixture.tmdb));
+  });
+
   test('featured searches the fields the library reads, not just the title', async ({ request }) => {
     // The director and the cast member are each a token found nowhere else, and
     // the film's title carries neither one.

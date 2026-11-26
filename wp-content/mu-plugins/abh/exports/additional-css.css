@@ -992,7 +992,7 @@ body.page-id-9240:not(.library-entry) h1.entry-title {
 body.page-id-7311:not(.library-entry) .controls-bar,
 body.page-id-9014:not(.library-entry) .controls-bar,
 body.page-id-9240:not(.library-entry) .controls-bar {
-  margin: 0 0 16px;
+  margin: 0 0 20px;
 }
 
 .library-search {
@@ -2597,6 +2597,7 @@ body.admin-bar .saved-movie-poster {
    which left a tall invisible form overlaying the comments below. */
 details.abh-disc-add:not([open]) > *:not(summary),
 details.abh-disc-edit:not([open]) > *:not(summary),
+details.abh-disc-form-more:not([open]) > *:not(summary),
 details.movie-credits-more:not([open]) > *:not(summary),
 details.movie-writeup-sources:not([open]) > *:not(summary) {
   display: none !important;
@@ -2625,8 +2626,66 @@ details.abh-disc-edit[open] > .abh-disc-form {
 .abh-disc-field--wide,
 .abh-disc-label-field,
 .abh-disc-discs-field,
+.abh-disc-form-more,
+.abh-disc-public-note-field,
+.abh-disc-staff-note-field,
 .abh-disc-submit {
   grid-column: 1 / -1;
+}
+
+.abh-disc-form-more {
+  margin: 2px 0 0;
+}
+
+.abh-disc-form-more > summary {
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4em;
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: #D48B1F;
+  list-style: none;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.abh-disc-form-more > summary::-webkit-details-marker {
+  display: none;
+}
+
+.abh-disc-form-more > summary::after {
+  content: "";
+  width: 0.4em;
+  height: 0.4em;
+  border-right: 2px solid currentColor;
+  border-bottom: 2px solid currentColor;
+  transform: rotate(45deg) translateY(-0.1em);
+  flex: 0 0 auto;
+}
+
+.abh-disc-form-more[open] > summary::after {
+  transform: rotate(225deg) translateY(-0.05em);
+}
+
+.abh-disc-form-more > summary:hover,
+.abh-disc-form-more > summary:focus {
+  color: #2A4657;
+}
+
+.abh-disc-form-more-fields {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px 12px;
+  margin-top: 10px;
+}
+
+.abh-disc-public-note {
+  margin: 6px 0 0;
+  color: #2A4657;
+  font-size: 0.82rem;
+  font-weight: 500;
+  line-height: 1.45;
 }
 
 .abh-disc-submit {
@@ -6162,7 +6221,7 @@ body.abh-profile .content-area {
   }
 
   #page.site {
-    margin-top: 26px !important;
+    margin-top: 0 !important;
   }
 
   .top-header-wrapper,

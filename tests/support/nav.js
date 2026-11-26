@@ -145,22 +145,28 @@ async function expectLibraryNav(page, href = 'library') {
 }
 
 async function expectHeaderShelfLinks(page, { picks = true } = {}) {
-  const nav = page.getByRole('navigation', { name: 'Picks and shelves' });
+  const headerNav = page.locator('.abh-top-bar').getByRole('navigation', { name: 'Picks and shelves' });
+  const nav = (await headerNav.count())
+    ? headerNav
+    : page.getByRole('navigation', { name: 'Picks and shelves' });
   await expect(nav).toBeVisible();
   await expect(nav.getByRole('link', { name: 'Someday Stack', exact: true })).toBeVisible();
   await expect(nav.getByRole('link', { name: 'Saw it', exact: true })).toBeVisible();
   await expect(nav.getByRole('link', { name: 'Buried treasure', exact: true })).toHaveCount(0);
   await expect(nav.getByRole('link', { name: 'Pinboard', exact: true })).toBeVisible();
+  await expect(nav.getByRole('link', { name: 'Featured', exact: true })).toBeVisible();
   await expect(nav.getByRole('link', { name: 'Journal', exact: true })).toHaveCount(0);
   await expect(nav.getByRole('link', { name: 'Streaming', exact: true })).toHaveCount(0);
   if (picks) {
     await expect(nav.getByRole('link', { name: 'Picks', exact: true })).toBeVisible();
     await expect(nav.locator('a').first()).toHaveClass(/abh-loop-nav-picks/);
+    await expect(nav.locator('a').nth(1)).toHaveClass(/abh-loop-nav-featured/);
   } else {
     await expect(nav.getByRole('link', { name: 'Picks', exact: true })).toHaveCount(0);
+    await expect(nav.locator('a').first()).toHaveClass(/abh-loop-nav-featured/);
   }
   await expect(nav.locator('.abh-loop-nav-conjure, .abh-loop-nav-nextup, .abh-loop-nav-loved')).toHaveCount(0);
-  const colors = await page.locator('.abh-header-loop-nav a').evaluateAll((els) =>
+  const colors = await nav.locator('a').evaluateAll((els) =>
     els.map((el) => {
       const color = getComputedStyle(el).color;
       const current = el.classList.contains('is-current') || el.getAttribute('aria-current') === 'page';
@@ -175,7 +181,7 @@ async function expectHeaderShelfLinks(page, { picks = true } = {}) {
       expect(row.color).toBe('rgb(255, 255, 255)');
     }
   }
-  const idle = page.locator('.abh-header-loop-nav a:not(.is-current):not([aria-current="page"])').first();
+  const idle = nav.locator('a:not(.is-current):not([aria-current="page"])').first();
   if (await idle.count()) {
     await idle.hover();
     await expect(idle).toHaveCSS('color', 'rgb(244, 193, 90)');
@@ -207,7 +213,7 @@ async function openDrawer(page) {
 
 async function openFirstWriteup(page) {
   await page.goto('/');
-  await page.locator('#primary article.type-movie h2.entry-title').first().click();
+  await page.locator('.abh-front-featured .abh-home-recent-cell').first().click();
   await expect(page).toHaveURL(/\/movie\/[^/]+\/?$/);
   // The movie page prints its library and share handlers in inline scripts at the
   // end of the body, so a click fired the moment the URL changes can be lost.

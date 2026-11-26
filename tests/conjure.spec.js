@@ -404,10 +404,10 @@ test.describe('conjure', () => {
     let filmTitle = '';
     let found = false;
     await page.goto('/');
-    const n = await page.locator('#primary article.type-movie h2.entry-title').count();
-    for (let i = 0; i < Math.min(n, 8); i++) {
+    const n = await page.locator('.abh-front-featured .abh-home-recent-cell:not(.is-more)').count();
+    for (let i = 0; i < Math.min(n, 5); i++) {
       await page.goto('/');
-      await page.locator('#primary article.type-movie h2.entry-title').nth(i).click();
+      await page.locator('.abh-front-featured .abh-home-recent-cell:not(.is-more)').nth(i).click();
       await expect(page).toHaveURL(/\/movie\/[^/]+\/?$/);
       await page.waitForLoadState('domcontentloaded');
       const vibes = page.locator('.abh-movie-vibes .abh-conjure-pill');

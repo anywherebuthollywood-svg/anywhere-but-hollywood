@@ -6,15 +6,12 @@ if ( ! defined( 'ABSPATH' ) ) {
 /**
  * What a film search reads.
  *
- * The header box has four modes and they used to read different sets: the
- * Catalog box asks TMDB for a title. Featured, Saw it, Someday Stack and
- * Collection search the local film record: title, year, billed cast names and crew,
- * production countries, keywords/tags, Conjure flavor labels on those tags,
- * writeup (or TMDB synopsis when there is no writeup), and disc editions. Collection
- * uses the same fields, but only on the pressings a member has claimed. It
- * carries the disc editions filed under the film as well: a label, a UPC, or
- * a catalog number are what a collector types when the title is the one thing
- * they already know.
+ * The header box has four modes. Catalog is every film: on-site movie records
+ * (the same fields Featured and the Library read) plus TMDB for titles the
+ * site has not minted yet. Featured, Saw it, Someday Stack and Collection stay
+ * local. Collection uses the same fields, but only on the pressings a member
+ * has claimed. A label, a UPC, or a catalog number are what a collector types
+ * when the title is the one thing they already know.
  *
  * A query is read word by word rather than as one phrase, so a format and a
  * country can be asked for together — see abh_search_movie_ids_sql(). Each
@@ -52,6 +49,7 @@ function abh_search_disc_meta_keys() {
 		'abh_disc_upc',
 		'abh_disc_catalog_number',
 		'abh_disc_discs',
+		'abh_disc_public_note',
 	);
 }
 

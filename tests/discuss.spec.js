@@ -42,7 +42,7 @@ test('the front page opens with the Picks shelf', { tag: '@anonymous' }, async (
 });
 
 test('a writeup card on the feed says how long its thread is', { tag: '@anonymous' }, async ({ page }) => {
-  await page.goto('/');
+  await page.goto('/featured/');
   const cards = page.locator('#primary article.type-movie');
   await expect(cards.first()).toBeVisible();
 
@@ -80,7 +80,7 @@ test('a writeup card on the feed says how long its thread is', { tag: '@anonymou
 });
 
 test('page two of the feed does not repeat the rail', { tag: '@anonymous' }, async ({ page }) => {
-  await page.goto('/page/2/');
+  await page.goto('/featured/page/2/');
   await expect(page.locator('#primary article.type-movie').first()).toBeVisible();
   await expect(page.locator('.abh-recent-discuss')).toHaveCount(0);
   await expect(page.locator('.abh-shelf.is-home')).toHaveCount(0);

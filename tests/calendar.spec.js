@@ -30,9 +30,9 @@ function wp(action, env = {}) {
 
 async function openWriteup(page, index = 0) {
   await page.goto('/');
-  const title = page.locator('#primary article.type-movie h2.entry-title').nth(index);
-  const name = (await title.innerText()).trim();
-  await title.click();
+  const cell = page.locator('.abh-front-featured .abh-home-recent-cell').nth(index);
+  const name = ((await cell.getAttribute('aria-label')) || '').replace(/\s*\(\d{4}\)\s*$/, '').trim();
+  await cell.click();
   await expect(page).toHaveURL(/\/movie\/[^/]+\/?$/);
   // The movie page's inline script binds the library controls on DOMContentLoaded,
   // so a click that lands before that is lost. Wait for it before any caller clicks.

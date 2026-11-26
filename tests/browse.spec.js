@@ -42,8 +42,8 @@ test('numeric movie urls redirect to the pretty slug', { tag: '@anonymous' }, as
 
 test('a movie with discs shows physical media', { tag: '@anonymous' }, async ({ page }) => {
   await page.goto('/');
-  const titles = page.locator('#primary article.type-movie h2.entry-title');
-  const count = Math.min(await titles.count(), 12);
+  const titles = page.locator('.abh-front-featured .abh-home-recent-cell:not(.is-more)');
+  const count = Math.min(await titles.count(), 5);
   let found = false;
   for (let i = 0; i < count; i += 1) {
     await page.goto('/');

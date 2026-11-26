@@ -86,7 +86,7 @@ test.describe('account', () => {
     await expectSignedIn(page);
 
     await page.goto('/');
-    await page.locator('#primary article.type-movie h2.entry-title').first().click();
+    await page.locator('.abh-front-featured .abh-home-recent-cell').first().click();
     await expect(page).toHaveURL(/\/movie\/[^/]+\/?$/);
     await expect(page.locator('.abh-comment-verify')).toContainText('Confirm your email to join the discussion');
     await expect(page.locator('#comment')).toHaveCount(0);

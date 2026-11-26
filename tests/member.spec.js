@@ -36,9 +36,9 @@ function memberContext(browser, testInfo) {
 
 async function openWriteup(page, index = 0) {
   await page.goto('/');
-  const title = page.locator('#primary article.type-movie h2.entry-title').nth(index);
-  const name = (await title.innerText()).trim();
-  await title.click();
+  const cell = page.locator('.abh-front-featured .abh-home-recent-cell').nth(index);
+  const name = ((await cell.getAttribute('aria-label')) || '').replace(/\s*\(\d{4}\)\s*$/, '').trim();
+  await cell.click();
   await expect(page).toHaveURL(/\/movie\/[^/]+\/?$/);
   // The movie page's inline script binds the library controls on DOMContentLoaded,
   // so a click that lands before that is lost. Wait for it before any caller clicks.
@@ -358,6 +358,14 @@ test.describe('member', () => {
     const watch = page.locator('.movie-page-watch');
     const about = page.locator('.movie-page-about');
     await expect(journal).toBeVisible();
+    const movieNav = page.locator('.abh-movie-loop-head').getByRole('navigation', { name: 'Picks and shelves' });
+    await expect(movieNav).toBeVisible();
+    await expect(movieNav.getByRole('link', { name: 'Picks', exact: true })).toBeVisible();
+    await expect(movieNav.getByRole('link', { name: 'Someday Stack', exact: true })).toBeVisible();
+    await expect(movieNav.getByRole('link', { name: 'Saw it', exact: true })).toBeVisible();
+    await expect(movieNav.getByRole('link', { name: 'Pinboard', exact: true })).toBeVisible();
+    await expect(movieNav.locator('.is-current, [aria-current="page"]')).toHaveCount(0);
+    await expect(page.locator('.abh-top-bar .abh-header-loop-nav')).toHaveCount(0);
     await expect(journal.locator('.movie-page-hero-journal-place .abh-icon-btn')).toHaveCount(4);
     await expect(watch).toBeVisible();
     const journalBox = await journal.boundingBox();
@@ -465,6 +473,9 @@ test.describe('member', () => {
     await page.getByRole('navigation', { name: 'Picks and shelves' }).getByRole('link', { name: 'Saw it', exact: true }).click();
     await expect(page).toHaveURL(/watched=1/);
     await expect(page.locator('.watch-filter')).toHaveCount(0);
+    await expect(page.locator('#abh-library-saw-label')).toHaveText('Saw it');
+    await expect(page.locator('.abh-library-loop-head').getByRole('navigation', { name: 'Picks and shelves' })).toBeVisible();
+    await expect(page.locator('.abh-top-bar .abh-header-loop-nav')).toHaveCount(0);
     await expect(page.getByRole('group', { name: 'Library shelves' }).getByRole('checkbox', { name: 'Loved it', exact: true })).toBeVisible();
     await expect(page.getByRole('group', { name: 'Library shelves' })).toBeVisible();
     await expect(page.getByRole('group', { name: 'Library shelves' }).getByRole('link', { name: 'Saw it', exact: true })).toHaveCount(0);
@@ -936,7 +947,8 @@ test.describe('member', () => {
     await expect(lovedChip).toHaveCSS('background-color', 'rgb(244, 193, 90)');
     await expect(lovedChip).toHaveCSS('color', 'rgb(24, 37, 51)');
     await expect(page.locator('.abh-loop-nav-loved')).toHaveCount(0);
-    await expect(page.locator('.abh-header-loop-nav .abh-loop-nav-watched')).toBeVisible();
+    await expect(page.locator('.abh-library-loop-head .abh-loop-nav-watched')).toBeVisible();
+    await expect(page.locator('.abh-top-bar .abh-header-loop-nav')).toHaveCount(0);
     await lovedChip.click();
     await expect(page).toHaveURL(/watched=1/);
     await expect(page).not.toHaveURL(/loved=1/);
@@ -1254,8 +1266,29 @@ test.describe('member', () => {
     await expect(avail.getByRole('link', { name: 'Streams abroad', exact: true })).toBeVisible();
     await expect(avail.getByRole('link', { name: 'Physical media', exact: true })).toBeVisible();
     await expect(avail.getByRole('link', { name: 'Buried treasure', exact: true })).toBeVisible();
+    await expect(avail.locator('.library-avail-opt[data-avail="local"] .abh-avail-icon--local svg')).toBeVisible();
+    await expect(avail.locator('.library-avail-opt[data-avail="intl"] .abh-avail-icon--intl svg')).toBeVisible();
+    await expect(avail.locator('.library-avail-opt[data-avail="disc"] .abh-avail-icon--disc svg')).toBeVisible();
+    await expect(avail.locator('.library-avail-opt[data-avail="hunt"] .abh-avail-icon--hunt')).toBeVisible();
     await expect(avail.getByRole('link', { name: 'Buried treasure', exact: true }).locator('.abh-icon-tip')).toHaveText('No viewing options available');
     await expect(page.locator('#abh-library-someday-label')).toHaveText('Someday Stack');
+    await expect(page.locator('.abh-library-loop-head').getByRole('navigation', { name: 'Picks and shelves' })).toBeVisible();
+    await expect(page.locator('.controls-bar .library-avail-switch')).toBeVisible();
+    await expect(page.locator('.controls-bar .library-avail-switch')).toHaveCSS('background-color', 'rgb(22, 33, 41)');
+    const cardBox = await page.locator('#primary').boundingBox();
+    const titleBox = await page.locator('.abh-library-loop-head').boundingBox();
+    expect(cardBox).toBeTruthy();
+    expect(titleBox).toBeTruthy();
+    expect(Math.abs(titleBox.x - cardBox.x)).toBeLessThan(2);
+    expect(Math.abs(titleBox.x + titleBox.width - (cardBox.x + cardBox.width))).toBeLessThan(2);
+    const searchBox = await page.locator('.header-library-invite').boundingBox();
+    const headBox = await page.locator('.abh-library-loop-head').boundingBox();
+    expect(searchBox).toBeTruthy();
+    expect(headBox).toBeTruthy();
+    const topBarBox = await page.locator('.abh-top-bar').boundingBox();
+    const above = searchBox.y - (topBarBox.y + topBarBox.height);
+    const below = headBox.y - (searchBox.y + searchBox.height);
+    expect(Math.abs(above - below)).toBeLessThan(3);
     await expect(page.getByRole('group', { name: 'Library shelves' })).toHaveCount(0);
 
     await avail.getByRole('link', { name: 'Streams here', exact: true }).click();
@@ -1292,6 +1325,8 @@ test.describe('member', () => {
     await expect(avail.getByRole('link', { name: 'Streams abroad', exact: true })).toHaveClass(/is-current/);
     await expect(avail.getByRole('checkbox', { name: 'Streams abroad only' })).toBeVisible();
     await expect(avail.getByRole('checkbox', { name: 'Streams abroad only' })).toHaveAttribute('aria-checked', 'false');
+    await expect(avail.getByRole('checkbox', { name: 'Streams abroad only' })).toContainText('Only');
+    await expect(avail.getByRole('checkbox', { name: 'Streams abroad only' })).toHaveCSS('color', 'rgb(24, 37, 51)');
     await expect(avail.getByRole('checkbox', { name: 'Streams abroad only' })).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
     await expect(avail.getByRole('checkbox', { name: 'Streams abroad only' }).locator('.abh-icon-tip')).toHaveText('Does not stream here');
 
@@ -1634,7 +1669,9 @@ test.describe('member', () => {
     await expect(shelf.locator('.abh-shelf-rail-someday')).toHaveCount(0);
     await expect(shelf.locator('.abh-shelf-rail-watched')).toHaveCount(0);
     await expect(shelf.locator('.abh-shelf-rail-picks')).toHaveCount(0);
-    await expect(shelf.locator('> .abh-front-section-label')).toHaveText('Picks');
+    await expect(shelf.locator('> .abh-front-section-label #abh-front-picks-label')).toHaveText('Picks');
+    await expect(shelf.locator('> .abh-front-section-label .abh-loop-nav-picks')).toHaveClass(/is-current/);
+    await expect(shelf.locator('> .abh-front-section-label a.abh-loop-nav-picks')).toHaveCount(0);
     await expect(pick.locator('.abh-taste-kicker')).toHaveCount(0);
     await expect(pick.locator('.abh-taste-actions')).toBeVisible();
     await expect(shelf.locator('.abh-shelf-pick.is-picks-prev:not(.abh-shelf-picks-ghost) > .abh-taste-actions')).toBeHidden();
@@ -1814,17 +1851,23 @@ test.describe('member', () => {
     await expect(recent.locator('.abh-home-recent-name')).toHaveCount(0);
     await expect(more).toHaveAttribute('href', /unwatched=1/);
     await expect(more.locator('.abh-home-recent-more-face')).toHaveText('+1');
-    const writeups = page.locator('.abh-front-writeups');
+    const writeups = page.locator('.abh-front-featured .abh-home-featured-row');
     await expect(writeups).toBeVisible();
+    await expect(page.locator('.abh-front-featured .abh-home-recent-cell')).toHaveCount(6);
+    await expect(page.locator('.abh-front-featured .abh-home-recent-cell:not(.is-more)')).toHaveCount(5);
+    const moreFeat = page.locator('.abh-front-featured .abh-home-recent-cell.is-more');
+    await expect(moreFeat).toHaveCount(1);
+    await expect(moreFeat).toHaveAttribute('href', /\/featured\/?/);
+    await expect(moreFeat.locator('.abh-home-recent-more-face')).toHaveText(/^\+\d/);
     const aligned = await page.evaluate(() => {
       const cells = [...document.querySelectorAll('.abh-home-recent-stack .abh-home-recent-cell')];
-      const cards = [...document.querySelectorAll('.abh-front-writeup')].slice(0, 4);
-      if (cells.length < 12 || cards.length < 4) {
+      const cards = [...document.querySelectorAll('.abh-front-featured .abh-home-recent-cell')];
+      if (cells.length < 12 || cards.length < 6) {
         return false;
       }
       return cards.every((card, i) => {
-        const start = cells[i * 3].getBoundingClientRect();
-        const end = cells[i * 3 + 2].getBoundingClientRect();
+        const start = cells[i * 2].getBoundingClientRect();
+        const end = cells[i * 2 + 1].getBoundingClientRect();
         const col = card.getBoundingClientRect();
         return Math.abs(start.left - col.left) <= 2 && Math.abs(end.right - col.right) <= 2;
       });
@@ -1835,9 +1878,8 @@ test.describe('member', () => {
     const recentBox = await recent.boundingBox();
     const shelfBox = await shelf.boundingBox();
     const writeupsBox = await writeups.boundingBox();
-    expect(shelfBox.y).toBeLessThan(recentBox.y);
     expect(shelfBox.y).toBeLessThan(writeupsBox.y);
-    expect(recentBox.y).toBeLessThan(writeupsBox.y);
+    expect(writeupsBox.y).toBeLessThan(recentBox.y);
     const badgeBox = await badge.boundingBox();
     const searchBox = await page.locator('.header-library-invite-search').boundingBox();
     expect(badgeBox.x).toBeLessThan(searchBox.x);
@@ -1845,10 +1887,14 @@ test.describe('member', () => {
     expect(badgeBox.y + badgeBox.height).toBeGreaterThan(searchBox.y);
     expect(badgeBox.y).toBeLessThan(searchBox.y + searchBox.height);
     await expect(page.locator('.abh-shelf.is-home > a.abh-conjure-stack-progress')).toHaveCount(0);
-    await expect(shelf.locator('> .abh-front-section-label')).toHaveText('Picks');
-    await expect(recent.locator('.abh-front-section-label')).toHaveText('Someday Stack');
+    await expect(shelf.locator('> .abh-front-section-label #abh-front-picks-label')).toHaveText('Picks');
+    await expect(shelf.locator('> .abh-front-section-label .abh-loop-nav-picks')).toHaveClass(/is-current/);
+    await expect(shelf.locator('> .abh-front-section-label a.abh-loop-nav-picks')).toHaveCount(0);
+    await expect(recent.locator('#abh-home-recent-label')).toHaveText('Someday Stack');
+    await expect(recent.locator('.abh-loop-nav-someday')).toHaveClass(/is-current/);
     await expect(page.locator('.abh-home-recent-saw')).toBeHidden();
-    await expect(page.locator('.abh-front-featured > .abh-front-section-label')).toHaveText('Featured');
+    await expect(page.locator('.abh-front-featured #abh-front-featured-label')).toHaveText('Featured');
+    await expect(page.locator('.abh-front-featured .abh-loop-nav-featured')).toHaveClass(/is-current/);
     const pick = shelf.locator('.abh-shelf-pick.is-picks-now');
     await expect(pick).toBeVisible();
     const pickedName = (await pick.locator('.abh-taste-name').innerText()).replace(/\s*\(\d{4}\)\s*$/, '').trim();
@@ -1876,8 +1922,10 @@ test.describe('member', () => {
     const saw = page.locator('.abh-home-recent-saw');
     await expect(recent).toBeVisible();
     await expect(saw).toBeVisible();
-    await expect(recent.locator('.abh-front-section-label')).toHaveText('Someday Stack');
-    await expect(saw.locator('.abh-front-section-label')).toHaveText('Saw it');
+    await expect(recent.locator('#abh-home-recent-label')).toHaveText('Someday Stack');
+    await expect(recent.locator('.abh-loop-nav-someday')).toHaveClass(/is-current/);
+    await expect(saw.locator('#abh-home-saw-label')).toHaveText('Saw it');
+    await expect(saw.locator('.abh-loop-nav-watched')).toHaveClass(/is-current/);
     const cells = saw.locator('.abh-home-recent-cell');
     const films = saw.locator('.abh-home-recent-cell:not(.is-more)');
     const more = saw.locator('.abh-home-recent-cell.is-more');
@@ -1893,16 +1941,16 @@ test.describe('member', () => {
     await expect(more).toHaveAttribute('aria-label', /\+1 more in Saw it/);
     await expect(more.locator('.abh-home-recent-more-face')).toHaveText('+1');
     const shelf = homeShelf(page);
-    const writeups = page.locator('.abh-front-writeups');
+    const featured = page.locator('.abh-front-featured');
     await expect(shelf).toBeVisible();
-    await expect(writeups).toBeVisible();
+    await expect(featured).toBeVisible();
     const shelfBox = await shelf.boundingBox();
+    const featuredBox = await featured.boundingBox();
     const recentBox = await recent.boundingBox();
     const sawBox = await saw.boundingBox();
-    const writeupsBox = await writeups.boundingBox();
-    expect(shelfBox.y).toBeLessThan(recentBox.y);
+    expect(shelfBox.y).toBeLessThan(featuredBox.y);
+    expect(featuredBox.y).toBeLessThan(recentBox.y);
     expect(recentBox.y).toBeLessThan(sawBox.y);
-    expect(sawBox.y).toBeLessThan(writeupsBox.y);
     const pick = shelf.locator('.abh-shelf-pick.is-picks-now');
     await expect(pick).toBeVisible();
     const pickedName = (await pick.locator('.abh-taste-name').innerText()).replace(/\s*\(\d{4}\)\s*$/, '').trim();
@@ -1919,26 +1967,95 @@ test.describe('member', () => {
     wp('library-seed', { ABH_ROWS: 12, ABH_WATCHED: 1, ABH_SOMEDAY: 12 });
     await signIn(page, MEMBER);
     await page.goto('/');
-    const someday = page.locator('.abh-home-recent-stack .abh-front-section-label a');
-    const saw = page.locator('.abh-home-recent-saw .abh-front-section-label a');
-    const featured = page.locator('.abh-front-featured > .abh-front-section-label');
+    const someday = page.locator('.abh-home-recent-stack .abh-loop-nav-someday');
+    const saw = page.locator('.abh-home-recent-saw .abh-loop-nav-watched');
+    const featured = page.locator('.abh-front-featured .abh-loop-nav-featured');
     const picks = page.locator('.abh-shelf.is-home > .abh-front-section-label');
     await expect(someday).toHaveText('Someday Stack');
     await expect(someday).toHaveAttribute('href', /unwatched=1/);
     await expect(saw).toHaveText('Saw it');
     await expect(saw).toHaveAttribute('href', /watched=1/);
     await expect(featured).toHaveText('Featured');
-    await expect(featured.locator('a, [data-abh-open-picks]')).toHaveCount(0);
-    await expect(picks).toHaveText('Picks');
-    await expect(picks.locator('a, [data-abh-open-picks]')).toHaveCount(0);
+    await expect(featured).toHaveClass(/is-current/);
+    await expect(featured).toHaveAttribute('href', /\/featured\/?/);
+    await expect(page.locator('.abh-front-featured .abh-library-loop-nav a').first()).toHaveClass(/abh-loop-nav-featured/);
+    await expect(picks.locator('#abh-front-picks-label')).toHaveText('Picks');
+    await expect(picks.locator('.abh-loop-nav-picks')).toHaveClass(/is-current/);
+    await expect(picks.locator('a.abh-loop-nav-picks, [data-abh-open-picks]')).toHaveCount(0);
+    const pinboard = page.locator('.abh-home-pinboard .abh-loop-nav-pinboard');
+    await expect(pinboard).toHaveText('Pinboard');
+    await expect(pinboard).toHaveClass(/is-current/);
+    await expect(pinboard).toHaveAttribute('href', /tab=pinboard/);
     await someday.click();
     await expect(page).toHaveURL(/unwatched=1/);
     await expect(page.locator('#abh-library-someday-label')).toHaveText('Someday Stack');
     await page.goto('/');
-    await page.locator('.abh-home-recent-saw .abh-front-section-label a').click();
+    await page.locator('.abh-home-recent-saw .abh-loop-nav-watched').click();
     await expect(page).toHaveURL(/watched=1/);
     await expect(page.getByRole('group', { name: 'Library shelves' }).getByRole('checkbox', { name: 'Loved it', exact: true })).toBeVisible();
     await expect(page.getByRole('group', { name: 'Library shelves' }).getByRole('link', { name: 'Saw it', exact: true })).toHaveCount(0);
+    await page.goto('/');
+    await page.locator('.abh-home-pinboard .abh-loop-nav-pinboard').click();
+    await expect(page).toHaveURL(/tab=pinboard/);
+    await expect(page.locator('#abh-library-pinboard-label')).toHaveText('Pinboard');
+    await page.goto('/');
+    await page.locator('.abh-front-featured .abh-home-recent-cell.is-more').click();
+    await expect(page).toHaveURL(/\/featured\/?/);
+    await expect(page.locator('#abh-front-featured-label')).toHaveText('Featured');
+    await expect(page.locator('.abh-featured-writeups .abh-front-writeup').first()).toBeVisible();
+  });
+
+  test('the homepage shows the profile Pinboard strip', async ({ page }) => {
+    const seeded = wp('collage-seed', { ABH_PINS: 3, ABH_PLACED: 3, ABH_BOARD_H: 129, ABH_FRAME_Y: 0 });
+    if (seeded.error) {
+      throw new Error(seeded.error);
+    }
+    expect(seeded.placed).toBe(3);
+    await signIn(page, MEMBER);
+    await page.goto('/');
+    const row = page.locator('.abh-home-pinboard');
+    const saw = page.locator('.abh-home-recent-saw');
+    const writeups = page.locator('.abh-front-featured');
+    await expect(row).toBeVisible();
+    await expect(row.locator('#abh-home-pinboard-label')).toHaveText('Pinboard');
+    const pin = row.locator('.abh-loop-nav-pinboard');
+    await expect(pin).toHaveClass(/is-current/);
+    await expect(pin).toHaveAttribute('href', /tab=pinboard/);
+    await expect(row.locator('.abh-profile-collage-wrap')).toBeVisible();
+    await expect(row.locator('.abh-profile-pin')).toHaveCount(3);
+    await expect(row.locator('.abh-profile-pin-tools, .abh-profile-frame, .abh-pinboard-toolbar')).toHaveCount(0);
+    const rowBox = await row.boundingBox();
+    const wrapBox = await row.locator('.abh-profile-collage-wrap').boundingBox();
+    const writeupsBox = await writeups.boundingBox();
+    expect(writeupsBox.y).toBeLessThan(rowBox.y);
+    if (await saw.isVisible()) {
+      const sawBox = await saw.boundingBox();
+      expect(sawBox.y).toBeLessThan(rowBox.y);
+    }
+    expect(wrapBox.height / wrapBox.width).toBeLessThan(0.5);
+    await pin.click();
+    await expect(page).toHaveURL(/tab=pinboard/);
+    await expect(page.locator('#abh-library-pinboard-label')).toHaveText('Pinboard');
+    await expect(page.locator('.abh-library-pins.is-page .abh-profile-collage-wrap')).toBeVisible();
+  });
+
+  test('homepage Picks carousel uses the modal card chrome', async ({ page }) => {
+    await signIn(page, MEMBER);
+    await page.goto('/');
+    const rail = page.locator('.abh-shelf.is-home.is-picks .abh-shelf-home-rail');
+    await expect(rail).toBeVisible();
+    await expect(rail).toHaveCSS('border-radius', '16px');
+    await expect(rail).toHaveCSS('background-color', 'rgb(19, 32, 42)');
+    await expect(rail).toHaveCSS('border-top-color', 'rgba(201, 140, 40, 0.5)');
+    await expect(page.locator('.abh-shelf.is-home .abh-picks-modal-close')).toHaveCount(0);
+    await page.locator('.abh-shelf.is-home.is-picks').evaluate((el) => el.focus({ preventScroll: true }));
+    await expect(page.locator('.abh-shelf.is-home.is-picks')).toHaveCSS('outline-style', 'none');
+    await page.evaluate(() => window.abhOpenPicksModal());
+    const card = page.locator('#abh-picks-modal .abh-picks-modal-card');
+    await expect(card).toBeVisible();
+    await expect(card).toHaveCSS('border-radius', '16px');
+    await expect(card).toHaveCSS('background-color', 'rgb(19, 32, 42)');
+    await expect(card).toHaveCSS('border-top-color', 'rgba(201, 140, 40, 0.5)');
   });
 
   test('homepage Picks Next Up queues the tape and keeps Picks', async ({ page }) => {

@@ -1790,7 +1790,7 @@ html[data-abh-theme="dark"] .abh-shelf > h2.abh-front-section-label{
   border-color:rgba(244,193,90,.16);
 }
 .abh-shelf.is-picks{--abh-vhs-w:280px;--abh-vhs-h:420px;--abh-vhs-d:0px;--abh-picks-top:28px;--abh-picks-side-scale:.75;--abh-picks-side-x:.8;--abh-picks-far-scale:.58;--abh-picks-far-x:1.26;}
-.home main .abh-shelf.is-home.is-picks{--abh-picks-top:36px;}
+.home main .abh-shelf.is-home.is-picks{--abh-picks-top:28px;}
 .abh-shelf.is-picks .abh-shelf-stage,.abh-shelf.is-picks .abh-shelf-row,.abh-shelf.is-picks .abh-shelf-pick,.abh-shelf.is-picks .abh-shelf-box{perspective:none;transform-style:flat;}
 .abh-shelf-pick{position:relative;display:flex;flex-direction:column;align-items:center;flex:0 0 var(--abh-vhs-w);width:var(--abh-vhs-w);height:auto!important;min-width:0;z-index:1;padding:0;overflow:visible!important;}
 .abh-shelf.is-picks .abh-shelf-pick{isolation:isolate;}
@@ -1855,7 +1855,7 @@ html[data-abh-theme="dark"] .abh-shelf > h2.abh-front-section-label{
 .abh-shelf-rail-link:focus-visible{outline:none;box-shadow:0 0 0 2px #F4C15A;border-radius:8px;}
 .home main .abh-shelf.is-home.is-picks .abh-shelf-row,
 .abh-conjure-shelf .abh-shelf.is-home.is-picks .abh-shelf-row,
-#abh-picks-modal .abh-shelf.is-picks .abh-shelf-row{align-items:flex-start;justify-content:center;gap:0;padding:var(--abh-picks-top) 0 4px;position:relative;min-height:calc(var(--abh-vhs-h) + var(--abh-picks-top) + 120px);width:100%;overflow:visible;}
+#abh-picks-modal .abh-shelf.is-picks .abh-shelf-row{align-items:flex-start;justify-content:center;gap:0;padding:var(--abh-picks-top) 0 4px;position:relative;min-height:calc(var(--abh-vhs-h) + var(--abh-picks-top) + 96px);width:100%;overflow:visible;}
 .abh-shelf.is-picks .abh-shelf-pick{pointer-events:none;}
 .abh-shelf.is-picks .abh-shelf-pick .abh-shelf-cover-link{pointer-events:auto;}
 .abh-shelf.is-picks .abh-shelf-pick.is-picks-now .abh-taste-trailer,
@@ -2065,7 +2065,23 @@ html[data-abh-theme="dark"] .abh-shelf > h2.abh-front-section-label{
 .home main .abh-shelf.is-home.is-picks,
 .abh-conjure-shelf .abh-shelf.is-home.is-picks{
 	padding:0;
-	background:radial-gradient(ellipse 60% 80% at center 55%,rgba(244,193,90,.10) 0%,rgba(244,193,90,.04) 40%,transparent 70%);
+	background:none;
+}
+.home main .abh-shelf.is-home.is-picks .abh-shelf-home-rail,
+.abh-conjure-shelf .abh-shelf.is-home.is-picks .abh-shelf-home-rail{
+	box-sizing:border-box;
+	width:100%;
+	margin:0;
+	padding:8px 40px 10px;
+	border:1px solid rgba(201,140,40,.5);
+	border-radius:16px;
+	background:#13202a;
+	box-shadow:0 24px 64px rgba(0,0,0,.55);
+	overflow:visible;
+}
+.abh-shelf.is-picks:focus,
+.abh-shelf.is-picks:focus-visible{
+	outline:none;
 }
 .home main .abh-shelf.is-home .abh-shelf-row,
 .abh-conjure-shelf .abh-shelf.is-home .abh-shelf-row{
@@ -4025,7 +4041,7 @@ function abh_shelf_markup( $context = 'page' ) {
 	$html .= '<div class="' . $wrap . '"' . $sort_attr . ( $show_picks && ! $is_picks_modal ? ' aria-labelledby="abh-front-picks-label"' : '' ) . ( $show_picks && $is_picks_modal ? ' aria-label="' . esc_attr__( 'Picks', 'abh' ) . '"' : '' ) . '>';
 	if ( $show_picks && ! $is_picks_modal ) {
 		$html .= function_exists( 'abh_front_section_label_html' )
-			? abh_front_section_label_html( 'abh-front-picks-label', __( 'Picks', 'abh' ) )
+			? abh_front_section_label_html( 'abh-front-picks-label', __( 'Picks', 'abh' ), '', false, 'picks' )
 			: '<h2 id="abh-front-picks-label" class="abh-front-section-label">' . esc_html__( 'Picks', 'abh' ) . '</h2>';
 	}
 

@@ -5,8 +5,9 @@ if ( ! defined( 'ABSPATH' ) ) {
 
 /**
  * Header / page movie search. Thin UI for catalog search
- * (which creates or finds the movie CPT via abh_ensure_movie_page_from_tmdb()),
- * watched films, the Someday Stack, and the published film writeups on the front feed.
+ * (on-site movies plus TMDB; a TMDB pick creates or finds the movie CPT via
+ * abh_ensure_movie_page_from_tmdb()), watched films, the Someday Stack, and
+ * the published film writeups on the front feed.
  */
 function abh_header_combo_search_markup() {
 	$logged     = is_user_logged_in();
@@ -679,6 +680,10 @@ add_action(
       var label = row.title + (row.year ? " (" + row.year + ")" : "");
       if (form.getAttribute("data-save-library") === "1") {
         ensureAndSave(row.id, label);
+        return;
+      }
+      if (row.permalink) {
+        window.location.href = row.permalink;
         return;
       }
       ensureAndGo(row.id);

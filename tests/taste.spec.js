@@ -466,24 +466,23 @@ test.describe('taste', () => {
     await signOut(page);
   });
 
-  test('picks trailers play inside a frame the same size as Conjure', async ({ page }) => {
+  test('picks modal sits below search and Conjure, trailers play in-card', async ({ page }) => {
     await signIn(page, LOGIN, PASSWORD);
     await page.goto('/');
     await page.evaluate(() => window.abhOpenPicksModal());
     const picksCard = page.locator('#abh-picks-modal .abh-picks-modal-card');
     await expect(picksCard).toBeVisible();
     await expectModalCarousel(page);
-    const sizes = await page.evaluate(() => {
-      const picks = getComputedStyle(document.querySelector('#abh-picks-modal .abh-picks-modal-card'));
-      const conjure = getComputedStyle(document.querySelector('#abh-conjure-modal .abh-conjure-modal-card'));
-      return {
-        picksHeight: picks.height,
-        picksWidth: picks.width,
-        conjureHeight: conjure.height,
-        conjureWidth: conjure.width,
-      };
-    });
-    expect(sizes.picksHeight).toBe(sizes.conjureHeight);
+    const search = page.locator('.header-library-invite-search');
+    const conjureDock = page.locator('#abh-conjure-dock');
+    await expect(search).toBeVisible();
+    await expect(conjureDock).toBeVisible();
+    const searchBox = await search.boundingBox();
+    const cardBox = await picksCard.boundingBox();
+    expect(searchBox).toBeTruthy();
+    expect(cardBox).toBeTruthy();
+    expect(searchBox.y + searchBox.height).toBeLessThan(cardBox.y + 12);
+    expect(cardBox.height).toBeLessThan(680);
     await modalNow(page).locator('.abh-shelf-box').hover();
     await expect(modalNow(page).locator('.abh-taste-actions')).toBeVisible();
 
@@ -496,6 +495,34 @@ test.describe('taste', () => {
       await expect(page.locator('#abh-picks-modal .abh-picks-trailer iframe')).toHaveCount(0);
     }
     await page.locator('#abh-picks-modal .abh-picks-modal-close').click();
+    await signOut(page);
+  });
+
+  test('a click outside the picks card closes it, including Conjure', async ({ page }) => {
+    await signIn(page, LOGIN, PASSWORD);
+    await page.goto('/');
+    await page.evaluate(() => window.abhOpenPicksModal());
+    const modal = page.locator('#abh-picks-modal');
+    await expect(modal).toBeVisible();
+    await expectModalCarousel(page);
+
+    await page.locator('#abh-picks-modal .abh-picks-modal-card').click({ position: { x: 24, y: 24 } });
+    await expect(modal).toBeVisible();
+
+    const dim = await page.evaluate(() => {
+      const card = document.querySelector('#abh-picks-modal .abh-picks-modal-card');
+      const box = card.getBoundingClientRect();
+      return { x: Math.max(12, box.left - 28), y: box.top + Math.min(80, box.height / 2) };
+    });
+    await page.mouse.click(dim.x, dim.y);
+    await expect(modal).toBeHidden();
+
+    await page.evaluate(() => window.abhOpenPicksModal());
+    await expect(modal).toBeVisible();
+    await page.locator('#abh-conjure-dock .abh-conjure-dock-open').click();
+    await expect(modal).toBeHidden();
+    await expect(page.locator('#abh-conjure-modal')).toBeVisible();
+    await page.locator('#abh-conjure-modal .abh-conjure-modal-close').click();
     await signOut(page);
   });
 
