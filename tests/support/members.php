@@ -116,6 +116,7 @@ if ( $action === 'pinboard-dump' ) {
 			'auto'      => isset( $meta['auto'] ) ? (int) $meta['auto'] : null,
 			'auto_full' => isset( $meta['auto_full'] ) ? (int) $meta['auto_full'] : null,
 			'board_h'   => isset( $meta['board_h'] ) ? (float) $meta['board_h'] : null,
+			'frame_y'   => isset( $meta['frame_y'] ) ? (float) $meta['frame_y'] : null,
 			'pins'      => count( $pins ),
 			'placed'    => $placed,
 			'layout'    => implode( '|', $layout ),
@@ -607,14 +608,30 @@ if ( $action === 'collage-seed' ) {
 		}
 		abh_profile_collage_set_placed( $user_id, $pin['id'], true, 4 + $i * ( $width + 2 ), 6 + $i * 4, $width );
 	}
-	$frame = getenv( 'ABH_FRAME_Y' );
-	$board = getenv( 'ABH_BOARD_H' );
-	if ( ( $frame !== false && $frame !== '' ) || ( $board !== false && $board !== '' ) ) {
+	$frame     = getenv( 'ABH_FRAME_Y' );
+	$board     = getenv( 'ABH_BOARD_H' );
+	$keep_auto = abh_test_env_int( 'ABH_AUTO', 0 );
+	$pins      = abh_profile_collage_read( $user_id );
+	if ( $keep_auto && $board !== false && $board !== '' && (float) $board > 50 ) {
+		$placed_idx = array();
+		foreach ( $pins as $i => $pin ) {
+			if ( ! empty( $pin['placed'] ) ) {
+				$placed_idx[] = $i;
+			}
+		}
+		$n = count( $placed_idx );
+		foreach ( $placed_idx as $k => $i ) {
+			$span           = max( 1, $n - 1 );
+			$pins[ $i ]['y'] = round( 4 + $k * ( 72 / $span ), 2 );
+		}
+	}
+	if ( $keep_auto || ( $frame !== false && $frame !== '' ) || ( $board !== false && $board !== '' ) ) {
 		abh_profile_collage_write(
 			$user_id,
-			abh_profile_collage_read( $user_id ),
+			$pins,
 			$frame === false || $frame === '' ? null : (float) $frame,
-			$board === false || $board === '' ? null : (float) $board
+			$board === false || $board === '' ? null : (float) $board,
+			$keep_auto ? array( 'auto' => 1 ) : array()
 		);
 	}
 	$show = abh_profile_collage_resolve( $user_id, abh_profile_collage_read( $user_id ) );

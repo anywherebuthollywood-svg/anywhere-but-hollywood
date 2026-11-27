@@ -469,6 +469,61 @@ test.describe('pinboard', () => {
     await expect(page.locator('.abh-library-pins.is-page .abh-profile-pin').first()).toBeVisible();
   });
 
+  test('an unsaved pinboard shows a random profile-sized crop on the homepage', async ({ page }) => {
+    seed({ ABH_PINS: 6, ABH_PLACED: 6, ABH_LIBRARY: 6, ABH_BOARD_H: 129.41, ABH_AUTO: 1 });
+    const dumped = wp('pinboard-dump');
+    expect(dumped.auto).toBe(1);
+    expect(dumped.board_h).toBeGreaterThan(50);
+
+    await signIn(page, MEMBER);
+    const wrap = page.locator('.abh-home-pinboard .abh-profile-collage-wrap');
+    const readCrop = async () =>
+      wrap.evaluate((el) => ({
+        frame: el.getAttribute('data-abh-frame'),
+        y: Number(getComputedStyle(el).getPropertyValue('--abh-frame-y')),
+        view: Number(getComputedStyle(el).getPropertyValue('--abh-view-h')),
+        board: Number(getComputedStyle(el).getPropertyValue('--abh-board-h')),
+        ratio: el.getBoundingClientRect().height / el.getBoundingClientRect().width,
+      }));
+
+    await page.goto('/');
+    await expect(wrap).toBeVisible();
+    const first = await readCrop();
+    expect(first.frame).toBe('auto');
+    expect(first.view).toBeCloseTo(38.049, 1);
+    expect(first.board).toBeGreaterThan(first.view + 10);
+    expect(first.ratio).toBeCloseTo(624 / 1640, 2);
+    expect(first.y).toBeGreaterThanOrEqual(0);
+
+    const seen = new Set([first.y.toFixed(2)]);
+    for (let i = 0; i < 6 && seen.size < 2; i += 1) {
+      await page.reload();
+      await expect(wrap).toBeVisible();
+      const next = await readCrop();
+      expect(next.frame).toBe('auto');
+      expect(next.view).toBeCloseTo(38.049, 1);
+      seen.add(next.y.toFixed(2));
+    }
+    expect(seen.size).toBeGreaterThan(1);
+  });
+
+  test('a saved pinboard keeps its profile crop on the homepage', async ({ page }) => {
+    seed({ ABH_PINS: 6, ABH_PLACED: 6, ABH_LIBRARY: 6, ABH_BOARD_H: 129.41, ABH_FRAME_Y: 22 });
+    const dumped = wp('pinboard-dump');
+    expect(dumped.auto).toBe(0);
+    expect(dumped.frame_y).toBe(22);
+
+    await signIn(page, MEMBER);
+    const wrap = page.locator('.abh-home-pinboard .abh-profile-collage-wrap');
+    await page.goto('/');
+    await expect(wrap).toHaveAttribute('data-abh-frame', 'saved');
+    const y1 = await wrap.evaluate((el) => Number(getComputedStyle(el).getPropertyValue('--abh-frame-y')));
+    expect(y1).toBeCloseTo(22, 1);
+    await page.reload();
+    const y2 = await wrap.evaluate((el) => Number(getComputedStyle(el).getPropertyValue('--abh-frame-y')));
+    expect(y2).toBeCloseTo(22, 1);
+  });
+
   test('a saved pinboard keeps its layout when another film is added', async ({ page }) => {
     const seeded = seed({ ABH_PINS: 2, ABH_PLACED: 2, ABH_LIBRARY: 0 });
     expect(seeded.placed).toBe(2);

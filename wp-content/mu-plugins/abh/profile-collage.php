@@ -200,6 +200,40 @@ function abh_profile_collage_is_auto( $user_id ) {
 	return ! empty( $meta['auto'] ) && empty( $meta['auto_full'] );
 }
 
+function abh_profile_collage_layout_unlocked( $user_id ) {
+	$user_id = (int) $user_id;
+	if ( $user_id < 1 ) {
+		return true;
+	}
+	if ( ! abh_profile_collage_has_saved( $user_id ) ) {
+		return true;
+	}
+	$meta = abh_profile_collage_meta_decode( get_user_meta( $user_id, ABH_PROFILE_COLLAGE_META, true ) );
+	return ! empty( $meta['auto'] );
+}
+
+function abh_profile_collage_random_frame_y( $pins, $board_h ) {
+	$board_h = (float) $board_h;
+	$frame_h = abh_profile_collage_frame_height_pct( $board_h );
+	$bottom  = abh_profile_collage_content_bottom_pct( $pins, $board_h );
+	$max     = abh_profile_collage_clamp_frame_y( min( 100 - $frame_h, $bottom - $frame_h ), $board_h );
+	if ( $max <= 0 ) {
+		return 0.0;
+	}
+	return round( $max * ( wp_rand( 0, 10000 ) / 10000 ), 2 );
+}
+
+function abh_profile_collage_display_frame_y( $user_id, $pins = null, $board_h = null ) {
+	$board_h = $board_h === null ? abh_profile_collage_board_h( $user_id ) : (float) $board_h;
+	if ( ! abh_profile_collage_layout_unlocked( $user_id ) ) {
+		return abh_profile_collage_frame_y( $user_id );
+	}
+	if ( $pins === null ) {
+		$pins = abh_profile_collage_read( $user_id );
+	}
+	return abh_profile_collage_random_frame_y( $pins, $board_h );
+}
+
 function abh_profile_collage_movie_stills( $post_id, $limit = 2 ) {
 	$post_id = (int) $post_id;
 	$limit   = max( 1, (int) $limit );
@@ -1154,10 +1188,20 @@ function abh_profile_collage_markup( $user, $editing = null ) {
 		return '';
 	}
 	$board_h = abh_profile_collage_board_h( $user->ID );
-	$frame_y = abh_profile_collage_frame_y( $user->ID );
+	$crop    = ! $is_edit && ! $page;
+	$frame_y = $crop
+		? abh_profile_collage_display_frame_y( $user->ID, $pins, $board_h )
+		: abh_profile_collage_frame_y( $user->ID );
 	$frame_h = abh_profile_collage_frame_height_pct( $board_h );
-	$view_h  = $is_edit ? $board_h : abh_profile_collage_view_h( $pins, $board_h, $page ? 'page' : 'profile', $frame_y );
-	$html    = '<section class="abh-profile-collage-wrap" data-ajax="' . esc_url( admin_url( 'admin-ajax.php' ) ) . '" data-user="' . (int) $user->ID . '" aria-label="Poster collage" style="--abh-frame-y:' . esc_attr( (string) $frame_y ) . ';--abh-board-h:' . esc_attr( (string) $board_h ) . ';--abh-view-h:' . esc_attr( (string) $view_h ) . '">';
+	if ( $is_edit ) {
+		$view_h = $board_h;
+	} elseif ( $crop ) {
+		$view_h = abh_profile_collage_cover_h_pct();
+	} else {
+		$view_h = abh_profile_collage_view_h( $pins, $board_h, 'page', $frame_y );
+	}
+	$crop_attr = $crop ? ' data-abh-frame="' . ( abh_profile_collage_layout_unlocked( $user->ID ) ? 'auto' : 'saved' ) . '"' : '';
+	$html      = '<section class="abh-profile-collage-wrap" data-ajax="' . esc_url( admin_url( 'admin-ajax.php' ) ) . '" data-user="' . (int) $user->ID . '" aria-label="Poster collage"' . $crop_attr . ' style="--abh-frame-y:' . esc_attr( (string) $frame_y ) . ';--abh-board-h:' . esc_attr( (string) $board_h ) . ';--abh-view-h:' . esc_attr( (string) $view_h ) . '">';
 	$edit = $is_edit ? ' is-editing' : '';
 	$html .= '<div class="abh-profile-collage' . $edit . '" data-nonce="' . esc_attr( wp_create_nonce( 'abh_profile_collage' ) ) . '" data-frame-y="' . esc_attr( (string) $frame_y ) . '" data-board-h="' . esc_attr( (string) $board_h ) . '">';
 	foreach ( $pins as $pin ) {
