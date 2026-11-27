@@ -2016,8 +2016,25 @@ html[data-abh-theme="dark"] .abh-shelf > h2.abh-front-section-label{
 .abh-shelf.is-picks .abh-shelf-pick.is-picks-now > .abh-taste-actions{opacity:1!important;visibility:visible!important;pointer-events:auto!important;}
 .abh-shelf.is-picks .abh-shelf-pick:not(.is-picks-now) > .abh-taste-actions,
 .abh-shelf.is-picks .abh-shelf-pick:not(.is-picks-now) > .abh-taste-actions *{opacity:0!important;visibility:hidden!important;pointer-events:none!important;}
-.abh-shelf.is-picks .abh-shelf-pick > .abh-taste-actions .abh-icon-btn{float:none;width:42px;height:42px;min-width:0;flex:0 0 auto;padding:0;background:rgba(30,48,60,.92);color:#eef4f8;box-shadow:0 6px 14px rgba(0,0,0,.35);pointer-events:none;}
+.abh-shelf.is-picks .abh-shelf-pick > .abh-taste-actions .abh-icon-btn{float:none;width:42px;height:42px;min-width:0;flex:0 0 auto;padding:0;box-shadow:0 6px 14px rgba(0,0,0,.35);pointer-events:none;}
 .abh-shelf.is-picks .abh-shelf-pick.is-picks-now > .abh-taste-actions .abh-icon-btn{pointer-events:auto;}
+.abh-shelf.is-picks .abh-shelf-pick.is-picks-now > .abh-taste-actions .abh-icon-btn:hover,
+.abh-shelf.is-picks .abh-shelf-pick.is-picks-now > .abh-taste-actions .abh-icon-btn:focus-visible,
+.abh-shelf.is-picks .abh-shelf-pick.is-picks-now > .abh-taste-actions .abh-icon-btn:active{
+	background-color: #F4C15A !important;
+	color: #1a2a35 !important;
+	transform:scale(1.08);
+	outline:none;
+}
+.abh-shelf.is-picks .abh-shelf-pick.is-picks-now > .abh-taste-actions .abh-icon-btn.abh-icon-btn-active{
+	background-color: #F4C15A !important;
+	color: #1a2a35 !important;
+}
+.abh-shelf.is-picks .abh-shelf-pick.is-picks-now > .abh-taste-actions .abh-icon-btn.abh-icon-btn-active:hover,
+.abh-shelf.is-picks .abh-shelf-pick.is-picks-now > .abh-taste-actions .abh-icon-btn.abh-icon-btn-active:focus-visible,
+.abh-shelf.is-picks .abh-shelf-pick.is-picks-now > .abh-taste-actions .abh-icon-btn.abh-icon-btn-active:active{
+	background-color: #FFE08A !important;
+}
 .abh-shelf.is-picks .abh-shelf-pick > .abh-taste-actions .abh-icon-btn .abh-library-action-svg{width:26px;height:26px;flex:0 0 26px;pointer-events:none;}
 @media (max-width:900px){
 .abh-shelf.is-picks .abh-shelf-pick > .abh-taste-actions{gap:4px;margin-top:-8px;}
@@ -2128,8 +2145,12 @@ html[data-abh-theme="dark"] .abh-shelf > h2.abh-front-section-label{
 	height:32px;
 	margin:0 0 0 calc(var(--abh-picks-bump-w) / -2);
 	overflow:visible;
-	pointer-events:none;
+	pointer-events:none!important;
 	z-index:1;
+}
+.home main .abh-shelf.is-home.is-picks .abh-picks-frame-bump *,
+.abh-conjure-shelf .abh-shelf.is-home.is-picks .abh-picks-frame-bump *{
+	pointer-events:none!important;
 }
 .home main .abh-shelf.is-home.is-picks .abh-shelf-pick > .abh-taste-because,
 .abh-conjure-shelf .abh-shelf.is-home.is-picks .abh-shelf-pick > .abh-taste-because{
@@ -2201,6 +2222,30 @@ html[data-abh-theme="dark"] .abh-shelf > h2.abh-front-section-label{
 .abh-conjure-shelf .abh-shelf.is-home.is-picks .abh-shelf-pick.is-picks-now > .abh-taste-actions::before,
 .abh-conjure-shelf .abh-shelf.is-home.is-picks .abh-shelf-pick.is-picks-now > .abh-taste-actions::after{
 	content:none;
+}
+.home main .abh-shelf.is-home.is-picks .abh-shelf-pick.is-picks-now > .abh-taste-actions .abh-icon-btn:hover,
+.home main .abh-shelf.is-home.is-picks .abh-shelf-pick.is-picks-now > .abh-taste-actions .abh-icon-btn:focus-visible,
+.home main .abh-shelf.is-home.is-picks .abh-shelf-pick.is-picks-now > .abh-taste-actions .abh-icon-btn:active,
+.abh-conjure-shelf .abh-shelf.is-home.is-picks .abh-shelf-pick.is-picks-now > .abh-taste-actions .abh-icon-btn:hover,
+.abh-conjure-shelf .abh-shelf.is-home.is-picks .abh-shelf-pick.is-picks-now > .abh-taste-actions .abh-icon-btn:focus-visible,
+.abh-conjure-shelf .abh-shelf.is-home.is-picks .abh-shelf-pick.is-picks-now > .abh-taste-actions .abh-icon-btn:active{
+	background-color: #F4C15A !important;
+	color: #1a2a35 !important;
+	transform:scale(1.08);
+	outline:none;
+}
+.home main .abh-shelf.is-home.is-picks .abh-shelf-pick.is-picks-now > .abh-taste-actions .abh-icon-btn.abh-icon-btn-active,
+.abh-conjure-shelf .abh-shelf.is-home.is-picks .abh-shelf-pick.is-picks-now > .abh-taste-actions .abh-icon-btn.abh-icon-btn-active{
+	background-color: #F4C15A !important;
+	color: #1a2a35 !important;
+}
+.home main .abh-shelf.is-home.is-picks .abh-shelf-pick.is-picks-now > .abh-taste-actions .abh-icon-btn.abh-icon-btn-active:hover,
+.home main .abh-shelf.is-home.is-picks .abh-shelf-pick.is-picks-now > .abh-taste-actions .abh-icon-btn.abh-icon-btn-active:focus-visible,
+.home main .abh-shelf.is-home.is-picks .abh-shelf-pick.is-picks-now > .abh-taste-actions .abh-icon-btn.abh-icon-btn-active:active,
+.abh-conjure-shelf .abh-shelf.is-home.is-picks .abh-shelf-pick.is-picks-now > .abh-taste-actions .abh-icon-btn.abh-icon-btn-active:hover,
+.abh-conjure-shelf .abh-shelf.is-home.is-picks .abh-shelf-pick.is-picks-now > .abh-taste-actions .abh-icon-btn.abh-icon-btn-active:focus-visible,
+.abh-conjure-shelf .abh-shelf.is-home.is-picks .abh-shelf-pick.is-picks-now > .abh-taste-actions .abh-icon-btn.abh-icon-btn-active:active{
+	background-color: #FFE08A !important;
 }
 .abh-shelf.is-picks:focus,
 .abh-shelf.is-picks:focus-visible{
@@ -3129,12 +3174,12 @@ CSS;
     var cs = getComputedStyle(rail);
     var borderLeft = parseFloat(cs.borderLeftWidth) || 0;
     var borderTop = parseFloat(cs.borderTopWidth) || 0;
-    var padX = 8;
-    var padB = 6;
-    var w = Math.max(48, Math.round(last.right - first.left + padX * 2));
+    var pad = 8;
+    var btnR = Math.max(8, Math.round(Math.min(first.width, first.height) / 2));
+    var w = Math.max(48, Math.round(last.right - first.left + pad * 2));
     var top = rr.bottom - 2;
-    var h = Math.max(16, Math.round(last.bottom - top + padB));
-    var left = first.left - padX - rr.left - borderLeft;
+    var h = Math.max(16, Math.round(last.bottom - top + pad));
+    var left = first.left - pad - rr.left - borderLeft;
     bump.style.visibility = "visible";
     bump.style.left = left + "px";
     bump.style.top = (top - rr.top - borderTop) + "px";
@@ -3145,10 +3190,10 @@ CSS;
     bump.setAttribute("width", String(w));
     bump.setAttribute("height", String(h));
     var x0 = 0.5, x1 = w - 0.5, y0 = 0.5, y1 = h - 0.5;
-    var r = Math.min(6, Math.max(3, (h - 2) / 2));
+    var r = Math.min(btnR + pad, Math.max(0, y1 - y0), (x1 - x0) / 2);
     var path = bump.querySelector("path");
     if (path) {
-      path.setAttribute("d", "M " + x0 + " " + y0 + " V " + (y1 - r) + " Q " + x0 + " " + y1 + " " + (x0 + r) + " " + y1 + " H " + (x1 - r) + " Q " + x1 + " " + y1 + " " + x1 + " " + (y1 - r) + " V " + y0);
+      path.setAttribute("d", "M " + x0 + " " + y0 + " V " + (y1 - r) + " A " + r + " " + r + " 0 0 0 " + (x0 + r) + " " + y1 + " H " + (x1 - r) + " A " + r + " " + r + " 0 0 0 " + x1 + " " + (y1 - r) + " V " + y0);
     }
     var gap = bump.querySelector(".abh-picks-frame-bump-gap");
     if (gap) {
