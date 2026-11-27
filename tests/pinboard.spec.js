@@ -64,6 +64,7 @@ test.describe('pinboard', () => {
 
     await signIn(page, MEMBER);
     await page.goto('/library/?tab=pinboard&edit=1');
+    await expect(page.locator('.abh-pinboard-toolbar .abh-profile-collage-save')).toBeVisible();
 
     const items = page.locator('.abh-profile-shelf-item');
     await expect(items).toHaveCount(2);
@@ -343,8 +344,8 @@ test.describe('pinboard', () => {
   test('Pull images from saved movies stocks the shelf from the member library', async ({ page }) => {
     const library = wp('library-seed', { ABH_ROWS: 2, ABH_WATCHED: 1 });
     expect(library.rows).toHaveLength(2);
-    // A member with no saved board is shown one built from their library, so the
-    // empty starting point is saved rather than implied.
+    // A saved empty board, so Pull images is not fighting auto-placed stills
+    // from the library seed above.
     seed({ ABH_PINS: 0 });
 
     await signIn(page, MEMBER);
@@ -359,6 +360,8 @@ test.describe('pinboard', () => {
     await expect(items.first()).toBeVisible({ timeout: 15_000 });
     const pulled = await items.count();
     expect(pulled).toBeGreaterThan(0);
+    await expect(page.locator('.abh-profile-shelf-item.is-still')).toHaveCount(pulled);
+    await expect(page.locator('.abh-profile-shelf-item:not(.is-still)')).toHaveCount(0);
     await expect(page.locator('.abh-profile-shelf-count')).toHaveText(`${pulled} of 99`);
     await expect(page.locator('.abh-profile-empty')).toBeHidden();
     // Nothing is placed by the pull: it stocks the shelf for the member to place.
@@ -401,5 +404,93 @@ test.describe('pinboard', () => {
       await ownerContext.close();
       await otherContext.close();
     }
+  });
+
+  test('the pinboard editor still has Save when public profiles are off', async ({ page }) => {
+    seed({ ABH_PINS: 1, ABH_PLACED: 1, ABH_LIBRARY: 1 });
+    execFileSync(
+      'docker',
+      [
+        'exec',
+        'devkinsta_fpm',
+        'wp',
+        '--allow-root',
+        '--path=/www/kinsta/public/anywherebuthollywood',
+        'option',
+        'update',
+        'abh_social_enabled',
+        '0',
+      ],
+      { encoding: 'utf8' }
+    );
+    try {
+      await signIn(page, MEMBER);
+      await page.goto('/library/?tab=pinboard&edit=1');
+      await expect(page.locator('.abh-profile-library-bit')).toHaveCount(0);
+      const save = page.locator('.abh-pinboard-toolbar .abh-profile-collage-save');
+      await expect(save).toBeVisible();
+      await tap(save);
+      await expect(page).not.toHaveURL(/edit=1/);
+      await expect(page.getByRole('link', { name: 'Edit', exact: true })).toBeVisible();
+    } finally {
+      execFileSync(
+        'docker',
+        [
+          'exec',
+          'devkinsta_fpm',
+          'wp',
+          '--allow-root',
+          '--path=/www/kinsta/public/anywherebuthollywood',
+          'option',
+          'update',
+          'abh_social_enabled',
+          '1',
+        ],
+        { encoding: 'utf8' }
+      );
+    }
+  });
+
+  test('a new library film drops random stills onto an unedited pinboard', async ({ page }) => {
+    const seeded = wp('library-seed', { ABH_ROWS: 1, ABH_WATCHED: 1 });
+    if (seeded.error) {
+      throw new Error(seeded.error);
+    }
+    expect(seeded.rows.length).toBe(1);
+
+    await signIn(page, MEMBER);
+    await page.goto('/');
+    const home = page.locator('.abh-home-pinboard');
+    await expect(home).toBeVisible();
+    await expect(home.locator('.abh-home-pinboard-empty')).toHaveCount(0);
+    expect(await home.locator('.abh-profile-pin').count()).toBeGreaterThan(0);
+
+    await page.goto('/library/?tab=pinboard');
+    await expect(page.locator('.abh-library-pins.is-page .abh-profile-pin').first()).toBeVisible();
+  });
+
+  test('a saved pinboard keeps its layout when another film is added', async ({ page }) => {
+    const seeded = seed({ ABH_PINS: 2, ABH_PLACED: 2, ABH_LIBRARY: 0 });
+    expect(seeded.placed).toBe(2);
+
+    await signIn(page, MEMBER);
+    await page.goto('/library/?tab=pinboard');
+    const pins = page.locator('.abh-library-pins.is-page .abh-profile-pin');
+    await expect(pins).toHaveCount(2);
+    const before = await pins.evaluateAll((els) =>
+      els.map((el) => [el.getAttribute('data-pin-id'), el.getAttribute('data-x'), el.getAttribute('data-y')].join(':')).join('|')
+    );
+
+    const extra = wp('library-seed', { ABH_ROWS: 1, ABH_WATCHED: 1 });
+    if (extra.error) {
+      throw new Error(extra.error);
+    }
+
+    await page.reload();
+    await expect(pins).toHaveCount(2);
+    const after = await pins.evaluateAll((els) =>
+      els.map((el) => [el.getAttribute('data-pin-id'), el.getAttribute('data-x'), el.getAttribute('data-y')].join(':')).join('|')
+    );
+    expect(after).toBe(before);
   });
 });

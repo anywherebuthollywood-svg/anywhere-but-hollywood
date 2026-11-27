@@ -1017,19 +1017,24 @@ function abh_loop_nav_cluster_css() {
 
 if ( ! function_exists( 'abh_library_loop_head_css' ) ) {
 function abh_library_loop_head_css() {
-	$head = '.abh-library-loop-head';
-	$nav  = $head . ' .abh-library-loop-nav';
-	$item = $nav . ' a,' . $nav . ' .abh-loop-nav-picks';
-	$cur  = $nav . ' a.is-current,' . $nav . ' a[aria-current="page"],' . $nav . ' .abh-loop-nav-picks.is-current,' . $nav . ' .abh-loop-nav-picks[aria-current="true"]';
-	return $head . '{display:flex;align-items:center;float:none;clear:both;box-sizing:border-box;width:calc(100% + 24px);max-width:none;min-height:32px;margin:0 -12px .7rem;padding:0 14px 0 12px;background:linear-gradient(90deg,rgba(244,193,90,.14),rgba(244,193,90,.05) 42%,rgba(12,22,28,.28));border:0;border-bottom:1px solid rgba(244,193,90,.16);border-radius:0;box-shadow:none;}'
-		. '#primary .abh-shelf.is-home > ' . $head . ',#primary .entry-content > ' . $head . ':first-child,.abh-movie-loop-head{border-radius:16px 16px 0 0;}'
-		. 'body:has(.abh-mystuff-pinboard) ' . $head . '{margin-bottom:10px;}'
-		. $head . ' .abh-mystuff-edit{margin-left:auto;flex:0 0 auto;align-self:center;padding:0 6px;color:#fff!important;font-size:.78rem;font-weight:700;line-height:1;text-decoration:none;white-space:nowrap;}'
+	$head  = '.abh-library-loop-head';
+	$nav   = $head . ' .abh-library-loop-nav';
+	$item  = $nav . ' a,' . $nav . ' .abh-loop-nav-picks';
+	$cur   = $nav . ' a.is-current,' . $nav . ' a[aria-current="page"],' . $nav . ' .abh-loop-nav-picks.is-current,' . $nav . ' .abh-loop-nav-picks[aria-current="true"]';
+	$later = '.abh-front-page .abh-front-featured > ' . $head
+		. ',.abh-front-page .abh-home-recent-stack > ' . $head
+		. ',.abh-front-page .abh-home-recent-saw > ' . $head
+		. ',.abh-front-page .abh-home-pinboard > ' . $head;
+	return $head . '{display:flex;align-items:center;float:none;clear:both;box-sizing:border-box;width:calc(100% + 24px);max-width:none;min-height:0;margin:0 -12px;padding:0 18px 14px 14px;background:transparent;border:0;border-radius:0;box-shadow:none;}'
+		. $later . '{margin-top:28px;padding-top:16px;border-top:1px solid rgba(255,255,255,.06);}'
+		. '.abh-front-page .abh-shelf.is-home.is-picks > ' . $head . '{margin-top:0;margin-bottom:0;padding-top:0;border-top:none;}'
+		. $head . ' .abh-mystuff-edit{margin-left:auto;flex:0 0 auto;align-self:center;padding:0 6px;color:#7a8f9e!important;font-size:13px;font-weight:400;line-height:1;text-decoration:none;white-space:nowrap;}'
 		. $head . ' .abh-mystuff-edit:hover,' . $head . ' .abh-mystuff-edit:focus{color:#F4C15A!important;}'
-		. $nav . '{flex:1 1 auto;justify-content:flex-start;gap:2px;margin:0;padding:0;border:0;border-radius:0;background:transparent;max-width:none;overflow:visible;}'
-		. $item . ',' . $nav . ' a:link,' . $nav . ' a:visited{display:inline-flex!important;align-items:center;justify-content:center;height:28px;padding:0 10px;border-radius:0;background:transparent!important;color:#fff!important;font-size:.78rem;font-weight:700;letter-spacing:0;line-height:1;text-transform:none;text-decoration:none;white-space:nowrap;}'
-		. $nav . ' a:hover,' . $nav . ' a:focus,' . $nav . ' a:focus-visible{color:#F4C15A!important;background:transparent!important;outline:none;}'
-		. $cur . ',' . $nav . ' a.is-current:visited,' . $nav . ' a.is-current:hover,' . $nav . ' a.is-current:focus,' . $nav . ' a.is-current:focus-visible,' . $nav . ' a[aria-current="page"]:visited,' . $nav . ' a[aria-current="page"]:hover,' . $nav . ' a[aria-current="page"]:focus,' . $nav . ' a[aria-current="page"]:focus-visible{color:#F4C15A!important;background:transparent!important;box-shadow:inset 0 -2px 0 #F4C15A;}';
+		. $nav . '{display:inline-flex!important;flex:1 1 auto;flex-wrap:nowrap;justify-content:flex-start;align-items:baseline!important;gap:28px;margin:0;padding:0;border:0;border-radius:0;background:transparent;max-width:none;overflow:visible;}'
+		. $item . ',' . $nav . ' a:link,' . $nav . ' a:visited{display:inline-flex!important;align-items:baseline;justify-content:flex-start;height:auto;padding:0 0 4px;border-radius:0;border:0;border-bottom:2px solid transparent;background:transparent!important;color:#7a8f9e!important;font-size:13px;font-weight:400;letter-spacing:0;line-height:1.2;text-transform:none;text-decoration:none;white-space:nowrap;box-shadow:none;cursor:pointer;transition:color .15s,border-color .15s;}'
+		. $nav . ' a:hover,' . $nav . ' a:focus,' . $nav . ' a:focus-visible{color:#b0c4d4!important;background:transparent!important;outline:none;}'
+		. $cur . ',' . $nav . ' a.is-current:visited,' . $nav . ' a.is-current:hover,' . $nav . ' a.is-current:focus,' . $nav . ' a.is-current:focus-visible,' . $nav . ' a[aria-current="page"]:visited,' . $nav . ' a[aria-current="page"]:hover,' . $nav . ' a[aria-current="page"]:focus,' . $nav . ' a[aria-current="page"]:focus-visible{color:#F4C15A!important;background:transparent!important;font-size:15px;font-weight:600;border-bottom-color:#F4C15A;box-shadow:none;}'
+		. '@media (max-width:700px){' . $nav . '{gap:16px;}}';
 }
 }
 
@@ -2726,7 +2731,7 @@ function abh_stack_progression_ring_markup( $count, $kind = 'stack' ) {
 	}
 	$circ   = 2 * M_PI * $r;
 	$offset = $circ * ( 1 - $progress );
-	$html   = '<svg class="' . esc_attr( $svg_class ) . '" viewBox="0 0 ' . (int) $size . ' ' . (int) $size . '" aria-hidden="true" focusable="false">';
+	$html   = '<svg class="' . esc_attr( $svg_class ) . '" viewBox="0 0 ' . (int) $size . ' ' . (int) $size . '" width="' . (int) $size . '" height="' . (int) $size . '" aria-hidden="true" focusable="false">';
 	$html  .= '<circle class="' . esc_attr( $track_cls ) . '" cx="' . esc_attr( (string) $cx ) . '" cy="' . esc_attr( (string) $cx ) . '" r="' . esc_attr( (string) $r ) . '" />';
 	$html  .= '<circle class="' . esc_attr( $fill_class ) . '" cx="' . esc_attr( (string) $cx ) . '" cy="' . esc_attr( (string) $cx ) . '" r="' . esc_attr( (string) $r ) . '" style="stroke-dasharray:' . esc_attr( (string) $circ ) . ';stroke-dashoffset:' . esc_attr( (string) $offset ) . '" />';
 	$html  .= '</svg>';
@@ -3214,6 +3219,9 @@ add_action(
 			array(),
 			null
 		);
+		wp_register_style( 'abh-stack-progression', false, array(), '1.1' );
+		wp_enqueue_style( 'abh-stack-progression' );
+		wp_add_inline_style( 'abh-stack-progression', abh_stack_progression_css() );
 	},
 	19
 );
@@ -3225,7 +3233,6 @@ add_action(
 			return;
 		}
 		$config = function_exists( 'abh_stack_progression_js_config' ) ? abh_stack_progression_js_config() : array();
-		echo '<style id="abh-stack-progression-css">' . abh_stack_progression_css() . '</style>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
 		echo '<div class="abh-stack-toast" id="abh-stack-toast" role="status" aria-live="polite"><div class="abh-stack-toast-title"></div><div class="abh-stack-toast-desc"></div></div>';
 		echo '<script id="abh-stack-progression-js">';
 		echo 'window.abhStackProgression=' . wp_json_encode( $config ) . ';';
@@ -5718,7 +5725,7 @@ add_action(
 			return;
 		}
 		$css  = 'body:not(.library-entry) #page,body:not(.library-entry) #page.site{margin-top:0!important;}';
-		$css .= 'body:not(.library-entry) #primary,body:not(.library-entry) #primary.content-area{margin-top:0!important;padding-top:0!important;}';
+		$css .= 'body:not(.library-entry) #primary,body:not(.library-entry) #primary.content-area{margin-top:0!important;padding-top:18px!important;}';
 		$css .= 'body:not(.library-entry) .entry-content,body:not(.library-entry) article{margin-top:0;padding-top:0;}';
 		$css .= '.abh-loop-nav,.abh-library-loop-nav{display:flex!important;flex-wrap:wrap;justify-content:flex-start;align-items:center;gap:.45rem 1.15rem;width:100%;margin:0 0 .85rem;padding:0;list-style:none;}';
 		$css .= function_exists( 'abh_loop_nav_cluster_css' ) ? abh_loop_nav_cluster_css() : '';
@@ -6649,9 +6656,10 @@ add_action(
     };
     window.abhConfirmShelfMove = function (from, to) {
       if (!from || !from.inLibrary) return true;
+      if (from.watched && to.queued) return true;
       function label(state) {
-        if (state.queued) return "Next Up";
         if (state.watched) return "Watched";
+        if (state.queued) return "Next Up";
         return "Someday Stack";
       }
       var a = label(from);
@@ -6817,21 +6825,27 @@ add_action(
     }, true);
   }
   function bindLibraryListing() {
-    wrap = document.querySelector(".abh-library-wrap");
-    if (!wrap || desk) return;
+    var listing = document.querySelector(".abh-library-wrap:not(.abh-mystuff-desk)");
+    if (!listing) return;
     bindQueueSort(
-      wrap.querySelector(".abh-library-grid.is-sortable"),
-      wrap.getAttribute("data-ajax"),
-      wrap.getAttribute("data-nonce")
+      listing.querySelector(".abh-library-grid.is-sortable"),
+      listing.getAttribute("data-ajax"),
+      listing.getAttribute("data-nonce")
     );
-    if (wrap.getAttribute("data-abh-actions-bound") === "1") return;
-    wrap.setAttribute("data-abh-actions-bound", "1");
-    var grid = wrap.querySelector(".abh-library-grid");
-    if (!grid) return;
-    var ajax = wrap.getAttribute("data-ajax") || "";
-    var nonce = wrap.getAttribute("data-nonce") || "";
+    if (listing.getAttribute("data-abh-actions-bound") === "1") return;
+    listing.setAttribute("data-abh-actions-bound", "1");
+    if (!listing.querySelector(".abh-library-grid")) return;
+    var ajax = listing.getAttribute("data-ajax") || "";
+    var nonce = listing.getAttribute("data-nonce") || "";
       if (!ajax || !nonce) return;
-      function post(body, btn) {
+      function inListing(el) {
+        return !!(el && listing.contains(el) && el.closest(".abh-library-grid"));
+      }
+      function dropListingTile(btn) {
+        var tile = btn && btn.closest(".movie-tile");
+        if (tile && tile.parentNode) tile.parentNode.removeChild(tile);
+      }
+      function post(body, btn, drop) {
         fetch(ajax, {
           method: "POST",
           credentials: "same-origin",
@@ -6851,18 +6865,21 @@ add_action(
             }
             return;
           }
+          if (drop) dropListingTile(btn);
           if (typeof window.abhApplyLibrarySave === "function") {
-            window.abhApplyLibrarySave(data.data, function () { window.location.reload(); });
-          } else {
+            window.abhApplyLibrarySave(data.data, function () {
+              if (!drop) window.location.reload();
+            });
+          } else if (!drop) {
             window.location.reload();
           }
         }).catch(function () {
           if (btn) btn.disabled = false;
         });
       }
-      wrap.addEventListener("click", function (e) {
+      listing.addEventListener("click", function (e) {
         var remove = e.target.closest(".abh-mystuff-remove");
-        if (remove && grid.contains(remove)) {
+        if (remove && inListing(remove)) {
           e.preventDefault();
           e.stopPropagation();
           if (remove.disabled) return;
@@ -6875,11 +6892,11 @@ add_action(
           if (remove.getAttribute("data-unqueue") === "1") rm.set("unqueue", "1");
           if (remove.getAttribute("data-someday") === "1") rm.set("someday", "1");
           if (remove.getAttribute("data-unwatch") === "1") rm.set("unwatch", "1");
-          post(rm, remove);
+          post(rm, remove, true);
           return;
         }
         var queue = e.target.closest(".abh-mystuff-queue");
-        if (queue && grid.contains(queue)) {
+        if (queue && inListing(queue)) {
           e.preventDefault();
           e.stopPropagation();
           if (queue.disabled) return;
@@ -6889,7 +6906,7 @@ add_action(
           }
           if (window.abhConfirmShelfMove) {
             var fromQ = window.abhReadTileState(queue);
-            var toQ = { inLibrary: true, queued: true, watched: false, loved: false };
+            var toQ = { inLibrary: true, queued: true, watched: fromQ.watched, loved: fromQ.loved };
             if (!window.abhConfirmShelfMove(fromQ, toQ)) return;
           }
           queue.disabled = true;
@@ -6899,12 +6916,11 @@ add_action(
           q.set("tmdb_id", queue.getAttribute("data-tmdb") || "");
           q.set("entry_id", queue.getAttribute("data-entry-id") || "");
           if (queue.hasAttribute("data-queued")) q.set("queued", queue.getAttribute("data-queued") || "0");
-          if (queue.getAttribute("data-queued") !== "0") q.set("watched", "0");
           post(q, queue);
           return;
         }
         var mark = e.target.closest(".abh-mystuff-mark-watch");
-        if (mark && grid.contains(mark)) {
+        if (mark && inListing(mark)) {
           e.preventDefault();
           e.stopPropagation();
           if (mark.disabled) return;
@@ -6914,6 +6930,10 @@ add_action(
             if (mark.hasAttribute("data-queued")) toM.queued = mark.getAttribute("data-queued") === "1";
             toM.watched = mark.getAttribute("data-watched") !== "0";
             if (toM.watched) toM.queued = false;
+            else {
+              toM.queued = false;
+              toM.loved = false;
+            }
             if (!window.abhConfirmShelfMove(fromM, toM)) return;
           }
           mark.disabled = true;
@@ -6925,11 +6945,12 @@ add_action(
           w.set("watched", mark.getAttribute("data-watched") === "0" ? "0" : "1");
           if (mark.getAttribute("data-watched") !== "0") w.set("queued", "0");
           else if (mark.hasAttribute("data-queued")) w.set("queued", mark.getAttribute("data-queued") || "0");
-          post(w, mark);
+          var leaveSaw = mark.getAttribute("data-watched") === "0" && /(?:^|[?&])watched=1(?:&|$)/.test(location.search);
+          post(w, mark, leaveSaw);
           return;
         }
         var heart = e.target.closest(".abh-heart-watched");
-        if (heart && grid.contains(heart)) {
+        if (heart && inListing(heart)) {
           e.preventDefault();
           e.stopPropagation();
           if (typeof e.stopImmediatePropagation === "function") e.stopImmediatePropagation();
@@ -6951,8 +6972,8 @@ add_action(
       });
   }
   window.abhBindLibraryListing = bindLibraryListing;
+  bindLibraryListing();
   if (!desk) {
-    bindLibraryListing();
     return;
   }
   var calScroll = desk.querySelector(".abh-mystuff-cal-scroll");
@@ -7315,14 +7336,13 @@ add_action(
         }
         if (window.abhConfirmShelfMove) {
           var fromQ = window.abhReadTileState(hoverBtn);
-          var toQ = { inLibrary: true, queued: true, watched: false, loved: false };
+          var toQ = { inLibrary: true, queued: true, watched: fromQ.watched, loved: fromQ.loved };
           if (!window.abhConfirmShelfMove(fromQ, toQ)) return;
         }
         hoverBody.set("action", "abh_save_library");
         hoverBody.set("entry_id", hoverBtn.getAttribute("data-entry-id") || "");
         hoverBody.set("tmdb_id", hoverBtn.getAttribute("data-tmdb") || "");
         if (hoverBtn.hasAttribute("data-queued")) hoverBody.set("queued", hoverBtn.getAttribute("data-queued") || "0");
-        if (hoverBtn.getAttribute("data-queued") !== "0") hoverBody.set("watched", "0");
       } else if (hoverBtn.classList.contains("abh-mystuff-remove")) {
         if (hoverBtn.getAttribute("data-confirm-delete") === "1" && !window.confirm("Remove this movie from your library?")) return;
         hoverBody.set("action", "abh_remove_from_library");
@@ -7458,10 +7478,6 @@ add_action(
           toS.watched = false;
         } else if (savePick.hasAttribute("data-queued")) {
           toS.queued = savePick.getAttribute("data-queued") === "1";
-          if (toS.queued) {
-            toS.watched = false;
-            toS.loved = false;
-          }
         }
         if (!window.abhConfirmShelfMove(fromS, toS)) return;
       }
@@ -7476,8 +7492,6 @@ add_action(
       if (savePick.classList.contains("abh-taste-someday")) {
         body.set("watched", "0");
         body.set("queued", "0");
-      } else if (savePick.getAttribute("data-queued") !== "0") {
-        body.set("watched", "0");
       }
       var saveLog = (saveTile && window.abhPicksLogAction)
         ? window.abhPicksLogAction("someday", saveTile.getAttribute("data-movie-id") || "", savePick.getAttribute("data-tmdb") || "", ajax, nonce, [].indexOf.call(desk.querySelectorAll(".abh-taste-grid .abh-taste-tile"), saveTile))

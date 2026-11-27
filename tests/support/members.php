@@ -91,6 +91,39 @@ if ( $action === 'reset' ) {
 	return;
 }
 
+if ( $action === 'pinboard-dump' ) {
+	$login   = abh_test_env_text( 'ABH_TEST_LOGIN', 'abhplay1' );
+	$user_id = abh_test_member_by_login( $login );
+	if ( $user_id < 1 ) {
+		echo "\nABH_JSON:" . wp_json_encode( array( 'error' => 'No member ' . $login ) ) . "\n";
+		return;
+	}
+	$raw   = get_user_meta( $user_id, 'abh_profile_collage', true );
+	$meta  = function_exists( 'abh_profile_collage_meta_decode' ) ? abh_profile_collage_meta_decode( $raw ) : array();
+	$pins  = function_exists( 'abh_profile_collage_read' ) ? abh_profile_collage_read( $user_id ) : array();
+	$placed = 0;
+	$layout = array();
+	foreach ( $pins as $pin ) {
+		if ( ! empty( $pin['placed'] ) ) {
+			$placed++;
+			$layout[] = ( isset( $pin['id'] ) ? $pin['id'] : '' ) . ':' . ( isset( $pin['x'] ) ? $pin['x'] : '' ) . ':' . ( isset( $pin['y'] ) ? $pin['y'] : '' );
+		}
+	}
+	echo "\nABH_JSON:" . wp_json_encode(
+		array(
+			'has_saved' => function_exists( 'abh_profile_collage_has_saved' ) ? abh_profile_collage_has_saved( $user_id ) : false,
+			'is_auto'   => function_exists( 'abh_profile_collage_is_auto' ) ? abh_profile_collage_is_auto( $user_id ) : false,
+			'auto'      => isset( $meta['auto'] ) ? (int) $meta['auto'] : null,
+			'auto_full' => isset( $meta['auto_full'] ) ? (int) $meta['auto_full'] : null,
+			'board_h'   => isset( $meta['board_h'] ) ? (float) $meta['board_h'] : null,
+			'pins'      => count( $pins ),
+			'placed'    => $placed,
+			'layout'    => implode( '|', $layout ),
+		)
+	) . "\n";
+	return;
+}
+
 function abh_test_env_int( $name, $fallback ) {
 	$raw = getenv( $name );
 	if ( $raw === false || trim( (string) $raw ) === '' ) {
@@ -141,6 +174,7 @@ if ( $action === 'library-seed' ) {
 	}
 	$want    = abh_test_env_int( 'ABH_ROWS', 2 );
 	$watched = abh_test_env_int( 'ABH_WATCHED', 0 );
+	$undated = abh_test_env_int( 'ABH_WATCHED_UNDATED', 0 );
 	$queued  = abh_test_env_int( 'ABH_QUEUED', 0 );
 	$someday = abh_test_env_int( 'ABH_SOMEDAY', 0 );
 	$rating  = abh_test_env_int( 'ABH_RATING', 0 );
@@ -157,15 +191,15 @@ if ( $action === 'library-seed' ) {
 			'rating'  => $rating,
 		);
 		if ( $queued && ! $watched ) {
-			// Next up is a queued, unwatched row, which is the only state the
-			// four-film cap counts. A plain save lands on Someday Stack instead.
+			// Seed Next Up as queued. A plain save with watched=0 lands on
+			// Someday Stack instead; watched films may also be queued.
 			$data['watched'] = null;
 			$data['queued']  = 1;
 		}
 		if ( $notes !== '' ) {
 			$data['notes'] = $notes . ' ' . ( count( $made ) + 1 );
 		}
-		if ( $watched ) {
+		if ( $watched && count( $made ) >= $undated ) {
 			$data['watched_at'] = $dates[ count( $made ) % count( $dates ) ];
 		}
 		$saved = abh_library_save( $user_id, $data );
@@ -546,7 +580,15 @@ if ( $action === 'collage-seed' ) {
 			// letting the unique key answer with a database error.
 			$saved = function_exists( 'abh_library_get_by_tmdb' ) ? abh_library_get_by_tmdb( $user_id, $tmdb ) : null;
 			if ( ! $saved ) {
-				$saved = abh_library_save( $user_id, array( 'tmdb_id' => $tmdb, 'watched' => 1, 'watched_at' => '2024-05-04' ) );
+				$saved = abh_library_save(
+					$user_id,
+					array(
+						'tmdb_id'             => $tmdb,
+						'watched'             => 1,
+						'watched_at'          => '2024-05-04',
+						'skip_pinboard_auto'  => 1,
+					)
+				);
 			}
 			if ( $saved && ! is_wp_error( $saved ) ) {
 				$library[] = $tmdb;

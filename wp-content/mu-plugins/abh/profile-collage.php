@@ -48,9 +48,11 @@ function abh_profile_collage_meta_decode( $raw ) {
 	}
 	if ( ! is_array( $raw ) ) {
 		return array(
-			'pins'    => array(),
-			'frame_y' => 0.0,
-			'board_h' => abh_profile_collage_cover_h_pct(),
+			'pins'      => array(),
+			'frame_y'   => 0.0,
+			'board_h'   => abh_profile_collage_cover_h_pct(),
+			'auto'      => 1,
+			'auto_full' => 0,
 		);
 	}
 	$legacy = ! array_key_exists( 'board_h', $raw );
@@ -65,10 +67,13 @@ function abh_profile_collage_meta_decode( $raw ) {
 		$legacy  = true;
 	}
 	$board_h = abh_profile_collage_clamp_board_h( $board_h, $legacy );
+	$auto    = array_key_exists( 'auto', $raw ) ? ( ! empty( $raw['auto'] ) ? 1 : 0 ) : 0;
 	return array(
-		'pins'    => $pins,
-		'frame_y' => abh_profile_collage_clamp_frame_y( $frame_y, $board_h ),
-		'board_h' => $board_h,
+		'pins'      => $pins,
+		'frame_y'   => abh_profile_collage_clamp_frame_y( $frame_y, $board_h ),
+		'board_h'   => $board_h,
+		'auto'      => $auto,
+		'auto_full' => ! empty( $raw['auto_full'] ) ? 1 : 0,
 	);
 }
 
@@ -143,11 +148,12 @@ function abh_profile_collage_view_h( $pins, $board_h, $mode = 'page', $frame_y =
 	return max( 8, min( $board_h, round( $view_h, 3 ) ) );
 }
 
-function abh_profile_collage_write( $user_id, $pins, $frame_y = null, $board_h = null ) {
+function abh_profile_collage_write( $user_id, $pins, $frame_y = null, $board_h = null, $flags = array() ) {
 	$user_id = (int) $user_id;
 	if ( $user_id < 1 ) {
 		return array();
 	}
+	$prev = abh_profile_collage_meta_decode( get_user_meta( $user_id, ABH_PROFILE_COLLAGE_META, true ) );
 	$pins = abh_profile_collage_normalize( $pins );
 	if ( $board_h === null ) {
 		$board_h = abh_profile_collage_board_h( $user_id );
@@ -156,14 +162,21 @@ function abh_profile_collage_write( $user_id, $pins, $frame_y = null, $board_h =
 	if ( $frame_y === null ) {
 		$frame_y = abh_profile_collage_frame_y( $user_id );
 	}
+	$flags     = is_array( $flags ) ? $flags : array();
+	$auto      = array_key_exists( 'auto', $flags ) ? ( ! empty( $flags['auto'] ) ? 1 : 0 ) : 0;
+	$auto_full = array_key_exists( 'auto_full', $flags )
+		? ( ! empty( $flags['auto_full'] ) ? 1 : 0 )
+		: (int) $prev['auto_full'];
 	update_user_meta(
 		$user_id,
 		ABH_PROFILE_COLLAGE_META,
 		wp_json_encode(
 			array(
-				'pins'    => $pins,
-				'frame_y' => abh_profile_collage_clamp_frame_y( $frame_y, $board_h ),
-				'board_h' => $board_h,
+				'pins'      => $pins,
+				'frame_y'   => abh_profile_collage_clamp_frame_y( $frame_y, $board_h ),
+				'board_h'   => $board_h,
+				'auto'      => $auto,
+				'auto_full' => $auto_full,
 			)
 		)
 	);
@@ -173,6 +186,18 @@ function abh_profile_collage_write( $user_id, $pins, $frame_y = null, $board_h =
 function abh_profile_collage_has_saved( $user_id ) {
 	$raw = get_user_meta( (int) $user_id, ABH_PROFILE_COLLAGE_META, true );
 	return $raw !== '' && $raw !== false && $raw !== null;
+}
+
+function abh_profile_collage_is_auto( $user_id ) {
+	$user_id = (int) $user_id;
+	if ( $user_id < 1 ) {
+		return false;
+	}
+	if ( ! abh_profile_collage_has_saved( $user_id ) ) {
+		return true;
+	}
+	$meta = abh_profile_collage_meta_decode( get_user_meta( $user_id, ABH_PROFILE_COLLAGE_META, true ) );
+	return ! empty( $meta['auto'] ) && empty( $meta['auto_full'] );
 }
 
 function abh_profile_collage_movie_stills( $post_id, $limit = 2 ) {
@@ -252,28 +277,33 @@ function abh_profile_collage_library_images( $user_id, $still_limit = 6, $movie_
 	foreach ( $queries as $query ) {
 		$data = abh_library_query( $query );
 		foreach ( isset( $data['items'] ) ? $data['items'] : array() as $row ) {
-			$tmdb   = isset( $row['tmdb_id'] ) ? (string) $row['tmdb_id'] : '';
-			$poster = isset( $row['poster'] ) ? abh_profile_collage_src_ok( $row['poster'] ) : '';
-			if ( $poster !== '' && empty( $seen[ $poster ] ) ) {
-				$seen[ $poster ] = true;
-				$out[]           = array(
-					'tmdb_id' => $tmdb,
-					'src'     => $poster,
-					'kind'    => 'poster',
-				);
-			}
+			$tmdb    = isset( $row['tmdb_id'] ) ? (string) $row['tmdb_id'] : '';
 			$post_id = isset( $row['movie_post_id'] ) ? (int) $row['movie_post_id'] : 0;
 			if ( $post_id < 1 && isset( $row['post_id'] ) ) {
 				$post_id = (int) $row['post_id'];
 			}
+			$got = false;
 			foreach ( abh_profile_collage_movie_stills( $post_id, $still_limit ) as $still ) {
 				if ( ! empty( $seen[ $still ] ) ) {
 					continue;
 				}
 				$seen[ $still ] = true;
+				$got            = true;
 				$out[]          = array(
 					'tmdb_id' => $tmdb,
 					'src'     => $still,
+					'kind'    => 'still',
+				);
+			}
+			if ( $got || $post_id < 1 ) {
+				continue;
+			}
+			$back = abh_profile_collage_src_ok( get_post_meta( $post_id, 'cf_backdrop_url', true ) );
+			if ( $back !== '' && empty( $seen[ $back ] ) ) {
+				$seen[ $back ] = true;
+				$out[]         = array(
+					'tmdb_id' => $tmdb,
+					'src'     => $back,
 					'kind'    => 'still',
 				);
 			}
@@ -474,27 +504,28 @@ function abh_profile_collage_random_board( $user_id, $pins = null ) {
 		if ( ! is_array( $item ) || empty( $item['src'] ) ) {
 			continue;
 		}
-		$kind = ! empty( $item['kind'] ) ? $item['kind'] : 'poster';
-		$key  = $kind === 'poster' && ! empty( $item['tmdb_id'] ) ? 'poster:' . $item['tmdb_id'] : $item['src'];
-		if ( isset( $used[ $item['src'] ] ) || isset( $used[ $key ] ) ) {
+		$kind = ! empty( $item['kind'] ) && $item['kind'] === 'still' ? 'still' : '';
+		if ( $kind !== 'still' ) {
+			continue;
+		}
+		if ( isset( $used[ $item['src'] ] ) ) {
 			continue;
 		}
 		$used[ $item['src'] ] = true;
-		$used[ $key ]         = true;
 		$added[]              = array(
 			'id'      => 'pin' . substr( sha1( $item['src'] . wp_rand() ), 0, 10 ),
 			'tmdb_id' => isset( $item['tmdb_id'] ) ? $item['tmdb_id'] : '',
 			'src'     => $item['src'],
-			'kind'    => $kind,
+			'kind'    => 'still',
 			'placed'  => 0,
 			'x'       => 6,
 			'y'       => 6,
-			'w'       => $kind === 'still' ? 18 : 14,
+			'w'       => 18,
 			'z'       => 1,
 		);
 	}
 	if ( ! $added ) {
-		return new WP_Error( 'abh_collage', 'No unused library stills or posters left to add.' );
+		return new WP_Error( 'abh_collage', 'No unused library stills left to add.' );
 	}
 	return $added;
 }
@@ -504,11 +535,396 @@ function abh_profile_collage_for_user( $user_id, $persist = false ) {
 	if ( abh_profile_collage_has_saved( $user_id ) ) {
 		return abh_profile_collage_read( $user_id );
 	}
-	$pins = abh_profile_collage_default( $user_id );
-	if ( $persist && $pins ) {
-		return abh_profile_collage_write( $user_id, $pins );
+	return array();
+}
+
+function abh_profile_collage_auto_max_h() {
+	return abh_profile_collage_letter_h_pct();
+}
+
+function abh_profile_collage_overlap_area( $a, $b ) {
+	$x1 = max( $a['x'], $b['x'] );
+	$y1 = max( $a['y'], $b['y'] );
+	$x2 = min( $a['x'] + $a['w'], $b['x'] + $b['w'] );
+	$y2 = min( $a['y'] + $a['h'], $b['y'] + $b['h'] );
+	if ( $x2 <= $x1 || $y2 <= $y1 ) {
+		return 0.0;
 	}
-	return $pins;
+	return ( $x2 - $x1 ) * ( $y2 - $y1 );
+}
+
+function abh_profile_collage_clip_boxes( $a, $b ) {
+	$x1 = max( $a['x'], $b['x'] );
+	$y1 = max( $a['y'], $b['y'] );
+	$x2 = min( $a['x'] + $a['w'], $b['x'] + $b['w'] );
+	$y2 = min( $a['y'] + $a['h'], $b['y'] + $b['h'] );
+	if ( $x2 <= $x1 || $y2 <= $y1 ) {
+		return null;
+	}
+	return array(
+		'x' => $x1,
+		'y' => $y1,
+		'w' => $x2 - $x1,
+		'h' => $y2 - $y1,
+	);
+}
+
+function abh_profile_collage_union_area( $rects ) {
+	if ( ! $rects ) {
+		return 0.0;
+	}
+	$xs = array();
+	foreach ( $rects as $r ) {
+		$xs[] = $r['x'];
+		$xs[] = $r['x'] + $r['w'];
+	}
+	sort( $xs, SORT_NUMERIC );
+	$area = 0.0;
+	$n    = count( $xs );
+	for ( $i = 0; $i < $n - 1; $i++ ) {
+		$left  = $xs[ $i ];
+		$right = $xs[ $i + 1 ];
+		if ( $right - $left < 0.001 ) {
+			continue;
+		}
+		$segs = array();
+		foreach ( $rects as $r ) {
+			if ( $r['x'] < $right && $r['x'] + $r['w'] > $left ) {
+				$segs[] = array( 'y' => $r['y'], 'b' => $r['y'] + $r['h'] );
+			}
+		}
+		if ( ! $segs ) {
+			continue;
+		}
+		usort(
+			$segs,
+			function ( $a, $b ) {
+				return $a['y'] <=> $b['y'];
+			}
+		);
+		$y0 = $segs[0]['y'];
+		$y1 = $segs[0]['b'];
+		$m  = count( $segs );
+		for ( $j = 1; $j < $m; $j++ ) {
+			if ( $segs[ $j ]['y'] > $y1 ) {
+				$area += ( $right - $left ) * ( $y1 - $y0 );
+				$y0    = $segs[ $j ]['y'];
+				$y1    = $segs[ $j ]['b'];
+			} elseif ( $segs[ $j ]['b'] > $y1 ) {
+				$y1 = $segs[ $j ]['b'];
+			}
+		}
+		$area += ( $right - $left ) * ( $y1 - $y0 );
+	}
+	return $area;
+}
+
+function abh_profile_collage_covered_fraction( $box, $others ) {
+	$area = $box['w'] * $box['h'];
+	if ( $area <= 0.001 ) {
+		return 1.0;
+	}
+	$clips = array();
+	foreach ( $others as $other ) {
+		$clip = abh_profile_collage_clip_boxes( $box, $other );
+		if ( $clip ) {
+			$clips[] = $clip;
+		}
+	}
+	return abh_profile_collage_union_area( $clips ) / $area;
+}
+
+function abh_profile_collage_box_conflicts( $rect, $others ) {
+	$cover_max = 0.33;
+	if ( abh_profile_collage_covered_fraction( $rect, $others ) > $cover_max ) {
+		return true;
+	}
+	foreach ( $others as $i => $other ) {
+		if ( abh_profile_collage_overlap_area( $rect, $other ) <= 0 ) {
+			continue;
+		}
+		$covers = array( $rect );
+		foreach ( $others as $j => $rest ) {
+			if ( $j !== $i ) {
+				$covers[] = $rest;
+			}
+		}
+		if ( abh_profile_collage_covered_fraction( $other, $covers ) > $cover_max ) {
+			return true;
+		}
+	}
+	return false;
+}
+
+function abh_profile_collage_kind_box( $kind, $x, $y, $w, $board_h ) {
+	$pin = array(
+		'kind' => $kind === 'still' ? 'still' : 'poster',
+		'w'    => $w,
+		'x'    => $x,
+		'y'    => $y,
+	);
+	return array(
+		'x' => (float) $x,
+		'y' => (float) $y,
+		'w' => (float) $w,
+		'h' => abh_profile_collage_pin_h_pct( $pin, $board_h ),
+	);
+}
+
+function abh_profile_collage_banner_bottom_pct( $board_h ) {
+	$board_h = (float) $board_h;
+	$cover   = abh_profile_collage_cover_h_pct();
+	if ( $board_h <= 0 ) {
+		return 100.0;
+	}
+	return min( 100.0, ( $cover / $board_h ) * 100.0 );
+}
+
+function abh_profile_collage_scan_auto_slots( $kind, $others, $w, $board_h, $region ) {
+	$probe = abh_profile_collage_kind_box( $kind, 0, 0, $w, $board_h );
+	$banner = abh_profile_collage_banner_bottom_pct( $board_h );
+	$y_min  = 2.0;
+	$y_max  = 98.0 - $probe['h'];
+	if ( $region === 'banner' ) {
+		$y_max = min( $y_max, $banner - $probe['h'] );
+	} elseif ( $region === 'below' ) {
+		$y_min = max( $y_min, $banner );
+	}
+	if ( $y_max < $y_min ) {
+		return array();
+	}
+	$found = array();
+	for ( $y = $y_min; $y <= $y_max; $y += 3 ) {
+		for ( $x = 2.0; $x <= 98.0 - $probe['w']; $x += 3 ) {
+			$rect = abh_profile_collage_kind_box( $kind, $x, $y, $w, $board_h );
+			if ( $region === 'banner' && $rect['y'] + $rect['h'] > $banner + 0.2 ) {
+				continue;
+			}
+			if ( $region === 'below' && $rect['y'] < $banner - 0.2 ) {
+				continue;
+			}
+			if ( $rect['x'] < 0.5 || $rect['y'] < 0.5 || $rect['x'] + $rect['w'] > 99.5 || $rect['y'] + $rect['h'] > 99.5 ) {
+				continue;
+			}
+			if ( abh_profile_collage_box_conflicts( $rect, $others ) ) {
+				continue;
+			}
+			$found[] = array(
+				'x' => $x,
+				'y' => $y,
+				'w' => $w,
+			);
+		}
+	}
+	return $found;
+}
+
+function abh_profile_collage_jitter_auto_slot( $kind, $others, $slot, $board_h, $region ) {
+	if ( ! $slot ) {
+		return null;
+	}
+	for ( $n = 0; $n < 8; $n++ ) {
+		$x    = $slot['x'] + ( ( wp_rand( 0, 1000 ) / 1000 ) - 0.5 ) * 8;
+		$y    = $slot['y'] + ( ( wp_rand( 0, 1000 ) / 1000 ) - 0.5 ) * 8;
+		$rect = abh_profile_collage_kind_box( $kind, $x, $y, $slot['w'], $board_h );
+		$banner = abh_profile_collage_banner_bottom_pct( $board_h );
+		if ( $rect['x'] < 0.5 || $rect['y'] < 0.5 || $rect['x'] + $rect['w'] > 99.5 || $rect['y'] + $rect['h'] > 99.5 ) {
+			continue;
+		}
+		if ( $region === 'banner' && $rect['y'] + $rect['h'] > $banner + 0.2 ) {
+			continue;
+		}
+		if ( $region === 'below' && $rect['y'] < $banner - 0.2 ) {
+			continue;
+		}
+		if ( ! abh_profile_collage_box_conflicts( $rect, $others ) ) {
+			return array(
+				'x' => $x,
+				'y' => $y,
+				'w' => $slot['w'],
+			);
+		}
+	}
+	return $slot;
+}
+
+function abh_profile_collage_grow_auto_board( &$pins, &$others, &$board_h, $probe_h ) {
+	$max    = abh_profile_collage_auto_max_h();
+	$next_h = $board_h * ( 1 + max( $probe_h + 6, 10 ) / 100 );
+	$next_h = min( $max, abh_profile_collage_clamp_board_h( $next_h ) );
+	if ( $next_h <= $board_h + 0.05 ) {
+		return false;
+	}
+	$scale    = $board_h / $next_h;
+	$board_h  = $next_h;
+	foreach ( $pins as $i => $pin ) {
+		if ( empty( $pin['placed'] ) ) {
+			continue;
+		}
+		$pins[ $i ]['y'] = round( (float) $pin['y'] * $scale, 2 );
+	}
+	foreach ( $others as $i => $box ) {
+		$others[ $i ]['y'] *= $scale;
+		$others[ $i ]['h'] *= $scale;
+	}
+	return true;
+}
+
+function abh_profile_collage_find_auto_slot( $kind, &$pins, &$others, &$board_h, $w ) {
+	$probe = abh_profile_collage_kind_box( $kind, 0, 0, $w, $board_h );
+	$order = array( 'banner', 'below', 'any' );
+	for ( $tries = 0; $tries < 16; $tries++ ) {
+		foreach ( $order as $region ) {
+			$found = abh_profile_collage_scan_auto_slots( $kind, $others, $w, $board_h, $region );
+			if ( $found ) {
+				$slot = $found[ wp_rand( 0, count( $found ) - 1 ) ];
+				return abh_profile_collage_jitter_auto_slot( $kind, $others, $slot, $board_h, $region );
+			}
+		}
+		if ( ! abh_profile_collage_grow_auto_board( $pins, $others, $board_h, $probe['h'] ) ) {
+			return null;
+		}
+		$probe = abh_profile_collage_kind_box( $kind, 0, 0, $w, $board_h );
+	}
+	return null;
+}
+
+function abh_profile_collage_movie_auto_images( $user_id, $row ) {
+	$user_id = (int) $user_id;
+	$row     = is_array( $row ) ? $row : array();
+	if ( $user_id > 0 && function_exists( 'abh_library_enrich' ) ) {
+		$row = abh_library_enrich( $row );
+	}
+	$tmdb = isset( $row['tmdb_id'] ) ? (string) $row['tmdb_id'] : '';
+	$tmdb = function_exists( 'abh_normalize_tmdb_id' ) ? abh_normalize_tmdb_id( $tmdb ) : preg_replace( '/[^0-9]/', '', $tmdb );
+	$post_id = isset( $row['movie_post_id'] ) ? (int) $row['movie_post_id'] : 0;
+	if ( $post_id < 1 && isset( $row['post_id'] ) ) {
+		$post_id = (int) $row['post_id'];
+	}
+	if ( $post_id < 1 && $tmdb !== '' && function_exists( 'abh_movie_post_id_from_tmdb' ) ) {
+		$post_id = (int) abh_movie_post_id_from_tmdb( $tmdb );
+	}
+	$out = array();
+	foreach ( abh_profile_collage_movie_stills( $post_id, 8 ) as $still ) {
+		$out[] = array(
+			'tmdb_id' => $tmdb,
+			'src'     => $still,
+			'kind'    => 'still',
+		);
+	}
+	if ( ! $out && $post_id ) {
+		$back = abh_profile_collage_src_ok( get_post_meta( $post_id, 'cf_backdrop_url', true ) );
+		if ( $back !== '' ) {
+			$out[] = array(
+				'tmdb_id' => $tmdb,
+				'src'     => $back,
+				'kind'    => 'still',
+			);
+		}
+	}
+	return $out;
+}
+
+function abh_profile_collage_auto_from_movie( $user_id, $row ) {
+	$user_id = (int) $user_id;
+	if ( $user_id < 1 || ! abh_profile_collage_enabled() || ! abh_profile_collage_is_auto( $user_id ) ) {
+		return false;
+	}
+	$images = abh_profile_collage_movie_auto_images( $user_id, $row );
+	if ( ! $images ) {
+		return false;
+	}
+	$stills = array();
+	foreach ( $images as $item ) {
+		if ( is_array( $item ) && ! empty( $item['src'] ) && ( empty( $item['kind'] ) || $item['kind'] === 'still' ) ) {
+			$stills[] = $item;
+		}
+	}
+	if ( ! $stills ) {
+		return false;
+	}
+	shuffle( $stills );
+	$images = $stills;
+	$meta    = abh_profile_collage_meta_decode( get_user_meta( $user_id, ABH_PROFILE_COLLAGE_META, true ) );
+	$pins    = abh_profile_collage_has_saved( $user_id ) ? abh_profile_collage_read( $user_id ) : array();
+	$board_h = abh_profile_collage_has_saved( $user_id ) ? (float) $meta['board_h'] : abh_profile_collage_cover_h_pct();
+	$frame_y = abh_profile_collage_has_saved( $user_id ) ? (float) $meta['frame_y'] : 0.0;
+	$used    = array();
+	$z       = 1;
+	$others  = array();
+	foreach ( $pins as $pin ) {
+		if ( ! empty( $pin['src'] ) ) {
+			$used[ $pin['src'] ] = true;
+		}
+		if ( ! empty( $pin['tmdb_id'] ) && ( empty( $pin['kind'] ) || $pin['kind'] === 'poster' ) ) {
+			$used[ 'poster:' . $pin['tmdb_id'] ] = true;
+		}
+		if ( ! empty( $pin['placed'] ) ) {
+			$others[] = abh_profile_collage_kind_box( $pin['kind'], $pin['x'], $pin['y'], $pin['w'], $board_h );
+			if ( (int) $pin['z'] > $z ) {
+				$z = (int) $pin['z'];
+			}
+		}
+	}
+	$take = 0;
+	$full = false;
+	foreach ( $images as $item ) {
+		if ( $take >= 2 ) {
+			break;
+		}
+		if ( count( $pins ) >= ABH_PROFILE_COLLAGE_CAP ) {
+			$full = true;
+			break;
+		}
+		if ( ! is_array( $item ) || empty( $item['src'] ) ) {
+			continue;
+		}
+		$kind = ! empty( $item['kind'] ) && $item['kind'] === 'still' ? 'still' : 'poster';
+		$key  = $kind === 'poster' && ! empty( $item['tmdb_id'] ) ? 'poster:' . $item['tmdb_id'] : $item['src'];
+		if ( isset( $used[ $item['src'] ] ) || isset( $used[ $key ] ) ) {
+			continue;
+		}
+		$w    = $kind === 'still' ? wp_rand( 18, 28 ) : wp_rand( 14, 20 );
+		$slot = abh_profile_collage_find_auto_slot( $kind, $pins, $others, $board_h, $w );
+		if ( ! $slot ) {
+			$full = true;
+			break;
+		}
+		$z++;
+		$used[ $item['src'] ] = true;
+		$used[ $key ]         = true;
+		$pin                  = array(
+			'id'      => 'pin' . substr( sha1( $item['src'] . wp_rand() ), 0, 10 ),
+			'tmdb_id' => isset( $item['tmdb_id'] ) ? $item['tmdb_id'] : '',
+			'src'     => $item['src'],
+			'kind'    => $kind,
+			'placed'  => 1,
+			'x'       => round( (float) $slot['x'], 2 ),
+			'y'       => round( (float) $slot['y'], 2 ),
+			'w'       => (float) $slot['w'],
+			'z'       => $z,
+		);
+		$pins[]   = $pin;
+		$others[] = abh_profile_collage_kind_box( $kind, $pin['x'], $pin['y'], $pin['w'], $board_h );
+		$take++;
+	}
+	if ( $take < 1 && ! $full ) {
+		return false;
+	}
+	if ( $take < 1 && $full && ! abh_profile_collage_has_saved( $user_id ) ) {
+		return false;
+	}
+	abh_profile_collage_write(
+		$user_id,
+		$pins,
+		$frame_y,
+		$board_h,
+		array(
+			'auto'      => 1,
+			'auto_full' => $full ? 1 : 0,
+		)
+	);
+	return $take > 0;
 }
 
 function abh_profile_collage_src_ok( $url ) {
@@ -769,7 +1185,8 @@ function abh_library_pins_markup() {
 		return '';
 	}
 	$edit = function_exists( 'abh_library_is_pinboard_edit' ) && abh_library_is_pinboard_edit();
-	$html  = '<div class="abh-library-pins' . ( $edit ? ' is-editing' : ' is-page' ) . '">';
+	$view = function_exists( 'abh_library_pinboard_url' ) ? abh_library_pinboard_url() : home_url( '/library/?tab=pinboard' );
+	$html  = '<div class="abh-library-pins' . ( $edit ? ' is-editing' : ' is-page' ) . '"' . ( $edit ? ' data-view-url="' . esc_url( $view ) . '"' : '' ) . '>';
 	if ( $edit ) {
 		$html .= '<div class="abh-pinboard-toolbar">';
 		$html .= '<button type="button" class="abh-profile-collage-undo" hidden aria-label="Undo" title="Undo">';
@@ -779,6 +1196,7 @@ function abh_library_pins_markup() {
 		$html .= '<button type="button" class="abh-profile-collage-add-all" hidden>Add all</button>';
 		$html .= '<button type="button" class="abh-profile-collage-shuffle" hidden>Shuffle</button>';
 		$html .= '<button type="button" class="abh-profile-collage-clear">Clear</button>';
+		$html .= '<button type="button" class="abh-profile-collage-save">Save</button>';
 		$html .= '</div>';
 	}
 	if ( $edit ) {
@@ -1630,15 +2048,40 @@ add_action(
       clearBoardLocal();
     });
   }
+  var saveBtn = pinsRoot.querySelector(".abh-profile-collage-save");
+  if (saveBtn) {
+    saveBtn.addEventListener("click", function () {
+      saveBtn.disabled = true;
+      saveBoard().catch(function () { return null; }).then(function (res) {
+        if (!finishSave(res)) saveBtn.disabled = false;
+      });
+    });
+  }
 
   var profileForm = document.querySelector(".abh-profile-library-bit form.abh-profile-form");
+  function finishSave(res) {
+    if (res && res.success === false) {
+      collageNotice((res.data && (res.data.message || res.data.html)) || "Could not save.");
+      return false;
+    }
+    if (profileForm) {
+      HTMLFormElement.prototype.submit.call(profileForm);
+      return true;
+    }
+    var view = pinsRoot.getAttribute("data-view-url") || "";
+    if (view) {
+      window.location.href = view;
+      return true;
+    }
+    return false;
+  }
   if (profileForm) {
     profileForm.addEventListener("submit", function (e) {
       e.preventDefault();
       var btn = profileForm.querySelector(".abh-profile-save");
       if (btn) btn.disabled = true;
-      saveBoard().catch(function () { return null; }).then(function () {
-        HTMLFormElement.prototype.submit.call(profileForm);
+      saveBoard().catch(function () { return null; }).then(function (res) {
+        if (!finishSave(res) && btn) btn.disabled = false;
       });
     });
     var preview = profileForm.querySelector(".abh-profile-view-link");

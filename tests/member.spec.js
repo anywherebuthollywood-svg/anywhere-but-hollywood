@@ -844,8 +844,13 @@ test.describe('member', () => {
     await expect(watchedAgain).toBeVisible({ timeout: 15000 });
     const watchedActions = await hoverTileActions(watchedAgain);
     await expect(watchedActions.locator('.abh-icon-btn')).toHaveCount(4);
-    page.once('dialog', (dialog) => dialog.accept());
+    const moveDialogs = [];
+    page.on('dialog', async (dialog) => {
+      moveDialogs.push(dialog.message());
+      await dialog.dismiss();
+    });
     await watchedActions.getByRole('button', { name: 'Next Up', exact: true }).click();
+    expect(moveDialogs).toEqual([]);
     const queuedTile = page.locator('.movie-tile').filter({ hasText: title });
     await expect(queuedTile.locator('button.abh-mystuff-queue')).toHaveClass(/abh-icon-btn-active/, { timeout: 15_000 });
     const queuedActions = await hoverTileActions(queuedTile);
@@ -857,6 +862,25 @@ test.describe('member', () => {
     await expect(nextUpModalTapes(page).filter({ has: page.getByAltText(title, { exact: false }) })).toBeVisible({ timeout: 15000 });
     await page.goto('/library/?watched=1');
     await expect(page.locator('.movie-tile').filter({ hasText: title })).toBeVisible();
+  });
+
+  test('Someday on Saw it takes the film off Saw it', async ({ page }) => {
+    const seeded = wp('library-seed', { ABH_ROWS: 2, ABH_WATCHED: 1, ABH_WATCHED_UNDATED: 1 });
+    const title = seeded.rows[0].title;
+    await signIn(page, MEMBER);
+    await page.goto('/library/?watched=1');
+    await expect(page.locator('.abh-library-split-title')).toHaveText('No watch date');
+    await expect(page.locator('.abh-library-grid')).toHaveCount(2);
+    const tile = page.locator('.abh-library-grid .movie-tile').filter({ hasText: title });
+    await expect(tile).toBeVisible();
+    const actions = await hoverTileActions(tile);
+    page.once('dialog', (dialog) => dialog.accept());
+    await actions.getByRole('button', { name: 'Someday', exact: true }).click();
+    await expect(tile).toHaveCount(0, { timeout: 15_000 });
+    await page.goto('/library/?unwatched=1');
+    await expect(page.locator('.abh-library-grid .movie-tile').filter({ hasText: title })).toBeVisible();
+    await page.goto('/library/?watched=1');
+    await expect(page.locator('.abh-library-grid .movie-tile').filter({ hasText: title })).toHaveCount(0);
   });
 
   test('the Watched row can drop a film from the library', async ({ page }) => {
@@ -1086,7 +1110,7 @@ test.describe('member', () => {
 
     await journal.getByRole('button', { name: 'Next Up', exact: true }).click();
     await expect(journal.locator('.abh-mystuff-queue')).toHaveClass(/abh-icon-btn-active/, { timeout: 15_000 });
-    await expect(journal.getByRole('button', { name: 'Saw it', exact: true })).not.toHaveClass(/abh-icon-btn-active/);
+    await expect(journal.getByRole('button', { name: 'Saw it', exact: true })).toHaveClass(/abh-icon-btn-active/);
     await expect(journalSomeday(page)).not.toHaveClass(/abh-icon-btn-active/);
     await expect(journal.getByRole('link', { name: 'In Next Up', exact: true })).toBeVisible();
   });
@@ -1281,14 +1305,8 @@ test.describe('member', () => {
     expect(titleBox).toBeTruthy();
     expect(Math.abs(titleBox.x - cardBox.x)).toBeLessThan(2);
     expect(Math.abs(titleBox.x + titleBox.width - (cardBox.x + cardBox.width))).toBeLessThan(2);
-    const searchBox = await page.locator('.header-library-invite').boundingBox();
-    const headBox = await page.locator('.abh-library-loop-head').boundingBox();
-    expect(searchBox).toBeTruthy();
-    expect(headBox).toBeTruthy();
-    const topBarBox = await page.locator('.abh-top-bar').boundingBox();
-    const above = searchBox.y - (topBarBox.y + topBarBox.height);
-    const below = headBox.y - (searchBox.y + searchBox.height);
-    expect(Math.abs(above - below)).toBeLessThan(3);
+    expect(titleBox.y - cardBox.y).toBeGreaterThanOrEqual(16);
+    expect(titleBox.y - cardBox.y).toBeLessThan(22);
     await expect(page.getByRole('group', { name: 'Library shelves' })).toHaveCount(0);
 
     await avail.getByRole('link', { name: 'Streams here', exact: true }).click();
@@ -1563,7 +1581,7 @@ test.describe('member', () => {
     await expect(page).not.toHaveURL(/\/movie\//);
   });
 
-  test('home Picks action icons sit under the tape on a phone', async ({ page }) => {
+  test('home Picks action icons overlap the bottom of the tape on a phone', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     wp('library-seed', { ABH_QUEUED: 1 });
     await signIn(page, MEMBER);
@@ -1582,7 +1600,8 @@ test.describe('member', () => {
       const btn = await buttons.nth(i).boundingBox();
       expect(btn.x).toBeGreaterThanOrEqual(tape.x - 8);
       expect(btn.x + btn.width).toBeLessThanOrEqual(tape.x + tape.width + 8);
-      expect(btn.y).toBeGreaterThanOrEqual(tape.y + tape.height - 2);
+      expect(btn.y).toBeLessThan(tape.y + tape.height);
+      expect(btn.y).toBeGreaterThan(tape.y + tape.height - 20);
     }
     await expect(shelf.locator('.abh-shelf-pick.is-picks-next:not(.abh-shelf-picks-ghost) > .abh-taste-actions')).toBeHidden();
   });
@@ -1606,6 +1625,78 @@ test.describe('member', () => {
     await expect(shelf.locator('.abh-shelf-pick.is-picks-prev:not(.abh-shelf-picks-ghost) > .abh-taste-actions')).toBeHidden();
   });
 
+  test('home Picks does not show the same film twice in the window', async ({ page }) => {
+    wp('library-seed', { ABH_QUEUED: 1 });
+    await signIn(page, MEMBER);
+    await page.goto('/');
+    const shelf = homeShelf(page);
+    await expect(shelf).toHaveClass(/is-picks/);
+    await expect(homePicks(shelf).first()).toBeVisible();
+    const visibleBoxes = shelf.locator(
+      '.abh-shelf-pick.is-picks-now .abh-shelf-box, .abh-shelf-pick.is-picks-prev:not(.abh-shelf-picks-ghost) .abh-shelf-box, .abh-shelf-pick.is-picks-next:not(.abh-shelf-picks-ghost) .abh-shelf-box, .abh-shelf-pick.is-picks-far-prev:not(.abh-shelf-picks-ghost) .abh-shelf-box, .abh-shelf-pick.is-picks-far-next:not(.abh-shelf-picks-ghost) .abh-shelf-box'
+    );
+    const labels = async () => visibleBoxes.evaluateAll((els) => els.map((el) => el.getAttribute('aria-label')).filter(Boolean));
+    const first = await labels();
+    expect(first.length).toBeGreaterThan(1);
+    expect(new Set(first).size).toBe(first.length);
+    await shelf.evaluate((el) => {
+      const tiles = Array.prototype.slice.call(el.querySelectorAll('.abh-shelf-pick:not(.abh-shelf-picks-ghost)'));
+      tiles.slice(2).forEach((tile) => tile.remove());
+      el._picksNoMore = true;
+      el._picksSeen = null;
+      el.setAttribute('data-picks-at', tiles.length > 1 ? '1' : '0');
+      if (typeof window.abhLayoutPicks === 'function') window.abhLayoutPicks(el);
+    });
+    const squeezed = await labels();
+    expect(squeezed.length).toBeGreaterThan(0);
+    expect(new Set(squeezed).size).toBe(squeezed.length);
+  });
+
+  test('home Picks keeps a far-right tape near the end of the row', async ({ page }) => {
+    wp('library-seed', { ABH_QUEUED: 1 });
+    await signIn(page, MEMBER);
+    await page.goto('/');
+    const shelf = homeShelf(page);
+    await expect(shelf).toHaveClass(/is-picks/);
+    await expect(homePicks(shelf).first()).toBeVisible();
+    const n = await homePicks(shelf).count();
+    expect(n).toBeGreaterThanOrEqual(5);
+    await shelf.evaluate((el) => {
+      const tiles = Array.prototype.slice.call(el.querySelectorAll('.abh-shelf-pick:not(.abh-shelf-picks-ghost)'));
+      el.setAttribute('data-picks-at', String(Math.max(0, tiles.length - 2)));
+      if (typeof window.abhLayoutPicks === 'function') window.abhLayoutPicks(el);
+    });
+    const farNext = shelf.locator('.abh-shelf-pick.is-picks-far-next:not(.abh-shelf-picks-ghost)');
+    await expect(farNext).toBeVisible();
+    const windowBoxes = shelf.locator(
+      '.abh-shelf-pick.is-picks-now .abh-shelf-box, .abh-shelf-pick.is-picks-prev:not(.abh-shelf-picks-ghost) .abh-shelf-box, .abh-shelf-pick.is-picks-next:not(.abh-shelf-picks-ghost) .abh-shelf-box, .abh-shelf-pick.is-picks-far-prev:not(.abh-shelf-picks-ghost) .abh-shelf-box, .abh-shelf-pick.is-picks-far-next:not(.abh-shelf-picks-ghost) .abh-shelf-box'
+    );
+    const windowLabels = await windowBoxes.evaluateAll((els) => els.map((el) => el.getAttribute('aria-label')).filter(Boolean));
+    expect(windowLabels.length).toBeGreaterThanOrEqual(4);
+    expect(new Set(windowLabels).size).toBe(windowLabels.length);
+  });
+
+  test('home Picks fills an empty next slot from the catalog', async ({ page }) => {
+    wp('library-seed', { ABH_QUEUED: 1 });
+    await signIn(page, MEMBER);
+    await page.goto('/');
+    const shelf = homeShelf(page);
+    await expect(shelf).toHaveClass(/is-picks/);
+    await expect(homePicks(shelf).first()).toBeVisible();
+    await shelf.evaluate((el) => {
+      const tiles = Array.prototype.slice.call(el.querySelectorAll('.abh-shelf-pick:not(.abh-shelf-picks-ghost)'));
+      tiles.slice(3).forEach((tile) => tile.remove());
+      el._picksNoMore = false;
+      el._picksMisses = 0;
+      el._picksMore = null;
+      el._picksUrgent = false;
+      el.setAttribute('data-picks-at', '2');
+      if (typeof window.abhLayoutPicks === 'function') window.abhLayoutPicks(el);
+    });
+    await expect(shelf.locator('.abh-shelf-pick.is-picks-next:not(.abh-shelf-picks-ghost)')).toBeVisible({ timeout: 8_000 });
+    await expect(shelf).not.toHaveClass(/is-filling/, { timeout: 8_000 });
+  });
+
   test('the homepage shows Picks as 3D boxes', async ({ page }) => {
     test.setTimeout(90_000);
     wp('library-seed', { ABH_QUEUED: 1 });
@@ -1616,7 +1707,7 @@ test.describe('member', () => {
     await expect(homePicks(shelf).first()).toBeVisible();
     const startN = await homePicks(shelf).count();
     expect(startN).toBeGreaterThan(1);
-    await expect(shelf.locator('.abh-taste-name').first()).toBeVisible();
+    await expect(shelf.locator('.abh-taste-name').first()).toBeAttached();
     await expect(shelf.locator('.abh-taste-trailer, .abh-syn-preview').first()).toBeAttached();
     const pick = shelf.locator('.abh-shelf-pick.is-picks-now');
     const tapeBox = pick.locator('.abh-shelf-box');
@@ -1641,17 +1732,15 @@ test.describe('member', () => {
     expect(farNext.width).toBeLessThan(nextTape.width - 8);
     expect(farPrev.x + farPrev.width).toBeGreaterThan(prevTape.x + 8);
     expect(farNext.x).toBeLessThan(nextTape.x + nextTape.width - 8);
-    const viewport = page.viewportSize();
-    if ((viewport?.width || 1280) >= 1024) {
-      const titleBox = await pick.locator('.abh-taste-name').boundingBox();
-      expect(titleBox).toBeTruthy();
-      expect(titleBox.y + titleBox.height).toBeLessThanOrEqual((viewport?.height || 720) + 1);
-    }
+    await expect(pick.locator('.abh-taste-name')).not.toBeVisible();
     await tapeBox.hover();
-    await expect.poll(async () => {
-      const grown = await tapeBox.boundingBox();
-      return grown ? grown.height : 0;
-    }).toBeGreaterThan(tape.height * 1.06);
+    await expect(pick.locator('.abh-taste-name')).toBeVisible();
+    const titleBox = await pick.locator('.abh-taste-name').boundingBox();
+    expect(titleBox).toBeTruthy();
+    expect(titleBox.y).toBeGreaterThan(tape.y + tape.height * 0.45);
+    expect(titleBox.y + titleBox.height).toBeLessThanOrEqual(tape.y + tape.height + 2);
+    const hoveredTape = await tapeBox.boundingBox();
+    expect(hoveredTape.height).toBeLessThanOrEqual(tape.height + 2);
     const play = pick.locator('.abh-taste-trailer');
     if (await play.count()) {
       await play.hover({ force: true });
@@ -1694,6 +1783,9 @@ test.describe('member', () => {
     if (await syn.count()) {
       const cue = pick.locator('.abh-taste-listing-cue');
       if (await cue.count()) {
+        await expect(cue).toBeHidden();
+        await tapeBox.hover();
+        await expect(cue).toBeVisible();
         await cue.hover();
       } else {
         await tapeBox.hover();
@@ -1746,10 +1838,48 @@ test.describe('member', () => {
     const sawName = await saw.locator('.abh-shelf-box').getAttribute('aria-label');
     await clickHomePickAction(saw, 'Saw it');
     await expect(shelf.locator('.abh-shelf-pick.is-picks-now .abh-shelf-box')).not.toHaveAttribute('aria-label', sawName);
+    await expect.poll(async () => homePicks(shelf).locator('.abh-shelf-box').evaluateAll(
+      (els, name) => els.some((el) => el.getAttribute('aria-label') === name),
+      sawName
+    )).toBe(false);
     await expect(shelf).toHaveClass(/is-picks/);
     expect(await homePicks(shelf).count()).toBeGreaterThan(1);
     expect((await row.boundingBox()).width).toBeCloseTo(rowWidth, 0);
     await expect(shelf.locator('.abh-shelf-picks-undo')).toHaveCount(0);
+    if (await shelf.locator('.abh-shelf-picks-prev').isEnabled()) {
+      await waitForPicksStep(shelf);
+      await shelf.locator('.abh-shelf-picks-prev').click();
+      await expect(shelf.locator('.abh-shelf-pick.is-picks-now .abh-shelf-box')).not.toHaveAttribute('aria-label', sawName);
+    }
+  });
+
+  test('homepage Picks Saw it takes the tape off the row', async ({ page }) => {
+    wp('library-seed', { ABH_QUEUED: 1 });
+    await signIn(page, MEMBER);
+    await page.goto('/');
+    const shelf = homeShelf(page);
+    await expect(shelf).toHaveClass(/is-picks/);
+    const pick = shelf.locator('.abh-shelf-pick.is-picks-now');
+    await expect(pick).toBeVisible();
+    const sawName = await pick.locator('.abh-shelf-box').getAttribute('aria-label');
+    await clickHomePickAction(pick, 'Saw it');
+    await expect(shelf.locator('.abh-shelf-pick.is-picks-now .abh-shelf-box')).not.toHaveAttribute('aria-label', sawName);
+    await expect.poll(async () => homePicks(shelf).locator('.abh-shelf-box').evaluateAll(
+      (els, name) => els.some((el) => el.getAttribute('aria-label') === name),
+      sawName
+    )).toBe(false);
+    if (await shelf.locator('.abh-shelf-picks-prev').isEnabled()) {
+      await waitForPicksStep(shelf);
+      await shelf.locator('.abh-shelf-picks-prev').click();
+      await expect(shelf.locator('.abh-shelf-pick.is-picks-now .abh-shelf-box')).not.toHaveAttribute('aria-label', sawName);
+    }
+    await page.goto('/library/');
+    await page.goto('/');
+    await expect(homeShelf(page)).toHaveClass(/is-picks/);
+    await expect.poll(async () => homePicks(homeShelf(page)).locator('.abh-shelf-box').evaluateAll(
+      (els, name) => els.some((el) => el.getAttribute('aria-label') === name),
+      sawName
+    )).toBe(false);
   });
 
   test('homepage Picks Previous walks back over seen tapes', async ({ page }) => {
@@ -1892,13 +2022,22 @@ test.describe('member', () => {
     await expect(shelf.locator('> .abh-front-section-label a.abh-loop-nav-picks')).toHaveCount(0);
     await expect(recent.locator('#abh-home-recent-label')).toHaveText('Someday Stack');
     await expect(recent.locator('.abh-loop-nav-someday')).toHaveClass(/is-current/);
-    await expect(page.locator('.abh-home-recent-saw')).toBeHidden();
+    const emptySaw = page.locator('.abh-home-recent-saw');
+    await expect(emptySaw).toBeVisible();
+    await expect(emptySaw.locator('.abh-home-recent-cell.is-empty')).toHaveCount(12);
+    await expect(emptySaw.locator('.abh-home-recent-cell:not(.is-empty):not(.is-more)')).toHaveCount(0);
+    const homeBoard = page.locator('.abh-home-pinboard');
+    await expect(homeBoard).toBeVisible();
+    await expect(homeBoard.locator('.abh-home-pinboard-empty')).toHaveCount(0);
+    expect(await homeBoard.locator('.abh-profile-pin').count()).toBeGreaterThan(0);
     await expect(page.locator('.abh-front-featured #abh-front-featured-label')).toHaveText('Featured');
     await expect(page.locator('.abh-front-featured .abh-loop-nav-featured')).toHaveClass(/is-current/);
     const pick = shelf.locator('.abh-shelf-pick.is-picks-now');
     await expect(pick).toBeVisible();
     const pickedName = (await pick.locator('.abh-taste-name').innerText()).replace(/\s*\(\d{4}\)\s*$/, '').trim();
     await clickHomePickAction(pick, 'Someday');
+    await expect(homeBoard.locator('.abh-home-pinboard-empty')).toHaveCount(0);
+    await expect.poll(async () => homeBoard.locator('.abh-profile-pin').count()).toBeGreaterThan(0);
     await expect(cells).toHaveCount(12);
     await expect(films.first()).toHaveAttribute('aria-label', new RegExp(pickedName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')));
     await expect(films.first()).toHaveAttribute('title', new RegExp(pickedName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')));
@@ -2068,10 +2207,23 @@ test.describe('member', () => {
     await expect(pick).toBeVisible();
     const queuedName = await pick.locator('.abh-shelf-box').getAttribute('aria-label');
     const queuedTmdb = await pick.getAttribute('data-tmdb');
+    const tmdbFills = [];
+    page.on('request', (req) => {
+      const data = req.postData() || '';
+      if (data.includes('abh_shelf_picks_more') && /(?:^|&)tmdb=1(?:&|$)/.test(data)) {
+        tmdbFills.push(req.url());
+      }
+    });
+    const started = Date.now();
     await clickHomePickAction(pick, 'Next Up');
     await expect(shelf.locator('.abh-shelf-pick.is-picks-now .abh-shelf-box')).not.toHaveAttribute('aria-label', queuedName);
+    expect(Date.now() - started).toBeLessThan(3000);
+    expect(tmdbFills).toEqual([]);
     await expect(shelf).toHaveClass(/is-picks/);
     await expect(shelf.locator('.abh-shelf-add-nextup')).toHaveCount(0);
+    await openNextUpModal(page);
+    await expect(page.locator('#abh-nextup-modal .abh-shelf-box[data-tmdb="' + queuedTmdb + '"]')).toBeVisible({ timeout: 5_000 });
+    await page.keyboard.press('Escape');
     await page.goto('/');
     await expect(homeShelf(page)).toHaveClass(/is-picks/);
     await openNextUpModal(page);

@@ -20,6 +20,38 @@ function abh_header_shows_library_invite() {
 }
 
 /**
+ * Header chip sizes before Magazinely / footer CSS. Without this, the Conjure
+ * ring SVG (viewBox only) can paint at the browser default ~300×150 and stretch
+ * the gold search pill for a frame.
+ */
+add_action(
+	'wp_head',
+	function () {
+		if ( is_admin() ) {
+			return;
+		}
+		echo '<style id="abh-header-invite-critical">'
+			. '.header-library-invite{display:flex;align-items:center;min-height:0;}'
+			. '.header-library-invite.is-logged-in{--abh-invite-chip:52px;}'
+			. '.header-library-invite-stack,.header-library-invite-conjure{flex:0 0 auto;}'
+			. '.header-library-invite-search{flex:1 1 auto;min-width:0;}'
+			. '.header-library-invite .abh-conjure-stack-progress{display:flex;align-items:center;width:auto;max-width:none;margin:0;padding:0;flex:0 0 auto;}'
+			. '.header-library-invite .abh-stack-ring{width:var(--abh-invite-chip,52px);height:var(--abh-invite-chip,52px);flex:0 0 var(--abh-invite-chip,52px);contain:size;}'
+			. '.header-library-invite .abh-stack-ring-svg{display:block;width:100%;height:100%;}'
+			. '.abh-movie-search:not(.is-sheet-open) .abh-movie-search-box,.abh-movie-search:not(.is-sheet-open) .abh-movie-search-field{height:40px;min-height:40px;box-sizing:border-box;}'
+			. '#abh-conjure-dock .abh-conjure-dock-open{position:relative;display:flex;align-items:center;justify-content:center;margin:0;padding:0;border:0;background:transparent;}'
+			. '#abh-conjure-dock .abh-conjure-dock-wrap,#abh-conjure-dock .abh-conjure-dock-mark{width:var(--abh-invite-chip,52px);height:var(--abh-invite-chip,52px);flex:0 0 var(--abh-invite-chip,52px);box-sizing:border-box;}'
+			. '#abh-conjure-dock .abh-conjure-wand{position:relative;display:block;width:40px;height:40px;overflow:hidden;}'
+			. '#abh-conjure-dock .abh-conjure-wand img{position:absolute;inset:0;width:100%;height:100%;max-width:none;object-fit:contain;}'
+			. '#abh-conjure-dock .abh-conjure-wand-cast{opacity:0;}'
+			. '#abh-conjure-dock .abh-conjure-dock-tooltip{position:absolute;left:-9999px;opacity:0;visibility:hidden;pointer-events:none;white-space:nowrap;}'
+			. '@media screen and (max-width:720px){.header-library-invite.is-logged-in{--abh-invite-chip:40px;}}'
+			. '</style>' . "\n";
+	},
+	1
+);
+
+/**
  * Which library section the header menu should name, if any.
  *
  * @return string watchlist, watchlog, collection, missing, or empty.
@@ -997,8 +1029,8 @@ html[data-abh-theme="dark"] .header-library-invite .abh-stack-next strong{color:
 }
 .abh-wordmark-logo{
   display:block;
-  width:99px;
-  height:59px;
+  width:110px;
+  height:66px;
   flex:0 0 auto;
   color:inherit;
   background-color:currentColor;
@@ -1017,7 +1049,7 @@ html[data-abh-theme="dark"] .header-library-invite .abh-stack-next strong{color:
   background-color:#F4C15A;
 }
 @media screen and (max-width:720px){
-  .abh-wordmark-logo{width:79px;height:47px;}
+  .abh-wordmark-logo{width:88px;height:53px;}
 }
 .abh-top-bar-end{
   display:flex;
@@ -1046,11 +1078,11 @@ html[data-abh-theme="dark"] .header-library-invite .abh-stack-next strong{color:
 }
 .abh-top-bar-nextup #abh-nextup-dock .abh-nextup-dock-posters img,
 .abh-top-bar-nextup #abh-nextup-dock .abh-nextup-dock-slot{
-  width:28px;
-  height:42px;
-  flex-basis:28px;
-  min-width:28px;
-  max-width:28px;
+  width:31px;
+  height:46px;
+  flex-basis:31px;
+  min-width:31px;
+  max-width:31px;
 }
 .abh-top-bar{
   position:relative;

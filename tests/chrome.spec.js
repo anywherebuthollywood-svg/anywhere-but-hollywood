@@ -724,6 +724,31 @@ test.describe('header chrome as a member', { tag: '@local' }, () => {
     await expect(invite.locator('.abh-search-mode-opt[data-mode="catalog"]')).toHaveAttribute('aria-pressed', 'false');
   });
 
+  test('Featured pages open search in Featured scope', async ({ page }) => {
+    await signIn(page, MEMBER);
+    const invite = page.locator('.header-library-invite form.abh-movie-search');
+    const openModes = async () => {
+      if (mobileNav(page)) {
+        await invite.locator('input[type="search"]').click();
+      }
+      await invite.locator('.abh-search-mode-menu summary').click();
+    };
+
+    await page.goto('/featured/');
+    await openModes();
+    await expect(invite).toHaveAttribute('data-mode', 'featured');
+    await expect(invite.locator('.abh-search-mode-label')).toHaveText('Featured');
+    await expect(invite.locator('.abh-search-mode-opt[data-mode="featured"]')).toHaveAttribute('aria-pressed', 'true');
+    await expect(invite.locator('.abh-search-mode-opt[data-mode="catalog"]')).toHaveAttribute('aria-pressed', 'false');
+    await expect(invite.locator('input[type="search"]')).toHaveAttribute('placeholder', 'Search featured films…');
+
+    await page.goto('/featured/page/2/');
+    await openModes();
+    await expect(invite).toHaveAttribute('data-mode', 'featured');
+    await expect(invite.locator('.abh-search-mode-label')).toHaveText('Featured');
+    await expect(invite.locator('.abh-search-mode-opt[data-mode="featured"]')).toHaveAttribute('aria-pressed', 'true');
+  });
+
   test('the homepage search bar stays pinned', async ({ page }) => {
     await signIn(page, MEMBER);
     await page.goto('/');

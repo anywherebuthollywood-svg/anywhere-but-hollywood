@@ -6405,13 +6405,13 @@ function abh_taste_style() {
 	$css    .= '.abh-shelf.is-picks .abh-shelf-pick.abh-taste-tile{flex:0 0 var(--abh-vhs-w);width:var(--abh-vhs-w);height:auto!important;align-self:flex-start;overflow:visible!important;}';
 	$css    .= '.abh-shelf.is-picks .abh-shelf-pick > .abh-shelf-box{flex:none!important;width:var(--abh-vhs-w)!important;height:var(--abh-vhs-h)!important;}';
 	$css    .= '.abh-shelf.is-picks .abh-shelf-pick > .abh-shelf-box{z-index:1!important;}';
-	$css    .= '.abh-shelf.is-picks .abh-shelf-pick > .abh-taste-actions{position:relative;left:auto;right:auto;top:auto;bottom:auto;z-index:30;isolation:isolate;display:flex!important;flex-direction:row;flex-wrap:nowrap;align-items:center;justify-content:center;gap:6px;width:100%;max-width:none;margin:10px 0 0;box-sizing:border-box;opacity:0;visibility:hidden;pointer-events:none;}';
+	$css    .= '.abh-shelf.is-picks .abh-shelf-pick > .abh-taste-actions{position:relative;left:auto;right:auto;top:auto;bottom:auto;z-index:30;isolation:isolate;display:flex!important;flex-direction:row;flex-wrap:nowrap;align-items:center;justify-content:center;gap:6px;width:100%;max-width:none;margin:-12px 0 0;box-sizing:border-box;opacity:0;visibility:hidden;pointer-events:none;}';
 	$css    .= '.abh-shelf.is-picks .abh-shelf-pick.is-picks-now > .abh-taste-actions{opacity:1!important;visibility:visible!important;pointer-events:auto!important;}';
 	$css    .= '.abh-shelf.is-picks .abh-shelf-pick:not(.is-picks-now) > .abh-taste-actions,.abh-shelf.is-picks .abh-shelf-pick:not(.is-picks-now) > .abh-taste-actions *{opacity:0!important;visibility:hidden!important;pointer-events:none!important;}';
 	$css    .= '.abh-shelf.is-picks .abh-shelf-pick > .abh-taste-actions .abh-icon-btn{width:42px!important;height:42px!important;min-width:0!important;flex:0 0 auto;pointer-events:none;}';
 	$css    .= '.abh-shelf.is-picks .abh-shelf-pick.is-picks-now > .abh-taste-actions .abh-icon-btn{pointer-events:auto;}';
-	$css    .= '@media (max-width:900px){.abh-shelf.is-picks .abh-shelf-pick > .abh-taste-actions{gap:4px;margin-top:8px;}.abh-shelf.is-picks .abh-shelf-pick > .abh-taste-actions .abh-icon-btn{width:32px!important;height:32px!important;}.abh-shelf.is-picks .abh-shelf-pick > .abh-taste-actions .abh-icon-btn .abh-library-action-svg{width:20px;height:20px;flex-basis:20px;}}';
-	$css    .= '@media (max-width:640px){.abh-shelf.is-picks .abh-shelf-pick > .abh-taste-actions{gap:4px;margin-top:8px;}.abh-shelf.is-picks .abh-shelf-pick > .abh-taste-actions .abh-icon-btn{width:30px!important;height:30px!important;}.abh-shelf.is-picks .abh-shelf-pick > .abh-taste-actions .abh-icon-btn .abh-library-action-svg{width:18px;height:18px;flex-basis:18px;}}';
+	$css    .= '@media (max-width:900px){.abh-shelf.is-picks .abh-shelf-pick > .abh-taste-actions{gap:4px;margin-top:-8px;}.abh-shelf.is-picks .abh-shelf-pick > .abh-taste-actions .abh-icon-btn{width:32px!important;height:32px!important;}.abh-shelf.is-picks .abh-shelf-pick > .abh-taste-actions .abh-icon-btn .abh-library-action-svg{width:20px;height:20px;flex-basis:20px;}}';
+	$css    .= '@media (max-width:640px){.abh-shelf.is-picks .abh-shelf-pick > .abh-taste-actions{gap:4px;margin-top:-8px;}.abh-shelf.is-picks .abh-shelf-pick > .abh-taste-actions .abh-icon-btn{width:30px!important;height:30px!important;}.abh-shelf.is-picks .abh-shelf-pick > .abh-taste-actions .abh-icon-btn .abh-library-action-svg{width:18px;height:18px;flex-basis:18px;}}';
 	$css    .= '.abh-shelf.is-picks .abh-shelf-pick .abh-taste-name{color:#eef4f8;}';
 	$css    .= '.abh-shelf.is-picks .abh-shelf-pick .abh-taste-country{color:#9fb2bd;}';
 	$css    .= '.abh-shelf.is-picks .abh-shelf-pick > .abh-taste-because .abh-taste-reason{color:#c9d6df;}';
@@ -6914,12 +6914,8 @@ add_action(
 			wp_send_json_error( array( 'message' => 'Nothing to undo.' ), 400 );
 		}
 		if ( isset( $_POST['return_recent'] ) && (string) wp_unslash( $_POST['return_recent'] ) === '1' ) {
-			if ( function_exists( 'abh_home_recent_stack_cells_html' ) ) {
-				$out['recent_html'] = abh_home_recent_stack_cells_html();
-			}
-			if ( function_exists( 'abh_home_recent_saw_cells_html' ) ) {
-				$out['saw_html'] = abh_home_recent_saw_cells_html();
-			}
+			$home_html = function_exists( 'abh_home_recent_ajax_payload' ) ? abh_home_recent_ajax_payload() : array();
+			$out       = array_merge( $out, $home_html );
 		}
 		wp_send_json_success( $out );
 	}
@@ -7401,7 +7397,7 @@ add_action(
 #abh-picks-photo-lightbox .abh-lightbox-next:focus-visible{background:#F4C15A!important;color:#1a2a35!important;transform:translateY(-50%);outline:none;}
 #abh-picks-modal .abh-picks-modal-stage{flex:1 1 auto;min-height:0;display:flex;flex-direction:column;justify-content:center;overflow:visible;}
 #abh-picks-modal .abh-taste{margin:0;width:100%;}
-#abh-picks-modal .abh-shelf.is-picks{--abh-picks-top:28px;width:100%;margin:0;}
+#abh-picks-modal .abh-shelf.is-picks{--abh-picks-top:12px;width:100%;margin:0;}
 #abh-picks-modal .abh-shelf.is-picks > .abh-front-section-label{display:none;}
 #abh-picks-modal .abh-taste-head{display:none;}
 body.abh-picks-modal-open{overflow:hidden;}
@@ -7423,7 +7419,7 @@ body.abh-picks-modal-open .navigation-outer-wrapper{z-index:100100;}
 #abh-picks-modal .abh-taste-tile{height:100%;}
 #abh-picks-modal .abh-taste-meta{flex:1 1 auto;}
 #abh-picks-modal .abh-taste-tile{display:flex!important;flex-direction:column;height:100%!important;}
-#abh-picks-modal .abh-shelf-pick.is-picks-now > .abh-taste-actions,#abh-picks-modal .abh-taste-tile.is-picks-now > .abh-taste-actions{position:static;display:flex!important;margin:8px 0 0;padding:0;background:none;width:100%;}
+#abh-picks-modal .abh-shelf-pick.is-picks-now > .abh-taste-actions,#abh-picks-modal .abh-taste-tile.is-picks-now > .abh-taste-actions{position:relative;display:flex!important;margin:-12px 0 0;padding:0;background:none;width:100%;}
 #abh-picks-modal .abh-picks-trailer{display:none;position:absolute;inset:0;z-index:20;margin:0;background:#000;border-radius:16px;overflow:hidden;}
 #abh-picks-modal .abh-picks-trailer[hidden]{display:none!important;}
 #abh-picks-modal .abh-picks-trailer-stage{position:absolute;inset:0;}

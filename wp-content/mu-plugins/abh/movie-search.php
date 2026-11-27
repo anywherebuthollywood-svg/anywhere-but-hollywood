@@ -19,7 +19,9 @@ function abh_header_combo_search_markup() {
 		$library = abh_library_listing_url( '' );
 	}
 	$mode = 'catalog';
-	if ( $logged && $on_library ) {
+	if ( $logged && function_exists( 'abh_is_featured_listing' ) && abh_is_featured_listing() ) {
+		$mode = 'featured';
+	} elseif ( $logged && $on_library ) {
 		$on_journal = function_exists( 'abh_library_is_journal_tab' ) && abh_library_is_journal_tab();
 		$other_tab  = ( function_exists( 'abh_library_is_pinboard_tab' ) && abh_library_is_pinboard_tab() )
 			|| ( function_exists( 'abh_library_is_shelf' ) && abh_library_is_shelf() )
@@ -549,6 +551,9 @@ add_action(
         saveBody.set("action", "abh_save_library");
         saveBody.set("nonce", libNonce);
         saveBody.set("tmdb_id", tmdbId);
+        if (document.body.classList.contains("abh-front-page")) {
+          saveBody.set("return_recent", "1");
+        }
         if (form.getAttribute("data-save-watched") === "1") {
           saveBody.set("watched", "1");
           saveBody.set("queued", "0");

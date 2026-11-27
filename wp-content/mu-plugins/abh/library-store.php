@@ -1104,22 +1104,12 @@ function abh_library_save( $user_id, $data ) {
 	$watched = array_key_exists( 'watched', $data )
 		? abh_library_parse_watched( $data['watched'] )
 		: ( $existing ? abh_library_row_watched( $existing ) : null );
-	// Next Up is queued and unwatched. Someday Stack is unwatched and not
-	// queued. Saw it is watched, unqueued, and off the stack. Those three
-	// never overlap: marking Saw it leaves the queue, and filing Next Up
-	// leaves Saw it.
+	// Next Up (queued) and Saw it (watched) can overlap: a film already seen
+	// can still sit in the rewatch queue. Someday is unwatched and unqueued.
+	// Callers that mean "leave the queue" pass queued=0; Someday passes both 0.
 	$queued = array_key_exists( 'queued', $data )
 		? ( ! empty( $data['queued'] ) ? 1 : 0 )
 		: ( $existing ? ( abh_library_row_queued( $existing ) ? 1 : 0 ) : ( $watched === null ? 1 : 0 ) );
-	$want_saw   = array_key_exists( 'watched', $data ) && $watched === 1;
-	$want_queue = array_key_exists( 'queued', $data ) && ! empty( $data['queued'] );
-	if ( $want_saw ) {
-		$queued = 0;
-	} elseif ( $want_queue ) {
-		$watched = 0;
-	} elseif ( $watched === 1 ) {
-		$queued = 0;
-	}
 	$loved = array_key_exists( 'loved', $data )
 		? ( ! empty( $data['loved'] ) ? 1 : 0 )
 		: ( $existing && function_exists( 'abh_library_row_loved' ) && abh_library_row_loved( $existing ) ? 1 : 0 );
@@ -1275,7 +1265,12 @@ function abh_library_save( $user_id, $data ) {
 	if ( function_exists( 'abh_library_forget_stream_ranks' ) ) {
 		abh_library_forget_stream_ranks( $user_id );
 	}
-	return abh_library_get( $id );
+	$saved = abh_library_get( $id );
+	if ( ! $existing && $saved && empty( $data['skip_pinboard_auto'] ) && function_exists( 'abh_profile_collage_auto_from_movie' ) ) {
+		abh_profile_collage_auto_from_movie( $user_id, $saved );
+		$saved = abh_library_get( $id );
+	}
+	return $saved;
 }
 
 function abh_library_delete_row( $id, $user_id = 0 ) {
@@ -3088,3 +3083,7 @@ add_action(
 	},
 	99
 );
+
+if ( is_readable( __DIR__ . '/library-import.php' ) ) {
+	require_once __DIR__ . '/library-import.php';
+}

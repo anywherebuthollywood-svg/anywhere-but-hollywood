@@ -655,23 +655,28 @@ add_action(
 			error_log( 'abh_save_library: ' . $row->get_error_message() );
 			wp_send_json_error( array( 'message' => $row->get_error_message() ), 500 );
 		}
-		$enriched = function_exists( 'abh_library_enrich' ) ? abh_library_enrich( $row ) : $row;
+		$want_shelf = isset( $_POST['return_shelf'] ) && (string) wp_unslash( $_POST['return_shelf'] ) === '1';
+		$want_entry = isset( $_POST['return_entry'] ) && (string) wp_unslash( $_POST['return_entry'] ) === '1';
+		$want_tile  = isset( $_POST['return_tile'] ) && (string) wp_unslash( $_POST['return_tile'] ) === '1';
+		$need_card  = $want_tile || $want_entry;
+		$enriched   = $need_card && function_exists( 'abh_library_enrich' ) ? abh_library_enrich( $row ) : $row;
 		// Checked note rows are published as comments only after the journal
-		// itself is saved, so a failed save never posts anything.
-		$comments = function_exists( 'abh_library_publish_note_comments' )
-			? abh_library_publish_note_comments(
+		// itself is saved, so a failed save never posts anything. Picks Next Up
+		// does not send notes, so skip the parse on that hot path.
+		$comments = array( 'rows' => array(), 'notice' => '', 'anchor' => '' );
+		if ( ( isset( $_POST['notes'] ) || isset( $_POST['note_comment'] ) ) && function_exists( 'abh_library_publish_note_comments' ) ) {
+			$comments = abh_library_publish_note_comments(
 				$tmdb,
 				isset( $_POST['notes'] ) ? wp_unslash( $_POST['notes'] ) : '',
 				isset( $_POST['note_comment'] ) ? wp_unslash( $_POST['note_comment'] ) : array()
-			)
-			: array( 'rows' => array(), 'notice' => '', 'anchor' => '' );
+			);
+		}
 		$shelf_html = '';
 		$tile_html  = '';
-		if ( array_key_exists( 'queued', $save ) && function_exists( 'abh_shelf_collect_items' ) && function_exists( 'abh_shelf_boxes_html' ) ) {
+		if ( $want_shelf && function_exists( 'abh_shelf_collect_items' ) && function_exists( 'abh_shelf_boxes_html' ) ) {
 			$shelf_html = abh_shelf_boxes_html( abh_shelf_collect_items() );
 		}
-		$want_tile = isset( $_POST['return_tile'] ) && (string) wp_unslash( $_POST['return_tile'] ) === '1';
-		$on_stack  = function_exists( 'abh_library_row_watched' ) && abh_library_row_watched( $row ) === 0
+		$on_stack = function_exists( 'abh_library_row_watched' ) && abh_library_row_watched( $row ) === 0
 			&& ( ! function_exists( 'abh_library_row_queued' ) || ! abh_library_row_queued( $row ) );
 		if ( $want_tile && $on_stack && function_exists( 'abh_library_tile_markup' ) ) {
 			$tile_html = abh_library_tile_markup(
@@ -683,15 +688,9 @@ add_action(
 				)
 			);
 		}
-		$recent_html = null;
-		$saw_html    = null;
+		$home_html = array();
 		if ( isset( $_POST['return_recent'] ) && (string) wp_unslash( $_POST['return_recent'] ) === '1' ) {
-			if ( function_exists( 'abh_home_recent_stack_cells_html' ) ) {
-				$recent_html = abh_home_recent_stack_cells_html();
-			}
-			if ( function_exists( 'abh_home_recent_saw_cells_html' ) ) {
-				$saw_html = abh_home_recent_saw_cells_html();
-			}
+			$home_html = function_exists( 'abh_home_recent_ajax_payload' ) ? abh_home_recent_ajax_payload() : array();
 		}
 		$item = function_exists( 'abh_library_item_payload' ) ? abh_library_item_payload( $row ) : $row;
 		if ( $on_stack && is_array( $item ) && ! empty( $item['movie_post_id'] ) && function_exists( 'abh_conjure_pills_for_post' ) ) {
@@ -700,22 +699,21 @@ add_action(
 		$payload = array(
 			'item' => $item,
 			'counts' => function_exists( 'abh_library_list_counts' ) ? abh_library_list_counts( get_current_user_id() ) : array(),
-			'shelf_html' => $shelf_html,
 			'tile_html'  => $tile_html,
 			// The entry page swaps in this re-rendered card after a save so a
 			// note video already playing keeps running. Notes are linkified and
 			// video URLs become embeds server-side, so the client cannot rebuild it.
-			'entry_html' => function_exists( 'abh_library_entry_markup' ) ? abh_library_entry_markup( $enriched ) : '',
+			'entry_html' => ( $want_entry && function_exists( 'abh_library_entry_markup' ) ) ? abh_library_entry_markup( $enriched ) : '',
 			// Report on the notes that went out as comments on the movie.
 			'comments'        => $comments['rows'],
 			'comment_notice'  => $comments['notice'],
 			'comments_anchor' => $comments['anchor'],
 		);
-		if ( $recent_html !== null ) {
-			$payload['recent_html'] = $recent_html;
+		if ( $shelf_html !== '' ) {
+			$payload['shelf_html'] = $shelf_html;
 		}
-		if ( $saw_html !== null ) {
-			$payload['saw_html'] = $saw_html;
+		foreach ( $home_html as $home_key => $home_val ) {
+			$payload[ $home_key ] = $home_val;
 		}
 		wp_send_json_success( $payload );
 	}
@@ -818,13 +816,15 @@ add_action(
 			wp_send_json_error( array( 'message' => $saved->get_error_message() ), 500 );
 		}
 		$enriched = function_exists( 'abh_library_enrich' ) ? abh_library_enrich( $saved ) : $saved;
-		wp_send_json_success(
-			array(
-				'loved' => $loved,
-				'item'  => function_exists( 'abh_library_item_payload' ) ? abh_library_item_payload( $enriched ) : $enriched,
-				'counts' => function_exists( 'abh_library_list_counts' ) ? abh_library_list_counts( $user_id ) : array(),
-			)
+		$love_out = array(
+			'loved' => $loved,
+			'item'  => function_exists( 'abh_library_item_payload' ) ? abh_library_item_payload( $enriched ) : $enriched,
+			'counts' => function_exists( 'abh_library_list_counts' ) ? abh_library_list_counts( $user_id ) : array(),
 		);
+		if ( isset( $_POST['return_recent'] ) && (string) wp_unslash( $_POST['return_recent'] ) === '1' ) {
+			$love_out = array_merge( $love_out, function_exists( 'abh_home_recent_ajax_payload' ) ? abh_home_recent_ajax_payload() : array() );
+		}
+		wp_send_json_success( $love_out );
 	}
 );
 
@@ -3878,6 +3878,7 @@ document.addEventListener("DOMContentLoaded", function () {
     body.set("action", "abh_save_library");
     body.set("nonce", nonce);
     body.set("tmdb_id", queuePending.tmdb);
+    body.set("return_shelf", "1");
     Object.keys(extra || {}).forEach(function (key) {
       if (extra[key] === null || extra[key] === false || extra[key] === "") return;
       body.set(key, String(extra[key]));
@@ -4214,9 +4215,10 @@ document.addEventListener("DOMContentLoaded", function () {
   };
   window.abhConfirmShelfMove = function (from, to) {
     if (!from || !from.inLibrary) return true;
+    if (from.watched && to.queued) return true;
     function label(state) {
-      if (state.queued) return "Next Up";
       if (state.watched) return "Watched";
+      if (state.queued) return "Next Up";
       return "Someday Stack";
     }
     var a = label(from);
@@ -5435,9 +5437,9 @@ document.addEventListener("DOMContentLoaded", function () {
         if (tmdb) body.set("tmdb_id", tmdb);
         var isWatched = journalIsWatched(journalForm);
         body.set("watched", isWatched ? "1" : "0");
-        if (isWatched) body.set("queued", "0");
         body.set("notes", collectNotes(journalForm));
         body.set("note_comment", collectNoteComments(journalForm));
+        body.set("return_entry", "1");
         if (isWatched) {
           body.set("viewings", JSON.stringify(collectViewings(journalForm)));
         } else {
@@ -5704,7 +5706,6 @@ document.addEventListener("DOMContentLoaded", function () {
           var wantQueue = movieQuick.getAttribute("data-queued") !== "0";
           body.set("queued", wantQueue ? "1" : "0");
           if (wantQueue) {
-            body.set("watched", "0");
             dropConjure = true;
           }
         }
@@ -7765,6 +7766,7 @@ function abhConjureBind(wrap, opts) {
       body.set("tmdb_id", nextupBtn.getAttribute("data-tmdb") || "");
       body.set("watched", "0");
       body.set("queued", "1");
+      body.set("return_shelf", "1");
       fetch(ajax, {
         method: "POST",
         credentials: "same-origin",
@@ -8842,6 +8844,15 @@ body.abh-conjure-modal-open{overflow:hidden;}
     var data = payload && payload.counts ? payload : (payload && payload.data ? payload.data : payload);
     if (data && data.counts && typeof window.abhNoteLibraryCounts === "function") {
       window.abhNoteLibraryCounts(data.counts, data.item);
+    }
+    if (data && Object.prototype.hasOwnProperty.call(data, "recent_html") && typeof window.abhPaintHomeRecentStack === "function") {
+      window.abhPaintHomeRecentStack(data.recent_html);
+    }
+    if (data && Object.prototype.hasOwnProperty.call(data, "saw_html") && typeof window.abhPaintHomeRecentSaw === "function") {
+      window.abhPaintHomeRecentSaw(data.saw_html);
+    }
+    if (data && Object.prototype.hasOwnProperty.call(data, "pinboard_html") && typeof window.abhPaintHomePinboard === "function") {
+      window.abhPaintHomePinboard(data.pinboard_html);
     }
     if (typeof then === "function") window.abhAfterStackSparkle(then);
   };

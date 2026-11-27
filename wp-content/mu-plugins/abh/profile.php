@@ -413,9 +413,11 @@ add_action(
 		$css .= ".abh-profile-url code{display:inline-block;padding:.15rem .45rem;border-radius:4px}";
 		$css .= ".abh-profile-collage-wrap{display:flex;flex-direction:column;align-items:stretch;margin:0;width:100%;max-width:100%;min-width:0}";
 		$css .= ".abh-profile-collage-actions{display:flex;flex-wrap:wrap;align-items:center;gap:.5rem .7rem;margin:0 0 .65rem}";
-		$css .= ".abh-profile-collage-random,.abh-profile-collage-add-all,.abh-profile-collage-shuffle,.abh-profile-collage-clear{appearance:none;-webkit-appearance:none;margin:0;padding:0;border:0;border-radius:0;background:none;color:#8aa0ae;font:inherit;font-size:.85rem;font-weight:600;line-height:1.2;text-decoration:underline;text-underline-offset:3px;cursor:pointer;box-shadow:none}";
-		$css .= ".abh-profile-collage-random:hover,.abh-profile-collage-add-all:hover,.abh-profile-collage-shuffle:hover,.abh-profile-collage-clear:hover,.abh-profile-collage-random:focus,.abh-profile-collage-add-all:focus,.abh-profile-collage-shuffle:focus,.abh-profile-collage-clear:focus{background:none;color:#D48B1F;outline:none}";
-		$css .= ".abh-profile-collage-random:disabled,.abh-profile-collage-add-all:disabled,.abh-profile-collage-shuffle:disabled,.abh-profile-collage-clear:disabled{opacity:.5;cursor:wait}";
+		$css .= ".abh-profile-collage-random,.abh-profile-collage-add-all,.abh-profile-collage-shuffle,.abh-profile-collage-clear,.abh-profile-collage-save{appearance:none;-webkit-appearance:none;margin:0;padding:0;border:0;border-radius:0;background:none;color:#8aa0ae;font:inherit;font-size:.85rem;font-weight:600;line-height:1.2;text-decoration:underline;text-underline-offset:3px;cursor:pointer;box-shadow:none}";
+		$css .= ".abh-profile-collage-save{margin-left:auto;color:#F4C15A;font-weight:700}";
+		$css .= ".abh-profile-collage-random:hover,.abh-profile-collage-add-all:hover,.abh-profile-collage-shuffle:hover,.abh-profile-collage-clear:hover,.abh-profile-collage-save:hover,.abh-profile-collage-random:focus,.abh-profile-collage-add-all:focus,.abh-profile-collage-shuffle:focus,.abh-profile-collage-clear:focus,.abh-profile-collage-save:focus{background:none;color:#D48B1F;outline:none}";
+		$css .= ".abh-profile-collage-save:hover,.abh-profile-collage-save:focus{color:#FFD67A}";
+		$css .= ".abh-profile-collage-random:disabled,.abh-profile-collage-add-all:disabled,.abh-profile-collage-shuffle:disabled,.abh-profile-collage-clear:disabled,.abh-profile-collage-save:disabled{opacity:.5;cursor:wait}";
 		$css .= ".abh-profile-collage-add-all[hidden],.abh-profile-collage-shuffle[hidden]{display:none!important}";
 		$css .= ".abh-profile-collage-undo{appearance:none;-webkit-appearance:none;display:inline-flex;align-items:center;justify-content:center;flex:0 0 auto;margin:0 .1rem 0 0;padding:0;width:1.15em;height:1.15em;border:0;border-radius:0;background:none;color:#8aa0ae;font-size:.85rem;cursor:pointer;vertical-align:middle}";
 		$css .= ".abh-profile-collage-undo svg{display:block;width:100%;height:100%;overflow:visible}";
@@ -832,7 +834,9 @@ function abh_profile_settings_markup( $compact = false ) {
 		$view_url = add_query_arg( "abh_preview", "1", $view_url );
 	}
 	$html .= '<a class="abh-profile-view-link" href="' . esc_url( $view_url ) . '">' . ( $compact ? "Profile Preview" : "View Profile" ) . "</a>";
-	$html .= '<button type="submit" class="abh-profile-save">Save</button>';
+	if ( ! $compact ) {
+		$html .= '<button type="submit" class="abh-profile-save">Save</button>';
+	}
 	$html .= "</form>";
 	$html .= $compact ? "</div>" : "</section>";
 	return $html;

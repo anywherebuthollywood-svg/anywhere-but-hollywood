@@ -88,7 +88,8 @@ html[data-abh-theme="dark"] body.single-movie #primary,
 html[data-abh-theme="dark"] body.search-results #primary,
 html[data-abh-theme="dark"] body.archive #primary,
 html[data-abh-theme="dark"] body.home #primary,
-html[data-abh-theme="dark"] body.blog #primary {
+html[data-abh-theme="dark"] body.blog #primary,
+html[data-abh-theme="dark"] body.abh-featured-page #primary {
   background: var(--abh-card) !important;
   border-radius: 16px;
   margin: 0;
@@ -102,7 +103,10 @@ html[data-abh-theme="dark"] body.home.abh-front-page #page.site {
 }
 html[data-abh-theme="dark"] body.home.abh-front-page #primary {
   margin: 0;
-  padding: 0 12px 0;
+  padding: 18px 12px 0;
+}
+html[data-abh-theme="dark"] body.abh-featured-page #primary {
+  padding: 18px 15px 18px;
 }
 
 html[data-abh-theme="dark"] body.page-id-7311:not(.library-entry) #page,
@@ -117,11 +121,11 @@ html[data-abh-theme="dark"] body.page-id-7311:not(.library-entry) #primary,
 html[data-abh-theme="dark"] body.page-id-9014:not(.library-entry) #primary,
 html[data-abh-theme="dark"] body.page-id-9240:not(.library-entry) #primary {
   margin: 0;
-  padding: 0 12px 0;
+  padding: 18px 15px 0;
 }
 
 html[data-abh-theme="dark"] body.single-movie #primary {
-  padding: 0 12px 24px;
+  padding: 18px 12px 24px;
 }
 
 html[data-abh-theme="dark"] body.library-entry #primary {
@@ -644,6 +648,11 @@ html[data-abh-theme="dark"] .abh-profile-collage-undo {
   border: 0 !important;
   color: #9aa8b3 !important;
 }
+html[data-abh-theme="dark"] .abh-profile-collage-save {
+  background: none !important;
+  border: 0 !important;
+  color: #F4C15A !important;
+}
 
 html[data-abh-theme="dark"] .abh-profile-edit-link:hover,
 html[data-abh-theme="dark"] .abh-profile-edit-link:focus,
@@ -655,6 +664,8 @@ html[data-abh-theme="dark"] .abh-profile-collage-shuffle:hover,
 html[data-abh-theme="dark"] .abh-profile-collage-shuffle:focus,
 html[data-abh-theme="dark"] .abh-profile-collage-clear:hover,
 html[data-abh-theme="dark"] .abh-profile-collage-clear:focus,
+html[data-abh-theme="dark"] .abh-profile-collage-save:hover,
+html[data-abh-theme="dark"] .abh-profile-collage-save:focus,
 html[data-abh-theme="dark"] .abh-profile-collage-undo:hover,
 html[data-abh-theme="dark"] .abh-profile-collage-undo:focus {
   color: var(--abh-gold) !important;
