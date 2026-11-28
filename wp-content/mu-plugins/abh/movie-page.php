@@ -778,7 +778,11 @@ function abh_movie_page_mine_markup( $tmdb ) {
 	$offers = ! empty( $map[ $key ] ) ? $map[ $key ] : array();
 	$chips  = $offers ? abh_member_stream_logos_markup( $offers ) : '';
 	if ( $chips === '' ) {
-		$note = '<p class="movie-page-hero-mine-note">' . esc_html__( 'Not streaming on your services.', 'abh' ) . '</p>';
+		$note  = '<p class="movie-page-hero-mine-note">';
+		$note .= esc_html__( 'Not streaming on', 'abh' ) . ' ';
+		$note .= '<a href="' . esc_url( $services_url ) . '">' . esc_html__( 'your services', 'abh' ) . '</a>';
+		$note .= '.';
+		$note .= '</p>';
 		return '<div class="movie-page-hero-mine is-off">' . $note . '</div>';
 	}
 	$names = array();
