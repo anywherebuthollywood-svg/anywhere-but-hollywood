@@ -24,7 +24,7 @@ function abh_library_format_choices() {
 	return array(
 		'Theatrical',
 		'DVD',
-		'Blu-Ray',
+		'Blu-ray',
 		'4K UHD',
 		'LaserDisc',
 		'Videotape',
@@ -33,6 +33,44 @@ function abh_library_format_choices() {
 		'Broadcast/Cable',
 		'Other',
 	);
+}
+
+/**
+ * Trademark casing for the disc format. Older journal rows stored "Blu-Ray".
+ *
+ * @param string $value
+ * @return string
+ */
+function abh_library_canonical_format_label( $value ) {
+	$value = trim( wp_strip_all_tags( (string) $value ) );
+	if ( $value === '' ) {
+		return '';
+	}
+	$key = strtolower( str_replace( array( ' ', '-', '_' ), '', $value ) );
+	if ( $key === 'bluray' ) {
+		return 'Blu-ray';
+	}
+	return $value;
+}
+
+/**
+ * Watch-slot markers pin notes to a date|format key. Canonicalize the format
+ * piece so a note saved against "Blu-Ray" still sits on a "Blu-ray" watch.
+ *
+ * @param string $key
+ * @return string
+ */
+function abh_library_canonical_watch_key( $key ) {
+	$key = (string) $key;
+	if ( $key === '' || $key === '^' ) {
+		return $key;
+	}
+	$bits = explode( '|', $key );
+	if ( isset( $bits[1] ) && $bits[1] !== '' && ! ctype_digit( $bits[1] ) ) {
+		$format  = rawurldecode( $bits[1] );
+		$bits[1] = rawurlencode( abh_library_canonical_format_label( $format ) );
+	}
+	return implode( '|', $bits );
 }
 
 function abh_library_table_ready() {
@@ -93,9 +131,27 @@ add_action(
 		if ( (int) get_option( 'abh_library_db_version', 0 ) < ABH_LIBRARY_DB_VERSION ) {
 			abh_library_install_table();
 		}
+		abh_library_rewrite_bluray_spelling();
 	},
 	1
 );
+
+function abh_library_rewrite_bluray_spelling() {
+	if ( get_option( 'abh_library_bluray_spelling' ) ) {
+		return;
+	}
+	if ( ! abh_library_table_ready() ) {
+		return;
+	}
+	global $wpdb;
+	$library = abh_library_table();
+	$wpdb->query( "UPDATE {$library} SET notes = REPLACE(notes, 'Blu-Ray', 'Blu-ray'), formats = REPLACE(formats, 'Blu-Ray', 'Blu-ray') WHERE notes LIKE '%Blu-Ray%' OR formats LIKE '%Blu-Ray%'" );
+	if ( abh_library_viewings_table_ready() ) {
+		$viewings = abh_library_viewings_table();
+		$wpdb->query( "UPDATE {$viewings} SET format = 'Blu-ray' WHERE format IN ('Blu-Ray','BluRay','BLU-RAY')" );
+	}
+	update_option( 'abh_library_bluray_spelling', 1, true );
+}
 
 function abh_library_standard_formats() {
 	return array_values( array_diff( abh_library_format_choices(), array( 'Other' ) ) );
@@ -104,7 +160,7 @@ function abh_library_standard_formats() {
 function abh_library_other_format_text( $formats ) {
 	$standard = array_flip( abh_library_standard_formats() );
 	foreach ( (array) $formats as $item ) {
-		$item = trim( wp_strip_all_tags( (string) $item ) );
+		$item = abh_library_canonical_format_label( $item );
 		if ( $item === '' || $item === 'Other' || $item === 'other_6' || isset( $standard[ $item ] ) ) {
 			continue;
 		}
@@ -132,7 +188,7 @@ function abh_library_normalize_formats( $value ) {
 	$other     = '';
 	$has_other = false;
 	foreach ( $value as $item ) {
-		$item = trim( wp_strip_all_tags( (string) $item ) );
+		$item = abh_library_canonical_format_label( $item );
 		if ( $item === '' || $item === 'other_6' ) {
 			continue;
 		}
@@ -657,7 +713,7 @@ function abh_library_install_viewings_table() {
 	return abh_library_viewings_table_ready();
 }
 
-function abh_library_split_note_parts( $notes ) {
+function abh_library_note_parts_raw( $notes ) {
 	$text = trim( (string) $notes );
 	if ( $text !== '' && function_exists( 'abh_unwrap_notes' ) ) {
 		$text = trim( abh_unwrap_notes( $text ) );
@@ -667,6 +723,70 @@ function abh_library_split_note_parts( $notes ) {
 	}
 	$parts = preg_split( "/\n\n+/", $text );
 	return is_array( $parts ) ? array_values( array_filter( array_map( 'trim', $parts ) ) ) : array();
+}
+
+/**
+ * Pull a watch-slot marker off one stored note part.
+ *
+ * `@abh-watch DATE|FORMAT[|N] text` pins the note after that viewing.
+ * `@abh-watch ^ text` pins it before the first viewing. Unmarked parts sit
+ * after every watch date, which is the default layout.
+ *
+ * @param string $part One blank-line-separated note blob.
+ * @return array{key:string,text:string}|null
+ */
+function abh_library_parse_journal_note_part( $part ) {
+	$part = trim( (string) $part );
+	if ( $part === '' ) {
+		return null;
+	}
+	if ( preg_match( '/^@abh-watch (\S+)(?: ([\s\S]*))?$/u', $part, $m ) ) {
+		$text = isset( $m[2] ) ? trim( (string) $m[2] ) : '';
+		if ( $text === '' ) {
+			return null;
+		}
+		return array(
+			'key'  => abh_library_canonical_watch_key( (string) $m[1] ),
+			'text' => $text,
+		);
+	}
+	return array(
+		'key'  => '',
+		'text' => $part,
+	);
+}
+
+function abh_library_parse_journal_notes( $notes ) {
+	$out = array();
+	foreach ( abh_library_note_parts_raw( $notes ) as $part ) {
+		$parsed = abh_library_parse_journal_note_part( $part );
+		if ( $parsed ) {
+			$out[] = $parsed;
+		}
+	}
+	return $out;
+}
+
+function abh_library_watch_base( $viewing ) {
+	$date   = isset( $viewing['watched_at'] ) ? (string) $viewing['watched_at'] : '';
+	$format = abh_library_canonical_format_label( isset( $viewing['format'] ) ? $viewing['format'] : '' );
+	return $date . '|' . rawurlencode( $format );
+}
+
+function abh_library_watch_key( $viewing, $occurrence ) {
+	$base       = abh_library_watch_base( $viewing );
+	$occurrence = (int) $occurrence;
+	return $occurrence > 0 ? $base . '|' . $occurrence : $base;
+}
+
+function abh_library_split_note_parts( $notes ) {
+	$parts = array();
+	foreach ( abh_library_parse_journal_notes( $notes ) as $part ) {
+		if ( $part['text'] !== '' ) {
+			$parts[] = $part['text'];
+		}
+	}
+	return $parts;
 }
 
 function abh_library_join_note_parts( $parts ) {
@@ -760,8 +880,8 @@ function abh_library_sanitize_viewing_note( $value ) {
 }
 
 function abh_library_sanitize_viewing_format( $value, $other = '' ) {
-	$value = trim( wp_strip_all_tags( (string) $value ) );
-	$other = trim( wp_strip_all_tags( (string) $other ) );
+	$value = abh_library_canonical_format_label( $value );
+	$other = abh_library_canonical_format_label( $other );
 	$standard = array_flip( abh_library_standard_formats() );
 	if ( $value === '' || $value === 'other_6' ) {
 		return $other !== '' ? $other : '';
@@ -1281,11 +1401,15 @@ function abh_library_delete_row( $id, $user_id = 0 ) {
 	}
 	abh_library_delete_viewings_for_row( (int) $row['id'] );
 	$wpdb->delete( abh_library_table(), array( 'id' => (int) $row['id'] ), array( '%d' ) );
+	$owner = isset( $row['user_id'] ) ? (int) $row['user_id'] : (int) $user_id;
 	if ( function_exists( 'abh_refresh_movie_avg_rating' ) && $row['tmdb_id'] !== '' ) {
 		abh_refresh_movie_avg_rating( $row['tmdb_id'] );
 	}
 	if ( function_exists( 'abh_library_forget_stream_ranks' ) ) {
-		abh_library_forget_stream_ranks( isset( $row['user_id'] ) ? (int) $row['user_id'] : $user_id );
+		abh_library_forget_stream_ranks( $owner );
+	}
+	if ( ! empty( $row['tmdb_id'] ) && function_exists( 'abh_profile_collage_drop_movie' ) ) {
+		abh_profile_collage_drop_movie( $owner, $row['tmdb_id'] );
 	}
 	return $row;
 }

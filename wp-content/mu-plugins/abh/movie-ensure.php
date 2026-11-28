@@ -1806,33 +1806,41 @@ function abh_movie_ensure_catalog_stills( $movie_id ) {
 	if ( $movie_id < 1 ) {
 		return array();
 	}
-	if ( function_exists( 'abh_movie_is_catalog' ) ) {
-		if ( ! abh_movie_is_catalog( $movie_id ) ) {
-			return function_exists( 'abh_writeup_gallery_items' ) ? abh_writeup_gallery_items( $movie_id ) : array();
+	$have = function_exists( 'abh_writeup_gallery_items' ) ? abh_writeup_gallery_items( $movie_id ) : array();
+	$tmdb = array();
+	if ( function_exists( 'abh_writeup_gallery_item' ) ) {
+		foreach ( $have as $entry ) {
+			$item = abh_writeup_gallery_item( $entry );
+			if ( is_array( $item ) && isset( $item['type'] ) && $item['type'] === 'tmdb' ) {
+				$tmdb[] = $item;
+			}
 		}
 	} else {
-		if ( function_exists( 'abh_writeup_is_draft' ) && abh_writeup_is_draft( $movie_id ) ) {
-			return array();
-		}
-		if ( function_exists( 'abh_movie_has_writeup' ) && abh_movie_has_writeup( $movie_id ) ) {
-			return array();
-		}
+		$tmdb = $have;
 	}
-	$have = function_exists( 'abh_writeup_gallery_items' ) ? abh_writeup_gallery_items( $movie_id ) : array();
-	if ( $have ) {
+	if ( $tmdb ) {
+		return $have;
+	}
+	$visitor_catalog = function_exists( 'abh_movie_visitor_sees_catalog' ) && abh_movie_visitor_sees_catalog( $movie_id );
+	$is_catalog      = function_exists( 'abh_movie_is_catalog' ) && abh_movie_is_catalog( $movie_id );
+	if ( ! $visitor_catalog && ! $is_catalog ) {
 		return $have;
 	}
 	if ( (string) get_post_meta( $movie_id, 'abh_catalog_stills_checked', true ) === '1' ) {
-		return array();
+		return $have;
 	}
-	update_post_meta( $movie_id, 'abh_catalog_stills_checked', '1' );
 	if ( ! function_exists( 'abh_movie_pull_tmdb_writeup_photos' ) ) {
-		return array();
+		return $have;
 	}
 	$items = abh_movie_pull_tmdb_writeup_photos( $movie_id, 2 );
-	if ( is_wp_error( $items ) || ! is_array( $items ) ) {
-		return array();
+	if ( is_wp_error( $items ) ) {
+		return $have;
 	}
+	if ( ! is_array( $items ) || ! $items ) {
+		update_post_meta( $movie_id, 'abh_catalog_stills_checked', '1' );
+		return $have;
+	}
+	update_post_meta( $movie_id, 'abh_catalog_stills_checked', '1' );
 	return $items;
 }
 

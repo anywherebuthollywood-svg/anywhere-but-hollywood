@@ -103,7 +103,12 @@ if ( $action === 'pinboard-dump' ) {
 	$pins  = function_exists( 'abh_profile_collage_read' ) ? abh_profile_collage_read( $user_id ) : array();
 	$placed = 0;
 	$layout = array();
+	$tmdbs  = array();
 	foreach ( $pins as $pin ) {
+		$tmdb = isset( $pin['tmdb_id'] ) ? preg_replace( '/[^0-9]/', '', (string) $pin['tmdb_id'] ) : '';
+		if ( $tmdb !== '' ) {
+			$tmdbs[] = $tmdb;
+		}
 		if ( ! empty( $pin['placed'] ) ) {
 			$placed++;
 			$layout[] = ( isset( $pin['id'] ) ? $pin['id'] : '' ) . ':' . ( isset( $pin['x'] ) ? $pin['x'] : '' ) . ':' . ( isset( $pin['y'] ) ? $pin['y'] : '' );
@@ -119,9 +124,27 @@ if ( $action === 'pinboard-dump' ) {
 			'frame_y'   => isset( $meta['frame_y'] ) ? (float) $meta['frame_y'] : null,
 			'pins'      => count( $pins ),
 			'placed'    => $placed,
+			'tmdbs'     => array_values( array_unique( $tmdbs ) ),
 			'layout'    => implode( '|', $layout ),
 		)
 	) . "\n";
+	return;
+}
+
+if ( $action === 'library-delete' ) {
+	$login   = abh_test_env_text( 'ABH_TEST_LOGIN', 'abhplay1' );
+	$user_id = abh_test_member_by_login( $login );
+	if ( $user_id < 1 ) {
+		echo "\nABH_JSON:" . wp_json_encode( array( 'error' => 'No member ' . $login ) ) . "\n";
+		return;
+	}
+	$tmdb = preg_replace( '/[^0-9]/', '', abh_test_env_text( 'ABH_TMDB' ) );
+	if ( $tmdb === '' ) {
+		echo "\nABH_JSON:" . wp_json_encode( array( 'error' => 'Missing ABH_TMDB' ) ) . "\n";
+		return;
+	}
+	$n = function_exists( 'abh_library_delete_for_tmdb' ) ? abh_library_delete_for_tmdb( $user_id, $tmdb ) : 0;
+	echo "\nABH_JSON:" . wp_json_encode( array( 'ok' => true, 'deleted' => (int) $n, 'tmdb' => $tmdb ) ) . "\n";
 	return;
 }
 

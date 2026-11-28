@@ -4,7 +4,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 }
 
 get_header();
-echo '<style id="abh-picks-page-css">.abh-picks-page #page{display:block!important;}</style>';
+echo '<style id="abh-picks-page-css">.abh-picks-page #page{display:block!important;}.abh-picks-page #primary{position:relative;z-index:3;min-height:72vh;padding:12px 0 96px;}.abh-picks-page .entry-content{max-width:none;margin:0;padding:0;overflow:visible;}.abh-picks-page .site-footer,.abh-picks-page .footer-widget-area{position:relative;z-index:0;}</style>';
 ?>
 	<div id="primary" class="content-area small-12 cell">
 		<main id="main" class="site-main">

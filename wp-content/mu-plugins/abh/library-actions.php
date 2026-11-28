@@ -46,9 +46,11 @@ if ( ! function_exists( 'abh_library_note_row_markup' ) ) {
  *
  * Rows are indexed only by position, so no per-row id: the client renumbers
  * nothing, which keeps added and removed rows indistinguishable to the server.
- * The grip reorders rows in the DOM, and notes[] is read in DOM order, so a
- * drag is all the sorting that has to be persisted. A lone row has nothing to
- * sort against, so the stylesheet hides its grip until a sibling row appears.
+ * The grip reorders rows in the DOM, including dropping a note between watch
+ * dates. notes[] is read in DOM order (with a watch-slot marker when a note
+ * sits between dates), so a drag is all the sorting that has to be persisted.
+ * A lone row with no dates has nothing to sort against, so the stylesheet
+ * hides its grip until a sibling note or a date field appears.
  *
  * The row also carries a "post as public comment" opt-in. Ticking it publishes
  * this row's text as a comment on the movie when the journal is saved; the note
@@ -84,9 +86,9 @@ if ( ! function_exists( 'abh_library_note_rows_from_text' ) ) {
  * @return string[]
  */
 function abh_library_note_rows_from_text( $notes ) {
-	$text  = function_exists( 'abh_unwrap_notes' ) ? abh_unwrap_notes( (string) $notes ) : trim( (string) $notes );
-	$parts = $text === '' ? array() : preg_split( "/\n\n+/", $text );
-	$parts = is_array( $parts ) ? array_values( array_filter( array_map( 'trim', $parts ) ) ) : array();
+	$parts = function_exists( 'abh_library_split_note_parts' )
+		? abh_library_split_note_parts( $notes )
+		: array();
 	if ( ! $parts ) {
 		$parts = array( '' );
 	}
@@ -104,14 +106,6 @@ function abh_library_journal_form_markup( $row = null, $context = 'add' ) {
 	$choices  = function_exists( 'abh_library_format_choices' ) ? abh_library_format_choices() : array();
 	$id       = $row ? (int) $row['id'] : 0;
 	$today    = wp_date( 'Y-m-d' );
-	if ( $watched && ! $viewings ) {
-		$viewings = array(
-			array(
-				'watched_at' => '',
-				'format'     => '',
-			),
-		);
-	}
 	$tmdb  = $row && ! empty( $row['tmdb_id'] ) ? (string) $row['tmdb_id'] : ( function_exists( 'abh_movie_tmdb_id' ) ? (string) abh_movie_tmdb_id() : '' );
 	$html  = '<form class="abh-library-journal' . ( $watched ? ' is-watched' : '' ) . '" data-context="' . esc_attr( $context ) . '" data-entry-id="' . esc_attr( (string) $id ) . '" data-tmdb-id="' . esc_attr( $tmdb ) . '">';
 	$html .= '<div class="abh-library-journal-scroll">';
@@ -119,23 +113,54 @@ function abh_library_journal_form_markup( $row = null, $context = 'add' ) {
 	$html .= '<input type="radio" name="watched" value="0"' . ( $watched ? '' : ' checked' ) . ' />';
 	$html .= '<input type="radio" name="watched" value="1"' . ( $watched ? ' checked' : '' ) . ' />';
 	$html .= '</div>';
-	$html .= '<div class="abh-library-watched-fields"' . ( $watched ? '' : ' hidden' ) . '>';
-	$html .= '<div class="abh-library-viewings">';
-	$html .= '<div class="abh-library-viewings-list">';
-	foreach ( $viewings as $i => $viewing ) {
-		$html .= abh_library_viewing_row_markup( $i, $viewing, $choices, $today );
+	$parsed_notes = function_exists( 'abh_library_parse_journal_notes' )
+		? abh_library_parse_journal_notes( $notes )
+		: array();
+	$html .= '<div class="abh-library-log-list abh-library-viewings-list abh-library-notes-list">';
+	$note_count = 0;
+	if ( $watched ) {
+		foreach ( $parsed_notes as $part ) {
+			if ( isset( $part['key'] ) && $part['key'] === '^' && $part['text'] !== '' ) {
+				$html .= abh_library_note_row_markup( $part['text'] );
+				$note_count++;
+			}
+		}
+		$seen_watch = array();
+		foreach ( $viewings as $i => $viewing ) {
+			$html .= abh_library_viewing_row_markup( $i, $viewing, $choices, $today );
+			$base  = function_exists( 'abh_library_watch_base' ) ? abh_library_watch_base( $viewing ) : '';
+			$occ   = isset( $seen_watch[ $base ] ) ? (int) $seen_watch[ $base ] : 0;
+			$seen_watch[ $base ] = $occ + 1;
+			$key = $occ > 0 ? $base . '|' . $occ : $base;
+			foreach ( $parsed_notes as $part ) {
+				if ( isset( $part['key'] ) && $part['key'] === $key && $part['text'] !== '' ) {
+					$html .= abh_library_note_row_markup( $part['text'] );
+					$note_count++;
+				}
+			}
+		}
+		foreach ( $parsed_notes as $part ) {
+			if ( ( ! isset( $part['key'] ) || $part['key'] === '' ) && $part['text'] !== '' ) {
+				$html .= abh_library_note_row_markup( $part['text'] );
+				$note_count++;
+			}
+		}
+	} else {
+		foreach ( $parsed_notes as $part ) {
+			if ( $part['text'] !== '' ) {
+				$html .= abh_library_note_row_markup( $part['text'] );
+				$note_count++;
+			}
+		}
 	}
 	$html .= '</div>';
+	$html .= '<div class="abh-library-watched-fields">';
+	$html .= '<div class="abh-library-viewings">';
 	$html .= '<button type="button" class="abh-library-viewing-add">Add watch</button>';
 	$html .= '</div>';
 	$html .= '</div>';
 	// The placeholder names the field, so a "Notes, Links, or Videos" heading above it only repeats it.
 	$html .= '<div class="abh-library-notes">';
-	$html .= '<div class="abh-library-notes-list">';
-	foreach ( abh_library_note_rows_from_text( $notes ) as $note_row ) {
-		$html .= abh_library_note_row_markup( $note_row );
-	}
-	$html .= '</div>';
 	// A note only turns a URL into a link when it is a full address, so this
 	// hint names the required shape. It stays hidden until a note looks like a
 	// bare domain (see syncNoteHint), so a plain note never shows it.
@@ -312,9 +337,6 @@ add_action( "wp_ajax_abh_remove_from_library", function () {
 		$ids  = abh_library_entry_ids_for_path( $path );
 	}
 
-	if ( ! $ids ) {
-		wp_send_json_success( array( "removed" => 0 ) );
-	}
 	$unqueue = isset( $_POST['unqueue'] ) && (string) wp_unslash( $_POST['unqueue'] ) === '1';
 	$someday = isset( $_POST['someday'] ) && (string) wp_unslash( $_POST['someday'] ) === '1';
 	$unwatch = isset( $_POST['unwatch'] ) && (string) wp_unslash( $_POST['unwatch'] ) === '1';
@@ -329,7 +351,14 @@ add_action( "wp_ajax_abh_remove_from_library", function () {
 			abh_library_delete_row( $id, get_current_user_id() );
 		}
 	}
-	wp_send_json_success( array( "removed" => count( $ids ) ) );
+	$payload = array(
+		'removed' => count( $ids ),
+		'counts'  => function_exists( 'abh_library_list_counts' ) ? abh_library_list_counts( get_current_user_id() ) : array(),
+	);
+	if ( function_exists( 'abh_home_recent_ajax_payload' ) ) {
+		$payload = array_merge( $payload, abh_home_recent_ajax_payload() );
+	}
+	wp_send_json_success( $payload );
 } );
 
 add_action(
@@ -591,7 +620,7 @@ add_action(
 		$has_watched = array_key_exists( 'watched', $_POST );
 		$watched     = $has_watched && ! empty( $_POST['watched'] );
 		$viewings    = array();
-		if ( $watched && isset( $_POST['viewings'] ) ) {
+		if ( isset( $_POST['viewings'] ) ) {
 			$raw = wp_unslash( $_POST['viewings'] );
 			if ( is_string( $raw ) ) {
 				$try = json_decode( $raw, true );
@@ -600,21 +629,56 @@ add_action(
 				$viewings = $raw;
 			}
 		}
+		$has_viewing_log = false;
+		foreach ( $viewings as $item ) {
+			if ( ! is_array( $item ) ) {
+				continue;
+			}
+			$date   = isset( $item['watched_at'] ) ? trim( (string) $item['watched_at'] ) : '';
+			if ( $date === '' && isset( $item['date'] ) ) {
+				$date = trim( (string) $item['date'] );
+			}
+			$format = isset( $item['format'] ) ? trim( (string) $item['format'] ) : '';
+			if ( $date !== '' || $format !== '' ) {
+				$has_viewing_log = true;
+				break;
+			}
+		}
+		if ( $has_viewing_log ) {
+			$watched = true;
+		}
 		$save = array(
 			'tmdb_id' => $tmdb,
-			'notes'   => isset( $_POST['notes'] ) ? wp_unslash( $_POST['notes'] ) : '',
 		);
+		if ( isset( $_POST['notes'] ) ) {
+			$save['notes'] = wp_unslash( $_POST['notes'] );
+		}
 		if ( array_key_exists( 'loved', $_POST ) ) {
 			$save['loved'] = ! empty( $_POST['loved'] ) ? 1 : 0;
 		}
-		if ( $has_watched ) {
-			$save['watched']  = $watched ? 1 : 0;
-			$save['viewings'] = $viewings;
+		if ( $has_watched || $has_viewing_log ) {
+			$save['watched'] = $watched ? 1 : 0;
 		} else {
 			$save['queued'] = 1;
 		}
+		if ( isset( $_POST['viewings'] ) ) {
+			$save['viewings'] = $viewings;
+		}
 		if ( array_key_exists( 'queued', $_POST ) ) {
 			$save['queued'] = ! empty( $_POST['queued'] ) ? 1 : 0;
+		}
+		// Logging a watch date is Saw it: leave Someday and Next Up, even when
+		// the film was queued for a rewatch.
+		if ( $has_viewing_log ) {
+			$save['watched'] = 1;
+			$save['queued']  = 0;
+		}
+		$clear_journal = ! $watched && isset( $_POST['clear_journal'] ) && (string) wp_unslash( $_POST['clear_journal'] ) === '1';
+		if ( $clear_journal ) {
+			$save['notes']    = '';
+			$save['rating']   = null;
+			$save['loved']    = 0;
+			$save['viewings'] = array();
 		}
 		if ( ! empty( $save['queued'] ) ) {
 			$user_id        = get_current_user_id();
@@ -682,7 +746,6 @@ add_action(
 			$tile_html = abh_library_tile_markup(
 				$enriched,
 				array(
-					'pin'          => false,
 					'hover_icons'  => true,
 					'someday'      => true,
 				)
@@ -3791,20 +3854,20 @@ body.single-movie .abh-library-actions .abh-submit.button:not(.abh-gold-hover):f
  */
 function abh_library_icon_css() {
 	return <<<'CSS'
-/* ── Icon buttons (circular, on writeup cards) ── */
-.abh-icon-btn{appearance:none;-webkit-appearance:none;display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box;width:34px;height:34px;margin:0;padding:0;border:0;border-radius:50%;background:rgba(30,48,60,.75);color:#e8eff4;cursor:pointer;position:relative;overflow:visible!important;transition:background .2s,color .2s,transform .15s}
-.abh-icon-btn .abh-library-action-svg{width:20px;height:20px;display:block;overflow:visible}
-.abh-icon-btn:hover{background:#F4C15A;color:#1a2a35;transform:scale(1.08)}
-.abh-icon-btn:focus-visible{outline:2px solid #F4C15A;outline-offset:2px}
-.abh-icon-btn.abh-icon-btn-active{background:#F4C15A;color:#1a2a35}
-.abh-icon-btn.abh-icon-btn-active:hover{background:#FFE08A}
+/* ── Icon buttons (outlined glyphs; gold on hover and selection) ── */
+.abh-icon-btn{appearance:none;-webkit-appearance:none;display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box;width:34px;height:34px;margin:0;padding:0;border:0;border-radius:50%;background:transparent;color:#e8eff4;cursor:pointer;position:relative;overflow:visible!important;box-shadow:none;transition:color .2s,transform .15s}
+.abh-icon-btn .abh-library-action-svg{width:20px;height:20px;display:block;overflow:visible;filter:drop-shadow(0 1px 2px rgba(0,0,0,.85))}
+.abh-icon-btn:hover{background:transparent;color:#F4C15A;transform:scale(1.08)}
+.abh-icon-btn:focus-visible{outline:2px solid #F4C15A;outline-offset:2px;background:transparent;color:#F4C15A}
+.abh-icon-btn.abh-icon-btn-active{background:transparent;color:#F4C15A}
+.abh-icon-btn.abh-icon-btn-active:hover{background:transparent;color:#FFE08A}
 .abh-icon-btn:disabled{opacity:1;cursor:default;pointer-events:none}
-.abh-icon-btn.abh-icon-btn-danger:hover{background:#e05555;color:#fff}
+.abh-icon-btn.abh-icon-btn-danger:hover{background:transparent;color:#e05555}
 /* The tip hangs below the icon, free of the button's circle, so a tile's own
    overflow cannot swallow it. */
 .abh-icon-tip{position:absolute;left:50%;top:calc(100% + 9px);bottom:auto;transform:translate(-50%,-4px);padding:.3rem .58rem;border-radius:6px;background:var(--abh-card-2,#22333e);border:1px solid rgba(244,193,90,.35);color:var(--abh-text,#eef4f8);font-family:inherit;font-size:.68rem;font-weight:700;letter-spacing:.04em;text-transform:none;line-height:1.2;white-space:nowrap;box-shadow:0 8px 20px rgba(0,0,0,.5);pointer-events:none;opacity:0;visibility:hidden;transition:opacity .14s ease,transform .14s ease;z-index:60}
 .abh-icon-tip::before{content:"";position:absolute;left:50%;bottom:100%;width:9px;height:9px;margin-bottom:-5px;transform:translateX(-50%) rotate(45deg);background:var(--abh-card-2,#22333e);border-left:1px solid rgba(244,193,90,.35);border-top:1px solid rgba(244,193,90,.35)}
-.abh-icon-btn:hover .abh-icon-tip,.abh-icon-btn:focus-visible .abh-icon-tip{opacity:1;visibility:visible;transform:translate(-50%,0)}
+.abh-icon-btn:hover .abh-icon-tip,.abh-icon-btn:focus-visible .abh-icon-tip,.movie-page-hero-journal-lock:hover .abh-icon-tip,.movie-page-hero-journal-lock:focus-visible .abh-icon-tip{opacity:1;visibility:visible;transform:translate(-50%,0)}
 .abh-taste-trailer{overflow:visible}
 .abh-taste-trailer .abh-icon-tip{top:auto;bottom:calc(100% + 10px);transform:translate(-50%,4px)}
 .abh-taste-trailer .abh-icon-tip::before{top:100%;bottom:auto;margin:-5px 0 0;border-left:0;border-top:0;border-right:1px solid rgba(244,193,90,.35);border-bottom:1px solid rgba(244,193,90,.35)}
@@ -4011,7 +4074,7 @@ add_action( "wp_footer", function () {
 .abh-pill-btn.abh-pill-btn-muted:hover{border-color:#e05555;color:#e05555}
 /* Quick-save and journal-place wrappers use pill layout */
 .movie-page-hero-quick{display:flex;flex-wrap:wrap;align-items:center;gap:.5rem}
-.movie-page-hero-journal-place{display:flex;flex-wrap:wrap;align-items:center;gap:.5rem}
+.movie-page-hero-journal-place{display:flex;flex-wrap:nowrap;align-items:center;justify-content:center;gap:0}
 .logged-in .abh-library-actions:not(.is-ready) .abh-library-add-wrap,
 .logged-in .abh-library-actions:not(.is-ready) .abh-library-remove-wrap { visibility: hidden; }
 .abh-library-watched-fields[hidden]{display:none!important;}
@@ -4050,10 +4113,12 @@ html[data-abh-theme="dark"] #abh-library-journal-modal .abh-library-journal > bu
 html[data-abh-theme="dark"] #abh-library-journal-modal .abh-library-journal > button[type="submit"]:hover,
 html[data-abh-theme="dark"] #abh-library-journal-modal .abh-library-journal > button.abh-submit:focus:not(:hover),
 html[data-abh-theme="dark"] #abh-library-journal-modal .abh-library-journal > button[type="submit"]:focus:not(:hover){box-shadow:0 -22px 20px 10px #1b2a34!important;}
-.abh-library-viewings-list{position:relative;display:flex;flex-direction:column;gap:8px;}
+.abh-library-log-list,.abh-library-viewings-list,.abh-library-notes-list{position:relative;display:flex;flex-direction:column;gap:8px;}
+.abh-library-log-list:empty{display:none;}
+.abh-library-journal:not(.is-watched) .abh-library-log-list > .abh-library-viewing{display:none!important;}
 .abh-library-viewing{display:grid!important;grid-template-columns:auto minmax(0,1fr) 28px;grid-template-areas:"date-label date-input remove" "format-input format-input format-input";column-gap:8px;row-gap:8px;align-items:center;padding:10px 10px 10px 12px;border:1px solid #e2e8ec;border-radius:12px;background:#fbfcfd;float:none!important;width:100%!important;position:relative;z-index:0;flex-shrink:0;isolation:isolate;box-sizing:border-box;}
-.abh-library-viewings-list .abh-library-viewing:only-child{grid-template-columns:auto minmax(0,1fr);grid-template-areas:"date-label date-input" "format-input format-input";}
-.abh-library-viewings-list .abh-library-viewing:only-child .abh-library-viewing-remove{display:none;}
+.abh-library-log-list:not(:has(.abh-library-viewing ~ .abh-library-viewing)) .abh-library-viewing{grid-template-columns:auto minmax(0,1fr);grid-template-areas:"date-label date-input" "format-input format-input";}
+.abh-library-log-list:not(:has(.abh-library-viewing ~ .abh-library-viewing)) .abh-library-viewing-remove{display:none;}
 .abh-library-viewing>*{float:none!important;clear:none!important;max-width:none!important;}
 .abh-library-viewing-date-label{grid-area:date-label;display:flex!important;align-items:center;justify-content:flex-start;gap:8px;position:relative;z-index:1;}
 .abh-library-viewing-today{margin:0;padding:6px 8px;min-height:38px;min-width:0;border:0;background:transparent;color:#2A4657;font-size:.68rem;font-weight:700;letter-spacing:.04em;text-transform:uppercase;line-height:1;cursor:pointer;position:relative;z-index:2;flex:0 0 auto;touch-action:manipulation;white-space:nowrap;}
@@ -4079,12 +4144,16 @@ html[data-abh-theme="dark"] #abh-library-journal-modal .abh-library-journal > bu
 .abh-library-viewing-add{align-self:flex-start;margin:0;padding:4px 0;border:0;background:transparent;color:#2A4657;font-size:.88rem;font-weight:700;cursor:pointer;}
 .abh-library-viewing-add:disabled,.abh-library-viewing-add[aria-disabled="true"]{opacity:.6;cursor:not-allowed;}
 .abh-library-viewing-add::before{content:"+";margin-right:6px;}
-.abh-library-notes-list{display:flex;flex-direction:column;gap:8px;}
-.abh-library-notes-list .abh-library-note-row:only-child{grid-template-columns:minmax(0,1fr);gap:0;}
-.abh-library-notes-list .abh-library-note-row:only-child .abh-library-note-handle,
-.abh-library-notes-list .abh-library-note-row:only-child .abh-library-note-remove{display:none;}
-.abh-library-notes-list .abh-library-note-row:only-child .abh-library-note-input,
-.abh-library-notes-list .abh-library-note-row:only-child .abh-library-note-post{grid-column:1;}
+.abh-library-journal:not(.is-watched) .abh-library-log-list:not(:has(.abh-library-note-row ~ .abh-library-note-row)) .abh-library-note-row,
+.abh-library-journal.is-watched .abh-library-log-list:not(:has(.abh-library-viewing)):not(:has(.abh-library-note-row ~ .abh-library-note-row)) .abh-library-note-row{grid-template-columns:minmax(0,1fr);gap:0;}
+.abh-library-journal:not(.is-watched) .abh-library-log-list:not(:has(.abh-library-note-row ~ .abh-library-note-row)) .abh-library-note-handle,
+.abh-library-journal:not(.is-watched) .abh-library-log-list:not(:has(.abh-library-note-row ~ .abh-library-note-row)) .abh-library-note-remove,
+.abh-library-journal.is-watched .abh-library-log-list:not(:has(.abh-library-viewing)):not(:has(.abh-library-note-row ~ .abh-library-note-row)) .abh-library-note-handle,
+.abh-library-journal.is-watched .abh-library-log-list:not(:has(.abh-library-viewing)):not(:has(.abh-library-note-row ~ .abh-library-note-row)) .abh-library-note-remove{display:none;}
+.abh-library-journal:not(.is-watched) .abh-library-log-list:not(:has(.abh-library-note-row ~ .abh-library-note-row)) .abh-library-note-input,
+.abh-library-journal:not(.is-watched) .abh-library-log-list:not(:has(.abh-library-note-row ~ .abh-library-note-row)) .abh-library-note-post,
+.abh-library-journal.is-watched .abh-library-log-list:not(:has(.abh-library-viewing)):not(:has(.abh-library-note-row ~ .abh-library-note-row)) .abh-library-note-input,
+.abh-library-journal.is-watched .abh-library-log-list:not(:has(.abh-library-viewing)):not(:has(.abh-library-note-row ~ .abh-library-note-row)) .abh-library-note-post{grid-column:1;}
 /* Rows are placed explicitly: the textarea owns the row's first line, and the
    "post as public comment" opt-in sits under it, clear of the grip and the X. */
 .abh-library-note-row{display:grid!important;grid-template-columns:22px minmax(0,1fr) 28px;gap:6px;align-items:start;}
@@ -4658,6 +4727,83 @@ document.addEventListener("DOMContentLoaded", function () {
   var noteTemplate = document.getElementById("abh-library-note-template");
   var dateMax = <?php echo wp_json_encode( wp_date( 'Y-m-d' ) ); ?>;
 
+  function journalLogList(form) {
+    return form ? (form.querySelector(".abh-library-log-list") || form.querySelector(".abh-library-notes-list") || form.querySelector(".abh-library-viewings-list")) : null;
+  }
+
+  function resolveLogChild(el) {
+    if (!el || !el.classList) return el;
+    if (!el.classList.contains("abh-library-inplace-slot")) return el;
+    var id = el.getAttribute("data-inplace") || "";
+    if (!id) return null;
+    return document.querySelector('.abh-library-journal [data-inplace-row="' + id + '"]');
+  }
+
+  function walkJournalLog(form, fn) {
+    var list = journalLogList(form);
+    if (!list) return;
+    Array.prototype.forEach.call(list.children, function (el, index) {
+      var row = resolveLogChild(el);
+      if (row) fn(row, index, list);
+    });
+  }
+
+  function lastViewingInLog(list) {
+    if (!list) return null;
+    var last = null;
+    Array.prototype.forEach.call(list.children, function (el) {
+      var row = resolveLogChild(el);
+      if (row && row.classList && row.classList.contains("abh-library-viewing")) last = row;
+    });
+    return last;
+  }
+
+  function canonicalFormatLabel(value) {
+    var raw = String(value || "").trim();
+    if (raw.replace(/[\s\-_]/g, "").toLowerCase() === "bluray") return "Blu-ray";
+    return raw;
+  }
+
+  function canonicalWatchKey(key) {
+    key = String(key || "");
+    if (!key || key === "^") return key;
+    var parts = key.split("|");
+    if (parts[1] && !/^\d+$/.test(parts[1])) {
+      var format = parts[1];
+      try { format = decodeURIComponent(format); } catch (err) {}
+      parts[1] = encodeURIComponent(canonicalFormatLabel(format));
+    }
+    return parts.join("|");
+  }
+
+  function watchBase(viewing) {
+    return String((viewing && viewing.watched_at) || "") + "|" + encodeURIComponent(canonicalFormatLabel((viewing && viewing.format) || ""));
+  }
+
+  function parseJournalNotes(notes) {
+    var text = String(notes || "").trim();
+    if (!text) return [];
+    return text.split(/\n\s*\n+/).map(function (part) {
+      part = part.trim();
+      if (!part) return null;
+      var m = part.match(/^@abh-watch (\S+)(?: ([\s\S]*))?$/);
+      if (m) {
+        var body = (m[2] || "").trim();
+        if (!body) return null;
+        return { key: canonicalWatchKey(m[1]), text: body };
+      }
+      return { key: "", text: part };
+    }).filter(Boolean);
+  }
+
+  function collectOneViewing(row) {
+    var select = row ? row.querySelector(".abh-library-viewing-format-input") : null;
+    return {
+      watched_at: composeWatchedAt(row),
+      format: select ? select.value : ""
+    };
+  }
+
   function daysInMonth(year, month) {
     var y = parseInt(year, 10);
     var m = parseInt(month, 10);
@@ -4780,9 +4926,13 @@ document.addEventListener("DOMContentLoaded", function () {
 
   function canAddViewing(form) {
     if (!form) return false;
-    var rows = form.querySelectorAll(".abh-library-viewing");
-    if (!rows.length) return true;
-    return viewingRowIsFilled(rows[rows.length - 1]);
+    var last = lastViewingInLog(journalLogList(form));
+    if (!last) {
+      var rows = form.querySelectorAll(".abh-library-viewing");
+      if (!rows.length) return true;
+      last = rows[rows.length - 1];
+    }
+    return viewingRowIsFilled(last);
   }
 
   function syncAddViewingButton(form) {
@@ -4794,15 +4944,24 @@ document.addEventListener("DOMContentLoaded", function () {
     btn.setAttribute("aria-disabled", allow ? "false" : "true");
   }
 
-  function addViewingRow(form, viewing) {
+  function addViewingRow(form, viewing, where) {
     if (!form || !viewingTemplate) return null;
-    var list = form.querySelector(".abh-library-viewings-list");
+    var list = journalLogList(form);
     if (!list) return null;
-    var node = viewingTemplate.content.cloneNode(true);
-    list.appendChild(node);
+    var wrap = document.createElement("div");
+    wrap.appendChild(viewingTemplate.content.cloneNode(true));
+    var row = wrap.querySelector(".abh-library-viewing");
+    if (!row) return null;
+    if (where === "append") {
+      list.appendChild(row);
+    } else if (where && where.nodeType) {
+      list.insertBefore(row, where.nextSibling);
+    } else {
+      var last = lastViewingInLog(list);
+      if (last) list.insertBefore(row, last.nextSibling);
+      else list.insertBefore(row, list.firstChild);
+    }
     reindexViewings(form);
-    var rows = form.querySelectorAll(".abh-library-viewing");
-    var row = rows[rows.length - 1];
     if (viewing) {
       setViewingDate(row, viewing.watched_at || "");
       var select = row.querySelector(".abh-library-viewing-format-input");
@@ -4818,12 +4977,14 @@ document.addEventListener("DOMContentLoaded", function () {
       syncViewingDateControls(row);
     }
     syncAddViewingButton(form);
-    var scroller = form.querySelector(".abh-library-journal-scroll");
-    if (row && scroller) {
-      var todayBtn = row.querySelector(".abh-library-viewing-today");
-      var target = todayBtn || row;
-      if (typeof target.scrollIntoView === "function") {
-        target.scrollIntoView({ block: "center", inline: "nearest" });
+    if (where !== "append") {
+      var scroller = form.querySelector(".abh-library-journal-scroll");
+      if (row && scroller) {
+        var todayBtn = row.querySelector(".abh-library-viewing-today");
+        var target = todayBtn || row;
+        if (typeof target.scrollIntoView === "function") {
+          target.scrollIntoView({ block: "center", inline: "nearest" });
+        }
       }
     }
     return row;
@@ -4831,24 +4992,18 @@ document.addEventListener("DOMContentLoaded", function () {
 
   function setViewings(form, viewings) {
     if (!form) return;
-    var list = form.querySelector(".abh-library-viewings-list");
-    if (!list) return;
-    list.innerHTML = "";
-    var items = Array.isArray(viewings) ? viewings.slice() : [];
-    if (!items.length) items.push({ watched_at: "", format: "" });
-    items.forEach(function (v) { addViewingRow(form, v); });
-    syncAddViewingButton(form);
+    setJournalLog(form, viewings, collectNotes(form));
   }
 
   function collectViewings(form) {
     var out = [];
     if (!form) return out;
+    walkJournalLog(form, function (row) {
+      if (row.classList && row.classList.contains("abh-library-viewing")) out.push(collectOneViewing(row));
+    });
+    if (out.length) return out;
     form.querySelectorAll(".abh-library-viewing").forEach(function (row) {
-      var select = row.querySelector(".abh-library-viewing-format-input");
-      out.push({
-        watched_at: composeWatchedAt(row),
-        format: select ? select.value : ""
-      });
+      out.push(collectOneViewing(row));
     });
     return out;
   }
@@ -4907,9 +5062,16 @@ document.addEventListener("DOMContentLoaded", function () {
   // the watchlog's Add Watch button, which waits on its own last row.
   function canAddNote(form) {
     if (!form) return false;
-    var rows = form.querySelectorAll(".abh-library-note-row");
-    if (!rows.length) return true;
-    return noteRowIsFilled(rows[rows.length - 1]);
+    var last = null;
+    walkJournalLog(form, function (row) {
+      if (row.classList && row.classList.contains("abh-library-note-row")) last = row;
+    });
+    if (!last) {
+      var rows = form.querySelectorAll(".abh-library-note-row");
+      if (!rows.length) return true;
+      last = rows[rows.length - 1];
+    }
+    return noteRowIsFilled(last);
   }
 
   function syncAddNoteButton(form) {
@@ -4943,34 +5105,61 @@ document.addEventListener("DOMContentLoaded", function () {
     form.querySelectorAll(".abh-library-note-row").forEach(syncNotePostBox);
   }
 
-  function addNoteRow(form, value) {
+  function addNoteRow(form, value, after) {
     if (!form || !noteTemplate) return null;
-    var list = form.querySelector(".abh-library-notes-list");
+    var list = journalLogList(form);
     if (!list) return null;
-    list.appendChild(noteTemplate.content.cloneNode(true));
-    var rows = list.querySelectorAll(".abh-library-note-row");
-    var row = rows[rows.length - 1];
+    var wrap = document.createElement("div");
+    wrap.appendChild(noteTemplate.content.cloneNode(true));
+    var row = wrap.querySelector(".abh-library-note-row");
     if (!row) return null;
+    if (after && after.parentNode === list) list.insertBefore(row, after.nextSibling);
+    else list.appendChild(row);
     var area = row.querySelector(".abh-library-note-input");
     if (area) area.value = value || "";
     syncAddNoteButton(form);
     return row;
   }
 
+  function setJournalLog(form, viewings, notes) {
+    if (!form) return;
+    var list = journalLogList(form);
+    if (!list) return;
+    list.innerHTML = "";
+    var parsed = parseJournalNotes(notes);
+    var items = Array.isArray(viewings) ? viewings.slice() : [];
+    if (journalIsWatched(form)) {
+      parsed.forEach(function (part) {
+        if (part.key === "^") addNoteRow(form, part.text);
+      });
+      var seen = {};
+      items.forEach(function (v) {
+        addViewingRow(form, v, "append");
+        var base = watchBase(v);
+        var occ = seen[base] || 0;
+        seen[base] = occ + 1;
+        var key = occ ? base + "|" + occ : base;
+        parsed.forEach(function (part) {
+          if (part.key === key) addNoteRow(form, part.text);
+        });
+      });
+      parsed.forEach(function (part) {
+        if (part.key === "") addNoteRow(form, part.text);
+      });
+    } else {
+      parsed.forEach(function (part) {
+        addNoteRow(form, part.text);
+      });
+    }
+    syncAddNoteButton(form);
+    syncAddViewingButton(form);
+  }
+
   // Rows are blank-line separated on save, which is also how notes become
   // paragraphs on the entry page, so the round trip keeps each row intact.
   function setNotes(form, notes) {
     if (!form) return;
-    var list = form.querySelector(".abh-library-notes-list");
-    if (!list) return;
-    list.innerHTML = "";
-    var parts = String(notes || "")
-      .split(/\n\s*\n+/)
-      .map(function (part) { return part.trim(); })
-      .filter(function (part) { return part !== ""; });
-    if (!parts.length) parts = [""];
-    parts.forEach(function (part) { addNoteRow(form, part); });
-    syncAddNoteButton(form);
+    setJournalLog(form, journalIsWatched(form) ? collectViewings(form) : [], notes);
   }
 
   // One note row's live state: the DOM row, the text that gets saved, and the
@@ -4979,22 +5168,58 @@ document.addEventListener("DOMContentLoaded", function () {
   function collectNoteRows(form) {
     var out = [];
     if (!form) return out;
-    form.querySelectorAll(".abh-library-note-row").forEach(function (row) {
+    function take(row) {
+      if (!row || !row.classList || !row.classList.contains("abh-library-note-row")) return;
       var area = row.querySelector(".abh-library-note-input");
       var value = area ? (area.value || "").trim().replace(/\n{2,}/g, "\n") : "";
       if (!value) return;
       var box = row.querySelector(".abh-library-note-post-box");
       out.push({ row: row, text: value, comment: !!(box && box.checked) });
-    });
+    }
+    walkJournalLog(form, take);
+    if (out.length) return out;
+    form.querySelectorAll(".abh-library-note-row").forEach(take);
     return out;
   }
 
+  function logChildHasViewingAfter(list, fromIndex) {
+    var children = list ? list.children : [];
+    for (var i = fromIndex + 1; i < children.length; i++) {
+      var row = resolveLogChild(children[i]);
+      if (row && row.classList && row.classList.contains("abh-library-viewing")) return true;
+    }
+    return false;
+  }
+
   function collectNotes(form) {
-    return collectNoteRows(form)
-      .map(function (entry) {
-        return entry.text;
-      })
-      .join("\n\n");
+    var parts = [];
+    var list = journalLogList(form);
+    if (!list) return "";
+    var seen = {};
+    var lastKey = "";
+    var sawViewing = false;
+    Array.prototype.forEach.call(list.children, function (el, index) {
+      el = resolveLogChild(el);
+      if (!el || !el.classList) return;
+      if (el.classList.contains("abh-library-viewing")) {
+        var data = collectOneViewing(el);
+        var base = watchBase(data);
+        var occ = seen[base] || 0;
+        seen[base] = occ + 1;
+        lastKey = occ ? base + "|" + occ : base;
+        sawViewing = true;
+        return;
+      }
+      if (!el.classList.contains("abh-library-note-row")) return;
+      var area = el.querySelector(".abh-library-note-input");
+      var value = area ? (area.value || "").trim().replace(/\n{2,}/g, "\n") : "";
+      if (!value) return;
+      var key = "";
+      if (sawViewing && logChildHasViewingAfter(list, index)) key = lastKey;
+      else if (!sawViewing && logChildHasViewingAfter(list, index)) key = "^";
+      parts.push(key ? ("@abh-watch " + key + " " + value) : value);
+    });
+    return parts.join("\n\n");
   }
 
   // "1"/"0" per row, in the same order as collectNotes(), so the server reads
@@ -5065,12 +5290,27 @@ document.addEventListener("DOMContentLoaded", function () {
     return Array.prototype.slice.call(list.querySelectorAll(".abh-library-note-row"));
   }
 
+  function logDropItems(list, dragged) {
+    var form = list && list.closest ? list.closest("form.abh-library-journal") : null;
+    var watched = !!(form && form.classList.contains("is-watched"));
+    return Array.prototype.filter.call(list ? list.children : [], function (el) {
+      if (el === dragged) return false;
+      if (el.classList.contains("abh-library-note-row")) return true;
+      return watched && el.classList.contains("abh-library-viewing");
+    });
+  }
+
   function moveNoteRow(row, up) {
     if (!row || !row.parentNode) return;
     var sibling = up ? row.previousElementSibling : row.nextElementSibling;
-    if (!sibling || !sibling.classList.contains("abh-library-note-row")) return;
+    var form = row.closest ? row.closest("form.abh-library-journal") : null;
+    var watched = !!(form && form.classList.contains("is-watched"));
+    while (sibling && !(sibling.classList.contains("abh-library-note-row") || (watched && sibling.classList.contains("abh-library-viewing")))) {
+      sibling = up ? sibling.previousElementSibling : sibling.nextElementSibling;
+    }
+    if (!sibling) return;
     if (up) row.parentNode.insertBefore(row, sibling);
-    else row.parentNode.insertBefore(sibling, row);
+    else row.parentNode.insertBefore(row, sibling.nextSibling);
   }
 
   function noteHandleKeydown(e) {
@@ -5102,13 +5342,11 @@ document.addEventListener("DOMContentLoaded", function () {
   function moveNoteDrag(e) {
     if (!noteDrag || e.pointerId !== noteDrag.id) return;
     e.preventDefault();
-    var rows = noteRows(noteDrag.list).filter(function (row) {
-      return row !== noteDrag.row;
-    });
+    var items = logDropItems(noteDrag.list, noteDrag.row);
     var before = null;
-    for (var i = 0; i < rows.length; i++) {
-      var box = rows[i].getBoundingClientRect();
-      if (e.clientY < box.top + box.height / 2) { before = rows[i]; break; }
+    for (var i = 0; i < items.length; i++) {
+      var box = items[i].getBoundingClientRect();
+      if (e.clientY < box.top + box.height / 2) { before = items[i]; break; }
     }
     if (before) noteDrag.list.insertBefore(noteDrag.row, before);
     else noteDrag.list.appendChild(noteDrag.row);
@@ -5123,6 +5361,223 @@ document.addEventListener("DOMContentLoaded", function () {
     if (drag.handle && typeof drag.handle.releasePointerCapture === "function") {
       try { drag.handle.releasePointerCapture(drag.id); } catch (err) {}
     }
+  }
+
+  var viewNoteDrag = null;
+  var viewNoteSaving = false;
+
+  function viewLogIsWatch(el) {
+    return !!(el && el.classList && el.classList.contains("journal-viewing") && !el.classList.contains("journal-viewing--note"));
+  }
+
+  function viewLogHasWatchAfter(list, fromIndex) {
+    var children = list ? list.children : [];
+    for (var i = fromIndex + 1; i < children.length; i++) {
+      if (viewLogIsWatch(children[i])) return true;
+    }
+    return false;
+  }
+
+  function viewLogSignature(list) {
+    return Array.prototype.map.call(list ? list.children : [], function (el) {
+      if (!el.classList || !el.classList.contains("journal-viewing")) return "";
+      if (el.classList.contains("journal-viewing--note")) {
+        return "n:" + (el.getAttribute("data-note-text") || "");
+      }
+      return "v:" + (el.getAttribute("data-watch-key") || "");
+    }).join("\n");
+  }
+
+  function collectViewNotes(list) {
+    var parts = [];
+    var lastKey = "";
+    var sawWatch = false;
+    Array.prototype.forEach.call(list ? list.children : [], function (el, index) {
+      if (!el.classList || !el.classList.contains("journal-viewing")) return;
+      if (viewLogIsWatch(el)) {
+        lastKey = canonicalWatchKey(el.getAttribute("data-watch-key") || "");
+        sawWatch = true;
+        return;
+      }
+      if (!el.classList.contains("journal-viewing--note")) return;
+      var value = (el.getAttribute("data-note-text") || "").trim().replace(/\n{2,}/g, "\n");
+      if (!value) return;
+      var key = "";
+      if (sawWatch && viewLogHasWatchAfter(list, index)) key = lastKey;
+      else if (!sawWatch && viewLogHasWatchAfter(list, index)) key = "^";
+      parts.push(key ? ("@abh-watch " + key + " " + value) : value);
+    });
+    return parts.join("\n\n");
+  }
+
+  function viewingFromWatchKey(key) {
+    var parts = String(key || "").split("|");
+    var date = parts[0] || "";
+    var format = "";
+    try { format = decodeURIComponent(parts[1] || ""); } catch (err) { format = parts[1] || ""; }
+    return { watched_at: date, format: canonicalFormatLabel(format) };
+  }
+
+  function collectViewViewings(list) {
+    var out = [];
+    Array.prototype.forEach.call(list ? list.children : [], function (el) {
+      if (!viewLogIsWatch(el)) return;
+      var viewing = viewingFromWatchKey(el.getAttribute("data-watch-key") || "");
+      if (!viewing.watched_at && !viewing.format) return;
+      out.push(viewing);
+    });
+    return out;
+  }
+
+  function persistViewNoteOrder(list) {
+    var form = journalSheetForm();
+    if (!form || !list || viewNoteSaving) return;
+    var notes = collectViewNotes(list);
+    var viewings = collectViewViewings(list);
+    viewNoteSaving = true;
+    list.classList.add("is-saving");
+    var body = new URLSearchParams();
+    body.set("action", "abh_save_library");
+    body.set("nonce", nonce);
+    body.set("path", window.location.pathname);
+    var entryId = form.getAttribute("data-entry-id") || "";
+    if (entryId) body.set("entry_id", entryId);
+    var tmdb = form.getAttribute("data-tmdb-id") || pageTmdb || "";
+    if (tmdb) body.set("tmdb_id", tmdb);
+    var isWatched = journalIsWatched(form) || viewings.length > 0;
+    body.set("watched", isWatched ? "1" : "0");
+    body.set("notes", notes);
+    fetch(ajax, {
+      method: "POST",
+      credentials: "same-origin",
+      headers: { "Content-Type": "application/x-www-form-urlencoded; charset=UTF-8" },
+      body: body.toString()
+    }).then(function (res) {
+      return res.json().then(function (data) {
+        return { ok: res.ok, data: data };
+      }).catch(function () {
+        return { ok: false, data: null };
+      });
+    }).then(function (result) {
+      viewNoteSaving = false;
+      list.classList.remove("is-saving");
+      var data = result.data;
+      if (!result.ok || !data || !data.success) {
+        window.location.reload();
+        return;
+      }
+      var saved = data.data || {};
+      if (typeof window.abhApplyLibrarySave === "function") window.abhApplyLibrarySave(saved);
+      var item = saved.item ? saved.item : null;
+      if (item && item.entry_id) form.setAttribute("data-entry-id", String(item.entry_id));
+      if (item) {
+        setJournalWatched(form, !!item.watched);
+        setJournalLog(form, item.viewings || viewings, item.notes || notes);
+        syncWatchedFields(form);
+      }
+    }).catch(function () {
+      viewNoteSaving = false;
+      list.classList.remove("is-saving");
+      window.location.reload();
+    });
+  }
+
+  function viewNoteDropItems(list, dragged) {
+    return Array.prototype.filter.call(list ? list.children : [], function (el) {
+      return el !== dragged && el.classList && el.classList.contains("journal-viewing");
+    });
+  }
+
+  function moveViewNoteRow(row, up) {
+    if (!row || !row.parentNode) return false;
+    var sibling = up ? row.previousElementSibling : row.nextElementSibling;
+    while (sibling && !(sibling.classList && sibling.classList.contains("journal-viewing"))) {
+      sibling = up ? sibling.previousElementSibling : sibling.nextElementSibling;
+    }
+    if (!sibling) return false;
+    if (up) row.parentNode.insertBefore(row, sibling);
+    else row.parentNode.insertBefore(row, sibling.nextSibling);
+    return true;
+  }
+
+  function beginViewNoteDrag(e) {
+    if (viewNoteSaving || viewNoteDrag || inplaceState) return;
+    if (e.pointerType === "mouse" && e.button !== 0) return;
+    var row = e.target && e.target.closest ? e.target.closest(".movie-page-hero-journal-view .journal-viewing--note.is-sortable") : null;
+    if (!row || !row.parentNode) return;
+    if (row.classList.contains("is-inplace")) return;
+    if (e.target.closest("a, button, input, textarea, select, iframe, .abh-note-embed")) return;
+    try { row.focus({ preventScroll: true }); } catch (err) { try { row.focus(); } catch (err2) {} }
+    viewNoteDrag = {
+      row: row,
+      list: row.parentNode,
+      id: e.pointerId,
+      startY: e.clientY,
+      started: false,
+      sig: viewLogSignature(row.parentNode)
+    };
+  }
+
+  function moveViewNoteDrag(e) {
+    if (!viewNoteDrag || e.pointerId !== viewNoteDrag.id) return;
+    if (!viewNoteDrag.started) {
+      if (Math.abs(e.clientY - viewNoteDrag.startY) < 6) return;
+      viewNoteDrag.started = true;
+      viewNoteDrag.row.classList.add("is-dragging");
+      e.preventDefault();
+      if (typeof viewNoteDrag.row.setPointerCapture === "function") {
+        try { viewNoteDrag.row.setPointerCapture(viewNoteDrag.id); } catch (err) {}
+      }
+    }
+    e.preventDefault();
+    var items = viewNoteDropItems(viewNoteDrag.list, viewNoteDrag.row);
+    var before = null;
+    for (var i = 0; i < items.length; i++) {
+      var box = items[i].getBoundingClientRect();
+      if (e.clientY < box.top + box.height / 2) { before = items[i]; break; }
+    }
+    if (before) viewNoteDrag.list.insertBefore(viewNoteDrag.row, before);
+    else viewNoteDrag.list.appendChild(viewNoteDrag.row);
+  }
+
+  function endViewNoteDrag(e) {
+    if (!viewNoteDrag) return;
+    if (e && e.pointerId !== undefined && e.pointerId !== viewNoteDrag.id) return;
+    var drag = viewNoteDrag;
+    viewNoteDrag = null;
+    if (drag.row) {
+      drag.row.classList.remove("is-dragging");
+      if (typeof drag.row.releasePointerCapture === "function") {
+        try { drag.row.releasePointerCapture(drag.id); } catch (err) {}
+      }
+    }
+    if (!drag.started) return;
+    var swallow = function (ev) {
+      ev.preventDefault();
+      ev.stopPropagation();
+      document.removeEventListener("click", swallow, true);
+    };
+    document.addEventListener("click", swallow, true);
+    if (viewLogSignature(drag.list) === drag.sig) return;
+    persistViewNoteOrder(drag.list);
+  }
+
+  function viewNoteKeydown(e) {
+    if (viewNoteSaving) return;
+    var row = e.target && e.target.closest ? e.target.closest(".movie-page-hero-journal-view .journal-viewing--note.is-sortable") : null;
+    if (!row || e.target !== row) return;
+    if (e.key === "Enter" && !e.shiftKey) {
+      e.preventDefault();
+      openJournalInplace("note", { card: row, noteText: row.getAttribute("data-note-text") || "" });
+      return;
+    }
+    if (e.key !== "ArrowUp" && e.key !== "ArrowDown") return;
+    e.preventDefault();
+    var list = row.parentNode;
+    var sig = viewLogSignature(list);
+    if (!moveViewNoteRow(row, e.key === "ArrowUp")) return;
+    row.focus();
+    if (viewLogSignature(list) !== sig) persistViewNoteOrder(list);
   }
 
   function journalWatchedBox(form) {
@@ -5146,14 +5601,8 @@ document.addEventListener("DOMContentLoaded", function () {
     if (!form) return;
     var extra = form.querySelector(".abh-library-watched-fields");
     var on = journalIsWatched(form);
-    if (extra) extra.hidden = !on;
+    if (extra) extra.hidden = false;
     form.classList.toggle("is-watched", on);
-    if (on) {
-      var list = form.querySelector(".abh-library-viewings-list");
-      if (list && !list.querySelector(".abh-library-viewing")) {
-        addViewingRow(form, { watched_at: "", format: "", note: "" });
-      }
-    }
     syncAddViewingButton(form);
   }
 
@@ -5213,12 +5662,8 @@ document.addEventListener("DOMContentLoaded", function () {
       notice.textContent = "";
     }
     setJournalWatched(form, !!(item && item.watched));
-    setNotes(form, item && item.notes ? item.notes : "");
     var viewings = item && item.viewings ? item.viewings : [];
-    if ((!viewings || !viewings.length) && item && item.watched) {
-      viewings = [{ watched_at: item.watched_at || "", format: (item.formats && item.formats[0]) || "", note: "" }];
-    }
-    setViewings(form, viewings);
+    setJournalLog(form, viewings, item && item.notes ? item.notes : "");
     syncWatchedFields(form);
   }
 
@@ -5244,30 +5689,566 @@ document.addEventListener("DOMContentLoaded", function () {
       if (href) a.setAttribute("href", href);
     }
   }
+  function movieJournalRoot() {
+    return document.querySelector(".movie-page-hero-journal");
+  }
+  function moviePlaceRoot() {
+    return document.querySelector(".movie-page-hero-journal-place");
+  }
+  function movieIconRoot() {
+    return moviePlaceRoot() || movieJournalRoot();
+  }
   function syncMovieJournalShelf(journal) {
-    journal = journal || document.querySelector(".movie-page-hero-journal");
+    journal = journal || movieJournalRoot();
     if (!journal) return;
-    var queued = !!journal.querySelector(".abh-mystuff-queue.abh-icon-btn-active");
-    var somedayBtn = journal.querySelector(".movie-page-hero-journal-someday, .abh-taste-someday");
+    var place = movieIconRoot() || journal;
+    var queued = !!place.querySelector(".abh-mystuff-queue.abh-icon-btn-active");
+    var somedayBtn = place.querySelector(".movie-page-hero-journal-someday, .abh-taste-someday");
     var someday = !!(somedayBtn && somedayBtn.classList.contains("abh-icon-btn-active"));
-    var loved = !!journal.querySelector(".abh-heart-watched.abh-icon-btn-active");
-    var watched = loved || !!journal.querySelector(".movie-page-hero-journal-open.abh-icon-btn-active");
+    var loved = !!place.querySelector(".abh-heart-watched.abh-icon-btn-active");
+    var watched = loved || !!place.querySelector(".movie-page-hero-journal-open.abh-icon-btn-active");
     if (queued) setMovieJournalShelf(journal, "In Next Up", "someday");
     else if (someday) setMovieJournalShelf(journal, "In Someday Stack", "someday");
     else if (loved) setMovieJournalShelf(journal, "Saw it, loved it", "watched");
     else if (watched) setMovieJournalShelf(journal, "Saw it", "watched");
     else setMovieJournalShelf(journal, "", "");
   }
-  function setMovieJournalEditing(on) {
+  // After a client-side Saw it / Loved it, the bookmark must stop being the
+  // "remove from library" control. Otherwise the next Someday click deletes
+  // the row instead of moving the film onto the stack.
+  function syncPlaceSomedayButton(place, onSomeday) {
+    place = moviePlaceRoot() || place;
+    if (!place) return;
+    var btn = place.querySelector(".movie-page-hero-journal-someday, .abh-taste-someday");
+    if (!btn) return;
+    var form = journalSheetForm();
+    var tmdb = (form && form.getAttribute("data-tmdb-id")) || pageTmdb || btn.getAttribute("data-tmdb") || "";
+    var eid = (form && form.getAttribute("data-entry-id")) || btn.getAttribute("data-entry-id") || "0";
+    btn.classList.toggle("abh-icon-btn-active", !!onSomeday);
+    if (onSomeday) {
+      btn.classList.add("movie-page-hero-journal-someday");
+      btn.classList.remove("abh-taste-someday");
+      btn.setAttribute("data-entry-id", eid);
+      btn.setAttribute("data-someday", "1");
+      btn.setAttribute("data-confirm-delete", "1");
+    } else {
+      btn.classList.add("abh-taste-someday");
+      btn.classList.remove("movie-page-hero-journal-someday");
+      if (tmdb) btn.setAttribute("data-tmdb", tmdb);
+      btn.removeAttribute("data-someday");
+      btn.removeAttribute("data-confirm-delete");
+      if (eid && eid !== "0") btn.setAttribute("data-entry-id", eid);
+      else btn.removeAttribute("data-entry-id");
+    }
+  }
+  function journalViewHasLog(wrap) {
+    if (!wrap) return false;
+    var view = wrap.querySelector(".movie-page-hero-journal-view");
+    if (!view) return false;
+    return !!(view.querySelector(".journal-viewing, .journal-viewing-note, .movie-notes-text p"));
+  }
+  function movieJournalHasWatchLog() {
+    var wrap = movieJournalRoot();
+    if (wrap && wrap.querySelector(".journal-viewing:not(.journal-viewing--note)")) return true;
+    var form = journalSheetForm();
+    if (!form || typeof collectViewings !== "function") return false;
+    return collectViewings(form).some(function (row) {
+      return !!(String((row && row.watched_at) || "").trim() || String((row && row.format) || "").trim());
+    });
+  }
+  function movieJournalHasInfo() {
+    if (movieJournalHasWatchLog()) return true;
+    var wrap = movieJournalRoot();
+    if (wrap && wrap.querySelector(".journal-viewing--note, .movie-notes-text p")) return true;
+    var form = journalSheetForm();
+    if (!form || typeof collectNotes !== "function") return false;
+    return !!(collectNotes(form) || "").trim();
+  }
+  function setMovieJournalEditing(on, kind) {
     var wrap = document.querySelector(".movie-page-hero-journal");
     if (!wrap) return;
+    if (on && inplaceState) parkInplaceRow();
+    wrap.classList.toggle("is-inplace", false);
     wrap.classList.toggle("is-editing", !!on);
+    wrap.classList.toggle("is-editing-watch", !!on && kind === "watch");
+    wrap.classList.toggle("is-editing-note", !!on && kind === "note");
+    wrap.classList.toggle("is-editing-one", false);
+    wrap.querySelectorAll(".is-editing-this").forEach(function (el) {
+      el.classList.remove("is-editing-this");
+    });
     var editor = wrap.querySelector(".movie-page-hero-journal-editor");
-    var editBtn = wrap.querySelector(".movie-page-hero-journal-edit");
     var cancelBtn = wrap.querySelector(".movie-page-hero-journal-cancel");
+    var start = wrap.querySelector(".movie-page-hero-journal-start");
     if (editor) editor.hidden = !on;
-    if (editBtn) editBtn.hidden = !!on;
     if (cancelBtn) cancelBtn.hidden = !on;
+    if (start) start.hidden = !!on;
+  }
+  var inplaceState = null;
+  var inplaceSeq = 0;
+  function hoistMovieJournalForm() {
+    var wrap = movieJournalRoot();
+    var form = inlineJournal;
+    if (!wrap || !form) return;
+    var view = wrap.querySelector(".movie-page-hero-journal-view");
+    var editor = wrap.querySelector(".movie-page-hero-journal-editor");
+    if (!view || !editor || !editor.contains(form)) return;
+    wrap.insertBefore(form, editor);
+    form.insertBefore(view, form.firstChild);
+  }
+  function setMovieJournalInplace(on) {
+    var wrap = movieJournalRoot();
+    if (!wrap) return;
+    wrap.classList.toggle("is-inplace", !!on);
+    wrap.classList.toggle("is-editing", false);
+    wrap.classList.toggle("is-editing-watch", false);
+    wrap.classList.toggle("is-editing-note", false);
+    wrap.classList.toggle("is-editing-one", false);
+    wrap.querySelectorAll(".is-editing-this").forEach(function (el) {
+      el.classList.remove("is-editing-this");
+    });
+    var editor = wrap.querySelector(".movie-page-hero-journal-editor");
+    var cancelBtn = wrap.querySelector(".movie-page-hero-journal-cancel");
+    var start = wrap.querySelector(".movie-page-hero-journal-start");
+    if (editor) editor.hidden = true;
+    if (cancelBtn) cancelBtn.hidden = true;
+    if (start) start.hidden = false;
+  }
+  function snapshotJournalForm(form) {
+    var list = journalLogList(form);
+    return {
+      html: list ? list.innerHTML : "",
+      watched: journalIsWatched(form)
+    };
+  }
+  function journalViewList(wrap) {
+    wrap = wrap || movieJournalRoot();
+    if (!wrap) return null;
+    var view = wrap.querySelector(".movie-page-hero-journal-view");
+    if (!view) return null;
+    var list = view.querySelector(".journal-viewings-list");
+    if (list) return list;
+    var box = document.createElement("div");
+    box.className = "journal-viewings";
+    list = document.createElement("ul");
+    list.className = "journal-viewings-list";
+    box.appendChild(list);
+    var meta = view.querySelector(".movie-page-hero-journal-meta");
+    var start = view.querySelector(".movie-page-hero-journal-start");
+    if (meta) meta.appendChild(box);
+    else if (start) view.insertBefore(box, start);
+    else view.appendChild(box);
+    return list;
+  }
+  function makeDraftViewCard(kind) {
+    var list = journalViewList();
+    if (!list) return null;
+    var li = document.createElement("li");
+    li.className = kind === "note" ? "journal-viewing journal-viewing--note" : "journal-viewing journal-viewing--edit";
+    li.setAttribute("data-inplace-draft", "1");
+    if (kind === "watch") {
+      var lastWatch = null;
+      Array.prototype.forEach.call(list.children, function (el) {
+        if (el.classList && el.classList.contains("journal-viewing") && !el.classList.contains("journal-viewing--note")) lastWatch = el;
+      });
+      if (lastWatch && lastWatch.nextSibling) list.insertBefore(li, lastWatch.nextSibling);
+      else list.appendChild(li);
+    } else {
+      list.appendChild(li);
+    }
+    return li;
+  }
+  function isInplaceChrome(el) {
+    return !!(el && el.classList && (
+      el.classList.contains("abh-library-viewing") ||
+      el.classList.contains("abh-library-note-row") ||
+      el.classList.contains("abh-library-inplace-actions") ||
+      el.classList.contains("abh-library-inplace-save") ||
+      el.classList.contains("abh-library-inplace-cancel") ||
+      el.classList.contains("abh-library-inplace-remove")
+    ));
+  }
+  function hideCardDisplay(card) {
+    if (!card) return;
+    Array.prototype.forEach.call(card.children, function (el) {
+      if (isInplaceChrome(el)) return;
+      el.hidden = true;
+    });
+  }
+  function dropInplaceChrome(card) {
+    if (!card) return;
+    card.querySelectorAll(".abh-library-inplace-actions, .abh-library-inplace-save, .abh-library-inplace-cancel, .abh-library-inplace-remove").forEach(function (el) {
+      if (el.parentNode) el.parentNode.removeChild(el);
+    });
+  }
+  function viewCardForWatchKey(key) {
+    var wrap = movieJournalRoot();
+    if (!wrap) return null;
+    var cards = wrap.querySelectorAll(".movie-page-hero-journal-view .journal-viewing:not(.journal-viewing--note)");
+    var match = null;
+    Array.prototype.forEach.call(cards, function (card) {
+      if (key && card.getAttribute("data-watch-key") === key) match = card;
+    });
+    return match || cards[0] || null;
+  }
+  function viewCardForNoteText(text) {
+    var wrap = movieJournalRoot();
+    if (!wrap) return null;
+    var cards = wrap.querySelectorAll(".movie-page-hero-journal-view .journal-viewing--note");
+    var match = null;
+    Array.prototype.forEach.call(cards, function (card) {
+      if ((card.getAttribute("data-note-text") || "") === text) match = card;
+    });
+    return match || cards[0] || null;
+  }
+  function parkInplaceRow() {
+    if (!inplaceState) return;
+    var slot = inplaceState.slot;
+    var row = inplaceState.row;
+    var card = inplaceState.card;
+    var draft = !!(card && card.getAttribute("data-inplace-draft") === "1");
+    var empty = !row || (!viewingRowIsFilled(row) && !noteRowIsFilled(row));
+    if (card) {
+      dropInplaceChrome(card);
+      card.classList.remove("is-inplace");
+    }
+    if (draft && empty) {
+      if (row && row.parentNode) row.parentNode.removeChild(row);
+      if (slot && slot.parentNode) slot.parentNode.removeChild(slot);
+      if (card && card.parentNode) card.parentNode.removeChild(card);
+      inplaceState = null;
+      return;
+    }
+    if (row && slot && slot.parentNode) {
+      slot.parentNode.insertBefore(row, slot);
+      slot.parentNode.removeChild(slot);
+    } else if (slot && slot.parentNode) {
+      slot.parentNode.removeChild(slot);
+    }
+    if (row) row.removeAttribute("data-inplace-row");
+    if (card) {
+      Array.prototype.forEach.call(card.children, function (el) {
+        el.hidden = false;
+      });
+    }
+    inplaceState = null;
+  }
+  function inplaceRowGone(row) {
+    if (!inplaceState || inplaceState.row !== row) return false;
+    var slot = inplaceState.slot;
+    var card = inplaceState.card;
+    inplaceState = null;
+    if (slot && slot.parentNode) slot.parentNode.removeChild(slot);
+    if (card && card.parentNode) card.parentNode.removeChild(card);
+    setMovieJournalInplace(false);
+    return true;
+  }
+  function cancelJournalInplace() {
+    var form = journalSheetForm();
+    var wrap = movieJournalRoot();
+    var snap = inplaceState && inplaceState.snap;
+    parkInplaceRow();
+    if (wrap) {
+      wrap.querySelectorAll('[data-inplace-draft="1"]').forEach(function (el) {
+        if (el.parentNode) el.parentNode.removeChild(el);
+      });
+    }
+    if (snap && form) {
+      var list = journalLogList(form);
+      if (list) list.innerHTML = snap.html;
+      setJournalWatched(form, snap.watched);
+      reindexViewings(form);
+      syncWatchedFields(form);
+      syncAddViewingButton(form);
+      syncAddNoteButton(form);
+    }
+    setMovieJournalInplace(false);
+    discardEmptyJournalDraft(form, wrap);
+  }
+  function saveJournalInplace() {
+    var form = journalSheetForm();
+    if (!form) return;
+    parkInplaceRow();
+    setMovieJournalInplace(false);
+    if (typeof form.requestSubmit === "function") form.requestSubmit();
+    else form.dispatchEvent(new Event("submit", { cancelable: true, bubbles: true }));
+  }
+  function removeJournalInplace() {
+    if (!inplaceState) return;
+    var form = journalSheetForm();
+    var row = inplaceState.row;
+    var kind = inplaceState.kind;
+    var draft = !!(inplaceState.card && inplaceState.card.getAttribute("data-inplace-draft") === "1");
+    if (draft) {
+      cancelJournalInplace();
+      return;
+    }
+    var msg = kind === "note" ? "Remove this note from your journal?" : "Remove this watch from your journal?";
+    if (!window.confirm(msg)) return;
+    if (row && row.parentNode) row.parentNode.removeChild(row);
+    if (form) {
+      reindexViewings(form);
+      syncAddViewingButton(form);
+      syncAddNoteButton(form);
+    }
+    if (inplaceRowGone(row) && form && typeof form.requestSubmit === "function") form.requestSubmit();
+  }
+  function focusInplaceRow(row, kind) {
+    if (!row) return;
+    if (kind === "watch") {
+      var today = row.querySelector(".abh-library-viewing-today");
+      if (today) focusQuiet(today);
+      return;
+    }
+    var area = row.querySelector(".abh-library-note-input");
+    if (area && typeof area.focus === "function") area.focus();
+  }
+  function openJournalInplace(kind, opts) {
+    opts = opts || {};
+    var wrap = movieJournalRoot();
+    var form = journalSheetForm();
+    if (!wrap || !form) return;
+    var snap = inplaceState ? inplaceState.snap : snapshotJournalForm(form);
+    parkInplaceRow();
+    if ((parseInt(form.getAttribute("data-entry-id"), 10) || 0) < 1) {
+      var existing = journalLogList(form);
+      if (existing && !existing.children.length) fillJournal(null, "add");
+    }
+    var card = opts.card || null;
+    var row = null;
+    if (kind === "watch") {
+      ensureJournalWatched(form);
+      if (opts.add) {
+        if (!canAddViewing(form)) {
+          syncAddViewingButton(form);
+          setMovieJournalInplace(false);
+          return;
+        }
+        row = addViewingRow(form, { watched_at: "", format: "" });
+        card = makeDraftViewCard("watch");
+      } else {
+        dropTrailingEmptyViewing(form);
+        row = viewingRowForKey(form, opts.watchKey || "");
+        if (!card) card = viewCardForWatchKey(opts.watchKey || "");
+      }
+    } else if (opts.add) {
+      if (!canAddNote(form)) {
+        syncAddNoteButton(form);
+        setMovieJournalInplace(false);
+        return;
+      }
+      row = addNoteRow(form, "");
+      card = makeDraftViewCard("note");
+    } else {
+      dropTrailingEmptyNote(form);
+      row = noteRowForText(form, opts.noteText || "");
+      if (!card) card = viewCardForNoteText(opts.noteText || "");
+    }
+    if (!row || !card) {
+      setMovieJournalInplace(false);
+      return;
+    }
+    var list = journalLogList(form);
+    if (!list) {
+      setMovieJournalInplace(false);
+      return;
+    }
+    inplaceSeq += 1;
+    var id = "j" + inplaceSeq;
+    var slot = document.createElement("div");
+    slot.className = "abh-library-inplace-slot";
+    slot.setAttribute("data-inplace", id);
+    row.setAttribute("data-inplace-row", id);
+    if (row.parentNode === list) list.insertBefore(slot, row);
+    else list.appendChild(slot);
+    hideCardDisplay(card);
+    card.classList.add("is-inplace");
+    card.appendChild(row);
+    var actions = document.createElement("div");
+    actions.className = "abh-library-inplace-actions";
+    var saveBtn = document.createElement("button");
+    saveBtn.type = "button";
+    saveBtn.className = "abh-library-inplace-save";
+    saveBtn.textContent = "Save";
+    actions.appendChild(saveBtn);
+    var cancelBtn = document.createElement("button");
+    cancelBtn.type = "button";
+    cancelBtn.className = "abh-library-inplace-cancel";
+    cancelBtn.textContent = "Cancel";
+    actions.appendChild(cancelBtn);
+    card.appendChild(actions);
+    if (card.getAttribute("data-inplace-draft") !== "1") {
+      var removeBtn = document.createElement("button");
+      removeBtn.type = "button";
+      removeBtn.className = "abh-library-inplace-remove";
+      removeBtn.textContent = kind === "note" ? "Remove note" : "Remove watch";
+      card.appendChild(removeBtn);
+    }
+    inplaceState = { kind: kind, row: row, card: card, slot: slot, snap: snap };
+    setMovieJournalInplace(true);
+    focusInplaceRow(row, kind);
+    syncAddViewingButton(form);
+    syncAddNoteButton(form);
+  }
+  function ensureJournalWatched(form) {
+    if (!form) return;
+    setJournalWatched(form, true);
+    form.classList.add("is-watched");
+    var extra = form.querySelector(".abh-library-watched-fields");
+    if (extra) extra.hidden = false;
+    syncAddViewingButton(form);
+  }
+  function viewingRowWatchKey(row) {
+    var at = composeWatchedAt(row);
+    var select = row.querySelector(".abh-library-viewing-format-input");
+    var format = select ? select.value : "";
+    return at + "|" + encodeURIComponent(format);
+  }
+  function dropTrailingEmptyViewing(form) {
+    if (!form) return;
+    var rows = form.querySelectorAll(".abh-library-viewing");
+    if (rows.length < 2) return;
+    var last = rows[rows.length - 1];
+    if (viewingRowIsFilled(last) || !last.parentNode) return;
+    last.parentNode.removeChild(last);
+    reindexViewings(form);
+  }
+  function dropTrailingEmptyNote(form) {
+    if (!form) return;
+    var rows = form.querySelectorAll(".abh-library-note-row");
+    if (rows.length < 2) return;
+    var last = rows[rows.length - 1];
+    if (noteRowIsFilled(last) || !last.parentNode) return;
+    last.parentNode.removeChild(last);
+  }
+  function focusNoteMatchingText(form, text) {
+    if (!form) return;
+    var rows = form.querySelectorAll(".abh-library-note-row");
+    var match = null;
+    Array.prototype.forEach.call(rows, function (row) {
+      var area = row.querySelector(".abh-library-note-input");
+      if (area && (area.value || "") === text) match = row;
+    });
+    var row = match || rows[0] || null;
+    if (!row) return;
+    var wrap = document.querySelector(".movie-page-hero-journal");
+    form.querySelectorAll(".abh-library-note-row").forEach(function (el) {
+      el.classList.toggle("is-editing-this", el === row);
+    });
+    if (wrap) wrap.classList.toggle("is-editing-one", true);
+    var area = row.querySelector(".abh-library-note-input");
+    if (area && typeof area.focus === "function") area.focus();
+  }
+  function viewingRowForKey(form, key) {
+    if (!form) return null;
+    var match = null;
+    var first = null;
+    var seen = {};
+    walkJournalLog(form, function (row) {
+      if (!row.classList || !row.classList.contains("abh-library-viewing")) return;
+      if (!first) first = row;
+      var base = viewingRowWatchKey(row);
+      var occ = seen[base] || 0;
+      seen[base] = occ + 1;
+      var full = occ > 0 ? base + "|" + occ : base;
+      if (key && full === key) match = row;
+    });
+    if (match || first) return match || first;
+    var rows = form.querySelectorAll(".abh-library-viewing");
+    seen = {};
+    Array.prototype.forEach.call(rows, function (row) {
+      var base = viewingRowWatchKey(row);
+      var occ = seen[base] || 0;
+      seen[base] = occ + 1;
+      var full = occ > 0 ? base + "|" + occ : base;
+      if (key && full === key) match = row;
+    });
+    return match || rows[0] || null;
+  }
+  function noteRowForText(form, text) {
+    if (!form) return null;
+    var match = null;
+    var first = null;
+    walkJournalLog(form, function (row) {
+      if (!row.classList || !row.classList.contains("abh-library-note-row")) return;
+      if (!first) first = row;
+      var area = row.querySelector(".abh-library-note-input");
+      if (area && (area.value || "") === text) match = row;
+    });
+    if (match || first) return match || first;
+    var rows = form.querySelectorAll(".abh-library-note-row");
+    Array.prototype.forEach.call(rows, function (row) {
+      var area = row.querySelector(".abh-library-note-input");
+      if (area && (area.value || "") === text) match = row;
+    });
+    return match || rows[0] || null;
+  }
+  function focusViewingMatchingKey(form, key) {
+    var row = viewingRowForKey(form, key);
+    if (!row) return;
+    var wrap = document.querySelector(".movie-page-hero-journal");
+    form.querySelectorAll(".abh-library-viewing").forEach(function (el) {
+      el.classList.toggle("is-editing-this", el === row);
+    });
+    if (wrap) wrap.classList.toggle("is-editing-one", !!key);
+    var today = row.querySelector(".abh-library-viewing-today");
+    if (today) focusQuiet(today);
+  }
+  function openMovieJournalPiece(kind, opts) {
+    opts = opts || {};
+    if (inlineJournal) {
+      openJournalInplace(kind, {
+        add: opts.add !== false,
+        card: opts.card || null,
+        watchKey: opts.watchKey || "",
+        noteText: opts.noteText || ""
+      });
+      return;
+    }
+    var form = journalSheetForm();
+    if (form && (parseInt(form.getAttribute("data-entry-id"), 10) || 0) < 1) {
+      var existing = journalLogList(form);
+      if (existing && !existing.children.length) fillJournal(null, "add");
+    }
+    setMovieJournalEditing(true, kind);
+    if (!form) return;
+    if (kind === "watch") {
+      ensureJournalWatched(form);
+      if (opts.add === false) {
+        dropTrailingEmptyViewing(form);
+        focusViewingMatchingKey(form, opts.watchKey || "");
+      } else {
+        if (canAddViewing(form)) {
+          addViewingRow(form, { watched_at: "", format: "" });
+        }
+        var todays = form.querySelectorAll(".abh-library-viewing-today");
+        if (todays.length) focusQuiet(todays[todays.length - 1]);
+      }
+    } else {
+      if (opts.add === false) {
+        dropTrailingEmptyNote(form);
+        focusNoteMatchingText(form, opts.noteText || "");
+      } else {
+        if (canAddNote(form)) {
+          addNoteRow(form, "");
+        }
+        var areas = form.querySelectorAll(".abh-library-note-input");
+        if (areas.length && typeof areas[areas.length - 1].focus === "function") {
+          areas[areas.length - 1].focus();
+        }
+      }
+    }
+    syncAddViewingButton(form);
+    syncAddNoteButton(form);
+  }
+  function discardEmptyJournalDraft(form, wrap) {
+    if (!form || !wrap || journalViewHasLog(wrap)) return;
+    var list = journalLogList(form);
+    if (list) list.innerHTML = "";
+    var saw = wrap.querySelector(".movie-page-hero-journal-open.abh-icon-btn-active");
+    setJournalWatched(form, !!saw);
+    form.classList.toggle("is-watched", journalIsWatched(form));
+    syncAddViewingButton(form);
+    syncAddNoteButton(form);
   }
   function openJournal(context, item) {
     fillJournal(item || null, context || "add");
@@ -5344,6 +6325,7 @@ document.addEventListener("DOMContentLoaded", function () {
         }
         if (e.target.closest(".abh-library-viewing-add")) {
           e.preventDefault();
+          ensureJournalWatched(journalForm);
           if (!canAddViewing(journalForm)) {
             syncAddViewingButton(journalForm);
             return;
@@ -5356,10 +6338,8 @@ document.addEventListener("DOMContentLoaded", function () {
           var row = e.target.closest(".abh-library-viewing");
           if (row && row.parentNode) row.parentNode.removeChild(row);
           reindexViewings(journalForm);
-          if (!journalForm.querySelector(".abh-library-viewing")) {
-            addViewingRow(journalForm, { watched_at: "", format: "", note: "" });
-          }
           syncAddViewingButton(journalForm);
+          if (inplaceRowGone(row) && typeof journalForm.requestSubmit === "function") journalForm.requestSubmit();
           return;
         }
         if (e.target.closest(".abh-library-note-add")) {
@@ -5383,10 +6363,8 @@ document.addEventListener("DOMContentLoaded", function () {
           e.preventDefault();
           var noteRow = e.target.closest(".abh-library-note-row");
           if (noteRow && noteRow.parentNode) noteRow.parentNode.removeChild(noteRow);
-          if (!journalForm.querySelector(".abh-library-note-row")) {
-            addNoteRow(journalForm, "");
-          }
           syncAddNoteButton(journalForm);
+          if (inplaceRowGone(noteRow) && typeof journalForm.requestSubmit === "function") journalForm.requestSubmit();
           return;
         }
         var star = e.target.closest(".abh-library-star");
@@ -5413,6 +6391,7 @@ document.addEventListener("DOMContentLoaded", function () {
       }
       journalForm.addEventListener("submit", function (e) {
         e.preventDefault();
+        if (inlineJournal && journalForm === inlineJournal && inplaceState) parkInplaceRow();
         var err = journalForm.querySelector(".abh-journal-error");
         function showJournalError(msg) {
           if (!err) return;
@@ -5435,16 +6414,17 @@ document.addEventListener("DOMContentLoaded", function () {
         if (entryId) body.set("entry_id", entryId);
         var tmdb = journalForm.getAttribute("data-tmdb-id") || pageTmdb || "";
         if (tmdb) body.set("tmdb_id", tmdb);
-        var isWatched = journalIsWatched(journalForm);
+        var viewings = collectViewings(journalForm);
+        var hasViewingLog = viewings.some(function (row) {
+          return !!(String((row && row.watched_at) || "").trim() || String((row && row.format) || "").trim());
+        });
+        var isWatched = hasViewingLog || journalIsWatched(journalForm);
         body.set("watched", isWatched ? "1" : "0");
+        if (hasViewingLog) body.set("queued", "0");
         body.set("notes", collectNotes(journalForm));
         body.set("note_comment", collectNoteComments(journalForm));
         body.set("return_entry", "1");
-        if (isWatched) {
-          body.set("viewings", JSON.stringify(collectViewings(journalForm)));
-        } else {
-          body.set("viewings", "[]");
-        }
+        body.set("viewings", JSON.stringify(isWatched ? viewings : []));
         var submit = journalForm.querySelector("button[type=submit]");
         if (submit) submit.disabled = true;
         fetch(ajax, {
@@ -5533,6 +6513,7 @@ document.addEventListener("DOMContentLoaded", function () {
     }
     bindJournalForm(journalModal.querySelector("form.abh-library-journal"));
   }
+  hoistMovieJournalForm();
   bindJournalForm(inlineJournal);
   if (inlineJournal) {
     syncWatchedFields(inlineJournal);
@@ -5540,41 +6521,77 @@ document.addEventListener("DOMContentLoaded", function () {
     syncAddNoteButton(inlineJournal);
     paintJournalStars(inlineJournal, null);
   }
+  document.addEventListener("pointerdown", beginViewNoteDrag);
+  document.addEventListener("pointermove", moveViewNoteDrag);
+  document.addEventListener("pointerup", endViewNoteDrag);
+  document.addEventListener("pointercancel", endViewNoteDrag);
+  document.addEventListener("keydown", viewNoteKeydown);
+  document.addEventListener("keydown", function (e) {
+    if (e.key !== "Escape" || !inplaceState) return;
+    e.preventDefault();
+    cancelJournalInplace();
+  });
 
   document.addEventListener("click", function (e) {
-    var movieEdit = e.target.closest(".movie-page-hero-journal-edit, .movie-page-hero-journal-open");
-    if (movieEdit) {
+    if (e.target.closest(".abh-library-inplace-save")) {
+      e.preventDefault();
+      saveJournalInplace();
+      return;
+    }
+    if (e.target.closest(".abh-library-inplace-cancel")) {
+      e.preventDefault();
+      cancelJournalInplace();
+      return;
+    }
+    if (e.target.closest(".abh-library-inplace-remove")) {
+      e.preventDefault();
+      removeJournalInplace();
+      return;
+    }
+    var pencil = e.target.closest(".movie-page-hero-journal-view .journal-viewing-pencil");
+    if (pencil) {
+      e.preventDefault();
+      var card = pencil.closest(".journal-viewing");
+      if (!card || card.classList.contains("is-inplace")) return;
+      if (card.classList.contains("journal-viewing--note")) {
+        openJournalInplace("note", { card: card, noteText: card.getAttribute("data-note-text") || "" });
+      } else {
+        openJournalInplace("watch", { card: card, watchKey: card.getAttribute("data-watch-key") || "" });
+      }
+      return;
+    }
+    var startWatch = e.target.closest(".movie-page-hero-journal-add-watch");
+    if (startWatch) {
+      e.preventDefault();
+      openJournalInplace("watch", { add: true });
+      return;
+    }
+    var startNote = e.target.closest(".movie-page-hero-journal-add-note");
+    if (startNote) {
+      e.preventDefault();
+      openJournalInplace("note", { add: true });
+      return;
+    }
+    var movieOpen = e.target.closest(".movie-page-hero-journal-open");
+    if (movieOpen) {
       e.preventDefault();
       var form = journalSheetForm();
-      var entryId = form ? parseInt(form.getAttribute("data-entry-id"), 10) || 0 : 0;
-      var status = (movieEdit.getAttribute("data-status") || "").toLowerCase();
-      var tapped = 0;
-      if (movieEdit.classList.contains("movie-page-hero-journal-stars")) {
-        tapped = ratingFromStarClick(movieEdit, e);
-      }
-      setMovieJournalEditing(true);
-      if (form && entryId < 1) {
-        fillJournal(null, "add");
-      }
-      if (form && movieEdit.classList.contains("movie-page-hero-journal-stars")) {
-        setJournalWatched(form, true);
-        syncWatchedFields(form);
-        if (tapped) setJournalRating(form, tapped);
-      } else if (form && (status === "unwatched" || status === "watched")) {
+      var status = (movieOpen.getAttribute("data-status") || "").toLowerCase();
+      if (form && (status === "unwatched" || status === "watched")) {
         setJournalWatched(form, status === "watched");
         syncWatchedFields(form);
       }
-      if (status === "watched" && !movieEdit.classList.contains("abh-icon-btn-active")) {
-        var journal = movieEdit.closest(".movie-page-hero-journal");
-        movieEdit.classList.add("abh-icon-btn-active");
+      if (status === "watched" && !movieOpen.classList.contains("abh-icon-btn-active")) {
+        var journal = movieOpen.closest(".movie-page-hero-journal") || movieJournalRoot();
+        var iconRoot = movieIconRoot() || journal;
+        movieOpen.classList.add("abh-icon-btn-active");
         if (journal) {
-          var queueNow = journal.querySelector(".abh-mystuff-queue");
+          var queueNow = iconRoot ? iconRoot.querySelector(".abh-mystuff-queue") : null;
           if (queueNow) {
             queueNow.classList.remove("abh-icon-btn-active");
             queueNow.setAttribute("data-queued", "1");
           }
-          var somedayNow = journal.querySelector(".movie-page-hero-journal-someday, .abh-taste-someday");
-          if (somedayNow) somedayNow.classList.remove("abh-icon-btn-active");
+          syncPlaceSomedayButton(iconRoot, false);
           syncMovieJournalShelf(journal);
         }
         var sawBody = new URLSearchParams();
@@ -5591,7 +6608,7 @@ document.addEventListener("DOMContentLoaded", function () {
           body: sawBody.toString()
         }).then(function (res) { return res.json(); }).then(function (data) {
           if (!data || !data.success) {
-            movieEdit.classList.remove("abh-icon-btn-active");
+            movieOpen.classList.remove("abh-icon-btn-active");
             if (journal) syncMovieJournalShelf(journal);
             return;
           }
@@ -5601,7 +6618,7 @@ document.addEventListener("DOMContentLoaded", function () {
           dropFromPicks((form && form.getAttribute("data-tmdb-id")) || pageTmdb);
           if (journal) syncMovieJournalShelf(journal);
         }).catch(function () {
-          movieEdit.classList.remove("abh-icon-btn-active");
+          movieOpen.classList.remove("abh-icon-btn-active");
           if (journal) syncMovieJournalShelf(journal);
         });
       }
@@ -5610,10 +6627,16 @@ document.addEventListener("DOMContentLoaded", function () {
     var movieCancel = e.target.closest(".movie-page-hero-journal-cancel");
     if (movieCancel) {
       e.preventDefault();
+      if (inplaceState) {
+        cancelJournalInplace();
+        return;
+      }
+      var cancelWrap = movieCancel.closest(".movie-page-hero-journal") || movieJournalRoot();
+      discardEmptyJournalDraft(journalSheetForm(), cancelWrap);
       setMovieJournalEditing(false);
       return;
     }
-    var movieUnqueue = e.target.closest(".movie-page-hero-journal-queue[data-entry-id], .movie-page-hero-journal-someday[data-entry-id]");
+    var movieUnqueue = e.target.closest(".movie-page-hero-journal-queue[data-entry-id], .movie-page-hero-journal-someday.abh-icon-btn-active[data-entry-id]");
     if (movieUnqueue) {
       e.preventDefault();
       if (movieUnqueue.disabled) return;
@@ -5658,10 +6681,16 @@ document.addEventListener("DOMContentLoaded", function () {
       }
       return;
     }
-    var movieQuick = e.target.closest(".movie-page-hero-quick .abh-mystuff-queue, .movie-page-hero-quick .abh-taste-someday, .movie-page-hero-journal-place .abh-mystuff-queue, .movie-page-hero-journal-place .abh-taste-someday, .movie-page-hero-journal-place .abh-mystuff-mark-watch");
+    var movieQuick = e.target.closest(".movie-page-hero-quick .abh-mystuff-queue, .movie-page-hero-quick .abh-taste-someday, .movie-page-hero-journal-place .abh-mystuff-queue, .movie-page-hero-journal-place .abh-taste-someday, .movie-page-hero-journal-place .movie-page-hero-journal-someday:not(.abh-icon-btn-active), .movie-page-hero-journal-place .abh-mystuff-mark-watch");
     if (movieQuick) {
       e.preventDefault();
       if (movieQuick.disabled) return;
+      var isSomedayQuick = movieQuick.classList.contains("abh-taste-someday") || movieQuick.classList.contains("movie-page-hero-journal-someday");
+      if (isSomedayQuick) {
+        var placeNow = movieQuick.closest(".movie-page-hero-journal-place");
+        var sawOn = !!(placeNow && placeNow.querySelector(".movie-page-hero-journal-open.abh-icon-btn-active, .abh-heart-watched.abh-icon-btn-active"));
+        if (sawOn && movieJournalHasInfo() && !window.confirm("Move this movie to Someday? Journal watch dates and notes will be removed.")) return;
+      }
       movieQuick.disabled = true;
       var dropConjure = false;
       var quickTmdb = movieQuick.getAttribute("data-tmdb") || pageTmdb || "";
@@ -5669,7 +6698,8 @@ document.addEventListener("DOMContentLoaded", function () {
       body.set("nonce", nonce);
       body.set("tmdb_id", quickTmdb);
       body.set("path", window.location.pathname);
-      body.set("entry_id", movieQuick.getAttribute("data-entry-id") || "");
+      var quickForm = journalSheetForm();
+      body.set("entry_id", movieQuick.getAttribute("data-entry-id") || (quickForm && quickForm.getAttribute("data-entry-id")) || "");
       if (movieQuick.classList.contains("abh-mystuff-mark-watch")) {
         body.set("action", "abh_library_mark_watch");
         body.set("watched", movieQuick.getAttribute("data-watched") === "0" ? "0" : "1");
@@ -5678,9 +6708,10 @@ document.addEventListener("DOMContentLoaded", function () {
         }
       } else {
         body.set("action", "abh_save_library");
-        if (movieQuick.classList.contains("abh-taste-someday")) {
+        if (isSomedayQuick) {
           body.set("watched", "0");
           body.set("queued", "0");
+          if (movieJournalHasInfo()) body.set("clear_journal", "1");
           if (typeof window.abhRememberSomedayPills === "function") {
             var harvested = Array.prototype.map.call(
               document.querySelectorAll(".abh-movie-vibes .abh-conjure-pill"),
@@ -5733,6 +6764,8 @@ document.addEventListener("DOMContentLoaded", function () {
           window.abhDropConjureFilm(pageMovieId, quickTmdb);
         }
         dropFromPicks(quickTmdb);
+        var quickItem = data.data && data.data.item ? data.data.item : null;
+        setLibraryState(true, quickItem && quickItem.entry_url ? quickItem.entry_url : "", quickItem && quickItem.queued);
         if (typeof window.abhApplyLibrarySave === "function") {
           window.abhApplyLibrarySave(data.data, function () { window.location.reload(); });
         } else {
@@ -5797,7 +6830,9 @@ document.addEventListener("DOMContentLoaded", function () {
     if (heartBtn) {
       e.preventDefault();
       if (heartBtn.disabled) return;
-      var movieJournal = heartBtn.closest(".movie-page-hero-journal");
+      var moviePlace = heartBtn.closest(".movie-page-hero-journal-place");
+      var movieJournal = heartBtn.closest(".movie-page-hero-journal") || (moviePlace ? movieJournalRoot() : null);
+      var iconRoot = moviePlace || movieJournal;
       var turningOn = !heartBtn.classList.contains("abh-icon-btn-active");
       if (window.abhConfirmShelfMove) {
         var fromH = window.abhReadTileState(heartBtn);
@@ -5807,18 +6842,17 @@ document.addEventListener("DOMContentLoaded", function () {
         }
       }
       if (movieJournal && turningOn) {
-        setMovieJournalEditing(true);
         heartBtn.classList.add("abh-icon-btn-active");
-        var sawNow = movieJournal.querySelector(".movie-page-hero-journal-open");
+        var sawNow = iconRoot ? iconRoot.querySelector(".movie-page-hero-journal-open") : null;
         if (sawNow) sawNow.classList.add("abh-icon-btn-active");
-        var queueNow = movieJournal.querySelector(".abh-mystuff-queue");
+        var queueNow = iconRoot ? iconRoot.querySelector(".abh-mystuff-queue") : null;
         if (queueNow) queueNow.classList.remove("abh-icon-btn-active");
-        var somedayNow = movieJournal.querySelector(".movie-page-hero-journal-someday, .abh-taste-someday");
-        if (somedayNow) somedayNow.classList.remove("abh-icon-btn-active");
+        syncPlaceSomedayButton(iconRoot, false);
         syncMovieJournalShelf(movieJournal);
         var formNow = journalSheetForm();
         if (formNow) {
-          if ((parseInt(formNow.getAttribute("data-entry-id"), 10) || 0) < 1) {
+          var logNow = journalLogList(formNow);
+          if ((parseInt(formNow.getAttribute("data-entry-id"), 10) || 0) < 1 && logNow && !logNow.children.length) {
             fillJournal(null, "add");
           }
           setJournalWatched(formNow, true);
@@ -5850,14 +6884,13 @@ document.addEventListener("DOMContentLoaded", function () {
         if (loved) dropFromPicks(heartBtn.getAttribute("data-tmdb") || pageTmdb);
         if (heartBtn.closest(".abh-taste-tile")) return;
         if (movieJournal) {
-          var saw = movieJournal.querySelector(".movie-page-hero-journal-open");
+          var saw = iconRoot ? iconRoot.querySelector(".movie-page-hero-journal-open") : null;
           if (loved && saw) saw.classList.add("abh-icon-btn-active");
           heartBtn.classList.toggle("abh-icon-btn-active", loved);
           if (loved) {
-            var queueOff = movieJournal.querySelector(".abh-mystuff-queue");
+            var queueOff = iconRoot ? iconRoot.querySelector(".abh-mystuff-queue") : null;
             if (queueOff) queueOff.classList.remove("abh-icon-btn-active");
-            var somedayOff = movieJournal.querySelector(".movie-page-hero-journal-someday, .abh-taste-someday");
-            if (somedayOff) somedayOff.classList.remove("abh-icon-btn-active");
+            syncPlaceSomedayButton(iconRoot, false);
           }
           var form = journalSheetForm();
           if (form) {
@@ -5867,7 +6900,6 @@ document.addEventListener("DOMContentLoaded", function () {
               syncWatchedFields(form);
             }
           }
-          if (loved) setMovieJournalEditing(true);
           syncMovieJournalShelf(movieJournal);
           return;
         }
@@ -6243,9 +7275,9 @@ add_action( "wp_footer", function () {
 .abh-conjure-results .abh-library-tile-poster > a.abh-taste-avail .abh-avail-icon .abh-icon-tip::before{top:50%;left:0;right:auto;bottom:auto;margin:0 0 0 -5px;transform:translateY(-50%) rotate(45deg);border-right:0;border-bottom:0;border-left:1px solid rgba(244,193,90,.35);border-top:1px solid rgba(244,193,90,.35);}
 .abh-conjure-results .abh-library-tile-poster > a.abh-taste-avail .abh-avail-icon:hover .abh-icon-tip,
 .abh-conjure-results .abh-library-tile-poster > a.abh-taste-avail .abh-avail-icon:focus-visible .abh-icon-tip{transform:translate(0,-50%);}
-.abh-conjure-results .abh-taste-listing-cue{appearance:none;-webkit-appearance:none;position:absolute;top:8px;right:8px;left:auto;z-index:12;display:none;margin:0;padding:0 4px;border:0;background:none;color:#e8eff4;font:inherit;font-size:1.35rem;font-weight:700;line-height:.7;letter-spacing:.08em;text-decoration:none;text-shadow:0 1px 4px rgba(0,0,0,.85);cursor:pointer;}
+.abh-conjure-results .abh-taste-listing-cue{appearance:none;-webkit-appearance:none;position:absolute;top:8px;right:8px;left:auto;z-index:12;display:none;align-items:center;justify-content:center;box-sizing:border-box;min-width:26px;height:26px;margin:0;padding:0 6px 3px;border:0;border-radius:8px;background:rgba(11,22,32,.62);-webkit-backdrop-filter:blur(8px) saturate(1.15);backdrop-filter:blur(8px) saturate(1.15);box-shadow:0 4px 12px rgba(0,0,0,.35);color:#e8eff4;font:inherit;font-size:1.35rem;font-weight:700;line-height:1;letter-spacing:.08em;text-decoration:none;text-shadow:none;cursor:pointer;}
 .abh-conjure-results .movie-tile:hover .abh-taste-listing-cue,
-.abh-conjure-results .movie-tile:focus-within .abh-taste-listing-cue{display:block;}
+.abh-conjure-results .movie-tile:focus-within .abh-taste-listing-cue{display:flex;}
 .abh-conjure-results .abh-taste-listing-cue:hover,
 .abh-conjure-results .abh-taste-listing-cue:focus-visible{color:#F4C15A;outline:none;}
 .abh-conjure-results .movie-tile:has(.abh-taste-trailer) .abh-syn-preview{opacity:0!important;visibility:hidden!important;}
@@ -6253,20 +7285,20 @@ add_action( "wp_footer", function () {
 .abh-conjure-results .movie-tile:has(.abh-taste-trailer):has(.abh-taste-listing-cue:focus-visible) .abh-syn-preview{opacity:1!important;visibility:visible!important;}
 .abh-conjure-results .movie-tile:has(.abh-taste-listing-cue:hover) .abh-taste-trailer,
 .abh-conjure-results .movie-tile:has(.abh-taste-listing-cue:focus-visible) .abh-taste-trailer{opacity:0;visibility:hidden;pointer-events:none;}
-@media (hover:none){.abh-conjure-results .abh-library-tile-poster > a.abh-taste-avail,.abh-conjure-results .abh-taste-listing-cue{opacity:1;visibility:visible;pointer-events:auto;}.abh-conjure-results .abh-taste-listing-cue{display:block;}}
+@media (hover:none){.abh-conjure-results .abh-library-tile-poster > a.abh-taste-avail,.abh-conjure-results .abh-taste-listing-cue{opacity:1;visibility:visible;pointer-events:auto;}.abh-conjure-results .abh-taste-listing-cue{display:flex;}}
 .abh-conjure-results .abh-shelf-mine{position:static;left:auto;right:auto;bottom:auto;z-index:1;display:flex;flex-wrap:wrap;justify-content:flex-start;align-items:center;gap:4px;width:auto;max-width:100%;margin:.35rem 0 0;padding:0;background:none;box-shadow:none;transform:none;pointer-events:auto;}
 .abh-conjure-results .abh-shelf-mine-chip{display:inline-flex;align-items:center;gap:3px;height:16px;max-width:100%;padding:0 5px 0 3px;border-radius:4px;background:rgba(16,26,32,.92);box-shadow:0 1px 3px rgba(0,0,0,.4);color:#eef4f8;}
 .abh-conjure-results .abh-shelf-mine-logo{display:block;width:12px!important;height:12px!important;max-width:12px!important;max-height:12px!important;border-radius:2px;object-fit:contain;flex:0 0 12px;}
 .abh-conjure-results .abh-shelf-mine-name{display:inline;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#eef4f8;font-size:9px;font-weight:700;letter-spacing:.02em;line-height:1;text-transform:uppercase;}
-.abh-conjure-results .abh-library-tile-poster > .abh-taste-actions{position:absolute;left:8px;right:8px;bottom:10px;z-index:8;display:flex;flex-direction:row;flex-wrap:nowrap;align-items:center;justify-content:center;gap:4px;width:auto;margin:0;padding:0;background:none;opacity:0;visibility:hidden;pointer-events:none;transition:opacity .18s ease,visibility .18s ease;}
+.abh-conjure-results .abh-library-tile-poster > .abh-taste-actions{position:absolute;left:50%;right:auto;bottom:10px;z-index:8;display:flex;flex-direction:row;flex-wrap:nowrap;align-items:center;justify-content:center;gap:4px;width:max-content;max-width:calc(100% - 16px);margin:0;padding:4px 8px;border-radius:999px;background:rgba(11,22,32,.62);-webkit-backdrop-filter:blur(8px) saturate(1.15);backdrop-filter:blur(8px) saturate(1.15);box-shadow:0 6px 18px rgba(0,0,0,.4);translate:-50% 0;opacity:0;visibility:hidden;pointer-events:none;transition:opacity .18s ease,visibility .18s ease;}
 .abh-conjure-results .movie-tile:hover .abh-library-tile-poster > .abh-taste-actions,
 .abh-conjure-results .movie-tile:focus-within .abh-library-tile-poster > .abh-taste-actions{opacity:1;visibility:visible;pointer-events:auto;}
 @media (hover:none){.abh-conjure-results .abh-library-tile-poster > .abh-taste-actions{opacity:1;visibility:visible;pointer-events:auto;}}
 .abh-conjure-results .abh-conjure-nextup.abh-icon-btn,
-.abh-conjure-results .abh-conjure-someday.abh-icon-btn{appearance:none;-webkit-appearance:none;position:relative;z-index:6;display:inline-flex;align-items:center;justify-content:center;width:70px!important;height:70px!important;min-width:70px!important;margin:0;padding:0;border:0;border-radius:50%;background:rgba(30,48,60,.92);color:#e8eff4;cursor:pointer;overflow:visible;box-shadow:0 6px 14px rgba(0,0,0,.35);transition:background .2s,color .2s,transform .15s;}
+.abh-conjure-results .abh-conjure-someday.abh-icon-btn{appearance:none;-webkit-appearance:none;position:relative;z-index:6;display:inline-flex;align-items:center;justify-content:center;width:70px!important;height:70px!important;min-width:70px!important;margin:0;padding:0;border:0;border-radius:50%;background:transparent;color:#e8eff4;cursor:pointer;overflow:visible;box-shadow:none;transition:color .2s,transform .15s;}
 .abh-conjure-results .abh-taste-actions:has(.abh-conjure-someday) .abh-icon-btn{width:52px!important;height:52px!important;min-width:52px!important;}
 .abh-conjure-nextup:hover,.abh-conjure-nextup:focus-visible,
-.abh-conjure-someday:hover,.abh-conjure-someday:focus-visible{background:#F4C15A;color:#1a2a35;outline:none;transform:scale(1.08);}
+.abh-conjure-someday:hover,.abh-conjure-someday:focus-visible{background:transparent;color:#F4C15A;outline:none;transform:scale(1.08);}
 .abh-conjure-nextup:disabled,.abh-conjure-someday:disabled{cursor:default;transform:none;}
 .abh-conjure-results .abh-conjure-nextup svg,
 .abh-conjure-results .abh-conjure-nextup .abh-library-action-svg,
@@ -7355,10 +8387,10 @@ function abhConjureBind(wrap, opts) {
   }
 
   function nextUpIcon() {
-    return '<svg class="abh-library-action-svg abh-queue-svg" viewBox="0 0 24 24" width="42" height="42" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd" d="M7.2 4.4h9.6c.5 0 .9.4.9.9V20l-5.7-3.2L6.3 20V5.3c0-.5.4-.9.9-.9zM10.2 8.1v6.2l5.6-3.1z"/></svg>';
+    return <?php echo wp_json_encode( function_exists( 'abh_library_action_icon' ) ? abh_library_action_icon( 'queue' ) : '' ); ?>;
   }
   function somedayIcon() {
-    return '<svg class="abh-library-action-svg" viewBox="0 0 24 24" width="42" height="42" aria-hidden="true"><path d="M7.2 4.4h9.6c.5 0 .9.4.9.9V20l-5.7-3.2L6.3 20V5.3c0-.5.4-.9.9-.9z" fill="currentColor"/></svg>';
+    return <?php echo wp_json_encode( function_exists( 'abh_library_action_icon' ) ? abh_library_action_icon( 'bookmark' ) : '' ); ?>;
   }
   function paintShelf(html) {
     if (!html) return;
@@ -8873,7 +9905,7 @@ body.abh-conjure-modal-open{overflow:hidden;}
     }
     function wrapped(input, init) {
       var action = actionOf(init);
-      var watch = action === "abh_save_library" || action === "abh_library_mark_watch";
+      var watch = action === "abh_save_library" || action === "abh_library_mark_watch" || action === "abh_remove_from_library" || action === "abh_library_toggle_love";
       var req = orig.apply(this, arguments);
       if (!watch) return req;
       return req.then(function (res) {

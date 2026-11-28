@@ -45,7 +45,7 @@ async function addWatched(page) {
   await someday.click();
   await expect(someday).toHaveClass(/abh-icon-btn-active/, { timeout: 15_000 });
   const sheet = page.locator('.movie-page-hero-journal');
-  await sheet.locator('.movie-page-hero-journal-open').click();
+  await sheet.locator('.movie-page-hero-journal-add-watch').click();
   await expect(sheet.locator('.movie-page-hero-journal-editor')).toBeVisible();
   await tap(sheet.getByRole('radio', { name: '1 star', exact: true }));
   await sheet.getByRole('button', { name: 'Today' }).click();
@@ -289,10 +289,8 @@ test.describe('header chrome as a member', { tag: '@local' }, () => {
       await account.locator('summary').click();
       const menu = account.locator('ul');
       await expect(menu).toBeVisible();
-      await expect(menu.getByRole('link', { name: 'Streaming services', exact: true })).toBeVisible();
+      await expect(menu.getByRole('link', { name: 'Streaming services', exact: true })).toHaveCount(0);
       await expect(menu.getByRole('link', { name: 'Journal', exact: true })).toBeVisible();
-      const labels = await menu.locator('a').evaluateAll((els) => els.map((el) => (el.textContent || '').trim()));
-      expect(labels.indexOf('Streaming services')).toBeLessThan(labels.indexOf('Journal'));
       const clickable = await menu.getByRole('link', { name: 'Sign out', exact: true }).evaluate((el) => {
         const rect = el.getBoundingClientRect();
         const hit = document.elementFromPoint(rect.left + rect.width / 2, rect.top + rect.height / 2);
@@ -832,7 +830,7 @@ test.describe('header chrome as a member', { tag: '@local' }, () => {
     await add.click();
     await expect(add).toHaveClass(/abh-icon-btn-active/, { timeout: 15_000 });
     const sheet = page.locator('.movie-page-hero-journal');
-    await sheet.locator('.movie-page-hero-journal-edit').click();
+    await sheet.locator('.movie-page-hero-journal-add-note').click();
     const remove = sheet.locator('.abh-remove-library').first();
     await expect(remove).toBeVisible();
     await expect(remove).toHaveCSS('color', 'rgb(195, 210, 220)');

@@ -83,7 +83,7 @@ async function openJournal(page) {
     await add.click();
     await expect(add).toHaveClass(/abh-icon-btn-active/, { timeout: 15_000 });
   }
-  await sheet.locator('.movie-page-hero-journal-open').click();
+  await sheet.locator('.movie-page-hero-journal-add-watch').click();
   await expect(sheet.locator('.movie-page-hero-journal-editor')).toBeVisible();
   await expect(sheet.locator('button[type="submit"]')).toBeVisible();
   return sheet;

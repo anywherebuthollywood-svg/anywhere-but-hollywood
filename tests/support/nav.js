@@ -152,11 +152,15 @@ async function expectHeaderShelfLinks(page, { picks = true } = {}) {
   await expect(nav).toBeVisible();
   await expect(nav.getByRole('link', { name: 'Someday Stack', exact: true })).toBeVisible();
   await expect(nav.getByRole('link', { name: 'Saw it', exact: true })).toBeVisible();
+  await expect(nav.getByRole('link', { name: 'Streaming services', exact: true })).toBeVisible();
   await expect(nav.getByRole('link', { name: 'Buried treasure', exact: true })).toHaveCount(0);
   await expect(nav.getByRole('link', { name: 'Pinboard', exact: true })).toBeVisible();
   await expect(nav.getByRole('link', { name: 'Featured', exact: true })).toBeVisible();
   await expect(nav.getByRole('link', { name: 'Journal', exact: true })).toHaveCount(0);
   await expect(nav.getByRole('link', { name: 'Streaming', exact: true })).toHaveCount(0);
+  const shelfOrder = await nav.locator('a').evaluateAll((els) => els.map((el) => (el.textContent || '').trim()));
+  expect(shelfOrder.indexOf('Saw it')).toBeLessThan(shelfOrder.indexOf('Streaming services'));
+  expect(shelfOrder.indexOf('Streaming services')).toBeLessThan(shelfOrder.indexOf('Pinboard'));
   if (picks) {
     await expect(nav.getByRole('link', { name: 'Picks', exact: true })).toBeVisible();
     await expect(nav.locator('a').first()).toHaveClass(/abh-loop-nav-picks/);

@@ -250,9 +250,9 @@ function abh_signup_onboarding_markup( $mode = 'signup' ) {
 	}
 	$first = $items[ array_rand( $items ) ];
 	$max   = $modal ? 0 : min( (int) ABH_FIRST_RUN_PROMPT_PICK, count( $items ) );
-	$lib   = function_exists( 'abh_nav_library_url' ) ? abh_nav_library_url() : home_url( '/library/' );
+	$home  = home_url( '/' );
 	$attr  = $modal ? 'data-abh-onboard="1"' : 'data-abh-signup="1"';
-	$next  = $modal ? '' : $lib;
+	$next  = $modal ? '' : $home;
 	$sid   = $modal ? 'abh-onboard-prompt-search' : 'abh-signup-prompt-search';
 	$html  = '<div class="abh-signup-prompts' . ( $modal ? ' abh-onboard-prompts' : '' ) . '" ' . $attr . ' data-next="' . esc_url( $next ) . '" data-max="' . esc_attr( (string) $max ) . '" data-step="1" data-hash="' . esc_attr( $first['h'] ) . '">';
 	$html .= '<script type="application/json" class="abh-signup-pool">' . wp_json_encode( $items, JSON_HEX_TAG | JSON_HEX_AMP | JSON_UNESCAPED_UNICODE ) . '</script>';
@@ -336,7 +336,7 @@ add_action(
   var max = parseInt(root.getAttribute("data-max") || "3", 10) || 3;
   var step = parseInt(root.getAttribute("data-step") || "1", 10) || 1;
   var used = {};
-  var nextUrl = root.getAttribute("data-next") || "/library/";
+  var nextUrl = root.getAttribute("data-next") || "/";
   var qEl = root.querySelector(".abh-first-run-q");
   var stepEl = root.querySelector(".abh-signup-step");
   var form = root.querySelector("form.abh-movie-search");

@@ -288,7 +288,7 @@ function abh_conjure_test_shelf( $user_id, $post_id, $state ) {
 		$data['viewings'] = array(
 			array(
 				'watched_at' => gmdate( 'Y-m-d' ),
-				'format'     => 'Blu-Ray',
+				'format'     => 'Blu-ray',
 			),
 		);
 	}

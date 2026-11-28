@@ -240,8 +240,9 @@ function abh_profile_collage_movie_stills( $post_id, $limit = 2 ) {
 	if ( $post_id < 1 ) {
 		return array();
 	}
-	if ( function_exists( 'abh_writeup_is_unpublished' ) && abh_writeup_is_unpublished( $post_id ) ) {
-		return array();
+	$unpublished = function_exists( 'abh_writeup_is_unpublished' ) && abh_writeup_is_unpublished( $post_id );
+	if ( function_exists( 'abh_movie_ensure_catalog_stills' ) && ( $unpublished || ( function_exists( 'abh_movie_is_catalog' ) && abh_movie_is_catalog( $post_id ) ) ) ) {
+		abh_movie_ensure_catalog_stills( $post_id );
 	}
 	$gallery = function_exists( 'abh_writeup_gallery_items' ) ? abh_writeup_gallery_items( $post_id ) : array();
 	if ( ! $gallery ) {
@@ -254,6 +255,12 @@ function abh_profile_collage_movie_stills( $post_id, $limit = 2 ) {
 	}
 	$out = array();
 	foreach ( $gallery as $entry ) {
+		if ( $unpublished && function_exists( 'abh_writeup_gallery_item' ) ) {
+			$item = abh_writeup_gallery_item( $entry );
+			if ( ! is_array( $item ) || empty( $item['type'] ) || $item['type'] !== 'tmdb' ) {
+				continue;
+			}
+		}
 		$full = '';
 		if ( function_exists( 'abh_writeup_gallery_item_urls' ) ) {
 			$urls = abh_writeup_gallery_item_urls( $entry, 'w780', 'w1280' );
@@ -1042,21 +1049,19 @@ function abh_profile_collage_resolve( $user_id, $pins ) {
 		$url   = '';
 		if ( ! empty( $pin['tmdb_id'] ) ) {
 			$row = function_exists( 'abh_library_get_by_tmdb' ) ? abh_library_get_by_tmdb( $user_id, $pin['tmdb_id'] ) : null;
-			if ( $row ) {
-				$row = function_exists( 'abh_library_enrich' ) ? abh_library_enrich( $row ) : $row;
-				if ( $src === '' && ! empty( $row['poster'] ) ) {
-					$src = abh_profile_collage_src_ok( $row['poster'] );
-				}
-				$title = isset( $row['title'] ) ? (string) $row['title'] : 'Movie';
-				$year  = isset( $row['year'] ) ? (string) $row['year'] : '';
-				if ( $title !== '' && $year !== '' ) {
-					$title = $title . ' (' . $year . ')';
-				}
-				// What the pin is, named the way the rest of the site names it.
-				// Left empty when the movie behind the pin cannot be found, so a
-				// "Movie" placeholder never ends up in a tooltip.
-				$label = $title;
+			if ( ! $row ) {
+				continue;
 			}
+			$row = function_exists( 'abh_library_enrich' ) ? abh_library_enrich( $row ) : $row;
+			if ( $src === '' && ! empty( $row['poster'] ) ) {
+				$src = abh_profile_collage_src_ok( $row['poster'] );
+			}
+			$title = isset( $row['title'] ) ? (string) $row['title'] : 'Movie';
+			$year  = isset( $row['year'] ) ? (string) $row['year'] : '';
+			if ( $title !== '' && $year !== '' ) {
+				$title = $title . ' (' . $year . ')';
+			}
+			$label = $title;
 			if ( function_exists( 'abh_profile_movie_link' ) ) {
 				$url = abh_profile_movie_link( $pin['tmdb_id'] );
 			}
@@ -1327,6 +1332,20 @@ function abh_profile_collage_require_owner() {
 }
 
 add_action(
+	'wp_ajax_abh_profile_collage_pin_stills',
+	function () {
+		$uid  = abh_profile_collage_require_owner();
+		$tmdb = isset( $_POST['tmdb_id'] ) ? wp_unslash( $_POST['tmdb_id'] ) : '';
+		$post = isset( $_POST['movie_id'] ) ? (int) wp_unslash( $_POST['movie_id'] ) : 0;
+		$out  = abh_profile_collage_add_movie_stills( $uid, $tmdb, $post );
+		if ( is_wp_error( $out ) ) {
+			abh_profile_collage_error( $out );
+		}
+		wp_send_json_success( $out );
+	}
+);
+
+add_action(
 	'wp_ajax_abh_profile_collage_save',
 	function () {
 		$uid     = abh_profile_collage_require_owner();
@@ -1405,17 +1424,234 @@ function abh_profile_collage_add( $user_id, $tmdb, $src = '', $kind = 'poster' )
 	return array( 'pins' => $pins, 'html' => $html, 'already' => false );
 }
 
-function abh_profile_collage_src_is_pinned( $src ) {
-	$src = abh_profile_collage_src_ok( $src );
-	if ( $src === '' || ! is_user_logged_in() ) {
+function abh_profile_collage_write_keep_auto( $user_id, $pins ) {
+	$user_id = (int) $user_id;
+	$meta    = abh_profile_collage_meta_decode( get_user_meta( $user_id, ABH_PROFILE_COLLAGE_META, true ) );
+	$auto    = abh_profile_collage_has_saved( $user_id ) ? (int) ! empty( $meta['auto'] ) : 1;
+	return abh_profile_collage_write(
+		$user_id,
+		$pins,
+		isset( $meta['frame_y'] ) ? $meta['frame_y'] : null,
+		isset( $meta['board_h'] ) ? $meta['board_h'] : null,
+		array(
+			'auto'      => $auto,
+			'auto_full' => (int) ! empty( $meta['auto_full'] ),
+		)
+	);
+}
+
+function abh_profile_collage_movie_in_library( $tmdb = '' ) {
+	if ( ! is_user_logged_in() || ! function_exists( 'abh_library_get_by_tmdb' ) ) {
 		return false;
 	}
-	foreach ( abh_profile_collage_read( get_current_user_id() ) as $pin ) {
-		if ( ! empty( $pin['src'] ) && $pin['src'] === $src ) {
-			return true;
+	$tmdb = function_exists( 'abh_normalize_tmdb_id' )
+		? abh_normalize_tmdb_id( $tmdb )
+		: preg_replace( '/[^0-9]/', '', (string) $tmdb );
+	if ( $tmdb === '' && function_exists( 'abh_movie_tmdb_id' ) ) {
+		$tmdb = abh_movie_tmdb_id();
+	}
+	if ( $tmdb === '' ) {
+		return false;
+	}
+	$row = abh_library_get_by_tmdb( get_current_user_id(), $tmdb );
+	return is_array( $row ) && ! empty( $row['id'] );
+}
+
+function abh_profile_collage_add_movie_stills( $user_id, $tmdb, $post_id = 0 ) {
+	$user_id = (int) $user_id;
+	$post_id = (int) $post_id;
+	$tmdb    = function_exists( 'abh_normalize_tmdb_id' )
+		? abh_normalize_tmdb_id( $tmdb )
+		: preg_replace( '/[^0-9]/', '', (string) $tmdb );
+	if ( $user_id < 1 ) {
+		return new WP_Error( 'abh_collage', 'Please sign in.' );
+	}
+	if ( function_exists( 'abh_library_get_by_tmdb' ) && ( $tmdb === '' || ! abh_library_get_by_tmdb( $user_id, $tmdb ) ) ) {
+		return new WP_Error( 'abh_collage', 'Save the film to your library first.' );
+	}
+	if ( $post_id < 1 && $tmdb !== '' && function_exists( 'abh_movie_post_id_from_tmdb' ) ) {
+		$post_id = (int) abh_movie_post_id_from_tmdb( $tmdb );
+	}
+	if ( $post_id > 0 && function_exists( 'abh_movie_ensure_catalog_stills' ) ) {
+		abh_movie_ensure_catalog_stills( $post_id );
+	}
+	$srcs = array();
+	foreach ( abh_profile_collage_movie_stills( $post_id, 4 ) as $src ) {
+		$ok = abh_profile_collage_src_ok( $src );
+		if ( $ok !== '' ) {
+			$srcs[] = $ok;
 		}
 	}
-	return false;
+	if ( ! $srcs ) {
+		return new WP_Error( 'abh_collage', 'No stills for this film.' );
+	}
+	$pins = abh_profile_collage_has_saved( $user_id ) ? abh_profile_collage_read( $user_id ) : array();
+	$used = array();
+	foreach ( $pins as $pin ) {
+		if ( ! empty( $pin['src'] ) ) {
+			$used[ $pin['src'] ] = true;
+		}
+	}
+	$new = array();
+	$n   = count( $pins );
+	foreach ( $srcs as $src ) {
+		if ( isset( $used[ $src ] ) ) {
+			continue;
+		}
+		if ( ( $n + count( $new ) ) >= ABH_PROFILE_COLLAGE_CAP ) {
+			if ( ! $new ) {
+				return abh_profile_collage_cap_error( true );
+			}
+			break;
+		}
+		$used[ $src ] = true;
+		$new[]        = array(
+			'id'      => 'pin' . substr( sha1( $src . $tmdb . microtime( true ) . wp_rand() ), 0, 10 ),
+			'tmdb_id' => $tmdb,
+			'src'     => $src,
+			'kind'    => 'still',
+			'placed'  => 0,
+			'x'       => 6,
+			'y'       => 6,
+			'w'       => 18,
+			'z'       => $n + count( $new ) + 1,
+		);
+	}
+	$url = function_exists( 'abh_library_pinboard_edit_url' ) ? abh_library_pinboard_edit_url() : '';
+	$link = $url !== ''
+		? '<a class="abh-collage-notice-link" href="' . esc_url( $url ) . '">Open Pinboard</a>'
+		: 'Open Pinboard';
+	if ( ! $new ) {
+		return array(
+			'pins'    => $pins,
+			'added'   => 0,
+			'already' => true,
+			'html'    => 'Those stills are already on your pinboard. ' . $link . '.',
+		);
+	}
+	$pins = abh_profile_collage_write_keep_auto( $user_id, array_merge( $new, $pins ) );
+	$ids  = array();
+	foreach ( $new as $pin ) {
+		$ids[ $pin['id'] ] = true;
+	}
+	$html = '';
+	foreach ( abh_profile_collage_resolve( $user_id, $pins ) as $pin ) {
+		if ( empty( $ids[ $pin['id'] ] ) ) {
+			continue;
+		}
+		$html .= abh_profile_collage_shelf_item_html( $pin, true );
+	}
+	$n = count( $new );
+	$msg = $n === 1
+		? 'Added 1 still to your pinboard shelf. ' . $link . '.'
+		: 'Added ' . (int) $n . ' stills to your pinboard shelf. ' . $link . '.';
+	return array(
+		'pins'    => $pins,
+		'added'   => $n,
+		'already' => false,
+		'html'    => $msg,
+		'shelf'   => $html,
+	);
+}
+
+function abh_profile_collage_movie_stills_pinned( $tmdb = '', $post_id = 0 ) {
+	if ( ! is_user_logged_in() ) {
+		return false;
+	}
+	$post_id = (int) $post_id ? (int) $post_id : (int) get_the_ID();
+	$tmdb    = function_exists( 'abh_normalize_tmdb_id' )
+		? abh_normalize_tmdb_id( $tmdb )
+		: preg_replace( '/[^0-9]/', '', (string) $tmdb );
+	$srcs    = abh_profile_collage_movie_stills( $post_id, 4 );
+	if ( ! $srcs ) {
+		return false;
+	}
+	$have = array();
+	foreach ( abh_profile_collage_read( get_current_user_id() ) as $pin ) {
+		if ( ! empty( $pin['src'] ) ) {
+			$have[ $pin['src'] ] = true;
+		}
+	}
+	foreach ( $srcs as $src ) {
+		$src = abh_profile_collage_src_ok( $src );
+		if ( $src === '' || empty( $have[ $src ] ) ) {
+			return false;
+		}
+	}
+	return true;
+}
+
+function abh_profile_collage_stills_pin_button( $tmdb = '', $post_id = 0 ) {
+	if ( ! abh_profile_collage_enabled() || ! is_user_logged_in() ) {
+		return '';
+	}
+	$post_id = (int) $post_id ? (int) $post_id : (int) get_the_ID();
+	$tmdb    = function_exists( 'abh_normalize_tmdb_id' )
+		? abh_normalize_tmdb_id( $tmdb )
+		: preg_replace( '/[^0-9]/', '', (string) $tmdb );
+	if ( $tmdb === '' && function_exists( 'abh_movie_tmdb_id' ) ) {
+		$tmdb = abh_movie_tmdb_id();
+	}
+	if ( $tmdb === '' ) {
+		return '';
+	}
+	$on      = abh_profile_collage_movie_stills_pinned( $tmdb, $post_id );
+	$hidden  = abh_profile_collage_movie_in_library( $tmdb ) ? '' : ' hidden';
+	$class   = 'abh-collage-pin' . ( $on ? ' is-pinned' : '' );
+	$label   = 'Add this movie\'s stills to the pinboard shelf';
+	$html    = '<button type="button" class="' . esc_attr( $class ) . '"' . $hidden . ' data-tmdb="' . esc_attr( $tmdb ) . '" data-movie="' . esc_attr( (string) $post_id ) . '" data-nonce="' . esc_attr( wp_create_nonce( 'abh_profile_collage' ) ) . '" aria-label="' . esc_attr( $label ) . '">';
+	$html   .= '<span class="abh-collage-pin-icon" aria-hidden="true"></span>';
+	$html   .= '<span class="abh-icon-tip">' . esc_html( $label ) . '</span>';
+	$html   .= '</button>';
+	return $html;
+}
+
+/**
+ * Drop every pin for a film that is no longer on Someday, Next Up, or Saw it.
+ *
+ * One library row is the film on every shelf, so this runs after that row is
+ * gone. Auto boards stay auto (and can fill the gap); a saved layout keeps
+ * the remaining pictures where they are.
+ */
+function abh_profile_collage_drop_movie( $user_id, $tmdb_id ) {
+	$user_id = (int) $user_id;
+	$tmdb    = function_exists( 'abh_normalize_tmdb_id' )
+		? abh_normalize_tmdb_id( $tmdb_id )
+		: preg_replace( '/[^0-9]/', '', (string) $tmdb_id );
+	if ( $user_id < 1 || $tmdb === '' || ! abh_profile_collage_has_saved( $user_id ) ) {
+		return 0;
+	}
+	if ( function_exists( 'abh_library_get_by_tmdb' ) && abh_library_get_by_tmdb( $user_id, $tmdb ) ) {
+		return 0;
+	}
+	$meta     = abh_profile_collage_meta_decode( get_user_meta( $user_id, ABH_PROFILE_COLLAGE_META, true ) );
+	$keep     = array();
+	$dropped  = 0;
+	foreach ( abh_profile_collage_read( $user_id ) as $pin ) {
+		$pin_tmdb = function_exists( 'abh_normalize_tmdb_id' )
+			? abh_normalize_tmdb_id( isset( $pin['tmdb_id'] ) ? $pin['tmdb_id'] : '' )
+			: preg_replace( '/[^0-9]/', '', (string) ( isset( $pin['tmdb_id'] ) ? $pin['tmdb_id'] : '' ) );
+		if ( $pin_tmdb !== '' && $pin_tmdb === $tmdb ) {
+			$dropped++;
+			continue;
+		}
+		$keep[] = $pin;
+	}
+	if ( $dropped < 1 ) {
+		return 0;
+	}
+	$auto = ! empty( $meta['auto'] ) ? 1 : 0;
+	abh_profile_collage_write(
+		$user_id,
+		$keep,
+		isset( $meta['frame_y'] ) ? $meta['frame_y'] : null,
+		isset( $meta['board_h'] ) ? $meta['board_h'] : null,
+		array(
+			'auto'      => $auto,
+			'auto_full' => $auto ? 0 : (int) ! empty( $meta['auto_full'] ),
+		)
+	);
+	return $dropped;
 }
 
 function abh_profile_collage_remove( $user_id, $id = '', $src = '' ) {
@@ -1541,35 +1777,6 @@ function abh_profile_collage_place_many( $user_id, $placements ) {
 		'ids'  => $did,
 	);
 }
-
-add_action(
-	'wp_ajax_abh_profile_collage_pin',
-	function () {
-		$uid  = abh_profile_collage_require_owner();
-		$tmdb = isset( $_POST['tmdb_id'] ) ? wp_unslash( $_POST['tmdb_id'] ) : '';
-		$src  = isset( $_POST['src'] ) ? wp_unslash( $_POST['src'] ) : '';
-		$kind = isset( $_POST['kind'] ) ? sanitize_key( wp_unslash( $_POST['kind'] ) ) : 'poster';
-		if ( function_exists( 'abh_profile_collage_movie_in_library' ) && ! abh_profile_collage_movie_in_library( $tmdb ) ) {
-			abh_profile_collage_error( 'Save the film to your library first.' );
-		}
-		$out  = abh_profile_collage_add( $uid, $tmdb, $src, $kind );
-		if ( is_wp_error( $out ) ) {
-			abh_profile_collage_error( $out );
-		}
-		wp_send_json_success( $out );
-	}
-);
-
-add_action(
-	'wp_ajax_abh_profile_collage_unpin',
-	function () {
-		$uid = abh_profile_collage_require_owner();
-		$id  = isset( $_POST['id'] ) ? sanitize_key( wp_unslash( $_POST['id'] ) ) : '';
-		$src = isset( $_POST['src'] ) ? wp_unslash( $_POST['src'] ) : '';
-		$pins = abh_profile_collage_remove( $uid, $id, $src );
-		wp_send_json_success( array( 'pins' => $pins ) );
-	}
-);
 
 add_action(
 	'wp_ajax_abh_profile_collage_place',
@@ -3074,110 +3281,30 @@ add_action(
 	100
 );
 
-function abh_profile_collage_can_pin() {
-	return abh_profile_collage_enabled() && is_user_logged_in();
-}
-
-function abh_profile_collage_can_pin_movie( $movie_id = 0 ) {
-	if ( ! abh_profile_collage_can_pin() ) {
-		return false;
-	}
-	$movie_id = $movie_id ? (int) $movie_id : (int) get_the_ID();
-	return $movie_id > 0;
-}
-
-function abh_profile_collage_on_library_shelf() {
-	if ( ! abh_profile_collage_can_pin() || ! function_exists( 'abh_library_pages' ) || ! is_page( abh_library_pages() ) ) {
-		return false;
-	}
-	if ( function_exists( 'abh_library_is_entry' ) && abh_library_is_entry() ) {
-		return false;
-	}
-	if ( function_exists( 'abh_library_is_viewings_view' ) && abh_library_is_viewings_view() ) {
-		return false;
-	}
-	if ( function_exists( 'abh_library_is_collection_view' ) && abh_library_is_collection_view() ) {
-		return false;
-	}
-	if ( function_exists( 'abh_library_is_catalog_view' ) && abh_library_is_catalog_view() ) {
-		return false;
-	}
-	if ( function_exists( 'abh_library_is_missing_view' ) && abh_library_is_missing_view() ) {
-		return false;
-	}
-	return true;
-}
-
-function abh_profile_collage_movie_in_library( $tmdb = '' ) {
-	if ( ! is_user_logged_in() || ! function_exists( 'abh_library_get_by_tmdb' ) ) {
-		return false;
-	}
-	$tmdb = function_exists( 'abh_normalize_tmdb_id' )
-		? abh_normalize_tmdb_id( $tmdb )
-		: preg_replace( '/[^0-9]/', '', (string) $tmdb );
-	if ( $tmdb === '' && function_exists( 'abh_movie_tmdb_id' ) ) {
-		$tmdb = abh_movie_tmdb_id();
-	}
-	if ( $tmdb === '' ) {
-		return false;
-	}
-	$row = abh_library_get_by_tmdb( get_current_user_id(), $tmdb );
-	return is_array( $row ) && ! empty( $row['id'] );
-}
-
-function abh_profile_collage_movie_pin_button( $src, $kind = 'poster', $tmdb = '', $in_library = false ) {
-	if ( $in_library ) {
-		if ( ! abh_profile_collage_can_pin() ) {
-			return '';
-		}
-	} elseif ( ! abh_profile_collage_can_pin_movie() ) {
-		return '';
-	}
-	$src  = abh_profile_collage_src_ok( $src );
-	$kind = $kind === 'still' ? 'still' : 'poster';
-	$tmdb = function_exists( 'abh_normalize_tmdb_id' )
-		? abh_normalize_tmdb_id( $tmdb )
-		: preg_replace( '/[^0-9]/', '', (string) $tmdb );
-	if ( $src === '' ) {
-		return '';
-	}
-	$on     = abh_profile_collage_src_is_pinned( $src );
-	$label = 'Add image to pinboard';
-	if ( $on ) {
-		$label = 'Remove image from pinboard';
-	}
-	$hidden = ( $in_library || abh_profile_collage_movie_in_library( $tmdb ) ) ? '' : ' hidden';
-	$class  = 'abh-collage-pin' . ( $on ? ' is-pinned' : '' );
-	$html   = '<button type="button" class="' . esc_attr( $class ) . '"' . $hidden . ' data-src="' . esc_attr( $src ) . '" data-kind="' . esc_attr( $kind ) . '" data-tmdb="' . esc_attr( $tmdb ) . '" data-nonce="' . esc_attr( wp_create_nonce( 'abh_profile_collage' ) ) . '" aria-label="' . esc_attr( $label ) . '" title="' . esc_attr( $label ) . '">';
-	$html .= '<span class="abh-collage-pin-icon" aria-hidden="true"></span>';
-	$html .= '</button>';
-	return $html;
-}
-
 add_action(
 	'wp_footer',
 	function () {
-		$on_movie   = is_singular( 'movie' ) && abh_profile_collage_can_pin_movie();
-		$on_library = function_exists( 'abh_profile_collage_on_library_shelf' ) && abh_profile_collage_on_library_shelf();
-		if ( ! $on_movie && ! $on_library ) {
+		if ( ! is_singular( 'movie' ) || ! abh_profile_collage_enabled() || ! is_user_logged_in() ) {
 			return;
 		}
 		$pin_url = plugins_url( 'collage-pin.png', __FILE__ );
 		?>
 <style>
-.poster-hero,.movie-editorial-pinwrap,.abh-library-grid .movie-tile{position:relative}
-.abh-library-grid .abh-collage-pin{z-index:6}
-.abh-collage-pin{position:absolute;top:6px;right:6px;z-index:5;display:inline-flex;align-items:center;justify-content:center;width:22px;height:22px;margin:0;padding:0;border:0;border-radius:999px;background:rgba(11,22,32,.78);color:#F4C15A;cursor:pointer;box-shadow:0 2px 8px rgba(0,0,0,.35)}
+.poster-hero,.movie-editorial-images,.movie-page-stills{position:relative}
+.movie-editorial-images,.movie-page-stills{overflow:visible}
+.abh-collage-pin{position:absolute;top:6px;right:6px;z-index:5;display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;margin:0;padding:0;border:0;border-radius:999px;background:rgba(11,22,32,.78);color:#F4C15A;cursor:pointer;box-shadow:0 2px 8px rgba(0,0,0,.35)}
+.movie-editorial-images > .abh-collage-pin{top:50%;right:auto;left:50%;transform:translate(-50%,-50%)}
 .abh-collage-pin[hidden]{display:none!important}
-.abh-collage-pin-icon{display:block;width:12px;height:12px;background:currentColor;-webkit-mask:url(<?php echo esc_url( $pin_url ); ?>) center / contain no-repeat;mask:url(<?php echo esc_url( $pin_url ); ?>) center / contain no-repeat}
-.abh-collage-pin:hover,.abh-collage-pin:focus{background:rgba(11,22,32,.95);color:#fff;outline:none}
+.abh-collage-pin-icon{display:block;width:14px;height:14px;background:currentColor;-webkit-mask:url(<?php echo esc_url( $pin_url ); ?>) center / contain no-repeat;mask:url(<?php echo esc_url( $pin_url ); ?>) center / contain no-repeat}
+.abh-collage-pin:hover,.abh-collage-pin:focus-visible{background:rgba(11,22,32,.95);color:#fff;outline:none}
 .abh-collage-pin.is-pinned{color:#fff;background:#C98C28}
+.abh-collage-pin .abh-icon-tip{left:50%;right:auto;top:calc(100% + 8px);bottom:auto;transform:translate(-50%,-4px);max-width:14rem;white-space:normal;text-align:center;letter-spacing:0}
+.abh-collage-pin .abh-icon-tip::before{left:50%;right:auto;transform:translateX(-50%) rotate(45deg)}
+.abh-collage-pin:hover .abh-icon-tip,.abh-collage-pin:focus-visible .abh-icon-tip{opacity:1;visibility:visible;transform:translate(-50%,0)}
+body.single-movie .movie-page-hero .poster-hero.is-playing .abh-collage-pin{display:none!important}
 #abh-collage-notice{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:100010;max-width:min(28rem,92vw);margin:0;padding:.7rem 1rem;border-radius:10px;background:#162129;color:#fff;font:600 .9rem/1.35 inherit;box-shadow:0 8px 24px rgba(0,0,0,.35)}
 #abh-collage-notice a{color:#F4C15A;text-decoration:underline;text-underline-offset:2px}
 #abh-collage-notice[hidden]{display:none!important}
-.movie-editorial-pinwrap{display:inline-block;max-width:100%}
-.movie-editorial-pinwrap[hidden]{display:none!important}
-.movie-editorial-pinwrap .movie-editorial-thumb{display:block}
 </style>
 <script>
 (function () {
@@ -3188,17 +3315,12 @@ add_action(
     e.preventDefault();
     e.stopPropagation();
     if (btn.disabled) return;
-    var pinned = btn.classList.contains("is-pinned");
-    var kind = btn.getAttribute("data-kind") || "poster";
-    var pinLabel = "Add image to pinboard";
-    var unpinLabel = "Remove image from pinboard";
     btn.disabled = true;
     var body = new URLSearchParams();
-    body.set("action", pinned ? "abh_profile_collage_unpin" : "abh_profile_collage_pin");
+    body.set("action", "abh_profile_collage_pin_stills");
     body.set("nonce", btn.getAttribute("data-nonce") || "");
-    body.set("src", btn.getAttribute("data-src") || "");
-    body.set("kind", kind);
     body.set("tmdb_id", btn.getAttribute("data-tmdb") || "");
+    body.set("movie_id", btn.getAttribute("data-movie") || "");
     fetch(ajax, {
       method: "POST",
       credentials: "same-origin",
@@ -3206,27 +3328,28 @@ add_action(
       body: body.toString()
     }).then(function (res) { return res.json(); }).then(function (data) {
       btn.disabled = false;
-      if (!data || !data.success) {
-        var fail = data && data.data && data.data.message ? data.data.message : "Could not pin that.";
-        var html = data && data.data && data.data.html ? data.data.html : "";
-        var note = document.getElementById("abh-collage-notice");
-        if (!note) {
-          note = document.createElement("div");
-          note.id = "abh-collage-notice";
-          note.setAttribute("role", "status");
-          document.body.appendChild(note);
-        }
-        if (html) note.innerHTML = html;
-        else note.textContent = fail;
-        note.hidden = false;
-        clearTimeout(note._t);
-        note._t = setTimeout(function () { note.hidden = true; }, html ? 8000 : 4200);
-        return;
+      var fail = "Could not add those stills.";
+      var html = "";
+      if (data && data.success && data.data) {
+        btn.classList.add("is-pinned");
+        html = data.data.html || "";
+        fail = data.data.message || "";
+      } else if (data && data.data) {
+        fail = data.data.message || fail;
+        html = data.data.html || "";
       }
-      btn.classList.toggle("is-pinned", !pinned);
-      var label = pinned ? pinLabel : unpinLabel;
-      btn.setAttribute("aria-label", label);
-      btn.title = label;
+      var note = document.getElementById("abh-collage-notice");
+      if (!note) {
+        note = document.createElement("div");
+        note.id = "abh-collage-notice";
+        note.setAttribute("role", "status");
+        document.body.appendChild(note);
+      }
+      if (html) note.innerHTML = html;
+      else note.textContent = fail;
+      note.hidden = false;
+      clearTimeout(note._t);
+      note._t = setTimeout(function () { note.hidden = true; }, html ? 8000 : 4200);
     }).catch(function () {
       btn.disabled = false;
     });

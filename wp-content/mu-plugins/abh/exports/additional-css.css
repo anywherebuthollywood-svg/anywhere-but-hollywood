@@ -58,7 +58,7 @@ body.admin-bar header#masthead {
 .movie-page-hero {
   display: grid;
   grid-template-columns: 210px minmax(0, 1fr);
-  align-items: stretch;
+  align-items: start;
   max-width: 1080px;
   margin: 0 auto 24px;
   width: 100%;
@@ -125,9 +125,9 @@ body.single-movie .movie-page-hero .poster-hero.is-playing img:not(.poster-hero-
   display: flex;
   flex-direction: column;
   justify-content: flex-start;
-  gap: 14px;
+  gap: 0;
   min-width: 0;
-  padding: 22px 28px 22px 24px;
+  padding: 12px 24px 16px;
   background: #162129;
 }
 
@@ -139,7 +139,8 @@ body.single-movie .movie-page-hero .poster-hero.is-playing img:not(.poster-hero-
 
 .movie-page-hero.has-aside,
 .movie-page-hero.has-journal {
-  grid-template-columns: 210px minmax(0, 1fr) minmax(240px, 1fr);
+  grid-template-columns: 210px minmax(0, 1fr) minmax(200px, 300px);
+  align-items: start;
 }
 
 .movie-page-hero-aside {
@@ -147,6 +148,7 @@ body.single-movie .movie-page-hero .poster-hero.is-playing img:not(.poster-hero-
   flex-direction: column;
   min-width: 0;
   min-height: 0;
+  align-self: stretch;
   background: #1b2a34;
   border-left: 1px solid rgba(201, 140, 40, 0.28);
   color: #eef4f8;
@@ -271,15 +273,47 @@ body.single-movie .movie-page-hero .abh-library-actions {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
-  gap: .2rem;
-  margin: 0;
+  gap: .15rem;
+  margin: 8px 0 0;
   max-width: none;
-  color: #8aa0ae;
-  font-size: .88rem;
-  line-height: 1.35;
+  color: #7a8f9e;
+  font-size: 14px;
+  line-height: 1.5;
 }
 
 .movie-page-hero .movie-page-hero-meta-row {
+  margin: 0;
+}
+
+.movie-page-hero .movie-page-hero-director {
+  color: #e2e8f0;
+}
+
+.movie-page-hero .movie-page-hero-runtime,
+.movie-page-hero .movie-page-hero-genres,
+.movie-page-hero .movie-page-hero-meta-sep {
+  color: #7a8f9e;
+}
+
+.movie-page-hero-mine {
+  margin: 12px 0 0;
+  max-width: 100%;
+}
+
+.movie-page-hero-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 14px;
+  margin: 12px 0 0;
+  min-width: 0;
+}
+
+.movie-page-hero-foot .abh-movie-share {
+  margin: 0;
+}
+
+.movie-page-hero-foot .abh-avail-icons {
   margin: 0;
 }
 

@@ -24,6 +24,9 @@ get_header();
 			if ( ! is_paged() && function_exists( 'abh_home_recent_saw_markup' ) ) {
 				echo abh_home_recent_saw_markup(); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
 			}
+			if ( ! is_paged() && function_exists( 'abh_home_services_markup' ) ) {
+				echo abh_home_services_markup(); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
+			}
 			if ( ! is_paged() && function_exists( 'abh_home_pinboard_markup' ) ) {
 				echo abh_home_pinboard_markup(); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
 			}

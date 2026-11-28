@@ -345,6 +345,28 @@ function abh_member_services_catalog_row( $row, $country, $selected ) {
 	);
 }
 
+function abh_member_services_selected_rows( $user_id = 0 ) {
+	$user_id = (int) $user_id;
+	if ( $user_id < 1 ) {
+		$user_id = get_current_user_id();
+	}
+	$ids = abh_member_stream_svc_ids( $user_id );
+	if ( ! $ids ) {
+		return array();
+	}
+	$country = function_exists( 'abh_visitor_country' ) ? abh_visitor_country() : 'US';
+	$by      = function_exists( 'abh_providers_by_ids' ) ? abh_providers_by_ids( $ids ) : array();
+	$out     = array();
+	foreach ( $ids as $id ) {
+		$id = (int) $id;
+		if ( $id < 1 || empty( $by[ $id ] ) ) {
+			continue;
+		}
+		$out[] = abh_member_services_catalog_row( $by[ $id ], $country, true );
+	}
+	return $out;
+}
+
 function abh_member_services_chip_html( $row, $hide_addon = false ) {
 	$id   = isset( $row['id'] ) ? (int) $row['id'] : 0;
 	$name = isset( $row['name'] ) ? (string) $row['name'] : '';

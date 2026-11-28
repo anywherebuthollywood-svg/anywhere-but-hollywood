@@ -309,6 +309,28 @@ function abh_movie_is_catalog( $post_id ) {
 	return ! abh_movie_has_writeup( $post_id );
 }
 
+/**
+ * Catalog page a visitor actually sees: no writeup, or a draft/held writeup.
+ * Staff preview of an unpublished writeup is not this view.
+ *
+ * @param int $post_id Movie post ID.
+ * @return bool
+ */
+function abh_movie_visitor_sees_catalog( $post_id ) {
+	$post_id = (int) $post_id;
+	$post    = get_post( $post_id );
+	if ( ! $post || $post->post_status !== 'publish' ) {
+		return false;
+	}
+	if ( function_exists( 'abh_movie_previewing' ) && abh_movie_previewing( $post_id ) ) {
+		return false;
+	}
+	if ( function_exists( 'abh_writeup_is_unpublished' ) && abh_writeup_is_unpublished( $post_id ) ) {
+		return true;
+	}
+	return function_exists( 'abh_movie_is_catalog' ) && abh_movie_is_catalog( $post_id );
+}
+
 function abh_movie_editorial( $post_id = 0, $public = false ) {
 	$post_id = $post_id ? (int) $post_id : get_the_ID();
 	if ( ! $post_id ) {
@@ -373,10 +395,13 @@ function abh_movie_fb_images_html( $post_id = 0, $max_visible = 0 ) {
 	if ( ! $post_id ) {
 		return '';
 	}
-	if ( abh_writeup_is_unpublished( $post_id ) && ! abh_movie_previewing( $post_id ) ) {
-		return '';
+	$catalog_view = function_exists( 'abh_movie_visitor_sees_catalog' )
+		? abh_movie_visitor_sees_catalog( $post_id )
+		: ( function_exists( 'abh_movie_is_catalog' ) && abh_movie_is_catalog( $post_id ) );
+	if ( $catalog_view && $max_visible <= 0 ) {
+		$max_visible = 2;
 	}
-	if ( function_exists( 'abh_movie_ensure_catalog_stills' ) && function_exists( 'abh_movie_is_catalog' ) && abh_movie_is_catalog( $post_id ) ) {
+	if ( function_exists( 'abh_movie_ensure_catalog_stills' ) && ( $catalog_view || ( function_exists( 'abh_movie_is_catalog' ) && abh_movie_is_catalog( $post_id ) ) ) ) {
 		abh_movie_ensure_catalog_stills( $post_id );
 	}
 	$gallery = function_exists( 'abh_writeup_gallery_items' ) ? abh_writeup_gallery_items( $post_id ) : array();
@@ -387,6 +412,16 @@ function abh_movie_fb_images_html( $post_id = 0, $max_visible = 0 ) {
 				$gallery[] = array( 'type' => 'id', 'id' => (int) $id );
 			}
 		}
+	}
+	if ( $catalog_view && $gallery && function_exists( 'abh_writeup_gallery_item' ) ) {
+		$tmdb = array();
+		foreach ( $gallery as $entry ) {
+			$item = abh_writeup_gallery_item( $entry );
+			if ( is_array( $item ) && isset( $item['type'] ) && $item['type'] === 'tmdb' ) {
+				$tmdb[] = $item;
+			}
+		}
+		$gallery = $max_visible > 0 ? array_slice( $tmdb, 0, $max_visible ) : $tmdb;
 	}
 	if ( ! $gallery ) {
 		return '';
@@ -429,16 +464,17 @@ function abh_movie_fb_images_html( $post_id = 0, $max_visible = 0 ) {
 		if ( $max_visible > 0 && $visible > $max_visible ) {
 			$extra = ' hidden';
 		}
-		$thumb_html = '<a class="movie-editorial-thumb" href="' . esc_url( $full ) . '" data-full="' . esc_url( $full ) . '"' . ( $alt !== '' ? ' aria-label="' . esc_attr( $alt ) . '"' : '' ) . $extra . '>' . $thumb . '</a>';
-		$pin        = function_exists( 'abh_profile_collage_movie_pin_button' )
-			? abh_profile_collage_movie_pin_button( $full, 'still', function_exists( 'abh_movie_tmdb_id' ) ? abh_movie_tmdb_id() : '' )
-			: '';
-		$items[]    = $pin !== '' ? '<span class="movie-editorial-pinwrap"' . $extra . '>' . $thumb_html . $pin . '</span>' : $thumb_html;
+		$items[] = '<a class="movie-editorial-thumb" href="' . esc_url( $full ) . '" data-full="' . esc_url( $full ) . '"' . ( $alt !== '' ? ' aria-label="' . esc_attr( $alt ) . '"' : '' ) . $extra . '>' . $thumb . '</a>';
 	}
 	if ( ! $items ) {
 		return '';
 	}
-	return '<div class="movie-editorial-images">' . implode( '', $items ) . '</div>';
+	$pin = function_exists( 'abh_profile_collage_stills_pin_button' )
+		? abh_profile_collage_stills_pin_button( function_exists( 'abh_movie_tmdb_id' ) ? abh_movie_tmdb_id() : '', $post_id )
+		: '';
+	// Sit on the stills grid, not on a thumb, so the control is for the
+	// set rather than one frame.
+	return '<div class="movie-editorial-images">' . implode( '', $items ) . $pin . '</div>';
 }
 
 add_action(

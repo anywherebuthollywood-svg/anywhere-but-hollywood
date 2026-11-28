@@ -132,17 +132,8 @@ test.describe('account', () => {
     await page.locator('#abh-user-pass').fill(PASSWORD);
     await page.locator('#abh-user-pass2').fill(PASSWORD);
     await page.getByRole('button', { name: 'Create account' }).click();
-    await expect(page).toHaveURL(/\/register\/?/);
-    await expect(page.locator('.abh-register')).toContainText("You're in");
-    await expect(page.locator('.abh-register')).toContainText('confirmation link');
-    await expect(page.locator('.abh-signup-prompts')).toBeVisible();
-    await expect(page.getByRole('link', { name: 'Find a film' })).toHaveCount(0);
-    await expect(page.getByRole('link', { name: 'Back to the film' })).toHaveCount(0);
+    await expect(page).toHaveURL(/\/movie\/[^/]+\/?$/);
     await expectSignedIn(page);
-    await page.getByRole('button', { name: 'Skip' }).click();
-    await page.getByRole('button', { name: 'Skip' }).click();
-    await page.getByRole('button', { name: 'Skip' }).click();
-    await expect(page).toHaveURL(/\/library\/?/);
 
     // Signup hands the confirmation mail to the MTA inside the request, so assert
     // the plugin's own record of a successful wp_mail() rather than polling the
@@ -165,7 +156,7 @@ test.describe('account', () => {
     await expect(page.locator('.abh-comment-verify')).toHaveCount(0);
   });
 
-  test('registration from the homepage asks a first-run question', async ({ page }) => {
+  test('registration from the register page lands on the homepage', async ({ page }) => {
     wp('forget-register');
     await page.context().clearCookies();
     await page.goto('/register/');
@@ -175,26 +166,8 @@ test.describe('account', () => {
     await page.locator('#abh-user-pass').fill(PASSWORD);
     await page.locator('#abh-user-pass2').fill(PASSWORD);
     await page.getByRole('button', { name: 'Create account' }).click();
-    await expect(page).toHaveURL(/\/register\/?/);
-    await expect(page.locator('.abh-register')).toContainText("You're in");
-    const signup = page.locator('[data-abh-signup]');
-    await expect(signup).toBeVisible();
-    await expect(signup.locator('.abh-signup-step')).toContainText('Question 1 of 3');
-    await expect(signup.locator('.abh-first-run-prompt')).toHaveCount(1);
-    await expect(signup.getByRole('button', { name: 'Skip' })).toBeVisible();
-    await expect(signup.getByRole('button', { name: 'Another question' })).toBeVisible();
-    const question = signup.locator('.abh-first-run-q');
-    const first = (await question.textContent()) || '';
-    await signup.getByRole('button', { name: 'Another question' }).click();
-    await expect(question).not.toHaveText(first);
-    await signup.getByRole('button', { name: 'Skip' }).click();
-    await expect(signup.locator('.abh-signup-step')).toContainText('Question 2 of 3');
-    await signup.getByRole('button', { name: 'Skip' }).click();
-    await expect(signup.locator('.abh-signup-step')).toContainText('Question 3 of 3');
-    await signup.getByRole('button', { name: 'Skip' }).click();
-    await expect(page).toHaveURL(/\/library\/?/);
-    await expect(page.locator('.abh-mystuff-ask')).toHaveCount(0);
-    await expect(page.locator('.abh-library-prompt--ongoing')).toHaveCount(0);
+    await expect(page).toHaveURL((url) => url.pathname === '/');
+    await expect(page.getByRole('heading', { name: 'Picks' })).toBeVisible();
     await expectSignedIn(page);
     await signOut(page);
   });

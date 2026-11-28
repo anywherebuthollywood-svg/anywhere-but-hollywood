@@ -335,7 +335,7 @@ if ( $action === 'seed' ) {
 				'viewings'      => array(
 					array(
 						'watched_at' => gmdate( 'Y-m-d' ),
-						'format'     => 'Blu-Ray',
+						'format'     => 'Blu-ray',
 					),
 				),
 			)
@@ -462,7 +462,7 @@ if ( $action === 'fixtures' ) {
 			'viewings'      => array(
 				array(
 					'watched_at' => gmdate( 'Y-m-d' ),
-					'format'     => 'Blu-Ray',
+					'format'     => 'Blu-ray',
 				),
 			),
 		)

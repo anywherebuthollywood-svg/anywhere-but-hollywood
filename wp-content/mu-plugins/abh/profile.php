@@ -370,18 +370,19 @@ add_action(
 		$css .= ".abh-profile-movies .movie-tile,.abh-profile-tile{float:none!important;width:auto!important;max-width:none!important}";
 		$css .= ".abh-library-pins{display:flex;flex-direction:column;align-items:stretch;width:100%;max-width:100%;min-width:0}";
 		$css .= ".abh-pinboard-toolbar{--abh-pinboard-control:28px;display:flex;flex-wrap:wrap;align-items:center;gap:.45rem .55rem;margin:0 0 .85rem;min-height:var(--abh-pinboard-control)}";
-		$css .= ".abh-library-pins.is-editing .abh-profile-collage-wrap{margin:.35rem auto 1rem;width:100%;max-width:none;overflow:hidden;border-radius:16px}";
+		$css .= ".abh-library-pins.is-editing .abh-profile-collage-wrap{margin:0 auto 1rem;width:100%;max-width:none;overflow:hidden;border-radius:16px}";
 		$css .= ".abh-library-pins.is-editing .abh-profile-collage{width:100%;max-width:none;margin-inline:0}";
 		$css .= ".abh-library-pins.is-page .abh-profile-collage-wrap{position:relative;width:100%;max-width:none;aspect-ratio:100/var(--abh-view-h,var(--abh-board-h,38.049));margin:0 auto;border:1px solid rgba(201,140,40,.22);border-radius:16px;overflow:hidden;background:rgba(22,33,41,.12);box-shadow:0 14px 42px rgba(0,0,0,.28)}";
 		$css .= ".abh-library-pins.is-page .abh-profile-collage{position:absolute;left:0;top:0;width:100%;max-width:none;aspect-ratio:100/var(--abh-board-h,38.049);border:0;border-radius:0;background:transparent;box-shadow:none;overflow:visible}";
-		$css .= ".abh-profile-shelf{display:grid;grid-template-columns:minmax(0,1fr);align-content:start;margin:0 0 .85rem;width:100%;max-width:100%;min-width:0}";
-		$css .= ".abh-profile-shelf h2.abh-profile-shelf-head{grid-row:1;grid-column:1;display:flex!important;flex-direction:row;flex-wrap:wrap;align-items:center;gap:.5rem .75rem;width:100%!important;max-width:100%;margin:0 0 8px;float:none!important;font-size:1.05rem}";
+		$css .= ".abh-profile-shelf{display:grid;grid-template-columns:minmax(0,1fr);align-content:start;margin:0 0 .4rem;width:100%;max-width:100%;min-width:0}";
+		$css .= ".abh-profile-shelf h2.abh-profile-shelf-head{grid-row:1;grid-column:1;display:flex!important;flex-direction:row;flex-wrap:wrap;align-items:center;gap:.5rem .75rem;width:100%!important;max-width:100%;margin:0 0 6px;float:none!important;font-size:1.05rem}";
 		$css .= ".abh-profile-shelf-lead{display:inline;margin:0;font-size:.85rem;font-weight:500;color:#5c6f7c;line-height:1.3}";
 		$css .= ".abh-profile-shelf-head .abh-profile-shelf-add-selected{margin-left:auto}";
 		$css .= "#abh-collage-notice{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:100010;max-width:min(28rem,92vw);margin:0;padding:.7rem 1rem;border-radius:10px;background:#162129;color:#fff;font:600 .9rem/1.35 inherit;box-shadow:0 8px 24px rgba(0,0,0,.35)}";
 		$css .= "#abh-collage-notice a{color:#F4C15A;text-decoration:underline;text-underline-offset:2px}";
 		$css .= "#abh-collage-notice[hidden]{display:none!important}";
-		$css .= ".abh-profile-shelf-list{--abh-shelf-thumb:112px;grid-row:2;grid-column:1;display:flex!important;flex-direction:row!important;flex-wrap:nowrap!important;align-items:flex-start;gap:14px;overflow-x:auto;overflow-y:hidden;padding:0 0 10px;width:100%;box-sizing:content-box;min-height:calc(var(--abh-shelf-thumb) * 1.5 + 2.325rem);-webkit-overflow-scrolling:touch;scroll-snap-type:x proximity;overscroll-behavior-x:contain}";
+		$css .= ".abh-profile-shelf-list{--abh-shelf-thumb:112px;grid-row:2;grid-column:1;display:flex!important;flex-direction:row!important;flex-wrap:nowrap!important;align-items:flex-start;gap:14px;overflow-x:auto;overflow-y:hidden;padding:0 0 6px;width:100%;box-sizing:content-box;min-height:calc(var(--abh-shelf-thumb) * 9 / 16 + 2.325rem);-webkit-overflow-scrolling:touch;scroll-snap-type:x proximity;overscroll-behavior-x:contain}";
+		$css .= ".abh-profile-shelf-list:has(> .abh-profile-shelf-item:not(.is-still)){min-height:calc(var(--abh-shelf-thumb) * 1.5 + 2.325rem)}";
 		// The message shares the strip's cell, so it sits in the strip without
 		// adding a row that would push the board down when the strip empties.
 		$css .= ".abh-profile-shelf .abh-profile-empty{grid-row:2;grid-column:1;align-self:center;justify-self:start;margin:0;font-size:.85rem;font-weight:500;line-height:1.3;color:#5c6f7c;pointer-events:none}";

@@ -106,9 +106,6 @@ function abh_render_header_account_menu() {
 			$items['missing'] = array( abh_missing_editions_url(), 'Missing editions' );
 		}
 	}
-	if ( function_exists( 'abh_library_services_url' ) ) {
-		$items['services'] = array( abh_library_services_url(), 'Streaming services' );
-	}
 	if ( function_exists( 'abh_library_journal_url' ) ) {
 		$items['journal'] = array( abh_library_journal_url(), 'Journal' );
 	}
@@ -152,7 +149,7 @@ function abh_render_header_library_invite() {
 	$abh_library = function_exists( 'abh_library_someday_url' ) ? abh_library_someday_url() : ( function_exists( 'abh_nav_library_url' ) ? abh_nav_library_url() : home_url( '/library/' ) );
 	if ( ! is_user_logged_in() ) {
 		$abh_register   = get_permalink( 2112 );
-		$abh_invite_url = $abh_register ? add_query_arg( 'redirect_to', rawurlencode( $abh_library ), $abh_register ) : wp_registration_url();
+		$abh_invite_url = $abh_register ? $abh_register : wp_registration_url();
 		$abh_signin_url = wp_login_url( $abh_library );
 	}
 	?>
@@ -1406,13 +1403,6 @@ add_action(
 			)
 			: "null";
 		$account_nav = array();
-		if ( is_user_logged_in() && function_exists( "abh_library_services_url" ) ) {
-			$account_nav[] = array(
-				"key"   => "services",
-				"url"   => abh_nav_script_url( abh_library_services_url() ),
-				"label" => "Streaming services",
-			);
-		}
 		if ( is_user_logged_in() && function_exists( "abh_library_journal_url" ) ) {
 			$account_nav[] = array(
 				"key"   => "journal",

@@ -188,7 +188,7 @@ function abh_avail_icons_markup( $movie_id, $tmdb = '', $remote = true ) {
 add_action(
 	'wp_enqueue_scripts',
 	static function () {
-		$shovel = content_url( 'mu-plugins/abh/icons/shovel.png' );
+		$shovel = content_url( 'mu-plugins/abh/icons/shovel.png' ) . '?v=7';
 		$css    = '.abh-avail-icons{display:flex;flex-wrap:wrap;align-items:center;gap:.4rem;margin:.28rem 0 0;line-height:0;}';
 		$css   .= '.abh-avail-icon{position:relative;display:inline-flex;align-items:center;justify-content:center;width:16px;height:16px;color:#8aa0ae;}';
 		$css   .= '.abh-avail-icon svg{display:block;width:16px;height:16px;}';
@@ -205,7 +205,7 @@ add_action(
 		$css .= '.abh-justwatch-title--treasure{display:flex;flex-direction:column;align-items:flex-start;gap:.45rem;margin:0 0 12px;}';
 		$css .= '.abh-justwatch-title--treasure .abh-avail-icon{flex:none;width:22px;height:22px;margin:0;color:#F4C15A;}';
 		$css .= '.abh-justwatch-title--treasure .abh-avail-icon::before{width:22px;height:22px;}';
-		wp_register_style( 'abh-avail-icons', false, array(), '4' );
+		wp_register_style( 'abh-avail-icons', false, array(), '7' );
 		wp_enqueue_style( 'abh-avail-icons' );
 		wp_add_inline_style( 'abh-avail-icons', $css );
 	},

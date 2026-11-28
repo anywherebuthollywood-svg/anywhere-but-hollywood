@@ -119,16 +119,10 @@ add_filter(
 );
 
 /**
- * After a password signup, stay on the register page so the next step is visible.
- * A movie page is often a cached logged-out copy, which looks like nothing happened.
+ * After a password signup, go to the front page (or the movie they came from).
  */
 function abh_register_done_url() {
-	$args = array( 'abh_joined' => '1' );
-	$next = abh_register_redirect();
-	if ( $next !== '' && $next !== home_url( '/' ) ) {
-		$args['redirect_to'] = $next;
-	}
-	return add_query_arg( $args, abh_register_page_url() );
+	return abh_signup_landing_url();
 }
 
 add_action(

@@ -469,6 +469,39 @@ test.describe('pinboard', () => {
     await expect(page.locator('.abh-library-pins.is-page .abh-profile-pin').first()).toBeVisible();
   });
 
+  test('removing a film from the library takes its stills off the pinboard', async ({ page }) => {
+    const seeded = wp('library-seed', { ABH_ROWS: 2, ABH_WATCHED: 1 });
+    if (seeded.error) {
+      throw new Error(seeded.error);
+    }
+    const before = wp('pinboard-dump');
+    expect(before.pins).toBeGreaterThan(0);
+    const tmdb = (before.tmdbs || []).find(Boolean);
+    expect(tmdb).toBeTruthy();
+    const other = (before.tmdbs || []).find((id) => id !== tmdb);
+
+    const gone = wp('library-delete', { ABH_TMDB: tmdb });
+    expect(gone.deleted).toBe(1);
+
+    const after = wp('pinboard-dump');
+    expect(after.tmdbs || []).not.toContain(tmdb);
+    if (other) {
+      expect(after.tmdbs).toContain(other);
+    }
+
+    await signIn(page, MEMBER);
+    await page.goto('/');
+    const home = page.locator('.abh-home-pinboard');
+    await expect(home).toBeVisible();
+    await expect(home.locator(`.abh-profile-pin[data-tmdb="${tmdb}"]`)).toHaveCount(0);
+    if (!other) {
+      await expect(home.locator('.abh-home-pinboard-empty')).toBeVisible();
+    }
+
+    await page.goto('/library/?tab=pinboard');
+    await expect(page.locator(`.abh-library-pins .abh-profile-pin[data-tmdb="${tmdb}"]`)).toHaveCount(0);
+  });
+
   test('an unsaved pinboard shows a random profile-sized crop on the homepage', async ({ page }) => {
     seed({ ABH_PINS: 6, ABH_PLACED: 6, ABH_LIBRARY: 6, ABH_BOARD_H: 129.41, ABH_AUTO: 1 });
     const dumped = wp('pinboard-dump');
@@ -547,5 +580,49 @@ test.describe('pinboard', () => {
       els.map((el) => [el.getAttribute('data-pin-id'), el.getAttribute('data-x'), el.getAttribute('data-y')].join(':')).join('|')
     );
     expect(after).toBe(before);
+  });
+
+  test('clicking blank space on the homepage pinboard opens Pinboard', async ({ page }) => {
+    seed({ ABH_PINS: 3, ABH_PLACED: 3, ABH_BOARD_H: 129, ABH_FRAME_Y: 0 });
+    await signIn(page, MEMBER);
+    await page.goto('/');
+    const home = page.locator('.abh-home-pinboard');
+    const wrap = home.locator('.abh-profile-collage-wrap');
+    await expect(home.locator('.abh-home-pinboard-hit')).toHaveAttribute('href', /tab=pinboard/);
+    await expect(wrap).toBeVisible();
+    const point = await wrap.evaluate((el) => {
+      const r = el.getBoundingClientRect();
+      const pins = [...el.querySelectorAll('.abh-profile-pin')].map((pin) => pin.getBoundingClientRect());
+      const spots = [
+        { x: r.left + 14, y: r.top + 14 },
+        { x: r.right - 14, y: r.top + 14 },
+        { x: r.left + 14, y: r.bottom - 14 },
+        { x: r.right - 14, y: r.bottom - 14 },
+      ];
+      return (
+        spots.find(
+          (spot) =>
+            !pins.some((pin) => spot.x >= pin.left && spot.x <= pin.right && spot.y >= pin.top && spot.y <= pin.bottom)
+        ) || spots[0]
+      );
+    });
+    await page.mouse.click(point.x, point.y);
+    await expect(page).toHaveURL(/tab=pinboard/);
+    await expect(page.locator('#abh-library-pinboard-label')).toHaveText('Pinboard');
+  });
+
+  test('clicking an empty homepage pinboard opens Pinboard', async ({ page }) => {
+    seed({ ABH_PINS: 0 });
+    await signIn(page, MEMBER);
+    await page.goto('/');
+    const empty = page.locator('.abh-home-pinboard-empty');
+    await expect(empty).toBeVisible();
+    await expect(empty.locator('.abh-home-empty-copy')).toContainText('Stills from films you save land here.');
+    const pinCta = empty.locator('.abh-home-empty-cta');
+    await expect(pinCta).toHaveText('Open Pinboard');
+    await expect(pinCta).toHaveAttribute('href', /tab=pinboard/);
+    await pinCta.click();
+    await expect(page).toHaveURL(/tab=pinboard/);
+    await expect(page.locator('#abh-library-pinboard-label')).toHaveText('Pinboard');
   });
 });

@@ -560,6 +560,9 @@ function abh_library_shows_loop_title() {
 	if ( function_exists( 'abh_library_is_pinboard_tab' ) && abh_library_is_pinboard_tab() ) {
 		return true;
 	}
+	if ( function_exists( 'abh_library_is_services_view' ) && abh_library_is_services_view() ) {
+		return true;
+	}
 	if ( function_exists( 'abh_library_is_watched_filter' ) && abh_library_is_watched_filter() ) {
 		return true;
 	}
@@ -576,10 +579,14 @@ function abh_library_loop_title_markup() {
 		return '';
 	}
 	$pinboard = function_exists( 'abh_library_is_pinboard_tab' ) && abh_library_is_pinboard_tab();
-	$saw      = ! $pinboard && function_exists( 'abh_library_is_watched_filter' ) && abh_library_is_watched_filter();
+	$services = ! $pinboard && function_exists( 'abh_library_is_services_view' ) && abh_library_is_services_view();
+	$saw      = ! $pinboard && ! $services && function_exists( 'abh_library_is_watched_filter' ) && abh_library_is_watched_filter();
 	if ( $pinboard ) {
 		$label_id = 'abh-library-pinboard-label';
 		$label    = __( 'Pinboard', 'abh' );
+	} elseif ( $services ) {
+		$label_id = 'abh-library-services-label';
+		$label    = __( 'Streaming services', 'abh' );
 	} elseif ( $saw ) {
 		$label_id = 'abh-library-saw-label';
 		$label    = __( 'Saw it', 'abh' );
@@ -683,7 +690,7 @@ function abh_library_someday_avail_markup() {
 				'disc'  => __( 'Does not stream anywhere', 'abh' ),
 			);
 			$tip = isset( $tips[ $key ] ) ? $tips[ $key ] : '';
-			$html .= '<a class="library-avail-only" href="' . esc_url( abh_library_someday_avail_url( $key, true ) ) . '" role="checkbox" aria-checked="' . ( $only ? 'true' : 'false' ) . '" aria-label="' . esc_attr( $only_label ) . '"' . ( $on ? '' : ' hidden' ) . '>' . esc_html__( 'Only', 'abh' );
+			$html .= '<a class="library-avail-only" href="' . esc_url( abh_library_someday_avail_url( $key, true ) ) . '" role="checkbox" aria-checked="' . ( $only ? 'true' : 'false' ) . '" aria-label="' . esc_attr( $only_label ) . '">' . esc_html__( 'Only', 'abh' );
 			if ( $tip !== '' ) {
 				$html .= '<span class="abh-icon-tip">' . esc_html( $tip ) . '</span>';
 			}
@@ -932,6 +939,9 @@ function abh_library_current_shelf() {
 	if ( function_exists( 'abh_library_is_pinboard_tab' ) && abh_library_is_pinboard_tab() ) {
 		return 'pinboard';
 	}
+	if ( function_exists( 'abh_library_is_services_view' ) && abh_library_is_services_view() ) {
+		return 'services';
+	}
 	if ( function_exists( 'abh_library_is_journal_tab' ) && abh_library_is_journal_tab() ) {
 		return 'saw';
 	}
@@ -1001,6 +1011,8 @@ function abh_loop_nav_markup( $args = array() ) {
 	$html .= $item( 'abh-loop-nav-featured', $feat, __( 'Featured', 'abh' ), $is( 'featured' ) );
 	$html .= $item( 'abh-loop-nav-someday', $someday, __( 'Someday Stack', 'abh' ), $is( 'someday' ) );
 	$html .= $item( 'abh-loop-nav-watched', $saw, __( 'Saw it', 'abh' ), $is( 'saw' ) );
+	$svc = function_exists( 'abh_library_services_url' ) ? abh_library_services_url() : home_url( '/library/?services=1' );
+	$html .= $item( 'abh-loop-nav-services', $svc, __( 'Streaming services', 'abh' ), $is( 'services' ) );
 	$html .= $item( 'abh-loop-nav-pinboard', $pin, __( 'Pinboard', 'abh' ), $is( 'pinboard' ) );
 	$html .= '</nav>';
 	return $html;
@@ -1024,6 +1036,7 @@ function abh_library_loop_head_css() {
 	$later = '.abh-front-page .abh-front-featured > ' . $head
 		. ',.abh-front-page .abh-home-recent-stack > ' . $head
 		. ',.abh-front-page .abh-home-recent-saw > ' . $head
+		. ',.abh-front-page .abh-home-services > ' . $head
 		. ',.abh-front-page .abh-home-pinboard > ' . $head;
 	return $head . '{display:flex;align-items:center;float:none;clear:both;box-sizing:border-box;width:calc(100% + 24px);max-width:none;min-height:0;margin:0 -12px;padding:0 18px 14px 14px;background:transparent;border:0;border-radius:0;box-shadow:none;}'
 		. $later . '{margin-top:28px;padding-top:16px;border-top:1px solid rgba(255,255,255,.06);}'
@@ -1676,7 +1689,7 @@ function abh_library_view_icon( $kind ) {
 		return '<svg class="library-view-icon" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false"><circle cx="10.5" cy="10.5" r="6.5" fill="none" stroke="currentColor" stroke-width="1.8"/><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" d="m15.5 15.5 4 4M10.5 7.8v5.4M7.8 10.5h5.4"/></svg>';
 	}
 	if ( $kind === 'treasure' ) {
-		$shovel_url = plugins_url( 'icons/shovel.png', __DIR__ . '/library.php' );
+		$shovel_url = plugins_url( 'icons/shovel.png', __DIR__ . '/library.php' ) . '?v=7';
 		return '<span class="library-view-icon library-view-icon-mask library-view-icon-treasure" aria-hidden="true" style="-webkit-mask-image:url(' . esc_url( $shovel_url ) . ');mask-image:url(' . esc_url( $shovel_url ) . ')"></span>';
 	}
 	if ( $kind === 'journal' ) {
@@ -1713,24 +1726,23 @@ function abh_library_action_icon( $kind ) {
 	}
 	// Bookmark with a play triangle: Next Up. Same ribbon as Someday, queued to play.
 	if ( $kind === 'queue' ) {
-		return '<svg class="' . $cls . ' abh-queue-svg" viewBox="0 0 24 24" width="' . $w . '" height="' . $h . '" aria-hidden="true" focusable="false"><path fill="currentColor" fill-rule="evenodd" d="M7.2 4.4h9.6c.5 0 .9.4.9.9V20l-5.7-3.2L6.3 20V5.3c0-.5.4-.9.9-.9zM10.2 8.1v6.2l5.6-3.1z"/></svg>';
+		return '<svg class="' . $cls . ' abh-queue-svg" viewBox="0 0 24 24" width="' . $w . '" height="' . $h . '" aria-hidden="true" focusable="false"><path d="M7.2 4.4h9.6c.5 0 .9.4.9.9V20l-5.7-3.2L6.3 20V5.3c0-.5.4-.9.9-.9z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><path d="M10.3 8.5v5.4l4.8-2.7z" fill="currentColor"/></svg>';
 	}
 	if ( $kind === 'streaming' ) {
 		return '<svg class="' . $cls . '" viewBox="0 0 24 24" width="' . $w . '" height="' . $h . '" aria-hidden="true" focusable="false"><rect x="3.2" y="4.6" width="17.6" height="11.6" rx="1.6" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M8 18.6h8" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>';
 	}
 	if ( $kind === 'eye' ) {
-		return '<svg class="' . $cls . '" viewBox="0 0 24 24" width="' . $w . '" height="' . $h . '" aria-hidden="true" focusable="false"><path fill="currentColor" fill-rule="evenodd" d="M12 5.1C6.4 5.1 1.9 12 1.9 12s4.5 6.9 10.1 6.9S22.1 12 22.1 12 17.6 5.1 12 5.1zm0 3.7a3.2 3.2 0 1 1 0 6.4 3.2 3.2 0 1 1 0-6.4z"/></svg>';
+		return '<svg class="' . $cls . '" viewBox="0 0 24 24" width="' . $w . '" height="' . $h . '" aria-hidden="true" focusable="false"><path d="M2.2 12s4.3-6.5 9.8-6.5S21.8 12 21.8 12 17.5 18.5 12 18.5 2.2 12 2.2 12z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><circle cx="12" cy="12" r="2.5" fill="none" stroke="currentColor" stroke-width="1.7"/></svg>';
 	}
 	if ( $kind === 'eye-shut' ) {
 		return '<svg class="' . $cls . '" viewBox="0 0 24 24" width="' . $w . '" height="' . $h . '" aria-hidden="true" focusable="false"><path fill="currentColor" d="M2.4 12c2.8-1.15 6-1.75 9.6-1.75s6.8.6 9.6 1.75c-2.8 1.15-6 1.75-9.6 1.75S5.2 13.15 2.4 12z"/></svg>';
 	}
 	if ( $kind === 'bookmark' ) {
-		return '<svg class="' . $cls . '" viewBox="0 0 24 24" width="' . $w . '" height="' . $h . '" aria-hidden="true" focusable="false"><path d="M7.2 4.4h9.6c.5 0 .9.4.9.9V20l-5.7-3.2L6.3 20V5.3c0-.5.4-.9.9-.9z" fill="currentColor"/></svg>';
+		return '<svg class="' . $cls . '" viewBox="0 0 24 24" width="' . $w . '" height="' . $h . '" aria-hidden="true" focusable="false"><path d="M7.2 4.4h9.6c.5 0 .9.4.9.9V20l-5.7-3.2L6.3 20V5.3c0-.5.4-.9.9-.9z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></svg>';
 	}
-	// Filled eye, heart cut out as the pupil: Saw it, loved it. Same evenodd
-	// grammar as the Next Up bookmark.
+	// Outlined eye, heart as the pupil: Saw it, loved it.
 	if ( $kind === 'heart' ) {
-		return '<svg class="' . $cls . '" viewBox="0 0 24 24" width="' . $w . '" height="' . $h . '" aria-hidden="true" focusable="false"><path fill="currentColor" fill-rule="evenodd" d="M12 5.1C6.4 5.1 1.9 12 1.9 12s4.5 6.9 10.1 6.9S22.1 12 22.1 12 17.6 5.1 12 5.1zM12 10l-.9-.9a2.2 2.2 0 0 0-3.1 0 2.2 2.2 0 0 0 0 3.1L12 16.2l4-4a2.2 2.2 0 0 0 0-3.1 2.2 2.2 0 0 0-3.1 0L12 10z"/></svg>';
+		return '<svg class="' . $cls . '" viewBox="0 0 24 24" width="' . $w . '" height="' . $h . '" aria-hidden="true" focusable="false"><path d="M2.2 12s4.3-6.5 9.8-6.5S21.8 12 21.8 12 17.5 18.5 12 18.5 2.2 12 2.2 12z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><path d="M12 15.65C9.4 13.9 8.55 12.45 8.55 11.25c0-1.15.85-1.85 1.95-1.85.7 0 1.2.35 1.5.9.3-.55.8-.9 1.5-.9 1.1 0 1.95.7 1.95 1.85 0 1.2-.85 2.65-3.45 4.4z" fill="currentColor" stroke="currentColor" stroke-width=".6" stroke-linejoin="round"/></svg>';
 	}
 	// ✕ cross: destructive "Clear" / remove.
 	if ( $kind === 'clear' ) {
@@ -2123,22 +2135,27 @@ function abh_notes_linkify( $text, $allow_embeds = true ) {
 }
 }
 if ( ! function_exists( 'abh_format_notes_html' ) ) {
-function abh_format_notes_html( $value ) {
-	$text = abh_unwrap_notes( (string) $value );
-	if ( $text === "" ) {
-		return "";
-	}
-	$parts = preg_split( "/\n\n+/", $text );
-	$parts = array_values( array_filter( array_map( "trim", $parts ) ) );
-	if ( ! $parts ) {
-		return "";
+function abh_format_notes_html( $value, $unattached_only = false ) {
+	$parsed = function_exists( 'abh_library_parse_journal_notes' )
+		? abh_library_parse_journal_notes( $value )
+		: array();
+	if ( ! $parsed ) {
+		return '';
 	}
 	// Each blank-line separated part is one note row, so they render as
 	// sibling paragraphs. (The old "lead + pull quote" pairing was for a
-	// single textarea and would fight the repeater.)
-	$html = "";
-	foreach ( $parts as $p ) {
-		$html .= "<p>" . abh_notes_linkify( $p ) . "</p>";
+	// single textarea and would fight the repeater.) Watch-slot markers are
+	// stripped so a note pinned between dates still reads as the note itself.
+	$html = '';
+	foreach ( $parsed as $part ) {
+		if ( $unattached_only && isset( $part['key'] ) && $part['key'] !== '' ) {
+			continue;
+		}
+		$text = isset( $part['text'] ) ? trim( (string) $part['text'] ) : '';
+		if ( $text === '' ) {
+			continue;
+		}
+		$html .= '<p>' . abh_notes_linkify( $text ) . '</p>';
 	}
 	return $html;
 }
@@ -2160,7 +2177,9 @@ function abh_format_chips_html( $value ) {
 	}
 	$html = "";
 	foreach ( $items as $item ) {
-		$item = trim( wp_strip_all_tags( (string) $item ) );
+		$item = function_exists( 'abh_library_canonical_format_label' )
+			? abh_library_canonical_format_label( $item )
+			: trim( wp_strip_all_tags( (string) $item ) );
 		if ( $item === "" || $item === "other_6" ) {
 			continue;
 		}
@@ -2170,30 +2189,136 @@ function abh_format_chips_html( $value ) {
 }
 }
 
-if ( ! function_exists( 'abh_library_viewings_markup' ) ) {
-function abh_library_viewings_markup( $viewings, $heading = 'Log' ) {
-	if ( ! is_array( $viewings ) || ! $viewings ) {
+if ( ! function_exists( 'abh_library_viewing_note_html' ) ) {
+function abh_library_viewing_note_html( $text ) {
+	$text = trim( (string) $text );
+	if ( $text === '' ) {
 		return '';
 	}
-	$html = '<div class="journal-viewings">';
-	if ( is_string( $heading ) && $heading !== '' ) {
-		$html .= '<strong>' . esc_html( $heading ) . '</strong>';
+	$body = function_exists( 'abh_notes_linkify' ) ? abh_notes_linkify( $text ) : esc_html( $text );
+	return '<div class="journal-viewing-note">' . $body . '</div>';
+}
+}
+
+if ( ! function_exists( 'abh_library_journal_pencil_html' ) ) {
+/**
+ * Hover/focus pencil that opens in-place edit on a movie-page journal card.
+ *
+ * @param string $kind  `watch` or `note`.
+ * @param string $label Optional watch summary for the accessible name.
+ * @return string
+ */
+function abh_library_journal_pencil_html( $kind, $label = '' ) {
+	if ( $kind === 'note' ) {
+		$name = __( 'Edit note', 'abh' );
+	} elseif ( $label !== '' ) {
+		$name = sprintf( __( 'Edit watch: %s', 'abh' ), $label );
+	} else {
+		$name = __( 'Edit watch', 'abh' );
 	}
-	$html .= '<ul class="journal-viewings-list">';
+	$icon = function_exists( 'abh_library_action_icon' ) ? abh_library_action_icon( 'pencil' ) : '';
+	return '<button type="button" class="journal-viewing-pencil" aria-label="' . esc_attr( $name ) . '">' . $icon . '</button>';
+}
+}
+
+if ( ! function_exists( 'abh_library_journal_note_item_html' ) ) {
+/**
+ * One journal-view note as a sibling of the watch-date cards.
+ *
+ * Notes live in the same list as dates so they can be dragged above or below
+ * any watch. Dates keep their own order; a note card carries the raw text so
+ * a drop can be persisted without opening the editor.
+ *
+ * @param string $text     Note text.
+ * @param bool   $sortable When true, the card is a drag handle.
+ * @param bool   $editable When true, a hover pencil opens in-place edit.
+ * @return string
+ */
+function abh_library_journal_note_item_html( $text, $sortable = false, $editable = false ) {
+	$text = trim( (string) $text );
+	if ( $text === '' ) {
+		return '';
+	}
+	$class = 'journal-viewing journal-viewing--note';
+	$attrs = ' data-note-text="' . esc_attr( $text ) . '"';
+	if ( $sortable ) {
+		$class .= ' is-sortable';
+		$attrs .= ' tabindex="0"';
+	}
+	$html  = '<li class="' . esc_attr( $class ) . '"' . $attrs . '>';
+	$html .= abh_library_viewing_note_html( $text );
+	if ( $editable ) {
+		$html .= abh_library_journal_pencil_html( 'note' );
+	}
+	$html .= '</li>';
+	return $html;
+}
+}
+
+if ( ! function_exists( 'abh_library_viewings_markup' ) ) {
+function abh_library_viewings_markup( $viewings, $heading = 'Log', $notes = null, $editable = false ) {
+	$parsed = ( is_string( $notes ) && function_exists( 'abh_library_parse_journal_notes' ) )
+		? abh_library_parse_journal_notes( $notes )
+		: array();
+	$shown = array();
+	if ( ! is_array( $viewings ) ) {
+		$viewings = array();
+	}
 	foreach ( $viewings as $viewing ) {
 		$date   = function_exists( 'abh_library_format_watched_at' ) ? abh_library_format_watched_at( isset( $viewing['watched_at'] ) ? $viewing['watched_at'] : '' ) : '';
 		$format = isset( $viewing['format'] ) ? trim( (string) $viewing['format'] ) : '';
 		if ( $date === '' && $format === '' ) {
 			continue;
 		}
-		$meta = array();
+		$shown[] = array(
+			'viewing' => $viewing,
+			'date'    => $date,
+			'format'  => $format,
+		);
+	}
+	$note_count = 0;
+	foreach ( $parsed as $part ) {
+		if ( ! empty( $part['text'] ) ) {
+			$note_count++;
+		}
+	}
+	if ( ! $shown && $note_count < 1 ) {
+		return '';
+	}
+	$sortable = $note_count > 0;
+	$html     = '<div class="journal-viewings">';
+	if ( is_string( $heading ) && $heading !== '' ) {
+		$html .= '<strong>' . esc_html( $heading ) . '</strong>';
+	}
+	$html    .= '<ul class="journal-viewings-list">';
+	$emitted  = array();
+	foreach ( $parsed as $i => $part ) {
+		if ( isset( $part['key'] ) && $part['key'] === '^' && ! empty( $part['text'] ) ) {
+			$html       .= abh_library_journal_note_item_html( $part['text'], $sortable, $editable );
+			$emitted[ $i ] = true;
+		}
+	}
+	$seen_watch = array();
+	foreach ( $shown as $item ) {
+		$viewing = $item['viewing'];
+		$date    = $item['date'];
+		$format  = $item['format'];
+		$meta    = array();
 		if ( $date !== '' ) {
 			$meta[] = $date;
 		}
 		if ( $format !== '' ) {
 			$meta[] = $format;
 		}
-		$html .= '<li class="journal-viewing">';
+		$base = function_exists( 'abh_library_watch_base' ) ? abh_library_watch_base( $viewing ) : '';
+		$occ  = isset( $seen_watch[ $base ] ) ? (int) $seen_watch[ $base ] : 0;
+		$seen_watch[ $base ] = $occ + 1;
+		$key  = $occ > 0 ? $base . '|' . $occ : $base;
+		$li_class = 'journal-viewing';
+		if ( $editable ) {
+			$li_class .= ' journal-viewing--edit';
+		}
+		$html .= '<li class="' . esc_attr( $li_class ) . '" data-watch-key="' . esc_attr( $key ) . '">';
 		if ( $meta ) {
 			$raw    = function_exists( 'abh_library_sanitize_watched_at' ) ? abh_library_sanitize_watched_at( isset( $viewing['watched_at'] ) ? $viewing['watched_at'] : '' ) : ( isset( $viewing['watched_at'] ) ? (string) $viewing['watched_at'] : '' );
 			$month  = '';
@@ -2204,22 +2329,40 @@ function abh_library_viewings_markup( $viewings, $heading = 'Log' ) {
 			} elseif ( preg_match( '/^\d{4}-\d{2}$/', $raw ) ) {
 				$month = $raw;
 			}
-			$html .= '<div class="journal-viewing-meta">';
+			$cal_url = '';
 			if ( $date !== '' && $month !== '' && function_exists( 'abh_library_calendar_month_url' ) ) {
 				$cal_url = abh_library_calendar_month_url( $month );
 				if ( $day_id !== '' ) {
 					$cal_url .= '#day-' . rawurlencode( $day_id );
 				}
+			}
+			if ( $cal_url !== '' ) {
+				$html .= '<div class="journal-viewing-meta">';
 				$html .= '<a class="journal-viewing-date" href="' . esc_url( $cal_url ) . '">' . esc_html( $date ) . '</a>';
 				if ( $format !== '' ) {
 					$html .= ' · ' . esc_html( $format );
 				}
+				$html .= '</div>';
 			} else {
-				$html .= esc_html( implode( ' · ', $meta ) );
+				$html .= '<div class="journal-viewing-meta">' . esc_html( implode( ' · ', $meta ) ) . '</div>';
 			}
-			$html .= '</div>';
+			if ( $editable ) {
+				$html .= abh_library_journal_pencil_html( 'watch', implode( ' · ', $meta ) );
+			}
 		}
 		$html .= '</li>';
+		foreach ( $parsed as $i => $part ) {
+			if ( isset( $part['key'] ) && $part['key'] === $key && ! empty( $part['text'] ) ) {
+				$html          .= abh_library_journal_note_item_html( $part['text'], $sortable, $editable );
+				$emitted[ $i ] = true;
+			}
+		}
+	}
+	foreach ( $parsed as $i => $part ) {
+		if ( isset( $emitted[ $i ] ) || empty( $part['text'] ) ) {
+			continue;
+		}
+		$html .= abh_library_journal_note_item_html( $part['text'], $sortable, $editable );
 	}
 	$html .= '</ul></div>';
 	return strpos( $html, '<li' ) === false ? '' : $html;
@@ -3738,9 +3881,9 @@ function abh_library_empty_markup() {
 		if ( $first_key === 'hunt' ) {
 			return '<p class="library-search-empty library-empty-guide">No buried treasure in your Someday Stack. Films with no streaming anywhere and no physical media land here, once they are past their theatrical window.</p>';
 		}
-		$picks = home_url( '/picks/' );
+		$picks = function_exists( 'abh_taste_page_url' ) ? abh_taste_page_url() : home_url( '/picks/' );
 		if ( $member ) {
-			return '<p class="library-search-empty library-empty-guide">Nothing in the Someday Stack yet. <a href="' . esc_url( $picks ) . '">Use Picks</a> or search the catalog to save a film.</p>';
+			return '<p class="library-search-empty library-empty-guide">Nothing in the Someday Stack yet. <a href="' . esc_url( $picks ) . '" data-abh-open-picks="1" aria-haspopup="dialog">Use Picks</a> or search the catalog to save a film.</p>';
 		}
 		return '<p class="library-search-empty library-empty-guide">Nothing saved to watch later. Rate a film or tap “I watched this” and it will show up here.</p>';
 	}
@@ -3861,7 +4004,6 @@ function abh_library_tile_markup( $row, $args = array() ) {
 		$href = abh_library_entry_url( $row['id'] );
 	}
 	$poster = isset( $row['poster'] ) ? (string) $row['poster'] : '';
-	$pin    = ! isset( $args['pin'] ) || ! empty( $args['pin'] );
 	$tmdb   = isset( $row['tmdb_id'] ) ? (string) $row['tmdb_id'] : '';
 	$tile_n = (int) $row['id'] > 0 ? (int) $row['id'] : (int) $tmdb;
 	$tile_w = function_exists( 'abh_library_row_watched' ) ? abh_library_row_watched( $row ) : ( ! empty( $row['watched'] ) ? 1 : 0 );
@@ -3902,9 +4044,6 @@ function abh_library_tile_markup( $row, $args = array() ) {
 			$x_label = 'Remove from library';
 		}
 		$html .= '<button type="button" class="abh-mystuff-remove" data-entry-id="' . esc_attr( (string) (int) $row['id'] ) . '"' . ( $unqueue ? ' data-unqueue="1"' : '' ) . ( $someday ? ' data-someday="1"' : '' ) . ( $unwatch ? ' data-unwatch="1"' : '' ) . ( ( $drop_entry || $unwatch ) ? ' data-confirm-delete="1"' : '' ) . ' aria-label="' . esc_attr( $x_label ) . '" title="' . esc_attr( $x_label ) . '">&times;</button>';
-	}
-	if ( $pin && $poster !== '' && function_exists( 'abh_profile_collage_movie_pin_button' ) ) {
-		$html .= abh_profile_collage_movie_pin_button( $poster, 'poster', $tmdb, true );
 	}
 	$html .= '</div>';
 	$mine_html = '';
@@ -4018,9 +4157,7 @@ function abh_library_grid_markup( $items ) {
 		return abh_library_empty_markup();
 	}
 	$sortable = false;
-	$args = array(
-		'pin' => false,
-	);
+	$args = array();
 	if ( ( function_exists( 'abh_library_is_unwatched_filter' ) && abh_library_is_unwatched_filter() )
 		|| ( function_exists( 'abh_library_is_streaming_filter' ) && abh_library_is_streaming_filter() )
 		|| ( function_exists( 'abh_library_is_treasure_filter' ) && abh_library_is_treasure_filter() ) ) {
@@ -4129,12 +4266,7 @@ function abh_library_scroller_row_markup( $title, $href, $items, $total = null, 
 		foreach ( $shown as $row ) {
 			$html .= abh_library_tile_markup(
 				$row,
-				array_merge(
-					array(
-						'pin' => false,
-					),
-					is_array( $tile_args ) ? $tile_args : array()
-				)
+				is_array( $tile_args ) ? $tile_args : array()
 			);
 		}
 		if ( $rest > 0 ) {
@@ -4844,7 +4976,6 @@ function abh_library_cant_stream_markup() {
 		$html .= abh_library_tile_markup(
 			$row,
 			array(
-				'pin'          => false,
 				'mark_watched' => true,
 				'queue_add'    => true,
 				'no_preview'   => true,
@@ -5343,13 +5474,13 @@ function abh_library_entry_markup( $row ) {
 		$html .= '<div class="movie-rating abh-loved-mark">Loved</div>';
 	}
 	$html .= '</div>';
-	$viewings_html = function_exists( 'abh_library_viewings_markup' ) ? abh_library_viewings_markup( isset( $row['viewings'] ) ? $row['viewings'] : array() ) : '';
+	$viewings_html = function_exists( 'abh_library_viewings_markup' ) ? abh_library_viewings_markup( isset( $row['viewings'] ) ? $row['viewings'] : array(), 'Log', isset( $row['notes'] ) ? $row['notes'] : '' ) : '';
 	if ( $viewings_html !== '' ) {
 		$html .= $viewings_html;
 	} elseif ( $chips !== '' ) {
 		$html .= '<div class="journal-formats">' . $chips . '</div>';
 	}
-	if ( $notes !== '' ) {
+	if ( $viewings_html === '' && $notes !== '' ) {
 		$html .= '<div class="movie-notes"><strong>Notebook</strong><div class="movie-notes-text">' . $notes . '</div></div>';
 	}
 	$html .= '<div class="movie-actions">';
@@ -5702,9 +5833,9 @@ add_action(
 		$css .= '.abh-conjure-results .abh-library-tile-year{font-size:.66rem;color:#4a6575;display:block;}';
 		$css .= '.abh-conjure-results .abh-library-tile-poster > a.abh-taste-avail{position:absolute;top:8px;left:8px;z-index:12;margin:0;opacity:0;visibility:hidden;pointer-events:none;}';
 		$css .= '.abh-conjure-results .movie-tile:hover .abh-library-tile-poster > a.abh-taste-avail,.abh-conjure-results .movie-tile:focus-within .abh-library-tile-poster > a.abh-taste-avail{opacity:1;visibility:visible;pointer-events:auto;}';
-		$css .= '.abh-conjure-results .abh-taste-listing-cue{position:absolute;top:8px;right:8px;z-index:12;display:none;}';
-		$css .= '.abh-conjure-results .movie-tile:hover .abh-taste-listing-cue,.abh-conjure-results .movie-tile:focus-within .abh-taste-listing-cue{display:block;}';
-		$css .= '.abh-conjure-results .abh-library-tile-poster > .abh-taste-actions{position:absolute;left:8px;right:8px;bottom:10px;z-index:8;display:flex;align-items:center;justify-content:center;width:auto;margin:0;opacity:0;visibility:hidden;pointer-events:none;transition:opacity .18s ease,visibility .18s ease;}';
+		$css .= '.abh-conjure-results .abh-taste-listing-cue{position:absolute;top:8px;right:8px;z-index:12;display:none;align-items:center;justify-content:center;box-sizing:border-box;min-width:26px;height:26px;padding:0 6px 3px;border-radius:8px;background:rgba(11,22,32,.62);-webkit-backdrop-filter:blur(8px) saturate(1.15);backdrop-filter:blur(8px) saturate(1.15);box-shadow:0 4px 12px rgba(0,0,0,.35);}';
+		$css .= '.abh-conjure-results .movie-tile:hover .abh-taste-listing-cue,.abh-conjure-results .movie-tile:focus-within .abh-taste-listing-cue{display:flex;}';
+		$css .= '.abh-conjure-results .abh-library-tile-poster > .abh-taste-actions{position:absolute;left:50%;right:auto;bottom:10px;z-index:8;display:flex;align-items:center;justify-content:center;width:max-content;max-width:calc(100% - 16px);margin:0;padding:4px 8px;border-radius:999px;background:rgba(11,22,32,.62);-webkit-backdrop-filter:blur(8px) saturate(1.15);backdrop-filter:blur(8px) saturate(1.15);box-shadow:0 6px 18px rgba(0,0,0,.4);translate:-50% 0;opacity:0;visibility:hidden;pointer-events:none;transition:opacity .18s ease,visibility .18s ease;}';
 		$css .= '.abh-conjure-results .movie-tile:hover .abh-library-tile-poster > .abh-taste-actions,.abh-conjure-results .movie-tile:focus-within .abh-library-tile-poster > .abh-taste-actions{opacity:1;visibility:visible;pointer-events:auto;}';
 		$css .= '@media (hover:none){.abh-conjure-results .abh-library-tile-poster > .abh-taste-actions{opacity:1;visibility:visible;pointer-events:auto;}}';
 		$css .= '.abh-conjure-empty{font-size:.82rem;color:#6b8494;grid-column:1/-1;text-align:center;line-height:1.45;}';
@@ -5775,13 +5906,13 @@ add_action(
 		$css .= '.abh-mystuff-remove:not(.abh-icon-btn):disabled{opacity:.55;cursor:wait;}';
 		$css .= '.movie-tile.has-hover-actions{z-index:1;}';
 		$css .= '.movie-tile.has-hover-actions:hover,.movie-tile.has-hover-actions:focus-within{z-index:8;}';
-		$css .= '.movie-tile.has-hover-actions .abh-library-tile-poster > .abh-taste-actions{position:absolute!important;left:6px;right:6px;bottom:8px;z-index:8;display:flex!important;flex-direction:row;flex-wrap:nowrap;align-items:center;justify-content:space-between;gap:4px;width:auto!important;max-width:none;margin:0!important;padding:0;opacity:0;visibility:hidden;pointer-events:none;transition:opacity .18s ease,visibility .18s ease;}';
+		$css .= '.movie-tile.has-hover-actions .abh-library-tile-poster > .abh-taste-actions{position:absolute!important;left:50%;right:auto;bottom:8px;z-index:8;display:flex!important;flex-direction:row;flex-wrap:nowrap;align-items:center;justify-content:center;gap:2px;width:max-content!important;max-width:calc(100% - 12px);margin:0!important;padding:3px 7px;border-radius:999px;background:rgba(11,22,32,.62);-webkit-backdrop-filter:blur(8px) saturate(1.15);backdrop-filter:blur(8px) saturate(1.15);box-shadow:0 6px 18px rgba(0,0,0,.4);translate:-50% 0;opacity:0;visibility:hidden;pointer-events:none;transition:opacity .18s ease,visibility .18s ease;}';
 		$css .= '.movie-tile.has-hover-actions:hover .abh-library-tile-poster > .abh-taste-actions,.movie-tile.has-hover-actions:focus-within .abh-library-tile-poster > .abh-taste-actions{opacity:1;visibility:visible;pointer-events:auto;}';
-		$css .= '.movie-tile.has-hover-actions .abh-library-tile-poster > .abh-taste-actions .abh-icon-btn{float:none;width:36px;height:36px;min-width:36px;padding:0;background:rgba(30,48,60,.92);color:#eef4f8;box-shadow:0 6px 14px rgba(0,0,0,.35);pointer-events:auto;}';
-		$css .= '.movie-tile.has-hover-actions .abh-library-tile-poster > .abh-taste-actions .abh-icon-btn:hover,.movie-tile.has-hover-actions .abh-library-tile-poster > .abh-taste-actions .abh-icon-btn:focus-visible,.movie-tile.has-hover-actions .abh-library-tile-poster > .abh-taste-actions .abh-icon-btn:active{background:#F4C15A;color:#1a2a35;transform:scale(1.08);outline:none;}';
-		$css .= '.movie-tile.has-hover-actions .abh-library-tile-poster > .abh-taste-actions .abh-icon-btn.abh-icon-btn-active{background:#F4C15A;color:#1a2a35;}';
-		$css .= '.movie-tile.has-hover-actions .abh-library-tile-poster > .abh-taste-actions .abh-icon-btn.abh-icon-btn-active:hover,.movie-tile.has-hover-actions .abh-library-tile-poster > .abh-taste-actions .abh-icon-btn.abh-icon-btn-active:focus-visible{background:#FFE08A;}';
-		$css .= '.movie-tile.has-hover-actions .abh-library-tile-poster > .abh-taste-actions .abh-icon-btn .abh-library-action-svg{width:26px;height:26px;flex:0 0 26px;pointer-events:none;}';
+		$css .= '.movie-tile.has-hover-actions .abh-library-tile-poster > .abh-taste-actions .abh-icon-btn{float:none;width:36px;height:36px;min-width:36px;padding:0;background:transparent;color:#eef4f8;box-shadow:none;pointer-events:auto;}';
+		$css .= '.movie-tile.has-hover-actions .abh-library-tile-poster > .abh-taste-actions .abh-icon-btn:hover,.movie-tile.has-hover-actions .abh-library-tile-poster > .abh-taste-actions .abh-icon-btn:focus-visible,.movie-tile.has-hover-actions .abh-library-tile-poster > .abh-taste-actions .abh-icon-btn:active{background:transparent;color:#F4C15A;transform:scale(1.08);outline:none;}';
+		$css .= '.movie-tile.has-hover-actions .abh-library-tile-poster > .abh-taste-actions .abh-icon-btn.abh-icon-btn-active{background:transparent;color:#F4C15A;}';
+		$css .= '.movie-tile.has-hover-actions .abh-library-tile-poster > .abh-taste-actions .abh-icon-btn.abh-icon-btn-active:hover,.movie-tile.has-hover-actions .abh-library-tile-poster > .abh-taste-actions .abh-icon-btn.abh-icon-btn-active:focus-visible{background:transparent;color:#FFE08A;}';
+		$css .= '.movie-tile.has-hover-actions .abh-library-tile-poster > .abh-taste-actions .abh-icon-btn .abh-library-action-svg{width:26px;height:26px;flex:0 0 26px;pointer-events:none;filter:drop-shadow(0 1px 2px rgba(0,0,0,.65));}';
 		$css .= '.movie-tile.has-hover-actions .abh-library-tile-poster > .abh-taste-actions .abh-icon-tip{top:auto;bottom:calc(100% + 9px);transform:translate(-50%,4px);}';
 		$css .= '.movie-tile.has-hover-actions .abh-library-tile-poster > .abh-taste-actions .abh-icon-tip::before{top:100%;bottom:auto;margin: -5px 0 0;border-left:0;border-top:0;border-right:1px solid rgba(244,193,90,.35);border-bottom:1px solid rgba(244,193,90,.35);}';
 		$css .= '.movie-tile.has-hover-actions .abh-library-tile-poster > .abh-taste-actions .abh-icon-btn:hover .abh-icon-tip,.movie-tile.has-hover-actions .abh-library-tile-poster > .abh-taste-actions .abh-icon-btn:focus-visible .abh-icon-tip{transform:translate(-50%,0);}';
@@ -5798,8 +5929,8 @@ add_action(
 		$css .= '.movie-tile.has-hover-actions .abh-library-tile-poster > a.abh-taste-avail .abh-avail-icon .abh-icon-tip{top:50%;left:calc(100% + 10px);bottom:auto;transform:translate(4px,-50%);}';
 		$css .= '.movie-tile.has-hover-actions .abh-library-tile-poster > a.abh-taste-avail .abh-avail-icon .abh-icon-tip::before{top:50%;left:0;right:auto;bottom:auto;margin:0 0 0 -5px;transform:translateY(-50%) rotate(45deg);border-right:0;border-bottom:0;border-left:1px solid rgba(244,193,90,.35);border-top:1px solid rgba(244,193,90,.35);}';
 		$css .= '.movie-tile.has-hover-actions .abh-library-tile-poster > a.abh-taste-avail .abh-avail-icon:hover .abh-icon-tip,.movie-tile.has-hover-actions .abh-library-tile-poster > a.abh-taste-avail .abh-avail-icon:focus-visible .abh-icon-tip{transform:translate(0,-50%);}';
-		$css .= '.movie-tile.has-hover-actions .abh-taste-listing-cue{appearance:none;-webkit-appearance:none;position:absolute;top:8px;right:8px;left:auto;z-index:12;display:none;margin:0;padding:0 4px;border:0;background:none;color:#e8eff4;font:inherit;font-size:1.35rem;font-weight:700;line-height:.7;letter-spacing:.08em;text-decoration:none;text-shadow:0 1px 4px rgba(0,0,0,.85);cursor:pointer;}';
-		$css .= '.movie-tile.has-hover-actions:hover .abh-taste-listing-cue,.movie-tile.has-hover-actions:focus-within .abh-taste-listing-cue{display:block;}';
+		$css .= '.movie-tile.has-hover-actions .abh-taste-listing-cue{appearance:none;-webkit-appearance:none;position:absolute;top:8px;right:8px;left:auto;z-index:12;display:none;align-items:center;justify-content:center;box-sizing:border-box;min-width:26px;height:26px;margin:0;padding:0 6px 3px;border:0;border-radius:8px;background:rgba(11,22,32,.62);-webkit-backdrop-filter:blur(8px) saturate(1.15);backdrop-filter:blur(8px) saturate(1.15);box-shadow:0 4px 12px rgba(0,0,0,.35);color:#e8eff4;font:inherit;font-size:1.35rem;font-weight:700;line-height:1;letter-spacing:.08em;text-decoration:none;text-shadow:none;cursor:pointer;}';
+		$css .= '.movie-tile.has-hover-actions:hover .abh-taste-listing-cue,.movie-tile.has-hover-actions:focus-within .abh-taste-listing-cue{display:flex;}';
 		$css .= '.movie-tile.has-hover-actions .abh-taste-listing-cue:hover,.movie-tile.has-hover-actions .abh-taste-listing-cue:focus-visible{color:#F4C15A;outline:none;}';
 		$css .= '.movie-tile.has-hover-actions .abh-taste-trailer{appearance:none;position:absolute;left:50%;top:50%;z-index:12;display:flex;align-items:center;justify-content:center;width:42px;height:42px;margin:0;padding:0;border:0;border-radius:50%;background:rgba(30,48,60,.88);color:#e8eff4;transform:translate(-50%,-50%) scale(.92);opacity:0;visibility:hidden;cursor:pointer;box-shadow:0 6px 18px rgba(0,0,0,.4);transition:opacity .14s,transform .14s,visibility .14s,background .2s,color .2s;}';
 		$css .= '.movie-tile.has-hover-actions .abh-taste-trailer svg{display:block;width:20px;height:20px;margin-left:2px;}';
@@ -5809,7 +5940,7 @@ add_action(
 		$css .= '.movie-tile.has-hover-actions:has(.abh-taste-trailer) .abh-syn-preview{opacity:0!important;visibility:hidden!important;}';
 		$css .= '.movie-tile.has-hover-actions:has(.abh-taste-trailer):has(.abh-taste-listing-cue:hover) .abh-syn-preview,.movie-tile.has-hover-actions:has(.abh-taste-trailer):has(.abh-taste-listing-cue:focus-visible) .abh-syn-preview{opacity:1!important;visibility:visible!important;}';
 		$css .= '.movie-tile.has-hover-actions:has(.abh-taste-listing-cue:hover) .abh-taste-trailer,.movie-tile.has-hover-actions:has(.abh-taste-listing-cue:focus-visible) .abh-taste-trailer{opacity:0;visibility:hidden;pointer-events:none;}';
-		$css .= '@media (hover:none){.movie-tile.has-hover-actions .abh-library-tile-poster > a.abh-taste-avail,.movie-tile.has-hover-actions .abh-taste-listing-cue,.movie-tile.has-hover-actions .abh-taste-trailer{opacity:1;visibility:visible;pointer-events:auto;}.movie-tile.has-hover-actions .abh-taste-listing-cue{display:block;}.movie-tile.has-hover-actions:not(:has(.abh-taste-trailer)) .abh-syn-preview{opacity:1;visibility:visible;}}';
+		$css .= '@media (hover:none){.movie-tile.has-hover-actions .abh-library-tile-poster > a.abh-taste-avail,.movie-tile.has-hover-actions .abh-taste-listing-cue,.movie-tile.has-hover-actions .abh-taste-trailer{opacity:1;visibility:visible;pointer-events:auto;}.movie-tile.has-hover-actions .abh-taste-listing-cue{display:flex;}.movie-tile.has-hover-actions:not(:has(.abh-taste-trailer)) .abh-syn-preview{opacity:1;visibility:visible;}}';
 		$css .= '.abh-mystuff-preview .movie-tile .poster-link,.abh-mystuff-preview .movie-tile>a{width:100%!important;aspect-ratio:2/3;height:auto!important;}';
 		$css .= '.abh-mystuff-preview .abh-library-tile-meta{margin-top:6px;}';
 		$css .= '.abh-mystuff-preview .abh-library-tile-title{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;font-size:.8rem;}';
@@ -6091,9 +6222,10 @@ add_action(
 		$css .= '.journal-viewings-list{display:flex;flex-direction:column;gap:.5rem;margin:0;padding:0;list-style:none;}';
 		$css .= '.journal-viewings-list li,.journal-viewing{margin:0;padding:.55rem .75rem;border:1px solid #e2e8ec;border-radius:10px;background:#f7fafb;color:#2A4657;font-size:.95rem;line-height:1.35;}';
 		$css .= '.journal-viewing-meta{font-weight:600;color:#2A4657;}';
+		$css .= '.journal-viewing-edit{appearance:none;-webkit-appearance:none;display:block;width:100%;margin:0;padding:0;border:0;background:transparent;color:inherit;font:inherit;font-weight:inherit;text-align:left;cursor:pointer;}';
 		$css .= '.journal-viewing-date{color:inherit;font-weight:inherit;text-decoration:none;}';
 		$css .= 'a.journal-viewing-date:hover,a.journal-viewing-date:focus{color:#D48B1F;}';
-		$css .= '.journal-viewing-note{margin:.15rem 0 0;font-weight:500;color:#5c6f7c;font-size:.92rem;}';
+		$css .= '.journal-viewing-note{margin:.15rem 0 0;font-weight:500;color:#5c6f7c;font-size:.92rem;line-height:1.45;overflow-wrap:anywhere;}';
 		$css .= '.journal-viewing-meta+.journal-viewing-note{margin-top:.25rem;}';
 		$css .= '.abh-library-viewings-table-wrap{width:100%;overflow-x:auto;margin:0;padding:0;}';
 		$css .= '.abh-library-viewings-table{width:100%;border-collapse:collapse;table-layout:fixed;font-size:.98rem;color:#304657;}';
@@ -6267,26 +6399,29 @@ add_action(
 		$css .= '.controls-bar .library-shelf-switch .library-shelf-opt.is-current:hover,.controls-bar .library-shelf-switch .library-shelf-opt.is-current:focus,.controls-bar .library-shelf-switch .library-shelf-opt[aria-current="true"]:hover,.controls-bar .library-shelf-switch .library-shelf-opt[aria-current="true"]:focus,.controls-bar .library-shelf-switch .library-shelf-loved[aria-checked="true"]:hover,.controls-bar .library-shelf-switch .library-shelf-loved[aria-checked="true"]:focus{color:#182533!important;background:#F4C15A!important;}';
 		$css .= function_exists( 'abh_library_loop_head_css' ) ? abh_library_loop_head_css() : '';
 		$css .= '.library-avail-switch{position:relative;display:inline-flex!important;flex:1 1 auto;flex-wrap:wrap;align-items:center;gap:2px;min-width:0;max-width:100%;margin:0 8px 0 0;padding:3px;border:1px solid #3d5563;border-radius:999px;background:#162129;box-sizing:border-box;overflow:visible;}';
-		$css .= '.library-avail-switch .library-avail-opt{display:inline-flex!important;flex:0 0 auto;align-items:center;justify-content:center;gap:0;height:32px;margin:0;padding:0 10px!important;border-radius:999px;background:transparent!important;color:#9aafbb!important;font-size:.78rem!important;font-weight:700!important;line-height:1;text-decoration:none!important;white-space:nowrap;overflow:visible;}';
+		$css .= '.library-avail-switch .library-avail-opt{display:inline-flex!important;flex:0 0 auto;align-items:center;justify-content:center;gap:6px;height:32px;margin:0;padding:0 10px!important;border-radius:999px;background:transparent!important;color:#9aafbb!important;font-size:.78rem!important;font-weight:700!important;line-height:1;text-decoration:none!important;white-space:nowrap;overflow:visible;}';
 		$css .= '.library-avail-switch .library-avail-main,html[data-abh-theme="dark"] .entry-content .library-avail-switch a.library-avail-main,html[data-abh-theme="dark"] .entry-content .library-avail-switch a.library-avail-main:visited,html[data-abh-theme="dark"] .entry-content .library-avail-switch a.library-avail-main:hover,html[data-abh-theme="dark"] .entry-content .library-avail-switch a.library-avail-main:focus{position:relative;display:inline-flex;flex:0 0 auto;align-items:center;gap:6px;height:32px;color:inherit!important;font:inherit;text-decoration:none!important;}';
-		$css .= '.library-avail-switch .library-avail-main .abh-avail-icon{width:14px;height:14px;margin:0;color:currentColor;flex:0 0 14px;}';
-		$css .= '.library-avail-switch .library-avail-main .abh-avail-icon svg{width:14px;height:14px;}';
-		$css .= '.library-avail-switch .library-avail-main .abh-avail-icon--hunt::before{width:14px;height:14px;}';
+		$css .= '.library-avail-switch .library-avail-main .abh-avail-icon,html[data-abh-theme="dark"] .entry-content .library-avail-switch .abh-avail-icon,html[data-abh-theme="dark"] .entry-content .library-avail-switch .abh-avail-icon svg{width:20px;height:20px;margin:0;color:currentColor!important;flex:0 0 20px;}';
+		$css .= '.library-avail-switch .library-avail-main .abh-avail-icon svg{width:20px;height:20px;}';
+		$css .= '.library-avail-switch .library-avail-main .abh-avail-icon--hunt::before{width:20px;height:20px;}';
+		$css .= '.library-avail-switch .library-avail-opt.is-current .abh-avail-icon,html[data-abh-theme="dark"] .entry-content .library-avail-switch .is-current .abh-avail-icon,html[data-abh-theme="dark"] .entry-content .library-avail-switch .is-current .abh-avail-icon svg{color:#182533!important;}';
 		$css .= '.library-avail-switch .library-avail-main .abh-icon-tip{top:auto;bottom:calc(100% + 8px);transform:translate(-50%,4px);text-transform:none;letter-spacing:0;font-weight:700;}';
 		$css .= '.library-avail-switch .library-avail-main .abh-icon-tip::before{top:100%;bottom:auto;margin:-5px 0 0;border-left:0;border-top:0;border-right:1px solid rgba(244,193,90,.35);border-bottom:1px solid rgba(244,193,90,.35);}';
 		$css .= '.library-avail-switch .library-avail-main:hover .abh-icon-tip,.library-avail-switch .library-avail-main:focus .abh-icon-tip,.library-avail-switch .library-avail-main:focus-visible .abh-icon-tip{opacity:1;visibility:visible;transform:translate(-50%,0);}';
-		$css .= '.library-avail-switch .library-avail-only,html[data-abh-theme="dark"] .entry-content .library-avail-switch a.library-avail-only,html[data-abh-theme="dark"] .entry-content .library-avail-switch a.library-avail-only:visited{position:relative;display:inline-flex!important;flex:0 0 auto;align-items:center;justify-content:center;margin:0;padding:0 8px;min-width:max-content;height:26px;border-radius:999px;border:1.5px solid rgba(24,37,51,.55)!important;background:transparent!important;color:#182533!important;font-size:.7rem!important;font-weight:800!important;letter-spacing:.04em;text-transform:uppercase;text-decoration:none!important;line-height:1!important;}';
-		$css .= '.library-avail-switch .library-avail-only[hidden]{display:none!important;}';
+		$css .= '.library-avail-switch .library-avail-only,html[data-abh-theme="dark"] .entry-content .library-avail-switch a.library-avail-only,html[data-abh-theme="dark"] .entry-content .library-avail-switch a.library-avail-only:visited{position:relative;display:inline-flex!important;flex:0 0 auto;align-items:center;justify-content:center;margin:0;padding:0 8px;min-width:max-content;height:26px;border-radius:999px;border:1.5px solid rgba(154,175,187,.1)!important;background:transparent!important;color:rgba(154,175,187,.22)!important;font-size:.7rem!important;font-weight:800!important;letter-spacing:.04em;text-transform:uppercase;text-decoration:none!important;line-height:1!important;}';
+		$css .= '.library-avail-switch .library-avail-only[hidden]{display:inline-flex!important;}';
 		$css .= '.library-avail-switch .library-avail-only .abh-icon-tip{top:auto;bottom:calc(100% + 8px);transform:translate(-50%,4px);text-transform:none;letter-spacing:0;font-weight:700;}';
 		$css .= '.library-avail-switch .library-avail-only .abh-icon-tip::before{top:100%;bottom:auto;margin:-5px 0 0;border-left:0;border-top:0;border-right:1px solid rgba(244,193,90,.35);border-bottom:1px solid rgba(244,193,90,.35);}';
 		$css .= '.library-avail-switch .library-avail-only:hover .abh-icon-tip,.library-avail-switch .library-avail-only:focus .abh-icon-tip,.library-avail-switch .library-avail-only:focus-visible .abh-icon-tip{opacity:1;visibility:visible;transform:translate(-50%,0);}';
 		$css .= '.library-avail-switch .library-avail-opt:hover,.library-avail-switch .library-avail-opt:focus-within,.library-avail-switch .library-avail-main:hover,.library-avail-switch .library-avail-main:focus{color:#F4C15A!important;outline:none;}';
-		$css .= '.library-avail-switch .library-avail-opt.is-current{color:#182533!important;background:#F4C15A!important;padding:3px 3px 3px 12px!important;gap:4px;}';
+		$css .= '.library-avail-switch .library-avail-opt.is-current{color:#182533!important;background:#F4C15A!important;padding:3px 3px 3px 12px!important;gap:6px;}';
 		$css .= '.library-avail-switch .library-avail-opt.is-current .library-avail-main{color:#182533!important;background:transparent!important;border-radius:0;padding:0;height:auto;}';
 		$css .= '.library-avail-switch .library-avail-opt.is-current:hover,.library-avail-switch .library-avail-opt.is-current:focus-within,.library-avail-switch .library-avail-opt.is-current:hover .library-avail-main,.library-avail-switch .library-avail-opt.is-current:focus-within .library-avail-main,.library-avail-switch .library-avail-opt.is-current .library-avail-main:hover,.library-avail-switch .library-avail-opt.is-current .library-avail-main:focus{color:#182533!important;background:transparent!important;}';
 		$css .= '.library-avail-switch .library-avail-opt.is-current:hover{background:#F4C15A!important;}';
 		$css .= '.library-avail-switch .library-avail-opt.is-current:focus-within{background:#F4C15A!important;}';
-		$css .= '.library-avail-switch .library-avail-only:hover,.library-avail-switch .library-avail-only:focus,html[data-abh-theme="dark"] .entry-content .library-avail-switch a.library-avail-only:hover,html[data-abh-theme="dark"] .entry-content .library-avail-switch a.library-avail-only:focus{color:#0f1a24!important;border-color:#182533!important;background:transparent!important;outline:none;}';
+		$css .= '.library-avail-switch .library-avail-only:hover,.library-avail-switch .library-avail-only:focus,html[data-abh-theme="dark"] .entry-content .library-avail-switch a.library-avail-only:hover,html[data-abh-theme="dark"] .entry-content .library-avail-switch a.library-avail-only:focus{color:rgba(154,175,187,.55)!important;border-color:rgba(154,175,187,.22)!important;background:transparent!important;outline:none;}';
+		$css .= '.library-avail-switch .library-avail-opt.is-current .library-avail-only,html[data-abh-theme="dark"] .entry-content .library-avail-switch .is-current a.library-avail-only,html[data-abh-theme="dark"] .entry-content .library-avail-switch .is-current a.library-avail-only:visited{color:rgba(24,37,51,.5)!important;border-color:rgba(24,37,51,.28)!important;background:transparent!important;}';
+		$css .= '.library-avail-switch .library-avail-opt.is-current .library-avail-only:hover,.library-avail-switch .library-avail-opt.is-current .library-avail-only:focus,html[data-abh-theme="dark"] .entry-content .library-avail-switch .is-current a.library-avail-only:hover,html[data-abh-theme="dark"] .entry-content .library-avail-switch .is-current a.library-avail-only:focus{color:rgba(24,37,51,.75)!important;border-color:rgba(24,37,51,.45)!important;background:transparent!important;outline:none;}';
 		$css .= '.library-avail-switch .library-avail-only[aria-checked="true"],.library-avail-switch .library-avail-only[aria-checked="true"]:hover,.library-avail-switch .library-avail-only[aria-checked="true"]:focus,html[data-abh-theme="dark"] .entry-content .library-avail-switch a.library-avail-only[aria-checked="true"],html[data-abh-theme="dark"] .entry-content .library-avail-switch a.library-avail-only[aria-checked="true"]:visited,html[data-abh-theme="dark"] .entry-content .library-avail-switch a.library-avail-only[aria-checked="true"]:hover,html[data-abh-theme="dark"] .entry-content .library-avail-switch a.library-avail-only[aria-checked="true"]:focus{color:#F4C15A!important;background:#182533!important;border-color:#182533!important;}';
 		$css .= '.abh-library-grid .abh-shelf-mine{position:static;left:auto;right:auto;bottom:auto;z-index:1;display:flex;flex-wrap:wrap;justify-content:flex-start;align-items:center;gap:4px;width:auto;max-width:100%;margin:.35rem 0 0;padding:0;background:none;box-shadow:none;transform:none;pointer-events:auto;}';
 		$css .= '.abh-library-grid .abh-shelf-mine-chip{display:inline-flex;align-items:center;gap:3px;height:16px;max-width:100%;padding:0 5px 0 3px;border-radius:4px;background:rgba(16,26,32,.92);box-shadow:0 1px 3px rgba(0,0,0,.4);color:#eef4f8;}';
@@ -7553,7 +7688,11 @@ add_action(
           remove.disabled = false;
           return;
         }
-        window.location.reload();
+        if (typeof window.abhApplyLibrarySave === "function") {
+          window.abhApplyLibrarySave(data.data, function () { window.location.reload(); });
+        } else {
+          window.location.reload();
+        }
       }).catch(function () {
         remove.disabled = false;
       });
@@ -7650,7 +7789,7 @@ add_filter( "the_content", function ( $content ) {
 	}
 	$toolbar = '';
 	$toolbar .= $tabs;
-	if ( $pinboard ) {
+	if ( $pinboard || $services ) {
 		if ( function_exists( 'abh_library_loop_title_markup' ) ) {
 			$toolbar .= abh_library_loop_title_markup();
 		}
@@ -7868,8 +8007,7 @@ document.addEventListener("DOMContentLoaded", function () {
           }
           if (onlyLink) {
             onlyLink.setAttribute("aria-checked", only ? "true" : "false");
-            if (on) onlyLink.removeAttribute("hidden");
-            else onlyLink.setAttribute("hidden", "hidden");
+            onlyLink.removeAttribute("hidden");
           }
           try {
             var without = nextAvail.filter(function (it) { return it.key !== key; });

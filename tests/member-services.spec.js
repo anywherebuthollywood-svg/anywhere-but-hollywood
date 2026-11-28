@@ -1,6 +1,6 @@
 const { test, expect } = require('@playwright/test');
 const { execFileSync } = require('node:child_process');
-const { headerAccountMenu, mobileNav, openDrawer, signIn } = require('./support/nav');
+const { signIn } = require('./support/nav');
 
 const MEMBER = 'abhplay1';
 
@@ -50,14 +50,7 @@ async function expectChipsInsideCard(page) {
 }
 
 async function openYourServices(page) {
-  const account = headerAccountMenu(page);
-  if (mobileNav(page)) {
-    await openDrawer(page);
-    await page.locator('#iot-menu-left a[data-abh-services="1"]').click();
-    return;
-  }
-  await account.locator('summary').click();
-  await account.getByRole('link', { name: 'Streaming services', exact: true }).click();
+  await page.getByRole('navigation', { name: 'Picks and shelves' }).getByRole('link', { name: 'Streaming services', exact: true }).first().click();
 }
 
 test.describe('member streaming services', () => {
@@ -85,7 +78,7 @@ test.describe('member streaming services', () => {
     await openYourServices(page);
     await expect(page).toHaveURL(/services=1/);
     await expect(page).toHaveTitle(/^Your services\b/);
-    await expect(page.locator('.abh-loop-nav-services')).toHaveCount(0);
+    await expect(page.locator('.abh-library-loop-nav .abh-loop-nav-services')).toHaveClass(/is-current/);
     await expect(page.locator('.abh-my-services')).toBeVisible();
     await expectChipsInsideCard(page);
     await expect(page.locator('.library-sort')).toHaveCount(0);
@@ -210,6 +203,43 @@ test.describe('member streaming services', () => {
     await expect(page).not.toHaveURL(/svc=/);
     await expect(stack.locator('.abh-stack-streams-mine')).toHaveAttribute('aria-checked', 'true');
     await stack.locator('.abh-stack-streams-yours').click();
+    await expect(page).toHaveURL(/services=1/);
+    await expect(page.locator('.abh-my-services')).toBeVisible();
+  });
+
+  test('homepage lists selected services between Saw it and Pinboard', async ({ page }) => {
+    test.skip(!catalog.picks || catalog.picks.length < 2, 'provider catalog is empty');
+    const first = catalog.picks[0];
+    const second = catalog.picks[1];
+    wp('stream-svcs-clear');
+    await signIn(page, MEMBER);
+    await page.goto('/');
+    const row = page.locator('.abh-home-services');
+    const saw = page.locator('.abh-home-recent-saw');
+    const pinboard = page.locator('.abh-home-pinboard');
+    await expect(row).toBeVisible();
+    await expect(row.locator('#abh-home-services-label')).toHaveText('Streaming services');
+    const tab = row.locator('.abh-loop-nav-services');
+    await expect(tab).toHaveClass(/is-current/);
+    await expect(tab).toHaveAttribute('href', /services=1/);
+    await expect(row.locator('.abh-home-services-chip')).toHaveCount(0);
+    await expect(row.locator('.abh-home-services-empty')).toBeVisible();
+    await expect(row.locator('.abh-home-empty-copy')).toContainText('Tell us which services you have');
+    const servicesCta = row.locator('.abh-home-empty-cta');
+    await expect(servicesCta).toHaveText('Choose your services');
+    await expect(servicesCta).toHaveAttribute('href', /services=1/);
+    const sawBox = await saw.boundingBox();
+    const rowBox = await row.boundingBox();
+    const pinBox = await pinboard.boundingBox();
+    expect(sawBox.y).toBeLessThan(rowBox.y);
+    expect(rowBox.y).toBeLessThan(pinBox.y);
+    wp('stream-svcs-set', { ABH_SVCS: `${first.id},${second.id}` });
+    await page.reload();
+    await expect(row.locator('.abh-home-services-empty')).toHaveCount(0);
+    await expect(row.locator('.abh-home-services-chip')).toHaveCount(2);
+    await expect(row.locator(`.abh-home-services-chip[data-id="${first.id}"]`)).toContainText(first.name);
+    await expect(row.locator(`.abh-home-services-chip[data-id="${second.id}"]`)).toContainText(second.name);
+    await tab.click();
     await expect(page).toHaveURL(/services=1/);
     await expect(page.locator('.abh-my-services')).toBeVisible();
   });

@@ -1833,6 +1833,17 @@ html[data-abh-theme="dark"] .site-content p {
   color: var(--abh-text) !important;
 }
 
+/* Gold service chips: navy ink, not the page's light span color. */
+html[data-abh-theme="dark"] .abh-home-services-chip,
+html[data-abh-theme="dark"] .abh-home-services-chip span,
+html[data-abh-theme="dark"] span.abh-home-services-name,
+html[data-abh-theme="dark"] .abh-my-services-chip.is-on,
+html[data-abh-theme="dark"] .abh-my-services-chip[aria-pressed="true"],
+html[data-abh-theme="dark"] .abh-my-services-chip.is-on span,
+html[data-abh-theme="dark"] .abh-my-services-chip[aria-pressed="true"] span {
+  color: #182533 !important;
+}
+
 html[data-abh-theme="dark"] .abh-comment-like.is-liked .abh-comment-like-label {
   color: #a8b8c2;
 }

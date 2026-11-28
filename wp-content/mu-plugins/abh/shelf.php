@@ -1666,6 +1666,13 @@ body.abh-dropping-stack .library-search-empty{
 	transform:scale(1.08);
 	outline:none;
 }
+.abh-shelf-tape-actions .abh-icon-btn.abh-icon-btn-active{
+	color:#F4C15A;
+}
+.abh-shelf-tape-actions .abh-icon-btn.abh-icon-btn-active:hover,
+.abh-shelf-tape-actions .abh-icon-btn.abh-icon-btn-active:focus-visible{
+	color:#FFE08A;
+}
 .abh-shelf-tape-actions .abh-icon-btn .abh-icon-tip{z-index:50;}
 @media (max-width:640px){
 	.abh-shelf-mine{bottom:-22px;gap:2px;}
@@ -1817,8 +1824,9 @@ html[data-abh-theme="dark"] .abh-shelf > h2.abh-front-section-label{
   color:#F4C15A!important;
   background:transparent;
 }
-.abh-shelf.is-picks{--abh-vhs-w:240px;--abh-vhs-h:360px;--abh-vhs-d:0px;--abh-picks-top:12px;--abh-picks-side-scale:.75;--abh-picks-side-x:.8;--abh-picks-far-scale:.58;--abh-picks-far-x:1.26;}
-.home main .abh-shelf.is-home.is-picks{--abh-vhs-w:268px;--abh-vhs-h:402px;--abh-picks-top:12px;--abh-picks-btn:42px;--abh-picks-btn-gap:6px;--abh-picks-bump-pad-x:12px;--abh-picks-bump-w:calc(var(--abh-picks-btn) * 4 + var(--abh-picks-btn-gap) * 3 + var(--abh-picks-bump-pad-x) * 2);}
+.abh-shelf.is-picks{--abh-vhs-w:240px;--abh-vhs-h:360px;--abh-vhs-d:0px;--abh-picks-top:12px;--abh-picks-btn:52px;--abh-picks-bump-pad:4px;--abh-picks-pair-pull:8px;--abh-picks-side-scale:.75;--abh-picks-side-x:.8;--abh-picks-far-scale:.58;--abh-picks-far-x:1.26;}
+:is(.home, .abh-picks-page) main .abh-shelf.is-home.is-picks,
+#abh-picks-modal .abh-shelf.is-home.is-picks{--abh-vhs-w:268px;--abh-vhs-h:402px;--abh-picks-top:12px;--abh-picks-btn:52px;--abh-picks-btn-gap:6px;--abh-picks-bump-pad-x:6px;--abh-picks-bump-pad:4px;--abh-picks-bump-w:calc(var(--abh-picks-btn) * 4 + var(--abh-picks-btn-gap) * 3 + var(--abh-picks-bump-pad-x) * 2);}
 #primary .abh-shelf.is-home.is-picks > .abh-library-loop-head{margin-bottom:0;}
 .abh-shelf.is-picks .abh-shelf-stage,.abh-shelf.is-picks .abh-shelf-row,.abh-shelf.is-picks .abh-shelf-pick,.abh-shelf.is-picks .abh-shelf-box{perspective:none;transform-style:flat;}
 .abh-shelf-pick{position:relative;display:flex;flex-direction:column;align-items:center;flex:0 0 var(--abh-vhs-w);width:var(--abh-vhs-w);height:auto!important;min-width:0;z-index:1;padding:0;overflow:visible!important;}
@@ -1882,7 +1890,8 @@ html[data-abh-theme="dark"] .abh-shelf > h2.abh-front-section-label{
 .abh-shelf-rail-someday:focus-visible .abh-dvd-top svg path,
 .abh-header-someday:hover .abh-dvd-top svg path{fill:#F4C15A;}
 .abh-shelf-rail-link:focus-visible{outline:none;box-shadow:0 0 0 2px #F4C15A;border-radius:8px;}
-.home main .abh-shelf.is-home.is-picks .abh-shelf-row,
+:is(.home, .abh-picks-page) main .abh-shelf.is-home.is-picks .abh-shelf-row,
+#abh-picks-modal .abh-shelf.is-home.is-picks .abh-shelf-row,
 .abh-conjure-shelf .abh-shelf.is-home.is-picks .abh-shelf-row,
 #abh-picks-modal .abh-shelf.is-picks .abh-shelf-row{align-items:flex-start;justify-content:center;gap:0;padding:var(--abh-picks-top) 0 0;position:relative;min-height:calc(var(--abh-vhs-h) + var(--abh-picks-top) + 52px);width:100%;overflow:visible;}
 .abh-shelf.is-picks .abh-shelf-pick{pointer-events:none;}
@@ -1897,10 +1906,16 @@ html[data-abh-theme="dark"] .abh-shelf > h2.abh-front-section-label{
 #abh-picks-modal .abh-shelf.is-picks .abh-shelf-pick .abh-taste-meta{position:absolute;left:0;top:var(--abh-vhs-h);z-index:11;display:flex;flex-direction:column;justify-content:flex-end;width:100%;height:auto;margin:0;padding:1.6rem 12px 14px;box-sizing:border-box;text-align:center;overflow:hidden;border-radius:0 0 8px 8px;transform:translateY(-100%);opacity:0;visibility:hidden;pointer-events:none;background:linear-gradient(to top,rgba(10,16,22,.92) 0%,rgba(10,16,22,.7) 62%,rgba(10,16,22,0) 100%);transition:opacity .2s ease,visibility .2s ease;}
 @media (hover:hover) and (pointer:fine){
 .abh-shelf.is-picks .abh-shelf-pick.is-picks-now:hover .abh-taste-meta,
-.abh-shelf.is-picks .abh-shelf-pick.is-picks-now:focus-within .abh-taste-meta{opacity:1;visibility:visible;pointer-events:auto;}
+.abh-shelf.is-picks .abh-shelf-pick.is-picks-now:focus-within .abh-taste-meta,
+#abh-picks-modal .abh-shelf.is-picks .abh-shelf-pick.is-picks-now:hover .abh-taste-meta,
+#abh-picks-modal .abh-shelf.is-picks .abh-shelf-pick.is-picks-now:focus-within .abh-taste-meta,
+.abh-conjure-shelf .abh-shelf.is-picks .abh-shelf-pick.is-picks-now:hover .abh-taste-meta,
+.abh-conjure-shelf .abh-shelf.is-picks .abh-shelf-pick.is-picks-now:focus-within .abh-taste-meta{opacity:1;visibility:visible;pointer-events:auto;}
 }
 @media (hover:none),(pointer:coarse){
-.abh-shelf.is-picks .abh-shelf-pick.is-picks-now .abh-taste-meta{opacity:1;visibility:visible;pointer-events:auto;}
+.abh-shelf.is-picks .abh-shelf-pick.is-picks-now .abh-taste-meta,
+#abh-picks-modal .abh-shelf.is-picks .abh-shelf-pick.is-picks-now .abh-taste-meta,
+.abh-conjure-shelf .abh-shelf.is-picks .abh-shelf-pick.is-picks-now .abh-taste-meta{opacity:1;visibility:visible;pointer-events:auto;}
 }
 .abh-shelf.is-picks.is-picks-hover-lock .abh-shelf-pick .abh-taste-meta{opacity:0!important;visibility:hidden!important;pointer-events:none!important;}
 .abh-shelf.is-picks .abh-shelf-pick .abh-taste-name{color:#eef4f8;font-size:.95rem;font-weight:700;line-height:1.3;text-shadow:0 1px 2px rgba(0,0,0,.75);}
@@ -2012,47 +2027,45 @@ html[data-abh-theme="dark"] .abh-shelf > h2.abh-front-section-label{
 .abh-shelf.is-picks .abh-shelf-picks-prev:focus-visible,.abh-shelf.is-picks .abh-shelf-picks-clear:focus-visible{background:#F4C15A;color:#141c22;outline:none;}
 .abh-shelf.is-picks .abh-shelf-picks-prev:disabled,.abh-shelf.is-picks .abh-shelf-picks-clear:disabled{opacity:.35;cursor:default;background:rgba(16,26,32,.4);}
 .abh-shelf:not(.is-picks) .abh-shelf-picks-tools{display:none;}
-.abh-shelf.is-picks .abh-shelf-pick > .abh-taste-actions{position:relative;left:auto;right:auto;top:auto;bottom:auto;z-index:30;isolation:isolate;display:flex!important;flex-direction:row;flex-wrap:nowrap;align-items:center;justify-content:center;gap:6px;width:100%;max-width:none;margin:-12px 0 0;padding:0;box-sizing:border-box;opacity:0;visibility:hidden;pointer-events:none;}
+.abh-shelf.is-picks .abh-shelf-pick > .abh-taste-actions{position:relative;left:auto;right:auto;top:auto;bottom:auto;z-index:30;isolation:isolate;display:flex!important;flex-direction:row;flex-wrap:nowrap;align-items:center;justify-content:center;gap:6px;width:100%;max-width:none;margin:-8px 0 0;padding:0;box-sizing:border-box;opacity:0;visibility:hidden;pointer-events:none;}
 .abh-shelf.is-picks .abh-shelf-pick.is-picks-now > .abh-taste-actions{opacity:1!important;visibility:visible!important;pointer-events:auto!important;}
 .abh-shelf.is-picks .abh-shelf-pick:not(.is-picks-now) > .abh-taste-actions,
 .abh-shelf.is-picks .abh-shelf-pick:not(.is-picks-now) > .abh-taste-actions *{opacity:0!important;visibility:hidden!important;pointer-events:none!important;}
-.abh-shelf.is-picks .abh-shelf-pick > .abh-taste-actions .abh-icon-btn{float:none;width:42px;height:42px;min-width:0;flex:0 0 auto;padding:0;box-shadow:0 6px 14px rgba(0,0,0,.35);pointer-events:none;}
+.abh-shelf.is-picks .abh-shelf-pick > .abh-taste-actions .abh-icon-btn{float:none;width:var(--abh-picks-btn,52px);height:var(--abh-picks-btn,52px);min-width:0;flex:0 0 auto;padding:0;background:transparent;box-shadow:none;pointer-events:none;}
 .abh-shelf.is-picks .abh-shelf-pick.is-picks-now > .abh-taste-actions .abh-icon-btn{pointer-events:auto;}
 .abh-shelf.is-picks .abh-shelf-pick.is-picks-now > .abh-taste-actions .abh-icon-btn:hover,
 .abh-shelf.is-picks .abh-shelf-pick.is-picks-now > .abh-taste-actions .abh-icon-btn:focus-visible,
 .abh-shelf.is-picks .abh-shelf-pick.is-picks-now > .abh-taste-actions .abh-icon-btn:active{
-	background-color: #F4C15A !important;
-	color: #1a2a35 !important;
+	background:transparent !important;
+	color:#F4C15A !important;
 	transform:scale(1.08);
 	outline:none;
 }
 .abh-shelf.is-picks .abh-shelf-pick.is-picks-now > .abh-taste-actions .abh-icon-btn.abh-icon-btn-active{
-	background-color: #F4C15A !important;
-	color: #1a2a35 !important;
+	background:transparent !important;
+	color:#F4C15A !important;
 }
 .abh-shelf.is-picks .abh-shelf-pick.is-picks-now > .abh-taste-actions .abh-icon-btn.abh-icon-btn-active:hover,
 .abh-shelf.is-picks .abh-shelf-pick.is-picks-now > .abh-taste-actions .abh-icon-btn.abh-icon-btn-active:focus-visible,
 .abh-shelf.is-picks .abh-shelf-pick.is-picks-now > .abh-taste-actions .abh-icon-btn.abh-icon-btn-active:active{
-	background-color: #FFE08A !important;
+	background:transparent !important;
+	color:#FFE08A !important;
 }
-.abh-shelf.is-picks .abh-shelf-pick > .abh-taste-actions .abh-icon-btn .abh-library-action-svg{width:26px;height:26px;flex:0 0 26px;pointer-events:none;}
+.abh-shelf.is-picks .abh-shelf-pick > .abh-taste-actions .abh-icon-btn .abh-library-action-svg{width:calc(var(--abh-picks-btn,52px) * .73);height:calc(var(--abh-picks-btn,52px) * .73);flex:0 0 calc(var(--abh-picks-btn,52px) * .73);pointer-events:none;}
+.abh-shelf.is-picks .abh-shelf-pick > .abh-taste-actions .abh-icon-btn+.abh-icon-btn{margin-left:calc(0px - var(--abh-picks-pair-pull,8px))}
 @media (max-width:900px){
 .abh-shelf.is-picks .abh-shelf-pick > .abh-taste-actions{gap:4px;margin-top:-8px;}
-.abh-shelf.is-picks .abh-shelf-pick > .abh-taste-actions .abh-icon-btn{width:32px;height:32px;}
-.abh-shelf.is-picks .abh-shelf-pick > .abh-taste-actions .abh-icon-btn .abh-library-action-svg{width:20px;height:20px;flex-basis:20px;}
 }
 @media (max-width:640px){
 .abh-shelf.is-picks .abh-shelf-pick > .abh-taste-actions{gap:4px;margin-top:-8px;}
-.abh-shelf.is-picks .abh-shelf-pick > .abh-taste-actions .abh-icon-btn{width:30px;height:30px;}
-.abh-shelf.is-picks .abh-shelf-pick > .abh-taste-actions .abh-icon-btn .abh-library-action-svg{width:18px;height:18px;flex-basis:18px;}
 }
 @media (hover:hover) and (pointer:fine){
 .abh-shelf.is-picks .abh-shelf-pick.is-picks-now:hover .abh-taste-listing-cue,
 .abh-shelf.is-picks .abh-shelf-pick.is-picks-now:focus-within .abh-taste-listing-cue,
-.abh-shelf.is-picks .abh-shelf-pick.is-picks-now.is-syn-open .abh-taste-listing-cue{display:block;}
+.abh-shelf.is-picks .abh-shelf-pick.is-picks-now.is-syn-open .abh-taste-listing-cue{display:flex;}
 }
 @media (hover:none),(pointer:coarse){
-.abh-shelf.is-picks .abh-shelf-pick.is-picks-now .abh-taste-listing-cue{display:block;}
+.abh-shelf.is-picks .abh-shelf-pick.is-picks-now .abh-taste-listing-cue{display:flex;}
 }
 .abh-shelf.is-picks .abh-shelf-pick:not(.is-picks-now) .abh-taste-trailer,
 .abh-shelf.is-picks .abh-shelf-pick:not(.is-picks-now) .abh-taste-listing-cue,
@@ -2107,6 +2120,8 @@ html[data-abh-theme="dark"] .abh-shelf > h2.abh-front-section-label{
 .abh-shelf.is-header .abh-shelf-foot{bottom:-3px;height:8px;}
 .abh-shelf.is-header .abh-shelf-empty{padding:8px 6px 4px;font-size:.68rem;}
 .home main .abh-shelf.is-home,
+.abh-picks-page main .abh-shelf.is-home,
+#abh-picks-modal .abh-shelf.is-home,
 .abh-conjure-shelf .abh-shelf.is-home{
 	width:100%!important;
 	max-width:100%!important;
@@ -2116,12 +2131,14 @@ html[data-abh-theme="dark"] .abh-shelf > h2.abh-front-section-label{
 	z-index:2;
 	overflow:visible;
 }
-.home main .abh-shelf.is-home.is-picks,
+:is(.home, .abh-picks-page) main .abh-shelf.is-home.is-picks,
+#abh-picks-modal .abh-shelf.is-home.is-picks,
 .abh-conjure-shelf .abh-shelf.is-home.is-picks{
 	padding:0;
 	background:none;
 }
-.home main .abh-shelf.is-home.is-picks .abh-shelf-home-rail,
+:is(.home, .abh-picks-page) main .abh-shelf.is-home.is-picks .abh-shelf-home-rail,
+#abh-picks-modal .abh-shelf.is-home.is-picks .abh-shelf-home-rail,
 .abh-conjure-shelf .abh-shelf.is-home.is-picks .abh-shelf-home-rail{
 	position:relative;
 	box-sizing:border-box;
@@ -2135,7 +2152,8 @@ html[data-abh-theme="dark"] .abh-shelf > h2.abh-front-section-label{
 	overflow:visible;
 }
 .abh-picks-frame-bump{display:none;}
-.home main .abh-shelf.is-home.is-picks .abh-picks-frame-bump,
+:is(.home, .abh-picks-page) main .abh-shelf.is-home.is-picks .abh-picks-frame-bump,
+#abh-picks-modal .abh-shelf.is-home.is-picks .abh-picks-frame-bump,
 .abh-conjure-shelf .abh-shelf.is-home.is-picks .abh-picks-frame-bump{
 	display:block;
 	position:absolute;
@@ -2148,11 +2166,13 @@ html[data-abh-theme="dark"] .abh-shelf > h2.abh-front-section-label{
 	pointer-events:none!important;
 	z-index:1;
 }
-.home main .abh-shelf.is-home.is-picks .abh-picks-frame-bump *,
+:is(.home, .abh-picks-page) main .abh-shelf.is-home.is-picks .abh-picks-frame-bump *,
+#abh-picks-modal .abh-shelf.is-home.is-picks .abh-picks-frame-bump *,
 .abh-conjure-shelf .abh-shelf.is-home.is-picks .abh-picks-frame-bump *{
 	pointer-events:none!important;
 }
-.home main .abh-shelf.is-home.is-picks .abh-shelf-pick > .abh-taste-because,
+:is(.home, .abh-picks-page) main .abh-shelf.is-home.is-picks .abh-shelf-pick > .abh-taste-because,
+#abh-picks-modal .abh-shelf.is-home.is-picks .abh-shelf-pick > .abh-taste-because,
 .abh-conjure-shelf .abh-shelf.is-home.is-picks .abh-shelf-pick > .abh-taste-because{
 	z-index:20;
 	top:0;
@@ -2168,7 +2188,8 @@ html[data-abh-theme="dark"] .abh-shelf > h2.abh-front-section-label{
 	overflow:visible;
 	transform:translate(-50%,calc(-50% - 14px));
 }
-.home main .abh-shelf.is-home.is-picks .abh-shelf-pick > .abh-taste-because::before,
+:is(.home, .abh-picks-page) main .abh-shelf.is-home.is-picks .abh-shelf-pick > .abh-taste-because::before,
+#abh-picks-modal .abh-shelf.is-home.is-picks .abh-shelf-pick > .abh-taste-because::before,
 .abh-conjure-shelf .abh-shelf.is-home.is-picks .abh-shelf-pick > .abh-taste-because::before{
 	content:"";
 	position:absolute;
@@ -2183,7 +2204,8 @@ html[data-abh-theme="dark"] .abh-shelf > h2.abh-front-section-label{
 	background:var(--abh-card,#1b2a34);
 	pointer-events:none;
 }
-.home main .abh-shelf.is-home.is-picks .abh-shelf-pick > .abh-taste-because::after,
+:is(.home, .abh-picks-page) main .abh-shelf.is-home.is-picks .abh-shelf-pick > .abh-taste-because::after,
+#abh-picks-modal .abh-shelf.is-home.is-picks .abh-shelf-pick > .abh-taste-because::after,
 .abh-conjure-shelf .abh-shelf.is-home.is-picks .abh-shelf-pick > .abh-taste-because::after{
 	content:"";
 	position:absolute;
@@ -2196,56 +2218,69 @@ html[data-abh-theme="dark"] .abh-shelf > h2.abh-front-section-label{
 	background:var(--abh-card,#1b2a34);
 	pointer-events:none;
 }
-.home main .abh-shelf.is-home.is-picks .abh-shelf-pick > .abh-taste-because > .abh-taste-reason,
+:is(.home, .abh-picks-page) main .abh-shelf.is-home.is-picks .abh-shelf-pick > .abh-taste-because > .abh-taste-reason,
+#abh-picks-modal .abh-shelf.is-home.is-picks .abh-shelf-pick > .abh-taste-because > .abh-taste-reason,
 .abh-conjure-shelf .abh-shelf.is-home.is-picks .abh-shelf-pick > .abh-taste-because > .abh-taste-reason{
 	position:relative;
 	z-index:1;
 }
-.home main .abh-shelf.is-home.is-picks .abh-shelf-row,
+:is(.home, .abh-picks-page) main .abh-shelf.is-home.is-picks .abh-shelf-row,
+#abh-picks-modal .abh-shelf.is-home.is-picks .abh-shelf-row,
 .abh-conjure-shelf .abh-shelf.is-home.is-picks .abh-shelf-row{
 	min-height:calc(var(--abh-vhs-h) + var(--abh-picks-top) + 9px);
 	padding-bottom:0;
 }
-.home main .abh-shelf.is-home.is-picks .abh-shelf-pick.is-picks-now > .abh-taste-actions,
+:is(.home, .abh-picks-page) main .abh-shelf.is-home.is-picks .abh-shelf-pick.is-picks-now > .abh-taste-actions,
+#abh-picks-modal .abh-shelf.is-home.is-picks .abh-shelf-pick.is-picks-now > .abh-taste-actions,
 .abh-conjure-shelf .abh-shelf.is-home.is-picks .abh-shelf-pick.is-picks-now > .abh-taste-actions{
 	width:max-content;
 	margin-left:auto;
 	margin-right:auto;
-	padding:0 var(--abh-picks-bump-pad-x) 4px;
+	padding:0 var(--abh-picks-bump-pad-x,6px) 0;
 	border:0!important;
 	outline:0!important;
 	box-shadow:none!important;
 	background:transparent;
 }
-.home main .abh-shelf.is-home.is-picks .abh-shelf-pick.is-picks-now > .abh-taste-actions::before,
-.home main .abh-shelf.is-home.is-picks .abh-shelf-pick.is-picks-now > .abh-taste-actions::after,
+:is(.home, .abh-picks-page) main .abh-shelf.is-home.is-picks .abh-shelf-pick.is-picks-now > .abh-taste-actions::before,
+#abh-picks-modal .abh-shelf.is-home.is-picks .abh-shelf-pick.is-picks-now > .abh-taste-actions::before,
+:is(.home, .abh-picks-page) main .abh-shelf.is-home.is-picks .abh-shelf-pick.is-picks-now > .abh-taste-actions::after,
+#abh-picks-modal .abh-shelf.is-home.is-picks .abh-shelf-pick.is-picks-now > .abh-taste-actions::after,
 .abh-conjure-shelf .abh-shelf.is-home.is-picks .abh-shelf-pick.is-picks-now > .abh-taste-actions::before,
 .abh-conjure-shelf .abh-shelf.is-home.is-picks .abh-shelf-pick.is-picks-now > .abh-taste-actions::after{
 	content:none;
 }
-.home main .abh-shelf.is-home.is-picks .abh-shelf-pick.is-picks-now > .abh-taste-actions .abh-icon-btn:hover,
-.home main .abh-shelf.is-home.is-picks .abh-shelf-pick.is-picks-now > .abh-taste-actions .abh-icon-btn:focus-visible,
-.home main .abh-shelf.is-home.is-picks .abh-shelf-pick.is-picks-now > .abh-taste-actions .abh-icon-btn:active,
+:is(.home, .abh-picks-page) main .abh-shelf.is-home.is-picks .abh-shelf-pick.is-picks-now > .abh-taste-actions .abh-icon-btn:hover,
+#abh-picks-modal .abh-shelf.is-home.is-picks .abh-shelf-pick.is-picks-now > .abh-taste-actions .abh-icon-btn:hover,
+:is(.home, .abh-picks-page) main .abh-shelf.is-home.is-picks .abh-shelf-pick.is-picks-now > .abh-taste-actions .abh-icon-btn:focus-visible,
+#abh-picks-modal .abh-shelf.is-home.is-picks .abh-shelf-pick.is-picks-now > .abh-taste-actions .abh-icon-btn:focus-visible,
+:is(.home, .abh-picks-page) main .abh-shelf.is-home.is-picks .abh-shelf-pick.is-picks-now > .abh-taste-actions .abh-icon-btn:active,
+#abh-picks-modal .abh-shelf.is-home.is-picks .abh-shelf-pick.is-picks-now > .abh-taste-actions .abh-icon-btn:active,
 .abh-conjure-shelf .abh-shelf.is-home.is-picks .abh-shelf-pick.is-picks-now > .abh-taste-actions .abh-icon-btn:hover,
 .abh-conjure-shelf .abh-shelf.is-home.is-picks .abh-shelf-pick.is-picks-now > .abh-taste-actions .abh-icon-btn:focus-visible,
 .abh-conjure-shelf .abh-shelf.is-home.is-picks .abh-shelf-pick.is-picks-now > .abh-taste-actions .abh-icon-btn:active{
-	background-color: #F4C15A !important;
-	color: #1a2a35 !important;
+	background:transparent !important;
+	color:#F4C15A !important;
 	transform:scale(1.08);
 	outline:none;
 }
-.home main .abh-shelf.is-home.is-picks .abh-shelf-pick.is-picks-now > .abh-taste-actions .abh-icon-btn.abh-icon-btn-active,
+:is(.home, .abh-picks-page) main .abh-shelf.is-home.is-picks .abh-shelf-pick.is-picks-now > .abh-taste-actions .abh-icon-btn.abh-icon-btn-active,
+#abh-picks-modal .abh-shelf.is-home.is-picks .abh-shelf-pick.is-picks-now > .abh-taste-actions .abh-icon-btn.abh-icon-btn-active,
 .abh-conjure-shelf .abh-shelf.is-home.is-picks .abh-shelf-pick.is-picks-now > .abh-taste-actions .abh-icon-btn.abh-icon-btn-active{
-	background-color: #F4C15A !important;
-	color: #1a2a35 !important;
+	background:transparent !important;
+	color:#F4C15A !important;
 }
-.home main .abh-shelf.is-home.is-picks .abh-shelf-pick.is-picks-now > .abh-taste-actions .abh-icon-btn.abh-icon-btn-active:hover,
-.home main .abh-shelf.is-home.is-picks .abh-shelf-pick.is-picks-now > .abh-taste-actions .abh-icon-btn.abh-icon-btn-active:focus-visible,
-.home main .abh-shelf.is-home.is-picks .abh-shelf-pick.is-picks-now > .abh-taste-actions .abh-icon-btn.abh-icon-btn-active:active,
+:is(.home, .abh-picks-page) main .abh-shelf.is-home.is-picks .abh-shelf-pick.is-picks-now > .abh-taste-actions .abh-icon-btn.abh-icon-btn-active:hover,
+#abh-picks-modal .abh-shelf.is-home.is-picks .abh-shelf-pick.is-picks-now > .abh-taste-actions .abh-icon-btn.abh-icon-btn-active:hover,
+:is(.home, .abh-picks-page) main .abh-shelf.is-home.is-picks .abh-shelf-pick.is-picks-now > .abh-taste-actions .abh-icon-btn.abh-icon-btn-active:focus-visible,
+#abh-picks-modal .abh-shelf.is-home.is-picks .abh-shelf-pick.is-picks-now > .abh-taste-actions .abh-icon-btn.abh-icon-btn-active:focus-visible,
+:is(.home, .abh-picks-page) main .abh-shelf.is-home.is-picks .abh-shelf-pick.is-picks-now > .abh-taste-actions .abh-icon-btn.abh-icon-btn-active:active,
+#abh-picks-modal .abh-shelf.is-home.is-picks .abh-shelf-pick.is-picks-now > .abh-taste-actions .abh-icon-btn.abh-icon-btn-active:active,
 .abh-conjure-shelf .abh-shelf.is-home.is-picks .abh-shelf-pick.is-picks-now > .abh-taste-actions .abh-icon-btn.abh-icon-btn-active:hover,
 .abh-conjure-shelf .abh-shelf.is-home.is-picks .abh-shelf-pick.is-picks-now > .abh-taste-actions .abh-icon-btn.abh-icon-btn-active:focus-visible,
 .abh-conjure-shelf .abh-shelf.is-home.is-picks .abh-shelf-pick.is-picks-now > .abh-taste-actions .abh-icon-btn.abh-icon-btn-active:active{
-	background-color: #FFE08A !important;
+	background:transparent !important;
+	color:#FFE08A !important;
 }
 .abh-shelf.is-picks:focus,
 .abh-shelf.is-picks:focus-visible{
@@ -2264,13 +2299,15 @@ html[data-abh-theme="dark"] .abh-shelf > h2.abh-front-section-label{
 }
 @media (max-width:900px){
 	.abh-shelf.is-picks{--abh-vhs-w:180px;--abh-vhs-h:270px;--abh-vhs-d:20px;}
-	.home main .abh-shelf.is-home.is-picks{--abh-vhs-w:200px;--abh-vhs-h:300px;--abh-picks-btn:32px;--abh-picks-btn-gap:4px;}
+	:is(.home, .abh-picks-page) main .abh-shelf.is-home.is-picks,
+	#abh-picks-modal .abh-shelf.is-home.is-picks{--abh-vhs-w:200px;--abh-vhs-h:300px;--abh-picks-btn:40px;--abh-picks-btn-gap:4px;}
 	.abh-shelf.is-home.is-picks .abh-shelf-home-rail{gap:8px 18px;}
 }
 @media (max-width:640px){
 	.abh-shelf:not(.is-header):not(.is-picks){--abh-vhs-w:90px;--abh-vhs-h:135px;--abh-vhs-d:18px;--abh-vhs-r:2.5px;}
 	.abh-shelf.is-picks{--abh-vhs-w:144px;--abh-vhs-h:216px;}
-	.home main .abh-shelf.is-home.is-picks{--abh-vhs-w:160px;--abh-vhs-h:240px;--abh-picks-btn:30px;--abh-picks-btn-gap:4px;}
+	:is(.home, .abh-picks-page) main .abh-shelf.is-home.is-picks,
+	#abh-picks-modal .abh-shelf.is-home.is-picks{--abh-vhs-w:160px;--abh-vhs-h:240px;--abh-picks-btn:36px;--abh-picks-btn-gap:4px;}
 	.abh-shelf:not(.is-header) .abh-shelf-row{gap:-12px;padding:28px 24px 0 40px;}
 	.abh-shelf.is-someday{overflow-x:auto;overflow-y:hidden;-webkit-overflow-scrolling:touch;scrollbar-width:none;max-width:100%;}
 	.abh-shelf.is-someday::-webkit-scrollbar{display:none;}
@@ -3169,17 +3206,19 @@ CSS;
       return;
     }
     var rr = rail.getBoundingClientRect();
-    var first = buttons[0].getBoundingClientRect();
-    var last = buttons[buttons.length - 1].getBoundingClientRect();
+    var icons = actions.querySelectorAll(".abh-library-action-svg");
+    var first = (icons[0] || buttons[0]).getBoundingClientRect();
+    var last = (icons[icons.length - 1] || buttons[buttons.length - 1]).getBoundingClientRect();
     var cs = getComputedStyle(rail);
     var borderLeft = parseFloat(cs.borderLeftWidth) || 0;
     var borderTop = parseFloat(cs.borderTopWidth) || 0;
-    var pad = 8;
-    var btnR = Math.max(8, Math.round(Math.min(first.width, first.height) / 2));
-    var w = Math.max(48, Math.round(last.right - first.left + pad * 2));
+    var pad = Math.max(2, Math.round(parseFloat(getComputedStyle(shelf).getPropertyValue("--abh-picks-bump-pad")) || 4));
+    var pull = Math.max(0, Math.round(parseFloat(getComputedStyle(shelf).getPropertyValue("--abh-picks-pair-pull")) || 0));
+    var btnR = Math.max(6, Math.round(Math.min(first.width, first.height) / 2));
+    var w = Math.max(48, Math.round(last.right - first.left + pad * 2 + pull * 2));
     var top = rr.bottom - 2;
     var h = Math.max(16, Math.round(last.bottom - top + pad));
-    var left = first.left - pad - rr.left - borderLeft;
+    var left = first.left - pad - pull - rr.left - borderLeft;
     bump.style.visibility = "visible";
     bump.style.left = left + "px";
     bump.style.top = (top - rr.top - borderTop) + "px";
@@ -3967,6 +4006,12 @@ CSS;
   window.addEventListener("scroll", function () {
     document.querySelectorAll(".abh-shelf.is-home.is-picks").forEach(layoutPicksBump);
   }, { passive: true });
+  var picksModal = document.getElementById("abh-picks-modal");
+  if (picksModal) {
+    picksModal.addEventListener("scroll", function () {
+      document.querySelectorAll("#abh-picks-modal .abh-shelf.is-home.is-picks").forEach(layoutPicksBump);
+    }, { passive: true });
+  }
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot);
   else boot();
 })();
@@ -4432,16 +4477,16 @@ function abh_shelf_markup( $context = 'page' ) {
 			}
 		}
 	}
-	$html .= '<div class="' . $wrap . '"' . $sort_attr . ( $show_picks && ! $is_picks_modal ? ' aria-labelledby="abh-front-picks-label"' : '' ) . ( $show_picks && $is_picks_modal ? ' aria-label="' . esc_attr__( 'Picks', 'abh' ) . '"' : '' ) . '>';
-	if ( $show_picks && ! $is_picks_modal ) {
+	$html .= '<div class="' . $wrap . '"' . $sort_attr . ( $show_picks ? ' aria-labelledby="abh-front-picks-label"' : '' ) . '>';
+	if ( $show_picks ) {
 		$html .= function_exists( 'abh_front_section_label_html' )
-			? abh_front_section_label_html( 'abh-front-picks-label', __( 'Picks', 'abh' ), '', false, 'picks' )
+			? abh_front_section_label_html( 'abh-front-picks-label', __( 'Picks', 'abh' ), '', false, 'picks', $is_picks_modal ? 'inactive' : '' )
 			: '<h2 id="abh-front-picks-label" class="abh-front-section-label">' . esc_html__( 'Picks', 'abh' ) . '</h2>';
 	}
 
 	if ( $is_home || $is_picks_modal ) {
 		$html .= '<div class="abh-shelf-home-rail">';
-		if ( $show_picks && $is_home && ! $is_picks_modal ) {
+		if ( $show_picks ) {
 			$html .= '<svg class="abh-picks-frame-bump" aria-hidden="true" focusable="false"><rect class="abh-picks-frame-bump-gap" x="1" y="0" height="2" fill="#1b2a34"></rect><path fill="none" stroke="rgba(201,140,40,.5)" stroke-width="1" stroke-linejoin="round"></path></svg>';
 		}
 	}
@@ -4467,7 +4512,8 @@ function abh_shelf_markup( $context = 'page' ) {
 			if ( ! is_user_logged_in() ) {
 				$html .= '<p class="abh-shelf-empty"><a href="' . esc_url( wp_login_url( $next_href ) ) . '">Sign in</a> to see Picks for me.</p>';
 			} else {
-				$html .= '<p class="abh-shelf-empty">No picks right now. Answer a few questions or open Picks for me.</p>';
+				$picks_url = function_exists( 'abh_taste_page_url' ) ? abh_taste_page_url() : home_url( '/picks/' );
+				$html .= '<p class="abh-shelf-empty">No picks right now. Answer a few questions or <a href="' . esc_url( $picks_url ) . '" data-abh-open-picks="1" aria-haspopup="dialog">open Picks for me</a>.</p>';
 			}
 		} else {
 			$html .= '<p class="abh-shelf-empty">Nothing in Next Up yet.</p>';
