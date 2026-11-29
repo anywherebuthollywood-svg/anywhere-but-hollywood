@@ -86,6 +86,9 @@ add_filter(
 			$parts['title'] = 'Your services';
 		} elseif ( function_exists( 'abh_library_is_treasure_filter' ) && abh_library_is_treasure_filter() ) {
 			$parts['title'] = 'Buried treasure';
+		} elseif ( function_exists( 'abh_library_is_unwatched_filter' ) && abh_library_is_unwatched_filter() && isset( $_GET['svc'] ) ) {
+			$who = function_exists( 'abh_library_someday_svc_name' ) ? abh_library_someday_svc_name( function_exists( 'abh_library_stream_svc_id' ) ? abh_library_stream_svc_id() : 0 ) : '';
+			$parts['title'] = $who !== '' ? sprintf( 'Someday on %s', $who ) : 'Someday Stack';
 		} else {
 			$parts['title'] = 'My Movies';
 		}
@@ -238,7 +241,7 @@ function abh_library_listing_url( $view = null ) {
 	$on_library = function_exists( 'abh_library_pages' ) && is_page( abh_library_pages() );
 	$args       = array();
 	if ( $on_library ) {
-		foreach ( array( 'sort', 'watched', 'unwatched', 'loved', 'treasure', 'streaming', 'list', 'avail' ) as $key ) {
+		foreach ( array( 'sort', 'watched', 'unwatched', 'loved', 'treasure', 'streaming', 'list', 'avail', 'svc' ) as $key ) {
 			if ( isset( $_GET[ $key ] ) && $_GET[ $key ] !== '' ) {
 				$args[ $key ] = sanitize_text_field( wp_unslash( $_GET[ $key ] ) );
 			}
@@ -490,7 +493,7 @@ function abh_library_someday_avail_url( $avail, $toggle_only = false ) {
 	$avail   = sanitize_key( (string) $avail );
 	$options = function_exists( 'abh_library_someday_avail_options' ) ? abh_library_someday_avail_options() : array();
 	$args    = array();
-	foreach ( array( 'unwatched', 'sort', 'q' ) as $key ) {
+	foreach ( array( 'unwatched', 'sort', 'q', 'svc' ) as $key ) {
 		if ( isset( $_GET[ $key ] ) && $_GET[ $key ] !== '' ) {
 			$args[ $key ] = sanitize_text_field( wp_unslash( $_GET[ $key ] ) );
 		}
@@ -831,6 +834,77 @@ function abh_library_stream_svc_id() {
 }
 }
 
+if ( ! function_exists( 'abh_library_someday_svc_url' ) ) {
+function abh_library_someday_svc_url( $svc = 0 ) {
+	$svc = (int) $svc;
+	$url = function_exists( 'abh_library_full_list_url' )
+		? abh_library_full_list_url( 'unwatched' )
+		: add_query_arg( array( 'unwatched' => '1', 'sort' => 'recent' ), abh_library_desk_url() );
+	if ( $svc < 1 ) {
+		return $url;
+	}
+	return add_query_arg(
+		array(
+			'svc'  => (string) $svc,
+			'sort' => 'alpha-a-z',
+		),
+		$url
+	);
+}
+}
+
+if ( ! function_exists( 'abh_library_someday_svc_name' ) ) {
+function abh_library_someday_svc_name( $svc = 0 ) {
+	$svc = (int) $svc;
+	if ( $svc < 1 ) {
+		return '';
+	}
+	$rows = function_exists( 'abh_providers_by_ids' ) ? abh_providers_by_ids( array( $svc ) ) : array();
+	$name = isset( $rows[ $svc ]['provider_name'] ) ? trim( (string) $rows[ $svc ]['provider_name'] ) : '';
+	if ( $name === '' ) {
+		return '';
+	}
+	$short = function_exists( 'abh_watch_provider_short_name' ) ? abh_watch_provider_short_name( $name ) : $name;
+	return $short !== '' ? $short : $name;
+}
+}
+
+if ( ! function_exists( 'abh_library_someday_svc_markup' ) ) {
+function abh_library_someday_svc_markup() {
+	if ( ! function_exists( 'abh_library_is_unwatched_filter' ) || ! abh_library_is_unwatched_filter() ) {
+		return '';
+	}
+	if ( ! isset( $_GET['svc'] ) ) {
+		return '';
+	}
+	$ids = function_exists( 'abh_library_stream_svc_ids' ) ? abh_library_stream_svc_ids() : array();
+	if ( ! $ids ) {
+		return '';
+	}
+	$names = array();
+	foreach ( $ids as $id ) {
+		$name = function_exists( 'abh_library_someday_svc_name' ) ? abh_library_someday_svc_name( $id ) : '';
+		if ( $name !== '' ) {
+			$names[] = $name;
+		}
+	}
+	$who = $names ? ( function_exists( 'abh_member_stream_list_phrase' ) ? abh_member_stream_list_phrase( $names ) : implode( ', ', $names ) ) : '';
+	if ( $who === '' ) {
+		return '';
+	}
+	$label = sprintf(
+		/* translators: %s: streaming service name(s) */
+		__( 'Someday on %s', 'abh' ),
+		$who
+	);
+	$html  = '<p class="abh-someday-svc">';
+	$html .= '<span class="abh-someday-svc-label">' . esc_html( $label ) . '</span>';
+	$html .= ' <a class="abh-someday-svc-clear" href="' . esc_url( function_exists( 'abh_library_someday_url' ) ? abh_library_someday_url() : abh_library_full_list_url( 'unwatched' ) ) . '">' . esc_html__( 'All Someday', 'abh' ) . '</a>';
+	$html .= '</p>';
+	return $html;
+}
+}
+
 if ( ! function_exists( 'abh_library_treasure_url' ) ) {
 function abh_library_treasure_url() {
 	return function_exists( 'abh_library_full_list_url' )
@@ -921,8 +995,6 @@ function abh_saw_tv_icon_html() {
 	$open  = function_exists( 'abh_library_action_icon' ) ? abh_library_action_icon( 'eye' ) : '';
 	$shut  = function_exists( 'abh_library_action_icon' ) ? abh_library_action_icon( 'eye-shut' ) : '';
 	$html  = '<span class="abh-saw-tv-icon" aria-hidden="true">';
-	$html .= '<span class="abh-saw-tv-ant abh-saw-tv-ant-l"></span>';
-	$html .= '<span class="abh-saw-tv-ant abh-saw-tv-ant-r"></span>';
 	$html .= '<span class="abh-saw-tv-body"><span class="abh-saw-tv-screen">';
 	$html .= '<span class="abh-saw-tv-eye abh-saw-tv-eye-open">' . $open . '</span>';
 	$html .= '<span class="abh-saw-tv-eye abh-saw-tv-eye-shut">' . $shut . '</span>';
@@ -1639,6 +1711,12 @@ function abh_library_query_filters() {
 	if ( abh_library_is_viewings_view() && function_exists( 'abh_library_requested_calendar_month' ) ) {
 		$month = abh_library_requested_calendar_month();
 	}
+	$svc = array();
+	if ( function_exists( 'abh_library_is_streaming_filter' ) && abh_library_is_streaming_filter() ) {
+		$svc = function_exists( 'abh_library_stream_svc_ids' ) ? abh_library_stream_svc_ids() : array();
+	} elseif ( isset( $_GET['svc'] ) && function_exists( 'abh_library_stream_svc_ids' ) ) {
+		$svc = abh_library_stream_svc_ids();
+	}
 	return array(
 		'user_id'  => get_current_user_id(),
 		'q'        => abh_library_is_viewings_view() ? '' : abh_library_search_query(),
@@ -1648,7 +1726,7 @@ function abh_library_query_filters() {
 		'page'      => abh_library_is_viewings_view() ? 1 : max( 1, $page ),
 		'per_page'  => abh_library_is_viewings_view() ? 1000 : 36,
 		'exclusive' => function_exists( 'abh_library_is_stream_exclusive' ) && abh_library_is_stream_exclusive(),
-		'svc'       => function_exists( 'abh_library_stream_svc_ids' ) ? abh_library_stream_svc_ids() : array(),
+		'svc'       => $svc,
 		'avail'     => function_exists( 'abh_library_someday_avail' ) ? abh_library_someday_avail() : array(),
 	);
 }
@@ -3963,6 +4041,13 @@ function abh_library_empty_markup() {
 		return '<p class="library-search-empty library-empty-guide">No watched films yet. Open a film and tap “I watched this.”</p>';
 	}
 	if ( function_exists( 'abh_library_is_unwatched_filter' ) && abh_library_is_unwatched_filter() ) {
+		if ( isset( $_GET['svc'] ) ) {
+			$who = function_exists( 'abh_library_someday_svc_name' ) ? abh_library_someday_svc_name( abh_library_stream_svc_id() ) : '';
+			if ( $who !== '' ) {
+				return '<p class="library-search-empty library-empty-guide">' . esc_html( sprintf( __( 'Nothing in your Someday Stack is listed on %s right now.', 'abh' ), $who ) ) . '</p>';
+			}
+			return '<p class="library-search-empty library-empty-guide">' . esc_html__( 'Nothing in your Someday Stack is listed on that service right now.', 'abh' ) . '</p>';
+		}
 		$avail = function_exists( 'abh_library_someday_avail' ) ? abh_library_someday_avail() : array();
 		if ( ! is_array( $avail ) ) {
 			$avail = function_exists( 'abh_library_someday_avail_parse' ) ? abh_library_someday_avail_parse( $avail ) : array();
@@ -4081,23 +4166,13 @@ function abh_library_tile_hover_actions_markup( $row ) {
 		$queued,
 		' data-entry-id="' . esc_attr( $eid ) . '" data-tmdb="' . esc_attr( $tmdb ) . '" data-queued="' . ( $queued ? '0' : '1' ) . '"'
 	);
-	if ( $watched ) {
-		$html .= abh_journal_icon_button(
-			'abh-icon-btn abh-mystuff-remove',
-			__( 'Saw it', 'abh' ),
-			'eye',
-			true,
-			' data-entry-id="' . esc_attr( $eid ) . '" data-unwatch="1" data-confirm-delete="1"'
-		);
-	} else {
-		$html .= abh_journal_icon_button(
-			'abh-icon-btn abh-mystuff-mark-watch',
-			__( 'Saw it', 'abh' ),
-			'eye',
-			false,
-			' data-entry-id="' . esc_attr( $eid ) . '" data-tmdb="' . esc_attr( $tmdb ) . '" data-watched="1"'
-		);
-	}
+	$html .= abh_journal_icon_button(
+		'abh-icon-btn abh-mystuff-mark-watch',
+		__( 'Saw it', 'abh' ),
+		'eye',
+		$watched,
+		' data-entry-id="' . esc_attr( $eid ) . '" data-tmdb="' . esc_attr( $tmdb ) . '" data-watched="' . ( $watched ? '0' : '1' ) . '"' . ( $watched ? ' data-queued="0"' : '' )
+	);
 	$html .= abh_journal_icon_button(
 		'abh-icon-btn abh-heart-watched',
 		__( 'Saw it, loved it!', 'abh' ),
@@ -4425,7 +4500,7 @@ function abh_library_tile_markup( $row, $args = array() ) {
 				__( 'Saw it', 'abh' ),
 				'eye',
 				$w_on,
-				' data-entry-id="' . esc_attr( $eid ) . '" data-tmdb="' . esc_attr( $tmdb ) . '" data-watched="' . ( $w_on ? '0' : '1' ) . '"' . ( $someday ? ' data-from-someday="1"' : '' )
+				' data-entry-id="' . esc_attr( $eid ) . '" data-tmdb="' . esc_attr( $tmdb ) . '" data-watched="' . ( $w_on ? '0' : '1' ) . '"' . ( $w_on ? ' data-queued="0"' : '' ) . ( $someday ? ' data-from-someday="1"' : '' )
 			);
 			$loved    = function_exists( 'abh_library_row_loved' ) && abh_library_row_loved( $row );
 			$actions .= abh_journal_icon_button(
@@ -6704,6 +6779,10 @@ add_action(
 		$css .= '.controls-bar .library-shelf-switch .library-shelf-opt.is-current,.controls-bar .library-shelf-switch .library-shelf-opt[aria-current="true"],.controls-bar .library-shelf-switch .library-shelf-loved[aria-checked="true"]{color:#182533!important;background:#F4C15A!important;}';
 		$css .= '.controls-bar .library-shelf-switch .library-shelf-opt.is-current:hover,.controls-bar .library-shelf-switch .library-shelf-opt.is-current:focus,.controls-bar .library-shelf-switch .library-shelf-opt[aria-current="true"]:hover,.controls-bar .library-shelf-switch .library-shelf-opt[aria-current="true"]:focus,.controls-bar .library-shelf-switch .library-shelf-loved[aria-checked="true"]:hover,.controls-bar .library-shelf-switch .library-shelf-loved[aria-checked="true"]:focus{color:#182533!important;background:#F4C15A!important;}';
 		$css .= function_exists( 'abh_library_loop_head_css' ) ? abh_library_loop_head_css() : '';
+		$css .= '.abh-someday-svc{display:flex;flex-wrap:wrap;align-items:baseline;gap:.45rem .7rem;width:100%;margin:.15rem 0 .55rem;color:#eef4f8;}';
+		$css .= '.abh-someday-svc-label{font-size:.92rem;font-weight:700;line-height:1.3;}';
+		$css .= '.abh-someday-svc-clear,html[data-abh-theme="dark"] .entry-content a.abh-someday-svc-clear{color:#F4C15A!important;font-size:.78rem;font-weight:700;text-decoration:none!important;}';
+		$css .= '.abh-someday-svc-clear:hover,.abh-someday-svc-clear:focus{text-decoration:underline!important;}';
 		$css .= '.library-avail-switch{position:relative;display:inline-flex!important;flex:1 1 auto;flex-wrap:wrap;align-items:center;gap:2px;min-width:0;max-width:100%;margin:0 8px 0 0;padding:3px;border:1px solid #3d5563;border-radius:999px;background:#162129;box-sizing:border-box;overflow:visible;}';
 		$css .= '.library-avail-switch .library-avail-opt{display:inline-flex!important;flex:0 0 auto;align-items:center;justify-content:center;gap:6px;height:32px;margin:0;padding:0 10px!important;border-radius:999px;background:transparent!important;color:#9aafbb!important;font-size:.78rem!important;font-weight:700!important;line-height:1;text-decoration:none!important;white-space:nowrap;overflow:visible;}';
 		$css .= '.library-avail-switch .library-avail-main,html[data-abh-theme="dark"] .entry-content .library-avail-switch a.library-avail-main,html[data-abh-theme="dark"] .entry-content .library-avail-switch a.library-avail-main:visited,html[data-abh-theme="dark"] .entry-content .library-avail-switch a.library-avail-main:hover,html[data-abh-theme="dark"] .entry-content .library-avail-switch a.library-avail-main:focus{position:relative;display:inline-flex;flex:0 0 auto;align-items:center;gap:6px;height:32px;color:inherit!important;font:inherit;text-decoration:none!important;}';
@@ -7098,9 +7177,17 @@ add_action(
         loved: !!(tile && tile.getAttribute("data-loved") === "1")
       };
     };
+    if (!window.abhConfirmWatchedToSomeday) {
+      window.abhConfirmWatchedToSomeday = function () {
+        return window.confirm("Move this film to Someday? This will delete its watch records.");
+      };
+    }
     window.abhConfirmShelfMove = function (from, to) {
       if (!from || !from.inLibrary) return true;
       if (from.watched && to.queued) return true;
+      if (from.watched && !to.watched && !to.queued) {
+        return window.abhConfirmWatchedToSomeday();
+      }
       function label(state) {
         if (state.watched) return "Watched";
         if (state.queued) return "Next Up";
@@ -7327,7 +7414,7 @@ add_action(
           e.preventDefault();
           e.stopPropagation();
           if (remove.disabled) return;
-          if (remove.getAttribute("data-confirm-delete") === "1" && !window.confirm("Remove this movie from your library?")) return;
+          if (remove.getAttribute("data-confirm-delete") === "1" && !(remove.getAttribute("data-unwatch") === "1" ? window.abhConfirmWatchedToSomeday() : window.confirm("Remove this movie from your library?"))) return;
           remove.disabled = true;
           var rm = new URLSearchParams();
           rm.set("action", "abh_remove_from_library");
@@ -7788,7 +7875,7 @@ add_action(
         hoverBody.set("tmdb_id", hoverBtn.getAttribute("data-tmdb") || "");
         if (hoverBtn.hasAttribute("data-queued")) hoverBody.set("queued", hoverBtn.getAttribute("data-queued") || "0");
       } else if (hoverBtn.classList.contains("abh-mystuff-remove")) {
-        if (hoverBtn.getAttribute("data-confirm-delete") === "1" && !window.confirm("Remove this movie from your library?")) return;
+        if (hoverBtn.getAttribute("data-confirm-delete") === "1" && !(hoverBtn.getAttribute("data-unwatch") === "1" ? window.abhConfirmWatchedToSomeday() : window.confirm("Remove this movie from your library?"))) return;
         hoverBody.set("action", "abh_remove_from_library");
         hoverBody.set("entry_id", hoverBtn.getAttribute("data-entry-id") || "");
         if (hoverBtn.getAttribute("data-unqueue") === "1") hoverBody.set("unqueue", "1");
@@ -7801,6 +7888,10 @@ add_action(
           if (hoverBtn.hasAttribute("data-queued")) toM.queued = hoverBtn.getAttribute("data-queued") === "1";
           toM.watched = hoverBtn.getAttribute("data-watched") !== "0";
           if (toM.watched) toM.queued = false;
+          else {
+            toM.queued = false;
+            toM.loved = false;
+          }
           if (!window.abhConfirmShelfMove(fromM, toM)) return;
         }
         hoverBody.set("action", "abh_library_mark_watch");
@@ -7976,7 +8067,7 @@ add_action(
       e.preventDefault();
       e.stopPropagation();
       if (remove.disabled) return;
-      if (remove.getAttribute("data-confirm-delete") === "1" && !window.confirm("Remove this movie from your library?")) return;
+      if (remove.getAttribute("data-confirm-delete") === "1" && !(remove.getAttribute("data-unwatch") === "1" ? window.abhConfirmWatchedToSomeday() : window.confirm("Remove this movie from your library?"))) return;
       remove.disabled = true;
       var body = new URLSearchParams();
       body.set("action", "abh_remove_from_library");
@@ -8153,6 +8244,9 @@ add_filter( "the_content", function ( $content ) {
 		}
 		if ( function_exists( 'abh_library_someday_avail_markup' ) ) {
 			$toolbar .= abh_library_someday_avail_markup();
+		}
+		if ( function_exists( 'abh_library_someday_svc_markup' ) ) {
+			$toolbar .= abh_library_someday_svc_markup();
 		}
 		if ( ! $is_saved_list ) {
 		$sort_options = function_exists( 'abh_library_grid_sort_options' )

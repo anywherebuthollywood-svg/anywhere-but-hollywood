@@ -262,17 +262,31 @@ function abh_member_stream_logos_markup( $offers ) {
 			$short = function_exists( 'abh_watch_provider_short_name' ) ? abh_watch_provider_short_name( $name ) : $name;
 		}
 		$label = $short !== '' ? $short : $name;
-		$html .= '<span class="abh-shelf-mine-chip" title="' . esc_attr( $name ) . '" data-svc="' . esc_attr( (string) $id ) . '">';
+		$href  = function_exists( 'abh_library_someday_svc_url' ) ? abh_library_someday_svc_url( $id ) : '';
+		if ( $href === '' && function_exists( 'abh_provider_signup_url' ) ) {
+			$href = abh_provider_signup_url( $id, function_exists( 'abh_visitor_country' ) ? abh_visitor_country() : '' );
+		}
+		$tip   = sprintf(
+			/* translators: %s: streaming service name */
+			__( 'Someday on %s', 'abh' ),
+			$name
+		);
+		$attr  = ' class="abh-shelf-mine-chip" title="' . esc_attr( $tip ) . '" data-svc="' . esc_attr( (string) $id ) . '"';
+		if ( $href !== '' ) {
+			$html .= '<a' . $attr . ' href="' . esc_url( $href ) . '">';
+		} else {
+			$html .= '<span' . $attr . '>';
+		}
 		if ( $logo !== '' ) {
 			$html .= '<img class="abh-shelf-mine-logo" src="' . esc_url( $logo ) . '" alt="" width="12" height="12" loading="lazy" />';
 		}
 		$html .= '<span class="abh-shelf-mine-name">' . esc_html( $label ) . '</span>';
-		$html .= '</span>';
+		$html .= $href !== '' ? '</a>' : '</span>';
 	}
 	if ( $html === '' ) {
 		return '';
 	}
-	return '<span class="abh-shelf-mine" aria-hidden="true">' . $html . '</span>';
+	return '<span class="abh-shelf-mine">' . $html . '</span>';
 }
 
 function abh_member_services_catalog( $country = '', $selected = array() ) {

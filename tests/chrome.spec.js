@@ -202,14 +202,14 @@ test.describe('header chrome as a member', { tag: '@local' }, () => {
     await expect(invite.locator('.header-library-invite-stack .abh-stack-info')).toHaveCount(0);
     await expect(invite.locator('.header-library-invite-nextup')).toHaveCount(0);
     await expect(page.locator('.abh-top-bar-nextup #abh-nextup-dock')).toHaveCount(1);
-    await expect(invite.locator('.header-library-invite-conjure #abh-conjure-dock .abh-conjure-dock-mark')).toBeVisible();
-    await expect(invite.locator('#abh-conjure-dock .abh-conjure-dock-count')).toHaveCount(0);
-    await expect(invite.locator('#abh-conjure-dock .abh-conjure-dock-mark .abh-conjure-wand-rest')).toBeVisible();
-    await expect(invite.locator('.header-library-invite-sawit')).toHaveCount(0);
-    await expect(page.locator('.abh-top-bar-sawit .header-library-invite-sawit')).toBeVisible();
-    await expect(page.locator('.abh-top-bar-sawit .header-library-invite-sawit')).toHaveAttribute('href', /watched=1/);
-    await expect(page.locator('.abh-top-bar-sawit .abh-saw-tv-icon')).toBeVisible();
-    await expect(page.locator('.abh-top-bar-sawit .header-library-invite-sawit-count')).toBeVisible();
+    await expect(page.locator('.abh-top-bar-conjure #abh-conjure-dock .abh-conjure-dock-mark')).toBeVisible();
+    await expect(page.locator('#abh-conjure-dock .abh-conjure-dock-count')).toHaveCount(0);
+    await expect(page.locator('.abh-top-bar-conjure #abh-conjure-dock .abh-conjure-dock-mark .abh-conjure-wand-rest')).toBeVisible();
+    await expect(page.locator('.abh-top-bar-sawit')).toHaveCount(0);
+    await expect(invite.locator('.header-library-invite-sawit')).toBeVisible();
+    await expect(invite.locator('.header-library-invite-sawit')).toHaveAttribute('href', /watched=1/);
+    await expect(invite.locator('.abh-saw-tv-icon')).toBeVisible();
+    await expect(invite.locator('.header-library-invite-sawit-count')).toBeVisible();
     const nextUpDock = page.locator('.abh-top-bar-nextup #abh-nextup-dock');
     await expect(nextUpDock.locator('.abh-nextup-dock-posters > *')).toHaveCount(4);
     await expect(nextUpDock.locator('.abh-dock-caption')).toHaveCount(0);
@@ -248,16 +248,14 @@ test.describe('header chrome as a member', { tag: '@local' }, () => {
     expect(layout.wordmark.left).toBeGreaterThanOrEqual(layout.loop.left - 4);
     expect(layout.stack.left).toBeGreaterThanOrEqual(layout.invite.left - 4);
     expect(layout.stack.right).toBeLessThanOrEqual(layout.search.left + 8);
-    expect(layout.conjure.left).toBeGreaterThanOrEqual(layout.search.right - 8);
-    expect(layout.conjure.right).toBeLessThanOrEqual(layout.invite.right + 8);
-    expect(Math.abs((layout.stack.right - layout.stack.left) - (layout.conjure.right - layout.conjure.left))).toBeLessThan(2);
-    expect(Math.abs((layout.stack.left - layout.invite.left) - (layout.invite.right - layout.conjure.right))).toBeLessThan(3);
-    expect(layout.conjure.top).toBeGreaterThanOrEqual(layout.invite.top - 8);
-    expect(layout.conjure.bottom).toBeLessThanOrEqual(layout.invite.bottom + 8);
-    expect(layout.sawit.top).toBeGreaterThanOrEqual(layout.loop.top - 8);
-    expect(layout.sawit.bottom).toBeLessThanOrEqual(layout.loop.bottom + 8);
-    expect(layout.sawit.left).toBeGreaterThanOrEqual(layout.nextup.right - 8);
-    expect(layout.sawit.right).toBeLessThanOrEqual(layout.account.left + 8);
+    expect(layout.sawit.left).toBeGreaterThanOrEqual(layout.search.right - 8);
+    expect(layout.sawit.right).toBeLessThanOrEqual(layout.invite.right + 8);
+    expect(layout.sawit.top).toBeGreaterThanOrEqual(layout.invite.top - 8);
+    expect(layout.sawit.bottom).toBeLessThanOrEqual(layout.invite.bottom + 8);
+    expect(layout.conjure.top).toBeGreaterThanOrEqual(layout.loop.top - 8);
+    expect(layout.conjure.bottom).toBeLessThanOrEqual(layout.loop.bottom + 8);
+    expect(layout.conjure.right).toBeLessThanOrEqual(layout.nextup.left + 8);
+    expect(layout.nextup.right).toBeLessThanOrEqual(layout.account.left + 8);
     expect(layout.nextup.top).toBeGreaterThanOrEqual(layout.loop.top - 8);
     expect(layout.nextup.bottom).toBeLessThanOrEqual(layout.loop.bottom + 8);
     if (!mobileNav(page)) {
@@ -431,7 +429,7 @@ test.describe('header chrome as a member', { tag: '@local' }, () => {
   test('clicking Conjure sparkles the mark', async ({ page }) => {
     await signIn(page, MEMBER);
     await page.goto('/');
-    const dock = page.locator('.header-library-invite #abh-conjure-dock');
+    const dock = page.locator('.abh-top-bar-conjure #abh-conjure-dock');
     await expect(dock.locator('.abh-conjure-wand-rest')).toBeVisible();
     await expect(dock.locator('.abh-conjure-wand-cast')).toBeAttached();
     await dock.locator('.abh-conjure-dock-open').click();
@@ -442,7 +440,7 @@ test.describe('header chrome as a member', { tag: '@local' }, () => {
   test('adding to the Someday Stack sparkles the Conjure mark', async ({ page }) => {
     await signIn(page, MEMBER);
     await page.goto('/');
-    const dock = page.locator('.header-library-invite #abh-conjure-dock');
+    const dock = page.locator('.abh-top-bar-conjure #abh-conjure-dock');
     await expect(dock).toBeVisible();
     await expect(dock.locator('.abh-conjure-dock-mark .abh-conjure-wand-rest')).toBeVisible();
     const n = Number(await dock.getAttribute('data-stack')) || 0;
@@ -453,7 +451,7 @@ test.describe('header chrome as a member', { tag: '@local' }, () => {
   test('adding a watched film blinks the Saw it eye', async ({ page }) => {
     await signIn(page, MEMBER);
     await page.goto('/');
-    const saw = page.locator('.abh-top-bar-sawit .header-library-invite-sawit');
+    const saw = page.locator('.header-library-invite-sawit-wrap .header-library-invite-sawit');
     await expect(saw.locator('.abh-saw-tv-eye-open')).toBeVisible();
     await expect(saw.locator('.abh-saw-tv-eye-shut')).toBeAttached();
     const n = Number(await saw.getAttribute('data-count')) || 0;
@@ -465,7 +463,7 @@ test.describe('header chrome as a member', { tag: '@local' }, () => {
   test('Someday on a movie page sparkles the Conjure mark', async ({ page }) => {
     await signIn(page, MEMBER);
     await openWriteup(page);
-    const dock = page.locator('.header-library-invite #abh-conjure-dock');
+    const dock = page.locator('.abh-top-bar-conjure #abh-conjure-dock');
     await expect(dock).toBeVisible();
     const someday = page.locator('.movie-page-hero-journal-place').getByRole('button', { name: 'Someday', exact: true });
     await someday.click();
@@ -749,10 +747,10 @@ test.describe('header chrome as a member', { tag: '@local' }, () => {
     await page.goto('/');
     const bar = page.locator('.navigation-outer-wrapper');
     const box = page.locator('.header-library-invite');
-    const conjure = page.locator('#abh-conjure-dock');
+    const sawit = page.locator('.header-library-invite-sawit-wrap .header-library-invite-sawit');
     const topBar = page.locator('.abh-top-bar');
     await expect(box).toBeVisible();
-    await expect(conjure).toBeVisible();
+    await expect(sawit).toBeVisible();
     await expect.poll(async () => bar.evaluate((el) => getComputedStyle(el).position)).toBe('sticky');
     await page.evaluate(() => window.scrollTo(0, 800));
     await expect.poll(async () => topBar.evaluate((el) => el.getBoundingClientRect().bottom)).toBeLessThanOrEqual(0);
@@ -760,8 +758,8 @@ test.describe('header chrome as a member', { tag: '@local' }, () => {
     await expect.poll(async () => box.evaluate((el) => el.getBoundingClientRect().top)).toBeLessThan(12);
     await expect(bar).toHaveClass(/is-stuck/);
     await expect(box).toBeVisible();
-    await expect(conjure).toBeVisible();
-    await expect.poll(async () => conjure.evaluate((el) => el.getBoundingClientRect().top)).toBeLessThan(80);
+    await expect(sawit).toBeVisible();
+    await expect.poll(async () => sawit.evaluate((el) => el.getBoundingClientRect().top)).toBeLessThan(80);
     await page.evaluate(() => window.scrollTo(0, 0));
   });
 

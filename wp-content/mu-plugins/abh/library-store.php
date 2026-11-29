@@ -1557,17 +1557,16 @@ function abh_library_leave_watched( $id, $user_id = 0 ) {
 	if ( ! $row ) {
 		return new WP_Error( 'abh_not_found', 'Not found.' );
 	}
-	if ( function_exists( 'abh_library_row_queued' ) && abh_library_row_queued( $row ) ) {
-		return abh_library_save(
-			(int) $row['user_id'],
-			array(
-				'tmdb_id'  => $row['tmdb_id'],
-				'watched'  => 0,
-				'viewings' => array(),
-			)
-		);
-	}
-	return abh_library_delete_row( (int) $row['id'], $user_id );
+	return abh_library_save(
+		(int) $row['user_id'],
+		array(
+			'tmdb_id'  => $row['tmdb_id'],
+			'watched'  => 0,
+			'queued'   => 0,
+			'loved'    => 0,
+			'viewings' => array(),
+		)
+	);
 }
 
 function abh_library_unqueue( $id, $user_id = 0 ) {
@@ -2043,6 +2042,59 @@ function abh_library_sql_avail_clauses( $avail, &$where, &$vals ) {
 	}
 }
 
+/**
+ * Limit a library query to films currently listed on these providers at home.
+ *
+ * @param int[] $svcs
+ * @param string[] $where
+ * @param array $vals
+ * @param string[] $types
+ */
+function abh_library_sql_svc_exists( $svcs, &$where, &$vals, $types = array() ) {
+	if ( ! function_exists( 'abh_offers_table' ) || ! function_exists( 'abh_offers_table_ready' ) || ! abh_offers_table_ready() ) {
+		return;
+	}
+	$ids = array();
+	foreach ( (array) $svcs as $id ) {
+		$id = (int) $id;
+		if ( $id > 0 ) {
+			$ids[ $id ] = $id;
+		}
+	}
+	$ids = array_values( $ids );
+	if ( ! $ids ) {
+		return;
+	}
+	$allowed = array( 'flatrate', 'free', 'ads', 'rent', 'buy' );
+	$types   = array_values( array_intersect( $allowed, array_map( 'sanitize_key', (array) $types ) ) );
+	if ( ! $types ) {
+		$types = function_exists( 'abh_member_stream_watch_types' ) ? abh_member_stream_watch_types() : $allowed;
+		$types = array_values( array_intersect( $allowed, array_map( 'sanitize_key', (array) $types ) ) );
+	}
+	if ( ! $types ) {
+		$types = $allowed;
+	}
+	$home = function_exists( 'abh_visitor_country' ) ? abh_visitor_country() : 'US';
+	if ( strlen( (string) $home ) !== 2 ) {
+		$home = 'US';
+	}
+	$offers  = abh_offers_table();
+	$svc_in  = implode( ',', array_fill( 0, count( $ids ), '%d' ) );
+	$type_in = implode( ',', array_fill( 0, count( $types ), '%s' ) );
+	$where[] = "EXISTS (
+		SELECT 1 FROM {$offers} o
+		WHERE o.tmdb_id = l.tmdb_id AND o.gone = 0 AND o.source = 'tmdb'
+			AND o.country = %s AND o.provider_id IN ({$svc_in}) AND o.offer_type IN ({$type_in})
+	)";
+	$vals[] = $home;
+	foreach ( $ids as $id ) {
+		$vals[] = $id;
+	}
+	foreach ( $types as $type ) {
+		$vals[] = $type;
+	}
+}
+
 function abh_library_query( $args = array() ) {
 	global $wpdb;
 	$empty = array(
@@ -2164,6 +2216,22 @@ function abh_library_query( $args = array() ) {
 		}
 	} elseif ( $args['watched'] === 'treasure' ) {
 		abh_library_sql_hunt_clauses( $where, $vals );
+	}
+	if ( ( $args['watched'] === 'unwatched' || $args['watched'] === '0' ) && ! empty( $args['svc'] ) && function_exists( 'abh_library_sql_svc_exists' ) ) {
+		$someday_svcs = array();
+		$raw          = $args['svc'];
+		if ( ! is_array( $raw ) ) {
+			$raw = preg_split( '/[,\s]+/', (string) $raw );
+		}
+		foreach ( (array) $raw as $id ) {
+			$id = (int) $id;
+			if ( $id > 0 ) {
+				$someday_svcs[ $id ] = $id;
+			}
+		}
+		if ( $someday_svcs ) {
+			abh_library_sql_svc_exists( array_values( $someday_svcs ), $where, $vals );
+		}
 	}
 	if ( ! empty( $args['avail'] ) && ( $args['watched'] === 'unwatched' || $args['watched'] === '0' ) ) {
 		abh_library_sql_avail_clauses( $args['avail'], $where, $vals );

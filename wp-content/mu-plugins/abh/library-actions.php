@@ -825,13 +825,19 @@ add_action(
 		);
 		if ( $watched ) {
 			$payload['queued'] = 0;
-		} elseif ( isset( $_POST['queued'] ) ) {
-			$payload['queued'] = (string) wp_unslash( $_POST['queued'] ) === '1' ? 1 : 0;
+		} else {
+			$payload['loved']    = 0;
+			$payload['viewings'] = array();
+			if ( isset( $_POST['queued'] ) ) {
+				$payload['queued'] = (string) wp_unslash( $_POST['queued'] ) === '1' ? 1 : 0;
+			} else {
+				$payload['queued'] = 0;
+			}
 		}
 		if ( ! $watched && isset( $_POST['clear_journal'] ) && (string) wp_unslash( $_POST['clear_journal'] ) === '1' ) {
-			$payload['notes']   = '';
-			$payload['rating']  = null;
-			$payload['loved']   = 0;
+			$payload['notes']    = '';
+			$payload['rating']   = null;
+			$payload['loved']    = 0;
 			$payload['viewings'] = array();
 		}
 		$saved = abh_library_save( $user_id, $payload );
@@ -4364,9 +4370,17 @@ document.addEventListener("DOMContentLoaded", function () {
       loved: !!(tile && tile.getAttribute("data-loved") === "1")
     };
   };
+  if (!window.abhConfirmWatchedToSomeday) {
+    window.abhConfirmWatchedToSomeday = function () {
+      return window.confirm("Move this film to Someday? This will delete its watch records.");
+    };
+  }
   window.abhConfirmShelfMove = function (from, to) {
     if (!from || !from.inLibrary) return true;
     if (from.watched && to.queued) return true;
+    if (from.watched && !to.watched && !to.queued) {
+      return window.abhConfirmWatchedToSomeday();
+    }
     function label(state) {
       if (state.watched) return "Watched";
       if (state.queued) return "Next Up";
@@ -6671,7 +6685,7 @@ document.addEventListener("DOMContentLoaded", function () {
         catalogBody.set("tmdb_id", catalogBtn.getAttribute("data-tmdb") || "");
         if (catalogBtn.hasAttribute("data-queued")) catalogBody.set("queued", catalogBtn.getAttribute("data-queued") || "0");
       } else if (catalogBtn.classList.contains("abh-mystuff-remove")) {
-        if (catalogBtn.getAttribute("data-confirm-delete") === "1" && !window.confirm("Remove this movie from your library?")) return;
+        if (catalogBtn.getAttribute("data-confirm-delete") === "1" && !(catalogBtn.getAttribute("data-unwatch") === "1" ? window.abhConfirmWatchedToSomeday() : window.confirm("Remove this movie from your library?"))) return;
         catalogBody.set("action", "abh_remove_from_library");
         catalogBody.set("entry_id", catalogBtn.getAttribute("data-entry-id") || "");
         if (catalogBtn.getAttribute("data-unqueue") === "1") catalogBody.set("unqueue", "1");
@@ -6695,6 +6709,10 @@ document.addEventListener("DOMContentLoaded", function () {
           if (catalogBtn.hasAttribute("data-queued")) toCatalogM.queued = catalogBtn.getAttribute("data-queued") === "1";
           toCatalogM.watched = catalogBtn.getAttribute("data-watched") !== "0";
           if (toCatalogM.watched) toCatalogM.queued = false;
+          else {
+            toCatalogM.queued = false;
+            toCatalogM.loved = false;
+          }
           if (!window.abhConfirmShelfMove(fromCatalogM, toCatalogM)) return;
         }
         catalogBody.set("action", "abh_library_mark_watch");
@@ -6889,7 +6907,7 @@ document.addEventListener("DOMContentLoaded", function () {
       if (isSomedayQuick) {
         var placeNow = movieQuick.closest(".movie-page-hero-journal-place");
         var sawOn = !!(placeNow && placeNow.querySelector(".movie-page-hero-journal-open.abh-icon-btn-active, .abh-heart-watched.abh-icon-btn-active"));
-        if (sawOn && movieJournalHasInfo() && !window.confirm("Move this movie to Someday? Journal watch dates and notes will be removed.")) return;
+        if (sawOn && !window.abhConfirmWatchedToSomeday()) return;
       }
       movieQuick.disabled = true;
       var dropConjure = false;
@@ -9543,10 +9561,9 @@ add_action( "wp_footer", function () {
 @keyframes abh-dock-flash{0%{opacity:.95;transform:scale(.9)}100%{opacity:0;transform:scale(1.65)}}
 @media (prefers-reduced-motion:reduce){#abh-conjure-dock.is-pop .abh-conjure-dock-mark{animation:none;}#abh-conjure-dock .abh-dock-spark,#abh-conjure-dock .abh-conjure-dock-flash.is-fire{animation:none;opacity:0;}}
 #abh-conjure-dock .abh-conjure-dock-close{display:none!important;}
-.abh-top-bar-conjure{overflow:visible;position:relative;z-index:8;}
-.header-library-invite-conjure{overflow:visible;position:relative;left:auto;top:auto;bottom:auto;z-index:8;display:flex;align-items:center;justify-content:center;transform:none;pointer-events:auto;}
-.header-library-invite-conjure #abh-conjure-dock,
-.header-library-invite-conjure .abh-conjure-dock-open{pointer-events:auto;}
+.abh-top-bar-conjure{overflow:visible;position:relative;z-index:8;display:flex;align-items:center;}
+.abh-top-bar-conjure #abh-conjure-dock,
+.abh-top-bar-conjure .abh-conjure-dock-open{pointer-events:auto;}
 #abh-conjure-modal .abh-conjure.is-locked .abh-conjure-advanced,#abh-conjure-modal .abh-conjure.is-locked .abh-conjure-filters,#abh-conjure-modal .abh-conjure.is-locked .abh-conjure-tools{display:none;}
 #abh-conjure-modal .abh-conjure.is-locked:not(.is-revealed) .abh-conjure-cloud{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:20px;}
 #abh-conjure-modal .abh-conjure.is-locked .abh-conjure-orbit{order:1;width:92px!important;height:92px!important;min-height:92px;margin:0 auto;}
@@ -9609,7 +9626,7 @@ body.abh-conjure-modal-open{overflow:hidden;}
   if (!modal) return;
   function pinDock() {
     if (!dockRoot) return;
-    var slot = document.querySelector(".header-library-invite-conjure") || document.querySelector(".abh-top-bar-conjure");
+    var slot = document.querySelector(".abh-top-bar-conjure") || document.querySelector(".header-library-invite-conjure");
     if (slot && dockRoot.parentNode !== slot) {
       slot.appendChild(dockRoot);
     }

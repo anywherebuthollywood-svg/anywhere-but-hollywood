@@ -324,7 +324,7 @@ test.describe('conjure', () => {
     await page.goto('/');
     await expect(page.locator('.abh-header-loop-nav .abh-header-conjure-cta')).toHaveCount(0);
     await expect(page.locator('.abh-header-loop-nav .abh-loop-nav-nextup')).toHaveCount(0);
-    const headerDock = page.locator('.header-library-invite #abh-conjure-dock');
+    const headerDock = page.locator('.abh-top-bar-conjure #abh-conjure-dock');
     await expect(headerDock).toBeVisible();
     await headerDock.locator('.abh-conjure-dock-open').click();
     const headerModal = page.locator('#abh-conjure-modal');
@@ -742,7 +742,7 @@ test.describe('conjure', () => {
     await expect(page).toHaveURL(/\/movie\//, { timeout: 15_000 });
     const dock = page.locator('#abh-conjure-dock');
     await expect(dock).toBeVisible();
-    await expect(page.locator('.header-library-invite #abh-conjure-dock')).toBeVisible();
+    await expect(page.locator('.abh-top-bar-conjure #abh-conjure-dock')).toBeVisible();
     await expect(modal).toBeHidden();
     await expect(page.locator('body')).not.toHaveClass(/abh-conjure-modal-open/);
     await expect(dock).toHaveClass(/is-held/);
@@ -756,14 +756,15 @@ test.describe('conjure', () => {
       };
       return {
         dock: box('#abh-conjure-dock'),
-        invite: box('.header-library-invite'),
-        search: box('.header-library-invite-search'),
+        nextup: box('#abh-nextup-dock'),
+        account: box('.abh-top-bar .header-account-area'),
+        loop: box('.abh-top-bar'),
       };
     });
-    expect(layout.dock.left).toBeGreaterThanOrEqual(layout.search.right - 8);
-    expect(layout.dock.right).toBeLessThanOrEqual(layout.invite.right + 8);
-    expect(layout.dock.top).toBeGreaterThanOrEqual(layout.invite.top - 8);
-    expect(layout.dock.bottom).toBeLessThanOrEqual(layout.invite.bottom + 8);
+    expect(layout.dock.right).toBeLessThanOrEqual(layout.nextup.left + 8);
+    expect(layout.nextup.right).toBeLessThanOrEqual(layout.account.left + 8);
+    expect(layout.dock.top).toBeGreaterThanOrEqual(layout.loop.top - 8);
+    expect(layout.dock.bottom).toBeLessThanOrEqual(layout.loop.bottom + 8);
     await dock.locator('.abh-conjure-dock-open').click();
     await expect(dock).toBeVisible();
     await expect(modal).toBeVisible();

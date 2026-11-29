@@ -63,6 +63,15 @@ function journalSomeday(page) {
 
 async function saveToSomeday(page) {
   const btn = journalSomeday(page);
+  const place = journalPlace(page);
+  const saw = place.getByRole('button', { name: 'Saw it', exact: true });
+  const loved = place.getByRole('button', { name: 'Saw it, loved it!', exact: true });
+  const fromWatched =
+    ((await saw.count()) > 0 && (await saw.evaluate((el) => el.classList.contains('abh-icon-btn-active')))) ||
+    ((await loved.count()) > 0 && (await loved.evaluate((el) => el.classList.contains('abh-icon-btn-active'))));
+  if (fromWatched) {
+    page.once('dialog', (dialog) => dialog.accept());
+  }
   await btn.click();
   await expect(btn).toHaveClass(/abh-icon-btn-active/, { timeout: 15_000 });
 }
@@ -993,15 +1002,19 @@ test.describe('member', () => {
     await expect(actions.getByRole('button', { name: 'Next Up', exact: true })).toBeVisible();
     const saw = actions.getByRole('button', { name: 'Saw it', exact: true });
     await expect(saw).toHaveClass(/abh-icon-btn-active/);
-    page.once('dialog', (dialog) => dialog.accept());
+    page.once('dialog', (dialog) => {
+      expect(dialog.message()).toMatch(/Move this film to Someday/);
+      expect(dialog.message()).toMatch(/watch records/);
+      dialog.accept();
+    });
     await saw.click();
     await expect(tile).toHaveCount(0, { timeout: 15_000 });
     await page.goto('/library/?unwatched=1');
-    await expect(page.locator('.abh-library-grid .movie-tile').filter({ hasText: title })).toHaveCount(0);
+    await expect(page.locator('.abh-library-grid .movie-tile').filter({ hasText: title })).toBeVisible();
     if (seeded.rows[0].url) {
       await page.goto(seeded.rows[0].url);
       await expect(page).toHaveURL(/\/movie\//);
-      await expect(journalSomeday(page)).toBeVisible();
+      await expect(journalSomeday(page)).toHaveClass(/abh-icon-btn-active/);
     }
   });
 
@@ -1349,9 +1362,10 @@ test.describe('member', () => {
     await expect(journal.getByRole('link', { name: 'Saw it', exact: true })).toBeVisible();
 
     page.once('dialog', (dialog) => {
-      throw new Error('unexpected dialog: ' + dialog.message());
+      expect(dialog.message()).toBe('Move this film to Someday? This will delete its watch records.');
+      dialog.accept();
     });
-    await saveToSomeday(page);
+    await journalSomeday(page).click();
     await expect(journal.getByRole('link', { name: 'In Someday Stack', exact: true })).toBeVisible();
     await expect(journalPlace(page).getByRole('button', { name: 'Saw it', exact: true })).not.toHaveClass(/abh-icon-btn-active/);
   });
@@ -1684,7 +1698,10 @@ test.describe('member', () => {
     await expect(mine).toHaveClass(/is-on/);
     await expect(mine).toHaveAttribute('aria-label', /on your services/i);
     await expect(mine.locator('.movie-page-hero-mine-label')).toHaveText(/On your services:/);
-    await expect(mine.locator(`.abh-shelf-mine [data-svc="${seeded.svc}"]`)).toBeVisible();
+    const chip = mine.locator(`.abh-shelf-mine [data-svc="${seeded.svc}"]`);
+    await expect(chip).toBeVisible();
+    await expect(chip).toHaveAttribute('href', /unwatched=1/);
+    await expect(chip).toHaveAttribute('href', /svc=/);
     await expect(mine.locator('.abh-shelf-mine-name')).toContainText(/amazon/i);
   });
 

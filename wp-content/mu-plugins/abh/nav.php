@@ -33,8 +33,9 @@ add_action(
 		echo '<style id="abh-header-invite-critical">'
 			. '.header-library-invite{display:flex;align-items:center;min-height:0;}'
 			. '.header-library-invite.is-logged-in{--abh-invite-chip:52px;}'
-			. '.header-library-invite-stack,.header-library-invite-conjure{flex:0 0 auto;}'
+			. '.header-library-invite-stack,.header-library-invite-sawit-wrap{flex:0 0 auto;}'
 			. '.header-library-invite-search{flex:1 1 auto;min-width:0;}'
+			. '.abh-top-bar-conjure{flex:0 0 auto;--abh-invite-chip:46px;}'
 			. '.header-library-invite .abh-conjure-stack-progress{display:flex;align-items:center;width:auto;max-width:none;margin:0;padding:0;flex:0 0 auto;}'
 			. '.header-library-invite .abh-stack-ring{width:var(--abh-invite-chip,52px);height:var(--abh-invite-chip,52px);flex:0 0 var(--abh-invite-chip,52px);contain:size;}'
 			. '.header-library-invite .abh-stack-ring-svg{display:block;width:100%;height:100%;}'
@@ -166,9 +167,9 @@ function abh_render_header_library_invite() {
 				<?php echo abh_header_combo_search_markup(); ?>
 			</div>
 			<?php endif; ?>
-			<?php if ( is_user_logged_in() ) : ?>
-			<div class="header-library-invite-conjure">
-				<?php echo function_exists( 'abh_conjure_dock_markup' ) ? abh_conjure_dock_markup() : ''; ?>
+			<?php if ( is_user_logged_in() && function_exists( 'abh_header_saw_it_markup' ) ) : ?>
+			<div class="header-library-invite-sawit-wrap">
+				<?php echo abh_header_saw_it_markup(); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?>
 			</div>
 			<?php endif; ?>
 			<?php if ( ! is_user_logged_in() ) : ?>
@@ -583,18 +584,24 @@ function abh_render_header_top_bar() {
 		echo $loop; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
 	}
 	echo '<div class="abh-top-bar-end">';
+	$conjure = ( is_user_logged_in() && function_exists( 'abh_conjure_dock_markup' ) )
+		? abh_conjure_dock_markup()
+		: '';
+	if ( $conjure !== '' ) {
+		echo '<span class="abh-top-bar-divider" aria-hidden="true"></span>';
+		echo '<div class="abh-top-bar-conjure">';
+		echo $conjure; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
+		echo '</div>';
+	}
 	$nextup = ( is_user_logged_in() && function_exists( 'abh_header_nextup_dock_markup' ) )
 		? abh_header_nextup_dock_markup()
 		: '';
 	if ( $nextup !== '' ) {
-		echo '<span class="abh-top-bar-divider" aria-hidden="true"></span>';
+		if ( $conjure === '' ) {
+			echo '<span class="abh-top-bar-divider" aria-hidden="true"></span>';
+		}
 		echo '<div class="abh-top-bar-nextup">';
 		echo $nextup; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
-		echo '</div>';
-	}
-	if ( is_user_logged_in() && function_exists( 'abh_header_saw_it_markup' ) ) {
-		echo '<div class="abh-top-bar-sawit">';
-		echo abh_header_saw_it_markup();
 		echo '</div>';
 	}
 	if ( is_user_logged_in() ) {
@@ -781,25 +788,31 @@ body.admin-bar #iot-menu-left {
 .header-library-invite-search{
   position:relative;
 }
-.header-library-invite-conjure{
+.header-library-invite-sawit-wrap{
   flex:0 0 auto;
   display:flex;
   align-items:center;
   align-self:center;
   position:relative;
-  left:auto;
-  top:auto;
   z-index:8;
-  transform:none;
-  pointer-events:auto;
 }
-.header-library-invite-conjure #abh-conjure-dock,
-.header-library-invite-conjure .abh-conjure-dock-open{
-  pointer-events:auto;
-}
-.header-library-invite:has(.abh-movie-search.is-sheet-open) .header-library-invite-conjure{
+.header-library-invite:has(.abh-movie-search.is-sheet-open) .header-library-invite-sawit-wrap{
   visibility:hidden;
   pointer-events:none;
+}
+.abh-top-bar-conjure{
+  flex:0 0 auto;
+  display:flex;
+  align-items:center;
+  align-self:center;
+  position:relative;
+  z-index:8;
+  overflow:visible;
+  --abh-invite-chip:46px;
+}
+.abh-top-bar-conjure #abh-conjure-dock,
+.abh-top-bar-conjure .abh-conjure-dock-open{
+  pointer-events:auto;
 }
 .header-library-invite .abh-conjure-stack-progress .abh-stack-info{
   display:none !important;
@@ -845,33 +858,21 @@ body.admin-bar #iot-menu-left {
 .header-library-invite-sawit .abh-saw-tv-icon{
   position:relative;
   display:block;
-  width:34px;
+  width:46px;
   height:36px;
-  flex:0 0 34px;
+  flex:0 0 46px;
   color:currentColor;
 }
-.header-library-invite-sawit .abh-saw-tv-ant{
-  position:absolute;
-  top:0;
-  width:1.5px;
-  height:11px;
-  background:currentColor;
-  border-radius:1px;
-  transform-origin:bottom center;
-  opacity:.72;
-}
-.header-library-invite-sawit .abh-saw-tv-ant-l{left:9px;transform:rotate(-28deg);}
-.header-library-invite-sawit .abh-saw-tv-ant-r{right:9px;transform:rotate(28deg);}
 .header-library-invite-sawit .abh-saw-tv-body{
   position:absolute;
-  top:10px;
+  top:0;
   left:50%;
-  width:32px;
-  height:22px;
-  margin-left:-16px;
-  border-radius:3px;
+  width:44px;
+  height:30px;
+  margin-left:-22px;
+  border-radius:4px;
   background:#1e303c;
-  border:1.5px solid currentColor;
+  border:2px solid currentColor;
   display:flex;
   align-items:center;
   justify-content:center;
@@ -882,13 +883,13 @@ body.admin-bar #iot-menu-left {
   display:flex;
   align-items:center;
   justify-content:center;
-  width:22px;
-  height:13px;
-  border-radius:1px;
+  width:30px;
+  height:18px;
+  border-radius:2px;
   background:#15232c;
   color:inherit;
 }
-.header-library-invite-sawit .abh-saw-tv-screen .abh-library-action-svg{width:12px;height:12px;color:inherit;}
+.header-library-invite-sawit .abh-saw-tv-screen .abh-library-action-svg{width:16px;height:16px;color:inherit;}
 .abh-saw-tv-eye{
   display:flex;
   align-items:center;
@@ -912,9 +913,9 @@ body.admin-bar #iot-menu-left {
   position:absolute;
   bottom:0;
   left:50%;
-  width:16px;
-  height:3px;
-  margin-left:-8px;
+  width:22px;
+  height:4px;
+  margin-left:-11px;
   border-radius:1px;
   background:currentColor;
   opacity:.72;

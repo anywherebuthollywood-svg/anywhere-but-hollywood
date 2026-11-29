@@ -1355,7 +1355,7 @@ body.single-movie .poster-hero img.poster-hero-blur,.poster-hero img.poster-hero
 .movie-page-picks a:hover .abh-library-action-svg,.movie-page-picks a:focus .abh-library-action-svg,.movie-page-picks a.is-current .abh-library-action-svg{color:#F4C15A}
 .movie-page-picks a:hover .library-view-icon-mask,.movie-page-picks a:focus .library-view-icon-mask,.movie-page-picks a.is-current .library-view-icon-mask{background:#F4C15A}
 .movie-page-hero{display:grid!important;grid-template-columns:210px minmax(0,1fr);align-items:start;overflow:hidden;border-radius:12px;background:#1b2a34}
-.movie-page-watch{margin:0 0 12px;width:100%}
+.movie-page-watch{margin:0 0 28px;width:100%}
 .movie-page-watch .movie-page-avail{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,.9fr);column-gap:28px;row-gap:8px;align-items:start}
 .movie-page-watch .movie-page-avail > .abh-justwatch-title{grid-column:1/-1}
 .movie-page-watch .movie-page-avail-stream{min-width:0}
@@ -1377,7 +1377,9 @@ body.single-movie .poster-hero img.poster-hero-blur,.poster-hero img.poster-hero
 .movie-page-hero-foot .abh-movie-share{margin:0}
 .movie-page-hero-foot .abh-avail-icons{margin:0}
 .movie-page-hero-mine .abh-shelf-mine{position:static;left:auto;right:auto;bottom:auto;z-index:1;display:flex;flex-wrap:wrap;justify-content:flex-start;align-items:center;gap:6px;width:auto;max-width:100%;margin:0;padding:0;background:none;box-shadow:none;transform:none;pointer-events:auto}
-.movie-page-hero-mine .abh-shelf-mine-chip{display:inline-flex;align-items:center;gap:5px;height:22px;max-width:100%;padding:0 8px 0 5px;border-radius:6px;border:1px solid rgba(238,244,248,.16);background:rgba(238,244,248,.08);box-shadow:none;color:#eef4f8}
+.movie-page-hero-mine .abh-shelf-mine-chip{display:inline-flex;align-items:center;gap:5px;height:22px;max-width:100%;padding:0 8px 0 5px;border-radius:6px;border:1px solid rgba(238,244,248,.16);background:rgba(238,244,248,.08);box-shadow:none;color:#eef4f8;text-decoration:none}
+.movie-page-hero-mine a.abh-shelf-mine-chip:hover,.movie-page-hero-mine a.abh-shelf-mine-chip:focus{border-color:rgba(244,193,90,.55);color:#F4C15A;outline:none}
+.movie-page-hero-mine a.abh-shelf-mine-chip:hover .abh-shelf-mine-name,.movie-page-hero-mine a.abh-shelf-mine-chip:focus .abh-shelf-mine-name{color:#F4C15A!important}
 .movie-page-hero-mine .abh-shelf-mine-logo{display:block;width:14px!important;height:14px!important;max-width:14px!important;max-height:14px!important;border-radius:3px;object-fit:contain;flex:0 0 14px}
 .movie-page-hero-mine .abh-shelf-mine-name,html[data-abh-theme="dark"] .entry-content .movie-page-hero-mine .abh-shelf-mine-name{display:inline;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#eef4f8!important;font-size:10px;font-weight:700;letter-spacing:.03em;line-height:1;text-transform:uppercase}
 .movie-page-hero-toolbar{margin:12px 0 0}

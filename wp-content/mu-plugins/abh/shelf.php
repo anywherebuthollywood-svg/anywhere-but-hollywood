@@ -1591,7 +1591,13 @@ body.abh-dropping-stack .library-search-empty{
 	background:rgba(16,26,32,.92);
 	box-shadow:0 1px 3px rgba(0,0,0,.4);
 	color:#eef4f8;
+	text-decoration:none;
 	pointer-events:auto;
+}
+a.abh-shelf-mine-chip:hover,
+a.abh-shelf-mine-chip:focus{
+	color:#F4C15A;
+	outline:none;
 }
 .abh-shelf .abh-shelf-mine-logo{
 	display:block;
