@@ -765,6 +765,9 @@ test.describe('conjure', () => {
     expect(layout.nextup.right).toBeLessThanOrEqual(layout.account.left + 8);
     expect(layout.dock.top).toBeGreaterThanOrEqual(layout.loop.top - 8);
     expect(layout.dock.bottom).toBeLessThanOrEqual(layout.loop.bottom + 8);
+    const loopMid = (layout.loop.left + layout.loop.right) / 2;
+    const dockMid = (layout.dock.left + layout.dock.right) / 2;
+    expect(Math.abs(dockMid - loopMid)).toBeLessThan(40);
     await dock.locator('.abh-conjure-dock-open').click();
     await expect(dock).toBeVisible();
     await expect(modal).toBeVisible();

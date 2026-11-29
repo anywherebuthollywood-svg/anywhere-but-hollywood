@@ -254,14 +254,18 @@ test.describe('header chrome as a member', { tag: '@local' }, () => {
     expect(layout.sawit.bottom).toBeLessThanOrEqual(layout.invite.bottom + 8);
     expect(layout.conjure.top).toBeGreaterThanOrEqual(layout.loop.top - 8);
     expect(layout.conjure.bottom).toBeLessThanOrEqual(layout.loop.bottom + 8);
+    expect(layout.conjure.left).toBeGreaterThanOrEqual(layout.wordmark.right - 8);
     expect(layout.conjure.right).toBeLessThanOrEqual(layout.nextup.left + 8);
+    const loopMid = (layout.loopInner.left + layout.loopInner.right) / 2;
+    const conjureMid = (layout.conjure.left + layout.conjure.right) / 2;
+    expect(Math.abs(conjureMid - loopMid)).toBeLessThan(24);
     expect(layout.nextup.right).toBeLessThanOrEqual(layout.account.left + 8);
     expect(layout.nextup.top).toBeGreaterThanOrEqual(layout.loop.top - 8);
     expect(layout.nextup.bottom).toBeLessThanOrEqual(layout.loop.bottom + 8);
     if (!mobileNav(page)) {
       expect(layout.nextup.left).toBeGreaterThanOrEqual(layout.wordmark.right - 4);
     }
-    await expect(page.locator('.abh-top-bar-end > .abh-top-bar-divider')).toHaveCount(2);
+    await expect(page.locator('.abh-top-bar-end > .abh-top-bar-divider')).toHaveCount(0);
     expect(layout.loop.top).toBeLessThanOrEqual(4);
     expect(layout.loop.left).toBeLessThanOrEqual(4);
     expect(layout.loop.bottom).toBeLessThanOrEqual(layout.invite.top + 8);

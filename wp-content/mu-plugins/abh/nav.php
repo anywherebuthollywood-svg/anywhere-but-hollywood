@@ -35,7 +35,7 @@ add_action(
 			. '.header-library-invite.is-logged-in{--abh-invite-chip:52px;}'
 			. '.header-library-invite-stack,.header-library-invite-sawit-wrap{flex:0 0 auto;}'
 			. '.header-library-invite-search{flex:1 1 auto;min-width:0;}'
-			. '.abh-top-bar-conjure{flex:0 0 auto;--abh-invite-chip:46px;}'
+			. '.abh-top-bar-conjure{grid-area:conjure;justify-self:center;flex:0 0 auto;--abh-invite-chip:46px;}'
 			. '.header-library-invite .abh-conjure-stack-progress{display:flex;align-items:center;width:auto;max-width:none;margin:0;padding:0;flex:0 0 auto;}'
 			. '.header-library-invite .abh-stack-ring{width:var(--abh-invite-chip,52px);height:var(--abh-invite-chip,52px);flex:0 0 var(--abh-invite-chip,52px);contain:size;}'
 			. '.header-library-invite .abh-stack-ring-svg{display:block;width:100%;height:100%;}'
@@ -569,6 +569,14 @@ function abh_render_header_top_bar() {
 	$logo = plugins_url( 'icons/abh-logo.png', __DIR__ . '/nav.php' );
 	echo '<a class="abh-wordmark" href="' . esc_url( home_url( '/' ) ) . '" aria-label="' . esc_attr( get_bloginfo( 'name' ) ) . '" style="--abh-wordmark-logo:url(\'' . esc_url( $logo ) . '\')">';
 	echo '<span class="abh-wordmark-logo" aria-hidden="true"></span></a>';
+	$conjure = ( is_user_logged_in() && function_exists( 'abh_conjure_dock_markup' ) )
+		? abh_conjure_dock_markup()
+		: '';
+	if ( $conjure !== '' ) {
+		echo '<div class="abh-top-bar-conjure">';
+		echo $conjure; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
+		echo '</div>';
+	}
 	$on_front      = ( function_exists( 'abh_is_front_movies_listing' ) && abh_is_front_movies_listing() ) || is_front_page();
 	$loop_in_title = ( function_exists( 'abh_library_shows_loop_title' ) && abh_library_shows_loop_title() )
 		|| ( function_exists( 'abh_movie_shows_loop_nav' ) && abh_movie_shows_loop_nav() )
@@ -584,28 +592,13 @@ function abh_render_header_top_bar() {
 		echo $loop; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
 	}
 	echo '<div class="abh-top-bar-end">';
-	$conjure = ( is_user_logged_in() && function_exists( 'abh_conjure_dock_markup' ) )
-		? abh_conjure_dock_markup()
-		: '';
-	if ( $conjure !== '' ) {
-		echo '<span class="abh-top-bar-divider" aria-hidden="true"></span>';
-		echo '<div class="abh-top-bar-conjure">';
-		echo $conjure; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
-		echo '</div>';
-	}
 	$nextup = ( is_user_logged_in() && function_exists( 'abh_header_nextup_dock_markup' ) )
 		? abh_header_nextup_dock_markup()
 		: '';
 	if ( $nextup !== '' ) {
-		if ( $conjure === '' ) {
-			echo '<span class="abh-top-bar-divider" aria-hidden="true"></span>';
-		}
 		echo '<div class="abh-top-bar-nextup">';
 		echo $nextup; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
 		echo '</div>';
-	}
-	if ( is_user_logged_in() ) {
-		echo '<span class="abh-top-bar-divider" aria-hidden="true"></span>';
 	}
 	echo '<div class="header-account-area">';
 	abh_render_header_account( function_exists( 'abh_nav_library_url' ) ? abh_nav_library_url() : '' );
@@ -801,6 +794,8 @@ body.admin-bar #iot-menu-left {
   pointer-events:none;
 }
 .abh-top-bar-conjure{
+  grid-area:conjure;
+  justify-self:center;
   flex:0 0 auto;
   display:flex;
   align-items:center;
@@ -1054,18 +1049,9 @@ html[data-abh-theme="dark"] .header-library-invite .abh-stack-next strong{color:
   align-items:center;
   gap:8px 10px;
   flex:0 0 auto;
-  margin-left:auto;
-}
-.abh-header-loop-row:has(.abh-header-loop-nav) .abh-top-bar-end{
+  grid-area:end;
+  justify-self:end;
   margin-left:0;
-}
-.abh-top-bar-divider{
-  flex:0 0 auto;
-  align-self:center;
-  width:1px;
-  height:18px;
-  margin:0 2px;
-  background:rgba(238,244,248,.22);
 }
 .abh-top-bar-nextup{
   display:flex;
@@ -1121,9 +1107,12 @@ body.admin-bar header#masthead{
   box-sizing:border-box;
 }
 .abh-header-loop-row{
-  display:flex;
+  display:grid;
+  grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);
+  grid-template-areas:"mark conjure end";
   align-items:center;
-  gap:8px 12px;
+  column-gap:8px;
+  row-gap:6px;
   width:100%;
   min-width:0;
   min-height:0;
@@ -1132,15 +1121,20 @@ body.admin-bar header#masthead{
   overflow:visible;
 }
 .abh-header-loop-row:has(.abh-header-loop-nav){
-  display:grid;
-  grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);
-  align-items:center;
+  grid-template-areas:
+    "mark conjure end"
+    "nav nav nav";
 }
 .abh-header-loop-row .abh-wordmark{
+  grid-area:mark;
   justify-self:start;
 }
 .abh-header-loop-row .abh-top-bar-end{
+  grid-area:end;
   justify-self:end;
+}
+.abh-header-loop-nav{
+  grid-area:nav;
 }
 .abh-header-loop-row .header-account-area{
   flex:0 0 auto;
@@ -1202,6 +1196,7 @@ body.admin-bar header#masthead{
   line-height:1;
 }
 .abh-header-loop-nav{
+  grid-area:nav;
   display:inline-flex!important;
   flex-wrap:nowrap;
   justify-content:center;
@@ -1299,13 +1294,10 @@ body.admin-bar header#masthead{
     padding: 4px 0;
   }
   .abh-header-loop-row:has(.abh-header-loop-nav) {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
     grid-template-areas:
-      "mark end"
-      "nav nav";
-    column-gap: 8px;
-    row-gap: 6px;
+      "mark conjure end"
+      "nav nav nav";
     padding: 6px 0 8px;
   }
   .abh-header-loop-row .abh-wordmark {
@@ -1316,9 +1308,6 @@ body.admin-bar header#masthead{
   .abh-header-loop-row .abh-top-bar-end {
     grid-area: end;
     margin-left: 0;
-  }
-  .abh-header-loop-row .abh-top-bar-end > .abh-top-bar-divider:first-child {
-    display: none;
   }
   .abh-header-loop-nav {
     grid-area: nav;
