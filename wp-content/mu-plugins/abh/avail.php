@@ -156,7 +156,7 @@ function abh_avail_icon_svg( $key ) {
  * @param bool   $remote
  * @return string
  */
-function abh_avail_icons_markup( $movie_id, $tmdb = '', $remote = true ) {
+function abh_avail_icons_markup( $movie_id, $tmdb = '', $remote = true, $speak = true ) {
 	$state = abh_avail_state( $movie_id, $tmdb, $remote );
 	$bits  = array();
 	if ( $state['disc'] ) {
@@ -174,11 +174,17 @@ function abh_avail_icons_markup( $movie_id, $tmdb = '', $remote = true ) {
 	if ( ! $bits ) {
 		return '';
 	}
-	$html = '<span class="abh-avail-icons">';
+	$names = array();
 	foreach ( $bits as $bit ) {
-		$html .= '<span class="abh-avail-icon abh-avail-icon--' . esc_attr( $bit[0] ) . '" role="img" aria-label="' . esc_attr( $bit[1] ) . '">';
+		$names[] = $bit[1];
+	}
+	$html = $speak
+		? '<span class="abh-avail-icons" role="img" aria-label="' . esc_attr( implode( ', ', $names ) ) . '">'
+		: '<span class="abh-avail-icons" aria-hidden="true">';
+	foreach ( $bits as $bit ) {
+		$html .= '<span class="abh-avail-icon abh-avail-icon--' . esc_attr( $bit[0] ) . '" aria-hidden="true">';
 		$html .= abh_avail_icon_svg( $bit[0] );
-		$html .= '<span class="abh-icon-tip">' . esc_html( $bit[1] ) . '</span>';
+		$html .= function_exists( 'abh_icon_tip_html' ) ? abh_icon_tip_html( $bit[1] ) : '<span class="abh-icon-tip" aria-hidden="true">' . esc_html( $bit[1] ) . '</span>';
 		$html .= '</span>';
 	}
 	$html .= '</span>';
@@ -201,11 +207,13 @@ add_action(
 		$css .= '.movie-page-hero .abh-avail-icon svg{width:18px;height:18px;}';
 		$css .= '.movie-page-hero .abh-avail-icon:hover,.movie-page-hero .abh-avail-icon:focus-visible{color:#F4C15A;}';
 		$css .= '.abh-avail-icon .abh-icon-tip{position:absolute;left:50%;top:calc(100% + 8px);transform:translate(-50%,-4px);padding:.3rem .58rem;border-radius:6px;background:#22333e;border:1px solid rgba(244,193,90,.35);color:#eef4f8;font-size:.68rem;font-weight:700;line-height:1.2;white-space:nowrap;box-shadow:0 8px 20px rgba(0,0,0,.5);pointer-events:none;opacity:0;visibility:hidden;z-index:60;}';
-		$css .= '.abh-avail-icon:hover .abh-icon-tip,.abh-avail-icon:focus-visible .abh-icon-tip{opacity:1;visibility:visible;transform:translate(-50%,0);}';
+		$css .= '.abh-avail-icon:hover .abh-icon-tip,.abh-avail-icon:focus-visible .abh-icon-tip,.abh-avail-icon .abh-icon-tip:hover{opacity:1;visibility:visible;transform:translate(-50%,0);pointer-events:auto;}';
+		$css .= '.abh-avail-icon.is-tip-dismissed .abh-icon-tip{opacity:0!important;visibility:hidden!important;}';
+		$css .= '@media (prefers-reduced-motion:reduce){.abh-avail-icon .abh-icon-tip{transition:none!important;}}';
 		$css .= '.abh-justwatch-title--treasure{display:flex;flex-direction:column;align-items:flex-start;gap:.45rem;margin:0 0 12px;}';
 		$css .= '.abh-justwatch-title--treasure .abh-avail-icon{flex:none;width:22px;height:22px;margin:0;color:#F4C15A;}';
 		$css .= '.abh-justwatch-title--treasure .abh-avail-icon::before{width:22px;height:22px;}';
-		wp_register_style( 'abh-avail-icons', false, array(), '7' );
+		wp_register_style( 'abh-avail-icons', false, array(), '8' );
 		wp_enqueue_style( 'abh-avail-icons' );
 		wp_add_inline_style( 'abh-avail-icons', $css );
 	},

@@ -279,13 +279,13 @@ function abh_library_actions_markup() {
 		? ''
 		: '<button type="button" class="abh-icon-btn abh-library-add" aria-label="Next Up">'
 			. ( $icon_fn ? $icon_fn( 'queue' ) : '' )
-			. '<span class="abh-icon-tip">Next Up</span></button>';
+			. ( function_exists( 'abh_icon_tip_html' ) ? abh_icon_tip_html( 'Next Up' ) : '<span class="abh-icon-tip" aria-hidden="true">Next Up</span>' ) . '</button>';
 	$button = is_singular( 'movie' ) ? '' : '<button type="button" class="abh-icon-btn abh-icon-btn-danger abh-remove-library abh-library-remove-link" aria-label="Clear">'
 		. ( $icon_fn ? $icon_fn( 'clear' ) : '' )
-		. '<span class="abh-icon-tip">Clear</span></button>';
+		. ( function_exists( 'abh_icon_tip_html' ) ? abh_icon_tip_html( 'Clear' ) : '<span class="abh-icon-tip" aria-hidden="true">Clear</span>' ) . '</button>';
 	$visit  = is_singular( 'movie' ) ? '' : '<a class="abh-icon-btn abh-icon-btn-active abh-visit-library" href="' . esc_url( $entry_url ) . '" aria-label="View entry">'
 		. ( $icon_fn ? $icon_fn( 'pencil' ) : '' )
-		. '<span class="abh-icon-tip">View entry</span></a>';
+		. ( function_exists( 'abh_icon_tip_html' ) ? abh_icon_tip_html( 'View entry' ) : '<span class="abh-icon-tip" aria-hidden="true">View entry</span>' ) . '</a>';
 	$add_h  = $queued ? ' hidden' : '';
 	$rem_h  = ( $in_library && $button !== '' ) ? '' : ' hidden';
 	$html = '<div class="abh-library-actions is-ready">';
@@ -3636,7 +3636,7 @@ add_action(
 				$item['relevance_parts']  = isset( $rel['parts'] ) ? $rel['parts'] : array();
 				$tmdb = isset( $item['tmdb'] ) ? (string) $item['tmdb'] : '';
 				$item['avail_html'] = function_exists( 'abh_avail_icons_markup' )
-					? abh_avail_icons_markup( $pid, $tmdb, false )
+					? abh_avail_icons_markup( $pid, $tmdb, false, false )
 					: '';
 				$items[] = $item;
 			}
@@ -3871,17 +3871,88 @@ function abh_library_icon_css() {
 .abh-icon-btn.abh-icon-btn-active:hover{background:transparent;color:#FFE08A}
 .abh-icon-btn:disabled{opacity:1;cursor:default;pointer-events:none}
 .abh-icon-btn.abh-icon-btn-danger:hover{background:transparent;color:#e05555}
+.abh-icon-btn-active .abh-icon-fill{fill:currentColor}
+.abh-icon-btn-active.abh-heart-watched .abh-icon-fill{fill:currentColor;fill-opacity:.28}
+.abh-icon-btn-active .abh-library-action-svg circle{fill:#14222b;stroke:none}
 /* The tip hangs below the icon, free of the button's circle, so a tile's own
    overflow cannot swallow it. */
 .abh-icon-tip{position:absolute;left:50%;top:calc(100% + 9px);bottom:auto;transform:translate(-50%,-4px);padding:.3rem .58rem;border-radius:6px;background:var(--abh-card-2,#22333e);border:1px solid rgba(244,193,90,.35);color:var(--abh-text,#eef4f8);font-family:inherit;font-size:.68rem;font-weight:700;letter-spacing:.04em;text-transform:none;line-height:1.2;white-space:nowrap;box-shadow:0 8px 20px rgba(0,0,0,.5);pointer-events:none;opacity:0;visibility:hidden;transition:opacity .14s ease,transform .14s ease;z-index:60}
 .abh-icon-tip::before{content:"";position:absolute;left:50%;bottom:100%;width:9px;height:9px;margin-bottom:-5px;transform:translateX(-50%) rotate(45deg);background:var(--abh-card-2,#22333e);border-left:1px solid rgba(244,193,90,.35);border-top:1px solid rgba(244,193,90,.35)}
-.abh-icon-btn:hover .abh-icon-tip,.abh-icon-btn:focus-visible .abh-icon-tip,.movie-page-hero-journal-lock:hover .abh-icon-tip,.movie-page-hero-journal-lock:focus-visible .abh-icon-tip{opacity:1;visibility:visible;transform:translate(-50%,0)}
+.abh-icon-tip::after{content:"";position:absolute;left:0;right:0;bottom:100%;height:12px}
+.abh-icon-btn:hover .abh-icon-tip,.abh-icon-btn:focus-visible .abh-icon-tip,.abh-icon-btn .abh-icon-tip:hover,.movie-page-hero-journal-lock:hover .abh-icon-tip,.movie-page-hero-journal-lock:focus-visible .abh-icon-tip,.movie-page-hero-journal-lock .abh-icon-tip:hover{opacity:1;visibility:visible;transform:translate(-50%,0);pointer-events:auto}
+.abh-icon-btn.is-tip-dismissed .abh-icon-tip,.abh-taste-trailer.is-tip-dismissed .abh-icon-tip,.abh-avail-icon.is-tip-dismissed .abh-icon-tip,.movie-page-hero-journal-lock.is-tip-dismissed .abh-icon-tip,.library-avail-only.is-tip-dismissed .abh-icon-tip,.library-avail-main.is-tip-dismissed .abh-icon-tip,.abh-collage-pin.is-tip-dismissed .abh-icon-tip,.abh-queue-full-stack-btn.is-tip-dismissed .abh-icon-tip{opacity:0!important;visibility:hidden!important}
 .abh-taste-trailer{overflow:visible}
 .abh-taste-trailer .abh-icon-tip{top:auto;bottom:calc(100% + 10px);transform:translate(-50%,4px)}
 .abh-taste-trailer .abh-icon-tip::before{top:100%;bottom:auto;margin:-5px 0 0;border-left:0;border-top:0;border-right:1px solid rgba(244,193,90,.35);border-bottom:1px solid rgba(244,193,90,.35)}
-.abh-taste-trailer:hover .abh-icon-tip,.abh-taste-trailer:focus-visible .abh-icon-tip{opacity:1;visibility:visible;transform:translate(-50%,0)}
+.abh-taste-trailer .abh-icon-tip::after,.movie-page-hero-journal-place .abh-icon-tip::after,.abh-taste-actions .abh-icon-tip::after,.abh-taste-avail .abh-avail-icon .abh-icon-tip::after{bottom:auto;top:100%}
+.abh-taste-trailer:hover .abh-icon-tip,.abh-taste-trailer:focus-visible .abh-icon-tip,.abh-taste-trailer .abh-icon-tip:hover{opacity:1;visibility:visible;transform:translate(-50%,0);pointer-events:auto}
+@media (prefers-reduced-motion:reduce){
+.abh-icon-btn,.abh-icon-btn:hover,.abh-icon-btn:focus-visible,.abh-icon-btn:active,.abh-taste-trailer,.movie-page-hero-journal-place .abh-icon-btn:hover,.movie-page-hero-journal-place .abh-icon-btn:focus-visible,.movie-page-hero-journal-place .abh-icon-btn:active{transition:none!important;transform:none!important}
+.abh-icon-tip{transition:none!important}
+}
 CSS;
 }
+
+if ( ! function_exists( 'abh_library_icon_a11y_js' ) ) {
+	function abh_library_icon_a11y_js() {
+		return <<<'JS'
+(function(){
+  if (window.__abhIconA11y) return;
+  window.__abhIconA11y = true;
+  function syncPressed(el){
+    if (!el || !el.hasAttribute || !el.hasAttribute("aria-pressed")) return;
+    el.setAttribute("aria-pressed", el.classList.contains("abh-icon-btn-active") ? "true" : "false");
+  }
+  window.abhSetIconActive = function(el, on){
+    if (!el) return;
+    el.classList.toggle("abh-icon-btn-active", !!on);
+    syncPressed(el);
+  };
+  if (typeof MutationObserver !== "undefined") {
+    new MutationObserver(function(muts){
+      muts.forEach(function(m){
+        if (m.type === "attributes" && m.target && m.target.classList && m.target.classList.contains("abh-icon-btn")) {
+          syncPressed(m.target);
+        }
+      });
+    }).observe(document.documentElement, {subtree:true, attributes:true, attributeFilter:["class"]});
+  }
+  function tipHost(el){
+    if (!el || !el.closest) return null;
+    return el.closest(".abh-icon-btn, .abh-taste-trailer, .abh-avail-icon, .movie-page-hero-journal-lock, .library-avail-only, .library-avail-main, .abh-queue-full-stack-btn, .abh-collage-pin");
+  }
+  document.addEventListener("keydown", function(e){
+    if (e.key !== "Escape") return;
+    var host = tipHost(document.activeElement) || tipHost(e.target);
+    if (!host || !host.querySelector || !host.querySelector(".abh-icon-tip")) return;
+    host.classList.add("is-tip-dismissed");
+  }, true);
+  document.addEventListener("blur", function(e){
+    var host = tipHost(e.target);
+    if (host) host.classList.remove("is-tip-dismissed");
+  }, true);
+  document.addEventListener("pointerout", function(e){
+    var host = tipHost(e.target);
+    if (!host) return;
+    var next = e.relatedTarget;
+    if (next && host.contains(next)) return;
+    host.classList.remove("is-tip-dismissed");
+  }, true);
+})();
+JS;
+	}
+}
+
+add_action(
+	'wp_footer',
+	static function () {
+		if ( is_admin() ) {
+			return;
+		}
+		echo '<script id="abh-icon-a11y">' . abh_library_icon_a11y_js() . '</script>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
+	},
+	5
+);
 
 add_action(
 	'wp_footer',
@@ -4008,7 +4079,7 @@ document.addEventListener("DOMContentLoaded", function () {
         var mark = document.createElement("span");
         mark.className = "abh-queue-full-stack-btn";
         mark.setAttribute("aria-hidden", "true");
-        mark.innerHTML = somedayIcon + '<span class="abh-icon-tip">Move to Someday Stack</span>';
+        mark.innerHTML = somedayIcon + '<span class="abh-icon-tip" aria-hidden="true">Move to Someday Stack</span>';
         poster.appendChild(mark);
         btn.appendChild(poster);
         var cap = document.createElement("span");
@@ -8641,19 +8712,21 @@ function abhConjureBind(wrap, opts) {
       : "";
     var play = "";
     if (trailer) {
-      play = '<button type="button" class="abh-taste-trailer" data-trailer="' + escAttr(trailer) + '" aria-label="' + escAttr("Play trailer: " + (item.title || "Trailer")) + '"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><polygon points="8.2,5.8 18.2,12 8.2,18.2" fill="currentColor"/></svg><span class="abh-icon-tip">Trailer</span></button>';
+      play = '<button type="button" class="abh-taste-trailer" data-trailer="' + escAttr(trailer) + '" aria-label="' + escAttr("Play trailer: " + (item.title || "Trailer")) + '"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><polygon points="8.2,5.8 18.2,12 8.2,18.2" fill="currentColor"/></svg><span class="abh-icon-tip" aria-hidden="true">Trailer</span></button>';
     }
     var href = escAttr(item.entry_url || item.permalink || '#');
-    var label = escAttr(item.title || "Movie");
+    var label = item.title || "Movie";
+    var watchLabel = "Where to watch: " + label;
+    var cueLabel = "Synopsis of " + label;
     var avail = item.avail_html
-      ? '<a class="abh-taste-avail" href="' + href + '" aria-label="' + label + '">' + item.avail_html + '</a>'
+      ? '<a class="abh-taste-avail" href="' + href + '" aria-label="' + escAttr(watchLabel) + '">' + item.avail_html + '</a>'
       : "";
     var cue = preview
-      ? '<a class="abh-taste-listing-cue" href="' + href + '" aria-label="' + label + '"><span aria-hidden="true">&hellip;</span></a>'
+      ? '<a class="abh-taste-listing-cue" href="' + href + '" aria-label="' + escAttr(cueLabel) + '"><span aria-hidden="true">&hellip;</span></a>'
       : "";
     var tmdb = escAttr(String(item.tmdb || ''));
     var mine = item.mine_html || "";
-    var nextup = '<button type="button" class="abh-icon-btn abh-conjure-nextup" data-tmdb="' + tmdb + '" aria-label="Next Up">' + nextUpIcon() + '<span class="abh-icon-tip">Next Up</span></button>';
+    var nextup = '<button type="button" class="abh-icon-btn abh-conjure-nextup" data-tmdb="' + tmdb + '" aria-label="Next Up" aria-pressed="false">' + nextUpIcon() + '<span class="abh-icon-tip" aria-hidden="true">Next Up</span></button>';
     var onStack = item && item.on_someday === true;
     if (item && typeof item.on_someday !== "boolean") {
       var eid = parseInt(item.entry_id || "0", 10);
@@ -8661,7 +8734,7 @@ function abhConjureBind(wrap, opts) {
     }
     var someday = onStack
       ? ''
-      : '<button type="button" class="abh-icon-btn abh-conjure-someday" data-tmdb="' + tmdb + '" aria-label="Someday">' + somedayIcon() + '<span class="abh-icon-tip">Someday</span></button>';
+      : '<button type="button" class="abh-icon-btn abh-conjure-someday" data-tmdb="' + tmdb + '" aria-label="Someday" aria-pressed="false">' + somedayIcon() + '<span class="abh-icon-tip" aria-hidden="true">Someday</span></button>';
     card.innerHTML =
       '<div class="abh-library-tile-poster">' +
       '<a class="poster-link" href="' + href + '">' +

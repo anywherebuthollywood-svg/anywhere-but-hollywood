@@ -915,27 +915,36 @@ function abh_movie_page_place_markup() {
 	$icon_fn = function_exists( 'abh_library_action_icon' ) ? 'abh_library_action_icon' : null;
 	$loved   = $row && function_exists( 'abh_library_row_loved' ) && abh_library_row_loved( $row );
 	$html    = '<div class="movie-page-hero-journal-place">';
+	$btn     = function_exists( 'abh_journal_icon_button' ) ? 'abh_journal_icon_button' : null;
 	if ( $someday ) {
-		$html .= '<button type="button" class="abh-icon-btn abh-icon-btn-active movie-page-hero-journal-someday" data-entry-id="' . esc_attr( $eid ) . '" data-someday="1" data-confirm-delete="1" aria-label="' . esc_attr__( 'Someday', 'abh' ) . '">'
-			. ( $icon_fn ? $icon_fn( 'bookmark' ) : '' )
-			. '<span class="abh-icon-tip">' . esc_html__( 'Someday', 'abh' ) . '</span></button>';
+		$html .= $btn
+			? $btn( 'abh-icon-btn movie-page-hero-journal-someday', __( 'Someday', 'abh' ), 'bookmark', true, ' data-entry-id="' . esc_attr( $eid ) . '" data-someday="1" data-confirm-delete="1"' )
+			: '<button type="button" class="abh-icon-btn abh-icon-btn-active movie-page-hero-journal-someday" data-entry-id="' . esc_attr( $eid ) . '" data-someday="1" data-confirm-delete="1" aria-label="' . esc_attr__( 'Someday', 'abh' ) . '" aria-pressed="true">'
+				. ( $icon_fn ? $icon_fn( 'bookmark' ) : '' )
+				. '<span class="abh-icon-tip" aria-hidden="true">' . esc_html__( 'Someday', 'abh' ) . '</span></button>';
 	} else {
-		$html .= '<button type="button" class="abh-icon-btn abh-taste-someday" data-tmdb="' . esc_attr( $tmdb ) . '" aria-label="' . esc_attr__( 'Someday', 'abh' ) . '">'
-			. ( $icon_fn ? $icon_fn( 'bookmark' ) : '' )
-			. '<span class="abh-icon-tip">' . esc_html__( 'Someday', 'abh' ) . '</span></button>';
+		$html .= $btn
+			? $btn( 'abh-icon-btn abh-taste-someday', __( 'Someday', 'abh' ), 'bookmark', false, ' data-tmdb="' . esc_attr( $tmdb ) . '"' )
+			: '<button type="button" class="abh-icon-btn abh-taste-someday" data-tmdb="' . esc_attr( $tmdb ) . '" aria-label="' . esc_attr__( 'Someday', 'abh' ) . '" aria-pressed="false">'
+				. ( $icon_fn ? $icon_fn( 'bookmark' ) : '' )
+				. '<span class="abh-icon-tip" aria-hidden="true">' . esc_html__( 'Someday', 'abh' ) . '</span></button>';
 	}
-	$q_cls = 'abh-icon-btn abh-mystuff-queue' . ( $queued ? ' abh-icon-btn-active' : '' );
-	$html .= '<button type="button" class="' . esc_attr( $q_cls ) . '" data-entry-id="' . esc_attr( $eid ) . '" data-tmdb="' . esc_attr( $tmdb ) . '" data-queued="' . ( $queued ? '0' : '1' ) . '" aria-label="' . esc_attr__( 'Next Up', 'abh' ) . '">'
-		. ( $icon_fn ? $icon_fn( 'queue' ) : '' )
-		. '<span class="abh-icon-tip">' . esc_html__( 'Next Up', 'abh' ) . '</span></button>';
-	$eye_cls = 'abh-icon-btn movie-page-hero-journal-open' . ( $watched === 1 ? ' abh-icon-btn-active' : '' );
-	$html   .= '<button type="button" class="' . esc_attr( $eye_cls ) . '" data-status="watched" aria-label="' . esc_attr__( 'Saw it', 'abh' ) . '">'
-		. ( $icon_fn ? $icon_fn( 'eye' ) : '' )
-		. '<span class="abh-icon-tip">' . esc_html__( 'Saw it', 'abh' ) . '</span></button>';
-	$html   .= '<button type="button" class="abh-icon-btn abh-heart-watched' . ( $loved ? ' abh-icon-btn-active' : '' ) . '" data-entry-id="' . esc_attr( $eid ) . '" data-tmdb="' . esc_attr( $tmdb ) . '" aria-label="' . esc_attr__( 'Saw it, loved it!', 'abh' ) . '">'
-		. ( $icon_fn ? $icon_fn( 'heart' ) : '' )
-		. '<span class="abh-icon-tip">' . esc_html__( 'Saw it, loved it!', 'abh' ) . '</span></button>';
-	$html   .= '</div>';
+	$html .= $btn
+		? $btn( 'abh-icon-btn abh-mystuff-queue', __( 'Next Up', 'abh' ), 'queue', $queued, ' data-entry-id="' . esc_attr( $eid ) . '" data-tmdb="' . esc_attr( $tmdb ) . '" data-queued="' . ( $queued ? '0' : '1' ) . '"' )
+		: '<button type="button" class="abh-icon-btn abh-mystuff-queue' . ( $queued ? ' abh-icon-btn-active' : '' ) . '" data-entry-id="' . esc_attr( $eid ) . '" data-tmdb="' . esc_attr( $tmdb ) . '" data-queued="' . ( $queued ? '0' : '1' ) . '" aria-label="' . esc_attr__( 'Next Up', 'abh' ) . '" aria-pressed="' . ( $queued ? 'true' : 'false' ) . '">'
+			. ( $icon_fn ? $icon_fn( 'queue' ) : '' )
+			. '<span class="abh-icon-tip" aria-hidden="true">' . esc_html__( 'Next Up', 'abh' ) . '</span></button>';
+	$html .= $btn
+		? $btn( 'abh-icon-btn movie-page-hero-journal-open', __( 'Saw it', 'abh' ), 'eye', $watched === 1, ' data-status="watched"' )
+		: '<button type="button" class="abh-icon-btn movie-page-hero-journal-open' . ( $watched === 1 ? ' abh-icon-btn-active' : '' ) . '" data-status="watched" aria-label="' . esc_attr__( 'Saw it', 'abh' ) . '" aria-pressed="' . ( $watched === 1 ? 'true' : 'false' ) . '">'
+			. ( $icon_fn ? $icon_fn( 'eye' ) : '' )
+			. '<span class="abh-icon-tip" aria-hidden="true">' . esc_html__( 'Saw it', 'abh' ) . '</span></button>';
+	$html .= $btn
+		? $btn( 'abh-icon-btn abh-heart-watched', __( 'Saw it, loved it!', 'abh' ), 'heart', $loved, ' data-entry-id="' . esc_attr( $eid ) . '" data-tmdb="' . esc_attr( $tmdb ) . '"' )
+		: '<button type="button" class="abh-icon-btn abh-heart-watched' . ( $loved ? ' abh-icon-btn-active' : '' ) . '" data-entry-id="' . esc_attr( $eid ) . '" data-tmdb="' . esc_attr( $tmdb ) . '" aria-label="' . esc_attr__( 'Saw it, loved it!', 'abh' ) . '" aria-pressed="' . ( $loved ? 'true' : 'false' ) . '">'
+			. ( $icon_fn ? $icon_fn( 'heart' ) : '' )
+			. '<span class="abh-icon-tip" aria-hidden="true">' . esc_html__( 'Saw it, loved it!', 'abh' ) . '</span></button>';
+	$html .= '</div>';
 	return $html;
 }
 }
@@ -1052,9 +1061,9 @@ function abh_movie_page_journal_markup() {
 	$html .= '<div class="movie-page-hero-journal-label">';
 	$html .= '<h2 class="movie-page-hero-journal-title">Journal</h2>';
 	$lock_tip = __( 'This panel is private', 'abh' );
-	$html .= '<span class="movie-page-hero-journal-lock">';
+	$html .= '<span class="movie-page-hero-journal-lock" tabindex="0">';
 	$html .= '<svg viewBox="0 0 24 24" width="12" height="12" aria-hidden="true" focusable="false"><rect x="6.2" y="11" width="11.6" height="9.2" rx="1.6" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M8.6 11V8.4a3.4 3.4 0 0 1 6.8 0V11" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>';
-	$html .= '<span class="abh-icon-tip">' . esc_html( $lock_tip ) . '</span>';
+	$html .= function_exists( 'abh_icon_tip_html' ) ? abh_icon_tip_html( $lock_tip ) : '<span class="abh-icon-tip" aria-hidden="true">' . esc_html( $lock_tip ) . '</span>';
 	$html .= '<span class="screen-reader-text">' . esc_html( $lock_tip ) . '</span>';
 	$html .= '</span>';
 	$html .= '</div>';
@@ -1415,7 +1424,8 @@ html[data-abh-theme="dark"] h2.movie-page-hero-journal-title{color:#9aa8b3!impor
 .movie-page-hero-journal-place .abh-icon-btn{appearance:none!important;-webkit-appearance:none!important;width:var(--abh-movie-btn,40px);height:var(--abh-movie-btn,40px);min-width:0;flex:0 0 auto;margin:0;padding:0;border:0!important;border-radius:0!important;background:transparent!important;color:#eef4f8!important;box-shadow:none!important;transform:none}
 .movie-page-hero-journal-place .abh-icon-btn+.abh-icon-btn{margin-left:calc(0px - var(--abh-movie-btn-pull,6px))}
 .movie-page-hero-journal-place .abh-icon-btn .abh-library-action-svg{width:calc(var(--abh-movie-btn,40px) * .73);height:calc(var(--abh-movie-btn,40px) * .73);flex:0 0 calc(var(--abh-movie-btn,40px) * .73);pointer-events:none}
-.movie-page-hero-journal-place .abh-icon-btn:hover,.movie-page-hero-journal-place .abh-icon-btn:focus-visible,.movie-page-hero-journal-place .abh-icon-btn:active{background:transparent!important;color:#F4C15A!important;transform:scale(1.08);outline:none}
+.movie-page-hero-journal-place .abh-icon-btn:hover,.movie-page-hero-journal-place .abh-icon-btn:active{background:transparent!important;color:#F4C15A!important;transform:scale(1.08);outline:none}
+.movie-page-hero-journal-place .abh-icon-btn:focus-visible{background:transparent!important;color:#F4C15A!important;transform:scale(1.08);outline:2px solid #F4C15A!important;outline-offset:2px}
 .movie-page-hero-journal-place .abh-icon-btn.abh-icon-btn-active{background:transparent!important;color:#F4C15A!important}
 .movie-page-hero-journal-place .abh-icon-btn.abh-icon-btn-active:hover,.movie-page-hero-journal-place .abh-icon-btn.abh-icon-btn-active:focus-visible,.movie-page-hero-journal-place .abh-icon-btn.abh-icon-btn-active:active{background:transparent!important;color:#FFE08A!important}
 .movie-page-hero-journal-place .abh-icon-tip{top:auto;bottom:calc(100% + 8px);left:50%;transform:translate(-50%,4px)}

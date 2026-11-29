@@ -1747,7 +1747,7 @@ function abh_profile_collage_stills_pin_button( $tmdb = '', $post_id = 0 ) {
 	$label   = 'Add this movie\'s stills to the pinboard shelf';
 	$html    = '<button type="button" class="' . esc_attr( $class ) . '"' . $hidden . ' data-tmdb="' . esc_attr( $tmdb ) . '" data-movie="' . esc_attr( (string) $post_id ) . '" data-nonce="' . esc_attr( wp_create_nonce( 'abh_profile_collage' ) ) . '" aria-label="' . esc_attr( $label ) . '">';
 	$html   .= '<span class="abh-collage-pin-icon" aria-hidden="true"></span>';
-	$html   .= '<span class="abh-icon-tip">' . esc_html( $label ) . '</span>';
+	$html   .= function_exists( 'abh_icon_tip_html' ) ? abh_icon_tip_html( $label ) : '<span class="abh-icon-tip" aria-hidden="true">' . esc_html( $label ) . '</span>';
 	$html   .= '</button>';
 	return $html;
 }

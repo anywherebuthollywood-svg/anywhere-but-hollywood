@@ -6698,7 +6698,7 @@ function abh_taste_markup( $user_id = 0, $limit = ABH_TASTE_LIMIT_DEFAULT ) {
 	$html .= '<h2 class="abh-taste-title">' . esc_html__( 'Picks for me', 'abh' ) . '</h2>';
 	$html .= '<button type="button" class="abh-icon-btn abh-taste-undo"' . ( abh_taste_undo_stack( $user_id ) ? '' : ' hidden' ) . ' aria-label="' . esc_attr__( 'Undo', 'abh' ) . '">';
 	$html .= '<svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path d="M4 9h11a5 5 0 0 1 0 10H9" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path d="M7 5L4 9l3 4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
-	$html .= '<span class="abh-icon-tip">' . esc_html__( 'Undo', 'abh' ) . '</span></button>';
+	$html .= ( function_exists( 'abh_icon_tip_html' ) ? abh_icon_tip_html( __( 'Undo', 'abh' ) ) : '<span class="abh-icon-tip" aria-hidden="true">' . esc_html__( 'Undo', 'abh' ) . '</span>' ) . '</button>';
 	$html .= '</div>';
 	$html .= '<div class="abh-taste-fill" aria-hidden="true"><i></i></div>';
 	$html .= '</div>';
@@ -6823,7 +6823,8 @@ function abh_taste_tile_markup( $item, $user_id ) {
 	$html .= $preview;
 	$html .= '</a>';
 	if ( $preview !== '' && $url !== '' ) {
-		$html .= '<a class="abh-taste-listing-cue" href="' . esc_url( $url ) . '"' . $mint . ' aria-label="' . esc_attr( $label ) . '">';
+		$cue_label = function_exists( 'abh_listing_cue_label' ) ? abh_listing_cue_label( $label ) : $label;
+		$html .= '<a class="abh-taste-listing-cue" href="' . esc_url( $url ) . '"' . $mint . ' aria-label="' . esc_attr( $cue_label ) . '">';
 		$html .= '<span aria-hidden="true">&hellip;</span>';
 		$html .= '</a>';
 	}
@@ -6841,24 +6842,31 @@ function abh_taste_tile_markup( $item, $user_id ) {
 		}
 		$html .= ' aria-label="' . esc_attr( sprintf( 'Photos: %s', $label ) ) . '">';
 		$html .= '<svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><rect x="3" y="6" width="18" height="13" rx="2" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="8.2" cy="10.4" r="1.4" fill="currentColor"/><path d="M7 17.2l3.6-3.8 2.6 2.5 2.2-2.2 4.6 3.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>';
-		$html .= '<span class="abh-icon-tip">Photos</span>';
+		$html .= function_exists( 'abh_icon_tip_html' ) ? abh_icon_tip_html( 'Photos' ) : '<span class="abh-icon-tip" aria-hidden="true">Photos</span>';
 		$html .= '</button>';
 	}
 	$trailer = $trailer_key;
 	if ( $trailer !== '' ) {
 		$html .= '<button type="button" class="abh-taste-trailer" data-trailer="' . esc_attr( $trailer ) . '" aria-label="' . esc_attr( sprintf( 'Play trailer: %s', $label ) ) . '">';
 		$html .= '<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><polygon points="8.2,5.8 18.2,12 8.2,18.2" fill="currentColor"/></svg>';
-		$html .= '<span class="abh-icon-tip">' . esc_html__( 'Trailer', 'abh' ) . '</span>';
+		$html .= function_exists( 'abh_icon_tip_html' ) ? abh_icon_tip_html( __( 'Trailer', 'abh' ) ) : '<span class="abh-icon-tip" aria-hidden="true">' . esc_html__( 'Trailer', 'abh' ) . '</span>';
 		$html .= '</button>';
 	}
 	$html .= '</div>';
 	$tmdb = isset( $item['tmdb'] ) ? (string) $item['tmdb'] : '';
 	$html .= '<div class="abh-taste-actions">';
-	$html .= '<button type="button" class="abh-icon-btn abh-taste-hide" aria-label="Dismiss">' . abh_library_action_icon( 'clear' ) . '<span class="abh-icon-tip">Dismiss</span></button>';
+	$html .= '<button type="button" class="abh-icon-btn abh-taste-hide" aria-label="Dismiss">' . abh_library_action_icon( 'clear' ) . ( function_exists( 'abh_icon_tip_html' ) ? abh_icon_tip_html( 'Dismiss' ) : '<span class="abh-icon-tip" aria-hidden="true">Dismiss</span>' ) . '</button>';
 	if ( $tmdb !== '' ) {
-		$html .= '<button type="button" class="abh-icon-btn abh-taste-someday" data-tmdb="' . esc_attr( $tmdb ) . '" aria-label="Someday Stack">' . abh_library_action_icon( 'bookmark' ) . '<span class="abh-icon-tip">Someday Stack</span></button>';
-		$html .= '<button type="button" class="abh-icon-btn abh-mystuff-mark-watch" data-entry-id="0" data-tmdb="' . esc_attr( $tmdb ) . '" data-watched="1" aria-label="Saw it">' . abh_library_action_icon( 'eye' ) . '<span class="abh-icon-tip">Saw it</span></button>';
-		$html .= '<button type="button" class="abh-icon-btn abh-heart-watched" data-entry-id="0" data-tmdb="' . esc_attr( $tmdb ) . '" aria-label="Saw it, loved it!">' . abh_library_action_icon( 'heart' ) . '<span class="abh-icon-tip">Saw it, loved it!</span></button>';
+		$jbtn = function_exists( 'abh_journal_icon_button' ) ? 'abh_journal_icon_button' : null;
+		if ( $jbtn ) {
+			$html .= $jbtn( 'abh-icon-btn abh-taste-someday', 'Someday Stack', 'bookmark', false, ' data-tmdb="' . esc_attr( $tmdb ) . '"' );
+			$html .= $jbtn( 'abh-icon-btn abh-mystuff-mark-watch', 'Saw it', 'eye', false, ' data-entry-id="0" data-tmdb="' . esc_attr( $tmdb ) . '" data-watched="1"' );
+			$html .= $jbtn( 'abh-icon-btn abh-heart-watched', 'Saw it, loved it!', 'heart', false, ' data-entry-id="0" data-tmdb="' . esc_attr( $tmdb ) . '"' );
+		} else {
+			$html .= '<button type="button" class="abh-icon-btn abh-taste-someday" data-tmdb="' . esc_attr( $tmdb ) . '" aria-label="Someday Stack" aria-pressed="false">' . abh_library_action_icon( 'bookmark' ) . '<span class="abh-icon-tip" aria-hidden="true">Someday Stack</span></button>';
+			$html .= '<button type="button" class="abh-icon-btn abh-mystuff-mark-watch" data-entry-id="0" data-tmdb="' . esc_attr( $tmdb ) . '" data-watched="1" aria-label="Saw it" aria-pressed="false">' . abh_library_action_icon( 'eye' ) . '<span class="abh-icon-tip" aria-hidden="true">Saw it</span></button>';
+			$html .= '<button type="button" class="abh-icon-btn abh-heart-watched" data-entry-id="0" data-tmdb="' . esc_attr( $tmdb ) . '" aria-label="Saw it, loved it!" aria-pressed="false">' . abh_library_action_icon( 'heart' ) . '<span class="abh-icon-tip" aria-hidden="true">Saw it, loved it!</span></button>';
+		}
 	}
 	$html .= '</div>';
 	$html .= '<div class="abh-taste-meta">';

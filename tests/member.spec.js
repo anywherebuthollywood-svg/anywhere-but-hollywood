@@ -84,10 +84,19 @@ async function moveOver(locator) {
 async function expectListingHoverChrome(tile) {
   const actions = await hoverTileActions(tile);
   await expect(actions.locator('.abh-icon-btn')).toHaveCount(4);
-  await expect(actions.getByRole('button', { name: 'Someday', exact: true })).toBeVisible();
-  await expect(actions.getByRole('button', { name: 'Next Up', exact: true })).toBeVisible();
-  await expect(actions.getByRole('button', { name: 'Saw it', exact: true })).toBeVisible();
-  await expect(actions.getByRole('button', { name: 'Saw it, loved it!', exact: true })).toBeVisible();
+  const someday = actions.getByRole('button', { name: 'Someday', exact: true });
+  const nextUp = actions.getByRole('button', { name: 'Next Up', exact: true });
+  const sawIt = actions.getByRole('button', { name: 'Saw it', exact: true });
+  const loved = actions.getByRole('button', { name: 'Saw it, loved it!', exact: true });
+  await expect(someday).toBeVisible();
+  await expect(nextUp).toBeVisible();
+  await expect(sawIt).toBeVisible();
+  await expect(loved).toBeVisible();
+  await expect(someday).toHaveAttribute('aria-pressed', /^(true|false)$/);
+  await expect(nextUp).toHaveAttribute('aria-pressed', /^(true|false)$/);
+  await expect(sawIt).toHaveAttribute('aria-pressed', /^(true|false)$/);
+  await expect(loved).toHaveAttribute('aria-pressed', /^(true|false)$/);
+  await expect(someday.locator('.abh-icon-tip')).toHaveAttribute('aria-hidden', 'true');
   const poster = tile.locator('.abh-library-tile-poster');
   const posterBox = await poster.boundingBox();
   const posterAvail = poster.locator('.abh-taste-avail');
@@ -942,7 +951,7 @@ test.describe('member', () => {
     const queuedTile = page.locator('.movie-tile').filter({ hasText: title });
     await expect(queuedTile.locator('button.abh-mystuff-queue')).toHaveClass(/abh-icon-btn-active/, { timeout: 15_000 });
     const queuedActions = await hoverTileActions(queuedTile);
-    await expect(queuedActions.getByRole('button', { name: 'In Next Up' })).toBeVisible();
+    await expect(queuedActions.getByRole('button', { name: 'Next Up', exact: true })).toHaveAttribute('aria-pressed', 'true');
     await page.goto('/');
     await expect(homeShelf(page)).toHaveClass(/is-picks/);
     await expect(homeShelf(page).locator('.abh-shelf-rail-someday')).toHaveCount(0);
@@ -1165,7 +1174,24 @@ test.describe('member', () => {
     await journal.getByRole('button', { name: 'Today' }).click();
     await saveJournalInplace(page, journal);
     await expect(journalPlace(page).getByRole('button', { name: 'Saw it', exact: true })).toHaveClass(/abh-icon-btn-active/, { timeout: 15_000 });
+    await expect(journalPlace(page).getByRole('button', { name: 'Saw it', exact: true })).toHaveAttribute('aria-pressed', 'true');
     await expect(journal.getByRole('link', { name: 'Saw it', exact: true })).toHaveAttribute('href', /watched=1/);
+  });
+
+  test('journal icons expose pressed state and hide tips from assistive tech', async ({ page }) => {
+    await signIn(page, MEMBER);
+    await openWriteup(page, 0);
+    await saveToSomeday(page);
+    const place = journalPlace(page);
+    const someday = place.getByRole('button', { name: 'Someday', exact: true });
+    await expect(someday).toHaveAttribute('aria-pressed', 'true');
+    await expect(place.getByRole('button', { name: 'Next Up', exact: true })).toHaveAttribute('aria-pressed', 'false');
+    await expect(place.getByRole('button', { name: 'Saw it', exact: true })).toHaveAttribute('aria-pressed', 'false');
+    await expect(place.getByRole('button', { name: 'Saw it, loved it!', exact: true })).toHaveAttribute('aria-pressed', 'false');
+    await expect(someday.locator('.abh-icon-tip')).toHaveAttribute('aria-hidden', 'true');
+    await someday.focus();
+    await page.keyboard.press('Escape');
+    await expect(someday).toHaveClass(/is-tip-dismissed/);
   });
 
   test('adding a watch date from Someday marks Saw it', async ({ page }) => {

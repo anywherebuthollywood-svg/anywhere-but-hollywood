@@ -4239,9 +4239,10 @@ function abh_shelf_boxes_html( $items, $mode = 'queue', $pick_at = null ) {
 			}
 			$html .= '<div class="abh-shelf-pick abh-taste-tile' . $pos . '" data-movie-id="' . esc_attr( (string) $post ) . '" data-tmdb="' . esc_attr( $tmdb ) . '" style="--picks-d:' . esc_attr( (string) $d ) . '">';
 			$avail_live = isset( $pos ) && ( strpos( $pos, 'is-picks-now' ) !== false || strpos( $pos, 'is-picks-prev' ) !== false || strpos( $pos, 'is-picks-next' ) !== false || strpos( $pos, 'is-picks-far' ) !== false );
-			$avail = function_exists( 'abh_avail_icons_markup' ) ? abh_avail_icons_markup( $post, $tmdb, $avail_live ) : '';
+			$avail = function_exists( 'abh_avail_icons_markup' ) ? abh_avail_icons_markup( $post, $tmdb, $avail_live, false ) : '';
 			if ( $avail !== '' && $link !== '' ) {
-				$html .= '<a class="abh-taste-avail" href="' . esc_url( $link ) . '" aria-label="' . esc_attr( $title ) . '">' . $avail . '</a>';
+				$watch_label = function_exists( 'abh_where_to_watch_label' ) ? abh_where_to_watch_label( $title ) : $title;
+				$html       .= '<a class="abh-taste-avail" href="' . esc_url( $link ) . '" aria-label="' . esc_attr( $watch_label ) . '">' . $avail . '</a>';
 			}
 			$reasons = array();
 			if ( ! empty( $item['reasons'] ) && is_array( $item['reasons'] ) ) {
@@ -4270,7 +4271,7 @@ function abh_shelf_boxes_html( $items, $mode = 'queue', $pick_at = null ) {
 				}
 				$html .= '<button type="button" class="abh-icon-btn abh-picks-reject" data-tmdb="' . esc_attr( $tmdb ) . '" data-reason="' . esc_attr( $yank_reason ) . '" aria-label="' . esc_attr__( 'Not a Pick', 'abh' ) . '">';
 				$html .= $icon( 'clear' );
-				$html .= '<span class="abh-icon-tip">' . esc_html__( 'Not a Pick', 'abh' ) . '</span>';
+				$html .= function_exists( 'abh_icon_tip_html' ) ? abh_icon_tip_html( __( 'Not a Pick', 'abh' ) ) : '<span class="abh-icon-tip" aria-hidden="true">' . esc_html__( 'Not a Pick', 'abh' ) . '</span>';
 				$html .= '</button>';
 			}
 			$pick_i++;
@@ -4333,7 +4334,8 @@ function abh_shelf_boxes_html( $items, $mode = 'queue', $pick_at = null ) {
 		$html .= '<span class="abh-shelf-wear" aria-hidden="true"></span>';
 		if ( $picks ) {
 			if ( $preview !== '' && $link !== '' ) {
-				$html .= '<a class="abh-taste-listing-cue" href="' . esc_url( $link ) . '" aria-label="' . esc_attr( $title ) . '">';
+				$cue_label = function_exists( 'abh_listing_cue_label' ) ? abh_listing_cue_label( $title ) : $title;
+				$html .= '<a class="abh-taste-listing-cue" href="' . esc_url( $link ) . '" aria-label="' . esc_attr( $cue_label ) . '">';
 				$html .= '<span aria-hidden="true">&hellip;</span>';
 				$html .= '</a>';
 			}
@@ -4344,7 +4346,7 @@ function abh_shelf_boxes_html( $items, $mode = 'queue', $pick_at = null ) {
 				}
 				$html .= '<button type="button" class="abh-taste-trailer" data-trailer="' . esc_attr( $trailer ) . '" aria-label="' . esc_attr( sprintf( 'Play trailer: %s', $play_label ) ) . '">';
 				$html .= '<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><polygon points="8.2,5.8 18.2,12 8.2,18.2" fill="currentColor"/></svg>';
-				$html .= '<span class="abh-icon-tip">' . esc_html__( 'Trailer', 'abh' ) . '</span>';
+				$html .= function_exists( 'abh_icon_tip_html' ) ? abh_icon_tip_html( __( 'Trailer', 'abh' ) ) : '<span class="abh-icon-tip" aria-hidden="true">' . esc_html__( 'Trailer', 'abh' ) . '</span>';
 				$html .= '</button>';
 			}
 		}
@@ -4365,16 +4367,21 @@ function abh_shelf_boxes_html( $items, $mode = 'queue', $pick_at = null ) {
 			$html .= '<span class="abh-shelf-tape-actions">';
 			$html .= '<button type="button" class="abh-icon-btn abh-shelf-return-someday" data-tmdb="' . esc_attr( $tmdb ) . '" data-entry-id="' . esc_attr( (string) $entry ) . '" aria-label="' . esc_attr( $return ) . '">';
 			$html .= $icon( 'bookmark' );
-			$html .= '<span class="abh-icon-tip">' . esc_html( $return ) . '</span>';
+			$html .= function_exists( 'abh_icon_tip_html' ) ? abh_icon_tip_html( $return ) : '<span class="abh-icon-tip" aria-hidden="true">' . esc_html( $return ) . '</span>';
 			$html .= '</button>';
-			$html .= '<button type="button" class="abh-icon-btn abh-shelf-mark-watch" data-tmdb="' . esc_attr( $tmdb ) . '" data-entry-id="' . esc_attr( (string) $entry ) . '" aria-label="' . esc_attr__( 'Saw it', 'abh' ) . '">';
-			$html .= $icon( 'eye' );
-			$html .= '<span class="abh-icon-tip">' . esc_html__( 'Saw it', 'abh' ) . '</span>';
-			$html .= '</button>';
-			$html .= '<button type="button" class="abh-icon-btn abh-shelf-heart" data-tmdb="' . esc_attr( $tmdb ) . '" data-entry-id="' . esc_attr( (string) $entry ) . '" aria-label="' . esc_attr__( 'Saw it, loved it!', 'abh' ) . '">';
-			$html .= $icon( 'heart' );
-			$html .= '<span class="abh-icon-tip">' . esc_html__( 'Saw it, loved it!', 'abh' ) . '</span>';
-			$html .= '</button>';
+			if ( function_exists( 'abh_journal_icon_button' ) ) {
+				$html .= abh_journal_icon_button( 'abh-icon-btn abh-shelf-mark-watch', __( 'Saw it', 'abh' ), 'eye', false, ' data-tmdb="' . esc_attr( $tmdb ) . '" data-entry-id="' . esc_attr( (string) $entry ) . '"' );
+				$html .= abh_journal_icon_button( 'abh-icon-btn abh-shelf-heart', __( 'Saw it, loved it!', 'abh' ), 'heart', false, ' data-tmdb="' . esc_attr( $tmdb ) . '" data-entry-id="' . esc_attr( (string) $entry ) . '"' );
+			} else {
+				$html .= '<button type="button" class="abh-icon-btn abh-shelf-mark-watch" data-tmdb="' . esc_attr( $tmdb ) . '" data-entry-id="' . esc_attr( (string) $entry ) . '" aria-label="' . esc_attr__( 'Saw it', 'abh' ) . '" aria-pressed="false">';
+				$html .= $icon( 'eye' );
+				$html .= '<span class="abh-icon-tip" aria-hidden="true">' . esc_html__( 'Saw it', 'abh' ) . '</span>';
+				$html .= '</button>';
+				$html .= '<button type="button" class="abh-icon-btn abh-shelf-heart" data-tmdb="' . esc_attr( $tmdb ) . '" data-entry-id="' . esc_attr( (string) $entry ) . '" aria-label="' . esc_attr__( 'Saw it, loved it!', 'abh' ) . '" aria-pressed="false">';
+				$html .= $icon( 'heart' );
+				$html .= '<span class="abh-icon-tip" aria-hidden="true">' . esc_html__( 'Saw it, loved it!', 'abh' ) . '</span>';
+				$html .= '</button>';
+			}
 			$html .= '</span>';
 		}
 		$html .= '</' . $box_tag . '>';
@@ -4382,10 +4389,17 @@ function abh_shelf_boxes_html( $items, $mode = 'queue', $pick_at = null ) {
 			$actions_now = isset( $pos ) && strpos( $pos, 'is-picks-now' ) !== false;
 			$html .= '<span class="abh-taste-actions"' . ( $actions_now ? '' : ' inert aria-hidden="true"' ) . '>';
 			if ( $tmdb !== '' ) {
-				$html .= '<button type="button" class="abh-icon-btn abh-taste-someday" data-tmdb="' . esc_attr( $tmdb ) . '" aria-label="' . esc_attr__( 'Someday', 'abh' ) . '">' . $icon( 'bookmark' ) . '<span class="abh-icon-tip">' . esc_html__( 'Someday', 'abh' ) . '</span></button>';
-				$html .= '<button type="button" class="abh-icon-btn abh-mystuff-queue" data-entry-id="0" data-tmdb="' . esc_attr( $tmdb ) . '" data-queued="1" aria-label="' . esc_attr__( 'Next Up', 'abh' ) . '">' . $icon( 'queue' ) . '<span class="abh-icon-tip">' . esc_html__( 'Next Up', 'abh' ) . '</span></button>';
-				$html .= '<button type="button" class="abh-icon-btn abh-mystuff-mark-watch" data-entry-id="0" data-tmdb="' . esc_attr( $tmdb ) . '" data-watched="1" aria-label="' . esc_attr__( 'Saw it', 'abh' ) . '">' . $icon( 'eye' ) . '<span class="abh-icon-tip">' . esc_html__( 'Saw it', 'abh' ) . '</span></button>';
-				$html .= '<button type="button" class="abh-icon-btn abh-heart-watched" data-entry-id="0" data-tmdb="' . esc_attr( $tmdb ) . '" aria-label="' . esc_attr__( 'Saw it, loved it!', 'abh' ) . '">' . $icon( 'heart' ) . '<span class="abh-icon-tip">' . esc_html__( 'Saw it, loved it!', 'abh' ) . '</span></button>';
+				if ( function_exists( 'abh_journal_icon_button' ) ) {
+					$html .= abh_journal_icon_button( 'abh-icon-btn abh-taste-someday', __( 'Someday', 'abh' ), 'bookmark', false, ' data-tmdb="' . esc_attr( $tmdb ) . '"' );
+					$html .= abh_journal_icon_button( 'abh-icon-btn abh-mystuff-queue', __( 'Next Up', 'abh' ), 'queue', false, ' data-entry-id="0" data-tmdb="' . esc_attr( $tmdb ) . '" data-queued="1"' );
+					$html .= abh_journal_icon_button( 'abh-icon-btn abh-mystuff-mark-watch', __( 'Saw it', 'abh' ), 'eye', false, ' data-entry-id="0" data-tmdb="' . esc_attr( $tmdb ) . '" data-watched="1"' );
+					$html .= abh_journal_icon_button( 'abh-icon-btn abh-heart-watched', __( 'Saw it, loved it!', 'abh' ), 'heart', false, ' data-entry-id="0" data-tmdb="' . esc_attr( $tmdb ) . '"' );
+				} else {
+					$html .= '<button type="button" class="abh-icon-btn abh-taste-someday" data-tmdb="' . esc_attr( $tmdb ) . '" aria-label="' . esc_attr__( 'Someday', 'abh' ) . '" aria-pressed="false">' . $icon( 'bookmark' ) . '<span class="abh-icon-tip" aria-hidden="true">' . esc_html__( 'Someday', 'abh' ) . '</span></button>';
+					$html .= '<button type="button" class="abh-icon-btn abh-mystuff-queue" data-entry-id="0" data-tmdb="' . esc_attr( $tmdb ) . '" data-queued="1" aria-label="' . esc_attr__( 'Next Up', 'abh' ) . '" aria-pressed="false">' . $icon( 'queue' ) . '<span class="abh-icon-tip" aria-hidden="true">' . esc_html__( 'Next Up', 'abh' ) . '</span></button>';
+					$html .= '<button type="button" class="abh-icon-btn abh-mystuff-mark-watch" data-entry-id="0" data-tmdb="' . esc_attr( $tmdb ) . '" data-watched="1" aria-label="' . esc_attr__( 'Saw it', 'abh' ) . '" aria-pressed="false">' . $icon( 'eye' ) . '<span class="abh-icon-tip" aria-hidden="true">' . esc_html__( 'Saw it', 'abh' ) . '</span></button>';
+					$html .= '<button type="button" class="abh-icon-btn abh-heart-watched" data-entry-id="0" data-tmdb="' . esc_attr( $tmdb ) . '" aria-label="' . esc_attr__( 'Saw it, loved it!', 'abh' ) . '" aria-pressed="false">' . $icon( 'heart' ) . '<span class="abh-icon-tip" aria-hidden="true">' . esc_html__( 'Saw it, loved it!', 'abh' ) . '</span></button>';
+				}
 			}
 			$html .= '</span>';
 			$label = $title;
