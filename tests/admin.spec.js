@@ -159,7 +159,7 @@ test.describe('administrator', { tag: '@local' }, () => {
   test('the library page offers Edit page under Admin', async ({ page }) => {
     await signIn(page);
     await page.goto('/library/');
-    await expect(page).toHaveURL(/\/library\/?$/);
+    await expect(page).toHaveURL(/\/library\/?(?:\?|$)/);
     const menu = await openAdminMenu(page);
     const edit = menu.getByRole('link', { name: 'Edit page', exact: true });
     await expect(edit).toBeVisible();
@@ -654,7 +654,9 @@ test.describe('administrator', { tag: '@local' }, () => {
       await page.goto('/featured/');
       const card = page.locator('#primary article.type-movie').filter({ hasText: setup.title });
       await expect(card.locator('h2.entry-title')).toHaveText(setup.title);
-      await expect(card.locator('.entry-meta')).toHaveText(setup.beforeDate);
+      // Featured cards date from the post, so a leftover future stamp in
+      // abh_fb_post_time never paints on the homepage.
+      await expect(card.locator('.entry-meta')).toHaveText(setup.today);
 
       const live = wp('go-live-stamp-run');
       if (live.error) {

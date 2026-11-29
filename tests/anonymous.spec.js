@@ -28,6 +28,7 @@ test('homepage lists movie writeups', { tag: '@anonymous' }, async ({ page }) =>
   expect(await movies.count()).toBe(6);
   await expect(page.locator('#primary article.type-post')).toHaveCount(0);
   expect(await movies.first().getAttribute('href')).toMatch(/\/movie\//);
+  await expect(movies.first().locator('.abh-icon-btn')).toHaveCount(0);
 });
 
 test.describe('movie writeup', { tag: '@anonymous' }, () => {

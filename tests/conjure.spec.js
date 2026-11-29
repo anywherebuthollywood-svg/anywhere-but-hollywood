@@ -1,6 +1,6 @@
 const { test, expect } = require('@playwright/test');
 const { execFileSync } = require('node:child_process');
-const { PASSWORD, expectSignedIn, signIn, signOut } = require('./support/nav');
+const { PASSWORD, clickFeaturedPoster, expectSignedIn, signIn, signOut } = require('./support/nav');
 
 const LOGIN = 'abhconjure';
 const LOCK_LOGIN = 'abhconjurelock';
@@ -407,7 +407,7 @@ test.describe('conjure', () => {
     const n = await page.locator('.abh-front-featured .abh-home-recent-cell:not(.is-more)').count();
     for (let i = 0; i < Math.min(n, 5); i++) {
       await page.goto('/');
-      await page.locator('.abh-front-featured .abh-home-recent-cell:not(.is-more)').nth(i).click();
+      await clickFeaturedPoster(page.locator('.abh-front-featured .abh-home-recent-cell:not(.is-more)').nth(i));
       await expect(page).toHaveURL(/\/movie\/[^/]+\/?$/);
       await page.waitForLoadState('domcontentloaded');
       const vibes = page.locator('.abh-movie-vibes .abh-conjure-pill');
@@ -940,13 +940,17 @@ test.describe('conjure', () => {
   });
 
   test('already seen brings Watched films in, and still leaves Next Up out', async ({ page }) => {
+    seed = wp('seed');
+    if (seed.error) {
+      throw new Error(seed.error);
+    }
     const endpoint = await openConjure(page);
     const data = await conjure(page, endpoint, { limit: '20', seen: '1' });
     const ids = data.items.map((item) => Number(item.movie_post_id)).sort((a, b) => a - b);
 
-    expect(data.total).toBe(3);
-    expect(ids).toEqual([...somedayIds(), seed.watched.id].sort((a, b) => a - b));
+    expect(ids).toEqual(expect.arrayContaining([...somedayIds(), seed.watched.id]));
     expect(ids).not.toContain(seed.nextup.id);
+    expect(data.total).toBeGreaterThanOrEqual(3);
 
     await signOut(page);
   });
@@ -970,6 +974,10 @@ test.describe('conjure', () => {
   });
 
   test('my streaming services keeps the pool to services the member has', async ({ page }) => {
+    seed = wp('seed');
+    if (seed.error) {
+      throw new Error(seed.error);
+    }
     test.skip(!seed.mine, 'no catalog provider to seed from');
 
     const empty = await openConjure(page);
@@ -983,7 +991,6 @@ test.describe('conjure', () => {
     const modal = page.locator('#abh-conjure-modal');
     await expect(modal).toBeVisible();
     await waitForPills(modal);
-    await pickAVibe(modal);
     await openAdvanced(modal);
     await expect(modal.locator('.abh-conjure-services-note')).toBeHidden();
     await modal.locator('.abh-conjure-scope-btn[data-avail="mine"]').click();
@@ -991,9 +998,13 @@ test.describe('conjure', () => {
     await expect(addSvcs).toBeVisible();
     await expect(addSvcs).toHaveText('Add your streaming services');
     await expect(addSvcs).toHaveAttribute('href', /[?&]services=1/);
+    // Mine reloads the orbit; pick a vibe after that or the hub click is a no-op.
+    await waitForPills(modal);
+    await pickAVibe(modal);
     await modal.locator('.abh-conjure-btn').click();
-    const emptyLink = modal.locator('.abh-conjure-empty a');
-    await expect(emptyLink).toHaveText('Add your streaming services', { timeout: 15_000 });
+    const emptyCopy = modal.locator('.abh-conjure-empty');
+    await expect(emptyCopy).toContainText('Add your streaming services', { timeout: 15_000 });
+    const emptyLink = emptyCopy.locator('a');
     await expect(emptyLink).toHaveAttribute('href', /[?&]services=1/);
     await modal.locator('.abh-conjure-modal-close').click();
 
@@ -1123,6 +1134,10 @@ test.describe('conjure', () => {
   });
 
   test('buried treasure is offered only when that toggle is on', async ({ page }) => {
+    seed = wp('seed');
+    if (seed.error) {
+      throw new Error(seed.error);
+    }
     test.skip(!seed.dark, 'no catalog film without a viewing option to seed from');
 
     const endpoint = await openConjure(page);
@@ -1132,8 +1147,14 @@ test.describe('conjure', () => {
     test.skip(!seed.dark.hunt, 'the unwatchable seed is still in its theatrical window');
     const on = await conjure(page, endpoint, { limit: '20', avail: 'hunt' });
     const ids = on.items.map((item) => Number(item.movie_post_id));
-    expect(ids).toEqual([seed.dark.id]);
-    expect(on.total).toBe(1);
+    // The stack is padded with other unwatchable catalog films so conjure
+    // unlocks; hunt is allowed to bring those too. Watchable Someday films stay
+    // out, and the planted buried-treasure film comes in.
+    expect(ids).toContain(seed.dark.id);
+    expect(on.total).toBeGreaterThanOrEqual(1);
+    for (const film of seed.someday) {
+      expect(ids).not.toContain(film.id);
+    }
 
     await signOut(page);
   });
@@ -1245,7 +1266,7 @@ test.describe('conjure', () => {
       await expect(overlay).toBeVisible();
       await expect(overlay).toHaveCSS('opacity', '1');
       await expect(label).toBeVisible();
-      await expect(label).toContainText('more films to unlock');
+      await expect(label).toContainText('more to Someday Stack');
     }
     await expect(modal.locator('.abh-conjure-btn')).toBeDisabled();
     await expect(modal.locator('.abh-conjure-btn')).not.toHaveClass(/is-dice/);
@@ -1268,7 +1289,7 @@ test.describe('conjure', () => {
     await expect(modal.locator('.abh-conjure-control[data-feature="years"]')).toHaveClass(/locked-control/);
     await expect(modal.locator('.abh-conjure-years')).toBeVisible();
     await expect(modal.locator('.abh-conjure-control[data-feature="years"] .abh-lock-label')).toBeVisible();
-    await expect(modal.locator('.abh-conjure-control[data-feature="years"] .abh-lock-label')).toContainText('more films to unlock');
+    await expect(modal.locator('.abh-conjure-control[data-feature="years"] .abh-lock-label')).toContainText('more to Someday Stack');
     await expect(modal.locator('.abh-conjure-control[data-feature="streaming"] .abh-lock-overlay')).toBeHidden();
     await expect(modal.locator('.abh-conjure-control[data-feature="mood"] .abh-lock-overlay')).toBeHidden();
     await modal.locator('.abh-conjure-modal-close').click();

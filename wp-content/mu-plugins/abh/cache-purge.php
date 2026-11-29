@@ -4,7 +4,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 }
 
 /**
- * Queue a guest-facing listing cache purge (homepage + related URLs).
+ * Queue a guest-facing listing cache purge (homepage + the movie URL).
  * Debounced to once per request via shutdown — FB sync often writes many metas.
  *
  * @param int $post_id Movie post that changed (optional; helps selective Kinsta purge).
@@ -27,7 +27,10 @@ function abh_schedule_listing_cache_purge( $post_id = 0 ) {
 }
 
 /**
- * Purge Kinsta page/CDN cache and Breeze HTML so logged-out visitors see new writeups.
+ * Purge Kinsta page cache for the changed movie and the homepage only.
+ *
+ * A full-site flush (purge_complete_caches / kinsta-clear-cache-all) dumps every
+ * guest onto PHP. Live has two PHP workers; listing edits must not do that.
  */
 function abh_run_listing_cache_purge() {
 	$ids = array();
@@ -46,38 +49,61 @@ function abh_run_listing_cache_purge() {
 		? $kinsta_cache->kinsta_cache_purge
 		: null;
 
-	if ( $kinsta_purge && is_object( $kinsta_purge ) ) {
-		if ( $primary > 0 && method_exists( $kinsta_purge, 'initiate_purge' ) ) {
+	if ( $kinsta_purge && is_object( $kinsta_purge ) && method_exists( $kinsta_purge, 'initiate_purge' ) ) {
+		if ( $primary > 0 ) {
 			$kinsta_purge->initiate_purge( $primary );
 		}
-		// The homepage is "Your latest posts", not a page ID. A movie-only
-		// purge leaves guests on the previous listing.
 		$home_id = (int) get_option( 'page_on_front' );
-		if ( $home_id > 0 && $home_id !== $primary && method_exists( $kinsta_purge, 'initiate_purge' ) ) {
+		if ( $home_id > 0 && $home_id !== $primary ) {
 			$kinsta_purge->initiate_purge( $home_id );
 		}
-		if ( method_exists( $kinsta_purge, 'purge_complete_caches' ) ) {
-			$kinsta_purge->purge_complete_caches( true );
+	}
+
+	$urls = array( home_url( '/' ) );
+	foreach ( $ids as $id ) {
+		$link = get_permalink( $id );
+		if ( is_string( $link ) && $link !== '' ) {
+			$urls[] = $link;
 		}
 	}
-
-	/*
-	 * Breeze's per-post purge intentionally omits the homepage; guests need that URL.
-	 * Hourly sync + rare imports: a full Breeze clear is acceptable.
-	 */
-	if ( has_action( 'breeze_clear_all_cache' ) ) {
-		do_action( 'breeze_clear_all_cache' );
-	} elseif ( class_exists( 'Breeze_PurgeCache' ) && method_exists( 'Breeze_PurgeCache', 'breeze_cache_flush' ) ) {
-		// Don't flush Object Cache Pro — meta invalidation already happened.
-		Breeze_PurgeCache::breeze_cache_flush( true, false, true );
+	foreach ( array_unique( $urls ) as $url ) {
+		abh_kinsta_purge_url( $url );
 	}
-
-	abh_purge_kinsta_edge_cache();
 }
 
 /**
- * Kinsta nginx handles these paths even without kinsta-mu-plugins.
- * $kinsta_cache is often missing in cron/CLI, so go-live never cleared guests.
+ * Purge one URL from Kinsta server cache.
+ *
+ * Nginx treats `{path}/kinsta-clear-cache/` as a per-page purge. Full-site
+ * `/kinsta-clear-cache-all` stays on the deploy script, not listing edits.
+ *
+ * @param string $url Absolute page URL.
+ */
+function abh_kinsta_purge_url( $url ) {
+	$host = wp_parse_url( home_url( '/' ), PHP_URL_HOST );
+	$path = wp_parse_url( (string) $url, PHP_URL_PATH );
+	if ( ! is_string( $host ) || $host === '' ) {
+		return;
+	}
+	if ( ! is_string( $path ) || $path === '' ) {
+		$path = '/';
+	}
+	$purge = trailingslashit( $path ) . 'kinsta-clear-cache/';
+	wp_remote_get(
+		'http://127.0.0.1' . $purge,
+		array(
+			'timeout'     => 5,
+			'redirection' => 0,
+			'sslverify'   => false,
+			'headers'     => array(
+				'Host' => $host,
+			),
+		)
+	);
+}
+
+/**
+ * Full-site Kinsta page + CDN purge. Deploy uses this; listing edits must not.
  */
 function abh_purge_kinsta_edge_cache() {
 	$host = wp_parse_url( home_url( '/' ), PHP_URL_HOST );

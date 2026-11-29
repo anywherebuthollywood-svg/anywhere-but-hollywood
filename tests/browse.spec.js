@@ -1,5 +1,5 @@
 const { test, expect } = require('@playwright/test');
-const { openFirstWriteup } = require('./support/nav');
+const { clickFeaturedPoster, openFirstWriteup } = require('./support/nav');
 
 test('category pages list movies', { tag: '@anonymous' }, async ({ page }) => {
   for (const slug of ['cult', 'independent', 'international']) {
@@ -20,7 +20,9 @@ test('movie pages have share buttons', { tag: '@anonymous' }, async ({ page }) =
   const share = page.locator('.abh-movie-share');
   await expect(share).toBeVisible();
   await expect(share.locator('.abh-movie-share-toggle')).toHaveText(/Share/);
-  await share.locator('.abh-movie-share-toggle').click();
+  await share.evaluate((el) => {
+    el.open = true;
+  });
   await expect(share.getByRole('link', { name: 'Facebook' })).toBeVisible();
   await expect(share.getByRole('button', { name: 'Instagram' })).toBeVisible();
   await expect(share.getByRole('link', { name: 'Threads' })).toBeVisible();
@@ -47,7 +49,7 @@ test('a movie with discs shows physical media', { tag: '@anonymous' }, async ({ 
   let found = false;
   for (let i = 0; i < count; i += 1) {
     await page.goto('/');
-    await titles.nth(i).click();
+    await clickFeaturedPoster(titles.nth(i));
     await expect(page).toHaveURL(/\/movie\/[^/]+\/?$/);
     if ((await page.locator('#abh-discs .abh-disc-format').count()) < 1) {
       continue;

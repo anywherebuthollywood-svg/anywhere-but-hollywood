@@ -277,7 +277,7 @@ test('the rail arrows walk the strip and step aside when it fits', { tag: '@anon
   await page.addStyleTag({
     content:
       '.abh-recent-discuss-list{gap:0!important}' +
-      '.abh-recent-discuss-card{flex:0 0 10px!important;width:10px!important;min-width:10px!important;max-width:10px!important}',
+      '.abh-recent-discuss-card,.movie-page-side .abh-recent-discuss-card{flex:0 0 10px!important;width:10px!important;min-width:10px!important;max-width:10px!important}',
   });
   await page.evaluate(() => window.dispatchEvent(new Event('resize')));
   // The squeeze has to actually remove the overflow, or "hidden" would prove

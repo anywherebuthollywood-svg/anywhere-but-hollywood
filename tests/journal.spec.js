@@ -85,10 +85,7 @@ test.describe('journal', () => {
     const row = rows.filter({ has: page.getByText(label, { exact: true }) });
     await expect(row).toHaveCount(1);
     await expect(row.locator('.abh-journal-index-title')).toHaveText(label);
-    await expect(row.locator('.abh-journal-index-stars .abh-avg-rating')).toHaveAttribute(
-      'aria-label',
-      'Rated 4.0 out of 5'
-    );
+    await expect(row.locator('.abh-journal-index-stars')).toHaveText('Loved');
     await expect(row.locator('.abh-journal-index-dates')).toContainText('Last watched');
     await expect(row.locator('.abh-journal-index-dates')).toContainText('Added');
     await expect(row.locator('.abh-journal-index-notes')).toHaveText(film.notes);

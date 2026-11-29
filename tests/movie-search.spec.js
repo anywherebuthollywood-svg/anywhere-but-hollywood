@@ -12,6 +12,26 @@ async function typeQuery(form, query) {
   return input;
 }
 
+// Catalog hits that already have a local page skip ensure and go straight to
+// the permalink. These three tests are about the unresolved path, so the
+// search JSON has to be a TMDB row with no permalink.
+async function stubUnresolvedHit(page) {
+  await page.route('**/wp-json/abh/v1/search**', async (route) => {
+    await route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify([
+        {
+          id: 603,
+          title: 'The Matrix',
+          year: '1999',
+          poster_url: 'https://image.tmdb.org/t/p/w92/f89U3ADr1oiB1s9GkdPOEpCln3.jpg',
+        },
+      ]),
+    });
+  });
+}
+
 test.describe('movie search', { tag: '@anonymous' }, () => {
   test('the header search invites a movie query', async ({ page }) => {
     await page.goto('/');
@@ -114,6 +134,7 @@ test.describe('movie search', { tag: '@anonymous' }, () => {
   });
 
   test('picking a film holds a spinner until its page answers', async ({ page }) => {
+    await stubUnresolvedHit(page);
     await page.route('**/wp-admin/admin-ajax.php', async (route) => {
       const body = route.request().postData() || '';
       if (!body.includes('action=abh_ensure_movie')) {
@@ -156,6 +177,7 @@ test.describe('movie search', { tag: '@anonymous' }, () => {
   });
 
   test('picking a result resolves the movie and navigates to it', async ({ page }) => {
+    await stubUnresolvedHit(page);
     let ensureBody = '';
     await page.route('**/wp-admin/admin-ajax.php', async (route) => {
       const body = route.request().postData() || '';
@@ -185,6 +207,7 @@ test.describe('movie search', { tag: '@anonymous' }, () => {
   });
 
   test('a failed resolve reports the error status', async ({ page }) => {
+    await stubUnresolvedHit(page);
     await page.route('**/wp-admin/admin-ajax.php', async (route) => {
       const body = route.request().postData() || '';
       if (!body.includes('action=abh_ensure_movie')) {

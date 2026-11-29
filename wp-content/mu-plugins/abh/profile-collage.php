@@ -968,6 +968,152 @@ function abh_profile_collage_auto_from_movie( $user_id, $row ) {
 	return $take > 0;
 }
 
+function abh_profile_collage_seed_user_from_library( $user_id ) {
+	global $wpdb;
+	$user_id = (int) $user_id;
+	if ( $user_id < 1 || ! function_exists( 'abh_library_table_ready' ) || ! abh_library_table_ready() ) {
+		return 0;
+	}
+	if ( abh_profile_collage_has_saved( $user_id ) && ! abh_profile_collage_is_auto( $user_id ) ) {
+		return 0;
+	}
+	$table = abh_library_table();
+	$rows  = $wpdb->get_results(
+		$wpdb->prepare(
+			"SELECT * FROM {$table} WHERE user_id = %d ORDER BY loved DESC, COALESCE(rating, 0) DESC, watched DESC, created_at DESC",
+			$user_id
+		),
+		ARRAY_A
+	);
+	if ( ! $rows ) {
+		return 0;
+	}
+	$already = array();
+	if ( abh_profile_collage_has_saved( $user_id ) ) {
+		foreach ( abh_profile_collage_read( $user_id ) as $pin ) {
+			$tmdb = isset( $pin['tmdb_id'] ) ? (string) $pin['tmdb_id'] : '';
+			$tmdb = function_exists( 'abh_normalize_tmdb_id' ) ? abh_normalize_tmdb_id( $tmdb ) : preg_replace( '/[^0-9]/', '', $tmdb );
+			if ( $tmdb !== '' ) {
+				$already[ $tmdb ] = true;
+			}
+		}
+	}
+	$pinned = 0;
+	foreach ( $rows as $row ) {
+		if ( abh_profile_collage_has_saved( $user_id ) && ! abh_profile_collage_is_auto( $user_id ) ) {
+			break;
+		}
+		$tmdb = isset( $row['tmdb_id'] ) ? (string) $row['tmdb_id'] : '';
+		$tmdb = function_exists( 'abh_normalize_tmdb_id' ) ? abh_normalize_tmdb_id( $tmdb ) : preg_replace( '/[^0-9]/', '', $tmdb );
+		if ( $tmdb === '' || isset( $already[ $tmdb ] ) ) {
+			continue;
+		}
+		if ( abh_profile_collage_auto_from_movie( $user_id, $row ) ) {
+			$already[ $tmdb ] = true;
+			$pinned++;
+		}
+	}
+	return $pinned;
+}
+
+function abh_profile_collage_migrate_empty_boards() {
+	if ( get_option( 'abh_collage_legacy_seeded' ) ) {
+		return array(
+			'done'    => true,
+			'scanned' => 0,
+			'filled'  => 0,
+		);
+	}
+	if ( function_exists( 'wp_installing' ) && wp_installing() ) {
+		return array( 'done' => false );
+	}
+	if ( ! function_exists( 'abh_library_table_ready' ) || ! abh_library_table_ready() ) {
+		return array( 'done' => false );
+	}
+	if ( get_transient( 'abh_collage_legacy_seed_lock' ) ) {
+		return array(
+			'done'   => false,
+			'locked' => true,
+		);
+	}
+	set_transient( 'abh_collage_legacy_seed_lock', 1, 5 * MINUTE_IN_SECONDS );
+	if ( defined( 'WP_CLI' ) && WP_CLI ) {
+		@set_time_limit( 90 );
+	}
+	global $wpdb;
+	$table   = abh_library_table();
+	$after   = (int) get_option( 'abh_collage_legacy_seed_cursor', 0 );
+	$until   = microtime( true ) + ( defined( 'WP_CLI' ) && WP_CLI ? 25 : 12 );
+	$ids     = $wpdb->get_col(
+		$wpdb->prepare(
+			"SELECT DISTINCT user_id FROM {$table} WHERE user_id > %d ORDER BY user_id ASC LIMIT 40",
+			$after
+		)
+	);
+	$scanned = 0;
+	$filled  = 0;
+	$last    = $after;
+	if ( ! $ids ) {
+		update_option( 'abh_collage_legacy_seeded', 1, true );
+		delete_option( 'abh_collage_legacy_seed_cursor' );
+		delete_transient( 'abh_collage_legacy_seed_lock' );
+		return array(
+			'done'    => true,
+			'scanned' => 0,
+			'filled'  => 0,
+		);
+	}
+	foreach ( $ids as $uid ) {
+		$uid = (int) $uid;
+		if ( $uid < 1 ) {
+			continue;
+		}
+		if ( $scanned > 0 && microtime( true ) > $until ) {
+			break;
+		}
+		$n = abh_profile_collage_seed_user_from_library( $uid );
+		if ( $n > 0 ) {
+			$filled++;
+		}
+		$scanned++;
+		$last = $uid;
+	}
+	update_option( 'abh_collage_legacy_seed_cursor', $last, true );
+	$more = $wpdb->get_var(
+		$wpdb->prepare(
+			"SELECT 1 FROM {$table} WHERE user_id > %d LIMIT 1",
+			$last
+		)
+	);
+	$done = empty( $more );
+	if ( $done ) {
+		update_option( 'abh_collage_legacy_seeded', 1, true );
+		delete_option( 'abh_collage_legacy_seed_cursor' );
+	} elseif ( ! wp_next_scheduled( 'abh_collage_legacy_seed' ) ) {
+		wp_schedule_single_event( time() + 10, 'abh_collage_legacy_seed' );
+	}
+	delete_transient( 'abh_collage_legacy_seed_lock' );
+	return array(
+		'done'    => $done,
+		'scanned' => $scanned,
+		'filled'  => $filled,
+		'cursor'  => $last,
+	);
+}
+
+function abh_profile_collage_schedule_legacy_seed() {
+	if ( get_option( 'abh_collage_legacy_seeded' ) ) {
+		return;
+	}
+	if ( wp_next_scheduled( 'abh_collage_legacy_seed' ) ) {
+		return;
+	}
+	wp_schedule_single_event( time() + 5, 'abh_collage_legacy_seed' );
+}
+
+add_action( 'init', 'abh_profile_collage_schedule_legacy_seed', 20 );
+add_action( 'abh_collage_legacy_seed', 'abh_profile_collage_migrate_empty_boards' );
+
 function abh_profile_collage_src_ok( $url ) {
 	$url = esc_url_raw( (string) $url );
 	if ( $url === '' || ! preg_match( '#^https?://#i', $url ) ) {

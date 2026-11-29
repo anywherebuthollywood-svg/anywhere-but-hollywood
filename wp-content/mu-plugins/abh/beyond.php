@@ -952,7 +952,7 @@ function abh_beyond_blocked_like( $tmdb, $home, $limit = ABH_BEYOND_RAIL_LIMIT )
 			}
 		}
 	}
-	if ( count( $out ) < $limit ) {
+	if ( count( $out ) < $limit && ! is_array( $cands ) ) {
 		$out = abh_beyond_loose_fill( $tmdb, $home, $out, $limit, $seen );
 	}
 	if ( $prefetch ) {
@@ -1210,7 +1210,7 @@ function abh_beyond_cards_from_candidates( $tmdb, $cands, $home, $limit, $refres
 			}
 		}
 	}
-	if ( count( $out ) < $limit ) {
+	if ( count( $out ) < $limit && ! is_array( $cands ) ) {
 		$out = abh_beyond_loose_fill( $tmdb, $home, $out, $limit, $seen );
 	}
 	return $out;

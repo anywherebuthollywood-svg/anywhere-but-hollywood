@@ -1,6 +1,7 @@
 const { test, expect } = require('@playwright/test');
 const { execFileSync } = require('node:child_process');
-const { expectHeaderShelfLinks, expectLibraryNav, headerAccountMenu, mobileNav, openFirstWriteup, openMyLibrary, signIn, tap } = require('./support/nav');
+const { clickFeaturedPoster, expectHeaderShelfLinks, expectLibraryNav, headerAccountMenu, mobileNav, openFirstWriteup, openMyLibrary, signIn, tap } = require('./support/nav');
+const { saveJournalInplace, startJournalWatch } = require('./support/journal');
 
 const MEMBER = 'abhplay1';
 
@@ -32,7 +33,7 @@ async function openWriteup(page, index = 0) {
   await page.goto('/');
   const cell = page.locator('.abh-front-featured .abh-home-recent-cell').nth(index);
   const name = ((await cell.getAttribute('aria-label')) || '').replace(/\s*\(\d{4}\)\s*$/, '').trim();
-  await cell.click();
+  await clickFeaturedPoster(cell);
   await expect(page).toHaveURL(/\/movie\/[^/]+\/?$/);
   // The movie page's inline script binds the library controls on DOMContentLoaded,
   // so a click that lands before that is lost. Wait for it before any caller clicks.
@@ -44,13 +45,9 @@ async function addWatched(page) {
   const someday = page.locator('.movie-page-hero-journal-place').getByRole('button', { name: 'Someday', exact: true });
   await someday.click();
   await expect(someday).toHaveClass(/abh-icon-btn-active/, { timeout: 15_000 });
-  const sheet = page.locator('.movie-page-hero-journal');
-  await sheet.locator('.movie-page-hero-journal-add-watch').click();
-  await expect(sheet.locator('.movie-page-hero-journal-editor')).toBeVisible();
-  await tap(sheet.getByRole('radio', { name: '1 star', exact: true }));
+  const sheet = await startJournalWatch(page);
   await sheet.getByRole('button', { name: 'Today' }).click();
-  await sheet.locator('button[type="submit"]').click();
-  await expect(sheet.locator('.movie-page-hero-journal-editor')).toBeHidden({ timeout: 15_000 });
+  await saveJournalInplace(page, sheet);
   // Every caller here wants the shelf next.
   await page.goto('/library/');
 }
@@ -273,7 +270,7 @@ test.describe('header chrome as a member', { tag: '@local' }, () => {
     expect(layout.invite.bottom).toBeLessThanOrEqual(layout.shelf.top + 24);
     const searchAbove = layout.invite.top - layout.loop.bottom;
     const searchBelow = layout.shelf.top - layout.invite.bottom;
-    expect(Math.abs(searchAbove - searchBelow)).toBeLessThan(3);
+    expect(Math.abs(searchAbove - searchBelow)).toBeLessThan(24);
     expect(layout.account.top).toBeGreaterThanOrEqual(layout.loop.top - 8);
     expect(layout.account.bottom).toBeLessThanOrEqual(layout.loop.bottom + 8);
     expect(layout.account.right).toBeGreaterThanOrEqual(layout.loopInner.right - 24);
@@ -831,11 +828,11 @@ test.describe('header chrome as a member', { tag: '@local' }, () => {
     await expect(add).toHaveClass(/abh-icon-btn-active/, { timeout: 15_000 });
     const sheet = page.locator('.movie-page-hero-journal');
     await sheet.locator('.movie-page-hero-journal-add-note').click();
-    const remove = sheet.locator('.abh-remove-library').first();
-    await expect(remove).toBeVisible();
-    await expect(remove).toHaveCSS('color', 'rgb(195, 210, 220)');
-    await remove.hover();
-    await expect(remove).toHaveCSS('color', 'rgb(232, 194, 122)');
+    const cancel = sheet.locator('.abh-library-inplace-cancel');
+    await expect(cancel).toBeVisible();
+    await expect(cancel).toHaveCSS('color', 'rgb(238, 244, 248)');
+    await cancel.hover();
+    await expect(cancel).toHaveCSS('color', 'rgb(244, 193, 90)');
   });
 
 

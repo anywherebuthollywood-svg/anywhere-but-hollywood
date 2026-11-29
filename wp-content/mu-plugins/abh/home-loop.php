@@ -648,10 +648,25 @@ function abh_home_featured_cell_markup( $post ) {
 			$img = '<img src="' . esc_url( $poster ) . '" alt="" loading="lazy" />';
 		}
 	}
-	$html  = '<a class="abh-home-recent-cell" href="' . esc_url( $url ) . '" aria-label="' . esc_attr( $title ) . '" title="' . esc_attr( $title ) . '">';
-	$html .= '<span class="abh-home-recent-poster">';
-	$html .= $img !== '' ? $img : '<span class="abh-home-recent-ph" aria-hidden="true">' . esc_html( $title ) . '</span>';
-	$html .= '</span></a>';
+	$media = $img !== '' ? $img : '<span class="abh-home-recent-ph" aria-hidden="true">' . esc_html( $title ) . '</span>';
+	$tmdb  = ( is_user_logged_in() && function_exists( 'abh_tmdb_id_from_movie' ) ) ? (string) (int) abh_tmdb_id_from_movie( $id ) : '';
+	if ( $tmdb === '0' ) {
+		$tmdb = '';
+	}
+	$inner = ( $tmdb !== '' && function_exists( 'abh_catalog_hover_poster_inner_markup' ) )
+		? abh_catalog_hover_poster_inner_markup( $id, $url, $title, $media, 'abh-home-recent-poster-link poster-link', $tmdb )
+		: '';
+	if ( $inner === '' ) {
+		$html  = '<a class="abh-home-recent-cell" href="' . esc_url( $url ) . '" aria-label="' . esc_attr( $title ) . '" title="' . esc_attr( $title ) . '">';
+		$html .= '<span class="abh-home-recent-poster">' . $media . '</span></a>';
+		return $html;
+	}
+	$html  = '<div class="abh-home-recent-cell has-hover-actions" aria-label="' . esc_attr( $title ) . '" title="' . esc_attr( $title ) . '" data-movie-id="' . esc_attr( (string) $id ) . '"';
+	$html .= function_exists( 'abh_catalog_hover_host_attrs' ) ? abh_catalog_hover_host_attrs( $tmdb ) : ' data-tmdb="' . esc_attr( $tmdb ) . '"';
+	$html .= '>';
+	$html .= '<div class="abh-home-recent-poster abh-library-tile-poster">';
+	$html .= $inner;
+	$html .= '</div></div>';
 	return $html;
 }
 
@@ -1093,9 +1108,24 @@ function abh_front_writeup_card( $post = null ) {
 	}
 	$classes = implode( ' ', get_post_class( 'abh-front-writeup', $id ) );
 	$html    = '<article id="post-' . esc_attr( (string) $id ) . '" class="' . esc_attr( $classes ) . '">';
-	$html .= '<a class="abh-front-writeup-media" href="' . esc_url( $url ) . '">';
-	$html .= $img !== '' ? $img : '<span class="abh-front-writeup-ph" aria-hidden="true"></span>';
-	$html .= '</a>';
+	$media   = $img !== '' ? $img : '<span class="abh-front-writeup-ph" aria-hidden="true"></span>';
+	$tmdb    = ( is_user_logged_in() && function_exists( 'abh_tmdb_id_from_movie' ) ) ? (string) (int) abh_tmdb_id_from_movie( $id ) : '';
+	if ( $tmdb === '0' ) {
+		$tmdb = '';
+	}
+	$inner = ( $tmdb !== '' && function_exists( 'abh_catalog_hover_poster_inner_markup' ) )
+		? abh_catalog_hover_poster_inner_markup( $id, $url, $title, $media, 'abh-front-writeup-media poster-link', $tmdb )
+		: '';
+	if ( $inner !== '' ) {
+		$html .= '<div class="abh-front-writeup-media-wrap has-hover-actions" data-movie-id="' . esc_attr( (string) $id ) . '"';
+		$html .= function_exists( 'abh_catalog_hover_host_attrs' ) ? abh_catalog_hover_host_attrs( $tmdb ) : ' data-tmdb="' . esc_attr( $tmdb ) . '"';
+		$html .= '>';
+		$html .= '<div class="abh-library-tile-poster">';
+		$html .= $inner;
+		$html .= '</div></div>';
+	} else {
+		$html .= '<a class="abh-front-writeup-media" href="' . esc_url( $url ) . '">' . $media . '</a>';
+	}
 	$html .= '<h2 class="entry-title"><a href="' . esc_url( $url ) . '">' . esc_html( $title ) . '</a></h2>';
 	$html .= '<div class="entry-meta">' . esc_html( $date );
 	if ( $label !== '' ) {
@@ -1212,16 +1242,16 @@ html[data-abh-theme="dark"] .abh-home-services-chip,html[data-abh-theme="dark"] 
 .abh-home-empty-cta:hover,.abh-home-empty-cta:focus-visible{color:#fff;outline:none;}
 .abh-home-pinboard-empty .abh-home-empty-copy{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;flex-wrap:wrap;margin:0;padding:1.1rem 1.4rem;text-align:center;box-sizing:border-box;}
 .abh-home-row-board,.abh-home-pinboard-board{position:relative;display:block;width:100%;cursor:pointer;}
-.abh-home-row-hit,.abh-home-pinboard-hit{position:absolute;inset:0;z-index:0;border-radius:16px;color:inherit;text-decoration:none;}
-.abh-home-row-board > .abh-home-recent-row,
+.abh-home-row-hit,.abh-home-pinboard-hit{position:absolute;inset:0;z-index:2;border-radius:16px;color:inherit;text-decoration:none;}
+.abh-home-row-board > .abh-home-recent-row{position:relative;z-index:3;pointer-events:none;}
 .abh-home-row-board > .abh-home-services-list,
 .abh-home-row-board > .abh-home-services-empty,
 .abh-home-row-board > .abh-home-pinboard-empty{position:relative;z-index:1;pointer-events:none;}
-.abh-home-row-board .abh-home-recent-cell:not(.is-empty){pointer-events:auto;}
+.abh-home-row-board .abh-home-recent-cell:not(.is-empty){position:relative;z-index:3;pointer-events:auto;}
 .abh-home-pinboard .abh-profile-collage-wrap{position:relative;z-index:1;width:100%;max-width:none;margin:0;aspect-ratio:100/var(--abh-view-h,38.049);border-radius:16px;overflow:hidden;background:#162129;cursor:pointer;}
 .abh-home-pinboard .abh-profile-collage-wrap,.abh-home-pinboard .abh-profile-collage{pointer-events:none;}
 .abh-home-pinboard .abh-profile-collage{position:absolute;left:0;top:0;width:100%;max-width:none;height:auto;aspect-ratio:100/var(--abh-board-h,38.049);border:0;border-radius:0;background:transparent;overflow:visible;transform:translateY(calc(var(--abh-frame-y, 0) * -1%));}
-.abh-home-pinboard .abh-profile-pin{position:absolute;aspect-ratio:2/3;touch-action:none;user-select:none;pointer-events:auto;}
+.abh-home-pinboard .abh-profile-pin{position:absolute;aspect-ratio:2/3;touch-action:none;user-select:none;pointer-events:none;}
 .abh-home-pinboard .abh-profile-pin.is-still{aspect-ratio:16/9;}
 .abh-home-pinboard .abh-profile-pin-face,.abh-home-pinboard .abh-profile-pin-face img{display:block;width:100%;height:100%;object-fit:cover;border-radius:4px;color:inherit;text-decoration:none;box-shadow:none;}
 .abh-home-pinboard .abh-profile-frame,.abh-home-pinboard .abh-profile-board-resize,.abh-home-pinboard .abh-profile-pin-tools,.abh-home-pinboard .abh-profile-pin-resize{display:none;}
@@ -1237,7 +1267,18 @@ html[data-abh-theme="dark"] .abh-home-services-chip,html[data-abh-theme="dark"] 
 .abh-featured-writeups{grid-template-columns:repeat(4,minmax(0,1fr))!important;}
 .abh-home-recent-row{gap:12px;}
 .abh-home-recent-cell{display:block;min-width:0;color:inherit;text-decoration:none;}
+.abh-home-recent-cell.has-hover-actions{position:relative;}
+.abh-home-recent-poster-link{display:block;color:inherit;text-decoration:none;}
 .abh-home-recent-poster{display:block;overflow:hidden;border-radius:6px;background:#14222b;}
+.abh-home-recent-cell.has-hover-actions .abh-home-recent-poster{overflow:visible;position:relative;}
+.abh-home-recent-cell.has-hover-actions .abh-home-recent-poster-link{display:block;position:relative;width:100%;aspect-ratio:2/3;overflow:hidden;border-radius:6px;background:#14222b;}
+.abh-home-recent-cell.has-hover-actions .abh-home-recent-poster-link img,
+.abh-home-recent-cell.has-hover-actions .abh-home-recent-poster-link .abh-home-recent-ph{width:100%;height:100%;aspect-ratio:auto;object-fit:cover;}
+.abh-front-writeup-media-wrap.has-hover-actions{position:relative;display:block;overflow:visible;}
+.abh-front-writeup-media-wrap.has-hover-actions .abh-library-tile-poster{position:relative;overflow:visible;border-radius:8px;}
+.abh-front-writeup-media-wrap.has-hover-actions .abh-front-writeup-media{display:block;position:relative;width:100%;aspect-ratio:2/3;overflow:hidden;}
+' . ( function_exists( 'abh_hover_poster_chrome_css' ) ? abh_hover_poster_chrome_css( array( '.abh-home-recent-cell.has-hover-actions', '.abh-front-writeup-media-wrap.has-hover-actions' ) ) : '' ) . '
+@media screen and (max-width:900px){.abh-home-featured-row .abh-home-recent-cell.has-hover-actions .abh-library-tile-poster > .abh-taste-actions .abh-icon-btn{width:28px;height:28px;min-width:28px;}.abh-home-featured-row .abh-home-recent-cell.has-hover-actions .abh-library-tile-poster > .abh-taste-actions .abh-icon-btn .abh-library-action-svg{width:20px;height:20px;flex:0 0 20px;}}
 .abh-home-recent-poster img,.abh-home-recent-ph{display:block;width:100%;height:auto;aspect-ratio:2/3;object-fit:cover;}
 .abh-home-recent-cell.is-empty{pointer-events:none;}
 .abh-home-recent-cell.is-empty .abh-home-recent-poster{aspect-ratio:2/3;box-sizing:border-box;background:var(--abh-card,#1b2a34);border:1px solid rgba(201,140,40,.28);}

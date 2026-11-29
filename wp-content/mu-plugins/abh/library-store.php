@@ -131,6 +131,14 @@ add_action(
 		if ( (int) get_option( 'abh_library_db_version', 0 ) < ABH_LIBRARY_DB_VERSION ) {
 			abh_library_install_table();
 		}
+		if ( ! abh_library_viewings_table_ready() ) {
+			abh_library_install_viewings_table();
+		}
+		abh_library_migrate_legacy_viewings();
+		abh_library_fold_viewing_notes_into_journal();
+		abh_library_detach_legacy_journal_notes();
+		abh_library_migrate_legacy_shelves();
+		abh_library_migrate_stars_to_loved();
 		abh_library_rewrite_bluray_spelling();
 	},
 	1
@@ -282,9 +290,17 @@ function abh_library_user_has_watched( $user_id = 0 ) {
 }
 
 function abh_library_sanitize_notes( $value ) {
-	$notes = sanitize_textarea_field( is_string( $value ) ? $value : (string) $value );
+	$notes = is_string( $value ) ? $value : (string) $value;
+	$notes = str_replace( "\0", '', $notes );
+	if ( function_exists( 'wp_check_invalid_utf8' ) ) {
+		$notes = wp_check_invalid_utf8( $notes );
+	}
+	// Do not use sanitize_textarea_field(): it strips %xx sequences and would
+	// break encoded query strings on both video and ordinary links.
 	if ( function_exists( 'abh_unwrap_notes' ) ) {
 		$notes = abh_unwrap_notes( $notes );
+	} else {
+		$notes = trim( wp_strip_all_tags( $notes ) );
 	}
 	// Notes are a repeater: rows arrive blank-line separated, so the cap has
 	// to fit several of them. The column is `text`.
@@ -367,7 +383,8 @@ function abh_library_ensure_queued_column() {
 	if ( ! is_array( $columns ) || ! in_array( 'queued', $columns, true ) ) {
 		$wpdb->query( "ALTER TABLE {$table} ADD COLUMN queued tinyint(1) NOT NULL DEFAULT 0 AFTER watched" );
 	}
-	$wpdb->query( "UPDATE {$table} SET queued = 1 WHERE watched IS NULL AND queued = 0" );
+	// Old "saved" rows stored watched as NULL. That is Someday, not Next Up.
+	$wpdb->query( "UPDATE {$table} SET watched = 0 WHERE watched IS NULL" );
 }
 
 function abh_library_ensure_loved_column() {
@@ -381,6 +398,63 @@ function abh_library_ensure_loved_column() {
 		return;
 	}
 	$wpdb->query( "ALTER TABLE {$table} ADD COLUMN loved tinyint(1) NOT NULL DEFAULT 0 AFTER queued" );
+}
+
+function abh_library_legacy_target_from_row( $row ) {
+	if ( function_exists( 'abh_formidable_library_notes' ) ) {
+		$notes = abh_formidable_library_notes( isset( $row['notes'] ) ? $row['notes'] : '' );
+	} else {
+		$notes = trim( wp_strip_all_tags( (string) ( isset( $row['notes'] ) ? $row['notes'] : '' ) ) );
+	}
+	$rating = function_exists( 'abh_library_sanitize_rating' )
+		? abh_library_sanitize_rating( isset( $row['rating'] ) ? $row['rating'] : null )
+		: null;
+	$already = isset( $row['watched'] ) && (int) $row['watched'] === 1;
+	$saw     = $already || $notes !== '' || $rating !== null;
+	$loved   = $saw && $rating !== null && (int) $rating >= 4;
+	return array(
+		'watched' => $saw ? 1 : 0,
+		'loved'   => $loved ? 1 : 0,
+		'queued'  => 0,
+		'shelf'   => $loved ? 'loved' : ( $saw ? 'saw' : 'someday' ),
+		'notes'   => $notes,
+	);
+}
+
+function abh_library_migrate_legacy_shelves() {
+	global $wpdb;
+	if ( ! abh_library_table_ready() ) {
+		return;
+	}
+	if ( get_option( 'abh_library_legacy_shelves', '' ) === '1' ) {
+		return;
+	}
+	$table = abh_library_table();
+	$rows  = $wpdb->get_results( "SELECT id, watched, loved, queued, notes, rating FROM {$table}", ARRAY_A );
+	if ( ! is_array( $rows ) ) {
+		return;
+	}
+	foreach ( $rows as $row ) {
+		$target = abh_library_legacy_target_from_row( $row );
+		$was_watched = isset( $row['watched'] ) ? (int) $row['watched'] : 0;
+		$was_loved   = isset( $row['loved'] ) ? (int) $row['loved'] : 0;
+		$was_queued  = isset( $row['queued'] ) ? (int) $row['queued'] : 0;
+		if ( $was_watched === $target['watched'] && $was_loved === $target['loved'] && $was_queued === $target['queued'] ) {
+			continue;
+		}
+		$wpdb->update(
+			$table,
+			array(
+				'watched' => $target['watched'],
+				'loved'   => $target['loved'],
+				'queued'  => $target['queued'],
+			),
+			array( 'id' => (int) $row['id'] ),
+			array( '%d', '%d', '%d' ),
+			array( '%d' )
+		);
+	}
+	update_option( 'abh_library_legacy_shelves', '1', true );
 }
 
 function abh_library_migrate_stars_to_loved() {
@@ -825,6 +899,70 @@ function abh_library_fold_viewing_notes_into_journal() {
 		abh_library_fold_viewing_notes_for_id( (int) $library_id );
 	}
 	update_option( 'abh_library_viewing_notes_folded', 1, true );
+}
+
+/**
+ * Flatten a stored journal into unpinned note rows, keeping URLs intact.
+ *
+ * Video URLs stay embeddable; ordinary http(s)/www URLs stay linkifiable.
+ *
+ * @param string $raw Stored notes.
+ * @return string
+ */
+function abh_library_plain_unpinned_notes( $raw ) {
+	$raw = (string) $raw;
+	if ( function_exists( 'abh_unwrap_notes' ) ) {
+		$raw = abh_unwrap_notes( $raw );
+	}
+	$texts = array();
+	foreach ( abh_library_parse_journal_notes( $raw ) as $part ) {
+		if ( ! empty( $part['text'] ) ) {
+			$texts[] = $part['text'];
+		}
+	}
+	return abh_library_join_note_parts( $texts );
+}
+
+/**
+ * Live journals never pinned a note to a watch. Strip `@abh-watch` markers
+ * so dates stay grouped in order, then notes in stored (creation) order.
+ * Members can drag a note later if they want it beside a date.
+ */
+function abh_library_detach_legacy_journal_notes() {
+	global $wpdb;
+	if ( get_option( 'abh_library_notes_detached', '' ) === '1' ) {
+		return;
+	}
+	if ( ! abh_library_table_ready() ) {
+		return;
+	}
+	$table = abh_library_table();
+	$rows  = $wpdb->get_results(
+		"SELECT id, notes FROM {$table} WHERE notes IS NOT NULL AND TRIM(notes) <> '' AND (notes LIKE '%@abh-watch%' OR notes LIKE '%<%')",
+		ARRAY_A
+	);
+	foreach ( (array) $rows as $row ) {
+		$id  = (int) $row['id'];
+		$raw = isset( $row['notes'] ) ? (string) $row['notes'] : '';
+		if ( $id < 1 || $raw === '' ) {
+			continue;
+		}
+		$next = abh_library_plain_unpinned_notes( $raw );
+		if ( $next === $raw ) {
+			continue;
+		}
+		$wpdb->update(
+			$table,
+			array(
+				'notes'      => $next,
+				'updated_at' => current_time( 'mysql' ),
+			),
+			array( 'id' => $id ),
+			array( '%s', '%s' ),
+			array( '%d' )
+		);
+	}
+	update_option( 'abh_library_notes_detached', '1', true );
 }
 
 function abh_library_fold_viewing_notes_for_id( $library_id, $viewings = null ) {
@@ -2748,7 +2886,7 @@ function abh_library_viewings_query( $args = array() ) {
 	$offset = ( $args['page'] - 1 ) * $args['per_page'];
 	$rows   = $wpdb->get_results(
 		$wpdb->prepare(
-			'SELECT v.id AS viewing_id, v.watched_at, v.format, v.note, l.id AS library_id, l.tmdb_id, l.movie_post_id, l.created_at, l.rating' . $join . $sql_where . ' ORDER BY ' . $order . ' LIMIT %d OFFSET %d',
+			'SELECT v.id AS viewing_id, v.watched_at, v.format, v.note, l.id AS library_id, l.tmdb_id, l.movie_post_id, l.created_at, l.rating, l.loved, l.watched' . $join . $sql_where . ' ORDER BY ' . $order . ' LIMIT %d OFFSET %d',
 			array_merge( $vals, array( $args['per_page'], $offset ) )
 		),
 		ARRAY_A
@@ -2777,6 +2915,8 @@ function abh_library_viewings_query( $args = array() ) {
 			'permalink'      => isset( $display['permalink'] ) ? (string) $display['permalink'] : '',
 			'poster'         => isset( $display['poster'] ) ? (string) $display['poster'] : '',
 			'rating'         => isset( $row['rating'] ) ? (int) $row['rating'] : 0,
+			'loved'          => ! empty( $row['loved'] ) ? 1 : 0,
+			'watched'        => 1,
 			'divider_before' => $divider,
 		);
 	}

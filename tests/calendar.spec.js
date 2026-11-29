@@ -1,6 +1,7 @@
 const { test, expect } = require('@playwright/test');
 const { execFileSync } = require('node:child_process');
-const { signIn, tap } = require('./support/nav');
+const { clickFeaturedPoster, signIn, tap } = require('./support/nav');
+const { inplaceWatchRow, saveJournalInplace, startJournalWatch } = require('./support/journal');
 
 const MEMBER = 'abhplay1';
 
@@ -32,7 +33,7 @@ async function openWriteup(page, index = 0) {
   await page.goto('/');
   const cell = page.locator('.abh-front-featured .abh-home-recent-cell').nth(index);
   const name = ((await cell.getAttribute('aria-label')) || '').replace(/\s*\(\d{4}\)\s*$/, '').trim();
-  await cell.click();
+  await clickFeaturedPoster(cell);
   await expect(page).toHaveURL(/\/movie\/[^/]+\/?$/);
   // The movie page's inline script binds the library controls on DOMContentLoaded,
   // so a click that lands before that is lost. Wait for it before any caller clicks.
@@ -83,19 +84,16 @@ async function openJournal(page) {
     await add.click();
     await expect(add).toHaveClass(/abh-icon-btn-active/, { timeout: 15_000 });
   }
-  await sheet.locator('.movie-page-hero-journal-add-watch').click();
-  await expect(sheet.locator('.movie-page-hero-journal-editor')).toBeVisible();
-  await expect(sheet.locator('button[type="submit"]')).toBeVisible();
+  await startJournalWatch(page);
   return sheet;
 }
 
 async function saveJournal(page, sheet) {
-  await sheet.locator('button[type="submit"]').click();
-  await expect(sheet.locator('.movie-page-hero-journal-editor')).toBeHidden({ timeout: 15_000 });
+  await saveJournalInplace(page, sheet);
 }
 
 async function checkWatched(modal) {
-  await expect(modal.locator('.abh-library-watched-fields')).toBeVisible();
+  await expect(inplaceWatchRow(modal)).toBeVisible();
 }
 
 async function setViewingParts(row, { year = '', month = '', day = '', format = '' } = {}) {
@@ -205,7 +203,7 @@ test.describe('library calendar', { tag: '@local' }, () => {
     const title = await openWriteup(page, 0);
     const modal = await openJournal(page);
     await checkWatched(modal);
-    await tap(modal.locator('.abh-library-viewing').first().getByRole('button', { name: 'Today' }));
+    await tap(inplaceWatchRow(modal).getByRole('button', { name: 'Today' }));
     await saveJournal(page, modal);
 
     const cal = await openCalendar(page);
@@ -225,13 +223,13 @@ test.describe('library calendar', { tag: '@local' }, () => {
     await openWriteup(page, 0);
     let modal = await openJournal(page);
     await checkWatched(modal);
-    await tap(modal.locator('.abh-library-viewing').first().getByRole('button', { name: 'Today' }));
+    await tap(inplaceWatchRow(modal).getByRole('button', { name: 'Today' }));
     await saveJournal(page, modal);
 
     await openWriteup(page, 1);
     modal = await openJournal(page);
     await checkWatched(modal);
-    await tap(modal.locator('.abh-library-viewing').first().getByRole('button', { name: 'Today' }));
+    await tap(inplaceWatchRow(modal).getByRole('button', { name: 'Today' }));
     await saveJournal(page, modal);
 
     const cal = await openCalendar(page);
@@ -291,14 +289,13 @@ test.describe('library calendar', { tag: '@local' }, () => {
     const title = await openWriteup(page, 0);
     const modal = await openJournal(page);
     await checkWatched(modal);
-    const first = modal.locator('.abh-library-viewing').first();
-    await setViewingParts(first, { year, month });
+    await setViewingParts(inplaceWatchRow(modal), { year, month });
 
     await modal.getByRole('button', { name: 'Add watch' }).click();
-    await setViewingParts(modal.locator('.abh-library-viewing').nth(1), { year });
+    await setViewingParts(inplaceWatchRow(modal), { year });
 
     await modal.getByRole('button', { name: 'Add watch' }).click();
-    const undated = modal.locator('.abh-library-viewing').nth(2);
+    const undated = inplaceWatchRow(modal);
     await setViewingParts(undated, {});
     await undated.locator('.abh-library-viewing-format-input').selectOption('Streaming');
 
@@ -323,7 +320,7 @@ test.describe('library calendar', { tag: '@local' }, () => {
 
     // The fields keep their own names for assistive tech, but the headers that
     // sat above them are gone.
-    const row = modal.locator('.abh-library-viewing').first();
+    const row = inplaceWatchRow(modal);
     await expect(row.locator('.abh-library-viewing-format-label')).toHaveCount(0);
     // Today is the label's first word and its only visible one on a blank row:
     // Clear joins it only once there is a date to drop.
@@ -345,19 +342,8 @@ test.describe('library calendar', { tag: '@local' }, () => {
       expect(dates.width).toBeGreaterThan(today.width);
     }
 
-    // The stars speak for themselves now.
     await expect(modal.locator('.abh-library-rating legend')).toHaveCount(0);
-    const rating = modal.getByRole('radiogroup', { name: 'Rating' });
-    await expect(rating).toBeVisible();
-
-    // The narrow sheet keeps the blank rating at the card's left edge, in line
-    // with the fields above it, and lets it fill the card; the popup centred its
-    // stars because a wide card left them looking adrift.
-    const card = await modal.boundingBox();
-    const field = await modal.locator('.abh-library-rating').boundingBox();
-    const stars = await modal.locator('.abh-library-stars').boundingBox();
-    expect(Math.abs(field.x - stars.x)).toBeLessThan(2);
-    expect(field.width).toBeGreaterThan(card.width * 0.8);
+    await expect(modal.getByRole('radiogroup', { name: 'Rating' })).toHaveCount(0);
   });
 
   test('Clear blanks a watch date and leaves the rest of the row alone', async ({ page }) => {
@@ -366,7 +352,7 @@ test.describe('library calendar', { tag: '@local' }, () => {
     const modal = await openJournal(page);
     await checkWatched(modal);
 
-    const row = modal.locator('.abh-library-viewing').first();
+    const row = inplaceWatchRow(modal);
     const clear = row.getByRole('button', { name: 'Clear date' });
     // A blank row has nothing to clear, so the button stays out of the way --
     // the same rule the rating's Clear follows.
@@ -411,7 +397,7 @@ test.describe('library calendar', { tag: '@local' }, () => {
     await openWriteup(page, 1);
     const modal = await openJournal(page);
     await checkWatched(modal);
-    await setViewingParts(modal.locator('.abh-library-viewing').first(), {
+    await setViewingParts(inplaceWatchRow(modal), {
       year: pastYear,
       month: monthPart,
       day: '12',

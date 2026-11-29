@@ -53,7 +53,7 @@ async function answer(page, query) {
   const title = (await hit.locator('.abh-movie-search-title').innerText()).trim();
   await hit.click();
 
-  await expect(page.locator('.abh-first-run-saved')).toHaveText('Saved as watched.');
+  await expect(page.locator('.abh-first-run-prompt:visible .abh-first-run-saved')).toHaveText('Saved as watched.');
   return title;
 }
 

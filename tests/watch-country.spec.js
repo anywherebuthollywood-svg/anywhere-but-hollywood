@@ -113,8 +113,6 @@ test.describe('watch country menu', () => {
     const menu = page.locator('#abh-watch-country-test .abh-watch-country-menu');
     const summary = menu.locator('summary');
     const rows = menu.locator('.abh-watch-country-choice');
-    const first = rows.first();
-    const second = rows.nth(1);
     expect(await rows.count()).toBe(2);
 
     // Shut, the trigger carries the theme's text colour, and it warms to gold
@@ -129,20 +127,23 @@ test.describe('watch country menu', () => {
     await expect(menu).toHaveJSProperty('open', true);
     await expect(summary).toHaveCSS('color', GOLD);
 
-    // At rest a row is white on nothing; the row under the pointer takes the
-    // gold and the navy every other dropdown row uses.
-    await expect(first).toHaveCSS('color', WHITE);
-    await expect(first).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
-    await first.hover();
-    await expect(first).toHaveCSS('color', GOLD);
-    await expect(first).toHaveCSS('background-color', NAVY);
-    await expect(second).toHaveCSS('color', WHITE);
+    // The chosen country stays gold; every other row is white on nothing until
+    // hover or focus, then gold on navy like the other dropdowns.
+    const current = menu.locator('.abh-watch-country-option.is-current .abh-watch-country-choice');
+    const other = menu.locator('.abh-watch-country-option:not(.is-current) .abh-watch-country-choice').first();
+    await expect(current).toHaveCSS('color', GOLD);
+    await expect(other).toHaveCSS('color', WHITE);
+    await expect(other).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+    await other.hover();
+    await expect(other).toHaveCSS('color', GOLD);
+    await expect(other).toHaveCSS('background-color', NAVY);
+    await expect(current).toHaveCSS('color', GOLD);
 
     // Keyboard users get the same highlight from focus alone.
     await page.mouse.move(600, 500);
-    await second.focus();
-    await expect(second).toHaveCSS('color', GOLD);
-    await expect(second).toHaveCSS('background-color', NAVY);
-    await expect(first).toHaveCSS('color', WHITE);
+    await other.focus();
+    await expect(other).toHaveCSS('color', GOLD);
+    await expect(other).toHaveCSS('background-color', NAVY);
+    await expect(current).toHaveCSS('color', GOLD);
   });
 });

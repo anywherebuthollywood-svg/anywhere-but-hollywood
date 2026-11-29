@@ -235,12 +235,15 @@ function abh_test_collection_fixture() {
 		? (int) $picked['without']
 		: 0;
 
+	$parts = function_exists( 'abh_collection_movie_parts' )
+		? abh_collection_movie_parts( $movie )
+		: array( 'title' => get_the_title( $movie ) );
 	return array(
 		'movie'           => $movie,
 		'disc'            => $disc,
 		'correction_disc' => $correction_disc,
 		'user'            => $user_id,
-		'title'           => get_the_title( $movie ),
+		'title'           => html_entity_decode( (string) $parts['title'], ENT_QUOTES | ENT_HTML5, 'UTF-8' ),
 		'path'            => (string) wp_parse_url( get_permalink( $movie ), PHP_URL_PATH ),
 		'profile'         => function_exists( 'abh_profile_url' ) ? abh_profile_url( $user_id ) : '',
 		'token'           => $token,
@@ -314,7 +317,13 @@ if ( $action === 'collection' ) {
 		$out['gap_has_no_edition_bucket'] = $gaps['no_edition'] + $gaps['thin'] === $gaps['total'];
 		$collection_markup                = abh_collection_markup( $user_id );
 		$out['collection_heading']        = false !== strpos( $collection_markup, '>Collection</h1>' );
-		$out['collection_has_film']       = false !== strpos( $collection_markup, get_the_title( $movie ) );
+		$film_label                       = function_exists( 'abh_collection_movie_parts' )
+			? abh_collection_movie_parts( $movie )['title']
+			: get_the_title( $movie );
+		$out['collection_has_film']       = $film_label !== '' && (
+			false !== strpos( $collection_markup, $film_label )
+			|| false !== strpos( $collection_markup, esc_html( $film_label ) )
+		);
 		$missing_markup                   = abh_missing_editions_markup();
 		$out['missing_heading']           = false !== strpos( $missing_markup, 'Missing editions' );
 		$out['missing_has_group']         = false !== strpos( $missing_markup, 'abh-missing-group' );
@@ -323,8 +332,10 @@ if ( $action === 'collection' ) {
 		$out['owns_after_remove'] = abh_collection_user_owns( $disc, $user_id );
 		$out['collection_after']  = abh_collection_count( $user_id );
 
-		$profile_markup = function_exists( 'abh_profile_head_markup' ) ? abh_profile_head_markup( get_user_by( 'id', $user_id ) ) : '';
-		$out['profile_has_contribution'] = false !== strpos( $profile_markup, 'contributed to the catalog' );
+		$credited = function_exists( 'abh_member_contribution_label' )
+			? abh_member_contribution_label( abh_member_contribution_counts( $user_id ) )
+			: '';
+		$out['profile_has_contribution'] = $credited !== '' && false !== strpos( $credited, 'correction' );
 		$out['card_has_own']             = false !== strpos( abh_disc_card_html( get_post( $disc ), $movie ), 'abh-disc-own' );
 	} finally {
 		abh_test_collection_cleanup( $user_id );

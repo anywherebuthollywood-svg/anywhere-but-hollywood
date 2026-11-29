@@ -207,7 +207,8 @@ function abh_rest_tmdb_search_movies( $query, $year = '' ) {
 	if ( $year !== '' ) {
 		$args['year'] = $year;
 	}
-	$data = abh_tmdb_get_json( 'search/movie', $args );
+	$timeout = defined( 'ABH_TMDB_SEARCH_TIMEOUT' ) ? (int) ABH_TMDB_SEARCH_TIMEOUT : 4;
+	$data    = abh_tmdb_get_json( 'search/movie', $args, $timeout );
 	if ( ! is_array( $data ) ) {
 		return null;
 	}
@@ -241,25 +242,28 @@ function abh_rest_search( $request ) {
 	if ( is_array( $cached ) ) {
 		return rest_ensure_response( $cached );
 	}
-	$local   = abh_rest_catalog_local_movies( $query, 8 );
-	$tmdb_ok = function_exists( 'abh_tmdb_api_key' ) && abh_tmdb_api_key() !== '' && function_exists( 'abh_tmdb_get_json' );
-	$remote  = array();
+	$local       = abh_rest_catalog_local_movies( $query, 8 );
+	$tmdb_ok     = function_exists( 'abh_tmdb_api_key' ) && abh_tmdb_api_key() !== '' && function_exists( 'abh_tmdb_get_json' );
+	$remote      = array();
+	$tmdb_failed = false;
 	if ( $tmdb_ok ) {
 		$remote = abh_rest_tmdb_search_movies( $query, $year );
 		if ( $remote === null ) {
+			$tmdb_failed = true;
+			$remote      = array();
 			if ( ! $local ) {
 				return new WP_Error( 'abh_tmdb_error', 'Could not search movies.', array( 'status' => 502 ) );
 			}
-			$remote = array();
 		}
-		if ( ! $remote && $year === '' ) {
+		if ( ! $tmdb_failed && ! $remote && $year === '' ) {
 			list( $title, $split_year ) = abh_rest_search_split_year( $query );
 			if ( $split_year !== '' && strcasecmp( $title, $query ) !== 0 ) {
 				$remote = abh_rest_tmdb_search_movies( $title, $split_year );
 				if ( $remote === null ) {
-					$remote = array();
+					$remote      = array();
+					$tmdb_failed = true;
 				}
-				if ( ! $remote ) {
+				if ( ! $tmdb_failed && ! $remote ) {
 					$remote = abh_rest_tmdb_search_movies( $title, '' );
 					if ( $remote === null ) {
 						$remote = array();

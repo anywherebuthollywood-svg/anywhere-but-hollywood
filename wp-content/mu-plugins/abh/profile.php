@@ -9,7 +9,7 @@ define( "ABH_PROFILE_MOVIES_PER_PAGE", 24 );
 // comments and likes per page, then the pager.
 define( "ABH_PROFILE_ACTIVITY_PER_PAGE", 20 );
 define( "ABH_PROFILE_BIO_MAX", 300 );
-define( "ABH_PROFILE_REWRITE_VER", 1 );
+define( "ABH_PROFILE_REWRITE_VER", 2 );
 define( "ABH_FOLLOWS_DB_VER", 1 );
 
 function abh_social_enabled() {
@@ -234,22 +234,61 @@ function abh_profile_install_table() {
 }
 
 function abh_profile_register_rewrites() {
-	$on = abh_social_enabled();
-	if ( $on ) {
-		add_rewrite_tag( "%abh_member%", "([^/]+)" );
-		add_rewrite_rule( "^members/([^/]+)/page/([0-9]+)/?$", "index.php?abh_member=\$matches[1]&paged=\$matches[2]", "top" );
-		add_rewrite_rule( "^members/([^/]+)/?$", "index.php?abh_member=\$matches[1]", "top" );
-	}
-	$want = $on ? ABH_PROFILE_REWRITE_VER : 0;
+	// The route stays registered when public social is off so a member can
+	// still open their own profile from the account menu. Visitors 404 in
+	// template_redirect until the flag is on.
+	add_rewrite_tag( "%abh_member%", "([^/]+)" );
+	add_rewrite_rule( "^members/([^/]+)/page/([0-9]+)/?$", "index.php?abh_member=\$matches[1]&paged=\$matches[2]", "top" );
+	add_rewrite_rule( "^members/([^/]+)/?$", "index.php?abh_member=\$matches[1]", "top" );
 	$have = (int) get_option( "abh_profile_rewrite_ver", 0 );
-	if ( $have !== $want ) {
+	if ( $have !== ABH_PROFILE_REWRITE_VER ) {
 		flush_rewrite_rules( false );
-		update_option( "abh_profile_rewrite_ver", $want, true );
+		update_option( "abh_profile_rewrite_ver", ABH_PROFILE_REWRITE_VER, true );
 	}
 }
 
 add_action( "init", "abh_profile_install_table", 1 );
 add_action( "init", "abh_profile_register_rewrites", 5 );
+
+/**
+ * Read /members/{slug}/ off the request path.
+ *
+ * Kinsta object cache can keep a rewrite_rules option that never picked up
+ * extra_rules_top, so Picks already matches on the URI. Profiles do the same.
+ *
+ * @return array{0:string,1:int} Slug and page number.
+ */
+function abh_profile_request_path_parts() {
+	$path = isset( $_SERVER["REQUEST_URI"] ) ? (string) wp_parse_url( $_SERVER["REQUEST_URI"], PHP_URL_PATH ) : "";
+	$path = trim( $path, "/" );
+	$home = (string) wp_parse_url( home_url( "/" ), PHP_URL_PATH );
+	$home = trim( $home, "/" );
+	if ( $home !== "" && ( $path === $home || strpos( $path, $home . "/" ) === 0 ) ) {
+		$path = trim( substr( $path, strlen( $home ) ), "/" );
+	}
+	if ( ! preg_match( "#^members/([^/]+)(?:/page/([0-9]+))?$#", $path, $m ) ) {
+		return array( "", 0 );
+	}
+	return array( rawurldecode( $m[1] ), isset( $m[2] ) ? (int) $m[2] : 0 );
+}
+
+add_action(
+	"parse_request",
+	function ( $wp ) {
+		if ( ! $wp instanceof WP ) {
+			return;
+		}
+		list( $slug, $paged ) = abh_profile_request_path_parts();
+		if ( $slug === "" ) {
+			return;
+		}
+		$wp->query_vars["abh_member"] = $slug;
+		if ( $paged > 1 ) {
+			$wp->query_vars["paged"] = $paged;
+		}
+	},
+	0
+);
 
 add_filter(
 	"query_vars",
@@ -292,7 +331,7 @@ add_filter(
 add_filter(
 	"redirect_canonical",
 	function ( $redirect ) {
-		if ( abh_social_enabled() && abh_profile_is_request() ) {
+		if ( abh_profile_is_request() ) {
 			return false;
 		}
 		return $redirect;
@@ -374,18 +413,18 @@ add_action(
 		$css .= ".abh-library-pins.is-editing .abh-profile-collage{width:100%;max-width:none;margin-inline:0}";
 		$css .= ".abh-library-pins.is-page .abh-profile-collage-wrap{position:relative;width:100%;max-width:none;aspect-ratio:100/var(--abh-view-h,var(--abh-board-h,38.049));margin:0 auto;border:1px solid rgba(201,140,40,.22);border-radius:16px;overflow:hidden;background:rgba(22,33,41,.12);box-shadow:0 14px 42px rgba(0,0,0,.28)}";
 		$css .= ".abh-library-pins.is-page .abh-profile-collage{position:absolute;left:0;top:0;width:100%;max-width:none;aspect-ratio:100/var(--abh-board-h,38.049);border:0;border-radius:0;background:transparent;box-shadow:none;overflow:visible}";
-		$css .= ".abh-profile-shelf{display:grid;grid-template-columns:minmax(0,1fr);align-content:start;margin:0 0 .4rem;width:100%;max-width:100%;min-width:0}";
+		$css .= ".abh-profile-shelf{--abh-shelf-thumb:112px;--abh-shelf-strip:calc(var(--abh-shelf-thumb) * 1.5 + 2.325rem + 6px);display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:auto var(--abh-shelf-strip);align-content:start;position:relative;margin:0 0 .4rem;width:100%;max-width:100%;min-width:0}";
 		$css .= ".abh-profile-shelf h2.abh-profile-shelf-head{grid-row:1;grid-column:1;display:flex!important;flex-direction:row;flex-wrap:wrap;align-items:center;gap:.5rem .75rem;width:100%!important;max-width:100%;margin:0 0 6px;float:none!important;font-size:1.05rem}";
 		$css .= ".abh-profile-shelf-lead{display:inline;margin:0;font-size:.85rem;font-weight:500;color:#5c6f7c;line-height:1.3}";
 		$css .= ".abh-profile-shelf-head .abh-profile-shelf-add-selected{margin-left:auto}";
 		$css .= "#abh-collage-notice{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:100010;max-width:min(28rem,92vw);margin:0;padding:.7rem 1rem;border-radius:10px;background:#162129;color:#fff;font:600 .9rem/1.35 inherit;box-shadow:0 8px 24px rgba(0,0,0,.35)}";
 		$css .= "#abh-collage-notice a{color:#F4C15A;text-decoration:underline;text-underline-offset:2px}";
 		$css .= "#abh-collage-notice[hidden]{display:none!important}";
-		$css .= ".abh-profile-shelf-list{--abh-shelf-thumb:112px;grid-row:2;grid-column:1;display:flex!important;flex-direction:row!important;flex-wrap:nowrap!important;align-items:flex-start;gap:14px;overflow-x:auto;overflow-y:hidden;padding:0 0 6px;width:100%;box-sizing:content-box;min-height:calc(var(--abh-shelf-thumb) * 9 / 16 + 2.325rem);-webkit-overflow-scrolling:touch;scroll-snap-type:x proximity;overscroll-behavior-x:contain}";
-		$css .= ".abh-profile-shelf-list:has(> .abh-profile-shelf-item:not(.is-still)){min-height:calc(var(--abh-shelf-thumb) * 1.5 + 2.325rem)}";
-		// The message shares the strip's cell, so it sits in the strip without
-		// adding a row that would push the board down when the strip empties.
-		$css .= ".abh-profile-shelf .abh-profile-empty{grid-row:2;grid-column:1;align-self:center;justify-self:start;margin:0;font-size:.85rem;font-weight:500;line-height:1.3;color:#5c6f7c;pointer-events:none}";
+		$css .= ".abh-profile-shelf-list{grid-row:2;grid-column:1;display:flex!important;flex-direction:row!important;flex-wrap:nowrap!important;align-items:flex-start;gap:14px;overflow-x:auto;overflow-y:hidden;padding:0 0 6px;width:100%;box-sizing:border-box;height:var(--abh-shelf-strip);min-height:var(--abh-shelf-strip);scrollbar-gutter:stable;-webkit-overflow-scrolling:touch;scroll-snap-type:x proximity;overscroll-behavior-x:contain}";
+		$css .= ".abh-profile-shelf:has(> .abh-profile-shelf-list > .abh-profile-shelf-item.is-still):not(:has(> .abh-profile-shelf-list > .abh-profile-shelf-item:not(.is-still))){--abh-shelf-strip:calc(var(--abh-shelf-thumb) * 9 / 16 + 2.325rem + 6px)}";
+		// Out of flow in the same grid cell so unhiding the copy cannot change
+		// the strip's row — that jump used to drag the board twenty pixels.
+		$css .= ".abh-profile-shelf .abh-profile-empty{grid-row:2;grid-column:1;position:absolute;align-self:center;justify-self:start;margin:0;font-size:.85rem;font-weight:500;line-height:1.3;color:#5c6f7c;pointer-events:none;z-index:1}";
 		$css .= ".abh-profile-shelf .abh-profile-empty[hidden]{display:none!important}";
 		$css .= ".abh-profile-shelf-item{position:relative;display:flex;flex-direction:column;flex:0 0 var(--abh-shelf-thumb)!important;width:var(--abh-shelf-thumb)!important;min-width:var(--abh-shelf-thumb)!important;max-width:var(--abh-shelf-thumb)!important;float:none!important;margin:0!important;scroll-snap-align:start}";
 		$css .= ".abh-profile-shelf-item.is-owner{cursor:grab;touch-action:none;user-select:none}";
@@ -1384,7 +1423,7 @@ function abh_social_settings_page() {
 	echo '<table class="form-table" role="presentation"><tr>';
 	echo "<th scope=\"row\">Public Profiles</th><td>";
 	echo '<label for="abh_social_enabled"><input type="checkbox" id="abh_social_enabled" name="abh_social_enabled" value="1"' . checked( $on, true, false ) . " /> Enable public profiles and follow</label>";
-	echo '<p class="description">When off, member profile URLs 404, the Profile nav item is hidden, and follow is disabled. Existing follow data is kept.</p>';
+	echo '<p class="description">When off, other members\' profiles 404 and follow is disabled. Your own profile still opens from the account menu. Existing follow data is kept.</p>';
 	echo "</td></tr></table>";
 	submit_button( "Save changes", "primary", "abh_social_save" );
 	echo "</form></div>";

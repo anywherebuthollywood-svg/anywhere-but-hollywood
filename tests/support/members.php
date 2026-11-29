@@ -64,6 +64,7 @@ function abh_test_cleanup_member( $user_id ) {
 	delete_user_meta( $user_id, 'abh_profile_bio' );
 	delete_user_meta( $user_id, 'abh_profile_collage' );
 	delete_user_meta( $user_id, 'abh_stream_svcs' );
+	update_option( 'abh_collage_legacy_seeded', '1', true );
 }
 
 if ( $action === 'cleanup' ) {
@@ -213,6 +214,7 @@ if ( $action === 'library-seed' ) {
 			'tmdb_id' => (string) $row->post_name,
 			'watched' => $watched ? 1 : 0,
 			'rating'  => $rating,
+			'loved'   => $rating >= 4 ? 1 : 0,
 		);
 		if ( $queued && ! $watched ) {
 			// Seed Next Up as queued. A plain save with watched=0 lands on
@@ -597,9 +599,10 @@ if ( $action === 'collage-seed' ) {
 			break;
 		}
 		$tmdb = (string) $row->post_name;
-		// A library row first: it is what names the pin for a visitor's tooltip
-		// and what "Pull images from saved movies" reads.
-		if ( count( $library ) < $rows && function_exists( 'abh_library_save' ) ) {
+		// Every pin needs a library row: collage_resolve skips a pin that is
+		// not on a shelf, so ABH_LIBRARY only used to cap extras and left the
+		// board empty when it was 0.
+		if ( function_exists( 'abh_library_save' ) ) {
 			// A row may already be there from library-seed: reuse it rather than
 			// letting the unique key answer with a database error.
 			$saved = function_exists( 'abh_library_get_by_tmdb' ) ? abh_library_get_by_tmdb( $user_id, $tmdb ) : null;
@@ -1070,6 +1073,39 @@ if ( $action === 'sweep-orphans' ) {
 	return;
 }
 
+if ( $action === 'rate' ) {
+	$login   = abh_test_env_text( 'ABH_TEST_LOGIN', 'abhplay1' );
+	$user_id = abh_test_member_by_login( $login );
+	$tmdb    = abh_test_env_text( 'ABH_TMDB' );
+	$rating  = abh_test_env_int( 'ABH_RATING', 0 );
+	if ( $user_id < 1 || $tmdb === '' || $rating < 1 || $rating > 5 ) {
+		echo "\nABH_JSON:" . wp_json_encode( array( 'error' => 'Need login, tmdb, and a 1–5 rating.' ) ) . "\n";
+		return;
+	}
+	if ( ! function_exists( 'abh_library_save' ) ) {
+		echo "\nABH_JSON:" . wp_json_encode( array( 'error' => 'Library store is unavailable.' ) ) . "\n";
+		return;
+	}
+	$row = abh_library_save(
+		$user_id,
+		array(
+			'tmdb_id' => $tmdb,
+			'rating'  => $rating,
+			'watched' => 1,
+			'loved'   => $rating >= 4 ? 1 : 0,
+		)
+	);
+	if ( is_wp_error( $row ) ) {
+		echo "\nABH_JSON:" . wp_json_encode( array( 'error' => $row->get_error_message() ) ) . "\n";
+		return;
+	}
+	if ( function_exists( 'abh_refresh_movie_avg_rating' ) ) {
+		abh_refresh_movie_avg_rating( $tmdb );
+	}
+	echo "\nABH_JSON:" . wp_json_encode( array( 'ok' => 1, 'rating' => $rating ) ) . "\n";
+	return;
+}
+
 if ( $action === 'unrated' ) {
 	$post_id = abh_test_unrated_movie_id();
 	if ( $post_id < 1 ) {
@@ -1078,12 +1114,24 @@ if ( $action === 'unrated' ) {
 	}
 	$path = wp_parse_url( (string) get_permalink( $post_id ), PHP_URL_PATH );
 	$name = get_post_meta( $post_id, 'cf_movie_name', true );
+	$tmdb = function_exists( 'abh_tmdb_id_from_movie' ) ? (string) abh_tmdb_id_from_movie( $post_id ) : '';
 	echo "\nABH_JSON:" . wp_json_encode(
 		array(
 			'path'  => is_string( $path ) ? $path : '',
 			'title' => is_string( $name ) && $name !== '' ? $name : get_the_title( $post_id ),
+			'tmdb'  => $tmdb,
 		)
 	) . "\n";
+	return;
+}
+
+if ( $action === 'avg' ) {
+	$tmdb = abh_test_env_text( 'ABH_TMDB' );
+	if ( $tmdb === '' || ! function_exists( 'abh_library_avg_rating_query' ) ) {
+		echo "\nABH_JSON:" . wp_json_encode( array( 'error' => 'Need tmdb.' ) ) . "\n";
+		return;
+	}
+	echo "\nABH_JSON:" . wp_json_encode( abh_library_avg_rating_query( $tmdb ) ) . "\n";
 	return;
 }
 

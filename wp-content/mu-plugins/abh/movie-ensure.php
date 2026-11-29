@@ -3,14 +3,22 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-function abh_tmdb_get_json( $path, $args = array() ) {
+if ( ! defined( 'ABH_TMDB_SEARCH_TIMEOUT' ) ) {
+	define( 'ABH_TMDB_SEARCH_TIMEOUT', 4 );
+}
+
+function abh_tmdb_get_json( $path, $args = array(), $timeout = 20 ) {
 	$key = abh_tmdb_api_key();
 	if ( $key === '' ) {
 		return null;
 	}
 	$args['api_key'] = $key;
 	$url             = add_query_arg( $args, 'https://api.themoviedb.org/3/' . ltrim( $path, '/' ) );
-	$res             = wp_remote_get( $url, array( 'timeout' => 20 ) );
+	$timeout         = (int) $timeout;
+	if ( $timeout < 1 ) {
+		$timeout = 20;
+	}
+	$res = wp_remote_get( $url, array( 'timeout' => $timeout ) );
 	if ( is_wp_error( $res ) ) {
 		return null;
 	}

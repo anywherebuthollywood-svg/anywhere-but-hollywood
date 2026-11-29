@@ -28,6 +28,12 @@ function wp(action, file = 'physical.php') {
   return JSON.parse(line.slice('ABH_JSON:'.length));
 }
 
+function decodeHtmlText(value) {
+  return String(value || '')
+    .replace(/&#(\d+);/g, (_, code) => String.fromCodePoint(Number(code)))
+    .replace(/&#x([0-9a-f]+);/gi, (_, hex) => String.fromCodePoint(parseInt(hex, 16)));
+}
+
 function onWpAdminDashboard(href) {
   try {
     const path = new URL(href).pathname.replace(/\/+$/, '');
@@ -1564,6 +1570,7 @@ test.describe('member collection and catalog credit', () => {
     if (fixture.error) {
       throw new Error(fixture.error);
     }
+    fixture.title = decodeHtmlText(fixture.title);
   });
 
   test.afterAll(() => {
@@ -1624,7 +1631,7 @@ test.describe('member collection and catalog credit', () => {
     await viewCollection.click();
     await expect(page).toHaveURL(/view=collection/);
     await expect(page.getByRole('heading', { name: 'Collection', exact: true })).toBeVisible();
-    await expect(page.getByText(fixture.title, { exact: false }).first()).toBeVisible();
+    await expect(page.getByRole('heading', { name: fixture.title })).toBeVisible();
     await expect(page.getByText('ABH Playwright Collection', { exact: false }).first()).toBeVisible();
 
     const messages = [];
@@ -1643,7 +1650,7 @@ test.describe('member collection and catalog credit', () => {
     await remove.click();
     expect(messages).toEqual(['Remove this edition from your collection?']);
     await expect(page).toHaveURL(/view=collection/);
-    await expect(page.getByText(fixture.title, { exact: false }).first()).toBeVisible();
+    await expect(page.getByRole('heading', { name: fixture.title })).toBeVisible();
 
     acceptRemoval = true;
     await remove.click();

@@ -42,8 +42,9 @@ define( 'ABH_TASTE_CACHE_TTL', 12 * HOUR_IN_SECONDS );
 // Bumped whenever the payload gains or loses a field, or the ranking changes
 // what it would send, so a row cached before the change is never served in the
 // old shape. 142: Netflix ACE mill romances and 20th Television Animation
-// shorts are not Picks.
-define( 'ABH_TASTE_CACHE_VERSION', 142 );
+// shorts are not Picks. 143: two generic genres (Drama + Romance) are not a
+// neighbour, and a teen picture is not a neighbour of an erotic one.
+define( 'ABH_TASTE_CACHE_VERSION', 143 );
 // The pool is the whole catalog, so this ceiling is a guard against a runaway
 // query rather than a sampling strategy: it truncates nothing at 473 films.
 define( 'ABH_TASTE_MAX_POOL', 1200 );
@@ -3092,6 +3093,9 @@ function abh_taste_with_seed_reason( $item, $profile, $avoid = array() ) {
 				if ( function_exists( 'abh_taste_is_parody' ) && abh_taste_is_parody( $sid ) !== abh_taste_is_parody( $cid ) ) {
 					continue;
 				}
+				if ( function_exists( 'abh_taste_tone_clash' ) && abh_taste_tone_clash( $sid, $cid ) ) {
+					continue;
+				}
 				if ( $mode === 'country' ) {
 					$seed_c = function_exists( 'abh_movie_related_fp_set' ) ? abh_movie_related_fp_set( $sfp, 'countries' ) : array();
 					$cand_c = function_exists( 'abh_movie_related_fp_set' ) ? abh_movie_related_fp_set( $fp, 'countries' ) : array();
@@ -3401,7 +3405,9 @@ function abh_taste_score_ids( $profile, $candidates, $slot = 0, $seed_ids = null
 	}
 	// A shelf of three studio pictures can share nothing the strict gate
 	// counts as a neighbour, and the row would then stay empty. Shared crew
-	// or two genres is enough to put films on the desk.
+	// or a distinctive genre in a close era is enough to put films on the
+	// desk. Drama + Romance in the same decade is not — that is how La Boum
+	// arrived next to Devil in the Flesh.
 	foreach ( $fingerprints as $id => $fp ) {
 		if ( isset( $scored[ (int) $id ] ) ) {
 			continue;
@@ -3411,55 +3417,6 @@ function abh_taste_score_ids( $profile, $candidates, $slot = 0, $seed_ids = null
 		$best_seed = 0;
 		foreach ( $seed_fp as $seed_id => $seed_print ) {
 			if ( ! abh_taste_pair_loosely_relates( (int) $seed_id, (int) $id, $seed_print, $fp ) ) {
-				continue;
-			}
-			$affinity = abh_movie_related_affinity( $seed_print, $fp, $df, $corpus );
-			$value    = (float) $affinity['score'];
-			if ( $value < 1 ) {
-				$value = 1.0;
-			}
-			$parts[] = $value * (float) $seeds[ $seed_id ];
-			if ( $value > $best ) {
-				$best      = $value;
-				$best_seed = (int) $seed_id;
-			}
-		}
-		$score  = abh_taste_fold_contributions( $parts );
-		$score += $hint_score( (int) $id, $fp );
-		if ( $score < 1 || $best_seed < 1 ) {
-			continue;
-		}
-		$scored[ (int) $id ] = array(
-			'id'      => (int) $id,
-			'score'   => $score,
-			'seed'    => $best_seed,
-			'topic'   => '',
-			'writeup' => abh_taste_has_writeup( $id ),
-		);
-	}
-	if ( count( $scored ) >= 18 ) {
-		return $scored;
-	}
-	foreach ( $fingerprints as $id => $fp ) {
-		if ( isset( $scored[ (int) $id ] ) ) {
-			continue;
-		}
-		$parts     = array();
-		$best      = 0.0;
-		$best_seed = 0;
-		$cand_g    = abh_movie_related_fp_set( $fp, 'genres' );
-		foreach ( $seed_fp as $seed_id => $seed_print ) {
-			$seed_g = abh_movie_related_fp_set( $seed_print, 'genres' );
-			if ( abh_taste_genre_clash( $seed_g, $cand_g ) ) {
-				continue;
-			}
-			if ( abh_taste_is_parody( (int) $seed_id ) !== abh_taste_is_parody( (int) $id ) ) {
-				continue;
-			}
-			if ( abh_movie_related_set_count( $seed_g, $cand_g ) < 2 ) {
-				continue;
-			}
-			if ( ! abh_taste_pair_era_allows( $seed_print, $fp, abh_taste_genre_era_years() ) ) {
 				continue;
 			}
 			$affinity = abh_movie_related_affinity( $seed_print, $fp, $df, $corpus );
@@ -3600,7 +3557,7 @@ function abh_taste_rank( $profile, $limit, $slot = 0, $pool = null ) {
 				// catalog-only films join the row on their own merit rather than
 				// displacing the films a member can actually read about.
 				if ( $a['writeup'] !== $b['writeup'] ) {
-					return $a['writeup'] <=> $b['writeup'];
+					return $b['writeup'] <=> $a['writeup'];
 				}
 				return $b['id'] <=> $a['id'];
 			}
@@ -5430,6 +5387,144 @@ function abh_taste_is_parody( $id ) {
 }
 
 /**
+ * Keywords and title, lowercased. Overview stays out: "high school student"
+ * in a logline is not the same signal as TMDB tagging the film Teen Movie.
+ *
+ * @param int $id Movie post ID.
+ */
+function abh_taste_tone_blob( $id ) {
+	$id = (int) $id;
+	if ( $id < 1 ) {
+		return '';
+	}
+	return strtolower(
+		(string) get_post_meta( $id, 'cf_keywords', true ) . ' ' .
+		(string) get_post_meta( $id, 'cf_genres', true ) . ' ' .
+		get_the_title( $id )
+	);
+}
+
+/**
+ * True when the blob carries any of these phrases as whole words.
+ *
+ * @param string   $blob    Lowercased text.
+ * @param string[] $needles Phrases to look for.
+ */
+function abh_taste_blob_has_phrase( $blob, $needles ) {
+	$blob = (string) $blob;
+	if ( $blob === '' ) {
+		return false;
+	}
+	foreach ( (array) $needles as $needle ) {
+		$needle = strtolower( trim( (string) $needle ) );
+		if ( $needle === '' ) {
+			continue;
+		}
+		$pattern = '/\b' . str_replace( '\\ ', '[\\s-]+', preg_quote( $needle, '/' ) ) . '\b/u';
+		if ( preg_match( $pattern, $blob ) ) {
+			return true;
+		}
+	}
+	return false;
+}
+
+/**
+ * A coming-of-age or teen picture: TMDB's own teen tags, not every film
+ * whose logline mentions a student.
+ *
+ * @param int $id Movie post ID.
+ */
+function abh_taste_is_youth_picture( $id ) {
+	static $cache = array();
+	$id           = (int) $id;
+	if ( $id < 1 ) {
+		return false;
+	}
+	if ( isset( $cache[ $id ] ) ) {
+		return $cache[ $id ];
+	}
+	$cache[ $id ] = abh_taste_blob_has_phrase(
+		abh_taste_tone_blob( $id ),
+		array(
+			'teen movie',
+			'teen film',
+			'teenage',
+			'teenager',
+			'puberty',
+			'coming of age',
+			'childhood',
+			'high school',
+			'boarding school',
+			'teenage crush',
+			'teen crush',
+		)
+	);
+	return $cache[ $id ];
+}
+
+/**
+ * An erotic picture. TMDB's adult flag is for porn; art-house eroticism
+ * lands here as a keyword instead (Eroticism on Devil in the Flesh).
+ *
+ * @param int $id Movie post ID.
+ */
+function abh_taste_is_erotic_picture( $id ) {
+	static $cache = array();
+	$id           = (int) $id;
+	if ( $id < 1 ) {
+		return false;
+	}
+	if ( isset( $cache[ $id ] ) ) {
+		return $cache[ $id ];
+	}
+	if ( (string) get_post_meta( $id, 'cf_adult', true ) === '1' ) {
+		$cache[ $id ] = true;
+		return true;
+	}
+	$cache[ $id ] = abh_taste_blob_has_phrase(
+		abh_taste_tone_blob( $id ),
+		array(
+			'eroticism',
+			'erotic',
+			'erotica',
+			'softcore',
+			'unsimulated',
+			'pornography',
+			'pornographic',
+			'explicit sex',
+			'sexual content',
+		)
+	);
+	return $cache[ $id ];
+}
+
+/**
+ * La Boum is not a neighbour of Devil in the Flesh: one is a teen comedy,
+ * the other is an erotic drama, and Drama + Romance is not a reason.
+ *
+ * @param int $left  Movie post ID.
+ * @param int $right Movie post ID.
+ */
+function abh_taste_tone_clash( $left, $right ) {
+	$left  = (int) $left;
+	$right = (int) $right;
+	if ( $left < 1 || $right < 1 ) {
+		return false;
+	}
+	$left_youth   = abh_taste_is_youth_picture( $left );
+	$right_youth  = abh_taste_is_youth_picture( $right );
+	$left_erotic  = abh_taste_is_erotic_picture( $left );
+	$right_erotic = abh_taste_is_erotic_picture( $right );
+	if ( $left_youth && $right_erotic && ! $left_erotic ) {
+		return true;
+	}
+	if ( $right_youth && $left_erotic && ! $right_erotic ) {
+		return true;
+	}
+	return false;
+}
+
+/**
  * Years two films may sit apart on genre overlap alone.
  *
  * Shared crew or a collection may still cross this. Horror + science fiction
@@ -5492,6 +5587,9 @@ function abh_taste_pair_loosely_relates( $seed_id, $other_id, $seed_fp, $other_f
 	if ( abh_taste_is_parody( $seed_id ) !== abh_taste_is_parody( $other_id ) ) {
 		return false;
 	}
+	if ( abh_taste_tone_clash( $seed_id, $other_id ) ) {
+		return false;
+	}
 	if ( abh_taste_pair_crew_count( $seed_fp, $other_fp ) > 0 ) {
 		return true;
 	}
@@ -5532,6 +5630,9 @@ function abh_taste_pair_relates( $seed_id, $other_id, $seed_fp, $other_fp ) {
 	if ( ( $ed_left && $all_right && array_intersect_key( $ed_left, $all_right ) )
 		|| ( $ed_right && $all_left && array_intersect_key( $ed_right, $all_left ) ) ) {
 		return true;
+	}
+	if ( abh_taste_tone_clash( $seed_id, $other_id ) ) {
+		return false;
 	}
 	$tags  = abh_taste_tags_relate( $seed_id, $other_id );
 	$films = abh_taste_films_relate( $seed_fp, $other_fp );
@@ -7473,7 +7574,7 @@ body.abh-picks-modal-open .navigation-outer-wrapper{z-index:100100;}
   // yesterday's markup behind instead of replaying it: v6 is the row that holds
   // a backfilled find to the catalog's relation gate, and the seed order that no
   // longer moves between reads.
-  var snapKey = "abh_picks_snap_v34";
+  var snapKey = "abh_picks_snap_v35";
   var loaded = false;
   var homePark = null;
   var card = modal.querySelector(".abh-picks-modal-card");
@@ -8244,15 +8345,9 @@ body.abh-picks-modal-open .navigation-outer-wrapper{z-index:100100;}
       requestAnimationFrame(function () { window.dispatchEvent(new Event("resize")); });
       return;
     }
-    if (loaded && !force && stage.querySelector(".abh-mystuff-desk")) {
-      var desk = stage.querySelector(".abh-mystuff-desk");
-      markCurrent(desk);
-      // The desk in memory is the row this tab last saw, and the member may have
-      // saved a film to a shelf from somewhere else since. Reopening it is the
-      // moment the row is read again, so it is the moment it agrees with the
-      // journal again.
-      reconcile(desk);
-      return;
+    if (loaded && !force && stage.querySelector(".abh-mystuff-desk") && !stage.querySelector(".abh-shelf.is-picks")) {
+      loaded = false;
+      stage.innerHTML = "";
     }
     var snap = readSnap();
     if (snap && !force) {
@@ -8261,33 +8356,16 @@ body.abh-picks-modal-open .navigation-outer-wrapper{z-index:100100;}
         try {
           sessionStorage.removeItem(snapKey);
         } catch (err) {}
-      } else {
-        var snapDesk = stage.querySelector(".abh-mystuff-desk");
-        // A snapshot outlives the markup that wrote it, and this one is a whole
-        // desk, so a tab that saved the row before the save control changed
-        // replays buttons this script has no handler for: the row looks alive,
-        // nothing is wired, and no click ever reaches the server. A snapshot
-        // still carrying the retired Next Up button or its menu is dropped.
-        var retired = snapDesk && snapDesk.querySelector(".abh-taste-save, .abh-taste-toggle, .abh-taste-savecombo, .abh-taste-save-menu");
-        // The snapshot is whatever this tab last saw, and that includes a row the
-        // member had already picked clean: an emptied desk is saved as an emptied
-        // desk. It is not what the server would send now, so a snapshot with no
-        // tiles is dropped instead of bound — binding it restored six skeletons
-        // that nothing ever filled, which is what "not refilling" looked like.
-        if (snapDesk && !retired && snapDesk.querySelector(".abh-taste-tile")) {
-          loaded = true;
-          bindDesk(snapDesk);
-          markCurrent(snapDesk);
-          // The tiles are the row this tab last saw, not the row the journal
-          // would send now, so they are checked before the member reads them.
-          reconcile(snapDesk);
-          topup(snapDesk);
-          return;
-        }
-        try {
-          sessionStorage.removeItem(snapKey);
-        } catch (err) {}
+        loaded = true;
+        document.dispatchEvent(new Event("abh-shelf-rows-updated"));
+        if (window.abhShelfPaint) window.abhShelfPaint();
+        requestAnimationFrame(function () { window.dispatchEvent(new Event("resize")); });
+        return;
       }
+      try {
+        sessionStorage.removeItem(snapKey);
+      } catch (err) {}
+      stage.innerHTML = "";
     }
     stage.innerHTML = "<p>Loading picks…</p>";
     var body = new URLSearchParams();

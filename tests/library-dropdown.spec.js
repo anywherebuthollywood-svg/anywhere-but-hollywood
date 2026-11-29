@@ -1,5 +1,5 @@
 const { test, expect } = require('@playwright/test');
-const { mobileNav, signIn } = require('./support/nav');
+const { clickFeaturedPoster, mobileNav, signIn } = require('./support/nav');
 const { execFileSync } = require('node:child_process');
 
 const MEMBER = 'abhplay1';
@@ -32,7 +32,7 @@ async function openWriteup(page, index = 0) {
   await page.goto('/');
   const cell = page.locator('.abh-front-featured .abh-home-recent-cell').nth(index);
   const name = ((await cell.getAttribute('aria-label')) || '').replace(/\s*\(\d{4}\)\s*$/, '').trim();
-  await cell.click();
+  await clickFeaturedPoster(cell);
   await expect(page).toHaveURL(/\/movie\/[^/]+\/?$/);
   // The movie page's inline script binds the library controls on DOMContentLoaded,
   // so a click that lands before that is lost. Wait for it before any caller clicks.
@@ -98,7 +98,11 @@ test.describe('header library search', () => {
     const seeded = await openWriteup(page, 0);
     await addToSomeday(page);
 
-    const prefix = seeded.slice(0, 5);
+    const token = (seeded.split(/\s+/).find((word) => word.replace(/[^A-Za-z0-9]/g, '').length >= 4) || seeded).replace(
+      /[^A-Za-z0-9].*$/,
+      ''
+    );
+    const prefix = token || seeded.slice(0, 8);
 
     await page.goto('/library/');
     const box = page.locator('.header-library-invite form.abh-movie-search');

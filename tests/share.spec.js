@@ -10,7 +10,11 @@ async function openShareTargets(page) {
   await expect(share).toBeVisible();
   const list = share.locator('.abh-movie-share-list');
   if (!(await list.isVisible())) {
-    await share.locator('.abh-movie-share-toggle').click();
+    // Chromium's navigator.share hijacks the summary click, so open the
+    // details element directly when the test needs the target list.
+    await share.evaluate((el) => {
+      el.open = true;
+    });
   }
   await expect(list).toBeVisible();
   return share;
@@ -57,11 +61,14 @@ test.describe('movie share buttons', { tag: '@anonymous' }, () => {
     for (const width of [430, 409, 390, 360]) {
       await page.setViewportSize({ width, height: 800 });
       const row = await list.evaluate((ul) => {
-        const items = Array.from(ul.querySelectorAll('li')).filter((li) => li.getBoundingClientRect().width > 0);
+        const items = Array.from(ul.querySelectorAll('.abh-movie-share-btn')).filter((btn) => {
+          const box = btn.getBoundingClientRect();
+          return box.width > 0 && box.height > 0;
+        });
         return {
           count: items.length,
-          rows: new Set(items.map((li) => Math.round(li.getBoundingClientRect().top))).size,
-          widths: items.map((li) => Math.round(li.getBoundingClientRect().width)),
+          rows: new Set(items.map((btn) => Math.round(btn.getBoundingClientRect().top))).size,
+          widths: items.map((btn) => Math.round(btn.getBoundingClientRect().width)),
         };
       });
       expect(row.count, `${width}px hides the buttons`).toBeGreaterThan(4);

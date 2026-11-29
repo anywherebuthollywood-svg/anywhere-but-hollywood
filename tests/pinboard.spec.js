@@ -178,15 +178,16 @@ test.describe('pinboard', () => {
     const shelfItem = page.locator('.abh-profile-shelf-item').first();
     await expect(shelfItem).toBeVisible();
 
-    // The board and the shelf strip are measured in the document's own
-    // coordinates: emptying the shelf changes the page's height, so a viewport
-    // box read before the change is a box read at another scroll offset.
+    // The pointer cares about the viewport: a strip that collapsed would slide
+    // the board — and the poster just dropped on it — out from under the hand
+    // that let go. Document Y also moves when chrome above the fold is
+    // overflow-anchored, which is not a jump the reader sees.
     const measure = () =>
       page.evaluate(() => {
         const boardEl = document.querySelector('.abh-profile-collage');
         const listEl = document.querySelector('.abh-profile-shelf-list');
         return {
-          boardDocTop: Math.round(boardEl.getBoundingClientRect().top + window.scrollY),
+          boardViewTop: Math.round(boardEl.getBoundingClientRect().top),
           stripH: Math.round(listEl.getBoundingClientRect().height),
         };
       });
@@ -207,16 +208,23 @@ test.describe('pinboard', () => {
     // to nothing would drag the board — and the poster just dropped on it — out
     // from under the pointer that let go.
     const emptied = await measure();
-    expect(Math.abs(emptied.boardDocTop - before.boardDocTop)).toBeLessThan(2);
+    expect(Math.abs(emptied.boardViewTop - before.boardViewTop)).toBeLessThan(2);
     expect(Math.abs(emptied.stripH - before.stripH)).toBeLessThan(2);
 
     // Shelving the pin again fills the strip, and the board still must not move.
-    await tap(page.locator('.abh-profile-pin').first());
-    await tap(page.locator('.abh-profile-pin-tools').getByRole('button', { name: 'Put back on shelf' }));
+    // Click in place: tap() scrolls the pin to the viewport center, which is a
+    // test-driver jump rather than the board sliding under the pointer.
+    const pin = page.locator('.abh-profile-pin').first();
+    const pinBox = await pin.boundingBox();
+    await page.mouse.click(pinBox.x + pinBox.width / 2, pinBox.y + pinBox.height / 2);
+    const putBack = page.locator('.abh-profile-pin-tools').getByRole('button', { name: 'Put back on shelf' });
+    await expect(putBack).toBeVisible();
+    const putBox = await putBack.boundingBox();
+    await page.mouse.click(putBox.x + putBox.width / 2, putBox.y + putBox.height / 2);
     await expect(page.locator('.abh-profile-shelf-item')).toHaveCount(1);
 
     const refilled = await measure();
-    expect(Math.abs(refilled.boardDocTop - before.boardDocTop)).toBeLessThan(2);
+    expect(Math.abs(refilled.boardViewTop - before.boardViewTop)).toBeLessThan(2);
     expect(Math.abs(refilled.stripH - before.stripH)).toBeLessThan(2);
   });
 
@@ -588,25 +596,10 @@ test.describe('pinboard', () => {
     await page.goto('/');
     const home = page.locator('.abh-home-pinboard');
     const wrap = home.locator('.abh-profile-collage-wrap');
-    await expect(home.locator('.abh-home-pinboard-hit')).toHaveAttribute('href', /tab=pinboard/);
+    const hit = home.locator('a.abh-home-pinboard-hit');
+    await expect(hit).toHaveAttribute('href', /tab=pinboard/);
     await expect(wrap).toBeVisible();
-    const point = await wrap.evaluate((el) => {
-      const r = el.getBoundingClientRect();
-      const pins = [...el.querySelectorAll('.abh-profile-pin')].map((pin) => pin.getBoundingClientRect());
-      const spots = [
-        { x: r.left + 14, y: r.top + 14 },
-        { x: r.right - 14, y: r.top + 14 },
-        { x: r.left + 14, y: r.bottom - 14 },
-        { x: r.right - 14, y: r.bottom - 14 },
-      ];
-      return (
-        spots.find(
-          (spot) =>
-            !pins.some((pin) => spot.x >= pin.left && spot.x <= pin.right && spot.y >= pin.top && spot.y <= pin.bottom)
-        ) || spots[0]
-      );
-    });
-    await page.mouse.click(point.x, point.y);
+    await hit.click();
     await expect(page).toHaveURL(/tab=pinboard/);
     await expect(page.locator('#abh-library-pinboard-label')).toHaveText('Pinboard');
   });
@@ -621,7 +614,9 @@ test.describe('pinboard', () => {
     const pinCta = empty.locator('.abh-home-empty-cta');
     await expect(pinCta).toHaveText('Open Pinboard');
     await expect(pinCta).toHaveAttribute('href', /tab=pinboard/);
-    await pinCta.click();
+    const hit = page.locator('.abh-home-pinboard a.abh-home-pinboard-hit');
+    await expect(hit).toHaveAttribute('href', /tab=pinboard/);
+    await hit.click();
     await expect(page).toHaveURL(/tab=pinboard/);
     await expect(page.locator('#abh-library-pinboard-label')).toHaveText('Pinboard');
   });

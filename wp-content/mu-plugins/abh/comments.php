@@ -634,18 +634,20 @@ add_filter(
 		if ( (int) $comment->user_id > 0 ) {
 			return $return;
 		}
+		$url = function_exists( 'abh_fb_comment_permalink' ) ? abh_fb_comment_permalink( $comment ) : '';
 		$hex = abh_fb_placeholder_author_id( (string) $author );
 		if ( $hex !== '' ) {
-			// The whole ABHguest name is the label now; it is short and readable
-			// enough to carry the link on its own.
 			$label = '<span class="abh-fb-author">' . esc_html( abh_fb_guest_name( $hex ) ) . '</span>';
-			$url   = function_exists( 'abh_fb_comment_permalink' ) ? abh_fb_comment_permalink( $comment ) : '';
-			if ( $url === '' ) {
-				return $label;
+		} else {
+			$label = esc_html( get_comment_author( $comment ) );
+			if ( $label === '' ) {
+				$label = esc_html( (string) $author );
 			}
-			return '<a href="' . esc_url( $url ) . '" class="url abh-fb-author-link" rel="noopener noreferrer nofollow ugc" target="_blank" title="' . esc_attr__( 'View this comment on Facebook', 'abh' ) . '">' . $label . '</a>';
 		}
-		return $return;
+		if ( $url === '' ) {
+			return $hex !== '' ? $label : $return;
+		}
+		return '<a href="' . esc_url( $url ) . '" class="url abh-fb-author-link" rel="noopener noreferrer nofollow ugc" target="_blank" title="' . esc_attr__( 'View this comment on Facebook', 'abh' ) . '">' . $label . '</a>';
 	},
 	10,
 	3

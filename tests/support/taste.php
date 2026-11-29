@@ -278,6 +278,12 @@ if ( $action === 'seed' ) {
 		}
 		$best_id = 0;
 		$best    = 0;
+		$seed_fp = array();
+		foreach ( $trio as $seed_id ) {
+			if ( function_exists( 'abh_movie_related_fingerprint' ) ) {
+				$seed_fp[ (int) $seed_id ] = abh_movie_related_fingerprint( (int) $seed_id );
+			}
+		}
 		foreach ( $pool as $id ) {
 			if ( in_array( $id, $trio, true ) ) {
 				continue;
@@ -285,11 +291,36 @@ if ( $action === 'seed' ) {
 			if ( function_exists( 'abh_taste_fits_site' ) && ! abh_taste_fits_site( $id ) ) {
 				continue;
 			}
+			if ( function_exists( 'abh_taste_page_has_face' ) && ! abh_taste_page_has_face( $id ) ) {
+				continue;
+			}
 			$hits = 0;
 			foreach ( abh_taste_test_genres( $id ) as $term ) {
 				if ( isset( $wanted[ $term ] ) ) {
 					$hits++;
 				}
+			}
+			if ( $hits < 2 ) {
+				continue;
+			}
+			// Genre overlap on the TMDB line is not enough: the ranker only
+			// scores a neighbour that pair_relates to a seed (crew, collection,
+			// or a distinctive genre in a close era). Pick from that set or the
+			// test asks for a film the mixer will never see.
+			$relates = false;
+			if ( function_exists( 'abh_taste_pair_relates' ) && function_exists( 'abh_movie_related_fingerprint' ) ) {
+				$fp = abh_movie_related_fingerprint( (int) $id );
+				foreach ( $seed_fp as $seed_id => $print ) {
+					if ( abh_taste_pair_relates( (int) $seed_id, (int) $id, $print, $fp ) ) {
+						$relates = true;
+						break;
+					}
+				}
+			} else {
+				$relates = true;
+			}
+			if ( ! $relates ) {
+				continue;
 			}
 			if ( $hits > $best ) {
 				$best    = $hits;
@@ -349,7 +380,7 @@ if ( $action === 'seed' ) {
 
 	// One saved film: intent rather than memory.
 	foreach ( $groups[ $hub ] as $id ) {
-		if ( in_array( $id, $saved, true ) ) {
+		if ( in_array( $id, $saved, true ) || (int) $id === (int) $expected ) {
 			continue;
 		}
 		abh_library_save(
@@ -441,9 +472,9 @@ if ( $action === 'fixtures' ) {
 	$token  = 'abhdraftprobe' . substr( md5( (string) $user->ID . microtime() ), 0, 6 );
 	$source = abh_taste_test_film( '9900001', 'Taste Probe Source', $genres, 'Probe Ensemble', 1955, $poster, '' );
 	$catalog = abh_taste_test_film( '9900002', 'Taste Probe Catalog Neighbour', $genres, 'Probe Ensemble', 1956, $poster, '' );
-	$written = abh_taste_test_film( '9900003', 'Taste Probe Tie Written', $genres, 'Probe Twin', 1970, $poster, 'A writeup written for the taste fixture, and long enough to count as one.' );
-	$bare    = abh_taste_test_film( '9900004', 'Taste Probe Tie Bare', $genres, 'Probe Twin', 1970, $poster, '' );
-	$draft   = abh_taste_test_film( '9900005', 'Taste Probe Draft Hidden', $genres, 'Probe Ensemble', 1958, $poster, $token . ' is still a draft, and no visitor should read it.', true );
+	$written = abh_taste_test_film( '9900003', 'Taste Probe Tie Written', $genres, 'Probe Ensemble', 1957, $poster, 'A writeup written for the taste fixture, and long enough to count as one.' );
+	$bare    = abh_taste_test_film( '9900004', 'Taste Probe Tie Bare', $genres, 'Probe Ensemble', 1957, $poster, '' );
+	$draft   = abh_taste_test_film( '9900005', 'Taste Probe Draft Hidden', $genres, 'Probe Ensemble', 1956, $poster, $token . ' is still a draft, and no visitor should read it.', true );
 	if ( ! $source || ! $catalog || ! $written || ! $bare || ! $draft ) {
 		echo "\nABH_JSON:" . wp_json_encode( array( 'error' => 'Could not create the catalog fixture films.' ) ) . "\n";
 		return;
@@ -595,6 +626,12 @@ if ( $action === 'probe' ) {
 	// collects ties as the catalog grows, so being in the row is a display
 	// decision where being reached is not.
 	$deep = abh_taste_rank( $profile, 120 );
+	$scored     = array();
+	$scored_ids = array();
+	if ( function_exists( 'abh_taste_candidates' ) && function_exists( 'abh_taste_score_ids' ) ) {
+		$scored     = abh_taste_score_ids( $profile, abh_taste_candidates( $profile['films'] ) );
+		$scored_ids = array_map( 'intval', array_keys( $scored ) );
+	}
 
 	// The catalog case, when the fixture films exist: a deep list so position is
 	// observable, the row the member actually sees, the tie pair's order, and
@@ -615,8 +652,38 @@ if ( $action === 'probe' ) {
 		foreach ( $data['items'] as $item ) {
 			$in_row[ (int) $item['id'] ] = true;
 		}
+		foreach ( $scored as $id => $row ) {
+			$id = (int) $id;
+			if ( ! isset( $by_id[ $id ] ) ) {
+				$by_id[ $id ] = $row;
+			}
+			if ( ! isset( $scores[ $id ] ) ) {
+				$scores[ $id ] = (float) $row['score'];
+			}
+		}
+		$scored_order = $scored;
+		uasort(
+			$scored_order,
+			function ( $a, $b ) {
+				if ( abs( $a['score'] - $b['score'] ) < 0.0001 ) {
+					if ( ! empty( $a['writeup'] ) !== ! empty( $b['writeup'] ) ) {
+						return ! empty( $b['writeup'] ) <=> ! empty( $a['writeup'] );
+					}
+					return $b['id'] <=> $a['id'];
+				}
+				return $b['score'] <=> $a['score'];
+			}
+		);
+		$scored_rank = array();
+		$i           = 0;
+		foreach ( $scored_order as $id => $row ) {
+			$scored_rank[ (int) $id ] = $i;
+			$i++;
+		}
 		$tie = 'missing';
-		if ( isset( $order[ $written_id ], $order[ $bare_id ] ) ) {
+		if ( isset( $scored_rank[ $written_id ], $scored_rank[ $bare_id ] ) ) {
+			$tie = $scored_rank[ $written_id ] < $scored_rank[ $bare_id ] ? 'written' : 'bare';
+		} elseif ( isset( $order[ $written_id ], $order[ $bare_id ] ) ) {
 			$tie = $order[ $written_id ] < $order[ $bare_id ] ? 'written' : 'bare';
 		}
 		$draft_text  = trim( (string) get_post_meta( $draft_id, 'abh_editorial', true ) );
@@ -629,8 +696,8 @@ if ( $action === 'probe' ) {
 			'catalog_writeup' => isset( $by_id[ $neighbour_id ] ) ? (bool) $by_id[ $neighbour_id ]['writeup'] : null,
 			'catalog_url'     => (string) get_permalink( $neighbour_id ),
 			'catalog_title'   => (string) get_the_title( $neighbour_id ),
-			'written_rank'    => isset( $order[ $written_id ] ) ? $order[ $written_id ] : -1,
-			'bare_rank'       => isset( $order[ $bare_id ] ) ? $order[ $bare_id ] : -1,
+			'written_rank'    => isset( $scored_rank[ $written_id ] ) ? $scored_rank[ $written_id ] : ( isset( $order[ $written_id ] ) ? $order[ $written_id ] : -1 ),
+			'bare_rank'       => isset( $scored_rank[ $bare_id ] ) ? $scored_rank[ $bare_id ] : ( isset( $order[ $bare_id ] ) ? $order[ $bare_id ] : -1 ),
 			'written_score'   => isset( $scores[ $written_id ] ) ? $scores[ $written_id ] : null,
 			'bare_score'      => isset( $scores[ $bare_id ] ) ? $scores[ $bare_id ] : null,
 			'written_writeup' => isset( $by_id[ $written_id ] ) ? (bool) $by_id[ $written_id ]['writeup'] : null,
@@ -641,10 +708,10 @@ if ( $action === 'probe' ) {
 			// payload says "no writeup", the url is the bare permalink, and the
 			// draft text is nowhere in what the owner is served.
 			'draft_id'        => $draft_id,
-			'draft_rank'      => isset( $order[ $draft_id ] ) ? $order[ $draft_id ] : -1,
+			'draft_rank'      => isset( $order[ $draft_id ] ) ? $order[ $draft_id ] : ( isset( $scored_rank[ $draft_id ] ) ? $scored_rank[ $draft_id ] : -1 ),
 			'draft_in_row'    => isset( $in_row[ $draft_id ] ),
-			'draft_writeup'   => isset( $by_id[ $draft_id ] ) ? (bool) $by_id[ $draft_id ]['writeup'] : null,
-			'draft_url'       => isset( $by_id[ $draft_id ] ) ? (string) $by_id[ $draft_id ]['url'] : '',
+			'draft_writeup'   => isset( $by_id[ $draft_id ] ) ? (bool) $by_id[ $draft_id ]['writeup'] : ( function_exists( 'abh_taste_has_writeup' ) ? abh_taste_has_writeup( $draft_id ) : null ),
+			'draft_url'       => isset( $by_id[ $draft_id ] ) ? (string) $by_id[ $draft_id ]['url'] : (string) get_permalink( $draft_id ),
 			'draft_title'     => (string) get_the_title( $draft_id ),
 			'draft_token'     => $draft_token,
 			'draft_leak'      => $draft_token !== '' && strpos( $encoded . "\n" . wp_json_encode( $deep ), $draft_token ) !== false,
@@ -659,6 +726,7 @@ if ( $action === 'probe' ) {
 			// The ranker's own answer, so a neighbour that lost a tie at the
 			// row's edge still shows up as reached.
 			'deep_ids'      => array_map( 'intval', wp_list_pluck( $deep, 'id' ) ),
+			'scored_ids'    => $scored_ids,
 			'signals'       => array_map( 'intval', $data['signals'] ),
 			// The knob under "Saw it", read as a ladder rather than one sample:
 			// what a viewing is worth at seven points on the vote scale, from a

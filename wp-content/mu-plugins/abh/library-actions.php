@@ -68,6 +68,7 @@ function abh_library_note_row_markup( $value = '' ) {
 	$html  = '<div class="abh-library-note-row">';
 	$html .= '<button type="button" class="abh-library-note-handle" aria-label="Reorder note">' . $grip . '</button>';
 	$html .= '<textarea class="abh-library-note-input" name="notes[]" rows="2" maxlength="1000" aria-label="Note" placeholder="Note, link, or video URL">' . esc_textarea( $value ) . '</textarea>';
+	$html .= '<p class="abh-library-note-hint" hidden>Make sure your link starts with "https://" or "www."</p>';
 	$html .= '<label class="abh-library-note-post" title="Publishes this note as a public comment on the movie page."><input type="checkbox" class="abh-library-note-post-box" name="note_comment[]" value="1" /> Post as public comment</label>';
 	$html .= '<button type="button" class="abh-library-note-remove" aria-label="Remove note">&times;</button>';
 	$html .= '</div>';
@@ -767,6 +768,13 @@ add_action(
 			// note video already playing keeps running. Notes are linkified and
 			// video URLs become embeds server-side, so the client cannot rebuild it.
 			'entry_html' => ( $want_entry && function_exists( 'abh_library_entry_markup' ) ) ? abh_library_entry_markup( $enriched ) : '',
+			// Movie pages skip a reload when a note became a comment so the
+			// notice can stay. Swap the journal view in from this markup so
+			// the saved note is a real card (pencil included) rather than the
+			// parked editor row.
+			'journal_html' => function_exists( 'abh_movie_page_journal_view_markup' )
+				? abh_movie_page_journal_view_markup( $enriched )
+				: '',
 			// Report on the notes that went out as comments on the movie.
 			'comments'        => $comments['rows'],
 			'comment_notice'  => $comments['notice'],
@@ -4050,7 +4058,8 @@ add_action( "wp_footer", function () {
 		return;
 	}
 	$on_front = function_exists( 'abh_is_front_movies_listing' ) && abh_is_front_movies_listing();
-	if ( ! is_singular( "movie" ) && ! is_page( abh_library_pages() ) && ! $on_front ) {
+	$on_featured = function_exists( 'abh_is_featured_listing' ) && abh_is_featured_listing();
+	if ( ! is_singular( "movie" ) && ! is_page( abh_library_pages() ) && ! $on_front && ! $on_featured ) {
 		return;
 	}
 	$ajax  = admin_url( "admin-ajax.php" );
@@ -4273,7 +4282,7 @@ document.addEventListener("DOMContentLoaded", function () {
   var ajax = <?php echo wp_json_encode( $ajax ); ?>;
   var nonce = <?php echo wp_json_encode( $nonce ); ?>;
   window.abhReadTileState = function (el) {
-    var tile = el && el.closest ? el.closest(".movie-tile, .abh-taste-tile") : null;
+    var tile = el && el.closest ? el.closest(".movie-tile, .abh-taste-tile, .abh-home-recent-cell.has-hover-actions, .abh-front-writeup-media-wrap.has-hover-actions") : null;
     var inLibrary = !!(tile && (tile.hasAttribute("data-watched") || tile.hasAttribute("data-queued")));
     return {
       inLibrary: inLibrary,
@@ -5029,26 +5038,34 @@ document.addEventListener("DOMContentLoaded", function () {
 
   function syncNoteHint(form) {
     if (!form) return;
-    var hint = form.querySelector(".abh-library-note-hint");
     var invalid = false;
+    var revealed = false;
     form.querySelectorAll(".abh-library-note-row").forEach(function (row) {
       var area = row.querySelector(".abh-library-note-input");
+      var hint = row.querySelector(".abh-library-note-hint");
       var bad = !!(area && noteHasBareLink(area.value));
       row.classList.toggle("is-invalid", bad);
       if (area) {
         if (bad) area.setAttribute("aria-invalid", "true");
         else area.removeAttribute("aria-invalid");
       }
+      if (hint) {
+        var wasHidden = hint.hidden;
+        hint.hidden = !bad;
+        if (wasHidden && !hint.hidden) revealed = true;
+      }
       if (bad) invalid = true;
     });
-    if (hint) {
-      var wasHidden = hint.hidden;
-      hint.hidden = !invalid;
-      // When the hint first appears it can land below the note field, past the
-      // sheet's keyboard-shrunk viewport; bring it back into view so it is not
-      // hidden under the keyboard.
-      if (wasHidden && !hint.hidden) revealJournalFocusSoon();
+    var globalHint = form.querySelector(".abh-library-notes > .abh-library-note-hint");
+    if (globalHint) {
+      var wasHidden = globalHint.hidden;
+      globalHint.hidden = !invalid;
+      if (wasHidden && !globalHint.hidden) revealed = true;
     }
+    // When the hint first appears it can land below the note field, past the
+    // sheet's keyboard-shrunk viewport; bring it back into view so it is not
+    // hidden under the keyboard.
+    if (revealed) revealJournalFocusSoon();
   }
 
   function noteRowIsFilled(row) {
@@ -5235,6 +5252,18 @@ document.addEventListener("DOMContentLoaded", function () {
   // Report on the notes that went out as comments, keeping the journal open
   // until the member has seen the link. A single published comment links straight
   // to itself; several link to the movie's thread, where they all landed.
+  function applyMovieJournalView(html) {
+    var wrap = movieJournalRoot();
+    if (!wrap || !html) return false;
+    var current = wrap.querySelector(".movie-page-hero-journal-view");
+    if (!current) return false;
+    var box = document.createElement("div");
+    box.innerHTML = html;
+    var next = box.querySelector(".movie-page-hero-journal-view");
+    if (!next) return false;
+    current.parentNode.replaceChild(next, current);
+    return true;
+  }
   function showNoteComments(form, payload, rows) {
     var box = form ? form.querySelector(".abh-journal-notice") : null;
     if (!box) return;
@@ -6452,9 +6481,12 @@ document.addEventListener("DOMContentLoaded", function () {
           var comments = saved.comments ? saved.comments : [];
           // A note that just went out as a comment needs one more beat on screen
           // than a plain save: the notice is the only place the "view comment"
-          // link can live, so the popup stays open until the member closes it.
+          // link can live, so the page stays put until the member has read it.
           showNoteComments(journalForm, saved, comments);
           clearPostedNoteRows(journalForm, comments);
+          if (comments.length && saved.journal_html) {
+            applyMovieJournalView(saved.journal_html);
+          }
           var entryHtml = saved.entry_html ? saved.entry_html : "";
           if (document.body.classList.contains("library-entry") && applyEntryUpdate(entryHtml)) {
             if (comments.length) return;
@@ -6533,6 +6565,101 @@ document.addEventListener("DOMContentLoaded", function () {
   });
 
   document.addEventListener("click", function (e) {
+    var catalogBtn = e.target.closest(".abh-front-featured .has-hover-actions .abh-icon-btn, .abh-front-writeup .has-hover-actions .abh-icon-btn");
+    if (catalogBtn) {
+      e.preventDefault();
+      e.stopPropagation();
+      if (typeof e.stopImmediatePropagation === "function") e.stopImmediatePropagation();
+      if (catalogBtn.disabled) return;
+      var catalogBody = new URLSearchParams();
+      catalogBody.set("nonce", nonce);
+      if (catalogBtn.classList.contains("abh-heart-watched")) {
+        var turningOnCatalog = !catalogBtn.classList.contains("abh-icon-btn-active");
+        if (turningOnCatalog && window.abhConfirmShelfMove) {
+          var fromCatalogH = window.abhReadTileState(catalogBtn);
+          var toCatalogH = { inLibrary: true, queued: fromCatalogH.queued, watched: true, loved: true };
+          if (!window.abhConfirmShelfMove(fromCatalogH, toCatalogH)) return;
+        }
+        catalogBody.set("action", "abh_library_toggle_love");
+        catalogBody.set("entry_id", catalogBtn.getAttribute("data-entry-id") || "");
+        catalogBody.set("tmdb_id", catalogBtn.getAttribute("data-tmdb") || "");
+      } else if (catalogBtn.classList.contains("abh-mystuff-queue")) {
+        if (catalogBtn.getAttribute("data-queued") === "0" && window.abhConfirmLeaveQueue) {
+          window.abhConfirmLeaveQueue(catalogBtn.getAttribute("data-tmdb") || "", catalogBtn.getAttribute("data-entry-id") || "");
+          return;
+        }
+        if (window.abhConfirmShelfMove) {
+          var fromCatalogQ = window.abhReadTileState(catalogBtn);
+          var toCatalogQ = { inLibrary: true, queued: true, watched: fromCatalogQ.watched, loved: fromCatalogQ.loved };
+          if (!window.abhConfirmShelfMove(fromCatalogQ, toCatalogQ)) return;
+        }
+        catalogBody.set("action", "abh_save_library");
+        catalogBody.set("entry_id", catalogBtn.getAttribute("data-entry-id") || "");
+        catalogBody.set("tmdb_id", catalogBtn.getAttribute("data-tmdb") || "");
+        if (catalogBtn.hasAttribute("data-queued")) catalogBody.set("queued", catalogBtn.getAttribute("data-queued") || "0");
+      } else if (catalogBtn.classList.contains("abh-mystuff-remove")) {
+        if (catalogBtn.getAttribute("data-confirm-delete") === "1" && !window.confirm("Remove this movie from your library?")) return;
+        catalogBody.set("action", "abh_remove_from_library");
+        catalogBody.set("entry_id", catalogBtn.getAttribute("data-entry-id") || "");
+        if (catalogBtn.getAttribute("data-unqueue") === "1") catalogBody.set("unqueue", "1");
+        if (catalogBtn.getAttribute("data-someday") === "1") catalogBody.set("someday", "1");
+        if (catalogBtn.getAttribute("data-unwatch") === "1") catalogBody.set("unwatch", "1");
+      } else if (catalogBtn.classList.contains("abh-taste-someday")) {
+        if (window.abhConfirmShelfMove) {
+          var fromCatalogS = window.abhReadTileState(catalogBtn);
+          var toCatalogS = { inLibrary: true, queued: false, watched: false, loved: fromCatalogS.loved };
+          if (!window.abhConfirmShelfMove(fromCatalogS, toCatalogS)) return;
+        }
+        catalogBody.set("action", "abh_save_library");
+        catalogBody.set("tmdb_id", catalogBtn.getAttribute("data-tmdb") || "");
+        catalogBody.set("entry_id", catalogBtn.getAttribute("data-entry-id") || "0");
+        catalogBody.set("watched", "0");
+        catalogBody.set("queued", "0");
+      } else {
+        if (window.abhConfirmShelfMove) {
+          var fromCatalogM = window.abhReadTileState(catalogBtn);
+          var toCatalogM = { inLibrary: true, queued: fromCatalogM.queued, watched: fromCatalogM.watched, loved: fromCatalogM.loved };
+          if (catalogBtn.hasAttribute("data-queued")) toCatalogM.queued = catalogBtn.getAttribute("data-queued") === "1";
+          toCatalogM.watched = catalogBtn.getAttribute("data-watched") !== "0";
+          if (toCatalogM.watched) toCatalogM.queued = false;
+          if (!window.abhConfirmShelfMove(fromCatalogM, toCatalogM)) return;
+        }
+        catalogBody.set("action", "abh_library_mark_watch");
+        catalogBody.set("entry_id", catalogBtn.getAttribute("data-entry-id") || "");
+        catalogBody.set("tmdb_id", catalogBtn.getAttribute("data-tmdb") || "");
+        catalogBody.set("watched", catalogBtn.getAttribute("data-watched") === "0" ? "0" : "1");
+        if (catalogBtn.getAttribute("data-watched") !== "0") catalogBody.set("queued", "0");
+        else if (catalogBtn.hasAttribute("data-queued")) catalogBody.set("queued", catalogBtn.getAttribute("data-queued") || "0");
+      }
+      catalogBtn.disabled = true;
+      fetch(ajax, {
+        method: "POST",
+        credentials: "same-origin",
+        headers: { "Content-Type": "application/x-www-form-urlencoded; charset=UTF-8" },
+        body: catalogBody.toString()
+      }).then(function (res) { return res.json(); }).then(function (data) {
+        if (!data || !data.success) {
+          catalogBtn.disabled = false;
+          return;
+        }
+        if (data.data && data.data.queue_full) {
+          catalogBtn.disabled = false;
+          if (window.abhOpenQueueFull) {
+            window.abhOpenQueueFull(data.data.items || [], catalogBtn.getAttribute("data-tmdb") || "", function () {
+              window.location.reload();
+            });
+          }
+          return;
+        }
+        if (typeof window.abhApplyLibrarySave === "function") {
+          window.abhApplyLibrarySave(data.data);
+        }
+        window.location.reload();
+      }).catch(function () {
+        catalogBtn.disabled = false;
+      });
+      return;
+    }
     if (e.target.closest(".abh-library-inplace-save")) {
       e.preventDefault();
       saveJournalInplace();
@@ -7321,7 +7448,7 @@ window.abhConjureDeskStore = window.abhConjureDeskStore || (function () {
     return out;
   }
   function sweep(store) {
-    ["abh_picks_snap_v33", "abh_home_picks_snap_v5", "abh_collage_preview"].forEach(function (k) {
+    ["abh_picks_snap_v33", "abh_picks_snap_v34", "abh_home_picks_snap_v5", "abh_collage_preview"].forEach(function (k) {
       try { store.removeItem(k); } catch (err) {}
     });
     try {

@@ -197,7 +197,11 @@ function abh_search_terms( $q ) {
 		foreach ( $matches as $row ) {
 			$part = isset( $row[1] ) && $row[1] !== '' ? $row[1] : ( isset( $row[2] ) ? $row[2] : '' );
 			$part = trim( (string) $part );
-			if ( $part !== '' ) {
+			$part = trim( $part, "\"'`´" );
+			$len  = function_exists( 'mb_strlen' ) ? mb_strlen( $part ) : strlen( $part );
+			// Rock 'n' Roll splits into a leftover "n" that AND-matches every
+			// other word and hides the film. One-letter tokens are not searches.
+			if ( $part !== '' && $len >= 2 ) {
 				$terms[] = $part;
 			}
 		}

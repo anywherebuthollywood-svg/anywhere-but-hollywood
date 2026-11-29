@@ -215,9 +215,19 @@ async function openDrawer(page) {
   }
 }
 
+async function clickFeaturedPoster(cell) {
+  await cell.evaluate((el) => el.scrollIntoView({ block: 'center', inline: 'nearest' }));
+  const inner = cell.locator('a.abh-home-recent-poster-link');
+  if (await inner.count()) {
+    await inner.evaluate((el) => el.click());
+    return;
+  }
+  await cell.click();
+}
+
 async function openFirstWriteup(page) {
   await page.goto('/');
-  await page.locator('.abh-front-featured .abh-home-recent-cell').first().click();
+  await clickFeaturedPoster(page.locator('.abh-front-featured .abh-home-recent-cell').first());
   await expect(page).toHaveURL(/\/movie\/[^/]+\/?$/);
   // The movie page prints its library and share handlers in inline scripts at the
   // end of the body, so a click fired the moment the URL changes can be lost.
@@ -351,6 +361,7 @@ module.exports = {
   closeDrawer,
   expectLibraryNav,
   expectHeaderShelfLinks,
+  clickFeaturedPoster,
   openFirstWriteup,
   openMyLibrary,
   headerAccountMenu,

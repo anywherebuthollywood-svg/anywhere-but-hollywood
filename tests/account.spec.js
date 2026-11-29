@@ -1,6 +1,6 @@
 const { test, expect } = require('@playwright/test');
 const { execFileSync } = require('node:child_process');
-const { expectSignedIn, openFirstWriteup, signIn, signOut, PASSWORD } = require('./support/nav');
+const { clickFeaturedPoster, expectSignedIn, openFirstWriteup, signIn, signOut, PASSWORD } = require('./support/nav');
 
 const VERIFIED = 'abhplayok';
 const UNVERIFIED = 'abhplayhold';
@@ -86,7 +86,7 @@ test.describe('account', () => {
     await expectSignedIn(page);
 
     await page.goto('/');
-    await page.locator('.abh-front-featured .abh-home-recent-cell').first().click();
+    await clickFeaturedPoster(page.locator('.abh-front-featured .abh-home-recent-cell').first());
     await expect(page).toHaveURL(/\/movie\/[^/]+\/?$/);
     await expect(page.locator('.abh-comment-verify')).toContainText('Confirm your email to join the discussion');
     await expect(page.locator('#comment')).toHaveCount(0);
@@ -104,7 +104,9 @@ test.describe('account', () => {
 
     await signIn(page, VERIFIED, PASSWORD, { redirectTo: movieUrl });
     await expect(page.locator('.movie-page-hero-journal')).toBeVisible({ timeout: 20_000 });
-    await expect(page.locator('.movie-page-hero-journal-stars [role="img"]')).toHaveAttribute('aria-label', /Rated 4\.0 out of 5/);
+    await expect(
+      page.locator('.movie-page-hero-journal-place').getByRole('button', { name: 'Saw it', exact: true })
+    ).toHaveClass(/abh-icon-btn-active/, { timeout: 20_000 });
     await signOut(page);
   });
 
@@ -134,6 +136,16 @@ test.describe('account', () => {
     await page.getByRole('button', { name: 'Create account' }).click();
     await expect(page).toHaveURL(/\/movie\/[^/]+\/?$/);
     await expectSignedIn(page);
+    // Guest-log import reloads the movie page once it lands; wait that out so
+    // the confirm link is not interrupted by that second navigation.
+    await page.waitForFunction(() => {
+      try {
+        return sessionStorage.getItem('abh_guest_imported') === '1';
+      } catch (err) {
+        return true;
+      }
+    }).catch(() => {});
+    await page.waitForLoadState('networkidle').catch(() => {});
 
     // Signup hands the confirmation mail to the MTA inside the request, so assert
     // the plugin's own record of a successful wp_mail() rather than polling the
