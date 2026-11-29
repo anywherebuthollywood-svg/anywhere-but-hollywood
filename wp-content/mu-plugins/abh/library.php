@@ -1728,7 +1728,9 @@ function abh_library_action_icon( $kind ) {
 	}
 	// Bookmark with a play triangle: Next Up. Same ribbon as Someday, queued to play.
 	if ( $kind === 'queue' ) {
-		return '<svg class="' . $cls . ' abh-queue-svg" viewBox="0 0 24 24" width="' . $w . '" height="' . $h . '" aria-hidden="true" focusable="false"><path class="abh-icon-fill" d="M7.2 4.4h9.6c.5 0 .9.4.9.9V20l-5.7-3.2L6.3 20V5.3c0-.5.4-.9.9-.9z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><path d="M10.3 8.5v5.4l4.8-2.7z" fill="currentColor"/></svg>';
+		$ribbon = 'M7.2 4.4h9.6c.5 0 .9.4.9.9V20l-5.7-3.2L6.3 20V5.3c0-.5.4-.9.9-.9z';
+		$play   = 'M9.6 7.8v6.8l6-3.4z';
+		return '<svg class="' . $cls . ' abh-queue-svg" viewBox="0 0 24 24" width="' . $w . '" height="' . $h . '" aria-hidden="true" focusable="false"><path d="' . $ribbon . '" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><path class="abh-icon-fill" fill="none" stroke="none" fill-rule="evenodd" d="' . $ribbon . ' ' . $play . '"/><path class="abh-icon-play" d="' . $play . '" fill="currentColor"/></svg>';
 	}
 	if ( $kind === 'streaming' ) {
 		return '<svg class="' . $cls . '" viewBox="0 0 24 24" width="' . $w . '" height="' . $h . '" aria-hidden="true" focusable="false"><rect x="3.2" y="4.6" width="17.6" height="11.6" rx="1.6" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M8 18.6h8" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>';
@@ -7087,7 +7089,7 @@ add_action(
 (function () {
   if (!window.abhConfirmShelfMove) {
     window.abhReadTileState = function (el) {
-      var tile = el && el.closest ? el.closest(".movie-tile, .abh-taste-tile, .abh-home-recent-cell.has-hover-actions, .abh-front-writeup-media-wrap.has-hover-actions") : null;
+      var tile = el && el.closest ? el.closest(".movie-tile, .abh-taste-tile, .abh-shelf-box, .abh-home-recent-cell.has-hover-actions, .abh-front-writeup-media-wrap.has-hover-actions") : null;
       var inLibrary = !!(tile && (tile.hasAttribute("data-watched") || tile.hasAttribute("data-queued")));
       return {
         inLibrary: inLibrary,

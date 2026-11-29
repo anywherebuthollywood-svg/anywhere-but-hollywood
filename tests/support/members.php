@@ -216,11 +216,12 @@ if ( $action === 'library-seed' ) {
 			'rating'  => $rating,
 			'loved'   => $rating >= 4 ? 1 : 0,
 		);
-		if ( $queued && ! $watched ) {
-			// Seed Next Up as queued. A plain save with watched=0 lands on
-			// Someday Stack instead; watched films may also be queued.
-			$data['watched'] = null;
-			$data['queued']  = 1;
+		if ( $queued ) {
+			$data['queued'] = 1;
+			if ( ! $watched ) {
+				// A plain save with watched=0 lands on Someday Stack instead.
+				$data['watched'] = null;
+			}
 		}
 		if ( $notes !== '' ) {
 			$data['notes'] = $notes . ' ' . ( count( $made ) + 1 );

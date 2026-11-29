@@ -3872,8 +3872,10 @@ function abh_library_icon_css() {
 .abh-icon-btn:disabled{opacity:1;cursor:default;pointer-events:none}
 .abh-icon-btn.abh-icon-btn-danger:hover{background:transparent;color:#e05555}
 .abh-icon-btn-active .abh-icon-fill{fill:currentColor}
+.abh-icon-btn-active .abh-queue-svg .abh-icon-fill{fill-rule:evenodd}
 .abh-icon-btn-active.abh-heart-watched .abh-icon-fill{fill:currentColor;fill-opacity:.28}
 .abh-icon-btn-active .abh-library-action-svg circle{fill:#14222b;stroke:none}
+.abh-icon-btn-active .abh-queue-svg .abh-icon-play{fill:none}
 /* The tip hangs below the icon, free of the button's circle, so a tile's own
    overflow cannot swallow it. */
 .abh-icon-tip{position:absolute;left:50%;top:calc(100% + 9px);bottom:auto;transform:translate(-50%,-4px);padding:.3rem .58rem;border-radius:6px;background:var(--abh-card-2,#22333e);border:1px solid rgba(244,193,90,.35);color:var(--abh-text,#eef4f8);font-family:inherit;font-size:.68rem;font-weight:700;letter-spacing:.04em;text-transform:none;line-height:1.2;white-space:nowrap;box-shadow:0 8px 20px rgba(0,0,0,.5);pointer-events:none;opacity:0;visibility:hidden;transition:opacity .14s ease,transform .14s ease;z-index:60}
@@ -4353,7 +4355,7 @@ document.addEventListener("DOMContentLoaded", function () {
   var ajax = <?php echo wp_json_encode( $ajax ); ?>;
   var nonce = <?php echo wp_json_encode( $nonce ); ?>;
   window.abhReadTileState = function (el) {
-    var tile = el && el.closest ? el.closest(".movie-tile, .abh-taste-tile, .abh-home-recent-cell.has-hover-actions, .abh-front-writeup-media-wrap.has-hover-actions") : null;
+    var tile = el && el.closest ? el.closest(".movie-tile, .abh-taste-tile, .abh-shelf-box, .abh-home-recent-cell.has-hover-actions, .abh-front-writeup-media-wrap.has-hover-actions") : null;
     var inLibrary = !!(tile && (tile.hasAttribute("data-watched") || tile.hasAttribute("data-queued")));
     return {
       inLibrary: inLibrary,

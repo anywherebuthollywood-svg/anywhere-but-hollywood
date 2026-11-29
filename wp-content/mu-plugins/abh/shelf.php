@@ -1645,9 +1645,9 @@ body.abh-dropping-stack .library-search-empty{
 .abh-shelf-tape-actions .abh-icon-btn{
 	position:static;
 	float:none;
-	width:42px;
-	height:42px;
-	min-width:0;
+	width:32px;
+	height:32px;
+	min-width:32px;
 	flex:0 0 auto;
 	margin:0;
 	padding:0;
@@ -1657,7 +1657,7 @@ body.abh-dropping-stack .library-search-empty{
 	transform:none;
 	pointer-events:auto;
 }
-.abh-shelf-tape-actions .abh-icon-btn .abh-library-action-svg{width:32px;height:32px;flex:0 0 32px;}
+.abh-shelf-tape-actions .abh-icon-btn .abh-library-action-svg{width:24px;height:24px;flex:0 0 24px;}
 .abh-shelf-tape-actions .abh-icon-btn:hover,
 .abh-shelf-tape-actions .abh-icon-btn:focus-visible{
 	z-index:40;
@@ -1680,8 +1680,8 @@ body.abh-dropping-stack .library-search-empty{
 	.abh-shelf .abh-shelf-mine-logo{display:none!important;}
 	.abh-shelf-mine-name{font-size:8px;}
 	.abh-shelf-tape-actions{bottom:-72px;gap:0;}
-	.abh-shelf-tape-actions .abh-icon-btn{width:36px;height:36px;}
-	.abh-shelf-tape-actions .abh-icon-btn .abh-library-action-svg{width:26px;height:26px;flex-basis:26px;}
+	.abh-shelf-tape-actions .abh-icon-btn{width:32px;height:32px;min-width:32px;}
+	.abh-shelf-tape-actions .abh-icon-btn .abh-library-action-svg{width:24px;height:24px;flex-basis:24px;}
 }
 .abh-shelf-noposter{
 	display:flex;
@@ -2534,6 +2534,10 @@ CSS;
         body.set("action", "abh_library_mark_watch");
         body.set("watched", "1");
         body.set("queued", "0");
+      } else if (kind === "unqueue") {
+        body.set("action", "abh_save_library");
+        body.set("queued", "0");
+        body.set("return_shelf", "1");
       } else {
         body.set("action", "abh_save_library");
         body.set("watched", "0");
@@ -2727,7 +2731,7 @@ CSS;
     });
     list.addEventListener("pointermove", onMove, { passive: false });
     list.addEventListener("click", function (e) {
-      var btn = e.target.closest(".abh-shelf-return-someday, .abh-shelf-mark-watch, .abh-shelf-heart");
+      var btn = e.target.closest(".abh-shelf-return-someday, .abh-shelf-queue, .abh-shelf-mark-watch, .abh-shelf-heart");
       if (btn && list.contains(btn)) {
         e.preventDefault();
         e.stopPropagation();
@@ -2738,10 +2742,8 @@ CSS;
         var kind = "someday";
         if (btn.classList.contains("abh-shelf-heart")) kind = "love";
         else if (btn.classList.contains("abh-shelf-mark-watch")) kind = "watch";
-        if (kind !== "someday" && window.abhConfirmShelfMove) {
-          var fromQ = window.abhReadTileState ? window.abhReadTileState(btn) : { inLibrary: true, queued: true, watched: false, loved: false };
-          var toQ = { inLibrary: true, queued: false, watched: true, loved: kind === "love" };
-          if (!window.abhConfirmShelfMove(fromQ, toQ)) return;
+        else if (btn.classList.contains("abh-shelf-queue")) {
+          kind = tile.getAttribute("data-watched") === "1" ? "unqueue" : "someday";
         }
         btn.disabled = true;
         leaveQueueTape(tile, kind, { fly: false });
@@ -4301,7 +4303,13 @@ function abh_shelf_boxes_html( $items, $mode = 'queue', $pick_at = null ) {
 				);
 			}
 		}
-		$html .= '<' . $box_tag . ( $picks ? '' : ' href="' . esc_url( $link ) . '"' ) . ' class="abh-shelf-box" aria-label="' . esc_attr( $aria ) . '"' . ( $entry > 0 ? ' data-entry-id="' . esc_attr( (string) $entry ) . '"' : '' ) . ( $tmdb !== '' ? ' data-tmdb="' . esc_attr( $tmdb ) . '"' : '' ) . '>';
+		$box_attrs = ( $entry > 0 ? ' data-entry-id="' . esc_attr( (string) $entry ) . '"' : '' ) . ( $tmdb !== '' ? ' data-tmdb="' . esc_attr( $tmdb ) . '"' : '' );
+		if ( ! $picks ) {
+			$watched_on = ! empty( $item['watched'] );
+			$loved_on   = ! empty( $item['loved'] );
+			$box_attrs .= ' data-queued="1" data-watched="' . ( $watched_on ? '1' : '0' ) . '" data-loved="' . ( $loved_on ? '1' : '0' ) . '"';
+		}
+		$html .= '<' . $box_tag . ( $picks ? '' : ' href="' . esc_url( $link ) . '"' ) . ' class="abh-shelf-box" aria-label="' . esc_attr( $aria ) . '"' . $box_attrs . '>';
 		$html .= '<span class="abh-shelf-foot"></span>';
 		$html .= '<span class="abh-shelf-case">';
 		$html .= '<span class="abh-shelf-face abh-shelf-lid"></span>';
@@ -4363,21 +4371,27 @@ function abh_shelf_boxes_html( $items, $mode = 'queue', $pick_at = null ) {
 			$html .= '</span>';
 			$html .= abh_shelf_avail_markup( $item );
 			$html .= '</span>';
-			$return = __( 'Return to Someday Stack', 'abh' );
-			$html .= '<span class="abh-shelf-tape-actions">';
-			$html .= '<button type="button" class="abh-icon-btn abh-shelf-return-someday" data-tmdb="' . esc_attr( $tmdb ) . '" data-entry-id="' . esc_attr( (string) $entry ) . '" aria-label="' . esc_attr( $return ) . '">';
-			$html .= $icon( 'bookmark' );
-			$html .= function_exists( 'abh_icon_tip_html' ) ? abh_icon_tip_html( $return ) : '<span class="abh-icon-tip" aria-hidden="true">' . esc_html( $return ) . '</span>';
-			$html .= '</button>';
+			$tape_attrs = ' data-tmdb="' . esc_attr( $tmdb ) . '" data-entry-id="' . esc_attr( (string) $entry ) . '"';
+			$html      .= '<span class="abh-shelf-tape-actions">';
 			if ( function_exists( 'abh_journal_icon_button' ) ) {
-				$html .= abh_journal_icon_button( 'abh-icon-btn abh-shelf-mark-watch', __( 'Saw it', 'abh' ), 'eye', false, ' data-tmdb="' . esc_attr( $tmdb ) . '" data-entry-id="' . esc_attr( (string) $entry ) . '"' );
-				$html .= abh_journal_icon_button( 'abh-icon-btn abh-shelf-heart', __( 'Saw it, loved it!', 'abh' ), 'heart', false, ' data-tmdb="' . esc_attr( $tmdb ) . '" data-entry-id="' . esc_attr( (string) $entry ) . '"' );
+				$html .= abh_journal_icon_button( 'abh-icon-btn abh-shelf-return-someday', __( 'Someday', 'abh' ), 'bookmark', false, $tape_attrs );
+				$html .= abh_journal_icon_button( 'abh-icon-btn abh-shelf-queue', __( 'Next Up', 'abh' ), 'queue', true, $tape_attrs . ' data-queued="0"' );
+				$html .= abh_journal_icon_button( 'abh-icon-btn abh-shelf-mark-watch', __( 'Saw it', 'abh' ), 'eye', ! empty( $watched_on ), $tape_attrs );
+				$html .= abh_journal_icon_button( 'abh-icon-btn abh-shelf-heart abh-heart-watched', __( 'Saw it, loved it!', 'abh' ), 'heart', ! empty( $loved_on ), $tape_attrs );
 			} else {
-				$html .= '<button type="button" class="abh-icon-btn abh-shelf-mark-watch" data-tmdb="' . esc_attr( $tmdb ) . '" data-entry-id="' . esc_attr( (string) $entry ) . '" aria-label="' . esc_attr__( 'Saw it', 'abh' ) . '" aria-pressed="false">';
+				$html .= '<button type="button" class="abh-icon-btn abh-shelf-return-someday" data-tmdb="' . esc_attr( $tmdb ) . '" data-entry-id="' . esc_attr( (string) $entry ) . '" aria-label="' . esc_attr__( 'Someday', 'abh' ) . '" aria-pressed="false">';
+				$html .= $icon( 'bookmark' );
+				$html .= '<span class="abh-icon-tip" aria-hidden="true">' . esc_html__( 'Someday', 'abh' ) . '</span>';
+				$html .= '</button>';
+				$html .= '<button type="button" class="abh-icon-btn abh-shelf-queue abh-icon-btn-active" data-tmdb="' . esc_attr( $tmdb ) . '" data-entry-id="' . esc_attr( (string) $entry ) . '" data-queued="0" aria-label="' . esc_attr__( 'Next Up', 'abh' ) . '" aria-pressed="true">';
+				$html .= $icon( 'queue' );
+				$html .= '<span class="abh-icon-tip" aria-hidden="true">' . esc_html__( 'Next Up', 'abh' ) . '</span>';
+				$html .= '</button>';
+				$html .= '<button type="button" class="abh-icon-btn abh-shelf-mark-watch' . ( ! empty( $watched_on ) ? ' abh-icon-btn-active' : '' ) . '" data-tmdb="' . esc_attr( $tmdb ) . '" data-entry-id="' . esc_attr( (string) $entry ) . '" aria-label="' . esc_attr__( 'Saw it', 'abh' ) . '" aria-pressed="' . ( ! empty( $watched_on ) ? 'true' : 'false' ) . '">';
 				$html .= $icon( 'eye' );
 				$html .= '<span class="abh-icon-tip" aria-hidden="true">' . esc_html__( 'Saw it', 'abh' ) . '</span>';
 				$html .= '</button>';
-				$html .= '<button type="button" class="abh-icon-btn abh-shelf-heart" data-tmdb="' . esc_attr( $tmdb ) . '" data-entry-id="' . esc_attr( (string) $entry ) . '" aria-label="' . esc_attr__( 'Saw it, loved it!', 'abh' ) . '" aria-pressed="false">';
+				$html .= '<button type="button" class="abh-icon-btn abh-shelf-heart abh-heart-watched' . ( ! empty( $loved_on ) ? ' abh-icon-btn-active' : '' ) . '" data-tmdb="' . esc_attr( $tmdb ) . '" data-entry-id="' . esc_attr( (string) $entry ) . '" aria-label="' . esc_attr__( 'Saw it, loved it!', 'abh' ) . '" aria-pressed="' . ( ! empty( $loved_on ) ? 'true' : 'false' ) . '">';
 				$html .= $icon( 'heart' );
 				$html .= '<span class="abh-icon-tip" aria-hidden="true">' . esc_html__( 'Saw it, loved it!', 'abh' ) . '</span>';
 				$html .= '</button>';
@@ -4570,7 +4584,7 @@ add_action(
 		echo '#abh-nextup-modal .abh-nextup-modal-close:hover,#abh-nextup-modal .abh-nextup-modal-close:focus-visible{background:#F4C15A;color:#1a2a35;outline:none;}';
 		echo '#abh-nextup-modal .abh-nextup-modal-stage{flex:1 1 auto;min-height:0;display:flex;flex-direction:column;justify-content:center;}';
 		echo '#abh-nextup-modal .abh-shelf.is-modal{width:100%;max-width:100%;margin:0;padding:12px 8px 0;}';
-		echo '#abh-nextup-modal .abh-shelf.is-modal .abh-shelf-row{justify-content:center;gap:36px;padding:12px 24px 108px;}';
+		echo '#abh-nextup-modal .abh-shelf.is-modal .abh-shelf-row{justify-content:center;gap:56px;padding:12px 24px 108px;}';
 		echo '#abh-nextup-modal .abh-shelf.is-modal .abh-shelf-box{transform:rotateX(2deg) rotateY(16deg) translateY(1px);}';
 		echo '#abh-nextup-modal .abh-shelf.is-modal .abh-shelf-box:hover,#abh-nextup-modal .abh-shelf.is-modal .abh-shelf-box:focus,#abh-nextup-modal .abh-shelf.is-modal .abh-shelf-box.is-shelf-peek{transform:rotateX(0) rotateY(6deg) translateY(-8px);}';
 		echo '#abh-nextup-modal .abh-shelf.is-modal .abh-shelf-caption{display:none!important;}';

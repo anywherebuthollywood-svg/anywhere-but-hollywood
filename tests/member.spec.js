@@ -1688,7 +1688,7 @@ test.describe('member', () => {
     await expect(mine.locator('.abh-shelf-mine-name')).toContainText(/amazon/i);
   });
 
-  test('Next Up tapes have Someday, Saw it, and Loved under the box', async ({ page }) => {
+  test('Next Up tapes have the four journal icons under the box', async ({ page }) => {
     const seeded = wp('library-seed', { ABH_ROWS: 2, ABH_QUEUED: 1 });
     if (seeded.error) {
       throw new Error(seeded.error);
@@ -1707,24 +1707,52 @@ test.describe('member', () => {
     await expect(first.locator('.abh-taste-actions')).toHaveCount(0);
     const actions = first.locator('.abh-shelf-tape-actions');
     await expect(actions).toBeVisible();
-    const mark = first.locator('.abh-shelf-return-someday');
-    await expect(mark).toBeVisible();
-    await expect(mark).toHaveAttribute('aria-label', 'Return to Someday Stack');
-    await expect(mark.locator('.abh-icon-tip')).toHaveText('Return to Someday Stack');
-    await expect(first.getByRole('button', { name: 'Saw it', exact: true })).toBeVisible();
-    await expect(first.getByRole('button', { name: 'Saw it, loved it!', exact: true })).toBeVisible();
+    await expect(actions.locator('.abh-icon-btn')).toHaveCount(4);
+    const someday = first.getByRole('button', { name: 'Someday', exact: true });
+    const nextUp = first.getByRole('button', { name: 'Next Up', exact: true });
+    const sawIt = first.getByRole('button', { name: 'Saw it', exact: true });
+    const loved = first.getByRole('button', { name: 'Saw it, loved it!', exact: true });
+    await expect(someday).toBeVisible();
+    await expect(someday).toHaveAttribute('aria-pressed', 'false');
+    await expect(nextUp).toBeVisible();
+    await expect(nextUp).toHaveAttribute('aria-pressed', 'true');
+    await expect(nextUp).toHaveClass(/abh-icon-btn-active/);
+    await expect(sawIt).toBeVisible();
+    await expect(sawIt).toHaveAttribute('aria-pressed', 'false');
+    await expect(loved).toBeVisible();
+    await expect(loved).toHaveAttribute('aria-pressed', 'false');
     const tapeBox = await first.boundingBox();
-    const markBox = await mark.boundingBox();
+    const somedayBox = await someday.boundingBox();
     expect(tapeBox).toBeTruthy();
-    expect(markBox).toBeTruthy();
-    expect(markBox.y).toBeGreaterThan(tapeBox.y + tapeBox.height - 8);
-    await mark.click();
+    expect(somedayBox).toBeTruthy();
+    expect(somedayBox.y).toBeGreaterThan(tapeBox.y + tapeBox.height - 8);
+    await someday.click();
     await expect(tapes).toHaveCount(1, { timeout: 15_000 });
     await expect(page.locator('#abh-nextup-modal .abh-shelf-box')).not.toHaveAttribute('aria-label', label);
     await page.keyboard.press('Escape');
     await expect(page.locator('#abh-nextup-modal')).toBeHidden();
     await expect(page.locator('#abh-nextup-dock .abh-nextup-dock-posters > *')).toHaveCount(4);
     await expect(page.locator('#abh-nextup-dock .abh-nextup-dock-posters img')).toHaveCount(1);
+  });
+
+  test('Next Up tapes mark Saw it and Loved when the queued film already has those', async ({ page }) => {
+    const seeded = wp('library-seed', { ABH_ROWS: 1, ABH_QUEUED: 1, ABH_WATCHED: 1, ABH_RATING: 4 });
+    if (seeded.error) {
+      throw new Error(seeded.error);
+    }
+    expect(seeded.rows.length).toBeGreaterThanOrEqual(1);
+    await signIn(page, MEMBER);
+    await page.goto('/');
+    await openNextUpModal(page);
+    const tape = nextUpModalTapes(page).first();
+    await expect(tape).toBeVisible();
+    await expect(tape.getByRole('button', { name: 'Someday', exact: true })).toHaveAttribute('aria-pressed', 'false');
+    await expect(tape.getByRole('button', { name: 'Next Up', exact: true })).toHaveAttribute('aria-pressed', 'true');
+    await expect(tape.getByRole('button', { name: 'Next Up', exact: true })).toHaveClass(/abh-icon-btn-active/);
+    await expect(tape.getByRole('button', { name: 'Saw it', exact: true })).toHaveAttribute('aria-pressed', 'true');
+    await expect(tape.getByRole('button', { name: 'Saw it, loved it!', exact: true })).toHaveAttribute('aria-pressed', 'true');
+    await expect(tape.getByRole('button', { name: 'Saw it', exact: true })).toHaveClass(/abh-icon-btn-active/);
+    await expect(tape.getByRole('button', { name: 'Saw it, loved it!', exact: true })).toHaveClass(/abh-icon-btn-active/);
   });
 
   test('Next Up Saw it and Loved take a tape off the queue', async ({ page }) => {
