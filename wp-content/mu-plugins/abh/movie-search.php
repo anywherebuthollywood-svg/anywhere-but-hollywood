@@ -278,9 +278,9 @@ body.abh-search-sheet-open{overflow:hidden;}
 .abh-movie-search.is-header.is-sheet-open .abh-search-mode-menu{width:100%;}
 .abh-movie-search.is-header.is-sheet-open .abh-search-mode-menu summary{height:40px;width:100%;box-sizing:border-box;padding:0 28px 0 14px;background:#162129;border:1px solid #3d5563;border-radius:999px;font-size:14px;}
 .abh-movie-search.is-header.is-sheet-open .abh-search-mode-menu ul{width:100%;}
-.abh-movie-search.is-header.is-sheet-open .abh-movie-search-query{height:44px;background:#162129;border:1px solid #3d5563;border-radius:999px;box-shadow:0 0 0 2px rgba(201,140,40,.22);border-color:#C98C28;}
+.abh-movie-search.is-header.is-sheet-open .abh-movie-search-query{position:relative;height:44px;background:#162129;border:1px solid #3d5563;border-radius:999px;box-shadow:0 0 0 2px rgba(201,140,40,.22);border-color:#C98C28;}
 .abh-movie-search.is-header.is-sheet-open input[type="search"]{height:42px;line-height:42px;padding:0 48px 0 16px;font-size:16px;}
-.abh-movie-search.is-header.is-sheet-open .abh-movie-search-submit{width:32px!important;min-width:32px;height:32px!important;}
+.abh-movie-search.is-header.is-sheet-open .abh-movie-search-submit{position:absolute;top:50%;right:8px;transform:translateY(-50%);z-index:5;width:32px!important;min-width:32px;height:32px!important;}
 .abh-movie-search.is-header.is-sheet-open .abh-movie-search-submit::before{line-height:32px;font-size:15px;}
 .abh-movie-search.is-header.is-sheet-open .abh-movie-search-results{position:static;flex:1 1 auto;max-height:none;margin:10px 0 0;padding:4px 0;border:0;border-radius:12px;background:transparent;box-shadow:none;}
 .abh-movie-search.is-header.is-sheet-open .abh-movie-search-results li button{padding:10px 8px;}
@@ -290,7 +290,7 @@ body.abh-search-sheet-open{overflow:hidden;}
 .abh-movie-search.is-header.is-sheet-open .abh-movie-search-spin{width:18px;height:18px;}
 }
 ';
-		wp_register_style( 'abh-movie-search', false, array(), '1.21' );
+		wp_register_style( 'abh-movie-search', false, array(), '1.22' );
 		wp_enqueue_style( 'abh-movie-search' );
 		wp_add_inline_style( 'abh-movie-search', $css );
 	}

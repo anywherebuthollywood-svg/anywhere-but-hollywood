@@ -94,7 +94,6 @@ test.describe('movie writeup', { tag: '@anonymous' }, () => {
     await expect(page.getByRole('button', { name: 'Save with notes' })).toBeVisible();
     await expect(page.getByRole('button', { name: 'Sign In to Add a Release' })).toHaveCount(0);
     await expect(page.locator('details.abh-disc-add')).toHaveCount(0);
-    await expect(page.getByRole('radiogroup', { name: 'Rate this movie' })).toBeVisible();
     await expect(page.locator('.abh-more-like')).toBeVisible();
     await expect(page.locator('.abh-more-like-card a').first()).toBeVisible();
   });

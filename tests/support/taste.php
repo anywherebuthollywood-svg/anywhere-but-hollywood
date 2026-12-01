@@ -956,6 +956,7 @@ if ( $action === 'backfill' ) {
 			array(
 				'tmdb_id'       => (string) get_post_field( 'post_name', $loved_id ),
 				'movie_post_id' => (int) $loved_id,
+				'watched'       => 1,
 				'loved'         => 1,
 			)
 		);

@@ -235,9 +235,6 @@ function abh_movie_share_inject( $content, $share ) {
 			1
 		);
 	}
-	if ( preg_match( '/<div class="abh-avg-rating"[\s\S]*?<\/div>/', $content ) ) {
-		return preg_replace( '/(<div class="abh-avg-rating"[\s\S]*?<\/div>)/', '$1' . $share, $content, 1 );
-	}
 	if ( preg_match( '/<div class="abh-library-actions[\s\S]*?<\/div>/', $content ) ) {
 		return preg_replace( '/(<div class="abh-library-actions[\s\S]*?<\/div>)/', '$1' . $share, $content, 1 );
 	}
@@ -316,18 +313,23 @@ add_action(
     note.hidden = !text;
   }
   function copyLink(url, text) {
-    var done = function () { showNote(text); };
+    showNote(text);
     if (navigator.clipboard && navigator.clipboard.writeText) {
-      navigator.clipboard.writeText(url).then(done).catch(done);
+      navigator.clipboard.writeText(url).catch(function () {
+        fallbackCopy(url);
+      });
       return;
     }
+    fallbackCopy(url);
+  }
+  function fallbackCopy(url) {
     var input = document.createElement("input");
     input.value = url;
+    input.setAttribute("readonly", "");
     document.body.appendChild(input);
     input.select();
     try { document.execCommand("copy"); } catch (e) {}
     document.body.removeChild(input);
-    done();
   }
   if (toggle && navigator.share) {
     toggle.addEventListener("click", function (e) {
@@ -342,11 +344,19 @@ add_action(
   document.addEventListener("keydown", function (e) {
     if (e.key === "Escape" && box.open) box.open = false;
   });
+  function onCopyClick(e) {
+    var copyBtn = e.target && e.target.closest ? e.target.closest("[data-abh-copy]") : null;
+    if (!copyBtn || !box.contains(copyBtn)) return;
+    e.preventDefault();
+    e.stopPropagation();
+    copyLink(copyBtn.getAttribute("data-abh-copy") || "", copyBtn.getAttribute("data-abh-copy-note") || "Link copied.");
+  }
+  Array.prototype.forEach.call(box.querySelectorAll("[data-abh-copy]"), function (btn) {
+    btn.addEventListener("click", onCopyClick);
+  });
   box.addEventListener("click", function (e) {
-    var copyBtn = e.target.closest("[data-abh-copy]");
-    if (copyBtn) {
-      e.preventDefault();
-      copyLink(copyBtn.getAttribute("data-abh-copy") || "", copyBtn.getAttribute("data-abh-copy-note") || "Link copied.");
+    if (e.target.closest("[data-abh-copy]")) {
+      onCopyClick(e);
       return;
     }
     var shareBtn = e.target.closest("[data-abh-native-share]");

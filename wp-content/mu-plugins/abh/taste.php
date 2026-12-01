@@ -1543,6 +1543,9 @@ function abh_taste_hide( $user_id, $movie_id ) {
 			'index'    => isset( $_POST['index'] ) ? absint( wp_unslash( $_POST['index'] ) ) : 0,
 		)
 	);
+	if ( function_exists( 'abh_taste_leave_picks' ) ) {
+		abh_taste_leave_picks( $user_id, $movie_id, abh_taste_movie_tmdb( $movie_id ) );
+	}
 	return $ids;
 }
 
@@ -3121,6 +3124,21 @@ function abh_taste_with_seed_reason( $item, $profile, $avoid = array() ) {
 	list( $seed, $best ) = $pick( false, 'strict' );
 	if ( $seed < 1 ) {
 		list( $seed, $best ) = $pick( true, 'strict' );
+	}
+	if ( $seed < 1 ) {
+		list( $seed, $best ) = $pick( false, 'loose' );
+	}
+	if ( $seed < 1 ) {
+		list( $seed, $best ) = $pick( true, 'loose' );
+	}
+	if ( $seed < 1 ) {
+		list( $seed, $best ) = $pick( false, 'any' );
+	}
+	if ( $seed < 1 ) {
+		list( $seed, $best ) = $pick( true, 'any' );
+	}
+	if ( $seed < 1 ) {
+		$seed = (int) $ids[0];
 	}
 	if ( $seed < 1 ) {
 		return $item;
@@ -6117,18 +6135,21 @@ function abh_taste_leave_picks( $user_id, $movie_id = 0, $tmdb = '' ) {
 	if ( $user_id < 1 || ( $movie_id < 1 && $tmdb === '' ) ) {
 		return;
 	}
-	if ( $movie_id > 0 ) {
-		abh_taste_drop_desk_movie( $user_id, $movie_id );
-	}
+	abh_taste_drop_desk_movie( $user_id, $movie_id, $tmdb );
 	if ( function_exists( 'abh_home_picks_drop_movie' ) ) {
 		abh_home_picks_drop_movie( $user_id, $movie_id, $tmdb );
 	}
 }
 
-function abh_taste_drop_desk_movie( $user_id, $movie_id ) {
+function abh_taste_drop_desk_movie( $user_id, $movie_id, $tmdb = '' ) {
 	$user_id  = (int) $user_id;
 	$movie_id = (int) $movie_id;
-	if ( $user_id < 1 || $movie_id < 1 || ! function_exists( 'abh_taste_read_desk' ) ) {
+	if ( function_exists( 'abh_normalize_tmdb_id' ) ) {
+		$tmdb = (string) abh_normalize_tmdb_id( $tmdb );
+	} else {
+		$tmdb = preg_replace( '/[^0-9]/', '', (string) $tmdb );
+	}
+	if ( $user_id < 1 || ( $movie_id < 1 && $tmdb === '' ) || ! function_exists( 'abh_taste_read_desk' ) ) {
 		return;
 	}
 	$desk = abh_taste_read_desk( $user_id );
@@ -6138,9 +6159,19 @@ function abh_taste_drop_desk_movie( $user_id, $movie_id ) {
 	$keep = array();
 	foreach ( $desk as $row ) {
 		$id = is_array( $row ) && isset( $row['id'] ) ? (int) $row['id'] : 0;
-		if ( $id !== $movie_id ) {
-			$keep[] = $row;
+		$row_tmdb = '';
+		if ( is_array( $row ) && isset( $row['tmdb'] ) ) {
+			$row_tmdb = function_exists( 'abh_normalize_tmdb_id' )
+				? (string) abh_normalize_tmdb_id( $row['tmdb'] )
+				: preg_replace( '/[^0-9]/', '', (string) $row['tmdb'] );
 		}
+		if ( $movie_id > 0 && $id === $movie_id ) {
+			continue;
+		}
+		if ( $tmdb !== '' && $row_tmdb !== '' && $row_tmdb === $tmdb ) {
+			continue;
+		}
+		$keep[] = $row;
 	}
 	if ( count( $keep ) === count( $desk ) ) {
 		return;
@@ -6529,12 +6560,14 @@ function abh_taste_style() {
 	$css    .= '.abh-taste-trailer svg{display:block;width:22px;height:22px;margin-left:2px;}';
 	$css    .= '.abh-taste-tile.is-picks-peek .abh-taste-trailer,.abh-taste-tile:focus-within .abh-taste-trailer{display:flex;}';
 	$css    .= '@media (hover:hover) and (pointer:fine){.abh-taste-tile:hover .abh-taste-trailer{display:flex;}}';
+	$css    .= '@media (hover:none){.abh-taste-trailer{display:flex;}}';
 	$css    .= '.abh-taste-trailer:hover,.abh-taste-trailer:focus-visible{background:#F4C15A;color:#1a2a35;transform:translate(-50%,-50%) scale(1.08);outline:none;}';
 	$css    .= '.abh-taste-trailer:focus-visible{outline:2px solid #F4C15A;outline-offset:2px;}';
 	$css    .= '.abh-taste-listing-cue{appearance:none;-webkit-appearance:none;position:absolute;top:6px;right:6px;z-index:8;display:none;align-items:center;justify-content:center;box-sizing:border-box;min-width:26px;height:26px;margin:0;padding:0 6px 3px;border:0;border-radius:8px;background:rgba(11,22,32,.62);-webkit-backdrop-filter:blur(8px) saturate(1.15);backdrop-filter:blur(8px) saturate(1.15);box-shadow:0 4px 12px rgba(0,0,0,.35);color:#e8eff4;font:inherit;font-size:1.35rem;font-weight:700;line-height:1;letter-spacing:.08em;text-decoration:none;text-shadow:none;cursor:pointer;transition:color .2s;}';
 	$css    .= '.abh-taste-listing-cue span{color:inherit;}';
 	$css    .= '.abh-taste-tile.is-picks-peek .abh-taste-listing-cue,.abh-taste-tile:focus-within .abh-taste-listing-cue{display:flex;}';
 	$css    .= '@media (hover:hover) and (pointer:fine){.abh-taste-tile:hover .abh-taste-listing-cue{display:flex;}}';
+	$css    .= '@media (hover:none){.abh-taste-listing-cue{display:flex;}}';
 	$css    .= '.abh-taste-listing-cue:hover,.abh-taste-listing-cue:focus,.abh-taste-listing-cue:focus-visible,.abh-taste-listing-cue:active,.abh-taste-tile.is-syn-open .abh-taste-listing-cue{color:#F4C15A;outline:none;}';
 	$css    .= '.abh-taste-photos svg{display:block;width:14px;height:14px;}';
 	$css    .= '.abh-taste-tile .poster-link .abh-syn-preview,#abh-picks-modal .abh-taste-tile .abh-syn-preview{display:flex!important;}';
@@ -6592,6 +6625,7 @@ function abh_taste_style() {
 	$css .= '.abh-taste-tile .abh-icon-btn.abh-taste-photos{position:absolute;top:6px;left:6px;z-index:7;display:none;width:28px;height:28px;min-width:28px;transform:none;}';
 	$css .= '.abh-taste-tile.is-picks-peek .abh-icon-btn.abh-taste-photos,.abh-taste-tile:focus-within .abh-icon-btn.abh-taste-photos{display:inline-flex;}';
 	$css .= '@media (hover:hover) and (pointer:fine){.abh-taste-tile:hover .abh-icon-btn.abh-taste-photos{display:inline-flex;}}';
+	$css .= '@media (hover:none){.abh-taste-tile .abh-icon-btn.abh-taste-photos{display:inline-flex;}}';
 	$css .= '.abh-taste-tile .abh-icon-btn.abh-taste-photos:hover,.abh-taste-tile .abh-icon-btn.abh-taste-photos:focus-visible{transform:scale(1.08);}';
 	return '<style id="abh-taste-css">' . $css . '</style>';
 }
@@ -6679,6 +6713,29 @@ function abh_taste_markup( $user_id = 0, $limit = ABH_TASTE_LIMIT_DEFAULT ) {
 	$want  = max( 1, (int) $limit );
 	$items = abh_taste_unique_items( abh_taste_read_desk( $user_id ) );
 	$items = array_values( array_filter( (array) $items ) );
+	if ( $items ) {
+		$hidden = array_fill_keys( abh_taste_hidden_ids( $user_id ), true );
+		$owned  = function_exists( 'abh_taste_library_owned' ) ? abh_taste_library_owned( $user_id ) : array(
+			'posts' => array(),
+			'tmdbs' => array(),
+		);
+		$before = count( $items );
+		$items  = array_values(
+			array_filter(
+				$items,
+				static function ( $item ) use ( $hidden, $owned ) {
+					$id = is_array( $item ) && isset( $item['id'] ) ? (int) $item['id'] : 0;
+					if ( $id > 0 && isset( $hidden[ $id ] ) ) {
+						return false;
+					}
+					return ! abh_taste_item_is_owned( $item, $owned );
+				}
+			)
+		);
+		if ( count( $items ) !== $before && function_exists( 'abh_taste_write_desk' ) ) {
+			abh_taste_write_desk( $user_id, $items );
+		}
+	}
 	if ( ! $items ) {
 		$got   = abh_taste_recommend( $user_id, $want, false, false );
 		$items = isset( $got['items'] ) && is_array( $got['items'] ) ? $got['items'] : array();
@@ -7357,12 +7414,27 @@ add_action(
 				}
 			}
 		}
+		$omit = array();
+		if ( isset( $_POST['omit'] ) ) {
+			$raw = wp_unslash( $_POST['omit'] );
+			if ( is_string( $raw ) ) {
+				$try = json_decode( $raw, true );
+				$raw = is_array( $try ) ? $try : explode( ',', $raw );
+			}
+			foreach ( (array) $raw as $id ) {
+				$id = (int) $id;
+				if ( $id > 0 ) {
+					$omit[ $id ] = $id;
+				}
+			}
+		}
+		$skip = $keep + $omit;
 		$fast = ! empty( $_POST['fast'] );
 		$added = array();
-		$fill  = static function () use ( $user_id, $keep, &$added ) {
+		$fill  = static function () use ( $user_id, $skip, &$added ) {
 			$parts = array();
 			$added = array();
-			foreach ( abh_taste_cached_replacements( $user_id, $keep, 18 ) as $item ) {
+			foreach ( abh_taste_cached_replacements( $user_id, $skip, 18 ) as $item ) {
 				$html = abh_taste_tile_markup( $item, $user_id );
 				if ( $html !== '' ) {
 					$parts[] = $html;
@@ -7381,7 +7453,7 @@ add_action(
 			$added = array();
 			foreach ( abh_taste_popular_items( $user_id, 18 ) as $item ) {
 				$id = isset( $item['id'] ) ? (int) $item['id'] : 0;
-				if ( $id > 0 && isset( $keep[ $id ] ) ) {
+				if ( $id > 0 && isset( $skip[ $id ] ) ) {
 					continue;
 				}
 				$html = abh_taste_tile_markup( $item, $user_id );

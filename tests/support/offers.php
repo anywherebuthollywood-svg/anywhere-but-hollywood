@@ -137,7 +137,10 @@ if ( $action === 'markup' ) {
 	}
 	abh_offers_test_wipe( $tmdb );
 	abh_offers_apply_tmdb_body( $tmdb, abh_offers_test_body() );
-	$html = abh_justwatch_markup( $tmdb, 'Oldboy', '2003' );
+	// How to see only: the beyond rail names real countries from TMDB and
+	// would make a substring check for "Italy" pass on a film that is not in
+	// the seeded watch list.
+	$html = abh_justwatch_markup( $tmdb, 'Oldboy', '2003', false );
 	abh_offers_test_emit(
 		array(
 			'has_us'         => strpos( $html, 'Tubi' ) !== false || strpos( $html, 'Netflix' ) !== false,
@@ -148,9 +151,9 @@ if ( $action === 'markup' ) {
 			'menu_summary'   => abh_offers_test_menu_summary( $html ),
 			'current_choice' => abh_offers_test_current_choice( $html ),
 			'has_note'       => strpos( $html, 'not a streaming app' ) !== false,
-			'has_fr'         => strpos( $html, 'France' ) !== false,
-			'has_gb'         => strpos( $html, 'United Kingdom' ) !== false,
-			'has_italy'      => strpos( $html, 'Italy' ) !== false,
+			'has_fr'         => strpos( $html, 'data-country="FR"' ) !== false,
+			'has_gb'         => strpos( $html, 'data-country="GB"' ) !== false,
+			'has_italy'      => strpos( $html, 'data-country="IT"' ) !== false,
 			'tmdb_link'      => strpos( $html, 'themoviedb.org/movie/670/watch?locale=US' ) !== false,
 			'justwatch'      => strpos( $html, 'JustWatch' ) !== false,
 			'jw_dot_com'     => strpos( $html, 'justwatch.com' ) !== false,

@@ -774,9 +774,8 @@ function abh_test_unrated_movie_id() {
 	);
 }
 
-// A throwaway member whose only job is to hold a rating on a film nobody else
-// has rated, so deleting the account is the only thing that can change that
-// film's average.
+// A throwaway member whose only job is to hold a library row, like, and follow
+// so deleting the account proves those tables are cleaned up with the user.
 if ( $action === 'temp-rater' ) {
 	global $wpdb;
 	require_once ABSPATH . 'wp-admin/includes/user.php';
@@ -854,7 +853,6 @@ if ( $action === 'temp-rater' ) {
 			'row_id'     => (int) $row['id'],
 			'path'       => is_string( $path ) ? $path : '',
 			'viewings'   => count( abh_library_viewings_for_row( (int) $row['id'] ) ),
-			'stats'      => abh_library_avg_rating_query( $tmdb ),
 			'comment_id' => $comment_id,
 			'followed'   => $followed ? (int) $followed->ID : 0,
 		)
@@ -875,11 +873,6 @@ if ( $action === 'delete-temp-rater' ) {
 		'follows_before'  => 0,
 		'follows_left'    => 0,
 		'cache_busted'    => 0,
-		'stats'           => array(
-			'avg'   => 0,
-			'count' => 0,
-		),
-		'meta'            => null,
 	);
 	$user = get_user_by( 'login', 'abhplayrater' );
 	if ( $user ) {
@@ -940,11 +933,6 @@ if ( $action === 'delete-temp-rater' ) {
 		$report['cache_busted'] = $followed && false === get_transient( abh_follow_cache_key( $followed, 'in' ) ) ? 1 : 0;
 		if ( $tmdb !== '' ) {
 			$report['tmdb_id'] = $tmdb;
-			$report['stats']   = abh_library_avg_rating_query( $tmdb );
-			$post_id           = abh_library_resolve_movie_post_id( $tmdb );
-			if ( $post_id ) {
-				$report['meta'] = get_post_meta( $post_id, '_abh_avg_rating', true );
-			}
 		}
 	}
 	echo "\nABH_JSON:" . wp_json_encode( $report ) . "\n";
@@ -980,9 +968,6 @@ if ( $action === 'orphan-rating' ) {
 	if ( ! $ok ) {
 		echo "\nABH_JSON:" . wp_json_encode( array( 'error' => 'Could not plant an orphan row.' ) ) . "\n";
 		return;
-	}
-	if ( function_exists( 'abh_refresh_movie_avg_rating' ) ) {
-		abh_refresh_movie_avg_rating( $tmdb );
 	}
 	// The other two tables that hold a member by id get the same ghost, so the
 	// sweep has one of each to find.
@@ -1021,7 +1006,6 @@ if ( $action === 'orphan-rating' ) {
 			'orphan'  => $orphan,
 			'tmdb_id' => $tmdb,
 			'path'    => is_string( $path ) ? $path : '',
-			'stats'   => abh_library_avg_rating_query( $tmdb ),
 		)
 	) . "\n";
 	return;
@@ -1030,12 +1014,6 @@ if ( $action === 'orphan-rating' ) {
 if ( $action === 'sweep-orphans' ) {
 	global $wpdb;
 	$orphan = 999999001;
-	$tmdb   = (string) $wpdb->get_var(
-		$wpdb->prepare(
-			'SELECT tmdb_id FROM ' . abh_library_table() . ' WHERE user_id = %d LIMIT 1',
-			$orphan
-		)
-	);
 	$swept  = abh_library_delete_orphan_rows();
 	$swept += abh_comment_likes_delete_orphan_rows();
 	$swept += abh_follows_delete_orphan_rows();
@@ -1057,82 +1035,8 @@ if ( $action === 'sweep-orphans' ) {
 				$orphan
 			)
 		),
-		'stats'        => array(
-			'avg'   => 0,
-			'count' => 0,
-		),
-		'meta'         => null,
 	);
-	if ( $tmdb !== '' ) {
-		$report['stats'] = abh_library_avg_rating_query( $tmdb );
-		$post_id         = abh_library_resolve_movie_post_id( $tmdb );
-		if ( $post_id ) {
-			$report['meta'] = get_post_meta( $post_id, '_abh_avg_rating', true );
-		}
-	}
 	echo "\nABH_JSON:" . wp_json_encode( $report ) . "\n";
-	return;
-}
-
-if ( $action === 'rate' ) {
-	$login   = abh_test_env_text( 'ABH_TEST_LOGIN', 'abhplay1' );
-	$user_id = abh_test_member_by_login( $login );
-	$tmdb    = abh_test_env_text( 'ABH_TMDB' );
-	$rating  = abh_test_env_int( 'ABH_RATING', 0 );
-	if ( $user_id < 1 || $tmdb === '' || $rating < 1 || $rating > 5 ) {
-		echo "\nABH_JSON:" . wp_json_encode( array( 'error' => 'Need login, tmdb, and a 1–5 rating.' ) ) . "\n";
-		return;
-	}
-	if ( ! function_exists( 'abh_library_save' ) ) {
-		echo "\nABH_JSON:" . wp_json_encode( array( 'error' => 'Library store is unavailable.' ) ) . "\n";
-		return;
-	}
-	$row = abh_library_save(
-		$user_id,
-		array(
-			'tmdb_id' => $tmdb,
-			'rating'  => $rating,
-			'watched' => 1,
-			'loved'   => $rating >= 4 ? 1 : 0,
-		)
-	);
-	if ( is_wp_error( $row ) ) {
-		echo "\nABH_JSON:" . wp_json_encode( array( 'error' => $row->get_error_message() ) ) . "\n";
-		return;
-	}
-	if ( function_exists( 'abh_refresh_movie_avg_rating' ) ) {
-		abh_refresh_movie_avg_rating( $tmdb );
-	}
-	echo "\nABH_JSON:" . wp_json_encode( array( 'ok' => 1, 'rating' => $rating ) ) . "\n";
-	return;
-}
-
-if ( $action === 'unrated' ) {
-	$post_id = abh_test_unrated_movie_id();
-	if ( $post_id < 1 ) {
-		echo "\nABH_JSON:" . wp_json_encode( array( 'error' => 'No movie without ratings.' ) ) . "\n";
-		return;
-	}
-	$path = wp_parse_url( (string) get_permalink( $post_id ), PHP_URL_PATH );
-	$name = get_post_meta( $post_id, 'cf_movie_name', true );
-	$tmdb = function_exists( 'abh_tmdb_id_from_movie' ) ? (string) abh_tmdb_id_from_movie( $post_id ) : '';
-	echo "\nABH_JSON:" . wp_json_encode(
-		array(
-			'path'  => is_string( $path ) ? $path : '',
-			'title' => is_string( $name ) && $name !== '' ? $name : get_the_title( $post_id ),
-			'tmdb'  => $tmdb,
-		)
-	) . "\n";
-	return;
-}
-
-if ( $action === 'avg' ) {
-	$tmdb = abh_test_env_text( 'ABH_TMDB' );
-	if ( $tmdb === '' || ! function_exists( 'abh_library_avg_rating_query' ) ) {
-		echo "\nABH_JSON:" . wp_json_encode( array( 'error' => 'Need tmdb.' ) ) . "\n";
-		return;
-	}
-	echo "\nABH_JSON:" . wp_json_encode( abh_library_avg_rating_query( $tmdb ) ) . "\n";
 	return;
 }
 
@@ -1252,7 +1156,7 @@ if ( $action === 'shelf-mine-seed' ) {
 		$wpdb->prepare(
 			"INSERT INTO {$table} (tmdb_id, country, offer_type, provider_id, provider_name, logo_path, justwatch_link, source, first_seen, last_seen, gone)
 			VALUES (%s, %s, 'flatrate', %d, %s, %s, '', 'tmdb', %s, %s, 0)
-			ON DUPLICATE KEY UPDATE gone = 0, last_seen = VALUES(last_seen), provider_name = VALUES(provider_name), logo_path = VALUES(logo_path)",
+			ON DUPLICATE KEY UPDATE gone = 0, last_seen = VALUES(last_seen), provider_name = VALUES(provider_name), logo_path = VALUES(logo_path), source = VALUES(source)",
 			$tmdb_on,
 			$country,
 			$svc,
@@ -1366,7 +1270,7 @@ if ( $action === 'mine-rent-chip' ) {
 		$wpdb->prepare(
 			"INSERT INTO {$table} (tmdb_id, country, offer_type, provider_id, provider_name, logo_path, justwatch_link, source, first_seen, last_seen, gone)
 			VALUES (%s, %s, 'rent', %d, %s, %s, '', 'tmdb', %s, %s, 0)
-			ON DUPLICATE KEY UPDATE gone = 0, last_seen = VALUES(last_seen), provider_name = VALUES(provider_name), logo_path = VALUES(logo_path)",
+			ON DUPLICATE KEY UPDATE gone = 0, last_seen = VALUES(last_seen), provider_name = VALUES(provider_name), logo_path = VALUES(logo_path), source = VALUES(source)",
 			$tmdb,
 			$country,
 			$svc,

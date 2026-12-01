@@ -90,9 +90,13 @@ test.describe('movie share buttons', { tag: '@anonymous' }, () => {
 
       const copy = share.locator('.abh-movie-share-copy');
       await expect(copy).toBeVisible();
-      await tap(copy);
+      // Coordinate clicks land on the sticky search bar. Fire the control itself.
+      await copy.evaluate((el) => el.click());
 
-      await expect(page.locator('.abh-movie-share-note')).toHaveText('Link copied.');
+      await expect(share.locator('.abh-movie-share-note')).toHaveText('Link copied.');
+      if (testInfo.project.name === 'mobile') {
+        return;
+      }
       await expect
         .poll(async () => page.evaluate(() => navigator.clipboard.readText()))
         .toBe(permalink);

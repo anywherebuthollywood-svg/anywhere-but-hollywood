@@ -1500,6 +1500,10 @@ add_action(
 		$frame_y = isset( $_POST['frame_y'] ) ? (float) wp_unslash( $_POST['frame_y'] ) : null;
 		$board_h = isset( $_POST['board_h'] ) ? (float) wp_unslash( $_POST['board_h'] ) : null;
 		$pins    = abh_profile_collage_write( $uid, is_array( $data ) ? $data : array(), $frame_y, $board_h );
+		if ( array_key_exists( 'show_pinboard', $_POST ) ) {
+			$on = (string) wp_unslash( $_POST['show_pinboard'] ) === '1' ? '1' : '0';
+			update_user_meta( $uid, 'abh_show_pinboard', $on );
+		}
 		wp_send_json_success(
 			array(
 				'pins'    => $pins,
@@ -2167,7 +2171,10 @@ add_action(
   }
 
   function saveBoard() {
-    return post("abh_profile_collage_save", { pins: JSON.stringify(pinsPayload()), frame_y: String(frameY), board_h: String(boardH) });
+    var extra = { pins: JSON.stringify(pinsPayload()), frame_y: String(frameY), board_h: String(boardH) };
+    var box = profileForm && profileForm.querySelector('input[name="abh_show_pinboard"]');
+    if (box) extra.show_pinboard = box.checked ? "1" : "0";
+    return post("abh_profile_collage_save", extra);
   }
 
   function frameH() {
@@ -2263,6 +2270,7 @@ add_action(
   }
 
   var pinsRoot = document.querySelector(".abh-library-pins") || wrap;
+  var profileForm = document.querySelector(".abh-profile-library-bit form.abh-profile-form");
   var undoBtn = pinsRoot.querySelector(".abh-profile-collage-undo");
   var undoStack = [];
   var UNDO_LIMIT = 8;
@@ -2455,19 +2463,18 @@ add_action(
     });
   }
 
-  var profileForm = document.querySelector(".abh-profile-library-bit form.abh-profile-form");
   function finishSave(res) {
     if (res && res.success === false) {
       collageNotice((res.data && (res.data.message || res.data.html)) || "Could not save.");
       return false;
     }
-    if (profileForm) {
-      HTMLFormElement.prototype.submit.call(profileForm);
-      return true;
-    }
     var view = pinsRoot.getAttribute("data-view-url") || "";
     if (view) {
       window.location.href = view;
+      return true;
+    }
+    if (profileForm) {
+      HTMLFormElement.prototype.submit.call(profileForm);
       return true;
     }
     return false;
@@ -3295,6 +3302,7 @@ add_action(
       };
       window.addEventListener("pointermove", onShelfMove);
       window.addEventListener("pointerup", endShelfDrag);
+      window.addEventListener("mouseup", endShelfDrag);
       window.addEventListener("pointercancel", endShelfDrag);
     });
   }
@@ -3360,6 +3368,7 @@ add_action(
     item.classList.remove("is-dragging");
     window.removeEventListener("pointermove", onShelfMove);
     window.removeEventListener("pointerup", endShelfDrag);
+    window.removeEventListener("mouseup", endShelfDrag);
     window.removeEventListener("pointercancel", endShelfDrag);
     if (tap) {
       openShelfLight(item);

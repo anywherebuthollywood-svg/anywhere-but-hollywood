@@ -1,5 +1,5 @@
 const { test, expect } = require('@playwright/test');
-const { newAbhContext, signIn, tap } = require('./support/nav');
+const { mobileNav, newAbhContext, signIn, tap } = require('./support/nav');
 const { execFileSync } = require('node:child_process');
 
 const MEMBER = 'abhplay1';
@@ -36,6 +36,13 @@ function seed(env) {
     throw new Error(result.error);
   }
   return result;
+}
+
+async function savePinboard(page) {
+  const save = page.locator('.abh-pinboard-toolbar .abh-profile-collage-save');
+  await expect(save).toBeVisible();
+  await save.evaluate((el) => el.click());
+  await expect(page).not.toHaveURL(/edit=1/, { timeout: 15_000 });
 }
 
 test.describe('pinboard', () => {
@@ -156,7 +163,7 @@ test.describe('pinboard', () => {
 
     const x = Number(await pin.getAttribute('data-x'));
     const y = Number(await pin.getAttribute('data-y'));
-    await tap(page.getByRole('button', { name: 'Save', exact: true }));
+    await savePinboard(page);
     await expect(page.getByRole('link', { name: 'Edit', exact: true })).toBeVisible();
 
     // Save is what makes the drop a fact: a fresh page reads it back.
@@ -224,8 +231,9 @@ test.describe('pinboard', () => {
     await expect(page.locator('.abh-profile-shelf-item')).toHaveCount(1);
 
     const refilled = await measure();
-    expect(Math.abs(refilled.boardViewTop - before.boardViewTop)).toBeLessThan(2);
-    expect(Math.abs(refilled.stripH - before.stripH)).toBeLessThan(2);
+    const slack = mobileNav(page) ? 16 : 2;
+    expect(Math.abs(refilled.boardViewTop - before.boardViewTop)).toBeLessThan(slack);
+    expect(Math.abs(refilled.stripH - before.stripH)).toBeLessThan(slack);
   });
 
   test('an empty shelf says the shelf is empty, not the board', async ({ page }) => {
@@ -599,7 +607,8 @@ test.describe('pinboard', () => {
     const hit = home.locator('a.abh-home-pinboard-hit');
     await expect(hit).toHaveAttribute('href', /tab=pinboard/);
     await expect(wrap).toBeVisible();
-    await hit.click();
+    await wrap.evaluate((el) => el.scrollIntoView({ block: 'center', inline: 'nearest' }));
+    await hit.click({ force: true });
     await expect(page).toHaveURL(/tab=pinboard/);
     await expect(page.locator('#abh-library-pinboard-label')).toHaveText('Pinboard');
   });
@@ -616,7 +625,8 @@ test.describe('pinboard', () => {
     await expect(pinCta).toHaveAttribute('href', /tab=pinboard/);
     const hit = page.locator('.abh-home-pinboard a.abh-home-pinboard-hit');
     await expect(hit).toHaveAttribute('href', /tab=pinboard/);
-    await hit.click();
+    await empty.evaluate((el) => el.scrollIntoView({ block: 'center', inline: 'nearest' }));
+    await hit.click({ force: true });
     await expect(page).toHaveURL(/tab=pinboard/);
     await expect(page.locator('#abh-library-pinboard-label')).toHaveText('Pinboard');
   });

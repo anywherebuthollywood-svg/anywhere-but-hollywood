@@ -1507,9 +1507,6 @@ function abh_library_save( $user_id, $data ) {
 	if ( function_exists( 'abh_taste_leave_picks' ) ) {
 		abh_taste_leave_picks( $user_id, $post_id, $tmdb_id );
 	}
-	if ( function_exists( 'abh_refresh_movie_avg_rating' ) ) {
-		abh_refresh_movie_avg_rating( $tmdb_id );
-	}
 	if ( is_array( $viewings ) ) {
 		$replaced = abh_library_replace_viewings( $id, $viewings );
 		if ( is_wp_error( $replaced ) ) {
@@ -1540,9 +1537,6 @@ function abh_library_delete_row( $id, $user_id = 0 ) {
 	abh_library_delete_viewings_for_row( (int) $row['id'] );
 	$wpdb->delete( abh_library_table(), array( 'id' => (int) $row['id'] ), array( '%d' ) );
 	$owner = isset( $row['user_id'] ) ? (int) $row['user_id'] : (int) $user_id;
-	if ( function_exists( 'abh_refresh_movie_avg_rating' ) && $row['tmdb_id'] !== '' ) {
-		abh_refresh_movie_avg_rating( $row['tmdb_id'] );
-	}
 	if ( function_exists( 'abh_library_forget_stream_ranks' ) ) {
 		abh_library_forget_stream_ranks( $owner );
 	}
@@ -1638,20 +1632,10 @@ function abh_library_delete_for_user( $user_id ) {
 	if ( ! $rows ) {
 		return 0;
 	}
-	$rated = array();
 	foreach ( (array) $rows as $row ) {
 		abh_library_delete_viewings_for_row( (int) $row['id'] );
-		$tmdb = isset( $row['tmdb_id'] ) ? (string) $row['tmdb_id'] : '';
-		if ( $tmdb !== '' && (int) $row['rating'] > 0 ) {
-			$rated[ $tmdb ] = true;
-		}
 	}
 	$wpdb->delete( abh_library_table(), array( 'user_id' => $user_id ), array( '%d' ) );
-	foreach ( array_keys( $rated ) as $tmdb ) {
-		if ( function_exists( 'abh_refresh_movie_avg_rating' ) ) {
-			abh_refresh_movie_avg_rating( $tmdb );
-		}
-	}
 	return count( $rows );
 }
 
@@ -2994,35 +2978,6 @@ function abh_library_viewings_query( $args = array() ) {
 		'dated_total' => $dated_total,
 		'pages'       => $total ? (int) ceil( $total / $args['per_page'] ) : 0,
 		'page'        => $args['page'],
-	);
-}
-
-function abh_library_avg_rating_query( $tmdb_id ) {
-	global $wpdb;
-	$tmdb_id = function_exists( 'abh_normalize_tmdb_id' ) ? abh_normalize_tmdb_id( $tmdb_id ) : preg_replace( '/[^0-9]/', '', (string) $tmdb_id );
-	if ( $tmdb_id === '' || ! abh_library_table_ready() ) {
-		return array(
-			'avg'   => 0,
-			'count' => 0,
-		);
-	}
-	$row = $wpdb->get_row(
-		$wpdb->prepare(
-			'SELECT AVG(rating) AS avg_rating, COUNT(*) AS rating_count FROM ' . abh_library_table() . ' WHERE tmdb_id = %s AND rating BETWEEN 1 AND 5',
-			$tmdb_id
-		),
-		ARRAY_A
-	);
-	$count = isset( $row['rating_count'] ) ? (int) $row['rating_count'] : 0;
-	if ( $count < 1 ) {
-		return array(
-			'avg'   => 0,
-			'count' => 0,
-		);
-	}
-	return array(
-		'avg'   => round( (float) $row['avg_rating'], 1 ),
-		'count' => $count,
 	);
 }
 

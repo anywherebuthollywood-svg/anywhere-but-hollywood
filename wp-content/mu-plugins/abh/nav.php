@@ -1068,6 +1068,18 @@ html[data-abh-theme="dark"] .header-library-invite .abh-stack-next strong{color:
   min-width:31px;
   max-width:31px;
 }
+@media screen and (max-width:720px){
+  .abh-top-bar-conjure{--abh-invite-chip:40px;}
+  .abh-top-bar-end{gap:6px;min-width:0;}
+  .abh-top-bar-nextup #abh-nextup-dock .abh-nextup-dock-posters img,
+  .abh-top-bar-nextup #abh-nextup-dock .abh-nextup-dock-slot{
+    width:18px;
+    height:27px;
+    flex-basis:18px;
+    min-width:18px;
+    max-width:18px;
+  }
+}
 .abh-top-bar{
   position:relative;
   z-index:auto;

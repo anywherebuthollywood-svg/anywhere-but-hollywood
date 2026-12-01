@@ -99,72 +99,6 @@ function abh_tmdb_from_movie_path( $path ) {
 }
 }
 
-if ( ! function_exists( 'abh_movie_avg_rating_query' ) ) {
-function abh_movie_avg_rating_query( $tmdb ) {
-	if ( function_exists( 'abh_library_avg_rating_query' ) ) {
-		return abh_library_avg_rating_query( $tmdb );
-	}
-	return array( "avg" => 0, "count" => 0 );
-}
-}
-
-if ( ! function_exists( 'abh_movie_avg_rating_store' ) ) {
-function abh_movie_avg_rating_store( $tmdb, $stats ) {
-	$post_id = abh_movie_post_id_from_tmdb( $tmdb );
-	if ( ! $post_id ) {
-		return;
-	}
-	update_post_meta( $post_id, "_abh_avg_rating", $stats );
-	wp_cache_set( "abh_avg_" . $tmdb, $stats, "abh", HOUR_IN_SECONDS );
-}
-}
-
-if ( ! function_exists( 'abh_refresh_movie_avg_rating' ) ) {
-function abh_refresh_movie_avg_rating( $tmdb ) {
-	if ( ! preg_match( "/^[0-9]+$/", (string) $tmdb ) ) {
-		return;
-	}
-	abh_movie_avg_rating_store( $tmdb, abh_movie_avg_rating_query( $tmdb ) );
-}
-}
-
-if ( ! function_exists( 'abh_movie_avg_rating_stats' ) ) {
-function abh_movie_avg_rating_stats( $tmdb = "" ) {
-	$tmdb = $tmdb !== "" ? $tmdb : abh_movie_tmdb_id();
-	if ( $tmdb === "" ) {
-		return null;
-	}
-	$cached = wp_cache_get( "abh_avg_" . $tmdb, "abh" );
-	if ( ! is_array( $cached ) ) {
-		$post_id = abh_movie_post_id_from_tmdb( $tmdb );
-		$cached  = $post_id ? get_post_meta( $post_id, "_abh_avg_rating", true ) : "";
-	}
-	if ( ! is_array( $cached ) || ! isset( $cached["count"] ) ) {
-		$cached = abh_movie_avg_rating_query( $tmdb );
-		abh_movie_avg_rating_store( $tmdb, $cached );
-	}
-	if ( (int) $cached["count"] < 1 ) {
-		return null;
-	}
-	return array(
-		"avg"   => (float) $cached["avg"],
-		"count" => (int) $cached["count"],
-	);
-}
-}
-
-if ( ! function_exists( 'abh_star_svg' ) ) {
-function abh_star_svg() {
-	return '<svg viewBox="0 0 20 20" aria-hidden="true" focusable="false"><path d="m10 .5 2.64 6.36 6.87.55-5.23 4.48 1.6 6.7L10 15l-5.88 3.59 1.6-6.7L.49 7.41l6.86-.55L10 .5Z"/></svg>';
-}
-}
-
-if ( ! function_exists( 'abh_avg_rating_markup' ) ) {
-function abh_avg_rating_markup( $tmdb = "" ) {
-	return "";
-}
-}
-
 add_filter(
 	"document_title_parts",
 	function ( $parts ) {
@@ -390,10 +324,6 @@ add_action(
 	},
 	5
 );
-
-add_shortcode( "abh_avg_rating", function () {
-	return abh_avg_rating_markup();
-} );
 
 if ( ! function_exists( 'abh_movie_cf' ) ) {
 function abh_movie_cf( $key ) {
@@ -860,10 +790,6 @@ function abh_movie_page_chrome() {
 	}
 	if ( function_exists( 'abh_critical_consensus_markup' ) ) {
 		$html .= abh_critical_consensus_markup( (int) get_the_ID() );
-	}
-	$avg = abh_avg_rating_markup();
-	if ( $avg !== '' ) {
-		$html .= '<div class="movie-page-hero-toolbar"><div class="movie-page-hero-tools">' . $avg . '</div></div>';
 	}
 	return $html;
 }
@@ -1501,6 +1427,7 @@ html[data-abh-theme="dark"] h2.movie-page-hero-journal-title{color:#9aa8b3!impor
 .movie-page-hero-journal .journal-viewing.is-inplace.is-sortable{padding-left:.65rem;touch-action:auto;-webkit-user-select:auto;user-select:auto}
 .movie-page-hero-journal .journal-viewing.is-inplace.is-sortable::before{display:none!important}
 .movie-page-hero-journal .journal-viewing.is-inplace .abh-library-viewing{padding:0!important;border:0!important;background:transparent!important;box-shadow:none!important;grid-template-columns:auto minmax(0,1fr)!important;grid-template-areas:"date-label date-input" "format-input format-input"!important}
+@media (max-width:560px){.movie-page-hero-journal .journal-viewing.is-inplace .abh-library-viewing{grid-template-columns:minmax(0,1fr)!important;grid-template-areas:"date-label" "date-input" "format-input"!important}}
 .movie-page-hero-journal .journal-viewing.is-inplace .abh-library-note-handle{display:none!important}
 .movie-page-hero-journal .journal-viewing.is-inplace .abh-library-note-row{grid-template-columns:minmax(0,1fr)!important}
 .movie-page-hero-journal .journal-viewing.is-inplace .abh-library-note-input,.movie-page-hero-journal .journal-viewing.is-inplace .abh-library-note-post,.movie-page-hero-journal .journal-viewing.is-inplace .abh-library-note-hint{grid-column:1}
@@ -1536,7 +1463,7 @@ html[data-abh-theme="dark"] h2.movie-page-hero-journal-title{color:#9aa8b3!impor
 .movie-page-hero-journal .abh-library-journal > button[type="submit"]{flex:0 0 auto;width:100%;margin:0;padding:10px 16px!important;border-radius:999px!important}
 .movie-page-hero-journal .abh-library-journal-clear{color:#9aa8b3;font-size:.78rem;font-weight:700}
 .movie-page-hero-journal .abh-library-journal-clear:hover,.movie-page-hero-journal .abh-library-journal-clear:focus{color:#F4C15A}
-.movie-page-hero-journal .abh-library-rating-clear[hidden],.movie-page-hero-journal .abh-library-journal-clear[hidden]{display:none!important}
+.movie-page-hero-journal .abh-library-journal-clear[hidden]{display:none!important}
 .movie-page-hero-journal .abh-journal-notice,.movie-page-hero-journal .abh-journal-error{font-size:.8rem;line-height:1.3;text-transform:none}
 @media (max-width:720px){.movie-page-hero.has-aside,.movie-page-hero.has-journal{grid-template-columns:210px minmax(0,1fr)!important}.movie-page-hero-aside{grid-column:1/-1;border-left:0;border-top:1px solid rgba(201,140,40,.28)}
 /* The sheet keeps its 52vh clamp on a phone, so it has to scroll its own

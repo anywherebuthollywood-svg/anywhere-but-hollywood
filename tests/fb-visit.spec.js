@@ -60,26 +60,24 @@ function relatedProbe(action) {
 }
 
 test.describe('facebook visit landing', () => {
-  test('a guest rating stays on reload', { tag: '@anonymous' }, async ({ page }) => {
+  test('a guest log stays on reload', { tag: '@anonymous' }, async ({ page }) => {
     await openFirstWriteup(page);
     const tmdb = await page.locator('.abh-guest-log').getAttribute('data-tmdb');
     expect(tmdb).toMatch(/^\d+$/);
 
     await expect(page.getByRole('button', { name: 'Save with notes' })).toBeVisible();
-    await page.getByRole('radio', { name: '4 stars' }).click();
+    await page.getByRole('button', { name: 'I Watched This' }).click();
     await expect(page.getByRole('button', { name: 'I Watched This' })).toHaveAttribute('aria-pressed', 'true');
-    await expect(page.getByRole('radio', { name: '4 stars' })).toHaveAttribute('aria-checked', 'true');
     await expect(page.locator('.abh-guest-keep')).toContainText('Saved on this device');
 
     const stored = await guestLibrary(page);
-    expect(stored[tmdb]).toMatchObject({ watched: true, rating: 4 });
+    expect(stored[tmdb]).toMatchObject({ watched: true });
     // The guest progress strip needs the poster to keep its first slot filled
-    // across a reload, so the stored row carries it alongside the rating.
+    // across a reload, so the stored row carries it alongside the log.
     expect(stored[tmdb].poster).toMatch(/^https:\/\/image\.tmdb\.org\//);
 
     await page.reload();
     await expect(page.getByRole('button', { name: 'I Watched This' })).toHaveAttribute('aria-pressed', 'true');
-    await expect(page.getByRole('radio', { name: '4 stars' })).toHaveAttribute('aria-checked', 'true');
     await expect(page.locator('.abh-guest-keep')).toBeVisible();
   });
 
@@ -88,7 +86,6 @@ test.describe('facebook visit landing', () => {
     await page.getByRole('button', { name: 'I Watched This' }).click();
     await expect(page.getByRole('button', { name: 'I Watched This' })).toHaveAttribute('aria-pressed', 'true');
     await expect(page.locator('.abh-guest-keep')).toBeVisible();
-    await expect(page.getByRole('radio', { name: '4 stars' })).toHaveAttribute('aria-checked', 'false');
 
     await page.reload();
     await expect(page.getByRole('button', { name: 'I Watched This' })).toHaveAttribute('aria-pressed', 'true');
@@ -97,7 +94,7 @@ test.describe('facebook visit landing', () => {
 
   test('saved guest log offers a create-account prompt', { tag: '@anonymous' }, async ({ page }) => {
     await openFirstWriteup(page);
-    await page.getByRole('radio', { name: '3 stars' }).click();
+    await page.getByRole('button', { name: 'I Watched This' }).click();
     await page.getByRole('button', { name: 'Create a free account' }).click();
     const prompt = page.locator('#abh-login-prompt');
     await expect(prompt).toBeVisible();
@@ -109,33 +106,31 @@ test.describe('facebook visit landing', () => {
   test('a guest can remove the picks saved on this device', { tag: '@anonymous' }, async ({ page }) => {
     await openFirstWriteup(page);
     const tmdb = await page.locator('.abh-guest-log').getAttribute('data-tmdb');
-    await page.getByRole('radio', { name: '4 stars' }).click();
+    await page.getByRole('button', { name: 'I Watched This' }).click();
     await expect(page.locator('.abh-guest-clear')).toBeVisible();
     await expect(page.locator('.abh-guest-slot.is-filled')).toHaveCount(1);
 
     // The control asks before it throws the device log away.
     page.once('dialog', (dialog) => dialog.dismiss());
     await page.getByRole('button', { name: 'Remove picks' }).click();
-    expect((await guestLibrary(page))[tmdb]).toMatchObject({ rating: 4 });
+    expect((await guestLibrary(page))[tmdb]).toMatchObject({ watched: true });
 
     page.once('dialog', (dialog) => dialog.accept());
     await page.getByRole('button', { name: 'Remove picks' }).click();
 
-    await expect(page.getByRole('radio', { name: '4 stars' })).toHaveAttribute('aria-checked', 'false');
     await expect(page.getByRole('button', { name: 'I Watched This' })).toHaveAttribute('aria-pressed', 'false');
     await expect(page.locator('.abh-guest-clear')).toBeHidden();
     await expect(page.locator('.abh-guest-keep')).toBeHidden();
     await expect(page.locator('.abh-guest-slot.is-filled')).toHaveCount(0);
-    await expect(page.locator('.abh-guest-meter-copy')).toHaveText('Rate 3 films and your recommendations are ready.');
+    await expect(page.locator('.abh-guest-meter-copy')).toHaveText('Log 3 films and your recommendations are ready.');
     expect(await guestLibrary(page)).toEqual({});
 
     // Removed means removed: the picks do not come back on reload.
     await page.reload();
-    await expect(page.getByRole('radio', { name: '4 stars' })).toHaveAttribute('aria-checked', 'false');
     await expect(page.locator('.abh-guest-keep')).toBeHidden();
   });
 
-  test('the remove control follows a guest to a film they have not rated', { tag: '@anonymous' }, async ({ page }) => {
+  test('the remove control follows a guest to a film they have not logged', { tag: '@anonymous' }, async ({ page }) => {
     await openFirstWriteup(page);
     await page.getByRole('button', { name: 'I Watched This' }).click();
 
@@ -144,7 +139,7 @@ test.describe('facebook visit landing', () => {
     await expect(page).toHaveURL(/\/movie\/[^/]+\/?$/);
     await page.waitForLoadState('domcontentloaded');
 
-    // This page has no rating of its own, so the note names the picks above it
+    // This page has no log of its own, so the note names the picks above it
     // and still offers the way out of them.
     await expect(page.locator('.abh-guest-keep')).toContainText('Your picks are saved on this device.');
     page.once('dialog', (dialog) => dialog.accept());

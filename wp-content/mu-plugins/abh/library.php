@@ -3783,6 +3783,7 @@ add_action(
       }
       dock.setAttribute("data-tier", tier.key || "");
       dock.classList.toggle("is-ready", count >= need);
+      dock.classList.toggle("is-locked", count < need);
       dock.setAttribute("aria-label", open ? open.getAttribute("aria-label") : text);
       if (gained) bumpCount(dock);
     }
@@ -6220,7 +6221,7 @@ add_action(
 		$css .= '@keyframes abh-spark{0%{opacity:1;transform:translate(0,0) scale(.3);}70%{opacity:1;}100%{opacity:0;transform:translate(var(--dx),var(--dy)) scale(.1);}}';
 		$css .= '@keyframes abh-pill-vanish{to{opacity:0;filter:blur(5px);}}';
 		$css .= '@media (prefers-reduced-motion:reduce){.abh-conjure-spark{animation:none;opacity:0;}.abh-conjure.is-casting .abh-conjure-pill{animation:none;opacity:0;}}';
-		$css .= '@media (max-width:720px){.abh-conjure-pills{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;}.abh-conjure-pill{position:static;left:auto;top:auto;transform:none!important;}.abh-conjure-hub{position:static;transform:none;margin:0 0 12px;}.abh-conjure-orbit{min-height:0;}.abh-conjure-tools{position:static;transform:none;width:100%;height:auto;padding:0 12px;margin:0 0 8px;display:flex;justify-content:space-between;}.abh-conjure-random,.abh-conjure-clear{position:static;left:auto;top:auto;transform:none;}.abh-conjure-random:hover,.abh-conjure-clear:hover{transform:scale(1.06);}}';
+		$css .= '@media (max-width:720px){.abh-conjure-pills{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;}.abh-conjure-pill{position:static;left:auto;top:auto;transform:none!important;pointer-events:auto;}.abh-conjure-hub{position:static;transform:none;margin:0 0 12px;pointer-events:auto;}.abh-conjure-hub .abh-conjure-btn{pointer-events:auto;}.abh-conjure-orbit{min-height:0;pointer-events:none;}.abh-conjure-tools{position:static;transform:none;width:100%;height:auto;padding:0 12px;margin:0 0 8px;display:flex;justify-content:space-between;}.abh-conjure-random,.abh-conjure-clear{position:static;left:auto;top:auto;transform:none;pointer-events:auto;}.abh-conjure-random:hover,.abh-conjure-clear:hover{transform:scale(1.06);}}';
 		$css .= '.abh-conjure-shelf{display:block;width:100%;margin:0 0 8px;padding:0;overflow:visible;position:relative;z-index:2;clear:both;flex:0 0 auto;}';
 		$css .= '.abh-conjure-shelf .abh-shelf.is-home{width:100%!important;max-width:100%!important;margin:0;padding:0;position:relative;z-index:1;}';
 		$css .= '.abh-conjure-shelf .abh-shelf.is-home .abh-shelf-row{justify-content:center;padding:12px 24px 16px 40px;}';
@@ -6331,10 +6332,6 @@ add_action(
 		$css .= '.abh-mystuff-mark-watch:not(.abh-icon-btn),.abh-mystuff-queue:not(.abh-icon-btn){appearance:none;-webkit-appearance:none;display:inline;margin:0;padding:.1rem 0;border:0;background:none;color:#8aa0ae;font:inherit;font-size:.78rem;font-weight:600;line-height:1.35;text-align:left;text-decoration:underline;text-underline-offset:2px;cursor:pointer;}';
 		$css .= '.abh-mystuff-mark-watch:not(.abh-icon-btn):hover,.abh-mystuff-mark-watch:not(.abh-icon-btn):focus,.abh-mystuff-queue:not(.abh-icon-btn):hover,.abh-mystuff-queue:not(.abh-icon-btn):focus{color:#C98C28;outline:none;}';
 		$css .= '.abh-mystuff-mark-watch:disabled,.abh-mystuff-queue:disabled{opacity:.6;cursor:wait;}';
-		$css .= '.abh-mystuff-rate{appearance:none;-webkit-appearance:none;display:block;margin:0;padding:.15rem 0 0;border:0;background:none;cursor:pointer;line-height:0;}';
-		$css .= '.abh-mystuff-rate:hover,.abh-mystuff-rate:focus{outline:none;}';
-		$css .= '.abh-mystuff-rate .abh-avg-rating{margin:0;}';
-		$css .= '.abh-mystuff-rate .abh-avg-stars svg{width:13px;height:13px;flex-basis:13px;}';
 		$css .= 'html[data-abh-theme="dark"] .abh-mystuff-mark-watch:not(.abh-icon-btn),html[data-abh-theme="dark"] .abh-mystuff-queue:not(.abh-icon-btn){color:#9aa8b3;}';
 		$css .= 'html[data-abh-theme="dark"] .abh-mystuff-mark-watch:not(.abh-icon-btn):hover,html[data-abh-theme="dark"] .abh-mystuff-mark-watch:not(.abh-icon-btn):focus,html[data-abh-theme="dark"] .abh-mystuff-queue:not(.abh-icon-btn):hover,html[data-abh-theme="dark"] .abh-mystuff-queue:not(.abh-icon-btn):focus{color:var(--abh-gold,#C98C28);}';
 		$css .= '.abh-mystuff-preview-more{display:flex;flex-direction:column;min-width:0;color:#2A4657;text-decoration:none;}';
@@ -6416,7 +6413,6 @@ add_action(
 		$css .= '.abh-library-grid.has-avail .abh-library-tile-meta{grid-column:1;grid-row:2;min-width:0;margin-top:2px;}';
 		$css .= '.abh-library-grid.has-avail .abh-library-tile-title{overflow-wrap:break-word;word-break:normal;font-size:.82rem;}';
 		$css .= '.abh-library-grid.has-avail .abh-library-tile-actions{grid-column:1;grid-row:3;min-width:0;}';
-		$css .= '.abh-library-grid.has-avail .abh-mystuff-rate{display:none!important;}';
 		$css .= '.abh-library-grid.has-avail .abh-library-tile-avail{grid-column:2;grid-row:1 / span 3;min-width:0;display:grid!important;grid-template-columns:repeat(5,minmax(0,1fr)) minmax(0,1.45fr);column-gap:.85rem;row-gap:.35rem;align-items:start;}';
 		$css .= '.abh-library-grid.has-avail.has-stream-row .abh-library-tile-stream{margin-top:0;padding-top:0;border-top:0;}';
 		$css .= '.abh-library-grid.has-avail .abh-library-disc-heading{display:none;}';
@@ -6547,13 +6543,6 @@ add_action(
 		$css .= '.movie-fact dd{margin:0;color:#304657;font-size:.98rem;line-height:1.4}';
 		$css .= '.abh-library-movie-facts .movie-overview{margin:.15rem 0 0;color:#304657;font-size:1rem;line-height:1.55}';
 		$css .= '.journal-meta{display:flex;flex-wrap:wrap;align-items:center;gap:10px 16px;width:100%;margin:1rem 0 0;}';
-		// The rating stars are a button that opens the entry editor. Strip the
-		// button chrome so it reads as bare stars, then add a pointer cursor and
-		// a focus ring so the click target is still discoverable.
-		$css .= '.journal-meta .abh-rating-edit{display:inline-flex!important;align-items:center;float:none!important;margin:0;padding:0;border:0!important;border-radius:6px;background:transparent!important;color:inherit!important;font:inherit!important;line-height:0;box-shadow:none!important;cursor:pointer;appearance:none;-webkit-appearance:none;}';
-		$css .= '.journal-meta .abh-rating-edit:hover,.journal-meta .abh-rating-edit:focus{background:transparent!important;box-shadow:none!important;}';
-		$css .= '.journal-meta .abh-rating-edit:hover .abh-avg-stars-fill svg path,.journal-meta .abh-rating-edit:focus-visible .abh-avg-stars-fill svg path{fill:#F4C15A;}';
-		$css .= '.journal-meta .abh-rating-edit:focus-visible{outline:2px solid #C98C28;outline-offset:3px;}';
 		$css .= '.journal-status{display:inline-flex!important;float:none!important;align-items:center;margin:0;padding:.4rem .9rem;border:1px solid #c5d0d6;border-radius:999px;background:#eef2f4;font:inherit;font-size:.72rem;font-weight:700;letter-spacing:.06em;text-transform:uppercase;line-height:1.2;color:#5c6f7c!important;cursor:pointer;appearance:none;-webkit-appearance:none;}';
 		$css .= '.journal-status:hover,.journal-status:focus,.journal-status:focus-visible{border-color:#C98C28!important;color:#2A4657!important;outline:none;}';
 		$css .= '.journal-status.journal-status-watched{border-color:#2A4657!important;background:#2A4657!important;color:#fff!important;}';
@@ -6617,15 +6606,12 @@ add_action(
 		$css .= '.abh-library-viewings-table tr.abh-viewings-divider td{padding:1.1rem .5rem .45rem;border-bottom:0;color:#7a8b95;font-size:.72rem;font-weight:700;letter-spacing:.06em;text-transform:uppercase;vertical-align:bottom;}';
 		$css .= '.abh-library-viewings-table tr.abh-viewings-divider span{display:inline-block;padding:.15rem 0;border-bottom:1px solid #d7e0e6;}';
 		$css .= '.abh-library-viewings-table .abh-viewing-date{width:6.4rem;max-width:6.4rem;white-space:nowrap;overflow:hidden;text-overflow:clip;color:#2a4657;font-variant-numeric:tabular-nums;font-size:.9rem;line-height:1.3;box-sizing:border-box;padding-left:.65rem;padding-right:.5rem;}';
-		$css .= '.abh-library-viewings-table .abh-viewing-rating{width:6.4rem;max-width:6.4rem;white-space:nowrap;}';
-		$css .= '.abh-library-viewings-table .abh-viewing-rating .abh-profile-stars{margin:0;}';
-		$css .= '.abh-library-viewings-table .abh-viewing-rating .abh-avg-stars svg{width:14px;height:14px;flex-basis:14px;}';
 		$css .= '.abh-library-viewings-table .abh-viewing-format{width:5.75rem;max-width:5.75rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:.9rem;line-height:1.3;box-sizing:border-box;}';
 		$css .= '.abh-library-viewings-table .abh-viewing-title{width:34%;font-size:.9rem;line-height:1.3;}';
 		$css .= '.abh-viewing-notes{color:#5c6f7c;font-size:.9rem;line-height:1.3;}';
 		$css .= '.abh-viewing-title a{color:#2a4657;text-decoration:none;font-weight:600;}';
 		$css .= '.abh-viewing-title a:hover,.abh-viewing-title a:focus{color:#d48b1f;}';
-		$css .= '@media (max-width:640px){.abh-library-viewings-table thead{display:none;}.abh-library-viewings-table,.abh-library-viewings-table tbody,.abh-library-viewings-table tr,.abh-library-viewings-table td{display:block;width:100%;max-width:none;}.abh-library-viewings-table tr{margin:0 0 .85rem;padding:.75rem .85rem;border:1px solid #e2e8ec;border-radius:12px;background:#fff;}.abh-library-viewings-table tr.abh-viewings-divider{margin:0 0 .5rem;padding:.35rem 0;border:0;background:transparent;border-radius:0;}.abh-library-viewings-table tr.abh-viewings-divider td{padding:.2rem 0;}.abh-library-viewings-table tr.abh-viewings-divider td::before{display:none;}.abh-library-viewings-table td{padding:.2rem 0;border:0;vertical-align:top;}.abh-library-viewings-table td::before{content:attr(data-label);display:block;font-size:.68rem;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:#7a8b95;margin:0 0 .1rem;}.abh-library-viewings-table .abh-viewing-date,.abh-library-viewings-table .abh-viewing-format,.abh-library-viewings-table .abh-viewing-rating,.abh-library-viewings-table .abh-viewing-title{width:auto;max-width:none;white-space:normal;overflow:visible;padding-left:0;padding-right:0;}}';
+		$css .= '@media (max-width:640px){.abh-library-viewings-table thead{display:none;}.abh-library-viewings-table,.abh-library-viewings-table tbody,.abh-library-viewings-table tr,.abh-library-viewings-table td{display:block;width:100%;max-width:none;}.abh-library-viewings-table tr{margin:0 0 .85rem;padding:.75rem .85rem;border:1px solid #e2e8ec;border-radius:12px;background:#fff;}.abh-library-viewings-table tr.abh-viewings-divider{margin:0 0 .5rem;padding:.35rem 0;border:0;background:transparent;border-radius:0;}.abh-library-viewings-table tr.abh-viewings-divider td{padding:.2rem 0;}.abh-library-viewings-table tr.abh-viewings-divider td::before{display:none;}.abh-library-viewings-table td{padding:.2rem 0;border:0;vertical-align:top;}.abh-library-viewings-table td::before{content:attr(data-label);display:block;font-size:.68rem;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:#7a8b95;margin:0 0 .1rem;}.abh-library-viewings-table .abh-viewing-date,.abh-library-viewings-table .abh-viewing-format,.abh-library-viewings-table .abh-viewing-title{width:auto;max-width:none;white-space:normal;overflow:visible;padding-left:0;padding-right:0;}}';
 		$css .= '.abh-mystuff-pinboard,.abh-library-pins{display:flex;flex-direction:column;align-items:stretch;width:100%;max-width:100%;min-width:0;}';
 		$css .= '.abh-profile-library-bit{margin:.35rem 0 0;width:100%;}';
 		$css .= '.abh-profile-library-bit .abh-profile-form{flex-direction:row;flex-wrap:wrap;align-items:center;max-width:none;width:100%;}';
@@ -6673,10 +6659,8 @@ add_action(
 		$css .= '.abh-log-cal-name{color:inherit;text-decoration:none;}';
 		$css .= '.abh-log-cal-item:hover,.abh-log-cal-item:focus-within{background:#eef3f6;}';
 		$css .= '.abh-log-cal-item:hover .abh-log-cal-name,.abh-log-cal-name:hover,.abh-log-cal-name:focus{color:#D48B1F;}';
-		$css .= '.abh-log-cal-item .abh-mystuff-rate{display:block;margin:.1rem 0 0;padding:0;line-height:0;}';
 		$css .= '.abh-log-cal-format{display:block;font-weight:500;color:#6b7c86;font-size:.7rem;}';
 		$css .= '.abh-log-cal-rating{display:block;margin-top:.1rem;}';
-		$css .= '.abh-log-cal-rating .abh-avg-stars svg{width:11px;height:11px;flex-basis:11px;}';
 		$css .= '.abh-log-cal-bucket{margin:1.1rem 0 0;padding-top:.85rem;border-top:1px solid #e2e8ec;}';
 		$css .= '.abh-log-cal-bucket h3{margin:0 0 .55rem;font-size:.72rem;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:#7a8b95;}';
 		$css .= '.abh-log-cal-bucket .abh-log-cal-item{display:inline-block;margin:0 .45rem .45rem 0;}';
@@ -7767,7 +7751,7 @@ add_action(
     });
     pruneTaste();
   }
-  function topupTaste(deep) {
+  function topupTaste(deep, extraKeep) {
     if (desk.getAttribute("data-topup") === "1") return;
     var grid = desk.querySelector(".abh-taste-grid");
     var real = grid ? grid.querySelectorAll(".abh-taste-tile").length : 0;
@@ -7780,6 +7764,9 @@ add_action(
     body.set("action", "abh_taste_topup");
     body.set("nonce", nonce);
     body.set("keep", JSON.stringify(tasteKeep(null)));
+    if (extraKeep && extraKeep.length) {
+      body.set("omit", JSON.stringify(extraKeep));
+    }
     // The films the row already carries below its visible tiles come back in a
     // transient read; the full refill walks TMDB and mints a page per find, so
     // it is asked for only once the cheap answer is empty.
@@ -7816,11 +7803,11 @@ add_action(
       var gridN = desk.querySelectorAll(".abh-taste-grid .abh-taste-tile").length;
       var reserveN = box ? box.querySelectorAll(".abh-taste-tile").length : 0;
       if (gridN < 6 && gridN > beforeGrid) {
-        topupTaste(deep);
+        topupTaste(deep, extraKeep);
         return;
       }
       if (!deep && (gridN < 6 || reserveN < 6)) {
-        topupTaste(true);
+        topupTaste(true, extraKeep);
       }
     }).catch(function () {
       clearTimeout(timer);
@@ -7948,6 +7935,7 @@ add_action(
       body.set("keep", JSON.stringify(keep));
       body.set("limit", "6");
       body.set("index", String([].indexOf.call(grid.querySelectorAll(".abh-taste-tile"), tile)));
+      var hideDrop = tasteTileId(tile);
       if (tile.parentNode) tile.parentNode.removeChild(tile);
       pruneTaste();
       fetch(ajax, {
@@ -7960,7 +7948,7 @@ add_action(
         absorbTaste(data.data && data.data.html ? data.data.html : "", true);
         if (window.abhPicksShowUndo) window.abhPicksShowUndo();
       }).catch(function () {});
-      topupTaste();
+      topupTaste(false, hideDrop ? [hideDrop] : []);
       return;
     }
     var heartPick = e.target.closest(".abh-heart-watched");
@@ -7978,9 +7966,10 @@ add_action(
       var heartLog = window.abhPicksLogAction
         ? window.abhPicksLogAction("love", heartTile ? heartTile.getAttribute("data-movie-id") : "", heartPick.getAttribute("data-tmdb") || "", ajax, nonce, heartTile ? [].indexOf.call(desk.querySelectorAll(".abh-taste-grid .abh-taste-tile"), heartTile) : 0)
         : Promise.resolve();
+      var heartDrop = heartTile ? tasteTileId(heartTile) : 0;
       if (heartTile && heartTile.parentNode) heartTile.parentNode.removeChild(heartTile);
       pruneTaste();
-      topupTaste();
+      topupTaste(false, heartDrop ? [heartDrop] : []);
       heartLog.then(function () {
       return fetch(ajax, {
         method: "POST",
@@ -8031,9 +8020,10 @@ add_action(
       var saveLog = (saveTile && window.abhPicksLogAction)
         ? window.abhPicksLogAction("someday", saveTile.getAttribute("data-movie-id") || "", savePick.getAttribute("data-tmdb") || "", ajax, nonce, [].indexOf.call(desk.querySelectorAll(".abh-taste-grid .abh-taste-tile"), saveTile))
         : Promise.resolve();
+      var saveDrop = saveTile ? tasteTileId(saveTile) : 0;
       if (saveTile && saveTile.parentNode) saveTile.parentNode.removeChild(saveTile);
       pruneTaste();
-      topupTaste();
+      topupTaste(false, saveDrop ? [saveDrop] : []);
       saveLog.then(function () {
       return fetch(ajax, {
         method: "POST",
@@ -8121,9 +8111,10 @@ add_action(
     var watchLog = (watchTile && window.abhPicksLogAction)
       ? window.abhPicksLogAction("watch", watchTile.getAttribute("data-movie-id") || "", btn.getAttribute("data-tmdb") || "", ajax, nonce, [].indexOf.call(desk.querySelectorAll(".abh-taste-grid .abh-taste-tile"), watchTile))
       : Promise.resolve();
+    var watchDrop = watchTile ? tasteTileId(watchTile) : 0;
     if (watchTile && watchTile.parentNode) watchTile.parentNode.removeChild(watchTile);
     pruneTaste();
-    topupTaste();
+    topupTaste(false, watchDrop ? [watchDrop] : []);
     watchLog.then(function () {
     return fetch(ajax, {
       method: "POST",

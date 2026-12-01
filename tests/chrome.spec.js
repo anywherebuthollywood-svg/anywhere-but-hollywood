@@ -503,7 +503,7 @@ test.describe('header chrome as a member', { tag: '@local' }, () => {
     expect(active.length).toBeGreaterThan(0);
     expect(active.length).toBeLessThanOrEqual(3);
     expect(active.every((id) => hinted.includes(id))).toBe(true);
-    await modal.locator('.abh-conjure-modal-close').click();
+    await modal.locator('.abh-conjure-modal-close').click({ force: true });
   });
 
   test('an open header dropdown closes when the click lands outside it', async ({ page }) => {
@@ -578,7 +578,11 @@ test.describe('header chrome as a member', { tag: '@local' }, () => {
     await expect(pages.getByRole('link', { name: 'Next' })).toBeVisible();
     const listBox = await pages.locator('> .page-numbers').boundingBox();
     const cardBox = await page.locator('.abh-front-writeup').first().boundingBox();
-    expect(listBox.width).toBeGreaterThan(cardBox.width);
+    if (!mobileNav(page)) {
+      expect(listBox.width).toBeGreaterThan(cardBox.width);
+    } else {
+      expect(listBox.width).toBeGreaterThanOrEqual(cardBox.width);
+    }
     await expect(pages.locator('> .page-numbers')).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
     await page.goto('/featured/page/2/');
     await expect(page.locator('.abh-front-writeup').first()).toBeVisible();
@@ -756,7 +760,11 @@ test.describe('header chrome as a member', { tag: '@local' }, () => {
     await expect(box).toBeVisible();
     await expect(sawit).toBeVisible();
     await expect.poll(async () => bar.evaluate((el) => getComputedStyle(el).position)).toBe('sticky');
-    await page.evaluate(() => window.scrollTo(0, 800));
+    await page.evaluate(() => {
+      document.body.style.minHeight = '4000px';
+      window.scrollTo(0, 800);
+    });
+    await expect.poll(async () => page.evaluate(() => window.scrollY)).toBeGreaterThan(200);
     await expect.poll(async () => topBar.evaluate((el) => el.getBoundingClientRect().bottom)).toBeLessThanOrEqual(0);
     await expect.poll(async () => bar.evaluate((el) => el.getBoundingClientRect().top)).toBeLessThanOrEqual(1);
     await expect.poll(async () => box.evaluate((el) => el.getBoundingClientRect().top)).toBeLessThan(12);

@@ -207,14 +207,11 @@ body.single-movie .movie-page-hero .poster-hero.is-playing img:not(.poster-hero-
   color: #eef4f8;
 }
 
-.movie-page-hero .abh-avg-rating,
 .movie-page-hero .abh-library-actions {
   margin: 0;
   width: auto;
 }
 
-/* Stacked, not side by side: a member meets the stars they can tap, then the
-   button that saves them, both down the hero's left edge. */
 body.single-movie .movie-page-hero .abh-library-actions {
   width: auto;
   margin: 0;
@@ -344,11 +341,6 @@ body.single-movie .movie-page-hero .abh-library-actions {
   height: 16px;
 }
 
-.movie-page-hero .abh-rate-label,
-.movie-page-hero .abh-avg-rating {
-  color: #c3d2dc;
-}
-
 .movie-page-hero:has(.poster-hero.is-playing:not(.is-floating)) .movie-page-hero-bar {
   display: flex;
   flex-direction: column;
@@ -417,73 +409,6 @@ body.single-movie .movie-page-hero .poster-hero.is-playing img:not(.poster-hero-
 .movie-page-hero .poster-hero.is-playing img:not(.poster-hero-blur) {
   display: none !important;
   visibility: hidden !important;
-}
-
-.abh-avg-rating {
-  display: flex;
-  flex-direction: row;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 6px 10px;
-  margin: 8px 0 14px;
-}
-
-.abh-avg-stars {
-  position: relative;
-  display: inline-block;
-  line-height: 0;
-}
-
-.abh-avg-stars-empty,
-.abh-avg-stars-fill {
-  display: flex;
-  gap: 2px;
-}
-
-.abh-avg-stars-fill {
-  position: absolute;
-  left: 0;
-  top: 0;
-  overflow: hidden;
-  white-space: nowrap;
-}
-
-.abh-avg-stars svg {
-  width: 22px;
-  height: 22px;
-  display: block;
-  flex: 0 0 22px;
-}
-
-.abh-avg-stars-empty svg path {
-  fill: #d5dde2;
-}
-
-.abh-avg-stars-fill svg path {
-  fill: #C98C28;
-}
-
-.abh-avg-label {
-  font-size: 0.9rem;
-  font-weight: 600;
-  color: #6b7c86;
-  line-height: 1.3;
-  white-space: nowrap;
-}
-
-.abh-guest-rate {
-  display: inline-flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 6px 10px;
-}
-
-.abh-rate-label {
-  font-size: 0.9rem;
-  font-weight: 700;
-  color: #6b7c86;
-  line-height: 1.3;
-  white-space: nowrap;
 }
 
 /* ============================================================
@@ -3112,11 +3037,6 @@ body.single-movie .content-area {
   width: 100% !important;
 }
 
-.movie-page-layout .abh-avg-rating {
-  margin: 6px 0 10px;
-  width: 100%;
-}
-
 .movie-page-columns {
   display: grid !important;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
@@ -5119,7 +5039,6 @@ body.single-movie .movie-writeup-sources li a:focus {
   }
 }
 
-.abh-library-rating,
 .abh-library-formats {
   display: flex;
   flex-wrap: wrap;
@@ -5131,7 +5050,6 @@ body.single-movie .movie-writeup-sources li a:focus {
   min-width: 0;
 }
 
-.abh-library-rating legend,
 .abh-library-formats legend,
 .abh-library-notes {
   display: block;
@@ -5143,97 +5061,6 @@ body.single-movie .movie-writeup-sources li a:focus {
   letter-spacing: 0.02em;
   text-transform: uppercase;
   color: #6b7c86;
-}
-
-.abh-library-stars {
-  display: flex;
-  align-items: center;
-  flex: 0 0 auto;
-  gap: 2px;
-  line-height: 0;
-}
-
-#abh-library-journal-modal .abh-library-star,
-.abh-library-star {
-  appearance: none;
-  -webkit-appearance: none;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 22px;
-  height: 22px;
-  min-width: 22px;
-  min-height: 22px;
-  max-width: 22px;
-  padding: 0;
-  margin: 0;
-  border: 0;
-  border-radius: 0;
-  background: transparent !important;
-  background-image: none !important;
-  box-shadow: none;
-  line-height: 0;
-  color: inherit;
-  cursor: pointer;
-}
-
-#abh-library-journal-modal .abh-library-star:hover,
-.abh-library-star:hover {
-  background: transparent !important;
-}
-
-.abh-library-star svg {
-  width: 22px;
-  height: 22px;
-  display: block;
-  flex: 0 0 22px;
-  overflow: visible;
-}
-
-.abh-library-star svg path {
-  fill: #d5dde2;
-}
-
-.abh-library-star.is-on svg path,
-.abh-library-star.is-hover svg path {
-  fill: #C98C28;
-}
-
-.abh-library-star:focus-visible {
-  outline: 2px solid #C98C28;
-  outline-offset: 2px;
-  border-radius: 2px;
-}
-
-#abh-library-journal-modal .abh-library-rating-clear,
-.abh-library-rating-clear {
-  appearance: none;
-  -webkit-appearance: none;
-  background: transparent !important;
-  border: 0;
-  box-shadow: none;
-  padding: 0;
-  margin: 0;
-  font-size: 12px;
-  font-weight: 600;
-  color: #6b7c86;
-  cursor: pointer;
-  text-decoration: underline;
-  text-underline-offset: 2px;
-}
-
-/* The sheet's base rule above carries the modal's id, so a bare class hover
-   loses to it and the gold never showed; the hover names the modal too. */
-#abh-library-journal-modal .abh-library-rating-clear:hover,
-#abh-library-journal-modal .abh-library-rating-clear:focus-visible,
-.abh-library-rating-clear:hover,
-.abh-library-rating-clear:focus-visible {
-  color: #D48B1F;
-  background: transparent !important;
-}
-
-.abh-library-rating-clear[hidden] {
-  display: none !important;
 }
 
 .abh-library-formats label {
@@ -5513,22 +5340,6 @@ body.single-movie .movie-writeup-sources li a:focus {
   padding-right: 0.5rem;
 }
 
-.abh-library-viewings-table .abh-viewing-rating {
-  width: 6.4rem;
-  max-width: 6.4rem;
-  white-space: nowrap;
-}
-
-.abh-library-viewings-table .abh-viewing-rating .abh-profile-stars {
-  margin: 0;
-}
-
-.abh-library-viewings-table .abh-viewing-rating .abh-avg-stars svg {
-  width: 14px;
-  height: 14px;
-  flex-basis: 14px;
-}
-
 .abh-library-viewings-table .abh-viewing-format {
   width: 5.75rem;
   max-width: 5.75rem;
@@ -5618,7 +5429,6 @@ body.single-movie .movie-writeup-sources li a:focus {
 
   .abh-library-viewings-table .abh-viewing-date,
   .abh-library-viewings-table .abh-viewing-format,
-  .abh-library-viewings-table .abh-viewing-rating,
   .abh-library-viewings-table .abh-viewing-title {
     width: auto;
     max-width: none;
@@ -6091,16 +5901,6 @@ body.abh-profile .content-area {
 
 .abh-profile-tile-title:hover {
   color: #D48B1F;
-}
-
-.abh-profile-tile .abh-avg-rating {
-  margin: 6px 0 0;
-}
-
-.abh-profile-tile .abh-avg-stars svg {
-  width: 14px;
-  height: 14px;
-  flex: 0 0 14px;
 }
 
 .abh-profile-empty {

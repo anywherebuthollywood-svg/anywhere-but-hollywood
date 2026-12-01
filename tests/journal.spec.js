@@ -55,7 +55,7 @@ test.describe('journal', () => {
     wp('reset');
   });
 
-  test('My Journal shows every noted film with its note, stars and dates', async ({ page }) => {
+  test('My Journal shows every noted film with its note, Loved mark, and dates', async ({ page }) => {
     const seeded = wp('library-seed', {
       ABH_ROWS: 2,
       ABH_WATCHED: 1,
@@ -73,9 +73,6 @@ test.describe('journal', () => {
     await expect(page.locator('.library-sort a.is-current')).toHaveText('Watched ↓');
     await expect(page.locator('.header-library-invite form.abh-movie-search .abh-search-mode-label')).toHaveText('Saw it');
     await expect(page.locator('.header-library-invite form.abh-movie-search')).toHaveAttribute('data-mode', 'watched');
-    await expect(page.locator('.library-sort a[data-sort="rating-down"]')).toHaveCount(0);
-    await expect(page.locator('.library-sort a[data-sort="rating-up"]')).toHaveCount(0);
-    await expect(page.getByRole('group', { name: 'Sort by' }).getByText('My rating')).toHaveCount(0);
 
     const rows = page.locator('.abh-journal-index-row');
     await expect(rows).toHaveCount(2);

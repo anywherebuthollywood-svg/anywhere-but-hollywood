@@ -342,8 +342,6 @@ test.describe('library calendar', { tag: '@local' }, () => {
       expect(dates.width).toBeGreaterThan(today.width);
     }
 
-    await expect(modal.locator('.abh-library-rating legend')).toHaveCount(0);
-    await expect(modal.getByRole('radiogroup', { name: 'Rating' })).toHaveCount(0);
   });
 
   test('Clear blanks a watch date and leaves the rest of the row alone', async ({ page }) => {

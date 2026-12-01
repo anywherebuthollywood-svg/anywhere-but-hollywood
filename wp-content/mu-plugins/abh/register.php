@@ -336,7 +336,7 @@ add_shortcode(
 			return ob_get_clean();
 		}
 		echo '<p class="abh-login-title">Join free</p>';
-		echo '<p class="abh-login-copy">Build your personal library with notes, ratings, and viewing dates. We’ll email a confirmation link so you can join the discussion.</p>';
+		echo '<p class="abh-login-copy">Build your personal library with notes and viewing dates. We’ll email a confirmation link so you can join the discussion.</p>';
 		if ( $google !== '' ) {
 			echo '<div class="abh-login-social">' . $google . '</div>';
 			echo '<p class="abh-login-divider">or</p>';

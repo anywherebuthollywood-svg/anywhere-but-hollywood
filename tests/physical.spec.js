@@ -1577,6 +1577,18 @@ test.describe('member collection and catalog credit', () => {
     wp('collection-cleanup');
   });
 
+  // Habit and other catalog films with three or more editions hide extras
+  // behind More editions. The fixture disc is often that third card.
+  async function openDiscCard(page, discId) {
+    const card = page.locator(`[data-disc-id="${discId}"]`);
+    const more = page.locator('#abh-discs details.abh-disc-more:not([open]) > summary');
+    if ((await card.count()) && !(await card.isVisible()) && (await more.count())) {
+      await more.click();
+    }
+    await expect(card).toBeVisible();
+    return card;
+  }
+
   test('the collection store credits only accepted contributions', () => {
     expect(logic.table_ready).toBe(true);
     expect(logic.correction_cpt).toBe(true);
@@ -1613,13 +1625,13 @@ test.describe('member collection and catalog credit', () => {
     await signInAs(page, 'abhplaycollection', PASSWORD, { clearCookies: true });
     await page.goto(fixture.path);
 
-    const card = page.locator(`[data-disc-id="${fixture.disc}"]`);
-    await expect(card).toBeVisible();
+    const card = await openDiscCard(page, fixture.disc);
     const own = card.getByRole('button', { name: 'I own this', exact: true });
     await expect(own).toBeVisible();
     await own.click();
     await expect(page).toHaveURL(/abh_disc=owned/);
-    const owned = page.locator(`[data-disc-id="${fixture.disc}"] .abh-disc-own.is-owned`);
+    const ownedCard = await openDiscCard(page, fixture.disc);
+    const owned = ownedCard.locator('.abh-disc-own.is-owned');
     await expect(owned).toHaveText('Owned');
 
     // Ownership is a status now: the movie page no longer removes in place.
@@ -1668,7 +1680,7 @@ test.describe('member collection and catalog credit', () => {
   }) => {
     await signIn(page);
     await page.goto(fixture.path);
-    const card = page.locator(`[data-disc-id="${fixture.disc}"]`);
+    const card = await openDiscCard(page, fixture.disc);
     await card.locator('.abh-disc-edit > summary').click();
     const form = card.locator('.abh-disc-form');
     await expect(form.locator('select[name="format"]')).toBeVisible();
@@ -1680,12 +1692,14 @@ test.describe('member collection and catalog credit', () => {
     await form.locator('textarea[name="public_note"]').fill('Slipcover is reversible.');
     await form.getByRole('button', { name: 'Save changes', exact: true }).click();
     await expect(page).toHaveURL(/abh_disc=updated/);
+    await openDiscCard(page, fixture.disc);
     await expect(page.locator(`[data-disc-id="${fixture.disc}"] .abh-disc-public-note`)).toHaveText(
       'Slipcover is reversible.'
     );
 
     await signInAs(page, 'abhplaycollection', PASSWORD, { clearCookies: true });
     await page.goto(fixture.path);
+    await openDiscCard(page, fixture.disc);
     await expect(page.locator(`[data-disc-id="${fixture.disc}"] .abh-disc-public-note`)).toHaveText(
       'Slipcover is reversible.'
     );
@@ -1696,7 +1710,7 @@ test.describe('member collection and catalog credit', () => {
   test('a member can file a correction against one row', async ({ page }) => {
     await signInAs(page, 'abhplaycollection', PASSWORD, { clearCookies: true });
     await page.goto(fixture.path);
-    const card = page.locator(`[data-disc-id="${fixture.correction_disc}"]`);
+    const card = await openDiscCard(page, fixture.correction_disc);
     await card.locator('.abh-disc-correct-box > summary').click();
     await card.locator('textarea[name="abh_correction_message"]').fill('The catalog number on this pressing is wrong.');
     await card.locator('input[name="abh_correction_source"]').fill('https://example.com/abh-collection-source');
@@ -1709,7 +1723,7 @@ test.describe('member collection and catalog credit', () => {
     await signInAs(page, 'abhplaycollection', PASSWORD, { clearCookies: true });
     await page.goto(fixture.path);
 
-    const card = page.locator(`[data-disc-id="${fixture.correction_disc}"]`);
+    const card = await openDiscCard(page, fixture.correction_disc);
     const box = card.locator('.abh-disc-correct-box');
     const summary = box.locator('summary');
 
@@ -1737,7 +1751,7 @@ test.describe('member collection and catalog credit', () => {
     await signInAs(page, 'abhplaycollection', PASSWORD, { clearCookies: true });
     await page.goto(fixture.path);
 
-    const card = page.locator(`[data-disc-id="${fixture.correction_disc}"]`);
+    const card = await openDiscCard(page, fixture.correction_disc);
     const box = card.locator('.abh-disc-correct-box');
     const summary = box.locator('summary');
     // Put the control at the bottom edge, where the old absolute panel used to

@@ -26,31 +26,21 @@ function abh_guest_log_markup() {
 	if ( $tmdb === '' ) {
 		return '';
 	}
-	$star_svg = function_exists( 'abh_star_svg' ) ? abh_star_svg() : '';
 	$html     = '<div class="abh-guest-log" data-tmdb="' . esc_attr( $tmdb ) . '">';
 	$html    .= '<button type="button" class="abh-submit button abh-guest-watched abh-gold-hover" aria-pressed="false">I watched this</button>';
-	$html    .= '<div class="abh-guest-rate">';
-	$html    .= '<div class="abh-guest-stars" role="radiogroup" aria-label="Rate this movie">';
-	for ( $i = 1; $i <= 5; $i++ ) {
-		$label = $i === 1 ? '1 star' : $i . ' stars';
-		$html .= '<button type="button" class="abh-guest-star" data-rating="' . $i . '" role="radio" aria-checked="false" aria-label="' . esc_attr( $label ) . '">' . $star_svg . '</button>';
-	}
-	$html .= '</div>';
-	$html .= '<span class="abh-rate-label">Rate this film</span>';
-	$html .= '</div>';
-	$html .= '<button type="button" class="abh-library-login abh-login-gate abh-library-notes-link" data-login-title="Save with notes" data-login-copy="Create a free account to keep ratings, notes, and viewing dates.">Save with notes</button>';
-	$html .= '<p class="abh-guest-keep" hidden>';
-	$html .= '<span class="abh-guest-keep-copy">Saved on this device. <button type="button" class="abh-guest-keep-link abh-login-gate" data-login-title="Keep your log" data-login-copy="Create a free account so this rating stays with you.">Create a free account</button> to keep it.</span>';
-	$html .= '<span class="abh-guest-keep-other">Your picks are saved on this device.</span>';
-	$html .= '<button type="button" class="abh-guest-clear" hidden>Remove picks</button>';
-	$html .= '</p>';
-	$html .= '<div class="abh-guest-progress" aria-live="polite">';
-	$html .= '<div class="abh-guest-meter">';
+	$html    .= '<button type="button" class="abh-library-login abh-login-gate abh-library-notes-link" data-login-title="Save with notes" data-login-copy="Create a free account to keep notes and viewing dates.">Save with notes</button>';
+	$html    .= '<p class="abh-guest-keep" hidden>';
+	$html    .= '<span class="abh-guest-keep-copy">Saved on this device. <button type="button" class="abh-guest-keep-link abh-login-gate" data-login-title="Keep your log" data-login-copy="Create a free account so this log stays with you.">Create a free account</button> to keep it.</span>';
+	$html    .= '<span class="abh-guest-keep-other">Your picks are saved on this device.</span>';
+	$html    .= '<button type="button" class="abh-guest-clear" hidden>Remove picks</button>';
+	$html    .= '</p>';
+	$html    .= '<div class="abh-guest-progress" aria-live="polite">';
+	$html    .= '<div class="abh-guest-meter">';
 	for ( $i = 0; $i < 3; $i++ ) {
 		$html .= '<span class="abh-guest-slot" aria-hidden="true"></span>';
 	}
 	$html .= '</div>';
-	$html .= '<p class="abh-guest-meter-copy">Rate 3 films and your recommendations are ready.</p>';
+	$html .= '<p class="abh-guest-meter-copy">Log 3 films and your recommendations are ready.</p>';
 	$html .= '</div>';
 	$html .= '</div>';
 	return $html;
@@ -762,12 +752,6 @@ add_action(
 		$css .= '}';
 		$css .= '.abh-guest-log{display:flex;flex-wrap:wrap;align-items:center;gap:.55rem .9rem;width:100%;margin:0}';
 		$css .= '.abh-guest-watched[aria-pressed="true"]{filter:none!important;box-shadow:inset 0 0 0 2px #2A4657!important}';
-		$css .= '.abh-guest-rate{display:inline-flex;align-items:center;flex-wrap:wrap;gap:6px 10px}';
-		$css .= '.abh-rate-label{font-size:.9rem;font-weight:700;color:#6b7c86;line-height:1.3;white-space:nowrap}';
-		$css .= '.abh-guest-stars{display:flex;gap:2px}';
-		$css .= '.abh-guest-star{appearance:none;margin:0;padding:2px;border:0;background:transparent;color:#c5ced4;cursor:pointer;width:32px;height:32px}';
-		$css .= '.abh-guest-star svg{width:26px;height:26px;display:block;fill:currentColor}';
-		$css .= '.abh-guest-star.is-on{color:#d4a017}';
 		$css .= '.abh-library-notes-link,body.single-movie .abh-library-actions button.abh-library-login.abh-library-notes-link,body.single-movie .abh-library-actions button.abh-library-login.abh-library-notes-link:hover,body.single-movie .abh-library-actions button.abh-library-login.abh-library-notes-link:focus{appearance:none;margin:0;padding:0;border:0;background:none!important;box-shadow:none!important;color:#5c6f7c;font:inherit;font-size:.92rem;font-weight:700;text-decoration:underline;text-underline-offset:3px;cursor:pointer;transform:none}';
 		$css .= 'body.single-movie .abh-library-actions button.abh-library-login.abh-library-notes-link:hover,body.single-movie .abh-library-actions button.abh-library-login.abh-library-notes-link:focus{color:#a5874c}';
 		$css .= '.abh-guest-keep{width:100%;margin:0;color:#5c6f7c;font-size:.88rem}';
@@ -809,7 +793,7 @@ add_action(
 		$css .= 'html[data-abh-theme="dark"] .abh-comment-verify{background:transparent!important;border-color:transparent!important}';
 		$css .= 'html[data-abh-theme="dark"] .abh-comment-verify-copy,html[data-abh-theme="dark"] body.single-movie #comments #respond .abh-comment-verify-copy,html[data-abh-theme="dark"] body.single-movie .site-content .entry-content .abh-comment-verify-copy{color:#eef4f8!important}';
 		$css .= 'body.abh-is-fbia .abh-google-login,body.abh-is-fbia .abh-login-social,body.abh-is-fbia .abh-comment-login-social,body.abh-is-fbia .abh-login-divider{display:none!important}';
-		wp_register_style( 'abh-fb-visit', false, array(), '2.4' );
+		wp_register_style( 'abh-fb-visit', false, array(), '2.5' );
 		wp_enqueue_style( 'abh-fb-visit' );
 		wp_add_inline_style( 'abh-fb-visit', $css );
 	}
@@ -895,7 +879,7 @@ document.addEventListener("DOMContentLoaded", function () {
           });
         }
         if (!thumbs) thumbs = '<span class="abh-guest-teaser-frame"></span><span class="abh-guest-teaser-frame"></span><span class="abh-guest-teaser-frame"></span>';
-        progress.innerHTML = '<div class="abh-guest-teaser"><div class="abh-guest-teaser-posters">' + thumbs + '</div><p class="abh-guest-teaser-copy">3 films picked for your taste</p><button type="button" class="abh-submit button abh-gold-hover abh-guest-unlock abh-login-gate" data-login-title="Your recommendations" data-login-copy="Create a free account to see recommendations based on the films you rated.">Unlock</button></div>';
+        progress.innerHTML = '<div class="abh-guest-teaser"><div class="abh-guest-teaser-posters">' + thumbs + '</div><p class="abh-guest-teaser-copy">3 films picked for your taste</p><button type="button" class="abh-submit button abh-gold-hover abh-guest-unlock abh-login-gate" data-login-title="Your recommendations" data-login-copy="Create a free account to see recommendations based on the films you logged.">Unlock</button></div>';
         return;
       }
       var meter = progress.querySelector(".abh-guest-meter");
@@ -916,8 +900,6 @@ document.addEventListener("DOMContentLoaded", function () {
           pic.src = film.poster;
           pic.alt = "";
           slots[i].appendChild(pic);
-        } else if ((film.rating | 0) >= 1) {
-          slots[i].textContent = String(film.rating | 0);
         } else {
           slots[i].textContent = "✓";
         }
@@ -925,18 +907,11 @@ document.addEventListener("DOMContentLoaded", function () {
       var left = GOAL - n;
       var noun = left === 1 ? "film" : "films";
       var more = n > 0 ? " more" : "";
-      copy.textContent = "Rate " + left + more + " " + noun + " and your recommendations are ready.";
+      copy.textContent = "Log " + left + more + " " + noun + " and your recommendations are ready.";
       progress.setAttribute("aria-label", n + " of " + GOAL + " films logged");
     }
     function paint() {
       if (watchedBtn) watchedBtn.setAttribute("aria-pressed", row.watched ? "true" : "false");
-      box.querySelectorAll(".abh-guest-star").forEach(function (btn) {
-        var n = parseInt(btn.getAttribute("data-rating"), 10);
-        btn.classList.toggle("is-on", n <= (row.rating || 0));
-        btn.setAttribute("aria-checked", n === (row.rating || 0) ? "true" : "false");
-      });
-      var rateLabel = box.querySelector(".abh-rate-label");
-      if (rateLabel) rateLabel.textContent = row.rating ? "Your rating" : "Rate this film";
       var saved = !!(row.watched || row.rating);
       var hasPicks = guestFilms().length > 0;
       // The remove control rides with the device note, so the note stays up
@@ -965,19 +940,13 @@ document.addEventListener("DOMContentLoaded", function () {
     box.addEventListener("click", function (e) {
       var clear = e.target.closest(".abh-guest-clear");
       if (clear) {
-        if (!window.confirm("Remove the picks saved on this device? Ratings saved here will be cleared.")) return;
+        if (!window.confirm("Remove the picks saved on this device? Films logged here will be cleared.")) return;
         saveGuest({});
         row.watched = false;
         row.rating = 0;
         paint();
         return;
       }
-      var star = e.target.closest(".abh-guest-star");
-      if (!star) return;
-      var next = parseInt(star.getAttribute("data-rating"), 10) || 0;
-      row.rating = next === row.rating ? 0 : next;
-      if (row.rating) row.watched = true;
-      persist();
     });
   }
   <?php if ( is_user_logged_in() ) : ?>

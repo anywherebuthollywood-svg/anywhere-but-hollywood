@@ -146,9 +146,8 @@ async function expectLibraryNav(page, href = 'library') {
 
 async function expectHeaderShelfLinks(page, { picks = true } = {}) {
   const headerNav = page.locator('.abh-top-bar').getByRole('navigation', { name: 'Picks and shelves' });
-  const nav = (await headerNav.count())
-    ? headerNav
-    : page.getByRole('navigation', { name: 'Picks and shelves' });
+  const inHeader = (await headerNav.count()) > 0;
+  const nav = inHeader ? headerNav : page.getByRole('navigation', { name: 'Picks and shelves' });
   await expect(nav).toBeVisible();
   await expect(nav.getByRole('link', { name: 'Someday Stack', exact: true })).toBeVisible();
   await expect(nav.getByRole('link', { name: 'Saw it', exact: true })).toBeVisible();
@@ -178,6 +177,11 @@ async function expectHeaderShelfLinks(page, { picks = true } = {}) {
     })
   );
   expect(colors.length).toBeGreaterThan(0);
+  // The top-bar cluster is white/gold. Film pages keep this nav under the
+  // title instead, where idle links are the muted slate of the loop head.
+  if (!inHeader) {
+    return;
+  }
   for (const row of colors) {
     if (row.current) {
       expect(row.color).toBe('rgb(244, 193, 90)');

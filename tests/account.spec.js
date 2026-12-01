@@ -95,11 +95,11 @@ test.describe('account', () => {
     await signOut(page);
   });
 
-  test('a guest rating is saved when an existing account signs in', async ({ page }) => {
+  test('a guest log is saved when an existing account signs in', async ({ page }) => {
     wp('clear-library', { ABH_TEST_LOGIN: VERIFIED });
     await openFirstWriteup(page);
     const movieUrl = page.url();
-    await page.getByRole('radio', { name: '4 stars' }).click();
+    await page.getByRole('button', { name: 'I Watched This' }).click();
     await expect(page.locator('.abh-guest-keep')).toBeVisible();
 
     await signIn(page, VERIFIED, PASSWORD, { redirectTo: movieUrl });
@@ -110,10 +110,10 @@ test.describe('account', () => {
     await signOut(page);
   });
 
-  test('registration keeps a guest rating, signs in, and comments after email confirm', async ({ page }) => {
+  test('registration keeps a guest log, signs in, and comments after email confirm', async ({ page }) => {
     wp('forget-register');
     await openFirstWriteup(page);
-    await page.getByRole('radio', { name: '4 stars' }).click();
+    await page.getByRole('button', { name: 'I Watched This' }).click();
     await page.getByRole('button', { name: 'Create a free account' }).click();
     const prompt = page.locator('#abh-login-prompt');
     await expect(prompt).toBeVisible();

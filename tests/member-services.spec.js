@@ -239,7 +239,8 @@ test.describe('member streaming services', () => {
     await expect(row.locator('.abh-home-services-chip')).toHaveCount(2);
     await expect(row.locator(`.abh-home-services-chip[data-id="${first.id}"]`)).toContainText(first.name);
     await expect(row.locator(`.abh-home-services-chip[data-id="${second.id}"]`)).toContainText(second.name);
-    await tab.click();
+    await tab.evaluate((el) => el.scrollIntoView({ block: 'center', inline: 'nearest' }));
+    await tab.click({ force: true });
     await expect(page).toHaveURL(/services=1/);
     await expect(page.locator('.abh-my-services')).toBeVisible();
   });

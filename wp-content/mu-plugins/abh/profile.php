@@ -708,25 +708,6 @@ function abh_profile_movie_link( $tmdb ) {
 	return home_url( user_trailingslashit( "movie/" . $tmdb ) );
 }
 
-function abh_profile_stars_markup( $rating, $show_empty = false ) {
-	$rating = (float) $rating;
-	if ( $rating <= 0 && ! $show_empty ) {
-		return "";
-	}
-	$pct   = $rating <= 0 ? 0 : max( 0, min( 100, ( $rating / 5 ) * 100 ) );
-	$stars = function_exists( "abh_star_svg" ) ? str_repeat( abh_star_svg(), 5 ) : "";
-	if ( $stars === "" ) {
-		return "";
-	}
-	$aria = $rating <= 0
-		? "Not rated"
-		: sprintf( "Rated %s out of 5", number_format_i18n( $rating, 1 ) );
-	$html  = '<div class="abh-avg-rating abh-profile-stars" role="img" aria-label="' . esc_attr( $aria ) . '">';
-	$html .= '<span class="abh-avg-stars"><span class="abh-avg-stars-empty">' . $stars . "</span>";
-	$html .= '<span class="abh-avg-stars-fill" style="width:' . esc_attr( (string) $pct ) . '%">' . $stars . "</span></span></div>";
-	return $html;
-}
-
 function abh_profile_movies( $user_id, $paged = 1 ) {
 	$user_id = (int) $user_id;
 	$paged   = max( 1, (int) $paged );

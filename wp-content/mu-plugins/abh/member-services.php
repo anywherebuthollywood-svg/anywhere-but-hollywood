@@ -246,10 +246,15 @@ function abh_member_stream_list_phrase( $names ) {
  * TMDB logos for the member's services that currently show a film.
  *
  * @param array<int, array{id?:int,name?:string,short?:string,logo?:string}> $offers
+ * @param array{linked?:bool} $args Pass linked=false inside an existing <a>
+ *                                  (Next Up tapes): nested anchors are invalid
+ *                                  HTML and the browser drops the chips.
  * @return string
  */
-function abh_member_stream_logos_markup( $offers ) {
-	$html = '';
+function abh_member_stream_logos_markup( $offers, $args = array() ) {
+	$args   = is_array( $args ) ? $args : array();
+	$linked = ! array_key_exists( 'linked', $args ) || ! empty( $args['linked'] );
+	$html   = '';
 	foreach ( (array) $offers as $row ) {
 		$id    = isset( $row['id'] ) ? (int) $row['id'] : 0;
 		$name  = isset( $row['name'] ) ? trim( (string) $row['name'] ) : '';
@@ -262,9 +267,12 @@ function abh_member_stream_logos_markup( $offers ) {
 			$short = function_exists( 'abh_watch_provider_short_name' ) ? abh_watch_provider_short_name( $name ) : $name;
 		}
 		$label = $short !== '' ? $short : $name;
-		$href  = function_exists( 'abh_library_someday_svc_url' ) ? abh_library_someday_svc_url( $id ) : '';
-		if ( $href === '' && function_exists( 'abh_provider_signup_url' ) ) {
-			$href = abh_provider_signup_url( $id, function_exists( 'abh_visitor_country' ) ? abh_visitor_country() : '' );
+		$href  = '';
+		if ( $linked ) {
+			$href = function_exists( 'abh_library_someday_svc_url' ) ? abh_library_someday_svc_url( $id ) : '';
+			if ( $href === '' && function_exists( 'abh_provider_signup_url' ) ) {
+				$href = abh_provider_signup_url( $id, function_exists( 'abh_visitor_country' ) ? abh_visitor_country() : '' );
+			}
 		}
 		$tip   = sprintf(
 			/* translators: %s: streaming service name */

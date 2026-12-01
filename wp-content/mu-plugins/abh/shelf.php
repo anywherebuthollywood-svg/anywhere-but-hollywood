@@ -1347,6 +1347,12 @@ body.abh-dropping-stack .library-search-empty{
 	height:100%;
 	object-fit:cover;
 }
+.abh-shelf:not(.is-picks) .abh-shelf-cover-link{
+	position:absolute;
+	inset:0;
+	z-index:3;
+	display:block;
+}
 .abh-shelf-cover{
 	inset:0;
 	isolation:isolate;
@@ -2736,25 +2742,25 @@ CSS;
       };
     });
     list.addEventListener("pointermove", onMove, { passive: false });
-    list.addEventListener("click", function (e) {
+    document.addEventListener("click", function (e) {
       var btn = e.target.closest(".abh-shelf-return-someday, .abh-shelf-queue, .abh-shelf-mark-watch, .abh-shelf-heart");
-      if (btn && list.contains(btn)) {
-        e.preventDefault();
-        e.stopPropagation();
-        if (typeof e.stopImmediatePropagation === "function") e.stopImmediatePropagation();
-        if (btn.disabled) return;
-        var tile = btn.closest(".abh-shelf-box");
-        if (!tile) return;
-        var kind = "someday";
-        if (btn.classList.contains("abh-shelf-heart")) kind = "love";
-        else if (btn.classList.contains("abh-shelf-mark-watch")) kind = "watch";
-        else if (btn.classList.contains("abh-shelf-queue")) {
-          kind = tile.getAttribute("data-watched") === "1" ? "unqueue" : "someday";
-        }
-        btn.disabled = true;
-        leaveQueueTape(tile, kind, { fly: false });
-        return;
+      if (!btn || !list.contains(btn)) return;
+      e.preventDefault();
+      e.stopPropagation();
+      if (typeof e.stopImmediatePropagation === "function") e.stopImmediatePropagation();
+      if (btn.disabled) return;
+      var tile = btn.closest(".abh-shelf-box");
+      if (!tile) return;
+      var kind = "someday";
+      if (btn.classList.contains("abh-shelf-heart")) kind = "love";
+      else if (btn.classList.contains("abh-shelf-mark-watch")) kind = "watch";
+      else if (btn.classList.contains("abh-shelf-queue")) {
+        kind = tile.getAttribute("data-watched") === "1" ? "unqueue" : "someday";
       }
+      btn.disabled = true;
+      leaveQueueTape(tile, kind, { fly: false });
+    }, true);
+    list.addEventListener("click", function (e) {
       if (!suppressClick) return;
       e.preventDefault();
       e.stopPropagation();
@@ -4188,7 +4194,11 @@ function abh_shelf_boxes_html( $items, $mode = 'queue', $pick_at = null ) {
 			}
 		}
 		if ( $mine_keys ) {
-			$mine_map = abh_member_stream_offers_for_tmdbs( $mine_keys );
+			$mine_map = abh_member_stream_offers_for_tmdbs(
+				$mine_keys,
+				get_current_user_id(),
+				array( 'any_source' => true )
+			);
 		}
 	}
 	foreach ( $items as $item ) {
@@ -4288,10 +4298,12 @@ function abh_shelf_boxes_html( $items, $mode = 'queue', $pick_at = null ) {
 		$img   = $poster !== ''
 			? '<img src="' . esc_url( $poster ) . '" alt="" decoding="async" loading="' . ( $eager ? 'eager' : 'lazy' ) . '"' . ( $picks && isset( $pos ) && strpos( $pos, 'is-picks-now' ) !== false ? ' fetchpriority="high"' : '' ) . ' />'
 			: '';
-		$box_tag    = $picks ? 'span' : 'a';
+		$box_tag    = 'span';
 		$tmdb_key   = preg_replace( '/[^0-9]/', '', (string) $tmdb );
 		$mine_row   = ( ! $picks && $tmdb_key !== '' && isset( $mine_map[ $tmdb_key ] ) ) ? $mine_map[ $tmdb_key ] : array();
-		$mine_html  = ( $mine_row && function_exists( 'abh_member_stream_logos_markup' ) ) ? abh_member_stream_logos_markup( $mine_row ) : '';
+		$mine_html  = ( $mine_row && function_exists( 'abh_member_stream_logos_markup' ) )
+			? abh_member_stream_logos_markup( $mine_row, array( 'linked' => true ) )
+			: '';
 		$aria       = $title;
 		if ( $mine_row && function_exists( 'abh_member_stream_list_phrase' ) ) {
 			$mine_names = array();
@@ -4315,7 +4327,7 @@ function abh_shelf_boxes_html( $items, $mode = 'queue', $pick_at = null ) {
 			$loved_on   = ! empty( $item['loved'] );
 			$box_attrs .= ' data-queued="1" data-watched="' . ( $watched_on ? '1' : '0' ) . '" data-loved="' . ( $loved_on ? '1' : '0' ) . '"';
 		}
-		$html .= '<' . $box_tag . ( $picks ? '' : ' href="' . esc_url( $link ) . '"' ) . ' class="abh-shelf-box" aria-label="' . esc_attr( $aria ) . '"' . $box_attrs . '>';
+		$html .= '<span class="abh-shelf-box" aria-label="' . esc_attr( $aria ) . '"' . $box_attrs . '>';
 		$html .= '<span class="abh-shelf-foot"></span>';
 		$html .= '<span class="abh-shelf-case">';
 		$html .= '<span class="abh-shelf-face abh-shelf-lid"></span>';
@@ -4334,6 +4346,8 @@ function abh_shelf_boxes_html( $items, $mode = 'queue', $pick_at = null ) {
 			if ( $trailer === '' && $post > 0 ) {
 				$trailer = preg_replace( '/[^A-Za-z0-9_-]/', '', (string) get_post_meta( $post, 'cf_trailer_key', true ) );
 			}
+		}
+		if ( $link !== '' ) {
 			$html .= '<a class="abh-shelf-cover-link" href="' . esc_url( $link ) . '">';
 		}
 		if ( $poster !== '' ) {
@@ -4341,8 +4355,10 @@ function abh_shelf_boxes_html( $items, $mode = 'queue', $pick_at = null ) {
 		} else {
 			$html .= '<span class="abh-shelf-noposter">' . esc_html( $title ) . '</span>';
 		}
-		if ( $picks ) {
+		if ( $link !== '' ) {
 			$html .= '</a>';
+		}
+		if ( $picks ) {
 			$html .= $preview;
 		}
 		$html .= '<span class="abh-shelf-wear" aria-hidden="true"></span>';
@@ -4606,6 +4622,12 @@ add_action(
 		echo '#abh-nextup-dock .abh-nextup-dock-posters img,#abh-nextup-dock .abh-nextup-dock-slot{display:block;width:26px;height:39px;margin:0;object-fit:cover;object-position:center;border:1px solid rgba(244,193,90,.55);border-radius:3px;box-shadow:0 1px 3px rgba(0,0,0,.35);background:#0c161c;box-sizing:border-box;flex:0 0 26px;min-width:26px;max-width:26px;}';
 		echo '#abh-nextup-dock.is-empty .abh-nextup-dock-posters{opacity:.9;}';
 		echo '@media screen and (max-width:720px){';
+		echo '#abh-nextup-modal{padding:12px 8px;overflow:visible;}';
+		echo '#abh-nextup-modal .abh-nextup-modal-frame{width:100%;height:calc(100dvh - 24px);max-height:none;overflow:visible;}';
+		echo '#abh-nextup-modal .abh-nextup-modal-card{overflow:visible;height:100%;padding:48px 8px 20px;}';
+		echo '#abh-nextup-modal .abh-nextup-modal-stage{overflow:visible;}';
+		echo '#abh-nextup-modal .abh-shelf.is-modal .abh-shelf-row{gap:28px;padding:12px 8px 100px;}';
+		echo '#abh-nextup-modal .abh-shelf.is-modal .abh-shelf-tape-actions{bottom:-80px;z-index:40;}';
 		echo '#abh-nextup-modal .abh-nextup-modal-close{width:44px;height:44px;top:8px;right:8px;}';
 		echo '#abh-nextup-dock .abh-nextup-dock-open{touch-action:manipulation;min-width:44px;min-height:44px;justify-content:center;}';
 		echo '#abh-nextup-dock .abh-nextup-dock-posters{gap:2px;}';
