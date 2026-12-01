@@ -538,9 +538,9 @@ body.single-movie .post-thumbnail {
   border: 0 !important;
   border-radius: 0 !important;
   padding: 0 86px 0 12px !important;
-  font-size: 14px !important;
-  line-height: 30px !important;
-  height: 30px !important;
+  font-size: 16px !important;
+  line-height: 38px !important;
+  height: 38px !important;
   width: 100% !important;
   color: #2A4657 !important;
   font-weight: 600 !important;
@@ -567,12 +567,13 @@ body.single-movie .post-thumbnail {
   color: #2A4657 !important;
 }
 
-.library-search-submit,
-.abh-movie-search-submit {
-  padding: 0 12px !important;
-  font-size: 12px !important;
-  line-height: 26px !important;
-  height: 26px !important;
+.library-search-submit {
+  padding: 0 !important;
+  font-size: 0 !important;
+  line-height: 0 !important;
+  width: 36px !important;
+  min-width: 36px !important;
+  height: 36px !important;
   border-radius: 999px !important;
   margin: 0 !important;
   box-shadow: none !important;
@@ -841,7 +842,8 @@ body.admin-bar #iot-menu-left {
     width: 100% !important;
     box-sizing: border-box !important;
     margin: 0 !important;
-    padding: 10px 20px !important;
+    padding: 12px 20px !important;
+    min-height: 44px;
     line-height: 140% !important;
     box-shadow: none !important;
     transform: none !important;
@@ -6109,16 +6111,17 @@ body.abh-profile .content-area {
 
   .nav-movie-search input[type="text"],
   .nav-movie-search input[type="search"] {
-    height: 30px !important;
-    font-size: 14px !important;
+    height: 44px !important;
+    font-size: 16px !important;
     padding: 0 86px 0 12px !important;
   }
 
-.nav-movie-search input[type="submit"],
-  .library-search-submit {
-    height: 26px !important;
-    font-size: 12px !important;
-    padding: 0 12px !important;
+.library-search-submit {
+    width: 36px !important;
+    min-width: 36px !important;
+    height: 36px !important;
+    font-size: 0 !important;
+    padding: 0 !important;
   }
 
 .movie-page-title {

@@ -36,10 +36,10 @@ add_action(
 		$css .= '.abh-comment-tools .abh-comment-jump-anchor{flex:1 1 auto;min-width:0}';
 		$css .= '.abh-comment-jump-box,.abh-comment-jump{max-width:100%}';
 		$css .= '.abh-comment-sort{margin-left:0}';
-		$css .= '#abh-comment-sort-dropdown{min-width:0;width:7rem!important;height:36px;padding:0 1.85rem 0 .7rem!important;font-size:13px;line-height:34px}';
+		$css .= '#abh-comment-sort-dropdown{min-width:0;width:7.5rem!important;height:44px;padding:0 1.85rem 0 .7rem!important;font-size:16px;line-height:42px}';
 		$css .= '.abh-comment-sort-control::after{right:8px}';
 		$css .= '}';
-		wp_register_style( 'abh-comment-sort', false, array(), '1.3' );
+		wp_register_style( 'abh-comment-sort', false, array(), '1.4' );
 		wp_enqueue_style( 'abh-comment-sort' );
 		wp_add_inline_style( 'abh-comment-sort', $css );
 

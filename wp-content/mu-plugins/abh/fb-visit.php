@@ -752,7 +752,7 @@ add_action(
 		$css .= '}';
 		$css .= '.abh-guest-log{display:flex;flex-wrap:wrap;align-items:center;gap:.55rem .9rem;width:100%;margin:0}';
 		$css .= '.abh-guest-watched[aria-pressed="true"]{filter:none!important;box-shadow:inset 0 0 0 2px #2A4657!important}';
-		$css .= '.abh-library-notes-link,body.single-movie .abh-library-actions button.abh-library-login.abh-library-notes-link,body.single-movie .abh-library-actions button.abh-library-login.abh-library-notes-link:hover,body.single-movie .abh-library-actions button.abh-library-login.abh-library-notes-link:focus{appearance:none;margin:0;padding:0;border:0;background:none!important;box-shadow:none!important;color:#5c6f7c;font:inherit;font-size:.92rem;font-weight:700;text-decoration:underline;text-underline-offset:3px;cursor:pointer;transform:none}';
+		$css .= '.abh-library-notes-link,body.single-movie .abh-library-actions button.abh-library-login.abh-library-notes-link,body.single-movie .abh-library-actions button.abh-library-login.abh-library-notes-link:hover,body.single-movie .abh-library-actions button.abh-library-login.abh-library-notes-link:focus{appearance:none;margin:0;padding:10px 0;min-height:44px;border:0;background:none!important;box-shadow:none!important;color:#5c6f7c;font:inherit;font-size:.92rem;font-weight:700;text-decoration:underline;text-underline-offset:3px;cursor:pointer;transform:none}';
 		$css .= 'body.single-movie .abh-library-actions button.abh-library-login.abh-library-notes-link:hover,body.single-movie .abh-library-actions button.abh-library-login.abh-library-notes-link:focus{color:#a5874c}';
 		$css .= '.abh-guest-keep{width:100%;margin:0;color:#5c6f7c;font-size:.88rem}';
 		$css .= '.abh-guest-keep[hidden],.abh-guest-keep-copy[hidden],.abh-guest-keep-other[hidden],.abh-guest-clear[hidden]{display:none!important}';
@@ -793,7 +793,7 @@ add_action(
 		$css .= 'html[data-abh-theme="dark"] .abh-comment-verify{background:transparent!important;border-color:transparent!important}';
 		$css .= 'html[data-abh-theme="dark"] .abh-comment-verify-copy,html[data-abh-theme="dark"] body.single-movie #comments #respond .abh-comment-verify-copy,html[data-abh-theme="dark"] body.single-movie .site-content .entry-content .abh-comment-verify-copy{color:#eef4f8!important}';
 		$css .= 'body.abh-is-fbia .abh-google-login,body.abh-is-fbia .abh-login-social,body.abh-is-fbia .abh-comment-login-social,body.abh-is-fbia .abh-login-divider{display:none!important}';
-		wp_register_style( 'abh-fb-visit', false, array(), '2.5' );
+		wp_register_style( 'abh-fb-visit', false, array(), '2.6' );
 		wp_enqueue_style( 'abh-fb-visit' );
 		wp_add_inline_style( 'abh-fb-visit', $css );
 	}

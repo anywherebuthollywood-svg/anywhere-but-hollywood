@@ -7,7 +7,7 @@ Author URI: https://superbthemes.com/
 Template: magazinely
 License: GNU General Public License v3 or later
 License URI: LICENSE
-Version: 2.4
+Version: 2.5
 Tested up to: 6.9
 Requires at least: 4.0
 Requires PHP: 5.3
@@ -1329,6 +1329,8 @@ button.iot-menu-left-open {
 	-ms-overflow-style: none; 
 	overflow: -moz-scrollbars-none;
 	overflow-y: scroll;
+	padding-top: env(safe-area-inset-top, 0px);
+	padding-bottom: env(safe-area-inset-bottom, 0px);
 }
 ul.iot-menu-left-ul,
 .iot-menu-left-ul ul {
@@ -1338,7 +1340,9 @@ ul.iot-menu-left-ul,
 	font-size: 14px;
 	font-weight: bold;
 	color: #fff;
-	padding: 10px 20px;
+	padding: 12px 20px;
+	min-height: 44px;
+	box-sizing: border-box;
 	display: inline-block;
 	float: left;
 	width: 100%;
@@ -1515,7 +1519,7 @@ ul.iot-menu-left-ul,
 	gap: 4px 12px;
 	float: none;
 	width: 100%;
-	padding: 8px 16px 10px;
+	padding: 8px 16px calc(10px + env(safe-area-inset-bottom, 0px));
 	box-sizing: border-box;
 	text-align: center;
 }
@@ -2497,7 +2501,7 @@ input.wpcf7-submit {
 		text-align: center;
 		flex-direction: column;
 		gap: 4px;
-		padding: 8px 16px 10px;
+		padding: 8px 16px calc(10px + env(safe-area-inset-bottom, 0px));
 		font-size: 0.88rem;
 		line-height: 1.4;
 	}
@@ -3283,7 +3287,7 @@ html[data-abh-theme="dark"] .header-account-menu .header-library-menu a:focus {
 		order: 1;
 		width: auto;
 		min-width: 0;
-		min-height: 40px;
+		min-height: 44px;
 	}
 	.header-library-invite-actions {
 		order: 2;
@@ -3309,16 +3313,22 @@ html[data-abh-theme="dark"] .header-account-menu .header-library-menu a:focus {
 	}
 	.header-library-invite-signin,
 	.header-library-invite-signin:visited {
-		font-size: 0.82rem;
+		font-size: 0.88rem;
+		min-height: 44px;
+		display: inline-flex;
+		align-items: center;
 	}
 	.header-library-invite .header-library-invite-action,
 	.header-library-invite .header-library-invite-action:visited {
-		padding: 6px 10px;
-		font-size: 0.78rem;
+		padding: 10px 14px;
+		font-size: 0.88rem;
+		min-height: 44px;
+		box-sizing: border-box;
 	}
 	.header-account-area .header-account-menu {
 		display: flex;
 		height: 44px;
+		min-height: 44px;
 	}
 	.header-account-area .header-account-menu > .abh-browse-menu,
 	.header-account-area .header-account-menu summary {
@@ -3334,8 +3344,8 @@ html[data-abh-theme="dark"] .header-account-menu .header-library-menu a:focus {
 		display: none;
 	}
 	.header-library-invite .abh-movie-search-box {
-		height: 40px;
-		min-height: 40px;
+		height: 44px;
+		min-height: 44px;
 		flex-wrap: nowrap;
 		gap: 0;
 	}
@@ -3380,8 +3390,8 @@ html[data-abh-theme="dark"] .header-account-menu .header-library-menu a:focus {
 	}
 	#site-navigation span.dashicons.dashicons-menu {
 		padding: 0;
-		width: 30px;
-		height: 30px;
+		width: 44px;
+		height: 44px;
 		display: flex;
 		align-items: center;
 		justify-content: center;
@@ -3403,9 +3413,11 @@ html[data-abh-theme="dark"] .header-account-menu .header-library-menu a:focus {
 	position: sticky;
 	top: 0;
 	z-index: 500;
+	padding-top: env(safe-area-inset-top, 0px);
 }
 .admin-bar .navigation-outer-wrapper {
 	top: 32px;
+	padding-top: env(safe-area-inset-top, 0px);
 }
 @media screen and (max-width: 782px) {
 	.admin-bar .navigation-outer-wrapper {
@@ -3586,9 +3598,9 @@ html[data-abh-theme="dark"] .header-library-invite .abh-browse-menu a:focus {
 	}
 	.header-library-invite .iot-menu-left-open {
 		order: 0;
-		flex: 0 0 36px;
-		width: 36px;
-		height: 36px;
+		flex: 0 0 44px;
+		width: 44px;
+		height: 44px;
 		margin: 0;
 		padding: 0;
 		display: flex;
@@ -3617,5 +3629,25 @@ html[data-abh-theme="dark"] .header-library-invite .abh-browse-menu a:focus {
 		flex: 1 1 auto;
 		width: 100%;
 		max-width: none;
+	}
+}
+@media screen and (max-width: 480px) {
+	.header-library-invite {
+		flex-wrap: wrap;
+		row-gap: 8px;
+	}
+	.header-library-invite-search {
+		flex: 1 1 8rem;
+		min-width: 8rem;
+	}
+}
+@media screen and (max-width: 768px) {
+	html, body {
+		overflow-x: clip;
+	}
+	input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="hidden"]):not([type="submit"]):not([type="button"]):not([type="image"]):not([type="reset"]):not([type="file"]),
+	select,
+	textarea {
+		font-size: 16px !important;
 	}
 }

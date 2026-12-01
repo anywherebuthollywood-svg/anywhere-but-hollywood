@@ -6560,14 +6560,12 @@ function abh_taste_style() {
 	$css    .= '.abh-taste-trailer svg{display:block;width:22px;height:22px;margin-left:2px;}';
 	$css    .= '.abh-taste-tile.is-picks-peek .abh-taste-trailer,.abh-taste-tile:focus-within .abh-taste-trailer{display:flex;}';
 	$css    .= '@media (hover:hover) and (pointer:fine){.abh-taste-tile:hover .abh-taste-trailer{display:flex;}}';
-	$css    .= '@media (hover:none){.abh-taste-trailer{display:flex;}}';
 	$css    .= '.abh-taste-trailer:hover,.abh-taste-trailer:focus-visible{background:#F4C15A;color:#1a2a35;transform:translate(-50%,-50%) scale(1.08);outline:none;}';
 	$css    .= '.abh-taste-trailer:focus-visible{outline:2px solid #F4C15A;outline-offset:2px;}';
 	$css    .= '.abh-taste-listing-cue{appearance:none;-webkit-appearance:none;position:absolute;top:6px;right:6px;z-index:8;display:none;align-items:center;justify-content:center;box-sizing:border-box;min-width:26px;height:26px;margin:0;padding:0 6px 3px;border:0;border-radius:8px;background:rgba(11,22,32,.62);-webkit-backdrop-filter:blur(8px) saturate(1.15);backdrop-filter:blur(8px) saturate(1.15);box-shadow:0 4px 12px rgba(0,0,0,.35);color:#e8eff4;font:inherit;font-size:1.35rem;font-weight:700;line-height:1;letter-spacing:.08em;text-decoration:none;text-shadow:none;cursor:pointer;transition:color .2s;}';
 	$css    .= '.abh-taste-listing-cue span{color:inherit;}';
 	$css    .= '.abh-taste-tile.is-picks-peek .abh-taste-listing-cue,.abh-taste-tile:focus-within .abh-taste-listing-cue{display:flex;}';
 	$css    .= '@media (hover:hover) and (pointer:fine){.abh-taste-tile:hover .abh-taste-listing-cue{display:flex;}}';
-	$css    .= '@media (hover:none){.abh-taste-listing-cue{display:flex;}}';
 	$css    .= '.abh-taste-listing-cue:hover,.abh-taste-listing-cue:focus,.abh-taste-listing-cue:focus-visible,.abh-taste-listing-cue:active,.abh-taste-tile.is-syn-open .abh-taste-listing-cue{color:#F4C15A;outline:none;}';
 	$css    .= '.abh-taste-photos svg{display:block;width:14px;height:14px;}';
 	$css    .= '.abh-taste-tile .poster-link .abh-syn-preview,#abh-picks-modal .abh-taste-tile .abh-syn-preview{display:flex!important;}';
@@ -6625,7 +6623,6 @@ function abh_taste_style() {
 	$css .= '.abh-taste-tile .abh-icon-btn.abh-taste-photos{position:absolute;top:6px;left:6px;z-index:7;display:none;width:28px;height:28px;min-width:28px;transform:none;}';
 	$css .= '.abh-taste-tile.is-picks-peek .abh-icon-btn.abh-taste-photos,.abh-taste-tile:focus-within .abh-icon-btn.abh-taste-photos{display:inline-flex;}';
 	$css .= '@media (hover:hover) and (pointer:fine){.abh-taste-tile:hover .abh-icon-btn.abh-taste-photos{display:inline-flex;}}';
-	$css .= '@media (hover:none){.abh-taste-tile .abh-icon-btn.abh-taste-photos{display:inline-flex;}}';
 	$css .= '.abh-taste-tile .abh-icon-btn.abh-taste-photos:hover,.abh-taste-tile .abh-icon-btn.abh-taste-photos:focus-visible{transform:scale(1.08);}';
 	return '<style id="abh-taste-css">' . $css . '</style>';
 }
@@ -7547,12 +7544,12 @@ add_action(
 		}
 		echo $row_css; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
 		?>
-<style id="abh-picks-modal-css" data-abh-picks-skin="6">
+<style id="abh-picks-modal-css" data-abh-picks-skin="7">
 #abh-picks-modal{--abh-picks-chrome:116px;--abh-picks-gutter:16px;--abh-picks-gutter-right:16px;position:fixed;inset:0;z-index:100090;display:flex;align-items:flex-start;justify-content:flex-start;padding:var(--abh-picks-chrome) var(--abh-picks-gutter-right) 24px var(--abh-picks-gutter);background:rgba(6,12,16,.84);overflow:auto;box-sizing:border-box;}
 #abh-picks-modal[hidden]{display:none!important;}
 #abh-picks-modal .abh-picks-modal-card{position:relative;overflow:visible;display:flex;flex-direction:column;justify-content:flex-start;box-sizing:border-box;width:100%;height:auto;max-height:none;min-height:0;margin:0;padding:0 0 48px;border:0;border-radius:0;background:transparent;box-shadow:none;}
 #abh-picks-modal .abh-picks-modal-card:focus,#abh-picks-modal .abh-picks-modal-card:focus-visible{outline:none;}
-#abh-picks-modal .abh-picks-modal-close{appearance:none;-webkit-appearance:none;position:absolute;top:0;right:8px;z-index:40;display:inline-flex;align-items:center;justify-content:center;width:36px;height:36px;margin:0;padding:0;border:0;border-radius:999px;background:rgba(30,48,60,.88);color:#e8eff4;font-size:0;line-height:0;cursor:pointer;overflow:hidden;transition:background .2s,color .2s;}
+#abh-picks-modal .abh-picks-modal-close{appearance:none;-webkit-appearance:none;position:absolute;top:0;right:0;z-index:40;display:inline-flex;align-items:center;justify-content:center;width:36px;height:36px;margin:0;padding:0;border:0;border-radius:999px;background:rgba(30,48,60,.88);color:#e8eff4;font-size:0;line-height:0;cursor:pointer;overflow:hidden;transition:background .2s,color .2s;}
 #abh-picks-modal .abh-picks-modal-close svg{display:block;width:16px;height:16px;}
 #abh-picks-modal .abh-picks-modal-close::before,#abh-picks-modal .abh-picks-modal-close::after{content:none!important;display:none!important;}
 #abh-picks-modal .abh-picks-modal-close:hover,#abh-picks-modal .abh-picks-modal-close:focus-visible{background:#F4C15A;color:#1a2a35;outline:none;}
@@ -7586,7 +7583,8 @@ add_action(
 #abh-picks-modal .abh-picks-modal-stage{flex:1 1 auto;min-height:0;display:flex;flex-direction:column;justify-content:center;overflow:visible;}
 #abh-picks-modal .abh-taste{margin:0;width:100%;}
 #abh-picks-modal .abh-shelf.is-picks{--abh-vhs-w:268px;--abh-vhs-h:402px;--abh-picks-top:12px;--abh-picks-btn:52px;--abh-picks-btn-gap:6px;--abh-picks-bump-pad-x:6px;--abh-picks-bump-pad:4px;width:100%;margin:0;padding:0;background:none;}
-#abh-picks-modal .abh-shelf.is-picks > .abh-library-loop-head{margin:0;padding-top:0;background:#060c10;position:relative;z-index:2;}
+#abh-picks-modal .abh-shelf.is-picks > .abh-library-loop-head{width:100%;max-width:100%;margin:0;padding:0 40px 10px 0;box-sizing:border-box;background:transparent;position:relative;z-index:2;}
+#abh-picks-modal .abh-shelf.is-picks > .abh-library-loop-head .abh-library-loop-nav{max-width:100%;}
 #abh-picks-modal .abh-taste-head{display:none;}
 body.abh-picks-modal-open{overflow:hidden;}
 body.abh-picks-modal-open .abh-top-bar{position:relative;z-index:100100;}
@@ -8364,6 +8362,23 @@ body.abh-picks-modal-open .navigation-outer-wrapper{z-index:100100;}
       }).catch(function () { savePick.disabled = false; });
     });
   }
+  function pageLoopHead() {
+    var heads = document.querySelectorAll(".abh-library-loop-head");
+    var i;
+    for (i = 0; i < heads.length; i++) {
+      if (modal.contains(heads[i])) continue;
+      if (heads[i].closest(".abh-front-featured, .abh-home-recent-stack, .abh-home-recent-saw, .abh-home-services, .abh-home-pinboard")) continue;
+      return heads[i];
+    }
+    return null;
+  }
+  function loopHeadBox(head) {
+    if (!head) return null;
+    var hr = head.getBoundingClientRect();
+    var first = head.querySelector(".abh-library-loop-nav a, .abh-loop-nav-picks");
+    var left = first ? first.getBoundingClientRect().left : hr.left;
+    return { top: hr.top, left: left, width: hr.right - left };
+  }
   function pinChrome() {
     var vw = document.documentElement.clientWidth || window.innerWidth;
     var top = 0;
@@ -8372,37 +8387,22 @@ body.abh-picks-modal-open .navigation-outer-wrapper{z-index:100100;}
     var shelf = document.querySelector("main .abh-shelf.is-home.is-picks");
     var spacer = document.querySelector(".abh-picks-home-slot");
     var primary = document.querySelector("#primary") || document.querySelector("main");
-    var box = null;
-    if (shelf && !modal.contains(shelf)) {
-      box = shelf.getBoundingClientRect();
-    } else if (spacer) {
+    var box = loopHeadBox(pageLoopHead());
+    if (!box && shelf && !modal.contains(shelf)) {
+      box = loopHeadBox(shelf.querySelector(".abh-library-loop-head")) || shelf.getBoundingClientRect();
+    } else if (!box && spacer) {
       box = spacer.getBoundingClientRect();
-    } else {
-      var heads = document.querySelectorAll(".abh-library-loop-head");
-      var head = null;
-      var i;
-      for (i = 0; i < heads.length; i++) {
-        if (modal.contains(heads[i])) continue;
-        if (heads[i].closest(".abh-front-featured, .abh-home-recent-stack, .abh-home-recent-saw, .abh-home-services, .abh-home-pinboard")) continue;
-        head = heads[i];
-        break;
-      }
-      if (head) {
-        var hr = head.getBoundingClientRect();
-        var pr = (primary || head).getBoundingClientRect();
-        box = { top: hr.top, left: pr.left, width: pr.width };
-      } else if (primary) {
-        var pr2 = primary.getBoundingClientRect();
-        var pad = parseFloat(window.getComputedStyle(primary).paddingTop) || 0;
-        box = { top: pr2.top + pad, left: pr2.left, width: pr2.width };
-      } else {
-        var bar = document.querySelector(".abh-top-bar");
-        var nav = document.querySelector(".navigation-outer-wrapper");
-        var bottom = 0;
-        if (bar) bottom = Math.max(bottom, bar.getBoundingClientRect().bottom);
-        if (nav) bottom = Math.max(bottom, nav.getBoundingClientRect().bottom);
-        box = { top: bottom + 18, left: left, width: width };
-      }
+    } else if (!box && primary) {
+      var pr2 = primary.getBoundingClientRect();
+      var pad = parseFloat(window.getComputedStyle(primary).paddingTop) || 0;
+      box = { top: pr2.top + pad, left: pr2.left, width: pr2.width };
+    } else if (!box) {
+      var bar = document.querySelector(".abh-top-bar");
+      var nav = document.querySelector(".navigation-outer-wrapper");
+      var bottom = 0;
+      if (bar) bottom = Math.max(bottom, bar.getBoundingClientRect().bottom);
+      if (nav) bottom = Math.max(bottom, nav.getBoundingClientRect().bottom);
+      box = { top: bottom + 18, left: left, width: width };
     }
     top = Math.max(0, Math.round(box.top));
     left = Math.max(0, Math.round(box.left));
@@ -8410,6 +8410,8 @@ body.abh-picks-modal-open .navigation-outer-wrapper{z-index:100100;}
     modal.style.setProperty("--abh-picks-chrome", top + "px");
     modal.style.setProperty("--abh-picks-gutter", left + "px");
     modal.style.setProperty("--abh-picks-gutter-right", Math.max(0, vw - left - width) + "px");
+    var modalNav = modal.querySelector(".abh-library-loop-nav");
+    if (modalNav) modalNav.scrollLeft = 0;
   }
   function open(force) {
     modal.hidden = false;
@@ -8637,12 +8639,48 @@ body.abh-picks-modal-open .navigation-outer-wrapper{z-index:100100;}
     Array.prototype.forEach.call(document.querySelectorAll(".abh-shelf-box.is-shelf-peek"), function (el) {
       if (el !== except) el.classList.remove("is-shelf-peek");
     });
+    Array.prototype.forEach.call(document.querySelectorAll(".is-poster-peek"), function (el) {
+      if (el !== except) el.classList.remove("is-poster-peek");
+    });
+  }
+  function closest(el, sel) {
+    while (el && el.nodeType !== 1) el = el.parentElement || el.parentNode;
+    if (!el) return null;
+    try {
+      if (el.closest) return el.closest(sel);
+    } catch (err) {}
+    while (el && el.nodeType === 1) {
+      if (el.matches && el.matches(sel)) return el;
+      el = el.parentElement;
+    }
+    return null;
+  }
+  function eventPath(e) {
+    if (e && typeof e.composedPath === "function") {
+      try { return e.composedPath(); } catch (err) {}
+    }
+    var path = [];
+    var el = e && e.target;
+    while (el) {
+      path.push(el);
+      el = el.parentElement || el.parentNode;
+      if (el && el.nodeType !== 1) el = el.parentElement;
+    }
+    return path;
+  }
+  function pathHas(e, sel) {
+    return eventPath(e).some(function (n) {
+      return n && n.nodeType === 1 && n.matches && n.matches(sel);
+    });
+  }
+  function isPeekControl(e) {
+    return pathHas(e, ".abh-taste-actions, .abh-shelf-tape-actions, .abh-taste-trailer, .abh-taste-photos, .abh-taste-listing-cue, .abh-taste-avail, .abh-conjure-nextup, .abh-conjure-someday, .abh-conjure-tile-pills, .abh-icon-btn");
   }
   document.addEventListener("click", function (e) {
-    var cue = e.target.closest(".abh-taste-listing-cue");
+    var cue = closest(e.target, ".abh-taste-listing-cue");
     if (!cue || e.button || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
     if (cue.tagName === "A" && cue.getAttribute("href")) return;
-    var pick = cue.closest(".abh-shelf-pick, .abh-taste-tile");
+    var pick = closest(cue, ".abh-shelf-pick, .abh-taste-tile");
     var link = pick && pick.querySelector("a.abh-shelf-cover-link, a.poster-link, a.abh-taste-name");
     if (!link || !link.href) return;
     e.preventDefault();
@@ -8651,13 +8689,13 @@ body.abh-picks-modal-open .navigation-outer-wrapper{z-index:100100;}
   }, true);
   document.addEventListener("click", function (e) {
     if (!coarse() || e.button || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
-    var tile = e.target.closest(".abh-taste-tile");
-    var box = e.target.closest(".abh-shelf-box");
+    var tile = closest(e.target, ".abh-taste-tile");
+    var box = closest(e.target, ".abh-shelf-box");
     if (tile) {
-      if (e.target.closest(".abh-taste-actions, .abh-taste-trailer, .abh-taste-photos, .abh-taste-listing-cue")) {
+      if (isPeekControl(e)) {
         return;
       }
-      if (e.target.closest("a.abh-taste-name")) return;
+      if (closest(e.target, "a.abh-taste-name")) return;
       if (tile.classList.contains("is-picks-prev") || tile.classList.contains("is-picks-next") || tile.classList.contains("is-picks-far-prev") || tile.classList.contains("is-picks-far-next")) {
         return;
       }
@@ -8669,8 +8707,9 @@ body.abh-picks-modal-open .navigation-outer-wrapper{z-index:100100;}
       }
       return;
     }
-    if (box && !box.closest(".abh-shelf.is-header")) {
-      var pick = box.closest(".abh-shelf-pick");
+    if (box && !closest(box, ".abh-shelf.is-header")) {
+      if (isPeekControl(e)) return;
+      var pick = closest(box, ".abh-shelf-pick");
       if (pick && (pick.classList.contains("is-picks-prev") || pick.classList.contains("is-picks-next") || pick.classList.contains("is-picks-far-prev") || pick.classList.contains("is-picks-far-next"))) {
         return;
       }
@@ -8679,6 +8718,18 @@ body.abh-picks-modal-open .navigation-outer-wrapper{z-index:100100;}
         e.stopPropagation();
         clearPeek(box);
         box.classList.add("is-shelf-peek");
+      }
+      return;
+    }
+    var poster = closest(e.target, ".movie-tile, .abh-home-recent-cell.has-hover-actions, .abh-front-writeup-media-wrap.has-hover-actions");
+    if (poster && poster.querySelector(".abh-taste-actions, .abh-taste-trailer, .abh-taste-listing-cue")) {
+      if (isPeekControl(e)) return;
+      if (closest(e.target, "a.abh-library-tile-title")) return;
+      if (!poster.classList.contains("is-poster-peek")) {
+        e.preventDefault();
+        e.stopPropagation();
+        clearPeek(poster);
+        poster.classList.add("is-poster-peek");
       }
       return;
     }

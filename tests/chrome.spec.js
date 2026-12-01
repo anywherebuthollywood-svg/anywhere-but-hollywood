@@ -301,6 +301,38 @@ test.describe('header chrome as a member', { tag: '@local' }, () => {
 
     await nextUpDock.locator('.abh-nextup-dock-open').click();
     await expect(page.locator('#abh-nextup-modal')).toBeVisible();
+    const nextUpLayout = await page.evaluate(() => {
+      const overlay = document.getElementById('abh-nextup-modal');
+      const card = overlay && overlay.querySelector('.abh-nextup-modal-card');
+      const tapes = overlay ? Array.from(overlay.querySelectorAll('.abh-shelf-box')) : [];
+      if (!overlay || !card) return null;
+      const overlayBox = overlay.getBoundingClientRect();
+      const cardBox = card.getBoundingClientRect();
+      return {
+        overlay: overlayBox.height,
+        overlayWidth: overlayBox.width,
+        card: cardBox.height,
+        cardWidth: cardBox.width,
+        tapes: tapes.map((el) => {
+          const box = el.getBoundingClientRect();
+          return { x: box.x, y: box.y, width: box.width, height: box.height };
+        }),
+      };
+    });
+    expect(nextUpLayout).toBeTruthy();
+    if ((page.viewportSize() || {}).width <= 720) {
+      expect(nextUpLayout.cardWidth).toBeGreaterThan(nextUpLayout.overlayWidth - 48);
+    }
+    nextUpLayout.tapes.forEach((tape) => {
+      expect(tape.height).toBeGreaterThan(80);
+      expect(tape.height).toBeGreaterThan(tape.width * 0.8);
+    });
+    if (nextUpLayout.tapes.length >= 2) {
+      expect(nextUpLayout.tapes[1].y).toBeGreaterThan(nextUpLayout.tapes[0].y + nextUpLayout.tapes[0].height - 8);
+      expect(Math.abs(nextUpLayout.tapes[1].x - nextUpLayout.tapes[0].x)).toBeLessThan(24);
+    } else {
+      expect(nextUpLayout.card).toBeLessThan(nextUpLayout.overlay - 24);
+    }
     await page.keyboard.press('Escape');
     await expect(page.locator('#abh-nextup-modal')).toBeHidden();
 

@@ -975,7 +975,7 @@ add_action(
 		$css .= 'body.single-movie #comments #respond .abh-composer-avatar{display:block;width:36px;height:36px;overflow:hidden;border-radius:50%}';
 		$css .= 'body.single-movie .comments-area #respond img.avatar,body.single-movie #comments #respond .abh-composer-avatar img.avatar{position:static!important;left:auto!important;top:auto!important;float:none!important;display:block!important;width:36px!important;height:36px!important;margin:0!important;border-radius:50%}';
 		$css .= 'body.single-movie #comments #respond .comment-form-comment{grid-column:2;grid-row:1;margin:0!important;padding:0!important;width:auto!important;float:none!important}';
-		$css .= 'body.single-movie #comments #respond textarea,body.single-movie #comments #respond #comment{display:block;width:100%!important;max-width:100%;min-height:76px!important;height:auto!important;margin:0;padding:10px 12px!important;border:1px solid #d5dee3!important;border-radius:12px!important;background:#fff!important;color:#2A4657;font:inherit;line-height:1.45;box-shadow:none!important;outline:none!important;resize:vertical}';
+		$css .= 'body.single-movie #comments #respond textarea,body.single-movie #comments #respond #comment{display:block;width:100%!important;max-width:100%;min-height:76px!important;height:auto!important;margin:0;padding:10px 12px!important;border:1px solid #d5dee3!important;border-radius:12px!important;background:#fff!important;color:#2A4657;font:inherit;font-size:16px;line-height:1.45;box-shadow:none!important;outline:none!important;resize:vertical}';
 		$css .= 'body.single-movie #comments #respond textarea:focus,body.single-movie #comments #respond #comment:focus{outline:none!important;border-color:#a5874c!important;box-shadow:0 0 0 3px rgba(165,135,76,.22)!important}';
 		$css .= 'body.single-movie #comments #respond .form-submit{grid-column:2;grid-row:2;display:flex;align-items:center;justify-content:flex-end;gap:8px;margin:0!important;padding:0!important;width:auto!important;text-align:right}';
 		$css .= 'body.single-movie #comments #respond input[type="submit"]{appearance:none;-webkit-appearance:none;display:inline-block;margin:0;padding:8px 18px!important;border:1px solid #b67818!important;border-radius:999px!important;background:linear-gradient(180deg,#F4C15A 0%,#D48B1F 100%)!important;color:#2A4657!important;font-size:.9rem!important;font-weight:700;line-height:1.2;cursor:pointer;box-shadow:0 1px 3px rgba(0,0,0,.25);transform:none;transition:background .25s ease,border-color .25s ease,box-shadow .25s ease,transform .25s ease}';
@@ -997,7 +997,7 @@ add_action(
 		$css .= 'body.single-movie .comment-list .comment-metadata,body.single-movie .comments-area .comment-metadata{display:block!important;margin:.15rem 0 0!important}';
 		$css .= 'body.single-movie .comment-list .comment-metadata time,body.single-movie .comments-area .comment-metadata time{font-size:.72rem!important}';
 		$css .= '}';
-		wp_register_style( 'abh-comment-jump', false, array(), '2.2' );
+		wp_register_style( 'abh-comment-jump', false, array(), '2.3' );
 		wp_enqueue_style( 'abh-comment-jump' );
 		wp_add_inline_style( 'abh-comment-jump', $css );
 

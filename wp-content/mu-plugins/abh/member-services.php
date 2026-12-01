@@ -498,7 +498,7 @@ add_action(
 		$css .= '.abh-my-services-lede{margin:0;font-size:.82rem;line-height:1.45;color:#9fb2bd;}';
 		$css .= '.abh-my-services-status{min-height:1.1em;margin:0 0 .55rem;font-size:.72rem;color:#F4C15A;}';
 		$css .= '.abh-my-services-search{display:block;margin:0 0 .9rem;}';
-		$css .= '.abh-my-services input.abh-my-services-q{width:100%;max-width:100%;box-sizing:border-box;height:40px;margin:0;padding:0 1rem;border:1px solid #3d5563!important;border-radius:999px!important;background:#162129!important;color:#eef4f8!important;font:inherit;font-size:.85rem;font-weight:500;line-height:38px;box-shadow:none!important;appearance:none;-webkit-appearance:none;}';
+		$css .= '.abh-my-services input.abh-my-services-q{width:100%;max-width:100%;box-sizing:border-box;height:44px;margin:0;padding:0 1rem;border:1px solid #3d5563!important;border-radius:999px!important;background:#162129!important;color:#eef4f8!important;font:inherit;font-size:16px;font-weight:500;line-height:42px;box-shadow:none!important;appearance:none;-webkit-appearance:none;}';
 		$css .= '.abh-my-services input.abh-my-services-q::placeholder{color:#8aa0ac!important;opacity:1;}';
 		$css .= '.abh-my-services input.abh-my-services-q:hover,.abh-my-services input.abh-my-services-q:focus,.abh-my-services input.abh-my-services-q:focus-visible{outline:none!important;border-color:#F4C15A!important;background:#162129!important;color:#eef4f8!important;box-shadow:none!important;}';
 		$css .= '.abh-my-services input.abh-my-services-q::-webkit-search-decoration,.abh-my-services input.abh-my-services-q::-webkit-search-cancel-button{-webkit-appearance:none;}';
@@ -517,7 +517,7 @@ add_action(
 		$css .= '.abh-my-services-logo{display:block;width:22px;height:22px;flex:0 0 22px;border-radius:5px;object-fit:cover;background:#0c151c;}';
 		$css .= '.abh-stack-streams-lede a.abh-stack-streams-yours{color:#F4C15A;text-decoration:underline;text-underline-offset:2px;margin-left:.35rem;white-space:nowrap;}';
 		$css .= '.abh-stack-streams-lede a.abh-stack-streams-yours:hover,.abh-stack-streams-lede a.abh-stack-streams-yours:focus{color:#fff;}';
-		wp_register_style( 'abh-member-services', false, array(), '5' );
+		wp_register_style( 'abh-member-services', false, array(), '6' );
 		wp_enqueue_style( 'abh-member-services' );
 		wp_add_inline_style( 'abh-member-services', $css );
 
