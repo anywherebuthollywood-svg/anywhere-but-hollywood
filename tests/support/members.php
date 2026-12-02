@@ -57,6 +57,9 @@ function abh_test_cleanup_member( $user_id ) {
 	if ( function_exists( 'abh_follow_bust' ) ) {
 		abh_follow_bust( $user_id );
 	}
+	if ( function_exists( 'abh_social_search_table' ) ) {
+		$wpdb->delete( abh_social_search_table(), array( 'user_id' => $user_id ), array( '%d' ) );
+	}
 	delete_user_meta( $user_id, 'abh_profile_public' );
 	delete_user_meta( $user_id, 'abh_show_pinboard' );
 	delete_user_meta( $user_id, 'abh_show_activity' );
@@ -89,6 +92,96 @@ if ( $action === 'reset' ) {
 		abh_test_cleanup_member( $user_id );
 	}
 	echo "\nABH_JSON:" . wp_json_encode( array( 'ok' => true ) ) . "\n";
+	return;
+}
+
+if ( $action === 'also-off' ) {
+	update_option( 'abh_social_also_enabled', '0', true );
+	echo "\nABH_JSON:" . wp_json_encode( array( 'ok' => true ) ) . "\n";
+	return;
+}
+
+if ( $action === 'also-seed' ) {
+	$other = abh_test_member_by_login( 'abhplay2' );
+	if ( $other < 1 ) {
+		echo "\nABH_JSON:" . wp_json_encode( array( 'error' => 'No member abhplay2' ) ) . "\n";
+		return;
+	}
+	$q = new WP_Query(
+		array(
+			'post_type'              => 'movie',
+			'post_status'            => 'publish',
+			'posts_per_page'         => 1,
+			'ignore_sticky_posts'    => true,
+			'no_found_rows'          => true,
+			'orderby'                => 'date',
+			'order'                  => 'DESC',
+			'abh_featured_writeups'  => true,
+		)
+	);
+	$post = $q->have_posts() ? $q->posts[0] : null;
+	if ( ! $post ) {
+		$q = new WP_Query(
+			array(
+				'post_type'           => 'movie',
+				'post_status'         => 'publish',
+				'posts_per_page'      => 1,
+				'ignore_sticky_posts' => true,
+				'no_found_rows'       => true,
+			)
+		);
+		$post = $q->have_posts() ? $q->posts[0] : null;
+	}
+	if ( ! $post ) {
+		echo "\nABH_JSON:" . wp_json_encode( array( 'error' => 'No movie' ) ) . "\n";
+		return;
+	}
+	$movie_id = (int) $post->ID;
+	$tmdb     = function_exists( 'abh_tmdb_id_from_movie' ) ? (string) (int) abh_tmdb_id_from_movie( $movie_id ) : '';
+	if ( $tmdb === '0' ) {
+		$tmdb = '';
+	}
+	$title = function_exists( 'abh_movie_listing_title' ) ? abh_movie_listing_title( $movie_id ) : get_the_title( $movie_id );
+	update_option( 'abh_social_also_enabled', '1', true );
+	if ( function_exists( 'abh_social_log_search' ) ) {
+		abh_social_log_search( $other, $movie_id, $tmdb );
+	}
+	if ( $tmdb !== '' && function_exists( 'abh_library_save' ) ) {
+		$saved = abh_library_save(
+			$other,
+			array(
+				'tmdb_id'       => $tmdb,
+				'movie_post_id' => $movie_id,
+				'watched'       => 1,
+				'loved'         => 1,
+			)
+		);
+		if ( is_wp_error( $saved ) ) {
+			echo "\nABH_JSON:" . wp_json_encode( array( 'error' => $saved->get_error_message() ) ) . "\n";
+			return;
+		}
+	}
+	$comment_id = wp_insert_comment(
+		array(
+			'comment_post_ID'  => $movie_id,
+			'comment_content'  => 'Playwright also discussed this film.',
+			'comment_approved' => 1,
+			'user_id'          => $other,
+			'comment_author'   => 'Play Other',
+		)
+	);
+	echo "\nABH_JSON:" . wp_json_encode(
+		array(
+			'ok'      => true,
+			'movie'   => $movie_id,
+			'tmdb'    => $tmdb,
+			'title'   => $title,
+			'url'     => get_permalink( $movie_id ),
+			'who'     => 'Play Other',
+			'profile' => function_exists( 'abh_profile_url' ) ? abh_profile_url( $other ) : '',
+			'comment' => (int) $comment_id,
+		)
+	) . "\n";
 	return;
 }
 

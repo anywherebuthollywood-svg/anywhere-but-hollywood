@@ -100,14 +100,15 @@ function abh_movie_share_icon_more() {
 }
 
 /**
- * Share targets for a movie page. Instagram has no web share URL, so it copies the link.
+ * Share targets for a public URL. Instagram has no web share URL, so it copies the link.
  *
- * @param int $movie_id Movie post ID.
+ * @param string $url  Absolute public URL.
+ * @param string $text Share title.
  * @return array<int,array<string,string>>
  */
-function abh_movie_share_buttons( $movie_id = 0 ) {
-	$url  = abh_movie_share_url( $movie_id );
-	$text = abh_movie_share_text( $movie_id );
+function abh_share_buttons( $url, $text = '' ) {
+	$url  = is_string( $url ) ? trim( $url ) : '';
+	$text = is_string( $text ) ? trim( $text ) : '';
 	if ( $url === '' ) {
 		return array();
 	}
@@ -171,25 +172,127 @@ function abh_movie_share_buttons( $movie_id = 0 ) {
 }
 
 /**
+ * Share targets for a movie page.
+ *
  * @param int $movie_id Movie post ID.
+ * @return array<int,array<string,string>>
+ */
+function abh_movie_share_buttons( $movie_id = 0 ) {
+	return abh_share_buttons( abh_movie_share_url( $movie_id ), abh_movie_share_text( $movie_id ) );
+}
+
+/**
+ * @param WP_User|int|null $user Profile owner.
  * @return string
  */
-function abh_movie_share_markup( $movie_id = 0 ) {
-	$movie_id = (int) $movie_id;
-	if ( $movie_id < 1 ) {
-		$movie_id = (int) get_the_ID();
+function abh_pinboard_share_url( $user = null ) {
+	if ( is_numeric( $user ) ) {
+		$user = get_userdata( (int) $user );
 	}
-	$buttons = abh_movie_share_buttons( $movie_id );
+	if ( ! ( $user instanceof WP_User ) || ! $user->exists() ) {
+		$user = wp_get_current_user();
+	}
+	if ( ! ( $user instanceof WP_User ) || ! $user->exists() || ! function_exists( 'abh_profile_url' ) ) {
+		return '';
+	}
+	$url = abh_profile_url( $user );
+	if ( function_exists( 'abh_public_url' ) ) {
+		$live = abh_public_url( $url );
+		if ( $live !== '' ) {
+			return $live;
+		}
+	}
+	return is_string( $url ) ? $url : '';
+}
+
+/**
+ * @param WP_User|int|null $user Profile owner.
+ * @return string
+ */
+function abh_pinboard_share_text( $user = null ) {
+	if ( is_numeric( $user ) ) {
+		$user = get_userdata( (int) $user );
+	}
+	if ( ! ( $user instanceof WP_User ) || ! $user->exists() ) {
+		$user = wp_get_current_user();
+	}
+	if ( ! ( $user instanceof WP_User ) || ! $user->exists() ) {
+		return __( 'Pinboard on Anywhere But Hollywood', 'abh' );
+	}
+	$name = trim( (string) $user->display_name );
+	if ( $name === '' ) {
+		$name = (string) $user->user_nicename;
+	}
+	return sprintf(
+		/* translators: %s: member display name */
+		__( "%s's pinboard on Anywhere But Hollywood", 'abh' ),
+		$name
+	);
+}
+
+/**
+ * First placed pin image for Open Graph (stills first, they unfurl landscape).
+ *
+ * @param WP_User|int|null $user Profile owner.
+ * @return string
+ */
+function abh_pinboard_share_image( $user = null ) {
+	if ( is_numeric( $user ) ) {
+		$user = get_userdata( (int) $user );
+	}
+	if ( ! ( $user instanceof WP_User ) || ! $user->exists() || ! function_exists( 'abh_profile_collage_for_user' ) ) {
+		return '';
+	}
+	$poster = '';
+	$pins   = abh_profile_collage_for_user( $user->ID, false );
+	if ( function_exists( 'abh_profile_collage_resolve' ) ) {
+		$pins = abh_profile_collage_resolve( $user->ID, $pins );
+	}
+	foreach ( (array) $pins as $pin ) {
+		if ( ! is_array( $pin ) || empty( $pin['placed'] ) ) {
+			continue;
+		}
+		$src = isset( $pin['src'] ) ? (string) $pin['src'] : '';
+		if ( $src === '' ) {
+			continue;
+		}
+		if ( function_exists( 'abh_public_url' ) ) {
+			$live = abh_public_url( $src );
+			if ( $live !== '' ) {
+				$src = $live;
+			}
+		}
+		if ( isset( $pin['kind'] ) && $pin['kind'] === 'still' ) {
+			return $src;
+		}
+		if ( $poster === '' ) {
+			$poster = $src;
+		}
+	}
+	return $poster;
+}
+
+/**
+ * @param string $url     Absolute public URL.
+ * @param string $text    Share title.
+ * @param string $heading Screen-reader label.
+ * @return string
+ */
+function abh_share_markup( $url, $text = '', $heading = '' ) {
+	$url  = is_string( $url ) ? trim( $url ) : '';
+	$text = is_string( $text ) ? trim( $text ) : '';
+	$buttons = abh_share_buttons( $url, $text );
 	if ( ! $buttons ) {
 		return '';
 	}
-	$url  = abh_movie_share_url( $movie_id );
-	$text = abh_movie_share_text( $movie_id );
+	if ( $heading === '' ) {
+		$heading = __( 'Share this film', 'abh' );
+	}
 	$html  = '<details class="abh-movie-share" data-abh-share data-abh-share-url="' . esc_attr( $url ) . '" data-abh-share-text="' . esc_attr( $text ) . '">';
 	$html .= '<summary class="abh-movie-share-toggle">';
 	$html .= abh_movie_share_icon_more();
 	$html .= '<span>Share</span></summary>';
-	$html .= '<p class="abh-movie-share-label">Share this film</p>';
+	$html .= '<p class="abh-movie-share-label">' . esc_html( $heading ) . '</p>';
 	$html .= '<ul class="abh-movie-share-list">';
 	foreach ( $buttons as $btn ) {
 		$id       = (string) $btn['id'];
@@ -214,6 +317,43 @@ function abh_movie_share_markup( $movie_id = 0 ) {
 	$html .= '<p class="abh-movie-share-note" hidden></p>';
 	$html .= '</details>';
 	return $html;
+}
+
+/**
+ * @param int $movie_id Movie post ID.
+ * @return string
+ */
+function abh_movie_share_markup( $movie_id = 0 ) {
+	$movie_id = (int) $movie_id;
+	if ( $movie_id < 1 ) {
+		$movie_id = (int) get_the_ID();
+	}
+	return abh_share_markup( abh_movie_share_url( $movie_id ), abh_movie_share_text( $movie_id ), __( 'Share this film', 'abh' ) );
+}
+
+/**
+ * @param WP_User|int|null $user Profile owner.
+ * @return string
+ */
+function abh_pinboard_share_markup( $user = null ) {
+	return abh_share_markup(
+		abh_pinboard_share_url( $user ),
+		abh_pinboard_share_text( $user ),
+		__( 'Share this pinboard', 'abh' )
+	);
+}
+
+function abh_share_assets_needed() {
+	if ( is_singular( 'movie' ) ) {
+		return true;
+	}
+	if ( function_exists( 'abh_library_is_pinboard_tab' ) && abh_library_is_pinboard_tab() ) {
+		return true;
+	}
+	if ( function_exists( 'abh_profile_is_request' ) && abh_profile_is_request() ) {
+		return true;
+	}
+	return false;
 }
 
 /**
@@ -255,7 +395,7 @@ add_filter(
 add_action(
 	'wp_head',
 	function () {
-		if ( ! is_singular( 'movie' ) ) {
+		if ( ! abh_share_assets_needed() ) {
 			return;
 		}
 		echo '<style id="abh-movie-share">
@@ -282,6 +422,11 @@ html[data-abh-theme="dark"] .abh-movie-share-toggle:hover,html[data-abh-theme="d
 .abh-movie-share-btn[data-tip]:hover::after,.abh-movie-share-btn[data-tip]:focus-visible::after{opacity:1;visibility:visible}
 html[data-abh-theme="dark"] .abh-movie-share-btn[data-tip]::after{background:#F4C15A;color:#1b2a33;box-shadow:0 4px 12px rgba(0,0,0,.35)}
 @media (max-width:768px){.movie-page-heading{flex-direction:column;align-items:stretch;gap:10px}.movie-page-heading .movie-page-title{flex:none;width:100%}.movie-page-heading .abh-movie-share{width:100%;text-align:left;margin:0 0 .5rem}.movie-page-heading .abh-movie-share-list{justify-content:flex-start}.abh-movie-share{margin:0 0 .55rem}.abh-movie-share-list{flex-wrap:nowrap;gap:8px}.abh-movie-share-list li{flex:1 1 42px;min-width:0;max-width:42px}.abh-movie-share-list li:has(>[hidden]){display:none}.abh-movie-share-btn{width:100%;height:auto;aspect-ratio:1/1}.abh-movie-share-btn svg{width:45%;height:auto}}
+.abh-pinboard-head-actions{display:flex;align-items:center;gap:10px;margin-left:auto;flex:0 0 auto;position:relative;z-index:8}
+.abh-library-loop-head .abh-pinboard-head-actions .abh-mystuff-edit{margin-left:0}
+.abh-library-loop-head .abh-movie-share,.abh-profile-actions .abh-movie-share{margin:0;text-align:left}
+.abh-library-loop-head .abh-movie-share-list,.abh-profile-actions .abh-movie-share-list{position:absolute;right:0;z-index:9;margin:.45rem 0 0;padding:8px;border-radius:12px;background:#162129;border:1px solid rgba(244,193,90,.35);box-shadow:0 12px 28px rgba(0,0,0,.35);flex-wrap:nowrap}
+.abh-library-loop-head .abh-movie-share-note,.abh-profile-actions .abh-movie-share-note{position:absolute;right:0;top:calc(100% + 4px);white-space:nowrap}
 </style>' . "\n";
 	},
 	40
@@ -290,38 +435,13 @@ html[data-abh-theme="dark"] .abh-movie-share-btn[data-tip]::after{background:#F4
 add_action(
 	'wp_footer',
 	function () {
-		if ( ! is_singular( 'movie' ) ) {
+		if ( ! abh_share_assets_needed() ) {
 			return;
 		}
 		echo '<script id="abh-movie-share-js">
 (function () {
-  var box = document.querySelector("[data-abh-share]");
-  if (!box) return;
-  var note = box.querySelector(".abh-movie-share-note");
-  var more = box.querySelector("[data-abh-native-share]");
-  var toggle = box.querySelector(".abh-movie-share-toggle");
-  if (more && navigator.share) more.hidden = false;
-  function sharePayload(el) {
-    return {
-      title: (el && el.getAttribute("data-abh-share-text")) || box.getAttribute("data-abh-share-text") || document.title,
-      url: (el && el.getAttribute("data-abh-share-url")) || box.getAttribute("data-abh-share-url") || window.location.href
-    };
-  }
-  function showNote(text) {
-    if (!note) return;
-    note.textContent = text;
-    note.hidden = !text;
-  }
-  function copyLink(url, text) {
-    showNote(text);
-    if (navigator.clipboard && navigator.clipboard.writeText) {
-      navigator.clipboard.writeText(url).catch(function () {
-        fallbackCopy(url);
-      });
-      return;
-    }
-    fallbackCopy(url);
-  }
+  var boxes = document.querySelectorAll("[data-abh-share]");
+  if (!boxes.length) return;
   function fallbackCopy(url) {
     var input = document.createElement("input");
     input.value = url;
@@ -331,39 +451,72 @@ add_action(
     try { document.execCommand("copy"); } catch (e) {}
     document.body.removeChild(input);
   }
-  if (toggle && navigator.share) {
-    toggle.addEventListener("click", function (e) {
+  function bindShare(box) {
+    var note = box.querySelector(".abh-movie-share-note");
+    var more = box.querySelector("[data-abh-native-share]");
+    var toggle = box.querySelector(".abh-movie-share-toggle");
+    if (more && navigator.share) more.hidden = false;
+    function sharePayload(el) {
+      return {
+        title: (el && el.getAttribute("data-abh-share-text")) || box.getAttribute("data-abh-share-text") || document.title,
+        url: (el && el.getAttribute("data-abh-share-url")) || box.getAttribute("data-abh-share-url") || window.location.href
+      };
+    }
+    function showNote(text) {
+      if (!note) return;
+      note.textContent = text;
+      note.hidden = !text;
+    }
+    function copyLink(url, text) {
+      showNote(text);
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(url).catch(function () {
+          fallbackCopy(url);
+        });
+        return;
+      }
+      fallbackCopy(url);
+    }
+    if (toggle && navigator.share) {
+      toggle.addEventListener("click", function (e) {
+        e.preventDefault();
+        box.open = false;
+        navigator.share(sharePayload()).catch(function () {});
+      });
+    }
+    function onCopyClick(e) {
+      var copyBtn = e.target && e.target.closest ? e.target.closest("[data-abh-copy]") : null;
+      if (!copyBtn || !box.contains(copyBtn)) return;
       e.preventDefault();
-      box.open = false;
-      navigator.share(sharePayload()).catch(function () {});
+      e.stopPropagation();
+      copyLink(copyBtn.getAttribute("data-abh-copy") || "", copyBtn.getAttribute("data-abh-copy-note") || "Link copied.");
+    }
+    Array.prototype.forEach.call(box.querySelectorAll("[data-abh-copy]"), function (btn) {
+      btn.addEventListener("click", onCopyClick);
+    });
+    box.addEventListener("click", function (e) {
+      if (e.target.closest("[data-abh-copy]")) {
+        onCopyClick(e);
+        return;
+      }
+      var shareBtn = e.target.closest("[data-abh-native-share]");
+      if (shareBtn && navigator.share) {
+        e.preventDefault();
+        navigator.share(sharePayload(shareBtn)).catch(function () {});
+      }
     });
   }
+  Array.prototype.forEach.call(boxes, bindShare);
   document.addEventListener("click", function (e) {
-    if (box.open && !box.contains(e.target)) box.open = false;
+    Array.prototype.forEach.call(boxes, function (box) {
+      if (box.open && !box.contains(e.target)) box.open = false;
+    });
   });
   document.addEventListener("keydown", function (e) {
-    if (e.key === "Escape" && box.open) box.open = false;
-  });
-  function onCopyClick(e) {
-    var copyBtn = e.target && e.target.closest ? e.target.closest("[data-abh-copy]") : null;
-    if (!copyBtn || !box.contains(copyBtn)) return;
-    e.preventDefault();
-    e.stopPropagation();
-    copyLink(copyBtn.getAttribute("data-abh-copy") || "", copyBtn.getAttribute("data-abh-copy-note") || "Link copied.");
-  }
-  Array.prototype.forEach.call(box.querySelectorAll("[data-abh-copy]"), function (btn) {
-    btn.addEventListener("click", onCopyClick);
-  });
-  box.addEventListener("click", function (e) {
-    if (e.target.closest("[data-abh-copy]")) {
-      onCopyClick(e);
-      return;
-    }
-    var shareBtn = e.target.closest("[data-abh-native-share]");
-    if (shareBtn && navigator.share) {
-      e.preventDefault();
-      navigator.share(sharePayload(shareBtn)).catch(function () {});
-    }
+    if (e.key !== "Escape") return;
+    Array.prototype.forEach.call(boxes, function (box) {
+      if (box.open) box.open = false;
+    });
   });
 })();
 </script>' . "\n";

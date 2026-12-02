@@ -599,7 +599,7 @@ function abh_shelf_guest_home_ttl() {
 }
 
 function abh_shelf_guest_home_cache_key() {
-	return 'abh_guest_home_pack_v7_' . abh_shelf_guest_home_day();
+	return 'abh_guest_home_pack_v8_' . abh_shelf_guest_home_day();
 }
 
 function abh_shelf_guest_order_ids( array $ids, $salt = 'home' ) {
@@ -857,7 +857,14 @@ function abh_shelf_guest_home_pack( $fresh = false ) {
 	$pool           = abh_shelf_guest_order_ids( abh_shelf_guest_catalog_pool(), 'catalog' );
 	$picks          = abh_shelf_guest_payloads_from_ids( $pool, $picks_want, $have );
 	$someday_items  = abh_shelf_guest_payloads_from_ids( $pool, $strip_want, $have );
-	$saw_items      = abh_shelf_guest_payloads_from_ids( $pool, $strip_want, $have );
+	$saw_have       = array();
+	foreach ( $someday_items as $item ) {
+		$sid = isset( $item['movie_post_id'] ) ? (int) $item['movie_post_id'] : 0;
+		if ( $sid > 0 ) {
+			$saw_have[ $sid ] = true;
+		}
+	}
+	$saw_items = abh_shelf_guest_payloads_from_ids( abh_shelf_guest_order_ids( $pool, 'saw' ), $strip_want, $saw_have );
 	$board          = abh_shelf_guest_pinboard_pack( array_merge( $picks, $someday_items, $saw_items ) );
 	$pack           = array(
 		'day'     => abh_shelf_guest_home_day(),

@@ -630,4 +630,29 @@ test.describe('pinboard', () => {
     await expect(page).toHaveURL(/tab=pinboard/);
     await expect(page.locator('#abh-library-pinboard-label')).toHaveText('Pinboard');
   });
+
+  test('Share posts the public profile URL to Facebook, Threads, and copy', async ({ page }) => {
+    seed({ ABH_PINS: 2, ABH_PLACED: 2, ABH_LIBRARY: 2 });
+    await signIn(page, MEMBER);
+    await page.goto('/library/?tab=pinboard');
+    const share = page.locator('.abh-library-loop-head [data-abh-share]');
+    await expect(share).toBeVisible();
+    await share.evaluate((el) => {
+      el.open = true;
+    });
+    const permalink = /https:\/\/anywherebuthollywood\.com\/members\/abhplay1\/?/;
+    const facebook = decodeURIComponent((await share.locator('.abh-movie-share-facebook').getAttribute('href')) || '');
+    expect(facebook).toContain('facebook.com/sharer');
+    expect(facebook).toMatch(permalink);
+    const threads = decodeURIComponent((await share.locator('.abh-movie-share-threads').getAttribute('href')) || '');
+    expect(threads).toMatch(permalink);
+    expect(threads).toMatch(/pinboard/i);
+    await expect(share.locator('.abh-movie-share-copy')).toHaveAttribute('data-abh-copy', permalink);
+
+    await page.goto('/members/abhplay1/');
+    await expect(page.locator('meta[property="og:url"]')).toHaveAttribute('content', permalink);
+    const profileShare = page.locator('.abh-profile-actions [data-abh-share]');
+    await expect(profileShare).toBeVisible();
+    await expect(profileShare).toHaveAttribute('data-abh-share-url', permalink);
+  });
 });

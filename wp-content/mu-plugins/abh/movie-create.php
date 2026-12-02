@@ -60,6 +60,9 @@ function abh_ajax_ensure_movie() {
 	if ( $source === 'search' && $before < 1 && (int) $post_id > 0 && $signed_in ) {
 		abh_credit_search_created_movie( (int) $post_id, get_current_user_id() );
 	}
+	if ( $source === 'search' && $signed_in && function_exists( 'abh_social_log_search' ) ) {
+		abh_social_log_search( get_current_user_id(), (int) $post_id, $tmdb_id );
+	}
 	// Selecting a film for a writeup is the moment its beats earn their keep:
 	// the response carries the copy of them below, so the editor reads what the
 	// draft will work from while composing, and the draft that follows finds a

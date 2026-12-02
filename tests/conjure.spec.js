@@ -1302,6 +1302,8 @@ test.describe('conjure', () => {
     await expect(modal).toBeVisible();
     await expect(modal.locator('.abh-conjure')).toHaveClass(/is-locked/);
     await expect(modal.locator('.abh-conjure-btn')).toBeDisabled();
+    await expect(modal.locator('.abh-conjure-locked-preview')).toBeVisible();
+    expect(await modal.locator('.abh-conjure-locked-preview .abh-conjure-pill').count()).toBeGreaterThan(7);
     await expect(modal.getByText('Add at least ten movies to your Someday Stack to unlock Conjure.')).toBeVisible();
     await expect(modal.locator('.abh-conjure-lede')).toBeHidden();
     await expect(modal.locator('.abh-conjure-advanced')).toBeHidden();

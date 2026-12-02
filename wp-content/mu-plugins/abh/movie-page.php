@@ -797,6 +797,9 @@ function abh_movie_page_chrome() {
 	if ( function_exists( 'abh_critical_consensus_markup' ) ) {
 		$html .= abh_critical_consensus_markup( (int) get_the_ID() );
 	}
+	if ( function_exists( 'abh_social_also_markup' ) ) {
+		$html .= abh_social_also_markup( (int) get_the_ID() );
+	}
 	return $html;
 }
 }

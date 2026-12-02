@@ -506,7 +506,9 @@ add_action(
 		$css .= ".abh-profile-collage.is-editing .abh-profile-pin{cursor:grab}";
 		$css .= ".abh-profile-collage.is-editing .abh-profile-pin-face{pointer-events:none}";
 		$css .= "body.abh-profile h1,body.abh-profile h2,body.abh-profile h3,body.abh-profile h4{float:none!important;display:block!important;width:auto!important;max-width:100%;clear:none}";
-		$css .= ".abh-profile-actions{display:flex;flex-wrap:wrap;align-items:center;gap:.6rem 1rem;margin:.55rem 0 0}";
+		$css .= ".abh-profile-actions{display:flex;flex-wrap:wrap;align-items:center;gap:.6rem 1rem;margin:.55rem 0 0;position:relative;z-index:4}";
+		$css .= ".abh-profile-hero.has-board .abh-movie-share-toggle,.abh-profile-actions .abh-movie-share-toggle{background:rgba(11,22,32,.35);border-color:rgba(244,193,90,.4);color:#F4C15A;box-shadow:none}";
+		$css .= ".abh-profile-hero.has-board .abh-movie-share-toggle:hover,.abh-profile-hero.has-board .abh-movie-share[open] .abh-movie-share-toggle,.abh-profile-actions .abh-movie-share-toggle:hover,.abh-profile-actions .abh-movie-share[open] .abh-movie-share-toggle{background:rgba(244,193,90,.16);border-color:#F4C15A;color:#F4C15A}";
 		$css .= ".abh-profile-edit-link{display:inline-block;margin:0;padding:0;border:0;background:none;color:#5c6f7c;text-decoration:underline;text-underline-offset:2px;font-weight:600;font-size:.85rem;white-space:nowrap;writing-mode:horizontal-tb}";
 		$css .= ".abh-profile-edit-link:hover,.abh-profile-edit-link:focus{background:none;color:#C98C28}";
 		$css .= ".abh-profile-hero.has-board{display:flex;flex-direction:column;align-items:stretch;position:relative;width:100%;margin:0 0 1.75rem;overflow:hidden;border-radius:16px;background:#162129}";
@@ -587,6 +589,34 @@ add_action(
 		echo '<link rel="canonical" href="' . esc_url( abh_profile_url( $user ) ) . '" />' . "\n";
 		if ( abh_profile_is_unsaved_preview( $user ) ) {
 			echo '<meta name="robots" content="noindex,nofollow" />' . "\n";
+		}
+		$url   = function_exists( 'abh_pinboard_share_url' ) ? abh_pinboard_share_url( $user ) : abh_profile_url( $user );
+		$title = function_exists( 'abh_pinboard_share_text' ) ? abh_pinboard_share_text( $user ) : '';
+		$img   = function_exists( 'abh_pinboard_share_image' ) ? abh_pinboard_share_image( $user ) : '';
+		$site  = get_bloginfo( 'name', 'display' );
+		$desc  = sprintf(
+			/* translators: %s: site name */
+			__( 'A pinboard of films on %s.', 'abh' ),
+			$site
+		);
+		echo '<meta property="og:type" content="profile" />' . "\n";
+		if ( $site !== '' ) {
+			echo '<meta property="og:site_name" content="' . esc_attr( $site ) . '" />' . "\n";
+		}
+		if ( $url !== '' ) {
+			echo '<meta property="og:url" content="' . esc_url( $url ) . '" />' . "\n";
+		}
+		if ( $title !== '' ) {
+			echo '<meta property="og:title" content="' . esc_attr( $title ) . '" />' . "\n";
+			echo '<meta name="twitter:title" content="' . esc_attr( $title ) . '" />' . "\n";
+		}
+		echo '<meta property="og:description" content="' . esc_attr( $desc ) . '" />' . "\n";
+		echo '<meta name="twitter:description" content="' . esc_attr( $desc ) . '" />' . "\n";
+		if ( $img !== '' ) {
+			echo '<meta property="og:image" content="' . esc_url( $img ) . '" />' . "\n";
+			echo '<meta property="og:image:secure_url" content="' . esc_url( $img ) . '" />' . "\n";
+			echo '<meta name="twitter:card" content="summary_large_image" />' . "\n";
+			echo '<meta name="twitter:image" content="' . esc_url( $img ) . '" />' . "\n";
 		}
 	},
 	4
@@ -888,6 +918,9 @@ function abh_profile_head_markup( $user ) {
 		$html .= '<div class="abh-profile-bio">' . nl2br( esc_html( $bio ) ) . "</div>";
 	}
 	$actions = abh_profile_follow_button( $user );
+	if ( function_exists( 'abh_profile_show_block' ) && abh_profile_show_block( $user->ID, 'pinboard' ) && function_exists( 'abh_pinboard_share_markup' ) ) {
+		$actions .= abh_pinboard_share_markup( $user );
+	}
 	if ( abh_profile_is_owner( $user ) && function_exists( "abh_library_listing_url" ) ) {
 		$edit_href = function_exists( "abh_library_pinboard_edit_url" )
 			? abh_library_pinboard_edit_url()
@@ -1391,12 +1424,14 @@ function abh_social_settings_page() {
 		$on  = ! empty( $_POST["abh_social_enabled"] ) ? "1" : "0";
 		$was = (string) get_option( "abh_social_enabled", "0" );
 		update_option( "abh_social_enabled", $on, true );
+		update_option( "abh_social_also_enabled", ! empty( $_POST["abh_social_also_enabled"] ) ? "1" : "0", true );
 		if ( $on !== $was ) {
 			update_option( "abh_profile_rewrite_ver", -1, true );
 		}
 		echo '<div class="updated"><p>Saved.</p></div>';
 	}
-	$on = abh_social_enabled();
+	$on   = abh_social_enabled();
+	$also = (string) get_option( "abh_social_also_enabled", "0" ) === "1";
 	echo '<div class="wrap">';
 	echo "<h1>ABH Social</h1>";
 	echo '<form method="post">';
@@ -1405,6 +1440,10 @@ function abh_social_settings_page() {
 	echo "<th scope=\"row\">Public Profiles</th><td>";
 	echo '<label for="abh_social_enabled"><input type="checkbox" id="abh_social_enabled" name="abh_social_enabled" value="1"' . checked( $on, true, false ) . " /> Enable public profiles and follow</label>";
 	echo '<p class="description">When off, other members\' profiles 404 and follow is disabled. Your own profile still opens from the account menu. Existing follow data is kept.</p>';
+	echo "</td></tr><tr>";
+	echo "<th scope=\"row\">Movie page activity</th><td>";
+	echo '<label for="abh_social_also_enabled"><input type="checkbox" id="abh_social_also_enabled" name="abh_social_also_enabled" value="1"' . checked( $also, true, false ) . " /> Show who else searched, saved, loved, or discussed a film</label>";
+	echo '<p class="description">On a movie page, one latest member for each of those actions, with a link to their profile. Needs public profiles on. Each line shows only the most recent other member.</p>';
 	echo "</td></tr></table>";
 	submit_button( "Save changes", "primary", "abh_social_save" );
 	echo "</form></div>";

@@ -11,16 +11,47 @@ function abh_public_home() {
 	return "https://" . abh_public_host();
 }
 
+function abh_public_url( $url ) {
+	$url = is_string( $url ) ? trim( $url ) : '';
+	if ( $url === '' ) {
+		return '';
+	}
+	if ( strpos( $url, '//' ) === 0 ) {
+		$url = 'https:' . $url;
+	}
+	$host = strtolower( (string) wp_parse_url( $url, PHP_URL_HOST ) );
+	$host = preg_replace( '/^www\./', '', (string) $host );
+	if ( $host === '' ) {
+		$path = '/' . ltrim( $url, '/' );
+		return untrailingslashit( abh_public_home() ) . $path;
+	}
+	if ( $host === abh_public_host() || $host === 'image.tmdb.org' ) {
+		return $url;
+	}
+	$site = strtolower( (string) wp_parse_url( home_url(), PHP_URL_HOST ) );
+	$site = preg_replace( '/^www\./', '', (string) $site );
+	$ours = ( $site !== '' && $host === $site )
+		|| substr( $host, -13 ) === '.kinsta.cloud'
+		|| substr( $host, -6 ) === '.local';
+	if ( ! $ours ) {
+		return $url;
+	}
+	$path  = (string) wp_parse_url( $url, PHP_URL_PATH );
+	$query = (string) wp_parse_url( $url, PHP_URL_QUERY );
+	$out   = untrailingslashit( abh_public_home() ) . $path;
+	if ( $query !== '' ) {
+		$out .= '?' . $query;
+	}
+	return $out;
+}
+
 function abh_public_permalink( $post_id ) {
 	$url = get_permalink( $post_id );
 	if ( ! is_string( $url ) || $url === "" ) {
 		return "";
 	}
-	$path = wp_make_link_relative( $url );
-	if ( $path === "" ) {
-		return $url;
-	}
-	return untrailingslashit( abh_public_home() ) . $path;
+	$public = abh_public_url( $url );
+	return $public !== '' ? $public : $url;
 }
 
 /**

@@ -31,6 +31,15 @@ test('homepage lists movie writeups', { tag: '@anonymous' }, async ({ page }) =>
   await expect(movies.first().locator('.abh-icon-btn')).toHaveCount(4);
 });
 
+test('homepage shows sample streaming pills for guests', { tag: '@anonymous' }, async ({ page }) => {
+  await page.goto('/');
+  const row = page.locator('.abh-home-services');
+  await expect(row).toBeVisible();
+  await expect(row).toHaveClass(/is-sample/);
+  expect(await row.locator('.abh-home-services-chip.is-sample').count()).toBeGreaterThan(3);
+  await expect(row.locator('.abh-home-empty-cta')).toHaveText('Choose your services');
+});
+
 test.describe('movie writeup', { tag: '@anonymous' }, () => {
   test.beforeEach(async ({ page }) => {
     await openFirstWriteup(page);

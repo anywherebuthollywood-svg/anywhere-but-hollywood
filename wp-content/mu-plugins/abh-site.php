@@ -32,6 +32,7 @@ require_once __DIR__ . "/abh/taste.php";
 require_once __DIR__ . "/abh/nav.php";
 require_once __DIR__ . "/abh/dark-mode.php";
 require_once __DIR__ . "/abh/profile.php";
+require_once __DIR__ . "/abh/social-also.php";
 require_once __DIR__ . "/abh/profile-collage.php";
 require_once __DIR__ . "/abh/movie-page.php";
 require_once __DIR__ . "/abh/share.php";

@@ -542,8 +542,9 @@ function abh_home_recent_stack_cell_markup( $row, $shelf = 'someday' ) {
 	if ( $year !== '' ) {
 		$label .= ' (' . $year . ')';
 	}
+	$sample = ! is_user_logged_in();
 	$html  = '<a class="abh-home-recent-cell" href="' . esc_url( $href ) . '" aria-label="' . esc_attr( $label ) . '" title="' . esc_attr( $label ) . '" data-tmdb="' . esc_attr( $tmdb ) . '" data-entry-id="' . esc_attr( (string) $entry ) . '">';
-	$html .= '<span class="abh-home-recent-poster">';
+	$html .= '<span class="abh-home-recent-poster"' . ( $sample ? ' data-sample-label="' . esc_attr__( 'Your movie here', 'abh' ) . '"' : '' ) . '>';
 	if ( $poster !== '' ) {
 		$html .= '<img src="' . esc_url( $poster ) . '" alt="" loading="lazy" />';
 	} else {
@@ -1040,6 +1041,54 @@ function abh_home_pinboard_markup( $user_id = 0 ) {
 	return $html;
 }
 
+function abh_home_services_chip_html( $row, $sample = false ) {
+	if ( ! is_array( $row ) ) {
+		return '';
+	}
+	$id   = isset( $row['id'] ) ? (int) $row['id'] : 0;
+	$name = isset( $row['name'] ) ? (string) $row['name'] : '';
+	if ( $id < 1 || $name === '' ) {
+		return '';
+	}
+	$html  = '<span class="abh-home-services-chip' . ( $sample ? ' is-sample' : '' ) . '" data-id="' . esc_attr( (string) $id ) . '">';
+	if ( ! empty( $row['logo'] ) ) {
+		$html .= '<img class="abh-home-services-logo" src="' . esc_url( $row['logo'] ) . '" alt="" width="22" height="22" loading="lazy" />';
+	}
+	$html .= '<span class="abh-home-services-name">' . esc_html( $name ) . '</span>';
+	$html .= '</span>';
+	return $html;
+}
+
+function abh_home_services_sample_rows() {
+	$country = function_exists( 'abh_visitor_country' ) ? abh_visitor_country() : 'US';
+	$catalog = function_exists( 'abh_member_services_catalog' ) ? abh_member_services_catalog( $country, array() ) : array();
+	$out     = array();
+	foreach ( (array) $catalog as $row ) {
+		if ( ! is_array( $row ) || ! empty( $row['addon'] ) ) {
+			continue;
+		}
+		$id   = isset( $row['id'] ) ? (int) $row['id'] : 0;
+		$name = isset( $row['name'] ) ? (string) $row['name'] : '';
+		if ( $id < 1 || $name === '' || preg_match( '/justwatch|\bstore\b/i', $name ) ) {
+			continue;
+		}
+		$out[] = $row;
+		if ( count( $out ) >= 8 ) {
+			break;
+		}
+	}
+	return $out;
+}
+
+function abh_home_services_list_html( $rows, $sample = false ) {
+	$html = '<div class="abh-home-services-list' . ( $sample ? ' is-sample' : '' ) . '">';
+	foreach ( (array) $rows as $row ) {
+		$html .= abh_home_services_chip_html( $row, $sample );
+	}
+	$html .= '</div>';
+	return $html;
+}
+
 function abh_home_services_body_html( $user_id = 0 ) {
 	$user_id = (int) $user_id;
 	if ( $user_id < 1 ) {
@@ -1048,37 +1097,28 @@ function abh_home_services_body_html( $user_id = 0 ) {
 	$url  = function_exists( 'abh_library_services_url' ) ? abh_library_services_url() : home_url( '/library/?services=1' );
 	$rows = function_exists( 'abh_member_services_selected_rows' ) ? abh_member_services_selected_rows( $user_id ) : array();
 	$label = __( 'Streaming services', 'abh' );
-	if ( ! $rows ) {
-		$country = function_exists( 'abh_visitor_country' ) ? abh_visitor_country() : '';
-		$place   = ( $country !== '' && function_exists( 'abh_offers_country_name' ) ) ? abh_offers_country_name( $country ) : '';
-		$before  = $place !== ''
-			? sprintf(
-				/* translators: %s: country name */
-				__( 'Tell us which services you have in %s. We will remember these.', 'abh' ),
-				$place
-			)
-			: __( 'Tell us which services you have. We will remember these.', 'abh' );
-		$inner  = '<div class="abh-home-services-empty">';
-		$inner .= abh_home_empty_copy_html( $url, $before, __( 'Choose your services', 'abh' ) );
-		$inner .= '</div>';
-		return abh_home_row_board( $url, $label, $inner );
+	if ( $rows ) {
+		return abh_home_row_board( $url, $label, abh_home_services_list_html( $rows ) );
 	}
-	$html = '<div class="abh-home-services-list">';
-	foreach ( $rows as $row ) {
-		$id   = isset( $row['id'] ) ? (int) $row['id'] : 0;
-		$name = isset( $row['name'] ) ? (string) $row['name'] : '';
-		if ( $id < 1 || $name === '' ) {
-			continue;
+	$country = function_exists( 'abh_visitor_country' ) ? abh_visitor_country() : '';
+	$place   = ( $country !== '' && function_exists( 'abh_offers_country_name' ) ) ? abh_offers_country_name( $country ) : '';
+	$before  = $place !== ''
+		? sprintf(
+			/* translators: %s: country name */
+			__( 'Tell us which services you have in %s. We will remember these.', 'abh' ),
+			$place
+		)
+		: __( 'Tell us which services you have. We will remember these.', 'abh' );
+	$inner = '<div class="abh-home-services-empty">';
+	if ( ! is_user_logged_in() ) {
+		$samples = abh_home_services_sample_rows();
+		if ( $samples ) {
+			$inner .= abh_home_services_list_html( $samples, true );
 		}
-		$html .= '<span class="abh-home-services-chip" data-id="' . esc_attr( (string) $id ) . '">';
-		if ( ! empty( $row['logo'] ) ) {
-			$html .= '<img class="abh-home-services-logo" src="' . esc_url( $row['logo'] ) . '" alt="" width="22" height="22" loading="lazy" />';
-		}
-		$html .= '<span class="abh-home-services-name">' . esc_html( $name ) . '</span>';
-		$html .= '</span>';
 	}
-	$html .= '</div>';
-	return abh_home_row_board( $url, $label, $html );
+	$inner .= abh_home_empty_copy_html( $url, $before, __( 'Choose your services', 'abh' ) );
+	$inner .= '</div>';
+	return abh_home_row_board( $url, $label, $inner );
 }
 
 function abh_home_services_markup( $user_id = 0 ) {
@@ -1087,7 +1127,7 @@ function abh_home_services_markup( $user_id = 0 ) {
 		$user_id = get_current_user_id();
 	}
 	$url   = function_exists( 'abh_library_services_url' ) ? abh_library_services_url() : home_url( '/library/?services=1' );
-	$html  = '<section class="abh-home-services" aria-labelledby="abh-home-services-label">';
+	$html  = '<section class="abh-home-services' . ( is_user_logged_in() ? '' : ' is-sample' ) . '" aria-labelledby="abh-home-services-label">';
 	$html .= abh_front_section_label_html( 'abh-home-services-label', __( 'Streaming services', 'abh' ), $url, false, 'services' );
 	$html .= abh_home_services_body_html( $user_id );
 	$html .= '</section>';
@@ -1262,6 +1302,8 @@ html,body.abh-front-page{overflow-x:clip;}
 html[data-abh-theme="dark"] .abh-home-services-chip,html[data-abh-theme="dark"] .abh-home-services-chip span,html[data-abh-theme="dark"] .abh-home-services-chip .abh-home-services-name{color:#182533!important;}
 .abh-home-services-logo{display:block;width:22px;height:22px;flex:0 0 22px;border-radius:5px;object-fit:cover;background:#0c151c;}
 .abh-home-services-empty{display:block;width:100%;}
+.abh-home-services.is-sample .abh-home-services-logo,
+.abh-home-services.is-sample .abh-home-services-name{filter:blur(2px) brightness(.55);}
 .abh-home-empty-copy{margin:0;padding:4px 6px 12px 2px;font-size:.92rem;line-height:1.45;font-weight:500;color:#9fb2bd;}
 .abh-home-empty-cta{color:#F4C15A;text-decoration:underline;text-underline-offset:2px;pointer-events:auto;}
 .abh-home-empty-cta:hover,.abh-home-empty-cta:focus-visible{color:#fff;outline:none;}
@@ -1281,6 +1323,14 @@ html[data-abh-theme="dark"] .abh-home-services-chip,html[data-abh-theme="dark"] 
 .abh-home-pinboard .abh-profile-pin-face,.abh-home-pinboard .abh-profile-pin-face img{display:block;width:100%;height:100%;object-fit:cover;border-radius:4px;color:inherit;text-decoration:none;box-shadow:none;}
 .abh-home-recent-stack.is-sample .abh-home-row-hit,
 .abh-home-recent-saw.is-sample .abh-home-row-hit{pointer-events:none;}
+.abh-home-recent-stack.is-sample .abh-home-recent-cell:not(.is-empty) .abh-home-recent-poster,
+.abh-home-recent-saw.is-sample .abh-home-recent-cell:not(.is-empty) .abh-home-recent-poster{position:relative;}
+.abh-home-recent-stack.is-sample .abh-home-recent-cell:not(.is-empty) .abh-home-recent-poster img,
+.abh-home-recent-stack.is-sample .abh-home-recent-cell:not(.is-empty) .abh-home-recent-ph,
+.abh-home-recent-saw.is-sample .abh-home-recent-cell:not(.is-empty) .abh-home-recent-poster img,
+.abh-home-recent-saw.is-sample .abh-home-recent-cell:not(.is-empty) .abh-home-recent-ph{filter:blur(2px) brightness(.55);}
+.abh-home-recent-stack.is-sample .abh-home-recent-cell:not(.is-empty) .abh-home-recent-poster::after,
+.abh-home-recent-saw.is-sample .abh-home-recent-cell:not(.is-empty) .abh-home-recent-poster::after{content:attr(data-sample-label);position:absolute;inset:0;z-index:1;display:flex;align-items:center;justify-content:center;padding:.45rem .4rem;box-sizing:border-box;background:rgba(12,20,28,.42);color:#eef4f8;font-size:.72rem;font-weight:800;letter-spacing:.02em;line-height:1.2;text-align:center;pointer-events:none;}
 .abh-home-pinboard.is-sample .abh-profile-collage-wrap{z-index:3;cursor:default;}
 .abh-home-pinboard.is-sample .abh-profile-pin{pointer-events:auto;}
 .abh-home-pinboard.is-sample .abh-profile-pin-face{cursor:pointer;}

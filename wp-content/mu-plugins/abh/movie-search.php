@@ -505,6 +505,22 @@ add_action(
       list.hidden = false;
     }
 
+    function logCatalogSearch(tmdbId) {
+      tmdbId = String(tmdbId || "").replace(/\D/g, "");
+      if (!tmdbId || !ajax || !nonce) return;
+      var body = new URLSearchParams();
+      body.set("action", "abh_social_search");
+      body.set("nonce", nonce);
+      body.set("tmdb_id", tmdbId);
+      fetch(ajax, {
+        method: "POST",
+        credentials: "same-origin",
+        keepalive: true,
+        headers: { "Content-Type": "application/x-www-form-urlencoded; charset=UTF-8" },
+        body: body.toString()
+      }).catch(function () {});
+    }
+
     function ensureAndGo(tmdbId) {
       tmdbId = String(tmdbId || "").replace(/\D/g, "");
       if (!tmdbId || tmdbId === pending) return;
@@ -705,6 +721,7 @@ add_action(
       if (currentMode() === "featured" || currentMode() === "collection") {
         var dest = row.permalink || row.url || "";
         hideList();
+        logCatalogSearch(row.id || row.tmdb || "");
         if (dest) window.location.href = dest;
         return;
       }
@@ -716,6 +733,7 @@ add_action(
         ensureAndSave(row.id, label);
         return;
       }
+      logCatalogSearch(row.id);
       if (row.permalink) {
         window.location.href = row.permalink;
         return;

@@ -8123,29 +8123,27 @@ function abhConjureBind(wrap, opts) {
 
   function layoutOrbit() {
     if (wrap.classList.contains("is-revealed")) return;
-    if (isLocked()) {
-      var lockedOrbit = wrap.querySelector(".abh-conjure-orbit");
-      var lockedPills = wrap.querySelector(".abh-conjure-pills");
-      if (lockedOrbit) {
-        lockedOrbit.style.height = "";
-        lockedOrbit.style.width = "";
-      }
-      if (lockedPills) {
-        lockedPills.style.width = "";
-        lockedPills.style.height = "";
-      }
-      wrap.style.removeProperty("--abh-orbit-size");
-      wrap.style.removeProperty("--abh-pill-scale");
-      return;
-    }
-    var pillsBox = wrap.querySelector(".abh-conjure-pills");
+    var dummy = isLocked();
+    var pillsBox = dummy
+      ? wrap.querySelector(".abh-conjure-locked-preview .abh-conjure-pills")
+      : wrap.querySelector(".abh-conjure-filters .abh-conjure-pills");
     var hub = wrap.querySelector(".abh-conjure-hub");
     var orbit = wrap.querySelector(".abh-conjure-orbit");
-    if (!pillsBox) return;
+    if (!pillsBox) {
+      if (dummy && orbit) {
+        orbit.style.height = "";
+        orbit.style.width = "";
+      }
+      if (dummy) {
+        wrap.style.removeProperty("--abh-orbit-size");
+        wrap.style.removeProperty("--abh-pill-scale");
+      }
+      return;
+    }
     var pills = Array.prototype.slice.call(pillsBox.querySelectorAll(".abh-conjure-pill"));
     if (!pills.length) return;
     wrap.style.removeProperty("--abh-pill-scale");
-    if (window.matchMedia && window.matchMedia("(max-width:720px)").matches) {
+    if (!dummy && window.matchMedia && window.matchMedia("(max-width:720px)").matches) {
       pillsBox.style.width = "";
       pillsBox.style.height = "";
       wrap.style.removeProperty("--abh-orbit-size");
@@ -8250,7 +8248,7 @@ function abhConjureBind(wrap, opts) {
         pill.style.transform = "translate(-50%,-50%)";
       } else {
         pill.style.visibility = "";
-        pill.style.pointerEvents = "";
+        pill.style.pointerEvents = dummy ? "none" : "";
       }
     });
     var size = Math.min(Math.ceil(usedR * 2 + pillH + 16), Math.floor(avail - 24));
@@ -8277,7 +8275,7 @@ function abhConjureBind(wrap, opts) {
         angle += step;
       });
     });
-    var tools = wrap.querySelector(".abh-conjure-tools");
+    var tools = dummy ? null : wrap.querySelector(".abh-conjure-tools");
     if (tools && cloud && orbit) {
       var cr = cloud.getBoundingClientRect();
       var or = orbit.getBoundingClientRect();
@@ -9683,14 +9681,19 @@ add_action( "wp_footer", function () {
 .abh-top-bar-conjure #abh-conjure-dock,
 .abh-top-bar-conjure .abh-conjure-dock-open{pointer-events:auto;}
 #abh-conjure-modal .abh-conjure.is-locked .abh-conjure-advanced,#abh-conjure-modal .abh-conjure.is-locked .abh-conjure-filters,#abh-conjure-modal .abh-conjure.is-locked .abh-conjure-tools{display:none;}
-#abh-conjure-modal .abh-conjure.is-locked:not(.is-revealed) .abh-conjure-cloud{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:20px;}
+#abh-conjure-modal .abh-conjure.is-locked{flex:1 1 auto;min-height:0;width:100%;}
+#abh-conjure-modal .abh-conjure.is-locked:not(.is-revealed) .abh-conjure-cloud{position:relative;display:flex;align-items:center;justify-content:center;flex:1 1 auto;min-height:360px;width:100%;}
+#abh-conjure-modal .abh-conjure.is-locked .abh-conjure-btn:disabled{opacity:1;}
+#abh-conjure-modal .abh-conjure.is-locked .abh-conjure-locked-preview{position:absolute;inset:0;z-index:1;display:flex;align-items:center;justify-content:center;opacity:.52;}
+#abh-conjure-modal .abh-conjure.is-locked .abh-conjure-locked-preview .abh-conjure-pills{position:relative;}
+#abh-conjure-modal .abh-conjure.is-locked .abh-conjure-locked-preview .abh-conjure-pill{position:absolute!important;left:50%;top:50%;pointer-events:none;transform-origin:center;}
 #abh-conjure-modal .abh-conjure-btn{appearance:none;-webkit-appearance:none;box-sizing:border-box;width:92px;height:92px;margin:0;padding:0;border:0;border-radius:50%;background:#F4C15A;color:#141c22;display:flex;align-items:center;justify-content:center;flex:0 0 92px;overflow:hidden;line-height:0;}
 #abh-conjure-modal .abh-conjure-btn .abh-conjure-wand{position:relative;display:block;width:76px;height:76px;flex:0 0 76px;overflow:hidden;}
 #abh-conjure-modal .abh-conjure-btn .abh-conjure-wand img{position:absolute;inset:0;width:100%;height:100%;max-width:none;object-fit:contain;pointer-events:none;}
 #abh-conjure-modal .abh-conjure-btn .abh-conjure-wand-cast{opacity:0;}
-#abh-conjure-modal .abh-conjure.is-locked .abh-conjure-orbit{position:relative;order:1;width:92px!important;height:92px!important;min-height:92px!important;margin:0 auto;flex:0 0 92px;overflow:visible;}
-#abh-conjure-modal .abh-conjure.is-locked .abh-conjure-hub{position:relative;left:auto;top:auto;transform:none;width:92px;height:92px;pointer-events:auto;}
-#abh-conjure-modal .abh-conjure.is-locked .abh-conjure-locked-note{order:2;margin:0 auto;width:100%;max-width:20rem;}
+#abh-conjure-modal .abh-conjure.is-locked .abh-conjure-orbit{position:relative;z-index:2;margin:0 auto;overflow:visible;flex:0 0 auto;}
+#abh-conjure-modal .abh-conjure.is-locked .abh-conjure-hub{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:92px;height:92px;pointer-events:auto;z-index:3;}
+#abh-conjure-modal .abh-conjure.is-locked .abh-conjure-locked-note{position:absolute;left:50%;top:50%;z-index:4;margin:0;transform:translate(-50%,58px);width:100%;max-width:20rem;}
 #abh-conjure-modal .abh-conjure-locked-note{flex:0 0 auto;display:none;max-width:22rem;padding:0 12px;color:#c5d4dc;font-size:1rem;font-weight:500;line-height:1.45;text-align:center;}
 #abh-conjure-modal .abh-conjure.is-locked .abh-conjure-locked-note{display:block;}
 #abh-conjure-modal .abh-conjure-locked-note[hidden]{display:none!important;}
@@ -9704,10 +9707,12 @@ add_action( "wp_footer", function () {
 #abh-conjure-modal .abh-conjure{flex:none;min-height:0;}
 #abh-conjure-modal .abh-conjure:not(.is-revealed) .abh-conjure-cloud{display:block;flex:none;min-height:0;}
 #abh-conjure-modal .abh-conjure:not(.is-revealed) .abh-conjure-orbit{display:flex;flex-direction:column;align-items:center;width:100%!important;height:auto!important;min-height:0;margin:8px auto 0;}
-#abh-conjure-modal .abh-conjure.is-locked:not(.is-revealed) .abh-conjure-cloud{display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:16px;padding:28px 8px 12px;box-sizing:border-box;}
-#abh-conjure-modal .abh-conjure.is-locked:not(.is-revealed) .abh-conjure-orbit{display:flex;align-items:center;justify-content:center;width:92px!important;height:92px!important;min-height:92px!important;margin:0 auto;flex:0 0 92px;}
-#abh-conjure-modal .abh-conjure.is-locked .abh-conjure-hub{position:relative;left:auto;top:auto;transform:none;margin:0;}
-#abh-conjure-modal .abh-conjure.is-locked .abh-conjure-locked-note{order:2;width:100%;max-width:18rem;padding:0 8px;}
+#abh-conjure-modal .abh-conjure.is-locked:not(.is-revealed) .abh-conjure-cloud{display:flex;align-items:center;justify-content:center;padding:12px 8px;box-sizing:border-box;min-height:320px;}
+#abh-conjure-modal .abh-conjure.is-locked:not(.is-revealed) .abh-conjure-orbit{display:block;margin:0 auto;}
+#abh-conjure-modal .abh-conjure.is-locked .abh-conjure-hub{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);margin:0;}
+#abh-conjure-modal .abh-conjure.is-locked .abh-conjure-locked-note{width:100%;max-width:18rem;padding:12px 8px;}
+#abh-conjure-modal .abh-conjure.is-locked .abh-conjure-locked-preview .abh-conjure-pills{display:block!important;width:auto!important;height:auto!important;}
+#abh-conjure-modal .abh-conjure.is-locked .abh-conjure-locked-preview .abh-conjure-pill{position:absolute!important;left:50%!important;top:50%!important;}
 #abh-conjure-modal .abh-conjure:not(.is-revealed):not(.is-locked) .abh-conjure-cloud-lock{position:static;inset:auto;width:100%;z-index:auto;}
 #abh-conjure-modal .abh-conjure-pills{display:flex;flex-wrap:wrap;justify-content:center;gap:6px;width:auto!important;height:auto!important;}
 #abh-conjure-modal .abh-conjure-pill{position:static!important;left:auto;top:auto;transform:none!important;}
