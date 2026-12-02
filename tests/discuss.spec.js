@@ -37,8 +37,46 @@ test('the front page opens with the Picks shelf', { tag: '@anonymous' }, async (
   await page.goto('/');
   const shelf = page.locator('main .abh-shelf.is-home');
   await expect(shelf).toBeVisible();
+  await expect(shelf).toHaveClass(/is-picks/);
+  await expect(shelf.locator('#abh-front-picks-label')).toHaveText('Picks');
+  await expect(shelf.locator('.abh-shelf-pick.is-picks-now')).toBeVisible();
+  await expect(shelf.locator('.abh-shelf-picks-clear')).toBeVisible();
+  await expect(shelf.locator('.abh-shelf-pick.is-picks-now .abh-taste-someday')).toHaveClass(/abh-login-gate/);
+  const nowPick = shelf.locator('.abh-shelf-pick.is-picks-now');
+  await expect(nowPick.getByRole('button', { name: 'Add to Someday Stack', exact: true })).toBeVisible();
+  await expect(nowPick.getByRole('button', { name: 'Add to Next Up', exact: true })).toBeVisible();
+  await expect(nowPick.getByRole('button', { name: 'Saw it', exact: true })).toBeVisible();
+  await expect(nowPick.getByRole('button', { name: 'Saw it, loved it!', exact: true })).toBeVisible();
+  await expect(shelf.locator('.abh-shelf-empty')).toHaveCount(0);
   await expect(shelf.locator('.abh-shelf-surface')).toHaveCount(0);
+  const tapes = shelf.locator('.abh-shelf-pick:not(.abh-shelf-picks-ghost):not(.abh-shelf-picks-join)');
+  expect(await tapes.count()).toBeGreaterThanOrEqual(5);
+  expect(await tapes.count()).toBeLessThanOrEqual(20);
   await expect(page.locator('main .abh-recent-discuss')).toHaveCount(0);
+
+  const board = page.locator('.abh-home-pinboard');
+  const stills = board.locator('.abh-profile-pin.is-still');
+  await expect(stills.first()).toBeVisible();
+  expect(await stills.count()).toBeGreaterThanOrEqual(10);
+  await expect(board.locator('.abh-home-pinboard-empty')).toHaveCount(0);
+
+  await shelf.evaluate((el) => {
+    const n = el.querySelectorAll('.abh-shelf-pick:not(.abh-shelf-picks-ghost):not(.abh-shelf-picks-join)').length;
+    el.setAttribute('data-picks-at', String(Math.max(0, n - 2)));
+    if (typeof window.abhLayoutPicks === 'function') window.abhLayoutPicks(el);
+  });
+  await expect(shelf).toHaveClass(/is-join-peek-far/);
+  await expect(shelf.locator('.abh-shelf-picks-join')).toBeVisible();
+  await shelf.locator('.abh-shelf-picks-join').click();
+  await expect(shelf).toHaveClass(/is-join/);
+  await expect(shelf).not.toHaveClass(/is-join-peek/);
+  await expect(shelf).not.toHaveClass(/is-join-peek-far/);
+  const join = shelf.locator('.abh-shelf-picks-join');
+  await expect(join).toBeVisible();
+  await expect(join.getByRole('link', { name: 'Join free' })).toBeVisible();
+  await expect(join.getByRole('link', { name: 'Sign in' })).toBeVisible();
+  await join.getByRole('link', { name: 'Join free' }).click();
+  await expect(page).toHaveURL(/\/register\/?/);
 });
 
 test('a writeup card on the feed says how long its thread is', { tag: '@anonymous' }, async ({ page }) => {
@@ -137,7 +175,7 @@ test('a catalog film with no thread invites the first comment', { tag: '@local' 
   await expect(page.locator('#comments .comment-body')).toHaveCount(0);
   // A guest gets the sign-in prompt instead of the box, so the composer prompt
   // is read off the member form the site would render for this film.
-  await expect(page.locator('.abh-comment-login-copy')).toHaveText('Sign in to join the discussion.');
+  await expect(page.locator('.abh-comment-login-copy')).toContainText('Join free');
   expect(pick.placeholder).toBe('What should people know about this movie?');
 });
 

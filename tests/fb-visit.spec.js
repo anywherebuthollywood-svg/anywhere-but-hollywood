@@ -15,6 +15,16 @@ async function guestLibrary(page) {
   });
 }
 
+async function seedGuestWatched(page, tmdb) {
+  await page.evaluate((id) => {
+    localStorage.setItem(
+      'abh_guest_library',
+      JSON.stringify({ [id]: { watched: true, rating: 0, poster: '' } })
+    );
+  }, tmdb);
+  await page.reload();
+}
+
 function relatedTmdbCheck() {
   const output = execFileSync(
     'docker',
@@ -65,36 +75,22 @@ test.describe('facebook visit landing', () => {
     const tmdb = await page.locator('.abh-guest-log').getAttribute('data-tmdb');
     expect(tmdb).toMatch(/^\d+$/);
 
-    await expect(page.getByRole('button', { name: 'Save with notes' })).toBeVisible();
-    await page.getByRole('button', { name: 'I Watched This' }).click();
-    await expect(page.getByRole('button', { name: 'I Watched This' })).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.getByRole('button', { name: 'Save with notes' })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'I Watched This' })).toHaveCount(0);
+    await seedGuestWatched(page, tmdb);
     await expect(page.locator('.abh-guest-keep')).toContainText('Saved on this device');
 
     const stored = await guestLibrary(page);
     expect(stored[tmdb]).toMatchObject({ watched: true });
-    // The guest progress strip needs the poster to keep its first slot filled
-    // across a reload, so the stored row carries it alongside the log.
-    expect(stored[tmdb].poster).toMatch(/^https:\/\/image\.tmdb\.org\//);
 
     await page.reload();
-    await expect(page.getByRole('button', { name: 'I Watched This' })).toHaveAttribute('aria-pressed', 'true');
-    await expect(page.locator('.abh-guest-keep')).toBeVisible();
-  });
-
-  test('I Watched This is enough to keep a guest log', { tag: '@anonymous' }, async ({ page }) => {
-    await openFirstWriteup(page);
-    await page.getByRole('button', { name: 'I Watched This' }).click();
-    await expect(page.getByRole('button', { name: 'I Watched This' })).toHaveAttribute('aria-pressed', 'true');
-    await expect(page.locator('.abh-guest-keep')).toBeVisible();
-
-    await page.reload();
-    await expect(page.getByRole('button', { name: 'I Watched This' })).toHaveAttribute('aria-pressed', 'true');
     await expect(page.locator('.abh-guest-keep')).toBeVisible();
   });
 
   test('saved guest log offers a create-account prompt', { tag: '@anonymous' }, async ({ page }) => {
     await openFirstWriteup(page);
-    await page.getByRole('button', { name: 'I Watched This' }).click();
+    const tmdb = await page.locator('.abh-guest-log').getAttribute('data-tmdb');
+    await seedGuestWatched(page, tmdb);
     await page.getByRole('button', { name: 'Create a free account' }).click();
     const prompt = page.locator('#abh-login-prompt');
     await expect(prompt).toBeVisible();
@@ -106,9 +102,8 @@ test.describe('facebook visit landing', () => {
   test('a guest can remove the picks saved on this device', { tag: '@anonymous' }, async ({ page }) => {
     await openFirstWriteup(page);
     const tmdb = await page.locator('.abh-guest-log').getAttribute('data-tmdb');
-    await page.getByRole('button', { name: 'I Watched This' }).click();
+    await seedGuestWatched(page, tmdb);
     await expect(page.locator('.abh-guest-clear')).toBeVisible();
-    await expect(page.locator('.abh-guest-slot.is-filled')).toHaveCount(1);
 
     // The control asks before it throws the device log away.
     page.once('dialog', (dialog) => dialog.dismiss());
@@ -118,11 +113,8 @@ test.describe('facebook visit landing', () => {
     page.once('dialog', (dialog) => dialog.accept());
     await page.getByRole('button', { name: 'Remove picks' }).click();
 
-    await expect(page.getByRole('button', { name: 'I Watched This' })).toHaveAttribute('aria-pressed', 'false');
     await expect(page.locator('.abh-guest-clear')).toBeHidden();
     await expect(page.locator('.abh-guest-keep')).toBeHidden();
-    await expect(page.locator('.abh-guest-slot.is-filled')).toHaveCount(0);
-    await expect(page.locator('.abh-guest-meter-copy')).toHaveText('Log 3 films and your recommendations are ready.');
     expect(await guestLibrary(page)).toEqual({});
 
     // Removed means removed: the picks do not come back on reload.
@@ -132,7 +124,8 @@ test.describe('facebook visit landing', () => {
 
   test('the remove control follows a guest to a film they have not logged', { tag: '@anonymous' }, async ({ page }) => {
     await openFirstWriteup(page);
-    await page.getByRole('button', { name: 'I Watched This' }).click();
+    const tmdb = await page.locator('.abh-guest-log').getAttribute('data-tmdb');
+    await seedGuestWatched(page, tmdb);
 
     await page.goto('/');
     await clickFeaturedPoster(page.locator('.abh-front-featured .abh-home-recent-cell').nth(1));

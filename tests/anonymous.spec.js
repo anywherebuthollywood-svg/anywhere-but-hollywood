@@ -27,8 +27,8 @@ test('homepage lists movie writeups', { tag: '@anonymous' }, async ({ page }) =>
   await expect(movies.first()).toBeVisible();
   expect(await movies.count()).toBe(6);
   await expect(page.locator('#primary article.type-post')).toHaveCount(0);
-  expect(await movies.first().getAttribute('href')).toMatch(/\/movie\//);
-  await expect(movies.first().locator('.abh-icon-btn')).toHaveCount(0);
+  expect(await movies.first().locator('a[href*="/movie/"]').first().getAttribute('href')).toMatch(/\/movie\//);
+  await expect(movies.first().locator('.abh-icon-btn')).toHaveCount(4);
 });
 
 test.describe('movie writeup', { tag: '@anonymous' }, () => {
@@ -43,7 +43,7 @@ test.describe('movie writeup', { tag: '@anonymous' }, () => {
     await expect(page.locator('.movie-year')).toHaveText(/\(?\d{4}\)?/);
     await expect(page.locator('.poster-hero img:not(.poster-hero-blur)')).toBeVisible();
     await expect(page.locator('.movie-editorial, .movie-overview').first()).toBeVisible();
-    await expect(page.locator('.abh-comment-login')).toContainText('Sign in to join the discussion');
+    await expect(page.locator('.abh-comment-login')).toContainText('Join free');
   });
 
   test('expands more credits', async ({ page }) => {
@@ -63,35 +63,28 @@ test.describe('movie writeup', { tag: '@anonymous' }, () => {
     await expect(primary.locator('dd').first()).not.toBeEmpty();
   });
 
-  test('save with notes asks a logged-out visitor to sign in', async ({ page }) => {
-    await expect(page.locator('.movie-page-hero-journal-place').getByRole('button', { name: 'Someday', exact: true })).toHaveCount(0);
-    await page.getByRole('button', { name: 'Save with notes' }).click();
+  test('guest nudges send a logged-out visitor to join', async ({ page }) => {
+    await expect(page.locator('.movie-page-hero-journal-place').getByRole('button', { name: 'Add to Someday Stack', exact: true })).toBeVisible();
+    await page.locator('.movie-page-hero-journal-place').getByRole('button', { name: 'Add to Someday Stack', exact: true }).click();
     const prompt = page.locator('#abh-login-prompt');
     await expect(prompt).toBeVisible();
-    await expect(prompt).toContainText('Save with notes');
-    await prompt.getByRole('link', { name: 'Sign in with email' }).click();
-    await expect(page).toHaveURL(/\/login\/?/);
+    await prompt.getByRole('link', { name: 'Join free' }).click();
+    await expect(page).toHaveURL(/\/register\/?/);
   });
 
-  test('leads with watch options, a guest log, and more like this', async ({ page }) => {
+  test('leads with watch options, guest join nudges, and more like this', async ({ page }) => {
     const watch = page.locator('.movie-page-avail');
     const editorial = page.locator('.movie-editorial, .movie-overview').first();
     await expect(watch).toBeVisible();
     const film = (await page.locator('h1.movie-page-title').innerText()).replace(/\s+/g, ' ').trim();
     await expect(page.locator('.movie-page-avail > .abh-justwatch-title')).toHaveText(`How to see ${film}`);
-    await expect(page.locator('.movie-page-hero-mine')).toHaveCount(0);
+    await expect(page.locator('.movie-page-hero-mine.is-guest')).toBeVisible();
     await expect(watch).toContainText('Streaming');
     await expect(editorial).toBeVisible();
-    const titleBeforeLog = await page.evaluate(() => {
-      const title = document.querySelector('h1.movie-page-title');
-      const log = document.querySelector('.abh-guest-log');
-      if (!title || !log) return false;
-      return !!(title.compareDocumentPosition(log) & Node.DOCUMENT_POSITION_FOLLOWING);
-    });
-    expect(titleBeforeLog).toBe(true);
+    await expect(page.locator('.movie-page-hero-journal-place').getByRole('button', { name: 'Add to Someday Stack', exact: true })).toBeVisible();
     await expect(page.locator('.abh-fbia-banner')).toHaveCount(0);
-    await expect(page.getByRole('button', { name: 'I Watched This' })).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Save with notes' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'I Watched This' })).toHaveCount(0);
+    await expect(page.getByRole('radiogroup', { name: 'Rate this movie' })).toHaveCount(0);
     await expect(page.getByRole('button', { name: 'Sign In to Add a Release' })).toHaveCount(0);
     await expect(page.locator('details.abh-disc-add')).toHaveCount(0);
     await expect(page.locator('.abh-more-like')).toBeVisible();
@@ -121,7 +114,7 @@ test('register page shows the account form', { tag: '@anonymous' }, async ({ pag
   await page.goto('/register/');
   await expect(page).toHaveTitle(/Register/);
   await expect(page.locator('.abh-register .abh-login-title')).toHaveText('Join free');
-  await expect(page.locator('.abh-register .abh-login-copy')).toContainText('join the discussion');
+  await expect(page.locator('.abh-register .abh-login-copy').first()).toContainText("one film you love");
   await expect(page.getByLabel('Username')).toBeVisible();
   await expect(page.getByLabel('Email')).toBeVisible();
   await expect(page.getByLabel('Password', { exact: true })).toBeVisible();

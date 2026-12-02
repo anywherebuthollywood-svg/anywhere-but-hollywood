@@ -424,6 +424,23 @@ test.describe('conjure', () => {
     await signOut(page);
   });
 
+  test('empty stored keywords refill from TMDB', async () => {
+    const refill = wp('empty-keywords-refill');
+    expect(refill.ok).toBe(true);
+    expect(refill.got.length).toBeGreaterThan(0);
+  });
+
+  test('Nobody speaks English stays off films that actually speak English', async ({ page }) => {
+    await page.goto('/movie/1013869/');
+    await expect(page.locator('.movie-page-title')).toContainText(/Finally Dawn/i);
+    await expect(page.locator('.abh-movie-vibes .abh-conjure-pill').filter({ hasText: 'Nobody speaks English' })).toHaveCount(0);
+    const vibes = page.locator('.abh-movie-vibes .abh-conjure-pill');
+    await expect(vibes.filter({ hasText: 'Rome' })).toHaveCount(1);
+    await expect(vibes.filter({ hasText: 'Mid-century after hours' })).toHaveCount(1);
+    await expect(vibes.filter({ hasText: 'Movies about movies' })).toHaveCount(1);
+    await expect(vibes.filter({ hasText: 'Summer that never ends' })).toHaveCount(1);
+  });
+
   test('Someday on a movie page pre-selects some of that film\'s Conjure pills', async ({ page }) => {
     await signIn(page, LOGIN, PASSWORD);
     await expectSignedIn(page);

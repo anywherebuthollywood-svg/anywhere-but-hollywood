@@ -65,15 +65,22 @@ test.describe('header chrome as a guest', { tag: '@anonymous' }, () => {
     await page.goto('/');
     const invite = page.locator('.header-library-invite');
     await expect(invite).toBeVisible();
-    await expect(invite.locator('.header-library-invite-signin')).toHaveText('Sign in');
-    await expect(invite.locator('.header-library-invite-action')).toHaveText('Join free');
+    await expect(page.locator('.abh-header-auth .header-library-invite-signin')).toHaveText('Sign in');
+    await expect(page.locator('.abh-header-auth .header-library-invite-action')).toHaveText('Join free');
+    await expect(invite.locator('.header-library-invite-signin')).toHaveCount(0);
+    await expect(invite.locator('.header-library-invite-action')).toHaveCount(0);
     await expect(invite).not.toHaveClass(/is-logged-in/);
     await expect(invite.locator('.abh-browse-nav')).toHaveCount(0);
     await expect(page.locator('.header-account-area .abh-header-signin')).toHaveCount(0);
     await expect(page.locator('.abh-movie-search input[type="search"]')).toBeVisible();
     await expect(page.getByRole('button', { name: 'Search', exact: true }).first()).toBeVisible();
-    await expect(page.locator('#abh-conjure-dock')).toHaveCount(0);
-    await expect(page.locator('#abh-nextup-dock')).toHaveCount(0);
+    await expect(page.locator('.abh-top-bar-conjure #abh-conjure-dock')).toBeVisible();
+    await expect(page.locator('#abh-conjure-dock')).toHaveClass(/is-ready/);
+    await expect(page.locator('#abh-conjure-dock .abh-conjure-dock-open')).not.toHaveClass(/abh-login-gate/);
+    await page.locator('#abh-conjure-dock .abh-conjure-dock-open').click();
+    await expect(page.locator('#abh-conjure-modal')).toBeVisible();
+    await expect(page.locator('#abh-login-prompt')).toBeHidden();
+    await expect(page.locator('#abh-nextup-dock')).toHaveClass(/is-empty/);
 
     if (mobileNav(page)) {
       const dockMin = await page.locator('.header-library-invite-dock').evaluate((el) => getComputedStyle(el).minHeight);
@@ -102,8 +109,10 @@ test.describe('header chrome as a guest', { tag: '@anonymous' }, () => {
     await page.goto('/about/');
     const invite = page.locator('.header-library-invite');
     await expect(invite).toBeVisible();
-    await expect(invite.locator('.header-library-invite-signin')).toHaveText('Sign in');
-    await expect(invite.locator('.header-library-invite-action')).toHaveText('Join free');
+    await expect(page.locator('.abh-header-auth .header-library-invite-signin')).toHaveText('Sign in');
+    await expect(page.locator('.abh-header-auth .header-library-invite-action')).toHaveText('Join free');
+    await expect(invite.locator('.header-library-invite-signin')).toHaveCount(0);
+    await expect(invite.locator('.header-library-invite-action')).toHaveCount(0);
     await expect(invite).not.toHaveClass(/is-logged-in/);
     await expectLibraryNav(page, 'login');
   });
@@ -112,13 +121,27 @@ test.describe('header chrome as a guest', { tag: '@anonymous' }, () => {
     await openFirstWriteup(page);
     const invite = page.locator('.header-library-invite');
     await expect(invite).toBeVisible();
-    await expect(invite.locator('.header-library-invite-signin')).toHaveText('Sign in');
-    await expect(invite.locator('.header-library-invite-action')).toHaveText('Join free');
+    await expect(page.locator('.abh-header-auth .header-library-invite-signin')).toHaveText('Sign in');
+    await expect(page.locator('.abh-header-auth .header-library-invite-action')).toHaveText('Join free');
+    await expect(invite.locator('.header-library-invite-signin')).toHaveCount(0);
+    await expect(invite.locator('.header-library-invite-action')).toHaveCount(0);
     await expectLibraryNav(page, 'login');
-    await expect(page.locator('.abh-movie-loop-head')).toHaveCount(0);
-    await expect(page.locator('.abh-header-loop-nav')).toHaveCount(0);
+    if (mobileNav(page)) {
+      await expect(invite.locator('.abh-browse-nav')).toHaveCount(1);
+    } else {
+      await expect(invite.locator('.abh-browse-nav')).toBeVisible();
+      await expect(invite.locator('.abh-browse-menu summary')).toHaveText('All');
+    }
+    const movieNav = page.locator('.abh-movie-loop-head').getByRole('navigation', { name: 'Picks and shelves' });
+    await expect(movieNav).toBeVisible();
+    await expect(movieNav.getByRole('link', { name: 'Picks', exact: true })).toBeVisible();
+    await expect(movieNav.getByRole('link', { name: 'Featured', exact: true })).toBeVisible();
+    await expect(movieNav.getByRole('link', { name: 'Someday Stack', exact: true })).toHaveClass(/abh-login-gate/);
+    await expect(movieNav.getByRole('link', { name: 'Saw it', exact: true })).toHaveClass(/abh-login-gate/);
+    await expect(movieNav.getByRole('link', { name: 'Pinboard', exact: true })).toHaveClass(/abh-login-gate/);
+    await expect(page.locator('.abh-top-bar .abh-header-loop-nav')).toHaveCount(0);
 
-    await expect(page.getByRole('button', { name: 'Save with notes' })).toBeVisible();
+    await expect(page.locator('.movie-page-hero-journal-place').getByRole('button', { name: 'Add to Someday Stack', exact: true })).toBeVisible();
     await expect(page.locator('.movie-page-avail > .abh-justwatch-title')).toContainText('How to see');
 
     const jump = page.locator('.abh-comment-jump-wrap');
@@ -128,6 +151,26 @@ test.describe('header chrome as a guest', { tag: '@anonymous' }, () => {
       expect(position).not.toBe('fixed');
       await expect(page.locator('.abh-comment-jump')).toContainText('Sign in to add to the conversation');
     }
+  });
+
+  test('the Featured archive shows category browse and the shelves nav', async ({ page }) => {
+    await page.goto('/featured/');
+    const invite = page.locator('.header-library-invite');
+    await expect(invite).toBeVisible();
+    await expect(page.locator('.abh-header-auth .header-library-invite-signin')).toHaveText('Sign in');
+    await expect(invite.locator('.header-library-invite-signin')).toHaveCount(0);
+    if (mobileNav(page)) {
+      await expect(invite.locator('.abh-browse-nav')).toHaveCount(1);
+    } else {
+      await expect(invite.locator('.abh-browse-nav')).toBeVisible();
+      await expect(invite.locator('.abh-browse-menu summary')).toHaveText('All');
+    }
+    const featuredNav = page.locator('.abh-featured-index').getByRole('navigation', { name: 'Picks and shelves' });
+    await expect(featuredNav).toBeVisible();
+    await expect(featuredNav.locator('.abh-loop-nav-featured')).toHaveClass(/is-current/);
+    await expect(featuredNav.getByRole('link', { name: 'Picks', exact: true })).toBeVisible();
+    await expect(featuredNav.getByRole('link', { name: 'Someday Stack', exact: true })).toHaveClass(/abh-login-gate/);
+    await expect(page.locator('h2.abh-front-section-label')).toHaveCount(0);
   });
 });
 

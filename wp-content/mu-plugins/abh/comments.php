@@ -81,7 +81,7 @@ add_filter(
 			$google = function_exists( 'abh_google_button' ) ? abh_google_button( $here ) : '';
 
 			$html  = '<div class="abh-comment-login">';
-			$html .= '<p class="abh-comment-login-copy">Sign in to join the discussion.</p>';
+			$html .= '<p class="abh-comment-login-copy">People are talking about this one. <a href="' . esc_url( $register ) . '">Join free</a> to add your voice.</p>';
 			if ( $google !== '' ) {
 				$html .= '<div class="abh-comment-login-social">' . $google . '</div>';
 				$html .= '<p class="abh-comment-login-divider">or</p>';

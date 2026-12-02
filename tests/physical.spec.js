@@ -1794,7 +1794,7 @@ test.describe('member collection and catalog credit', () => {
   test('a signed-out visitor is invited to sign in rather than contributing', async ({ page }) => {
     await page.context().clearCookies();
     await page.goto(fixture.path);
-    const invite = page.getByRole('link', { name: 'Sign in to add or correct an edition', exact: true });
+    const invite = page.getByRole('link', { name: /Join free and help us build the collection/ });
     // A film with three or more editions keeps adding and correcting under More
     // editions, so the invitation travels with the fold instead of sitting
     // above it.
@@ -1818,7 +1818,7 @@ test.describe('member collection and catalog credit', () => {
     // whole card, so the guest is asked to sign in without opening anything.
     await expect(page.locator('#abh-discs details.abh-disc-more')).toHaveCount(0);
     await expect(
-      page.getByRole('link', { name: 'Sign in to add or correct an edition', exact: true })
+      page.getByRole('link', { name: /Join free and help us build the collection/ })
     ).toBeVisible();
   });
 });

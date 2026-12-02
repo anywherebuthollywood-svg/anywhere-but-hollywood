@@ -30,7 +30,7 @@ test('movie pages have share buttons', { tag: '@anonymous' }, async ({ page }) =
 
 test('numeric movie urls redirect to the pretty slug', { tag: '@anonymous' }, async ({ page, request }) => {
   await openFirstWriteup(page);
-  const tmdb = await page.locator('.abh-guest-log').getAttribute('data-tmdb');
+  const tmdb = await page.locator('.movie-page-hero-journal-place').getAttribute('data-tmdb');
   expect(tmdb).toMatch(/^\d+$/);
   const pretty = new URL(page.url()).pathname.replace(/\/?$/, '/');
   test.skip(pretty === `/movie/${tmdb}/`, 'first writeup already uses the numeric slug');

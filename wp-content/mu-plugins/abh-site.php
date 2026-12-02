@@ -19,6 +19,7 @@ require_once __DIR__ . "/abh/email-verify.php";
 require_once __DIR__ . "/abh/google-login.php";
 require_once __DIR__ . "/abh/analytics.php";
 require_once __DIR__ . "/abh/contact.php";
+require_once __DIR__ . "/abh/about.php";
 require_once __DIR__ . "/abh/movie-create.php";
 require_once __DIR__ . "/abh/movie-search.php";
 require_once __DIR__ . "/abh/search-fields.php";
@@ -213,20 +214,113 @@ class ABH_Recent_Posts_Widget extends WP_Widget {
 	}
 }
 
+function abh_sidebar_movie_list_markup( $title, $query ) {
+	if ( ! ( $query instanceof WP_Query ) || ! $query->have_posts() ) {
+		return '';
+	}
+	$html  = '<section class="widget abh-side-films">';
+	$html .= '<h4 class="widget-title">' . esc_html( $title ) . '</h4>';
+	$html .= '<ul class="abh-side-films-list">';
+	while ( $query->have_posts() ) {
+		$query->the_post();
+		$id     = get_the_ID();
+		$poster = function_exists( 'abh_guest_preview_poster_url' ) ? abh_guest_preview_poster_url( $id ) : get_the_post_thumbnail_url( $id, 'thumbnail' );
+		$html  .= '<li><a href="' . esc_url( get_permalink() ) . '">';
+		if ( is_string( $poster ) && $poster !== '' ) {
+			$html .= '<img src="' . esc_url( $poster ) . '" alt="" width="48" height="72" loading="lazy" />';
+		}
+		$html .= '<span>' . esc_html( get_the_title() ) . '</span></a></li>';
+	}
+	wp_reset_postdata();
+	$html .= '</ul></section>';
+	return $html;
+}
+
+function abh_sidebar_catalog_modules_markup() {
+	$discussed = new WP_Query(
+		array(
+			'post_type'              => 'movie',
+			'post_status'            => 'publish',
+			'posts_per_page'         => 5,
+			'ignore_sticky_posts'    => true,
+			'no_found_rows'          => true,
+			'orderby'                => 'comment_count',
+			'order'                  => 'DESC',
+		)
+	);
+	$added = new WP_Query(
+		array(
+			'post_type'           => 'movie',
+			'post_status'         => 'publish',
+			'posts_per_page'      => 5,
+			'ignore_sticky_posts' => true,
+			'no_found_rows'       => true,
+			'orderby'             => 'date',
+			'order'               => 'DESC',
+		)
+	);
+	return abh_sidebar_movie_list_markup( 'Most discussed', $discussed ) . abh_sidebar_movie_list_markup( 'Recently added', $added );
+}
+
 add_action(
 	"widgets_init",
 	function () {
 		register_widget( "ABH_Recent_Posts_Widget" );
+		unregister_widget( 'WP_Widget_Recent_Posts' );
+		unregister_widget( 'WP_Widget_Categories' );
+	},
+	20
+);
+
+add_filter(
+	'is_active_sidebar',
+	function ( $active, $index ) {
+		if ( $index === 'sidebar-1' ) {
+			return true;
+		}
+		return $active;
+	},
+	10,
+	2
+);
+
+add_action(
+	'dynamic_sidebar_before',
+	function ( $index ) {
+		if ( $index !== 'sidebar-1' ) {
+			return;
+		}
+		static $printed = false;
+		if ( $printed ) {
+			return;
+		}
+		$printed = true;
+		echo abh_sidebar_catalog_modules_markup(); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
+	}
+);
+
+add_filter(
+	'sidebars_widgets',
+	function ( $sidebars ) {
+		if ( is_admin() || empty( $sidebars['sidebar-1'] ) || ! is_array( $sidebars['sidebar-1'] ) ) {
+			return $sidebars;
+		}
+		$keep = array();
+		foreach ( $sidebars['sidebar-1'] as $id ) {
+			if ( preg_match( '/^(recent-posts|categories|abh_recent_posts)/', (string) $id ) ) {
+				continue;
+			}
+			$keep[] = $id;
+		}
+		$sidebars['sidebar-1'] = $keep;
+		return $sidebars;
 	}
 );
 
 add_action(
 	"wp_head",
 	function () {
-		if ( ! is_active_widget( false, false, "abh_recent_posts", true ) ) {
-			return;
-		}
-		echo '<style id="abh-recent-posts">.abh-recent-posts{list-style:none;margin:0;padding:0}.abh-recent-posts li{margin:0 0 12px}.abh-recent-posts a{display:flex;gap:10px;align-items:flex-start;text-decoration:none}.abh-recent-posts img{width:64px;height:64px;object-fit:cover;flex:0 0 64px}.abh-recent-posts-text{display:flex;flex-direction:column;gap:4px;line-height:1.3}.abh-recent-posts-date{font-size:12px;opacity:.7}</style>' . "\n";
+		echo '<style id="abh-side-films">.abh-side-films-list{list-style:none;margin:0;padding:0}.abh-side-films-list li{margin:0 0 10px}.abh-side-films-list a{display:flex;gap:10px;align-items:center;text-decoration:none}.abh-side-films-list img{width:48px;height:72px;object-fit:cover;flex:0 0 48px;border-radius:4px}.widget_recent_entries,.widget_categories,.widget_abh_recent_posts{display:none!important}</style>' . "\n";
 	},
 	40
 );

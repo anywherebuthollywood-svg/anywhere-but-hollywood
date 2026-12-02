@@ -99,7 +99,11 @@ test.describe('account', () => {
     wp('clear-library', { ABH_TEST_LOGIN: VERIFIED });
     await openFirstWriteup(page);
     const movieUrl = page.url();
-    await page.getByRole('button', { name: 'I Watched This' }).click();
+    const tmdb = await page.locator('.abh-guest-log').getAttribute('data-tmdb');
+    await page.evaluate((id) => {
+      localStorage.setItem('abh_guest_library', JSON.stringify({ [id]: { watched: true, rating: 0, poster: '' } }));
+    }, tmdb);
+    await page.reload();
     await expect(page.locator('.abh-guest-keep')).toBeVisible();
 
     await signIn(page, VERIFIED, PASSWORD, { redirectTo: movieUrl });
@@ -113,7 +117,11 @@ test.describe('account', () => {
   test('registration keeps a guest log, signs in, and comments after email confirm', async ({ page }) => {
     wp('forget-register');
     await openFirstWriteup(page);
-    await page.getByRole('button', { name: 'I Watched This' }).click();
+    const tmdb = await page.locator('.abh-guest-log').getAttribute('data-tmdb');
+    await page.evaluate((id) => {
+      localStorage.setItem('abh_guest_library', JSON.stringify({ [id]: { watched: true, rating: 0, poster: '' } }));
+    }, tmdb);
+    await page.reload();
     await page.getByRole('button', { name: 'Create a free account' }).click();
     const prompt = page.locator('#abh-login-prompt');
     await expect(prompt).toBeVisible();

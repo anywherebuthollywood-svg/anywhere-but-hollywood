@@ -3869,7 +3869,7 @@ if ( $action === 'row-links' ) {
  *
  * The fold earns its place by hiding a third edition (or the link to earlier
  * ones). With one or two editions there is nothing behind it, so the toolbar
- * stands in the open: a guest reads "Sign in to add or correct an edition"
+ * stands in the open: a guest reads the join prompt to help build the collection
  * without opening anything, and a member sees Add an edition as the summary of
  * its own disclosure rather than a second one wrapped round it.
  *
@@ -3904,7 +3904,7 @@ if ( $action === 'fold' ) {
 			'fold'     => false !== $cut,
 			'shown'    => substr_count( $open, $card ),
 			'folded'   => substr_count( $rest, $card ),
-			'login'    => false !== strpos( $html, '>Sign in to add or correct an edition</a>' ),
+			'login'    => false !== strpos( $html, 'Join free and help us build the collection.</a>' ),
 			'add_link' => false !== strpos( $html, '<summary>Add an edition</summary>' ),
 			'empty'    => false !== strpos( $html, 'abh-discs-empty' ),
 		);

@@ -6544,7 +6544,8 @@ function abh_taste_style() {
 	$css    .= '.abh-shelf.is-picks .abh-shelf-pick > .abh-taste-actions .abh-icon-btn+.abh-icon-btn{margin-left:calc(0px - var(--abh-picks-pair-pull,8px));}';
 	$css    .= '.abh-shelf.is-picks .abh-shelf-pick > .abh-taste-actions .abh-icon-btn .abh-library-action-svg{width:calc(var(--abh-picks-btn,52px) * .73)!important;height:calc(var(--abh-picks-btn,52px) * .73)!important;flex-basis:calc(var(--abh-picks-btn,52px) * .73)!important;}';
 	$css    .= '.abh-shelf.is-picks .abh-shelf-pick.is-picks-now > .abh-taste-actions .abh-icon-btn{pointer-events:auto;}';
-	$css    .= '.abh-shelf.is-picks .abh-shelf-pick.is-picks-now > .abh-taste-actions .abh-icon-btn:hover,.abh-shelf.is-picks .abh-shelf-pick.is-picks-now > .abh-taste-actions .abh-icon-btn:focus-visible,.abh-shelf.is-picks .abh-shelf-pick.is-picks-now > .abh-taste-actions .abh-icon-btn:active{background:transparent !important;color:#F4C15A !important;transform:scale(1.08);outline:none;}';
+	$css    .= '.abh-shelf.is-picks .abh-shelf-pick.is-picks-now > .abh-taste-actions .abh-icon-btn:focus-visible{background:transparent !important;color:#F4C15A !important;transform:scale(1.08);outline:none;}';
+	$css    .= '@media (hover:hover) and (pointer:fine){.abh-shelf.is-picks .abh-shelf-pick.is-picks-now > .abh-taste-actions .abh-icon-btn:hover,.abh-shelf.is-picks .abh-shelf-pick.is-picks-now > .abh-taste-actions .abh-icon-btn:active{background:transparent !important;color:#F4C15A !important;transform:scale(1.08);outline:none;}}';
 	$css    .= '.abh-shelf.is-picks .abh-shelf-pick.is-picks-now > .abh-taste-actions .abh-icon-btn.abh-icon-btn-active{background:transparent !important;color:#F4C15A !important;}';
 	$css    .= '.abh-shelf.is-picks .abh-shelf-pick.is-picks-now > .abh-taste-actions .abh-icon-btn.abh-icon-btn-active:hover,.abh-shelf.is-picks .abh-shelf-pick.is-picks-now > .abh-taste-actions .abh-icon-btn.abh-icon-btn-active:focus-visible,.abh-shelf.is-picks .abh-shelf-pick.is-picks-now > .abh-taste-actions .abh-icon-btn.abh-icon-btn-active:active{background:transparent !important;color:#FFE08A !important;}';
 	$css    .= '@media (max-width:900px){.abh-shelf.is-picks .abh-shelf-pick > .abh-taste-actions{gap:4px;margin-top:-8px;}}';
@@ -6555,7 +6556,8 @@ function abh_taste_style() {
 	$css    .= '.abh-shelf.is-picks .abh-shelf-pick > .abh-taste-because .abh-taste-reason-film{color:#F4C15A;}';
 	$css    .= '.abh-taste-poster{position:relative;display:block;border-radius:8px;box-shadow:0 0 0 0 transparent;transition:box-shadow .14s;}';
 	$css    .= '.abh-taste-tile .poster-link{position:relative;display:block;overflow:hidden!important;border-radius:8px;}';
-	$css    .= '.abh-taste-tile:hover .abh-taste-poster,.abh-taste-tile:focus-within .abh-taste-poster,.abh-taste-tile.is-picks-current .abh-taste-poster,.abh-taste-tile.is-picks-peek .abh-taste-poster{box-shadow:0 0 0 3px #F4C15A;}';
+	$css    .= '.abh-taste-tile:focus-within .abh-taste-poster,.abh-taste-tile.is-picks-current .abh-taste-poster,.abh-taste-tile.is-picks-peek .abh-taste-poster{box-shadow:0 0 0 3px #F4C15A;}';
+	$css    .= '@media (hover:hover) and (pointer:fine){.abh-taste-tile:hover .abh-taste-poster{box-shadow:0 0 0 3px #F4C15A;}}';
 	$css    .= '.abh-taste-trailer{appearance:none;position:absolute;left:50%;top:50%;z-index:5;display:none;align-items:center;justify-content:center;width:48px;height:48px;margin:0;padding:0;border:0;border-radius:50%;background:rgba(30,48,60,.88);color:#e8eff4;transform:translate(-50%,-50%) scale(1);cursor:pointer;box-shadow:0 6px 18px rgba(0,0,0,.4);transition:background .2s,color .2s,transform .15s;}';
 	$css    .= '.abh-taste-trailer svg{display:block;width:22px;height:22px;margin-left:2px;}';
 	$css    .= '.abh-taste-tile.is-picks-peek .abh-taste-trailer,.abh-taste-tile:focus-within .abh-taste-trailer{display:flex;}';
@@ -6762,7 +6764,7 @@ function abh_taste_markup( $user_id = 0, $limit = ABH_TASTE_LIMIT_DEFAULT ) {
 		$html   .= '<p class="abh-taste-empty">' . esc_html(
 			$waiting
 				? __( 'Finding more picks…', 'abh' )
-				: __( 'Watch or rate something and this row fills again.', 'abh' )
+				: __( 'Love a film and this row fills again.', 'abh' )
 		) . '</p>';
 	}
 	$html .= '<div class="movie-grid abh-taste-grid">';
@@ -7592,11 +7594,13 @@ body.abh-picks-modal-open .navigation-outer-wrapper{z-index:100100;}
 .header-library-invite-picks{appearance:none;-webkit-appearance:none;background:none;border:0;margin:0;padding:4px 2px;color:#fff;font:inherit;font-weight:700;line-height:1;cursor:pointer;white-space:nowrap;}
 .header-library-invite-picks:hover,.header-library-invite-picks:focus{color:#F4C15A;outline:none;}
 #abh-picks-modal .abh-taste-poster{box-shadow:0 0 0 0 transparent;transition:box-shadow .14s;}
-#abh-picks-modal .abh-taste-tile:hover .abh-taste-poster,#abh-picks-modal .abh-taste-tile:focus-within .abh-taste-poster,#abh-picks-modal .abh-taste-tile.is-picks-current .abh-taste-poster,#abh-picks-modal .abh-taste-tile.is-picks-peek .abh-taste-poster{box-shadow:0 0 0 3px #F4C15A;}
+#abh-picks-modal .abh-taste-tile:focus-within .abh-taste-poster,#abh-picks-modal .abh-taste-tile.is-picks-current .abh-taste-poster,#abh-picks-modal .abh-taste-tile.is-picks-peek .abh-taste-poster{box-shadow:0 0 0 3px #F4C15A;}
+@media (hover:hover) and (pointer:fine){#abh-picks-modal .abh-taste-tile:hover .abh-taste-poster{box-shadow:0 0 0 3px #F4C15A;}}
 #abh-picks-modal .abh-taste-tile:not(:has(.abh-taste-trailer)).is-picks-current .abh-syn-preview{opacity:0!important;visibility:hidden!important;}
 #abh-picks-modal .abh-shelf-pick.is-picks-now.is-picks-peek .abh-taste-trailer,#abh-picks-modal .abh-shelf-pick.is-picks-now:focus-within .abh-taste-trailer,#abh-picks-modal .abh-taste-tile.is-picks-now.is-picks-peek .abh-taste-trailer,#abh-picks-modal .abh-taste-tile.is-picks-now:focus-within .abh-taste-trailer{display:flex!important;}
 @media (hover:hover) and (pointer:fine){#abh-picks-modal .abh-shelf-pick.is-picks-now:hover .abh-taste-trailer,#abh-picks-modal .abh-taste-tile.is-picks-now:hover .abh-taste-trailer{display:flex!important;}}
-#abh-picks-modal .abh-shelf-pick.is-picks-now:not(:has(.abh-taste-trailer)):hover .abh-syn-preview,#abh-picks-modal .abh-shelf-pick.is-picks-now:not(:has(.abh-taste-trailer)):focus-within .abh-syn-preview,#abh-picks-modal .abh-taste-tile:not(.abh-shelf-pick):not(:has(.abh-taste-trailer)):hover .poster-link .abh-syn-preview,#abh-picks-modal .abh-taste-tile:not(.abh-shelf-pick):not(:has(.abh-taste-trailer)):focus-within .poster-link .abh-syn-preview,#abh-picks-modal .abh-taste-tile:not(.abh-shelf-pick):not(:has(.abh-taste-trailer)).is-picks-peek .poster-link .abh-syn-preview{opacity:1!important;visibility:visible!important;}
+#abh-picks-modal .abh-shelf-pick.is-picks-now:not(:has(.abh-taste-trailer)):focus-within .abh-syn-preview,#abh-picks-modal .abh-taste-tile:not(.abh-shelf-pick):not(:has(.abh-taste-trailer)):focus-within .poster-link .abh-syn-preview,#abh-picks-modal .abh-taste-tile:not(.abh-shelf-pick):not(:has(.abh-taste-trailer)).is-picks-peek .poster-link .abh-syn-preview{opacity:1!important;visibility:visible!important;}
+@media (hover:hover) and (pointer:fine){#abh-picks-modal .abh-shelf-pick.is-picks-now:not(:has(.abh-taste-trailer)):hover .abh-syn-preview,#abh-picks-modal .abh-taste-tile:not(.abh-shelf-pick):not(:has(.abh-taste-trailer)):hover .poster-link .abh-syn-preview{opacity:1!important;visibility:visible!important;}}
 #abh-picks-modal .abh-taste-tile:has(.abh-taste-trailer) .abh-syn-preview{display:flex!important;opacity:0;visibility:hidden;}
 #abh-picks-modal .abh-shelf-pick:not(.is-picks-now) .abh-syn-preview,#abh-picks-modal .abh-shelf-pick:not(.is-picks-now) .abh-syn-preview *{opacity:0!important;visibility:hidden!important;}
 #abh-picks-modal .abh-taste-listing-cue:hover,#abh-picks-modal .abh-taste-listing-cue:focus,#abh-picks-modal .abh-taste-listing-cue:focus-visible,#abh-picks-modal .abh-taste-listing-cue:active,#abh-picks-modal .abh-taste-tile.is-syn-open .abh-taste-listing-cue{color:#F4C15A;}
@@ -8674,7 +8678,13 @@ body.abh-picks-modal-open .navigation-outer-wrapper{z-index:100100;}
     });
   }
   function isPeekControl(e) {
-    return pathHas(e, ".abh-taste-actions, .abh-shelf-tape-actions, .abh-taste-trailer, .abh-taste-photos, .abh-taste-listing-cue, .abh-taste-avail, .abh-conjure-nextup, .abh-conjure-someday, .abh-conjure-tile-pills, .abh-icon-btn");
+    var sel = ".abh-taste-actions, .abh-shelf-tape-actions, .abh-taste-trailer, .abh-taste-photos, .abh-taste-listing-cue, .abh-taste-avail, .abh-conjure-nextup, .abh-conjure-someday, .abh-conjure-tile-pills, .abh-icon-btn, .abh-picks-reject";
+    if (pathHas(e, sel)) return true;
+    try {
+      var hit = document.elementFromPoint(e.clientX, e.clientY);
+      if (hit && hit.closest && hit.closest(sel)) return true;
+    } catch (err) {}
+    return false;
   }
   document.addEventListener("click", function (e) {
     var cue = closest(e.target, ".abh-taste-listing-cue");
@@ -8693,6 +8703,9 @@ body.abh-picks-modal-open .navigation-outer-wrapper{z-index:100100;}
     var box = closest(e.target, ".abh-shelf-box");
     if (tile) {
       if (isPeekControl(e)) {
+        return;
+      }
+      if (tile.classList.contains("abh-shelf-pick") && tile.classList.contains("is-picks-now")) {
         return;
       }
       if (closest(e.target, "a.abh-taste-name")) return;

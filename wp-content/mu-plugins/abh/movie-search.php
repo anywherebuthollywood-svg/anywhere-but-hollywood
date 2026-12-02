@@ -116,11 +116,19 @@ function abh_movie_search_markup( $args = array() ) {
 		$form_class .= ' is-header';
 	}
 	$save_library  = ! empty( $args['save_library'] ) && is_user_logged_in();
-	$save_watched  = $save_library && ! empty( $args['save_watched'] );
-	$library_nonce = $save_library ? wp_create_nonce( 'abh_library' ) : '';
+	$save_shelf    = '';
+	if ( $save_library && isset( $args['save_shelf'] ) ) {
+		$try = sanitize_key( (string) $args['save_shelf'] );
+		if ( in_array( $try, array( 'loved', 'someday', 'watched' ), true ) ) {
+			$save_shelf = $try;
+		}
+	}
+	$save_watched    = $save_library && ( ! empty( $args['save_watched'] ) || $save_shelf === 'watched' || $save_shelf === 'loved' );
+	$reload_on_save  = $save_library && ! empty( $args['reload_on_save'] );
+	$library_nonce   = $save_library ? wp_create_nonce( 'abh_library' ) : '';
 	ob_start();
 	?>
-<form class="<?php echo esc_attr( $form_class ); ?>" id="<?php echo esc_attr( $id ); ?>" role="search" data-ajax="<?php echo esc_url( $ajax ); ?>" data-nonce="<?php echo esc_attr( $nonce ); ?>" data-rest="<?php echo esc_url( $rest ); ?>" data-mode="<?php echo esc_attr( $mode ); ?>" data-library-url="<?php echo esc_url( $library_url ); ?>" data-library-rest="<?php echo esc_url( $lib_rest ); ?>" data-featured-rest="<?php echo esc_url( $feat_rest ); ?>" data-collection-rest="<?php echo esc_url( $coll_rest ); ?>" data-rest-nonce="<?php echo esc_attr( $rest_nonce ); ?>" data-catalog-placeholder="<?php echo esc_attr( $placeholder ); ?>" data-watched-placeholder="<?php echo esc_attr( $watched_ph ); ?>" data-someday-placeholder="<?php echo esc_attr( $someday_ph ); ?>" data-featured-placeholder="<?php echo esc_attr( $feat_ph ); ?>" data-collection-placeholder="<?php echo esc_attr( $coll_ph ); ?>" data-catalog-placeholder-mobile="<?php echo esc_attr( $mobile_ph ); ?>" data-watched-placeholder-mobile="Search..." data-someday-placeholder-mobile="Search..." data-featured-placeholder-mobile="Search..." data-collection-placeholder-mobile="Search..."<?php echo $save_library ? ' data-save-library="1" data-library-nonce="' . esc_attr( $library_nonce ) . '"' : ''; ?><?php echo $save_watched ? ' data-save-watched="1"' : ''; ?>>
+<form class="<?php echo esc_attr( $form_class ); ?>" id="<?php echo esc_attr( $id ); ?>" role="search" data-ajax="<?php echo esc_url( $ajax ); ?>" data-nonce="<?php echo esc_attr( $nonce ); ?>" data-rest="<?php echo esc_url( $rest ); ?>" data-mode="<?php echo esc_attr( $mode ); ?>" data-library-url="<?php echo esc_url( $library_url ); ?>" data-library-rest="<?php echo esc_url( $lib_rest ); ?>" data-featured-rest="<?php echo esc_url( $feat_rest ); ?>" data-collection-rest="<?php echo esc_url( $coll_rest ); ?>" data-rest-nonce="<?php echo esc_attr( $rest_nonce ); ?>" data-catalog-placeholder="<?php echo esc_attr( $placeholder ); ?>" data-watched-placeholder="<?php echo esc_attr( $watched_ph ); ?>" data-someday-placeholder="<?php echo esc_attr( $someday_ph ); ?>" data-featured-placeholder="<?php echo esc_attr( $feat_ph ); ?>" data-collection-placeholder="<?php echo esc_attr( $coll_ph ); ?>" data-catalog-placeholder-mobile="<?php echo esc_attr( $mobile_ph ); ?>" data-watched-placeholder-mobile="Search..." data-someday-placeholder-mobile="Search..." data-featured-placeholder-mobile="Search..." data-collection-placeholder-mobile="Search..."<?php echo $save_library ? ' data-save-library="1" data-library-nonce="' . esc_attr( $library_nonce ) . '"' : ''; ?><?php echo $save_watched ? ' data-save-watched="1"' : ''; ?><?php echo $save_shelf !== '' ? ' data-save-shelf="' . esc_attr( $save_shelf ) . '"' : ''; ?><?php echo $reload_on_save ? ' data-reload-on-save="1"' : ''; ?>>
 	<div class="abh-movie-search-sheet">
 		<div class="abh-movie-search-sheet-head">
 			<button type="button" class="abh-movie-search-close">Cancel</button>
@@ -532,9 +540,18 @@ add_action(
       tmdbId = String(tmdbId || "").replace(/\D/g, "");
       var libNonce = form.getAttribute("data-library-nonce") || "";
       if (!tmdbId || tmdbId === pending || !libNonce) return;
+      var shelf = form.getAttribute("data-save-shelf") || "";
+      if (shelf === "someday" && (form.getAttribute("data-skip-tmdb") || "") === tmdbId) {
+        hideList();
+        form.dispatchEvent(new CustomEvent("abh-library-pick", {
+          bubbles: true,
+          detail: { tmdbId: tmdbId, title: title || "", skipped: true }
+        }));
+        return;
+      }
       pending = tmdbId;
       if (submit) submit.disabled = true;
-      showBusy("Saving to your library…");
+      showBusy("Saving…");
       var ensureBody = new URLSearchParams();
       ensureBody.set("action", "abh_ensure_movie");
       ensureBody.set("nonce", nonce);
@@ -556,7 +573,14 @@ add_action(
         if (document.body.classList.contains("abh-front-page")) {
           saveBody.set("return_recent", "1");
         }
-        if (form.getAttribute("data-save-watched") === "1") {
+        if (shelf === "loved") {
+          saveBody.set("watched", "1");
+          saveBody.set("queued", "0");
+          saveBody.set("loved", "1");
+        } else if (shelf === "someday") {
+          saveBody.set("watched", "0");
+          saveBody.set("queued", "0");
+        } else if (form.getAttribute("data-save-watched") === "1") {
           saveBody.set("watched", "1");
           saveBody.set("queued", "0");
         }
@@ -576,6 +600,9 @@ add_action(
             bubbles: true,
             detail: { tmdbId: tmdbId, title: title || "" }
           }));
+          if (form.getAttribute("data-reload-on-save") === "1") {
+            window.location.reload();
+          }
           return;
         }
         throw new Error("save");

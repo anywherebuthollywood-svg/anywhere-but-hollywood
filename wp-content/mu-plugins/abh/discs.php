@@ -4019,17 +4019,12 @@ function abh_disc_markup( $movie_id = 0, $compact = false ) {
 			$toolbar .= '<a class="abh-disc-correct" href="' . esc_url( $movie_url . "#abh-discs" ) . '">Add or correct an edition</a>';
 			$toolbar .= "</p>";
 		}
-	} else {
+	} elseif ( is_user_logged_in() ) {
 		$toolbar  = '<div class="abh-disc-toolbar">';
-		if ( is_user_logged_in() ) {
-			$toolbar .= '<details class="abh-disc-add"' . $open . ">";
-			$toolbar .= "<summary>Add an edition</summary>";
-			$toolbar .= abh_disc_form_html( $movie_id );
-			$toolbar .= "</details>";
-		} else {
-			$login    = wp_login_url( get_permalink( $movie_id ) . "#abh-discs" );
-			$toolbar .= '<a class="abh-disc-correct abh-discs-login" href="' . esc_url( $login ) . '">Sign in to add or correct an edition</a>';
-		}
+		$toolbar .= '<details class="abh-disc-add"' . $open . ">";
+		$toolbar .= "<summary>Add an edition</summary>";
+		$toolbar .= abh_disc_form_html( $movie_id );
+		$toolbar .= "</details>";
 		$toolbar .= "</div>";
 	}
 	// The fold only exists when it hides something: a third edition, or the
@@ -4037,11 +4032,10 @@ function abh_disc_markup( $movie_id = 0, $compact = false ) {
 	// the first two editions, so they go under More editions when there is
 	// anything there to group them with -- but a film with one or two editions
 	// has nothing to hide, and More editions would be a summary over an empty
-	// shelf with the guest's invitation or the member's Add an edition form
-	// waiting behind it. Then the toolbar stands in the open, as it does on a
-	// film with nothing listed at all.
+	// shelf. Then the toolbar stands in the open, as it does on a film with
+	// nothing listed at all.
 	$has_fold     = (bool) $folded || ( ! $compact && $ebay_earlier );
-	$fold_toolbar = $has_fold && ! $compact;
+	$fold_toolbar = $has_fold && ! $compact && $toolbar !== "";
 	$more_open    = $open !== "" ? " open" : "";
 	if ( $has_fold ) {
 		$html .= '<details class="abh-disc-more"' . $more_open . ">";
@@ -4057,15 +4051,8 @@ function abh_disc_markup( $movie_id = 0, $compact = false ) {
 		}
 		$html .= "</details>";
 	}
-	if ( ! $fold_toolbar ) {
+	if ( ! $fold_toolbar && $toolbar !== "" ) {
 		$html .= $toolbar;
-	}
-	if ( ! $compact && ! is_user_logged_in() && $discs ) {
-		$html .= '<div class="abh-disc-shelf">';
-		$html .= '<span class="abh-disc-spines" aria-hidden="true"><span></span><span></span><span></span></span>';
-		$html .= '<span class="abh-disc-shelf-copy"><strong>Start your collection</strong><span>Add the editions you own.</span></span>';
-		$html .= '<button type="button" class="abh-submit button abh-gold-hover abh-guest-unlock abh-login-gate" data-login-title="Your collection" data-login-copy="Create a free account and add the editions you own to your collection.">Create an account</button>';
-		$html .= '</div>';
 	}
 	if ( $ebay_vintage || $ebay_earlier ) {
 		if ( function_exists( "abh_ebay_disclosure_html" ) ) {

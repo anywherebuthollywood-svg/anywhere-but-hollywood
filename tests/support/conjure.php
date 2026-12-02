@@ -942,6 +942,36 @@ if ( $action === 'catalog-vibe' ) {
 	return;
 }
 
+if ( $action === 'empty-keywords-refill' ) {
+	global $wpdb;
+	$row = $wpdb->get_row(
+		"SELECT post_id, meta_value FROM {$wpdb->postmeta}
+		WHERE meta_key = 'cf_keywords' AND meta_value <> ''
+		LIMIT 1"
+	);
+	if ( ! $row ) {
+		echo "\nABH_JSON:" . wp_json_encode( array( 'ok' => false, 'reason' => 'no keyworded film' ) ) . "\n";
+		return;
+	}
+	$id   = (int) $row->post_id;
+	$orig = (string) $row->meta_value;
+	update_post_meta( $id, 'cf_keywords', '' );
+	delete_post_meta( $id, 'abh_keywords_checked_at' );
+	$got = function_exists( 'abh_conjure_keyword_list' ) ? abh_conjure_keyword_list( $id ) : array();
+	update_post_meta( $id, 'cf_keywords', $orig );
+	delete_post_meta( $id, 'abh_keywords_checked_at' );
+	echo "\nABH_JSON:" . wp_json_encode(
+		array(
+			'ok'       => true,
+			'id'       => $id,
+			'title'    => (string) get_the_title( $id ),
+			'got'      => array_values( (array) $got ),
+			'restored' => $orig,
+		)
+	) . "\n";
+	return;
+}
+
 if ( $action === 'cleanup' ) {
 	require_once ABSPATH . 'wp-admin/includes/user.php';
 	$user = get_user_by( 'login', $login );

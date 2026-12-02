@@ -27,22 +27,12 @@ function abh_guest_log_markup() {
 		return '';
 	}
 	$html     = '<div class="abh-guest-log" data-tmdb="' . esc_attr( $tmdb ) . '">';
-	$html    .= '<button type="button" class="abh-submit button abh-guest-watched abh-gold-hover" aria-pressed="false">I watched this</button>';
-	$html    .= '<button type="button" class="abh-library-login abh-login-gate abh-library-notes-link" data-login-title="Save with notes" data-login-copy="Create a free account to keep notes and viewing dates.">Save with notes</button>';
 	$html    .= '<p class="abh-guest-keep" hidden>';
 	$html    .= '<span class="abh-guest-keep-copy">Saved on this device. <button type="button" class="abh-guest-keep-link abh-login-gate" data-login-title="Keep your log" data-login-copy="Create a free account so this log stays with you.">Create a free account</button> to keep it.</span>';
 	$html    .= '<span class="abh-guest-keep-other">Your picks are saved on this device.</span>';
 	$html    .= '<button type="button" class="abh-guest-clear" hidden>Remove picks</button>';
 	$html    .= '</p>';
-	$html    .= '<div class="abh-guest-progress" aria-live="polite">';
-	$html    .= '<div class="abh-guest-meter">';
-	for ( $i = 0; $i < 3; $i++ ) {
-		$html .= '<span class="abh-guest-slot" aria-hidden="true"></span>';
-	}
-	$html .= '</div>';
-	$html .= '<p class="abh-guest-meter-copy">Log 3 films and your recommendations are ready.</p>';
-	$html .= '</div>';
-	$html .= '</div>';
+	$html    .= '</div>';
 	return $html;
 }
 
@@ -759,19 +749,6 @@ add_action(
 		$css .= '.abh-guest-keep-link{appearance:none;margin:0;padding:0;border:0;background:none;color:#a5874c;font:inherit;font-weight:700;text-decoration:underline;text-underline-offset:2px;cursor:pointer}';
 		$css .= '.abh-guest-clear{appearance:none;margin:0 0 0 .6rem;padding:0;border:0;background:none;color:#5c6f7c;font:inherit;font-weight:700;text-decoration:underline;text-underline-offset:2px;cursor:pointer}';
 		$css .= '.abh-guest-clear:hover,.abh-guest-clear:focus{color:#a5874c}';
-		$css .= '.abh-guest-progress{width:100%;margin:.35rem 0 0}';
-		$css .= '.abh-guest-meter{display:flex;gap:8px}';
-		$css .= '.abh-guest-slot{width:42px;height:62px;border-radius:6px;border:1px solid rgba(212,160,23,.55);background:linear-gradient(115deg,#163040 28%,#2c5166 48%,#163040 68%);background-size:220% 100%;animation:abh-slot-shimmer 2.6s linear infinite;display:flex;align-items:center;justify-content:center;overflow:hidden;color:#F4C15A;font-weight:800;font-size:.78rem}';
-		$css .= '.abh-guest-slot.is-filled{animation:none;background:#142833;box-shadow:inset 0 0 0 1px rgba(244,193,90,.45)}';
-		$css .= '.abh-guest-slot img{width:100%;height:100%;object-fit:cover;display:block}';
-		$css .= '@keyframes abh-slot-shimmer{to{background-position:-220% 0}}';
-		$css .= '.abh-guest-meter-copy{margin:.45rem 0 0;color:#9fb2bd;font-size:.86rem}';
-		$css .= '.abh-guest-teaser{display:inline-flex;align-items:center;gap:16px;max-width:100%;padding:12px 14px;border:1px solid rgba(244,193,90,.4);border-radius:16px;background:linear-gradient(180deg,#1a3342 0%,#122733 100%);box-sizing:border-box}';
-		$css .= '.abh-guest-teaser-posters{display:flex;flex:0 0 auto;padding-left:6px}';
-		$css .= '.abh-guest-teaser-posters img,.abh-guest-teaser-frame{width:46px;height:68px;object-fit:cover;border-radius:5px;filter:blur(1.4px);box-shadow:0 6px 14px rgba(0,0,0,.35);border:1px solid rgba(244,193,90,.7);margin-left:-14px;background:#1c3340}';
-		$css .= '.abh-guest-teaser-posters img:first-child,.abh-guest-teaser-frame:first-child{margin-left:0}';
-		$css .= '.abh-guest-teaser-copy{margin:0;color:#eef4f8;font-size:.95rem;font-weight:700;line-height:1.3}';
-		$css .= 'button.abh-submit.abh-guest-unlock{display:inline-flex!important;align-items:center;justify-content:center;align-self:center;flex:0 0 auto;margin:0!important;padding:9px 18px!important;line-height:1!important;text-transform:none;letter-spacing:0;box-shadow:none}';
 		$css .= '.abh-more-like-locked{margin:.9rem 0 0}';
 		$css .= '.abh-more-like-locked-label{margin:0 0 .5rem;color:#9fb2bd;font-size:.82rem;font-weight:700;letter-spacing:.04em;text-transform:uppercase}';
 		$css .= '.abh-more-like-lock{position:relative;display:flex;gap:10px;margin:0;padding:0;border:0;background:transparent;cursor:pointer}';
@@ -793,7 +770,7 @@ add_action(
 		$css .= 'html[data-abh-theme="dark"] .abh-comment-verify{background:transparent!important;border-color:transparent!important}';
 		$css .= 'html[data-abh-theme="dark"] .abh-comment-verify-copy,html[data-abh-theme="dark"] body.single-movie #comments #respond .abh-comment-verify-copy,html[data-abh-theme="dark"] body.single-movie .site-content .entry-content .abh-comment-verify-copy{color:#eef4f8!important}';
 		$css .= 'body.abh-is-fbia .abh-google-login,body.abh-is-fbia .abh-login-social,body.abh-is-fbia .abh-comment-login-social,body.abh-is-fbia .abh-login-divider{display:none!important}';
-		wp_register_style( 'abh-fb-visit', false, array(), '2.6' );
+		wp_register_style( 'abh-fb-visit', false, array(), '2.9' );
 		wp_enqueue_style( 'abh-fb-visit' );
 		wp_add_inline_style( 'abh-fb-visit', $css );
 	}
@@ -851,8 +828,6 @@ document.addEventListener("DOMContentLoaded", function () {
     var keepCopy = box.querySelector(".abh-guest-keep-copy");
     var keepOther = box.querySelector(".abh-guest-keep-other");
     var clearBtn = box.querySelector(".abh-guest-clear");
-    var progress = box.querySelector(".abh-guest-progress");
-    var GOAL = 3;
     function guestFilms() {
       var all = loadGuest();
       return Object.keys(all).filter(function (id) {
@@ -864,52 +839,6 @@ document.addEventListener("DOMContentLoaded", function () {
       var hero = document.querySelector(".poster-hero img:not(.poster-hero-blur)");
       return hero ? (hero.getAttribute("src") || "") : "";
     }
-    function paintProgress() {
-      if (!progress) return;
-      var films = guestFilms();
-      var n = films.length;
-      if (n >= GOAL) {
-        var thumbs = "";
-        document.querySelectorAll(".abh-more-like-list img").forEach(function (img, i) {
-          if (i < 3 && img.getAttribute("src")) thumbs += '<img src="' + img.getAttribute("src").replace(/"/g, "") + '" alt="" />';
-        });
-        if (!thumbs) {
-          films.slice(0, 3).forEach(function (item) {
-            if (item.poster) thumbs += '<img src="' + String(item.poster).replace(/"/g, "") + '" alt="" />';
-          });
-        }
-        if (!thumbs) thumbs = '<span class="abh-guest-teaser-frame"></span><span class="abh-guest-teaser-frame"></span><span class="abh-guest-teaser-frame"></span>';
-        progress.innerHTML = '<div class="abh-guest-teaser"><div class="abh-guest-teaser-posters">' + thumbs + '</div><p class="abh-guest-teaser-copy">3 films picked for your taste</p><button type="button" class="abh-submit button abh-gold-hover abh-guest-unlock abh-login-gate" data-login-title="Your recommendations" data-login-copy="Create a free account to see recommendations based on the films you logged.">Unlock</button></div>';
-        return;
-      }
-      var meter = progress.querySelector(".abh-guest-meter");
-      var copy = progress.querySelector(".abh-guest-meter-copy");
-      if (!meter || !copy) {
-        progress.innerHTML = '<div class="abh-guest-meter"><span class="abh-guest-slot"></span><span class="abh-guest-slot"></span><span class="abh-guest-slot"></span></div><p class="abh-guest-meter-copy"></p>';
-        meter = progress.querySelector(".abh-guest-meter");
-        copy = progress.querySelector(".abh-guest-meter-copy");
-      }
-      var slots = meter.querySelectorAll(".abh-guest-slot");
-      for (var i = 0; i < slots.length; i++) {
-        var film = films[i];
-        slots[i].classList.toggle("is-filled", !!film);
-        slots[i].textContent = "";
-        if (!film) continue;
-        if (film.poster) {
-          var pic = document.createElement("img");
-          pic.src = film.poster;
-          pic.alt = "";
-          slots[i].appendChild(pic);
-        } else {
-          slots[i].textContent = "✓";
-        }
-      }
-      var left = GOAL - n;
-      var noun = left === 1 ? "film" : "films";
-      var more = n > 0 ? " more" : "";
-      copy.textContent = "Log " + left + more + " " + noun + " and your recommendations are ready.";
-      progress.setAttribute("aria-label", n + " of " + GOAL + " films logged");
-    }
     function paint() {
       if (watchedBtn) watchedBtn.setAttribute("aria-pressed", row.watched ? "true" : "false");
       var saved = !!(row.watched || row.rating);
@@ -920,7 +849,6 @@ document.addEventListener("DOMContentLoaded", function () {
       if (keepCopy) keepCopy.hidden = !saved;
       if (keepOther) keepOther.hidden = saved;
       if (clearBtn) clearBtn.hidden = !hasPicks;
-      paintProgress();
     }
     function persist() {
       if (!tmdb) return;

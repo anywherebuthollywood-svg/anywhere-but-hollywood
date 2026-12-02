@@ -4,7 +4,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 }
 
 define( 'ABH_FIRST_RUN_PROMPT_SLOTS', 30 );
-define( 'ABH_FIRST_RUN_PROMPT_PICK', 3 );
+define( 'ABH_FIRST_RUN_PROMPT_PICK', 2 );
 
 function abh_first_run_prompt_defaults() {
 	return array(
@@ -127,7 +127,7 @@ function abh_first_run_settings_page() {
 	$action = function_exists( 'abh_settings_url' ) ? abh_settings_url( 'first-run' ) : admin_url( 'options-general.php?page=abh' );
 	echo '<div class="wrap">';
 	echo '<h1>First run</h1>';
-	echo '<p>After signup, a new member is asked three of these at random, one at a time. A title they pick is searched on TMDB and saved to their library. They can skip a question or swap it for another. Blank rows are skipped.</p>';
+	echo '<p>Signup asks two fixed questions: a film they like (Loved it) and a film they\'d like to see (Someday Stack). These rows are not used on signup.</p>';
 	echo '<form method="post" action="' . esc_url( $action ) . '">';
 	wp_nonce_field( 'abh_first_run_settings' );
 	echo '<table class="form-table" role="presentation">';
@@ -213,6 +213,10 @@ function abh_library_prompt_card_markup( $question, $args = array() ) {
 		return '';
 	}
 	$id     = isset( $args['id'] ) ? (string) $args['id'] : 'abh-library-prompt-search';
+	$shelf  = isset( $args['save_shelf'] ) ? sanitize_key( (string) $args['save_shelf'] ) : 'watched';
+	if ( ! in_array( $shelf, array( 'loved', 'someday', 'watched' ), true ) ) {
+		$shelf = 'watched';
+	}
 	$search = function_exists( 'abh_movie_search_markup' )
 		? abh_movie_search_markup(
 			array(
@@ -221,7 +225,7 @@ function abh_library_prompt_card_markup( $question, $args = array() ) {
 				'combo'        => false,
 				'mode'         => 'catalog',
 				'save_library' => true,
-				'save_watched' => true,
+				'save_shelf'   => $shelf,
 			)
 		)
 		: '';
@@ -235,36 +239,52 @@ function abh_library_prompt_card_markup( $question, $args = array() ) {
 	return $html;
 }
 
+function abh_signup_onboarding_steps() {
+	$liked = 'A film you love';
+	$later = 'A film you\'ve been meaning to see';
+	return array(
+		array(
+			'q'     => $liked,
+			'h'     => abh_library_prompt_hash( $liked ),
+			'shelf' => 'loved',
+			'saved' => 'Saved as Loved it.',
+		),
+		array(
+			'q'     => $later,
+			'h'     => abh_library_prompt_hash( $later ),
+			'shelf' => 'someday',
+			'saved' => 'Saved to Someday Stack.',
+		),
+	);
+}
+
 function abh_signup_onboarding_markup( $mode = 'signup' ) {
-	$pool = abh_first_run_prompt_pool();
-	if ( ! $pool ) {
+	$items = abh_signup_onboarding_steps();
+	if ( ! $items ) {
 		return '';
 	}
-	$modal = ( $mode === 'modal' );
-	$items = array();
-	foreach ( $pool as $question ) {
-		$items[] = array(
-			'q' => $question,
-			'h' => abh_library_prompt_hash( $question ),
+	$modal   = ( $mode === 'modal' );
+	$library = function_exists( 'abh_nav_library_url' ) ? abh_nav_library_url() : home_url( '/library/' );
+	$picks   = function_exists( 'abh_taste_page_url' ) ? abh_taste_page_url() : home_url( '/picks/' );
+	$attr    = $modal ? 'data-abh-onboard="1"' : 'data-abh-signup="1"';
+	$html    = '<div class="abh-signup-prompts' . ( $modal ? ' abh-onboard-prompts' : '' ) . '" ' . $attr . ' data-library="' . esc_url( $library ) . '" data-picks="' . esc_url( $picks ) . '" data-max="' . esc_attr( (string) count( $items ) ) . '">';
+	$html   .= '<script type="application/json" class="abh-signup-pool">' . wp_json_encode( $items, JSON_HEX_TAG | JSON_HEX_AMP | JSON_UNESCAPED_UNICODE ) . '</script>';
+	$html   .= '<ol class="abh-first-run-prompts">';
+	foreach ( $items as $i => $item ) {
+		$sid   = ( $modal ? 'abh-onboard-prompt-search-' : 'abh-signup-prompt-search-' ) . ( $i + 1 );
+		$card  = abh_library_prompt_card_markup(
+			$item['q'],
+			array(
+				'id'         => $sid,
+				'save_shelf' => $item['shelf'],
+			)
 		);
+		$card  = str_replace( '<li class="abh-first-run-prompt">', '<li class="abh-first-run-prompt" data-shelf="' . esc_attr( $item['shelf'] ) . '">', $card );
+		$html .= $card;
 	}
-	$first = $items[ array_rand( $items ) ];
-	$max   = $modal ? 0 : min( (int) ABH_FIRST_RUN_PROMPT_PICK, count( $items ) );
-	$home  = home_url( '/' );
-	$attr  = $modal ? 'data-abh-onboard="1"' : 'data-abh-signup="1"';
-	$next  = $modal ? '' : $home;
-	$sid   = $modal ? 'abh-onboard-prompt-search' : 'abh-signup-prompt-search';
-	$html  = '<div class="abh-signup-prompts' . ( $modal ? ' abh-onboard-prompts' : '' ) . '" ' . $attr . ' data-next="' . esc_url( $next ) . '" data-max="' . esc_attr( (string) $max ) . '" data-step="1" data-hash="' . esc_attr( $first['h'] ) . '">';
-	$html .= '<script type="application/json" class="abh-signup-pool">' . wp_json_encode( $items, JSON_HEX_TAG | JSON_HEX_AMP | JSON_UNESCAPED_UNICODE ) . '</script>';
-	$html .= '<p class="abh-signup-step">' . ( $modal ? 'Question 1' : ( 'Question 1 of ' . (int) $max ) ) . '</p>';
-	$html .= '<ol class="abh-first-run-prompts">';
-	$html .= abh_library_prompt_card_markup( $first['q'], array( 'id' => $sid ) );
 	$html .= '</ol>';
 	$html .= '<p class="abh-first-run-actions">';
-	$html .= '<button type="button" class="abh-library-prompt-skip">Skip</button>';
-	if ( count( $items ) > 1 ) {
-		$html .= '<button type="button" class="abh-library-prompt-swap">Another question</button>';
-	}
+	$html .= '<button type="button" class="abh-onboard-continue abh-submit button" data-skip="Take me to my library" data-picks="Find my picks">Take me to my library</button>';
 	$html .= '</p>';
 	$html .= '</div>';
 	return $html;
@@ -300,7 +320,7 @@ function abh_first_run_prompts_markup() {
 		return '';
 	}
 	$html  = '<div class="abh-library-first-run library-empty-guide" data-abh-first-run="1">';
-	$html .= '<p class="abh-library-first-run-lead">Answer a few odd questions. Each title you pick is saved as watched.</p>';
+	$html .= '<p class="abh-library-first-run-lead">A film you like goes on Loved it. One you\'d like to see goes on the Someday Stack.</p>';
 	$html .= '<ol class="abh-first-run-prompts">';
 	foreach ( $prompts as $i => $question ) {
 		$html .= abh_library_prompt_card_markup(
@@ -326,120 +346,53 @@ add_action(
   var root = document.querySelector("[data-abh-signup]");
   if (!root) return;
   var poolEl = root.querySelector(".abh-signup-pool");
-  var pool = [];
+  var steps = [];
   try {
-    pool = poolEl ? JSON.parse(poolEl.textContent || "[]") : [];
+    steps = poolEl ? JSON.parse(poolEl.textContent || "[]") : [];
   } catch (err) {
-    pool = [];
+    steps = [];
   }
-  if (!pool.length) return;
-  var max = parseInt(root.getAttribute("data-max") || "3", 10) || 3;
-  var step = parseInt(root.getAttribute("data-step") || "1", 10) || 1;
-  var used = {};
-  var nextUrl = root.getAttribute("data-next") || "/";
-  var qEl = root.querySelector(".abh-first-run-q");
-  var stepEl = root.querySelector(".abh-signup-step");
-  var form = root.querySelector("form.abh-movie-search");
-  var saved = root.querySelector(".abh-first-run-saved");
-  var skip = root.querySelector(".abh-library-prompt-skip");
-  var swap = root.querySelector(".abh-library-prompt-swap");
+  var libraryUrl = root.getAttribute("data-library") || "/library/";
+  var picksUrl = root.getAttribute("data-picks") || "/picks/";
+  var go = root.querySelector(".abh-onboard-continue");
+  var likedTmdb = "";
+  var answered = 0;
 
-  function currentHash() {
-    return root.getAttribute("data-hash") || "";
+  function paintContinue() {
+    if (!go) return;
+    var skip = go.getAttribute("data-skip") || "Take me to my library";
+    var picks = go.getAttribute("data-picks") || "Find my picks";
+    go.textContent = answered > 0 ? picks : skip;
   }
 
-  function itemByHash(hash) {
-    var i;
-    for (i = 0; i < pool.length; i++) {
-      if (pool[i].h === hash) return pool[i];
-    }
-    return pool[0];
-  }
-
-  function unusedItems(except) {
-    var out = [];
-    var i;
-    for (i = 0; i < pool.length; i++) {
-      if (used[pool[i].h]) continue;
-      if (except && pool[i].h === except) continue;
-      out.push(pool[i]);
-    }
-    return out;
-  }
-
-  function pickItem(except) {
-    var choices = unusedItems(except);
-    if (!choices.length) {
-      choices = pool.filter(function (row) { return row.h !== except; });
-    }
-    if (!choices.length) return itemByHash(except);
-    return choices[Math.floor(Math.random() * choices.length)];
-  }
-
-  function resetSearch() {
-    if (!form) return;
-    var input = form.querySelector('input[type="search"]');
-    var submit = form.querySelector(".abh-movie-search-submit");
-    var tmdb = form.querySelector('input[name="tmdb_id"]');
-    var list = form.querySelector(".abh-movie-search-results");
-    if (input) {
-      input.value = "";
-      input.removeAttribute("readonly");
-      input.disabled = false;
-    }
-    if (tmdb) tmdb.value = "";
-    if (submit) submit.disabled = false;
-    if (list) {
-      list.hidden = true;
-      list.innerHTML = "";
-    }
-    if (saved) {
-      saved.hidden = true;
-      saved.textContent = "";
-    }
-    var card = root.querySelector(".abh-first-run-prompt");
-    if (card) card.classList.remove("is-saved");
-  }
-
-  function showItem(item, nextStep) {
-    step = nextStep;
-    root.setAttribute("data-step", String(step));
-    root.setAttribute("data-hash", item.h);
-    if (qEl) qEl.textContent = item.q;
-    if (stepEl) stepEl.textContent = "Question " + step + " of " + max;
-    resetSearch();
-    if (swap) swap.hidden = unusedItems(item.h).length < 1 && pool.length < 2;
-  }
-
-  function finishOrNext() {
-    used[currentHash()] = true;
-    if (step >= max) {
-      window.location.href = nextUrl;
-      return;
-    }
-    showItem(pickItem(currentHash()), step + 1);
-  }
-
+  var somedayForm = root.querySelector('[data-save-shelf="someday"]');
   root.addEventListener("abh-library-pick", function (e) {
-    var card = root.querySelector(".abh-first-run-prompt");
-    if (card) card.classList.add("is-saved");
+    var form = e.target && e.target.closest ? e.target.closest("form.abh-movie-search") : null;
+    var card = form ? form.closest(".abh-first-run-prompt") : null;
+    var detail = e.detail || {};
+    var tmdb = detail.tmdbId ? String(detail.tmdbId) : "";
+    var shelf = card ? (card.getAttribute("data-shelf") || "") : "";
+    if (shelf === "loved" && tmdb) {
+      likedTmdb = tmdb;
+      if (somedayForm) somedayForm.setAttribute("data-skip-tmdb", likedTmdb);
+    }
+    if (card && !card.classList.contains("is-saved")) {
+      answered += 1;
+      card.classList.add("is-saved");
+    }
+    var saved = card ? card.querySelector(".abh-first-run-saved") : null;
     if (saved) {
       saved.hidden = false;
-      saved.textContent = "Saved as watched.";
+      var step = steps.filter(function (row) { return row.shelf === shelf; })[0];
+      saved.textContent = detail.skipped ? "Already in Loved it." : (step && step.saved ? step.saved : "Saved.");
     }
-    window.setTimeout(finishOrNext, 450);
+    paintContinue();
   });
 
-  if (skip) {
-    skip.addEventListener("click", function () {
-      finishOrNext();
-    });
-  }
-  if (swap) {
-    swap.addEventListener("click", function () {
-      var next = pickItem(currentHash());
-      if (!next || next.h === currentHash()) return;
-      showItem(next, step);
+  paintContinue();
+  if (go) {
+    go.addEventListener("click", function () {
+      window.location.href = answered > 0 ? picksUrl : libraryUrl;
     });
   }
 })();
@@ -596,7 +549,7 @@ add_action(
   root.addEventListener("abh-library-pick", function () {
     var card = root.querySelector(".abh-first-run-prompt");
     if (card) card.classList.add("is-saved");
-    if (saved) { saved.hidden = false; saved.textContent = "Saved as watched."; }
+    if (saved) { saved.hidden = false; saved.textContent = "Saved."; }
     window.setTimeout(finishOrNext, 450);
   });
   if (skip) skip.addEventListener("click", finishOrNext);

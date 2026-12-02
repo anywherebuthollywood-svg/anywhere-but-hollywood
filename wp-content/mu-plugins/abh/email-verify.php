@@ -93,13 +93,54 @@ function abh_email_verify_send( $user_id ) {
 
 	$site = wp_specialchars_decode( get_bloginfo( 'name' ), ENT_QUOTES );
 	$link = abh_email_verify_link( $user->ID, $key );
-	$subject = sprintf( '[%s] Confirm your email', $site );
-	$body    = sprintf(
-		"Thanks for joining %s.\n\nConfirm this address so you can comment, and so we can email you about your library, comment replies, and any lists you join later.\n\n%s\n\nThis link expires in 48 hours. If you did not create an account, ignore this email.\n",
+	$subject = "You're in. Let's find some films.";
+	$picks   = function_exists( 'abh_taste_page_url' ) ? abh_taste_page_url() : home_url( '/picks/' );
+	$cult    = home_url( '/movies/cult/' );
+	$recs    = array();
+	if ( function_exists( 'abh_guest_preview_movies' ) ) {
+		$recs = abh_guest_preview_movies( 2 );
+	}
+	$rec_text = '';
+	$rec_html = '';
+	foreach ( $recs as $film ) {
+		$title = get_the_title( $film );
+		$href  = get_permalink( $film );
+		$img   = function_exists( 'abh_guest_preview_poster_url' ) ? abh_guest_preview_poster_url( (int) $film->ID ) : '';
+		$rec_text .= sprintf( "- %s\n  %s\n", $title, $href );
+		$rec_html .= '<td style="padding:0 12px 12px 0;vertical-align:top;width:140px">';
+		$rec_html .= '<a href="' . esc_url( $href ) . '" style="color:#C98C28;text-decoration:none;font-family:Georgia,serif">';
+		if ( $img !== '' ) {
+			$rec_html .= '<img src="' . esc_url( $img ) . '" alt="" width="120" height="180" style="display:block;width:120px;height:180px;object-fit:cover;border-radius:6px;margin:0 0 8px" />';
+		}
+		$rec_html .= esc_html( $title ) . '</a></td>';
+	}
+	$body = sprintf(
+		"Thanks for joining %s.\n\nConfirm this address so you can comment:\n%s\n\nThen go find a film. Your picks start here:\n%s\n\nOr start with Cult:\n%s\n\n%sThis link expires in 48 hours. If you did not create an account, ignore this email.\n",
 		$site,
-		$link
+		$link,
+		$picks,
+		$cult,
+		$rec_text !== '' ? "A couple to start with:\n" . $rec_text . "\n" : ''
 	);
-	$sent = wp_mail( $user->user_email, $subject, $body );
+	$html  = '<div style="font-family:Georgia,serif;font-size:16px;line-height:1.5;color:#1a2a35">';
+	$html .= '<p>Thanks for joining ' . esc_html( $site ) . '.</p>';
+	$html .= '<p><a href="' . esc_url( $link ) . '" style="color:#C98C28">Confirm this address</a> so you can comment.</p>';
+	if ( $rec_html !== '' ) {
+		$html .= '<p>A couple to start with:</p><table role="presentation" cellpadding="0" cellspacing="0"><tr>' . $rec_html . '</tr></table>';
+	}
+	$html .= '<p>Your picks start here: <a href="' . esc_url( $picks ) . '" style="color:#C98C28">open your library</a></p>';
+	$html .= '<p>Or start with <a href="' . esc_url( $cult ) . '" style="color:#C98C28">Cult</a>.</p>';
+	$html .= '<p style="color:#5c6f7c;font-size:13px">This link expires in 48 hours. If you did not create an account, ignore this email.</p>';
+	$html .= '</div>';
+	$html_set = static function () {
+		return 'text/html';
+	};
+	add_filter( 'wp_mail_content_type', $html_set );
+	$sent = wp_mail( $user->user_email, $subject, $html );
+	remove_filter( 'wp_mail_content_type', $html_set );
+	if ( ! $sent ) {
+		$sent = wp_mail( $user->user_email, $subject, $body );
+	}
 	if ( $sent ) {
 		set_transient( $lock, 1, 90 );
 	}
