@@ -1,5 +1,5 @@
 const { test, expect } = require('@playwright/test');
-const { clickFeaturedPoster, expectNoStaffEditLinks, expectSignedIn, expectSignedOut, headerAccountMenu, mobileNav, newAbhContext, openDrawer, openMyLibrary, signIn, signOut, tap } = require('./support/nav');
+const { clickFeaturedPoster, clickLibrarySort, expectNoStaffEditLinks, expectSignedIn, expectSignedOut, headerAccountMenu, mobileNav, newAbhContext, openDrawer, openMyLibrary, revealLibraryAvail, revealLibrarySort, signIn, signOut, tap } = require('./support/nav');
 const {
   inplaceNoteRow,
   inplaceWatchRow,
@@ -884,7 +884,7 @@ test.describe('member', () => {
     await signIn(page, MEMBER);
     const title = await openWriteup(page, 0);
     await saveToSomeday(page);
-    await page.goto('/library/?unwatched=1');
+    await page.goto('/library/?unwatched=1&avail=any');
     const tile = page.locator('.abh-library-grid .movie-tile').filter({ hasText: title });
     await expect(tile).toBeVisible();
     await expect(tile.locator('button.abh-mystuff-remove:not(.abh-icon-btn)')).toHaveCount(0);
@@ -974,7 +974,7 @@ test.describe('member', () => {
     page.once('dialog', (dialog) => dialog.accept());
     await actions.getByRole('button', { name: 'Someday', exact: true }).click();
     await expect(tile).toHaveCount(0, { timeout: 15_000 });
-    await page.goto('/library/?unwatched=1');
+    await page.goto('/library/?unwatched=1&avail=any');
     await expect(page.locator('.abh-library-grid .movie-tile').filter({ hasText: title })).toBeVisible();
     await page.goto('/library/?watched=1');
     await expect(page.locator('.abh-library-grid .movie-tile').filter({ hasText: title })).toHaveCount(0);
@@ -1000,7 +1000,7 @@ test.describe('member', () => {
     });
     await saw.click();
     await expect(tile).toHaveCount(0, { timeout: 15_000 });
-    await page.goto('/library/?unwatched=1');
+    await page.goto('/library/?unwatched=1&avail=any');
     await expect(page.locator('.abh-library-grid .movie-tile').filter({ hasText: title })).toBeVisible();
     if (seeded.rows[0].url) {
       await page.goto(seeded.rows[0].url);
@@ -1021,35 +1021,36 @@ test.describe('member', () => {
     for (const url of recentViews) {
       await page.goto(url);
       const recent = page.locator('.library-sort a[data-sort-a="recent"]');
+      await revealLibrarySort(page);
       await expect(recent).toBeVisible();
       await expect(recent).toHaveText(/Added/);
       if (!(await recent.evaluate((el) => el.classList.contains('is-current')))) {
-        await recent.click();
+        await clickLibrarySort(page, recent);
         await expect(page).toHaveURL(/[?&]sort=recent(?:&|$)/);
         await expect(recent).toHaveClass(/is-current/);
         await expect(recent).toHaveText('Added ↓');
       }
-      await recent.click();
+      await clickLibrarySort(page, recent);
       await expect(page).toHaveURL(/sort=recent-up/);
       await expect(recent).toHaveText('Added ↑');
     }
     await page.goto('/library/?unwatched=1');
     const alpha = page.locator('.library-sort a[data-sort-a="alpha-a-z"]');
     await expect(alpha).toHaveText('Alphabetical A-Z');
-    await alpha.click();
+    await clickLibrarySort(page, alpha);
     await expect(page).toHaveURL(/sort=alpha-a-z/);
     await expect(alpha).toHaveClass(/is-current/);
-    await alpha.click();
+    await clickLibrarySort(page, alpha);
     await expect(page).toHaveURL(/sort=alpha-z-a/);
     await expect(alpha).toHaveText('Alphabetical Z-A');
     await expect(alpha).toHaveAttribute('data-sort', 'alpha-z-a');
     const release = page.locator('.library-sort a[data-sort-a="release-date-down"]');
     await expect(release).toHaveText('Released ↓');
-    await release.click();
+    await clickLibrarySort(page, release);
     await expect(page).toHaveURL(/sort=release-date-down/);
     await expect(release).toHaveClass(/is-current/);
     await expect(release).toHaveText('Released ↓');
-    await release.click();
+    await clickLibrarySort(page, release);
     await expect(page).toHaveURL(/sort=release-date-up/);
     await expect(release).toHaveText('Released ↑');
   });
@@ -1065,9 +1066,10 @@ test.describe('member', () => {
     async function reshuffle(url) {
       await page.goto(url);
       const random = page.locator('.library-sort a[data-sort="random"]');
+      await revealLibrarySort(page);
       await expect(random).toBeVisible();
       if (!(await random.evaluate((el) => el.classList.contains('is-current')))) {
-        await random.click();
+        await clickLibrarySort(page, random);
         await expect(random).toHaveClass(/is-current/);
         await expect(page).toHaveURL(/sort=random/);
       }
@@ -1078,7 +1080,7 @@ test.describe('member', () => {
       const before = await titles();
       await expect
         .poll(async () => {
-          await random.click();
+          await clickLibrarySort(page, random);
           await expect(random).toHaveClass(/is-current/);
           return (await titles()).join('\n');
         }, { timeout: 15_000 })
@@ -1384,7 +1386,7 @@ test.describe('member', () => {
     const seeded = wp('library-seed', { ABH_ROWS: 1 });
     const title = seeded.rows[0].title;
     await signIn(page, MEMBER);
-    await page.goto('/library/?unwatched=1');
+    await page.goto('/library/?unwatched=1&avail=any');
 
     const stackTile = page.locator('.abh-library-grid .movie-tile').filter({ hasText: title });
     const someday = (await hoverTileActions(stackTile)).getByRole('button', { name: 'Someday', exact: true });
@@ -1536,13 +1538,28 @@ test.describe('member', () => {
     await page.goto('/library/?unwatched=1&sort=recent');
     const avail = page.getByRole('group', { name: 'Viewing options' });
     await expect(avail).toBeVisible();
+    const compactAvail = (page.viewportSize()?.width ?? 1280) <= 768;
+    const cardBox = await page.locator('#primary').boundingBox();
+    const titleBox = await page.locator('.abh-library-loop-head').boundingBox();
+    expect(cardBox).toBeTruthy();
+    expect(titleBox).toBeTruthy();
+    if (!compactAvail) {
+      expect(Math.abs(titleBox.x - cardBox.x)).toBeLessThan(8);
+      expect(Math.abs(titleBox.x + titleBox.width - (cardBox.x + cardBox.width))).toBeLessThan(8);
+      expect(titleBox.y - cardBox.y).toBeGreaterThanOrEqual(16);
+      expect(titleBox.y - cardBox.y).toBeLessThan(22);
+    }
+    await revealLibraryAvail(page);
     await expect(avail.getByRole('link', { name: 'Streams here', exact: true })).toBeVisible();
     await expect(avail.getByRole('link', { name: 'Streams abroad', exact: true })).toBeVisible();
     await expect(avail.getByRole('link', { name: 'Physical media', exact: true })).toBeVisible();
     await expect(avail.getByRole('link', { name: 'Buried treasure', exact: true })).toBeVisible();
     const idleOnly = avail.getByRole('checkbox', { name: 'Streams here only' });
     await expect(idleOnly).toBeVisible();
-    await expect(idleOnly).toHaveCSS('color', 'rgba(154, 175, 187, 0.22)');
+    await expect(idleOnly).toHaveCSS(
+      'color',
+      compactAvail ? 'rgba(154, 175, 187, 0.55)' : 'rgba(24, 37, 51, 0.5)'
+    );
     await expect(avail.locator('.library-avail-opt[data-avail="local"] .abh-avail-icon--local svg')).toBeVisible();
     await expect(avail.locator('.library-avail-opt[data-avail="intl"] .abh-avail-icon--intl svg')).toBeVisible();
     await expect(avail.locator('.library-avail-opt[data-avail="disc"] .abh-avail-icon--disc svg')).toBeVisible();
@@ -1552,21 +1569,23 @@ test.describe('member', () => {
     await expect(page.locator('.abh-library-loop-head').getByRole('navigation', { name: 'Picks and shelves' })).toBeVisible();
     await expect(page.locator('.controls-bar .library-avail-switch')).toBeVisible();
     await expect(page.locator('.controls-bar .library-avail-switch')).toHaveCSS('background-color', 'rgb(22, 33, 41)');
-    const cardBox = await page.locator('#primary').boundingBox();
-    const titleBox = await page.locator('.abh-library-loop-head').boundingBox();
-    expect(cardBox).toBeTruthy();
-    expect(titleBox).toBeTruthy();
-    expect(Math.abs(titleBox.x - cardBox.x)).toBeLessThan(8);
-    expect(Math.abs(titleBox.x + titleBox.width - (cardBox.x + cardBox.width))).toBeLessThan(8);
-    expect(titleBox.y - cardBox.y).toBeGreaterThanOrEqual(16);
-    expect(titleBox.y - cardBox.y).toBeLessThan(22);
     await expect(page.getByRole('group', { name: 'Library shelves' })).toHaveCount(0);
+    await expect(avail.getByRole('link', { name: 'Streams here', exact: true })).toHaveClass(/is-current/);
+    await expect(page).not.toHaveURL(/avail=/);
 
     await avail.getByRole('link', { name: 'Streams here', exact: true }).click();
     await expect(page).toHaveURL(/unwatched=1/);
+    await expect(page).toHaveURL(/avail=any/);
+    await expect(avail.getByRole('link', { name: 'Streams here', exact: true })).not.toHaveClass(/is-current/);
+    await expect(idleOnly).toHaveCSS('color', 'rgba(154, 175, 187, 0.22)');
+
+    await avail.getByRole('link', { name: 'Streams here', exact: true }).click();
     await expect(page).toHaveURL(/avail=local/);
     await expect(avail.getByRole('link', { name: 'Streams here', exact: true })).toHaveClass(/is-current/);
-    await expect(avail.locator('.library-avail-opt.is-current .abh-avail-icon')).toHaveCSS('color', 'rgb(24, 37, 51)');
+    await expect(avail.locator('.library-avail-opt.is-current .abh-avail-icon')).toHaveCSS(
+      'color',
+      compactAvail ? 'rgb(244, 193, 90)' : 'rgb(24, 37, 51)'
+    );
     await expect(avail.getByRole('checkbox', { name: 'Streams here only' }).locator('.abh-icon-tip')).toHaveText('Does not stream abroad');
     await expect(page.locator('#abh-library-someday-label')).toHaveText('Someday Stack');
     await expect(avail.getByRole('checkbox', { name: 'My services' })).toHaveCount(0);
@@ -1589,7 +1608,7 @@ test.describe('member', () => {
     expect(discOnlyBox && discOnlyBox.width).toBeGreaterThan(24);
 
     await avail.getByRole('link', { name: 'Physical media', exact: true }).click();
-    await expect(page).not.toHaveURL(/avail=/);
+    await expect(page).toHaveURL(/avail=any/);
     await expect(avail.getByRole('link', { name: 'Physical media', exact: true })).not.toHaveClass(/is-current/);
 
     await avail.getByRole('link', { name: 'Streams abroad', exact: true }).click();
@@ -1598,7 +1617,10 @@ test.describe('member', () => {
     await expect(avail.getByRole('checkbox', { name: 'Streams abroad only' })).toBeVisible();
     await expect(avail.getByRole('checkbox', { name: 'Streams abroad only' })).toHaveAttribute('aria-checked', 'false');
     await expect(avail.getByRole('checkbox', { name: 'Streams abroad only' })).toContainText('Only');
-    await expect(avail.getByRole('checkbox', { name: 'Streams abroad only' })).toHaveCSS('color', 'rgba(24, 37, 51, 0.5)');
+    await expect(avail.getByRole('checkbox', { name: 'Streams abroad only' })).toHaveCSS(
+      'color',
+      compactAvail ? 'rgba(154, 175, 187, 0.55)' : 'rgba(24, 37, 51, 0.5)'
+    );
     await expect(avail.getByRole('checkbox', { name: 'Streams abroad only' })).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
     await expect(avail.getByRole('checkbox', { name: 'Streams abroad only' }).locator('.abh-icon-tip')).toHaveText('Does not stream here');
 
@@ -1608,7 +1630,10 @@ test.describe('member', () => {
     await expect(avail.getByRole('checkbox', { name: 'Streams abroad only' })).toHaveAttribute('aria-checked', 'true');
     await expect(avail.getByRole('checkbox', { name: 'Streams abroad only' })).toHaveCSS('background-color', 'rgb(24, 37, 51)');
     const abroad = avail.locator('.library-avail-opt[data-avail="intl"]');
-    await expect(abroad).toHaveCSS('background-color', 'rgb(244, 193, 90)');
+    await expect(abroad).toHaveCSS(
+      'background-color',
+      compactAvail ? 'rgba(0, 0, 0, 0)' : 'rgb(244, 193, 90)'
+    );
     const mainBox = await abroad.locator('.library-avail-main').boundingBox();
     const onlyBox = await avail.getByRole('checkbox', { name: 'Streams abroad only' }).boundingBox();
     expect(mainBox && onlyBox).toBeTruthy();
@@ -1656,12 +1681,12 @@ test.describe('member', () => {
       `.abh-shelf-box[data-tmdb="${seeded.tmdb_on}"] .abh-shelf-mine [data-svc="${seeded.svc}"]`
     );
     await expect(seededLogo).toBeVisible();
-    await expect(seededLogo.locator('.abh-shelf-mine-name')).toBeVisible();
     const box = await seededLogo.boundingBox();
     expect(box).toBeTruthy();
-    expect(box.width).toBeGreaterThan(14);
+    expect(box.width).toBeGreaterThan(20);
     expect(box.width).toBeLessThan(90);
-    expect(box.height).toBeLessThan(22);
+    expect(box.height).toBeGreaterThanOrEqual(22);
+    expect(box.height).toBeLessThan(36);
   });
 
   test('Someday tiles chip a saved store when the film is rent-only there', async ({ page }) => {
@@ -1811,7 +1836,7 @@ test.describe('member', () => {
     }
     expect(seeded.rows.length).toBeGreaterThanOrEqual(1);
     await signIn(page, MEMBER);
-    await page.goto('/library/?unwatched=1&sort=recent');
+    await page.goto('/library/?unwatched=1&sort=recent&avail=any');
     await expect(page.locator('.abh-shelf.is-someday')).toHaveCount(0);
     const grid = page.locator('.abh-library-grid');
     await expect(grid.locator('.movie-tile').first()).toBeVisible();

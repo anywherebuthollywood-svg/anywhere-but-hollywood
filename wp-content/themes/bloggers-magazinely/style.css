@@ -3596,7 +3596,7 @@ html[data-abh-theme="dark"] .header-library-invite .abh-browse-menu a:focus {
 		max-width: none;
 		min-width: 0;
 	}
-	.header-library-invite .iot-menu-left-open {
+	.header-library-invite.is-logged-in .iot-menu-left-open {
 		order: 0;
 		flex: 0 0 44px;
 		width: 44px;
@@ -3607,6 +3607,9 @@ html[data-abh-theme="dark"] .header-library-invite .abh-browse-menu a:focus {
 		align-items: center;
 		justify-content: center;
 		align-self: center;
+	}
+	.header-library-invite:not(.is-logged-in) .iot-menu-left-open {
+		display: none !important;
 	}
 	.header-library-invite .iot-menu-left-open span.dashicons.dashicons-menu {
 		padding: 0;

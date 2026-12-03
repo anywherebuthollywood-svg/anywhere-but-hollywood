@@ -3703,6 +3703,9 @@ function abh_taste_item_payload( $id, $score, $reasons, $seed = 0 ) {
 		$tmdb = preg_match( '/^[0-9]+$/', $slug ) ? $slug : '';
 	}
 	$trailer = preg_replace( '/[^A-Za-z0-9_-]/', '', (string) get_post_meta( $id, 'cf_trailer_key', true ) );
+	if ( $trailer === '' && function_exists( 'abh_movie_ensure_trailer_key' ) ) {
+		$trailer = preg_replace( '/[^A-Za-z0-9_-]/', '', (string) abh_movie_ensure_trailer_key( $id ) );
+	}
 	if ( trim( (string) $title ) === '' || trim( (string) $poster ) === '' ) {
 		return array();
 	}

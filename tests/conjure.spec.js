@@ -1305,6 +1305,21 @@ test.describe('conjure', () => {
     await expect(modal.locator('.abh-conjure-locked-preview')).toBeVisible();
     expect(await modal.locator('.abh-conjure-locked-preview .abh-conjure-pill').count()).toBeGreaterThan(7);
     await expect(modal.getByText('Add at least ten movies to your Someday Stack to unlock Conjure.')).toBeVisible();
+    await page.setViewportSize({ width: 390, height: 844 });
+    await expect(modal.locator('.abh-conjure-locked-preview')).toBeVisible();
+    const spread = await modal.locator('.abh-conjure-locked-preview .abh-conjure-pill').evaluateAll((pills) => {
+      const boxes = pills.map((el) => el.getBoundingClientRect());
+      const xs = boxes.map((b) => b.x + b.width / 2);
+      const ys = boxes.map((b) => b.y + b.height / 2);
+      return {
+        count: boxes.length,
+        dx: Math.max(...xs) - Math.min(...xs),
+        dy: Math.max(...ys) - Math.min(...ys),
+      };
+    });
+    expect(spread.count).toBeGreaterThan(7);
+    expect(spread.dx).toBeGreaterThan(80);
+    expect(spread.dy).toBeGreaterThan(40);
     await expect(modal.locator('.abh-conjure-lede')).toBeHidden();
     await expect(modal.locator('.abh-conjure-advanced')).toBeHidden();
     const homeLink = modal.getByRole('link', { name: 'Back to the homepage' });

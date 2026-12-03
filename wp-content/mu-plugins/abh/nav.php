@@ -20,13 +20,7 @@ function abh_header_shows_library_invite() {
 }
 
 function abh_header_shows_browse_nav() {
-	if ( is_admin() ) {
-		return false;
-	}
-	if ( is_singular( 'movie' ) ) {
-		return true;
-	}
-	return function_exists( 'abh_is_featured_listing' ) && abh_is_featured_listing();
+	return false;
 }
 
 /**
@@ -51,7 +45,7 @@ add_action(
 			. '.header-library-invite .abh-stack-ring{width:var(--abh-invite-chip,52px);height:var(--abh-invite-chip,52px);flex:0 0 var(--abh-invite-chip,52px);contain:size;}'
 			. '.header-library-invite .abh-stack-ring-svg{display:block;width:100%;height:100%;}'
 			. '.abh-movie-search:not(.is-sheet-open) .abh-movie-search-box,.abh-movie-search:not(.is-sheet-open) .abh-movie-search-field{height:40px;min-height:40px;box-sizing:border-box;}'
-			. '@media screen and (max-width:768px){.header-library-invite.is-logged-in{--abh-invite-chip:44px;}.abh-movie-search:not(.is-sheet-open) .abh-movie-search-box,.abh-movie-search:not(.is-sheet-open) .abh-movie-search-field{height:44px;min-height:44px;}}'
+			. '@media screen and (max-width:768px){.header-library-invite.is-logged-in{--abh-invite-chip:44px;}.abh-movie-search:not(.is-sheet-open) .abh-movie-search-box,.abh-movie-search:not(.is-sheet-open) .abh-movie-search-field{height:44px;min-height:44px;}.abh-top-bar-conjure #abh-conjure-dock .abh-conjure-dock-wrap,.abh-top-bar-conjure #abh-conjure-dock .abh-conjure-dock-mark{width:44px;height:44px;flex:0 0 44px;aspect-ratio:1/1;border-radius:50%;}.abh-top-bar-conjure #abh-conjure-dock .abh-conjure-wand{width:32px;height:32px;flex:0 0 32px;}.header-library-invite .abh-stack-ring{width:44px;height:44px;flex:0 0 44px;aspect-ratio:1/1;}}'
 			. '#abh-conjure-dock{position:relative;display:flex;align-items:center;margin:0;padding:0;background:transparent;overflow:visible;}'
 			. '#abh-conjure-dock .abh-conjure-dock-open{appearance:none;-webkit-appearance:none;position:relative;display:flex;align-items:center;justify-content:center;margin:0;padding:0;border:0;border-radius:50%;background:transparent;cursor:pointer;}'
 			. '#abh-conjure-dock .abh-conjure-dock-wrap,#abh-conjure-dock .abh-conjure-dock-mark{width:var(--abh-invite-chip,52px);height:var(--abh-invite-chip,52px);flex:0 0 var(--abh-invite-chip,52px);box-sizing:border-box;}'
@@ -163,7 +157,9 @@ function abh_render_header_library_invite() {
 	?>
 	<div class="header-library-invite-dock">
 		<div class="header-library-invite<?php echo is_user_logged_in() ? ' is-logged-in' : ''; ?>">
+			<?php if ( is_user_logged_in() ) : ?>
 			<button type="button" class="iot-menu-left-open" aria-label="Open menu"><span class="dashicons dashicons-menu"></span></button>
+			<?php endif; ?>
 			<?php if ( function_exists( 'abh_header_shows_browse_nav' ) && abh_header_shows_browse_nav() && function_exists( 'abh_render_browse_nav' ) ) : ?>
 				<?php abh_render_browse_nav(); ?>
 				<span class="header-library-invite-sep header-library-invite-sep-browse" aria-hidden="true"></span>
@@ -476,6 +472,12 @@ add_filter(
 				continue;
 			}
 			if ( strcasecmp( $title, 'Contact' ) === 0 ) {
+				continue;
+			}
+			if ( isset( $item->object ) && $item->object === 'movie_category' ) {
+				continue;
+			}
+			if ( in_array( strtolower( $title ), array( 'cult', 'independent', 'international' ), true ) ) {
 				continue;
 			}
 			$kept[] = $item;
@@ -1155,6 +1157,42 @@ html[data-abh-theme="dark"] .header-library-invite .abh-stack-next strong{color:
 }
 @media screen and (max-width:768px){
   .abh-top-bar-conjure{--abh-invite-chip:44px;}
+  .abh-top-bar-conjure #abh-conjure-dock .abh-conjure-dock-open{
+    width:44px;
+    height:44px;
+    min-width:44px;
+    min-height:44px;
+    padding:0;
+    flex-direction:row;
+    aspect-ratio:1 / 1;
+  }
+  .abh-top-bar-conjure #abh-conjure-dock .abh-conjure-dock-wrap,
+  .abh-top-bar-conjure #abh-conjure-dock .abh-conjure-dock-mark{
+    width:44px;
+    height:44px;
+    min-width:44px;
+    min-height:44px;
+    max-width:44px;
+    max-height:44px;
+    flex:0 0 44px;
+    aspect-ratio:1 / 1;
+    border-radius:50%;
+  }
+  .abh-top-bar-conjure #abh-conjure-dock .abh-conjure-wand{
+    width:32px;
+    height:32px;
+    flex:0 0 32px;
+  }
+  .header-library-invite .abh-stack-ring{
+    width:44px;
+    height:44px;
+    min-width:44px;
+    min-height:44px;
+    max-width:44px;
+    max-height:44px;
+    flex:0 0 44px;
+    aspect-ratio:1 / 1;
+  }
   .abh-top-bar-end{gap:6px;min-width:0;}
   .abh-top-bar-nextup #abh-nextup-dock .abh-nextup-dock-posters img,
   .abh-top-bar-nextup #abh-nextup-dock .abh-nextup-dock-slot{
@@ -1752,7 +1790,25 @@ jQuery(function ($) {
     });
   }
 
+  function abhStripMobileCategoryNav() {
+    var drawer = document.querySelector("#iot-menu-left > ul.iot-menu-left-ul") ||
+      document.querySelector("ul.iot-menu-left-ul");
+    if (!drawer) return;
+    Array.prototype.forEach.call(Array.prototype.slice.call(drawer.children), function (li) {
+      if (li.nodeType !== 1) return;
+      var a = li.querySelector(":scope > a");
+      if (!a) return;
+      var label = (a.textContent || "").replace(/\s+/g, " ").trim().toLowerCase();
+      var href = (a.getAttribute("href") || "").toLowerCase();
+      if (label === "cult" || label === "independent" || label === "international" ||
+        /\/movies\/(cult|independent|international)\/?(\?|$)/.test(href)) {
+        li.parentNode.removeChild(li);
+      }
+    });
+  }
+
   function abhInitMobileNav() {
+    abhStripMobileCategoryNav();
     abhEnsureMobileLibrary();
     abhEnsureMobileAdmin();
     abhEnsureMobileSignOut();
@@ -1764,10 +1820,13 @@ jQuery(function ($) {
   // list are all <details> dropdowns. A click anywhere outside an open one folds
   // it away; clicks on its own trigger or rows are left to the browser and their
   // own handlers.
-  var abhDropdownSelector = "details.abh-browse-menu, details.abh-search-mode-menu, details.library-sort-menu, details.abh-watch-country-menu";
+  var abhDropdownSelector = "details.abh-browse-menu, details.abh-search-mode-menu, details.library-sort-menu, details.library-avail-menu, details.abh-watch-country-menu";
   $(document).on("click", function (e) {
     if ($(e.target).closest(abhDropdownSelector).length) return;
-    $(abhDropdownSelector).filter("[open]").prop("open", false);
+    $(abhDropdownSelector).filter("[open]").each(function () {
+      if (this.matches("details.library-avail-menu") && window.matchMedia("(min-width: 769px)").matches) return;
+      this.open = false;
+    });
   });
 
   $(document).on("click", ".abh-header-admin-toggle", function (e) {

@@ -47,6 +47,17 @@ test('the front page opens with the Picks shelf', { tag: '@anonymous' }, async (
   await expect(nowPick.getByRole('button', { name: 'Add to Next Up', exact: true })).toBeVisible();
   await expect(nowPick.getByRole('button', { name: 'Saw it', exact: true })).toBeVisible();
   await expect(nowPick.getByRole('button', { name: 'Saw it, loved it!', exact: true })).toBeVisible();
+  const play = nowPick.locator('.abh-taste-trailer');
+  if ((await play.count()) > 0) {
+    await nowPick.locator('.abh-shelf-box').hover();
+    await expect(play).toBeVisible();
+    await play.click();
+    const lightbox = page.locator('#abh-trailer-lightbox');
+    await expect(lightbox).toBeVisible();
+    await expect(lightbox.locator('iframe.movie-trailer-frame')).toBeVisible();
+    await lightbox.locator('.abh-trailer-lightbox-close').click();
+    await expect(lightbox).toBeHidden();
+  }
   await expect(shelf.locator('.abh-shelf-empty')).toHaveCount(0);
   await expect(shelf.locator('.abh-shelf-surface')).toHaveCount(0);
   const tapes = shelf.locator('.abh-shelf-pick:not(.abh-shelf-picks-ghost):not(.abh-shelf-picks-join)');

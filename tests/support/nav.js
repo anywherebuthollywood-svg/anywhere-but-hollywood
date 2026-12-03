@@ -85,6 +85,31 @@ async function dismissAdminEmailConfirm(page) {
   await page.waitForURL((url) => !url.toString().includes('/login'));
 }
 
+async function revealLibrarySort(page) {
+  const summary = page.locator('.library-sort details.library-sort-menu > summary');
+  const opt = page.locator('.library-sort a.library-sort-opt').first();
+  if ((await summary.count()) && !(await opt.isVisible())) {
+    await summary.click();
+    await expect(opt).toBeVisible();
+  }
+}
+
+async function clickLibrarySort(page, locator) {
+  if (!(await locator.isVisible())) {
+    await revealLibrarySort(page);
+  }
+  await locator.click();
+}
+
+async function revealLibraryAvail(page) {
+  const summary = page.locator('.library-avail-switch details.library-avail-menu > summary');
+  const opt = page.locator('.library-avail-switch a.library-avail-main').first();
+  if ((await summary.count()) && (await summary.isVisible()) && !(await opt.isVisible())) {
+    await summary.click();
+    await expect(opt).toBeVisible();
+  }
+}
+
 async function tap(locator) {
   await locator.evaluate((el) => el.scrollIntoView({ block: 'center', inline: 'center' }));
   const box = await locator.boundingBox();
@@ -360,6 +385,9 @@ module.exports = {
   signIn,
   dismissAdminEmailConfirm,
   tap,
+  revealLibrarySort,
+  clickLibrarySort,
+  revealLibraryAvail,
   mobileNav,
   openDrawer,
   closeDrawer,

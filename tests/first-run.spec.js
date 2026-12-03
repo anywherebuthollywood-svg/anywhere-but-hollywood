@@ -118,7 +118,7 @@ test.describe('first run', () => {
     await expect(page.locator('.abh-library-grid .movie-tile')).toHaveCount(1);
     await expect(page.locator('.abh-library-grid .poster-link img')).toHaveAttribute('alt', titleRe(liked));
 
-    await page.goto('/library/?unwatched=1');
+    await page.goto('/library/?unwatched=1&avail=any');
     await expect(page.locator('.abh-library-grid .movie-tile')).toHaveCount(1);
     await expect(page.locator('.abh-library-grid .poster-link img')).toHaveAttribute('alt', titleRe(later));
   });

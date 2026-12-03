@@ -40,6 +40,45 @@ test('homepage shows sample streaming pills for guests', { tag: '@anonymous' }, 
   await expect(row.locator('.abh-home-empty-cta')).toHaveText('Choose your services');
 });
 
+test('homepage shows a sample pinboard for guests', { tag: '@anonymous' }, async ({ page }) => {
+  await page.goto('/');
+  const row = page.locator('.abh-home-pinboard');
+  await expect(row).toBeVisible();
+  await expect(row).toHaveClass(/is-sample/);
+  await expect(row.locator('.abh-home-pinboard-empty')).toHaveCount(0);
+  expect(await row.locator('.abh-profile-pin').count()).toBeGreaterThan(3);
+  await expect(row.locator('.abh-home-empty-copy')).toContainText('editable collection of stills');
+  await expect(row.locator('.abh-home-empty-cta')).toHaveText('Join free');
+  await row.locator('a.abh-home-pinboard-hit').click();
+  const prompt = page.locator('#abh-login-prompt');
+  await expect(prompt).toBeVisible();
+  await expect(prompt.locator('#abh-login-title')).toHaveText('Join free');
+});
+
+test('homepage Someday and Saw posters ask guests to join', { tag: '@anonymous' }, async ({ page }) => {
+  await page.goto('/');
+  const prompt = page.locator('#abh-login-prompt');
+  const notes = {
+    '.abh-home-recent-stack': 'Films you mean to watch',
+    '.abh-home-recent-saw': 'Films you have already watched',
+  };
+  for (const [row, note] of Object.entries(notes)) {
+    const section = page.locator(row);
+    await expect(section).toHaveClass(/is-sample/);
+    await expect(section.locator('.abh-home-empty-copy')).toContainText(note);
+    await expect(section.locator('.abh-home-empty-cta')).toHaveText('Join free');
+    const poster = section.locator('.abh-home-recent-cell:not(.is-empty)').first();
+    await expect(poster).toHaveClass(/abh-login-gate/);
+    await poster.scrollIntoViewIfNeeded();
+    await poster.click();
+    await expect(prompt).toBeVisible();
+    await expect(prompt.locator('#abh-login-title')).toHaveText('Join free');
+    await prompt.locator('.abh-confirm-close').click();
+    await expect(prompt).toBeHidden();
+  }
+  await expect(page).toHaveURL(/\/$/);
+});
+
 test.describe('movie writeup', { tag: '@anonymous' }, () => {
   test.beforeEach(async ({ page }) => {
     await openFirstWriteup(page);

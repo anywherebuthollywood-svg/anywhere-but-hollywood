@@ -8,7 +8,8 @@
     $( "#primary-menu li" ).has( "ul" ).addClass( "iot-dot-menu" );
     $( ".iot-dot-menu>a" ).addClass( "iot-dot-menu-a" );
 
-    if (!$(".iot-menu-left-open").length) {
+    var canOpenMenu = $("body").hasClass("logged-in");
+    if (canOpenMenu && !$(".iot-menu-left-open").length) {
         var $menuOpen = $('<button type="button" class="iot-menu-left-open" aria-label="Open menu"><span class="dashicons dashicons-menu"></span></button>');
         var $invite = $(".header-library-invite");
         if ($invite.length) {
@@ -16,6 +17,10 @@
         } else {
             $("#site-navigation").append($menuOpen);
         }
+    }
+
+    if (!canOpenMenu) {
+        return;
     }
 
     $("body").append('<aside id="iot-menu-left"><button class="iot-menu-left-close" ><span class="dashicons dashicons-menu"></span></button></aside><div class="iot-menu-left-filter"></div>');

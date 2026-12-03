@@ -70,6 +70,7 @@ test.describe('header chrome as a guest', { tag: '@anonymous' }, () => {
     await expect(invite.locator('.header-library-invite-signin')).toHaveCount(0);
     await expect(invite.locator('.header-library-invite-action')).toHaveCount(0);
     await expect(invite).not.toHaveClass(/is-logged-in/);
+    await expect(page.locator('.iot-menu-left-open')).toHaveCount(0);
     await expect(invite.locator('.abh-browse-nav')).toHaveCount(0);
     await expect(page.locator('.header-account-area .abh-header-signin')).toHaveCount(0);
     await expect(page.locator('.abh-movie-search input[type="search"]')).toBeVisible();
@@ -114,6 +115,7 @@ test.describe('header chrome as a guest', { tag: '@anonymous' }, () => {
     await expect(invite.locator('.header-library-invite-signin')).toHaveCount(0);
     await expect(invite.locator('.header-library-invite-action')).toHaveCount(0);
     await expect(invite).not.toHaveClass(/is-logged-in/);
+    await expect(page.locator('.iot-menu-left-open')).toHaveCount(0);
     await expectLibraryNav(page, 'login');
   });
 
@@ -126,12 +128,7 @@ test.describe('header chrome as a guest', { tag: '@anonymous' }, () => {
     await expect(invite.locator('.header-library-invite-signin')).toHaveCount(0);
     await expect(invite.locator('.header-library-invite-action')).toHaveCount(0);
     await expectLibraryNav(page, 'login');
-    if (mobileNav(page)) {
-      await expect(invite.locator('.abh-browse-nav')).toHaveCount(1);
-    } else {
-      await expect(invite.locator('.abh-browse-nav')).toBeVisible();
-      await expect(invite.locator('.abh-browse-menu summary')).toHaveText('All');
-    }
+    await expect(invite.locator('.abh-browse-nav')).toHaveCount(0);
     const movieNav = page.locator('.abh-movie-loop-head').getByRole('navigation', { name: 'Picks and shelves' });
     await expect(movieNav).toBeVisible();
     await expect(movieNav.getByRole('link', { name: 'Picks', exact: true })).toBeVisible();
@@ -153,18 +150,13 @@ test.describe('header chrome as a guest', { tag: '@anonymous' }, () => {
     }
   });
 
-  test('the Featured archive shows category browse and the shelves nav', async ({ page }) => {
+  test('the Featured archive shows the shelves nav', async ({ page }) => {
     await page.goto('/featured/');
     const invite = page.locator('.header-library-invite');
     await expect(invite).toBeVisible();
     await expect(page.locator('.abh-header-auth .header-library-invite-signin')).toHaveText('Sign in');
     await expect(invite.locator('.header-library-invite-signin')).toHaveCount(0);
-    if (mobileNav(page)) {
-      await expect(invite.locator('.abh-browse-nav')).toHaveCount(1);
-    } else {
-      await expect(invite.locator('.abh-browse-nav')).toBeVisible();
-      await expect(invite.locator('.abh-browse-menu summary')).toHaveText('All');
-    }
+    await expect(invite.locator('.abh-browse-nav')).toHaveCount(0);
     const featuredNav = page.locator('.abh-featured-index').getByRole('navigation', { name: 'Picks and shelves' });
     await expect(featuredNav).toBeVisible();
     await expect(featuredNav.locator('.abh-loop-nav-featured')).toHaveClass(/is-current/);
@@ -363,7 +355,8 @@ test.describe('header chrome as a member', { tag: '@local' }, () => {
       };
     });
     expect(nextUpLayout).toBeTruthy();
-    if ((page.viewportSize() || {}).width <= 720) {
+    const nextUpWide = ((page.viewportSize() || {}).width || 0) > 720;
+    if (!nextUpWide) {
       expect(nextUpLayout.cardWidth).toBeGreaterThan(nextUpLayout.overlayWidth - 48);
     }
     nextUpLayout.tapes.forEach((tape) => {
@@ -371,8 +364,13 @@ test.describe('header chrome as a member', { tag: '@local' }, () => {
       expect(tape.height).toBeGreaterThan(tape.width * 0.8);
     });
     if (nextUpLayout.tapes.length >= 2) {
-      expect(nextUpLayout.tapes[1].y).toBeGreaterThan(nextUpLayout.tapes[0].y + nextUpLayout.tapes[0].height - 8);
-      expect(Math.abs(nextUpLayout.tapes[1].x - nextUpLayout.tapes[0].x)).toBeLessThan(24);
+      if (nextUpWide) {
+        expect(nextUpLayout.tapes[1].x).toBeGreaterThan(nextUpLayout.tapes[0].x + 40);
+        expect(Math.abs(nextUpLayout.tapes[1].y - nextUpLayout.tapes[0].y)).toBeLessThan(48);
+      } else {
+        expect(nextUpLayout.tapes[1].y).toBeGreaterThan(nextUpLayout.tapes[0].y + nextUpLayout.tapes[0].height - 8);
+        expect(Math.abs(nextUpLayout.tapes[1].x - nextUpLayout.tapes[0].x)).toBeLessThan(24);
+      }
     } else {
       expect(nextUpLayout.card).toBeLessThan(nextUpLayout.overlay - 24);
     }
