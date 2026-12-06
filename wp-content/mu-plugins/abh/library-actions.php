@@ -754,10 +754,13 @@ add_action(
 				isset( $_POST['note_comment'] ) ? wp_unslash( $_POST['note_comment'] ) : array()
 			);
 		}
-		$shelf_html = '';
-		$tile_html  = '';
+		$shelf_html  = '';
+		$nextup_html = '';
+		$tile_html   = '';
 		if ( $want_shelf && function_exists( 'abh_shelf_collect_items' ) && function_exists( 'abh_shelf_boxes_html' ) ) {
-			$shelf_html = abh_shelf_boxes_html( abh_shelf_collect_items() );
+			$shelf_items = abh_shelf_collect_items();
+			$shelf_html  = abh_shelf_boxes_html( $shelf_items );
+			$nextup_html = abh_shelf_boxes_html( $shelf_items, 'modal' );
 		}
 		$on_stack = function_exists( 'abh_library_row_watched' ) && abh_library_row_watched( $row ) === 0
 			&& ( ! function_exists( 'abh_library_row_queued' ) || ! abh_library_row_queued( $row ) );
@@ -790,16 +793,17 @@ add_action(
 			// notice can stay. Swap the journal view in from this markup so
 			// the saved note is a real card (pencil included) rather than the
 			// parked editor row.
-			'journal_html' => function_exists( 'abh_movie_page_journal_view_markup' )
-				? abh_movie_page_journal_view_markup( $enriched )
+			'journal_html' => ( ! empty( $comments['rows'] ) && function_exists( 'abh_movie_page_journal_view_markup' ) )
+				? abh_movie_page_journal_view_markup( $need_card && $enriched ? $enriched : ( function_exists( 'abh_library_enrich' ) ? abh_library_enrich( $row ) : $row ) )
 				: '',
 			// Report on the notes that went out as comments on the movie.
 			'comments'        => $comments['rows'],
 			'comment_notice'  => $comments['notice'],
 			'comments_anchor' => $comments['anchor'],
 		);
-		if ( $shelf_html !== '' ) {
-			$payload['shelf_html'] = $shelf_html;
+		if ( $want_shelf ) {
+			$payload['shelf_html']  = $shelf_html;
+			$payload['nextup_html'] = $nextup_html;
 		}
 		foreach ( $home_html as $home_key => $home_val ) {
 			$payload[ $home_key ] = $home_val;
@@ -6925,6 +6929,7 @@ document.addEventListener("DOMContentLoaded", function () {
       }
       movieQuick.disabled = true;
       var dropConjure = false;
+      var previewStack = null;
       var quickTmdb = movieQuick.getAttribute("data-tmdb") || pageTmdb || "";
       var body = new URLSearchParams();
       body.set("nonce", nonce);
@@ -6965,6 +6970,18 @@ document.addEventListener("DOMContentLoaded", function () {
               });
             }
           }
+          var placeNowUi = movieQuick.closest(".movie-page-hero-journal-place") || moviePlaceRoot();
+          var queueNow = placeNowUi && placeNowUi.querySelector(".abh-mystuff-queue");
+          if (queueNow) {
+            queueNow.classList.remove("abh-icon-btn-active");
+            queueNow.setAttribute("aria-pressed", "false");
+          }
+          if (placeNowUi) syncPlaceSomedayButton(placeNowUi, true);
+          var journalNow = movieJournalRoot();
+          if (journalNow) syncMovieJournalShelf(journalNow);
+          if (typeof window.abhPreviewSomedayAdd === "function") {
+            previewStack = window.abhPreviewSomedayAdd();
+          }
         } else if (movieQuick.classList.contains("abh-mystuff-queue")) {
           var wantQueue = movieQuick.getAttribute("data-queued") !== "0";
           body.set("queued", wantQueue ? "1" : "0");
@@ -6989,10 +7006,16 @@ document.addEventListener("DOMContentLoaded", function () {
         }).then(function (res) { return res.json(); }).then(function (data) {
           if (!data || !data.success) {
             movieQuick.disabled = false;
+            if (previewStack != null && typeof window.abhSyncConjureStack === "function") {
+              window.abhSyncConjureStack(previewStack);
+            }
             return;
           }
           if (data.data && data.data.queue_full) {
             movieQuick.disabled = false;
+            if (previewStack != null && typeof window.abhSyncConjureStack === "function") {
+              window.abhSyncConjureStack(previewStack);
+            }
             if (window.abhOpenQueueFull) {
               window.abhOpenQueueFull(data.data.items || [], quickTmdb, function () {
                 window.location.reload();
@@ -7013,6 +7036,9 @@ document.addEventListener("DOMContentLoaded", function () {
           }
         }).catch(function () {
           movieQuick.disabled = false;
+          if (previewStack != null && typeof window.abhSyncConjureStack === "function") {
+            window.abhSyncConjureStack(previewStack);
+          }
         });
       });
       return;
@@ -8694,12 +8720,12 @@ function abhConjureBind(wrap, opts) {
   function somedayIcon() {
     return <?php echo wp_json_encode( function_exists( 'abh_library_action_icon' ) ? abh_library_action_icon( 'bookmark' ) : '' ); ?>;
   }
-  function paintShelf(html) {
-    if (!html) return;
+  function paintShelf(html, nextup) {
+    if (!html && !nextup) return;
     var created = false;
     Array.prototype.forEach.call(document.querySelectorAll(".abh-shelf"), function (shelf) {
-      if (shelf.classList.contains("is-picks") || shelf.classList.contains("is-home")) return;
-      if (shelf.closest && shelf.closest("#abh-conjure-modal")) return;
+      if (shelf.classList.contains("is-picks") || shelf.classList.contains("is-home") || shelf.classList.contains("is-modal")) return;
+      if (shelf.closest && (shelf.closest("#abh-conjure-modal") || shelf.closest("#abh-nextup-modal"))) return;
       var row = shelf.querySelector(".abh-shelf-row");
       if (!row) {
         var empty = shelf.querySelector(".abh-shelf-empty");
@@ -8716,9 +8742,12 @@ function abhConjureBind(wrap, opts) {
         row = stage.querySelector(".abh-shelf-row");
         created = true;
       }
-      row.innerHTML = html;
+      if (html) row.innerHTML = html;
       shelf.classList.add("is-sortable");
     });
+    if (typeof window.abhPaintNextUpModal === "function") {
+      window.abhPaintNextUpModal(nextup || html || "");
+    }
     if (created) document.dispatchEvent(new CustomEvent("abh-shelf-rows-updated"));
     if (typeof window.abhShelfPaint === "function") window.abhShelfPaint();
     if (typeof window.abhPaintNextUpDock === "function") window.abhPaintNextUpDock();
@@ -8757,8 +8786,8 @@ function abhConjureBind(wrap, opts) {
       if (last) leaveConjureToSomeday();
     }, 280);
   }
-  function openNextUpFromConjure(html, card) {
-    paintShelf(html || "");
+  function openNextUpFromConjure(html, card, nextup) {
+    paintShelf(html || "", nextup || "");
     if (inModal) {
       if (typeof window.abhCloseConjureModal === "function") {
         window.abhCloseConjureModal();
@@ -9196,13 +9225,21 @@ function abhConjureBind(wrap, opts) {
         nextupBtn.style.opacity = "";
         if (typeof window.abhOpenQueueFull === "function") {
           window.abhOpenQueueFull(data.data.items || [], cardTmdb(nextupBtn), function (saved) {
-            openNextUpFromConjure(saved && saved.data ? saved.data.shelf_html || "" : "", nextupBtn.closest(".movie-tile"));
+            openNextUpFromConjure(
+              saved && saved.data ? saved.data.shelf_html || "" : "",
+              nextupBtn.closest(".movie-tile"),
+              saved && saved.data ? saved.data.nextup_html || "" : ""
+            );
           });
         }
         return;
       }
       if (data && data.success) {
-        openNextUpFromConjure((data.data && data.data.shelf_html) || "", nextupBtn.closest(".movie-tile"));
+        openNextUpFromConjure(
+          (data.data && data.data.shelf_html) || "",
+          nextupBtn.closest(".movie-tile"),
+          (data.data && data.data.nextup_html) || ""
+        );
       } else { nextupBtn.disabled = false; nextupBtn.style.opacity = ""; }
     }).catch(function () { nextupBtn.disabled = false; nextupBtn.style.opacity = ""; });
   }
@@ -10383,6 +10420,12 @@ body.abh-conjure-modal-open{overflow:hidden;}
     }
     paintStackProgress(count, need);
     if (gained) burstDockSparkles();
+  };
+  window.abhPreviewSomedayAdd = function () {
+    var n = dockRoot ? parseInt(dockRoot.getAttribute("data-stack") || "0", 10) : 0;
+    if (isNaN(n) || n < 0) n = 0;
+    window.abhSyncConjureStack(n + 1);
+    return n;
   };
   window.abhNoteLibraryCounts = function (counts, item) {
     if (!counts) return;
