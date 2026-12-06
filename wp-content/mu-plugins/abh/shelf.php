@@ -1852,12 +1852,14 @@ body.abh-dropping-stack .library-search-empty{
 	display:block;
 	margin:0;
 	padding:0;
+	overflow:visible;
 	color:var(--abh-spine-ink,#f4efe2);
 	font-size:4.5px;
 	font-weight:600;
 	letter-spacing:.03em;
 	line-height:1.2;
 	text-align:center;
+	white-space:nowrap;
 }
 .abh-shelf-box.is-light-sleeve .abh-shelf-cover-credits,
 .abh-shelf-box.is-light-sleeve .abh-shelf-cover-credits-line,
@@ -3010,11 +3012,64 @@ html[data-abh-theme="dark"] .abh-shelf > h2.abh-front-section-label{
 </style>
 CSS;
 
-	$script = '<script>(function(){if(window.__abhShelfInit)return;window.__abhShelfInit=1;function paint(box,img){try{var w=img.naturalWidth,h=img.naturalHeight;if(!w||!h)return;var c=document.createElement("canvas"),x=c.getContext("2d");c.width=24;c.height=36;x.drawImage(img,0,0,24,36);var d=x.getImageData(0,0,24,36).data,bk=[],i,R,G,B,mx,mn,ch,hx,bi,wt,px,lw,nr=0,ng=0,nb=0,nn=0,dr=0,dg=0,db=0,dn=0,fr=0,fg=0,fb=0,fn=0,r,g,b,best=-1,bestN=0,k,score,m,lin,L,light;for(i=0;i<12;i++)bk[i]={r:0,g:0,b:0,n:0};for(i=0;i<d.length;i+=4){R=d[i];G=d[i+1];B=d[i+2];mx=Math.max(R,G,B);mn=Math.min(R,G,B);ch=mx-mn;px=(i/4)%24;lw=px<8?3:1;fr+=R*lw;fg+=G*lw;fb+=B*lw;fn+=lw;if(ch<36){if(mx>=185){nr+=R*lw;ng+=G*lw;nb+=B*lw;nn+=lw;}else{dr+=R*lw;dg+=G*lw;db+=B*lw;dn+=lw;}continue;}if(mx<40){dr+=R*lw;dg+=G*lw;db+=B*lw;dn+=lw;continue;}if(mx===R)hx=((G-B)/ch)*60;else if(mx===G)hx=(2+(B-R)/ch)*60;else hx=(4+(R-G)/ch)*60;if(hx<0)hx+=360;bi=Math.floor(hx/30)%12;wt=ch*lw;bk[bi].r+=R*wt;bk[bi].g+=G*wt;bk[bi].b+=B*wt;bk[bi].n+=wt;}for(k=0;k<12;k++){score=bk[k].n+bk[(k+11)%12].n*0.4+bk[(k+1)%12].n*0.4;if(score>bestN){bestN=score;best=k;}}if(best>=0&&bk[best].n>=1&&bk[best].n>=nn*0.35){r=Math.round(bk[best].r/bk[best].n);g=Math.round(bk[best].g/bk[best].n);b=Math.round(bk[best].b/bk[best].n);}else if(nn>fn*0.25&&nn){r=Math.round(nr/nn);g=Math.round(ng/nn);b=Math.round(nb/nn);}else if(fn){r=Math.round(fr/fn);g=Math.round(fg/fn);b=Math.round(fb/fn);}else return;m=(r+g+b)/3;r=Math.max(0,Math.min(255,Math.round(m+(r-m)*1.2)));g=Math.max(0,Math.min(255,Math.round(m+(g-m)*1.2)));b=Math.max(0,Math.min(255,Math.round(m+(b-m)*1.2)));box.style.setProperty("--abh-spine","rgb("+r+","+g+","+b+")");lin=function(v){v/=255;return v<=0.04045?v/12.92:Math.pow((v+0.055)/1.055,2.4);};L=0.2126*lin(r)+0.7152*lin(g)+0.0722*lin(b);if(dn&&fn&&dn/fn>=0.45&&L>0.16){box.style.setProperty("--abh-frame","rgb("+r+","+g+","+b+")");box.classList.add("has-cover-frame");r=Math.round(dr/dn);g=Math.round(dg/dn);b=Math.round(db/dn);L=0.2126*lin(r)+0.7152*lin(g)+0.0722*lin(b);box.style.setProperty("--abh-spine","rgb("+r+","+g+","+b+")");}light=L>0.18;box.classList.toggle("is-light-sleeve",light);box.style.setProperty("--abh-spine-ink",light?"#1a120c":"#f4efe2");box.setAttribute("data-abh-spined","1");}catch(e){}}function sample(box,src){var probe=new Image();probe.crossOrigin="anonymous";probe.onload=function(){paint(box,probe);};probe.onerror=function(){var img=box.querySelector(".abh-shelf-cover-frame img")||box.querySelector(".abh-shelf-cover img");if(img)paint(box,img);};probe.src=src;}function boot(){document.querySelectorAll(".abh-shelf-box").forEach(function(box){if(box.getAttribute("data-abh-spined"))return;var img=box.querySelector(".abh-shelf-cover-frame img")||box.querySelector(".abh-shelf-cover img");if(!img)return;if(img.complete&&img.naturalWidth)sample(box,img.src);else img.addEventListener("load",function(){sample(box,img.src);});});document.querySelectorAll(".abh-shelf-spine-label-text").forEach(function(label){if(label.getAttribute("data-abh-fit"))return;label.setAttribute("data-abh-fit","1");var max=label.parentNode.offsetHeight;var compact=label.closest(".abh-shelf.is-header");var size=compact?5.5:10.5;var min=compact?3.6:7;label.style.letterSpacing=compact?".04em":".06em";label.style.fontSize=size+"px";while(label.scrollWidth>max&&size>min){size-=0.3;label.style.fontSize=size+"px";}});}window.abhShelfPaint=boot;window.abhPaintNextUpModal=function(html){var modal=document.getElementById("abh-nextup-modal");if(!modal||html==null)return;var host=modal.querySelector(".abh-shelf-row");if(!host){var stageRoot=modal.querySelector(".abh-nextup-modal-stage");var shelfHost=modal.querySelector(".abh-shelf");if(!shelfHost&&stageRoot){shelfHost=document.createElement("div");shelfHost.className="abh-shelf is-modal is-sortable";stageRoot.textContent="";stageRoot.appendChild(shelfHost);}if(!shelfHost)return;var empty=shelfHost.querySelector(".abh-shelf-empty");var stage=document.createElement("div");stage.className="abh-shelf-stage";host=document.createElement("div");host.className="abh-shelf-row";stage.appendChild(host);if(empty&&empty.parentNode)empty.parentNode.replaceChild(stage,empty);else shelfHost.appendChild(stage);shelfHost.classList.add("is-sortable");}host.innerHTML=html;if(typeof window.abhShelfPaint==="function")window.abhShelfPaint();if(typeof window.abhPaintNextUpDock==="function")window.abhPaintNextUpDock();};if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",boot);else boot();})();</script>';
+	$script = '<script>(function(){if(window.__abhShelfInit)return;window.__abhShelfInit=1;function paint(box,img){try{var w=img.naturalWidth,h=img.naturalHeight;if(!w||!h)return;var c=document.createElement("canvas"),x=c.getContext("2d");c.width=24;c.height=36;x.drawImage(img,0,0,24,36);var d=x.getImageData(0,0,24,36).data,bk=[],i,R,G,B,mx,mn,ch,hx,bi,wt,px,lw,nr=0,ng=0,nb=0,nn=0,dr=0,dg=0,db=0,dn=0,fr=0,fg=0,fb=0,fn=0,r,g,b,best=-1,bestN=0,k,score,m,lin,L,light;for(i=0;i<12;i++)bk[i]={r:0,g:0,b:0,n:0};for(i=0;i<d.length;i+=4){R=d[i];G=d[i+1];B=d[i+2];mx=Math.max(R,G,B);mn=Math.min(R,G,B);ch=mx-mn;px=(i/4)%24;lw=px<8?3:1;fr+=R*lw;fg+=G*lw;fb+=B*lw;fn+=lw;if(ch<36){if(mx>=185){nr+=R*lw;ng+=G*lw;nb+=B*lw;nn+=lw;}else{dr+=R*lw;dg+=G*lw;db+=B*lw;dn+=lw;}continue;}if(mx<40){dr+=R*lw;dg+=G*lw;db+=B*lw;dn+=lw;continue;}if(mx===R)hx=((G-B)/ch)*60;else if(mx===G)hx=(2+(B-R)/ch)*60;else hx=(4+(R-G)/ch)*60;if(hx<0)hx+=360;bi=Math.floor(hx/30)%12;wt=ch*lw;bk[bi].r+=R*wt;bk[bi].g+=G*wt;bk[bi].b+=B*wt;bk[bi].n+=wt;}for(k=0;k<12;k++){score=bk[k].n+bk[(k+11)%12].n*0.4+bk[(k+1)%12].n*0.4;if(score>bestN){bestN=score;best=k;}}if(best>=0&&bk[best].n>=1&&bk[best].n>=nn*0.35){r=Math.round(bk[best].r/bk[best].n);g=Math.round(bk[best].g/bk[best].n);b=Math.round(bk[best].b/bk[best].n);}else if(nn>fn*0.25&&nn){r=Math.round(nr/nn);g=Math.round(ng/nn);b=Math.round(nb/nn);}else if(fn){r=Math.round(fr/fn);g=Math.round(fg/fn);b=Math.round(fb/fn);}else return;m=(r+g+b)/3;r=Math.max(0,Math.min(255,Math.round(m+(r-m)*1.2)));g=Math.max(0,Math.min(255,Math.round(m+(g-m)*1.2)));b=Math.max(0,Math.min(255,Math.round(m+(b-m)*1.2)));box.style.setProperty("--abh-spine","rgb("+r+","+g+","+b+")");lin=function(v){v/=255;return v<=0.04045?v/12.92:Math.pow((v+0.055)/1.055,2.4);};L=0.2126*lin(r)+0.7152*lin(g)+0.0722*lin(b);if(dn&&fn&&dn/fn>=0.45&&L>0.16){box.style.setProperty("--abh-frame","rgb("+r+","+g+","+b+")");box.classList.add("has-cover-frame");r=Math.round(dr/dn);g=Math.round(dg/dn);b=Math.round(db/dn);L=0.2126*lin(r)+0.7152*lin(g)+0.0722*lin(b);box.style.setProperty("--abh-spine","rgb("+r+","+g+","+b+")");}else if(nn&&fn&&nn/fn>=0.40){var acc=null;if(L<0.78)acc=[r,g,b];else if(best>=0&&bk[best].n>=1){var ar=Math.round(bk[best].r/bk[best].n),ag=Math.round(bk[best].g/bk[best].n),ab=Math.round(bk[best].b/bk[best].n),am=(ar+ag+ab)/3;ar=Math.max(0,Math.min(255,Math.round(am+(ar-am)*1.2)));ag=Math.max(0,Math.min(255,Math.round(am+(ag-am)*1.2)));ab=Math.max(0,Math.min(255,Math.round(am+(ab-am)*1.2)));if(0.2126*lin(ar)+0.7152*lin(ag)+0.0722*lin(ab)<0.78)acc=[ar,ag,ab];}if(acc){box.style.setProperty("--abh-frame","rgb("+acc[0]+","+acc[1]+","+acc[2]+")");box.classList.add("has-cover-frame");r=Math.round(nr/nn);g=Math.round(ng/nn);b=Math.round(nb/nn);L=0.2126*lin(r)+0.7152*lin(g)+0.0722*lin(b);box.style.setProperty("--abh-spine","rgb("+r+","+g+","+b+")");}}light=L>0.18;box.classList.toggle("is-light-sleeve",light);box.style.setProperty("--abh-spine-ink",light?"#1a120c":"#f4efe2");box.setAttribute("data-abh-spined","1");}catch(e){}}function sample(box,src){var probe=new Image();probe.crossOrigin="anonymous";probe.onload=function(){paint(box,probe);};probe.onerror=function(){var img=box.querySelector(".abh-shelf-cover-frame img")||box.querySelector(".abh-shelf-cover img");if(img)paint(box,img);};probe.src=src;}function boot(){document.querySelectorAll(".abh-shelf-box").forEach(function(box){if(box.getAttribute("data-abh-spined"))return;var img=box.querySelector(".abh-shelf-cover-frame img")||box.querySelector(".abh-shelf-cover img");if(!img)return;if(img.complete&&img.naturalWidth)sample(box,img.src);else img.addEventListener("load",function(){sample(box,img.src);});});document.querySelectorAll(".abh-shelf-spine-label-text").forEach(function(label){if(label.getAttribute("data-abh-fit"))return;label.setAttribute("data-abh-fit","1");var max=label.parentNode.offsetHeight;var compact=label.closest(".abh-shelf.is-header");var size=compact?5.5:10.5;var min=compact?3.6:7;label.style.letterSpacing=compact?".04em":".06em";label.style.fontSize=size+"px";while(label.scrollWidth>max&&size>min){size-=0.3;label.style.fontSize=size+"px";}});}window.abhShelfPaint=boot;window.abhPaintNextUpModal=function(html){var modal=document.getElementById("abh-nextup-modal");if(!modal||html==null)return;var host=modal.querySelector(".abh-shelf-row");if(!host){var stageRoot=modal.querySelector(".abh-nextup-modal-stage");var shelfHost=modal.querySelector(".abh-shelf");if(!shelfHost&&stageRoot){shelfHost=document.createElement("div");shelfHost.className="abh-shelf is-modal is-sortable";stageRoot.textContent="";stageRoot.appendChild(shelfHost);}if(!shelfHost)return;var empty=shelfHost.querySelector(".abh-shelf-empty");var stage=document.createElement("div");stage.className="abh-shelf-stage";host=document.createElement("div");host.className="abh-shelf-row";stage.appendChild(host);if(empty&&empty.parentNode)empty.parentNode.replaceChild(stage,empty);else shelfHost.appendChild(stage);shelfHost.classList.add("is-sortable");}host.innerHTML=html;if(typeof window.abhShelfPaint==="function")window.abhShelfPaint();if(typeof window.abhPaintNextUpDock==="function")window.abhPaintNextUpDock();};if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",boot);else boot();})();</script>';
 
 	$script .= <<<'JS'
 <script>
 (function () {
+  var creditMeasure = null;
+  function measureCreditLine(text, font, tracking) {
+    if (!creditMeasure) {
+      var canvas = document.createElement("canvas");
+      creditMeasure = canvas.getContext("2d");
+    }
+    if (!creditMeasure) return 0;
+    creditMeasure.font = font;
+    var width = creditMeasure.measureText(text).width;
+    if (tracking) width += Math.max(0, text.length - 1) * tracking;
+    return width;
+  }
+  function fitCoverCredits(box) {
+    var wrap = box && box.querySelector ? box.querySelector(".abh-shelf-cover-credits") : null;
+    if (!wrap) return;
+    var vhs = parseFloat(window.getComputedStyle(box).getPropertyValue("--abh-vhs-w")) || 0;
+    if (!vhs) vhs = 128;
+    var maxW = vhs * 0.9;
+    wrap.style.transform = "none";
+    var lines = wrap.querySelectorAll(".abh-shelf-cover-credits-line");
+    if (!lines.length) return;
+    var font = "";
+    var tracking = 0;
+    var widest = 0;
+    Array.prototype.forEach.call(lines, function (line) {
+      line.style.whiteSpace = "nowrap";
+      line.style.overflow = "visible";
+      if (!font) {
+        var cs = window.getComputedStyle(line);
+        font = ((cs.fontWeight || "600") + " " + (cs.fontSize || "4.5px") + " " + (cs.fontFamily || "sans-serif"));
+        tracking = parseFloat(cs.letterSpacing) || 0;
+      }
+      var tw = measureCreditLine((line.textContent || "").trim(), font, tracking);
+      if (tw > widest) widest = tw;
+    });
+    if (widest < 8) return;
+    var scale = Math.min(1, maxW / widest);
+    wrap.style.transformOrigin = "top center";
+    wrap.style.transform = scale < 0.995 ? "scale(" + scale + ")" : "none";
+  }
+  function fitAllCoverCredits() {
+    document.querySelectorAll(".abh-shelf-box").forEach(fitCoverCredits);
+  }
+  if (!window.__abhCreditFit) {
+    window.__abhCreditFit = 1;
+    var prevPaint = window.abhShelfPaint;
+    window.abhShelfPaint = function () {
+      if (typeof prevPaint === "function") prevPaint();
+      fitAllCoverCredits();
+    };
+    if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", fitAllCoverCredits);
+    else fitAllCoverCredits();
+  }
   if (window.__abhShelfSort) return;
   window.__abhShelfSort = 1;
   function bind(list) {
@@ -4966,10 +5021,10 @@ function abh_shelf_stream_line( $tmdb, $country, $place ) {
 	return 'Not streaming in ' . $place;
 }
 
-function abh_shelf_disc_line( $movie_id ) {
+function abh_shelf_disc_labels( $movie_id ) {
 	$movie_id = (int) $movie_id;
 	if ( $movie_id < 1 || ! function_exists( 'abh_edition_list' ) || ! function_exists( 'abh_disc_formats' ) ) {
-		return '';
+		return array();
 	}
 	$have = array();
 	foreach ( abh_edition_list( $movie_id ) as $post ) {
@@ -4979,7 +5034,7 @@ function abh_shelf_disc_line( $movie_id ) {
 		}
 	}
 	if ( ! $have ) {
-		return '';
+		return array();
 	}
 	$labels = array();
 	foreach ( abh_disc_formats() as $key => $label ) {
@@ -4990,7 +5045,284 @@ function abh_shelf_disc_line( $movie_id ) {
 	if ( ! $labels && isset( $have['other'] ) ) {
 		$labels[] = 'Other';
 	}
+	return $labels;
+}
+
+function abh_shelf_disc_line( $movie_id ) {
+	$labels = abh_shelf_disc_labels( $movie_id );
 	return $labels ? 'Disc: ' . implode( ', ', $labels ) : '';
+}
+
+function abh_shelf_media_available_line( $movie_id ) {
+	$labels = abh_shelf_disc_labels( $movie_id );
+	if ( ! $labels ) {
+		return '';
+	}
+	if ( count( $labels ) === 1 && $labels[0] === 'Other' ) {
+		return __( 'Available on physical media', 'abh' );
+	}
+	$phrase = function_exists( 'abh_member_stream_list_phrase' )
+		? abh_member_stream_list_phrase( $labels )
+		: implode( ', ', $labels );
+	return sprintf( __( 'Available on %s', 'abh' ), $phrase );
+}
+
+function abh_shelf_in_country_phrase( $name ) {
+	$name = trim( (string) $name );
+	if ( $name === '' ) {
+		return '';
+	}
+	if ( preg_match( '/^United\s/', $name ) ) {
+		return 'the ' . $name;
+	}
+	return $name;
+}
+
+function abh_shelf_watch_listed_keys() {
+	return array( 'flatrate', 'ads', 'rent', 'buy' );
+}
+
+function abh_shelf_watch_stream_keys() {
+	return array( 'flatrate', 'ads', 'free' );
+}
+
+function abh_shelf_watch_shop_keys() {
+	return array( 'rent', 'buy' );
+}
+
+function abh_shelf_groups_listed_providers( $groups, $keys = null ) {
+	$keys = $keys === null ? abh_shelf_watch_listed_keys() : (array) $keys;
+	$want = array();
+	foreach ( $keys as $key ) {
+		$key = sanitize_key( (string) $key );
+		if ( $key !== '' ) {
+			$want[ $key ] = true;
+		}
+	}
+	$out  = array();
+	$seen = array();
+	foreach ( (array) $groups as $group ) {
+		$key = isset( $group['key'] ) ? sanitize_key( (string) $group['key'] ) : '';
+		if ( $key === '' || ! isset( $want[ $key ] ) ) {
+			continue;
+		}
+		foreach ( (array) ( isset( $group['providers'] ) ? $group['providers'] : array() ) as $row ) {
+			$id   = isset( $row['id'] ) ? (int) $row['id'] : 0;
+			$name = isset( $row['name'] ) ? trim( (string) $row['name'] ) : '';
+			if ( $name === '' ) {
+				continue;
+			}
+			$sk = $id > 0 ? 'id:' . $id : 'n:' . strtolower( $name );
+			if ( isset( $seen[ $sk ] ) ) {
+				continue;
+			}
+			$seen[ $sk ] = true;
+			$out[]       = array(
+				'id'    => $id,
+				'name'  => $name,
+				'short' => $name,
+				'logo'  => isset( $row['logo'] ) ? (string) $row['logo'] : '',
+			);
+		}
+	}
+	return $out;
+}
+
+function abh_shelf_intl_has_listed( $intl ) {
+	foreach ( (array) $intl as $block ) {
+		if ( abh_shelf_groups_listed_providers( isset( $block['groups'] ) ? $block['groups'] : array() ) ) {
+			return true;
+		}
+	}
+	return false;
+}
+
+function abh_nextup_catalog_label( $name ) {
+	$label = function_exists( 'abh_watch_provider_spoken_name' )
+		? abh_watch_provider_spoken_name( $name )
+		: trim( (string) $name );
+	$label = trim( (string) $label );
+	$label = trim( preg_replace( '/\s+(Amazon Channel|Apple TV Channel|Roku Premium Channel)$/i', '', $label ) );
+	return $label;
+}
+
+function abh_nextup_chip_rows( $offers, $limit = 4, $catalog = false ) {
+	$out   = array();
+	$seen  = array();
+	$limit = (int) $limit;
+	foreach ( (array) $offers as $row ) {
+		$id   = isset( $row['id'] ) ? (int) $row['id'] : 0;
+		$name = isset( $row['name'] ) ? trim( (string) $row['name'] ) : '';
+		if ( $name === '' ) {
+			continue;
+		}
+		if ( $catalog ) {
+			$label = abh_nextup_catalog_label( $name );
+		} else {
+			$label = function_exists( 'abh_watch_provider_spoken_name' )
+				? abh_watch_provider_spoken_name( $name )
+				: ( isset( $row['short'] ) ? trim( (string) $row['short'] ) : $name );
+		}
+		$label = trim( (string) $label );
+		if ( $label === '' ) {
+			$label = $name;
+		}
+		$nk = 'n:' . strtolower( $label );
+		$sk = $id > 0 ? 'id:' . $id : $nk;
+		if ( isset( $seen[ $sk ] ) || isset( $seen[ $nk ] ) ) {
+			continue;
+		}
+		$seen[ $sk ] = true;
+		$seen[ $nk ] = true;
+		$row['id']    = $id;
+		$row['name']  = $name;
+		$row['short'] = $label;
+		$out[]        = $row;
+		if ( $limit > 0 && count( $out ) >= $limit ) {
+			break;
+		}
+	}
+	return $out;
+}
+
+function abh_nextup_service_chips( $offers, $args = array() ) {
+	$args    = is_array( $args ) ? $args : array();
+	$linked  = ! empty( $args['linked'] );
+	$tip_tpl = isset( $args['tip'] ) ? (string) $args['tip'] : __( 'Watch on %s', 'abh' );
+	$limit   = array_key_exists( 'limit', $args ) ? (int) $args['limit'] : 4;
+	$catalog = ! empty( $args['catalog'] );
+	$html    = '';
+	$all     = abh_nextup_chip_rows( $offers, 0, $catalog );
+	if ( $limit > 0 && count( $all ) > $limit + 1 ) {
+		$show = array_slice( $all, 0, $limit );
+		$rest = array_slice( $all, $limit );
+	} else {
+		$show = $all;
+		$rest = array();
+	}
+	foreach ( $show as $row ) {
+		$id    = isset( $row['id'] ) ? (int) $row['id'] : 0;
+		$name  = isset( $row['name'] ) ? trim( (string) $row['name'] ) : '';
+		$label = isset( $row['short'] ) ? trim( (string) $row['short'] ) : $name;
+		$logo  = isset( $row['logo'] ) ? (string) $row['logo'] : '';
+		$tip   = sprintf( $tip_tpl, $name !== '' ? $name : $label );
+		$attr  = ' class="abh-shelf-mine-chip" title="' . esc_attr( $tip ) . '" aria-label="' . esc_attr( $tip ) . '"';
+		if ( $id > 0 ) {
+			$attr .= ' data-svc="' . esc_attr( (string) $id ) . '"';
+		}
+		$href = '';
+		if ( $linked && $id > 0 ) {
+			$href = function_exists( 'abh_library_someday_svc_url' ) ? abh_library_someday_svc_url( $id ) : '';
+		}
+		if ( $href !== '' ) {
+			$html .= '<a' . $attr . ' href="' . esc_url( $href ) . '">';
+		} else {
+			$html .= '<span' . $attr . '>';
+		}
+		if ( $logo !== '' ) {
+			$html .= '<img class="abh-shelf-mine-logo" src="' . esc_url( $logo ) . '" alt="" width="24" height="24" loading="lazy" />';
+		} else {
+			$html .= '<span class="abh-shelf-mine-name">' . esc_html( $label ) . '</span>';
+		}
+		$html .= $href !== '' ? '</a>' : '</span>';
+	}
+	if ( $rest ) {
+		$names = array();
+		foreach ( $rest as $row ) {
+			$names[] = isset( $row['short'] ) ? (string) $row['short'] : '';
+		}
+		$phrase = function_exists( 'abh_member_stream_list_phrase' )
+			? abh_member_stream_list_phrase( $names )
+			: implode( ', ', array_filter( $names ) );
+		$n      = count( $rest );
+		$html  .= '<span class="abh-nextup-mine-more" title="' . esc_attr( $phrase ) . '">+' . esc_html( (string) $n ) . ' more</span>';
+	}
+	return $html === '' ? '' : '<span class="abh-shelf-mine">' . $html . '</span>';
+}
+
+function abh_nextup_chips_block( $label, $offers, $args = array() ) {
+	$chips = abh_nextup_service_chips( $offers, $args );
+	if ( $chips === '' ) {
+		return '';
+	}
+	$html = '<div class="abh-nextup-mine-chips">';
+	$label = trim( (string) $label );
+	if ( $label !== '' ) {
+		$html .= '<span class="abh-nextup-mine-chips-label">' . esc_html( $label ) . '</span>';
+	}
+	$html .= $chips;
+	$html .= '</div>';
+	return $html;
+}
+
+function abh_nextup_mine_html( $movie_id, $tmdb, $mine_row, $has_svcs, $services_url ) {
+	$tmdb = preg_replace( '/[^0-9]/', '', (string) $tmdb );
+	$view = array();
+	if ( $tmdb !== '' && $tmdb !== '0' && function_exists( 'abh_justwatch_view' ) ) {
+		$view = abh_justwatch_view( $tmdb, '', '', '', false );
+	}
+	$home_name = isset( $view['home_name'] ) ? trim( (string) $view['home_name'] ) : '';
+	$groups    = isset( $view['groups'] ) ? $view['groups'] : array();
+	$home_rows = abh_shelf_groups_listed_providers( $groups );
+	$stream_rows = abh_shelf_groups_listed_providers( $groups, abh_shelf_watch_stream_keys() );
+	$shop_rows   = abh_shelf_groups_listed_providers( $groups, abh_shelf_watch_shop_keys() );
+	$abroad    = abh_shelf_intl_has_listed( isset( $view['intl'] ) ? $view['intl'] : array() );
+	$on_mine   = $has_svcs && ! empty( $mine_row );
+	$class     = $on_mine ? 'is-on' : ( $home_rows ? 'is-off' : 'is-empty' );
+	$where     = $home_name !== '' ? $home_name : 'United States';
+	$status    = '';
+	$chip_html = '';
+	$chip_args = array(
+		'linked'  => false,
+		'tip'     => __( 'Listed on %s', 'abh' ),
+		'limit'   => 0,
+		'catalog' => true,
+	);
+	if ( $on_mine ) {
+		$status    = '<p class="abh-nextup-mine-status abh-nextup-mine-note abh-nextup-mine-note--lead abh-nextup-mine-label">' . esc_html__( 'On your streaming services:', 'abh' ) . '</p>';
+		$chip_html = abh_nextup_chips_block(
+			'',
+			$mine_row,
+			array(
+				'linked' => true,
+				'tip'    => __( 'Watch on %s', 'abh' ),
+				'limit'  => 0,
+			)
+		);
+	} elseif ( $home_rows ) {
+		if ( $stream_rows ) {
+			$chip_html .= abh_nextup_chips_block(
+				sprintf( __( 'Streaming in %s:', 'abh' ), $where ),
+				$stream_rows,
+				$chip_args
+			);
+		}
+		if ( $shop_rows ) {
+			$chip_html .= abh_nextup_chips_block(
+				__( 'Rent or buy:', 'abh' ),
+				$shop_rows,
+				$chip_args
+			);
+		}
+	} elseif ( $abroad ) {
+		$status = '<p class="abh-nextup-mine-status abh-nextup-mine-note abh-nextup-mine-note--more">' . esc_html__( 'Only streaming abroad', 'abh' ) . '</p>';
+	} else {
+		$status = '<p class="abh-nextup-mine-status abh-nextup-mine-note abh-nextup-mine-note--more">' . esc_html__( 'No subscription, rental, or purchase options listed in any country right now.', 'abh' ) . '</p>';
+	}
+	$disc = abh_shelf_media_available_line( $movie_id );
+	if ( $disc !== '' ) {
+		$media = '<p class="abh-nextup-mine-media abh-nextup-mine-note abh-nextup-mine-note--media">' . esc_html( $disc ) . '</p>';
+	} else {
+		$media = '<p class="abh-nextup-mine-media abh-nextup-mine-note abh-nextup-mine-note--media-empty">' . esc_html__( 'No physical media editions listed yet.', 'abh' ) . '</p>';
+	}
+	$html  = '<div class="abh-nextup-mine ' . esc_attr( $class ) . '">';
+	$html .= '<div class="abh-nextup-mine-stream">';
+	$html .= $status;
+	$html .= $chip_html;
+	$html .= '</div>';
+	$html .= $media;
+	$html .= '</div>';
+	return $html;
 }
 
 function abh_shelf_avail_markup( $item ) {
@@ -5014,6 +5346,10 @@ function abh_shelf_cover_credit_name( $part ) {
 	return $part === '' ? '' : strtoupper( $part );
 }
 
+function abh_shelf_cover_credit_is_suffix( $part ) {
+	return (bool) preg_match( '/^(Jr\.?|Sr\.?|Esq\.?|Inc\.?|Ltd\.?|LLC|LLP|II|III|IV)$/i', trim( (string) $part ) );
+}
+
 function abh_shelf_cover_credit_parts( $raw, $limit = 4 ) {
 	$out   = array();
 	$raw   = (string) $raw;
@@ -5029,6 +5365,12 @@ function abh_shelf_cover_credit_parts( $raw, $limit = 4 ) {
 			$depth = max( 0, $depth - 1 );
 			$buf  .= $ch;
 		} elseif ( $ch === ',' && $depth === 0 ) {
+			$rest = substr( $raw, $i + 1 );
+			if ( preg_match( '/^\s*((?:Jr|Sr|Esq|Inc|Ltd)\.?|LLC|LLP|II|III|IV)\b\.?/i', $rest, $m ) ) {
+				$buf .= ',' . $m[0];
+				$i   += strlen( $m[0] );
+				continue;
+			}
 			$name = abh_shelf_cover_credit_name( $buf );
 			$buf  = '';
 			if ( $name !== '' ) {
@@ -5045,7 +5387,15 @@ function abh_shelf_cover_credit_parts( $raw, $limit = 4 ) {
 	if ( $name !== '' ) {
 		$out[] = $name;
 	}
-	return $out;
+	$merged = array();
+	foreach ( $out as $name ) {
+		if ( $merged && abh_shelf_cover_credit_is_suffix( $name ) ) {
+			$merged[ count( $merged ) - 1 ] .= ', ' . $name;
+			continue;
+		}
+		$merged[] = $name;
+	}
+	return $merged;
 }
 
 function abh_shelf_cover_credit_and( $names ) {
@@ -5063,7 +5413,21 @@ function abh_shelf_cover_credit_and( $names ) {
 	return implode( '  ', array_slice( $names, 0, -1 ) ) . ' and ' . $names[ $n - 1 ];
 }
 
-function abh_shelf_cover_credits_html( $post_id = 0, $title = '', $tmdb = '' ) {
+function abh_shelf_cover_credit_named_line( $prefix, $names, $max, $joiner = 'and' ) {
+	$names = array_values( array_filter( array_map( 'strval', (array) $names ) ) );
+	$max   = max( 12, (int) $max );
+	while ( $names ) {
+		$body = ( $joiner === 'and' ) ? abh_shelf_cover_credit_and( $names ) : implode( '  ', $names );
+		$line = trim( $prefix === '' ? $body : ( $prefix . ' ' . $body ) );
+		if ( strlen( $line ) <= $max ) {
+			return $line;
+		}
+		array_pop( $names );
+	}
+	return '';
+}
+
+function abh_shelf_cover_credits_html( $post_id = 0, $title = '', $tmdb = '', $max_chars = 38 ) {
 	$dummy = array(
 		'A MOTION PICTURE PRESENTATION OF A FEATURE PRODUCTION OF',
 		'A DIRECTOR FILM “THE MOTION PICTURE”',
@@ -5095,60 +5459,66 @@ function abh_shelf_cover_credits_html( $post_id = 0, $title = '', $tmdb = '' ) {
 		$directors = abh_shelf_cover_credit_parts( $meta( 'cf_director' ), 2 );
 		$writers   = abh_shelf_cover_credit_parts( $meta( 'cf_writers' ), 2 );
 		$producers = abh_shelf_cover_credit_parts( $meta( 'cf_producers' ), 2 );
-		$camera    = abh_shelf_cover_credit_parts( $meta( 'cf_cinematography' ), 1 );
 		$music     = abh_shelf_cover_credit_parts( $meta( 'cf_music' ), 2 );
-		$cast      = abh_shelf_cover_credit_parts( $meta( 'cf_cast' ), 6 );
-		$film = strtoupper( trim( (string) $title ) );
+		$cast      = abh_shelf_cover_credit_parts( $meta( 'cf_cast' ), 4 );
+		$film      = strtoupper( trim( (string) $title ) );
+		$max       = max( 24, (int) $max_chars );
 		if ( $film === '' ) {
 			$film = strtoupper( $meta( 'cf_movie_name' ) );
 		}
-		$head = '';
 		if ( $studio ) {
 			$head = $studio[0] . ' PRESENTS';
-			if ( $producers ) {
-				$head .= ' A ' . implode( ' - ', $producers ) . ' PRODUCTION OF';
+			if ( strlen( $head ) > $max ) {
+				$head = $studio[0];
 			}
-		} elseif ( $producers ) {
-			$head = 'A ' . implode( ' - ', $producers ) . ' PRODUCTION OF';
+			if ( strlen( $head ) <= $max ) {
+				$lines[] = $head;
+			}
 		}
-		if ( $head !== '' ) {
-			$lines[] = $head;
+		if ( $producers ) {
+			$prod = abh_shelf_cover_credit_named_line( 'A', array( $producers[0] . ' PRODUCTION OF' ), $max, 'and' );
+			if ( $prod !== '' ) {
+				$lines[] = $prod;
+			}
 		}
-		if ( $directors && $film !== '' ) {
-			$lines[] = 'A ' . abh_shelf_cover_credit_and( $directors ) . ' FILM “' . $film . '”';
-		} elseif ( $film !== '' ) {
-			$lines[] = '“' . $film . '”';
+		$film_line = '';
+		$dir_use   = $directors;
+		while ( $dir_use && $film !== '' ) {
+			$try = 'A ' . abh_shelf_cover_credit_and( $dir_use ) . ' FILM “' . $film . '”';
+			if ( strlen( $try ) <= $max ) {
+				$film_line = $try;
+				break;
+			}
+			if ( count( $dir_use ) > 1 ) {
+				array_pop( $dir_use );
+				continue;
+			}
+			break;
+		}
+		if ( $film_line === '' && $directors ) {
+			$film_line = abh_shelf_cover_credit_named_line( 'A', array( $directors[0] . ' FILM' ), $max );
+		}
+		if ( $film_line === '' && $film !== '' && strlen( '“' . $film . '”' ) <= $max ) {
+			$film_line = '“' . $film . '”';
+		}
+		if ( $film_line !== '' ) {
+			$lines[] = $film_line;
 		}
 		if ( $cast ) {
-			$star = array_slice( $cast, 0, 4 );
-			$rest = array_slice( $cast, 4, 2 );
-			$lines[] = 'Starring ' . implode( '  ', $star );
-			if ( $rest ) {
-				$lines[] = 'Introducing ' . abh_shelf_cover_credit_and( $rest );
+			$star = abh_shelf_cover_credit_named_line( 'Starring', array_slice( $cast, 0, 3 ), $max, 'spaced' );
+			if ( $star !== '' ) {
+				$lines[] = $star;
 			}
 		}
-		$crew = array();
-		if ( $music ) {
-			$crew[] = 'Music by ' . abh_shelf_cover_credit_and( $music );
-		}
-		if ( $writers ) {
-			$crew[] = 'Screenplay by ' . abh_shelf_cover_credit_and( $writers );
-		}
-		if ( $camera ) {
-			$crew[] = 'Director of Photography ' . $camera[0];
-		}
-		if ( $crew ) {
-			$lines[] = implode( '  ', $crew );
-		}
-		$made = array();
-		if ( $producers ) {
-			$made[] = 'Produced by ' . abh_shelf_cover_credit_and( $producers );
-		}
-		if ( $directors ) {
-			$made[] = 'Directed by ' . abh_shelf_cover_credit_and( $directors );
-		}
-		if ( $made ) {
-			$lines[] = implode( '  ', $made );
+		$crew_bits = array(
+			abh_shelf_cover_credit_named_line( 'Music by', $music, $max ),
+			abh_shelf_cover_credit_named_line( 'Screenplay by', $writers, $max ),
+			abh_shelf_cover_credit_named_line( 'Directed by', $directors, $max ),
+		);
+		foreach ( $crew_bits as $bit ) {
+			if ( $bit !== '' ) {
+				$lines[] = $bit;
+			}
 		}
 	}
 	$dummy_class = '';
@@ -5320,6 +5690,30 @@ function abh_shelf_spine_sample_gd( $src ) {
 		$g     = (int) round( $dg / $dn );
 		$b     = (int) round( $db / $dn );
 		$L     = 0.2126 * $lin( $r ) + 0.7152 * $lin( $g ) + 0.0722 * $lin( $b );
+	} elseif ( $nn > 0 && $fn > 0 && ( $nn / $fn ) >= 0.40 ) {
+		$accent = null;
+		if ( $L < 0.78 ) {
+			$accent = array( $r, $g, $b );
+		} elseif ( $best >= 0 && $bk[ $best ]['n'] >= 1 ) {
+			$ar = (int) round( $bk[ $best ]['r'] / $bk[ $best ]['n'] );
+			$ag = (int) round( $bk[ $best ]['g'] / $bk[ $best ]['n'] );
+			$ab = (int) round( $bk[ $best ]['b'] / $bk[ $best ]['n'] );
+			$am = ( $ar + $ag + $ab ) / 3;
+			$ar = (int) max( 0, min( 255, round( $am + ( $ar - $am ) * 1.2 ) ) );
+			$ag = (int) max( 0, min( 255, round( $am + ( $ag - $am ) * 1.2 ) ) );
+			$ab = (int) max( 0, min( 255, round( $am + ( $ab - $am ) * 1.2 ) ) );
+			$aL = 0.2126 * $lin( $ar ) + 0.7152 * $lin( $ag ) + 0.0722 * $lin( $ab );
+			if ( $aL < 0.78 ) {
+				$accent = array( $ar, $ag, $ab );
+			}
+		}
+		if ( $accent ) {
+			$frame = $accent;
+			$r     = (int) round( $nr / $nn );
+			$g     = (int) round( $ng / $nn );
+			$b     = (int) round( $nb / $nn );
+			$L     = 0.2126 * $lin( $r ) + 0.7152 * $lin( $g ) + 0.0722 * $lin( $b );
+		}
 	}
 	$out = array(
 		'r'     => $r,
@@ -5391,7 +5785,7 @@ function abh_shelf_spine_paint( $poster, $post_id ) {
 	$poster  = is_string( $poster ) ? $poster : '';
 	$post_id = (int) $post_id;
 	$key     = $poster !== '' ? substr( md5( $poster ), 0, 8 ) : '';
-	$stamp   = $key !== '' ? 'v3|' . $key . '|' : '';
+	$stamp   = $key !== '' ? 'v4|' . $key . '|' : '';
 	if ( $post_id > 0 && $stamp !== '' ) {
 		$cached = (string) get_post_meta( $post_id, '_abh_spine', true );
 		if ( $cached !== '' && strpos( $cached, $stamp ) === 0 ) {
@@ -5592,17 +5986,12 @@ function abh_shelf_boxes_html( $items, $mode = 'queue', $pick_at = null ) {
 			)
 			: '';
 		if ( $modal ) {
-			if ( ! $has_svcs ) {
-				$mine_html  = '<div class="abh-nextup-mine is-empty">';
-				$mine_html .= '<p class="abh-nextup-mine-note"><a href="' . esc_url( $services_url ) . '">' . esc_html__( 'Add your services', 'abh' ) . '</a></p>';
-				$mine_html .= '</div>';
-			} elseif ( $mine_html === '' ) {
-				$mine_html  = '<div class="abh-nextup-mine is-off">';
-				$mine_html .= '<p class="abh-nextup-mine-note"><a href="' . esc_url( $services_url ) . '">' . esc_html__( 'Not on your services', 'abh' ) . '</a></p>';
-				$mine_html .= '</div>';
-			} else {
-				$mine_html = '<div class="abh-nextup-mine is-on">' . $mine_html . '</div>';
+			if ( $post < 1 && $tmdb_key !== '' && function_exists( 'abh_movie_post_id_from_tmdb' ) ) {
+				$post = (int) abh_movie_post_id_from_tmdb( $tmdb_key );
 			}
+			$mine_html = function_exists( 'abh_nextup_mine_html' )
+				? abh_nextup_mine_html( $post, $tmdb_key, $mine_row, $has_svcs, $services_url )
+				: '';
 		}
 		$aria       = $title;
 		if ( $mine_row && function_exists( 'abh_member_stream_list_phrase' ) ) {
@@ -5689,7 +6078,7 @@ function abh_shelf_boxes_html( $items, $mode = 'queue', $pick_at = null ) {
 		}
 		if ( ! $picks ) {
 			$html .= '<span class="abh-shelf-wear" aria-hidden="true"></span>';
-			$html .= abh_shelf_cover_credits_html( $post, $title, $tmdb );
+			$html .= abh_shelf_cover_credits_html( $post, $title, $tmdb, $modal ? 52 : 38 );
 		}
 		if ( $link !== '' ) {
 			$html .= '</a>';
@@ -5957,19 +6346,19 @@ add_action(
 		}
 		$close = function_exists( 'abh_library_action_icon' ) ? abh_library_action_icon( 'clear' ) : '&times;';
 		echo '<style id="abh-nextup-modal-css">';
-		echo '#abh-nextup-modal{position:fixed;inset:0;z-index:100092;display:flex;align-items:center;justify-content:center;padding:24px 16px;background:rgba(6,12,16,.84);overflow:auto;}';
+		echo '#abh-nextup-modal{position:fixed;inset:0;z-index:100092;display:flex;align-items:center;justify-content:center;padding:12px 16px;background:rgba(6,12,16,.84);overflow:auto;}';
 		echo '#abh-nextup-modal[hidden]{display:none!important;}';
-		echo '#abh-nextup-modal .abh-nextup-modal-frame{position:relative;box-sizing:border-box;width:min(1120px,100%);height:min(720px,calc(100vh - 48px));max-height:min(720px,calc(100vh - 48px));margin:auto;}';
-		echo '#abh-nextup-modal .abh-nextup-modal-card{position:relative;overflow:hidden;display:flex;flex-direction:column;justify-content:stretch;box-sizing:border-box;width:100%;height:100%;margin:0;padding:16px 40px 20px;border:1px solid rgba(201,140,40,.5);border-radius:16px;background:#13202a;box-shadow:0 24px 64px rgba(0,0,0,.55);}';
+		echo '#abh-nextup-modal .abh-nextup-modal-frame{position:relative;box-sizing:border-box;width:min(1120px,100%);height:auto;max-height:calc(100dvh - 24px);margin:auto;}';
+		echo '#abh-nextup-modal .abh-nextup-modal-card{position:relative;overflow:auto;display:flex;flex-direction:column;justify-content:flex-start;box-sizing:border-box;width:100%;height:auto;max-height:calc(100dvh - 24px);margin:0;padding:16px 40px 28px;border:1px solid rgba(201,140,40,.5);border-radius:16px;background:#13202a;box-shadow:0 24px 64px rgba(0,0,0,.55);}';
 		echo '#abh-nextup-modal .abh-nextup-modal-heading{flex:0 0 auto;display:flex;flex-direction:column;align-items:center;margin:0 48px 8px;padding:4px 0 8px;}';
 		echo '#abh-nextup-modal .abh-nextup-modal-title{margin:0;padding:0;color:#F4C15A;font-size:1.1rem;font-weight:700;line-height:1.2;text-align:center;}';
 		echo '#abh-nextup-modal .abh-nextup-modal-close{appearance:none;-webkit-appearance:none;position:absolute;top:10px;right:10px;z-index:80;display:inline-flex;align-items:center;justify-content:center;width:36px;height:36px;margin:0;padding:0;border:0;border-radius:999px;background:rgba(30,48,60,.88);color:#e8eff4;font-size:0;line-height:0;cursor:pointer;pointer-events:auto;}';
 		echo '#abh-nextup-modal .abh-nextup-modal-close svg{display:block;width:16px;height:16px;}';
 		echo '#abh-nextup-modal .abh-nextup-modal-close:hover,#abh-nextup-modal .abh-nextup-modal-close:focus-visible{background:#F4C15A;color:#1a2a35;outline:none;}';
-		echo '#abh-nextup-modal .abh-nextup-modal-stage{flex:1 1 auto;min-height:0;width:100%;display:flex;flex-direction:column;justify-content:flex-start;align-items:stretch;overflow:auto;padding:8px 0 0;}';
+		echo '#abh-nextup-modal .abh-nextup-modal-stage{flex:0 0 auto;min-height:0;width:100%;display:flex;flex-direction:column;justify-content:flex-start;align-items:stretch;overflow:visible;padding:8px 0 0;}';
 		echo '#abh-nextup-modal .abh-shelf.is-modal{width:100%;max-width:100%;margin:0;padding:0;--abh-vhs-w:196px;--abh-vhs-h:calc(var(--abh-vhs-w) * 119 / 66);--abh-vhs-d:calc(var(--abh-vhs-w) * 17 / 66);--abh-vhs-r:2px;}';
 		echo '#abh-nextup-modal .abh-shelf.is-modal .abh-shelf-stage{perspective:none;overflow:visible;}';
-		echo '#abh-nextup-modal .abh-shelf.is-modal .abh-shelf-row{display:grid;grid-template-columns:repeat(4,minmax(196px,208px));align-items:start;justify-content:center;gap:16px 8px;padding:32px 16px 12px 36px;width:100%;transform-style:flat;}';
+		echo '#abh-nextup-modal .abh-shelf.is-modal .abh-shelf-row{display:grid;grid-template-columns:repeat(4,minmax(196px,208px));align-items:start;justify-content:center;gap:16px 8px;padding:32px 16px 28px 36px;width:100%;transform-style:flat;}';
 		echo '#abh-nextup-modal .abh-shelf.is-modal .abh-shelf-box{display:flex;flex-direction:column;align-items:center;width:100%;min-width:0;height:auto;overflow:visible;perspective:1100px;perspective-origin:50% 42%;transform:none!important;transform-style:preserve-3d;}';
 		echo '#abh-nextup-modal .abh-shelf.is-modal .abh-shelf-box:hover,#abh-nextup-modal .abh-shelf.is-modal .abh-shelf-box:focus,#abh-nextup-modal .abh-shelf.is-modal .abh-shelf-box:focus-within,#abh-nextup-modal .abh-shelf.is-modal .abh-shelf-box.is-shelf-peek{z-index:8;transform:none!important;}';
 		echo '#abh-nextup-modal .abh-shelf.is-modal .abh-shelf-case{position:relative;inset:auto;width:var(--abh-vhs-w);height:var(--abh-vhs-h);max-width:100%;margin:0 auto;overflow:visible;border:0;border-radius:0;background:transparent;box-sizing:border-box;transform-style:preserve-3d;transform:rotateY(22deg);transform-origin:50% 100%;transition:transform .35s cubic-bezier(.2,.8,.2,1);}';
@@ -5983,7 +6372,7 @@ add_action(
 		echo '#abh-nextup-modal .abh-shelf.is-modal .abh-shelf-cover-frame img{object-fit:cover;object-position:center top;background:transparent;}';
 		echo '#abh-nextup-modal .abh-shelf.is-modal .abh-shelf-cover-chrome{display:none;}';
 		echo '#abh-nextup-modal .abh-shelf.is-modal .abh-shelf-cover-credits{margin-top:4px;min-height:16%;}';
-		echo '#abh-nextup-modal .abh-shelf.is-modal .abh-shelf-cover-credits-line{font-size:5.5px;line-height:1.18;}';
+		echo '#abh-nextup-modal .abh-shelf.is-modal .abh-shelf-cover-credits-line{font-size:5.5px;line-height:1.18;white-space:nowrap;overflow:visible;}';
 		echo '#abh-nextup-modal .abh-shelf.is-modal .abh-shelf-cover::before{background:linear-gradient(90deg,rgba(0,0,0,.2) 0%,rgba(0,0,0,.05) 12%,transparent 28%),linear-gradient(180deg,rgba(0,0,0,.08) 0%,transparent 14%,transparent 88%,rgba(0,0,0,.1) 100%);}';
 		echo '#abh-nextup-modal .abh-shelf.is-modal .abh-shelf-spine .abh-shelf-wrap{display:none!important;}';
 		echo '#abh-nextup-modal .abh-shelf.is-modal .abh-shelf-spine{background:linear-gradient(90deg,rgba(0,0,0,.16) 0%,rgba(0,0,0,.06) 28%,rgba(0,0,0,.015) 58%,rgba(255,255,255,.05) 100%),var(--abh-spine);}';
@@ -5993,24 +6382,32 @@ add_action(
 		echo '#abh-nextup-modal .abh-shelf.is-modal .abh-shelf-spine-vhs{bottom:5.2%;width:84%;}';
 		echo '#abh-nextup-modal .abh-shelf.is-modal .abh-shelf-lid{opacity:.92;background:linear-gradient(180deg,#2c2c2c 0%,#111 100%);}';
 		echo '#abh-nextup-modal .abh-shelf.is-modal .abh-shelf-foot{left:8%;right:4%;bottom:-14px;height:22px;background:radial-gradient(ellipse at center,rgba(0,0,0,.45) 0%,transparent 74%);}';
-		echo '#abh-nextup-modal .abh-shelf.is-modal .abh-nextup-mine,#abh-nextup-modal .abh-shelf.is-modal .abh-shelf-caption{position:relative;z-index:5;max-width:var(--abh-vhs-w);}';
+		echo '#abh-nextup-modal .abh-shelf.is-modal .abh-shelf-caption{position:relative;z-index:5;max-width:var(--abh-vhs-w);}';
+		echo '#abh-nextup-modal .abh-shelf.is-modal .abh-nextup-mine{position:relative;z-index:5;max-width:100%;}';
 		echo '#abh-nextup-modal .abh-shelf.is-modal .abh-taste-trailer,#abh-nextup-modal .abh-shelf.is-modal .abh-taste-listing-cue{display:none!important;}';
 		echo '#abh-nextup-modal .abh-shelf.is-modal .abh-nextup-frame-bump{display:none!important;}';
 		echo '#abh-nextup-modal .abh-shelf.is-modal .abh-shelf-caption,#abh-nextup-modal .abh-shelf.is-modal .abh-shelf-box:hover .abh-shelf-caption,#abh-nextup-modal .abh-shelf.is-modal .abh-shelf-box:focus .abh-shelf-caption,#abh-nextup-modal .abh-shelf.is-modal .abh-shelf-box.is-shelf-peek .abh-shelf-caption{display:flex!important;flex-direction:row;flex-wrap:wrap;justify-content:center;align-items:baseline;gap:0 .4em;position:static;left:auto;right:auto;bottom:auto;margin:12px 0 0;padding:0;width:100%;background:none;box-shadow:none;transform:none;opacity:1;visibility:visible;pointer-events:none;}';
 		echo '#abh-nextup-modal .abh-shelf.is-modal .abh-shelf-name{display:inline;color:#e8eff4;font-size:.8rem;font-weight:650;line-height:1.25;text-decoration:none;text-align:center;}';
 		echo '#abh-nextup-modal .abh-shelf.is-modal .abh-shelf-year{display:inline;margin:0;color:#6a8290;font-size:.72rem;font-weight:500;line-height:1.25;}';
 		echo '#abh-nextup-modal .abh-shelf.is-modal .abh-conjure-tile-pills{display:none!important;}';
-		echo '#abh-nextup-modal .abh-nextup-mine{width:100%;max-width:var(--abh-vhs-w,200px);min-height:24px;margin:8px auto 0;text-align:center;}';
-		echo '#abh-nextup-modal .abh-nextup-mine.is-on{display:flex;flex-direction:column;align-items:center;gap:0;}';
-		echo '#abh-nextup-modal .abh-nextup-mine-label{display:none;}';
-		echo '#abh-nextup-modal .abh-nextup-mine-note{margin:0;color:#8a9aa6;font-size:.68rem;font-weight:500;line-height:1.3;text-align:center;}';
+		echo '#abh-nextup-modal .abh-nextup-mine{display:flex;flex-direction:column;align-items:center;gap:8px;width:100%;max-width:100%;margin:8px auto 0;text-align:center;}';
+		echo '#abh-nextup-modal .abh-nextup-mine-stream{display:flex;flex-direction:column;align-items:center;gap:8px;width:100%;min-height:0;}';
+		echo '#abh-nextup-modal .abh-nextup-mine-status,#abh-nextup-modal .abh-nextup-mine-media{width:100%;min-height:0;}';
+		echo '#abh-nextup-modal .abh-nextup-mine-chips{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:4px 6px;width:100%;}';
+		echo '#abh-nextup-modal .abh-nextup-mine-chips-label{display:block;width:100%;margin:0 0 2px;color:#8a9aa6;font-size:.68rem;font-weight:500;line-height:1.35;}';
+		echo '#abh-nextup-modal .abh-nextup-mine-more{display:inline-flex;align-items:center;height:32px;padding:0 8px;border-radius:8px;color:#8a9aa6;font-size:.64rem;font-weight:650;line-height:1;white-space:nowrap;cursor:default;}';
+		echo '#abh-nextup-modal .abh-nextup-mine-note{margin:0;color:#8a9aa6;font-size:.68rem;font-weight:500;line-height:1.35;text-align:center;}';
+		echo '#abh-nextup-modal .abh-nextup-mine-note--lead{color:#F4C15A;font-weight:650;}';
+		echo '#abh-nextup-modal .abh-nextup-mine-note--media{color:#c5d0d6;font-weight:600;}';
+		echo '#abh-nextup-modal .abh-nextup-mine-note--media-empty{color:#8a9aa6;font-weight:500;}';
 		echo '#abh-nextup-modal .abh-nextup-mine-note a{color:#F4C15A;font-weight:650;text-decoration:none;}';
 		echo '#abh-nextup-modal .abh-nextup-mine-note a:hover,#abh-nextup-modal .abh-nextup-mine-note a:focus-visible{color:#FFE08A;text-decoration:underline;text-underline-offset:2px;outline:none;}';
-		echo '#abh-nextup-modal .abh-shelf.is-modal .abh-shelf-mine{position:static;left:auto;right:auto;bottom:auto;z-index:1;display:flex;flex-wrap:nowrap;justify-content:center;align-items:center;gap:6px;width:100%;max-width:100%;height:auto;margin:0;padding:0;overflow:visible;transform:none;pointer-events:auto;background:none;box-shadow:none;}';
-		echo '#abh-nextup-modal .abh-shelf.is-modal .abh-shelf-mine-chip{position:relative;display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box;width:24px;min-width:24px;max-width:24px;height:24px;padding:0;border-radius:6px;flex:0 0 24px;overflow:hidden;border:1px solid rgba(238,244,248,.14);background:rgba(238,244,248,.08);box-shadow:none;color:#eef4f8;text-decoration:none;}';
+		echo '#abh-nextup-modal .abh-shelf.is-modal .abh-shelf-mine{position:static;left:auto;right:auto;bottom:auto;z-index:1;display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:6px 8px;width:100%;max-width:100%;height:auto;margin:0;padding:0;overflow:visible;transform:none;pointer-events:auto;background:none;box-shadow:none;}';
+		echo '#abh-nextup-modal .abh-shelf.is-modal .abh-shelf-mine-chip{position:relative;display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box;width:32px;min-width:32px;max-width:32px;height:32px;padding:0;border-radius:8px;flex:0 0 32px;gap:0;overflow:hidden;border:1px solid rgba(238,244,248,.14);background:rgba(238,244,248,.08);box-shadow:none;color:#eef4f8;text-decoration:none;}';
+		echo '#abh-nextup-modal .abh-shelf.is-modal .abh-shelf-mine-chip:not(:has(.abh-shelf-mine-logo)){width:auto;min-width:0;max-width:100%;padding:0 8px;flex:0 1 auto;}';
 		echo '#abh-nextup-modal .abh-shelf.is-modal a.abh-shelf-mine-chip:hover,#abh-nextup-modal .abh-shelf.is-modal a.abh-shelf-mine-chip:focus-visible{border-color:rgba(244,193,90,.55);outline:none;}';
-		echo '#abh-nextup-modal .abh-shelf.is-modal .abh-shelf-mine-logo{display:block!important;width:16px!important;height:16px!important;max-width:16px!important;max-height:16px!important;flex:0 0 16px;border-radius:3px;object-fit:contain;}';
-		echo '#abh-nextup-modal .abh-shelf.is-modal .abh-shelf-mine-name{display:none;}';
+		echo '#abh-nextup-modal .abh-shelf.is-modal .abh-shelf-mine-logo{display:block!important;width:24px!important;height:24px!important;max-width:24px!important;max-height:24px!important;flex:0 0 24px;border-radius:5px;object-fit:contain;}';
+		echo '#abh-nextup-modal .abh-shelf.is-modal .abh-shelf-mine-name{display:inline;font-size:.68rem;font-weight:600;line-height:1;color:#d5dee4;white-space:nowrap;}';
 		echo '#abh-nextup-modal .abh-shelf.is-modal .abh-shelf-tape-actions,#abh-nextup-modal .abh-taste-actions{display:none!important;}';
 		echo 'body.abh-nextup-modal-open{overflow:hidden;}';
 		echo '#abh-nextup-dock{position:relative;z-index:2;display:flex;align-items:center;margin:0;padding:0;border:0;background:transparent;overflow:visible;isolation:isolate;pointer-events:auto;}';

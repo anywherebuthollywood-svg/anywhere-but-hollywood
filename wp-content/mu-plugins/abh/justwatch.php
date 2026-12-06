@@ -137,6 +137,40 @@ function abh_watch_provider_short_name( $name ) {
 	return isset( $map[ $name ] ) ? $map[ $name ] : $name;
 }
 
+function abh_watch_provider_spoken_name( $name ) {
+	$name = trim( (string) $name );
+	if ( $name === '' ) {
+		return '';
+	}
+	$map = array(
+		'Amazon Prime Video'               => 'Amazon Prime',
+		'Amazon Prime Video with Ads'      => 'Amazon Prime',
+		'Amazon Prime Video Free with Ads' => 'Amazon Prime',
+		'Amazon Video'                     => 'Amazon Prime',
+		'Disney Plus'                      => 'Disney+',
+		'Apple TV Plus'                    => 'Apple TV+',
+		'Apple TV Store'                   => 'Apple TV',
+		'Paramount Plus'                   => 'Paramount+',
+		'Paramount Plus Premium'           => 'Paramount+',
+		'Paramount+ Amazon Channel'        => 'Paramount+',
+		'HBO Max'                          => 'Max',
+		'Max Amazon Channel'               => 'Max',
+		'The Criterion Channel'            => 'Criterion Channel',
+		'Tubi TV'                          => 'Tubi',
+		'The Roku Channel'                 => 'Roku',
+		'Google Play Movies'               => 'Google Play',
+		'YouTube'                          => 'YouTube',
+		'Fandango At Home'                 => 'Fandango at Home',
+		'Peacock Premium'                  => 'Peacock',
+		'Peacock Premium Plus'             => 'Peacock',
+	);
+	if ( isset( $map[ $name ] ) ) {
+		return $map[ $name ];
+	}
+	$clean = trim( preg_replace( '/\s+(Amazon Channel|with Ads|Free with Ads)$/i', '', $name ) );
+	return $clean !== '' ? $clean : $name;
+}
+
 function abh_justwatch_search_url( $title, $year = "" ) {
 	$title = trim( wp_strip_all_tags( (string) $title ) );
 	$year  = preg_replace( "/[^0-9]/", "", (string) $year );

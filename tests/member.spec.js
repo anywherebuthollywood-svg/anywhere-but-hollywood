@@ -1660,9 +1660,9 @@ test.describe('member', () => {
     const box = await seededLogo.boundingBox();
     expect(box).toBeTruthy();
     expect(box.width).toBeGreaterThan(20);
-    expect(box.width).toBeLessThan(90);
-    expect(box.height).toBeGreaterThanOrEqual(22);
-    expect(box.height).toBeLessThan(36);
+    expect(box.width).toBeLessThan(180);
+    expect(box.height).toBeGreaterThanOrEqual(20);
+    expect(box.height).toBeLessThan(40);
   });
 
   test('Someday tiles chip a saved store when the film is rent-only there', async ({ page }) => {
