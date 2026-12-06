@@ -239,7 +239,7 @@ test.describe('header chrome as a member', { tag: '@local' }, () => {
     await expect(page.locator('.abh-top-bar-nextup #abh-nextup-dock')).toHaveCount(1);
     await expect(page.locator('.abh-top-bar-conjure #abh-conjure-dock .abh-conjure-dock-mark')).toBeVisible();
     await expect(page.locator('#abh-conjure-dock .abh-conjure-dock-count')).toHaveCount(0);
-    await expect(page.locator('.abh-top-bar-conjure #abh-conjure-dock .abh-conjure-dock-mark .abh-conjure-wand-rest')).toBeVisible();
+    await expect(page.locator('.abh-top-bar-conjure #abh-conjure-dock .abh-conjure-dock-mark .abh-conjure-reel')).toBeVisible();
     await expect(page.locator('.abh-top-bar-sawit')).toHaveCount(0);
     await expect(invite.locator('.header-library-invite-sawit')).toBeVisible();
     await expect(invite.locator('.header-library-invite-sawit')).toHaveAttribute('href', /watched=1/);
@@ -336,6 +336,7 @@ test.describe('header chrome as a member', { tag: '@local' }, () => {
 
     await nextUpDock.locator('.abh-nextup-dock-open').click();
     await expect(page.locator('#abh-nextup-modal')).toBeVisible();
+    await expect(page.locator('#abh-nextup-modal-title')).toHaveText('Next up');
     const nextUpLayout = await page.evaluate(() => {
       const overlay = document.getElementById('abh-nextup-modal');
       const card = overlay && overlay.querySelector('.abh-nextup-modal-card');
@@ -356,7 +357,10 @@ test.describe('header chrome as a member', { tag: '@local' }, () => {
     });
     expect(nextUpLayout).toBeTruthy();
     const nextUpWide = ((page.viewportSize() || {}).width || 0) > 720;
-    if (!nextUpWide) {
+    if (nextUpWide) {
+      expect(Math.abs(nextUpLayout.cardWidth - Math.min(1120, nextUpLayout.overlayWidth - 32))).toBeLessThan(8);
+      expect(Math.abs(nextUpLayout.card - Math.min(720, nextUpLayout.overlay - 48))).toBeLessThan(8);
+    } else {
       expect(nextUpLayout.cardWidth).toBeGreaterThan(nextUpLayout.overlayWidth - 48);
     }
     nextUpLayout.tapes.forEach((tape) => {
@@ -507,8 +511,8 @@ test.describe('header chrome as a member', { tag: '@local' }, () => {
     await signIn(page, MEMBER);
     await page.goto('/');
     const dock = page.locator('.abh-top-bar-conjure #abh-conjure-dock');
-    await expect(dock.locator('.abh-conjure-wand-rest')).toBeVisible();
-    await expect(dock.locator('.abh-conjure-wand-cast')).toBeAttached();
+    await expect(dock.locator('.abh-conjure-dock-mark')).toBeVisible();
+    await expect(dock.locator('.abh-conjure-reel')).toBeVisible();
     await dock.locator('.abh-conjure-dock-open').click();
     await expect(dock).toHaveClass(/is-pop/);
     await expect(dock.locator('.abh-conjure-spark').first()).toBeVisible();
@@ -519,7 +523,7 @@ test.describe('header chrome as a member', { tag: '@local' }, () => {
     await page.goto('/');
     const dock = page.locator('.abh-top-bar-conjure #abh-conjure-dock');
     await expect(dock).toBeVisible();
-    await expect(dock.locator('.abh-conjure-dock-mark .abh-conjure-wand-rest')).toBeVisible();
+    await expect(dock.locator('.abh-conjure-dock-mark .abh-conjure-reel')).toBeVisible();
     const n = Number(await dock.getAttribute('data-stack')) || 0;
     await page.evaluate((next) => window.abhSyncConjureStack(next), n + 1);
     await expect(dock.locator('.abh-conjure-spark').first()).toBeVisible();

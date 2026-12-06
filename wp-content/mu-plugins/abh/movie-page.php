@@ -1306,6 +1306,10 @@ body.single-movie .poster-hero img.poster-hero-blur,.poster-hero img.poster-hero
 @media (max-width:720px){.movie-page-watch .movie-page-avail{grid-template-columns:1fr}.movie-page-watch .movie-page-avail .abh-discs{padding:16px 0 0!important;border-left:0!important;border-top:1px solid rgba(201,140,40,.22)!important}}
 .movie-page-hero.has-aside,.movie-page-hero.has-journal{grid-template-columns:210px minmax(0,1fr) minmax(200px,300px)!important;align-items:start}
 .movie-page-hero-aside{display:flex;flex-direction:column;min-width:0;min-height:0;align-self:stretch;overflow:visible;background:#1b2a34;border-left:1px solid rgba(201,140,40,.28);color:#eef4f8}
+.movie-page-hero-aside:has(.movie-page-hero-journal.is-nextup-arrive){position:relative;z-index:3;border-left-color:transparent}
+.movie-page-hero-aside:has(.movie-page-hero-journal.is-nextup-arrive)::after{content:"";position:absolute;inset:0;z-index:4;pointer-events:none;border-radius:0 12px 12px 0;box-shadow:inset 0 0 0 1px rgba(244,193,90,.92),inset 0 0 18px rgba(244,193,90,.35),0 0 14px rgba(244,193,90,.28);animation:abh-journal-arrive-glow 1.7s ease-in-out infinite alternate}
+@keyframes abh-journal-arrive-glow{from{box-shadow:inset 0 0 0 1px rgba(244,193,90,.7),inset 0 0 12px rgba(244,193,90,.22),0 0 8px rgba(244,193,90,.16)}to{box-shadow:inset 0 0 0 1px #F4C15A,inset 0 0 24px rgba(244,193,90,.48),0 0 18px rgba(244,193,90,.32)}}
+@media (prefers-reduced-motion:reduce){.movie-page-hero-aside:has(.movie-page-hero-journal.is-nextup-arrive)::after{animation:none}}
 .movie-page-hero-bar{display:flex;flex-direction:column;justify-content:flex-start;gap:0;min-width:0;padding:12px 24px 16px}
 .movie-page-hero .movie-page-hero-meta{display:flex;flex-direction:column;align-items:flex-start;gap:.15rem;margin:8px 0 0;max-width:none;color:#7a8f9e;font-size:14px;line-height:1.5}
 .movie-page-hero .movie-page-hero-meta-row{margin:0}
@@ -1361,19 +1365,19 @@ html[data-abh-theme="dark"] h2.movie-page-hero-journal-title{color:#9aa8b3!impor
 .movie-page-hero-poster-frame{position:relative;width:210px;max-width:100%;overflow:visible}
 .abh-movie-frame-bump{display:block;position:absolute;left:50%;top:100%;width:var(--abh-movie-bump-w,162px);height:calc(var(--abh-movie-btn,48px) + 10px);margin:0;transform:translate(-50%,-1px);overflow:visible;pointer-events:none;z-index:7}
 .abh-movie-frame-bump-gap{fill:var(--abh-card,#1b2a34)}
-.movie-page-hero-journal-place{display:flex;flex-wrap:nowrap;align-items:center;justify-content:center;gap:0;margin:0 auto;padding:4px 10px 6px;width:max-content;max-width:100%;box-sizing:border-box;position:relative;z-index:8;overflow:visible;border:0;background:transparent}
+.movie-page-hero-journal-place{display:flex;flex-wrap:nowrap;align-items:center;justify-content:center;gap:0;margin:0 auto;padding:4px 10px 6px;width:max-content;max-width:100%;box-sizing:border-box;position:relative;left:auto;bottom:auto;z-index:8;overflow:visible;border:0;border-radius:0;background:transparent;-webkit-backdrop-filter:none;backdrop-filter:none;box-shadow:none;transform:none}
 .movie-page-hero-journal-shelf{margin:0;font-size:.88rem;line-height:1.3}
 .movie-page-hero-journal-shelf[hidden]{display:none!important}
 .movie-page-hero-journal-shelf-link{color:#F4C15A;font-weight:700;text-decoration:none}
 .movie-page-hero-journal-shelf-link:hover,.movie-page-hero-journal-shelf-link:focus-visible{color:#fff;text-decoration:underline;text-underline-offset:2px;outline:none}
 .movie-page-hero-journal-place .abh-icon-btn{appearance:none!important;-webkit-appearance:none!important;width:var(--abh-movie-btn,48px)!important;height:var(--abh-movie-btn,48px)!important;min-width:0;flex:0 0 auto;margin:0;padding:0;border:0!important;border-radius:0!important;background:transparent!important;color:#eef4f8!important;box-shadow:none!important;transform:none}
 .movie-page-hero-journal-place .abh-icon-btn+.abh-icon-btn{margin-left:calc(0px - var(--abh-movie-btn-pull,6px))}
-.movie-page-hero-journal-place .abh-icon-btn .abh-library-action-svg{width:calc(var(--abh-movie-btn,48px) * .73)!important;height:calc(var(--abh-movie-btn,48px) * .73)!important;flex:0 0 calc(var(--abh-movie-btn,48px) * .73)!important;pointer-events:none}
+.movie-page-hero-journal-place .abh-icon-btn .abh-library-action-svg{width:calc(var(--abh-movie-btn,48px) * .73)!important;height:calc(var(--abh-movie-btn,48px) * .73)!important;flex:0 0 calc(var(--abh-movie-btn,48px) * .73)!important;pointer-events:none;filter:none}
 .movie-page-hero-journal-place .abh-icon-btn:hover,.movie-page-hero-journal-place .abh-icon-btn:active{background:transparent!important;color:#F4C15A!important;transform:scale(1.08);outline:none}
 .movie-page-hero-journal-place .abh-icon-btn:focus-visible{background:transparent!important;color:#F4C15A!important;transform:scale(1.08);outline:2px solid #F4C15A!important;outline-offset:2px}
 .movie-page-hero-journal-place .abh-icon-btn.abh-icon-btn-active{background:transparent!important;color:#F4C15A!important}
 .movie-page-hero-journal-place .abh-icon-btn.abh-icon-btn-active:hover,.movie-page-hero-journal-place .abh-icon-btn.abh-icon-btn-active:focus-visible,.movie-page-hero-journal-place .abh-icon-btn.abh-icon-btn-active:active{background:transparent!important;color:#FFE08A!important}
-.movie-page-hero-journal-place .abh-icon-tip{top:auto;bottom:calc(100% + 8px);left:50%;transform:translate(-50%,4px)}
+.movie-page-hero-journal-place .abh-icon-tip{top:auto;bottom:calc(100% + 8px);left:50%;transform:translate(-50%,4px);z-index:70}
 .movie-page-hero-journal-place .abh-icon-tip::before{top:100%;bottom:auto;left:50%;margin:-5px 0 0;transform:translateX(-50%) rotate(45deg);border-left:0;border-top:0;border-right:1px solid rgba(244,193,90,.35);border-bottom:1px solid rgba(244,193,90,.35)}
 .movie-page-hero-journal-place .abh-icon-btn:hover .abh-icon-tip,.movie-page-hero-journal-place .abh-icon-btn:focus-visible .abh-icon-tip{transform:translate(-50%,0)}
 .movie-page-hero .journal-status.movie-page-hero-journal-status{appearance:none!important;-webkit-appearance:none!important;display:inline-flex!important;align-items:center;width:auto!important;min-height:0!important;margin:0!important;padding:.4rem .9rem!important;border:1px solid rgba(238,244,248,.28)!important;border-radius:999px!important;background:rgba(238,244,248,.12)!important;box-shadow:none!important;transform:none!important;filter:none!important;color:#c3d2dc!important;font:inherit!important;font-size:.72rem!important;font-weight:700!important;letter-spacing:.06em!important;text-transform:uppercase!important;text-decoration:none!important;text-align:center!important;line-height:1.2!important;cursor:pointer;opacity:1!important}
@@ -1447,6 +1451,7 @@ html[data-abh-theme="dark"] h2.movie-page-hero-journal-title{color:#9aa8b3!impor
 @media (max-width:560px){.movie-page-hero-journal .journal-viewing.is-inplace .abh-library-viewing{grid-template-columns:minmax(0,1fr)!important;grid-template-areas:"date-label" "date-input" "format-input"!important}}
 .movie-page-hero-journal .journal-viewing.is-inplace .abh-library-note-handle{display:none!important}
 .movie-page-hero-journal .journal-viewing.is-inplace .abh-library-note-row{grid-template-columns:minmax(0,1fr)!important}
+.movie-page-hero-journal .journal-viewing.is-inplace .abh-library-viewing + .abh-library-note-row{margin-top:10px}
 .movie-page-hero-journal .journal-viewing.is-inplace .abh-library-note-input,.movie-page-hero-journal .journal-viewing.is-inplace .abh-library-note-post,.movie-page-hero-journal .journal-viewing.is-inplace .abh-library-note-hint{grid-column:1}
 .movie-page-hero-journal .journal-viewing.is-inplace .abh-library-note-hint{margin:6px 0 0;color:#e8c27a;font-size:.8rem;line-height:1.35;text-transform:none}
 .movie-page-hero-journal .journal-viewing.is-inplace .abh-library-note-input{display:block!important;width:100%!important;max-width:100%;height:auto!important;min-height:76px!important;max-height:160px;margin:0!important;padding:10px 12px!important;border:1px solid rgba(201,140,40,.35)!important;border-radius:12px!important;background:#162129!important;box-shadow:none!important;color:#eef4f8!important;font:inherit!important;font-size:16px!important;line-height:1.45!important;font-weight:500!important;text-transform:none!important;outline:none!important;resize:vertical;field-sizing:content}
@@ -1482,7 +1487,7 @@ html[data-abh-theme="dark"] h2.movie-page-hero-journal-title{color:#9aa8b3!impor
 .movie-page-hero-journal .abh-library-journal-clear:hover,.movie-page-hero-journal .abh-library-journal-clear:focus{color:#F4C15A}
 .movie-page-hero-journal .abh-library-journal-clear[hidden]{display:none!important}
 .movie-page-hero-journal .abh-journal-notice,.movie-page-hero-journal .abh-journal-error{font-size:.8rem;line-height:1.3;text-transform:none}
-@media (max-width:768px){.movie-page-hero.has-aside,.movie-page-hero.has-journal{grid-template-columns:1fr!important}.movie-page-hero-aside{grid-column:1/-1;border-left:0;border-top:1px solid rgba(201,140,40,.28)}.movie-page-hero-journal-head{--abh-movie-btn:56px}
+@media (max-width:768px){.movie-page-hero.has-aside,.movie-page-hero.has-journal{grid-template-columns:1fr!important}.movie-page-hero-aside{grid-column:1/-1;border-left:0;border-top:1px solid rgba(201,140,40,.28)}.movie-page-hero-aside:has(.movie-page-hero-journal.is-nextup-arrive){border-top-color:transparent}.movie-page-hero-aside:has(.movie-page-hero-journal.is-nextup-arrive)::after{border-radius:0 0 12px 12px}.movie-page-hero-journal-head{--abh-movie-btn:56px}.movie-page-hero-journal-place{padding:4px 10px 6px;gap:0}}
 /* The sheet keeps its 52vh clamp on a phone, so it has to scroll its own
    content. A journal with notes and note embeds in it is taller than the
    clamp, and without a scroll box that overflow painted straight over the

@@ -2993,9 +2993,9 @@ function abh_library_conjure_markup( $stack_count = 0, $args = array() ) {
 	$html .= '<div class="abh-conjure-orbit">';
 	$html .= '<div class="abh-conjure-hub">';
 	// Hub is the wand only. Dice is its own control on the cloud's shoulder.
-	$hub_label = $ready ? __( 'Conjure', 'abh' ) : __( 'Conjure locked', 'abh' );
-	$hub_title = $ready ? __( 'Conjure', 'abh' ) : __( 'Add ten films to your Someday Stack', 'abh' );
-	$hub_icon  = function_exists( 'abh_conjure_wand_markup' ) ? abh_conjure_wand_markup( 84 ) : '';
+	$hub_label = $ready ? __( 'Movie Magic', 'abh' ) : __( 'Conjure locked', 'abh' );
+	$hub_title = $ready ? __( 'Movie Magic', 'abh' ) : __( 'Add ten films to your Someday Stack', 'abh' );
+	$hub_icon  = function_exists( 'abh_conjure_hub_face_markup' ) ? abh_conjure_hub_face_markup( 84 ) : ( function_exists( 'abh_conjure_wand_markup' ) ? abh_conjure_wand_markup( 84 ) : '' );
 	$html .= '<button type="button" class="abh-conjure-btn" aria-label="' . esc_attr( $hub_label ) . '" title="' . esc_attr( $hub_title ) . '" disabled>';
 	$html .= $hub_icon;
 	$html .= '</button>';
@@ -3211,11 +3211,11 @@ function abh_stack_progression( $count = 0 ) {
 		$teaser_html = esc_html( $teaser );
 	}
 	if ( $unlocks['conjure'] ) {
-		$tooltip = __( 'Conjure — ready', 'abh' );
+		$tooltip = __( 'Movie Magic', 'abh' );
 	} else {
 		$tooltip = sprintf(
 			/* translators: %s: films still needed to unlock Conjure */
-			__( 'Add %s more to unlock Conjure', 'abh' ),
+			__( 'Add %s more to unlock Movie Magic', 'abh' ),
 			number_format_i18n( max( 1, $remaining ) )
 		);
 	}
@@ -3376,8 +3376,8 @@ function abh_stack_progression_js_config() {
 		'tiers'       => $tiers,
 		'milestones'  => $milestones,
 		'allUnlocked' => __( 'All features unlocked', 'abh' ),
-		'readyTip'    => __( 'Conjure — ready', 'abh' ),
-		'lockedTip'   => __( 'Add %s more to unlock Conjure', 'abh' ),
+		'readyTip'    => __( 'Movie Magic', 'abh' ),
+		'lockedTip'   => __( 'Add %s more to unlock Movie Magic', 'abh' ),
 		'moreFilms'   => __( 'Add %s more to Someday Stack', 'abh' ),
 	);
 }
@@ -3777,7 +3777,7 @@ html[data-abh-theme="dark"] .abh-lock-label{color:#F4C15A!important;}
 	.header-library-invite .abh-stack-ring-count[data-digits="6"]{font-size:10px;letter-spacing:-.06em;}
 	#abh-conjure-dock .abh-conjure-dock-wrap,
 	#abh-conjure-dock .abh-conjure-dock-mark{width:var(--abh-invite-chip,44px);height:var(--abh-invite-chip,44px);flex-basis:var(--abh-invite-chip,44px);}
-	#abh-conjure-dock .abh-conjure-wand{width:34px;height:34px;flex-basis:34px;}
+	#abh-conjure-dock .abh-conjure-wand{width:100%;height:100%;flex-basis:auto;}
 }
 @media (prefers-reduced-motion:reduce){
 	.abh-stack-ring-fill,.abh-conjure-ring-fill{transition:none;}
@@ -3900,9 +3900,9 @@ add_action(
     return formatN(next.at - count) + " more to " + next.teaser;
   }
   function tooltipText(count) {
-    if (count >= need) return cfg.readyTip || "Conjure — ready";
+    if (count >= need) return cfg.readyTip || "Movie Magic";
     var left = Math.max(1, need - count);
-    var tpl = cfg.lockedTip || "Add %s more to unlock Conjure";
+    var tpl = cfg.lockedTip || "Add %s more to unlock Movie Magic";
     return tpl.replace("%s", formatN(left));
   }
   function lockLabel(needAt, count) {
@@ -4019,7 +4019,7 @@ add_action(
       if (open) {
         open.setAttribute("title", text);
         var tease = teaserText(count);
-        if (count >= need) open.setAttribute("aria-label", (cfg.readyTip || "Conjure a pick") + (tease ? ". " + tease : ""));
+        if (count >= need) open.setAttribute("aria-label", (cfg.readyTip || "Movie Magic") + (tease ? ". " + tease : ""));
         else open.setAttribute("aria-label", text);
       }
       dock.setAttribute("data-tier", tier.key || "");
@@ -6450,10 +6450,14 @@ add_action(
 		$css .= '.abh-conjure-tile-pills .abh-conjure-pill{position:static;left:auto;top:auto;transform:none!important;float:none!important;cursor:pointer;padding:4px 9px;font-size:.62rem;pointer-events:auto;visibility:visible!important;background:transparent;color:#8aa0ae;border-color:#2d4452;}';
 		$css .= '.abh-conjure-tile-pills .abh-conjure-pill.is-active{border-color:#F4C15A;background:rgba(244,193,90,.12);color:#F4C15A;}';
 		$css .= '.abh-conjure-tile-pills .abh-conjure-pill:hover{border-color:#F4C15A;color:#F4C15A;}';
-		$css .= '.abh-conjure-btn{appearance:none;border:0!important;background:#F4C15A!important;color:#141c22!important;font-family:inherit;font-size:.72rem!important;font-weight:700!important;letter-spacing:.02em;width:92px;height:92px;padding:8px;border-radius:50%;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;line-height:1.1;text-align:center;transition:opacity .15s,transform .15s;box-shadow:0 6px 18px rgba(0,0,0,.28);}';
+		$css .= '.abh-conjure-btn{appearance:none;border:0!important;background:transparent!important;color:#141c22!important;font-family:inherit;font-size:.72rem!important;font-weight:700!important;letter-spacing:.02em;width:92px;height:92px;padding:0;border-radius:50%;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;line-height:1.1;text-align:center;transition:opacity .15s,transform .15s,box-shadow .2s;box-shadow:none;overflow:visible;}';
+		$css .= function_exists( 'abh_conjure_reel_css' ) ? abh_conjure_reel_css() : '';
+		$css .= '.abh-conjure-btn{position:relative;}';
+		$css .= '.abh-conjure-btn .abh-conjure-wand{width:100%;height:100%;flex-basis:auto;z-index:2;}';
+		$css .= '.abh-conjure-hub .abh-conjure-bolt{width:28px;height:28px;color:#fff;}';
 		$css .= '.abh-conjure-btn:disabled{opacity:.4;cursor:default;}';
 		$css .= '.abh-conjure.is-locked .abh-conjure-btn:disabled{opacity:1;cursor:default;}';
-		$css .= '.abh-conjure-btn:not(:disabled):hover{opacity:.92;transform:scale(1.04);}';
+		$css .= '.abh-conjure-btn:not(:disabled):hover,.abh-conjure-btn:not(:disabled):focus-visible{opacity:.92;transform:scale(1.04);box-shadow:0 0 0 2px #F4C15A;}';
 		$css .= '.abh-conjure-locked-note{display:none;max-width:22rem;margin:0 auto 16px;padding:0 12px;color:#c5d4dc;font-size:1rem;font-weight:500;line-height:1.45;text-align:center;}';
 		$css .= '.abh-conjure-locked-note p{margin:0 0 10px;}';
 		$css .= '.abh-conjure-locked-note a{color:#F4C15A;font-weight:700;text-decoration:none;}';
@@ -6469,8 +6473,8 @@ add_action(
 		$css .= '.abh-conjure.is-locked .abh-conjure-orbit{position:relative;z-index:2;margin:0 auto;overflow:visible;min-height:92px;}';
 		$css .= '.abh-conjure.is-locked .abh-conjure-hub{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);pointer-events:auto;z-index:3;}';
 		$css .= '.abh-conjure-locked-note[hidden]{display:none!important;}';
-		$css .= '.abh-conjure-btn .abh-conjure-wand,.abh-conjure-btn .abh-conjure-dice{position:relative;display:block;width:76px;height:76px;flex:0 0 76px;color:#141c22;}';
-		$css .= '.abh-conjure-btn .abh-conjure-wand img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;pointer-events:none;transform:rotate(135deg);}';
+		$css .= '.abh-conjure-btn .abh-conjure-wand,.abh-conjure-btn .abh-conjure-dice{position:relative;display:block;width:100%;height:100%;flex:0 0 auto;color:#141c22;}';
+		$css .= '.abh-conjure-btn .abh-conjure-wand img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;pointer-events:none;}';
 		$css .= '.abh-conjure-btn .abh-conjure-wand-cast{opacity:0;}';
 		$css .= '.abh-conjure-random,.abh-conjure-clear{appearance:none;position:absolute;float:none!important;pointer-events:auto;display:inline-flex;align-items:center;justify-content:center;width:48px;height:48px;margin:0;padding:0;border:1.5px solid #2d4452;border-radius:50%;background:transparent;color:#8aa0ae;font-family:inherit;cursor:pointer;transition:border-color .15s,color .15s,transform .15s;}';
 		$css .= '.abh-conjure-random{left:0;top:0;transform:none;}';

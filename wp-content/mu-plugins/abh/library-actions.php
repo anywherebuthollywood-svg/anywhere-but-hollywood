@@ -4185,7 +4185,7 @@ add_action( "wp_footer", function () {
 .abh-pill-btn.abh-pill-btn-muted:hover{border-color:#e05555;color:#e05555}
 /* Quick-save and journal-place wrappers use pill layout */
 .movie-page-hero-quick{display:flex;flex-wrap:wrap;align-items:center;gap:.5rem}
-.movie-page-hero-journal-place{display:flex;flex-wrap:nowrap;align-items:center;justify-content:center;gap:0}
+.movie-page-hero-journal-place{display:flex;flex-wrap:nowrap;align-items:center;justify-content:center}
 .logged-in .abh-library-actions:not(.is-ready) .abh-library-add-wrap,
 .logged-in .abh-library-actions:not(.is-ready) .abh-library-remove-wrap { visibility: hidden; }
 .abh-library-watched-fields[hidden]{display:none!important;}
@@ -5916,6 +5916,7 @@ document.addEventListener("DOMContentLoaded", function () {
   function setMovieJournalInplace(on) {
     var wrap = movieJournalRoot();
     if (!wrap) return;
+    if (!on) wrap.classList.remove("is-nextup-arrive");
     wrap.classList.toggle("is-inplace", !!on);
     wrap.classList.toggle("is-editing", false);
     wrap.classList.toggle("is-editing-watch", false);
@@ -6022,14 +6023,16 @@ document.addEventListener("DOMContentLoaded", function () {
     if (!inplaceState) return;
     var slot = inplaceState.slot;
     var row = inplaceState.row;
+    var extra = inplaceState.noteRow || null;
     var card = inplaceState.card;
     var draft = !!(card && card.getAttribute("data-inplace-draft") === "1");
-    var empty = !row || (!viewingRowIsFilled(row) && !noteRowIsFilled(row));
+    var empty = (!row || (!viewingRowIsFilled(row) && !noteRowIsFilled(row))) && !noteRowIsFilled(extra);
     if (card) {
       dropInplaceChrome(card);
       card.classList.remove("is-inplace");
     }
     if (draft && empty) {
+      if (extra && extra.parentNode) extra.parentNode.removeChild(extra);
       if (row && row.parentNode) row.parentNode.removeChild(row);
       if (slot && slot.parentNode) slot.parentNode.removeChild(slot);
       if (card && card.parentNode) card.parentNode.removeChild(card);
@@ -6038,6 +6041,10 @@ document.addEventListener("DOMContentLoaded", function () {
     }
     if (row && slot && slot.parentNode) {
       slot.parentNode.insertBefore(row, slot);
+      if (extra) {
+        extra.removeAttribute("data-inplace-row");
+        slot.parentNode.insertBefore(extra, slot);
+      }
       slot.parentNode.removeChild(slot);
     } else if (slot && slot.parentNode) {
       slot.parentNode.removeChild(slot);
@@ -6181,6 +6188,14 @@ document.addEventListener("DOMContentLoaded", function () {
     hideCardDisplay(card);
     card.classList.add("is-inplace");
     card.appendChild(row);
+    var noteRow = null;
+    if (opts.withNote) {
+      noteRow = addNoteRow(form, "");
+      if (noteRow) {
+        noteRow.setAttribute("data-inplace-row", id);
+        card.appendChild(noteRow);
+      }
+    }
     var actions = document.createElement("div");
     actions.className = "abh-library-inplace-actions";
     var saveBtn = document.createElement("button");
@@ -6201,7 +6216,7 @@ document.addEventListener("DOMContentLoaded", function () {
       removeBtn.textContent = kind === "note" ? "Remove note" : "Remove watch";
       card.appendChild(removeBtn);
     }
-    inplaceState = { kind: kind, row: row, card: card, slot: slot, snap: snap };
+    inplaceState = { kind: kind, row: row, card: card, slot: slot, snap: snap, noteRow: noteRow };
     setMovieJournalInplace(true);
     focusInplaceRow(row, kind);
     syncAddViewingButton(form);
@@ -6618,6 +6633,21 @@ document.addEventListener("DOMContentLoaded", function () {
     syncWatchedFields(inlineJournal);
     syncAddViewingButton(inlineJournal);
     syncAddNoteButton(inlineJournal);
+    try {
+      var arriveJournal = new URLSearchParams(window.location.search).get("journal") || "";
+      if (arriveJournal === "watch" || arriveJournal === "1") {
+        openJournalInplace("watch", { add: true, withNote: true });
+        var wrapArrive = movieJournalRoot();
+        if (wrapArrive && wrapArrive.querySelector(".journal-viewing.is-inplace")) wrapArrive.classList.add("is-nextup-arrive");
+        if (wrapArrive && typeof wrapArrive.scrollIntoView === "function") wrapArrive.scrollIntoView({ block: "nearest" });
+        if (window.history && history.replaceState) {
+          var arriveUrl = new URL(window.location.href);
+          arriveUrl.searchParams.delete("journal");
+          var arriveQs = arriveUrl.searchParams.toString();
+          history.replaceState({}, "", arriveUrl.pathname + (arriveQs ? "?" + arriveQs : "") + arriveUrl.hash);
+        }
+      }
+    } catch (err) {}
   }
   document.addEventListener("pointerdown", beginViewNoteDrag);
   document.addEventListener("pointermove", moveViewNoteDrag);
@@ -8438,7 +8468,7 @@ function abhConjureBind(wrap, opts) {
     hintPinFrom = fromId;
   }
 
-  var conjureHtml = <?php echo wp_json_encode( function_exists( 'abh_conjure_wand_markup' ) ? abh_conjure_wand_markup( 84 ) : '' ); ?>;
+  var conjureHtml = <?php echo wp_json_encode( function_exists( 'abh_conjure_hub_face_markup' ) ? abh_conjure_hub_face_markup( 84 ) : ( function_exists( 'abh_conjure_wand_markup' ) ? abh_conjure_wand_markup( 84 ) : '' ) ); ?>;
   var sparkleLayer = wrap.querySelector(".abh-conjure-sparkles");
   var pendingResp = null;
   var sparkleDone = false;
@@ -8488,8 +8518,8 @@ function abhConjureBind(wrap, opts) {
       btn.title = "Add ten films to your Someday Stack";
       return;
     }
-    btn.setAttribute("aria-label", "Conjure");
-    btn.title = "Conjure";
+    btn.setAttribute("aria-label", "Movie Magic");
+    btn.title = "Movie Magic";
     if (mineFilterOn() && !hasMineServices()) {
       btn.disabled = false;
     } else {
@@ -8506,14 +8536,29 @@ function abhConjureBind(wrap, opts) {
   }
 
   var hubFlightTimer = 0;
+  function hubFlightEls() {
+    var els = [];
+    if (btn) els.push(btn);
+    var bolt = wrap.querySelector(".abh-conjure-hub .abh-conjure-bolt");
+    if (bolt && !(btn && btn.contains(bolt))) els.push(bolt);
+    return els;
+  }
+  function hubFlightTransform(el, dx, dy) {
+    var move = "translate(" + dx + "px," + dy + "px)";
+    if (el.classList.contains("abh-conjure-bolt")) {
+      return dx || dy ? "translate(-50%,-50%) " + move : "";
+    }
+    return dx || dy ? move : "";
+  }
   function clearHubFlight() {
     if (hubFlightTimer) {
       clearTimeout(hubFlightTimer);
       hubFlightTimer = 0;
     }
-    if (!btn) return;
-    btn.style.transition = "";
-    btn.style.transform = "";
+    hubFlightEls().forEach(function (el) {
+      el.style.transition = "";
+      el.style.transform = "";
+    });
   }
 
   function flyHubIntoPlace(first) {
@@ -8522,13 +8567,18 @@ function abhConjureBind(wrap, opts) {
     var dx = Math.round(first.left - last.left);
     var dy = Math.round(first.top - last.top);
     if (!dx && !dy) return;
-    btn.style.transition = "none";
-    btn.style.transform = "translate(" + dx + "px," + dy + "px)";
+    var fliers = hubFlightEls();
+    fliers.forEach(function (el) {
+      el.style.transition = "none";
+      el.style.transform = hubFlightTransform(el, dx, dy);
+    });
     hubFlightTimer = setTimeout(function () {
       hubFlightTimer = 0;
       requestAnimationFrame(function () {
-        btn.style.transition = "transform 1.05s cubic-bezier(.22,1,.36,1)";
-        btn.style.transform = "";
+        fliers.forEach(function (el) {
+          el.style.transition = "transform 1.05s cubic-bezier(.22,1,.36,1)";
+          el.style.transform = hubFlightTransform(el, 0, 0);
+        });
       });
     }, 320);
     function onEnd(e) {
@@ -9550,6 +9600,87 @@ function abh_conjure_wand_markup( $px = 24 ) {
 }
 }
 
+if ( ! function_exists( 'abh_conjure_aperture_url' ) ) {
+function abh_conjure_aperture_url() {
+	return plugins_url( 'icons/conjure-aperture.png', __DIR__ . '/library-actions.php' ) . '?v=3';
+}
+}
+
+if ( ! function_exists( 'abh_conjure_aperture_markup' ) ) {
+function abh_conjure_aperture_markup( $px = 24 ) {
+	$px = max( 12, (int) $px );
+	return '<span class="abh-conjure-wand abh-conjure-aperture" aria-hidden="true"></span>';
+}
+}
+
+if ( ! function_exists( 'abh_conjure_aperture_css' ) ) {
+function abh_conjure_aperture_css() {
+	$url = esc_url( abh_conjure_aperture_url() );
+	return '.abh-conjure-aperture{display:block;flex:0 0 auto;box-sizing:border-box;background:#fff;'
+		. '-webkit-mask-image:url(' . $url . ');-webkit-mask-repeat:no-repeat;-webkit-mask-position:center;-webkit-mask-size:132%;'
+		. 'mask-image:url(' . $url . ');mask-repeat:no-repeat;mask-position:center;mask-size:132%;mask-mode:alpha;}'
+		. '#abh-conjure-dock .abh-conjure-dock-open:hover .abh-conjure-aperture,#abh-conjure-dock .abh-conjure-dock-open:focus-visible .abh-conjure-aperture,'
+		. '.abh-conjure-btn:not(:disabled):hover .abh-conjure-aperture,.abh-conjure-btn:not(:disabled):focus-visible .abh-conjure-aperture{background:#fff;}';
+}
+}
+
+if ( ! function_exists( 'abh_conjure_reel_url' ) ) {
+function abh_conjure_reel_url() {
+	return plugins_url( 'icons/conjure-reel.png', __DIR__ . '/library-actions.php' ) . '?v=1';
+}
+}
+
+if ( ! function_exists( 'abh_conjure_reel_markup' ) ) {
+function abh_conjure_reel_markup() {
+	return '<span class="abh-conjure-wand abh-conjure-reel" aria-hidden="true"></span>';
+}
+}
+
+if ( ! function_exists( 'abh_conjure_reel_css' ) ) {
+function abh_conjure_reel_css() {
+	$url = esc_url( abh_conjure_reel_url() );
+	return '.abh-conjure-reel{display:block;flex:0 0 auto;box-sizing:border-box;background:#fff;transform-origin:50% 50%;'
+		. '-webkit-mask-image:url(' . $url . ');-webkit-mask-repeat:no-repeat;-webkit-mask-position:center;-webkit-mask-size:contain;'
+		. 'mask-image:url(' . $url . ');mask-repeat:no-repeat;mask-position:center;mask-size:contain;mask-mode:alpha;}'
+		. '#abh-conjure-dock .abh-conjure-reel{animation:abh-reel-glance 16s ease-in-out 5s infinite;}'
+		. 'body.abh-conjure-modal-open #abh-conjure-dock:not(.is-pop) .abh-conjure-reel{animation:none;}'
+		. '#abh-conjure-dock.is-pop .abh-conjure-reel,.abh-conjure.is-casting .abh-conjure-reel{animation:abh-reel-tick .12s 5;}'
+		. '@keyframes abh-reel-tick{0%,49%{transform:rotate(0deg)}50%,100%{transform:rotate(30deg)}}'
+		. '@keyframes abh-reel-glance{0%,82%{transform:rotate(0deg)}90%{transform:rotate(360deg)}100%{transform:rotate(360deg)}}'
+		. '@media (prefers-reduced-motion:reduce){#abh-conjure-dock .abh-conjure-reel,#abh-conjure-dock.is-pop .abh-conjure-reel,.abh-conjure.is-casting .abh-conjure-reel{animation:none;}}';
+}
+}
+
+if ( ! function_exists( 'abh_conjure_bolt_markup' ) ) {
+function abh_conjure_bolt_markup() {
+	return '<span class="abh-conjure-bolt" aria-hidden="true"><svg viewBox="0 0 24 24" width="24" height="24" focusable="false"><path fill="currentColor" d="M13.2 2 5 13.4h6.05L8.7 22 19.2 9.4h-6.2L13.2 2z"/></svg></span>';
+}
+}
+
+if ( ! function_exists( 'abh_conjure_disc_icon_markup' ) ) {
+function abh_conjure_disc_icon_markup() {
+	return '<svg class="abh-conjure-disc-icon" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" focusable="false">'
+		. '<path fill="none" stroke="currentColor" stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round" d="M12.45 12.22L12.5 12.37L12.52 12.54L12.48 12.73L12.39 12.92L12.25 13.1L12.05 13.25L11.81 13.36L11.53 13.43L11.22 13.43L10.9 13.37L10.58 13.23L10.27 13.02L10.0 12.73L9.77 12.39L9.62 11.98L9.53 11.53L9.54 11.05L9.64 10.56L9.84 10.08L10.15 9.62L10.54 9.22L11.03 8.88L11.59 8.63L12.2 8.49L12.86 8.46L13.53 8.55L14.19 8.78L14.82 9.13L15.39 9.61L15.88 10.21L16.26 10.9L16.51 11.67L16.63 12.5L16.58 13.35L16.38 14.21L16.01 15.03L15.49 15.79L14.82 16.46L14.03 17.02L13.12 17.42L12.14 17.66L11.1 17.72L10.05 17.58L9.02 17.25L8.05 16.73L7.17 16.03L6.41 15.16L5.82 14.15L5.41 13.03L5.21 11.83L5.22 10.59L5.47 9.35L5.94 8.16L6.64 7.05L7.53 6.07L8.61 5.25L9.84 4.63L11.18 4.24L12.59 4.09L14.03 4.2L15.44 4.58L16.79 5.21L18.02 6.09L19.08 7.19L19.94 8.49L20.57 9.94L20.92 11.5L20.99 13.12L20.77 14.75L20.25 16.33L19.44 17.82L18.36 19.15L17.04 20.28"/>'
+		. '</svg>';
+}
+}
+
+if ( ! function_exists( 'abh_conjure_hub_face_markup' ) ) {
+function abh_conjure_hub_face_markup( $px = 24 ) {
+	return function_exists( 'abh_conjure_reel_markup' ) ? abh_conjure_reel_markup() : ( function_exists( 'abh_conjure_aperture_markup' ) ? abh_conjure_aperture_markup( $px ) : ( function_exists( 'abh_conjure_wand_markup' ) ? abh_conjure_wand_markup( $px ) : '' ) );
+}
+}
+
+if ( ! function_exists( 'abh_conjure_disc_face_css' ) ) {
+function abh_conjure_disc_face_css( $sel, $hover = '' ) {
+	$sel = trim( (string) $sel );
+	if ( $sel === '' ) {
+		return '';
+	}
+	return '';
+}
+}
+
 if ( ! function_exists( 'abh_conjure_dock_markup' ) ) {
 function abh_conjure_dock_markup() {
 	static $printed = false;
@@ -9562,22 +9693,22 @@ function abh_conjure_dock_markup() {
 	$need    = function_exists( 'abh_conjure_stack_need' ) ? abh_conjure_stack_need() : 10;
 	$ready   = $guest || ( function_exists( 'abh_conjure_stack_ready' ) ? abh_conjure_stack_ready( $stack ) : ( $stack >= $need ) );
 	$prog       = $guest ? null : ( function_exists( 'abh_stack_progression' ) ? abh_stack_progression( $stack ) : null );
-	$tooltip    = $guest
-		? __( 'Conjure a pick', 'abh' )
-		: ( $prog ? $prog['tooltip'] : ( $ready ? __( 'Conjure — ready', 'abh' ) : __( 'Add ten films to your Someday Stack', 'abh' ) ) );
+	$tooltip    = ( $guest || $ready )
+		? __( 'Movie Magic', 'abh' )
+		: ( $prog && ! empty( $prog['tooltip'] ) ? $prog['tooltip'] : __( 'Add ten films to your Someday Stack', 'abh' ) );
 	$teaser     = $prog && ! empty( $prog['teaser'] ) ? (string) $prog['teaser'] : '';
 	$open_label = $guest
 		? $tooltip
 		: ( $ready
-			? trim( __( 'Conjure a pick', 'abh' ) . ( $teaser !== '' ? '. ' . $teaser : '' ) )
+			? trim( __( 'Movie Magic', 'abh' ) . ( $teaser !== '' ? '. ' . $teaser : '' ) )
 			: $tooltip );
 	$tier_key   = $prog && ! empty( $prog['tier_key'] ) ? (string) $prog['tier_key'] : '';
 	ob_start();
 	?>
-<div id="abh-conjure-dock" class="<?php echo $ready ? 'is-ready' : 'is-locked'; ?>" data-abh-conjure-skin="32" data-stack="<?php echo esc_attr( (string) $stack ); ?>" data-need="<?php echo esc_attr( (string) $need ); ?>" data-tier="<?php echo esc_attr( $tier_key ); ?>" aria-label="<?php echo esc_attr( $open_label ); ?>" data-label-open="<?php echo esc_attr__( 'Conjure a pick', 'abh' ); ?>" data-label-return="<?php echo esc_attr__( 'Return to Conjure results', 'abh' ); ?>" data-label-locked="<?php echo esc_attr__( 'Add ten films to your Someday Stack', 'abh' ); ?>">
+<div id="abh-conjure-dock" class="<?php echo $ready ? 'is-ready' : 'is-locked'; ?>" data-abh-conjure-skin="66" data-stack="<?php echo esc_attr( (string) $stack ); ?>" data-need="<?php echo esc_attr( (string) $need ); ?>" data-tier="<?php echo esc_attr( $tier_key ); ?>" aria-label="<?php echo esc_attr( $open_label ); ?>" data-label-open="<?php echo esc_attr__( 'Movie Magic', 'abh' ); ?>" data-label-return="<?php echo esc_attr__( 'Return to Conjure results', 'abh' ); ?>" data-label-locked="<?php echo esc_attr__( 'Add ten films to your Someday Stack', 'abh' ); ?>">
   <button type="button" class="abh-conjure-dock-open" aria-label="<?php echo esc_attr( $open_label ); ?>" title="<?php echo esc_attr( $tooltip ); ?>" aria-describedby="abh-conjure-dock-tip">
     <span class="abh-conjure-dock-wrap">
-      <span class="abh-conjure-dock-mark" aria-hidden="true"><?php echo abh_conjure_wand_markup( 44 ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?></span>
+      <span class="abh-conjure-dock-mark" aria-hidden="true"><?php echo abh_conjure_hub_face_markup( 44 ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?></span>
       <span class="abh-conjure-dock-flash" aria-hidden="true"></span>
       <span class="abh-conjure-dock-sparkles" aria-hidden="true"></span>
     </span>
@@ -9598,7 +9729,7 @@ add_action( "wp_footer", function () {
 	}
 	$stack = function_exists( 'abh_library_conjure_stack_count' ) ? abh_library_conjure_stack_count() : 0;
 	?>
-<style id="abh-conjure-modal-css" data-abh-conjure-skin="51">
+<style id="abh-conjure-modal-css" data-abh-conjure-skin="83">
 #abh-conjure-modal{position:fixed;inset:0;z-index:100091;display:flex;align-items:center;justify-content:center;padding:24px 16px;background:rgba(6,12,16,.84);overflow:auto;}
 #abh-conjure-modal[hidden]{display:none!important;}
 #abh-conjure-modal .abh-conjure-modal-card{position:relative;overflow:hidden;display:flex;flex-direction:column;justify-content:stretch;box-sizing:border-box;width:min(1120px,100%);height:min(720px,calc(100vh - 48px));max-height:min(720px,calc(100vh - 48px));margin:0 auto;padding:16px 40px 14px;border:1px solid rgba(201,140,40,.5);border-radius:16px;background:#13202a;box-shadow:0 24px 64px rgba(0,0,0,.55);}
@@ -9704,13 +9835,18 @@ add_action( "wp_footer", function () {
 #abh-conjure-dock .abh-conjure-dock-open:focus-visible .abh-conjure-dock-mark{outline:none;}
 #abh-conjure-dock .abh-conjure-dock-wrap{position:relative;width:var(--abh-invite-chip,52px);height:var(--abh-invite-chip,52px);flex:0 0 var(--abh-invite-chip,52px);overflow:visible;border-radius:50%;}
 #abh-conjure-dock .abh-conjure-ring-mini{display:none!important;}
-#abh-conjure-dock .abh-conjure-dock-mark{position:relative;display:flex;align-items:center;justify-content:center;width:var(--abh-invite-chip,52px);height:var(--abh-invite-chip,52px);flex:0 0 var(--abh-invite-chip,52px);box-sizing:border-box;border:2px solid #13202a;border-radius:50%;background:#F4C15A;color:#141c22;box-shadow:0 4px 14px rgba(0,0,0,.35);transition:transform .2s,box-shadow .2s,opacity .25s,filter .25s;}
-#abh-conjure-dock .abh-conjure-dock-open:hover .abh-conjure-dock-mark{transform:scale(1.06);box-shadow:0 6px 18px rgba(0,0,0,.4),0 0 16px rgba(244,193,90,.7);}
-#abh-conjure-dock .abh-conjure-dock-open:focus-visible .abh-conjure-dock-mark{box-shadow:0 4px 14px rgba(0,0,0,.35),0 0 0 5px -webkit-focus-ring-color,0 0 0 5px #4d90fe;}
-#abh-conjure-dock.is-held .abh-conjure-dock-mark{box-shadow:0 4px 14px rgba(0,0,0,.35),0 0 0 4px #F4C15A;}
+#abh-conjure-dock .abh-conjure-dock-mark{position:relative;display:flex;align-items:center;justify-content:center;width:var(--abh-invite-chip,52px);height:var(--abh-invite-chip,52px);flex:0 0 var(--abh-invite-chip,52px);box-sizing:border-box;overflow:visible;border:0!important;border-radius:50%;background:transparent;color:#141c22;box-shadow:none;transition:transform .2s,box-shadow .2s,opacity .25s,filter .25s;}
+<?php echo function_exists( 'abh_conjure_reel_css' ) ? abh_conjure_reel_css() : ''; ?>
+.abh-conjure-bolt{display:none!important;}
+.abh-conjure-bolt svg{display:block;width:100%;height:100%;}
+.abh-top-bar-conjure #abh-conjure-dock .abh-conjure-wand{width:100%;height:100%;flex:0 0 auto;}
+#abh-conjure-dock .abh-conjure-wand{width:100%;height:100%;flex:0 0 auto;}
+#abh-conjure-dock .abh-conjure-dock-open:hover .abh-conjure-dock-mark{transform:scale(1.06);box-shadow:0 0 0 2px #F4C15A;}
+#abh-conjure-dock .abh-conjure-dock-open:focus-visible .abh-conjure-dock-mark{box-shadow:0 0 0 2px #F4C15A,0 0 0 5px -webkit-focus-ring-color,0 0 0 5px #4d90fe;}
+#abh-conjure-dock.is-held .abh-conjure-dock-mark{box-shadow:none;}
 #abh-conjure-dock.is-locked .abh-conjure-dock-mark{opacity:.45;filter:grayscale(.35);}
-#abh-conjure-dock .abh-conjure-wand{position:relative;display:block;width:40px;height:40px;flex:0 0 40px;}
-#abh-conjure-dock .abh-conjure-wand img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;pointer-events:none;transform:rotate(135deg);}
+#abh-conjure-dock .abh-conjure-wand{position:relative;display:block;width:100%;height:100%;flex:0 0 auto;z-index:2;overflow:visible;}
+#abh-conjure-dock .abh-conjure-wand img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;pointer-events:none;}
 #abh-conjure-dock .abh-conjure-wand-cast{opacity:0;}
 #abh-conjure-dock .abh-conjure-dock-sparkles{position:absolute;left:50%;top:50%;width:0;height:0;pointer-events:none;z-index:9;overflow:visible;}
 #abh-conjure-dock .abh-conjure-dock-flash{position:absolute;inset:-10px;border-radius:50%;border:2px solid #FFE08A;box-shadow:0 0 18px 6px rgba(244,193,90,.85);opacity:0;pointer-events:none;z-index:4;}
@@ -9733,8 +9869,11 @@ add_action( "wp_footer", function () {
 #abh-conjure-modal .abh-conjure.is-locked .abh-conjure-locked-preview{position:absolute;inset:0;z-index:1;display:flex;align-items:center;justify-content:center;opacity:.52;}
 #abh-conjure-modal .abh-conjure.is-locked .abh-conjure-locked-preview .abh-conjure-pills{position:relative;}
 #abh-conjure-modal .abh-conjure.is-locked .abh-conjure-locked-preview .abh-conjure-pill{position:absolute!important;left:50%;top:50%;pointer-events:none;transform-origin:center;}
-#abh-conjure-modal .abh-conjure-btn{appearance:none;-webkit-appearance:none;box-sizing:border-box;width:92px;height:92px;margin:0;padding:0;border:0;border-radius:50%;background:#F4C15A;color:#141c22;display:flex;align-items:center;justify-content:center;flex:0 0 92px;overflow:hidden;line-height:0;}
-#abh-conjure-modal .abh-conjure-btn .abh-conjure-wand{position:relative;display:block;width:76px;height:76px;flex:0 0 76px;overflow:hidden;}
+#abh-conjure-modal .abh-conjure-btn{appearance:none;-webkit-appearance:none;box-sizing:border-box;width:92px;height:92px;margin:0;padding:0;border:0!important;border-radius:50%;background:transparent;color:#141c22;display:flex;align-items:center;justify-content:center;flex:0 0 92px;overflow:visible;line-height:0;box-shadow:none;}
+#abh-conjure-modal .abh-conjure-btn:not(:disabled):hover,#abh-conjure-modal .abh-conjure-btn:not(:disabled):focus-visible{box-shadow:0 0 0 2px #F4C15A;}
+#abh-conjure-modal .abh-conjure-btn{position:relative;}
+#abh-conjure-modal .abh-conjure-btn .abh-conjure-wand{position:relative;display:block;width:100%;height:100%;flex:0 0 auto;overflow:visible;}
+#abh-conjure-modal .abh-conjure-hub .abh-conjure-bolt{width:28px;height:28px;}
 #abh-conjure-modal .abh-conjure-btn .abh-conjure-wand img{position:absolute;inset:0;width:100%;height:100%;max-width:none;object-fit:contain;pointer-events:none;}
 #abh-conjure-modal .abh-conjure-btn .abh-conjure-wand-cast{opacity:0;}
 #abh-conjure-modal .abh-conjure.is-locked .abh-conjure-orbit{position:relative;z-index:2;margin:0 auto;overflow:visible;flex:0 0 auto;}
@@ -9786,7 +9925,9 @@ add_action( "wp_footer", function () {
 #abh-conjure-dock .abh-conjure-dock-open{touch-action:manipulation;min-width:44px;min-height:44px;justify-content:center;}
 .header-library-invite-conjure{top:auto;bottom:auto;}
 #abh-conjure-dock .abh-conjure-dock-wrap,#abh-conjure-dock .abh-conjure-dock-mark{width:var(--abh-invite-chip,44px);height:var(--abh-invite-chip,44px);flex-basis:var(--abh-invite-chip,44px);}
-#abh-conjure-dock .abh-conjure-wand{width:34px;height:34px;flex-basis:34px;}
+#abh-conjure-dock .abh-conjure-wand{width:100%;height:100%;flex-basis:auto;}
+.abh-top-bar-conjure #abh-conjure-dock .abh-conjure-wand{width:100%;height:100%;flex:0 0 auto;}
+#abh-conjure-dock .abh-conjure-bolt{width:12px;height:12px;}
 }
 body.abh-conjure-modal-open{overflow:hidden;}
 </style>

@@ -52,6 +52,39 @@ if ( $action === 'ids' ) {
 	return;
 }
 
+if ( $action === 'ranks' ) {
+	$rows = array(
+		array( 'title' => "Winter's Tale", 'year' => '2014' ),
+		array( 'title' => "Jennifer's Body", 'year' => '2009' ),
+		array( 'title' => 'Jennifer', 'year' => '2026' ),
+		array( 'title' => 'What Jennifer Did', 'year' => '2024' ),
+		array( 'title' => 'Jennifer', 'year' => '1978' ),
+	);
+	$plain = array_map(
+		static function ( $row ) {
+			return $row['title'] . '|' . $row['year'];
+		},
+		abh_search_sort_movie_rows( $rows, 'jennifer' )
+	);
+	$year = array_map(
+		static function ( $row ) {
+			return $row['title'] . '|' . $row['year'];
+		},
+		abh_search_sort_movie_rows( $rows, 'jennifer 1978' )
+	);
+	abh_test_search_json(
+		array(
+			'exact'  => abh_search_title_rank( 'Jennifer', 'jennifer' ),
+			'prefix' => abh_search_title_rank( "Jennifer's Body", 'jennifer' ),
+			'word'   => abh_search_title_rank( 'What Jennifer Did', 'jennifer' ),
+			'other'  => abh_search_title_rank( "Winter's Tale", 'jennifer' ),
+			'plain'  => $plain,
+			'year'   => $year,
+		)
+	);
+	return;
+}
+
 if ( $action === 'cleanup' ) {
 	global $wpdb;
 	$removed = array();

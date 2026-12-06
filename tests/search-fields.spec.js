@@ -113,6 +113,22 @@ test.describe('search fields', () => {
     expect(await featuredIds(request, 'endless highway')).toContain(fixture.movie);
   });
 
+  test('title matches rank above credit matches', () => {
+    const ranks = wp('ranks');
+    expect(ranks.exact).toBe(0);
+    expect(ranks.prefix).toBe(1);
+    expect(ranks.word).toBe(2);
+    expect(ranks.other).toBe(3);
+    expect(ranks.plain).toEqual([
+      'Jennifer|2026',
+      'Jennifer|1978',
+      "Jennifer's Body|2009",
+      'What Jennifer Did|2024',
+      "Winter's Tale|2014",
+    ]);
+    expect(ranks.year[0]).toBe('Jennifer|1978');
+  });
+
   test('local search matches a whole word, not a prefix inside one', async () => {
     const boyfriend = wp('ids', 'search-fields.php', { ABH_TEST_Q: 'boyfriend' });
     const boy = wp('ids', 'search-fields.php', { ABH_TEST_Q: 'boy' });

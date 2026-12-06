@@ -237,7 +237,7 @@ function abh_rest_search( $request ) {
 	}
 	$year = preg_replace( '/[^0-9]/', '', (string) $request->get_param( 'year' ) );
 	$year = strlen( $year ) === 4 ? $year : '';
-	$cache_key = 'abh_rest_search_v3_' . md5( $query . '|' . $year );
+	$cache_key = 'abh_rest_search_v4_' . md5( $query . '|' . $year );
 	$cached    = get_transient( $cache_key );
 	if ( is_array( $cached ) ) {
 		return rest_ensure_response( $cached );
@@ -299,6 +299,9 @@ function abh_rest_search( $request ) {
 		if ( count( $out ) >= 20 ) {
 			break;
 		}
+	}
+	if ( function_exists( 'abh_search_sort_movie_rows' ) ) {
+		$out = abh_search_sort_movie_rows( $out, $query );
 	}
 	set_transient( $cache_key, $out, 10 * MINUTE_IN_SECONDS );
 	return rest_ensure_response( $out );
@@ -381,6 +384,9 @@ function abh_rest_featured_movies( $request ) {
 			$out[] = $row;
 		}
 	}
+	if ( function_exists( 'abh_search_sort_movie_rows' ) ) {
+		$out = abh_search_sort_movie_rows( $out, $query );
+	}
 	return rest_ensure_response( $out );
 }
 
@@ -434,6 +440,9 @@ function abh_rest_search_collection( $request ) {
 			$row['url']       = $row['permalink'];
 		}
 		$out[] = $row;
+	}
+	if ( function_exists( 'abh_search_sort_movie_rows' ) ) {
+		$out = abh_search_sort_movie_rows( $out, $query );
 	}
 	return rest_ensure_response( $out );
 }

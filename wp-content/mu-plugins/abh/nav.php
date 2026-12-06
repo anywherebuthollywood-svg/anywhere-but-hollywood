@@ -39,19 +39,20 @@ add_action(
 			. '.header-library-invite{--abh-invite-chip:52px;}'
 			. '.header-library-invite-stack,.header-library-invite-sawit-wrap{flex:0 0 auto;}'
 			. '.header-library-invite-search{flex:1 1 auto;min-width:0;}'
-			. '.abh-top-bar-conjure{grid-area:conjure;justify-self:center;flex:0 0 auto;--abh-invite-chip:60px;}'
-			. '.abh-top-bar-conjure #abh-conjure-dock .abh-conjure-wand{width:52px;height:52px;flex:0 0 52px;}'
+			. '.abh-top-bar-conjure{grid-area:conjure;justify-self:center;flex:0 0 auto;--abh-invite-chip:48px;}'
+			. '.abh-top-bar-conjure #abh-conjure-dock .abh-conjure-wand{width:100%;height:100%;flex:0 0 auto;z-index:2;}'
 			. '.header-library-invite .abh-conjure-stack-progress{display:flex;align-items:center;width:auto;max-width:none;margin:0;padding:0;flex:0 0 auto;}'
 			. '.header-library-invite .abh-stack-ring{width:var(--abh-invite-chip,52px);height:var(--abh-invite-chip,52px);flex:0 0 var(--abh-invite-chip,52px);contain:size;}'
 			. '.header-library-invite .abh-stack-ring-svg{display:block;width:100%;height:100%;}'
 			. '.abh-movie-search:not(.is-sheet-open) .abh-movie-search-box,.abh-movie-search:not(.is-sheet-open) .abh-movie-search-field{height:40px;min-height:40px;box-sizing:border-box;}'
-			. '@media screen and (max-width:768px){.header-library-invite.is-logged-in{--abh-invite-chip:44px;}.abh-movie-search:not(.is-sheet-open) .abh-movie-search-box,.abh-movie-search:not(.is-sheet-open) .abh-movie-search-field{height:44px;min-height:44px;}.abh-top-bar-conjure #abh-conjure-dock .abh-conjure-dock-wrap,.abh-top-bar-conjure #abh-conjure-dock .abh-conjure-dock-mark{width:44px;height:44px;flex:0 0 44px;aspect-ratio:1/1;border-radius:50%;}.abh-top-bar-conjure #abh-conjure-dock .abh-conjure-wand{width:32px;height:32px;flex:0 0 32px;}.header-library-invite .abh-stack-ring{width:44px;height:44px;flex:0 0 44px;aspect-ratio:1/1;}}'
+			. '@media screen and (max-width:768px){.header-library-invite.is-logged-in{--abh-invite-chip:44px;}.abh-movie-search:not(.is-sheet-open) .abh-movie-search-box,.abh-movie-search:not(.is-sheet-open) .abh-movie-search-field{height:44px;min-height:44px;}.abh-top-bar-conjure{--abh-invite-chip:35px;}.abh-top-bar-conjure #abh-conjure-dock .abh-conjure-dock-wrap,.abh-top-bar-conjure #abh-conjure-dock .abh-conjure-dock-mark{width:35px;height:35px;flex:0 0 35px;aspect-ratio:1/1;border-radius:50%;}.abh-top-bar-conjure #abh-conjure-dock .abh-conjure-wand{width:100%;height:100%;flex:0 0 auto;}.header-library-invite .abh-stack-ring{width:44px;height:44px;flex:0 0 44px;aspect-ratio:1/1;}}'
 			. '#abh-conjure-dock{position:relative;display:flex;align-items:center;margin:0;padding:0;background:transparent;overflow:visible;}'
 			. '#abh-conjure-dock .abh-conjure-dock-open{appearance:none;-webkit-appearance:none;position:relative;display:flex;align-items:center;justify-content:center;margin:0;padding:0;border:0;border-radius:50%;background:transparent;cursor:pointer;}'
 			. '#abh-conjure-dock .abh-conjure-dock-wrap,#abh-conjure-dock .abh-conjure-dock-mark{width:var(--abh-invite-chip,52px);height:var(--abh-invite-chip,52px);flex:0 0 var(--abh-invite-chip,52px);box-sizing:border-box;}'
-			. '#abh-conjure-dock .abh-conjure-dock-mark{position:relative;display:flex;align-items:center;justify-content:center;border:2px solid #13202a;border-radius:50%;background:#F4C15A;color:#141c22;box-shadow:0 4px 14px rgba(0,0,0,.35);}'
-			. '#abh-conjure-dock .abh-conjure-wand{position:relative;display:block;width:40px;height:40px;overflow:hidden;}'
-			. '#abh-conjure-dock .abh-conjure-wand img{position:absolute;inset:0;width:100%;height:100%;max-width:none;object-fit:contain;transform:rotate(135deg);}'
+			. '#abh-conjure-dock .abh-conjure-dock-mark{position:relative;display:flex;align-items:center;justify-content:center;overflow:visible;border:0!important;border-radius:50%;background:transparent;color:#141c22;box-shadow:none;}'
+			. '#abh-conjure-dock .abh-conjure-wand{position:relative;display:block;width:100%;height:100%;overflow:visible;z-index:2;}'
+			. ( function_exists( 'abh_conjure_reel_css' ) ? abh_conjure_reel_css() : '' )
+			. '#abh-conjure-dock .abh-conjure-wand img{position:absolute;inset:0;width:100%;height:100%;max-width:none;object-fit:contain;}'
 			. '#abh-conjure-dock .abh-conjure-wand-cast{opacity:0;}'
 			. '#abh-conjure-dock .abh-conjure-dock-tooltip{position:absolute;left:-9999px;opacity:0;visibility:hidden;pointer-events:none;white-space:nowrap;}'
 			. '</style>' . "\n";
@@ -830,12 +831,13 @@ body.admin-bar #iot-menu-left {
   position:relative;
   z-index:12;
   overflow:visible;
-  --abh-invite-chip:60px;
+  --abh-invite-chip:48px;
 }
 .abh-top-bar-conjure #abh-conjure-dock .abh-conjure-wand{
-  width:52px;
-  height:52px;
-  flex:0 0 52px;
+  width:100%;
+  height:100%;
+  flex:0 0 auto;
+  z-index:2;
 }
 .abh-top-bar-conjure #abh-conjure-dock,
 .abh-top-bar-conjure .abh-conjure-dock-open{
@@ -1156,32 +1158,32 @@ html[data-abh-theme="dark"] .header-library-invite .abh-stack-next strong{color:
   max-width:31px;
 }
 @media screen and (max-width:768px){
-  .abh-top-bar-conjure{--abh-invite-chip:44px;}
+  .abh-top-bar-conjure{--abh-invite-chip:35px;}
   .abh-top-bar-conjure #abh-conjure-dock .abh-conjure-dock-open{
-    width:44px;
-    height:44px;
-    min-width:44px;
-    min-height:44px;
+    width:35px;
+    height:35px;
+    min-width:35px;
+    min-height:35px;
     padding:0;
     flex-direction:row;
     aspect-ratio:1 / 1;
   }
   .abh-top-bar-conjure #abh-conjure-dock .abh-conjure-dock-wrap,
   .abh-top-bar-conjure #abh-conjure-dock .abh-conjure-dock-mark{
-    width:44px;
-    height:44px;
-    min-width:44px;
-    min-height:44px;
-    max-width:44px;
-    max-height:44px;
-    flex:0 0 44px;
+    width:35px;
+    height:35px;
+    min-width:35px;
+    min-height:35px;
+    max-width:35px;
+    max-height:35px;
+    flex:0 0 35px;
     aspect-ratio:1 / 1;
     border-radius:50%;
   }
   .abh-top-bar-conjure #abh-conjure-dock .abh-conjure-wand{
-    width:32px;
-    height:32px;
-    flex:0 0 32px;
+    width:100%;
+    height:100%;
+    flex:0 0 auto;
   }
   .header-library-invite .abh-stack-ring{
     width:44px;

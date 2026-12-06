@@ -274,12 +274,12 @@ function abh_member_stream_logos_markup( $offers, $args = array() ) {
 				$href = abh_provider_signup_url( $id, function_exists( 'abh_visitor_country' ) ? abh_visitor_country() : '' );
 			}
 		}
-		$tip   = sprintf(
-			/* translators: %s: streaming service name */
-			__( 'Someday on %s', 'abh' ),
-			$name
-		);
-		$attr  = ' class="abh-shelf-mine-chip" title="' . esc_attr( $tip ) . '" data-svc="' . esc_attr( (string) $id ) . '"';
+		$tip_tpl = isset( $args['tip'] ) ? (string) $args['tip'] : '';
+		if ( $tip_tpl === '' ) {
+			$tip_tpl = __( 'Someday on %s', 'abh' );
+		}
+		$tip = sprintf( $tip_tpl, $name );
+		$attr  = ' class="abh-shelf-mine-chip" title="' . esc_attr( $tip ) . '" aria-label="' . esc_attr( $tip ) . '" data-svc="' . esc_attr( (string) $id ) . '"';
 		if ( $href !== '' ) {
 			$html .= '<a' . $attr . ' href="' . esc_url( $href ) . '">';
 		} else {

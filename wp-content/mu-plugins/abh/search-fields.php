@@ -275,6 +275,150 @@ function abh_search_term_hits_sql( $term, $term_no ) {
 }
 
 /**
+ * Lowercased title/query for ranking: collapsed space, leading article dropped.
+ *
+ * @param string $s
+ * @return string
+ */
+function abh_search_norm_title( $s ) {
+	$s = strtolower( trim( (string) $s ) );
+	$s = preg_replace( '/\s+/u', ' ', $s );
+	if ( ! is_string( $s ) || $s === '' ) {
+		return '';
+	}
+	$stripped = preg_replace( '/^(the|a|an)\s+/', '', $s );
+	return ( is_string( $stripped ) && $stripped !== '' ) ? $stripped : $s;
+}
+
+/**
+ * Title needle and trailing year, so "Jennifer 1978" ranks the 1978 film first.
+ *
+ * @param string $query
+ * @return array{0:string,1:string}
+ */
+function abh_search_title_needle( $query ) {
+	$query = abh_search_norm_title( $query );
+	if ( $query === '' ) {
+		return array( '', '' );
+	}
+	if ( preg_match( '/^(.*?)(?:[\s,]+[\(\[]?(18[8-9]\d|19\d\d|20\d\d)[\)\]]?)$/u', $query, $m ) ) {
+		$title = trim( (string) $m[1], " \t\"'" );
+		if ( $title !== '' ) {
+			return array( $title, $m[2] );
+		}
+	}
+	return array( $query, '' );
+}
+
+/**
+ * How close a film's name is to the query: 0 exact, 1 prefix, 2 word in title, 3 other.
+ *
+ * Catalog used to list credit hits (every Jennifer in the cast) ahead of a film
+ * actually named Jennifer, because local rows were unranked and filled the
+ * first eight slots before TMDB.
+ *
+ * @param string $title
+ * @param string $query
+ * @return int
+ */
+function abh_search_title_rank( $title, $query ) {
+	$title = abh_search_norm_title( $title );
+	list( $needle ) = abh_search_title_needle( $query );
+	if ( $title === '' || $needle === '' ) {
+		return 3;
+	}
+	if ( $title === $needle ) {
+		return 0;
+	}
+	$len  = function_exists( 'mb_strlen' ) ? mb_strlen( $needle ) : strlen( $needle );
+	$tlen = function_exists( 'mb_strlen' ) ? mb_strlen( $title ) : strlen( $title );
+	$head = function_exists( 'mb_substr' ) ? mb_substr( $title, 0, $len ) : substr( $title, 0, $len );
+	if ( $head === $needle ) {
+		if ( $tlen === $len ) {
+			return 0;
+		}
+		$next = function_exists( 'mb_substr' ) ? mb_substr( $title, $len, 1 ) : substr( $title, $len, 1 );
+		if ( $next !== '' && ! preg_match( '/[a-z0-9]/i', $next ) ) {
+			return 1;
+		}
+	}
+	$rx = '/(?:^|[^\p{L}\p{N}])' . preg_quote( $needle, '/' ) . '(?:[^\p{L}\p{N}]|$)/u';
+	if ( preg_match( $rx, $title ) ) {
+		return 2;
+	}
+	return 3;
+}
+
+/**
+ * SQL CASE matching abh_search_title_rank(), for ORDER BY on local id lists.
+ *
+ * $title_expr is a trusted identifier such as p.post_title.
+ *
+ * @param string $title_expr
+ * @param string $q
+ * @return string
+ */
+function abh_search_title_rank_sql( $title_expr, $q ) {
+	global $wpdb;
+	list( $needle ) = abh_search_title_needle( $q );
+	if ( $needle === '' ) {
+		return '3';
+	}
+	$len   = function_exists( 'mb_strlen' ) ? mb_strlen( $needle ) : strlen( $needle );
+	$exact = $wpdb->prepare( 'LOWER(TRIM(' . $title_expr . ')) = %s', $needle );
+	$like  = $wpdb->prepare( 'LOWER(' . $title_expr . ') LIKE %s', $wpdb->esc_like( $needle ) . '%' );
+	$next  = 'CHAR_LENGTH(LOWER(TRIM(' . $title_expr . '))) = ' . (int) $len
+		. ' OR LOWER(SUBSTRING(TRIM(' . $title_expr . '), ' . ( (int) $len + 1 ) . ', 1)) NOT REGEXP '
+		. $wpdb->prepare( '%s', '[a-z0-9]' );
+	$word  = abh_search_word_sql( $title_expr, $needle );
+	return "CASE WHEN {$exact} THEN 0 WHEN ({$like} AND ({$next})) THEN 1 WHEN {$word} THEN 2 ELSE 3 END";
+}
+
+/**
+ * Stable sort: exact title, then prefix, then word-in-title, then credits.
+ * A trailing year in the query wins among otherwise equal rows.
+ *
+ * @param array<int,array<string,mixed>> $rows
+ * @param string                         $query
+ * @return array<int,array<string,mixed>>
+ */
+function abh_search_sort_movie_rows( $rows, $query ) {
+	list( , $year ) = abh_search_title_needle( $query );
+	$scored         = array();
+	$i              = 0;
+	foreach ( (array) $rows as $row ) {
+		if ( ! is_array( $row ) ) {
+			continue;
+		}
+		$title     = isset( $row['title'] ) ? (string) $row['title'] : '';
+		$row_year  = isset( $row['year'] ) ? preg_replace( '/[^0-9]/', '', (string) $row['year'] ) : '';
+		$scored[]  = array(
+			'rank'     => abh_search_title_rank( $title, $query ),
+			'year_hit' => ( $year !== '' && $row_year === $year ) ? 0 : 1,
+			'i'        => $i++,
+			'row'      => $row,
+		);
+	}
+	usort(
+		$scored,
+		static function ( $a, $b ) {
+			if ( $a['rank'] !== $b['rank'] ) {
+				return $a['rank'] - $b['rank'];
+			}
+			if ( $a['year_hit'] !== $b['year_hit'] ) {
+				return $a['year_hit'] - $b['year_hit'];
+			}
+			return $a['i'] - $b['i'];
+		}
+	);
+	$out = array();
+	foreach ( $scored as $item ) {
+		$out[] = $item['row'];
+	}
+	return $out;
+}
+
+/**
  * The movies a query reaches, as SQL ready to sit inside IN ( ... ).
  *
  * Every word of the query has to be found — on the film, or on one of the
@@ -298,8 +442,13 @@ function abh_search_movie_ids_sql( $q ) {
 	foreach ( $terms as $i => $term ) {
 		$hits[] = abh_search_term_hits_sql( $term, $i );
 	}
-	return 'SELECT hit.movie_id AS ID FROM ( ' . implode( ' UNION ALL ', $hits ) . ' ) hit'
-		. ' GROUP BY hit.movie_id HAVING COUNT(DISTINCT hit.term_no) = ' . count( $terms );
+	global $wpdb;
+	$rank = abh_search_title_rank_sql( 'p.post_title', $q );
+	return 'SELECT ranked.ID FROM ( SELECT p.ID AS ID, MIN(' . $rank . ') AS title_rank, MIN(p.post_title) AS title FROM ( '
+		. implode( ' UNION ALL ', $hits ) . ' ) hit'
+		. " INNER JOIN {$wpdb->posts} p ON p.ID = hit.movie_id"
+		. ' GROUP BY p.ID HAVING COUNT(DISTINCT hit.term_no) = ' . count( $terms )
+		. ' ) ranked ORDER BY ranked.title_rank ASC, ranked.title ASC';
 }
 
 /**
@@ -382,6 +531,11 @@ function abh_search_collection_movie_ids_sql( $q, $user_id ) {
 	foreach ( $terms as $i => $term ) {
 		$hits[] = abh_search_collection_term_hits_sql( $term, $i, $user_id );
 	}
-	return 'SELECT hit.movie_id AS ID FROM ( ' . implode( ' UNION ALL ', $hits ) . ' ) hit'
-		. ' GROUP BY hit.movie_id HAVING COUNT(DISTINCT hit.term_no) = ' . count( $terms );
+	global $wpdb;
+	$rank = abh_search_title_rank_sql( 'p.post_title', $q );
+	return 'SELECT ranked.ID FROM ( SELECT p.ID AS ID, MIN(' . $rank . ') AS title_rank, MIN(p.post_title) AS title FROM ( '
+		. implode( ' UNION ALL ', $hits ) . ' ) hit'
+		. " INNER JOIN {$wpdb->posts} p ON p.ID = hit.movie_id"
+		. ' GROUP BY p.ID HAVING COUNT(DISTINCT hit.term_no) = ' . count( $terms )
+		. ' ) ranked ORDER BY ranked.title_rank ASC, ranked.title ASC';
 }

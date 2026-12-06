@@ -1363,7 +1363,7 @@ test.describe('conjure', () => {
     }
     await expect(modal.locator('.abh-conjure-btn')).toBeDisabled();
     await expect(modal.locator('.abh-conjure-btn')).not.toHaveClass(/is-dice/);
-    await expect(modal.locator('.abh-conjure-btn')).toHaveAttribute('aria-label', 'Conjure');
+    await expect(modal.locator('.abh-conjure-btn')).toHaveAttribute('aria-label', 'Movie Magic');
     await expect(modal.locator('.abh-conjure-random')).toBeHidden();
     await modal.locator('.abh-conjure-modal-close').click({ force: true });
     await page.evaluate(() => window.abhSyncConjureStack(50));

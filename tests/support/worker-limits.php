@@ -95,7 +95,7 @@ if ( $action === 'tmdb-timeout' ) {
 
 if ( $action === 'tmdb-no-retry' ) {
 	$query = 'Love Birds 1969';
-	delete_transient( 'abh_rest_search_v3_' . md5( $query . '|' ) );
+	delete_transient( 'abh_rest_search_v4_' . md5( $query . '|' ) );
 	$calls = 0;
 	$stub  = static function ( $pre, $args, $url ) use ( &$calls ) {
 		if ( strpos( (string) $url, 'api.themoviedb.org' ) === false ) {

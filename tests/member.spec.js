@@ -226,33 +226,6 @@ async function openNextUpModal(page) {
   await expect(page.locator('#abh-nextup-modal')).toBeVisible();
 }
 
-async function revealNextUpTapeActions(tape) {
-  const page = tape.page();
-  const needPeek = await page.evaluate(() => window.matchMedia('(hover: none)').matches);
-  if (needPeek && !(await tape.evaluate((el) => el.classList.contains('is-shelf-peek')))) {
-    await tape.click({ position: { x: 36, y: 18 }, noWaitAfter: true, force: true });
-    await expect(tape).toHaveClass(/is-shelf-peek/);
-  }
-  const actions = tape.locator('.abh-shelf-tape-actions');
-  await expect(actions).toBeVisible();
-  return actions;
-}
-
-async function clickTapeAction(locator) {
-  const page = locator.page();
-  const waiting = page.waitForRequest(
-    (req) => req.url().includes('admin-ajax.php') && req.method() === 'POST',
-    { timeout: 15_000 }
-  );
-  await locator.evaluate((el) => {
-    el.click();
-    el.dispatchEvent(
-      new MouseEvent('click', { bubbles: true, cancelable: true, composed: true, view: window })
-    );
-  });
-  await waiting;
-}
-
 async function openQueueableWriteup(page) {
   const someday = journalSomeday(page);
   for (let index = 0; index < 10; index += 1) {
@@ -437,6 +410,8 @@ test.describe('member', () => {
     expect(firstIcon).toBeTruthy();
     expect(secondIcon).toBeTruthy();
     expect(placeBox.y).toBeGreaterThan(posterBox.y + posterBox.height - 24);
+    expect(placeBox.y + placeBox.height).toBeGreaterThan(posterBox.y + posterBox.height);
+    await expect(page.locator('.abh-movie-frame-bump')).toBeVisible();
     expect(placeBox.x).toBeGreaterThanOrEqual(posterBox.x - 8);
     expect(placeBox.x + placeBox.width).toBeLessThanOrEqual(posterBox.x + posterBox.width + 8);
     expect(secondIcon.x).toBeGreaterThanOrEqual(firstIcon.x + firstIcon.width - 8);
@@ -1671,6 +1646,7 @@ test.describe('member', () => {
     for (const row of seeded.expect) {
       const tape = shelf.locator(`.abh-shelf-box[data-tmdb="${row.tmdb}"]`);
       await expect(tape).toHaveCount(1);
+      await expect(tape.locator('.abh-nextup-mine-label')).toHaveText('On your streaming services:');
       await expect(tape.locator('.abh-shelf-mine [data-svc]')).toHaveCount(row.ids.length);
       for (const id of row.ids) {
         await expect(tape.locator(`.abh-shelf-mine [data-svc="${id}"]`)).toBeVisible();
@@ -1725,6 +1701,38 @@ test.describe('member', () => {
     await expect(mine.locator('.abh-shelf-mine-name')).toContainText(/amazon/i);
   });
 
+  test('opening a Next Up tape lands on the movie with the watch form open', async ({ page }) => {
+    const seeded = wp('library-seed', { ABH_ROWS: 1, ABH_QUEUED: 1 });
+    if (seeded.error) {
+      throw new Error(seeded.error);
+    }
+    await signIn(page, MEMBER);
+    await page.goto('/');
+    await openNextUpModal(page);
+    const tape = nextUpModalTapes(page).first();
+    await expect(tape).toBeVisible();
+    const cover = tape.locator('a.abh-shelf-cover-link');
+    await expect(cover).toHaveAttribute('href', /journal=watch/);
+    await cover.click();
+    await expect(page).toHaveURL(/\/movie\//);
+    await page.waitForLoadState('domcontentloaded');
+    const journal = page.locator('.movie-page-hero-journal');
+    await expect(journal.getByRole('link', { name: 'In Next Up', exact: true })).toBeVisible();
+    await expect(inplaceWatchRow(journal)).toBeVisible();
+    await expect(inplaceNoteRow(journal)).toBeVisible();
+    await expect(journal).toHaveClass(/is-nextup-arrive/);
+    await expect(journal.getByRole('button', { name: 'Today' })).toBeVisible();
+    const noteBox = await inplaceNoteRow(journal).boundingBox();
+    const dateBox = await inplaceWatchRow(journal).boundingBox();
+    expect(noteBox).toBeTruthy();
+    expect(dateBox).toBeTruthy();
+    expect(noteBox.y).toBeGreaterThan(dateBox.y + dateBox.height - 8);
+    await expect(journal.locator('.abh-library-inplace-save')).toBeVisible();
+    await expect(journal.locator('.movie-page-hero-journal-editor')).toBeHidden();
+    await journal.locator('.abh-library-inplace-cancel').click();
+    await expect(journal).not.toHaveClass(/is-nextup-arrive/);
+  });
+
   test('Next Up tapes have the four journal icons under the box', async ({ page }) => {
     const seeded = wp('library-seed', { ABH_ROWS: 2, ABH_QUEUED: 1 });
     if (seeded.error) {
@@ -1734,6 +1742,7 @@ test.describe('member', () => {
     await signIn(page, MEMBER);
     await page.goto('/');
     await openNextUpModal(page);
+    await expect(page.locator('#abh-nextup-modal-title')).toHaveText('Next up');
     const tapes = nextUpModalTapes(page);
     await expect(tapes).toHaveCount(2);
     const stacked = await tapes.evaluateAll((els) =>
@@ -1744,45 +1753,25 @@ test.describe('member', () => {
     );
     expect(stacked[0].height).toBeGreaterThan(80);
     expect(stacked[0].height).toBeGreaterThan(stacked[0].width * 0.8);
-    expect(stacked[1].y).toBeGreaterThan(stacked[0].y + stacked[0].height - 8);
-    expect(Math.abs(stacked[1].x - stacked[0].x)).toBeLessThan(24);
+    const stackedVertically =
+      stacked[1].y > stacked[0].y + stacked[0].height - 8 && Math.abs(stacked[1].x - stacked[0].x) < 24;
+    const stackedHorizontally =
+      stacked[1].x > stacked[0].x + stacked[0].width - 8 && Math.abs(stacked[1].y - stacked[0].y) < 24;
+    expect(stackedVertically || stackedHorizontally).toBe(true);
     const first = tapes.first();
     const label = await first.getAttribute('aria-label');
     expect(label).toBeTruthy();
-    await expect(first.locator('.abh-shelf-caption')).toBeHidden();
+    await expect(first.locator('.abh-shelf-caption')).toBeVisible();
+    await expect(page.locator('#abh-nextup-modal .abh-nextup-modal-reel')).toHaveCount(0);
     await expect(page.locator('#abh-nextup-modal .abh-stack-streams')).toHaveCount(0);
     await expect(first.locator('.abh-taste-actions')).toHaveCount(0);
-    const actions = await revealNextUpTapeActions(first);
-    await expect(actions.locator('.abh-icon-btn')).toHaveCount(4);
-    const someday = first.getByRole('button', { name: 'Someday', exact: true });
-    const nextUp = first.getByRole('button', { name: 'Next Up', exact: true });
-    const sawIt = first.getByRole('button', { name: 'Saw it', exact: true });
-    const loved = first.getByRole('button', { name: 'Saw it, loved it!', exact: true });
-    await expect(someday).toBeVisible();
-    await expect(someday).toHaveAttribute('aria-pressed', 'false');
-    await expect(nextUp).toBeVisible();
-    await expect(nextUp).toHaveAttribute('aria-pressed', 'true');
-    await expect(nextUp).toHaveClass(/abh-icon-btn-active/);
-    await expect(sawIt).toBeVisible();
-    await expect(sawIt).toHaveAttribute('aria-pressed', 'false');
-    await expect(loved).toBeVisible();
-    await expect(loved).toHaveAttribute('aria-pressed', 'false');
-    const tapeBox = await first.boundingBox();
-    const somedayBox = await someday.boundingBox();
-    expect(tapeBox).toBeTruthy();
-    expect(somedayBox).toBeTruthy();
-    const hanging = somedayBox.y > tapeBox.y + tapeBox.height - 8;
-    const overlayed =
-      somedayBox.y > tapeBox.y + tapeBox.height * 0.5 &&
-      somedayBox.y + somedayBox.height <= tapeBox.y + tapeBox.height + 8;
-    expect(hanging || overlayed).toBe(true);
-    await clickTapeAction(someday);
-    await expect(tapes).toHaveCount(1, { timeout: 15_000 });
-    await expect(page.locator('#abh-nextup-modal .abh-shelf-box')).not.toHaveAttribute('aria-label', label);
+    await expect(first.locator('.abh-shelf-tape-actions')).toBeHidden();
+    await expect(first.getByRole('button', { name: 'Someday', exact: true })).toBeHidden();
+    await expect(first.getByRole('button', { name: 'Next Up', exact: true })).toBeHidden();
+    await expect(first.getByRole('button', { name: 'Saw it', exact: true })).toBeHidden();
+    await expect(first.getByRole('button', { name: 'Saw it, loved it!', exact: true })).toBeHidden();
     await page.keyboard.press('Escape');
     await expect(page.locator('#abh-nextup-modal')).toBeHidden();
-    await expect(page.locator('#abh-nextup-dock .abh-nextup-dock-posters > *')).toHaveCount(4);
-    await expect(page.locator('#abh-nextup-dock .abh-nextup-dock-posters img')).toHaveCount(1);
   });
 
   test('Next Up tapes mark Saw it and Loved when the queued film already has those', async ({ page }) => {
@@ -1796,65 +1785,9 @@ test.describe('member', () => {
     await openNextUpModal(page);
     const tape = nextUpModalTapes(page).first();
     await expect(tape).toBeVisible();
-    await revealNextUpTapeActions(tape);
-    await expect(tape.getByRole('button', { name: 'Someday', exact: true })).toHaveAttribute('aria-pressed', 'false');
-    await expect(tape.getByRole('button', { name: 'Next Up', exact: true })).toHaveAttribute('aria-pressed', 'true');
-    await expect(tape.getByRole('button', { name: 'Next Up', exact: true })).toHaveClass(/abh-icon-btn-active/);
-    await expect(tape.getByRole('button', { name: 'Saw it', exact: true })).toHaveAttribute('aria-pressed', 'true');
-    await expect(tape.getByRole('button', { name: 'Saw it, loved it!', exact: true })).toHaveAttribute('aria-pressed', 'true');
-    await expect(tape.getByRole('button', { name: 'Saw it', exact: true })).toHaveClass(/abh-icon-btn-active/);
-    await expect(tape.getByRole('button', { name: 'Saw it, loved it!', exact: true })).toHaveClass(/abh-icon-btn-active/);
-  });
-
-  test('Next Up Saw it and Loved take a tape off the queue', async ({ page }) => {
-    const seeded = wp('library-seed', { ABH_ROWS: 3, ABH_QUEUED: 1 });
-    if (seeded.error) {
-      throw new Error(seeded.error);
-    }
-    expect(seeded.rows.length).toBeGreaterThanOrEqual(3);
-    await signIn(page, MEMBER);
-    await page.goto('/');
-    await openNextUpModal(page);
-    const tapes = nextUpModalTapes(page);
-    await expect(tapes).toHaveCount(3);
-    await revealNextUpTapeActions(tapes.nth(0));
-    const sawName = await tapes.nth(0).getAttribute('aria-label');
-    await clickTapeAction(tapes.nth(0).getByRole('button', { name: 'Saw it', exact: true }));
-    await expect(tapes).toHaveCount(2, { timeout: 15_000 });
-    await expect.poll(async () => tapes.evaluateAll((els) => els.map((el) => el.getAttribute('aria-label')))).not.toContain(sawName);
-    await revealNextUpTapeActions(tapes.nth(0));
-    const loveName = await tapes.nth(0).getAttribute('aria-label');
-    await clickTapeAction(tapes.nth(0).getByRole('button', { name: 'Saw it, loved it!', exact: true }));
-    await expect(tapes).toHaveCount(1, { timeout: 15_000 });
-    await expect.poll(async () => tapes.evaluateAll((els) => els.map((el) => el.getAttribute('aria-label')))).not.toContain(loveName);
-  });
-
-  test('Next Up tapes can be returned to Someday Stack from the modal', async ({ page }) => {
-    const seeded = wp('library-seed', { ABH_ROWS: 2, ABH_QUEUED: 1, ABH_SOMEDAY: 2 });
-    if (seeded.error) {
-      throw new Error(seeded.error);
-    }
-    expect(seeded.rows.length).toBeGreaterThanOrEqual(1);
-    await signIn(page, MEMBER);
-    await page.goto('/library/?unwatched=1&sort=recent&avail=any');
-    await expect(page.locator('.abh-shelf.is-someday')).toHaveCount(0);
-    const grid = page.locator('.abh-library-grid');
-    await expect(grid.locator('.movie-tile').first()).toBeVisible();
-    await openNextUpModal(page);
-    const tapes = nextUpModalTapes(page);
-    const tape = tapes.first();
-    await expect(tape).toBeVisible();
-    const label = await tape.getAttribute('aria-label');
-    expect(label).toBeTruthy();
-    await revealNextUpTapeActions(tape);
-    await clickTapeAction(tape.locator('.abh-shelf-return-someday'));
-    await expect(tapes).toHaveCount(1, { timeout: 15_000 });
-    await page.keyboard.press('Escape');
-    await expect(page.locator('#abh-nextup-modal')).toBeHidden();
-    await expect(grid.locator('.movie-tile').first()).toContainText(label, { timeout: 15_000 });
-    await page.reload();
-    await expect(page.locator('.abh-shelf.is-someday')).toHaveCount(0);
-    await expect(page.locator('.abh-library-grid .movie-tile').first()).toContainText(label);
+    await expect(tape.locator('.abh-shelf-tape-actions')).toBeHidden();
+    await expect(tape.getByRole('button', { name: 'Saw it', exact: true })).toBeHidden();
+    await expect(tape.getByRole('button', { name: 'Saw it, loved it!', exact: true })).toBeHidden();
   });
 
   test('Someday search also finds unwatched Next Up films', async ({ page }) => {
@@ -1927,6 +1860,48 @@ test.describe('member', () => {
     await expect(page).not.toHaveURL(/\/movie\//);
   });
 
+  test('a sideways swipe advances home Picks on a phone', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    wp('library-seed', { ABH_QUEUED: 1 });
+    await signIn(page, MEMBER);
+    await page.goto('/');
+    const shelf = homeShelf(page);
+    await expect(shelf).toHaveClass(/is-picks/);
+    const nowBox = shelf.locator('.abh-shelf-pick.is-picks-now .abh-shelf-box');
+    const startName = await nowBox.getAttribute('aria-label');
+    const nextName = await shelf.locator('.abh-shelf-pick.is-picks-next:not(.abh-shelf-picks-ghost) .abh-shelf-box').getAttribute('aria-label');
+    expect(nextName).toBeTruthy();
+    expect(nextName).not.toBe(startName);
+    const box = await nowBox.boundingBox();
+    expect(box).toBeTruthy();
+    const x = box.x + box.width / 2;
+    const y = box.y + box.height / 2;
+    await waitForPicksStep(shelf);
+    await page.mouse.move(x, y);
+    await page.mouse.down();
+    await page.mouse.move(x - 90, y, { steps: 10 });
+    await page.mouse.up();
+    await expect(shelf.locator('.abh-shelf-pick.is-picks-now .abh-shelf-box')).toHaveAttribute('aria-label', nextName, { timeout: 15_000 });
+    await expect(page).not.toHaveURL(/\/movie\//);
+  });
+
+  test('a vertical swipe over home Picks still scrolls the phone page', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    wp('library-seed', { ABH_QUEUED: 1 });
+    await signIn(page, MEMBER);
+    await page.goto('/');
+    const shelf = homeShelf(page);
+    await expect(shelf).toHaveClass(/is-picks/);
+    const now = shelf.locator('.abh-shelf-pick.is-picks-now');
+    const nowBox = now.locator('.abh-shelf-box');
+    const startName = await nowBox.getAttribute('aria-label');
+    await expect(now).toHaveCSS('touch-action', 'pan-y');
+    await nowBox.hover();
+    await page.mouse.wheel(0, 480);
+    await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(40);
+    await expect(shelf.locator('.abh-shelf-pick.is-picks-now .abh-shelf-box')).toHaveAttribute('aria-label', startName);
+  });
+
   test('home Picks action icons overlap the bottom of the tape on a phone', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     wp('library-seed', { ABH_QUEUED: 1 });
@@ -1946,10 +1921,18 @@ test.describe('member', () => {
       const btn = await buttons.nth(i).boundingBox();
       expect(btn.x).toBeGreaterThanOrEqual(tape.x - 8);
       expect(btn.x + btn.width).toBeLessThanOrEqual(tape.x + tape.width + 8);
-      expect(btn.y).toBeLessThan(tape.y + tape.height);
-      expect(btn.y).toBeGreaterThan(tape.y + tape.height - 20);
+      expect(btn.y).toBeGreaterThan(tape.y + tape.height * 0.5);
+      expect(btn.y + btn.height).toBeLessThanOrEqual(tape.y + tape.height + 4);
     }
     await expect(shelf.locator('.abh-shelf-pick.is-picks-next:not(.abh-shelf-picks-ghost) > .abh-taste-actions')).toBeHidden();
+    await tapeBox.hover();
+    const metaText = pick.locator('.abh-taste-meta > :not(.abh-taste-actions)').last();
+    await expect(pick.locator('.abh-taste-name')).toBeVisible();
+    const textBox = await metaText.boundingBox();
+    const actionsBox = await actions.boundingBox();
+    expect(textBox).toBeTruthy();
+    expect(actionsBox).toBeTruthy();
+    expect(textBox.y + textBox.height).toBeLessThanOrEqual(actionsBox.y - 4);
   });
 
   test('home Picks action buttons only work on the front tape', async ({ page }) => {
@@ -1969,6 +1952,24 @@ test.describe('member', () => {
     await expect(shelf.locator('.abh-shelf-pick.is-picks-prev:not(.abh-shelf-picks-ghost) .abh-shelf-box')).toHaveAttribute('aria-label', nowName);
     await expect(shelf.locator('.abh-shelf-pick.is-picks-now .abh-taste-actions')).toBeVisible();
     await expect(shelf.locator('.abh-shelf-pick.is-picks-prev:not(.abh-shelf-picks-ghost) > .abh-taste-actions')).toBeHidden();
+  });
+
+  test('home Picks action buttons drop the film from the carousel', async ({ page }) => {
+    wp('library-seed', { ABH_QUEUED: 1 });
+    await signIn(page, MEMBER);
+    await page.goto('/');
+    const shelf = homeShelf(page);
+    await expect(shelf).toHaveClass(/is-picks/);
+    const now = shelf.locator('.abh-shelf-pick.is-picks-now');
+    const nowName = await now.locator('.abh-shelf-box').getAttribute('aria-label');
+    expect(nowName).toBeTruthy();
+    await now.locator('.abh-taste-someday').click();
+    await expect.poll(async () =>
+      shelf.locator('.abh-shelf-pick:not(.abh-shelf-picks-ghost) .abh-shelf-box').evaluateAll(
+        (els, name) => els.some((el) => el.getAttribute('aria-label') === name),
+        nowName
+      )
+    ).toBe(false);
   });
 
   test('home Picks does not show the same film twice in the window', async ({ page }) => {
