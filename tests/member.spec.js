@@ -1665,6 +1665,52 @@ test.describe('member', () => {
     expect(box.height).toBeLessThan(40);
   });
 
+  test('Next Up shows catalog streaming and disc lines when the tape is not on my services', async ({ page }) => {
+    const seeded = wp('shelf-catalog-seed');
+    if (seeded.error) {
+      throw new Error(seeded.error);
+    }
+    expect(String(seeded.mine_html || '')).toMatch(/Streaming in/);
+    expect(String(seeded.mine_html || '')).toMatch(/Available on/);
+
+    await signIn(page, MEMBER);
+    await page.goto('/');
+    await openNextUpModal(page);
+    const tape = page.locator(`#abh-nextup-modal .abh-shelf-box[data-tmdb="${seeded.tmdb}"]`);
+    await expect(tape).toBeVisible();
+    await expect(tape.locator('.abh-nextup-mine')).toHaveClass(/is-off/);
+    await expect(tape.locator('.abh-nextup-mine-chips-label').first()).toContainText(
+      new RegExp(`Streaming in ${seeded.home_name}`)
+    );
+    await expect(tape.locator(`.abh-shelf-mine [data-svc="${seeded.svc}"]`)).toBeVisible();
+    await expect(tape.locator('.abh-nextup-mine-media')).toContainText(/Available on/);
+    await expect(tape.locator('.abh-nextup-mine-media')).toContainText(/Blu-ray/);
+    await expect(tape.locator('.abh-nextup-mine-label')).toHaveCount(0);
+  });
+
+  test('phone Someday viewing and sort menus open as compact summaries', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await signIn(page, MEMBER);
+    await page.goto('/library/?unwatched=1&sort=recent');
+    const availMenu = page.locator('.library-avail-switch details.library-avail-menu');
+    const sortMenu = page.locator('.library-sort details.library-sort-menu');
+    await expect(availMenu).toBeVisible();
+    await expect(sortMenu).toBeVisible();
+    await expect(availMenu.locator('> summary')).toHaveText('Streams here');
+    await expect(availMenu).toHaveJSProperty('open', false);
+    await expect(page.locator('.library-avail-switch a.library-avail-main').first()).toBeHidden();
+    await revealLibraryAvail(page);
+    await expect(availMenu).toHaveJSProperty('open', true);
+    await expect(page.getByRole('link', { name: 'Streams here', exact: true })).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Streams abroad', exact: true })).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Physical media', exact: true })).toBeVisible();
+    await page.locator('body').click({ position: { x: 8, y: 8 } });
+    await expect(availMenu).toHaveJSProperty('open', false);
+    await revealLibrarySort(page);
+    await expect(sortMenu).toHaveJSProperty('open', true);
+    await expect(page.locator('.library-sort a.library-sort-opt').first()).toBeVisible();
+  });
+
   test('Someday tiles chip a saved store when the film is rent-only there', async ({ page }) => {
     const seeded = wp('mine-rent-chip');
     if (seeded.error) {
@@ -2633,6 +2679,8 @@ test.describe('member', () => {
         tmdbFills.push(req.url());
       }
     });
+    const dock = page.locator('#abh-nextup-dock');
+    const dockBefore = await dock.locator('.abh-nextup-dock-posters img').count();
     const started = Date.now();
     await clickHomePickAction(pick, 'Next Up');
     await expect(shelf.locator('.abh-shelf-pick.is-picks-now .abh-shelf-box')).not.toHaveAttribute('aria-label', queuedName);
@@ -2640,6 +2688,10 @@ test.describe('member', () => {
     expect(tmdbFills).toEqual([]);
     await expect(shelf).toHaveClass(/is-picks/);
     await expect(shelf.locator('.abh-shelf-add-nextup')).toHaveCount(0);
+    // nextup_html from the save paints the dock in place; no reload required.
+    await expect
+      .poll(async () => dock.locator('.abh-nextup-dock-posters img').count())
+      .toBeGreaterThan(dockBefore);
     await openNextUpModal(page);
     await expect(page.locator('#abh-nextup-modal .abh-shelf-box[data-tmdb="' + queuedTmdb + '"]')).toBeVisible({ timeout: 5_000 });
     await page.keyboard.press('Escape');

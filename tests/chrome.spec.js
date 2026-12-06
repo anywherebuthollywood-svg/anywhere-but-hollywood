@@ -91,6 +91,28 @@ test.describe('header chrome as a guest', { tag: '@anonymous' }, () => {
     await expectLibraryNav(page, 'login');
   });
 
+  test('guest Conjure opens a faded locked cloud', async ({ page }) => {
+    await page.goto('/');
+    const dock = page.locator('#abh-conjure-dock');
+    await expect(dock).toBeVisible();
+    await expect(dock).toHaveClass(/is-ready/);
+    await expect(dock.locator('.abh-conjure-dock-open')).not.toHaveClass(/abh-login-gate/);
+    await dock.locator('.abh-conjure-dock-open').click();
+    const modal = page.locator('#abh-conjure-modal');
+    await expect(modal).toBeVisible();
+    await expect(page.locator('#abh-login-prompt')).toBeHidden();
+    await expect(modal.locator('.abh-conjure')).toHaveClass(/is-locked/);
+    await expect(modal.locator('.abh-conjure-btn')).toBeDisabled();
+    await expect(modal.locator('.abh-conjure-locked-preview')).toBeVisible();
+    expect(await modal.locator('.abh-conjure-locked-preview .abh-conjure-pill').count()).toBeGreaterThan(7);
+    const opacity = await modal.locator('.abh-conjure-locked-preview').evaluate((el) => getComputedStyle(el).opacity);
+    expect(parseFloat(opacity)).toBeLessThan(0.75);
+    await expect(modal.locator('.abh-conjure-locked-note')).toBeVisible();
+    await expect(modal.getByText('Add at least ten movies to your Someday Stack to unlock Conjure.')).toBeVisible();
+    await modal.locator('.abh-conjure-modal-close').click({ force: true });
+    await expect(modal).toBeHidden();
+  });
+
   test('the tracked Additional CSS is the stylesheet source', async ({ page }) => {
     await page.goto('/');
     const href = await page.locator('link#abh-custom-css').getAttribute('href');

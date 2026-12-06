@@ -93,4 +93,40 @@ test.describe('movie page also-lines', () => {
       await context.close();
     }
   });
+
+  test('guests still see also-lines when social also is on', async ({ browser }, testInfo) => {
+    const seeded = wp('also-seed');
+    if (seeded.error) {
+      throw new Error(seeded.error);
+    }
+    const context = await newAbhContext(browser, testInfo);
+    const page = await context.newPage();
+    try {
+      await page.goto(new URL(seeded.url).pathname);
+      const also = page.locator('.abh-also');
+      await expect(also).toBeVisible();
+      await expect(also.locator('.abh-also-searched')).toContainText(`${seeded.who} also searched for`);
+      await expect(also.locator('.abh-also-loved')).toContainText(`${seeded.who} also loved`);
+    } finally {
+      await context.close();
+    }
+  });
+
+  test('also-lines omit the signed-in viewer', async ({ browser }, testInfo) => {
+    const seeded = wp('also-seed');
+    if (seeded.error) {
+      throw new Error(seeded.error);
+    }
+    const context = await newAbhContext(browser, testInfo);
+    const page = await context.newPage();
+    try {
+      await signIn(page, 'abhplay2');
+      await page.goto(new URL(seeded.url).pathname);
+      // Other members can still fill the block; the viewer never appears in it.
+      await expect(page.getByText(`${seeded.who} also`, { exact: false })).toHaveCount(0);
+      await expect(page.locator('.abh-also-who', { hasText: seeded.who })).toHaveCount(0);
+    } finally {
+      await context.close();
+    }
+  });
 });

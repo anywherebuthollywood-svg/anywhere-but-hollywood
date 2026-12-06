@@ -1303,6 +1303,140 @@ if ( $action === 'shelf-mine-seed' ) {
 	return;
 }
 
+if ( $action === 'shelf-catalog-seed' ) {
+	global $wpdb;
+	$login   = abh_test_env_text( 'ABH_TEST_LOGIN', 'abhplay1' );
+	$user_id = abh_test_member_by_login( $login );
+	if ( $user_id < 1 ) {
+		echo "\nABH_JSON:" . wp_json_encode( array( 'error' => 'No member ' . $login ) ) . "\n";
+		return;
+	}
+	if ( ! function_exists( 'abh_library_save' ) || ! function_exists( 'abh_offers_table' ) || ! function_exists( 'abh_offers_table_ready' ) || ! abh_offers_table_ready() ) {
+		echo "\nABH_JSON:" . wp_json_encode( array( 'error' => 'Library or offers table is unavailable.' ) ) . "\n";
+		return;
+	}
+	$row = null;
+	foreach ( abh_test_movie_rows( 24 ) as $candidate ) {
+		$row = $candidate;
+		break;
+	}
+	if ( ! $row ) {
+		echo "\nABH_JSON:" . wp_json_encode( array( 'error' => 'No catalog film.' ) ) . "\n";
+		return;
+	}
+	$tmdb     = preg_replace( '/[^0-9]/', '', (string) $row->post_name );
+	$movie_id = (int) $row->ID;
+	if ( $tmdb === '' || $movie_id < 1 ) {
+		echo "\nABH_JSON:" . wp_json_encode( array( 'error' => 'Catalog film has no TMDB id.' ) ) . "\n";
+		return;
+	}
+	$saved = abh_library_save(
+		$user_id,
+		array(
+			'tmdb_id'       => $tmdb,
+			'movie_post_id' => $movie_id,
+			'watched'       => null,
+			'queued'        => 1,
+		)
+	);
+	if ( is_wp_error( $saved ) ) {
+		echo "\nABH_JSON:" . wp_json_encode( array( 'error' => $saved->get_error_message() ) ) . "\n";
+		return;
+	}
+	// Clear member services so the tape uses catalog avail lines, not "On your services".
+	if ( function_exists( 'abh_member_stream_svc_save' ) ) {
+		abh_member_stream_svc_save( $user_id, array() );
+	} else {
+		delete_user_meta( $user_id, 'abh_stream_svcs' );
+	}
+	$country = function_exists( 'abh_visitor_country' ) ? strtoupper( (string) abh_visitor_country() ) : 'US';
+	if ( strlen( $country ) !== 2 ) {
+		$country = 'US';
+	}
+	$svc      = 8;
+	$svc_name = 'Netflix';
+	$svc_logo = '/t2yhUYKgRraW1tyBRYHTT6nKSQ8.png';
+	$known    = function_exists( 'abh_providers_known_ids' ) ? abh_providers_known_ids() : array();
+	if ( $known && ! isset( $known[ $svc ] ) ) {
+		$ids = array_keys( $known );
+		$svc = isset( $ids[0] ) ? (int) $ids[0] : 0;
+	}
+	if ( $svc > 0 && function_exists( 'abh_providers_by_ids' ) ) {
+		$meta = abh_providers_by_ids( array( $svc ) );
+		if ( ! empty( $meta[ $svc ]['provider_name'] ) ) {
+			$svc_name = (string) $meta[ $svc ]['provider_name'];
+		}
+		if ( ! empty( $meta[ $svc ]['logo_path'] ) ) {
+			$svc_logo = (string) $meta[ $svc ]['logo_path'];
+		}
+	}
+	if ( $svc < 1 ) {
+		echo "\nABH_JSON:" . wp_json_encode( array( 'error' => 'No streaming provider ids.' ) ) . "\n";
+		return;
+	}
+	$now   = current_time( 'mysql' );
+	$table = abh_offers_table();
+	$ok    = $wpdb->query(
+		$wpdb->prepare(
+			"INSERT INTO {$table} (tmdb_id, country, offer_type, provider_id, provider_name, logo_path, justwatch_link, source, first_seen, last_seen, gone)
+			VALUES (%s, %s, 'flatrate', %d, %s, %s, '', 'tmdb', %s, %s, 0)
+			ON DUPLICATE KEY UPDATE gone = 0, last_seen = VALUES(last_seen), provider_name = VALUES(provider_name), logo_path = VALUES(logo_path), source = VALUES(source)",
+			$tmdb,
+			$country,
+			$svc,
+			$svc_name,
+			ltrim( $svc_logo, '/' ),
+			$now,
+			$now
+		)
+	);
+	if ( false === $ok ) {
+		echo "\nABH_JSON:" . wp_json_encode( array( 'error' => 'Could not write a catalog offer.' ) ) . "\n";
+		return;
+	}
+	$disc = 0;
+	if ( function_exists( 'abh_add_edition' ) ) {
+		$disc = (int) abh_add_edition(
+			$movie_id,
+			array(
+				'format'  => 'blu-ray',
+				'country' => 'US',
+				'region'  => 'A',
+				'label'   => 'Playwright Next Up Disc',
+				'year'    => '2012',
+				'discs'   => '1',
+			),
+			array(
+				'source' => 'staff',
+				'author' => 1,
+			)
+		);
+	}
+	$home_name = 'United States';
+	if ( function_exists( 'abh_justwatch_view' ) ) {
+		$view = abh_justwatch_view( $tmdb, '', '', '', false );
+		if ( ! empty( $view['home_name'] ) ) {
+			$home_name = trim( (string) $view['home_name'] );
+		}
+	}
+	$mine = function_exists( 'abh_nextup_mine_html' )
+		? abh_nextup_mine_html( $movie_id, $tmdb, array(), false, '' )
+		: '';
+	echo "\nABH_JSON:" . wp_json_encode(
+		array(
+			'ok'        => true,
+			'tmdb'      => $tmdb,
+			'movie'     => $movie_id,
+			'svc'       => $svc,
+			'svc_name'  => $svc_name,
+			'home_name' => $home_name,
+			'disc'      => $disc,
+			'mine_html' => $mine,
+		)
+	) . "\n";
+	return;
+}
+
 if ( $action === 'mine-rent-chip' ) {
 	global $wpdb;
 	$login   = abh_test_env_text( 'ABH_TEST_LOGIN', 'abhplay1' );

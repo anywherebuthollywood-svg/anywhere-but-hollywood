@@ -15,6 +15,16 @@ test('the about page loads', { tag: '@anonymous' }, async ({ page }) => {
   await expect(page.getByRole('heading', { name: 'About', level: 1 })).toBeVisible();
 });
 
+test('about page explains membership and shows guest previews', { tag: '@anonymous' }, async ({ page }) => {
+  await page.goto('/about/');
+  const about = page.locator('article.abh-about');
+  await expect(about).toBeVisible();
+  await expect(about.locator('h1.abh-about-title')).toHaveText('Unusual Movies for Unusual People');
+  await expect(about.getByRole('heading', { name: 'What members get' })).toBeVisible();
+  await expect(about.getByRole('link', { name: 'Join free' })).toHaveAttribute('href', /\/register\/?/);
+  await expect(about.locator('.abh-guest-preview').first()).toBeVisible();
+});
+
 test('movie pages have share buttons', { tag: '@anonymous' }, async ({ page }) => {
   await openFirstWriteup(page);
   const share = page.locator('.abh-movie-share');
