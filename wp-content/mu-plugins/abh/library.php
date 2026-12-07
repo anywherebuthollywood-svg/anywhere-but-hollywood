@@ -3013,7 +3013,8 @@ function abh_library_conjure_markup( $stack_count = 0, $args = array() ) {
 	$html .= '<span class="abh-conjure-lede-count">' . esc_html( number_format_i18n( $stack_count ) ) . '</span> ';
 	$html .= '<span class="abh-conjure-lede-noun">' . esc_html( $stack_count === 1 ? __( 'movie', 'abh' ) : __( 'movies', 'abh' ) ) . '</span> ';
 	$html .= esc_html__( 'you saved to your', 'abh' ) . ' ';
-	$html .= '<a href="' . esc_url( $someday_url ) . '">' . esc_html__( 'Someday Stack', 'abh' ) . '</a>.';
+	$html .= '<a href="' . esc_url( $someday_url ) . '">' . esc_html__( 'Someday Stack', 'abh' ) . '</a>';
+	$html .= '<span class="abh-conjure-lede-seen">' . esc_html__( ', plus films you\'ve already seen', 'abh' ) . '</span>.';
 	$html .= '</p>';
 	$html .= '<div class="abh-conjure-results"></div>';
 	$html .= '</section>';
@@ -6491,8 +6492,8 @@ add_action(
 		$css .= '.abh-conjure-spark.is-star{width:9px;height:9px;margin:-4px 0 0 -4px;border-radius:0;background:transparent;box-shadow:none;clip-path:polygon(50% 0,62% 38%,100% 50%,62% 62%,50% 100%,38% 62%,0 50%,38% 38%);background:#F4EFE2;}';
 		$css .= '.abh-conjure.is-casting .abh-conjure-pill{animation:abh-pill-vanish .55s ease forwards;}';
 		$css .= '.abh-conjure.is-revealed .abh-conjure-filters{display:none;}';
-		$css .= '.abh-conjure.is-revealed .abh-conjure-cloud{min-height:92px;margin:0 0 8px;}';
-		$css .= '.abh-conjure.is-revealed .abh-conjure-orbit{position:relative;min-height:92px;height:92px!important;width:100%!important;overflow:visible;padding-top:0;margin-bottom:0;z-index:5;float:none;pointer-events:none;}';
+		$css .= '.abh-conjure.is-revealed .abh-conjure-cloud{min-height:92px;margin:0 0 calc(-92px / 3 - 12px);}';
+		$css .= '.abh-conjure.is-revealed .abh-conjure-orbit{position:relative;min-height:92px;height:92px!important;width:100%!important;overflow:visible;padding-top:0;margin-bottom:0;z-index:9;float:none;pointer-events:none;}';
 		$css .= '.abh-conjure.is-revealed .abh-conjure-hub{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);display:flex;justify-content:center;width:auto;margin:0;float:none;z-index:5;pointer-events:auto;}';
 		$css .= '.abh-conjure.is-revealed .abh-conjure-btn{float:none!important;margin:0;}';
 		$css .= '.abh-conjure.is-revealed .abh-conjure-sparkles{display:none;}';
@@ -6535,7 +6536,8 @@ add_action(
 		$css .= '.abh-conjure-results .movie-tile:hover .abh-library-tile-poster > a.abh-taste-avail,.abh-conjure-results .movie-tile:focus-within .abh-library-tile-poster > a.abh-taste-avail,.abh-conjure-results .movie-tile.is-poster-peek .abh-library-tile-poster > a.abh-taste-avail{opacity:1;visibility:visible;pointer-events:auto;}';
 		$css .= '.abh-conjure-results .abh-taste-listing-cue{position:absolute;top:8px;right:8px;z-index:12;display:none;align-items:center;justify-content:center;box-sizing:border-box;min-width:26px;height:26px;padding:0 6px 3px;border-radius:8px;background:rgba(11,22,32,.62);-webkit-backdrop-filter:blur(8px) saturate(1.15);backdrop-filter:blur(8px) saturate(1.15);box-shadow:0 4px 12px rgba(0,0,0,.35);}';
 		$css .= '.abh-conjure-results .movie-tile:hover .abh-taste-listing-cue,.abh-conjure-results .movie-tile:focus-within .abh-taste-listing-cue,.abh-conjure-results .movie-tile.is-poster-peek .abh-taste-listing-cue{display:flex;}';
-		$css .= '.abh-conjure-results .abh-library-tile-poster > .abh-taste-actions{position:absolute;left:8px;right:8px;bottom:10px;z-index:14;display:flex;align-items:center;justify-content:center;width:auto;max-width:none;margin:0;padding:4px 8px;border-radius:999px;background:rgba(11,22,32,.62);-webkit-backdrop-filter:blur(8px) saturate(1.15);backdrop-filter:blur(8px) saturate(1.15);box-shadow:0 6px 18px rgba(0,0,0,.4);translate:none;transform:none;opacity:1!important;visibility:visible!important;pointer-events:auto!important;}';
+		$css .= '.abh-conjure-results .abh-library-tile-poster{margin-bottom:54px;}';
+		$css .= '.abh-conjure-results .abh-library-tile-poster > .abh-taste-actions{position:absolute;top:100%;left:0;right:0;bottom:auto;z-index:14;display:flex;align-items:center;justify-content:center;box-sizing:border-box;width:100%;max-width:214px;margin:-8px auto 0;padding:4px 8px;border-radius:999px;background:rgba(11,22,32,.62);-webkit-backdrop-filter:blur(8px) saturate(1.15);backdrop-filter:blur(8px) saturate(1.15);box-shadow:0 6px 18px rgba(0,0,0,.4);translate:none;transform:none;opacity:1!important;visibility:visible!important;pointer-events:auto!important;}';
 		$css .= '.abh-conjure-results .movie-tile:hover .abh-library-tile-poster > .abh-taste-actions,.abh-conjure-results .movie-tile:focus-within .abh-library-tile-poster > .abh-taste-actions,.abh-conjure-results .movie-tile.is-poster-peek .abh-library-tile-poster > .abh-taste-actions{opacity:1;visibility:visible;pointer-events:auto!important;}';
 		$css .= '.abh-conjure-empty{font-size:.82rem;color:#6b8494;grid-column:1/-1;text-align:center;line-height:1.45;}';
 		$css .= '@media (max-width:720px){.abh-conjure-results{grid-template-columns:1fr;gap:20px;width:100%;}.abh-conjure-results .movie-tile{width:100%;max-width:none;}.abh-conjure-results .poster-link{border-radius:8px;}.abh-conjure-results .abh-library-tile-title{font-size:1rem;}.abh-conjure-results .abh-library-tile-year{font-size:.78rem;}}';
