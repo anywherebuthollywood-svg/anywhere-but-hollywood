@@ -710,10 +710,47 @@ function abh_movie_page_mine_markup( $tmdb ) {
 	if ( $key === '' || ! function_exists( 'abh_member_stream_offers_for_tmdbs' ) || ! function_exists( 'abh_member_stream_logos_markup' ) ) {
 		return '';
 	}
-	$map    = abh_member_stream_offers_for_tmdbs( array( $key ) );
-	$offers = ! empty( $map[ $key ] ) ? $map[ $key ] : array();
-	$chips  = $offers ? abh_member_stream_logos_markup( $offers ) : '';
-	if ( $chips === '' ) {
+	// Subscription, free and ad-supported matches are "on your services".
+	// Rent/buy-only matches (say Apple TV) are listed apart so a saved store
+	// never reads as part of a subscription.
+	$stream = abh_member_stream_offers_for_tmdbs( array( $key ), 0, array( 'types' => array( 'flatrate', 'free', 'ads' ) ) );
+	$rent   = abh_member_stream_offers_for_tmdbs( array( $key ), 0, array( 'types' => array( 'rent', 'buy' ) ) );
+	$offers = ! empty( $stream[ $key ] ) ? $stream[ $key ] : array();
+	$have   = array();
+	foreach ( $offers as $row ) {
+		$have[ isset( $row['id'] ) ? (int) $row['id'] : 0 ] = true;
+	}
+	$shop = array();
+	foreach ( ! empty( $rent[ $key ] ) ? $rent[ $key ] : array() as $row ) {
+		$rid = isset( $row['id'] ) ? (int) $row['id'] : 0;
+		if ( $rid > 0 && ! isset( $have[ $rid ] ) ) {
+			$shop[] = $row;
+		}
+	}
+	$chips      = $offers ? abh_member_stream_logos_markup( $offers ) : '';
+	$shop_chips = $shop
+		? abh_member_stream_logos_markup(
+			$shop,
+			array(
+				'linked' => false,
+				'tip'    => /* translators: %s: service name */ __( 'Rent or buy on %s', 'abh' ),
+			)
+		)
+		: '';
+	$shop_label = __( 'Rent or buy:', 'abh' );
+	$row_html   = static function ( $label, $chip_html ) {
+		return '<div class="movie-page-hero-mine-row"><p class="movie-page-hero-mine-label">' . esc_html( $label ) . '</p>' . $chip_html . '</div>';
+	};
+	$names_of   = static function ( $rows ) {
+		$names = array();
+		foreach ( $rows as $row ) {
+			if ( ! empty( $row['name'] ) ) {
+				$names[] = (string) $row['name'];
+			}
+		}
+		return function_exists( 'abh_member_stream_list_phrase' ) ? abh_member_stream_list_phrase( $names ) : implode( ', ', $names );
+	};
+	if ( $chips === '' && $shop_chips === '' ) {
 		$note  = '<p class="movie-page-hero-mine-note">';
 		$note .= esc_html__( 'Not streaming on', 'abh' ) . ' ';
 		$note .= '<a href="' . esc_url( $services_url ) . '">' . esc_html__( 'your services', 'abh' ) . '</a>';
@@ -721,18 +758,28 @@ function abh_movie_page_mine_markup( $tmdb ) {
 		$note .= '</p>';
 		return '<div class="movie-page-hero-mine is-off">' . $note . '</div>';
 	}
-	$names = array();
-	foreach ( $offers as $row ) {
-		if ( ! empty( $row['name'] ) ) {
-			$names[] = (string) $row['name'];
-		}
+	if ( $chips === '' ) {
+		$note  = '<p class="movie-page-hero-mine-note">';
+		$note .= esc_html__( 'Not streaming on', 'abh' ) . ' ';
+		$note .= '<a href="' . esc_url( $services_url ) . '">' . esc_html__( 'your services', 'abh' ) . '</a>';
+		$note .= '.';
+		$note .= '</p>';
+		$phrase = $names_of( $shop );
+		$aria   = $shop_label . ( $phrase !== '' ? ' ' . $phrase : '' );
+		return '<div class="movie-page-hero-mine is-off has-shop" role="group" aria-label="' . esc_attr( $aria ) . '">' . $note . $row_html( $shop_label, $shop_chips ) . '</div>';
 	}
-	$phrase = function_exists( 'abh_member_stream_list_phrase' ) ? abh_member_stream_list_phrase( $names ) : implode( ', ', $names );
 	$label  = __( 'On your services:', 'abh' );
+	$phrase = $names_of( $offers );
 	$aria   = $phrase !== '' ? $label . ' ' . $phrase : $label;
-	$html   = '<div class="movie-page-hero-mine is-on" role="group" aria-label="' . esc_attr( $aria ) . '">';
-	$html  .= '<p class="movie-page-hero-mine-label">' . esc_html( $label ) . '</p>';
-	$html  .= $chips;
+	if ( $shop_chips !== '' ) {
+		$shop_phrase = $names_of( $shop );
+		$aria       .= '. ' . $shop_label . ( $shop_phrase !== '' ? ' ' . $shop_phrase : '' );
+	}
+	$html   = '<div class="movie-page-hero-mine is-on' . ( $shop_chips !== '' ? ' has-shop' : '' ) . '" role="group" aria-label="' . esc_attr( $aria ) . '">';
+	$html  .= $row_html( $label, $chips );
+	if ( $shop_chips !== '' ) {
+		$html .= $row_html( $shop_label, $shop_chips );
+	}
 	$html  .= '</div>';
 	return $html;
 }
@@ -1026,7 +1073,7 @@ function abh_movie_page_watch_markup() {
 	$title   = abh_movie_cf( 'movie_name' );
 	$year    = abh_movie_cf( 'release_year' );
 	$tmdb_id = function_exists( 'abh_movie_tmdb_id' ) ? abh_movie_tmdb_id() : '';
-	$watch   = function_exists( 'abh_justwatch_markup' ) ? abh_justwatch_markup( $tmdb_id, $title, $year, false, 'Streaming' ) : '';
+	$watch   = function_exists( 'abh_justwatch_markup' ) ? abh_justwatch_markup( $tmdb_id, $title, $year, false, 'Streaming options' ) : '';
 	if ( $watch === '' ) {
 		$watch = '<p class="abh-justwatch-empty abh-justwatch-empty--anywhere">No subscription, rental, or purchase options listed in any country right now.</p>';
 	}
@@ -1299,6 +1346,7 @@ body.single-movie .poster-hero img.poster-hero-blur,.poster-hero img.poster-hero
 .movie-page-picks a:hover .library-view-icon-mask,.movie-page-picks a:focus .library-view-icon-mask,.movie-page-picks a.is-current .library-view-icon-mask{background:#F4C15A}
 .movie-page-hero{display:grid!important;grid-template-columns:210px minmax(0,1fr);align-items:start;overflow:visible;border-radius:12px;background:#1b2a34}
 .movie-page-watch{margin:0 0 28px;width:100%}
+.movie-page-columns{padding-top:20px}
 .movie-page-watch .movie-page-avail{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,.9fr);column-gap:28px;row-gap:8px;align-items:start}
 .movie-page-watch .movie-page-avail > .abh-justwatch-title{grid-column:1/-1}
 .movie-page-watch .movie-page-avail-stream{min-width:0}
@@ -1316,7 +1364,8 @@ body.single-movie .poster-hero img.poster-hero-blur,.poster-hero img.poster-hero
 .movie-page-hero .movie-page-hero-director{color:#e2e8f0}
 .movie-page-hero .movie-page-hero-runtime,.movie-page-hero .movie-page-hero-genres,.movie-page-hero .movie-page-hero-meta-sep{color:#7a8f9e}
 .movie-page-hero-mine{margin:12px 0 0;max-width:100%}
-.movie-page-hero-mine.is-on{display:flex;flex-wrap:wrap;align-items:center;gap:8px 10px}
+.movie-page-hero-mine.is-on,.movie-page-hero-mine.is-off.has-shop{display:flex;flex-direction:column;align-items:flex-start;gap:8px}
+.movie-page-hero-mine-row{display:flex;flex-wrap:wrap;align-items:center;gap:8px 10px;max-width:100%}
 .movie-page-hero .movie-page-hero-mine-label,.movie-page-hero .movie-page-hero-mine-note{margin:0;color:#9aa8b3;font-size:.82rem;font-weight:600;line-height:1.35}
 .movie-page-hero .movie-page-hero-mine-note a{color:#F4C15A;font-weight:700;text-decoration:underline;text-underline-offset:2px}
 .movie-page-hero .movie-page-hero-mine-note a:hover,.movie-page-hero .movie-page-hero-mine-note a:focus{color:#FFE08A;outline:none}
@@ -1365,7 +1414,7 @@ html[data-abh-theme="dark"] h2.movie-page-hero-journal-title{color:#9aa8b3!impor
 .movie-page-hero-poster-frame{position:relative;width:210px;max-width:100%;overflow:visible}
 .abh-movie-frame-bump{display:block;position:absolute;left:50%;top:100%;width:var(--abh-movie-bump-w,162px);height:calc(var(--abh-movie-btn,48px) + 10px);margin:0;transform:translate(-50%,-1px);overflow:visible;pointer-events:none;z-index:7}
 .abh-movie-frame-bump-gap{fill:var(--abh-card,#1b2a34)}
-.movie-page-hero-journal-place{display:flex;flex-wrap:nowrap;align-items:center;justify-content:center;gap:0;margin:0 auto;padding:4px 10px 6px;width:max-content;max-width:100%;box-sizing:border-box;position:relative;left:auto;bottom:auto;z-index:8;overflow:visible;border:0;border-radius:0;background:transparent;-webkit-backdrop-filter:none;backdrop-filter:none;box-shadow:none;transform:none}
+.movie-page-hero-journal-place{display:flex;flex-wrap:nowrap;align-items:center;justify-content:center;gap:0;margin:-6px auto 0;padding:4px 10px 6px;width:max-content;max-width:100%;box-sizing:border-box;position:relative;left:auto;bottom:auto;z-index:8;overflow:visible;border:0;border-radius:0;background:transparent;-webkit-backdrop-filter:none;backdrop-filter:none;box-shadow:none;transform:none}
 .movie-page-hero-journal-shelf{margin:0;font-size:.88rem;line-height:1.3}
 .movie-page-hero-journal-shelf[hidden]{display:none!important}
 .movie-page-hero-journal-shelf-link{color:#F4C15A;font-weight:700;text-decoration:none}

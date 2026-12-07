@@ -1312,7 +1312,6 @@ html,body.abh-front-page{overflow-x:clip;}
 .abh-front-page .abh-home-pinboard,
 .abh-front-page .abh-front-featured,
 .abh-front-page .abh-featured-index{display:block!important;}
-.abh-front-page.home main .abh-shelf.is-home.is-picks{--abh-vhs-w:268px;--abh-vhs-h:402px;--abh-picks-top:12px;}
 .abh-home-recent-stack,
 .abh-home-recent-saw,
 .abh-home-services,

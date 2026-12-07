@@ -6543,9 +6543,9 @@ function abh_taste_style() {
 	$css    .= '.abh-shelf.is-picks .abh-shelf-pick > .abh-taste-actions{position:relative;left:auto;right:auto;top:auto;bottom:auto;z-index:30;isolation:isolate;display:flex!important;flex-direction:row;flex-wrap:nowrap;align-items:center;justify-content:center;gap:2px;width:100%;max-width:none;margin:-8px 0 0;box-sizing:border-box;opacity:0;visibility:hidden;pointer-events:none;}';
 	$css    .= '.abh-shelf.is-picks .abh-shelf-pick.is-picks-now > .abh-taste-actions{opacity:1!important;visibility:visible!important;pointer-events:auto!important;}';
 	$css    .= '.abh-shelf.is-picks .abh-shelf-pick:not(.is-picks-now) > .abh-taste-actions,.abh-shelf.is-picks .abh-shelf-pick:not(.is-picks-now) > .abh-taste-actions *{opacity:0!important;visibility:hidden!important;pointer-events:none!important;}';
-	$css    .= '.abh-shelf.is-picks .abh-shelf-pick > .abh-taste-actions .abh-icon-btn{width:var(--abh-picks-btn,36px)!important;height:var(--abh-picks-btn,36px)!important;min-width:0!important;flex:0 0 auto;pointer-events:none;}';
+	$css    .= '.abh-shelf.is-picks .abh-shelf-pick > .abh-taste-actions .abh-icon-btn{width:var(--abh-picks-btn,48px)!important;height:var(--abh-picks-btn,48px)!important;min-width:0!important;flex:0 0 auto;pointer-events:none;}';
 	$css    .= '.abh-shelf.is-picks .abh-shelf-pick > .abh-taste-actions .abh-icon-btn+.abh-icon-btn{margin-left:0;}';
-	$css    .= '.abh-shelf.is-picks .abh-shelf-pick > .abh-taste-actions .abh-icon-btn .abh-library-action-svg{width:26px!important;height:26px!important;flex-basis:26px!important;}';
+	$css    .= '.abh-shelf.is-picks .abh-shelf-pick > .abh-taste-actions .abh-icon-btn .abh-library-action-svg{width:calc(var(--abh-picks-btn,48px) * .73)!important;height:calc(var(--abh-picks-btn,48px) * .73)!important;flex-basis:calc(var(--abh-picks-btn,48px) * .73)!important;}';
 	$css    .= '.abh-shelf.is-picks .abh-shelf-pick.is-picks-now > .abh-taste-actions .abh-icon-btn{pointer-events:auto;}';
 	$css    .= '.abh-shelf.is-picks .abh-shelf-pick.is-picks-now > .abh-taste-actions .abh-icon-btn:focus-visible{background:transparent !important;color:#F4C15A !important;transform:scale(1.08);outline:none;}';
 	$css    .= '@media (hover:hover) and (pointer:fine){.abh-shelf.is-picks .abh-shelf-pick.is-picks-now > .abh-taste-actions .abh-icon-btn:hover,.abh-shelf.is-picks .abh-shelf-pick.is-picks-now > .abh-taste-actions .abh-icon-btn:active{background:transparent !important;color:#F4C15A !important;transform:scale(1.08);outline:none;}}';
@@ -7588,8 +7588,9 @@ add_action(
 #abh-picks-modal .abh-picks-modal-stage{flex:1 1 auto;min-height:0;display:flex;flex-direction:column;justify-content:center;overflow:visible;}
 #abh-picks-modal .abh-taste{margin:0;width:100%;}
 #abh-picks-modal .abh-shelf.is-picks{--abh-vhs-w:268px;--abh-vhs-h:402px;--abh-picks-top:12px;--abh-picks-btn:52px;--abh-picks-btn-gap:6px;--abh-picks-bump-pad-x:6px;--abh-picks-bump-pad:4px;width:100%;margin:0;padding:0;background:none;}
-#abh-picks-modal .abh-shelf.is-picks > .abh-library-loop-head{width:100%;max-width:100%;margin:0;padding:0 40px 10px 0;box-sizing:border-box;background:transparent;position:relative;z-index:2;}
+#abh-picks-modal .abh-shelf.is-picks > .abh-library-loop-head{width:calc(100% + 24px);max-width:none;margin:0 -12px;padding:0 52px 14px 14px;box-sizing:border-box;background:transparent;position:relative;z-index:2;}
 #abh-picks-modal .abh-shelf.is-picks > .abh-library-loop-head .abh-library-loop-nav{max-width:100%;}
+@media (max-width:720px){#abh-picks-modal .abh-shelf.is-picks > .abh-library-loop-head{width:100%;margin-left:0;margin-right:0;padding-left:0;padding-right:40px;}}
 #abh-picks-modal .abh-taste-head{display:none;}
 body.abh-picks-modal-open{overflow:hidden;}
 body.abh-picks-modal-open .abh-top-bar{position:relative;z-index:100100;}
@@ -8382,9 +8383,7 @@ body.abh-picks-modal-open .navigation-outer-wrapper{z-index:100100;}
   function loopHeadBox(head) {
     if (!head) return null;
     var hr = head.getBoundingClientRect();
-    var first = head.querySelector(".abh-library-loop-nav a, .abh-loop-nav-picks");
-    var left = first ? first.getBoundingClientRect().left : hr.left;
-    return { top: hr.top, left: left, width: hr.right - left };
+    return { top: hr.top, left: hr.left, width: hr.width };
   }
   function pinChrome() {
     var vw = document.documentElement.clientWidth || window.innerWidth;
@@ -8410,6 +8409,10 @@ body.abh-picks-modal-open .navigation-outer-wrapper{z-index:100100;}
       if (bar) bottom = Math.max(bottom, bar.getBoundingClientRect().bottom);
       if (nav) bottom = Math.max(bottom, nav.getBoundingClientRect().bottom);
       box = { top: bottom + 18, left: left, width: width };
+    }
+    if (primary && primary.id === "primary") {
+      var pr3 = primary.getBoundingClientRect();
+      box = { top: box.top, left: pr3.left + 12, width: pr3.width - 24 };
     }
     top = Math.max(0, Math.round(box.top));
     left = Math.max(0, Math.round(box.left));

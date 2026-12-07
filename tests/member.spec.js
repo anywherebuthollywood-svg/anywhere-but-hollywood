@@ -1726,7 +1726,7 @@ test.describe('member', () => {
     await expect(tile.locator('.abh-shelf-mine-name')).toContainText(/amazon/i);
   });
 
-  test('movie hero chips saved services that carry the film', async ({ page }) => {
+  test('movie hero lists rent or buy services apart from "on your services"', async ({ page }) => {
     const seeded = wp('mine-rent-chip');
     if (seeded.error) {
       throw new Error(seeded.error);
@@ -1737,13 +1737,15 @@ test.describe('member', () => {
     await page.goto(`/movie/${seeded.tmdb}/`);
     const mine = page.locator('.movie-page-hero-mine');
     await expect(mine).toBeVisible();
-    await expect(mine).toHaveClass(/is-on/);
-    await expect(mine).toHaveAttribute('aria-label', /on your services/i);
-    await expect(mine.locator('.movie-page-hero-mine-label')).toHaveText(/On your services:/);
+    // The seeded offer is rent-only, so it is not part of a subscription.
+    await expect(mine).toHaveClass(/is-off/);
+    await expect(mine).toHaveClass(/has-shop/);
+    await expect(mine).toHaveAttribute('aria-label', /rent or buy/i);
+    await expect(mine).not.toContainText(/On your services:/);
+    await expect(mine.locator('.movie-page-hero-mine-label')).toHaveText(/Rent or buy:/);
     const chip = mine.locator(`.abh-shelf-mine [data-svc="${seeded.svc}"]`);
     await expect(chip).toBeVisible();
-    await expect(chip).toHaveAttribute('href', /unwatched=1/);
-    await expect(chip).toHaveAttribute('href', /svc=/);
+    await expect(chip).toHaveAttribute('title', /rent or buy on/i);
     await expect(mine.locator('.abh-shelf-mine-name')).toContainText(/amazon/i);
   });
 

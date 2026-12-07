@@ -2402,9 +2402,9 @@ html[data-abh-theme="dark"] .abh-shelf > h2.abh-front-section-label{
   color:#F4C15A!important;
   background:transparent;
 }
-.abh-shelf.is-picks{--abh-vhs-w:240px;--abh-vhs-h:360px;--abh-vhs-d:0px;--abh-picks-top:12px;--abh-picks-btn:36px;--abh-picks-bump-pad:4px;--abh-picks-pair-pull:0px;--abh-picks-side-scale:.75;--abh-picks-side-x:.8;--abh-picks-far-scale:.58;--abh-picks-far-x:1.26;}
+.abh-shelf.is-picks{--abh-vhs-w:240px;--abh-vhs-h:360px;--abh-vhs-d:0px;--abh-picks-top:12px;--abh-picks-btn:48px;--abh-picks-bump-pad:4px;--abh-picks-pair-pull:0px;--abh-picks-side-scale:.75;--abh-picks-side-x:.8;--abh-picks-far-scale:.58;--abh-picks-far-x:1.26;}
 :is(.home, .abh-picks-page) main .abh-shelf.is-home.is-picks,
-#abh-picks-modal .abh-shelf.is-home.is-picks{--abh-vhs-w:268px;--abh-vhs-h:402px;--abh-picks-top:12px;--abh-picks-btn:36px;--abh-picks-btn-gap:2px;--abh-picks-bump-pad-x:7px;--abh-picks-bump-pad:4px;--abh-picks-bump-w:calc(var(--abh-picks-btn) * 4 + var(--abh-picks-btn-gap) * 3 + var(--abh-picks-bump-pad-x) * 2);}
+#abh-picks-modal .abh-shelf.is-home.is-picks{--abh-vhs-w:268px;--abh-vhs-h:402px;--abh-picks-top:12px;--abh-picks-btn:48px;--abh-picks-btn-gap:2px;--abh-picks-bump-pad-x:7px;--abh-picks-bump-pad:4px;--abh-picks-bump-w:calc(var(--abh-picks-btn) * 4 + var(--abh-picks-btn-gap) * 3 + var(--abh-picks-bump-pad-x) * 2);}
 #primary .abh-shelf.is-home.is-picks > .abh-library-loop-head{margin-bottom:0;}
 .abh-shelf.is-picks .abh-shelf-stage,.abh-shelf.is-picks .abh-shelf-row,.abh-shelf.is-picks .abh-shelf-pick,.abh-shelf.is-picks .abh-shelf-box{perspective:none;transform-style:flat;}
 .abh-shelf-pick{position:relative;display:flex;flex-direction:column;align-items:center;flex:0 0 var(--abh-vhs-w);width:var(--abh-vhs-w);height:auto!important;min-width:0;z-index:1;padding:0;overflow:visible!important;}
@@ -2682,7 +2682,7 @@ html[data-abh-theme="dark"] .abh-shelf > h2.abh-front-section-label{
 	background:transparent !important;
 	color:#FFE08A !important;
 }
-.abh-shelf.is-picks .abh-shelf-pick > .abh-taste-actions .abh-icon-btn .abh-library-action-svg{width:26px;height:26px;flex:0 0 26px;pointer-events:none;filter:drop-shadow(0 1px 2px rgba(0,0,0,.65));}
+.abh-shelf.is-picks .abh-shelf-pick > .abh-taste-actions .abh-icon-btn .abh-library-action-svg{width:calc(var(--abh-picks-btn,48px) * .73);height:calc(var(--abh-picks-btn,48px) * .73);flex:0 0 calc(var(--abh-picks-btn,48px) * .73);pointer-events:none;filter:drop-shadow(0 1px 2px rgba(0,0,0,.65));}
 .abh-shelf.is-picks .abh-shelf-pick > .abh-taste-actions .abh-icon-btn+.abh-icon-btn{margin-left:0}
 @media (max-width:900px){
 .abh-shelf.is-picks .abh-shelf-pick > .abh-taste-actions{gap:0;padding:2px 4px;}
@@ -5345,7 +5345,31 @@ function abh_nextup_chips_block( $label, $offers, $args = array() ) {
 	return $html;
 }
 
-function abh_nextup_mine_html( $movie_id, $tmdb, $mine_row, $has_svcs, $services_url ) {
+/**
+ * Rent or buy rows: the member's own rent/buy-only services first, then the
+ * storefront rows, one per provider. Anything already shown as streaming is
+ * left out.
+ */
+function abh_nextup_rent_rows( $mine_rent_row, $shop_rows, $exclude_ids ) {
+	$out  = array();
+	$seen = array();
+	foreach ( (array) $exclude_ids as $id => $_flag ) {
+		$seen[ (int) $id ] = true;
+	}
+	foreach ( array_merge( (array) $mine_rent_row, (array) $shop_rows ) as $row ) {
+		$id = isset( $row['id'] ) ? (int) $row['id'] : 0;
+		if ( $id > 0 ) {
+			if ( isset( $seen[ $id ] ) ) {
+				continue;
+			}
+			$seen[ $id ] = true;
+		}
+		$out[] = $row;
+	}
+	return $out;
+}
+
+function abh_nextup_mine_html( $movie_id, $tmdb, $mine_row, $has_svcs, $services_url, $mine_rent_row = array() ) {
 	$tmdb = preg_replace( '/[^0-9]/', '', (string) $tmdb );
 	$view = array();
 	if ( $tmdb !== '' && $tmdb !== '0' && function_exists( 'abh_justwatch_view' ) ) {
@@ -5386,14 +5410,7 @@ function abh_nextup_mine_html( $movie_id, $tmdb, $mine_row, $has_svcs, $services
 				$mine_ids[ $id ] = true;
 			}
 		}
-		$more_shop = array();
-		foreach ( $shop_rows as $row ) {
-			$id = isset( $row['id'] ) ? (int) $row['id'] : 0;
-			if ( $id > 0 && isset( $mine_ids[ $id ] ) ) {
-				continue;
-			}
-			$more_shop[] = $row;
-		}
+		$more_shop = abh_nextup_rent_rows( $mine_rent_row, $shop_rows, $mine_ids );
 		if ( $more_shop ) {
 			$chip_html .= abh_nextup_chips_block(
 				__( 'Rent or buy:', 'abh' ),
@@ -5409,10 +5426,11 @@ function abh_nextup_mine_html( $movie_id, $tmdb, $mine_row, $has_svcs, $services
 				$chip_args
 			);
 		}
-		if ( $shop_rows ) {
+		$rent_rows = abh_nextup_rent_rows( $mine_rent_row, $shop_rows, array() );
+		if ( $rent_rows ) {
 			$chip_html .= abh_nextup_chips_block(
 				__( 'Rent or buy:', 'abh' ),
-				$shop_rows,
+				$rent_rows,
 				$chip_args
 			);
 		}
@@ -5977,6 +5995,7 @@ function abh_shelf_boxes_html( $items, $mode = 'queue', $pick_at = null ) {
 	$pick_prev2 = $pick_at > 1 ? $pick_at - 2 : -1;
 	$pick_next2 = ( $pick_at + 2 < $pick_n ) ? $pick_at + 2 : -1;
 	$mine_map     = array();
+	$mine_rent_map = array();
 	$has_svcs     = ! $picks && function_exists( 'abh_member_stream_svc_ids' ) && (bool) abh_member_stream_svc_ids();
 	$services_url = function_exists( 'abh_library_services_url' ) ? abh_library_services_url() : home_url( '/library/?services=1' );
 	if ( ! $picks && function_exists( 'abh_member_stream_offers_for_tmdbs' ) ) {
@@ -5991,7 +6010,12 @@ function abh_shelf_boxes_html( $items, $mode = 'queue', $pick_at = null ) {
 			$mine_map = abh_member_stream_offers_for_tmdbs(
 				$mine_keys,
 				get_current_user_id(),
-				array( 'any_source' => true )
+				array( 'any_source' => true, 'types' => array( 'flatrate', 'free', 'ads' ) )
+			);
+			$mine_rent_map = abh_member_stream_offers_for_tmdbs(
+				$mine_keys,
+				get_current_user_id(),
+				array( 'any_source' => true, 'types' => array( 'rent', 'buy' ) )
 			);
 		}
 	}
@@ -6098,6 +6122,7 @@ function abh_shelf_boxes_html( $items, $mode = 'queue', $pick_at = null ) {
 		$box_tag    = 'span';
 		$tmdb_key   = preg_replace( '/[^0-9]/', '', (string) $tmdb );
 		$mine_row   = ( ! $picks && $tmdb_key !== '' && isset( $mine_map[ $tmdb_key ] ) ) ? $mine_map[ $tmdb_key ] : array();
+		$mine_rent_row = ( ! $picks && $tmdb_key !== '' && isset( $mine_rent_map[ $tmdb_key ] ) ) ? $mine_rent_map[ $tmdb_key ] : array();
 		$mine_html  = ( $mine_row && function_exists( 'abh_member_stream_logos_markup' ) )
 			? abh_member_stream_logos_markup(
 				$mine_row,
@@ -6114,7 +6139,7 @@ function abh_shelf_boxes_html( $items, $mode = 'queue', $pick_at = null ) {
 				$post = (int) abh_movie_post_id_from_tmdb( $tmdb_key );
 			}
 			$mine_html = function_exists( 'abh_nextup_mine_html' )
-				? abh_nextup_mine_html( $post, $tmdb_key, $mine_row, $has_svcs, $services_url )
+				? abh_nextup_mine_html( $post, $tmdb_key, $mine_row, $has_svcs, $services_url, $mine_rent_row )
 				: '';
 		}
 		$aria       = $title;
