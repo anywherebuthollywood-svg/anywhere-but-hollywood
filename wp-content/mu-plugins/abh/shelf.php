@@ -47,6 +47,9 @@ function abh_shelf_collect_items() {
 	if ( ! is_user_logged_in() || ! function_exists( 'abh_library_query' ) ) {
 		return array();
 	}
+	if ( function_exists( 'abh_library_heal_picks_queue_origin' ) ) {
+		abh_library_heal_picks_queue_origin( get_current_user_id() );
+	}
 	$result = abh_library_query(
 		array(
 			'user_id'  => get_current_user_id(),
@@ -556,6 +559,148 @@ function abh_home_picks_place( $user_id, $item, $index = 0 ) {
 		$slots[ $index ] = $item;
 	}
 	abh_home_picks_write( $user_id, $slots );
+}
+
+/**
+ * Put a film back into the home Picks row as the front selection.
+ *
+ * Drops any prior copy, inserts at the open cursor, and points the cursor at
+ * that slot so the carousel snaps to it as is-picks-now.
+ *
+ * @param int   $user_id Member id.
+ * @param array $item    Pick payload (title/poster/ids).
+ * @return array{items:array,cursor:int,item:array}|null
+ */
+function abh_home_picks_bring_front( $user_id, $item ) {
+	$user_id = (int) $user_id;
+	if ( $user_id < 1 || ! is_array( $item ) ) {
+		return null;
+	}
+	list( $post, $tmdb ) = abh_home_picks_ids( $item );
+	if ( $post < 1 && $tmdb === '' ) {
+		return null;
+	}
+	if ( $post > 0 ) {
+		if ( empty( $item['id'] ) ) {
+			$item['id'] = $post;
+		}
+		if ( empty( $item['movie_post_id'] ) ) {
+			$item['movie_post_id'] = $post;
+		}
+	}
+	$state = abh_home_picks_state( $user_id );
+	$out   = abh_home_picks_omit( $state['items'], $state['cursor'], $post, $tmdb, null, null, true );
+	$slots = array_values( $out['items'] );
+	$n     = count( $slots );
+	$cursor = abh_home_picks_cursor_open( $n + 1, (int) $out['cursor'] );
+	if ( $cursor > $n ) {
+		$cursor = $n;
+	}
+	if ( $cursor < 0 ) {
+		$cursor = 0;
+	}
+	array_splice( $slots, $cursor, 0, array( $item ) );
+	abh_home_picks_write( $user_id, $slots, $cursor );
+	return array(
+		'items'  => $slots,
+		'cursor' => $cursor,
+		'item'   => $item,
+	);
+}
+
+/**
+ * Build a home-picks payload from a library row that is leaving for Picks.
+ *
+ * @param array $row Library row (enriched or raw).
+ * @return array|null
+ */
+function abh_shelf_picks_item_from_library_row( $row ) {
+	if ( ! is_array( $row ) ) {
+		return null;
+	}
+	if ( function_exists( 'abh_library_enrich' ) ) {
+		$enriched = abh_library_enrich( $row );
+		if ( is_array( $enriched ) ) {
+			$row = $enriched;
+		}
+	}
+	$post = isset( $row['movie_post_id'] ) ? (int) $row['movie_post_id'] : 0;
+	$tmdb = isset( $row['tmdb_id'] ) ? (string) $row['tmdb_id'] : ( isset( $row['tmdb'] ) ? (string) $row['tmdb'] : '' );
+	if ( function_exists( 'abh_normalize_tmdb_id' ) ) {
+		$tmdb = (string) abh_normalize_tmdb_id( $tmdb );
+	} else {
+		$tmdb = (string) preg_replace( '/[^0-9]/', '', $tmdb );
+	}
+	if ( $post < 1 && $tmdb !== '' && function_exists( 'abh_library_resolve_movie_post_id' ) ) {
+		$post = (int) abh_library_resolve_movie_post_id( $tmdb );
+	}
+	$title  = isset( $row['title'] ) ? (string) $row['title'] : '';
+	$poster = isset( $row['poster'] ) ? (string) $row['poster'] : '';
+	$link   = isset( $row['permalink'] ) ? (string) $row['permalink'] : '';
+	if ( ( $title === '' || $poster === '' ) && $post > 0 && function_exists( 'abh_taste_item_payload' ) ) {
+		$from_post = abh_taste_item_payload( $post, 0, array() );
+		if ( is_array( $from_post ) && ! empty( $from_post['title'] ) && ! empty( $from_post['poster'] ) ) {
+			return abh_shelf_attach_reason(
+				abh_shelf_pick_payload(
+					$from_post,
+					$post,
+					$tmdb !== '' ? $tmdb : ( isset( $from_post['tmdb'] ) ? (string) $from_post['tmdb'] : '' ),
+					(string) $from_post['title'],
+					(string) $from_post['poster'],
+					isset( $from_post['url'] ) ? (string) $from_post['url'] : ( isset( $from_post['permalink'] ) ? (string) $from_post['permalink'] : $link )
+				)
+			);
+		}
+	}
+	if ( $title === '' || $poster === '' ) {
+		return null;
+	}
+	$have = array();
+	$item = abh_shelf_pick_try_payload(
+		array(
+			'id'            => $post,
+			'movie_post_id' => $post,
+			'tmdb'          => $tmdb,
+			'title'         => $title,
+			'year'          => isset( $row['year'] ) ? (string) $row['year'] : '',
+			'poster'        => $poster,
+			'url'           => $link,
+			'permalink'     => $link,
+		),
+		$have
+	);
+	return $item ? abh_shelf_attach_reason( $item ) : null;
+}
+
+/**
+ * Reinsert a put-back film into Picks and return client restore fields.
+ *
+ * Call after the library row is gone so omit/owned checks will not drop it.
+ *
+ * @param int   $user_id Member id.
+ * @param array $row     Library row snapshot (pre-delete is fine).
+ * @return array{html:string,cursor:int,movie_id:int,tmdb:string}|null
+ */
+function abh_shelf_picks_return_from_row( $user_id, $row ) {
+	$user_id = (int) $user_id;
+	$item    = abh_shelf_picks_item_from_library_row( $row );
+	if ( $user_id < 1 || ! $item ) {
+		return null;
+	}
+	$brought = abh_home_picks_bring_front( $user_id, $item );
+	if ( ! $brought ) {
+		return null;
+	}
+	list( $post, $tmdb ) = abh_home_picks_ids( $item );
+	$html = function_exists( 'abh_shelf_boxes_html' )
+		? abh_shelf_boxes_html( array( $item ), 'picks', 0 )
+		: '';
+	return array(
+		'html'     => $html,
+		'cursor'   => (int) $brought['cursor'],
+		'movie_id' => (int) $post,
+		'tmdb'     => (string) $tmdb,
+	);
 }
 
 function abh_shelf_picks_restore_items( $user_id ) {
@@ -2211,7 +2356,8 @@ a.abh-shelf-mine-chip:focus{
 	-webkit-backdrop-filter:blur(8px) saturate(1.15);
 	backdrop-filter:blur(8px) saturate(1.15);
 	box-shadow:0 6px 18px rgba(0,0,0,.4);
-	transform:translateX(-50%);
+	/* Sit in front of the cover face (translateZ half-depth). */
+	transform:translateX(-50%) translateZ(calc(var(--abh-vhs-d) / 2 + 12px));
 	pointer-events:auto;
 }
 .abh-shelf:not(.is-header):not(.is-picks):not(.is-home) .abh-shelf-tape-actions{display:flex;}
@@ -3000,7 +3146,7 @@ html[data-abh-theme="dark"] .abh-shelf > h2.abh-front-section-label{
 </style>
 CSS;
 
-	$script = '<script>(function(){if(window.__abhShelfInit)return;window.__abhShelfInit=1;function paint(box,img){try{var w=img.naturalWidth,h=img.naturalHeight;if(!w||!h)return;var c=document.createElement("canvas"),x=c.getContext("2d");c.width=24;c.height=36;x.drawImage(img,0,0,24,36);var d=x.getImageData(0,0,24,36).data,bk=[],i,R,G,B,mx,mn,ch,hx,bi,wt,px,lw,nr=0,ng=0,nb=0,nn=0,dr=0,dg=0,db=0,dn=0,fr=0,fg=0,fb=0,fn=0,r,g,b,best=-1,bestN=0,k,score,m,lin,L,light;for(i=0;i<12;i++)bk[i]={r:0,g:0,b:0,n:0};for(i=0;i<d.length;i+=4){R=d[i];G=d[i+1];B=d[i+2];mx=Math.max(R,G,B);mn=Math.min(R,G,B);ch=mx-mn;px=(i/4)%24;lw=px<8?3:1;fr+=R*lw;fg+=G*lw;fb+=B*lw;fn+=lw;if(ch<52){if(mx>=165){nr+=R*lw;ng+=G*lw;nb+=B*lw;nn+=lw;}else{dr+=R*lw;dg+=G*lw;db+=B*lw;dn+=lw;}continue;}if(mx<40){dr+=R*lw;dg+=G*lw;db+=B*lw;dn+=lw;continue;}if(mx===R)hx=((G-B)/ch)*60;else if(mx===G)hx=(2+(B-R)/ch)*60;else hx=(4+(R-G)/ch)*60;if(hx<0)hx+=360;bi=Math.floor(hx/30)%12;wt=ch*lw;bk[bi].r+=R*wt;bk[bi].g+=G*wt;bk[bi].b+=B*wt;bk[bi].n+=wt;}for(k=0;k<12;k++){score=bk[k].n+bk[(k+11)%12].n*0.4+bk[(k+1)%12].n*0.4;if(score>bestN){bestN=score;best=k;}}if(best>=0&&bk[best].n>=1&&bk[best].n>=nn*0.35){r=Math.round(bk[best].r/bk[best].n);g=Math.round(bk[best].g/bk[best].n);b=Math.round(bk[best].b/bk[best].n);}else if(nn>fn*0.25&&nn){r=Math.round(nr/nn);g=Math.round(ng/nn);b=Math.round(nb/nn);}else if(fn){r=Math.round(fr/fn);g=Math.round(fg/fn);b=Math.round(fb/fn);}else return;m=(r+g+b)/3;r=Math.max(0,Math.min(255,Math.round(m+(r-m)*1.2)));g=Math.max(0,Math.min(255,Math.round(m+(g-m)*1.2)));b=Math.max(0,Math.min(255,Math.round(m+(b-m)*1.2)));box.style.setProperty("--abh-spine","rgb("+r+","+g+","+b+")");lin=function(v){v/=255;return v<=0.04045?v/12.92:Math.pow((v+0.055)/1.055,2.4);};L=0.2126*lin(r)+0.7152*lin(g)+0.0722*lin(b);if(dn&&fn&&dn/fn>=0.45){var accR=r,accG=g,accB=b,accL=L;r=Math.round(dr/dn);g=Math.round(dg/dn);b=Math.round(db/dn);L=0.2126*lin(r)+0.7152*lin(g)+0.0722*lin(b);box.style.setProperty("--abh-spine","rgb("+r+","+g+","+b+")");if(accL>L+0.04){box.style.setProperty("--abh-frame","rgb("+accR+","+accG+","+accB+")");box.classList.add("has-cover-frame");}}else if(nn&&fn&&nn/fn>=0.32){var acc=null;if(L<0.78)acc=[r,g,b];else if(best>=0&&bk[best].n>=1){var ar=Math.round(bk[best].r/bk[best].n),ag=Math.round(bk[best].g/bk[best].n),ab=Math.round(bk[best].b/bk[best].n),am=(ar+ag+ab)/3;ar=Math.max(0,Math.min(255,Math.round(am+(ar-am)*1.2)));ag=Math.max(0,Math.min(255,Math.round(am+(ag-am)*1.2)));ab=Math.max(0,Math.min(255,Math.round(am+(ab-am)*1.2)));if(0.2126*lin(ar)+0.7152*lin(ag)+0.0722*lin(ab)<0.78)acc=[ar,ag,ab];}r=Math.round(nr/nn);g=Math.round(ng/nn);b=Math.round(nb/nn);L=0.2126*lin(r)+0.7152*lin(g)+0.0722*lin(b);box.style.setProperty("--abh-spine","rgb("+r+","+g+","+b+")");if(acc){var aL=0.2126*lin(acc[0])+0.7152*lin(acc[1])+0.0722*lin(acc[2]);if(L-aL>0.06){box.style.setProperty("--abh-frame","rgb("+acc[0]+","+acc[1]+","+acc[2]+")");box.classList.add("has-cover-frame");}}}light=L>0.18;box.classList.toggle("is-light-sleeve",light);box.style.setProperty("--abh-spine-ink",light?"#1a120c":"#f4efe2");box.setAttribute("data-abh-spined","1");}catch(e){}}function sample(box,src){var probe=new Image();probe.crossOrigin="anonymous";probe.onload=function(){paint(box,probe);};probe.onerror=function(){var img=box.querySelector(".abh-shelf-cover-frame img")||box.querySelector(".abh-shelf-cover img");if(img)paint(box,img);};probe.src=src;}function boot(){document.querySelectorAll(".abh-shelf-box").forEach(function(box){if(box.getAttribute("data-abh-spined"))return;var img=box.querySelector(".abh-shelf-cover-frame img")||box.querySelector(".abh-shelf-cover img");if(!img)return;if(img.complete&&img.naturalWidth)sample(box,img.src);else img.addEventListener("load",function(){sample(box,img.src);});});document.querySelectorAll(".abh-shelf-spine-label-text").forEach(function(label){if(label.getAttribute("data-abh-fit"))return;var max=label.parentNode.offsetHeight;if(max<8)return;label.setAttribute("data-abh-fit","1");var compact=label.closest(".abh-shelf.is-header");var modal=label.closest(".abh-shelf.is-modal");var size=compact?6.05:(modal?17.6:11.55);var min=compact?4:(modal?12:7.7);label.style.letterSpacing=compact?".04em":(modal?".08em":".06em");label.style.fontSize=size+"px";while(label.scrollWidth>max&&size>min){size-=0.3;label.style.fontSize=size+"px";}if(label.scrollWidth>max&&!compact){var pw=label.parentNode.offsetWidth-4;var full=label.textContent;label.setAttribute("title",full);label.style.whiteSpace="normal";label.style.width=max+"px";label.style.textAlign="center";label.style.lineHeight="1.1";label.style.letterSpacing=".04em";size=min;label.style.fontSize=size+"px";var floor=modal?9:6.5;while((label.offsetHeight>pw||label.scrollWidth>max+1)&&size>floor){size-=0.3;label.style.fontSize=size+"px";}var cut=full;while(label.offsetHeight>pw&&cut.indexOf(" ")>0){cut=cut.replace(/\s+\S+$/,"");label.textContent=cut+"\u2026";}}});}window.abhShelfPaint=boot;window.abhPaintNextUpModal=function(html){var modal=document.getElementById("abh-nextup-modal");if(!modal||html==null)return;var host=modal.querySelector(".abh-shelf-row");if(!host){var stageRoot=modal.querySelector(".abh-nextup-modal-stage");var shelfHost=modal.querySelector(".abh-shelf");if(!shelfHost&&stageRoot){shelfHost=document.createElement("div");shelfHost.className="abh-shelf is-modal is-sortable";stageRoot.textContent="";stageRoot.appendChild(shelfHost);}if(!shelfHost)return;var empty=shelfHost.querySelector(".abh-shelf-empty");var stage=document.createElement("div");stage.className="abh-shelf-stage";host=document.createElement("div");host.className="abh-shelf-row";stage.appendChild(host);if(empty&&empty.parentNode)empty.parentNode.replaceChild(stage,empty);else shelfHost.appendChild(stage);shelfHost.classList.add("is-sortable");}host.innerHTML=html;if(typeof window.abhShelfPaint==="function")window.abhShelfPaint();if(typeof window.abhPaintNextUpDock==="function")window.abhPaintNextUpDock();};if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",boot);else boot();})();</script>';
+	$script = '<script>(function(){if(window.__abhShelfInit)return;window.__abhShelfInit=1;function paint(box,img){try{var w=img.naturalWidth,h=img.naturalHeight;if(!w||!h)return;var c=document.createElement("canvas"),x=c.getContext("2d");c.width=24;c.height=36;x.drawImage(img,0,0,24,36);var d=x.getImageData(0,0,24,36).data,bk=[],i,R,G,B,mx,mn,ch,hx,bi,wt,px,lw,nr=0,ng=0,nb=0,nn=0,dr=0,dg=0,db=0,dn=0,fr=0,fg=0,fb=0,fn=0,r,g,b,best=-1,bestN=0,k,score,m,lin,L,light;for(i=0;i<12;i++)bk[i]={r:0,g:0,b:0,n:0};for(i=0;i<d.length;i+=4){R=d[i];G=d[i+1];B=d[i+2];mx=Math.max(R,G,B);mn=Math.min(R,G,B);ch=mx-mn;px=(i/4)%24;lw=px<8?3:1;fr+=R*lw;fg+=G*lw;fb+=B*lw;fn+=lw;if(ch<52){if(mx>=165){nr+=R*lw;ng+=G*lw;nb+=B*lw;nn+=lw;}else{dr+=R*lw;dg+=G*lw;db+=B*lw;dn+=lw;}continue;}if(mx<40){dr+=R*lw;dg+=G*lw;db+=B*lw;dn+=lw;continue;}if(mx===R)hx=((G-B)/ch)*60;else if(mx===G)hx=(2+(B-R)/ch)*60;else hx=(4+(R-G)/ch)*60;if(hx<0)hx+=360;bi=Math.floor(hx/30)%12;wt=ch*lw;bk[bi].r+=R*wt;bk[bi].g+=G*wt;bk[bi].b+=B*wt;bk[bi].n+=wt;}for(k=0;k<12;k++){score=bk[k].n+bk[(k+11)%12].n*0.4+bk[(k+1)%12].n*0.4;if(score>bestN){bestN=score;best=k;}}if(best>=0&&bk[best].n>=1&&bk[best].n>=nn*0.35){r=Math.round(bk[best].r/bk[best].n);g=Math.round(bk[best].g/bk[best].n);b=Math.round(bk[best].b/bk[best].n);}else if(nn>fn*0.25&&nn){r=Math.round(nr/nn);g=Math.round(ng/nn);b=Math.round(nb/nn);}else if(fn){r=Math.round(fr/fn);g=Math.round(fg/fn);b=Math.round(fb/fn);}else return;m=(r+g+b)/3;r=Math.max(0,Math.min(255,Math.round(m+(r-m)*1.2)));g=Math.max(0,Math.min(255,Math.round(m+(g-m)*1.2)));b=Math.max(0,Math.min(255,Math.round(m+(b-m)*1.2)));box.style.setProperty("--abh-spine","rgb("+r+","+g+","+b+")");lin=function(v){v/=255;return v<=0.04045?v/12.92:Math.pow((v+0.055)/1.055,2.4);};L=0.2126*lin(r)+0.7152*lin(g)+0.0722*lin(b);if(dn&&fn&&dn/fn>=0.45){var accR=r,accG=g,accB=b,accL=L;r=Math.round(dr/dn);g=Math.round(dg/dn);b=Math.round(db/dn);L=0.2126*lin(r)+0.7152*lin(g)+0.0722*lin(b);box.style.setProperty("--abh-spine","rgb("+r+","+g+","+b+")");if(accL>L+0.04){box.style.setProperty("--abh-frame","rgb("+accR+","+accG+","+accB+")");box.classList.add("has-cover-frame");}}else if(nn&&fn&&nn/fn>=0.32){var acc=null;if(L<0.78)acc=[r,g,b];else if(best>=0&&bk[best].n>=1){var ar=Math.round(bk[best].r/bk[best].n),ag=Math.round(bk[best].g/bk[best].n),ab=Math.round(bk[best].b/bk[best].n),am=(ar+ag+ab)/3;ar=Math.max(0,Math.min(255,Math.round(am+(ar-am)*1.2)));ag=Math.max(0,Math.min(255,Math.round(am+(ag-am)*1.2)));ab=Math.max(0,Math.min(255,Math.round(am+(ab-am)*1.2)));if(0.2126*lin(ar)+0.7152*lin(ag)+0.0722*lin(ab)<0.78)acc=[ar,ag,ab];}r=Math.round(nr/nn);g=Math.round(ng/nn);b=Math.round(nb/nn);L=0.2126*lin(r)+0.7152*lin(g)+0.0722*lin(b);box.style.setProperty("--abh-spine","rgb("+r+","+g+","+b+")");if(acc){var aL=0.2126*lin(acc[0])+0.7152*lin(acc[1])+0.0722*lin(acc[2]);if(L-aL>0.06){box.style.setProperty("--abh-frame","rgb("+acc[0]+","+acc[1]+","+acc[2]+")");box.classList.add("has-cover-frame");}}}light=L>0.18;box.classList.toggle("is-light-sleeve",light);box.style.setProperty("--abh-spine-ink",light?"#1a120c":"#f4efe2");box.setAttribute("data-abh-spined","1");}catch(e){}}function sample(box,src){var probe=new Image();probe.crossOrigin="anonymous";probe.onload=function(){paint(box,probe);};probe.onerror=function(){var img=box.querySelector(".abh-shelf-cover-frame img")||box.querySelector(".abh-shelf-cover img");if(img)paint(box,img);};probe.src=src;}function boot(){document.querySelectorAll(".abh-shelf-box").forEach(function(box){if(box.getAttribute("data-abh-spined"))return;var img=box.querySelector(".abh-shelf-cover-frame img")||box.querySelector(".abh-shelf-cover img");if(!img)return;if(img.complete&&img.naturalWidth)sample(box,img.src);else img.addEventListener("load",function(){sample(box,img.src);});});document.querySelectorAll(".abh-shelf-spine-label-text").forEach(function(label){if(label.getAttribute("data-abh-fit"))return;var max=label.parentNode.offsetHeight;if(max<8)return;label.setAttribute("data-abh-fit","1");var compact=label.closest(".abh-shelf.is-header");var modal=label.closest(".abh-shelf.is-modal");var size=compact?6.05:(modal?17.6:11.55);var min=compact?4:(modal?12:7.7);label.style.letterSpacing=compact?".04em":(modal?".08em":".06em");label.style.fontSize=size+"px";while(label.scrollWidth>max&&size>min){size-=0.3;label.style.fontSize=size+"px";}if(label.scrollWidth>max&&!compact){var pw=label.parentNode.offsetWidth-4;var full=label.textContent;label.setAttribute("title",full);label.style.whiteSpace="normal";label.style.width=max+"px";label.style.textAlign="center";label.style.lineHeight="1.1";label.style.letterSpacing=".04em";size=min;label.style.fontSize=size+"px";var floor=modal?9:6.5;while((label.offsetHeight>pw||label.scrollWidth>max+1)&&size>floor){size-=0.3;label.style.fontSize=size+"px";}var cut=full;while(label.offsetHeight>pw&&cut.indexOf(" ")>0){cut=cut.replace(/\s+\S+$/,"");label.textContent=cut+"\u2026";}}});}window.abhShelfPaint=boot;window.abhPaintNextUpModal=function(html){var modal=document.getElementById("abh-nextup-modal");if(!modal||html==null)return;var host=modal.querySelector(".abh-shelf-row");var shelfHost=modal.querySelector(".abh-shelf");if(!host){var stageRoot=modal.querySelector(".abh-nextup-modal-stage");if(!shelfHost&&stageRoot){shelfHost=document.createElement("div");shelfHost.className="abh-shelf is-modal is-sortable";stageRoot.textContent="";stageRoot.appendChild(shelfHost);}if(!shelfHost)return;var empty=shelfHost.querySelector(".abh-shelf-empty, .abh-nextup-empty");var stage=document.createElement("div");stage.className="abh-shelf-stage";host=document.createElement("div");host.className="abh-shelf-row";stage.appendChild(host);if(empty&&empty.parentNode)empty.parentNode.replaceChild(stage,empty);else{shelfHost.querySelectorAll(".abh-shelf-empty, .abh-nextup-empty").forEach(function(el){el.remove();});shelfHost.appendChild(stage);}shelfHost.classList.add("is-sortable");}else{if(!shelfHost)shelfHost=host.closest(".abh-shelf");if(shelfHost)shelfHost.querySelectorAll(".abh-shelf-empty, .abh-nextup-empty").forEach(function(el){el.remove();});}host.innerHTML=html;if(typeof window.abhShelfPaint==="function")window.abhShelfPaint();if(typeof window.abhPaintNextUpDock==="function")window.abhPaintNextUpDock();};if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",boot);else boot();})();</script>';
 
 	$script .= <<<'JS'
 <script>
@@ -3449,7 +3595,7 @@ CSS;
     list.addEventListener("pointerdown", function (e) {
       if (e.pointerType === "mouse" && e.button !== 0) return;
       if (e.pointerType !== "mouse" && window.matchMedia && window.matchMedia("(max-width:720px)").matches && e.target.closest("#abh-nextup-modal")) return;
-      if (e.target.closest(".abh-shelf-tape-actions, .abh-nextup-mine, .abh-shelf-mine")) return;
+      if (e.target.closest(".abh-shelf-tape-actions, .abh-nextup-mine, .abh-shelf-mine, .abh-nextup-return")) return;
       var tile = e.target.closest(".abh-shelf-box");
       if (!tile || !list.contains(tile) || !tile.getAttribute("data-entry-id")) return;
       var before = ids().join(",");
@@ -3473,7 +3619,7 @@ CSS;
     });
     list.addEventListener("pointermove", onMove, { passive: false });
     document.addEventListener("click", function (e) {
-      var btn = e.target.closest(".abh-shelf-return-someday, .abh-shelf-queue, .abh-shelf-mark-watch, .abh-shelf-heart");
+      var btn = e.target.closest(".abh-shelf-return-someday, .abh-shelf-queue, .abh-shelf-mark-watch, .abh-shelf-heart, .abh-nextup-return");
       if (!btn || !list.contains(btn)) return;
       e.preventDefault();
       e.stopPropagation();
@@ -3481,11 +3627,54 @@ CSS;
       if (btn.disabled) return;
       var tile = btn.closest(".abh-shelf-box");
       if (!tile) return;
+      var from = window.abhReadTileState
+        ? window.abhReadTileState(btn)
+        : {
+            inLibrary: true,
+            queued: tile.getAttribute("data-queued") === "1",
+            watched: tile.getAttribute("data-watched") === "1",
+            loved: tile.getAttribute("data-loved") === "1"
+          };
       var kind = "someday";
-      if (btn.classList.contains("abh-shelf-heart")) kind = "love";
-      else if (btn.classList.contains("abh-shelf-mark-watch")) kind = "watch";
-      else if (btn.classList.contains("abh-shelf-queue")) {
-        kind = tile.getAttribute("data-watched") === "1" ? "unqueue" : "someday";
+      if (btn.classList.contains("abh-shelf-heart")) {
+        kind = "love";
+        var turningOn = !btn.classList.contains("abh-icon-btn-active");
+        if (turningOn) {
+          if (from.queued) {
+            if (!window.confirm("Mark as seen and remove from Next up?")) return;
+          } else if (window.abhConfirmShelfMove) {
+            if (!window.abhConfirmShelfMove(from, { inLibrary: true, queued: false, watched: true, loved: true })) return;
+          }
+        }
+      } else if (btn.classList.contains("abh-shelf-mark-watch")) {
+        kind = "watch";
+        if (from.queued) {
+          if (!window.confirm(from.watched ? "Remove from Next up?" : "Mark as seen and remove from Next up?")) return;
+        } else if (window.abhConfirmShelfMove) {
+          if (!window.abhConfirmShelfMove(from, { inLibrary: true, queued: false, watched: true, loved: false })) return;
+        }
+      } else if (btn.classList.contains("abh-shelf-queue") || btn.classList.contains("abh-nextup-return")) {
+        // Confirm matches queue-full. Watched/Picks → leave-queue only
+        // (abh_library_unqueue, incl. front Pick). Someday keeps watched=0 +
+        // return_tile so the stack page can catch the card.
+        var dest = tile.getAttribute("data-put-back") || "";
+        var putBack = tile.getAttribute("data-put-back-label") || "";
+        if (!putBack) {
+          putBack = dest === "watched" ? "Saw it" : (dest === "picks" ? "Picks" : "Someday Stack");
+        }
+        if (dest === "watched" || from.watched) {
+          if (!window.confirm("Remove from Next up?")) return;
+        } else if (window.abhConfirmShelfMove) {
+          if (!window.abhConfirmShelfMove(from, { inLibrary: true, queued: false, watched: false, loved: false })) return;
+        } else if (!window.confirm("Put this film back to " + putBack + "?")) {
+          return;
+        }
+        if (dest === "picks" || dest === "watched") kind = "unqueue";
+        else if (dest === "someday") kind = "someday";
+        else kind = tile.getAttribute("data-watched") === "1" ? "unqueue" : "someday";
+      } else if (window.abhConfirmShelfMove) {
+        // Someday from Next Up (or watched → Someday with watch-record wipe).
+        if (!window.abhConfirmShelfMove(from, { inLibrary: true, queued: false, watched: false, loved: false })) return;
       }
       btn.disabled = true;
       leaveQueueTape(tile, kind, { fly: false });
@@ -4528,6 +4717,81 @@ CSS;
     });
   }
   window.abhLayoutPicks = layoutPicks;
+  function unskipPick(shelf, movieId, tmdb) {
+    if (!shelf) return;
+    movieId = String(movieId || "").replace(/\D/g, "");
+    tmdb = String(tmdb || "").replace(/\D/g, "");
+    if (movieId && movieId !== "0") {
+      var posts = (shelf.getAttribute("data-picks-skip") || "").split(",").map(function (s) { return s.trim(); }).filter(function (id) {
+        return id && id !== movieId;
+      });
+      if (posts.length) shelf.setAttribute("data-picks-skip", posts.join(","));
+      else shelf.removeAttribute("data-picks-skip");
+    }
+    if (tmdb) {
+      var tmdbs = (shelf.getAttribute("data-picks-skip-tmdb") || "").split(",").map(function (s) { return s.replace(/\D/g, ""); }).filter(function (id) {
+        return id && id !== tmdb;
+      });
+      if (tmdbs.length) shelf.setAttribute("data-picks-skip-tmdb", tmdbs.join(","));
+      else shelf.removeAttribute("data-picks-skip-tmdb");
+    }
+  }
+  /**
+   * Put a restored Pick at the carousel front on every open Picks shelf
+   * (home + modal), and pin the session snap so a later boot lands on it.
+   */
+  window.abhHomePicksBringFront = function (payload) {
+    if (!payload || !payload.html) return;
+    var movieId = String(payload.movie_id || "").replace(/\D/g, "");
+    var tmdb = String(payload.tmdb || "").replace(/\D/g, "");
+    if ((!movieId || movieId === "0") && !tmdb) return;
+    var wantAt = parseInt(payload.cursor, 10);
+    var shelves = document.querySelectorAll(".abh-shelf.is-picks");
+    var lastAt = isNaN(wantAt) ? 0 : wantAt;
+    Array.prototype.forEach.call(shelves, function (shelf) {
+      unskipPick(shelf, movieId, tmdb);
+      var host = shelf.querySelector(".abh-shelf-row");
+      if (!host) return;
+      var existing = null;
+      var idx = findPickIndex(shelf, movieId, tmdb);
+      var picks = pickTiles(shelf);
+      if (idx >= 0) existing = picks[idx];
+      var at = isNaN(wantAt) ? picksSnapCursor(shelf) : wantAt;
+      if (at < 0) at = 0;
+      var el = existing;
+      if (!el) {
+        var wrap = document.createElement("template");
+        wrap.innerHTML = payload.html;
+        el = wrap.content.querySelector(".abh-shelf-pick");
+        if (!el) return;
+      } else if (el.parentNode) {
+        el.parentNode.removeChild(el);
+        picks = pickTiles(shelf);
+      }
+      if (at > picks.length) at = picks.length;
+      if (at < picks.length) host.insertBefore(el, picks[at]);
+      else {
+        var ghost = host.querySelector(".abh-shelf-picks-ghost");
+        if (ghost) host.insertBefore(el, ghost);
+        else host.appendChild(el);
+      }
+      shelf.setAttribute("data-picks-at", String(at));
+      shelf._picksSeen = null;
+      shelf._picksAtEndWrap = false;
+      hidePicksJoin(shelf);
+      layoutPicks(shelf);
+      lastAt = at;
+      writePicksSnap(shelf, true);
+    });
+    try {
+      sessionStorage.setItem(picksSnapKey, JSON.stringify({
+        at: lastAt,
+        movieId: parseInt(movieId, 10) || 0,
+        tmdb: tmdb,
+        t: Date.now()
+      }));
+    } catch (err) {}
+  };
   function clearPickUndo(shelf) {
     if (!shelf) return;
     var ajax = shelf.getAttribute("data-ajax") || "";
@@ -4750,15 +5014,21 @@ CSS;
           stageRoot.appendChild(shelfHost);
         }
         if (!shelfHost) return null;
-        var empty = shelfHost.querySelector(".abh-shelf-empty");
+        var empty = shelfHost.querySelector(".abh-shelf-empty, .abh-nextup-empty");
         var stage = document.createElement("div");
         stage.className = "abh-shelf-stage";
         host = document.createElement("div");
         host.className = "abh-shelf-row";
         stage.appendChild(host);
         if (empty && empty.parentNode) empty.parentNode.replaceChild(stage, empty);
-        else shelfHost.appendChild(stage);
+        else {
+          shelfHost.querySelectorAll(".abh-shelf-empty, .abh-nextup-empty").forEach(function (el) { el.remove(); });
+          shelfHost.appendChild(stage);
+        }
         shelfHost.classList.add("is-sortable");
+      } else {
+        shelfHost = host.closest(".abh-shelf");
+        if (shelfHost) shelfHost.querySelectorAll(".abh-shelf-empty, .abh-nextup-empty").forEach(function (el) { el.remove(); });
       }
       var id = (from.getAttribute("data-tmdb") || box.getAttribute("data-tmdb") || "").replace(/\D/g, "");
       if (id && host.querySelector('.abh-shelf-box[data-tmdb="' + id + '"]')) {
@@ -4766,6 +5036,10 @@ CSS;
         return host.querySelector('.abh-shelf-box[data-tmdb="' + id + '"]');
       }
       var copy = box.cloneNode(true);
+      copy.setAttribute("data-put-back", "picks");
+      copy.setAttribute("data-put-back-label", "Picks");
+      copy.setAttribute("data-queued", "1");
+      copy.setAttribute("data-watched", "0");
       host.appendChild(copy);
       if (typeof window.abhPaintNextUpDock === "function") window.abhPaintNextUpDock();
       return copy;
@@ -4801,9 +5075,16 @@ CSS;
       body.set("entry_id", btn.getAttribute("data-entry-id") || "0");
     } else {
       body.set("action", "abh_save_library");
-      body.set("watched", btn.classList.contains("abh-mystuff-mark-watch") ? "1" : "0");
-      if (queued || toQueue) body.set("queued", "1");
-      if (queued || toQueue) body.set("return_shelf", "1");
+      if (btn.classList.contains("abh-mystuff-mark-watch")) {
+        body.set("watched", "1");
+      } else if (queued || toQueue) {
+        // Never-marked queue row: omit watched so put-back restores Picks.
+        body.set("queued", "1");
+        body.set("return_shelf", "1");
+        body.set("from_picks", "1");
+      } else {
+        body.set("watched", "0");
+      }
     }
     function leavePickRow() {
       if (!pick || !pick.parentNode) return;
@@ -6164,7 +6445,14 @@ function abh_shelf_boxes_html( $items, $mode = 'queue', $pick_at = null ) {
 		if ( ! $picks ) {
 			$watched_on = ! empty( $item['watched'] );
 			$loved_on   = ! empty( $item['loved'] );
+			$put_back       = isset( $item['put_back'] ) ? (string) $item['put_back'] : ( $watched_on ? 'watched' : 'someday' );
+			$put_back_label = isset( $item['put_back_label'] ) ? (string) $item['put_back_label'] : ( $put_back === 'watched' ? 'Saw it' : ( $put_back === 'picks' ? 'Picks' : 'Someday Stack' ) );
+			if ( ! in_array( $put_back, array( 'watched', 'someday', 'picks' ), true ) ) {
+				$put_back       = $watched_on ? 'watched' : 'someday';
+				$put_back_label = $put_back === 'watched' ? 'Saw it' : 'Someday Stack';
+			}
 			$box_attrs .= ' data-queued="1" data-watched="' . ( $watched_on ? '1' : '0' ) . '" data-loved="' . ( $loved_on ? '1' : '0' ) . '"';
+			$box_attrs .= ' data-put-back="' . esc_attr( $put_back ) . '" data-put-back-label="' . esc_attr( $put_back_label ) . '"';
 		}
 		$box_class = 'abh-shelf-box';
 		$spine     = abh_shelf_spine_paint( $poster, $post );
@@ -6255,8 +6543,39 @@ function abh_shelf_boxes_html( $items, $mode = 'queue', $pick_at = null ) {
 			}
 		}
 		$html .= '</span>';
+		$tape_actions = '';
 		if ( ! $picks ) {
-			$html .= '<svg class="abh-nextup-frame-bump" aria-hidden="true" focusable="false"><rect class="abh-nextup-frame-bump-gap" x="1" y="0" width="160" height="3"></rect><path fill="none" stroke="rgba(201,140,40,.5)" stroke-width="1" stroke-linejoin="round"></path></svg>';
+			$tape_attrs    = ' data-tmdb="' . esc_attr( $tmdb ) . '" data-entry-id="' . esc_attr( (string) $entry ) . '"';
+			$queue_attrs   = $tape_attrs . ' data-queued="0"' . ( $modal ? ' disabled aria-disabled="true"' : '' );
+			$tape_actions  = '<span class="abh-shelf-tape-actions">';
+			if ( function_exists( 'abh_journal_icon_button' ) ) {
+				$tape_actions .= abh_journal_icon_button( 'abh-icon-btn abh-shelf-return-someday', __( 'Someday', 'abh' ), 'bookmark', false, $tape_attrs );
+				$tape_actions .= abh_journal_icon_button( 'abh-icon-btn abh-shelf-queue', __( 'Next Up', 'abh' ), 'queue', true, $queue_attrs );
+				$tape_actions .= abh_journal_icon_button( 'abh-icon-btn abh-shelf-mark-watch', __( 'Saw it', 'abh' ), 'eye', ! empty( $watched_on ), $tape_attrs );
+				$tape_actions .= abh_journal_icon_button( 'abh-icon-btn abh-shelf-heart abh-heart-watched', __( 'Saw it, loved it!', 'abh' ), 'heart', ! empty( $loved_on ), $tape_attrs );
+			} else {
+				$tape_actions .= '<button type="button" class="abh-icon-btn abh-shelf-return-someday" data-tmdb="' . esc_attr( $tmdb ) . '" data-entry-id="' . esc_attr( (string) $entry ) . '" aria-label="' . esc_attr__( 'Someday', 'abh' ) . '" aria-pressed="false">';
+				$tape_actions .= $icon( 'bookmark' );
+				$tape_actions .= '<span class="abh-icon-tip" aria-hidden="true">' . esc_html__( 'Someday', 'abh' ) . '</span>';
+				$tape_actions .= '</button>';
+				$tape_actions .= '<button type="button" class="abh-icon-btn abh-shelf-queue abh-icon-btn-active" data-tmdb="' . esc_attr( $tmdb ) . '" data-entry-id="' . esc_attr( (string) $entry ) . '" data-queued="0" aria-label="' . esc_attr__( 'Next Up', 'abh' ) . '" aria-pressed="true"' . ( $modal ? ' disabled aria-disabled="true"' : '' ) . '>';
+				$tape_actions .= $icon( 'queue' );
+				$tape_actions .= '<span class="abh-icon-tip" aria-hidden="true">' . esc_html__( 'Next Up', 'abh' ) . '</span>';
+				$tape_actions .= '</button>';
+				$tape_actions .= '<button type="button" class="abh-icon-btn abh-shelf-mark-watch' . ( ! empty( $watched_on ) ? ' abh-icon-btn-active' : '' ) . '" data-tmdb="' . esc_attr( $tmdb ) . '" data-entry-id="' . esc_attr( (string) $entry ) . '" aria-label="' . esc_attr__( 'Saw it', 'abh' ) . '" aria-pressed="' . ( ! empty( $watched_on ) ? 'true' : 'false' ) . '">';
+				$tape_actions .= $icon( 'eye' );
+				$tape_actions .= '<span class="abh-icon-tip" aria-hidden="true">' . esc_html__( 'Saw it', 'abh' ) . '</span>';
+				$tape_actions .= '</button>';
+				$tape_actions .= '<button type="button" class="abh-icon-btn abh-shelf-heart abh-heart-watched' . ( ! empty( $loved_on ) ? ' abh-icon-btn-active' : '' ) . '" data-tmdb="' . esc_attr( $tmdb ) . '" data-entry-id="' . esc_attr( (string) $entry ) . '" aria-label="' . esc_attr__( 'Saw it, loved it!', 'abh' ) . '" aria-pressed="' . ( ! empty( $loved_on ) ? 'true' : 'false' ) . '">';
+				$tape_actions .= $icon( 'heart' );
+				$tape_actions .= '<span class="abh-icon-tip" aria-hidden="true">' . esc_html__( 'Saw it, loved it!', 'abh' ) . '</span>';
+				$tape_actions .= '</button>';
+			}
+			$tape_actions .= '</span>';
+			if ( ! $modal ) {
+				$html .= '<svg class="abh-nextup-frame-bump" aria-hidden="true" focusable="false"><rect class="abh-nextup-frame-bump-gap" x="1" y="0" width="160" height="3"></rect><path fill="none" stroke="rgba(201,140,40,.5)" stroke-width="1" stroke-linejoin="round"></path></svg>';
+				$html .= $tape_actions;
+			}
 		}
 		$html .= '</span>';
 		if ( ! $picks ) {
@@ -6269,6 +6588,7 @@ function abh_shelf_boxes_html( $items, $mode = 'queue', $pick_at = null ) {
 			}
 			$caption .= '</span>';
 			if ( $modal ) {
+				$html .= $tape_actions;
 				$html .= '<div class="abh-nextup-info">' . $caption;
 				if ( $mine_html !== '' ) {
 					$html .= $mine_html;
@@ -6280,32 +6600,6 @@ function abh_shelf_boxes_html( $items, $mode = 'queue', $pick_at = null ) {
 				}
 				$html .= $caption;
 			}
-			$tape_attrs = ' data-tmdb="' . esc_attr( $tmdb ) . '" data-entry-id="' . esc_attr( (string) $entry ) . '"';
-			$html      .= '<span class="abh-shelf-tape-actions">';
-			if ( function_exists( 'abh_journal_icon_button' ) ) {
-				$html .= abh_journal_icon_button( 'abh-icon-btn abh-shelf-return-someday', __( 'Someday', 'abh' ), 'bookmark', false, $tape_attrs );
-				$html .= abh_journal_icon_button( 'abh-icon-btn abh-shelf-queue', __( 'Next Up', 'abh' ), 'queue', true, $tape_attrs . ' data-queued="0"' );
-				$html .= abh_journal_icon_button( 'abh-icon-btn abh-shelf-mark-watch', __( 'Saw it', 'abh' ), 'eye', ! empty( $watched_on ), $tape_attrs );
-				$html .= abh_journal_icon_button( 'abh-icon-btn abh-shelf-heart abh-heart-watched', __( 'Saw it, loved it!', 'abh' ), 'heart', ! empty( $loved_on ), $tape_attrs );
-			} else {
-				$html .= '<button type="button" class="abh-icon-btn abh-shelf-return-someday" data-tmdb="' . esc_attr( $tmdb ) . '" data-entry-id="' . esc_attr( (string) $entry ) . '" aria-label="' . esc_attr__( 'Someday', 'abh' ) . '" aria-pressed="false">';
-				$html .= $icon( 'bookmark' );
-				$html .= '<span class="abh-icon-tip" aria-hidden="true">' . esc_html__( 'Someday', 'abh' ) . '</span>';
-				$html .= '</button>';
-				$html .= '<button type="button" class="abh-icon-btn abh-shelf-queue abh-icon-btn-active" data-tmdb="' . esc_attr( $tmdb ) . '" data-entry-id="' . esc_attr( (string) $entry ) . '" data-queued="0" aria-label="' . esc_attr__( 'Next Up', 'abh' ) . '" aria-pressed="true">';
-				$html .= $icon( 'queue' );
-				$html .= '<span class="abh-icon-tip" aria-hidden="true">' . esc_html__( 'Next Up', 'abh' ) . '</span>';
-				$html .= '</button>';
-				$html .= '<button type="button" class="abh-icon-btn abh-shelf-mark-watch' . ( ! empty( $watched_on ) ? ' abh-icon-btn-active' : '' ) . '" data-tmdb="' . esc_attr( $tmdb ) . '" data-entry-id="' . esc_attr( (string) $entry ) . '" aria-label="' . esc_attr__( 'Saw it', 'abh' ) . '" aria-pressed="' . ( ! empty( $watched_on ) ? 'true' : 'false' ) . '">';
-				$html .= $icon( 'eye' );
-				$html .= '<span class="abh-icon-tip" aria-hidden="true">' . esc_html__( 'Saw it', 'abh' ) . '</span>';
-				$html .= '</button>';
-				$html .= '<button type="button" class="abh-icon-btn abh-shelf-heart abh-heart-watched' . ( ! empty( $loved_on ) ? ' abh-icon-btn-active' : '' ) . '" data-tmdb="' . esc_attr( $tmdb ) . '" data-entry-id="' . esc_attr( (string) $entry ) . '" aria-label="' . esc_attr__( 'Saw it, loved it!', 'abh' ) . '" aria-pressed="' . ( ! empty( $loved_on ) ? 'true' : 'false' ) . '">';
-				$html .= $icon( 'heart' );
-				$html .= '<span class="abh-icon-tip" aria-hidden="true">' . esc_html__( 'Saw it, loved it!', 'abh' ) . '</span>';
-				$html .= '</button>';
-			}
-			$html .= '</span>';
 		}
 		$html .= '</' . $box_tag . '>';
 		if ( $picks ) {
@@ -6543,13 +6837,22 @@ add_action(
 		echo '#abh-nextup-modal .abh-shelf.is-modal .abh-nextup-mine{position:relative;z-index:5;max-width:100%;}';
 		echo '#abh-nextup-modal .abh-shelf.is-modal .abh-taste-trailer,#abh-nextup-modal .abh-shelf.is-modal .abh-taste-listing-cue{display:none!important;}';
 		echo '#abh-nextup-modal .abh-shelf.is-modal .abh-nextup-frame-bump{display:none!important;}';
+		echo '#abh-nextup-modal .abh-shelf.is-modal .abh-shelf-box > .abh-shelf-tape-actions{display:flex!important;position:relative;left:auto;bottom:auto;z-index:30;width:100%;max-width:100%;margin:14px 0 0;padding:0 0 6px;border-radius:0;background:none;box-shadow:none;-webkit-backdrop-filter:none;backdrop-filter:none;transform:none;isolation:isolate;pointer-events:auto;justify-content:center;gap:4px;overflow:visible;}';
+		echo '#abh-nextup-modal .abh-shelf.is-modal .abh-shelf-box > .abh-shelf-tape-actions .abh-icon-btn{position:relative;width:40px;height:40px;min-width:40px;color:#eef4f8;z-index:1;}';
+		echo '#abh-nextup-modal .abh-shelf.is-modal .abh-shelf-box > .abh-shelf-tape-actions .abh-icon-btn:hover,#abh-nextup-modal .abh-shelf.is-modal .abh-shelf-box > .abh-shelf-tape-actions .abh-icon-btn:focus-visible{z-index:40;color:#F4C15A;transform:scale(1.08);outline:none;}';
+		echo '#abh-nextup-modal .abh-shelf.is-modal .abh-shelf-box > .abh-shelf-tape-actions .abh-icon-btn .abh-library-action-svg{width:26px;height:26px;flex-basis:26px;filter:none;}';
+		echo '#abh-nextup-modal .abh-shelf.is-modal .abh-shelf-box > .abh-shelf-tape-actions .abh-icon-btn.abh-icon-btn-active{color:#F4C15A;}';
+		echo '#abh-nextup-modal .abh-shelf.is-modal .abh-shelf-box > .abh-shelf-tape-actions .abh-shelf-queue.abh-icon-btn-active,#abh-nextup-modal .abh-shelf.is-modal .abh-shelf-box > .abh-shelf-tape-actions .abh-shelf-queue:disabled{color:#5c6b75;opacity:.55;cursor:default;transform:none;}';
+		echo '#abh-nextup-modal .abh-shelf.is-modal .abh-shelf-box > .abh-shelf-tape-actions .abh-shelf-queue:disabled:hover,#abh-nextup-modal .abh-shelf.is-modal .abh-shelf-box > .abh-shelf-tape-actions .abh-shelf-queue:disabled:focus-visible{color:#5c6b75;transform:none;}';
+		echo '#abh-nextup-modal .abh-shelf.is-modal .abh-shelf-box > .abh-shelf-tape-actions .abh-icon-tip{z-index:50;}';
+		echo '#abh-nextup-modal .abh-shelf.is-modal .abh-shelf-case{z-index:1;}';
 		echo '#abh-nextup-modal .abh-shelf.is-modal .abh-shelf-caption,#abh-nextup-modal .abh-shelf.is-modal .abh-shelf-box:hover .abh-shelf-caption,#abh-nextup-modal .abh-shelf.is-modal .abh-shelf-box:focus .abh-shelf-caption,#abh-nextup-modal .abh-shelf.is-modal .abh-shelf-box.is-shelf-peek .abh-shelf-caption{display:flex!important;flex-direction:row;flex-wrap:wrap;justify-content:center;align-items:baseline;gap:0 .4em;position:static;left:auto;right:auto;bottom:auto;margin:12px 0 0;padding:0;width:100%;background:none;box-shadow:none;transform:none;opacity:1;visibility:visible;pointer-events:none;}';
 		echo '#abh-nextup-modal .abh-shelf.is-modal .abh-shelf-name{display:inline;color:#e8eff4;font-size:.8rem;font-weight:650;line-height:1.25;text-decoration:none;text-align:center;}';
 		echo '#abh-nextup-modal .abh-shelf.is-modal .abh-shelf-year{display:inline;margin:0;color:#6a8290;font-size:.72rem;font-weight:500;line-height:1.25;}';
 		echo '#abh-nextup-modal .abh-shelf.is-modal .abh-conjure-tile-pills{display:none!important;}';
 		echo '#abh-nextup-modal .abh-nextup-mine{display:flex;flex-direction:column;align-items:center;gap:8px;width:100%;max-width:100%;margin:8px auto 0;text-align:center;}';
 		echo '#abh-nextup-modal .abh-shelf.is-modal .abh-shelf-row{align-items:stretch;}';
-		echo '#abh-nextup-modal .abh-nextup-info{display:flex;flex:1 1 auto;flex-direction:column;align-items:center;box-sizing:border-box;width:100%;margin:20px 0 0;padding:10px 12px 12px;border:1px solid rgba(238,244,248,.08);border-radius:10px;background:#172833;cursor:pointer;transition:border-color .15s ease,background-color .15s ease;}';
+		echo '#abh-nextup-modal .abh-nextup-info{display:flex;flex:1 1 auto;flex-direction:column;align-items:center;box-sizing:border-box;width:100%;margin:12px 0 0;padding:10px 12px 12px;border:1px solid rgba(238,244,248,.08);border-radius:10px;background:#172833;cursor:pointer;transition:border-color .15s ease,background-color .15s ease;z-index:1;}';
 		echo '#abh-nextup-modal .abh-nextup-info:hover{border-color:rgba(238,244,248,.2);background:#1b2f3c;}';
 		echo '#abh-nextup-modal .abh-shelf.is-modal .abh-nextup-info > .abh-shelf-caption{margin:0!important;padding-bottom:0;}';
 		echo '#abh-nextup-modal .abh-nextup-info .abh-nextup-mine{margin:0;padding-top:10px;border-top:1px solid rgba(238,244,248,.08);}';
@@ -6570,10 +6873,17 @@ add_action(
 		echo '#abh-nextup-modal .abh-shelf.is-modal a.abh-shelf-mine-chip:hover,#abh-nextup-modal .abh-shelf.is-modal a.abh-shelf-mine-chip:focus-visible{border-color:rgba(244,193,90,.55);outline:none;}';
 		echo '#abh-nextup-modal .abh-shelf.is-modal .abh-shelf-mine-logo{display:block!important;width:24px!important;height:24px!important;max-width:24px!important;max-height:24px!important;flex:0 0 24px;border-radius:5px;object-fit:contain;}';
 		echo '#abh-nextup-modal .abh-shelf.is-modal .abh-shelf-mine-name{display:inline;font-size:.68rem;font-weight:600;line-height:1;color:#d5dee4;white-space:nowrap;}';
-		echo '#abh-nextup-modal .abh-shelf.is-modal .abh-shelf-tape-actions,#abh-nextup-modal .abh-taste-actions{display:none!important;}';
+		echo '#abh-nextup-modal .abh-taste-actions{display:none!important;}';
 		echo 'body.abh-nextup-modal-open{overflow:hidden;}';
 		echo '#abh-nextup-modal.is-closing{opacity:0;transition:opacity .18s ease;}';
-		echo '#abh-nextup-modal .abh-nextup-dots{display:none;}';
+		echo '#abh-nextup-modal .abh-nextup-nav{display:none;}';
+		echo '#abh-nextup-modal .abh-nextup-prev,#abh-nextup-modal .abh-nextup-next{appearance:none;-webkit-appearance:none;display:flex;align-items:center;justify-content:center;width:36px;height:36px;margin:0;padding:0;border:0;border-radius:999px;background:rgba(16,26,32,.72);color:#F4C15A;cursor:pointer;box-shadow:0 6px 16px rgba(0,0,0,.28);flex:0 0 36px;touch-action:manipulation;}';
+		echo '#abh-nextup-modal .abh-nextup-prev::before,#abh-nextup-modal .abh-nextup-next::before{content:"";display:block;width:8px;height:8px;border-right:2px solid currentColor;border-bottom:2px solid currentColor;}';
+		echo '#abh-nextup-modal .abh-nextup-prev::before{transform:translateX(1px) rotate(135deg);}';
+		echo '#abh-nextup-modal .abh-nextup-next::before{transform:translateX(-1px) rotate(-45deg);}';
+		echo '#abh-nextup-modal .abh-nextup-prev:hover,#abh-nextup-modal .abh-nextup-next:hover,#abh-nextup-modal .abh-nextup-prev:focus-visible,#abh-nextup-modal .abh-nextup-next:focus-visible{background:#F4C15A;color:#141c22;outline:none;}';
+		echo '#abh-nextup-modal .abh-nextup-prev:disabled,#abh-nextup-modal .abh-nextup-next:disabled{opacity:.35;cursor:default;background:rgba(16,26,32,.4);}';
+		echo '#abh-nextup-modal .abh-nextup-nav-word{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0;}';
 		echo '#abh-nextup-modal:not([hidden]) .abh-nextup-modal-card{animation:abh-nu-in .24s cubic-bezier(.2,.8,.2,1) both;}';
 		echo '@keyframes abh-nu-in{from{opacity:0;transform:translateY(14px) scale(.98)}to{opacity:1;transform:none}}';
 		echo '#abh-nextup-modal .abh-shelf-cover-link:focus-visible{outline:2px solid #F4C15A;outline-offset:3px;border-radius:4px;}';
@@ -6607,8 +6917,9 @@ add_action(
 		echo '#abh-nextup-modal .abh-shelf.is-modal .abh-shelf-row{display:flex;flex-direction:row;flex-wrap:nowrap;grid-template-columns:none;align-items:flex-start;justify-content:flex-start;gap:12px;box-sizing:border-box;width:100%;padding:24px 9% 20px;overflow-x:auto;overflow-y:hidden;scroll-snap-type:x mandatory;scroll-behavior:smooth;overscroll-behavior-x:contain;-webkit-overflow-scrolling:touch;scrollbar-width:none;-ms-overflow-style:none;}';
 		echo '#abh-nextup-modal .abh-shelf.is-modal .abh-shelf-row::-webkit-scrollbar{display:none;}';
 		echo '@media (prefers-reduced-motion:reduce){#abh-nextup-modal .abh-shelf.is-modal .abh-shelf-row{scroll-behavior:auto;}}';
-		echo '#abh-nextup-modal .abh-nextup-dots{display:flex;justify-content:center;gap:2px;margin-top:auto;padding:6px 0 calc(6px + env(safe-area-inset-bottom,0px));position:sticky;bottom:0;z-index:20;background:linear-gradient(to top,#13202a 65%,rgba(19,32,42,0));}';
-		echo '#abh-nextup-modal .abh-nextup-dots:empty{display:none;}';
+		echo '#abh-nextup-modal .abh-nextup-nav{display:flex;align-items:center;justify-content:center;gap:10px;margin-top:auto;padding:6px 0 calc(6px + env(safe-area-inset-bottom,0px));position:sticky;bottom:0;z-index:20;background:linear-gradient(to top,#13202a 65%,rgba(19,32,42,0));}';
+		echo '#abh-nextup-modal .abh-nextup-nav[hidden]{display:none!important;}';
+		echo '#abh-nextup-modal .abh-nextup-dots{display:flex;justify-content:center;align-items:center;gap:2px;min-width:0;}';
 		echo '#abh-nextup-modal .abh-nextup-dots .dot{appearance:none;-webkit-appearance:none;position:relative;width:28px;height:28px;margin:0;padding:0;border:0;background:transparent;cursor:pointer;touch-action:manipulation;}';
 		echo '#abh-nextup-modal .abh-nextup-dots .dot::after{content:"";position:absolute;inset:10px;border-radius:50%;background:rgba(255,255,255,.3);transition:background .2s,transform .2s;}';
 		echo '#abh-nextup-modal .abh-nextup-dots .dot.active::after{background:rgba(255,255,255,.92);transform:scale(1.15);}';
@@ -6617,7 +6928,9 @@ add_action(
 		echo '#abh-nextup-modal .abh-shelf.is-modal .abh-shelf-box{flex:0 0 100%;width:100%;min-width:0;margin:0;scroll-snap-align:center;scroll-snap-stop:always;touch-action:pan-x pan-y;}';
 		echo '#abh-nextup-modal .abh-shelf.is-modal .abh-shelf-name{font-size:1rem;}';
 		echo '#abh-nextup-modal .abh-shelf.is-modal .abh-shelf-year{font-size:.78rem;}';
-		echo '#abh-nextup-modal .abh-shelf.is-modal .abh-shelf-tape-actions,#abh-nextup-modal .abh-taste-actions{display:none!important;}';
+		echo '#abh-nextup-modal .abh-shelf.is-modal .abh-shelf-box > .abh-shelf-tape-actions{margin-top:16px;}';
+		echo '#abh-nextup-modal .abh-shelf.is-modal .abh-shelf-box > .abh-shelf-tape-actions .abh-icon-btn{width:44px;height:44px;min-width:44px;}';
+		echo '#abh-nextup-modal .abh-shelf.is-modal .abh-shelf-box > .abh-shelf-tape-actions .abh-icon-btn .abh-library-action-svg{width:28px;height:28px;flex-basis:28px;}';
 		echo '#abh-nextup-modal .abh-nextup-modal-close{width:44px;height:44px;top:8px;right:8px;}';
 		echo '#abh-nextup-dock .abh-nextup-dock-open{touch-action:manipulation;min-width:44px;min-height:44px;justify-content:center;}';
 		echo '#abh-nextup-dock .abh-nextup-dock-posters{gap:2px;}';
@@ -6638,15 +6951,17 @@ add_action(
 		echo '<script>(function(){';
 		echo 'var modal=document.getElementById("abh-nextup-modal");';
 		echo 'if(!modal)return;';
-		echo 'function layoutBumps(){var card=modal.querySelector(".abh-nextup-modal-card");modal.querySelectorAll(".abh-shelf-box").forEach(function(box){var frame=box.querySelector(".abh-shelf-case");var bump=frame&&frame.querySelector(".abh-nextup-frame-bump");var place=box.querySelector(".abh-shelf-tape-actions");var cover=frame&&frame.querySelector(".abh-shelf-cover");if(!frame||!bump||!place||!cover){if(bump)bump.style.visibility="hidden";return;}var buttons=place.querySelectorAll(".abh-icon-btn");if(!buttons.length){bump.style.visibility="hidden";return;}var fr=frame.getBoundingClientRect();var pr=cover.getBoundingClientRect();var icons=place.querySelectorAll(".abh-library-action-svg");var first=(icons[0]||buttons[0]).getBoundingClientRect();var last=(icons[icons.length-1]||buttons[buttons.length-1]).getBoundingClientRect();var borderBottom=parseFloat(getComputedStyle(frame).borderBottomWidth)||1;var pad=6;var w=Math.max(48,Math.round(last.right-first.left+pad*2));var top=pr.bottom-borderBottom;var h=Math.max(16,Math.round(last.bottom-top+pad));var left=first.left-pad-fr.left;bump.style.visibility="visible";bump.style.left=left+"px";bump.style.top=(top-fr.top)+"px";bump.style.transform="none";bump.style.margin="0";bump.style.width=w+"px";bump.style.height=h+"px";bump.setAttribute("viewBox","0 0 "+w+" "+h);bump.setAttribute("width",String(w));bump.setAttribute("height",String(h));var x0=0.5,x1=w-0.5,y0=0.5,y1=h-0.5;var r=Math.min(18,Math.max(0,y1-y0),(x1-x0)/2);var path=bump.querySelector("path");if(path){path.setAttribute("d","M "+x0+" "+y0+" V "+(y1-r)+" A "+r+" "+r+" 0 0 0 "+(x0+r)+" "+y1+" H "+(x1-r)+" A "+r+" "+r+" 0 0 0 "+x1+" "+(y1-r)+" V "+y0);}var gap=bump.querySelector(".abh-nextup-frame-bump-gap");if(gap){gap.setAttribute("x","1");gap.setAttribute("y","0");gap.setAttribute("width",String(Math.max(0,w-2)));gap.setAttribute("height","3");gap.setAttribute("fill",(card&&getComputedStyle(card).backgroundColor)||"#13202a");}});};';
+		echo 'function layoutBumps(){var card=modal.querySelector(".abh-nextup-modal-card");modal.querySelectorAll(".abh-shelf-box").forEach(function(box){var frame=box.querySelector(".abh-shelf-case");var bump=frame&&frame.querySelector(".abh-nextup-frame-bump");var place=box.querySelector(".abh-shelf-tape-actions");var cover=frame&&frame.querySelector(".abh-shelf-cover");if(!frame||!bump||!place||!cover){if(bump)bump.style.visibility="hidden";return;}var buttons=place.querySelectorAll(".abh-icon-btn");if(!buttons.length){bump.style.visibility="hidden";return;}var fr=frame.getBoundingClientRect();var pr=cover.getBoundingClientRect();var icons=place.querySelectorAll(".abh-library-action-svg");var first=(icons[0]||buttons[0]).getBoundingClientRect();var last=(icons[icons.length-1]||buttons[buttons.length-1]).getBoundingClientRect();var borderBottom=parseFloat(getComputedStyle(frame).borderBottomWidth)||1;var pad=6;var w=Math.max(48,Math.round(last.right-first.left+pad*2));var top=pr.bottom-borderBottom;var h=Math.max(16,Math.round(last.bottom-top+pad));var left=first.left-pad-fr.left;bump.style.visibility="visible";bump.style.left=left+"px";bump.style.top=(top-fr.top)+"px";bump.style.transform="translateZ(calc(var(--abh-vhs-d) / 2 + 10px))";bump.style.margin="0";bump.style.width=w+"px";bump.style.height=h+"px";bump.setAttribute("viewBox","0 0 "+w+" "+h);bump.setAttribute("width",String(w));bump.setAttribute("height",String(h));var x0=0.5,x1=w-0.5,y0=0.5,y1=h-0.5;var r=Math.min(18,Math.max(0,y1-y0),(x1-x0)/2);var path=bump.querySelector("path");if(path){path.setAttribute("d","M "+x0+" "+y0+" V "+(y1-r)+" A "+r+" "+r+" 0 0 0 "+(x0+r)+" "+y1+" H "+(x1-r)+" A "+r+" "+r+" 0 0 0 "+x1+" "+(y1-r)+" V "+y0);}var gap=bump.querySelector(".abh-nextup-frame-bump-gap");if(gap){gap.setAttribute("x","1");gap.setAttribute("y","0");gap.setAttribute("width",String(Math.max(0,w-2)));gap.setAttribute("height","3");gap.setAttribute("fill",(card&&getComputedStyle(card).backgroundColor)||"#13202a");}});};';
 		echo 'function equalizeInfo(){var panels=modal.querySelectorAll(".abh-nextup-info");Array.prototype.forEach.call(panels,function(el){el.style.minHeight="";});if(!nuMobile()||panels.length<2)return;var max=0;Array.prototype.forEach.call(panels,function(el){max=Math.max(max,el.getBoundingClientRect().height);});if(max<1)return;var px=Math.ceil(max)+"px";Array.prototype.forEach.call(panels,function(el){el.style.minHeight=px;});}';
 		echo 'function open(){if(window.abhPaintNextUpDock)window.abhPaintNextUpDock();modal.classList.remove("is-closing");updateCount();modal.hidden=false;document.body.classList.add("abh-nextup-modal-open");if(window.abhShelfPaint)window.abhShelfPaint();var card=modal.querySelector(".abh-nextup-modal-card");if(card)card.focus();requestAnimationFrame(function(){var t=nuTrack();if(t)t.scrollLeft=0;updateCount();equalizeInfo();layoutBumps();requestAnimationFrame(function(){equalizeInfo();layoutBumps();});});}';
 		echo 'function close(){if(modal.hidden||modal.classList.contains("is-closing"))return;modal.classList.add("is-closing");setTimeout(function(){modal.hidden=true;modal.classList.remove("is-closing");document.body.classList.remove("abh-nextup-modal-open");},180);}';
 		echo 'function nuMobile(){return !!(window.matchMedia&&window.matchMedia("(max-width:720px)").matches);}';
 		echo 'function nuTrack(){return modal.querySelector(".abh-shelf.is-modal .abh-shelf-row");}';
 		echo 'function nuActive(){var t=nuTrack();if(!t)return 0;var bs=t.querySelectorAll(".abh-shelf-box");var mid=t.getBoundingClientRect().left+t.clientWidth/2,best=0,bd=1e9;Array.prototype.forEach.call(bs,function(b,i){var r=b.getBoundingClientRect(),d=Math.abs(r.left+r.width/2-mid);if(d<bd){bd=d;best=i;}});return best;}';
-		echo 'var nuDots=document.createElement("div");nuDots.className="abh-nextup-dots";nuDots.setAttribute("aria-label","Card position");(modal.querySelector(".abh-nextup-modal-card")||modal).appendChild(nuDots);';
-		echo 'function nuRenderDots(){var t=nuTrack();var bs=t?t.querySelectorAll(".abh-shelf-box"):[];if(nuDots.children.length!==bs.length){nuDots.innerHTML="";Array.prototype.forEach.call(bs,function(b,i){var d=document.createElement("button");d.type="button";d.className="dot";d.setAttribute("aria-label","Film "+(i+1)+" of "+bs.length);d.addEventListener("click",function(){var tt=nuTrack();var cur=tt&&tt.querySelectorAll(".abh-shelf-box")[i];if(cur)cur.scrollIntoView({behavior:"smooth",inline:"center",block:"nearest"});});nuDots.appendChild(d);});}var a=nuActive();Array.prototype.forEach.call(nuDots.children,function(d,i){d.classList.toggle("active",i===a);if(i===a)d.setAttribute("aria-current","true");else d.removeAttribute("aria-current");});}';
+		echo 'var nuNav=document.createElement("div");nuNav.className="abh-nextup-nav";nuNav.hidden=true;var nuPrev=document.createElement("button");nuPrev.type="button";nuPrev.className="abh-nextup-prev";nuPrev.setAttribute("aria-label","Previous");nuPrev.innerHTML=\'<span class="abh-nextup-nav-word">Previous</span>\';var nuDots=document.createElement("div");nuDots.className="abh-nextup-dots";nuDots.setAttribute("aria-label","Card position");var nuNext=document.createElement("button");nuNext.type="button";nuNext.className="abh-nextup-next";nuNext.setAttribute("aria-label","Next");nuNext.innerHTML=\'<span class="abh-nextup-nav-word">Next</span>\';nuNav.appendChild(nuPrev);nuNav.appendChild(nuDots);nuNav.appendChild(nuNext);(modal.querySelector(".abh-nextup-modal-card")||modal).appendChild(nuNav);';
+		echo 'function nuGo(dir){var t=nuTrack();if(!t)return;var bs=t.querySelectorAll(".abh-shelf-box");var n=bs.length;if(n<2)return;var a=nuActive();var next=Math.max(0,Math.min(n-1,a+dir));if(next===a)return;var cur=bs[next];if(cur)cur.scrollIntoView({behavior:"smooth",inline:"center",block:"nearest"});}';
+		echo 'nuPrev.addEventListener("click",function(){nuGo(-1);});nuNext.addEventListener("click",function(){nuGo(1);});';
+		echo 'function nuRenderDots(){var t=nuTrack();var bs=t?t.querySelectorAll(".abh-shelf-box"):[];var n=bs.length;nuNav.hidden=n<1;if(nuDots.children.length!==n){nuDots.innerHTML="";Array.prototype.forEach.call(bs,function(b,i){var d=document.createElement("button");d.type="button";d.className="dot";d.setAttribute("aria-label","Film "+(i+1)+" of "+n);d.addEventListener("click",function(){var tt=nuTrack();var cur=tt&&tt.querySelectorAll(".abh-shelf-box")[i];if(cur)cur.scrollIntoView({behavior:"smooth",inline:"center",block:"nearest"});});nuDots.appendChild(d);});}var a=nuActive();Array.prototype.forEach.call(nuDots.children,function(d,i){d.classList.toggle("active",i===a);if(i===a)d.setAttribute("aria-current","true");else d.removeAttribute("aria-current");});nuPrev.disabled=n<2||a<1;nuNext.disabled=n<2||a>=n-1;}';
 		echo 'function updateCount(){var c=modal.querySelector(".abh-nextup-modal-count");if(!c)return;var n=modal.querySelectorAll(".abh-shelf-box").length;nuRenderDots();if(!n){c.textContent="";return;}if(nuMobile()){c.textContent=(nuActive()+1)+" of "+n+" in Next Up";return;}var dock=document.getElementById("abh-nextup-dock");var limit=parseInt(dock&&dock.getAttribute("data-slots")||"4",10)||4;c.textContent=n+" of "+limit+" in Next Up";}';
 		echo 'var nuSyncT=null;modal.addEventListener("scroll",function(e){if(e.target&&e.target.classList&&e.target.classList.contains("abh-shelf-row")){clearTimeout(nuSyncT);nuSyncT=setTimeout(updateCount,80);}},true);';
 		echo 'window.abhOpenNextUpModal=open;';

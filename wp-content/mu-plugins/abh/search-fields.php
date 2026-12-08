@@ -8,7 +8,7 @@ if ( ! defined( 'ABSPATH' ) ) {
  *
  * The header box has four modes. Catalog is every film: on-site movie records
  * (the same fields Featured and the Library read) plus TMDB for titles the
- * site has not minted yet. Featured, Saw it, Someday Stack and Collection stay
+ * site has not minted yet. Featured, Watched, Someday Stack and Collection stay
  * local. Collection uses the same fields, but only on the pressings a member
  * has claimed. A label, a UPC, or a catalog number are what a collector types
  * when the title is the one thing they already know.

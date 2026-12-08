@@ -207,7 +207,7 @@ test.describe('member streaming services', () => {
     await expect(page.locator('.abh-my-services')).toBeVisible();
   });
 
-  test('homepage lists selected services between Saw it and Pinboard', async ({ page }) => {
+  test('homepage lists selected services between Watched and Pinboard', async ({ page }) => {
     test.skip(!catalog.picks || catalog.picks.length < 2, 'provider catalog is empty');
     const first = catalog.picks[0];
     const second = catalog.picks[1];

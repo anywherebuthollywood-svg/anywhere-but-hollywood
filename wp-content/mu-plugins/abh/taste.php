@@ -131,7 +131,7 @@ function abh_taste_weights() {
 }
 
 /**
- * What "saw it" is worth for a film of this obscurity, before any note, comment
+ * What "watched it" is worth for a film of this obscurity, before any note, comment
  * or rewatch is added.
  *
  * Two knobs, one line: the weight a viewing carries whatever the film, and the

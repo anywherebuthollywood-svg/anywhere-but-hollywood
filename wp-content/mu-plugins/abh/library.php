@@ -1280,7 +1280,7 @@ function abh_library_sort_pills_markup( $options, $current ) {
 
 if ( ! function_exists( 'abh_library_grid_sort_options' ) ) {
 /**
- * Sort pills for a library grid. Recently watched only belongs on Saw it /
+ * Sort pills for a library grid. Recently watched only belongs on Watched /
  * Saw it, loved it. Someday Stack and Buried treasure keep the rest.
  *
  * @param bool $has_watched_sort Offer last-watched order.
@@ -4395,7 +4395,7 @@ function abh_library_empty_markup() {
 }
 
 /**
- * Journal-style overlay: Someday, Next Up, Saw it, Loved it.
+ * Journal-style overlay: Someday, Next Up, Watched, Loved it.
  *
  * The current shelf's icon is gold; clicking it again drops the film the same
  * way the old corner ✕ did. Next Up is gold while the film is queued.
@@ -4492,7 +4492,7 @@ function abh_catalog_hover_host_attrs( $tmdb, $user_id = 0 ) {
 }
 
 /**
- * Someday / Next Up / Saw it / Loved overlay for catalog posters (Featured).
+ * Someday / Next Up / Watched / Loved overlay for catalog posters (Featured).
  *
  * Logged-in only. In-library films reuse the library-tile buttons so gold
  * state and remove-on-second-click match Someday Stack.
@@ -4705,7 +4705,7 @@ function abh_library_tile_markup( $row, $args = array() ) {
 		} else {
 			$drop_entry = ( ! empty( $args['unqueue'] ) && $watched_state !== 1 ) || $someday;
 		}
-		$x_label       = $unqueue ? 'Remove from Next Up' : ( $someday ? 'Remove from Someday Stack' : ( $unwatch ? 'Remove from Watched' : 'Remove from library' ) );
+		$x_label       = $unqueue ? 'Remove from Next Up' : ( $someday ? 'Remove from Someday Stack' : ( $unwatch ? 'Remove from Saw it' : 'Remove from library' ) );
 		if ( $drop_entry ) {
 			$x_label = 'Remove from library';
 		}
@@ -5099,7 +5099,7 @@ function abh_library_movies_desk_markup() {
 		}
 	}
 	$html .= abh_library_scroller_row_markup( 'Someday Stack', abh_library_full_list_url( 'unwatched' ), isset( $unwatched['items'] ) ? $unwatched['items'] : array(), isset( $unwatched['total'] ) ? $unwatched['total'] : null, array( 'hover_icons' => true, 'someday' => true ) );
-	$html .= abh_library_scroller_row_markup( 'Watched', abh_library_full_list_url( 'watched' ), isset( $watched['items'] ) ? $watched['items'] : array(), isset( $watched['total'] ) ? $watched['total'] : null, array( 'hover_icons' => true, 'watched_list' => true ) );
+	$html .= abh_library_scroller_row_markup( 'Saw it', abh_library_full_list_url( 'watched' ), isset( $watched['items'] ) ? $watched['items'] : array(), isset( $watched['total'] ) ? $watched['total'] : null, array( 'hover_icons' => true, 'watched_list' => true ) );
 	$html .= abh_library_desk_calendar_markup( $user_id );
 	$html .= abh_library_cant_stream_markup();
 	$html .= '</div>';
@@ -6156,7 +6156,7 @@ function abh_library_entry_markup( $row ) {
 	$html .= '<div class="journal-meta">';
 	$edit_id = (int) $row['id'];
 	if ( ! empty( $row['watched'] ) ) {
-		$html .= '<button type="button" class="journal-status journal-status-watched abh-library-edit" data-entry-id="' . $edit_id . '">Watched</button>';
+		$html .= '<button type="button" class="journal-status journal-status-watched abh-library-edit" data-entry-id="' . $edit_id . '">Saw it</button>';
 	} else {
 		$html .= '<button type="button" class="journal-status abh-library-edit" data-entry-id="' . $edit_id . '">Unwatched</button>';
 	}
@@ -7504,11 +7504,14 @@ add_action(
       if (!from || !from.inLibrary) return true;
       if (from.queued && to.queued) return true;
       if (from.watched && to.queued) return true;
+      if (from.queued && !to.queued && to.watched) {
+        return window.confirm("Remove from Next up?");
+      }
       if (from.watched && !to.watched && !to.queued) {
         return window.abhConfirmWatchedToSomeday();
       }
       function label(state) {
-        if (state.watched) return "Watched";
+        if (state.watched) return "Saw it";
         if (state.queued) return "Next Up";
         return "Someday Stack";
       }
@@ -7753,8 +7756,9 @@ add_action(
           if (window.abhConfirmShelfMove) {
             var fromQ = window.abhReadTileState(queue);
             var leaveQ = queue.getAttribute("data-queued") === "0";
+            // Leave Next Up only — keep Watched / love. Do not force Someday.
             var toQ = leaveQ
-              ? { inLibrary: true, queued: false, watched: false, loved: false }
+              ? { inLibrary: true, queued: false, watched: fromQ.watched, loved: fromQ.loved }
               : { inLibrary: true, queued: true, watched: fromQ.watched, loved: fromQ.loved };
             if (!window.abhConfirmShelfMove(fromQ, toQ)) return;
           }
@@ -7765,7 +7769,6 @@ add_action(
           q.set("tmdb_id", queue.getAttribute("data-tmdb") || "");
           q.set("entry_id", queue.getAttribute("data-entry-id") || "");
           if (queue.getAttribute("data-queued") === "0") {
-            q.set("watched", "0");
             q.set("queued", "0");
           } else if (queue.hasAttribute("data-queued")) {
             q.set("queued", queue.getAttribute("data-queued") || "0");
@@ -8184,8 +8187,9 @@ add_action(
         if (window.abhConfirmShelfMove) {
           var fromQ = window.abhReadTileState(hoverBtn);
           var leaveQ = hoverBtn.getAttribute("data-queued") === "0";
+          // Leave Next Up only — keep Watched / love. Do not force Someday.
           var toQ = leaveQ
-            ? { inLibrary: true, queued: false, watched: false, loved: false }
+            ? { inLibrary: true, queued: false, watched: fromQ.watched, loved: fromQ.loved }
             : { inLibrary: true, queued: true, watched: fromQ.watched, loved: fromQ.loved };
           if (!window.abhConfirmShelfMove(fromQ, toQ)) return;
         }
@@ -8193,7 +8197,6 @@ add_action(
         hoverBody.set("entry_id", hoverBtn.getAttribute("data-entry-id") || "");
         hoverBody.set("tmdb_id", hoverBtn.getAttribute("data-tmdb") || "");
         if (hoverBtn.getAttribute("data-queued") === "0") {
-          hoverBody.set("watched", "0");
           hoverBody.set("queued", "0");
         } else if (hoverBtn.hasAttribute("data-queued")) {
           hoverBody.set("queued", hoverBtn.getAttribute("data-queued") || "0");
@@ -8324,10 +8327,13 @@ add_action(
       if (window.abhConfirmShelfMove) {
         var fromS = window.abhReadTileState(savePick);
         var toS = { inLibrary: true, queued: fromS.queued, watched: fromS.watched, loved: fromS.loved };
-        if (savePick.classList.contains("abh-taste-someday") || savePick.getAttribute("data-queued") === "0") {
+        if (savePick.classList.contains("abh-taste-someday")) {
           toS.queued = false;
           toS.watched = false;
           toS.loved = false;
+        } else if (savePick.getAttribute("data-queued") === "0") {
+          // Leave Next Up only — keep Watched / love.
+          toS.queued = false;
         } else if (savePick.hasAttribute("data-queued")) {
           toS.queued = savePick.getAttribute("data-queued") === "1";
         }
@@ -8340,8 +8346,10 @@ add_action(
       body.set("nonce", nonce);
       body.set("tmdb_id", savePick.getAttribute("data-tmdb") || "");
       body.set("entry_id", savePick.getAttribute("data-entry-id") || "");
-      if (savePick.classList.contains("abh-taste-someday") || savePick.getAttribute("data-queued") === "0") {
+      if (savePick.classList.contains("abh-taste-someday")) {
         body.set("watched", "0");
+        body.set("queued", "0");
+      } else if (savePick.getAttribute("data-queued") === "0") {
         body.set("queued", "0");
       } else if (savePick.hasAttribute("data-queued")) {
         body.set("queued", savePick.getAttribute("data-queued") || "0");

@@ -113,7 +113,7 @@ test.describe('taste', () => {
     expect(probe.ms).toBeLessThan(5000);
   });
 
-  test('saw it counts on its own, and counts more for an obscure film', () => {
+  test('watched it counts on its own, and counts more for an obscure film', () => {
     const probe = wp('probe');
 
     expect(probe.error).toBeUndefined();
@@ -208,7 +208,7 @@ test.describe('taste', () => {
     await expect(row.locator('.abh-taste-reserve')).toBeHidden();
     // Saving is one control with one stack behind it: the bookmark puts the
     // pick in the Someday Stack. The ✕ that clears a pick sits first in the
-    // row, so the four slots read clear, save, saw it, loved it.
+    // row, so the four slots read clear, save, watched it, loved it.
     const firstTile = row.locator('.abh-taste-tile').first();
     await firstTile.hover();
     await expect(firstTile.locator('.abh-taste-listing-cue')).toBeVisible();

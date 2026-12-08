@@ -45,7 +45,7 @@ they disliked a film beyond taking it off the shelf or hiding it from picks, and
 both of those keep the film out of the pool rather than pushing its neighbours
 down.
 
-### Saw it, and how obscure the film was
+### Watched, and how obscure the film was
 
 Seeing a film is a statement of taste even when it was not enjoyed. Someone who
 sits through a film nobody has voted on is telling the row where to look, and
@@ -324,7 +324,7 @@ has decided not to carry.
 
 ## Saving a pick, and clearing it
 
-Every tile carries four slots: the **✕**, a bookmark, *Saw it*, and *Saw it,
+Every tile carries four slots: the **✕**, a bookmark, *Watched*, and *Watched,
 loved it!*. The bookmark is one save with one destination: **Someday Stack**. It
 used to open a menu onto Next Up as well, and that was one hope too many — Next
 Up is the short queue a member fills by hand for the evening they are planning,

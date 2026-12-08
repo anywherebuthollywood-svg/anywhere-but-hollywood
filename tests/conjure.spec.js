@@ -867,6 +867,7 @@ test.describe('conjure', () => {
     await nextUp.click();
     const full = page.locator('#abh-queue-full');
     if (await full.isVisible()) {
+      page.once('dialog', (dialog) => dialog.accept());
       await full.locator('.abh-queue-full-pick').first().click();
     }
     await expect(nextUp).toHaveClass(/abh-icon-btn-active/, { timeout: 15_000 });

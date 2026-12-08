@@ -109,7 +109,7 @@ test.describe('journal', () => {
 
     // The same film is still counted on the movies desk: no note, but watched.
     await page.goto('/library/?view=summary');
-    await expect(deskSection(page, 'Watched').locator('.abh-mystuff-row-count')).toHaveText('1');
+    await expect(deskSection(page, 'Saw it').locator('.abh-mystuff-row-count')).toHaveText('1');
   });
 
   test('the movies desk counts saved films and hands off to My Journal', async ({ page }) => {
@@ -125,7 +125,7 @@ test.describe('journal', () => {
     await page.goto('/library/?view=summary');
 
     await expect(page.locator('.abh-header-loop-nav .abh-loop-nav-journal')).toHaveCount(0);
-    const watched = deskSection(page, 'Watched');
+    const watched = deskSection(page, 'Saw it');
     await expect(watched.locator('.movie-tile')).toHaveCount(2);
     await expect(watched.locator('.abh-mystuff-row-count')).toHaveText('2');
     await expect(page.locator('.abh-header-banner')).toHaveCount(0);

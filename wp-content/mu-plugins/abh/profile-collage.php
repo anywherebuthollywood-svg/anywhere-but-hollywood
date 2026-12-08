@@ -1757,7 +1757,7 @@ function abh_profile_collage_stills_pin_button( $tmdb = '', $post_id = 0 ) {
 }
 
 /**
- * Drop every pin for a film that is no longer on Someday, Next Up, or Saw it.
+ * Drop every pin for a film that is no longer on Someday, Next Up, or Watched.
  *
  * One library row is the film on every shelf, so this runs after that row is
  * gone. Auto boards stay auto (and can fill the gap); a saved layout keeps

@@ -351,9 +351,13 @@ add_action( "wp_ajax_abh_remove_from_library", function () {
 	$unqueue = isset( $_POST['unqueue'] ) && (string) wp_unslash( $_POST['unqueue'] ) === '1';
 	$someday = isset( $_POST['someday'] ) && (string) wp_unslash( $_POST['someday'] ) === '1';
 	$unwatch = isset( $_POST['unwatch'] ) && (string) wp_unslash( $_POST['unwatch'] ) === '1';
+	$picks_restore = null;
 	foreach ( $ids as $id ) {
 		if ( $unqueue && function_exists( 'abh_library_unqueue' ) ) {
-			abh_library_unqueue( $id, get_current_user_id() );
+			$unqueued = abh_library_unqueue( $id, get_current_user_id() );
+			if ( ! $picks_restore && is_array( $unqueued ) && ! empty( $unqueued['picks_restore'] ) ) {
+				$picks_restore = $unqueued['picks_restore'];
+			}
 		} elseif ( $someday && function_exists( 'abh_library_leave_someday' ) ) {
 			abh_library_leave_someday( $id, get_current_user_id() );
 		} elseif ( $unwatch && function_exists( 'abh_library_leave_watched' ) ) {
@@ -366,6 +370,9 @@ add_action( "wp_ajax_abh_remove_from_library", function () {
 		'removed' => count( $ids ),
 		'counts'  => function_exists( 'abh_library_list_counts' ) ? abh_library_list_counts( get_current_user_id() ) : array(),
 	);
+	if ( $picks_restore ) {
+		$payload['picks_restore'] = $picks_restore;
+	}
 	if ( function_exists( 'abh_home_recent_ajax_payload' ) ) {
 		$payload = array_merge( $payload, abh_home_recent_ajax_payload() );
 	}
@@ -686,6 +693,11 @@ add_action(
 		if ( array_key_exists( 'queued', $_POST ) ) {
 			$save['queued'] = ! empty( $_POST['queued'] ) ? 1 : 0;
 		}
+		// Picks → Next Up: keep watched NULL so put-back restores Picks (not Someday).
+		$from_picks = isset( $_POST['from_picks'] ) && (string) wp_unslash( $_POST['from_picks'] ) === '1';
+		if ( $from_picks && ! empty( $save['queued'] ) && ! $has_viewing_log ) {
+			$save['watched'] = null;
+		}
 		// Logging a watch date is Saw it: leave Someday and Next Up, even when
 		// the film was queued for a rewatch.
 		if ( $has_viewing_log ) {
@@ -699,8 +711,9 @@ add_action(
 			$save['loved']    = 0;
 			$save['viewings'] = array();
 		}
+		$picks_restore = null;
+		$user_id       = get_current_user_id();
 		if ( ! empty( $save['queued'] ) ) {
-			$user_id        = get_current_user_id();
 			$existing_queue = function_exists( 'abh_library_get_by_tmdb' ) ? abh_library_get_by_tmdb( $user_id, $tmdb ) : null;
 			$already_queued = $existing_queue && function_exists( 'abh_library_row_queued' ) && abh_library_row_queued( $existing_queue );
 			$limit          = defined( 'ABH_LIBRARY_QUEUE_LIMIT' ) ? ABH_LIBRARY_QUEUE_LIMIT : 4;
@@ -708,18 +721,16 @@ add_action(
 				$replace = isset( $_POST['replace_id'] ) ? absint( $_POST['replace_id'] ) : 0;
 				$old     = $replace ? abh_library_get( $replace, $user_id ) : null;
 				if ( $old ) {
-					$displaced = array(
-						'tmdb_id' => $old['tmdb_id'],
-						'queued'  => 0,
-					);
-					// Someday Stack is "unwatched and not queued", and the watched
-					// column treats NULL as never marked. A film that has only ever
-					// been queued therefore has to leave the queue as unwatched, or
-					// the picker would drop it somewhere no list can see it.
-					if ( function_exists( 'abh_library_row_watched' ) && abh_library_row_watched( $old ) !== 1 ) {
-						$displaced['watched'] = 0;
+					// Same put-back as removing from Next Up elsewhere: watched
+					// rewatch stays Watched, Someday returns to the stack, and a
+					// never-marked queue row leaves the library and becomes the
+					// front selection in Picks.
+					if ( function_exists( 'abh_library_unqueue' ) ) {
+						$unqueued = abh_library_unqueue( $replace, $user_id );
+						if ( is_array( $unqueued ) && ! empty( $unqueued['picks_restore'] ) ) {
+							$picks_restore = $unqueued['picks_restore'];
+						}
 					}
-					abh_library_save( $user_id, $displaced );
 				} else {
 					wp_send_json_success(
 						array(
@@ -730,10 +741,33 @@ add_action(
 				}
 			}
 		}
-		$row = abh_library_save(
-			get_current_user_id(),
-			$save
-		);
+		// Leave Next Up without forcing Someday (queued=0, watched omitted):
+		// same put-back as queue-full / remove unqueue, including never-marked
+		// rows that delete and restore as the front Pick.
+		$leave_queue_only = array_key_exists( 'queued', $save ) && empty( $save['queued'] ) && ! array_key_exists( 'watched', $save );
+		$row              = null;
+		if ( $leave_queue_only && function_exists( 'abh_library_unqueue' ) ) {
+			$existing_leave = $entry_id
+				? abh_library_get( $entry_id, $user_id )
+				: ( function_exists( 'abh_library_get_by_tmdb' ) ? abh_library_get_by_tmdb( $user_id, $tmdb ) : null );
+			if ( $existing_leave && function_exists( 'abh_library_row_queued' ) && abh_library_row_queued( $existing_leave ) ) {
+				$unqueued = abh_library_unqueue( (int) $existing_leave['id'], $user_id );
+				if ( is_wp_error( $unqueued ) ) {
+					error_log( 'abh_save_library: ' . $unqueued->get_error_message() );
+					wp_send_json_error( array( 'message' => $unqueued->get_error_message() ), 500 );
+				}
+				if ( is_array( $unqueued ) && ! empty( $unqueued['picks_restore'] ) ) {
+					$picks_restore = $unqueued['picks_restore'];
+				}
+				if ( is_array( $unqueued ) && empty( $unqueued['deleted'] ) ) {
+					$row = $unqueued;
+				}
+			} else {
+				$row = abh_library_save( $user_id, $save );
+			}
+		} else {
+			$row = abh_library_save( $user_id, $save );
+		}
 		if ( is_wp_error( $row ) ) {
 			error_log( 'abh_save_library: ' . $row->get_error_message() );
 			wp_send_json_error( array( 'message' => $row->get_error_message() ), 500 );
@@ -742,7 +776,7 @@ add_action(
 		$want_entry = isset( $_POST['return_entry'] ) && (string) wp_unslash( $_POST['return_entry'] ) === '1';
 		$want_tile  = isset( $_POST['return_tile'] ) && (string) wp_unslash( $_POST['return_tile'] ) === '1';
 		$need_card  = $want_tile || $want_entry;
-		$enriched   = $need_card && function_exists( 'abh_library_enrich' ) ? abh_library_enrich( $row ) : $row;
+		$enriched   = ( $row && $need_card && function_exists( 'abh_library_enrich' ) ) ? abh_library_enrich( $row ) : $row;
 		// Checked note rows are published as comments only after the journal
 		// itself is saved, so a failed save never posts anything. Picks Next Up
 		// does not send notes, so skip the parse on that hot path.
@@ -762,7 +796,8 @@ add_action(
 			$shelf_html  = abh_shelf_boxes_html( $shelf_items );
 			$nextup_html = abh_shelf_boxes_html( $shelf_items, 'modal' );
 		}
-		$on_stack = function_exists( 'abh_library_row_watched' ) && abh_library_row_watched( $row ) === 0
+		$on_stack = $row
+			&& function_exists( 'abh_library_row_watched' ) && abh_library_row_watched( $row ) === 0
 			&& ( ! function_exists( 'abh_library_row_queued' ) || ! abh_library_row_queued( $row ) );
 		if ( $want_tile && $on_stack && function_exists( 'abh_library_tile_markup' ) ) {
 			$tile_html = abh_library_tile_markup(
@@ -777,9 +812,13 @@ add_action(
 		if ( isset( $_POST['return_recent'] ) && (string) wp_unslash( $_POST['return_recent'] ) === '1' ) {
 			$home_html = function_exists( 'abh_home_recent_ajax_payload' ) ? abh_home_recent_ajax_payload() : array();
 		}
-		$item = function_exists( 'abh_library_item_payload' ) ? abh_library_item_payload( $row ) : $row;
+		$item = ( $row && function_exists( 'abh_library_item_payload' ) ) ? abh_library_item_payload( $row ) : $row;
 		if ( $on_stack && is_array( $item ) && ! empty( $item['movie_post_id'] ) && function_exists( 'abh_conjure_pills_for_post' ) ) {
 			$item['conjure_pills'] = abh_conjure_pills_for_post( (int) $item['movie_post_id'] );
+		}
+		$journal_src = null;
+		if ( ! empty( $comments['rows'] ) && $row && function_exists( 'abh_movie_page_journal_view_markup' ) ) {
+			$journal_src = $need_card && $enriched ? $enriched : ( function_exists( 'abh_library_enrich' ) ? abh_library_enrich( $row ) : $row );
 		}
 		$payload = array(
 			'item' => $item,
@@ -788,14 +827,12 @@ add_action(
 			// The entry page swaps in this re-rendered card after a save so a
 			// note video already playing keeps running. Notes are linkified and
 			// video URLs become embeds server-side, so the client cannot rebuild it.
-			'entry_html' => ( $want_entry && function_exists( 'abh_library_entry_markup' ) ) ? abh_library_entry_markup( $enriched ) : '',
+			'entry_html' => ( $row && $want_entry && function_exists( 'abh_library_entry_markup' ) ) ? abh_library_entry_markup( $enriched ) : '',
 			// Movie pages skip a reload when a note became a comment so the
 			// notice can stay. Swap the journal view in from this markup so
 			// the saved note is a real card (pencil included) rather than the
 			// parked editor row.
-			'journal_html' => ( ! empty( $comments['rows'] ) && function_exists( 'abh_movie_page_journal_view_markup' ) )
-				? abh_movie_page_journal_view_markup( $need_card && $enriched ? $enriched : ( function_exists( 'abh_library_enrich' ) ? abh_library_enrich( $row ) : $row ) )
-				: '',
+			'journal_html' => $journal_src ? abh_movie_page_journal_view_markup( $journal_src ) : '',
 			// Report on the notes that went out as comments on the movie.
 			'comments'        => $comments['rows'],
 			'comment_notice'  => $comments['notice'],
@@ -804,6 +841,9 @@ add_action(
 		if ( $want_shelf ) {
 			$payload['shelf_html']  = $shelf_html;
 			$payload['nextup_html'] = $nextup_html;
+		}
+		if ( $picks_restore ) {
+			$payload['picks_restore'] = $picks_restore;
 		}
 		foreach ( $home_html as $home_key => $home_val ) {
 			$payload[ $home_key ] = $home_val;
@@ -866,12 +906,18 @@ add_action(
 		if ( is_wp_error( $saved ) ) {
 			wp_send_json_error( array( 'message' => $saved->get_error_message() ), 500 );
 		}
-		wp_send_json_success(
-			array(
-				'item' => function_exists( 'abh_library_item_payload' ) ? abh_library_item_payload( $saved ) : $saved,
-				'counts' => function_exists( 'abh_library_list_counts' ) ? abh_library_list_counts( $user_id ) : array(),
-			)
+		$out = array(
+			'item'   => function_exists( 'abh_library_item_payload' ) ? abh_library_item_payload( $saved ) : $saved,
+			'counts' => function_exists( 'abh_library_list_counts' ) ? abh_library_list_counts( $user_id ) : array(),
 		);
+		// Movie-page Saw it / leave-queue needs an immediate Next Up dock
+		// refresh without a full reload.
+		if ( function_exists( 'abh_shelf_collect_items' ) && function_exists( 'abh_shelf_boxes_html' ) ) {
+			$shelf_items         = abh_shelf_collect_items();
+			$out['nextup_html']  = abh_shelf_boxes_html( $shelf_items, 'modal' );
+			$out['shelf_html']   = abh_shelf_boxes_html( $shelf_items );
+		}
+		wp_send_json_success( $out );
 	}
 );
 
@@ -916,10 +962,15 @@ add_action(
 		}
 		$enriched = function_exists( 'abh_library_enrich' ) ? abh_library_enrich( $saved ) : $saved;
 		$love_out = array(
-			'loved' => $loved,
-			'item'  => function_exists( 'abh_library_item_payload' ) ? abh_library_item_payload( $enriched ) : $enriched,
+			'loved'  => $loved,
+			'item'   => function_exists( 'abh_library_item_payload' ) ? abh_library_item_payload( $enriched ) : $enriched,
 			'counts' => function_exists( 'abh_library_list_counts' ) ? abh_library_list_counts( $user_id ) : array(),
 		);
+		if ( $loved && function_exists( 'abh_shelf_collect_items' ) && function_exists( 'abh_shelf_boxes_html' ) ) {
+			$shelf_items              = abh_shelf_collect_items();
+			$love_out['nextup_html']  = abh_shelf_boxes_html( $shelf_items, 'modal' );
+			$love_out['shelf_html']   = abh_shelf_boxes_html( $shelf_items );
+		}
 		if ( isset( $_POST['return_recent'] ) && (string) wp_unslash( $_POST['return_recent'] ) === '1' ) {
 			$love_out = array_merge( $love_out, function_exists( 'abh_home_recent_ajax_payload' ) ? abh_home_recent_ajax_payload() : array() );
 		}
@@ -987,7 +1038,7 @@ if ( ! function_exists( 'abh_conjure_from_allowed' ) ) {
  * film, so it answers first without smuggling the rest of the queue. Watched
  * is not, unless they turned on Already seen.
  *
- * A film with no library row may still pin — they have not marked it Saw it.
+ * A film with no library row may still pin — they have not marked it Watched.
  *
  * @param int  $user_id       Member.
  * @param int  $post_id       Movie post id from `from`.
@@ -3910,7 +3961,7 @@ function abh_library_icon_css() {
 .abh-icon-tip::before{content:"";position:absolute;left:50%;bottom:100%;width:9px;height:9px;margin-bottom:-5px;transform:translateX(-50%) rotate(45deg);background:var(--abh-card-2,#22333e);border-left:1px solid rgba(244,193,90,.35);border-top:1px solid rgba(244,193,90,.35)}
 .abh-icon-tip::after{content:"";position:absolute;left:0;right:0;bottom:100%;height:12px}
 .abh-icon-btn:hover .abh-icon-tip,.abh-icon-btn:focus-visible .abh-icon-tip,.abh-icon-btn .abh-icon-tip:hover,.movie-page-hero-journal-lock:hover .abh-icon-tip,.movie-page-hero-journal-lock:focus-visible .abh-icon-tip,.movie-page-hero-journal-lock .abh-icon-tip:hover{opacity:1;visibility:visible;transform:translate(-50%,0);pointer-events:auto}
-.abh-icon-btn.is-tip-dismissed .abh-icon-tip,.abh-taste-trailer.is-tip-dismissed .abh-icon-tip,.abh-avail-icon.is-tip-dismissed .abh-icon-tip,.movie-page-hero-journal-lock.is-tip-dismissed .abh-icon-tip,.library-avail-only.is-tip-dismissed .abh-icon-tip,.library-avail-main.is-tip-dismissed .abh-icon-tip,.abh-collage-pin.is-tip-dismissed .abh-icon-tip,.abh-queue-full-stack-btn.is-tip-dismissed .abh-icon-tip{opacity:0!important;visibility:hidden!important}
+.abh-icon-btn.is-tip-dismissed .abh-icon-tip,.abh-taste-trailer.is-tip-dismissed .abh-icon-tip,.abh-avail-icon.is-tip-dismissed .abh-icon-tip,.movie-page-hero-journal-lock.is-tip-dismissed .abh-icon-tip,.library-avail-only.is-tip-dismissed .abh-icon-tip,.library-avail-main.is-tip-dismissed .abh-icon-tip,.abh-collage-pin.is-tip-dismissed .abh-icon-tip{opacity:0!important;visibility:hidden!important}
 .abh-taste-trailer{overflow:visible}
 .abh-taste-trailer .abh-icon-tip{top:auto;bottom:calc(100% + 10px);transform:translate(-50%,4px)}
 .abh-taste-trailer .abh-icon-tip::before{top:100%;bottom:auto;margin:-5px 0 0;border-left:0;border-top:0;border-right:1px solid rgba(244,193,90,.35);border-bottom:1px solid rgba(244,193,90,.35)}
@@ -3954,7 +4005,7 @@ if ( ! function_exists( 'abh_library_icon_a11y_js' ) ) {
   }
   function tipHost(el){
     if (!el || !el.closest) return null;
-    return el.closest(".abh-icon-btn, .abh-taste-trailer, .abh-avail-icon, .movie-page-hero-journal-lock, .library-avail-only, .library-avail-main, .abh-queue-full-stack-btn, .abh-collage-pin");
+    return el.closest(".abh-icon-btn, .abh-taste-trailer, .abh-avail-icon, .movie-page-hero-journal-lock, .library-avail-only, .library-avail-main, .abh-collage-pin");
   }
   document.addEventListener("keydown", function(e){
     if (e.key !== "Escape") return;
@@ -4004,31 +4055,31 @@ add_action(
 #abh-queue-full .abh-pill-btn{appearance:none;-webkit-appearance:none;display:inline-flex;align-items:center;gap:5px;margin:0;padding:5px 12px 5px 8px;border:1px solid rgba(255,255,255,.12);border-radius:20px;background:transparent;color:#9aa8b3;font:inherit;font-size:.78rem;font-weight:600;line-height:1.2;cursor:pointer;}
 #abh-queue-full .abh-confirm-card{max-width:34rem;margin:auto 0;}
 #abh-queue-full .abh-queue-full-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;list-style:none;margin:12px 0 0;padding:0;}
-#abh-queue-full .abh-queue-full-pick{position:relative;display:flex;flex-direction:column;align-items:stretch;margin:0;padding:0;border:1px solid #d7e0e6;border-radius:10px;background:#fff;text-align:left;overflow:visible;font:inherit;color:#2A4657;}
-#abh-queue-full .abh-queue-full-pick:hover,#abh-queue-full .abh-queue-full-pick:focus-within{z-index:2;}
-#abh-queue-full .abh-queue-full-poster{position:relative;display:block;aspect-ratio:2/3;background:#e7eef2;overflow:visible;border-radius:9px 9px 0 0;}
+#abh-queue-full .abh-queue-full-pick{appearance:none;-webkit-appearance:none;position:relative;display:flex;flex-direction:column;align-items:stretch;width:100%;margin:0;padding:0;border:1px solid #d7e0e6;border-radius:10px;background:#fff;text-align:left;overflow:hidden;font:inherit;color:#2A4657;cursor:pointer;touch-action:manipulation;transition:border-color .15s ease,box-shadow .15s ease;}
+#abh-queue-full .abh-queue-full-pick:hover,#abh-queue-full .abh-queue-full-pick:focus-visible{border-color:#C98C28;box-shadow:0 0 0 2px rgba(244,193,90,.55);outline:none;}
+#abh-queue-full .abh-queue-full-pick:focus-visible .abh-queue-full-poster{box-shadow:inset 0 0 0 2px #F4C15A;}
+#abh-queue-full .abh-queue-full-poster{position:relative;display:block;aspect-ratio:2/3;background:#e7eef2;overflow:hidden;border-radius:9px 9px 0 0;}
 #abh-queue-full .abh-queue-full-poster img{display:block;width:100%;aspect-ratio:2/3;object-fit:cover;background:#e7eef2;border-radius:9px 9px 0 0;}
-#abh-queue-full .abh-queue-full-stack-btn{position:absolute;left:50%;bottom:10px;z-index:2;display:flex;flex-direction:row;flex-wrap:nowrap;align-items:center;justify-content:center;gap:2px;box-sizing:border-box;width:calc(100% - 20px);max-width:214px;margin:0;padding:4px 8px;border-radius:999px;background:rgba(11,22,32,.62);-webkit-backdrop-filter:blur(8px) saturate(1.15);backdrop-filter:blur(8px) saturate(1.15);color:#e8eff4;box-shadow:0 6px 18px rgba(0,0,0,.4);transform:translateX(-50%);pointer-events:none;overflow:visible;}
-#abh-queue-full .abh-queue-full-act{position:relative;display:inline-flex;align-items:center;justify-content:center;flex:1 1 0;min-width:0;max-width:48px;aspect-ratio:1/1;margin:0;padding:0;border-radius:50%;color:#e8eff4;transition:color .2s,transform .15s;}
-#abh-queue-full .abh-queue-full-act.is-dim{opacity:.3;}
-#abh-queue-full .abh-queue-full-act svg,#abh-queue-full .abh-queue-full-act .abh-library-action-svg{display:block;width:73%;height:auto;aspect-ratio:1/1;flex:0 0 auto;}
-#abh-queue-full .abh-queue-full-act .abh-icon-tip{top:auto;bottom:calc(100% + 8px);transform:translate(-50%,4px);}
-#abh-queue-full .abh-queue-full-act .abh-icon-tip::before{bottom:auto;top:100%;margin-bottom:0;margin-top:-5px;border-left:0;border-top:0;border-right:1px solid rgba(244,193,90,.35);border-bottom:1px solid rgba(244,193,90,.35);}
-#abh-queue-full .abh-queue-full-go{appearance:none;-webkit-appearance:none;border:0;background:transparent;font:inherit;cursor:pointer;pointer-events:auto;touch-action:manipulation;}
-#abh-queue-full .abh-queue-full-go:hover,#abh-queue-full .abh-queue-full-go:focus-visible{color:#F4C15A;transform:scale(1.08);outline:none;}
-#abh-queue-full .abh-queue-full-go:hover .abh-icon-tip,#abh-queue-full .abh-queue-full-go:focus-visible .abh-icon-tip{opacity:1;visibility:visible;transform:translate(-50%,0);}
 #abh-queue-full .abh-queue-full-cap{display:block;padding:6px 8px 8px;font-size:.78rem;font-weight:600;line-height:1.3;}
-#abh-queue-full .abh-queue-full-pick em{display:block;font-style:normal;font-weight:600;color:#C98C28;font-size:.72rem;margin-top:2px;}
+#abh-queue-full .abh-queue-full-pick em{display:block;font-style:normal;font-weight:700;color:#C98C28;font-size:.72rem;margin-top:2px;}
+#abh-queue-full .abh-queue-full-hint{margin:10px 0 0;font-size:.78rem;line-height:1.35;color:#6b7c86;text-align:center;}
 #abh-queue-full .abh-confirm-actions{position:relative;z-index:3;display:flex;flex-wrap:wrap;gap:10px;justify-content:flex-end;margin-top:14px;}
 html[data-abh-theme="dark"] #abh-queue-full .abh-queue-full-pick{background:#1b2a34;border-color:rgba(201,140,40,.35);color:#eef4f8;}
+html[data-abh-theme="dark"] #abh-queue-full .abh-queue-full-pick:hover,html[data-abh-theme="dark"] #abh-queue-full .abh-queue-full-pick:focus-visible{border-color:#F4C15A;box-shadow:0 0 0 2px rgba(244,193,90,.4);}
 html[data-abh-theme="dark"] #abh-queue-full .abh-queue-full-poster{background:#15222b;}
+html[data-abh-theme="dark"] #abh-queue-full .abh-queue-full-hint{color:#9aa8b3;}
+/* Hide parent modal closes while this prompt owns dismiss — one X is enough. */
+body.abh-queue-full-open .abh-picks-modal-close,
+body.abh-queue-full-open .abh-conjure-modal-close,
+body.abh-queue-full-open .abh-nextup-modal-close{visibility:hidden!important;pointer-events:none!important;}
 </style>
 <div id="abh-queue-full" class="abh-confirm" hidden>
   <div class="abh-confirm-card" role="dialog" aria-modal="true" aria-labelledby="abh-queue-full-title">
     <button type="button" class="abh-confirm-close" aria-label="Close">&times;</button>
     <h2 id="abh-queue-full-title">Next Up is full</h2>
-    <p>You already have four films in Next Up. Move one to the Someday Stack to make room, or add this film there.</p>
+    <p>You already have four films in Next Up. Put one back to add this film.</p>
     <ul class="abh-queue-full-list"></ul>
+    <p class="abh-queue-full-hint">Tap a film to put it back</p>
     <div class="abh-confirm-actions">
       <button type="button" class="abh-pill-btn abh-queue-full-someday"><?php echo abh_library_action_icon( 'bookmark' ); ?><span>Someday Stack</span></button>
       <button type="button" class="abh-confirm-cancel">Cancel</button>
@@ -4041,16 +4092,13 @@ document.addEventListener("DOMContentLoaded", function () {
   window.__abhQueueFullBound = true;
   var ajax = <?php echo wp_json_encode( $ajax ); ?>;
   var nonce = <?php echo wp_json_encode( $nonce ); ?>;
-  var somedayIcon = <?php echo wp_json_encode( function_exists( 'abh_library_action_icon' ) ? abh_library_action_icon( 'bookmark' ) : '' ); ?>;
-  var nextUpIconHtml = <?php echo wp_json_encode( function_exists( 'abh_library_action_icon' ) ? abh_library_action_icon( 'queue' ) : '' ); ?>;
-  var sawItIconHtml = <?php echo wp_json_encode( function_exists( 'abh_library_action_icon' ) ? abh_library_action_icon( 'eye' ) : '' ); ?>;
-  var lovedIconHtml = <?php echo wp_json_encode( function_exists( 'abh_library_action_icon' ) ? abh_library_action_icon( 'heart' ) : '' ); ?>;
   var queueFull = document.getElementById("abh-queue-full");
   var queuePending = null;
 
   function closeQueueFull() {
     if (!queueFull) return;
     queueFull.hidden = true;
+    document.body.classList.remove("abh-queue-full-open");
     document.body.style.overflow = "";
     queuePending = null;
   }
@@ -4083,16 +4131,42 @@ document.addEventListener("DOMContentLoaded", function () {
       }
       var done = queuePending && queuePending.onSaved;
       closeQueueFull();
+      function applyPicksRestore() {
+        var restore = data.data && data.data.picks_restore;
+        if (!restore) return;
+        if (typeof window.abhHomePicksBringFront === "function") {
+          window.abhHomePicksBringFront(restore);
+          return;
+        }
+        try {
+          sessionStorage.setItem("abh_home_picks_snap_v5", JSON.stringify({
+            at: parseInt(restore.cursor, 10) || 0,
+            movieId: parseInt(restore.movie_id, 10) || 0,
+            tmdb: String(restore.tmdb || "").replace(/\D/g, ""),
+            t: Date.now()
+          }));
+        } catch (err) {}
+      }
       if (typeof done === "function") {
         if (typeof window.abhApplyLibrarySave === "function") {
           window.abhApplyLibrarySave(data.data, function () { done(data); });
         } else {
+          applyPicksRestore();
           done(data);
         }
       } else if (typeof window.abhApplyLibrarySave === "function") {
         window.abhApplyLibrarySave(data.data);
+      } else {
+        applyPicksRestore();
       }
     });
+  }
+
+  function putBackLabel(item) {
+    if (item && item.put_back_label) return String(item.put_back_label);
+    if (item && item.put_back === "watched") return "Saw it";
+    if (item && item.put_back === "picks") return "Picks";
+    return "Someday Stack";
   }
 
   window.abhOpenQueueFull = function (items, tmdb, onSaved) {
@@ -4103,10 +4177,16 @@ document.addEventListener("DOMContentLoaded", function () {
       list.innerHTML = "";
       (items || []).forEach(function (item) {
         var li = document.createElement("li");
-        var btn = document.createElement("div");
-        btn.className = "abh-queue-full-pick";
-        btn.setAttribute("data-entry-id", item && item.id ? String(item.id) : "");
+        var card = document.createElement("button");
+        card.type = "button";
+        card.className = "abh-queue-full-pick";
+        card.setAttribute("data-entry-id", item && item.id ? String(item.id) : "");
+        var dest = putBackLabel(item);
+        card.setAttribute("data-put-back", item && item.put_back ? String(item.put_back) : "someday");
+        card.setAttribute("data-put-back-label", dest);
         var label = item && item.label ? item.label : (item && item.title ? item.title : "Movie");
+        card.setAttribute("aria-label", "Put " + label + " back to " + dest);
+        card.title = "Put back to " + dest;
         var poster = document.createElement("span");
         poster.className = "abh-queue-full-poster";
         if (item && item.poster) {
@@ -4115,27 +4195,20 @@ document.addEventListener("DOMContentLoaded", function () {
           img.alt = "";
           poster.appendChild(img);
         }
-        var mark = document.createElement("span");
-        mark.className = "abh-queue-full-stack-btn";
-        mark.innerHTML = '<button type="button" class="abh-queue-full-act abh-queue-full-go">' + somedayIcon + '<span class="abh-icon-tip" aria-hidden="true">Move to Someday Stack</span></button>' +
-          '<span class="abh-queue-full-act is-dim" aria-hidden="true">' + nextUpIconHtml + '</span>' +
-          '<span class="abh-queue-full-act is-dim" aria-hidden="true">' + sawItIconHtml + '</span>' +
-          '<span class="abh-queue-full-act is-dim" aria-hidden="true">' + lovedIconHtml + '</span>';
-        mark.querySelector(".abh-queue-full-go").setAttribute("aria-label", "Move " + label + " to Someday Stack");
-        poster.appendChild(mark);
-        btn.appendChild(poster);
+        card.appendChild(poster);
         var cap = document.createElement("span");
         cap.className = "abh-queue-full-cap";
         cap.appendChild(document.createTextNode(label));
-        var hint = document.createElement("em");
-        hint.textContent = "Someday Stack";
-        cap.appendChild(hint);
-        btn.appendChild(cap);
-        li.appendChild(btn);
+        var destEm = document.createElement("em");
+        destEm.textContent = dest;
+        cap.appendChild(destEm);
+        card.appendChild(cap);
+        li.appendChild(card);
         list.appendChild(li);
       });
     }
     queueFull.hidden = false;
+    document.body.classList.add("abh-queue-full-open");
     document.body.style.overflow = "hidden";
   };
 
@@ -4152,10 +4225,11 @@ document.addEventListener("DOMContentLoaded", function () {
         queueSave({ watched: "0", queued: "0" });
         return;
       }
-      var go = e.target.closest(".abh-queue-full-go");
-      var pick = go && go.closest(".abh-queue-full-pick");
+      var pick = e.target.closest(".abh-queue-full-pick");
       if (pick) {
         e.preventDefault();
+        var dest = pick.getAttribute("data-put-back-label") || "Someday Stack";
+        if (!window.confirm("Put this film back to " + dest + "?")) return;
         queueSave({ replace_id: pick.getAttribute("data-entry-id") || "" });
       }
     });
@@ -4420,11 +4494,14 @@ document.addEventListener("DOMContentLoaded", function () {
   window.abhConfirmShelfMove = function (from, to) {
     if (!from || !from.inLibrary) return true;
     if (from.watched && to.queued) return true;
+    if (from.queued && !to.queued && to.watched) {
+      return window.confirm("Remove from Next up?");
+    }
     if (from.watched && !to.watched && !to.queued) {
       return window.abhConfirmWatchedToSomeday();
     }
     function label(state) {
-      if (state.watched) return "Watched";
+      if (state.watched) return "Saw it";
       if (state.queued) return "Next Up";
       return "Someday Stack";
     }
@@ -5828,6 +5905,10 @@ document.addEventListener("DOMContentLoaded", function () {
   function movieIconRoot() {
     return moviePlaceRoot() || movieJournalRoot();
   }
+  function moviePlaceQueued(root) {
+    var place = root || moviePlaceRoot();
+    return !!(place && place.querySelector(".abh-mystuff-queue.abh-icon-btn-active"));
+  }
   function syncMovieJournalShelf(journal) {
     journal = journal || movieJournalRoot();
     if (!journal) return;
@@ -6817,11 +6898,72 @@ document.addEventListener("DOMContentLoaded", function () {
       e.preventDefault();
       var form = journalSheetForm();
       var status = (movieOpen.getAttribute("data-status") || "").toLowerCase();
+      var sawActive = movieOpen.classList.contains("abh-icon-btn-active");
+      var markingSeen = status === "watched" && !sawActive;
+      var unmarkingSeen = status === "watched" && sawActive;
+      // Active Saw it again: confirm before Someday + deleting watch records.
+      if (unmarkingSeen) {
+        if (!window.abhConfirmWatchedToSomeday()) return;
+        var journalOff = movieOpen.closest(".movie-page-hero-journal") || movieJournalRoot();
+        var iconRootOff = movieIconRoot() || journalOff;
+        movieOpen.classList.remove("abh-icon-btn-active");
+        movieOpen.setAttribute("aria-pressed", "false");
+        var heartOff = iconRootOff ? iconRootOff.querySelector(".abh-heart-watched") : null;
+        if (heartOff) {
+          heartOff.classList.remove("abh-icon-btn-active");
+          heartOff.setAttribute("aria-pressed", "false");
+        }
+        var queueOff = iconRootOff ? iconRootOff.querySelector(".abh-mystuff-queue") : null;
+        if (queueOff) {
+          queueOff.classList.remove("abh-icon-btn-active");
+          queueOff.setAttribute("data-queued", "1");
+          queueOff.setAttribute("aria-pressed", "false");
+        }
+        syncPlaceSomedayButton(iconRootOff, true);
+        if (form) {
+          setJournalWatched(form, false);
+          syncWatchedFields(form);
+        }
+        if (journalOff) syncMovieJournalShelf(journalOff);
+        var unsawBody = new URLSearchParams();
+        unsawBody.set("action", "abh_library_mark_watch");
+        unsawBody.set("nonce", nonce);
+        unsawBody.set("tmdb_id", (form && form.getAttribute("data-tmdb-id")) || pageTmdb || "");
+        unsawBody.set("entry_id", (form && form.getAttribute("data-entry-id")) || "");
+        unsawBody.set("watched", "0");
+        unsawBody.set("queued", "0");
+        if (movieJournalHasInfo()) unsawBody.set("clear_journal", "1");
+        enqueueMoviePlaceWrite(function () {
+          return fetch(ajax, {
+            method: "POST",
+            credentials: "same-origin",
+            headers: { "Content-Type": "application/x-www-form-urlencoded; charset=UTF-8" },
+            body: unsawBody.toString()
+          }).then(function (res) { return res.json(); }).then(function (data) {
+            if (!data || !data.success) {
+              window.location.reload();
+              return;
+            }
+            if (typeof window.abhApplyLibrarySave === "function") {
+              window.abhApplyLibrarySave(data.data, function () { window.location.reload(); });
+            } else {
+              window.location.reload();
+            }
+          }).catch(function () {
+            window.location.reload();
+          });
+        });
+        return;
+      }
+      // Next Up → Saw it: confirm before clearing the queue.
+      if (markingSeen && moviePlaceQueued() && !window.confirm("Mark as seen and remove from Next up?")) {
+        return;
+      }
       if (form && (status === "unwatched" || status === "watched")) {
         setJournalWatched(form, status === "watched");
         syncWatchedFields(form);
       }
-      if (status === "watched" && !movieOpen.classList.contains("abh-icon-btn-active")) {
+      if (markingSeen) {
         var journal = movieOpen.closest(".movie-page-hero-journal") || movieJournalRoot();
         var iconRoot = movieIconRoot() || journal;
         movieOpen.classList.add("abh-icon-btn-active");
@@ -6858,6 +7000,13 @@ document.addEventListener("DOMContentLoaded", function () {
             if (id && form) form.setAttribute("data-entry-id", id);
             dropFromPicks((form && form.getAttribute("data-tmdb-id")) || pageTmdb);
             if (journal) syncMovieJournalShelf(journal);
+            if (typeof window.abhApplyLibrarySave === "function") {
+              window.abhApplyLibrarySave(data.data);
+            } else if (typeof window.abhPaintNextUpModal === "function" && data.data && data.data.nextup_html != null) {
+              window.abhPaintNextUpModal(data.data.nextup_html);
+            } else if (typeof window.abhPaintNextUpDock === "function") {
+              window.abhPaintNextUpDock();
+            }
           }).catch(function () {
             movieOpen.classList.remove("abh-icon-btn-active");
             if (journal) syncMovieJournalShelf(journal);
@@ -6934,6 +7083,22 @@ document.addEventListener("DOMContentLoaded", function () {
         var placeNow = movieQuick.closest(".movie-page-hero-journal-place");
         var sawOn = !!(placeNow && placeNow.querySelector(".movie-page-hero-journal-open.abh-icon-btn-active, .abh-heart-watched.abh-icon-btn-active"));
         if (sawOn && !window.abhConfirmWatchedToSomeday()) return;
+      }
+      // Active Next Up again: confirm before unqueue. Watched stays watched;
+      // unwatched put-back goes to Someday Stack.
+      if (movieQuick.classList.contains("abh-mystuff-queue") && movieQuick.getAttribute("data-queued") === "0") {
+        var placeLeave = movieQuick.closest(".movie-page-hero-journal-place, .movie-page-hero-quick");
+        var sawLeave = !!(placeLeave && placeLeave.querySelector(".movie-page-hero-journal-open.abh-icon-btn-active, .abh-heart-watched.abh-icon-btn-active, .abh-mystuff-mark-watch.abh-icon-btn-active"));
+        if (!window.confirm(sawLeave ? "Remove from Next up?" : "Put this film back to Someday Stack?")) return;
+      }
+      // Legacy mark-watch Saw it toggle: unmark → Someday confirm; mark from Next Up → queue confirm.
+      if (movieQuick.classList.contains("abh-mystuff-mark-watch")) {
+        if (movieQuick.getAttribute("data-watched") === "0") {
+          if (!window.abhConfirmWatchedToSomeday()) return;
+        } else {
+          var placeMark = movieQuick.closest(".movie-page-hero-journal-place, .movie-page-hero-quick") || moviePlaceRoot();
+          if (moviePlaceQueued(placeMark) && !window.confirm("Mark as seen and remove from Next up?")) return;
+        }
       }
       movieQuick.disabled = true;
       var dropConjure = false;
@@ -7108,6 +7273,10 @@ document.addEventListener("DOMContentLoaded", function () {
       var movieJournal = heartBtn.closest(".movie-page-hero-journal") || (moviePlace ? movieJournalRoot() : null);
       var iconRoot = moviePlace || movieJournal;
       var turningOn = !heartBtn.classList.contains("abh-icon-btn-active");
+      // Movie page Next Up → Loved it: confirm, then existing path marks watched + love and clears queue.
+      if (turningOn && moviePlace && moviePlaceQueued(moviePlace) && !window.confirm("Mark as seen and remove from Next up?")) {
+        return;
+      }
       if (window.abhConfirmShelfMove) {
         var fromH = window.abhReadTileState(heartBtn);
         if (turningOn) {
@@ -7176,6 +7345,15 @@ document.addEventListener("DOMContentLoaded", function () {
               }
             }
             syncMovieJournalShelf(movieJournal);
+            if (loved) {
+              if (typeof window.abhApplyLibrarySave === "function") {
+                window.abhApplyLibrarySave(data.data);
+              } else if (typeof window.abhPaintNextUpModal === "function" && data.data && data.data.nextup_html != null) {
+                window.abhPaintNextUpModal(data.data.nextup_html);
+              } else if (typeof window.abhPaintNextUpDock === "function") {
+                window.abhPaintNextUpDock();
+              }
+            }
             return;
           }
           window.location.reload();
@@ -7659,11 +7837,26 @@ function abhConjureBind(wrap, opts) {
       var countEl = document.createElement("span");
       countEl.className = "abh-conjure-count";
       countEl.setAttribute("aria-live", "polite");
+      var rowEl = document.createElement("div");
+      rowEl.className = "abh-conjure-nav-row";
+      var prevBtn = document.createElement("button");
+      prevBtn.type = "button";
+      prevBtn.className = "abh-conjure-prev";
+      prevBtn.setAttribute("aria-label", "Previous");
+      prevBtn.innerHTML = '<span class="abh-conjure-nav-word">Previous</span>';
       var dotsEl = document.createElement("div");
       dotsEl.className = "abh-conjure-dots";
       dotsEl.setAttribute("aria-label", "Card position");
+      var nextBtn = document.createElement("button");
+      nextBtn.type = "button";
+      nextBtn.className = "abh-conjure-next-btn";
+      nextBtn.setAttribute("aria-label", "Next");
+      nextBtn.innerHTML = '<span class="abh-conjure-nav-word">Next</span>';
+      rowEl.appendChild(prevBtn);
+      rowEl.appendChild(dotsEl);
+      rowEl.appendChild(nextBtn);
       nav.appendChild(countEl);
-      nav.appendChild(dotsEl);
+      nav.appendChild(rowEl);
       results.parentNode.insertBefore(nav, results.nextSibling);
       var mq = window.matchMedia ? window.matchMedia("(max-width:768px)") : null;
       var timer = null;
@@ -7679,6 +7872,18 @@ function abhConjureBind(wrap, opts) {
         });
         return best;
       }
+      function go(dir) {
+        var list = tiles();
+        var n = list.length;
+        if (n < 2) return;
+        var a = activeIndex();
+        var next = Math.max(0, Math.min(n - 1, a + dir));
+        if (next === a) return;
+        var cur = list[next];
+        if (cur && cur.scrollIntoView) cur.scrollIntoView({ behavior: "smooth", inline: "center", block: "nearest" });
+      }
+      prevBtn.addEventListener("click", function () { go(-1); });
+      nextBtn.addEventListener("click", function () { go(1); });
       function sync() {
         var list = tiles();
         var n = list.length;
@@ -7706,6 +7911,8 @@ function abhConjureBind(wrap, opts) {
           if (idx === a) d.setAttribute("aria-current", "true"); else d.removeAttribute("aria-current");
         });
         countEl.textContent = (n && mq && mq.matches) ? (a + 1) + " of " + n : "";
+        prevBtn.disabled = n < 2 || a < 1;
+        nextBtn.disabled = n < 2 || a >= n - 1;
       }
       results.addEventListener("scroll", function () {
         clearTimeout(timer);
@@ -10033,11 +10240,19 @@ add_action( "wp_footer", function () {
 #abh-conjure-modal .abh-conjure-results > :not(.movie-tile){flex:0 0 100%;max-width:100%;box-sizing:border-box;}
 #abh-conjure-modal .abh-conjure-results .abh-library-tile-poster,#abh-conjure-modal .abh-conjure-results .abh-library-tile-meta{width:100%;max-width:236px;margin-left:auto;margin-right:auto;}
 #abh-conjure-modal .abh-conjure-results .abh-library-tile-meta{text-align:center;}
-#abh-conjure-modal .abh-conjure.is-revealed .abh-conjure-nav{display:flex;flex-direction:column;align-items:center;position:sticky;bottom:0;z-index:20;padding:6px 0 calc(6px + env(safe-area-inset-bottom,0px));background:linear-gradient(to top,#13202a 65%,rgba(19,32,42,0));}
+#abh-conjure-modal .abh-conjure.is-revealed .abh-conjure-nav{display:flex;flex-direction:column;align-items:center;gap:2px;position:sticky;bottom:0;z-index:20;padding:6px 0 calc(6px + env(safe-area-inset-bottom,0px));background:linear-gradient(to top,#13202a 65%,rgba(19,32,42,0));}
 #abh-conjure-modal .abh-conjure-nav[hidden]{display:none!important;}
 #abh-conjure-modal .abh-conjure-count{color:#8a9aa6;font-size:.78rem;font-weight:500;line-height:1.3;}
 #abh-conjure-modal .abh-conjure-count:empty{display:none;}
-#abh-conjure-modal .abh-conjure-dots{display:flex;justify-content:center;gap:2px;}
+#abh-conjure-modal .abh-conjure-nav-row{display:flex;align-items:center;justify-content:center;gap:10px;}
+#abh-conjure-modal .abh-conjure-prev,#abh-conjure-modal .abh-conjure-next-btn{appearance:none;-webkit-appearance:none;display:flex;align-items:center;justify-content:center;width:36px;height:36px;margin:0;padding:0;border:0;border-radius:999px;background:rgba(16,26,32,.72);color:#F4C15A;cursor:pointer;box-shadow:0 6px 16px rgba(0,0,0,.28);flex:0 0 36px;touch-action:manipulation;}
+#abh-conjure-modal .abh-conjure-prev::before,#abh-conjure-modal .abh-conjure-next-btn::before{content:"";display:block;width:8px;height:8px;border-right:2px solid currentColor;border-bottom:2px solid currentColor;}
+#abh-conjure-modal .abh-conjure-prev::before{transform:translateX(1px) rotate(135deg);}
+#abh-conjure-modal .abh-conjure-next-btn::before{transform:translateX(-1px) rotate(-45deg);}
+#abh-conjure-modal .abh-conjure-prev:hover,#abh-conjure-modal .abh-conjure-next-btn:hover,#abh-conjure-modal .abh-conjure-prev:focus-visible,#abh-conjure-modal .abh-conjure-next-btn:focus-visible{background:#F4C15A;color:#141c22;outline:none;}
+#abh-conjure-modal .abh-conjure-prev:disabled,#abh-conjure-modal .abh-conjure-next-btn:disabled{opacity:.35;cursor:default;background:rgba(16,26,32,.4);}
+#abh-conjure-modal .abh-conjure-nav-word{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0;}
+#abh-conjure-modal .abh-conjure-dots{display:flex;justify-content:center;align-items:center;gap:2px;min-width:0;}
 #abh-conjure-modal .abh-conjure-dots .dot{appearance:none;-webkit-appearance:none;position:relative;width:28px;height:28px;margin:0;padding:0;border:0;background:transparent;cursor:pointer;touch-action:manipulation;}
 #abh-conjure-modal .abh-conjure-dots .dot::after{content:"";position:absolute;inset:10px;border-radius:50%;background:rgba(255,255,255,.3);transition:background .2s,transform .2s;}
 #abh-conjure-modal .abh-conjure-dots .dot.active::after{background:rgba(255,255,255,.92);transform:scale(1.15);}
@@ -10579,6 +10794,23 @@ body.abh-conjure-modal-open{overflow:hidden;}
     if (!wait) fn();
     else setTimeout(fn, wait);
   };
+  function notePicksRestore(restore) {
+    if (!restore) return;
+    if (typeof window.abhHomePicksBringFront === "function") {
+      window.abhHomePicksBringFront(restore);
+      return;
+    }
+    // No Picks shelf on this page (e.g. movie journal). Still pin the snap so
+    // the next home boot does not reopen on a stale cursor.
+    try {
+      sessionStorage.setItem("abh_home_picks_snap_v5", JSON.stringify({
+        at: parseInt(restore.cursor, 10) || 0,
+        movieId: parseInt(restore.movie_id, 10) || 0,
+        tmdb: String(restore.tmdb || "").replace(/\D/g, ""),
+        t: Date.now()
+      }));
+    } catch (err) {}
+  }
   window.abhApplyLibrarySave = function (payload, then) {
     var data = payload && payload.counts ? payload : (payload && payload.data ? payload.data : payload);
     if (data && data.counts && typeof window.abhNoteLibraryCounts === "function") {
@@ -10593,6 +10825,14 @@ body.abh-conjure-modal-open{overflow:hidden;}
     if (data && Object.prototype.hasOwnProperty.call(data, "pinboard_html") && typeof window.abhPaintHomePinboard === "function") {
       window.abhPaintHomePinboard(data.pinboard_html);
     }
+    if (data && Object.prototype.hasOwnProperty.call(data, "nextup_html")) {
+      if (typeof window.abhPaintNextUpModal === "function") {
+        window.abhPaintNextUpModal(data.nextup_html);
+      } else if (typeof window.abhPaintNextUpDock === "function") {
+        window.abhPaintNextUpDock();
+      }
+    }
+    if (data && data.picks_restore) notePicksRestore(data.picks_restore);
     if (typeof then === "function") window.abhAfterStackSparkle(then);
   };
   (function wrapLibraryFetch() {

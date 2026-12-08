@@ -213,7 +213,7 @@ test.describe('header chrome as a member', { tag: '@local' }, () => {
     const invite = page.locator('.header-library-invite');
     await expect(invite).toBeVisible();
     await expect(invite).toHaveClass(/is-logged-in/);
-    // Conjure sits on the right of the gold search pill; Saw it and the
+    // Conjure sits on the right of the gold search pill; Watched and the
     // account menu sit on the slim shelf bar at the top of the page.
     const account = headerAccountMenu(page);
     await expect(account.locator('summary')).toHaveAttribute('aria-label', 'Account menu for Play Member');
@@ -551,7 +551,7 @@ test.describe('header chrome as a member', { tag: '@local' }, () => {
     await expect(dock.locator('.abh-conjure-spark').first()).toBeVisible();
   });
 
-  test('adding a watched film blinks the Saw it eye', async ({ page }) => {
+  test('adding a watched film blinks the Watched eye', async ({ page }) => {
     await signIn(page, MEMBER);
     await page.goto('/');
     const saw = page.locator('.header-library-invite-sawit-wrap .header-library-invite-sawit');
@@ -772,7 +772,7 @@ test.describe('header chrome as a member', { tag: '@local' }, () => {
     await expect(invite.locator('.abh-movie-search input[type="search"]')).toBeVisible();
     const someday = invite.getByRole('button', { name: 'Someday Stack', exact: true });
     // On a phone the scope menu is hidden until the compact search sheet opens,
-    // and the sheet is what holds the Catalog / Someday Stack / Saw it / Featured toggle.
+    // and the sheet is what holds the Catalog / Someday Stack / Watched / Featured toggle.
     if (mobileNav(page)) {
       await invite.locator('input[type="search"]').click();
       await expect(invite.locator('.abh-movie-search-sheet')).toBeVisible();
@@ -789,7 +789,7 @@ test.describe('header chrome as a member', { tag: '@local' }, () => {
     await expectLibraryNav(page);
   });
 
-  test('Saw it and Someday Stack pages open search in that scope', async ({ page }) => {
+  test('Watched and Someday Stack pages open search in that scope', async ({ page }) => {
     await signIn(page, MEMBER);
     const invite = page.locator('.header-library-invite form.abh-movie-search');
     const openModes = async () => {

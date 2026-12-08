@@ -728,7 +728,7 @@ if ( $action === 'probe' ) {
 			'deep_ids'      => array_map( 'intval', wp_list_pluck( $deep, 'id' ) ),
 			'scored_ids'    => $scored_ids,
 			'signals'       => array_map( 'intval', $data['signals'] ),
-			// The knob under "Saw it", read as a ladder rather than one sample:
+			// The knob under "Watched", read as a ladder rather than one sample:
 			// what a viewing is worth at seven points on the vote scale, from a
 			// film nobody has voted on to one the whole world has. The test
 			// asserts the shape — obscurity falls as votes rise, and the weight

@@ -70,7 +70,7 @@ function abh_movie_search_markup( $args = array() ) {
 		$shown_ph = $coll_ph;
 	}
 	// The compact "Search..." copy suits the member combo box, whose Catalog /
-	// Saw it / Someday Stack / Featured toggle already names what is being searched. A
+	// Watched / Someday Stack / Featured toggle already names what is being searched. A
 	// signed-out box has no toggle, so on mobile it keeps the full catalog
 	// placeholder instead.
 	$mobile_ph   = $combo ? 'Search...' : $placeholder;

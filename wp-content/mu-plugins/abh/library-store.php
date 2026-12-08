@@ -383,8 +383,12 @@ function abh_library_ensure_queued_column() {
 	if ( ! is_array( $columns ) || ! in_array( 'queued', $columns, true ) ) {
 		$wpdb->query( "ALTER TABLE {$table} ADD COLUMN queued tinyint(1) NOT NULL DEFAULT 0 AFTER watched" );
 	}
-	// Old "saved" rows stored watched as NULL. That is Someday, not Next Up.
-	$wpdb->query( "UPDATE {$table} SET watched = 0 WHERE watched IS NULL" );
+	// One-shot: old unqueued NULL watched meant Someday. Queued NULL now means
+	// a never-marked Picks→Next Up row — leave those alone.
+	if ( ! get_option( 'abh_library_null_watched_someday' ) ) {
+		$wpdb->query( "UPDATE {$table} SET watched = 0 WHERE watched IS NULL AND queued = 0" );
+		update_option( 'abh_library_null_watched_someday', 1, true );
+	}
 }
 
 function abh_library_ensure_loved_column() {
@@ -499,12 +503,94 @@ function abh_library_queue_count( $user_id ) {
 	return isset( $data['total'] ) ? (int) $data['total'] : 0;
 }
 
+/**
+ * Picks→Next Up used to force watched=0 (Someday put-back). Heal queued rows
+ * that the taste undo stack still records as a fresh queue from Picks.
+ *
+ * @param int $user_id
+ */
+function abh_library_heal_picks_queue_origin( $user_id ) {
+	$user_id = (int) $user_id;
+	if ( $user_id < 1 || ! function_exists( 'abh_taste_undo_stack' ) || ! function_exists( 'abh_library_save' ) ) {
+		return;
+	}
+	$stack = abh_taste_undo_stack( $user_id );
+	if ( ! $stack ) {
+		return;
+	}
+	$from_picks = array();
+	foreach ( $stack as $entry ) {
+		if ( ! is_array( $entry ) || ( isset( $entry['kind'] ) ? (string) $entry['kind'] : '' ) !== 'queue' ) {
+			continue;
+		}
+		$lib = isset( $entry['library'] ) && is_array( $entry['library'] ) ? $entry['library'] : array();
+		if ( ! empty( $lib['existed'] ) ) {
+			continue;
+		}
+		$tmdb = isset( $entry['tmdb'] ) ? (string) $entry['tmdb'] : '';
+		$tmdb = function_exists( 'abh_normalize_tmdb_id' ) ? abh_normalize_tmdb_id( $tmdb ) : preg_replace( '/[^0-9]/', '', $tmdb );
+		if ( $tmdb !== '' ) {
+			$from_picks[ $tmdb ] = true;
+		}
+	}
+	if ( ! $from_picks ) {
+		return;
+	}
+	foreach ( array_keys( $from_picks ) as $tmdb ) {
+		$row = abh_library_get_by_tmdb( $user_id, $tmdb );
+		if ( ! $row || ! abh_library_row_queued( $row ) ) {
+			continue;
+		}
+		if ( abh_library_row_watched( $row ) !== 0 ) {
+			continue;
+		}
+		abh_library_save(
+			$user_id,
+			array(
+				'tmdb_id' => $tmdb,
+				'watched' => null,
+				'queued'  => 1,
+			)
+		);
+	}
+}
+
+/**
+ * Where a Next Up film goes when put back (queue-full, unqueue, Return link).
+ *
+ * watched rewatch → Watched; marked unwatched → Someday Stack; never marked
+ * (watched NULL) → leave the library and restore as the front Pick.
+ *
+ * @param array<string,mixed> $row Library row.
+ * @return array{put_back:string,put_back_label:string}
+ */
+function abh_library_put_back_meta( $row ) {
+	$watched = function_exists( 'abh_library_row_watched' ) ? abh_library_row_watched( $row ) : ( ! empty( $row['watched'] ) ? 1 : 0 );
+	if ( $watched === 1 ) {
+		return array(
+			'put_back'       => 'watched',
+			'put_back_label' => 'Saw it',
+		);
+	}
+	if ( $watched === 0 ) {
+		return array(
+			'put_back'       => 'someday',
+			'put_back_label' => 'Someday Stack',
+		);
+	}
+	return array(
+		'put_back'       => 'picks',
+		'put_back_label' => 'Picks',
+	);
+}
+
 function abh_library_queue_items( $user_id, $limit = 0 ) {
 	$user_id = (int) $user_id;
 	$limit   = $limit > 0 ? $limit : ( defined( 'ABH_LIBRARY_QUEUE_LIMIT' ) ? ABH_LIBRARY_QUEUE_LIMIT : 4 );
 	if ( $user_id < 1 || ! function_exists( 'abh_library_query' ) ) {
 		return array();
 	}
+	abh_library_heal_picks_queue_origin( $user_id );
 	$data  = abh_library_query(
 		array(
 			'user_id'  => $user_id,
@@ -518,12 +604,15 @@ function abh_library_queue_items( $user_id, $limit = 0 ) {
 	foreach ( isset( $data['items'] ) ? (array) $data['items'] : array() as $row ) {
 		$title = isset( $row['title'] ) ? (string) $row['title'] : 'Movie';
 		$year  = isset( $row['year'] ) ? (string) $row['year'] : '';
+		$meta  = abh_library_put_back_meta( $row );
 		$out[] = array(
-			'id'     => (int) $row['id'],
-			'title'  => $title,
-			'year'   => $year,
-			'poster' => isset( $row['poster'] ) ? (string) $row['poster'] : '',
-			'label'  => $year !== '' ? $title . ' (' . $year . ')' : $title,
+			'id'             => (int) $row['id'],
+			'title'          => $title,
+			'year'           => $year,
+			'poster'         => isset( $row['poster'] ) ? (string) $row['poster'] : '',
+			'label'          => $year !== '' ? $title . ' (' . $year . ')' : $title,
+			'put_back'       => $meta['put_back'],
+			'put_back_label' => $meta['put_back_label'],
 		);
 	}
 	return $out;
@@ -1362,7 +1451,7 @@ function abh_library_save( $user_id, $data ) {
 	$watched = array_key_exists( 'watched', $data )
 		? abh_library_parse_watched( $data['watched'] )
 		: ( $existing ? abh_library_row_watched( $existing ) : null );
-	// Next Up (queued) and Saw it (watched) can overlap: a film already seen
+	// Next Up (queued) and Watched (watched) can overlap: a film already seen
 	// can still sit in the rewatch queue. Someday is unwatched and unqueued.
 	// Callers that mean "leave the queue" pass queued=0; Someday passes both 0.
 	$queued = array_key_exists( 'queued', $data )
@@ -1570,7 +1659,21 @@ function abh_library_unqueue( $id, $user_id = 0 ) {
 	}
 	$watched = abh_library_row_watched( $row );
 	if ( $watched === null ) {
-		return abh_library_delete_row( (int) $row['id'], $user_id );
+		// Never-marked queue row: leave the library and land as the front Pick.
+		$owner   = $user_id ? (int) $user_id : (int) $row['user_id'];
+		$deleted = abh_library_delete_row( (int) $row['id'], $user_id );
+		if ( is_wp_error( $deleted ) ) {
+			return $deleted;
+		}
+		$restore = null;
+		if ( function_exists( 'abh_shelf_picks_return_from_row' ) ) {
+			$restore = abh_shelf_picks_return_from_row( $owner, $row );
+		}
+		return array(
+			'deleted'       => true,
+			'put_back'      => 'picks',
+			'picks_restore' => $restore,
+		);
 	}
 	return abh_library_save(
 		(int) $row['user_id'],
@@ -1744,6 +1847,7 @@ function abh_library_item_payload( $row ) {
 	$synopsis = ( $post_id > 0 && function_exists( 'abh_tmdb_overview_preview_text' ) )
 		? abh_tmdb_overview_preview_text( $post_id )
 		: '';
+	$put_back = abh_library_put_back_meta( $row );
 	return array(
 		'entry_id'       => (int) $row['id'],
 		'movie_post_id'  => $post_id,
@@ -1767,6 +1871,8 @@ function abh_library_item_payload( $row ) {
 		'viewings'   => isset( $row['viewings'] ) && is_array( $row['viewings'] ) ? array_values( $row['viewings'] ) : array(),
 		'formats'    => $row['formats'],
 		'created_at' => isset( $row['created_at'] ) ? (string) $row['created_at'] : '',
+		'put_back'       => $put_back['put_back'],
+		'put_back_label' => $put_back['put_back_label'],
 	);
 }
 

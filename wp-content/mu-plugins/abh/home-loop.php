@@ -451,7 +451,7 @@ function abh_blog_index_shortcode( $atts ) {
 add_shortcode( 'abh_blog_index', 'abh_blog_index_shortcode' );
 
 /**
- * Newest Someday Stack / Saw it posters on the front page, above the writeup grid.
+ * Newest Someday Stack / Watched posters on the front page, above the writeup grid.
  */
 function abh_home_recent_stack_limit() {
 	return 12;
