@@ -2390,12 +2390,28 @@ a.abh-shelf-mine-chip:focus{
 	transform:scale(1.08);
 	outline:none;
 }
-.abh-shelf-tape-actions .abh-icon-btn.abh-icon-btn-active{
-	color:#F4C15A;
+.abh-shelf-tape-actions .abh-icon-btn.abh-icon-btn-active,
+.abh-shelf-tape-actions .abh-icon-btn.abh-icon-btn-active:disabled,
+.abh-shelf-tape-actions .abh-icon-btn.abh-icon-btn-active[disabled]{
+	color:#F4C15A !important;
+	-webkit-text-fill-color:#F4C15A;
+	opacity:1 !important;
+	cursor:pointer;
+	pointer-events:auto;
+	transform:none;
 }
 .abh-shelf-tape-actions .abh-icon-btn.abh-icon-btn-active:hover,
-.abh-shelf-tape-actions .abh-icon-btn.abh-icon-btn-active:focus-visible{
-	color:#FFE08A;
+.abh-shelf-tape-actions .abh-icon-btn.abh-icon-btn-active:focus-visible,
+.abh-shelf-tape-actions .abh-icon-btn.abh-icon-btn-active:disabled:hover{
+	color:#FFE08A !important;
+	-webkit-text-fill-color:#FFE08A;
+	transform:none;
+}
+.abh-shelf-tape-actions .abh-icon-btn:disabled:not(.abh-icon-btn-active){
+	opacity:.55;
+	cursor:wait;
+	pointer-events:none;
+	transform:none;
 }
 .abh-shelf-tape-actions .abh-icon-btn .abh-icon-tip{z-index:50;}
 @media (max-width:640px){
@@ -2821,12 +2837,23 @@ html[data-abh-theme="dark"] .abh-shelf > h2.abh-front-section-label{
 .abh-shelf.is-picks .abh-shelf-pick.is-picks-now > .abh-taste-actions .abh-icon-btn.abh-icon-btn-active{
 	background:transparent !important;
 	color:#F4C15A !important;
+	opacity:1;
+	cursor:pointer;
+	pointer-events:auto;
+	transform:none !important;
 }
 .abh-shelf.is-picks .abh-shelf-pick.is-picks-now > .abh-taste-actions .abh-icon-btn.abh-icon-btn-active:hover,
 .abh-shelf.is-picks .abh-shelf-pick.is-picks-now > .abh-taste-actions .abh-icon-btn.abh-icon-btn-active:focus-visible,
 .abh-shelf.is-picks .abh-shelf-pick.is-picks-now > .abh-taste-actions .abh-icon-btn.abh-icon-btn-active:active{
 	background:transparent !important;
 	color:#FFE08A !important;
+	transform:none !important;
+}
+.abh-shelf.is-picks .abh-shelf-pick.is-picks-now > .abh-taste-actions .abh-icon-btn:disabled:not(.abh-icon-btn-active){
+	opacity:.55;
+	cursor:wait;
+	pointer-events:none;
+	transform:none !important;
 }
 .abh-shelf.is-picks .abh-shelf-pick > .abh-taste-actions .abh-icon-btn .abh-library-action-svg{width:calc(var(--abh-picks-btn,48px) * .73);height:calc(var(--abh-picks-btn,48px) * .73);flex:0 0 calc(var(--abh-picks-btn,48px) * .73);pointer-events:none;filter:drop-shadow(0 1px 2px rgba(0,0,0,.65));}
 .abh-shelf.is-picks .abh-shelf-pick > .abh-taste-actions .abh-icon-btn+.abh-icon-btn{margin-left:0}
@@ -3074,6 +3101,10 @@ html[data-abh-theme="dark"] .abh-shelf > h2.abh-front-section-label{
 .abh-conjure-shelf .abh-shelf.is-home.is-picks .abh-shelf-pick.is-picks-now > .abh-taste-actions .abh-icon-btn.abh-icon-btn-active{
 	background:transparent !important;
 	color:#F4C15A !important;
+	opacity:1;
+	cursor:pointer;
+	pointer-events:auto;
+	transform:none !important;
 }
 :is(.home, .abh-picks-page) main .abh-shelf.is-home.is-picks .abh-shelf-pick.is-picks-now > .abh-taste-actions .abh-icon-btn.abh-icon-btn-active:hover,
 #abh-picks-modal .abh-shelf.is-home.is-picks .abh-shelf-pick.is-picks-now > .abh-taste-actions .abh-icon-btn.abh-icon-btn-active:hover,
@@ -3086,6 +3117,15 @@ html[data-abh-theme="dark"] .abh-shelf > h2.abh-front-section-label{
 .abh-conjure-shelf .abh-shelf.is-home.is-picks .abh-shelf-pick.is-picks-now > .abh-taste-actions .abh-icon-btn.abh-icon-btn-active:active{
 	background:transparent !important;
 	color:#FFE08A !important;
+	transform:none !important;
+}
+:is(.home, .abh-picks-page) main .abh-shelf.is-home.is-picks .abh-shelf-pick.is-picks-now > .abh-taste-actions .abh-icon-btn:disabled:not(.abh-icon-btn-active),
+#abh-picks-modal .abh-shelf.is-home.is-picks .abh-shelf-pick.is-picks-now > .abh-taste-actions .abh-icon-btn:disabled:not(.abh-icon-btn-active),
+.abh-conjure-shelf .abh-shelf.is-home.is-picks .abh-shelf-pick.is-picks-now > .abh-taste-actions .abh-icon-btn:disabled:not(.abh-icon-btn-active){
+	opacity:.55;
+	cursor:wait;
+	pointer-events:none;
+	transform:none !important;
 }
 .abh-shelf.is-picks:focus,
 .abh-shelf.is-picks:focus-visible{
@@ -3416,7 +3456,7 @@ CSS;
       } else if (kind === "watch") {
         body.set("action", "abh_library_mark_watch");
         body.set("watched", "1");
-        body.set("queued", "0");
+        // Keep Next Up; Put back clears the queue manually.
       } else if (kind === "unqueue") {
         body.set("action", "abh_save_library");
         body.set("queued", "0");
@@ -3446,6 +3486,10 @@ CSS;
           data.data && data.data.nextup_html != null ? data.data.nextup_html : null
         );
         markRecentSort();
+        // Queue was full: a slot just opened, so admit the waiting film.
+        if (typeof window.abhFlushQueueFullPending === "function") {
+          window.abhFlushQueueFullPending();
+        }
         if (kind !== "someday") {
           if (ghost) ghost.remove();
           return;
@@ -3639,34 +3683,33 @@ CSS;
       if (btn.classList.contains("abh-shelf-heart")) {
         kind = "love";
         var turningOn = !btn.classList.contains("abh-icon-btn-active");
-        if (turningOn) {
-          if (from.queued) {
-            if (!window.confirm("Mark as seen and remove from Next up?")) return;
-          } else if (window.abhConfirmShelfMove) {
-            if (!window.abhConfirmShelfMove(from, { inLibrary: true, queued: false, watched: true, loved: true })) return;
-          }
+        if (turningOn && window.abhConfirmShelfMove) {
+          if (!window.abhConfirmShelfMove(from, { inLibrary: true, queued: from.queued, watched: true, loved: true })) return;
         }
       } else if (btn.classList.contains("abh-shelf-mark-watch")) {
         kind = "watch";
-        if (from.queued) {
-          if (!window.confirm(from.watched ? "Remove from Next up?" : "Mark as seen and remove from Next up?")) return;
-        } else if (window.abhConfirmShelfMove) {
-          if (!window.abhConfirmShelfMove(from, { inLibrary: true, queued: false, watched: true, loved: false })) return;
+        if (window.abhConfirmShelfMove) {
+          if (!window.abhConfirmShelfMove(from, { inLibrary: true, queued: from.queued, watched: true, loved: false })) return;
         }
       } else if (btn.classList.contains("abh-shelf-queue") || btn.classList.contains("abh-nextup-return")) {
-        // Confirm matches queue-full. Watched/Picks → leave-queue only
-        // (abh_library_unqueue, incl. front Pick). Someday keeps watched=0 +
-        // return_tile so the stack page can catch the card.
+        // Put back: Watched/Picks → leave-queue only (keeps watch records /
+        // restores front Pick). Someday keeps watched=0 + return_tile.
         var dest = tile.getAttribute("data-put-back") || "";
         var putBack = tile.getAttribute("data-put-back-label") || "";
         if (!putBack) {
           putBack = dest === "watched" ? "Saw it" : (dest === "picks" ? "Picks" : "Someday Stack");
         }
-        if (dest === "watched" || from.watched) {
+        if (btn.classList.contains("abh-nextup-return")) {
+          if (dest === "watched" || from.watched) {
+            if (!window.confirm("Remove from Next up?")) return;
+          } else if (!window.confirm("Return this film to " + putBack + "?")) {
+            return;
+          }
+        } else if (dest === "watched" || from.watched) {
           if (!window.confirm("Remove from Next up?")) return;
         } else if (window.abhConfirmShelfMove) {
           if (!window.abhConfirmShelfMove(from, { inLibrary: true, queued: false, watched: false, loved: false })) return;
-        } else if (!window.confirm("Put this film back to " + putBack + "?")) {
+        } else if (!window.confirm("Return this film to " + putBack + "?")) {
           return;
         }
         if (dest === "picks" || dest === "watched") kind = "unqueue";
@@ -3880,20 +3923,24 @@ CSS;
     if (!pick) return;
     var actions = pick.querySelector(":scope > .abh-taste-actions") || pick.querySelector(".abh-taste-actions");
     if (!actions) return;
+    var setActive = window.abhSetIconActive || function (el, on) {
+      if (!el) return;
+      el.classList.toggle("abh-icon-btn-active", !!on);
+    };
     Array.prototype.forEach.call(actions.querySelectorAll(".abh-icon-btn"), function (el) {
-      el.classList.remove("abh-icon-btn-active");
+      setActive(el, false);
     });
     var mark = function (sel) {
       var btn = actions.querySelector(sel);
-      if (btn) btn.classList.add("abh-icon-btn-active");
+      if (btn) setActive(btn, true);
     };
     if (kind === "love") {
       mark(".abh-heart-watched");
-      mark(".abh-mystuff-mark-watch");
+      mark(".abh-mystuff-saw-it, .abh-mystuff-mark-watch[aria-label='Saw it']");
       return;
     }
     if (kind === "watch") {
-      mark(".abh-mystuff-mark-watch");
+      mark(".abh-mystuff-saw-it, .abh-mystuff-mark-watch[aria-label='Saw it']");
       return;
     }
     if (kind === "queue") {
@@ -5052,7 +5099,10 @@ CSS;
       wrap.innerHTML = holdHtml;
       var el = wrap.content.querySelector(".abh-shelf-pick");
       if (!el) return;
-      el.querySelectorAll("button").forEach(function (b) { b.disabled = false; });
+      el.querySelectorAll("button").forEach(function (b) {
+        if (window.abhClearIconBusy) window.abhClearIconBusy(b);
+        else b.disabled = false;
+      });
       var tiles = pickTiles(shelf);
       if (holdAt < tiles.length) host.insertBefore(el, tiles[holdAt]);
       else {
@@ -5125,13 +5175,17 @@ CSS;
         if (dockCopy && dockCopy.parentNode) dockCopy.parentNode.removeChild(dockCopy);
         if (typeof window.abhPaintNextUpDock === "function") window.abhPaintNextUpDock();
         restoreHeldPick();
-        btn.disabled = false;
+        if (window.abhClearIconBusy) window.abhClearIconBusy(btn);
+        else btn.disabled = false;
         if (pick) {
           var again = pick.querySelector(".abh-mystuff-queue");
-          if (again) again.disabled = false;
+          if (again) {
+            if (window.abhClearIconBusy) window.abhClearIconBusy(again);
+            else again.disabled = false;
+          }
         }
         if (window.abhOpenQueueFull) {
-          window.abhOpenQueueFull(data.data.items || [], tmdb, function () { window.location.reload(); });
+          window.abhOpenQueueFull(data.data.items || [], tmdb, function () { window.location.reload(); }, { from_picks: "1", from: pick || btn });
         }
         return;
       }
@@ -5177,8 +5231,12 @@ CSS;
         return;
       }
       if (!(queued || toQueue)) return;
-      btn.disabled = false;
-    }).catch(function () { btn.disabled = false; });
+      if (window.abhClearIconBusy) window.abhClearIconBusy(btn);
+      else btn.disabled = false;
+    }).catch(function () {
+      if (window.abhClearIconBusy) window.abhClearIconBusy(btn);
+      else btn.disabled = false;
+    });
   });
   function boot() {
     document.querySelectorAll(".abh-shelf-row").forEach(bind);
@@ -6544,9 +6602,9 @@ function abh_shelf_boxes_html( $items, $mode = 'queue', $pick_at = null ) {
 		}
 		$html .= '</span>';
 		$tape_actions = '';
-		if ( ! $picks ) {
+		if ( ! $picks && ! $modal ) {
 			$tape_attrs    = ' data-tmdb="' . esc_attr( $tmdb ) . '" data-entry-id="' . esc_attr( (string) $entry ) . '"';
-			$queue_attrs   = $tape_attrs . ' data-queued="0"' . ( $modal ? ' disabled aria-disabled="true"' : '' );
+			$queue_attrs   = $tape_attrs . ' data-queued="0"';
 			$tape_actions  = '<span class="abh-shelf-tape-actions">';
 			if ( function_exists( 'abh_journal_icon_button' ) ) {
 				$tape_actions .= abh_journal_icon_button( 'abh-icon-btn abh-shelf-return-someday', __( 'Someday', 'abh' ), 'bookmark', false, $tape_attrs );
@@ -6558,7 +6616,7 @@ function abh_shelf_boxes_html( $items, $mode = 'queue', $pick_at = null ) {
 				$tape_actions .= $icon( 'bookmark' );
 				$tape_actions .= '<span class="abh-icon-tip" aria-hidden="true">' . esc_html__( 'Someday', 'abh' ) . '</span>';
 				$tape_actions .= '</button>';
-				$tape_actions .= '<button type="button" class="abh-icon-btn abh-shelf-queue abh-icon-btn-active" data-tmdb="' . esc_attr( $tmdb ) . '" data-entry-id="' . esc_attr( (string) $entry ) . '" data-queued="0" aria-label="' . esc_attr__( 'Next Up', 'abh' ) . '" aria-pressed="true"' . ( $modal ? ' disabled aria-disabled="true"' : '' ) . '>';
+				$tape_actions .= '<button type="button" class="abh-icon-btn abh-shelf-queue abh-icon-btn-active" data-tmdb="' . esc_attr( $tmdb ) . '" data-entry-id="' . esc_attr( (string) $entry ) . '" data-queued="0" aria-label="' . esc_attr__( 'Next Up', 'abh' ) . '" aria-pressed="true">';
 				$tape_actions .= $icon( 'queue' );
 				$tape_actions .= '<span class="abh-icon-tip" aria-hidden="true">' . esc_html__( 'Next Up', 'abh' ) . '</span>';
 				$tape_actions .= '</button>';
@@ -6572,10 +6630,8 @@ function abh_shelf_boxes_html( $items, $mode = 'queue', $pick_at = null ) {
 				$tape_actions .= '</button>';
 			}
 			$tape_actions .= '</span>';
-			if ( ! $modal ) {
-				$html .= '<svg class="abh-nextup-frame-bump" aria-hidden="true" focusable="false"><rect class="abh-nextup-frame-bump-gap" x="1" y="0" width="160" height="3"></rect><path fill="none" stroke="rgba(201,140,40,.5)" stroke-width="1" stroke-linejoin="round"></path></svg>';
-				$html .= $tape_actions;
-			}
+			$html .= '<svg class="abh-nextup-frame-bump" aria-hidden="true" focusable="false"><rect class="abh-nextup-frame-bump-gap" x="1" y="0" width="160" height="3"></rect><path fill="none" stroke="rgba(201,140,40,.5)" stroke-width="1" stroke-linejoin="round"></path></svg>';
+			$html .= $tape_actions;
 		}
 		$html .= '</span>';
 		if ( ! $picks ) {
@@ -6588,7 +6644,14 @@ function abh_shelf_boxes_html( $items, $mode = 'queue', $pick_at = null ) {
 			}
 			$caption .= '</span>';
 			if ( $modal ) {
-				$html .= $tape_actions;
+				$put_label = __( 'Remove', 'abh' );
+				$put_aria  = __( 'Remove from Next up', 'abh' );
+				// Same slot as the old journal icon row: under the tape, above the info card.
+				$html .= '<span class="abh-shelf-tape-actions abh-nextup-putback">';
+				$html .= '<button type="button" class="abh-nextup-return" data-entry-id="' . esc_attr( (string) $entry ) . '" data-tmdb="' . esc_attr( $tmdb ) . '" aria-label="' . esc_attr( $put_aria ) . '">';
+				$html .= esc_html( $put_label );
+				$html .= '</button>';
+				$html .= '</span>';
 				$html .= '<div class="abh-nextup-info">' . $caption;
 				if ( $mine_html !== '' ) {
 					$html .= $mine_html;
@@ -6837,14 +6900,10 @@ add_action(
 		echo '#abh-nextup-modal .abh-shelf.is-modal .abh-nextup-mine{position:relative;z-index:5;max-width:100%;}';
 		echo '#abh-nextup-modal .abh-shelf.is-modal .abh-taste-trailer,#abh-nextup-modal .abh-shelf.is-modal .abh-taste-listing-cue{display:none!important;}';
 		echo '#abh-nextup-modal .abh-shelf.is-modal .abh-nextup-frame-bump{display:none!important;}';
-		echo '#abh-nextup-modal .abh-shelf.is-modal .abh-shelf-box > .abh-shelf-tape-actions{display:flex!important;position:relative;left:auto;bottom:auto;z-index:30;width:100%;max-width:100%;margin:14px 0 0;padding:0 0 6px;border-radius:0;background:none;box-shadow:none;-webkit-backdrop-filter:none;backdrop-filter:none;transform:none;isolation:isolate;pointer-events:auto;justify-content:center;gap:4px;overflow:visible;}';
-		echo '#abh-nextup-modal .abh-shelf.is-modal .abh-shelf-box > .abh-shelf-tape-actions .abh-icon-btn{position:relative;width:40px;height:40px;min-width:40px;color:#eef4f8;z-index:1;}';
-		echo '#abh-nextup-modal .abh-shelf.is-modal .abh-shelf-box > .abh-shelf-tape-actions .abh-icon-btn:hover,#abh-nextup-modal .abh-shelf.is-modal .abh-shelf-box > .abh-shelf-tape-actions .abh-icon-btn:focus-visible{z-index:40;color:#F4C15A;transform:scale(1.08);outline:none;}';
-		echo '#abh-nextup-modal .abh-shelf.is-modal .abh-shelf-box > .abh-shelf-tape-actions .abh-icon-btn .abh-library-action-svg{width:26px;height:26px;flex-basis:26px;filter:none;}';
-		echo '#abh-nextup-modal .abh-shelf.is-modal .abh-shelf-box > .abh-shelf-tape-actions .abh-icon-btn.abh-icon-btn-active{color:#F4C15A;}';
-		echo '#abh-nextup-modal .abh-shelf.is-modal .abh-shelf-box > .abh-shelf-tape-actions .abh-shelf-queue.abh-icon-btn-active,#abh-nextup-modal .abh-shelf.is-modal .abh-shelf-box > .abh-shelf-tape-actions .abh-shelf-queue:disabled{color:#5c6b75;opacity:.55;cursor:default;transform:none;}';
-		echo '#abh-nextup-modal .abh-shelf.is-modal .abh-shelf-box > .abh-shelf-tape-actions .abh-shelf-queue:disabled:hover,#abh-nextup-modal .abh-shelf.is-modal .abh-shelf-box > .abh-shelf-tape-actions .abh-shelf-queue:disabled:focus-visible{color:#5c6b75;transform:none;}';
-		echo '#abh-nextup-modal .abh-shelf.is-modal .abh-shelf-box > .abh-shelf-tape-actions .abh-icon-tip{z-index:50;}';
+		echo '#abh-nextup-modal .abh-shelf.is-modal .abh-shelf-box > .abh-shelf-tape-actions.abh-nextup-putback{display:flex!important;position:relative;left:auto;bottom:auto;z-index:30;width:100%;max-width:100%;margin:14px 0 0;padding:0;border-radius:0;background:none;box-shadow:none;-webkit-backdrop-filter:none;backdrop-filter:none;transform:none;isolation:isolate;pointer-events:auto;justify-content:center;gap:0;overflow:visible;}';
+		echo '#abh-nextup-modal .abh-shelf.is-modal .abh-nextup-putback .abh-nextup-return{appearance:none;-webkit-appearance:none;display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box;min-width:7.5rem;min-height:40px;margin:0;padding:8px 18px;border:1px solid rgba(244,193,90,.65);border-radius:999px;background:rgba(244,193,90,.14);color:#F4C15A;font:inherit;font-size:.88rem;font-weight:700;line-height:1.2;letter-spacing:.02em;text-align:center;text-decoration:none;cursor:pointer;box-shadow:0 6px 16px rgba(0,0,0,.28);}';
+		echo '#abh-nextup-modal .abh-shelf.is-modal .abh-nextup-putback .abh-nextup-return:hover,#abh-nextup-modal .abh-shelf.is-modal .abh-nextup-putback .abh-nextup-return:focus-visible{background:#F4C15A;border-color:#F4C15A;color:#1a2a35;outline:none;}';
+		echo '#abh-nextup-modal .abh-shelf.is-modal .abh-nextup-putback .abh-nextup-return:disabled{opacity:.55;cursor:wait;pointer-events:none;}';
 		echo '#abh-nextup-modal .abh-shelf.is-modal .abh-shelf-case{z-index:1;}';
 		echo '#abh-nextup-modal .abh-shelf.is-modal .abh-shelf-caption,#abh-nextup-modal .abh-shelf.is-modal .abh-shelf-box:hover .abh-shelf-caption,#abh-nextup-modal .abh-shelf.is-modal .abh-shelf-box:focus .abh-shelf-caption,#abh-nextup-modal .abh-shelf.is-modal .abh-shelf-box.is-shelf-peek .abh-shelf-caption{display:flex!important;flex-direction:row;flex-wrap:wrap;justify-content:center;align-items:baseline;gap:0 .4em;position:static;left:auto;right:auto;bottom:auto;margin:12px 0 0;padding:0;width:100%;background:none;box-shadow:none;transform:none;opacity:1;visibility:visible;pointer-events:none;}';
 		echo '#abh-nextup-modal .abh-shelf.is-modal .abh-shelf-name{display:inline;color:#e8eff4;font-size:.8rem;font-weight:650;line-height:1.25;text-decoration:none;text-align:center;}';
@@ -6889,6 +6948,9 @@ add_action(
 		echo '#abh-nextup-modal .abh-shelf-cover-link:focus-visible{outline:2px solid #F4C15A;outline-offset:3px;border-radius:4px;}';
 		echo '#abh-nextup-modal .abh-nextup-modal-count{margin:4px 0 0;color:#8a9aa6;font-size:.78rem;font-weight:500;line-height:1.3;text-align:center;}';
 		echo '#abh-nextup-modal .abh-nextup-modal-count:empty{display:none;}';
+		echo '#abh-nextup-modal .abh-nextup-modal-full-msg{display:none;margin:6px 0 0;max-width:28rem;color:#c5d0d6;font-size:.84rem;font-weight:500;line-height:1.4;text-align:center;}';
+		echo '#abh-nextup-modal.is-queue-full .abh-nextup-modal-full-msg{display:block;}';
+		echo '#abh-nextup-modal.is-queue-full .abh-nextup-modal-count{display:none;}';
 		echo '#abh-nextup-modal .abh-nextup-empty{display:flex;flex-direction:column;align-items:center;gap:6px;max-width:320px;margin:32px auto;padding:22px 18px;border:1px solid rgba(238,244,248,.08);border-radius:12px;background:#172833;color:#9aa9b4;text-align:center;font-size:.85rem;line-height:1.45;}';
 		echo '#abh-nextup-modal .abh-nextup-empty strong{color:#F4C15A;font-size:1rem;font-weight:700;}';
 		echo '@media (prefers-reduced-motion:reduce){#abh-nextup-modal:not([hidden]) .abh-nextup-modal-card{animation:none;}#abh-nextup-modal.is-closing{transition:none;}}';
@@ -6928,9 +6990,8 @@ add_action(
 		echo '#abh-nextup-modal .abh-shelf.is-modal .abh-shelf-box{flex:0 0 100%;width:100%;min-width:0;margin:0;scroll-snap-align:center;scroll-snap-stop:always;touch-action:pan-x pan-y;}';
 		echo '#abh-nextup-modal .abh-shelf.is-modal .abh-shelf-name{font-size:1rem;}';
 		echo '#abh-nextup-modal .abh-shelf.is-modal .abh-shelf-year{font-size:.78rem;}';
-		echo '#abh-nextup-modal .abh-shelf.is-modal .abh-shelf-box > .abh-shelf-tape-actions{margin-top:16px;}';
-		echo '#abh-nextup-modal .abh-shelf.is-modal .abh-shelf-box > .abh-shelf-tape-actions .abh-icon-btn{width:44px;height:44px;min-width:44px;}';
-		echo '#abh-nextup-modal .abh-shelf.is-modal .abh-shelf-box > .abh-shelf-tape-actions .abh-icon-btn .abh-library-action-svg{width:28px;height:28px;flex-basis:28px;}';
+		echo '#abh-nextup-modal .abh-shelf.is-modal .abh-shelf-box > .abh-nextup-putback{margin-top:16px;}';
+		echo '#abh-nextup-modal .abh-shelf.is-modal .abh-nextup-putback .abh-nextup-return{min-width:8.5rem;min-height:44px;padding:10px 20px;font-size:.95rem;}';
 		echo '#abh-nextup-modal .abh-nextup-modal-close{width:44px;height:44px;top:8px;right:8px;}';
 		echo '#abh-nextup-dock .abh-nextup-dock-open{touch-action:manipulation;min-width:44px;min-height:44px;justify-content:center;}';
 		echo '#abh-nextup-dock .abh-nextup-dock-posters{gap:2px;}';
@@ -6944,6 +7005,7 @@ add_action(
 		echo '<div class="abh-nextup-modal-heading">';
 		echo '<h2 id="abh-nextup-modal-title" class="abh-nextup-modal-title">' . esc_html__( 'Next up', 'abh' ) . '</h2>';
 		echo '<p class="abh-nextup-modal-count" aria-live="polite"></p>';
+		echo '<p class="abh-nextup-modal-full-msg" hidden></p>';
 		echo '</div>';
 		echo '<div class="abh-nextup-modal-stage">';
 		echo function_exists( 'abh_shelf_markup' ) ? abh_shelf_markup( 'modal' ) : '';
@@ -6954,7 +7016,7 @@ add_action(
 		echo 'function layoutBumps(){var card=modal.querySelector(".abh-nextup-modal-card");modal.querySelectorAll(".abh-shelf-box").forEach(function(box){var frame=box.querySelector(".abh-shelf-case");var bump=frame&&frame.querySelector(".abh-nextup-frame-bump");var place=box.querySelector(".abh-shelf-tape-actions");var cover=frame&&frame.querySelector(".abh-shelf-cover");if(!frame||!bump||!place||!cover){if(bump)bump.style.visibility="hidden";return;}var buttons=place.querySelectorAll(".abh-icon-btn");if(!buttons.length){bump.style.visibility="hidden";return;}var fr=frame.getBoundingClientRect();var pr=cover.getBoundingClientRect();var icons=place.querySelectorAll(".abh-library-action-svg");var first=(icons[0]||buttons[0]).getBoundingClientRect();var last=(icons[icons.length-1]||buttons[buttons.length-1]).getBoundingClientRect();var borderBottom=parseFloat(getComputedStyle(frame).borderBottomWidth)||1;var pad=6;var w=Math.max(48,Math.round(last.right-first.left+pad*2));var top=pr.bottom-borderBottom;var h=Math.max(16,Math.round(last.bottom-top+pad));var left=first.left-pad-fr.left;bump.style.visibility="visible";bump.style.left=left+"px";bump.style.top=(top-fr.top)+"px";bump.style.transform="translateZ(calc(var(--abh-vhs-d) / 2 + 10px))";bump.style.margin="0";bump.style.width=w+"px";bump.style.height=h+"px";bump.setAttribute("viewBox","0 0 "+w+" "+h);bump.setAttribute("width",String(w));bump.setAttribute("height",String(h));var x0=0.5,x1=w-0.5,y0=0.5,y1=h-0.5;var r=Math.min(18,Math.max(0,y1-y0),(x1-x0)/2);var path=bump.querySelector("path");if(path){path.setAttribute("d","M "+x0+" "+y0+" V "+(y1-r)+" A "+r+" "+r+" 0 0 0 "+(x0+r)+" "+y1+" H "+(x1-r)+" A "+r+" "+r+" 0 0 0 "+x1+" "+(y1-r)+" V "+y0);}var gap=bump.querySelector(".abh-nextup-frame-bump-gap");if(gap){gap.setAttribute("x","1");gap.setAttribute("y","0");gap.setAttribute("width",String(Math.max(0,w-2)));gap.setAttribute("height","3");gap.setAttribute("fill",(card&&getComputedStyle(card).backgroundColor)||"#13202a");}});};';
 		echo 'function equalizeInfo(){var panels=modal.querySelectorAll(".abh-nextup-info");Array.prototype.forEach.call(panels,function(el){el.style.minHeight="";});if(!nuMobile()||panels.length<2)return;var max=0;Array.prototype.forEach.call(panels,function(el){max=Math.max(max,el.getBoundingClientRect().height);});if(max<1)return;var px=Math.ceil(max)+"px";Array.prototype.forEach.call(panels,function(el){el.style.minHeight=px;});}';
 		echo 'function open(){if(window.abhPaintNextUpDock)window.abhPaintNextUpDock();modal.classList.remove("is-closing");updateCount();modal.hidden=false;document.body.classList.add("abh-nextup-modal-open");if(window.abhShelfPaint)window.abhShelfPaint();var card=modal.querySelector(".abh-nextup-modal-card");if(card)card.focus();requestAnimationFrame(function(){var t=nuTrack();if(t)t.scrollLeft=0;updateCount();equalizeInfo();layoutBumps();requestAnimationFrame(function(){equalizeInfo();layoutBumps();});});}';
-		echo 'function close(){if(modal.hidden||modal.classList.contains("is-closing"))return;modal.classList.add("is-closing");setTimeout(function(){modal.hidden=true;modal.classList.remove("is-closing");document.body.classList.remove("abh-nextup-modal-open");},180);}';
+		echo 'function close(){if(modal.hidden||modal.classList.contains("is-closing"))return;if(typeof window.abhClearQueueFullPending==="function")window.abhClearQueueFullPending();modal.classList.add("is-closing");setTimeout(function(){modal.hidden=true;modal.classList.remove("is-closing");document.body.classList.remove("abh-nextup-modal-open");},180);}';
 		echo 'function nuMobile(){return !!(window.matchMedia&&window.matchMedia("(max-width:720px)").matches);}';
 		echo 'function nuTrack(){return modal.querySelector(".abh-shelf.is-modal .abh-shelf-row");}';
 		echo 'function nuActive(){var t=nuTrack();if(!t)return 0;var bs=t.querySelectorAll(".abh-shelf-box");var mid=t.getBoundingClientRect().left+t.clientWidth/2,best=0,bd=1e9;Array.prototype.forEach.call(bs,function(b,i){var r=b.getBoundingClientRect(),d=Math.abs(r.left+r.width/2-mid);if(d<bd){bd=d;best=i;}});return best;}';

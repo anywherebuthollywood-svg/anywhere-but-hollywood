@@ -1995,6 +1995,7 @@ if ( ! function_exists( 'abh_journal_icon_button' ) ) {
 				$label = $guest_tip[ $icon ];
 			}
 		}
+		// Active icons stay gold and clickable (toggle / leave via Put back).
 		$html  = '<button type="button" class="' . esc_attr( $class ) . '" aria-label="' . esc_attr( $label ) . '"' . abh_icon_pressed_attr( $pressed ) . $attrs . '>';
 		$html .= function_exists( 'abh_library_action_icon' ) ? abh_library_action_icon( $icon ) : '';
 		$html .= abh_icon_tip_html( $label );
@@ -4424,7 +4425,7 @@ function abh_library_tile_hover_actions_markup( $row ) {
 		);
 	} else {
 		$html .= abh_journal_icon_button(
-			'abh-icon-btn abh-mystuff-mark-watch',
+			'abh-icon-btn abh-mystuff-mark-watch abh-mystuff-to-someday',
 			__( 'Someday', 'abh' ),
 			'bookmark',
 			false,
@@ -4439,7 +4440,7 @@ function abh_library_tile_hover_actions_markup( $row ) {
 		' data-entry-id="' . esc_attr( $eid ) . '" data-tmdb="' . esc_attr( $tmdb ) . '" data-queued="' . ( $queued ? '0' : '1' ) . '"'
 	);
 	$html .= abh_journal_icon_button(
-		'abh-icon-btn abh-mystuff-mark-watch',
+		'abh-icon-btn abh-mystuff-mark-watch abh-mystuff-saw-it',
 		__( 'Saw it', 'abh' ),
 		'eye',
 		$watched,
@@ -4593,8 +4594,10 @@ function abh_hover_poster_chrome_css( $tiles ) {
 	$css   .= $t( ':hover .abh-library-tile-poster > .abh-taste-actions' ) . ',' . $t( ':focus-within .abh-library-tile-poster > .abh-taste-actions' ) . ',' . $t( '.is-poster-peek .abh-library-tile-poster > .abh-taste-actions' ) . '{opacity:1;visibility:visible;pointer-events:auto;}';
 	$css   .= $t( ' .abh-library-tile-poster > .abh-taste-actions .abh-icon-btn' ) . '{float:none;width:36px;height:36px;min-width:36px;padding:0;background:transparent;color:#eef4f8;box-shadow:none;pointer-events:auto;}';
 	$css   .= $t( ' .abh-library-tile-poster > .abh-taste-actions .abh-icon-btn:hover' ) . ',' . $t( ' .abh-library-tile-poster > .abh-taste-actions .abh-icon-btn:focus-visible' ) . ',' . $t( ' .abh-library-tile-poster > .abh-taste-actions .abh-icon-btn:active' ) . '{background:transparent;color:#F4C15A;transform:scale(1.08);outline:none;}';
-	$css   .= $t( ' .abh-library-tile-poster > .abh-taste-actions .abh-icon-btn.abh-icon-btn-active' ) . '{background:transparent;color:#F4C15A;}';
-	$css   .= $t( ' .abh-library-tile-poster > .abh-taste-actions .abh-icon-btn.abh-icon-btn-active:hover' ) . ',' . $t( ' .abh-library-tile-poster > .abh-taste-actions .abh-icon-btn.abh-icon-btn-active:focus-visible' ) . '{background:transparent;color:#FFE08A;}';
+	$css   .= $t( ' .abh-library-tile-poster > .abh-taste-actions .abh-icon-btn.abh-icon-btn-active' ) . '{background:transparent;color:#F4C15A;opacity:1;cursor:pointer;pointer-events:auto;transform:none;}';
+	$css   .= $t( ' .abh-library-tile-poster > .abh-taste-actions .abh-icon-btn.abh-icon-btn-active:hover' ) . '{color:#FFE08A;}';
+	$css   .= $t( ' .abh-library-tile-poster > .abh-taste-actions .abh-icon-btn.abh-icon-btn-active:hover' ) . ',' . $t( ' .abh-library-tile-poster > .abh-taste-actions .abh-icon-btn.abh-icon-btn-active:focus-visible' ) . '{background:transparent;color:#F4C15A;transform:none;}';
+	$css   .= $t( ' .abh-library-tile-poster > .abh-taste-actions .abh-icon-btn:disabled:not(.abh-icon-btn-active)' ) . '{opacity:.55;cursor:wait;pointer-events:none;transform:none;}';
 	$css   .= $t( ' .abh-library-tile-poster > .abh-taste-actions .abh-icon-btn .abh-library-action-svg' ) . '{width:26px;height:26px;flex:0 0 26px;pointer-events:none;filter:drop-shadow(0 1px 2px rgba(0,0,0,.65));}';
 	$css   .= '@media (max-width:768px){' . $act . '{width:calc(100% - 12px)!important;max-width:calc(100% - 12px);padding:2px 4px;gap:0;}'
 		. $t( ' .abh-library-tile-poster > .abh-taste-actions .abh-icon-btn' ) . '{width:auto;height:32px;min-width:0;flex:1 1 0;max-width:36px;}'
@@ -4753,7 +4756,7 @@ function abh_library_tile_markup( $row, $args = array() ) {
 				);
 			} else {
 				$actions .= abh_journal_icon_button(
-					'abh-icon-btn abh-mystuff-mark-watch',
+					'abh-icon-btn abh-mystuff-mark-watch abh-mystuff-to-someday',
 					__( 'Someday', 'abh' ),
 					'bookmark',
 					false,
@@ -4769,7 +4772,7 @@ function abh_library_tile_markup( $row, $args = array() ) {
 			);
 			$w_on     = $state === 1;
 			$actions .= abh_journal_icon_button(
-				'abh-icon-btn abh-mystuff-mark-watch',
+				'abh-icon-btn abh-mystuff-mark-watch abh-mystuff-saw-it',
 				__( 'Saw it', 'abh' ),
 				'eye',
 				$w_on,
@@ -7490,7 +7493,8 @@ add_action(
       if (!btn) return to;
       to.watched = btn.getAttribute("data-watched") !== "0";
       if (to.watched) {
-        to.queued = false;
+        // Keep Next Up when marking Saw it; Put back clears the queue.
+        to.queued = !!(from && from.queued);
       } else if (btn.hasAttribute("data-queued")) {
         to.queued = btn.getAttribute("data-queued") === "1";
         if (!to.queued) to.loved = false;
@@ -7503,9 +7507,11 @@ add_action(
     window.abhConfirmShelfMove = function (from, to) {
       if (!from || !from.inLibrary) return true;
       if (from.queued && to.queued) return true;
-      if (from.watched && to.queued) return true;
+      // Saw it ∩ Next Up is allowed; joining the queue is not leaving Saw it.
+      if (from.watched && to.queued && to.watched) return true;
       if (from.queued && !to.queued && to.watched) {
-        return window.confirm("Remove from Next up?");
+        // Watch no longer forces leave-queue; only Put back / explicit unqueue.
+        return true;
       }
       if (from.watched && !to.watched && !to.queued) {
         return window.abhConfirmWatchedToSomeday();
@@ -7714,7 +7720,7 @@ add_action(
             if (window.abhOpenQueueFull) {
               window.abhOpenQueueFull(data.data.items || [], btn ? (btn.getAttribute("data-tmdb") || "") : "", function () {
                 window.location.reload();
-              });
+              }, { from: btn });
             }
             return;
           }
@@ -7753,15 +7759,14 @@ add_action(
           e.preventDefault();
           e.stopPropagation();
           if (queue.disabled) return;
-          if (window.abhConfirmShelfMove) {
-            var fromQ = window.abhReadTileState(queue);
-            var leaveQ = queue.getAttribute("data-queued") === "0";
-            // Leave Next Up only — keep Watched / love. Do not force Someday.
-            var toQ = leaveQ
-              ? { inLibrary: true, queued: false, watched: fromQ.watched, loved: fromQ.loved }
-              : { inLibrary: true, queued: true, watched: fromQ.watched, loved: fromQ.loved };
-            if (!window.abhConfirmShelfMove(fromQ, toQ)) return;
-          }
+          var fromQ = window.abhReadTileState ? window.abhReadTileState(queue) : { inLibrary: true, queued: false, watched: false, loved: false };
+          var leaveQ = queue.getAttribute("data-queued") === "0";
+          var onSawPage = /(?:^|[?&])watched=1(?:&|$)/.test(location.search);
+          // Leave Next Up only — keep Watched / love. Joining Next Up keeps Saw it.
+          var toQ = leaveQ
+            ? { inLibrary: true, queued: false, watched: fromQ.watched, loved: fromQ.loved }
+            : { inLibrary: true, queued: true, watched: !!(fromQ.watched || onSawPage), loved: fromQ.loved };
+          if (window.abhConfirmShelfMove && !window.abhConfirmShelfMove(fromQ, toQ)) return;
           queue.disabled = true;
           var q = new URLSearchParams();
           q.set("action", "abh_save_library");
@@ -7772,6 +7777,48 @@ add_action(
             q.set("queued", "0");
           } else if (queue.hasAttribute("data-queued")) {
             q.set("queued", queue.getAttribute("data-queued") || "0");
+          }
+          // Stay on Saw it when queueing a watched film (rewatch).
+          if (!leaveQ && toQ.watched) q.set("watched", "1");
+          // On Saw it, keep the tile in place — only refresh icons.
+          if (onSawPage && !leaveQ) {
+            fetch(ajax, {
+              method: "POST",
+              credentials: "same-origin",
+              headers: { "Content-Type": "application/x-www-form-urlencoded; charset=UTF-8" },
+              body: q.toString()
+            }).then(function (res) { return res.json(); }).then(function (data) {
+              if (!data || !data.success) {
+                if (window.abhClearIconBusy) window.abhClearIconBusy(queue);
+                else queue.disabled = false;
+                return;
+              }
+              if (data.data && data.data.queue_full) {
+                if (window.abhClearIconBusy) window.abhClearIconBusy(queue);
+                else queue.disabled = false;
+                if (window.abhOpenQueueFull) {
+                  window.abhOpenQueueFull(data.data.items || [], queue.getAttribute("data-tmdb") || "", function () {
+                    window.location.reload();
+                  }, { from: queue });
+                }
+                return;
+              }
+              var tile = queue.closest(".movie-tile");
+              if (tile) tile.setAttribute("data-queued", "1");
+              queue.setAttribute("data-queued", "0");
+              if (window.abhSetIconActive) window.abhSetIconActive(queue, true);
+              else {
+                queue.classList.add("abh-icon-btn-active");
+                queue.disabled = false;
+              }
+              if (typeof window.abhApplyLibrarySave === "function") window.abhApplyLibrarySave(data.data);
+              if (window.abhClearIconBusy) window.abhClearIconBusy(queue);
+              else queue.disabled = false;
+            }).catch(function () {
+              if (window.abhClearIconBusy) window.abhClearIconBusy(queue);
+              else queue.disabled = false;
+            });
+            return;
           }
           post(q, queue);
           return;
@@ -7793,8 +7840,10 @@ add_action(
           w.set("entry_id", mark.getAttribute("data-entry-id") || "");
           w.set("tmdb_id", mark.getAttribute("data-tmdb") || "");
           w.set("watched", mark.getAttribute("data-watched") === "0" ? "0" : "1");
-          if (mark.getAttribute("data-watched") !== "0") w.set("queued", "0");
-          else if (mark.hasAttribute("data-queued")) w.set("queued", mark.getAttribute("data-queued") || "0");
+          // Keep Next Up when marking Saw it; Put back clears the queue.
+          if (mark.getAttribute("data-watched") === "0" && mark.hasAttribute("data-queued")) {
+            w.set("queued", mark.getAttribute("data-queued") || "0");
+          }
           var leaveSaw = mark.getAttribute("data-watched") === "0" && /(?:^|[?&])watched=1(?:&|$)/.test(location.search);
           post(w, mark, leaveSaw);
           return;
@@ -7808,16 +7857,66 @@ add_action(
           var turningOn = !heart.classList.contains("abh-icon-btn-active");
           if (turningOn && window.abhConfirmShelfMove) {
             var fromH = window.abhReadTileState(heart);
-            var toH = { inLibrary: true, queued: false, watched: true, loved: true };
+            var toH = { inLibrary: true, queued: fromH.queued, watched: true, loved: true };
             if (!window.abhConfirmShelfMove(fromH, toH)) return;
           }
           heart.disabled = true;
+          var onLovedFilter = /(?:^|[?&])loved=1(?:&|$)/.test(location.search);
           var h = new URLSearchParams();
           h.set("action", "abh_library_toggle_love");
           h.set("nonce", nonce);
           h.set("entry_id", heart.getAttribute("data-entry-id") || "");
           h.set("tmdb_id", heart.getAttribute("data-tmdb") || "");
-          post(h, heart);
+          fetch(ajax, {
+            method: "POST",
+            credentials: "same-origin",
+            headers: { "Content-Type": "application/x-www-form-urlencoded; charset=UTF-8" },
+            body: h.toString()
+          }).then(function (res) { return res.json(); }).then(function (data) {
+            if (!data || !data.success) {
+              if (window.abhClearIconBusy) window.abhClearIconBusy(heart);
+              else heart.disabled = false;
+              return;
+            }
+            var loved = !!(data.data && data.data.loved);
+            var item = data.data && data.data.item ? data.data.item : null;
+            var id = item && (item.entry_id || item.id) ? String(item.entry_id || item.id) : "";
+            if (id) heart.setAttribute("data-entry-id", id);
+            var tile = heart.closest(".movie-tile");
+            if (tile) {
+              tile.setAttribute("data-loved", loved ? "1" : "0");
+              if (loved) tile.setAttribute("data-watched", "1");
+            }
+            if (window.abhSetIconActive) window.abhSetIconActive(heart, loved);
+            else {
+              heart.classList.toggle("abh-icon-btn-active", loved);
+              heart.disabled = false;
+            }
+            // Someday and Saw it both used .abh-mystuff-mark-watch; pick by role.
+            var sawBtn = tile ? tile.querySelector(".abh-mystuff-saw-it, .abh-mystuff-mark-watch[aria-label='Saw it']") : null;
+            var somedayBtn = tile ? tile.querySelector(".abh-mystuff-to-someday, .abh-mystuff-remove[data-someday='1'], .abh-mystuff-mark-watch[aria-label='Someday']") : null;
+            if (loved) {
+              if (sawBtn) {
+                if (window.abhSetIconActive) window.abhSetIconActive(sawBtn, true);
+                else sawBtn.classList.add("abh-icon-btn-active");
+                sawBtn.setAttribute("data-watched", "0");
+              }
+              if (somedayBtn) {
+                if (window.abhSetIconActive) window.abhSetIconActive(somedayBtn, false);
+                else somedayBtn.classList.remove("abh-icon-btn-active");
+              }
+            }
+            if (typeof window.abhApplyLibrarySave === "function") {
+              window.abhApplyLibrarySave(data.data);
+            }
+            // Loved-it filter: unloving leaves that list. Elsewhere keep place.
+            if (!loved && onLovedFilter) dropListingTile(heart);
+            if (window.abhClearIconBusy) window.abhClearIconBusy(heart);
+            else heart.disabled = false;
+          }).catch(function () {
+            if (window.abhClearIconBusy) window.abhClearIconBusy(heart);
+            else heart.disabled = false;
+          });
         }
       });
   }
@@ -8177,22 +8276,20 @@ add_action(
         var turningOn = !hoverBtn.classList.contains("abh-icon-btn-active");
         if (turningOn && window.abhConfirmShelfMove) {
           var fromH = window.abhReadTileState(hoverBtn);
-          var toH = { inLibrary: true, queued: false, watched: true, loved: true };
+          var toH = { inLibrary: true, queued: fromH.queued, watched: true, loved: true };
           if (!window.abhConfirmShelfMove(fromH, toH)) return;
         }
         hoverBody.set("action", "abh_library_toggle_love");
         hoverBody.set("entry_id", hoverBtn.getAttribute("data-entry-id") || "");
         hoverBody.set("tmdb_id", hoverBtn.getAttribute("data-tmdb") || "");
       } else if (hoverBtn.classList.contains("abh-mystuff-queue")) {
-        if (window.abhConfirmShelfMove) {
-          var fromQ = window.abhReadTileState(hoverBtn);
-          var leaveQ = hoverBtn.getAttribute("data-queued") === "0";
-          // Leave Next Up only — keep Watched / love. Do not force Someday.
-          var toQ = leaveQ
-            ? { inLibrary: true, queued: false, watched: fromQ.watched, loved: fromQ.loved }
-            : { inLibrary: true, queued: true, watched: fromQ.watched, loved: fromQ.loved };
-          if (!window.abhConfirmShelfMove(fromQ, toQ)) return;
-        }
+        var fromQ = window.abhReadTileState ? window.abhReadTileState(hoverBtn) : { inLibrary: true, queued: false, watched: false, loved: false };
+        var leaveQ = hoverBtn.getAttribute("data-queued") === "0";
+        // Leave Next Up only — keep Watched / love. Joining Next Up keeps Saw it.
+        var toQ = leaveQ
+          ? { inLibrary: true, queued: false, watched: fromQ.watched, loved: fromQ.loved }
+          : { inLibrary: true, queued: true, watched: fromQ.watched, loved: fromQ.loved };
+        if (window.abhConfirmShelfMove && !window.abhConfirmShelfMove(fromQ, toQ)) return;
         hoverBody.set("action", "abh_save_library");
         hoverBody.set("entry_id", hoverBtn.getAttribute("data-entry-id") || "");
         hoverBody.set("tmdb_id", hoverBtn.getAttribute("data-tmdb") || "");
@@ -8201,6 +8298,7 @@ add_action(
         } else if (hoverBtn.hasAttribute("data-queued")) {
           hoverBody.set("queued", hoverBtn.getAttribute("data-queued") || "0");
         }
+        if (!leaveQ && toQ.watched) hoverBody.set("watched", "1");
       } else if (hoverBtn.classList.contains("abh-mystuff-remove")) {
         if (hoverBtn.getAttribute("data-confirm-delete") === "1" && !(hoverBtn.getAttribute("data-unwatch") === "1" ? window.abhConfirmWatchedToSomeday() : window.confirm("Remove this movie from your library?"))) return;
         hoverBody.set("action", "abh_remove_from_library");
@@ -8218,8 +8316,10 @@ add_action(
         hoverBody.set("entry_id", hoverBtn.getAttribute("data-entry-id") || "");
         hoverBody.set("tmdb_id", hoverBtn.getAttribute("data-tmdb") || "");
         hoverBody.set("watched", hoverBtn.getAttribute("data-watched") === "0" ? "0" : "1");
-        if (hoverBtn.getAttribute("data-watched") !== "0") hoverBody.set("queued", "0");
-        else if (hoverBtn.hasAttribute("data-queued")) hoverBody.set("queued", hoverBtn.getAttribute("data-queued") || "0");
+        // Keep Next Up when marking Saw it; Put back clears the queue.
+        if (hoverBtn.getAttribute("data-watched") === "0" && hoverBtn.hasAttribute("data-queued")) {
+          hoverBody.set("queued", hoverBtn.getAttribute("data-queued") || "0");
+        }
       }
       hoverBtn.disabled = true;
       fetch(ajax, {
@@ -8237,7 +8337,7 @@ add_action(
           if (window.abhOpenQueueFull) {
             window.abhOpenQueueFull(data.data.items || [], hoverBtn.getAttribute("data-tmdb") || "", function () {
               window.location.reload();
-            });
+            }, { from: hoverBtn });
           }
           return;
         }
@@ -8381,7 +8481,7 @@ add_action(
           if (window.abhOpenQueueFull) {
             window.abhOpenQueueFull(data.data.items || [], savePick.getAttribute("data-tmdb") || "", function () {
               window.location.reload();
-            });
+            }, { from: savePick });
           }
         }
       }).catch(function () {
@@ -8439,8 +8539,10 @@ add_action(
     body.set("entry_id", btn.getAttribute("data-entry-id") || "");
     body.set("tmdb_id", btn.getAttribute("data-tmdb") || "");
     body.set("watched", btn.getAttribute("data-watched") === "0" ? "0" : "1");
-    if (btn.getAttribute("data-watched") !== "0") body.set("queued", "0");
-    else if (btn.hasAttribute("data-queued")) body.set("queued", btn.getAttribute("data-queued") || "0");
+    // Keep Next Up when marking Saw it; Put back clears the queue.
+    if (btn.getAttribute("data-watched") === "0" && btn.hasAttribute("data-queued")) {
+      body.set("queued", btn.getAttribute("data-queued") || "0");
+    }
     var watchTile = btn.closest(".abh-taste-tile");
     var watchLog = (watchTile && window.abhPicksLogAction)
       ? window.abhPicksLogAction("watch", watchTile.getAttribute("data-movie-id") || "", btn.getAttribute("data-tmdb") || "", ajax, nonce, [].indexOf.call(desk.querySelectorAll(".abh-taste-grid .abh-taste-tile"), watchTile))
@@ -8457,9 +8559,13 @@ add_action(
       body: body.toString()
     });
     }).then(function (res) { return res.json(); }).then(function (data) {
-      if (!data || !data.success) btn.disabled = false;
+      if (!data || !data.success) {
+        if (window.abhClearIconBusy) window.abhClearIconBusy(btn);
+        else btn.disabled = false;
+      }
     }).catch(function () {
-      btn.disabled = false;
+      if (window.abhClearIconBusy) window.abhClearIconBusy(btn);
+      else btn.disabled = false;
     });
   });
 })();

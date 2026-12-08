@@ -6549,8 +6549,10 @@ function abh_taste_style() {
 	$css    .= '.abh-shelf.is-picks .abh-shelf-pick.is-picks-now > .abh-taste-actions .abh-icon-btn{pointer-events:auto;}';
 	$css    .= '.abh-shelf.is-picks .abh-shelf-pick.is-picks-now > .abh-taste-actions .abh-icon-btn:focus-visible{background:transparent !important;color:#F4C15A !important;transform:scale(1.08);outline:none;}';
 	$css    .= '@media (hover:hover) and (pointer:fine){.abh-shelf.is-picks .abh-shelf-pick.is-picks-now > .abh-taste-actions .abh-icon-btn:hover,.abh-shelf.is-picks .abh-shelf-pick.is-picks-now > .abh-taste-actions .abh-icon-btn:active{background:transparent !important;color:#F4C15A !important;transform:scale(1.08);outline:none;}}';
-	$css    .= '.abh-shelf.is-picks .abh-shelf-pick.is-picks-now > .abh-taste-actions .abh-icon-btn.abh-icon-btn-active{background:transparent !important;color:#F4C15A !important;}';
-	$css    .= '.abh-shelf.is-picks .abh-shelf-pick.is-picks-now > .abh-taste-actions .abh-icon-btn.abh-icon-btn-active:hover,.abh-shelf.is-picks .abh-shelf-pick.is-picks-now > .abh-taste-actions .abh-icon-btn.abh-icon-btn-active:focus-visible,.abh-shelf.is-picks .abh-shelf-pick.is-picks-now > .abh-taste-actions .abh-icon-btn.abh-icon-btn-active:active{background:transparent !important;color:#FFE08A !important;}';
+	$css    .= '.abh-shelf.is-picks .abh-shelf-pick.is-picks-now > .abh-taste-actions .abh-icon-btn.abh-icon-btn-active{background:transparent !important;color:#F4C15A !important;opacity:1;cursor:pointer;pointer-events:auto;transform:none !important;}';
+	$css    .= '.abh-shelf.is-picks .abh-shelf-pick.is-picks-now > .abh-taste-actions .abh-icon-btn.abh-icon-btn-active:hover{color:#FFE08A !important;}';
+	$css    .= '.abh-shelf.is-picks .abh-shelf-pick.is-picks-now > .abh-taste-actions .abh-icon-btn.abh-icon-btn-active:hover,.abh-shelf.is-picks .abh-shelf-pick.is-picks-now > .abh-taste-actions .abh-icon-btn.abh-icon-btn-active:focus-visible,.abh-shelf.is-picks .abh-shelf-pick.is-picks-now > .abh-taste-actions .abh-icon-btn.abh-icon-btn-active:active{background:transparent !important;color:#F4C15A !important;transform:none !important;}';
+	$css    .= '.abh-shelf.is-picks .abh-shelf-pick.is-picks-now > .abh-taste-actions .abh-icon-btn:disabled:not(.abh-icon-btn-active){opacity:.55;cursor:wait;pointer-events:none;transform:none !important;}';
 	$css    .= '@media (max-width:900px){.abh-shelf.is-picks .abh-shelf-pick > .abh-taste-actions{gap:0;padding:2px 4px;}.abh-shelf.is-picks .abh-shelf-pick > .abh-taste-actions .abh-icon-btn{width:auto!important;height:32px!important;min-width:0!important;flex:1 1 0;max-width:36px;}.abh-shelf.is-picks .abh-shelf-pick > .abh-taste-actions .abh-icon-btn .abh-library-action-svg{width:22px!important;height:22px!important;flex-basis:22px!important;}}';
 	$css    .= '@media (max-width:640px){.abh-shelf.is-picks .abh-shelf-pick > .abh-taste-actions{gap:0;padding:2px 4px;}}';
 	$css    .= '.abh-shelf.is-picks .abh-shelf-pick .abh-taste-name{color:#eef4f8;}';
@@ -6604,8 +6606,10 @@ function abh_taste_style() {
 	$css    .= '#abh-picks-modal .abh-taste-tile:not(.abh-shelf-pick) .abh-taste-actions .abh-icon-btn,.abh-taste-tile:not(.abh-shelf-pick) .abh-taste-actions .abh-icon-btn{float:none;width:32px;height:32px;min-width:32px;font-size:0;line-height:0;}';
 	$css    .= '.abh-taste-actions .abh-icon-btn .abh-library-action-svg{display:block;width:20px;height:20px;flex:0 0 20px;}';
 	$css    .= '.abh-taste-actions .abh-icon-btn:hover,.abh-taste-actions .abh-icon-btn:focus-visible{background:transparent;color:#F4C15A;transform:scale(1.08);}';
-	$css    .= '.abh-taste-actions .abh-icon-btn.abh-icon-btn-active{background:transparent;color:#F4C15A;}';
-	$css    .= '.abh-taste-actions .abh-icon-btn.abh-icon-btn-active:hover,.abh-taste-actions .abh-icon-btn.abh-icon-btn-active:focus-visible{background:transparent;color:#FFE08A;}';
+	$css    .= '.abh-taste-actions .abh-icon-btn.abh-icon-btn-active{background:transparent;color:#F4C15A;opacity:1;cursor:pointer;pointer-events:auto;transform:none;}';
+	$css    .= '.abh-taste-actions .abh-icon-btn.abh-icon-btn-active:hover{color:#FFE08A;}';
+	$css    .= '.abh-taste-actions .abh-icon-btn.abh-icon-btn-active:hover,.abh-taste-actions .abh-icon-btn.abh-icon-btn-active:focus-visible{background:transparent;color:#F4C15A;transform:none;}';
+	$css    .= '.abh-taste-actions .abh-icon-btn:disabled:not(.abh-icon-btn-active){opacity:.55;cursor:wait;pointer-events:none;transform:none;}';
 	$css    .= '.abh-taste-actions .abh-icon-tip{top:auto;bottom:calc(100% + 8px);transform:translate(-50%,4px);}';
 	$css    .= '.abh-taste-actions .abh-icon-tip::before{bottom:auto;top:100%;margin-bottom:0;margin-top:-5px;border-left:0;border-top:0;border-right:1px solid rgba(244,193,90,.35);border-bottom:1px solid rgba(244,193,90,.35);}';
 	$css    .= '.abh-taste-actions .abh-icon-btn:hover .abh-icon-tip,.abh-taste-actions .abh-icon-btn:focus-visible .abh-icon-tip{transform:translate(-50%,0);}';
@@ -8294,14 +8298,18 @@ body.abh-picks-modal-open .navigation-outer-wrapper{z-index:100100;}
         });
         }).then(function (res) { return res.json(); }).then(function (data) {
           if (!data || !data.success) {
-            heartPick.disabled = false;
+            if (window.abhClearIconBusy) window.abhClearIconBusy(heartPick);
+            else heartPick.disabled = false;
             return;
           }
           if (window.abhPicksForgetMovie) {
             window.abhPicksForgetMovie(tile ? tile.getAttribute("data-movie-id") : 0, heartPick.getAttribute("data-tmdb") || "");
           }
           saveSnap(desk);
-        }).catch(function () { heartPick.disabled = false; });
+        }).catch(function () {
+          if (window.abhClearIconBusy) window.abhClearIconBusy(heartPick);
+          else heartPick.disabled = false;
+        });
         topup(desk);
         return;
       }
@@ -8339,7 +8347,7 @@ body.abh-picks-modal-open .navigation-outer-wrapper{z-index:100100;}
       body.set("entry_id", savePick.getAttribute("data-entry-id") || "");
       if (isWatch) {
         body.set("watched", savePick.getAttribute("data-watched") === "0" ? "0" : "1");
-        if (savePick.getAttribute("data-watched") !== "0") body.set("queued", "0");
+        // Keep Next Up when marking Saw it; Put back clears the queue.
       } else {
         // The row's one save is Someday Stack: saved, unwatched, unqueued.
         body.set("watched", "0");
@@ -8363,11 +8371,16 @@ body.abh-picks-modal-open .navigation-outer-wrapper{z-index:100100;}
         body: body.toString()
       });
       }).then(function (res) { return res.json(); }).then(function (data) {
-        if (!data || !data.success) savePick.disabled = false;
-        else if (data.data && data.data.counts && typeof window.abhNoteLibraryCounts === "function") {
+        if (!data || !data.success) {
+          if (window.abhClearIconBusy) window.abhClearIconBusy(savePick);
+          else savePick.disabled = false;
+        } else if (data.data && data.data.counts && typeof window.abhNoteLibraryCounts === "function") {
           window.abhNoteLibraryCounts(data.data.counts, data.data.item);
         }
-      }).catch(function () { savePick.disabled = false; });
+      }).catch(function () {
+        if (window.abhClearIconBusy) window.abhClearIconBusy(savePick);
+        else savePick.disabled = false;
+      });
     });
   }
   function pageLoopHead() {
