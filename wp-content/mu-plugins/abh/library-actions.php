@@ -373,6 +373,10 @@ add_action( "wp_ajax_abh_remove_from_library", function () {
 	if ( $picks_restore ) {
 		$payload['picks_restore'] = $picks_restore;
 	}
+	if ( function_exists( 'abh_shelf_collect_items' ) && function_exists( 'abh_shelf_boxes_html' ) ) {
+		$shelf_items             = abh_shelf_collect_items();
+		$payload['nextup_html']  = abh_shelf_boxes_html( $shelf_items, 'modal' );
+	}
 	if ( function_exists( 'abh_home_recent_ajax_payload' ) ) {
 		$payload = array_merge( $payload, abh_home_recent_ajax_payload() );
 	}
@@ -789,10 +793,14 @@ add_action(
 		$shelf_html  = '';
 		$nextup_html = '';
 		$tile_html   = '';
-		if ( $want_shelf && function_exists( 'abh_shelf_collect_items' ) && function_exists( 'abh_shelf_boxes_html' ) ) {
+		// Always refresh Next Up chrome after a library save so listing /
+		// hover queue toggles can paint the dock without return_shelf=1.
+		if ( function_exists( 'abh_shelf_collect_items' ) && function_exists( 'abh_shelf_boxes_html' ) ) {
 			$shelf_items = abh_shelf_collect_items();
-			$shelf_html  = abh_shelf_boxes_html( $shelf_items );
 			$nextup_html = abh_shelf_boxes_html( $shelf_items, 'modal' );
+			if ( $want_shelf ) {
+				$shelf_html = abh_shelf_boxes_html( $shelf_items );
+			}
 		}
 		$on_stack = $row
 			&& function_exists( 'abh_library_row_watched' ) && abh_library_row_watched( $row ) === 0
@@ -836,9 +844,9 @@ add_action(
 			'comment_notice'  => $comments['notice'],
 			'comments_anchor' => $comments['anchor'],
 		);
+		$payload['nextup_html'] = $nextup_html;
 		if ( $want_shelf ) {
-			$payload['shelf_html']  = $shelf_html;
-			$payload['nextup_html'] = $nextup_html;
+			$payload['shelf_html'] = $shelf_html;
 		}
 		if ( $picks_restore ) {
 			$payload['picks_restore'] = $picks_restore;
@@ -4083,8 +4091,9 @@ add_action(
 #abh-queue-full.abh-confirm{z-index:100100;}
 #abh-queue-full .abh-confirm-card{max-width:24rem;}
 #abh-queue-full .abh-confirm-actions{position:relative;z-index:3;display:flex;flex-wrap:wrap;gap:10px;justify-content:flex-end;margin-top:14px;}
-#abh-nextup-modal.is-queue-full .abh-nextup-modal-title{color:#F4C15A;}
-#abh-nextup-modal .abh-nextup-modal-full-msg{display:none;margin:6px 0 0;max-width:28rem;color:#c5d0d6;font-size:.84rem;font-weight:500;line-height:1.4;text-align:center;}
+#abh-nextup-modal.is-queue-full .abh-nextup-modal-heading{margin-bottom:14px;padding:12px 18px 14px;border:1px solid rgba(244,193,90,.55);border-radius:12px;background:linear-gradient(180deg,rgba(244,193,90,.16),rgba(244,193,90,.05));box-shadow:0 10px 28px rgba(0,0,0,.28);}
+#abh-nextup-modal.is-queue-full .abh-nextup-modal-title{color:#F4C15A;font-size:1.35rem;font-weight:800;letter-spacing:.01em;text-shadow:0 1px 0 rgba(0,0,0,.35);}
+#abh-nextup-modal .abh-nextup-modal-full-msg{display:none;margin:8px 0 0;max-width:34rem;color:#e8eff4;font-size:.95rem;font-weight:600;line-height:1.45;text-align:center;}
 #abh-nextup-modal.is-queue-full .abh-nextup-modal-full-msg{display:block;}
 #abh-nextup-modal.is-queue-full .abh-nextup-modal-count{display:none;}
 </style>
@@ -4092,7 +4101,7 @@ add_action(
   <div class="abh-confirm-card" role="dialog" aria-modal="true" aria-labelledby="abh-queue-full-title">
     <button type="button" class="abh-confirm-close" aria-label="<?php echo esc_attr__( 'Close', 'abh' ); ?>">&times;</button>
     <h2 id="abh-queue-full-title"><?php echo esc_html__( 'Next Up is full', 'abh' ); ?></h2>
-    <p class="abh-queue-full-copy"><?php echo esc_html__( 'You already have four films in Next Up. Put one back to add this film.', 'abh' ); ?></p>
+    <p class="abh-queue-full-copy"><?php echo esc_html__( 'You already have four films in Next Up. Remove one to add this film.', 'abh' ); ?></p>
     <div class="abh-confirm-actions">
       <button type="button" class="abh-confirm-cancel"><?php echo esc_html__( 'Cancel', 'abh' ); ?></button>
       <button type="button" class="abh-submit button abh-queue-full-open"><?php echo esc_html__( 'Open Next Up', 'abh' ); ?></button>
@@ -4110,7 +4119,7 @@ document.addEventListener("DOMContentLoaded", function () {
   var queueSaving = false;
   var defaultTitle = <?php echo wp_json_encode( __( 'Next up', 'abh' ) ); ?>;
   var fullTitle = <?php echo wp_json_encode( __( 'Next Up is full', 'abh' ) ); ?>;
-  var fullCopyFallback = <?php echo wp_json_encode( __( 'You already have four films in Next Up. Put one back to add this film.', 'abh' ) ); ?>;
+  var fullCopyFallback = <?php echo wp_json_encode( __( 'You already have four films in Next Up. Remove one to add this film.', 'abh' ) ); ?>;
 
   function nextUpModal() {
     return document.getElementById("abh-nextup-modal");
@@ -4138,7 +4147,7 @@ document.addEventListener("DOMContentLoaded", function () {
 
   function fullCopyFor(title) {
     if (!title) return fullCopyFallback;
-    return "You already have four films in Next Up. Put one back to add \u201c" + title + "\u201d.";
+    return "You already have four films in Next Up. Remove one to add \u201c" + title + "\u201d.";
   }
 
   function paintQueueFullCopy(title) {
@@ -4295,7 +4304,12 @@ document.addEventListener("DOMContentLoaded", function () {
       title: title
     };
     paintQueueFullCopy(title);
-    openQueueFullPrompt();
+    // Show the full message on Next Up itself — not a card over Conjure.
+    var conjure = document.getElementById("abh-conjure-modal");
+    if (conjure && !conjure.hidden && typeof window.abhCloseConjureModal === "function") {
+      window.abhCloseConjureModal();
+    }
+    openNextUpForPending();
   };
 
   if (queueFull) {

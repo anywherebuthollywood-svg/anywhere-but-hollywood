@@ -1550,6 +1550,21 @@ function abh_library_save( $user_id, $data ) {
 		'formats'        => $formats_json,
 		'updated_at'     => $now,
 	);
+	// Saw it "No watch date" orders by updated_at. Queue-only toggles on an
+	// already-watched row must keep that stamp so the film stays put.
+	$queue_only = $existing
+		&& (int) abh_library_row_watched( $existing ) === 1
+		&& (int) $watched === 1
+		&& array_key_exists( 'queued', $data )
+		&& ! array_key_exists( 'notes', $data )
+		&& ! array_key_exists( 'rating', $data )
+		&& ! array_key_exists( 'loved', $data )
+		&& ! array_key_exists( 'viewings', $data )
+		&& ! array_key_exists( 'watched_at', $data )
+		&& ! array_key_exists( 'formats', $data );
+	if ( $queue_only && ! empty( $existing['updated_at'] ) ) {
+		$row['updated_at'] = $existing['updated_at'];
+	}
 	$was_someday = $existing
 		&& (int) abh_library_row_watched( $existing ) === 0
 		&& ( ! function_exists( 'abh_library_row_queued' ) || ! abh_library_row_queued( $existing ) );
