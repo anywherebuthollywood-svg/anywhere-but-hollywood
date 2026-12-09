@@ -970,7 +970,7 @@ test.describe('member', () => {
     await expect(saw).toHaveClass(/abh-icon-btn-active/);
     page.once('dialog', (dialog) => {
       expect(dialog.message()).toMatch(/Move this film to Someday/);
-      expect(dialog.message()).toMatch(/watch records/);
+      expect(dialog.message()).toMatch(/journal notes and dates stay/);
       dialog.accept();
     });
     await saw.click();
@@ -1340,12 +1340,77 @@ test.describe('member', () => {
     await expect(journal.getByRole('link', { name: 'Saw it', exact: true })).toBeVisible();
 
     page.once('dialog', (dialog) => {
-      expect(dialog.message()).toBe('Move this film to Someday? This will delete its watch records.');
+      expect(dialog.message()).toBe('Move this film to Someday? Your journal notes and dates stay.');
       dialog.accept();
     });
     await journalSomeday(page).click();
     await expect(journal.getByRole('link', { name: 'In Someday Stack', exact: true })).toBeVisible();
     await expect(journalPlace(page).getByRole('button', { name: 'Saw it', exact: true })).not.toHaveClass(/abh-icon-btn-active/);
+  });
+
+  test('Saw it to Someday keeps journal notes and watch dates', async ({ page }) => {
+    await signIn(page, MEMBER);
+    await openWriteup(page, 0);
+    const journal = page.locator('.movie-page-hero-journal');
+    const noteText = `Keep me on Someday ${Date.now()}`;
+
+    await startJournalWatch(page);
+    const watch = inplaceWatchRow(journal);
+    await watch.locator('.abh-library-viewing-year').selectOption('2026');
+    await expect(watch.locator('.abh-library-viewing-month')).toBeEnabled();
+    await watch.locator('.abh-library-viewing-month').selectOption('03');
+    await expect(watch.locator('.abh-library-viewing-day')).toBeEnabled();
+    await watch.locator('.abh-library-viewing-day').selectOption('15');
+    await watch.locator('select.abh-library-viewing-format-input').selectOption('Theater');
+    await saveJournalInplace(page, journal);
+    await expect(journalPlace(page).getByRole('button', { name: 'Saw it', exact: true })).toHaveClass(/abh-icon-btn-active/, {
+      timeout: 15_000,
+    });
+    await expect(journal.locator('.journal-viewing-meta')).toContainText(/March 15,\s*2026/);
+
+    await startJournalNote(page);
+    await inplaceNoteRow(journal).locator('.abh-library-note-input').fill(noteText);
+    await saveJournalInplace(page, journal);
+    await expect(journal.locator('.journal-viewing--note')).toContainText(noteText);
+
+    page.once('dialog', (dialog) => {
+      expect(dialog.message()).toMatch(/journal notes and dates stay/);
+      dialog.accept();
+    });
+    await journalSomeday(page).click();
+    await expect(journal.getByRole('link', { name: 'In Someday Stack', exact: true })).toBeVisible({ timeout: 15_000 });
+    await expect(journalPlace(page).getByRole('button', { name: 'Saw it', exact: true })).not.toHaveClass(/abh-icon-btn-active/);
+    await expect(journal.locator('.journal-viewing--note')).toContainText(noteText);
+    await expect(journal.locator('.journal-viewing-meta')).toContainText(/March 15,\s*2026/);
+  });
+
+  test('a future journal date saves and stays on the card', async ({ page }) => {
+    await signIn(page, MEMBER);
+    await openWriteup(page, 0);
+    const journal = await startJournalWatch(page);
+    const row = inplaceWatchRow(journal);
+    const nextYear = String(new Date().getFullYear() + 1);
+
+    await expect(row.locator(`.abh-library-viewing-year option[value="${nextYear}"]`)).toHaveCount(1);
+    await row.locator('.abh-library-viewing-year').selectOption(nextYear);
+    await expect(row.locator('.abh-library-viewing-month')).toBeEnabled();
+    await expect(row.locator('.abh-library-viewing-month option[value="12"]:disabled')).toHaveCount(0);
+    await row.locator('.abh-library-viewing-month').selectOption('12');
+    await expect(row.locator('.abh-library-viewing-day')).toBeEnabled();
+    await row.locator('.abh-library-viewing-day').selectOption('31');
+    await row.locator('select.abh-library-viewing-format-input').selectOption('Streaming');
+    await saveJournalInplace(page, journal);
+
+    await expect(journalPlace(page).getByRole('button', { name: 'Saw it', exact: true })).toHaveClass(/abh-icon-btn-active/, {
+      timeout: 15_000,
+    });
+    await expect(journal.locator('.journal-viewing-meta')).toContainText(new RegExp(`December 31,\\s*${nextYear}`));
+    const card = journal.getByRole('button', { name: new RegExp(`Edit watch:.*${nextYear}`) });
+    await expect(card).toBeVisible();
+    await card.click();
+    await expect(inplaceWatchRow(journal).locator('.abh-library-viewing-year')).toHaveValue(nextYear);
+    await expect(inplaceWatchRow(journal).locator('.abh-library-viewing-month')).toHaveValue('12');
+    await expect(inplaceWatchRow(journal).locator('.abh-library-viewing-day')).toHaveValue('31');
   });
 
   test('the Someday bookmark asks before it drops the listing', async ({ page }) => {

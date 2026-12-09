@@ -7493,7 +7493,7 @@ add_action(
     };
     if (!window.abhConfirmWatchedToSomeday) {
       window.abhConfirmWatchedToSomeday = function () {
-        return window.confirm("Move this film to Someday? This will delete its watch records.");
+        return window.confirm("Move this film to Someday? Your journal notes and dates stay.");
       };
     }
     window.abhWatchButtonTarget = function (from, btn) {

@@ -1032,7 +1032,9 @@ function abh_library_parse_watched( $value ) {
 }
 
 function abh_library_watched_at_max_year() {
-	return (int) wp_date( 'Y' );
+	// Journals can schedule viewings ahead; keep a few years of runway so a
+	// December plan can land in the next calendar year (and a bit beyond).
+	return (int) wp_date( 'Y' ) + 5;
 }
 
 function abh_library_sanitize_watched_at( $value ) {
@@ -1058,9 +1060,6 @@ function abh_library_sanitize_watched_at( $value ) {
 		if ( $y < $min_year || $y > $max_year || $mo < 1 || $mo > 12 ) {
 			return null;
 		}
-		if ( $y === $max_year && $mo > (int) wp_date( 'n' ) ) {
-			return null;
-		}
 		return sprintf( '%04d-%02d', $y, $mo );
 	}
 	if ( preg_match( '/^(\d{4})-(\d{2})-(\d{2})$/', $value, $m ) ) {
@@ -1070,11 +1069,7 @@ function abh_library_sanitize_watched_at( $value ) {
 		if ( $y < $min_year || $y > $max_year || ! checkdate( $mo, $d, $y ) ) {
 			return null;
 		}
-		$stamp = sprintf( '%04d-%02d-%02d', $y, $mo, $d );
-		if ( $stamp > wp_date( 'Y-m-d' ) ) {
-			return null;
-		}
-		return $stamp;
+		return sprintf( '%04d-%02d-%02d', $y, $mo, $d );
 	}
 	return null;
 }
@@ -1759,9 +1754,9 @@ function abh_library_save( $user_id, $data ) {
 
 	$viewings = null;
 	if ( array_key_exists( 'viewings', $data ) ) {
-		$viewings = $watched ? abh_library_normalize_viewings( $data['viewings'] ) : array();
-	} elseif ( ! $watched ) {
-		$viewings = array();
+		// Explicit list wins, including [] to clear. Unwatched rows may keep
+		// dated viewings: Saw it → Someday must not wipe the journal log.
+		$viewings = abh_library_normalize_viewings( $data['viewings'] );
 	} elseif ( array_key_exists( 'watched_at', $data ) || array_key_exists( 'formats', $data ) ) {
 		// Legacy single-date / formats payload → one viewing per format.
 		$date    = array_key_exists( 'watched_at', $data )
@@ -1938,14 +1933,15 @@ function abh_library_leave_watched( $id, $user_id = 0 ) {
 	if ( ! $row ) {
 		return new WP_Error( 'abh_not_found', 'Not found.' );
 	}
+	// Drop the Saw it flag (and Loved it with it). Notes, rating, and viewing
+	// dates stay so a Someday move does not erase the journal.
 	return abh_library_save(
 		(int) $row['user_id'],
 		array(
-			'tmdb_id'  => $row['tmdb_id'],
-			'watched'  => 0,
-			'queued'   => 0,
-			'loved'    => 0,
-			'viewings' => array(),
+			'tmdb_id' => $row['tmdb_id'],
+			'watched' => 0,
+			'queued'  => 0,
+			'loved'   => 0,
 		)
 	);
 }

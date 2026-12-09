@@ -4810,7 +4810,7 @@ document.addEventListener("DOMContentLoaded", function () {
   };
   if (!window.abhConfirmWatchedToSomeday) {
     window.abhConfirmWatchedToSomeday = function () {
-      return window.confirm("Move this film to Someday? This will delete its watch records.");
+      return window.confirm("Move this film to Someday? Your journal notes and dates stay.");
     };
   }
   window.abhConfirmShelfMove = function (from, to) {
@@ -5259,7 +5259,11 @@ document.addEventListener("DOMContentLoaded", function () {
 
   var viewingTemplate = document.getElementById("abh-library-viewing-template");
   var noteTemplate = document.getElementById("abh-library-note-template");
-  var dateMax = <?php echo wp_json_encode( wp_date( 'Y-m-d' ) ); ?>;
+  var dateToday = <?php echo wp_json_encode( wp_date( 'Y-m-d' ) ); ?>;
+  var dateMax = <?php
+	$max_year = function_exists( 'abh_library_watched_at_max_year' ) ? abh_library_watched_at_max_year() : ( (int) wp_date( 'Y' ) + 5 );
+	echo wp_json_encode( sprintf( '%04d-12-31', (int) $max_year ) );
+  ?>;
 
   function journalLogList(form) {
     return form ? (form.querySelector(".abh-library-log-list") || form.querySelector(".abh-library-notes-list") || form.querySelector(".abh-library-viewings-list")) : null;
@@ -7029,7 +7033,7 @@ document.addEventListener("DOMContentLoaded", function () {
         if (todayBtn) {
           e.preventDefault();
           var viewingRow = todayBtn.closest(".abh-library-viewing");
-          setViewingDate(viewingRow, composeWatchedAt(viewingRow) === dateMax ? "" : dateMax);
+          setViewingDate(viewingRow, composeWatchedAt(viewingRow) === dateToday ? "" : dateToday);
           syncAddViewingButton(journalForm);
           return;
         }
@@ -7661,7 +7665,8 @@ document.addEventListener("DOMContentLoaded", function () {
         if (isSomedayQuick) {
           body.set("watched", "0");
           body.set("queued", "0");
-          if (movieJournalHasInfo()) body.set("clear_journal", "1");
+          // Keep notes, rating, and viewing dates across Saw it → Someday.
+          // Clear is a separate control and still sends clear_journal.
           if (typeof window.abhRememberSomedayPills === "function") {
             var harvested = Array.prototype.map.call(
               document.querySelectorAll(".abh-movie-vibes .abh-conjure-pill"),
