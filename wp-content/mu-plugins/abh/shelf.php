@@ -7153,6 +7153,10 @@ add_action(
 		echo '#abh-nextup-modal .abh-nextup-modal-full-msg{display:none;margin:8px 0 0;max-width:34rem;color:#e8eff4;font-size:.95rem;font-weight:600;line-height:1.45;text-align:center;white-space:pre-line;}';
 		echo '#abh-nextup-modal.is-queue-full .abh-nextup-modal-full-msg{display:block;}';
 		echo '#abh-nextup-modal.is-queue-full .abh-nextup-modal-count{display:none;}';
+		/* Gold glow on Remove when Next Up is full — same cue as journal click-through. */
+		echo '#abh-nextup-modal.is-queue-full .abh-nextup-putback .abh-nextup-return{position:relative;z-index:2;padding:4px 8px;border-radius:8px;color:#F4C15A;box-shadow:inset 0 0 0 1px rgba(244,193,90,.92),inset 0 0 10px rgba(244,193,90,.28),0 0 10px rgba(244,193,90,.22);animation:abh-nextup-queue-glow 1.7s ease-in-out infinite alternate;}';
+		echo '@keyframes abh-nextup-queue-glow{from{box-shadow:inset 0 0 0 1px rgba(244,193,90,.7),inset 0 0 8px rgba(244,193,90,.18),0 0 6px rgba(244,193,90,.14)}to{box-shadow:inset 0 0 0 1px #F4C15A,inset 0 0 14px rgba(244,193,90,.4),0 0 12px rgba(244,193,90,.28)}}';
+		echo '@media (prefers-reduced-motion:reduce){#abh-nextup-modal.is-queue-full .abh-nextup-putback .abh-nextup-return{animation:none}}';
 		echo '#abh-nextup-modal .abh-nextup-empty{display:flex;flex-direction:column;align-items:center;gap:6px;max-width:320px;margin:32px auto;padding:22px 18px;border:1px solid rgba(238,244,248,.08);border-radius:12px;background:#172833;color:#9aa9b4;text-align:center;font-size:.85rem;line-height:1.45;}';
 		echo '#abh-nextup-modal .abh-nextup-empty strong{color:#F4C15A;font-size:1rem;font-weight:700;}';
 		echo '@media (prefers-reduced-motion:reduce){#abh-nextup-modal:not([hidden]) .abh-nextup-modal-card{animation:none;}#abh-nextup-modal.is-closing{transition:none;}}';

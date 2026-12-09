@@ -991,8 +991,11 @@ function abh_movie_page_journal_view_markup( $row ) {
 		$gate_class = ' abh-login-gate';
 		$gate_attrs = ' data-login-title="' . esc_attr__( 'Join free', 'abh' ) . '" data-login-copy="' . esc_attr__( "Tell us one film you love and one you've been meaning to see. We'll take it from there.", 'abh' ) . '"';
 	}
-	$html .= '<button type="button" class="movie-page-hero-journal-add-watch' . $gate_class . '"' . $gate_attrs . '>Add watch</button>';
-	$html .= '<button type="button" class="movie-page-hero-journal-add-note' . $gate_class . '"' . $gate_attrs . '>Add note</button>';
+	$add_watch = '<button type="button" class="movie-page-hero-journal-add-watch' . $gate_class . '"' . $gate_attrs . '>Add watch</button>';
+	$add_note  = '<button type="button" class="movie-page-hero-journal-add-note' . $gate_class . '"' . $gate_attrs . '>Add note</button>';
+	// After a watch date, Add note is the next step; otherwise Add watch leads.
+	$has_watch = is_array( $row ) && ! empty( $row['viewings'] );
+	$html     .= $has_watch ? ( $add_note . $add_watch ) : ( $add_watch . $add_note );
 	$html .= '</div>';
 	$html   .= '</div>';
 	return $html;
@@ -1562,16 +1565,18 @@ html[data-abh-theme="dark"] h2.movie-page-hero-journal-title{color:#9aa8b3!impor
 .movie-page-hero-journal button.abh-library-inplace-remove{appearance:none!important;-webkit-appearance:none!important;display:inline-flex!important;align-items:center;justify-content:center;width:28px!important;min-width:28px!important;height:28px!important;min-height:0!important;margin:0 0 0 auto!important;padding:0!important;border:0!important;border-radius:999px!important;background:transparent!important;box-shadow:none!important;transform:none!important;filter:none!important;color:#9aa8b3!important;cursor:pointer;opacity:1!important;line-height:0!important}
 .movie-page-hero-journal button.abh-library-inplace-remove .abh-library-action-svg{display:block;width:16px;height:16px}
 .movie-page-hero-journal button.abh-library-inplace-remove:hover,.movie-page-hero-journal button.abh-library-inplace-remove:focus{color:#F4C15A!important;outline:none;background:transparent!important}
-.movie-page-hero-journal-start{display:flex;flex-direction:column;align-items:flex-start;gap:2px;margin:2px 0 8px}
+.movie-page-hero-journal-start{display:flex;flex-direction:row;flex-wrap:wrap;align-items:center;gap:2px 16px;margin:2px 0 8px}
 .movie-page-hero-journal-start[hidden],.movie-page-hero-journal.is-editing .movie-page-hero-journal-start{display:none!important}
 .movie-page-hero-journal-add-watch,.movie-page-hero-journal-add-note{appearance:none;-webkit-appearance:none;margin:0;padding:5px 0;border:0;background:transparent;color:#eef4f8;font:inherit;font-size:.88rem;font-weight:700;line-height:1.3;text-transform:none;cursor:pointer}
 .movie-page-hero-journal-add-watch::before,.movie-page-hero-journal-add-note::before{content:"+";margin-right:6px}
 .movie-page-hero-journal-add-watch:hover,.movie-page-hero-journal-add-note:hover,.movie-page-hero-journal-add-watch:focus,.movie-page-hero-journal-add-note:focus{color:#F4C15A;outline:none}
-/* Alternate: open date → Add note under it; open note → Add watch under it. */
-.movie-page-hero-journal.is-inplace-watch .movie-page-hero-journal-add-watch{display:none!important}
-.movie-page-hero-journal.is-inplace-note .movie-page-hero-journal-add-note{display:none!important}
-.movie-page-hero-journal.is-inplace-with-note .movie-page-hero-journal-add-note,
-.movie-page-hero-journal.is-inplace-with-note .movie-page-hero-journal-add-watch{display:none!important}
+.movie-page-hero-journal-add-watch:disabled,.movie-page-hero-journal-add-note:disabled,
+.movie-page-hero-journal-add-watch[aria-disabled="true"],.movie-page-hero-journal-add-note[aria-disabled="true"]{opacity:.35;cursor:default;pointer-events:none;color:#9aa8b3}
+.movie-page-hero-journal-add-watch:disabled:hover,.movie-page-hero-journal-add-note:disabled:hover,
+.movie-page-hero-journal-add-watch[aria-disabled="true"]:hover,.movie-page-hero-journal-add-note[aria-disabled="true"]:hover{color:#9aa8b3}
+/* Alternate resting order: after a watch date, Add note is next; after a note, Add watch. */
+.movie-page-hero-journal:has(.journal-viewings-list > .journal-viewing:last-child:not(.journal-viewing--note)) .movie-page-hero-journal-add-note{order:-1}
+.movie-page-hero-journal:has(.journal-viewings-list > .journal-viewing--note:last-child) .movie-page-hero-journal-add-watch{order:-1}
 .movie-page-hero-journal .abh-library-viewing-add,.movie-page-hero-journal .abh-library-note-add{color:#eef4f8}
 .movie-page-hero-journal .abh-library-viewing-add:hover,.movie-page-hero-journal .abh-library-note-add:hover,.movie-page-hero-journal .abh-library-viewing-add:focus,.movie-page-hero-journal .abh-library-note-add:focus{color:#F4C15A}
 .movie-page-hero-journal-editor{margin-top:10px}

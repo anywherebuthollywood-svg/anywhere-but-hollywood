@@ -463,6 +463,32 @@ function abh_library_note_comment_exists( $post_id, $text ) {
 }
 }
 
+if ( ! function_exists( 'abh_library_note_comment_li_html' ) ) {
+/**
+ * One approved comment as a movie-page list item, for live insert after save.
+ *
+ * @param int|WP_Comment $comment Comment ID or object.
+ * @return string
+ */
+function abh_library_note_comment_li_html( $comment ) {
+	$comment = get_comment( $comment );
+	if ( ! $comment || '1' !== (string) $comment->comment_approved ) {
+		return '';
+	}
+	ob_start();
+	wp_list_comments(
+		array(
+			'style'       => 'ol',
+			'short_ping'  => true,
+			'avatar_size' => 55,
+			'echo'        => true,
+		),
+		array( $comment )
+	);
+	return trim( (string) ob_get_clean() );
+}
+}
+
 if ( ! function_exists( 'abh_library_note_comment_post' ) ) {
 /**
  * Post one note as a comment on its movie.
@@ -474,7 +500,7 @@ if ( ! function_exists( 'abh_library_note_comment_post' ) ) {
  * @param string $tmdb  Movie TMDB id.
  * @param string $text  Note text.
  * @param int    $index Row index in the submitted notes, for the client.
- * @return array{index:int,status:string,comment_id:int,url:string,message:string}
+ * @return array{index:int,status:string,comment_id:int,url:string,message:string,html:string}
  */
 function abh_library_note_comment_post( $tmdb, $text, $index ) {
 	$row = array(
@@ -483,6 +509,7 @@ function abh_library_note_comment_post( $tmdb, $text, $index ) {
 		'comment_id' => 0,
 		'url'        => '',
 		'message'    => '',
+		'html'       => '',
 	);
 	$post_id = function_exists( 'abh_movie_post_id_from_tmdb' ) ? (int) abh_movie_post_id_from_tmdb( $tmdb ) : 0;
 	if ( ! $post_id ) {
@@ -503,6 +530,9 @@ function abh_library_note_comment_post( $tmdb, $text, $index ) {
 		// list yet, so linking to it would land on a thread without it.
 		$row['url']     = $approved ? (string) get_comment_link( $existing ) : '';
 		$row['message'] = $approved ? '' : 'It is awaiting moderation.';
+		$row['html']    = $approved && function_exists( 'abh_library_note_comment_li_html' )
+			? abh_library_note_comment_li_html( $existing )
+			: '';
 		return $row;
 	}
 	$user       = wp_get_current_user();
@@ -531,6 +561,9 @@ function abh_library_note_comment_post( $tmdb, $text, $index ) {
 	// one gets a link: pointing at it would land on a thread without it.
 	$row['url']     = $approved ? (string) get_comment_link( (int) $comment_id ) : '';
 	$row['message'] = $approved ? '' : 'It is awaiting moderation.';
+	$row['html']    = $approved && function_exists( 'abh_library_note_comment_li_html' )
+		? abh_library_note_comment_li_html( $comment )
+		: '';
 	return $row;
 }
 }
@@ -4123,6 +4156,9 @@ add_action(
 #abh-nextup-modal .abh-nextup-modal-full-msg{display:none;margin:8px 0 0;max-width:34rem;color:#e8eff4;font-size:.95rem;font-weight:600;line-height:1.45;text-align:center;}
 #abh-nextup-modal.is-queue-full .abh-nextup-modal-full-msg{display:block;white-space:pre-line;}
 #abh-nextup-modal.is-queue-full .abh-nextup-modal-count{display:none;}
+#abh-nextup-modal.is-queue-full .abh-nextup-putback .abh-nextup-return{position:relative;z-index:2;padding:4px 8px;border-radius:8px;color:#F4C15A;box-shadow:inset 0 0 0 1px rgba(244,193,90,.92),inset 0 0 10px rgba(244,193,90,.28),0 0 10px rgba(244,193,90,.22);animation:abh-nextup-queue-glow 1.7s ease-in-out infinite alternate;}
+@keyframes abh-nextup-queue-glow{from{box-shadow:inset 0 0 0 1px rgba(244,193,90,.7),inset 0 0 8px rgba(244,193,90,.18),0 0 6px rgba(244,193,90,.14)}to{box-shadow:inset 0 0 0 1px #F4C15A,inset 0 0 14px rgba(244,193,90,.4),0 0 12px rgba(244,193,90,.28)}}
+@media (prefers-reduced-motion:reduce){#abh-nextup-modal.is-queue-full .abh-nextup-putback .abh-nextup-return{animation:none}}
 #abh-queue-full .abh-queue-full-copy{white-space:pre-line;}
 </style>
 <div id="abh-queue-full" class="abh-confirm" hidden>
@@ -4163,9 +4199,17 @@ document.addEventListener("DOMContentLoaded", function () {
     if (!el) return "";
     if (typeof el === "string") return cleanFilmTitle(el);
     if (!el.closest) return cleanFilmTitle(el.textContent || el.getAttribute && el.getAttribute("aria-label") || "");
-    var root = el.closest(".movie-tile, .abh-taste-tile, .abh-shelf-pick, .abh-shelf-box, .movie-page-hero, article.type-movie, .type-movie");
-    var node = root && root.querySelector(".abh-taste-name, .abh-shelf-name, .abh-library-tile-title a, .abh-library-tile-title, .entry-title, h1.entry-title, .movie-page-title");
+    // Featured writeups keep the title beside the hover wrap, not inside it.
+    var root = el.closest(".movie-tile, .abh-taste-tile, .abh-shelf-pick, .abh-shelf-box, .abh-front-writeup, .abh-home-recent-cell, .movie-page-hero, article.type-movie, .type-movie");
+    if (!root) {
+      var mediaWrap = el.closest(".abh-front-writeup-media-wrap");
+      if (mediaWrap) root = mediaWrap.closest(".abh-front-writeup") || mediaWrap.parentElement;
+    }
+    var node = root && root.querySelector(".abh-taste-name, .abh-shelf-name, .abh-library-tile-title a, .abh-library-tile-title, .entry-title a, .entry-title, h1.entry-title, .movie-page-title");
     if (node) return cleanFilmTitle(node.textContent || "");
+    if (root && (root.getAttribute("aria-label") || root.getAttribute("title"))) {
+      return cleanFilmTitle(root.getAttribute("aria-label") || root.getAttribute("title") || "");
+    }
     var labeled = el.getAttribute && (el.getAttribute("aria-label") || el.getAttribute("title") || "");
     if (labeled) return cleanFilmTitle(labeled.replace(/^(Add to Next Up|Next Up|Saw it|Someday)\s*/i, ""));
     var pageTitle = document.querySelector(".movie-page-hero .entry-title, article.type-movie .entry-title, h1.entry-title");
@@ -4318,6 +4362,7 @@ document.addEventListener("DOMContentLoaded", function () {
 
   window.abhClearQueueFullPending = clearQueuePending;
 
+  window.abhFilmTitleNear = filmTitleNear;
   window.abhOpenQueueFull = function (items, tmdb, onSaved, extras) {
     extras = extras && typeof extras === "object" ? Object.assign({}, extras) : {};
     var title = cleanFilmTitle(extras.title || "");
@@ -5627,6 +5672,41 @@ document.addEventListener("DOMContentLoaded", function () {
     box.hidden = false;
   }
 
+  // Movie page keeps the journal open after a public-comment save, so paint the
+  // new comment(s) into #comments without waiting for a full refresh.
+  function paintPostedComments(rows) {
+    if (!document.body.classList.contains("single-movie") || !rows || !rows.length) return;
+    var bits = [];
+    rows.forEach(function (row) {
+      if (!row || !row.html) return;
+      if (row.status !== "posted" && row.status !== "already") return;
+      if (row.comment_id && document.getElementById("comment-" + row.comment_id)) return;
+      bits.push(row.html);
+    });
+    if (!bits.length) return;
+    var area = document.querySelector("#comments.comments-area");
+    if (!area) return;
+    var list = area.querySelector("ol.comment-list");
+    if (!list) {
+      var discuss = area.querySelector(".abh-catalog-discuss");
+      if (discuss && discuss.parentNode) discuss.parentNode.removeChild(discuss);
+      if (!area.querySelector(".comments-title")) {
+        var title = document.createElement("h2");
+        title.className = "comments-title";
+        title.textContent = "Discussion";
+        var composerSeed = area.querySelector(".abh-comment-composer-row");
+        if (composerSeed) area.insertBefore(title, composerSeed);
+        else area.insertBefore(title, area.firstChild);
+      }
+      list = document.createElement("ol");
+      list.className = "comment-list";
+      var composer = area.querySelector(".abh-comment-composer-row");
+      if (composer) area.insertBefore(list, composer);
+      else area.appendChild(list);
+    }
+    list.insertAdjacentHTML("beforeend", bits.join(""));
+  }
+
   // A note that is now a comment has done its job, so its opt-in clears. A note
   // that failed keeps its tick, so saving again is all it takes to retry.
   function clearPostedNoteRows(form, rows) {
@@ -6195,6 +6275,23 @@ document.addEventListener("DOMContentLoaded", function () {
     wrap.insertBefore(form, editor);
     form.insertBefore(view, form.firstChild);
   }
+  function syncJournalStartButtons() {
+    var wrap = movieJournalRoot();
+    if (!wrap) return;
+    var addWatch = wrap.querySelector(".movie-page-hero-journal-add-watch");
+    var addNote = wrap.querySelector(".movie-page-hero-journal-add-note");
+    // One form at a time: disable the Add that matches the open kind.
+    var watchOpen = wrap.classList.contains("is-inplace-watch");
+    var noteOpen = wrap.classList.contains("is-inplace-note");
+    if (addWatch) {
+      addWatch.disabled = !!watchOpen;
+      addWatch.setAttribute("aria-disabled", watchOpen ? "true" : "false");
+    }
+    if (addNote) {
+      addNote.disabled = !!noteOpen;
+      addNote.setAttribute("aria-disabled", noteOpen ? "true" : "false");
+    }
+  }
   function setMovieJournalInplace(on, kind) {
     var wrap = movieJournalRoot();
     if (!wrap) return;
@@ -6220,6 +6317,7 @@ document.addEventListener("DOMContentLoaded", function () {
     if (editor) editor.hidden = true;
     if (cancelBtn) cancelBtn.hidden = true;
     if (start) start.hidden = false;
+    syncJournalStartButtons();
   }
   function snapshotJournalForm(form) {
     var list = journalLogList(form);
@@ -6395,6 +6493,7 @@ document.addEventListener("DOMContentLoaded", function () {
     inplaceState.noteRow = null;
     var wrap = movieJournalRoot();
     if (wrap) wrap.classList.remove("is-inplace-with-note");
+    syncJournalStartButtons();
     var form = journalSheetForm();
     if (form) syncAddNoteButton(form);
   }
@@ -6432,6 +6531,7 @@ document.addEventListener("DOMContentLoaded", function () {
       wrap.classList.remove("is-inplace-watch");
       wrap.classList.add("is-inplace-note");
     }
+    syncJournalStartButtons();
     if (form) {
       reindexViewings(form);
       syncAddViewingButton(form);
@@ -6559,23 +6659,12 @@ document.addEventListener("DOMContentLoaded", function () {
     hideCardDisplay(card);
     card.classList.add("is-inplace");
     card.appendChild(row);
-    var noteRow = null;
-    if (opts.withNote) {
-      noteRow = addNoteRow(form, "");
-      if (noteRow) noteRow.setAttribute("data-inplace-row", id);
-    }
     var wrapInplace = movieJournalRoot();
-    if (wrapInplace) wrapInplace.classList.toggle("is-inplace-with-note", !!noteRow);
+    if (wrapInplace) wrapInplace.classList.remove("is-inplace-with-note");
     var showRemove = card.getAttribute("data-inplace-draft") !== "1";
-    if (noteRow && kind === "watch") {
-      card.appendChild(makeInplaceActions("watch", showRemove));
-      card.appendChild(noteRow);
-      card.appendChild(makeInplaceActions("note", false));
-    } else {
-      card.appendChild(makeInplaceActions(kind, showRemove));
-      if (noteRow) card.appendChild(noteRow);
-    }
-    inplaceState = { kind: kind, row: row, card: card, slot: slot, snap: snap, noteRow: noteRow };
+    // Watch and note never share one inplace card — only one form open at a time.
+    card.appendChild(makeInplaceActions(kind, showRemove));
+    inplaceState = { kind: kind, row: row, card: card, slot: slot, snap: snap, noteRow: null };
     setMovieJournalInplace(true, kind);
     focusInplaceRow(row, kind);
     syncAddViewingButton(form);
@@ -6926,6 +7015,7 @@ document.addEventListener("DOMContentLoaded", function () {
           // link can live, so the page stays put until the member has read it.
           showNoteComments(journalForm, saved, comments);
           clearPostedNoteRows(journalForm, comments);
+          paintPostedComments(comments);
           if (comments.length && saved.journal_html) {
             applyMovieJournalView(saved.journal_html);
           }
@@ -6995,11 +7085,15 @@ document.addEventListener("DOMContentLoaded", function () {
     try {
       var arriveJournal = new URLSearchParams(window.location.search).get("journal") || "";
       if (arriveJournal === "watch" || arriveJournal === "1") {
-        // Next Up → movie page: open date/format only; note stays behind + Add note.
-        openJournalInplace("watch", { add: true });
+        // Next Up → movie page: gold glow on the journal panel, form stays closed.
         var wrapArrive = movieJournalRoot();
-        if (wrapArrive && wrapArrive.querySelector(".journal-viewing.is-inplace")) wrapArrive.classList.add("is-nextup-arrive");
-        if (wrapArrive && typeof wrapArrive.scrollIntoView === "function") wrapArrive.scrollIntoView({ block: "nearest" });
+        if (wrapArrive) {
+          wrapArrive.classList.add("is-nextup-arrive");
+          if (typeof wrapArrive.scrollIntoView === "function") wrapArrive.scrollIntoView({ block: "nearest" });
+          window.setTimeout(function () {
+            if (wrapArrive) wrapArrive.classList.remove("is-nextup-arrive");
+          }, 4500);
+        }
         if (window.history && history.replaceState) {
           var arriveUrl = new URL(window.location.href);
           arriveUrl.searchParams.delete("journal");
@@ -7180,38 +7274,18 @@ document.addEventListener("DOMContentLoaded", function () {
     var startWatch = e.target.closest(".movie-page-hero-journal-add-watch");
     if (startWatch) {
       e.preventDefault();
+      if (startWatch.disabled || startWatch.getAttribute("aria-disabled") === "true") return;
+      // One form at a time: drop an open note before opening watch.
+      if (inplaceState && inplaceState.kind === "note") cancelJournalInplace();
       openJournalInplace("watch", { add: true });
       return;
     }
     var startNote = e.target.closest(".movie-page-hero-journal-add-note");
     if (startNote) {
       e.preventDefault();
-      // Watch inplace already open: fold note in with its own Save/Cancel.
-      if (inplaceState && inplaceState.kind === "watch" && !inplaceState.noteRow) {
-        var watchForm = journalSheetForm();
-        var noteIntoWatch = addNoteRow(watchForm, "");
-        if (noteIntoWatch && inplaceState.card) {
-          var inplaceId = inplaceState.row ? (inplaceState.row.getAttribute("data-inplace-row") || "") : "";
-          if (inplaceId) noteIntoWatch.setAttribute("data-inplace-row", inplaceId);
-          var watchActions = inplaceState.card.querySelector(".abh-library-inplace-actions");
-          if (watchActions) {
-            watchActions.setAttribute("data-inplace-for", "watch");
-            if (watchActions.nextSibling) inplaceState.card.insertBefore(noteIntoWatch, watchActions.nextSibling);
-            else inplaceState.card.appendChild(noteIntoWatch);
-          } else {
-            inplaceState.card.appendChild(noteIntoWatch);
-          }
-          var noteActions = makeInplaceActions("note");
-          if (noteIntoWatch.nextSibling) inplaceState.card.insertBefore(noteActions, noteIntoWatch.nextSibling);
-          else inplaceState.card.appendChild(noteActions);
-          inplaceState.noteRow = noteIntoWatch;
-          var wrapNote = movieJournalRoot();
-          if (wrapNote) wrapNote.classList.add("is-inplace-with-note");
-          var noteArea = noteIntoWatch.querySelector(".abh-library-note-input");
-          if (noteArea && typeof noteArea.focus === "function") noteArea.focus();
-        }
-        return;
-      }
+      if (startNote.disabled || startNote.getAttribute("aria-disabled") === "true") return;
+      // One form at a time: drop an open watch before opening note.
+      if (inplaceState && inplaceState.kind === "watch") cancelJournalInplace();
       openJournalInplace("note", { add: true });
       return;
     }
