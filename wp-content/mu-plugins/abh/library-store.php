@@ -503,6 +503,176 @@ function abh_library_queue_count( $user_id ) {
 	return isset( $data['total'] ) ? (int) $data['total'] : 0;
 }
 
+if ( ! defined( 'ABH_LIBRARY_PICKS_QUEUE_META' ) ) {
+	define( 'ABH_LIBRARY_PICKS_QUEUE_META', 'abh_library_picks_queue' );
+}
+
+/**
+ * TMDB ids currently queued from Picks (durable put-back marker).
+ *
+ * @param int $user_id
+ * @return array<string,bool>
+ */
+function abh_library_picks_queue_map( $user_id ) {
+	$user_id = (int) $user_id;
+	if ( $user_id < 1 ) {
+		return array();
+	}
+	$raw = get_user_meta( $user_id, ABH_LIBRARY_PICKS_QUEUE_META, true );
+	$out = array();
+	foreach ( (array) $raw as $tmdb ) {
+		$tmdb = function_exists( 'abh_normalize_tmdb_id' ) ? abh_normalize_tmdb_id( $tmdb ) : preg_replace( '/[^0-9]/', '', (string) $tmdb );
+		if ( $tmdb !== '' ) {
+			$out[ $tmdb ] = true;
+		}
+	}
+	return $out;
+}
+
+/**
+ * @param int    $user_id
+ * @param string $tmdb
+ */
+function abh_library_remember_picks_queue( $user_id, $tmdb ) {
+	$user_id = (int) $user_id;
+	$tmdb    = function_exists( 'abh_normalize_tmdb_id' ) ? abh_normalize_tmdb_id( $tmdb ) : preg_replace( '/[^0-9]/', '', (string) $tmdb );
+	if ( $user_id < 1 || $tmdb === '' ) {
+		return;
+	}
+	$map         = abh_library_picks_queue_map( $user_id );
+	$map[ $tmdb ] = true;
+	update_user_meta( $user_id, ABH_LIBRARY_PICKS_QUEUE_META, array_keys( $map ) );
+}
+
+/**
+ * @param int    $user_id
+ * @param string $tmdb
+ * @return bool True when this queue row was from Picks.
+ */
+function abh_library_consume_picks_queue( $user_id, $tmdb ) {
+	$user_id = (int) $user_id;
+	$tmdb    = function_exists( 'abh_normalize_tmdb_id' ) ? abh_normalize_tmdb_id( $tmdb ) : preg_replace( '/[^0-9]/', '', (string) $tmdb );
+	if ( $user_id < 1 || $tmdb === '' ) {
+		return false;
+	}
+	$map = abh_library_picks_queue_map( $user_id );
+	if ( empty( $map[ $tmdb ] ) ) {
+		return false;
+	}
+	unset( $map[ $tmdb ] );
+	if ( $map ) {
+		update_user_meta( $user_id, ABH_LIBRARY_PICKS_QUEUE_META, array_keys( $map ) );
+	} else {
+		delete_user_meta( $user_id, ABH_LIBRARY_PICKS_QUEUE_META );
+	}
+	return true;
+}
+
+/**
+ * @param int    $user_id
+ * @param string $tmdb
+ * @return bool
+ */
+function abh_library_picks_queue_has( $user_id, $tmdb ) {
+	$map  = abh_library_picks_queue_map( $user_id );
+	$tmdb = function_exists( 'abh_normalize_tmdb_id' ) ? abh_normalize_tmdb_id( $tmdb ) : preg_replace( '/[^0-9]/', '', (string) $tmdb );
+	return $tmdb !== '' && ! empty( $map[ $tmdb ] );
+}
+
+/**
+ * Fresh Picks→queue still on the taste undo stack.
+ *
+ * @param int    $user_id
+ * @param string $tmdb
+ * @return bool
+ */
+function abh_library_picks_queue_from_undo( $user_id, $tmdb ) {
+	$user_id = (int) $user_id;
+	$tmdb    = function_exists( 'abh_normalize_tmdb_id' ) ? abh_normalize_tmdb_id( $tmdb ) : preg_replace( '/[^0-9]/', '', (string) $tmdb );
+	if ( $user_id < 1 || $tmdb === '' || ! function_exists( 'abh_taste_undo_stack' ) ) {
+		return false;
+	}
+	foreach ( (array) abh_taste_undo_stack( $user_id ) as $entry ) {
+		if ( ! is_array( $entry ) || ( isset( $entry['kind'] ) ? (string) $entry['kind'] : '' ) !== 'queue' ) {
+			continue;
+		}
+		$lib = isset( $entry['library'] ) && is_array( $entry['library'] ) ? $entry['library'] : array();
+		if ( ! empty( $lib['existed'] ) ) {
+			continue;
+		}
+		$entry_tmdb = isset( $entry['tmdb'] ) ? (string) $entry['tmdb'] : '';
+		$entry_tmdb = function_exists( 'abh_normalize_tmdb_id' ) ? abh_normalize_tmdb_id( $entry_tmdb ) : preg_replace( '/[^0-9]/', '', $entry_tmdb );
+		if ( $entry_tmdb === $tmdb ) {
+			return true;
+		}
+	}
+	return false;
+}
+
+/**
+ * One-shot: Featured/movie Next Up used to force watched=0, so Remove created
+ * a Someday row. Rows born as queue-only (created≈updated, empty journal)
+ * become never-marked (NULL) again — Remove leaves the library with no status.
+ *
+ * @param int $user_id
+ */
+function abh_library_heal_ephemeral_queue_once( $user_id ) {
+	global $wpdb;
+	$user_id = (int) $user_id;
+	if ( $user_id < 1 || ! abh_library_table_ready() || ! function_exists( 'abh_library_save' ) ) {
+		return;
+	}
+	if ( get_user_meta( $user_id, 'abh_healed_ephemeral_queue', true ) ) {
+		return;
+	}
+	// Prior NULL→0 heal may have bumped updated_at; widen for those users.
+	$widen = (bool) get_user_meta( $user_id, 'abh_healed_movie_queue_null', true );
+	$rows  = $wpdb->get_results(
+		$wpdb->prepare(
+			'SELECT id, tmdb_id, notes, rating, loved, created_at, updated_at FROM ' . abh_library_table()
+			. ' WHERE user_id = %d AND queued = 1 AND watched = 0',
+			$user_id
+		),
+		ARRAY_A
+	);
+	foreach ( (array) $rows as $row ) {
+		$tmdb = isset( $row['tmdb_id'] ) ? (string) $row['tmdb_id'] : '';
+		$tmdb = function_exists( 'abh_normalize_tmdb_id' ) ? abh_normalize_tmdb_id( $tmdb ) : preg_replace( '/[^0-9]/', '', $tmdb );
+		if ( $tmdb === '' ) {
+			continue;
+		}
+		// Keep true Someday→queue and Picks→queue (remember / undo).
+		if ( abh_library_picks_queue_has( $user_id, $tmdb ) || abh_library_picks_queue_from_undo( $user_id, $tmdb ) ) {
+			continue;
+		}
+		if ( ! empty( $row['loved'] ) || ( isset( $row['rating'] ) && $row['rating'] !== null && $row['rating'] !== '' ) ) {
+			continue;
+		}
+		if ( trim( (string) ( isset( $row['notes'] ) ? $row['notes'] : '' ) ) !== '' ) {
+			continue;
+		}
+		if ( function_exists( 'abh_library_viewings_for_row' ) && abh_library_viewings_for_row( (int) $row['id'] ) ) {
+			continue;
+		}
+		$created = isset( $row['created_at'] ) ? strtotime( (string) $row['created_at'] ) : 0;
+		$updated = isset( $row['updated_at'] ) ? strtotime( (string) $row['updated_at'] ) : 0;
+		// Born as a queue row, not an older Someday row later queued.
+		if ( ! $widen && ( $created < 1 || $updated < 1 || abs( $updated - $created ) > 2 ) ) {
+			continue;
+		}
+		abh_library_save(
+			$user_id,
+			array(
+				'tmdb_id' => $tmdb,
+				'watched' => null,
+				'queued'  => 1,
+			)
+		);
+	}
+	update_user_meta( $user_id, 'abh_healed_ephemeral_queue', 1 );
+	delete_user_meta( $user_id, 'abh_healed_movie_queue_null' );
+}
+
 /**
  * Picks→Next Up used to force watched=0 (Someday put-back). Heal queued rows
  * that the taste undo stack still records as a fresh queue from Picks.
@@ -552,35 +722,145 @@ function abh_library_heal_picks_queue_origin( $user_id ) {
 				'queued'  => 1,
 			)
 		);
+		abh_library_remember_picks_queue( $user_id, $tmdb );
+	}
+}
+
+if ( ! defined( 'ABH_LIBRARY_QUEUE_ORIGIN_META' ) ) {
+	define( 'ABH_LIBRARY_QUEUE_ORIGIN_META', 'abh_library_queue_origin' );
+}
+
+/**
+ * @param int $user_id
+ * @return array<string,string> tmdb => origin
+ */
+function abh_library_queue_origin_map( $user_id ) {
+	$user_id = (int) $user_id;
+	if ( $user_id < 1 ) {
+		return array();
+	}
+	$raw = get_user_meta( $user_id, ABH_LIBRARY_QUEUE_ORIGIN_META, true );
+	$out = array();
+	if ( ! is_array( $raw ) ) {
+		return $out;
+	}
+	foreach ( $raw as $tmdb => $origin ) {
+		$tmdb = function_exists( 'abh_normalize_tmdb_id' ) ? abh_normalize_tmdb_id( $tmdb ) : preg_replace( '/[^0-9]/', '', (string) $tmdb );
+		$origin = sanitize_key( (string) $origin );
+		if ( $tmdb !== '' && $origin !== '' ) {
+			$out[ $tmdb ] = $origin;
+		}
+	}
+	return $out;
+}
+
+/**
+ * @param int    $user_id
+ * @param string $tmdb
+ * @param string $origin picks|featured|catalog|someday|watched
+ */
+function abh_library_remember_queue_origin( $user_id, $tmdb, $origin ) {
+	$user_id = (int) $user_id;
+	$tmdb    = function_exists( 'abh_normalize_tmdb_id' ) ? abh_normalize_tmdb_id( $tmdb ) : preg_replace( '/[^0-9]/', '', (string) $tmdb );
+	$origin  = sanitize_key( (string) $origin );
+	if ( $user_id < 1 || $tmdb === '' || $origin === '' ) {
+		return;
+	}
+	$map           = abh_library_queue_origin_map( $user_id );
+	$map[ $tmdb ]  = $origin;
+	update_user_meta( $user_id, ABH_LIBRARY_QUEUE_ORIGIN_META, $map );
+	if ( $origin === 'picks' && function_exists( 'abh_library_remember_picks_queue' ) ) {
+		abh_library_remember_picks_queue( $user_id, $tmdb );
 	}
 }
 
 /**
- * Where a Next Up film goes when put back (queue-full, unqueue, Return link).
- *
- * watched rewatch → Watched; marked unwatched → Someday Stack; never marked
- * (watched NULL) → leave the library and restore as the front Pick.
+ * @param int    $user_id
+ * @param string $tmdb
+ * @return string
+ */
+function abh_library_queue_origin_get( $user_id, $tmdb ) {
+	$map  = abh_library_queue_origin_map( $user_id );
+	$tmdb = function_exists( 'abh_normalize_tmdb_id' ) ? abh_normalize_tmdb_id( $tmdb ) : preg_replace( '/[^0-9]/', '', (string) $tmdb );
+	return ( $tmdb !== '' && ! empty( $map[ $tmdb ] ) ) ? (string) $map[ $tmdb ] : '';
+}
+
+/**
+ * @param int    $user_id
+ * @param string $tmdb
+ */
+function abh_library_forget_queue_origin( $user_id, $tmdb ) {
+	$user_id = (int) $user_id;
+	$tmdb    = function_exists( 'abh_normalize_tmdb_id' ) ? abh_normalize_tmdb_id( $tmdb ) : preg_replace( '/[^0-9]/', '', (string) $tmdb );
+	if ( $user_id < 1 || $tmdb === '' ) {
+		return;
+	}
+	$map = abh_library_queue_origin_map( $user_id );
+	if ( ! isset( $map[ $tmdb ] ) ) {
+		abh_library_consume_picks_queue( $user_id, $tmdb );
+		return;
+	}
+	unset( $map[ $tmdb ] );
+	if ( $map ) {
+		update_user_meta( $user_id, ABH_LIBRARY_QUEUE_ORIGIN_META, $map );
+	} else {
+		delete_user_meta( $user_id, ABH_LIBRARY_QUEUE_ORIGIN_META );
+	}
+	abh_library_consume_picks_queue( $user_id, $tmdb );
+}
+
+/**
+ * Where a Next Up film came from / goes when removed.
  *
  * @param array<string,mixed> $row Library row.
- * @return array{put_back:string,put_back_label:string}
+ * @return array{put_back:string,put_back_label:string,origin_label:string,confirm:string}
  */
 function abh_library_put_back_meta( $row ) {
+	$user_id = isset( $row['user_id'] ) ? (int) $row['user_id'] : 0;
+	$tmdb    = isset( $row['tmdb_id'] ) ? (string) $row['tmdb_id'] : '';
 	$watched = function_exists( 'abh_library_row_watched' ) ? abh_library_row_watched( $row ) : ( ! empty( $row['watched'] ) ? 1 : 0 );
-	if ( $watched === 1 ) {
+	$origin  = ( $user_id > 0 && $tmdb !== '' ) ? abh_library_queue_origin_get( $user_id, $tmdb ) : '';
+	if ( $origin === '' && $user_id > 0 && $tmdb !== '' && ( abh_library_picks_queue_has( $user_id, $tmdb ) || abh_library_picks_queue_from_undo( $user_id, $tmdb ) ) ) {
+		$origin = 'picks';
+	}
+	if ( $watched === 1 || $origin === 'watched' ) {
 		return array(
 			'put_back'       => 'watched',
 			'put_back_label' => 'Saw it',
+			'origin_label'   => 'From <em>Saw it</em>',
+			'confirm'        => 'Remove from <em>Next up</em>?',
 		);
 	}
-	if ( $watched === 0 ) {
+	if ( $watched === 0 || $origin === 'someday' ) {
 		return array(
 			'put_back'       => 'someday',
 			'put_back_label' => 'Someday Stack',
+			'origin_label'   => 'From <em>Someday Stack</em>',
+			'confirm'        => 'Return to <em>Someday Stack</em>?',
 		);
 	}
+	if ( $origin === 'picks' ) {
+		return array(
+			'put_back'       => 'picks',
+			'put_back_label' => 'Picks',
+			'origin_label'   => 'From <em>Picks for you</em>',
+			'confirm'        => 'Return to <em>Picks</em>?',
+		);
+	}
+	if ( $origin === 'featured' ) {
+		return array(
+			'put_back'       => 'featured',
+			'put_back_label' => 'Featured',
+			'origin_label'   => 'From <em>Featured</em>',
+			'confirm'        => 'Remove from <em>Next up</em>?',
+		);
+	}
+	// Catalog / search / suggestions (and legacy never-marked rows).
 	return array(
-		'put_back'       => 'picks',
-		'put_back_label' => 'Picks',
+		'put_back'       => 'catalog',
+		'put_back_label' => 'Someday Stack',
+		'origin_label'   => 'From the <em>catalog</em>',
+		'confirm'        => 'Add to <em>Someday Stack</em>?',
 	);
 }
 
@@ -590,6 +870,7 @@ function abh_library_queue_items( $user_id, $limit = 0 ) {
 	if ( $user_id < 1 || ! function_exists( 'abh_library_query' ) ) {
 		return array();
 	}
+	abh_library_heal_ephemeral_queue_once( $user_id );
 	abh_library_heal_picks_queue_origin( $user_id );
 	$data  = abh_library_query(
 		array(
@@ -613,6 +894,8 @@ function abh_library_queue_items( $user_id, $limit = 0 ) {
 			'label'          => $year !== '' ? $title . ' (' . $year . ')' : $title,
 			'put_back'       => $meta['put_back'],
 			'put_back_label' => $meta['put_back_label'],
+			'origin_label'   => $meta['origin_label'],
+			'confirm'        => $meta['confirm'],
 		);
 	}
 	return $out;
@@ -1672,28 +1955,40 @@ function abh_library_unqueue( $id, $user_id = 0 ) {
 	if ( ! $row ) {
 		return new WP_Error( 'abh_not_found', 'Not found.' );
 	}
-	$watched = abh_library_row_watched( $row );
-	if ( $watched === null ) {
-		// Never-marked queue row: leave the library and land as the front Pick.
-		$owner   = $user_id ? (int) $user_id : (int) $row['user_id'];
-		$deleted = abh_library_delete_row( (int) $row['id'], $user_id );
+	$owner = $user_id ? (int) $user_id : (int) $row['user_id'];
+	$tmdb  = isset( $row['tmdb_id'] ) ? (string) $row['tmdb_id'] : '';
+	$meta  = abh_library_put_back_meta( $row );
+	$dest  = isset( $meta['put_back'] ) ? (string) $meta['put_back'] : '';
+	abh_library_forget_queue_origin( $owner, $tmdb );
+	if ( $dest === 'catalog' ) {
+		return abh_library_save(
+			$owner,
+			array(
+				'tmdb_id' => $tmdb,
+				'watched' => 0,
+				'queued'  => 0,
+			)
+		);
+	}
+	if ( $dest === 'picks' || $dest === 'featured' ) {
+		$deleted = abh_library_delete_row( (int) $row['id'], $owner );
 		if ( is_wp_error( $deleted ) ) {
 			return $deleted;
 		}
 		$restore = null;
-		if ( function_exists( 'abh_shelf_picks_return_from_row' ) ) {
+		if ( $dest === 'picks' && function_exists( 'abh_shelf_picks_return_from_row' ) ) {
 			$restore = abh_shelf_picks_return_from_row( $owner, $row );
 		}
 		return array(
 			'deleted'       => true,
-			'put_back'      => 'picks',
+			'put_back'      => $dest,
 			'picks_restore' => $restore,
 		);
 	}
 	return abh_library_save(
-		(int) $row['user_id'],
+		$owner,
 		array(
-			'tmdb_id' => $row['tmdb_id'],
+			'tmdb_id' => $tmdb,
 			'queued'  => 0,
 		)
 	);
@@ -1888,6 +2183,8 @@ function abh_library_item_payload( $row ) {
 		'created_at' => isset( $row['created_at'] ) ? (string) $row['created_at'] : '',
 		'put_back'       => $put_back['put_back'],
 		'put_back_label' => $put_back['put_back_label'],
+		'origin_label'   => $put_back['origin_label'],
+		'confirm'        => $put_back['confirm'],
 	);
 }
 

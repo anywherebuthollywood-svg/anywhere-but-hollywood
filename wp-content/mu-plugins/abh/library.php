@@ -7513,6 +7513,10 @@ add_action(
         // Watch no longer forces leave-queue; only Put back / explicit unqueue.
         return true;
       }
+      // Queue-only leave: no shelf move — put-back keeps Picks / Someday / Saw it.
+      if (from.queued && !to.queued && !!to.watched === !!from.watched) {
+        return window.confirm("Remove from Next up?");
+      }
       if (from.watched && !to.watched && !to.queued) {
         return window.abhConfirmWatchedToSomeday();
       }
@@ -7779,7 +7783,13 @@ add_action(
             q.set("queued", queue.getAttribute("data-queued") || "0");
           }
           // Stay on Saw it when queueing a watched film (rewatch).
-          if (!leaveQ && toQ.watched) q.set("watched", "1");
+          if (!leaveQ && toQ.watched) {
+            q.set("watched", "1");
+            q.set("queue_origin", "watched");
+          } else if (!leaveQ) {
+            q.set("watched", "0");
+            q.set("queue_origin", "someday");
+          }
           // On Saw it, keep the tile in place — only refresh icons.
           if (onSawPage && !leaveQ) {
             fetch(ajax, {
@@ -7797,9 +7807,12 @@ add_action(
                 if (window.abhClearIconBusy) window.abhClearIconBusy(queue);
                 else queue.disabled = false;
                 if (window.abhOpenQueueFull) {
+                  var qPending = { from: queue };
+                  if (q.get("queue_origin")) qPending.queue_origin = q.get("queue_origin");
+                  if (q.get("watched") != null) qPending.watched = q.get("watched");
                   window.abhOpenQueueFull(data.data.items || [], queue.getAttribute("data-tmdb") || "", function () {
                     window.location.reload();
-                  }, { from: queue });
+                  }, qPending);
                 }
                 return;
               }
@@ -8298,7 +8311,13 @@ add_action(
         } else if (hoverBtn.hasAttribute("data-queued")) {
           hoverBody.set("queued", hoverBtn.getAttribute("data-queued") || "0");
         }
-        if (!leaveQ && toQ.watched) hoverBody.set("watched", "1");
+        if (!leaveQ && toQ.watched) {
+          hoverBody.set("watched", "1");
+          hoverBody.set("queue_origin", "watched");
+        } else if (!leaveQ) {
+          hoverBody.set("watched", "0");
+          hoverBody.set("queue_origin", "someday");
+        }
       } else if (hoverBtn.classList.contains("abh-mystuff-remove")) {
         if (hoverBtn.getAttribute("data-confirm-delete") === "1" && !(hoverBtn.getAttribute("data-unwatch") === "1" ? window.abhConfirmWatchedToSomeday() : window.confirm("Remove this movie from your library?"))) return;
         hoverBody.set("action", "abh_remove_from_library");
@@ -8335,9 +8354,12 @@ add_action(
         if (data.data && data.data.queue_full) {
           hoverBtn.disabled = false;
           if (window.abhOpenQueueFull) {
+            var hoverPending = { from: hoverBtn };
+            if (hoverBody.get("queue_origin")) hoverPending.queue_origin = hoverBody.get("queue_origin");
+            if (hoverBody.get("watched") != null) hoverPending.watched = hoverBody.get("watched");
             window.abhOpenQueueFull(data.data.items || [], hoverBtn.getAttribute("data-tmdb") || "", function () {
               window.location.reload();
-            }, { from: hoverBtn });
+            }, hoverPending);
           }
           return;
         }

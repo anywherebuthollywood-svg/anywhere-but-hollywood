@@ -697,8 +697,12 @@ add_action(
 		if ( array_key_exists( 'queued', $_POST ) ) {
 			$save['queued'] = ! empty( $_POST['queued'] ) ? 1 : 0;
 		}
-		// Picks → Next Up: keep watched NULL so put-back restores Picks (not Someday).
-		$from_picks = isset( $_POST['from_picks'] ) && (string) wp_unslash( $_POST['from_picks'] ) === '1';
+		// Queue origin: picks / featured / catalog / someday / watched.
+		$from_picks    = isset( $_POST['from_picks'] ) && (string) wp_unslash( $_POST['from_picks'] ) === '1';
+		$queue_origin  = isset( $_POST['queue_origin'] ) ? sanitize_key( (string) wp_unslash( $_POST['queue_origin'] ) ) : '';
+		if ( $from_picks ) {
+			$queue_origin = 'picks';
+		}
 		if ( $from_picks && ! empty( $save['queued'] ) && ! $has_viewing_log ) {
 			$save['watched'] = null;
 		}
@@ -773,6 +777,29 @@ add_action(
 		if ( is_wp_error( $row ) ) {
 			error_log( 'abh_save_library: ' . $row->get_error_message() );
 			wp_send_json_error( array( 'message' => $row->get_error_message() ), 500 );
+		}
+		if ( ! empty( $save['queued'] ) && function_exists( 'abh_library_remember_queue_origin' ) ) {
+			$origin = $queue_origin;
+			if ( $origin === '' ) {
+				if ( array_key_exists( 'watched', $save ) && $save['watched'] === null ) {
+					$origin = 'catalog';
+				} elseif ( ! empty( $save['watched'] ) ) {
+					$origin = 'watched';
+				} elseif ( array_key_exists( 'watched', $save ) && (int) $save['watched'] === 0 ) {
+					$origin = 'someday';
+				} else {
+					$existing_origin = function_exists( 'abh_library_get_by_tmdb' ) ? abh_library_get_by_tmdb( $user_id, $tmdb ) : null;
+					if ( $existing_origin && function_exists( 'abh_library_row_watched' ) ) {
+						$was = abh_library_row_watched( $existing_origin );
+						$origin = $was === 1 ? 'watched' : ( $was === 0 ? 'someday' : 'catalog' );
+					} else {
+						$origin = 'catalog';
+					}
+				}
+			}
+			if ( in_array( $origin, array( 'picks', 'featured', 'catalog', 'someday', 'watched' ), true ) ) {
+				abh_library_remember_queue_origin( $user_id, $tmdb, $origin );
+			}
 		}
 		$want_shelf = isset( $_POST['return_shelf'] ) && (string) wp_unslash( $_POST['return_shelf'] ) === '1';
 		$want_entry = isset( $_POST['return_entry'] ) && (string) wp_unslash( $_POST['return_entry'] ) === '1';
@@ -4527,12 +4554,11 @@ body.single-movie .movie-page-columns,body.single-movie .movie-page-columns--fb-
 <div id="abh-leave-queue" class="abh-confirm" hidden>
   <div class="abh-confirm-card" role="dialog" aria-modal="true" aria-labelledby="abh-leave-queue-title">
     <button type="button" class="abh-confirm-close" aria-label="Close">&times;</button>
-    <h2 id="abh-leave-queue-title">Leave Next Up?</h2>
-    <p>Move this film to the Someday Stack, or tap Saw it.</p>
+    <h2 id="abh-leave-queue-title">Remove from Next up?</h2>
+    <p>This only leaves Next Up. Picks, Someday, and Saw it stay as they are.</p>
     <div class="abh-confirm-actions">
-      <button type="button" class="abh-pill-btn abh-leave-queue-someday"><?php echo abh_library_action_icon( 'bookmark' ); ?><span>Someday Stack</span></button>
-      <button type="button" class="abh-pill-btn abh-leave-queue-watched"><?php echo abh_library_action_icon( 'eye' ); ?><span>Saw it</span></button>
       <button type="button" class="abh-confirm-cancel">Cancel</button>
+      <button type="button" class="abh-confirm-ok abh-leave-queue-remove">Remove</button>
     </div>
   </div>
 </div>
@@ -4599,6 +4625,10 @@ document.addEventListener("DOMContentLoaded", function () {
     if (from.queued && !to.queued && to.watched) {
       // Watch no longer forces leave-queue; only Put back / explicit unqueue.
       return true;
+    }
+    // Queue-only leave: no shelf move — put-back keeps Picks / Someday / Saw it.
+    if (from.queued && !to.queued && !!to.watched === !!from.watched) {
+      return window.confirm("Remove from Next up?");
     }
     if (from.watched && !to.watched && !to.queued) {
       return window.abhConfirmWatchedToSomeday();
@@ -4687,16 +4717,15 @@ document.addEventListener("DOMContentLoaded", function () {
     leavePending = null;
   }
 
-  function leaveQueueSave(extra) {
+  function leaveQueueSave() {
     if (!leavePending) return;
     var body = new URLSearchParams();
-    body.set("action", "abh_library_mark_watch");
+    // Queue-only leave: omit watched so put-back restores Picks / keeps Someday or Saw it.
+    body.set("action", "abh_save_library");
     body.set("nonce", nonce);
     body.set("tmdb_id", leavePending.tmdb || "");
     body.set("entry_id", leavePending.entryId || "");
-    Object.keys(extra || {}).forEach(function (key) {
-      body.set(key, String(extra[key]));
-    });
+    body.set("queued", "0");
     fetch(ajax, {
       method: "POST",
       credentials: "same-origin",
@@ -4708,7 +4737,6 @@ document.addEventListener("DOMContentLoaded", function () {
         return;
       }
       closeLeaveQueue();
-      dropFromPicks(leavePending && leavePending.tmdb);
       if (typeof window.abhApplyLibrarySave === "function") {
         window.abhApplyLibrarySave(data.data, function () { window.location.reload(); });
       } else {
@@ -4734,14 +4762,9 @@ document.addEventListener("DOMContentLoaded", function () {
         closeLeaveQueue();
         return;
       }
-      if (e.target.closest(".abh-leave-queue-someday")) {
+      if (e.target.closest(".abh-leave-queue-remove") || e.target.closest("#abh-leave-queue .abh-confirm-ok")) {
         e.preventDefault();
-        leaveQueueSave({ watched: "0", queued: "0" });
-        return;
-      }
-      if (e.target.closest(".abh-leave-queue-watched")) {
-        e.preventDefault();
-        leaveQueueSave({ watched: "1", queued: "0" });
+        leaveQueueSave();
       }
     });
   }
@@ -5978,8 +6001,11 @@ document.addEventListener("DOMContentLoaded", function () {
   }
 
   function setMovieJournalShelf(journal, label, kind) {
-    if (!journal) return;
-    var box = journal.querySelector(".movie-page-hero-journal-shelf");
+    var place = moviePlaceRoot();
+    var host = place || journal;
+    if (!host) return;
+    var box = (place && place.querySelector(".movie-page-hero-journal-shelf"))
+      || (journal && journal.querySelector(".movie-page-hero-journal-shelf"));
     if (!box) return;
     var a = box.querySelector(".movie-page-hero-journal-shelf-link");
     if (!label) {
@@ -5991,8 +6017,8 @@ document.addEventListener("DOMContentLoaded", function () {
       return;
     }
     var href = kind === "watched"
-      ? (journal.getAttribute("data-watched-url") || "")
-      : (journal.getAttribute("data-someday-url") || "");
+      ? (host.getAttribute("data-watched-url") || (journal && journal.getAttribute("data-watched-url")) || "")
+      : (host.getAttribute("data-someday-url") || (journal && journal.getAttribute("data-someday-url")) || "");
     box.hidden = false;
     if (a) {
       a.textContent = label;
@@ -6021,39 +6047,13 @@ document.addEventListener("DOMContentLoaded", function () {
     var someday = !!(somedayBtn && somedayBtn.classList.contains("abh-icon-btn-active"));
     var loved = !!place.querySelector(".abh-heart-watched.abh-icon-btn-active");
     var watched = loved || !!place.querySelector(".movie-page-hero-journal-open.abh-icon-btn-active");
-    if (queued) setMovieJournalShelf(journal, "In Next Up", "someday");
-    else if (someday) setMovieJournalShelf(journal, "In Someday Stack", "someday");
+    if (watched && queued && loved) setMovieJournalShelf(journal, "Saw it, loved it, wanna see it again", "watched");
+    else if (watched && queued) setMovieJournalShelf(journal, "Saw it, wanna see it again", "watched");
+    else if (queued) setMovieJournalShelf(journal, "In Next Up", "someday");
+    else if (someday) setMovieJournalShelf(journal, "In my Someday Stack", "someday");
     else if (loved) setMovieJournalShelf(journal, "Saw it, loved it", "watched");
     else if (watched) setMovieJournalShelf(journal, "Saw it", "watched");
     else setMovieJournalShelf(journal, "", "");
-  }
-  // After a client-side Saw it / Loved it, Someday becomes the gold current-state
-  // icon (inactive). Remove-from-library is a separate text link under the icons.
-  function syncPlaceRemoveLink(place, onSomeday, eid) {
-    place = moviePlaceRoot() || place;
-    if (!place) return;
-    var link = place.querySelector(".movie-page-hero-journal-remove");
-    if (onSomeday && eid && eid !== "0") {
-      if (!link) {
-        link = document.createElement("button");
-        link.type = "button";
-        link.className = "movie-page-hero-journal-remove";
-        link.textContent = "Remove from library";
-        place.appendChild(link);
-      }
-      link.hidden = false;
-      link.disabled = false;
-      link.setAttribute("data-entry-id", eid);
-      link.setAttribute("data-someday", "1");
-      link.setAttribute("data-confirm-delete", "1");
-      return;
-    }
-    if (link) {
-      link.hidden = true;
-      link.removeAttribute("data-entry-id");
-      link.removeAttribute("data-someday");
-      link.removeAttribute("data-confirm-delete");
-    }
   }
   function syncPlaceSomedayButton(place, onSomeday) {
     place = moviePlaceRoot() || place;
@@ -6070,22 +6070,29 @@ document.addEventListener("DOMContentLoaded", function () {
       btn.disabled = false;
       btn.removeAttribute("aria-disabled");
     }
+    var tip = btn.querySelector(".abh-icon-tip");
     if (onSomeday) {
       btn.classList.add("movie-page-hero-journal-someday");
       btn.classList.remove("abh-taste-someday");
       btn.setAttribute("data-entry-id", eid);
       btn.setAttribute("data-someday", "1");
-      btn.removeAttribute("data-confirm-delete");
+      btn.setAttribute("data-confirm-delete", "1");
+      btn.setAttribute("aria-label", "Remove from library");
+      if (tip) tip.textContent = "Remove from library";
     } else {
       btn.classList.add("abh-taste-someday");
       btn.classList.remove("movie-page-hero-journal-someday");
       if (tmdb) btn.setAttribute("data-tmdb", tmdb);
       btn.removeAttribute("data-someday");
       btn.removeAttribute("data-confirm-delete");
+      btn.setAttribute("aria-label", "Someday");
+      if (tip) tip.textContent = "Someday";
       if (eid && eid !== "0") btn.setAttribute("data-entry-id", eid);
       else btn.removeAttribute("data-entry-id");
     }
-    syncPlaceRemoveLink(place, onSomeday, eid);
+    // Drop the temporary text Remove link if a prior build added one.
+    var link = place.querySelector(".movie-page-hero-journal-remove");
+    if (link && link.parentNode) link.parentNode.removeChild(link);
   }
   // Keep movie-page place icons + "In Next Up" in sync after Put back / unqueue
   // from the Next Up modal (and any other abhApplyLibrarySave path).
@@ -6108,9 +6115,12 @@ document.addEventListener("DOMContentLoaded", function () {
       else {
         queueBtn.classList.toggle("abh-icon-btn-active", queued);
         queueBtn.setAttribute("aria-pressed", queued ? "true" : "false");
-        queueBtn.disabled = queued;
-        if (queued) queueBtn.setAttribute("aria-disabled", "true");
-        else queueBtn.removeAttribute("aria-disabled");
+      }
+      // Busy lock is only for in-flight clicks; never leave this stuck off.
+      if (window.abhClearIconBusy) window.abhClearIconBusy(queueBtn);
+      else {
+        queueBtn.disabled = false;
+        queueBtn.removeAttribute("aria-disabled");
       }
       queueBtn.setAttribute("data-queued", queued ? "0" : "1");
       if (eid && eid !== "0") queueBtn.setAttribute("data-entry-id", eid);
@@ -6952,19 +6962,33 @@ document.addEventListener("DOMContentLoaded", function () {
         catalogBody.set("entry_id", catalogBtn.getAttribute("data-entry-id") || "");
         catalogBody.set("tmdb_id", catalogBtn.getAttribute("data-tmdb") || "");
       } else if (catalogBtn.classList.contains("abh-mystuff-queue")) {
-        if (catalogBtn.getAttribute("data-queued") === "0" && window.abhConfirmLeaveQueue) {
-          window.abhConfirmLeaveQueue(catalogBtn.getAttribute("data-tmdb") || "", catalogBtn.getAttribute("data-entry-id") || "");
-          return;
-        }
-        if (window.abhConfirmShelfMove) {
-          var fromCatalogQ = window.abhReadTileState(catalogBtn);
+        var leaveCatalogQ = catalogBtn.getAttribute("data-queued") === "0";
+        var fromCatalogQ = window.abhReadTileState ? window.abhReadTileState(catalogBtn) : { inLibrary: true, queued: false, watched: false, loved: false };
+        if (leaveCatalogQ) {
+          if (!window.confirm("Remove from Next up?")) return;
+          catalogBody.set("action", "abh_save_library");
+          catalogBody.set("entry_id", catalogBtn.getAttribute("data-entry-id") || "");
+          catalogBody.set("tmdb_id", catalogBtn.getAttribute("data-tmdb") || "");
+          // Omit watched — put-back restores Picks / keeps Someday or Saw it.
+          catalogBody.set("queued", "0");
+        } else {
           var toCatalogQ = { inLibrary: true, queued: true, watched: fromCatalogQ.watched, loved: fromCatalogQ.loved };
-          if (!window.abhConfirmShelfMove(fromCatalogQ, toCatalogQ)) return;
+          if (window.abhConfirmShelfMove && !window.abhConfirmShelfMove(fromCatalogQ, toCatalogQ)) return;
+          catalogBody.set("action", "abh_save_library");
+          catalogBody.set("entry_id", catalogBtn.getAttribute("data-entry-id") || "");
+          catalogBody.set("tmdb_id", catalogBtn.getAttribute("data-tmdb") || "");
+          if (catalogBtn.hasAttribute("data-queued")) catalogBody.set("queued", catalogBtn.getAttribute("data-queued") || "0");
+          // Saw it / Someday keep status; Featured Add is origin=featured.
+          if (fromCatalogQ.watched) {
+            catalogBody.set("watched", "1");
+            catalogBody.set("queue_origin", "watched");
+          } else if (fromCatalogQ.inLibrary) {
+            catalogBody.set("watched", "0");
+            catalogBody.set("queue_origin", "someday");
+          } else {
+            catalogBody.set("queue_origin", "featured");
+          }
         }
-        catalogBody.set("action", "abh_save_library");
-        catalogBody.set("entry_id", catalogBtn.getAttribute("data-entry-id") || "");
-        catalogBody.set("tmdb_id", catalogBtn.getAttribute("data-tmdb") || "");
-        if (catalogBtn.hasAttribute("data-queued")) catalogBody.set("queued", catalogBtn.getAttribute("data-queued") || "0");
       } else if (catalogBtn.classList.contains("abh-mystuff-remove")) {
         if (catalogBtn.getAttribute("data-confirm-delete") === "1" && !(catalogBtn.getAttribute("data-unwatch") === "1" ? window.abhConfirmWatchedToSomeday() : window.confirm("Remove this movie from your library?"))) return;
         catalogBody.set("action", "abh_remove_from_library");
@@ -7018,9 +7042,13 @@ document.addEventListener("DOMContentLoaded", function () {
         if (data.data && data.data.queue_full) {
           catalogBtn.disabled = false;
           if (window.abhOpenQueueFull) {
+            var catalogPending = { from: catalogBtn };
+            if (catalogBody.get("queue_origin")) catalogPending.queue_origin = catalogBody.get("queue_origin");
+            if (catalogBody.get("watched") != null) catalogPending.watched = catalogBody.get("watched");
+            if (catalogBody.get("from_picks")) catalogPending.from_picks = catalogBody.get("from_picks");
             window.abhOpenQueueFull(data.data.items || [], catalogBtn.getAttribute("data-tmdb") || "", function () {
               window.location.reload();
-            }, { from: catalogBtn });
+            }, catalogPending);
           }
           return;
         }
@@ -7209,7 +7237,7 @@ document.addEventListener("DOMContentLoaded", function () {
       setMovieJournalEditing(false);
       return;
     }
-    var movieUnqueue = e.target.closest(".movie-page-hero-journal-queue[data-entry-id], .movie-page-hero-journal-remove[data-entry-id]");
+    var movieUnqueue = e.target.closest(".movie-page-hero-journal-queue[data-entry-id], .movie-page-hero-journal-someday.abh-icon-btn-active[data-entry-id], .movie-page-hero-journal-remove[data-entry-id]");
     if (movieUnqueue) {
       e.preventDefault();
       if (movieUnqueue.disabled) return;
@@ -7219,7 +7247,7 @@ document.addEventListener("DOMContentLoaded", function () {
       drop.set("nonce", nonce);
       drop.set("action", "abh_remove_from_library");
       drop.set("entry_id", movieUnqueue.getAttribute("data-entry-id") || "");
-      if (movieUnqueue.getAttribute("data-someday") === "1" || movieUnqueue.classList.contains("movie-page-hero-journal-remove")) {
+      if (movieUnqueue.getAttribute("data-someday") === "1" || movieUnqueue.classList.contains("movie-page-hero-journal-someday") || movieUnqueue.classList.contains("movie-page-hero-journal-remove")) {
         drop.set("someday", "1");
       } else {
         drop.set("unqueue", "1");
@@ -7266,12 +7294,9 @@ document.addEventListener("DOMContentLoaded", function () {
         var sawOn = !!(placeNow && placeNow.querySelector(".movie-page-hero-journal-open.abh-icon-btn-active, .abh-heart-watched.abh-icon-btn-active"));
         if (sawOn && !window.abhConfirmWatchedToSomeday()) return;
       }
-      // Active Next Up again: confirm before unqueue. Watched stays watched;
-      // unwatched put-back goes to Someday Stack.
+      // Active Next Up again: confirm before unqueue. No other status change.
       if (movieQuick.classList.contains("abh-mystuff-queue") && movieQuick.getAttribute("data-queued") === "0") {
-        var placeLeave = movieQuick.closest(".movie-page-hero-journal-place, .movie-page-hero-quick");
-        var sawLeave = !!(placeLeave && placeLeave.querySelector(".movie-page-hero-journal-open.abh-icon-btn-active, .abh-heart-watched.abh-icon-btn-active, .abh-mystuff-mark-watch.abh-icon-btn-active"));
-        if (!window.confirm(sawLeave ? "Remove from Next up?" : "Return this film to Someday Stack?")) return;
+        if (!window.confirm("Remove from Next up?")) return;
       }
       // Legacy mark-watch Saw it toggle: unmark → Someday confirm.
       if (movieQuick.classList.contains("abh-mystuff-mark-watch")) {
@@ -7340,12 +7365,18 @@ document.addEventListener("DOMContentLoaded", function () {
           body.set("queued", wantQueue ? "1" : "0");
           if (wantQueue) {
             dropConjure = true;
-            // Next Up can sit on a film already marked Saw it. Send watched
-            // from the icons so a save in flight cannot unwatch it.
+            // Saw it → watched; Someday → someday; else catalog (search / film page).
             var placeQueue = movieQuick.closest(".movie-page-hero-journal-place");
             var sawQueued = !!(placeQueue && placeQueue.querySelector(".movie-page-hero-journal-open.abh-icon-btn-active, .abh-heart-watched.abh-icon-btn-active"));
+            var somedayQueued = !!(placeQueue && placeQueue.querySelector(".abh-taste-someday.abh-icon-btn-active, .movie-page-hero-journal-someday.abh-icon-btn-active"));
             if (sawQueued) {
               body.set("watched", "1");
+              body.set("queue_origin", "watched");
+            } else if (somedayQueued) {
+              body.set("watched", "0");
+              body.set("queue_origin", "someday");
+            } else {
+              body.set("queue_origin", "catalog");
             }
           }
         }
@@ -7372,9 +7403,12 @@ document.addEventListener("DOMContentLoaded", function () {
               window.abhSyncConjureStack(previewStack);
             }
             if (window.abhOpenQueueFull) {
+              var quickPending = { from: movieQuick };
+              if (body.get("queue_origin")) quickPending.queue_origin = body.get("queue_origin");
+              if (body.get("watched") != null) quickPending.watched = body.get("watched");
               window.abhOpenQueueFull(data.data.items || [], quickTmdb, function () {
                 window.location.reload();
-              }, { from: movieQuick });
+              }, quickPending);
             }
             return;
           }
@@ -7384,11 +7418,16 @@ document.addEventListener("DOMContentLoaded", function () {
           dropFromPicks(quickTmdb);
           var quickItem = data.data && data.data.item ? data.data.item : null;
           setLibraryState(true, quickItem && quickItem.entry_url ? quickItem.entry_url : "", quickItem && quickItem.queued);
+          var queueOnlyQuick = movieQuick.classList.contains("abh-mystuff-queue");
+          // Queue toggles stay on the movie page — a reload after Add races Remove
+          // from the Next Up modal and can leave the icon stuck disabled.
           if (typeof window.abhApplyLibrarySave === "function") {
-            window.abhApplyLibrarySave(data.data, function () { window.location.reload(); });
-          } else {
+            window.abhApplyLibrarySave(data.data, queueOnlyQuick ? null : function () { window.location.reload(); });
+          } else if (!queueOnlyQuick) {
             window.location.reload();
           }
+          if (window.abhClearIconBusy) window.abhClearIconBusy(movieQuick);
+          else movieQuick.disabled = false;
         }).catch(function () {
           if (window.abhClearIconBusy) window.abhClearIconBusy(movieQuick);
           else movieQuick.disabled = false;
@@ -9699,8 +9738,8 @@ function abhConjureBind(wrap, opts) {
     var body = new URLSearchParams();
     body.set("action", "abh_save_library");
     body.set("nonce", nonce);
-    body.set("watched", "0");
     body.set("queued", "1");
+    body.set("queue_origin", "catalog");
     body.set("return_shelf", "1");
     if (!fillSaveIds(body, nextupBtn)) {
       nextupBtn.disabled = false;
@@ -9723,7 +9762,7 @@ function abhConjureBind(wrap, opts) {
               nextupBtn.closest(".movie-tile"),
               saved && saved.data ? saved.data.nextup_html || "" : ""
             );
-          }, { from: nextupBtn });
+          }, { from: nextupBtn, queue_origin: "catalog" });
         }
         return;
       }
@@ -11004,23 +11043,9 @@ body.abh-conjure-modal-open{overflow:hidden;}
     if (data && data.counts && typeof window.abhNoteLibraryCounts === "function") {
       window.abhNoteLibraryCounts(data.counts, data.item);
     }
-    if (data && Object.prototype.hasOwnProperty.call(data, "recent_html") && typeof window.abhPaintHomeRecentStack === "function") {
-      window.abhPaintHomeRecentStack(data.recent_html);
-    }
-    if (data && Object.prototype.hasOwnProperty.call(data, "saw_html") && typeof window.abhPaintHomeRecentSaw === "function") {
-      window.abhPaintHomeRecentSaw(data.saw_html);
-    }
-    if (data && Object.prototype.hasOwnProperty.call(data, "pinboard_html") && typeof window.abhPaintHomePinboard === "function") {
-      window.abhPaintHomePinboard(data.pinboard_html);
-    }
-    if (data && Object.prototype.hasOwnProperty.call(data, "nextup_html")) {
-      if (typeof window.abhPaintNextUpModal === "function") {
-        window.abhPaintNextUpModal(data.nextup_html);
-      } else if (typeof window.abhPaintNextUpDock === "function") {
-        window.abhPaintNextUpDock();
-      }
-    }
     if (data && data.picks_restore) notePicksRestore(data.picks_restore);
+    // Sync movie-page icons before Next Up paint so a paint error cannot leave
+    // the journal Next Up control stuck disabled / out of date.
     if (typeof window.abhSyncMoviePlaceFromItem === "function") {
       if (data && data.item) {
         window.abhSyncMoviePlaceFromItem(data.item);
@@ -11032,6 +11057,24 @@ body.abh-conjure-modal-open{overflow:hidden;}
         });
       }
     }
+    try {
+      if (data && Object.prototype.hasOwnProperty.call(data, "recent_html") && typeof window.abhPaintHomeRecentStack === "function") {
+        window.abhPaintHomeRecentStack(data.recent_html);
+      }
+      if (data && Object.prototype.hasOwnProperty.call(data, "saw_html") && typeof window.abhPaintHomeRecentSaw === "function") {
+        window.abhPaintHomeRecentSaw(data.saw_html);
+      }
+      if (data && Object.prototype.hasOwnProperty.call(data, "pinboard_html") && typeof window.abhPaintHomePinboard === "function") {
+        window.abhPaintHomePinboard(data.pinboard_html);
+      }
+      if (data && Object.prototype.hasOwnProperty.call(data, "nextup_html")) {
+        if (typeof window.abhPaintNextUpModal === "function") {
+          window.abhPaintNextUpModal(data.nextup_html);
+        } else if (typeof window.abhPaintNextUpDock === "function") {
+          window.abhPaintNextUpDock();
+        }
+      }
+    } catch (err) {}
     if (typeof then === "function") window.abhAfterStackSparkle(then);
   };
   (function wrapLibraryFetch() {

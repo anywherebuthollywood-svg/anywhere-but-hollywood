@@ -896,15 +896,21 @@ function abh_movie_page_place_markup() {
 	$eid     = $row && ! empty( $row['id'] ) ? (string) (int) $row['id'] : '0';
 	$icon_fn = function_exists( 'abh_library_action_icon' ) ? 'abh_library_action_icon' : null;
 	$loved   = $row && function_exists( 'abh_library_row_loved' ) && abh_library_row_loved( $row );
-	$html    = '<div class="movie-page-hero-journal-place"' . ( $tmdb !== '' ? ' data-tmdb="' . esc_attr( $tmdb ) . '"' : '' ) . '>';
+	$someday_url = function_exists( 'abh_library_someday_url' ) ? abh_library_someday_url() : home_url( '/library/?unwatched=1' );
+	$watched_url = function_exists( 'abh_library_full_list_url' ) ? abh_library_full_list_url( 'watched' ) : home_url( '/library/?watched=1' );
+	$html    = '<div class="movie-page-hero-journal-place"'
+		. ( $tmdb !== '' ? ' data-tmdb="' . esc_attr( $tmdb ) . '"' : '' )
+		. ' data-someday-url="' . esc_url( $someday_url ) . '"'
+		. ' data-watched-url="' . esc_url( $watched_url ) . '"'
+		. '>';
 	$html   .= '<div class="movie-page-hero-journal-place-icons">';
 	$btn     = function_exists( 'abh_journal_icon_button' ) ? 'abh_journal_icon_button' : null;
 	if ( $someday ) {
 		$html .= $btn
-			? $btn( 'abh-icon-btn movie-page-hero-journal-someday', __( 'Someday', 'abh' ), 'bookmark', true, ' data-entry-id="' . esc_attr( $eid ) . '" data-someday="1"' )
-			: '<button type="button" class="abh-icon-btn abh-icon-btn-active movie-page-hero-journal-someday" data-entry-id="' . esc_attr( $eid ) . '" data-someday="1" aria-label="' . esc_attr__( 'Someday', 'abh' ) . '" aria-pressed="true">'
+			? $btn( 'abh-icon-btn movie-page-hero-journal-someday', __( 'Remove from library', 'abh' ), 'bookmark', true, ' data-entry-id="' . esc_attr( $eid ) . '" data-someday="1" data-confirm-delete="1"' )
+			: '<button type="button" class="abh-icon-btn abh-icon-btn-active movie-page-hero-journal-someday" data-entry-id="' . esc_attr( $eid ) . '" data-someday="1" data-confirm-delete="1" aria-label="' . esc_attr__( 'Remove from library', 'abh' ) . '" aria-pressed="true">'
 				. ( $icon_fn ? $icon_fn( 'bookmark' ) : '' )
-				. '<span class="abh-icon-tip" aria-hidden="true">' . esc_html__( 'Someday', 'abh' ) . '</span></button>';
+				. '<span class="abh-icon-tip" aria-hidden="true">' . esc_html__( 'Remove from library', 'abh' ) . '</span></button>';
 	} else {
 		$html .= $btn
 			? $btn( 'abh-icon-btn abh-taste-someday', __( 'Someday', 'abh' ), 'bookmark', false, ' data-tmdb="' . esc_attr( $tmdb ) . '"' )
@@ -928,8 +934,8 @@ function abh_movie_page_place_markup() {
 			. ( $icon_fn ? $icon_fn( 'heart' ) : '' )
 			. '<span class="abh-icon-tip" aria-hidden="true">' . esc_html__( 'Saw it, loved it!', 'abh' ) . '</span></button>';
 	$html .= '</div>';
-	if ( $someday && $eid !== '0' ) {
-		$html .= '<button type="button" class="movie-page-hero-journal-remove" data-entry-id="' . esc_attr( $eid ) . '" data-someday="1" data-confirm-delete="1">' . esc_html__( 'Remove from library', 'abh' ) . '</button>';
+	if ( function_exists( 'abh_movie_page_journal_shelf_markup' ) ) {
+		$html .= abh_movie_page_journal_shelf_markup( $queued, $someday, $watched, $loved );
 	}
 	$html .= '</div>';
 	return $html;
@@ -967,10 +973,6 @@ function abh_movie_page_journal_view_markup( $row ) {
 	}
 	$someday = $row && ! $queued && $watched === 0;
 	$html   .= '<div class="movie-page-hero-journal-meta">';
-	$loved   = $row && function_exists( 'abh_library_row_loved' ) && abh_library_row_loved( $row );
-	if ( function_exists( 'abh_movie_page_journal_shelf_markup' ) ) {
-		$html .= abh_movie_page_journal_shelf_markup( $queued, $someday, $watched, $loved );
-	}
 	$viewings = function_exists( 'abh_library_viewings_markup' ) ? abh_library_viewings_markup( isset( $row['viewings'] ) ? $row['viewings'] : array(), '', isset( $row['notes'] ) ? $row['notes'] : '', true ) : '';
 	if ( $viewings !== '' ) {
 		$html .= $viewings;
@@ -999,10 +1001,7 @@ function abh_movie_page_journal_view_markup( $row ) {
 
 if ( ! function_exists( 'abh_movie_page_journal_shelf_markup' ) ) {
 /**
- * One-line shelf status in the movie-page journal.
- *
- * Next Up and Someday both open the Someday Stack page, which is where the
- * queue lives. Saw it and Saw it, loved it both open the Saw it page.
+ * One-line shelf status under the movie-page action icons.
  *
  * @param bool $queued  In Next Up.
  * @param bool $someday On the Someday Stack.
@@ -1013,18 +1012,25 @@ if ( ! function_exists( 'abh_movie_page_journal_shelf_markup' ) ) {
 function abh_movie_page_journal_shelf_markup( $queued, $someday, $watched, $loved ) {
 	$someday_url = function_exists( 'abh_library_someday_url' ) ? abh_library_someday_url() : home_url( '/library/?unwatched=1' );
 	$watched_url = function_exists( 'abh_library_full_list_url' ) ? abh_library_full_list_url( 'watched' ) : home_url( '/library/?watched=1' );
+	$saw         = (int) $watched === 1 || $loved;
 	$label       = '';
 	$href        = '';
-	if ( $queued ) {
+	if ( $saw && $queued && $loved ) {
+		$label = __( 'Saw it, loved it, wanna see it again', 'abh' );
+		$href  = $watched_url;
+	} elseif ( $saw && $queued ) {
+		$label = __( 'Saw it, wanna see it again', 'abh' );
+		$href  = $watched_url;
+	} elseif ( $queued ) {
 		$label = __( 'In Next Up', 'abh' );
 		$href  = $someday_url;
 	} elseif ( $someday ) {
-		$label = __( 'In Someday Stack', 'abh' );
+		$label = __( 'In my Someday Stack', 'abh' );
 		$href  = $someday_url;
 	} elseif ( $loved ) {
 		$label = __( 'Saw it, loved it', 'abh' );
 		$href  = $watched_url;
-	} elseif ( (int) $watched === 1 ) {
+	} elseif ( $saw ) {
 		$label = __( 'Saw it', 'abh' );
 		$href  = $watched_url;
 	}
@@ -1424,7 +1430,7 @@ html[data-abh-theme="dark"] h2.movie-page-hero-journal-title{color:#9aa8b3!impor
 .movie-page-hero-journal-remove{appearance:none;-webkit-appearance:none;display:inline;margin:0;padding:0;border:0;background:none;color:#9aa8b3;font:inherit;font-size:.72rem;font-weight:600;line-height:1.3;text-decoration:underline;text-underline-offset:2px;cursor:pointer}
 .movie-page-hero-journal-remove:hover,.movie-page-hero-journal-remove:focus-visible{color:#F4C15A;outline:none}
 .movie-page-hero-journal-remove[hidden]{display:none!important}
-.movie-page-hero-journal-shelf{margin:0;font-size:.88rem;line-height:1.3}
+.movie-page-hero-journal-place .movie-page-hero-journal-shelf{margin:2px 0 0;padding:0 4px;font-size:.78rem;line-height:1.25;text-align:center;max-width:100%}
 .movie-page-hero-journal-shelf[hidden]{display:none!important}
 .movie-page-hero-journal-shelf-link{color:#F4C15A;font-weight:700;text-decoration:none}
 .movie-page-hero-journal-shelf-link:hover,.movie-page-hero-journal-shelf-link:focus-visible{color:#fff;text-decoration:underline;text-underline-offset:2px;outline:none}
@@ -1442,6 +1448,13 @@ html[data-abh-theme="dark"] h2.movie-page-hero-journal-title{color:#9aa8b3!impor
 .movie-page-hero-journal-place .abh-icon-tip{top:auto;bottom:calc(100% + 8px);left:50%;transform:translate(-50%,4px);z-index:70}
 .movie-page-hero-journal-place .abh-icon-tip::before{top:100%;bottom:auto;left:50%;margin:-5px 0 0;transform:translateX(-50%) rotate(45deg);border-left:0;border-top:0;border-right:1px solid rgba(244,193,90,.35);border-bottom:1px solid rgba(244,193,90,.35)}
 .movie-page-hero-journal-place .abh-icon-btn:hover .abh-icon-tip,.movie-page-hero-journal-place .abh-icon-btn:focus-visible .abh-icon-tip{transform:translate(-50%,0)}
+/* First/last tips are long ("Remove from library" / "Saw it, loved it!") — keep them inside the poster column. */
+.movie-page-hero-journal-place .abh-icon-btn:first-child .abh-icon-tip{left:0;transform:translate(0,4px)}
+.movie-page-hero-journal-place .abh-icon-btn:first-child .abh-icon-tip::before{left:calc(var(--abh-movie-btn,48px) / 2);transform:translateX(-50%) rotate(45deg)}
+.movie-page-hero-journal-place .abh-icon-btn:first-child:hover .abh-icon-tip,.movie-page-hero-journal-place .abh-icon-btn:first-child:focus-visible .abh-icon-tip{transform:translate(0,0)}
+.movie-page-hero-journal-place .abh-icon-btn:last-child .abh-icon-tip{left:auto;right:0;transform:translate(0,4px)}
+.movie-page-hero-journal-place .abh-icon-btn:last-child .abh-icon-tip::before{left:auto;right:calc(var(--abh-movie-btn,48px) / 2);transform:translateX(50%) rotate(45deg)}
+.movie-page-hero-journal-place .abh-icon-btn:last-child:hover .abh-icon-tip,.movie-page-hero-journal-place .abh-icon-btn:last-child:focus-visible .abh-icon-tip{transform:translate(0,0)}
 .movie-page-hero .journal-status.movie-page-hero-journal-status{appearance:none!important;-webkit-appearance:none!important;display:inline-flex!important;align-items:center;width:auto!important;min-height:0!important;margin:0!important;padding:.4rem .9rem!important;border:1px solid rgba(238,244,248,.28)!important;border-radius:999px!important;background:rgba(238,244,248,.12)!important;box-shadow:none!important;transform:none!important;filter:none!important;color:#c3d2dc!important;font:inherit!important;font-size:.72rem!important;font-weight:700!important;letter-spacing:.06em!important;text-transform:uppercase!important;text-decoration:none!important;text-align:center!important;line-height:1.2!important;cursor:pointer;opacity:1!important}
 .movie-page-hero .journal-status.movie-page-hero-journal-status:hover,.movie-page-hero .journal-status.movie-page-hero-journal-status:focus{border-color:#C98C28!important;color:#F4C15A!important;outline:none}
 .movie-page-hero .journal-status-watched.movie-page-hero-journal-status{border-color:#2A4657!important;background:#2A4657!important;color:#fff!important}
