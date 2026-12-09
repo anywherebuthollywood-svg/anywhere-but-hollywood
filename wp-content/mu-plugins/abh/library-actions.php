@@ -4121,14 +4121,15 @@ add_action(
 #abh-nextup-modal.is-queue-full .abh-nextup-modal-heading{margin-bottom:14px;padding:12px 18px 14px;border:1px solid rgba(244,193,90,.55);border-radius:12px;background:linear-gradient(180deg,rgba(244,193,90,.16),rgba(244,193,90,.05));box-shadow:0 10px 28px rgba(0,0,0,.28);}
 #abh-nextup-modal.is-queue-full .abh-nextup-modal-title{color:#F4C15A;font-size:1.35rem;font-weight:800;letter-spacing:.01em;text-shadow:0 1px 0 rgba(0,0,0,.35);}
 #abh-nextup-modal .abh-nextup-modal-full-msg{display:none;margin:8px 0 0;max-width:34rem;color:#e8eff4;font-size:.95rem;font-weight:600;line-height:1.45;text-align:center;}
-#abh-nextup-modal.is-queue-full .abh-nextup-modal-full-msg{display:block;}
+#abh-nextup-modal.is-queue-full .abh-nextup-modal-full-msg{display:block;white-space:pre-line;}
 #abh-nextup-modal.is-queue-full .abh-nextup-modal-count{display:none;}
+#abh-queue-full .abh-queue-full-copy{white-space:pre-line;}
 </style>
 <div id="abh-queue-full" class="abh-confirm" hidden>
   <div class="abh-confirm-card" role="dialog" aria-modal="true" aria-labelledby="abh-queue-full-title">
     <button type="button" class="abh-confirm-close" aria-label="<?php echo esc_attr__( 'Close', 'abh' ); ?>">&times;</button>
     <h2 id="abh-queue-full-title"><?php echo esc_html__( 'Next Up is full', 'abh' ); ?></h2>
-    <p class="abh-queue-full-copy"><?php echo esc_html__( 'You already have four films in Next Up. Remove one to add this film.', 'abh' ); ?></p>
+    <p class="abh-queue-full-copy"><?php echo esc_html__( 'You already have four films in Next Up.', 'abh' ); ?><br><?php echo esc_html__( 'Remove one to add this film.', 'abh' ); ?></p>
     <div class="abh-confirm-actions">
       <button type="button" class="abh-confirm-cancel"><?php echo esc_html__( 'Cancel', 'abh' ); ?></button>
       <button type="button" class="abh-submit button abh-queue-full-open"><?php echo esc_html__( 'Open Next Up', 'abh' ); ?></button>
@@ -4146,7 +4147,7 @@ document.addEventListener("DOMContentLoaded", function () {
   var queueSaving = false;
   var defaultTitle = <?php echo wp_json_encode( __( 'Next up', 'abh' ) ); ?>;
   var fullTitle = <?php echo wp_json_encode( __( 'Next Up is full', 'abh' ) ); ?>;
-  var fullCopyFallback = <?php echo wp_json_encode( __( 'You already have four films in Next Up. Remove one to add this film.', 'abh' ) ); ?>;
+  var fullCopyFallback = <?php echo wp_json_encode( "You already have four films in Next Up.\nRemove one to add this film." ); ?>;
 
   function nextUpModal() {
     return document.getElementById("abh-nextup-modal");
@@ -4174,7 +4175,7 @@ document.addEventListener("DOMContentLoaded", function () {
 
   function fullCopyFor(title) {
     if (!title) return fullCopyFallback;
-    return "You already have four films in Next Up. Remove one to add \u201c" + title + "\u201d.";
+    return "You already have four films in Next Up.\nRemove one to add \u201c" + title + "\u201d.";
   }
 
   function paintQueueFullCopy(title) {
@@ -6194,11 +6195,18 @@ document.addEventListener("DOMContentLoaded", function () {
     wrap.insertBefore(form, editor);
     form.insertBefore(view, form.firstChild);
   }
-  function setMovieJournalInplace(on) {
+  function setMovieJournalInplace(on, kind) {
     var wrap = movieJournalRoot();
     if (!wrap) return;
-    if (!on) wrap.classList.remove("is-nextup-arrive");
+    if (!on) {
+      wrap.classList.remove("is-nextup-arrive");
+      wrap.classList.remove("is-inplace-with-note");
+      wrap.classList.remove("is-inplace-watch");
+      wrap.classList.remove("is-inplace-note");
+    }
     wrap.classList.toggle("is-inplace", !!on);
+    wrap.classList.toggle("is-inplace-watch", !!on && kind === "watch");
+    wrap.classList.toggle("is-inplace-note", !!on && kind === "note");
     wrap.classList.toggle("is-editing", false);
     wrap.classList.toggle("is-editing-watch", false);
     wrap.classList.toggle("is-editing-note", false);
@@ -6348,6 +6356,88 @@ document.addEventListener("DOMContentLoaded", function () {
     setMovieJournalInplace(false);
     return true;
   }
+  function inplaceTrashIcon() {
+    return <?php echo wp_json_encode( function_exists( 'abh_library_action_icon' ) ? abh_library_action_icon( 'trash' ) : '' ); ?>;
+  }
+  function makeInplaceActions(forKind, withRemove) {
+    var actions = document.createElement("div");
+    actions.className = "abh-library-inplace-actions";
+    if (forKind) actions.setAttribute("data-inplace-for", forKind);
+    var saveBtn = document.createElement("button");
+    saveBtn.type = "button";
+    saveBtn.className = "abh-library-inplace-save";
+    saveBtn.textContent = "Save";
+    actions.appendChild(saveBtn);
+    var cancelBtn = document.createElement("button");
+    cancelBtn.type = "button";
+    cancelBtn.className = "abh-library-inplace-cancel";
+    cancelBtn.textContent = "Cancel";
+    actions.appendChild(cancelBtn);
+    if (withRemove) {
+      var removeBtn = document.createElement("button");
+      removeBtn.type = "button";
+      removeBtn.className = "abh-library-inplace-remove";
+      removeBtn.setAttribute("aria-label", forKind === "note" ? "Remove note" : "Remove watch");
+      removeBtn.innerHTML = inplaceTrashIcon();
+      actions.appendChild(removeBtn);
+    }
+    return actions;
+  }
+  function cancelInplaceNoteOnly() {
+    if (!inplaceState || !inplaceState.noteRow) return;
+    var card = inplaceState.card;
+    var note = inplaceState.noteRow;
+    if (card) {
+      var noteActions = card.querySelector('.abh-library-inplace-actions[data-inplace-for="note"]');
+      if (noteActions && noteActions.parentNode) noteActions.parentNode.removeChild(noteActions);
+    }
+    if (note && note.parentNode) note.parentNode.removeChild(note);
+    inplaceState.noteRow = null;
+    var wrap = movieJournalRoot();
+    if (wrap) wrap.classList.remove("is-inplace-with-note");
+    var form = journalSheetForm();
+    if (form) syncAddNoteButton(form);
+  }
+  function cancelInplaceWatchOnly() {
+    if (!inplaceState) return;
+    if (!inplaceState.noteRow) {
+      cancelJournalInplace();
+      return;
+    }
+    var form = journalSheetForm();
+    var card = inplaceState.card;
+    var watchRow = inplaceState.row;
+    var noteRow = inplaceState.noteRow;
+    if (card) {
+      var watchActions = card.querySelector('.abh-library-inplace-actions[data-inplace-for="watch"]');
+      if (watchActions && watchActions.parentNode) watchActions.parentNode.removeChild(watchActions);
+      card.querySelectorAll(".abh-library-inplace-actions:not([data-inplace-for])").forEach(function (el) {
+        if (el.parentNode) el.parentNode.removeChild(el);
+      });
+      card.classList.remove("journal-viewing--edit");
+      card.classList.add("journal-viewing--note");
+    }
+    if (watchRow && watchRow.parentNode) watchRow.parentNode.removeChild(watchRow);
+    inplaceState.kind = "note";
+    inplaceState.row = noteRow;
+    inplaceState.noteRow = null;
+    if (card && !card.querySelector('.abh-library-inplace-actions[data-inplace-for="note"]')) {
+      var noteActions = card.querySelector(".abh-library-inplace-actions");
+      if (noteActions) noteActions.setAttribute("data-inplace-for", "note");
+      else card.appendChild(makeInplaceActions("note"));
+    }
+    var wrap = movieJournalRoot();
+    if (wrap) {
+      wrap.classList.remove("is-inplace-with-note");
+      wrap.classList.remove("is-inplace-watch");
+      wrap.classList.add("is-inplace-note");
+    }
+    if (form) {
+      reindexViewings(form);
+      syncAddViewingButton(form);
+      syncAddNoteButton(form);
+    }
+  }
   function cancelJournalInplace() {
     var form = journalSheetForm();
     var wrap = movieJournalRoot();
@@ -6472,33 +6562,21 @@ document.addEventListener("DOMContentLoaded", function () {
     var noteRow = null;
     if (opts.withNote) {
       noteRow = addNoteRow(form, "");
-      if (noteRow) {
-        noteRow.setAttribute("data-inplace-row", id);
-        card.appendChild(noteRow);
-      }
+      if (noteRow) noteRow.setAttribute("data-inplace-row", id);
     }
-    var actions = document.createElement("div");
-    actions.className = "abh-library-inplace-actions";
-    var saveBtn = document.createElement("button");
-    saveBtn.type = "button";
-    saveBtn.className = "abh-library-inplace-save";
-    saveBtn.textContent = "Save";
-    actions.appendChild(saveBtn);
-    var cancelBtn = document.createElement("button");
-    cancelBtn.type = "button";
-    cancelBtn.className = "abh-library-inplace-cancel";
-    cancelBtn.textContent = "Cancel";
-    actions.appendChild(cancelBtn);
-    card.appendChild(actions);
-    if (card.getAttribute("data-inplace-draft") !== "1") {
-      var removeBtn = document.createElement("button");
-      removeBtn.type = "button";
-      removeBtn.className = "abh-library-inplace-remove";
-      removeBtn.textContent = kind === "note" ? "Remove note" : "Remove watch";
-      card.appendChild(removeBtn);
+    var wrapInplace = movieJournalRoot();
+    if (wrapInplace) wrapInplace.classList.toggle("is-inplace-with-note", !!noteRow);
+    var showRemove = card.getAttribute("data-inplace-draft") !== "1";
+    if (noteRow && kind === "watch") {
+      card.appendChild(makeInplaceActions("watch", showRemove));
+      card.appendChild(noteRow);
+      card.appendChild(makeInplaceActions("note", false));
+    } else {
+      card.appendChild(makeInplaceActions(kind, showRemove));
+      if (noteRow) card.appendChild(noteRow);
     }
     inplaceState = { kind: kind, row: row, card: card, slot: slot, snap: snap, noteRow: noteRow };
-    setMovieJournalInplace(true);
+    setMovieJournalInplace(true, kind);
     focusInplaceRow(row, kind);
     syncAddViewingButton(form);
     syncAddNoteButton(form);
@@ -6917,7 +6995,8 @@ document.addEventListener("DOMContentLoaded", function () {
     try {
       var arriveJournal = new URLSearchParams(window.location.search).get("journal") || "";
       if (arriveJournal === "watch" || arriveJournal === "1") {
-        openJournalInplace("watch", { add: true, withNote: true });
+        // Next Up → movie page: open date/format only; note stays behind + Add note.
+        openJournalInplace("watch", { add: true });
         var wrapArrive = movieJournalRoot();
         if (wrapArrive && wrapArrive.querySelector(".journal-viewing.is-inplace")) wrapArrive.classList.add("is-nextup-arrive");
         if (wrapArrive && typeof wrapArrive.scrollIntoView === "function") wrapArrive.scrollIntoView({ block: "nearest" });
@@ -7068,6 +7147,16 @@ document.addEventListener("DOMContentLoaded", function () {
     }
     if (e.target.closest(".abh-library-inplace-cancel")) {
       e.preventDefault();
+      var cancelActions = e.target.closest(".abh-library-inplace-actions");
+      var cancelFor = cancelActions ? (cancelActions.getAttribute("data-inplace-for") || "") : "";
+      if (cancelFor === "note" && inplaceState && inplaceState.noteRow) {
+        cancelInplaceNoteOnly();
+        return;
+      }
+      if (cancelFor === "watch" && inplaceState && inplaceState.noteRow) {
+        cancelInplaceWatchOnly();
+        return;
+      }
       cancelJournalInplace();
       return;
     }
@@ -7097,6 +7186,32 @@ document.addEventListener("DOMContentLoaded", function () {
     var startNote = e.target.closest(".movie-page-hero-journal-add-note");
     if (startNote) {
       e.preventDefault();
+      // Watch inplace already open: fold note in with its own Save/Cancel.
+      if (inplaceState && inplaceState.kind === "watch" && !inplaceState.noteRow) {
+        var watchForm = journalSheetForm();
+        var noteIntoWatch = addNoteRow(watchForm, "");
+        if (noteIntoWatch && inplaceState.card) {
+          var inplaceId = inplaceState.row ? (inplaceState.row.getAttribute("data-inplace-row") || "") : "";
+          if (inplaceId) noteIntoWatch.setAttribute("data-inplace-row", inplaceId);
+          var watchActions = inplaceState.card.querySelector(".abh-library-inplace-actions");
+          if (watchActions) {
+            watchActions.setAttribute("data-inplace-for", "watch");
+            if (watchActions.nextSibling) inplaceState.card.insertBefore(noteIntoWatch, watchActions.nextSibling);
+            else inplaceState.card.appendChild(noteIntoWatch);
+          } else {
+            inplaceState.card.appendChild(noteIntoWatch);
+          }
+          var noteActions = makeInplaceActions("note");
+          if (noteIntoWatch.nextSibling) inplaceState.card.insertBefore(noteActions, noteIntoWatch.nextSibling);
+          else inplaceState.card.appendChild(noteActions);
+          inplaceState.noteRow = noteIntoWatch;
+          var wrapNote = movieJournalRoot();
+          if (wrapNote) wrapNote.classList.add("is-inplace-with-note");
+          var noteArea = noteIntoWatch.querySelector(".abh-library-note-input");
+          if (noteArea && typeof noteArea.focus === "function") noteArea.focus();
+        }
+        return;
+      }
       openJournalInplace("note", { add: true });
       return;
     }
@@ -7972,7 +8087,12 @@ add_action( "wp_footer", function () {
 .abh-conjure-results .abh-conjure-nextup.abh-icon-btn,
 .abh-conjure-results .abh-conjure-dim.abh-icon-btn{appearance:none;-webkit-appearance:none;position:relative;z-index:6;display:inline-flex;align-items:center;justify-content:center;flex:1 1 0;width:auto!important;max-width:48px;height:auto!important;aspect-ratio:1/1;min-width:0!important;margin:0;padding:0;border:0;border-radius:50%;background:transparent;color:#e8eff4;cursor:pointer;overflow:visible;box-shadow:none;transition:color .2s,transform .15s;touch-action:manipulation;pointer-events:auto;}
 .abh-conjure-results .abh-conjure-dim.abh-icon-btn{opacity:.3;cursor:default;pointer-events:none;}
-.abh-conjure-nextup:hover,.abh-conjure-nextup:focus-visible{background:transparent;color:#F4C15A;outline:none;transform:scale(1.08);}
+.abh-conjure-results .abh-conjure-nextup.abh-icon-btn:hover,
+.abh-conjure-results .abh-conjure-nextup.abh-icon-btn:focus-visible{background:transparent;color:#F4C15A;outline:none;transform:scale(1.08);}
+.abh-conjure-results .abh-conjure-nextup.abh-icon-btn:hover svg,
+.abh-conjure-results .abh-conjure-nextup.abh-icon-btn:focus-visible svg,
+.abh-conjure-results .abh-conjure-nextup.abh-icon-btn:hover .abh-library-action-svg,
+.abh-conjure-results .abh-conjure-nextup.abh-icon-btn:focus-visible .abh-library-action-svg{color:#F4C15A;}
 .abh-conjure-nextup:disabled{cursor:default;transform:none;}
 .abh-conjure-results .abh-conjure-nextup svg,
 .abh-conjure-results .abh-conjure-nextup .abh-library-action-svg,
