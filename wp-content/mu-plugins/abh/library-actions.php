@@ -5378,27 +5378,41 @@ document.addEventListener("DOMContentLoaded", function () {
     return year + "-" + month + "-" + day;
   }
 
+  function schedulingMaxYear() {
+    // Prefer the server horizon, but never trust a stale page that still baked
+    // dateMax as "today" — fall back to clock + 5 so future years appear.
+    var fromPhp = parseInt((parseWatchedParts(dateMax).year || ""), 10) || 0;
+    var fromClock = (new Date()).getFullYear() + 5;
+    return Math.max(fromPhp, fromClock);
+  }
+
   function ensureViewingYearOptions(yearEl) {
     if (!yearEl) return;
-    var maxYear = parseInt((parseWatchedParts(dateMax).year || ""), 10);
+    var maxYear = schedulingMaxYear();
     if (!maxYear) return;
-    var top = 0;
+    var keep = yearEl.value;
+    var have = {};
     Array.prototype.forEach.call(yearEl.options, function (opt) {
-      if (!opt.value) return;
-      var n = parseInt(opt.value, 10);
-      if (n > top) top = n;
+      if (opt.value) have[opt.value] = true;
     });
-    if (top >= maxYear) return;
-    // Template years used to stop at "this year". Fill forward so scheduling
-    // into next year works even on a tab that loaded an older markup shell.
-    var anchor = yearEl.options[1] || null;
-    for (var y = top + 1; y <= maxYear; y++) {
+    var missing = false;
+    for (var y = maxYear; y >= 1888; y--) {
+      if (!have[String(y)]) {
+        missing = true;
+        break;
+      }
+    }
+    if (!missing) return;
+    // Rebuild the whole list so a shell that stopped at "this year" gains the
+    // full scheduling horizon in one shot (and stays in descending order).
+    yearEl.innerHTML = '<option value="">Year</option>';
+    for (y = maxYear; y >= 1888; y--) {
       var opt = document.createElement("option");
       opt.value = String(y);
       opt.textContent = String(y);
-      yearEl.insertBefore(opt, anchor);
-      anchor = opt;
+      yearEl.appendChild(opt);
     }
+    if (keep && have[keep]) yearEl.value = keep;
   }
 
   function syncViewingDateControls(row) {
