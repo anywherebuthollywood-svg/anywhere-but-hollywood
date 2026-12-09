@@ -937,8 +937,9 @@ add_action(
 		if ( ! $row && $tmdb === '' ) {
 			wp_send_json_error( array( 'message' => 'Journal entry not found.' ), 404 );
 		}
-		$viewings = array();
+		$viewings = null;
 		if ( $watched ) {
+			$viewings = array();
 			if ( $row && function_exists( 'abh_library_viewings_for_row' ) ) {
 				$viewings = abh_library_viewings_for_row( (int) $row['id'] );
 			}
@@ -947,10 +948,12 @@ add_action(
 			}
 		}
 		$payload = array(
-			'tmdb_id'  => $row ? $row['tmdb_id'] : $tmdb,
-			'watched'  => $watched ? 1 : 0,
-			'viewings' => $viewings,
+			'tmdb_id' => $row ? $row['tmdb_id'] : $tmdb,
+			'watched' => $watched ? 1 : 0,
 		);
+		if ( is_array( $viewings ) ) {
+			$payload['viewings'] = $viewings;
+		}
 		// Watched and Next Up can overlap; Put back clears the queue manually.
 		if ( isset( $_POST['queued'] ) ) {
 			$payload['queued'] = (string) wp_unslash( $_POST['queued'] ) === '1' ? 1 : 0;
@@ -958,9 +961,10 @@ add_action(
 			$payload['queued'] = 0;
 		}
 		if ( ! $watched ) {
-			$payload['loved']    = 0;
-			$payload['viewings'] = array();
+			$payload['loved'] = 0;
 		}
+		// Explicit Clear still wipes the journal. A plain Saw it → Someday
+		// unwatch must keep notes, rating, and viewing dates.
 		if ( ! $watched && isset( $_POST['clear_journal'] ) && (string) wp_unslash( $_POST['clear_journal'] ) === '1' ) {
 			$payload['notes']    = '';
 			$payload['rating']   = null;
@@ -7450,7 +7454,7 @@ document.addEventListener("DOMContentLoaded", function () {
       var sawActive = movieOpen.classList.contains("abh-icon-btn-active");
       var markingSeen = status === "watched" && !sawActive;
       var unmarkingSeen = status === "watched" && sawActive;
-      // Active Saw it again: confirm before Someday + deleting watch records.
+      // Active Saw it again: confirm before moving to Someday (journal stays).
       if (unmarkingSeen) {
         if (!window.abhConfirmWatchedToSomeday()) return;
         var journalOff = movieOpen.closest(".movie-page-hero-journal") || movieJournalRoot();
@@ -7490,7 +7494,6 @@ document.addEventListener("DOMContentLoaded", function () {
         unsawBody.set("entry_id", (form && form.getAttribute("data-entry-id")) || "");
         unsawBody.set("watched", "0");
         unsawBody.set("queued", "0");
-        if (movieJournalHasInfo()) unsawBody.set("clear_journal", "1");
         enqueueMoviePlaceWrite(function () {
           return fetch(ajax, {
             method: "POST",
