@@ -7018,6 +7018,18 @@ document.addEventListener("DOMContentLoaded", function () {
     if (submit) focusQuiet(submit);
   }
 
+  // Inplace watch rows are moved onto the movie-page card (outside the form),
+  // so form-only listeners never see them. Fill future years when any year
+  // select is focused or opened.
+  document.addEventListener("focusin", function (e) {
+    if (!e.target || !e.target.classList || !e.target.classList.contains("abh-library-viewing-year")) return;
+    ensureViewingYearOptions(e.target);
+  });
+  document.addEventListener("pointerdown", function (e) {
+    if (!e.target || !e.target.classList || !e.target.classList.contains("abh-library-viewing-year")) return;
+    ensureViewingYearOptions(e.target);
+  });
+
   function bindJournalForm(journalForm) {
     if (!journalForm) return;
       journalForm.addEventListener("change", function (e) {
