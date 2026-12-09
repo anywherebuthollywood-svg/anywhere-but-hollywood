@@ -222,8 +222,9 @@ function abh_library_viewing_row_markup( $index, $viewing = array(), $choices = 
 	$html    .= '<button type="button" class="abh-library-viewing-clear" aria-label="Clear date"' . ( $year === '' ? ' hidden' : '' ) . '>Clear</button>';
 	$html    .= '</span>';
 	$html    .= '<div class="abh-library-viewing-date-input" role="group" aria-label="Date">';
-	$html    .= '<select id="abh-viewing-year-' . $index . '" class="abh-library-viewing-year" name="viewings[' . $index . '][year]" aria-label="Year">';
-	$html    .= '<option value="">Year</option>';
+	$html    .= '<select id="abh-viewing-year-' . $index . '" class="abh-library-viewing-year" name="viewings[' . $index . '][year]" aria-label="Year" data-abh-horizon="' . esc_attr( (string) $max_year ) . '">';
+	// Label proves the new shell loaded; closed control shows this until a year is picked.
+	$html    .= '<option value="">Year · to ' . esc_html( (string) $max_year ) . '</option>';
 	for ( $y = $max_year; $y >= 1888; $y-- ) {
 		$html .= '<option value="' . esc_attr( (string) $y ) . '"' . selected( $year, (string) $y, false ) . '>' . esc_html( (string) $y ) . '</option>';
 	}
@@ -5402,10 +5403,17 @@ document.addEventListener("DOMContentLoaded", function () {
         break;
       }
     }
-    if (!missing) return;
+    if (!missing) {
+      yearEl.setAttribute("data-abh-horizon", String(maxYear));
+      if (yearEl.options[0] && !yearEl.options[0].value) {
+        yearEl.options[0].textContent = "Year · to " + maxYear;
+      }
+      return;
+    }
     // Rebuild the whole list so a shell that stopped at "this year" gains the
     // full scheduling horizon in one shot (and stays in descending order).
-    yearEl.innerHTML = '<option value="">Year</option>';
+    yearEl.setAttribute("data-abh-horizon", String(maxYear));
+    yearEl.innerHTML = '<option value="">Year · to ' + maxYear + '</option>';
     for (y = maxYear; y >= 1888; y--) {
       var opt = document.createElement("option");
       opt.value = String(y);
