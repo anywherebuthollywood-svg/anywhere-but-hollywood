@@ -6472,6 +6472,8 @@ add_action(
 		$css .= '.abh-conjure-locked-note a:hover,.abh-conjure-locked-note a:focus-visible{text-decoration:underline;outline:none;}';
 		$css .= '.abh-conjure.is-locked .abh-conjure-locked-note{display:block;position:absolute;left:50%;top:50%;z-index:4;margin:0;transform:translate(-50%,58px);padding:12px 16px;border-radius:14px;background:rgba(16,26,34,.78);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);}';
 		$css .= '.abh-conjure.is-locked .abh-conjure-advanced,.abh-conjure.is-locked .abh-conjure-filters,.abh-conjure.is-locked .abh-conjure-tools{display:none;}';
+		$css .= '.abh-conjure.is-locked .abh-conjure-results{display:none!important;}';
+		$css .= '.abh-conjure.is-revealed .abh-conjure-locked-note{display:none!important;}';
 		$css .= '.abh-conjure.is-locked .abh-conjure-cloud{position:relative;display:flex;align-items:center;justify-content:center;min-height:360px;}';
 		$css .= '.abh-conjure-locked-preview{display:none;position:absolute;inset:0;z-index:1;overflow:visible;pointer-events:none;}';
 		$css .= '.abh-conjure.is-locked .abh-conjure-locked-preview{display:flex;align-items:center;justify-content:center;opacity:.52;}';
