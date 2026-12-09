@@ -6554,7 +6554,7 @@ add_action(
 		$css .= '@media (max-width:720px){.abh-conjure-results{grid-template-columns:1fr;gap:20px;width:100%;}.abh-conjure-results .movie-tile{width:100%;max-width:none;}.abh-conjure-results .poster-link{border-radius:8px;}.abh-conjure-results .abh-library-tile-title{font-size:1rem;}.abh-conjure-results .abh-library-tile-year{font-size:.78rem;}}';
 		$css .= '@keyframes abh-conjure-in{to{opacity:1;}}';
 		$css .= '@keyframes abh-conjure-out{to{opacity:0;transform:scale(.92);}}';
-		wp_register_style( 'abh-library-conjure', false, array(), '31' );
+		wp_register_style( 'abh-library-conjure', false, array(), '33' );
 		wp_enqueue_style( 'abh-library-conjure' );
 		wp_add_inline_style( 'abh-library-conjure', $css );
 	},

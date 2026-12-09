@@ -3480,6 +3480,9 @@ add_action(
 		$user_id = get_current_user_id();
 		$table   = function_exists( 'abh_library_table' ) ? abh_library_table() : $wpdb->prefix . 'abh_library';
 		$limit   = isset( $_POST['limit'] ) ? max( 1, min( 20, absint( $_POST['limit'] ) ) ) : 4;
+		// Dice casts may pad to $limit from the same Someday (/ Saw it) shelf.
+		// Manual vibe picks stay strict: fewer matches is a fair answer.
+		$from_random = isset( $_POST['random'] ) && (string) wp_unslash( $_POST['random'] ) === '1';
 
 		$include_seen = function_exists( 'abh_conjure_request_include_seen' ) && abh_conjure_request_include_seen();
 		$avail_want   = function_exists( 'abh_conjure_request_avail' ) ? abh_conjure_request_avail() : array();
@@ -3612,6 +3615,9 @@ add_action(
 			);
 		}
 		$scored = array();
+		// Eligible shelf films that miss the selected vibes. Dice-only pad pool:
+		// stays on Someday (or Someday + Saw it when that toggle is on).
+		$fill   = array();
 		foreach ( (array) $rows as $row ) {
 			$eid = (int) $row->id;
 			$pid = (int) $row->movie_post_id;
@@ -3619,7 +3625,7 @@ add_action(
 				continue;
 			}
 			$rel = abh_conjure_film_relevance( $pid, $moods, $genre_list, $decade, $origin );
-			if ( $rel['checks'] > 0 && $rel['hits'] < 1 ) {
+			if ( ! $from_random && $rel['checks'] > 0 && $rel['hits'] < 1 ) {
 				continue;
 			}
 			$funny = $tone_on && function_exists( 'abh_conjure_film_funny' ) ? abh_conjure_film_funny( $pid ) : 0.5;
@@ -3642,20 +3648,25 @@ add_action(
 			$row->scare_dist = $scare_on && function_exists( 'abh_conjure_tone_distance' )
 				? abh_conjure_tone_distance( $scare, $scary )
 				: 0.0;
-			$scored[]        = $row;
+			if ( $from_random && $rel['checks'] > 0 && $rel['hits'] < 1 ) {
+				$fill[] = $row;
+				continue;
+			}
+			$scored[] = $row;
 		}
-		if ( count( $scored ) > $limit && function_exists( 'abh_taste_profile' ) && function_exists( 'abh_taste_score_ids' ) ) {
+		$taste_pool = $from_random ? array_merge( $scored, $fill ) : $scored;
+		if ( count( $taste_pool ) > 1 && function_exists( 'abh_taste_profile' ) && function_exists( 'abh_taste_score_ids' ) ) {
 			// Relevance decides the row; when two films are equally relevant the
 			// member's taste breaks the tie, read by the same scorer the Picks
 			// row is built from. A film the taste cannot reach keeps 0 and
-			// sorts last.
+			// sorts last. Dice fill candidates get the same scores so padding is not random.
 			$profile      = abh_taste_profile( $user_id );
 			$cids         = array();
-			foreach ( $scored as $row ) {
+			foreach ( $taste_pool as $row ) {
 				$cids[] = (int) $row->movie_post_id;
 			}
 			$taste_scores = abh_taste_score_ids( $profile, $cids );
-			foreach ( $scored as $row ) {
+			foreach ( $taste_pool as $row ) {
 				$pid        = (int) $row->movie_post_id;
 				$row->taste = isset( $taste_scores[ $pid ]['score'] ) ? (float) $taste_scores[ $pid ]['score'] : 0.0;
 			}
@@ -3673,48 +3684,128 @@ add_action(
 			$uniq_scored[] = $row;
 		}
 		$scored = $uniq_scored;
+		$uniq_fill = array();
+		if ( $from_random ) {
+			foreach ( $fill as $row ) {
+				$pid = (int) $row->movie_post_id;
+				if ( $pid < 1 || isset( $seen_pid[ $pid ] ) ) {
+					continue;
+				}
+				$seen_pid[ $pid ] = true;
+				$uniq_fill[]      = $row;
+			}
+		}
+		$fill = $uniq_fill;
 		if ( function_exists( 'abh_conjure_drop_retired_rows' ) ) {
 			$scored = abh_conjure_drop_retired_rows( $scored, $user_id );
-		}
-		usort(
-			$scored,
-			function ( $a, $b ) use ( $tone_on, $scare_on ) {
-				$ha = isset( $a->relevance['hits'] ) ? (int) $a->relevance['hits'] : 0;
-				$hb = isset( $b->relevance['hits'] ) ? (int) $b->relevance['hits'] : 0;
-				if ( $ha !== $hb ) {
-					return $hb <=> $ha;
-				}
-				if ( $ha > 0 ) {
-					$na = isset( $a->relevance['tags'] ) ? (int) $a->relevance['tags'] : 0;
-					$nb = isset( $b->relevance['tags'] ) ? (int) $b->relevance['tags'] : 0;
-					if ( $na !== $nb ) {
-						return $na <=> $nb;
-					}
-				}
-				if ( $tone_on ) {
-					$da = isset( $a->tone_dist ) ? (float) $a->tone_dist : 0.0;
-					$db = isset( $b->tone_dist ) ? (float) $b->tone_dist : 0.0;
-					if ( abs( $da - $db ) > 0.001 ) {
-						return $da <=> $db;
-					}
-				}
-				if ( $scare_on ) {
-					$sa = isset( $a->scare_dist ) ? (float) $a->scare_dist : 0.0;
-					$sb = isset( $b->scare_dist ) ? (float) $b->scare_dist : 0.0;
-					if ( abs( $sa - $sb ) > 0.001 ) {
-						return $sa <=> $sb;
-					}
-				}
-				$ta = isset( $a->taste ) ? (float) $a->taste : 0.0;
-				$tb = isset( $b->taste ) ? (float) $b->taste : 0.0;
-				if ( abs( $ta - $tb ) > 0.0001 ) {
-					return $tb <=> $ta;
-				}
-				return ( (int) $a->id ) <=> ( (int) $b->id );
+			if ( $from_random ) {
+				$fill = abh_conjure_drop_retired_rows( $fill, $user_id );
 			}
-		);
+		}
+		$conjure_sort = function ( $a, $b ) use ( $tone_on, $scare_on ) {
+			$ha = isset( $a->relevance['hits'] ) ? (int) $a->relevance['hits'] : 0;
+			$hb = isset( $b->relevance['hits'] ) ? (int) $b->relevance['hits'] : 0;
+			if ( $ha !== $hb ) {
+				return $hb <=> $ha;
+			}
+			if ( $ha > 0 ) {
+				$na = isset( $a->relevance['tags'] ) ? (int) $a->relevance['tags'] : 0;
+				$nb = isset( $b->relevance['tags'] ) ? (int) $b->relevance['tags'] : 0;
+				if ( $na !== $nb ) {
+					return $na <=> $nb;
+				}
+			}
+			if ( $tone_on ) {
+				$da = isset( $a->tone_dist ) ? (float) $a->tone_dist : 0.0;
+				$db = isset( $b->tone_dist ) ? (float) $b->tone_dist : 0.0;
+				if ( abs( $da - $db ) > 0.001 ) {
+					return $da <=> $db;
+				}
+			}
+			if ( $scare_on ) {
+				$sa = isset( $a->scare_dist ) ? (float) $a->scare_dist : 0.0;
+				$sb = isset( $b->scare_dist ) ? (float) $b->scare_dist : 0.0;
+				if ( abs( $sa - $sb ) > 0.001 ) {
+					return $sa <=> $sb;
+				}
+			}
+			$ta = isset( $a->taste ) ? (float) $a->taste : 0.0;
+			$tb = isset( $b->taste ) ? (float) $b->taste : 0.0;
+			if ( abs( $ta - $tb ) > 0.0001 ) {
+				return $tb <=> $ta;
+			}
+			return ( (int) $a->id ) <=> ( (int) $b->id );
+		};
+		usort( $scored, $conjure_sort );
+		if ( $from_random ) {
+			usort( $fill, $conjure_sort );
+		}
 		$total = count( $scored );
 		$scored = array_slice( $scored, 0, $limit );
+		// Dice only: mood hits first, then pad from the same Someday (/ Saw it)
+		// shelf. Never reach outside the member's stack to fill the desk.
+		if ( $from_random && count( $scored ) < $limit && $fill ) {
+			$have = array();
+			foreach ( $scored as $row ) {
+				$pid = (int) $row->movie_post_id;
+				if ( $pid > 0 ) {
+					$have[ $pid ] = true;
+				}
+			}
+			$want_ids = array();
+			foreach ( $moods as $mid ) {
+				$mid = is_string( $mid ) ? $mid : (string) $mid;
+				if ( $mid !== '' ) {
+					$want_ids[ $mid ] = true;
+				}
+			}
+			$soft = array();
+			$rest = array();
+			foreach ( $fill as $row ) {
+				$pid = (int) $row->movie_post_id;
+				if ( $pid < 1 || isset( $have[ $pid ] ) || ! function_exists( 'abh_conjure_pills_for_post' ) ) {
+					if ( $pid > 0 && ! isset( $have[ $pid ] ) ) {
+						$rest[] = $row;
+					}
+					continue;
+				}
+				$own     = abh_conjure_pills_for_post( $pid );
+				$overlap = array();
+				foreach ( $own as $pill ) {
+					$id = isset( $pill['id'] ) ? (string) $pill['id'] : '';
+					if ( $id !== '' && isset( $want_ids[ $id ] ) ) {
+						$overlap[] = array(
+							'label' => (string) $pill['label'],
+							'id'    => $id,
+							'pct'   => 0,
+						);
+					}
+				}
+				if ( $overlap ) {
+					$row->relevance = array(
+						'pct'    => 0,
+						'hits'   => count( $overlap ),
+						'checks' => count( $want_ids ),
+						'tags'   => count( $own ),
+						'parts'  => $overlap,
+					);
+					$soft[] = $row;
+				} elseif ( $own ) {
+					$rest[] = $row;
+				}
+			}
+			foreach ( array_merge( $soft, $rest ) as $row ) {
+				if ( count( $scored ) >= $limit ) {
+					break;
+				}
+				$pid = (int) $row->movie_post_id;
+				if ( $pid < 1 || isset( $have[ $pid ] ) ) {
+					continue;
+				}
+				$have[ $pid ] = true;
+				$scored[]     = $row;
+			}
+		}
 
 		$from_pid = isset( $_POST['from'] ) ? absint( $_POST['from'] ) : 0;
 		if ( $from_pid > 0 && function_exists( 'abh_conjure_from_allowed' ) && ! abh_conjure_from_allowed( $user_id, $from_pid, $include_seen ) ) {
@@ -3752,7 +3843,9 @@ add_action(
 				}
 			}
 		}
-		if ( count( $scored ) < 1 && $moods && function_exists( 'abh_conjure_catalog_mood_rows' ) ) {
+		// Manual / film-page casts may still answer from the catalog when the
+		// stack has nothing for those vibes. Dice never leaves the shelf.
+		if ( ! $from_random && count( $scored ) < 1 && $moods && function_exists( 'abh_conjure_catalog_mood_rows' ) ) {
 			$skip = array();
 			if ( $from_pid > 0 ) {
 				$skip[] = $from_pid;
@@ -3777,6 +3870,13 @@ add_action(
 			$total = count( $scored );
 		}
 
+		$want_pill = array();
+		foreach ( $moods as $mid ) {
+			$mid = is_string( $mid ) ? $mid : (string) $mid;
+			if ( $mid !== '' ) {
+				$want_pill[ $mid ] = true;
+			}
+		}
 		$items = array();
 		foreach ( $scored as $srow ) {
 			$pid = (int) $srow->movie_post_id;
@@ -3794,6 +3894,32 @@ add_action(
 				$item['relevance_hits']   = (int) $rel['hits'];
 				$item['relevance_checks'] = (int) $rel['checks'];
 				$item['relevance_parts']  = isset( $rel['parts'] ) ? $rel['parts'] : array();
+				// Dice pads can miss the selected vibes; still surface the film's
+				// own pills so the card is not bare and refill-from-tag works.
+				if ( $from_random && empty( $item['relevance_parts'] ) && function_exists( 'abh_conjure_pills_for_post' ) ) {
+					$own    = abh_conjure_pills_for_post( $pid );
+					$picked = array();
+					foreach ( $own as $pill ) {
+						$id = isset( $pill['id'] ) ? (string) $pill['id'] : '';
+						if ( $id !== '' && isset( $want_pill[ $id ] ) ) {
+							$picked[] = array(
+								'label' => (string) $pill['label'],
+								'id'    => $id,
+								'pct'   => 0,
+							);
+						}
+					}
+					if ( ! $picked ) {
+						foreach ( array_slice( $own, 0, 3 ) as $pill ) {
+							$picked[] = array(
+								'label' => (string) $pill['label'],
+								'id'    => (string) $pill['id'],
+								'pct'   => 0,
+							);
+						}
+					}
+					$item['relevance_parts'] = $picked;
+				}
 				$tmdb = isset( $item['tmdb'] ) ? (string) $item['tmdb'] : '';
 				$item['avail_html'] = function_exists( 'abh_avail_icons_markup' )
 					? abh_avail_icons_markup( $pid, $tmdb, false, false )
@@ -3804,11 +3930,34 @@ add_action(
 		if ( function_exists( 'abh_conjure_attach_mine_html' ) ) {
 			$items = abh_conjure_attach_mine_html( $items );
 		}
-		if ( function_exists( 'abh_conjure_remember_shown' ) ) {
-			abh_conjure_remember_shown( $user_id, wp_list_pluck( $items, 'movie_post_id' ) );
-		}
+		// Do not count showings here: the cast animation can outlast the
+		// response, and a cancel mid-spin would retire films the member never
+		// saw. The client notes them when results actually paint.
 
 		wp_send_json_success( array_merge( array( 'items' => $items, 'total' => $total ), $services ) );
+	}
+);
+
+add_action(
+	'wp_ajax_abh_library_conjure_shown',
+	function () {
+		check_ajax_referer( 'abh_library', 'nonce' );
+		if ( ! is_user_logged_in() ) {
+			wp_send_json_error( array( 'message' => 'Please sign in.' ), 401 );
+		}
+		$ids = array();
+		if ( isset( $_POST['ids'] ) ) {
+			foreach ( explode( ',', sanitize_text_field( wp_unslash( $_POST['ids'] ) ) ) as $id ) {
+				$id = absint( $id );
+				if ( $id ) {
+					$ids[] = $id;
+				}
+			}
+		}
+		if ( function_exists( 'abh_conjure_remember_shown' ) ) {
+			abh_conjure_remember_shown( get_current_user_id(), $ids );
+		}
+		wp_send_json_success( array( 'ok' => 1 ) );
 	}
 );
 
@@ -8353,6 +8502,9 @@ function abhConjureBind(wrap, opts) {
     })();
   }
   var selected = { moods: [] };
+  // True after dice until the member hand-edits pills; tells the server to
+  // pad to four from Someday (/ Saw it), never the catalog.
+  var fromRandom = false;
   var pinFrom = ((inModal ? (opts.from || wrap.getAttribute("data-from")) : params.get("from")) || "").replace(/\D/g, "");
   var hintPinFrom = "";
   var hintPinMoods = [];
@@ -8887,7 +9039,7 @@ function abhConjureBind(wrap, opts) {
   syncSliderReset();
 
   function layoutOrbit() {
-    if (wrap.classList.contains("is-revealed")) return;
+    if (wrap.classList.contains("is-revealed") || wrap.classList.contains("is-casting")) return;
     var dummy = isLocked();
     var pillsBox = dummy
       ? wrap.querySelector(".abh-conjure-locked-preview .abh-conjure-pills")
@@ -9122,6 +9274,7 @@ function abhConjureBind(wrap, opts) {
       pill.textContent = labelFn(val);
       pill.dataset.value = id;
       pill.addEventListener("click", function () {
+        fromRandom = false;
         pill.classList.toggle("is-active");
         var arr = selected[group];
         var idx = arr.indexOf(id);
@@ -9148,6 +9301,7 @@ function abhConjureBind(wrap, opts) {
       pill.textContent = String(label || "").trim() || mood.replace(/-/g, " ");
       pill.dataset.value = mood;
       pill.addEventListener("click", function () {
+        fromRandom = false;
         pill.classList.toggle("is-active");
         var arr = selected.moods;
         var idx = arr.indexOf(mood);
@@ -9231,6 +9385,7 @@ function abhConjureBind(wrap, opts) {
       var id = pill.dataset.value;
       if (id && selected.moods.indexOf(id) === -1) selected.moods.push(id);
     });
+    fromRandom = selected.moods.length > 0;
     if (container) {
       pool.forEach(function (pill) {
         container.appendChild(pill);
@@ -9361,7 +9516,8 @@ function abhConjureBind(wrap, opts) {
     }
     sparkleLayer.innerHTML = "";
     if (reduceMotion) return;
-    // Let the wheel start spinning, then bloom sparkles from the hub as it fades.
+    // Spin first, then bloom sparkles as the wheel fades — reveal gate stays
+    // on its own timer so a mid-cast class change cannot strand results.
     sparkleStartTimer = setTimeout(function () {
       sparkleStartTimer = 0;
       if (!wrap.classList.contains("is-casting") || !sparkleLayer) return;
@@ -9382,13 +9538,13 @@ function abhConjureBind(wrap, opts) {
         el.style.animationDelay = Math.round(Math.random() * 80) + "ms";
         sparkleLayer.appendChild(el);
       }
-      sparkleEndTimer = setTimeout(function () {
-        sparkleEndTimer = 0;
-        sparkleDone = true;
-        if (sparkleLayer) sparkleLayer.innerHTML = "";
-        maybeReveal();
-      }, 1100);
     }, 280);
+    sparkleEndTimer = setTimeout(function () {
+      sparkleEndTimer = 0;
+      sparkleDone = true;
+      if (sparkleLayer) sparkleLayer.innerHTML = "";
+      maybeReveal();
+    }, 1000);
   }
 
   var resultItems = [];
@@ -9708,7 +9864,23 @@ function abhConjureBind(wrap, opts) {
     return out;
   }
 
-  function paintResults(items) {
+  function noteShown(items) {
+    var ids = [];
+    (items || []).forEach(function (item) {
+      var pid = parseInt(item && item.movie_post_id ? item.movie_post_id : "0", 10);
+      if (pid && ids.indexOf(pid) === -1) ids.push(pid);
+    });
+    if (!ids.length) return;
+    fetch(ajax, {
+      method: "POST",
+      credentials: "same-origin",
+      headers: {"Content-Type":"application/x-www-form-urlencoded"},
+      body: "action=abh_library_conjure_shown&nonce=" + encodeURIComponent(nonce) + "&ids=" + encodeURIComponent(ids.join(","))
+    }).catch(function () {});
+  }
+
+  function paintResults(items, opts) {
+    opts = opts && typeof opts === "object" ? opts : {};
     items = uniqueFilms(items);
     resultItems = items.slice();
     rememberItems(items);
@@ -9716,6 +9888,7 @@ function abhConjureBind(wrap, opts) {
     items.forEach(function (item, i) {
       results.appendChild(buildResultCard(item, i));
     });
+    if (opts.note !== false) noteShown(items);
     if (inModal) captureDesk();
   }
 
@@ -10058,6 +10231,9 @@ function abhConjureBind(wrap, opts) {
     setWantedMoods(selected.moods);
     var body = "action=abh_library_conjure&nonce=" + encodeURIComponent(nonce);
     if (selected.moods.length) body += "&moods=" + encodeURIComponent(selected.moods.join(","));
+    var sendRandom = fromRandom;
+    fromRandom = false;
+    if (sendRandom) body += "&random=1";
     var sendFrom = pinFrom;
     pinFrom = "";
     if (!sendFrom && hintPinFrom) {
@@ -10093,6 +10269,7 @@ function abhConjureBind(wrap, opts) {
   btn.addEventListener("click", function () {
     if (isLocked()) return;
     if (wrap.classList.contains("is-revealed")) {
+      fromRandom = false;
       selected.moods = [];
       wrap.querySelectorAll(".abh-conjure-pill.is-active").forEach(function (pill) {
         pill.classList.remove("is-active");
@@ -10228,6 +10405,7 @@ function abhConjureBind(wrap, opts) {
       return false;
     }
     try {
+      clearSparkleTimers();
       selected.moods = Array.isArray(snap.moods) ? snap.moods.slice() : [];
       wrap.querySelectorAll(".abh-conjure-scope-btn").forEach(function (bit) {
         var key = bit.getAttribute("data-avail") || "";
@@ -10245,7 +10423,7 @@ function abhConjureBind(wrap, opts) {
       wrap.classList.remove("is-casting", "is-awaiting");
       wrap.classList.add("is-revealed");
       sessionItems = Array.isArray(snap.sessionItems) ? snap.sessionItems.slice() : [];
-      paintResults(snap.items);
+      paintResults(snap.items, { note: false });
       restoreWand();
       if (btn) btn.disabled = isLocked();
       writeAdvancedPrefs();
@@ -10278,6 +10456,7 @@ function abhConjureBind(wrap, opts) {
         results.innerHTML = "";
         return;
       }
+      fromRandom = false;
       selected.moods = [];
       wrap.querySelectorAll(".abh-conjure-pill.is-active").forEach(function (pill) {
         pill.classList.remove("is-active");
@@ -10301,6 +10480,7 @@ function abhConjureBind(wrap, opts) {
     applyMood: applyMood,
     layoutOrbit: layoutOrbit,
     reset: function () {
+      fromRandom = false;
       selected.moods = [];
       wrap.querySelectorAll(".abh-conjure-pill.is-active").forEach(function (pill) {
         pill.classList.remove("is-active");
