@@ -9207,6 +9207,8 @@ function abhConjureBind(wrap, opts) {
   var sparkleLayer = wrap.querySelector(".abh-conjure-sparkles");
   var pendingResp = null;
   var sparkleDone = false;
+  var sparkleStartTimer = 0;
+  var sparkleEndTimer = 0;
   var reduceMotion = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
   function pickRandomPills() {
@@ -9336,9 +9338,22 @@ function abhConjureBind(wrap, opts) {
     btn.addEventListener("transitionend", onEnd);
   }
 
+  function clearSparkleTimers() {
+    if (sparkleStartTimer) {
+      clearTimeout(sparkleStartTimer);
+      sparkleStartTimer = 0;
+    }
+    if (sparkleEndTimer) {
+      clearTimeout(sparkleEndTimer);
+      sparkleEndTimer = 0;
+    }
+  }
+
   function burstSparkles() {
+    clearSparkleTimers();
     sparkleDone = reduceMotion;
-    wrap.classList.remove("is-revealed");
+    wrap.classList.remove("is-revealed", "is-casting");
+    void wrap.offsetWidth;
     wrap.classList.add("is-casting");
     if (!sparkleLayer) {
       sparkleDone = true;
@@ -9346,28 +9361,34 @@ function abhConjureBind(wrap, opts) {
     }
     sparkleLayer.innerHTML = "";
     if (reduceMotion) return;
-    var flash = wrap.querySelector(".abh-conjure-hub-flash");
-    if (flash) {
-      flash.classList.remove("is-fire");
-      void flash.offsetWidth;
-      flash.classList.add("is-fire");
-    }
-    var n = 36;
-    for (var s = 0; s < n; s++) {
-      var el = document.createElement("span");
-      el.className = "abh-conjure-spark abh-hub-spark" + (s % 3 === 0 ? " is-star" : "");
-      var ang = (s / n) * Math.PI * 2 + Math.random() * 0.35;
-      var dist = 52 + Math.random() * 90;
-      el.style.setProperty("--dx", Math.round(Math.cos(ang) * dist) + "px");
-      el.style.setProperty("--dy", Math.round(Math.sin(ang) * dist) + "px");
-      el.style.animationDelay = Math.round(Math.random() * 80) + "ms";
-      sparkleLayer.appendChild(el);
-    }
-    setTimeout(function () {
-      sparkleDone = true;
-      if (sparkleLayer) sparkleLayer.innerHTML = "";
-      maybeReveal();
-    }, 1100);
+    // Let the wheel start spinning, then bloom sparkles from the hub as it fades.
+    sparkleStartTimer = setTimeout(function () {
+      sparkleStartTimer = 0;
+      if (!wrap.classList.contains("is-casting") || !sparkleLayer) return;
+      var flash = wrap.querySelector(".abh-conjure-hub-flash");
+      if (flash) {
+        flash.classList.remove("is-fire");
+        void flash.offsetWidth;
+        flash.classList.add("is-fire");
+      }
+      var n = 36;
+      for (var s = 0; s < n; s++) {
+        var el = document.createElement("span");
+        el.className = "abh-conjure-spark abh-hub-spark" + (s % 3 === 0 ? " is-star" : "");
+        var ang = (s / n) * Math.PI * 2 + Math.random() * 0.35;
+        var dist = 52 + Math.random() * 90;
+        el.style.setProperty("--dx", Math.round(Math.cos(ang) * dist) + "px");
+        el.style.setProperty("--dy", Math.round(Math.sin(ang) * dist) + "px");
+        el.style.animationDelay = Math.round(Math.random() * 80) + "ms";
+        sparkleLayer.appendChild(el);
+      }
+      sparkleEndTimer = setTimeout(function () {
+        sparkleEndTimer = 0;
+        sparkleDone = true;
+        if (sparkleLayer) sparkleLayer.innerHTML = "";
+        maybeReveal();
+      }, 1100);
+    }, 280);
   }
 
   var resultItems = [];
@@ -10106,6 +10127,7 @@ function abhConjureBind(wrap, opts) {
     var modalRoot = wrap.closest("#abh-conjure-modal");
     pinFrom = "";
     dropArrivalParams();
+    clearSparkleTimers();
     wrap.classList.remove("is-casting", "is-revealed");
     if (sparkleLayer) sparkleLayer.innerHTML = "";
     results.innerHTML = "";
