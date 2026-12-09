@@ -8878,7 +8878,15 @@ function abhConjureBind(wrap, opts) {
     if (advanced && locked) advanced.open = false;
     paintHub();
     if (wasLocked && !locked) syncFeatures();
-    else if (locked) emptyPills();
+    else if (locked) {
+      // Drop any held results so a prior session's desk cannot sit on top of
+      // the locked unlock copy (new / empty Someday accounts).
+      emptyPills();
+      wrap.classList.remove("is-revealed", "is-casting");
+      if (results) results.innerHTML = "";
+      resultItems = [];
+      sessionItems = [];
+    }
   }
 
   function loadFilters(done) {
@@ -10461,6 +10469,11 @@ function abhConjureBind(wrap, opts) {
     if (!snap || !snap.items || !snap.items.length) {
       return false;
     }
+    // Locked Conjure must stay on the unlock note — never replay a desk from
+    // another account / earlier session on top of it.
+    if (isLocked()) {
+      return false;
+    }
     try {
       clearSparkleTimers();
       selected.moods = Array.isArray(snap.moods) ? snap.moods.slice() : [];
@@ -10890,6 +10903,8 @@ add_action( "wp_footer", function () {
 .abh-top-bar-conjure #abh-conjure-dock,
 .abh-top-bar-conjure .abh-conjure-dock-open{pointer-events:auto;}
 #abh-conjure-modal .abh-conjure.is-locked .abh-conjure-advanced,#abh-conjure-modal .abh-conjure.is-locked .abh-conjure-filters,#abh-conjure-modal .abh-conjure.is-locked .abh-conjure-tools{display:none;}
+#abh-conjure-modal .abh-conjure.is-locked .abh-conjure-results{display:none!important;}
+#abh-conjure-modal .abh-conjure.is-revealed .abh-conjure-locked-note{display:none!important;}
 #abh-conjure-modal .abh-conjure.is-locked{flex:1 1 auto;min-height:0;width:100%;}
 #abh-conjure-modal .abh-conjure.is-locked:not(.is-revealed) .abh-conjure-cloud{position:relative;display:flex;align-items:center;justify-content:center;flex:1 1 auto;min-height:360px;width:100%;}
 #abh-conjure-modal .abh-conjure.is-locked .abh-conjure-btn:disabled{opacity:1;}
@@ -11146,9 +11161,23 @@ body.abh-conjure-modal-open{overflow:hidden;}
     if (opener && typeof opener.focus === "function") opener.focus();
     opener = null;
   }
+  function conjureIsLocked() {
+    if (dockRoot && dockRoot.classList.contains("is-locked")) return true;
+    var wrap = modal.querySelector(".abh-conjure");
+    if (wrap && wrap.classList.contains("is-locked")) return true;
+    var need = parseInt((dockRoot && dockRoot.getAttribute("data-need")) || "10", 10) || 10;
+    var stack = parseInt((dockRoot && dockRoot.getAttribute("data-stack")) || "0", 10) || 0;
+    return stack < need;
+  }
   function restoreHeldDesk() {
     var snap = readDesk();
     if (!snap) return false;
+    // New / empty-Someday accounts stay on the unlock screen; never revive a
+    // previous browser session's results underneath the lock note.
+    if (conjureIsLocked()) {
+      clearDesk();
+      return false;
+    }
     ensureTool({});
     if (!tool || typeof tool.restoreDesk !== "function" || !tool.restoreDesk(snap)) {
       return false;
@@ -11182,6 +11211,10 @@ body.abh-conjure-modal-open{overflow:hidden;}
     opener = document.activeElement;
     var hinted = (typeof window.abhPeekSomedayPills === "function") ? window.abhPeekSomedayPills() : [];
     var fresh = !!(opts.mood || opts.from || (hinted && hinted.length));
+    if (conjureIsLocked()) {
+      clearDesk();
+      fresh = true;
+    }
     if (!fresh && restoreHeldDesk()) {
       expand();
       if (tool && tool.syncAdvancedOpen) tool.syncAdvancedOpen();
@@ -11215,6 +11248,11 @@ body.abh-conjure-modal-open{overflow:hidden;}
   }
   function tryDockFromDesk() {
     pinDock();
+    if (conjureIsLocked()) {
+      clearDesk();
+      paintDock([]);
+      return;
+    }
     var snap = readDesk();
     if (!snap) {
       paintDock([]);
