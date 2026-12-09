@@ -5378,6 +5378,29 @@ document.addEventListener("DOMContentLoaded", function () {
     return year + "-" + month + "-" + day;
   }
 
+  function ensureViewingYearOptions(yearEl) {
+    if (!yearEl) return;
+    var maxYear = parseInt((parseWatchedParts(dateMax).year || ""), 10);
+    if (!maxYear) return;
+    var top = 0;
+    Array.prototype.forEach.call(yearEl.options, function (opt) {
+      if (!opt.value) return;
+      var n = parseInt(opt.value, 10);
+      if (n > top) top = n;
+    });
+    if (top >= maxYear) return;
+    // Template years used to stop at "this year". Fill forward so scheduling
+    // into next year works even on a tab that loaded an older markup shell.
+    var anchor = yearEl.options[1] || null;
+    for (var y = top + 1; y <= maxYear; y++) {
+      var opt = document.createElement("option");
+      opt.value = String(y);
+      opt.textContent = String(y);
+      yearEl.insertBefore(opt, anchor);
+      anchor = opt;
+    }
+  }
+
   function syncViewingDateControls(row) {
     if (!row) return;
     // Clearing the date hides the Clear button, so it only ever offers work that
@@ -5388,10 +5411,10 @@ document.addEventListener("DOMContentLoaded", function () {
     var monthEl = row.querySelector(".abh-library-viewing-month");
     var dayEl = row.querySelector(".abh-library-viewing-day");
     if (!yearEl || !monthEl || !dayEl) return;
+    ensureViewingYearOptions(yearEl);
     var year = yearEl.value;
     var month = monthEl.value;
     var day = dayEl.value;
-    var maxParts = parseWatchedParts(dateMax);
     monthEl.disabled = !year;
     dayEl.disabled = !year || !month;
     if (!year) {
@@ -5399,27 +5422,19 @@ document.addEventListener("DOMContentLoaded", function () {
       dayEl.value = "";
       return;
     }
+    // Future dates are allowed: every month and every day in that month can be
+    // picked. The year list (through dateMax) is the scheduling horizon.
     Array.prototype.forEach.call(monthEl.options, function (opt) {
       if (!opt.value) return;
-      var tooLate = year === maxParts.year && opt.value > maxParts.month;
-      opt.hidden = !!tooLate;
-      opt.disabled = !!tooLate;
+      opt.hidden = false;
+      opt.disabled = false;
     });
-    if (month && monthEl.querySelector('option[value="' + month + '"]:disabled')) {
-      month = "";
-      monthEl.value = "";
-      day = "";
-      dayEl.value = "";
-    }
     dayEl.disabled = !month;
     if (!month) {
       dayEl.value = "";
       return;
     }
     var maxDay = daysInMonth(year, month);
-    if (year === maxParts.year && month === maxParts.month) {
-      maxDay = Math.min(maxDay, parseInt(maxParts.day, 10) || maxDay);
-    }
     var keep = day;
     dayEl.innerHTML = '<option value="">Day</option>';
     for (var d = 1; d <= maxDay; d++) {
