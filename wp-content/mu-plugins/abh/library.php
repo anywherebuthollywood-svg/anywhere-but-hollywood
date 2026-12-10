@@ -1935,6 +1935,10 @@ function abh_library_action_icon( $kind ) {
 	if ( $kind === 'bookmark' ) {
 		return '<svg class="' . $cls . '" viewBox="0 0 24 24" width="' . $w . '" height="' . $h . '" aria-hidden="true" focusable="false"><path class="abh-icon-fill" d="M7.2 4.4h9.6c.5 0 .9.4.9.9V20l-5.7-3.2L6.3 20V5.3c0-.5.4-.9.9-.9z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></svg>';
 	}
+	// Magnifier: same hollow stroke as bookmark / eye count marks.
+	if ( $kind === 'search' ) {
+		return '<svg class="' . $cls . '" viewBox="0 0 24 24" width="' . $w . '" height="' . $h . '" aria-hidden="true" focusable="false"><circle cx="10.5" cy="10.5" r="6.2" fill="none" stroke="currentColor" stroke-width="1.7"/><path fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" d="m15.2 15.2 4.1 4.1"/></svg>';
+	}
 	// Outlined eye, heart as the pupil: Saw it, loved it.
 	if ( $kind === 'heart' ) {
 		return '<svg class="' . $cls . '" viewBox="0 0 24 24" width="' . $w . '" height="' . $h . '" aria-hidden="true" focusable="false"><path class="abh-icon-fill" d="M2.2 12s4.3-6.5 9.8-6.5S21.8 12 21.8 12 17.5 18.5 12 18.5 2.2 12 2.2 12z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><path d="M12 15.65C9.4 13.9 8.55 12.45 8.55 11.25c0-1.15.85-1.85 1.95-1.85.7 0 1.2.35 1.5.9.3-.55.8-.9 1.5-.9 1.1 0 1.95.7 1.95 1.85 0 1.2-.85 2.65-3.45 4.4z" fill="currentColor" stroke="currentColor" stroke-width=".6" stroke-linejoin="round"/></svg>';
