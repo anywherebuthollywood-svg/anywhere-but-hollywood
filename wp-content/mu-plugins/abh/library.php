@@ -2029,6 +2029,14 @@ function abh_library_action_icon( $kind ) {
 	if ( $kind === 'pencil' ) {
 		return '<svg class="' . $cls . '" viewBox="0 0 24 24" width="' . $w . '" height="' . $h . '" aria-hidden="true" focusable="false"><path d="M17 3a2.85 2.85 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5L17 3z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 	}
+	// Calendar: add a watch date.
+	if ( $kind === 'calendar' ) {
+		return '<svg class="' . $cls . '" viewBox="0 0 24 24" width="' . $w . '" height="' . $h . '" aria-hidden="true" focusable="false"><rect x="4.2" y="5.8" width="15.6" height="14.2" rx="1.8" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M8 3.8v4.2M16 3.8v4.2" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/><path d="M4.2 10.2h15.6" fill="none" stroke="currentColor" stroke-width="1.7"/></svg>';
+	}
+	// Note page: add a journal note.
+	if ( $kind === 'note' ) {
+		return '<svg class="' . $cls . '" viewBox="0 0 24 24" width="' . $w . '" height="' . $h . '" aria-hidden="true" focusable="false"><path d="M7 4.2h7.1L18.8 9v10.2c0 .9-.7 1.6-1.6 1.6H7c-.9 0-1.6-.7-1.6-1.6V5.8C5.4 4.9 6.1 4.2 7 4.2z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><path d="M14.1 4.4v4.8h4.7" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><path d="M8.4 13h7.2M8.4 16.2h4.8" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>';
+	}
 	return '<svg class="' . $cls . '" viewBox="0 0 24 24" width="' . $w . '" height="' . $h . '" aria-hidden="true" focusable="false"><rect x="5" y="4.5" width="14" height="15" rx="1.6" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M8 8.2h8M8 11.4h8M8 14.6h5.2" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/><path d="m15.4 14.2 3.3 2.1-3.3 2.1z" fill="currentColor"/></svg>';
 }
 }
