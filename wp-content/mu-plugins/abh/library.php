@@ -2653,9 +2653,11 @@ if ( ! function_exists( 'abh_library_journal_note_item_html' ) ) {
  * @param bool   $sortable When true, the card gets a dedicated reorder handle.
  * @param bool   $editable When true, a hover pencil opens in-place edit.
  * @param string $format   Optional format tag when this note has no date.
+ * @param int    $comment_id Linked public comment, if any.
+ * @param bool   $pinned   When true, the note stays on the preceding watch until dragged away.
  * @return string
  */
-function abh_library_journal_note_item_html( $text, $sortable = false, $editable = false, $format = '', $comment_id = 0 ) {
+function abh_library_journal_note_item_html( $text, $sortable = false, $editable = false, $format = '', $comment_id = 0, $pinned = false ) {
 	$text = trim( (string) $text );
 	if ( $text === '' ) {
 		return '';
@@ -2664,6 +2666,9 @@ function abh_library_journal_note_item_html( $text, $sortable = false, $editable
 	$attrs = ' data-note-text="' . esc_attr( $text ) . '"';
 	if ( (int) $comment_id > 0 ) {
 		$attrs .= ' data-comment-id="' . esc_attr( (string) (int) $comment_id ) . '"';
+	}
+	if ( $pinned ) {
+		$attrs .= ' data-pinned-to-watch="1"';
 	}
 	if ( $sortable ) {
 		$class .= ' is-sortable';
@@ -2777,18 +2782,7 @@ function abh_library_viewings_markup( $viewings, $heading = 'Log', $notes = null
 			}
 			continue;
 		}
-		$watch_cid  = 0;
-		$watch_note = '';
-		foreach ( $parsed as $i => $part ) {
-			if ( isset( $part['key'] ) && $part['key'] === $key && ! empty( $part['text'] ) ) {
-				$watch_cid  = $note_cid( $part['text'] );
-				$watch_note = $part['text'];
-				break;
-			}
-		}
-		$html .= '<li class="' . esc_attr( $li_class ) . '" data-watch-key="' . esc_attr( $key ) . '"'
-			. ( $watch_note !== '' ? ' data-note-text="' . esc_attr( $watch_note ) . '"' : '' )
-			. ( $watch_cid > 0 ? ' data-comment-id="' . esc_attr( (string) $watch_cid ) . '"' : '' ) . '>';
+		$html .= '<li class="' . esc_attr( $li_class ) . '" data-watch-key="' . esc_attr( $key ) . '">';
 		if ( $meta ) {
 			$raw    = function_exists( 'abh_library_sanitize_watched_at' ) ? abh_library_sanitize_watched_at( isset( $viewing['watched_at'] ) ? $viewing['watched_at'] : '' ) : ( isset( $viewing['watched_at'] ) ? (string) $viewing['watched_at'] : '' );
 			$month  = '';
@@ -2828,13 +2822,13 @@ function abh_library_viewings_markup( $viewings, $heading = 'Log', $notes = null
 				$html .= abh_library_journal_pencil_html( 'watch', implode( ' · ', $meta ) );
 			}
 		}
+		$html .= '</li>';
 		foreach ( $parsed as $i => $part ) {
 			if ( isset( $part['key'] ) && $part['key'] === $key && ! empty( $part['text'] ) ) {
-				$html         .= abh_library_viewing_note_html( $part['text'], $note_cid( $part['text'] ) );
+				$html         .= abh_library_journal_note_item_html( $part['text'], $sortable, $editable, '', $note_cid( $part['text'] ), true );
 				$emitted[ $i ] = true;
 			}
 		}
-		$html .= '</li>';
 	}
 	foreach ( $parsed as $i => $part ) {
 		if ( isset( $emitted[ $i ] ) || empty( $part['text'] ) ) {

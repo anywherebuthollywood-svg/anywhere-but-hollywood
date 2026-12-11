@@ -6289,6 +6289,7 @@ document.addEventListener("DOMContentLoaded", function () {
     if (!sibling) return;
     if (up) row.parentNode.insertBefore(row, sibling);
     else row.parentNode.insertBefore(row, sibling.nextSibling);
+    applyNoteRowPin(row);
   }
 
   function noteHandleKeydown(e) {
@@ -6330,12 +6331,29 @@ document.addEventListener("DOMContentLoaded", function () {
     else noteDrag.list.appendChild(noteDrag.row);
   }
 
+  function logPrevViewing(row) {
+    var prev = row ? row.previousElementSibling : null;
+    while (prev && prev.classList && prev.classList.contains("abh-library-inplace-slot")) {
+      prev = prev.previousElementSibling;
+    }
+    return (prev && prev.classList && prev.classList.contains("abh-library-viewing")) ? prev : null;
+  }
+
+  function applyNoteRowPin(row) {
+    if (!row) return;
+    if (logPrevViewing(row)) pinNoteToWatch(row);
+    else unpinNoteFromWatch(row);
+  }
+
   function endNoteDrag(e) {
     if (!noteDrag) return;
     if (e && e.pointerId !== undefined && e.pointerId !== noteDrag.id) return;
     var drag = noteDrag;
     noteDrag = null;
-    if (drag.row) drag.row.classList.remove("is-dragging");
+    if (drag.row) {
+      drag.row.classList.remove("is-dragging");
+      applyNoteRowPin(drag.row);
+    }
     if (drag.handle && typeof drag.handle.releasePointerCapture === "function") {
       try { drag.handle.releasePointerCapture(drag.id); } catch (err) {}
     }
@@ -6358,12 +6376,27 @@ document.addEventListener("DOMContentLoaded", function () {
 
   function viewLogSignature(list) {
     return Array.prototype.map.call(list ? list.children : [], function (el) {
-      if (!el.classList || !el.classList.contains("journal-viewing")) return "";
+      if (!el.classList || !el.classList.contains("journal-viewing") || el.hidden) return "";
       if (el.classList.contains("journal-viewing--note")) {
-        return "n:" + (el.getAttribute("data-note-text") || "");
+        var pin = el.getAttribute("data-pinned-to-watch") === "1" ? "P:" : "n:";
+        return pin + (el.getAttribute("data-note-text") || "");
       }
       return "v:" + (el.getAttribute("data-watch-key") || "");
     }).join("\n");
+  }
+
+  function viewNotePrevWatch(el) {
+    var prev = el ? el.previousElementSibling : null;
+    while (prev && (!prev.classList || !prev.classList.contains("journal-viewing") || prev.hidden)) {
+      prev = prev.previousElementSibling;
+    }
+    return viewLogIsWatch(prev) ? prev : null;
+  }
+
+  function applyViewNotePin(row) {
+    if (!row) return;
+    if (viewNotePrevWatch(row)) row.setAttribute("data-pinned-to-watch", "1");
+    else row.removeAttribute("data-pinned-to-watch");
   }
 
   function collectViewNotes(list) {
@@ -6371,19 +6404,19 @@ document.addEventListener("DOMContentLoaded", function () {
     var lastKey = "";
     var sawWatch = false;
     Array.prototype.forEach.call(list ? list.children : [], function (el, index) {
-      if (!el.classList || !el.classList.contains("journal-viewing")) return;
+      if (!el.classList || !el.classList.contains("journal-viewing") || el.hidden) return;
       if (viewLogIsWatch(el)) {
         lastKey = canonicalWatchKey(el.getAttribute("data-watch-key") || "");
         sawWatch = true;
-        var inline = (el.getAttribute("data-note-text") || "").trim().replace(/\n{2,}/g, "\n");
-        if (inline && lastKey) parts.push("@abh-watch " + lastKey + " " + inline);
         return;
       }
       if (!el.classList.contains("journal-viewing--note")) return;
       var value = (el.getAttribute("data-note-text") || "").trim().replace(/\n{2,}/g, "\n");
       if (!value) return;
       var key = "";
-      if (sawWatch && viewLogHasWatchAfter(list, index)) key = lastKey;
+      var pinned = el.getAttribute("data-pinned-to-watch") === "1";
+      if (pinned && sawWatch) key = lastKey;
+      else if (sawWatch && viewLogHasWatchAfter(list, index)) key = lastKey;
       else if (!sawWatch && viewLogHasWatchAfter(list, index)) key = "^";
       parts.push(key ? ("@abh-watch " + key + " " + value) : value);
     });
@@ -6540,6 +6573,7 @@ document.addEventListener("DOMContentLoaded", function () {
       document.removeEventListener("click", swallow, true);
     };
     document.addEventListener("click", swallow, true);
+    applyViewNotePin(drag.row);
     if (viewLogSignature(drag.list) === drag.sig) return;
     persistViewNoteOrder(drag.list);
   }
@@ -6561,6 +6595,7 @@ document.addEventListener("DOMContentLoaded", function () {
     var list = row.parentNode;
     var sig = viewLogSignature(list);
     if (!moveViewNoteRow(row, e.key === "ArrowUp")) return;
+    applyViewNotePin(row);
     row.focus();
     if (viewLogSignature(list) !== sig) persistViewNoteOrder(list);
   }
@@ -6861,6 +6896,7 @@ document.addEventListener("DOMContentLoaded", function () {
         dropInplaceChrome(card);
         revealCardDisplay(card);
       });
+      revealHiddenInplaceNotes(wrap);
     }
     wrap.classList.toggle("is-inplace", !!on);
     wrap.classList.toggle("is-inplace-watch", !!on && kind === "watch");
@@ -6959,6 +6995,42 @@ document.addEventListener("DOMContentLoaded", function () {
       el.hidden = false;
     });
   }
+  function hideMatchingWatchViewNotes(card, extraNote) {
+    if (!card || !extraNote) return;
+    var area = extraNote.querySelector(".abh-library-note-input");
+    var text = area ? (area.value || "").trim() : "";
+    if (!text) return;
+    var el = card.nextElementSibling;
+    while (el && el.classList && el.classList.contains("journal-viewing--note") && el.getAttribute("data-pinned-to-watch") === "1") {
+      var next = el.nextElementSibling;
+      if ((el.getAttribute("data-note-text") || "").trim() === text) {
+        el.hidden = true;
+        el.setAttribute("data-hidden-for-inplace", "1");
+      }
+      el = next;
+    }
+  }
+  function commentIdFromPinnedViewNote(card, text) {
+    if (!card) return "";
+    var el = card.nextElementSibling;
+    while (el && el.classList && el.classList.contains("journal-viewing--note") && el.getAttribute("data-pinned-to-watch") === "1") {
+      var noteText = (el.getAttribute("data-note-text") || "").trim();
+      if (!text || noteText === text) {
+        var id = el.getAttribute("data-comment-id") || "";
+        if (id) return id;
+      }
+      el = el.nextElementSibling;
+    }
+    return "";
+  }
+  function revealHiddenInplaceNotes(wrap) {
+    wrap = wrap || movieJournalRoot();
+    if (!wrap) return;
+    wrap.querySelectorAll('.journal-viewing--note[data-hidden-for-inplace="1"]').forEach(function (el) {
+      el.hidden = false;
+      el.removeAttribute("data-hidden-for-inplace");
+    });
+  }
   function viewCardForWatchKey(key) {
     var wrap = movieJournalRoot();
     if (!wrap) return null;
@@ -7025,6 +7097,7 @@ document.addEventListener("DOMContentLoaded", function () {
     }
     if (row) row.removeAttribute("data-inplace-row");
     if (card) revealCardDisplay(card);
+    revealHiddenInplaceNotes();
     inplaceState = null;
   }
   function inplaceRowGone(row) {
@@ -7355,7 +7428,9 @@ document.addEventListener("DOMContentLoaded", function () {
     if (!form) return;
     var commentTexts = [];
     if (inplaceState) {
-      var originalNote = (inplaceState.card && inplaceState.card.getAttribute("data-note-text")) || "";
+      var originalNote = inplaceState.originalNote != null
+        ? String(inplaceState.originalNote)
+        : ((inplaceState.card && inplaceState.card.getAttribute("data-note-text")) || "");
       [inplaceState.row, inplaceState.noteRow].forEach(function (row) {
         if (!row || !row.querySelector) return;
         var box = notePostBox(row);
@@ -7486,20 +7561,29 @@ document.addEventListener("DOMContentLoaded", function () {
       extraNote.setAttribute("data-inplace-row", id + "-note");
       card.appendChild(extraNote);
     }
+    var extraText = "";
+    if (extraNote) {
+      var extraArea = extraNote.querySelector(".abh-library-note-input");
+      extraText = extraArea ? (extraArea.value || "").trim() : "";
+    }
+    var originalNote = extraText || (card.getAttribute("data-note-text") || "");
     var commentId = card.getAttribute("data-comment-id") || "";
     if (!commentId) {
       var noteWithId = card.querySelector("[data-comment-id]");
       if (noteWithId) commentId = noteWithId.getAttribute("data-comment-id") || "";
     }
+    if (!commentId && extraNote) commentId = extraNote.getAttribute("data-comment-id") || "";
+    if (!commentId) commentId = commentIdFromPinnedViewNote(card, extraText || originalNote);
     if (commentId) {
       if (row.classList.contains("abh-library-note-row")) row.setAttribute("data-comment-id", commentId);
       if (extraNote) extraNote.setAttribute("data-comment-id", commentId);
     }
+    if (extraNote) hideMatchingWatchViewNotes(card, extraNote);
     var wrapInplace = movieJournalRoot();
     if (wrapInplace) wrapInplace.classList.toggle("is-inplace-with-note", !!extraNote);
     var showRemove = card.getAttribute("data-inplace-draft") !== "1";
     card.appendChild(makeInplaceActions(unified ? "unified" : kind, showRemove));
-    inplaceState = { kind: kind, row: row, card: card, slot: slot, snap: snap, noteRow: extraNote, unified: unified };
+    inplaceState = { kind: kind, row: row, card: card, slot: slot, snap: snap, noteRow: extraNote, unified: unified, originalNote: originalNote };
     if (kind === "watch") {
       if (row && row.classList && row.classList.contains("abh-library-viewing")) {
         row.setAttribute("data-opt-in-date", "1");
