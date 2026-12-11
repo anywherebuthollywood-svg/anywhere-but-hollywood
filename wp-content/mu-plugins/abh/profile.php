@@ -507,8 +507,6 @@ add_action(
 		$css .= ".abh-profile-collage.is-editing .abh-profile-pin-face{pointer-events:none}";
 		$css .= "body.abh-profile h1,body.abh-profile h2,body.abh-profile h3,body.abh-profile h4{float:none!important;display:block!important;width:auto!important;max-width:100%;clear:none}";
 		$css .= ".abh-profile-actions{display:flex;flex-wrap:wrap;align-items:center;gap:.6rem 1rem;margin:.55rem 0 0;position:relative;z-index:4}";
-		$css .= ".abh-profile-hero.has-board .abh-movie-share-toggle,.abh-profile-actions .abh-movie-share-toggle{background:rgba(11,22,32,.35);border-color:rgba(244,193,90,.4);color:#F4C15A;box-shadow:none}";
-		$css .= ".abh-profile-hero.has-board .abh-movie-share-toggle:hover,.abh-profile-hero.has-board .abh-movie-share[open] .abh-movie-share-toggle,.abh-profile-actions .abh-movie-share-toggle:hover,.abh-profile-actions .abh-movie-share[open] .abh-movie-share-toggle{background:rgba(244,193,90,.16);border-color:#F4C15A;color:#F4C15A}";
 		$css .= ".abh-profile-edit-link{display:inline-block;margin:0;padding:0;border:0;background:none;color:#5c6f7c;text-decoration:underline;text-underline-offset:2px;font-weight:600;font-size:.85rem;white-space:nowrap;writing-mode:horizontal-tb}";
 		$css .= ".abh-profile-edit-link:hover,.abh-profile-edit-link:focus{background:none;color:#C98C28}";
 		$css .= ".abh-profile-hero.has-board{display:flex;flex-direction:column;align-items:stretch;position:relative;width:100%;margin:0 0 1.75rem;overflow:hidden;border-radius:16px;background:#162129}";
@@ -918,16 +916,15 @@ function abh_profile_head_markup( $user ) {
 		$html .= '<div class="abh-profile-bio">' . nl2br( esc_html( $bio ) ) . "</div>";
 	}
 	$actions = abh_profile_follow_button( $user );
-	if ( function_exists( 'abh_profile_show_block' ) && abh_profile_show_block( $user->ID, 'pinboard' ) && function_exists( 'abh_pinboard_share_markup' ) ) {
-		$actions .= abh_pinboard_share_markup( $user );
-	}
 	if ( abh_profile_is_owner( $user ) && function_exists( "abh_library_listing_url" ) ) {
 		$edit_href = function_exists( "abh_library_pinboard_edit_url" )
 			? abh_library_pinboard_edit_url()
 			: ( function_exists( "abh_library_pinboard_url" ) ? abh_library_pinboard_url() : abh_library_listing_url() );
 		$actions  .= '<a class="abh-profile-edit-link" href="' . esc_url( $edit_href ) . '">Edit pinboard</a>';
 	}
-	$html .= '<div class="abh-profile-actions">' . $actions . "</div>";
+	if ( $actions !== '' ) {
+		$html .= '<div class="abh-profile-actions">' . $actions . "</div>";
+	}
 	$html .= "</div></header>";
 	return $html;
 }
