@@ -1292,6 +1292,30 @@ test.describe('header chrome as a member', { tag: '@local' }, () => {
     await expect(cancel).toHaveCSS('color', 'rgb(244, 193, 90)');
   });
 
+  test('the movie journal add watch and add note are icons', async ({ page }) => {
+    await signIn(page, MEMBER);
+    await openWriteup(page, 0);
+    const journal = page.locator('.movie-page-hero-journal');
+    const watch = journal.locator('.movie-page-hero-journal-add-watch');
+    const note = journal.locator('.movie-page-hero-journal-add-note');
+    await expect(watch).toBeVisible();
+    await expect(note).toBeVisible();
+    await expect(watch).toHaveAttribute('aria-label', 'Add watch');
+    await expect(note).toHaveAttribute('aria-label', 'Add note');
+    await expect(watch.locator('.abh-library-action-svg')).toBeVisible();
+    await expect(note.locator('.abh-library-action-svg')).toBeVisible();
+    await expect(watch).toHaveCSS('width', '32px');
+    await expect(note).toHaveCSS('width', '32px');
+    await watch.hover();
+    await expect(watch.locator('.abh-icon-tip')).toBeVisible();
+    await expect(watch.locator('.abh-icon-tip')).toHaveText('Add watch');
+    await note.hover();
+    await expect(note.locator('.abh-icon-tip')).toBeVisible();
+    await expect(note.locator('.abh-icon-tip')).toHaveText('Add note');
+    await watch.click();
+    await expect(journal.locator('.abh-library-inplace-save')).toBeVisible();
+  });
+
   test('a vertical swipe over the movie journal still scrolls the page', async ({ page }) => {
     await signIn(page, MEMBER);
     await openWriteup(page, 0);
