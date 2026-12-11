@@ -1,6 +1,6 @@
 const { test, expect } = require('@playwright/test');
 const { execFileSync } = require('node:child_process');
-const { clickFeaturedPoster, expectHeaderShelfLinks, expectLibraryNav, headerAccountMenu, mobileNav, openFirstWriteup, openMyLibrary, signIn, tap } = require('./support/nav');
+const { clickFeaturedPoster, expectHeaderShelfLinks, expectLibraryNav, headerAccountMenu, mobileNav, openDrawer, openFirstWriteup, openMyLibrary, signIn, tap } = require('./support/nav');
 const { saveJournalInplace, startJournalWatch } = require('./support/journal');
 
 const MEMBER = 'abhplay1';
@@ -219,13 +219,21 @@ test.describe('header chrome as a member', { tag: '@local' }, () => {
   test('the front page Picks header carries the account menu', async ({ page }) => {
     await signIn(page, MEMBER);
     await page.goto('/');
-    const account = page.locator('.abh-shelf.is-home > .abh-front-section-label.abh-library-loop-head .header-account-menu');
+    const loopAccount = page.locator('.abh-shelf.is-home > .abh-front-section-label.abh-library-loop-head .header-account-menu');
     await expect(page.locator('.abh-top-bar .header-account-menu')).toHaveCount(0);
-    await expect(account).toBeVisible();
-    await expect(account.locator('summary')).toBeVisible();
-    await account.locator('summary').click();
-    await expect(account.getByRole('link', { name: 'Profile', exact: true })).toBeVisible();
-    await expect(account.getByRole('link', { name: 'Sign out', exact: true })).toBeVisible();
+    if (mobileNav(page)) {
+      // Phones hide the avatar; Profile / Sign out live in the hamburger drawer.
+      await expect(loopAccount).toBeHidden();
+      await openDrawer(page);
+      await expect(page.locator('#iot-menu-left a[data-abh-profile="1"]')).toBeVisible();
+      await expect(page.locator('#iot-menu-left a[data-abh-signout="1"]')).toBeVisible();
+    } else {
+      await expect(loopAccount).toBeVisible();
+      await expect(loopAccount.locator('summary')).toBeVisible();
+      await loopAccount.locator('summary').click();
+      await expect(loopAccount.getByRole('link', { name: 'Profile', exact: true })).toBeVisible();
+      await expect(loopAccount.getByRole('link', { name: 'Sign out', exact: true })).toBeVisible();
+    }
   });
 
   test('opening Picks keeps the homepage tapes where they were', async ({ page }) => {
@@ -422,16 +430,22 @@ test.describe('header chrome as a member', { tag: '@local' }, () => {
     const invite = page.locator('.header-library-invite');
     await expect(invite).toBeVisible();
     await expect(invite).toHaveClass(/is-logged-in/);
-    // Conjure sits on the right of the gold search pill; Watched and the
-    // account menu sit on the slim shelf bar at the top of the page.
+    // Conjure sits on the right of the gold search pill. Desktop keeps the
+    // account avatar on the shelf row; phones put Profile / Sign out in the
+    // hamburger drawer so the scrolling shelf nav stays clear.
     const account = headerAccountMenu(page);
     await expect(page.locator('.abh-top-bar .header-account-menu')).toHaveCount(0);
-    await expect(page.locator('.abh-shelf.is-home > .abh-front-section-label.abh-library-loop-head .header-account-menu')).toHaveCount(1);
-    await expect(account.locator('summary')).toHaveAttribute('aria-label', 'Account menu for Play Member');
-    await expect(account.locator('summary')).toBeVisible();
-    await expect(account.locator('.header-account-name')).toBeHidden();
-    // The shelves stay out of the masthead menu; loop nav carries them.
-    await expect(account.locator('a').filter({ hasText: /^(Library|Log)$/ })).toHaveCount(0);
+    if (mobileNav(page)) {
+      await expect(page.locator('.abh-shelf.is-home > .abh-front-section-label.abh-library-loop-head .header-account-menu')).toBeHidden();
+      await expect(page.locator('.iot-menu-left-open')).toBeVisible();
+    } else {
+      await expect(page.locator('.abh-shelf.is-home > .abh-front-section-label.abh-library-loop-head .header-account-menu')).toBeVisible();
+      await expect(account.locator('summary')).toHaveAttribute('aria-label', 'Account menu for Play Member');
+      await expect(account.locator('summary')).toBeVisible();
+      await expect(account.locator('.header-account-name')).toBeHidden();
+      // The shelves stay out of the masthead menu; loop nav carries them.
+      await expect(account.locator('a').filter({ hasText: /^(Library|Log)$/ })).toHaveCount(0);
+    }
     await expect(invite.locator('.header-library-invite-watchlist')).toHaveCount(0);
     await expect(invite.getByRole('button', { name: 'Picks' })).toHaveCount(0);
     await expect(page.locator('.abh-header-banner')).toHaveCount(0);
@@ -493,7 +507,11 @@ test.describe('header chrome as a member', { tag: '@local' }, () => {
     await expect(page.locator('#abh-conjure-dock .abh-conjure-dock-open')).toHaveAttribute('aria-label', /Conjure|Someday Stack/);
     await expect(page.locator('.top-header-wrapper .header-account-menu')).toHaveCount(0);
     await expect(page.locator('.abh-top-bar .header-account-menu')).toHaveCount(0);
-    await expect(page.locator('.abh-library-loop-head .header-account-menu')).toHaveCount(1);
+    if (mobileNav(page)) {
+      await expect(page.locator('.abh-library-loop-head .header-account-menu')).toBeHidden();
+    } else {
+      await expect(page.locator('.abh-library-loop-head .header-account-menu')).toBeVisible();
+    }
     await expect(page.locator('.header-library-invite-dock .abh-header-loop-row')).toHaveCount(0);
     await expect(page.locator('.header-library-invite-dock > .header-account-area')).toHaveCount(0);
     await expect(page.locator('.header-library-invite-action')).toHaveCount(0);
@@ -549,17 +567,20 @@ test.describe('header chrome as a member', { tag: '@local' }, () => {
     const searchAbove = layout.invite.top - layout.loop.bottom;
     const searchBelow = layout.shelf.top - layout.invite.bottom;
     expect(Math.abs(searchAbove - searchBelow)).toBeLessThan(24);
-    expect(layout.account.top).toBeGreaterThanOrEqual(layout.invite.bottom - 8);
-    expect(layout.account.right).toBeGreaterThanOrEqual(layout.shelf.right - 48);
     expect(layout.invite.left).toBeLessThanOrEqual(layout.dock.left + 8);
     expect(layout.invite.right).toBeGreaterThanOrEqual(layout.dock.right - 8);
-    // The avatar sits on the Picks / shelves row, so the account menu is
-    // reachable without opening the drawer; the drawer keeps the member's
-    // admin and sign-out rows either way.
-    await expect(account).toBeVisible();
-    if (!mobileNav(page)) {
-      // The menu drops over the sticky nav bar, so it has to out-stack it for
-      // its rows to remain clickable.
+    if (mobileNav(page)) {
+      await expect(account).toBeHidden();
+      await openDrawer(page);
+      await expect(page.locator('#iot-menu-left a[data-abh-profile="1"]')).toBeVisible();
+      await expect(page.locator('#iot-menu-left a[data-abh-journal="1"]')).toBeVisible();
+      await expect(page.locator('#iot-menu-left a[data-abh-signout="1"]')).toBeVisible();
+    } else {
+      expect(layout.account.top).toBeGreaterThanOrEqual(layout.invite.bottom - 8);
+      expect(layout.account.right).toBeGreaterThanOrEqual(layout.shelf.right - 48);
+      // The avatar sits on the Picks / shelves row; the menu drops over the
+      // sticky nav bar, so it has to out-stack it for its rows to stay clickable.
+      await expect(account).toBeVisible();
       await account.locator('summary').click();
       const menu = account.locator('ul');
       await expect(menu).toBeVisible();
@@ -772,6 +793,24 @@ test.describe('header chrome as a member', { tag: '@local' }, () => {
     expect(order.countRight).toBeLessThanOrEqual(order.iconLeft + 1);
     expect(Math.abs(order.sawGlyphGap - order.stackGlyphGap)).toBeLessThan(3);
     expect(Math.abs(order.searchToCount - order.stackGlyphGap)).toBeLessThan(4);
+  });
+
+  test('the phone account menu lives in the hamburger drawer', async ({ page }) => {
+    await page.setViewportSize({ width: 393, height: 852 });
+    await signIn(page, MEMBER);
+    await openFirstWriteup(page);
+    const head = page.locator('.abh-movie-loop-head').first();
+    await expect(head).toBeVisible();
+    await expect(head.locator('.header-account-menu')).toBeHidden();
+    await expect(page.locator('.abh-top-bar .header-account-menu')).toBeHidden();
+    const calendar = head.locator('.abh-loop-nav-calendar');
+    await calendar.evaluate((el) => el.scrollIntoView({ inline: 'nearest', block: 'nearest' }));
+    await expect(calendar).toBeInViewport();
+    await expect(calendar).toContainText('Calendar');
+    await openDrawer(page);
+    await expect(page.locator('#iot-menu-left a[data-abh-profile="1"]')).toBeVisible();
+    await expect(page.locator('#iot-menu-left a[data-abh-journal="1"]')).toBeVisible();
+    await expect(page.locator('#iot-menu-left a[data-abh-signout="1"]')).toBeVisible();
   });
 
   test('the Saw it icon is gold on hover and on the Saw it list', async ({ page }) => {
@@ -1094,11 +1133,16 @@ test.describe('header chrome as a member', { tag: '@local' }, () => {
     await expect(invite).toBeVisible();
     await expect(invite).toHaveClass(/is-logged-in/);
     const account = headerAccountMenu(page);
-    await expect(account.locator('summary')).toHaveAttribute('aria-label', 'Account menu for Play Member');
-    // The avatar menu stays beside the search bar on a phone as well; the
-    // drawer is what carries My Library there.
-    await expect(account).toBeVisible();
-    await expect(account.locator('summary')).toBeVisible();
+    if (mobileNav(page)) {
+      await expect(account).toBeHidden();
+      await openDrawer(page);
+      await expect(page.locator('#iot-menu-left a[data-abh-profile="1"]')).toBeVisible();
+      await expect(page.locator('#iot-menu-left a[data-abh-signout="1"]')).toBeVisible();
+    } else {
+      await expect(account.locator('summary')).toHaveAttribute('aria-label', 'Account menu for Play Member');
+      await expect(account).toBeVisible();
+      await expect(account.locator('summary')).toBeVisible();
+    }
     await expect(invite.locator('.header-library-invite-watchlist')).toHaveCount(0);
     await expect(invite.locator('strong')).toHaveCount(0);
     await expectLibraryNav(page);
@@ -1112,9 +1156,12 @@ test.describe('header chrome as a member', { tag: '@local' }, () => {
     await expect(invite).toHaveClass(/is-logged-in/);
     // The masthead menu no longer repeats the shelves.
     const account = headerAccountMenu(page);
-    const summary = account.locator('summary');
-    await expect(account.locator('a').filter({ hasText: /^(Library|Log)$/ })).toHaveCount(0);
-    await expect(summary).toBeVisible();
+    if (mobileNav(page)) {
+      await expect(account).toBeHidden();
+    } else {
+      await expect(account.locator('a').filter({ hasText: /^(Library|Log)$/ })).toHaveCount(0);
+      await expect(account.locator('summary')).toBeVisible();
+    }
     await expect(invite.locator('.header-library-invite-watchlist')).toHaveCount(0);
     await expect(page.locator('.abh-browse-nav')).toHaveCount(0);
     await expect(invite.locator('.abh-movie-search input[type="search"]')).toBeVisible();

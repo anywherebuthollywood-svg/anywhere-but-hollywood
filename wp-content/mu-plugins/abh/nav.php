@@ -1433,6 +1433,10 @@ body.admin-bar header#masthead{
   margin-left:0;
   align-self:center;
 }
+@media screen and (max-width:63.9375em){
+  /* Magazinely shows the hamburger here; the drawer owns Profile / Sign out. */
+  .header-account-area{display:none!important;}
+}
 .abh-header-loop-nav .abh-conjure-stack-progress{
   display:inline-flex!important;
   align-items:center;
