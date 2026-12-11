@@ -182,7 +182,10 @@ async function expectHeaderShelfLinks(page, { picks = true } = {}) {
   await expect(nav.getByRole('link', { name: 'Featured', exact: true })).toBeVisible();
   await expect(nav.getByRole('link', { name: 'Journal', exact: true })).toHaveCount(0);
   await expect(nav.getByRole('link', { name: 'Streaming', exact: true })).toHaveCount(0);
-  const shelfOrder = await nav.locator('a').evaluateAll((els) => els.map((el) => (el.textContent || '').trim()));
+  // Long/short label spans both live in textContent; aria-label is the stable name.
+  const shelfOrder = await nav.locator('a').evaluateAll((els) =>
+    els.map((el) => (el.getAttribute('aria-label') || el.textContent || '').trim())
+  );
   expect(shelfOrder.indexOf('Saw it')).toBeLessThan(shelfOrder.indexOf('Streaming services'));
   expect(shelfOrder.indexOf('Streaming services')).toBeLessThan(shelfOrder.indexOf('Pinboard'));
   if (picks) {

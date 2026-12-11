@@ -1225,10 +1225,15 @@ function abh_library_loop_head_css() {
 		. $cur . ',' . $nav . ' a.is-current:visited,' . $nav . ' a.is-current:hover,' . $nav . ' a.is-current:focus,' . $nav . ' a.is-current:focus-visible,' . $nav . ' a[aria-current="page"]:visited,' . $nav . ' a[aria-current="page"]:hover,' . $nav . ' a[aria-current="page"]:focus,' . $nav . ' a[aria-current="page"]:focus-visible{color:#F4C15A!important;background:transparent!important;font-size:15px;font-weight:600;border-bottom-color:#F4C15A;box-shadow:none;}'
 		. '@media (max-width:720px){'
 		. $head . '{width:100%;max-width:100%;margin-left:0;margin-right:0;padding-left:0;padding-right:0;box-sizing:border-box;}'
-		. '.abh-front-page .abh-shelf.is-home.is-picks > ' . $head . '{padding-right:40px;}'
-		. '.abh-front-page .abh-shelf.is-home.is-picks > ' . $head . ' .header-account-area{right:0;}'
+		// Phones keep the avatar in the sticky top bar so Calendar can scroll
+		// fully across this row.
+		. $head . ' .header-account-area{display:none!important;}'
+		. '.abh-front-page .abh-shelf.is-home.is-picks > ' . $head . '{padding-right:0;}'
 		. $nav . '{flex:1 1 auto;min-width:0;flex-wrap:nowrap;justify-content:flex-start;align-items:center!important;gap:12px;max-width:none;overflow-x:auto;overflow-y:hidden;scrollbar-width:none;-webkit-overflow-scrolling:touch;}'
 		. $nav . '::-webkit-scrollbar{display:none;}'
+		. '}'
+		. '@media (min-width:721px){'
+		. 'body:has(.abh-library-loop-head .header-account-area) .abh-top-bar .header-account-area{display:none!important;}'
 		. '}';
 }
 }

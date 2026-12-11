@@ -680,7 +680,10 @@ function abh_render_header_top_bar() {
 		echo $nextup; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
 		echo '</div>';
 	}
-	if ( ! function_exists( 'abh_header_account_sits_in_loop' ) || ! abh_header_account_sits_in_loop() ) {
+	// Always paint the account here. Desktop CSS hides it when the shelf loop
+	// already carries one; phones keep this copy so the scrolling shelf nav is
+	// not pinched by the avatar.
+	if ( is_user_logged_in() ) {
 		echo '<div class="header-account-area">';
 		abh_render_header_account( function_exists( 'abh_nav_library_url' ) ? abh_nav_library_url() : '' );
 		echo '</div>';
@@ -1456,10 +1459,28 @@ body.admin-bar header#masthead{
 .abh-header-loop-nav{
   grid-area:nav;
 }
-.abh-header-loop-row .header-account-area{
+.abh-header-loop-row .header-account-area,
+.abh-top-bar-end > .header-account-area{
   flex:0 0 auto;
   margin-left:0;
   align-self:center;
+}
+.abh-top-bar .header-account-trigger svg{
+  display:block;
+  width:22px;
+  height:22px;
+  color:#e2e8f0;
+}
+.abh-top-bar .header-account-menu:hover .header-account-trigger svg,
+.abh-top-bar .header-account-menu details[open] .header-account-trigger svg,
+.abh-top-bar .header-account-menu summary:focus-visible .header-account-trigger svg{
+  color:#F4C15A;
+}
+@media screen and (max-width:720px){
+  .abh-library-loop-head .header-account-area{display:none!important;}
+}
+@media screen and (min-width:721px){
+  body:has(.abh-library-loop-head .header-account-area) .abh-top-bar .header-account-area{display:none!important;}
 }
 .abh-header-loop-nav .abh-conjure-stack-progress{
   display:inline-flex!important;

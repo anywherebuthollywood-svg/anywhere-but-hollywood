@@ -7613,7 +7613,7 @@ add_action(
 #abh-picks-modal .abh-shelf.is-picks > .abh-library-loop-head{width:calc(100% + 24px);max-width:none;margin:0 -12px;padding:0 52px 14px 14px;box-sizing:border-box;background:transparent;position:relative;z-index:2;}
 #abh-picks-modal .abh-shelf.is-picks > .abh-library-loop-head .abh-library-loop-nav{max-width:100%;}
 #abh-picks-modal .header-account-area{display:none!important;}
-@media (max-width:720px){#abh-picks-modal .abh-shelf.is-picks > .abh-library-loop-head{width:100%;margin-left:0;margin-right:0;padding-left:0;padding-right:40px;}}
+@media (max-width:720px){#abh-picks-modal .abh-shelf.is-picks > .abh-library-loop-head{width:100%;margin-left:0;margin-right:0;padding-left:0;padding-right:0;}}
 #abh-picks-modal .abh-taste-head{display:none;}
 body.abh-picks-modal-open{overflow:hidden;}
 body.abh-picks-modal-open .abh-top-bar{position:relative;z-index:100100;}
