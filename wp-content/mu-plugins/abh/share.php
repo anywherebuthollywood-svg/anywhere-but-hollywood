@@ -347,9 +347,6 @@ function abh_share_assets_needed() {
 	if ( is_singular( 'movie' ) ) {
 		return true;
 	}
-	if ( function_exists( 'abh_library_is_pinboard_tab' ) && abh_library_is_pinboard_tab() ) {
-		return true;
-	}
 	if ( function_exists( 'abh_profile_is_request' ) && abh_profile_is_request() ) {
 		return true;
 	}

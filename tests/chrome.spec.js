@@ -548,6 +548,7 @@ test.describe('header chrome as a member', { tag: '@local' }, () => {
     await expect(page.locator('#abh-library-pinboard-label')).toHaveText('Pinboard');
     await expect(page.locator('.abh-library-loop-head')).toBeVisible();
     await expect(page.locator('.abh-library-loop-head .abh-mystuff-edit')).toHaveText('Edit');
+    await expect(page.locator('.abh-library-loop-head [data-abh-share]')).toHaveCount(0);
     await expect(page.locator('.controls-bar')).toHaveCount(0);
     await expect(page.locator('.abh-top-bar .abh-header-loop-nav')).toHaveCount(0);
     await expect.poll(async () => pinboard.evaluate((el) => getComputedStyle(el).backgroundColor)).not.toBe('rgb(244, 193, 90)');
