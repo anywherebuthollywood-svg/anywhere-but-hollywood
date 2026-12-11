@@ -331,26 +331,8 @@ function abh_movie_share_markup( $movie_id = 0 ) {
 	return abh_share_markup( abh_movie_share_url( $movie_id ), abh_movie_share_text( $movie_id ), __( 'Share this film', 'abh' ) );
 }
 
-/**
- * @param WP_User|int|null $user Profile owner.
- * @return string
- */
-function abh_pinboard_share_markup( $user = null ) {
-	return abh_share_markup(
-		abh_pinboard_share_url( $user ),
-		abh_pinboard_share_text( $user ),
-		__( 'Share this pinboard', 'abh' )
-	);
-}
-
 function abh_share_assets_needed() {
-	if ( is_singular( 'movie' ) ) {
-		return true;
-	}
-	if ( function_exists( 'abh_profile_is_request' ) && abh_profile_is_request() ) {
-		return true;
-	}
-	return false;
+	return is_singular( 'movie' );
 }
 
 /**
