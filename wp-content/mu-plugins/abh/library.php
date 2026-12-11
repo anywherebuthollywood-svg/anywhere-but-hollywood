@@ -2610,13 +2610,14 @@ function abh_format_chips_html( $value ) {
 }
 
 if ( ! function_exists( 'abh_library_viewing_note_html' ) ) {
-function abh_library_viewing_note_html( $text ) {
+function abh_library_viewing_note_html( $text, $comment_id = 0 ) {
 	$text = trim( (string) $text );
 	if ( $text === '' ) {
 		return '';
 	}
 	$body = function_exists( 'abh_notes_linkify' ) ? abh_notes_linkify( $text ) : esc_html( $text );
-	return '<div class="journal-viewing-note">' . $body . '</div>';
+	$attr = (int) $comment_id > 0 ? ' data-comment-id="' . esc_attr( (string) (int) $comment_id ) . '"' : '';
+	return '<div class="journal-viewing-note"' . $attr . '>' . $body . '</div>';
 }
 }
 
@@ -2636,8 +2637,7 @@ function abh_library_journal_pencil_html( $kind, $label = '' ) {
 	} else {
 		$name = __( 'Edit watch', 'abh' );
 	}
-	$icon = function_exists( 'abh_library_action_icon' ) ? abh_library_action_icon( 'pencil' ) : '';
-	return '<button type="button" class="journal-viewing-pencil" aria-label="' . esc_attr( $name ) . '">' . $icon . '</button>';
+	return '<button type="button" class="journal-viewing-pencil" aria-label="' . esc_attr( $name ) . '">' . esc_html__( 'edit', 'abh' ) . '</button>';
 }
 }
 
@@ -2652,15 +2652,19 @@ if ( ! function_exists( 'abh_library_journal_note_item_html' ) ) {
  * @param string $text     Note text.
  * @param bool   $sortable When true, the card gets a dedicated reorder handle.
  * @param bool   $editable When true, a hover pencil opens in-place edit.
+ * @param string $format   Optional format tag when this note has no date.
  * @return string
  */
-function abh_library_journal_note_item_html( $text, $sortable = false, $editable = false ) {
+function abh_library_journal_note_item_html( $text, $sortable = false, $editable = false, $format = '', $comment_id = 0 ) {
 	$text = trim( (string) $text );
 	if ( $text === '' ) {
 		return '';
 	}
 	$class = 'journal-viewing journal-viewing--note';
 	$attrs = ' data-note-text="' . esc_attr( $text ) . '"';
+	if ( (int) $comment_id > 0 ) {
+		$attrs .= ' data-comment-id="' . esc_attr( (string) (int) $comment_id ) . '"';
+	}
 	if ( $sortable ) {
 		$class .= ' is-sortable';
 		$attrs .= ' tabindex="0"';
@@ -2668,6 +2672,9 @@ function abh_library_journal_note_item_html( $text, $sortable = false, $editable
 	$html  = '<li class="' . esc_attr( $class ) . '"' . $attrs . '>';
 	if ( $sortable && function_exists( 'abh_library_note_handle_markup' ) ) {
 		$html .= abh_library_note_handle_markup();
+	}
+	if ( $format !== '' ) {
+		$html .= '<div class="journal-viewing-format">' . esc_html( $format ) . '</div>';
 	}
 	$html .= abh_library_viewing_note_html( $text );
 	if ( $editable ) {
@@ -2679,7 +2686,7 @@ function abh_library_journal_note_item_html( $text, $sortable = false, $editable
 }
 
 if ( ! function_exists( 'abh_library_viewings_markup' ) ) {
-function abh_library_viewings_markup( $viewings, $heading = 'Log', $notes = null, $editable = false ) {
+function abh_library_viewings_markup( $viewings, $heading = 'Log', $notes = null, $editable = false, $post_id = 0 ) {
 	$parsed = ( is_string( $notes ) && function_exists( 'abh_library_parse_journal_notes' ) )
 		? abh_library_parse_journal_notes( $notes )
 		: array();
@@ -2709,6 +2716,15 @@ function abh_library_viewings_markup( $viewings, $heading = 'Log', $notes = null
 		return '';
 	}
 	$sortable = $note_count > 0;
+	$post_id  = (int) $post_id;
+	if ( $post_id < 1 && is_singular( 'movie' ) ) {
+		$post_id = (int) get_the_ID();
+	}
+	$note_cid = function ( $text ) use ( $post_id ) {
+		return function_exists( 'abh_library_note_linked_comment_id' )
+			? abh_library_note_linked_comment_id( $text, $post_id )
+			: 0;
+	};
 	$html     = '<div class="journal-viewings">';
 	if ( is_string( $heading ) && $heading !== '' ) {
 		$html .= '<strong>' . esc_html( $heading ) . '</strong>';
@@ -2717,7 +2733,7 @@ function abh_library_viewings_markup( $viewings, $heading = 'Log', $notes = null
 	$emitted  = array();
 	foreach ( $parsed as $i => $part ) {
 		if ( isset( $part['key'] ) && $part['key'] === '^' && ! empty( $part['text'] ) ) {
-			$html       .= abh_library_journal_note_item_html( $part['text'], $sortable, $editable );
+			$html       .= abh_library_journal_note_item_html( $part['text'], $sortable, $editable, '', $note_cid( $part['text'] ) );
 			$emitted[ $i ] = true;
 		}
 	}
@@ -2752,7 +2768,27 @@ function abh_library_viewings_markup( $viewings, $heading = 'Log', $notes = null
 		if ( $is_scheduled ) {
 			$li_class .= ' is-scheduled';
 		}
-		$html .= '<li class="' . esc_attr( $li_class ) . '" data-watch-key="' . esc_attr( $key ) . '">';
+		if ( $date === '' ) {
+			foreach ( $parsed as $i => $part ) {
+				if ( isset( $part['key'] ) && $part['key'] === $key && ! empty( $part['text'] ) ) {
+					$html         .= abh_library_journal_note_item_html( $part['text'], $sortable, $editable, $format, $note_cid( $part['text'] ) );
+					$emitted[ $i ] = true;
+				}
+			}
+			continue;
+		}
+		$watch_cid  = 0;
+		$watch_note = '';
+		foreach ( $parsed as $i => $part ) {
+			if ( isset( $part['key'] ) && $part['key'] === $key && ! empty( $part['text'] ) ) {
+				$watch_cid  = $note_cid( $part['text'] );
+				$watch_note = $part['text'];
+				break;
+			}
+		}
+		$html .= '<li class="' . esc_attr( $li_class ) . '" data-watch-key="' . esc_attr( $key ) . '"'
+			. ( $watch_note !== '' ? ' data-note-text="' . esc_attr( $watch_note ) . '"' : '' )
+			. ( $watch_cid > 0 ? ' data-comment-id="' . esc_attr( (string) $watch_cid ) . '"' : '' ) . '>';
 		if ( $meta ) {
 			$raw    = function_exists( 'abh_library_sanitize_watched_at' ) ? abh_library_sanitize_watched_at( isset( $viewing['watched_at'] ) ? $viewing['watched_at'] : '' ) : ( isset( $viewing['watched_at'] ) ? (string) $viewing['watched_at'] : '' );
 			$month  = '';
@@ -2775,29 +2811,36 @@ function abh_library_viewings_markup( $viewings, $heading = 'Log', $notes = null
 				$html .= '<div class="' . esc_attr( $meta_class ) . '">';
 				$html .= '<a class="journal-viewing-date" href="' . esc_url( $cal_url ) . '">' . esc_html( $date ) . '</a>';
 				if ( $format !== '' ) {
-					$html .= ' · ' . esc_html( $format );
+					$html .= ' <span class="journal-viewing-format">· ' . esc_html( $format ) . '</span>';
+				}
+				if ( $is_scheduled ) {
+					$html .= ' <span class="journal-scheduled-tag">' . esc_html__( 'Scheduled', 'abh' ) . '</span>';
 				}
 				$html .= '</div>';
 			} else {
-				$html .= '<div class="' . esc_attr( $meta_class ) . '">' . esc_html( implode( ' · ', $meta ) ) . '</div>';
+				$html .= '<div class="' . esc_attr( $meta_class ) . '">' . esc_html( implode( ' · ', $meta ) );
+				if ( $is_scheduled ) {
+					$html .= ' <span class="journal-scheduled-tag">' . esc_html__( 'Scheduled', 'abh' ) . '</span>';
+				}
+				$html .= '</div>';
 			}
 			if ( $editable ) {
 				$html .= abh_library_journal_pencil_html( 'watch', implode( ' · ', $meta ) );
 			}
 		}
-		$html .= '</li>';
 		foreach ( $parsed as $i => $part ) {
 			if ( isset( $part['key'] ) && $part['key'] === $key && ! empty( $part['text'] ) ) {
-				$html          .= abh_library_journal_note_item_html( $part['text'], $sortable, $editable );
+				$html         .= abh_library_viewing_note_html( $part['text'], $note_cid( $part['text'] ) );
 				$emitted[ $i ] = true;
 			}
 		}
+		$html .= '</li>';
 	}
 	foreach ( $parsed as $i => $part ) {
 		if ( isset( $emitted[ $i ] ) || empty( $part['text'] ) ) {
 			continue;
 		}
-		$html .= abh_library_journal_note_item_html( $part['text'], $sortable, $editable );
+		$html .= abh_library_journal_note_item_html( $part['text'], $sortable, $editable, '', $note_cid( $part['text'] ) );
 	}
 	$html .= '</ul></div>';
 	return strpos( $html, '<li' ) === false ? '' : $html;

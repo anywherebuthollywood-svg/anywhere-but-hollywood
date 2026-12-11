@@ -78,11 +78,15 @@ async function openJournal(page) {
   // The writeup answers in place: "Next Up" saves the film without
   // leaving the page, and the journal folds out of the hero sheet behind it, so
   // no trip to the shelf is needed to write the entry.
-  const add = page.locator('.movie-page-hero-journal-place').getByRole('button', { name: 'Someday', exact: true });
+  const place = page.locator('.movie-page-hero-journal-place');
+  const add = place.getByRole('button', { name: 'Someday', exact: true });
   const sheet = page.locator('.movie-page-hero-journal');
   if (await add.isVisible() && !(await add.evaluate((el) => el.classList.contains('abh-icon-btn-active')))) {
     await add.click();
-    await expect(add).toHaveClass(/abh-icon-btn-active/, { timeout: 15_000 });
+    await expect(place.locator('.movie-page-hero-journal-someday, .abh-taste-someday')).toHaveClass(
+      /abh-icon-btn-active/,
+      { timeout: 15_000 }
+    );
   }
   await startJournalWatch(page);
   return sheet;
