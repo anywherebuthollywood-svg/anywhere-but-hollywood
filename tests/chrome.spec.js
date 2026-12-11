@@ -616,11 +616,30 @@ test.describe('header chrome as a member', { tag: '@local' }, () => {
     await expect(count).toBeVisible();
     await expect(icon).toBeVisible();
     const order = await page.evaluate(() => {
-      const countBox = document.querySelector('.header-library-invite-sawit-count').getBoundingClientRect();
-      const iconBox = document.querySelector('.header-library-invite-sawit .abh-saw-tv-icon').getBoundingClientRect();
-      return { countRight: countBox.right, iconLeft: iconBox.left };
+      const svgBox = (svg) => {
+        const bbox = svg.getBBox();
+        const ctm = svg.getScreenCTM();
+        const a = new DOMPoint(bbox.x, bbox.y).matrixTransform(ctm);
+        const b = new DOMPoint(bbox.x + bbox.width, bbox.y + bbox.height).matrixTransform(ctm);
+        return { left: Math.min(a.x, b.x), right: Math.max(a.x, b.x) };
+      };
+      const stackCount = document.querySelector('.header-library-invite .abh-stack-ring-count').getBoundingClientRect();
+      const stackGlyph = svgBox(document.querySelector('.header-library-invite-stack .abh-library-action-svg'));
+      const sawCount = document.querySelector('.header-library-invite-sawit-count').getBoundingClientRect();
+      const sawIcon = document.querySelector('.header-library-invite-sawit .abh-saw-tv-icon').getBoundingClientRect();
+      const sawGlyph = svgBox(document.querySelector('.header-library-invite-sawit .abh-saw-tv-eye-open svg'));
+      const search = document.querySelector('.abh-movie-search-submit').getBoundingClientRect();
+      return {
+        countRight: sawCount.right,
+        iconLeft: sawIcon.left,
+        stackGlyphGap: stackCount.left - stackGlyph.right,
+        sawGlyphGap: sawGlyph.left - sawCount.right,
+        searchToCount: sawCount.left - search.right,
+      };
     });
     expect(order.countRight).toBeLessThanOrEqual(order.iconLeft + 1);
+    expect(Math.abs(order.sawGlyphGap - order.stackGlyphGap)).toBeLessThan(3);
+    expect(Math.abs(order.searchToCount - order.stackGlyphGap)).toBeLessThan(4);
   });
 
   test('the Saw it icon is gold on hover and on the Saw it list', async ({ page }) => {
