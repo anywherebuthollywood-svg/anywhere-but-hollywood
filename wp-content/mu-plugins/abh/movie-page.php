@@ -1381,7 +1381,7 @@ body.single-movie .poster-hero img.poster-hero-blur,.poster-hero img.poster-hero
 .movie-page-watch .movie-page-avail-stream{min-width:0}
 .movie-page-watch .movie-page-avail .abh-discs{margin:0!important;padding:0 0 0 24px!important;background:transparent!important;border:0!important;border-left:1px solid rgba(201,140,40,.22)!important;border-radius:0!important}
 @media (max-width:720px){.movie-page-watch .movie-page-avail{grid-template-columns:1fr}.movie-page-watch .movie-page-avail .abh-discs{padding:16px 0 0!important;border-left:0!important;border-top:1px solid rgba(201,140,40,.22)!important}}
-.movie-page-hero.has-aside,.movie-page-hero.has-journal{grid-template-columns:240px minmax(0,1fr) minmax(200px,300px)!important;align-items:start}
+.movie-page-hero.has-aside,.movie-page-hero.has-journal{grid-template-columns:240px minmax(0,1fr) minmax(240px,360px)!important;align-items:start}
 .movie-page-hero-aside{display:flex;flex-direction:column;min-width:0;min-height:0;align-self:stretch;overflow:visible;background:#1b2a34;border-left:1px solid rgba(201,140,40,.28);color:#eef4f8}
 .movie-page-hero-aside:has(.movie-page-hero-journal.is-nextup-arrive){position:relative;z-index:3;border-left-color:transparent}
 .movie-page-hero-aside:has(.movie-page-hero-journal.is-nextup-arrive)::after{content:"";position:absolute;inset:0;z-index:4;pointer-events:none;border-radius:0 12px 12px 0;box-shadow:inset 0 0 0 1px rgba(244,193,90,.92),inset 0 0 18px rgba(244,193,90,.35),0 0 14px rgba(244,193,90,.28);animation:abh-journal-arrive-glow 1.7s ease-in-out infinite alternate}
@@ -1669,7 +1669,7 @@ body.single-movie .movie-page-hero .poster-hero img:not(.poster-hero-blur),.movi
 .poster-hero .movie-trailer-play:hover .movie-trailer-badge,.poster-hero .movie-trailer-play:focus-visible .movie-trailer-badge{background:rgba(11,22,32,.95)}
 .movie-trailer-icon{display:inline-block;width:0;height:0;border-style:solid;border-width:7px 0 7px 12px;border-color:transparent transparent transparent #fff}
 .poster-hero .movie-trailer-link{position:absolute;left:12px;bottom:12px;z-index:2;color:#fff}
-@media (min-width:769px){body.single-movie .movie-page-hero.has-journal:has(.poster-hero.is-playing:not(.is-floating)),body.single-movie .movie-page-hero.has-aside:has(.poster-hero.is-playing:not(.is-floating)){grid-template-columns:240px minmax(0,1fr) minmax(200px,300px)!important}}
+@media (min-width:769px){body.single-movie .movie-page-hero.has-journal:has(.poster-hero.is-playing:not(.is-floating)),body.single-movie .movie-page-hero.has-aside:has(.poster-hero.is-playing:not(.is-floating)){grid-template-columns:240px minmax(0,1fr) minmax(240px,360px)!important}}
 body.single-movie .movie-page-hero:has(.poster-hero.is-playing:not(.is-floating)) .movie-page-hero-bar{display:flex!important;flex-direction:column!important}
 body.single-movie .movie-page-hero .poster-hero.is-playing:not(.is-floating){width:240px!important;max-width:240px!important;min-width:240px;height:360px!important;max-height:360px!important;aspect-ratio:2/3!important;display:block!important;padding:0!important}
 .poster-hero.is-playing{padding:0;background:#0b1620}
