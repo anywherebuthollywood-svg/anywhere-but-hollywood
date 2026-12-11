@@ -631,28 +631,28 @@ test.describe('pinboard', () => {
     await expect(page.locator('#abh-library-pinboard-label')).toHaveText('Pinboard');
   });
 
-  test('Share posts the public profile URL to Facebook, Threads, and copy', async ({ page }) => {
+  test('Share lives on the public profile, not the private pinboard', async ({ page }) => {
     seed({ ABH_PINS: 2, ABH_PLACED: 2, ABH_LIBRARY: 2 });
     await signIn(page, MEMBER);
     await page.goto('/library/?tab=pinboard');
-    const share = page.locator('.abh-library-loop-head [data-abh-share]');
-    await expect(share).toBeVisible();
-    await share.evaluate((el) => {
-      el.open = true;
-    });
-    const permalink = /https:\/\/anywherebuthollywood\.com\/members\/abhplay1\/?/;
-    const facebook = decodeURIComponent((await share.locator('.abh-movie-share-facebook').getAttribute('href')) || '');
-    expect(facebook).toContain('facebook.com/sharer');
-    expect(facebook).toMatch(permalink);
-    const threads = decodeURIComponent((await share.locator('.abh-movie-share-threads').getAttribute('href')) || '');
-    expect(threads).toMatch(permalink);
-    expect(threads).toMatch(/pinboard/i);
-    await expect(share.locator('.abh-movie-share-copy')).toHaveAttribute('data-abh-copy', permalink);
+    await expect(page.locator('.abh-library-loop-head [data-abh-share]')).toHaveCount(0);
+    await expect(page.locator('.abh-library-loop-head .abh-mystuff-edit')).toHaveText('Edit');
 
     await page.goto('/members/abhplay1/');
+    const permalink = /https:\/\/anywherebuthollywood\.com\/members\/abhplay1\/?/;
     await expect(page.locator('meta[property="og:url"]')).toHaveAttribute('content', permalink);
     const profileShare = page.locator('.abh-profile-actions [data-abh-share]');
     await expect(profileShare).toBeVisible();
     await expect(profileShare).toHaveAttribute('data-abh-share-url', permalink);
+    await profileShare.evaluate((el) => {
+      el.open = true;
+    });
+    const facebook = decodeURIComponent((await profileShare.locator('.abh-movie-share-facebook').getAttribute('href')) || '');
+    expect(facebook).toContain('facebook.com/sharer');
+    expect(facebook).toMatch(permalink);
+    const threads = decodeURIComponent((await profileShare.locator('.abh-movie-share-threads').getAttribute('href')) || '');
+    expect(threads).toMatch(permalink);
+    expect(threads).toMatch(/pinboard/i);
+    await expect(profileShare.locator('.abh-movie-share-copy')).toHaveAttribute('data-abh-copy', permalink);
   });
 });

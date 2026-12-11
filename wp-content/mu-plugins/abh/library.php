@@ -1448,9 +1448,6 @@ if ( ! function_exists( 'abh_library_pinboard_edit_markup' ) ) {
 function abh_library_pinboard_edit_markup() {
 	$board = function_exists( 'abh_library_pinboard_url' ) ? abh_library_pinboard_url() : home_url( '/library/?tab=pinboard' );
 	$html  = '<div class="abh-pinboard-head-actions">';
-	if ( function_exists( 'abh_pinboard_share_markup' ) ) {
-		$html .= abh_pinboard_share_markup( wp_get_current_user() );
-	}
 	if ( function_exists( 'abh_library_is_pinboard_edit' ) && abh_library_is_pinboard_edit() ) {
 		$html .= '<a class="abh-mystuff-edit" href="' . esc_url( $board ) . '">' . esc_html__( 'Done', 'abh' ) . '</a>';
 	} else {
