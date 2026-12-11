@@ -7072,7 +7072,7 @@ function abh_shelf_markup( $context = 'page' ) {
 	$html .= '<div class="' . $wrap . '"' . $sort_attr . ( $show_picks ? ' aria-labelledby="abh-front-picks-label"' : '' ) . '>';
 	if ( $show_picks ) {
 		$html .= function_exists( 'abh_front_section_label_html' )
-			? abh_front_section_label_html( 'abh-front-picks-label', __( 'Picks', 'abh' ), '', false, 'picks', $is_picks_modal ? 'inactive' : '' )
+			? abh_front_section_label_html( 'abh-front-picks-label', __( 'Picks', 'abh' ), '', false, 'picks', $is_picks_modal ? 'inactive' : ( $is_home ? 'front' : '' ) )
 			: '<h2 id="abh-front-picks-label" class="abh-front-section-label">' . esc_html__( 'Picks', 'abh' ) . '</h2>';
 	}
 

@@ -207,6 +207,18 @@ test.describe('header chrome as a member', { tag: '@local' }, () => {
     wp('reset');
   });
 
+  test('the front page Picks header carries the account menu', async ({ page }) => {
+    await signIn(page, MEMBER);
+    await page.goto('/');
+    const account = page.locator('.abh-shelf.is-home > .abh-front-section-label.abh-library-loop-head .header-account-menu');
+    await expect(page.locator('.abh-top-bar .header-account-menu')).toHaveCount(0);
+    await expect(account).toBeVisible();
+    await expect(account.locator('summary')).toBeVisible();
+    await account.locator('summary').click();
+    await expect(account.getByRole('link', { name: 'Profile', exact: true })).toBeVisible();
+    await expect(account.getByRole('link', { name: 'Sign out', exact: true })).toBeVisible();
+  });
+
   test('the masthead carries Conjure in the search bar and the account menu on the shelf header', async ({ page }) => {
     await signIn(page, MEMBER);
     await page.goto('/');
@@ -216,7 +228,10 @@ test.describe('header chrome as a member', { tag: '@local' }, () => {
     // Conjure sits on the right of the gold search pill; Watched and the
     // account menu sit on the slim shelf bar at the top of the page.
     const account = headerAccountMenu(page);
+    await expect(page.locator('.abh-top-bar .header-account-menu')).toHaveCount(0);
+    await expect(page.locator('.abh-shelf.is-home > .abh-front-section-label.abh-library-loop-head .header-account-menu')).toHaveCount(1);
     await expect(account.locator('summary')).toHaveAttribute('aria-label', 'Account menu for Play Member');
+    await expect(account.locator('summary')).toBeVisible();
     await expect(account.locator('.header-account-name')).toBeHidden();
     // The shelves stay out of the masthead menu; loop nav carries them.
     await expect(account.locator('a').filter({ hasText: /^(Library|Log)$/ })).toHaveCount(0);
