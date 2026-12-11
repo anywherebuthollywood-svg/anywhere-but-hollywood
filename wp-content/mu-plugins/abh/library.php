@@ -2682,6 +2682,7 @@ function abh_library_journal_note_item_html( $text, $sortable = false, $editable
 		$html .= '<div class="journal-viewing-format">' . esc_html( $format ) . '</div>';
 	}
 	$html .= abh_library_viewing_note_html( $text );
+	$html .= '<button type="button" class="journal-viewing-note-more" aria-expanded="false" data-more="' . esc_attr__( 'more', 'abh' ) . '" data-less="' . esc_attr__( 'less', 'abh' ) . '">' . esc_html__( 'more', 'abh' ) . '</button>';
 	if ( $editable ) {
 		$html .= abh_library_journal_pencil_html( 'note' );
 	}
@@ -7188,6 +7189,7 @@ add_action(
 		$css .= '.journal-viewing-date{color:inherit;font-weight:inherit;text-decoration:none;}';
 		$css .= 'a.journal-viewing-date:hover,a.journal-viewing-date:focus{color:#D48B1F;}';
 		$css .= '.journal-viewing-note{margin:.15rem 0 0;font-weight:500;color:#5c6f7c;font-size:.92rem;line-height:1.45;overflow-wrap:anywhere;}';
+		$css .= '.journal-viewing-note-more{display:none;}';
 		$css .= '.journal-viewing-meta+.journal-viewing-note{margin-top:.25rem;}';
 		$css .= '.abh-library-viewings-table-wrap{width:100%;overflow-x:auto;margin:0;padding:0;}';
 		$css .= '.abh-library-viewings-table{width:100%;border-collapse:collapse;table-layout:fixed;font-size:.98rem;color:#304657;}';

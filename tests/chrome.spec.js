@@ -1478,11 +1478,13 @@ test.describe('header chrome as a member', { tag: '@local' }, () => {
     await inplaceNoteRow(journal).locator('.abh-library-note-input').fill(note);
     await saveJournalInplace(page, journal);
 
-    const hero = page.locator('.movie-page-hero');
-    const poster = page.locator('.movie-page-hero-poster');
-    const bar = page.locator('.movie-page-hero-bar');
     const view = journal.locator('.movie-page-hero-journal-view');
-    await expect(journal.locator('.journal-viewing--note')).toContainText('Lorem ipsum');
+    const card = journal.locator('.journal-viewing--note');
+    const more = card.locator('.journal-viewing-note-more');
+    await expect(card).toContainText('Lorem ipsum');
+    await expect(card).toHaveClass(/is-clamped/);
+    await expect(more).toBeVisible();
+    await expect(more).toHaveText('more');
 
     const sizes = await page.evaluate(() => {
       const heroEl = document.querySelector('.movie-page-hero');
@@ -1490,7 +1492,7 @@ test.describe('header chrome as a member', { tag: '@local' }, () => {
       const barEl = document.querySelector('.movie-page-hero-bar');
       const viewEl = document.querySelector('.movie-page-hero-journal-view');
       const noteEl = document.querySelector('.movie-page-hero-journal .journal-viewing-note');
-      if (!heroEl || !posterEl || !barEl || !viewEl) return null;
+      if (!heroEl || !posterEl || !barEl || !viewEl || !noteEl) return null;
       const heroBox = heroEl.getBoundingClientRect();
       const leftBottom = Math.max(
         posterEl.getBoundingClientRect().bottom,
@@ -1500,17 +1502,42 @@ test.describe('header chrome as a member', { tag: '@local' }, () => {
         heroHeight: heroBox.height,
         leftHeight: leftBottom - heroBox.top,
         pageOverflow: document.documentElement.scrollWidth - window.innerWidth,
-        viewScrolls: viewEl.scrollHeight > viewEl.clientHeight + 8,
-        noteWidth: noteEl ? noteEl.getBoundingClientRect().width : 0,
+        noteHeight: noteEl.getBoundingClientRect().height,
+        noteWidth: noteEl.getBoundingClientRect().width,
         viewWidth: viewEl.getBoundingClientRect().width,
       };
     });
     expect(sizes).toBeTruthy();
     expect(sizes.heroHeight).toBeLessThan(sizes.leftHeight + 24);
-    expect(sizes.viewScrolls).toBe(true);
+    expect(sizes.noteHeight).toBeLessThan(130);
     expect(sizes.pageOverflow).toBeLessThanOrEqual(2);
     expect(sizes.noteWidth).toBeLessThanOrEqual(sizes.viewWidth + 2);
     await expect(view).toHaveCSS('overflow-y', 'auto');
+
+    const collapsed = sizes.noteHeight;
+    await more.click();
+    await expect(card).toHaveClass(/is-note-open/);
+    await expect(more).toHaveText('less');
+    const expanded = await journal.locator('.journal-viewing-note').evaluate((el) => el.getBoundingClientRect().height);
+    expect(expanded).toBeGreaterThan(collapsed + 40);
+    const heroAfter = await page.evaluate(() => {
+      const heroEl = document.querySelector('.movie-page-hero');
+      const posterEl = document.querySelector('.movie-page-hero-poster');
+      const barEl = document.querySelector('.movie-page-hero-bar');
+      const leftBottom = Math.max(
+        posterEl.getBoundingClientRect().bottom,
+        barEl.getBoundingClientRect().bottom
+      );
+      return {
+        heroHeight: heroEl.getBoundingClientRect().height,
+        leftHeight: leftBottom - heroEl.getBoundingClientRect().top,
+      };
+    });
+    expect(heroAfter.heroHeight).toBeLessThan(heroAfter.leftHeight + 24);
+
+    await more.click();
+    await expect(more).toHaveText('more');
+    await expect(card).not.toHaveClass(/is-note-open/);
   });
 
   test('a vertical swipe over the movie journal still scrolls the page', async ({ page }) => {
