@@ -272,18 +272,25 @@ test.describe('header chrome as a member', { tag: '@local' }, () => {
     const featuredNav = page.locator('.abh-front-featured > .abh-library-loop-head .abh-library-loop-nav');
     await expect(actions).toBeVisible();
     await expect(featuredNav).toBeVisible();
-    const gap = await page.evaluate(() => {
+    const gaps = await page.evaluate(() => {
       const act = document.querySelector(
         'main .abh-shelf.is-home.is-picks .abh-shelf-pick.is-picks-now:not(.abh-shelf-picks-ghost) > .abh-taste-actions'
       );
+      const rail = document.querySelector('main .abh-shelf.is-home.is-picks .abh-shelf-home-rail');
       const nav = document.querySelector('.abh-front-featured > .abh-library-loop-head .abh-library-loop-nav');
-      if (!act || !nav) return null;
+      if (!act || !rail || !nav) return null;
       const a = act.getBoundingClientRect();
+      const r = rail.getBoundingClientRect();
       const n = nav.getBoundingClientRect();
-      return n.top - a.bottom;
+      return {
+        toFeatured: n.top - a.bottom,
+        underActionsInRail: r.bottom - a.bottom,
+      };
     });
-    expect(gap).not.toBeNull();
-    expect(gap).toBeGreaterThanOrEqual(4);
+    expect(gaps).toBeTruthy();
+    expect(gaps.toFeatured).toBeGreaterThanOrEqual(4);
+    // Rail should end just under the buttons, not leave a button-sized void.
+    expect(gaps.underActionsInRail).toBeLessThan(16);
   });
 
   test('the movie poster uses the larger hero size', async ({ page }) => {

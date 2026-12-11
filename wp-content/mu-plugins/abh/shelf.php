@@ -3202,12 +3202,8 @@ html[data-abh-theme="dark"] .abh-shelf > h2.abh-front-section-label{
 	:is(.home, .abh-picks-page) main .abh-shelf.is-home.is-picks .abh-shelf-row,
 	#abh-picks-modal .abh-shelf.is-home.is-picks .abh-shelf-row,
 	.abh-conjure-shelf .abh-shelf.is-home.is-picks .abh-shelf-row{
-		min-height:calc(var(--abh-vhs-h) + var(--abh-picks-top) + var(--abh-picks-btn, 56px) + 28px);
-	}
-	:is(.home, .abh-picks-page) main .abh-shelf.is-home.is-picks,
-	#abh-picks-modal .abh-shelf.is-home.is-picks,
-	.abh-conjure-shelf .abh-shelf.is-home.is-picks{
-		margin-bottom:12px;
+		/* Just enough for the action row (btn + pad - the -8px pull) with a few px clearance. */
+		min-height:calc(var(--abh-vhs-h) + var(--abh-picks-top) + var(--abh-picks-btn, 56px) + 8px);
 	}
 	:is(.home, .abh-picks-page) main .abh-shelf.is-home.is-picks .abh-shelf-pick.is-picks-now > .abh-taste-actions,
 	#abh-picks-modal .abh-shelf.is-home.is-picks .abh-shelf-pick.is-picks-now > .abh-taste-actions,
@@ -3266,7 +3262,7 @@ html[data-abh-theme="dark"] .abh-shelf > h2.abh-front-section-label{
 		width:100%;
 		max-width:100%;
 	}
-	.abh-shelf.is-picks .abh-shelf-row{padding-bottom:48px;}
+	.abh-shelf.is-picks:not(.is-home) .abh-shelf-row{padding-bottom:48px;}
 	.abh-shelf.is-header{--abh-vhs-w:31px;--abh-vhs-h:46px;--abh-vhs-d:7px;}
 	.abh-shelf.is-header .abh-shelf-row{gap:-8px;padding:4px 2px 0 10px;}
 }
