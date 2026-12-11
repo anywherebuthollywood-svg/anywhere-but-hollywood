@@ -1325,6 +1325,8 @@ test.describe('header chrome as a member', { tag: '@local' }, () => {
     await add.click();
     await expect(add).not.toHaveClass(/is-open/);
     await expect(journal.locator('.abh-library-inplace-save')).toHaveCount(0);
+    await expect(journal.locator('.abh-library-inplace-chips')).toHaveCount(0);
+    await expect(journal.locator('.abh-journal-scheduled-hint')).toHaveCount(0);
   });
 
   test('a vertical swipe over the movie journal still scrolls the page', async ({ page }) => {
