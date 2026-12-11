@@ -1205,6 +1205,7 @@ test.describe('member', () => {
     await expect(items.nth(1)).toHaveAttribute('data-pinned-to-watch', '1');
     await expect(items.nth(1)).toHaveClass(/is-sortable/);
     await expect(items.nth(0).locator('.journal-viewing-note')).toHaveCount(0);
+    await expect(items.nth(1).locator('.journal-viewing-note-more')).toBeHidden();
   });
 
   test('closing the journal editor drops leftover date chips', async ({ page }) => {

@@ -6156,7 +6156,54 @@ document.addEventListener("DOMContentLoaded", function () {
     var next = box.querySelector(".movie-page-hero-journal-view");
     if (!next) return false;
     current.parentNode.replaceChild(next, current);
+    syncJournalNoteClamp(wrap);
     return true;
+  }
+  function journalNoteMoreLabel(btn, open) {
+    if (!btn) return;
+    btn.textContent = open ? (btn.getAttribute("data-less") || "less") : (btn.getAttribute("data-more") || "more");
+    btn.setAttribute("aria-expanded", open ? "true" : "false");
+  }
+  function journalNoteHasPlainText(note) {
+    if (!note) return false;
+    var clone = note.cloneNode(true);
+    Array.prototype.forEach.call(clone.querySelectorAll(".abh-note-embed"), function (el) {
+      if (el.parentNode) el.parentNode.removeChild(el);
+    });
+    return (clone.textContent || "").replace(/\s+/g, " ").trim().length > 72;
+  }
+  function syncJournalNoteClamp(root) {
+    var wrap = root && root.querySelectorAll ? root : movieJournalRoot();
+    if (!wrap) return;
+    wrap.querySelectorAll(".journal-viewing--note").forEach(function (card) {
+      var note = card.querySelector(".journal-viewing-note");
+      var btn = card.querySelector(".journal-viewing-note-more");
+      if (!note || !btn) return;
+      if (card.classList.contains("is-inplace")) {
+        card.classList.remove("is-clamped");
+        return;
+      }
+      if (card.classList.contains("is-note-open")) {
+        card.classList.add("is-clamped");
+        journalNoteMoreLabel(btn, true);
+        return;
+      }
+      if (note.querySelector(".abh-note-embed") && !journalNoteHasPlainText(note)) {
+        card.classList.remove("is-clamped");
+        journalNoteMoreLabel(btn, false);
+        return;
+      }
+      card.classList.add("is-clamped");
+      if (note.scrollHeight <= note.clientHeight + 2) card.classList.remove("is-clamped");
+      journalNoteMoreLabel(btn, false);
+    });
+  }
+  function scheduleJournalNoteClamp() {
+    if (typeof window.requestAnimationFrame === "function") {
+      window.requestAnimationFrame(function () { syncJournalNoteClamp(); });
+    } else {
+      window.setTimeout(function () { syncJournalNoteClamp(); }, 0);
+    }
   }
   function showNoteComments(form, payload, rows) {
     var box = form ? form.querySelector(".abh-journal-notice") : null;
@@ -8131,6 +8178,9 @@ document.addEventListener("DOMContentLoaded", function () {
     bindJournalForm(journalModal.querySelector("form.abh-library-journal"));
   }
   hoistMovieJournalForm();
+  scheduleJournalNoteClamp();
+  window.addEventListener("resize", scheduleJournalNoteClamp);
+  window.addEventListener("load", scheduleJournalNoteClamp);
   bindJournalForm(inlineJournal);
   if (inlineJournal) {
     syncWatchedFields(inlineJournal);
@@ -8335,6 +8385,21 @@ document.addEventListener("DOMContentLoaded", function () {
     if (e.target.closest(".abh-library-inplace-remove")) {
       e.preventDefault();
       removeJournalInplace();
+      return;
+    }
+    var moreNote = e.target.closest(".movie-page-hero-journal .journal-viewing-note-more");
+    if (moreNote) {
+      e.preventDefault();
+      e.stopPropagation();
+      var moreCard = moreNote.closest(".journal-viewing--note");
+      if (!moreCard || moreCard.classList.contains("is-inplace")) return;
+      var open = !moreCard.classList.contains("is-note-open");
+      moreCard.classList.toggle("is-note-open", open);
+      moreCard.classList.add("is-clamped");
+      journalNoteMoreLabel(moreNote, open);
+      if (open && typeof moreCard.scrollIntoView === "function") {
+        try { moreCard.scrollIntoView({ block: "nearest", inline: "nearest" }); } catch (err) {}
+      }
       return;
     }
     var pencil = e.target.closest(".movie-page-hero-journal-view .journal-viewing-pencil");
