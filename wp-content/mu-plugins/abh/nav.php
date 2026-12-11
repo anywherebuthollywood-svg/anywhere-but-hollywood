@@ -882,6 +882,9 @@ body.admin-bar #iot-menu-left {
   align-self:center;
   position:relative;
   z-index:8;
+  /* Pull the watched count toward the magnifier so it sits as far from that
+     icon as from the eye. The bookmark-to-count gap is the shared target. */
+  margin-left:-7px;
 }
 .header-library-invite:has(.abh-movie-search.is-sheet-open) .header-library-invite-sawit-wrap{
   visibility:hidden;
@@ -923,7 +926,9 @@ body.admin-bar #iot-menu-left {
 .header-library-invite-sawit{
   display:inline-flex;
   align-items:center;
-  gap:8px;
+  /* Bookmark glyph sits inset in its 36px box; the eye fills the left edge.
+     Extra 8px makes count-to-eye match bookmark-to-count. */
+  gap:calc(var(--abh-count-gap, 8px) + 8px);
   margin:0;
   padding:2px 6px 2px 4px;
   text-decoration:none;
@@ -1061,6 +1066,7 @@ body.admin-bar #iot-menu-left {
 .header-library-invite,
 .nav-bar-inner .header-library-invite{
   --abh-invite-chip:52px;
+  --abh-count-gap:8px;
   min-height:0;
   padding:6px 16px;
   gap:10px 12px;
@@ -1073,7 +1079,7 @@ body.admin-bar #iot-menu-left {
   max-width:none;
   margin:0;
   padding:2px 2px 2px 4px;
-  gap:8px;
+  gap:var(--abh-count-gap, 8px);
   flex:0 0 auto;
   text-decoration:none;
   color:#e2e8f0;
@@ -1175,8 +1181,7 @@ html[data-abh-theme="dark"] .header-library-invite .abh-stack-next strong{color:
 }
 @media screen and (max-width:768px){
   .header-library-invite,
-  .nav-bar-inner .header-library-invite{--abh-invite-chip:44px;padding:6px 12px;}
-  .header-library-invite .abh-conjure-stack-progress{gap:6px;}
+  .nav-bar-inner .header-library-invite{--abh-invite-chip:44px;--abh-count-gap:6px;padding:6px 12px;}
   .header-library-invite .abh-conjure-stack-progress .abh-stack-info{display:none;}
   .header-library-invite .abh-stack-ring-count,
   .header-library-invite .abh-conjure-stack-progress-count{font-size:13px;}
