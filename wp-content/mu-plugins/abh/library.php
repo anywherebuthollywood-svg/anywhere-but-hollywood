@@ -1206,10 +1206,14 @@ function abh_library_loop_head_css() {
 		. '@media (max-width:720px){.abh-loop-nav-long{display:none;}.abh-loop-nav-short{display:inline;}}'
 		. $head . '{display:flex;align-items:center;float:none;clear:both;box-sizing:border-box;width:calc(100% + 24px);max-width:none;min-height:0;margin:0 -12px;padding:0 18px 14px 14px;background:transparent;border:0;border-radius:0;box-shadow:none;}'
 		. $later . '{margin-top:28px;padding-top:16px;border-top:1px solid rgba(255,255,255,.06);}'
-		. '.abh-front-page .abh-shelf.is-home.is-picks > ' . $head . '{margin-top:0;margin-bottom:0;padding-top:0;border-top:none;}'
+		. '.abh-front-page .abh-shelf.is-home.is-picks > ' . $head . '{margin-top:0;margin-bottom:0;padding-top:0;border-top:none;position:relative;}'
 		. $head . ' .abh-pinboard-head-actions{margin-left:auto;flex:0 0 auto;align-self:center;}'
 		. $head . ' .header-account-area{margin-left:auto;flex:0 0 auto;align-self:center;position:relative;z-index:40;}'
 		. $head . ' .abh-pinboard-head-actions + .header-account-area{margin-left:12px;}'
+		// Keep the homepage Picks tapes/nav where the modal expects them: the
+		// overlay steals this shelf, so an in-flow account would squeeze the
+		// row and then disappear under the close button.
+		. '.abh-front-page .abh-shelf.is-home.is-picks > ' . $head . ' .header-account-area{position:absolute!important;right:18px;top:0;bottom:0;margin:0!important;display:flex;align-items:center;}'
 		. $head . ' .header-account-trigger svg{display:block;width:22px;height:22px;color:#7a8f9e;}'
 		. $head . ' .header-account-menu:hover .header-account-trigger svg,' . $head . ' .header-account-menu details[open] .header-account-trigger svg,' . $head . ' .header-account-menu summary:focus-visible .header-account-trigger svg{color:#F4C15A;}'
 		. $head . ' .abh-mystuff-edit{margin-left:auto;flex:0 0 auto;align-self:center;padding:0 6px;color:#7a8f9e!important;font-size:13px;font-weight:400;line-height:1;text-decoration:none;white-space:nowrap;}'
@@ -1221,6 +1225,8 @@ function abh_library_loop_head_css() {
 		. $cur . ',' . $nav . ' a.is-current:visited,' . $nav . ' a.is-current:hover,' . $nav . ' a.is-current:focus,' . $nav . ' a.is-current:focus-visible,' . $nav . ' a[aria-current="page"]:visited,' . $nav . ' a[aria-current="page"]:hover,' . $nav . ' a[aria-current="page"]:focus,' . $nav . ' a[aria-current="page"]:focus-visible{color:#F4C15A!important;background:transparent!important;font-size:15px;font-weight:600;border-bottom-color:#F4C15A;box-shadow:none;}'
 		. '@media (max-width:720px){'
 		. $head . '{width:100%;max-width:100%;margin-left:0;margin-right:0;padding-left:0;padding-right:0;box-sizing:border-box;}'
+		. '.abh-front-page .abh-shelf.is-home.is-picks > ' . $head . '{padding-right:40px;}'
+		. '.abh-front-page .abh-shelf.is-home.is-picks > ' . $head . ' .header-account-area{right:0;}'
 		. $nav . '{flex:1 1 auto;min-width:0;flex-wrap:nowrap;justify-content:flex-start;align-items:center!important;gap:12px;max-width:none;overflow-x:auto;overflow-y:hidden;scrollbar-width:none;-webkit-overflow-scrolling:touch;}'
 		. $nav . '::-webkit-scrollbar{display:none;}'
 		. '}';

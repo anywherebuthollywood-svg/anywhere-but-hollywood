@@ -7611,6 +7611,7 @@ add_action(
 #abh-picks-modal .abh-shelf.is-picks{--abh-vhs-w:268px;--abh-vhs-h:402px;--abh-picks-top:12px;--abh-picks-btn:52px;--abh-picks-btn-gap:6px;--abh-picks-bump-pad-x:14px;--abh-picks-bump-pad:10px;width:100%;margin:0;padding:0;background:none;}
 #abh-picks-modal .abh-shelf.is-picks > .abh-library-loop-head{width:calc(100% + 24px);max-width:none;margin:0 -12px;padding:0 52px 14px 14px;box-sizing:border-box;background:transparent;position:relative;z-index:2;}
 #abh-picks-modal .abh-shelf.is-picks > .abh-library-loop-head .abh-library-loop-nav{max-width:100%;}
+#abh-picks-modal .header-account-area{display:none!important;}
 @media (max-width:720px){#abh-picks-modal .abh-shelf.is-picks > .abh-library-loop-head{width:100%;margin-left:0;margin-right:0;padding-left:0;padding-right:40px;}}
 #abh-picks-modal .abh-taste-head{display:none;}
 body.abh-picks-modal-open{overflow:hidden;}

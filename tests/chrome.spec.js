@@ -219,6 +219,33 @@ test.describe('header chrome as a member', { tag: '@local' }, () => {
     await expect(account.getByRole('link', { name: 'Sign out', exact: true })).toBeVisible();
   });
 
+  test('opening Picks keeps the homepage tapes where they were', async ({ page }) => {
+    await signIn(page, MEMBER);
+    await page.goto('/');
+    const shelf = page.locator('main .abh-shelf.is-home.is-picks');
+    const now = shelf.locator('.abh-shelf-pick.is-picks-now:not(.abh-shelf-picks-ghost)').first();
+    const nav = shelf.locator(':scope > .abh-library-loop-head .abh-library-loop-nav');
+    await expect(now).toBeVisible();
+    const tapeBefore = await now.boundingBox();
+    const navBefore = await nav.boundingBox();
+    await page.evaluate(() => window.abhOpenPicksModal());
+    const modal = page.locator('#abh-picks-modal');
+    await expect(modal).toBeVisible();
+    await expect(modal.locator('.header-account-area')).toBeHidden();
+    const tapeAfter = await modal.locator('.abh-shelf-pick.is-picks-now:not(.abh-shelf-picks-ghost)').first().boundingBox();
+    const navAfter = await modal.locator('.abh-library-loop-nav').first().boundingBox();
+    expect(tapeBefore).toBeTruthy();
+    expect(tapeAfter).toBeTruthy();
+    expect(Math.abs(tapeAfter.x - tapeBefore.x)).toBeLessThan(8);
+    expect(Math.abs(tapeAfter.y - tapeBefore.y)).toBeLessThan(8);
+    expect(Math.abs(tapeAfter.width - tapeBefore.width)).toBeLessThan(8);
+    expect(navBefore).toBeTruthy();
+    expect(navAfter).toBeTruthy();
+    expect(Math.abs(navAfter.x - navBefore.x)).toBeLessThan(8);
+    expect(Math.abs(navAfter.y - navBefore.y)).toBeLessThan(8);
+    await modal.locator('.abh-picks-modal-close').click({ force: true });
+  });
+
   test('the masthead carries Conjure in the search bar and the account menu on the shelf header', async ({ page }) => {
     await signIn(page, MEMBER);
     await page.goto('/');
