@@ -1181,12 +1181,63 @@ html[data-abh-theme="dark"] .header-library-invite .abh-stack-next strong{color:
 }
 @media screen and (max-width:768px){
   .header-library-invite,
-  .nav-bar-inner .header-library-invite{--abh-invite-chip:44px;--abh-count-gap:6px;padding:6px 12px;}
+  .nav-bar-inner .header-library-invite{--abh-invite-chip:44px;--abh-count-gap:6px;padding:6px 12px;flex-wrap:nowrap;}
   .header-library-invite .abh-conjure-stack-progress .abh-stack-info{display:none;}
   .header-library-invite .abh-stack-ring-count,
   .header-library-invite .abh-conjure-stack-progress-count{font-size:13px;}
   .header-library-invite .abh-stack-ring-count[data-digits="5"],
   .header-library-invite .abh-stack-ring-count[data-digits="6"]{font-size:11px;letter-spacing:-.05em;}
+}
+@media screen and (max-width:720px){
+  /* Bookmark/eye keep the count under the glyph so the search field can breathe.
+     Keep the whole invite on one row so the eye does not drop under the menu. */
+  .header-library-invite,
+  .nav-bar-inner .header-library-invite{
+    --abh-count-gap:2px;
+    flex-wrap:nowrap!important;
+    align-items:center;
+    padding:4px 8px;
+    gap:6px;
+  }
+  .header-library-invite-search{flex:1 1 auto;min-width:0;}
+  .header-library-invite-sawit-wrap{margin-left:0;}
+  .header-library-invite .abh-conjure-stack-progress{
+    flex-direction:column;
+    align-items:center;
+    justify-content:center;
+    gap:var(--abh-count-gap, 2px);
+    padding:0 2px;
+  }
+  .header-library-invite-sawit{
+    flex-direction:column-reverse;
+    align-items:center;
+    justify-content:center;
+    gap:var(--abh-count-gap, 2px);
+    padding:0 2px;
+  }
+  .header-library-invite .abh-conjure-stack-progress .abh-library-action-svg,
+  .header-library-invite-sawit .abh-saw-tv-icon,
+  .header-library-invite-sawit .abh-saw-tv-icon .abh-library-action-svg{
+    width:28px;
+    height:28px;
+    flex-basis:28px;
+  }
+  .header-library-invite-sawit .abh-saw-tv-icon{flex:0 0 28px;}
+  .header-library-invite .abh-stack-ring-count,
+  .header-library-invite .abh-conjure-stack-progress-count,
+  .header-library-invite-sawit-count{
+    font-size:11px;
+    line-height:1;
+    text-align:center;
+  }
+  .header-library-invite .abh-stack-ring-count[data-digits="3"],
+  .header-library-invite-sawit-count[data-digits="3"]{font-size:11px;letter-spacing:-.03em;}
+  .header-library-invite .abh-stack-ring-count[data-digits="4"],
+  .header-library-invite-sawit-count[data-digits="4"]{font-size:10px;letter-spacing:-.04em;}
+  .header-library-invite .abh-stack-ring-count[data-digits="5"],
+  .header-library-invite .abh-stack-ring-count[data-digits="6"],
+  .header-library-invite-sawit-count[data-digits="5"],
+  .header-library-invite-sawit-count[data-digits="6"]{font-size:9px;letter-spacing:-.06em;}
 }
 .abh-top-bar a.abh-wordmark,
 .abh-top-bar a.abh-wordmark:visited{
