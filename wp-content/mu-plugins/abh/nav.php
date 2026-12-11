@@ -1181,12 +1181,40 @@ html[data-abh-theme="dark"] .header-library-invite .abh-stack-next strong{color:
 }
 @media screen and (max-width:768px){
   .header-library-invite,
-  .nav-bar-inner .header-library-invite{--abh-invite-chip:44px;--abh-count-gap:6px;padding:6px 12px;}
+  .nav-bar-inner .header-library-invite{--abh-invite-chip:44px;--abh-count-gap:6px;padding:6px 12px;flex-wrap:nowrap;}
   .header-library-invite .abh-conjure-stack-progress .abh-stack-info{display:none;}
   .header-library-invite .abh-stack-ring-count,
   .header-library-invite .abh-conjure-stack-progress-count{font-size:13px;}
   .header-library-invite .abh-stack-ring-count[data-digits="5"],
   .header-library-invite .abh-stack-ring-count[data-digits="6"]{font-size:11px;letter-spacing:-.05em;}
+}
+@media screen and (max-width:480px){
+  .header-library-invite,
+  .nav-bar-inner .header-library-invite{
+    --abh-count-gap:4px;
+    flex-wrap:nowrap!important;
+    gap:6px;
+    padding:4px 8px;
+  }
+  .header-library-invite-search{flex:1 1 auto;min-width:0;}
+  .header-library-invite-sawit-wrap{margin-left:-4px;}
+  .header-library-invite-sawit{gap:calc(var(--abh-count-gap, 4px) + 4px);padding:2px 2px 2px 2px;}
+  .header-library-invite .abh-conjure-stack-progress{gap:var(--abh-count-gap, 4px);padding:2px 0 2px 2px;}
+  .header-library-invite .abh-conjure-stack-progress .abh-library-action-svg,
+  .header-library-invite-sawit .abh-saw-tv-icon,
+  .header-library-invite-sawit .abh-saw-tv-icon .abh-library-action-svg{
+    width:32px;
+    height:32px;
+    flex-basis:32px;
+  }
+  .header-library-invite-sawit .abh-saw-tv-icon{flex:0 0 32px;}
+  .header-library-invite .abh-stack-ring-count,
+  .header-library-invite .abh-conjure-stack-progress-count,
+  .header-library-invite-sawit-count{font-size:12px;}
+  .header-library-invite .abh-stack-ring-count[data-digits="3"],
+  .header-library-invite-sawit-count[data-digits="3"]{font-size:12px;letter-spacing:-.03em;}
+  .header-library-invite .abh-stack-ring-count[data-digits="4"],
+  .header-library-invite-sawit-count[data-digits="4"]{font-size:11px;letter-spacing:-.04em;}
 }
 .abh-top-bar a.abh-wordmark,
 .abh-top-bar a.abh-wordmark:visited{

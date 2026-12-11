@@ -3635,13 +3635,15 @@ html[data-abh-theme="dark"] .header-library-invite .abh-browse-menu a:focus {
 	}
 }
 @media screen and (max-width: 480px) {
+	/* Keep menu + stack + search + Saw it on one row on phones (iPhone 16 is 393px).
+	   Wrapping dropped the eye under the search and made the bar look broken. */
 	.header-library-invite {
-		flex-wrap: wrap;
-		row-gap: 8px;
+		flex-wrap: nowrap;
+		row-gap: 0;
 	}
 	.header-library-invite-search {
-		flex: 1 1 8rem;
-		min-width: 8rem;
+		flex: 1 1 auto;
+		min-width: 0;
 	}
 }
 @media screen and (max-width: 768px) {

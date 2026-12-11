@@ -779,6 +779,56 @@ test.describe('header chrome as a member', { tag: '@local' }, () => {
     expect(Math.abs(order.searchToCount - order.stackGlyphGap)).toBeLessThan(4);
   });
 
+  test('the phone search bar keeps stack, search, and Saw it on one row', async ({ page }) => {
+    await page.setViewportSize({ width: 393, height: 852 });
+    await signIn(page, MEMBER);
+    await page.goto('/');
+    const invite = page.locator('.header-library-invite');
+    await expect(invite).toBeVisible();
+    await page.evaluate(() => {
+      const stackCount = document.querySelector('.header-library-invite .abh-stack-ring-count');
+      if (stackCount) {
+        stackCount.textContent = '681';
+        stackCount.setAttribute('data-digits', '3');
+      }
+      const stack = document.querySelector('.header-library-invite a.abh-conjure-stack-progress');
+      if (stack) stack.setAttribute('data-count', '681');
+      const saw = document.querySelector('.header-library-invite-sawit');
+      const count = document.querySelector('.header-library-invite-sawit-count');
+      if (saw) saw.setAttribute('data-count', '452');
+      if (count) {
+        count.textContent = '452';
+        count.setAttribute('data-digits', '3');
+      }
+    });
+    const layout = await page.evaluate(() => {
+      const inviteEl = document.querySelector('.header-library-invite');
+      const stack = document.querySelector('.header-library-invite-stack');
+      const search = document.querySelector('.abh-movie-search-box');
+      const saw = document.querySelector('.header-library-invite-sawit');
+      const count = document.querySelector('.header-library-invite-sawit-count');
+      const icon = document.querySelector('.header-library-invite-sawit .abh-saw-tv-icon');
+      if (!inviteEl || !stack || !search || !saw || !count || !icon) return null;
+      const ib = inviteEl.getBoundingClientRect();
+      const sb = stack.getBoundingClientRect();
+      const qb = search.getBoundingClientRect();
+      const wb = saw.getBoundingClientRect();
+      return {
+        flexWrap: getComputedStyle(inviteEl).flexWrap,
+        inviteHeight: ib.height,
+        sameRow: Math.abs(sb.top - qb.top) < 8 && Math.abs(qb.top - wb.top) < 8,
+        countLeftOfEye: count.getBoundingClientRect().right <= icon.getBoundingClientRect().left + 1,
+        searchLeftOfSaw: qb.right <= wb.left + 2,
+      };
+    });
+    expect(layout).toBeTruthy();
+    expect(layout.flexWrap).toMatch(/nowrap/);
+    expect(layout.sameRow).toBe(true);
+    expect(layout.inviteHeight).toBeLessThan(80);
+    expect(layout.countLeftOfEye).toBe(true);
+    expect(layout.searchLeftOfSaw).toBe(true);
+  });
+
   test('the Saw it icon is gold on hover and on the Saw it list', async ({ page }) => {
     await signIn(page, MEMBER);
     await page.goto('/');
