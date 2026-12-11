@@ -4366,13 +4366,13 @@ function abh_header_saw_it_markup() {
 		$url   = function_exists( 'abh_register_page_url' ) ? abh_register_page_url() : wp_registration_url();
 		$gate  = ' data-login-title="' . esc_attr__( 'Join free', 'abh' ) . '" data-login-copy="' . esc_attr__( "Tell us one film you love and one you've been meaning to see. We'll take it from there.", 'abh' ) . '"';
 	}
+	$digits = function_exists( 'abh_stack_count_digits' ) ? abh_stack_count_digits( $count ) : strlen( (string) max( 0, (int) $count ) );
 	$html  = '<a class="' . esc_attr( $cls ) . '" href="' . esc_url( $url ) . '" data-count="' . esc_attr( (string) $count ) . '" aria-label="' . esc_attr( $label ) . '" title="' . esc_attr( $label ) . '"' . ( $on_saw ? ' aria-current="page"' : '' ) . $gate . '>';
+	$html .= '<span class="header-library-invite-sawit-count" data-digits="' . esc_attr( (string) $digits ) . '">' . esc_html( (string) $count ) . '</span>';
 	$html .= '<span class="header-library-invite-sawit-mark">';
 	$html .= function_exists( 'abh_saw_tv_icon_html' ) ? abh_saw_tv_icon_html() : '';
 	$html .= '<span class="abh-saw-tick-flash" aria-hidden="true"></span>';
 	$html .= '</span>';
-	$digits = function_exists( 'abh_stack_count_digits' ) ? abh_stack_count_digits( $count ) : strlen( (string) max( 0, (int) $count ) );
-	$html .= '<span class="header-library-invite-sawit-count" data-digits="' . esc_attr( (string) $digits ) . '">' . esc_html( (string) $count ) . '</span>';
 	$html .= '</a>';
 	return $html;
 }
