@@ -3103,9 +3103,8 @@ html[data-abh-theme="dark"] .abh-shelf > h2.abh-front-section-label{
 :is(.home, .abh-picks-page) main .abh-shelf.is-home.is-picks .abh-shelf-row,
 #abh-picks-modal .abh-shelf.is-home.is-picks .abh-shelf-row,
 .abh-conjure-shelf .abh-shelf.is-home.is-picks .abh-shelf-row{
-	/* Absolute picks hang the action row under the poster; reserve that height
-	   so the Featured loop head is not covered by the bump. */
-	min-height:calc(var(--abh-vhs-h) + var(--abh-picks-top) + var(--abh-picks-btn, 48px) + 24px);
+	/* Desktop keeps a tight frame; phones reserve button height below. */
+	min-height:calc(var(--abh-vhs-h) + var(--abh-picks-top) + 9px);
 	padding-bottom:0;
 }
 :is(.home, .abh-picks-page) main .abh-shelf.is-home.is-picks .abh-shelf-pick.is-picks-now > .abh-taste-actions,
