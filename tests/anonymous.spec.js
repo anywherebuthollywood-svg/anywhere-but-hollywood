@@ -162,7 +162,7 @@ test('register page shows the account form', { tag: '@anonymous' }, async ({ pag
   await page.goto('/register/');
   await expect(page).toHaveTitle(/Register/);
   await expect(page.locator('.abh-register .abh-login-title')).toHaveText('Join free');
-  await expect(page.locator('.abh-register .abh-login-copy').first()).toContainText("one film you love");
+  await expect(page.locator('.abh-register .abh-login-copy').first()).toContainText('Build your personal library with notes and viewing dates');
   await expect(page.getByLabel('Username')).toBeVisible();
   await expect(page.getByLabel('Email')).toBeVisible();
   await expect(page.getByLabel('Password', { exact: true })).toBeVisible();

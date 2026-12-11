@@ -95,7 +95,7 @@ test.describe('header chrome as a guest', { tag: '@anonymous' }, () => {
     await page.locator('#abh-conjure-dock .abh-conjure-dock-open').click();
     await expect(page.locator('#abh-conjure-modal')).toBeVisible();
     await expect(page.locator('#abh-login-prompt')).toBeHidden();
-    await expect(page.locator('#abh-nextup-dock')).toHaveClass(/is-empty/);
+    await expect(page.locator('#abh-nextup-dock')).toHaveCount(0);
 
     if (mobileNav(page)) {
       const dockMin = await page.locator('.header-library-invite-dock').evaluate((el) => getComputedStyle(el).minHeight);

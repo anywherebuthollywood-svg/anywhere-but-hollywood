@@ -275,7 +275,9 @@ async function openMyLibrary(page) {
       await page.goto('/library/');
       return;
     }
-    await invite.locator('.header-library-invite-signin').click();
+    // Guest Sign in sits in the header auth cluster, outside the invite box.
+    const signIn = page.locator('.abh-header-auth .header-library-invite-signin, .header-library-invite .header-library-invite-signin').first();
+    await signIn.click();
     return;
   }
   await page.goto('/library/');
@@ -332,15 +334,13 @@ async function expectSignedIn(page) {
 }
 
 async function expectSignedOut(page) {
+  // Guests have no hamburger or drawer, including on a phone. Sign out is
+  // gone, and the header offers Sign in again.
   if (await mobileNav(page)) {
-    await openDrawer(page);
+    await expect(page.locator('.iot-menu-left-open')).toHaveCount(0);
     await expect(page.locator('#iot-menu-left a[data-abh-signout="1"]')).toHaveCount(0);
-    // Close again so the next step starts from the same state as the caller's:
-    // an open drawer overlays the page and blocks every later click.
-    await closeDrawer(page);
-    return;
   }
-  await expect(page.locator('.header-library-invite-signin')).toBeVisible();
+  await expect(page.locator('.abh-header-auth .header-library-invite-signin')).toBeVisible();
 }
 
 async function expectNoStaffEditLinks(scope) {

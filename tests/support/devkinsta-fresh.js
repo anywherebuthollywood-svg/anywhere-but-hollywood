@@ -27,8 +27,56 @@ function runsAgainstLocalSite() {
   }
 }
 
+const WP_PATH = '/www/kinsta/public/anywherebuthollywood';
+
+function wpCli(args) {
+  return execFileSync(
+    'docker',
+    ['exec', 'devkinsta_fpm', 'wp', '--allow-root', `--path=${WP_PATH}`, ...args],
+    { encoding: 'utf8' }
+  ).trim();
+}
+
+// WordPress core updates itself outside this repo. When the files move ahead of
+// the database, every wp-admin request lands on upgrade.php ("Database Update
+// Required") and the administrator specs fail before the screen they asked for.
+// Bring the local schema up to the installed core before the browser starts.
+function upgradeLocalDatabase() {
+  let installed;
+  let required;
+  try {
+    installed = wpCli(['option', 'get', 'db_version']);
+    required = execFileSync(
+      'docker',
+      [
+        'exec',
+        'devkinsta_fpm',
+        'php',
+        '-r',
+        `require "${WP_PATH}/wp-includes/version.php"; echo $wp_db_version;`,
+      ],
+      { encoding: 'utf8' }
+    ).trim();
+  } catch (error) {
+    return;
+  }
+  if (!installed || !required || installed === required) {
+    return;
+  }
+  execFileSync(
+    'docker',
+    ['exec', 'devkinsta_fpm', 'wp', '--allow-root', `--path=${WP_PATH}`, 'core', 'update-db'],
+    { stdio: 'inherit' }
+  );
+  console.log(`devkinsta: updated the WordPress database from ${installed} to ${required}`);
+}
+
 module.exports = async function globalSetup() {
-  if (process.env.ABH_SKIP_DEVKINSTA_SYNC === '1' || !runsAgainstLocalSite()) {
+  if (!runsAgainstLocalSite()) {
+    return;
+  }
+  upgradeLocalDatabase();
+  if (process.env.ABH_SKIP_DEVKINSTA_SYNC === '1') {
     return;
   }
   if (!fs.existsSync(SYNC)) {

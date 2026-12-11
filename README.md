@@ -37,7 +37,9 @@ different local site folder.
 The suite does this itself: `tests/support/devkinsta-fresh.js` runs `--check`
 before every run against the local site and copies when it has to, so a run
 cannot pass on code the site is not serving. `ABH_SKIP_DEVKINSTA_SYNC=1` skips
-the check.
+the check. The same setup also applies a pending WordPress database upgrade on
+the local site. Core can update its files on its own, and until the schema
+catches up every wp-admin page stops on `upgrade.php`.
 
 The suite answers every provider call in the browser, so it needs no real key.
 Drafting on the local site does: pressing **Draft One** or **Draft 7 Writeups** on
