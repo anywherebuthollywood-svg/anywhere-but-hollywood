@@ -5995,7 +5995,8 @@ document.addEventListener("DOMContentLoaded", function () {
     wrap.appendChild(noteTemplate.content.cloneNode(true));
     var row = wrap.querySelector(".abh-library-note-row");
     if (!row) return null;
-    if (after && after.parentNode === list) list.insertBefore(row, after.nextSibling);
+    if (after === "prepend") list.insertBefore(row, list.firstChild);
+    else if (after && after.parentNode === list) list.insertBefore(row, after.nextSibling);
     else list.appendChild(row);
     var area = row.querySelector(".abh-library-note-input");
     if (area) area.value = value || "";
@@ -7004,7 +7005,8 @@ document.addEventListener("DOMContentLoaded", function () {
       if (lastWatch && lastWatch.nextSibling) list.insertBefore(li, lastWatch.nextSibling);
       else list.appendChild(li);
     } else {
-      list.appendChild(li);
+      // Fresh standalone notes open at the top of the timeline.
+      list.insertBefore(li, list.firstChild);
     }
     return li;
   }
@@ -7576,7 +7578,7 @@ document.addEventListener("DOMContentLoaded", function () {
         setMovieJournalInplace(false);
         return;
       }
-      row = addNoteRow(form, "");
+      row = addNoteRow(form, "", "prepend");
       card = makeDraftViewCard("note");
       unified = true;
     } else {
