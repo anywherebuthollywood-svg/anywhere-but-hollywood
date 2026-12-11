@@ -1124,6 +1124,34 @@ test.describe('header chrome as a member', { tag: '@local' }, () => {
     await expect(cancel).toHaveCSS('color', 'rgb(244, 193, 90)');
   });
 
+  test('a vertical swipe over the movie journal still scrolls the page', async ({ page }) => {
+    await signIn(page, MEMBER);
+    await openWriteup(page, 0);
+    const journal = page.locator('.movie-page-hero-journal');
+    await expect(journal).toBeVisible();
+    if (mobileNav(page)) {
+      await expect.poll(async () => journal.evaluate((el) => getComputedStyle(el).overflowY)).toBe('auto');
+      await expect.poll(async () => journal.evaluate((el) => getComputedStyle(el).overscrollBehaviorY || getComputedStyle(el).overscrollBehavior)).toMatch(/auto/);
+    } else {
+      await expect.poll(async () => journal.evaluate((el) => getComputedStyle(el).overflowY)).not.toBe('auto');
+    }
+    await journal.hover();
+    await page.mouse.wheel(0, 480);
+    await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(40);
+  });
+
+  test('a vertical swipe over the movie journal still scrolls the phone page', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await signIn(page, MEMBER);
+    await openWriteup(page, 0);
+    const journal = page.locator('.movie-page-hero-journal');
+    await expect(journal).toBeVisible();
+    await expect.poll(async () => journal.evaluate((el) => getComputedStyle(el).overflowY)).toBe('auto');
+    await expect.poll(async () => journal.evaluate((el) => getComputedStyle(el).overscrollBehaviorY || getComputedStyle(el).overscrollBehavior)).toMatch(/auto/);
+    await journal.hover();
+    await page.mouse.wheel(0, 480);
+    await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(40);
+  });
 
   test('conversation tools sit in one row, stay in flow, and the arrow returns to comments', async ({ page }) => {
     await signIn(page, MEMBER);

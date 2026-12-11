@@ -1603,8 +1603,11 @@ html[data-abh-theme="dark"] h2.movie-page-hero-journal-title{color:#9aa8b3!impor
 /* The sheet keeps its 52vh clamp on a phone, so it has to scroll its own
    content. A journal with notes and note embeds in it is taller than the
    clamp, and without a scroll box that overflow painted straight over the
-   action row below, so the last note play button could not be tapped. */
-.movie-page-hero-journal{max-height:min(52vh,420px);overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;scrollbar-width:thin}}
+   action row below, so the last note play button could not be tapped.
+   Desktop stays overflow:visible so a swipe that starts on the panel moves
+   the page. overscroll-behavior stays auto so a phone swipe that starts on
+   an empty or fully-scrolled journal still chains to the page. */
+@media (max-width:768px){.movie-page-hero-journal{max-height:min(52vh,420px);overflow-y:auto;overflow-x:hidden;overscroll-behavior:auto;scrollbar-width:thin}}
 body.single-movie .movie-page-hero .poster-hero,.movie-page-hero .poster-hero{position:relative;display:block!important;align-self:start!important;justify-self:start;width:240px!important;max-width:240px!important;min-width:240px;min-height:0!important;height:360px!important;max-height:360px!important;aspect-ratio:2/3!important;padding:0!important;margin:0!important;overflow:hidden;background:#0b1620;box-sizing:border-box;border:1px solid rgba(201,140,40,.5)!important;border-radius:12px 0 0 0!important}
 body.single-movie .movie-page-hero .poster-hero img.poster-hero-blur,.movie-page-hero .poster-hero img.poster-hero-blur{display:none!important}
 body.single-movie .movie-page-hero .poster-hero img:not(.poster-hero-blur),.movie-page-hero .poster-hero img:not(.poster-hero-blur){position:absolute!important;inset:0;z-index:1;width:100%!important;height:100%!important;max-height:none!important;max-width:none!important;object-fit:cover!important;box-shadow:none!important}
