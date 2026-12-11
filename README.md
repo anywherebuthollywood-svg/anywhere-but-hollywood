@@ -294,6 +294,73 @@ npm run test:chrome      # header chrome specs, chromium only
 npm run test:anonymous   # guest-only specs, safe to point at staging
 ```
 
+`PLAYWRIGHT_BASE_URL` overrides the default `https://anywherebuthollywood.local`.
+The config ignores HTTPS errors for that cert, seeds `localStorage` `abh-theme`
+(dark unless `ABH_THEME=light`), and sends `X-ABH-Playwright: 1` on every
+request. That header only turns test hooks on for the local site; staging and
+Live ignore it. PHP helpers still go through `docker exec … devkinsta_fpm wp
+eval-file /www/kinsta/public/anywherebuthollywood/tests/support/…`, so a
+second machine needs that container name and that site folder inside it (set
+`ABH_DEVKINSTA_SITE` if the host path differs).
+
+### One site, one run
+
+The suite is `workers: 1` and `fullyParallel: false` because every spec shares
+one WordPress database, one Mailhog inbox, and the same `abhplay*` users.
+`tests/support/run-lock.js` refuses a second concurrent run on the same
+machine (`/tmp/abh-playwright-run.lock`; `ABH_ALLOW_CONCURRENT_RUN=1`
+overrides). Two machines pointed at the same DevKinsta site will still race:
+member specs (`abhplay1`–`abhplay3`) and account specs (`abhplayok`,
+`abhplayhold`, `abhplayreg`) `ensure` those users on start and `cleanup`
+deletes them on finish, so an overlapping run loses its member mid-test.
+Give the other machine its own local site, or do not overlap member/account
+specs. Do not point those specs at staging or Live.
+
+A `cleanup` that already ran leaves `abhplay1` missing until the next
+`ensure`. Signup confirmation is the plugin's own `wp_mail()` record
+(`verify-sent` / `verify-link`), not Mailhog: DevKinsta delivery is batched
+and can lag by minutes. Password for every `abhplay*` user is
+`Local-playwright-1` (`tests/support/nav.js`).
+
+### Movie-page journal
+
+Library click handlers bind on `DOMContentLoaded`; a click before that is
+lost. Drive the poster icons from `.movie-page-hero-journal-place`, not from
+`.movie-page-hero-journal`. Shelf copy ("Saw it", "In Next Up", "In Someday
+Stack") is a link inside the place row.
+
+Clicking **Saw it**, or **Loved it** when that click is what marks Saw it,
+opens the inplace Add watch form
+(`.journal-viewing.is-inplace .abh-library-viewing`) and leaves
+`.movie-page-hero-journal-editor` hidden.
+Turning Saw it off closes that form (a confirm dialog unless Next Up is
+already on). `+ Add watch` is disabled while the form is open;
+`startJournalWatch` in `tests/support/journal.js` reuses it. Journal JS is
+printed only for a signed-in member.
+
+An inactive Someday control is named **Someday** (class `abh-taste-someday`).
+Once it is on — after the save returns, and on every later load — the
+accessible name is **Remove from library** and the class is
+`movie-page-hero-journal-someday`. Prefer that class plus
+`.abh-icon-btn-active` over the accessible name once it is active.
+
+Reuse `signIn` / `expectSignedIn` / `signOut` in `tests/support/nav.js` rather
+than inventing header locators: desktop Sign out lives in
+`details.header-library-menu` inside
+`.header-account-area .header-account-menu`; a phone uses the drawer
+(`#iot-menu-left a[data-abh-signout="1"]`). `.header-account-menu summary` is
+not on every signed-in page.
+
+### Signup vs sign-in
+
+A newly created account (password register or a first-time Google login)
+lands on `/`, including after the confirmation link. Signing in as an
+existing member still honours `redirect_to`, so a login from a movie page
+returns to that movie. Guest-library import (`localStorage`
+`abh_guest_library`) can reload the front page once
+`sessionStorage.abh_guest_imported` is set; wait that out before following a
+confirm URL, or the import navigation interrupts the goto.
+
 ### The fact check, from both ends
 
 `tests/fact-check.spec.js` drives both Fact Check buttons, the Re-draft button
