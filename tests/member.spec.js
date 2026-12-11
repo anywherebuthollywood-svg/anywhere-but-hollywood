@@ -1527,7 +1527,7 @@ test.describe('member', () => {
     await expect(journal.locator('.abh-journal-scheduled-hint')).toContainText('Scheduled');
     await saveJournalInplace(page, journal);
 
-    await expect(journalPlace(page).getByRole('button', { name: 'Saw it', exact: true })).toHaveClass(/abh-icon-btn-active/, {
+    await expect(journalPlace(page).getByRole('button', { name: 'Saw it', exact: true })).not.toHaveClass(/abh-icon-btn-active/, {
       timeout: 15_000,
     });
     await expect(journal.locator('.journal-viewing-meta')).toContainText(new RegExp(`December 31,\\s*${nextYear}`));
@@ -1538,6 +1538,75 @@ test.describe('member', () => {
     await expect(inplaceWatchRow(journal).locator('.abh-library-viewing-year')).toHaveValue(nextYear);
     await expect(inplaceWatchRow(journal).locator('.abh-library-viewing-month')).toHaveValue('12');
     await expect(inplaceWatchRow(journal).locator('.abh-library-viewing-day')).toHaveValue('31');
+  });
+
+  test('changing a logged watch to a future date clears Saw it', async ({ page }) => {
+    await signIn(page, MEMBER);
+    await openWriteup(page, 0);
+    const journal = await startJournalWatch(page);
+    await saveJournalInplace(page, journal);
+    const saw = journalPlace(page).getByRole('button', { name: 'Saw it', exact: true });
+    await expect(saw).toHaveClass(/abh-icon-btn-active/, { timeout: 15_000 });
+
+    await journal.locator('.journal-viewing:not(.journal-viewing--note) .journal-viewing-pencil').click();
+    const row = inplaceWatchRow(journal);
+    const nextYear = String(new Date().getFullYear() + 1);
+    await expect(row.locator(`.abh-library-viewing-year option[value="${nextYear}"]`)).toHaveCount(1);
+    await row.locator('.abh-library-viewing-year').selectOption(nextYear);
+    await expect(row.locator('.abh-library-viewing-month')).toBeEnabled();
+    await row.locator('.abh-library-viewing-month').selectOption('12');
+    await expect(row.locator('.abh-library-viewing-day')).toBeEnabled();
+    await row.locator('.abh-library-viewing-day').selectOption('31');
+    await saveJournalInplace(page, journal);
+
+    await expect(saw).not.toHaveClass(/abh-icon-btn-active/, { timeout: 15_000 });
+    await expect(journal.locator('.journal-scheduled-tag')).toHaveText(/Scheduled/i);
+  });
+
+  test('tapping Saw it then scheduling a future date keeps the eye on', async ({ page }) => {
+    await signIn(page, MEMBER);
+    await openWriteup(page, 0);
+    const journal = page.locator('.movie-page-hero-journal');
+    const saw = journalPlace(page).getByRole('button', { name: 'Saw it', exact: true });
+    await saw.click();
+    await expect(saw).toHaveClass(/abh-icon-btn-active/, { timeout: 15_000 });
+    const row = inplaceWatchRow(journal);
+    await expect(row).toBeVisible();
+    const nextYear = String(new Date().getFullYear() + 1);
+    await row.locator('.abh-library-viewing-year').selectOption(nextYear);
+    await expect(row.locator('.abh-library-viewing-month')).toBeEnabled();
+    await row.locator('.abh-library-viewing-month').selectOption('12');
+    await expect(row.locator('.abh-library-viewing-day')).toBeEnabled();
+    await row.locator('.abh-library-viewing-day').selectOption('31');
+    await row.locator('select.abh-library-viewing-format-input').selectOption('Streaming');
+    await saveJournalInplace(page, journal);
+    await expect(saw).toHaveClass(/abh-icon-btn-active/, { timeout: 15_000 });
+    await expect(journal.locator('.journal-scheduled-tag')).toHaveText(/Scheduled/i);
+  });
+
+  test('a past watch keeps Saw it when another date is scheduled', async ({ page }) => {
+    await signIn(page, MEMBER);
+    await openWriteup(page, 0);
+    const journal = await startJournalWatch(page);
+    await saveJournalInplace(page, journal);
+    const saw = journalPlace(page).getByRole('button', { name: 'Saw it', exact: true });
+    await expect(saw).toHaveClass(/abh-icon-btn-active/, { timeout: 15_000 });
+
+    await journal.locator('.movie-page-hero-journal-add').click();
+    await journal.getByRole('button', { name: 'Add date' }).click();
+    const nextYear = String(new Date().getFullYear() + 1);
+    const row = inplaceWatchRow(journal);
+    await row.locator('.abh-library-viewing-year').selectOption(nextYear);
+    await expect(row.locator('.abh-library-viewing-month')).toBeEnabled();
+    await row.locator('.abh-library-viewing-month').selectOption('12');
+    await expect(row.locator('.abh-library-viewing-day')).toBeEnabled();
+    await row.locator('.abh-library-viewing-day').selectOption('31');
+    await journal.getByRole('button', { name: 'Format' }).click();
+    await saveJournalInplace(page, journal);
+
+    await expect(saw).toHaveClass(/abh-icon-btn-active/, { timeout: 15_000 });
+    await expect(journal.locator('.journal-scheduled-tag')).toHaveText(/Scheduled/i);
+    await expect(journal.locator('.journal-viewing:not(.journal-viewing--note)')).toHaveCount(2);
   });
 
   test('the journal year list reaches the scheduling horizon', async ({ page }) => {
