@@ -2105,11 +2105,13 @@ function abh_library_save( $user_id, $data ) {
 		if ( ! empty( $data['clear_journal'] ) ) {
 			$viewings = array();
 		} else {
-			$from = array();
-			if ( $existing && ! empty( $existing['viewings'] ) && is_array( $existing['viewings'] ) ) {
-				$from = $existing['viewings'];
-			} elseif ( $existing ) {
-				$from = abh_library_viewings_for_row( (int) $existing['id'] );
+			$from = is_array( $viewings ) ? $viewings : array();
+			if ( ! $from ) {
+				if ( $existing && ! empty( $existing['viewings'] ) && is_array( $existing['viewings'] ) ) {
+					$from = $existing['viewings'];
+				} elseif ( $existing ) {
+					$from = abh_library_viewings_for_row( (int) $existing['id'] );
+				}
 			}
 			$split                = abh_library_partition_viewings_on_unwatch( $from );
 			$viewings             = $split['keep'];

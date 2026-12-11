@@ -6424,7 +6424,7 @@ document.addEventListener("DOMContentLoaded", function () {
     if (entryId) body.set("entry_id", entryId);
     var tmdb = form.getAttribute("data-tmdb-id") || pageTmdb || "";
     if (tmdb) body.set("tmdb_id", tmdb);
-    if (journalHasSawItDate(form)) activateSawItFromWatchDate(form);
+    syncSawItFromWatchDates(form);
     body.set("watched", journalIsWatched(form) || journalHasSawItDate(form) ? "1" : "0");
     body.set("notes", notes);
     body.set("viewings", JSON.stringify(viewings));
@@ -6619,6 +6619,7 @@ document.addEventListener("DOMContentLoaded", function () {
     setJournalWatched(form, !!(item && item.watched));
     var viewings = item && item.viewings ? item.viewings : [];
     setJournalLog(form, viewings, item && item.notes ? item.notes : "");
+    setJournalSawItManual(form, !!(item && (item.loved || (item.watched && !journalHasSawItDate(form)))));
     syncWatchedFields(form);
   }
 
@@ -6883,7 +6884,8 @@ document.addEventListener("DOMContentLoaded", function () {
     var list = journalLogList(form);
     return {
       html: list ? list.innerHTML : "",
-      watched: journalIsWatched(form)
+      watched: journalIsWatched(form),
+      sawItManual: journalSawItIsManual(form)
     };
   }
   function journalViewList(wrap) {
@@ -7243,6 +7245,8 @@ document.addEventListener("DOMContentLoaded", function () {
     if (card) card.classList.remove("is-date-open");
     dropEmptyInplaceWatch();
     syncInplaceChipState(inplaceState && inplaceState.card);
+    var form = journalSheetForm();
+    if (form) syncSawItFromWatchDates(form);
   }
   function setInplaceFormat(value) {
     var watch = ensureInplaceWatchRow();
@@ -7336,10 +7340,12 @@ document.addEventListener("DOMContentLoaded", function () {
       var list = journalLogList(form);
       if (list) list.innerHTML = snap.html;
       setJournalWatched(form, snap.watched);
+      setJournalSawItManual(form, snap.sawItManual);
       reindexViewings(form);
       syncWatchedFields(form);
       syncAddViewingButton(form);
       syncAddNoteButton(form);
+      syncSawItFromWatchDates(form);
     }
     setMovieJournalInplace(false);
     discardEmptyJournalDraft(form, wrap);
@@ -7545,22 +7551,53 @@ document.addEventListener("DOMContentLoaded", function () {
     }
     return false;
   }
-  function activateSawItFromWatchDate(form) {
+  function journalSawItIsManual(form) {
+    return !!(form && form.getAttribute("data-saw-it-manual") === "1");
+  }
+  function setJournalSawItManual(form, on) {
     if (!form) return;
-    if (!journalHasSawItDate(form) && !journalIsWatched(form)) return;
-    ensureJournalWatched(form);
+    if (on) form.setAttribute("data-saw-it-manual", "1");
+    else form.removeAttribute("data-saw-it-manual");
+  }
+  function movieSawItIsLoved() {
+    var place = movieIconRoot();
+    return !!(place && place.querySelector(".abh-heart-watched.abh-icon-btn-active"));
+  }
+  function setMovieSawItActive(on) {
     var place = movieIconRoot();
     var saw = place && place.querySelector(".movie-page-hero-journal-open");
-    if (saw) {
-      if (window.abhSetIconActive) window.abhSetIconActive(saw, true);
-      else {
-        saw.classList.add("abh-icon-btn-active");
-        saw.setAttribute("aria-pressed", "true");
-      }
+    if (!saw) return;
+    if (window.abhSetIconActive) window.abhSetIconActive(saw, !!on);
+    else {
+      saw.classList.toggle("abh-icon-btn-active", !!on);
+      saw.setAttribute("aria-pressed", on ? "true" : "false");
     }
+  }
+  function activateSawItFromWatchDate(form) {
+    if (!form) return;
+    ensureJournalWatched(form);
+    setMovieSawItActive(true);
+    var place = movieIconRoot();
     if (place) syncPlaceSomedayButton(place, false);
     var journal = movieJournalRoot();
     if (journal) syncMovieJournalShelf(journal);
+  }
+  function deactivateSawItFromWatchDate(form) {
+    if (!form) return;
+    setJournalWatched(form, false);
+    form.classList.remove("is-watched");
+    syncAddViewingButton(form);
+    if (!movieSawItIsLoved()) setMovieSawItActive(false);
+    var journal = movieJournalRoot();
+    if (journal) syncMovieJournalShelf(journal);
+  }
+  function syncSawItFromWatchDates(form) {
+    if (!form) return;
+    if (journalHasSawItDate(form) || journalSawItIsManual(form) || movieSawItIsLoved()) {
+      activateSawItFromWatchDate(form);
+      return;
+    }
+    deactivateSawItFromWatchDate(form);
   }
   function viewingRowWatchKey(row) {
     var at = composeWatchedAt(row);
@@ -7746,7 +7783,7 @@ document.addEventListener("DOMContentLoaded", function () {
     var dateRow = e.target.closest(".abh-library-viewing");
     syncViewingDateControls(dateRow);
     var dateForm = journalSheetForm();
-    if (dateForm && viewingDateMarksSawIt(composeWatchedAt(dateRow))) activateSawItFromWatchDate(dateForm);
+    if (dateForm) syncSawItFromWatchDates(dateForm);
     var dateCard = dateRow && dateRow.closest ? dateRow.closest(".journal-viewing.is-inplace") : null;
     if (dateCard) syncInplaceChipState(dateCard);
   });
@@ -7759,7 +7796,7 @@ document.addEventListener("DOMContentLoaded", function () {
       var todayForm = journalSheetForm();
       if (todayForm) {
         syncAddViewingButton(todayForm);
-        if (viewingDateMarksSawIt(composeWatchedAt(viewingRow))) activateSawItFromWatchDate(todayForm);
+        syncSawItFromWatchDates(todayForm);
       }
       var todayCard = viewingRow && viewingRow.closest ? viewingRow.closest(".journal-viewing.is-inplace") : null;
       if (todayCard) {
@@ -7784,6 +7821,8 @@ document.addEventListener("DOMContentLoaded", function () {
         try { optInToday.focus({ preventScroll: true, focusVisible: false }); }
         catch (err) { optInToday.focus(); }
       }
+      var blankForm = journalSheetForm();
+      if (blankForm) syncSawItFromWatchDates(blankForm);
       return;
     }
     var datedTodayBtn = datedRow ? datedRow.querySelector(".abh-library-viewing-today") : null;
@@ -7793,7 +7832,10 @@ document.addEventListener("DOMContentLoaded", function () {
       catch (err) { datedTodayBtn.focus(); }
     }
     var datedForm = journalSheetForm();
-    if (datedForm) syncAddViewingButton(datedForm);
+    if (datedForm) {
+      syncAddViewingButton(datedForm);
+      syncSawItFromWatchDates(datedForm);
+    }
   });
 
   function bindJournalForm(journalForm) {
@@ -7899,7 +7941,7 @@ document.addEventListener("DOMContentLoaded", function () {
         var tmdb = journalForm.getAttribute("data-tmdb-id") || pageTmdb || "";
         if (tmdb) body.set("tmdb_id", tmdb);
         var viewings = collectViewings(journalForm);
-        if (journalHasSawItDate(journalForm)) activateSawItFromWatchDate(journalForm);
+        syncSawItFromWatchDates(journalForm);
         body.set("watched", journalIsWatched(journalForm) || journalHasSawItDate(journalForm) ? "1" : "0");
         // Keep Next Up when saving a watch log; Put back clears the queue.
         body.set("notes", collectNotes(journalForm));
@@ -8290,6 +8332,7 @@ document.addEventListener("DOMContentLoaded", function () {
         }
         syncPlaceSomedayButton(iconRootOff, !keepQueue);
         if (form) {
+          setJournalSawItManual(form, false);
           setJournalWatched(form, false);
           syncWatchedFields(form);
         }
@@ -8331,6 +8374,7 @@ document.addEventListener("DOMContentLoaded", function () {
         var journal = movieOpen.closest(".movie-page-hero-journal") || movieJournalRoot();
         var iconRoot = movieIconRoot() || journal;
         openMovieAddWatchForm();
+        if (form) setJournalSawItManual(form, true);
         if (window.abhSetIconActive) window.abhSetIconActive(movieOpen, true);
         else movieOpen.classList.add("abh-icon-btn-active");
         if (journal) {
@@ -8685,10 +8729,13 @@ document.addEventListener("DOMContentLoaded", function () {
             fillJournal(null, "add");
           }
           setJournalWatched(formNow, true);
+          setJournalSawItManual(formNow, true);
           syncWatchedFields(formNow);
         }
         // Loved it also marks Saw it — open Add watch the same way the eye does.
         if (becomingSaw) openMovieAddWatchForm();
+        formNow = journalSheetForm();
+        if (formNow) setJournalSawItManual(formNow, true);
       }
       heartBtn.disabled = true;
       var heartBody = new URLSearchParams();
@@ -8735,6 +8782,7 @@ document.addEventListener("DOMContentLoaded", function () {
               if (id) form.setAttribute("data-entry-id", id);
               if (loved) {
                 setJournalWatched(form, true);
+                setJournalSawItManual(form, true);
                 syncWatchedFields(form);
               }
             }
