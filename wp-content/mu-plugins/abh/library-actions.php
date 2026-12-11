@@ -7594,6 +7594,9 @@ document.addEventListener("DOMContentLoaded", function () {
     setMovieJournalInplace(true, kind);
     if (extraNote) focusInplaceRow(extraNote, "note");
     else focusInplaceRow(row, kind);
+    if (card && typeof card.scrollIntoView === "function") {
+      try { card.scrollIntoView({ block: "nearest", inline: "nearest" }); } catch (err) {}
+    }
     syncAddViewingButton(form);
     syncAddNoteButton(form);
   }
