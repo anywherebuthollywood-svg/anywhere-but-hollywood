@@ -1728,7 +1728,8 @@ function abh_library_normalize_viewings( $value ) {
 			if ( $ad === $bd ) {
 				return strcmp( (string) $a['format'], (string) $b['format'] );
 			}
-			return strcmp( $ad, $bd );
+			// Newest date first so the journal timeline reads top-down.
+			return strcmp( $bd, $ad );
 		}
 	);
 	return array_values( $out );
@@ -1742,7 +1743,7 @@ function abh_library_viewings_for_row( $library_id ) {
 	}
 	$rows = $wpdb->get_results(
 		$wpdb->prepare(
-			'SELECT id, watched_at, format, note, sort_order, created_at FROM ' . abh_library_viewings_table() . ' WHERE library_id = %d ORDER BY sort_order ASC, watched_at ASC, id ASC',
+			'SELECT id, watched_at, format, note, sort_order, created_at FROM ' . abh_library_viewings_table() . ' WHERE library_id = %d ORDER BY watched_at DESC, sort_order ASC, id DESC',
 			$library_id
 		),
 		ARRAY_A
