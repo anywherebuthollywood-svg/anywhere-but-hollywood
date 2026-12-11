@@ -3196,21 +3196,16 @@ html[data-abh-theme="dark"] .abh-shelf > h2.abh-front-section-label{
 @media (max-width:900px){
 	.abh-shelf.is-picks{--abh-vhs-w:180px;--abh-vhs-h:270px;--abh-vhs-d:20px;--abh-picks-btn:52px;}
 	:is(.home, .abh-picks-page) main .abh-shelf.is-home.is-picks,
-	#abh-picks-modal .abh-shelf.is-home.is-picks{--abh-vhs-w:200px;--abh-vhs-h:300px;--abh-picks-btn:48px;--abh-picks-btn-gap:12px;--abh-picks-bump-pad-x:16px;}
-	:is(.home, .abh-picks-page) main .abh-shelf.is-home.is-picks .abh-shelf-home-rail,
-	#abh-picks-modal .abh-shelf.is-home.is-picks .abh-shelf-home-rail,
-	.abh-conjure-shelf .abh-shelf.is-home.is-picks .abh-shelf-home-rail{
-		gap:8px 12px;
-		padding:2px 10px 0;
-	}
+	#abh-picks-modal .abh-shelf.is-home.is-picks{--abh-vhs-w:200px;--abh-vhs-h:300px;--abh-picks-btn:56px;--abh-picks-btn-gap:2px;--abh-picks-bump-pad-x:14px;--abh-picks-bump-pad:14px;}
+	.abh-shelf.is-home.is-picks .abh-shelf-home-rail{gap:8px 18px;}
 	:is(.home, .abh-picks-page) main .abh-shelf.is-home.is-picks .abh-shelf-pick.is-picks-now > .abh-taste-actions,
 	#abh-picks-modal .abh-shelf.is-home.is-picks .abh-shelf-pick.is-picks-now > .abh-taste-actions,
 	.abh-conjure-shelf .abh-shelf.is-home.is-picks .abh-shelf-pick.is-picks-now > .abh-taste-actions{
-		width:min(22rem,calc(100vw - 48px));
+		width:max-content;
 		max-width:none;
-		gap:var(--abh-picks-btn-gap,12px);
-		justify-content:space-evenly;
-		padding:4px var(--abh-picks-bump-pad-x,16px) 2px;
+		gap:var(--abh-picks-btn-gap,2px);
+		justify-content:center;
+		padding:6px var(--abh-picks-bump-pad-x,14px) 8px;
 		align-self:center;
 		margin-left:0;
 		margin-right:0;
@@ -3218,25 +3213,25 @@ html[data-abh-theme="dark"] .abh-shelf > h2.abh-front-section-label{
 	:is(.home, .abh-picks-page) main .abh-shelf.is-home.is-picks .abh-shelf-pick.is-picks-now > .abh-taste-actions .abh-icon-btn,
 	#abh-picks-modal .abh-shelf.is-home.is-picks .abh-shelf-pick.is-picks-now > .abh-taste-actions .abh-icon-btn,
 	.abh-conjure-shelf .abh-shelf.is-home.is-picks .abh-shelf-pick.is-picks-now > .abh-taste-actions .abh-icon-btn{
-		width:var(--abh-picks-btn,48px);
-		height:var(--abh-picks-btn,48px);
-		min-width:var(--abh-picks-btn,48px);
-		flex:0 0 var(--abh-picks-btn,48px);
+		width:var(--abh-picks-btn,56px);
+		height:var(--abh-picks-btn,56px);
+		min-width:var(--abh-picks-btn,56px);
+		flex:0 0 var(--abh-picks-btn,56px);
 		max-width:none;
 	}
 	:is(.home, .abh-picks-page) main .abh-shelf.is-home.is-picks .abh-shelf-pick.is-picks-now > .abh-taste-actions .abh-icon-btn .abh-library-action-svg,
 	#abh-picks-modal .abh-shelf.is-home.is-picks .abh-shelf-pick.is-picks-now > .abh-taste-actions .abh-icon-btn .abh-library-action-svg,
 	.abh-conjure-shelf .abh-shelf.is-home.is-picks .abh-shelf-pick.is-picks-now > .abh-taste-actions .abh-icon-btn .abh-library-action-svg{
-		width:calc(var(--abh-picks-btn,48px) * .73);
-		height:calc(var(--abh-picks-btn,48px) * .73);
-		flex-basis:calc(var(--abh-picks-btn,48px) * .73);
+		width:calc(var(--abh-picks-btn,56px) * .73);
+		height:calc(var(--abh-picks-btn,56px) * .73);
+		flex-basis:calc(var(--abh-picks-btn,56px) * .73);
 	}
 }
 @media (max-width:640px){
 	.abh-shelf:not(.is-header):not(.is-picks){--abh-vhs-w:90px;--abh-vhs-h:calc(var(--abh-vhs-w) * 119 / 66);--abh-vhs-d:calc(var(--abh-vhs-w) * 17 / 66);--abh-vhs-r:2.5px;}
 	.abh-shelf.is-picks{--abh-vhs-w:144px;--abh-vhs-h:216px;--abh-picks-btn:52px;--abh-picks-pair-pull:10px;}
 	:is(.home, .abh-picks-page) main .abh-shelf.is-home.is-picks,
-	#abh-picks-modal .abh-shelf.is-home.is-picks{--abh-vhs-w:160px;--abh-vhs-h:240px;--abh-picks-btn:48px;--abh-picks-btn-gap:12px;--abh-picks-bump-pad-x:16px;--abh-picks-pair-pull:0px;}
+	#abh-picks-modal .abh-shelf.is-home.is-picks{--abh-vhs-w:160px;--abh-vhs-h:240px;--abh-picks-btn:56px;--abh-picks-btn-gap:2px;--abh-picks-bump-pad-x:14px;--abh-picks-bump-pad:14px;--abh-picks-pair-pull:0px;}
 	.abh-shelf:not(.is-header) .abh-shelf-row{gap:-12px;padding:28px 24px 0 40px;}
 	.abh-shelf.is-someday{overflow-x:auto;overflow-y:hidden;-webkit-overflow-scrolling:touch;scrollbar-width:none;max-width:100%;}
 	.abh-shelf.is-someday::-webkit-scrollbar{display:none;}

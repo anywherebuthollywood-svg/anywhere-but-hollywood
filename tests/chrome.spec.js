@@ -300,13 +300,14 @@ test.describe('header chrome as a member', { tag: '@local' }, () => {
     for (const button of await buttons.all()) {
       const box = await button.boundingBox();
       expect(box).toBeTruthy();
-      expect(box.width).toBeGreaterThanOrEqual(44);
-      expect(box.height).toBeGreaterThanOrEqual(44);
+      expect(box.width).toBeGreaterThanOrEqual(52);
+      expect(box.height).toBeGreaterThanOrEqual(52);
       rects.push(box);
     }
     for (let i = 1; i < rects.length; i += 1) {
       const gap = rects[i].x - (rects[i - 1].x + rects[i - 1].width);
-      expect(gap).toBeGreaterThanOrEqual(8);
+      expect(gap).toBeGreaterThanOrEqual(0);
+      expect(gap).toBeLessThan(8);
     }
     const view = page.viewportSize();
     expect(rects[0].x).toBeGreaterThanOrEqual(8);
@@ -317,13 +318,24 @@ test.describe('header chrome as a member', { tag: '@local' }, () => {
     expect(rail).toBeTruthy();
     expect(bump).toBeTruthy();
     expect(tape).toBeTruthy();
-    expect(bump.width).toBeGreaterThan(220);
+    const picksRatio = bump.width / view.width;
+    expect(picksRatio).toBeGreaterThan(0.45);
+    expect(picksRatio).toBeLessThan(0.72);
     expect(bump.x).toBeGreaterThanOrEqual(rail.x - 2);
     expect(bump.x + bump.width).toBeLessThanOrEqual(rail.x + rail.width + 2);
     const tapeMid = tape.x + tape.width / 2;
     const bumpMid = bump.x + bump.width / 2;
     expect(Math.abs(bumpMid - tapeMid)).toBeLessThan(16);
 
+    const featured = page.locator('.abh-front-featured .abh-home-recent-cell').first();
+    await clickFeaturedPoster(featured);
+    await expect(page).toHaveURL(/\/movie\/[^/]+\/?$/);
+    await page.waitForLoadState('domcontentloaded');
+    const movieBump = await page.locator('.abh-movie-frame-bump').boundingBox();
+    expect(movieBump).toBeTruthy();
+    expect(Math.abs(picksRatio - movieBump.width / view.width)).toBeLessThan(0.08);
+
+    await page.goto('/');
     await page.evaluate(() => window.abhOpenPicksModal());
     const modal = page.locator('#abh-picks-modal');
     await expect(modal).toBeVisible();
@@ -332,11 +344,13 @@ test.describe('header chrome as a member', { tag: '@local' }, () => {
     await expect(modalButtons).toHaveCount(4);
     const modalFirst = await modalButtons.first().boundingBox();
     const modalLast = await modalButtons.last().boundingBox();
+    const modalBump = await modal.locator('.abh-picks-frame-bump').boundingBox();
     expect(modalFirst).toBeTruthy();
     expect(modalLast).toBeTruthy();
+    expect(modalBump).toBeTruthy();
     expect(modalFirst.x).toBeGreaterThanOrEqual(8);
     expect(modalLast.x + modalLast.width).toBeLessThanOrEqual(view.width - 8);
-    expect(modalLast.x - (modalFirst.x + modalFirst.width)).toBeGreaterThan(80);
+    expect(modalBump.width / view.width).toBeLessThan(0.72);
     await modal.locator('.abh-picks-modal-close').click({ force: true });
   });
 
