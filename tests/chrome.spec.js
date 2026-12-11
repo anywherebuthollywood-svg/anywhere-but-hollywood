@@ -395,6 +395,27 @@ test.describe('header chrome as a member', { tag: '@local' }, () => {
     expect(title.y).toBeGreaterThan(bump.y + bump.height - 8);
   });
 
+  test('Featured writeup journal buttons stay a hover pill on desktop', async ({ page }) => {
+    await signIn(page, MEMBER);
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.goto('/featured/');
+    const wrap = page.locator('.abh-featured-writeups .abh-front-writeup-media-wrap.has-hover-actions').first();
+    const poster = wrap.locator('.abh-library-tile-poster');
+    const actions = poster.locator('.abh-taste-actions');
+    await expect(wrap).toBeVisible();
+    await expect(poster.locator('.abh-movie-frame-bump')).toBeHidden();
+    await poster.hover({ force: true });
+    await expect(actions).toBeVisible();
+    await expect(actions.locator('.abh-icon-btn')).toHaveCount(4);
+    await expect.poll(async () => actions.evaluate((el) => getComputedStyle(el).borderRadius)).toBe('999px');
+    const media = await poster.locator('.abh-front-writeup-media').boundingBox();
+    const bar = await actions.boundingBox();
+    expect(media).toBeTruthy();
+    expect(bar).toBeTruthy();
+    expect(bar.y).toBeGreaterThan(media.y);
+    expect(bar.y + bar.height).toBeLessThan(media.y + media.height + 8);
+  });
+
   test('the masthead carries Conjure in the search bar and the account menu on the shelf header', async ({ page }) => {
     await signIn(page, MEMBER);
     await page.goto('/');
