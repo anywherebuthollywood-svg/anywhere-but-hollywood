@@ -315,6 +315,47 @@ test.describe('header chrome as a member', { tag: '@local' }, () => {
     await modal.locator('.abh-picks-modal-close').click({ force: true });
   });
 
+  test('Featured writeup journal buttons use the movie-page bump', async ({ page }) => {
+    if (!mobileNav(page)) {
+      await page.setViewportSize({ width: 390, height: 844 });
+    }
+    await signIn(page, MEMBER);
+    await page.goto('/featured/');
+    const wrap = page.locator('.abh-featured-writeups .abh-front-writeup-media-wrap.has-hover-actions').first();
+    const poster = wrap.locator('.abh-library-tile-poster');
+    const buttons = poster.locator('.abh-taste-actions .abh-icon-btn');
+    await expect(wrap).toBeVisible();
+    await expect(poster.locator('.abh-movie-frame-bump')).toBeVisible();
+    await expect(buttons).toHaveCount(4);
+    const rects = [];
+    for (const button of await buttons.all()) {
+      const box = await button.boundingBox();
+      expect(box).toBeTruthy();
+      expect(box.width).toBeGreaterThanOrEqual(52);
+      expect(box.height).toBeGreaterThanOrEqual(52);
+      rects.push(box);
+    }
+    for (let i = 1; i < rects.length; i += 1) {
+      const gap = rects[i].x - (rects[i - 1].x + rects[i - 1].width);
+      expect(gap).toBeGreaterThanOrEqual(0);
+      expect(gap).toBeLessThan(8);
+    }
+    const view = page.viewportSize();
+    const bump = await poster.locator('.abh-movie-frame-bump').boundingBox();
+    const media = await poster.locator('.abh-front-writeup-media').boundingBox();
+    expect(bump).toBeTruthy();
+    expect(media).toBeTruthy();
+    expect(bump.width / view.width).toBeGreaterThan(0.45);
+    expect(bump.width / view.width).toBeLessThan(0.72);
+    expect(Math.abs(bump.x + bump.width / 2 - (media.x + media.width / 2))).toBeLessThan(16);
+    expect(rects[0].x).toBeGreaterThanOrEqual(8);
+    expect(rects[rects.length - 1].x + rects[rects.length - 1].width).toBeLessThanOrEqual(view.width - 8);
+    const article = page.locator('.abh-featured-writeups .abh-front-writeup').first();
+    const title = await article.locator('.entry-title').boundingBox();
+    expect(title).toBeTruthy();
+    expect(title.y).toBeGreaterThan(bump.y + bump.height - 8);
+  });
+
   test('the masthead carries Conjure in the search bar and the account menu on the shelf header', async ({ page }) => {
     await signIn(page, MEMBER);
     await page.goto('/');
