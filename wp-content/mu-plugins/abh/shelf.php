@@ -3103,7 +3103,9 @@ html[data-abh-theme="dark"] .abh-shelf > h2.abh-front-section-label{
 :is(.home, .abh-picks-page) main .abh-shelf.is-home.is-picks .abh-shelf-row,
 #abh-picks-modal .abh-shelf.is-home.is-picks .abh-shelf-row,
 .abh-conjure-shelf .abh-shelf.is-home.is-picks .abh-shelf-row{
-	min-height:calc(var(--abh-vhs-h) + var(--abh-picks-top) + 9px);
+	/* Absolute picks hang the action row under the poster; reserve that height
+	   so the Featured loop head is not covered by the bump. */
+	min-height:calc(var(--abh-vhs-h) + var(--abh-picks-top) + var(--abh-picks-btn, 48px) + 24px);
 	padding-bottom:0;
 }
 :is(.home, .abh-picks-page) main .abh-shelf.is-home.is-picks .abh-shelf-pick.is-picks-now > .abh-taste-actions,
@@ -3198,6 +3200,16 @@ html[data-abh-theme="dark"] .abh-shelf > h2.abh-front-section-label{
 	:is(.home, .abh-picks-page) main .abh-shelf.is-home.is-picks,
 	#abh-picks-modal .abh-shelf.is-home.is-picks{--abh-vhs-w:200px;--abh-vhs-h:300px;--abh-picks-btn:56px;--abh-picks-btn-gap:2px;--abh-picks-bump-pad-x:14px;--abh-picks-bump-pad:14px;}
 	.abh-shelf.is-home.is-picks .abh-shelf-home-rail{gap:8px 18px;}
+	:is(.home, .abh-picks-page) main .abh-shelf.is-home.is-picks .abh-shelf-row,
+	#abh-picks-modal .abh-shelf.is-home.is-picks .abh-shelf-row,
+	.abh-conjure-shelf .abh-shelf.is-home.is-picks .abh-shelf-row{
+		min-height:calc(var(--abh-vhs-h) + var(--abh-picks-top) + var(--abh-picks-btn, 56px) + 28px);
+	}
+	:is(.home, .abh-picks-page) main .abh-shelf.is-home.is-picks,
+	#abh-picks-modal .abh-shelf.is-home.is-picks,
+	.abh-conjure-shelf .abh-shelf.is-home.is-picks{
+		margin-bottom:12px;
+	}
 	:is(.home, .abh-picks-page) main .abh-shelf.is-home.is-picks .abh-shelf-pick.is-picks-now > .abh-taste-actions,
 	#abh-picks-modal .abh-shelf.is-home.is-picks .abh-shelf-pick.is-picks-now > .abh-taste-actions,
 	.abh-conjure-shelf .abh-shelf.is-home.is-picks .abh-shelf-pick.is-picks-now > .abh-taste-actions{

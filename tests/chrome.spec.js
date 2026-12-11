@@ -263,6 +263,29 @@ test.describe('header chrome as a member', { tag: '@local' }, () => {
     await modal.locator('.abh-picks-modal-close').click({ force: true });
   });
 
+  test('Picks action buttons clear the Featured shelf nav on a phone', async ({ page }) => {
+    await page.setViewportSize({ width: 393, height: 852 });
+    await signIn(page, MEMBER);
+    await page.goto('/');
+    const shelf = page.locator('main .abh-shelf.is-home.is-picks');
+    const actions = shelf.locator('.abh-shelf-pick.is-picks-now:not(.abh-shelf-picks-ghost) > .abh-taste-actions');
+    const featuredNav = page.locator('.abh-front-featured > .abh-library-loop-head .abh-library-loop-nav');
+    await expect(actions).toBeVisible();
+    await expect(featuredNav).toBeVisible();
+    const gap = await page.evaluate(() => {
+      const act = document.querySelector(
+        'main .abh-shelf.is-home.is-picks .abh-shelf-pick.is-picks-now:not(.abh-shelf-picks-ghost) > .abh-taste-actions'
+      );
+      const nav = document.querySelector('.abh-front-featured > .abh-library-loop-head .abh-library-loop-nav');
+      if (!act || !nav) return null;
+      const a = act.getBoundingClientRect();
+      const n = nav.getBoundingClientRect();
+      return n.top - a.bottom;
+    });
+    expect(gap).not.toBeNull();
+    expect(gap).toBeGreaterThanOrEqual(4);
+  });
+
   test('the movie poster uses the larger hero size', async ({ page }) => {
     await signIn(page, MEMBER);
     await openWriteup(page, 0);
