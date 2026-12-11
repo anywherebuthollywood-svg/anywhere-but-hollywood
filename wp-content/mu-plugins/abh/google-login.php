@@ -264,8 +264,7 @@ function abh_google_callback() {
 		abh_google_fail( 'failed' );
 	}
 	if ( $created ) {
-		$landing  = function_exists( 'abh_signup_landing_url' ) ? abh_signup_landing_url( $redirect ) : $redirect;
-		$redirect = function_exists( 'abh_onboarding_url' ) ? abh_onboarding_url( $landing ) : $landing;
+		$redirect = home_url( '/' );
 	} elseif ( ! function_exists( 'abh_user_can_use_wp_admin' ) || ! abh_user_can_use_wp_admin( $user ) ) {
 		$redirect = function_exists( 'abh_signup_landing_url' ) ? abh_signup_landing_url( $redirect ) : $redirect;
 	}

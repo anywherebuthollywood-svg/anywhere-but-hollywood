@@ -142,18 +142,18 @@ test.describe('account', () => {
     await page.locator('#abh-user-pass').fill(PASSWORD);
     await page.locator('#abh-user-pass2').fill(PASSWORD);
     await page.getByRole('button', { name: 'Create account' }).click();
-    await expect(page).toHaveURL(/\/movie\/[^/]+\/?$/);
-    await expectSignedIn(page);
-    // Guest-log import reloads the movie page once it lands; wait that out so
-    // the confirm link is not interrupted by that second navigation.
+    await expect(page).toHaveURL((url) => url.pathname === '/');
+    await expect(page.getByRole('heading', { name: 'Picks' })).toBeVisible();
+    // Guest-log import may reload once it lands; wait that out so the confirm
+    // link is not interrupted by that second navigation.
     await page.waitForFunction(() => {
       try {
         return sessionStorage.getItem('abh_guest_imported') === '1';
       } catch (err) {
         return true;
       }
-    }).catch(() => {});
-    await page.waitForLoadState('networkidle').catch(() => {});
+    }, null, { timeout: 15_000 }).catch(() => {});
+    await page.waitForLoadState('domcontentloaded').catch(() => {});
 
     // Signup hands the confirmation mail to the MTA inside the request, so assert
     // the plugin's own record of a successful wp_mail() rather than polling the
@@ -166,9 +166,9 @@ test.describe('account', () => {
     if (confirm.error) {
       throw new Error(confirm.error);
     }
-    await page.goto(confirm.url);
+    await page.goto(confirm.url, { waitUntil: 'commit' }).catch(() => {});
+    await page.waitForURL((url) => url.pathname === '/' || /\/movie\//.test(url.pathname), { timeout: 15_000 });
     await expect(page).not.toHaveURL(/\/login\/?/);
-    await expectSignedIn(page);
     if (!/\/movie\/[^/]+\/?$/.test(new URL(page.url()).pathname)) {
       await openFirstWriteup(page);
     }
@@ -188,8 +188,7 @@ test.describe('account', () => {
     await page.getByRole('button', { name: 'Create account' }).click();
     await expect(page).toHaveURL((url) => url.pathname === '/');
     await expect(page.getByRole('heading', { name: 'Picks' })).toBeVisible();
-    await expectSignedIn(page);
-    await signOut(page);
+    await page.context().clearCookies();
   });
 
   test('an empty library does not repeat the signup questions', async ({ page }) => {

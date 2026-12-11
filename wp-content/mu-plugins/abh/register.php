@@ -119,10 +119,10 @@ add_filter(
 );
 
 /**
- * After a password signup, go to the front page (or the movie they came from).
+ * After a password signup, go to the front page.
  */
 function abh_register_done_url() {
-	return abh_signup_landing_url();
+	return home_url( '/' );
 }
 
 add_action(
@@ -235,9 +235,9 @@ add_action(
 			return;
 		}
 
-		$redirect = abh_register_redirect();
+		$home = abh_register_done_url();
 		if ( function_exists( 'abh_email_verify_start' ) ) {
-			abh_email_verify_start( $user_id, $redirect );
+			abh_email_verify_start( $user_id, $home );
 		}
 		wp_set_current_user( $user_id );
 		wp_set_auth_cookie( $user_id, true );
@@ -245,7 +245,7 @@ add_action(
 		if ( $user ) {
 			do_action( 'wp_login', $user->user_login, $user );
 		}
-		wp_safe_redirect( abh_register_done_url() );
+		wp_safe_redirect( $home );
 		exit;
 	},
 	20

@@ -163,7 +163,7 @@ function abh_email_verify_start( $user_id, $redirect = '' ) {
  * Where a confirmed reader lands, tagged as email traffic.
  *
  * The confirmation link itself has to point at wp-login.php to carry the key,
- * so the movie page is reached by a redirect. The tag is applied here, at the
+ * so the front page is reached by a redirect. The tag is applied here, at the
  * end of that chain, because this is the page the landing counter can see.
  *
  * @param int $user_id User ID.

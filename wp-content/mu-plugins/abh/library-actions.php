@@ -8404,9 +8404,6 @@ document.addEventListener("DOMContentLoaded", function () {
 }, 99 );
 
 add_filter( "registration_redirect", function () {
-	if ( function_exists( 'abh_signup_landing_url' ) ) {
-		return abh_signup_landing_url();
-	}
 	return home_url( '/' );
 } );
 
