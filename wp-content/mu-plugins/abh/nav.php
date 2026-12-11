@@ -925,7 +925,7 @@ body.admin-bar #iot-menu-left {
   align-items:center;
   gap:8px;
   margin:0;
-  padding:2px 6px 2px 0;
+  padding:2px 6px 2px 4px;
   text-decoration:none;
   color:#e2e8f0;
   line-height:1;

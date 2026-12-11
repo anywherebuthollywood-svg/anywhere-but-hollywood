@@ -606,6 +606,23 @@ test.describe('header chrome as a member', { tag: '@local' }, () => {
     }
   });
 
+  test('the Saw it count sits to the left of the eye', async ({ page }) => {
+    await signIn(page, MEMBER);
+    await page.goto('/');
+    const saw = page.locator('.header-library-invite-sawit-wrap .header-library-invite-sawit');
+    const count = saw.locator('.header-library-invite-sawit-count');
+    const icon = saw.locator('.abh-saw-tv-icon');
+    await expect(saw).toBeVisible();
+    await expect(count).toBeVisible();
+    await expect(icon).toBeVisible();
+    const order = await page.evaluate(() => {
+      const countBox = document.querySelector('.header-library-invite-sawit-count').getBoundingClientRect();
+      const iconBox = document.querySelector('.header-library-invite-sawit .abh-saw-tv-icon').getBoundingClientRect();
+      return { countRight: countBox.right, iconLeft: iconBox.left };
+    });
+    expect(order.countRight).toBeLessThanOrEqual(order.iconLeft + 1);
+  });
+
   test('the Saw it icon is gold on hover and on the Saw it list', async ({ page }) => {
     await signIn(page, MEMBER);
     await page.goto('/');
