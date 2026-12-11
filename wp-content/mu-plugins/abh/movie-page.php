@@ -994,15 +994,25 @@ function abh_movie_page_journal_view_markup( $row ) {
 		$gate_class = ' abh-login-gate';
 		$gate_attrs = ' data-login-title="' . esc_attr__( 'Join free', 'abh' ) . '" data-login-copy="' . esc_attr__( "Tell us one film you love and one you've been meaning to see. We'll take it from there.", 'abh' ) . '"';
 	}
-	$start_btn = static function ( $class, $label, $icon ) use ( $gate_class, $gate_attrs ) {
+	$start_btn = static function ( $class, $label, $prompt, $icon ) use ( $gate_class, $gate_attrs ) {
 		$html  = '<button type="button" class="' . esc_attr( $class . $gate_class ) . '" aria-label="' . esc_attr( $label ) . '"' . $gate_attrs . '>';
 		$html .= function_exists( 'abh_library_action_icon' ) ? abh_library_action_icon( $icon ) : '';
-		$html .= function_exists( 'abh_icon_tip_html' ) ? abh_icon_tip_html( $label ) : '<span class="abh-icon-tip" aria-hidden="true">' . esc_html( $label ) . '</span>';
+		$html .= '<span class="movie-page-hero-journal-start-copy">' . esc_html( $prompt ) . '</span>';
 		$html .= '</button>';
 		return $html;
 	};
-	$add_watch = $start_btn( 'movie-page-hero-journal-add-watch', __( 'Add watch', 'abh' ), 'calendar' );
-	$add_note  = $start_btn( 'movie-page-hero-journal-add-note', __( 'Add note', 'abh' ), 'note' );
+	$add_watch = $start_btn(
+		'movie-page-hero-journal-add-watch',
+		__( 'Add watch', 'abh' ),
+		__( 'Journal or schedule a watch', 'abh' ),
+		'calendar'
+	);
+	$add_note = $start_btn(
+		'movie-page-hero-journal-add-note',
+		__( 'Add note', 'abh' ),
+		__( 'Add a note, link, or video URL', 'abh' ),
+		'note'
+	);
 	// After a watch date, Add note is the next step; otherwise Add watch leads.
 	$has_watch = is_array( $row ) && ! empty( $row['viewings'] );
 	$html     .= $has_watch ? ( $add_note . $add_watch ) : ( $add_watch . $add_note );
@@ -1583,12 +1593,12 @@ html[data-abh-theme="dark"] h2.movie-page-hero-journal-title{color:#9aa8b3!impor
 .movie-page-hero-journal button.abh-library-inplace-remove{appearance:none!important;-webkit-appearance:none!important;display:inline-flex!important;align-items:center;justify-content:center;width:28px!important;min-width:28px!important;height:28px!important;min-height:0!important;margin:0 0 0 auto!important;padding:0!important;border:0!important;border-radius:999px!important;background:transparent!important;box-shadow:none!important;transform:none!important;filter:none!important;color:#9aa8b3!important;cursor:pointer;opacity:1!important;line-height:0!important}
 .movie-page-hero-journal button.abh-library-inplace-remove .abh-library-action-svg{display:block;width:16px;height:16px}
 .movie-page-hero-journal button.abh-library-inplace-remove:hover,.movie-page-hero-journal button.abh-library-inplace-remove:focus{color:#F4C15A!important;outline:none;background:transparent!important}
-.movie-page-hero-journal-start{display:flex;flex-direction:row;flex-wrap:wrap;align-items:center;gap:2px 4px;margin:2px 0 8px;overflow:visible}
+.movie-page-hero-journal-start{display:flex;flex-direction:column;align-items:stretch;gap:4px;margin:4px 0 8px;overflow:visible}
 .movie-page-hero-journal-start[hidden],.movie-page-hero-journal.is-editing .movie-page-hero-journal-start{display:none!important}
-.movie-page-hero-journal-add-watch,.movie-page-hero-journal-add-note{appearance:none;-webkit-appearance:none;position:relative;display:inline-flex;align-items:center;justify-content:center;width:32px;height:32px;margin:0;padding:0;border:0;border-radius:50%;background:transparent;color:#eef4f8;font:inherit;line-height:0;cursor:pointer;overflow:visible}
-.movie-page-hero-journal-add-watch .abh-library-action-svg,.movie-page-hero-journal-add-note .abh-library-action-svg{display:block;width:20px;height:20px}
+.movie-page-hero-journal-add-watch,.movie-page-hero-journal-add-note{appearance:none;-webkit-appearance:none;position:relative;display:flex;align-items:center;justify-content:flex-start;gap:12px;width:100%;min-height:48px;margin:0;padding:6px 4px;border:0;border-radius:10px;background:transparent;color:#eef4f8;font:inherit;line-height:1.3;text-align:left;cursor:pointer;overflow:visible}
+.movie-page-hero-journal-add-watch .abh-library-action-svg,.movie-page-hero-journal-add-note .abh-library-action-svg{display:block;flex:0 0 36px;width:36px;height:36px}
+.movie-page-hero-journal-start-copy{min-width:0;font-size:.92rem;font-weight:600;color:inherit}
 .movie-page-hero-journal-add-watch:hover,.movie-page-hero-journal-add-note:hover,.movie-page-hero-journal-add-watch:focus,.movie-page-hero-journal-add-note:focus,.movie-page-hero-journal-add-watch:focus-visible,.movie-page-hero-journal-add-note:focus-visible{color:#F4C15A;outline:none;background:transparent}
-.movie-page-hero-journal-add-watch:hover .abh-icon-tip,.movie-page-hero-journal-add-note:hover .abh-icon-tip,.movie-page-hero-journal-add-watch:focus-visible .abh-icon-tip,.movie-page-hero-journal-add-note:focus-visible .abh-icon-tip{opacity:1;visibility:visible;transform:translate(-50%,0);z-index:70}
 .movie-page-hero-journal-add-watch:disabled,.movie-page-hero-journal-add-note:disabled,
 .movie-page-hero-journal-add-watch[aria-disabled="true"],.movie-page-hero-journal-add-note[aria-disabled="true"]{opacity:.35;cursor:default;pointer-events:none;color:#9aa8b3}
 .movie-page-hero-journal-add-watch:disabled:hover,.movie-page-hero-journal-add-note:disabled:hover,
