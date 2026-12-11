@@ -3557,6 +3557,31 @@ test.describe('member', () => {
     await expect(inplaceNoteRow(journal).locator('.abh-library-note-input')).toHaveValue(second);
   });
 
+  test('journal watch dates list newest first', async ({ page }) => {
+    await signIn(page, MEMBER);
+    await openWriteup(page, 0);
+    const journal = await startJournalWatch(page);
+    const older = inplaceWatchRow(journal);
+    await older.locator('.abh-library-viewing-year').selectOption('2020');
+    await older.locator('.abh-library-viewing-month').selectOption('01');
+    await older.locator('.abh-library-viewing-day').selectOption('15');
+    await older.locator('select.abh-library-viewing-format-input').selectOption('Theatrical');
+    await saveJournalInplace(page, journal);
+
+    await startJournalWatch(page);
+    const newer = inplaceWatchRow(journal);
+    await newer.locator('.abh-library-viewing-year').selectOption('2024');
+    await newer.locator('.abh-library-viewing-month').selectOption('06');
+    await newer.locator('.abh-library-viewing-day').selectOption('01');
+    await newer.locator('select.abh-library-viewing-format-input').selectOption('Streaming');
+    await saveJournalInplace(page, journal);
+
+    const dates = journal.locator('.journal-viewings-list > .journal-viewing:not(.journal-viewing--note)');
+    await expect(dates).toHaveCount(2);
+    await expect(dates.nth(0)).toContainText('June 1, 2024');
+    await expect(dates.nth(1)).toContainText('January 15, 2020');
+  });
+
   test('journal notes can be dragged between watch dates', async ({ page }) => {
     const first = 'Note for the first watch.';
     const second = 'Note for the second watch.';
@@ -3660,13 +3685,13 @@ test.describe('member', () => {
 
     await expect(viewItems.nth(0)).toHaveClass(/journal-viewing--note/);
     await expect(viewItems.nth(0)).toContainText(note);
-    await expect(viewItems.nth(1)).toContainText('January 15, 2020');
-    await expect(viewItems.nth(2)).toContainText('Streaming');
+    await expect(viewItems.nth(1)).toContainText('Streaming');
+    await expect(viewItems.nth(2)).toContainText('January 15, 2020');
 
     await page.reload();
     await expect(sheet.locator('.journal-viewings-list > .journal-viewing').nth(0)).toContainText(note);
-    await expect(sheet.locator('.journal-viewings-list > .journal-viewing').nth(1)).toContainText('January 15, 2020');
-    await expect(sheet.locator('.journal-viewings-list > .journal-viewing').nth(2)).toContainText('Streaming');
+    await expect(sheet.locator('.journal-viewings-list > .journal-viewing').nth(1)).toContainText('Streaming');
+    await expect(sheet.locator('.journal-viewings-list > .journal-viewing').nth(2)).toContainText('January 15, 2020');
   });
 
   test('a watch note can be dragged off its date', async ({ page }) => {
