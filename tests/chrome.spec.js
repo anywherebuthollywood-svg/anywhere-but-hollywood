@@ -739,6 +739,7 @@ test.describe('header chrome as a member', { tag: '@local' }, () => {
   });
 
   test('the Saw it count sits to the left of the eye', async ({ page }) => {
+    test.skip(mobileNav(page), 'phones stack the counts under the icons instead');
     await signIn(page, MEMBER);
     await page.goto('/');
     const saw = page.locator('.header-library-invite-sawit-wrap .header-library-invite-sawit');
@@ -772,6 +773,59 @@ test.describe('header chrome as a member', { tag: '@local' }, () => {
     expect(order.countRight).toBeLessThanOrEqual(order.iconLeft + 1);
     expect(Math.abs(order.sawGlyphGap - order.stackGlyphGap)).toBeLessThan(3);
     expect(Math.abs(order.searchToCount - order.stackGlyphGap)).toBeLessThan(4);
+  });
+
+  test('the phone invite stacks counts under the bookmark and eye', async ({ page }) => {
+    await page.setViewportSize({ width: 393, height: 852 });
+    await signIn(page, MEMBER);
+    await page.goto('/');
+    const invite = page.locator('.header-library-invite');
+    await expect(invite).toBeVisible();
+    await page.evaluate(() => {
+      const stackCount = document.querySelector('.header-library-invite .abh-stack-ring-count');
+      if (stackCount) {
+        stackCount.textContent = '681';
+        stackCount.setAttribute('data-digits', '3');
+      }
+      const saw = document.querySelector('.header-library-invite-sawit');
+      const count = document.querySelector('.header-library-invite-sawit-count');
+      if (saw) saw.setAttribute('data-count', '452');
+      if (count) {
+        count.textContent = '452';
+        count.setAttribute('data-digits', '3');
+      }
+    });
+    const layout = await page.evaluate(() => {
+      const stackMark = document.querySelector('.header-library-invite-stack-mark');
+      const stackCount = document.querySelector('.header-library-invite .abh-stack-ring-count');
+      const sawMark = document.querySelector('.header-library-invite-sawit-mark');
+      const sawCount = document.querySelector('.header-library-invite-sawit-count');
+      const search = document.querySelector('.abh-movie-search-box');
+      if (!stackMark || !stackCount || !sawMark || !sawCount || !search) return null;
+      const sm = stackMark.getBoundingClientRect();
+      const sc = stackCount.getBoundingClientRect();
+      const em = sawMark.getBoundingClientRect();
+      const ec = sawCount.getBoundingClientRect();
+      const qb = search.getBoundingClientRect();
+      const midX = (box) => (box.left + box.right) / 2;
+      return {
+        stackCountUnder: sc.top >= sm.bottom - 2,
+        sawCountUnder: ec.top >= em.bottom - 2,
+        stackCentered: Math.abs(midX(sc) - midX(sm)) < 6,
+        sawCentered: Math.abs(midX(ec) - midX(em)) < 6,
+        searchBetween: sm.right <= qb.left + 2 && qb.right <= em.left + 2,
+        stackDir: getComputedStyle(document.querySelector('.header-library-invite a.abh-conjure-stack-progress')).flexDirection,
+        sawDir: getComputedStyle(document.querySelector('.header-library-invite-sawit')).flexDirection,
+      };
+    });
+    expect(layout).toBeTruthy();
+    expect(layout.stackDir).toBe('column');
+    expect(layout.sawDir).toBe('column-reverse');
+    expect(layout.stackCountUnder).toBe(true);
+    expect(layout.sawCountUnder).toBe(true);
+    expect(layout.stackCentered).toBe(true);
+    expect(layout.sawCentered).toBe(true);
+    expect(layout.searchBetween).toBe(true);
   });
 
   test('the Saw it icon is gold on hover and on the Saw it list', async ({ page }) => {
