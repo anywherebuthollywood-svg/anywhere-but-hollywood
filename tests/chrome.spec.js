@@ -285,6 +285,61 @@ test.describe('header chrome as a member', { tag: '@local' }, () => {
     await expect(search).toHaveAttribute('fill', 'none');
   });
 
+  test('Picks journal buttons have room on a phone', async ({ page }) => {
+    if (!mobileNav(page)) {
+      await page.setViewportSize({ width: 390, height: 844 });
+    }
+    await signIn(page, MEMBER);
+    await page.goto('/');
+    const shelf = page.locator('main .abh-shelf.is-home.is-picks');
+    const now = shelf.locator('.abh-shelf-pick.is-picks-now:not(.abh-shelf-picks-ghost)').first();
+    const buttons = now.locator('.abh-taste-actions .abh-icon-btn');
+    await expect(now).toBeVisible();
+    await expect(buttons).toHaveCount(4);
+    const rects = [];
+    for (const button of await buttons.all()) {
+      const box = await button.boundingBox();
+      expect(box).toBeTruthy();
+      expect(box.width).toBeGreaterThanOrEqual(44);
+      expect(box.height).toBeGreaterThanOrEqual(44);
+      rects.push(box);
+    }
+    for (let i = 1; i < rects.length; i += 1) {
+      const gap = rects[i].x - (rects[i - 1].x + rects[i - 1].width);
+      expect(gap).toBeGreaterThanOrEqual(8);
+    }
+    const view = page.viewportSize();
+    expect(rects[0].x).toBeGreaterThanOrEqual(8);
+    expect(rects[rects.length - 1].x + rects[rects.length - 1].width).toBeLessThanOrEqual(view.width - 8);
+    const rail = await shelf.locator('.abh-shelf-home-rail').boundingBox();
+    const bump = await shelf.locator('.abh-picks-frame-bump').boundingBox();
+    const tape = await now.locator('.abh-shelf-box').boundingBox();
+    expect(rail).toBeTruthy();
+    expect(bump).toBeTruthy();
+    expect(tape).toBeTruthy();
+    expect(bump.width).toBeGreaterThan(220);
+    expect(bump.x).toBeGreaterThanOrEqual(rail.x - 2);
+    expect(bump.x + bump.width).toBeLessThanOrEqual(rail.x + rail.width + 2);
+    const tapeMid = tape.x + tape.width / 2;
+    const bumpMid = bump.x + bump.width / 2;
+    expect(Math.abs(bumpMid - tapeMid)).toBeLessThan(16);
+
+    await page.evaluate(() => window.abhOpenPicksModal());
+    const modal = page.locator('#abh-picks-modal');
+    await expect(modal).toBeVisible();
+    const modalNow = modal.locator('.abh-shelf-pick.is-picks-now:not(.abh-shelf-picks-ghost)').first();
+    const modalButtons = modalNow.locator('.abh-taste-actions .abh-icon-btn');
+    await expect(modalButtons).toHaveCount(4);
+    const modalFirst = await modalButtons.first().boundingBox();
+    const modalLast = await modalButtons.last().boundingBox();
+    expect(modalFirst).toBeTruthy();
+    expect(modalLast).toBeTruthy();
+    expect(modalFirst.x).toBeGreaterThanOrEqual(8);
+    expect(modalLast.x + modalLast.width).toBeLessThanOrEqual(view.width - 8);
+    expect(modalLast.x - (modalFirst.x + modalFirst.width)).toBeGreaterThan(80);
+    await modal.locator('.abh-picks-modal-close').click({ force: true });
+  });
+
   test('the masthead carries Conjure in the search bar and the account menu on the shelf header', async ({ page }) => {
     await signIn(page, MEMBER);
     await page.goto('/');
