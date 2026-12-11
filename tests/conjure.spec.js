@@ -819,12 +819,11 @@ test.describe('conjure', () => {
       return {
         dock: box('#abh-conjure-dock'),
         nextup: box('#abh-nextup-dock'),
-        account: box('.abh-top-bar .header-account-area'),
         loop: box('.abh-top-bar'),
       };
     });
     expect(layout.dock.right).toBeLessThanOrEqual(layout.nextup.left + 8);
-    expect(layout.nextup.right).toBeLessThanOrEqual(layout.account.left + 8);
+    expect(layout.nextup.right).toBeLessThanOrEqual(layout.loop.right + 8);
     expect(layout.dock.top).toBeGreaterThanOrEqual(layout.loop.top - 8);
     expect(layout.dock.bottom).toBeLessThanOrEqual(layout.loop.bottom + 8);
     const loopMid = (layout.loop.left + layout.loop.right) / 2;

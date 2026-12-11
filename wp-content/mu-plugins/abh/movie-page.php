@@ -896,10 +896,12 @@ function abh_movie_page_place_markup() {
 	$eid     = $row && ! empty( $row['id'] ) ? (string) (int) $row['id'] : '0';
 	$icon_fn = function_exists( 'abh_library_action_icon' ) ? 'abh_library_action_icon' : null;
 	$loved   = $row && function_exists( 'abh_library_row_loved' ) && abh_library_row_loved( $row );
+	$put_back_attr = ( $queued && function_exists( 'abh_library_put_back_data_attr' ) ) ? abh_library_put_back_data_attr( $row ) : '';
 	$someday_url = function_exists( 'abh_library_someday_url' ) ? abh_library_someday_url() : home_url( '/library/?unwatched=1' );
 	$watched_url = function_exists( 'abh_library_full_list_url' ) ? abh_library_full_list_url( 'watched' ) : home_url( '/library/?watched=1' );
 	$html    = '<div class="movie-page-hero-journal-place"'
 		. ( $tmdb !== '' ? ' data-tmdb="' . esc_attr( $tmdb ) . '"' : '' )
+		. $put_back_attr
 		. ' data-someday-url="' . esc_url( $someday_url ) . '"'
 		. ' data-watched-url="' . esc_url( $watched_url ) . '"'
 		. '>';
@@ -912,15 +914,16 @@ function abh_movie_page_place_markup() {
 				. ( $icon_fn ? $icon_fn( 'bookmark' ) : '' )
 				. '<span class="abh-icon-tip" aria-hidden="true">' . esc_html__( 'Remove from library', 'abh' ) . '</span></button>';
 	} else {
-		$html .= $btn
-			? $btn( 'abh-icon-btn abh-taste-someday', __( 'Someday', 'abh' ), 'bookmark', false, ' data-tmdb="' . esc_attr( $tmdb ) . '"' )
-			: '<button type="button" class="abh-icon-btn abh-taste-someday" data-tmdb="' . esc_attr( $tmdb ) . '" aria-label="' . esc_attr__( 'Someday', 'abh' ) . '" aria-pressed="false">'
+		$lock_someday = ( $watched === 1 || $loved );
+		$html        .= $btn
+			? $btn( 'abh-icon-btn abh-taste-someday' . ( $lock_someday ? ' abh-icon-btn-locked' : '' ), __( 'Someday', 'abh' ), 'bookmark', false, ' data-tmdb="' . esc_attr( $tmdb ) . '"' )
+			: '<button type="button" class="abh-icon-btn abh-taste-someday' . ( $lock_someday ? ' abh-icon-btn-locked' : '' ) . '" data-tmdb="' . esc_attr( $tmdb ) . '" aria-label="' . esc_attr__( 'Someday', 'abh' ) . '" aria-pressed="false"' . ( $lock_someday ? ' aria-disabled="true" tabindex="-1"' : '' ) . '>'
 				. ( $icon_fn ? $icon_fn( 'bookmark' ) : '' )
 				. '<span class="abh-icon-tip" aria-hidden="true">' . esc_html__( 'Someday', 'abh' ) . '</span></button>';
 	}
 	$html .= $btn
-		? $btn( 'abh-icon-btn abh-mystuff-queue', __( 'Next Up', 'abh' ), 'queue', $queued, ' data-entry-id="' . esc_attr( $eid ) . '" data-tmdb="' . esc_attr( $tmdb ) . '" data-queued="' . ( $queued ? '0' : '1' ) . '"' )
-		: '<button type="button" class="abh-icon-btn abh-mystuff-queue' . ( $queued ? ' abh-icon-btn-active' : '' ) . '" data-entry-id="' . esc_attr( $eid ) . '" data-tmdb="' . esc_attr( $tmdb ) . '" data-queued="' . ( $queued ? '0' : '1' ) . '" aria-label="' . esc_attr__( 'Next Up', 'abh' ) . '" aria-pressed="' . ( $queued ? 'true' : 'false' ) . '">'
+		? $btn( 'abh-icon-btn abh-mystuff-queue', __( 'Next Up', 'abh' ), 'queue', $queued, ' data-entry-id="' . esc_attr( $eid ) . '" data-tmdb="' . esc_attr( $tmdb ) . '" data-queued="' . ( $queued ? '0' : '1' ) . '"' . $put_back_attr )
+		: '<button type="button" class="abh-icon-btn abh-mystuff-queue' . ( $queued ? ' abh-icon-btn-active' : '' ) . '" data-entry-id="' . esc_attr( $eid ) . '" data-tmdb="' . esc_attr( $tmdb ) . '" data-queued="' . ( $queued ? '0' : '1' ) . '"' . $put_back_attr . ' aria-label="' . esc_attr__( 'Next Up', 'abh' ) . '" aria-pressed="' . ( $queued ? 'true' : 'false' ) . '">'
 			. ( $icon_fn ? $icon_fn( 'queue' ) : '' )
 			. '<span class="abh-icon-tip" aria-hidden="true">' . esc_html__( 'Next Up', 'abh' ) . '</span></button>';
 	$html .= $btn
@@ -1358,7 +1361,7 @@ body.single-movie .poster-hero img.poster-hero-blur,.poster-hero img.poster-hero
 .movie-page-picks a:hover,.movie-page-picks a:focus,.movie-page-picks a.is-current{color:#eef4f8;outline:none;}
 .movie-page-picks a:hover .abh-library-action-svg,.movie-page-picks a:focus .abh-library-action-svg,.movie-page-picks a.is-current .abh-library-action-svg{color:#F4C15A}
 .movie-page-picks a:hover .library-view-icon-mask,.movie-page-picks a:focus .library-view-icon-mask,.movie-page-picks a.is-current .library-view-icon-mask{background:#F4C15A}
-.movie-page-hero{display:grid!important;grid-template-columns:210px minmax(0,1fr);align-items:start;overflow:visible;border-radius:12px;background:#1b2a34}
+.movie-page-hero{display:grid!important;grid-template-columns:240px minmax(0,1fr);align-items:start;overflow:visible;border-radius:12px;background:#1b2a34}
 .movie-page-watch{margin:0 0 28px;width:100%}
 .movie-page-columns{padding-top:20px}
 .movie-page-watch .movie-page-avail{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,.9fr);column-gap:28px;row-gap:8px;align-items:start}
@@ -1366,7 +1369,7 @@ body.single-movie .poster-hero img.poster-hero-blur,.poster-hero img.poster-hero
 .movie-page-watch .movie-page-avail-stream{min-width:0}
 .movie-page-watch .movie-page-avail .abh-discs{margin:0!important;padding:0 0 0 24px!important;background:transparent!important;border:0!important;border-left:1px solid rgba(201,140,40,.22)!important;border-radius:0!important}
 @media (max-width:720px){.movie-page-watch .movie-page-avail{grid-template-columns:1fr}.movie-page-watch .movie-page-avail .abh-discs{padding:16px 0 0!important;border-left:0!important;border-top:1px solid rgba(201,140,40,.22)!important}}
-.movie-page-hero.has-aside,.movie-page-hero.has-journal{grid-template-columns:210px minmax(0,1fr) minmax(200px,300px)!important;align-items:start}
+.movie-page-hero.has-aside,.movie-page-hero.has-journal{grid-template-columns:240px minmax(0,1fr) minmax(200px,300px)!important;align-items:start}
 .movie-page-hero-aside{display:flex;flex-direction:column;min-width:0;min-height:0;align-self:stretch;overflow:visible;background:#1b2a34;border-left:1px solid rgba(201,140,40,.28);color:#eef4f8}
 .movie-page-hero-aside:has(.movie-page-hero-journal.is-nextup-arrive){position:relative;z-index:3;border-left-color:transparent}
 .movie-page-hero-aside:has(.movie-page-hero-journal.is-nextup-arrive)::after{content:"";position:absolute;inset:0;z-index:4;pointer-events:none;border-radius:0 12px 12px 0;box-shadow:inset 0 0 0 1px rgba(244,193,90,.92),inset 0 0 18px rgba(244,193,90,.35),0 0 14px rgba(244,193,90,.28);animation:abh-journal-arrive-glow 1.7s ease-in-out infinite alternate}
@@ -1424,12 +1427,12 @@ html[data-abh-theme="dark"] h2.movie-page-hero-journal-title{color:#9aa8b3!impor
 .movie-page-hero-journal-cancel:hover{color:#fff}
 .movie-page-hero-journal-empty{margin:0 0 8px;font-size:.95rem;font-weight:600;color:#eef4f8}
 .movie-page-hero-journal-meta{display:flex;flex-direction:column;align-items:flex-start;gap:8px;margin:0 0 8px}
-.movie-page-hero-poster{display:flex;flex-direction:column;align-items:center;width:210px;max-width:210px;min-width:210px;align-self:start;justify-self:start;overflow:visible;background:transparent;padding:0 0 8px;--abh-movie-btn:48px;--abh-movie-btn-pull:8px}
-.movie-page-hero-poster-frame{position:relative;width:210px;max-width:100%;overflow:visible}
+.movie-page-hero-poster{display:flex;flex-direction:column;align-items:center;width:240px;max-width:240px;min-width:240px;align-self:start;justify-self:start;overflow:visible;background:transparent;padding:0 0 8px;--abh-movie-btn:48px;--abh-movie-btn-pull:0px}
+.movie-page-hero-poster-frame{position:relative;width:240px;max-width:100%;overflow:visible}
 .abh-movie-frame-bump{display:block;position:absolute;left:50%;top:100%;width:var(--abh-movie-bump-w,162px);height:calc(var(--abh-movie-btn,48px) + 10px);margin:0;transform:translate(-50%,-1px);overflow:visible;pointer-events:none;z-index:7}
 .abh-movie-frame-bump-gap{fill:var(--abh-card,#1b2a34)}
-.movie-page-hero-journal-place{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;margin:-6px auto 0;padding:4px 10px 8px;width:max-content;max-width:100%;box-sizing:border-box;position:relative;left:auto;bottom:auto;z-index:8;overflow:visible;border:0;border-radius:0;background:transparent;-webkit-backdrop-filter:none;backdrop-filter:none;box-shadow:none;transform:none}
-.movie-page-hero-journal-place-icons{display:flex;flex-wrap:nowrap;align-items:center;justify-content:center;gap:0}
+.movie-page-hero-journal-place{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;margin:-6px auto 0;padding:6px 14px 10px;width:max-content;max-width:100%;box-sizing:border-box;position:relative;left:auto;bottom:auto;z-index:8;overflow:visible;border:0;border-radius:0;background:transparent;-webkit-backdrop-filter:none;backdrop-filter:none;box-shadow:none;transform:none}
+.movie-page-hero-journal-place-icons{display:flex;flex-wrap:nowrap;align-items:center;justify-content:center;gap:2px}
 .movie-page-hero-journal-remove{appearance:none;-webkit-appearance:none;display:inline;margin:0;padding:0;border:0;background:none;color:#9aa8b3;font:inherit;font-size:.72rem;font-weight:600;line-height:1.3;text-decoration:underline;text-underline-offset:2px;cursor:pointer}
 .movie-page-hero-journal-remove:hover,.movie-page-hero-journal-remove:focus-visible{color:#F4C15A;outline:none}
 .movie-page-hero-journal-remove[hidden]{display:none!important}
@@ -1441,13 +1444,16 @@ html[data-abh-theme="dark"] h2.movie-page-hero-journal-title{color:#9aa8b3!impor
 .movie-page-hero-journal-place .abh-icon-btn+.abh-icon-btn{margin-left:calc(0px - var(--abh-movie-btn-pull,6px))}
 .movie-page-hero-journal-place .abh-icon-btn .abh-library-action-svg{width:calc(var(--abh-movie-btn,48px) * .73)!important;height:calc(var(--abh-movie-btn,48px) * .73)!important;flex:0 0 calc(var(--abh-movie-btn,48px) * .73)!important;pointer-events:none;filter:none}
 .movie-page-hero-journal-place .abh-icon-btn:hover,.movie-page-hero-journal-place .abh-icon-btn:active{background:transparent!important;color:#F4C15A!important;transform:scale(1.08);outline:none}
-.movie-page-hero-journal-place .abh-icon-btn:focus-visible{background:transparent!important;color:#F4C15A!important;transform:scale(1.08);outline:2px solid #F4C15A!important;outline-offset:2px}
+.movie-page-hero-journal-place .abh-icon-btn.is-hover-quiet,.movie-page-hero-journal-place .abh-icon-btn.is-hover-quiet:hover,.movie-page-hero-journal-place .abh-icon-btn.is-hover-quiet:focus-visible,.movie-page-hero-journal-place .abh-icon-btn.is-hover-quiet:active,.movie-page-hero-journal-place .abh-icon-btn.is-hover-quiet:disabled{color:#eef4f8!important;-webkit-text-fill-color:#eef4f8;transform:none!important;opacity:1!important;cursor:pointer;pointer-events:auto}
+.movie-page-hero-journal-place .abh-icon-btn.is-hover-quiet .abh-icon-fill{fill:none!important}
+.movie-page-hero-journal-place .abh-icon-btn:focus{background:transparent!important;outline:none!important;transform:none}
+.movie-page-hero-journal-place .abh-icon-btn:focus-visible{background:transparent!important;outline:none!important;transform:none}
+.movie-page-hero-journal-place .abh-icon-btn.abh-icon-btn-active.is-hover-quiet,.movie-page-hero-journal-place .abh-icon-btn.abh-icon-btn-active.is-hover-quiet:hover,.movie-page-hero-journal-place .abh-icon-btn.abh-icon-btn-active.is-hover-quiet:focus,.movie-page-hero-journal-place .abh-icon-btn.abh-icon-btn-active.is-hover-quiet:focus-visible{color:#eef4f8!important;-webkit-text-fill-color:#eef4f8}
 .movie-page-hero-journal-place .abh-icon-btn.abh-icon-btn-active,.movie-page-hero-journal-place .abh-icon-btn.abh-icon-btn-active:disabled,.movie-page-hero-journal-place .abh-icon-btn.abh-icon-btn-active[disabled]{background:transparent!important;color:#F4C15A!important;-webkit-text-fill-color:#F4C15A;opacity:1!important;cursor:pointer;pointer-events:auto;transform:none!important}
 .movie-page-hero-journal-place .abh-icon-btn.abh-icon-btn-active:hover,.movie-page-hero-journal-place .abh-icon-btn.abh-icon-btn-active:focus-visible,.movie-page-hero-journal-place .abh-icon-btn.abh-icon-btn-active:active,.movie-page-hero-journal-place .abh-icon-btn.abh-icon-btn-active:disabled:hover{background:transparent!important;color:#FFE08A!important;-webkit-text-fill-color:#FFE08A;transform:none!important}
 .movie-page-hero-journal-place .abh-icon-btn:disabled:not(.abh-icon-btn-active){cursor:wait;opacity:.55;pointer-events:none;transform:none!important}
+.movie-page-hero-journal-place .abh-icon-btn.abh-icon-btn-locked,.movie-page-hero-journal-place .abh-icon-btn.abh-icon-btn-locked:hover,.movie-page-hero-journal-place .abh-icon-btn.abh-icon-btn-locked:focus-visible{color:#9aa8b3!important;opacity:.35;transform:none!important;cursor:default;pointer-events:none}
 .movie-page-hero-journal-place .abh-icon-btn-active .abh-icon-fill{fill:currentColor!important}
-.movie-page-hero-journal-place .abh-icon-btn-active .abh-queue-svg .abh-icon-play{fill:none!important}
-.movie-page-hero-journal-place .abh-icon-btn-active .abh-queue-svg>path:first-child{stroke:none}
 .movie-page-hero-journal-place .abh-icon-tip{top:auto;bottom:calc(100% + 8px);left:50%;transform:translate(-50%,4px);z-index:70}
 .movie-page-hero-journal-place .abh-icon-tip::before{top:100%;bottom:auto;left:50%;margin:-5px 0 0;transform:translateX(-50%) rotate(45deg);border-left:0;border-top:0;border-right:1px solid rgba(244,193,90,.35);border-bottom:1px solid rgba(244,193,90,.35)}
 .movie-page-hero-journal-place .abh-icon-btn:hover .abh-icon-tip,.movie-page-hero-journal-place .abh-icon-btn:focus-visible .abh-icon-tip{transform:translate(-50%,0)}
@@ -1470,6 +1476,7 @@ html[data-abh-theme="dark"] h2.movie-page-hero-journal-title{color:#9aa8b3!impor
 .movie-page-hero-journal .journal-viewing:not(.is-inplace){padding-right:2.2rem}
 .movie-page-hero-journal .journal-viewing--edit:hover,.movie-page-hero-journal .journal-viewing--edit:focus-within{border-color:rgba(201,140,40,.55)}
 .movie-page-hero-journal .journal-viewing--edit:hover .journal-viewing-meta,.movie-page-hero-journal .journal-viewing--edit:hover .journal-viewing-date,.movie-page-hero-journal .journal-viewing--edit:focus-within .journal-viewing-meta{color:#F4C15A!important}
+.movie-page-hero-journal .journal-viewing.is-scheduled .journal-viewing-meta,.movie-page-hero-journal .journal-viewing-meta.is-scheduled,.movie-page-hero-journal .journal-viewing.is-scheduled .journal-viewing-date{color:#F4C15A!important}
 .movie-page-hero-journal button.journal-viewing-edit{appearance:none!important;-webkit-appearance:none!important;display:block!important;width:100%!important;min-height:0!important;margin:0!important;padding:0!important;border:0!important;border-radius:0!important;background:transparent!important;box-shadow:none!important;transform:none!important;filter:none!important;color:inherit!important;font:inherit!important;font-weight:inherit!important;letter-spacing:normal!important;text-transform:none!important;text-decoration:none!important;text-align:left!important;line-height:inherit!important;cursor:pointer;opacity:1!important}
 .movie-page-hero-journal button.journal-viewing-edit:hover,.movie-page-hero-journal button.journal-viewing-edit:focus{outline:none;color:#F4C15A!important;background:transparent!important}
 .movie-page-hero-journal a.journal-viewing-date{cursor:pointer}
@@ -1532,9 +1539,12 @@ html[data-abh-theme="dark"] h2.movie-page-hero-journal-title{color:#9aa8b3!impor
 .movie-page-hero-journal .journal-viewing.is-inplace .abh-library-viewing-clear{padding:10px 4px 10px 0}
 .movie-page-hero-journal .journal-viewing.is-inplace .abh-library-viewing-date-input{gap:5px;width:100%}
 .movie-page-hero-journal .journal-viewing.is-inplace .abh-library-viewing-date-input select{flex:1 1 0;min-width:0;padding:6px 4px;font-size:15px;text-overflow:clip}
-.movie-page-hero-journal .journal-viewing.is-inplace .abh-library-viewing-year{flex:1.25 1 3.6em;min-width:3.6em}
-.movie-page-hero-journal .journal-viewing.is-inplace .abh-library-viewing-month{flex:1.15 1 3.4em;min-width:3.4em}
-.movie-page-hero-journal .journal-viewing.is-inplace .abh-library-viewing-day{flex:.9 1 2.6em;min-width:2.6em}
+.movie-page-hero-journal .journal-viewing.is-inplace .abh-library-viewing-year{flex:1.1 1 3.6em;min-width:3.6em}
+.movie-page-hero-journal .journal-viewing.is-inplace .abh-library-viewing-month{flex:1 1 3.4em;min-width:3.4em}
+.movie-page-hero-journal .journal-viewing.is-inplace .abh-library-viewing-day{flex:1.25 1 5em;min-width:5em}
+/* Future years (through +5) read gold so they stand apart from past/current. */
+.movie-page-hero-journal .abh-library-viewing-year.is-future-year{color:#F4C15A!important}
+.movie-page-hero-journal .abh-library-viewing-year option.is-future-year{color:#F4C15A}
 .movie-page-hero-journal .journal-viewing.is-inplace .abh-library-note-handle{display:none!important}
 .movie-page-hero-journal .journal-viewing.is-inplace .abh-library-note-row{grid-template-columns:minmax(0,1fr)!important}
 .movie-page-hero-journal .journal-viewing.is-inplace .abh-library-viewing + .abh-library-note-row{margin-top:10px}
@@ -1589,30 +1599,30 @@ html[data-abh-theme="dark"] h2.movie-page-hero-journal-title{color:#9aa8b3!impor
 .movie-page-hero-journal .abh-library-journal-clear:hover,.movie-page-hero-journal .abh-library-journal-clear:focus{color:#F4C15A}
 .movie-page-hero-journal .abh-library-journal-clear[hidden]{display:none!important}
 .movie-page-hero-journal .abh-journal-notice,.movie-page-hero-journal .abh-journal-error{font-size:.8rem;line-height:1.3;text-transform:none}
-@media (max-width:768px){.movie-page-hero.has-aside,.movie-page-hero.has-journal{grid-template-columns:1fr!important}.movie-page-hero-aside{grid-column:1/-1;border-left:0;border-top:1px solid rgba(201,140,40,.28)}.movie-page-hero-aside:has(.movie-page-hero-journal.is-nextup-arrive){border-top-color:transparent}.movie-page-hero-aside:has(.movie-page-hero-journal.is-nextup-arrive)::after{border-radius:0 0 12px 12px}.movie-page-hero-journal-head{--abh-movie-btn:56px}.movie-page-hero-journal-place{padding:4px 10px 6px;gap:0}}
+@media (max-width:768px){.movie-page-hero.has-aside,.movie-page-hero.has-journal{grid-template-columns:1fr!important}.movie-page-hero-aside{grid-column:1/-1;border-left:0;border-top:1px solid rgba(201,140,40,.28)}.movie-page-hero-aside:has(.movie-page-hero-journal.is-nextup-arrive){border-top-color:transparent}.movie-page-hero-aside:has(.movie-page-hero-journal.is-nextup-arrive)::after{border-radius:0 0 12px 12px}.movie-page-hero-journal-head{--abh-movie-btn:56px}.movie-page-hero-journal-place{padding:6px 14px 8px;gap:0}}
 /* The sheet keeps its 52vh clamp on a phone, so it has to scroll its own
    content. A journal with notes and note embeds in it is taller than the
    clamp, and without a scroll box that overflow painted straight over the
    action row below, so the last note play button could not be tapped. */
 .movie-page-hero-journal{max-height:min(52vh,420px);overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;scrollbar-width:thin}}
-body.single-movie .movie-page-hero .poster-hero,.movie-page-hero .poster-hero{position:relative;display:block!important;align-self:start!important;justify-self:start;width:210px!important;max-width:210px!important;min-width:210px;min-height:0!important;height:315px!important;max-height:315px!important;aspect-ratio:2/3!important;padding:0!important;margin:0!important;overflow:hidden;background:#0b1620;box-sizing:border-box;border:1px solid rgba(201,140,40,.5)!important;border-radius:12px 0 0 0!important}
+body.single-movie .movie-page-hero .poster-hero,.movie-page-hero .poster-hero{position:relative;display:block!important;align-self:start!important;justify-self:start;width:240px!important;max-width:240px!important;min-width:240px;min-height:0!important;height:360px!important;max-height:360px!important;aspect-ratio:2/3!important;padding:0!important;margin:0!important;overflow:hidden;background:#0b1620;box-sizing:border-box;border:1px solid rgba(201,140,40,.5)!important;border-radius:12px 0 0 0!important}
 body.single-movie .movie-page-hero .poster-hero img.poster-hero-blur,.movie-page-hero .poster-hero img.poster-hero-blur{display:none!important}
 body.single-movie .movie-page-hero .poster-hero img:not(.poster-hero-blur),.movie-page-hero .poster-hero img:not(.poster-hero-blur){position:absolute!important;inset:0;z-index:1;width:100%!important;height:100%!important;max-height:none!important;max-width:none!important;object-fit:cover!important;box-shadow:none!important}
-@media (max-width:768px){.movie-page-hero,.movie-page-hero.has-aside,.movie-page-hero.has-journal{grid-template-columns:1fr!important}.movie-page-hero-poster,.movie-page-hero-poster-frame{width:100%;max-width:none;min-width:0}.movie-page-hero-poster{--abh-movie-btn:56px;--abh-movie-btn-pull:8px}body.single-movie .movie-page-hero .poster-hero,.movie-page-hero .poster-hero{width:100%!important;max-width:none!important;min-width:0;height:auto!important;max-height:none!important}body.single-movie .movie-page-hero .poster-hero img:not(.poster-hero-blur),.movie-page-hero .poster-hero img:not(.poster-hero-blur){object-fit:cover!important}body.single-movie .movie-page-hero.has-journal:has(.poster-hero.is-playing:not(.is-floating)),body.single-movie .movie-page-hero.has-aside:has(.poster-hero.is-playing:not(.is-floating)){grid-template-columns:1fr!important}}
+@media (max-width:768px){.movie-page-hero,.movie-page-hero.has-aside,.movie-page-hero.has-journal{grid-template-columns:1fr!important}.movie-page-hero-poster,.movie-page-hero-poster-frame{width:100%;max-width:none;min-width:0}.movie-page-hero-poster{--abh-movie-btn:56px;--abh-movie-btn-pull:0px}body.single-movie .movie-page-hero .poster-hero,.movie-page-hero .poster-hero{width:100%!important;max-width:none!important;min-width:0;height:auto!important;max-height:none!important}body.single-movie .movie-page-hero .poster-hero img:not(.poster-hero-blur),.movie-page-hero .poster-hero img:not(.poster-hero-blur){object-fit:cover!important}body.single-movie .movie-page-hero.has-journal:has(.poster-hero.is-playing:not(.is-floating)),body.single-movie .movie-page-hero.has-aside:has(.poster-hero.is-playing:not(.is-floating)){grid-template-columns:1fr!important}}
 .poster-hero .movie-trailer-play{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);z-index:2;margin:0;padding:0;border:0;background:transparent;cursor:pointer}
 .poster-hero .movie-trailer-badge{display:inline-flex;align-items:center;gap:.5rem;padding:.55rem 1rem;background:rgba(11,22,32,.82);color:#fff;font-weight:700;font-size:.95rem;border-radius:999px;box-shadow:0 2px 12px rgba(0,0,0,.35)}
 .poster-hero .movie-trailer-play:hover .movie-trailer-badge,.poster-hero .movie-trailer-play:focus-visible .movie-trailer-badge{background:rgba(11,22,32,.95)}
 .movie-trailer-icon{display:inline-block;width:0;height:0;border-style:solid;border-width:7px 0 7px 12px;border-color:transparent transparent transparent #fff}
 .poster-hero .movie-trailer-link{position:absolute;left:12px;bottom:12px;z-index:2;color:#fff}
-@media (min-width:769px){body.single-movie .movie-page-hero.has-journal:has(.poster-hero.is-playing:not(.is-floating)),body.single-movie .movie-page-hero.has-aside:has(.poster-hero.is-playing:not(.is-floating)){grid-template-columns:210px minmax(0,1fr) minmax(200px,300px)!important}}
+@media (min-width:769px){body.single-movie .movie-page-hero.has-journal:has(.poster-hero.is-playing:not(.is-floating)),body.single-movie .movie-page-hero.has-aside:has(.poster-hero.is-playing:not(.is-floating)){grid-template-columns:240px minmax(0,1fr) minmax(200px,300px)!important}}
 body.single-movie .movie-page-hero:has(.poster-hero.is-playing:not(.is-floating)) .movie-page-hero-bar{display:flex!important;flex-direction:column!important}
-body.single-movie .movie-page-hero .poster-hero.is-playing:not(.is-floating){width:210px!important;max-width:210px!important;min-width:210px;height:315px!important;max-height:315px!important;aspect-ratio:2/3!important;display:block!important;padding:0!important}
+body.single-movie .movie-page-hero .poster-hero.is-playing:not(.is-floating){width:240px!important;max-width:240px!important;min-width:240px;height:360px!important;max-height:360px!important;aspect-ratio:2/3!important;display:block!important;padding:0!important}
 .poster-hero.is-playing{padding:0;background:#0b1620}
 body.single-movie .movie-page-hero .poster-hero.is-playing img,body.single-movie .movie-page-hero .poster-hero.is-playing img:not(.poster-hero-blur),body.single-movie .movie-page-hero .poster-hero.is-playing .movie-trailer-play{display:none!important;visibility:hidden!important}
 .movie-page-hero .poster-hero.is-playing:not(.is-floating) .movie-trailer-frame{position:absolute!important;inset:0;z-index:4;width:100%!important;height:100%!important;max-width:none!important;max-height:none!important;aspect-ratio:auto!important;border:0;display:block}
 .poster-hero.is-playing.is-floating{position:fixed!important;top:var(--abh-float-top,76px);left:var(--abh-float-left,16px);right:auto!important;bottom:auto;width:min(var(--abh-float-w,340px),calc(100vw - 32px))!important;height:auto!important;min-height:0!important;max-height:none!important;max-width:calc(100vw - 32px)!important;margin:0!important;padding:0!important;clear:none;box-sizing:border-box;overflow:hidden;aspect-ratio:16/9;border:1px solid rgba(244,193,90,.45);border-radius:12px;box-shadow:0 18px 44px rgba(0,0,0,.55);z-index:480}
 .poster-hero.is-playing.is-floating .movie-trailer-frame{position:absolute;inset:0;width:100%;height:100%;max-width:none;aspect-ratio:auto}
-.movie-page-hero > .movie-trailer-slot{width:210px;max-width:210px;min-width:210px;height:315px;align-self:start;justify-self:start}
+.movie-page-hero > .movie-trailer-slot{width:240px;max-width:240px;min-width:240px;height:360px;align-self:start;justify-self:start}
 .movie-trailer-slot{display:flex;align-items:center;justify-content:center;box-sizing:border-box;margin:0;padding:.5rem;border:1px dashed rgba(244,193,90,.35);border-radius:8px;background:rgba(11,22,32,.55);color:rgba(255,255,255,.6);font-size:.85rem;font-weight:600;text-align:center}
 .abh-writeup-preview{margin:0 0 1rem;padding:.65rem .85rem;background:#fcf9e8;border:1px solid #dba617;border-radius:4px;color:#2a4657}
 .movie-page-stills--catalog{width:100%;max-width:100%;min-width:0}
@@ -1758,8 +1768,8 @@ add_action(
 		var last=(icons[icons.length-1]||buttons[buttons.length-1]).getBoundingClientRect();
 		var hero=document.querySelector('.movie-page-hero');
 		var borderBottom=parseFloat(getComputedStyle(poster).borderBottomWidth)||1;
-		var pad=6;
-		var pull=Math.max(0,Math.round(parseFloat(getComputedStyle(place).getPropertyValue('--abh-movie-btn-pull'))||6));
+		var pad=14;
+		var pull=Math.max(0,Math.round(parseFloat(getComputedStyle(place).getPropertyValue('--abh-movie-btn-pull'))||0));
 		var btnR=Math.max(8,Math.round(Math.min(first.width,first.height)/2));
 		var w=Math.max(48,Math.round(last.right-first.left+pad*2+pull*2));
 		var top=pr.bottom-borderBottom;

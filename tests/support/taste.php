@@ -1018,6 +1018,77 @@ if ( $action === 'backfill' ) {
 	return;
 }
 
+if ( $action === 'false-reason' ) {
+	// Space Mutiny under Tender Mercies: a sci-fi B-picture dressed in a
+	// country drama the member saved, because a missing reason used to fall
+	// through to the first seed on the shelf.
+	if ( ! function_exists( 'abh_taste_with_seed_reason' ) || ! function_exists( 'abh_library_save' ) ) {
+		echo "\nABH_JSON:" . wp_json_encode( array( 'error' => 'Taste helpers are unavailable.' ) ) . "\n";
+		return;
+	}
+	$user = abh_taste_test_user( 'abhtastefalse', $pass );
+	if ( ! $user ) {
+		echo "\nABH_JSON:" . wp_json_encode( array( 'error' => 'Could not create the false-reason member.' ) ) . "\n";
+		return;
+	}
+	abh_taste_test_reset( $user->ID );
+	$pool   = abh_taste_test_pool();
+	$poster = $pool ? trim( (string) get_post_meta( $pool[0], 'cf_poster_path', true ) ) : '/taste-probe.jpg';
+	if ( $poster === '' ) {
+		$poster = '/taste-probe.jpg';
+	}
+	$seed_id = abh_taste_test_film( '9900311', 'False Reason Seed', 'Drama, Music, Romance', 'False Reason Seed Hand', 1983, $poster, '' );
+	$pick_id = abh_taste_test_film( '9900312', 'False Reason Stranger', 'Romance, Adventure, Science Fiction', 'False Reason Stranger Hand', 1988, $poster, '' );
+	if ( ! $seed_id || ! $pick_id ) {
+		echo "\nABH_JSON:" . wp_json_encode( array( 'error' => 'Could not create the false-reason films.' ) ) . "\n";
+		return;
+	}
+	update_post_meta( $seed_id, 'cf_origin_country', 'US' );
+	update_post_meta( $seed_id, 'cf_production_countries', 'United States of America' );
+	update_post_meta( $pick_id, 'cf_origin_country', 'US' );
+	update_post_meta( $pick_id, 'cf_production_countries', 'United States of America, South Africa' );
+	update_option(
+		'abh_taste_test_fixture',
+		array_merge( abh_taste_test_fixture_ids(), array( $seed_id, $pick_id ) ),
+		false
+	);
+	abh_library_save(
+		$user->ID,
+		array(
+			'tmdb_id'       => '9900311',
+			'movie_post_id' => $seed_id,
+			'watched'       => 0,
+			'queued'        => 0,
+		)
+	);
+	$profile = abh_taste_profile( $user->ID );
+	$bare    = abh_taste_item_payload( $pick_id, 0, array() );
+	$dressed = abh_taste_with_seed_reason( $bare, $profile );
+	$sfp     = abh_movie_related_fingerprint( $seed_id );
+	$pfp     = abh_movie_related_fingerprint( $pick_id );
+	$facts   = array(
+		'ok'              => true,
+		'genre_clash'     => abh_taste_genre_clash( $sfp['genres'], $pfp['genres'] ),
+		'pair_relates'    => abh_taste_pair_relates( $seed_id, $pick_id, $sfp, $pfp ),
+		'loosely_relates' => abh_taste_pair_loosely_relates( $seed_id, $pick_id, $sfp, $pfp ),
+		'seed'            => isset( $dressed['seed'] ) ? (int) $dressed['seed'] : 0,
+		'reason'          => isset( $dressed['reason'] ) ? (string) $dressed['reason'] : '',
+	);
+	foreach ( array( $seed_id, $pick_id ) as $fixture_id ) {
+		if ( get_post( (int) $fixture_id ) ) {
+			wp_delete_post( (int) $fixture_id, true );
+		}
+	}
+	update_option(
+		'abh_taste_test_fixture',
+		array_values( array_diff( abh_taste_test_fixture_ids(), array( $seed_id, $pick_id ) ) ),
+		false
+	);
+	abh_taste_test_reset( $user->ID );
+	echo "\nABH_JSON:" . wp_json_encode( $facts ) . "\n";
+	return;
+}
+
 if ( $action === 'hub-score' ) {
 	if ( ! function_exists( 'abh_taste_fold_contributions' ) ) {
 		echo "\nABH_JSON:" . wp_json_encode( array( 'error' => 'Fold is unavailable.' ) ) . "\n";

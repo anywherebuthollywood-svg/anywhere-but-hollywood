@@ -130,39 +130,31 @@ function abh_library_journal_form_markup( $row = null, $context = 'add' ) {
 		: array();
 	$html .= '<div class="abh-library-log-list abh-library-viewings-list abh-library-notes-list">';
 	$note_count = 0;
-	if ( $watched ) {
+	// Schedules can live on unwatched rows; always render dated watches.
+	foreach ( $parsed_notes as $part ) {
+		if ( isset( $part['key'] ) && $part['key'] === '^' && $part['text'] !== '' ) {
+			$html .= abh_library_note_row_markup( $part['text'] );
+			$note_count++;
+		}
+	}
+	$seen_watch = array();
+	foreach ( $viewings as $i => $viewing ) {
+		$html .= abh_library_viewing_row_markup( $i, $viewing, $choices, $today );
+		$base  = function_exists( 'abh_library_watch_base' ) ? abh_library_watch_base( $viewing ) : '';
+		$occ   = isset( $seen_watch[ $base ] ) ? (int) $seen_watch[ $base ] : 0;
+		$seen_watch[ $base ] = $occ + 1;
+		$key = $occ > 0 ? $base . '|' . $occ : $base;
 		foreach ( $parsed_notes as $part ) {
-			if ( isset( $part['key'] ) && $part['key'] === '^' && $part['text'] !== '' ) {
+			if ( isset( $part['key'] ) && $part['key'] === $key && $part['text'] !== '' ) {
 				$html .= abh_library_note_row_markup( $part['text'] );
 				$note_count++;
 			}
 		}
-		$seen_watch = array();
-		foreach ( $viewings as $i => $viewing ) {
-			$html .= abh_library_viewing_row_markup( $i, $viewing, $choices, $today );
-			$base  = function_exists( 'abh_library_watch_base' ) ? abh_library_watch_base( $viewing ) : '';
-			$occ   = isset( $seen_watch[ $base ] ) ? (int) $seen_watch[ $base ] : 0;
-			$seen_watch[ $base ] = $occ + 1;
-			$key = $occ > 0 ? $base . '|' . $occ : $base;
-			foreach ( $parsed_notes as $part ) {
-				if ( isset( $part['key'] ) && $part['key'] === $key && $part['text'] !== '' ) {
-					$html .= abh_library_note_row_markup( $part['text'] );
-					$note_count++;
-				}
-			}
-		}
-		foreach ( $parsed_notes as $part ) {
-			if ( ( ! isset( $part['key'] ) || $part['key'] === '' ) && $part['text'] !== '' ) {
-				$html .= abh_library_note_row_markup( $part['text'] );
-				$note_count++;
-			}
-		}
-	} else {
-		foreach ( $parsed_notes as $part ) {
-			if ( $part['text'] !== '' ) {
-				$html .= abh_library_note_row_markup( $part['text'] );
-				$note_count++;
-			}
+	}
+	foreach ( $parsed_notes as $part ) {
+		if ( ( ! isset( $part['key'] ) || $part['key'] === '' ) && ! empty( $part['text'] ) ) {
+			$html .= abh_library_note_row_markup( $part['text'] );
+			$note_count++;
 		}
 	}
 	$html .= '</div>';
@@ -210,26 +202,41 @@ function abh_library_viewing_row_markup( $index, $viewing = array(), $choices = 
 	$format  = isset( $viewing['format'] ) ? (string) $viewing['format'] : '';
 	$known  = array_flip( $choices );
 	$select = ( $format !== '' && ! isset( $known[ $format ] ) ) ? 'Other' : $format;
-	$max_year = function_exists( 'abh_library_watched_at_max_year' ) ? abh_library_watched_at_max_year() : (int) wp_date( 'Y' );
-	$days_in  = ( $year !== '' && $month !== '' ) ? (int) date( 't', mktime( 0, 0, 0, (int) $month, 1, (int) $year ) ) : 31;
-	$html     = '<div class="abh-library-viewing">';
-	$html    .= '<span class="abh-library-viewing-date-label">';
-	$html    .= '<button type="button" class="abh-library-viewing-today">Today</button>';
+	$max_year = function_exists( 'abh_library_watched_at_max_year' ) ? abh_library_watched_at_max_year() : ( (int) wp_date( 'Y' ) + 5 );
+	$now_year = (int) wp_date( 'Y' );
+	// New watches default to this year. No blank "Year" row — Clear resets to
+	// this year and drops month/day.
+	$pick_year = $year !== '' ? $year : (string) $now_year;
+	$days_in   = ( $pick_year !== '' && $month !== '' ) ? (int) date( 't', mktime( 0, 0, 0, (int) $month, 1, (int) $pick_year ) ) : 31;
+	$html      = '<div class="abh-library-viewing">';
+	$html     .= '<span class="abh-library-viewing-date-label">';
+	$html     .= '<button type="button" class="abh-library-viewing-today">Today</button>';
 	// Today fills the date in one tap, so it needs its mirror: a way back to a
 	// blank date without walking three selects by hand and without dropping the
 	// row (and its format) the way the row's X does. Like the rating's Clear it
 	// stays hidden until there is a date to clear.
-	$html    .= '<button type="button" class="abh-library-viewing-clear" aria-label="Clear date"' . ( $year === '' ? ' hidden' : '' ) . '>Clear</button>';
+	$has_date = ( $month !== '' || $day !== '' || ( $year !== '' && (int) $year !== $now_year ) );
+	$html    .= '<button type="button" class="abh-library-viewing-clear" aria-label="Clear date"' . ( $has_date ? '' : ' hidden' ) . '>Clear</button>';
 	$html    .= '</span>';
 	$html    .= '<div class="abh-library-viewing-date-input" role="group" aria-label="Date">';
-	$html    .= '<select id="abh-viewing-year-' . $index . '" class="abh-library-viewing-year" name="viewings[' . $index . '][year]" aria-label="Year" data-abh-horizon="' . esc_attr( (string) $max_year ) . '">';
-	// Label proves the new shell loaded; closed control shows this until a year is picked.
-	$html    .= '<option value="">Year · to ' . esc_html( (string) $max_year ) . '</option>';
-	for ( $y = $max_year; $y >= 1888; $y-- ) {
-		$html .= '<option value="' . esc_attr( (string) $y ) . '"' . selected( $year, (string) $y, false ) . '>' . esc_html( (string) $y ) . '</option>';
+	$year_class = ( (int) $pick_year > $now_year ) ? 'abh-library-viewing-year is-future-year' : 'abh-library-viewing-year';
+	$html      .= '<select id="abh-viewing-year-' . $index . '" class="' . esc_attr( $year_class ) . '" name="viewings[' . $index . '][year]" aria-label="Year" data-abh-horizon="' . esc_attr( (string) $max_year ) . '" data-abh-now="' . esc_attr( (string) $now_year ) . '">';
+	// Native option colors are ignored on macOS; group upcoming years so they
+	// read apart from the past in every browser.
+	if ( $max_year > $now_year ) {
+		$html .= '<optgroup label="Upcoming">';
+		for ( $y = $max_year; $y > $now_year; $y-- ) {
+			$html .= '<option value="' . esc_attr( (string) $y ) . '"' . selected( $pick_year, (string) $y, false ) . ' class="is-future-year" data-future="1">' . esc_html( (string) $y ) . '</option>';
+		}
+		$html .= '</optgroup>';
 	}
+	$html .= '<optgroup label="Past &amp; present">';
+	for ( $y = $now_year; $y >= 1888; $y-- ) {
+		$html .= '<option value="' . esc_attr( (string) $y ) . '"' . selected( $pick_year, (string) $y, false ) . '>' . esc_html( (string) $y ) . '</option>';
+	}
+	$html .= '</optgroup>';
 	$html .= '</select>';
-	$html .= '<select id="abh-viewing-month-' . $index . '" class="abh-library-viewing-month" name="viewings[' . $index . '][month]" aria-label="Month"' . ( $year === '' ? ' disabled' : '' ) . '>';
+	$html .= '<select id="abh-viewing-month-' . $index . '" class="abh-library-viewing-month" name="viewings[' . $index . '][month]" aria-label="Month">';
 	$html .= '<option value="">Month</option>';
 	for ( $mo = 1; $mo <= 12; $mo++ ) {
 		$val   = sprintf( '%02d', $mo );
@@ -241,7 +248,11 @@ function abh_library_viewing_row_markup( $index, $viewing = array(), $choices = 
 	$html .= '<option value="">Day</option>';
 	for ( $d = 1; $d <= $days_in; $d++ ) {
 		$val = sprintf( '%02d', $d );
-		$html .= '<option value="' . esc_attr( $val ) . '"' . selected( $day, $val, false ) . '>' . esc_html( (string) $d ) . '</option>';
+		$wd  = ( $month !== '' )
+			? date_i18n( 'D', mktime( 12, 0, 0, (int) $month, $d, (int) $pick_year ) )
+			: '';
+		$day_label = $wd !== '' ? $wd . ' ' . $d : (string) $d;
+		$html     .= '<option value="' . esc_attr( $val ) . '"' . selected( $day, $val, false ) . '>' . esc_html( $day_label ) . '</option>';
 	}
 	$html .= '</select>';
 	$html .= '</div>';
@@ -694,6 +705,7 @@ add_action(
 			}
 		}
 		$has_viewing_log = false;
+		$has_saw_date    = false;
 		foreach ( $viewings as $item ) {
 			if ( ! is_array( $item ) ) {
 				continue;
@@ -705,12 +717,15 @@ add_action(
 			$format = isset( $item['format'] ) ? trim( (string) $item['format'] ) : '';
 			if ( $date !== '' || $format !== '' ) {
 				$has_viewing_log = true;
-				break;
+			}
+			if ( $date !== '' && function_exists( 'abh_library_watched_at_is_future' ) && ! abh_library_watched_at_is_future( $date ) ) {
+				$has_saw_date = true;
+			} elseif ( $date !== '' && ! function_exists( 'abh_library_watched_at_is_future' ) ) {
+				$has_saw_date = true;
 			}
 		}
-		if ( $has_viewing_log ) {
-			$watched = true;
-		}
+		// A completed (not-future) watch date marks Saw it. Future dates stay
+		// schedules until they tap the eye. Next Up is left as-is unless posted.
 		$save = array(
 			'tmdb_id' => $tmdb,
 		);
@@ -720,9 +735,11 @@ add_action(
 		if ( array_key_exists( 'loved', $_POST ) ) {
 			$save['loved'] = ! empty( $_POST['loved'] ) ? 1 : 0;
 		}
-		if ( $has_watched || $has_viewing_log ) {
+		if ( $has_saw_date ) {
+			$save['watched'] = 1;
+		} elseif ( $has_watched ) {
 			$save['watched'] = $watched ? 1 : 0;
-		} else {
+		} elseif ( ! $has_viewing_log ) {
 			$save['queued'] = 1;
 		}
 		if ( isset( $_POST['viewings'] ) ) {
@@ -740,16 +757,13 @@ add_action(
 		if ( $from_picks && ! empty( $save['queued'] ) && ! $has_viewing_log ) {
 			$save['watched'] = null;
 		}
-		// Logging a watch date is Saw it. Keep Next Up; Put back clears it.
-		if ( $has_viewing_log ) {
-			$save['watched'] = 1;
-		}
 		$clear_journal = ! $watched && isset( $_POST['clear_journal'] ) && (string) wp_unslash( $_POST['clear_journal'] ) === '1';
 		if ( $clear_journal ) {
-			$save['notes']    = '';
-			$save['rating']   = null;
-			$save['loved']    = 0;
-			$save['viewings'] = array();
+			$save['notes']         = '';
+			$save['rating']        = null;
+			$save['loved']         = 0;
+			$save['viewings']      = array();
+			$save['clear_journal'] = 1;
 		}
 		$picks_restore = null;
 		$user_id       = get_current_user_id();
@@ -961,16 +975,20 @@ add_action(
 		} elseif ( ! $watched ) {
 			$payload['queued'] = 0;
 		}
+		if ( ! $watched && ! empty( $payload['queued'] ) && function_exists( 'abh_library_remember_queue_origin' ) ) {
+			abh_library_remember_queue_origin( $user_id, (string) $payload['tmdb_id'], 'someday' );
+		}
 		if ( ! $watched ) {
 			$payload['loved'] = 0;
 		}
 		// Explicit Clear still wipes the journal. A plain Saw it → Someday
-		// unwatch must keep notes, rating, and viewing dates.
+		// unwatch keeps notes, rating, and scheduled dates; past watch dates go.
 		if ( ! $watched && isset( $_POST['clear_journal'] ) && (string) wp_unslash( $_POST['clear_journal'] ) === '1' ) {
-			$payload['notes']    = '';
-			$payload['rating']   = null;
-			$payload['loved']    = 0;
-			$payload['viewings'] = array();
+			$payload['notes']         = '';
+			$payload['rating']        = null;
+			$payload['loved']         = 0;
+			$payload['viewings']      = array();
+			$payload['clear_journal'] = 1;
 		}
 		$saved = abh_library_save( $user_id, $payload );
 		if ( is_wp_error( $saved ) ) {
@@ -4178,21 +4196,22 @@ function abh_library_icon_css() {
 	return <<<'CSS'
 /* ── Icon buttons (outlined glyphs; gold on hover and selection) ── */
 .abh-icon-btn{appearance:none;-webkit-appearance:none;display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box;width:34px;height:34px;margin:0;padding:0;border:0;border-radius:50%;background:transparent;color:#e8eff4;cursor:pointer;position:relative;overflow:visible!important;box-shadow:none;transition:color .2s,transform .15s}
+.abh-library-action-svg{overflow:visible}
 .abh-icon-btn .abh-library-action-svg{width:20px;height:20px;display:block;overflow:visible;filter:drop-shadow(0 1px 2px rgba(0,0,0,.85))}
 .abh-icon-btn:hover{background:transparent;color:#F4C15A;transform:scale(1.08)}
-.abh-icon-btn:focus-visible{outline:2px solid #F4C15A;outline-offset:2px;background:transparent;color:#F4C15A}
+.abh-icon-btn.is-hover-quiet,.abh-icon-btn.is-hover-quiet:hover,.abh-icon-btn.is-hover-quiet:focus,.abh-icon-btn.is-hover-quiet:focus-visible,.abh-icon-btn.is-hover-quiet:active,.abh-icon-btn.is-hover-quiet:disabled,.abh-icon-btn.abh-icon-btn-active.is-hover-quiet,.abh-icon-btn.abh-icon-btn-active.is-hover-quiet:hover,.abh-icon-btn.abh-icon-btn-active.is-hover-quiet:focus,.abh-icon-btn.abh-icon-btn-active.is-hover-quiet:focus-visible{color:#e8eff4!important;-webkit-text-fill-color:#e8eff4;transform:none;opacity:1;cursor:pointer;pointer-events:auto}
+.abh-icon-btn.is-hover-quiet .abh-icon-fill{fill:none!important;fill-opacity:1}
+.abh-icon-btn:focus{outline:none;background:transparent}
+.abh-icon-btn:focus-visible{outline:none;background:transparent;color:#F4C15A}
 .abh-icon-btn.abh-icon-btn-active:not(.abh-visit-library),.abh-icon-btn.abh-icon-btn-active:not(.abh-visit-library):disabled,.abh-icon-btn.abh-icon-btn-active:not(.abh-visit-library)[disabled]{background:transparent;color:#F4C15A!important;-webkit-text-fill-color:#F4C15A;opacity:1!important;cursor:pointer;pointer-events:auto}
 .abh-icon-btn.abh-icon-btn-active:not(.abh-visit-library):hover,.abh-icon-btn.abh-icon-btn-active:not(.abh-visit-library):focus-visible,.abh-icon-btn.abh-icon-btn-active:not(.abh-visit-library):disabled:hover{background:transparent;color:#FFE08A!important;-webkit-text-fill-color:#FFE08A;transform:none}
 .abh-icon-btn:disabled:not(.abh-icon-btn-active){cursor:wait;opacity:.55;pointer-events:none}
+.abh-icon-btn.abh-icon-btn-locked,.abh-icon-btn.abh-icon-btn-locked:hover,.abh-icon-btn.abh-icon-btn-locked:focus-visible{color:#9aa8b3!important;opacity:.35;transform:none;cursor:default;pointer-events:none}
 .abh-icon-btn.abh-visit-library.abh-icon-btn-active{background:transparent;color:#F4C15A;opacity:1;pointer-events:auto}
 .abh-icon-btn.abh-visit-library.abh-icon-btn-active:hover{background:transparent;color:#FFE08A}
 .abh-icon-btn.abh-icon-btn-danger:hover{background:transparent;color:#e05555}
 .abh-icon-btn-active .abh-icon-fill{fill:#F4C15A!important}
-.abh-icon-btn-active .abh-queue-svg .abh-icon-fill{fill-rule:evenodd}
-.abh-icon-btn-active.abh-heart-watched .abh-icon-fill{fill:#F4C15A!important;fill-opacity:.28}
 .abh-icon-btn-active .abh-library-action-svg circle{fill:#14222b;stroke:none}
-.abh-icon-btn-active .abh-queue-svg .abh-icon-play{fill:none!important}
-.abh-icon-btn-active .abh-queue-svg>path:first-child{stroke:none}
 .abh-icon-btn-active .abh-library-action-svg{color:#F4C15A!important}
 /* The tip hangs below the icon, free of the button's circle, so a tile's own
    overflow cannot swallow it. */
@@ -4231,15 +4250,64 @@ if ( ! function_exists( 'abh_library_icon_a11y_js' ) ) {
   function syncStateDisabled(el){
     if (!el || el.tagName !== "BUTTON") return;
     if (el.classList.contains("abh-visit-library")) return;
+    if (el.classList.contains("abh-icon-btn-locked")) {
+      el.disabled = false;
+      el.setAttribute("aria-disabled", "true");
+      return;
+    }
     // Active icons stay clickable; disabled is only a short busy lock.
     el.disabled = false;
     el.removeAttribute("aria-disabled");
   }
+  function lockSomedayCluster(cluster){
+    if (!cluster || !cluster.querySelectorAll) return;
+    var sawOn = !!(cluster.querySelector(".movie-page-hero-journal-open.abh-icon-btn-active, .abh-mystuff-saw-it.abh-icon-btn-active, .abh-heart-watched.abh-icon-btn-active"));
+    var btns = cluster.querySelectorAll(".abh-taste-someday, .movie-page-hero-journal-someday, .abh-mystuff-to-someday");
+    Array.prototype.forEach.call(btns, function(btn){
+      var lock = sawOn && !btn.classList.contains("abh-icon-btn-active");
+      btn.classList.toggle("abh-icon-btn-locked", lock);
+      if (lock) {
+        btn.setAttribute("aria-disabled", "true");
+        btn.setAttribute("tabindex", "-1");
+      } else {
+        btn.removeAttribute("aria-disabled");
+        btn.removeAttribute("tabindex");
+      }
+    });
+  }
+  window.abhLockSomedayWhenWatched = function(root){
+    root = root || document;
+    if (root.querySelectorAll) {
+      var clusters = [];
+      if (root.classList && (root.classList.contains("movie-page-hero-journal-place") || root.classList.contains("abh-taste-actions"))) {
+        clusters = [root];
+      } else {
+        clusters = Array.prototype.slice.call(root.querySelectorAll(".movie-page-hero-journal-place, .abh-taste-actions"));
+      }
+      clusters.forEach(lockSomedayCluster);
+    }
+  };
   window.abhSetIconActive = function(el, on){
     if (!el) return;
+    var wasOn = el.classList.contains("abh-icon-btn-active");
     el.classList.toggle("abh-icon-btn-active", !!on);
     syncPressed(el);
     syncStateDisabled(el);
+    var cluster = el.closest && el.closest(".movie-page-hero-journal-place, .abh-taste-actions");
+    if (cluster) lockSomedayCluster(cluster);
+    // After turning an icon off, :hover would keep it gold until the pointer
+    // leaves. Quiet the hover paint until then so un-love (and similar) goes
+    // white immediately.
+    if (wasOn && !on) {
+      el.classList.add("is-hover-quiet");
+      var clearQuiet = function () {
+        el.classList.remove("is-hover-quiet");
+        el.removeEventListener("pointerleave", clearQuiet);
+      };
+      el.addEventListener("pointerleave", clearQuiet);
+    } else if (on) {
+      el.classList.remove("is-hover-quiet");
+    }
   };
   window.abhClearIconBusy = function(el){
     if (!el || el.tagName !== "BUTTON") return;
@@ -4276,6 +4344,17 @@ if ( ! function_exists( 'abh_library_icon_a11y_js' ) ) {
     if (next && host.contains(next)) return;
     host.classList.remove("is-tip-dismissed");
   }, true);
+  document.addEventListener("click", function(e){
+    var locked = e.target && e.target.closest && e.target.closest(".abh-icon-btn-locked");
+    if (!locked) return;
+    e.preventDefault();
+    e.stopPropagation();
+  }, true);
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", function(){ window.abhLockSomedayWhenWatched(document); });
+  } else {
+    window.abhLockSomedayWhenWatched(document);
+  }
 })();
 JS;
 	}
@@ -4640,7 +4719,6 @@ html[data-abh-theme="dark"] #abh-library-journal-modal .abh-library-journal > bu
 html[data-abh-theme="dark"] #abh-library-journal-modal .abh-library-journal > button[type="submit"]:focus:not(:hover){box-shadow:0 -22px 20px 10px #1b2a34!important;}
 .abh-library-log-list,.abh-library-viewings-list,.abh-library-notes-list{position:relative;display:flex;flex-direction:column;gap:8px;}
 .abh-library-log-list:empty{display:none;}
-.abh-library-journal:not(.is-watched) .abh-library-log-list > .abh-library-viewing{display:none!important;}
 .abh-library-viewing{display:grid!important;grid-template-columns:auto minmax(0,1fr) 28px;grid-template-areas:"date-label date-input remove" "format-input format-input format-input";column-gap:8px;row-gap:8px;align-items:center;padding:10px 10px 10px 12px;border:1px solid #e2e8ec;border-radius:12px;background:#fbfcfd;float:none!important;width:100%!important;position:relative;z-index:0;flex-shrink:0;isolation:isolate;box-sizing:border-box;}
 .abh-library-log-list:not(:has(.abh-library-viewing ~ .abh-library-viewing)) .abh-library-viewing{grid-template-columns:auto minmax(0,1fr);grid-template-areas:"date-label date-input" "format-input format-input";}
 .abh-library-log-list:not(:has(.abh-library-viewing ~ .abh-library-viewing)) .abh-library-viewing-remove{display:none;}
@@ -4664,6 +4742,9 @@ html[data-abh-theme="dark"] #abh-library-journal-modal .abh-library-journal > bu
 .abh-library-viewing-date-input{grid-area:date-input;display:flex!important;gap:6px;align-items:stretch;min-width:0;}
 .abh-library-viewing-date-input select{flex:1 1 0;min-width:0;width:auto!important;min-height:38px;margin:0!important;padding:6px 8px;border:1px solid #d7e0e6;border-radius:8px;font-size:16px;font-weight:500;color:#2A4657;background:#fff;}
 .abh-library-viewing-date-input select:disabled{opacity:.55;cursor:not-allowed;background:#f3f6f8;}
+.abh-library-viewing-year.is-future-year{color:#B67818;}
+.abh-library-viewing-year option.is-future-year{color:#B67818;}
+.abh-library-viewing-day{flex:1.2 1 5.2em;min-width:5.2em;}
 .abh-library-viewing-format-input{grid-area:format-input;}
 .abh-library-viewing-format-input{display:block!important;width:100%!important;min-width:0;min-height:38px;margin:0!important;padding:7px 10px;border:1px solid #d7e0e6;border-radius:8px;font-size:16px;font-weight:500;color:#2A4657;background:#fff;box-sizing:border-box;}
 .abh-library-viewing-remove{grid-area:remove;align-self:center;justify-self:end;width:28px;height:28px;margin:0;padding:0;border:0;border-radius:999px;background:transparent;color:#8a9aa4;font-size:1.35rem;line-height:1;cursor:pointer;text-decoration:none;}
@@ -4754,8 +4835,8 @@ body.single-movie .movie-page-columns,body.single-movie .movie-page-columns--fb-
 <div id="abh-leave-queue" class="abh-confirm" hidden>
   <div class="abh-confirm-card" role="dialog" aria-modal="true" aria-labelledby="abh-leave-queue-title">
     <button type="button" class="abh-confirm-close" aria-label="Close">&times;</button>
-    <h2 id="abh-leave-queue-title">Remove from Next up?</h2>
-    <p>This only leaves Next Up. Picks, Someday, and Saw it stay as they are.</p>
+    <h2 id="abh-leave-queue-title">Remove from Next Up?</h2>
+    <p id="abh-leave-queue-dest">This movie will return to Someday Stack.</p>
     <div class="abh-confirm-actions">
       <button type="button" class="abh-confirm-cancel">Cancel</button>
       <button type="button" class="abh-confirm-ok abh-leave-queue-remove">Remove</button>
@@ -4815,20 +4896,37 @@ document.addEventListener("DOMContentLoaded", function () {
   };
   if (!window.abhConfirmWatchedToSomeday) {
     window.abhConfirmWatchedToSomeday = function () {
-      return window.confirm("Move this film to Someday? Your journal notes and dates stay.");
+      return window.confirm("Move this movie to Someday Stack? This will delete all past watch dates.");
     };
   }
-  window.abhConfirmShelfMove = function (from, to) {
-    if (!from || !from.inLibrary) return true;
-    // Saw it ∩ Next Up is allowed; joining the queue is not leaving Saw it.
-    if (from.watched && to.queued && to.watched) return true;
-    if (from.queued && !to.queued && to.watched) {
-      // Watch no longer forces leave-queue; only Put back / explicit unqueue.
-      return true;
+  window.abhLeaveNextUpMessage = function (from, el) {
+    var put = "";
+    var node = el && el.closest ? (el.closest("[data-put-back]") || el) : el;
+    if (node && node.getAttribute) put = node.getAttribute("data-put-back") || "";
+    var sawOn = !!(from && from.watched);
+    if (!sawOn && el && el.closest) {
+      var place = el.closest(".movie-page-hero-journal-place");
+      if (place && place.querySelector(".movie-page-hero-journal-open.abh-icon-btn-active, .abh-heart-watched.abh-icon-btn-active, .abh-mystuff-saw-it.abh-icon-btn-active")) {
+        sawOn = true;
+      }
     }
-    // Queue-only leave: no shelf move — put-back keeps Picks / Someday / Saw it.
-    if (from.queued && !to.queued && !!to.watched === !!from.watched) {
-      return window.confirm("Remove from Next up?");
+    if (sawOn || put === "watched") return "Remove from Next Up? This movie will stay on Saw it.";
+    if (put === "picks") return "Remove from Next Up? This movie will return to Picks.";
+    if (put === "featured") return "Remove from Next Up? This movie will leave your library.";
+    if (put === "catalog") return "Remove from Next Up? This movie will go to Someday Stack.";
+    return "Remove from Next Up? This movie will return to Someday Stack.";
+  };
+  window.abhConfirmLeaveNextUp = function (from, el) {
+    return window.confirm(window.abhLeaveNextUpMessage(from, el));
+  };
+  window.abhConfirmShelfMove = function (from, to, el) {
+    if (!from || !from.inLibrary) return true;
+    // Stay on Next Up when unsawing; joining the queue is not leaving Saw it.
+    if (from.queued && to.queued) return true;
+    if (from.watched && to.queued && to.watched) return true;
+    // Leave Next Up: Saw it stays on Saw it; otherwise put back to source.
+    if (from.queued && !to.queued) {
+      return window.abhConfirmLeaveNextUp(from, el);
     }
     if (from.watched && !to.watched && !to.queued) {
       return window.abhConfirmWatchedToSomeday();
@@ -4920,7 +5018,7 @@ document.addEventListener("DOMContentLoaded", function () {
   function leaveQueueSave() {
     if (!leavePending) return;
     var body = new URLSearchParams();
-    // Queue-only leave: omit watched so put-back restores Picks / keeps Someday or Saw it.
+    // Queue-only leave: omit watched so put-back restores Picks / Someday.
     body.set("action", "abh_save_library");
     body.set("nonce", nonce);
     body.set("tmdb_id", leavePending.tmdb || "");
@@ -5387,53 +5485,131 @@ document.addEventListener("DOMContentLoaded", function () {
     return Math.max(fromPhp, fromClock);
   }
 
+  function schedulingNowYear() {
+    return (new Date()).getFullYear();
+  }
+
+  function weekdayShort(year, month, day) {
+    var dt = new Date(parseInt(year, 10), parseInt(month, 10) - 1, parseInt(day, 10), 12);
+    if (isNaN(dt.getTime())) return "";
+    try {
+      return dt.toLocaleDateString(undefined, { weekday: "short" });
+    } catch (err) {
+      return ["Sun","Mon","Tue","Wed","Thu","Fri","Sat"][dt.getDay()] || "";
+    }
+  }
+
+  function syncYearFutureTone(yearEl) {
+    if (!yearEl) return;
+    var y = parseInt(yearEl.value, 10) || 0;
+    yearEl.classList.toggle("is-future-year", y > schedulingNowYear());
+  }
+
+  function fillYearSelect(yearEl, keep) {
+    var maxYear = schedulingMaxYear();
+    var nowYear = schedulingNowYear();
+    yearEl.setAttribute("data-abh-horizon", String(maxYear));
+    yearEl.setAttribute("data-abh-now", String(nowYear));
+    yearEl.innerHTML = "";
+    var y;
+    var opt;
+    // macOS ignores option colors; Upcoming / Past groups are the reliable cue.
+    if (maxYear > nowYear) {
+      var upcoming = document.createElement("optgroup");
+      upcoming.label = "Upcoming";
+      for (y = maxYear; y > nowYear; y--) {
+        opt = document.createElement("option");
+        opt.value = String(y);
+        opt.textContent = String(y);
+        opt.className = "is-future-year";
+        opt.setAttribute("data-future", "1");
+        upcoming.appendChild(opt);
+      }
+      yearEl.appendChild(upcoming);
+    }
+    var past = document.createElement("optgroup");
+    past.label = "Past & present";
+    for (y = nowYear; y >= 1888; y--) {
+      opt = document.createElement("option");
+      opt.value = String(y);
+      opt.textContent = String(y);
+      past.appendChild(opt);
+    }
+    yearEl.appendChild(past);
+    if (keep && yearEl.querySelector('option[value="' + keep + '"]')) {
+      yearEl.value = keep;
+    } else {
+      yearEl.value = String(nowYear);
+    }
+    syncYearFutureTone(yearEl);
+  }
+
   function ensureViewingYearOptions(yearEl) {
     if (!yearEl) return;
     var maxYear = schedulingMaxYear();
+    var nowYear = schedulingNowYear();
     if (!maxYear) return;
     var keep = yearEl.value;
     var have = {};
+    var hasBlank = false;
+    var hasGroups = !!yearEl.querySelector("optgroup");
     Array.prototype.forEach.call(yearEl.options, function (opt) {
       if (opt.value) have[opt.value] = true;
+      else hasBlank = true;
     });
-    var missing = false;
-    for (var y = maxYear; y >= 1888; y--) {
-      if (!have[String(y)]) {
-        missing = true;
-        break;
-      }
+    var missing = hasBlank || !hasGroups;
+    for (var y = maxYear; !missing && y >= 1888; y--) {
+      if (!have[String(y)]) missing = true;
     }
     if (!missing) {
       yearEl.setAttribute("data-abh-horizon", String(maxYear));
-      if (yearEl.options[0] && !yearEl.options[0].value) {
-        yearEl.options[0].textContent = "Year · to " + maxYear;
-      }
+      yearEl.setAttribute("data-abh-now", String(nowYear));
+      if (!keep) yearEl.value = String(nowYear);
+      syncYearFutureTone(yearEl);
       return;
     }
-    // Rebuild the whole list so a shell that stopped at "this year" gains the
-    // full scheduling horizon in one shot (and stays in descending order).
-    yearEl.setAttribute("data-abh-horizon", String(maxYear));
-    yearEl.innerHTML = '<option value="">Year · to ' + maxYear + '</option>';
-    for (y = maxYear; y >= 1888; y--) {
+    fillYearSelect(yearEl, keep);
+  }
+
+  function viewingDateIsDefault(row) {
+    if (!row) return true;
+    var yearEl = row.querySelector(".abh-library-viewing-year");
+    var monthEl = row.querySelector(".abh-library-viewing-month");
+    var dayEl = row.querySelector(".abh-library-viewing-day");
+    var y = yearEl ? yearEl.value : "";
+    var m = monthEl ? monthEl.value : "";
+    var d = dayEl ? dayEl.value : "";
+    return y === String(schedulingNowYear()) && !m && !d;
+  }
+
+  function fillDaySelect(dayEl, year, month, keep) {
+    if (!dayEl) return;
+    dayEl.innerHTML = '<option value="">Day</option>';
+    if (!year || !month) return;
+    var maxDay = daysInMonth(year, month);
+    for (var d = 1; d <= maxDay; d++) {
+      var val = d < 10 ? "0" + d : String(d);
       var opt = document.createElement("option");
-      opt.value = String(y);
-      opt.textContent = String(y);
-      yearEl.appendChild(opt);
+      opt.value = val;
+      var wd = weekdayShort(year, month, d);
+      opt.textContent = wd ? wd + " " + d : String(d);
+      dayEl.appendChild(opt);
     }
-    if (keep && have[keep]) yearEl.value = keep;
+    if (keep && parseInt(keep, 10) <= maxDay) dayEl.value = keep;
   }
 
   function syncViewingDateControls(row) {
     if (!row) return;
-    // Clearing the date hides the Clear button, so it only ever offers work that
-    // is actually there to do -- the same rule the rating's Clear follows.
+    // Clear stays hidden while the row is still on the default "this year" only.
     var clearBtn = row.querySelector(".abh-library-viewing-clear");
-    if (clearBtn) clearBtn.hidden = !composeWatchedAt(row);
     var yearEl = row.querySelector(".abh-library-viewing-year");
     var monthEl = row.querySelector(".abh-library-viewing-month");
     var dayEl = row.querySelector(".abh-library-viewing-day");
     if (!yearEl || !monthEl || !dayEl) return;
     ensureViewingYearOptions(yearEl);
+    if (!yearEl.value) yearEl.value = String(schedulingNowYear());
+    syncYearFutureTone(yearEl);
+    if (clearBtn) clearBtn.hidden = viewingDateIsDefault(row);
     var year = yearEl.value;
     var month = monthEl.value;
     var day = dayEl.value;
@@ -5456,17 +5632,7 @@ document.addEventListener("DOMContentLoaded", function () {
       dayEl.value = "";
       return;
     }
-    var maxDay = daysInMonth(year, month);
-    var keep = day;
-    dayEl.innerHTML = '<option value="">Day</option>';
-    for (var d = 1; d <= maxDay; d++) {
-      var val = d < 10 ? "0" + d : String(d);
-      var opt = document.createElement("option");
-      opt.value = val;
-      opt.textContent = String(d);
-      dayEl.appendChild(opt);
-    }
-    if (keep && parseInt(keep, 10) <= maxDay) dayEl.value = keep;
+    fillDaySelect(dayEl, year, month, day);
   }
 
   function setViewingDate(row, value) {
@@ -5475,10 +5641,11 @@ document.addEventListener("DOMContentLoaded", function () {
     var yearEl = row.querySelector(".abh-library-viewing-year");
     var monthEl = row.querySelector(".abh-library-viewing-month");
     var dayEl = row.querySelector(".abh-library-viewing-day");
-    if (yearEl) yearEl.value = parts.year;
+    // No blank year row: an empty date resets to this year with month/day open.
+    if (yearEl) yearEl.value = parts.year || String(schedulingNowYear());
     if (monthEl) monthEl.value = parts.month;
     syncViewingDateControls(row);
-    if (dayEl && parts.day) dayEl.value = parts.day;
+    if (dayEl) dayEl.value = parts.day || "";
     syncViewingDateControls(row);
   }
 
@@ -5715,29 +5882,24 @@ document.addEventListener("DOMContentLoaded", function () {
     list.innerHTML = "";
     var parsed = parseJournalNotes(notes);
     var items = Array.isArray(viewings) ? viewings.slice() : [];
-    if (journalIsWatched(form)) {
+    // Schedules keep their rows even when Saw it is off.
+    parsed.forEach(function (part) {
+      if (part.key === "^") addNoteRow(form, part.text);
+    });
+    var seen = {};
+    items.forEach(function (v) {
+      addViewingRow(form, v, "append");
+      var base = watchBase(v);
+      var occ = seen[base] || 0;
+      seen[base] = occ + 1;
+      var key = occ ? base + "|" + occ : base;
       parsed.forEach(function (part) {
-        if (part.key === "^") addNoteRow(form, part.text);
+        if (part.key === key) addNoteRow(form, part.text);
       });
-      var seen = {};
-      items.forEach(function (v) {
-        addViewingRow(form, v, "append");
-        var base = watchBase(v);
-        var occ = seen[base] || 0;
-        seen[base] = occ + 1;
-        var key = occ ? base + "|" + occ : base;
-        parsed.forEach(function (part) {
-          if (part.key === key) addNoteRow(form, part.text);
-        });
-      });
-      parsed.forEach(function (part) {
-        if (part.key === "") addNoteRow(form, part.text);
-      });
-    } else {
-      parsed.forEach(function (part) {
-        addNoteRow(form, part.text);
-      });
-    }
+    });
+    parsed.forEach(function (part) {
+      if (part.key === "") addNoteRow(form, part.text);
+    });
     syncAddNoteButton(form);
     syncAddViewingButton(form);
   }
@@ -5746,7 +5908,7 @@ document.addEventListener("DOMContentLoaded", function () {
   // paragraphs on the entry page, so the round trip keeps each row intact.
   function setNotes(form, notes) {
     if (!form) return;
-    setJournalLog(form, journalIsWatched(form) ? collectViewings(form) : [], notes);
+    setJournalLog(form, collectViewings(form), notes);
   }
 
   // One note row's live state: the DOM row, the text that gets saved, and the
@@ -6078,9 +6240,10 @@ document.addEventListener("DOMContentLoaded", function () {
     if (entryId) body.set("entry_id", entryId);
     var tmdb = form.getAttribute("data-tmdb-id") || pageTmdb || "";
     if (tmdb) body.set("tmdb_id", tmdb);
-    var isWatched = journalIsWatched(form) || viewings.length > 0;
-    body.set("watched", isWatched ? "1" : "0");
+    if (journalHasSawItDate(form)) activateSawItFromWatchDate(form);
+    body.set("watched", journalIsWatched(form) || journalHasSawItDate(form) ? "1" : "0");
     body.set("notes", notes);
+    body.set("viewings", JSON.stringify(viewings));
     fetch(ajax, {
       method: "POST",
       credentials: "same-origin",
@@ -6400,6 +6563,14 @@ document.addEventListener("DOMContentLoaded", function () {
       queueBtn.setAttribute("data-queued", queued ? "0" : "1");
       if (eid && eid !== "0") queueBtn.setAttribute("data-entry-id", eid);
       if (itemTmdb) queueBtn.setAttribute("data-tmdb", itemTmdb);
+      var putBack = queued && item && item.put_back ? String(item.put_back) : "";
+      if (putBack) {
+        queueBtn.setAttribute("data-put-back", putBack);
+        place.setAttribute("data-put-back", putBack);
+      } else {
+        queueBtn.removeAttribute("data-put-back");
+        place.removeAttribute("data-put-back");
+      }
     }
     syncPlaceSomedayButton(place, onSomeday);
     var sawBtn = place.querySelector(".movie-page-hero-journal-open");
@@ -6414,6 +6585,7 @@ document.addEventListener("DOMContentLoaded", function () {
     }
     var journal = movieJournalRoot();
     if (journal) syncMovieJournalShelf(journal);
+    if (window.abhLockSomedayWhenWatched) window.abhLockSomedayWhenWatched(place);
   };
   function journalViewHasLog(wrap) {
     if (!wrap) return false;
@@ -6806,15 +6978,16 @@ document.addEventListener("DOMContentLoaded", function () {
     var card = opts.card || null;
     var row = null;
     if (kind === "watch") {
-      ensureJournalWatched(form);
       if (opts.add) {
         if (!canAddViewing(form)) {
           syncAddViewingButton(form);
           setMovieJournalInplace(false);
           return;
         }
-        row = addViewingRow(form, { watched_at: "", format: "" });
+        // Default new watches to this calendar year (month/day stay open).
+        row = addViewingRow(form, { watched_at: String(schedulingNowYear()), format: "" });
         card = makeDraftViewCard("watch");
+        ensureJournalWatched(form);
       } else {
         dropTrailingEmptyViewing(form);
         row = viewingRowForKey(form, opts.watchKey || "");
@@ -6864,6 +7037,12 @@ document.addEventListener("DOMContentLoaded", function () {
     syncAddViewingButton(form);
     syncAddNoteButton(form);
   }
+  function openMovieAddWatchForm() {
+    // One form at a time: drop an open note before opening watch.
+    if (inplaceState && inplaceState.kind === "note") cancelJournalInplace();
+    if (inplaceState && inplaceState.kind === "watch") return;
+    openJournalInplace("watch", { add: true });
+  }
   function ensureJournalWatched(form) {
     if (!form) return;
     setJournalWatched(form, true);
@@ -6871,6 +7050,46 @@ document.addEventListener("DOMContentLoaded", function () {
     var extra = form.querySelector(".abh-library-watched-fields");
     if (extra) extra.hidden = false;
     syncAddViewingButton(form);
+  }
+  function viewingDateMarksSawIt(at) {
+    at = String(at || "");
+    if (!at) return false;
+    if (/^\d{4}$/.test(at)) return parseInt(at, 10) <= parseInt(dateToday.slice(0, 4), 10);
+    if (/^\d{4}-\d{2}$/.test(at)) return at <= dateToday.slice(0, 7);
+    if (/^\d{4}-\d{2}-\d{2}$/.test(at)) return at <= dateToday;
+    return false;
+  }
+  function journalHasSawItDate(form) {
+    var rows = [];
+    if (form) {
+      Array.prototype.forEach.call(form.querySelectorAll(".abh-library-viewing"), function (row) {
+        rows.push(row);
+      });
+    }
+    document.querySelectorAll(".journal-viewing.is-inplace .abh-library-viewing").forEach(function (row) {
+      if (rows.indexOf(row) === -1) rows.push(row);
+    });
+    for (var i = 0; i < rows.length; i++) {
+      if (viewingDateMarksSawIt(composeWatchedAt(rows[i]))) return true;
+    }
+    return false;
+  }
+  function activateSawItFromWatchDate(form) {
+    if (!form) return;
+    if (!journalHasSawItDate(form) && !journalIsWatched(form)) return;
+    ensureJournalWatched(form);
+    var place = movieIconRoot();
+    var saw = place && place.querySelector(".movie-page-hero-journal-open");
+    if (saw) {
+      if (window.abhSetIconActive) window.abhSetIconActive(saw, true);
+      else {
+        saw.classList.add("abh-icon-btn-active");
+        saw.setAttribute("aria-pressed", "true");
+      }
+    }
+    if (place) syncPlaceSomedayButton(place, false);
+    var journal = movieJournalRoot();
+    if (journal) syncMovieJournalShelf(journal);
   }
   function viewingRowWatchKey(row) {
     var at = composeWatchedAt(row);
@@ -6987,13 +7206,12 @@ document.addEventListener("DOMContentLoaded", function () {
     setMovieJournalEditing(true, kind);
     if (!form) return;
     if (kind === "watch") {
-      ensureJournalWatched(form);
       if (opts.add === false) {
         dropTrailingEmptyViewing(form);
         focusViewingMatchingKey(form, opts.watchKey || "");
       } else {
         if (canAddViewing(form)) {
-          addViewingRow(form, { watched_at: "", format: "" });
+          addViewingRow(form, { watched_at: String(schedulingNowYear()), format: "" });
         }
         var todays = form.querySelectorAll(".abh-library-viewing-today");
         if (todays.length) focusQuiet(todays[todays.length - 1]);
@@ -7042,7 +7260,7 @@ document.addEventListener("DOMContentLoaded", function () {
 
   // Inplace watch rows are moved onto the movie-page card (outside the form),
   // so form-only listeners never see them. Fill future years when any year
-  // select is focused or opened.
+  // select is focused or opened; rebuild weekday labels when month/year change.
   document.addEventListener("focusin", function (e) {
     if (!e.target || !e.target.classList || !e.target.classList.contains("abh-library-viewing-year")) return;
     ensureViewingYearOptions(e.target);
@@ -7050,6 +7268,40 @@ document.addEventListener("DOMContentLoaded", function () {
   document.addEventListener("pointerdown", function (e) {
     if (!e.target || !e.target.classList || !e.target.classList.contains("abh-library-viewing-year")) return;
     ensureViewingYearOptions(e.target);
+  });
+  document.addEventListener("change", function (e) {
+    if (!e.target || !e.target.classList) return;
+    if (!(e.target.classList.contains("abh-library-viewing-year") || e.target.classList.contains("abh-library-viewing-month") || e.target.classList.contains("abh-library-viewing-day"))) return;
+    var dateRow = e.target.closest(".abh-library-viewing");
+    syncViewingDateControls(dateRow);
+    var dateForm = journalSheetForm();
+    if (dateForm && viewingDateMarksSawIt(composeWatchedAt(dateRow))) activateSawItFromWatchDate(dateForm);
+  });
+  document.addEventListener("click", function (e) {
+    var todayBtn = e.target.closest(".abh-library-viewing-today");
+    if (todayBtn) {
+      e.preventDefault();
+      var viewingRow = todayBtn.closest(".abh-library-viewing");
+      setViewingDate(viewingRow, composeWatchedAt(viewingRow) === dateToday ? String(schedulingNowYear()) : dateToday);
+      var todayForm = journalSheetForm();
+      if (todayForm) {
+        syncAddViewingButton(todayForm);
+        if (viewingDateMarksSawIt(composeWatchedAt(viewingRow))) activateSawItFromWatchDate(todayForm);
+      }
+      return;
+    }
+    var clearDateBtn = e.target.closest(".abh-library-viewing-clear");
+    if (!clearDateBtn) return;
+    e.preventDefault();
+    var datedRow = clearDateBtn.closest(".abh-library-viewing");
+    var datedTodayBtn = datedRow ? datedRow.querySelector(".abh-library-viewing-today") : null;
+    setViewingDate(datedRow, String(schedulingNowYear()));
+    if (datedTodayBtn) {
+      try { datedTodayBtn.focus({ preventScroll: true, focusVisible: false }); }
+      catch (err) { datedTodayBtn.focus(); }
+    }
+    var datedForm = journalSheetForm();
+    if (datedForm) syncAddViewingButton(datedForm);
   });
 
   function bindJournalForm(journalForm) {
@@ -7082,42 +7334,16 @@ document.addEventListener("DOMContentLoaded", function () {
       journalForm.addEventListener("pointerup", endNoteDrag);
       journalForm.addEventListener("pointercancel", endNoteDrag);
       journalForm.addEventListener("click", function (e) {
-        var todayBtn = e.target.closest(".abh-library-viewing-today");
-        if (todayBtn) {
-          e.preventDefault();
-          var viewingRow = todayBtn.closest(".abh-library-viewing");
-          setViewingDate(viewingRow, composeWatchedAt(viewingRow) === dateToday ? "" : dateToday);
-          syncAddViewingButton(journalForm);
-          return;
-        }
-        var clearDateBtn = e.target.closest(".abh-library-viewing-clear");
-        if (clearDateBtn) {
-          e.preventDefault();
-          var datedRow = clearDateBtn.closest(".abh-library-viewing");
-          var datedTodayBtn = datedRow ? datedRow.querySelector(".abh-library-viewing-today") : null;
-          // Only the date goes: the row, its format, and its note stay, which is
-          // what tells Clear apart from the row's X.
-          setViewingDate(datedRow, "");
-          // The button hides itself the moment the date is gone, so hand focus to
-          // the Today button beside it rather than let it fall back to the page.
-          if (datedTodayBtn) {
-            try {
-              datedTodayBtn.focus({ preventScroll: true, focusVisible: false });
-            } catch (err) {
-              datedTodayBtn.focus();
-            }
-          }
-          syncAddViewingButton(journalForm);
+        if (e.target.closest(".abh-library-viewing-today") || e.target.closest(".abh-library-viewing-clear")) {
           return;
         }
         if (e.target.closest(".abh-library-viewing-add")) {
           e.preventDefault();
-          ensureJournalWatched(journalForm);
           if (!canAddViewing(journalForm)) {
             syncAddViewingButton(journalForm);
             return;
           }
-          addViewingRow(journalForm, { watched_at: "", format: "", note: "" });
+          addViewingRow(journalForm, { watched_at: String(schedulingNowYear()), format: "", note: "" });
           return;
         }
         if (e.target.closest(".abh-library-viewing-remove")) {
@@ -7181,16 +7407,13 @@ document.addEventListener("DOMContentLoaded", function () {
         var tmdb = journalForm.getAttribute("data-tmdb-id") || pageTmdb || "";
         if (tmdb) body.set("tmdb_id", tmdb);
         var viewings = collectViewings(journalForm);
-        var hasViewingLog = viewings.some(function (row) {
-          return !!(String((row && row.watched_at) || "").trim() || String((row && row.format) || "").trim());
-        });
-        var isWatched = hasViewingLog || journalIsWatched(journalForm);
-        body.set("watched", isWatched ? "1" : "0");
+        if (journalHasSawItDate(journalForm)) activateSawItFromWatchDate(journalForm);
+        body.set("watched", journalIsWatched(journalForm) || journalHasSawItDate(journalForm) ? "1" : "0");
         // Keep Next Up when saving a watch log; Put back clears the queue.
         body.set("notes", collectNotes(journalForm));
         body.set("note_comment", collectNoteComments(journalForm));
         body.set("return_entry", "1");
-        body.set("viewings", JSON.stringify(isWatched ? viewings : []));
+        body.set("viewings", JSON.stringify(viewings));
         var submit = journalForm.querySelector("button[type=submit]");
         if (submit) submit.disabled = true;
         fetch(ajax, {
@@ -7323,6 +7546,7 @@ document.addEventListener("DOMContentLoaded", function () {
   document.addEventListener("click", function (e) {
     var catalogBtn = e.target.closest(".abh-front-featured .has-hover-actions .abh-icon-btn, .abh-front-writeup .has-hover-actions .abh-icon-btn");
     if (catalogBtn && catalogBtn.classList.contains("abh-login-gate")) return;
+    if (catalogBtn && (catalogBtn.classList.contains("abh-icon-btn-locked") || catalogBtn.getAttribute("aria-disabled") === "true")) return;
     if (catalogBtn) {
       e.preventDefault();
       e.stopPropagation();
@@ -7344,7 +7568,7 @@ document.addEventListener("DOMContentLoaded", function () {
         var leaveCatalogQ = catalogBtn.getAttribute("data-queued") === "0";
         var fromCatalogQ = window.abhReadTileState ? window.abhReadTileState(catalogBtn) : { inLibrary: true, queued: false, watched: false, loved: false };
         if (leaveCatalogQ) {
-          if (!window.confirm("Remove from Next up?")) return;
+          if (!window.abhConfirmLeaveNextUp(fromCatalogQ, catalogBtn)) return;
           catalogBody.set("action", "abh_save_library");
           catalogBody.set("entry_id", catalogBtn.getAttribute("data-entry-id") || "");
           catalogBody.set("tmdb_id", catalogBtn.getAttribute("data-tmdb") || "");
@@ -7352,7 +7576,7 @@ document.addEventListener("DOMContentLoaded", function () {
           catalogBody.set("queued", "0");
         } else {
           var toCatalogQ = { inLibrary: true, queued: true, watched: fromCatalogQ.watched, loved: fromCatalogQ.loved };
-          if (window.abhConfirmShelfMove && !window.abhConfirmShelfMove(fromCatalogQ, toCatalogQ)) return;
+          if (window.abhConfirmShelfMove && !window.abhConfirmShelfMove(fromCatalogQ, toCatalogQ, catalogBtn)) return;
           catalogBody.set("action", "abh_save_library");
           catalogBody.set("entry_id", catalogBtn.getAttribute("data-entry-id") || "");
           catalogBody.set("tmdb_id", catalogBtn.getAttribute("data-tmdb") || "");
@@ -7392,8 +7616,10 @@ document.addEventListener("DOMContentLoaded", function () {
           var toCatalogM = { inLibrary: true, queued: fromCatalogM.queued, watched: fromCatalogM.watched, loved: fromCatalogM.loved };
           if (catalogBtn.hasAttribute("data-queued")) toCatalogM.queued = catalogBtn.getAttribute("data-queued") === "1";
           toCatalogM.watched = catalogBtn.getAttribute("data-watched") !== "0";
-          if (!toCatalogM.watched) {
+          if (!toCatalogM.watched && !fromCatalogM.queued) {
             toCatalogM.queued = false;
+            toCatalogM.loved = false;
+          } else if (!toCatalogM.watched) {
             toCatalogM.loved = false;
           }
           if (!window.abhConfirmShelfMove(fromCatalogM, toCatalogM)) return;
@@ -7402,8 +7628,8 @@ document.addEventListener("DOMContentLoaded", function () {
         catalogBody.set("entry_id", catalogBtn.getAttribute("data-entry-id") || "");
         catalogBody.set("tmdb_id", catalogBtn.getAttribute("data-tmdb") || "");
         catalogBody.set("watched", catalogBtn.getAttribute("data-watched") === "0" ? "0" : "1");
-        // Keep Next Up when marking Saw it; Put back clears the queue.
-        if (catalogBtn.getAttribute("data-watched") === "0" && catalogBtn.hasAttribute("data-queued")) {
+        // Keep Next Up when marking or unmarking Saw it while queued.
+        if (catalogBtn.hasAttribute("data-queued")) {
           catalogBody.set("queued", catalogBtn.getAttribute("data-queued") || "0");
         }
       }
@@ -7481,9 +7707,7 @@ document.addEventListener("DOMContentLoaded", function () {
     if (startWatch) {
       e.preventDefault();
       if (startWatch.disabled || startWatch.getAttribute("aria-disabled") === "true") return;
-      // One form at a time: drop an open note before opening watch.
-      if (inplaceState && inplaceState.kind === "note") cancelJournalInplace();
-      openJournalInplace("watch", { add: true });
+      openMovieAddWatchForm();
       return;
     }
     var startNote = e.target.closest(".movie-page-hero-journal-add-note");
@@ -7503,11 +7727,14 @@ document.addEventListener("DOMContentLoaded", function () {
       var sawActive = movieOpen.classList.contains("abh-icon-btn-active");
       var markingSeen = status === "watched" && !sawActive;
       var unmarkingSeen = status === "watched" && sawActive;
-      // Active Saw it again: confirm before moving to Someday (journal stays).
+      // Unclick Saw it while Next Up is on: stay in Next Up. Otherwise Someday.
       if (unmarkingSeen) {
-        if (!window.abhConfirmWatchedToSomeday()) return;
         var journalOff = movieOpen.closest(".movie-page-hero-journal") || movieJournalRoot();
         var iconRootOff = movieIconRoot() || journalOff;
+        var keepQueue = moviePlaceQueued(iconRootOff);
+        if (!keepQueue && !window.abhConfirmWatchedToSomeday()) return;
+        // Turning Saw it off also closes the Add watch form opened from it.
+        if (inplaceState) cancelJournalInplace();
         if (window.abhSetIconActive) window.abhSetIconActive(movieOpen, false);
         else {
           movieOpen.classList.remove("abh-icon-btn-active");
@@ -7522,7 +7749,7 @@ document.addEventListener("DOMContentLoaded", function () {
           }
         }
         var queueOff = iconRootOff ? iconRootOff.querySelector(".abh-mystuff-queue") : null;
-        if (queueOff) {
+        if (queueOff && !keepQueue) {
           if (window.abhSetIconActive) window.abhSetIconActive(queueOff, false);
           else {
             queueOff.classList.remove("abh-icon-btn-active");
@@ -7530,7 +7757,7 @@ document.addEventListener("DOMContentLoaded", function () {
           }
           queueOff.setAttribute("data-queued", "1");
         }
-        syncPlaceSomedayButton(iconRootOff, true);
+        syncPlaceSomedayButton(iconRootOff, !keepQueue);
         if (form) {
           setJournalWatched(form, false);
           syncWatchedFields(form);
@@ -7542,7 +7769,7 @@ document.addEventListener("DOMContentLoaded", function () {
         unsawBody.set("tmdb_id", (form && form.getAttribute("data-tmdb-id")) || pageTmdb || "");
         unsawBody.set("entry_id", (form && form.getAttribute("data-entry-id")) || "");
         unsawBody.set("watched", "0");
-        unsawBody.set("queued", "0");
+        unsawBody.set("queued", keepQueue ? "1" : "0");
         enqueueMoviePlaceWrite(function () {
           return fetch(ajax, {
             method: "POST",
@@ -7572,6 +7799,7 @@ document.addEventListener("DOMContentLoaded", function () {
       if (markingSeen) {
         var journal = movieOpen.closest(".movie-page-hero-journal") || movieJournalRoot();
         var iconRoot = movieIconRoot() || journal;
+        openMovieAddWatchForm();
         if (window.abhSetIconActive) window.abhSetIconActive(movieOpen, true);
         else movieOpen.classList.add("abh-icon-btn-active");
         if (journal) {
@@ -7681,16 +7909,16 @@ document.addEventListener("DOMContentLoaded", function () {
     var movieQuick = e.target.closest(".movie-page-hero-quick .abh-mystuff-queue, .movie-page-hero-quick .abh-taste-someday, .movie-page-hero-journal-place .abh-mystuff-queue, .movie-page-hero-journal-place .abh-taste-someday, .movie-page-hero-journal-place .movie-page-hero-journal-someday:not(.abh-icon-btn-active), .movie-page-hero-journal-place .abh-mystuff-mark-watch");
     if (movieQuick) {
       e.preventDefault();
-      if (movieQuick.disabled) return;
+      if (movieQuick.disabled || movieQuick.classList.contains("abh-icon-btn-locked") || movieQuick.getAttribute("aria-disabled") === "true") return;
       var isSomedayQuick = movieQuick.classList.contains("abh-taste-someday") || movieQuick.classList.contains("movie-page-hero-journal-someday");
       if (isSomedayQuick) {
         var placeNow = movieQuick.closest(".movie-page-hero-journal-place");
         var sawOn = !!(placeNow && placeNow.querySelector(".movie-page-hero-journal-open.abh-icon-btn-active, .abh-heart-watched.abh-icon-btn-active"));
-        if (sawOn && !window.abhConfirmWatchedToSomeday()) return;
+        if (sawOn) return;
       }
       // Active Next Up again: confirm before unqueue. No other status change.
       if (movieQuick.classList.contains("abh-mystuff-queue") && movieQuick.getAttribute("data-queued") === "0") {
-        if (!window.confirm("Remove from Next up?")) return;
+        if (!window.abhConfirmLeaveNextUp(null, movieQuick)) return;
       }
       // Legacy mark-watch Saw it toggle: unmark → Someday confirm.
       if (movieQuick.classList.contains("abh-mystuff-mark-watch")) {
@@ -7717,8 +7945,8 @@ document.addEventListener("DOMContentLoaded", function () {
         if (isSomedayQuick) {
           body.set("watched", "0");
           body.set("queued", "0");
-          // Keep notes, rating, and viewing dates across Saw it → Someday.
-          // Clear is a separate control and still sends clear_journal.
+          // Keep notes, rating, and scheduled dates across Saw it → Someday;
+          // past watch dates clear. Clear still sends clear_journal.
           if (typeof window.abhRememberSomedayPills === "function") {
             var harvested = Array.prototype.map.call(
               document.querySelectorAll(".abh-movie-vibes .abh-conjure-pill"),
@@ -7767,11 +7995,17 @@ document.addEventListener("DOMContentLoaded", function () {
             if (sawQueued) {
               body.set("watched", "1");
               body.set("queue_origin", "watched");
+              movieQuick.setAttribute("data-put-back", "watched");
+              if (placeQueue) placeQueue.setAttribute("data-put-back", "watched");
             } else if (somedayQueued) {
               body.set("watched", "0");
               body.set("queue_origin", "someday");
+              movieQuick.setAttribute("data-put-back", "someday");
+              if (placeQueue) placeQueue.setAttribute("data-put-back", "someday");
             } else {
               body.set("queue_origin", "catalog");
+              movieQuick.setAttribute("data-put-back", "catalog");
+              if (placeQueue) placeQueue.setAttribute("data-put-back", "catalog");
             }
           }
         }
@@ -7897,10 +8131,15 @@ document.addEventListener("DOMContentLoaded", function () {
           if (!window.abhConfirmShelfMove(fromH, toH)) return;
         }
       }
+      if (movieJournal && !turningOn) {
+        if (window.abhSetIconActive) window.abhSetIconActive(heartBtn, false);
+        else heartBtn.classList.remove("abh-icon-btn-active");
+      }
       if (movieJournal && turningOn) {
         if (window.abhSetIconActive) window.abhSetIconActive(heartBtn, true);
         else heartBtn.classList.add("abh-icon-btn-active");
         var sawNow = iconRoot ? iconRoot.querySelector(".movie-page-hero-journal-open") : null;
+        var becomingSaw = !!(sawNow && !sawNow.classList.contains("abh-icon-btn-active"));
         if (sawNow) {
           if (window.abhSetIconActive) window.abhSetIconActive(sawNow, true);
           else sawNow.classList.add("abh-icon-btn-active");
@@ -7917,6 +8156,8 @@ document.addEventListener("DOMContentLoaded", function () {
           setJournalWatched(formNow, true);
           syncWatchedFields(formNow);
         }
+        // Loved it also marks Saw it — open Add watch the same way the eye does.
+        if (becomingSaw) openMovieAddWatchForm();
       }
       heartBtn.disabled = true;
       var heartBody = new URLSearchParams();
@@ -8393,7 +8634,7 @@ window.abhConjureDeskStore = window.abhConjureDeskStore || (function () {
     return out;
   }
   function sweep(store) {
-    ["abh_picks_snap_v33", "abh_picks_snap_v34", "abh_home_picks_snap_v5", "abh_collage_preview"].forEach(function (k) {
+    ["abh_picks_snap_v33", "abh_picks_snap_v34", "abh_picks_snap_v35", "abh_home_picks_snap_v5", "abh_collage_preview"].forEach(function (k) {
       try { store.removeItem(k); } catch (err) {}
     });
     try {
@@ -10677,7 +10918,7 @@ function abh_conjure_reel_css() {
 	return '.abh-conjure-reel{display:block;flex:0 0 auto;box-sizing:border-box;background:#fff;transform-origin:50% 50%;'
 		. '-webkit-mask-image:url(' . $url . ');-webkit-mask-repeat:no-repeat;-webkit-mask-position:center;-webkit-mask-size:contain;'
 		. 'mask-image:url(' . $url . ');mask-repeat:no-repeat;mask-position:center;mask-size:contain;mask-mode:alpha;}'
-		. '#abh-conjure-dock .abh-conjure-reel{animation:abh-reel-glance 16s ease-in-out 5s infinite;}'
+		. '#abh-conjure-dock .abh-conjure-reel{--abh-reel-glance-duration:16s;--abh-reel-glance-delay:5s;animation:abh-reel-glance var(--abh-reel-glance-duration) ease-in-out var(--abh-reel-glance-delay) infinite;}'
 		. 'body.abh-conjure-modal-open #abh-conjure-dock:not(.is-pop) .abh-conjure-reel{animation:none;}'
 		. '#abh-conjure-dock.is-pop .abh-conjure-reel{animation:abh-reel-turn .55s ease-in-out 1;}'
 		. '.abh-conjure.is-revealed.is-rising .abh-conjure-reel{animation:abh-reel-turn 1.05s cubic-bezier(.22,1,.36,1) 1;}'
@@ -10746,6 +10987,7 @@ function abh_conjure_dock_markup() {
 <div id="abh-conjure-dock" class="<?php echo $ready ? 'is-ready' : 'is-locked'; ?>" data-abh-conjure-skin="66" data-stack="<?php echo esc_attr( (string) $stack ); ?>" data-need="<?php echo esc_attr( (string) $need ); ?>" data-tier="<?php echo esc_attr( $tier_key ); ?>" aria-label="<?php echo esc_attr( $open_label ); ?>" data-label-open="<?php echo esc_attr__( 'Movie Magic', 'abh' ); ?>" data-label-return="<?php echo esc_attr__( 'Return to Conjure results', 'abh' ); ?>" data-label-locked="<?php echo esc_attr__( 'Add ten films to your Someday Stack', 'abh' ); ?>">
   <button type="button" class="abh-conjure-dock-open" aria-label="<?php echo esc_attr( $open_label ); ?>" title="<?php echo esc_attr( $tooltip ); ?>" aria-describedby="abh-conjure-dock-tip">
     <span class="abh-conjure-dock-wrap">
+      <?php echo function_exists( 'abh_stack_progression_ring_markup' ) ? abh_stack_progression_ring_markup( $stack, 'conjure' ) : ''; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?>
       <span class="abh-conjure-dock-mark" aria-hidden="true"><?php echo abh_conjure_hub_face_markup( 44 ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?></span>
       <span class="abh-conjure-dock-flash" aria-hidden="true"></span>
       <span class="abh-conjure-dock-sparkles" aria-hidden="true"></span>
@@ -10874,25 +11116,52 @@ add_action( "wp_footer", function () {
 #abh-conjure-dock .abh-conjure-dock-open:hover,#abh-conjure-dock .abh-conjure-dock-open:focus,#abh-conjure-dock .abh-conjure-dock-open:focus-visible{outline:none!important;box-shadow:none;}
 #abh-conjure-dock .abh-conjure-dock-open:focus-visible .abh-conjure-dock-mark{outline:none;}
 #abh-conjure-dock .abh-conjure-dock-wrap{position:relative;width:var(--abh-invite-chip,52px);height:var(--abh-invite-chip,52px);flex:0 0 var(--abh-invite-chip,52px);overflow:visible;border-radius:50%;}
-#abh-conjure-dock .abh-conjure-ring-mini{display:none!important;}
-#abh-conjure-dock .abh-conjure-dock-mark{position:relative;display:flex;align-items:center;justify-content:center;width:var(--abh-invite-chip,52px);height:var(--abh-invite-chip,52px);flex:0 0 var(--abh-invite-chip,52px);box-sizing:border-box;overflow:visible;border:0!important;border-radius:50%;background:transparent;color:#141c22;box-shadow:none;transition:transform .2s,box-shadow .2s,opacity .25s,filter .25s;}
+#abh-conjure-dock .abh-conjure-ring-mini{
+  position:absolute;
+  inset:0;
+  width:100%;
+  height:100%;
+  display:block;
+  transform:rotate(-90deg);
+  pointer-events:none;
+  z-index:3;
+  overflow:visible;
+}
+#abh-conjure-dock .abh-conjure-ring-mini .abh-stack-ring-track{
+  fill:none;
+  stroke:rgba(244,193,90,.28);
+  stroke-width:2;
+  vector-effect:non-scaling-stroke;
+}
+#abh-conjure-dock .abh-conjure-ring-mini .abh-stack-ring-fill{
+  fill:none;
+  stroke:#F4C15A;
+  stroke-width:2;
+  stroke-linecap:round;
+  vector-effect:non-scaling-stroke;
+  filter:none;
+}
+#abh-conjure-dock .abh-conjure-dock-mark,.abh-top-bar-conjure #abh-conjure-dock .abh-conjure-dock-mark{position:absolute;inset:7px;z-index:2;display:flex;align-items:center;justify-content:center;width:auto!important;height:auto!important;min-width:0;min-height:0;max-width:none;max-height:none;flex:none!important;box-sizing:border-box;overflow:visible;border:0!important;border-radius:50%;background:transparent;color:#141c22;box-shadow:none;transition:transform .2s,box-shadow .2s,opacity .25s,filter .25s;}
 <?php echo function_exists( 'abh_conjure_reel_css' ) ? abh_conjure_reel_css() : ''; ?>
 .abh-conjure-bolt{display:none!important;}
 .abh-conjure-bolt svg{display:block;width:100%;height:100%;}
 .abh-top-bar-conjure #abh-conjure-dock .abh-conjure-wand{width:100%;height:100%;flex:0 0 auto;}
 #abh-conjure-dock .abh-conjure-wand{width:100%;height:100%;flex:0 0 auto;}
-#abh-conjure-dock .abh-conjure-dock-open:hover .abh-conjure-dock-mark{transform:scale(1.06);box-shadow:0 0 0 2px #F4C15A;}
+#abh-conjure-dock .abh-conjure-dock-open:hover .abh-conjure-dock-mark{transform:scale(1.06);}
 #abh-conjure-dock .abh-conjure-dock-open:focus-visible .abh-conjure-dock-mark{box-shadow:0 0 0 2px #F4C15A,0 0 0 5px -webkit-focus-ring-color,0 0 0 5px #4d90fe;}
 #abh-conjure-dock.is-held .abh-conjure-dock-mark{box-shadow:none;}
 #abh-conjure-dock.is-locked .abh-conjure-dock-mark{opacity:.45;filter:grayscale(.35);}
 #abh-conjure-dock .abh-conjure-wand{position:relative;display:block;width:100%;height:100%;flex:0 0 auto;z-index:2;overflow:visible;}
 #abh-conjure-dock .abh-conjure-wand img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;pointer-events:none;}
 #abh-conjure-dock .abh-conjure-wand-cast{opacity:0;}
-#abh-conjure-dock .abh-conjure-dock-sparkles{position:absolute;left:50%;top:50%;width:0;height:0;pointer-events:none;z-index:9;overflow:visible;}
+#abh-conjure-dock .abh-conjure-dock-sparkles{position:absolute;left:50%;top:50%;width:0;height:0;pointer-events:none;z-index:12;overflow:visible;}
 #abh-conjure-dock .abh-conjure-dock-flash{position:absolute;inset:-10px;border-radius:50%;border:2px solid #FFE08A;box-shadow:0 0 18px 6px rgba(244,193,90,.85);opacity:0;pointer-events:none;z-index:4;}
 #abh-conjure-dock .abh-conjure-dock-flash.is-fire{animation:abh-dock-flash .7s ease-out forwards;}
 #abh-conjure-dock .abh-dock-spark{width:9px;height:9px;margin:-4px 0 0 -4px;border-radius:50%;background:#fff6d4;box-shadow:0 0 12px 5px rgba(244,193,90,1),0 0 22px 8px rgba(255,224,138,.9);opacity:0;animation:abh-dock-spark 1.05s ease-out forwards;}
 #abh-conjure-dock .abh-dock-spark.is-star{width:16px;height:16px;margin:-8px 0 0 -8px;border-radius:0;clip-path:polygon(50% 0,62% 38%,100% 50%,62% 62%,50% 100%,38% 62%,0 50%,38% 38%);background:#fff;box-shadow:0 0 14px 6px rgba(244,193,90,.95);}
+#abh-conjure-dock .abh-dock-spark.is-glance{width:6px;height:6px;margin:-3px 0 0 -3px;background:#ffe9a8;box-shadow:0 0 8px 3px rgba(244,193,90,.7);animation-name:abh-dock-spark-glance;animation-duration:.85s;}
+#abh-conjure-dock .abh-dock-spark.is-glance.is-star{width:9px;height:9px;margin:-4px 0 0 -4px;box-shadow:0 0 10px 3px rgba(244,193,90,.75);}
+@keyframes abh-dock-spark-glance{0%{opacity:0;transform:translate(calc(var(--dx) * .62),calc(var(--dy) * .62)) scale(.7)}22%{opacity:.95}100%{opacity:0;transform:translate(var(--dx),var(--dy)) scale(.35)}}
 #abh-conjure-dock.is-pop .abh-conjure-dock-mark{animation:abh-dock-pop .55s cubic-bezier(.22,1.35,.32,1);}
 @keyframes abh-dock-pop{0%{transform:scale(1)}28%{transform:scale(1.28)}100%{transform:scale(1)}}
 @keyframes abh-dock-spark{0%{opacity:1;transform:translate(0,0) scale(1.2)}50%{opacity:1}100%{opacity:0;transform:translate(var(--dx),var(--dy)) scale(.4)}}
@@ -10991,7 +11260,7 @@ add_action( "wp_footer", function () {
 #abh-conjure-modal .abh-conjure-sliders-reset{font-size:.55rem;min-height:36px;}
 #abh-conjure-dock .abh-conjure-dock-open{touch-action:manipulation;min-width:44px;min-height:44px;justify-content:center;}
 .header-library-invite-conjure{top:auto;bottom:auto;}
-#abh-conjure-dock .abh-conjure-dock-wrap,#abh-conjure-dock .abh-conjure-dock-mark{width:var(--abh-invite-chip,44px);height:var(--abh-invite-chip,44px);flex-basis:var(--abh-invite-chip,44px);}
+#abh-conjure-dock .abh-conjure-dock-wrap{width:var(--abh-invite-chip,44px);height:var(--abh-invite-chip,44px);flex-basis:var(--abh-invite-chip,44px);}
 #abh-conjure-dock .abh-conjure-wand{width:100%;height:100%;flex-basis:auto;}
 .abh-top-bar-conjure #abh-conjure-dock .abh-conjure-wand{width:100%;height:100%;flex:0 0 auto;}
 #abh-conjure-dock .abh-conjure-bolt{width:12px;height:12px;}
@@ -11306,38 +11575,87 @@ body.abh-conjure-modal-open{overflow:hidden;}
     somedayPills = [];
     writeStoredPills();
   };
-  function burstDockSparkles() {
+  var glanceSparkTO = 0;
+  function parseCssTime(v) {
+    v = String(v || "0").split(",")[0].trim();
+    var n = parseFloat(v);
+    if (!n) return 0;
+    return /ms$/i.test(v) ? n : n * 1000;
+  }
+  function cancelGlanceSpark() {
+    if (glanceSparkTO) {
+      clearTimeout(glanceSparkTO);
+      glanceSparkTO = 0;
+    }
+  }
+  function burstDockSparkles(opts) {
+    opts = opts || {};
     if (!dockRoot) return;
     var layer = dockRoot.querySelector(".abh-conjure-dock-sparkles");
     if (!layer) return;
     if (window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    if (opts.quiet && (document.body.classList.contains("abh-conjure-modal-open") || dockRoot.classList.contains("is-pop"))) return;
     layer.innerHTML = "";
-    dockRoot.classList.remove("is-pop");
-    void dockRoot.offsetWidth;
-    dockRoot.classList.add("is-pop");
-    setTimeout(function () { if (dockRoot) dockRoot.classList.remove("is-pop"); }, 560);
-    var flash = dockRoot.querySelector(".abh-conjure-dock-flash");
-    if (flash) {
-      flash.classList.remove("is-fire");
-      void flash.offsetWidth;
-      flash.classList.add("is-fire");
+    if (!opts.quiet) {
+      cancelGlanceSpark();
+      dockRoot.classList.remove("is-pop");
+      void dockRoot.offsetWidth;
+      dockRoot.classList.add("is-pop");
+      setTimeout(function () { if (dockRoot) dockRoot.classList.remove("is-pop"); }, 560);
+      var flash = dockRoot.querySelector(".abh-conjure-dock-flash");
+      if (flash) {
+        flash.classList.remove("is-fire");
+        void flash.offsetWidth;
+        flash.classList.add("is-fire");
+      }
     }
-    var n = 32;
+    var quiet = !!opts.quiet;
+    var n = quiet ? 12 : 32;
     for (var s = 0; s < n; s++) {
       var el = document.createElement("span");
-      el.className = "abh-conjure-spark abh-dock-spark" + (s % 3 === 0 ? " is-star" : "");
-      var ang = (s / n) * Math.PI * 2 + Math.random() * 0.35;
-      var dist = 36 + Math.random() * 48;
+      el.className = "abh-conjure-spark abh-dock-spark" + (quiet ? " is-glance" : "") + (s % (quiet ? 4 : 3) === 0 ? " is-star" : "");
+      var ang = (s / n) * Math.PI * 2 + Math.random() * (quiet ? 0.2 : 0.35);
+      var dist = quiet ? (30 + Math.random() * 22) : (36 + Math.random() * 48);
       el.style.setProperty("--dx", Math.round(Math.cos(ang) * dist) + "px");
       el.style.setProperty("--dy", Math.round(Math.sin(ang) * dist) + "px");
-      el.style.animationDelay = Math.round(Math.random() * 80) + "ms";
+      el.style.animationDelay = Math.round(Math.random() * (quiet ? 40 : 80)) + "ms";
       layer.appendChild(el);
     }
     setTimeout(function () {
       if (layer) layer.innerHTML = "";
-    }, 1200);
-    sparkleHoldUntil = Date.now() + 720;
+    }, quiet ? 780 : 1200);
+    if (!quiet) sparkleHoldUntil = Date.now() + 720;
   }
+  function onReelGlance(e) {
+    var name = (e && e.animationName) || "";
+    if (name && name.indexOf("reel-glance") === -1) return;
+    if (!dockRoot) return;
+    cancelGlanceSpark();
+    var reel = dockRoot.querySelector(".abh-conjure-reel");
+    if (!reel) return;
+    var at = parseFloat(dockRoot.getAttribute("data-glance-spark-at") || "0.82");
+    if (isNaN(at) || at < 0) at = 0.82;
+    var dur = parseCssTime(getComputedStyle(reel).getPropertyValue("--abh-reel-glance-duration"));
+    if (!dur) dur = parseCssTime(getComputedStyle(reel).animationDuration);
+    glanceSparkTO = setTimeout(function () {
+      glanceSparkTO = 0;
+      burstDockSparkles({ quiet: true });
+    }, Math.max(0, dur * at));
+  }
+  function bindGlanceSparkles() {
+    if (!dockRoot) return;
+    var reel = dockRoot.querySelector(".abh-conjure-reel");
+    if (!reel || reel._abhGlanceBound) return;
+    reel._abhGlanceBound = true;
+    ["animationstart", "animationiteration", "webkitAnimationStart", "webkitAnimationIteration"].forEach(function (type) {
+      reel.addEventListener(type, onReelGlance);
+    });
+    reel.addEventListener("animationcancel", cancelGlanceSpark);
+  }
+  bindGlanceSparkles();
+  window.abhPreviewConjureGlance = function () {
+    burstDockSparkles({ quiet: true });
+  };
   function formatStackCount(n) {
     try {
       return n.toLocaleString();
@@ -11437,7 +11755,7 @@ body.abh-conjure-modal-open{overflow:hidden;}
         void bar.offsetWidth;
         bar.classList.add("is-pop");
         burstMeterSparks(bar);
-        setTimeout(function () { bar.classList.remove("is-pop"); }, 450);
+        setTimeout(function () { bar.classList.remove("is-pop"); }, 620);
       }
     });
   }
@@ -11449,9 +11767,6 @@ body.abh-conjure-modal-open{overflow:hidden;}
     var wrap = modal.querySelector(".abh-conjure");
     var need = wrap ? (parseInt(wrap.getAttribute("data-need") || "", 10) || dockNeed) : dockNeed;
     var ready = count >= need;
-    var prev = dockRoot ? parseInt(dockRoot.getAttribute("data-stack") || "0", 10) : 0;
-    if (isNaN(prev)) prev = 0;
-    var gained = count > prev;
     if (wrap) {
       wrap.setAttribute("data-stack", String(count));
       var bound = tool || wrap._abhConjure;
@@ -11472,7 +11787,6 @@ body.abh-conjure-modal-open{overflow:hidden;}
       paintDock(readDesk() ? (readDesk().items || []) : []);
     }
     paintStackProgress(count, need);
-    if (gained) burstDockSparkles();
   };
   window.abhPreviewSomedayAdd = function () {
     var n = dockRoot ? parseInt(dockRoot.getAttribute("data-stack") || "0", 10) : 0;
@@ -11497,12 +11811,31 @@ body.abh-conjure-modal-open{overflow:hidden;}
     var num = saw.querySelector(".header-library-invite-sawit-count");
     if (num) paintCountDigits(num, n);
     if (n > prev) {
+      var reduce = !!(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
       var icon = saw.querySelector(".abh-saw-tv-icon");
-      if (icon && !(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches)) {
+      if (icon && !reduce) {
         icon.classList.remove("is-blink");
         void icon.offsetWidth;
         icon.classList.add("is-blink");
         setTimeout(function () { if (icon) icon.classList.remove("is-blink"); }, 450);
+      }
+      if (!reduce) {
+        saw.classList.remove("is-pop");
+        void saw.offsetWidth;
+        saw.classList.add("is-pop");
+        setTimeout(function () { if (saw) saw.classList.remove("is-pop"); }, 620);
+        if (num) {
+          num.classList.remove("is-bump");
+          void num.offsetWidth;
+          num.classList.add("is-bump");
+          setTimeout(function () { if (num) num.classList.remove("is-bump"); }, 560);
+        }
+        var flash = saw.querySelector(".abh-saw-tick-flash");
+        if (flash) {
+          flash.classList.remove("is-fire");
+          void flash.offsetWidth;
+          flash.classList.add("is-fire");
+        }
       }
     }
   };
@@ -11535,6 +11868,9 @@ body.abh-conjure-modal-open{overflow:hidden;}
       window.abhNoteLibraryCounts(data.counts, data.item);
     }
     if (data && data.picks_restore) notePicksRestore(data.picks_restore);
+    if (data && data.item && data.item.queued && !data.picks_restore && typeof window.abhPicksDropQueued === "function") {
+      window.abhPicksDropQueued(data.item.movie_post_id || 0, data.item.tmdb || "");
+    }
     // Sync movie-page icons before Next Up paint so a paint error cannot leave
     // the journal Next Up control stuck disabled / out of date.
     if (typeof window.abhSyncMoviePlaceFromItem === "function") {

@@ -2800,7 +2800,7 @@ a.abh-header-shots:focus,
 	max-width: none;
 	min-height: 72px;
 	margin-left: 0;
-	padding: 8px 18px 12px 22px;
+	padding: 6px 16px;
 	box-sizing: border-box;
 	overflow: visible;
 	background: #1f3442;
@@ -2827,7 +2827,7 @@ a.abh-header-shots:focus,
 	max-width: none;
 	min-height: 0;
 	height: auto;
-	padding: 6px 10px 6px 18px;
+	padding: 6px 16px;
 	gap: 10px;
 	box-shadow: 0 8px 24px rgba(0, 0, 0, 0.28);
 }

@@ -168,6 +168,7 @@ test.describe('library calendar', { tag: '@local' }, () => {
     const nowMonth = await cal.getAttribute('data-now');
     const today = await cal.getAttribute('data-today');
     await expect(cal).toHaveAttribute('data-month', nowMonth);
+    await expect(cal).toHaveAttribute('data-max-month', nowMonth);
     // The month controls sit on the toolbar, not in the grid.
     await expect(nav).toHaveCount(1);
     await expect(cal.locator('.abh-log-cal-nav')).toHaveCount(0);
@@ -175,6 +176,46 @@ test.describe('library calendar', { tag: '@local' }, () => {
     await expect(nav.locator('.abh-log-cal-next')).toHaveClass(/is-disabled/);
     await expect(cal.locator(`.abh-log-cal-day[data-date="${today}"]`)).toHaveClass(/is-today/);
     await expect(nav.locator('.abh-log-cal-today')).toHaveClass(/is-current/);
+  });
+
+  test('a scheduled future month stays reachable from Today', async ({ page }) => {
+    await signIn(page, MEMBER);
+    const probe = await openCalendar(page);
+    const nowMonth = await probe.getAttribute('data-now');
+    const nextMonth = shiftMonth(nowMonth, 1);
+    const nextYear = nextMonth.slice(0, 4);
+    const seed = wp('library-seed', {
+      ABH_TEST_LOGIN: MEMBER,
+      ABH_ROWS: '1',
+      ABH_WATCHED: '1',
+      ABH_WATCHED_AT: `${nextMonth}-12`,
+      ABH_FORMAT: 'Theatrical',
+    });
+    if (seed.error) {
+      throw new Error(seed.error);
+    }
+    const title = ((seed.rows && seed.rows[0] && seed.rows[0].title) || '').trim();
+    expect(title).toBeTruthy();
+
+    // The Calendar tab always opens this month, so the film has to be a Next
+    // click away rather than waiting on a typed month in the URL.
+    await page.goto(`/library/?view=viewings&month=${nowMonth}`);
+    const cal = page.locator('.abh-log-calendar');
+    const nav = calNav(page);
+    await expect(cal).toBeVisible();
+    await expect(cal).toHaveAttribute('data-month', nowMonth);
+    await expect(cal).toHaveAttribute('data-max-month', nextMonth);
+    await expect(nav.locator('.abh-log-cal-next')).not.toHaveClass(/is-disabled/);
+    await expect(nav.locator(`#abh-log-cal-year option[value="${nextYear}"]`)).toHaveCount(1);
+
+    await activate(nav.locator('.abh-log-cal-next'));
+    await expect(cal).toHaveAttribute('data-month', nextMonth);
+    await expect(nav.locator('.abh-log-cal-month-full')).toHaveText(monthName(nextMonth));
+    await expect(nav.locator('.abh-log-cal-next')).toHaveClass(/is-disabled/);
+    const cell = cal.locator(`.abh-log-cal-day[data-date="${nextMonth}-12"]`);
+    await expect(cell).toHaveClass(/is-filled/);
+    await expect(cell.locator('.abh-log-cal-item')).toContainText(title);
+    await expect(cell.locator('.abh-log-cal-item')).toHaveClass(/is-scheduled/);
   });
 
   test('rapid month clicks stay in the client and Today snaps back', async ({ page }) => {

@@ -36,7 +36,7 @@ function abh_header_nextup_dock_markup() {
 		}
 	}
 	$label = __( 'Next Up', 'abh' );
-	$html  = '<div id="abh-nextup-dock" data-slots="' . esc_attr( (string) $limit ) . '"' . ( $filled < 1 ? ' class="is-empty"' : '' ) . '>';
+	$html  = '<div id="abh-nextup-dock" data-slots="' . esc_attr( (string) $limit ) . '" data-count="' . esc_attr( (string) $filled ) . '"' . ( $filled < 1 ? ' class="is-empty"' : '' ) . '>';
 	$html .= '<button type="button" class="abh-nextup-dock-open" data-abh-open-nextup="1" aria-label="' . esc_attr( $label ) . '">';
 	$html .= '<span class="abh-nextup-dock-posters" aria-hidden="true">' . $slots . '</span>';
 	$html .= '</button></div>';
@@ -475,19 +475,28 @@ function abh_home_picks_omit( $items, $cursor, $movie_id = 0, $tmdb = '', $owned
 		list( $post, $item_tmdb ) = abh_home_picks_ids( $item );
 		$explicit = ( $movie_id > 0 && $post === $movie_id )
 			|| ( $tmdb !== '' && $item_tmdb !== '' && $item_tmdb === $tmdb );
-		$owned_hit = false;
+		$owned_hit  = false;
+		$queued_hit = false;
 		if ( is_array( $owned ) ) {
 			if ( $post > 0 && ! empty( $owned['posts'][ $post ] ) ) {
 				$owned_hit = true;
 			} elseif ( $item_tmdb !== '' && ! empty( $owned['tmdbs'][ $item_tmdb ] ) ) {
 				$owned_hit = true;
 			}
+			if ( $post > 0 && ! empty( $owned['queued_posts'][ $post ] ) ) {
+				$queued_hit = true;
+			} elseif ( $item_tmdb !== '' && ! empty( $owned['queued_tmdbs'][ $item_tmdb ] ) ) {
+				$queued_hit = true;
+			}
 		}
 		$hidden_hit = is_array( $hidden ) && $post > 0 && isset( $hidden[ $post ] );
 		$rejected   = ( $post > 0 && function_exists( 'abh_picks_is_rejected' ) && abh_picks_is_rejected( $post ) )
 			|| ( $item_tmdb !== '' && function_exists( 'abh_picks_is_rejected_tmdb' ) && abh_picks_is_rejected_tmdb( $item_tmdb ) );
 		$library_hit = $owned_hit || $hidden_hit || $rejected;
-		$drop        = $explicit || ( $library_hit && ( ! $keep_history || $i >= $cursor ) );
+		// Next Up and Picks are exclusive: a queued tape never stays as a
+		// passed Pick, even behind the cursor. Other library films can remain
+		// in history so Previous still walks tapes the member already saw.
+		$drop        = $explicit || $queued_hit || ( $library_hit && ( ! $keep_history || $i >= $cursor ) );
 		if ( $drop ) {
 			if ( $i < $cursor ) {
 				$before++;
@@ -670,7 +679,9 @@ function abh_shelf_picks_item_from_library_row( $row ) {
 			'url'           => $link,
 			'permalink'     => $link,
 		),
-		$have
+		$have,
+		true,
+		true
 	);
 	return $item ? abh_shelf_attach_reason( $item ) : null;
 }
@@ -1102,6 +1113,9 @@ function abh_shelf_picks_items( $fresh = false, $want = 0 ) {
 					list( $pin, $tmdb ) = abh_home_picks_ids( $out['items'][ $out['cursor'] ] );
 				}
 				$cursor = abh_home_picks_index( $mixed, $out['cursor'], $pin, $tmdb );
+				$out    = abh_home_picks_omit( $mixed, $cursor, 0, '', $owned, $hidden, true );
+				$mixed  = $out['items'];
+				$cursor = abh_home_picks_index( $mixed, $out['cursor'], $pin, $tmdb );
 				$cursor = abh_home_picks_cursor_open( count( $mixed ), $cursor );
 				abh_home_picks_write( $user_id, $mixed, $cursor );
 				return abh_home_picks_read( $user_id );
@@ -1172,7 +1186,7 @@ function abh_shelf_picks_items( $fresh = false, $want = 0 ) {
 	return $items;
 }
 
-function abh_shelf_pick_try_payload( $item, &$have, $with_reason = true ) {
+function abh_shelf_pick_try_payload( $item, &$have, $with_reason = true, $allow_owned = false ) {
 	if ( ! is_array( $item ) || abh_home_picks_is_slot( $item ) ) {
 		return null;
 	}
@@ -1186,11 +1200,30 @@ function abh_shelf_pick_try_payload( $item, &$have, $with_reason = true ) {
 		return null;
 	}
 	$tmdb = isset( $item['tmdb'] ) ? (string) $item['tmdb'] : '';
+	if ( function_exists( 'abh_normalize_tmdb_id' ) ) {
+		$tmdb = (string) abh_normalize_tmdb_id( $tmdb );
+	} else {
+		$tmdb = preg_replace( '/[^0-9]/', '', $tmdb );
+	}
 	if ( $tmdb === '' && $post_id > 0 && function_exists( 'abh_taste_movie_tmdb' ) ) {
 		$tmdb = (string) abh_taste_movie_tmdb( $post_id );
 	}
 	if ( $tmdb !== '' && isset( $have[ 'tmdb:' . $tmdb ] ) ) {
 		return null;
+	}
+	if ( ! $allow_owned && is_user_logged_in() && function_exists( 'abh_taste_library_owned' ) ) {
+		static $owned_by_user = array();
+		$uid = get_current_user_id();
+		if ( $uid > 0 && ! isset( $owned_by_user[ $uid ] ) ) {
+			$owned_by_user[ $uid ] = abh_taste_library_owned( $uid );
+		}
+		$owned = ( $uid > 0 && isset( $owned_by_user[ $uid ] ) ) ? $owned_by_user[ $uid ] : array();
+		if ( $post_id > 0 && ! empty( $owned['queued_posts'][ $post_id ] ) ) {
+			return null;
+		}
+		if ( $tmdb !== '' && ! empty( $owned['queued_tmdbs'][ $tmdb ] ) ) {
+			return null;
+		}
 	}
 	$film_key = function_exists( 'abh_taste_film_key' ) ? abh_taste_film_key( $item ) : '';
 	if ( $film_key !== '' && isset( $have[ 'film:' . $film_key ] ) ) {
@@ -2477,7 +2510,11 @@ a.abh-shelf-mine-chip:focus{
 .abh-conjure-stack-progress-mark{position:relative;display:flex;align-items:center;justify-content:center;width:30px;height:30px;flex:0 0 30px;color:#F4C15A;}
 .abh-conjure-stack-progress-mark .abh-library-action-svg{display:block;width:28px;height:28px;}
 .abh-conjure-stack-progress-sparks{position:absolute;inset:0;pointer-events:none;overflow:visible;}
-.abh-conjure-stack-progress-count{display:inline-block;min-width:1.2ch;color:#F4C15A;font-size:2rem;font-weight:800;font-variant-numeric:tabular-nums;letter-spacing:-.02em;line-height:1;transform-origin:50% 70%;}
+.abh-conjure-stack-progress-count{display:inline-block;min-width:1.2ch;color:#e2e8f0;font-size:2rem;font-weight:800;font-variant-numeric:tabular-nums;letter-spacing:-.02em;line-height:1;transform-origin:50% 70%;}
+.abh-conjure-stack-progress:hover .abh-conjure-stack-progress-count,
+.abh-conjure-stack-progress:focus-visible .abh-conjure-stack-progress-count,
+.abh-conjure-stack-progress.is-current .abh-conjure-stack-progress-count,
+.abh-conjure-stack-progress-count.is-bump{color:#F4C15A;}
 .abh-conjure-stack-progress-pips{display:flex;align-items:center;justify-content:center;gap:5px;margin:8px 0 0;}
 .abh-conjure-stack-progress-pips[hidden]{display:none!important;}
 .abh-conjure-stack-progress-pip{display:block;width:16px;height:7px;border-radius:999px;background:#2a3d4a;box-shadow:inset 0 0 0 1px rgba(244,193,90,.12);transform-origin:50% 50%;transition:background .22s ease,box-shadow .22s ease,transform .22s ease;}
@@ -2490,9 +2527,9 @@ a.abh-shelf-mine-chip:focus{
 .abh-conjure-stack-progress-cue-mark .abh-library-action-svg{display:block;width:14px;height:14px;}
 .abh-conjure-stack-progress-cue:hover,.abh-conjure-stack-progress-cue:focus-visible{color:#FFE08A;outline:none;}
 .abh-conjure-stack-progress.is-pop .abh-conjure-stack-progress-count,
-.abh-conjure-stack-progress.is-pop .abh-conjure-stack-progress-mark{animation:abh-stack-pop .42s cubic-bezier(.22,1.35,.32,1);}
+.abh-conjure-stack-progress.is-pop .abh-conjure-stack-progress-mark{animation:abh-stack-pop .55s cubic-bezier(.22,1.35,.32,1);}
 .abh-conjure-stack-progress.is-cue .abh-conjure-stack-progress-cue{animation:abh-stack-cue-in .4s ease;}
-@keyframes abh-stack-pop{0%{transform:scale(1);}32%{transform:scale(1.24);}100%{transform:scale(1);}}
+@keyframes abh-stack-pop{0%{transform:scale(1);}30%{transform:scale(1.38);}100%{transform:scale(1);}}
 @keyframes abh-stack-cue-in{from{opacity:0;transform:translateY(5px);}to{opacity:1;transform:none;}}
 @media (max-width:640px){
 	.abh-conjure-stack-progress{margin:4px auto 0;padding:0 8px;}
@@ -2505,6 +2542,7 @@ a.abh-shelf-mine-chip:focus{
 @media (prefers-reduced-motion:reduce){
 	.abh-conjure-stack-progress.is-pop .abh-conjure-stack-progress-count,
 	.abh-conjure-stack-progress.is-pop .abh-conjure-stack-progress-mark,
+	.abh-conjure-stack-progress.is-pop .abh-stack-ring,
 	.abh-conjure-stack-progress.is-cue .abh-conjure-stack-progress-cue{animation:none;}
 	.abh-conjure-stack-progress-pip{transition:none;}
 }
@@ -2567,9 +2605,9 @@ html[data-abh-theme="dark"] .abh-shelf > h2.abh-front-section-label{
   color:#F4C15A!important;
   background:transparent;
 }
-.abh-shelf.is-picks{--abh-vhs-w:240px;--abh-vhs-h:360px;--abh-vhs-d:0px;--abh-picks-top:12px;--abh-picks-btn:48px;--abh-picks-bump-pad:4px;--abh-picks-pair-pull:0px;--abh-picks-side-scale:.75;--abh-picks-side-x:.8;--abh-picks-far-scale:.58;--abh-picks-far-x:1.26;}
+.abh-shelf.is-picks{--abh-vhs-w:240px;--abh-vhs-h:360px;--abh-vhs-d:0px;--abh-picks-top:12px;--abh-picks-btn:48px;--abh-picks-bump-pad:10px;--abh-picks-bump-pad-x:14px;--abh-picks-pair-pull:0px;--abh-picks-side-scale:.75;--abh-picks-side-x:.8;--abh-picks-far-scale:.58;--abh-picks-far-x:1.26;}
 :is(.home, .abh-picks-page) main .abh-shelf.is-home.is-picks,
-#abh-picks-modal .abh-shelf.is-home.is-picks{--abh-vhs-w:268px;--abh-vhs-h:402px;--abh-picks-top:12px;--abh-picks-btn:48px;--abh-picks-btn-gap:2px;--abh-picks-bump-pad-x:7px;--abh-picks-bump-pad:4px;--abh-picks-bump-w:calc(var(--abh-picks-btn) * 4 + var(--abh-picks-btn-gap) * 3 + var(--abh-picks-bump-pad-x) * 2);}
+#abh-picks-modal .abh-shelf.is-home.is-picks{--abh-vhs-w:268px;--abh-vhs-h:402px;--abh-picks-top:12px;--abh-picks-btn:48px;--abh-picks-btn-gap:2px;--abh-picks-bump-pad-x:14px;--abh-picks-bump-pad:10px;--abh-picks-bump-w:calc(var(--abh-picks-btn) * 4 + var(--abh-picks-btn-gap) * 3 + var(--abh-picks-bump-pad-x) * 2);}
 #primary .abh-shelf.is-home.is-picks > .abh-library-loop-head{margin-bottom:0;}
 .abh-shelf.is-picks .abh-shelf-stage,.abh-shelf.is-picks .abh-shelf-row,.abh-shelf.is-picks .abh-shelf-pick,.abh-shelf.is-picks .abh-shelf-box{perspective:none;transform-style:flat;}
 .abh-shelf-pick{position:relative;display:flex;flex-direction:column;align-items:center;flex:0 0 var(--abh-vhs-w);width:var(--abh-vhs-w);height:auto!important;min-width:0;z-index:1;padding:0;overflow:visible!important;}
@@ -3064,7 +3102,7 @@ html[data-abh-theme="dark"] .abh-shelf > h2.abh-front-section-label{
 	width:max-content;
 	margin-left:auto;
 	margin-right:auto;
-	padding:0 var(--abh-picks-bump-pad-x,6px) 0;
+	padding:2px var(--abh-picks-bump-pad-x,14px) 0;
 	border:0!important;
 	outline:0!important;
 	background:transparent;
@@ -3949,12 +3987,26 @@ CSS;
     });
     return skip;
   }
+  function picksQueuedSkipSet(shelf) {
+    var skip = {};
+    (shelf.getAttribute("data-picks-skip-queued") || "").split(",").forEach(function (id) {
+      id = String(id || "").replace(/\D/g, "");
+      if (id) skip["t:" + id] = 1;
+    });
+    return skip;
+  }
   function pickIsSkipped(shelf, el) {
     if (!shelf || !el) return false;
     var skip = picksSkipSet(shelf);
     var id = String(el.getAttribute("data-movie-id") || "").trim();
     var tmdb = String(el.getAttribute("data-tmdb") || "").replace(/\D/g, "");
     return !!(id && skip["p:" + id]) || !!(tmdb && skip["t:" + tmdb]);
+  }
+  function pickIsQueuedSkip(shelf, el) {
+    if (!shelf || !el) return false;
+    var skip = picksQueuedSkipSet(shelf);
+    var tmdb = String(el.getAttribute("data-tmdb") || "").replace(/\D/g, "");
+    return !!(tmdb && skip["t:" + tmdb]);
   }
   function paintPickJournaled(pick, kind) {
     if (!pick) return;
@@ -3989,13 +4041,15 @@ CSS;
   function pruneJournaledPicks(shelf) {
     if (!shelf) return false;
     var skip = picksSkipSet(shelf);
-    if (!Object.keys(skip).length) return false;
+    var queuedSkip = picksQueuedSkipSet(shelf);
+    if (!Object.keys(skip).length && !Object.keys(queuedSkip).length) return false;
     var picks = pickTiles(shelf);
     var at = picksSnapCursor(shelf);
     var removed = false;
     picks.forEach(function (el, i) {
-      if (!pickIsSkipped(shelf, el)) return;
-      if (i < at) return;
+      var queued = pickIsQueuedSkip(shelf, el);
+      if (!queued && !pickIsSkipped(shelf, el)) return;
+      if (!queued && i < at) return;
       if (el.parentNode) el.parentNode.removeChild(el);
       removed = true;
     });
@@ -4027,6 +4081,34 @@ CSS;
       }
     }
   }
+  function skipRememberQueued(shelf, tmdb) {
+    tmdb = String(tmdb || "").replace(/\D/g, "");
+    if (!shelf || !tmdb) return;
+    var queued = (shelf.getAttribute("data-picks-skip-queued") || "").split(",").map(function (s) { return s.replace(/\D/g, ""); }).filter(Boolean);
+    if (queued.indexOf(tmdb) < 0) {
+      queued.push(tmdb);
+      shelf.setAttribute("data-picks-skip-queued", queued.join(","));
+    }
+  }
+  window.abhPicksDropQueued = function (movieId, tmdb) {
+    movieId = String(movieId || "").replace(/\D/g, "");
+    tmdb = String(tmdb || "").replace(/\D/g, "");
+    if ((!movieId || movieId === "0") && !tmdb) return;
+    document.querySelectorAll(".abh-shelf.is-picks").forEach(function (shelf) {
+      skipRememberQueued(shelf, tmdb);
+      var picks = pickTiles(shelf);
+      var dropped = false;
+      picks.forEach(function (el) {
+        var id = String(el.getAttribute("data-movie-id") || "").replace(/\D/g, "");
+        var tm = String(el.getAttribute("data-tmdb") || "").replace(/\D/g, "");
+        if ((movieId && movieId !== "0" && id === movieId) || (tmdb && tm === tmdb)) {
+          removePickTile(shelf, el);
+          dropped = true;
+        }
+      });
+      if (dropped) layoutPicks(shelf);
+    });
+  };
   function parkJournaledPick(shelf, pick) {
     if (!shelf || !pick) return false;
     skipRemember(shelf, pick);
@@ -4250,13 +4332,15 @@ CSS;
     var cs = getComputedStyle(rail);
     var borderLeft = parseFloat(cs.borderLeftWidth) || 0;
     var borderTop = parseFloat(cs.borderTopWidth) || 0;
-    var pad = Math.max(2, Math.round(parseFloat(getComputedStyle(shelf).getPropertyValue("--abh-picks-bump-pad")) || 4));
+    var padY = Math.max(2, Math.round(parseFloat(getComputedStyle(shelf).getPropertyValue("--abh-picks-bump-pad")) || 10));
+    var padXParsed = parseFloat(getComputedStyle(shelf).getPropertyValue("--abh-picks-bump-pad-x"));
+    var padX = Math.max(padY, Math.round(Number.isFinite(padXParsed) ? padXParsed : padY));
     var pull = Math.max(0, Math.round(parseFloat(getComputedStyle(shelf).getPropertyValue("--abh-picks-pair-pull")) || 0));
     var btnR = Math.max(6, Math.round(Math.min(first.width, first.height) / 2));
-    var w = Math.max(48, Math.round(last.right - first.left + pad * 2 + pull * 2));
+    var w = Math.max(48, Math.round(last.right - first.left + padX * 2 + pull * 2));
     var top = rr.bottom - 2;
-    var h = Math.max(16, Math.round(last.bottom - top + pad));
-    var left = first.left - pad - pull - rr.left - borderLeft;
+    var h = Math.max(16, Math.round(last.bottom - top + padY));
+    var left = first.left - padX - pull - rr.left - borderLeft;
     bump.style.visibility = "visible";
     bump.style.left = left + "px";
     bump.style.top = (top - rr.top - borderTop) + "px";
@@ -4267,7 +4351,7 @@ CSS;
     bump.setAttribute("width", String(w));
     bump.setAttribute("height", String(h));
     var x0 = 0.5, x1 = w - 0.5, y0 = 0.5, y1 = h - 0.5;
-    var r = Math.min(btnR + pad, Math.max(0, y1 - y0), (x1 - x0) / 2);
+    var r = Math.min(btnR + padX, Math.max(0, y1 - y0), (x1 - x0) / 2);
     var path = bump.querySelector("path");
     if (path) {
       path.setAttribute("d", "M " + x0 + " " + y0 + " V " + (y1 - r) + " A " + r + " " + r + " 0 0 0 " + (x0 + r) + " " + y1 + " H " + (x1 - r) + " A " + r + " " + r + " 0 0 0 " + x1 + " " + (y1 - r) + " V " + y0);
@@ -4696,7 +4780,7 @@ CSS;
     var pool = [];
     var unpassed = [];
     picks.forEach(function (el) {
-      if (pickIsReuse(el) || pickIsSkipped(shelf, el) || isBlocked(el)) return;
+      if (pickIsReuse(el) || pickIsSkipped(shelf, el) || pickIsQueuedSkip(shelf, el) || isBlocked(el)) return;
       var id = parseInt(el.getAttribute("data-movie-id") || "0", 10);
       if (id < 1) return;
       pool.push(el);
@@ -4818,6 +4902,11 @@ CSS;
       });
       if (tmdbs.length) shelf.setAttribute("data-picks-skip-tmdb", tmdbs.join(","));
       else shelf.removeAttribute("data-picks-skip-tmdb");
+      var queued = (shelf.getAttribute("data-picks-skip-queued") || "").split(",").map(function (s) { return s.replace(/\D/g, ""); }).filter(function (id) {
+        return id && id !== tmdb;
+      });
+      if (queued.length) shelf.setAttribute("data-picks-skip-queued", queued.join(","));
+      else shelf.removeAttribute("data-picks-skip-queued");
     }
   }
   /**
@@ -5193,6 +5282,7 @@ CSS;
     function leavePickRow() {
       if (!pick || !pick.parentNode) return;
       paintPickJournaled(pick, kind);
+      if (kind === "queue") skipRememberQueued(shelf, tmdb);
       removePickTile(shelf, pick);
       layoutPicks(shelf);
       writePicksSnap(shelf, true, movieId);
@@ -6680,9 +6770,11 @@ function abh_shelf_boxes_html( $items, $mode = 'queue', $pick_at = null ) {
 					: ( $put_back === 'catalog' ? 'From the <em>catalog</em>' : 'From <em>Someday Stack</em>' ) ) );
 			}
 			if ( $confirm_msg === '' ) {
-				$confirm_msg = $put_back === 'someday' ? 'Return to <em>Someday Stack</em>?'
-					: ( $put_back === 'picks' ? 'Return to <em>Picks</em>?'
-					: ( $put_back === 'catalog' ? 'Add to <em>Someday Stack</em>?' : 'Remove from <em>Next up</em>?' ) );
+				$confirm_msg = $put_back === 'watched' ? 'Remove from <em>Next Up</em>? This movie will stay on <em>Saw it</em>.'
+					: ( $put_back === 'picks' ? 'Remove from <em>Next Up</em>? This movie will return to <em>Picks</em>.'
+					: ( $put_back === 'featured' ? 'Remove from <em>Next Up</em>? This movie will leave your library.'
+					: ( $put_back === 'catalog' ? 'Remove from <em>Next Up</em>? This movie will go to <em>Someday Stack</em>.'
+					: 'Remove from <em>Next Up</em>? This movie will return to <em>Someday Stack</em>.' ) ) );
 			}
 			$origin_plain  = wp_strip_all_tags( $origin_label );
 			$confirm_plain = wp_strip_all_tags( $confirm_msg );
@@ -6959,11 +7051,21 @@ function abh_shelf_markup( $context = 'page' ) {
 					$tmdbs[] = (string) $tmdb;
 				}
 			}
+			$queued_tmdbs = array();
+			foreach ( isset( $owned['queued_tmdbs'] ) ? (array) $owned['queued_tmdbs'] : array() as $tmdb ) {
+				$tmdb = function_exists( 'abh_normalize_tmdb_id' ) ? abh_normalize_tmdb_id( $tmdb ) : preg_replace( '/[^0-9]/', '', (string) $tmdb );
+				if ( $tmdb !== '' ) {
+					$queued_tmdbs[] = (string) $tmdb;
+				}
+			}
 			if ( $posts ) {
 				$sort_attr .= ' data-picks-skip="' . esc_attr( implode( ',', $posts ) ) . '"';
 			}
 			if ( $tmdbs ) {
 				$sort_attr .= ' data-picks-skip-tmdb="' . esc_attr( implode( ',', $tmdbs ) ) . '"';
+			}
+			if ( $queued_tmdbs ) {
+				$sort_attr .= ' data-picks-skip-queued="' . esc_attr( implode( ',', $queued_tmdbs ) ) . '"';
 			}
 		}
 	}
@@ -7097,9 +7199,9 @@ add_action(
 		echo '#abh-nextup-modal .abh-shelf.is-modal .abh-nextup-mine{position:relative;z-index:5;max-width:100%;}';
 		echo '#abh-nextup-modal .abh-shelf.is-modal .abh-taste-trailer,#abh-nextup-modal .abh-shelf.is-modal .abh-taste-listing-cue{display:none!important;}';
 		echo '#abh-nextup-modal .abh-shelf.is-modal .abh-nextup-frame-bump{display:none!important;}';
-		echo '#abh-nextup-modal .abh-nextup-info .abh-nextup-putback{display:flex!important;position:relative;left:auto;bottom:auto;z-index:30;width:100%;max-width:100%;margin-top:auto;padding:8px 0 0;border-radius:0;background:none;box-shadow:none;-webkit-backdrop-filter:none;backdrop-filter:none;transform:none;isolation:isolate;pointer-events:auto;justify-content:flex-end;gap:0;overflow:visible;}';
-		echo '#abh-nextup-modal .abh-nextup-putback .abh-nextup-return{appearance:none;-webkit-appearance:none;display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box;min-width:0;min-height:0;margin:0;padding:0;border:0;border-radius:0;background:transparent;color:#8a9aa6;font:inherit;font-size:.68rem;font-weight:600;line-height:1.2;letter-spacing:.02em;text-align:right;text-decoration:none;cursor:pointer;box-shadow:none;transition:color .15s ease;}';
-		echo '#abh-nextup-modal .abh-nextup-putback .abh-nextup-return:hover,#abh-nextup-modal .abh-nextup-putback .abh-nextup-return:focus-visible{background:transparent;border:0;color:#F4C15A;transform:none;outline:none;text-decoration:underline;text-underline-offset:2px;}';
+		echo '#abh-nextup-modal .abh-nextup-info .abh-nextup-putback{display:flex!important;position:relative;left:auto;bottom:auto;z-index:30;width:100%;max-width:100%;margin-top:auto;padding:8px 0 0;border-radius:0;background:none;box-shadow:none;-webkit-backdrop-filter:none;backdrop-filter:none;transform:none;isolation:isolate;pointer-events:auto;justify-content:center;gap:0;overflow:visible;}';
+		echo '#abh-nextup-modal .abh-nextup-putback .abh-nextup-return{appearance:none;-webkit-appearance:none;display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box;min-width:0;min-height:0;margin:0;padding:0;border:0;border-radius:0;background:transparent;color:#eef4f8;font:inherit;font-size:.82rem;font-weight:700;line-height:1.2;letter-spacing:.03em;text-align:center;text-decoration:underline;text-underline-offset:3px;cursor:pointer;box-shadow:none;transition:color .15s ease;}';
+		echo '#abh-nextup-modal .abh-nextup-putback .abh-nextup-return:hover,#abh-nextup-modal .abh-nextup-putback .abh-nextup-return:focus-visible{background:transparent;border:0;color:#F4C15A;transform:none;outline:none;text-decoration:underline;text-underline-offset:3px;}';
 		echo '#abh-nextup-modal .abh-nextup-putback .abh-nextup-return:disabled{opacity:.55;cursor:wait;pointer-events:none;}';
 		echo '#abh-nextup-modal .abh-shelf.is-modal .abh-shelf-case{z-index:1;}';
 		echo '#abh-nextup-modal .abh-shelf.is-modal .abh-shelf-caption,#abh-nextup-modal .abh-shelf.is-modal .abh-shelf-box:hover .abh-shelf-caption,#abh-nextup-modal .abh-shelf.is-modal .abh-shelf-box:focus .abh-shelf-caption,#abh-nextup-modal .abh-shelf.is-modal .abh-shelf-box.is-shelf-peek .abh-shelf-caption{display:flex!important;flex-direction:row;flex-wrap:wrap;justify-content:center;align-items:baseline;gap:0 .4em;position:static;left:auto;right:auto;bottom:auto;margin:0;padding:0;width:100%;background:none;box-shadow:none;transform:none;opacity:1;visibility:visible;pointer-events:none;}';
@@ -7164,10 +7266,13 @@ add_action(
 		echo '#abh-nextup-dock:hover,#abh-nextup-dock:focus-within{z-index:30;}';
 		echo '#abh-nextup-dock .abh-nextup-dock-open{appearance:none;-webkit-appearance:none;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:0;margin:0;padding:0;border:0;border-radius:0;background:transparent;box-shadow:none;color:#141c22;font:inherit;cursor:pointer;position:relative;overflow:visible;outline:none;}';
 		echo '#abh-nextup-dock .abh-nextup-dock-open:hover,#abh-nextup-dock .abh-nextup-dock-open:focus,#abh-nextup-dock .abh-nextup-dock-open:focus-visible{outline:none;}';
-		echo '#abh-nextup-dock .abh-nextup-dock-posters{display:flex;align-items:center;gap:3px;border-radius:4px;}';
+		echo '#abh-nextup-dock .abh-nextup-dock-posters{display:flex;align-items:center;gap:3px;border-radius:4px;overflow:visible;}';
 		echo '#abh-nextup-dock .abh-nextup-dock-open:hover .abh-nextup-dock-posters,#abh-nextup-dock .abh-nextup-dock-open:focus-visible .abh-nextup-dock-posters{outline:2px solid #F4C15A;outline-offset:3px;}';
-		echo '#abh-nextup-dock .abh-nextup-dock-posters img,#abh-nextup-dock .abh-nextup-dock-slot{display:block;width:26px;height:39px;margin:0;object-fit:cover;object-position:center;border:1px solid rgba(244,193,90,.55);border-radius:3px;box-shadow:0 1px 3px rgba(0,0,0,.35);background:#0c161c;box-sizing:border-box;flex:0 0 26px;min-width:26px;max-width:26px;}';
+		echo '#abh-nextup-dock .abh-nextup-dock-posters img,#abh-nextup-dock .abh-nextup-dock-slot{display:block;width:26px;height:39px;margin:0;object-fit:cover;object-position:center;border:1px solid rgba(244,193,90,.55);border-radius:3px;box-shadow:0 1px 3px rgba(0,0,0,.35);background:#0c161c;box-sizing:border-box;flex:0 0 26px;min-width:26px;max-width:26px;transform-origin:center center;}';
 		echo '#abh-nextup-dock.is-empty .abh-nextup-dock-posters{opacity:.9;}';
+		echo '#abh-nextup-dock.is-pop .abh-nextup-dock-posters img.is-pulse{position:relative;z-index:2;animation:abh-nextup-card-pulse .6s cubic-bezier(.22,1.35,.32,1);}';
+		echo '@keyframes abh-nextup-card-pulse{0%{transform:scale(1);filter:drop-shadow(0 0 0 transparent);border-color:rgba(244,193,90,.55)}32%{transform:scale(1.18);filter:drop-shadow(0 0 10px rgba(244,193,90,.9));border-color:#F4C15A}100%{transform:scale(1);filter:drop-shadow(0 0 0 transparent);border-color:rgba(244,193,90,.55)}}';
+		echo '@media (prefers-reduced-motion:reduce){#abh-nextup-dock.is-pop .abh-nextup-dock-posters img.is-pulse{animation:none;}}';
 		echo '@media screen and (max-width:720px){';
 		echo '#abh-nextup-modal{padding:0;align-items:stretch;overflow:hidden;background:#13202a;}';
 		echo '#abh-nextup-modal .abh-nextup-modal-frame{width:100%;max-width:100%;height:100dvh;max-height:100dvh;overflow:visible;margin:0;}';
@@ -7197,7 +7302,7 @@ add_action(
 		echo '#abh-nextup-modal .abh-shelf.is-modal .abh-shelf-name{font-size:1rem;}';
 		echo '#abh-nextup-modal .abh-shelf.is-modal .abh-shelf-year{font-size:.78rem;}';
 		echo '#abh-nextup-modal .abh-nextup-info .abh-nextup-putback{margin-top:auto;padding-top:10px;}';
-		echo '#abh-nextup-modal .abh-nextup-putback .abh-nextup-return{min-height:32px;padding:4px 2px;font-size:.78rem;}';
+		echo '#abh-nextup-modal .abh-nextup-putback .abh-nextup-return{min-height:32px;padding:4px 2px;font-size:.85rem;}';
 		echo '#abh-nextup-modal .abh-nextup-modal-close{width:44px;height:44px;top:8px;right:8px;}';
 		echo '#abh-nextup-dock .abh-nextup-dock-open{touch-action:manipulation;min-width:44px;min-height:44px;justify-content:center;}';
 		echo '#abh-nextup-dock .abh-nextup-dock-posters{gap:2px;}';
@@ -7237,7 +7342,7 @@ add_action(
 		echo 'var nuSyncT=null;modal.addEventListener("scroll",function(e){if(e.target&&e.target.classList&&e.target.classList.contains("abh-shelf-row")){clearTimeout(nuSyncT);nuSyncT=setTimeout(updateCount,80);}},true);';
 		echo 'window.abhOpenNextUpModal=open;';
 		echo 'var nuCard=modal.querySelector(".abh-nextup-modal-card");var nuSy=null,nuSt=0,nuSx=0,nuStx=0;if(nuCard){nuCard.addEventListener("touchstart",function(e){if(window.innerWidth>720||nuCard.scrollTop>0||e.touches.length!==1){nuSy=null;return;}nuSy=e.touches[0].clientY;nuSt=nuSy;nuSx=e.touches[0].clientX;nuStx=nuSx;},{passive:true});nuCard.addEventListener("touchmove",function(e){if(nuSy!==null){nuSt=e.touches[0].clientY;nuStx=e.touches[0].clientX;}},{passive:true});nuCard.addEventListener("touchend",function(){if(nuSy===null)return;var d=nuSt-nuSy;var dx=Math.abs(nuStx-nuSx);nuSy=null;if(d>90&&dx<d/2)close();},{passive:true});}';
-		echo 'window.abhPaintNextUpDock=function(){var dock=document.getElementById("abh-nextup-dock");if(!dock)return;var box=dock.querySelector(".abh-nextup-dock-posters");if(!box)return;var limit=parseInt(dock.getAttribute("data-slots")||"4",10)||4;var posters=[];modal.querySelectorAll(".abh-shelf-box").forEach(function(tape){var img=tape.querySelector(".abh-shelf-cover-frame img");var src=img&&(img.getAttribute("src")||"");if(src)posters.push(src);});box.innerHTML="";var i,n=Math.min(posters.length,limit);for(i=0;i<limit;i++){if(i<n){var pic=document.createElement("img");pic.src=posters[i];pic.alt="";pic.width=31;pic.height=46;box.appendChild(pic);}else{var slot=document.createElement("span");slot.className="abh-nextup-dock-slot is-empty";box.appendChild(slot);}}dock.classList.toggle("is-empty",n<1);};';
+		echo 'window.abhPaintNextUpDock=function(){var dock=document.getElementById("abh-nextup-dock");if(!dock)return;var box=dock.querySelector(".abh-nextup-dock-posters");if(!box)return;var limit=parseInt(dock.getAttribute("data-slots")||"4",10)||4;var old=[];box.querySelectorAll("img").forEach(function(img){old.push(img.getAttribute("src")||"");});var prev=parseInt(dock.getAttribute("data-count")||String(old.length),10);if(isNaN(prev))prev=old.length;var posters=[];modal.querySelectorAll(".abh-shelf-box").forEach(function(tape){var img=tape.querySelector(".abh-shelf-cover-frame img");var src=img&&(img.getAttribute("src")||"");if(src)posters.push(src);});var i,n=Math.min(posters.length,limit),added=[];for(i=0;i<n;i++){if(old.indexOf(posters[i])<0)added.push(i);}if(n>prev&&!added.length)added.push(Math.max(0,n-1));var pulse=n>prev||added.length>0;box.innerHTML="";for(i=0;i<limit;i++){if(i<n){var pic=document.createElement("img");pic.src=posters[i];pic.alt="";pic.width=31;pic.height=46;if(pulse&&added.indexOf(i)>=0)pic.className="is-pulse";box.appendChild(pic);}else{var slot=document.createElement("span");slot.className="abh-nextup-dock-slot is-empty";box.appendChild(slot);}}dock.setAttribute("data-count",String(n));dock.classList.toggle("is-empty",n<1);if(!pulse)return;if(window.matchMedia&&window.matchMedia("(prefers-reduced-motion: reduce)").matches)return;dock.classList.remove("is-pop");void dock.offsetWidth;dock.classList.add("is-pop");setTimeout(function(){if(dock)dock.classList.remove("is-pop");},620);};';
 		echo 'function stampJournalWatch(a){if(!a||!a.getAttribute)return;var href=a.getAttribute("href")||"";if(!href||href==="#")return;try{var u=new URL(a.href,window.location.origin);if(u.searchParams.get("journal"))return;u.searchParams.set("journal","watch");a.setAttribute("href",u.pathname+u.search+u.hash);}catch(err){}}';
 		echo 'modal.addEventListener("pointerdown",function(e){var a=e.target.closest("a.abh-shelf-cover-link");if(a&&modal.contains(a))stampJournalWatch(a);},true);';
 		echo 'modal.addEventListener("click",function(e){var info=e.target.closest(".abh-nextup-info");if(!info||!modal.contains(info)||e.defaultPrevented)return;if(e.target.closest("a,button,input,select,textarea,label"))return;var box=info.closest(".abh-shelf-box");var a=box&&box.querySelector("a.abh-shelf-cover-link");if(!a)return;stampJournalWatch(a);a.click();});';

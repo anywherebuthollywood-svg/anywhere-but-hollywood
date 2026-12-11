@@ -890,6 +890,17 @@ test.describe('taste', () => {
     expect(facts.seeds).toEqual(facts.loves.slice().sort((a, b) => a - b).slice(0, 6));
     expect(facts.seeds_again).toEqual(facts.seeds);
   });
+
+  test('a sci-fi stranger is not Because you saved a country drama', () => {
+    const facts = wp('false-reason');
+    expect(facts.error).toBeUndefined();
+    expect(facts.ok).toBe(true);
+    expect(facts.genre_clash).toBe(true);
+    expect(facts.pair_relates).toBe(false);
+    expect(facts.loosely_relates).toBe(false);
+    expect(facts.seed).toBe(0);
+    expect(facts.reason).toBe('');
+  });
 });
 
 test.describe('taste hub score', () => {

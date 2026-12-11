@@ -18,7 +18,10 @@ function inplaceNoteRow(sheet) {
 
 async function startJournalWatch(page) {
   const journal = journalSheet(page);
-  await journal.locator('.movie-page-hero-journal-add-watch').click();
+  // Saw it on a movie page opens this same form; reuse it if it is already up.
+  if ((await inplaceWatchRow(journal).count()) === 0) {
+    await journal.locator('.movie-page-hero-journal-add-watch').click();
+  }
   await expect(journal.locator('.movie-page-hero-journal-editor')).toBeHidden();
   await expect(inplaceWatchRow(journal)).toBeVisible();
   await expect(journal.locator('.abh-library-inplace-save')).toBeVisible();

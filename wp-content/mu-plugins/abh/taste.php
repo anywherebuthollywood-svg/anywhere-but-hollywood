@@ -43,8 +43,9 @@ define( 'ABH_TASTE_CACHE_TTL', 12 * HOUR_IN_SECONDS );
 // what it would send, so a row cached before the change is never served in the
 // old shape. 142: Netflix ACE mill romances and 20th Television Animation
 // shorts are not Picks. 143: two generic genres (Drama + Romance) are not a
-// neighbour, and a teen picture is not a neighbour of an erotic one.
-define( 'ABH_TASTE_CACHE_VERSION', 143 );
+// neighbour, and a teen picture is not a neighbour of an erotic one. 144: a
+// pick may not wear "Because you saved X" unless X is actually a neighbour.
+define( 'ABH_TASTE_CACHE_VERSION', 144 );
 // The pool is the whole catalog, so this ceiling is a guard against a runaway
 // query rather than a sampling strategy: it truncates nothing at 473 films.
 define( 'ABH_TASTE_MAX_POOL', 1200 );
@@ -301,7 +302,7 @@ function abh_taste_library_rows( $user_id ) {
 			// The rating column is still in the table and still holds what
 			// members scored before the site dropped stars; the ranking no
 			// longer reads it. Loving a film is a flag now.
-			"SELECT id, tmdb_id, movie_post_id, loved, notes, watched FROM {$table} WHERE user_id = %d",
+			"SELECT id, tmdb_id, movie_post_id, loved, notes, watched, queued FROM {$table} WHERE user_id = %d",
 			$user_id
 		),
 		ARRAY_A
@@ -1207,8 +1208,10 @@ function abh_taste_undo_clear( $user_id ) {
 }
 
 function abh_taste_library_owned( $user_id ) {
-	$posts = array();
-	$tmdbs = array();
+	$posts         = array();
+	$tmdbs         = array();
+	$queued_posts  = array();
+	$queued_tmdbs  = array();
 	foreach ( abh_taste_library_rows( $user_id ) as $row ) {
 		$post = isset( $row['movie_post_id'] ) ? (int) $row['movie_post_id'] : 0;
 		$tmdb = isset( $row['tmdb_id'] ) ? (string) $row['tmdb_id'] : '';
@@ -1226,10 +1229,20 @@ function abh_taste_library_owned( $user_id ) {
 		if ( $tmdb !== '' ) {
 			$tmdbs[ $tmdb ] = $tmdb;
 		}
+		if ( ! empty( $row['queued'] ) ) {
+			if ( $post > 0 ) {
+				$queued_posts[ $post ] = $post;
+			}
+			if ( $tmdb !== '' ) {
+				$queued_tmdbs[ $tmdb ] = $tmdb;
+			}
+		}
 	}
 	return array(
-		'posts' => $posts,
-		'tmdbs' => $tmdbs,
+		'posts'        => $posts,
+		'tmdbs'        => $tmdbs,
+		'queued_posts' => $queued_posts,
+		'queued_tmdbs' => $queued_tmdbs,
 	);
 }
 
@@ -3043,6 +3056,13 @@ function abh_taste_reason_seed_pool( $profile ) {
 	return array_values( $ids );
 }
 
+/**
+ * Name a seed only when the catalog agrees the pair is a neighbour.
+ *
+ * "Because you saved Tender Mercies" is a claim about taste. A sci-fi B-picture
+ * that shares a generic Romance tag and the United States is not that film's
+ * neighbour, and it does not get the sentence as a last resort.
+ */
 function abh_taste_with_seed_reason( $item, $profile, $avoid = array() ) {
 	if ( ! is_array( $item ) || empty( $item['id'] ) ) {
 		return $item;
@@ -3130,15 +3150,6 @@ function abh_taste_with_seed_reason( $item, $profile, $avoid = array() ) {
 	}
 	if ( $seed < 1 ) {
 		list( $seed, $best ) = $pick( true, 'loose' );
-	}
-	if ( $seed < 1 ) {
-		list( $seed, $best ) = $pick( false, 'any' );
-	}
-	if ( $seed < 1 ) {
-		list( $seed, $best ) = $pick( true, 'any' );
-	}
-	if ( $seed < 1 ) {
-		$seed = (int) $ids[0];
 	}
 	if ( $seed < 1 ) {
 		return $item;
@@ -4524,6 +4535,12 @@ function abh_taste_ensure_american_indie( $items, $visible = 6, $want = 2, $prof
 			$id = abh_taste_payload_id( $extra );
 			if ( $id < 1 || isset( $have[ $id ] ) ) {
 				continue;
+			}
+			if ( $profile ) {
+				$extra = abh_taste_with_seed_reason( $extra, $profile );
+				if ( abh_taste_item_seed( $extra ) < 1 ) {
+					continue;
+				}
 			}
 			$items[]     = $extra;
 			$have[ $id ] = true;
@@ -7591,7 +7608,7 @@ add_action(
 #abh-picks-photo-lightbox .abh-lightbox-next:focus-visible{background:#F4C15A!important;color:#1a2a35!important;transform:translateY(-50%);outline:none;}
 #abh-picks-modal .abh-picks-modal-stage{flex:1 1 auto;min-height:0;display:flex;flex-direction:column;justify-content:center;overflow:visible;}
 #abh-picks-modal .abh-taste{margin:0;width:100%;}
-#abh-picks-modal .abh-shelf.is-picks{--abh-vhs-w:268px;--abh-vhs-h:402px;--abh-picks-top:12px;--abh-picks-btn:52px;--abh-picks-btn-gap:6px;--abh-picks-bump-pad-x:6px;--abh-picks-bump-pad:4px;width:100%;margin:0;padding:0;background:none;}
+#abh-picks-modal .abh-shelf.is-picks{--abh-vhs-w:268px;--abh-vhs-h:402px;--abh-picks-top:12px;--abh-picks-btn:52px;--abh-picks-btn-gap:6px;--abh-picks-bump-pad-x:14px;--abh-picks-bump-pad:10px;width:100%;margin:0;padding:0;background:none;}
 #abh-picks-modal .abh-shelf.is-picks > .abh-library-loop-head{width:calc(100% + 24px);max-width:none;margin:0 -12px;padding:0 52px 14px 14px;box-sizing:border-box;background:transparent;position:relative;z-index:2;}
 #abh-picks-modal .abh-shelf.is-picks > .abh-library-loop-head .abh-library-loop-nav{max-width:100%;}
 @media (max-width:720px){#abh-picks-modal .abh-shelf.is-picks > .abh-library-loop-head{width:100%;margin-left:0;margin-right:0;padding-left:0;padding-right:40px;}}
@@ -7664,7 +7681,7 @@ body.abh-picks-modal-open .navigation-outer-wrapper{z-index:100100;}
   // yesterday's markup behind instead of replaying it: v6 is the row that holds
   // a backfilled find to the catalog's relation gate, and the seed order that no
   // longer moves between reads.
-  var snapKey = "abh_picks_snap_v35";
+  var snapKey = "abh_picks_snap_v36";
   var loaded = false;
   var homePark = null;
   var card = modal.querySelector(".abh-picks-modal-card");
@@ -8335,7 +8352,7 @@ body.abh-picks-modal-open .navigation-outer-wrapper{z-index:100100;}
       if (saveTile && saveTile.classList.contains("abh-shelf-pick") && !saveTile.classList.contains("is-picks-now")) return;
       e.preventDefault();
       e.stopPropagation();
-      if (savePick.disabled) return;
+      if (savePick.disabled || savePick.classList.contains("abh-icon-btn-locked") || savePick.getAttribute("aria-disabled") === "true") return;
       savePick.disabled = true;
       var tile = savePick.closest(".abh-taste-tile");
       var grid = desk.querySelector(".abh-taste-grid");

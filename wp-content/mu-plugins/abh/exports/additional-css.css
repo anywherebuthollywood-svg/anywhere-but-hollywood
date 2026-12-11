@@ -57,7 +57,7 @@ body.admin-bar header#masthead {
 ============================================================ */
 .movie-page-hero {
   display: grid;
-  grid-template-columns: 210px minmax(0, 1fr);
+  grid-template-columns: 240px minmax(0, 1fr);
   align-items: start;
   max-width: 1080px;
   margin: 0 auto 24px;
@@ -72,12 +72,12 @@ body.admin-bar header#masthead {
   position: relative;
   display: block !important;
   align-self: start !important;
-  width: 210px !important;
-  max-width: 210px !important;
-  min-width: 210px;
+  width: 240px !important;
+  max-width: 240px !important;
+  min-width: 240px;
   min-height: 0 !important;
-  height: 315px !important;
-  max-height: 315px !important;
+  height: 360px !important;
+  max-height: 360px !important;
   aspect-ratio: 2 / 3 !important;
   margin: 0;
   padding: 0 !important;
@@ -139,7 +139,7 @@ body.single-movie .movie-page-hero .poster-hero.is-playing img:not(.poster-hero-
 
 .movie-page-hero.has-aside,
 .movie-page-hero.has-journal {
-  grid-template-columns: 210px minmax(0, 1fr) minmax(200px, 300px);
+  grid-template-columns: 240px minmax(0, 1fr) minmax(200px, 300px);
   align-items: start;
 }
 

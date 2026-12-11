@@ -798,9 +798,24 @@ html[data-abh-theme="dark"] .abh-log-cal-item {
   color: var(--abh-text);
 }
 
+html[data-abh-theme="dark"] .abh-log-cal-item.is-scheduled {
+  background: rgba(244, 193, 90, 0.14);
+  color: var(--abh-gold);
+  box-shadow: inset 0 0 0 1px rgba(244, 193, 90, 0.4);
+}
+
+html[data-abh-theme="dark"] .abh-log-cal-scheduled {
+  color: var(--abh-gold);
+}
+
 html[data-abh-theme="dark"] .abh-log-cal-item:hover,
 html[data-abh-theme="dark"] .abh-log-cal-item:focus {
   color: var(--abh-gold);
+}
+
+html[data-abh-theme="dark"] .abh-log-cal-item.is-scheduled:hover,
+html[data-abh-theme="dark"] .abh-log-cal-item.is-scheduled:focus {
+  background: rgba(244, 193, 90, 0.22);
 }
 
 html[data-abh-theme="dark"] #abh-log-cal-pop {
@@ -818,6 +833,11 @@ html[data-abh-theme="dark"] #abh-log-cal-pop .abh-log-cal-item {
   color: var(--abh-text);
 }
 
+html[data-abh-theme="dark"] #abh-log-cal-pop .abh-log-cal-item.is-scheduled {
+  background: rgba(244, 193, 90, 0.14);
+  color: var(--abh-gold);
+}
+
 html[data-abh-theme="dark"] #abh-log-cal-pop .abh-log-cal-item:hover,
 html[data-abh-theme="dark"] #abh-log-cal-pop .abh-log-cal-item:focus {
   color: var(--abh-gold);
@@ -829,6 +849,22 @@ html[data-abh-theme="dark"] .abh-log-cal-today {
   background-color: var(--abh-card-2);
   border-color: var(--abh-border);
   color: var(--abh-text);
+}
+
+html[data-abh-theme="dark"] .abh-log-cal-filter {
+  color: var(--abh-muted);
+}
+
+html[data-abh-theme="dark"] .abh-log-cal-filter:hover,
+html[data-abh-theme="dark"] .abh-log-cal-filter:focus,
+html[data-abh-theme="dark"] .abh-log-cal-filter.is-on {
+  color: var(--abh-gold);
+}
+
+html[data-abh-theme="dark"] .abh-log-cal-filter.is-on::before {
+  background: var(--abh-gold);
+  border-color: var(--abh-gold);
+  box-shadow: inset 0 0 0 2px var(--abh-card);
 }
 
 html[data-abh-theme="dark"] a.abh-log-cal-today:hover,

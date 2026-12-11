@@ -297,6 +297,8 @@ if ( $action === 'library-seed' ) {
 	$someday = abh_test_env_int( 'ABH_SOMEDAY', 0 );
 	$rating  = abh_test_env_int( 'ABH_RATING', 0 );
 	$notes   = abh_test_env_text( 'ABH_NOTES' );
+	$at      = abh_test_env_text( 'ABH_WATCHED_AT' );
+	$format  = abh_test_env_text( 'ABH_FORMAT' );
 	$dates   = array( '2024-05-04', '2023-11-18', '2022-07-09', '2021-03-27' );
 	$made    = array();
 	foreach ( abh_test_movie_rows( max( 4, $want * 3 ) ) as $row ) {
@@ -319,7 +321,12 @@ if ( $action === 'library-seed' ) {
 		if ( $notes !== '' ) {
 			$data['notes'] = $notes . ' ' . ( count( $made ) + 1 );
 		}
-		if ( $watched && count( $made ) >= $undated ) {
+		if ( $at !== '' ) {
+			$data['watched_at'] = $at;
+			if ( $format !== '' ) {
+				$data['formats'] = array( $format );
+			}
+		} elseif ( $watched && count( $made ) >= $undated ) {
 			$data['watched_at'] = $dates[ count( $made ) % count( $dates ) ];
 		}
 		$saved = abh_library_save( $user_id, $data );
@@ -385,6 +392,85 @@ if ( $action === 'library-seed' ) {
 		break;
 	}
 	echo "\nABH_JSON:" . wp_json_encode( array( 'user_id' => $user_id, 'rows' => $made, 'free' => $free ) ) . "\n";
+	return;
+}
+
+if ( $action === 'picks-queue-overlap' ) {
+	$login   = abh_test_env_text( 'ABH_TEST_LOGIN', 'abhplay1' );
+	$user_id = abh_test_member_by_login( $login );
+	if ( $user_id < 1 ) {
+		echo "\nABH_JSON:" . wp_json_encode( array( 'error' => 'No member ' . $login ) ) . "\n";
+		return;
+	}
+	wp_set_current_user( $user_id );
+	if ( function_exists( 'abh_shelf_picks_items' ) ) {
+		abh_shelf_picks_items();
+	}
+	$queued = function_exists( 'abh_library_query' )
+		? abh_library_query(
+			array(
+				'user_id'  => $user_id,
+				'watched'  => 'saved',
+				'sort'     => 'queue',
+				'page'     => 1,
+				'per_page' => 4,
+			)
+		)
+		: array();
+	$row = isset( $queued['items'][0] ) ? $queued['items'][0] : null;
+	if ( ! $row && function_exists( 'abh_library_save' ) ) {
+		$pick = null;
+		$state = function_exists( 'abh_home_picks_state' ) ? abh_home_picks_state( $user_id ) : array( 'items' => array() );
+		foreach ( (array) $state['items'] as $item ) {
+			$tmdb = isset( $item['tmdb'] ) ? (string) $item['tmdb'] : '';
+			if ( $tmdb !== '' ) {
+				$pick = $item;
+				break;
+			}
+		}
+		if ( ! $pick ) {
+			echo "\nABH_JSON:" . wp_json_encode( array( 'error' => 'No Pick to queue.' ) ) . "\n";
+			return;
+		}
+		$saved = abh_library_save(
+			$user_id,
+			array(
+				'tmdb_id' => $pick['tmdb'],
+				'watched' => null,
+				'queued'  => 1,
+			)
+		);
+		if ( is_wp_error( $saved ) ) {
+			echo "\nABH_JSON:" . wp_json_encode( array( 'error' => $saved->get_error_message() ) ) . "\n";
+			return;
+		}
+		$row = function_exists( 'abh_library_enrich' ) ? abh_library_enrich( $saved ) : $saved;
+	}
+	$item = function_exists( 'abh_shelf_picks_item_from_library_row' )
+		? abh_shelf_picks_item_from_library_row( $row )
+		: null;
+	if ( ! $item ) {
+		echo "\nABH_JSON:" . wp_json_encode( array( 'error' => 'Could not mint a Pick payload.' ) ) . "\n";
+		return;
+	}
+	$state  = abh_home_picks_state( $user_id );
+	$slots  = array_values( (array) $state['items'] );
+	$cursor = (int) $state['cursor'];
+	$at     = $cursor > 0 ? $cursor - 1 : 0;
+	array_splice( $slots, $at, 0, array( $item ) );
+	if ( $at <= $cursor ) {
+		$cursor++;
+	}
+	abh_home_picks_write( $user_id, $slots, $cursor );
+	$tmdb = isset( $item['tmdb'] ) ? (string) $item['tmdb'] : '';
+	echo "\nABH_JSON:" . wp_json_encode(
+		array(
+			'title'  => isset( $item['title'] ) ? (string) $item['title'] : '',
+			'tmdb'   => $tmdb,
+			'cursor' => $cursor,
+			'at'     => $at,
+		)
+	) . "\n";
 	return;
 }
 

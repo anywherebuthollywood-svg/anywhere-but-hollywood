@@ -262,8 +262,11 @@ function abh_library_listing_url( $view = null ) {
 				$args['month'] = $month;
 			}
 		}
+		if ( $on_library && function_exists( 'abh_library_show_past_schedules' ) && abh_library_show_past_schedules() ) {
+			$args['past'] = '1';
+		}
 	} else {
-		unset( $args['view'], $args['month'] );
+		unset( $args['view'], $args['month'], $args['past'] );
 		if ( empty( $args['sort'] ) || in_array( $args['sort'], array( 'date-down', 'date-up', 'added-down', 'added-up', 'note-a-z', 'note-z-a' ), true ) ) {
 			$args['sort'] = ( $on_library && abh_library_is_watched_filter() ) ? 'watched-down' : 'recent';
 		}
@@ -271,7 +274,7 @@ function abh_library_listing_url( $view = null ) {
 	if ( empty( $args['sort'] ) ) {
 		$args['sort'] = 'recent';
 	}
-	$url = remove_query_arg( array( 'view', 'pg', 'q', 'entry', 'watched', 'unwatched', 'sort', 'month', 'calyear' ), abh_library_page_url() );
+	$url = remove_query_arg( array( 'view', 'pg', 'q', 'entry', 'watched', 'unwatched', 'sort', 'month', 'calyear', 'past' ), abh_library_page_url() );
 	return add_query_arg( $args, $url );
 }
 }
@@ -284,7 +287,7 @@ function abh_library_listing_url( $view = null ) {
 if ( ! function_exists( 'abh_library_sort_url' ) ) {
 function abh_library_sort_url( $sort ) {
 	$args = array();
-	foreach ( array( 'watched', 'unwatched', 'loved', 'treasure', 'streaming', 'q', 'view', 'tab', 'list', 'offer', 'stream', 'exclusive', 'svc', 'mine', 'avail' ) as $key ) {
+	foreach ( array( 'watched', 'unwatched', 'loved', 'treasure', 'streaming', 'q', 'view', 'tab', 'list', 'offer', 'stream', 'exclusive', 'svc', 'mine', 'avail', 'past' ) as $key ) {
 		if ( isset( $_GET[ $key ] ) && $_GET[ $key ] !== '' ) {
 			$args[ $key ] = sanitize_text_field( wp_unslash( $_GET[ $key ] ) );
 		}
@@ -576,6 +579,9 @@ function abh_library_shows_loop_title() {
 	if ( function_exists( 'abh_library_is_journal_tab' ) && abh_library_is_journal_tab() ) {
 		return false;
 	}
+	if ( function_exists( 'abh_library_is_viewings_view' ) && abh_library_is_viewings_view() ) {
+		return true;
+	}
 	if ( function_exists( 'abh_library_is_pinboard_tab' ) && abh_library_is_pinboard_tab() ) {
 		return true;
 	}
@@ -597,10 +603,14 @@ function abh_library_loop_title_markup() {
 	if ( ! function_exists( 'abh_library_shows_loop_title' ) || ! abh_library_shows_loop_title() ) {
 		return '';
 	}
-	$pinboard = function_exists( 'abh_library_is_pinboard_tab' ) && abh_library_is_pinboard_tab();
-	$services = ! $pinboard && function_exists( 'abh_library_is_services_view' ) && abh_library_is_services_view();
-	$saw      = ! $pinboard && ! $services && function_exists( 'abh_library_is_watched_filter' ) && abh_library_is_watched_filter();
-	if ( $pinboard ) {
+	$calendar = function_exists( 'abh_library_is_viewings_view' ) && abh_library_is_viewings_view();
+	$pinboard = ! $calendar && function_exists( 'abh_library_is_pinboard_tab' ) && abh_library_is_pinboard_tab();
+	$services = ! $calendar && ! $pinboard && function_exists( 'abh_library_is_services_view' ) && abh_library_is_services_view();
+	$saw      = ! $calendar && ! $pinboard && ! $services && function_exists( 'abh_library_is_watched_filter' ) && abh_library_is_watched_filter();
+	if ( $calendar ) {
+		$label_id = 'abh-library-calendar-label';
+		$label    = __( 'Calendar', 'abh' );
+	} elseif ( $pinboard ) {
 		$label_id = 'abh-library-pinboard-label';
 		$label    = __( 'Pinboard', 'abh' );
 	} elseif ( $services ) {
@@ -624,6 +634,9 @@ function abh_library_loop_title_markup() {
 	}
 	if ( $pinboard && function_exists( 'abh_library_pinboard_edit_markup' ) ) {
 		$html .= abh_library_pinboard_edit_markup();
+	}
+	if ( function_exists( 'abh_header_account_area_markup' ) ) {
+		$html .= abh_header_account_area_markup();
 	}
 	$html .= '</div>';
 	return $html;
@@ -654,7 +667,8 @@ function abh_movie_loop_title_markup() {
 	if ( $nav === '' ) {
 		return '';
 	}
-	return '<div class="abh-library-loop-head abh-movie-loop-head">' . $nav . '</div>';
+	$account = function_exists( 'abh_header_account_area_markup' ) ? abh_header_account_area_markup() : '';
+	return '<div class="abh-library-loop-head abh-movie-loop-head">' . $nav . $account . '</div>';
 }
 }
 
@@ -1038,11 +1052,8 @@ function abh_saw_tv_icon_html() {
 	$open  = function_exists( 'abh_library_action_icon' ) ? abh_library_action_icon( 'eye' ) : '';
 	$shut  = function_exists( 'abh_library_action_icon' ) ? abh_library_action_icon( 'eye-shut' ) : '';
 	$html  = '<span class="abh-saw-tv-icon" aria-hidden="true">';
-	$html .= '<span class="abh-saw-tv-body"><span class="abh-saw-tv-screen">';
 	$html .= '<span class="abh-saw-tv-eye abh-saw-tv-eye-open">' . $open . '</span>';
 	$html .= '<span class="abh-saw-tv-eye abh-saw-tv-eye-shut">' . $shut . '</span>';
-	$html .= '</span></span>';
-	$html .= '<span class="abh-saw-tv-feet"></span>';
 	$html .= '</span>';
 	return $html;
 }
@@ -1052,6 +1063,9 @@ if ( ! function_exists( 'abh_library_current_shelf' ) ) {
 function abh_library_current_shelf() {
 	if ( ! function_exists( 'abh_library_pages' ) || ! is_page( abh_library_pages() ) ) {
 		return '';
+	}
+	if ( function_exists( 'abh_library_is_viewings_view' ) && abh_library_is_viewings_view() ) {
+		return 'calendar';
 	}
 	if ( function_exists( 'abh_library_is_pinboard_tab' ) && abh_library_is_pinboard_tab() ) {
 		return 'pinboard';
@@ -1092,6 +1106,9 @@ function abh_loop_nav_markup( $args = array() ) {
 	$someday    = function_exists( 'abh_library_someday_url' ) ? abh_library_someday_url() : home_url( '/library/?unwatched=1' );
 	$saw        = function_exists( 'abh_library_full_list_url' ) ? abh_library_full_list_url( 'watched' ) : home_url( '/library/?watched=1' );
 	$pin        = function_exists( 'abh_library_pinboard_url' ) ? abh_library_pinboard_url() : home_url( '/library/?tab=pinboard' );
+	$calendar   = function_exists( 'abh_library_calendar_month_url' )
+		? abh_library_calendar_month_url( wp_date( 'Y-m' ) )
+		: ( function_exists( 'abh_library_listing_url' ) ? abh_library_listing_url( 'viewings' ) : home_url( '/library/?view=viewings' ) );
 	$shelf      = function_exists( 'abh_library_current_shelf' ) ? abh_library_current_shelf() : '';
 	$is_journal = function_exists( 'abh_library_is_journal_tab' ) && abh_library_is_journal_tab();
 	$current    = isset( $args['current'] ) ? sanitize_key( (string) $args['current'] ) : '';
@@ -1155,6 +1172,7 @@ function abh_loop_nav_markup( $args = array() ) {
 	$html .= $item( 'abh-loop-nav-watched', $saw, __( 'Saw it', 'abh' ), $is( 'saw' ), '', true );
 	$svc = function_exists( 'abh_library_services_url' ) ? abh_library_services_url() : home_url( '/library/?services=1' );
 	$html .= $item( 'abh-loop-nav-services', $svc, __( 'Streaming services', 'abh' ), $is( 'services' ), '', true, __( 'Services', 'abh' ) );
+	$html .= $item( 'abh-loop-nav-calendar', $calendar, __( 'Calendar', 'abh' ), $is( 'calendar' ), '', true );
 	$html .= $item( 'abh-loop-nav-pinboard', $pin, __( 'Pinboard', 'abh' ), $is( 'pinboard' ), '', true );
 	$html .= '</nav>';
 	return $html;
@@ -1190,6 +1208,10 @@ function abh_library_loop_head_css() {
 		. $later . '{margin-top:28px;padding-top:16px;border-top:1px solid rgba(255,255,255,.06);}'
 		. '.abh-front-page .abh-shelf.is-home.is-picks > ' . $head . '{margin-top:0;margin-bottom:0;padding-top:0;border-top:none;}'
 		. $head . ' .abh-pinboard-head-actions{margin-left:auto;flex:0 0 auto;align-self:center;}'
+		. $head . ' .header-account-area{margin-left:auto;flex:0 0 auto;align-self:center;position:relative;z-index:40;}'
+		. $head . ' .abh-pinboard-head-actions + .header-account-area{margin-left:12px;}'
+		. $head . ' .header-account-trigger svg{display:block;width:22px;height:22px;color:#7a8f9e;}'
+		. $head . ' .header-account-menu:hover .header-account-trigger svg,' . $head . ' .header-account-menu details[open] .header-account-trigger svg,' . $head . ' .header-account-menu summary:focus-visible .header-account-trigger svg{color:#F4C15A;}'
 		. $head . ' .abh-mystuff-edit{margin-left:auto;flex:0 0 auto;align-self:center;padding:0 6px;color:#7a8f9e!important;font-size:13px;font-weight:400;line-height:1;text-decoration:none;white-space:nowrap;}'
 		. $head . ' .abh-pinboard-head-actions .abh-mystuff-edit{margin-left:0;}'
 		. $head . ' .abh-mystuff-edit:hover,' . $head . ' .abh-mystuff-edit:focus{color:#F4C15A!important;}'
@@ -1199,7 +1221,7 @@ function abh_library_loop_head_css() {
 		. $cur . ',' . $nav . ' a.is-current:visited,' . $nav . ' a.is-current:hover,' . $nav . ' a.is-current:focus,' . $nav . ' a.is-current:focus-visible,' . $nav . ' a[aria-current="page"]:visited,' . $nav . ' a[aria-current="page"]:hover,' . $nav . ' a[aria-current="page"]:focus,' . $nav . ' a[aria-current="page"]:focus-visible{color:#F4C15A!important;background:transparent!important;font-size:15px;font-weight:600;border-bottom-color:#F4C15A;box-shadow:none;}'
 		. '@media (max-width:720px){'
 		. $head . '{width:100%;max-width:100%;margin-left:0;margin-right:0;padding-left:0;padding-right:0;box-sizing:border-box;}'
-		. $nav . '{flex-wrap:nowrap;justify-content:flex-start;align-items:center!important;gap:12px;max-width:100%;overflow-x:auto;overflow-y:hidden;scrollbar-width:none;-webkit-overflow-scrolling:touch;}'
+		. $nav . '{flex:1 1 auto;min-width:0;flex-wrap:nowrap;justify-content:flex-start;align-items:center!important;gap:12px;max-width:none;overflow-x:auto;overflow-y:hidden;scrollbar-width:none;-webkit-overflow-scrolling:touch;}'
 		. $nav . '::-webkit-scrollbar{display:none;}'
 		. '}';
 }
@@ -1716,7 +1738,9 @@ function abh_library_journal_index_markup() {
 		if ( $watched_label !== '' || $added_label !== '' ) {
 			$html .= '<p class="abh-journal-index-dates">';
 			if ( $watched_label !== '' ) {
-				$html .= '<span>Last watched ' . esc_html( $watched_label ) . '</span>';
+				// format_watched_at already says "Scheduled:" for future dates.
+				$prefix = ( strpos( $watched_label, 'Scheduled: ' ) === 0 ) ? '' : 'Last watched ';
+				$html  .= '<span>' . esc_html( $prefix . $watched_label ) . '</span>';
 			}
 			if ( $added_label !== '' ) {
 				$html .= '<span>Added ' . esc_html( $added_label ) . '</span>';
@@ -1831,16 +1855,17 @@ function abh_library_query_filters() {
 		$svc = abh_library_stream_svc_ids();
 	}
 	return array(
-		'user_id'  => get_current_user_id(),
-		'q'        => abh_library_is_viewings_view() ? '' : abh_library_search_query(),
-		'watched'  => $watched,
-		'sort'     => $sort,
-		'month'    => $month,
-		'page'      => abh_library_is_viewings_view() ? 1 : max( 1, $page ),
-		'per_page'  => abh_library_is_viewings_view() ? 1000 : 36,
-		'exclusive' => function_exists( 'abh_library_is_stream_exclusive' ) && abh_library_is_stream_exclusive(),
-		'svc'       => $svc,
-		'avail'     => function_exists( 'abh_library_someday_avail' ) ? abh_library_someday_avail() : array(),
+		'user_id'        => get_current_user_id(),
+		'q'              => abh_library_is_viewings_view() ? '' : abh_library_search_query(),
+		'watched'        => $watched,
+		'sort'           => $sort,
+		'month'          => $month,
+		'page'           => abh_library_is_viewings_view() ? 1 : max( 1, $page ),
+		'per_page'       => abh_library_is_viewings_view() ? 1000 : 36,
+		'exclusive'      => function_exists( 'abh_library_is_stream_exclusive' ) && abh_library_is_stream_exclusive(),
+		'svc'            => $svc,
+		'avail'          => function_exists( 'abh_library_someday_avail' ) ? abh_library_someday_avail() : array(),
+		'past_schedules' => function_exists( 'abh_library_show_past_schedules' ) && abh_library_show_past_schedules(),
 	);
 }
 }
@@ -1897,6 +1922,48 @@ function abh_library_view_icon( $kind ) {
 }
 }
 
+if ( ! function_exists( 'abh_tv_icon_svg' ) ) {
+	/**
+	 * One 16:9 TV drawing for the Next Up glyph and the header preview.
+	 * viewBox 24×24: screen 20×11.25 at (2,4.5), T-stand below.
+	 * The 22px glyph uses stroke 1.7; the 64px header preview passes a
+	 * thinner stroke so the hairline stays the same visual weight.
+	 *
+	 * @param array $args {
+	 *     @type string $class       SVG class list.
+	 *     @type int    $width       width attr; omitted when $sized is false.
+	 *     @type int    $height      height attr; omitted when $sized is false.
+	 *     @type bool   $sized       Whether to emit width/height. Default true.
+	 *     @type bool   $screen_fill Inner fill rect for the active glyph.
+	 *     @type float  $stroke      Stroke in viewBox units. Default 1.7.
+	 * }
+	 */
+	function abh_tv_icon_svg( $args = array() ) {
+		$cls    = isset( $args['class'] ) ? (string) $args['class'] : 'abh-library-action-svg abh-queue-svg';
+		$w      = isset( $args['width'] ) ? (int) $args['width'] : 22;
+		$h      = isset( $args['height'] ) ? (int) $args['height'] : 22;
+		$stroke = isset( $args['stroke'] ) ? (float) $args['stroke'] : 1.7;
+		if ( $stroke <= 0 ) {
+			$stroke = 1.7;
+		}
+		$fmt = static function ( $n ) {
+			$s = rtrim( rtrim( number_format( (float) $n, 3, '.', '' ), '0' ), '.' );
+			return $s === '' || $s === '-' ? '0' : $s;
+		};
+		$sw    = $fmt( $stroke );
+		$half  = $stroke / 2;
+		$size  = ( ! isset( $args['sized'] ) || $args['sized'] ) ? ' width="' . $w . '" height="' . $h . '"' : '';
+		$html  = '<svg class="' . esc_attr( $cls ) . '" viewBox="0 0 24 24"' . $size . ' aria-hidden="true" focusable="false">';
+		$html .= '<rect class="abh-tv-screen" x="2" y="4.5" width="20" height="11.25" rx="1.6" fill="none" stroke="currentColor" stroke-width="' . esc_attr( $sw ) . '"/>';
+		if ( ! empty( $args['screen_fill'] ) ) {
+			$html .= '<rect class="abh-icon-fill abh-tv-screen-fill" x="' . esc_attr( $fmt( 2 + $half ) ) . '" y="' . esc_attr( $fmt( 4.5 + $half ) ) . '" width="' . esc_attr( $fmt( 20 - $stroke ) ) . '" height="' . esc_attr( $fmt( 11.25 - $stroke ) ) . '" rx=".75" fill="none"/>';
+		}
+		$html .= '<path class="abh-tv-stand" d="M12 15.75v2.45M8 19.55h8" fill="none" stroke="currentColor" stroke-width="' . esc_attr( $sw ) . '" stroke-linecap="round"/>';
+		$html .= '</svg>';
+		return $html;
+	}
+}
+
 if ( ! function_exists( 'abh_library_action_icon' ) ) {
 function abh_library_action_icon( $kind ) {
 	$w = 22;
@@ -1906,7 +1973,7 @@ function abh_library_action_icon( $kind ) {
 		return '<svg class="' . $cls . '" viewBox="0 0 24 24" width="' . $w . '" height="' . $h . '" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="8.2" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M8.1 12.2 10.6 14.7 16 9.3" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 	}
 	if ( $kind === 'someday' ) {
-		return '<svg class="' . $cls . '" viewBox="0 0 24 24" width="' . $w . '" height="' . $h . '" aria-hidden="true" focusable="false"><rect x="3.6" y="8.6" width="11.2" height="12" rx="1.4" fill="none" stroke="currentColor" stroke-width="1.7"/><rect x="6.4" y="5.8" width="11.2" height="12" rx="1.4" fill="none" stroke="currentColor" stroke-width="1.7"/><rect x="9.2" y="3" width="11.2" height="12" rx="1.4" fill="none" stroke="currentColor" stroke-width="1.7"/></svg>';
+		$kind = 'bookmark';
 	}
 	if ( $kind === 'picks' ) {
 		return '<svg class="' . $cls . '" viewBox="0 0 24 24" width="' . $w . '" height="' . $h . '" aria-hidden="true" focusable="false"><rect x="4.2" y="4.2" width="15.6" height="15.6" rx="4" fill="none" stroke="currentColor" stroke-width="1.7" stroke-dasharray="3.2 2.4"/></svg>';
@@ -1917,31 +1984,31 @@ function abh_library_action_icon( $kind ) {
 	if ( $kind === 'conjure' ) {
 		return '<svg class="' . $cls . '" viewBox="0 0 24 24" width="' . $w . '" height="' . $h . '" aria-hidden="true" focusable="false"><path d="M9.5 2l1.2 3.6L14.3 6.8l-3.6 1.2L9.5 11.6 8.3 8 4.7 6.8 8.3 5.6z" fill="currentColor"/><path d="M16 11l.8 2.4 2.4.8-2.4.8-.8 2.4-.8-2.4L13.2 14l2.4-.8z" fill="currentColor"/></svg>';
 	}
-	// Bookmark with a play triangle: Next Up. Same ribbon as Someday, queued to play.
 	if ( $kind === 'queue' ) {
-		$ribbon = 'M7.2 4.4h9.6c.5 0 .9.4.9.9V20l-5.7-3.2L6.3 20V5.3c0-.5.4-.9.9-.9z';
-		$play   = 'M9.6 7.8v6.8l6-3.4z';
-		return '<svg class="' . $cls . ' abh-queue-svg" viewBox="0 0 24 24" width="' . $w . '" height="' . $h . '" aria-hidden="true" focusable="false"><path d="' . $ribbon . '" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><path class="abh-icon-fill" fill="none" stroke="none" fill-rule="evenodd" d="' . $ribbon . ' ' . $play . '"/><path class="abh-icon-play" d="' . $play . '" fill="currentColor"/></svg>';
+		// Open play ring with a standalone plus in the bottom-right gap.
+		return '<svg class="' . $cls . ' abh-queue-svg" viewBox="0 0 24 24" width="' . $w . '" height="' . $h . '" aria-hidden="true" focusable="false"><g transform="translate(12 12) scale(.9) translate(-12 -12)"><path class="abh-queue-ring" d="M14.26 22.64A10.88 10.88 0 1 1 22.64 14.26" fill="none" stroke="currentColor" stroke-width="2.24" stroke-linecap="round"/><path class="abh-icon-play" d="M8.77 7.62v8.66L17.32 12z" fill="currentColor" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path class="abh-queue-plus" d="M19.1 16.2v5.8M16.2 19.1h5.8" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round"/></g></svg>';
+	}
+	if ( $kind === 'tv' ) {
+		return function_exists( 'abh_tv_icon_svg' ) ? abh_tv_icon_svg() : '';
 	}
 	if ( $kind === 'streaming' ) {
 		return '<svg class="' . $cls . '" viewBox="0 0 24 24" width="' . $w . '" height="' . $h . '" aria-hidden="true" focusable="false"><rect x="3.2" y="4.6" width="17.6" height="11.6" rx="1.6" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M8 18.6h8" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>';
 	}
 	if ( $kind === 'eye' ) {
-		return '<svg class="' . $cls . '" viewBox="0 0 24 24" width="' . $w . '" height="' . $h . '" aria-hidden="true" focusable="false"><path class="abh-icon-fill" d="M2.2 12s4.3-6.5 9.8-6.5S21.8 12 21.8 12 17.5 18.5 12 18.5 2.2 12 2.2 12z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><circle cx="12" cy="12" r="2.5" fill="none" stroke="currentColor" stroke-width="1.7"/></svg>';
+		return '<svg class="' . $cls . '" viewBox="0 0 24 24" width="' . $w . '" height="' . $h . '" overflow="visible" aria-hidden="true" focusable="false"><g transform="translate(12 12) scale(1.3) translate(-12 -12)"><path class="abh-icon-fill" d="M2.2 12s4.3-6.5 9.8-6.5S21.8 12 21.8 12 17.5 18.5 12 18.5 2.2 12 2.2 12z" fill="none" stroke="currentColor" stroke-width="1.307" stroke-linejoin="round"/><circle cx="12" cy="12" r="2.5" fill="none" stroke="currentColor" stroke-width="1.307"/></g></svg>';
 	}
 	if ( $kind === 'eye-shut' ) {
-		return '<svg class="' . $cls . '" viewBox="0 0 24 24" width="' . $w . '" height="' . $h . '" aria-hidden="true" focusable="false"><path fill="currentColor" d="M2.4 12c2.8-1.15 6-1.75 9.6-1.75s6.8.6 9.6 1.75c-2.8 1.15-6 1.75-9.6 1.75S5.2 13.15 2.4 12z"/></svg>';
+		return '<svg class="' . $cls . '" viewBox="0 0 24 24" width="' . $w . '" height="' . $h . '" overflow="visible" aria-hidden="true" focusable="false"><g transform="translate(12 12) scale(1.3) translate(-12 -12)"><path fill="currentColor" d="M2.4 12c2.8-1.15 6-1.75 9.6-1.75s6.8.6 9.6 1.75c-2.8 1.15-6 1.75-9.6 1.75S5.2 13.15 2.4 12z"/></g></svg>';
 	}
 	if ( $kind === 'bookmark' ) {
-		return '<svg class="' . $cls . '" viewBox="0 0 24 24" width="' . $w . '" height="' . $h . '" aria-hidden="true" focusable="false"><path class="abh-icon-fill" d="M7.2 4.4h9.6c.5 0 .9.4.9.9V20l-5.7-3.2L6.3 20V5.3c0-.5.4-.9.9-.9z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></svg>';
+		return '<svg class="' . $cls . '" viewBox="0 0 24 24" width="' . $w . '" height="' . $h . '" overflow="visible" aria-hidden="true" focusable="false"><g transform="translate(12 12) scale(1.3) translate(-12 -12)"><path class="abh-icon-fill" d="M7.2 4.4h9.6c.5 0 .9.4.9.9V20l-5.7-3.2L6.3 20V5.3c0-.5.4-.9.9-.9z" fill="none" stroke="currentColor" stroke-width="1.307" stroke-linejoin="round"/></g></svg>';
 	}
 	// Magnifier: same hollow stroke as bookmark / eye count marks.
 	if ( $kind === 'search' ) {
 		return '<svg class="' . $cls . '" viewBox="0 0 24 24" width="' . $w . '" height="' . $h . '" aria-hidden="true" focusable="false"><circle cx="10.5" cy="10.5" r="6.2" fill="none" stroke="currentColor" stroke-width="1.7"/><path fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" d="m15.2 15.2 4.1 4.1"/></svg>';
 	}
-	// Outlined eye, heart as the pupil: Saw it, loved it.
 	if ( $kind === 'heart' ) {
-		return '<svg class="' . $cls . '" viewBox="0 0 24 24" width="' . $w . '" height="' . $h . '" aria-hidden="true" focusable="false"><path class="abh-icon-fill" d="M2.2 12s4.3-6.5 9.8-6.5S21.8 12 21.8 12 17.5 18.5 12 18.5 2.2 12 2.2 12z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><path d="M12 15.65C9.4 13.9 8.55 12.45 8.55 11.25c0-1.15.85-1.85 1.95-1.85.7 0 1.2.35 1.5.9.3-.55.8-.9 1.5-.9 1.1 0 1.95.7 1.95 1.85 0 1.2-.85 2.65-3.45 4.4z" fill="currentColor" stroke="currentColor" stroke-width=".6" stroke-linejoin="round"/></svg>';
+		return '<svg class="' . $cls . '" viewBox="0 0 24 24" width="' . $w . '" height="' . $h . '" overflow="visible" aria-hidden="true" focusable="false"><g transform="translate(12 2.12) scale(1.38) translate(-12 -5.7)"><path class="abh-icon-fill" d="M12 20.4S4.6 15.4 4.6 10.2c0-2.5 2-4.5 4.5-4.5 1.5 0 2.8.7 3 1.9.4-1.2 1.6-1.9 3-1.9 2.5 0 4.5 2 4.5 4.5 0 5.2-7.4 10.2-7.4 10.2z" fill="none" stroke="currentColor" stroke-width="1.232" stroke-linejoin="round"/></g></svg>';
 	}
 	// ✕ cross: destructive "Clear" / remove.
 	if ( $kind === 'clear' ) {
@@ -1996,6 +2063,7 @@ if ( ! function_exists( 'abh_journal_icon_button' ) ) {
 			$guest_tip = array(
 				'bookmark' => __( 'Add to Someday Stack', 'abh' ),
 				'queue'    => __( 'Add to Next Up', 'abh' ),
+				'tv'       => __( 'Add to Next Up', 'abh' ),
 				'eye'      => __( 'Saw it', 'abh' ),
 				'heart'    => __( 'Saw it, loved it!', 'abh' ),
 			);
@@ -2004,6 +2072,9 @@ if ( ! function_exists( 'abh_journal_icon_button' ) ) {
 			}
 		}
 		// Active icons stay gold and clickable (toggle / leave via Put back).
+		if ( strpos( $class, 'abh-icon-btn-locked' ) !== false && strpos( $attrs, 'aria-disabled' ) === false ) {
+			$attrs .= ' aria-disabled="true" tabindex="-1"';
+		}
 		$html  = '<button type="button" class="' . esc_attr( $class ) . '" aria-label="' . esc_attr( $label ) . '"' . abh_icon_pressed_attr( $pressed ) . $attrs . '>';
 		$html .= function_exists( 'abh_library_action_icon' ) ? abh_library_action_icon( $icon ) : '';
 		$html .= abh_icon_tip_html( $label );
@@ -2655,6 +2726,17 @@ function abh_library_viewings_markup( $viewings, $heading = 'Log', $notes = null
 		if ( $editable ) {
 			$li_class .= ' journal-viewing--edit';
 		}
+		$raw_for_sched = isset( $viewing['watched_at'] ) ? $viewing['watched_at'] : '';
+		$created_for_sched = isset( $viewing['created_at'] ) ? $viewing['created_at'] : null;
+		$is_scheduled = $date !== '' && function_exists( 'abh_library_viewing_is_schedule' )
+			&& abh_library_viewing_is_schedule( $raw_for_sched, $created_for_sched );
+		if ( ! $is_scheduled && $date !== '' && function_exists( 'abh_library_watched_at_is_future' )
+			&& abh_library_watched_at_is_future( $raw_for_sched ) ) {
+			$is_scheduled = true;
+		}
+		if ( $is_scheduled ) {
+			$li_class .= ' is-scheduled';
+		}
 		$html .= '<li class="' . esc_attr( $li_class ) . '" data-watch-key="' . esc_attr( $key ) . '">';
 		if ( $meta ) {
 			$raw    = function_exists( 'abh_library_sanitize_watched_at' ) ? abh_library_sanitize_watched_at( isset( $viewing['watched_at'] ) ? $viewing['watched_at'] : '' ) : ( isset( $viewing['watched_at'] ) ? (string) $viewing['watched_at'] : '' );
@@ -2673,15 +2755,16 @@ function abh_library_viewings_markup( $viewings, $heading = 'Log', $notes = null
 					$cal_url .= '#day-' . rawurlencode( $day_id );
 				}
 			}
+			$meta_class = 'journal-viewing-meta' . ( $is_scheduled ? ' is-scheduled' : '' );
 			if ( $cal_url !== '' ) {
-				$html .= '<div class="journal-viewing-meta">';
+				$html .= '<div class="' . esc_attr( $meta_class ) . '">';
 				$html .= '<a class="journal-viewing-date" href="' . esc_url( $cal_url ) . '">' . esc_html( $date ) . '</a>';
 				if ( $format !== '' ) {
 					$html .= ' · ' . esc_html( $format );
 				}
 				$html .= '</div>';
 			} else {
-				$html .= '<div class="journal-viewing-meta">' . esc_html( implode( ' · ', $meta ) ) . '</div>';
+				$html .= '<div class="' . esc_attr( $meta_class ) . '">' . esc_html( implode( ' · ', $meta ) ) . '</div>';
 			}
 			if ( $editable ) {
 				$html .= abh_library_journal_pencil_html( 'watch', implode( ' · ', $meta ) );
@@ -3286,13 +3369,13 @@ function abh_stack_progression_ring_markup( $count, $kind = 'stack' ) {
 	$count = max( 0, (int) $count );
 	$prog  = abh_stack_progression( $count );
 	if ( $kind === 'conjure' ) {
-		$size       = 42;
-		$r          = 19;
-		$cx         = 21;
-		$progress   = (float) $prog['conjure_ring'];
-		$svg_class  = 'abh-conjure-ring-mini';
-		$track_cls  = 'abh-conjure-ring-track';
-		$fill_class = 'abh-conjure-ring-fill';
+		$size       = 48;
+		$r          = 22;
+		$cx         = 24;
+		$progress   = (float) $prog['ring'];
+		$svg_class  = 'abh-conjure-ring-mini abh-stack-ring-svg';
+		$track_cls  = 'abh-stack-ring-track';
+		$fill_class = 'abh-stack-ring-fill';
 	} elseif ( $kind === 'nav' ) {
 		$size       = 28;
 		$r          = 12;
@@ -3484,7 +3567,23 @@ a.abh-conjure-stack-progress.is-current .abh-stack-ring-count,
 a.abh-conjure-stack-progress.is-current .abh-conjure-stack-progress-count{
 	color:var(--abh-gold);
 }
-.abh-stack-ring-count.is-bump{transform:scale(1.15);}
+.abh-stack-ring-count.is-bump{
+	color:var(--abh-gold);
+	animation:abh-stack-count-bump .55s cubic-bezier(.22,1.35,.32,1);
+}
+@keyframes abh-stack-count-bump{
+	0%{transform:scale(1);}
+	28%{transform:scale(1.38);}
+	100%{transform:scale(1);}
+}
+.abh-conjure-stack-progress.is-pop .abh-stack-ring{
+	animation:abh-stack-ring-pop .6s cubic-bezier(.22,1.35,.32,1);
+}
+@keyframes abh-stack-ring-pop{
+	0%{transform:scale(1);filter:drop-shadow(0 0 0 transparent);}
+	32%{transform:scale(1.2);filter:drop-shadow(0 0 12px rgba(244,193,90,.9));}
+	100%{transform:scale(1);filter:drop-shadow(0 0 0 transparent);}
+}
 .abh-stack-info{display:flex;flex-direction:column;gap:2px;min-width:0;}
 .abh-stack-title{font-size:18px;font-weight:700;color:var(--abh-fg);line-height:1.2;}
 .abh-stack-tier{
@@ -3504,10 +3603,10 @@ a.abh-conjure-stack-progress.is-current .abh-conjure-stack-progress-count{
 	opacity:0;
 	pointer-events:none;
 }
-.abh-stack-tick-flash.is-fire{animation:abh-stack-tick-ring .45s ease-out forwards;}
+.abh-stack-tick-flash.is-fire{animation:abh-stack-tick-ring .7s ease-out forwards;}
 @keyframes abh-stack-tick-ring{
-	0%{transform:scale(1);opacity:.5;}
-	100%{transform:scale(1.3);opacity:0;}
+	0%{transform:scale(1);opacity:1;box-shadow:0 0 0 0 rgba(244,193,90,.7);}
+	100%{transform:scale(1.7);opacity:0;box-shadow:0 0 18px 6px rgba(244,193,90,0);}
 }
 .abh-header-loop-nav .abh-conjure-stack-progress{
 	display:inline-flex;
@@ -3605,6 +3704,11 @@ html[data-abh-theme="dark"] .header-library-invite .abh-stack-next strong{color:
 	width:var(--abh-invite-chip,52px);
 	height:var(--abh-invite-chip,52px);
 	flex:0 0 var(--abh-invite-chip,52px);
+	border-radius:50%;
+	box-shadow:inset 0 0 0 2px #C98C28;
+}
+.header-library-invite .abh-stack-ring-svg{
+	display:none;
 }
 .header-library-invite .abh-stack-ring-count,
 .header-library-invite .abh-conjure-stack-progress-count{font-size:14px;}
@@ -3785,13 +3889,14 @@ html[data-abh-theme="dark"] .abh-lock-label{color:#F4C15A!important;}
 	.header-library-invite .abh-stack-ring-count[data-digits="4"]{font-size:11px;letter-spacing:-.04em;}
 	.header-library-invite .abh-stack-ring-count[data-digits="5"],
 	.header-library-invite .abh-stack-ring-count[data-digits="6"]{font-size:10px;letter-spacing:-.06em;}
-	#abh-conjure-dock .abh-conjure-dock-wrap,
-	#abh-conjure-dock .abh-conjure-dock-mark{width:var(--abh-invite-chip,44px);height:var(--abh-invite-chip,44px);flex-basis:var(--abh-invite-chip,44px);}
+	#abh-conjure-dock .abh-conjure-dock-wrap{width:var(--abh-invite-chip,44px);height:var(--abh-invite-chip,44px);flex-basis:var(--abh-invite-chip,44px);}
 	#abh-conjure-dock .abh-conjure-wand{width:100%;height:100%;flex-basis:auto;}
 }
 @media (prefers-reduced-motion:reduce){
 	.abh-stack-ring-fill,.abh-conjure-ring-fill{transition:none;}
 	.abh-stack-ring-count,.abh-conjure-stack-progress-count{transition:none;}
+	.abh-stack-ring-count.is-bump,
+	.abh-conjure-stack-progress.is-pop .abh-stack-ring{animation:none;}
 	.abh-stack-tick-flash.is-fire{animation:none;}
 	.abh-stack-toast{transition:opacity .2s;}
 }
@@ -3936,13 +4041,13 @@ add_action(
     var rect = el.getBoundingClientRect();
     var cx = rect.left + rect.width / 2;
     var cy = rect.top + rect.height / 2;
-    var n = 12 + Math.floor(Math.random() * 5);
+    var n = 18 + Math.floor(Math.random() * 6);
     for (var i = 0; i < n; i++) {
       var p = document.createElement("div");
       p.className = "abh-stack-particle";
       var angle = (i / n) * Math.PI * 2 + (Math.random() - 0.5) * 0.5;
-      var dist = 40 + Math.random() * 50;
-      var size = 3 + Math.random() * 5;
+      var dist = 32 + Math.random() * 56;
+      var size = 3 + Math.random() * 6;
       p.style.cssText = "width:" + size + "px;height:" + size + "px;left:" + cx + "px;top:" + cy + "px";
       document.body.appendChild(p);
       (function (particle, ang, d) {
@@ -3970,8 +4075,10 @@ add_action(
   function bumpCount(bar) {
     var num = bar && bar.querySelector(".abh-conjure-stack-progress-count");
     if (!num || reduceMotion()) return;
+    num.classList.remove("is-bump");
+    void num.offsetWidth;
     num.classList.add("is-bump");
-    setTimeout(function () { num.classList.remove("is-bump"); }, 150);
+    setTimeout(function () { num.classList.remove("is-bump"); }, 560);
   }
   function paintLocks(count) {
     var groups = document.querySelectorAll(".abh-conjure-control[data-unlock]");
@@ -4011,11 +4118,14 @@ add_action(
       if (name) name.textContent = tier.name || "";
       var nextEl = bar.querySelector(".abh-stack-next");
       if (nextEl) nextEl.innerHTML = teaserHtml(count);
-      setRing(bar.querySelector(".abh-stack-ring-fill"), Math.min(count / ringMax, 1));
       if (gained) {
         bumpCount(bar);
         flashRing(bar);
       }
+    });
+    var fill = Math.min(count / ringMax, 1);
+    Array.prototype.forEach.call(document.querySelectorAll(".abh-stack-ring-fill"), function (el) {
+      setRing(el, fill);
     });
     Array.prototype.forEach.call(document.querySelectorAll(".abh-conjure-ring-fill"), function (el) {
       setRing(el, conjureFill(count));
@@ -4060,8 +4170,6 @@ add_action(
           (function (ms) {
             setTimeout(function () {
               showToast(ms.title, ms.desc);
-              var ring = document.querySelector(".abh-stack-ring");
-              if (ring) burstFrom(ring);
               if (ms.at === need) {
                 var wrapEl = document.querySelector("#abh-conjure-dock .abh-conjure-dock-wrap") || document.getElementById("abh-conjure-dock");
                 if (wrapEl) burstFrom(wrapEl);
@@ -4208,12 +4316,20 @@ function abh_conjure_stack_progress_markup( $count = null, $args = array() ) {
 		$gate  = ' data-login-title="' . esc_attr__( 'Join free', 'abh' ) . '" data-login-copy="' . esc_attr__( "Tell us one film you love and one you've been meaning to see. We'll take it from there.", 'abh' ) . '"';
 	}
 	$html    = '<a class="' . esc_attr( $cls ) . '" href="' . esc_url( $href ) . '" data-count="' . esc_attr( (string) $count ) . '" data-need="' . esc_attr( (string) $need ) . '" data-tier="' . esc_attr( (string) $prog['tier_key'] ) . '" aria-label="' . esc_attr( $label ) . '" title="' . esc_attr( $label ) . '"' . ( $on_someday ? ' aria-current="page"' : '' ) . $gate . '>';
-	$html   .= '<div class="abh-stack-ring">';
-	$html   .= function_exists( 'abh_stack_progression_ring_markup' ) ? abh_stack_progression_ring_markup( $count, $ring ) : '';
-	$html   .= '<span class="abh-stack-tick-flash" aria-hidden="true"></span>';
-	$html   .= '<div class="abh-stack-ring-center">';
-	$html   .= '<span class="abh-conjure-stack-progress-count abh-stack-ring-count" data-digits="' . esc_attr( (string) abh_stack_count_digits( $count ) ) . '">' . esc_html( (string) $count ) . '</span>';
-	$html   .= '</div></div>';
+	if ( $compact ) {
+		$html .= '<span class="header-library-invite-stack-mark">';
+		$html .= function_exists( 'abh_library_action_icon' ) ? abh_library_action_icon( 'bookmark' ) : '';
+		$html .= '<span class="abh-stack-tick-flash" aria-hidden="true"></span>';
+		$html .= '</span>';
+		$html .= '<span class="abh-conjure-stack-progress-count abh-stack-ring-count" data-digits="' . esc_attr( (string) abh_stack_count_digits( $count ) ) . '">' . esc_html( (string) $count ) . '</span>';
+	} else {
+		$html .= '<div class="abh-stack-ring">';
+		$html .= function_exists( 'abh_stack_progression_ring_markup' ) ? abh_stack_progression_ring_markup( $count, $ring ) : '';
+		$html .= '<span class="abh-stack-tick-flash" aria-hidden="true"></span>';
+		$html .= '<div class="abh-stack-ring-center">';
+		$html .= '<span class="abh-conjure-stack-progress-count abh-stack-ring-count" data-digits="' . esc_attr( (string) abh_stack_count_digits( $count ) ) . '">' . esc_html( (string) $count ) . '</span>';
+		$html .= '</div></div>';
+	}
 	if ( ! $compact ) {
 		$html .= '<div class="abh-stack-info">';
 		$html .= '<div class="abh-stack-title">' . esc_html__( 'Someday Stack', 'abh' ) . '</div>';
@@ -4245,7 +4361,10 @@ function abh_header_saw_it_markup() {
 		$gate  = ' data-login-title="' . esc_attr__( 'Join free', 'abh' ) . '" data-login-copy="' . esc_attr__( "Tell us one film you love and one you've been meaning to see. We'll take it from there.", 'abh' ) . '"';
 	}
 	$html  = '<a class="' . esc_attr( $cls ) . '" href="' . esc_url( $url ) . '" data-count="' . esc_attr( (string) $count ) . '" aria-label="' . esc_attr( $label ) . '" title="' . esc_attr( $label ) . '"' . ( $on_saw ? ' aria-current="page"' : '' ) . $gate . '>';
+	$html .= '<span class="header-library-invite-sawit-mark">';
 	$html .= function_exists( 'abh_saw_tv_icon_html' ) ? abh_saw_tv_icon_html() : '';
+	$html .= '<span class="abh-saw-tick-flash" aria-hidden="true"></span>';
+	$html .= '</span>';
 	$digits = function_exists( 'abh_stack_count_digits' ) ? abh_stack_count_digits( $count ) : strlen( (string) max( 0, (int) $count ) );
 	$html .= '<span class="header-library-invite-sawit-count" data-digits="' . esc_attr( (string) $digits ) . '">' . esc_html( (string) $count ) . '</span>';
 	$html .= '</a>';
@@ -4433,7 +4552,7 @@ function abh_library_tile_hover_actions_markup( $row ) {
 		);
 	} else {
 		$html .= abh_journal_icon_button(
-			'abh-icon-btn abh-mystuff-mark-watch abh-mystuff-to-someday',
+			'abh-icon-btn abh-mystuff-mark-watch abh-mystuff-to-someday' . ( $watched ? ' abh-icon-btn-locked' : '' ),
 			__( 'Someday', 'abh' ),
 			'bookmark',
 			false,
@@ -4445,7 +4564,7 @@ function abh_library_tile_hover_actions_markup( $row ) {
 		__( 'Next Up', 'abh' ),
 		'queue',
 		$queued,
-		' data-entry-id="' . esc_attr( $eid ) . '" data-tmdb="' . esc_attr( $tmdb ) . '" data-queued="' . ( $queued ? '0' : '1' ) . '"'
+		' data-entry-id="' . esc_attr( $eid ) . '" data-tmdb="' . esc_attr( $tmdb ) . '" data-queued="' . ( $queued ? '0' : '1' ) . '"' . ( $queued && function_exists( 'abh_library_put_back_data_attr' ) ? abh_library_put_back_data_attr( $row ) : '' )
 	);
 	$html .= abh_journal_icon_button(
 		'abh-icon-btn abh-mystuff-mark-watch abh-mystuff-saw-it',
@@ -4602,10 +4721,12 @@ function abh_hover_poster_chrome_css( $tiles ) {
 	$css   .= $t( ':hover .abh-library-tile-poster > .abh-taste-actions' ) . ',' . $t( ':focus-within .abh-library-tile-poster > .abh-taste-actions' ) . ',' . $t( '.is-poster-peek .abh-library-tile-poster > .abh-taste-actions' ) . '{opacity:1;visibility:visible;pointer-events:auto;}';
 	$css   .= $t( ' .abh-library-tile-poster > .abh-taste-actions .abh-icon-btn' ) . '{float:none;width:36px;height:36px;min-width:36px;padding:0;background:transparent;color:#eef4f8;box-shadow:none;pointer-events:auto;}';
 	$css   .= $t( ' .abh-library-tile-poster > .abh-taste-actions .abh-icon-btn:hover' ) . ',' . $t( ' .abh-library-tile-poster > .abh-taste-actions .abh-icon-btn:focus-visible' ) . ',' . $t( ' .abh-library-tile-poster > .abh-taste-actions .abh-icon-btn:active' ) . '{background:transparent;color:#F4C15A;transform:scale(1.08);outline:none;}';
+	$css   .= $t( ' .abh-library-tile-poster > .abh-taste-actions .abh-icon-btn.is-hover-quiet' ) . ',' . $t( ' .abh-library-tile-poster > .abh-taste-actions .abh-icon-btn.is-hover-quiet:hover' ) . '{color:#eef4f8;transform:none;}';
 	$css   .= $t( ' .abh-library-tile-poster > .abh-taste-actions .abh-icon-btn.abh-icon-btn-active' ) . '{background:transparent;color:#F4C15A;opacity:1;cursor:pointer;pointer-events:auto;transform:none;}';
 	$css   .= $t( ' .abh-library-tile-poster > .abh-taste-actions .abh-icon-btn.abh-icon-btn-active:hover' ) . '{color:#FFE08A;}';
 	$css   .= $t( ' .abh-library-tile-poster > .abh-taste-actions .abh-icon-btn.abh-icon-btn-active:hover' ) . ',' . $t( ' .abh-library-tile-poster > .abh-taste-actions .abh-icon-btn.abh-icon-btn-active:focus-visible' ) . '{background:transparent;color:#F4C15A;transform:none;}';
 	$css   .= $t( ' .abh-library-tile-poster > .abh-taste-actions .abh-icon-btn:disabled:not(.abh-icon-btn-active)' ) . '{opacity:.55;cursor:wait;pointer-events:none;transform:none;}';
+	$css   .= $t( ' .abh-library-tile-poster > .abh-taste-actions .abh-icon-btn.abh-icon-btn-locked' ) . ',' . $t( ' .abh-library-tile-poster > .abh-taste-actions .abh-icon-btn.abh-icon-btn-locked:hover' ) . '{color:#9aa8b3;opacity:.35;transform:none;cursor:default;pointer-events:none;}';
 	$css   .= $t( ' .abh-library-tile-poster > .abh-taste-actions .abh-icon-btn .abh-library-action-svg' ) . '{width:26px;height:26px;flex:0 0 26px;pointer-events:none;filter:drop-shadow(0 1px 2px rgba(0,0,0,.65));}';
 	$css   .= '@media (max-width:768px){' . $act . '{width:calc(100% - 12px)!important;max-width:calc(100% - 12px);padding:2px 4px;gap:0;}'
 		. $t( ' .abh-library-tile-poster > .abh-taste-actions .abh-icon-btn' ) . '{width:auto;height:32px;min-width:0;flex:1 1 0;max-width:36px;}'
@@ -4692,7 +4813,8 @@ function abh_library_tile_markup( $row, $args = array() ) {
 	if ( empty( $args['no_preview'] ) && function_exists( 'abh_tmdb_overview_preview_html' ) ) {
 		$preview = abh_tmdb_overview_preview_html( $movie_id, $tmdb );
 	}
-	$html  = '<div class="movie-tile' . ( $hover ? ' has-hover-actions' : '' ) . '" id="abh-library-' . $tile_n . '" data-entry-id="' . esc_attr( (string) (int) $row['id'] ) . '" data-tmdb="' . esc_attr( $tmdb ) . '" data-movie-id="' . esc_attr( (string) $movie_id ) . '" data-watched="' . ( $tile_w === 1 ? '1' : '0' ) . '" data-queued="' . esc_attr( (string) $tile_q ) . '" data-loved="' . esc_attr( (string) $tile_l ) . '">';
+	$tile_put = ( $tile_q && function_exists( 'abh_library_put_back_data_attr' ) ) ? abh_library_put_back_data_attr( $row ) : '';
+	$html  = '<div class="movie-tile' . ( $hover ? ' has-hover-actions' : '' ) . '" id="abh-library-' . $tile_n . '" data-entry-id="' . esc_attr( (string) (int) $row['id'] ) . '" data-tmdb="' . esc_attr( $tmdb ) . '" data-movie-id="' . esc_attr( (string) $movie_id ) . '" data-watched="' . ( $tile_w === 1 ? '1' : '0' ) . '" data-queued="' . esc_attr( (string) $tile_q ) . '" data-loved="' . esc_attr( (string) $tile_l ) . '"' . $tile_put . '">';
 	$html .= '<div class="abh-library-tile-poster">';
 	$html .= '<a href="' . esc_url( $href ) . '" class="poster-link">';
 		if ( $poster !== '' ) {
@@ -4736,7 +4858,9 @@ function abh_library_tile_markup( $row, $args = array() ) {
 			$watched_full    = abh_library_format_watched_at( $watched_raw );
 			$watched_compact = abh_library_format_watched_at( $watched_raw, true );
 			if ( $watched_full !== '' ) {
-				$watched_html  = '<span class="abh-library-tile-watched"> - Watched ';
+				// Future dates already carry "Scheduled:"; don't also say "Watched".
+				$tile_prefix   = ( strpos( $watched_full, 'Scheduled: ' ) === 0 ) ? ' - ' : ' - Watched ';
+				$watched_html  = '<span class="abh-library-tile-watched">' . $tile_prefix;
 				$watched_html .= '<span class="abh-watched-full">' . esc_html( $watched_full ) . '</span>';
 				$watched_html .= '<span class="abh-watched-compact">' . esc_html( $watched_compact ) . '</span>';
 				$watched_html .= '</span>';
@@ -4764,7 +4888,7 @@ function abh_library_tile_markup( $row, $args = array() ) {
 				);
 			} else {
 				$actions .= abh_journal_icon_button(
-					'abh-icon-btn abh-mystuff-mark-watch abh-mystuff-to-someday',
+					'abh-icon-btn abh-mystuff-mark-watch abh-mystuff-to-someday' . ( $state === 1 ? ' abh-icon-btn-locked' : '' ),
 					__( 'Someday', 'abh' ),
 					'bookmark',
 					false,
@@ -4776,7 +4900,7 @@ function abh_library_tile_markup( $row, $args = array() ) {
 				__( 'Next Up', 'abh' ),
 				'queue',
 				$queued,
-				' data-entry-id="' . esc_attr( $eid ) . '" data-tmdb="' . esc_attr( $tmdb ) . '" data-queued="' . ( $queued ? '0' : '1' ) . '"'
+				' data-entry-id="' . esc_attr( $eid ) . '" data-tmdb="' . esc_attr( $tmdb ) . '" data-queued="' . ( $queued ? '0' : '1' ) . '"' . ( $queued && function_exists( 'abh_library_put_back_data_attr' ) ? abh_library_put_back_data_attr( $row ) : '' )
 			);
 			$w_on     = $state === 1;
 			$actions .= abh_journal_icon_button(
@@ -5749,29 +5873,51 @@ function abh_library_requested_calendar_month() {
 	if ( preg_match( '/^\d{4}$/', $year_arg, $year ) ) {
 		$base  = $month !== '' ? $month : wp_date( 'Y-m' );
 		$month = abh_library_normalize_calendar_month( $year[0] . substr( $base, 4 ) );
-		$now   = wp_date( 'Y-m' );
-		if ( $month > $now ) {
-			$month = $now;
-		}
 	}
-	if ( $month !== '' ) {
-		return $month;
+	if ( $month === '' ) {
+		$latest = function_exists( 'abh_library_viewings_latest_month' ) ? abh_library_viewings_latest_month( get_current_user_id() ) : '';
+		$month  = $latest !== '' ? $latest : wp_date( 'Y-m' );
 	}
-	$latest = function_exists( 'abh_library_viewings_latest_month' ) ? abh_library_viewings_latest_month( get_current_user_id() ) : '';
-	if ( $latest !== '' ) {
-		return $latest;
+	$past = function_exists( 'abh_library_show_past_schedules' ) && abh_library_show_past_schedules();
+	$max  = function_exists( 'abh_library_calendar_max_month' ) ? abh_library_calendar_max_month( get_current_user_id(), $past ) : wp_date( 'Y-m' );
+	if ( $month > $max ) {
+		$month = $max;
 	}
-	return wp_date( 'Y-m' );
+	return $month;
+}
+}
+
+if ( ! function_exists( 'abh_library_show_past_schedules' ) ) {
+/**
+ * Calendar filter: include unconfirmed schedules whose day has already passed.
+ * Query param `past=1` so the URL can be shared and survives reload.
+ *
+ * @return bool
+ */
+function abh_library_show_past_schedules() {
+	if ( ! isset( $_GET['past'] ) || ! is_scalar( $_GET['past'] ) ) {
+		return false;
+	}
+	$raw = strtolower( trim( (string) wp_unslash( $_GET['past'] ) ) );
+	return in_array( $raw, array( '1', 'true', 'yes', 'on' ), true );
 }
 }
 
 if ( ! function_exists( 'abh_library_calendar_month_url' ) ) {
-function abh_library_calendar_month_url( $month ) {
+function abh_library_calendar_month_url( $month, $opts = array() ) {
 	$month = abh_library_normalize_calendar_month( $month );
 	$url   = function_exists( 'abh_library_listing_url' ) ? abh_library_listing_url( 'viewings' ) : add_query_arg( 'view', 'viewings' );
 	$args  = array();
 	if ( $month !== '' ) {
 		$args['month'] = $month;
+	}
+	$past = array_key_exists( 'past', $opts )
+		? ! empty( $opts['past'] )
+		: ( function_exists( 'abh_library_show_past_schedules' ) && abh_library_show_past_schedules() );
+	if ( $past ) {
+		$args['past'] = '1';
+	} else {
+		$url = remove_query_arg( 'past', $url );
 	}
 	return $args ? add_query_arg( $args, $url ) : $url;
 }
@@ -5807,10 +5953,14 @@ function abh_library_log_cal_nav_markup( $month ) {
 	$html  .= '<input type="hidden" name="view" value="viewings" />';
 	$html  .= '<input type="hidden" name="sort" value="' . esc_attr( $form_sort ) . '" />';
 	$html  .= '<input type="hidden" name="month" value="' . esc_attr( $month ) . '" />';
+	if ( function_exists( 'abh_library_show_past_schedules' ) && abh_library_show_past_schedules() ) {
+		$html .= '<input type="hidden" name="past" value="1" />';
+	}
 	$html .= '<div class="abh-log-cal-nav">';
 	$html .= '<a class="abh-log-cal-prev" href="' . esc_url( abh_library_calendar_month_url( $prev ) ) . '"><span aria-hidden="true">‹</span><span class="screen-reader-text">Previous month</span></a>';
 	$html .= '<h2 class="abh-log-cal-heading"><span class="abh-log-cal-month"><span class="abh-log-cal-month-full">' . esc_html( $month_long ) . '</span><span class="abh-log-cal-month-short">' . esc_html( $month_short ) . '</span></span>';
-	$bounds   = function_exists( 'abh_library_viewings_year_bounds' ) ? abh_library_viewings_year_bounds( get_current_user_id() ) : array( 'min' => (int) $month_year, 'max' => (int) wp_date( 'Y' ) );
+	$show_past = function_exists( 'abh_library_show_past_schedules' ) && abh_library_show_past_schedules();
+	$bounds    = function_exists( 'abh_library_viewings_year_bounds' ) ? abh_library_viewings_year_bounds( get_current_user_id(), $show_past ) : array( 'min' => (int) $month_year, 'max' => (int) wp_date( 'Y' ) );
 	$min_year = (int) $bounds['min'];
 	$max_year = (int) $bounds['max'];
 	$cur_year = (int) $month_year;
@@ -5828,7 +5978,8 @@ function abh_library_log_cal_nav_markup( $month ) {
 	$html .= '</select>';
 	$html .= '<a class="abh-log-cal-today' . ( $month === $now_month ? ' is-current' : '' ) . '" href="' . esc_url( abh_library_calendar_month_url( $now_month ) ) . '">Today</a>';
 	$html .= '</h2>';
-	$html .= '<a class="abh-log-cal-next' . ( $next <= $now_month ? '' : ' is-disabled' ) . '" href="' . esc_url( abh_library_calendar_month_url( $next ) ) . '"><span aria-hidden="true">›</span><span class="screen-reader-text">Next month</span></a>';
+	$max_month = function_exists( 'abh_library_calendar_max_month' ) ? abh_library_calendar_max_month( get_current_user_id(), $show_past ) : $now_month;
+	$html .= '<a class="abh-log-cal-next' . ( $next <= $max_month ? '' : ' is-disabled' ) . '" href="' . esc_url( abh_library_calendar_month_url( $next ) ) . '"><span aria-hidden="true">›</span><span class="screen-reader-text">Next month</span></a>';
 	$html .= '</div>';
 	$html .= '<noscript><button type="submit" class="abh-log-cal-year-go">Show year</button></noscript>';
 	$html .= '</form>';
@@ -5848,6 +5999,58 @@ function abh_library_viewing_label( $row ) {
 }
 }
 
+if ( ! function_exists( 'abh_library_viewing_is_scheduled_row' ) ) {
+/**
+ * Calendar / journal helper: unconfirmed or still-upcoming dated watches.
+ *
+ * @param array $row Viewing query row.
+ * @return bool
+ */
+function abh_library_viewing_is_scheduled_row( $row ) {
+	if ( ! is_array( $row ) ) {
+		return false;
+	}
+	$watched_at = isset( $row['watched_at'] ) ? $row['watched_at'] : '';
+	if ( $watched_at === '' ) {
+		return false;
+	}
+	// Not marked Saw it → still a schedule on the calendar.
+	if ( empty( $row['watched'] ) || (int) $row['watched'] !== 1 ) {
+		return true;
+	}
+	$created = isset( $row['viewing_created_at'] ) ? $row['viewing_created_at'] : ( isset( $row['created_at'] ) ? $row['created_at'] : null );
+	if ( function_exists( 'abh_library_viewing_is_schedule' ) && abh_library_viewing_is_schedule( $watched_at, $created ) ) {
+		return true;
+	}
+	return function_exists( 'abh_library_watched_at_is_future' ) && abh_library_watched_at_is_future( $watched_at );
+}
+}
+
+if ( ! function_exists( 'abh_library_calendar_sort_day_rows' ) ) {
+function abh_library_calendar_sort_day_rows( $day_rows ) {
+	if ( ! is_array( $day_rows ) ) {
+		return array();
+	}
+	if ( ! function_exists( 'abh_library_viewing_is_scheduled_row' ) ) {
+		return $day_rows;
+	}
+	usort(
+		$day_rows,
+		static function ( $a, $b ) {
+			$as = abh_library_viewing_is_scheduled_row( $a ) ? 0 : 1;
+			$bs = abh_library_viewing_is_scheduled_row( $b ) ? 0 : 1;
+			if ( $as !== $bs ) {
+				return $as - $bs;
+			}
+			$at = isset( $a['title'] ) ? (string) $a['title'] : '';
+			$bt = isset( $b['title'] ) ? (string) $b['title'] : '';
+			return strcasecmp( $at, $bt );
+		}
+	);
+	return $day_rows;
+}
+}
+
 if ( ! function_exists( 'abh_library_viewing_chip_html' ) ) {
 function abh_library_viewing_chip_html( $row ) {
 	$label  = abh_library_viewing_label( $row );
@@ -5858,8 +6061,11 @@ function abh_library_viewing_chip_html( $row ) {
 		$href = abh_library_entry_url( $row['library_id'] );
 	}
 	$format = trim( (string) ( isset( $row['format'] ) ? $row['format'] : '' ) );
-	$eid    = isset( $row['library_id'] ) ? (int) $row['library_id'] : 0;
-	$html   = '<span class="abh-log-cal-item">';
+	$scheduled = function_exists( 'abh_library_viewing_is_scheduled_row' ) && abh_library_viewing_is_scheduled_row( $row );
+	$html   = '<span class="abh-log-cal-item' . ( $scheduled ? ' is-scheduled' : '' ) . '">';
+	if ( $scheduled ) {
+		$html .= '<span class="abh-log-cal-scheduled">' . esc_html__( 'Scheduled', 'abh' ) . '</span>';
+	}
 	$html  .= $href !== '' ? '<a class="abh-log-cal-name" href="' . esc_url( $href ) . '">' : '<span class="abh-log-cal-name">';
 	$html  .= '<span class="abh-log-cal-title">' . esc_html( $title !== '' ? $title : $label ) . '</span>';
 	if ( $year !== '' ) {
@@ -5921,6 +6127,11 @@ function abh_library_viewings_table_markup( $items, $month = '' ) {
 			$undated[] = $row;
 		}
 	}
+	if ( function_exists( 'abh_library_calendar_sort_day_rows' ) ) {
+		foreach ( $by_day as $day_key => $day_rows ) {
+			$by_day[ $day_key ] = abh_library_calendar_sort_day_rows( $day_rows );
+		}
+	}
 	try {
 		$start = new DateTimeImmutable( $month . '-01', wp_timezone() );
 	} catch ( Exception $e ) {
@@ -5933,7 +6144,14 @@ function abh_library_viewings_table_markup( $items, $month = '' ) {
 	$now_month     = wp_date( 'Y-m' );
 	$month_name    = date_i18n( 'F', strtotime( $month . '-15 12:00:00' ) );
 	$heading       = $month_name . ' ' . $month_year;
-	$html          = '<div class="abh-log-calendar" data-month="' . esc_attr( $month ) . '" data-now="' . esc_attr( $now_month ) . '" data-today="' . esc_attr( $today ) . '">';
+	$show_past     = function_exists( 'abh_library_show_past_schedules' ) && abh_library_show_past_schedules();
+	$max_month     = function_exists( 'abh_library_calendar_max_month' ) ? abh_library_calendar_max_month( get_current_user_id(), $show_past ) : $now_month;
+	$html          = '<div class="abh-log-calendar" data-month="' . esc_attr( $month ) . '" data-now="' . esc_attr( $now_month ) . '" data-today="' . esc_attr( $today ) . '" data-max-month="' . esc_attr( $max_month ) . '">';
+	$past_on_url   = function_exists( 'abh_library_calendar_month_url' ) ? abh_library_calendar_month_url( $month, array( 'past' => true ) ) : add_query_arg( 'past', '1' );
+	$past_off_url  = function_exists( 'abh_library_calendar_month_url' ) ? abh_library_calendar_month_url( $month, array( 'past' => false ) ) : remove_query_arg( 'past' );
+	$html         .= '<div class="abh-log-cal-filters">';
+	$html         .= '<a class="abh-log-cal-filter' . ( $show_past ? ' is-on' : '' ) . '" href="' . esc_url( $show_past ? $past_off_url : $past_on_url ) . '" role="switch" aria-checked="' . ( $show_past ? 'true' : 'false' ) . '">' . esc_html__( 'Show past schedules', 'abh' ) . '</a>';
+	$html         .= '</div>';
 	$html .= '<div class="abh-log-cal-weekdays" aria-hidden="true">';
 	$weekdays = array(
 		array( 'Sun', 'S' ),
@@ -6008,8 +6226,35 @@ function abh_library_viewings_table_markup( $items, $month = '' ) {
 		$html .= '<p class="library-search-empty">No watched films yet. Mark a movie watched in your journal to start the list.</p>';
 		}
 	}
-	$payload = array();
+	$payload        = array();
+	$payload_by_day = array();
+	$payload_loose  = array();
 	foreach ( (array) $items as $row ) {
+		$date = isset( $row['watched_at'] ) ? (string) $row['watched_at'] : '';
+		if ( preg_match( '/^\d{4}-\d{2}-\d{2}$/', $date ) ) {
+			if ( ! isset( $payload_by_day[ $date ] ) ) {
+				$payload_by_day[ $date ] = array();
+			}
+			$payload_by_day[ $date ][] = $row;
+		} else {
+			$payload_loose[] = $row;
+		}
+	}
+	if ( function_exists( 'abh_library_calendar_sort_day_rows' ) ) {
+		foreach ( $payload_by_day as $day_key => $day_rows ) {
+			$payload_by_day[ $day_key ] = abh_library_calendar_sort_day_rows( $day_rows );
+		}
+	}
+	ksort( $payload_by_day );
+	foreach ( $payload_by_day as $day_rows ) {
+		foreach ( $day_rows as $row ) {
+			$payload[] = array(
+				'watched_at' => isset( $row['watched_at'] ) ? (string) $row['watched_at'] : '',
+				'chip'       => abh_library_viewing_chip_html( $row ),
+			);
+		}
+	}
+	foreach ( $payload_loose as $row ) {
 		$payload[] = array(
 			'watched_at' => isset( $row['watched_at'] ) ? (string) $row['watched_at'] : '',
 			'chip'       => abh_library_viewing_chip_html( $row ),
@@ -6886,6 +7131,7 @@ add_action(
 		$css .= '.journal-viewings-list{display:flex;flex-direction:column;gap:.5rem;margin:0;padding:0;list-style:none;}';
 		$css .= '.journal-viewings-list li,.journal-viewing{margin:0;padding:.55rem .75rem;border:1px solid #e2e8ec;border-radius:10px;background:#f7fafb;color:#2A4657;font-size:.95rem;line-height:1.35;}';
 		$css .= '.journal-viewing-meta{font-weight:600;color:#2A4657;}';
+		$css .= '.journal-viewing.is-scheduled .journal-viewing-meta,.journal-viewing-meta.is-scheduled{color:#B67818;}';
 		$css .= '.journal-viewing-edit{appearance:none;-webkit-appearance:none;display:block;width:100%;margin:0;padding:0;border:0;background:transparent;color:inherit;font:inherit;font-weight:inherit;text-align:left;cursor:pointer;}';
 		$css .= '.journal-viewing-date{color:inherit;font-weight:inherit;text-decoration:none;}';
 		$css .= 'a.journal-viewing-date:hover,a.journal-viewing-date:focus{color:#D48B1F;}';
@@ -6913,6 +7159,12 @@ add_action(
 		$css .= '.abh-profile-library-bit .abh-profile-view-link{display:inline-flex;align-items:center;margin:0;padding:0;line-height:1.2;font-size:inherit;font-weight:600;}';
 		$css .= '.abh-library-pins{margin:0;}';
 		$css .= '.abh-log-calendar{width:100%;max-width:100%;margin:0 0 1.5rem;min-width:0;overflow:hidden;}';
+		$css .= '.abh-log-cal-filters{display:flex;align-items:center;justify-content:flex-end;gap:10px;margin:0 0 10px;}';
+		$css .= '.abh-log-cal-filter{display:inline-flex;align-items:center;margin:0;padding:0;border:0;background:transparent;color:#5c6f7c;font-size:.82rem;font-weight:700;line-height:1.2;text-decoration:none;cursor:pointer;}';
+		$css .= '.abh-log-cal-filter:hover,.abh-log-cal-filter:focus{color:#D48B1F;outline:none;}';
+		$css .= '.abh-log-cal-filter.is-on{color:#B67818;}';
+		$css .= '.abh-log-cal-filter::before{content:"";display:inline-block;width:14px;height:14px;margin-right:8px;border:1.5px solid currentColor;border-radius:3px;background:transparent;box-sizing:border-box;flex:0 0 auto;}';
+		$css .= '.abh-log-cal-filter.is-on::before{background:#B67818;border-color:#B67818;box-shadow:inset 0 0 0 2px #fff;}';
 		$css .= '.abh-library-viewings-mode{min-width:0;max-width:100%;overflow-x:hidden;}';
 		$css .= '.abh-log-cal-wd-short{display:none;}';
 		$css .= '.abh-log-cal-nav{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0 0 12px;}';
@@ -6950,8 +7202,11 @@ add_action(
 		$css .= '.abh-log-cal-more:hover{color:#a5874c;}';
 		$css .= '.abh-log-cal-more:focus-visible{color:#a5874c;outline:2px solid #C98C28;outline-offset:2px;}';
 		$css .= '.abh-log-cal-item{display:block;margin:0 0 .28rem;padding:.2rem .3rem;border-radius:6px;background:#f3f7f9;color:#2A4657;text-decoration:none;font-size:.78rem;line-height:1.25;font-weight:600;}';
+		$css .= '.abh-log-cal-item.is-scheduled{background:rgba(244,193,90,.14);color:#B67818;box-shadow:inset 0 0 0 1px rgba(182,120,24,.35);}';
+		$css .= '.abh-log-cal-scheduled{display:block;margin:0 0 .12rem;font-size:.62rem;font-weight:800;letter-spacing:.04em;text-transform:uppercase;color:#B67818;line-height:1.1;}';
 		$css .= '.abh-log-cal-name{color:inherit;text-decoration:none;}';
 		$css .= '.abh-log-cal-item:hover,.abh-log-cal-item:focus-within{background:#eef3f6;}';
+		$css .= '.abh-log-cal-item.is-scheduled:hover,.abh-log-cal-item.is-scheduled:focus-within{background:rgba(244,193,90,.22);}';
 		$css .= '.abh-log-cal-item:hover .abh-log-cal-name,.abh-log-cal-name:hover,.abh-log-cal-name:focus{color:#D48B1F;}';
 		$css .= '.abh-log-cal-format{display:block;font-weight:500;color:#6b7c86;font-size:.7rem;}';
 		$css .= '.abh-log-cal-rating{display:block;margin-top:.1rem;}';
@@ -6966,6 +7221,7 @@ add_action(
 		$css .= '#abh-log-cal-pop .abh-log-cal-pop-head{margin:0 0 .5rem;font-size:.72rem;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:#7a8b95;}';
 		$css .= '#abh-log-cal-pop .abh-log-cal-pop-list{display:flex;flex-direction:column;gap:.3rem;margin:0;padding:0;}';
 		$css .= '#abh-log-cal-pop .abh-log-cal-item{margin:0;padding:.3rem .42rem;font-size:.8rem;line-height:1.3;max-height:none;overflow:visible;display:block;-webkit-line-clamp:unset;white-space:normal;}';
+		$css .= '#abh-log-cal-pop .abh-log-cal-scheduled{display:inline-block;margin:0 .35rem 0 0;vertical-align:middle;}';
 		$css .= '#abh-log-cal-pop .abh-log-cal-item-year{display:inline;font-weight:500;}';
 		$css .= '#abh-log-cal-pop .abh-log-cal-format{display:block;font-size:.72rem;}';
 		$css .= '#abh-log-cal-pop .abh-log-cal-rating{display:block;}';
@@ -6974,6 +7230,8 @@ add_action(
 		$css .= '.abh-log-cal-heading{font-size:.95rem;gap:.35rem;min-width:0;}';
 		$css .= '.abh-log-cal-prev,.abh-log-cal-next{width:32px;height:32px;flex:0 0 auto;}';
 		$css .= '.abh-log-cal-today{height:32px;padding:0 .65rem;font-size:.75rem;}';
+		$css .= '.abh-log-cal-filters{margin:0 0 8px;justify-content:flex-start;}';
+		$css .= '.abh-log-cal-filter{font-size:.75rem;}';
 		$css .= '#abh-log-cal-year{height:32px;line-height:30px;font-size:.85rem;padding:0 1.6rem 0 .55rem;}';
 		$css .= '.abh-log-cal-year-go{height:32px;line-height:30px;font-size:.75rem;padding:0 .65rem;margin:0 0 8px;}';
 		$css .= '.abh-log-cal-wd-full{display:none;}';
@@ -7499,37 +7757,58 @@ add_action(
     };
     if (!window.abhConfirmWatchedToSomeday) {
       window.abhConfirmWatchedToSomeday = function () {
-        return window.confirm("Move this film to Someday? Your journal notes and dates stay.");
+        return window.confirm("Move this movie to Someday Stack? This will delete all past watch dates.");
+      };
+    }
+    if (!window.abhLeaveNextUpMessage) {
+      window.abhLeaveNextUpMessage = function (from, el) {
+        var put = "";
+        var node = el && el.closest ? (el.closest("[data-put-back]") || el) : el;
+        if (node && node.getAttribute) put = node.getAttribute("data-put-back") || "";
+        var sawOn = !!(from && from.watched);
+        if (!sawOn && el && el.closest) {
+          var place = el.closest(".movie-page-hero-journal-place");
+          if (place && place.querySelector(".movie-page-hero-journal-open.abh-icon-btn-active, .abh-heart-watched.abh-icon-btn-active, .abh-mystuff-saw-it.abh-icon-btn-active")) {
+            sawOn = true;
+          }
+        }
+        if (sawOn || put === "watched") return "Remove from Next Up? This movie will stay on Saw it.";
+        if (put === "picks") return "Remove from Next Up? This movie will return to Picks.";
+        if (put === "featured") return "Remove from Next Up? This movie will leave your library.";
+        if (put === "catalog") return "Remove from Next Up? This movie will go to Someday Stack.";
+        return "Remove from Next Up? This movie will return to Someday Stack.";
+      };
+      window.abhConfirmLeaveNextUp = function (from, el) {
+        return window.confirm(window.abhLeaveNextUpMessage(from, el));
       };
     }
     window.abhWatchButtonTarget = function (from, btn) {
       var to = { inLibrary: true, queued: !!(from && from.queued), watched: !!(from && from.watched), loved: !!(from && from.loved) };
       if (!btn) return to;
-      to.watched = btn.getAttribute("data-watched") !== "0";
-      if (to.watched) {
-        // Keep Next Up when marking Saw it; Put back clears the queue.
-        to.queued = !!(from && from.queued);
-      } else if (btn.hasAttribute("data-queued")) {
-        to.queued = btn.getAttribute("data-queued") === "1";
-        if (!to.queued) to.loved = false;
-      } else {
-        to.queued = false;
-        to.loved = false;
-      }
+          to.watched = btn.getAttribute("data-watched") !== "0";
+          if (to.watched) {
+            // Keep Next Up when marking Saw it.
+            to.queued = !!(from && from.queued);
+          } else if (from && from.queued) {
+            to.queued = true;
+            to.loved = false;
+          } else if (btn.hasAttribute("data-queued")) {
+            to.queued = btn.getAttribute("data-queued") === "1";
+            if (!to.queued) to.loved = false;
+          } else {
+            to.queued = false;
+            to.loved = false;
+          }
       return to;
     };
-    window.abhConfirmShelfMove = function (from, to) {
+    window.abhConfirmShelfMove = function (from, to, el) {
       if (!from || !from.inLibrary) return true;
       if (from.queued && to.queued) return true;
       // Saw it ∩ Next Up is allowed; joining the queue is not leaving Saw it.
       if (from.watched && to.queued && to.watched) return true;
-      if (from.queued && !to.queued && to.watched) {
-        // Watch no longer forces leave-queue; only Put back / explicit unqueue.
-        return true;
-      }
-      // Queue-only leave: no shelf move — put-back keeps Picks / Someday / Saw it.
-      if (from.queued && !to.queued && !!to.watched === !!from.watched) {
-        return window.confirm("Remove from Next up?");
+      // Leave Next Up: Saw it stays on Saw it; otherwise put back to source.
+      if (from.queued && !to.queued) {
+        return window.abhConfirmLeaveNextUp(from, el);
       }
       if (from.watched && !to.watched && !to.queued) {
         return window.abhConfirmWatchedToSomeday();
@@ -7784,7 +8063,11 @@ add_action(
           var toQ = leaveQ
             ? { inLibrary: true, queued: false, watched: fromQ.watched, loved: fromQ.loved }
             : { inLibrary: true, queued: true, watched: !!(fromQ.watched || onSawPage), loved: fromQ.loved };
-          if (window.abhConfirmShelfMove && !window.abhConfirmShelfMove(fromQ, toQ)) return;
+          if (leaveQ) {
+            if (!window.abhConfirmLeaveNextUp(fromQ, queue)) return;
+          } else if (window.abhConfirmShelfMove && !window.abhConfirmShelfMove(fromQ, toQ, queue)) {
+            return;
+          }
           queue.disabled = true;
           var q = new URLSearchParams();
           q.set("action", "abh_save_library");
@@ -7854,7 +8137,7 @@ add_action(
         if (mark && inListing(mark)) {
           e.preventDefault();
           e.stopPropagation();
-          if (mark.disabled) return;
+          if (mark.disabled || mark.classList.contains("abh-icon-btn-locked") || mark.getAttribute("aria-disabled") === "true") return;
           if (window.abhConfirmShelfMove) {
             var fromM = window.abhReadTileState(mark);
             var toM = window.abhWatchButtonTarget ? window.abhWatchButtonTarget(fromM, mark) : { inLibrary: true, queued: fromM.queued, watched: fromM.watched, loved: fromM.loved };
@@ -7886,6 +8169,10 @@ add_action(
             var fromH = window.abhReadTileState(heart);
             var toH = { inLibrary: true, queued: fromH.queued, watched: true, loved: true };
             if (!window.abhConfirmShelfMove(fromH, toH)) return;
+          }
+          if (!turningOn) {
+            if (window.abhSetIconActive) window.abhSetIconActive(heart, false);
+            else heart.classList.remove("abh-icon-btn-active");
           }
           heart.disabled = true;
           var onLovedFilter = /(?:^|[?&])loved=1(?:&|$)/.test(location.search);
@@ -8316,7 +8603,7 @@ add_action(
         var toQ = leaveQ
           ? { inLibrary: true, queued: false, watched: fromQ.watched, loved: fromQ.loved }
           : { inLibrary: true, queued: true, watched: fromQ.watched, loved: fromQ.loved };
-        if (window.abhConfirmShelfMove && !window.abhConfirmShelfMove(fromQ, toQ)) return;
+        if (window.abhConfirmShelfMove && !window.abhConfirmShelfMove(fromQ, toQ, hoverBtn)) return;
         hoverBody.set("action", "abh_save_library");
         hoverBody.set("entry_id", hoverBtn.getAttribute("data-entry-id") || "");
         hoverBody.set("tmdb_id", hoverBtn.getAttribute("data-tmdb") || "");
@@ -8457,7 +8744,7 @@ add_action(
       e.preventDefault();
       e.stopPropagation();
       if (typeof e.stopImmediatePropagation === "function") e.stopImmediatePropagation();
-      if (savePick.disabled) return;
+      if (savePick.disabled || savePick.classList.contains("abh-icon-btn-locked") || savePick.getAttribute("aria-disabled") === "true") return;
       var saveTile = savePick.closest(".abh-taste-tile");
       if (saveTile && saveTile.getAttribute("data-picks-busy") === "1") return;
       if (window.abhConfirmShelfMove) {
@@ -9032,6 +9319,7 @@ document.addEventListener("DOMContentLoaded", function () {
     var items = [];
     try { items = JSON.parse(dataEl.textContent || "[]") || []; } catch (e) { items = []; }
     var nowMonth = cal.getAttribute("data-now") || "";
+    var maxMonth = cal.getAttribute("data-max-month") || nowMonth;
     var todayIso = cal.getAttribute("data-today") || "";
     var month = cal.getAttribute("data-month") || nowMonth;
     var monthNames = ["January","February","March","April","May","June","July","August","September","October","November","December"];
@@ -9060,7 +9348,7 @@ document.addEventListener("DOMContentLoaded", function () {
     }
     function setMonth(ym) {
       if (!/^\d{4}-\d{2}$/.test(ym)) return;
-      if (nowMonth && ym > nowMonth) ym = nowMonth;
+      if (maxMonth && ym > maxMonth) ym = maxMonth;
       month = ym;
       // The re-render replaces the cells the popup was anchored to.
       calHidePop();
@@ -9086,7 +9374,30 @@ document.addEventListener("DOMContentLoaded", function () {
       if (monthFullEl) monthFullEl.textContent = monthNames[m - 1];
       if (monthShortEl) monthShortEl.textContent = monthShort[m - 1];
       if (yearSel) {
-        yearSel.value = String(y);
+        var wantYear = String(y);
+        var hasYear = false;
+        var yi;
+        for (yi = 0; yi < yearSel.options.length; yi++) {
+          if (yearSel.options[yi].value === wantYear) {
+            hasYear = true;
+            break;
+          }
+        }
+        if (!hasYear) {
+          var yearOpt = document.createElement("option");
+          yearOpt.value = wantYear;
+          yearOpt.textContent = wantYear;
+          var placed = false;
+          for (yi = 0; yi < yearSel.options.length; yi++) {
+            if (parseInt(yearSel.options[yi].value, 10) < y) {
+              yearSel.insertBefore(yearOpt, yearSel.options[yi]);
+              placed = true;
+              break;
+            }
+          }
+          if (!placed) yearSel.appendChild(yearOpt);
+        }
+        yearSel.value = wantYear;
         yearSel.setAttribute("data-month", pad(m));
       }
       cal.setAttribute("data-month", month);
@@ -9094,7 +9405,7 @@ document.addEventListener("DOMContentLoaded", function () {
       if (prevA) prevA.href = monthUrl(prev);
       if (nextA) {
         nextA.href = monthUrl(next);
-        if (next <= nowMonth) nextA.classList.remove("is-disabled");
+        if (next <= maxMonth) nextA.classList.remove("is-disabled");
         else nextA.classList.add("is-disabled");
       }
       if (todayA) {
@@ -9337,7 +9648,6 @@ document.addEventListener("DOMContentLoaded", function () {
       yearSel.addEventListener("change", function () {
         var mm = yearSel.getAttribute("data-month") || "01";
         var year = parseInt(yearSel.value, 10);
-        if (nowMonth && (year + "-" + mm) > nowMonth) mm = nowMonth.slice(5, 7);
         setMonth(year + "-" + mm);
       });
       if (yearSel.form) {
