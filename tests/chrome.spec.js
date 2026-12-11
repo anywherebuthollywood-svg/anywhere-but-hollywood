@@ -1,7 +1,7 @@
 const { test, expect } = require('@playwright/test');
 const { execFileSync } = require('node:child_process');
 const { clickFeaturedPoster, expectHeaderShelfLinks, expectLibraryNav, headerAccountMenu, mobileNav, openFirstWriteup, openMyLibrary, signIn, tap } = require('./support/nav');
-const { saveJournalInplace, startJournalWatch } = require('./support/journal');
+const { inplaceCard, inplaceNoteRow, inplaceWatchRow, saveJournalInplace, startJournalWatch } = require('./support/journal');
 
 const MEMBER = 'abhplay1';
 
@@ -51,11 +51,16 @@ async function openWriteup(page, index = 0) {
 }
 
 async function addWatched(page) {
-  const someday = page.locator('.movie-page-hero-journal-place').getByRole('button', { name: 'Someday', exact: true });
-  await someday.click();
-  await expect(someday).toHaveClass(/abh-icon-btn-active/, { timeout: 15_000 });
+  const place = page.locator('.movie-page-hero-journal-place');
+  const someday = place.getByRole('button', { name: 'Someday', exact: true });
+  if (await someday.count()) {
+    await someday.click();
+    await expect(place.locator('.movie-page-hero-journal-someday, .abh-taste-someday')).toHaveClass(
+      /abh-icon-btn-active/,
+      { timeout: 15_000 }
+    );
+  }
   const sheet = await startJournalWatch(page);
-  await sheet.getByRole('button', { name: 'Today' }).click();
   await saveJournalInplace(page, sheet);
   // Every caller here wants the shelf next.
   await page.goto('/library/');
@@ -1275,43 +1280,51 @@ test.describe('header chrome as a member', { tag: '@local' }, () => {
     // rules the narrow-screen layout gives the secondary actions used to outrank
     // it: a stuck :hover (touch devices) flattened the CTA into dark text on
     // nothing. It idles grey and answers in the site gold on hover.
-    const add = page.locator('.movie-page-hero-journal-place').getByRole('button', { name: 'Someday', exact: true });
+    const place = page.locator('.movie-page-hero-journal-place');
+    const add = place.getByRole('button', { name: 'Someday', exact: true });
     await expect(add).toHaveCSS('color', 'rgb(238, 244, 248)');
 
     await add.hover();
     await expect(add).toHaveCSS('color', 'rgb(244, 193, 90)');
 
     await add.click();
-    await expect(add).toHaveClass(/abh-icon-btn-active/, { timeout: 15_000 });
+    await expect(place.locator('.movie-page-hero-journal-someday, .abh-taste-someday')).toHaveClass(
+      /abh-icon-btn-active/,
+      { timeout: 15_000 }
+    );
     const sheet = page.locator('.movie-page-hero-journal');
-    await sheet.locator('.movie-page-hero-journal-add-note').click();
+    await sheet.locator('.movie-page-hero-journal-add').click();
     const cancel = sheet.locator('.abh-library-inplace-cancel');
     await expect(cancel).toBeVisible();
-    await expect(cancel).toHaveCSS('color', 'rgb(238, 244, 248)');
+    await expect(cancel).toHaveCSS('color', 'rgb(85, 102, 119)');
     await cancel.hover();
-    await expect(cancel).toHaveCSS('color', 'rgb(244, 193, 90)');
+    await expect(cancel).toHaveCSS('color', 'rgb(136, 153, 170)');
   });
 
-  test('the movie journal add watch and add note are icons', async ({ page }) => {
+  test('the movie journal empty state is a plus that opens one input card', async ({ page }) => {
     await signIn(page, MEMBER);
     await openWriteup(page, 0);
     const journal = page.locator('.movie-page-hero-journal');
-    const watch = journal.locator('.movie-page-hero-journal-add-watch');
-    const note = journal.locator('.movie-page-hero-journal-add-note');
-    await expect(watch).toBeVisible();
-    await expect(note).toBeVisible();
-    await expect(watch).toHaveAttribute('aria-label', 'Add watch');
-    await expect(note).toHaveAttribute('aria-label', 'Add note');
-    await expect(watch.locator('.abh-library-action-svg')).toBeVisible();
-    await expect(note.locator('.abh-library-action-svg')).toBeVisible();
-    await expect(watch.locator('.movie-page-hero-journal-start-copy')).toHaveText('Journal or schedule a watch');
-    await expect(note.locator('.movie-page-hero-journal-start-copy')).toHaveText('Add a note, link, or video URL');
-    const watchIcon = await watch.locator('.abh-library-action-svg').boundingBox();
-    const noteIcon = await note.locator('.abh-library-action-svg').boundingBox();
-    expect(watchIcon && watchIcon.width).toBeGreaterThanOrEqual(34);
-    expect(noteIcon && noteIcon.width).toBeGreaterThanOrEqual(34);
-    await watch.click();
+    const add = journal.locator('.movie-page-hero-journal-add');
+    await expect(journal.locator('.movie-page-hero-journal-empty')).toHaveText('Watched it? Drop a note.');
+    await expect(add).toBeVisible();
+    await expect(add).toHaveAttribute('aria-label', 'Add to journal');
+    await expect(add).toHaveAttribute('aria-expanded', 'false');
+    const plus = await add.boundingBox();
+    expect(plus && plus.width).toBeGreaterThanOrEqual(26);
+    expect(plus && plus.height).toBeGreaterThanOrEqual(26);
+    await add.click();
+    await expect(add).toHaveClass(/is-open/);
+    await expect(add).toHaveAttribute('aria-expanded', 'true');
     await expect(journal.locator('.abh-library-inplace-save')).toBeVisible();
+    await expect(inplaceNoteRow(journal).locator('.abh-library-note-input')).toBeVisible();
+    await expect(journal.getByRole('button', { name: 'Add date' })).toBeVisible();
+    await expect(journal.getByRole('button', { name: 'Format' })).toBeVisible();
+    await expect(inplaceCard(journal).getByRole('checkbox', { name: 'Share as comment' })).toBeVisible();
+    await expect(journal.getByRole('button', { name: 'Today' })).toHaveCount(0);
+    await add.click();
+    await expect(add).not.toHaveClass(/is-open/);
+    await expect(journal.locator('.abh-library-inplace-save')).toHaveCount(0);
   });
 
   test('a vertical swipe over the movie journal still scrolls the page', async ({ page }) => {

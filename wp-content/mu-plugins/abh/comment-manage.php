@@ -16,7 +16,12 @@ function abh_comment_user_can_manage( $comment ) {
 		return false;
 	}
 	$comment = get_comment( $comment );
-	if ( ! $comment || (string) $comment->comment_approved !== '1' ) {
+	if ( ! $comment ) {
+		return false;
+	}
+	// Authors can fix a typo while the comment is still held for moderation.
+	$status = (string) $comment->comment_approved;
+	if ( $status !== '1' && $status !== '0' ) {
 		return false;
 	}
 	$post = get_post( (int) $comment->comment_post_ID );
