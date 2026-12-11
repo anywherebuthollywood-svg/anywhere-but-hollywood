@@ -1566,6 +1566,13 @@ html[data-abh-theme="dark"] h2.movie-page-hero-journal-title{color:#9aa8b3!impor
 .movie-page-hero-journal .journal-viewing.is-inplace .abh-library-viewing{order:3}
 .movie-page-hero-journal .journal-viewing.is-inplace .abh-journal-scheduled-hint{order:4;margin:0;font-size:12px;font-style:italic;color:#556677;line-height:1.35}
 .movie-page-hero-journal .journal-viewing.is-inplace .abh-journal-scheduled-hint[hidden]{display:none!important}
+.movie-page-hero-journal .journal-viewing:not(.is-inplace) .abh-library-inplace-chips,
+.movie-page-hero-journal .journal-viewing:not(.is-inplace) .abh-journal-scheduled-hint,
+.movie-page-hero-journal .journal-viewing:not(.is-inplace) .abh-library-inplace-actions,
+.movie-page-hero-journal .journal-viewing:not(.is-inplace) .abh-library-inplace-save,
+.movie-page-hero-journal .journal-viewing:not(.is-inplace) .abh-library-inplace-cancel,
+.movie-page-hero-journal .journal-viewing:not(.is-inplace) .abh-library-viewing,
+.movie-page-hero-journal .journal-viewing:not(.is-inplace) .abh-library-note-row{display:none!important}
 .movie-page-hero-journal .journal-viewing.is-inplace .abh-library-inplace-actions{order:5}
 .movie-page-hero-journal .journal-chip,.movie-page-hero-journal .abh-journal-chip{display:inline-flex;align-items:center;gap:2px;background:#2a3a4a;border:1px solid #2a3a4a;border-radius:16px;color:#8899aa}
 .movie-page-hero-journal .abh-journal-chip.is-active{background:#c8a44e22;border-color:#c8a44e33;color:#F4C15A}

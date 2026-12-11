@@ -54,6 +54,8 @@ async function startJournalNote(page) {
 async function waitForJournalSave(page, journal) {
   const sheet = journal || journalSheet(page);
   await expect(sheet.locator('.journal-viewing.is-inplace')).toHaveCount(0, { timeout: 15_000 });
+  await expect(sheet.locator('.abh-library-inplace-chips')).toHaveCount(0);
+  await expect(sheet.locator('.abh-journal-scheduled-hint')).toHaveCount(0);
   await expect(sheet.locator('.movie-page-hero-journal-editor')).toBeHidden();
 }
 

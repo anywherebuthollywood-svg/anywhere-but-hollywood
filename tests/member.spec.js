@@ -1196,6 +1196,37 @@ test.describe('member', () => {
     await expect(journal.locator('.journal-viewing--note')).toHaveCount(0);
   });
 
+  test('closing the journal editor drops leftover date chips', async ({ page }) => {
+    await signIn(page, MEMBER);
+    await openWriteup(page, 0);
+    const journal = await startJournalWatch(page);
+    await inplaceNoteRow(journal).locator('.abh-library-note-input').fill('test 1');
+    await saveJournalInplace(page, journal);
+
+    const watch = journal.locator('.journal-viewing:not(.journal-viewing--note)');
+    await expect(watch.locator('.journal-viewing-note')).toContainText('test 1');
+    await watch.locator('.journal-viewing-pencil').click();
+    await expect(journal.locator('.abh-library-inplace-chips')).toBeVisible();
+    await expect(journal.locator('.abh-library-inplace-save')).toBeVisible();
+
+    await journal.locator('.abh-library-inplace-cancel').evaluate((el) => el.click());
+    await expect(journal.locator('.journal-viewing.is-inplace')).toHaveCount(0);
+    await expect(journal.locator('.abh-library-inplace-chips')).toHaveCount(0);
+    await expect(journal.locator('.abh-journal-scheduled-hint')).toHaveCount(0);
+    await expect(journal.locator('.abh-library-inplace-save')).toHaveCount(0);
+    await expect(journal.locator('.movie-page-hero-journal-add')).toHaveAttribute('aria-expanded', 'false');
+    await expect(watch.locator('.journal-viewing-note')).toContainText('test 1');
+
+    await watch.locator('.journal-viewing-pencil').click();
+    await expect(journal.locator('.abh-library-inplace-chips')).toBeVisible();
+    await journal.locator('.movie-page-hero-journal-add').click();
+    await expect(journal.locator('.journal-viewing.is-inplace')).toHaveCount(0);
+    await expect(journal.locator('.abh-library-inplace-chips')).toHaveCount(0);
+    await expect(journal.locator('.abh-journal-scheduled-hint')).toHaveCount(0);
+    await expect(journal.locator('.movie-page-hero-journal-add')).toHaveAttribute('aria-expanded', 'false');
+    await expect(watch.locator('.journal-viewing-note')).toContainText('test 1');
+  });
+
   test('the journal plus opens a note-first card with opt-in date and format', async ({ page }) => {
     await signIn(page, MEMBER);
     await openWriteup(page, 0);

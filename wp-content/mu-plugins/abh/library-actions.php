@@ -6856,6 +6856,10 @@ document.addEventListener("DOMContentLoaded", function () {
       wrap.classList.remove("is-inplace-with-note");
       wrap.classList.remove("is-inplace-watch");
       wrap.classList.remove("is-inplace-note");
+      wrap.querySelectorAll(".movie-page-hero-journal-view .journal-viewing").forEach(function (card) {
+        dropInplaceChrome(card);
+        revealCardDisplay(card);
+      });
     }
     wrap.classList.toggle("is-inplace", !!on);
     wrap.classList.toggle("is-inplace-watch", !!on && kind === "watch");
@@ -6940,8 +6944,17 @@ document.addEventListener("DOMContentLoaded", function () {
   }
   function dropInplaceChrome(card) {
     if (!card) return;
-    card.querySelectorAll(".abh-library-inplace-actions, .abh-library-inplace-save, .abh-library-inplace-cancel, .abh-library-inplace-remove").forEach(function (el) {
+    card.querySelectorAll(".abh-library-inplace-actions, .abh-library-inplace-save, .abh-library-inplace-cancel, .abh-library-inplace-remove, .abh-library-inplace-chips, .abh-journal-scheduled-hint").forEach(function (el) {
       if (el.parentNode) el.parentNode.removeChild(el);
+    });
+    card.classList.remove("is-inplace");
+    card.classList.remove("is-date-open");
+  }
+  function revealCardDisplay(card) {
+    if (!card) return;
+    Array.prototype.forEach.call(card.children, function (el) {
+      if (isInplaceChrome(el)) return;
+      el.hidden = false;
     });
   }
   function viewCardForWatchKey(key) {
@@ -7009,11 +7022,7 @@ document.addEventListener("DOMContentLoaded", function () {
       slot.parentNode.removeChild(slot);
     }
     if (row) row.removeAttribute("data-inplace-row");
-    if (card) {
-      Array.prototype.forEach.call(card.children, function (el) {
-        el.hidden = false;
-      });
-    }
+    if (card) revealCardDisplay(card);
     inplaceState = null;
   }
   function inplaceRowGone(row) {
