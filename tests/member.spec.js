@@ -1197,9 +1197,14 @@ test.describe('member', () => {
     await inplaceNoteRow(journal).locator('.abh-library-note-input').fill(note);
     await saveJournalInplace(page, journal);
 
-    const watch = journal.locator('.journal-viewing:not(.journal-viewing--note)');
-    await expect(watch.locator('.journal-viewing-note')).toContainText(note);
-    await expect(journal.locator('.journal-viewing--note')).toHaveCount(0);
+    const items = journal.locator('.journal-viewings-list > .journal-viewing');
+    await expect(items).toHaveCount(2);
+    await expect(items.nth(0)).not.toHaveClass(/journal-viewing--note/);
+    await expect(items.nth(1)).toHaveClass(/journal-viewing--note/);
+    await expect(items.nth(1)).toContainText(note);
+    await expect(items.nth(1)).toHaveAttribute('data-pinned-to-watch', '1');
+    await expect(items.nth(1)).toHaveClass(/is-sortable/);
+    await expect(items.nth(0).locator('.journal-viewing-note')).toHaveCount(0);
   });
 
   test('closing the journal editor drops leftover date chips', async ({ page }) => {
@@ -1210,7 +1215,8 @@ test.describe('member', () => {
     await saveJournalInplace(page, journal);
 
     const watch = journal.locator('.journal-viewing:not(.journal-viewing--note)');
-    await expect(watch.locator('.journal-viewing-note')).toContainText('test 1');
+    const attached = journal.locator('.journal-viewings-list > .journal-viewing--note');
+    await expect(attached).toContainText('test 1');
     await watch.locator('.journal-viewing-pencil').click();
     await expect(journal.locator('.abh-library-inplace-chips')).toBeVisible();
     await expect(journal.locator('.abh-library-inplace-save')).toBeVisible();
@@ -1221,7 +1227,7 @@ test.describe('member', () => {
     await expect(journal.locator('.abh-journal-scheduled-hint')).toHaveCount(0);
     await expect(journal.locator('.abh-library-inplace-save')).toHaveCount(0);
     await expect(journal.locator('.movie-page-hero-journal-add')).toHaveAttribute('aria-expanded', 'false');
-    await expect(watch.locator('.journal-viewing-note')).toContainText('test 1');
+    await expect(attached).toContainText('test 1');
 
     await watch.locator('.journal-viewing-pencil').click();
     await expect(journal.locator('.abh-library-inplace-chips')).toBeVisible();
@@ -1230,7 +1236,7 @@ test.describe('member', () => {
     await expect(journal.locator('.abh-library-inplace-chips')).toHaveCount(0);
     await expect(journal.locator('.abh-journal-scheduled-hint')).toHaveCount(0);
     await expect(journal.locator('.movie-page-hero-journal-add')).toHaveAttribute('aria-expanded', 'false');
-    await expect(watch.locator('.journal-viewing-note')).toContainText('test 1');
+    await expect(attached).toContainText('test 1');
   });
 
   test('the journal plus opens a note-first card with opt-in date and format', async ({ page }) => {
@@ -3564,9 +3570,8 @@ test.describe('member', () => {
     await firstWatch.locator('.abh-library-viewing-day').selectOption('15');
     await firstWatch.locator('select.abh-library-viewing-format-input').selectOption('Theatrical');
     await saveJournalInplace(page, sheet);
-    await sheet.locator('.movie-page-hero-journal-add').click();
+    await startJournalWatch(page);
     const secondWatch = inplaceWatchRow(sheet);
-    await secondWatch.getByRole('button', { name: 'Today' }).click();
     await secondWatch.locator('select.abh-library-viewing-format-input').selectOption('Streaming');
     await saveJournalInplace(page, sheet);
 
@@ -3620,9 +3625,8 @@ test.describe('member', () => {
     await firstWatch.locator('.abh-library-viewing-day').selectOption('15');
     await firstWatch.locator('select.abh-library-viewing-format-input').selectOption('Theatrical');
     await saveJournalInplace(page, sheet);
-    await sheet.locator('.movie-page-hero-journal-add').click();
+    await startJournalWatch(page);
     const secondWatch = inplaceWatchRow(sheet);
-    await secondWatch.getByRole('button', { name: 'Today' }).click();
     await secondWatch.locator('select.abh-library-viewing-format-input').selectOption('Streaming');
     await saveJournalInplace(page, sheet);
     await startJournalNote(page);
@@ -3662,6 +3666,54 @@ test.describe('member', () => {
     await expect(sheet.locator('.journal-viewings-list > .journal-viewing').nth(0)).toContainText(note);
     await expect(sheet.locator('.journal-viewings-list > .journal-viewing').nth(1)).toContainText('January 15, 2020');
     await expect(sheet.locator('.journal-viewings-list > .journal-viewing').nth(2)).toContainText('Streaming');
+  });
+
+  test('a watch note can be dragged off its date', async ({ page }) => {
+    const note = `Decouple me ${Date.now()}`;
+    await signIn(page, MEMBER);
+    await openWriteup(page, 0);
+    const journal = await startJournalWatch(page);
+    await inplaceNoteRow(journal).locator('.abh-library-note-input').fill(note);
+    await saveJournalInplace(page, journal);
+
+    const viewItems = journal.locator('.journal-viewings-list > .journal-viewing');
+    await expect(viewItems).toHaveCount(2);
+    await expect(viewItems.nth(0)).not.toHaveClass(/journal-viewing--note/);
+    await expect(viewItems.nth(1)).toHaveClass(/journal-viewing--note/);
+    await expect(viewItems.nth(1)).toContainText(note);
+    await expect(viewItems.nth(1)).toHaveAttribute('data-pinned-to-watch', '1');
+    await expect(viewItems.nth(1)).toHaveClass(/is-sortable/);
+
+    const noteCard = viewItems.nth(1);
+    const watchCard = viewItems.nth(0);
+    await noteCard.scrollIntoViewIfNeeded();
+    await noteCard.hover();
+    const handleBox = await noteCard.locator('.abh-library-note-handle').boundingBox();
+    const watchBox = await watchCard.boundingBox();
+    expect(handleBox).toBeTruthy();
+    expect(watchBox).toBeTruthy();
+    const save = page.waitForResponse((res) => {
+      if (!res.url().includes('admin-ajax.php') || !res.ok()) return false;
+      const posted = res.request().postData() || '';
+      return posted.includes('action=abh_save_library');
+    });
+    await page.mouse.move(handleBox.x + handleBox.width / 2, handleBox.y + handleBox.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(watchBox.x + watchBox.width / 2, watchBox.y + 4, { steps: 10 });
+    await page.mouse.up();
+    await save;
+
+    await expect(viewItems.nth(0)).toHaveClass(/journal-viewing--note/);
+    await expect(viewItems.nth(0)).toContainText(note);
+    await expect(viewItems.nth(0)).not.toHaveAttribute('data-pinned-to-watch');
+    await expect(viewItems.nth(1)).not.toHaveClass(/journal-viewing--note/);
+
+    await page.reload();
+    const after = journal.locator('.journal-viewings-list > .journal-viewing');
+    await expect(after.nth(0)).toContainText(note);
+    await expect(after.nth(0)).toHaveClass(/journal-viewing--note/);
+    await expect(after.nth(0)).not.toHaveAttribute('data-pinned-to-watch');
+    await expect(after.nth(1)).not.toHaveClass(/journal-viewing--note/);
   });
 
   test('a journal note can be published as a public comment, once', async ({ page, browser }, testInfo) => {
