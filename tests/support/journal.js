@@ -22,8 +22,8 @@ function inplaceShareBox(sheet) {
 
 async function startJournalWatch(page) {
   const journal = journalSheet(page);
-  // Saw it on a movie page opens this same form with a date already on;
-  // reuse it. The header + is note-first, so a watch from there needs Add date.
+  // Saw it and the header + both open the note-first card with no date.
+  // Add date, then Today, when this helper needs a logged watch.
   const watch = inplaceWatchRow(journal);
   const watchUp = (await watch.count()) > 0 && (await watch.first().isVisible());
   if (!watchUp) {

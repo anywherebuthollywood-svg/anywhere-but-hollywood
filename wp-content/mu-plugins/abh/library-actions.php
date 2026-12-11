@@ -7437,10 +7437,9 @@ document.addEventListener("DOMContentLoaded", function () {
           setMovieJournalInplace(false);
           return;
         }
-        row = addViewingRow(form, { watched_at: dateToday, format: "Streaming" });
+        row = addViewingRow(form, { watched_at: "", format: "" });
         extraNote = pinNoteToWatch(addNoteRow(form, "", row));
         card = makeDraftViewCard("watch");
-        ensureJournalWatched(form);
         unified = true;
       } else {
         dropTrailingEmptyViewing(form);
@@ -7502,10 +7501,10 @@ document.addEventListener("DOMContentLoaded", function () {
     card.appendChild(makeInplaceActions(unified ? "unified" : kind, showRemove));
     inplaceState = { kind: kind, row: row, card: card, slot: slot, snap: snap, noteRow: extraNote, unified: unified };
     if (kind === "watch") {
-      card.classList.add("is-date-open");
       if (row && row.classList && row.classList.contains("abh-library-viewing")) {
         row.setAttribute("data-opt-in-date", "1");
       }
+      if (composeWatchedAt(row)) card.classList.add("is-date-open");
     }
     mountInplaceChips(card);
     setMovieJournalInplace(true, kind);
@@ -7515,10 +7514,8 @@ document.addEventListener("DOMContentLoaded", function () {
     syncAddNoteButton(form);
   }
   function openMovieAddWatchForm() {
-    // One form at a time: drop an open note before opening watch.
-    if (inplaceState && inplaceState.kind === "note") cancelJournalInplace();
-    if (inplaceState && inplaceState.kind === "watch") return;
-    openJournalInplace("watch", { add: true });
+    if (inplaceState) return;
+    openJournalInplace("note", { add: true });
   }
   function ensureJournalWatched(form) {
     if (!form) return;
