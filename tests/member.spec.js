@@ -3519,9 +3519,9 @@ test.describe('member', () => {
     await openLibraryEntry(page);
     const notes = page.locator('.journal-viewing--note');
     await expect(notes).toHaveCount(2);
-    await expect(notes.first()).toContainText('Watch');
-    await expect(notes.first()).toContainText('tonight.');
-    await expect(notes.nth(1)).toContainText(second);
+    await expect(notes.first()).toContainText(second);
+    await expect(notes.nth(1)).toContainText('Watch');
+    await expect(notes.nth(1)).toContainText('tonight.');
     await expect(sheet.locator('.movie-page-hero-journal-title')).toHaveText('Journal');
     await expect(page.locator('.movie-notes strong')).toHaveCount(0);
 
@@ -3551,10 +3551,32 @@ test.describe('member', () => {
 
     const journal = page.locator('.movie-page-hero-journal');
     await journal.locator('.journal-viewing--note .journal-viewing-pencil').first().click();
-    await expect(inplaceNoteRow(journal).locator('.abh-library-note-input')).toHaveValue(first);
+    await expect(inplaceNoteRow(journal).locator('.abh-library-note-input')).toHaveValue(second);
     await journal.locator('.abh-library-inplace-cancel').click();
     await journal.locator('.journal-viewing--note .journal-viewing-pencil').nth(1).click();
-    await expect(inplaceNoteRow(journal).locator('.abh-library-note-input')).toHaveValue(second);
+    await expect(inplaceNoteRow(journal).locator('.abh-library-note-input')).toHaveValue(first);
+  });
+
+  test('a new journal note saves at the top of the timeline', async ({ page }) => {
+    const older = `Older note ${Date.now()}`;
+    const newer = `Newer note ${Date.now() + 1}`;
+    await signIn(page, MEMBER);
+    await openWriteup(page, 0);
+    const journal = await startJournalWatch(page);
+    await saveJournalInplace(page, journal);
+
+    await startJournalNote(page);
+    await inplaceNoteRow(journal).locator('.abh-library-note-input').fill(older);
+    await saveJournalInplace(page, journal);
+    await startJournalNote(page);
+    await inplaceNoteRow(journal).locator('.abh-library-note-input').fill(newer);
+    await saveJournalInplace(page, journal);
+
+    const items = journal.locator('.journal-viewings-list > .journal-viewing');
+    await expect(items.nth(0)).toHaveClass(/journal-viewing--note/);
+    await expect(items.nth(0)).toContainText(newer);
+    await expect(items.nth(1)).toHaveClass(/journal-viewing--note/);
+    await expect(items.nth(1)).toContainText(older);
   });
 
   test('journal watch dates list newest first', async ({ page }) => {
@@ -3610,31 +3632,27 @@ test.describe('member', () => {
 
     const viewItems = page.locator('.journal-viewings-list > .journal-viewing');
     await expect(viewItems).toHaveCount(4);
+    // Fresh notes land above dates: second, first, newest date, older date.
+    await expect(viewItems.nth(0)).toContainText(second);
+    await expect(viewItems.nth(1)).toContainText(first);
     const noteCard = viewItems.filter({ hasText: first }).first();
-    const firstDate = viewItems.filter({ hasNot: page.locator('.journal-viewing--note') }).first();
     await noteCard.scrollIntoViewIfNeeded();
-    await noteCard.hover();
-    const handleBox = await noteCard.locator('.abh-library-note-handle').boundingBox();
-    const dateBox = await firstDate.boundingBox();
-    expect(handleBox).toBeTruthy();
-    expect(dateBox).toBeTruthy();
+    await noteCard.focus();
     const save = page.waitForResponse((res) => {
       if (!res.url().includes('admin-ajax.php') || !res.ok()) return false;
       const posted = res.request().postData() || '';
       return posted.includes('action=abh_save_library');
     });
-    await page.mouse.move(handleBox.x + handleBox.width / 2, handleBox.y + handleBox.height / 2);
-    await page.mouse.down();
-    await page.mouse.move(dateBox.x + dateBox.width / 2, dateBox.y + dateBox.height - 4, { steps: 8 });
-    await page.mouse.up();
+    await noteCard.press('ArrowDown');
     await save;
 
-    await expect(viewItems.nth(0)).not.toHaveClass(/journal-viewing--note/);
-    await expect(viewItems.nth(1)).toHaveClass(/journal-viewing--note/);
-    await expect(viewItems.nth(1)).toContainText(first);
-    await expect(viewItems.nth(2)).not.toHaveClass(/journal-viewing--note/);
-    await expect(viewItems.nth(3)).toHaveClass(/journal-viewing--note/);
-    await expect(viewItems.nth(3)).toContainText(second);
+    await expect(viewItems.nth(0)).toHaveClass(/journal-viewing--note/);
+    await expect(viewItems.nth(0)).toContainText(second);
+    await expect(viewItems.nth(1)).not.toHaveClass(/journal-viewing--note/);
+    await expect(viewItems.nth(2)).toHaveClass(/journal-viewing--note/);
+    await expect(viewItems.nth(2)).toContainText(first);
+    await expect(viewItems.nth(2)).toHaveAttribute('data-pinned-to-watch', '1');
+    await expect(viewItems.nth(3)).not.toHaveClass(/journal-viewing--note/);
     await expect(page.locator('.movie-notes-text')).toHaveCount(0);
   });
 
@@ -3661,37 +3679,36 @@ test.describe('member', () => {
 
     const viewItems = sheet.locator('.journal-viewings-list > .journal-viewing');
     await expect(viewItems).toHaveCount(3);
-    await expect(viewItems.nth(2)).toHaveClass(/is-sortable/);
+    await expect(viewItems.nth(0)).toHaveClass(/is-sortable/);
+    await expect(viewItems.nth(0)).toContainText(note);
+
+    const noteCard = viewItems.nth(0);
+    await noteCard.scrollIntoViewIfNeeded();
+    await noteCard.focus();
+    const saveOnce = () =>
+      page.waitForResponse((res) => {
+        if (!res.url().includes('admin-ajax.php') || !res.ok()) return false;
+        const posted = res.request().postData() || '';
+        return posted.includes('action=abh_save_library');
+      });
+    const firstSave = saveOnce();
+    await noteCard.press('ArrowDown');
+    await firstSave;
+    const moved = viewItems.filter({ hasText: note }).first();
+    await moved.focus();
+    const secondSave = saveOnce();
+    await moved.press('ArrowDown');
+    await secondSave;
+
+    await expect(viewItems.nth(0)).toContainText('Streaming');
+    await expect(viewItems.nth(1)).toContainText('January 15, 2020');
+    await expect(viewItems.nth(2)).toHaveClass(/journal-viewing--note/);
     await expect(viewItems.nth(2)).toContainText(note);
 
-    const noteCard = viewItems.nth(2);
-    const firstDate = viewItems.first();
-    await noteCard.scrollIntoViewIfNeeded();
-    await noteCard.hover();
-    const handleBox = await noteCard.locator('.abh-library-note-handle').boundingBox();
-    const dateBox = await firstDate.boundingBox();
-    expect(handleBox).toBeTruthy();
-    expect(dateBox).toBeTruthy();
-    const save = page.waitForResponse((res) => {
-      if (!res.url().includes('admin-ajax.php') || !res.ok()) return false;
-      const posted = res.request().postData() || '';
-      return posted.includes('action=abh_save_library');
-    });
-    await page.mouse.move(handleBox.x + handleBox.width / 2, handleBox.y + handleBox.height / 2);
-    await page.mouse.down();
-    await page.mouse.move(dateBox.x + dateBox.width / 2, dateBox.y + 4, { steps: 10 });
-    await page.mouse.up();
-    await save;
-
-    await expect(viewItems.nth(0)).toHaveClass(/journal-viewing--note/);
-    await expect(viewItems.nth(0)).toContainText(note);
-    await expect(viewItems.nth(1)).toContainText('Streaming');
-    await expect(viewItems.nth(2)).toContainText('January 15, 2020');
-
     await page.reload();
-    await expect(sheet.locator('.journal-viewings-list > .journal-viewing').nth(0)).toContainText(note);
-    await expect(sheet.locator('.journal-viewings-list > .journal-viewing').nth(1)).toContainText('Streaming');
-    await expect(sheet.locator('.journal-viewings-list > .journal-viewing').nth(2)).toContainText('January 15, 2020');
+    await expect(sheet.locator('.journal-viewings-list > .journal-viewing').nth(0)).toContainText('Streaming');
+    await expect(sheet.locator('.journal-viewings-list > .journal-viewing').nth(1)).toContainText('January 15, 2020');
+    await expect(sheet.locator('.journal-viewings-list > .journal-viewing').nth(2)).toContainText(note);
   });
 
   test('a watch note can be dragged off its date', async ({ page }) => {
