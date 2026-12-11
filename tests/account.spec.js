@@ -191,6 +191,40 @@ test.describe('account', () => {
     await page.context().clearCookies();
   });
 
+  test('email confirmation for a new signup lands on the front page', async ({ page }) => {
+    wp('forget-register');
+    await page.context().clearCookies();
+    await page.goto('/register/');
+    await page.locator('#abh-user-login').fill(REGISTER);
+    await page.locator('#abh-user-email').fill(`${REGISTER}@example.com`);
+    await page.locator('#abh-user-pass').fill(PASSWORD);
+    await page.locator('#abh-user-pass2').fill(PASSWORD);
+    await page.getByRole('button', { name: 'Create account' }).click();
+    await expect(page).toHaveURL((url) => url.pathname === '/');
+    const stored = wp('verify-redirect');
+    expect(stored.ok).toBe(true);
+    expect(stored.path === '/' || stored.path === '').toBe(true);
+    expect(stored.stored === '' || new URL(stored.stored).pathname === '/').toBe(true);
+
+    const confirm = wp('verify-link');
+    if (confirm.error) {
+      throw new Error(confirm.error);
+    }
+    await page.goto(confirm.url, { waitUntil: 'commit' }).catch(() => {});
+    await page.waitForURL((url) => url.pathname === '/', { timeout: 15_000 });
+    await expect(page).toHaveURL((url) => url.pathname === '/');
+    await expect(page.getByRole('heading', { name: 'Picks' })).toBeVisible();
+    await page.context().clearCookies();
+  });
+
+  test('a new Google account is sent to the front page', async () => {
+    const landing = wp('google-signup-home');
+    if (landing.error) {
+      throw new Error(landing.error);
+    }
+    expect(landing.lands_home).toBe(true);
+  });
+
   test('an empty library does not repeat the signup questions', async ({ page }) => {
     wp('clear-library', { ABH_TEST_LOGIN: VERIFIED });
     await signIn(page, VERIFIED, PASSWORD);

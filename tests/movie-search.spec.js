@@ -33,6 +33,21 @@ async function stubUnresolvedHit(page) {
 }
 
 test.describe('movie search', { tag: '@anonymous' }, () => {
+  test('the header search magnifier uses the count-icon stroke', async ({ page }) => {
+    await page.goto('/');
+    const submit = headerSearch(page).locator('.abh-movie-search-submit');
+    await expect(submit).toBeVisible();
+    await expect(submit).toBeDisabled();
+    const mark = submit.locator('.abh-library-action-svg');
+    await expect(mark).toBeVisible();
+    await expect(mark.locator('circle')).toHaveAttribute('stroke-width', '1.7');
+    await expect(mark.locator('path')).toHaveAttribute('stroke-width', '1.7');
+    await expect(mark.locator('circle')).toHaveAttribute('stroke', 'currentColor');
+    await expect(submit.locator('.screen-reader-text')).toHaveText('Search');
+    expect(await submit.evaluate((el) => getComputedStyle(el).opacity)).toBe('1');
+    expect(await submit.evaluate((el) => getComputedStyle(el, '::before').content)).toMatch(/^(none|normal)?$/);
+  });
+
   test('the header search invites a movie query', async ({ page }) => {
     await page.goto('/');
     const input = headerSearch(page).locator('input[type="search"]');

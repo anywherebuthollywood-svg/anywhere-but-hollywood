@@ -1276,6 +1276,56 @@ test.describe('conjure', () => {
     await signOut(page);
   });
 
+  test('locked Conjure does not replay a prior desk', async ({ page }) => {
+    const thin = wp('thin-seed', { ABH_TEST_LOGIN: LOCK_LOGIN, ABH_STACK: '3' });
+    if (thin.error) {
+      throw new Error(thin.error);
+    }
+    expect(thin.stack).toBe(3);
+    await signIn(page, LOCK_LOGIN, PASSWORD);
+    await expectSignedIn(page);
+    await page.goto('/');
+    await page.evaluate(() => {
+      const packed = {
+        items: [{ tmdb: 603, title: 'Prior desk film', year: '1999', poster: '' }],
+        sessionItems: [],
+        moods: [],
+        avail: [],
+        seen: false,
+        tone: 50,
+        scare: 50,
+      };
+      sessionStorage.setItem('abh_conjure_desk_v1', JSON.stringify(packed));
+      if (window.abhConjureDeskStore && typeof window.abhConjureDeskStore.write === 'function') {
+        window.abhConjureDeskStore.write(packed);
+      }
+    });
+    await page.reload();
+    const dock = page.locator('#abh-conjure-dock');
+    await expect(dock).toHaveClass(/is-locked/);
+    await dock.locator('.abh-conjure-dock-open').click();
+    const modal = page.locator('#abh-conjure-modal');
+    await expect(modal).toBeVisible();
+    await expect(modal.locator('.abh-conjure')).toHaveClass(/is-locked/);
+    await expect(modal.getByText('Add at least ten movies to your Someday Stack to unlock Conjure.')).toBeVisible();
+    await expect(modal.locator('.abh-conjure-results')).toBeHidden();
+    await expect(modal.getByText('Prior desk film')).toHaveCount(0);
+    await expect(modal.locator('.abh-conjure-results .movie-tile')).toHaveCount(0);
+    const held = await page.evaluate(() => {
+      if (window.abhConjureDeskStore && typeof window.abhConjureDeskStore.read === 'function') {
+        return window.abhConjureDeskStore.read();
+      }
+      try {
+        return JSON.parse(sessionStorage.getItem('abh_conjure_desk_v1') || 'null');
+      } catch (err) {
+        return null;
+      }
+    });
+    expect(held).toBeFalsy();
+    await modal.locator('.abh-conjure-modal-close').click({ force: true });
+    await signOut(page);
+  });
+
   test('Conjure stays locked until ten Someday films', async ({ page }) => {
     const thin = wp('thin-seed', { ABH_TEST_LOGIN: LOCK_LOGIN, ABH_STACK: '3' });
     if (thin.error) {

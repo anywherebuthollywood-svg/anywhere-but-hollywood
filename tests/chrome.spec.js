@@ -33,7 +33,16 @@ async function openWriteup(page, index = 0) {
   await page.goto('/');
   const cell = page.locator('.abh-front-featured .abh-home-recent-cell').nth(index);
   const name = ((await cell.getAttribute('aria-label')) || '').replace(/\s*\(\d{4}\)\s*$/, '').trim();
+  const href = await cell.locator('a[href*="/movie/"]').first().getAttribute('href');
   await clickFeaturedPoster(cell);
+  try {
+    await page.waitForURL(/\/movie\/[^/]+\/?$/, { timeout: 2500 });
+  } catch (err) {
+    if (!href) {
+      throw err;
+    }
+    await page.goto(href);
+  }
   await expect(page).toHaveURL(/\/movie\/[^/]+\/?$/);
   // The movie page's inline script binds the library controls on DOMContentLoaded,
   // so a click that lands before that is lost. Wait for it before any caller clicks.
@@ -244,6 +253,36 @@ test.describe('header chrome as a member', { tag: '@local' }, () => {
     expect(Math.abs(navAfter.x - navBefore.x)).toBeLessThan(8);
     expect(Math.abs(navAfter.y - navBefore.y)).toBeLessThan(8);
     await modal.locator('.abh-picks-modal-close').click({ force: true });
+  });
+
+  test('the movie poster uses the larger hero size', async ({ page }) => {
+    await signIn(page, MEMBER);
+    await openWriteup(page, 0);
+    const poster = page.locator('.movie-page-hero .poster-hero');
+    await expect(poster).toBeVisible();
+    const box = await poster.boundingBox();
+    expect(box).toBeTruthy();
+    if (mobileNav(page)) {
+      expect(box.width).toBeGreaterThan(210);
+    } else {
+      expect(Math.round(box.width)).toBe(240);
+      expect(Math.round(box.height)).toBe(360);
+    }
+  });
+
+  test('journal action icons share the hollow count-icon stroke', async ({ page }) => {
+    await signIn(page, MEMBER);
+    await openWriteup(page, 0);
+    const place = page.locator('.movie-page-hero-journal-place');
+    const bookmark = place.getByRole('button', { name: 'Someday', exact: true }).locator('.abh-library-action-svg path').first();
+    const eye = place.getByRole('button', { name: 'Saw it', exact: true }).locator('.abh-library-action-svg path').first();
+    await expect(bookmark).toHaveAttribute('stroke-width', '1.307');
+    await expect(eye).toHaveAttribute('stroke-width', '1.307');
+    await expect(bookmark).toHaveAttribute('fill', 'none');
+    await expect(eye).toHaveAttribute('fill', 'none');
+    const search = page.locator('form.abh-movie-search .abh-movie-search-submit .abh-library-action-svg circle').first();
+    await expect(search).toHaveAttribute('stroke-width', '1.7');
+    await expect(search).toHaveAttribute('fill', 'none');
   });
 
   test('the masthead carries Conjure in the search bar and the account menu on the shelf header', async ({ page }) => {

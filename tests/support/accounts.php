@@ -117,6 +117,33 @@ if ( $action === 'verify-sent' ) {
 	return;
 }
 
+if ( $action === 'verify-redirect' ) {
+	$login = getenv( 'ABH_TEST_LOGIN' ) ? getenv( 'ABH_TEST_LOGIN' ) : 'abhplayreg';
+	$user  = get_user_by( 'login', $login );
+	$stored = $user ? (string) get_user_meta( (int) $user->ID, 'abh_email_verify_redirect', true ) : '';
+	$path   = $stored !== '' ? (string) wp_parse_url( $stored, PHP_URL_PATH ) : '';
+	echo "\nABH_JSON:" . wp_json_encode(
+		array(
+			'ok'     => (bool) $user,
+			'stored' => $stored,
+			'path'   => $path === '' ? '/' : $path,
+		)
+	) . "\n";
+	return;
+}
+
+if ( $action === 'google-signup-home' ) {
+	if ( ! function_exists( 'abh_google_callback' ) ) {
+		echo "\nABH_JSON:" . wp_json_encode( array( 'error' => 'Google callback is unavailable.' ) ) . "\n";
+		return;
+	}
+	$fn  = new ReflectionFunction( 'abh_google_callback' );
+	$src = implode( '', array_slice( file( $fn->getFileName() ), $fn->getStartLine() - 1, $fn->getEndLine() - $fn->getStartLine() + 1 ) );
+	$lands_home = (bool) preg_match( '/if\s*\(\s*\$created\s*\)\s*\{\s*\$redirect\s*=\s*home_url\(\s*[\'"]\/[\'"]\s*\)\s*;/s', $src );
+	echo "\nABH_JSON:" . wp_json_encode( array( 'ok' => true, 'lands_home' => $lands_home ) ) . "\n";
+	return;
+}
+
 if ( $action === 'verify-link' ) {
 	$login = getenv( 'ABH_TEST_LOGIN' ) ? getenv( 'ABH_TEST_LOGIN' ) : 'abhplayreg';
 	$user  = get_user_by( 'login', $login );

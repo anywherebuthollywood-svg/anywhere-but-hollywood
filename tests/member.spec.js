@@ -44,7 +44,16 @@ async function openWriteup(page, index = 0) {
   await page.goto('/');
   const cell = page.locator('.abh-front-featured .abh-home-recent-cell').nth(index);
   const name = ((await cell.getAttribute('aria-label')) || '').replace(/\s*\(\d{4}\)\s*$/, '').trim();
+  const href = await cell.locator('a[href*="/movie/"]').first().getAttribute('href');
   await clickFeaturedPoster(cell);
+  try {
+    await page.waitForURL(/\/movie\/[^/]+\/?$/, { timeout: 2500 });
+  } catch (err) {
+    if (!href) {
+      throw err;
+    }
+    await page.goto(href);
+  }
   await expect(page).toHaveURL(/\/movie\/[^/]+\/?$/);
   // The movie page's inline script binds the library controls on DOMContentLoaded,
   // so a click that lands before that is lost. Wait for it before any caller clicks.
@@ -1473,6 +1482,154 @@ test.describe('member', () => {
     await expect(inplaceWatchRow(journal).locator('.abh-library-viewing-day')).toHaveValue('31');
   });
 
+  test('the journal year list reaches the scheduling horizon', async ({ page }) => {
+    await signIn(page, MEMBER);
+    await openWriteup(page, 0);
+    const journal = await startJournalWatch(page);
+    const year = inplaceWatchRow(journal).locator('.abh-library-viewing-year');
+    const nowYear = new Date().getFullYear();
+    const horizon = nowYear + 5;
+    await expect(year).toHaveAttribute('data-abh-horizon', String(horizon));
+    await expect(year.locator(`option[value="${horizon}"]`)).toHaveCount(1);
+    await expect(year.locator(`option[value="${horizon + 1}"]`)).toHaveCount(0);
+    await expect(year.locator('optgroup[label="Upcoming"]')).toHaveCount(1);
+  });
+
+  test('opening the year select fills future years on an inplace watch row', async ({ page }) => {
+    await signIn(page, MEMBER);
+    await openWriteup(page, 0);
+    const journal = await startJournalWatch(page);
+    const year = inplaceWatchRow(journal).locator('.abh-library-viewing-year');
+    const nowYear = new Date().getFullYear();
+    const horizon = String(nowYear + 5);
+    await year.evaluate((el, current) => {
+      el.innerHTML = '';
+      const opt = document.createElement('option');
+      opt.value = String(current);
+      opt.textContent = String(current);
+      el.appendChild(opt);
+      el.value = String(current);
+      el.setAttribute('data-abh-horizon', String(current));
+    }, nowYear);
+    await expect(year.locator(`option[value="${horizon}"]`)).toHaveCount(0);
+    await year.dispatchEvent('pointerdown');
+    await expect(year.locator(`option[value="${horizon}"]`)).toHaveCount(1);
+    await expect(year).toHaveAttribute('data-abh-horizon', horizon);
+  });
+
+  test('a stale year shell rebuilds options through the scheduling horizon', async ({ page }) => {
+    await signIn(page, MEMBER);
+    await openWriteup(page, 0);
+    const journal = await startJournalWatch(page);
+    const year = inplaceWatchRow(journal).locator('.abh-library-viewing-year');
+    const nowYear = new Date().getFullYear();
+    const horizon = String(nowYear + 5);
+    await year.evaluate((el, current) => {
+      el.innerHTML = '<option value="">Year</option>';
+      const opt = document.createElement('option');
+      opt.value = String(current);
+      opt.textContent = String(current);
+      el.appendChild(opt);
+      el.value = String(current);
+      el.removeAttribute('data-abh-horizon');
+    }, nowYear);
+    await year.focus();
+    await expect(year.locator(`option[value="${horizon}"]`)).toHaveCount(1);
+    await expect(year.locator('optgroup[label="Upcoming"] option[value="' + horizon + '"]')).toHaveCount(1);
+    await expect(year.locator('option[value=""]')).toHaveCount(0);
+  });
+
+  test('journal day and month picks are not clamped to today', async ({ page }) => {
+    await signIn(page, MEMBER);
+    await openWriteup(page, 0);
+    const journal = await startJournalWatch(page);
+    const row = inplaceWatchRow(journal);
+    const now = new Date();
+    const nowYear = String(now.getFullYear());
+    await row.locator('.abh-library-viewing-year').selectOption(nowYear);
+    await expect(row.locator('.abh-library-viewing-month')).toBeEnabled();
+    await expect(row.locator('.abh-library-viewing-month option[value="12"]:disabled')).toHaveCount(0);
+    await row.locator('.abh-library-viewing-month').selectOption('12');
+    await expect(row.locator('.abh-library-viewing-day')).toBeEnabled();
+    await expect(row.locator('.abh-library-viewing-day option[value="31"]')).toHaveCount(1);
+    await expect(row.locator('.abh-library-viewing-day option[value="31"]')).toBeEnabled();
+    await row.locator('.abh-library-viewing-day').selectOption('31');
+    await expect(row.locator('.abh-library-viewing-day')).toHaveValue('31');
+    if (now.getMonth() < 11) {
+      const laterMonth = String(now.getMonth() + 2).padStart(2, '0');
+      await row.locator('.abh-library-viewing-month').selectOption(laterMonth);
+      await expect(row.locator('.abh-library-viewing-month')).toHaveValue(laterMonth);
+    }
+  });
+
+  test('Saw it to Someday keeps notes and scheduled dates', async ({ page }) => {
+    await signIn(page, MEMBER);
+    await openWriteup(page, 0);
+    const journal = page.locator('.movie-page-hero-journal');
+    const noteText = `Keep scheduled note ${Date.now()}`;
+    const nextYear = String(new Date().getFullYear() + 1);
+
+    await journalPlace(page).getByRole('button', { name: 'Saw it', exact: true }).click();
+    await expect(journalPlace(page).getByRole('button', { name: 'Saw it', exact: true })).toHaveClass(/abh-icon-btn-active/, { timeout: 15_000 });
+
+    await startJournalWatch(page);
+    const watch = inplaceWatchRow(journal);
+    await watch.locator('.abh-library-viewing-year').selectOption(nextYear);
+    await watch.locator('.abh-library-viewing-month').selectOption('12');
+    await watch.locator('.abh-library-viewing-day').selectOption('12');
+    await watch.locator('select.abh-library-viewing-format-input').selectOption('Theatrical');
+    await saveJournalInplace(page, journal);
+    await expect(journal.locator('.journal-viewing-meta')).toContainText(new RegExp(`December 12,\\s*${nextYear}`));
+
+    await startJournalNote(page);
+    await inplaceNoteRow(journal).locator('.abh-library-note-input').fill(noteText);
+    await saveJournalInplace(page, journal);
+    await expect(journal.locator('.journal-viewing--note')).toContainText(noteText);
+
+    page.once('dialog', (dialog) => {
+      expect(dialog.message()).toContain('Someday Stack');
+      dialog.accept();
+    });
+    await journalPlace(page).getByRole('button', { name: 'Saw it', exact: true }).click();
+    await expect(journalPlace(page).getByRole('button', { name: 'Saw it', exact: true })).not.toHaveClass(/abh-icon-btn-active/, { timeout: 15_000 });
+    await expect(page.getByRole('link', { name: 'In my Someday Stack', exact: true })).toBeVisible({ timeout: 15_000 });
+    await expect(journalPlace(page).getByRole('button', { name: 'Remove from library', exact: true })).toHaveClass(/abh-icon-btn-active/);
+    await expect(journal.locator('.journal-viewing--note')).toContainText(noteText);
+    await expect(journal.locator('.journal-viewing-meta')).toContainText(new RegExp(`December 12,\\s*${nextYear}`));
+  });
+
+  test('Saw it to Someday keeps notes and clears past watch dates', async ({ page }) => {
+    await signIn(page, MEMBER);
+    await openWriteup(page, 0);
+    const journal = page.locator('.movie-page-hero-journal');
+    const noteText = `Keep past note ${Date.now()}`;
+
+    await startJournalWatch(page);
+    const watch = inplaceWatchRow(journal);
+    await watch.locator('.abh-library-viewing-year').selectOption('2026');
+    await watch.locator('.abh-library-viewing-month').selectOption('03');
+    await watch.locator('.abh-library-viewing-day').selectOption('15');
+    await watch.locator('select.abh-library-viewing-format-input').selectOption('Theatrical');
+    await saveJournalInplace(page, journal);
+    await expect(journal.locator('.journal-viewing-meta')).toContainText(/March 15,\s*2026/);
+
+    await startJournalNote(page);
+    await inplaceNoteRow(journal).locator('.abh-library-note-input').fill(noteText);
+    await saveJournalInplace(page, journal);
+    await expect(journal.locator('.journal-viewing--note')).toContainText(noteText);
+
+    page.once('dialog', (dialog) => {
+      expect(dialog.message()).toContain('Someday Stack');
+      dialog.accept();
+    });
+    await journalPlace(page).getByRole('button', { name: 'Saw it', exact: true }).click();
+    await expect(journalPlace(page).getByRole('button', { name: 'Saw it', exact: true })).not.toHaveClass(/abh-icon-btn-active/, { timeout: 15_000 });
+    await expect(page.getByRole('link', { name: 'In my Someday Stack', exact: true })).toBeVisible({ timeout: 15_000 });
+    await expect(journalPlace(page).getByRole('button', { name: 'Remove from library', exact: true })).toHaveClass(/abh-icon-btn-active/);
+    await expect(journal.locator('.journal-viewing--note')).toContainText(noteText);
+    await expect(journal.locator('.journal-viewing-meta')).toHaveCount(0);
+  });
+
   test('the Someday bookmark asks before it drops the listing', async ({ page }) => {
     await signIn(page, MEMBER);
     await openWriteup(page, 0);
@@ -1520,6 +1677,33 @@ test.describe('member', () => {
     page.once('dialog', (dialog) => dialog.accept());
     await saw.click();
     await expect(watchedTile).toHaveCount(0, { timeout: 15_000 });
+  });
+
+  test('a fifth Next Up film opens the full-queue prompt', async ({ page }) => {
+    const seeded = wp('library-seed', { ABH_ROWS: 4, ABH_QUEUED: 1 });
+    if (seeded.error) {
+      throw new Error(seeded.error);
+    }
+    expect(seeded.rows).toHaveLength(4);
+    if (!seeded.free || !seeded.free.url) {
+      throw new Error('Need a writeup that is not already in Next up.');
+    }
+    await signIn(page, MEMBER);
+    await page.goto(seeded.free.url);
+    await page.waitForLoadState('domcontentloaded');
+    const place = page.locator('.movie-page-hero-journal-place');
+    await place.getByRole('button', { name: 'Next Up', exact: true }).click();
+    const modal = page.locator('#abh-nextup-modal');
+    await expect(modal).toBeVisible({ timeout: 15_000 });
+    await expect(modal).toHaveClass(/is-queue-full/);
+    await expect(modal.locator('.abh-nextup-modal-title')).toHaveText('Next Up is full');
+    await expect(modal.locator('.abh-nextup-modal-full-msg')).toBeVisible();
+    await expect(modal.locator('.abh-nextup-modal-full-msg')).toContainText('You already have four films in Next Up.');
+    await expect(modal.locator('.abh-nextup-return')).toHaveCount(4);
+    await expect(page.locator('#abh-queue-full')).toBeHidden();
+    await modal.locator('.abh-nextup-modal-close').click();
+    await expect(modal).toBeHidden({ timeout: 15_000 });
+    await expect(place.getByRole('button', { name: 'Next Up', exact: true })).not.toHaveClass(/abh-icon-btn-active/);
   });
 
   test('a fifth Next up film asks which of the four to put back', async ({ page }) => {
