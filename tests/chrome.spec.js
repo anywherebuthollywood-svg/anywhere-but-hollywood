@@ -842,6 +842,21 @@ test.describe('header chrome as a member', { tag: '@local' }, () => {
     await expect(page.locator('.abh-nextup-dock-strip')).toBeVisible();
     await expect(page.locator('.abh-nextup-dock-strip .abh-nextup-dock-posters > *')).toHaveCount(4);
     await expect(page.locator('.abh-top-bar-conjure')).toBeHidden();
+    await expect(page.locator('.abh-shelf.is-home .abh-loop-nav-conjure #abh-conjure-dock')).toBeVisible();
+    const dodge = await page.evaluate(() => {
+      const dock = document.querySelector('.abh-shelf.is-home .abh-loop-nav-conjure #abh-conjure-dock');
+      const nav = document.querySelector('.abh-shelf.is-home .abh-library-loop-nav');
+      if (!dock || !nav) return null;
+      const hole = dock.getBoundingClientRect();
+      const hits = [...nav.querySelectorAll('a')].filter((a) => {
+        const r = a.getBoundingClientRect();
+        const overlap = Math.min(r.right, hole.right) - Math.max(r.left, hole.left);
+        return overlap > 4 && r.height > 0;
+      }).map((a) => a.className);
+      return { hits, holeLeft: hole.left, holeRight: hole.right };
+    });
+    expect(dodge).toBeTruthy();
+    expect(dodge.hits).toEqual([]);
     const someday = page.locator('.abh-shelf.is-home .abh-loop-nav-someday .abh-loop-nav-tally');
     const saw = page.locator('.abh-shelf.is-home .abh-loop-nav-watched .abh-loop-nav-tally');
     await expect(someday).toBeVisible();

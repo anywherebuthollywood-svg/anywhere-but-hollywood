@@ -2476,6 +2476,20 @@ jQuery(function ($) {
     if (pop) pop.hidden = true;
     if (compact) compact.setAttribute("aria-expanded", "false");
   });
+
+  function abhPlaceConjureDock() {
+    var dock = document.getElementById("abh-conjure-dock");
+    var home = document.querySelector(".abh-top-bar-conjure");
+    var slot = document.querySelector(".abh-library-loop-head .abh-loop-nav-conjure");
+    if (!dock || !home) return;
+    if (abhCompactHeader() && slot) {
+      if (dock.parentNode !== slot) slot.appendChild(dock);
+    } else if (dock.parentNode !== home) {
+      home.appendChild(dock);
+    }
+  }
+  abhPlaceConjureDock();
+  $(window).on("resize", abhPlaceConjureDock);
 });
 JS;
 		$handle = "magazinely-custom-js-jquery";
