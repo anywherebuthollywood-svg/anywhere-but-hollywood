@@ -823,9 +823,9 @@ h2.abh-front-section-label{
 .abh-front-page .abh-home-recent-saw > h2.abh-front-section-label,
 .abh-front-page .abh-home-services > h2.abh-front-section-label,
 .abh-front-page .abh-home-pinboard > h2.abh-front-section-label{
-  margin-top:8px;
-  padding-top:4px;
-  padding-bottom:6px;
+  margin-top:2px;
+  padding-top:2px;
+  padding-bottom:4px;
 }
 }
 .abh-front-page .abh-shelf.is-home.is-picks > h2.abh-front-section-label{
@@ -1492,7 +1492,7 @@ html.abh-front-page,body.abh-front-page,.abh-front-page #page,.abh-front-page #p
   min-width:0;
   overflow:visible;
   pointer-events:auto;
-  padding-bottom:36px;
+  padding-bottom:0;
 }
 .abh-front-page .abh-home-recent-cell,
 .abh-front-page .abh-home-featured-row .abh-home-recent-cell{

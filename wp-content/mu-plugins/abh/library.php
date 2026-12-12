@@ -1224,7 +1224,7 @@ function abh_library_loop_head_css() {
 		. '@media (max-width:720px){.abh-loop-nav-long{display:none;}.abh-loop-nav-short{display:inline;}}'
 		. $head . '{display:flex;align-items:center;float:none;clear:both;box-sizing:border-box;width:calc(100% + 24px);max-width:none;min-height:0;margin:0 -12px;padding:0 18px 14px 14px;background:transparent;border:0;border-radius:0;box-shadow:none;}'
 		. $later . '{margin-top:14px;padding-top:8px;padding-bottom:8px;border-top:1px solid rgba(255,255,255,.06);}'
-		. '@media (max-width:640px){' . $later . '{margin-top:8px;padding-top:4px;padding-bottom:6px;}}'
+		. '@media (max-width:640px){' . $later . '{margin-top:2px;padding-top:2px;padding-bottom:4px;}}'
 		. $head . ' > .abh-front-section-title{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);clip-path:inset(50%);white-space:nowrap;border:0;}'
 		. '@media (max-width:640px){'
 		. '.abh-front-page .abh-front-featured > ' . $head . ' > .abh-front-section-title,'
