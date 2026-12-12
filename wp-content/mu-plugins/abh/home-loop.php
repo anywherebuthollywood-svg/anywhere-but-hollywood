@@ -718,7 +718,7 @@ function abh_home_featured_strip_markup() {
 	$title = __( 'Featured', 'abh' );
 	$url   = abh_front_featured_list_url();
 	$html  = '<section class="abh-front-featured" aria-labelledby="' . esc_attr( $id ) . '">';
-	$html .= abh_front_section_label_html( $id, $title, $url, false, 'featured' );
+	$html .= abh_front_section_label_html( $id, $title, $url );
 	$row   = '<div class="abh-home-recent-row abh-home-featured-row">';
 	while ( $q->have_posts() ) {
 		$q->the_post();
@@ -941,7 +941,7 @@ function abh_home_recent_strip_markup( $shelf = 'someday', $user_id = 0 ) {
 	$title = $saw ? __( 'Saw it', 'abh' ) : __( 'Someday Stack', 'abh' );
 	$url   = abh_home_recent_strip_list_url( $shelf );
 	$html  = '<section class="' . esc_attr( $class ) . ( is_user_logged_in() ? '' : ' is-sample' ) . '" aria-labelledby="' . esc_attr( $id ) . '">';
-	$html .= abh_front_section_label_html( $id, $title, $url, false, $saw ? 'saw' : 'someday' );
+	$html .= abh_front_section_label_html( $id, $title, $url );
 	$inner = '<div class="abh-home-recent-row">' . $cells . '</div>';
 	if ( ! is_user_logged_in() ) {
 		$join  = function_exists( 'abh_register_page_url' ) ? abh_register_page_url() : wp_registration_url();
@@ -1080,7 +1080,7 @@ function abh_home_pinboard_markup( $user_id = 0 ) {
 	}
 	$url  = function_exists( 'abh_library_pinboard_url' ) ? abh_library_pinboard_url() : home_url( '/library/?tab=pinboard' );
 	$html = '<section class="abh-home-pinboard' . ( is_user_logged_in() ? '' : ' is-sample' ) . '" aria-labelledby="abh-home-pinboard-label">';
-	$html .= abh_front_section_label_html( 'abh-home-pinboard-label', __( 'Pinboard', 'abh' ), $url, false, 'pinboard' );
+	$html .= abh_front_section_label_html( 'abh-home-pinboard-label', __( 'Pinboard', 'abh' ), $url );
 	$html .= abh_home_pinboard_body_html( $user_id );
 	$html .= '</section>';
 	return $html;
@@ -1173,7 +1173,7 @@ function abh_home_services_markup( $user_id = 0 ) {
 	}
 	$url   = function_exists( 'abh_library_services_url' ) ? abh_library_services_url() : home_url( '/library/?services=1' );
 	$html  = '<section class="abh-home-services' . ( is_user_logged_in() ? '' : ' is-sample' ) . '" aria-labelledby="abh-home-services-label">';
-	$html .= abh_front_section_label_html( 'abh-home-services-label', __( 'Streaming services', 'abh' ), $url, false, 'services' );
+	$html .= abh_front_section_label_html( 'abh-home-services-label', __( 'Streaming services', 'abh' ), $url );
 	$html .= abh_home_services_body_html( $user_id );
 	$html .= '</section>';
 	return $html;

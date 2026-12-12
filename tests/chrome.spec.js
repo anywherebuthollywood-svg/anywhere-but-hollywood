@@ -274,16 +274,16 @@ test.describe('header chrome as a member', { tag: '@local' }, () => {
     await page.goto('/');
     const shelf = page.locator('main .abh-shelf.is-home.is-picks');
     const actions = shelf.locator('.abh-shelf-pick.is-picks-now:not(.abh-shelf-picks-ghost) > .abh-taste-actions');
-    const featuredLabel = page.locator('.abh-front-featured > .abh-library-loop-head > .abh-front-section-title');
+    const featuredLabel = page.locator('.abh-front-featured > h2.abh-front-section-label');
     await expect(actions).toBeVisible();
     await expect(featuredLabel).toBeVisible();
-    await expect(page.locator('.abh-front-featured > .abh-library-loop-head .abh-library-loop-nav')).toBeHidden();
+    await expect(page.locator('.abh-front-featured .abh-library-loop-nav')).toHaveCount(0);
     const gaps = await page.evaluate(() => {
       const act = document.querySelector(
         'main .abh-shelf.is-home.is-picks .abh-shelf-pick.is-picks-now:not(.abh-shelf-picks-ghost) > .abh-taste-actions'
       );
       const rail = document.querySelector('main .abh-shelf.is-home.is-picks .abh-shelf-home-rail');
-      const label = document.querySelector('.abh-front-featured > .abh-library-loop-head > .abh-front-section-title');
+      const label = document.querySelector('.abh-front-featured > h2.abh-front-section-label');
       if (!act || !rail || !label) return null;
       const a = act.getBoundingClientRect();
       const r = rail.getBoundingClientRect();
