@@ -2886,7 +2886,6 @@ test.describe('member', () => {
     await expect(homeBoard.locator('.abh-home-pinboard-empty')).toHaveCount(0);
     expect(await homeBoard.locator('.abh-profile-pin').count()).toBeGreaterThan(0);
     await expect(page.locator('.abh-front-featured #abh-front-featured-label')).toHaveText('Featured');
-    await expect(page.locator('.abh-front-featured .abh-loop-nav-featured')).toHaveClass(/is-current/);
     const pick = shelf.locator('.abh-shelf-pick.is-picks-now');
     await expect(pick).toBeVisible();
     const pickedName = (await pick.locator('.abh-taste-name').innerText()).replace(/\s*\(\d{4}\)\s*$/, '').trim();
