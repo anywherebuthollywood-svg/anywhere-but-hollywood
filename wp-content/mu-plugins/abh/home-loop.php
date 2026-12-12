@@ -629,6 +629,21 @@ function abh_front_featured_list_url() {
 	return home_url( '/featured/' );
 }
 
+function abh_featured_listing_count() {
+	static $n = null;
+	if ( $n !== null ) {
+		return $n;
+	}
+	$q = abh_featured_writeups_query(
+		array(
+			'posts_per_page' => 1,
+			'paged'          => 1,
+		)
+	);
+	$n = ( $q instanceof WP_Query ) ? (int) $q->found_posts : 0;
+	return $n;
+}
+
 function abh_featured_writeups_query( $args = array() ) {
 	$per   = isset( $args['posts_per_page'] ) ? (int) $args['posts_per_page'] : abh_featured_page_per();
 	$paged = isset( $args['paged'] ) ? max( 1, (int) $args['paged'] ) : 1;
