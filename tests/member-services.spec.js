@@ -50,7 +50,7 @@ async function expectChipsInsideCard(page) {
 }
 
 async function openYourServices(page) {
-  await page.getByRole('navigation', { name: 'Picks and shelves' }).getByRole('link', { name: 'Streaming services', exact: true }).first().click();
+  await page.getByRole('navigation', { name: 'Picks and shelves' }).locator('.abh-loop-nav-services').first().click();
 }
 
 test.describe('member streaming services', () => {
@@ -219,8 +219,7 @@ test.describe('member streaming services', () => {
     const pinboard = page.locator('.abh-home-pinboard');
     await expect(row).toBeVisible();
     await expect(row.locator('#abh-home-services-label')).toHaveText('Streaming services');
-    const tab = row.locator('.abh-loop-nav-services');
-    await expect(tab).toHaveClass(/is-current/);
+    const tab = row.locator('h2.abh-front-section-label .abh-front-section-link');
     await expect(tab).toHaveAttribute('href', /services=1/);
     await expect(row.locator('.abh-home-services-chip')).toHaveCount(0);
     await expect(row.locator('.abh-home-services-empty')).toBeVisible();

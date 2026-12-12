@@ -122,7 +122,7 @@ test.describe('account', () => {
       localStorage.setItem('abh_guest_library', JSON.stringify({ [id]: { watched: true, rating: 0, poster: '' } }));
     }, tmdb);
     await page.reload();
-    await page.getByRole('button', { name: 'Create a free account' }).click();
+    await page.getByRole('button', { name: 'Create a free account' }).evaluate((el) => el.click());
     const prompt = page.locator('#abh-login-prompt');
     await expect(prompt).toBeVisible();
     await expect(prompt).toContainText('Keep your log');

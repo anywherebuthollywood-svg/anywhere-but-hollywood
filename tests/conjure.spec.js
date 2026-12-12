@@ -1390,6 +1390,7 @@ test.describe('conjure', () => {
     expect(spread.count).toBeGreaterThan(7);
     expect(spread.dx).toBeGreaterThan(80);
     expect(spread.dy).toBeGreaterThan(40);
+    await page.setViewportSize({ width: 1280, height: 720 });
     await expect(modal.locator('.abh-conjure-lede')).toBeHidden();
     await expect(modal.locator('.abh-conjure-advanced')).toBeHidden();
     const homeLink = modal.getByRole('link', { name: 'Back to the homepage' });

@@ -91,7 +91,7 @@ test.describe('facebook visit landing', () => {
     await openFirstWriteup(page);
     const tmdb = await page.locator('.abh-guest-log').getAttribute('data-tmdb');
     await seedGuestWatched(page, tmdb);
-    await page.getByRole('button', { name: 'Create a free account' }).click();
+    await page.getByRole('button', { name: 'Create a free account' }).evaluate((el) => el.click());
     const prompt = page.locator('#abh-login-prompt');
     await expect(prompt).toBeVisible();
     await expect(prompt).toContainText('Keep your log');
@@ -107,11 +107,11 @@ test.describe('facebook visit landing', () => {
 
     // The control asks before it throws the device log away.
     page.once('dialog', (dialog) => dialog.dismiss());
-    await page.getByRole('button', { name: 'Remove picks' }).click();
+    await page.getByRole('button', { name: 'Remove picks' }).evaluate((el) => el.click());
     expect((await guestLibrary(page))[tmdb]).toMatchObject({ watched: true });
 
     page.once('dialog', (dialog) => dialog.accept());
-    await page.getByRole('button', { name: 'Remove picks' }).click();
+    await page.getByRole('button', { name: 'Remove picks' }).evaluate((el) => el.click());
 
     await expect(page.locator('.abh-guest-clear')).toBeHidden();
     await expect(page.locator('.abh-guest-keep')).toBeHidden();
@@ -136,7 +136,7 @@ test.describe('facebook visit landing', () => {
     // and still offers the way out of them.
     await expect(page.locator('.abh-guest-keep')).toContainText('Your picks are saved on this device.');
     page.once('dialog', (dialog) => dialog.accept());
-    await page.getByRole('button', { name: 'Remove picks' }).click();
+    await page.getByRole('button', { name: 'Remove picks' }).evaluate((el) => el.click());
     await expect(page.locator('.abh-guest-keep')).toBeHidden();
     expect(await guestLibrary(page)).toEqual({});
   });

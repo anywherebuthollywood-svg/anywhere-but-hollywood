@@ -368,7 +368,7 @@ test.describe('member', () => {
     await expect(page).toHaveURL(/\/library\/?(\?|$)/);
     await expect(page.getByRole('navigation', { name: 'Picks and shelves' })).toBeVisible();
     await expect(page.getByRole('navigation', { name: 'Picks and shelves' }).getByRole('link', { name: 'Journal', exact: true })).toHaveCount(0);
-    await expect(page.getByRole('navigation', { name: 'Picks and shelves' }).getByRole('link', { name: 'Pinboard', exact: true })).toBeVisible();
+    await expect(page.getByRole('navigation', { name: 'Picks and shelves' }).locator('.abh-loop-nav-pinboard')).toBeVisible();
     await expect(page.getByRole('link', { name: 'My Calendar' })).toHaveCount(0);
   });
 
@@ -411,10 +411,10 @@ test.describe('member', () => {
     await expect(journal).toBeVisible();
     const movieNav = page.locator('.abh-movie-loop-head').getByRole('navigation', { name: 'Picks and shelves' });
     await expect(movieNav).toBeVisible();
-    await expect(movieNav.getByRole('link', { name: 'Picks', exact: true })).toBeVisible();
-    await expect(movieNav.getByRole('link', { name: 'Someday Stack', exact: true })).toBeVisible();
-    await expect(movieNav.getByRole('link', { name: 'Saw it', exact: true })).toBeVisible();
-    await expect(movieNav.getByRole('link', { name: 'Pinboard', exact: true })).toBeVisible();
+    await expect(movieNav.locator('.abh-loop-nav-picks')).toBeVisible();
+    await expect(movieNav.locator('.abh-loop-nav-someday')).toBeVisible();
+    await expect(movieNav.locator('.abh-loop-nav-watched')).toBeVisible();
+    await expect(movieNav.locator('.abh-loop-nav-pinboard')).toBeVisible();
     await expect(movieNav.locator('.is-current, [aria-current="page"]')).toHaveCount(0);
     await expect(page.locator('.abh-top-bar .abh-header-loop-nav')).toHaveCount(0);
     const place = journalPlace(page);

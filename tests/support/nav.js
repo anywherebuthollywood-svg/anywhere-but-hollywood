@@ -191,29 +191,29 @@ async function expectHeaderShelfLinks(page, { picks = true } = {}) {
   const inHeader = (await headerNav.count()) > 0;
   const nav = inHeader ? headerNav : page.getByRole('navigation', { name: 'Picks and shelves' });
   await expect(nav).toBeVisible();
-  await expect(nav.getByRole('link', { name: 'Someday Stack', exact: true })).toBeVisible();
-  await expect(nav.getByRole('link', { name: 'Saw it', exact: true })).toBeVisible();
-  await expect(nav.getByRole('link', { name: 'Streaming services', exact: true })).toBeVisible();
-  await expect(nav.getByRole('link', { name: 'Buried treasure', exact: true })).toHaveCount(0);
-  await expect(nav.getByRole('link', { name: 'Pinboard', exact: true })).toBeVisible();
-  await expect(nav.getByRole('link', { name: 'Featured', exact: true })).toBeVisible();
-  await expect(nav.getByRole('link', { name: 'Journal', exact: true })).toHaveCount(0);
-  await expect(nav.getByRole('link', { name: 'Streaming', exact: true })).toHaveCount(0);
-  const shelfOrder = await nav.locator('a').evaluateAll((els) =>
+  await expect(nav.locator('.abh-loop-nav-someday')).toBeVisible();
+  await expect(nav.locator('.abh-loop-nav-watched')).toBeVisible();
+  await expect(nav.locator('.abh-loop-nav-services')).toBeVisible();
+  await expect(nav.locator('.abh-loop-nav-treasure, .abh-loop-nav-buried')).toHaveCount(0);
+  await expect(nav.locator('.abh-loop-nav-pinboard')).toBeVisible();
+  await expect(nav.locator('.abh-loop-nav-featured')).toBeVisible();
+  await expect(nav.getByRole('link', { name: /^Journal$/ })).toHaveCount(0);
+  await expect(nav.getByRole('link', { name: /^Streaming$/ })).toHaveCount(0);
+  const shelfOrder = await nav.locator('a:not(.abh-loop-nav-search)').evaluateAll((els) =>
     els.map((el) => ((el.querySelector('.abh-loop-nav-long') || el).textContent || '').trim())
   );
   expect(shelfOrder.indexOf('Saw it')).toBeLessThan(shelfOrder.indexOf('Streaming services'));
   expect(shelfOrder.indexOf('Streaming services')).toBeLessThan(shelfOrder.indexOf('Pinboard'));
   if (picks) {
-    await expect(nav.getByRole('link', { name: 'Picks', exact: true })).toBeVisible();
-    await expect(nav.locator('a').first()).toHaveClass(/abh-loop-nav-picks/);
-    await expect(nav.locator('a').nth(1)).toHaveClass(/abh-loop-nav-featured/);
+    await expect(nav.locator('.abh-loop-nav-picks')).toBeVisible();
+    await expect(nav.locator('a:not(.abh-loop-nav-search)').first()).toHaveClass(/abh-loop-nav-picks/);
+    await expect(nav.locator('a:not(.abh-loop-nav-search)').nth(1)).toHaveClass(/abh-loop-nav-featured/);
   } else {
-    await expect(nav.getByRole('link', { name: 'Picks', exact: true })).toHaveCount(0);
-    await expect(nav.locator('a').first()).toHaveClass(/abh-loop-nav-featured/);
+    await expect(nav.locator('a.abh-loop-nav-picks')).toHaveCount(0);
+    await expect(nav.locator('a:not(.abh-loop-nav-search)').first()).toHaveClass(/abh-loop-nav-featured/);
   }
   await expect(nav.locator('.abh-loop-nav-conjure, .abh-loop-nav-nextup, .abh-loop-nav-loved')).toHaveCount(0);
-  const colors = await nav.locator('a').evaluateAll((els) =>
+  const colors = await nav.locator('a:not(.abh-loop-nav-search)').evaluateAll((els) =>
     els.map((el) => {
       const color = getComputedStyle(el).color;
       const current = el.classList.contains('is-current') || el.getAttribute('aria-current') === 'page';
@@ -233,7 +233,7 @@ async function expectHeaderShelfLinks(page, { picks = true } = {}) {
       expect(row.color).toBe('rgb(255, 255, 255)');
     }
   }
-  const idle = nav.locator('a:not(.is-current):not([aria-current="page"])').first();
+  const idle = nav.locator('a:not(.abh-loop-nav-search):not(.is-current):not([aria-current="page"])').first();
   if (await idle.count()) {
     await idle.hover();
     await expect(idle).toHaveCSS('color', 'rgb(244, 193, 90)');
