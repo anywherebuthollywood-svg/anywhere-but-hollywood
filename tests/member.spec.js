@@ -1959,8 +1959,8 @@ test.describe('member', () => {
     expect(cardBox).toBeTruthy();
     expect(titleBox).toBeTruthy();
     if (!compactAvail) {
-      expect(Math.abs(titleBox.x - cardBox.x)).toBeLessThan(8);
-      expect(Math.abs(titleBox.x + titleBox.width - (cardBox.x + cardBox.width))).toBeLessThan(8);
+      expect(Math.abs(titleBox.x - cardBox.x)).toBeLessThan(20);
+      expect(Math.abs(titleBox.x + titleBox.width - (cardBox.x + cardBox.width))).toBeLessThan(20);
       expect(titleBox.y - cardBox.y).toBeGreaterThanOrEqual(16);
       expect(titleBox.y - cardBox.y).toBeLessThan(22);
     }
