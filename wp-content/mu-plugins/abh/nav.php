@@ -637,6 +637,9 @@ function abh_render_header_top_bar() {
 	echo '<div class="abh-top-bar">';
 	echo '<div class="abh-top-bar-inner grid-container">';
 	echo '<div class="abh-header-loop-row">';
+	if ( is_user_logged_in() ) {
+		echo '<button type="button" class="iot-menu-left-open" aria-label="Open menu"><span class="dashicons dashicons-menu"></span></button>';
+	}
 	$logo = plugins_url( 'icons/abh-logo.png', __DIR__ . '/nav.php' );
 	echo '<a class="abh-wordmark" href="' . esc_url( home_url( '/' ) ) . '" aria-label="' . esc_attr( get_bloginfo( 'name' ) ) . '" style="--abh-wordmark-logo:url(\'' . esc_url( $logo ) . '\')">';
 	echo '<span class="abh-wordmark-logo" aria-hidden="true"></span></a>';
@@ -680,9 +683,6 @@ function abh_render_header_top_bar() {
 		echo '<div class="abh-top-bar-nextup">';
 		echo $nextup; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
 		echo '</div>';
-	}
-	if ( is_user_logged_in() ) {
-		echo '<button type="button" class="iot-menu-left-open" aria-label="Open menu"><span class="dashicons dashicons-menu"></span></button>';
 	}
 	if ( ! function_exists( 'abh_header_account_sits_in_loop' ) || ! abh_header_account_sits_in_loop() ) {
 		echo '<div class="header-account-area">';
@@ -1350,10 +1350,12 @@ html[data-abh-theme="dark"] .header-library-invite .abh-stack-next strong{color:
   .header-library-invite:not(.is-logged-in) .header-library-invite-stack,
   .header-library-invite:not(.is-logged-in) .header-library-invite-sawit-wrap{display:none;}
 }
-.abh-top-bar-end > .iot-menu-left-open{
+.abh-header-loop-row > .iot-menu-left-open{
   display:none;
   appearance:none;
   -webkit-appearance:none;
+  grid-area:burger;
+  justify-self:start;
   flex:0 0 auto;
   align-items:center;
   justify-content:center;
@@ -1367,7 +1369,7 @@ html[data-abh-theme="dark"] .header-library-invite .abh-stack-next strong{color:
   cursor:pointer;
   align-self:center;
 }
-.abh-top-bar-end > .iot-menu-left-open span.dashicons.dashicons-menu{
+.abh-header-loop-row > .iot-menu-left-open span.dashicons.dashicons-menu{
   display:flex;
   align-items:center;
   justify-content:center;
@@ -1376,7 +1378,7 @@ html[data-abh-theme="dark"] .header-library-invite .abh-stack-next strong{color:
   padding:0;
   line-height:1;
 }
-.abh-top-bar-end > .iot-menu-left-open span.dashicons.dashicons-menu:before{
+.abh-header-loop-row > .iot-menu-left-open span.dashicons.dashicons-menu:before{
   content:"\f0c9";
   font-family:"FontAwesome";
   font-size:22px;
@@ -1384,17 +1386,17 @@ html[data-abh-theme="dark"] .header-library-invite .abh-stack-next strong{color:
   color:#fff;
   padding:0;
 }
-.abh-top-bar-end > .iot-menu-left-open:hover,
-.abh-top-bar-end > .iot-menu-left-open:focus-visible{
+.abh-header-loop-row > .iot-menu-left-open:hover,
+.abh-header-loop-row > .iot-menu-left-open:focus-visible{
   color:#F4C15A;
   outline:none;
 }
-.abh-top-bar-end > .iot-menu-left-open:hover span.dashicons.dashicons-menu:before,
-.abh-top-bar-end > .iot-menu-left-open:focus-visible span.dashicons.dashicons-menu:before{
+.abh-header-loop-row > .iot-menu-left-open:hover span.dashicons.dashicons-menu:before,
+.abh-header-loop-row > .iot-menu-left-open:focus-visible span.dashicons.dashicons-menu:before{
   color:#F4C15A;
 }
 @media screen and (max-width:63.9375em){
-  .abh-top-bar-end > .iot-menu-left-open{display:flex;}
+  .abh-header-loop-row > .iot-menu-left-open{display:flex;}
 }
 .abh-header-icon{
   display:none;
@@ -1507,8 +1509,8 @@ html[data-abh-theme="dark"] .header-library-invite .abh-stack-next strong{color:
   }
   .abh-top-bar-inner{position:relative;}
   .abh-header-loop-row{
-    grid-template-columns:minmax(0,1fr) auto;
-    grid-template-areas:"mark end";
+    grid-template-columns:auto minmax(0,1fr) auto;
+    grid-template-areas:"burger mark end";
   }
   .abh-top-bar .abh-top-bar-conjure{display:none!important;}
   .navigation-outer-wrapper{display:none!important;}
@@ -1539,12 +1541,12 @@ html[data-abh-theme="dark"] .header-library-invite .abh-stack-next strong{color:
   }
   #abh-nextup-dock{position:relative;}
   .abh-top-bar-end{gap:8px;}
-  .abh-top-bar-end > .iot-menu-left-open{
+  .abh-header-loop-row > .iot-menu-left-open{
     width:36px;
     height:36px;
     color:#8899aa;
   }
-  .abh-top-bar-end > .iot-menu-left-open span.dashicons.dashicons-menu:before{color:#8899aa;font-size:18px;}
+  .abh-header-loop-row > .iot-menu-left-open span.dashicons.dashicons-menu:before{color:#8899aa;font-size:18px;}
   body.is-abh-header-search .abh-header-loop-row{visibility:hidden;}
   body.is-abh-header-search .abh-header-search-overlay{
     display:flex;
@@ -1940,12 +1942,14 @@ body.admin-bar header#masthead{
     min-height: 0;
     align-items: center;
     padding: 4px 0;
+    grid-template-columns: auto minmax(0, 1fr) auto minmax(0, 1fr);
+    grid-template-areas: "burger mark conjure end";
   }
   .abh-header-loop-row:has(.abh-header-loop-nav) {
-    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+    grid-template-columns: auto minmax(0, 1fr) auto minmax(0, 1fr);
     grid-template-areas:
-      "mark conjure end"
-      "nav nav nav";
+      "burger mark conjure end"
+      "nav nav nav nav";
     padding: 6px 0 8px;
   }
   .abh-header-loop-row .abh-wordmark {

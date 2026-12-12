@@ -472,7 +472,7 @@ test.describe('header chrome as a member', { tag: '@local' }, () => {
     await expect(page.locator('.abh-top-bar .header-account-menu')).toHaveCount(0);
     if (mobileNav(page)) {
       await expect(page.locator('.abh-shelf.is-home > .abh-front-section-label.abh-library-loop-head .header-account-menu')).toBeHidden();
-      await expect(page.locator('.abh-top-bar-end > .iot-menu-left-open')).toBeVisible();
+      await expect(page.locator('.abh-header-loop-row > .iot-menu-left-open')).toBeVisible();
       await expect(page.locator('.header-library-invite .iot-menu-left-open')).toHaveCount(0);
     } else {
       await expect(page.locator('.abh-shelf.is-home > .abh-front-section-label.abh-library-loop-head .header-account-menu')).toBeVisible();
@@ -859,21 +859,21 @@ test.describe('header chrome as a member', { tag: '@local' }, () => {
     await page.setViewportSize({ width: 393, height: 852 });
     await signIn(page, MEMBER);
     await page.goto('/');
-    const hamburger = page.locator('.abh-top-bar-end > .iot-menu-left-open');
-    const nextup = page.locator('.abh-top-bar-nextup');
+    const hamburger = page.locator('.abh-header-loop-row > .iot-menu-left-open');
+    const mark = page.locator('.abh-header-loop-row > .abh-wordmark');
     await expect(hamburger).toBeVisible();
     await expect(page.locator('.header-library-invite .iot-menu-left-open')).toHaveCount(0);
     const place = await page.evaluate(() => {
-      const menu = document.querySelector('.abh-top-bar-end > .iot-menu-left-open');
-      const dock = document.querySelector('.abh-top-bar-nextup');
-      if (!menu || !dock) return null;
+      const menu = document.querySelector('.abh-header-loop-row > .iot-menu-left-open');
+      const logo = document.querySelector('.abh-header-loop-row > .abh-wordmark');
+      if (!menu || !logo) return null;
       const m = menu.getBoundingClientRect();
-      const d = dock.getBoundingClientRect();
-      return { menuLeft: m.left, dockRight: d.right, sameRow: Math.abs(m.top - d.top) < 24 };
+      const l = logo.getBoundingClientRect();
+      return { menuRight: m.right, logoLeft: l.left, sameRow: Math.abs(m.top - l.top) < 24 };
     });
     expect(place).toBeTruthy();
     expect(place.sameRow).toBe(true);
-    expect(place.menuLeft).toBeGreaterThanOrEqual(place.dockRight - 2);
+    expect(place.menuRight).toBeLessThanOrEqual(place.logoLeft + 2);
     await openFirstWriteup(page);
     const head = page.locator('.abh-movie-loop-head').first();
     await expect(head).toBeVisible();
