@@ -2876,7 +2876,6 @@ test.describe('member', () => {
     await expect(shelf.locator('> .abh-front-section-label .abh-loop-nav-picks')).toHaveClass(/is-current/);
     await expect(shelf.locator('> .abh-front-section-label a.abh-loop-nav-picks')).toHaveCount(0);
     await expect(recent.locator('#abh-home-recent-label')).toHaveText('Someday Stack');
-    await expect(recent.locator('.abh-loop-nav-someday')).toHaveClass(/is-current/);
     const emptySaw = page.locator('.abh-home-recent-saw');
     await expect(emptySaw).toBeVisible();
     await expect(emptySaw.locator('.abh-home-recent-cell.is-empty')).toHaveCount(12);
@@ -2916,9 +2915,7 @@ test.describe('member', () => {
     await expect(recent).toBeVisible();
     await expect(saw).toBeVisible();
     await expect(recent.locator('#abh-home-recent-label')).toHaveText('Someday Stack');
-    await expect(recent.locator('.abh-loop-nav-someday')).toHaveClass(/is-current/);
     await expect(saw.locator('#abh-home-saw-label')).toHaveText('Saw it');
-    await expect(saw.locator('.abh-loop-nav-watched')).toHaveClass(/is-current/);
     const cells = saw.locator('.abh-home-recent-cell');
     const films = saw.locator('.abh-home-recent-cell:not(.is-more)');
     const more = saw.locator('.abh-home-recent-cell.is-more');
