@@ -1514,17 +1514,17 @@ html[data-abh-theme="dark"] .header-library-invite .abh-stack-next strong{color:
   .navigation-outer-wrapper{display:none!important;}
   .abh-header-search-toggle{
     display:flex;
-    width:44px;
-    height:44px;
+    width:48px;
+    height:48px;
     color:#F4C15A;
   }
   .abh-header-search-toggle .abh-library-action-svg{
-    width:24px;
-    height:24px;
+    width:32px;
+    height:32px;
   }
   .abh-header-search-toggle .abh-library-action-svg circle,
   .abh-header-search-toggle .abh-library-action-svg path{
-    stroke-width:2.2;
+    stroke-width:2.4;
   }
   .abh-nextup-dock-compact,
   .abh-nextup-dock-pop{display:none!important;}
