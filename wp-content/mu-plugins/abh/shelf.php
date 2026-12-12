@@ -43,13 +43,13 @@ function abh_header_nextup_dock_markup() {
 			$filled
 		)
 		: $label;
-	$play  = '<svg class="abh-header-icon-svg" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false"><path d="M8 5.2v13.6l11-6.8z" fill="currentColor"/></svg>';
+	$queue = function_exists( 'abh_library_action_icon' ) ? abh_library_action_icon( 'queue' ) : '';
 	$html  = '<div id="abh-nextup-dock" data-slots="' . esc_attr( (string) $limit ) . '" data-count="' . esc_attr( (string) $filled ) . '"' . ( $filled < 1 ? ' class="is-empty"' : '' ) . '>';
 	$html .= '<button type="button" class="abh-nextup-dock-open abh-nextup-dock-strip" data-abh-open-nextup="1" aria-label="' . esc_attr( $label ) . '">';
 	$html .= '<span class="abh-nextup-dock-posters" aria-hidden="true">' . $slots . '</span>';
 	$html .= '</button>';
 	$html .= '<button type="button" class="abh-header-icon abh-nextup-dock-compact" aria-expanded="false" aria-label="' . esc_attr( $compact_label ) . '">';
-	$html .= $play;
+	$html .= $queue;
 	if ( $filled > 0 ) {
 		$html .= '<span class="abh-header-icon-badge">' . esc_html( (string) $filled ) . '</span>';
 	} else {

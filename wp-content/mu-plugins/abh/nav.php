@@ -1442,7 +1442,11 @@ html[data-abh-theme="dark"] .header-library-invite .abh-stack-next strong{color:
 .abh-header-icon-badge[hidden]{display:none!important;}
 .abh-nextup-dock-compact{
   color:#c8a44e;
-  border:1px solid rgba(200,164,78,.2);
+  border:none;
+}
+.abh-nextup-dock-compact .abh-library-action-svg{
+  width:22px;
+  height:22px;
 }
 .abh-nextup-dock-pop{
   position:absolute;
