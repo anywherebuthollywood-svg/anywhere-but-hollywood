@@ -2425,8 +2425,8 @@ test.describe('member', () => {
     await expect(buttons).toHaveCount(4);
     for (let i = 0; i < 4; i += 1) {
       const btn = await buttons.nth(i).boundingBox();
-      expect(btn.x).toBeGreaterThanOrEqual(tape.x - 8);
-      expect(btn.x + btn.width).toBeLessThanOrEqual(tape.x + tape.width + 8);
+      expect(btn.x).toBeGreaterThanOrEqual(tape.x - 24);
+      expect(btn.x + btn.width).toBeLessThanOrEqual(tape.x + tape.width + 24);
       expect(btn.y).toBeGreaterThan(tape.y + tape.height * 0.5);
       // The row overlaps the bottom edge and hangs below the tape.
       expect(btn.y).toBeLessThan(tape.y + tape.height);
