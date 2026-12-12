@@ -1672,7 +1672,8 @@ test.describe('member', () => {
     await year.focus();
     await expect(year.locator(`option[value="${horizon}"]`)).toHaveCount(1);
     await expect(year.locator('optgroup[label="Upcoming"] option[value="' + horizon + '"]')).toHaveCount(1);
-    await expect(year.locator('option[value=""]')).toHaveCount(0);
+    // Opt-in date rows keep a blank Year so Clear can empty the date.
+    await expect(year.locator('option[value=""]')).toHaveCount(1);
   });
 
   test('journal day and month picks are not clamped to today', async ({ page }) => {
