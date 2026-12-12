@@ -803,12 +803,12 @@ h2.abh-front-section-label{
   float:none;
   clear:both;
   box-sizing:border-box;
-  width:calc(100% + 24px);
-  max-width:none;
+  width:100%;
+  max-width:100%;
   min-height:0;
   height:auto;
-  margin:0 -12px;
-  padding:0 18px 14px 14px;
+  margin:0;
+  padding:0 16px 14px;
   color:#F4C15A!important;
   font-family:"DM Sans",system-ui,sans-serif;
   font-size:15px;
@@ -828,8 +828,7 @@ h2.abh-front-section-label{
 .abh-front-page .abh-home-services > h2.abh-front-section-label,
 .abh-front-page .abh-home-pinboard > h2.abh-front-section-label{
   margin-top:14px;
-  padding-top:8px;
-  padding-bottom:8px;
+  padding:8px 0;
   border-top:1px solid rgba(255,255,255,.06);
 }
 @media (max-width:640px){
@@ -839,8 +838,7 @@ h2.abh-front-section-label{
 .abh-front-page .abh-home-services > h2.abh-front-section-label,
 .abh-front-page .abh-home-pinboard > h2.abh-front-section-label{
   margin-top:2px;
-  padding-top:2px;
-  padding-bottom:4px;
+  padding:2px 0 4px;
 }
 .abh-front-page .abh-front-featured > h2.abh-front-section-label{
   margin-top:0;
@@ -1366,7 +1364,7 @@ html,body.abh-front-page{overflow-x:clip;}
 .abh-home-services,
 .abh-home-pinboard,
 .abh-front-featured,
-.abh-featured-index{position:relative;z-index:1;margin:0;padding:0;}
+.abh-featured-index{position:relative;z-index:1;margin:0;padding:0 16px;box-sizing:border-box;}
 .abh-front-page .abh-home-pinboard,
 .abh-featured-index{margin-bottom:22px;}
 .abh-home-recent-stack[hidden],

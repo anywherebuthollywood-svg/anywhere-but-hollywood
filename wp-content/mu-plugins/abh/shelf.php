@@ -3018,7 +3018,7 @@ html[data-abh-theme="dark"] .abh-shelf > h2.abh-front-section-label{
 	width:100%!important;
 	max-width:100%!important;
 	margin:0;
-	padding:0 0 4px;
+	padding:0 16px 4px;
 	position:relative;
 	z-index:2;
 	overflow:visible;
@@ -3026,7 +3026,7 @@ html[data-abh-theme="dark"] .abh-shelf > h2.abh-front-section-label{
 :is(.home, .abh-picks-page) main .abh-shelf.is-home.is-picks,
 #abh-picks-modal .abh-shelf.is-home.is-picks,
 .abh-conjure-shelf .abh-shelf.is-home.is-picks{
-	padding:0;
+	padding:0 16px;
 	background:none;
 }
 :is(.home, .abh-picks-page) main .abh-shelf.is-home.is-picks .abh-shelf-home-rail,
