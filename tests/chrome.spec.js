@@ -838,8 +838,9 @@ test.describe('header chrome as a member', { tag: '@local' }, () => {
     await page.goto('/');
     await expect(page.locator('.navigation-outer-wrapper')).toBeHidden();
     await expect(page.locator('.abh-header-search-toggle')).toBeVisible();
-    await expect(page.locator('.abh-nextup-dock-compact')).toBeVisible();
-    await expect(page.locator('.abh-nextup-dock-strip')).toBeHidden();
+    await expect(page.locator('.abh-nextup-dock-compact')).toBeHidden();
+    await expect(page.locator('.abh-nextup-dock-strip')).toBeVisible();
+    await expect(page.locator('.abh-nextup-dock-strip .abh-nextup-dock-posters > *')).toHaveCount(4);
     await expect(page.locator('.abh-top-bar-conjure')).toBeHidden();
     const someday = page.locator('.abh-shelf.is-home .abh-loop-nav-someday .abh-loop-nav-tally');
     const saw = page.locator('.abh-shelf.is-home .abh-loop-nav-watched .abh-loop-nav-tally');
@@ -850,10 +851,7 @@ test.describe('header chrome as a member', { tag: '@local' }, () => {
     await expect(page.locator('.abh-header-search-slot #abh-header-search input[type="search"]')).toBeFocused();
     await page.locator('.abh-header-search-close').click();
     await expect(page.locator('body')).not.toHaveClass(/is-abh-header-search/);
-    await page.locator('.abh-nextup-dock-compact').click();
-    await expect(page.locator('.abh-nextup-dock-pop')).toBeVisible();
-    await expect(page.locator('.abh-nextup-dock-pop-open')).toHaveText('View queue');
-    await page.locator('.abh-nextup-dock-pop-open').click();
+    await page.locator('.abh-nextup-dock-strip').click();
     await expect(page.locator('#abh-nextup-modal')).toBeVisible();
   });
 

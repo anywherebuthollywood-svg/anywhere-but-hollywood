@@ -1513,8 +1513,17 @@ html[data-abh-theme="dark"] .header-library-invite .abh-stack-next strong{color:
   .abh-top-bar .abh-top-bar-conjure{display:none!important;}
   .navigation-outer-wrapper{display:none!important;}
   .abh-header-search-toggle{display:flex;}
-  .abh-nextup-dock-strip{display:none!important;}
-  .abh-nextup-dock-compact{display:flex;}
+  .abh-nextup-dock-compact,
+  .abh-nextup-dock-pop{display:none!important;}
+  .abh-nextup-dock-strip{display:flex!important;}
+  .abh-top-bar-nextup{
+    --abh-nextup-preview-w:22px;
+    --abh-nextup-preview-h:33px;
+  }
+  .abh-top-bar-nextup #abh-nextup-dock .abh-nextup-dock-open{
+    min-width:0;
+    min-height:0;
+  }
   #abh-nextup-dock{position:relative;}
   .abh-top-bar-end{gap:8px;}
   .abh-top-bar-end > .iot-menu-left-open{
