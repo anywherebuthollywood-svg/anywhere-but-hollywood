@@ -12014,7 +12014,10 @@ body.abh-conjure-modal-open{overflow:hidden;}
   if (!modal) return;
   function pinDock() {
     if (!dockRoot) return;
-    var slot = document.querySelector(".abh-top-bar-conjure") || document.querySelector(".header-library-invite-conjure");
+    var compact = window.matchMedia && window.matchMedia("(max-width:640px)").matches;
+    var navSlot = document.querySelector(".abh-library-loop-head .abh-loop-nav-conjure");
+    var headerSlot = document.querySelector(".abh-top-bar-conjure") || document.querySelector(".header-library-invite-conjure");
+    var slot = compact && navSlot ? navSlot : headerSlot;
     if (slot && dockRoot.parentNode !== slot) {
       slot.appendChild(dockRoot);
     }
