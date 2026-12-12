@@ -392,6 +392,10 @@ add_action(
     }
 
     function openSheet() {
+      if (document.body.classList.contains("is-abh-header-search")) {
+        applyPlaceholder();
+        return;
+      }
       if (!usesSheet || !isCompact() || sheetOpen()) {
         applyPlaceholder();
         return;

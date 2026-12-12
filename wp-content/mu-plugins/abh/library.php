@@ -1139,7 +1139,7 @@ function abh_loop_nav_markup( $args = array() ) {
 		}
 		return $shelf === $key;
 	};
-	$item = static function ( $cls, $href, $label, $on, $extra = '', $gated = false, $short = '' ) use ( $guest, $join, $gate ) {
+	$item = static function ( $cls, $href, $label, $on, $extra = '', $gated = false, $short = '', $tally = null, $tally_mod = '' ) use ( $guest, $join, $gate ) {
 		if ( $gated && $guest ) {
 			$cls  .= ' abh-login-gate';
 			$href  = $join;
@@ -1152,8 +1152,14 @@ function abh_loop_nav_markup( $args = array() ) {
 		}
 		$text  = '<span class="abh-loop-nav-long">' . esc_html( $label ) . '</span>';
 		$text .= '<span class="abh-loop-nav-short">' . esc_html( $short ) . '</span>';
+		if ( $tally !== null && ! $guest ) {
+			$text .= '<span class="abh-loop-nav-tally' . ( $tally_mod !== '' ? ' ' . esc_attr( $tally_mod ) : '' ) . '">' . esc_html( (string) (int) $tally ) . '</span>';
+		}
 		return '<a class="' . esc_attr( $cls ) . ( $on ? ' is-current' : '' ) . '" href="' . esc_url( $href ) . '" aria-label="' . esc_attr( $label ) . '"' . ( $on ? ' aria-current="page"' : '' ) . $extra . '>' . $text . '</a>';
 	};
+	$counts    = ( ! $guest && function_exists( 'abh_library_list_counts' ) ) ? abh_library_list_counts() : array();
+	$someday_n = isset( $counts['unwatched'] ) ? (int) $counts['unwatched'] : 0;
+	$saw_n     = isset( $counts['watched'] ) ? (int) $counts['watched'] : 0;
 	$html = '<nav class="' . esc_attr( $class ) . '" aria-label="' . esc_attr__( 'Picks and shelves', 'abh' ) . '">';
 	if ( $picks_mode === 'link' ) {
 		if ( $guest ) {
@@ -1168,8 +1174,8 @@ function abh_loop_nav_markup( $args = array() ) {
 	}
 	$feat = function_exists( 'abh_front_featured_list_url' ) ? abh_front_featured_list_url() : home_url( '/featured/' );
 	$html .= $item( 'abh-loop-nav-featured', $feat, __( 'Featured', 'abh' ), $is( 'featured' ) );
-	$html .= $item( 'abh-loop-nav-someday', $someday, __( 'Someday Stack', 'abh' ), $is( 'someday' ), '', true, __( 'Someday', 'abh' ) );
-	$html .= $item( 'abh-loop-nav-watched', $saw, __( 'Saw it', 'abh' ), $is( 'saw' ), '', true );
+	$html .= $item( 'abh-loop-nav-someday', $someday, __( 'Someday Stack', 'abh' ), $is( 'someday' ), '', true, __( 'Someday', 'abh' ), $someday_n, 'is-gold' );
+	$html .= $item( 'abh-loop-nav-watched', $saw, __( 'Saw it', 'abh' ), $is( 'saw' ), '', true, '', $saw_n, 'is-muted' );
 	$svc = function_exists( 'abh_library_services_url' ) ? abh_library_services_url() : home_url( '/library/?services=1' );
 	$html .= $item( 'abh-loop-nav-services', $svc, __( 'Streaming services', 'abh' ), $is( 'services' ), '', true, __( 'Services', 'abh' ) );
 	$html .= $item( 'abh-loop-nav-calendar', $calendar, __( 'Calendar', 'abh' ), $is( 'calendar' ), '', true );
@@ -1186,6 +1192,10 @@ function abh_loop_nav_cluster_css() {
 		. '.abh-loop-nav-count{font-weight:600;opacity:.72;}'
 		. '.abh-loop-nav-short{display:none;}'
 		. '.abh-loop-nav-long,.abh-loop-nav-short{font:inherit!important;font-size:inherit!important;font-weight:inherit!important;color:inherit!important;letter-spacing:inherit;line-height:inherit;}'
+		. '.abh-loop-nav-tally{display:none;font-size:9px;font-weight:500;line-height:1;margin-left:2px;}'
+		. '.abh-loop-nav-tally.is-gold{color:#c8a44e;}'
+		. '.abh-loop-nav-tally.is-muted{color:#889;}'
+		. '@media (max-width:640px){.abh-loop-nav-tally{display:inline;}}'
 		. '@media (max-width:720px){.abh-loop-nav-long{display:none;}.abh-loop-nav-short{display:inline;}}';
 }
 }
@@ -1223,6 +1233,10 @@ function abh_library_loop_head_css() {
 		. $item . ',' . $nav . ' a:link,' . $nav . ' a:visited{display:inline-flex!important;align-items:baseline;justify-content:flex-start;height:auto;padding:0 0 4px;border-radius:0;border:0;border-bottom:2px solid transparent;background:transparent!important;color:#7a8f9e!important;font-size:13px;font-weight:400;letter-spacing:0;line-height:1.2;text-transform:none;text-decoration:none;white-space:nowrap;box-shadow:none;cursor:pointer;transition:color .15s,border-color .15s;}'
 		. $nav . ' a:hover,' . $nav . ' a:focus,' . $nav . ' a:focus-visible{color:#b0c4d4!important;background:transparent!important;outline:none;}'
 		. $cur . ',' . $nav . ' a.is-current:visited,' . $nav . ' a.is-current:hover,' . $nav . ' a.is-current:focus,' . $nav . ' a.is-current:focus-visible,' . $nav . ' a[aria-current="page"]:visited,' . $nav . ' a[aria-current="page"]:hover,' . $nav . ' a[aria-current="page"]:focus,' . $nav . ' a[aria-current="page"]:focus-visible{color:#F4C15A!important;background:transparent!important;font-size:15px;font-weight:600;border-bottom-color:#F4C15A;box-shadow:none;}'
+		. '.abh-loop-nav-tally{display:none;font-size:9px;font-weight:500;line-height:1;margin-left:2px;}'
+		. '.abh-loop-nav-tally.is-gold{color:#c8a44e;}'
+		. '.abh-loop-nav-tally.is-muted{color:#889;}'
+		. '@media (max-width:640px){.abh-loop-nav-tally{display:inline;}}'
 		. '@media (max-width:720px){'
 		. $head . '{width:100%;max-width:100%;margin-left:0;margin-right:0;padding-left:0;padding-right:0;box-sizing:border-box;}'
 		// Avatar is gone on phones (hamburger owns account); free the scroll row.

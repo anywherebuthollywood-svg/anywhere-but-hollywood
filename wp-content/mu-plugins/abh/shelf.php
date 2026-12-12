@@ -30,16 +30,37 @@ function abh_header_nextup_dock_markup() {
 		$poster = ( $item && ! empty( $item['poster'] ) ) ? (string) $item['poster'] : '';
 		if ( $poster !== '' ) {
 			$filled++;
-			$slots .= '<img src="' . esc_url( $poster ) . '" alt="" width="31" height="46" />';
+			$slots .= '<img src="' . esc_url( $poster ) . '" alt="" width="44" height="66" />';
 		} else {
 			$slots .= '<span class="abh-nextup-dock-slot is-empty"></span>';
 		}
 	}
 	$label = __( 'Next Up', 'abh' );
+	$compact_label = $filled > 0
+		? sprintf(
+			/* translators: %d: films in Next Up */
+			_n( 'Next Up, %d film in queue', 'Next Up, %d films in queue', $filled, 'abh' ),
+			$filled
+		)
+		: $label;
+	$play  = '<svg class="abh-header-icon-svg" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false"><path d="M8 5.2v13.6l11-6.8z" fill="currentColor"/></svg>';
 	$html  = '<div id="abh-nextup-dock" data-slots="' . esc_attr( (string) $limit ) . '" data-count="' . esc_attr( (string) $filled ) . '"' . ( $filled < 1 ? ' class="is-empty"' : '' ) . '>';
-	$html .= '<button type="button" class="abh-nextup-dock-open" data-abh-open-nextup="1" aria-label="' . esc_attr( $label ) . '">';
+	$html .= '<button type="button" class="abh-nextup-dock-open abh-nextup-dock-strip" data-abh-open-nextup="1" aria-label="' . esc_attr( $label ) . '">';
 	$html .= '<span class="abh-nextup-dock-posters" aria-hidden="true">' . $slots . '</span>';
-	$html .= '</button></div>';
+	$html .= '</button>';
+	$html .= '<button type="button" class="abh-header-icon abh-nextup-dock-compact" aria-expanded="false" aria-label="' . esc_attr( $compact_label ) . '">';
+	$html .= $play;
+	if ( $filled > 0 ) {
+		$html .= '<span class="abh-header-icon-badge">' . esc_html( (string) $filled ) . '</span>';
+	} else {
+		$html .= '<span class="abh-header-icon-badge" hidden>0</span>';
+	}
+	$html .= '</button>';
+	$html .= '<div class="abh-nextup-dock-pop" hidden>';
+	$html .= '<div class="abh-nextup-dock-pop-posters" aria-hidden="true">' . $slots . '</div>';
+	$html .= '<button type="button" class="abh-nextup-dock-pop-open" data-abh-open-nextup="1">' . esc_html__( 'View queue', 'abh' ) . '</button>';
+	$html .= '</div>';
+	$html .= '</div>';
 	return $html;
 }
 
@@ -7404,7 +7425,7 @@ add_action(
 		echo 'var nuSyncT=null;modal.addEventListener("scroll",function(e){if(e.target&&e.target.classList&&e.target.classList.contains("abh-shelf-row")){clearTimeout(nuSyncT);nuSyncT=setTimeout(updateCount,80);}},true);';
 		echo 'window.abhOpenNextUpModal=open;';
 		echo 'var nuCard=modal.querySelector(".abh-nextup-modal-card");var nuSy=null,nuSt=0,nuSx=0,nuStx=0;if(nuCard){nuCard.addEventListener("touchstart",function(e){if(window.innerWidth>720||nuCard.scrollTop>0||e.touches.length!==1){nuSy=null;return;}nuSy=e.touches[0].clientY;nuSt=nuSy;nuSx=e.touches[0].clientX;nuStx=nuSx;},{passive:true});nuCard.addEventListener("touchmove",function(e){if(nuSy!==null){nuSt=e.touches[0].clientY;nuStx=e.touches[0].clientX;}},{passive:true});nuCard.addEventListener("touchend",function(){if(nuSy===null)return;var d=nuSt-nuSy;var dx=Math.abs(nuStx-nuSx);nuSy=null;if(d>90&&dx<d/2)close();},{passive:true});}';
-		echo 'window.abhPaintNextUpDock=function(){var dock=document.getElementById("abh-nextup-dock");if(!dock)return;var box=dock.querySelector(".abh-nextup-dock-posters");if(!box)return;var limit=parseInt(dock.getAttribute("data-slots")||"4",10)||4;var old=[];box.querySelectorAll("img").forEach(function(img){old.push(img.getAttribute("src")||"");});var prev=parseInt(dock.getAttribute("data-count")||String(old.length),10);if(isNaN(prev))prev=old.length;var posters=[];modal.querySelectorAll(".abh-shelf-box").forEach(function(tape){var img=tape.querySelector(".abh-shelf-cover-frame img");var src=img&&(img.getAttribute("src")||"");if(src)posters.push(src);});var i,n=Math.min(posters.length,limit),added=[];for(i=0;i<n;i++){if(old.indexOf(posters[i])<0)added.push(i);}if(n>prev&&!added.length)added.push(Math.max(0,n-1));var pulse=n>prev||added.length>0;box.innerHTML="";for(i=0;i<limit;i++){if(i<n){var pic=document.createElement("img");pic.src=posters[i];pic.alt="";pic.width=31;pic.height=46;if(pulse&&added.indexOf(i)>=0)pic.className="is-pulse";box.appendChild(pic);}else{var slot=document.createElement("span");slot.className="abh-nextup-dock-slot is-empty";box.appendChild(slot);}}dock.setAttribute("data-count",String(n));dock.classList.toggle("is-empty",n<1);if(!pulse)return;if(window.matchMedia&&window.matchMedia("(prefers-reduced-motion: reduce)").matches)return;dock.classList.remove("is-pop");void dock.offsetWidth;dock.classList.add("is-pop");setTimeout(function(){if(dock)dock.classList.remove("is-pop");},620);};';
+		echo 'window.abhPaintNextUpDock=function(){var dock=document.getElementById("abh-nextup-dock");if(!dock)return;var box=dock.querySelector(".abh-nextup-dock-posters");if(!box)return;var limit=parseInt(dock.getAttribute("data-slots")||"4",10)||4;var old=[];box.querySelectorAll("img").forEach(function(img){old.push(img.getAttribute("src")||"");});var prev=parseInt(dock.getAttribute("data-count")||String(old.length),10);if(isNaN(prev))prev=old.length;var posters=[];modal.querySelectorAll(".abh-shelf-box").forEach(function(tape){var img=tape.querySelector(".abh-shelf-cover-frame img");var src=img&&(img.getAttribute("src")||"");if(src)posters.push(src);});var i,n=Math.min(posters.length,limit),added=[];for(i=0;i<n;i++){if(old.indexOf(posters[i])<0)added.push(i);}if(n>prev&&!added.length)added.push(Math.max(0,n-1));var pulse=n>prev||added.length>0;box.innerHTML="";for(i=0;i<limit;i++){if(i<n){var pic=document.createElement("img");pic.src=posters[i];pic.alt="";pic.width=44;pic.height=66;if(pulse&&added.indexOf(i)>=0)pic.className="is-pulse";box.appendChild(pic);}else{var slot=document.createElement("span");slot.className="abh-nextup-dock-slot is-empty";box.appendChild(slot);}}dock.setAttribute("data-count",String(n));dock.classList.toggle("is-empty",n<1);var badge=dock.querySelector(".abh-header-icon-badge");if(badge){badge.textContent=String(n);badge.hidden=n<1;}var popBox=dock.querySelector(".abh-nextup-dock-pop-posters");if(popBox){popBox.innerHTML=box.innerHTML;}var compact=dock.querySelector(".abh-nextup-dock-compact");if(compact){compact.setAttribute("aria-label",n?("Next Up, "+n+" in queue"):"Next Up");}if(!pulse)return;if(window.matchMedia&&window.matchMedia("(prefers-reduced-motion: reduce)").matches)return;dock.classList.remove("is-pop");void dock.offsetWidth;dock.classList.add("is-pop");setTimeout(function(){if(dock)dock.classList.remove("is-pop");},620);};';
 		echo 'function stampJournalWatch(a){if(!a||!a.getAttribute)return;var href=a.getAttribute("href")||"";if(!href||href==="#")return;try{var u=new URL(a.href,window.location.origin);if(u.searchParams.get("journal"))return;u.searchParams.set("journal","watch");a.setAttribute("href",u.pathname+u.search+u.hash);}catch(err){}}';
 		echo 'modal.addEventListener("pointerdown",function(e){var a=e.target.closest("a.abh-shelf-cover-link");if(a&&modal.contains(a))stampJournalWatch(a);},true);';
 		echo 'modal.addEventListener("click",function(e){var info=e.target.closest(".abh-nextup-info");if(!info||!modal.contains(info)||e.defaultPrevented)return;if(e.target.closest("a,button,input,select,textarea,label"))return;var box=info.closest(".abh-shelf-box");var a=box&&box.querySelector("a.abh-shelf-cover-link");if(!a)return;stampJournalWatch(a);a.click();});';

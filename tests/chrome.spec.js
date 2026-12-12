@@ -832,67 +832,29 @@ test.describe('header chrome as a member', { tag: '@local' }, () => {
     expect(Math.abs(order.searchToCount - order.stackGlyphGap)).toBeLessThan(4);
   });
 
-  test('the phone invite keeps stack, search, and Saw it on one row with counts under the icons', async ({ page }) => {
+  test('the phone header collapses search and Next Up into icons', async ({ page }) => {
     await page.setViewportSize({ width: 393, height: 852 });
     await signIn(page, MEMBER);
     await page.goto('/');
-    const invite = page.locator('.header-library-invite');
-    await expect(invite).toBeVisible();
-    await page.evaluate(() => {
-      const stackCount = document.querySelector('.header-library-invite .abh-stack-ring-count');
-      if (stackCount) {
-        stackCount.textContent = '681';
-        stackCount.setAttribute('data-digits', '3');
-      }
-      const stack = document.querySelector('.header-library-invite a.abh-conjure-stack-progress');
-      if (stack) stack.setAttribute('data-count', '681');
-      const saw = document.querySelector('.header-library-invite-sawit');
-      const count = document.querySelector('.header-library-invite-sawit-count');
-      if (saw) saw.setAttribute('data-count', '452');
-      if (count) {
-        count.textContent = '452';
-        count.setAttribute('data-digits', '3');
-      }
-    });
-    const layout = await page.evaluate(() => {
-      const inviteEl = document.querySelector('.header-library-invite');
-      const stackMark = document.querySelector('.header-library-invite-stack-mark');
-      const stackCount = document.querySelector('.header-library-invite .abh-stack-ring-count');
-      const search = document.querySelector('.abh-movie-search-box');
-      const sawMark = document.querySelector('.header-library-invite-sawit-mark');
-      const sawCount = document.querySelector('.header-library-invite-sawit-count');
-      if (!inviteEl || !stackMark || !stackCount || !search || !sawMark || !sawCount) return null;
-      const ib = inviteEl.getBoundingClientRect();
-      const sm = stackMark.getBoundingClientRect();
-      const sc = stackCount.getBoundingClientRect();
-      const qb = search.getBoundingClientRect();
-      const em = sawMark.getBoundingClientRect();
-      const ec = sawCount.getBoundingClientRect();
-      const midX = (box) => (box.left + box.right) / 2;
-      return {
-        flexWrap: getComputedStyle(inviteEl).flexWrap,
-        inviteHeight: ib.height,
-        sameRow: Math.abs(sm.top - qb.top) < 14 && Math.abs(qb.top - em.top) < 14,
-        stackCountUnder: sc.top >= sm.bottom - 2,
-        sawCountUnder: ec.top >= em.bottom - 2,
-        stackCentered: Math.abs(midX(sc) - midX(sm)) < 6,
-        sawCentered: Math.abs(midX(ec) - midX(em)) < 6,
-        searchBetween: sm.right <= qb.left + 2 && qb.right <= em.left + 2,
-        stackDir: getComputedStyle(document.querySelector('.header-library-invite a.abh-conjure-stack-progress')).flexDirection,
-        sawDir: getComputedStyle(document.querySelector('.header-library-invite-sawit')).flexDirection,
-      };
-    });
-    expect(layout).toBeTruthy();
-    expect(layout.flexWrap).toMatch(/nowrap/);
-    expect(layout.sameRow).toBe(true);
-    expect(layout.inviteHeight).toBeLessThan(80);
-    expect(layout.stackDir).toBe('column');
-    expect(layout.sawDir).toBe('column-reverse');
-    expect(layout.stackCountUnder).toBe(true);
-    expect(layout.sawCountUnder).toBe(true);
-    expect(layout.stackCentered).toBe(true);
-    expect(layout.sawCentered).toBe(true);
-    expect(layout.searchBetween).toBe(true);
+    await expect(page.locator('.navigation-outer-wrapper')).toBeHidden();
+    await expect(page.locator('.abh-header-search-toggle')).toBeVisible();
+    await expect(page.locator('.abh-nextup-dock-compact')).toBeVisible();
+    await expect(page.locator('.abh-nextup-dock-strip')).toBeHidden();
+    await expect(page.locator('.abh-top-bar-conjure')).toBeHidden();
+    const someday = page.locator('.abh-shelf.is-home .abh-loop-nav-someday .abh-loop-nav-tally');
+    const saw = page.locator('.abh-shelf.is-home .abh-loop-nav-watched .abh-loop-nav-tally');
+    await expect(someday).toBeVisible();
+    await expect(saw).toBeVisible();
+    await page.locator('.abh-header-search-toggle').click();
+    await expect(page.locator('body')).toHaveClass(/is-abh-header-search/);
+    await expect(page.locator('.abh-header-search-slot #abh-header-search input[type="search"]')).toBeFocused();
+    await page.locator('.abh-header-search-close').click();
+    await expect(page.locator('body')).not.toHaveClass(/is-abh-header-search/);
+    await page.locator('.abh-nextup-dock-compact').click();
+    await expect(page.locator('.abh-nextup-dock-pop')).toBeVisible();
+    await expect(page.locator('.abh-nextup-dock-pop-open')).toHaveText('View queue');
+    await page.locator('.abh-nextup-dock-pop-open').click();
+    await expect(page.locator('#abh-nextup-modal')).toBeVisible();
   });
 
   test('the phone account menu lives in the hamburger drawer', async ({ page }) => {
