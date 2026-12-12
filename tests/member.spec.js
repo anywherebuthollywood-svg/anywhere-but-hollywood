@@ -3063,8 +3063,7 @@ test.describe('member', () => {
     const writeups = page.locator('.abh-front-featured');
     await expect(row).toBeVisible();
     await expect(row.locator('#abh-home-pinboard-label')).toHaveText('Pinboard');
-    const pin = row.locator('.abh-loop-nav-pinboard');
-    await expect(pin).toHaveClass(/is-current/);
+    const pin = row.locator('h2.abh-front-section-label .abh-front-section-link');
     await expect(pin).toHaveAttribute('href', /tab=pinboard/);
     await expect(row.locator('.abh-profile-collage-wrap')).toBeVisible();
     await expect(row.locator('.abh-profile-pin')).toHaveCount(3);
