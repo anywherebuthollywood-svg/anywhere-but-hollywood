@@ -192,9 +192,6 @@ function abh_render_header_library_invite() {
 	?>
 	<div class="header-library-invite-dock">
 		<div class="header-library-invite<?php echo is_user_logged_in() ? ' is-logged-in' : ''; ?>">
-			<?php if ( is_user_logged_in() ) : ?>
-			<button type="button" class="iot-menu-left-open" aria-label="Open menu"><span class="dashicons dashicons-menu"></span></button>
-			<?php endif; ?>
 			<?php if ( function_exists( 'abh_header_shows_browse_nav' ) && abh_header_shows_browse_nav() && function_exists( 'abh_render_browse_nav' ) ) : ?>
 				<?php abh_render_browse_nav(); ?>
 				<span class="header-library-invite-sep header-library-invite-sep-browse" aria-hidden="true"></span>
@@ -679,6 +676,9 @@ function abh_render_header_top_bar() {
 		echo '<div class="abh-top-bar-nextup">';
 		echo $nextup; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
 		echo '</div>';
+	}
+	if ( is_user_logged_in() ) {
+		echo '<button type="button" class="iot-menu-left-open" aria-label="Open menu"><span class="dashicons dashicons-menu"></span></button>';
 	}
 	if ( ! function_exists( 'abh_header_account_sits_in_loop' ) || ! abh_header_account_sits_in_loop() ) {
 		echo '<div class="header-account-area">';
@@ -1339,20 +1339,79 @@ html[data-abh-theme="dark"] .header-library-invite .abh-stack-next strong{color:
   .header-library-invite:not(.is-logged-in) .header-library-invite-stack,
   .header-library-invite:not(.is-logged-in) .header-library-invite-sawit-wrap{display:none;}
 }
+.abh-top-bar-end > .iot-menu-left-open{
+  display:none;
+  appearance:none;
+  -webkit-appearance:none;
+  flex:0 0 auto;
+  align-items:center;
+  justify-content:center;
+  width:44px;
+  height:44px;
+  margin:0;
+  padding:0;
+  border:0;
+  background:transparent;
+  color:#fff;
+  cursor:pointer;
+  align-self:center;
+}
+.abh-top-bar-end > .iot-menu-left-open span.dashicons.dashicons-menu{
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  width:24px;
+  height:24px;
+  padding:0;
+  line-height:1;
+}
+.abh-top-bar-end > .iot-menu-left-open span.dashicons.dashicons-menu:before{
+  content:"\f0c9";
+  font-family:"FontAwesome";
+  font-size:22px;
+  line-height:1;
+  color:#fff;
+  padding:0;
+}
+.abh-top-bar-end > .iot-menu-left-open:hover,
+.abh-top-bar-end > .iot-menu-left-open:focus-visible{
+  color:#F4C15A;
+  outline:none;
+}
+.abh-top-bar-end > .iot-menu-left-open:hover span.dashicons.dashicons-menu:before,
+.abh-top-bar-end > .iot-menu-left-open:focus-visible span.dashicons.dashicons-menu:before{
+  color:#F4C15A;
+}
+@media screen and (max-width:63.9375em){
+  .abh-top-bar-end > .iot-menu-left-open{display:flex;}
+}
 .abh-top-bar-nextup{
   display:flex;
   align-items:center;
   overflow:visible;
   position:relative;
   z-index:3;
+  /* The preview tapes stand as tall as the wordmark beside them: 66px is
+     .abh-wordmark-logo's height on desktop, and the width keeps the 2:3 tape
+     shape. Both shrink with the logo at 720px, below. */
+  --abh-nextup-preview-w:44px;
+  --abh-nextup-preview-h:66px;
 }
 .abh-top-bar-nextup #abh-nextup-dock .abh-nextup-dock-posters img,
 .abh-top-bar-nextup #abh-nextup-dock .abh-nextup-dock-slot{
-  width:31px;
-  height:46px;
-  flex-basis:31px;
-  min-width:31px;
-  max-width:31px;
+  width:var(--abh-nextup-preview-w);
+  height:var(--abh-nextup-preview-h);
+  flex-basis:var(--abh-nextup-preview-w);
+  min-width:var(--abh-nextup-preview-w);
+  max-width:var(--abh-nextup-preview-w);
+}
+@media screen and (max-width:720px){
+  /* .abh-wordmark-logo drops to 88x53 here; the tapes follow it down so four
+     of them still clear the centred Conjure mark on a 320px screen. */
+  .abh-top-bar-nextup{
+    --abh-nextup-preview-w:32px;
+    --abh-nextup-preview-h:53px;
+  }
 }
 @media screen and (max-width:768px){
   .abh-top-bar-conjure{--abh-invite-chip:35px;}
@@ -1393,14 +1452,6 @@ html[data-abh-theme="dark"] .header-library-invite .abh-stack-next strong{color:
   }
   .header-library-invite .abh-stack-ring{display:none;}
   .abh-top-bar-end{gap:6px;min-width:0;}
-  .abh-top-bar-nextup #abh-nextup-dock .abh-nextup-dock-posters img,
-  .abh-top-bar-nextup #abh-nextup-dock .abh-nextup-dock-slot{
-    width:18px;
-    height:27px;
-    flex-basis:18px;
-    min-width:18px;
-    max-width:18px;
-  }
 }
 .abh-top-bar{
   position:relative;

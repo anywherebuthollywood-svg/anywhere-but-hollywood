@@ -11,9 +11,14 @@
     var canOpenMenu = $("body").hasClass("logged-in");
     if (canOpenMenu && !$(".iot-menu-left-open").length) {
         var $menuOpen = $('<button type="button" class="iot-menu-left-open" aria-label="Open menu"><span class="dashicons dashicons-menu"></span></button>');
-        var $invite = $(".header-library-invite");
-        if ($invite.length) {
-            $invite.prepend($menuOpen);
+        var $end = $(".abh-top-bar-end");
+        if ($end.length) {
+            var $nextup = $end.children(".abh-top-bar-nextup");
+            if ($nextup.length) {
+                $nextup.after($menuOpen);
+            } else {
+                $end.prepend($menuOpen);
+            }
         } else {
             $("#site-navigation").append($menuOpen);
         }
