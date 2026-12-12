@@ -1512,7 +1512,20 @@ html[data-abh-theme="dark"] .header-library-invite .abh-stack-next strong{color:
   }
   .abh-top-bar .abh-top-bar-conjure{display:none!important;}
   .navigation-outer-wrapper{display:none!important;}
-  .abh-header-search-toggle{display:flex;}
+  .abh-header-search-toggle{
+    display:flex;
+    width:44px;
+    height:44px;
+    color:#F4C15A;
+  }
+  .abh-header-search-toggle .abh-library-action-svg{
+    width:24px;
+    height:24px;
+  }
+  .abh-header-search-toggle .abh-library-action-svg circle,
+  .abh-header-search-toggle .abh-library-action-svg path{
+    stroke-width:2.2;
+  }
   .abh-nextup-dock-compact,
   .abh-nextup-dock-pop{display:none!important;}
   .abh-nextup-dock-strip{display:flex!important;}
